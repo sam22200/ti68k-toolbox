@@ -653,6 +653,18 @@ class EffectCamera(unittest.TestCase):
         self.assertGreater(play[0]['position'][1], -20)   # barely started
         self.assertAlmostEqual(play[6]['position'][1], -40, delta=1)
 
+    def test_the_moves_are_named(self):
+        """A port needs the shape of the camera move before it draws anything:
+        a pan is a scroll, a zoom a second composed view, a turn impossible."""
+        still = self.section(main=[(4, (0,) * 3, (0,) * 3, (0,) * 3, 0)])
+        self.assertEqual(A.camera_moves(still), ['still'])
+        zoomed = self.section(main=[(4, (0,) * 3, (0,) * 3, (A.CAMERA_ONE,) * 3, 0x0844)])
+        self.assertTrue(any('zoom in' in m for m in A.camera_moves(zoomed)))
+        panned = self.section(main=[(6, (0,) * 3, (0, -400, 0), (0,) * 3, 0x0802)])
+        self.assertTrue(any('travelling' in m for m in A.camera_moves(panned)))
+        turned = self.section(main=[(6, (0, 2048, 0), (0,) * 3, (0,) * 3, 0x0801)])
+        self.assertTrue(any('turn' in m for m in A.camera_moves(turned)))
+
     def test_the_map_centre_moves_the_camera_off_the_target(self):
         """A preview is drawn about the target; `--map-centre` says where the
         middle of the battlefield is from there. Gariland's is (140, 0, 210)
