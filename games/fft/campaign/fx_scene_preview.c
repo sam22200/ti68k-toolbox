@@ -1,0 +1,56 @@
+// A real battle frame, on the real map, with the real units, for judging an effect.
+//
+// `--ti-plan` and the solo renders say what a decoded effect costs and what it looks
+// like on black. Neither shows the thing that matters: whether it reads over Gariland's
+// roofs, and whether one can tell WHICH soldier it lands on. This boots the Gariland
+// battle, puts the camera on an enemy soldier, and writes one PNG per frame of the
+// action together with that soldier's screen position, so the decoded effect can be
+// composed on top at exactly the right pixel.
+//
+// It draws nothing of its own and decides nothing: it is check_combat_fx.c's harness
+// with a camera and a PNG writer.
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#include "../../../runtime/platform-sw/rt_sw.h"
+#include "gariland.c"
+
+static void frame(void) { W->frz = W->hold = 0; W->actor_budget = 255; game_render(); }
+
+int main(int argc, char **argv)
+{
+    const char *dir = argc > 1 ? argv[1] : ".";
+    u16 abil = argc > 2 ? (u16)strtol(argv[2], 0, 0) : 0x18b;   // Stasis Sword
+    u8 atk = 0xff, tgt = 0xff, i, t;
+    char path[512];
+
+    sw_init(201);
+    st.ai = 0; st.banner = 0; st.tick = 0;
+
+    /* An ally to cast, and the first enemy soldier to take it. */
+    for (i = 0; i < NUNIT; i++) {
+        if (atk == 0xff && st.unit[i].team == TEAM_PLAYER && st.unit[i].hp) atk = i;
+        if (tgt == 0xff && st.unit[i].team == TEAM_ENEMY && st.unit[i].hp) tgt = i;
+    }
+    if (atk == 0xff || tgt == 0xff) { printf("no pair\n"); return 1; }
+
+    /* Frame the victim, not the caster: the point is to see where it lands. */
+    st.cx = st.unit[tgt].x; st.cz = st.unit[tgt].z;
+    st.mode = M_MENU; cam_target(&st.camx, &st.camy);
+
+    printf("attacker %u (team %u) target %u (team %u) at tile %u,%u\n",
+           atk, st.unit[atk].team, tgt, st.unit[tgt].team,
+           st.unit[tgt].x, st.unit[tgt].z);
+
+    for (t = 0; t < ACT_GAIN_END; t++) {
+        Feet f;
+        st.mode = M_ACT; st.atk = atk; st.tgt = tgt; st.act_t = t; st.abil = abil;
+        frame();
+        f = unit_feet(st.rot, tgt);
+        snprintf(path, sizeof path, "%s/a%03u.png", dir, t);
+        sw_write_png(path, 1);
+        printf("t %3u  victim feet %d,%d  focus %u\n",
+               t, f.x - st.camx, f.y - st.camy, W->fx_sel);
+    }
+    return 0;
+}

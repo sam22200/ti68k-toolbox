@@ -1627,6 +1627,14 @@ TI_FLAT_PER_PX = 4.39      # a dithered flat, past its setup
 TI_FLAT_SETUP = 2179
 TI_BUDGET_30 = 230000      # a frame, less what the scene costs to restore
 TI_PULL_OUT = 0.70         # below this the port halves the view it already holds
+# ...and once it has decided to, it HOLDS the half view over the whole stretch the
+# camera is meaningfully out, not only the part below the deciding threshold. Meteor
+# is the case: its scale ramps 1.00 -> 0.398 -> 1.00 over 52 frames, of which only 35
+# are under 0.70. Switching on that threshold alone shows the pull-back for 1.17 s of
+# a 1.73 s move and reads as a blink rather than a camera stepping back. There is
+# nothing between 1:1 and 1:2 at 160x100, so the choice is only WHEN to step, and the
+# whole move is the right answer.
+TI_PULL_HOLD = 0.90
 
 
 def ti_flat_cost(w, h):
@@ -1809,6 +1817,9 @@ def ti_plan(raw, sec, effect_id, centre=None, hits=1, keep=None):
     scroll = max(max(map(abs, px)), max(map(abs, py)))
     plan = dict(scroll_px=int(scroll), pull_out=min(zs), zoom_in=max(zs),
                 half_view=min(zs) < TI_PULL_OUT)
+    # how long the half view is held, once the effect has earned one
+    held = [i for i, z in enumerate(zs) if z <= TI_PULL_HOLD] if plan['half_view'] else []
+    plan['pull_frames'] = (held[-1] - held[0] + 1) if held else 0
 
     # --- how the quads split between the three routines
     from collections import Counter, defaultdict
@@ -1861,7 +1872,8 @@ def ti_plan_text(plan):
     if plan['scroll_px'] >= 8:
         cam.append('scroll %d px' % plan['scroll_px'])
     if plan['half_view']:
-        cam.append('halve the view (x%.2f)' % plan['pull_out'])
+        cam.append('halve the view for %d frames (the file asks x%.2f)'
+                   % (plan.get('pull_frames', 0), plan['pull_out']))
     if plan['zoom_in'] > 1.15:
         cam.append('asks x%.2f in -- NOT ported, stay 1:1' % plan['zoom_in'])
     out.append('camera    : %s' % (', '.join(cam) or 'nothing to do, 1:1'))

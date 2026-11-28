@@ -544,3 +544,72 @@ dome come from `mesh_actors`, which never enters the sprite timeline, so a
     Flare         one fireball and its ring
     Haste         the two counter-rotating rings of roman numerals
     Meteor        the rock
+
+## Judging an effect on the real battlefield
+
+A solo render on black answers the wrong question. What has to be judged is
+whether the effect reads over Gariland's roofs and whether one can tell **which
+soldier it lands on**, and only the game can supply that picture.
+
+`campaign/fx_scene_preview.c` boots the Gariland battle (scenario 201), puts the
+camera on the first enemy soldier, walks the action's timeline and writes one
+160x100 four-grey PNG per frame together with that soldier's screen position.
+The decoded effect is then rendered with that position as its anchor and
+composed with the port's rules. Build it with `-DFFT_COMBAT_FX`, add
+`-DFFT_FX_PLAIN` for the outline rule below.
+
+### Only the victim keeps its white outline
+
+Every unit wears a white outline, which is what lifts it off the scenery -- and
+when every unit wears one, nothing says which of them is being hit. During an
+action the victim keeps its outline and **every other unit is drawn through the
+frame record's INNER mask**, the body without that outline, which the 208-byte
+record already carries for the hit flash.
+
+In the compositor it is one `~` on a mask the row loop already builds: no bytes,
+no second art bank. **It is not free in the shipped path**, though: ordinary
+human poses go through `unit_blit_covered`, a cached pre-composed blit keyed by
+the pose, and an outlined and a plain draw of one pose are two different
+pictures. A plain unit therefore takes the uncached compositor and pays
+`HUMAN_MISS_K`. That is the whole cost, and it falls on the units that are NOT
+the victim, during the action only.
+
+### Meteor's pull-out is short, and quantising it made it shorter
+
+The file ramps the scale 1.00 -> 0.398 -> 1.00 over 52 frames of its 229:
+
+    threshold   frames below it   held
+    0.60        f 97..124         0.93 s
+    0.70        f 91..125         1.17 s
+    0.75        f 88..126         1.30 s
+    0.80        f 85..127         1.43 s
+    0.90        f 78..129         1.73 s
+
+There is nothing between 1:1 and 1:2 at 160x100, so the only choice is *when* to
+step. Switching on the 0.70 that decides **whether** an effect needs a half view
+showed the pull-back for 1.17 s of a 1.73 s move, and it read as a blink.
+`TI_PULL_HOLD = 0.90` holds the half view over the whole stretch the camera is
+meaningfully out; `TI_PULL_OUT = 0.70` still decides whether it earns one.
+
+Two things stay true whatever the threshold: the move **is** short in the
+original (1.7 s of 7.6), and at its deepest the file asks for x0.40 where a
+halved view gives x0.50, so the port is never out far enough at the bottom.
+
+### The effects already in the game are at the budget's edge
+
+This is measured in [COMBAT_FX.md](../../../../games/fft/campaign/COMBAT_FX.md),
+not estimated:
+
+    battle-act, no effect layer      263,424 / 360,000     96,576 free
+    with the focus dimming           321,476 / 360,000     38,524 free
+    the dimming alone                 46,638 a frame, at its floor in C
+
+The Stasis Sword spike the game draws today is **20 rows where E173 asks for
+82** -- a quarter of the original's proportion -- and that is a measured limit:
+24 rows passes at 354,480, 32 rows fails at 364,110. Composing the dimmed
+picture once instead of dimming every frame works and is **refused on one
+number**, 397,286 on the composing frame.
+
+So the budget for a decoded effect is not 230,000 a frame. It is **38,524**
+beside the dimming, or 96,576 without it. Every figure in the trim table above
+is against the 230,000 and therefore optimistic by that much again.
