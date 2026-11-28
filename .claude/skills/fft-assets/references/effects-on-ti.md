@@ -853,3 +853,30 @@ by 10 % and for the reason they have missed at every stage: their object is one
 ball drawn as about 145 overlapping quads in a single frame. One filled disc in
 place of that pile puts both of them inside the budget with room, and it is a
 renderer decision, not another concession to the picture.
+
+### The cut-away: the engine already draws the strict minimum
+
+"Only the victims, the least map possible, two colours" is a regime the engine
+already has. `screen_scene()`'s cut-away fills the screen with a flat field and
+the unit pass then draws **only the two units the action concerns**; nothing is
+dimmed, because a uniform field has nothing to dim. It is wired to tall effects
+only (`FX_SPIKE_H > FX_TALL`), and `-DFFT_FX_CUTAWAY_ALWAYS` holds it for the
+whole wash so the look can be judged.
+
+Measured on the same harness (`--fx-cutaway`):
+
+                          pic       moyenne    mediane    la moins chere
+    sans              338,710       247,140    251,676      ~247,000
+    image gardee      337,930       221,316    206,850       139,106
+    coupe au decor    339,322       204,464    193,920       145,400
+
+The cut-away and the kept picture buy about the same on the mean and the floor,
+and **neither moves the peak**: the peak frame of the action is not a wash frame.
+They are not alternatives -- the cut-away is a look, the kept picture is a
+technique -- and the cut-away's floor is reached without keeping anything, which
+is why it is the simpler of the two to ship.
+
+In two colours the flat field becomes white (the dark plane alone), the effect
+is drawn black with its core punched back to white, and the victim keeps the
+outline it has. The seven rendered that way are the gallery this section was
+written from.
