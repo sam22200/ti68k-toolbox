@@ -578,6 +578,32 @@ class EmitterMotion(unittest.TestCase):
         self.assertAlmostEqual(at0[0], at1[0], places=5)
 
 
+class TiPlan(unittest.TestCase):
+    """The port's reading of an effect: routine per quad, and the budget."""
+
+    def test_a_quad_picks_its_routine_by_size(self):
+        """4 px or less is a pixel OR, 16 or less a grey masked sprite, bigger a
+        dithered flat at `GrayFastFillRect_R`'s 2.3 cycles a pixel."""
+        self.assertEqual(A.ti_quad_cost(3, 3), A.TI_COST_PIXEL)
+        self.assertEqual(A.ti_quad_cost(8, 6), A.TI_COST_SPRITE8)
+        self.assertEqual(A.ti_quad_cost(16, 9), A.TI_COST_SPRITE16)
+        big = A.ti_quad_cost(32, 32)
+        self.assertAlmostEqual(big, int(A.TI_FLAT_PER_PX * 1024) + A.TI_FLAT_SETUP)
+        self.assertLess(big, 4 * A.TI_COST_SPRITE16)      # a flat beats four sprites
+
+    def test_the_plan_reads_as_lines_a_port_can_act_on(self):
+        plan = dict(scroll_px=553, pull_out=0.40, zoom_in=1.06, half_view=True,
+                    quads={'pixel': 10, 'sprite': 20, 'flat': 5},
+                    peak=1792392, mean=928313, over_30fps=7.8, over_15fps=3.9,
+                    anchor='map centre', per_victim=False, frames=229,
+                    sprite_bytes=410, sprites=14)
+        text = '\n'.join(A.ti_plan_text(plan))
+        self.assertIn('scroll 553 px', text)
+        self.assertIn('halve the view', text)
+        self.assertIn('once (anchored to map centre)', text)
+        self.assertIn('(trim)', text)
+
+
 class ScreenOrigin(unittest.TestCase):
     """The battle's drawing area is not at the origin."""
 
@@ -629,15 +655,19 @@ class EffectCamera(unittest.TestCase):
         self.assertEqual(tab['position'][0], (4, 5, 6))
         self.assertEqual(tab['zoom'][0], (7, 8, 9))
 
-    def test_a_given_zoom_of_one_is_a_third_bigger(self):
-        """The tactical view is 0xC00; an effect asking for ONE asks for x1.33."""
+    def test_a_given_zoom_of_one_changes_nothing(self):
+        """An effect starts from ONE, so a `zoom = ONE` keyframe is the no-op it
+        looks like. Four of the seven decoded effects are exactly x1.00 over
+        their whole run because of it."""
         sec = self.section(main=[(4, (0,) * 3, (0,) * 3, (A.CAMERA_ONE,) * 3, 0x0844)])
         play = A.camera_play(sec, 6)
-        # The engine steps the frame counter before it interpolates, so frame 0
-        # already carries the move's first step rather than its start.
-        self.assertLess(play[0]['scale'], 1.15)
-        self.assertAlmostEqual(play[4]['scale'], A.CAMERA_ONE / float(A.CAMERA_ZOOM_OUT),
-                               places=2)
+        self.assertAlmostEqual(play[0]['scale'], 1.0, places=3)
+        self.assertAlmostEqual(play[4]['scale'], 1.0, places=3)
+
+    def test_a_pull_out_is_read_against_that_start(self):
+        """Half of ONE is a x0.50 pull-out, which is what the port does model."""
+        sec = self.section(main=[(4, (0,) * 3, (0,) * 3, (A.CAMERA_ONE // 2,) * 3, 0x0844)])
+        self.assertAlmostEqual(A.camera_play(sec, 6)[4]['scale'], 0.5, places=2)
 
     def test_the_cleanup_table_answers_after_the_others(self):
         """Its thresholds are relative to the end of the per-target window.
@@ -658,8 +688,10 @@ class EffectCamera(unittest.TestCase):
         a pan is a scroll, a zoom a second composed view, a turn impossible."""
         still = self.section(main=[(4, (0,) * 3, (0,) * 3, (0,) * 3, 0)])
         self.assertEqual(A.camera_moves(still), ['still'])
-        zoomed = self.section(main=[(4, (0,) * 3, (0,) * 3, (A.CAMERA_ONE,) * 3, 0x0844)])
+        zoomed = self.section(main=[(4, (0,) * 3, (0,) * 3, (A.CAMERA_ONE * 2,) * 3, 0x0844)])
         self.assertTrue(any('zoom in' in m for m in A.camera_moves(zoomed)))
+        out = self.section(main=[(4, (0,) * 3, (0,) * 3, (A.CAMERA_ONE // 2,) * 3, 0x0844)])
+        self.assertTrue(any('pull-out' in m for m in A.camera_moves(out)))
         panned = self.section(main=[(6, (0,) * 3, (0, -400, 0), (0,) * 3, 0x0802)])
         self.assertTrue(any('travelling' in m for m in A.camera_moves(panned)))
         turned = self.section(main=[(6, (0, 2048, 0), (0,) * 3, (0,) * 3, 0x0801)])
