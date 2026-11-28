@@ -739,3 +739,60 @@ So the gap is about **32,658 cycles on one frame**, on a frame where `HUD_K`
 (60) and `RING_K` (30) are already deferrable through `W->left`. **This is not
 measured and must not be claimed.** It is the experiment to run, and it is worth
 far more than any further trimming of emitters.
+
+## The test: the picture kept, measured
+
+`games/fft/fx_keep.inc`, behind `FFT_FX_KEEP`, and measured with the engine's own
+cycle harness (`campaign/check_capacity_render.py --case battle-fx --combat-fx
+--fx-keep`, 90 frames of a real action on the real battlefield, 13 actors):
+
+                        pic       moyenne    mediane    la moins chere
+    sans              338,710     247,140    251,676      ~247,000
+    image gardee      337,930     221,316    206,850       139,106
+
+**A served frame leaves 220,894 cycles against the 22,070 the peak leaves
+today** -- ten times -- and the peak does not move, so the gate still passes.
+Twenty-one frames of ninety were served, three compositions.
+
+    effet                C30        C15        T30        T15
+    Stasis Sword        3.1x       1.6x       2.4x       1.2x
+    Cure 4              3.6x       1.8x       1.7x     0.84 OK
+    Haste               3.3x       1.6x       1.9x     0.96 OK
+    Flare               7.4x       3.7x       6.5x       3.3x
+    Holy               10.9x       5.4x       3.4x       1.7x
+    Night Sword        14.6x       7.3x       2.8x       1.4x
+    Meteor             28.1x      14.1x       6.2x       3.1x
+
+### The four things the measurement taught, in the order they cost time
+
+1. **Three bytes in `Work` is three bytes too many.** The first build put the
+   state there, and the native run came back `identity 0xff0000` with no battle:
+   `sizeof(Work)` feeds `MOD_SIG` and the modules were built without the flag.
+   Statics cost the same three bytes and leave the signature alone.
+2. **The units are not still during a wash.** With their pose in the signature
+   the scenario composed 37 times and served 2 frames: thirteen actors breathe on
+   thirteen phases and one of them changes almost every frame. Freezing the pose
+   of every unit but the focused one took it to 34 served, 5 composed. That is a
+   deliberate visual concession and it is what makes the idea work at all.
+3. **The glints are part of the picture.** Frozen with it, 19 pixels of 16,000
+   differ from a frame that animates them. The water holding still for a second
+   is what "the picture does not change" means.
+4. **A partly kept picture is harmless, and that is what pays for it.** The
+   composing frame alone is 375,770 -- over. But the units already baked sit
+   exactly where the ordinary pass draws them again, so blitting a half-kept
+   picture and drawing over it gives the same screen. Spread over four frames
+   (`FX_KEEP_SLICES`) the peak returns to 337,930. The engine's own
+   quarter-by-quarter save cannot be spread that way, because there `W->bg` holds
+   the scene and half a scene is not a scene.
+
+`W->left` is no use as a gate here: it is a reservation, and in the 13-actor
+capacity case it books 547k to 619k for a frame that measures 331k, so no frame
+ever looks affordable.
+
+### What is still not answered
+
+The gain is on the median and the floor, **not on the peak**: the peak frame of
+the action is a composing frame and still costs what it did. An effect drawing
+its own heaviest frame on a composing frame has 22,070, not 220,894. Whether the
+two peaks can be kept apart -- the composition starts at the wind-up, before the
+effect draws anything -- is the next measurement, not a result.

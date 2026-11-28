@@ -112,7 +112,13 @@ int main(int argc,char **argv)
     limit=(unsigned)atoi(argv[2]);if(sw_load_script(&script,argv[3]))return 3;
     sw_init((u16)atoi(argv[1]));
     for(i=0;i<limit;i++)if(!sw_step(sw_script_keys(&script,rt_frame)))break;
-    printf("capacity checksum %04X identity %08lX\n",sw_checksum(),(unsigned long)identity());
+    #if defined(FFT_FX_KEEP) && !defined(__m68k__)
+    {extern unsigned long fx_keep_served,fx_keep_baked;
+     extern long fx_keep_left_min,fx_keep_left_max,fx_keep_tries;
+     printf("kept picture: %lu served, %lu composed; %ld tries, left %ld..%ld\n",
+            fx_keep_served,fx_keep_baked,fx_keep_tries,fx_keep_left_min,fx_keep_left_max);}
+#endif
+printf("capacity checksum %04X identity %08lX\n",sw_checksum(),(unsigned long)identity());
     return sw_write_png(argv[4],1);
 }
 #else
