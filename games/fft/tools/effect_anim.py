@@ -1330,15 +1330,19 @@ CAMERA_SOURCES = {0x000: 'target', 0x020: 'current yaw/roll', 0x040: 'given',
                   0x060: 'saved pitch', 0x080: 'map centre', 0x0c0: 'current',
                   0x100: 'saved', 0x140: 'caster', 0x180: 'target average',
                   0x1c0: 'cursor tile'}
-# `battle_camera_zoom_map` has exactly two levels: ONE zoomed in, 0xC00
-# zoomed out. The tactical view a spell is cast from is the zoomed-out one, and
-# an effect that writes `zoom = ONE` -- which Haste and Meteor both do on their
-# first keyframe -- is therefore asking for x1.33, not for nothing. Starting the
-# preview at ONE made every such keyframe a no-op; the console's own frames
-# align onto the scene at 1.4-1.6 by correlation, which is that 1.33 within the
-# precision of a measurement taken through a fade.
-CAMERA_ONE = 4096                       # libgte's ONE: zoomed in
-CAMERA_ZOOM_OUT = 0xC00                 # the tactical view an effect starts from
+# `battle_camera_zoom_map` has exactly two levels: ONE zoomed in, 0xC00 zoomed
+# out. **An effect starts from ONE**, because the battle has already pushed in
+# on the action by the time the spell resolves -- not from the tactical 0xC00.
+# Read that way, four of the seven decoded effects come out at exactly x1.00
+# over their whole run: their `zoom = ONE` keyframe is the no-op it looks like,
+# and Stasis Sword, Night Sword, Cure 4 and Haste simply do not zoom. Only
+# Holy (x0.75), Flare (x1.66) and Meteor (x0.40) move the scale at all.
+#
+# Starting at 0xC00 instead gave every effect a x1.33 push-in. Correlating the
+# console's own frames was too weak to settle it either way (0.09 to 0.20
+# through the fades), and the exact x1.00 on four files is the stronger signal.
+CAMERA_ONE = 4096                       # libgte's ONE: zoomed in, and the start
+CAMERA_ZOOM_OUT = 0xC00                 # the tactical view, before the push-in
 
 
 def camera_table(sec7, at, n):
@@ -1536,7 +1540,7 @@ def camera_moves(sec7, hits=1, centre=None):
     return out or ['still']
 
 
-def camera_play(sec7, frames, hits=1, zoom0=CAMERA_ZOOM_OUT, centre=None):
+def camera_play(sec7, frames, hits=1, zoom0=CAMERA_ONE, centre=None):
     """The effect camera frame by frame, about the target: angles, position, zoom.
 
     `battle_camera_advance_effect_tracks` arms a track only while it is idle,
@@ -1590,6 +1594,125 @@ def _scene_through(scene, anchor, at, zoom):
                            (k, 0.0, anchor[0] - at[0] * k,
                             0.0, k, anchor[1] - at[1] * k),
                            resample=_I.BILINEAR)
+
+
+# ------------------------------------------------- the TI port's own reading
+# What a port needs to decide BEFORE it draws: whether the camera move can be
+# transposed, how the quads split between the three drawing routines, and what
+# the whole thing costs against a 360,000-cycle frame. The costs are the ones
+# measured in `ti68k-performance.md` with `ti-cycles` on datasheet timings.
+TI_COST_PIXEL = 200        # a quad of 4 px or less: one pixel OR
+TI_COST_SPRITE8 = 2700     # a grey masked 8x8
+TI_COST_SPRITE16 = 4600    # a grey masked 16x16
+TI_FLAT_PER_PX = 2.3       # GrayFastFillRect_R: 37k for 160x100
+TI_FLAT_SETUP = 800
+TI_BUDGET_30 = 230000      # a frame, less what the scene costs to restore
+TI_PULL_OUT = 0.70         # below this the port halves the view it already holds
+
+
+def ti_quad_cost(w, h):
+    """One quad, by the routine its size calls for."""
+    s = max(w, h)
+    if s <= 4:
+        return TI_COST_PIXEL
+    if s <= 8:
+        return TI_COST_SPRITE8
+    if s <= 16:
+        return TI_COST_SPRITE16
+    return int(TI_FLAT_PER_PX * w * h) + TI_FLAT_SETUP
+
+
+def ti_plan(raw, sec, effect_id, centre=None, hits=1):
+    """Everything the FFT TI port needs to decide, read from the effect file.
+
+    Returns a dict: the camera verdict (scroll, pull-out, what cannot be done),
+    how the quads split, the cost per frame at 30 and 15 fps, the sprite bytes,
+    and the contrast settings. Nothing here is a guess -- each number comes out
+    of the file or out of a measured routine cost.
+    """
+    fr, seqs, cs = frames(sec[0]), script(sec[1]), cast(sec[3])
+    ph = phases(sec[7]) or {}
+    cam = camera_play(sec[7], ph.get('total', 0), hits=hits, centre=centre)
+    tl = schedule(fr, seqs, cs, ph, True, cur=curves(sec[4]), centre=centre,
+                  cam=cam, phys=physics(sec[3])) or []
+    flat = camera()
+
+    # --- the camera, and what of it transposes
+    py = [flat(*c['position'])[1] * TI_SCALE for c in cam] or [0]
+    px = [flat(*c['position'])[0] * TI_SCALE for c in cam] or [0]
+    zs = [c['scale'] for c in cam] or [1.0]
+    scroll = max(max(map(abs, px)), max(map(abs, py)))
+    plan = dict(scroll_px=int(scroll), pull_out=min(zs), zoom_in=max(zs),
+                half_view=min(zs) < TI_PULL_OUT)
+
+    # --- how the quads split between the three routines
+    from collections import Counter, defaultdict
+    kind, per = Counter(), defaultdict(int)
+    for d in tl:
+        c = 0
+        for p in fr[d['frame']]:
+            xs = [q[0] for q in p['pts']]
+            ys = [q[1] for q in p['pts']]
+            w = int((max(xs) - min(xs)) * TI_SCALE)
+            h = int((max(ys) - min(ys)) * TI_SCALE)
+            s = max(w, h)
+            kind['pixel' if s <= 4 else 'sprite' if s <= 16 else 'flat'] += 1
+            c += ti_quad_cost(w, h)
+        for f in range(d['t'] // 2, (d['t'] + max(d['ticks'], 1)) // 2 + 1):
+            per[f] += c
+    plan['quads'] = dict(kind)
+    plan['peak'] = max(per.values()) if per else 0
+    plan['mean'] = sum(per.values()) // len(per) if per else 0
+    plan['over_30fps'] = plan['peak'] / float(TI_BUDGET_30)
+    plan['over_15fps'] = plan['peak'] / float(2 * TI_BUDGET_30)
+
+    # --- what it is anchored to decides whether it replays per victim
+    anchors = Counter(struct.unpack_from('<H', m['raw'], 2)[0] & effect_mesh.ORIGIN_MASK
+                      for m in cs)
+    top = anchors.most_common(1)[0][0] if anchors else 0
+    plan['anchor'] = effect_mesh.ORIGIN_NAMES.get(top, hex(top))
+    plan['per_victim'] = top == effect_mesh.ORIGIN_TARGET
+    plan['frames'] = ph.get('total', 0)
+
+    # --- sprite bytes: only the quads of 16 px or less become sprites
+    seen = set()
+    for c in sorted({op[1] for s in seqs for op in s if op[0] == 'frame' and op[1] < len(fr)}):
+        for p in fr[c]:
+            xs = [q[0] for q in p['pts']]
+            ys = [q[1] for q in p['pts']]
+            w = max(1, int((max(xs) - min(xs)) * TI_SCALE))
+            h = max(1, int((max(ys) - min(ys)) * TI_SCALE))
+            if max(w, h) <= 16:
+                seen.add((p['u'], p['v'], p['w'], p['h'], w, h))
+    plan['sprite_bytes'] = sum(((w + 7) // 8) * h * 3 for *_, w, h in seen)
+    plan['sprites'] = len(seen)
+    return plan
+
+
+def ti_plan_text(plan):
+    """The plan as the lines a port would act on."""
+    out = []
+    cam = []
+    if plan['scroll_px'] >= 8:
+        cam.append('scroll %d px' % plan['scroll_px'])
+    if plan['half_view']:
+        cam.append('halve the view (x%.2f)' % plan['pull_out'])
+    if plan['zoom_in'] > 1.15:
+        cam.append('asks x%.2f in -- NOT ported, stay 1:1' % plan['zoom_in'])
+    out.append('camera    : %s' % (', '.join(cam) or 'nothing to do, 1:1'))
+    q = plan['quads']
+    out.append('quads     : %d pixels, %d sprites, %d flats'
+               % (q.get('pixel', 0), q.get('sprite', 0), q.get('flat', 0)))
+    out.append('cost      : %d mean, %d peak -- x%.1f of a 30 fps frame, x%.1f at 15 fps %s'
+               % (plan['mean'], plan['peak'], plan['over_30fps'], plan['over_15fps'],
+                  'OK' if plan['over_15fps'] <= 1.0 else '(trim)'))
+    out.append('sprites   : %d unique, %.1f KB' % (plan['sprites'], plan['sprite_bytes'] / 1024.0))
+    out.append('played    : %s (anchored to %s), %d frames for one victim'
+               % ('once per victim' if plan['per_victim'] else 'once',
+                  plan['anchor'], plan['frames']))
+    out.append('contrast  : scene quantised once, effect over it, outline per pixel '
+               'against the scene under it')
+    return out
 
 
 def render(raw, fr, seqs, cs, size, anchor, scale, raw_sections=None, scatter=True, grow=False,
@@ -1899,6 +2022,8 @@ def main():
                          'Gariland from the roof tile is 42,96,0')
     ap.add_argument('--eye', action='store_true',
                     help='play the effect camera over the render: pan, zoom, scene and all')
+    ap.add_argument('--ti-plan', action='store_true', dest='ti_plan',
+                    help='what the FFT TI port should do with this effect')
     ap.add_argument('--camera', action='store_true',
                     help='section 7: the effect camera, keyframes then frame by frame')
     ap.add_argument('--render', type=Path, help='PNG per frame plus a GIF, in this directory')
@@ -1961,6 +2086,11 @@ def main():
                       % (f, '%d,%d,%d' % tuple(int(v) for v in c['position']),
                          '%d,%d,%d' % tuple(int(v) for v in c['zoom']), c['scale']))
             prev = row
+
+    if a.ti_plan:
+        centre = [int(v) for v in a.map_centre.split(',')] if a.map_centre else None
+        for line in ti_plan_text(ti_plan(raw, sec, a.id, centre=centre)):
+            print(' ' + line)
 
     if a.cells:
         for i, polys in enumerate(fr):

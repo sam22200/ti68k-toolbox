@@ -368,3 +368,53 @@ alone is not enough over a white field.
 
 That is a per-effect override of a global rule, and it belongs with the effect's
 other thresholds.
+
+## One command for the port's whole reading: `--ti-plan`
+
+Everything above is now derived from the file rather than looked up, so the
+port's decisions come out of `effect_anim.py <id> --ti-plan`:
+
+    E163  Stasis Sword
+     camera    : nothing to do, 1:1
+     quads     : 813 pixels, 1116 sprites, 365 flats
+     cost      : 126728 mean, 336789 peak -- x1.5 of a 30 fps frame, x0.7 at 15 fps OK
+     sprites   : 125 unique, 4.4 KB
+     played    : once per victim (anchored to target), 86 frames for one victim
+     contrast  : scene quantised once, effect over it, outline per pixel against
+                 the scene under it
+
+    E047  Meteor
+     camera    : scroll 553 px, halve the view (x0.40)
+     cost      : 928313 mean, 1792392 peak -- x7.8 of a 30 fps frame, x3.9 at 15 fps (trim)
+     played    : once (anchored to map centre), 229 frames
+
+    E031  Flare
+     camera    : asks x1.66 in -- NOT ported, stay 1:1
+
+Each line is a decision, and each number comes out of the file or out of a
+routine cost measured with `ti-cycles`:
+
+* **camera** -- the pan in TI pixels, whether the view has to be halved
+  (`scale < 0.70`), and a zoom-in named only to say it is not ported. An effect
+  starts from `ONE`, so four of the seven have nothing to do at all.
+* **quads** -- how they split between the pixel OR, the grey masked sprite and
+  the dithered flat, which is what sets the cost.
+* **cost** -- against 230,000 cycles (a frame, less the scene's restore), then
+  against the 15 fps the port runs effects at.
+* **played** -- `target` anchors replay per victim, `map centre` and
+  `cursor tile` play once. The passes do not overlap, so this lengthens the
+  animation without raising the per-frame cost.
+* **sprites** -- only the quads of 16 px or less, deduplicated.
+
+### The outline adapts to what is under it
+
+Fixing the outline black works over pale scenery and vanishes over dark. Each
+outline pixel takes the opposite of the scene beneath it -- scene at level 2-3
+gives black, 0-1 gives white. It costs nothing extra: that pixel was being read
+to be written anyway.
+
+The same rule saves the lit-victim idea. Forcing the high plane under a sprite's
+mask (`hi |= 1`) raises a unit a level -- 0 bytes, one OR in the blit already
+being done -- but a unit raised to white **disappears into pale scenery**, and
+its usual white outline no longer helps. With the adaptive outline it reads on
+either background.
