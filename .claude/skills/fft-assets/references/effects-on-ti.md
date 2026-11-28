@@ -157,3 +157,214 @@ section 7.
    quads prove the dithered flat.
 5. **Holy**, then **Meteor** -- both need the quad cap, and Meteor needs its
    rock re-authored for a camera that cannot pull out.
+
+## Pre-rendering the frames instead: measured, and not worth it
+
+The obvious alternative to replaying the choreography is to ship the frames as
+2D sprites. Each effect's bounding box clamped to the screen, two planes, at
+15 fps:
+
+    effect   frames   TI box     raw       ZX0 est.
+    Haste        33    52x73    32.9 KB     9.9 KB
+    Flare        38    88x100   81.6 KB    24.5 KB
+    Stasis       33   101x100   83.8 KB    25.1 KB
+    Night        54    87x100  116.0 KB    34.8 KB
+    Cure 4       50   160x100  195.3 KB    58.6 KB
+    Meteor       96   160x100  375.0 KB   112.5 KB
+    Holy        106   160x100  414.1 KB   124.2 KB
+
+**390 KB packed for the seven, against 11.8 KB of replayed sprites** -- 33x.
+And it buys no CPU: ZX0 unpacks at 41 cycles a byte, so a 4,000-byte frame is
+**164k cycles**, 23 % of the 15 fps budget before anything is drawn. A ZX0
+stream is not random-access either, so each frame would need its own block and
+the ratio would fall to 40-50 %, i.e. ~550 KB.
+
+The one exception is **Haste at 9.9 KB** -- small enough to keep as a fallback,
+not as a strategy.
+
+## Four greys: quantise the scene once, then draw the effect over it
+
+The preview's `--ti` quantises **scene and effect together**, and that is not
+what the calculator does. The scene is already four greys, composed offline;
+the effect is drawn on top through its own mask. Quantising the sum lets the
+scenery eat all four levels, and a `base/2` keyframe drops the whole screen to
+black.
+
+Composing the way the TI will -- scene quantised once, effect laid over it --
+the effects read. Four variants tried on Stasis Sword:
+
+    two levels (halo grey, core white)     legible, but merges with pale scenery
+    + a black outline around the halo      clearly better: the silhouette reads
+    core white only, black outline         sharpest, loses the glow
+    dithered halo, white core, outline     best balance
+
+**The black outline is what makes it work.** The project's rule is a white
+outline for sprites against scenery; an effect is already white, so it needs
+the opposite -- one dilated pixel of black between the glow and the map.
+
+The threshold has to be **per effect**, not global. On the same settings:
+Stasis Sword, Night Sword and Flare read perfectly; **Cure 4's sparse halo
+turns into hatched noise** because the outline follows every mote, and
+**Haste's rings nearly vanish** because its light is faint. Cure 4 wants a
+higher core threshold with no outline on the motes; Haste wants a lower one.
+
+## The camera, measured in TI pixels
+
+How far each effect's camera actually moves, converted at 0.625:
+
+    effect    pan x    pan y   zoom min   zoom max
+    Stasis        0        0       1.00       1.33
+    Night         0        9       1.01       1.33
+    Holy          0       27       1.00       1.33
+    Cure 4        0        9       1.01       1.33
+    Flare         0        0       1.01       2.22
+    Haste         0        0       1.03       1.33
+    Meteor       19      629       0.53       1.41
+
+* **Horizontal pan is zero everywhere but Meteor (19 px).** Scrolling left and
+  right buys nothing.
+* **Vertical pan is 9 to 27 px** for Night Sword, Cure 4 and Holy -- trivial as
+  a scroll of the composed view, and worth doing: it is the camera leaning into
+  the target. Meteor's 629 px is a different animal.
+* **Every effect asks for x1.33** at some point, the push-in from the tactical
+  view. It can simply be skipped: it adds no information, only emphasis.
+* **Only two need a real scale change**: Flare to x2.22 and Meteor down to
+  x0.53.
+
+### Simulating the pull-out
+
+Tried on Meteor's scene in four greys: a pan of 30 px works against a composed
+view with margin; 60 px runs off it. A x0.53 pull-out leaves the scene occupying
+half the screen with black around it -- so it needs a view composed **1.9x
+larger than the screen**, 304x190, which is 38x190x2 = **14.4 KB** in two
+planes against 4 KB for a screen-sized one. That is affordable, and it is the
+shape of the user's suggestion: keep a coarse, wide view for the pull-out and
+the normal one for everything else.
+
+## What the seven actually cost, replayed
+
+Sprites are only the quads of 16 px or less (the bigger ones are dithered
+flats). Quantised to four greys plus a mask at the TI's 0.625 scale, and
+deduplicated:
+
+    effect    unique sprites    bytes
+    Stasis               113    4.5 KB
+    Cure 4                27    1.5 KB
+    Haste                 26    1.6 KB
+    Flare                 14    0.5 KB
+    Meteor                13    0.4 KB
+    Holy                  12    0.5 KB
+    Night                  9    0.4 KB
+    ------------------------------------
+    sum per effect       214    9.6 KB
+    pooled across all    204    9.4 KB   (-2%)
+
+**Pooling buys 2 %.** Approximate dedup does not save it either: allowing a
+sprite to stand in for another of the same size differing by up to 1, 2, 4 or 8
+pixels gives 9.3, 9.3, 9.1 and 8.6 KB -- **9 % at eight pixels of error**,
+which is already a visible change at this size. These are animation frames of
+one shape shrinking, so every cell genuinely differs. Factoring sprites is not
+the lever.
+
+The lever is **not storing the draws**. The choreography can either be
+simulated from its own data or baked into a list of (frame, sprite, x, y):
+
+    effect   emitters  seqs  keyframes   simulated   baked at 15 fps
+    Stasis         12    11         32      1.6 KB          4.6 KB
+    Night           8     6         24      0.7 KB          5.2 KB
+    Holy           16    11         32      1.2 KB         30.4 KB
+    Cure 4         16    14         41      1.1 KB          7.2 KB
+    Flare           6     3         10      0.5 KB         16.1 KB
+    Haste           5     4          9      0.5 KB          4.1 KB
+    Meteor          9     6         27      0.7 KB         73.6 KB
+    ---------------------------------------------------------------
+    total                                   6.2 KB        141.2 KB
+
+Baking is **23x** dearer, and simulating costs almost nothing in CPU: a
+particle's step is an add, a multiply by the damping and the gravity term --
+tens of cycles against the thousands its sprite costs to draw.
+
+### The answer
+
+    sprites        9.4 KB
+    choreography   6.2 KB
+    --------------------
+    seven effects 15.6 KB
+
+Against **390 KB** for pre-rendered frames: **25x less**. 15.6 KB is one
+archived data file read in place, and it leaves the per-effect thresholds and
+the dithered flats free.
+
+## The thresholds that worked, per effect
+
+Composed the way the calculator will -- scene quantised once, effect over it,
+one dilated pixel of black between the glow and the map -- at 15 fps. `core` is
+the 65th percentile of the effect's own lit pixels, scaled where its light is
+faint:
+
+    effect   halo  core  outline on   dithered halo
+    Stasis     12   152  the halo     yes
+    Night      12   112  the halo     yes
+    Holy       12   105  the halo     yes
+    Flare      12   226  the halo     yes
+    Meteor     12    88  the halo     yes
+    Cure 4     14    28  the CORE     yes
+    Haste       5    39  the halo     no
+
+Two needed their own treatment, and both failures were instructive:
+
+* **Cure 4 at halo 28 showed almost nothing**, and at halo 12 with an outline on
+  the halo its sparse motes turned into hatched noise -- the outline follows
+  every speck. Outlining the **core** only, with the halo dithered, reads.
+* **Haste's light is faint**: the generic 65th percentile put its white at 72
+  and the rings vanished. At 0.55 of that (39) with no dither -- its glyphs are
+  small and a checkerboard eats them -- the roman numerals read.
+
+The lesson for the port: the halo/core split is per effect and belongs in the
+effect's record, not in the renderer.
+
+
+## Reading the camera move before drawing anything
+
+`effect_anim.py --camera` now names what the camera does, because the four
+answers have four different prices on a scene that is a photograph: a pan is a
+scroll, a zoom a second composed view, a turn impossible. Over the seven:
+
+    Stasis   zoom in x1.33; camera turn 27 degrees
+    Night    zoom in x1.33; camera turn 27 degrees
+    Holy     travelling 24 px up/down; zoom in x1.33; camera turn 360 degrees
+    Cure 4   zoom in x1.33
+    Flare    zoom in x2.22; camera turn 27 degrees
+    Haste    zoom in x1.33
+    Meteor   travelling 593 px up/down; zoom in x1.41; pull-out x0.53; turn 360
+
+The 27-degree "turns" on four of them are a lean, not a spin, and can be
+ignored. **Holy's 360 is real** -- it is the spin the port set aside from the
+start, found here by reading the file rather than by watching the console.
+
+## The pull-out costs no bytes: subsample the view you already have
+
+Storing a second, wider composed view per orientation would be 4 KB raw and
+~1.5 KB packed, i.e. ~6 KB a map for the four -- per map, and the campaign has
+many. It is not needed.
+
+A x0.53 pull-out is the normal view with **one pixel in two**, and that reads:
+the buildings stay recognisable at 80x50 in four greys. In two 1-bit planes
+taking every other pixel is bit decimation over 4,000 bytes, tens of thousands
+of cycles once, at the start of the effect -- not per frame.
+
+So: **0 bytes of disk, no second view to author, no extra RAM** if the halved
+image is built into a scratch buffer the effect already needs. Only Flare
+(x2.22) and Meteor (x0.53) ask for a scale change at all; the other five top out
+at the x1.33 push-in, which carries no information and can be dropped.
+
+## The sky stays white, except under a white effect
+
+Map skies are white by the port's own rule. Meteor's camera climbs 593 px off
+the top of the composed view, and what fills the gap matters: **with a white sky
+the effect disappears into it**, since the effect is white too. Filling with the
+scene's own grey while the effect runs keeps it readable -- the black outline
+alone is not enough over a white field.
+
+That is a per-effect override of a global rule, and it belongs with the effect's
+other thresholds.
