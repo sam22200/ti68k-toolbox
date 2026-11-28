@@ -1503,6 +1503,39 @@ class _Track:
         return self.cur
 
 
+def camera_moves(sec7, hits=1, centre=None):
+    """What the camera actually does, named: travelling, zoom, pull-out, turn.
+
+    A port has to know this before it draws anything, because the four answers
+    have four different prices on a calculator whose scene is a photograph:
+    a pan is a scroll, a zoom is a second composed view, a turn is impossible.
+    Thresholds are in TI pixels (0.625) and in fractions of the starting zoom.
+    """
+    ph = phases(sec7) or {}
+    cam = camera_play(sec7, ph.get('total', 0), hits=hits, centre=centre)
+    if not cam:
+        return []
+    flat = camera()
+    px = [flat(*c['position'])[0] * TI_SCALE for c in cam]
+    py = [flat(*c['position'])[1] * TI_SCALE for c in cam]
+    zs = [c['scale'] for c in cam]
+    ang = [c['angle'] for c in cam]
+    out = []
+    dx, dy = max(map(abs, px)), max(map(abs, py))
+    if dx >= 8 or dy >= 8:
+        out.append('travelling %s%s'
+                   % ('%.0f px across ' % dx if dx >= 8 else '',
+                      '%.0f px up/down' % dy if dy >= 8 else ''))
+    if max(zs) >= 1.15:
+        out.append('zoom in x%.2f' % max(zs))
+    if min(zs) <= 0.85:
+        out.append('pull-out x%.2f' % min(zs))
+    turn = max(max(abs(a[k]) for a in ang) for k in range(3))
+    if turn >= 256:                       # 4096 is a whole turn: 22.5 degrees
+        out.append('camera turn %.0f degrees' % (turn * 360.0 / 4096))
+    return out or ['still']
+
+
 def camera_play(sec7, frames, hits=1, zoom0=CAMERA_ZOOM_OUT, centre=None):
     """The effect camera frame by frame, about the target: angles, position, zoom.
 
@@ -1918,6 +1951,7 @@ def main():
                          ','.join(what) or '-',
                          tab['angle'][i], tab['position'][i], tab['zoom'][i]))
         ph = phases(sec7) or {}
+        print(' moves: %s' % '; '.join(camera_moves(sec7)))
         play = camera_play(sec7, ph.get('total', 0))
         prev = None
         for f, c in enumerate(play):
