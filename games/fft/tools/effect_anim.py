@@ -1637,25 +1637,49 @@ TI_PULL_OUT = 0.70         # below this the port halves the view it already hold
 TI_PULL_HOLD = 0.90
 
 
-def ti_flat_cost(w, h):
-    """A dithered flat of w x h: `GrayFastFillRect_R`, setup included."""
+# Two colours instead of four: one plane written instead of two. Every one of
+# these is measured with `ti-cycles` in `effect_draw_bench.c`, beside its grey
+# counterpart, because "about half" was not good enough twice already.
+#
+#   routine                 4 greys   2 colours
+#   masked sprite 16x16       4,582       2,512
+#   masked sprite 8x8         2,141       1,222
+#   flat 32x32                6,673       3,202
+#   flat 16x16                    -       1,452
+#   one box restored 16x16    2,489       1,656
+#
+# The flat's line comes from its two sizes: 2.279 cycles a pixel on 869 of setup,
+# against 4.39 on 2,179. The hand-written pixel is left at its grey cost, which
+# over-charges the mono case and is the safe direction.
+TI_MONO_SPRITE16 = 2512
+TI_MONO_SPRITE8 = 1222
+TI_MONO_FLAT_PER_PX = 2.279
+TI_MONO_FLAT_SETUP = 869
+TI_MONO_RESTORE16 = 1656
+
+
+def ti_flat_cost(w, h, mono=False):
+    """A flat of w x h: `GrayFastFillRect_R` or `FastFillRect_R`, setup included."""
+    if mono:
+        return int(TI_MONO_FLAT_SETUP + TI_MONO_FLAT_PER_PX * w * h)
     return int(TI_FLAT_SETUP + TI_FLAT_PER_PX * w * h)
 
 
-def ti_quad_cost(w, h, restore=True):
+def ti_quad_cost(w, h, restore=True, mono=False):
     """One quad: the routine its size calls for, plus undoing it next frame."""
     s = max(w, h)
     if s <= 4:
-        draw = TI_COST_PIXEL
+        draw = TI_COST_PIXEL                     # the same either way: see above
     elif s <= 8:
-        draw = TI_COST_SPRITE8
+        draw = TI_MONO_SPRITE8 if mono else TI_COST_SPRITE8
     elif s <= 16:
-        draw = TI_COST_SPRITE16
+        draw = TI_MONO_SPRITE16 if mono else TI_COST_SPRITE16
     else:
-        draw = ti_flat_cost(w, h)
+        draw = ti_flat_cost(w, h, mono)
     if not restore:
         return draw
-    return draw + (TI_COST_PIXEL if s <= 4 else ti_flat_cost(max(w, 1), max(h, 1)))
+    return draw + (TI_COST_PIXEL if s <= 4
+                   else ti_flat_cost(max(w, 1), max(h, 1), mono))
 
 
 # ------------------------------------------------ what each emitter is FOR
@@ -1759,7 +1783,7 @@ def ti_roles(raw, sec, centre=None, hits=1):
             ys = [q[1] for q in p['pts']]
             w = int((max(xs) - min(xs)) * TI_SCALE)
             h = int((max(ys) - min(ys)) * TI_SCALE)
-            c += ti_quad_cost(w, h)
+            c += ti_quad_cost(w, h, mono=mono)
             b = max(b, w, h)
         cells[d['inst']].add(d['frame'])
         widest[d['inst']] = max(widest[d['inst']], b)
@@ -1793,7 +1817,7 @@ def ti_roles_text(rows):
 
 
 
-def ti_plan(raw, sec, effect_id, centre=None, hits=1, keep=None):
+def ti_plan(raw, sec, effect_id, centre=None, hits=1, keep=None, mono=False):
     """Everything the FFT TI port needs to decide, read from the effect file.
 
     Returns a dict: the camera verdict (scroll, pull-out, what cannot be done),
@@ -1833,7 +1857,7 @@ def ti_plan(raw, sec, effect_id, centre=None, hits=1, keep=None):
             h = int((max(ys) - min(ys)) * TI_SCALE)
             s = max(w, h)
             kind['pixel' if s <= 4 else 'sprite' if s <= 16 else 'flat'] += 1
-            c += ti_quad_cost(w, h)
+            c += ti_quad_cost(w, h, mono=mono)
         for f in range(d['t'] // 2, (d['t'] + max(d['ticks'], 1)) // 2 + 1):
             per[f] += c
     plan['quads'] = dict(kind)
@@ -2208,6 +2232,8 @@ def main():
                          'Gariland from the roof tile is 42,96,0')
     ap.add_argument('--eye', action='store_true',
                     help='play the effect camera over the render: pan, zoom, scene and all')
+    ap.add_argument('--mono', action='store_true',
+                    help='cost the effect in two colours, one plane instead of two')
     ap.add_argument('--ti-roles', action='store_true', dest='ti_roles',
                     help='per emitter: its cost, and whether its texture is an '
                          'object or a light')
@@ -2286,7 +2312,7 @@ def main():
     if a.ti_plan:
         centre = [int(v) for v in a.map_centre.split(',')] if a.map_centre else None
         for line in ti_plan_text(ti_plan(raw, sec, a.id, centre=centre,
-                                         keep=parse_keep(a.keep))):
+                                         keep=parse_keep(a.keep), mono=a.mono)):
             print(' ' + line)
 
     if a.cells:

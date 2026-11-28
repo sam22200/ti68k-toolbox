@@ -61,6 +61,44 @@ static void draw_pixels_raw(short n)
     }
 }
 
+/* In two colours an effect's own quads are one plane, not two. The grey routine
+ * writes light and dark; this writes one. Whether the effect halves with the
+ * screen is the question the two-colour concession really turns on. */
+static void draw_sprites_mono(short n)
+{
+    short i;
+    for (i = 0; i < n; i++)
+        ClipSprite16_MASK_R(7 + 11 * (i & 7), 5 + 9 * (i & 3), 16, sprite, mask, lp);
+}
+
+static void draw_flats_mono(short n)
+{
+    short i;
+    for (i = 0; i < n; i++) {
+        short x = 4 + 30 * (i & 3), y = 6 + 20 * (i & 1);
+        FastFillRect_R(lp, x, y, x + 31, y + 31, 0xFFFFFFFFul);
+    }
+}
+
+static void draw_sprites8_mono(short n)
+{
+    short i;
+    for (i = 0; i < n; i++)
+        ClipSprite8_MASK_R(7 + 11 * (i & 7), 5 + 9 * (i & 3), 8,
+                           (unsigned char *)sprite, (unsigned char *)mask, lp);
+}
+
+/* A second size for the mono flat, so the setup and the per-pixel cost can be
+ * separated instead of extrapolated from one point. */
+static void draw_flats16_mono(short n)
+{
+    short i;
+    for (i = 0; i < n; i++) {
+        short x = 4 + 30 * (i & 3), y = 6 + 20 * (i & 1);
+        FastFillRect_R(lp, x, y, x + 15, y + 15, 0xFFFFFFFFul);
+    }
+}
+
 static void draw_sprites8(short n)
 {
     short i;
@@ -100,6 +138,43 @@ static void restore_boxes_copy(short n)
             const unsigned long *sd = (const unsigned long *)(srcd + (long)(y + r) * 30 + (x >> 3));
             short k;
             for (k = 0; k < longs; k++) { dl[k] = sl[k]; dd[k] = sd[k]; }
+        }
+    }
+}
+
+/* What the port could put back instead of the whole two-plane picture, which the
+ * engine measures at 39,892 a frame in situ:
+ *   - only the rows an effect touches (40 of 100 here);
+ *   - only ONE plane, the screen read as two colours for the length of the wash,
+ *     which also makes the 42,010-cycle dimming pointless -- black and white have
+ *     nothing to dim.
+ * The loop is the engine's own (screen_scene): five long words a row, both planes
+ * or one. */
+static void put_back(short y0, short rows, short planes)
+{
+    short y;
+    for (y = y0; y < y0 + rows; y++) {
+        long o = (long)y * 30;
+        unsigned long *a = (unsigned long *)(lp + o);
+        const unsigned long *p = (const unsigned long *)(srcl + o);
+        a[0] = p[0]; a[1] = p[1]; a[2] = p[2]; a[3] = p[3]; a[4] = p[4];
+        if (planes == 2) {
+            unsigned long *b = (unsigned long *)(dp + o);
+            const unsigned long *q = (const unsigned long *)(srcd + o);
+            b[0] = q[0]; b[1] = q[1]; b[2] = q[2]; b[3] = q[3]; b[4] = q[4];
+        }
+    }
+}
+
+/* ...and the restore that goes with a one-plane screen. */
+static void restore_boxes_mono(short n)
+{
+    short i;
+    for (i = 0; i < n; i++) {
+        short x = (short)((7 + 11 * (i & 7)) & ~31), y = 5 + 9 * (i & 3), r;
+        for (r = 0; r < 16; r++) {
+            long o = (long)(y + r) * 30 + (x >> 3);
+            *(unsigned long *)(lp + o) = *(const unsigned long *)(srcl + o);
         }
     }
 }
@@ -159,6 +234,15 @@ void _main(void)
     BENCH_NAME(9, "the whole screen put back");
     BENCH_NAME(10, "13 box restores by memcpy 16x16");
     BENCH_NAME(11, "the whole screen by memcpy");
+    BENCH_NAME(12, "put back 100 rows, 2 planes");
+    BENCH_NAME(13, "put back 100 rows, 1 plane");
+    BENCH_NAME(14, "put back 40 rows, 2 planes");
+    BENCH_NAME(15, "put back 40 rows, 1 plane");
+    BENCH_NAME(16, "13 mono masked 16x16");
+    BENCH_NAME(17, "4 mono flats 32x32");
+    BENCH_NAME(18, "13 mono masked 8x8");
+    BENCH_NAME(19, "4 mono flats 16x16");
+    BENCH_NAME(20, "13 box restores, 1 plane");
 
     BENCH_BEGIN(5);
     BENCH_BEGIN(4); restore_boxes(SPRITES); BENCH_END(4);
@@ -172,6 +256,15 @@ void _main(void)
     BENCH_BEGIN(9); restore_screen();            BENCH_END(9);
     BENCH_BEGIN(10); restore_boxes_memcpy(SPRITES); BENCH_END(10);
     BENCH_BEGIN(11); restore_screen_memcpy();       BENCH_END(11);
+    BENCH_BEGIN(12); put_back(0, 100, 2);           BENCH_END(12);
+    BENCH_BEGIN(13); put_back(0, 100, 1);           BENCH_END(13);
+    BENCH_BEGIN(14); put_back(30, 40, 2);           BENCH_END(14);
+    BENCH_BEGIN(15); put_back(30, 40, 1);           BENCH_END(15);
+    BENCH_BEGIN(16); draw_sprites_mono(SPRITES);    BENCH_END(16);
+    BENCH_BEGIN(17); draw_flats_mono(FLATS);        BENCH_END(17);
+    BENCH_BEGIN(18); draw_sprites8_mono(SPRITES);   BENCH_END(18);
+    BENCH_BEGIN(19); draw_flats16_mono(FLATS);      BENCH_END(19);
+    BENCH_BEGIN(20); restore_boxes_mono(SPRITES);   BENCH_END(20);
 
     BENCH_SHOT(lp);
     BENCH_STOP();
