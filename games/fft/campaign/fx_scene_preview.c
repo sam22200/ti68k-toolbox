@@ -49,8 +49,11 @@ int main(int argc, char **argv)
         f = unit_feet(st.rot, tgt);
         snprintf(path, sizeof path, "%s/a%03u.png", dir, t);
         sw_write_png(path, 1);
-        printf("t %3u  victim feet %d,%d  focus %u\n",
-               t, f.x - st.camx, f.y - st.camy, W->fx_sel);
+        /* `W->left` is what the engine's own booking has NOT spent this frame,
+         * in kilocycles of the 332 it books. It is the honest answer to "how much
+         * is there for an effect", frame by frame, on the real battlefield. */
+        printf("t %3u  victim feet %d,%d  focus %u  left %dk\n",
+               t, f.x - st.camx, f.y - st.camy, W->fx_sel, W->left);
     }
     return 0;
 }

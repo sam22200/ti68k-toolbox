@@ -4823,7 +4823,7 @@ static void draw_unit_covered(s16 sx, s16 sy, u8 rot, u8 i, const Cover *c)
     s.w = 16;
 #ifdef FFT_CHAPTER
     if(unit_monster(&st.unit[i])) {
-        if(c&&c->bvalid==3)((Cover *)c)->bvalid=0;
+        if(c&&c->bvalid)((Cover *)c)->bvalid=0;
         if(ko_gfx&&draw_monster_ko(sx,sy,rot,i,c?c->depth:255)){sy-=UNIT_FOOT;goto markers;}
         if((r=MONSTER_BODY_DRAW(sx,sy,rot,i,c))!=0){  // markers above a body taller than a human
             if(r>=UNIT_FOOT)sy-=r-UNIT_FOOT+1;
@@ -7786,7 +7786,7 @@ void game_render(void)
             const Cover *c = &W->cover[i];
             n += UNIT_K;
 #ifdef FFT_CHAPTER
-            if(c->bvalid==3)n-=HUMAN_CACHE_K;
+            if(c->bvalid)n-=HUMAN_CACHE_K;    // composed, outlined or plain
 #endif
             if (unit_flash(i)) n += 7;
             if (st.mode == M_ACT) {
@@ -7830,7 +7830,7 @@ void game_render(void)
 #endif
         ) {
 #ifdef FFT_CHAPTER
-            if(c->bvalid==3)c->bvalid=0;        // the human's composed rows used the old cover
+            if(c->bvalid)c->bvalid=0;           // the human's composed rows used the old cover
 #endif
             c->x = f[k].x; c->y = f[k].y; c->depth = f[k].depth; c->rot = st.rot;
             cover(c->cm, f[k].x, f[k].y, f[k].depth);
