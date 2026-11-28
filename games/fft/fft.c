@@ -671,6 +671,17 @@ static void movement_settle(u8 who);
 #endif
 #endif
 static u8 bg_usable(void);
+#ifdef FFT_FX_KEEP
+// Three bytes, and NOT in `Work`: sizeof(Work) feeds MOD_SIG, so a core built with
+// this flag and modules built without it refuse each other and the battle never
+// starts (measured: the native run came back with identity 0xff0000). Statics cost
+// the same three bytes and leave the signature alone. They need no reset -- a stale
+// `fx_keep` is cleared the first time `bg_usable()` says the copy is not current,
+// which a new battle guarantees.
+static u8 fx_keep_on;               // W->bg holds the FINISHED picture, not the scene
+static u16 fx_keep_what;            // what it is a picture of (fx_keep.inc)
+static u8 fx_keep_slice;            // rows kept so far, a slice a frame
+#endif
 
 #ifdef FFT_CHAPTER
 // The three ability slots the sheet's Abil. page names below Secondary, as source ability
@@ -6573,6 +6584,9 @@ static void screen_scene(void)
 #ifndef __m68k__
         {                                      // the tests: the copy is the view's
             static u8 t[2][RT_DRAW_BYTES];
+#ifdef FFT_FX_KEEP
+            if (fx_keep_on) return;            // ...unless it is the finished picture
+#endif
             memcpy(t[0], rt_light, RT_DRAW_BYTES); memcpy(t[1], rt_dark, RT_DRAW_BYTES);
             copy_view();
             bg_used++;
@@ -7650,8 +7664,14 @@ u16 mod_entry(u8 op, u8 a)
 #endif
 #if MOD_CORE
 #ifdef FFT_COMBAT_FX
+#ifdef FFT_FX_KEEP
+static void fx_keep_save(const Feet *f, const u8 *vis);   // fx_keep.inc, after the unit pass
+#endif
 #include "fx_focus.inc"      // combat-effect focus: campaign/COMBAT_FX.md
 #include "fx_play.inc"       // and its schedule and primitives
+#ifdef FFT_FX_KEEP
+#include "fx_keep.inc"       // ...and the finished picture kept across its frames
+#endif
 #endif
 
 // The battle cannot start: the RAM its buffers need (RESOURCES op 12 says how much), else a
@@ -7675,6 +7695,9 @@ void game_render(void)
 #endif
 #ifndef FFT_COMPACT_UI
     u8 ord[UNIT_CAPACITY], vis[UNIT_CAPACITY], i, j, cached, tg;
+#ifdef FFT_FX_KEEP
+    u8 served = 0;                      // W->bg holds this frame's finished picture
+#endif
     s16 n;
     Feet f[UNIT_CAPACITY];
     s16 u, v;
@@ -7797,6 +7820,14 @@ void game_render(void)
     }
     if (AIMING(st.mode) && st.tick & 8 && (tg = unit_at_cell(CURSOR_CELL)) && vis[tg - 1]) n += UNIT_K;
     else tg = 0;
+#ifdef FFT_FX_KEEP
+    // The focus is settled here rather than after the scene, because whether this
+    // frame rebuilds the picture at all depends on it -- and so does what it costs.
+    fx_schedule(f, vis);
+    served = fx_keep_serve(vis);
+    if (served) n = UNIT_K;                    // the focused unit, and nothing else
+    else if (W->fx_sel && !fx_tall()) n += 4 * SAVE_K;   // ...or this frame keeps the picture
+#endif
     if (st.morph_mask) n += 20;
     if (st.banner) n += BN_K + DK_K - HUD_K;   // the banner and its shade instead of the HUD
     n += W->upd_k;
@@ -7807,15 +7838,27 @@ void game_render(void)
     ZE(6);
     if (cached && !bg_usable()) W->left -= VIEW_K - BG_K;
     ZB(3); screen_scene();
-    if (W->bg_drawn) draw_glints();            // (not while the camera pans: the view copied, ~105k)
+    if (W->bg_drawn
+#ifdef FFT_FX_KEEP
+        && !served            // the glints are IN the kept picture, and stay where they were:
+                              // a wash lasts a second or two and the water holding still for it
+                              // is what "the picture does not change" means
+#endif
+        ) draw_glints();                       // (not while the camera pans: the view copied, ~105k)
     if (st.banner && !st.morph_mask) bn_shade();                 // (the scenery only: the units stay bright)
     ZE(3);
     ZB(4);
 #ifdef FFT_ACTOR_BANK
     render_poses=0;
+#ifdef FFT_FX_KEEP
+    // Only the focused unit's pose is wanted while the picture is kept: the others
+    // hold theirs, so decoding a new one for them would be work thrown away.
+    if (served) { actor_show(vis, st.atk); actor_show(vis, st.tgt); W->actor_budget = 0; }
+    else
+#endif
     actor_animate(vis);
 #endif
-#ifdef FFT_COMBAT_FX
+#if defined(FFT_COMBAT_FX) && !defined(FFT_FX_KEEP)
     // The focus has to be settled before the units are drawn, because on a cut-away only
     // the two the action concerns are drawn at all.
     fx_schedule(f, vis);
@@ -7841,6 +7884,11 @@ void game_render(void)
 #ifdef FFT_COMBAT_FX
         if (W->fx_sel && fx_tall() && k != st.atk && k != st.tgt) continue;
 #endif
+#ifdef FFT_FX_KEEP
+        // Served: the kept picture has them all. Composing: all but the focused one,
+        // which fx_apply draws after the dimming and which must not be baked.
+        if (served || k == fx_keep_focus()) continue;
+#endif
         if (st.mode == M_ACT && k == st.atk) draw_weapon(f[k].x, f[k].y, k, f[k].depth);
         draw_unit_covered(f[k].x - st.camx, f[k].y - st.camy, st.rot, k, c);
     }
@@ -7855,6 +7903,9 @@ void game_render(void)
     // A flat 32 withheld ~13k of optional HUD work on the 95.7% of battle decodes that
     // are plain, and under-reserved by 13k on the rest.
     W->left-=(s16)(W->actor_misses*ACTOR_MISS_K+W->actor_mirror*ACTOR_FLIP_K);
+#endif
+#ifdef FFT_FX_KEEP
+    if (!served && W->fx_sel && !fx_tall()) fx_keep_save(f, vis);  // all but the focused unit
 #endif
 #ifdef FFT_COMBAT_FX
     {                                      // the picture is finished: it is dimmed unless

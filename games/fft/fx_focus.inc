@@ -81,7 +81,14 @@ static u8 fx_apply(const Feet *f, const u8 *vis)
     // The focused unit returns to normal brightness, still occluded by the scenery:
     // its cover mask is the one the ordinary pass just used. A unit out of the view has
     // no mask and nothing to redraw, which is why vis is checked and not just the index.
-    if (sel != FX_ALL && --sel < NUNIT && vis[sel])
+    if (sel != FX_ALL && --sel < NUNIT && vis[sel]) {
+#ifdef FFT_FX_KEEP
+        // The ordinary pass skipped this unit so that it would not be baked, and
+        // the weapon it may be swinging went with it.
+        if (st.mode == M_ACT && sel == st.atk)
+            draw_weapon(f[sel].x, f[sel].y, sel, f[sel].depth);
+#endif
         draw_unit_covered(f[sel].x - st.camx, f[sel].y - st.camy, st.rot, sel, &W->cover[sel]);
+    }
     return 1;
 }

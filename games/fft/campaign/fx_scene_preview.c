@@ -55,5 +55,12 @@ int main(int argc, char **argv)
         printf("t %3u  victim feet %d,%d  focus %u  left %dk\n",
                t, f.x - st.camx, f.y - st.camy, W->fx_sel, W->left);
     }
+#ifdef FFT_FX_KEEP
+    {
+        extern unsigned long fx_keep_served, fx_keep_baked;
+        printf("kept picture: %lu frames served, %lu compositions\n",
+               fx_keep_served, fx_keep_baked);
+    }
+#endif
     return 0;
 }
