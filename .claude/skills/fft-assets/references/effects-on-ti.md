@@ -880,3 +880,41 @@ In two colours the flat field becomes white (the dark plane alone), the effect
 is drawn black with its core punched back to white, and the victim keeps the
 outline it has. The seven rendered that way are the gallery this section was
 written from.
+
+## Masking the map buys nothing. Holding the EFFECT to two levels buys everything
+
+Three things were being confused under "two colours", and the measurement
+separates them.
+
+**The screen does not have to be two colours.** What halves is what the *effect*
+draws: a masked 16x16 goes 4,582 to 2,512, a 32x32 flat 6,673 to 3,202. The
+units and the scenery around it can stay in four greys at no extra cost, because
+they are drawn once and then kept.
+
+**Masking the map is not worth it.** The cut-away's cheapest frame measures
+145,400; the kept picture's measures 139,106. Erasing the terrain is *worse*
+than freezing it, because a flat field still has to be written and the kept
+picture is a copy either way. There is no reason to throw the map away.
+
+    effet            MAP MASQUEE                MAP GARDEE
+                  effet 4 gris  2 niveaux   effet 4 gris  2 niveaux
+    Stasis                1.2x    0.60 OK           1.2x    0.59 OK
+    Cure 4             0.87 OK    0.43 OK        0.84 OK    0.42 OK
+    Haste              0.99 OK    0.51 OK        0.96 OK    0.50 OK
+    Holy                  1.8x    0.88 OK           1.7x    0.86 OK
+    Night Sword           1.4x    0.66 OK           1.4x    0.65 OK
+    Flare                 3.4x       1.7x           3.3x       1.6x
+    Meteor                3.2x       1.6x           3.1x       1.6x
+
+(object only, 15 fps, against the measured floor of each regime.)
+
+**So the configuration the measurements recommend is:** the terrain kept and
+frozen in four greys, the units in four greys with only the victim outlined, and
+the effect alone held to two levels -- white body, black outline, the outline
+taking the opposite of what is under it. Five of the seven fit; Flare and Meteor
+miss by 60 % for the reason they always miss, one ball drawn as 145 overlapping
+quads.
+
+Two levels for the effect costs it its internal shading: a halo and a core
+become one flat white shape. Whether that is worth the 2x is a judgement, and
+the gallery renders both sides of it.
