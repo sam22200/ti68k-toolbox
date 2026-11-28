@@ -4816,10 +4816,9 @@ static void draw_unit_covered(s16 sx, s16 sy, u8 rot, u8 i, const Cover *c)
     // While an action plays, only its victim keeps the white outline every unit
     // normally wears: the others are drawn through the frame's INNER mask, which
     // is the body without that outline and which the record already carries (the
-    // hit flash paints it). It is one `~` on a mask the loop already builds, so it
-    // costs nothing in the compositor -- but it does cost the cached blit below,
-    // whose key is the pose: an outlined and a plain draw of one pose are two
-    // entries, so a plain unit takes the uncached path and pays HUMAN_MISS_K.
+    // hit flash paints it). One `~` on a mask the row loop already builds, and the
+    // cached blit carries it in its own validity byte, so the only cost is one
+    // recomposition when the outline goes and one when it comes back.
     u8 plain = FX_PLAIN_UNIT(i);
     s.w = 16;
 #ifdef FFT_CHAPTER
@@ -4838,8 +4837,8 @@ static void draw_unit_covered(s16 sx, s16 sy, u8 rot, u8 i, const Cover *c)
     }
     g = unit_frame(rot, i);
 #if defined(FFT_CHAPTER) && defined(FFT_ACTOR_BANK)
-    if(!flash&&!plain&&!DC_OBJ(st.unit[i].dc)) {
-        u8 blit=unit_blit_covered(sx-8,sy-UNIT_FOOT,g,(Cover *)c,W->actor_key[i]);
+    if(!flash&&!DC_OBJ(st.unit[i].dc)) {
+        u8 blit=unit_blit_covered(sx-8,sy-UNIT_FOOT,g,(Cover *)c,W->actor_key[i],plain);
         if(blit!=1)W->left-=HUMAN_MISS_K;
         if(blit){sy-=UNIT_FOOT;goto markers;}
     }

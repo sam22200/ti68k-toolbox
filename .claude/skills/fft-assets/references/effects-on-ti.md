@@ -613,3 +613,62 @@ number**, 397,286 on the composing frame.
 So the budget for a decoded effect is not 230,000 a frame. It is **38,524**
 beside the dimming, or 96,576 without it. Every figure in the trim table above
 is against the 230,000 and therefore optimistic by that much again.
+
+## Does it fit? The table, per feature
+
+The budget an effect really has is what the battle frame leaves, and the battle
+frame is measured (COMBAT_FX.md), not assumed:
+
+    360,000  the frame
+   -263,424  battle-act's ordinary peak, no effect layer
+   = 96,576  with the focus dimming OFF
+   = 38,524  with it on (the dimming and the focused unit redraw cost 55,053)
+
+Every ratio below is the effect's peak frame against that. `C` is the whole
+cast, `T` the trim; 15 fps assumes the work of one effect frame is spread over
+the two display frames it is shown for.
+
+    effet          C30+dim  C30-dim  C15+dim  C15-dim  T30+dim  T30-dim  T15+dim  T15-dim
+    Stasis Sword     17.8x     7.1x     8.9x     3.6x    13.7x     5.5x     6.9x     2.7x
+    Cure 4           20.6x     8.2x    10.3x     4.1x     9.7x     3.9x     4.8x     1.9x
+    Haste            18.8x     7.5x     9.4x     3.7x    11.0x     4.4x     5.5x     2.2x
+    Flare            42.7x    17.0x    21.3x     8.5x    37.4x    14.9x    18.7x     7.5x
+    Holy             62.3x    24.8x    31.1x    12.4x    19.5x     7.8x     9.8x     3.9x
+    Night Sword      83.9x    33.5x    42.0x    16.7x    16.0x     6.4x     8.0x     3.2x
+    Meteor          161.1x    64.3x    80.6x    32.1x    35.5x    14.2x    17.8x     7.1x
+
+**None of them fits in any combination.** The best case in the whole table is
+Cure 4 trimmed, at 15 fps, with the dimming off: still 1.9x over.
+
+The earlier table in this file read 0.8x to 3.6x because it measured against
+230,000 cycles -- a ceiling that was invented here, not measured. Against what
+the game actually leaves it is 2.4x more optimistic with the dimming off and 6x
+with it on.
+
+### What 38,524 cycles actually buy
+
+With the measured routine costs, draw plus restore:
+
+    a grey masked 16x16   4,582 + 3,303 = 7,885    -> 4 a frame (12 without the dimming)
+    a grey masked 8x8     2,141 + 2,460 = 4,601    -> 8 a frame (21)
+    a pixel, by hand        201 +   201 =   402    -> 95 a frame (240)
+    a pixel, via ExtGraph 1,293 + 1,293 = 2,586    -> 14 a frame (37)
+
+That is the envelope, and it is the same one that caps the game's own Stasis
+spike at 20 rows (about 24,400 cycles) out of E173's 82. What the effects ask
+for at their peak frame:
+
+    effet       cast complet  px/sprites/flats     objet seul  px/sprites/flats
+    Stasis           686,849      38/ 58/ 33          528,855     0/ 50/ 18
+    Cure 4           794,480      20/104/  7          372,048    36/ 24/ 24
+    Haste            723,974      34/109/  0          424,420    30/ 56/  0
+    Flare          1,643,690      80/ 64/ 92        1,442,224    80/ 64/ 80
+    Holy           2,399,866      66/238/ 48          751,618     4/ 12/ 20
+    Night          3,233,488       0/  0/263          617,910     0/ 11/ 65
+    Meteor         6,207,724      60/100/266        1,367,768     0/  0/ 20
+
+Four grey sprites a frame against the 50 Stasis Sword asks for, trimmed. The
+trim was necessary and it is nowhere near sufficient: what closes a gap of this
+size is a cap on the quads drawn per frame, and that is a renderer decision --
+one disc instead of Flare's 144 overlapping quads, one cone instead of Stasis's
+50 blocks -- not another emitter to drop.
