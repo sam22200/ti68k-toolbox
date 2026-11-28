@@ -476,3 +476,71 @@ come on top, in the order it buys the most:
 
 None of those is measured yet. **The honest state is: the drawing routines are
 measured, the port is not.**
+
+## Keeping the object and dropping the light
+
+An FFT effect is an object wrapped in light: the ice blocks inside a glow, the
+rock inside its fireballs, the roman numerals inside a burst. At 160x100 in
+four greys **the object is what reads and the light is what costs**, so the
+port draws the object and drops the rest.
+
+### The file does not label them
+
+There is no "this part is a glow" bit. `flags & 0x200` is semi-transparency,
+and 404 of the disc's 22,916 polygons lack it -- none of them in Stasis Sword,
+Night Sword or Holy. The whole cast is blended, so the blend says nothing, and
+the tpage's ABR mode only says *how*.
+
+### Two measurements of the texture rank them
+
+`--ti-roles` prints, per emitter, its cost share, its share of the peak frame,
+and two numbers read from its atlas window:
+
+* **rim** -- the mean luminance of the texels on the silhouette's edge over the
+  window's own mean. A drawn object stops at an edge that is still lit
+  (Meteor's rock 1.30, Flare's columns 0.98, Stasis's spike 0.92); a glow has
+  faded to nothing before its window ends (Night Sword's balls 0.13, Stasis's
+  sparks 0.11).
+* **radial** -- the correlation between a texel's luminance and its distance
+  from the centre. A blob is bright in the middle: -0.92 for Night Sword's
+  balls, -0.01 for Holy's beam.
+
+**They rank; they do not decide.** Haste's roman numerals score like a glow
+(rim 0.30, radial -0.63) because a numeral *is* drawn as a soft green light,
+and Flare's halo scores like an object. Any rule built on them mislabels at
+least two of the seven, so the call is a human one. What the tool gives is the
+ranking, the cost each emitter carries, and a contact sheet of its cells.
+
+### `--keep`
+
+`--keep 0,1,2` draws and costs only those emitters; `mesh` keeps the native
+renderers. The framing and the length still come from the whole cast, so a
+trimmed render lines up frame for frame with the full one.
+
+    effect   kept                 peak full     peak kept   15 fps
+    Haste    3,4                    723,974       424,420   1.6x -> 0.9x
+    Cure 4   12,13,mesh             794,480       372,048   1.7x -> 0.8x
+    Stasis   0,2,3,4,5,6,9,10       686,849       528,855   1.5x -> 1.1x
+    Night    0,1,2                3,233,488       617,910   7.0x -> 1.3x
+    Holy     mesh,0,1,2           2,399,866       751,618   5.2x -> 1.6x
+    Meteor   0,2                  6,207,724     1,367,768  13.5x -> 3.0x
+    Flare    5                    1,643,690     1,442,224   3.6x -> 3.1x
+
+Two fit outright and three come within 1.6x. **Flare and Meteor do not move**,
+and for the same reason: their object is one ball drawn as ~185 overlapping
+quads in a single frame. That is a renderer concession -- one filled disc --
+not an emitter trim.
+
+**`ti_plan` does not cost the native renderers.** Holy's pillar and Cure 4's
+dome come from `mesh_actors`, which never enters the sprite timeline, so a
+`keep` set containing `mesh` reports less than it draws.
+
+### What each effect is, once trimmed
+
+    Stasis Sword  the ice blocks falling, then the spike; no sparks
+    Night Sword   the ball above and the blade through it; no explosion blob
+    Holy          the pillar of light and the beam; no sparkle cluster
+    Cure 4        the dome and its motes
+    Flare         one fireball and its ring
+    Haste         the two counter-rotating rings of roman numerals
+    Meteor        the rock

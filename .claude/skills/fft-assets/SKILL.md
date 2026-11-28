@@ -25,8 +25,15 @@ tracks, the effect camera -- so an effect can be rendered, measured and budgeted
 running the PlayStation. Read [putting an effect on the TI](references/effects-on-ti.md)
 for what that costs on the calculator: the load per frame of each decoded effect, the
 three concessions that buy the budget (a spark is a pixel, a quad over 16 px is a
-dithered flat, effects run at 15 fps), which four of the seven fit outright and what to
-trim from the three that do not.
+dithered flat, effects run at 15 fps), and the budget **measured** with `ti-cycles`
+rather than looked up -- against which none of the seven fits untrimmed.
+
+`--ti-plan` prints the port's whole reading of one effect (camera, quad split, cost,
+sprite bytes, whether it replays per victim). `--ti-roles` ranks its emitters by cost and
+by two texture measurements that separate a drawn object from a glow, and `--keep 0,1,2`
+renders and costs only the ones chosen. **The file does not say which emitter is the
+object**, so that choice is a human one; the trim is what brings five of the seven
+within 1.6x of the frame.
 
 Read [the disc catalogue](references/disc-map.md) for file-by-file offsets and
 formats. The rest of this page is the method and the traps.
