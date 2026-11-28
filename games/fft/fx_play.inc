@@ -386,8 +386,14 @@ static u8 fx_hold_of(u16 a)
 #define FX_ICE_FROM (ACT_HIT + FX_FLASH)
 static u8 fx_tall(void)
 {
+#ifdef FFT_FX_CUTAWAY_ALWAYS
+    // A preview switch only: holds the cut-away for the whole wash so the "strict
+    // minimum of map" can be looked at. The shipped rule is the one below.
+    return (u8)(st.mode == M_ACT && st.act_t >= ACT_WIND && st.act_t < fx_act_end());
+#else
     return (u8)(st.mode == M_ACT && FX_STAGES(st.abil) && FX_SPIKE_H > FX_TALL
                 && st.act_t >= FX_ICE_FROM && st.act_t < FX_ICE_FROM + FX_ICE_LEN);
+#endif
 }
 
 static u8 fx_act_end(void)
