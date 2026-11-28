@@ -418,3 +418,61 @@ mask (`hi |= 1`) raises a unit a level -- 0 bytes, one OR in the blit already
 being done -- but a unit raised to white **disappears into pale scenery**, and
 its usual white outline no longer helps. With the adaptive outline it reads on
 either background.
+
+
+## The budget was wrong, and here is the measurement
+
+Everything above the first time round was built from knowledge-base costs
+multiplied by quad counts. That is an estimate. `tools/effect_draw_bench.c`
+runs the actual routines at a frame's counts under `ti-cycles`:
+
+    13 grey masked 16x16       59,566    4,582 each    (estimate said 4,600: right)
+    13 grey masked 8x8         27,832    2,141 each    (said 2,700: pessimistic)
+    4 dithered flats 32x32     26,692    6,673 each    (said 3,155: 2.1x TOO CHEAP)
+    10 pixels, ExtGraph        12,926    1,293 each
+    10 pixels, by hand          2,008      201 each    (said 200: right, by hand only)
+    13 dirty-box restores                 3,303 each   (said 0: MISSING)
+
+Three corrections:
+
+* **a flat is 4.39 cycles a pixel over a 2,179 setup**, fitted on the 16x16 and
+  32x32 points -- not the flat 2.3 a pixel the full-screen number implied. At
+  these sizes the per-call setup dominates.
+* **a pixel is 201 cycles only if the port writes it itself.** Through
+  ExtGraph it is 1,293, six times more.
+* **the restore was missing entirely.** Every quad drawn has to be undone the
+  next frame, and that costs a flat of its own size.
+
+With the measured costs, nothing fits:
+
+    effect      mean       peak    30 fps    15 fps
+    Stasis    286,397    686,849     3.0x      1.5x
+    Cure 4    308,997    794,480     3.5x      1.7x
+    Haste     289,552    723,974     3.1x      1.6x
+    Flare   1,220,411  1,643,690     7.1x      3.6x
+    Holy      669,704  2,399,866    10.4x      5.2x
+    Night   1,215,232  3,233,488    14.1x      7.0x
+    Meteor  2,701,384  6,207,724    27.0x     13.5x
+
+The earlier table said four of seven fitted at 15 fps. **None of them does.**
+The three cheapest are 1.5-1.7x over, and Night Sword -- which that table had
+at 1.2x and called the one to let through -- is at 7.0x, because it is made of
+big quads and a big quad now costs twice the draw plus its restore.
+
+### What this changes about the port
+
+The three concessions were right in kind and not enough in degree. What has to
+come on top, in the order it buys the most:
+
+* **do not restore with a flat.** Copying the scene's own bytes back over a
+  box is a `movem` run, not a fill: the knowledge base measures a 160x100
+  two-plane copy at 128k, i.e. ~4 cycles a pixel against the 4.39 plus 2,179
+  setup a fill costs. Restoring from the composed scene should roughly halve
+  the restore.
+* **cap the quads per frame.** The counts are the whole problem for Night
+  Sword, Holy and Meteor; the plan already reports the split.
+* **merge the dirty boxes.** One restore of a union beats thirteen of 16x16
+  when the particles cluster, which is exactly what they do.
+
+None of those is measured yet. **The honest state is: the drawing routines are
+measured, the port is not.**

@@ -582,14 +582,24 @@ class TiPlan(unittest.TestCase):
     """The port's reading of an effect: routine per quad, and the budget."""
 
     def test_a_quad_picks_its_routine_by_size(self):
-        """4 px or less is a pixel OR, 16 or less a grey masked sprite, bigger a
-        dithered flat at `GrayFastFillRect_R`'s 2.3 cycles a pixel."""
-        self.assertEqual(A.ti_quad_cost(3, 3), A.TI_COST_PIXEL)
-        self.assertEqual(A.ti_quad_cost(8, 6), A.TI_COST_SPRITE8)
-        self.assertEqual(A.ti_quad_cost(16, 9), A.TI_COST_SPRITE16)
-        big = A.ti_quad_cost(32, 32)
-        self.assertAlmostEqual(big, int(A.TI_FLAT_PER_PX * 1024) + A.TI_FLAT_SETUP)
-        self.assertLess(big, 4 * A.TI_COST_SPRITE16)      # a flat beats four sprites
+        """4 px or less is a pixel written by hand, 16 or less a grey masked
+        sprite, bigger a dithered flat -- all three measured by
+        `effect_draw_bench.c` under ti-cycles, `restore=False` to see the draw
+        alone."""
+        self.assertEqual(A.ti_quad_cost(3, 3, restore=False), A.TI_COST_PIXEL)
+        self.assertEqual(A.ti_quad_cost(8, 6, restore=False), A.TI_COST_SPRITE8)
+        self.assertEqual(A.ti_quad_cost(16, 9, restore=False), A.TI_COST_SPRITE16)
+        # the bench measured 6,673 for a 32x32 flat and 3,303 for a 16x16 one
+        self.assertAlmostEqual(A.ti_flat_cost(32, 32), 6673, delta=40)
+        self.assertAlmostEqual(A.ti_flat_cost(16, 16), 3303, delta=40)
+
+    def test_a_quad_is_charged_for_its_own_undoing(self):
+        """Every quad drawn has to be put back next frame; the first version of
+        the plan forgot it and came out about twice too cheap."""
+        draw = A.ti_quad_cost(16, 16, restore=False)
+        both = A.ti_quad_cost(16, 16)
+        self.assertGreater(both, draw)
+        self.assertAlmostEqual(both - draw, A.ti_flat_cost(16, 16), delta=1)
 
     def test_the_plan_reads_as_lines_a_port_can_act_on(self):
         plan = dict(scroll_px=553, pull_out=0.40, zoom_in=1.06, half_view=True,

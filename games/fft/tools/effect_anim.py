@@ -1601,25 +1601,53 @@ def _scene_through(scene, anchor, at, zoom):
 # transposed, how the quads split between the three drawing routines, and what
 # the whole thing costs against a 360,000-cycle frame. The costs are the ones
 # measured in `ti68k-performance.md` with `ti-cycles` on datasheet timings.
-TI_COST_PIXEL = 200        # a quad of 4 px or less: one pixel OR
-TI_COST_SPRITE8 = 2700     # a grey masked 8x8
-TI_COST_SPRITE16 = 4600    # a grey masked 16x16
-TI_FLAT_PER_PX = 2.3       # GrayFastFillRect_R: 37k for 160x100
-TI_FLAT_SETUP = 800
+# **Measured, not looked up.** `tools/effect_draw_bench.c` under `ti-cycles`
+# runs these very routines at a frame's counts; the first version of this plan
+# used knowledge-base figures and came out about twice too cheap.
+#
+#     13 grey masked 16x16       59,566    4,582 each
+#     13 grey masked 8x8         27,832    2,141 each
+#     4 dithered flats 32x32     26,692    6,673 each
+#     10 pixels, ExtGraph        12,926    1,293 each
+#     10 pixels, written by hand  2,008      201 each
+#     13 dirty-box restores      16x16     3,303 each
+#
+# Two corrections came out of it. A flat is **4.39 cycles a pixel over a 2,179
+# setup** -- fitted on the 16x16 and 32x32 measurements -- not the flat 2.3 a
+# pixel the full-screen figure suggested: the per-call setup dominates at these
+# sizes. And a pixel is 201 cycles only if the port writes it itself; through
+# ExtGraph it is 1,293, six times more.
+#
+# **The restore was missing entirely.** Every quad drawn has to be undone next
+# frame, and that costs a flat of the same size. The plan now charges it.
+TI_COST_PIXEL = 201        # a quad of 4 px or less, written by hand
+TI_COST_SPRITE8 = 2141     # a grey masked 8x8
+TI_COST_SPRITE16 = 4582    # a grey masked 16x16
+TI_FLAT_PER_PX = 4.39      # a dithered flat, past its setup
+TI_FLAT_SETUP = 2179
 TI_BUDGET_30 = 230000      # a frame, less what the scene costs to restore
 TI_PULL_OUT = 0.70         # below this the port halves the view it already holds
 
 
-def ti_quad_cost(w, h):
-    """One quad, by the routine its size calls for."""
+def ti_flat_cost(w, h):
+    """A dithered flat of w x h: `GrayFastFillRect_R`, setup included."""
+    return int(TI_FLAT_SETUP + TI_FLAT_PER_PX * w * h)
+
+
+def ti_quad_cost(w, h, restore=True):
+    """One quad: the routine its size calls for, plus undoing it next frame."""
     s = max(w, h)
     if s <= 4:
-        return TI_COST_PIXEL
-    if s <= 8:
-        return TI_COST_SPRITE8
-    if s <= 16:
-        return TI_COST_SPRITE16
-    return int(TI_FLAT_PER_PX * w * h) + TI_FLAT_SETUP
+        draw = TI_COST_PIXEL
+    elif s <= 8:
+        draw = TI_COST_SPRITE8
+    elif s <= 16:
+        draw = TI_COST_SPRITE16
+    else:
+        draw = ti_flat_cost(w, h)
+    if not restore:
+        return draw
+    return draw + (TI_COST_PIXEL if s <= 4 else ti_flat_cost(max(w, 1), max(h, 1)))
 
 
 def ti_plan(raw, sec, effect_id, centre=None, hits=1):
