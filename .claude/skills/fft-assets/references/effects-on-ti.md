@@ -672,3 +672,70 @@ trim was necessary and it is nowhere near sufficient: what closes a gap of this
 size is a cap on the quads drawn per frame, and that is a renderer decision --
 one disc instead of Flare's 144 overlapping quads, one cone instead of Stasis's
 50 blocks -- not another emitter to drop.
+
+## The scene does not change during an effect, so stop redrawing it
+
+The 38,524 above is what is left **after the battle frame has rebuilt a picture
+that is identical to the one it built last frame**. During a wash with a still
+camera the scenery is dimmed the same way, the units that are not acting stand
+in the same place in the same pose, and only the focused unit, the effect and
+the damage number move. Rebuilding the rest is the single biggest item in the
+frame: at the engine's own booking, ten units at `UNIT_K` 20 is 200 of the 332
+kilocycles it allows.
+
+### Measured, with `ti-cycles`
+
+    putting the whole 160x100 picture back, both planes
+      memcpy                                      36,404
+      a hand C loop over longs                    69,024
+    restoring one 16x16 box
+      by copying the picture back                  2,489
+      by filling it (what the cost model charges)  3,303
+
+**Two things follow.** Putting the entire picture back costs less than fifteen
+16x16 box restores, and every one of these effects draws far more than fifteen
+quads at its peak -- Stasis Sword asks for 68 once trimmed. So for FFT's effects
+**boxing loses to blitting the whole kept picture**. Boxing is the right instinct
+and the wrong arithmetic at this screen size.
+
+### What a kept picture buys
+
+Per frame, with the finished picture (dimmed scenery and the units that do not
+move) kept once:
+
+    332,000  the frame the engine books
+    -36,404  the picture put back        (measured)
+    -20,000  the focused unit redrawn    (UNIT_K, the engine's own constant)
+    =275,596 for the effect              -- 7.2x what it has today
+
+    effet          C30 cuit  C15 cuit  T30 cuit  T15 cuit
+    Stasis Sword      2.5x      1.2x      1.9x    0.96 OK
+    Cure 4            2.9x      1.4x      1.3x    0.67 OK
+    Haste             2.6x      1.3x      1.5x    0.77 OK
+    Flare             6.0x      3.0x      5.2x      2.6x
+    Holy              8.7x      4.4x      2.7x      1.4x
+    Night Sword      11.7x      5.9x      2.2x      1.1x
+    Meteor           22.5x     11.3x      5.0x      2.5x
+
+Three fit, trimmed, at 15 fps, and Night Sword and Holy come within 1.4x. That
+is the difference between a port that can show these effects and one that cannot.
+
+### What stands in the way, exactly
+
+COMBAT_FX.md built this ("2 compositions, 53 frames served out of a 55-frame
+wash, checksum identical to the version without it") and refused it on **one
+number**: the composing frame pays the ordinary frame, the dimming and the save
+at once, **397,286 against the 360,000 limit**.
+
+Two of its obstacles have moved since:
+
+* `fx_dark_asm` took **4,628 cycles** off the dimming after that measurement.
+* The **4,000 bytes of RAM** it was refused on (426 free, measured in TiEmu)
+  were for the version that spreads the save over four frames and therefore
+  needs a second buffer. A single-frame composition into `W->bg` needs no new
+  RAM, and that is the version that was measured working.
+
+So the gap is about **32,658 cycles on one frame**, on a frame where `HUD_K`
+(60) and `RING_K` (30) are already deferrable through `W->left`. **This is not
+measured and must not be claimed.** It is the experiment to run, and it is worth
+far more than any further trimming of emitters.
