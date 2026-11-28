@@ -194,6 +194,15 @@ static u8 *vbuf, vbuf_rot;
 static u8 fx_act_end(void);             // fx_play.inc: longer when the ability is staged
 static u8 fx_tall(void);                // ...and the picture gets out of a tall effect's way
 #endif
+// Who keeps the white outline while an effect plays. The rule is the victim and
+// nobody else: a unit's outline is what lifts it off the scenery, and when every
+// unit wears one the eye cannot tell which of them the effect is landing on.
+// Off by default; the draw is unchanged unless the build asks for it.
+#if defined(FFT_COMBAT_FX) && defined(FFT_FX_PLAIN)
+#define FX_PLAIN_UNIT(i) ((u8)(st.mode == M_ACT && (i) != st.tgt))
+#else
+#define FX_PLAIN_UNIT(i) ((void)(i), (u8)0)
+#endif
 #ifdef FFT_VIEW_SPLIT
 static u16 vplane;                      // bytes of one plane of the unpacked ragged depth
 #endif
@@ -4769,10 +4778,11 @@ static void __attribute__((noinline)) draw_unit_water(s16 sx, s16 sy, u8 rot, u8
     RtSprite s;
     u16 mk[WATER_ROWS], ml[WATER_ROWS], md[WATER_ROWS], l, d = 0, m;
     const u8 *g = unit_frame(rot, i);
-    u8 r, flash = unit_flash(i);
+    u8 r, flash = unit_flash(i), plain = FX_PLAIN_UNIT(i);
     for (r = 0; r < WATER_ROWS; r++) {
         u16 in = RD16(g, 3 * UNIT_SH + r), k = c ? c->cm[r] & in : 0;
-        mk[r] = RD16(g, 2 * UNIT_SH + r); // covered body pixels are opaque white, not terrain
+        mk[r] = plain ? (u16)~in       // no outline while someone else is the victim
+                      : RD16(g, 2 * UNIT_SH + r); // covered body pixels are opaque white, not terrain
         ml[r] = (flash ? (RD16(g, r) & ~in) | (flash == 1 ? in : 0) : RD16(g, r)) & ~k;
         md[r] = RD16(g, UNIT_SH + r) & ~(k | (flash ? in : 0));
     }
@@ -4780,7 +4790,8 @@ static void __attribute__((noinline)) draw_unit_water(s16 sx, s16 sy, u8 rot, u8
     s.w = 16; s.h = WATER_ROWS; s.light = ml; s.dark = md; s.mask = mk;
     draw_sprite(sx - 8, sy, &s);
     // The light edge follows the same contour cover rule as the body.
-    l = (u16)~RD16(g, 2 * UNIT_SH + WATER_ROWS - 1);
+    l = plain ? RD16(g, 3 * UNIT_SH + WATER_ROWS - 1)
+              : (u16)~RD16(g, 2 * UNIT_SH + WATER_ROWS - 1);
     if (c) l &= (u16)~(c->cm[WATER_ROWS - 1] & RD16(g, 3 * UNIT_SH + WATER_ROWS - 1));
     m = (u16)~l;
     s.h = 1; s.light = &l; s.dark = &d; s.mask = &m;
@@ -4802,6 +4813,14 @@ static void draw_unit_covered(s16 sx, s16 sy, u8 rot, u8 i, const Cover *c)
     u16 mk[COVER_H], ml[COVER_H], md[COVER_H];
     u8 r, flash = unit_flash(i);
     const u8 *g;
+    // While an action plays, only its victim keeps the white outline every unit
+    // normally wears: the others are drawn through the frame's INNER mask, which
+    // is the body without that outline and which the record already carries (the
+    // hit flash paints it). It is one `~` on a mask the loop already builds, so it
+    // costs nothing in the compositor -- but it does cost the cached blit below,
+    // whose key is the pose: an outlined and a plain draw of one pose are two
+    // entries, so a plain unit takes the uncached path and pays HUMAN_MISS_K.
+    u8 plain = FX_PLAIN_UNIT(i);
     s.w = 16;
 #ifdef FFT_CHAPTER
     if(unit_monster(&st.unit[i])) {
@@ -4819,7 +4838,7 @@ static void draw_unit_covered(s16 sx, s16 sy, u8 rot, u8 i, const Cover *c)
     }
     g = unit_frame(rot, i);
 #if defined(FFT_CHAPTER) && defined(FFT_ACTOR_BANK)
-    if(!flash&&!DC_OBJ(st.unit[i].dc)) {
+    if(!flash&&!plain&&!DC_OBJ(st.unit[i].dc)) {
         u8 blit=unit_blit_covered(sx-8,sy-UNIT_FOOT,g,(Cover *)c,W->actor_key[i]);
         if(blit!=1)W->left-=HUMAN_MISS_K;
         if(blit){sy-=UNIT_FOOT;goto markers;}
@@ -4832,7 +4851,8 @@ static void draw_unit_covered(s16 sx, s16 sy, u8 rot, u8 i, const Cover *c)
         u16 k = c && (flash || (r >= c->r0 && r <= c->r1))
             ? c->cm[r] & RD16(g, 3 * UNIT_SH + r) : 0;
         u16 in = flash && r < UNIT_FOOT - 1 ? RD16(g, 3 * UNIT_SH + r) : 0;
-        mk[r] = RD16(g, 2 * UNIT_SH + r) | (r >= UNIT_FOOT ? k : 0);
+        mk[r] = (plain ? (u16)~RD16(g, 3 * UNIT_SH + r) : RD16(g, 2 * UNIT_SH + r))
+              | (r >= UNIT_FOOT ? k : 0);
         ml[r] = ((RD16(g, r) & ~in) | (flash == 1 ? in : 0)) & ~k;
         md[r] = RD16(g, UNIT_SH + r) & ~(in | k);
     }
