@@ -796,3 +796,60 @@ the action is a composing frame and still costs what it did. An effect drawing
 its own heaviest frame on a composing frame has 22,070, not 220,894. Whether the
 two peaks can be kept apart -- the composition starts at the wind-up, before the
 effect draws anything -- is the next measurement, not a result.
+
+## Two colours during a wash, and what finally fits
+
+Three more concessions, all of them only for the length of an effect: put back
+**only the rows the effect touches** instead of the whole picture, hold the
+screen in **two colours**, and drop the HUD. Each was measured rather than
+reasoned about (`effect_draw_bench.c`).
+
+    putting the picture back        4 greys   2 colours
+      100 rows                       34,130      21,122
+      40 rows                        13,842       8,642
+
+    the effect's own quads          4 greys   2 colours
+      masked sprite 16x16             4,582       2,512
+      masked sprite 8x8               2,141       1,222
+      flat 32x32                      6,673       3,202
+      flat 16x16                          -       1,452
+      one 16x16 box restored          2,489       1,656
+
+**The two-colour concession is worth far more on the effect than on the screen.**
+Halving the planes halves everything the effect draws -- 45 % off a sprite, 52 %
+off a flat -- and it also makes the 42,010-cycle dimming meaningless: black and
+white have nothing to dim.
+
+### The three budgets, each from a measured frame
+
+    A  today, at the peak of a real action                       22,070
+    B  the picture kept, four greys, whole picture put back     220,894
+    C  B + the band only + two colours + no HUD                 312,658
+
+A and B are measured in situ (`battle-fx` peak 337,930, cheapest served frame
+139,106). C is built from measured parts: 8,642 to put the band back in one
+plane, 20,000 for the focused unit (`UNIT_K`, the engine's booking, not a
+measurement), no dimming, no HUD, and the 18,700 the served frame has left over.
+
+### Which fit
+
+At 15 fps, one effect frame's work spread over the two frames it is shown for:
+
+    effet            4 greys (B)              2 colours (C)
+                   complet     objet       complet     objet
+    Stasis            1.6x      1.2x       0.54 OK   0.41 OK
+    Cure 4            1.8x   0.84 OK       0.64 OK   0.29 OK
+    Haste             1.6x   0.96 OK       0.59 OK   0.35 OK
+    Flare             3.7x      3.3x          1.3x      1.1x
+    Holy              5.4x      1.7x          1.9x   0.61 OK
+    Night Sword       7.3x      1.4x          2.5x   0.46 OK
+    Meteor           14.1x      3.1x          4.9x      1.1x
+
+And at 30 fps, two colours, object only: **Stasis 0.83, Cure 4 0.59, Haste 0.70,
+Night Sword 0.91 fit**; Holy 1.2x, Meteor 2.2x, Flare 2.3x.
+
+**Five of the seven fit at 15 fps.** The two that do not, Flare and Meteor, miss
+by 10 % and for the reason they have missed at every stage: their object is one
+ball drawn as about 145 overlapping quads in a single frame. One filled disc in
+place of that pile puts both of them inside the budget with room, and it is a
+renderer decision, not another concession to the picture.
