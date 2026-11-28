@@ -788,5 +788,37 @@ class EmitterChildren(unittest.TestCase):
         self.assertLess(len(self.run_emit(cs)), 500)
 
 
+class KeepSet(unittest.TestCase):
+    """The trim the port applies: draw the object, drop the light around it."""
+
+    def test_parse_keep(self):
+        self.assertIsNone(A.parse_keep(None))
+        self.assertIsNone(A.parse_keep(''))
+        self.assertEqual(A.parse_keep('2, 3,mesh'), {2, 3, 'mesh'})
+
+    def test_rim_separates_a_silhouette_from_a_glow(self):
+        """`rim` is the lit edge over the window's mean: a drawn object stops at
+        an edge that is still lit, a glow has faded to nothing by then."""
+        import numpy as np
+        lut = np.zeros(256); alpha = np.zeros(256)
+        for i in range(1, 256):
+            lut[i] = i; alpha[i] = 1.0
+        side = 9
+        block = np.full((side, side), 200, dtype=np.uint8)       # a flat, hard-edged tile
+        yy, xx = np.mgrid[0:side, 0:side]
+        r = np.sqrt((yy - 4.0) ** 2 + (xx - 4.0) ** 2) / 4.0
+        blob = np.clip(255 * (1 - r), 1, 255).astype(np.uint8)   # bright middle, dark rim
+        idx = np.zeros((side, 2 * side), dtype=np.uint8)
+        idx[:, :side] = block
+        idx[:, side:] = blob
+        hard = A._texture_shape(idx, lut, alpha,
+                                dict(u=0, v=0, w=side, h=side))
+        soft = A._texture_shape(idx, lut, alpha,
+                                dict(u=side, v=0, w=side, h=side))
+        self.assertGreater(hard[0], 0.9)          # rim as bright as the middle
+        self.assertLess(soft[0], 0.5)
+        self.assertLess(soft[1], -0.5)            # and luminance falls with radius
+
+
 if __name__ == '__main__':
     unittest.main()

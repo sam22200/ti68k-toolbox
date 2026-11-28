@@ -1650,7 +1650,142 @@ def ti_quad_cost(w, h, restore=True):
     return draw + (TI_COST_PIXEL if s <= 4 else ti_flat_cost(max(w, 1), max(h, 1)))
 
 
-def ti_plan(raw, sec, effect_id, centre=None, hits=1):
+# ------------------------------------------------ what each emitter is FOR
+# The TI cannot afford the light an effect is wrapped in, and it does not need
+# it: what reads at 160x100 in four greys is the OBJECT -- the ice blocks, the
+# rock, the blade, the roman numerals. The halo around it is what costs.
+#
+# **The file does not say which is which.** There is no "this part is a glow"
+# bit: `flags & 0x200` is semi-transparency and 404 of the disc's 22,916
+# polygons lack it, none of them in Stasis Sword, Night Sword or Holy. So the
+# whole cast is blended and the blend says nothing.
+#
+# Two measurements of the TEXTURE rank them, and they are read from the atlas:
+#
+#   rim     the mean luminance of the texels on the silhouette's edge, over the
+#           window's own mean. A drawn object stops at an edge that is still
+#           lit (Meteor's rock 1.30, Flare's columns 0.98, Stasis's spike 0.92);
+#           a glow fades to nothing before its window ends (Night Sword's balls
+#           0.13, Stasis's sparks 0.11).
+#   radial  the correlation between a texel's luminance and its distance from
+#           the centre. A blob is bright in the middle: -0.92 for Night Sword's
+#           balls, -0.01 for Holy's beam.
+#
+# They rank; they do not decide. Haste's roman numerals score like a glow
+# (rim 0.30, radial -0.63) because a numeral IS drawn as a soft green light,
+# and Flare's halo scores like an object. So this prints the facts and the
+# cost each emitter carries, and a human picks -- which is what `KEEP` below
+# records, per effect, once picked.
+TI_KEEP = {}
+
+
+def parse_keep(text):
+    """`--keep 2,3,4,mesh` as the set `render` takes, or None for everything."""
+    if not text:
+        return None
+    out = set()
+    for part in text.split(','):
+        part = part.strip()
+        if part == 'mesh':
+            out.add('mesh')
+        elif part:
+            out.add(int(part))
+    return out
+
+
+def _texture_shape(idx, lut, alpha, p):
+    """(rim, radial, distinct) for one polygon's window, or None if too small."""
+    import numpy as np
+    u, v, w, h = p['u'], p['v'], max(1, p['w']), max(1, p['h'])
+    win = idx[v:v + h, u:u + w]
+    if win.shape[0] < 3 or win.shape[1] < 3:
+        return None
+    a = alpha[win] > 0
+    if a.sum() < 9:
+        return None
+    l = lut[win]
+    pad = np.pad(a, 1)
+    inner = pad[:-2, 1:-1] & pad[2:, 1:-1] & pad[1:-1, :-2] & pad[1:-1, 2:]
+    edge = a & ~inner
+    if edge.sum() < 3:
+        return None
+    yy, xx = np.mgrid[0:win.shape[0], 0:win.shape[1]]
+    r = np.sqrt(((yy - win.shape[0] / 2.0) / max(1, win.shape[0] / 2.0)) ** 2
+                + ((xx - win.shape[1] / 2.0) / max(1, win.shape[1] / 2.0)) ** 2)
+    rad = float(np.corrcoef(r[a], l[a])[0, 1]) if l[a].std() > 1e-6 else 0.0
+    return (float(l[edge].mean() / max(1e-6, l[a].mean())), rad,
+            int(len(np.unique(win[a]))))
+
+
+def ti_roles(raw, sec, centre=None, hits=1):
+    """Per emitter: what it costs, and what its texture looks like.
+
+    The rows come back sorted by cost, which is the order a trim is decided in.
+    """
+    import numpy as np
+    from collections import defaultdict
+    fr, seqs, cs = frames(sec[0]), script(sec[1]), cast(sec[3])
+    ph = phases(sec[7]) or {}
+    cam = camera_play(sec[7], ph.get('total', 0), hits=hits, centre=centre)
+    tl = schedule(fr, seqs, cs, ph, True, cur=curves(sec[4]), centre=centre,
+                  cam=cam, phys=physics(sec[3])) or []
+    got = effect_rip.atlas(raw)
+    if not got:
+        return []
+    aw, ah, pix, cols = got
+    idx = np.frombuffer(pix, dtype=np.uint8).reshape(ah, aw)
+    lut, alpha = np.zeros(256), np.zeros(256)
+    for i in range(1, 256):
+        c = cols[i]
+        if c in (0, 0xFFFF):
+            continue
+        lut[i] = (((c & 31) << 3) * 77 + (((c >> 5) & 31) << 3) * 151
+                  + (((c >> 10) & 31) << 3) * 28) >> 8
+        alpha[i] = 1.0
+
+    per_frame, per_em, cells, widest = defaultdict(int), defaultdict(lambda: defaultdict(int)),         defaultdict(set), defaultdict(int)
+    for d in tl:
+        c, b = 0, 0
+        for p in fr[d['frame']]:
+            xs = [q[0] for q in p['pts']]
+            ys = [q[1] for q in p['pts']]
+            w = int((max(xs) - min(xs)) * TI_SCALE)
+            h = int((max(ys) - min(ys)) * TI_SCALE)
+            c += ti_quad_cost(w, h)
+            b = max(b, w, h)
+        cells[d['inst']].add(d['frame'])
+        widest[d['inst']] = max(widest[d['inst']], b)
+        for f in range(d['t'] // 2, (d['t'] + max(d['ticks'], 1)) // 2 + 1):
+            per_frame[f] += c
+            per_em[d['inst']][f] += c
+    if not per_frame:
+        return []
+    peak = max(per_frame, key=per_frame.get)
+    total = sum(per_frame.values()) or 1
+    rows = []
+    for e in sorted(cells, key=lambda k: -sum(per_em[k].values())):
+        shapes = [t for cell in cells[e] for p in fr[cell]
+                  for t in [_texture_shape(idx, lut, alpha, p)] if t]
+        mean = lambda k: (sum(x[k] for x in shapes) / len(shapes)) if shapes else 0.0
+        rows.append(dict(emitter=e, seq=cs[e]['seq'], cells=len(cells[e]),
+                         widest=widest[e],
+                         share=100.0 * sum(per_em[e].values()) / total,
+                         at_peak=100.0 * per_em[e].get(peak, 0) / max(1, per_frame[peak]),
+                         rim=mean(0), radial=mean(1), distinct=mean(2)))
+    return rows
+
+
+def ti_roles_text(rows):
+    out = [' em seq cells  maxpx    cost  at peak |  rim  radial  colours']
+    for r in rows:
+        out.append(' %2d %3d %5d  %5d  %5.1f%%  %6.1f%% | %4.2f  %+5.2f  %7.1f'
+                   % (r['emitter'], r['seq'], r['cells'], r['widest'], r['share'],
+                      r['at_peak'], r['rim'], r['radial'], r['distinct']))
+    return out
+
+
+
+def ti_plan(raw, sec, effect_id, centre=None, hits=1, keep=None):
     """Everything the FFT TI port needs to decide, read from the effect file.
 
     Returns a dict: the camera verdict (scroll, pull-out, what cannot be done),
@@ -1663,6 +1798,8 @@ def ti_plan(raw, sec, effect_id, centre=None, hits=1):
     cam = camera_play(sec[7], ph.get('total', 0), hits=hits, centre=centre)
     tl = schedule(fr, seqs, cs, ph, True, cur=curves(sec[4]), centre=centre,
                   cam=cam, phys=physics(sec[3])) or []
+    if keep is not None:
+        tl = [d for d in tl if d['inst'] in keep]
     flat = camera()
 
     # --- the camera, and what of it transposes
@@ -1744,8 +1881,14 @@ def ti_plan_text(plan):
 
 
 def render(raw, fr, seqs, cs, size, anchor, scale, raw_sections=None, scatter=True, grow=False,
-           effect_id=None, over=None, eye=False, centre=None):
-    """One RGB image per displayed 30 fps frame, the whole cast composited."""
+           effect_id=None, over=None, eye=False, centre=None, keep=None):
+    """One RGB image per displayed 30 fps frame, the whole cast composited.
+
+    `keep`, when given, is the set of emitters to draw -- the TI port's trim,
+    which keeps the object an effect IS and drops the light around it. The
+    framing and the length are still taken from the whole cast, so a trimmed
+    render lines up frame for frame with the full one.
+    """
     import numpy as np
     tex = _atlas_rgb(raw)
     if tex is None:
@@ -1790,6 +1933,9 @@ def render(raw, fr, seqs, cs, size, anchor, scale, raw_sections=None, scatter=Tr
     # An effect whose picture is entirely native -- E071 is one -- has no sprite
     # timeline at all, and its length is its handlers' windows instead.
     last = max([d['t'] + d['ticks'] for d in tl] + [m['to'] * 2 for m in mesh])
+    if keep is not None:                        # after the framing, so both line up
+        tl = [d for d in tl if d['inst'] in keep]
+        mesh = [m for m in mesh if 'mesh' in keep]
     out = []
     prim = np.zeros((size[1], size[0], 3), dtype=float)
     cov = np.zeros((size[1], size[0]), dtype=float)
@@ -2050,6 +2196,11 @@ def main():
                          'Gariland from the roof tile is 42,96,0')
     ap.add_argument('--eye', action='store_true',
                     help='play the effect camera over the render: pan, zoom, scene and all')
+    ap.add_argument('--ti-roles', action='store_true', dest='ti_roles',
+                    help='per emitter: its cost, and whether its texture is an '
+                         'object or a light')
+    ap.add_argument('--keep', default=None,
+                    help="emitters to draw, e.g. '2,3,4,mesh' -- the port's trim")
     ap.add_argument('--ti-plan', action='store_true', dest='ti_plan',
                     help='what the FFT TI port should do with this effect')
     ap.add_argument('--camera', action='store_true',
@@ -2115,9 +2266,15 @@ def main():
                          '%d,%d,%d' % tuple(int(v) for v in c['zoom']), c['scale']))
             prev = row
 
+    if a.ti_roles:
+        centre = [int(v) for v in a.map_centre.split(',')] if a.map_centre else None
+        for line in ti_roles_text(ti_roles(raw, sec, centre=centre)):
+            print(line)
+
     if a.ti_plan:
         centre = [int(v) for v in a.map_centre.split(',')] if a.map_centre else None
-        for line in ti_plan_text(ti_plan(raw, sec, a.id, centre=centre)):
+        for line in ti_plan_text(ti_plan(raw, sec, a.id, centre=centre,
+                                         keep=parse_keep(a.keep))):
             print(' ' + line)
 
     if a.cells:
@@ -2208,7 +2365,7 @@ def main():
                      a.scale * (TI_SCALE if a.ti else 1.0),
                      None if a.flat else sec, not a.no_scatter,
                      grow=a.size is None and not a.ti, effect_id=a.id, over=a.over,
-                     eye=a.eye, centre=centre)
+                     eye=a.eye, centre=centre, keep=parse_keep(a.keep))
         if a.ti:
             ims = [grey4(im) for im in ims]
         a.render.mkdir(parents=True, exist_ok=True)
