@@ -36,8 +36,7 @@
 //   pixels, per frame, per row: x0 (u8), n (u8), n light, n mask, n rim
 //           (a set mask bit is transparent; n may be 0)
 
-static const u8 *fxb_bank;              /* in the archive; no handle to keep */
-static u16 fxb_frames;
+/* fxb_bank / fxb_frames are declared in fx_play.inc, which needs them earlier. */
 
 static void fx_baked_open(const char *name)
 {

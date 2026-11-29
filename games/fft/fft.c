@@ -6585,7 +6585,13 @@ static void screen_scene(void)
         {                                      // the tests: the copy is the view's
             static u8 t[2][RT_DRAW_BYTES];
 #ifdef FFT_FX_KEEP
-            if (fx_keep_on) return;            // ...unless it is the finished picture
+            // ...unless W->bg holds the finished picture, WHOLE OR IN PART. The
+            // check below calls copy_view() and leaves what it drew, so on a
+            // frame where the copy is half baked the PC ended up with the clean
+            // scene and the 68000 with the half-baked one. `fx_keep_slice` is
+            // non-zero from the first slice, which is the moment it stops being
+            // the plain scene.
+            if (fx_keep_on || fx_keep_slice) return;
 #endif
             memcpy(t[0], rt_light, RT_DRAW_BYTES); memcpy(t[1], rt_dark, RT_DRAW_BYTES);
             copy_view();

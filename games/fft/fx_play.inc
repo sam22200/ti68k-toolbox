@@ -362,9 +362,27 @@ static const u8  fx_hold_tick[FX_HOLDS] = {    55,    33,    42,    44,    49,  
 // Eight entries, scanned when an action is staged. Not cached: Work is full, and growing
 // it changes MOD_SIG and makes the core refuse every built module image (fx_focus.inc).
 // Eight u16 compares against a 55-kilocycle dimming is not a cost worth a byte of RAM.
+#ifdef FFT_FX_BAKED
+// Declared here because `fx_hold_of` needs them and the bank itself is included
+// further down, after the primitive table it keys off.
+static const u8 *fxb_bank;
+static u16 fxb_frames;
+static void fx_baked_for(u16 abil);
+#endif
+
 static u8 fx_hold_of(u16 a)
 {
     u8 i;
+#ifdef FFT_FX_BAKED
+    // A baked effect holds for as long as its bank: the window the exporter kept
+    // is the effect, and cutting the wash before it would stop the picture mid-
+    // flight. Two ticks an image, from the frame the bank starts on.
+    fx_baked_for(a);
+    if (fxb_bank) {
+        u16 k = (u16)(ACT_HIT + FX_FLASH - ACT_BLOW) + 2 * fxb_frames;
+        return (u8)(k > 255 ? 255 : k);
+    }
+#endif
     for (i = 0; i < FX_HOLDS; i++)
         if (fx_hold_abil[i] == a) return fx_hold_tick[i];
     return FX_HOLD_FULL;
@@ -439,9 +457,27 @@ static const u8 fx_table[FX_KINDS][4] = {   // gather, travel, impact, settle
 // Which ability has a baked bank, opened once per action. A file that is missing
 // leaves the procedural primitive in place, which is what every other ability
 // still uses -- so this table is the whole of what "ported" means.
+// Holy is NOT here, and that is a measured decision rather than a gap: baking it
+// takes 68,870 bytes for 45 of its 77 frames -- about 118 KB whole, against 14
+// for Stasis Sword and 21 for Night Sword -- because its flash covers 90 % of
+// the screen and a bank stores pictures. `ti_fill_rule` says the same thing from
+// the other end. An effect that big wants the disc primitive, not a bank.
 static const u16 fxb_abil[] = { 0x09b, 0x0a5 };          /* Stasis Sword, Night Sword */
 static const char *const fxb_name[] = { "ffe163", "ffe173" };
+#define FXB_N (u8)(sizeof fxb_abil / sizeof fxb_abil[0])
 static u16 fxb_for = 0xffff;
+
+// A BANK IS A STAGING. `fx_staged` holds what was measured on the original and
+// Holy is not in it, so the focus would never engage and the effect would never
+// be asked for. An ability we have decoded and chosen to play is staged by that
+// fact; this says so without claiming a measurement that was not made.
+static u8 fx_baked_has(u16 abil)
+{
+    u8 i;
+    for (i = 0; i < FXB_N; i++)
+        if (fxb_abil[i] == abil) return 1;
+    return 0;
+}
 
 static void fx_baked_for(u16 abil)
 {
@@ -449,7 +485,7 @@ static void fx_baked_for(u16 abil)
     if (abil == fxb_for) return;
     fxb_for = abil;
     fx_baked_open("");
-    for (i = 0; i < (u8)(sizeof fxb_abil / sizeof fxb_abil[0]); i++)
+    for (i = 0; i < FXB_N; i++)
         if (fxb_abil[i] == abil) { fx_baked_open(fxb_name[i]); return; }
 }
 #endif
@@ -501,7 +537,11 @@ static void fx_schedule(const Feet *f, const u8 *vis)
     if (t < ACT_BLOW || t >= fx_act_end()) { if (W->fx_sel) fx_focus(FX_NO_UNIT, 0); return; }
     // The ability decides, not its outcome: the original's staging is a fact per
     // ability and the table above holds it, measured where it is known.
-    if (!FX_STAGES(st.abil)) { if (W->fx_sel) fx_focus(FX_NO_UNIT, 0); return; }
+    if (!FX_STAGES(st.abil)
+#ifdef FFT_FX_BAKED
+        && !fx_baked_has(st.abil)
+#endif
+        ) { if (W->fx_sel) fx_focus(FX_NO_UNIT, 0); return; }
     // ...and it decides for how long, too: the wash ends when the ability's measured
     // hold runs out, which for most of them is before the action does.
     if ((u8)(t - ACT_BLOW) >= fx_hold_of(st.abil)) { if (W->fx_sel) fx_focus(FX_NO_UNIT, 0); return; }
