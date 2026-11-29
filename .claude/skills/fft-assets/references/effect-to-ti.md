@@ -284,8 +284,8 @@ Measured on the real board (`--case battle-fx --combat-fx --fx-keep --fx-baked`,
 13 actors, the camera framing the action as the engine frames it), PC and 68000
 agreeing:
 
-    Stasis Sword  pic 347,144 / 360,000 PASS   (checksum D8A8)
-    Night Sword   pic 350,448 / 360,000 PASS   (checksum C096)
+    Stasis Sword  pic 344,444 / 360,000 PASS   (checksum 9E11)
+    Night Sword   pic 350,448 / 360,000 PASS   (checksum D975)
     battle-fx tel qu'il ship  338,364 PASS     (checksum 38D4)
 
 Night Sword costs 7,562 more than before the camera gave it its headroom: the
@@ -417,6 +417,13 @@ whole length. The camera must centre the victim across and set it **low**:
 ```c
 *tx = t.x - RT_W / 2;  *ty = t.y - (fxb_headroom(st.abil) + FXB_CAM_PAD);
 ```
+
+`FXB_CAM_PAD` is 14 -- about half a unit's height. Six was the first value and
+it read as the effect touching the edge: at 160x100 a few pixels are the whole
+margin the eye gets. It is bounded at the other end by the victim, who goes down
+by the same amount; the two HUD plates leave a free corridor down the middle so
+she stays visible, but her feet must not reach the bottom row (Night Sword's
+70 + 14 puts them at 84 of 100).
 
 Two things make this more than a one-liner:
 

@@ -16,7 +16,14 @@
 //
 // Holy is not here: baking it takes about 118 KB (fx_play.inc says why), so it
 // wants the disc primitive instead and the camera has nothing to read yet.
-#define FXB_CAM_PAD 6     // rows of sky kept above the effect's own top
+// Rows of sky kept above the effect's own top. Six was the first value and it
+// read as the effect touching the edge: at 160x100 a few pixels are the whole
+// margin the eye gets. Fourteen is about half a unit's height, which is enough
+// to see as air. It is bounded at the other end by the victim, who goes down by
+// the same amount -- the two HUD plates leave a free corridor down the middle,
+// so she stays visible, but her feet must not reach the bottom row: Night
+// Sword's 70 + 14 puts them at 84 of 100, fifteen rows clear.
+#define FXB_CAM_PAD 14
 #define FXB_N 2
 static const u16 fxb_abil[FXB_N] = { 0x09b, 0x0a5 };     /* Stasis Sword, Night Sword */
 static const char *const fxb_name[FXB_N] = { "ffe163", "ffe173" };
