@@ -31,14 +31,16 @@ u8 game_update(void){
     FRAME_BEGIN();st.tick++;W->actor_budget=1;W->actor_misses=W->actor_mirror=0;W->ac_now++;
     // battle-fx walks the engine's own action timeline, in BOTH builds, so the gate
     // compares like with like: the difference is the effect layer, not the action state.
+    // The action's clock, stepped the way attack_step steps it -- the wash HOLDS
+    // it one tick short of the impact, so a carrier that simply counted act_t up
+    // would walk straight past the effect and price a frame that never happens.
+    // Filming plays it once, in order; the cycle gate loops it so every frame of
+    // it is measured. Those are two different things and the modulo once made a
+    // film of an effect jumping about.
 #ifdef RT_CYCLES_FILM
-    // Filming wants the action PLAYED, once, in order. The cycle gate wants it
-    // walked round and round so every frame of it is measured; those are two
-    // different things and the modulo made a film of an effect jumping about.
-    if(fx_walk){u16 k=(u16)(ACT_WIND+rt_frame);
-                st.act_t=(u8)(k<fx_act_end()?k:fx_act_end()-1);}
+    if(fx_walk)fx_walk_step(0);
 #else
-    if(fx_walk)st.act_t=(u8)(ACT_WIND+(rt_frame%(u16)(fx_act_end()-ACT_WIND)));
+    if(fx_walk)fx_walk_step(1);
 #endif
     /* the staged action is longer than ACT_END now, and the walk has to reach its end
        or the cycle check stops covering the half where the wash and the spike overlap */
