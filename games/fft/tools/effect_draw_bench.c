@@ -123,6 +123,7 @@ static void draw_flats_striped(short n)
 static const unsigned char disc_half[79] = {0, 8, 12, 15, 17, 19, 21, 22, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 33, 34, 34, 35, 35, 36, 36, 37, 37, 38, 38, 38, 38, 39, 39, 39, 39, 39, 39, 39, 39, 40, 39, 39, 39, 39, 39, 39, 39, 39, 38, 38, 38, 38, 37, 37, 36, 36, 35, 35, 34, 34, 33, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 22, 21, 19, 17, 15, 12, 8, 0};
 static const unsigned char disc_half20[41] = {0, 6, 8, 10, 11, 13, 14, 15, 16, 16, 17, 17, 18, 18, 19, 19, 19, 19, 19, 19, 20, 19, 19, 19, 19, 19, 19, 18, 18, 17, 17, 16, 16, 15, 14, 13, 11, 10, 8, 6, 0};
 static const unsigned char disc_half49[99] = {0, 11, 15, 18, 21, 24, 26, 28, 30, 31, 33, 34, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 45, 46, 47, 47, 48, 49, 49, 50, 50, 51, 51, 51, 52, 52, 53, 53, 53, 53, 54, 54, 54, 54, 54, 54, 54, 54, 54, 55, 54, 54, 54, 54, 54, 54, 54, 54, 54, 53, 53, 53, 53, 52, 52, 51, 51, 51, 50, 50, 49, 49, 48, 47, 47, 46, 45, 45, 44, 43, 42, 41, 40, 39, 38, 37, 36, 34, 33, 31, 30, 28, 26, 24, 21, 18, 15, 11, 0};
+static const unsigned char disc_rock[79] = {0, 7, 11, 13, 16, 19, 23, 26, 28, 29, 28, 28, 29, 30, 33, 35, 35, 35, 34, 33, 33, 32, 32, 30, 29, 29, 31, 35, 39, 41, 41, 40, 38, 38, 39, 42, 44, 45, 45, 45, 44, 44, 43, 42, 39, 35, 32, 31, 33, 35, 37, 37, 36, 34, 32, 32, 33, 34, 35, 36, 36, 36, 37, 37, 36, 34, 30, 27, 24, 23, 23, 23, 21, 19, 16, 13, 10, 7, 0};
 static const unsigned char *disc_tbl = disc_half;
 
 static void draw_disc(short cx, short cy, short rx, short ry)
@@ -152,6 +153,34 @@ static void draw_disc(short cx, short cy, short rx, short ry)
         }
         row[x0 >> 3] |= (unsigned char)(0x80u >> (x0 & 7));      /* le contour */
         row[x1 >> 3] |= (unsigned char)(0x80u >> (x1 & 7));
+    }
+}
+
+/* The same disc in FOUR greys: a grey halo and a white core, two spans a row
+ * instead of one. The question the disc raises is whether four greys become
+ * affordable again once the blob is one primitive, and this is the number that
+ * answers it. The core's half-width is taken from the same table, shortened. */
+static void draw_disc_grey(short cx, short cy, short ry)
+{
+    short y;
+    for (y = -ry; y <= ry; y++) {
+        short half = disc_tbl[y + ry], py = (short)(cy + y), inner = (short)(half - 6);
+        unsigned char *rl, *rd;
+        short x0, x1, a, b, k;
+        if (py < 0 || py >= 100) continue;
+        rl = lp + (long)py * 30; rd = dp + (long)py * 30;
+        x0 = (short)(cx - half); x1 = (short)(cx + half);
+        if (x0 < 0) x0 = 0;
+        if (x1 > 159) x1 = 159;
+        a = (short)(x0 >> 3); b = (short)(x1 >> 3);
+        for (k = a; k <= b; k++) { rl[k] = 0xFF; rd[k] = 0x00; }   /* le halo, gris */
+        if (inner > 0) {                                            /* le coeur, blanc */
+            x0 = (short)(cx - inner); x1 = (short)(cx + inner);
+            if (x0 < 0) x0 = 0;
+            if (x1 > 159) x1 = 159;
+            a = (short)(x0 >> 3); b = (short)(x1 >> 3);
+            for (k = a; k <= b; k++) { rl[k] = 0x00; rd[k] = 0x00; }
+        }
     }
 }
 
@@ -323,6 +352,9 @@ void _main(void)
     BENCH_NAME(23, "one checkered disc 80x78");
     BENCH_NAME(24, "one checkered disc 40x40");
     BENCH_NAME(25, "one checkered disc 110x98");
+    BENCH_NAME(26, "one lumpy disc 80x78");
+    BENCH_NAME(27, "one grey disc 80x78, 2 planes");
+    BENCH_NAME(28, "one grey disc 110x98, 2 planes");
 
     BENCH_BEGIN(5);
     BENCH_BEGIN(4); restore_boxes(SPRITES); BENCH_END(4);
@@ -353,6 +385,12 @@ void _main(void)
                      draw_disc(80, 50, 20, 20);     BENCH_END(24);
     BENCH_BEGIN(25); disc_tbl = disc_half49;
                      draw_disc(80, 50, 55, 49);     BENCH_END(25);
+    BENCH_BEGIN(26); disc_tbl = disc_rock;
+                     draw_disc(80, 50, 40, 39);     BENCH_END(26);
+    BENCH_BEGIN(27); disc_tbl = disc_half;
+                     draw_disc_grey(80, 50, 39);    BENCH_END(27);
+    BENCH_BEGIN(28); disc_tbl = disc_half49;
+                     draw_disc_grey(80, 50, 49);    BENCH_END(28);
 
     BENCH_SHOT(lp);
     BENCH_STOP();
