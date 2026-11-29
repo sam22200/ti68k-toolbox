@@ -91,10 +91,14 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('id', type=int)
     ap.add_argument('--keep', default=None)
+    ap.add_argument('--pool', default='', metavar='A,B,C',
+                    help="les blocs de RAM prêtés pendant un lavage, en octets. La "
+                         "banque est découpée en autant de morceaux, chacun taillé "
+                         "pour son bloc, et décimée JUSTE assez pour que l'ensemble "
+                         "tienne. Le pool est le même pour tous les effets : c'est "
+                         "ce qui rend la recette valable pour cinquante.")
     ap.add_argument('--ram', type=int, default=0, metavar='OCTETS',
-                    help="la RAM prêtée pour jouer la banque. Au-delà, l'export "
-                         "retire des images -- JUSTE assez pour tenir, réparties "
-                         "également, pas une sur deux. 0 = tout garder.")
+                    help='un seul bloc : raccourci pour --pool OCTETS')
     ap.add_argument('--halo', type=int, default=12)
     ap.add_argument('--factor', type=float, default=0.90)
     ap.add_argument('--map-centre', dest='centre', default=None)
@@ -167,31 +171,56 @@ def main():
 
     # The second u16 was a reserved zero; it now carries the pace, in ticks per
     # image, so the engine reads the cadence off the bank instead of assuming two.
-    # THE SCRATCH DECIDES HOW MANY IMAGES SURVIVE, and it takes as few as it can.
+    # THE SCRATCH POOL DECIDES HOW MANY IMAGES SURVIVE, and it takes as few as
+    # it can.
     #
-    # The bank is unpacked whole into a block borrowed for the wash, so its
-    # unpacked size is a hard ceiling. Rather than halve the animation whenever it
-    # is exceeded -- which is what one-in-two does, and it shows -- drop images
-    # evenly until the bank fits and not one more: 27 of 32 reads as the same
-    # effect, 16 of 32 does not. The engine spreads whatever survives over the
-    # wash's own length, so the effect always lasts exactly as long.
-    if a.ram:
-        def bank_size(sel):
+    # The bank is unpacked whole into blocks borrowed for the wash, so the pool's
+    # total is a hard ceiling and each block's size is a hard ceiling on the part
+    # that lives in it. Rather than halve the animation whenever that is exceeded
+    # -- which is what one-in-two does, and it shows -- drop images evenly until
+    # it fits and not one more: 24 of 32 reads as the same effect, 16 of 32 does
+    # not.
+    #
+    # The pool is the SAME for every effect, so this scales: fifty banks, one
+    # ceiling, no per-effect decision. The engine spreads whatever survives over
+    # the wash's own length, so an effect always lasts exactly as long.
+    pool = [int(v) for v in a.pool.split(',') if v] or ([a.ram] if a.ram else [])
+    parts = [list(range(len(boxes)))]
+    if pool:
+        def part_size(sel):
             return 8 + 8 * len(sel) + sum(len(blobs[i]) for i in sel)
+
+        def split(keep):
+            """Greedy fill, smallest block first: the early images go in the
+            blocks that are released first (`comp_block` is taken back by the
+            combat core at the impact), the tail stays in the biggest."""
+            out, k = [], 0
+            for size in pool:
+                cur = []
+                while k < len(keep) and part_size(cur + [keep[k]]) <= size:
+                    cur.append(keep[k]); k += 1
+                out.append(cur)
+            return (out, k == len(keep))
+
         keep = list(range(len(boxes)))
-        while len(keep) > 1 and bank_size(keep) > a.ram:
-            k = len(keep) - 1
-            keep = [round(i * (len(boxes) - 1) / (k - 1)) if k > 1 else 0
-                    for i in range(k)]
-            keep = sorted(set(keep))
-        if len(keep) < len(boxes):
-            print('  RAM %d : %d images sur %d gardees (%.0f%%), banque %d octets'
-                  % (a.ram, len(keep), len(boxes), 100.0 * len(keep) / len(boxes),
-                     bank_size(keep)))
-            boxes = [boxes[i] for i in keep]
-            blobs = [blobs[i] for i in keep]
-        else:
-            print('  RAM %d : tout tient (%d octets)' % (a.ram, bank_size(keep)))
+        cut, ok = split(keep)
+        while not ok and len(keep) > 1:
+            n = len(keep) - 1
+            keep = sorted(set(round(i * (len(boxes) - 1) / (n - 1)) if n > 1 else 0
+                              for i in range(n)))
+            cut, ok = split(keep)
+        if not ok:
+            print('  POOL %s : meme une image ne tient pas' % pool); return 2
+        print('  pool %s : %d images sur %d (%.0f%%), parts %s'
+              % ('+'.join(str(v) for v in pool), len(keep), len(boxes),
+                 100.0 * len(keep) / len(boxes),
+                 '+'.join('%d img/%d o' % (len(c), part_size(c)) for c in cut if c)))
+        parts = [c for c in cut if c]
+        boxes = [boxes[i] for i in keep]
+        blobs = [blobs[i] for i in keep]
+        # re-index the parts against the kept list
+        pos = {v: i for i, v in enumerate(keep)}
+        parts = [[pos[v] for v in c] for c in parts]
 
     head = struct.pack('>4sHH', b'FFX4', len(boxes), 2 * source_n)
     table, body = bytearray(), bytearray()
