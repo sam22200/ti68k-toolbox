@@ -1287,3 +1287,37 @@ it there is ground**, and sliding the picture up left a white band where the
 street should be -- which is what the last frames of Meteor were showing. The
 camera dipping under its start is clamped away; the climb and its return are
 kept whole.
+
+## The disc pays for four greys everywhere
+
+Measured with `ti-cycles`, the same span fill writing two planes -- a grey halo
+and a white core -- instead of one:
+
+    one disc 80x78     2 couleurs   56,670      4 gris    82,664
+    one disc 110x98    2 couleurs   80,004      4 gris   127,670
+
+Four greys costs **1.46x**, not 2x: filling whole bytes is cheaper than masking
+a checkerboard, so the dither the two-colour version needs eats most of the
+difference.
+
+With the three big blobs drawn as one disc each, **every effect fits in four
+greys**:
+
+    effet          pic      x budget   fps    comment
+    Flare       109,664       0.25     15.0   disque
+    Meteor      161,670       0.37     15.0   rocher cabosse
+    Holy        237,800       0.54     15.0   disque
+    Cure 4      372,048       0.84     15.0
+    Haste       424,420       0.96     15.0
+    Stasis      528,855       1.20     12.5
+    Night Sword 617,910       1.40     10.7
+
+Five at full rate; the two that are not are the two whose cost is many small
+quads, where no single primitive helps. 10.7 fps is the floor and it was
+accepted on the picture.
+
+### A rock is not a ball
+
+The same half-width table, perturbed by three sines: **57,210 cycles against the
+round disc's 56,670**, +1 %. The lumps are free -- it is one table of 99 bytes
+either way -- and Meteor's rock stops reading as a balloon.
