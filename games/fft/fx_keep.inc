@@ -91,7 +91,14 @@ static u8 fx_keep_banned;
 // concern, and those do not move between the wind-up and the blow.
 static u8 fx_keep_wants(void)
 {
-    return (u8)(st.mode == M_ACT && st.act_t >= ACT_WIND && fx_washes());
+    // ...AND ONLY OVER A FINISHED SCENE COPY. The engine builds `W->bg` a quarter
+    // of the rows at a time; taking it over before it is whole bakes whatever was
+    // on screen -- in a carrier where the action starts on frame 0, a blank grey
+    // field -- and then serves that for the whole wash, because the signature
+    // never changes afterwards. In a real battle the copy has been complete for
+    // seconds, so this costs nothing and is simply the honest precondition.
+    return (u8)(st.mode == M_ACT && st.act_t >= ACT_WIND && fx_washes()
+                && (fx_keep_on || bg_usable()));
 }
 
 static u8 fx_keep_serve(const u8 *vis)
