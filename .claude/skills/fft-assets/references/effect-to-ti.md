@@ -1,0 +1,203 @@
+# Putting an FFT effect on the TI, end to end
+
+The recipe. Every number in it is measured; where one came from is in
+[effects-on-ti.md](effects-on-ti.md), which is the evidence and not the
+procedure. Read [effects.md](effects.md) for the file format itself.
+
+The short version: **decode it, keep the object and drop the light, check the
+kept set still covers the action, read the camera, decide how the big shape is
+filled, cost it against a measured budget, and render it on the real
+battlefield.** Two of the steps need a human.
+
+---
+
+## 0. The budget you are spending
+
+    360,000   la frame
+   -139,106   une frame servie (image gardee, decor gele)
+   = 220,894  pour l'effet                     <- ce que vous depensez
+   = 22,070   sur une frame de COMPOSITION      <- le risque, 4 frames par action
+
+An effect is shown at **15 fps**, so one of its frames is spread over two
+display frames: the figure to compare against `220,894 * 2 = 441,788`.
+
+**The composing frames are not avoidable yet.** They land at the focus
+transitions (measured: `act_t` 16 and 46, four frames each) and every effect's
+own peak sits 39 to 68 % through its window -- so the one at ACT_HIT collides.
+Four of the seven have a narrow hot zone and can be scheduled around it; Flare
+and Meteor cannot. Nothing in this recipe fixes that; it is the open problem.
+
+## 1. Find it and decode it
+
+Ability to effect: `g_battle_effect_ability_ids`, and the "2" spells are
+separate abilities with separate files (`effects.md` §"The 2 spells"). Then:
+
+    effect_anim.py <id> --cast        les emetteurs
+    effect_anim.py <id> --timeline    chaque dessin, en ticks
+    effect_anim.py <id> --render DIR  une PNG par frame, plus un GIF
+
+`--map-centre x,y,z` is the one thing a preview cannot know (Gariland's roof
+tile: `42,96,0`); an effect anchored to the map centre needs it.
+
+## 2. Keep the object, drop the light  **(human)**
+
+    effect_anim.py <id> --ti-roles
+
+per emitter: its share of the cost, its share of the peak frame, and two
+measurements of its texture --
+
+* **rim**, the lit edge of the silhouette over the window's mean. An object
+  stops at an edge that is still lit (1.30, 0.98, 0.92); a glow has faded by
+  then (0.13, 0.11).
+* **radial**, luminance against distance from the centre. A blob is bright in
+  the middle (-0.92); a beam is not (-0.01).
+
+**They rank, they do not decide.** Haste's roman numerals score like a glow and
+Flare's halo like an object. Make a contact sheet of each emitter's cells and
+look at it. Then `--keep 0,1,2` (and `mesh` for the native renderers).
+
+The sets that were chosen:
+
+    Stasis Sword  0,2,3,4,5,6,9,10   les blocs de glace et la pointe
+    Night Sword   0,1,2              la boule, la lame, la trainee
+    Holy          mesh,0,1,2         le pilier et le faisceau
+    Cure 4        12,13,mesh         le dome et ses motes
+    Flare         4,5                la boule, ses deux instances
+    Haste         1,3,4              les deux anneaux et leur queue
+    Meteor        0,2                le rocher
+
+## 3. Check the trim still covers the action
+
+    ti_window(ims) -> (premiere, derniere, fraction vide)
+
+A kept set that stops in the middle leaves a hole the action still sits
+through: Haste's object-only set ended at frame 24 of 52 until its tail emitter
+went back in. Both corrections that were needed cost **nothing at the peak**
+frame -- check before paying for one.
+
+Then **play only that window**: 33 to 57 % of every effect's length draws
+nothing, and cutting it is free.
+
+## 4. Read the camera
+
+    effect_anim.py <id> --ti-plan
+
+gives the pan in TI pixels, whether a half view is earned, and whether the
+effect replays per victim (`target` anchor) or once (`map centre`, `cursor
+tile`). An effect starts from zoom `ONE`, so four of the seven ask for nothing.
+
+**The pan is not the battle camera moving.** With `cam_clamp` the camera stops
+53 px above its base; without it the scene renderer segfaults past about 220,
+and Meteor asks for 553. The pan is the **kept picture blitted at an offset**,
+sky in the rows it no longer reaches -- and **clamped to the climb**: above a
+map there is sky, below it there is ground, and sliding the picture up leaves a
+white band where the street should be.
+
+**The pull-out shows less, not more.** One screen of map is all that is kept, so
+a half view is 80x50 of content in a 160x100 frame. Meteor was left at 1:1.
+
+## 5. Decide how the big shape is filled
+
+    ti_fill_rule(ims) -> frac, interior, fill, four_greys_worth_it
+
+the largest **connected** lit region at its biggest frame, as a fraction of the
+screen. Above `TI_FILL_SOLID_MAX = 0.15` one value reads as a hole. Measured
+over the seven: Haste 5.5 %, Stasis 5.8, Night 7.4, Cure 4 7.7 against Flare
+30.5, Meteor 50.5, Holy 90.2 -- the gap between 8 and 30 is where the threshold
+went. **Measure it on the rendered frames**: from the quad boxes a pile of
+overlapping quads reads two to three times smaller.
+
+Above the threshold, the answer is **one disc**, not a dither: the blob replaced
+by a span-filled ellipse from a half-width table.
+
+    un disque 80x78     2 couleurs  56,670    4 gris   82,664
+    un disque 110x98    2 couleurs  80,004    4 gris  127,670
+    le meme, cabosse    2 couleurs  57,210              (+1 %)
+
+Four greys costs **1.46x**, not 2x, because filling whole bytes beats masking a
+checkerboard. **A rock is not a ball**: perturbing the table with three sines is
+free and Meteor stops reading as a balloon. Give each effect its own profile --
+Holy and Flare look alike once both are a clean ellipse.
+
+Three ways to write that fill are wrong, and all three are rules this project
+already had: pixel by pixel with a shift and a mask (**1,395,602** cycles), the
+half-width solved per row with 32-bit multiplies (**848,238**), and the table
+done right (**58,650**).
+
+## 6. Cost it
+
+    effect_anim.py <id> --ti-plan --keep ... [--mono]
+
+Measured routine costs, draw and restore, from `effect_draw_bench.c`:
+
+    sprite masque 16x16   4 gris 4,582   2 niveaux 2,512
+    sprite masque 8x8     4 gris 2,141   2 niveaux 1,222
+    aplat 32x32           4 gris 6,673   2 niveaux 3,202
+    un pixel, a la main      201         via ExtGraph 1,293
+    une boite 16x16 remise   2,489 (copie)  3,303 (remplissage)
+    l'image entiere remise   34,130 (2 plans)  21,122 (1 plan)
+
+**Putting the whole picture back costs less than fifteen 16x16 box restores**,
+and every one of these effects draws far more than fifteen quads: at this screen
+size boxing loses to blitting the kept picture whole.
+
+What the seven ship as, all in four greys:
+
+    effet          pic      x budget   fps
+    Flare       109,664       0.25     15.0   disque
+    Meteor      161,670       0.37     15.0   rocher cabosse
+    Holy        237,800       0.54     15.0   disque
+    Cure 4      372,048       0.84     15.0
+    Haste       424,420       0.96     15.0
+    Stasis      528,855       1.20     12.5
+    Night Sword 617,910       1.40     10.7
+
+**A slower effect is slower, not shorter**: it holds each frame longer and the
+whole thing takes longer. Truncating it is a bug -- the first comparison did it
+and Meteor never showed its impact.
+
+## 7. What the engine has to provide
+
+* **`FFT_FX_KEEP`** (`fx_keep.inc`). The finished picture -- dimmed scenery plus
+  every unit but the two the action concerns -- kept once in `W->bg`, and the
+  frames after it skip the unit pass and the dimming. 27 served frames of 90,
+  and a served frame leaves 220,894 against the 22,070 the peak leaves without
+  it. Its state is three **statics**, not `Work` members: `sizeof(Work)` feeds
+  `MOD_SIG`.
+  - the composition is spread over `FX_KEEP_SLICES = 4` frames. A partly kept
+    picture is harmless because the units baked into it sit exactly where the
+    ordinary pass draws them again; that is what brings the composing frame from
+    375,770 back inside the budget.
+  - **both acting units stay out of the bake**, so both go on animating and the
+    focus switch does not force a second composition.
+  - the concession: every other unit holds its pose, and the water stops. 14
+    frames of 70 differ by at most 182 pixels.
+* **`FFT_FX_PLAIN`**. Only the victim keeps its white outline; the others are
+  drawn through the frame record's inner mask, which the 208 bytes already
+  carry. It rides in the blit cache's own validity byte, so a unit recomposes
+  once when its outline goes and once when it returns.
+* **the disc primitive** and its half-width tables, one per effect.
+
+## 8. Draw it
+
+    campaign/fx_scene_preview.c   le vrai Gariland, la camera sur un soldat
+                                  ennemi, une PNG par frame et sa position ecran
+
+Build with `-DFFT_COMBAT_FX -DFFT_FX_PLAIN -DFFT_FX_KEEP`. A harness must set
+**`st.effect_kind`** as well as `st.abil`: left at 0 it reads as `AB_DAMAGE`,
+whose phase-3 primitive is the spike, and every frame comes back a cut-away.
+
+Rules for the composition, all of them paid for:
+
+* the scene quantised to four greys **once**, the effect over it;
+* **the sky white**, by a flood fill from the top edge -- the picture is dimmed,
+  so its sky sits at level 2 and nothing in it is pure white; a test on the
+  level alone takes the walls with it;
+* **the outline takes the opposite of what is under it** -- scene at 2-3 gives
+  black, 0-1 gives white. It costs nothing: that pixel was being read anyway.
+  This is what keeps the victim readable inside a white flash, and it is why the
+  dither turned out to be unnecessary;
+* **the units scroll with the ground.** Drawn at a fixed place over a scrolling
+  map, Meteor's victim climbed out of the earth;
+* **the two acting units are redrawn after the effect**, so the unit it is
+  happening to is still there. 284 pixels, rows already in the blit cache.

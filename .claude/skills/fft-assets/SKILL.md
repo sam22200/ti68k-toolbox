@@ -22,18 +22,25 @@ battlefield (Gariland's roof tile: `42,96,0`).
 **The console is no longer in the loop.** The decoder plays an effect's whole
 choreography from the disc -- cells, sequences, emitters and their children, the colour
 tracks, the effect camera -- so an effect can be rendered, measured and budgeted without
-running the PlayStation. Read [putting an effect on the TI](references/effects-on-ti.md)
-for what that costs on the calculator: the load per frame of each decoded effect, the
-three concessions that buy the budget (a spark is a pixel, a quad over 16 px is a
-dithered flat, effects run at 15 fps), and the budget **measured** with `ti-cycles`
-rather than looked up -- against which none of the seven fits untrimmed.
+running the PlayStation.
+
+**To put one on the TI, read [effect-to-ti.md](references/effect-to-ti.md).** It is the
+recipe from the disc to the calculator in eight steps: decode it, keep the object and
+drop the light, check the trim still covers the action, read the camera, decide how the
+big shape is filled, cost it against a measured budget, and draw it on the real
+battlefield. Two of the steps need a human and it says which.
+[effects-on-ti.md](references/effects-on-ti.md) is where each of its numbers came from
+-- the evidence, not the procedure -- including the budget **measured** with `ti-cycles`
+rather than looked up, against which none of the seven effects fits untrimmed.
 
 `--ti-plan` prints the port's whole reading of one effect (camera, quad split, cost,
 sprite bytes, whether it replays per victim). `--ti-roles` ranks its emitters by cost and
 by two texture measurements that separate a drawn object from a glow, and `--keep 0,1,2`
 renders and costs only the ones chosen. **The file does not say which emitter is the
-object**, so that choice is a human one; the trim is what brings five of the seven
-within 1.6x of the frame.
+object**, so that choice is a human one. `ti_fill_rule` then says whether the effect's
+biggest shape is too large to be one flat value, and `ti_window` whether the kept set
+still covers the action. With all of it applied the seven run in four greys, five of
+them at 15 fps.
 
 Read [the disc catalogue](references/disc-map.md) for file-by-file offsets and
 formats. The rest of this page is the method and the traps.
