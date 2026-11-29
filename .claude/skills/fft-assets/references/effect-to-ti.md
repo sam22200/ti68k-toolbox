@@ -217,8 +217,8 @@ Rules for the composition, all of them paid for:
 `tools/effect_export.py` bakes the decoder's picture and `fx_baked.inc` plays it.
 
     E163, les 24 images de sa fenetre, boite au plus 43x62
-      brut 16,481 octets    ZX0 5,976 (36 %)
-      table 192            pixels 16,281
+      brut 21,908 octets    ZX0 5,892 (27 %)
+      table 192            pixels 21,708
 
 **Baked, and read in place.** The picture is the thresholded sum of the effect's
 quads -- 68 of them overlapping on the peak frame -- so stamping each quad
@@ -240,11 +240,33 @@ Measured on the real board (`--case battle-fx --combat-fx --fx-keep --fx-stasis
 Against the 27 served frames the procedural spike leaves: a baked effect makes
 `fx_tall()` false, so there is no cut-away and the picture is kept throughout.
 
-### Two traps this cost
+### The outline is resolved at run time, not baked
+
+Baked black it disappears on a dimmed map, and the dimmed map is what an effect
+always plays over. So the rim is a **fourth plane** and the blit resolves it
+byte-wise against what it covers -- a rim bit over a dark destination goes
+white, over a light one goes black, with no per-pixel loop:
+
+    white = rim & dark;  black = rim & ~dark;
+    light = (light & ~white) | black;  dark = (dark & ~white) | black;
+
+It costs the bank 5,427 bytes raw (21,908 against 16,481; ZX0 is *smaller*,
+5,892 against 5,976, because a plane of mostly-zero rim packs well) and the
+frame **216 cycles at its peak**, 15,658 on the mean.
+
+### Three traps this cost
 
 **The mask has to start transparent.** Built the other way round -- cleared, then
 set where a pixel is drawn -- the bits past `w` in the last byte read as opaque
 white and the effect came with a white bar down its right-hand side.
+
+**`by` is already the victim's feet row.** `draw_unit_covered` takes the same y
+and subtracts `UNIT_FOOT` before blitting its 26 rows, so the procedural
+primitives' `by + UNIT_FOOT` sits 21 px lower -- which put the ice pillar in the
+river below the target instead of on its tile.
+
+**A baked effect replaces the whole action, not its last phase.** Left to run,
+the gather and travel primitives still flashed their bars over the first frames.
 
 **`fx_play` draws nothing unless BOTH units are on screen.** A preview camera
 framing only the victim silently kills the whole effect layer, and the symptom

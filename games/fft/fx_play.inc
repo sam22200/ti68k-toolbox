@@ -537,9 +537,18 @@ static void fx_play(const Feet *f, const u8 *vis)
     // The decoder's own picture instead of the primitive the table would draw:
     // same place, same window, one baked frame every two ticks.
     fx_baked_for(st.abil);
-    if (fxb_bank && t >= FX_ICE_FROM
-        && fx_baked_draw((u16)((t - FX_ICE_FROM) >> 1), bx, (s16)(by + UNIT_FOOT)))
+    if (fxb_bank) {
+        // `by` IS the victim's feet row: draw_unit_covered takes the same y and
+        // subtracts UNIT_FOOT before blitting its 26 rows. The procedural
+        // primitives are handed `by + UNIT_FOOT` and so sit 21 px lower, which
+        // put the ice pillar in the river below the target instead of on its
+        // tile. And nothing is drawn before the window: a baked effect replaces
+        // the whole action, not just its last phase, so the gather and travel
+        // primitives would otherwise still flash their bars over it.
+        if (t >= FX_ICE_FROM)
+            fx_baked_draw((u16)((t - FX_ICE_FROM) >> 1), bx, by);
         return;
+    }
 #endif
     fx_draw(fx_table[kind][phase],
             (u8)(phase == 0 ? ACT_BLOW - t : phase == 1 ? t - ACT_BLOW

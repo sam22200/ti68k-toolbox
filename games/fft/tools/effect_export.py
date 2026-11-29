@@ -43,11 +43,18 @@ def dilate(m):
     return o
 
 
-def planes(level, drawn, x0, y0, w, h):
-    """light, dark and mask rows for one box. A set mask bit is TRANSPARENT,
-    which is the frame record's own convention (`fft-assets` SKILL)."""
+def planes(level, drawn, rim, x0, y0, w, h):
+    """light, dark, mask and RIM rows for one box.
+
+    A set mask bit is TRANSPARENT, which is the frame record's own convention
+    (`fft-assets` SKILL). The rim is kept as its own plane rather than baked
+    black, because the outline has to take the opposite of whatever is under it:
+    black over pale scenery, white over dark. Baked black it disappears on a
+    dimmed map, which is exactly what the first build did.
+    """
     stride = (w + 7) // 8
     out = [bytearray(stride * h) for _ in range(2)]
+    rimp = bytearray(stride * h)
     # The mask starts ALL TRANSPARENT and is cleared where a pixel is drawn, so
     # the bits past `w` in the last byte stay transparent. Built the other way
     # round they read as opaque white and the effect came with a white bar down
@@ -57,6 +64,9 @@ def planes(level, drawn, x0, y0, w, h):
         for x in range(w):
             bit = 0x80 >> (x & 7)
             o = y * stride + (x >> 3)
+            if rim[y0 + y, x0 + x]:
+                rimp[o] |= bit
+                continue                   # le contour : dessine a l'execution
             if not drawn[y0 + y, x0 + x]:
                 continue
             out[2][o] &= (0xff ^ bit)
@@ -65,6 +75,7 @@ def planes(level, drawn, x0, y0, w, h):
                 out[0][o] |= bit
             if lv & 2:
                 out[1][o] |= bit
+    out.append(rimp)
     return out
 
 
@@ -110,7 +121,7 @@ def main():
         level[hm] = LIGHT
         level[l > core] = WHITE
         rim = dilate(hm) & ~hm
-        drawn = hm | rim                      # le contour noir, cuit dans le sprite
+        drawn = hm | rim
         if not drawn.any():
             boxes.append((0, 0, 0, 0)); blobs.append(b''); continue
         ys, xs = np.nonzero(drawn)
@@ -119,11 +130,11 @@ def main():
         x0 &= ~7                               # aligne l'octet : le blit part sur un octet
         w, h = x1 - x0, y1 - y0
         widest, tallest = max(widest, w), max(tallest, h)
-        p = planes(level, drawn, x0, y0, w, h)
+        p = planes(level, drawn, rim, x0, y0, w, h)
         boxes.append((x0 - feet[0], y0 - feet[1], w, h))
-        blobs.append(bytes(p[0]) + bytes(p[1]) + bytes(p[2]))
+        blobs.append(bytes(p[0]) + bytes(p[1]) + bytes(p[2]) + bytes(p[3]))
 
-    head = struct.pack('>4sHH', b'FFX1', len(shown), 0)
+    head = struct.pack('>4sHH', b'FFX2', len(shown), 0)
     table, body = bytearray(), bytearray()
     for (dx, dy, w, h), blob in zip(boxes, blobs):
         table += struct.pack('>hhBBH', dx, dy, w, h, len(body))
