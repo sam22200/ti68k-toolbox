@@ -36,6 +36,14 @@ static u8 actor_banks(const u8 **b)
 #define AC_N 42
 #endif
 static u16 (*acache)[UNIT_FB / 2];      // AC_N frames, then ac_key and ac_age
+// HOW MANY OF THEM ARE LIVE. Normally AC_N; while an effect borrows the tail of
+// the block it is the number left. The entries beyond it are not "free" (that
+// would make them the preferred victim) -- the eviction scan simply does not see
+// them. Thirteen actors hold one pose each, so eighteen entries lose nothing:
+// the poses on screen were never in the part that was lent out, and when it comes
+// back the cache refills lazily at the one decode a frame it was already bounded
+// to. That is why there is no reload hitch when the wash ends.
+static u8 ac_live = AC_N;
 static u16 *ac_key, *ac_age;            // frame key (0xFFFF: free), last frame drawn
                                         // (in the block: -mno-bss globals cost program bytes)
 #ifdef __m68k__                         // ExtGraph (verified, ti68k-c-patterns.md: sprites)
