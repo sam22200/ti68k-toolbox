@@ -194,6 +194,8 @@ static u8 *vbuf, vbuf_rot;
 static u8 fx_act_end(void);             // fx_play.inc: the ordinary end, the wash is a hold
 static u8 fx_tall(void);                // ...and the picture gets out of a tall effect's way
 static u8 fx_wash_hold(void);           // ...which the action's clock waits out (fx_play.inc)
+static u8 fx_washing(void);             // ...and whether the effect is on screen right now
+static u8 fx_washes(void);              // ...and whether this ability holds the picture at all
 #endif
 // Who keeps the white outline while an effect plays. The rule is the victim and
 // nobody else: a unit's outline is what lifts it off the scenery, and when every
@@ -4429,7 +4431,18 @@ static const u8 walk_seq[16] = { 2, 1, 1, 0, 0, 0, 1, 1, 2, 3, 3, 4, 4, 4, 3, 3 
 // Armed body and blade phase, 0 outside a weapon Attack. Skills and bare hands use fftu.
 static u8 armed_pose(u8 i)
 {
+#ifdef FFT_COMBAT_FX
+    // A SWORD ART IS A SWORD BLOW. The blade was reserved for the plain Attack
+    // (`st.abil == NO_ABIL`) because no ability had a picture of its own; one that
+    // does is still swung. Agrias draws, strikes, and stands with the blade down
+    // while the effect plays -- and it plays while the action's clock is held at
+    // ACT_HIT - 1, so the pose below already answers 4 for every frame of it.
+    u8 art = (u8)(st.abil != NO_ABIL && st.abil < 512
+                  && (abilities[st.abil].flags & AF_WEAPON) && fx_washes());
+    if (st.mode != M_ACT || (st.abil != NO_ABIL && !art) || i != st.atk ||
+#else
     if (st.mode != M_ACT || st.abil != NO_ABIL || i != st.atk ||
+#endif
 #ifdef FFT_CHAPTER
         current_weapon(i)==255
 #else
@@ -4784,7 +4797,15 @@ static void draw_unit_markers(s16 sx, s16 sy, u8 i)
                     sy - UNIT_FOOT - s.h + 1 - PICTO_RAISE, &s);
     }
 #endif
-    if (!st.unit[i].hp && st.unit[i].team != TEAM_GUEST) {   // a KO unit's death counter above it
+    if (!st.unit[i].hp && st.unit[i].team != TEAM_GUEST
+#ifdef FFT_COMBAT_FX
+        // The counter WAITS. It came up on the frame the unit died, which is the
+        // frame the damage number comes up, and the two numbers sat on top of each
+        // other over the same head. NUM_T is 24, so twenty ticks lets the damage be
+        // read and the body fall before the count starts.
+        && !(st.mode == M_ACT && i == st.tgt && st.act_t >= ACT_HIT && st.act_t < ACT_HIT + DC_WAIT)
+#endif
+       ) {   // a KO unit's death counter above it
         s.w = 8; s.h = 7; s.light = s.dark = W->dcg[st.unit[i].dc][0]; s.mask = W->dcg[st.unit[i].dc][1];
         draw_sprite(sx - 3, sy - DC_Y, &s);
     }
@@ -7093,7 +7114,16 @@ static void draw_hud(void)
         return;
     }
 #endif
-    u8 o, i, pk[2], forecast = 0, hidden = st.turn, parts;
+    // The two unit plates are hidden for the whole wash. Two reasons, and they are
+    // the same reason: an effect is what the player is looking at, and `make_panel`
+    // is 49,508 cycles -- measured as the single frame that put Night Sword over
+    // the budget at 367,254 while its neighbours sat at 317,000. A plate composed
+    // behind an effect nobody is reading is the most expensive thing on the frame.
+    u8 o, i, pk[2], forecast = 0, hidden = (u8)(st.turn
+#ifdef FFT_COMBAT_FX
+                                               || fx_washing()
+#endif
+                                               ), parts;
     u16 k[3];
     u8 pre = st.mode == M_WALK && !st.ai, ahead = 0;   // the menu after the walk made during it
     u16 forecast_key;
@@ -7956,7 +7986,13 @@ void game_render(void)
         // left a one-pixel sliver of the soldier showing beside it, which read as
         // a stray rod. The rows are already composed in the blit cache, so this
         // is one more cached blit and nothing else.
+#ifdef FFT_FX_FRONT
+        // The victim drawn ON TOP of the effect. It was added so that no sliver of
+        // the soldier showed beside the pillar, and it reads worse than the sliver
+        // did: a grey silhouette with its own outline punched through the middle of
+        // the ice. Off by default; the effect covers what it covers.
         if (W->fx_sel) fx_keep_draw_focus(f, vis);
+#endif
 #endif
     }
 #endif
