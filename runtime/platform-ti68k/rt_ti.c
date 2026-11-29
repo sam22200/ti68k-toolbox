@@ -360,6 +360,13 @@ void _main(void)                                   // the PC --headless loop (rt
         rt_keys = BENCH_KEYS(rt_frame);
         BENCH_BEGIN(1); go = game_update(); BENCH_END(1);
         if (go) { BENCH_BEGIN(2); game_render(); BENCH_END(2); }
+#ifdef RT_CYCLES_FILM
+        // One PNG a frame instead of one at the end: `ti-cycles --png shot-%03d.png`
+        // then holds a film of what the 68000 itself drew, which is the only way to
+        // SEE a TI frame without the emulator. Measurement only; it costs a shot an
+        // iteration and the cycle counts are unaffected (BENCH_SHOT is an I/O write).
+        BENCH_SHOT(planes);
+#endif
         rt_frame++;
     }
     BENCH_VALUE(rt_frame);
