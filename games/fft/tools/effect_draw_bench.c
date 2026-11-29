@@ -121,13 +121,16 @@ static void draw_flats_striped(short n)
  * for one disc -- `__mulsi3` forty times a row, exactly what the project's rules
  * say never to put in a loop. Generated offline, one byte a row. */
 static const unsigned char disc_half[79] = {0, 8, 12, 15, 17, 19, 21, 22, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 33, 34, 34, 35, 35, 36, 36, 37, 37, 38, 38, 38, 38, 39, 39, 39, 39, 39, 39, 39, 39, 40, 39, 39, 39, 39, 39, 39, 39, 39, 38, 38, 38, 38, 37, 37, 36, 36, 35, 35, 34, 34, 33, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 22, 21, 19, 17, 15, 12, 8, 0};
+static const unsigned char disc_half20[41] = {0, 6, 8, 10, 11, 13, 14, 15, 16, 16, 17, 17, 18, 18, 19, 19, 19, 19, 19, 19, 20, 19, 19, 19, 19, 19, 19, 18, 18, 17, 17, 16, 16, 15, 14, 13, 11, 10, 8, 6, 0};
+static const unsigned char disc_half49[99] = {0, 11, 15, 18, 21, 24, 26, 28, 30, 31, 33, 34, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 45, 46, 47, 47, 48, 49, 49, 50, 50, 51, 51, 51, 52, 52, 53, 53, 53, 53, 54, 54, 54, 54, 54, 54, 54, 54, 54, 55, 54, 54, 54, 54, 54, 54, 54, 54, 54, 53, 53, 53, 53, 52, 52, 51, 51, 51, 50, 50, 49, 49, 48, 47, 47, 46, 45, 45, 44, 43, 42, 41, 40, 39, 38, 37, 36, 34, 33, 31, 30, 28, 26, 24, 21, 18, 15, 11, 0};
+static const unsigned char *disc_tbl = disc_half;
 
 static void draw_disc(short cx, short cy, short rx, short ry)
 {
     short y;
     (void)rx;
     for (y = -ry; y <= ry; y++) {
-        short half = disc_half[y + ry], py = (short)(cy + y), x0, x1, a, b;
+        short half = disc_tbl[y + ry], py = (short)(cy + y), x0, x1, a, b;
         unsigned char *row, pat;
         if (py < 0 || py >= 100) continue;
         x0 = (short)(cx - half); x1 = (short)(cx + half);
@@ -318,6 +321,8 @@ void _main(void)
     BENCH_NAME(21, "4 checkerboard flats 32x32");
     BENCH_NAME(22, "4 striped flats 32x32");
     BENCH_NAME(23, "one checkered disc 80x78");
+    BENCH_NAME(24, "one checkered disc 40x40");
+    BENCH_NAME(25, "one checkered disc 110x98");
 
     BENCH_BEGIN(5);
     BENCH_BEGIN(4); restore_boxes(SPRITES); BENCH_END(4);
@@ -342,7 +347,12 @@ void _main(void)
     BENCH_BEGIN(20); restore_boxes_mono(SPRITES);   BENCH_END(20);
     BENCH_BEGIN(21); draw_flats_checker(FLATS);     BENCH_END(21);
     BENCH_BEGIN(22); draw_flats_striped(FLATS);     BENCH_END(22);
-    BENCH_BEGIN(23); draw_disc(80, 50, 40, 39);     BENCH_END(23);
+    BENCH_BEGIN(23); disc_tbl = disc_half;
+                     draw_disc(80, 50, 40, 39);     BENCH_END(23);
+    BENCH_BEGIN(24); disc_tbl = disc_half20;
+                     draw_disc(80, 50, 20, 20);     BENCH_END(24);
+    BENCH_BEGIN(25); disc_tbl = disc_half49;
+                     draw_disc(80, 50, 55, 49);     BENCH_END(25);
 
     BENCH_SHOT(lp);
     BENCH_STOP();
