@@ -7914,6 +7914,14 @@ void game_render(void)
     {                                      // the picture is finished: it is dimmed unless
         if (fx_apply(f, vis)) W->left -= FX_DARK_K;   // the cut-away made that pointless,
         if (W->fx_sel) fx_play(f, vis);    // the focus kept bright and the primitive drawn.
+#ifdef FFT_FX_BAKED
+        // ...and the victim once more, ON TOP of it. A baked effect is a solid
+        // shape that covers the unit it is happening to -- Stasis Sword's pillar
+        // left a one-pixel sliver of the soldier showing beside it, which read as
+        // a stray rod. The rows are already composed in the blit cache, so this
+        // is one more cached blit and nothing else.
+        if (W->fx_sel) fx_keep_draw_focus(f, vis);
+#endif
     }
 #endif
     ZE(4); ZB(5);
