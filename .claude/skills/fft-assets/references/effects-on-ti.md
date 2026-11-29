@@ -1156,3 +1156,46 @@ It looks cheap to remove: the composition starts when the focus engages, at the
 wind-up, where the effect draws nothing yet. **That has not been measured, and
 until it is, the table above is a result about served frames and not about the
 action.**
+
+## When the composition lands, measured
+
+`fx_keep.inc` now records the `act_t` of every composition. On the capacity
+scenario (ACT_WIND 5, ACT_BLOW 13, ACT_HIT 16, ACT_END 44, the action extended
+to 46 for a staged ability):
+
+    compositions at act_t 16 and 46, four frames each
+
+And the effects' own peak frames, read from the timeline:
+
+    effet          pic a   fenetre    position   images a plus de 80% du pic
+    Haste             30    8..65        39%      12
+    Stasis            43   13..85        42%       9
+    Holy             161  146..181       43%       9
+    Flare             46    3..76        59%      53
+    Cure 4            27   10..38        61%      11
+    Night Sword       66   26..91        62%      18
+    Meteor            99    3..144       68%     106
+
+**No effect peaks at the start**, so the composition that engages the focus never
+collides. The one at ACT_HIT does: it lands where four of the seven have their
+narrow hot zone, and Flare and Meteor are hot nearly throughout (53 frames of 73,
+106 of 141) so for those two it cannot be dodged at all.
+
+Not baking EITHER of the two units the action concerns removes the reason the
+ACT_HIT switch invalidated the picture, and it is what lets both of them go on
+animating through the effect. Measured: 27 served frames of ninety against 21,
+peak 339,994 against 337,930, and against a build without the flag 14 frames of
+70 differ by at most 182 pixels -- one frozen pose of a unit the action does not
+concern, which is the only concession left.
+
+**What is still not dodged** is the composition at ACT_HIT itself. Four of the
+seven can be scheduled around it; Flare and Meteor cannot, and will overrun on
+those four frames.
+
+### An engine bug found on the way
+
+`fx_tall()` reads `FX_SPIKE_H > FX_TALL`, which is a compile-time constant and
+true since the spike went to its full 82 rows. So the cut-away fires for **every
+staged ability** during the ice window, not only for the one that draws a spike:
+Wish (`0x098`) empties the map for twenty frames and draws motes on it. Found
+because a preview backdrop came back as a flat field.
