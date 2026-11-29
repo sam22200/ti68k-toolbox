@@ -7887,7 +7887,7 @@ void game_render(void)
 #ifdef FFT_FX_KEEP
         // Served: the kept picture has them all. Composing: all but the focused one,
         // which fx_apply draws after the dimming and which must not be baked.
-        if (served || k == fx_keep_focus()) continue;
+        if (served || FX_KEEP_LIVE(k)) continue;
 #endif
         if (st.mode == M_ACT && k == st.atk) draw_weapon(f[k].x, f[k].y, k, f[k].depth);
         draw_unit_covered(f[k].x - st.camx, f[k].y - st.camy, st.rot, k, c);
@@ -7905,7 +7905,10 @@ void game_render(void)
     W->left-=(s16)(W->actor_misses*ACTOR_MISS_K+W->actor_mirror*ACTOR_FLIP_K);
 #endif
 #ifdef FFT_FX_KEEP
-    if (!served && W->fx_sel && !fx_tall()) fx_keep_save(f, vis);  // all but the focused unit
+    if (W->fx_sel && !fx_tall()) {
+        if (!served) fx_keep_save(f, vis);   // every unit but the two in the action
+        fx_keep_draw(f, vis);                // ...which are drawn here, then dimmed
+    }
 #endif
 #ifdef FFT_COMBAT_FX
     {                                      // the picture is finished: it is dimmed unless

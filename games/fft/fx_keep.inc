@@ -32,12 +32,21 @@
 // that are not the focus hold their pose** -- and it is what makes the whole idea
 // work at all. A wash lasts a second or two, the picture behind the effect is
 // dimmed anyway, and the unit the action concerns keeps animating.
+// NEITHER of the two units the action concerns is baked, so both keep animating
+// through the effect and the focus switch at ACT_HIT does not force a second
+// composition. Baking the non-focused one cost both: the caster froze mid-swing,
+// and the switch invalidated the picture in the MIDDLE of the action (measured
+// at act_t 19, where every effect's own peak frame sits -- 39 to 68 % through
+// its window).
+#define FX_KEEP_LIVE(i) ((i) == st.atk || (i) == st.tgt)
+
 static u16 fx_keep_sig(const u8 *vis, u8 focus)
 {
-    u16 s = (u16)(0x9e37u + focus);
+    u16 s = 0x9e37u;
     u8 i;
+    (void)focus;
     for (i = 0; i < NUNIT; i++) {
-        if (!vis[i] || i == focus) continue;
+        if (!vis[i] || FX_KEEP_LIVE(i)) continue;
         s = (u16)(s * 31u + W->feet_k[i]);
         s = (u16)(s * 31u + W->cover[i].depth);
     }
@@ -47,6 +56,7 @@ static u16 fx_keep_sig(const u8 *vis, u8 focus)
 #ifndef __m68k__
 unsigned long fx_keep_served, fx_keep_baked;   // the PC's instrument, not the engine's
 long fx_keep_left_min = 32000, fx_keep_left_max = -32000, fx_keep_tries;
+unsigned char fx_keep_when[64]; unsigned char fx_keep_when_n;   /* act_t de chaque composition */
 #endif
 
 #define FX_KEEP_SLICES 4            // frames the copy is spread over
@@ -138,16 +148,21 @@ static void fx_keep_save(const Feet *f, const u8 *vis)
     fx_keep_slice = 0; fx_keep_on = 1;
 #ifndef __m68k__
     fx_keep_baked++;
+    if (fx_keep_when_n < 64) fx_keep_when[fx_keep_when_n++] = st.act_t;
 #endif
     /* the four quarters were reserved in the frame's booking */
 }
 
-// The one unit the kept picture does not carry, drawn over it each frame with the
-// weapon it may be swinging.
+// The units the kept picture does not carry. This draws the one that is NOT in
+// focus, between the bake and the dimming, so it is dimmed exactly as the baked
+// ones were; fx_apply draws the focused one after, at full brightness. The
+// picture is therefore the same as without any of this.
 static void fx_keep_draw(const Feet *f, const u8 *vis)
 {
-    u8 sel = fx_keep_focus();
-    if (sel >= NUNIT || !vis[sel]) return;
-    if (st.mode == M_ACT && sel == st.atk) draw_weapon(f[sel].x, f[sel].y, sel, f[sel].depth);
-    draw_unit_covered(f[sel].x - st.camx, f[sel].y - st.camy, st.rot, sel, &W->cover[sel]);
+    u8 sel = fx_keep_focus(), i;
+    for (i = 0; i < NUNIT; i++) {
+        if (i == sel || !FX_KEEP_LIVE(i) || !vis[i]) continue;
+        if (st.mode == M_ACT && i == st.atk) draw_weapon(f[i].x, f[i].y, i, f[i].depth);
+        draw_unit_covered(f[i].x - st.camx, f[i].y - st.camy, st.rot, i, &W->cover[i]);
+    }
 }
