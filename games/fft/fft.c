@@ -5202,9 +5202,33 @@ u16 mod_entry(u8 op, u8 a) { if(op==4)return aim_ok(a);if(op==5)return pickable(
 
 // ---------------------------------------------------------------- camera
 #include "camera_clamp.h"
+#ifdef FFT_FX_BAKED
+#include "fx_bank.h"
+#endif
 #ifdef FFT_MODULES
 static void cam_target(s16 *tx,s16 *ty)
 {
+    // An effect with a bank of its own stands far above the headroom the ordinary
+    // framing keeps -- CAM_MT is 39 px, Stasis Sword's ice reaches 56 and Night
+    // Sword's blade 70 -- so its victim is centred across and set LOW, and the
+    // camera eases there from the first frame of the action rather than when the
+    // effect erupts fifteen frames later. Framed as usual the top of the effect is
+    // off screen for its whole length, which is the half the player watches.
+    //
+    // Resident, like the command-window case below, and for one more reason: the
+    // rule reads fx_bank.h, which belongs to the effect layer in the core. The
+    // same branch is in camera_target.inc for the builds that have no modules,
+    // so the two CPUs frame the action alike.
+#ifdef FFT_FX_BAKED
+    if(st.mode==M_ACT&&st.tgt<NUNIT&&!st.banner&&!st.morph_mask){
+        s16 head=fxb_headroom(st.abil);
+        if(head){
+            Feet t=unit_feet(st.rot,st.tgt);
+            *tx=(s16)(t.x-RT_W/2);*ty=(s16)(t.y-(head+FXB_CAM_PAD));
+            cam_clamp(tx,ty);return;
+        }
+    }
+#endif
     // Common command windows only centre the cursor. Keep this case resident:
     // otherwise every HUD part swaps RESULTS out for BEATS and back.
     if(!st.banner&&!st.morph_mask&&(st.mode==M_MENU||st.mode==M_ACTS)) {

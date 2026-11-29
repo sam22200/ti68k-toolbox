@@ -462,9 +462,7 @@ static const u8 fx_table[FX_KINDS][4] = {   // gather, travel, impact, settle
 // for Stasis Sword and 21 for Night Sword -- because its flash covers 90 % of
 // the screen and a bank stores pictures. `ti_fill_rule` says the same thing from
 // the other end. An effect that big wants the disc primitive, not a bank.
-static const u16 fxb_abil[] = { 0x09b, 0x0a5 };          /* Stasis Sword, Night Sword */
-static const char *const fxb_name[] = { "ffe163", "ffe173" };
-#define FXB_N (u8)(sizeof fxb_abil / sizeof fxb_abil[0])
+#include "fx_bank.h"                                       /* the list, shared with the camera */
 static u16 fxb_for = 0xffff;
 
 // A BANK IS A STAGING. `fx_staged` holds what was measured on the original and
