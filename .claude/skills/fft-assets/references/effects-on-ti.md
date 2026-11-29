@@ -1118,3 +1118,41 @@ two ragged ends: 848,238 -- still absurd, because the half-width was solved per
 row with 32-bit multiplies, `__mulsi3` forty times a row. The profile as a
 **static table**, one byte a row, is what brings it to 58,650. Never a 32-bit
 multiply in a loop, and never a pixel at a time.
+
+## Does it pass? Yes at 15 fps, with one risk left
+
+The disc measured at three sizes, so its cost is read off a curve and not
+extrapolated from one point:
+
+    disque 40x40   (1,257 px)   25,248
+    disque 80x78   (4,900 px)   56,670
+    disque 110x98  (8,466 px)   80,004
+
+Measured peaks (two levels, object only, the corrected keep sets) against the
+**220,894 a served frame leaves**:
+
+    effet          pic mesure   avec disque   15 fps   30 fps
+    Cure 4             184,140        -         0.42     0.83
+    Haste              218,928        -         0.50     0.99
+    Stasis             258,483        -         0.59     1.17
+    Night Sword        285,004        -         0.65     1.29
+    Holy               378,730        -         0.86     1.71
+    Flare              713,232     ~73,670      0.17     0.33
+    Meteor             699,560    ~100,004      0.23     0.45
+
+**At 15 fps all seven pass, between 0.17x and 0.86x.** At 30 fps four pass and
+three sit between 1.2x and 1.7x. Flare's and Meteor's disc figures are the
+measured disc plus a one-plane restore of its rows; the other five are measured
+end to end.
+
+### The risk that is left, and it is not small
+
+**220,894 is what a SERVED frame leaves. The peak frame of an action is a
+COMPOSING frame, and it leaves 22,070** -- ten times less. Three compositions
+over ninety frames were measured, and nothing yet keeps them away from the
+effect's own heaviest frame. If the two coincide, none of this fits.
+
+It looks cheap to remove: the composition starts when the focus engages, at the
+wind-up, where the effect draws nothing yet. **That has not been measured, and
+until it is, the table above is a result about served frames and not about the
+action.**
