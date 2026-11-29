@@ -91,9 +91,10 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('id', type=int)
     ap.add_argument('--keep', default=None)
-    ap.add_argument('--step', type=int, default=1,
-                    help="n'en garder qu'une sur N : la banque joue alors chaque image "
-                         "2*N ticks, ce qui divise l'archive ET la RAM par N")
+    ap.add_argument('--ram', type=int, default=0, metavar='OCTETS',
+                    help="la RAM prêtée pour jouer la banque. Au-delà, l'export "
+                         "retire des images -- JUSTE assez pour tenir, réparties "
+                         "également, pas une sur deux. 0 = tout garder.")
     ap.add_argument('--halo', type=int, default=12)
     ap.add_argument('--factor', type=float, default=0.90)
     ap.add_argument('--map-centre', dest='centre', default=None)
@@ -114,10 +115,7 @@ def main():
         print('rien a exporter'); return 1
     first, last, _ = A.ti_window(ims, a.halo)
     shown = ims[::2][first:last + 1]
-    # One in N. The effect lasts exactly as long -- each image is simply held
-    # 2*N ticks instead of 2 -- so this trades smoothness for bytes, nothing else.
-    if a.step > 1:
-        shown = shown[::a.step]
+    source_n = len(shown)          # the pace is kept whatever is dropped below
 
     vals = []
     for im in shown[::max(1, len(shown) // 12)]:
@@ -169,7 +167,33 @@ def main():
 
     # The second u16 was a reserved zero; it now carries the pace, in ticks per
     # image, so the engine reads the cadence off the bank instead of assuming two.
-    head = struct.pack('>4sHH', b'FFX4', len(shown), 2 * a.step)
+    # THE SCRATCH DECIDES HOW MANY IMAGES SURVIVE, and it takes as few as it can.
+    #
+    # The bank is unpacked whole into a block borrowed for the wash, so its
+    # unpacked size is a hard ceiling. Rather than halve the animation whenever it
+    # is exceeded -- which is what one-in-two does, and it shows -- drop images
+    # evenly until the bank fits and not one more: 27 of 32 reads as the same
+    # effect, 16 of 32 does not. The engine spreads whatever survives over the
+    # wash's own length, so the effect always lasts exactly as long.
+    if a.ram:
+        def bank_size(sel):
+            return 8 + 8 * len(sel) + sum(len(blobs[i]) for i in sel)
+        keep = list(range(len(boxes)))
+        while len(keep) > 1 and bank_size(keep) > a.ram:
+            k = len(keep) - 1
+            keep = [round(i * (len(boxes) - 1) / (k - 1)) if k > 1 else 0
+                    for i in range(k)]
+            keep = sorted(set(keep))
+        if len(keep) < len(boxes):
+            print('  RAM %d : %d images sur %d gardees (%.0f%%), banque %d octets'
+                  % (a.ram, len(keep), len(boxes), 100.0 * len(keep) / len(boxes),
+                     bank_size(keep)))
+            boxes = [boxes[i] for i in keep]
+            blobs = [blobs[i] for i in keep]
+        else:
+            print('  RAM %d : tout tient (%d octets)' % (a.ram, bank_size(keep)))
+
+    head = struct.pack('>4sHH', b'FFX4', len(boxes), 2 * source_n)
     table, body = bytearray(), bytearray()
     for (dx, dy, w, h), blob in zip(boxes, blobs):
         if len(body) > 0xffff:
@@ -193,8 +217,9 @@ def main():
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
         packed = dst.read_bytes()
 
-    print('E%03d  %d images (une sur %d, %d ticks chacune)  boite max %dx%d'
-          % (a.id, len(shown), a.step, 2 * a.step, widest, tallest))
+    print('E%03d  %d images sur %d (%.0f%%), %d ticks au total  boite max %dx%d'
+          % (a.id, len(boxes), source_n, 100.0 * len(boxes) / source_n,
+             2 * source_n, widest, tallest))
     # What the camera has to keep free above the victim's feet: fx_bank.h's
     # `fxb_head`. Printed because the camera must know it before the bank is
     # opened, so the number lives in a table and a table drifts unless it is said.
