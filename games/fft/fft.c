@@ -191,8 +191,9 @@ static u32 slope_pc[4 * SLOPE_ROWS];    // the PC's native copy (ffti is big-end
 static const u8 *wgfx;                  // armed body poses and blades (fftw), read in place
 static u8 *vbuf, vbuf_rot;
 #ifdef FFT_COMBAT_FX
-static u8 fx_act_end(void);             // fx_play.inc: longer when the ability is staged
+static u8 fx_act_end(void);             // fx_play.inc: the ordinary end, the wash is a hold
 static u8 fx_tall(void);                // ...and the picture gets out of a tall effect's way
+static u8 fx_wash_hold(void);           // ...which the action's clock waits out (fx_play.inc)
 #endif
 // Who keeps the white outline while an effect plays. The rule is the victim and
 // nobody else: a unit's outline is what lifts it off the scenery, and when every
@@ -3179,7 +3180,12 @@ static void attack_step(void)
 #endif
     }
 #ifdef FFT_COMBAT_FX
-    if (++st.act_t >= fx_act_end()) {       // a staged ability runs as long as its wash
+    // An ability with a wash holds the clock here, one tick short of the impact,
+    // for exactly as long as its effect plays. Everything the impact owns -- the
+    // commit above, the number, the recoil, the fall -- then runs its ordinary
+    // course over the last frames of that effect (fx_play.inc).
+    if (fx_wash_hold()) return;
+    if (++st.act_t >= fx_act_end()) {
 #else
     if (++st.act_t >= (st.gain ? ACT_GAIN_END : ACT_END)) {
 #endif
@@ -7935,7 +7941,7 @@ void game_render(void)
     W->left-=(s16)(W->actor_misses*ACTOR_MISS_K+W->actor_mirror*ACTOR_FLIP_K);
 #endif
 #ifdef FFT_FX_KEEP
-    if (W->fx_sel && !fx_tall()) {
+    if (fx_keep_wants() && !fx_tall()) {
         if (!served) fx_keep_save(f, vis);   // every unit but the two in the action
         fx_keep_draw(f, vis);                // ...which are drawn here, then dimmed
     }
