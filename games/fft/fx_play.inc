@@ -366,6 +366,7 @@ static const u8  fx_hold_tick[FX_HOLDS] = {    55,    33,    42,    44,    49,  
 // further down, after the primitive table it keys off.
 static const u8 *fxb_bank;
 static u16 fxb_frames;
+static u8 fxb_shift;                    /* ticks per image, as a shift */
 static void fx_baked_for(u16 abil);
 static u8 fx_baked_has(u16 abil);       /* fx_washes() needs it before the table */
 #endif
@@ -433,7 +434,7 @@ static u16 fx_wash_len(void)
     u8 i;
 #ifdef FFT_FX_BAKED
     fx_baked_for(st.abil);
-    if (fxb_bank) return (u16)(2 * fxb_frames);
+    if (fxb_bank) return (u16)(fxb_frames << fxb_shift);
 #endif
     for (i = 0; i < FX_HOLDS; i++)
         if (fx_hold_abil[i] == st.abil) return fx_hold_tick[i];
@@ -674,7 +675,7 @@ static void fx_play(const Feet *f, const u8 *vis)
         // primitives would otherwise still flash their bars over it.
         // The wash's own clock, not the action's: the action's is held at
         // ACT_HIT - 1 for exactly as long as this runs.
-        if (fx_wash_t) fx_baked_draw((u16)((fx_wash_t - 1) >> 1), bx, by);
+        if (fx_wash_t) fx_baked_draw((u16)((fx_wash_t - 1) >> fxb_shift), bx, by);
         return;
     }
 #endif

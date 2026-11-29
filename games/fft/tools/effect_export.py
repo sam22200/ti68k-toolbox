@@ -91,6 +91,9 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('id', type=int)
     ap.add_argument('--keep', default=None)
+    ap.add_argument('--step', type=int, default=1,
+                    help="n'en garder qu'une sur N : la banque joue alors chaque image "
+                         "2*N ticks, ce qui divise l'archive ET la RAM par N")
     ap.add_argument('--halo', type=int, default=12)
     ap.add_argument('--factor', type=float, default=0.90)
     ap.add_argument('--map-centre', dest='centre', default=None)
@@ -111,6 +114,10 @@ def main():
         print('rien a exporter'); return 1
     first, last, _ = A.ti_window(ims, a.halo)
     shown = ims[::2][first:last + 1]
+    # One in N. The effect lasts exactly as long -- each image is simply held
+    # 2*N ticks instead of 2 -- so this trades smoothness for bytes, nothing else.
+    if a.step > 1:
+        shown = shown[::a.step]
 
     vals = []
     for im in shown[::max(1, len(shown) // 12)]:
@@ -160,7 +167,9 @@ def main():
             print('  ancre au sol : %d images, bas median %d px -> recale de %d'
                   % (len(bottoms), drop, -drop))
 
-    head = struct.pack('>4sHH', b'FFX4', len(shown), 0)
+    # The second u16 was a reserved zero; it now carries the pace, in ticks per
+    # image, so the engine reads the cadence off the bank instead of assuming two.
+    head = struct.pack('>4sHH', b'FFX4', len(shown), 2 * a.step)
     table, body = bytearray(), bytearray()
     for (dx, dy, w, h), blob in zip(boxes, blobs):
         if len(body) > 0xffff:
@@ -184,7 +193,8 @@ def main():
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
         packed = dst.read_bytes()
 
-    print('E%03d  %d images  boite max %dx%d' % (a.id, len(shown), widest, tallest))
+    print('E%03d  %d images (une sur %d, %d ticks chacune)  boite max %dx%d'
+          % (a.id, len(shown), a.step, 2 * a.step, widest, tallest))
     # What the camera has to keep free above the victim's feet: fx_bank.h's
     # `fxb_head`. Printed because the camera must know it before the bank is
     # opened, so the number lives in a table and a table drifts unless it is said.
