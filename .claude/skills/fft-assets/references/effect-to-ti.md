@@ -275,17 +275,25 @@ is the composite, one bitmap a displayed frame, cropped to its box. And it stays
 **unpacked in the archive**, blitted straight out of Flash: 16 KB of RAM do not
 exist (426 bytes free, measured), 10 KB more of archive do.
 
-**The x is snapped to a byte.** A box 48 px wide shifted to an arbitrary column
-needs a barrel shift per byte per plane; snapped, the blit is a masked byte
-copy. At most 7 px of placement error on an effect 43 px wide.
+**The x is snapped to the NEAREST byte.** A box 48 px wide shifted to an
+arbitrary column needs a barrel shift per byte per plane; snapped, the blit is a
+masked byte copy. At most 4 px of placement error on an effect 43 px wide --
+`x = (x + 4) & ~7`, because `x &= ~7` biases every frame to the left.
 
-Measured on the real board (`--case battle-fx --combat-fx --fx-keep --fx-stasis
---fx-baked --actors 11`), PC and 68000 agreeing on `24EC`:
+Measured on the real board (`--case battle-fx --combat-fx --fx-keep --fx-baked`,
+13 actors, the camera framing the action as the engine frames it), PC and 68000
+agreeing:
 
-    Stasis Sword  pic 342,724 / 360,000 PASS   58 images servies sur 90
-    Night Sword   pic 342,886 / 360,000 PASS
+    Stasis Sword  pic 347,144 / 360,000 PASS   (checksum D8A8)
+    Night Sword   pic 350,448 / 360,000 PASS   (checksum C096)
+    battle-fx tel qu'il ship  338,364 PASS     (checksum 38D4)
 
-Which ability has a bank is a two-line table in `fx_play.inc`; a file that is
+Night Sword costs 7,562 more than before the camera gave it its headroom: the
+framing that makes the effect visible also puts more of it on screen. **9,552
+cycles of margin is the thinnest in this layer** -- a third effect at this size
+needs the margin measured again, not assumed.
+
+Which ability has a bank is `fx_bank.h`, shared with the camera; a file that is
 missing leaves the procedural primitive in place, so that table is the whole of
 what "ported" means.
 
@@ -324,14 +332,24 @@ the gather and travel primitives still flashed their bars over the first frames.
 framing only the victim silently kills the whole effect layer, and the symptom
 is an effect that never appears rather than an error.
 
-### A ground-anchored effect ends at the tile surface
+### A ground-anchored effect ends at the tile surface -- at the MEDIAN row
 
 The decoder's origin is the unit's own screen point, **not** the ground, so the
-lowest drawn row sits below it -- 21 px for Stasis Sword, 23 for Night Sword, 50
-for Holy -- and the pillar started in the river. The engine does that lowering
-itself from the unit's record; an export has no unit, so `effect_export.py`
-bakes the same shift in whenever `anchor_height(sec)` says `ground`. Read from
-the file's flag, not guessed per effect.
+lowest drawn row sits below it and the pillar started in the river. The engine
+does that lowering itself from the unit's record; an export has no unit, so
+`effect_export.py` bakes the same shift in whenever `anchor_height(sec)` says
+`ground`. Read from the file's flag, not guessed per effect.
+
+**Take the median of the per-frame bottoms, not the deepest.** Using the deepest
+let one frame define the ground for the whole animation: Stasis Sword's last
+puff spreads 16 px below the pillar it leaves behind, so the other twenty-three
+frames were lifted 16 px and the ice floated clear of the victim's tile. That is
+what "it is still not on her feet, it is off to the top-left" looked like. The
+ground is where the effect *rests*, so read it from the frames that rest on it.
+
+And the **top-left** of that complaint was two bugs, not one: the blit snapped
+`x` to the byte **below** (`x &= ~7`), which is 3.5 px of leftward bias on
+average. Round to the nearest byte instead (`x = (x + 4) & ~7`).
 
 ### Filming is not measuring
 
@@ -359,22 +377,69 @@ from the FIRST slice, and on those frames the PC ended holding the clean scene
 and the 68000 the half-baked one. The guard is now `fx_keep_on || fx_keep_slice`.
 That was the divergence behind two days of wrong hypotheses.
 
-### The "stray bars" are the caster, and the focus is what makes them
+### The "stray bars" were the engine's own placeholder, not the effect
 
-Two white vertical strips show up beside the effect from `ACT_BLOW` and were
-taken for an artefact of the baked bank twice. Traced: they are there with
-**`FFT_COMBAT_FX` alone**, with none of the baked, kept-picture or plain-outline
-flags, and they appear on the exact frame the wash starts. They are the focused
-unit, kept at full brightness by `fx_apply` while everything else dims -- which
-is what the focus is for. At 160x100 a pale sprite against a dimmed street reads
-as two strips.
+Two white vertical strips show up beside the effect and were blamed three times
+on the wrong thing: twice on the baked bank, once on the focused unit kept
+bright by `fx_apply`. All three were wrong. They are `weapon_effect()` in
+`rules.inc`:
 
-`armed_pose` was the other candidate and it is ruled out: it requires
-`st.abil == NO_ABIL`, and an ability is running.
+```c
+}else if(...&&(abilities[st.abil].flags&AF_WEAPON)&&t>=ACT_HIT-5&&t<ACT_HIT+6){
+    u8 h=(u8)(6+(t%5)*4);
+    draw_rect(x-3,y-h,6,h,C_WHITE);draw_rect(x-1,y-h,2,h,C_DGRAY);
+}
+```
 
-**The lesson is the method, not the finding**: a build with the feature off,
-compared on the same frame, settles in one run what three readings of the code
-did not.
+Six pixels wide, a dark-grey core, rising four pixels a frame and resetting
+every five, standing on the target's feet -- a placeholder drawn because a
+weapon skill had no picture of its own. **Every sword art is `AF_WEAPON`**, so
+it fired on exactly the abilities whose effect had just been decoded, and the
+two drawings landed on the same tile. It now stands down for any ability the
+effect layer plays (`FX_STAGES` or a bank).
+
+**The method that found it, after three wrong readings of the code**: film the
+same action in four builds and diff the same frame. The bars were present with
+`FFT_COMBAT_FX` alone, present with `fx_play()` stubbed to `return`, and still
+present with `fx_apply()`'s focused-unit redraw removed -- which leaves exactly
+one thing drawn after the dimming. Each build is a minute; the readings were a
+day. **A film whose build flags you cannot name proves nothing**: the four films
+that started this were from a build whose flags had been lost, and two of the
+wrong hypotheses came from comparing them.
+
+### The camera has to make room before the effect plays
+
+`CAM_MT` keeps 39 px above a unit's feet. Stasis Sword's ice reaches 56 and
+Night Sword's blade 70, so framed as usual the top of the effect -- Night
+Sword's ball, which is half of what the effect *is* -- is off screen for its
+whole length. The camera must centre the victim across and set it **low**:
+
+```c
+*tx = t.x - RT_W / 2;  *ty = t.y - (fxb_headroom(st.abil) + FXB_CAM_PAD);
+```
+
+Two things make this more than a one-liner:
+
+- **It has to engage from the first frame of the action**, not when the effect
+  erupts fifteen ticks later: `ease()` needs those frames to arrive.
+- **It has to be resident.** On the TI `cam_target` lives in the BEATS module,
+  so a rule written only in `camera_target.inc` is compiled into a module image
+  the test carrier never rebuilds -- the camera visibly does not move and the
+  rule looks broken. The branch is in `fft.c`'s resident `cam_target` beside the
+  command-window case, and in `camera_target.inc` for the module-less PC build,
+  so both CPUs frame the action alike.
+
+`fxb_head` is read from the bank: `effect_export.py` prints
+`hauteur au-dessus des pieds` and `fx_bank.h` carries the list both readers use.
+
+### The effect layer does not fit the resident program
+
+A carrier that runs the **real battle update** and the effect layer is 3,894
+bytes over what one 68000 variable holds (`FFT_COMBAT_FX` alone already costs
+1,826). `-pack` does not help. So a live battle is filmed on the PC -- the same
+renderer, checked equal frame by frame by the capacity gate -- and **shipping
+the effect layer on the calculator means putting it in a module**, like every
+other part of this engine. That is the next piece of work, not a detail.
 
 ### Known, and not fixed: FFT_FX_KEEP against a cut-away
 
