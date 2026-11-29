@@ -384,18 +384,6 @@ static u8 fx_hold_of(u16 a)
 // ability.
 #define FX_ICE_LEN (FX_ICE_FALL + FX_ICE_RISE + FX_ICE_HOLD + FX_ICE_GONE)
 #define FX_ICE_FROM (ACT_HIT + FX_FLASH)
-static u8 fx_tall(void)
-{
-#ifdef FFT_FX_CUTAWAY_ALWAYS
-    // A preview switch only: holds the cut-away for the whole wash so the "strict
-    // minimum of map" can be looked at. The shipped rule is the one below.
-    return (u8)(st.mode == M_ACT && st.act_t >= ACT_WIND && st.act_t < fx_act_end());
-#else
-    return (u8)(st.mode == M_ACT && FX_STAGES(st.abil) && FX_SPIKE_H > FX_TALL
-                && st.act_t >= FX_ICE_FROM && st.act_t < FX_ICE_FROM + FX_ICE_LEN);
-#endif
-}
-
 static u8 fx_act_end(void)
 {
     u8 e = (u8)(st.gain ? ACT_GAIN_END : ACT_END);
@@ -445,6 +433,29 @@ static const u8 fx_table[FX_KINDS][4] = {   // gather, travel, impact, settle
     [AB_STEAL_EXP]       = { FXP_NONE,   FXP_SLASH,  FXP_MOTES,  FXP_NONE  },
     [AB_CATCH]           = { FXP_NONE,   FXP_NONE,   FXP_RING,   FXP_NONE  },
 };
+
+// Whether what is about to be drawn is taller than the ordinary picture affords.
+//
+// It used to read `FX_SPIKE_H > FX_TALL`, which is two compile-time constants and
+// has been true since the spike reached its full 82 rows -- so the cut-away fired
+// for EVERY staged ability during the ice window, not only for the one that draws
+// a spike. Wish (0x098) emptied the map for twenty frames and drew motes on it.
+// The test is now what the ability's own phase-3 primitive is.
+static u8 fx_tall(void)
+{
+#ifdef FFT_FX_CUTAWAY_ALWAYS
+    // A preview switch only: holds the cut-away for the whole wash so the "strict
+    // minimum of map" can be looked at. The shipped rule is the one below.
+    return (u8)(st.mode == M_ACT && st.act_t >= ACT_WIND && st.act_t < fx_act_end());
+#else
+    u8 kind;
+    if (st.mode != M_ACT || !FX_STAGES(st.abil)) return 0;
+    if (st.act_t < FX_ICE_FROM || st.act_t >= FX_ICE_FROM + FX_ICE_LEN) return 0;
+    kind = (u8)(st.effect_kind & EFFECT_KIND_MASK);
+    return (u8)(kind < FX_KINDS && fx_table[kind][3] == FXP_SPIKE
+                && FX_SPIKE_H > FX_TALL);
+#endif
+}
 
 // The schedule: what the running action asks for this frame. Called before the dimming,
 // because the dimming needs to know who stays bright. It reads the action the engine is

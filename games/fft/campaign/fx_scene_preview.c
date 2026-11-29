@@ -72,6 +72,10 @@ int main(int argc, char **argv)
     for (t = 0; t < ACT_GAIN_END; t++) {
         Feet f;
         st.mode = M_ACT; st.atk = atk; st.tgt = tgt; st.act_t = t; st.abil = abil;
+        // The combat core sets this from the ability; nothing does here, and left
+        // at 0 it reads as AB_DAMAGE, whose phase-3 primitive is the spike -- so
+        // every frame came back as a cut-away. AB_HEAL stages without one.
+        st.effect_kind = AB_HEAL;
         frame();
         f = unit_feet(st.rot, tgt);
         snprintf(path, sizeof path, "%s/a%03u.png", dir, t);
