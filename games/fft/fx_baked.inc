@@ -70,14 +70,20 @@ static void fx_baked_open(const char *name)
 
 // THE SCRATCH POOL: the blocks that lie idle for exactly as long as a wash.
 //
+//   comp_block  4,132   monster bodies, cold save reads -- FIRST, see below
 //   navbuf      3,000   pathfinding -- no AI and no movement during an action
-//   comp_block  4,132   monster bodies, cold save reads
+//   acache tail 4,992   24 of the 42 decoded poses: thirteen actors hold one each
 //   mod_zone    9,510   zero module installs during a wash (measured)
 //
-// Smallest first, and the exporter fills them in that order, so the EARLY images
-// sit in the blocks that are taken back first: the combat core can call
-// `special()` at the impact and `comp_bind` reinstalls the companion straight
-// over whatever is in its block.
+// `comp_block` goes first and therefore holds the EARLY images, because it is the
+// one that can be taken back mid-wash: the combat core may call `special()` at
+// the impact and `comp_bind` reinstalls the companion straight over it.
+//
+// The actor cache is lent by its TAIL, with `ac_live` cut down so the eviction
+// scan cannot reach it. Eighteen entries are left and thirteen actors hold one
+// pose each, so nothing on screen was in the part lent out and there is no
+// reload when it comes back -- the cache refills lazily at the one decode a
+// frame it was already bounded to.
 //
 // `vbuf` is NOT here. It looks idle -- covers cached, camera still, nothing
 // moving -- but under FFT_VIEW_SPLIT it holds the depth rows that the scene
@@ -85,25 +91,34 @@ static void fx_baked_open(const char *name)
 // under the map. The PC never shows it; the 68000 film does, on the first frame.
 static void fx_pool_block(u8 i, u8 **blk, u16 *cap)
 {
+    if (i == 2) {                       /* the tail of the pose cache, always */
+        *blk = acache ? (u8 *)acache[FXP_AC_KEEP] : RT_NULL;
+        *cap = (u16)((AC_N - FXP_AC_KEEP) * UNIT_FB);
+        return;
+    }
 #if defined(FFT_MODULES)
     switch (i) {
-    case 0:  *blk = navbuf;             *cap = nav_capacity; return;
-    case 1:  *blk = (u8 *)comp_block;   *cap = FFT_CORE_COMPANION_MAX; return;
-    case 2:  *blk = (u8 *)mod_zone;     *cap = MOD_ZONE; return;
+    case 0:  *blk = (u8 *)comp_block;   *cap = FFT_CORE_COMPANION_MAX; return;
+    case 1:  *blk = navbuf;             *cap = nav_capacity; return;
+    case 3:  *blk = (u8 *)mod_zone;     *cap = MOD_ZONE; return;
     default: *blk = RT_NULL;            *cap = 0; return;
     }
 #else
-    // The PC has neither zone nor companion. Three blocks of the same sizes, so
-    // both builds unpack the same parts and draw the same pixels.
-    static u8 pc0[3000], pc1[4132], pc2[9510];
-    switch (i) {
-    case 0:  *blk = pc0; *cap = (u16)sizeof pc0; return;
-    case 1:  *blk = pc1; *cap = (u16)sizeof pc1; return;
-    case 2:  *blk = pc2; *cap = (u16)sizeof pc2; return;
-    default: *blk = RT_NULL; *cap = 0; return;
+    // The PC has neither zone nor companion. Blocks of the same sizes, so both
+    // builds unpack the same parts and draw the same pixels.
+    {
+        static u8 pc0[4132], pc1[3000], pc3[9510];
+        switch (i) {
+        case 0:  *blk = pc0; *cap = (u16)sizeof pc0; return;
+        case 1:  *blk = pc1; *cap = (u16)sizeof pc1; return;
+        case 3:  *blk = pc3; *cap = (u16)sizeof pc3; return;
+        default: *blk = RT_NULL; *cap = 0; return;
+        }
     }
 #endif
 }
+
+static void fx_pool_pack_poses(void);
 
 // One ZX0 stream per block, at the wind-up. If any block is too small the whole
 // bank stands down -- `fxb_frames` goes to zero and the ability falls back to the
@@ -122,6 +137,7 @@ static void fx_bank_borrow(void)
         u8 *blk = RT_NULL;
         fx_pool_block(i, &blk, &cap);
         if (!blk || raw > cap) { fxb_frames = 0; fxb_parts = 0; return; }
+        if (i == 2) fx_pool_pack_poses();   /* before the cache's tail is written */
         zx0_unpack(stream, blk);
         fxb_part[i] = blk;
         fxb_first[i] = RD16(meta, 3 * i);
@@ -129,9 +145,36 @@ static void fx_bank_borrow(void)
     }
     fxb_bank = fxb_part[0];
     fxb_borrowed = 1;
+    ac_live = FXP_AC_KEEP;              /* the lent entries leave the eviction scan */
 #if defined(FFT_MEASURE) && defined(RT_CYCLES)
     frame_stall = 1;                    /* a known stall, like the camera rotation */
 #endif
+}
+
+// MOVE THE LIVE POSES DOWN BEFORE LENDING THE TAIL.
+//
+// Thirteen actors hold one decoded pose each, scattered over the forty-two
+// entries, so lending [18..41] blindly throws about seven of them away -- and the
+// frame after the wash then decodes all seven at once, 19,083 cycles each,
+// 133,000 on a frame that already costs 250,000. That is the visible break.
+//
+// A pose is 208 bytes. Copying it down to a spare low entry costs about 500
+// cycles against 19,083 to decode it again, and it happens on the frame that is
+// already a known stall. So nothing is lost and nothing has to come back.
+static void fx_pool_pack_poses(void)
+{
+    u8 slot, lo = 0, e;
+    if (!acache || !W) return;
+    for (slot = 0; slot < ACTOR_SLOTS; slot++) {
+        e = W->actor_ent[slot];
+        if (e < FXP_AC_KEEP || e >= AC_N) continue;
+        while (lo < FXP_AC_KEEP && ac_key[lo] != 0xFFFF) lo++;
+        if (lo >= FXP_AC_KEEP) break;          /* no room: that one takes the miss */
+        memcpy(acache[lo], acache[e], UNIT_FB);
+        ac_key[lo] = ac_key[e]; ac_age[lo] = ac_age[e];
+        ac_key[e] = 0xFFFF;
+        W->actor_ent[slot] = lo;
+    }
 }
 
 // Giving the pool back costs nothing but two invalidations: the next `mod_call`
@@ -143,6 +186,11 @@ static void fx_bank_return(void)
     fxb_borrowed = 0;
     fxb_bank = RT_NULL;
     fxb_parts = 0;
+    {   // the lent entries come back FREE: they hold effect bytes, not poses
+        u8 e;
+        for (e = FXP_AC_KEEP; e < AC_N; e++) ac_key[e] = 0xFFFF;
+        ac_live = AC_N;
+    }
 #if defined(FFT_MODULES)
     mod_id = 0;
     comp_id = 0; comp_ctx = RT_NULL;

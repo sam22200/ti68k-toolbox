@@ -8,8 +8,8 @@ static const u8 *actor_frame(u16 logical, u8 slot)
     // A standing actor normally keeps its entry. Check the cache key as well:
     // another slot may have evicted it since this actor was last drawn.
     if (ac_key[e] == frame_key) goto found;
-    for (e = 0; e < AC_N && ac_key[e] != frame_key; e++) ;
-    if (e == AC_N) {
+    for (e = 0; e < ac_live && ac_key[e] != frame_key; e++) ;
+    if (e == ac_live) {
         // Animation alone can wait a frame (its pose still cached); a new actor never
         // borrows another's appearance. One ordinary miss per frame bounds decompression.
         e = W->actor_ent[slot];
@@ -20,7 +20,7 @@ static const u8 *actor_frame(u16 logical, u8 slot)
         if (W->actor_budget) W->actor_budget--;
         ZB(20);
         // The least recently drawn entry: never one drawn this frame (48 > 13 actors).
-        for (e = 0; e < AC_N; e++) {
+        for (e = 0; e < ac_live; e++) {
             u16 unused = (u16)(W->ac_now - ac_age[e]);   // (not "idle": a TIGCC ROM call)
             if (ac_key[e] == 0xFFFF) { victim = e; break; }
             if (unused >= best) { best = unused; victim = e; }

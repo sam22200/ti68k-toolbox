@@ -365,6 +365,7 @@ static const u8  fx_hold_tick[FX_HOLDS] = {    55,    33,    42,    44,    49,  
 // Declared here because `fx_wash_len` needs them and the bank itself is included
 // further down, after the primitive table it keys off.
 #define FXP_MAX 4                       /* parts a bank may be split into */
+#define FXP_AC_KEEP 11                  /* pose cache entries kept live during a wash */
 static const u8 *fxb_bank;              /* part 0, or the archived image itself */
 static const u8 *fxb_file;              /* the FFZ5 header, when the bank is split */
 static const u8 *fxb_part[FXP_MAX];     /* where each part was unpacked */
@@ -559,35 +560,38 @@ static const u8 fx_table[FX_KINDS][4] = {   // gather, travel, impact, settle
 // Which ability has a baked bank, opened once per action. A file that is missing
 // leaves the procedural primitive in place, which is what every other ability
 // still uses -- so this table is the whole of what "ported" means.
-// Holy is NOT here, and that is a measured decision rather than a gap: baking it
-// takes 68,870 bytes for 45 of its 77 frames -- about 118 KB whole, against 14
-// for Stasis Sword and 21 for Night Sword -- because its flash covers 90 % of
-// the screen and a bank stores pictures. `ti_fill_rule` says the same thing from
-// the other end. An effect that big wants the disc primitive, not a bank.
-#include "fx_bank.h"                                       /* the list, shared with the camera */
+// Which ability has a bank is `ffex`, the ARCHIVED INDEX (fx_bank.h), never a
+// table here: fifty effects cannot each be a code change and a rebuilt core.
+// Holy will not be in it either way -- baking it takes about 118 KB because its
+// flash covers 90 % of the screen, and `ti_fill_rule` says the same from the
+// other end. An effect that big wants the disc primitive, not stored pictures.
+#include "fx_bank.h"
 static u16 fxb_for = 0xffff;
 
-// A BANK IS A STAGING. `fx_staged` holds what was measured on the original and
-// Holy is not in it, so the focus would never engage and the effect would never
-// be asked for. An ability we have decoded and chosen to play is staged by that
-// fact; this says so without claiming a measurement that was not made.
+// A BANK IS A STAGING. `fx_staged` holds what was measured on the original; an
+// ability we have decoded and chosen to play is staged by the fact of being in
+// the index. An ability absent from it -- or every ability, when CATALOG turns
+// effects off or the chapter ships no `ffex` -- plays its ordinary action.
 static u8 fx_baked_has(u16 abil)
 {
-    u8 i;
-    for (i = 0; i < FXB_N; i++)
-        if (fxb_abil[i] == abil) return 1;
-    return 0;
+    return (u8)(fx_index_find(abil) != RT_NULL);
 }
 
 static void fx_baked_for(u16 abil)
 {
-    u8 i;
+    const u8 *e;
     if (abil == fxb_for) return;
     fx_bank_return();                   /* another ability: give the pool back first */
     fxb_for = abil;
     fx_baked_open("");
-    for (i = 0; i < FXB_N; i++)
-        if (fxb_abil[i] == abil) { fx_baked_open(fxb_name[i]); return; }
+    e = fx_index_find(abil);
+    if (e) {
+        char name[9];
+        u8 i;
+        for (i = 0; i < 8; i++) name[i] = (char)e[4 + i];
+        name[8] = 0;
+        fx_baked_open(name);
+    }
 }
 #endif
 
