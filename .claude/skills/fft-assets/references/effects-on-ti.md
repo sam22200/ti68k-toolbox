@@ -1010,3 +1010,58 @@ Two decisions taken on the picture:
 
 What is left is the climb, the sky, the dithered rock, and the map coming back
 up under the impact.
+
+## Reviewing the seven: what is wrong with them
+
+Measured on the rendered frames, not judged by eye.
+
+### Four frames in ten draw nothing
+
+    effet     images (15 fps)   vides   1er dessin   dernier
+    Stasis           43           44%         9         32
+    Night            65           51%        14         45
+    Holy            115           40%        12         88
+    Cure 4           58           47%         5         43
+    Flare            54           59%        16         37
+    Haste            52           69%         9         24
+    Meteor          115           57%         8         71
+
+Two causes, and they need different answers. The timeline is longer than the
+object's life, which is real and the port should simply **play the window where
+something is drawn** -- that cuts 40 to 69 % of the duration for nothing, and
+with it the time the units spend frozen. But Haste's 69 % is a **bad trim**: its
+tail is the blue burst, which the object-only set dropped, so the numerals
+appear and the remaining 28 images are empty. A kept set that leaves a hole in
+the middle of the action is wrong, and that is now a thing to check.
+
+### The effect hides the unit it is happening to
+
+Covered at the peak: Stasis 98 %, Night 100 %, Holy 100 %, Flare 100 %,
+Haste 99 %, Meteor 99 %. Only Cure 4 (52 %) leaves its target visible.
+
+The fix is to **draw the victim again after the effect**: 284 pixels on this
+frame, and the rows are already composed in the blit cache, so it is as close to
+free as anything here gets. It is also what the original does -- its quads carry
+a depth and some of them land behind the unit. `victim_over.png` in the gallery
+is the two side by side.
+
+### Not a bug, checked
+
+The effects land where they should. The lit centroid is within **1 px** of the
+victim horizontally for all six that target one, and 7 to 21 px above the feet,
+which is the body rather than the ground. Meteor's -10 is correct: it is
+anchored to the map centre, not to a victim.
+
+### Still open, in the order they are worth
+
+1. **The victim over the effect** -- free, and it is the biggest readability win
+   left.
+2. **Play only the drawn window** -- free, cuts the duration by half.
+3. **Wire `ti_fill_rule` into the renderer.** Holy's flash covers 90 % of the
+   screen and is still drawn solid in the gallery; the rule says `damier` and
+   the dither costs nothing.
+4. **The peak is still a composing frame.** A served frame leaves 220,894 and a
+   composing one 22,070. Keeping the effect's own heaviest frame away from a
+   composition is the measurement nobody has made.
+5. **Flare and Meteor at 1.6x** -- one filled disc instead of about 145
+   overlapping quads.
