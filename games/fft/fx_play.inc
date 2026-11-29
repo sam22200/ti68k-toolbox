@@ -352,7 +352,6 @@ static const u8 fx_known[FX_ABILITIES / 8] = {
 //
 // Night Sword is the one to distrust: 1.07, 1.80, 1.83, 2.52 and 5.47 s across two runs.
 // 1.83 s is the middle of that spread, not a settled value.
-#define FX_HOLD_FULL (ACT_END - ACT_BLOW)       // the whole window: 31 ticks
 #define FX_HOLDS 8
 static const u16 fx_hold_abil[FX_HOLDS] = { 0x0a5, 0x09b, 0x178, 0x17d, 0x170, 0x176, 0x177, 0x098 };
 static const u8  fx_hold_tick[FX_HOLDS] = {    55,    33,    42,    44,    49,    49,    59,    91 };
@@ -363,30 +362,14 @@ static const u8  fx_hold_tick[FX_HOLDS] = {    55,    33,    42,    44,    49,  
 // it changes MOD_SIG and makes the core refuse every built module image (fx_focus.inc).
 // Eight u16 compares against a 55-kilocycle dimming is not a cost worth a byte of RAM.
 #ifdef FFT_FX_BAKED
-// Declared here because `fx_hold_of` needs them and the bank itself is included
+// Declared here because `fx_wash_len` needs them and the bank itself is included
 // further down, after the primitive table it keys off.
 static const u8 *fxb_bank;
 static u16 fxb_frames;
 static void fx_baked_for(u16 abil);
+static u8 fx_baked_has(u16 abil);       /* fx_washes() needs it before the table */
 #endif
 
-static u8 fx_hold_of(u16 a)
-{
-    u8 i;
-#ifdef FFT_FX_BAKED
-    // A baked effect holds for as long as its bank: the window the exporter kept
-    // is the effect, and cutting the wash before it would stop the picture mid-
-    // flight. Two ticks an image, from the frame the bank starts on.
-    fx_baked_for(a);
-    if (fxb_bank) {
-        u16 k = (u16)(ACT_HIT + FX_FLASH - ACT_BLOW) + 2 * fxb_frames;
-        return (u8)(k > 255 ? 255 : k);
-    }
-#endif
-    for (i = 0; i < FX_HOLDS; i++)
-        if (fx_hold_abil[i] == a) return fx_hold_tick[i];
-    return FX_HOLD_FULL;
-}
 
 // A staged action runs until its wash is done. The original holds Stasis Sword 1.10 s and
 // Wish 3.03 s, while this engine's whole action is 1.30 s -- shorter than one of them --
@@ -401,15 +384,113 @@ static u8 fx_hold_of(u16 a)
 // field with nothing happening on it. The picture goes away for the effect, not for the
 // ability.
 #define FX_ICE_LEN (FX_ICE_FALL + FX_ICE_RISE + FX_ICE_HOLD + FX_ICE_GONE)
-#define FX_ICE_FROM (ACT_HIT + FX_FLASH)
+
+// THE WASH HAPPENS BETWEEN THE BLOW AND THE IMPACT, AND THE ACTION'S CLOCK WAITS.
+//
+// The engine's action is a fixed timeline -- ACT_WIND, ACT_BLOW, ACT_HIT, ACT_END
+// -- and everything the impact owns hangs off ACT_HIT: the commit, the damage
+// number, the victim's recoil, its fall. An effect read off the disc needs fifty
+// more frames of picture than the three the timeline leaves between the blow and
+// the impact.
+//
+// The first version of this bought them by MOVING ACT_HIT. That reaches too far:
+// `numbers.inc` is compiled into MOD_AREA_UI and measures its own rise from
+// ACT_HIT, so with the impact pushed back the number computed itself as thirty
+// frames old and never appeared at all. A module cannot be told the new tick
+// without changing the shared ABI and rebuilding every image.
+//
+// So the action's clock is HELD instead, one tick short of the impact, for as
+// long as the wash lasts, and the wash runs on a clock of its own. Nothing
+// downstream moves: the commit, the number, the poses and the fall all run their
+// ordinary course from the moment the clock is released -- and they run it over
+// the last frames of the effect, because the hold ends inside the wash rather
+// than after it.
+//
+// It costs nothing in the modules, and it pays: below ACT_HIT the core never
+// calls draw_number(), and a baked effect's camera is resident, so the whole
+// wash passes WITHOUT A SINGLE MODULE INSTALL -- 48,612 cycles each, measured,
+// two of them on every frame of the old second half (campaign/COMBAT_FX.md).
+//
+// `fx_wash_t` is a file static and not a `Work` member on purpose: sizeof(Work)
+// feeds MOD_SIG, and growing it makes the core refuse every built module image.
+static u16 fx_wash_t;
+
+// Does this ability hold the picture at all? Staged (measured on the original),
+// or carrying a bank -- which is a staging by the fact of having been decoded.
+static u8 fx_washes(void)
+{
+    return (u8)(FX_STAGES(st.abil)
+#ifdef FFT_FX_BAKED
+                || fx_baked_has(st.abil)
+#endif
+                );
+}
+
+// How many ticks the wash lasts. A bank's own length, two ticks an image; else
+// the second measured on the original.
+static u16 fx_wash_len(void)
+{
+    u8 i;
+#ifdef FFT_FX_BAKED
+    fx_baked_for(st.abil);
+    if (fxb_bank) return (u16)(2 * fxb_frames);
+#endif
+    for (i = 0; i < FX_HOLDS; i++)
+        if (fx_hold_abil[i] == st.abil) return fx_hold_tick[i];
+    return 0;
+}
+
+// The clock is released FX_RESULT_LEAD ticks before the effect's last frame, so
+// the number and the fall land ON the end of the effect rather than after it --
+// "juste a la fin de l'effet, mais encore dans les frames de l'effet". The wash's
+// own clock keeps running through those ticks; only the action's waited.
+#define FX_RESULT_LEAD 0
+
+// Called once a tick by attack_step, just before it advances. Returns 1 while the
+// action's clock must wait. The reset is here and not at the start of an action
+// because action_pose_start lives in MOD_ACTION on the calculator.
+static u8 fx_wash_hold(void)
+{
+    u16 n;
+    if (st.act_t < ACT_HIT - 1) { fx_wash_t = 0; return 0; }
+    if (!fx_washes()) return 0;
+    n = fx_wash_len();
+    if (fx_wash_t < n) fx_wash_t++;                 /* the wash's own clock, always */
+    return (u8)(fx_wash_t + FX_RESULT_LEAD < n);    /* the action's, until the tail */
+}
+
+// Is the wash on screen this frame?
+static u8 fx_washing(void)
+{
+    return (u8)(st.mode == M_ACT && st.act_t >= ACT_HIT - 1 && fx_washes()
+                && fx_wash_t && fx_wash_t <= fx_wash_len());
+}
+
+// The tail: the action's clock has been released and the result is on screen,
+// while the effect's last frames still play. The picture is NOT dimmed there --
+// the original lifts the darkening as the effect resolves, and it buys back the
+// 42,010 cycles of fx_dark on exactly the frames that have to pay for the first
+// AREA_UI install the number asks for (48,612, measured).
+static u8 fx_wash_tail(void)
+{
+    return (u8)(fx_washing() && st.act_t >= ACT_HIT);
+}
+
+// One tick of the action's clock without the combat core, for the measurement
+// carriers: filming a frame or pricing it must see the clock a battle sees,
+// hold included. `loop` restarts the action instead of resting on its last tick,
+// which is what the cycle gate wants and what a film must never do.
+static void fx_walk_step(u8 loop)
+{
+    if (fx_wash_hold()) return;
+    if (++st.act_t >= fx_act_end()) st.act_t = (u8)(loop ? ACT_WIND : fx_act_end() - 1);
+}
+
+// The action's own end is untouched: the hold carries the extra frames, so a
+// staged ability no longer stretches the timeline it runs on.
 static u8 fx_act_end(void)
 {
-    u8 e = (u8)(st.gain ? ACT_GAIN_END : ACT_END);
-    if (FX_STAGES(st.abil)) {
-        u8 h = (u8)(ACT_BLOW + fx_hold_of(st.abil));
-        if (h > e) e = h;
-    }
-    return e;
+    return (u8)(st.gain ? ACT_GAIN_END : ACT_END);
 }
 
 // What plays at each phase, per outcome category. This half is NOT measured: the
@@ -503,8 +584,11 @@ static u8 fx_tall(void)
     return (u8)(st.mode == M_ACT && st.act_t >= ACT_WIND && st.act_t < fx_act_end());
 #else
     u8 kind;
-    if (st.mode != M_ACT || !FX_STAGES(st.abil)) return 0;
-    if (st.act_t < FX_ICE_FROM || st.act_t >= FX_ICE_FROM + FX_ICE_LEN) return 0;
+    // The picture goes away for the EFFECT, not for the ability: the cut-away used
+    // to stand for the whole wash and left twenty-five frames of empty grey field
+    // with nothing happening on it.
+    if (!fx_washing()) return 0;
+    if (fx_wash_t >= FX_ICE_LEN * 2) return 0;
     kind = (u8)(st.effect_kind & EFFECT_KIND_MASK);
 #ifdef FFT_FX_BAKED
     // A baked effect needs no cut-away: its box is 43x62 where the procedural
@@ -535,18 +619,15 @@ static void fx_schedule(const Feet *f, const u8 *vis)
     if (t < ACT_BLOW || t >= fx_act_end()) { if (W->fx_sel) fx_focus(FX_NO_UNIT, 0); return; }
     // The ability decides, not its outcome: the original's staging is a fact per
     // ability and the table above holds it, measured where it is known.
-    if (!FX_STAGES(st.abil)
-#ifdef FFT_FX_BAKED
-        && !fx_baked_has(st.abil)
-#endif
-        ) { if (W->fx_sel) fx_focus(FX_NO_UNIT, 0); return; }
-    // ...and it decides for how long, too: the wash ends when the ability's measured
-    // hold runs out, which for most of them is before the action does.
-    if ((u8)(t - ACT_BLOW) >= fx_hold_of(st.abil)) { if (W->fx_sel) fx_focus(FX_NO_UNIT, 0); return; }
-    // The caster stays lit through the swing and the target takes over at the impact:
-    // on the original the lit figure is Agrias while the blade travels, and the effect
-    // only erupts on the target afterwards.
-    fx_focus(t < ACT_HIT ? st.atk : st.tgt, 1);
+    if (!fx_washes()) { if (W->fx_sel) fx_focus(FX_NO_UNIT, 0); return; }
+    // ...and the wash lasts exactly its own clock, which the action's waits out.
+    // Once that has run out the picture comes back under the result.
+    if (t >= ACT_HIT - 1 && !fx_washing())
+        { if (W->fx_sel) fx_focus(FX_NO_UNIT, 0); return; }
+    // The caster stays lit through the swing and the target takes over the moment
+    // the effect erupts: on the original the lit figure is Agrias while the blade
+    // travels, and the effect only appears on the target afterwards.
+    fx_focus(fx_wash_t ? st.tgt : st.atk, 1);
 }
 
 // One primitive, placed for this phase. Separated from the schedule so the table says
@@ -574,7 +655,9 @@ static void fx_play(const Feet *f, const u8 *vis)
     if (atk >= NUNIT || tgt >= NUNIT || !vis[atk] || !vis[tgt]) return;   // off screen: nothing to draw
     ax = (s16)(f[atk].x - st.camx); ay = (s16)(f[atk].y - st.camy);
     bx = (s16)(f[tgt].x - st.camx); by = (s16)(f[tgt].y - st.camy);
-    phase = t < ACT_BLOW ? 0 : t < ACT_HIT ? 1 : t < ACT_HIT + FX_FLASH ? 2 : 3;
+    // While the wash runs the action's clock is held, so the phase comes from the
+    // wash's own clock: the settle primitive, for as long as the hold lasts.
+    phase = fx_wash_t ? 3 : t < ACT_BLOW ? 0 : t < ACT_HIT ? 1 : t < ACT_HIT + FX_FLASH ? 2 : 3;
     kind  = (u8)(st.effect_kind & EFFECT_KIND_MASK);
     if (kind >= FX_KINDS) return;
 #ifdef FFT_FX_BAKED
@@ -589,13 +672,15 @@ static void fx_play(const Feet *f, const u8 *vis)
         // tile. And nothing is drawn before the window: a baked effect replaces
         // the whole action, not just its last phase, so the gather and travel
         // primitives would otherwise still flash their bars over it.
-        if (t >= FX_ICE_FROM)
-            fx_baked_draw((u16)((t - FX_ICE_FROM) >> 1), bx, by);
+        // The wash's own clock, not the action's: the action's is held at
+        // ACT_HIT - 1 for exactly as long as this runs.
+        if (fx_wash_t) fx_baked_draw((u16)((fx_wash_t - 1) >> 1), bx, by);
         return;
     }
 #endif
     fx_draw(fx_table[kind][phase],
-            (u8)(phase == 0 ? ACT_BLOW - t : phase == 1 ? t - ACT_BLOW
+            (u8)(fx_wash_t ? fx_wash_t - 1
+                 : phase == 0 ? ACT_BLOW - t : phase == 1 ? t - ACT_BLOW
                  : phase == 2 ? t - ACT_HIT : t - ACT_HIT - FX_FLASH),
             ax, ay, bx, by);
 }

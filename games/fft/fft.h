@@ -376,6 +376,7 @@ extern const Tile *map_tiles;           // read from ffti (fft.c)
 #define BLADE_END (ACT_HIT + 3)         // blade stays through the impact, then put away
 #define NUM_RISE 8
 #define NUM_T 24
+#define DC_WAIT 20                      // ticks the death counter waits behind the damage number
 #define GAIN_T 29
 #define JP_T 40
 #define GAIN_N 9

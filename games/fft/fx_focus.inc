@@ -68,11 +68,18 @@ static void fx_focus(u8 unit, u8 on)
 
 // After the units are drawn and before the HUD. Returns whether it dimmed, so the frame
 // budget is charged for what happened rather than for what was asked.
+static u8 fx_wash_tail(void);           // fx_play.inc: the result is up, do not dim
 static u8 fx_apply(const Feet *f, const u8 *vis)
 {
     u8 sel = W->fx_sel;
     if (!sel) return 0;
     if (fx_tall()) {                    // a cut-away is a flat field: nothing to dim
+        if (sel != FX_ALL && --sel < NUNIT && vis[sel])
+            draw_unit_covered(f[sel].x - st.camx, f[sel].y - st.camy, st.rot, sel, &W->cover[sel]);
+        return 0;
+    }
+    if (fx_wash_tail()) {
+        // The result is up and the effect is ending: the picture comes back lit.
         if (sel != FX_ALL && --sel < NUNIT && vis[sel])
             draw_unit_covered(f[sel].x - st.camx, f[sel].y - st.camy, st.rot, sel, &W->cover[sel]);
         return 0;

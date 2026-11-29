@@ -78,12 +78,28 @@ static u8 fx_keep_focus(void)
 // which is the configuration that matters.
 static u8 fx_keep_banned;
 
+// The keep starts with the ACTION, not with the wash.
+//
+// `W->fx_sel` only goes up at ACT_BLOW, so the four composing frames used to land
+// on the first frames of the effect -- where they also pay the dimming and the
+// first bank frames -- and that is where the whole scenario peaked: 366,448 of a
+// 360,000 budget on the last slice, against 264,000 on a served wash frame.
+// Starting at ACT_WIND instead composes over the wind-up, which costs an ordinary
+// battle frame and nothing else, and the wash's very first frame is then served.
+//
+// It is sound because the signature only covers the units the action does NOT
+// concern, and those do not move between the wind-up and the blow.
+static u8 fx_keep_wants(void)
+{
+    return (u8)(st.mode == M_ACT && st.act_t >= ACT_WIND && fx_washes());
+}
+
 static u8 fx_keep_serve(const u8 *vis)
 {
     u16 sig;
-    if (!W->fx_sel) fx_keep_banned = 0;
+    if (!fx_keep_wants()) fx_keep_banned = 0;
     else if (fx_tall()) fx_keep_banned = 1;
-    if (!W->fx_sel || fx_keep_banned) {
+    if (!fx_keep_wants() || fx_keep_banned) {
         fx_keep_slice = 0;
         if (fx_keep_on) {                  // the wash is over: the kept picture holds
             fx_keep_on = 0;                // units, and the scene copy must be remade
