@@ -11,6 +11,7 @@
 #undef off
 #else
 #include <stdio.h>
+#include <string.h>
 #include "../../../runtime/platform-sw/rt_sw.h"
 #endif
 #define game_scenario capacity_source_scenario
@@ -51,6 +52,27 @@ u8 game_update(void){
     if(ko_board==3&&rt_frame==35){st.unit[0].job=ko_original_job;st.unit[0].hp=st.unit[0].max_hp;}
     return 1;}
 #endif
+#ifdef CAP_FX_LIVE
+    {
+        // The battle actually running: the engine's own update, its camera easing,
+        // its unit poses, its damage number and its end of turn. The sword art is
+        // fired into it once and nothing here touches the action again -- a frozen
+        // carrier can price a frame but it cannot show what the player sees. It is
+        // its own build because the static UI carrier plus the whole battle update
+        // is 4,266 bytes over what one 68000 variable holds.
+        u8 go=capacity_source_update();
+        if(rt_frame==20&&st.mode!=M_ACT&&NUNIT>10){
+            act_start(8,10);
+#ifdef CAP_FX_STASIS
+            st.abil=0x09b;                     /* Stasis Sword */
+#else
+            st.abil=0x0a5;                     /* Night Sword */
+#endif
+            st.effect_kind=AB_DAMAGE;st.hit=1;st.dmg=48;
+        }
+        return go;
+    }
+#endif
     return capacity_source_update();
 #endif
 }
@@ -59,6 +81,9 @@ void game_scenario(u16 scenario)
     ko_board=0;
     capacity_source_scenario(61);
     if(!W)return;
+#ifdef CAP_FX_LIVE
+    st.ai=AI_OFF;st.open_stage=st.open_fade=st.banner=0;st.turn=0;
+#endif
 #ifdef CAP_MENU
     st.mode=scenario?M_ACTS:M_MENU;st.ai=AI_OFF;st.turn=0;
     st.open_stage=st.open_fade=st.banner=0;st.act=st.sel=U_RAMZA;
@@ -70,12 +95,18 @@ void game_scenario(u16 scenario)
            a different primitive out of fx_table -- one dimmed, the other did not. */
         st.effect_kind=AB_DAMAGE;
 #ifdef CAP_FX_STASIS
-        st.abil=0x09b;}   /* Stasis Sword: the ability the baked bank is for, so the
+        st.abil=0x09b;    /* Stasis Sword: the ability the baked bank is for, so the
                              two builds are compared on the same action */
 #else
-        st.abil=0x0a5;}   /* Night Sword: a measured hold shorter than the window,
+        st.abil=0x0a5;    /* Night Sword: a measured hold shorter than the window,
                              so the walk crosses both the washed and the clear half */
 #endif
+        /* The camera the engine would choose for this action, placed at once.
+           This carrier never calls the game's own update, so nothing eases the
+           camera here -- and an effect that stands 70 px above its victim is
+           framed by where the camera IS, not by where it was going. Measuring
+           and filming a framing the player will never see is measuring nothing. */
+        {s16 tx,ty;cam_target(&tx,&ty);st.camx=tx;st.camy=ty;}}
 #endif
 #ifdef CAP_STATUS
     if(scenario==1||scenario==2) {
@@ -128,7 +159,15 @@ int main(int argc,char **argv)
     SwScript script;unsigned i,limit;if(argc!=5)return 2;
     limit=(unsigned)atoi(argv[2]);if(sw_load_script(&script,argv[3]))return 3;
     sw_init((u16)atoi(argv[1]));
-    for(i=0;i<limit;i++)if(!sw_step(sw_script_keys(&script,rt_frame)))break;
+    for(i=0;i<limit;i++){
+        if(!sw_step(sw_script_keys(&script,rt_frame)))break;
+        // A film on the PC, one PNG a frame, when the destination carries a %d.
+        // The 68000 films through RT_CYCLES_FILM; the live-battle carrier is
+        // 3,894 bytes too big for one 68000 variable with the effect layer in,
+        // so this is how a real action gets watched until that layer moves into
+        // a module. The two renderers are checked equal frame by frame elsewhere.
+        if(strchr(argv[4],'%')){char path[512];sprintf(path,argv[4],i);sw_write_png(path,1);}
+    }
     #if defined(FFT_FX_KEEP) && !defined(__m68k__)
     {extern unsigned long fx_keep_served,fx_keep_baked;
      extern long fx_keep_left_min,fx_keep_left_max,fx_keep_tries;

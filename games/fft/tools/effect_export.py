@@ -146,11 +146,19 @@ def main():
     # record (battle_effect_resolve_target_render_coords); an export has no unit,
     # so it bakes the same shift in. The flag is read from the file, not guessed.
     if A.anchor_height(sec) == 'ground':
-        drop = max((dy + h for dy, _x, _w, h in
-                    ((b[1], b[0], b[2], b[3]) for b in boxes if b[3])), default=0)
-        if drop > 0:
+        # The MEDIAN of the per-frame bottoms, not the deepest one. A single
+        # frame that reaches lower than the rest -- Stasis Sword's last puff
+        # spreads 16 px below the pillar it leaves behind -- defined the ground
+        # for the whole animation and lifted the ice clear of the victim's tile,
+        # which is what "the effect is not on her feet" looked like. The ground
+        # is where the effect RESTS, so it is read from the frames that rest on
+        # it, and a stray low frame no longer moves the other twenty-three.
+        bottoms = sorted(dy + h for _dx, dy, _w, h in boxes if h)
+        drop = bottoms[len(bottoms) // 2] if bottoms else 0
+        if drop:
             boxes = [(dx, dy - drop, w, h) for dx, dy, w, h in boxes]
-            print('  ancre au sol : remonte de %d px' % drop)
+            print('  ancre au sol : %d images, bas median %d px -> recale de %d'
+                  % (len(bottoms), drop, -drop))
 
     head = struct.pack('>4sHH', b'FFX4', len(shown), 0)
     table, body = bytearray(), bytearray()
@@ -177,6 +185,11 @@ def main():
         packed = dst.read_bytes()
 
     print('E%03d  %d images  boite max %dx%d' % (a.id, len(shown), widest, tallest))
+    # What the camera has to keep free above the victim's feet: fx_bank.h's
+    # `fxb_head`. Printed because the camera must know it before the bank is
+    # opened, so the number lives in a table and a table drifts unless it is said.
+    print('  hauteur au-dessus des pieds : %d px'
+          % max((-dy for _dx, dy, _w, h in boxes if h), default=0))
     print('  brut %d octets, ZX0 %d (%.0f%%)'
           % (len(data), len(packed), 100.0 * len(packed) / max(1, len(data))))
     print('  table %d, pixels %d' % (len(table), len(body)))

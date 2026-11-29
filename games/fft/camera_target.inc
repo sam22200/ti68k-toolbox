@@ -1,5 +1,8 @@
 // Shared camera target; native BEATS4 owns calculation, resident owns easing.
 #include "camera_clamp.h"
+#ifdef FFT_FX_BAKED
+#include "fx_bank.h"
+#endif
 
 // is scene point (x, y) (a unit's feet) on the screen with a margin (its sprite, the HUD)?
 static u8 cam_sees(s16 x, s16 y)
@@ -33,6 +36,24 @@ static void cam_target(s16 *tx, s16 *ty)
             if (st.unit[i].team == TEAM_ENEMY && st.unit[i].hp) { Feet f = unit_feet(st.rot, (u8)i); sx += f.x; sy += f.y; n++; }
         if (n) { *tx = sx / n - RT_W / 2; *ty = sy / n - 68; cam_clamp(tx, ty); return; }
     } else if (st.mode == M_AIM || st.mode == M_ACT || st.mode==M_CAST_RANGE || st.mode==M_AREA) {
+#ifdef FFT_FX_BAKED
+        // An effect with a bank of its own stands far above the headroom the
+        // ordinary framing keeps: CAM_MT is 39 px, and Stasis Sword's ice reaches
+        // 56, Night Sword's blade 70. That is not a nicety -- framed as usual the pillar is cut off by the
+        // top of the screen for its whole length, and the thing the player is meant
+        // to be watching is the half that is missing. So the victim is centred
+        // across and set LOW, and the camera starts easing there the moment the
+        // action starts rather than when the effect erupts fifteen frames later.
+        if (st.mode == M_ACT && st.tgt < NUNIT) {
+            s16 head = fxb_headroom(st.abil);
+            if (head) {
+                Feet t = unit_feet(st.rot, st.tgt);
+                *tx = t.x - RT_W / 2;
+                *ty = (s16)(t.y - (head + FXB_CAM_PAD));
+                cam_clamp(tx, ty); return;
+            }
+        }
+#endif
         Feet a = unit_feet(st.rot, st.mode == M_ACT ? st.atk : st.act);
         s16 target_y,target_x=x;
         if (st.mode == M_ACT) {
