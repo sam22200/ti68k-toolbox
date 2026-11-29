@@ -406,6 +406,11 @@ data/ffgv0.bin data/ffgv1.bin data/ffgv2.bin data/ffgv3.bin &: ../tools/campaign
 	$(PY) ../tools/contour_assets.py --attach data/ffgv0.bin
 	touch data/ffgv0.bin data/ffgv1.bin data/ffgv2.bin data/ffgv3.bin
 
+# One decoded effect, baked into the frames the TI blits (games/fft/fx_baked.inc).
+# E163 is Stasis Sword; its keep set is the one `--ti-roles` and a human settled on.
+data/ffe163.bin data/ffe163.89y &: ../tools/effect_export.py ../tools/effect_anim.py
+	$(PY) ../tools/effect_export.py 163 --keep 0,2,3,4,5,6,9,10 --out data/ffe163.bin
+
 data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin
 	$(PY) ../tools/chapter_desc.py campaign
 

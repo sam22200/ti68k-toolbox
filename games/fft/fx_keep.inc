@@ -69,10 +69,21 @@ static u8 fx_keep_focus(void)
 
 // Decided before the budget is booked and before the scene is put back, because
 // both depend on it. Returns 1 when `W->bg` already holds this frame's picture.
+// An action that takes a cut-away never keeps its picture. Alternating between
+// the two is where a PC/68000 divergence lived: the cut-away frames clear the
+// kept copy and the frames between bake it again, and the two builds did not
+// agree on what `W->bg` held across that churn. A cut-away frame costs almost
+// nothing anyway -- the map is a memset and two units -- so there is nothing to
+// keep. A baked effect makes `fx_tall()` false and the keep works normally,
+// which is the configuration that matters.
+static u8 fx_keep_banned;
+
 static u8 fx_keep_serve(const u8 *vis)
 {
     u16 sig;
-    if (!W->fx_sel || fx_tall()) {
+    if (!W->fx_sel) fx_keep_banned = 0;
+    else if (fx_tall()) fx_keep_banned = 1;
+    if (!W->fx_sel || fx_keep_banned) {
         fx_keep_slice = 0;
         if (fx_keep_on) {                  // the wash is over: the kept picture holds
             fx_keep_on = 0;                // units, and the scene copy must be remade

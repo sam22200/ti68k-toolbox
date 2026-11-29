@@ -34,8 +34,10 @@ int main(int argc, char **argv)
     }
     if (atk == 0xff || tgt == 0xff) { printf("no pair\n"); return 1; }
 
-    /* Frame the victim, not the caster: the point is to see where it lands. */
-    st.cx = st.unit[tgt].x; st.cz = st.unit[tgt].z;
+    /* Between the two: `fx_play` draws nothing unless BOTH are on screen, so a
+     * camera framing only the victim silently kills the whole effect layer. */
+    st.cx = (u8)((st.unit[tgt].x + st.unit[atk].x) / 2);
+    st.cz = (u8)((st.unit[tgt].z + st.unit[atk].z) / 2);
     st.mode = M_MENU; cam_target(&st.camx, &st.camy);
 
     printf("attacker %u (team %u) target %u (team %u) at tile %u,%u\n",
@@ -75,7 +77,7 @@ int main(int argc, char **argv)
         // The combat core sets this from the ability; nothing does here, and left
         // at 0 it reads as AB_DAMAGE, whose phase-3 primitive is the spike -- so
         // every frame came back as a cut-away. AB_HEAL stages without one.
-        st.effect_kind = AB_HEAL;
+        st.effect_kind = (u8)(abil == 0x09b ? AB_DAMAGE : AB_HEAL);
         frame();
         f = unit_feet(st.rot, tgt);
         snprintf(path, sizeof path, "%s/a%03u.png", dir, t);

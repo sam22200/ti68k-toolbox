@@ -209,3 +209,52 @@ Rules for the composition, all of them paid for:
   map, Meteor's victim climbed out of the earth;
 * **the two acting units are redrawn after the effect**, so the unit it is
   happening to is still there. 284 pixels, rows already in the blit cache.
+
+---
+
+## 9. It runs: Stasis Sword on the 68000
+
+`tools/effect_export.py` bakes the decoder's picture and `fx_baked.inc` plays it.
+
+    E163, les 24 images de sa fenetre, boite au plus 43x62
+      brut 16,481 octets    ZX0 5,976 (36 %)
+      table 192            pixels 16,281
+
+**Baked, and read in place.** The picture is the thresholded sum of the effect's
+quads -- 68 of them overlapping on the peak frame -- so stamping each quad
+separately gives a different, much lighter picture: what reaches the calculator
+is the composite, one bitmap a displayed frame, cropped to its box. And it stays
+**unpacked in the archive**, blitted straight out of Flash: 16 KB of RAM do not
+exist (426 bytes free, measured), 10 KB more of archive do.
+
+**The x is snapped to a byte.** A box 48 px wide shifted to an arbitrary column
+needs a barrel shift per byte per plane; snapped, the blit is a masked byte
+copy. At most 7 px of placement error on an effect 43 px wide.
+
+Measured on the real board (`--case battle-fx --combat-fx --fx-keep --fx-stasis
+--fx-baked --actors 11`), PC and 68000 agreeing on `24EC`:
+
+    pic 331,640 / 360,000 PASS   moyenne 221,825   mediane 231,864   mini 138,444
+    58 images servies sur 90, 2 compositions
+
+Against the 27 served frames the procedural spike leaves: a baked effect makes
+`fx_tall()` false, so there is no cut-away and the picture is kept throughout.
+
+### Two traps this cost
+
+**The mask has to start transparent.** Built the other way round -- cleared, then
+set where a pixel is drawn -- the bits past `w` in the last byte read as opaque
+white and the effect came with a white bar down its right-hand side.
+
+**`fx_play` draws nothing unless BOTH units are on screen.** A preview camera
+framing only the victim silently kills the whole effect layer, and the symptom
+is an effect that never appears rather than an error.
+
+### Known, and not fixed: FFT_FX_KEEP against a cut-away
+
+`--fx-keep --fx-stasis` **without** `--fx-baked` diverges between the PC and the
+68000 from frame 10 (one build dims the picture, the other does not). It is the
+kept picture against an ability whose `fx_tall()` is true, and it does not arise
+with a baked effect, which makes `fx_tall()` false. Night Sword's case
+(`battle-fx` as it ships) is unaffected: still `38D4`. **Shipping FFT_FX_KEEP for
+an ability that keeps a procedural cut-away needs that found first.**

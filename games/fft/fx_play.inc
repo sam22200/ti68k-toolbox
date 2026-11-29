@@ -434,6 +434,20 @@ static const u8 fx_table[FX_KINDS][4] = {   // gather, travel, impact, settle
     [AB_CATCH]           = { FXP_NONE,   FXP_NONE,   FXP_RING,   FXP_NONE  },
 };
 
+#ifdef FFT_FX_BAKED
+#include "fx_baked.inc"
+// The bank for the ability being played, opened once per action. `ffe163` is
+// Stasis Sword; a file that is missing leaves the procedural primitive in place,
+// which is what every other ability still uses.
+static u16 fxb_for;
+static void fx_baked_for(u16 abil)
+{
+    if (abil == fxb_for) return;
+    fxb_for = abil;
+    fx_baked_open(abil == 0x09b ? "ffe163" : "");
+}
+#endif
+
 // Whether what is about to be drawn is taller than the ordinary picture affords.
 //
 // It used to read `FX_SPIKE_H > FX_TALL`, which is two compile-time constants and
@@ -452,6 +466,12 @@ static u8 fx_tall(void)
     if (st.mode != M_ACT || !FX_STAGES(st.abil)) return 0;
     if (st.act_t < FX_ICE_FROM || st.act_t >= FX_ICE_FROM + FX_ICE_LEN) return 0;
     kind = (u8)(st.effect_kind & EFFECT_KIND_MASK);
+#ifdef FFT_FX_BAKED
+    // A baked effect needs no cut-away: its box is 43x62 where the procedural
+    // spike is 82 rows of the whole picture, so the map stays.
+    fx_baked_for(st.abil);
+    if (fxb_bank) return 0;
+#endif
     return (u8)(kind < FX_KINDS && fx_table[kind][3] == FXP_SPIKE
                 && FX_SPIKE_H > FX_TALL);
 #endif
@@ -513,6 +533,14 @@ static void fx_play(const Feet *f, const u8 *vis)
     phase = t < ACT_BLOW ? 0 : t < ACT_HIT ? 1 : t < ACT_HIT + FX_FLASH ? 2 : 3;
     kind  = (u8)(st.effect_kind & EFFECT_KIND_MASK);
     if (kind >= FX_KINDS) return;
+#ifdef FFT_FX_BAKED
+    // The decoder's own picture instead of the primitive the table would draw:
+    // same place, same window, one baked frame every two ticks.
+    fx_baked_for(st.abil);
+    if (fxb_bank && t >= FX_ICE_FROM
+        && fx_baked_draw((u16)((t - FX_ICE_FROM) >> 1), bx, (s16)(by + UNIT_FOOT)))
+        return;
+#endif
     fx_draw(fx_table[kind][phase],
             (u8)(phase == 0 ? ACT_BLOW - t : phase == 1 ? t - ACT_BLOW
                  : phase == 2 ? t - ACT_HIT : t - ACT_HIT - FX_FLASH),

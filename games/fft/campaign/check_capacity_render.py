@@ -48,6 +48,8 @@ def main():
     ap.add_argument('--measure-only',action='store_true',help='retain CPU overruns for profiling; framebuffer/state equality still required, not performance acceptance')
     ap.add_argument('--actors',type=int,choices=(11,12,13),default=13,help='keep the original eleven and add up to two identical diagnostic actors')
     ap.add_argument('--combat-fx',action='store_true',help='build with FFT_COMBAT_FX so the focus dimming is priced; the gate otherwise measures the engine without it')
+    ap.add_argument('--fx-stasis',action='store_true',help='battle-fx walks Stasis Sword (0x09b) rather than Night Sword, so a baked build and a procedural one are compared on the same action')
+    ap.add_argument('--fx-baked',action='store_true',help="and with FFT_FX_BAKED: the decoder's own baked frames instead of the procedural primitive (games/fft/fx_baked.inc)")
     ap.add_argument('--fx-cutaway',action='store_true',help='and with FFT_FX_CUTAWAY_ALWAYS: the map is a flat field and only the two units the action concerns are drawn, for the whole wash')
     ap.add_argument('--fx-keep',action='store_true',help='and with FFT_FX_KEEP, which keeps the finished picture across an effect instead of rebuilding it every frame (games/fft/fx_keep.inc)')
     ap.add_argument('--profile-zones',action='store_true',help='enable renderer component zones in the private carrier; instrumented timings are diagnostic')
@@ -69,6 +71,7 @@ def main():
     common=['-DRT_DRAW_ROWS=100',*(['-DFFT_COMBAT_FX'] if args.combat_fx else []),
             *(['-DFFT_FX_KEEP'] if args.fx_keep else []),
             *(['-DFFT_FX_CUTAWAY_ALWAYS'] if args.fx_cutaway else []),
+            *(['-DFFT_FX_BAKED'] if args.fx_baked else []),
             args.source.resolve(),ROOT/'runtime/core/rt_core.c']
     # The whole battle plus every scenario no longer fits one 68000 variable, so each
     # group of scenarios is its own build: the certified four (CAP_STATUS), the monster
@@ -78,6 +81,7 @@ def main():
         ap.error('Static menu carriers must be selected separately from gameplay/Status cases')
     groups=[]
     if wanted&{'battle-menu','battle-act','battle-fx'}:groups.append('-DCAP_MENU')
+    if args.fx_stasis:groups.append('-DCAP_FX_STASIS')
     if wanted&{'status-last','equipment-last'}:groups.append('-DCAP_STATUS')
     if wanted&{'monster-ko','monster-ko-morph','monster-ko-transition'}:groups.append('-DCAP_KO')
     if 'monster-body'in wanted:groups.append('-DCAP_BODY')
