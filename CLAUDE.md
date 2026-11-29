@@ -291,7 +291,11 @@ that kind of task.
   catalogue with offsets and formats (`references/disc-map.md`), the 208-byte
   actor frame record, the quantisation and white-outline rules, and the traps
   (`units.sprite()` is human-only; a shape table can be shorter than its sheet).
-  Read it before ripping new art or extending the asset builder.
+  Read it before ripping new art or extending the asset builder. Its
+  `references/effect-to-ti.md` is the recipe for putting one of FFT's combat effects on
+  the calculator, end to end: decode it, keep the object and drop the light, read the
+  camera, decide how the big shape is filled, cost it against a measured budget, and
+  draw it on the real battlefield.
 - `ti-commit`: commit (Conventional Commits, one concern per commit, docs delta check) on a branch
   per task, push to `github.com/sam22200/ti68k-toolbox`, merge into `main` once the tests pass.
 - When you learn something new and verified about the platform, add it to
