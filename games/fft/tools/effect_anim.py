@@ -1835,6 +1835,31 @@ def ti_roles_text(rows):
 TI_FILL_SOLID_MAX = 0.15        # of the screen, above which one value is a hole
 
 
+def ti_window(ims, halo=12, step=2):
+    """The displayed frames that actually draw something: (first, last, empty).
+
+    An effect's timeline is longer than its object's life -- four frames in ten
+    draw nothing across the seven -- and the port should play the window rather
+    than the timeline. It costs nothing and it shortens the stretch where the
+    units are frozen.
+
+    It also catches a bad TRIM: a kept set that stops in the middle leaves a hole
+    the action still has to sit through. Haste's object-only set ended at frame
+    49 of 104 until its tail emitter was put back.
+    """
+    import numpy as np
+    drawn = []
+    for i, im in enumerate(ims[::step]):
+        a = im.astype(np.int32)
+        l = (a[:, :, 0] * 77 + a[:, :, 1] * 151 + a[:, :, 2] * 28) >> 8
+        if (l > halo).sum() > 8:
+            drawn.append(i)
+    n = len(ims[::step])
+    if not drawn:
+        return (0, 0, 1.0)
+    return (drawn[0], drawn[-1], (n - len(drawn)) / float(n))
+
+
 def ti_fill_rule(ims, halo=12, size=None):
     """How a two-level port should fill this effect's object: solid or dithered.
 
