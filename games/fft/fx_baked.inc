@@ -65,7 +65,10 @@ static u8 fx_baked_draw(u16 frame, s16 fx, s16 fy)
     y = (s16)(((s16)((u16)t[2] << 8 | t[3])) + fy);
     off = (u16)((u16)t[6] << 8 | t[7]);
     src = fxb_bank + 8 + 8 * fxb_frames + off;
-    x &= ~7;                                      /* l'octet : voir l'en-tete */
+    /* L'octet le PLUS PROCHE, pas celui du dessous : un simple `&= ~7` arrondit
+       toujours vers la gauche et decale l'effet de 3,5 px en moyenne, ce qui se
+       voit tout de suite sur une cible large de 16 px. */
+    x = (s16)((x + 4) & ~7);
     for (r = 0; r < (s16)h; r++) {
         s16 py = (s16)(y + r);
         u16 c, first = src[0], n = src[1];
