@@ -42,35 +42,135 @@ static void fx_baked_open(const char *name)
 {
     u16 n = 0;
     const u8 *p = resource_file(name, &n);
-    fxb_bank = RT_NULL; fxb_frames = 0;
-    if (!p || n < 8) return;
-    if (p[0] != 'F' || p[1] != 'F' || p[2] != 'X' || p[3] != '4') return;
-    fxb_frames = (u16)((u16)p[4] << 8 | p[5]);
-    // How long the WHOLE wash lasts, in ticks. The image index is then a ratio
-    // and not a shift, so a bank may drop any fraction of its images -- 27 of 32
-    // to fit a borrowed block -- instead of only every other one. One `divu` a
-    // frame, about 140 cycles, against a visibly coarser animation.
-    fxb_ticks = (u16)((u16)p[6] << 8 | p[7]);
+    fxb_bank = fxb_file = RT_NULL; fxb_frames = 0; fxb_parts = 0;
+    if (!p || n < 10) return;
+    if (p[0] != 'F' || p[1] != 'F') return;
+    if (p[2] == 'Z' && p[3] == '5') {
+        // SPLIT AND PACKED. The archive holds 5 KB where the pictures are 15; the
+        // pictures only exist while the effect plays, in blocks borrowed for the
+        // wash. The frame count and the length are readable here precisely
+        // because the wash's length has to be known before anything is unpacked.
+        fxb_parts = p[4];
+        if (!fxb_parts || fxb_parts > FXP_MAX) { fxb_parts = 0; return; }
+        fxb_frames = RD16(p, 3);
+        fxb_ticks = RD16(p, 4);
+        if (!fxb_ticks) fxb_ticks = (u16)(2 * fxb_frames);
+        if (!fxb_frames) { fxb_parts = 0; return; }
+        fxb_file = p;
+        return;
+    }
+    if (p[2] != 'X' || p[3] != '4') return;
+    fxb_frames = RD16(p, 2);
+    fxb_ticks = RD16(p, 3);
     if (!fxb_ticks) fxb_ticks = (u16)(2 * fxb_frames);
-    if (!fxb_frames || (u32)8 + 8UL * fxb_frames > n) return;
-    fxb_bank = p;
+    if (!fxb_frames || (u32)8 + 8UL * fxb_frames > n) { fxb_frames = 0; return; }
+    fxb_parts = 1; fxb_part[0] = p; fxb_first[0] = 0;
+    fxb_bank = p;                                 /* read in place, nothing to do */
+}
+
+// THE SCRATCH POOL: the blocks that lie idle for exactly as long as a wash.
+//
+//   navbuf      3,000   pathfinding -- no AI and no movement during an action
+//   comp_block  4,132   monster bodies, cold save reads
+//   mod_zone    9,510   zero module installs during a wash (measured)
+//
+// Smallest first, and the exporter fills them in that order, so the EARLY images
+// sit in the blocks that are taken back first: the combat core can call
+// `special()` at the impact and `comp_bind` reinstalls the companion straight
+// over whatever is in its block.
+//
+// `vbuf` is NOT here. It looks idle -- covers cached, camera still, nothing
+// moving -- but under FFT_VIEW_SPLIT it holds the depth rows that the scene
+// composition reads line by line, and borrowing it takes the floor out from
+// under the map. The PC never shows it; the 68000 film does, on the first frame.
+static void fx_pool_block(u8 i, u8 **blk, u16 *cap)
+{
+#if defined(FFT_MODULES)
+    switch (i) {
+    case 0:  *blk = navbuf;             *cap = nav_capacity; return;
+    case 1:  *blk = (u8 *)comp_block;   *cap = FFT_CORE_COMPANION_MAX; return;
+    case 2:  *blk = (u8 *)mod_zone;     *cap = MOD_ZONE; return;
+    default: *blk = RT_NULL;            *cap = 0; return;
+    }
+#else
+    // The PC has neither zone nor companion. Three blocks of the same sizes, so
+    // both builds unpack the same parts and draw the same pixels.
+    static u8 pc0[3000], pc1[4132], pc2[9510];
+    switch (i) {
+    case 0:  *blk = pc0; *cap = (u16)sizeof pc0; return;
+    case 1:  *blk = pc1; *cap = (u16)sizeof pc1; return;
+    case 2:  *blk = pc2; *cap = (u16)sizeof pc2; return;
+    default: *blk = RT_NULL; *cap = 0; return;
+    }
+#endif
+}
+
+// One ZX0 stream per block, at the wind-up. If any block is too small the whole
+// bank stands down -- `fxb_frames` goes to zero and the ability falls back to the
+// procedural primitive -- rather than drawing half an effect or writing past a
+// buffer.
+static void fx_bank_borrow(void)
+{
+    const u8 *meta, *stream;
+    u8 i;
+    fx_baked_for(st.abil);              /* opens the file: without it, nothing to take */
+    if (fxb_bank || !fxb_file || !fxb_parts) return;
+    meta = fxb_file + 10;
+    stream = meta + 6 * fxb_parts;
+    for (i = 0; i < fxb_parts; i++) {
+        u16 raw = RD16(meta, 3 * i + 1), pk = RD16(meta, 3 * i + 2), cap = 0;
+        u8 *blk = RT_NULL;
+        fx_pool_block(i, &blk, &cap);
+        if (!blk || raw > cap) { fxb_frames = 0; fxb_parts = 0; return; }
+        zx0_unpack(stream, blk);
+        fxb_part[i] = blk;
+        fxb_first[i] = RD16(meta, 3 * i);
+        stream += pk;
+    }
+    fxb_bank = fxb_part[0];
+    fxb_borrowed = 1;
+#if defined(FFT_MEASURE) && defined(RT_CYCLES)
+    frame_stall = 1;                    /* a known stall, like the camera rotation */
+#endif
+}
+
+// Giving the pool back costs nothing but two invalidations: the next `mod_call`
+// and the next `comp_bind` reinstall what they need, and `navbuf` is scratch the
+// pathfinder rebuilds anyway.
+static void fx_bank_return(void)
+{
+    if (!fxb_borrowed) return;
+    fxb_borrowed = 0;
+    fxb_bank = RT_NULL;
+    fxb_parts = 0;
+#if defined(FFT_MODULES)
+    mod_id = 0;
+    comp_id = 0; comp_ctx = RT_NULL;
+#endif
 }
 
 // One frame over whatever is on screen, its feet at (fx, fy). Returns 0 when the
 // bank has nothing for this frame, so the caller can fall back.
 static u8 fx_baked_draw(u16 frame, s16 fx, s16 fy)
 {
-    const u8 *t, *src;
+    const u8 *t, *src, *base;
     s16 x, y, r;
     u16 w, h, off;
-    if (!fxb_bank || frame >= fxb_frames) return 0;
-    t = fxb_bank + 8 + 8 * frame;
+    if (!fxb_bank || frame >= fxb_frames || !fxb_parts) return 0;
+    {   // which part holds this frame, and its index inside it
+        u8 p = 0;
+        while (p + 1 < fxb_parts && frame >= fxb_first[p + 1]) p++;
+        base = fxb_part[p];
+        frame = (u16)(frame - fxb_first[p]);
+        if (frame >= RD16(base, 2)) return 0;
+    }
+    t = base + 8 + 8 * frame;
     w = t[4]; h = t[5];
     if (!w || !h) return 1;                       /* une image vide, mais jouee */
     x = (s16)(((s16)((u16)t[0] << 8 | t[1])) + fx);
     y = (s16)(((s16)((u16)t[2] << 8 | t[3])) + fy);
     off = (u16)((u16)t[6] << 8 | t[7]);
-    src = fxb_bank + 8 + 8 * fxb_frames + off;
+    src = base + 8 + 8 * RD16(base, 2) + off;
     /* L'octet le PLUS PROCHE, pas celui du dessous : un simple `&= ~7` arrondit
        toujours vers la gauche et decale l'effet de 3,5 px en moyenne, ce qui se
        voit tout de suite sur une cible large de 16 px. */

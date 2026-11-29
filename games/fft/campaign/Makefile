@@ -336,6 +336,11 @@ fftgar_pc: gariland.c ../fft.c ../fft.h
 	$(CC) $(PC_CFLAGS) $(SDL_CFLAGS) -o $@ gariland.c $(RT_CORE) $(RT_SW) $(RT)platform-sdl/rt_sdl.c $(SDL_LIBS)
 # AMS retains each archived executable's RAM copy until the supervisor returns.
 # Keep every child entry a small packed stub, including repeatedly visited menus.
+# The blocks that lie idle through a wash, smallest first: navbuf, the companion
+# block, the module zone (campaign/COMBAT_FX.md and the fft-assets reference).
+# Every effect is fitted to this one pool -- that is what makes the recipe hold
+# for fifty of them.
+FX_POOL := 3000,4132,9510
 OPENING_BANKS := $(addprefix ../opening/data/,$(addsuffix .89y,ffov0 ffov1 ffov2 ffov3 ffoa ffoi ffost ffod ffs0))
 .PHONY: packed package-probe
 package-probe:
@@ -409,11 +414,11 @@ data/ffgv0.bin data/ffgv1.bin data/ffgv2.bin data/ffgv3.bin &: ../tools/campaign
 # One decoded effect, baked into the frames the TI blits (games/fft/fx_baked.inc).
 # E163 is Stasis Sword; its keep set is the one `--ti-roles` and a human settled on.
 data/ffe163.bin data/ffe163.89y &: ../tools/effect_export.py ../tools/effect_anim.py
-	$(PY) ../tools/effect_export.py 163 --keep 0,2,3,4,5,6,9,10 --out data/ffe163.bin
+	$(PY) ../tools/effect_export.py 163 --keep 0,2,3,4,5,6,9,10 --pool $(FX_POOL) --out data/ffe163.bin
 
 # E173 is Night Sword, the other sword art: same family, same ground anchor.
 data/ffe173.bin data/ffe173.89y &: ../tools/effect_export.py ../tools/effect_anim.py
-	$(PY) ../tools/effect_export.py 173 --keep 0,1,2 --out data/ffe173.bin
+	$(PY) ../tools/effect_export.py 173 --keep 0,1,2 --pool $(FX_POOL) --out data/ffe173.bin
 
 
 data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin
