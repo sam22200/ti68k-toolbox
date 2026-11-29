@@ -439,20 +439,189 @@ Two things make this more than a one-liner:
 `fxb_head` is read from the bank: `effect_export.py` prints
 `hauteur au-dessus des pieds` and `fx_bank.h` carries the list both readers use.
 
-### The effect layer does not fit the resident program
+### The effect layer does not fit the resident program, and what to do about it
 
-A carrier that runs the **real battle update** and the effect layer is 3,894
-bytes over what one 68000 variable holds (`FFT_COMBAT_FX` alone already costs
-1,826). `-pack` does not help. So a live battle is filmed on the PC -- the same
-renderer, checked equal frame by frame by the capacity gate -- and **shipping
-the effect layer on the calculator means putting it in a module**, like every
-other part of this engine. That is the next piece of work, not a detail.
+Measured, the shipped battle program `fftbat`:
+
+    resident today        65,433 bytes   (AMS refuses above 65,514: 81 to spare)
+    the effect layer       5,101 bytes   COMBAT_FX 3,043, BAKED 940, KEEP 1,118
+
+So shipping it means freeing about 5 KB. **Not by putting the effect layer in a
+module**: it draws every frame, and an install is 48,612 cycles. Cold code has to
+come out instead.
+
+The map, from the linker dump (`ti-cc --dump`, parsed into per-symbol sizes):
+
+    fft.c              44,544
+    magic_math.inc      3,298
+    magic_evasion.inc   2,604
+    fx_play.inc         1,220
+    equip_break.inc       980
+    ability_access.inc    780
+
+**`magic_math.inc` + `magic_evasion.inc` = 5,902 bytes** and they sit in
+`#if MOD_CORE` purely so the MODULES can call them through the context. They run
+once per action, never per frame -- exactly the profile wanted.
+
+**The vehicle is the companion block, not the zone.** `comp_block` is a second
+residence for an image that must coexist with the zone, installed once and called
+through `comp_bind`/`comp_entry` -- which is how monster bodies are drawn every
+frame with no reinstall. In the zone each call would cost an install.
+
+Verified so far: the companion image COMPILES with both files in, no missing
+dependency. Exactly five names have to be unmapped first, because `module.h`
+replaces them with context members: `skill_kind`, `magic_amount`, `magic_heal`,
+`magic_target`, `magic_hit`. That is the whole export surface.
+
+What remains: five ops on the companion entry, five resident thunks (~150
+bytes), the five context entries removed, `FFT_CORE_COMPANION_MAX` raised from
+4,132 to about 10,100 -- the RAM nets out, because the resident shrinks by as
+much as the block grows -- and the combat oracle re-run.
+
+Also measured, and it halves that work if it is ever wanted: the **procedural
+primitives are 1,700 bytes**. They are the invented stand-in pictures for the six
+staged abilities that have not been decoded. Dropping them takes the target from
+5,020 to 3,320.
+
+### The kept picture has two preconditions, and both were learned the hard way
+
+1. **It may only be composed over a FINISHED scene copy.** The engine builds
+   `W->bg` a quarter of the rows at a time; taking it over before it is whole
+   bakes whatever was on screen, and the signature never changes afterwards, so
+   that is then served for the entire wash. In a carrier where the action starts
+   on frame 0 this means every effect plays over a blank grey field -- while the
+   live battle, where the copy has been complete for seconds, looks perfect.
+   `fx_keep_wants()` requires `bg_usable()`.
+2. **Compose it during the WIND-UP, not over the effect.** `W->fx_sel` only goes
+   up at ACT_BLOW, so the four composing frames used to land on the first frames
+   of the effect, where they also pay the dimming and the first bank images. That
+   was the whole scenario's peak: 366,448 of a 360,000 budget on the last slice
+   against 264,000 on a served wash frame. Starting at ACT_WIND costs an ordinary
+   battle frame and the wash's first frame is then served.
+
+And a third thing that is the same class of mistake: **the unit plates are
+composed, and `make_panel` is 49,508 cycles**. A portrait built behind an effect
+nobody is reading was the single frame that put Night Sword over the budget.
+Hide them for the wash.
 
 ### Known, and not fixed: FFT_FX_KEEP against a cut-away
 
-`--fx-keep --fx-stasis` **without** `--fx-baked` diverges between the PC and the
-68000 from frame 10 (one build dims the picture, the other does not). It is the
-kept picture against an ability whose `fx_tall()` is true, and it does not arise
-with a baked effect, which makes `fx_tall()` false. Night Sword's case
-(`battle-fx` as it ships) is unaffected: still `38D4`. **Shipping FFT_FX_KEEP for
-an ability that keeps a procedural cut-away needs that found first.**
+
+## 10. Fifty effects: what has to be the same for all of them
+
+Two are done. The shape of the work for the rest is settled, and these are the
+parts that must NOT be re-invented per effect.
+
+### The action's clock waits; the effect's clock runs
+
+The engine's action is a fixed timeline -- ACT_WIND 5, ACT_BLOW 13, ACT_HIT 16,
+ACT_END 44 -- and everything the impact owns hangs off ACT_HIT: the commit, the
+damage number, the recoil, the victim's fall. An effect read off the disc needs
+fifty more frames of picture than the three between the blow and the impact.
+
+**Hold the action's clock one tick short of the impact and give the wash a clock
+of its own** (`fx_wash_t`). Nothing downstream moves. Release it FX_RESULT_LEAD
+ticks before the effect's last image, so the number and the fall land ON the end
+of the effect instead of after it.
+
+Do **not** move ACT_HIT instead. `numbers.inc` is compiled into MOD_AREA_UI and
+measures its own rise from ACT_HIT, so with the impact pushed back the number
+computes itself as thirty frames old and never appears. A module cannot be told
+the new tick without changing the shared ABI and rebuilding every image.
+
+It also pays for itself: **a module install costs 48,612 datasheet cycles**
+(up to 58,252), measured on the live battle. Below ACT_HIT the core never calls
+`draw_number()`, and a baked effect's camera branch is resident, so the whole
+wash passes **without a single module install** -- against two a frame, 97,000
+cycles, through the whole old second half.
+
+### The pace is a ratio, never a shift
+
+The bank header's second u16 is the ticks of the WHOLE wash. The image index is
+
+    idx = (fx_wash_t - 1) * frames / ticks
+
+Both factors are small (64 ticks by 32 images), the product stays in 16 bits, and
+this is one `divu`, about 140 cycles. **Any fraction of the images then plays**:
+27 of 32 reads as the same effect, 16 of 32 does not, and a shift could only ever
+offer the second. The effect always lasts exactly as long whatever survives.
+
+### The scratch pool, and fitting every bank to it
+
+A bank read in place out of the archive has no RAM ceiling and costs 35 KB for
+two effects. Fifty effects cannot pay that. Compressed, the same banks are 25-37
+per cent -- but **ZX0 must be decompressed in one go before the effect starts**,
+because decoding during the wash does not fit:
+
+    one bank image ~= 667 bytes
+      ZX0   85 cycles/byte  ->  56,700 cycles
+      LZ4   26 cycles/byte  ->  17,342 cycles
+    margin on a wash frame, thirteen actors  ~12,400 cycles
+
+Even LZ4, three times faster, misses at thirteen actors (it would fit at eleven).
+**So the archive size is bounded by the contiguous RAM that can be borrowed, not
+by the codec.** Price a codec by what one frame can decode, never by its ratio.
+
+What is genuinely idle through a wash, measured on Gariland:
+
+    mod_zone     9,510   zero module installs during a wash (measured)
+    comp_block   4,132   monster bodies, cold save reads
+    navbuf       3,000   pathfinding: no AI and no movement during an action
+                ------
+                16,642   in three separate blocks
+
+**`vbuf` (18,520) is NOT borrowable, and this cost a day.** It looks idle -- the
+covers are cached, the camera is still, no unit moves -- but under
+`FFT_VIEW_SPLIT` it holds the depth rows, which the scene composition reads line
+by line (`DEPTH_ROW`, fft.c). Borrowing it takes the floor out from under the
+map. The PC never showed it because a live battle serves the kept picture; **the
+68000 film did, on the first frame**.
+
+`comp_block` is only mostly idle: the combat core can call `special()` at the
+impact and `comp_bind` reinstalls the companion image straight over it. Put the
+EARLY images there and release it before the impact.
+
+So: **one pool, fixed for every effect, and every bank fitted to it offline.**
+`effect_export.py --ram OCTETS` drops images evenly until the unpacked bank fits
+and stops there -- never one in two when one in eight would do. Measured:
+
+    pool      Stasis Sword        Night Sword        archive, both
+    13,642    23/24  13,567 o     20/32  13,253 o      8,793 o
+    16,642    24/24  14,225 o     24/32  16,166 o      9,570 o
+
+That is 4.4 to 4.8 KB an effect, so fifty of them are 220-240 KB of archive
+against a 1.57 MB planning budget -- and the RAM cost is zero, because the pool
+is the same blocks every time.
+
+### What is still only measured, not built
+
+The multi-part bank (one ZX0 stream per pool block, each a self-contained FFX4
+sub-image, `fx_baked_draw` choosing the part by frame index) is designed and
+sized but not written. Until it is, banks ship raw and read in place.
+
+And a third lever, independent of compression: **the outline plane is 27-28 % of
+a bank** (3,819 bytes of Stasis Sword, 5,925 of Night Sword) and it is derivable
+-- it is the dilation of the mask. Dropping it would take the two banks from
+35,840 to about 26,100 with no RAM, no decompression and no stall, but computing
+it in the blit roughly doubles the per-byte work: 20-30k cycles on a frame with
+12,400 free. It does not fit at thirteen actors either. It would at eleven.
+
+## 11. How to not waste a day
+
+- **Film the 68000, not the PC.** Three separate faults in this work were
+  invisible on the PC and obvious in one TI film: `vbuf` not being idle, the kept
+  picture baked over an unfinished scene copy, and the stray bars.
+- **A film whose build flags you cannot name proves nothing.** Two wrong
+  hypotheses here came from comparing films from builds whose flags had been
+  lost. Every filming script prints its `-D` list beside the frames.
+- **The capacity gate compares the LAST screen only.** It will happily pass two
+  builds that are both wrong in the same way, and it did. Compare films frame by
+  frame when a rendering rule changes.
+- **A zone's maximum is not its value on the frame you are chasing.** Diff the
+  zone TOTALS between an N-frame and an (N+1)-frame run to price one frame; the
+  maximum can sit still while the frame you care about moves 24,000 cycles.
+- **Rebuild the module bank after reverting.** `data/ffb*.bin` are built from
+  `fft.c`; a revert that leaves them stale produces a picture that matches
+  nothing you have in front of you.
+- **Measure before promising a number.** The 10 KB figure went out before the
+  68000 had been filmed, and it was not reachable.
