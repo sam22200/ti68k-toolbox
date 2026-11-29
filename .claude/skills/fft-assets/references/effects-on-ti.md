@@ -942,3 +942,22 @@ is all that is kept. For Meteor that is right -- the camera is in the sky at tha
 moment anyway -- but an effect that pulls out while looking at the ground would
 show a shrunken island. Filling that frame needs the map rendered at half scale,
 which is the path that was dropped as too expensive.
+
+### Two things the scroll got wrong, both caught on the picture
+
+**The sky was two different whites.** The picture an effect plays over is
+*dimmed*, so nothing in it is pure white any more: the Gariland frame holds
+levels 0, 1 and 2 and no 3 at all, and its sky sits at 2. Filling the rows a
+scroll uncovers with pure white therefore left a seam against the sky already in
+the picture. The sky is now whitened in the picture too, by a **flood fill from
+the top edge** -- a test on the level alone takes the walls with it, since they
+share it.
+
+**The pan ran backwards.** `shift = dy` moved the picture up where the camera
+rising should push it down. Settled on the console capture rather than argued:
+the scenery's own vertical motion, measured frame to frame by SAD over
+`meteorf/0900..1260` and integrated, goes **up about 17 px and then down**, which
+is `shift = -dy`. The integrated figure saturates at -127 because the console
+screen becomes sky at f1120 and there is nothing left to track -- which is also
+the confirmation that the pan really does empty the map off the frame, exactly
+as the port's does.
