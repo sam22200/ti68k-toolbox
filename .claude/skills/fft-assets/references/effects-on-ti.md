@@ -1321,3 +1321,29 @@ accepted on the picture.
 The same half-width table, perturbed by three sines: **57,210 cycles against the
 round disc's 56,670**, +1 %. The lumps are free -- it is one table of 99 bytes
 either way -- and Meteor's rock stops reading as a balloon.
+
+## Measured on the real Gariland board, with the units still animating
+
+`check_capacity_render.py --case battle-fx --combat-fx [--fx-keep] --actors 11`
+-- the original eleven units instead of the capacity worst case's thirteen, with
+both acting units animating through the effect:
+
+                      pic       moyenne    mediane   la moins chere
+    sans            330,170     238,301    242,276      139,668
+    image gardee    331,178     203,541    179,950      121,782
+
+27 frames of ninety served, 3 compositions, at `act_t` 16 and 46. **A served
+frame leaves 238,218**, 8 % more than the thirteen-actor figure the budget is
+set on, and the peak does not move (331,178 against 330,170, both PASS).
+
+    effet          pic     13 act   fps    11 act   fps
+    Flare       109,664      0.25   15.0     0.23   15.0
+    Meteor      161,670      0.37   15.0     0.34   15.0
+    Holy        237,800      0.54   15.0     0.50   15.0
+    Cure 4      372,048      0.84   15.0     0.78   15.0
+    Haste       424,420      0.96   15.0     0.89   15.0
+    Stasis      528,855      1.20   12.5     1.11   13.5
+    Night Sword 617,910      1.40   10.7     1.30   11.6
+
+Spend against the thirteen-actor column. The real board's extra 8 % is margin,
+not budget.
