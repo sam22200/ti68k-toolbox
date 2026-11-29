@@ -164,6 +164,15 @@ static void fx_keep_save(const Feet *f, const u8 *vis)
     /* the four quarters were reserved in the frame's booking */
 }
 
+// The focused unit again, over whatever has just been drawn on it.
+static void fx_keep_draw_focus(const Feet *f, const u8 *vis)
+{
+    u8 sel = fx_keep_focus();
+    if (sel >= NUNIT || !vis[sel]) return;
+    if (st.mode == M_ACT && sel == st.atk) draw_weapon(f[sel].x, f[sel].y, sel, f[sel].depth);
+    draw_unit_covered(f[sel].x - st.camx, f[sel].y - st.camy, st.rot, sel, &W->cover[sel]);
+}
+
 // The units the kept picture does not carry. This draws the one that is NOT in
 // focus, between the bake and the dimming, so it is dimmed exactly as the baked
 // ones were; fx_apply draws the focused one after, at full brightness. The

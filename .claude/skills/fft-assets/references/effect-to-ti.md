@@ -86,6 +86,30 @@ frame -- check before paying for one.
 Then **play only that window**: 33 to 57 % of every effect's length draws
 nothing, and cutting it is free.
 
+## 3b. Where an effect goes. Learn this once.
+
+**`f[i].y - st.camy` IS the unit's feet row.** `draw_unit_covered` is handed the
+same y and subtracts `UNIT_FOOT` itself before blitting its 26 rows. The
+procedural primitives in `fx_play` are handed `by + UNIT_FOOT` instead, which is
+**21 px lower** -- that is their own convention and not a general one. Copying it
+put Stasis Sword's ice pillar in the river below its target.
+
+**An effect that targets a unit is anchored on that unit's feet, at that unit's
+x.** Nothing else. The decoder's own geometry already puts the body-centred part
+of the effect above that point: measured over the seven, the lit centroid lands
+within **1 px** of the victim horizontally and 7 to 21 px above the feet.
+Meteor's -10 px is correct and is the exception that proves it -- that effect is
+anchored to the map centre, not to a victim.
+
+**The anchor also decides how many times it plays**: `target` replays once per
+victim (Fire, Stasis Sword), `map centre` and `cursor tile` play once (Meteor).
+`--ti-plan` prints which.
+
+**The victim is drawn again after the effect.** A baked effect is a solid shape
+that covers the unit it is happening to; Stasis Sword's pillar left a
+one-pixel sliver of the soldier showing beside it, which reads as a stray rod.
+Measured: one more cached blit, **10,860 cycles** on the peak frame.
+
 ## 4. Read the camera
 
     effect_anim.py <id> --ti-plan
@@ -234,8 +258,8 @@ copy. At most 7 px of placement error on an effect 43 px wide.
 Measured on the real board (`--case battle-fx --combat-fx --fx-keep --fx-stasis
 --fx-baked --actors 11`), PC and 68000 agreeing on `24EC`:
 
-    pic 331,640 / 360,000 PASS   moyenne 221,825   mediane 231,864   mini 138,444
-    58 images servies sur 90, 2 compositions
+    pic 342,716 / 360,000 PASS   58 images servies sur 90, 2 compositions
+    (331,640 avant le contour adaptatif et la victime redessinee)
 
 Against the 27 served frames the procedural spike leaves: a baked effect makes
 `fx_tall()` false, so there is no cut-away and the picture is kept throughout.
