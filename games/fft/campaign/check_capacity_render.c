@@ -57,8 +57,17 @@ void game_scenario(u16 scenario)
     st.menu=st.sub=0;W->win_n=W->win_m=0;W->win_k[0]=0;
     fx_walk=(u8)(scenario==2);
     if(fx_walk){st.mode=M_ACT;st.atk=(u8)(NUNIT>8?8:0);st.tgt=(u8)(NUNIT>10?10:(NUNIT>1?1:0));st.act_t=ACT_WIND;
+        /* The combat core sets this from the ability; a harness has to set it too.
+           Left alone it is whatever the allocation held, and the two CPUs then read
+           a different primitive out of fx_table -- one dimmed, the other did not. */
+        st.effect_kind=AB_DAMAGE;
+#ifdef CAP_FX_STASIS
+        st.abil=0x09b;}   /* Stasis Sword: the ability the baked bank is for, so the
+                             two builds are compared on the same action */
+#else
         st.abil=0x0a5;}   /* Night Sword: a measured hold shorter than the window,
                              so the walk crosses both the washed and the clear half */
+#endif
 #endif
 #ifdef CAP_STATUS
     if(scenario==1||scenario==2) {
