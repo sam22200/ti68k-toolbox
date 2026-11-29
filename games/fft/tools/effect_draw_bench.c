@@ -80,6 +80,32 @@ static void draw_flats_mono(short n)
     }
 }
 
+/* A large solid shape in two colours reads as a hole. The fix is a checkerboard,
+ * and the question is what it costs: ExtGraph's FastFillRect_R writes the same
+ * long on every row, so it gives vertical stripes for free but not a checker.
+ * These two measure the alternative -- a hand loop writing 0xAAAA/0x5555 by row. */
+static void draw_flats_checker(short n)
+{
+    short i;
+    for (i = 0; i < n; i++) {
+        short x = (short)((4 + 30 * (i & 3)) & ~31), y = 6 + 20 * (i & 1), r;
+        for (r = 0; r < 32; r++) {
+            unsigned long *d = (unsigned long *)(lp + (long)(y + r) * 30 + (x >> 3));
+            d[0] = (r & 1) ? 0xAAAAAAAAul : 0x55555555ul;
+        }
+    }
+}
+
+/* ...and the same shape in vertical stripes, which IS one FastFillRect call. */
+static void draw_flats_striped(short n)
+{
+    short i;
+    for (i = 0; i < n; i++) {
+        short x = 4 + 30 * (i & 3), y = 6 + 20 * (i & 1);
+        FastFillRect_R(lp, x, y, x + 31, y + 31, 0xAAAAAAAAul);
+    }
+}
+
 static void draw_sprites8_mono(short n)
 {
     short i;
@@ -243,6 +269,8 @@ void _main(void)
     BENCH_NAME(18, "13 mono masked 8x8");
     BENCH_NAME(19, "4 mono flats 16x16");
     BENCH_NAME(20, "13 box restores, 1 plane");
+    BENCH_NAME(21, "4 checkerboard flats 32x32");
+    BENCH_NAME(22, "4 striped flats 32x32");
 
     BENCH_BEGIN(5);
     BENCH_BEGIN(4); restore_boxes(SPRITES); BENCH_END(4);
@@ -265,6 +293,8 @@ void _main(void)
     BENCH_BEGIN(18); draw_sprites8_mono(SPRITES);   BENCH_END(18);
     BENCH_BEGIN(19); draw_flats16_mono(FLATS);      BENCH_END(19);
     BENCH_BEGIN(20); restore_boxes_mono(SPRITES);   BENCH_END(20);
+    BENCH_BEGIN(21); draw_flats_checker(FLATS);     BENCH_END(21);
+    BENCH_BEGIN(22); draw_flats_striped(FLATS);     BENCH_END(22);
 
     BENCH_SHOT(lp);
     BENCH_STOP();

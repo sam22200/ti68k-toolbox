@@ -1817,6 +1817,63 @@ def ti_roles_text(rows):
 
 
 
+# ------------------------------------------- solid, or dithered: the fill rule
+# Two levels make a big shape read as a HOLE: Meteor's rock covers half the
+# screen and comes out as one white mass with no inside. The fix is a
+# checkerboard, and the reason it can be applied freely is that it is FREE --
+# measured with `ti-cycles`, a 32x32 checkerboard written by hand is 3,150
+# cycles against 3,202 for the solid `FastFillRect_R`.
+#
+# So the rule is about how much of the PICTURE one shape replaces with a single
+# value, not about the shape's own size. Measured over the seven, as the largest
+# cluster of touching quads at the busiest frame:
+#
+#   Haste 5.5%   Stasis 5.8%   Night 7.4%   Cure 4 7.7%     read as silhouettes
+#   Flare 30.5%  Meteor 50.5%  Holy 90.2%                   read as holes
+#
+# The gap between 8 % and 30 % is where the threshold goes.
+TI_FILL_SOLID_MAX = 0.15        # of the screen, above which one value is a hole
+
+
+def ti_fill_rule(ims, halo=12, size=None):
+    """How a two-level port should fill this effect's object: solid or dithered.
+
+    `ims` are the rendered frames. The measure is the largest CONNECTED lit
+    region at the frame where it is biggest, as a fraction of the screen -- the
+    shape that would become one flat value. Measured rather than approximated
+    from the quad boxes, which under-reads a pile of overlapping quads by two to
+    three times (Flare: 12.8 % from the boxes, 30.5 % from the picture).
+    """
+    import numpy as np
+    size = size or (TI_W, TI_H)
+    best, interior = 0, 0.0
+    for im in ims[::2]:
+        a = im.astype(np.int32)
+        l = (a[:, :, 0] * 77 + a[:, :, 1] * 151 + a[:, :, 2] * 28) >> 8
+        m = l > halo
+        if not m.any():
+            continue
+        lab = np.zeros(m.shape, np.int32)       # label by propagation: no scipy
+        lab[m] = np.arange(1, m.sum() + 1)
+        for _ in range(200):
+            p = lab.copy()
+            lab[1:, :] = np.maximum(lab[1:, :], p[:-1, :] * m[1:, :])
+            lab[:-1, :] = np.maximum(lab[:-1, :], lab[1:, :] * m[:-1, :])
+            lab[:, 1:] = np.maximum(lab[:, 1:], lab[:, :-1] * m[:, 1:])
+            lab[:, :-1] = np.maximum(lab[:, :-1], lab[:, 1:] * m[:, :-1])
+            if (lab == p).all():
+                break
+        vals, counts = np.unique(lab[m], return_counts=True)
+        j = vals[int(np.argmax(counts))]
+        n = int(counts.max())
+        if n > best:
+            best, interior = n, float(l[lab == j].std())
+    frac = best / float(size[0] * size[1])
+    return dict(frac=frac, interior=interior,
+                fill='aplat' if frac <= TI_FILL_SOLID_MAX else 'damier',
+                four_greys_worth_it=interior >= 40.0)
+
+
 def ti_plan(raw, sec, effect_id, centre=None, hits=1, keep=None, mono=False):
     """Everything the FFT TI port needs to decide, read from the effect file.
 
