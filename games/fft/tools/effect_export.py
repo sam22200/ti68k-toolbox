@@ -139,9 +139,32 @@ def main():
         boxes.append((x0 - feet[0], y0 - feet[1], w, h))
         blobs.append(rows_of(level, drawn, rim, x0, y0, w, h))
 
+    # A GROUND-ANCHORED effect ends at the tile surface. The decoder's origin is
+    # the unit's own screen point, not the ground, so the lowest drawn row sits
+    # BELOW it -- 19 px for Stasis Sword, 21 for Night Sword -- and the pillar
+    # started in the river. The engine does this lowering itself from the unit's
+    # record (battle_effect_resolve_target_render_coords); an export has no unit,
+    # so it bakes the same shift in. The flag is read from the file, not guessed.
+    if A.anchor_height(sec) == 'ground':
+        drop = max((dy + h for dy, _x, _w, h in
+                    ((b[1], b[0], b[2], b[3]) for b in boxes if b[3])), default=0)
+        if drop > 0:
+            boxes = [(dx, dy - drop, w, h) for dx, dy, w, h in boxes]
+            print('  ancre au sol : remonte de %d px' % drop)
+
     head = struct.pack('>4sHH', b'FFX4', len(shown), 0)
     table, body = bytearray(), bytearray()
     for (dx, dy, w, h), blob in zip(boxes, blobs):
+        if len(body) > 0xffff:
+            # The offset is a u16 and the bank has outgrown it. That is not a
+            # format limit to raise, it is the format telling you the effect does
+            # not belong here: a bank is for a picture that stays SMALL -- a
+            # pillar, a blade -- and an effect whose shape covers the screen has
+            # to be drawn, not stored. `ti_fill_rule` already says which is which.
+            print('  TROP GROS : %d octets rien que pour %d images sur %d.'
+                  % (len(body), len(table) // 8, len(shown)))
+            print('  Cet effet veut un primitif (le disque), pas une banque.')
+            return 2
         table += struct.pack('>hhBBH', dx, dy, w, h, len(body))
         body += blob
     data = head + bytes(table) + bytes(body)

@@ -415,6 +415,7 @@ data/ffe163.bin data/ffe163.89y &: ../tools/effect_export.py ../tools/effect_ani
 data/ffe173.bin data/ffe173.89y &: ../tools/effect_export.py ../tools/effect_anim.py
 	$(PY) ../tools/effect_export.py 173 --keep 0,1,2 --out data/ffe173.bin
 
+
 data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin
 	$(PY) ../tools/chapter_desc.py campaign
 

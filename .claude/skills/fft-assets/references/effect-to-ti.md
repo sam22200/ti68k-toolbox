@@ -324,6 +324,41 @@ the gather and travel primitives still flashed their bars over the first frames.
 framing only the victim silently kills the whole effect layer, and the symptom
 is an effect that never appears rather than an error.
 
+### A ground-anchored effect ends at the tile surface
+
+The decoder's origin is the unit's own screen point, **not** the ground, so the
+lowest drawn row sits below it -- 21 px for Stasis Sword, 23 for Night Sword, 50
+for Holy -- and the pillar started in the river. The engine does that lowering
+itself from the unit's record; an export has no unit, so `effect_export.py`
+bakes the same shift in whenever `anchor_height(sec)` says `ground`. Read from
+the file's flag, not guessed per effect.
+
+### Filming is not measuring
+
+The cycle gate walks `act_t` round and round so every frame of an action is
+measured; a film wants it **played once, in order**. The carrier does the modulo
+unless `RT_CYCLES_FILM` is set, and until it did, the films showed an effect
+jumping about and the ice looked like a straight column that was never there.
+
+### Holy does not fit in a bank, and that is the answer
+
+Baking it takes **68,870 bytes for 45 of its 77 frames** -- about 118 KB whole,
+against 14 for Stasis Sword and 21 for Night Sword -- because its flash covers
+90 % of the screen and a bank stores pictures. `ti_fill_rule` says the same from
+the other end: above 15 % of the screen a shape wants a primitive. The exporter
+now refuses with that number rather than overflowing its u16 offset.
+
+**An effect goes in a bank when its picture stays small** -- a pillar, a blade.
+An effect whose shape covers the screen gets the disc, which is not built yet.
+
+### Fixed: the PC's invariant check against a half-baked copy
+
+`screen_scene()`'s PC-only check calls `copy_view()` and **leaves what it drew**.
+Guarding it on `fx_keep_on` was not enough: the copy stops being the plain scene
+from the FIRST slice, and on those frames the PC ended holding the clean scene
+and the 68000 the half-baked one. The guard is now `fx_keep_on || fx_keep_slice`.
+That was the divergence behind two days of wrong hypotheses.
+
 ### Known, and not fixed: FFT_FX_KEEP against a cut-away
 
 `--fx-keep --fx-stasis` **without** `--fx-baked` diverges between the PC and the
