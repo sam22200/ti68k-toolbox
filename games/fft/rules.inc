@@ -97,6 +97,19 @@ static void weapon_effect(void)
         }
     }else if(st.abil!=NO_ABIL&&st.abil!=ABIL_DEFEND&&(abilities[st.abil].flags&AF_WEAPON)&&t>=ACT_HIT-5&&t<ACT_HIT+6){
         Feet b=unit_feet(st.rot,st.tgt);s16 x=b.x-st.camx,y=b.y-st.camy;
+#ifdef FFT_COMBAT_FX
+        /* A PLACEHOLDER, and nothing more: a white rectangle growing out of the
+           target because the skill had no picture of its own. An ability the
+           effect layer plays now HAS one, and the two drawn together put a pair
+           of white rods beside the effect -- six pixels wide, rising four a
+           frame, resetting every five. Every sword art is AF_WEAPON, so this
+           fired on exactly the abilities whose effect was decoded. */
+        if(FX_STAGES(st.abil)
+#ifdef FFT_FX_BAKED
+           ||fx_baked_has(st.abil)        /* une banque est une mise en scene */
+#endif
+          )return;
+#endif
         u8 h=(u8)(6+(t%5)*4);draw_rect(x-3,y-h,6,h,C_WHITE);draw_rect(x-1,y-h,2,h,C_DGRAY);
     }
 }
