@@ -1899,6 +1899,39 @@ def ti_fill_rule(ims, halo=12, size=None):
                 four_greys_worth_it=interior >= 40.0)
 
 
+# Section 6 is `effect_flags_section_t` (the header's `flags_section`, 0x18), and
+# its first word carries the bits the engine reads. One of them decides where a
+# targeted effect is anchored, which is not a thing to guess:
+#
+#   battle_effect_resolve_target_render_coords: a unit target copies the unit's
+#   OWN screen coordinate record -- the point it is drawn about, i.e. its body --
+#   and only when EFFECT_FLAG_TERRAIN_HEIGHT_ADJUST is set does it lower Y to the
+#   tile's surface, and then only if that is lower (`if (height < out->vy)`).
+#
+# So the anchor is the body, unless the file says ground. Read over the seven:
+#
+#   Stasis Sword 0x0b  sol     Flare  0x41  corps
+#   Night Sword  0x0b  sol     Haste  0x00  corps
+#   Holy         0x6b  sol     Meteor 0x31  corps
+#   Cure 4       0x0b  sol
+#
+# Both sword arts are ground-anchored, which is what the original shows.
+EFFECT_FLAG_TERRAIN_HEIGHT_ADJUST = 0x08
+
+
+def effect_flags(sec):
+    """The flags word of section 6, or 0 when the file has no such section."""
+    if len(sec) < 7 or len(sec[6]) < 4:
+        return 0
+    return struct.unpack_from('<I', sec[6], 0)[0]
+
+
+def anchor_height(sec):
+    """'ground' when a targeted effect is dropped to the tile, else 'body'."""
+    return ('ground' if effect_flags(sec) & EFFECT_FLAG_TERRAIN_HEIGHT_ADJUST
+            else 'body')
+
+
 def ti_plan(raw, sec, effect_id, centre=None, hits=1, keep=None, mono=False):
     """Everything the FFT TI port needs to decide, read from the effect file.
 
@@ -1953,6 +1986,8 @@ def ti_plan(raw, sec, effect_id, centre=None, hits=1, keep=None, mono=False):
                       for m in cs)
     top = anchors.most_common(1)[0][0] if anchors else 0
     plan['anchor'] = effect_mesh.ORIGIN_NAMES.get(top, hex(top))
+    plan['height'] = anchor_height(sec)
+    plan['flags'] = effect_flags(sec)
     plan['per_victim'] = top == effect_mesh.ORIGIN_TARGET
     plan['frames'] = ph.get('total', 0)
 
@@ -1993,6 +2028,11 @@ def ti_plan_text(plan):
     out.append('played    : %s (anchored to %s), %d frames for one victim'
                % ('once per victim' if plan['per_victim'] else 'once',
                   plan['anchor'], plan['frames']))
+    if 'height' in plan:
+        out.append('height    : %s (flags 0x%02x) -- %s'
+                   % (plan['height'], plan['flags'],
+                      'drop the anchor to the tile surface' if plan['height'] == 'ground'
+                      else "keep the unit's own draw point"))
     out.append('contrast  : scene quantised once, effect over it, outline per pixel '
                'against the scene under it')
     return out

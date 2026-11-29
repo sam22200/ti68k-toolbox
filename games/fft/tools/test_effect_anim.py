@@ -820,5 +820,29 @@ class KeepSet(unittest.TestCase):
         self.assertLess(soft[1], -0.5)            # and luminance falls with radius
 
 
+class AnchorHeight(unittest.TestCase):
+    """Where a targeted effect sits: the unit's own point, or the ground.
+
+    `battle_effect_resolve_target_render_coords` copies the unit's screen
+    coordinate record and only lowers Y to the tile surface when the effect's
+    flags section carries EFFECT_FLAG_TERRAIN_HEIGHT_ADJUST. Both sword arts
+    have it; Flare, Haste and Meteor do not.
+    """
+
+    def sections(self, flags):
+        sec = [b''] * 10
+        sec[6] = struct.pack('<I', flags) + b'\0' * 20
+        return sec
+
+    def test_the_flag_decides(self):
+        self.assertEqual(A.anchor_height(self.sections(0x0b)), 'ground')
+        self.assertEqual(A.anchor_height(self.sections(0x41)), 'body')
+        self.assertEqual(A.anchor_height(self.sections(0x00)), 'body')
+
+    def test_a_file_without_the_section_reads_as_body(self):
+        self.assertEqual(A.anchor_height([b''] * 10), 'body')
+        self.assertEqual(A.effect_flags([b''] * 3), 0)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -94,12 +94,28 @@ procedural primitives in `fx_play` are handed `by + UNIT_FOOT` instead, which is
 **21 px lower** -- that is their own convention and not a general one. Copying it
 put Stasis Sword's ice pillar in the river below its target.
 
-**An effect that targets a unit is anchored on that unit's feet, at that unit's
-x.** Nothing else. The decoder's own geometry already puts the body-centred part
-of the effect above that point: measured over the seven, the lit centroid lands
-within **1 px** of the victim horizontally and 7 to 21 px above the feet.
-Meteor's -10 px is correct and is the exception that proves it -- that effect is
-anchored to the map centre, not to a victim.
+**The anchor is NOT always the feet, and the file says which.**
+`battle_effect_resolve_target_render_coords` copies the unit's **own screen
+coordinate record** -- the point it is drawn about, its body -- and lowers Y to
+the tile's surface **only** when the effect's flags section carries
+`EFFECT_FLAG_TERRAIN_HEIGHT_ADJUST` (0x08), and then only if the tile is lower:
+
+    if (height < out->vy) out->vy = height;
+
+Section 6 is that flags section (the header's `flags_section` at 0x18); its
+first word carries the bits. `--ti-plan` prints the verdict. Read over the
+seven:
+
+    Stasis Sword  0x0b  au sol      Flare   0x41  sur le corps
+    Night Sword   0x0b  au sol      Haste   0x00  sur le corps
+    Holy          0x6b  au sol      Meteor  0x31  sur le corps
+    Cure 4        0x0b  au sol
+
+**Both sword arts are ground-anchored**, which is what the original shows and
+what the whole family does. The others sit on the body. Horizontally it is
+always the unit's own x: measured, the lit centroid lands within **1 px** of the
+victim for every effect that targets one (Meteor's -10 px is anchored to the map
+centre, not to a victim).
 
 **The anchor also decides how many times it plays**: `target` replays once per
 victim (Fire, Stasis Sword), `map centre` and `cursor tile` play once (Meteor).
