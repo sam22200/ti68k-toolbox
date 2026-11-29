@@ -359,6 +359,23 @@ from the FIRST slice, and on those frames the PC ended holding the clean scene
 and the 68000 the half-baked one. The guard is now `fx_keep_on || fx_keep_slice`.
 That was the divergence behind two days of wrong hypotheses.
 
+### The "stray bars" are the caster, and the focus is what makes them
+
+Two white vertical strips show up beside the effect from `ACT_BLOW` and were
+taken for an artefact of the baked bank twice. Traced: they are there with
+**`FFT_COMBAT_FX` alone**, with none of the baked, kept-picture or plain-outline
+flags, and they appear on the exact frame the wash starts. They are the focused
+unit, kept at full brightness by `fx_apply` while everything else dims -- which
+is what the focus is for. At 160x100 a pale sprite against a dimmed street reads
+as two strips.
+
+`armed_pose` was the other candidate and it is ruled out: it requires
+`st.abil == NO_ABIL`, and an ability is running.
+
+**The lesson is the method, not the finding**: a build with the feature off,
+compared on the same frame, settles in one run what three readings of the code
+did not.
+
 ### Known, and not fixed: FFT_FX_KEEP against a cut-away
 
 `--fx-keep --fx-stasis` **without** `--fx-baked` diverges between the PC and the

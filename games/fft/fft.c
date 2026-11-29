@@ -7920,7 +7920,7 @@ void game_render(void)
     {                                      // the picture is finished: it is dimmed unless
         if (fx_apply(f, vis)) W->left -= FX_DARK_K;   // the cut-away made that pointless,
         if (W->fx_sel) fx_play(f, vis);    // the focus kept bright and the primitive drawn.
-#ifdef FFT_FX_BAKED
+#if defined(FFT_FX_BAKED) && defined(FFT_FX_KEEP)
         // ...and the victim once more, ON TOP of it. A baked effect is a solid
         // shape that covers the unit it is happening to -- Stasis Sword's pillar
         // left a one-pixel sliver of the soldier showing beside it, which read as
