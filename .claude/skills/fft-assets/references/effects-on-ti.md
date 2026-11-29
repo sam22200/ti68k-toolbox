@@ -918,3 +918,27 @@ quads.
 Two levels for the effect costs it its internal shading: a halo and a core
 become one flat white shape. Whether that is worth the 2x is a judgement, and
 the gallery renders both sides of it.
+
+## The travelling is not the battle camera moving
+
+Meteor's camera climbs 553 TI pixels. Two ways to follow it were tried on the
+real battle, and the first does not exist:
+
+* **moving `st.camy`.** With `cam_clamp` in, the camera stops **53 px** above its
+  base -- the map's own bounds. With the clamp taken out, the scene renderer
+  **segfaults past about 220 px**: it reads outside its buffer. Measured by
+  bisection on `fx_scene_preview ... sweep <dy>`: -220 runs, -240 and beyond
+  crash. So the engine cannot be panned there, clamped or not.
+* **blitting the kept picture at an offset**, filling the uncovered rows with
+  sky. It costs exactly what putting the picture back costs, nothing bounds it,
+  and above a map there is only sky. This is what the port should do, and it is
+  what the gallery's `meteor_avec_camera` shows: the ground leaves the bottom of
+  the frame, the screen becomes sky, the rock arrives, and the map comes back up
+  under the impact.
+
+**The pull-out shows less, not more.** Subsampling the kept picture by two gives
+80x50 of content in a 160x100 frame; the rest is sky, because one screen of map
+is all that is kept. For Meteor that is right -- the camera is in the sky at that
+moment anyway -- but an effect that pulls out while looking at the ground would
+show a shrunken island. Filling that frame needs the map rendered at half scale,
+which is the path that was dropped as too expensive.

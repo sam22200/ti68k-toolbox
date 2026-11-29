@@ -42,6 +42,33 @@ int main(int argc, char **argv)
            atk, st.unit[atk].team, tgt, st.unit[tgt].team,
            st.unit[tgt].x, st.unit[tgt].z);
 
+    /* A camera sweep: the same frozen picture from every vertical offset the
+     * effect's own camera track asks for. An effect that travels (Meteor pans
+     * 553 TI pixels) cannot be composed over one still frame -- the port scrolls
+     * the battle camera, so the preview has to scroll it too. `cam_clamp` is left
+     * in: where the sweep stops is where the real camera would stop. */
+    if (argc > 3 && !strcmp(argv[3], "sweep")) {
+        s16 base_y = st.camy;
+        short dy;
+        st.mode = M_ACT; st.atk = atk; st.tgt = tgt; st.act_t = ACT_BLOW; st.abil = abil;
+        for (dy = (short)(argc > 4 ? atoi(argv[4]) : -200); dy <= 80; dy += 4) {
+            s16 want = (s16)(base_y + dy);
+            Feet f;
+            /* The clamp is deliberately NOT applied: an effect that flies above
+             * the battlefield asks for a camera the map's bounds forbid, and what
+             * is above a map is sky. Whether the renderer draws sky or rubbish up
+             * there is the thing this sweep is for. */
+            st.camy = want;
+            frame();
+            f = unit_feet(st.rot, tgt);
+            snprintf(path, sizeof path, "%s/c%04d.png", dir, dy + 1000);
+            sw_write_png(path, 1);
+            printf("dy %4d  camy %d (asked %d)  victim %d,%d\n",
+                   dy, st.camy, want, f.x - st.camx, f.y - st.camy);
+        }
+        return 0;
+    }
+
     for (t = 0; t < ACT_GAIN_END; t++) {
         Feet f;
         st.mode = M_ACT; st.atk = atk; st.tgt = tgt; st.act_t = t; st.abil = abil;
