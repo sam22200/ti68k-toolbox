@@ -115,8 +115,11 @@ int main(int argc,char **argv)
     #if defined(FFT_FX_KEEP) && !defined(__m68k__)
     {extern unsigned long fx_keep_served,fx_keep_baked;
      extern long fx_keep_left_min,fx_keep_left_max,fx_keep_tries;
-     printf("kept picture: %lu served, %lu composed; %ld tries, left %ld..%ld\n",
-            fx_keep_served,fx_keep_baked,fx_keep_tries,fx_keep_left_min,fx_keep_left_max);}
+     extern unsigned char fx_keep_when[64],fx_keep_when_n; unsigned char q;
+     printf("kept picture: %lu served, %lu composed; compositions at act_t",
+            fx_keep_served,fx_keep_baked);
+     for(q=0;q<fx_keep_when_n;q++)printf(" %u",fx_keep_when[q]);
+     printf("\n");}
 #endif
 printf("capacity checksum %04X identity %08lX\n",sw_checksum(),(unsigned long)identity());
     return sw_write_png(argv[4],1);
