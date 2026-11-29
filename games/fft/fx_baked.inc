@@ -31,7 +31,7 @@
 // most of them -- and paying for every byte of the box put its frame at 368,888
 // cycles, over the budget. Each row carries its own first byte and length.
 //
-//   FFX4 | frames | ticks per image | table[frames] | pixels
+//   FFX4 | frames | ticks in the whole wash | table[frames] | pixels
 //   table entry: dx, dy (s16, from the anchor), w, h (u8), offset (u16)
 //   pixels, per frame, per row: x0 (u8), n (u8), n light, n mask, n rim
 //           (a set mask bit is transparent; n may be 0)
@@ -46,13 +46,12 @@ static void fx_baked_open(const char *name)
     if (!p || n < 8) return;
     if (p[0] != 'F' || p[1] != 'F' || p[2] != 'X' || p[3] != '4') return;
     fxb_frames = (u16)((u16)p[4] << 8 | p[5]);
-    // How long each image is held, as a shift: the bank says it, so a bank baked
-    // at half the rate plays at half the rate without a line of engine change.
-    {
-        u16 ticks = (u16)((u16)p[6] << 8 | p[7]);
-        fxb_shift = 1;
-        if (ticks) { fxb_shift = 0; while ((u16)(1u << fxb_shift) < ticks) fxb_shift++; }
-    }
+    // How long the WHOLE wash lasts, in ticks. The image index is then a ratio
+    // and not a shift, so a bank may drop any fraction of its images -- 27 of 32
+    // to fit a borrowed block -- instead of only every other one. One `divu` a
+    // frame, about 140 cycles, against a visibly coarser animation.
+    fxb_ticks = (u16)((u16)p[6] << 8 | p[7]);
+    if (!fxb_ticks) fxb_ticks = (u16)(2 * fxb_frames);
     if (!fxb_frames || (u32)8 + 8UL * fxb_frames > n) return;
     fxb_bank = p;
 }
