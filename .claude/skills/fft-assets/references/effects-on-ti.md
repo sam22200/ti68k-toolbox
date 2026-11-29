@@ -1227,3 +1227,37 @@ every sixth frame, at x3.10 it runs three times behind -- so the comparison
 shows what the choice costs instead of hiding it. Looking at a fixed-rate GIF
 and concluding that four greys are as fast as two is exactly the trap this
 removes.
+
+## What each effect ships as (decided on the pictures)
+
+    effet          rendu        x budget   fps reels
+    Haste          4 gris          0.96       15.0
+    Cure 4         4 gris          0.84       15.0
+    Stasis Sword   4 gris          1.20       12.5
+    Night Sword    4 gris          1.40       10.7
+    Holy           2 niveaux       0.86       15.0
+    Flare          2 niveaux       1.61        9.3
+    Meteor         2 niveaux       1.58        9.5
+
+Four greys where the halo and the core are what the effect IS -- ice with a
+volume instead of a cut-out, a blade with a gradient -- and two levels, **solid,
+no dither**, for the three whose shape is big enough that the dither was
+protecting the scenery behind it. That protection turns out not to be needed:
+the adaptive outline keeps the victim readable even inside Holy's white wipe,
+because its outline takes the opposite of what is under it.
+
+`ti_fill_rule` still answers "would one value be a hole here" and still says
+`damier` for those three. **The decision overrides it**, and that is the point of
+having the number: it says what is being given up, it does not choose.
+
+Flare's and Meteor's 9.3 and 9.5 fps are the quads as drawn. The span-filled
+disc measured at 58,650 would take Flare to 0.17x, i.e. back to 15 fps, and it
+is the next thing to build.
+
+### A slower effect is slower, not shorter
+
+The first version of the comparison advanced a dearer variant at `1/ratio` and
+so **truncated** it: at x3.10 the four-grey column stopped two thirds of the way
+through and never showed the impact. An effect that costs more holds each frame
+longer and the whole thing takes longer -- 24 source frames of Stasis play as 29
+at 12.5 fps -- which is what the calculator does and what the gallery now shows.
