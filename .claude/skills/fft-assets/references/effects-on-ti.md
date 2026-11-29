@@ -1065,3 +1065,56 @@ anchored to the map centre, not to a victim.
    composition is the measurement nobody has made.
 5. **Flare and Meteor at 1.6x** -- one filled disc instead of about 145
    overlapping quads.
+
+## The four fixes, applied and measured
+
+### 1. The trim, corrected where it left a hole -- free
+
+Two of the object-only sets stopped in the middle of the action. Both are fixed
+by an emitter that costs **nothing at the peak frame**:
+
+    effet   keep        pic        fenetre jouee
+    Haste   3,4         218,928    f9..24   -- 69 % de vide
+    Haste   1,3,4       218,928    f9..32   -- 54 %       <- la queue revient
+    Flare   5           713,232    f32..76  -- 59 % de vide
+    Flare   4,5         713,232    f2..37   -- 33 %       <- le debut revient
+
+Night Sword's tail would cost 2.9x (835,604) for sixteen frames and is left out.
+
+### 2. Play only the drawn window -- free
+
+`ti_window(ims)` returns the first and last displayed frame that draws anything.
+Across the seven it cuts **33 to 57 %** of the duration, and with it the stretch
+where the units are frozen and the picture kept.
+
+### 3. The fill rule, wired in
+
+Holy's flash and Flare's ball and Meteor's rock are now checkerboards; the four
+small effects stay solid. The victim reads *through* the dither, which is the
+point.
+
+### 4. The victim over the effect
+
+Drawn again after the effect, 284 pixels on this frame, rows already composed in
+the blit cache. Every one of the seven now shows the soldier it is happening to.
+
+## One blob, one primitive: the disc
+
+Flare's ball is about 145 quads on its peak frame; Meteor's rock is of the same
+kind. Drawn as a single span-filled checkered ellipse with its outline, measured
+with `ti-cycles` at the size they ask for (80x78):
+
+    one checkered disc 80x78        58,650
+    Flare's peak as 145 quads      713,232     12x
+
+With its restore (a one-plane put-back of 78 rows, about 17,000) the ball is
+**~76,000 against the 220,894 a served frame leaves** -- 0.34x, which fits at 30
+fps, let alone 15.
+
+**Two things the measurement cost, both of them rules this project already has.**
+Setting the disc pixel by pixel with a shift and a mask: **1,395,602 cycles**,
+worse than the 145 quads it replaces. Filling whole bytes and masking only the
+two ragged ends: 848,238 -- still absurd, because the half-width was solved per
+row with 32-bit multiplies, `__mulsi3` forty times a row. The profile as a
+**static table**, one byte a row, is what brings it to 58,650. Never a 32-bit
+multiply in a loop, and never a pixel at a time.
