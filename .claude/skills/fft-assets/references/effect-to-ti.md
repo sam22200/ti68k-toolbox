@@ -593,11 +593,36 @@ That is 4.4 to 4.8 KB an effect, so fifty of them are 220-240 KB of archive
 against a 1.57 MB planning budget -- and the RAM cost is zero, because the pool
 is the same blocks every time.
 
-### What is still only measured, not built
+### The multi-part bank: FFZ5
 
-The multi-part bank (one ZX0 stream per pool block, each a self-contained FFX4
-sub-image, `fx_baked_draw` choosing the part by frame index) is designed and
-sized but not written. Until it is, banks ship raw and read in place.
+    FFZ5 | parts u8 | 0 u8 | frames u16 | ticks u16
+         | per part: first u16, raw u16, packed u16
+         | one ZX0 stream per part
+
+Each part unpacks to a **self-contained FFX4 image** -- its own header, table and
+pixels -- so the blit needs nothing but the block the part was unpacked into.
+`fx_baked_draw` scans `first` for the part holding the frame and indexes locally.
+
+The unpack is one `zx0_unpack` per part at ACT_WIND, ten ticks before the first
+image draws, on a frame marked like the camera rotation already is. Giving the
+pool back costs two invalidations -- `mod_id = 0`, `comp_id = 0` -- and nothing
+for `navbuf`, which the pathfinder rebuilds anyway. **No restore unpack**, which
+is the whole reason the pool is these three blocks and not `vbuf`.
+
+If any block is too small the bank stands down (`fxb_frames = 0`) and the
+ability falls back to the procedural primitive, rather than drawing half an
+effect or writing past a buffer. `nav_capacity` is the one that varies by map,
+so it is the first and smallest part.
+
+Shipped: `FX_POOL := 3000,4132,9510` in `campaign/Makefile`.
+
+    Stasis Sword  24/24 (100%)  5+6+13 images   5,597 bytes in the archive
+    Night Sword   23/32  (72%)  7+5+11 images   4,993 bytes
+                                                ------
+                                                10,590 against 35,840 raw
+
+Measured, thirteen actors, PC and 68000 agreeing: 340,506 and 346,298 PASS,
+`battle-fx` as it ships 350,106.
 
 And a third lever, independent of compression: **the outline plane is 27-28 % of
 a bank** (3,819 bytes of Stasis Sword, 5,925 of Night Sword) and it is derivable

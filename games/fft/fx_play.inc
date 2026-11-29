@@ -364,11 +364,24 @@ static const u8  fx_hold_tick[FX_HOLDS] = {    55,    33,    42,    44,    49,  
 #ifdef FFT_FX_BAKED
 // Declared here because `fx_wash_len` needs them and the bank itself is included
 // further down, after the primitive table it keys off.
-static const u8 *fxb_bank;
+#define FXP_MAX 4                       /* parts a bank may be split into */
+static const u8 *fxb_bank;              /* part 0, or the archived image itself */
+static const u8 *fxb_file;              /* the FFZ5 header, when the bank is split */
+static const u8 *fxb_part[FXP_MAX];     /* where each part was unpacked */
+static u16 fxb_first[FXP_MAX];          /* the first global frame of each part */
+static u8 fxb_parts;
+static u8 fxb_borrowed;                 /* the pool is taken: it has to go back */
 static u16 fxb_frames;
 static u16 fxb_ticks;                   /* ticks in the whole wash */
+static void fx_bank_borrow(void);
+static void fx_bank_return(void);
 static void fx_baked_for(u16 abil);
 static u8 fx_baked_has(u16 abil);       /* fx_washes() needs it before the table */
+#else
+/* No bank in this build: the wash plays the procedural primitive and there is
+   nothing to borrow. */
+#define fx_bank_borrow() ((void)0)
+#define fx_bank_return() ((void)0)
 #endif
 
 
@@ -453,10 +466,17 @@ static u16 fx_wash_len(void)
 static u8 fx_wash_hold(void)
 {
     u16 n;
-    if (st.act_t < ACT_HIT - 1) { fx_wash_t = 0; return 0; }
+    if (st.act_t < ACT_HIT - 1) {
+        fx_wash_t = 0;
+        // Ten ticks of lead: the unpack lands on the wind-up, not on the frame the
+        // effect first draws.
+        if (st.act_t == ACT_WIND && fx_washes()) fx_bank_borrow();
+        return 0;
+    }
     if (!fx_washes()) return 0;
     n = fx_wash_len();
     if (fx_wash_t < n) fx_wash_t++;                 /* the wash's own clock, always */
+    if (fx_wash_t >= n) fx_bank_return();           /* the last image has played */
     return (u8)(fx_wash_t + FX_RESULT_LEAD < n);    /* the action's, until the tail */
 }
 
@@ -563,6 +583,7 @@ static void fx_baked_for(u16 abil)
 {
     u8 i;
     if (abil == fxb_for) return;
+    fx_bank_return();                   /* another ability: give the pool back first */
     fxb_for = abil;
     fx_baked_open("");
     for (i = 0; i < FXB_N; i++)

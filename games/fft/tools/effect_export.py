@@ -222,29 +222,50 @@ def main():
         pos = {v: i for i, v in enumerate(keep)}
         parts = [[pos[v] for v in c] for c in parts]
 
-    head = struct.pack('>4sHH', b'FFX4', len(boxes), 2 * source_n)
-    table, body = bytearray(), bytearray()
-    for (dx, dy, w, h), blob in zip(boxes, blobs):
-        if len(body) > 0xffff:
-            # The offset is a u16 and the bank has outgrown it. That is not a
-            # format limit to raise, it is the format telling you the effect does
-            # not belong here: a bank is for a picture that stays SMALL -- a
-            # pillar, a blade -- and an effect whose shape covers the screen has
-            # to be drawn, not stored. `ti_fill_rule` already says which is which.
-            print('  TROP GROS : %d octets rien que pour %d images sur %d.'
-                  % (len(body), len(table) // 8, len(shown)))
-            print('  Cet effet veut un primitif (le disque), pas une banque.')
-            return 2
-        table += struct.pack('>hhBBH', dx, dy, w, h, len(body))
-        body += blob
-    data = head + bytes(table) + bytes(body)
+    def one_image(sel):
+        """A complete FFX4 image for the frames `sel`: its own header, table and
+        pixels, so each part of a split bank stands on its own and the blit needs
+        nothing but the block it was unpacked into."""
+        tb, bd = bytearray(), bytearray()
+        for i in sel:
+            dx, dy, w, h = boxes[i]
+            if len(bd) > 0xffff:
+                # The offset is a u16 and this part has outgrown it. That is not a
+                # format limit to raise: a bank is for a picture that stays SMALL,
+                # and a shape that covers the screen wants a primitive, not stored
+                # pictures. `ti_fill_rule` says which is which.
+                raise SystemExit('  TROP GROS : %d octets pour une seule partie ; '
+                                 'cet effet veut un primitif, pas une banque' % len(bd))
+            tb += struct.pack('>hhBBH', dx, dy, w, h, len(bd))
+            bd += blobs[i]
+        return struct.pack('>4sHH', b'FFX4', len(sel), 2 * source_n) + bytes(tb) + bytes(bd)
 
-    with tempfile.TemporaryDirectory() as t:
-        src = Path(t) / 'e.bin'; src.write_bytes(data)
-        dst = Path(t) / 'e.zx0'
-        subprocess.run([str(ROOT / 'tools/bin/zx0'), '-f', str(src), str(dst)],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
-        packed = dst.read_bytes()
+    if pool and len(parts) > 1:
+        # FFZ5: one ZX0 stream per pool block, each unpacking to a self-contained
+        # FFX4 image. The engine reads `first` to know which part a frame is in and
+        # `raw` to refuse a block that is too small rather than write past it.
+        #
+        #   FFZ5 | parts u8 | 0 u8 | frames u16 | ticks u16
+        #        | per part: first u16, raw u16, packed u16
+        #        | streams
+        streams, meta = [], []
+        for sel in parts:
+            img = one_image(sel)
+            with tempfile.TemporaryDirectory() as t:
+                src = Path(t) / 'p.bin'; src.write_bytes(img)
+                dst = Path(t) / 'p.zx0'
+                subprocess.run([str(ROOT / 'tools/bin/zx0'), '-f', str(src), str(dst)],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+                z = dst.read_bytes()
+            meta.append((sel[0], len(img), len(z))); streams.append(z)
+        data = struct.pack('>4sBBHH', b'FFZ5', len(parts), 0, len(boxes), 2 * source_n)
+        for first, raw, pk in meta:
+            data += struct.pack('>HHH', first, raw, pk)
+        data += b''.join(streams)
+        print('  FFZ5 : %d octets dans l\'archive  (%s)'
+              % (len(data), ' + '.join('%d->%d' % (pk, raw) for _f, raw, pk in meta)))
+    else:
+        data = one_image(list(range(len(boxes))))
 
     print('E%03d  %d images sur %d (%.0f%%), %d ticks au total  boite max %dx%d'
           % (a.id, len(boxes), source_n, 100.0 * len(boxes) / source_n,
@@ -254,9 +275,18 @@ def main():
     # opened, so the number lives in a table and a table drifts unless it is said.
     print('  hauteur au-dessus des pieds : %d px'
           % max((-dy for _dx, dy, _w, h in boxes if h), default=0))
-    print('  brut %d octets, ZX0 %d (%.0f%%)'
-          % (len(data), len(packed), 100.0 * len(packed) / max(1, len(data))))
-    print('  table %d, pixels %d' % (len(table), len(body)))
+    if not (pool and len(parts) > 1):
+        with tempfile.TemporaryDirectory() as t:
+            src = Path(t) / 'e.bin'; src.write_bytes(data)
+            dst = Path(t) / 'e.zx0'
+            subprocess.run([str(ROOT / 'tools/bin/zx0'), '-f', str(src), str(dst)],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+            packed = dst.read_bytes()
+        # Read in place out of the archive, so this is what it would cost packed --
+        # printed, not taken, because unpacking needs RAM a wash has to borrow.
+        print('  brut %d octets, ZX0 %d (%.0f%%)'
+              % (len(data), len(packed), 100.0 * len(packed) / max(1, len(data))))
+
     if a.out:
         # The bank ships UNPACKED and is blitted out of the archive: 16 KB of RAM
         # to unpack into do not exist (426 bytes free on a live battle, measured
