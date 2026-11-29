@@ -13,10 +13,18 @@ battlefield.** Two of the steps need a human.
 
 ## 0. The budget you are spending
 
-    360,000   la frame
-   -139,106   une frame servie (image gardee, decor gele)
-   = 220,894  pour l'effet                     <- ce que vous depensez
-   = 22,070   sur une frame de COMPOSITION      <- le risque, 4 frames par action
+                              13 acteurs      11 acteurs (le vrai Gariland)
+    la frame                     360,000           360,000
+    une frame servie            -139,106          -121,782
+    = pour l'effet               220,894           238,218   <- ce que vous depensez
+    sur une frame de compo.       22,070            28,822   <- 4 frames par action
+
+Spend against the **13-actor** figure: it is the capacity worst case and the one
+the gate is set on. The real Gariland board leaves 8 % more, which is margin and
+not budget. Measured on both (`check_capacity_render.py --case battle-fx
+--combat-fx --fx-keep [--actors 11]`); on the real board the kept picture takes
+the median from 242,276 to 179,950 and the floor from 139,668 to 121,782, with
+27 frames of 90 served and 3 compositions.
 
 An effect is shown at **15 fps**, so one of its frames is spread over two
 display frames: the figure to compare against `220,894 * 2 = 441,788`.
@@ -143,14 +151,14 @@ size boxing loses to blitting the kept picture whole.
 
 What the seven ship as, all in four greys:
 
-    effet          pic      x budget   fps
-    Flare       109,664       0.25     15.0   disque
-    Meteor      161,670       0.37     15.0   rocher cabosse
-    Holy        237,800       0.54     15.0   disque
-    Cure 4      372,048       0.84     15.0
-    Haste       424,420       0.96     15.0
-    Stasis      528,855       1.20     12.5
-    Night Sword 617,910       1.40     10.7
+    effet          pic     13 act   fps    11 act   fps
+    Flare       109,664      0.25   15.0     0.23   15.0   disque
+    Meteor      161,670      0.37   15.0     0.34   15.0   rocher cabosse
+    Holy        237,800      0.54   15.0     0.50   15.0   disque
+    Cure 4      372,048      0.84   15.0     0.78   15.0
+    Haste       424,420      0.96   15.0     0.89   15.0
+    Stasis      528,855      1.20   12.5     1.11   13.5
+    Night Sword 617,910      1.40   10.7     1.30   11.6
 
 **A slower effect is slower, not shorter**: it holds each frame longer and the
 whole thing takes longer. Truncating it is a bug -- the first comparison did it
