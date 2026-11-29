@@ -436,15 +436,21 @@ static const u8 fx_table[FX_KINDS][4] = {   // gather, travel, impact, settle
 
 #ifdef FFT_FX_BAKED
 #include "fx_baked.inc"
-// The bank for the ability being played, opened once per action. `ffe163` is
-// Stasis Sword; a file that is missing leaves the procedural primitive in place,
-// which is what every other ability still uses.
-static u16 fxb_for;
+// Which ability has a baked bank, opened once per action. A file that is missing
+// leaves the procedural primitive in place, which is what every other ability
+// still uses -- so this table is the whole of what "ported" means.
+static const u16 fxb_abil[] = { 0x09b, 0x0a5 };          /* Stasis Sword, Night Sword */
+static const char *const fxb_name[] = { "ffe163", "ffe173" };
+static u16 fxb_for = 0xffff;
+
 static void fx_baked_for(u16 abil)
 {
+    u8 i;
     if (abil == fxb_for) return;
     fxb_for = abil;
-    fx_baked_open(abil == 0x09b ? "ffe163" : "");
+    fx_baked_open("");
+    for (i = 0; i < (u8)(sizeof fxb_abil / sizeof fxb_abil[0]); i++)
+        if (fxb_abil[i] == abil) { fx_baked_open(fxb_name[i]); return; }
 }
 #endif
 

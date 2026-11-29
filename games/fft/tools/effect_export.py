@@ -43,40 +43,46 @@ def dilate(m):
     return o
 
 
-def planes(level, drawn, rim, x0, y0, w, h):
-    """light, dark, mask and RIM rows for one box.
+def rows_of(level, drawn, rim, x0, y0, w, h):
+    """One frame as PER-ROW SPANS: (x0 byte, n bytes, light, mask, rim) a row.
 
-    A set mask bit is TRANSPARENT, which is the frame record's own convention
-    (`fft-assets` SKILL). The rim is kept as its own plane rather than baked
-    black, because the outline has to take the opposite of whatever is under it:
-    black over pale scenery, white over dark. Baked black it disappears on a
-    dimmed map, which is exactly what the first build did.
+    A rectangle pays for every byte of its bounding box, and an effect's box is
+    mostly empty: Night Sword's blade is 73 rows tall and a handful of pixels
+    wide over most of them. Trimming each row to its own run took the frame from
+    368,888 cycles -- over the budget -- to what the measurement below says.
+
+    THERE IS NO DARK PLANE. The effect only ever uses two of the four levels,
+    white for the core and light grey for the halo, and both have their dark bit
+    clear. The blit clears the destination's dark bit wherever it draws.
     """
+    out = bytearray()
     stride = (w + 7) // 8
-    out = [bytearray(stride * h) for _ in range(2)]
-    rimp = bytearray(stride * h)
-    # The mask starts ALL TRANSPARENT and is cleared where a pixel is drawn, so
-    # the bits past `w` in the last byte stay transparent. Built the other way
-    # round they read as opaque white and the effect came with a white bar down
-    # its right-hand side.
-    out.append(bytearray(b'\xff' * (stride * h)))
     for y in range(h):
+        light = bytearray(stride)
+        mask = bytearray(b'\xff' * stride)
+        rimp = bytearray(stride)
         for x in range(w):
             bit = 0x80 >> (x & 7)
-            o = y * stride + (x >> 3)
+            o = x >> 3
             if rim[y0 + y, x0 + x]:
                 rimp[o] |= bit
-                continue                   # le contour : dessine a l'execution
+                continue
             if not drawn[y0 + y, x0 + x]:
                 continue
-            out[2][o] &= (0xff ^ bit)
+            mask[o] &= (0xff ^ bit)
             lv = int(level[y0 + y, x0 + x])
+            assert not (lv & 2), 'un pixel sombre : le plan dark ne peut pas partir'
             if lv & 1:
-                out[0][o] |= bit
-            if lv & 2:
-                out[1][o] |= bit
-    out.append(rimp)
-    return out
+                light[o] |= bit
+        first, last = 0, stride
+        while first < stride and mask[first] == 0xff and rimp[first] == 0:
+            first += 1
+        while last > first and mask[last - 1] == 0xff and rimp[last - 1] == 0:
+            last -= 1
+        n = last - first
+        out += bytes((first, n))
+        out += bytes(light[first:last]) + bytes(mask[first:last]) + bytes(rimp[first:last])
+    return bytes(out)
 
 
 def main():
@@ -130,11 +136,10 @@ def main():
         x0 &= ~7                               # aligne l'octet : le blit part sur un octet
         w, h = x1 - x0, y1 - y0
         widest, tallest = max(widest, w), max(tallest, h)
-        p = planes(level, drawn, rim, x0, y0, w, h)
         boxes.append((x0 - feet[0], y0 - feet[1], w, h))
-        blobs.append(bytes(p[0]) + bytes(p[1]) + bytes(p[2]) + bytes(p[3]))
+        blobs.append(rows_of(level, drawn, rim, x0, y0, w, h))
 
-    head = struct.pack('>4sHH', b'FFX2', len(shown), 0)
+    head = struct.pack('>4sHH', b'FFX4', len(shown), 0)
     table, body = bytearray(), bytearray()
     for (dx, dy, w, h), blob in zip(boxes, blobs):
         table += struct.pack('>hhBBH', dx, dy, w, h, len(body))

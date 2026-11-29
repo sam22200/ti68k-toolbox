@@ -252,13 +252,21 @@ Rules for the composition, all of them paid for:
 
 ---
 
-## 9. It runs: Stasis Sword on the 68000
+## 9. It runs: both sword arts on the 68000
 
 `tools/effect_export.py` bakes the decoder's picture and `fx_baked.inc` plays it.
 
-    E163, les 24 images de sa fenetre, boite au plus 43x62
-      brut 21,908 octets    ZX0 5,892 (27 %)
-      table 192            pixels 21,708
+    E163 Stasis Sword  24 images  boite 43x62   brut 14,225  ZX0 5,231
+    E173 Night Sword   32 images  boite 44x73   brut 21,615  ZX0 5,330
+
+**No dark plane, and the rows are spans.** The effect uses two of the four
+levels only -- white core, light grey halo -- and both have their dark bit
+clear, so a quarter of the bank was zeros; the blit clears the destination's
+dark bit wherever it draws. And a bounding box is mostly empty: Night Sword's
+blade is 73 rows tall and a handful of pixels wide over most of them, so each
+row carries its own first byte and length. Together, 43,000 bytes down to
+21,615 for Night Sword, and its frame from **368,888 -- over the budget -- to
+342,886**.
 
 **Baked, and read in place.** The picture is the thresholded sum of the effect's
 quads -- 68 of them overlapping on the peak frame -- so stamping each quad
@@ -274,8 +282,12 @@ copy. At most 7 px of placement error on an effect 43 px wide.
 Measured on the real board (`--case battle-fx --combat-fx --fx-keep --fx-stasis
 --fx-baked --actors 11`), PC and 68000 agreeing on `24EC`:
 
-    pic 342,716 / 360,000 PASS   58 images servies sur 90, 2 compositions
-    (331,640 avant le contour adaptatif et la victime redessinee)
+    Stasis Sword  pic 342,724 / 360,000 PASS   58 images servies sur 90
+    Night Sword   pic 342,886 / 360,000 PASS
+
+Which ability has a bank is a two-line table in `fx_play.inc`; a file that is
+missing leaves the procedural primitive in place, so that table is the whole of
+what "ported" means.
 
 Against the 27 served frames the procedural spike leaves: a baked effect makes
 `fx_tall()` false, so there is no cut-away and the picture is kept throughout.
