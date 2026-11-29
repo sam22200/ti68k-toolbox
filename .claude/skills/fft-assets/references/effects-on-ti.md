@@ -1199,3 +1199,31 @@ true since the spike went to its full 82 rows. So the cut-away fires for **every
 staged ability** during the ice window, not only for the one that draws a spike:
 Wish (`0x098`) empties the map for twenty frames and draws motes on it. Found
 because a preview backdrop came back as a flat field.
+
+## `fx_tall()` fired for every staged ability (fixed)
+
+The cut-away's gate read `FX_SPIKE_H > FX_TALL`: two compile-time constants,
+true since the spike reached its full 82 rows. So the map emptied for **every**
+staged ability during the ice window, not only for the one that draws a spike --
+Wish drew motes on a blank field for twenty frames. The test is now the
+ability's own phase-3 primitive, `fx_table[kind][3] == FXP_SPIKE`, which needed
+`fx_tall()` moved below the table. `battle-fx` is unchanged (checksum 38D4,
+338,774 against 338,710) because that scenario really does draw a spike.
+
+`check_combat_fx.c` and `fx_scene_preview.c` both set `st.abil` and not
+`st.effect_kind`, and 0 reads as `AB_DAMAGE`, whose phase 3 **is** the spike --
+which is why the preview's backdrops came back as flat fields even after the
+fix. The combat core sets that field; a harness has to set it too.
+
+## Two things the gallery was saying that were not true
+
+**The units stand on the ground, so they scroll with it.** Drawn at a fixed
+place over a scrolling map, Meteor's victim climbed out of the earth as the
+camera rose. The actors now take the same offset as the picture.
+
+**A GIF written at 15 fps says every variant runs at 15 fps.** It does not. The
+four-grey column now advances at `1/ratio` of the others -- at x1.20 it holds
+every sixth frame, at x3.10 it runs three times behind -- so the comparison
+shows what the choice costs instead of hiding it. Looking at a fixed-rate GIF
+and concluding that four greys are as fast as two is exactly the trap this
+removes.
