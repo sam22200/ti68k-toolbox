@@ -97,7 +97,10 @@ include ../../runtime/rt.mk
    with the same virtual256Hz clock as the PC, including16-bit wrap.
    `tools/bin/ti-cycles` runs the binary on the PC with datasheet
    cycles per update and render, `--keys`/`--frames` as the PC, data files with `--file`, saves
-   written with `--save-dir`. `make xcheck XCHECK="0 1 2" FRAMES=100 KEYS=k.txt` compares its
+   written with `--save-dir`. Adding `-DRT_CYCLES_FILM` to that build shoots the screen
+   **every frame** instead of once at the end, so `--png 'shot-%03d.png'` writes a film of
+   what the 68000 itself drew -- the only way to watch a TI frame without the emulator.
+   `make xcheck XCHECK="0 1 2" FRAMES=100 KEYS=k.txt` compares its
    screen checksum with the PC `--headless` run, scenario by scenario. In the emulator, `make bench` builds `NAMEb.89z`; `NAMEb(S)` runs
    RT_BENCH updates then renders from scenario S and prints cycles per frame (TiEmu counts:
    optimistic for ExtGraph code, performance §1). `make bench BENCH=8` sets the count; the renders
