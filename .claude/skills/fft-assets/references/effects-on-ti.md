@@ -1261,3 +1261,29 @@ so **truncated** it: at x3.10 the four-grey column stopped two thirds of the way
 through and never showed the impact. An effect that costs more holds each frame
 longer and the whole thing takes longer -- 24 source frames of Stasis play as 29
 at 12.5 fps -- which is what the calculator does and what the gallery now shows.
+
+## The disc, applied: Flare and Meteor back to 15 fps
+
+The blob is replaced by the ellipse `draw_disc` actually fills, and what is left
+of the effect is drawn as before. Costs, measured end to end:
+
+    effet    en quads   en disque   fps
+    Flare     713,232      73,520   9.3 -> 15.0
+    Meteor    699,560      98,640   9.5 -> 15.0
+
+The disc figure is the measured span fill at the blob's own size (56,670 at
+80x78, interpolated to 77,470 for Meteor's 110x98 from the three points) plus a
+one-plane put-back of its rows.
+
+What it costs on the picture: the ball loses its lumpy edge and becomes a clean
+oval. For Flare that is close to what it already was; for Meteor the rock is
+rounder than the original's. **It buys both of them full speed**, which is the
+whole of the remaining gap.
+
+## The pan is clamped to the climb
+
+Above a map there is sky, so the kept picture can be slid down into it. **Below
+it there is ground**, and sliding the picture up left a white band where the
+street should be -- which is what the last frames of Meteor were showing. The
+camera dipping under its start is clamped away; the climb and its return are
+kept whole.
