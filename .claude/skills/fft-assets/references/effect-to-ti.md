@@ -564,11 +564,25 @@ by the codec.** Price a codec by what one frame can decode, never by its ratio.
 
 What is genuinely idle through a wash, measured on Gariland:
 
-    mod_zone     9,510   zero module installs during a wash (measured)
-    comp_block   4,132   monster bodies, cold save reads
+    comp_block   4,132   monster bodies, cold save reads -- FIRST, see below
     navbuf       3,000   pathfinding: no AI and no movement during an action
+    acache tail  6,448   31 of the 42 decoded poses
+    mod_zone     9,510   zero module installs during a wash (measured)
                 ------
-                16,642   in three separate blocks
+                23,090   in four separate blocks
+
+**The pose cache is lent by its tail, and the live poses are moved down first.**
+`ac_live` is cut to 11 so the eviction scan cannot reach the lent entries. But
+thirteen actors hold one decoded pose each, scattered over the forty-two, so
+lending [11..41] blindly throws about nine of them away -- and the frame after
+the wash then decodes them all at once, 19,083 cycles each. That is the visible
+break, and it is avoidable: a pose is 208 bytes, so copying it down to a spare
+low entry costs about 500 cycles against 19,083 to decode it again, and it
+happens on the frame that is already a known stall. `fx_pool_pack_poses()`.
+
+**`comp_block` goes first** and therefore holds the EARLIEST images, because it
+is the one block that can be taken back mid-wash: the combat core may call
+`special()` at the impact and `comp_bind` reinstalls the companion over it.
 
 **`vbuf` (18,520) is NOT borrowable, and this cost a day.** It looks idle -- the
 covers are cached, the camera is still, no unit moves -- but under
@@ -592,6 +606,29 @@ and stops there -- never one in two when one in eight would do. Measured:
 That is 4.4 to 4.8 KB an effect, so fifty of them are 220-240 KB of archive
 against a 1.57 MB planning budget -- and the RAM cost is zero, because the pool
 is the same blocks every time.
+
+### Plugging an effect in, and pulling it out
+
+Fifty effects means fifty data changes, not fifty code changes. Three rules make
+that true, and all three have a failure path that is the ordinary game:
+
+- **The ability -> bank map is an archived index, `ffex`**, written by
+  `tools/effect_index.py`: `'FXIX' | count u16 | abil u16, head u8, 0 u8, name[8]`.
+  Adding an effect is a line plus its bank. Removing one is deleting the line.
+  An ability absent from it simply has no bank, `fx_washes()` is false, and the
+  action plays its ordinary timeline. 12 bytes an effect; fifty of them are 606.
+- **A chapter that ships no `ffex` at all** behaves exactly the same way: the
+  whole layer stands down. So a build with no effects ripped is not a special
+  case, it is the default.
+- **CATALOG switches them off at run time**: `SCENERY_NO_FX` in `st.scenery`,
+  beside the status pictograms' bit, tested in `fxb_headroom()` and
+  `fx_baked_has()` -- the two doors every other part of the layer goes through.
+  The camera stops reserving headroom, no bank opens, nothing is borrowed.
+
+Keep the index lookup behind those two functions and nothing else needs to know
+whether an effect exists. The compiled table they replaced (`fxb_abil`,
+`fxb_name`, `fxb_head`) was fine for two and would have been a rebuilt core for
+each of the other forty-eight.
 
 ### The multi-part bank: FFZ5
 
