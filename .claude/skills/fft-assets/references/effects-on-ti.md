@@ -961,3 +961,52 @@ is `shift = -dy`. The integrated figure saturates at -127 because the console
 screen becomes sky at f1120 and there is nothing left to track -- which is also
 the confirmation that the pan really does empty the map off the frame, exactly
 as the port's does.
+
+## Solid or dithered: the rule the tool applies by itself
+
+In two levels a big shape reads as a **hole** -- Meteor's rock came out as one
+white mass with no inside. A checkerboard fixes it, and the reason it can be
+applied without arbitration is that it is **free**: measured with `ti-cycles`, a
+32x32 checkerboard written by hand is **3,150** cycles against **3,202** for the
+solid `FastFillRect_R`. (ExtGraph's fill writes the same long on every row, so
+it gives vertical stripes for nothing but not a checker; the hand loop beats the
+library call at this size anyway.)
+
+So the decision is about how much of the PICTURE one shape replaces with a
+single value. `ti_fill_rule(ims)` measures the **largest connected lit region at
+the frame where it is biggest**, as a fraction of the screen, and the standard
+deviation of the source's luminance inside it:
+
+    effet     % ecran  ecart-type  remplissage  4 gris utiles
+    Haste        5.5%        54.6  aplat        oui
+    Stasis       5.8%        79.3  aplat        oui
+    Night        7.4%        72.6  aplat        oui
+    Cure 4       7.7%        22.1  aplat        non
+    Flare       30.5%        44.2  damier       oui
+    Meteor      50.5%        81.6  damier       oui
+    Holy        90.2%        21.3  damier       non
+
+**`TI_FILL_SOLID_MAX = 0.15`**: the gap between 8 % and 30 % is where the
+threshold goes, and it is read off the seven rather than chosen. The second
+column is a separate question -- how much modelling the source actually has
+inside that shape -- and `four_greys_worth_it` (std >= 40) says when paying 2x
+for four greys buys something. Holy and Cure 4 are flat inside and gain nothing;
+Meteor and Stasis are not.
+
+It must be MEASURED on the rendered frames, not approximated from the quad
+boxes: a pile of overlapping quads reads two to three times smaller that way
+(Flare 12.8 % from the boxes against 30.5 % from the picture).
+
+### Meteor: 1:1, and only the climb
+
+Two decisions taken on the picture:
+
+* **no pull-out.** The file asks for x0.40, and one screen of map is all that is
+  kept, so a half view is a shrunken island in a field of sky. At 160x100 it
+  reads as a glitch, not as a camera stepping back.
+* **only the upward half of the pan.** The camera dipping back below its start
+  shows nothing the frame did not already hold, and the ground sliding for no
+  reason is worse than no pan at all.
+
+What is left is the climb, the sky, the dithered rock, and the map coming back
+up under the impact.
