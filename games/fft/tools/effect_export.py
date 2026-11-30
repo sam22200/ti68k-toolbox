@@ -100,7 +100,13 @@ def main():
     ap.add_argument('--ram', type=int, default=0, metavar='OCTETS',
                     help='un seul bloc : raccourci pour --pool OCTETS')
     ap.add_argument('--halo', type=int, default=12)
-    ap.add_argument('--fit', type=int, default=80, metavar='PX',
+    ap.add_argument('--cap', type=int, default=82, metavar='PX',
+                    help="rows the CAMERA can actually use above the feet. The screen\n"
+                         " has a hundred and `cam_target` frames on head + FXB_CAM_PAD,\n"
+                         " so beyond this the victim would be off the bottom. An effect\n"
+                         " taller than this keeps its size and runs off the TOP of the\n"
+                         " screen -- which a column survives and a shrink does not.")
+    ap.add_argument('--fit', type=int, default=140, metavar='PX',
                     help="rows the effect may stand above the victim's feet. The"
                          " screen has a hundred and the camera keeps FXB_CAM_PAD"
                          " of sky, so this is what decides how low the victim"
@@ -329,8 +335,15 @@ def main():
     # What the camera has to keep free above the victim's feet: fx_bank.h's
     # `fxb_head`. Printed because the camera must know it before the bank is
     # opened, so the number lives in a table and a table drifts unless it is said.
-    print('  hauteur au-dessus des pieds : %d px'
-          % max((-dy for _dx, dy, _w, h in boxes if h), default=0))
+    real_head = max((-dy for _dx, dy, _w, h in boxes if h), default=0)
+    # THE CAMERA'S share is capped. `cam_target` frames on `head +
+    # FXB_CAM_PAD`, so a head past `--cap` would put the victim off the bottom
+    # of the screen. An effect taller than that keeps its SIZE and runs off the
+    # top instead -- a column survives that, and a shrink to fit destroys the
+    # one thing that reads: Split Punch's sword became a blob at 0.237.
+    print('  hauteur au-dessus des pieds : %d px%s'
+          % (real_head, '' if real_head <= a.cap
+             else '   -> camera %d, le haut sort de l\'ecran' % a.cap))
     if not (pool and len(parts) > 1):
         with tempfile.TemporaryDirectory() as t:
             src = Path(t) / 'e.bin'; src.write_bytes(data)
