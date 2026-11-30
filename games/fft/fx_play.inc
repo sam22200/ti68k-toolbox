@@ -543,6 +543,17 @@ static u16 fxb_frames;
 static u16 fxb_ticks;                   /* ticks in the whole wash */
 static u8 fxb_prim;                     /* a NATIVE primitive instead of a bank */
 static u8 fxb_head;                     /* its reach above the feet, from the index */
+// WHETHER THE ABILITY HAS AN ENTRY AT ALL, which outlives the bank.
+//
+// `fx_bank_return()` drops `fxb_bank` the moment the wash's last image has
+// played, and `fx_washing()` stays true until the action's clock leaves the
+// window -- so for every tick in between, both `fx_tall()` and `fx_play()` saw
+// an ability with no bank and fell back to the PROCEDURAL effect. Lightning
+// Stab is 26 ticks of a longer action, so it ended its wash and then stood
+// there as the old 82-row spike on an empty grey field for the rest of the
+// blow. This byte is set from the index and cleared only when the ability
+// changes, so the fallback cannot come back mid-action.
+static u8 fxb_entry;
 static void fx_bank_borrow(void);
 static void fx_bank_return(void);
 static void fx_baked_for(u16 abil);
@@ -797,9 +808,10 @@ static void fx_baked_for(u16 abil)
     fx_bank_return();                   /* another ability: give the pool back first */
     fxb_for = abil;
     fx_baked_open("");
-    fxb_prim = 0; fxb_head = 0;
+    fxb_prim = 0; fxb_head = 0; fxb_entry = 0;
     e = fx_index_find(abil);
     if (!e) return;
+    fxb_entry = 1;
     fxb_head = e[FXI_HEAD_B];
     // A NATIVE entry names a primitive instead of a bank: no archive, no pool,
     // no unpack. `effect_index.py` writes the primitive in the byte that used to
@@ -847,7 +859,7 @@ static u8 fx_tall(void)
     // A baked effect needs no cut-away: its box is 43x62 where the procedural
     // spike is 82 rows of the whole picture, so the map stays.
     fx_baked_for(st.abil);
-    if (fxb_bank || fxb_prim) return 0;
+    if (fxb_entry) return 0;            /* a baked effect needs none, bank returned or not */
 #endif
     return (u8)(kind < FX_KINDS && fx_table[kind][3] == FXP_SPIKE
                 && FX_SPIKE_H > FX_TALL);
@@ -921,6 +933,10 @@ static void fx_play(const Feet *f, const u8 *vis)
         if (fx_wash_t) fx_native(fxb_prim, bx, by, (u8)fx_wash_t, (u8)fxb_ticks, fxb_head);
         return;
     }
+    // An ability the index names draws ITS effect and nothing else, for the
+    // whole action -- including the ticks after `fx_bank_return()` has given
+    // the pool back, where the procedural primitive used to reappear.
+    if (fxb_entry && !fxb_bank) return;
     if (fxb_bank) {
         // `by` IS the victim's feet row: draw_unit_covered takes the same y and
         // subtracts UNIT_FOOT before blitting its 26 rows. The procedural
