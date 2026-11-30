@@ -826,6 +826,11 @@ Measured by building `fftbat` with and without the three flags
 limit on a program variable, which `-pack` does not lift because it checks the
 UNPACKED size.
 
+**It is on now.** `fftbat` builds with the three flags, 65,237 of 65,514, and
+CATALOG's "Effects: plain" row turns the layer off at run time -- `fx_baked_for`
+reads `SCENERY_NO_FX` before it looks anything up, so the battle plays exactly
+what a build with no `ffex` plays. `catalog-fx-test` holds that.
+
 **Found, and it was not in the effect layer.** `knockback` is 349 instructions
 of resident for what a 4 % critical asks for, it already reached the damage
 maths through `ModCtx`, and those maths moved into the companion image in this

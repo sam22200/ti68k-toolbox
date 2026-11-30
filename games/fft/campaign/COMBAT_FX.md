@@ -1399,3 +1399,22 @@ cannot move; after them `draw_monster_ko` (600), `draw_hud` (596),
 The thing to watch is therefore not how many effects are baked -- a bank is data
 and an index line -- it is the reader, which is paid once and does not grow with
 the catalogue.
+
+
+## The layer is ON in the shipped chapter (2026-11-30)
+
+`fftbat` builds with `-DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED`. The battle
+program is **65,237 of the 65,514 AMS allows** -- 277 to spare, which the
+knockback's move to the companion paid for. Packed: `fftbat.89z` 1,095 plus
+`ffbcore.89y` 46,318. The core group goes 724.5 KB to 731.0 KB.
+
+**CATALOG turns it off at run time.** A new row, "Effects: decoded" /
+"Effects: plain", toggles `SCENERY_NO_FX`, and `fx_baked_for` reads that bit
+before it looks anything up: no bank is opened, `fxb_entry` stays clear, and
+`fx_washes()` then sees only `FX_STAGES` -- which is exactly what a build
+shipping no `ffex` does. The sword arts play their ordinary staged action off
+the hold table.
+
+`catalog-fx-test` holds it, in `make test`: with the bit set there is no entry,
+no bank and no native primitive, the wash length comes back to the hold table's
+33 ticks for Stasis Sword, and nothing is left borrowed from the pool.
