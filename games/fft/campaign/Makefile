@@ -501,7 +501,11 @@ data/ffe172.bin data/ffe172.89y &: ../tools/effect_export.py ../tools/effect_ani
 # as much -- the picture is already SHORTER than the sword arts (40 px above the
 # feet against Stasis Sword's 82) and what it costs is width, not height.
 data/ffe017.bin data/ffe017.89y &: ../tools/effect_export.py ../tools/effect_anim.py
-	$(PY) ../tools/effect_export.py 17 --keep 0,1 --scale 0.55 --pool $(FX_POOL) --out data/ffe017.bin
+# ...and --speed, because 76 ticks is 2.53 s and the sword arts run 26 to 44.
+# The engine shows image `(wash_t - 1) * frames / ticks`, so a shorter tick count
+# plays the SAME thirty-eight images in less time: 1.40 s, and not one byte
+# different. It is the one lever here that costs nothing at all.
+	$(PY) ../tools/effect_export.py 17 --keep 0,1 --scale 0.55 --speed 1.8 --pool $(FX_POOL) --out data/ffe017.bin
 
 # The ability -> effect index the engine reads. An `@N` entry is NATIVE: Holy
 # Explosion (0x09f) is a MIPS routine, not a cast of quads, and it is drawn by

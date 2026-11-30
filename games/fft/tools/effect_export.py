@@ -118,6 +118,15 @@ def main():
                          " sits. An effect taller than this is SCALED DOWN, never"
                          " cropped.")
     ap.add_argument('--factor', type=float, default=0.90)
+    ap.add_argument('--speed', type=float, default=1.0, metavar='F',
+                    help="joue le lavage F fois plus vite. L'image affichee est\n"
+                         " `(wash_t - 1) * frames / ticks` (fx_play.inc), donc\n"
+                         " RACCOURCIR LES TICKS accelere l'effet sans toucher a\n"
+                         " une seule image: la meme animation, moins longtemps.\n"
+                         " C'est l'autre levier que --ram, et ils ne coutent pas\n"
+                         " la meme chose -- --ram paie en images par seconde,\n"
+                         " --speed ne paie qu'en duree. Plancher: un tick par\n"
+                         " image, sous lequel des images ne seraient jamais vues.")
     ap.add_argument('--map-centre', dest='centre', default=None)
     ap.add_argument('--out', type=Path, default=None)
     a = ap.parse_args()
@@ -229,6 +238,14 @@ def main():
     shown = build_out['shown']; boxes = build_out['boxes']; blobs = build_out['blobs']
     widest, tallest = build_out['widest'], build_out['tallest']
     source_n = len(shown)          # the pace is kept whatever is dropped below
+    # THE PACE, in ticks. The engine shows image `(wash_t - 1) * frames / ticks`
+    # (fx_play.inc), so this one number is the whole duration: halve it and the
+    # same animation plays twice as fast, with every image still shown. Floor at
+    # one tick an image, below which images would be skipped outright.
+    ticks = max(len(shown), int(round(2 * source_n / a.speed)))
+    if a.speed != 1.0:
+        print('  vitesse x%.2f : %d ticks au lieu de %d (%.2f s au lieu de %.2f)'
+              % (a.speed, ticks, 2 * source_n, ticks / 30.0, 2 * source_n / 30.0))
     if build_out['drop']:
         print('  ancre au sol : %d images, bas median %d px -> recale de %d'
               % (len(boxes), build_out['drop'], -build_out['drop']))
@@ -305,7 +322,7 @@ def main():
                                  'cet effet veut un primitif, pas une banque' % len(bd))
             tb += struct.pack('>hhBBH', dx, dy, w, h, len(bd))
             bd += blobs[i]
-        return struct.pack('>4sHH', b'FFX4', len(sel), 2 * source_n) + bytes(tb) + bytes(bd)
+        return struct.pack('>4sHH', b'FFX4', len(sel), ticks) + bytes(tb) + bytes(bd)
 
     if pool and len(parts) > 1:
         # FFZ5: one ZX0 stream per pool block, each unpacking to a self-contained
@@ -325,7 +342,7 @@ def main():
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
                 z = dst.read_bytes()
             meta.append((sel[0], len(img), len(z))); streams.append(z)
-        data = struct.pack('>4sBBHH', b'FFZ5', len(parts), 0, len(boxes), 2 * source_n)
+        data = struct.pack('>4sBBHH', b'FFZ5', len(parts), 0, len(boxes), ticks)
         for first, raw, pk in meta:
             data += struct.pack('>HHH', first, raw, pk)
         data += b''.join(streams)
@@ -336,7 +353,7 @@ def main():
 
     print('E%03d  %d images sur %d (%.0f%%), %d ticks au total  boite max %dx%d'
           % (a.id, len(boxes), source_n, 100.0 * len(boxes) / source_n,
-             2 * source_n, widest, tallest))
+             ticks, widest, tallest))
     # What the camera has to keep free above the victim's feet: fx_bank.h's
     # `fxb_head`. Printed because the camera must know it before the bank is
     # opened, so the number lives in a table and a table drifts unless it is said.
