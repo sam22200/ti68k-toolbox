@@ -71,7 +71,7 @@ def export(effect_id, out, extra):
     return out, out.stat().st_size, int(m.group(1)), int(m.group(2)), int(h.group(1)) if h else 0
 
 
-def battle_frames(skill_set, index, out, frames=240):
+def battle_frames(skill_set, index, out, frames=240, aim=None):
     """The ORIGINAL playing it in a real Gariland battle, whole screen.
 
     This is the left panel whenever the ability can be staged, and it is what
@@ -88,7 +88,7 @@ def battle_frames(skill_set, index, out, frames=240):
     have = sorted(out.glob('p*.png'))
     if not have:
         sh([PY, HERE / 'effect_film_ps1.py', skill_set, index, out,
-            '--frames', str(frames)])
+            '--frames', str(frames)] + (['--aim', aim] if aim else []))
         have = sorted(out.glob('p*.png'))
     if not have:
         sys.exit('%s/%d: the staged battle filmed nothing' % (skill_set, index))
@@ -321,6 +321,10 @@ def main():
     ap.add_argument('--out', type=Path, default=ROOT / 'x/fx-review')
     ap.add_argument('--frames', type=int, default=150)
     ap.add_argument('--height', type=int, default=242)
+    ap.add_argument('--variants', action='store_true',
+                    help='also film the gain and contrast variants (4 panels)')
+    ap.add_argument('--aim', default=None,
+                    help='how the PS1 cursor picks its target; see effect_film_ps1.py')
     ap.add_argument('--speed', default=None, help="joue le lavage N fois plus vite")
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
@@ -344,18 +348,24 @@ def main():
     share = a.gain_share
     gain_pool = ','.join(str(max(600, int(int(b) * share))) for b in POOL.split(','))
 
-    variants = [
-        ('normale', common + ['--pool', POOL]),
-        ('gain', common + ['--pool', gain_pool]),
-        ('contraste', common + ['--halo', str(a.halo), '--factor', str(a.factor),
-                                '--pool', POOL]),
-    ]
+    # TWO PANELS. Four of them made the sheet 1360 px wide and 780 KB, and the
+    # three TI variants of a well-chosen trim differ by a few hundred bytes and
+    # almost nothing to look at -- the one question worth a person's attention
+    # is whether what would SHIP reads beside the original. `--variants` brings
+    # the other two back when there is a real choice to put.
+    variants = [('normale', common + ['--pool', POOL])]
+    if a.variants:
+        variants += [
+            ('gain', common + ['--pool', gain_pool]),
+            ('contraste', common + ['--halo', str(a.halo), '--factor', str(a.factor),
+                                    '--pool', POOL]),
+        ]
 
     with tempfile.TemporaryDirectory(prefix='fft-review-') as tmp:
         work = Path(tmp)
         if a.skill_set is not None and a.index is not None:
             cache = a.ps1_cache or (a.out / ('ps1-e%03d' % a.id))
-            panels = [(battle_frames(a.skill_set, a.index, cache),
+            panels = [(battle_frames(a.skill_set, a.index, cache, aim=a.aim),
                        'ORIGINAL  PS1, vraie bataille')]
         else:
             panels = [(original_frames(a.id, work / 'orig', a.centre),

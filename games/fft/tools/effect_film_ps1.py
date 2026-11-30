@@ -43,6 +43,12 @@ def main():
                     help='frames to save once the cast is ordered')
     ap.add_argument('--skip', type=int, default=0,
                     help='frames to run before saving starts (the wind-up)')
+    ap.add_argument('--aim', default='LEFT:40',
+                    help="how the cursor leaves the caster to pick a target. The\n"
+                         " default walks one tile left, and at Gariland that puts\n"
+                         " the victim BEHIND A BUILDING -- the roofs there mask\n"
+                         " half an effect and a masked effect cannot be judged.\n"
+                         " 'RIGHT:40' or 'UP:40 RIGHT:40' find open ground.")
     a = ap.parse_args()
     skill_set = int(a.skill_set, 0)
     os.makedirs(a.out, exist_ok=True)
@@ -64,7 +70,7 @@ def main():
             psx.run()
 
     play('DOWN:30 CIRCLE:40 DOWN:20 CIRCLE:80 ' + 'DOWN:20 ' * a.index
-         + 'CIRCLE:80 CIRCLE:80 LEFT:40 CIRCLE:60')
+         + 'CIRCLE:80 CIRCLE:80 ' + a.aim + ' CIRCLE:60')
     play('CIRCLE:60 CIRCLE:60')                  # the OK? prompt, then execute
 
     for _ in range(a.skip):
