@@ -287,7 +287,26 @@ def compose(panels, title, out, height, panel_w=336):
     # dozen, so nothing is lost and the file falls by about five to one.
     step = max(1, -(-len(out_frames) // MAX_GIF_FRAMES))   # ceil: // gives 1 below 2x
     out_frames = out_frames[::step]
-    out_frames = [f.quantize(colors=64, method=Image.MEDIANCUT) for f in out_frames]
+    # THE FOUR GREYS ARE NOT NEGOTIABLE. Quantising the whole strip adaptively
+    # lets the PS1 panel's colours win the palette and the calculator's greys get
+    # mapped to the nearest of them -- the TI panel came out GREEN, which is the
+    # one thing on this sheet that has to be exactly what the hardware shows. So
+    # the palette is built with the four greys nailed to its first entries and
+    # the rest fitted to the original's panel.
+    # Read the greys off the picture rather than naming them: the renderer's
+    # four are 216/152/88/24, not the 255/176/96/0 a reader would guess, and
+    # guessing them put the green back.
+    import numpy as np
+    sample = out_frames[len(out_frames) // 2]
+    ti = np.array(sample)[:, (panel_w + gap + pad):]
+    keep = [tuple(int(v) for v in c) for c in np.unique(ti.reshape(-1, 3), axis=0)]
+    keep = keep[:32]
+    ramp = [v for c in keep for v in c]
+    adaptive = sample.quantize(colors=256 - len(keep),
+                               method=Image.MEDIANCUT).getpalette()[:3 * (256 - len(keep))]
+    pal = Image.new('P', (1, 1))
+    pal.putpalette(ramp + adaptive)
+    out_frames = [f.quantize(palette=pal, dither=Image.NONE) for f in out_frames]
     out_frames[0].save(out, save_all=True, append_images=out_frames[1:],
                        duration=int(66 * step), loop=0, optimize=True, disposal=1)
     return out
