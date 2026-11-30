@@ -434,10 +434,10 @@ data/ffe173.bin data/ffe173.89y &: ../tools/effect_export.py ../tools/effect_ani
 data/ffe164.bin data/ffe164.89y &: ../tools/effect_export.py ../tools/effect_anim.py
 # Split Punch is its SWORD, and the sword was the one thing that did not read:
 # at 0.414 it was a fifteen-pixel sliver beside Lightning Stab's thirty-three.
-# Its shard chains (1, 11) were what forced that scale -- they reach 185 px and
-# `--fit` paid for them out of the sword. Dropped, the sword and its impact fit
-# at full TI_SCALE: 32x175, 333,826.
-	$(PY) ../tools/effect_export.py 164 --keep 0,8 --fit 400 --pool $(FX_POOL) --out data/ffe164.bin
+# Emitter 11's shard chain was what cost it that scale. Dropped, the sword (0),
+# its three rising glyphs (1) and its impact (8) fit at full TI_SCALE: 32x175,
+# 32 of 32 images, 333,826 -- the glyphs are free, same peak frame either way.
+	$(PY) ../tools/effect_export.py 164 --keep 0,1,8 --fit 400 --pool $(FX_POOL) --out data/ffe164.bin
 
 data/ffe165.bin data/ffe165.89y &: ../tools/effect_export.py ../tools/effect_anim.py
 	$(PY) ../tools/effect_export.py 165 --keep 0,3,5 --pool $(FX_POOL) --out data/ffe165.bin
