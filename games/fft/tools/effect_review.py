@@ -209,8 +209,10 @@ def main():
     ap.add_argument('--map-centre', dest='centre', default=None)
     ap.add_argument('--global', dest='global_', action='store_true',
                     help='the original plays it once over the area, not per victim')
-    ap.add_argument('--gain-ram', type=int, default=4200,
-                    help='the byte budget the "gain" variant is decimated to')
+    ap.add_argument('--gain-ram', type=int, default=0,
+                    help='the byte budget the "gain" variant is decimated to; '
+                         '0 takes 55%% of the untrimmed size, which keeps a '
+                         'usable frame rate whatever the effect\'s own length')
     ap.add_argument('--halo', type=int, default=24, help='the contrast variant threshold')
     ap.add_argument('--factor', type=float, default=0.70, help='...and its core')
     ap.add_argument('--out', type=Path, default=ROOT / 'x/fx-review')
@@ -227,9 +229,21 @@ def main():
         if value:
             common += [flag, value]
 
+    # A FIXED byte budget is the wrong knob. Fire 2 has 38 images and 4,200
+    # bytes leaves eleven of them, which still plays; Flare has 18 and the same
+    # budget leaves FOUR, which is a slide show. The saving has to be a
+    # proportion of what the effect actually weighs, so the raw size is
+    # measured first -- one cheap export, no film -- and the budget taken from
+    # it.
+    gain = a.gain_ram
+    if not gain:
+        with tempfile.TemporaryDirectory(prefix='fft-raw-') as probe:
+            _, raw, _, _, _ = export(a.id, Path(probe) / 'raw.bin', common)
+        gain = max(1200, int(raw * 0.55))
+
     variants = [
         ('normale', common + ['--pool', POOL]),
-        ('gain', common + ['--ram', str(a.gain_ram)]),
+        ('gain', common + ['--ram', str(gain)]),
         ('contraste', common + ['--halo', str(a.halo), '--factor', str(a.factor),
                                 '--pool', POOL]),
     ]
