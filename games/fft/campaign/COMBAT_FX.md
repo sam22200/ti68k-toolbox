@@ -1371,10 +1371,30 @@ three flags:
     + FFT_FX_BAKED                         66,174   +2,769
                                            +7,181 for the whole layer
 
-**AMS refuses a program above 65,514, so that is 660 over**, and the shipped
-chapter defines none of the three flags today. The layer is built, measured and
-checked on the carriers; switching it on in `fftbat` needs 660 bytes of cold
-code moved into a module image first.
+**AMS refuses a program above 65,514, so that was 660 over** -- `ld-tigcc`'s own
+limit on a program variable, which `-pack` does not lift because it checks the
+unpacked size.
+
+**Found, and not in the effect layer.** `knockback` is 349 instructions of
+resident for what a 4 % critical asks for, it already reached the damage maths
+through `ModCtx`, and those maths moved into the companion image in this same
+work. Moved with them -- `knockback.inc`, companion op 246 -- the battle
+program goes **66,174 -> 65,251**: 923 bytes, 263 to spare.
+
+The companion image grows 12,798 and `FFT_CORE_COMPANION_MAX` goes 12,288 ->
+13,312. That is heap, where the resident is a hard AMS limit, and it is the
+whole point of the trade.
+
+**How to find the next one.** A per-function size list comes straight out of
+the compiler:
+
+    tigcc -Os -S -ffunction-sections ... native_battle.c -o x.s
+
+and counting the instruction lines between `.section .text.<name>` markers ranks
+every function. `game_render` (2,177) and `update` (1,913) are the two giants and
+cannot move; after them `draw_monster_ko` (600), `draw_hud` (596),
+`game_scenario` (553), `spread_go` (475), `unit_card_battle` (409),
+`knockback` (349).
 
 The thing to watch is therefore not how many effects are baked -- a bank is data
 and an index line -- it is the reader, which is paid once and does not grow with

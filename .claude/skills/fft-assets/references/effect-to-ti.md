@@ -822,11 +822,27 @@ Measured by building `fftbat` with and without the three flags
                                            ------
                                            +7,181 for the whole layer
 
-**AMS refuses a program above 65,514, so that is 660 over.** The shipped chapter
-does not define any of the three flags today -- the layer is built, measured and
-checked on the carriers, and switching it on needs 660 bytes of cold code moved
-into a module image first. That is the project's standing answer to this error
-and not a reason to shrink the feature.
+**AMS refuses a program above 65,514, so that was 660 over** -- `ld-tigcc`'s own
+limit on a program variable, which `-pack` does not lift because it checks the
+UNPACKED size.
+
+**Found, and it was not in the effect layer.** `knockback` is 349 instructions
+of resident for what a 4 % critical asks for, it already reached the damage
+maths through `ModCtx`, and those maths moved into the companion image in this
+same work. Moved with them (`knockback.inc`, companion op 246): **66,174 ->
+65,251**, 923 bytes, 263 to spare.
+
+The lesson is the one the project keeps relearning: when the resident is over,
+look for the biggest COLD function, not for something to shave off the feature.
+A per-function size list comes straight out of the compiler --
+
+    tigcc -Os -S -ffunction-sections ... native_battle.c -o x.s
+
+-- and counting the instruction lines between `.section .text.<name>` markers
+ranks every function in the program. `game_render` and `update` are the two
+giants and cannot move; after them it is `draw_monster_ko` (600),
+`draw_hud` (596), `game_scenario` (553), `spread_go` (475),
+`unit_card_battle` (409), `knockback` (349).
 
 Shipped: `packages/core.json` owns the banks (an effect belongs to the ability,
 not to the chapter the battle is in). The core group is 716.0 KB with the whole
