@@ -1,0 +1,265 @@
+#!/usr/bin/env python3
+"""The decision sheet for one effect: the original, then three TI variants.
+
+NO EFFECT SHIPS WITHOUT A HUMAN VERDICT ON ONE OF THESE. Everything else in the
+recipe is a measurement -- the bytes, the cycles, the staging, the hold -- and
+not one of them says whether the thing READS on a 160x100 screen in four greys.
+That is a judgement, it is a person's, and it is made on one artefact, four
+panels wide, left to right:
+
+    1. ORIGINAL     the disc, decoded by effect_anim.py
+    2. TI normale   what the recipe would ship
+    3. TI gain      fewer images, for the disk budget
+    4. TI contraste a tighter threshold and a whiter core
+
+Panels 2 to 4 are NOT previews of a bank. Each is the engine's own battle frame,
+filmed from `check_capacity_render.py`'s `battle-fx` carrier: Gariland's real
+board, a real victim, the real camera, the dim, the victim's pain and the damage
+number. A bank rendered on a flat background has lied twice already -- once
+about the FRAMING (an effect taller than the camera's reach runs off the top for
+its whole length and a contact sheet never shows it, §11a) and once about the
+CONTRAST (a white core over a white sky is invisible, and only the real scenery
+says so, §11e).
+
+Each panel's caption carries ITS OWN SIZE AND FRAME RATE, because that is the
+trade being judged: the disk saving is bought in frames per second and in
+nothing else. **Aim for under 10 KB.**
+
+    effect_review.py 17 --abil 0x011 --name "Fire 2" --keep 0,1 --scale 0.55
+
+WHEN THE VERDICT IS IN, WRITE IT DOWN. The chosen variant's export command goes
+into `campaign/Makefile` and its row into `campaign/EFFECT_CHOICES.md`, with
+what was rejected and why. Those two together are what lets the same extraction
+be made again from the ISO a year from now; a bank in `data/` whose command was
+never recorded is a dead end.
+
+Pin the sheet with `ti-view --decision`: it lands in the gallery's red
+"À décider" batch, and the marker is cleared once it has had its verdict.
+"""
+import argparse
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+CAMPAIGN = HERE.parent / 'campaign'
+PY = str(ROOT / 'tools/pyenv/bin/python')
+TTBIN = ROOT / 'tools/gcc4ti-bin/bin/ttbin2oth'
+POOL = '4132,3000,6448,9510'           # FX_POOL, campaign/Makefile
+
+
+def sh(cmd, cwd=None):
+    p = subprocess.run([str(c) for c in cmd], cwd=cwd and str(cwd),
+                       capture_output=True, text=True)
+    if p.returncode:
+        sys.exit('%s\n%s%s' % (' '.join(str(c) for c in cmd), p.stdout, p.stderr))
+    return p.stdout
+
+
+def export(effect_id, out, extra):
+    """One variant of the bank; returns (path, bytes, images, ticks, head)."""
+    text = sh([PY, HERE / 'effect_export.py', effect_id, '--out', out] + extra)
+    m = re.search(r'(\d+) images sur \d+ \([\d.]+%\), (\d+) ticks', text)
+    h = re.search(r'au-dessus des pieds : (\d+)', text)
+    if not m:
+        sys.exit('effect_export said nothing usable:\n' + text)
+    return out, out.stat().st_size, int(m.group(1)), int(m.group(2)), int(h.group(1)) if h else 0
+
+
+def original_frames(effect_id, out):
+    """The original's own frames, cropped to the box anything ever moves in."""
+    from PIL import Image
+    import numpy as np
+    sh([PY, HERE / 'effect_anim.py', effect_id, '--render', out])
+    ims = [Image.open(f).convert('RGB') for f in sorted(out.glob('f*.png'))]
+    if not ims:
+        sys.exit('E%03d: effect_anim rendered nothing' % effect_id)
+    base = np.array(ims[0]).astype(int)
+    box = None
+    for im in ims:
+        d = np.abs(np.array(im).astype(int) - base).sum(2) > 12
+        if not d.any():
+            continue
+        ys, xs = np.where(d)
+        b = [int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())]
+        box = b if box is None else [min(box[0], b[0]), min(box[1], b[1]),
+                                     max(box[2], b[2]), max(box[3], b[3])]
+    if box is None:
+        sys.exit('E%03d: nothing moves in the render' % effect_id)
+    return [im.crop((box[0], box[1], box[2] + 1, box[3] + 1)) for im in ims]
+
+
+def build_carrier(abil, work):
+    """The battle-fx carrier, once: it does not depend on which bank is staged."""
+    binary = work / 'render'
+    sh(['cc', '-std=gnu99', '-O1', '-w', '-DCAP_MENU', '-DCAP_FX_ABIL=%d' % abil,
+        '-o', binary, '-DRT_DRAW_ROWS=100', '-DFFT_COMBAT_FX', '-DFFT_FX_KEEP',
+        '-DFFT_FX_BAKED', CAMPAIGN / 'check_capacity_render.c',
+        ROOT / 'runtime/core/rt_core.c', ROOT / 'runtime/platform-sw/rt_sw.c'])
+    return binary
+
+
+def film(binary, work, tag, effect_id, abil, head, bank, global_, frames):
+    """One variant's battle frames.
+
+    The chapter's own `data/` is symlinked in and the two files this variant
+    owns are then REPLACED by real ones: its bank, and an `ffex` naming it. So
+    nothing in the repository is touched and three variants are filmed from one
+    build of the carrier.
+
+    The carrier writes one PNG a frame when its destination carries a `%d`
+    (check_capacity_render.c). It has to be run with subprocess directly:
+    `check.run` stages any `.png` argument into a temporary file and eats the
+    pattern, which is how a film was silently lost once already.
+    """
+    from PIL import Image
+    sys.path.insert(0, str(CAMPAIGN))
+    from check_flow import data_links                    # noqa: E402
+    from check_core_boundaries import descriptor13       # noqa: E402
+
+    data = work / ('data-' + tag)
+    data.mkdir(exist_ok=True)
+    data_links(data)
+    name = 'ffe%03d' % effect_id
+    p = data / (name + '.bin')
+    p.unlink(missing_ok=True)
+    p.write_bytes(bank.read_bytes())
+    sh([PY, HERE / 'effect_index.py', data / 'ffex.bin',
+        '%#05x:%s:%d%s' % (abil, name, head, '*' if global_ else '')])
+    # The capacity board is the 13-actor worst case, as the gate measures it.
+    dense = descriptor13((data / 'ffgd.bin').read_bytes(),
+                         (data / 'ffgi.bin').read_bytes(), 13)
+    (data / 'ffgd.bin').unlink()
+    (data / 'ffgd.bin').write_bytes(dense)
+    sh([TTBIN, '-89', 'dat', 'ffgd.bin', 'ffgd'], data)
+
+    keys = work / 'none.keys'
+    keys.write_text('0\n')
+    shots = data / 'film'
+    shots.mkdir(exist_ok=True)
+    out = sh([binary, 2, frames, keys, shots / 'f%03d.png'], data)
+    peak = re.search(r'peak (\d+)/(\d+)', out)
+    files = sorted(shots.glob('f*.png'))
+    if not files:
+        sys.exit('the carrier filmed nothing for %s:\n%s' % (tag, out))
+    return [Image.open(f).convert('RGB') for f in files], (peak.groups() if peak else None)
+
+
+def active(ims):
+    """The first and last frame that differ from the first: where it happens.
+
+    The films have nothing to do with each other -- the original is the effect
+    alone, the TI side is a whole battle carrier walking the action's timeline
+    and looping -- so playing them at the same index compares a fireball against
+    a wind-up. Each panel's own window is found and the four are mapped onto it.
+    """
+    import numpy as np
+    base = np.array(ims[0]).astype(int)
+    hot = [i for i, im in enumerate(ims)
+           if (np.abs(np.array(im).astype(int) - base).sum(2) > 12).sum() > 8]
+    return (hot[0], hot[-1]) if hot else (0, len(ims) - 1)
+
+
+def compose(panels, title, out, height, panel_w=190):
+    """panels: [(frames, caption)] left to right, time-aligned on their windows."""
+    from PIL import Image, ImageDraw
+    pad, gap, bar = 8, 8, 32
+    spans = [active(f) for f, _ in panels]
+    n = max(b - a for a, b in spans) + 1
+
+    def fit(im):
+        w, h = im.size
+        s = min(panel_w / w, height / h)
+        im = im.resize((max(1, int(w * s)), max(1, int(h * s))), Image.NEAREST)
+        c = Image.new('RGB', (panel_w, height), (20, 20, 24))
+        c.paste(im, ((panel_w - im.size[0]) // 2, (height - im.size[1]) // 2))
+        return c
+
+    W = pad * 2 + panel_w * len(panels) + gap * (len(panels) - 1)
+    H = pad * 2 + height + bar
+    out_frames = []
+    for i in range(n):
+        c = Image.new('RGB', (W, H), (38, 38, 44))
+        d = ImageDraw.Draw(c)
+        for k, (frames, caption) in enumerate(panels):
+            a, b = spans[k]
+            j = min(len(frames) - 1, a + (i * (b - a) // max(1, n - 1)))
+            x = pad + k * (panel_w + gap)
+            c.paste(fit(frames[j]), (x, pad))
+            d.text((x, pad + height + 4), caption, fill=(225, 225, 225))
+        d.text((pad, pad + height + 18), title, fill=(255, 210, 120))
+        out_frames.append(c)
+    out_frames[0].save(out, save_all=True, append_images=out_frames[1:],
+                       duration=66, loop=0)
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('id', type=int, help='effect file number, e.g. 17 for E017')
+    ap.add_argument('--abil', required=True, help='the ability it belongs to, e.g. 0x011')
+    ap.add_argument('--name', default=None)
+    ap.add_argument('--keep', default=None, help='the emitters kept, e.g. 0,1')
+    ap.add_argument('--scale', default=None)
+    ap.add_argument('--fit', default=None)
+    ap.add_argument('--map-centre', dest='centre', default=None)
+    ap.add_argument('--global', dest='global_', action='store_true',
+                    help='the original plays it once over the area, not per victim')
+    ap.add_argument('--gain-ram', type=int, default=4200,
+                    help='the byte budget the "gain" variant is decimated to')
+    ap.add_argument('--halo', type=int, default=24, help='the contrast variant threshold')
+    ap.add_argument('--factor', type=float, default=0.70, help='...and its core')
+    ap.add_argument('--out', type=Path, default=ROOT / 'x/fx-review')
+    ap.add_argument('--frames', type=int, default=150)
+    ap.add_argument('--height', type=int, default=170)
+    a = ap.parse_args()
+    a.out.mkdir(parents=True, exist_ok=True)
+    name = a.name or ('E%03d' % a.id)
+    abil = int(a.abil, 0)
+
+    common = []
+    for flag, value in (('--keep', a.keep), ('--scale', a.scale),
+                        ('--fit', a.fit), ('--map-centre', a.centre)):
+        if value:
+            common += [flag, value]
+
+    variants = [
+        ('normale', common + ['--pool', POOL]),
+        ('gain', common + ['--ram', str(a.gain_ram)]),
+        ('contraste', common + ['--halo', str(a.halo), '--factor', str(a.factor),
+                                '--pool', POOL]),
+    ]
+
+    with tempfile.TemporaryDirectory(prefix='fft-review-') as tmp:
+        work = Path(tmp)
+        panels = [(original_frames(a.id, work / 'orig'), 'ORIGINAL  (disque PS1)')]
+        binary = build_carrier(abil, work)
+        rows, peak = [], None
+        for tag, extra in variants:
+            bank, size, images, ticks, head = export(a.id, work / ('%s.bin' % tag), extra)
+            fps = 30.0 * images / ticks if ticks else 0.0
+            shots, p = film(binary, work, tag, a.id, abil, head, bank, a.global_, a.frames)
+            peak = peak or p
+            panels.append((shots, 'TI %-9s  %4.1f Ko   %4.1f fps   %d img'
+                           % (tag, size / 1024.0, fps, images)))
+            rows.append((tag, size, images, fps, extra))
+        title = '%s   E%03d / %s   |   viser < 10 Ko%s' % (
+            name, a.id, a.abil,
+            '   |   pic %s / %s cycles' % peak if peak else '')
+        gif = compose(panels, title, a.out / ('review-e%03d.gif' % a.id), a.height)
+
+    print(gif)
+    for tag, size, images, fps, extra in rows:
+        print('  %-10s %6d o  %5.1f Ko  %4.1f fps  %2d images   effect_export.py %d %s'
+              % (tag, size, size / 1024.0, fps, images, a.id, ' '.join(extra)))
+    print('  epingle : ti-view --decision %s' % gif)
+    print('  verdict : la commande retenue -> campaign/Makefile + campaign/EFFECT_CHOICES.md')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
