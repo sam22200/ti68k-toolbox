@@ -106,6 +106,31 @@ int main(void)
         else                                   check("hold engaged", W->fx_sel != 0);
     }
 
+    // The victim hurts from the MIDDLE of the wash, not when the action's clock is
+    // released. `fx_pain_on` is the wash tick the pain is on, 0 otherwise.
+    {
+        u16 n;
+        u8 saved = st.hit;
+        // Night Sword and not Wish: `act_kind()` reads the ABILITY's own kind,
+        // and Wish heals -- its victim has nothing to hurt about.
+        st.mode = M_ACT; st.atk = atk; st.tgt = tgt; st.abil = 0x0a5;
+        st.hit = 1; st.effect_kind = AB_DAMAGE;
+        fx_wash_t = 0; fx_pain_on = 0;
+        n = fx_wash_len();
+        for (t = 0; t < 80; t++) {
+            st.act_t = (u8)t;
+            fx_wash_hold();
+            if (t < ACT_HIT - 1)        check("no pain before the blow", !fx_pain_on);
+            else if (fx_wash_t * 2 < n) check("none in the first half", !fx_pain_on);
+            else if (fx_wash_t <= n)    check("pain from the middle on", fx_pain_on != 0);
+        }
+        // ...and an ability that lands nothing leaves the victim alone.
+        st.hit = 0; fx_wash_t = 0; fx_pain_on = 0;
+        for (t = 0; t < 80; t++) { st.act_t = (u8)t; fx_wash_hold();
+            check("a miss hurts nobody", !fx_pain_on); }
+        st.hit = saved; fx_wash_t = 0; fx_pain_on = 0;
+    }
+
     // The action's own end is UNTOUCHED: the hold carries the extra frames instead of
     // stretching the window, so a staged ability runs the same timeline as any other and
     // the damage number -- which measures its rise from ACT_HIT -- is not moved.
@@ -140,6 +165,36 @@ int main(void)
         for (i = 0; i < FX_ABILITIES / 8; i++)
             if (fx_staged[i] & (u8)~fx_known[i]) all_measured = 0;
         check("every staged ability is a measured one", all_measured);
+    }
+
+    // A DIRECT step arcs. Fly and Teleport cross in ONE step of a two-point path
+    // (path_menu.inc), and the presentation used to treat that as a climb: a
+    // seven-pixel hop whatever the distance, a unit sliding in a straight line
+    // through whatever stood between. It lives here rather than in
+    // `check_movement.c` because that harness is the one that drives a battle.
+    {
+        u8 k, peak = 0;
+        s16 y0, y1;
+        st.mode = M_WALK; st.sel = atk; st.path_i = 0; st.walk_t = 0; st.path_n = 2;
+        st.path[0] = (u8)UNIT_CELL(&st.unit[atk]);
+        st.path[1] = (u8)(st.path[0] + 5);            // five tiles off: not a walk
+        check("a direct step is not a climb", step_frames(0) == FLY_FRAMES);
+        y0 = unit_feet(st.rot, atk).y;
+        for (k = 1; k < FLY_FRAMES; k++) {
+            s16 y;
+            st.walk_t = k; y = unit_feet(st.rot, atk).y;
+            if ((s16)(y0 - y) > (s16)peak) peak = (u8)(y0 - y);
+        }
+        (void)y1;
+        check("it leaves the ground", peak >= 16);
+        // ...and lands: the arc's own ends are flat, so the last frame adds
+        // nothing to wherever the straight interpolation has reached.
+        check("and lands", fly_h[0] == 0 && fly_h[FLY_FRAMES - 1] == 0);
+        check("the arc peaks in the middle",
+              fly_h[FLY_FRAMES / 2] >= fly_h[2] && fly_h[FLY_FRAMES / 2] >= fly_h[FLY_FRAMES - 3]);
+        st.path[1] = (u8)(st.path[0] + 1); st.walk_t = 0;
+        check("an ordinary step is still a walk", step_frames(0) != FLY_FRAMES);
+        st.mode = M_ACT; st.path_n = 0; st.walk_t = 0;
     }
 
     printf("combat-fx failures %u checks %u\n", failures, checks);

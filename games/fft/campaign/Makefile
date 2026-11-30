@@ -441,13 +441,17 @@ data/ffe166.bin data/ffe166.89y &: ../tools/effect_export.py ../tools/effect_ani
 	$(PY) ../tools/effect_export.py 166 --keep 0,1,2,7,8 --pool $(FX_POOL) --out data/ffe166.bin
 
 data/ffe172.bin data/ffe172.89y &: ../tools/effect_export.py ../tools/effect_anim.py
-	$(PY) ../tools/effect_export.py 172 --keep 0,3,4 --pool $(FX_POOL) --out data/ffe172.bin
+	$(PY) ../tools/effect_export.py 172 --keep 0,3,4 --fit 64 --pool $(FX_POOL) --out data/ffe172.bin
 
+# The ability -> effect index the engine reads. An `@N` entry is NATIVE: Holy
+# Explosion (0x09f) is a MIPS routine, not a cast of quads, and it is drawn by
+# fx_play.inc's own ring-stack renderer -- no bank, no archive, no pool.
 # The ability -> bank index the engine reads. Adding an effect is a line here and
 # its bank; removing one is deleting the line. No code change either way.
 data/ffex.bin: ../tools/effect_index.py data/ffe163.bin data/ffe164.bin data/ffe165.bin data/ffe166.bin data/ffe172.bin data/ffe173.bin
-	$(PY) ../tools/effect_index.py data/ffex.bin 0x09b:ffe163:56 0x09c:ffe164:50 \
-		0x09d:ffe165:59 0x09e:ffe166:31 0x0a4:ffe172:53 0x0a5:ffe173:70
+	$(PY) ../tools/effect_index.py data/ffex.bin 0x09b:ffe163:79 0x09c:ffe164:79 \
+		0x09d:ffe165:78 0x09e:ffe166:80 0x0a4:ffe172:63 0x0a5:ffe173:79 \
+		0x09f:@1:72:41
 
 
 data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin

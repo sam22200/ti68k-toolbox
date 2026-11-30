@@ -7,7 +7,14 @@
 // and a rebuilt core. It is an archived index instead, `ffex`, written by
 // `tools/effect_index.py` from whatever banks the chapter actually built:
 //
-//   'FXIX' | count u16 | per entry: abil u16, head u8, 0 u8, name[8]
+//   'FXIX' | count u16 | per entry: abil u16, head u8, prim u8, name[8]
+//
+// `prim` is zero for an ordinary baked bank, and `name` is then the archived
+// variable to read in place. A NON-ZERO `prim` names one of the engine's own
+// renderers instead -- no bank, no archive, no pool -- and the first two bytes
+// of `name` carry the wash's length in ticks. That is the path FFT's thirty
+// routine families take: one of them, `update_ring_stack_mesh_state`, is
+// thirty-one of the 199 effect files on its own.
 //
 // So **adding an effect is a data change**: bake the bank, add the line, rebuild
 // the chapter. And **removing one is deleting a line** -- an ability with no
@@ -20,7 +27,9 @@
 // arriving late means the first images are off the top of the screen.
 // `effect_export.py` prints it as "hauteur au-dessus des pieds".
 #define FXI_ENTRY 12
-#define FXI_HEAD 6
+#define FXI_HEAD 6                 // the 'FXIX' header, before the first entry
+#define FXI_HEAD_B 2               // ...and, in an entry, the reach above the feet
+#define FXI_PRIM 3                 // 0 for a bank, else the native primitive's id
 
 static const u8 *fx_index(u16 *count)
 {
