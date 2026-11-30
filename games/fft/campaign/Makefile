@@ -432,7 +432,12 @@ data/ffe173.bin data/ffe173.89y &: ../tools/effect_export.py ../tools/effect_ani
 # is deliberately absent: it is a MIPS routine (update_ring_stack_mesh_state), not
 # a cast of quads, and wants a native primitive rather than a bank.
 data/ffe164.bin data/ffe164.89y &: ../tools/effect_export.py ../tools/effect_anim.py
-	$(PY) ../tools/effect_export.py 164 --keep 0,1,8,11 --pool $(FX_POOL) --out data/ffe164.bin
+# Split Punch is its SWORD, and the sword was the one thing that did not read:
+# at 0.414 it was a fifteen-pixel sliver beside Lightning Stab's thirty-three.
+# Its shard chains (1, 11) were what forced that scale -- they reach 185 px and
+# `--fit` paid for them out of the sword. Dropped, the sword and its impact fit
+# at full TI_SCALE: 32x175, 333,826.
+	$(PY) ../tools/effect_export.py 164 --keep 0,8 --fit 400 --pool $(FX_POOL) --out data/ffe164.bin
 
 data/ffe165.bin data/ffe165.89y &: ../tools/effect_export.py ../tools/effect_anim.py
 	$(PY) ../tools/effect_export.py 165 --keep 0,3,5 --pool $(FX_POOL) --out data/ffe165.bin

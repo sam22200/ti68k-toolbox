@@ -1252,7 +1252,7 @@ first version drew a ladder.
 | ability | echelle | boite | archive | pic `battle-fx` |
 |---|---:|---|---:|---:|
 | Stasis Sword | 0.472 | 41x136 | 5,527 | 332,956 |
-| Split Punch | 0.414 | 28x131 | 5,576 | 321,436 |
+| Split Punch | 0.550 | 32x175 | 5,099 | 333,826 |
 | Crush Punch | 0.550 | 32x83 | 4,186 | 321,454 |
 | Lightning Stab | 0.620 | 33x73 | 3,125 | 342,618 |
 | Holy Explosion | native | - | 0 | 323,532 |
@@ -1326,3 +1326,19 @@ being cut.
 on a screen showing 96 of those rows is most of the picture arriving in one
 frame, over a scene that dims on the same frame. Six per cent of the window --
 two ticks -- of falling from the top is enough to read as an arrival.
+
+
+## Split Punch is its sword (2026-11-29)
+
+The sword is the whole point of the effect and it was the one thing that did not
+read: a fifteen-pixel dithered sliver beside Lightning Stab's thirty-three.
+
+The cause was the same as Lightning's, one step removed. Its shard chains
+(emitters 1 and 11) reach 185 px above the victim's feet, `--fit 140` scaled the
+whole effect to 0.414 to pay for them, and **the sword paid**. Dropped, the
+sword and its impact (0 and 8) fit at full TI_SCALE: 32x175, 24 of 24 images,
+333,826 -- the same presence Lightning Stab has at 0.62.
+
+The rule that comes out of both: **when an effect has one object, the trim
+decides the scale**. An emitter nobody will look at, reaching high, costs every
+other emitter its size.
