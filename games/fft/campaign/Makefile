@@ -543,6 +543,12 @@ data/ffe017.bin data/ffe017.89y &: ../tools/effect_export.py ../tools/effect_ani
 # The ability -> effect index the engine reads. An `@N` entry is NATIVE: Holy
 # Explosion (0x09f) is a MIPS routine, not a cast of quads, and it is drawn by
 # fx_play.inc's own ring-stack renderer -- no bank, no archive, no pool.
+# Holy (0x00f, @2) and Meteor (0x02c, @3) are drawn for the opposite reason:
+# they CANNOT be baked. Holy stands 128 px above feet the camera reaches 82
+# above and keeps sixteen of its seventy-seven images; Meteor's own file halves
+# the view and pans 593 px into the sky. Both measured in EFFECT_CHOICES.md.
+# Meteor carries the `*`: its emitters are anchored to the map centre, so it
+# plays once over the area and the victims are then walked for their numbers.
 # The ability -> bank index the engine reads. Adding an effect is a line here and
 # its bank; removing one is deleting the line. No code change either way.
 # A `*` after the head marks an effect the original plays ONCE OVER THE AREA,
@@ -554,7 +560,7 @@ data/ffex.bin: ../tools/effect_index.py data/ffe017.bin data/ffe031.bin data/ffe
 	$(PY) ../tools/effect_index.py data/ffex.bin 0x011:ffe017:40 0x01f:ffe031:44 0x020:ffe032:34 \
 		0x09b:ffe163:82 0x09c:ffe164:82 \
 		0x09d:ffe165:82 0x09e:ffe166:77 0x0a4:ffe172:63 0x0a5:ffe173:79 \
-		0x09f:@1:82:41
+		0x09f:@1:82:41 0x00f:@2:82:56 0x02c:@3:82*:64
 
 
 data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin
