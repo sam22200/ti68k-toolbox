@@ -187,6 +187,20 @@ int main(void)
         }
         (void)y1;
         check("it leaves the ground", peak >= 16);
+        // ...and a longer flight rises higher than a short one: the arc is a
+        // fraction scaled by the step's own distance, not a fixed twenty.
+        {
+            u8 near_peak = 0, j;
+            s16 ny0;
+            st.path[1] = (u8)(st.path[0] + 1 + MAP_W);   // one tile, diagonal: still direct
+            st.walk_t = 0; ny0 = unit_feet(st.rot, atk).y;
+            for (j = 1; j < FLY_FRAMES; j++) {
+                s16 y; st.walk_t = j; y = unit_feet(st.rot, atk).y;
+                if ((s16)(ny0 - y) > (s16)near_peak) near_peak = (u8)(ny0 - y);
+            }
+            check("a longer flight rises higher", peak > near_peak);
+            st.path[1] = (u8)(st.path[0] + 5); st.walk_t = 0;
+        }
         // ...and lands: the arc's own ends are flat, so the last frame adds
         // nothing to wherever the straight interpolation has reached.
         check("and lands", fly_h[0] == 0 && fly_h[FLY_FRAMES - 1] == 0);

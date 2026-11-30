@@ -2671,6 +2671,26 @@ static void act_start(u8 a,u8 t)
 // Source-bound chapters select the highest eligible floor using facing edges/headroom.
 // Legacy unbound fixtures retain their dry same-floor rule. A fall of more
 // than Jump levels costs (levels - Jump) * max HP / 10
+// Does this unit's own movement make it FLY? Read the same way everything else
+// reads a movement capability: the job's three innate bytes plus whatever it
+// has equipped, through `core_movement_config`, which answers kind 0 for Fly
+// (ability 507, the only kind that also sets `jump` to 31).
+//
+// The Frog and Chicken exception comes out for free and is not special-cased
+// here: `core_movement_config` clears the Fly bit when the status carries
+// either, which is exactly what `battle_formula_calculate_knockback` does.
+#ifdef FFT_CHAPTER
+static u8 unit_flies(u8 i)
+{
+    const Unit *u = &st.unit[i];
+    MoveConfig c;
+    u8 f[3];
+    cj_movement(common, u->job, st.movement[i], f);
+    core_movement_config(&c, f, u->jump, core_status_current(&u->statuses, 2));
+    return (u8)(c.kind == 0);
+}
+#endif
+
 static void knockback(u8 a, u8 t)
 {
     Unit *ua = &st.unit[a], *ut = &st.unit[t];
@@ -2702,6 +2722,14 @@ static void knockback(u8 a, u8 t)
         st.push = 1; st.kx = (u8)kx; st.kz = (u8)kz;
 #ifdef FFT_CHAPTER
         st.push_cell=(u8)cell;
+#endif
+        // A FLYING target does not fall: it is pushed through the air and lands.
+        // `battle_formula_calculate_knockback` sets NO_FALL_DAMAGE on a target
+        // whose effective movement is Fly, and FALL_DAMAGE on it when it is a
+        // Frog or a Chicken -- which `unit_flies` already answers, because the
+        // status takes the capability away.
+#ifdef FFT_CHAPTER
+        if (fall > 0 && unit_flies(t)) fall = 0;
 #endif
         if (fall > 0) st.dmg += (u16)((u32)fall * ut->max_hp / 10);
         if (st.dmg > 999) st.dmg = 999;
@@ -4402,10 +4430,24 @@ static const u8 walk_h[CLIMB_FRAMES] = { 0, 3, 5, 7, 8, 8, 8, 7, 5, 3 };
 // Teleport takes the same arc. The original shows a distortion there instead
 // (`battle_unit_animate_teleport_distortion`), which is a different piece of
 // work; an arc is at least not a slide.
+// The arc is a FRACTION of 32, scaled by how far the step goes: a hop to the
+// next tile and a flight across six of them had the same twenty pixels, and the
+// long one then read as a short one played slowly. `fly_peak` is the only place
+// the distance enters, and it is two subtractions on the step's own two cells
+// -- no state, nothing to carry across frames.
 static const u8 fly_q[FLY_FRAMES] = { 0, 4, 7, 11, 14, 18, 21, 25, 28,
                                       32, 36, 39, 43, 46, 50, 53, 57, 60 };
-static const u8 fly_h[FLY_FRAMES] = { 0, 5, 9, 13, 16, 18, 19, 20, 20,
-                                      20, 19, 18, 16, 13, 9, 5, 2, 0 };
+static const u8 fly_h[FLY_FRAMES] = { 0, 8, 14, 21, 26, 29, 30, 32, 32,
+                                      32, 30, 29, 26, 21, 14, 8, 3, 0 };
+#define FLY_PEAK_MIN 14                // a one-tile hop still leaves the ground
+#define FLY_PEAK_MAX 40                // ...and nothing rises past half a screen
+static u8 fly_peak(u8 i)
+{
+    s16 dx = (s16)PATH_X(i) - PATH_X(i + 1), dz = (s16)PATH_Z(i) - PATH_Z(i + 1);
+    s16 d = (s16)((dx < 0 ? -dx : dx) + (dz < 0 ? -dz : dz));
+    d = (s16)(FLY_PEAK_MIN + 3 * d);
+    return (u8)(d > FLY_PEAK_MAX ? FLY_PEAK_MAX : d);
+}
 
 // FFT keeps a grounded human at the canal floor and selects the submerged SHP.
 // At depth 1 a hop above that floor uses the ordinary pose. Both endpoints of
@@ -4449,7 +4491,10 @@ static Feet unit_feet(u8 rot, u8 i)
         x2 = scene_x(rot, u2, v2); y2 = scene_y(u2, v2) + HH - sb * (HU / 2);
         {
             u8 sf = step_frames(st.path_i);
-            if (sf == FLY_FRAMES) { hop = fly_h[t]; q = fly_q[t]; }
+            if (sf == FLY_FRAMES) {
+                hop = (s16)(((u16)fly_h[t] * fly_peak(st.path_i)) >> 5);
+                q = fly_q[t];
+            }
             else {
                 if (sf == CLIMB_FRAMES) { hop = walk_h[t]; t += WALK_FRAMES; }
                 q = walk_q[t];
