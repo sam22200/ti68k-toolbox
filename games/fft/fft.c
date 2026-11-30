@@ -818,7 +818,7 @@ static u8 node_layer(u8 cell)
 #include "status_unit.h"
 #ifdef FFT_CHAPTER
 #if MOD_CORE
-static u8 magic_target(u8 t);
+u8 magic_target(u8 t);
 #endif
 #define MIME_ACTIVE(i) (W->mime.active&&W->mime.who==(i))
 #include "math_rules.h"
@@ -851,8 +851,8 @@ static u16 weapon_amount(u8 a,u8 t,u8 weapon,u8 crit,u16 r,u8 awake,u8 charge,u1
 static u16 rand15(void);
 static u8 roll_hit(u8 a,u8 t);
 #ifdef FFT_CHAPTER
-static u8 magic_target(u8 t);
-static u8 magic_hit(u8 a,u8 t,AbId ab,u8 execute);
+u8 magic_target(u8 t);
+u8 magic_hit(u8 a,u8 t,AbId ab,u8 execute);
 #endif
 static void knockback(u8 a,u8 t);
 static s16 zodiac_xa(const Unit *a, const Unit *t, s16 xa);
@@ -2532,9 +2532,34 @@ static u16 __attribute__((noinline)) attack_weapon_damage(u8 a,u8 t,u8 weapon,u8
 }
 
 #ifdef FFT_CHAPTER
-#include "magic_math.inc"
+#include "magic_stages.inc"
 #include "reaction_live.h"
+// THE DAMAGE MATHS LIVE IN THE COMPANION IMAGE.
+//
+// `magic_math.inc` and `magic_evasion.inc` are 5,902 bytes and run once per
+// action, never per frame -- exactly the profile for code that should not be
+// resident. The battle program had 81 bytes to spare and the effect layer needs
+// 5,101 (campaign/ENGINE.md), so they had to go somewhere.
+//
+// NOT into the zone: a module install is 48,612 cycles and these are called
+// from inside other modules. The COMPANION block is a second residence,
+// installed once and called through `comp_bind`/`comp_entry` -- the same way
+// monster bodies are drawn every frame with no reinstall.
+//
+// The five names below stay in the ModCtx exactly as they were, so every module
+// that calls them is untouched; they are thunks now. Arguments ride the context
+// union that `special()` already uses -- actor, ref, ability -- plus the entry's
+// own second byte for the one extra flag each takes.
+#ifdef FFT_MODULES
+u8 skill_kind(u8 a,u8 t,AbId ab);          /* thunks, defined past comp_bind */
+u16 magic_amount(u8 a,u8 t,u16 spec);
+u16 magic_heal(u8 a,u8 t,AbId ab,u8 query);
+u8 magic_hit(u8 a,u8 t,AbId ab,u8 execute);
+u8 magic_target(u8 t);
+#else
+#include "magic_math.inc"
 #include "magic_evasion.inc"
+#endif
 #ifdef FFT_MODULES
 #include "reaction_live.h"
 static u16 target_query(u8 who,u16 criterion){
@@ -2559,35 +2584,11 @@ u16 attack_damage(u8 a,u8 t,u8 crit,u16 r)
 // Punch Art strikes 0x31/0x32 (CORE_PUNCH_ART.md): PA, Attack UP, Martial Arts,
 // target statuses, zodiac. roll bit 15: execution, low bits the critical draw (0
 // none); otherwise roll draws Repeating Fist's hits.
-static u16 punch_strike(u8 a,u8 t,AbId ab,u16 r)
-{
-    const Unit *ua=&st.unit[a],*ut=&st.unit[t];const Ability *b=&abilities[ab];
-    s16 xa=ua->pa,ya=(s16)((u16)(ua->pa+b->y)>>1);u16 k;
-    // Steal Exp 0x28 (CORE_STEAL_EXP): the hit percent, Speed through the physical stages +
-    // zodiac(X) (X in the record's element byte), the Repeating Fist sum with a multiplier of 1.
-    // Stat breaks 0x2b (CORE_BREAKS): PA and Y (element byte) the same way. Both apply Martial
-    // Arts bare-handed only.
-    if((u8)(b->formula-0x26)<=2)xa=ua->sp;
-    // Equipment breaks 0x25: Y + the attacker's WP, which the caller passes as r (X = 0: a
-    // multiplier of 1 below; Steal Exp and stat breaks pass 0).
-    if(b->formula<0x31)ya=b->element+r;
-    if(b->formula>=0x31)xa=magic_xa(a,t,b->element,1,b->formula);
-    else{
-        if(st.support[a]==SUPPORT_ATTACK_UP)xa=magic_third(xa<<2);
-        if(st.support[a]==SUPPORT_MARTIAL_ARTS&&hand_weapon(ua,0)==255)xa+=xa>>1;
-        xa=unit_status_xa(ut,xa);
-        if(core_status_current(&ut->statuses,2)&6)xa+=xa>>1;
-        xa=zodiac_xa(ua,ut,xa);
-    }
-    if(r&0x8000)xa+=(s16)(muls16((s16)(r&0x7fff),xa)>>15);
-    if(b->formula==0x31)k=(u16)(xa*ya);
-    else{
-        k=(u16)(xa+zodiac_xa(ua,ut,ya));
-        if(!(r&0x8000))k*=(u16)((muls16((s16)r,cj_range(common,ab)[9])>>15)+1);
-    }
-    if(b->formula==0x31&&b->element){s16 n=magic_element_value(t,b->element,(s16)k);return n>999?999:(u16)n;}
-    return k>999?999:k;
-}
+#ifdef FFT_MODULES
+u16 punch_strike(u8 a,u8 t,AbId ab,u16 r);     /* thunk, defined past comp_bind */
+#else
+#include "punch_strike.inc"
+#endif
 // Holy Sword (formula 0x2D, battle_formula_damage_pa_times_wp_plus_y_status): the primary
 // weapon's ordinary physical stages with XA = PA (swords) and YA = WP + Y, strengthened and
 // halved/doubled by the weapon's element; null/absorb are the category (skill_kind).
@@ -4148,6 +4149,44 @@ static u16 special(u8 a,u8 t,AbId ab,u8 query)
     c=comp_bind(MOD_COMPANION);c->cast_actor=a;c->cast_ref=t;c->cast_ability=ab;
     return ((u16 (*)(u8,u8))((u8 *)comp_block+RD16(mod_images[MOD_COMPANION],2)))(query,0);
 }
+#ifdef FFT_CHAPTER
+// THE DAMAGE MATHS' FIVE DOORS. The ModCtx entries are unchanged, so every module
+// that calls them is untouched; they reach the companion instead of resident code
+// that is no longer there. One `comp_bind` -- which only reinstalls when the block
+// holds something else -- and the entry call.
+#define CMP_SKILL_KIND   240
+#define CMP_MAGIC_AMOUNT 241
+#define CMP_MAGIC_HEAL   242
+#define CMP_MAGIC_HIT    243
+#define CMP_MAGIC_TARGET 244
+static u16 comp_math(u8 op,u8 a,u8 t,u16 ab,u8 arg)
+{
+    ModCtx *c;
+    if(!comp_block)return 0;
+    c=comp_bind(MOD_COMPANION);
+    if(!c)return 0;
+    c->cast_actor=a;c->cast_ref=t;c->cast_ability=ab;
+    return ((u16 (*)(u8,u8))((u8 *)comp_block+RD16(mod_images[MOD_COMPANION],2)))(op,arg);
+}
+u8 skill_kind(u8 a,u8 t,AbId ab){return (u8)comp_math(CMP_SKILL_KIND,a,t,ab,0);}
+u16 magic_amount(u8 a,u8 t,u16 spec){return comp_math(CMP_MAGIC_AMOUNT,a,t,spec,0);}
+u16 magic_heal(u8 a,u8 t,AbId ab,u8 query){return comp_math(CMP_MAGIC_HEAL,a,t,ab,query);}
+u8 magic_hit(u8 a,u8 t,AbId ab,u8 execute){return (u8)comp_math(CMP_MAGIC_HIT,a,t,ab,execute);}
+u8 magic_target(u8 t){return (u8)comp_math(CMP_MAGIC_TARGET,0,t,0,0);}
+// Punch Art and the stat breaks went with the maths: `magic_xa` alone is 470
+// bytes and this was its only resident caller. The second halfword rides its own
+// context field, since `cast_ability` already carries the first.
+#define CMP_PUNCH_STRIKE 245
+u16 punch_strike(u8 a,u8 t,AbId ab,u16 r)
+{
+    ModCtx *c;
+    if(!comp_block)return 0;
+    c=comp_bind(MOD_COMPANION);
+    if(!c)return 0;
+    c->math_r=r;
+    return comp_math(CMP_PUNCH_STRIKE,a,t,ab,0);
+}
+#endif
 #ifdef FFT_CHAPTER
 static u8 companion_body(s16 sx,s16 sy,u8 rot,u8 i,const Cover *c)
 {

@@ -24,7 +24,7 @@ static const ModCtx mod_defaults={
     .magic_hit=magic_hit,
     .special=special,
     .target_query=target_query,
-    .weapon_amount=weapon_amount,
+    .weapon_amount=weapon_amount,.attack_weapon_damage=attack_weapon_damage,.attack_side=attack_side,.punch_strike=punch_strike,
     .knockback=knockback,
     .zodiac_xa=zodiac_xa,
     .tile_at=tile_at,

@@ -41,7 +41,7 @@
 // Saves3136 bytes versus7264; no play-time allocation or warm-frame switch.
 // Preserve42 actor frames/depth18488.
 // ABI98 adds four context bytes to each image: graphics4132, cold reader3546.
-#define FFT_CORE_COMPANION_MAX 4132U
+#define FFT_CORE_COMPANION_MAX 12288U
 typedef u8 CoreTileId;                  // compact node0..255, includes both floors
 typedef u16 CoreTileCount;              // can represent count256 and loop endpoint
 typedef struct { u8 x, z_layer; } CoreTilePosition; // z in bits0..4; layer in bit5
