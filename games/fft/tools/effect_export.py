@@ -100,6 +100,12 @@ def main():
     ap.add_argument('--ram', type=int, default=0, metavar='OCTETS',
                     help='un seul bloc : raccourci pour --pool OCTETS')
     ap.add_argument('--halo', type=int, default=12)
+    ap.add_argument('--fit', type=int, default=80, metavar='PX',
+                    help="rows the effect may stand above the victim's feet. The"
+                         " screen has a hundred and the camera keeps FXB_CAM_PAD"
+                         " of sky, so this is what decides how low the victim"
+                         " sits. An effect taller than this is SCALED DOWN, never"
+                         " cropped.")
     ap.add_argument('--factor', type=float, default=0.90)
     ap.add_argument('--map-centre', dest='centre', default=None)
     ap.add_argument('--out', type=Path, default=None)
@@ -112,62 +118,112 @@ def main():
     centre = [int(v) for v in a.centre.split(',')] if a.centre else None
     # The victim's feet are the origin: the renderer is handed a screen point and
     # every box is placed from it.
-    feet = (A.TI_W // 2, A.TI_H // 2)
-    ims = A.render(raw, fr, seqs, cs, (A.TI_W, A.TI_H), feet, A.TI_SCALE, sec, True,
-                   effect_id=a.id, eye=True, centre=centre, keep=A.parse_keep(a.keep))
-    if not ims:
-        print('rien a exporter'); return 1
-    first, last, _ = A.ti_window(ims, a.halo)
-    shown = ims[::2][first:last + 1]
+    #
+    # THE CANVAS IS NOT THE SCREEN. Rendering onto 160x100 with the feet in the
+    # middle gives an effect fifty rows of headroom and CROPS everything above
+    # them -- Split Punch's column and Lightning Stab's bolt both came out with
+    # a flat top, and the "hauteur au-dessus des pieds" the camera is framed on
+    # was the canvas edge rather than the effect. So the render is three times
+    # as tall and the feet sit near its bottom; the box each frame is trimmed to
+    # its own content anyway, so nothing of this reaches the calculator except a
+    # taller effect and the camera scroll that goes with it.
+    CANVAS_H = 3 * A.TI_H
+    feet0 = (A.TI_W // 2, CANVAS_H - A.TI_H // 2)
+
+    def build(scale):
+        """Everything that depends on the render scale, so it can be done twice.
+
+        A UNIFORM scale, not a vertical squash. Squashing only the height keeps
+        the width, which is tempting when the original's column is 1.6 screens
+        tall -- but a tall thin pillar squashed to 0.38 is a lump, and Lightning
+        Stab's diagonal bolt becomes a smear. Tried and reverted.
+        """
+        feet = feet0
+        ims = A.render(raw, fr, seqs, cs, (A.TI_W, CANVAS_H), feet, scale, sec, True,
+                       effect_id=a.id, eye=True, centre=centre, keep=A.parse_keep(a.keep))
+        if not ims:
+            return None
+        first, last, _ = A.ti_window(ims, a.halo)
+        shown = ims[::2][first:last + 1]
+        vals = []
+        for im in shown[::max(1, len(shown) // 12)]:
+            l = luminance(im); v = l[l > a.halo]
+            if v.size:
+                vals.append(np.percentile(v, 65))
+        core = max(a.halo + 4, int(np.mean(vals) * a.factor)) if vals else a.halo + 6
+        boxes, blobs, widest, tallest = [], [], 0, 0
+        for im in shown:
+            l = luminance(im).astype(float)
+            hm = l > a.halo
+            level = np.full(hm.shape, BLACK, np.uint8)
+            level[hm] = LIGHT
+            level[l > core] = WHITE
+            rim = dilate(hm) & ~hm
+            drawn = hm | rim
+            if not drawn.any():
+                boxes.append((0, 0, 0, 0)); blobs.append(b''); continue
+            ys, xs = np.nonzero(drawn)
+            x0, x1 = int(xs.min()), int(xs.max()) + 1
+            y0, y1 = int(ys.min()), int(ys.max()) + 1
+            x0 &= ~7                           # aligne l'octet : le blit part sur un octet
+            w, h = x1 - x0, y1 - y0
+            widest, tallest = max(widest, w), max(tallest, h)
+            boxes.append((x0 - feet[0], y0 - feet[1], w, h))
+            blobs.append(rows_of(level, drawn, rim, x0, y0, w, h))
+        # A GROUND-ANCHORED effect ends at the tile surface. The decoder's origin
+        # is the unit's own screen point, not the ground, so the lowest drawn row
+        # sits BELOW it -- 19 px for Stasis Sword, 21 for Night Sword -- and the
+        # pillar started in the river. The engine does this lowering itself from
+        # the unit's record (battle_effect_resolve_target_render_coords); an
+        # export has no unit, so it bakes the same shift in. The flag is read
+        # from the file, not guessed.
+        drop = 0
+        if A.anchor_height(sec) == 'ground':
+            # The MEDIAN of the per-frame bottoms, not the deepest one. A single
+            # frame that reaches lower than the rest -- Stasis Sword's last puff
+            # spreads 16 px below the pillar it leaves behind -- defined the
+            # ground for the whole animation and lifted the ice clear of the
+            # victim's tile, which is what "the effect is not on her feet"
+            # looked like. The ground is where the effect RESTS, so it is read
+            # from the frames that rest on it.
+            bottoms = sorted(dy + h for _dx, dy, _w, h in boxes if h)
+            drop = bottoms[len(bottoms) // 2] if bottoms else 0
+            if drop:
+                boxes = [(dx, dy - drop, w, h) for dx, dy, w, h in boxes]
+        head = max([-dy for _dx, dy, _w, h in boxes if h] or [0])
+        return dict(shown=shown, boxes=boxes, blobs=blobs, widest=widest,
+                    tallest=tallest, head=head, drop=drop)
+
+    # FIT THE EFFECT TO THE SCREEN, NOT TO THE CANVAS.
+    #
+    # The original zooms its camera right in: Split Punch's column is 185 px tall
+    # above the victim's feet at 0.55, Stasis Sword's 162, where the calculator
+    # has a hundred rows in all. The export used to hide that by rendering onto a
+    # 160x100 canvas, which simply CUT everything above fifty rows -- a flat top
+    # on the column and a bolt with no beginning.
+    #
+    # So it is scaled down until it fits instead, and the camera then puts the
+    # victim near the bottom of the screen with the whole effect above her:
+    # `cam_target` frames on `head + FXB_CAM_PAD`, so a head of `--fit` leaves
+    # the feet at row `fit + 14` and the effect's top at row 14.
+    build_out = None
+    scale = A.TI_SCALE
+    for _ in range(4):
+        build_out = build(scale)
+        if build_out is None:
+            print('rien a exporter'); return 1
+        if build_out['head'] <= a.fit:
+            break
+        scale *= a.fit / float(build_out['head'] + 1)
+    shown = build_out['shown']; boxes = build_out['boxes']; blobs = build_out['blobs']
+    widest, tallest = build_out['widest'], build_out['tallest']
     source_n = len(shown)          # the pace is kept whatever is dropped below
-
-    vals = []
-    for im in shown[::max(1, len(shown) // 12)]:
-        l = luminance(im); v = l[l > a.halo]
-        if v.size:
-            vals.append(np.percentile(v, 65))
-    core = max(a.halo + 4, int(np.mean(vals) * a.factor)) if vals else a.halo + 6
-
-    boxes, blobs, widest, tallest = [], [], 0, 0
-    for im in shown:
-        l = luminance(im).astype(float)
-        hm = l > a.halo
-        level = np.full(hm.shape, BLACK, np.uint8)
-        level[hm] = LIGHT
-        level[l > core] = WHITE
-        rim = dilate(hm) & ~hm
-        drawn = hm | rim
-        if not drawn.any():
-            boxes.append((0, 0, 0, 0)); blobs.append(b''); continue
-        ys, xs = np.nonzero(drawn)
-        x0, x1 = int(xs.min()), int(xs.max()) + 1
-        y0, y1 = int(ys.min()), int(ys.max()) + 1
-        x0 &= ~7                               # aligne l'octet : le blit part sur un octet
-        w, h = x1 - x0, y1 - y0
-        widest, tallest = max(widest, w), max(tallest, h)
-        boxes.append((x0 - feet[0], y0 - feet[1], w, h))
-        blobs.append(rows_of(level, drawn, rim, x0, y0, w, h))
-
-    # A GROUND-ANCHORED effect ends at the tile surface. The decoder's origin is
-    # the unit's own screen point, not the ground, so the lowest drawn row sits
-    # BELOW it -- 19 px for Stasis Sword, 21 for Night Sword -- and the pillar
-    # started in the river. The engine does this lowering itself from the unit's
-    # record (battle_effect_resolve_target_render_coords); an export has no unit,
-    # so it bakes the same shift in. The flag is read from the file, not guessed.
-    if A.anchor_height(sec) == 'ground':
-        # The MEDIAN of the per-frame bottoms, not the deepest one. A single
-        # frame that reaches lower than the rest -- Stasis Sword's last puff
-        # spreads 16 px below the pillar it leaves behind -- defined the ground
-        # for the whole animation and lifted the ice clear of the victim's tile,
-        # which is what "the effect is not on her feet" looked like. The ground
-        # is where the effect RESTS, so it is read from the frames that rest on
-        # it, and a stray low frame no longer moves the other twenty-three.
-        bottoms = sorted(dy + h for _dx, dy, _w, h in boxes if h)
-        drop = bottoms[len(bottoms) // 2] if bottoms else 0
-        if drop:
-            boxes = [(dx, dy - drop, w, h) for dx, dy, w, h in boxes]
-            print('  ancre au sol : %d images, bas median %d px -> recale de %d'
-                  % (len(bottoms), drop, -drop))
+    if build_out['drop']:
+        print('  ancre au sol : %d images, bas median %d px -> recale de %d'
+              % (len(boxes), build_out['drop'], -build_out['drop']))
+    if scale != A.TI_SCALE:
+        print('  echelle %.3f au lieu de %.2f : %d px au-dessus des pieds rentrent dans %d'
+              % (scale, A.TI_SCALE, build_out['head'], a.fit))
 
     # The second u16 was a reserved zero; it now carries the pace, in ticks per
     # image, so the engine reads the cadence off the bank instead of assuming two.
