@@ -31,19 +31,38 @@ above ten is spending somebody else's budget.
 
 ## Awaiting a verdict
 
-| Ability | Effect | Variantes proposées | Fiche |
-|---|---|---|---|
-| `0x011` Fire 2 | E017 | normale 7 126 o / 15,0 fps · gain 3 967 o / 4,3 fps · contraste 7 288 o / 15,0 fps | `x/fx-review/review-e017.gif` |
+All measured 2026-11-30. Sheets in `x/fx-review/`, pinned with
+`ti-view --decision`.
 
-Fire 2's three were measured on 2026-11-30. Its trim is `--keep 0,1`, and that
-set is itself the finding: emitter 0 is only the trail, and the explosion is the
-flat-heavy emitter 1 that the "drop the light" heuristic would throw away
-(`effect-to-ti.md` §2). It is **staged** -- the original dims to 7.2 of a bright
-52.9 for 4.55 s, measured with `effect_stage_set.py 0x0b 1`.
+| Ability | Effect | normale | gain | contraste |
+|---|---|---|---|---|
+| `0x011` Fire 2 | E017 | 7 126 o · 15,0 fps · 38 img | 3 967 o · 4,3 fps · 11 img | 7 288 o · 15,0 fps |
+| `0x01f` Flare | E031 | 6 345 o · 7,5 fps · 18 img | 3 607 o · 1,7 fps · 4 img | **6 035 o · 7,7 fps** |
+| `0x020` Haste | E032 | 5 055 o · 15,0 fps · 24 img | 4 070 o · 7,5 fps · 12 img | 5 210 o · 15,0 fps |
 
-Note what the gain variant actually buys: 3.2 KB for eleven frames instead of
-thirty-eight, which is **4.3 frames a second**. The disk saving is paid in
-smoothness and in nothing else. And the contrast variant is *bigger* than the
-normal one (7 288 against 7 126): a tighter luminance threshold drops fringe
-pixels but compresses slightly worse, so contrast is a legibility choice and
-never a budget one.
+**Fire 2.** The trim `--keep 0,1` is itself the finding: emitter 0 is only the
+trail, and the explosion is the flat-heavy emitter 1 that "drop the light"
+would throw away (`effect-to-ti.md` §2). **Staged** -- the original dims to 7.2
+of a bright 52.9 for 4.55 s (`effect_stage_set.py 0x0b 1`). Shipped at
+`--speed 1.8`: 42 ticks instead of 76, 1.40 s instead of 2.53, and not one byte
+different.
+
+**Flare.** The contrast variant looks like the one to take: a clean white
+against the dimmed scenery where the normal one is a mid-grey disc, **and it is
+smaller** (6 035 against 6 345). That is a coincidence of how the fringe
+compresses, not a rule.
+
+**Haste does not read at all.** Green and blue sparkles with no silhouette; in
+four greys at this scale the TI shows a grey crumple over the target that the
+eye cannot separate from the scenery, in all three variants alike. Not a budget
+or a trim problem -- §11j has the four ways out, and the ripping plan already
+factors Haste onto Haste 2 and Slow, so one good picture could serve the family.
+
+## What the variants cost, in general
+
+The gain variant is paid in frames per second and in nothing else: Fire 2 gives
+up twenty-seven images to save 3.2 KB, which is 4.3 fps against 15.0. The
+contrast variant is sometimes bigger and sometimes smaller than the normal one
+-- a tighter threshold drops fringe pixels but compresses differently -- so it
+is a legibility choice and never a budget one. The only free lever is
+`--speed`, which shortens the wash without touching an image.

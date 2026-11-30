@@ -1199,6 +1199,18 @@ costs legibility for very little.
 the exporter decimates until the set fits the budget and still writes one plain
 FFX4. The wash keeps its ticks; each remaining image is simply held longer.
 
+**And a fourth lever that costs NOTHING: `--speed`.** The engine shows image
+`(wash_t - 1) * frames / ticks`, so the tick count *is* the duration -- shorten
+it and the same animation plays faster with every image still shown, for the
+same bytes. Fire 2's own timeline gives 76 ticks, which is 2.53 s against the
+sword arts' 26 to 44; `--speed 1.8` puts it at 42 ticks and 1.40 s, and the
+bank is byte for byte the same. **Check the pace against the sword arts before
+blaming the trim**: an effect that feels slow is usually just long.
+
+So there are three ways to change what a bank costs and they are not
+interchangeable: **`--ram` is paid in frames per second, `--scale` in
+legibility, and `--speed` in nothing at all.** Pull `--speed` first.
+
     Fire 2 (E017), keep 0,1, scale 0.55          images   octets
       tout, FFZ5 avec le pool                        38    7,126   <- livre
       tout, FFX4 brut                                38   13,814
@@ -1232,6 +1244,32 @@ with the catalogue. A native routine family costs resident bytes and no archive;
 a baked bank costs archive and no resident. That is the trade, and with the
 resident already over, the next families are cheaper as banks until some cold
 code moves into a module.
+
+## 11j. SOME EFFECTS DO NOT SURVIVE FOUR GREYS, and only the sheet says so
+
+Haste is the first one that failed. Its original is a green and blue crown with
+two sparkle bursts -- a lot of small, coloured, *low-contrast* detail -- and on
+Gariland's real board, at 4.9 KB and a perfectly healthy 15 fps, what reaches
+the screen is a grey crumple over the target that the eye cannot separate from
+the scenery. All three variants fail the same way, so it is **not a budget
+problem and not a trim problem**: there is nothing in the source that survives
+the quantisation.
+
+The tell, in hindsight, is in `--ti-roles`: an effect whose emitters all score
+like glows (low rim, flat radial) has no silhouette to give. When the sheet
+comes back like this the answers are, in order:
+
+1. **render it larger** (§11f) -- a sparkle two pixels across is noise, the same
+   sparkle at six reads;
+2. **keep fewer, bigger emitters** -- three faint things beat one solid thing
+   only on a colour screen;
+3. **give it a primitive instead of a bank** (§10b) -- a ring or a column drawn
+   by the engine is unambiguous where a decoded sparkle is not;
+4. **drop it and fall back** -- the ripping plan already factors Haste onto
+   Haste 2 and Slow, so one good picture can serve the family.
+
+This is exactly what §0a exists to catch, and a contact sheet on a flat
+background would have passed it.
 
 ## 11i. AN AREA CAST HAS SEVERAL VICTIMS AND ONE CLOCK  (2026-11-30)
 
