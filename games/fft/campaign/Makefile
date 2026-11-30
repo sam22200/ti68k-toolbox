@@ -369,6 +369,11 @@ fftgar_pc: gariland.c ../fft.c ../fft.h
 # Every effect is fitted to this one pool -- that is what makes the recipe hold
 # for fifty of them.
 FX_POOL := 4132,3000,6448,9510
+# Half of it, as a DECIMATION TARGET and not as a real pool: an effect exported
+# against it keeps about half its images and unpacks into the full pool at run
+# time exactly as any smaller bank does. It is how a verdict of "take the five
+# kilobyte one" is written down (campaign/EFFECT_CHOICES.md).
+FX_GAIN_POOL := 2066,1500,3224,4755
 OPENING_BANKS := $(addprefix ../opening/data/,$(addsuffix .89y,ffov0 ffov1 ffov2 ffov3 ffoa ffoi ffost ffod ffs0))
 .PHONY: packed package-probe
 package-probe:
@@ -517,7 +522,7 @@ data/ffe017.bin data/ffe017.89y &: ../tools/effect_export.py ../tools/effect_ani
 # The engine shows image `(wash_t - 1) * frames / ticks`, so a shorter tick count
 # plays the SAME thirty-eight images in less time: 1.40 s, and not one byte
 # different. It is the one lever here that costs nothing at all.
-	$(PY) ../tools/effect_export.py 17 --keep 0,1 --scale 0.55 --speed 1.8 --pool $(FX_POOL) --out data/ffe017.bin
+	$(PY) ../tools/effect_export.py 17 --keep 0,1 --scale 0.55 --speed 1.8 --pool $(FX_GAIN_POOL) --out data/ffe017.bin
 
 # The ability -> effect index the engine reads. An `@N` entry is NATIVE: Holy
 # Explosion (0x09f) is a MIPS routine, not a cast of quads, and it is drawn by

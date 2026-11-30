@@ -28,6 +28,7 @@ above ten is spending somebody else's budget.
 | `0x09f` Holy Explosion | E167 | natif `@1`, 41 ticks | 0 | — | routine MIPS, pas une fonte de quads : rendue par `fx_ringstack`, zéro archive |
 | `0x0a4` Dark Sword | E172 | `--keep 0,3,4 --fit 64` | 3 114 | 22 | le croissant seul ; ses deux gerbes sont un disque blanc qui avale la case |
 | `0x0a5` Night Sword | E173 | `--keep 0,1,2` | 6 385 | 32 | la boule, la lame, la traînée |
+| `0x011` Fire 2 | E017 | `--keep 0,1 --scale 0.55 --speed 1.8 --pool $(FX_GAIN_POOL)` | 5 629 | 29 | **verdict rendu le 2026-11-30 : la variante gain.** 29 images sur 38 à 20,7 fps, et 1,5 Ko de moins que la normale |
 
 ## Awaiting a verdict
 
@@ -36,27 +37,33 @@ All measured 2026-11-30. Sheets in `x/fx-review/`, pinned with
 
 | Ability | Effect | normale | gain | contraste |
 |---|---|---|---|---|
-| `0x011` Fire 2 | E017 | 7 126 o · 15,0 fps · 38 img | 3 967 o · 4,3 fps · 11 img | 7 288 o · 15,0 fps |
-| `0x01f` Flare | E031 | 6 345 o · 7,5 fps · 18 img | 3 607 o · 1,7 fps · 4 img | **6 035 o · 7,7 fps** |
-| `0x020` Haste | E032 | 5 055 o · 15,0 fps · 24 img | 4 070 o · 7,5 fps · 12 img | 5 210 o · 15,0 fps |
-
-**Fire 2.** The trim `--keep 0,1` is itself the finding: emitter 0 is only the
-trail, and the explosion is the flat-heavy emitter 1 that "drop the light"
-would throw away (`effect-to-ti.md` §2). **Staged** -- the original dims to 7.2
-of a bright 52.9 for 4.55 s (`effect_stage_set.py 0x0b 1`). Shipped at
-`--speed 1.8`: 42 ticks instead of 76, 1.40 s instead of 2.53, and not one byte
-different.
+| `0x01f` Flare | E031 | 6 345 o · 7,5 fps · 18 img | — | **6 035 o · 7,7 fps · 18 img** |
 
 **Flare.** The contrast variant looks like the one to take: a clean white
 against the dimmed scenery where the normal one is a mid-grey disc, **and it is
 smaller** (6 035 against 6 345). That is a coincidence of how the fringe
 compresses, not a rule.
 
-**Haste does not read at all.** Green and blue sparkles with no silhouette; in
-four greys at this scale the TI shows a grey crumple over the target that the
-eye cannot separate from the scenery, in all three variants alike. Not a budget
-or a trim problem -- §11j has the four ways out, and the ripping plan already
-factors Haste onto Haste 2 and Slow, so one good picture could serve the family.
+## Refused
+
+**`0x020` Haste (E032) does not read at all.** Green and blue sparkles with no
+silhouette; in four greys at this scale the TI shows a grey crumple over the
+target that the eye cannot separate from the scenery, identically in all three
+variants. Not a budget problem and not a trim problem -- there is nothing in
+the source that survives the quantisation. §11j has the four ways out, and the
+ripping plan already factors Haste onto Haste 2 and Slow, so one good picture
+could serve the family.
+
+**`0x00f` Holy (E015) cannot be a bank at all.** Measured: a 125x143 box on a
+160x100 screen, 128 px above the victim's feet against the camera's reach of
+82, 16 of its 77 images surviving the pool, and 154 ticks -- 5.1 s against the
+sword arts' 26 to 44. The exporter had to shrink it to scale 0.282, half the
+normal, just to meet the height budget, and the result is a camera staring at
+sky with a shrunken effect lost in it.
+
+It is the case §10b names: **E015 is a MIPS overlay of three native
+renderers**, like Holy Explosion. It wants an engine primitive and an `@N`
+entry in the index -- no bank, no archive, no pool -- not a decoded one.
 
 ## What the variants cost, in general
 
