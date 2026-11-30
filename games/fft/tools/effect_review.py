@@ -69,11 +69,17 @@ def export(effect_id, out, extra):
     return out, out.stat().st_size, int(m.group(1)), int(m.group(2)), int(h.group(1)) if h else 0
 
 
-def original_frames(effect_id, out):
-    """The original's own frames, cropped to the box anything ever moves in."""
+def original_frames(effect_id, out, centre=None):
+    """The original's own frames, cropped to the box anything ever moves in.
+
+    `--map-centre` has to travel: an effect anchored to the map centre and
+    rendered without it is drawn around the wrong point, and the left panel then
+    shows something the TI panels are not a version of.
+    """
     from PIL import Image
     import numpy as np
-    sh([PY, HERE / 'effect_anim.py', effect_id, '--render', out])
+    sh([PY, HERE / 'effect_anim.py', effect_id, '--render', out]
+       + (['--map-centre', centre] if centre else []))
     ims = [Image.open(f).convert('RGB') for f in sorted(out.glob('f*.png'))]
     if not ims:
         sys.exit('E%03d: effect_anim rendered nothing' % effect_id)
@@ -261,7 +267,8 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix='fft-review-') as tmp:
         work = Path(tmp)
-        panels = [(original_frames(a.id, work / 'orig'), 'ORIGINAL  (disque PS1)')]
+        panels = [(original_frames(a.id, work / 'orig', a.centre),
+                   'ORIGINAL  (disque PS1)')]
         binary = build_carrier(abil, work)
         rows, peak = [], None
         for tag, extra in variants:
