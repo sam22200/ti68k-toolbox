@@ -264,6 +264,144 @@ static void fx_column(s16 cx, s16 cy, u8 t, u8 white)
     for (y = top; y < cy; y += 2) { fx_dot(cx, y, white); fx_dot((s16)(cx + 1), y, white); }
 }
 
+// ------------------------------------------------- FFT's own routine families
+//
+// A SPINNING STACK OF RINGS. `update_ring_stack_mesh_state` is one routine of
+// the thirty FFT's 110 "code" effect files are built from, and on its own it is
+// **thirty-one of them** (the decompilation: `sources/fft_decomp/src/effect/`,
+// and the census in the fft-assets reference). Holy Explosion, E167, is the
+// first one drawn here; Ice 1-4 and four more share the same renderer.
+//
+// What the original builds, from its own comment and its code: nine lattice
+// rows of eight points forty-five degrees apart -- mirrored from two rsin/rcos
+// pairs, which is why only two sines are ever taken -- the rows growing in
+// radius and in height by per-row steps, 8 x 8 textured quads filled between
+// them, the texture scrolling in v, and each row taking its brightness from
+// `g_effect_ring_stack_mesh_brightness_table`.
+//
+// E167's own geometry entry, read off the disc (`tools/effect_mesh.py`):
+// radius 16 -> 10 world units, rows 32 units apart collapsing to 0, spin
+// 48/4096 of a turn a frame slowing to a stop, anchored on the TARGET, over the
+// forty-one frames the timeline gives it. A tall narrow column of light
+// standing on the victim with the texture running up it, which the original's
+// camera zooms right into.
+//
+// WHAT SURVIVES AT 160x100, and what does not. Eight quads around a sixteen
+// pixel circle are two pixels each: none of the rotation reads, and filling
+// sixty-four of them would cost more than the whole layer has. What reads is
+// the CYLINDER -- how wide it is, how tall, and the texture travelling up it.
+// So the lattice is not computed at all (a cylinder's silhouette is its radius,
+// and the radius is the one number the lattice would have given), the quads
+// become one span a screen row, and the v scroll becomes the rings themselves:
+// dark lines crossing the column and climbing it.
+//
+// Solid, with a black edge, like `fx_spike` -- the project's visibility rule.
+#define RS_W0 8                         /* half-width at the start: radius 16 */
+#define RS_W1 5                         /* ...and at the end: radius 10 */
+#define RS_RINGS 8                      /* bands between the nine lattice rows */
+#define RS_SCROLL 3                     /* rows the texture climbs a tick */
+#define RS_TAPER 3                      /* pixels the column narrows going up */
+
+// One row of the column, from plane pointers the caller already walks. The
+// first version called `fx_span` and `fx_dot` per row and measured 140,000
+// cycles a frame -- a fifth of them were the `y * RT_PBYTES` multiplies, three
+// a row, and `fx_ring`'s 32-bit divide ten more times on top. Nothing here
+// multiplies or divides.
+static void fx_rs_row(u8 *lp, u8 *dp, s16 x0, s16 x1, u8 white)
+{
+    u8 m0, m1;
+    s16 b0, b1;
+    if (x0 < 0) x0 = 0;
+    if (x1 > RT_W - 1) x1 = RT_W - 1;
+    if (x1 < x0) return;
+    b0 = (s16)(x0 >> 3); b1 = (s16)(x1 >> 3);
+    m0 = (u8)(0xFFu >> (x0 & 7));
+    m1 = (u8)(0xFFu << (7 - (x1 & 7)));
+    if (b0 == b1) { m0 &= m1; b1 = b0; m1 = 0; }
+    if (white) {
+        lp[b0] &= (u8)~m0; dp[b0] &= (u8)~m0;
+        while (++b0 < b1) { lp[b0] = 0; dp[b0] = 0; }
+        if (m1) { lp[b1] &= (u8)~m1; dp[b1] &= (u8)~m1; }
+    } else {
+        lp[b0] |= m0; dp[b0] |= m0;
+        while (++b0 < b1) { lp[b0] = 0xFF; dp[b0] = 0xFF; }
+        if (m1) { lp[b1] |= m1; dp[b1] |= m1; }
+    }
+}
+
+static void fx_ringstack(s16 cx, s16 cy, u8 t, u8 n, u8 head)
+{
+    u8 *lp, *dp;
+    s16 y, y0, h, hw, gap, c, w;
+    s32 w8, dw8;
+    u16 q;
+    if (!t || t > n || !n) return;
+    // It grows over the first quarter, stands, and sinks back over the last --
+    // the original's `height_start` lerping to zero through the window.
+    q = (u16)(t * 4U);
+    h = q < n ? (s16)((u32)head * q / n)
+        : q > (u16)(n * 3U) ? (s16)((u32)head * (u16)((u16)(n - t) * 4U) / n)
+        : (s16)head;
+    if (h < 8) return;
+    y0 = (s16)(cy - h);
+    if (y0 < 0) { h = cy; y0 = 0; }
+    if (cy < 0 || y0 >= RT_H) return;
+    hw = (s16)(RS_W0 - (s16)((u16)((RS_W0 - RS_W1) * t) / n));
+    gap = (s16)(h / RS_RINGS);
+    if (gap < 4) gap = 4;
+    // Straight sides and straight rings read as a LADDER, which is what the
+    // first version drew. The column tapers by RS_TAPER over its height and
+    // each band boundary is drawn as a three-row ellipse at the same 2:1 the
+    // rest of the layer uses, so what the eye gets is a stack of rings. The
+    // half-width accumulates in 8.8 like `fx_spike`'s.
+    dw8 = ((s32)RS_TAPER << 8) / h;
+    w8 = (s32)hw << 8;
+    // The ring a row falls on is counted, never computed: `% gap` in a seventy
+    // row loop is seventy divisions, and the 68000 has none.
+    c = (s16)((u16)(t * RS_SCROLL) % (u16)gap);
+    lp = (u8 *)rt_light + (u16)(cy * RT_PBYTES);
+    dp = (u8 *)rt_dark + (u16)(cy * RT_PBYTES);
+    for (y = cy; y >= y0; y--, lp -= RT_PBYTES, dp -= RT_PBYTES, w8 -= dw8) {
+        if ((u16)y >= RT_H) continue;
+        w = (s16)(w8 >> 8);
+        if (w < 2) w = 2;
+        if (c) {
+            // The two edge pixels are set in place: a call that works out a
+            // mask for ONE pixel is most of a row's cost, and there are two of
+            // them on every row of a seventy-row column.
+            s16 xl = (s16)(cx - w - 1), xr = (s16)(cx + w + 1);
+            fx_rs_row(lp, dp, (s16)(cx - w), (s16)(cx + w), 1);
+            if ((u16)xl < RT_W) { u8 b = (u8)(0x80u >> (xl & 7));
+                                  lp[xl >> 3] |= b; dp[xl >> 3] |= b; }
+            if ((u16)xr < RT_W) { u8 b = (u8)(0x80u >> (xr & 7));
+                                  lp[xr >> 3] |= b; dp[xr >> 3] |= b; }
+            c--;
+            continue;
+        }
+        c = (s16)(gap - 1);
+        // The lattice row, edge on: three rows of a 2:1 ellipse, the middle one
+        // the full width. Five eighths is the half-width a quarter turn up.
+        fx_rs_row(lp, dp, (s16)(cx - w - 1), (s16)(cx + w + 1), 0);
+        if (y > y0) {
+            fx_rs_row(lp - RT_PBYTES, dp - RT_PBYTES,
+                      (s16)(cx - ((w * 5) >> 3)), (s16)(cx + ((w * 5) >> 3)), 0);
+        }
+    }
+    fx_ring(cx, cy, (s16)(hw + 3), 1);          /* the flare it stands in */
+}
+
+enum { FXN_NONE, FXN_RINGSTACK };
+
+// One native renderer, named by the index entry. Adding the next family is a
+// case here and a line in `ffex`; neither is a change to the engine's shape.
+static void fx_native(u8 prim, s16 cx, s16 cy, u8 t, u8 n, u8 head)
+{
+    switch (prim) {
+    case FXN_RINGSTACK: fx_ringstack(cx, cy, t, n, head); break;
+    default: break;
+    }
+}
+
 // Motes rising around a unit: Cure, Raise, and the drain back to the caster. Scattered by
 // a hash of the index and the frame, never by the RNG: the picture must not consume it.
 static void fx_motes(s16 cx, s16 cy, u8 t, u8 n, u8 white)
@@ -346,16 +484,17 @@ static void fx_slash(s16 x0, s16 y0, s16 x1, s16 y1, u8 phase, u8 white)
 // once and serves. Four of the six over budget for want of one bit.
 #define FX_ABILITIES 512
 static const u8 fx_staged[FX_ABILITIES / 8] = {
-    [0x13] = 0x79,                      /* 0x098 Wish, 0x09b Stasis Sword,
+    [0x13] = 0xF9,                      /* 0x098 Wish, 0x09b Stasis Sword,
                                            0x09c Split Punch, 0x09d Crush Punch,
-                                           0x09e Lightning Stab */
+                                           0x09e Lightning Stab, 0x09f Holy
+                                           Explosion (measured 11.5 of 53.7) */
     [0x14] = 0x30,                      /* 0x0a4 Dark Sword, 0x0a5 Night Sword */
     [0x2E] = 0xC1,                      /* 0x170 Potion, 0x176 Antidote, 0x177 Eye Drop */
     [0x2F] = 0x21,                      /* 0x178 Echo Grass, 0x17d Phoenix Down */
 };
 static const u8 fx_known[FX_ABILITIES / 8] = {
     [0x12] = 0x38,                      /* 0x093 Dash, 0x094 Throw Stone, 0x095 Heal */
-    [0x13] = 0x79, [0x14] = 0x30, [0x2E] = 0xC1, [0x2F] = 0x21,
+    [0x13] = 0xF9, [0x14] = 0x30, [0x2E] = 0xC1, [0x2F] = 0x21,
 };
 #define FX_STAGES(a) ((u16)(a) < FX_ABILITIES && (fx_staged[(a) >> 3] >> ((a) & 7) & 1))
 
@@ -376,14 +515,15 @@ static const u8 fx_known[FX_ABILITIES / 8] = {
 // fallback when CATALOG has the effect layer switched off. Taking the number from
 // the animation rather than from a second measured on a screen keeps the two in
 // step -- the frames and the hold are then the same length by construction.
-#define FX_HOLDS 12
+#define FX_HOLDS 13
 static const u16 fx_hold_abil[FX_HOLDS] = { 0x0a5, 0x09b, 0x178, 0x17d, 0x170, 0x176, 0x177, 0x098,
-                                            0x09c, 0x09d, 0x09e, 0x0a4 };
+                                            0x09c, 0x09d, 0x09e, 0x0a4, 0x09f };
 static const u8  fx_hold_tick[FX_HOLDS] = {    55,    33,    42,    44,    49,    49,    59,    91,
-                                               64,    42,    26,    44 };
+                                               64,    42,    26,    44,    41 };
 //   Night Sword 1.83 s, Stasis Sword 1.10 s, Echo Grass 1.40 s, Phoenix Down 1.47 s,
 //   Potion 1.63 s, Antidote 1.63 s, Eye Drop 1.97 s, Wish 3.03 s
 //   Split Punch 32 images, Crush Punch 21, Lightning Stab 13, Dark Sword 22
+//   Holy Explosion: the 41 frames its own timeline gives the ring stack
 
 // Twelve entries, scanned when an action is staged. Not cached: Work is full, and growing
 // it changes MOD_SIG and makes the core refuse every built module image (fx_focus.inc).
@@ -401,6 +541,8 @@ static u8 fxb_parts;
 static u8 fxb_borrowed;                 /* the pool is taken: it has to go back */
 static u16 fxb_frames;
 static u16 fxb_ticks;                   /* ticks in the whole wash */
+static u8 fxb_prim;                     /* a NATIVE primitive instead of a bank */
+static u8 fxb_head;                     /* its reach above the feet, from the index */
 static void fx_bank_borrow(void);
 static void fx_bank_return(void);
 static void fx_baked_for(u16 abil);
@@ -475,7 +617,7 @@ static u16 fx_wash_len(void)
     u8 i;
 #ifdef FFT_FX_BAKED
     fx_baked_for(st.abil);
-    if (fxb_bank) return fxb_ticks;
+    if (fxb_bank || fxb_prim) return fxb_ticks;
 #endif
     for (i = 0; i < FX_HOLDS; i++)
         if (fx_hold_abil[i] == st.abil) return fx_hold_tick[i];
@@ -491,19 +633,22 @@ static u16 fx_wash_len(void)
 // Called once a tick by attack_step, just before it advances. Returns 1 while the
 // action's clock must wait. The reset is here and not at the start of an action
 // because action_pose_start lives in MOD_ACTION on the calculator.
+static u8 fx_pain_t(void);              /* defined below: the wash's own clock */
+static u8 fx_pain_harm(void);
 static u8 fx_wash_hold(void)
 {
-    u16 n;
+    u16 n, p;
     if (st.act_t < ACT_HIT - 1) {
-        fx_wash_t = 0;
+        fx_wash_t = 0; fx_pain_on = 0;
         // Ten ticks of lead: the unpack lands on the wind-up, not on the frame the
         // effect first draws.
         if (st.act_t == ACT_WIND && fx_washes()) fx_bank_borrow();
         return 0;
     }
-    if (!fx_washes()) return 0;
+    if (!fx_washes()) { fx_pain_on = 0; return 0; }
     n = fx_wash_len();
     if (fx_wash_t < n) fx_wash_t++;                 /* the wash's own clock, always */
+    p = fx_pain_t(); fx_pain_on = (u8)(p && fx_pain_harm() ? p : 0);
     if (fx_wash_t >= n) fx_bank_return();           /* the last image has played */
     return (u8)(fx_wash_t + FX_RESULT_LEAD < n);    /* the action's, until the tail */
 }
@@ -523,6 +668,47 @@ static u8 fx_washing(void)
 static u8 fx_wash_tail(void)
 {
     return (u8)(fx_washing() && st.act_t >= ACT_HIT);
+}
+
+// THE VICTIM'S PAIN, ON THE WASH'S CLOCK.
+//
+// An ordinary blow hits at ACT_HIT: the target flashes for FLASH_FRAMES and holds
+// its hit pose for HIT_FRAMES, and that is the whole reaction. Under a wash the
+// action's clock is HELD at ACT_HIT - 1, so that reaction could only begin once
+// the hold was released -- `FX_RESULT_LEAD` ticks before the effect's last image
+// -- and the victim stood there untouched while the blade went through it.
+//
+// It starts at the MIDDLE of the wash instead. Measured on the original (`atk/`,
+// a plain Attack at Gariland): the reaction is a white flash and the damaged
+// pose, and the sprite does NOT translate -- its bounding box is still to the
+// pixel from the hit to the end. So this is the same two things, moved onto the
+// wash's clock and left running into the ordinary window, which is what makes it
+// outlast a plain blow: Stasis Sword's 48 ticks give 24 + 12 + 24 frames of pain
+// against a blow's 24.
+// NOT `fx_washing()`: this is read twice a frame by the drawing code, and
+// `fx_washing` goes through `fx_washes` -> `fx_baked_has`, which scans the
+// archived index every call. `fx_wash_t` is only ever non-zero because
+// `fx_wash_hold` already asked that question, so testing it first answers the
+// common case -- no wash -- without touching the index at all.
+static u8 fx_pain_t(void)
+{
+    u16 n;
+    if (!fx_wash_t || st.mode != M_ACT || st.act_t < ACT_HIT - 1) return 0;
+    n = fx_wash_len();                          /* the bank is open: a compare */
+    if (fx_wash_t > n || fx_wash_t * 2 < n) return 0;   /* the first half is the approach */
+    return (u8)(fx_wash_t - (n >> 1) + 1);      /* 1 on the frame it lands */
+}
+
+// What counts as pain. `effect_damage` is the engine's own test and covers the
+// drains; a sword art that lands a STATUS on an enemy is no gentler, so that
+// counts too -- restricted to a target on the other side, or a Haste cast on
+// one's own unit would make it recoil. Called once a tick, from fx_wash_hold.
+static u8 fx_pain_harm(void)
+{
+    if (!st.hit || st.abil == ABIL_DEFEND || st.tgt >= NUNIT || st.atk >= NUNIT) return 0;
+    if (effect_damage(act_kind())) return 1;
+    return (u8)((st.effect_kind & EFFECT_STATUS)
+                && !blue(&st.unit[st.tgt]) != !blue(&st.unit[st.atk]));
 }
 
 // One tick of the action's clock without the combat core, for the measurement
@@ -611,8 +797,22 @@ static void fx_baked_for(u16 abil)
     fx_bank_return();                   /* another ability: give the pool back first */
     fxb_for = abil;
     fx_baked_open("");
+    fxb_prim = 0; fxb_head = 0;
     e = fx_index_find(abil);
-    if (e) {
+    if (!e) return;
+    fxb_head = e[FXI_HEAD_B];
+    // A NATIVE entry names a primitive instead of a bank: no archive, no pool,
+    // no unpack. `effect_index.py` writes the primitive in the byte that used to
+    // be reserved and the wash's length in the first two of the name. This is
+    // the path the thirty routine families take -- one of them covers
+    // thirty-one effect files (fft-assets, effect-to-ti.md section 10b).
+    if (e[FXI_PRIM]) {
+        fxb_prim = e[FXI_PRIM];
+        fxb_ticks = (u16)((u16)e[4] << 8 | e[5]);
+        if (!fxb_ticks) fxb_ticks = 40;
+        return;
+    }
+    {
         char name[9];
         u8 i;
         for (i = 0; i < 8; i++) name[i] = (char)e[4 + i];
@@ -647,7 +847,7 @@ static u8 fx_tall(void)
     // A baked effect needs no cut-away: its box is 43x62 where the procedural
     // spike is 82 rows of the whole picture, so the map stays.
     fx_baked_for(st.abil);
-    if (fxb_bank) return 0;
+    if (fxb_bank || fxb_prim) return 0;
 #endif
     return (u8)(kind < FX_KINDS && fx_table[kind][3] == FXP_SPIKE
                 && FX_SPIKE_H > FX_TALL);
@@ -717,6 +917,10 @@ static void fx_play(const Feet *f, const u8 *vis)
     // The decoder's own picture instead of the primitive the table would draw:
     // same place, same window, one baked frame every two ticks.
     fx_baked_for(st.abil);
+    if (fxb_prim) {
+        if (fx_wash_t) fx_native(fxb_prim, bx, by, (u8)fx_wash_t, (u8)fxb_ticks, fxb_head);
+        return;
+    }
     if (fxb_bank) {
         // `by` IS the victim's feet row: draw_unit_covered takes the same y and
         // subtracts UNIT_FOOT before blitting its 26 rows. The procedural
