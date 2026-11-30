@@ -790,16 +790,21 @@ plus a script, and it was invisible to the data-only scan.
 
 Verified, all seven of Orlandu's sword arts:
 
-    set  idx  abil   ability          file  kind   img  ticks  archive  pic 68000
-    0x1d  0   0x09b  Stasis Sword     E163  bank    25    50     2,257  335,892
-    0x1d  1   0x09c  Split Punch      E164  bank    30    60     2,058  335,910
-    0x1d  2   0x09d  Crush Punch      E165  bank    21    42     3,994  337,086
-    0x1d  3   0x09e  Lightning Stab   E166  bank    13    26     3,359  352,958
-    0x1d  4   0x09f  Holy Explosion   E167  NATIF    -    41         0  343,692
-    0x20  1   0x0a4  Dark Sword       E172  bank    22    44     3,108  346,164
-    0x20  0   0x0a5  Night Sword      E173  bank    32    64     6,379  343,498
-                                            -----  ---          ------
-                                             sept  143          21,155  + 90 o d'index
+    set  idx  abil   ability          file  kind   ech.  boite    archive  pic 68000
+    0x1d  0   0x09b  Stasis Sword     E163  bank   0.472  41x136     5,527  343,612
+    0x1d  1   0x09c  Split Punch      E164  bank   0.414  28x131     5,576  332,152
+    0x1d  2   0x09d  Crush Punch      E165  bank   0.550  32x83      4,186  332,170
+    0x1d  3   0x09e  Lightning Stab   E166  bank   0.352  43x78      3,359  352,712
+    0x1d  4   0x09f  Holy Explosion   E167  NATIF      -       -         0  334,248
+    0x20  1   0x0a4  Dark Sword       E172  bank   0.496  31x70      3,108  346,114
+    0x20  0   0x0a5  Night Sword      E173  bank   0.440  44x81      6,379  343,408
+                                            -----              ----------
+                                             sept                   28,135  + 90 o d'index
+
+All seven of Orlandu's sword arts. Six are baked banks and Holy Explosion is the
+engine's own ring-stack renderer (section 11d), which costs no archive at all.
+Peaks are the `battle-fx` 13-actor worst case, PC and 68000 agreeing, against
+360,000.
 
 All seven of Orlandu's sword arts, nothing cropped. Six are baked banks and
 Holy Explosion is the engine's own ring-stack renderer (section 11d), which
@@ -813,7 +818,7 @@ against the 360,000 budget.
 The Holy Sword set is E163..E167, contiguous. The six data files have had the
 human trim of step 2; E167 is code and is drawn natively instead (section 11d).
 
-## 11a. THE CANVAS IS NOT THE SCREEN
+## 11a. THE CANVAS IS NOT THE SCREEN, AND THE SCREEN IS NOT THE SCALE
 
 `effect_export.py` used to render onto a 160x100 canvas with the victim's feet
 in the MIDDLE of it. An effect therefore had **fifty rows of headroom and
@@ -839,8 +844,26 @@ height is tempting -- it is the width that carries a shape at this size -- but a
 tall thin pillar squashed to 0.38 is a lump and Lightning Stab's diagonal
 becomes a smear. Tried, looked at, reverted. The scale is uniform.
 
-`--fit` is per effect where the cycles ask for it: Dark Sword at 80 measures
-358,530 of a 360,000 budget, so it takes 64 and its box goes 40x78 to 31x70.
+**And then fitting every effect to the camera halved them.** Split Punch's
+giant sword -- the whole point of the effect -- came out a white blob fifteen
+pixels across. Two different things were being decided by one number:
+
+    --fit   the height budget the SCALE is chosen for      (140)
+    --cap   what the CAMERA can frame above the feet       (82)
+
+`cam_target` uses `head + FXB_CAM_PAD` and the screen has a hundred rows, so a
+head past 82 puts the victim off the bottom. An effect taller than that keeps
+its SIZE and runs off the TOP instead -- which a column survives and a shrink
+does not. Stasis Sword went 0.263 -> 0.472, Split Punch 0.237 -> 0.414.
+
+**One effect cannot grow, and it is the bank format's fault.** A row of an
+image is stored as ONE run, first drawn byte to last. Lightning Stab's bolt is
+diagonal, so most rows run from the column to the streak and the blit pays the
+gap between them: 43x78 measures 352,712, twice as tall is 69x121 and 415,622.
+Two runs a row in FFX4 would fix it, and that is its own piece of work.
+
+`--fit` is per effect where the cycles ask: Dark Sword takes 64 (at 82 its box
+is 40x78 and it measured 358,530), Lightning Stab 80.
 
 ## 11b. AN EFFECT IS NOT FINISHED UNTIL ITS ABILITY IS MARKED STAGED
 
@@ -940,6 +963,27 @@ the byte that used to be reserved holds the renderer's id and the first two of
 the name hold the wash's length in ticks, which a bank would otherwise have
 given. `0x09f:@1:72:41` is the whole of it -- no bank, no archive, no pool, no
 borrow. Adding the next family is a line here and a case in `fx_native`.
+
+**AND THE DIRECTION COMES FROM THE RENDER.** The first version grew a column
+out of the ground. The original's beam hangs in the sky and comes DOWN -- read
+off E167's own render, in pixels about the victim's feet:
+
+    frame 29   top -121   bottom -39      it hangs
+    frame 34   top -121   bottom   0      its foot reaches her
+    frame 41   top -121   bottom  -3      it holds
+    frame 57   top -120   bottom -27      it lifts away
+    width      16 -> 14 -> 12 -> 10
+
+The TOP never moves, and at 121 it is past the 82 the camera frames on, so the
+beam enters from above the screen. **Read the geometry from the decompilation
+and the MOTION from the frames**: the entry says the rows grow upward, and what
+that produces on screen is a beam whose foot descends.
+
+**The rings went too.** Eight quads around a sixteen-pixel circle are two
+pixels each: what a spin shows at that size is not rotation but the SEAMS
+between the segments travelling sideways. A pattern byte rotated a step a tick
+is exactly that and costs nothing, `fx_rs_row` masking with it. Horizontal
+rings drew a ladder.
 
 **The shape comes from the decompilation, not from the decoder.** Nine lattice
 rows of eight points, growing in radius and height by per-row steps, 8 x 8

@@ -1153,3 +1153,108 @@ nothing else. An effect whose wash is over simply draws nothing.
 It is also why the shorter effects were the cheap ones: part of what they were
 measured drawing was a cut-away, which is 99,020 cycles the ordinary picture
 does not get.
+
+
+## Flying monsters do NOT hover above their tile (2026-11-29, measured)
+
+The offer was to lift a flying body off the ground when it stands still. It was
+wrong, and the measurement says so: in the decoded body frames, with the feet
+anchor at row 44 of the 64-row box, the lowest drawn row of the IDLE animation
+is
+
+    Chocobo (Walk on Water)   46..47      Goblin (nothing)         44..47
+    Bomb (Float)              46..47      Ghoul (Float, Teleport)  44..47
+    Steel Hawk (FLY)          45..46      Ahriman (FLY)            45..46
+
+Every family stands on its tile, flying and floating included. The flight is
+entirely in the ANIMATION: `monster_body_assets.py` reads the sheet table's own
+`flying` byte (`0x80094748 + 4 * sheet`, which matches the Fly innate exactly on
+all sixteen ripped families) and substitutes Idle -> Hover (anim 6) and
+Walk -> Fly (anim 18). A flying monster beats its wings where it stands and
+leaves the ground only to move -- which is what the engine already does, and no
+offset was added.
+
+What the Fly frames DO carry is a bob: Steel Hawk's lowest row runs 40..49
+across its movement animation, six pixels of lift and back, which comes free
+with the art.
+
+## The flight arc takes the distance into account (2026-11-29)
+
+A hop to the next tile and a flight across six of them both rose twenty pixels,
+so the long one read as the short one played slowly. The arc is a fraction of
+32 now, scaled by `fly_peak()`: `14 + 3 * manhattan`, capped at 40. Two
+subtractions on the step's own two cells, no state carried between frames.
+
+## A flying target takes no fall damage (2026-11-29)
+
+`battle_formula_calculate_knockback` sets `NO_FALL_DAMAGE` when the target's
+effective movement is Fly, and `FALL_DAMAGE` when that target is a Frog or a
+Chicken. Our `knockback()` charged `(levels - Jump) * max HP / 10` to everyone.
+
+`unit_flies()` answers it the way every other capability is read -- the job's
+three innate bytes through `core_movement_config`, kind 0 -- and the Frog and
+Chicken exception needs no special case: `core_movement_config` already clears
+the Fly bit when the status carries either, which is the original's own rule
+arriving by the same route.
+
+No scenario under check changes: Gariland fields no flying unit.
+
+
+## Size, and what the camera can actually use (2026-11-29, second pass)
+
+Fitting every effect into the camera's reach made them **half the size they
+should be**, and Split Punch's giant sword -- the whole point of the effect --
+became a white blob fifteen pixels across. The two things were being decided by
+one number, and they are not the same thing:
+
+| | |
+|---|---|
+| `--fit` | the height budget the SCALE is chosen for |
+| `--cap` | what the CAMERA can frame, 82 rows: `cam_target` uses `head + FXB_CAM_PAD` and the screen has a hundred |
+
+`--fit` is 140 now and `head` in the index is capped at 82, so a tall effect
+keeps its size and runs off the TOP of the screen -- which a column survives and
+a shrink does not. Stasis Sword goes 0.263 -> 0.472 (24x77 -> 41x136), Split
+Punch 0.237 -> 0.414 (15x75 -> 28x131), near enough twice.
+
+**Lightning Stab is the one that cannot grow**, and the reason is the bank
+format: a row of an image is stored as ONE run, from its first drawn byte to
+its last. The bolt is diagonal, so on most rows the run spans from the column to
+the streak and the blit pays the gap between them. 43x78 measures 352,958;
+twice as tall is 69x121 and **415,622**, over a 360,000 budget. It stays at
+`--fit 80`. Two runs a row in FFX4 would fix it and is its own piece of work.
+
+## Holy Explosion comes DOWN (2026-11-29)
+
+The first version grew a column out of the ground, which is the effect played
+backwards. Measured frame by frame off E167's own render, in pixels about the
+victim's feet at TI_SCALE:
+
+    frame 29   top -121   bottom -39      the beam hangs in the sky
+    frame 34   top -121   bottom   0      its foot reaches her
+    frame 41   top -121   bottom  -3      it holds
+    frame 57   top -120   bottom -27      it lifts away
+    width      16 -> 14 -> 12 -> 10       it narrows throughout
+
+**The top never moves.** It is fixed at 121 rows above her feet -- past the 82
+the camera frames on, so the beam comes in from above the screen, which is what
+a beam from the sky should do.
+
+And the rings went. Eight quads around a sixteen-pixel circle are two pixels
+each: what a spin shows at that size is not rotation but the SEAMS between the
+segments travelling sideways. A pattern byte rotated a step a tick is exactly
+that and costs nothing, `fx_rs_row` masking with it. The horizontal rings of the
+first version drew a ladder.
+
+
+### The seven, after the second framing pass
+
+| ability | echelle | boite | archive | pic `battle-fx` |
+|---|---:|---|---:|---:|
+| Stasis Sword | 0.472 | 41x136 | 5,527 | 343,612 |
+| Split Punch | 0.414 | 28x131 | 5,576 | 332,152 |
+| Crush Punch | 0.550 | 32x83 | 4,186 | 332,170 |
+| Lightning Stab | 0.352 | 43x78 | 3,359 | 352,712 |
+| Holy Explosion | native | - | 0 | 334,248 |
+| Dark Sword | 0.496 | 31x70 | 3,108 | 346,114 |
+| Night Sword | 0.440 | 44x81 | 6,379 | 343,408 |
