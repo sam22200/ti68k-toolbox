@@ -1251,10 +1251,78 @@ first version drew a ladder.
 
 | ability | echelle | boite | archive | pic `battle-fx` |
 |---|---:|---|---:|---:|
-| Stasis Sword | 0.472 | 41x136 | 5,527 | 343,612 |
-| Split Punch | 0.414 | 28x131 | 5,576 | 332,152 |
-| Crush Punch | 0.550 | 32x83 | 4,186 | 332,170 |
-| Lightning Stab | 0.352 | 43x78 | 3,359 | 352,712 |
-| Holy Explosion | native | - | 0 | 334,248 |
-| Dark Sword | 0.496 | 31x70 | 3,108 | 346,114 |
-| Night Sword | 0.440 | 44x81 | 6,379 | 343,408 |
+| Stasis Sword | 0.472 | 41x136 | 5,527 | 332,956 |
+| Split Punch | 0.414 | 28x131 | 5,576 | 321,436 |
+| Crush Punch | 0.550 | 32x83 | 4,186 | 321,454 |
+| Lightning Stab | 0.620 | 33x73 | 3,125 | 342,618 |
+| Holy Explosion | native | - | 0 | 323,532 |
+| Dark Sword | 0.496 | 31x70 | 3,108 | 335,398 |
+| Night Sword | 0.440 | 44x81 | 6,379 | 332,752 |
+
+
+## The sky stays white (2026-11-29)
+
+A 160x100 picture in four greys has exactly one white, and Gariland's sky is most
+of the top of the screen. The focus dim was `v -> min(v + 1, 3)` over all four
+levels, which takes white to light grey, so every effect greyed the sky out for
+as long as it played.
+
+White is left alone now:
+
+    blanc (0,0) -> blanc          gris clair (1,0) -> gris fonce
+    gris fonce (0,1) -> noir      noir (1,1) -> noir
+
+    d' = d | l        l' = d
+
+`(b | ~a) & (a | b)` folds to `b`, so it is also **cheaper**: no `not.l` at all,
+and since the new light plane IS the old dark plane, `fxdark.s` ORs once a long
+word and writes each register file to the other plane's address -- the swap is
+free, it is only which `movem` goes where. The seven effects measured 11,000
+cycles lighter on their peak frame.
+
+**And it costs something you have to plan for: a white effect on a white sky is
+invisible.** Holy Explosion's beam was a solid white column and became two black
+lines with nothing between them. The native primitive carries its body in LIGHT
+GREY with white kept for a core now, which reads against the sky and against
+dark scenery both. The six baked banks were unaffected -- their interiors are
+already light and only their cores are white.
+
+## Lightning Stab drops its bolts and grows its blade (2026-11-29)
+
+The blade is what the effect is about; the diagonal bolts were decoration, and
+they were also the reason it was the one effect that could not grow (a row is
+stored as ONE run, and most rows then spanned from the blade to the streak with
+the blit paying the gap between them).
+
+Dropped, and the blade alone is only 65 px above the feet at TI_SCALE, two and a
+half units, so it is rendered LARGER than the original -- which is not an
+upscale, the decoder draws the original's quads, so a bigger scale is a bigger
+render at full resolution.
+
+**And here is where the blit's real price shows.** A solid shape costs about
+2,400 cycles per row of its box, and Lightning Stab's blade is solid on every
+frame of its wash where the other effects are thin or sparse:
+
+    0.55   31x65   321,472        0.68   34x80   357,666
+    0.62   33x73   339,780        0.80   38x94   392,336
+                                  0.95   42x111  408,682
+
+0.62 it is: 77 px, three times a unit, 20,220 of margin. The wall is right
+there, and it is not the camera or the pool -- it is the per-row blit on a shape
+with nothing transparent in it.
+
+## Holy Explosion: the entry, and the beam that would not leave (2026-11-29)
+
+Two faults in the first native version, both of them clock faults.
+
+**It would not leave.** `fx_wash_t` saturates at `fxb_ticks` and stays there
+until the action's clock leaves its window, so drawing on `>=` left the last
+frame of the beam standing for the rest of the blow -- two black lines down a
+picture that had already lit up again. It draws strictly inside the wash now,
+and thins away to nothing over its last fifth so the beam LEAVES instead of
+being cut.
+
+**It blinked in.** The source's own first frame already spans -121..-39, which
+on a screen showing 96 of those rows is most of the picture arriving in one
+frame, over a scene that dims on the same frame. Six per cent of the window --
+two ticks -- of falling from the top is enough to read as an arrival.
