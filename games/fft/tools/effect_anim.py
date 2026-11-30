@@ -1749,7 +1749,7 @@ def _texture_shape(idx, lut, alpha, p):
             int(len(np.unique(win[a]))))
 
 
-def ti_roles(raw, sec, centre=None, hits=1):
+def ti_roles(raw, sec, centre=None, hits=1, mono=0):
     """Per emitter: what it costs, and what its texture looks like.
 
     The rows come back sorted by cost, which is the order a trim is decided in.

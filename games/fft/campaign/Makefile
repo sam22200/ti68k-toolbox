@@ -18,6 +18,10 @@ BANKS := ffs1 ffs2 ffflow fftitle ffbm ffbn ffbo ffbp ffmg ffwm ffcj ffgv0 ffgv1
 # before, and the check then ran against a mixed set -- a TI screen that matched nothing.
 CORE_BANKS := data/ffbm.89y data/ffbn.89y data/ffbo.89y data/ffbp.89y
 BANKS += ffwb ffeg ffma ffmb ffmc ffmd ffsh ffsk ffid ffbr ffru ffpr ffpe ffpt ffsv
+# The effect layer: its index and one bank an effect. They are CORE resources --
+# an ability's effect does not belong to the chapter the battle is in -- and adding
+# one is a line in `ffex` plus its bank, here and in packages/core.json.
+BANKS += ffex ffe163 ffe164 ffe165 ffe166 ffe172 ffe173
 TI_FILES := $(addprefix data/,$(BANKS:=.89y))
 .NOTPARALLEL:
 .PHONY: campaign-breeding-check
@@ -422,10 +426,28 @@ data/ffe163.bin data/ffe163.89y &: ../tools/effect_export.py ../tools/effect_ani
 data/ffe173.bin data/ffe173.89y &: ../tools/effect_export.py ../tools/effect_anim.py
 	$(PY) ../tools/effect_export.py 173 --keep 0,1,2 --pool $(FX_POOL) --out data/ffe173.bin
 
+# The rest of Orlandu's sword arts, each trimmed the same way: the emitters that
+# carry the OBJECT are kept, the haloes and loose sparks dropped (the per-emitter
+# sheets `--keep <n>` draws are what the choice is made on). Holy Explosion 0x09f
+# is deliberately absent: it is a MIPS routine (update_ring_stack_mesh_state), not
+# a cast of quads, and wants a native primitive rather than a bank.
+data/ffe164.bin data/ffe164.89y &: ../tools/effect_export.py ../tools/effect_anim.py
+	$(PY) ../tools/effect_export.py 164 --keep 0,1,8,11 --pool $(FX_POOL) --out data/ffe164.bin
+
+data/ffe165.bin data/ffe165.89y &: ../tools/effect_export.py ../tools/effect_anim.py
+	$(PY) ../tools/effect_export.py 165 --keep 0,3,5 --pool $(FX_POOL) --out data/ffe165.bin
+
+data/ffe166.bin data/ffe166.89y &: ../tools/effect_export.py ../tools/effect_anim.py
+	$(PY) ../tools/effect_export.py 166 --keep 0,1,2,7,8 --pool $(FX_POOL) --out data/ffe166.bin
+
+data/ffe172.bin data/ffe172.89y &: ../tools/effect_export.py ../tools/effect_anim.py
+	$(PY) ../tools/effect_export.py 172 --keep 0,3,4 --pool $(FX_POOL) --out data/ffe172.bin
+
 # The ability -> bank index the engine reads. Adding an effect is a line here and
 # its bank; removing one is deleting the line. No code change either way.
-data/ffex.bin: ../tools/effect_index.py data/ffe163.bin data/ffe173.bin
-	$(PY) ../tools/effect_index.py data/ffex.bin 0x09b:ffe163:56 0x0a5:ffe173:70
+data/ffex.bin: ../tools/effect_index.py data/ffe163.bin data/ffe164.bin data/ffe165.bin data/ffe166.bin data/ffe172.bin data/ffe173.bin
+	$(PY) ../tools/effect_index.py data/ffex.bin 0x09b:ffe163:56 0x09c:ffe164:50 \
+		0x09d:ffe165:59 0x09e:ffe166:31 0x0a4:ffe172:53 0x0a5:ffe173:70
 
 
 data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin
