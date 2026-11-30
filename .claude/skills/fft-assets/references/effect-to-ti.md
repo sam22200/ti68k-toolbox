@@ -11,6 +11,58 @@ battlefield.** Two of the steps need a human.
 
 ---
 
+## 0a. NO EFFECT SHIPS WITHOUT A HUMAN VERDICT. This is the gate.
+
+    effect_review.py <effect id> --abil <ability> --name "Fire 2" --keep 0,1
+    ti-view --decision x/fx-review/review-eNNN.gif
+
+Everything else in this recipe is a measurement -- the bytes, the cycles, the
+staging, the hold -- and **not one of them says whether the thing reads** on a
+160x100 screen in four greys. That is a judgement, it is a person's, and it is
+made on one artefact, **four panels, left to right**:
+
+    1. ORIGINAL      le disque, decode par effect_anim.py
+    2. TI normale    ce que la recette livrerait
+    3. TI gain       moins d'images, pour le budget disque
+    4. TI contraste  seuil plus serre, coeur plus blanc
+
+**Always offer the three.** A verdict on one picture is a verdict with nothing
+to compare it against; the person is choosing a point on a trade, so show them
+the trade. Each caption carries **that panel's own size and frame rate**,
+because the disk saving is bought in frames per second and in nothing else:
+Fire 2's gain variant is 3.9 KB against 7.0, and it is 4.3 fps against 15.0.
+And the contrast variant is often *bigger* than the normal one -- a tighter
+threshold drops fringe pixels but compresses slightly worse -- so **contrast is
+a legibility choice and never a budget one.**
+
+**AIM FOR UNDER 10 KB.** Seventy-five effects against roughly 400 KB of archive
+once Chapters II to IV are reserved for: anything much above ten kilobytes is
+spending somebody else's budget. If a bank will not come down to that, the lever
+is the frame count (`--ram N`), not the scale -- see §11h.
+
+**Why panels 2 to 4 have to be the real battle,** and not a preview of the bank.
+A bank rendered on a flat background has lied twice already, and both cost a day:
+
+* about the **framing** -- an effect taller than the camera's reach runs off the
+  top of the screen for its whole length, and a contact sheet never shows it
+  (§11a);
+* about the **contrast** -- a white core over a white sky is invisible, and only
+  the real scenery says so (§11e, and the grey body RS_BEAM had to be invented
+  for exactly this).
+
+Pin it with `ti-view --decision`: it lands in the gallery's red "À décider"
+batch, which is what the person is being asked about right now.
+
+**AND WHEN THE VERDICT IS IN, WRITE IT DOWN.** The chosen variant's
+`effect_export.py` line goes into `campaign/Makefile`, and its row into
+`campaign/EFFECT_CHOICES.md` with what the other two cost and what was being
+weighed. The disc is the source of truth and the bank is a derivative: the only
+way to make the same picture again in a year is the exact command that made it,
+and **a bank in `data/` whose command was never recorded is a dead end**. Clear
+the `ti-view` marker once the row is written.
+
+---
+
 ## 0. The budget you are spending
 
                               13 acteurs      11 acteurs (le vrai Gariland)
@@ -64,6 +116,15 @@ measurements of its texture --
 Flare's halo like an object. Make a contact sheet of each emitter's cells and
 look at it. Then `--keep 0,1,2` (and `mesh` for the native renderers).
 
+**And on an elemental spell the rule can invert outright.** Fire 2's emitter 0
+is far the biggest -- 1,716 sprites, 424,726 of the 430,578 mean -- and emitter
+1 carries **290 flat quads**, which is the signature of the light. Keeping 0 and
+dropping 1 gave a clean 5,196-byte bank in which **the fireball did not exist**:
+emitter 0 is only the trail that descends and curls, and the explosion everybody
+means by "Fire 2" IS the flat-heavy emitter 1. A big flat quad is how an
+elemental spell draws its BODY, not just its glow. The census ranks; the contact
+sheet decides; and §0a decides again on the real board.
+
 The sets that were chosen:
 
     Stasis Sword  0,2,3,4,5,6,9,10   les blocs de glace et la pointe
@@ -77,6 +138,7 @@ The sets that were chosen:
     Flare         4,5                la boule, ses deux instances
     Haste         1,3,4              les deux anneaux et leur queue
     Meteor        0,2                le rocher
+    Fire 2        0,1                la trainee ET la boule (voir ci-dessous)
 
 **What the trim is worth, measured on the four sword arts that had it last:**
 Split Punch 7,345 -> 6,185 o, Crush Punch 4,489 -> 3,859, Lightning Stab
@@ -1114,6 +1176,41 @@ So step 2's question is not only "what is the object". It is **"what is this
 effect's reach paying for"**: the export prints the height above the feet per
 keep set, and an emitter that doubles it had better be worth half the scale.
 
+## 11h. A SPELL IS NOT A BLADE: what the bytes actually buy  (2026-11-30)
+
+The six sword arts cost 3,114 to 7,683 bytes and the first spell looked like a
+disaster beside them. It was not, and three separate mistakes were in the way.
+
+**One: the packed size is what ships, the raw size is what the pool must hold.**
+`--pool $(FX_POOL)` writes **FFZ5** -- one ZX0 stream per pool block, each
+unpacking into a self-contained FFX4 -- so the archive pays the COMPRESSED
+figure and the borrowed pool pays the raw one. `--ram` and a bare export write
+plain FFX4 and the two are then the same number. Read the `.bin` on disc, never
+the "brut" line.
+
+**Two: it is density, not scale.** At 0.55 Fire 2 stands **40 px** above the
+victim's feet against Stasis Sword's **82** -- the spell was already half the
+height of the sword arts. A blade's row is a run of one or two bytes and the
+span encoding charges only those; a fireball's row is a solid six. Same frame
+count, three times the bytes. Shrinking the picture is the wrong lever and it
+costs legibility for very little.
+
+**Three: the lever is the frame count,** and `--ram N` is how you pull it --
+the exporter decimates until the set fits the budget and still writes one plain
+FFX4. The wash keeps its ticks; each remaining image is simply held longer.
+
+    Fire 2 (E017), keep 0,1, scale 0.55          images   octets
+      tout, FFZ5 avec le pool                        38    7,126   <- livre
+      tout, FFX4 brut                                38   13,814
+      --ram 10000                                    27    9,709
+      --ram 7000                                     19    6,934
+      --ram 5000                                     13    4,715   (Lightning Stab en a 13)
+
+So **Fire 2 complete costs 7,126 bytes, less than Split Punch's 7,677**, and the
+plan's seventy-five effects fit a 400 KB envelope at roughly five to seven
+kilobytes each. Measured on the real board: peak 320,354 of 360,000, PC and
+68000 agreeing.
+
 ## 11g. WHAT THE WHOLE THING COSTS, and the two budgets it answers to
 
 Two budgets, and they are not the same one.
@@ -1135,6 +1232,44 @@ with the catalogue. A native routine family costs resident bytes and no archive;
 a baked bank costs archive and no resident. That is the trade, and with the
 resident already over, the next families are cheaper as banks until some cold
 code moves into a module.
+
+## 11i. AN AREA CAST HAS SEVERAL VICTIMS AND ONE CLOCK  (2026-11-30)
+
+The engine had **one** impact tick for the whole batch: `batch_commit` applied
+every victim at ACT_HIT, `numbers.inc` drew every number at the same
+`act_t - ACT_HIT`, and the effect -- anchored on `st.tgt` -- played once. The
+original does neither, and **which of its two stagings an ability gets is a
+property of the EFFECT FILE, not of the ability**:
+
+* **per victim** -- the whole animation replays on each of them in turn;
+* **once over the map centre** -- it plays once and the victims are then walked
+  for their numbers alone.
+
+`effect_anim.py --ti-plan` prints it as `played`, read off the cast records'
+`ORIGIN_MASK`. Measured across the seventy-five of the ripping plan: **53 per
+victim, 12 once over the map** (Meteor, Quake, Ultima, Ice 4, Earth Slash,
+Murasame, Kikuichimoji, Shell, Float, Yell, Dark Holy, Galaxy Stop). Note that
+**Fire 4 and Bolt 4 are per victim while Ice 4 is not**, so "the level-4 spells
+share one asset" is wrong for Ice 4.
+
+It travels in the index as a `*` after the head -- `0x02c:ffe047:74*` -- in the
+top bit of `prim` (`FXI_GLOBAL`). Not in `head`: that is a pixel count `--fit`
+lets reach 140, while a primitive id is one of a handful.
+
+**What it costs to implement is almost nothing, because the single-target
+presentation already does all of it.** `fx_parade_arm()` arms at the impact and
+`fx_parade_next()` rewinds the clock onto the next victim instead of closing the
+action -- to `ACT_WIND` to replay the wash, to `ACT_HIT` to show the number
+alone. Nothing is recomputed: the batch committed once and the scalar state the
+presentation reads (`st.tgt`, `st.dmg`, `st.hit`, `st.effect_kind`) is re-armed
+from `W->cast.victim[]`. The camera follows by itself, because `cam_target`
+already frames `st.tgt`.
+
+**The one trap: the cursor cannot be a core-side static.** The numbers are drawn
+by `numbers.inc`, which is also compiled into **MOD_AREA_UI**, a module built
+without the effect flags -- and `sizeof(State)` and `sizeof(Work)` both feed
+`MOD_SIG`. So it is neither a static nor a flag-conditional field: it is
+`AreaImpact.parade`, **unconditional**, one byte, the victim index plus one.
 
 ## 12. How to not waste a day
 
