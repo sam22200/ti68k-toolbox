@@ -21,7 +21,7 @@ BANKS += ffwb ffeg ffma ffmb ffmc ffmd ffsh ffsk ffid ffbr ffru ffpr ffpe ffpt f
 # The effect layer: its index and one bank an effect. They are CORE resources --
 # an ability's effect does not belong to the chapter the battle is in -- and adding
 # one is a line in `ffex` plus its bank, here and in packages/core.json.
-BANKS += ffex ffe017 ffe163 ffe164 ffe165 ffe166 ffe172 ffe173
+BANKS += ffex ffe017 ffe031 ffe032 ffe163 ffe164 ffe165 ffe166 ffe172 ffe173
 TI_FILES := $(addprefix data/,$(BANKS:=.89y))
 .NOTPARALLEL:
 .PHONY: campaign-breeding-check
@@ -517,6 +517,22 @@ data/ffe172.bin data/ffe172.89y &: ../tools/effect_export.py ../tools/effect_ani
 # a fireball is a solid block of six, so the same frame count costs three times
 # as much -- the picture is already SHORTER than the sword arts (40 px above the
 # feet against Stasis Sword's 82) and what it costs is width, not height.
+# Flare, at the "small" variant: eight of its thirty-six images. The verdict was
+# that a fireball reads by its shape and not by its frame rate, and 3 KB against
+# 6.3 is worth the 3.3 fps.
+data/ffe031.bin data/ffe031.89y &: ../tools/effect_export.py ../tools/effect_anim.py
+	$(PY) ../tools/effect_export.py 31 --keep 4,5 --pool $(FX_GAIN_POOL) --out data/ffe031.bin
+
+# Haste, and its trim is the finding: its identity is the green roman numerals
+# rising around the unit -- emitter 2, six hundred sprites -- which the first
+# trim `1,3,4` threw away for the two rings. The scale comes from filming the
+# original in a real battle (effect_film_ps1.py): 58x64 px against a soldier's
+# 35, so x1.6 a unit, which on a 26 px unit is 34 px above the feet = 0.55.
+# The 0.9 that was tried first was twice too big and nothing in the decoded
+# data could have said so.
+data/ffe032.bin data/ffe032.89y &: ../tools/effect_export.py ../tools/effect_anim.py
+	$(PY) ../tools/effect_export.py 32 --keep 1,2,3,4 --scale 0.55 --pool $(FX_POOL) --out data/ffe032.bin
+
 data/ffe017.bin data/ffe017.89y &: ../tools/effect_export.py ../tools/effect_anim.py
 # ...and --speed, because 76 ticks is 2.53 s and the sword arts run 26 to 44.
 # The engine shows image `(wash_t - 1) * frames / ticks`, so a shorter tick count
@@ -534,8 +550,9 @@ data/ffe017.bin data/ffe017.89y &: ../tools/effect_export.py ../tools/effect_ani
 # animation replays on each victim in turn. It is read off the effect's own cast
 # records (`effect_anim.py --ti-plan` prints it as "played") and none of the
 # seven below carries it -- all seven are per-victim effects.
-data/ffex.bin: ../tools/effect_index.py data/ffe017.bin data/ffe163.bin data/ffe164.bin data/ffe165.bin data/ffe166.bin data/ffe172.bin data/ffe173.bin
-	$(PY) ../tools/effect_index.py data/ffex.bin 0x011:ffe017:40 0x09b:ffe163:82 0x09c:ffe164:82 \
+data/ffex.bin: ../tools/effect_index.py data/ffe017.bin data/ffe031.bin data/ffe032.bin data/ffe163.bin data/ffe164.bin data/ffe165.bin data/ffe166.bin data/ffe172.bin data/ffe173.bin
+	$(PY) ../tools/effect_index.py data/ffex.bin 0x011:ffe017:40 0x01f:ffe031:44 0x020:ffe032:34 \
+		0x09b:ffe163:82 0x09c:ffe164:82 \
 		0x09d:ffe165:82 0x09e:ffe166:77 0x0a4:ffe172:63 0x0a5:ffe173:79 \
 		0x09f:@1:82:41
 

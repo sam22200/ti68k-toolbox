@@ -532,6 +532,8 @@ static const u8 fx_staged[FX_ABILITIES / 8] = {
     [0x02] = 0x02,                      /* 0x011 Fire 2 (measured 7.2 of 52.9, 4.55 s
                                            and still dimming when the capture ended --
                                            tools/effect_stage_set.py 0x0b 1) */
+    [0x03] = 0x80,                      /* 0x01f Flare (measured 16.2 of 52.7, 2.70 s) */
+    [0x04] = 0x01,                      /* 0x020 Haste (measured 23.3 of 52.7, 4.48 s) */
     [0x13] = 0xF9,                      /* 0x098 Wish, 0x09b Stasis Sword,
                                            0x09c Split Punch, 0x09d Crush Punch,
                                            0x09e Lightning Stab, 0x09f Holy
@@ -542,6 +544,7 @@ static const u8 fx_staged[FX_ABILITIES / 8] = {
 };
 static const u8 fx_known[FX_ABILITIES / 8] = {
     [0x02] = 0x02,                      /* 0x011 Fire 2 */
+    [0x03] = 0x80, [0x04] = 0x01,       /* 0x01f Flare, 0x020 Haste */
     [0x12] = 0x38,                      /* 0x093 Dash, 0x094 Throw Stone, 0x095 Heal */
     [0x13] = 0xF9, [0x14] = 0x30, [0x2E] = 0xC1, [0x2F] = 0x21,
 };
@@ -564,11 +567,11 @@ static const u8 fx_known[FX_ABILITIES / 8] = {
 // fallback when CATALOG has the effect layer switched off. Taking the number from
 // the animation rather than from a second measured on a screen keeps the two in
 // step -- the frames and the hold are then the same length by construction.
-#define FX_HOLDS 14
+#define FX_HOLDS 16
 static const u16 fx_hold_abil[FX_HOLDS] = { 0x0a5, 0x09b, 0x178, 0x17d, 0x170, 0x176, 0x177, 0x098,
-                                            0x09c, 0x09d, 0x09e, 0x0a4, 0x09f, 0x011 };
+                                            0x09c, 0x09d, 0x09e, 0x0a4, 0x09f, 0x011, 0x01f, 0x020 };
 static const u8  fx_hold_tick[FX_HOLDS] = {    55,    33,    42,    44,    49,    49,    59,    91,
-                                               64,    42,    26,    44,    41,    42 };
+                                               64,    42,    26,    44,    41,    42,    72,    56 };
 //   Night Sword 1.83 s, Stasis Sword 1.10 s, Echo Grass 1.40 s, Phoenix Down 1.47 s,
 //   Potion 1.63 s, Antidote 1.63 s, Eye Drop 1.97 s, Wish 3.03 s
 //   Split Punch 32 images, Crush Punch 21, Lightning Stab 13, Dark Sword 22
