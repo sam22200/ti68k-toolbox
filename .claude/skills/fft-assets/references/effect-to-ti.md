@@ -678,7 +678,50 @@ a bank** (3,819 bytes of Stasis Sword, 5,925 of Night Sword) and it is derivable
 it in the blit roughly doubles the per-byte work: 20-30k cycles on a frame with
 12,400 free. It does not fit at thirteen actors either. It would at eleven.
 
-## 11. How to not waste a day
+## 11. Which effect an ability plays, and how to find out
+
+**There is no ability-to-effect table on the disc** (disc-map.md): the 14-byte
+ability record holds the element mask and nothing else, and the file numbers
+track the ability numbers for the first thirty-five or so and then drift. The
+mapping can only be OBSERVED, and guessing by position gets half of them wrong --
+Lightning Stab was guessed E171 and is E166.
+
+`tools/effect_of_ability.py` observes it. It stages the ability on the original
+the way `oracle.py` does -- the caster's skill set poked, the set learned, the MP
+held up every frame -- drives the menu to it, and scans the PlayStation's two
+megabytes for the **first 44 bytes of every effect file**: the little-endian 0x28
+and the ten-entry section offset table, which are unique per data file. One file
+matches, on every sample.
+
+    effect_of_ability.py 0x1d 0        # set, index: Holy Sword, Stasis Sword
+
+**The 110 MIPS files need a deeper window.** They all open with the same
+prologue, so 44 bytes -- and even 4,096 -- match five files at once. Compare at an
+offset past the shared preamble instead (`HE_OFF=20480` in the variant), and the
+match is unique again. Holy Explosion is one of these: a routine, not an atlas
+plus a script, and it was invisible to the data-only scan.
+
+Verified, all seven of Orlandu's sword arts:
+
+    set   index  ability           file   kind   images  archive
+    0x1d  0      Stasis Sword      E163   data     24     5,642     (trimmed)
+    0x1d  1      Split Punch       E164   data     32     7,345
+    0x1d  2      Crush Punch       E165   data     25     4,489
+    0x1d  3      Lightning Stab    E166   data     13     2,957
+    0x1d  4      Holy Explosion    E167   CODE     21     2,216
+    0x20  0      Night Sword       E173   data     32     6,369     (trimmed)
+    0x20  1      Dark Sword        E172   data     22     3,867
+                                                  ----   ------
+                                                   169   32,885     32 KB
+
+The Holy Sword set is E163..E167, contiguous. Only two have had the human trim of
+step 2; the other five are upper bounds and should fall by about a third.
+
+E167 exports to twenty-one coherent frames even though it is code, so the decoder
+reads a structure it was not written for. **That one is not verified against what
+the original draws**, unlike the six data files whose shapes were checked.
+
+## 12. How to not waste a day
 
 - **Film the 68000, not the PC.** Three separate faults in this work were
   invisible on the PC and obvious in one TI film: `vbuf` not being idle, the kept
