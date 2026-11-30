@@ -23,6 +23,16 @@
 #undef game_scenario
 #undef game_update
 static u8 ko_board;
+// battle-fx walks ONE ability. Which one is a build switch, because an effect's
+// cost is its own: CAP_FX_ABIL=<id> names any entry of the ffex index, and the
+// two historical flags stay as they were.
+#ifndef CAP_FX_ABIL
+# ifdef CAP_FX_STASIS
+#  define CAP_FX_ABIL 0x09b
+# else
+#  define CAP_FX_ABIL 0x0a5
+# endif
+#endif
 static u8 fx_walk;          // battle-fx: step through M_ACT for the effect gate
 static u8 ko_original_job;
 u8 game_update(void){
@@ -65,11 +75,7 @@ u8 game_update(void){
         u8 go=capacity_source_update();
         if(rt_frame==20&&st.mode!=M_ACT&&NUNIT>10){
             act_start(8,10);
-#ifdef CAP_FX_STASIS
-            st.abil=0x09b;                     /* Stasis Sword */
-#else
-            st.abil=0x0a5;                     /* Night Sword */
-#endif
+            st.abil=CAP_FX_ABIL;
             st.effect_kind=AB_DAMAGE;st.hit=1;st.dmg=48;
         }
         return go;
@@ -96,13 +102,10 @@ void game_scenario(u16 scenario)
            Left alone it is whatever the allocation held, and the two CPUs then read
            a different primitive out of fx_table -- one dimmed, the other did not. */
         st.effect_kind=AB_DAMAGE;
-#ifdef CAP_FX_STASIS
-        st.abil=0x09b;    /* Stasis Sword: the ability the baked bank is for, so the
-                             two builds are compared on the same action */
-#else
-        st.abil=0x0a5;    /* Night Sword: a measured hold shorter than the window,
-                             so the walk crosses both the washed and the clear half */
-#endif
+        /* Night Sword by default: a measured hold shorter than the window, so the
+           walk crosses both the washed and the clear half. CAP_FX_STASIS keeps
+           0x09b, and CAP_FX_ABIL=<id> prices any other baked effect. */
+        st.abil=CAP_FX_ABIL;
         /* The camera the engine would choose for this action, placed at once.
            This carrier never calls the game's own update, so nothing eases the
            camera here -- and an effect that stands 70 px above its victim is
