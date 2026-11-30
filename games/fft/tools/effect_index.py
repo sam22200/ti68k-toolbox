@@ -4,6 +4,9 @@
     effect_index.py OUT.bin  ABIL:NAME:HEAD  [ABIL:NAME:HEAD ...]
     effect_index.py OUT.bin  ABIL:@PRIM:HEAD:TICKS     (a native renderer)
 
+The `*` below rides on the HEAD in both forms, native included --
+`0x02c:@3:82*:64` and not `...:64*`.
+
 A `*` after the HEAD -- `0x02c:ffe047:74*` -- marks an effect the original plays
 ONCE OVER THE AREA, after which the victims are walked for their numbers alone;
 without it the whole animation replays on each victim in turn. It is a property

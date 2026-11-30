@@ -101,11 +101,17 @@ def battle_frames(skill_set, index, out, frames=240, aim=None):
     # DARKENS while an effect plays -- that is the staged bit, measured the same
     # way in effect_stage_set.py -- so the frames under 60 % of the opening
     # brightness are the effect, and nothing else has to be understood about it.
+    #
+    # ...OR BRIGHTENS. Holy dims to 27.7 of 52.6 and then climbs to 252, a white
+    # screen, and Meteor's impact reaches 137.8: the dim rule alone cut both of
+    # them off before the half everybody remembers. The frames that matter are
+    # the ones FAR FROM the resting brightness, in either direction, which is
+    # the same rule and not a special case.
     lum = [sum(im.convert('L').resize((80, 60)).getdata()) / 4800.0 for im in ims]
     bright = sum(lum[:5]) / 5.0
-    dark = [i for i, v in enumerate(lum) if v < bright * 0.6]
-    if dark:
-        a, b = max(0, dark[0] - 4), min(len(ims) - 1, dark[-1] + 4)
+    off = [i for i, v in enumerate(lum) if v < bright * 0.6 or v > bright * 1.4]
+    if off:
+        a, b = max(0, off[0] - 4), min(len(ims) - 1, off[-1] + 4)
         ims = ims[a:b + 1]
     return ims
 
@@ -149,7 +155,7 @@ def build_carrier(abil, work):
     return binary
 
 
-def film(binary, work, tag, effect_id, abil, head, bank, global_, frames):
+def film(binary, work, tag, effect_id, abil, head, bank, global_, frames, prim=None, ticks=0):
     """One variant's battle frames.
 
     The chapter's own `data/` is symlinked in and the two files this variant
@@ -178,9 +184,15 @@ def film(binary, work, tag, effect_id, abil, head, bank, global_, frames):
     # always, for every file this function replaces.
     for victim in (name + '.bin', 'ffex.bin'):
         (data / victim).unlink(missing_ok=True)
-    (data / (name + '.bin')).write_bytes(bank.read_bytes())
-    sh([PY, HERE / 'effect_index.py', data / 'ffex.bin',
-        '%#05x:%s:%d%s' % (abil, name, head, '*' if global_ else '')])
+    if prim is None:
+        (data / (name + '.bin')).write_bytes(bank.read_bytes())
+        row = '%#05x:%s:%d%s' % (abil, name, head, '*' if global_ else '')
+    else:
+        # A NATIVE entry: no bank at all. The star rides on the head here too
+        # -- `0x02c:@3:82*:64` -- and the two bytes after it are the wash's
+        # length, which a bank would otherwise have given.
+        row = '%#05x:@%d:%d%s:%d' % (abil, prim, head, '*' if global_ else '', ticks)
+    sh([PY, HERE / 'effect_index.py', data / 'ffex.bin', row])
     # The capacity board is the 13-actor worst case, as the gate measures it.
     dense = descriptor13((data / 'ffgd.bin').read_bytes(),
                          (data / 'ffgi.bin').read_bytes(), 13)
@@ -345,6 +357,15 @@ def main():
     ap.add_argument('--aim', default=None,
                     help='how the PS1 cursor picks its target; see effect_film_ps1.py')
     ap.add_argument('--speed', default=None, help="joue le lavage N fois plus vite")
+    # A PRIMITIVE IS NOT A BANK, so it gets a sheet of its own: there is nothing
+    # to export, nothing to weigh and no three variants to choose between. What
+    # is still worth a person's eyes is the one question the panels answer --
+    # does the drawn version read as the original beside it -- so the sheet is
+    # the same two panels with the TI one filmed off an `@N` index entry.
+    ap.add_argument('--prim', type=int, default=None,
+                    help='un rendu natif (fx_play.inc FXN_*) au lieu d une banque')
+    ap.add_argument('--ticks', type=int, default=0, help='la duree du lavage, avec --prim')
+    ap.add_argument('--head', type=int, default=82, help='la portee au-dessus des pieds')
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     name = a.name or ('E%03d' % a.id)
@@ -373,7 +394,9 @@ def main():
     # is whether what would SHIP reads beside the original. `--variants` brings
     # the other two back when there is a real choice to put.
     variants = [('normale', common + ['--pool', POOL])]
-    if a.variants:
+    if a.prim is not None:
+        variants = [('native', [])]
+    elif a.variants:
         variants += [
             ('gain', common + ['--pool', gain_pool]),
             ('contraste', common + ['--halo', str(a.halo), '--factor', str(a.factor),
@@ -392,6 +415,15 @@ def main():
         binary = build_carrier(abil, work)
         rows, peak, heads = [], None, []
         for tag, extra in variants:
+            if a.prim is not None:
+                heads.append(a.head)
+                shots, p = film(binary, work, tag, a.id, abil, a.head, None, a.global_,
+                                a.frames, prim=a.prim, ticks=a.ticks)
+                peak = peak or p
+                panels.append((shots, 'TI %-9s  0 Ko d archive   %d ticks   @%d'
+                               % (tag, a.ticks, a.prim)))
+                rows.append((tag, 0, 0, 0.0, ['@%d' % a.prim, '%d ticks' % a.ticks]))
+                continue
             bank, size, images, ticks, head = export(a.id, work / ('%s.bin' % tag), extra)
             fps = 30.0 * images / ticks if ticks else 0.0
             heads.append(head)
@@ -407,8 +439,11 @@ def main():
         # framing is impossible". Meteor (167 px) and Holy (128) both wasted a
         # look that way. Say it on the sheet instead.
         tall = max(heads) if heads else 0
-        title = '%s   E%03d / %s   |   viser < 10 Ko%s%s' % (
+        if a.prim is not None:
+            tall = 0                    # a primitive IS the answer to that warning
+        title = '%s   E%03d / %s   |   %s%s%s' % (
             name, a.id, a.abil,
+            'PRIMITIVE, 0 octet d archive' if a.prim is not None else 'viser < 10 Ko',
             '   |   pic %s / %s cycles' % peak if peak else '',
             '   |   !! %d px AU-DESSUS DES PIEDS, la camera en atteint %d :'
             ' cadrage impossible, cet effet veut une primitive'
