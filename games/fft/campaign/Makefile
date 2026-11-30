@@ -364,13 +364,28 @@ package-probe:
 	$(ROOT)/tools/bin/ti-cc -o x/package/heapprob probe_package.c
 packed: $(TI_FILES)
 	$(MAKE) -C ../opening banks
-# THE EFFECT LAYER IS ON (campaign/COMBAT_FX.md). `FFT_COMBAT_FX` is the
-# schedule, the focus and the white-sky dim; `FFT_FX_KEEP` the picture kept
-# across a wash; `FFT_FX_BAKED` the bank reader, the `ffex` index and the
-# native ring stack. +7,181 resident bytes, 65,251 of the 65,514 AMS allows.
-# CATALOG's "Effects: plain" turns it off at run time and the battle then
-# plays exactly what a build with no `ffex` plays.
-	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
+# THE EFFECT LAYER IS OFF, AND IT IS NOT THE LINKER THAT SAYS SO.
+#
+# It links: 65,237 of the 65,514 AMS allows. It does not RUN. Measured in TiEmu
+# on a Titanium with HW3Patch, the shipped groups installed and `fftstory()`
+# walked to Gariland:
+#
+#   with    -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED
+#           "Not enough RAM: need 103 KB, free 66 KB"
+#   without "Not enough RAM: need 103 KB, free 101 KB"
+#
+# `BATTLE_RAM_BYTES` is 102,784 either way, so the layer costs nothing there.
+# What it costs is the PROGRAM: 58,993 -> 65,237, and the battle unpacks into
+# AMS's largest block, which is 65,520. The core then leaves no hole big enough
+# for the ~53 KB scene allocation (heap block 137, present without the layer and
+# absent with it), and the battle stops before it starts.
+#
+# Note the other half: WITHOUT the layer it is already only 2 KB clear. This is
+# a battle that needs room made for it, not a flag to flip. Turn these on again
+# once ~6 KB of cold code has left the resident.
+#
+#	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED native_battle.c ...
+	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftscn -pack ffscore native_scene.c $(RT_CORE) $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftdep -pack ffpccore native_deploy.c $(RT_CORE) $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftmap -pack ffwmcore native_worldmap.c $(RT_CORE) $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
