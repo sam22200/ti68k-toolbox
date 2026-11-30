@@ -5,6 +5,7 @@ when captures or decision markers change.
 
   ti-view [--port 8000] [DIR...]     then open http://<PC IP>:8000 in Safari
                                      (/?only=gif: the GIFs only, e.g. ti-gif recordings)
+                                     (/?only=latest: the newest decision batch ALONE)
                                      (/?age=all: everything, not just the last six hours)
   ti-view --decision IMAGE...       pin these images with a Decision badge
   ti-view --clear-decision IMAGE... remove their decision markers after a verdict
@@ -15,6 +16,12 @@ Push a newer batch and the previous one falls back to the plain Décision badge,
 so the list says at a glance which images are actually being asked about rather
 than which have ever been pinned. The batch is the invocation's own timestamp,
 written inside the marker, so it is exact and not a guess from file times.
+
+**A page of animated GIFs is slow**, and it is the browser decoding them all at
+once, not the server: eighty of them play simultaneously and every one of them
+drops frames. `?only=latest` is the answer -- the newest decision batch alone,
+usually one or two images, playing at full speed. Reach for it whenever the
+gallery feels sluggish.
 
 By default the gallery shows only what was captured in the LAST SIX HOURS --
 a day of work puts hundreds of PNGs under the scratchpads and the ones that
@@ -52,7 +59,7 @@ def batch_of(marker):
         return 0.0
 
 
-def scan(roots, exts=EXTS, max_age=MAX_AGE):
+def scan(roots, exts=EXTS, max_age=MAX_AGE, latest_only=False):
     found, now = [], time.time()
     for root in roots:
         for d, dirs, files in os.walk(root):
@@ -73,6 +80,13 @@ def scan(roots, exts=EXTS, max_age=MAX_AGE):
                     except OSError:
                         pass
     found.sort(key=lambda row: (row[2] is not None, row[2] if row[2] is not None else row[0], row[1]), reverse=True)
+    if latest_only:
+        # The batch the red badge belongs to, and nothing else. Eighty animated
+        # GIFs on one page are decoded by the browser all at once and every one
+        # of them stutters; the two the person is actually being asked about
+        # play properly on their own.
+        top = newest_batch(found)
+        return [row for row in found if row[2] is not None and top and row[3] == top]
     pending = sum(row[2] is not None for row in found)
     return found[:max(LIMIT, pending)]
 
@@ -136,11 +150,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urllib.parse.urlparse(self.path)
         q = urllib.parse.parse_qs(url.query)
-        exts = ('.gif',) if q.get('only') == ['gif'] else EXTS
+        only = q.get('only', [''])[0]
+        exts = ('.gif',) if only == 'gif' else EXTS
+        latest = only == 'latest'
         # The six-hour window is the default; ?age=all lifts it.
-        max_age = 0 if q.get('age') == ['all'] else MAX_AGE
+        max_age = 0 if q.get('age') == ['all'] or latest else MAX_AGE
         if url.path == '/stamp':
-            s = scan(self.roots, exts, max_age)
+            s = scan(self.roots, exts, max_age, latest)
             return self.send(200, 'text/plain', stamp(s).encode())
         if url.path == '/img':
             p = os.path.realpath(urllib.parse.parse_qs(url.query).get('p', [''])[0])
@@ -152,7 +168,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(404, 'text/plain', b'not found')
         if url.path != '/':
             return self.send(404, 'text/plain', b'not found')
-        s = scan(self.roots, exts, max_age)
+        s = scan(self.roots, exts, max_age, latest)
         now = newest_batch(s)
         def card(m, p, decision, batch):
             fresh = decision is not None and now is not None and batch == now
@@ -167,8 +183,11 @@ class Handler(BaseHTTPRequestHandler):
         body = ''.join(card(*row) for row in s) or '<p>No PNG/GIF yet.</p>'
         age_link = ('<a href="/?age=all">Tout l\'historique</a>' if max_age
                     else '<a href="/">Six dernières heures</a>')
-        body = (f'<nav><a href="/">All</a><a href="/?only=gif">GIF only</a>{age_link}'
-                f'<span class="t">{"6 h" if max_age else "sans limite d\'age"}</span></nav>') + body
+        body = (f'<nav><a href="/">All</a><a href="/?only=gif">GIF only</a>'
+                f'<a href="/?only=latest">À décider seulement</a>{age_link}'
+                f'<span class="t">'
+                f'{"derniere fournee" if latest else "6 h" if max_age else "sans limite d\'age"}'
+                f'</span></nav>') + body
         self.send(200, 'text/html; charset=utf-8', PAGE.format(body=body, stamp=stamp(s)).encode())
 
     def log_message(self, *a):

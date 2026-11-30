@@ -87,6 +87,51 @@ own peak sits 39 to 68 % through its window -- so the one at ACT_HIT collides.
 Four of the seven have a narrow hot zone and can be scheduled around it; Flare
 and Meteor cannot. Nothing in this recipe fixes that; it is the open problem.
 
+## 0b. BAKE OR DRAW? Decide this BEFORE you trim anything.
+
+Two roads leave the disc and only one of them suits a given effect.
+
+* **A BANK.** The composite picture, one bitmap a displayed frame, cropped to
+  its own box and blitted. What the sword arts and Fire 2 take.
+* **A PRIMITIVE.** An `@N` entry in `ffex` naming one of the engine's own
+  renderers, which draws the shape from numbers. No archive, no pool, no
+  unpack, and **zero bytes**. What Holy Explosion takes.
+
+**A big effect wants the primitive, and the bigger it is the more it wants it.**
+A bank pays per drawn byte, so its cost grows with the AREA of the picture: a
+thin blade is cheap at any height and a disc that fills the screen is ruinous.
+A primitive pays for the shape's description, which does not grow at all --
+Holy Explosion's ring stack covers the screen for 41 ticks and costs nothing on
+disc, where the same thing baked would not fit the pool for a single frame.
+
+**Three mechanical tests, any one of which routes it to the primitive.** Run
+the export once and read them off; none needs a judgement:
+
+    hauteur au-dessus des pieds > 82      the camera cannot frame it
+    boite max  >  roughly 100x80          the box is most of the screen
+    N images sur M  with N/M < 1/2        the pool cannot hold it
+
+Measured, on the three that failed this way:
+
+    Holy    E015   boite 125x143   128 px   16 images sur 77 (21%)   echelle 0.282
+    Meteor  E047   boite  34x115   167 px   64 sur 64 mais echelle 0.080
+    Meteor  E047   boite 142x236   120 px    1 image sur 70 (1%)     --fit 400
+
+Read the Meteor rows together: at the scale that fits the camera's height
+budget the rock is an eighth of its size and invisible, and at its real size
+the pool holds **one frame of seventy**. There is no setting between those two
+that works, and hunting for one is the day this section exists to save.
+
+Both of those are **already known to work procedurally** -- Meteor as a falling
+rock plus an expanding blast dome drawn as circles, Holy as the MIPS overlay of
+three native renderers that `effect_rip.py` says it is. The original draws them
+with code; so should we.
+
+**The tell before you even export:** `--ti-plan` prints `played` and the cost,
+and `effect_rip.py`'s header says which files are MIPS overlays. An effect that
+is a routine on the PlayStation is usually a routine here too (§10b, where
+thirty generators cover a hundred and ten files).
+
 ## 1. Find it and decode it
 
 Ability to effect: `g_battle_effect_ability_ids`, and the "2" spells are

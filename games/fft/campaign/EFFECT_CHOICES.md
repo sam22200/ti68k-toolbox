@@ -46,24 +46,25 @@ compresses, not a rule.
 
 ## Refused
 
-**`0x020` Haste (E032) does not read at all.** Green and blue sparkles with no
-silhouette; in four greys at this scale the TI shows a grey crumple over the
-target that the eye cannot separate from the scenery, identically in all three
-variants. Not a budget problem and not a trim problem -- there is nothing in
-the source that survives the quantisation. §11j has the four ways out, and the
-ripping plan already factors Haste onto Haste 2 and Slow, so one good picture
-could serve the family.
+**`0x00f` Holy (E015) cannot be a bank, and nor can `0x02c` Meteor (E047).**
+Both fail §0b's mechanical tests outright, and both are already known to work
+drawn: Meteor as a falling rock plus a blast dome of circles, Holy as the MIPS
+overlay of three native renderers it is. They want `@N` primitive entries, like
+Holy Explosion, which costs zero bytes of archive.
 
-**`0x00f` Holy (E015) cannot be a bank at all.** Measured: a 125x143 box on a
-160x100 screen, 128 px above the victim's feet against the camera's reach of
-82, 16 of its 77 images surviving the pool, and 154 ticks -- 5.1 s against the
-sword arts' 26 to 44. The exporter had to shrink it to scale 0.282, half the
-normal, just to meet the height budget, and the result is a camera staring at
-sky with a shrunken effect lost in it.
+    Holy    boite 125x143   128 px au-dessus des pieds   16 images sur 77
+    Meteor  boite  34x115   167 px                       echelle 0.080
 
-It is the case §10b names: **E015 is a MIPS overlay of three native
-renderers**, like Holy Explosion. It wants an engine primitive and an `@N`
-entry in the index -- no bank, no archive, no pool -- not a decoded one.
+**`0x020` Haste (E032) was refused in error, and the error is recorded because
+it is the instructive part.** The sheet showed a grey crumple and the verdict
+written here was "nothing in the source survives the quantisation". It was the
+SCALE: at the default 0.55 the rings are 30 px across and they vanish; at 0.9
+they are 61x85, 55 px above the feet -- inside the camera's reach -- and all 24
+images survive the pool at 10,316 bytes. An earlier render of exactly this
+effect, kept in the session's own scratchpad, read perfectly well.
+
+**Before calling an effect illegible, try it bigger** (§11f). An effect made of
+thin strokes needs the size that a solid shape does not.
 
 ## What the variants cost, in general
 

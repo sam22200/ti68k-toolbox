@@ -49,6 +49,7 @@ CAMPAIGN = HERE.parent / 'campaign'
 PY = str(ROOT / 'tools/pyenv/bin/python')
 TTBIN = ROOT / 'tools/gcc4ti-bin/bin/ttbin2oth'
 POOL = '4132,3000,6448,9510'           # FX_POOL, campaign/Makefile
+CAM_REACH = 82                         # rows cam_target can actually use above the feet
 
 
 def sh(cmd, cwd=None):
@@ -275,24 +276,39 @@ def main():
         panels = [(original_frames(a.id, work / 'orig', a.centre),
                    'ORIGINAL  (disque PS1)')]
         binary = build_carrier(abil, work)
-        rows, peak = [], None
+        rows, peak, heads = [], None, []
         for tag, extra in variants:
             bank, size, images, ticks, head = export(a.id, work / ('%s.bin' % tag), extra)
             fps = 30.0 * images / ticks if ticks else 0.0
+            heads.append(head)
             shots, p = film(binary, work, tag, a.id, abil, head, bank, a.global_, a.frames)
             peak = peak or p
             panels.append((shots, 'TI %-9s  %4.1f Ko   %4.1f fps   %d img'
                            % (tag, size / 1024.0, fps, images)))
             rows.append((tag, size, images, fps, extra))
-        title = '%s   E%03d / %s   |   viser < 10 Ko%s' % (
+        # AN EFFECT TALLER THAN THE CAMERA CANNOT BE JUDGED FROM THE PANELS.
+        # `cam_target` frames `head + FXB_CAM_PAD` on a hundred-row screen, so
+        # past CAM_REACH it points at sky and the TI panels come back empty --
+        # which reads as "the effect is invisible" when the truth is "the
+        # framing is impossible". Meteor (167 px) and Holy (128) both wasted a
+        # look that way. Say it on the sheet instead.
+        tall = max(heads) if heads else 0
+        title = '%s   E%03d / %s   |   viser < 10 Ko%s%s' % (
             name, a.id, a.abil,
-            '   |   pic %s / %s cycles' % peak if peak else '')
+            '   |   pic %s / %s cycles' % peak if peak else '',
+            '   |   !! %d px AU-DESSUS DES PIEDS, la camera en atteint %d :'
+            ' cadrage impossible, cet effet veut une primitive'
+            % (tall, CAM_REACH) if tall > CAM_REACH else '')
         gif = compose(panels, title, a.out / ('review-e%03d.gif' % a.id), a.height)
+    tall = max(heads) if heads else 0
 
     print(gif)
     for tag, size, images, fps, extra in rows:
         print('  %-10s %6d o  %5.1f Ko  %4.1f fps  %2d images   effect_export.py %d %s'
               % (tag, size, size / 1024.0, fps, images, a.id, ' '.join(extra)))
+    if tall > CAM_REACH:
+        print('  !! %d px au-dessus des pieds contre %d atteints par la camera :'
+              ' le cadrage est impossible, pas la banque' % (tall, CAM_REACH))
     print('  epingle : ti-view --decision %s' % gif)
     print('  verdict : la commande retenue -> campaign/Makefile + campaign/EFFECT_CHOICES.md')
     return 0
