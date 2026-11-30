@@ -1342,3 +1342,40 @@ sword and its impact (0 and 8) fit at full TI_SCALE: 32x175, 24 of 24 images,
 The rule that comes out of both: **when an effect has one object, the trim
 decides the scale**. An emitter nobody will look at, reaching high, costs every
 other emitter its size.
+
+
+## What the layer costs, archive and resident (2026-11-29)
+
+**The archive**, six banks and the index:
+
+| | .bin | .89y |
+|---|---:|---:|
+| Stasis Sword `ffe163` | 5,527 | 5,623 |
+| Split Punch `ffe164` | 6,677 | 6,773 |
+| Crush Punch `ffe165` | 4,186 | 4,282 |
+| Lightning Stab `ffe166` | 3,824 | 3,920 |
+| Dark Sword `ffe172` | 3,108 | 3,204 |
+| Night Sword `ffe173` | 6,379 | 6,475 |
+| index `ffex` | 90 | 186 |
+| **total** | **29,791** | **30,463** |
+
+29.1 KB of banks, 29.7 KB once they are TI variables. Holy Explosion is in none
+of it: the ring-stack renderer costs no archive at all.
+
+**The resident.** `ti-cc -o fftbat native_battle.c ...`, with and without the
+three flags:
+
+    la bataille livree                     58,993
+    + FFT_COMBAT_FX                        62,377   +3,384
+    + FFT_FX_KEEP                          63,405   +1,028
+    + FFT_FX_BAKED                         66,174   +2,769
+                                           +7,181 for the whole layer
+
+**AMS refuses a program above 65,514, so that is 660 over**, and the shipped
+chapter defines none of the three flags today. The layer is built, measured and
+checked on the carriers; switching it on in `fftbat` needs 660 bytes of cold
+code moved into a module image first.
+
+The thing to watch is therefore not how many effects are baked -- a bank is data
+and an index line -- it is the reader, which is paid once and does not grow with
+the catalogue.
