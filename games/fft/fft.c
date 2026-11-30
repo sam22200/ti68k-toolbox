@@ -196,6 +196,12 @@ static u8 fx_tall(void);                // ...and the picture gets out of a tall
 static u8 fx_wash_hold(void);           // ...which the action's clock waits out (fx_play.inc)
 static u8 fx_washing(void);             // ...and whether the effect is on screen right now
 static u8 fx_washes(void);              // ...and whether this ability holds the picture at all
+// The victim's pain, as ONE byte a frame: 0, or the tick of the wash it is on.
+// It is read by `unit_pose` and `hit_flash`, which run once a UNIT a frame, and
+// a function call there is not free -- computing it per unit cost 7,000 cycles a
+// frame on a 13-actor board, measured, because it is enough to stop `unit_pose`
+// being inlined into the unit pass. `fx_wash_hold` sets it once a tick instead.
+static u8 fx_pain_on;
 #endif
 // Who keeps the white outline while an effect plays. The rule is the victim and
 // nobody else: a unit's outline is what lifts it off the scenery, and when every
@@ -4351,6 +4357,10 @@ u8 battle_line_clear(u8 a,u8 t)
 // frames of walking step i (to path[i + 1]): FFT's climbs, drops and jumps over a tile are slower
 static u8 step_frames(u8 i)
 {
+    // A step to a tile that is NOT adjacent is a direct move -- Fly or Teleport,
+    // the only two that make one (movement_runtime.inc). A walking path is
+    // tile-by-tile by construction, so this needs no state to tell them apart.
+    if ((u8)(PATH_X(i)-PATH_X(i+1)+1)>3||(u8)(PATH_Z(i)-PATH_Z(i+1)+1)>3) return FLY_FRAMES;
     return map_tiles[PATH_CELL(i)].stand!=map_tiles[PATH_CELL(i+1)].stand||
         (u8)(PATH_X(i)-PATH_X(i+1)+1)>2||(u8)(PATH_Z(i)-PATH_Z(i+1)+1)>2?CLIMB_FRAMES:WALK_FRAMES;
 }
@@ -4369,6 +4379,34 @@ static const u8 walk_q[WALK_FRAMES + CLIMB_FRAMES] = { 0, 9, 18, 27, 37, 46, 55,
 static const u8 walk_h[CLIMB_FRAMES] = { 0, 3, 5, 7, 8, 8, 8, 7, 5, 3 };
 #endif
 
+// A DIRECT step: the unit leaves the ground, crosses, and comes down.
+//
+// Fly and Teleport do not walk. `movement_direct` hands them any reachable tile
+// at once and `make_path_cell` makes a path of TWO points, origin and
+// destination (path_menu.inc), so what the presentation got was a climb: a
+// seven-pixel hop and ten frames, whatever the distance -- a unit sliding in a
+// straight line, through whatever stood between.
+//
+// The flags behind it are the source's own, read from the job's innate
+// movement: `core_movement_config` gives kind 0 for Fly (ability 507) and kind
+// 1 for Teleport (498/499), and only Fly sets `jump` to 31, so a flying unit
+// ignores height entirely. Eleven jobs carry it on the disc -- Juravis, Steel
+// Hawk and Cocatoris; Hyudra, Hydra and Tiamat; the Black Chocobo, Ahriman,
+// Plague, Flotiball and the Angel of Death. The ordinary Chocobo does not fly:
+// it walks on water.
+//
+// The arc rises 20 pixels, well clear of a unit's own 26, so the flight reads
+// as a flight and not as a long hop. It is NOT a pose change: the generic human
+// sheet has no wings, and no chapter shipped so far fields a flying monster.
+//
+// Teleport takes the same arc. The original shows a distortion there instead
+// (`battle_unit_animate_teleport_distortion`), which is a different piece of
+// work; an arc is at least not a slide.
+static const u8 fly_q[FLY_FRAMES] = { 0, 4, 7, 11, 14, 18, 21, 25, 28,
+                                      32, 36, 39, 43, 46, 50, 53, 57, 60 };
+static const u8 fly_h[FLY_FRAMES] = { 0, 5, 9, 13, 16, 18, 19, 20, 20,
+                                      20, 19, 18, 16, 13, 9, 5, 2, 0 };
+
 // FFT keeps a grounded human at the canal floor and selects the submerged SHP.
 // At depth 1 a hop above that floor uses the ordinary pose. Both endpoints of
 // a flat canal step are wet; a drop into water becomes submerged on landing.
@@ -4381,7 +4419,7 @@ u8 unit_in_water(u8 i)
     if (DC_OBJ(u->dc) || u->x >= MAP_W || u->z >= MAP_H) return 0;
     if (st.mode == M_WALK && st.sel == i && st.path_i + 1 < st.path_n) {
         u8 a=st.path_i;
-        if (step_frames(st.path_i) == CLIMB_FRAMES && st.walk_t) return 0;
+        if (step_frames(st.path_i) != WALK_FRAMES && st.walk_t) return 0;   // in the air
         // On a level step, change terrain at the tile edge.
         if (st.walk_t >= (WALK_FRAMES + 1) / 2 && step_frames(st.path_i) == WALK_FRAMES) a++;
         return map_tiles[PATH_CELL(a)].water;
@@ -4409,8 +4447,14 @@ static Feet unit_feet(u8 rot, u8 i)
         view_of(rot,PATH_X(b),PATH_Z(b),&u2,&v2);
         f.x = scene_x(rot, u, v); f.y = scene_y(u, v) + HH - sa * (HU / 2);
         x2 = scene_x(rot, u2, v2); y2 = scene_y(u2, v2) + HH - sb * (HU / 2);
-        if (step_frames(st.path_i) == CLIMB_FRAMES) { hop = walk_h[t]; t += WALK_FRAMES; }
-        q = walk_q[t];
+        {
+            u8 sf = step_frames(st.path_i);
+            if (sf == FLY_FRAMES) { hop = fly_h[t]; q = fly_q[t]; }
+            else {
+                if (sf == CLIMB_FRAMES) { hop = walk_h[t]; t += WALK_FRAMES; }
+                q = walk_q[t];
+            }
+        }
         f.x += ((x2 - f.x) * q) >> 6;
         f.y += (((y2 - f.y) * q) >> 6) - hop;
         f.depth = (u8)(u + v > u2 + v2 ? u + v : u2 + v2);
@@ -4501,6 +4545,14 @@ static u8 hit_flash(u8 i)
         return t<2||t>=10?1:2;
     }
 #endif
+#ifdef FFT_COMBAT_FX
+    // The wash lands in the middle of the effect, before the action's clock is
+    // released, so the flash runs on the wash's clock until ACT_HIT takes over.
+    if (st.mode == M_ACT && st.act_t < ACT_HIT && i == st.tgt && fx_pain_on) {
+        u8 p = (u8)(fx_pain_on - 1);
+        return p >= FX_PAIN_FLASH ? 0 : p < 2 || p >= 8 ? 1 : 2;
+    }
+#endif
     if (st.mode != M_ACT || i != st.tgt || !st.hit || st.abil == ABIL_DEFEND || !effect_damage(act_kind())
         || t >= FLASH_FRAMES) return 0;
     return t < 2 || t >= 10 ? 1 : 2;
@@ -4554,6 +4606,12 @@ static u8 unit_pose(u8 i)
                 : st.abil != NO_ABIL && abilities[st.abil].flags & (AF_EVADE | AF_ITEM) ? P_THROW : P_BLOW;
         if (i == st.tgt && st.act_t >= ACT_HIT && st.act_t < ACT_HIT + HIT_FRAMES && st.hit
             && effect_damage(act_kind())) return P_HIT;
+#ifdef FFT_COMBAT_FX
+        // ...and under a wash, from the middle of the effect: the action's clock
+        // is held at ACT_HIT - 1, so without this the victim stands untouched
+        // while the blade goes through it (fx_play.inc).
+        if (i == st.tgt && fx_pain_on) return P_HIT;
+#endif
     }
     if (!un->hp) return P_KO;
 #ifdef FFT_CHAPTER

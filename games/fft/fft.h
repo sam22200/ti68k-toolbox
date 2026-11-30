@@ -337,6 +337,8 @@ extern const Tile *map_tiles;           // read from ffti (fft.c)
 #endif
 #define WALK_FRAMES 7                  // frames per tile when a unit walks (FFT: 14 at 60 Hz)
 #define CLIMB_FRAMES 10                // a step up, down or over a tile (FFT: ~21)
+#define FLY_FRAMES 18                  // a DIRECT step: Fly and Teleport cross any
+                                       // distance in one, so it arcs and takes longer
 #define WATER_ROWS (UNIT_FOOT - HU)    // depth 1: crop at the projected surface, clear edge above it
 #define PATH_MAX 16
 #define AI_GLIDE 3                     // AI turns: frames per tile of the cursor gliding to the
@@ -373,6 +375,7 @@ extern const Tile *map_tiles;           // read from ffti (fft.c)
 #define ACT_HIT 16
 #define HIT_FRAMES 24
 #define FLASH_FRAMES 12                 // light 2, white 8, light 2, then normal
+#define FX_PAIN_FLASH 10                // the same flash on the wash's clock (fx_play.inc)
 #define BLADE_END (ACT_HIT + 3)         // blade stays through the impact, then put away
 #define NUM_RISE 8
 #define NUM_T 24
