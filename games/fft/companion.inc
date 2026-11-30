@@ -33,6 +33,8 @@ static u16 __attribute__((unused)) special(u8 a,u8 t,AbId ab,u8 query){return co
 #include "magic_evasion.inc"
 #undef punch_strike
 #include "punch_strike.inc"
+#undef knockback
+#include "knockback.inc"
 #endif
 u16 mod_entry(u8 op,u8 a)
 {
@@ -44,6 +46,7 @@ u16 mod_entry(u8 op,u8 a)
     if(op==243)return magic_hit(M.cast_actor,M.cast_ref,M.cast_ability,a);
     if(op==244)return magic_target(M.cast_ref);
     if(op==245)return punch_strike(M.cast_actor,M.cast_ref,M.cast_ability,M.math_r);
+    if(op==246){knockback(M.cast_actor,M.cast_ref);return 0;}
 #endif
     if(op==252){window_blit(M.cast_ref);return 0;}
     // The wide monster bodies draw from here: their renderer is far too big for the
