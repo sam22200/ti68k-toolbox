@@ -735,6 +735,36 @@ E007 and E015 share `update_ring_stack_mesh_state` with E167, so their first
 **Check the decompilation before measuring anything about an effect's
 behaviour.** It is in the tree, read-only, and not in git.
 
+### How a ring stack would be drawn here (Holy Explosion, planned)
+
+The decompilation gives the whole shape, so this is design and not guesswork.
+Per frame the original:
+
+1. takes **two sines and two cosines** -- `rsin(spin)`, `rsin(spin + 45 deg)`
+   and their cosines -- and mirrors them into the eight points of a row. On the
+   TI that is a 256-entry table and **four 16-bit multiplies a row**, 36 for the
+   whole lattice, because the other four points are negations;
+2. walks **nine rows**, each one `growth.vy` higher and `growth.vz` wider than
+   the last, with both increments themselves growing by a per-row step -- so the
+   stack flares as it climbs. Two adds a row;
+3. projects the 72 points. The battle camera is a fixed isometric transform
+   here, shifts and adds, where the original pays the GTE;
+4. draws 8 rings x 8 quads. **This is the part not to copy.** At 160x100 the
+   mesh reads as a spinning cone of nine octagons: fill the eight bands between
+   consecutive rings by scanline, each in the grey its row takes from
+   `g_effect_ring_stack_mesh_brightness_table`, and the texture scroll becomes
+   which of the four greys a band sits on.
+
+Estimated, NOT measured: a few thousand cycles for the lattice and the
+projection, and a convex scanline fill over the 50-ish rows the cone covers. It
+has to be built and put under `ti-cycles` before any number here is worth
+quoting -- see section 12, the 10 KB promise.
+
+What makes it worth building rather than baking: **thirty-one effects are this
+routine**, its sibling `update_ring_mesh_state` is thirty-two more, and a
+primitive costs no archive, no pool and no borrow. Baking E167 would cost 2,216
+bytes for one effect whose shape the decoder has never been checked against.
+
 ## 11. Which effect an ability plays, and how to find out
 
 **There is no ability-to-effect table on the disc** (disc-map.md): the 14-byte
@@ -760,29 +790,57 @@ plus a script, and it was invisible to the data-only scan.
 
 Verified, all seven of Orlandu's sword arts:
 
-    set  idx  abil   ability          file  kind  img  ticks  archive  pic 68000
-    0x1d  0   0x09b  Stasis Sword     E163  data   24    48     5,642  345,958
-    0x1d  1   0x09c  Split Punch      E164  data   32    64     6,185  348,222
-    0x1d  2   0x09d  Crush Punch      E165  data   21    42     3,859  344,632
-    0x1d  3   0x09e  Lightning Stab   E166  data   13    26     2,614  351,850
-    0x1d  4   0x09f  Holy Explosion   E167  CODE   21     -         -        -
-    0x20  1   0x0a4  Dark Sword       E172  data   22    44     3,521  347,776
-    0x20  0   0x0a5  Night Sword      E173  data   32    64     6,369  340,166
-                                            ----  ---          ------
-                                             six  144          28,190  + 78 o d'index
+    set  idx  abil   ability          file  kind   img  ticks  archive  pic 68000
+    0x1d  0   0x09b  Stasis Sword     E163  bank    25    50     2,257  335,788
+    0x1d  1   0x09c  Split Punch      E164  bank    30    60     2,058  335,806
+    0x1d  2   0x09d  Crush Punch      E165  bank    21    42     3,994  336,982
+    0x1d  3   0x09e  Lightning Stab   E166  bank    13    26     3,359  353,126
+    0x1d  4   0x09f  Holy Explosion   E167  NATIF    -    41         0  343,742
+    0x20  1   0x0a4  Dark Sword       E172  bank    22    44     3,108  346,060
+    0x20  0   0x0a5  Night Sword      E173  bank    32    64     6,379  343,838
+                                            -----  ---          ------
+                                             sept  143          21,155  + 90 o d'index
 
-Shipped, all six: `packages/core.json` owns them (an effect belongs to the
-ability, not to the chapter the battle is in) and the core group went from
-711,634 to 740,196 transport bytes -- **28,562 for the whole layer**. Peaks are
-the `battle-fx` 13-actor worst case, PC and 68000 agreeing, against the 360,000
-budget.
+All seven of Orlandu's sword arts, nothing cropped. Six are baked banks and
+Holy Explosion is the engine's own ring-stack renderer (section 11d), which
+costs no archive at all.
 
-The Holy Sword set is E163..E167, contiguous. All six data files have had the
-human trim of step 2 and are shipped; the sizes are in the table above.
+Shipped: `packages/core.json` owns the banks (an effect belongs to the ability,
+not to the chapter the battle is in). The core group is 716.0 KB with the whole
+layer in. Peaks are the `battle-fx` 13-actor worst case, PC and 68000 agreeing,
+against the 360,000 budget.
 
-E167 exports to twenty-one coherent frames even though it is code, so the decoder
-reads a structure it was not written for. **That one is not verified against what
-the original draws**, unlike the six data files whose shapes were checked.
+The Holy Sword set is E163..E167, contiguous. The six data files have had the
+human trim of step 2; E167 is code and is drawn natively instead (section 11d).
+
+## 11a. THE CANVAS IS NOT THE SCREEN
+
+`effect_export.py` used to render onto a 160x100 canvas with the victim's feet
+in the MIDDLE of it. An effect therefore had **fifty rows of headroom and
+everything above them was cut**, silently: Split Punch came out with a flat top,
+Lightning Stab with no beginning, and the "hauteur au-dessus des pieds" the
+camera frames on was the canvas edge rather than the effect.
+
+The canvas is three screens tall now and the feet sit near its bottom. What that
+showed is the real problem: **the originals are far taller than the
+calculator.** At TI_SCALE, above the victim's feet:
+
+    Split Punch 185 px   Stasis Sword 162   Lightning Stab 124
+    Crush Punch  82      Night Sword   79   Dark Sword      70
+
+The screen has a hundred rows. The original zooms its camera right in; this
+engine keeps the battlefield. So an effect taller than `--fit` is **scaled down,
+never cropped**, and `cam_target` then puts the victim near the bottom with the
+whole effect above her: a head of 79 leaves her feet at row 93 and the top at
+row 14.
+
+**A vertical squash does not work.** Keeping the width and giving only the
+height is tempting -- it is the width that carries a shape at this size -- but a
+tall thin pillar squashed to 0.38 is a lump and Lightning Stab's diagonal
+becomes a smear. Tried, looked at, reverted. The scale is uniform.
+
+`--fit` is per effect where the cycles ask for it: Dark Sword at 80 measures
+358,530 of a 360,000 budget, so it takes 64 and its box goes 40x78 to 31x70.
 
 ## 11b. AN EFFECT IS NOT FINISHED UNTIL ITS ABILITY IS MARKED STAGED
 
@@ -837,6 +895,75 @@ carries a hold, and every staged bit is one `fx_known` covers.
 `--fx-abil` takes any entry of the `ffex` index, which is what fifty of them
 will need.
 
+## 11c. THE VICTIM HAS TO HURT WHILE THE EFFECT PLAYS
+
+The held clock has a second consequence nobody asks about until they watch the
+film: `st.act_t` sits at `ACT_HIT - 1` for the whole wash, so everything keyed
+on `ACT_HIT` -- the hit pose, the flash, the damage number -- waits with it, and
+the victim stands untouched while the effect goes through it.
+
+The number is *supposed* to wait (that is `FX_RESULT_LEAD`). The pain is not.
+`fx_pain_t()` starts it at the middle of the wash and `fx_pain(i)` says who:
+damage, or a status landed on the other team. The two windows meet the ordinary
+one at `ACT_HIT`, so the reaction outlasts a plain blow -- 48 ticks of Stasis
+Sword give 24 + 12 + 24 frames against a blow's 24.
+
+**The sprite does not shake.** Measured on the original, a plain Attack at
+Gariland: the reaction is a white flash plus the damaged pose, and the victim's
+bounding box is still to the pixel from the hit to the end of the window. So
+there is nothing to reproduce there -- and it is just as well, because the unit
+blit cache is keyed on `x & 15` and a one-pixel horizontal jitter would charge
+`HUMAN_MISS_K` (16,000 cycles) on every frame of the wash. A VERTICAL jitter
+would be free, the cache not being keyed on y; it is simply not what the
+original does.
+
+**It is one byte, set once a tick, and that is not a detail.** The first version
+asked the question inside `unit_pose` and `hit_flash`, which run once a UNIT a
+frame: 7,000 cycles a frame on a 13-actor board, measured, on frames where no
+pain was drawn. The predicate is cheap; the call is not -- it is enough to stop
+`unit_pose` being inlined into the unit pass. `fx_wash_hold` writes `fx_pain_on`
+once a tick and the drawing sites read the byte. The cost went to +2,700, which
+is the one recomposition the pose change really costs, and Lightning Stab keeps
+5,450 of its 360,000.
+
+**And the carrier has to make the blow LAND.** `battle-fx` set `st.effect_kind`
+but never `st.hit`, so the walk had been pricing a miss all along -- no pain, no
+number, a Miss plate. One line, and three of the six checksums moved.
+
+## 11d. A NATIVE ROUTINE FAMILY: the ring stack
+
+Holy Explosion is drawn by the engine, not baked, and it is the pattern for the
+other twenty-nine families.
+
+**The index carries it.** An `ffex` entry whose name starts with `@` is native:
+the byte that used to be reserved holds the renderer's id and the first two of
+the name hold the wash's length in ticks, which a bank would otherwise have
+given. `0x09f:@1:72:41` is the whole of it -- no bank, no archive, no pool, no
+borrow. Adding the next family is a line here and a case in `fx_native`.
+
+**The shape comes from the decompilation, not from the decoder.** Nine lattice
+rows of eight points, growing in radius and height by per-row steps, 8 x 8
+textured quads, the texture scrolling in v. And E167's own geometry entry off
+the disc (`tools/effect_mesh.py` already models it): radius 16 -> 10 world
+units, rows 32 apart collapsing to 0, spin 48/4096 a frame slowing to a stop,
+over 41 frames.
+
+**Then throw most of it away.** Eight quads around a sixteen-pixel circle are
+two pixels each: none of the rotation reads, and filling sixty-four of them
+costs more than the layer has. What reads is the CYLINDER. So the lattice is not
+computed at all -- a cylinder's silhouette is its radius, and the radius is the
+one number the lattice would have given -- the quads become one span a screen
+row, and the v scroll becomes the rings themselves, climbing it. Straight sides
+and straight rings read as a LADDER: the column tapers three pixels over its
+height and each ring is a three-row ellipse.
+
+**The first version cost 409,278 of a 360,000 budget.** Not the geometry -- the
+drawing calls. `fx_span` and `fx_dot` each work out `y * RT_PBYTES`, three
+multiplies a row over seventy rows, and `fx_ring` adds a 32-bit divide ten times
+more. Walking the plane pointers down the column and setting the two edge pixels
+in place took it to **343,742 with the same checksum**. When a primitive is over
+budget, look at the per-row calls before the maths.
+
 ## 12. How to not waste a day
 
 - **Film the 68000, not the PC.** Three separate faults in this work were
@@ -861,6 +988,10 @@ will need.
   at the drawing code: something optional was allowed to run because the frame
   under-reserved. Section 11b is that bug, found after an hour of reading the
   blit.
+- **Render on a canvas bigger than the screen.** A crop at the canvas edge
+  looks exactly like an effect that ends there, and the measurement taken from
+  it -- the height the camera frames on -- is then the canvas and not the
+  effect. Section 11a cost a round of "the blade is cut off".
 - **Run `make test` before you start, not only after.** `combat-fx-test` and
   `unit-blit-test` were already red on `main` -- the held clock had changed what
   the focus walk means and `unit_blit_covered` had grown an argument -- and an

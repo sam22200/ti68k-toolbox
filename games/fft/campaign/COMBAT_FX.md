@@ -985,3 +985,152 @@ hold the same length by construction. `FX_HOLDS` is 12.
 
 `check_capacity_render.py --fx-abil <id>` prices any entry of the `ffex` index on
 the same carrier; `--fx-stasis` is kept as it was.
+
+## The victim's pain, on the wash's clock (2026-11-29)
+
+An ordinary blow lands at `ACT_HIT`: the target flashes for `FLASH_FRAMES` and
+holds `P_HIT` for `HIT_FRAMES`. Under a wash the action's clock is **held** at
+`ACT_HIT - 1`, so that reaction could only start once the hold was released --
+`FX_RESULT_LEAD` ticks before the effect's last image -- and the victim stood
+there untouched while the blade went through it.
+
+It starts at the **middle of the wash** now. `fx_pain_t()` counts from
+`fx_wash_t >= n/2`, `fx_pain(i)` adds what counts as harm, and the two drawing
+sites read them: `unit_pose` returns `P_HIT`, `hit_flash` runs the same two-tone
+flash on the wash's clock until `ACT_HIT` takes the ordinary one over. The two
+windows meet, so the pain outlasts a plain blow: Stasis Sword's 48 ticks give
+24 + 12 + 24 frames against a blow's 24.
+
+**Harm is damage or a status landed on the other side.** `effect_damage` is the
+engine's own test and already covers the drains; a sword art that inflicts Stop
+is no gentler. The status case is restricted to a target on the other team, or
+a Haste cast on one's own unit would make it recoil.
+
+**The sprite does not move.** Measured on the original (a plain Attack at
+Gariland, `tools/` capture): the reaction is a white flash and the damaged pose,
+and the victim's bounding box is still to the pixel from the hit to the end.
+There is no positional shake to reproduce -- and a 1-pixel horizontal jitter
+would have cost `HUMAN_MISS_K` (16k) every frame, because the unit blit cache is
+keyed on `x & 15`.
+
+**It is ONE byte, set once a tick.** `unit_pose` and `hit_flash` run once a
+UNIT a frame, and the first version called a predicate there: 7,000 cycles a
+frame on a 13-actor board, measured, on frames where no pain was drawn at all.
+It is not the predicate -- it is that a call to a function defined 3,000 lines
+further down is enough to stop `unit_pose` being inlined into the unit pass.
+`fx_wash_hold` writes `fx_pain_on` once a tick instead and the two sites read
+the byte.
+
+Cost, `battle-fx` at 13 actors, against 360,000: Stasis 348,658, Split Punch
+350,922, Crush Punch 347,332, Lightning Stab 354,550, Dark Sword 350,476, Night
+Sword 343,586 -- about +2,700 on the peak, the one recomposition the pose change
+costs. **Lightning Stab has 5,450 cycles left**, the tightest of the six.
+
+The gate's own walk now sets `st.hit` too. Without it `battle-fx` priced a MISS:
+no pain, no number, a Miss plate -- the one case of an effect whose cost nobody
+needs. The `battle-fx` checksums move accordingly (`28A3`, `F8CF`, `32AF` for the
+three that changed).
+
+
+## The canvas was not the screen (2026-11-29)
+
+Split Punch's column came out with a flat top and Lightning Stab's bolt with no
+beginning. Neither was the trim: `effect_export.py` rendered onto a 160x100
+canvas with the victim's feet in the MIDDLE of it, so an effect had fifty rows
+of headroom and everything above them was simply cut -- and the "hauteur
+au-dessus des pieds" the camera is framed on was the canvas edge rather than the
+effect.
+
+The render is three times as tall now and the feet sit near its bottom. What
+that showed is that the originals are far taller than the calculator: **Split
+Punch stands 185 pixels above the victim's feet at TI_SCALE, Stasis Sword 162,
+Lightning Stab 124**, where the screen has a hundred rows in all. The original
+zooms its camera right in; this one keeps the battlefield.
+
+So an effect taller than `--fit` (64 rows by default, 80 for most of them) is
+**scaled down, never cropped**, and the camera then puts the victim near the
+bottom with the whole effect above her -- `cam_target` frames on
+`head + FXB_CAM_PAD`, so a head of 79 leaves her feet at row 93 and the effect's
+top at row 14.
+
+A vertical squash was tried first, to keep the width: a tall thin pillar
+squashed to 0.38 is a lump and Lightning Stab's diagonal becomes a smear.
+Reverted; the scale is uniform.
+
+| | echelle | boite | archive | pic `battle-fx` |
+|---|---:|---|---:|---:|
+| Stasis Sword | 0.263 | 24x77 | 2,257 | 335,788 |
+| Split Punch | 0.237 | 15x75 | 2,058 | 335,806 |
+| Crush Punch | 0.530 | 32x80 | 3,994 | 336,982 |
+| Lightning Stab | 0.352 | 43x78 | 3,359 | 353,126 |
+| Dark Sword | 0.496 | 31x70 | 3,108 | 346,060 |
+| Night Sword | 0.440 | 44x81 | 6,379 | 343,838 |
+
+Dark Sword keeps `--fit 64` of its own: at 80 its box is 40x78 and the scenario
+measured 358,530, which is 1,470 of margin and not a margin.
+
+## Holy Explosion, natively (2026-11-29)
+
+The first of FFT's own routine families drawn by the engine rather than baked.
+
+`effect_e167_update_ring_stack_mesh_state` is **thirty-one of the 199 effect
+files** on its own, and its sibling `update_ring_mesh_state` thirty-two more.
+The decompilation gives the whole shape in a comment: nine lattice rows of eight
+points forty-five degrees apart, mirrored from two rsin/rcos pairs, growing in
+radius and height by per-row steps, 8 x 8 textured quads between them, the
+texture scrolling in v, a brightness per row. E167's own geometry entry, read
+off the disc: radius 16 -> 10 world units, rows 32 units apart collapsing to 0,
+spin 48/4096 a frame slowing to a stop, anchored on the target, over the
+forty-one frames its timeline gives it.
+
+**What survives at 160x100.** Eight quads around a sixteen-pixel circle are two
+pixels each: none of the rotation reads and filling sixty-four of them costs
+more than the layer has. What reads is the cylinder -- its width, its height,
+and the texture travelling up it. So the lattice is not computed at all (a
+cylinder's silhouette is its radius, and the radius is the one number the
+lattice would have given), the quads become one span a screen row, and the v
+scroll becomes the rings: three-row ellipses crossing the column and climbing
+it. Straight sides and straight rings read as a ladder -- that was the first
+version -- so the column tapers three pixels over its height.
+
+**It is not free, and the first version was not affordable: 409,278.** A fifth
+of that was `y * RT_PBYTES`, three multiplies a row through `fx_span` and
+`fx_dot`, and `fx_ring`'s 32-bit divide ten more times on top. Walking the plane
+pointers and setting the two edge pixels in place took it to **343,742**, same
+checksum, 16,258 of margin.
+
+It costs **nothing in archive**: no bank, no pool, no borrow. The index entry
+carries the renderer's id in the byte that used to be reserved and the wash's
+length in the first two of the name (`0x09f:@1:72:41`), so adding the next
+family is a line in `ffex` and a case in `fx_native`.
+
+Measured staged like the others (`effect_stage_set.py`): it dims, 11.5 of a
+53.7-bright screen.
+
+## A direct step arcs (2026-11-29)
+
+Fly and Teleport do not walk. `movement_direct` hands them any reachable tile at
+once and `make_path_cell` makes a path of TWO points, so the presentation gave
+them a climb: a seven-pixel hop and ten frames, whatever the distance -- a unit
+sliding in a straight line through whatever stood between.
+
+`step_frames` now returns `FLY_FRAMES` (18) for a step to a tile that is not
+adjacent, which needs no state: a walking path is tile-by-tile by construction.
+`unit_feet` lifts the unit along `fly_h`, an arc peaking at **20 pixels**, well
+clear of a unit's own 26, and `unit_in_water` leaves it dry while it is up
+there.
+
+The flags behind it are the source's own, read from each job's innate movement
+and already checked against retail MIPS by `tools/movement_oracle.py` over 128
+configurations: `core_movement_config` gives kind 0 for Fly (ability 507) and
+kind 1 for Teleport (498/499), and only Fly sets `jump` to 31, so a flying unit
+ignores height entirely. **Eleven jobs carry Fly on the disc**: Juravis, Steel
+Hawk and Cocatoris; Hyudra, Hydra and Tiamat; the Black Chocobo, Ahriman,
+Plague, Flotiball and the Angel of Death. The ordinary Chocobo does not fly --
+it walks on water, with the Black and the Red; the Red also ignores height.
+
+**It is not a pose change.** The generic human sheet has no wings and no chapter
+shipped so far fields a flying monster, so what the arc has for a subject is a
+human crossing a gap. Teleport takes the same arc; the original shows a
+distortion there instead (`battle_unit_animate_teleport_distortion`), which is
+its own piece of work.
