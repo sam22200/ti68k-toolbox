@@ -71,6 +71,45 @@ def export(effect_id, out, extra):
     return out, out.stat().st_size, int(m.group(1)), int(m.group(2)), int(h.group(1)) if h else 0
 
 
+def battle_frames(skill_set, index, out, frames=240):
+    """The ORIGINAL playing it in a real Gariland battle, whole screen.
+
+    This is the left panel whenever the ability can be staged, and it is what
+    makes the sheet a comparison instead of two unrelated pictures: a battle on
+    the left, the same battle on the right, a soldier in each for scale. The
+    effect drawn on black next to a TI screen compares a shape against a scene
+    and tells you nothing about size -- which is how Haste came to be exported
+    at nearly twice the size the original plays it.
+
+    The run is cached: the emulator takes minutes and the frames do not change.
+    """
+    from PIL import Image
+    out.mkdir(parents=True, exist_ok=True)
+    have = sorted(out.glob('p*.png'))
+    if not have:
+        sh([PY, HERE / 'effect_film_ps1.py', skill_set, index, out,
+            '--frames', str(frames)])
+        have = sorted(out.glob('p*.png'))
+    if not have:
+        sys.exit('%s/%d: the staged battle filmed nothing' % (skill_set, index))
+    ims = [Image.open(f).convert('RGB') for f in have]
+
+    # TRIM TO THE WASH, by the dim. The film starts when the cast is ordered and
+    # most of it is wind-up: camera, poses, the ability name. Every frame of that
+    # differs from the last, so the generic window detector calls the whole film
+    # active and the panels then play a menu against a fireball. The original
+    # DARKENS while an effect plays -- that is the staged bit, measured the same
+    # way in effect_stage_set.py -- so the frames under 60 % of the opening
+    # brightness are the effect, and nothing else has to be understood about it.
+    lum = [sum(im.convert('L').resize((80, 60)).getdata()) / 4800.0 for im in ims]
+    bright = sum(lum[:5]) / 5.0
+    dark = [i for i, v in enumerate(lum) if v < bright * 0.6]
+    if dark:
+        a, b = max(0, dark[0] - 4), min(len(ims) - 1, dark[-1] + 4)
+        ims = ims[a:b + 1]
+    return ims
+
+
 def original_frames(effect_id, out, centre=None):
     """The original's own frames, cropped to the box anything ever moves in.
 
@@ -161,6 +200,26 @@ def film(binary, work, tag, effect_id, abil, head, bank, global_, frames):
     return [Image.open(f).convert('RGB') for f in files], (peak.groups() if peak else None)
 
 
+def dim_window(ims):
+    """The frames the picture is DARKENED for: the wash, on either machine.
+
+    One rule for both sides. The original dims while a staged effect plays and
+    so does the port -- that is the whole point of the staged bit -- so the
+    frames under 60 % of the opening brightness are the effect, on a PS1 film
+    and on a TI film alike. The generic "differs from frame zero" window calls
+    a camera move and an ability name active too, which is how a menu came to
+    be played against a fireball.
+    """
+    lum = [sum(im.convert('L').resize((64, 48)).getdata()) / 3072.0 for im in ims]
+    if not lum:
+        return None
+    bright = sum(lum[:5]) / 5.0
+    dark = [i for i, v in enumerate(lum) if v < bright * 0.6]
+    if not dark:
+        return None
+    return max(0, dark[0] - 3), min(len(ims) - 1, dark[-1] + 3)
+
+
 def active(ims):
     """The first and last frame that differ from the first: where it happens.
 
@@ -176,7 +235,7 @@ def active(ims):
     return (hot[0], hot[-1]) if hot else (0, len(ims) - 1)
 
 
-def compose(panels, title, out, height, panel_w=330):
+def compose(panels, title, out, height, panel_w=336):
     """panels: [(frames, caption)] left to right, time-aligned on their windows.
 
     THE TI PANELS ARE SCALED BY A WHOLE NUMBER. A 160x100 screen fitted to an
@@ -189,14 +248,18 @@ def compose(panels, title, out, height, panel_w=330):
     """
     from PIL import Image, ImageDraw
     pad, gap, bar = 8, 8, 32
-    spans = [active(f) for f, _ in panels]
+    spans = [dim_window(f) or active(f) for f, _ in panels]
     n = max(b - a for a, b in spans) + 1
 
     def fit(im, whole):
         w, h = im.size
         s = min(panel_w / w, height / h)
-        if whole:
-            s = max(1, int(s))
+        # EVERY panel takes a whole-number scale, the PS1 one included: it is a
+        # 256x240 screen and shrinking it by 0.87 is what made the left panel
+        # look smaller than the calculator's, which is precisely the comparison
+        # the sheet exists to make. At 336x242 the TI fits at x2 and the PS1 at
+        # x1, and the two are then honest about size.
+        s = max(1, int(s))
         im = im.resize((max(1, int(w * s)), max(1, int(h * s))), Image.NEAREST)
         c = Image.new('RGB', (panel_w, height), (20, 20, 24))
         c.paste(im, ((panel_w - im.size[0]) // 2, (height - im.size[1]) // 2))
@@ -212,7 +275,7 @@ def compose(panels, title, out, height, panel_w=330):
             a, b = spans[k]
             j = min(len(frames) - 1, a + (i * (b - a) // max(1, n - 1)))
             x = pad + k * (panel_w + gap)
-            c.paste(fit(frames[j], k > 0), (x, pad))
+            c.paste(fit(frames[j], True), (x, pad))
             d.text((x, pad + height + 4), caption, fill=(225, 225, 225))
         d.text((pad, pad + height + 18), title, fill=(255, 210, 120))
         out_frames.append(c)
@@ -240,6 +303,13 @@ def main():
     ap.add_argument('--scale', default=None)
     ap.add_argument('--fit', default=None)
     ap.add_argument('--map-centre', dest='centre', default=None)
+    ap.add_argument('--set', dest='skill_set', default=None,
+                    help='stage it on the PS1 and film a REAL battle for the left '
+                         'panel: the skill set, e.g. 0x0c for Time Magic')
+    ap.add_argument('--index', type=int, default=None,
+                    help='...and its place in that set (Haste is 0x0c 0)')
+    ap.add_argument('--ps1-cache', type=Path, default=None,
+                    help='where the staged battle is kept between runs')
     ap.add_argument('--global', dest='global_', action='store_true',
                     help='the original plays it once over the area, not per victim')
     ap.add_argument('--gain-share', type=float, default=0.5, metavar='F',
@@ -250,7 +320,7 @@ def main():
     ap.add_argument('--factor', type=float, default=0.70, help='...and its core')
     ap.add_argument('--out', type=Path, default=ROOT / 'x/fx-review')
     ap.add_argument('--frames', type=int, default=150)
-    ap.add_argument('--height', type=int, default=210)
+    ap.add_argument('--height', type=int, default=242)
     ap.add_argument('--speed', default=None, help="joue le lavage N fois plus vite")
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
@@ -283,8 +353,13 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix='fft-review-') as tmp:
         work = Path(tmp)
-        panels = [(original_frames(a.id, work / 'orig', a.centre),
-                   'ORIGINAL  (disque PS1)')]
+        if a.skill_set is not None and a.index is not None:
+            cache = a.ps1_cache or (a.out / ('ps1-e%03d' % a.id))
+            panels = [(battle_frames(a.skill_set, a.index, cache),
+                       'ORIGINAL  PS1, vraie bataille')]
+        else:
+            panels = [(original_frames(a.id, work / 'orig', a.centre),
+                       'ORIGINAL  (quads sur noir -- PAS une echelle)')]
         binary = build_carrier(abil, work)
         rows, peak, heads = [], None, []
         for tag, extra in variants:
