@@ -10,6 +10,11 @@ when captures or decision markers change.
   ti-view --decision IMAGE...       pin these images with a Decision badge
   ti-view --clear-decision IMAGE... remove their decision markers after a verdict
 
+Each pinned card carries a **Vu** button, which is the same thing from the
+browser: a verdict is given by looking, and walking back to a terminal to type
+the path of what you just looked at is the kind of friction that leaves markers
+pinned for weeks.
+
 One --decision call is one BATCH, and the newest batch wears a red "À décider"
 badge: those are the decisions just pushed, the ones still waiting on a verdict.
 Push a newer batch and the previous one falls back to the plain Décision badge,
@@ -126,6 +131,8 @@ body{{margin:0;padding:12px;background:#222;color:#ddd;font:14px -apple-system,s
 .latest{{border-color:#ff4d4d}}
 .badge{{background:#ffc857;color:#222;border-radius:3px;padding:2px 6px;font-weight:bold}}
 .badge.now{{background:#ff4d4d;color:#fff}}
+.seen{{background:#2d7;color:#063;border:0;border-radius:3px;padding:3px 10px;
+  font:bold 12px -apple-system,sans-serif;cursor:pointer}}
 img{{max-width:100%;image-rendering:pixelated;background:#555;min-width:min(480px,100%)}}
 </style></head><body>{body}<script>
 const v={stamp!r};setInterval(()=>fetch('/stamp'+location.search).then(r=>r.text()).then(s=>{{if(s!==v)location.reload()}}),2000);
@@ -158,6 +165,17 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == '/stamp':
             s = scan(self.roots, exts, max_age, latest)
             return self.send(200, 'text/plain', stamp(s).encode())
+        if url.path == '/seen':
+            # The Vu button: the same thing `--clear-decision` does, from the
+            # browser. Only ever REMOVES a marker, and only for a path already
+            # under a served root, so there is nothing here to abuse.
+            target = os.path.realpath(q.get('p', [''])[0])
+            if target.lower().endswith(EXTS) and any(target.startswith(r + os.sep) for r in self.roots):
+                marker = target + DECISION_SUFFIX
+                if os.path.exists(marker):
+                    os.unlink(marker)
+                return self.send(200, 'text/plain', b'ok')
+            return self.send(404, 'text/plain', b'not found')
         if url.path == '/img':
             p = os.path.realpath(urllib.parse.parse_qs(url.query).get('p', [''])[0])
             if p.lower().endswith(EXTS) and any(p.startswith(r + os.sep) for r in self.roots) \
@@ -175,7 +193,10 @@ class Handler(BaseHTTPRequestHandler):
             cls = ' decision' + (' latest' if fresh else '') if decision is not None else ''
             badge = ('<span class="badge now">À décider</span> ' if fresh
                      else '<span class=badge>Décision</span> ' if decision is not None else '')
-            return (f'<div class="c{cls}"><p>{badge}{html.escape(self.rel(p))} '
+            seen = (f'<button class=seen onclick="fetch(\'/seen?p='
+                    f'{urllib.parse.quote(p)}\').then(()=>location.reload())">Vu</button> '
+                    if decision is not None else '')
+            return (f'<div class="c{cls}"><p>{seen}{badge}{html.escape(self.rel(p))} '
                     f'{"<span class=g>GIF</span> " if p.lower().endswith(".gif") else ""}'
                     f'<span class="t">Fichier modifié le '
                     f'{time.strftime("%d/%m/%Y %H:%M:%S", time.localtime(m))}</span></p>'
