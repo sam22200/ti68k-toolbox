@@ -564,15 +564,17 @@ static const u8 fx_known[FX_ABILITIES / 8] = {
 // fallback when CATALOG has the effect layer switched off. Taking the number from
 // the animation rather than from a second measured on a screen keeps the two in
 // step -- the frames and the hold are then the same length by construction.
-#define FX_HOLDS 13
+#define FX_HOLDS 14
 static const u16 fx_hold_abil[FX_HOLDS] = { 0x0a5, 0x09b, 0x178, 0x17d, 0x170, 0x176, 0x177, 0x098,
-                                            0x09c, 0x09d, 0x09e, 0x0a4, 0x09f };
+                                            0x09c, 0x09d, 0x09e, 0x0a4, 0x09f, 0x011 };
 static const u8  fx_hold_tick[FX_HOLDS] = {    55,    33,    42,    44,    49,    49,    59,    91,
-                                               64,    42,    26,    44,    41 };
+                                               64,    42,    26,    44,    41,    42 };
 //   Night Sword 1.83 s, Stasis Sword 1.10 s, Echo Grass 1.40 s, Phoenix Down 1.47 s,
 //   Potion 1.63 s, Antidote 1.63 s, Eye Drop 1.97 s, Wish 3.03 s
 //   Split Punch 32 images, Crush Punch 21, Lightning Stab 13, Dark Sword 22
 //   Holy Explosion: the 41 frames its own timeline gives the ring stack
+//   Fire 2: 42, the bank's own length at --speed 1.8 (its timeline gives 76,
+//   which is 2.53 s against the sword arts' 26 to 44 -- see effect-to-ti §11h)
 
 // Twelve entries, scanned when an action is staged. Not cached: Work is full, and growing
 // it changes MOD_SIG and makes the core refuse every built module image (fx_focus.inc).

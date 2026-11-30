@@ -223,7 +223,7 @@ test: catalog-fx-test
 .PHONY: combat-fx-test
 # The combat-effect layer draws and decides nothing: the spec's single-impact
 # acceptance test (campaign/COMBAT_FX.md). Only this target builds FFT_COMBAT_FX.
-combat-fx-test:
+combat-fx-test: data/ffex.bin
 	@mkdir -p x/qa/fxdata
 	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
 	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -o x/qa/combat-fx-test \
@@ -233,7 +233,7 @@ combat-fx-test:
 # The parade is PRESENTATION ONLY: the batch commits once and the scalar state
 # the drawing reads is re-armed from it per victim. If that slips, an area cast
 # deals its damage twice, so the check walks one and asserts no HP moved.
-fx-parade-test:
+fx-parade-test: data/ffex.bin
 	@mkdir -p x/qa/fxdata
 	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
 	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED \
@@ -244,7 +244,7 @@ test: fx-parade-test
 .PHONY: catalog-fx-test
 # CATALOG's own switch: with the effects off the battle must play exactly what a
 # build with no `ffex` plays -- the one bit, read where it decides (fx_play.inc).
-catalog-fx-test:
+catalog-fx-test: data/ffex.bin
 	@mkdir -p x/qa/fxdata
 	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
 	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED \
