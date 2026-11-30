@@ -7,12 +7,23 @@
 // The HUD is composed afterwards and stays bright.
 //
 // rt.h: grey = light + 2 * dark, which makes the dimming bitwise, with no lookup table
-// and no per-pixel branch -- v -> min(v+1, 3) is exactly
-//     d' = d | l        l' = d | ~l
-// checked over the four levels and measured in experiments/gray/darken.c at 46,638
-// datasheet cycles over the whole 160x100 picture and both planes, with the row
-// unrolled: a five-iteration inner loop loses to the unrolled form, and widening the
-// work to the full 30-byte stride to flatten the loop costs more than it saves.
+// and no per-pixel branch.
+//
+// **THE SKY STAYS WHITE.** It used to be v -> min(v + 1, 3) over all four levels --
+// `d' = d | l`, `l' = d | ~l` -- which takes white to light grey, and the one thing a
+// 160x100 four-grey picture cannot spare is its white. Gariland's sky is most of the
+// top of the screen and it went grey for every effect.
+//
+// So white is left alone and the other three still step down:
+//
+//     blanc  (0,0) -> blanc        gris clair (1,0) -> gris fonce
+//     gris fonce (0,1) -> noir     noir (1,1) -> noir
+//
+//     d' = d | l        l' = d
+//
+// which is the old rule with `(b | ~a) & (a | b)` folded, and that simplifies to `b`.
+// It is CHEAPER as well as righter: no `not.l` at all, and the new light plane is the
+// old dark plane, so the asm ORs once per long word and swaps the two store addresses.
 //
 // The spec's second, deeper level was built, reviewed on the picture and dropped
 // (2026-11-27): it leaves the scenery on dark grey and black alone and the relief
@@ -34,11 +45,9 @@
 
 // The 160 visible pixels of a row are its first five long words (screen_scene()).
 //
-// On the 68000 this is fxdark.s. Measured against this very loop under ti-cycles, same
-// 100 rows and both planes: 46,638 cycles for the C, 42,010 for the asm, identical
-// output (campaign/COMBAT_FX.md). 9.9 %, and not more, because the map wants ten long
-// words at once and the machine has eight data registers -- movem cannot carry both
-// planes in one go, so it goes three words at a time and then two.
+// On the 68000 this is fxdark.s. The white-preserving rule needs one `or.l` a long word
+// and no temporary at all -- the new light plane IS the old dark plane -- so the asm
+// loads both, ORs, and writes each register file to the OTHER plane's address.
 #ifdef __m68k__
 void fx_dark_asm(u8 *l asm("%a0"), u8 *d asm("%a1"),
                  short rows asm("%d0"), long stride asm("%d1")) __attribute__((__regparm__(4)));
@@ -53,7 +62,7 @@ static void fx_dark(void)
         PlaneWord a0 = l[0], a1 = l[1], a2 = l[2], a3 = l[3], a4 = l[4];
         PlaneWord b0 = d[0], b1 = d[1], b2 = d[2], b3 = d[3], b4 = d[4];
         d[0] = b0 | a0; d[1] = b1 | a1; d[2] = b2 | a2; d[3] = b3 | a3; d[4] = b4 | a4;
-        l[0] = b0 | ~a0; l[1] = b1 | ~a1; l[2] = b2 | ~a2; l[3] = b3 | ~a3; l[4] = b4 | ~a4;
+        l[0] = b0;      l[1] = b1;      l[2] = b2;      l[3] = b3;      l[4] = b4;
     }
 }
 #endif

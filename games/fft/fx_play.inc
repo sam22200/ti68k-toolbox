@@ -306,7 +306,16 @@ static void fx_column(s16 cx, s16 cy, u8 t, u8 white)
 // by a pattern. The first version called `fx_span` and `fx_dot` per row and
 // measured 140,000 cycles a frame -- a fifth of them were the `y * RT_PBYTES`
 // multiplies, three a row. Nothing here multiplies or divides.
-static void fx_rs_row(u8 *lp, u8 *dp, s16 x0, s16 x1, u8 white, u8 pat)
+// A run of one row at one of the three levels the layer uses, from plane pointers
+// the caller already walks, masked by a pattern. Nothing here multiplies: the first
+// version called `fx_span` and `fx_dot` per row and a fifth of its 140,000 cycles a
+// frame were the `y * RT_PBYTES`, three a row.
+//
+// Three levels and not two, since the sky is white (fx_focus.inc): a white beam on a
+// white sky is a pair of black lines with nothing between them, which is what the
+// first one drew. Light grey carries the body and white is kept for its core.
+enum { RS_WHITE, RS_LIGHT, RS_BLACK, RS_BEAM };
+static void fx_rs_row(u8 *lp, u8 *dp, s16 x0, s16 x1, u8 level, u8 pat)
 {
     u8 m0, m1;
     s16 b0, b1;
@@ -317,14 +326,27 @@ static void fx_rs_row(u8 *lp, u8 *dp, s16 x0, s16 x1, u8 white, u8 pat)
     m0 = (u8)((0xFFu >> (x0 & 7)) & pat);
     m1 = (u8)((0xFFu << (7 - (x1 & 7))) & pat);
     if (b0 == b1) { m0 &= m1; m1 = 0; }
-    if (white) {
+    if (level == RS_WHITE) {
         lp[b0] &= (u8)~m0; dp[b0] &= (u8)~m0;
         while (++b0 < b1) { lp[b0] &= (u8)~pat; dp[b0] &= (u8)~pat; }
         if (m1) { lp[b1] &= (u8)~m1; dp[b1] &= (u8)~m1; }
-    } else {
+    } else if (level == RS_BLACK) {
         lp[b0] |= m0; dp[b0] |= m0;
         while (++b0 < b1) { lp[b0] |= pat; dp[b0] |= pat; }
         if (m1) { lp[b1] |= m1; dp[b1] |= m1; }
+    } else if (level == RS_LIGHT) {           /* light grey: light set, dark clear */
+        lp[b0] |= m0; dp[b0] &= (u8)~m0;
+        while (++b0 < b1) { lp[b0] |= pat; dp[b0] &= (u8)~pat; }
+        if (m1) { lp[b1] |= m1; dp[b1] &= (u8)~m1; }
+    } else {
+        // RS_BEAM: the body light grey and WHITE where the pattern falls, in one
+        // pass. Two passes -- a grey span then a white one -- measured 43,522
+        // cycles a frame more than one, which is 450 a row for a second call on
+        // a column ninety rows tall. Four byte operations beat a second call.
+        u8 w0 = (u8)(m0 & pat), w1 = (u8)(m1 & pat);
+        lp[b0] = (u8)((lp[b0] | m0) & ~w0); dp[b0] &= (u8)~m0;
+        while (++b0 < b1) { lp[b0] = (u8)((lp[b0] | 0xFFu) & ~pat); dp[b0] = 0; }
+        if (m1) { lp[b1] = (u8)((lp[b1] | m1) & ~w1); dp[b1] &= (u8)~m1; }
     }
 }
 
@@ -342,8 +364,10 @@ static void fx_rs_row(u8 *lp, u8 *dp, s16 x0, s16 x1, u8 white, u8 pat)
 #define RS_TOP 121                      /* where it hangs: above the camera's own reach */
 #define RS_FOOT0 39                     /* how far above her feet it starts */
 #define RS_LIFT 45                      /* ...and how far it has risen by the end */
-#define RS_REACH 15                     /* per cent of the window it takes to come down */
-#define RS_HOLD 33                      /* ...and to stay */
+#define RS_FALL 6                       /* per cent of the window it enters over */
+#define RS_REACH 18                     /* ...then comes down */
+#define RS_HOLD 36                      /* ...and stays */
+#define RS_THIN 80                      /* past this it narrows away to nothing */
 
 static void fx_ringstack(s16 cx, s16 cy, u8 t, u8 n, u8 head)
 {
@@ -354,8 +378,17 @@ static void fx_ringstack(s16 cx, s16 cy, u8 t, u8 n, u8 head)
     (void)head;                         /* the index's head frames the CAMERA, not this */
     if (!t || t > n || !n) return;
     q = (u16)((u16)(t * 100U) / n);
+    // IT ENTERS FROM THE TOP, it does not blink into place. The source's own first
+    // frame already spans -121..-39, which on a screen that shows 96 of those rows
+    // is most of the picture arriving in one frame -- and over a scene that dims on
+    // the same frame it read as a flash and a double. Six per cent of the window,
+    // two ticks, is enough to see it fall.
     y0 = (s16)(cy - RS_TOP);
-    y1 = (s16)(cy - (q < RS_REACH ? (s16)(RS_FOOT0 - (s16)((u16)(RS_FOOT0 * q) / RS_REACH))
+    y1 = (s16)(cy - (q < RS_FALL
+                     ? (s16)(RS_TOP - (s16)((u16)((RS_TOP - RS_FOOT0) * q) / RS_FALL))
+                     : q < RS_REACH
+                     ? (s16)(RS_FOOT0 - (s16)((u16)(RS_FOOT0 * (u16)(q - RS_FALL))
+                                              / (RS_REACH - RS_FALL)))
                      : q < RS_HOLD ? 0
                      : (s16)((u16)(RS_LIFT * (u16)(q - RS_HOLD)) / (100 - RS_HOLD))));
     if (y1 <= y0) return;
@@ -367,21 +400,26 @@ static void fx_ringstack(s16 cx, s16 cy, u8 t, u8 n, u8 head)
     // sideways. A pattern byte rotated a step a tick is exactly that, and it
     // costs nothing: `fx_rs_row` masks with it. Horizontal rings were the first
     // reading and they drew a ladder.
-    pat = (u8)(0xDBu);                  /* 11011011: two seams in eight pixels */
+    pat = (u8)(0xBDu);                  /* 10111101: the white, two grey seams in eight */
     {
         u8 k = (u8)(t & 7);
         pat = (u8)((pat << k) | (pat >> (8 - k)));
     }
-    // It narrows from eight to five, the original's 16 -> 10 across.
+    // It narrows from eight to five, the original's 16 -> 10 across, and over the
+    // last fifth it thins away to nothing so the beam LEAVES instead of being cut.
     dw8 = ((s32)3 << 8) / (n ? n : 1);
     w8 = ((s32)8 << 8) - dw8 * t;
-    lp = (u8 *)rt_light + (u16)(y0 * RT_PBYTES);
-    dp = (u8 *)rt_dark + (u16)(y0 * RT_PBYTES);
     w = (s16)(w8 >> 8);
     if (w < 2) w = 2;
+    if (q >= RS_THIN) {
+        w = (s16)(((s32)w * (s16)(100 - q)) / (100 - RS_THIN));
+        if (w < 1) return;
+    }
+    lp = (u8 *)rt_light + (u16)(y0 * RT_PBYTES);
+    dp = (u8 *)rt_dark + (u16)(y0 * RT_PBYTES);
     for (y = y0; y <= y1; y++, lp += RT_PBYTES, dp += RT_PBYTES) {
         s16 xl = (s16)(cx - w - 1), xr = (s16)(cx + w + 1);
-        fx_rs_row(lp, dp, (s16)(cx - w), (s16)(cx + w), 1, pat);
+        fx_rs_row(lp, dp, (s16)(cx - w), (s16)(cx + w), RS_BEAM, pat);
         if ((u16)xl < RT_W) { u8 b = (u8)(0x80u >> (xl & 7));
                               lp[xl >> 3] |= b; dp[xl >> 3] |= b; }
         if ((u16)xr < RT_W) { u8 b = (u8)(0x80u >> (xr & 7));
@@ -937,7 +975,12 @@ static void fx_play(const Feet *f, const u8 *vis)
     // same place, same window, one baked frame every two ticks.
     fx_baked_for(st.abil);
     if (fxb_prim) {
-        if (fx_wash_t) fx_native(fxb_prim, bx, by, (u8)fx_wash_t, (u8)fxb_ticks, fxb_head);
+        // STRICTLY INSIDE the wash. `fx_wash_t` saturates at `fxb_ticks` and stays
+        // there until the action's clock leaves its window, so drawing on `>= ticks`
+        // left the last frame of the beam standing on screen for the rest of the
+        // blow -- two black lines down a picture that had already lit up again.
+        if (fx_wash_t && fx_wash_t < fxb_ticks)
+            fx_native(fxb_prim, bx, by, (u8)fx_wash_t, (u8)fxb_ticks, fxb_head);
         return;
     }
     // An ability the index names draws ITS effect and nothing else, for the

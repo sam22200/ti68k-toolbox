@@ -106,6 +106,11 @@ def main():
                          " so beyond this the victim would be off the bottom. An effect\n"
                          " taller than this keeps its size and runs off the TOP of the\n"
                          " screen -- which a column survives and a shrink does not.")
+    ap.add_argument('--scale', type=float, default=None, metavar='F',
+                    help="render at this scale instead of TI_SCALE. The decoder draws\n"
+                         " the original's quads, so going ABOVE 0.55 is a bigger render\n"
+                         " and not an upscale -- an effect the original keeps small can\n"
+                         " be made to read on a 160x100 screen. `--fit` still applies.")
     ap.add_argument('--fit', type=int, default=140, metavar='PX',
                     help="rows the effect may stand above the victim's feet. The"
                          " screen has a hundred and the camera keeps FXB_CAM_PAD"
@@ -213,7 +218,7 @@ def main():
     # `cam_target` frames on `head + FXB_CAM_PAD`, so a head of `--fit` leaves
     # the feet at row `fit + 14` and the effect's top at row 14.
     build_out = None
-    scale = A.TI_SCALE
+    scale = a.scale if a.scale else A.TI_SCALE
     for _ in range(4):
         build_out = build(scale)
         if build_out is None:
@@ -228,7 +233,7 @@ def main():
         print('  ancre au sol : %d images, bas median %d px -> recale de %d'
               % (len(boxes), build_out['drop'], -build_out['drop']))
     if scale != A.TI_SCALE:
-        print('  echelle %.3f au lieu de %.2f : %d px au-dessus des pieds rentrent dans %d'
+        print('  echelle %.3f au lieu de %.2f (%d px au-dessus des pieds, budget %d)'
               % (scale, A.TI_SCALE, build_out['head'], a.fit))
 
     # The second u16 was a reserved zero; it now carries the pace, in ticks per

@@ -791,13 +791,13 @@ plus a script, and it was invisible to the data-only scan.
 Verified, all seven of Orlandu's sword arts:
 
     set  idx  abil   ability          file  kind   ech.  boite    archive  pic 68000
-    0x1d  0   0x09b  Stasis Sword     E163  bank   0.472  41x136     5,527  343,612
-    0x1d  1   0x09c  Split Punch      E164  bank   0.414  28x131     5,576  332,152
-    0x1d  2   0x09d  Crush Punch      E165  bank   0.550  32x83      4,186  332,170
-    0x1d  3   0x09e  Lightning Stab   E166  bank   0.352  43x78      3,359  352,712
-    0x1d  4   0x09f  Holy Explosion   E167  NATIF      -       -         0  334,248
-    0x20  1   0x0a4  Dark Sword       E172  bank   0.496  31x70      3,108  346,114
-    0x20  0   0x0a5  Night Sword      E173  bank   0.440  44x81      6,379  343,408
+    0x1d  0   0x09b  Stasis Sword     E163  bank   0.472  41x136     5,527  332,956
+    0x1d  1   0x09c  Split Punch      E164  bank   0.414  28x131     5,576  321,436
+    0x1d  2   0x09d  Crush Punch      E165  bank   0.550  32x83      4,186  321,454
+    0x1d  3   0x09e  Lightning Stab   E166  bank   0.620  33x73      3,125  342,618
+    0x1d  4   0x09f  Holy Explosion   E167  NATIF      -       -         0  323,532
+    0x20  1   0x0a4  Dark Sword       E172  bank   0.496  31x70      3,108  335,398
+    0x20  0   0x0a5  Night Sword      E173  bank   0.440  44x81      6,379  332,752
                                             -----              ----------
                                              sept                   28,135  + 90 o d'index
 
@@ -859,7 +859,7 @@ does not. Stasis Sword went 0.263 -> 0.472, Split Punch 0.237 -> 0.414.
 **One effect cannot grow, and it is the bank format's fault.** A row of an
 image is stored as ONE run, first drawn byte to last. Lightning Stab's bolt is
 diagonal, so most rows run from the column to the streak and the blit pays the
-gap between them: 43x78 measures 352,712, twice as tall is 69x121 and 415,622.
+gap between them: 43x78 measures 342,618, twice as tall is 69x121 and 415,622.
 Two runs a row in FFX4 would fix it, and that is its own piece of work.
 
 `--fit` is per effect where the cycles ask: Dark Sword takes 64 (at 82 its box
@@ -1008,6 +1008,47 @@ more. Walking the plane pointers down the column and setting the two edge pixels
 in place took it to **343,692 with the same checksum**. When a primitive is over
 budget, look at the per-row calls before the maths.
 
+## 11e. THE SKY STAYS WHITE. This one is a rule.
+
+A 160x100 picture in four greys has exactly one white, and Gariland's sky is most
+of the top of the screen. The focus dim was `v -> min(v + 1, 3)` over all four
+levels, which takes white to light grey, so **every effect greyed the sky out**
+for as long as it played.
+
+White is left alone now and the other three still step down:
+
+    blanc (0,0) -> blanc          gris clair (1,0) -> gris fonce
+    gris fonce (0,1) -> noir      noir (1,1) -> noir
+
+    d' = d | l        l' = d
+
+It is also cheaper: no `not.l` at all, and since the new light plane IS the old
+dark plane, `fxdark.s` ORs once a long word and writes each register file to the
+OTHER plane's address. The swap is free.
+
+**What it costs you, and you have to plan for it: a white effect on a white sky
+is invisible.** Holy Explosion's beam was a solid white column and became two
+black lines with nothing between them. Anything drawn natively needs a body in
+LIGHT GREY with white kept for a core, which reads against the sky and against
+dark scenery both. A baked bank already does this -- its interiors are light and
+only its cores are white -- which is why the six banks were unaffected.
+
+## 11f. AN EFFECT MAY BE RENDERED LARGER THAN THE ORIGINAL
+
+`effect_export.py --scale` goes above TI_SCALE, and that is not an upscale: the
+decoder draws the original's quads, so a bigger scale is a bigger RENDER at full
+resolution.
+
+It earns its place when the original keeps something small that a 160x100 screen
+needs big. Lightning Stab's blade is 65 px above the feet at 0.55, two and a half
+units; at 0.95 it is 116, which is the four and a half that Split Punch has and
+the thing actually reads.
+
+It is also what let that effect grow at all. Its diagonal bolts were what made
+every row's run span from the blade to the streak (section 11a), so dropping them
+-- they are not what the effect is about -- took the box from 69x121 to 42x111
+AND let the blade be rendered half as large again.
+
 ## 12. How to not waste a day
 
 - **Film the 68000, not the PC.** Three separate faults in this work were
@@ -1036,6 +1077,11 @@ budget, look at the per-row calls before the maths.
   looks exactly like an effect that ends there, and the measurement taken from
   it -- the height the camera frames on -- is then the canvas and not the
   effect. Section 11a cost a round of "the blade is cut off".
+- **An effect that saturates its clock draws its last frame for ever.**
+  `fx_wash_t` stops at `fxb_ticks` and stays there to the end of the action, so
+  a native primitive drawn on `>=` left its beam standing on a picture that had
+  already lit up again. Draw strictly inside the wash, and have the shape LEAVE
+  rather than be cut.
 - **A bank that is given back is not an effect that is over.** `fx_bank_return`
   drops `fxb_bank` on the wash's last image while `fx_washing()` stays true to
   the end of the action's window, and everything that tested the BANK rather

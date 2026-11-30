@@ -1,12 +1,13 @@
-| fxdark.s -- Dark 1 over the 160 visible pixels (5 long words) of a four-grey row.
-|   rt.h: grey = light + 2*dark;  v -> min(v+1,3)  is  d' = d | l,  l' = d | ~l
+| fxdark.s -- the focus dim over the 160 visible pixels (5 long words) of a four-grey row.
 |
-| The operation wants ten long words at once -- five of each plane -- and the 68000 has
-| eight data registers, so movem cannot carry both planes in one go. It is done three
-| words at a time and then two, with one register (%d6) as the shared temporary.
+|   rt.h: grey = light + 2*dark.  THE SKY STAYS WHITE (fx_focus.inc), so the rule is
+|   blanc -> blanc and the other three step down, which is
 |
-| No temporary would be needed if d' could be had from l', and it can: d' = d | ~l'.
-| That costs two extra not.l per word, 12 cycles, against 4 for the move. The move wins.
+|       d' = d | l        l' = d
+|
+| and that needs no temporary and no not.l: the new LIGHT plane is the old DARK plane.
+| Load both, OR light into the dark register, and write each register file to the OTHER
+| plane's address -- the swap is free, it is only which movem goes where.
 |
 | void fx_dark_asm(u8 *light %a0, u8 *dark %a1, short rows %d0, long stride %d1)
 	.text
@@ -20,37 +21,17 @@ fx_dark_asm:
 0:
 	movem.l	(%a0),%d0-%d2       | light words 0..2
 	movem.l	(%a1),%d3-%d5       | dark  words 0..2
-	not.l	%d0
-	move.l	%d0,%d6
-	or.l	%d3,%d0             | l' = d | ~l
-	not.l	%d6                 | %d6 back to l
-	or.l	%d6,%d3             | d' = d | l
-	not.l	%d1
-	move.l	%d1,%d6
+	or.l	%d3,%d0             | d' = d | l, in the light registers
 	or.l	%d4,%d1
-	not.l	%d6
-	or.l	%d6,%d4
-	not.l	%d2
-	move.l	%d2,%d6
 	or.l	%d5,%d2
-	not.l	%d6
-	or.l	%d6,%d5
-	movem.l	%d3-%d5,(%a1)
-	movem.l	%d0-%d2,(%a0)
+	movem.l	%d0-%d2,(%a1)       | ...so they go to the DARK plane
+	movem.l	%d3-%d5,(%a0)       | l' = d: the old dark words to the LIGHT plane
 	movem.l	12(%a0),%d0-%d1     | light words 3..4
 	movem.l	12(%a1),%d3-%d4     | dark  words 3..4
-	not.l	%d0
-	move.l	%d0,%d6
 	or.l	%d3,%d0
-	not.l	%d6
-	or.l	%d6,%d3
-	not.l	%d1
-	move.l	%d1,%d6
 	or.l	%d4,%d1
-	not.l	%d6
-	or.l	%d6,%d4
-	movem.l	%d3-%d4,12(%a1)
-	movem.l	%d0-%d1,12(%a0)
+	movem.l	%d0-%d1,12(%a1)
+	movem.l	%d3-%d4,12(%a0)
 	adda.l	%a2,%a0
 	adda.l	%a2,%a1
 	dbra	%d7,0b
