@@ -130,9 +130,14 @@ def film(binary, work, tag, effect_id, abil, head, bank, global_, frames):
     data.mkdir(exist_ok=True)
     data_links(data)
     name = 'ffe%03d' % effect_id
-    p = data / (name + '.bin')
-    p.unlink(missing_ok=True)
-    p.write_bytes(bank.read_bytes())
+    # BOTH of these are symlinks into the chapter's own data/ after
+    # `data_links`, and writing THROUGH one destroys the real file. The index
+    # was clobbered down to a single entry that way, and the only reason it did
+    # not break the build is that the Makefile regenerates it. Unlink first,
+    # always, for every file this function replaces.
+    for victim in (name + '.bin', 'ffex.bin'):
+        (data / victim).unlink(missing_ok=True)
+    (data / (name + '.bin')).write_bytes(bank.read_bytes())
     sh([PY, HERE / 'effect_index.py', data / 'ffex.bin',
         '%#05x:%s:%d%s' % (abil, name, head, '*' if global_ else '')])
     # The capacity board is the 13-actor worst case, as the gate measures it.

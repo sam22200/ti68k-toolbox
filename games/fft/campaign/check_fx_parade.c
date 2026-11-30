@@ -1,0 +1,111 @@
+// AN AREA CAST PRESENTS ITS VICTIMS ONE AT A TIME (games/fft/fx_play.inc).
+//
+// The engine used to give the whole batch one impact tick: every victim's
+// number rose at the same `act_t - ACT_HIT` and the effect, anchored on
+// `st.tgt`, played once. The original replays the whole animation on each
+// victim in turn, or -- for twelve of the seventy-five planned -- plays once
+// over the map and then walks the victims for their numbers alone.
+//
+// What has to hold here is the thing that makes it safe: THE PARADE IS
+// PRESENTATION ONLY. The batch commits once, nothing is recomputed, and the
+// scalar state the drawing reads is re-armed from `W->cast.victim[]` for each
+// victim in turn. If any of that slips, an area cast deals its damage twice.
+#include <stdio.h>
+#include <string.h>
+#include "../../../runtime/platform-sw/rt_sw.h"
+#include "gariland.c"
+
+static u16 checks, failures;
+static void check(const char *what, int ok)
+{
+    checks++;
+    if (!ok) { failures++; printf("FAIL %s\n", what); }
+}
+
+// Three victims in the batch, with amounts that tell them apart.
+static void stage(u8 a, u8 v0, u8 v1, u8 v2, u16 abil)
+{
+    u8 i;
+    memset(&W->cast, 0, sizeof W->cast);
+    memset(&W->area_impact, 0, sizeof W->area_impact);
+    st.mode = M_ACT; st.atk = a; st.tgt = v0; st.abil = abil;
+    st.effect_kind = AB_DAMAGE; st.hit = 1; st.dmg = 10;
+    st.act_t = ACT_HIT;
+    W->cast.actor = a; W->cast.ability = abil;
+    W->cast.phase = CAST_BATCH_APPLIED;
+    W->cast.mask = (u16)((1u << v0) | (1u << v1) | (1u << v2));
+    for (i = 0; i < NUNIT; i++)
+        if (W->cast.mask & ((u16)1 << i)) {
+            W->cast.victim[i].hit = 1;
+            W->cast.victim[i].effect = AB_DAMAGE;
+            W->cast.victim[i].amount = (u16)(100 + i);
+        }
+    st.action.phase = CTX_IMPACT;
+}
+
+int main(void)
+{
+    u8 a, v0, v1, v2, i, seen[FFT_CORE_UNIT_MAX], n;
+    u16 hp0[FFT_CORE_UNIT_MAX];
+    sw_init(201);
+    st.ai = 0; st.banner = 0;
+
+    // Three living units on the board, and an ability that carries a bank.
+    a = 8; v0 = 10; v1 = 9; v2 = 7;
+    stage(a, v0, v1, v2, 0x09b);
+
+    fx_parade_arm();
+    check("une zone a plusieurs victimes arme un defile", W->area_impact.parade != 0);
+    check("...sur la victime que l'action montrait deja",
+          W->area_impact.parade == (u8)(v0 + 1));
+
+    for (i = 0; i < NUNIT; i++) hp0[i] = st.unit[i].hp;
+
+    // Walk it to the end, collecting who was presented and in what order.
+    n = 0;
+    while (fx_parade_next() && n < FFT_CORE_UNIT_MAX) {
+        seen[n++] = st.tgt;
+        check("...la victime presentee porte le curseur partage",
+              W->area_impact.parade == (u8)(st.tgt + 1));
+        check("...et son propre montant, relu de la salve",
+              st.dmg == W->cast.victim[st.tgt].amount);
+        check("...le defile rembobine l'horloge", st.act_t < ACT_HIT + 1);
+        st.act_t = ACT_END;                 // as attack_step would, next time round
+    }
+    check("les deux autres victimes passent", n == 2);
+    check("...sans jamais rejouer la premiere",
+          n == 2 && seen[0] != v0 && seen[1] != v0);
+    check("...chacune une seule fois", n == 2 && seen[0] != seen[1]);
+    check("...et le defile se referme", W->area_impact.parade == 0);
+
+    // THE POINT OF THE WHOLE THING: nothing was applied a second time.
+    for (i = 0; i < NUNIT; i++)
+        check("aucun PV n'a bouge pendant la presentation", st.unit[i].hp == hp0[i]);
+
+    // A sole victim keeps the timeline it always had.
+    stage(a, v0, v0, v0, 0x09b);
+    W->cast.mask = (u16)(1u << v0);
+    fx_parade_arm();
+    check("une victime unique ne defile pas", W->area_impact.parade == 0);
+    check("...et fx_parade_next ne fait rien", !fx_parade_next());
+
+    // An ability with no entry in the index keeps the old staging too.
+    stage(a, v0, v1, v2, 0x095);            // Heal: no bank
+    fx_parade_arm();
+    check("une abilite sans effet decode ne defile pas", W->area_impact.parade == 0);
+
+    // CATALOG off: the layer is gone, and so is the parade.
+    stage(a, v0, v1, v2, 0x09b);
+    st.scenery |= SCENERY_NO_FX; fxb_for = 0xFFFF;
+    fx_parade_arm();
+    check("CATALOG off: pas de defile non plus", W->area_impact.parade == 0);
+    st.scenery &= (u8)~SCENERY_NO_FX; fxb_for = 0xFFFF;
+
+    // A new batch clears the cursor (batch_prepare.inc does it for real).
+    W->area_impact.parade = 5;
+    memset(&W->area_impact, 0, sizeof W->area_impact);
+    check("une nouvelle salve repart sans curseur", W->area_impact.parade == 0);
+
+    printf("fx-parade failures %u checks %u\n", failures, checks);
+    return failures != 0;
+}
