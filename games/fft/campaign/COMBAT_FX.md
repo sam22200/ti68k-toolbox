@@ -1401,12 +1401,37 @@ and an index line -- it is the reader, which is paid once and does not grow with
 the catalogue.
 
 
-## The layer is ON in the shipped chapter (2026-11-30)
+## The layer is OFF in the shipped chapter, and the emulator is why (2026-11-30)
 
-`fftbat` builds with `-DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED`. The battle
-program is **65,237 of the 65,514 AMS allows** -- 277 to spare, which the
-knockback's move to the companion paid for. Packed: `fftbat.89z` 1,095 plus
-`ffbcore.89y` 46,318. The core group goes 724.5 KB to 731.0 KB.
+It was turned on, it links, and **it does not run**. 65,237 of the 65,514 AMS
+allows is not the test that matters.
+
+Measured in TiEmu on a Titanium with HW3Patch, the shipped groups installed and
+`fftstory()` walked from a new game to Gariland:
+
+    with    -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED
+            "Not enough RAM: need 103 KB, free 66 KB"
+    without "Not enough RAM: need 103 KB, free 101 KB"
+
+`BATTLE_RAM_BYTES` is 102,784 with the flags and without them, so the layer
+costs **nothing** in what the battle asks for. What it costs is the PROGRAM:
+58,993 -> 65,237. The battle unpacks into AMS's largest block, which the log
+prints as 65,520, and the core then leaves no hole big enough for the ~53 KB
+scene allocation -- heap block 137, present in the run without the layer and
+absent in the run with it. The battle stops before it starts.
+
+**And note the other half: without the layer it is already only 2 KB clear.**
+This is a battle that needs room made for it, not a flag to flip. The flags are
+commented in `campaign/Makefile` with this measurement beside them; turn them on
+again once about 6 KB of cold code has left the resident. The per-function size
+list in "What the layer costs" says where to look next: `draw_monster_ko` (600
+instructions), `draw_hud` (596), `game_scenario` (553), `spread_go` (475),
+`unit_card_battle` (409).
+
+What did survive the run: `fftstory()` reaches Gariland, HW3Patch is detected,
+the core and chapter install from the shipped groups, and `tilog` reports every
+transition -- so the only thing between the effects and a real battle is those
+six kilobytes.
 
 **CATALOG turns it off at run time.** A new row, "Effects: decoded" /
 "Effects: plain", toggles `SCENERY_NO_FX`, and `fx_baked_for` reads that bit
