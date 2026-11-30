@@ -792,7 +792,7 @@ Verified, all seven of Orlandu's sword arts:
 
     set  idx  abil   ability          file  kind   ech.  boite    archive  pic 68000
     0x1d  0   0x09b  Stasis Sword     E163  bank   0.472  41x136     5,527  332,956
-    0x1d  1   0x09c  Split Punch      E164  bank   0.414  28x131     5,576  321,436
+    0x1d  1   0x09c  Split Punch      E164  bank   0.550  32x175     5,099  333,826
     0x1d  2   0x09d  Crush Punch      E165  bank   0.550  32x83      4,186  321,454
     0x1d  3   0x09e  Lightning Stab   E166  bank   0.620  33x73      3,125  342,618
     0x1d  4   0x09f  Holy Explosion   E167  NATIF      -       -         0  323,532
@@ -1048,6 +1048,17 @@ It is also what let that effect grow at all. Its diagonal bolts were what made
 every row's run span from the blade to the streak (section 11a), so dropping them
 -- they are not what the effect is about -- took the box from 69x121 to 42x111
 AND let the blade be rendered half as large again.
+
+**THE TRIM DECIDES THE SCALE.** Split Punch's sword had the same problem one step
+removed: its shard chains reach 185 px above the feet, `--fit` scaled the whole
+effect to 0.414 to pay for them, and the sword came out a fifteen-pixel sliver.
+An emitter nobody will look at, reaching high, costs every other emitter its
+size. Dropped, the sword fits at full TI_SCALE and is 32 px across -- the same
+presence the blade has.
+
+So step 2's question is not only "what is the object". It is **"what is this
+effect's reach paying for"**: the export prints the height above the feet per
+keep set, and an emitter that doubles it had better be worth half the scale.
 
 ## 12. How to not waste a day
 
