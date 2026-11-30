@@ -302,12 +302,11 @@ static void fx_column(s16 cx, s16 cy, u8 t, u8 white)
 #define RS_SCROLL 3                     /* rows the texture climbs a tick */
 #define RS_TAPER 3                      /* pixels the column narrows going up */
 
-// One row of the column, from plane pointers the caller already walks. The
-// first version called `fx_span` and `fx_dot` per row and measured 140,000
-// cycles a frame -- a fifth of them were the `y * RT_PBYTES` multiplies, three
-// a row, and `fx_ring`'s 32-bit divide ten more times on top. Nothing here
-// multiplies or divides.
-static void fx_rs_row(u8 *lp, u8 *dp, s16 x0, s16 x1, u8 white)
+// One row of the column, from plane pointers the caller already walks, masked
+// by a pattern. The first version called `fx_span` and `fx_dot` per row and
+// measured 140,000 cycles a frame -- a fifth of them were the `y * RT_PBYTES`
+// multiplies, three a row. Nothing here multiplies or divides.
+static void fx_rs_row(u8 *lp, u8 *dp, s16 x0, s16 x1, u8 white, u8 pat)
 {
     u8 m0, m1;
     s16 b0, b1;
@@ -315,79 +314,87 @@ static void fx_rs_row(u8 *lp, u8 *dp, s16 x0, s16 x1, u8 white)
     if (x1 > RT_W - 1) x1 = RT_W - 1;
     if (x1 < x0) return;
     b0 = (s16)(x0 >> 3); b1 = (s16)(x1 >> 3);
-    m0 = (u8)(0xFFu >> (x0 & 7));
-    m1 = (u8)(0xFFu << (7 - (x1 & 7)));
-    if (b0 == b1) { m0 &= m1; b1 = b0; m1 = 0; }
+    m0 = (u8)((0xFFu >> (x0 & 7)) & pat);
+    m1 = (u8)((0xFFu << (7 - (x1 & 7))) & pat);
+    if (b0 == b1) { m0 &= m1; m1 = 0; }
     if (white) {
         lp[b0] &= (u8)~m0; dp[b0] &= (u8)~m0;
-        while (++b0 < b1) { lp[b0] = 0; dp[b0] = 0; }
+        while (++b0 < b1) { lp[b0] &= (u8)~pat; dp[b0] &= (u8)~pat; }
         if (m1) { lp[b1] &= (u8)~m1; dp[b1] &= (u8)~m1; }
     } else {
         lp[b0] |= m0; dp[b0] |= m0;
-        while (++b0 < b1) { lp[b0] = 0xFF; dp[b0] = 0xFF; }
+        while (++b0 < b1) { lp[b0] |= pat; dp[b0] |= pat; }
         if (m1) { lp[b1] |= m1; dp[b1] |= m1; }
     }
 }
 
+// IT COMES DOWN, it does not grow up. Measured frame by frame off E167's own
+// render, in pixels about the victim's feet at TI_SCALE:
+//
+//   frame 29   top -121   bottom -39      the beam hangs in the sky
+//   frame 34   top -121   bottom   0      its foot reaches her
+//   frame 41   top -121   bottom  -3      it holds
+//   frame 57   top -120   bottom -27      it lifts away
+//   width      16 -> 14 -> 12 -> 10       it narrows throughout
+//
+// The TOP never moves. The first version grew a column out of the ground, which
+// is the effect played backwards.
+#define RS_TOP 121                      /* where it hangs: above the camera's own reach */
+#define RS_FOOT0 39                     /* how far above her feet it starts */
+#define RS_LIFT 45                      /* ...and how far it has risen by the end */
+#define RS_REACH 15                     /* per cent of the window it takes to come down */
+#define RS_HOLD 33                      /* ...and to stay */
+
 static void fx_ringstack(s16 cx, s16 cy, u8 t, u8 n, u8 head)
 {
-    u8 *lp, *dp;
-    s16 y, y0, h, hw, gap, c, w;
+    u8 *lp, *dp, pat;
+    s16 y, y0, y1, w;
     s32 w8, dw8;
     u16 q;
+    (void)head;                         /* the index's head frames the CAMERA, not this */
     if (!t || t > n || !n) return;
-    // It grows over the first quarter, stands, and sinks back over the last --
-    // the original's `height_start` lerping to zero through the window.
-    q = (u16)(t * 4U);
-    h = q < n ? (s16)((u32)head * q / n)
-        : q > (u16)(n * 3U) ? (s16)((u32)head * (u16)((u16)(n - t) * 4U) / n)
-        : (s16)head;
-    if (h < 8) return;
-    y0 = (s16)(cy - h);
-    if (y0 < 0) { h = cy; y0 = 0; }
-    if (cy < 0 || y0 >= RT_H) return;
-    hw = (s16)(RS_W0 - (s16)((u16)((RS_W0 - RS_W1) * t) / n));
-    gap = (s16)(h / RS_RINGS);
-    if (gap < 4) gap = 4;
-    // Straight sides and straight rings read as a LADDER, which is what the
-    // first version drew. The column tapers by RS_TAPER over its height and
-    // each band boundary is drawn as a three-row ellipse at the same 2:1 the
-    // rest of the layer uses, so what the eye gets is a stack of rings. The
-    // half-width accumulates in 8.8 like `fx_spike`'s.
-    dw8 = ((s32)RS_TAPER << 8) / h;
-    w8 = (s32)hw << 8;
-    // The ring a row falls on is counted, never computed: `% gap` in a seventy
-    // row loop is seventy divisions, and the 68000 has none.
-    c = (s16)((u16)(t * RS_SCROLL) % (u16)gap);
-    lp = (u8 *)rt_light + (u16)(cy * RT_PBYTES);
-    dp = (u8 *)rt_dark + (u16)(cy * RT_PBYTES);
-    for (y = cy; y >= y0; y--, lp -= RT_PBYTES, dp -= RT_PBYTES, w8 -= dw8) {
-        if ((u16)y >= RT_H) continue;
-        w = (s16)(w8 >> 8);
-        if (w < 2) w = 2;
-        if (c) {
-            // The two edge pixels are set in place: a call that works out a
-            // mask for ONE pixel is most of a row's cost, and there are two of
-            // them on every row of a seventy-row column.
-            s16 xl = (s16)(cx - w - 1), xr = (s16)(cx + w + 1);
-            fx_rs_row(lp, dp, (s16)(cx - w), (s16)(cx + w), 1);
-            if ((u16)xl < RT_W) { u8 b = (u8)(0x80u >> (xl & 7));
-                                  lp[xl >> 3] |= b; dp[xl >> 3] |= b; }
-            if ((u16)xr < RT_W) { u8 b = (u8)(0x80u >> (xr & 7));
-                                  lp[xr >> 3] |= b; dp[xr >> 3] |= b; }
-            c--;
-            continue;
-        }
-        c = (s16)(gap - 1);
-        // The lattice row, edge on: three rows of a 2:1 ellipse, the middle one
-        // the full width. Five eighths is the half-width a quarter turn up.
-        fx_rs_row(lp, dp, (s16)(cx - w - 1), (s16)(cx + w + 1), 0);
-        if (y > y0) {
-            fx_rs_row(lp - RT_PBYTES, dp - RT_PBYTES,
-                      (s16)(cx - ((w * 5) >> 3)), (s16)(cx + ((w * 5) >> 3)), 0);
+    q = (u16)((u16)(t * 100U) / n);
+    y0 = (s16)(cy - RS_TOP);
+    y1 = (s16)(cy - (q < RS_REACH ? (s16)(RS_FOOT0 - (s16)((u16)(RS_FOOT0 * q) / RS_REACH))
+                     : q < RS_HOLD ? 0
+                     : (s16)((u16)(RS_LIFT * (u16)(q - RS_HOLD)) / (100 - RS_HOLD))));
+    if (y1 <= y0) return;
+    if (y0 < 0) y0 = 0;
+    if (y1 >= RT_H) y1 = RT_H - 1;
+    if (y1 < y0) return;
+    // Eight quads around a sixteen-pixel circle are two pixels each, so what a
+    // spin shows is not rotation but the SEAMS between the segments travelling
+    // sideways. A pattern byte rotated a step a tick is exactly that, and it
+    // costs nothing: `fx_rs_row` masks with it. Horizontal rings were the first
+    // reading and they drew a ladder.
+    pat = (u8)(0xDBu);                  /* 11011011: two seams in eight pixels */
+    {
+        u8 k = (u8)(t & 7);
+        pat = (u8)((pat << k) | (pat >> (8 - k)));
+    }
+    // It narrows from eight to five, the original's 16 -> 10 across.
+    dw8 = ((s32)3 << 8) / (n ? n : 1);
+    w8 = ((s32)8 << 8) - dw8 * t;
+    lp = (u8 *)rt_light + (u16)(y0 * RT_PBYTES);
+    dp = (u8 *)rt_dark + (u16)(y0 * RT_PBYTES);
+    w = (s16)(w8 >> 8);
+    if (w < 2) w = 2;
+    for (y = y0; y <= y1; y++, lp += RT_PBYTES, dp += RT_PBYTES) {
+        s16 xl = (s16)(cx - w - 1), xr = (s16)(cx + w + 1);
+        fx_rs_row(lp, dp, (s16)(cx - w), (s16)(cx + w), 1, pat);
+        if ((u16)xl < RT_W) { u8 b = (u8)(0x80u >> (xl & 7));
+                              lp[xl >> 3] |= b; dp[xl >> 3] |= b; }
+        if ((u16)xr < RT_W) { u8 b = (u8)(0x80u >> (xr & 7));
+                              lp[xr >> 3] |= b; dp[xr >> 3] |= b; }
+    }
+    // The flare where it lands, which is the brightest thing the original shows.
+    if (q >= RS_REACH && q < RS_HOLD + 20) {
+        s16 r = (s16)(w + 4), i;
+        for (i = (s16)(-(r >> 1)); i <= (r >> 1); i++) {
+            s16 hw2 = (s16)(r - (i < 0 ? -i : i) * 2);
+            if (hw2 > 0) fx_span((s16)(cx - hw2), (s16)(cx + hw2), (s16)(cy + i), 1, 0xFF);
         }
     }
-    fx_ring(cx, cy, (s16)(hw + 3), 1);          /* the flare it stands in */
 }
 
 enum { FXN_NONE, FXN_RINGSTACK };
