@@ -50,6 +50,7 @@ PY = str(ROOT / 'tools/pyenv/bin/python')
 TTBIN = ROOT / 'tools/gcc4ti-bin/bin/ttbin2oth'
 POOL = '4132,3000,6448,9510'           # FX_POOL, campaign/Makefile
 CAM_REACH = 82                         # rows cam_target can actually use above the feet
+MAX_GIF_FRAMES = 60                    # beyond this the browser cannot play four at once
 
 
 def sh(cmd, cwd=None):
@@ -215,8 +216,17 @@ def compose(panels, title, out, height, panel_w=330):
             d.text((x, pad + height + 4), caption, fill=(225, 225, 225))
         d.text((pad, pad + height + 18), title, fill=(255, 210, 120))
         out_frames.append(c)
+    # A SHEET THAT WILL NOT PLAY IS NOT A SHEET. Four of these at 1360x258 and
+    # a hundred and ninety frames apiece came to 780 KB each, and a browser
+    # decoding them together drops so many frames that the pace -- the thing
+    # half the verdict is about -- cannot be judged. Cap the frames and quantise
+    # to a small palette: the TI panels are four greys and the original is a
+    # dozen, so nothing is lost and the file falls by about five to one.
+    step = max(1, -(-len(out_frames) // MAX_GIF_FRAMES))   # ceil: // gives 1 below 2x
+    out_frames = out_frames[::step]
+    out_frames = [f.quantize(colors=64, method=Image.MEDIANCUT) for f in out_frames]
     out_frames[0].save(out, save_all=True, append_images=out_frames[1:],
-                       duration=66, loop=0)
+                       duration=int(66 * step), loop=0, optimize=True, disposal=1)
     return out
 
 

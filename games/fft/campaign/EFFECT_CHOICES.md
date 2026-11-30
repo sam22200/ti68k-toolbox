@@ -55,6 +55,11 @@ Holy Explosion, which costs zero bytes of archive.
     Holy    boite 125x143   128 px au-dessus des pieds   16 images sur 77
     Meteor  boite  34x115   167 px                       echelle 0.080
 
+Their decision artefacts are `x/fx-review/holy-procedural.gif` and
+`meteor-procedural.gif` -- films of the drawn version on the real board, not
+bake sheets. The four-panel sheet for either is an empty sky: it says the bake
+fails, which is true and useless once §0b has already said so.
+
 **`0x020` Haste (E032) was refused in error, and the error is recorded because
 it is the instructive part.** The sheet showed a grey crumple and the verdict
 written here was "nothing in the source survives the quantisation". It was the

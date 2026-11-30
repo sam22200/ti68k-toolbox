@@ -53,6 +53,14 @@ A bank rendered on a flat background has lied twice already, and both cost a day
 Pin it with `ti-view --decision`: it lands in the gallery's red "À décider"
 batch, which is what the person is being asked about right now.
 
+**AN EFFECT §0b ROUTES TO A PRIMITIVE GETS A DIFFERENT SHEET.** The four-panel
+one is a bake sheet, and for Holy and Meteor its three TI panels came back as
+an empty sky -- which is true and useless: it says the bake fails, not what the
+effect should look like. When the primitive is the answer, the artefact is a
+film of THAT, on the same board. Both of those already have one in the
+session's scratchpad and they read perfectly well. **Do not ask a person to
+judge a picture of a method you have already ruled out.**
+
 **AND WHEN THE VERDICT IS IN, WRITE IT DOWN.** The chosen variant's
 `effect_export.py` line goes into `campaign/Makefile`, and its row into
 `campaign/EFFECT_CHOICES.md` with what the other two cost and what was being
