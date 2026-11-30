@@ -1443,3 +1443,32 @@ the hold table.
 `catalog-fx-test` holds it, in `make test`: with the bit set there is no entry,
 no bank and no native primitive, the wash length comes back to the hold table's
 33 ticks for Stasis Sword, and nothing is left borrowed from the pool.
+
+### Two effects that are drawn and not stored (2026-11-30)
+
+Holy (`0x00f`, `@2`) and Meteor (`0x02c`, `@3`) join Holy Explosion on the
+native side of `ffex`: `fx_holy` and `fx_meteor` in `fx_play.inc`, no bank, no
+pool block, **zero bytes of archive**. Both failed `effect-to-ti.md` §0b's
+mechanical tests outright -- Holy stands 128 px above feet the camera reaches
+82 above and keeps sixteen of its seventy-seven images; Meteor's own file
+halves the view and pans 593 px into the sky -- and both are routines on the
+PlayStation too (E015 is three mesh overlays, E047 one).
+
+**What they cost is the frame, not the disc**, and the first versions did not
+fit it: 451,944 and 739,536 cycles against the 360,000 ceiling, measured on the
+13-actor board. What brought them down, in order of how much it was worth:
+
+- a screen-wide wash in `u32` instead of bytes: 126,000 cycles to 14,000;
+- a filled circle walked by ROW POINTERS, with its outline written through the
+  same pointers, instead of `fx_span` and `fx_dot` per row: 190,000 to 70,000;
+- the blast FLOODING the picture through a dither ladder instead of growing a
+  disc to a hundred and twenty pixels, which is also what the original does;
+- one row in two for every wash level that need not be opaque, and the beam
+  reduced to its outline on the one level that is.
+
+Final: **Holy 328,896** and **Meteor 320,192**, beside Holy Explosion's
+325,706. `effect-to-ti.md` §11k carries the rules; `EFFECT_CHOICES.md` carries
+the readings of the original they are drawn from.
+
+**Flare is the one entry of the index that does not pass this gate**: 405,114
+cycles. It predates both primitives and is a bank, not a routine.

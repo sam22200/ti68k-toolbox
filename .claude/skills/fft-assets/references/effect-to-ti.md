@@ -130,10 +130,13 @@ budget the rock is an eighth of its size and invisible, and at its real size
 the pool holds **one frame of seventy**. There is no setting between those two
 that works, and hunting for one is the day this section exists to save.
 
-Both of those are **already known to work procedurally** -- Meteor as a falling
-rock plus an expanding blast dome drawn as circles, Holy as the MIPS overlay of
-three native renderers that `effect_rip.py` says it is. The original draws them
-with code; so should we.
+Both of those **now ship drawn**, which is how this section's advice was paid
+for: Holy is `fx_holy` (`@2`), a narrow beam coming down out of the sky with
+sparks around it and a picture that washes white, and Meteor is `fx_meteor`
+(`@3`), a night that falls, a lit rock crossing it and a blast that takes every
+pixel of the frame. Zero bytes of archive between them, 328,896 and 320,192
+cycles on the 13-actor gate. **What they cost is cycles, not disc**, and §11k
+is the whole of what that costs and how to not spend it.
 
 **The tell before you even export:** `--ti-plan` prints `played` and the cost,
 and `effect_rip.py`'s header says which files are MIPS overlays. An effect that
@@ -524,7 +527,8 @@ the other end: above 15 % of the screen a shape wants a primitive. The exporter
 now refuses with that number rather than overflowing its u16 offset.
 
 **An effect goes in a bank when its picture stays small** -- a pillar, a blade.
-An effect whose shape covers the screen gets the disc, which is not built yet.
+An effect whose shape covers the screen gets drawn instead, and since
+2026-11-30 Holy is: `fx_holy`, `@2`, zero bytes (§11k).
 
 ### Fixed: the PC's invariant check against a half-baked copy
 
@@ -1389,6 +1393,109 @@ by `numbers.inc`, which is also compiled into **MOD_AREA_UI**, a module built
 without the effect flags -- and `sizeof(State)` and `sizeof(Work)` both feed
 `MOD_SIG`. So it is neither a static nor a flag-conditional field: it is
 `AreaImpact.parade`, **unconditional**, one byte, the victim index plus one.
+
+## 11k. WRITING A PRIMITIVE: what a drawn effect costs, and in what  (2026-11-30)
+
+Holy (E015) and Meteor (E047) ship DRAWN -- `fx_holy` and `fx_meteor`, `@2` and
+`@3` in `ffex`, zero bytes of archive. §0b said they had to be; this is what it
+took, and every number here was measured on the 13-actor gate
+(`check_capacity_render.py --case battle-fx --fx-abil <id>`), whose ceiling is
+360,000 cycles a frame.
+
+**The cost of a drawn effect is not its pixels. It is its per-row overhead.**
+Three versions of the same two effects, same pixels on the screen:
+
+    toute la largeur de l'ecran, octet par octet          126 000 cycles
+    ... la meme chose en mots longs                        14 000
+    un disque plein de rayon 120, par fx_span et fx_dot   190 000
+    ... le meme disque, pointeurs de ligne marches         70 000
+    ... et le meme ecran couvert par un lavage a plat      14 000
+
+A plane row is 20 bytes and the screen is a hundred of them; in bytes that is
+four thousand read-modify-writes on a 12 MHz 68000 and it does not fit. In
+longs it is a thousand and it does. And a filled circle that covers the screen
+costs the SAME hundred rows as a flat wash -- the twelve-fold difference was
+all overhead: a `y * RT_PBYTES` multiply per row, a `fx_span` call per row, and
+two `fx_dot` calls for the outline, each with a multiply of its own. The rules
+that came out of it:
+
+* walk `lp += RT_PBYTES` instead of multiplying, the way `fx_rs_row`'s callers
+  already do, and hand the row pointers to the helper;
+* write the middle of a wide row in `u32`. The rows are 30 bytes apart so every
+  other one is two bytes off a long boundary: legal on the 68000, where only an
+  ODD address faults, and far cheaper than four byte accesses. Replicate the
+  pattern into all four bytes and nothing depends on the byte order;
+* give a shape its outline from the row pointers too (`fx_edge_row`), never
+  `fx_dot`;
+* **but do not turn a two-line body into a call.** Replacing six inline bytes
+  per row with an `fx_edge_row` call cost Holy 16,000 cycles -- 160 a row for
+  the call alone. Inline in the hot loop, a helper for the cold one.
+
+**A level a frame does not have to be opaque.** Half the rows at twice the
+pattern is the same density on the LCD and half the work: Holy's whiteout
+ladder is `0x33 0xAA 0xEE` one row in two and only the last step, `0xFF`, walks
+every row. That alone took its worst frame from 352,698 to 328,896. And on the
+opaque frame the beam is its outline and nothing else -- the body would be
+white on white -- which is both free and exactly what the original's last
+frames look like.
+
+**A dither needs an ODD rotation between rows.** Half a byte is a no-op on
+every pattern a wash uses (0x11, 0x55, 0x77 are all unchanged by it) and the
+picture dissolves in vertical bars. One bit gives the checker.
+
+**A bright object on a WHITE sky (§11e) is an outline and nothing more.** Which
+way round the outline goes depends on what the effect has done to the picture:
+
+* Holy keeps its map lit, so its beam is a light-grey body with a white core
+  and two black edges -- `fx_rs_row`'s `RS_BEAM`, the ring stack's own answer;
+* Meteor takes the picture to black first (the original measures 4.8 of 52.9
+  before the rock is anywhere near), and against THAT its rock is a black body
+  with a white core. Darkening the picture is not decoration here: it is what
+  makes the rock the brightest thing on the screen.
+
+**`RS_BEAM` was wrong for anything narrower than a byte**, and Holy is five
+pixels wide. `fx_rs_row` folded the pattern into its end-byte masks from the
+start -- right for the three levels that only paint where the pattern falls,
+wrong for the one whose body is the whole span: `w0 = m0 & pat` then equalled
+the body, so the end bytes came out WHITE instead of grey. On the ring stack,
+whose column spans two bytes, the error was its outermost pixel and nobody saw
+it. On a beam that lives inside one byte it was the whole beam, and Holy drew
+as two black lines with the sky showing between them. The span masks and the
+pattern masks are now separate (`s0`/`s1` against `m0`/`m1`).
+
+**Compute a row base SIGNED, and in a long.** Meteor's rock enters thirty rows
+above the screen, so `cy` is negative and `(u16)(cy * RT_PBYTES)` wraps to an
+enormous offset; the walk then stepped down into the plane from a base pointing
+nowhere. SIGSEGV on the PC, and worse on the calculator. One `(s32)cy *
+RT_PBYTES`, once, outside every loop.
+
+**A primitive gets its own sheet**, and §0a's gate applies to it unchanged:
+`effect_review.py <id> --abil <ab> --prim <N> --ticks <T> [--global]` films the
+`@N` index entry instead of exporting a bank, and the title says PRIMITIVE and
+0 octet d'archive where it would say the size. There is nothing to weigh and no
+three variants to choose between; what is still worth a person's eyes is
+whether the drawn version reads as the original beside it.
+
+**And the window rule had to grow a second half.** `battle_frames` trimmed the
+original's film to the frames under 60 % of its opening brightness -- the dim,
+which is the staged bit. Holy climbs to 252 (a white screen) and Meteor's
+impact to 137.8, so the dim rule alone cut both of them off before the half
+everybody remembers. The frames that matter are the ones FAR FROM the resting
+brightness, in either direction.
+
+**The hold of a drawn effect is chosen, not measured.** A bank gives its own
+length; a routine has none. The original runs both of these 229 frames -- 7.6 s,
+most of it camera -- against the sword arts' 26 to 44 ticks, so Holy takes 56
+and Meteor 64: the two biggest spells in the game get the two longest holds,
+and that is as far as the engine's action stretches before the blow reads as a
+pause.
+
+**Rebuild `data/ffex.89y`, not just `data/ffex.bin`.** The gate runs the PC
+build against the TI build, and the TI build reads the `.89y`. A `.bin` written
+by hand leaves the two machines looking at different indexes, the actions then
+have different lengths, and the final frames disagree -- which reads exactly
+like a PC/TI divergence in the engine and cost an afternoon. `make
+data/ffex.89y`.
 
 ## 12. How to not waste a day
 
