@@ -37,7 +37,10 @@ All measured 2026-11-30. Sheets in `x/fx-review/`, pinned with
 
 | Ability | Effect | normale | gain | contraste |
 |---|---|---|---|---|
-| `0x01f` Flare | E031 | 6 345 o · 7,5 fps · 18 img | — | **6 035 o · 7,7 fps · 18 img** |
+| `0x01f` Flare | E031 | 6 345 o · 7,5 fps · 18 img | 3 010 o · 3,3 fps · 8 img | **6 035 o · 7,7 fps · 18 img** |
+| `0x020` Haste | E032 | 10 316 o · 15,0 fps · 24 img | 5 483 o · 8,1 fps · 13 img | 10 711 o · 15,0 fps · 24 img |
+
+All at `--scale 0.9` for Haste: see the correction below.
 
 **Flare.** The contrast variant looks like the one to take: a clean white
 against the dimmed scenery where the normal one is a mid-grey disc, **and it is

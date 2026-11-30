@@ -50,7 +50,7 @@ PY = str(ROOT / 'tools/pyenv/bin/python')
 TTBIN = ROOT / 'tools/gcc4ti-bin/bin/ttbin2oth'
 POOL = '4132,3000,6448,9510'           # FX_POOL, campaign/Makefile
 CAM_REACH = 82                         # rows cam_target can actually use above the feet
-MAX_GIF_FRAMES = 60                    # beyond this the browser cannot play four at once
+MAX_GIF_FRAMES = 35                    # beyond this the browser cannot play four at once
 
 
 def sh(cmd, cwd=None):
