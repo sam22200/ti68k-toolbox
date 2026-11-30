@@ -163,16 +163,27 @@ def active(ims):
     return (hot[0], hot[-1]) if hot else (0, len(ims) - 1)
 
 
-def compose(panels, title, out, height, panel_w=190):
-    """panels: [(frames, caption)] left to right, time-aligned on their windows."""
+def compose(panels, title, out, height, panel_w=330):
+    """panels: [(frames, caption)] left to right, time-aligned on their windows.
+
+    THE TI PANELS ARE SCALED BY A WHOLE NUMBER. A 160x100 screen fitted to an
+    arbitrary panel lands on something like x1.19, and nearest-neighbour at a
+    fractional factor makes some pixels one wide and their neighbours two -- the
+    damage number in particular comes out looking furry, and the reviewer is
+    then judging the resampling instead of the effect. 330x210 gives exactly x2.
+    The original panel keeps a free scale: it is the reference, not the thing
+    under judgement, and it is not pixel art of ours.
+    """
     from PIL import Image, ImageDraw
     pad, gap, bar = 8, 8, 32
     spans = [active(f) for f, _ in panels]
     n = max(b - a for a, b in spans) + 1
 
-    def fit(im):
+    def fit(im, whole):
         w, h = im.size
         s = min(panel_w / w, height / h)
+        if whole:
+            s = max(1, int(s))
         im = im.resize((max(1, int(w * s)), max(1, int(h * s))), Image.NEAREST)
         c = Image.new('RGB', (panel_w, height), (20, 20, 24))
         c.paste(im, ((panel_w - im.size[0]) // 2, (height - im.size[1]) // 2))
@@ -188,7 +199,7 @@ def compose(panels, title, out, height, panel_w=190):
             a, b = spans[k]
             j = min(len(frames) - 1, a + (i * (b - a) // max(1, n - 1)))
             x = pad + k * (panel_w + gap)
-            c.paste(fit(frames[j]), (x, pad))
+            c.paste(fit(frames[j], k > 0), (x, pad))
             d.text((x, pad + height + 4), caption, fill=(225, 225, 225))
         d.text((pad, pad + height + 18), title, fill=(255, 210, 120))
         out_frames.append(c)
@@ -217,7 +228,8 @@ def main():
     ap.add_argument('--factor', type=float, default=0.70, help='...and its core')
     ap.add_argument('--out', type=Path, default=ROOT / 'x/fx-review')
     ap.add_argument('--frames', type=int, default=150)
-    ap.add_argument('--height', type=int, default=170)
+    ap.add_argument('--height', type=int, default=210)
+    ap.add_argument('--speed', default=None, help="joue le lavage N fois plus vite")
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     name = a.name or ('E%03d' % a.id)
@@ -225,7 +237,8 @@ def main():
 
     common = []
     for flag, value in (('--keep', a.keep), ('--scale', a.scale),
-                        ('--fit', a.fit), ('--map-centre', a.centre)):
+                        ('--fit', a.fit), ('--map-centre', a.centre),
+                        ('--speed', a.speed)):
         if value:
             common += [flag, value]
 
