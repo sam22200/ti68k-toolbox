@@ -21,7 +21,7 @@ BANKS += ffwb ffeg ffma ffmb ffmc ffmd ffsh ffsk ffid ffbr ffru ffpr ffpe ffpt f
 # The effect layer: its index and one bank an effect. They are CORE resources --
 # an ability's effect does not belong to the chapter the battle is in -- and adding
 # one is a line in `ffex` plus its bank, here and in packages/core.json.
-BANKS += ffex ffe163 ffe164 ffe165 ffe166 ffe172 ffe173
+BANKS += ffex ffe017 ffe163 ffe164 ffe165 ffe166 ffe172 ffe173
 TI_FILES := $(addprefix data/,$(BANKS:=.89y))
 .NOTPARALLEL:
 .PHONY: campaign-breeding-check
@@ -488,13 +488,33 @@ data/ffe166.bin data/ffe166.89y &: ../tools/effect_export.py ../tools/effect_ani
 data/ffe172.bin data/ffe172.89y &: ../tools/effect_export.py ../tools/effect_anim.py
 	$(PY) ../tools/effect_export.py 172 --keep 0,3,4 --fit 64 --pool $(FX_POOL) --out data/ffe172.bin
 
+# Fire 2, the first spell that is not a sword art, and the first trim where
+# "keep the object, drop the light" MISFIRES. Emitter 0 is the biggest by far
+# (1,716 sprites) and emitter 1 carries 290 flat quads -- the signature of the
+# light -- so the first pass kept 0 and dropped 1, and the fireball disappeared:
+# emitter 0 is only the trail that descends, and the explosion everybody
+# remembers IS the flat-heavy emitter 1. On an elemental spell the big flat quad
+# is the object. Look at the frames; the quad census does not decide this.
+#
+# Scale 0.55 and not higher. A blade is a thin run of one or two bytes a row and
+# a fireball is a solid block of six, so the same frame count costs three times
+# as much -- the picture is already SHORTER than the sword arts (40 px above the
+# feet against Stasis Sword's 82) and what it costs is width, not height.
+data/ffe017.bin data/ffe017.89y &: ../tools/effect_export.py ../tools/effect_anim.py
+	$(PY) ../tools/effect_export.py 17 --keep 0,1 --scale 0.55 --pool $(FX_POOL) --out data/ffe017.bin
+
 # The ability -> effect index the engine reads. An `@N` entry is NATIVE: Holy
 # Explosion (0x09f) is a MIPS routine, not a cast of quads, and it is drawn by
 # fx_play.inc's own ring-stack renderer -- no bank, no archive, no pool.
 # The ability -> bank index the engine reads. Adding an effect is a line here and
 # its bank; removing one is deleting the line. No code change either way.
-data/ffex.bin: ../tools/effect_index.py data/ffe163.bin data/ffe164.bin data/ffe165.bin data/ffe166.bin data/ffe172.bin data/ffe173.bin
-	$(PY) ../tools/effect_index.py data/ffex.bin 0x09b:ffe163:82 0x09c:ffe164:82 \
+# A `*` after the head marks an effect the original plays ONCE OVER THE AREA,
+# after which the victims are walked for their numbers alone; without it the
+# animation replays on each victim in turn. It is read off the effect's own cast
+# records (`effect_anim.py --ti-plan` prints it as "played") and none of the
+# seven below carries it -- all seven are per-victim effects.
+data/ffex.bin: ../tools/effect_index.py data/ffe017.bin data/ffe163.bin data/ffe164.bin data/ffe165.bin data/ffe166.bin data/ffe172.bin data/ffe173.bin
+	$(PY) ../tools/effect_index.py data/ffex.bin 0x011:ffe017:40 0x09b:ffe163:82 0x09c:ffe164:82 \
 		0x09d:ffe165:82 0x09e:ffe166:77 0x0a4:ffe172:63 0x0a5:ffe173:79 \
 		0x09f:@1:82:41
 
