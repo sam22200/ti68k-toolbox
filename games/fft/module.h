@@ -36,6 +36,7 @@ typedef struct {
         const u8 *chapter_ugfx;          // SAVE6 -> resident: the chapter's unit frames
         struct {s16 body_x,body_y;const Cover *body_cover;u8 body_rot;}; // COMPANION253
     };
+    u16 math_r;                        // second halfword for the companion's maths ops
     u8 map_w, map_h;
     u16 map_n;                         // the chapter's sizes, as they are at load (fft.h)
     u8 unit_count;                      // validated encounter count, storage remains13 slots
@@ -64,6 +65,11 @@ typedef struct {
     u16 (*special)(u8 a,u8 t,AbId ab,u8 query); // the companion image (MOD_COMPANION), any caller
     u16 (*target_query)(u8 who,u16 criterion); // bit15: ability applicability;255/254/253/252: validity/reaction/critical/Jump
     u16 (*weapon_amount)(u8 a,u8 t,u8 weapon,u8 critical,u16 roll,u8 awake,u8 charge,u16 base_roll);
+    // The three the damage maths reach back for, now that they live in the
+    // companion image rather than the resident (fft.c, "THE DAMAGE MATHS").
+    u16 (*attack_weapon_damage)(u8 a,u8 t,u8 weapon,u8 crit,u16 r,u8 awake,u8 charge);
+    u8 (*attack_side)(u8 a,u8 t);
+    u16 (*punch_strike)(u8 a,u8 t,AbId ab,u16 r);
     void (*knockback)(u8 a,u8 t);
     s16 (*zodiac_xa)(const Unit *a, const Unit *t, s16 xa);
     const Tile *(*tile_at)(s16 x, s16 z);
@@ -175,6 +181,9 @@ ModCtx M = { MOD_SIG };                 // in the image (tools/module.py: one se
 #define magic_target(t) M.target_query(t,255)
 #define magic_applicable(t,ab) ((u8)M.target_query(t,(u16)(ab)|32768U))
 #define weapon_amount M.weapon_amount
+#define attack_weapon_damage M.attack_weapon_damage
+#define attack_side M.attack_side
+#define punch_strike(a,t,ab,r) M.punch_strike((a),(t),(ab),(r))
 #define roll_hit(a,t) magic_hit(a,t,NO_ABIL,1)
 #define knockback M.knockback
 #if MOD_PART(MOD_AI) || MOD_PART(MOD_FORMULA) || MOD_PART(MOD_ACTION) || MOD_PART(MOD_COMMAND) || MOD_PART(MOD_COMBAT) || MOD_PART(MOD_NUMBERS)

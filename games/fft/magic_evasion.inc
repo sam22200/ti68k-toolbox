@@ -1,6 +1,6 @@
 // Pure forecast / source-order execution for ordinary unmounted formula08 targets.
 // No overlay loads, equipment/stat rebuild or preview RNG. Monster/movement producers gated.
-static u8 magic_target(u8 t)
+u8 magic_target(u8 t)
 {
     const Unit *u;if(t>=NUNIT)return MAGIC_ABSENT;u=&st.unit[t];
     if(u->x>=MAP_W||u->z>=MAP_H||UNIT_CELL(u)>=MAP_N||DC_OBJ(u->dc)||
@@ -31,7 +31,7 @@ static u8 combat_restricted(u8 t)
     }
     return 0;
 }
-static u8 magic_hit(u8 a,u8 t,AbId ab,u8 execute)
+u8 magic_hit(u8 a,u8 t,AbId ab,u8 execute)
 {
     u8 returned=execute&2;execute&=1; // bit1: pure already-reflected forecast
     const Unit *u=&st.unit[t];const Ability *b=ab<NABIL?&abilities[ab]:RT_NULL;

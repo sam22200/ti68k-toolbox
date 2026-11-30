@@ -16,9 +16,35 @@ static u16 __attribute__((unused)) special(u8 a,u8 t,AbId ab,u8 query){return co
 #endif
 #if !MOD_CORE && MOD_PART(MOD_COMPANION)
 #include "window_blit.inc"
+#ifdef FFT_CHAPTER
+// THE DAMAGE MATHS LIVE HERE NOW (fft.c says why). `module.h` maps these five
+// names to context members for every image; this one owns them instead, so they
+// are unmapped before their own definitions. Every other module still reaches
+// them through the context, which now points at the resident thunks.
+#undef skill_kind
+#undef magic_amount
+#undef magic_heal
+#undef magic_target
+#undef magic_hit
+#include "status_spell.h"      /* magic_status_value: its own copy, it is small */
+#include "magic_stages.inc"
+#include "magic_math.inc"
+#include "reaction_live.h"
+#include "magic_evasion.inc"
+#undef punch_strike
+#include "punch_strike.inc"
+#endif
 u16 mod_entry(u8 op,u8 a)
 {
     (void)a;
+#ifdef FFT_CHAPTER
+    if(op==240)return skill_kind(M.cast_actor,M.cast_ref,M.cast_ability);
+    if(op==241)return magic_amount(M.cast_actor,M.cast_ref,M.cast_ability);
+    if(op==242)return magic_heal(M.cast_actor,M.cast_ref,M.cast_ability,a);
+    if(op==243)return magic_hit(M.cast_actor,M.cast_ref,M.cast_ability,a);
+    if(op==244)return magic_target(M.cast_ref);
+    if(op==245)return punch_strike(M.cast_actor,M.cast_ref,M.cast_ability,M.math_r);
+#endif
     if(op==252){window_blit(M.cast_ref);return 0;}
     // The wide monster bodies draw from here: their renderer is far too big for the
     // resident, and this image is never swapped out of its block (fft.c: companion_body).

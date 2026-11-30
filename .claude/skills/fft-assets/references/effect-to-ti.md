@@ -439,49 +439,59 @@ Two things make this more than a one-liner:
 `fxb_head` is read from the bank: `effect_export.py` prints
 `hauteur au-dessus des pieds` and `fx_bank.h` carries the list both readers use.
 
-### The effect layer does not fit the resident program, and what to do about it
+### The effect layer FITS now: the damage maths moved to the companion
 
-Measured, the shipped battle program `fftbat`:
+It did not. Measured, the shipped battle program `fftbat`:
 
-    resident today        65,433 bytes   (AMS refuses above 65,514: 81 to spare)
+    resident before       65,433 bytes   (AMS refuses above 65,514: 81 to spare)
     the effect layer       5,101 bytes   COMBAT_FX 3,043, BAKED 940, KEEP 1,118
 
-So shipping it means freeing about 5 KB. **Not by putting the effect layer in a
-module**: it draws every frame, and an install is 48,612 cycles. Cold code has to
-come out instead.
-
-The map, from the linker dump (`ti-cc --dump`, parsed into per-symbol sizes):
+The way out was never to make the effect layer a module -- it draws every frame
+and an install is 48,612 cycles. Cold code had to come out instead, and the
+linker dump (`ti-cc --dump`, parsed per symbol) said which:
 
     fft.c              44,544
     magic_math.inc      3,298
     magic_evasion.inc   2,604
-    fx_play.inc         1,220
-    equip_break.inc       980
-    ability_access.inc    780
 
-**`magic_math.inc` + `magic_evasion.inc` = 5,902 bytes** and they sit in
-`#if MOD_CORE` purely so the MODULES can call them through the context. They run
-once per action, never per frame -- exactly the profile wanted.
+**`magic_math.inc` + `magic_evasion.inc` run once per action, never per frame**,
+and sat in `#if MOD_CORE` purely so the MODULES could call them through the
+context. They now live in the **companion image**: a second residence, installed
+once and called through `comp_bind`/`comp_entry`, which is how monster bodies are
+drawn every frame with no reinstall. In the zone each call would be an install.
 
-**The vehicle is the companion block, not the zone.** `comp_block` is a second
-residence for an image that must coexist with the zone, installed once and called
-through `comp_bind`/`comp_entry` -- which is how monster bodies are drawn every
-frame with no reinstall. In the zone each call would cost an install.
+    resident after        58,667 bytes
+    with the whole effect layer  64,819   -- 695 bytes to spare
 
-Verified so far: the companion image COMPILES with both files in, no missing
-dependency. Exactly five names have to be unmapped first, because `module.h`
-replaces them with context members: `skill_kind`, `magic_amount`, `magic_heal`,
-`magic_target`, `magic_hit`. That is the whole export surface.
+What it took, and what to copy when the next 5 KB are needed:
 
-What remains: five ops on the companion entry, five resident thunks (~150
-bytes), the five context entries removed, `FFT_CORE_COMPANION_MAX` raised from
-4,132 to about 10,100 -- the RAM nets out, because the resident shrinks by as
-much as the block grows -- and the combat oracle re-run.
+- **Keep the ModCtx entries and make them thunks.** `skill_kind`, `magic_amount`,
+  `magic_heal`, `magic_hit`, `magic_target` stay in the context exactly as they
+  were, so not one of the other twenty-eight modules changed. Arguments ride the
+  union `special()` already uses -- actor, ref, ability -- plus the entry's own
+  second byte for the one extra flag each takes, and one new `math_r` halfword
+  for the one op that needed two.
+- **Unmap the names in the companion build.** `module.h` turns them into context
+  members for every image; the one that OWNS them `#undef`s them first.
+- **Split what the resident still calls.** `magic_stages.inc` holds the few small
+  stages `punch_strike` and `sword_skill_amount` use directly; a companion call
+  per stage would cost more than the stages do.
+- **Follow the unresolved references.** The module builder rejects them, which is
+  how `attack_weapon_damage`, `attack_side` and `magic_status_value` surfaced:
+  the first two became context entries, the third the companion compiles itself.
+- **Then chase the last hundred bytes.** It landed 96 bytes over, and
+  `punch_strike` fixed it: `magic_xa` alone is 470 bytes and that was its only
+  resident caller, so the function and three stages left together.
+- **`FFT_CORE_COMPANION_MAX` 4,132 -> 12,288.** The RAM nets out: the block grows
+  by what the resident, which is unpacked into RAM, no longer carries.
 
-Also measured, and it halves that work if it is ever wanted: the **procedural
-primitives are 1,700 bytes**. They are the invented stand-in pictures for the six
-staged abilities that have not been decoded. Dropping them takes the target from
-5,020 to 3,320.
+Verified: `make test`, `make packages`, the capacity gate on the same checksums
+as before the move (`0255`, `BFE3`, `311B`), and `check_flow.py --native` -- real
+battles on the 68000, with every damage figure crossing into the companion and
+back, agreeing with the PC.
+
+`battle-act` costs 285,270 against 268,294 before: 17,000 cycles an action frame
+for the crossings, on a 360,000 budget.
 
 ### The kept picture has two preconditions, and both were learned the hard way
 
