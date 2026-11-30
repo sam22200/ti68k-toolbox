@@ -37,7 +37,8 @@ static void trial(Cover *c,s16 x,s16 y,u16 pose_key,u8 accepted)
     u16 p,r,col,at;const u8 *g=(const u8 *)picture;
     for(p=0;p<2;p++)for(at=0;at<RT_DRAW_BYTES;at++)((u8 *)planes[p])[at]=(u8)(at*13+p*71);
     memcpy(expected,planes,sizeof planes);
-    check((unit_blit_covered(x,y,g,c,pose_key)!=0)==accepted);
+    /* the outlined path: `plain` is the action-time variant, UNIT_BLIT_VALID(1) */
+    check((unit_blit_covered(x,y,g,c,pose_key,0)!=0)==accepted);
     if(accepted)for(r=0;r<UNIT_SH;r++){
         u16 k=r>=c->r0&&r<=c->r1?(u16)(c->cm[r]&RD16(g,3*UNIT_SH+r)):0;
         u16 mask=(u16)(RD16(g,2*UNIT_SH+r)|(r>=UNIT_FOOT?k:0));
