@@ -220,10 +220,10 @@ def main():
     ap.add_argument('--map-centre', dest='centre', default=None)
     ap.add_argument('--global', dest='global_', action='store_true',
                     help='the original plays it once over the area, not per victim')
-    ap.add_argument('--gain-ram', type=int, default=0,
-                    help='the byte budget the "gain" variant is decimated to; '
-                         '0 takes 55%% of the untrimmed size, which keeps a '
-                         'usable frame rate whatever the effect\'s own length')
+    ap.add_argument('--gain-share', type=float, default=0.5, metavar='F',
+                    help='the "gain" variant gets this fraction of each pool '
+                         'block, so it is the same container and the same '
+                         'compression with fewer images in it')
     ap.add_argument('--halo', type=int, default=24, help='the contrast variant threshold')
     ap.add_argument('--factor', type=float, default=0.70, help='...and its core')
     ap.add_argument('--out', type=Path, default=ROOT / 'x/fx-review')
@@ -242,21 +242,19 @@ def main():
         if value:
             common += [flag, value]
 
-    # A FIXED byte budget is the wrong knob. Fire 2 has 38 images and 4,200
-    # bytes leaves eleven of them, which still plays; Flare has 18 and the same
-    # budget leaves FOUR, which is a slide show. The saving has to be a
-    # proportion of what the effect actually weighs, so the raw size is
-    # measured first -- one cheap export, no film -- and the budget taken from
-    # it.
-    gain = a.gain_ram
-    if not gain:
-        with tempfile.TemporaryDirectory(prefix='fft-raw-') as probe:
-            _, raw, _, _, _ = export(a.id, Path(probe) / 'raw.bin', common)
-        gain = max(1200, int(raw * 0.55))
+    # THE GAIN VARIANT USES A SHRUNKEN POOL, not `--ram`. `--ram N` is `--pool`
+    # with a single block, and a single part is written as plain FFX4 -- so it
+    # was being compared UNCOMPRESSED against a normal variant that ZX0s into
+    # four parts, and Fire 2's "saving" came out 433 bytes BIGGER than the thing
+    # it was meant to save against. Scaling every block of the real pool keeps
+    # the same container and the same compression, and the only difference
+    # between the two panels is then how many images survived.
+    share = a.gain_share
+    gain_pool = ','.join(str(max(600, int(int(b) * share))) for b in POOL.split(','))
 
     variants = [
         ('normale', common + ['--pool', POOL]),
-        ('gain', common + ['--ram', str(gain)]),
+        ('gain', common + ['--pool', gain_pool]),
         ('contraste', common + ['--halo', str(a.halo), '--factor', str(a.factor),
                                 '--pool', POOL]),
     ]
