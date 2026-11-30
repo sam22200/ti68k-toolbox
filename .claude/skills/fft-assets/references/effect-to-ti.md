@@ -140,6 +140,27 @@ and `effect_rip.py`'s header says which files are MIPS overlays. An effect that
 is a routine on the PlayStation is usually a routine here too (§10b, where
 thirty generators cover a hundred and ten files).
 
+## 0c. HOW BIG? Only the original playing a real battle can tell you.
+
+    effect_film_ps1.py SET INDEX OUT        then measure the effect against a unit
+
+`effect_anim.py` draws the quads on black. That answers *what shape is it* and
+says **nothing whatever** about *how big is it next to a soldier* -- and the
+second question is the one `--scale` answers. Guessing it from the decoded
+shape got Haste exported at nearly twice the size the original plays it, and
+the error was invisible until the real battle was filmed beside it.
+
+So: stage the ability on the PlayStation, film the battle, and measure. The
+unit in frame is the ruler.
+
+    Haste on the PS1    effect 58x64 px, a soldier about 35 -> x1.6 a unit
+    on the TI           a unit is ~26 px -> aim for ~34 px above the feet
+                        which is --scale 0.55, and 0.9 was twice too big
+
+**Do this before choosing a scale, not after a sheet looks wrong.** It costs
+one emulator run and it is the only measurement in the whole recipe that the
+decoded data cannot give you.
+
 ## 1. Find it and decode it
 
 Ability to effect: `g_battle_effect_ability_ids`, and the "2" spells are
@@ -168,6 +189,13 @@ measurements of its texture --
 **They rank, they do not decide.** Haste's roman numerals score like a glow and
 Flare's halo like an object. Make a contact sheet of each emitter's cells and
 look at it. Then `--keep 0,1,2` (and `mesh` for the native renderers).
+
+**Haste is the same trap as Fire 2, in a different costume.** Its identity is
+the green roman numerals rising around the unit -- and they are emitter 2, six
+hundred sprites of them, which the chosen trim `1,3,4` threw away for the two
+rings. With `1,2,3,4` at 0.55 it is 42x53, 34 px above the feet, 28 images and
+5,600 bytes. **The emitter that carries the most sprites is usually the one
+people would name the effect by.**
 
 **And on an elemental spell the rule can invert outright.** Fire 2's emitter 0
 is far the biggest -- 1,716 sprites, 424,726 of the 430,578 mean -- and emitter
