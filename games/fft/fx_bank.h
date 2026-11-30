@@ -30,6 +30,16 @@
 #define FXI_HEAD 6                 // the 'FXIX' header, before the first entry
 #define FXI_HEAD_B 2               // ...and, in an entry, the reach above the feet
 #define FXI_PRIM 3                 // 0 for a bank, else the native primitive's id
+// The top bit of that same byte says HOW AN AREA CAST IS STAGED, because that is
+// a property of the effect file and not of the ability: set, the original plays
+// it once over the area and then walks the victims for their numbers (Meteor,
+// Quake, Ultima, Ice 4...); clear, it replays whole on each victim in turn. It
+// rides in `prim` rather than in `head` because `head` is a pixel count that
+// `--fit` lets reach 140, while a primitive id is one of a handful. Read off
+// the cast records' origin by `tools/effect_anim.py`, written by
+// `tools/effect_index.py` as a `*` after the head.
+#define FXI_GLOBAL 0x80
+#define FXI_PRIM_MASK 0x7f
 
 static const u8 *fx_index(u16 *count)
 {

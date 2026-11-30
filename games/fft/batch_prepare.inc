@@ -57,7 +57,7 @@ static u8 batch_prepare(CastBatch *b,u8 ordered)
     if(b==&W->cast){
         AreaImpact *q=&W->area_impact;
         q->centre=b->follow==MATH_BIND?UNIT_CELL(&st.unit[a]):area_resolution_cell(b->follow,b->ref);
-        q->ready=0;q->next=0;q->oil_ready=0;
+        q->ready=0;q->next=0;q->oil_ready=0;q->parade=0;
     }
     return 1;
 }

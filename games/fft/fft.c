@@ -196,6 +196,13 @@ static u8 fx_tall(void);                // ...and the picture gets out of a tall
 static u8 fx_wash_hold(void);           // ...which the action's clock waits out (fx_play.inc)
 static u8 fx_washing(void);             // ...and whether the effect is on screen right now
 static u8 fx_washes(void);              // ...and whether this ability holds the picture at all
+#if defined(FFT_CHAPTER) && defined(FFT_FX_BAKED)
+static void fx_parade_arm(void);        // ...an area cast presents its victims ONE AT A TIME
+static u8 fx_parade_next(void);         // ...the clock rewound for the next of them
+#else
+#define fx_parade_arm() ((void)0)
+#define fx_parade_next() 0
+#endif
 // The victim's pain, as ONE byte a frame: 0, or the tick of the wash it is on.
 // It is read by `unit_pose` and `hit_flash`, which run once a UNIT a frame, and
 // a function call there is not free -- computing it per unit cost 7,000 cycles a
@@ -3161,12 +3168,18 @@ static void attack_step(void)
 #endif
     }
 #ifdef FFT_COMBAT_FX
+    // The batch has just committed: from here an area cast presents its victims
+    // one at a time rather than all on the same tick (fx_play.inc).
+    if (st.act_t == ACT_HIT) fx_parade_arm();
     // An ability with a wash holds the clock here, one tick short of the impact,
     // for exactly as long as its effect plays. Everything the impact owns -- the
     // commit above, the number, the recoil, the fall -- then runs its ordinary
     // course over the last frames of that effect (fx_play.inc).
     if (fx_wash_hold()) return;
     if (++st.act_t >= fx_act_end()) {
+        // ...and the action does not end while a victim is still waiting its turn:
+        // the clock is rewound onto the next one instead. Nothing is recomputed.
+        if (fx_parade_next()) return;
 #else
     if (++st.act_t >= (st.gain ? ACT_GAIN_END : ACT_END)) {
 #endif
