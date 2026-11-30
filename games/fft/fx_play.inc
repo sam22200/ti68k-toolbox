@@ -854,6 +854,13 @@ static void fx_baked_for(u16 abil)
     fxb_for = abil;
     fx_baked_open("");
     fxb_prim = 0; fxb_head = 0; fxb_entry = 0;
+    // CATALOG can switch the whole layer off, and then nothing below runs: no
+    // bank is opened, `fxb_entry` stays clear, `fx_washes()` sees only
+    // `FX_STAGES` and every ability plays the action a build with no `ffex`
+    // plays. One bit, read in the one place that decides.
+#ifdef FFT_CHAPTER
+    if (st.scenery & SCENERY_NO_FX) return;
+#endif
     e = fx_index_find(abil);
     if (!e) return;
     fxb_entry = 1;
