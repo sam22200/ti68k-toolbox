@@ -273,7 +273,12 @@ that kind of task.
   the executable or a RAM dump, the disc run headless (`psxrun.py`: pcsx_rearmed libretro
   core, HLE BIOS, traces, RAM diffs, states), `/grilling` first, `RE_NOTES.md` with every
   finding labelled OBSERVED / INTERPRETATION / TARGET, a behavioural model (never a
-  translation), milestones on the runtime. Discs in `roms/ps1/` (local). Second case: Final
+  translation), milestones on the runtime. Discs in `roms/ps1/` (local).
+  **FFT has a complete byte-exact decompilation** (`sources/fft_decomp`,
+  github.com/adamrt/fft_decomp, local and not in git): read it before measuring
+  anything about the original's behaviour. It names every function and carries
+  its geometry in a comment -- that is how the 110 "code" effect files turned out
+  to be thirty parametrised generators, four of which cover 113 of them. Second case: Final
   Fantasy Tactics, the Gariland battle map read straight from the disc's terrain data and
   textured mesh (no run needed), drawn per view on the PC in four greys with its depth (ZX0, 39 KB for four views), an
   isometric engine with four camera orientations, an animated rotation and occlusion by cover

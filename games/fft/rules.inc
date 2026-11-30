@@ -103,12 +103,13 @@ static void weapon_effect(void)
            effect layer plays now HAS one, and the two drawn together put a pair
            of white rods beside the effect -- six pixels wide, rising four a
            frame, resetting every five. Every sword art is AF_WEAPON, so this
-           fired on exactly the abilities whose effect was decoded. */
-        if(FX_STAGES(st.abil)
-#ifdef FFT_FX_BAKED
-           ||fx_baked_has(st.abil)        /* une banque est une mise en scene */
-#endif
-          )return;
+           fired on exactly the abilities whose effect was decoded.
+
+           The test is whether a wash will actually PLAY, not whether the ability
+           is staged: the sword arts are all staged (fx_play.inc), but without a
+           bank only the two with a measured hold have a primitive to show, and
+           the other four would then be left with neither an effect nor this. */
+        if(fx_washes()&&fx_wash_len())return;
 #endif
         u8 h=(u8)(6+(t%5)*4);draw_rect(x-3,y-h,6,h,C_WHITE);draw_rect(x-1,y-h,2,h,C_DGRAY);
     }

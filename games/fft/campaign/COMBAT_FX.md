@@ -943,3 +943,45 @@ cuts away. It keeps its scene visible and dimmed for the whole effect. This is a
 taken to get the effect's size right, bounded to the frames the effect draws on, and
 `FX_TALL` above 82 undoes it.
 
+
+## The six sword arts, and the bit that cost four of them their budget (2026-11-29)
+
+Orlandu's seven sword arts were observed on the original, trimmed by hand and
+baked. Six of them: Holy Explosion is a MIPS routine
+(`update_ring_stack_mesh_state`, shared by thirty-one effects) and wants a native
+primitive, not a bank.
+
+| ability | file | images | ticks | archive | `battle-fx` peak |
+|---|---|---:|---:|---:|---:|
+| Stasis Sword `0x09b` | E163 | 24 | 48 | 5,642 | 345,958 |
+| Split Punch `0x09c` | E164 | 32 | 64 | 6,185 | 348,222 |
+| Crush Punch `0x09d` | E165 | 21 | 42 | 3,859 | 344,632 |
+| Lightning Stab `0x09e` | E166 | 13 | 26 | 2,614 | 351,850 |
+| Dark Sword `0x0a4` | E172 | 22 | 44 | 3,521 | 347,776 |
+| Night Sword `0x0a5` | E173 | 32 | 64 | 6,369 | 340,166 |
+
+28,190 bytes of banks plus a 78-byte index, owned by `packages/core.json`: the
+core group goes from 711,634 to 740,196 transport bytes. Peaks are the 13-actor
+capacity worst case, PC and 68000 agreeing, against the 360,000 budget.
+
+**Four of them were over it, and the bank was innocent.** `fx_staged` had only
+Stasis Sword and Night Sword; the other four were unmarked, and an unmarked
+ability **reserves no dimming**. The frame then believes it has room for the
+optional work, does it, and pays the dim anyway. Lightning Stab measured 262,165
+mean / 425,094 peak unmarked against 196,547 / 351,846 marked -- for the same
+screen, checksum `619D` either way.
+
+So all six were watched on the original with `tools/effect_stage_set.py`, which
+is `effect_watch.py`'s criterion (the mean screen brightness under 60 % of its
+own first frames) fed by `capture_ability.py`'s staging, so it reaches a skill
+set no Gariland unit carries. Minima on a 53.5-bright screen: Stasis 21.3, Split
+Punch 1.0, Crush Punch 6.9, Lightning Stab 10.2, Dark Sword 1.0, Night Sword 1.1.
+All six dim; a plain action never leaves the fifties.
+
+Their hold is the **bank's own tick count**, not a second off a screen: a build
+with the bank never reads it (`fx_wash_len` returns `fxb_ticks`), it is the
+CATALOG-off fallback, and taking it from the animation keeps the frames and the
+hold the same length by construction. `FX_HOLDS` is 12.
+
+`check_capacity_render.py --fx-abil <id>` prices any entry of the `ffex` index on
+the same carrier; `--fx-stasis` is kept as it was.

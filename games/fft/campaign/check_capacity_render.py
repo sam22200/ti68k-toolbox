@@ -49,6 +49,7 @@ def main():
     ap.add_argument('--actors',type=int,choices=(11,12,13),default=13,help='keep the original eleven and add up to two identical diagnostic actors')
     ap.add_argument('--combat-fx',action='store_true',help='build with FFT_COMBAT_FX so the focus dimming is priced; the gate otherwise measures the engine without it')
     ap.add_argument('--fx-stasis',action='store_true',help='battle-fx walks Stasis Sword (0x09b) rather than Night Sword, so a baked build and a procedural one are compared on the same action')
+    ap.add_argument('--fx-abil',default=None,metavar='ID',help="battle-fx walks this ability instead (e.g. 0x09c Split Punch); any entry of the ffex index, so each effect can be priced on the same carrier")
     ap.add_argument('--fx-baked',action='store_true',help="and with FFT_FX_BAKED: the decoder's own baked frames instead of the procedural primitive (games/fft/fx_baked.inc)")
     ap.add_argument('--fx-cutaway',action='store_true',help='and with FFT_FX_CUTAWAY_ALWAYS: the map is a flat field and only the two units the action concerns are drawn, for the whole wash')
     ap.add_argument('--fx-keep',action='store_true',help='and with FFT_FX_KEEP, which keeps the finished picture across an effect instead of rebuilding it every frame (games/fft/fx_keep.inc)')
@@ -82,6 +83,7 @@ def main():
     groups=[]
     if wanted&{'battle-menu','battle-act','battle-fx'}:groups.append('-DCAP_MENU')
     if args.fx_stasis:groups.append('-DCAP_FX_STASIS')
+    if args.fx_abil:groups.append('-DCAP_FX_ABIL=%d'%int(args.fx_abil,0))
     if wanted&{'status-last','equipment-last'}:groups.append('-DCAP_STATUS')
     if wanted&{'monster-ko','monster-ko-morph','monster-ko-transition'}:groups.append('-DCAP_KO')
     if 'monster-body'in wanted:groups.append('-DCAP_BODY')

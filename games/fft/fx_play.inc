@@ -329,16 +329,33 @@ static void fx_slash(s16 x0, s16 y0, s16 x1, s16 y1, u8 phase, u8 white)
 // Everything unmeasured defaults to **not staged**: the dimming costs 55
 // kilocycles a frame (campaign/COMBAT_FX.md), and spending that on a guess is
 // worse than leaving an effect plain until somebody watches it.
+//
+// THE REST OF THE SWORD ARTS WERE WATCHED, and they all dim. `effect_watch.py`
+// could not reach them -- it only drives the abilities Gariland's own units own
+// -- so the cast was staged the way `capture_ability.py` stages one (the skill
+// set poked onto Ramza, all of it learned, the menu driven to the entry) and the
+// same criterion read off it: the mean screen brightness against its own first
+// frames, 53.5 bright. Measured minima: Split Punch 1.0, Crush Punch 6.9,
+// Lightning Stab 10.2, Dark Sword 1.0 -- against a plain action, which never
+// leaves the fifties.
+//
+// It is not a cosmetic bit. A baked effect over an UNSTAGED ability is the whole
+// picture redrawn at full brightness behind it: measured on `battle-fx` with 13
+// actors, Lightning Stab went 262,165 mean / 425,094 peak unstaged against
+// 194,939 / 351,560 staged, because the dimmed picture is what the keep bakes
+// once and serves. Four of the six over budget for want of one bit.
 #define FX_ABILITIES 512
 static const u8 fx_staged[FX_ABILITIES / 8] = {
-    [0x13] = 0x09,                      /* 0x098 Wish, 0x09b Stasis Sword */
-    [0x14] = 0x20,                      /* 0x0a5 Night Sword */
+    [0x13] = 0x79,                      /* 0x098 Wish, 0x09b Stasis Sword,
+                                           0x09c Split Punch, 0x09d Crush Punch,
+                                           0x09e Lightning Stab */
+    [0x14] = 0x30,                      /* 0x0a4 Dark Sword, 0x0a5 Night Sword */
     [0x2E] = 0xC1,                      /* 0x170 Potion, 0x176 Antidote, 0x177 Eye Drop */
     [0x2F] = 0x21,                      /* 0x178 Echo Grass, 0x17d Phoenix Down */
 };
 static const u8 fx_known[FX_ABILITIES / 8] = {
     [0x12] = 0x38,                      /* 0x093 Dash, 0x094 Throw Stone, 0x095 Heal */
-    [0x13] = 0x09, [0x14] = 0x20, [0x2E] = 0xC1, [0x2F] = 0x21,
+    [0x13] = 0x79, [0x14] = 0x30, [0x2E] = 0xC1, [0x2F] = 0x21,
 };
 #define FX_STAGES(a) ((u16)(a) < FX_ABILITIES && (fx_staged[(a) >> 3] >> ((a) & 7) & 1))
 
@@ -352,15 +369,25 @@ static const u8 fx_known[FX_ABILITIES / 8] = {
 //
 // Night Sword is the one to distrust: 1.07, 1.80, 1.83, 2.52 and 5.47 s across two runs.
 // 1.83 s is the middle of that spread, not a settled value.
-#define FX_HOLDS 8
-static const u16 fx_hold_abil[FX_HOLDS] = { 0x0a5, 0x09b, 0x178, 0x17d, 0x170, 0x176, 0x177, 0x098 };
-static const u8  fx_hold_tick[FX_HOLDS] = {    55,    33,    42,    44,    49,    49,    59,    91 };
+// The last four are the sword arts whose effect is BAKED, and their hold is the
+// bank's own length -- two ticks a displayed image of the original's animation,
+// what `effect_export.py` prints as "N ticks au total". A build that has the bank
+// never reads these: `fx_wash_len` returns `fxb_ticks` and this is only the
+// fallback when CATALOG has the effect layer switched off. Taking the number from
+// the animation rather than from a second measured on a screen keeps the two in
+// step -- the frames and the hold are then the same length by construction.
+#define FX_HOLDS 12
+static const u16 fx_hold_abil[FX_HOLDS] = { 0x0a5, 0x09b, 0x178, 0x17d, 0x170, 0x176, 0x177, 0x098,
+                                            0x09c, 0x09d, 0x09e, 0x0a4 };
+static const u8  fx_hold_tick[FX_HOLDS] = {    55,    33,    42,    44,    49,    49,    59,    91,
+                                               64,    42,    26,    44 };
 //   Night Sword 1.83 s, Stasis Sword 1.10 s, Echo Grass 1.40 s, Phoenix Down 1.47 s,
 //   Potion 1.63 s, Antidote 1.63 s, Eye Drop 1.97 s, Wish 3.03 s
+//   Split Punch 32 images, Crush Punch 21, Lightning Stab 13, Dark Sword 22
 
-// Eight entries, scanned when an action is staged. Not cached: Work is full, and growing
+// Twelve entries, scanned when an action is staged. Not cached: Work is full, and growing
 // it changes MOD_SIG and makes the core refuse every built module image (fx_focus.inc).
-// Eight u16 compares against a 55-kilocycle dimming is not a cost worth a byte of RAM.
+// Twelve u16 compares against a 55-kilocycle dimming is not a cost worth a byte of RAM.
 #ifdef FFT_FX_BAKED
 // Declared here because `fx_wash_len` needs them and the bank itself is included
 // further down, after the primitive table it keys off.
