@@ -826,10 +826,25 @@ Measured by building `fftbat` with and without the three flags
 limit on a program variable, which `-pack` does not lift because it checks the
 UNPACKED size.
 
-**It is on now.** `fftbat` builds with the three flags, 65,237 of 65,514, and
-CATALOG's "Effects: plain" row turns the layer off at run time -- `fx_baked_for`
-reads `SCENERY_NO_FX` before it looks anything up, so the battle plays exactly
-what a build with no `ffex` plays. `catalog-fx-test` holds that.
+**IT LINKS AND IT DOES NOT RUN, and that is the whole lesson.** The three flags
+were switched on in the shipped chapter: 65,237 of the 65,514 AMS allows, every
+check green, `make packages` happy. In TiEmu on a Titanium, walked from a new
+game to Gariland:
+
+    with the layer     "Not enough RAM: need 103 KB, free 66 KB"
+    without it         "Not enough RAM: need 103 KB, free 101 KB"
+
+`BATTLE_RAM_BYTES` is 102,784 either way, so the layer asks for nothing extra.
+What it costs is the PROGRAM -- 58,993 -> 65,237 -- and the battle unpacks into
+AMS's largest block, 65,520. The core then leaves no hole big enough for the
+~53 KB scene allocation (heap block 137, there without the layer, gone with it).
+**The resident limit the linker enforces is not the limit that matters: the
+largest FREE BLOCK after the program is.** Without the layer that battle is
+already only 2 KB clear.
+
+The flags are commented out in `campaign/Makefile` with the measurement beside
+them. CATALOG's "Effects: plain" row and `catalog-fx-test` stay, ready for the
+day about 6 KB of cold code has left the resident.
 
 **Found, and it was not in the effect layer.** `knockback` is 349 instructions
 of resident for what a 4 % critical asks for, it already reached the damage
@@ -1149,6 +1164,10 @@ code moves into a module.
   looks exactly like an effect that ends there, and the measurement taken from
   it -- the height the camera frames on -- is then the canvas and not the
   effect. Section 11a cost a round of "the blade is cut off".
+- **"It links" is not "it runs".** The linker's 65,514 is a variable-size limit;
+  what a battle needs is a FREE BLOCK after the program unpacks, and AMS's
+  largest is 65,520. Six kilobytes of program cost thirty-five of usable heap.
+  One TiEmu run said so after every PC check had passed.
 - **Check what the SHIPPED build defines before quoting a cost.** The effect
   layer's three flags are set on the measurement carriers and nowhere else, so
   for a long while "what does it cost on the TI" had the answer "nothing, it is
