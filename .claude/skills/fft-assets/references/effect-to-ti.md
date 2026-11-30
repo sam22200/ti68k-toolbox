@@ -68,11 +68,25 @@ The sets that were chosen:
 
     Stasis Sword  0,2,3,4,5,6,9,10   les blocs de glace et la pointe
     Night Sword   0,1,2              la boule, la lame, la trainee
+    Split Punch   0,1,8,11           la colonne, ses deux eclats, l'impact
+    Crush Punch   0,3,5              la pointe, le nuage, les lames de sol
+    Lightning Stab 0,1,2,7,8         la colonne, les deux eclairs, la gerbe
+    Dark Sword    0,3,4              le croissant et ses deux gerbes
     Holy          mesh,0,1,2         le pilier et le faisceau
     Cure 4        12,13,mesh         le dome et ses motes
     Flare         4,5                la boule, ses deux instances
     Haste         1,3,4              les deux anneaux et leur queue
     Meteor        0,2                le rocher
+
+**What the trim is worth, measured on the four sword arts that had it last:**
+Split Punch 7,345 -> 6,185 o, Crush Punch 4,489 -> 3,859, Lightning Stab
+2,957 -> 2,614, Dark Sword 3,867 -> 3,521 -- between 9 and 16 %, not the third
+that was hoped for. The per-row span encoding already drops the empty space and
+ZX0 compresses a dozen near-identical puffs almost to nothing, so dropping them
+buys little **in bytes**. It is still worth doing, for the picture: Dark Sword's
+two haloes are a white disc that swallows the whole tile on a 160x100 screen,
+and the crescent alone reads at a glance. **Trim for legibility; the bytes are a
+bonus.**
 
 ## 3. Check the trim still covers the action
 
@@ -678,6 +692,49 @@ a bank** (3,819 bytes of Stasis Sword, 5,925 of Night Sword) and it is derivable
 it in the blit roughly doubles the per-byte work: 20-30k cycles on a frame with
 12,400 free. It does not fit at thirteen actors either. It would at eleven.
 
+## 10b. READ THE DECOMPILATION FIRST
+
+`sources/fft_decomp` -- **github.com/adamrt/fft_decomp**, a matching, **100 %
+complete, byte-exact** decompilation of SCUS-94221. Every game function is C that
+compiles back to the original bytes. It is the single most valuable reference in
+this work and it answers questions no amount of staring at bytes will.
+
+What it settled here, in one `ls`:
+
+**The 110 "MIPS" effect files are not 110 programs. They are 30 parametrised
+generators.** `src/effect/` holds 199 routine files whose names are
+`effect_eNNN_<routine>.c`, and stripping the number leaves **thirty distinct
+routines**. The top four cover 113 of the 199:
+
+    32  update_ring_mesh_state
+    31  update_ring_stack_mesh_state
+    27  update_textured_quad_grid_4x4
+    23  update_polar_mesh_state
+    12  update_summon_mesh_state
+     8  update_wave_mesh_state
+     8  update_particle_ribbons_short_state
+     8  update_particle_ribbons_long_state
+
+And each carries its geometry in a comment. `effect_e167` -- Holy Explosion --
+is `update_ring_stack_mesh_state`:
+
+> Builds and draws a spinning stack of 8 rings of 8 textured quads. Nine lattice
+> rows of eight points (45 degrees apart, mirrored from two rsin/rcos pairs) grow
+> in radius and height by per-row steps... each lattice row takes its brightness
+> from `g_effect_ring_stack_mesh_brightness_table`.
+
+So Holy Explosion wants a **ring-stack primitive**, not a bank -- and that one
+primitive would serve **thirty-one effects**. The disc primitive this reference
+keeps deferring is not one primitive: it is four or five, and between them they
+cover more than half of the effects that are not sprite animations.
+
+It also explains the RAM scan's five-way tie (section 11): E004, E005, E006,
+E007 and E015 share `update_ring_stack_mesh_state` with E167, so their first
+4,096 bytes are the same routine.
+
+**Check the decompilation before measuring anything about an effect's
+behaviour.** It is in the tree, read-only, and not in git.
+
 ## 11. Which effect an ability plays, and how to find out
 
 **There is no ability-to-effect table on the disc** (disc-map.md): the 14-byte
@@ -703,23 +760,82 @@ plus a script, and it was invisible to the data-only scan.
 
 Verified, all seven of Orlandu's sword arts:
 
-    set   index  ability           file   kind   images  archive
-    0x1d  0      Stasis Sword      E163   data     24     5,642     (trimmed)
-    0x1d  1      Split Punch       E164   data     32     7,345
-    0x1d  2      Crush Punch       E165   data     25     4,489
-    0x1d  3      Lightning Stab    E166   data     13     2,957
-    0x1d  4      Holy Explosion    E167   CODE     21     2,216
-    0x20  0      Night Sword       E173   data     32     6,369     (trimmed)
-    0x20  1      Dark Sword        E172   data     22     3,867
-                                                  ----   ------
-                                                   169   32,885     32 KB
+    set  idx  abil   ability          file  kind  img  ticks  archive  pic 68000
+    0x1d  0   0x09b  Stasis Sword     E163  data   24    48     5,642  345,958
+    0x1d  1   0x09c  Split Punch      E164  data   32    64     6,185  348,222
+    0x1d  2   0x09d  Crush Punch      E165  data   21    42     3,859  344,632
+    0x1d  3   0x09e  Lightning Stab   E166  data   13    26     2,614  351,850
+    0x1d  4   0x09f  Holy Explosion   E167  CODE   21     -         -        -
+    0x20  1   0x0a4  Dark Sword       E172  data   22    44     3,521  347,776
+    0x20  0   0x0a5  Night Sword      E173  data   32    64     6,369  340,166
+                                            ----  ---          ------
+                                             six  144          28,190  + 78 o d'index
 
-The Holy Sword set is E163..E167, contiguous. Only two have had the human trim of
-step 2; the other five are upper bounds and should fall by about a third.
+Shipped, all six: `packages/core.json` owns them (an effect belongs to the
+ability, not to the chapter the battle is in) and the core group went from
+711,634 to 740,196 transport bytes -- **28,562 for the whole layer**. Peaks are
+the `battle-fx` 13-actor worst case, PC and 68000 agreeing, against the 360,000
+budget.
+
+The Holy Sword set is E163..E167, contiguous. All six data files have had the
+human trim of step 2 and are shipped; the sizes are in the table above.
 
 E167 exports to twenty-one coherent frames even though it is code, so the decoder
 reads a structure it was not written for. **That one is not verified against what
 the original draws**, unlike the six data files whose shapes were checked.
+
+## 11b. AN EFFECT IS NOT FINISHED UNTIL ITS ABILITY IS MARKED STAGED
+
+This cost four effects their budget and most of an afternoon.
+
+`fx_play.inc`'s `fx_staged` holds, one bit an ability, whether the original
+**dims and washes the picture** for it. The table defaults to "not staged",
+deliberately -- the dimming is 55 kilocycles a frame and a guess is worse than a
+blank. Baking an effect does not set that bit: `fx_washes()` is
+`FX_STAGES || fx_baked_has`, so the wash plays either way and **the picture is
+identical**. The checksum was `619D` with the bit and `619D` without it.
+
+The cost was not. Measured on `battle-fx`, 13 actors, Lightning Stab:
+
+    pas marque stage    262,165 moyen   425,094 pic    DEPASSE
+    marque stage        196,547 moyen   351,846 pic    OK
+
+Same picture, 72 kilocycles apart. The reason is the **reservation**: the frame
+books what it expects to spend before it spends it, and an action the engine
+believes is unstaged books no dimming. The frame then thinks it has room for the
+optional work, does it, and pays the dim anyway. Four of the six sword arts were
+over budget for want of one bit, and the bank, the trim and the pool were all
+innocent.
+
+**So: measure the staging, for every ability you bake.**
+
+    effect_stage_set.py SET INDEX [NAME]       # tools/, new
+
+It is `effect_watch.py`'s measurement -- the mean screen brightness against its
+own first frames, the dim being everything under 60 % of it -- fed by
+`capture_ability.py`'s staging, so it reaches any skill set instead of only the
+ones Gariland's units carry. Measured on a 53.5-bright screen:
+
+    Stasis Sword 21.3   Split Punch 1.0   Crush Punch 6.9
+    Lightning Stab 10.2   Dark Sword 1.0   Night Sword 1.1
+
+All six dim. A plain action never leaves the fifties.
+
+**The absolute duration it prints is not comparable to the hold table's**: the
+walk, the camera and the distance to the target move it, and Night Sword alone
+has been measured at 1.07, 1.80, 1.83, 2.52 and 5.47 s. What it settles is the
+bit. For the hold itself -- which only a CATALOG-off build ever reads, since
+`fx_wash_len` returns the bank's `fxb_ticks` when there is one -- take the
+**bank's own tick count**, what `effect_export.py` prints as "N ticks au total".
+The frames and the hold are then the same length by construction.
+
+Two invariants in `check_combat_fx.c` enforce the pair: every staged ability
+carries a hold, and every staged bit is one `fx_known` covers.
+
+**Pricing one effect:** `check_capacity_render.py --case battle-fx --combat-fx
+--fx-keep --fx-baked --fx-abil 0x09c`. The old `--fx-stasis` is still there;
+`--fx-abil` takes any entry of the `ffex` index, which is what fifty of them
+will need.
 
 ## 12. How to not waste a day
 
@@ -740,3 +856,12 @@ the original draws**, unlike the six data files whose shapes were checked.
   nothing you have in front of you.
 - **Measure before promising a number.** The 10 KB figure went out before the
   68000 had been filmed, and it was not reachable.
+- **A cost difference with an identical checksum is a BOOKING difference.** When
+  two builds draw the same screen and one costs 72,000 cycles more, stop looking
+  at the drawing code: something optional was allowed to run because the frame
+  under-reserved. Section 11b is that bug, found after an hour of reading the
+  blit.
+- **Run `make test` before you start, not only after.** `combat-fx-test` and
+  `unit-blit-test` were already red on `main` -- the held clock had changed what
+  the focus walk means and `unit_blit_covered` had grown an argument -- and an
+  hour went into wondering which of those failures were mine.
