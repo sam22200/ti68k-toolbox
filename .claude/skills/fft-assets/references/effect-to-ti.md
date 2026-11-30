@@ -790,25 +790,43 @@ plus a script, and it was invisible to the data-only scan.
 
 Verified, all seven of Orlandu's sword arts:
 
-    set  idx  abil   ability          file  kind   ech.  boite    archive  pic 68000
-    0x1d  0   0x09b  Stasis Sword     E163  bank   0.472  41x136     5,527  332,956
-    0x1d  1   0x09c  Split Punch      E164  bank   0.550  32x175     5,099  333,826
-    0x1d  2   0x09d  Crush Punch      E165  bank   0.550  32x83      4,186  321,454
-    0x1d  3   0x09e  Lightning Stab   E166  bank   0.620  33x73      3,125  342,618
-    0x1d  4   0x09f  Holy Explosion   E167  NATIF      -       -         0  323,532
-    0x20  1   0x0a4  Dark Sword       E172  bank   0.496  31x70      3,108  335,398
-    0x20  0   0x0a5  Night Sword      E173  bank   0.440  44x81      6,379  332,752
-                                            -----              ----------
-                                             sept                   28,135  + 90 o d'index
+    set  idx  abil   ability          file  kind   ech.  boite     .bin   .89y  pic 68000
+    0x1d  0   0x09b  Stasis Sword     E163  bank   0.472  41x136   5,527  5,623   332,956
+    0x1d  1   0x09c  Split Punch      E164  bank   0.550  32x175   6,677  6,773   333,826
+    0x1d  2   0x09d  Crush Punch      E165  bank   0.550  32x83    4,186  4,282   321,454
+    0x1d  3   0x09e  Lightning Stab   E166  bank   0.620  33x73    3,824  3,920   342,618
+    0x1d  4   0x09f  Holy Explosion   E167  NATIF      -       -       0      0   323,532
+    0x20  1   0x0a4  Dark Sword       E172  bank   0.496  31x70    3,108  3,204   335,398
+    0x20  0   0x0a5  Night Sword      E173  bank   0.440  44x81    6,379  6,475   332,752
+         index `ffex`                                                90    186
+                                                              --------------
+                                                        sept    29,791  30,463
 
-All seven of Orlandu's sword arts. Six are baked banks and Holy Explosion is the
-engine's own ring-stack renderer (section 11d), which costs no archive at all.
-Peaks are the `battle-fx` 13-actor worst case, PC and 68000 agreeing, against
-360,000.
+**29.1 KB of banks, 29.7 KB once they are TI variables** (a `.89y` costs 96
+bytes of header). Six are baked and Holy Explosion is the engine's own
+ring-stack renderer (section 11d), which costs **no archive at all** -- which is
+most of the argument for the thirty routine families.
 
-All seven of Orlandu's sword arts, nothing cropped. Six are baked banks and
-Holy Explosion is the engine's own ring-stack renderer (section 11d), which
-costs no archive at all.
+Peaks are the `battle-fx` 13-actor worst case, PC and 68000 agreeing, against a
+360,000 budget, with the white-sky dim (section 11e).
+
+### What the READER costs, and it does not fit yet
+
+Measured by building `fftbat` with and without the three flags
+(`ti-cc -o fftbat native_battle.c ...`):
+
+    la bataille livree                     58,993
+    + FFT_COMBAT_FX                        62,377   +3,384  schedule, focus, dim, primitives
+    + FFT_FX_KEEP                          63,405   +1,028  the kept picture
+    + FFT_FX_BAKED                         66,174   +2,769  bank reader, pool, index, ring stack
+                                           ------
+                                           +7,181 for the whole layer
+
+**AMS refuses a program above 65,514, so that is 660 over.** The shipped chapter
+does not define any of the three flags today -- the layer is built, measured and
+checked on the carriers, and switching it on needs 660 bytes of cold code moved
+into a module image first. That is the project's standing answer to this error
+and not a reason to shrink the feature.
 
 Shipped: `packages/core.json` owns the banks (an effect belongs to the ability,
 not to the chapter the battle is in). The core group is 716.0 KB with the whole
@@ -1060,6 +1078,28 @@ So step 2's question is not only "what is the object". It is **"what is this
 effect's reach paying for"**: the export prints the height above the feet per
 keep set, and an emitter that doubles it had better be worth half the scale.
 
+## 11g. WHAT THE WHOLE THING COSTS, and the two budgets it answers to
+
+Two budgets, and they are not the same one.
+
+**The archive.** 29.1 KB of banks for six effects, 4.9 KB each on average, plus
+a 90-byte index. A `.89y` adds 96 bytes of header. Fifty effects at that rate is
+245 KB, which the 2.7 MB budget carries -- the archive is not what limits this.
+
+**The resident.** The reader is +7,181 bytes of the battle program and that is
+660 over AMS's 65,514. Measured flag by flag:
+
+    FFT_COMBAT_FX   +3,384   the schedule, the focus, the dim, the primitives
+    FFT_FX_KEEP     +1,028   the kept picture
+    FFT_FX_BAKED    +2,769   the bank reader, the pool, the index, the ring stack
+
+So the thing to watch is **not** how many effects you bake -- a bank is data and
+the index is a line -- it is the READER, which is paid once and does not grow
+with the catalogue. A native routine family costs resident bytes and no archive;
+a baked bank costs archive and no resident. That is the trade, and with the
+resident already over, the next families are cheaper as banks until some cold
+code moves into a module.
+
 ## 12. How to not waste a day
 
 - **Film the 68000, not the PC.** Three separate faults in this work were
@@ -1088,6 +1128,11 @@ keep set, and an emitter that doubles it had better be worth half the scale.
   looks exactly like an effect that ends there, and the measurement taken from
   it -- the height the camera frames on -- is then the canvas and not the
   effect. Section 11a cost a round of "the blade is cut off".
+- **Check what the SHIPPED build defines before quoting a cost.** The effect
+  layer's three flags are set on the measurement carriers and nowhere else, so
+  for a long while "what does it cost on the TI" had the answer "nothing, it is
+  not compiled in". Build `fftbat` with and without them; the packer is the only
+  build that sees the resident's hard limit.
 - **An effect that saturates its clock draws its last frame for ever.**
   `fx_wash_t` stops at `fxb_ticks` and stays there to the end of the action, so
   a native primitive drawn on `>=` left its beam standing on a picture that had
