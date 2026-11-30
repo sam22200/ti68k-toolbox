@@ -21,7 +21,7 @@ BANKS += ffwb ffeg ffma ffmb ffmc ffmd ffsh ffsk ffid ffbr ffru ffpr ffpe ffpt f
 # The effect layer: its index and one bank an effect. They are CORE resources --
 # an ability's effect does not belong to the chapter the battle is in -- and adding
 # one is a line in `ffex` plus its bank, here and in packages/core.json.
-BANKS += ffex ffe163 ffe164 ffe165 ffe166 ffe172 ffe173
+BANKS += ffex ffe017 ffe031 ffe032 ffe163 ffe164 ffe165 ffe166 ffe172 ffe173
 TI_FILES := $(addprefix data/,$(BANKS:=.89y))
 .NOTPARALLEL:
 .PHONY: campaign-breeding-check
@@ -223,16 +223,28 @@ test: catalog-fx-test
 .PHONY: combat-fx-test
 # The combat-effect layer draws and decides nothing: the spec's single-impact
 # acceptance test (campaign/COMBAT_FX.md). Only this target builds FFT_COMBAT_FX.
-combat-fx-test:
+combat-fx-test: data/ffex.bin
 	@mkdir -p x/qa/fxdata
 	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
 	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -o x/qa/combat-fx-test \
 	  check_combat_fx.c $(RT_CORE) $(RT_SW)
 	cd x/qa/fxdata && ../combat-fx-test
+.PHONY: fx-parade-test
+# The parade is PRESENTATION ONLY: the batch commits once and the scalar state
+# the drawing reads is re-armed from it per victim. If that slips, an area cast
+# deals its damage twice, so the check walks one and asserts no HP moved.
+fx-parade-test: data/ffex.bin
+	@mkdir -p x/qa/fxdata
+	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
+	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED \
+	  -o x/qa/fx-parade check_fx_parade.c $(RT_CORE) $(RT_SW)
+	cd x/qa/fxdata && ../fx-parade
+test: fx-parade-test
+
 .PHONY: catalog-fx-test
 # CATALOG's own switch: with the effects off the battle must play exactly what a
 # build with no `ffex` plays -- the one bit, read where it decides (fx_play.inc).
-catalog-fx-test:
+catalog-fx-test: data/ffex.bin
 	@mkdir -p x/qa/fxdata
 	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
 	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED \
@@ -357,6 +369,11 @@ fftgar_pc: gariland.c ../fft.c ../fft.h
 # Every effect is fitted to this one pool -- that is what makes the recipe hold
 # for fifty of them.
 FX_POOL := 4132,3000,6448,9510
+# Half of it, as a DECIMATION TARGET and not as a real pool: an effect exported
+# against it keeps about half its images and unpacks into the full pool at run
+# time exactly as any smaller bank does. It is how a verdict of "take the five
+# kilobyte one" is written down (campaign/EFFECT_CHOICES.md).
+FX_GAIN_POOL := 2066,1500,3224,4755
 OPENING_BANKS := $(addprefix ../opening/data/,$(addsuffix .89y,ffov0 ffov1 ffov2 ffov3 ffoa ffoi ffost ffod ffs0))
 .PHONY: packed package-probe
 package-probe:
@@ -488,13 +505,54 @@ data/ffe166.bin data/ffe166.89y &: ../tools/effect_export.py ../tools/effect_ani
 data/ffe172.bin data/ffe172.89y &: ../tools/effect_export.py ../tools/effect_anim.py
 	$(PY) ../tools/effect_export.py 172 --keep 0,3,4 --fit 64 --pool $(FX_POOL) --out data/ffe172.bin
 
+# Fire 2, the first spell that is not a sword art, and the first trim where
+# "keep the object, drop the light" MISFIRES. Emitter 0 is the biggest by far
+# (1,716 sprites) and emitter 1 carries 290 flat quads -- the signature of the
+# light -- so the first pass kept 0 and dropped 1, and the fireball disappeared:
+# emitter 0 is only the trail that descends, and the explosion everybody
+# remembers IS the flat-heavy emitter 1. On an elemental spell the big flat quad
+# is the object. Look at the frames; the quad census does not decide this.
+#
+# Scale 0.55 and not higher. A blade is a thin run of one or two bytes a row and
+# a fireball is a solid block of six, so the same frame count costs three times
+# as much -- the picture is already SHORTER than the sword arts (40 px above the
+# feet against Stasis Sword's 82) and what it costs is width, not height.
+# Flare, at the "small" variant: eight of its thirty-six images. The verdict was
+# that a fireball reads by its shape and not by its frame rate, and 3 KB against
+# 6.3 is worth the 3.3 fps.
+data/ffe031.bin data/ffe031.89y &: ../tools/effect_export.py ../tools/effect_anim.py
+	$(PY) ../tools/effect_export.py 31 --keep 4,5 --pool $(FX_GAIN_POOL) --out data/ffe031.bin
+
+# Haste, and its trim is the finding: its identity is the green roman numerals
+# rising around the unit -- emitter 2, six hundred sprites -- which the first
+# trim `1,3,4` threw away for the two rings. The scale comes from filming the
+# original in a real battle (effect_film_ps1.py): 58x64 px against a soldier's
+# 35, so x1.6 a unit, which on a 26 px unit is 34 px above the feet = 0.55.
+# The 0.9 that was tried first was twice too big and nothing in the decoded
+# data could have said so.
+data/ffe032.bin data/ffe032.89y &: ../tools/effect_export.py ../tools/effect_anim.py
+	$(PY) ../tools/effect_export.py 32 --keep 1,2,3,4 --scale 0.55 --pool $(FX_POOL) --out data/ffe032.bin
+
+data/ffe017.bin data/ffe017.89y &: ../tools/effect_export.py ../tools/effect_anim.py
+# ...and --speed, because 76 ticks is 2.53 s and the sword arts run 26 to 44.
+# The engine shows image `(wash_t - 1) * frames / ticks`, so a shorter tick count
+# plays the SAME thirty-eight images in less time: 1.40 s, and not one byte
+# different. It is the one lever here that costs nothing at all.
+	$(PY) ../tools/effect_export.py 17 --keep 0,1 --scale 0.55 --speed 1.8 --pool $(FX_GAIN_POOL) --out data/ffe017.bin
+
 # The ability -> effect index the engine reads. An `@N` entry is NATIVE: Holy
 # Explosion (0x09f) is a MIPS routine, not a cast of quads, and it is drawn by
 # fx_play.inc's own ring-stack renderer -- no bank, no archive, no pool.
 # The ability -> bank index the engine reads. Adding an effect is a line here and
 # its bank; removing one is deleting the line. No code change either way.
-data/ffex.bin: ../tools/effect_index.py data/ffe163.bin data/ffe164.bin data/ffe165.bin data/ffe166.bin data/ffe172.bin data/ffe173.bin
-	$(PY) ../tools/effect_index.py data/ffex.bin 0x09b:ffe163:82 0x09c:ffe164:82 \
+# A `*` after the head marks an effect the original plays ONCE OVER THE AREA,
+# after which the victims are walked for their numbers alone; without it the
+# animation replays on each victim in turn. It is read off the effect's own cast
+# records (`effect_anim.py --ti-plan` prints it as "played") and none of the
+# seven below carries it -- all seven are per-victim effects.
+data/ffex.bin: ../tools/effect_index.py data/ffe017.bin data/ffe031.bin data/ffe032.bin data/ffe163.bin data/ffe164.bin data/ffe165.bin data/ffe166.bin data/ffe172.bin data/ffe173.bin
+	$(PY) ../tools/effect_index.py data/ffex.bin 0x011:ffe017:40 0x01f:ffe031:44 0x020:ffe032:34 \
+		0x09b:ffe163:82 0x09c:ffe164:82 \
 		0x09d:ffe165:82 0x09e:ffe166:77 0x0a4:ffe172:63 0x0a5:ffe173:79 \
 		0x09f:@1:82:41
 

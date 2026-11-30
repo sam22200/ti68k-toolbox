@@ -29,6 +29,14 @@ recipe from the disc to the calculator in eight steps: decode it, keep the objec
 drop the light, check the trim still covers the action, read the camera, decide how the
 big shape is filled, cost it against a measured budget, and draw it on the real
 battlefield. Two of the steps need a human and it says which.
+
+**And one of them is a gate, not a step.** No effect ships without a human
+verdict on a four-panel sheet -- the original, then three TI variants (normale,
+gain disque, fort contraste), each captioned with its own size and frame rate
+and filmed on Gariland's real board by `tools/effect_review.py`. Aim for under
+10 KB a bank. The chosen variant's export line goes into `campaign/Makefile` and
+its row into `campaign/EFFECT_CHOICES.md`, because a bank whose command was
+never recorded cannot be made again from the ISO.
 [effects-on-ti.md](references/effects-on-ti.md) is where each of its numbers came from
 -- the evidence, not the procedure -- including the budget **measured** with `ti-cycles`
 rather than looked up, against which none of the seven effects fits untrimmed.

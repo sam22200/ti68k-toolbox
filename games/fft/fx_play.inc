@@ -529,6 +529,11 @@ static void fx_slash(s16 x0, s16 y0, s16 x1, s16 y1, u8 phase, u8 white)
 // once and serves. Four of the six over budget for want of one bit.
 #define FX_ABILITIES 512
 static const u8 fx_staged[FX_ABILITIES / 8] = {
+    [0x02] = 0x02,                      /* 0x011 Fire 2 (measured 7.2 of 52.9, 4.55 s
+                                           and still dimming when the capture ended --
+                                           tools/effect_stage_set.py 0x0b 1) */
+    [0x03] = 0x80,                      /* 0x01f Flare (measured 16.2 of 52.7, 2.70 s) */
+    [0x04] = 0x01,                      /* 0x020 Haste (measured 23.3 of 52.7, 4.48 s) */
     [0x13] = 0xF9,                      /* 0x098 Wish, 0x09b Stasis Sword,
                                            0x09c Split Punch, 0x09d Crush Punch,
                                            0x09e Lightning Stab, 0x09f Holy
@@ -538,6 +543,8 @@ static const u8 fx_staged[FX_ABILITIES / 8] = {
     [0x2F] = 0x21,                      /* 0x178 Echo Grass, 0x17d Phoenix Down */
 };
 static const u8 fx_known[FX_ABILITIES / 8] = {
+    [0x02] = 0x02,                      /* 0x011 Fire 2 */
+    [0x03] = 0x80, [0x04] = 0x01,       /* 0x01f Flare, 0x020 Haste */
     [0x12] = 0x38,                      /* 0x093 Dash, 0x094 Throw Stone, 0x095 Heal */
     [0x13] = 0xF9, [0x14] = 0x30, [0x2E] = 0xC1, [0x2F] = 0x21,
 };
@@ -560,15 +567,17 @@ static const u8 fx_known[FX_ABILITIES / 8] = {
 // fallback when CATALOG has the effect layer switched off. Taking the number from
 // the animation rather than from a second measured on a screen keeps the two in
 // step -- the frames and the hold are then the same length by construction.
-#define FX_HOLDS 13
+#define FX_HOLDS 16
 static const u16 fx_hold_abil[FX_HOLDS] = { 0x0a5, 0x09b, 0x178, 0x17d, 0x170, 0x176, 0x177, 0x098,
-                                            0x09c, 0x09d, 0x09e, 0x0a4, 0x09f };
+                                            0x09c, 0x09d, 0x09e, 0x0a4, 0x09f, 0x011, 0x01f, 0x020 };
 static const u8  fx_hold_tick[FX_HOLDS] = {    55,    33,    42,    44,    49,    49,    59,    91,
-                                               64,    42,    26,    44,    41 };
+                                               64,    42,    26,    44,    41,    42,    72,    56 };
 //   Night Sword 1.83 s, Stasis Sword 1.10 s, Echo Grass 1.40 s, Phoenix Down 1.47 s,
 //   Potion 1.63 s, Antidote 1.63 s, Eye Drop 1.97 s, Wish 3.03 s
 //   Split Punch 32 images, Crush Punch 21, Lightning Stab 13, Dark Sword 22
 //   Holy Explosion: the 41 frames its own timeline gives the ring stack
+//   Fire 2: 42, the bank's own length at --speed 1.8 (its timeline gives 76,
+//   which is 2.53 s against the sword arts' 26 to 44 -- see effect-to-ti §11h)
 
 // Twelve entries, scanned when an action is staged. Not cached: Work is full, and growing
 // it changes MOD_SIG and makes the core refuse every built module image (fx_focus.inc).
@@ -588,6 +597,17 @@ static u16 fxb_frames;
 static u16 fxb_ticks;                   /* ticks in the whole wash */
 static u8 fxb_prim;                     /* a NATIVE primitive instead of a bank */
 static u8 fxb_head;                     /* its reach above the feet, from the index */
+// WHICH OF THE TWO STAGINGS AN AREA CAST GETS, read off the index.
+//
+// It is a property of the EFFECT FILE, not of the ability, and the original
+// settles it with the cast records' own origin: an effect anchored to the TARGET
+// replays whole on each victim, one anchored to the MAP CENTRE plays once over
+// the area and the victims are then walked for their numbers. Measured across
+// the seventy-five of the ripping plan, 53 are per victim and 12 are not --
+// Meteor, Quake, Ultima, Ice 4, Earth Slash, the two Draw Out, Shell, Float,
+// Yell, Dark Holy, Galaxy Stop. `tools/effect_anim.py --ti-plan` prints it as
+// "played", and `effect_index.py` writes it into the top bit of `prim`.
+static u8 fxb_global;                   /* once over the area, not once per victim */
 // WHETHER THE ABILITY HAS AN ENTRY AT ALL, which outlives the bank.
 //
 // `fx_bank_return()` drops `fxb_bank` the moment the wash's last image has
@@ -767,6 +787,80 @@ static u8 fx_pain_harm(void)
                 && !blue(&st.unit[st.tgt]) != !blue(&st.unit[st.atk]));
 }
 
+// THE PARADE: ONE ACTION CLOCK, SEVERAL VICTIMS.
+//
+// An area cast hits up to thirteen units and the engine had ONE impact tick for
+// all of them: `batch_commit` applied the whole batch at ACT_HIT, `numbers.inc`
+// drew every victim's number at the same `act_t - ACT_HIT`, and the effect --
+// which is anchored on `st.tgt` -- played once. The original does neither.
+//
+// It stages an area cast two ways, and which one is a property of the EFFECT
+// FILE: `fxb_global`. Clear, the whole animation replays on each victim in turn;
+// set, it plays once over the area and the victims are then walked for their
+// numbers alone. Either way the numbers come ONE AT A TIME, and the camera
+// follows because `cam_target` already frames `st.tgt`.
+//
+// NOTHING HERE RECOMPUTES DAMAGE. The batch was committed once, at the first
+// impact, exactly as before -- `W->cast.victim[]` already holds every amount and
+// every hit. What repeats is the PRESENTATION, and the scalar state the
+// presentation reads (`st.tgt`, `st.dmg`, `st.hit`, `st.effect_kind`) is re-armed
+// from the batch for each victim. So the rules, the RNG and the commit are
+// untouched and the checks that cover them still hold.
+//
+// Three file statics, not `Work` members: `sizeof(Work)` feeds MOD_SIG and
+// growing it makes the core refuse every built module image (fx_focus.inc).
+/* The cursor numbers.inc follows is `W->area_impact.parade`, in the shared
+   state, because that file is also a module. These two are the walk's own
+   bookkeeping and stay here. */
+#if defined(FFT_CHAPTER) && defined(FFT_FX_BAKED)
+static u8 fx_parade_i;                  /* the last victim presented, 255 before the first */
+static u8 fx_parade_home;               /* the one the ordinary action already showed */
+
+// Armed at the impact, where the batch commits: from here the presentation
+// belongs to one victim at a time. A sole victim parades nothing and keeps the
+// timeline it always had.
+static void fx_parade_arm(void)
+{
+    if (st.mode != M_ACT || !area_impact_root()) return;
+    W->area_impact.parade = 0;
+    if (!(W->cast.mask & (u16)(W->cast.mask - 1))) return;   /* one bit set: a sole victim */
+    fx_baked_for(st.abil);
+    if (!fxb_entry) return;             /* no decoded effect: the old staging stands */
+    fx_parade_i = 255; fx_parade_home = st.tgt;
+    W->area_impact.parade = (u8)(st.tgt + 1);
+}
+
+// Called where the action would END. Returns one when there is another victim to
+// present: the clock is rewound and the state re-armed. A per-victim effect
+// rewinds to ACT_WIND so the whole wash plays again; a global one rewinds to
+// ACT_HIT, which leaves `fx_wash_t` at the end of its own clock so `fx_wash_hold`
+// neither replays nor holds and only the number window runs.
+static u8 fx_parade_next(void)
+{
+    u8 i;
+    const CastVictim *v;
+    if (!W->area_impact.parade) return 0;
+    if (st.mode != M_ACT || !area_impact_root() || W->cast.phase != CAST_BATCH_APPLIED) {
+        W->area_impact.parade = 0; return 0;
+    }
+    for (i = (u8)(fx_parade_i + 1); i < NUNIT; i++) {
+        if (!(W->cast.mask & ((u16)1 << i)) || i == fx_parade_home) continue;
+        break;
+    }
+    if (i >= NUNIT) { W->area_impact.parade = 0; return 0; }
+    fx_parade_i = i;
+    W->area_impact.parade = (u8)(i + 1);
+    v = &W->cast.victim[i];
+    st.tgt = i;
+    st.dmg = v->amount;
+    st.hit = v->hit;
+    st.effect_kind = v->effect;
+    W->num_ok &= 6;                     /* the number re-rasterises for this victim */
+    st.act_t = (u8)(fxb_global ? ACT_HIT : ACT_WIND);
+    return 1;
+}
+#endif
+
 // One tick of the action's clock without the combat core, for the measurement
 // carriers: filming a frame or pricing it must see the clock a battle sees,
 // hold included. `loop` restarts the action instead of resting on its last tick,
@@ -853,7 +947,7 @@ static void fx_baked_for(u16 abil)
     fx_bank_return();                   /* another ability: give the pool back first */
     fxb_for = abil;
     fx_baked_open("");
-    fxb_prim = 0; fxb_head = 0; fxb_entry = 0;
+    fxb_prim = 0; fxb_head = 0; fxb_entry = 0; fxb_global = 0;
     // CATALOG can switch the whole layer off, and then nothing below runs: no
     // bank is opened, `fxb_entry` stays clear, `fx_washes()` sees only
     // `FX_STAGES` and every ability plays the action a build with no `ffex`
@@ -865,13 +959,14 @@ static void fx_baked_for(u16 abil)
     if (!e) return;
     fxb_entry = 1;
     fxb_head = e[FXI_HEAD_B];
+    fxb_global = (u8)((e[FXI_PRIM] & FXI_GLOBAL) != 0);
     // A NATIVE entry names a primitive instead of a bank: no archive, no pool,
     // no unpack. `effect_index.py` writes the primitive in the byte that used to
     // be reserved and the wash's length in the first two of the name. This is
     // the path the thirty routine families take -- one of them covers
     // thirty-one effect files (fft-assets, effect-to-ti.md section 10b).
-    if (e[FXI_PRIM]) {
-        fxb_prim = e[FXI_PRIM];
+    if (e[FXI_PRIM] & FXI_PRIM_MASK) {
+        fxb_prim = (u8)(e[FXI_PRIM] & FXI_PRIM_MASK);
         fxb_ticks = (u16)((u16)e[4] << 8 | e[5]);
         if (!fxb_ticks) fxb_ticks = 40;
         return;

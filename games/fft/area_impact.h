@@ -6,6 +6,15 @@ typedef struct {
     u8 width[FFT_CORE_UNIT_MAX],oil_width;
     u16 centre;                       // MAP_N means absent; tile255 remains valid
     u8 next,oil_ready;
+    // WHICH VICTIM THE PRESENTATION IS ON, plus one; zero when every number
+    // rises together as it always did. The effect layer walks an area cast's
+    // victims one at a time (fx_play.inc) and `numbers.inc` has to follow -- but
+    // numbers.inc is also compiled into MOD_AREA_UI, which is built without the
+    // effect flags and cannot see a core-side static. So the cursor lives here,
+    // in the shared state, and UNCONDITIONALLY: a field that exists under a flag
+    // in the core and not in its modules is exactly what makes `MOD_SIG` diverge
+    // and the core refuse every image.
+    u8 parade;
     u16 ready;
 } AreaImpact;
 typedef char AreaImpactFitsGainScratch[(sizeof(AreaImpact)<=512)?1:-1];
