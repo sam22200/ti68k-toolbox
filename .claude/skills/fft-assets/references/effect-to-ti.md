@@ -791,13 +791,13 @@ plus a script, and it was invisible to the data-only scan.
 Verified, all seven of Orlandu's sword arts:
 
     set  idx  abil   ability          file  kind   img  ticks  archive  pic 68000
-    0x1d  0   0x09b  Stasis Sword     E163  bank    25    50     2,257  335,788
-    0x1d  1   0x09c  Split Punch      E164  bank    30    60     2,058  335,806
-    0x1d  2   0x09d  Crush Punch      E165  bank    21    42     3,994  336,982
-    0x1d  3   0x09e  Lightning Stab   E166  bank    13    26     3,359  353,126
-    0x1d  4   0x09f  Holy Explosion   E167  NATIF    -    41         0  343,742
-    0x20  1   0x0a4  Dark Sword       E172  bank    22    44     3,108  346,060
-    0x20  0   0x0a5  Night Sword      E173  bank    32    64     6,379  343,838
+    0x1d  0   0x09b  Stasis Sword     E163  bank    25    50     2,257  335,892
+    0x1d  1   0x09c  Split Punch      E164  bank    30    60     2,058  335,910
+    0x1d  2   0x09d  Crush Punch      E165  bank    21    42     3,994  337,086
+    0x1d  3   0x09e  Lightning Stab   E166  bank    13    26     3,359  352,958
+    0x1d  4   0x09f  Holy Explosion   E167  NATIF    -    41         0  343,692
+    0x20  1   0x0a4  Dark Sword       E172  bank    22    44     3,108  346,164
+    0x20  0   0x0a5  Night Sword      E173  bank    32    64     6,379  343,498
                                             -----  ---          ------
                                              sept  143          21,155  + 90 o d'index
 
@@ -961,7 +961,7 @@ height and each ring is a three-row ellipse.
 drawing calls. `fx_span` and `fx_dot` each work out `y * RT_PBYTES`, three
 multiplies a row over seventy rows, and `fx_ring` adds a 32-bit divide ten times
 more. Walking the plane pointers down the column and setting the two edge pixels
-in place took it to **343,742 with the same checksum**. When a primitive is over
+in place took it to **343,692 with the same checksum**. When a primitive is over
 budget, look at the per-row calls before the maths.
 
 ## 12. How to not waste a day
@@ -992,6 +992,12 @@ budget, look at the per-row calls before the maths.
   looks exactly like an effect that ends there, and the measurement taken from
   it -- the height the camera frames on -- is then the canvas and not the
   effect. Section 11a cost a round of "the blade is cut off".
+- **A bank that is given back is not an effect that is over.** `fx_bank_return`
+  drops `fxb_bank` on the wash's last image while `fx_washing()` stays true to
+  the end of the action's window, and everything that tested the BANK rather
+  than the INDEX fell back to the procedural effect for the ticks in between --
+  Lightning Stab stood as the old spike on a cut-away field for half its blow.
+  Test what the index says, not what the pool currently holds.
 - **Run `make test` before you start, not only after.** `combat-fx-test` and
   `unit-blit-test` were already red on `main` -- the held clock had changed what
   the focus walk means and `unit_blit_covered` had grown an argument -- and an

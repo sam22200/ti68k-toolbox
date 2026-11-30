@@ -1059,12 +1059,12 @@ Reverted; the scale is uniform.
 
 | | echelle | boite | archive | pic `battle-fx` |
 |---|---:|---|---:|---:|
-| Stasis Sword | 0.263 | 24x77 | 2,257 | 335,788 |
-| Split Punch | 0.237 | 15x75 | 2,058 | 335,806 |
-| Crush Punch | 0.530 | 32x80 | 3,994 | 336,982 |
-| Lightning Stab | 0.352 | 43x78 | 3,359 | 353,126 |
-| Dark Sword | 0.496 | 31x70 | 3,108 | 346,060 |
-| Night Sword | 0.440 | 44x81 | 6,379 | 343,838 |
+| Stasis Sword | 0.263 | 24x77 | 2,257 | 335,892 |
+| Split Punch | 0.237 | 15x75 | 2,058 | 335,910 |
+| Crush Punch | 0.530 | 32x80 | 3,994 | 337,086 |
+| Lightning Stab | 0.352 | 43x78 | 3,359 | 352,958 |
+| Dark Sword | 0.496 | 31x70 | 3,108 | 346,164 |
+| Night Sword | 0.440 | 44x81 | 6,379 | 343,498 |
 
 Dark Sword keeps `--fit 64` of its own: at 80 its box is 40x78 and the scenario
 measured 358,530, which is 1,470 of margin and not a margin.
@@ -1096,7 +1096,7 @@ version -- so the column tapers three pixels over its height.
 **It is not free, and the first version was not affordable: 409,278.** A fifth
 of that was `y * RT_PBYTES`, three multiplies a row through `fx_span` and
 `fx_dot`, and `fx_ring`'s 32-bit divide ten more times on top. Walking the plane
-pointers and setting the two edge pixels in place took it to **343,742**, same
+pointers and setting the two edge pixels in place took it to **343,692**, same
 checksum, 16,258 of margin.
 
 It costs **nothing in archive**: no bank, no pool, no borrow. The index entry
@@ -1134,3 +1134,22 @@ shipped so far fields a flying monster, so what the arc has for a subject is a
 human crossing a gap. Teleport takes the same arc; the original shows a
 distortion there instead (`battle_unit_animate_teleport_distortion`), which is
 its own piece of work.
+
+
+## The old effect came back for the tail (2026-11-29)
+
+Lightning Stab's wash is 26 ticks of a longer action. `fx_bank_return()` drops
+`fxb_bank` the moment its last image has played, and `fx_washing()` stays true
+until the action's clock leaves the window -- so for every tick in between both
+`fx_tall()` and `fx_play()` saw an ability with no bank and **fell back to the
+procedural effect**: the eighty-two-row spike, on the empty grey field its
+cut-away makes, for the rest of the blow. Frames 36 to 63 of the 13-actor walk.
+
+The index entry outlives the bank now: `fxb_entry` is set from `ffex` and
+cleared only when the ability changes, `fx_tall()` returns 0 on it whether the
+bank is still open or not, and `fx_play` draws that ability's effect and
+nothing else. An effect whose wash is over simply draws nothing.
+
+It is also why the shorter effects were the cheap ones: part of what they were
+measured drawing was a cut-away, which is 99,020 cycles the ordinary picture
+does not get.
