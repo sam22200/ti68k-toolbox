@@ -5,10 +5,23 @@ when captures or decision markers change.
 
   ti-view [--port 8000] [DIR...]     then open http://<PC IP>:8000 in Safari
                                      (/?only=gif: the GIFs only, e.g. ti-gif recordings)
+                                     (/?age=all: everything, not just the last six hours)
   ti-view --decision IMAGE...       pin these images with a Decision badge
   ti-view --clear-decision IMAGE... remove their decision markers after a verdict
 
-Pending decisions stay visible even with the GIF-only filter and beyond the normal limit.
+One --decision call is one BATCH, and the newest batch wears a red "À décider"
+badge: those are the decisions just pushed, the ones still waiting on a verdict.
+Push a newer batch and the previous one falls back to the plain Décision badge,
+so the list says at a glance which images are actually being asked about rather
+than which have ever been pinned. The batch is the invocation's own timestamp,
+written inside the marker, so it is exact and not a guess from file times.
+
+By default the gallery shows only what was captured in the LAST SIX HOURS --
+a day of work puts hundreds of PNGs under the scratchpads and the ones that
+matter are the ones just made. Pending decisions are exempt, as they are from
+the GIF-only filter and from the normal limit: a decision stays until it has
+had its verdict, however old it is.
+
 Markers are local IMAGE.ti-view-decision sidecars; the images themselves are untouched.
 
 Default DIRs: the repo and this repo's agent scratchpads (/tmp/claude-<uid>/<repo path, / as ->). Only .png/.gif/.jpg files
@@ -21,11 +34,26 @@ EXTS = ('.png', '.gif', '.jpg', '.jpeg')
 SKIP = {'.git', 'tools', 'sources', 'node_modules', '__pycache__'}
 LIMIT = 80
 DECISION_SUFFIX = '.ti-view-decision'
-LISTING_VERSION = 2                    # full file dates; reload already-open gallery pages
+MAX_AGE = 6 * 3600                     # the default window: what was captured today, not ever
+LISTING_VERSION = 3                    # batches and the age filter; reload open gallery pages
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 
-def scan(roots, exts=EXTS):
-    found = []
+def batch_of(marker):
+    """The --decision invocation that pinned this image, as its timestamp.
+
+    Written inside the marker so one call is one batch exactly. Markers from
+    before this existed are empty and read as 0, which simply means "not the
+    newest batch" -- they keep the plain badge, which is what they are.
+    """
+    try:
+        with open(marker) as f:
+            return float(f.read().strip() or 0)
+    except (OSError, ValueError):
+        return 0.0
+
+
+def scan(roots, exts=EXTS, max_age=MAX_AGE):
+    found, now = [], time.time()
     for root in roots:
         for d, dirs, files in os.walk(root):
             dirs[:] = [x for x in dirs if x not in SKIP]
@@ -33,14 +61,26 @@ def scan(roots, exts=EXTS):
                 if f.lower().endswith(EXTS):
                     p = os.path.join(d, f)
                     try:
-                        decision = os.path.getmtime(p + DECISION_SUFFIX) if os.path.isfile(p + DECISION_SUFFIX) else None
-                        if decision is not None or f.lower().endswith(exts):
-                            found.append((os.path.getmtime(p), p, decision))
+                        marker = p + DECISION_SUFFIX
+                        decision = os.path.getmtime(marker) if os.path.isfile(marker) else None
+                        m = os.path.getmtime(p)
+                        # A pending decision is exempt from every filter: it is
+                        # there to be answered, not to be recent.
+                        if decision is None and (not f.lower().endswith(exts)
+                                                 or (max_age and now - m > max_age)):
+                            continue
+                        found.append((m, p, decision, batch_of(marker) if decision is not None else 0.0))
                     except OSError:
                         pass
     found.sort(key=lambda row: (row[2] is not None, row[2] if row[2] is not None else row[0], row[1]), reverse=True)
     pending = sum(row[2] is not None for row in found)
     return found[:max(LIMIT, pending)]
+
+
+def newest_batch(captures):
+    """The batch the red badge belongs to, or None when no marker carries one."""
+    batches = [row[3] for row in captures if row[2] is not None and row[3]]
+    return max(batches) if batches else None
 
 
 def stamp(captures):
@@ -49,6 +89,7 @@ def stamp(captures):
 
 
 def mark_decisions(paths, pending):
+    batch = time.time()
     images = [os.path.realpath(p) for p in paths]
     for p in images:
         if not p.lower().endswith(EXTS) or not os.path.isfile(p):
@@ -56,8 +97,8 @@ def mark_decisions(paths, pending):
     for p in images:
         marker = p + DECISION_SUFFIX
         if pending:
-            with open(marker, 'a'):
-                pass
+            with open(marker, 'w') as f:      # one call, one batch, one timestamp
+                f.write('%.6f' % batch)
             os.utime(marker, None)
         elif os.path.exists(marker):
             os.unlink(marker)
@@ -68,7 +109,9 @@ body{{margin:0;padding:12px;background:#222;color:#ddd;font:14px -apple-system,s
 .c{{margin:0 0 18px}} nav{{margin:0 0 12px}} nav a{{color:#9cf;margin-right:14px}}
 .g{{background:#9cf;color:#222;border-radius:3px;padding:0 4px;font-size:12px}} .c p{{margin:4px 0;word-break:break-all}} .t{{color:#888}}
 .decision{{border:2px solid #ffc857;border-radius:5px;padding:8px}}
+.latest{{border-color:#ff4d4d}}
 .badge{{background:#ffc857;color:#222;border-radius:3px;padding:2px 6px;font-weight:bold}}
+.badge.now{{background:#ff4d4d;color:#fff}}
 img{{max-width:100%;image-rendering:pixelated;background:#555;min-width:min(480px,100%)}}
 </style></head><body>{body}<script>
 const v={stamp!r};setInterval(()=>fetch('/stamp'+location.search).then(r=>r.text()).then(s=>{{if(s!==v)location.reload()}}),2000);
@@ -92,9 +135,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urllib.parse.urlparse(self.path)
-        exts = ('.gif',) if urllib.parse.parse_qs(url.query).get('only') == ['gif'] else EXTS
+        q = urllib.parse.parse_qs(url.query)
+        exts = ('.gif',) if q.get('only') == ['gif'] else EXTS
+        # The six-hour window is the default; ?age=all lifts it.
+        max_age = 0 if q.get('age') == ['all'] else MAX_AGE
         if url.path == '/stamp':
-            s = scan(self.roots, exts)
+            s = scan(self.roots, exts, max_age)
             return self.send(200, 'text/plain', stamp(s).encode())
         if url.path == '/img':
             p = os.path.realpath(urllib.parse.parse_qs(url.query).get('p', [''])[0])
@@ -106,15 +152,23 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(404, 'text/plain', b'not found')
         if url.path != '/':
             return self.send(404, 'text/plain', b'not found')
-        s = scan(self.roots, exts)
-        body = ''.join(
-            f'<div class="c{" decision" if decision is not None else ""}"><p>'
-            f'{"<span class=badge>Décision</span> " if decision is not None else ""}{html.escape(self.rel(p))} '
-            f'{"<span class=g>GIF</span> " if p.lower().endswith(".gif") else ""}<span class="t">'
-            f'Fichier modifié le {time.strftime("%d/%m/%Y %H:%M:%S", time.localtime(m))}</span></p>'
-            f'<img src="/img?p={urllib.parse.quote(p)}&m={m}"></div>' for m, p, decision in s) \
-            or '<p>No PNG/GIF yet.</p>'
-        body = '<nav><a href="/">All</a><a href="/?only=gif">GIF only</a></nav>' + body
+        s = scan(self.roots, exts, max_age)
+        now = newest_batch(s)
+        def card(m, p, decision, batch):
+            fresh = decision is not None and now is not None and batch == now
+            cls = ' decision' + (' latest' if fresh else '') if decision is not None else ''
+            badge = ('<span class="badge now">À décider</span> ' if fresh
+                     else '<span class=badge>Décision</span> ' if decision is not None else '')
+            return (f'<div class="c{cls}"><p>{badge}{html.escape(self.rel(p))} '
+                    f'{"<span class=g>GIF</span> " if p.lower().endswith(".gif") else ""}'
+                    f'<span class="t">Fichier modifié le '
+                    f'{time.strftime("%d/%m/%Y %H:%M:%S", time.localtime(m))}</span></p>'
+                    f'<img src="/img?p={urllib.parse.quote(p)}&m={m}"></div>')
+        body = ''.join(card(*row) for row in s) or '<p>No PNG/GIF yet.</p>'
+        age_link = ('<a href="/?age=all">Tout l\'historique</a>' if max_age
+                    else '<a href="/">Six dernières heures</a>')
+        body = (f'<nav><a href="/">All</a><a href="/?only=gif">GIF only</a>{age_link}'
+                f'<span class="t">{"6 h" if max_age else "sans limite d\'age"}</span></nav>') + body
         self.send(200, 'text/html; charset=utf-8', PAGE.format(body=body, stamp=stamp(s)).encode())
 
     def log_message(self, *a):
