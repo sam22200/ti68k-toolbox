@@ -102,6 +102,10 @@ void game_scenario(u16 scenario)
            Left alone it is whatever the allocation held, and the two CPUs then read
            a different primitive out of fx_table -- one dimmed, the other did not. */
         st.effect_kind=AB_DAMAGE;
+        /* ...and that it LANDS. Without it the walk prices a miss: the victim
+           takes no pain (fx_play.inc) and the result is a Miss plate, which is
+           the one case of an effect nobody needs the cost of. */
+        st.hit=1;st.dmg=48;
         /* Night Sword by default: a measured hold shorter than the window, so the
            walk crosses both the washed and the clear half. CAP_FX_STASIS keeps
            0x09b, and CAP_FX_ABIL=<id> prices any other baked effect. */
