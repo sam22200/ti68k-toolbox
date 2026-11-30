@@ -219,6 +219,7 @@ test: scene-test
 test: actor-cache-test
 test: unit-blit-test
 test: combat-fx-test
+test: catalog-fx-test
 .PHONY: combat-fx-test
 # The combat-effect layer draws and decides nothing: the spec's single-impact
 # acceptance test (campaign/COMBAT_FX.md). Only this target builds FFT_COMBAT_FX.
@@ -228,6 +229,15 @@ combat-fx-test:
 	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -o x/qa/combat-fx-test \
 	  check_combat_fx.c $(RT_CORE) $(RT_SW)
 	cd x/qa/fxdata && ../combat-fx-test
+.PHONY: catalog-fx-test
+# CATALOG's own switch: with the effects off the battle must play exactly what a
+# build with no `ffex` plays -- the one bit, read where it decides (fx_play.inc).
+catalog-fx-test:
+	@mkdir -p x/qa/fxdata
+	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
+	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED \
+	  -o x/qa/catalog-fx check_catalog_fx.c $(RT_CORE) $(RT_SW)
+	cd x/qa/fxdata && ../catalog-fx
 .PHONY: unit-blit-test
 unit-blit-test:
 	@mkdir -p x/qa
@@ -354,7 +364,13 @@ package-probe:
 	$(ROOT)/tools/bin/ti-cc -o x/package/heapprob probe_package.c
 packed: $(TI_FILES)
 	$(MAKE) -C ../opening banks
-	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
+# THE EFFECT LAYER IS ON (campaign/COMBAT_FX.md). `FFT_COMBAT_FX` is the
+# schedule, the focus and the white-sky dim; `FFT_FX_KEEP` the picture kept
+# across a wash; `FFT_FX_BAKED` the bank reader, the `ffex` index and the
+# native ring stack. +7,181 resident bytes, 65,251 of the 65,514 AMS allows.
+# CATALOG's "Effects: plain" turns it off at run time and the battle then
+# plays exactly what a build with no `ffex` plays.
+	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftscn -pack ffscore native_scene.c $(RT_CORE) $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftdep -pack ffpccore native_deploy.c $(RT_CORE) $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftmap -pack ffwmcore native_worldmap.c $(RT_CORE) $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
