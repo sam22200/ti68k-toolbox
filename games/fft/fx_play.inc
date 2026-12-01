@@ -748,8 +748,45 @@ static void fx_blob(s16 cx, s16 cy, s16 rx, s16 ry, u8 lumpy)
 // bars inside Holy's column, Meteor's embers, the outline. Those cost nothing
 // and were never what was wrong.
 typedef struct { u8 dy; u8 cx; s8 cy; u8 rx; u8 ry; } FxKey;
-#include "fx_shape_holy.h"
-#include "fx_shape_meteor.h"
+
+// THE TABLE IS DATA, AND IT LIVES IN THE ARCHIVE.
+//
+// It was two `static const` arrays compiled into the battle program -- 385
+// bytes for Holy and 320 for Meteor -- which is exactly the cost `fx_bank.h`
+// promises this design does NOT have: "adding an effect is a data change: no
+// compiled table, no rebuilt core". It rides in `ffex` now, after the index
+// records, and is read IN PLACE: on the calculator the archive is addressable
+// Flash, so a row costs what a row in RAM costs.
+//
+// What that buys is the next effect. Thirty generator families cover the 110
+// "code" effect files and one of them covers thirty-one, so most of what is
+// left to add is a line in the index and a table -- and both of those are now
+// zero bytes of the resident.
+static const u8 *fxb_table;             // the entry's rows, in the archive
+static u16 fxb_rows;                    // how many
+static u8 fxb_peak, fxb_tail;           // its two markers
+
+// One row, unpacked. `cy` is stored biased by 128 because the archive has no
+// signed bytes and the decoder's centre goes above the feet.
+static void fx_key(u16 i, FxKey *k)
+{
+    const u8 *r;
+    k->dy = k->cx = k->rx = k->ry = 0; k->cy = 0;
+    if (!fxb_table || i >= fxb_rows) return;
+    r = fxb_table + (u16)(i * 5);
+    k->dy = r[0]; k->cx = r[1]; k->cy = (s8)((s16)r[2] - 128);
+    k->rx = r[3]; k->ry = r[4];
+}
+
+static u8 fx_key_rx(u16 i)              /* the one field most tests want */
+{
+    return (!fxb_table || i >= fxb_rows) ? 0 : fxb_table[(u16)(i * 5) + 3];
+}
+
+static u8 fx_key_dy(u16 i)
+{
+    return (!fxb_table || i >= fxb_rows) ? 0 : fxb_table[(u16)(i * 5)];
+}
 
 #define FX_KEY_FEET_X 80
 #define FX_KEY_FEET_Y 56
@@ -824,7 +861,7 @@ static void fx_holy(s16 cx, s16 cy, u8 t, u8 n, u8 head)
     // on screen together -- and goes only once the dome is wide enough to have
     // swallowed its foot. Cutting it the instant the dome started read as the
     // beam being switched off.
-    if (fx_holy_key[fx_key_at(t, n, FX_HOLY_N)].rx < FX_KEY_BIG) {
+    if (fx_key_rx(fx_key_at(t, n, (u8)fxb_rows)) < FX_KEY_BIG) {
         s16 x0 = (s16)(cx - HY_W - 1), x1 = (s16)(cx + HY_W + 1);
         if (x0 < 0) x0 = 0;
         if (x1 > RT_W - 1) x1 = RT_W - 1;
@@ -859,8 +896,9 @@ static void fx_holy(s16 cx, s16 cy, u8 t, u8 n, u8 head)
         fx_dot(sx, (s16)(sy + 1), 0);   /* one black pixel under it, or it is lost */
     }
     {
-        u8 at = fx_key_at(t, n, FX_HOLY_N);
-        const FxKey *k = &fx_holy_key[at];
+        u8 at = fx_key_at(t, n, (u8)fxb_rows);
+        FxKey kv; const FxKey *k = &kv;
+        fx_key(at, &kv);
         if (k->rx >= FX_KEY_BIG && !fx_flash(k))
             fx_blob((s16)(cx + (s16)k->cx - FX_KEY_FEET_X),
                     (s16)(cy + (s16)k->cy - FX_KEY_FEET_Y),
@@ -878,8 +916,8 @@ static void fx_holy(s16 cx, s16 cy, u8 t, u8 n, u8 head)
         //
         // White with a black rim, because the sky behind them is white (§11e)
         // and a white ball on it is nothing without its outline.
-        if (at >= FX_HOLY_PEAK) {
-            u8 g = (u8)(at - FX_HOLY_PEAK), j;
+        if (at >= fxb_peak) {
+            u8 g = (u8)(at - fxb_peak), j;
             for (j = 0; j < 6; j++) {
                 u16 h = (u16)(j * 2654U);
                 s16 up = (s16)((s16)(g * 2) - (s16)(j * 7));
@@ -1106,11 +1144,12 @@ static void fx_fire(s16 cx, s16 cy, s16 rx, s16 ry, u8 lumpy, u8 force)
 static void fx_meteor(s16 cx, s16 cy, u8 t, u8 n, u8 head)
 {
     const FxKey *k;
+    FxKey kv, k0, k1, kp;
     u8 at, i;
     s16 bx, by;
     (void)head; (void)cx; (void)cy;   /* global: anchored to the screen (below) */
     if (!t || !n || t > n) return;
-    at = fx_key_at(t, n, FX_METEOR_N);
+    at = fx_key_at(t, n, (u8)fxb_rows);
 
     // The white-out, held. Two memsets, and nothing else is on the screen --
     // which is both what the original shows for three seconds and the cheapest
@@ -1155,16 +1194,16 @@ static void fx_meteor(s16 cx, s16 cy, u8 t, u8 n, u8 head)
         return;
     }
 
-    k = &fx_meteor_key[at];
+    fx_key(at, &kv); k = &kv;
     if (!k->rx) {
         // A blank row in the FALL, before the mass: the rock carries on down
         // the line it was on, by the step it was falling at.
         u8 j = at;
         const FxKey *a0, *a1;
-        while (j && !fx_meteor_key[j].rx) j--;
-        if (!fx_meteor_key[j].rx || fx_meteor_key[j].rx >= FX_KEY_BIG) return;
-        a1 = &fx_meteor_key[j];
-        a0 = &fx_meteor_key[j > 1 ? j - 2 : 0];
+        while (j && !fx_key_rx(j)) j--;
+        if (!fx_key_rx(j) || fx_key_rx(j) >= FX_KEY_BIG) return;
+        fx_key(j, &k1); fx_key(j > 1 ? (u16)(j - 2) : 0, &k0);
+        a1 = &k1; a0 = &k0;
         bx = (s16)((s16)a1->cx + (s16)(((s16)a1->cx - (s16)a0->cx) * (s16)(at - j) / 2));
         by = (s16)((s16)a1->cy + (s16)(((s16)a1->cy - (s16)a0->cy) * (s16)(at - j) / 2));
         fx_disc(bx, by, 8, RS_BLACK, 0);
@@ -1183,7 +1222,7 @@ static void fx_meteor(s16 cx, s16 cy, u8 t, u8 n, u8 head)
             const FxKey *p;
             s16 tx, ty;
             if (i * 2 > at) break;
-            p = &fx_meteor_key[at - i * 2];
+            fx_key((u16)(at - i * 2), &kp); p = &kp;
             if (!p->rx || p->rx >= FX_KEY_BIG) break;
             tx = (s16)p->cx;
             ty = (s16)p->cy;
@@ -1748,6 +1787,7 @@ static void fx_baked_for(u16 abil)
     fxb_for = abil;
     fx_baked_open("");
     fxb_prim = 0; fxb_head = 0; fxb_entry = 0; fxb_global = 0;
+    fxb_table = RT_NULL; fxb_rows = 0; fxb_peak = 0; fxb_tail = 0;
     // CATALOG can switch the whole layer off, and then nothing below runs: no
     // bank is opened, `fxb_entry` stays clear, `fx_washes()` sees only
     // `FX_STAGES` and every ability plays the action a build with no `ffex`
@@ -1769,6 +1809,10 @@ static void fx_baked_for(u16 abil)
         fxb_prim = (u8)(e[FXI_PRIM] & FXI_PRIM_MASK);
         fxb_ticks = (u16)((u16)e[4] << 8 | e[5]);
         if (!fxb_ticks) fxb_ticks = 40;
+        // ...and its shape table, in place in the same archived file.
+        fxb_table = fx_index_table(e, &fxb_rows);
+        fxb_peak = fx_index_table_at(e, 1);
+        fxb_tail = fx_index_table_at(e, 2);
         return;
     }
     {
@@ -1818,12 +1862,13 @@ static s16 fx_cam_rise(void)
     // where the whole point is a long, even fall. The shape may step; the
     // framing may not.
     if (fxb_prim == FXN_METEOR) {
-        u16 q = (u16)((u16)(fx_wash_t ? fx_wash_t - 1 : 0) * FX_METEOR_N);
+        u16 q = (u16)((u16)(fx_wash_t ? fx_wash_t - 1 : 0) * fxb_rows);
         u16 a = (u16)(q / fxb_ticks), f = (u16)(q - a * fxb_ticks);
         s16 d0, d1;
-        if (a >= FX_METEOR_N) a = FX_METEOR_N - 1;
-        d0 = (s16)fx_meteor_key[a].dy;
-        d1 = (s16)fx_meteor_key[a + 1 < FX_METEOR_N ? a + 1 : a].dy;
+        if (!fxb_rows) return 0;
+        if (a >= fxb_rows) a = (u16)(fxb_rows - 1);
+        d0 = (s16)fx_key_dy(a);
+        d1 = (s16)fx_key_dy((u16)(a + 1 < fxb_rows ? a + 1 : a));
         return (s16)(d0 + (s16)(((s16)(d1 - d0) * (s16)f) / (s16)fxb_ticks));
     }
     // HOLY DOES NOT PAN. Its track reads 24 throughout with a few 20/21/22/23
@@ -1871,8 +1916,8 @@ static u8 fx_sky_only(void)
 #ifdef FFT_FX_BAKED
     if (!fx_washing() || fxb_for != st.abil || !fxb_ticks) return 0;
     if (fxb_prim != FXN_METEOR) return 0;
-    return (u8)(fx_meteor_key[fx_key_at((u8)fx_wash_t, (u8)fxb_ticks,
-                                        FX_METEOR_N)].dy >= RT_H);
+    return (u8)(fx_key_dy(fx_key_at((u8)fx_wash_t, (u8)fxb_ticks,
+                                    (u8)fxb_rows)) >= RT_H);
 #else
     return 0;
 #endif

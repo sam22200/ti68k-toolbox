@@ -311,7 +311,12 @@ def film(binary, work, tag, effect_id, abil, head, bank, global_, frames, prim=N
         # A NATIVE entry: no bank at all. The star rides on the head here too
         # -- `0x02c:@3:82*:64` -- and the two bytes after it are the wash's
         # length, which a bank would otherwise have given.
-        row = '%#05x:@%d:%d%s:%d' % (abil, prim, head, '*' if global_ else '', ticks)
+        # ...and its shape table, which now rides in `ffex` instead of being
+        # compiled in. The chapter's own one is reused: the sheet must film
+        # what the chapter ships, not a table made a different way.
+        table = CAMPAIGN / 'data' / ('ffsh_%s.bin' % {2: 'holy', 3: 'meteor'}.get(prim, ''))
+        row = '%#05x:@%d:%d%s:%d%s' % (abil, prim, head, '*' if global_ else '', ticks,
+                                       (':' + str(table)) if table.exists() else '')
     sh([PY, HERE / 'effect_index.py', data / 'ffex.bin', row])
     # The capacity board is the 13-actor worst case, as the gate measures it.
     dense = descriptor13((data / 'ffgd.bin').read_bytes(),

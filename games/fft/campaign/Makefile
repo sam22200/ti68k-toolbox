@@ -556,11 +556,22 @@ data/ffe017.bin data/ffe017.89y &: ../tools/effect_export.py ../tools/effect_ani
 # animation replays on each victim in turn. It is read off the effect's own cast
 # records (`effect_anim.py --ti-plan` prints it as "played") and none of the
 # seven below carries it -- all seven are per-victim effects.
-data/ffex.bin: ../tools/effect_index.py data/ffe017.bin data/ffe031.bin data/ffe032.bin data/ffe163.bin data/ffe164.bin data/ffe165.bin data/ffe166.bin data/ffe172.bin data/ffe173.bin
+# THE SHAPE TABLES ARE DATA, AND THEY RIDE IN `ffex`. One row per TI frame,
+# five bytes -- the camera and the largest blob's centre and radii, straight out
+# of the decoder (`effect_shape.py`). Compiled into the program they were 385
+# bytes for Holy and 320 for Meteor plus a rebuilt core for every effect added;
+# in the archive they are read in place and cost the battle resident nothing,
+# which is what `fx_bank.h` promises this index costs.
+data/ffsh_holy.bin: ../tools/effect_shape.py ../tools/effect_anim.py
+	$(PY) ../tools/effect_shape.py 15 --name holy --keep 'mesh,0,1,2' --bin data/ffsh_holy.bin
+data/ffsh_meteor.bin: ../tools/effect_shape.py ../tools/effect_anim.py
+	$(PY) ../tools/effect_shape.py 47 --name meteor --centre 42,96,0 --keep '0,2' --bin data/ffsh_meteor.bin
+
+data/ffex.bin: ../tools/effect_index.py data/ffe017.bin data/ffe031.bin data/ffe032.bin data/ffe163.bin data/ffe164.bin data/ffe165.bin data/ffe166.bin data/ffe172.bin data/ffe173.bin data/ffsh_holy.bin data/ffsh_meteor.bin
 	$(PY) ../tools/effect_index.py data/ffex.bin 0x011:ffe017:40 0x01f:ffe031:44 0x020:ffe032:34 \
 		0x09b:ffe163:82 0x09c:ffe164:82 \
 		0x09d:ffe165:82 0x09e:ffe166:77 0x0a4:ffe172:63 0x0a5:ffe173:79 \
-		0x09f:@1:82:41 0x00f:@2:66:77 0x02c:@3:66*:150
+		0x09f:@1:82:41 0x00f:@2:66:77:data/ffsh_holy.bin 0x02c:@3:66*:150:data/ffsh_meteor.bin
 
 
 data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin

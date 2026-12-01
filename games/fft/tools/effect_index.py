@@ -21,6 +21,13 @@ rebuilt core. An ability absent from the index has no bank and plays its ordinar
 action, which is also what CATALOG's switch and a missing `ffex` give.
 
   'FXIX' | count u16 | per entry: abil u16, head u8, prim u8, name[8]
+                   | then, after the records, the native entries' shape tables
+
+A native entry's `name[8]` is: ticks u16, table offset u16, row count u16, and
+two spare. The offset is counted from the first byte AFTER the records, and the
+table there is `N, PEAK, TAIL` then N rows of `dy, cx, cy+128, rx, ry` --
+exactly the `FxKey` the engine reads, in place, out of the archive. That is
+what keeps the promise below: adding an effect is a data change.
 
 An entry whose NAME starts with `@` is a NATIVE one: the engine's own renderer
 draws it, there is no bank and nothing is archived. `prim` is the renderer's id
@@ -42,14 +49,31 @@ def main(argv):
         print(__doc__); return 2
     out, rows = Path(argv[1]), argv[2:]
     data = struct.pack('>4sH', b'FXIX', len(rows))
+    # THE SHAPE TABLES RIDE IN THE SAME FILE, after the fixed records. Compiled
+    # in they were ~350 bytes of battle resident per effect and a rebuilt core,
+    # which is the one thing the header of `fx_bank.h` promises this index does
+    # NOT cost. Each native entry keeps an offset and a row count into the
+    # payload, in the four bytes of `name` its ticks do not use.
+    tables, payload = [], b''
     for r in rows:
         f = r.split(':')
-        if len(f) == 4 and f[1].startswith('@'):      # ABIL:@PRIM:HEAD:TICKS
+        if len(f) >= 4 and f[1].startswith('@'):      # ABIL:@PRIM:HEAD:TICKS[:TABLE.bin]
             abil, prim, head, ticks = f[0], int(f[1][1:], 0), f[2], int(f[3], 0)
             head, star = head.rstrip('*'), head.endswith('*')
             if prim & 0x80: return err(r, 'primitive id over 127')
-            data += struct.pack('>HBBH', int(abil, 0), int(head),
-                                prim | (0x80 if star else 0), ticks) + bytes(6)
+            off = rowcount = 0
+            if len(f) > 4 and f[4]:
+                blob = Path(f[4]).read_bytes()
+                if len(blob) < 3 or len(blob) != 3 + 5 * blob[0]:
+                    return err(r, '%s : table mal formee (%d octets)' % (f[4], len(blob)))
+                off, rowcount = len(payload), blob[0]
+                payload += blob
+                tables.append((f[4], len(blob)))
+            # ...and the two spare bytes the record still owes: an entry is
+            # FXI_ENTRY (12) bytes whatever it holds, and a short one slides
+            # every record after it.
+            data += struct.pack('>HBBHHH', int(abil, 0), int(head),
+                                prim | (0x80 if star else 0), ticks, off, rowcount) + bytes(2)
             continue
         abil, name, head = f
         head, star = head.rstrip('*'), head.endswith('*')
@@ -57,8 +81,10 @@ def main(argv):
         data += struct.pack('>HBB', int(abil, 0), int(head), 0x80 if star else 0) \
                 + n + bytes(8 - len(n))
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_bytes(data)
-    print('ffex : %d effets, %d octets' % (len(rows), len(data)))
+    out.write_bytes(data + payload)
+    print('ffex : %d effets, %d octets (%d d index + %d de tables%s)'
+          % (len(rows), len(data) + len(payload), len(data), len(payload),
+             ''.join(', %s %d' % (Path(n).stem, b) for n, b in tables)))
     return 0
 
 if __name__ == '__main__':

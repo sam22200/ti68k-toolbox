@@ -40,6 +40,14 @@
 // `tools/effect_index.py` as a `*` after the head.
 #define FXI_GLOBAL 0x80
 #define FXI_PRIM_MASK 0x7f
+// A NATIVE ENTRY'S `name[8]`: ticks u16, table offset u16, row count u16, two
+// spare. The offset is counted from the first byte after the records, where
+// `effect_index.py` appends the shape tables -- so the table is read IN PLACE
+// out of the archive and costs the battle resident nothing. Compiled in, each
+// one was ~350 bytes of the program and a rebuilt core, which is the one thing
+// the header above promises this index does not cost.
+#define FXI_TABLE_OFF 6
+#define FXI_TABLE_N   8
 
 static const u8 *fx_index(u16 *count)
 {
@@ -51,6 +59,32 @@ static const u8 *fx_index(u16 *count)
     *count = (u16)((u16)p[4] << 8 | p[5]);
     if ((u32)FXI_HEAD + (u32)FXI_ENTRY * *count > n) { *count = 0; return RT_NULL; }
     return p + FXI_HEAD;
+}
+
+// An entry's shape table, in place, with its row count. Null when the entry
+// names no table -- a primitive that draws from nothing but its own maths, or
+// an ordinary bank.
+static const u8 *fx_index_table(const u8 *e, u16 *rows)
+{
+    u16 n = 0, off, count;
+    const u8 *p = fx_index(&n);
+    *rows = 0;
+    if (!e || !p) return RT_NULL;
+    count = (u16)((u16)e[FXI_TABLE_N] << 8 | e[FXI_TABLE_N + 1]);
+    if (!count) return RT_NULL;
+    off = (u16)((u16)e[FXI_TABLE_OFF] << 8 | e[FXI_TABLE_OFF + 1]);
+    *rows = count;
+    return p + (u16)(FXI_ENTRY * n) + off + 3;      /* past N, PEAK, TAIL */
+}
+
+static u8 fx_index_table_at(const u8 *e, u8 field)   /* 0: N, 1: PEAK, 2: TAIL */
+{
+    u16 n = 0, off;
+    const u8 *p = fx_index(&n);
+    if (!e || !p) return 0;
+    if (!((u16)e[FXI_TABLE_N] << 8 | e[FXI_TABLE_N + 1])) return 0;
+    off = (u16)((u16)e[FXI_TABLE_OFF] << 8 | e[FXI_TABLE_OFF + 1]);
+    return p[(u16)(FXI_ENTRY * n) + off + field];
 }
 
 // The entry for an ability, or null. One linear scan of at most a few dozen
