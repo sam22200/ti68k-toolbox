@@ -52,6 +52,8 @@ def main():
     ap.add_argument('--fx-abil',default=None,metavar='ID',help="battle-fx walks this ability instead (e.g. 0x09c Split Punch); any entry of the ffex index, so each effect can be priced on the same carrier")
     ap.add_argument('--fx-baked',action='store_true',help="and with FFT_FX_BAKED: the decoder's own baked frames instead of the procedural primitive (games/fft/fx_baked.inc)")
     ap.add_argument('--fx-cutaway',action='store_true',help='and with FFT_FX_CUTAWAY_ALWAYS: the map is a flat field and only the two units the action concerns are drawn, for the whole wash')
+    ap.add_argument('--report-only',action='store_true',help='print the peak instead of asserting it: for measuring a change before deciding what the budget should be')
+    ap.add_argument('--fx-image',action='store_true',help='build the NATIVE carrier with FFT_FX_IMAGE, so the shapes run from MOD_FX in the execution zone while the PC keeps them in the program: the checksum comparison is then a check of the zone call itself')
     ap.add_argument('--fx-keep',action='store_true',help='and with FFT_FX_KEEP, which keeps the finished picture across an effect instead of rebuilding it every frame (games/fft/fx_keep.inc)')
     ap.add_argument('--profile-zones',action='store_true',help='enable renderer component zones in the private carrier; instrumented timings are diagnostic')
     ap.add_argument('--case',action='append',choices=('board','rotations','status-last','equipment-last','monster-ko','monster-ko-morph','monster-ko-transition','monster-body','battle-menu','battle-act','battle-fx'),
@@ -92,6 +94,12 @@ def main():
     # values the gate reads come from FRAME_END, not from them.
     module_flags=['-DFFT_MODULE_HEADER="'+str(args.module_dir.resolve()/'modules.h')+'"'] if args.module_dir else []
     zone_flags=[] if args.profile_zones else ['-DFFT_CHECK_NO_ZONES']
+    # THE SHAPES FROM THE IMAGE, on the 68000 side only. `--fx-image` builds the
+    # native carrier with MOD_FX carrying the drawing half (campaign/COMBAT_FX.md)
+    # while the PC keeps both halves in the program, so the checksum comparison
+    # below is what proves the zone call draws the same pixels as the program.
+    # It needs the module banks, which `files` already carries.
+    if args.fx_image:zone_flags=[*zone_flags,'-DFFT_FX_IMAGE']
     run([ROOT/'tools/bin/ti-cc','-DRT_CYCLES',*zone_flags,*module_flags,*groups,'-o',out/'renderc',*common,
          ROOT/'games/fft/fxdark.s',ROOT/'lib/unpack68k.s',ROOT/'tools/extgraph/lib/tilemap.a'])
     results=[]
@@ -152,7 +160,8 @@ def main():
                                 cold_or_turn_peak_cycles=max(cold,default=0)))
             (out/'results.json').write_text(json.dumps(results,indent=2)+'\n')  # numbers kept, gate after
             if not args.measure_only:
-                assert max(ordinary)<360000,(label,max(ordinary),'over the 360k ordinary budget',
+                if args.report_only:print('%s: peak %d / 360000 (%+.1f %%)'%(label,max(ordinary),100.0*max(ordinary)/360000-100))
+            assert args.report_only or max(ordinary)<360000,(label,max(ordinary),'over the 360k ordinary budget',
                                              frame_costs[1::2].index(max(ordinary)))
             print(label+': '+pc.strip()+'; ordinary peak '+str(max(ordinary))+
                   '/360000 '+('PASS' if max(ordinary)<360000 else 'FAIL (measurement only)'),flush=True)

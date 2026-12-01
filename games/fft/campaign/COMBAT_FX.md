@@ -1401,6 +1401,50 @@ and an index line -- it is the reader, which is paid once and does not grow with
 the catalogue.
 
 
+## IT STARTS. The layer runs in a real battle (2026-12-01)
+
+Measured in TiEmu on a Titanium with HW3Patch, Gariland entered by
+`fftbat(261)` from a core installed on the clean `hw3` state. The menu is up,
+every block is allocated, 68 blocks and 237,568 bytes:
+
+    program  62,892   scene and Work  53,952   depth  18,522
+    companion 12,818  zone   9,538    cache 2,758   nav 3,002
+
+Three things got it there, and the order is the finding:
+
+1. **MOD_FX** -- the shapes, the program player, the keep's blits and the
+   dimming, 7,042 bytes in the zone that was already allocated. 70,656 -> 62,892
+   of resident.
+2. **`FFT_CORE_COMPANION_MAX` 13,312 -> 12,816**, which is 496 bytes of heap
+   and therefore 496 bytes of program (the pressure table above).
+3. **The decoded banks out of the index** (1,464) and **`AC_N` 42 -> 13**
+   (6,148). The cache was walked down in the emulator, not chosen: 28 refused
+   with "need 97 KB, free 96 KB", 26 with "need 99, free 96", 13 started.
+
+### The zone call draws the same pixels, and that is checked
+
+`check_capacity_render.py --fx-image` builds the NATIVE carrier with the shapes
+in MOD_FX while the PC keeps them in the program, so the checksum comparison is
+a check of the zone call itself. **296A against 296A.** The image is installed
+**once** per battle (counted), so there is no eviction thrash.
+
+### What it costs in cycles, and this is the open item
+
+The same run, measured: Meteor peaks at **418,810 against 360,000, +16.3 %**,
+and 32 of the 89 frames are over. Not an install -- one install, counted -- but
+the image's own code: `module.py` builds it `-mpcrel`, every global is reached
+PC-relative and `rt_light`/`rt_dark` through `ModCtx`, and the image is 7,042
+bytes for 6,315 bytes of the same source in the resident, +11 % of code for
++16 % of time.
+
+So an effect that runs at 99 % of budget in the resident runs at 115 % from the
+image. **The budget an effect is authored against is about 310,000, not
+360,000**, and that is a number for `effect-to-ti.md` to carry.
+
+The fix is not code. An effect is DATA now -- a recorded program, a list of
+shape calls per tick -- so sixteen percent is a decimation of the tape, not a
+rewrite of a renderer. That is what the whole move was for.
+
 ## The shapes left the resident: MOD_FX (2026-12-01)
 
 The piece that keeps this layer out of the shipped build was never a list of

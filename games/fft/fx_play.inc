@@ -1649,6 +1649,22 @@ static const u8  fx_hold_tick[FX_HOLDS] = {    55,    33,    42,    44,    49,  
 #ifdef FFT_FX_BAKED
 // Declared here because `fx_wash_len` needs them and the bank itself is included
 // further down, after the primitive table it keys off.
+// THE DECODED BANKS ARE OFF (`FFT_FX_BANKS`), and that is the scalable half of
+// this file winning (campaign/COMBAT_FX.md).
+//
+// A bank is one effect's frames, decoded from the original and packed: 3.3 KB of
+// archive apiece, four pool blocks to unpack into, and one of those blocks is
+// the execution zone the shapes now run from. A recorded PROGRAM is the same
+// effect as a list of shape calls: 1.2 KB of archive, one block, nothing in the
+// resident, and nothing in the zone's way. Seventy-five effects is 90 KB of
+// archive the one way and 250 KB plus a pool conflict the other.
+//
+// So the nine banked abilities leave the index until they come back as
+// programs, and the whole bank path leaves the resident with them: 1,278 bytes,
+// which is what the layer needed and could not find anywhere else. The code
+// stays, behind the flag, because the recordings it made are what the programs
+// were taken from.
+#ifdef FFT_FX_BANKS
 #define FXP_MAX 4                       /* parts a bank may be split into */
 #define FXP_AC_KEEP 11                  /* pose cache entries kept live during a wash */
 static const u8 *fxb_bank;              /* part 0, or the archived image itself */
@@ -1656,8 +1672,11 @@ static const u8 *fxb_file;              /* the FFZ5 header, when the bank is spl
 static const u8 *fxb_part[FXP_MAX];     /* where each part was unpacked */
 static u16 fxb_first[FXP_MAX];          /* the first global frame of each part */
 static u8 fxb_parts;
-static u8 fxb_borrowed;                 /* the pool is taken: it has to go back */
 static u16 fxb_frames;
+#else
+#define fxb_bank 0
+#endif
+static u8 fxb_borrowed;                 /* the pool is taken: it has to go back */
 static u16 fxb_ticks;                   /* ticks in the whole wash */
 static u8 fxb_prim;                     /* a NATIVE primitive instead of a bank */
 static u8 fxb_head;                     /* its reach above the feet, from the index */
@@ -2392,7 +2411,8 @@ static void fx_play(const Feet *f, const u8 *vis)
     // An ability the index names draws ITS effect and nothing else, for the
     // whole action -- including the ticks after `fx_bank_return()` has given
     // the pool back, where the procedural primitive used to reappear.
-    if (fxb_entry && !fxb_bank) return;
+    if (fxb_entry) return;
+#ifdef FFT_FX_BANKS
     if (fxb_bank) {
         // `by` IS the victim's feet row: draw_unit_covered takes the same y and
         // subtracts UNIT_FOOT before blitting its 26 rows. The procedural
@@ -2410,6 +2430,7 @@ static void fx_play(const Feet *f, const u8 *vis)
             fx_baked_draw((u16)((u16)((fx_wash_t - 1) * fxb_frames) / fxb_ticks), bx, by);
         return;
     }
+#endif
 #endif
     A.prog = RT_NULL;
     A.which = fx_table[kind][phase];

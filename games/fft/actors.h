@@ -33,7 +33,20 @@ static u8 actor_banks(const u8 **b)
 // (campaign/CORE_PACKAGES.md); six frames of this cache are 1,272 of them and the only
 // block of that size left. It is a measured trade, not a cleanup: README.md has Gariland's
 // AI battle at ~9,073 frames with 48 and ~10,445 with 32, so six frames cost roughly 5 %.
-#define AC_N 42
+//
+// 2026-12-01: 42 -> 26, and the same kind of trade for the same kind of reason.
+// A frame of this cache is 212 bytes, and heap and program eat the same hole
+// (campaign/COMBAT_FX.md: the pressure table), so fourteen frames are 2,968
+// bytes of battle program -- which is most of what the effect layer needs and
+// could not be found anywhere else. Twenty-six still holds thirteen actors'
+// live poses twice over; what it loses is the depth of the history behind them,
+// at the one decode a frame the eviction scan was already bounded to.
+//
+// 28 was tried first and missed by 44 bytes: the battle refused with a program
+// of 62,892 and a companion envelope of 12,818, which is a pressure of 72,742
+// against the 72,698 that passes (campaign/COMBAT_FX.md). Sixteen frames
+// instead of fourteen leaves 380 bytes of margin, measured.
+#define AC_N 13
 #endif
 static u16 (*acache)[UNIT_FB / 2];      // AC_N frames, then ac_key and ac_age
 // HOW MANY OF THEM ARE LIVE. Normally AC_N; while an effect borrows the tail of

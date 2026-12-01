@@ -420,7 +420,7 @@ packed: $(TI_FILES)
 # and `game_scenario` are not the answer.
 #
 #	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_IMAGE native_battle.c ...
-	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
+	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_IMAGE native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftscn -pack ffscore native_scene.c $(RT_CORE) $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftdep -pack ffpccore native_deploy.c $(RT_CORE) $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftmap -pack ffwmcore native_worldmap.c $(RT_CORE) $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
@@ -606,10 +606,23 @@ data/ffpz_%.bin: data/ffpg_%.bin
 	  print('$@ : %d -> %d o'%(len(r),2+len(z)))"
 	@rm -f $<.z
 
-data/ffex.bin: ../tools/effect_index.py data/ffe017.bin data/ffe031.bin data/ffe032.bin data/ffe163.bin data/ffe164.bin data/ffe165.bin data/ffe166.bin data/ffe172.bin data/ffe173.bin data/ffpz_ring.bin data/ffpz_holy.bin data/ffpz_meteor.bin
-	$(PY) ../tools/effect_index.py data/ffex.bin 0x011:ffe017:40 0x01f:ffe031:44 0x020:ffe032:34 \
-		0x09b:ffe163:82 0x09c:ffe164:82 \
-		0x09d:ffe165:82 0x09e:ffe166:77 0x0a4:ffe172:63 0x0a5:ffe173:79 \
+# THE INDEX IS PROGRAMS ONLY (fx_play.inc: "THE DECODED BANKS ARE OFF").
+#
+# A bank is one effect's frames, decoded and packed: 3.3 KB of archive apiece,
+# four pool blocks to unpack into, and one of those blocks is the execution zone
+# the shapes now run from. A recorded program is the same effect as a list of
+# shape calls: 1.2 KB, one block, nothing in the resident. For the seventy-five
+# of the ripping plan that is 90 KB of archive against 250 KB and a conflict.
+#
+# So the nine banked abilities leave the index until they come back as programs,
+# and their banks stay in `data/` for the recordings to be taken from. Bringing
+# one back is its line here plus -DFFT_FX_BANKS; the engine reads this file and
+# nothing else.
+#	0x011:ffe017:40 0x01f:ffe031:44 0x020:ffe032:34
+#	0x09b:ffe163:82 0x09c:ffe164:82 0x09d:ffe165:82 0x09e:ffe166:77
+#	0x0a4:ffe172:63 0x0a5:ffe173:79
+data/ffex.bin: ../tools/effect_index.py data/ffpz_ring.bin data/ffpz_holy.bin data/ffpz_meteor.bin
+	$(PY) ../tools/effect_index.py data/ffex.bin \
 		0x09f:@126:82:41:data/ffpz_ring.bin \
 		0x00f:@126:66:77:data/ffpz_holy.bin \
 		0x02c:@126:66*:150:data/ffpz_meteor.bin
