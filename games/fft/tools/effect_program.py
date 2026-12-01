@@ -38,6 +38,8 @@ Format
     4 cone   x s16, y s16, rx u8, len u8, level u8, lumpy u8
     5 blob   x s16, y s16, rx u8, ry u8, lumpy u8
     6 column x0 s16, x1 s16, y1 s16, pat u8
+    7 beam   cx s16, y0 s16, y1 s16, w u8, pat u8
+    8 flare  cx s16, cy s16, r u8
 
 A GLOBAL effect (`*` in the index) is anchored to the SCREEN, so its
 coordinates are stored as recorded. Any other is anchored to its victim, so
@@ -49,7 +51,8 @@ import struct
 import sys
 from pathlib import Path
 
-CODES = {'fill': 0, 'disc': 1, 'dot': 2, 'half': 3, 'cone': 4, 'blob': 5, 'column': 6}
+CODES = {'fill': 0, 'disc': 1, 'dot': 2, 'half': 3, 'cone': 4, 'blob': 5,
+         'column': 6, 'beam': 7, 'flare': 8}
 
 
 def pack_op(op, a, rel):
@@ -81,6 +84,10 @@ def pack_op(op, a, rel):
         return c + s16(a[0] - rx) + s16(a[1] - ry) + u8(a[2]) + u8(a[3]) + u8(a[4])
     if op == 'column':
         return c + s16(a[0] - rx) + s16(a[1] - rx) + s16(a[2] - ry) + u8(a[3])
+    if op == 'beam':
+        return c + s16(a[0] - rx) + s16(a[1] - ry) + s16(a[2] - ry) + u8(a[3]) + u8(a[4])
+    if op == 'flare':
+        return c + s16(a[0] - rx) + s16(a[1] - ry) + u8(a[2])
     raise SystemExit('effect_program: op inconnu %s' % op)
 
 

@@ -432,6 +432,51 @@ static void fx_rs_row(u8 *lp, u8 *dp, s16 x0, s16 x1, u8 level, u8 pat)
 #define RS_HOLD 36                      /* ...and stays */
 #define RS_THIN 80                      /* past this it narrows away to nothing */
 
+// ...and the flare where it lands, the brightest thing the original shows.
+static void fx_flare_run(s16 cx, s16 cy, s16 r)
+{
+    s16 i;
+    if (r <= 0) return;
+    FXR("flare", cx, cy, r, 0, 0, 0, 0);
+    for (i = (s16)(-(r >> 1)); i <= (r >> 1); i++) {
+        s16 hw2 = (s16)(r - (i < 0 ? -i : i) * 2);
+        if (hw2 > 0) fx_span((s16)(cx - hw2), (s16)(cx + hw2), (s16)(cy + i), 1, 0xFF);
+    }
+}
+
+// The ring stack's beam, as a routine so a recorded program can ask for it in
+// ONE op instead of a hundred rows a tick. Same reasoning as Holy's pillar:
+// what the effect is made of is a shape, not a list of rows.
+static void fx_beam_run(s16 cx, s16 y0, s16 y1, s16 w, u8 pat)
+{
+    u8 *lp, *dp;
+    s16 y;
+    if (y0 < 0) y0 = 0;
+    if (y1 >= RT_H) y1 = RT_H - 1;
+    if (y1 < y0 || w < 1) return;
+    FXR("beam", cx, y0, y1, w, pat, 0, 0);
+    lp = (u8 *)rt_light + (u16)(y0 * RT_PBYTES);
+    dp = (u8 *)rt_dark + (u16)(y0 * RT_PBYTES);
+    for (y = y0; y <= y1; y++, lp += RT_PBYTES, dp += RT_PBYTES) {
+        s16 xl = (s16)(cx - w - 1), xr = (s16)(cx + w + 1);
+        fx_rs_row(lp, dp, (s16)(cx - w), (s16)(cx + w), RS_BEAM, pat);
+        if ((u16)xl < RT_W) { u8 b = (u8)(0x80u >> (xl & 7));
+                              lp[xl >> 3] |= b; dp[xl >> 3] |= b; }
+        if ((u16)xr < RT_W) { u8 b = (u8)(0x80u >> (xr & 7));
+                              lp[xr >> 3] |= b; dp[xr >> 3] |= b; }
+    }
+}
+
+// THE PRIMITIVES ARE THE RECORDER, NOT THE GAME.
+//
+// All three are now recorded programs in `ffex` (A1D3, 1261, 296A, bit for
+// bit), so the shipped build has no use for them: what draws is `fx_program`
+// walking a list, and the drawing routines it calls are shared. They stay in
+// the source because they are what a recording is MADE from -- change the look
+// of an effect, build with `-DFFT_FX_PRIMITIVES -DFFT_FX_RECORD`, re-record,
+// repack -- and out of the build because the resident is the one hard AMS
+// limit and this is the whole reason the transformation was done.
+#ifdef FFT_FX_PRIMITIVES
 static void fx_ringstack(s16 cx, s16 cy, u8 t, u8 n, u8 head)
 {
     u8 *lp, *dp, pat;
@@ -478,25 +523,11 @@ static void fx_ringstack(s16 cx, s16 cy, u8 t, u8 n, u8 head)
         w = (s16)(((s32)w * (s16)(100 - q)) / (100 - RS_THIN));
         if (w < 1) return;
     }
-    lp = (u8 *)rt_light + (u16)(y0 * RT_PBYTES);
-    dp = (u8 *)rt_dark + (u16)(y0 * RT_PBYTES);
-    for (y = y0; y <= y1; y++, lp += RT_PBYTES, dp += RT_PBYTES) {
-        s16 xl = (s16)(cx - w - 1), xr = (s16)(cx + w + 1);
-        fx_rs_row(lp, dp, (s16)(cx - w), (s16)(cx + w), RS_BEAM, pat);
-        if ((u16)xl < RT_W) { u8 b = (u8)(0x80u >> (xl & 7));
-                              lp[xl >> 3] |= b; dp[xl >> 3] |= b; }
-        if ((u16)xr < RT_W) { u8 b = (u8)(0x80u >> (xr & 7));
-                              lp[xr >> 3] |= b; dp[xr >> 3] |= b; }
-    }
+    fx_beam_run(cx, y0, y1, w, pat);
     // The flare where it lands, which is the brightest thing the original shows.
-    if (q >= RS_REACH && q < RS_HOLD + 20) {
-        s16 r = (s16)(w + 4), i;
-        for (i = (s16)(-(r >> 1)); i <= (r >> 1); i++) {
-            s16 hw2 = (s16)(r - (i < 0 ? -i : i) * 2);
-            if (hw2 > 0) fx_span((s16)(cx - hw2), (s16)(cx + hw2), (s16)(cy + i), 1, 0xFF);
-        }
-    }
+    if (q >= RS_REACH && q < RS_HOLD + 20) fx_flare_run(cx, cy, (s16)(w + 4));
 }
+#endif  /* FFT_FX_PRIMITIVES */
 
 // ------------------------------------------------- Holy, and Meteor: DRAWN
 //
@@ -863,6 +894,94 @@ static u8 fx_key_dy(u16 i)
 #define FX_FLASH_RX   72
 #define FX_FLASH_RY   42
 
+// The shapes a program can ask for. They are defined further down, beside the
+// recorders that first called them; the player comes earlier because it is
+// what the shipped build runs.
+static void fx_column_run(s16 x0, s16 x1, s16 y1, u8 pat);
+static void fx_beam_run(s16 cx, s16 y0, s16 y1, s16 w, u8 pat);
+static void fx_flare_run(s16 cx, s16 cy, s16 r);
+static void fx_half(s16 cx, s16 cy, s16 rx, s16 ry, u8 level, u8 lumpy, s8 dir);
+static void fx_cone(s16 cx, s16 cy, s16 rx, s16 len, u8 level, u8 lumpy);
+
+// REPLAYING A RECORDED EFFECT. The engine keeps the drawing routines -- which
+// are shared and do not grow with the number of effects -- and walks a list of
+// calls with their arguments already resolved (`tools/effect_program.py`).
+//
+// EVERY FIELD IS READ BYTE BY BYTE. The stream is variable length, so a `s16`
+// lands on an odd address about half the time, and a word read at an odd
+// address on a 68000 is an ADDRESS ERROR, not a slow read. There is no
+// alignment to lean on here and none is wanted: padding the stream to keep it
+// would cost more than the two shifts.
+static s16 fx_pg_s16(const u8 *p) { return (s16)((u16)((u16)p[0] << 8) | p[1]); }
+
+static void fx_program(const u8 *prog, u16 size, u16 t, s16 ax, s16 ay)
+{
+    u16 ticks, off;
+    const u8 *p;
+    u8 n;
+    if (!prog || size < 2 || !t) return;
+    ticks = (u16)((u16)prog[0] << 8 | prog[1]);
+    // THE OFFSET TABLE IS INDEXED BY THE TICK ITSELF, not by t-1: the packer
+    // writes one slot per tick from zero, and tick zero is the one the wash
+    // never draws on. Reading t-1 played every tick's list one tick early.
+    if (t >= ticks) return;
+    off = (u16)((u16)prog[2 + 2 * t] << 8 | prog[3 + 2 * t]);
+    if (off == 0xFFFFu) return;
+    p = prog + 2 + 3 * (u16)ticks + off;   /* offsets, then one camera byte a tick */
+    if (p < prog || (u16)(p - prog) >= size) return;
+    n = *p++;
+    while (n--) {
+        u8 code = *p++;
+        switch (code) {
+        case 0:                                 /* fill: the two memsets */
+            memset(rt_light, p[0], RT_DRAW_BYTES);
+            memset(rt_dark, p[1], RT_DRAW_BYTES);
+            p += 2; break;
+        case 1:                                 /* disc */
+            fx_disc((s16)(ax + fx_pg_s16(p)), (s16)(ay + fx_pg_s16(p + 2)),
+                    (s16)p[4], p[5], p[6]);
+            p += 7; break;
+        case 2:                                 /* dot */
+            fx_dot((s16)(ax + fx_pg_s16(p)), (s16)(ay + fx_pg_s16(p + 2)), p[4]);
+            p += 5; break;
+        case 3:                                 /* half */
+            fx_half((s16)(ax + fx_pg_s16(p)), (s16)(ay + fx_pg_s16(p + 2)),
+                    (s16)p[4], (s16)p[5], p[6], p[7], (s8)p[8]);
+            p += 9; break;
+        case 4:                                 /* cone */
+            fx_cone((s16)(ax + fx_pg_s16(p)), (s16)(ay + fx_pg_s16(p + 2)),
+                    (s16)p[4], (s16)p[5], p[6], p[7]);
+            p += 8; break;
+        case 5:                                 /* blob */
+            fx_blob((s16)(ax + fx_pg_s16(p)), (s16)(ay + fx_pg_s16(p + 2)),
+                    (s16)p[4], (s16)p[5], p[6]);
+            p += 7; break;
+        case 6:                                 /* column */
+            fx_column_run((s16)(ax + fx_pg_s16(p)), (s16)(ax + fx_pg_s16(p + 2)),
+                          (s16)(ay + fx_pg_s16(p + 4)), p[6]);
+            p += 7; break;
+        case 7:                                 /* beam */
+            fx_beam_run((s16)(ax + fx_pg_s16(p)), (s16)(ay + fx_pg_s16(p + 2)),
+                        (s16)(ay + fx_pg_s16(p + 4)), (s16)p[6], p[7]);
+            p += 8; break;
+        case 8:                                 /* flare */
+            fx_flare_run((s16)(ax + fx_pg_s16(p)), (s16)(ay + fx_pg_s16(p + 2)), (s16)p[4]);
+            p += 5; break;
+        default:
+            return;                             /* an op this build does not know */
+        }
+    }
+}
+
+// The index's renderer ids. They name a kind of effect, not a function, so
+// they stay whether or not this build carries the recorders.
+enum { FXN_NONE, FXN_RINGSTACK, FXN_HOLY, FXN_METEOR };
+
+// The entry kind that is not a renderer at all: its payload is a recorded
+// PROGRAM, replayed by `fx_program`. An effect added this way is a line in the
+// index and some archive, and nothing in the battle resident.
+#define FXN_PROGRAM FXI_PRIM_PROGRAM
+
 static u8 fx_flash(const FxKey *k)
 {
     if (k->rx < FX_FLASH_RX || k->ry < FX_FLASH_RY) return 0;
@@ -914,6 +1033,7 @@ static void fx_column_run(s16 x0, s16 x1, s16 y1, u8 pat)
     }
 }
 
+#ifdef FFT_FX_PRIMITIVES
 static void fx_holy(s16 cx, s16 cy, u8 t, u8 n, u8 head)
 {
     u8 *lp, *dp, pat, i;
@@ -992,6 +1112,7 @@ static void fx_holy(s16 cx, s16 cy, u8 t, u8 n, u8 head)
         }
     }
 }
+#endif  /* FFT_FX_PRIMITIVES */
 
 // METEOR. The original pans 593 px up into the sky and halves the view to
 // follow the rock; there is one fixed camera here, so the rock ENTERS the
@@ -1204,6 +1325,7 @@ static void fx_fire(s16 cx, s16 cy, s16 rx, s16 ry, u8 lumpy, u8 force)
 #define FX_METEOR_CY0   40      /* it comes in high... */
 #define FX_METEOR_CY1   58      /* ...and lands on the middle of the map */
 
+#ifdef FFT_FX_PRIMITIVES
 static void fx_meteor(s16 cx, s16 cy, u8 t, u8 n, u8 head)
 {
     const FxKey *k;
@@ -1321,78 +1443,15 @@ static void fx_meteor(s16 cx, s16 cy, u8 t, u8 n, u8 head)
         fx_disc(ex, ey, 1, RS_WHITE, 0);
     }
 }
+#endif  /* FFT_FX_PRIMITIVES */
 
-enum { FXN_NONE, FXN_RINGSTACK, FXN_HOLY, FXN_METEOR };
-// ...and the one that is not a renderer at all: the entry's payload is a
-// recorded PROGRAM, replayed by `fx_program`. An effect added this way is a
-// line in the index and some archive, and nothing in the battle resident.
-#define FXN_PROGRAM FXI_PRIM_PROGRAM
 
-// REPLAYING A RECORDED EFFECT. The engine keeps the drawing routines -- which
-// are shared and do not grow with the number of effects -- and walks a list of
-// calls with their arguments already resolved (`tools/effect_program.py`).
-//
-// EVERY FIELD IS READ BYTE BY BYTE. The stream is variable length, so a `s16`
-// lands on an odd address about half the time, and a word read at an odd
-// address on a 68000 is an ADDRESS ERROR, not a slow read. There is no
-// alignment to lean on here and none is wanted: padding the stream to keep it
-// would cost more than the two shifts.
-static s16 fx_pg_s16(const u8 *p) { return (s16)((u16)((u16)p[0] << 8) | p[1]); }
 
-static void fx_program(const u8 *prog, u16 size, u16 t, s16 ax, s16 ay)
-{
-    u16 ticks, off;
-    const u8 *p;
-    u8 n;
-    if (!prog || size < 2 || !t) return;
-    ticks = (u16)((u16)prog[0] << 8 | prog[1]);
-    // THE OFFSET TABLE IS INDEXED BY THE TICK ITSELF, not by t-1: the packer
-    // writes one slot per tick from zero, and tick zero is the one the wash
-    // never draws on. Reading t-1 played every tick's list one tick early.
-    if (t >= ticks) return;
-    off = (u16)((u16)prog[2 + 2 * t] << 8 | prog[3 + 2 * t]);
-    if (off == 0xFFFFu) return;
-    p = prog + 2 + 3 * (u16)ticks + off;   /* offsets, then one camera byte a tick */
-    if (p < prog || (u16)(p - prog) >= size) return;
-    n = *p++;
-    while (n--) {
-        u8 code = *p++;
-        switch (code) {
-        case 0:                                 /* fill: the two memsets */
-            memset(rt_light, p[0], RT_DRAW_BYTES);
-            memset(rt_dark, p[1], RT_DRAW_BYTES);
-            p += 2; break;
-        case 1:                                 /* disc */
-            fx_disc((s16)(ax + fx_pg_s16(p)), (s16)(ay + fx_pg_s16(p + 2)),
-                    (s16)p[4], p[5], p[6]);
-            p += 7; break;
-        case 2:                                 /* dot */
-            fx_dot((s16)(ax + fx_pg_s16(p)), (s16)(ay + fx_pg_s16(p + 2)), p[4]);
-            p += 5; break;
-        case 3:                                 /* half */
-            fx_half((s16)(ax + fx_pg_s16(p)), (s16)(ay + fx_pg_s16(p + 2)),
-                    (s16)p[4], (s16)p[5], p[6], p[7], (s8)p[8]);
-            p += 9; break;
-        case 4:                                 /* cone */
-            fx_cone((s16)(ax + fx_pg_s16(p)), (s16)(ay + fx_pg_s16(p + 2)),
-                    (s16)p[4], (s16)p[5], p[6], p[7]);
-            p += 8; break;
-        case 5:                                 /* blob */
-            fx_blob((s16)(ax + fx_pg_s16(p)), (s16)(ay + fx_pg_s16(p + 2)),
-                    (s16)p[4], (s16)p[5], p[6]);
-            p += 7; break;
-        case 6:                                 /* column */
-            fx_column_run((s16)(ax + fx_pg_s16(p)), (s16)(ax + fx_pg_s16(p + 2)),
-                          (s16)(ay + fx_pg_s16(p + 4)), p[6]);
-            p += 7; break;
-        default:
-            return;                             /* an op this build does not know */
-        }
-    }
-}
+
 
 // One native renderer, named by the index entry. Adding the next family is a
 // case here and a line in `ffex`; neither is a change to the engine's shape.
+#ifdef FFT_FX_PRIMITIVES
 static void fx_native(u8 prim, s16 cx, s16 cy, u8 t, u8 n, u8 head)
 {
     switch (prim) {
@@ -1402,6 +1461,7 @@ static void fx_native(u8 prim, s16 cx, s16 cy, u8 t, u8 n, u8 head)
     default: break;
     }
 }
+#endif  /* FFT_FX_PRIMITIVES */
 
 // Motes rising around a unit: Cure, Raise, and the drain back to the caster. Scattered by
 // a hash of the index and the frame, never by the RNG: the picture must not consume it.
@@ -2253,7 +2313,7 @@ static void fx_play(const Feet *f, const u8 *vis)
             fx_rec_tick = fx_wash_t;
             FXR("tick", bx, by, fxb_ticks, fxb_head, fxb_global, 0, 0);
 #endif
-            if (fxb_prim == FXN_PROGRAM)
+            if (1)
                 // A GLOBAL effect is anchored to the SCREEN, and the packer
                 // stored its coordinates as drawn; anything else is anchored
                 // to its victim and stored relative to it. Adding the anchor
@@ -2262,8 +2322,10 @@ static void fx_play(const Feet *f, const u8 *vis)
                 // first line, 135 against 215.
                 fx_program(fxb_prog, fxb_prog_size, fx_wash_t,
                            (s16)(fxb_global ? 0 : bx), (s16)(fxb_global ? 0 : by));
+#ifdef FFT_FX_PRIMITIVES
             else
                 fx_native(fxb_prim, bx, by, (u8)fx_wash_t, (u8)fxb_ticks, fxb_head);
+#endif
         }
         return;
     }
