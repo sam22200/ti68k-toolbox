@@ -353,6 +353,19 @@ def pick(frames, a, b, n):
         want = total * j / (n - 1) if n > 1 else 0.0
         while k + 1 < len(d) and d[k + 1] <= want:
             k += 1
+        # ...AND NEVER THE SAME FRAME TWICE. Equalising the CHANGE cannot go
+        # below one source frame: when a single frame changes more than the
+        # per-image budget `total / (n - 1)` -- which is exactly what the fast
+        # part of a film does -- the walk above stands still, and the next
+        # image then jumps two. Measured on Meteor's film, that happened NINE
+        # times out of seventy, all of them during the fall: the sheet showed
+        # 15, 27, 30, *0*, 26, *0*, 21 of change where the median was 9. Held
+        # at one rate those zeroes are a stutter, and the stutter was in the
+        # sheet, not in the original.
+        if out and k <= out[-1] - span[0]:
+            k = out[-1] - span[0] + 1
+            if k >= len(span):
+                k = len(span) - 1
         out.append(span[k])
     out[-1] = span[-1]
     return out
@@ -432,8 +445,24 @@ def compose(panels, title, out, height, panel_w=336):
     # engine frame at 30.
     real = max((b - a + 1) / (PS1_FPS if k == 0 else TI_FPS)
                for k, (a, b) in enumerate(spans))
-    ms = int(round(1000.0 * real / max(1, len(out_frames))))
-    ms = 40 if ms < 40 else 140 if ms > 140 else ms
+    # ONE DURATION PER IMAGE, AND IT IS THE TIME THAT IMAGE REALLY COVERS.
+    #
+    # The images are chosen where the picture MOVES, so they are not equally
+    # spaced in time: on Meteor's film the step between two of them ran from
+    # one source frame to eighty-six. Held at a single rate, a step of 86 is a
+    # second and a half of the battle crossed in 110 ms -- a jump -- and the
+    # one-frame steps of the fall are the same 110 ms, which makes the fast
+    # part read as a stutter while the slow part reads as a cut.
+    #
+    # So each image is held for as long as it stands for, taken from the
+    # REFERENCE panel's clock (the original is what the pace is judged
+    # against). The floor is 60 ms because a GIF counts in hundredths and
+    # browsers turn anything under 20 ms into 100; the ceiling is 400 ms so a
+    # still stretch cannot stall the sheet.
+    ref = picks[0]
+    gaps = [ref[j + 1] - ref[j] for j in range(len(ref) - 1)]
+    ms = [max(60, min(400, int(round(g * 1000.0 / PS1_FPS)))) for g in gaps]
+    ms = [ms[0]] + ms if ms else int(round(1000.0 * real / max(1, len(out_frames))))
     # THE FOUR GREYS ARE NOT NEGOTIABLE. Quantising the whole strip adaptively
     # lets the PS1 panel's colours win the palette and the calculator's greys get
     # mapped to the nearest of them -- the TI panel came out GREEN, which is the
@@ -464,6 +493,11 @@ def compose(panels, title, out, height, panel_w=336):
     out_frames = [f.quantize(palette=pal, dither=Image.NONE) for f in out_frames]
     out_frames[0].save(out, save_all=True, append_images=out_frames[1:],
                        duration=ms, loop=0, optimize=True, disposal=1)
+    if isinstance(ms, list):
+        print('planche: %d images, %.2f s (fenetre reelle %.2f s), '
+              'duree med %d ms min %d max %d'
+              % (len(out_frames), sum(ms) / 1000.0, real,
+                 sorted(ms)[len(ms) // 2], min(ms), max(ms)), file=sys.stderr)
     return out
 
 
