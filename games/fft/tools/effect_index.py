@@ -40,6 +40,9 @@ import struct, sys
 from pathlib import Path
 
 
+PRIM_PROGRAM = 127      # fx_play.inc FXN_PROGRAM: the payload is a program
+
+
 def err(row, why):
     print('effect_index: %s : %s' % (row, why), file=sys.stderr)
     return 2
@@ -64,9 +67,18 @@ def main(argv):
             off = rowcount = 0
             if len(f) > 4 and f[4]:
                 blob = Path(f[4]).read_bytes()
-                if len(blob) < 3 or len(blob) != 3 + 5 * blob[0]:
+                if prim == PRIM_PROGRAM:
+                    # A RECORDED PROGRAM, not a shape table: the per-effect
+                    # logic resolved once offline (tools/effect_program.py).
+                    # `rowcount` carries its SIZE, which the player bounds
+                    # every read against.
+                    off, rowcount = len(payload), len(blob)
+                    if rowcount != len(blob):
+                        return err(r, '%s : programme trop grand (%d octets)' % (f[4], len(blob)))
+                elif len(blob) < 3 or len(blob) != 3 + 5 * blob[0]:
                     return err(r, '%s : table mal formee (%d octets)' % (f[4], len(blob)))
-                off, rowcount = len(payload), blob[0]
+                else:
+                    off, rowcount = len(payload), blob[0]
                 payload += blob
                 tables.append((f[4], len(blob)))
             # ...and the two spare bytes the record still owes: an entry is

@@ -567,6 +567,16 @@ data/ffsh_holy.bin: ../tools/effect_shape.py ../tools/effect_anim.py
 data/ffsh_meteor.bin: ../tools/effect_shape.py ../tools/effect_anim.py
 	$(PY) ../tools/effect_shape.py 47 --name meteor --centre 42,96,0 --keep '0,2' --bin data/ffsh_meteor.bin
 
+# A RECORDED PROGRAM, which is what an effect becomes once its drawing has been
+# captured. The per-effect logic -- phases, ramps, hashes, constants -- is
+# resolved once here, offline, and the engine replays a list of calls. The
+# recording is taken from the primitive ITSELF (`-DFFT_FX_RECORD`), so the
+# replay is bit-identical by construction: Meteor 296A, Holy 1261.
+FX_REC := $(CURDIR)/x/fx-record
+data/ffpg_%.bin: ../tools/effect_program.py
+	@mkdir -p $(FX_REC)
+	$(PY) ../tools/effect_program.py $(FX_REC)/$*.txt $@
+
 data/ffex.bin: ../tools/effect_index.py data/ffe017.bin data/ffe031.bin data/ffe032.bin data/ffe163.bin data/ffe164.bin data/ffe165.bin data/ffe166.bin data/ffe172.bin data/ffe173.bin data/ffsh_holy.bin data/ffsh_meteor.bin
 	$(PY) ../tools/effect_index.py data/ffex.bin 0x011:ffe017:40 0x01f:ffe031:44 0x020:ffe032:34 \
 		0x09b:ffe163:82 0x09c:ffe164:82 \

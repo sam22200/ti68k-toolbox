@@ -61,6 +61,25 @@ static const u8 *fx_index(u16 *count)
     return p + FXI_HEAD;
 }
 
+// A RESERVED PRIMITIVE ID means the payload is a recorded PROGRAM rather than
+// a shape table: the per-effect logic resolved offline, call by call, so the
+// engine keeps only the drawing routines. They are shared and do not grow with
+// the number of effects, which is the whole point -- the resident is the one
+// hard AMS limit and thirty generator families are waiting.
+#define FXI_PRIM_PROGRAM 127
+
+static const u8 *fx_index_payload(const u8 *e, u16 *size)
+{
+    u16 n = 0, off;
+    const u8 *p = fx_index(&n);
+    *size = 0;
+    if (!e || !p) return RT_NULL;
+    *size = (u16)((u16)e[FXI_TABLE_N] << 8 | e[FXI_TABLE_N + 1]);
+    if (!*size) return RT_NULL;
+    off = (u16)((u16)e[FXI_TABLE_OFF] << 8 | e[FXI_TABLE_OFF + 1]);
+    return p + (u16)(FXI_ENTRY * n) + off;
+}
+
 // An entry's shape table, in place, with its row count. Null when the entry
 // names no table -- a primitive that draws from nothing but its own maths, or
 // an ordinary bank.

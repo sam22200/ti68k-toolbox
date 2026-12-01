@@ -21,6 +21,44 @@
 // 68000 compute the same picture. That matters more than it looks: Work cannot grow without
 // invalidating every built module image (MOD_SIG, see COMBAT_FX.md).
 
+// RECORDING WHAT THE PRIMITIVE DRAWS, so that it can be replayed as data.
+//
+// The per-effect logic -- the phases, the ramps, the hashes, the constants --
+// is 7,997 bytes of the battle resident for two effects, and the resident is
+// the one hard AMS limit. Thirty generator families are waiting behind these
+// two, so that number is the wall.
+//
+// It does not have to be code. Everything the logic decides is a FUNCTION OF
+// THE TICK, so it can be decided once, offline, and stored: per tick, the list
+// of drawing calls with their arguments resolved. The engine then keeps the
+// drawing routines -- which are shared and do not grow -- and replays a list.
+//
+// And the list is not rewritten by hand in Python, which would be a second
+// implementation and a second set of bugs. It is RECORDED FROM THIS ONE: with
+// `FFT_FX_RECORD` the primitives draw exactly as they always did and log every
+// call, and what comes out replays bit for bit by construction. The checksums
+// are the proof: Meteor 296A, Holy 1261.
+#ifdef FFT_FX_RECORD
+#include <stdio.h>
+unsigned fx_rec_tick;
+static void fx_rec(const char *op,int a,int b,int c,int d,int e,int f,int g);
+static FILE *fx_rec_out;
+static void fx_rec(const char *op, int a, int b, int c, int d, int e, int f, int g)
+{
+    if (!fx_rec_out) {
+        const char *p = getenv("FFT_FX_RECORD");
+        fx_rec_out = fopen(p ? p : "fx_record.txt", "w");
+        if (!fx_rec_out) return;
+    }
+    fprintf(fx_rec_out, "%u %s %d %d %d %d %d %d %d\n", fx_rec_tick, op, a, b, c, d, e, f, g);
+    fflush(fx_rec_out);
+}
+#define FXR(op, a, b, c, d, e, f, g) \
+    fx_rec(op, (int)(a), (int)(b), (int)(c), (int)(d), (int)(e), (int)(f), (int)(g))
+#else
+#define FXR(op, a, b, c, d, e, f, g) ((void)0)
+#endif
+
 #define FX_FLASH 4                      // frames of impact flash from ACT_HIT
 
 // THE THREE MASKS, LOOKED UP AND NOT SHIFTED. A variable shift on the 68000 is
@@ -34,6 +72,7 @@ static const u8 fx_pix[8]   = { 0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01 }
 // One pixel, white or black, clipped. The plane idiom is draw_glints()'s.
 static void fx_dot(s16 x, s16 y, u8 white)
 {
+    FXR("dot", x, y, white, 0, 0, 0, 0);
     u16 o;
     u8 b;
     if ((u16)y >= RT_H || (u16)x >= RT_W) return;
@@ -546,6 +585,7 @@ static void fx_wide_row(u8 *lp, u8 *dp, s16 x0, s16 x1, u8 level)
 #define FX_DISC_MAX 127                 /* so r*r*2 stays inside a signed 16-bit word */
 static void fx_disc(s16 cx, s16 cy, s16 r, u8 level, u8 edge)
 {
+    FXR("disc", cx, cy, r, level, edge, 0, 0);
     u8 *lt, *dt, *lb, *db;
     s16 r2, x2, dy2, x, dy, yt, yb;
     if (r <= 0) return;
@@ -627,6 +667,7 @@ static void fx_grey_run(u8 *lp, u8 *dp, s16 x0, s16 x1)
 
 static void fx_blob(s16 cx, s16 cy, s16 rx, s16 ry, u8 lumpy)
 {
+    FXR("blob", cx, cy, rx, ry, lumpy, 0, 0);
     static const u8 wob[8] = { 128, 141, 118, 134, 112, 137, 123, 130 };
     u8 *lt, *dt, *lb, *db;
     s16 r2, x2, dy2, x, dy, yt, yb, kx;
@@ -763,6 +804,8 @@ typedef struct { u8 dy; u8 cx; s8 cy; u8 rx; u8 ry; } FxKey;
 // left to add is a line in the index and a table -- and both of those are now
 // zero bytes of the resident.
 static const u8 *fxb_table;             // the entry's rows, in the archive
+static const u8 *fxb_prog;              // ...or its recorded program
+static u16 fxb_prog_size;
 static u16 fxb_rows;                    // how many
 static u8 fxb_peak, fxb_tail;           // its two markers
 
@@ -823,6 +866,7 @@ static u8 fx_key_dy(u16 i)
 static u8 fx_flash(const FxKey *k)
 {
     if (k->rx < FX_FLASH_RX || k->ry < FX_FLASH_RY) return 0;
+    FXR("fill", 0, 0, 0, 0, 0, 0, 0);
     memset(rt_light, 0x00, RT_DRAW_BYTES);
     memset(rt_dark, 0x00, RT_DRAW_BYTES);
     return 1;
@@ -835,6 +879,39 @@ static u8 fx_key_at(u8 t, u8 n, u8 len)
     if (!n || !len) return 0;
     q = (u16)((u16)(t - 1) * len) / n;
     return (u8)(q >= len ? len - 1 : q);
+}
+
+// Holy's pillar, as a routine so a recorded program can ask for it too. The
+// byte masks are derived ONCE and the loop is four byte writes a plane:
+// calling a row helper per row, each re-deriving the same masks, measured
+// 123,000 cycles for a shaft twenty-five pixels wide.
+static void fx_column_run(s16 x0, s16 x1, s16 y1, u8 pat)
+{
+    u8 *lp, *dp;
+    s16 y, b, b0, b1;
+    u8 e0, e1, el, er;
+    if (x0 < 0) x0 = 0;
+    if (x1 > RT_W - 1) x1 = RT_W - 1;
+    if (x1 < x0) return;
+    if (y1 >= RT_H) y1 = RT_H - 1;
+    if (y1 < 0) return;
+    FXR("column", x0, x1, y1, pat, 0, 0, 0);
+    b0 = (s16)(x0 >> 3); b1 = (s16)(x1 >> 3);
+    e0 = fx_lmask[x0 & 7]; e1 = fx_rmask[x1 & 7];
+    el = fx_pix[x0 & 7]; er = fx_pix[x1 & 7];
+    if (b0 == b1) { e0 &= e1; e1 = 0; }
+    lp = (u8 *)rt_light; dp = (u8 *)rt_dark;
+    for (y = 0; y <= y1; y++, lp += RT_PBYTES, dp += RT_PBYTES) {
+        u8 v = (u8)((pat & e0) | el);
+        lp[b0] = (u8)((lp[b0] & ~e0) | v);
+        dp[b0] = (u8)((dp[b0] & ~e0) | v);
+        for (b = (s16)(b0 + 1); b < b1; b++) { lp[b] = pat; dp[b] = pat; }
+        if (e1) {
+            u8 w = (u8)((pat & e1) | er);
+            lp[b1] = (u8)((lp[b1] & ~e1) | w);
+            dp[b1] = (u8)((dp[b1] & ~e1) | w);
+        }
+    }
 }
 
 static void fx_holy(s16 cx, s16 cy, u8 t, u8 n, u8 head)
@@ -865,24 +942,7 @@ static void fx_holy(s16 cx, s16 cy, u8 t, u8 n, u8 head)
         s16 x0 = (s16)(cx - HY_W - 1), x1 = (s16)(cx + HY_W + 1);
         if (x0 < 0) x0 = 0;
         if (x1 > RT_W - 1) x1 = RT_W - 1;
-        if (x1 >= x0) {
-            s16 b0 = (s16)(x0 >> 3), b1 = (s16)(x1 >> 3), b;
-            u8 e0 = fx_lmask[x0 & 7], e1 = fx_rmask[x1 & 7];
-            u8 el = fx_pix[x0 & 7], er = fx_pix[x1 & 7];
-            if (b0 == b1) { e0 &= e1; e1 = 0; }
-            lp = (u8 *)rt_light; dp = (u8 *)rt_dark;
-            for (y = 0; y <= y1; y++, lp += RT_PBYTES, dp += RT_PBYTES) {
-                u8 v = (u8)((pat & e0) | el);
-                lp[b0] = (u8)((lp[b0] & ~e0) | v);
-                dp[b0] = (u8)((dp[b0] & ~e0) | v);
-                for (b = (s16)(b0 + 1); b < b1; b++) { lp[b] = pat; dp[b] = pat; }
-                if (e1) {
-                    u8 w = (u8)((pat & e1) | er);
-                    lp[b1] = (u8)((lp[b1] & ~e1) | w);
-                    dp[b1] = (u8)((dp[b1] & ~e1) | w);
-                }
-            }
-        }
+        if (x1 >= x0) fx_column_run(x0, x1, y1, pat);
     }
     // The sparks around it. The original's box is 125 wide against a column a
     // fifth of that: most of that width is this scatter, and without it the
@@ -964,6 +1024,7 @@ static void fx_rock(s16 cx, s16 cy, u16 f, s16 *x, s16 *y)
 // the downward half so it is not painted twice.
 static void fx_half(s16 cx, s16 cy, s16 rx, s16 ry, u8 level, u8 lumpy, s8 dir)
 {
+    FXR("half", cx, cy, rx, ry, level, lumpy, dir);
     // DENTED, and more than the bell is. `fx_blob`'s wobble is +-11 % because
     // Holy's dome is a dome; a meteor is a rock on fire and reads as one only
     // when its edge is broken. +-27 %, and a new value EVERY ROW: held for two
@@ -1010,6 +1071,7 @@ static void fx_ellipse(s16 cx, s16 cy, s16 rx, s16 ry, u8 level, u8 lumpy)
 // wide.
 static void fx_cone(s16 cx, s16 cy, s16 rx, s16 len, u8 level, u8 lumpy)
 {
+    FXR("cone", cx, cy, rx, len, level, lumpy, 0);
     static const u8 wob[16] = { 128, 162, 104, 148,  94, 156, 112, 140,
                                 134,  98, 158, 118, 150, 102, 144, 126 };
     u8 *lp, *dp;
@@ -1093,6 +1155,7 @@ static void fx_fire(s16 cx, s16 cy, s16 rx, s16 ry, u8 lumpy, u8 force)
     u8 fill = (u8)(force || (rx * 2 >= RT_W - 48 && ry * 2 >= RT_H - 30));
     if (rx <= 0 || ry <= 0) return;
     if (fill) {
+        FXR("fill", FX_FIRE_FILL_L, FX_FIRE_FILL_D, 0, 0, 0, 0, 0);
         memset(rt_light, FX_FIRE_FILL_L, RT_DRAW_BYTES);
         memset(rt_dark, FX_FIRE_FILL_D, RT_DRAW_BYTES);
         if (rx > FX_FIRE_CORE) rx = FX_FIRE_CORE;
@@ -1155,6 +1218,7 @@ static void fx_meteor(s16 cx, s16 cy, u8 t, u8 n, u8 head)
     // which is both what the original shows for three seconds and the cheapest
     // frame in the whole effect.
     if (at >= FX_METEOR_WHITE) {
+        FXR("fill", 0, 0, 0, 0, 0, 0, 0);
         memset(rt_light, 0x00, RT_DRAW_BYTES);
         memset(rt_dark, 0x00, RT_DRAW_BYTES);
         return;
@@ -1259,6 +1323,73 @@ static void fx_meteor(s16 cx, s16 cy, u8 t, u8 n, u8 head)
 }
 
 enum { FXN_NONE, FXN_RINGSTACK, FXN_HOLY, FXN_METEOR };
+// ...and the one that is not a renderer at all: the entry's payload is a
+// recorded PROGRAM, replayed by `fx_program`. An effect added this way is a
+// line in the index and some archive, and nothing in the battle resident.
+#define FXN_PROGRAM FXI_PRIM_PROGRAM
+
+// REPLAYING A RECORDED EFFECT. The engine keeps the drawing routines -- which
+// are shared and do not grow with the number of effects -- and walks a list of
+// calls with their arguments already resolved (`tools/effect_program.py`).
+//
+// EVERY FIELD IS READ BYTE BY BYTE. The stream is variable length, so a `s16`
+// lands on an odd address about half the time, and a word read at an odd
+// address on a 68000 is an ADDRESS ERROR, not a slow read. There is no
+// alignment to lean on here and none is wanted: padding the stream to keep it
+// would cost more than the two shifts.
+static s16 fx_pg_s16(const u8 *p) { return (s16)((u16)((u16)p[0] << 8) | p[1]); }
+
+static void fx_program(const u8 *prog, u16 size, u16 t, s16 ax, s16 ay)
+{
+    u16 ticks, off;
+    const u8 *p;
+    u8 n;
+    if (!prog || size < 2 || !t) return;
+    ticks = (u16)((u16)prog[0] << 8 | prog[1]);
+    // THE OFFSET TABLE IS INDEXED BY THE TICK ITSELF, not by t-1: the packer
+    // writes one slot per tick from zero, and tick zero is the one the wash
+    // never draws on. Reading t-1 played every tick's list one tick early.
+    if (t >= ticks) return;
+    off = (u16)((u16)prog[2 + 2 * t] << 8 | prog[3 + 2 * t]);
+    if (off == 0xFFFFu) return;
+    p = prog + 2 + 3 * (u16)ticks + off;   /* offsets, then one camera byte a tick */
+    if (p < prog || (u16)(p - prog) >= size) return;
+    n = *p++;
+    while (n--) {
+        u8 code = *p++;
+        switch (code) {
+        case 0:                                 /* fill: the two memsets */
+            memset(rt_light, p[0], RT_DRAW_BYTES);
+            memset(rt_dark, p[1], RT_DRAW_BYTES);
+            p += 2; break;
+        case 1:                                 /* disc */
+            fx_disc((s16)(ax + fx_pg_s16(p)), (s16)(ay + fx_pg_s16(p + 2)),
+                    (s16)p[4], p[5], p[6]);
+            p += 7; break;
+        case 2:                                 /* dot */
+            fx_dot((s16)(ax + fx_pg_s16(p)), (s16)(ay + fx_pg_s16(p + 2)), p[4]);
+            p += 5; break;
+        case 3:                                 /* half */
+            fx_half((s16)(ax + fx_pg_s16(p)), (s16)(ay + fx_pg_s16(p + 2)),
+                    (s16)p[4], (s16)p[5], p[6], p[7], (s8)p[8]);
+            p += 9; break;
+        case 4:                                 /* cone */
+            fx_cone((s16)(ax + fx_pg_s16(p)), (s16)(ay + fx_pg_s16(p + 2)),
+                    (s16)p[4], (s16)p[5], p[6], p[7]);
+            p += 8; break;
+        case 5:                                 /* blob */
+            fx_blob((s16)(ax + fx_pg_s16(p)), (s16)(ay + fx_pg_s16(p + 2)),
+                    (s16)p[4], (s16)p[5], p[6]);
+            p += 7; break;
+        case 6:                                 /* column */
+            fx_column_run((s16)(ax + fx_pg_s16(p)), (s16)(ax + fx_pg_s16(p + 2)),
+                          (s16)(ay + fx_pg_s16(p + 4)), p[6]);
+            p += 7; break;
+        default:
+            return;                             /* an op this build does not know */
+        }
+    }
+}
 
 // One native renderer, named by the index entry. Adding the next family is a
 // case here and a line in `ffex`; neither is a change to the engine's shape.
@@ -1788,6 +1919,7 @@ static void fx_baked_for(u16 abil)
     fx_baked_open("");
     fxb_prim = 0; fxb_head = 0; fxb_entry = 0; fxb_global = 0;
     fxb_table = RT_NULL; fxb_rows = 0; fxb_peak = 0; fxb_tail = 0;
+    fxb_prog = RT_NULL; fxb_prog_size = 0;
     // CATALOG can switch the whole layer off, and then nothing below runs: no
     // bank is opened, `fxb_entry` stays clear, `fx_washes()` sees only
     // `FX_STAGES` and every ability plays the action a build with no `ffex`
@@ -1809,7 +1941,11 @@ static void fx_baked_for(u16 abil)
         fxb_prim = (u8)(e[FXI_PRIM] & FXI_PRIM_MASK);
         fxb_ticks = (u16)((u16)e[4] << 8 | e[5]);
         if (!fxb_ticks) fxb_ticks = 40;
-        // ...and its shape table, in place in the same archived file.
+        if (fxb_prim == FXN_PROGRAM) {          // the payload is a program
+            fxb_prog = fx_index_payload(e, &fxb_prog_size);
+            return;
+        }
+        // ...or its shape table, in place in the same archived file.
         fxb_table = fx_index_table(e, &fxb_rows);
         fxb_peak = fx_index_table_at(e, 1);
         fxb_tail = fx_index_table_at(e, 2);
@@ -1861,6 +1997,17 @@ static s16 fx_cam_rise(void)
     // and a camera that jumps three rows and then waits reads as a stutter
     // where the whole point is a long, even fall. The shape may step; the
     // framing may not.
+    // A PROGRAM CARRIES ITS OWN FRAMING. The pan is not a drawing call -- it is
+    // a value the frame is composed against -- so it travels beside the ops,
+    // one byte a tick. Without it a program-backed effect simply did not
+    // panoramique at all, and the checksum said so before anything else did.
+    if (fxb_prim == FXN_PROGRAM) {
+        u16 ticks;
+        if (!fxb_prog || fxb_prog_size < 2) return 0;
+        ticks = (u16)((u16)fxb_prog[0] << 8 | fxb_prog[1]);
+        if (!fx_wash_t || fx_wash_t >= ticks) return 0;
+        return (s16)fxb_prog[2 + 2 * ticks + fx_wash_t];
+    }
     if (fxb_prim == FXN_METEOR) {
         u16 q = (u16)((u16)(fx_wash_t ? fx_wash_t - 1 : 0) * fxb_rows);
         u16 a = (u16)(q / fxb_ticks), f = (u16)(q - a * fxb_ticks);
@@ -1869,7 +2016,14 @@ static s16 fx_cam_rise(void)
         if (a >= fxb_rows) a = (u16)(fxb_rows - 1);
         d0 = (s16)fx_key_dy(a);
         d1 = (s16)fx_key_dy((u16)(a + 1 < fxb_rows ? a + 1 : a));
-        return (s16)(d0 + (s16)(((s16)(d1 - d0) * (s16)f) / (s16)fxb_ticks));
+        {
+            s16 pan = (s16)(d0 + (s16)(((s16)(d1 - d0) * (s16)f) / (s16)fxb_ticks));
+#ifdef FFT_FX_RECORD
+            fx_rec_tick = fx_wash_t;        /* the camera is asked before the drawing */
+            FXR("cam", pan, 0, 0, 0, 0, 0, 0);
+#endif
+            return pan;
+        }
     }
     // HOLY DOES NOT PAN. Its track reads 24 throughout with a few 20/21/22/23
     // in it -- decoder noise, four rows of it -- and feeding that to the camera
@@ -2092,8 +2246,25 @@ static void fx_play(const Feet *f, const u8 *vis)
         // there until the action's clock leaves its window, so drawing on `>= ticks`
         // left the last frame of the beam standing on screen for the rest of the
         // blow -- two black lines down a picture that had already lit up again.
-        if (fx_wash_t && fx_wash_t < fxb_ticks)
-            fx_native(fxb_prim, bx, by, (u8)fx_wash_t, (u8)fxb_ticks, fxb_head);
+        if (fx_wash_t && fx_wash_t < fxb_ticks) {
+#ifdef FFT_FX_RECORD
+            // The anchor travels with the recording: a victim-relative effect
+            // has to be replayed against the same point it was drawn from.
+            fx_rec_tick = fx_wash_t;
+            FXR("tick", bx, by, fxb_ticks, fxb_head, fxb_global, 0, 0);
+#endif
+            if (fxb_prim == FXN_PROGRAM)
+                // A GLOBAL effect is anchored to the SCREEN, and the packer
+                // stored its coordinates as drawn; anything else is anchored
+                // to its victim and stored relative to it. Adding the anchor
+                // to an absolute coordinate moved the whole effect by the
+                // victim's position -- the tape of the replay said so on its
+                // first line, 135 against 215.
+                fx_program(fxb_prog, fxb_prog_size, fx_wash_t,
+                           (s16)(fxb_global ? 0 : bx), (s16)(fxb_global ? 0 : by));
+            else
+                fx_native(fxb_prim, bx, by, (u8)fx_wash_t, (u8)fxb_ticks, fxb_head);
+        }
         return;
     }
     // An ability the index names draws ITS effect and nothing else, for the
