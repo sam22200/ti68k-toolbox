@@ -1282,7 +1282,7 @@ deployment, management headers, battle HUD and battle Status now use configurabl
 layouts of one renderer, retaining the existing caches and pictures. The new
 Status callback changes the module-context ABI: rebuild core and `ffbm` together.
 The latest placement review adds the flat5x5 grid, bottom-left orientation arrow
-and complete slab rims; its marked comparison is under `x/qa/flow/review-4/new`.
+and complete slab rims; its marked comparison was under `x/qa/flow/review-4/new` (planches supprimées le 2026-12-01).
 
 Current flow candidates: [FLOW.md](FLOW.md). The actual runtime now includes
 dark Academy narration/chapter/location titles, playable Gariland deployment,
