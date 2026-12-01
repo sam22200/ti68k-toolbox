@@ -10,10 +10,23 @@ when captures or decision markers change.
   ti-view --decision IMAGE...       pin these images with a Decision badge
   ti-view --clear-decision IMAGE... remove their decision markers after a verdict
 
-Each pinned card carries a **Vu** button, which is the same thing from the
-browser: a verdict is given by looking, and walking back to a terminal to type
-the path of what you just looked at is the kind of friction that leaves markers
-pinned for weeks.
+**A tile has two states and a verdict has two steps.** A tile is either NORMAL
+or a DECISION, and a decision tile is either waiting or acknowledged:
+
+    normal  <--- "Valider les Vu" ---  decision, Vu
+       |                                   ^
+       |                                   | clic sur la tuile
+       +------ ti-view --decision ---> decision, en attente
+
+Clicking the picture toggles Vu; nothing leaves the gallery on a click, so a
+mind can be changed. The **Valider les Vu** button in the bar is what commits
+them: every acknowledged tile drops its marker and becomes a normal capture
+again, which is the same thing `--clear-decision` does from a terminal.
+
+Two steps and not one on purpose. A verdict is given by looking, and walking
+back to a terminal to type the path of what you just looked at is the kind of
+friction that leaves markers pinned for weeks -- but a single stray tap that
+unpins an image for good is worse, and on a tablet it happens.
 
 One --decision call is one BATCH, and the newest batch wears a red "À décider"
 badge: those are the decisions just pushed, the ones still waiting on a verdict.
@@ -47,21 +60,33 @@ SKIP = {'.git', 'tools', 'sources', 'node_modules', '__pycache__'}
 LIMIT = 80
 DECISION_SUFFIX = '.ti-view-decision'
 MAX_AGE = 6 * 3600                     # the default window: what was captured today, not ever
-LISTING_VERSION = 3                    # batches and the age filter; reload open gallery pages
+LISTING_VERSION = 4                    # the two-step verdict; reload open gallery pages
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 
-def batch_of(marker):
-    """The --decision invocation that pinned this image, as its timestamp.
+def marker_state(marker):
+    """(batch, acknowledged) for a decision marker.
 
-    Written inside the marker so one call is one batch exactly. Markers from
-    before this existed are empty and read as 0, which simply means "not the
-    newest batch" -- they keep the plain badge, which is what they are.
+    The first line is the `--decision` invocation's own timestamp, so one call
+    is one batch exactly; a second line `ack` is the Vu the browser set.
+    Markers from before this existed are empty and read as (0, False), which
+    means "not the newest batch, not acknowledged" -- which is what they are.
     """
     try:
         with open(marker) as f:
-            return float(f.read().strip() or 0)
-    except (OSError, ValueError):
-        return 0.0
+            lines = f.read().split('\n')
+    except OSError:
+        return 0.0, False
+    try:
+        batch = float(lines[0].strip() or 0)
+    except ValueError:
+        batch = 0.0
+    return batch, len(lines) > 1 and lines[1].strip() == 'ack'
+
+
+def set_ack(marker, acked):
+    batch, _ = marker_state(marker)
+    with open(marker, 'w') as f:
+        f.write('%.6f\n%s' % (batch, 'ack' if acked else ''))
 
 
 def scan(roots, exts=EXTS, max_age=MAX_AGE, latest_only=False):
@@ -81,7 +106,8 @@ def scan(roots, exts=EXTS, max_age=MAX_AGE, latest_only=False):
                         if decision is None and (not f.lower().endswith(exts)
                                                  or (max_age and now - m > max_age)):
                             continue
-                        found.append((m, p, decision, batch_of(marker) if decision is not None else 0.0))
+                        batch, acked = marker_state(marker) if decision is not None else (0.0, False)
+                        found.append((m, p, decision, batch, acked))
                     except OSError:
                         pass
     found.sort(key=lambda row: (row[2] is not None, row[2] if row[2] is not None else row[0], row[1]), reverse=True)
@@ -117,7 +143,7 @@ def mark_decisions(paths, pending):
         marker = p + DECISION_SUFFIX
         if pending:
             with open(marker, 'w') as f:      # one call, one batch, one timestamp
-                f.write('%.6f' % batch)
+                f.write('%.6f\n' % batch)     # ...and no ack: it is waiting again
             os.utime(marker, None)
         elif os.path.exists(marker):
             os.unlink(marker)
@@ -131,9 +157,12 @@ body{{margin:0;padding:12px;background:#222;color:#ddd;font:14px -apple-system,s
 .latest{{border-color:#ff4d4d}}
 .badge{{background:#ffc857;color:#222;border-radius:3px;padding:2px 6px;font-weight:bold}}
 .badge.now{{background:#ff4d4d;color:#fff}}
-.seen{{background:#2d7;color:#063;border:0;border-radius:3px;padding:3px 10px;
-  font:bold 12px -apple-system,sans-serif;cursor:pointer}}
+.badge.ack{{background:#2d7;color:#063}}
+.decision.ack{{border-color:#2d7}}
+.commit{{background:#2d7;color:#063;border:0;border-radius:3px;padding:5px 12px;
+  font:bold 13px -apple-system,sans-serif;cursor:pointer;margin-left:6px}}
 img{{max-width:100%;image-rendering:pixelated;background:#555;min-width:min(480px,100%)}}
+.decision img{{cursor:pointer}}
 </style></head><body>{body}<script>
 const v={stamp!r};setInterval(()=>fetch('/stamp'+location.search).then(r=>r.text()).then(s=>{{if(s!==v)location.reload()}}),2000);
 </script></body></html>"""
@@ -165,17 +194,32 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == '/stamp':
             s = scan(self.roots, exts, max_age, latest)
             return self.send(200, 'text/plain', stamp(s).encode())
-        if url.path == '/seen':
-            # The Vu button: the same thing `--clear-decision` does, from the
-            # browser. Only ever REMOVES a marker, and only for a path already
-            # under a served root, so there is nothing here to abuse.
+        if url.path == '/ack':
+            # Clicking the picture: Vu, or not Vu again. It only ever rewrites
+            # a marker that is already there, for a path already under a served
+            # root, so there is nothing here to abuse -- and nothing is lost by
+            # a stray tap, which is why this step exists separately from the
+            # one below.
             target = os.path.realpath(q.get('p', [''])[0])
             if target.lower().endswith(EXTS) and any(target.startswith(r + os.sep) for r in self.roots):
                 marker = target + DECISION_SUFFIX
                 if os.path.exists(marker):
-                    os.unlink(marker)
+                    _, acked = marker_state(marker)
+                    set_ack(marker, not acked)
                 return self.send(200, 'text/plain', b'ok')
             return self.send(404, 'text/plain', b'not found')
+        if url.path == '/commit':
+            # The verdict: every acknowledged tile drops its marker and becomes
+            # an ordinary capture. The same thing `--clear-decision` does.
+            n = 0
+            for _m, p, decision, _b, acked in scan(self.roots, EXTS, 0, False):
+                if decision is not None and acked:
+                    try:
+                        os.unlink(p + DECISION_SUFFIX)
+                        n += 1
+                    except OSError:
+                        pass
+            return self.send(200, 'text/plain', str(n).encode())
         if url.path == '/img':
             p = os.path.realpath(urllib.parse.parse_qs(url.query).get('p', [''])[0])
             if p.lower().endswith(EXTS) and any(p.startswith(r + os.sep) for r in self.roots) \
@@ -188,27 +232,33 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(404, 'text/plain', b'not found')
         s = scan(self.roots, exts, max_age, latest)
         now = newest_batch(s)
-        def card(m, p, decision, batch):
-            fresh = decision is not None and now is not None and batch == now
-            cls = ' decision' + (' latest' if fresh else '') if decision is not None else ''
-            badge = ('<span class="badge now">À décider</span> ' if fresh
+        def card(m, p, decision, batch, acked):
+            fresh = decision is not None and now is not None and batch == now and not acked
+            cls = (' decision' + (' latest' if fresh else '') + (' ack' if acked else '')
+                   if decision is not None else '')
+            badge = ('<span class="badge ack">Vu</span> ' if acked
+                     else '<span class="badge now">À décider</span> ' if fresh
                      else '<span class=badge>Décision</span> ' if decision is not None else '')
-            seen = (f'<button class=seen onclick="fetch(\'/seen?p='
-                    f'{urllib.parse.quote(p)}\').then(()=>location.reload())">Vu</button> '
-                    if decision is not None else '')
-            return (f'<div class="c{cls}"><p>{seen}{badge}{html.escape(self.rel(p))} '
+            click = (f' onclick="fetch(\'/ack?p={urllib.parse.quote(p)}\')'
+                     f'.then(()=>location.reload())"' if decision is not None else '')
+            return (f'<div class="c{cls}"><p>{badge}{html.escape(self.rel(p))} '
                     f'{"<span class=g>GIF</span> " if p.lower().endswith(".gif") else ""}'
                     f'<span class="t">Fichier modifié le '
                     f'{time.strftime("%d/%m/%Y %H:%M:%S", time.localtime(m))}</span></p>'
-                    f'<img src="/img?p={urllib.parse.quote(p)}&m={m}"></div>')
+                    f'<img{click} src="/img?p={urllib.parse.quote(p)}&m={m}"></div>')
         body = ''.join(card(*row) for row in s) or '<p>No PNG/GIF yet.</p>'
         age_link = ('<a href="/?age=all">Tout l\'historique</a>' if max_age
                     else '<a href="/">Six dernières heures</a>')
+        n_ack = sum(1 for row in scan(self.roots, EXTS, 0, False)
+                    if row[2] is not None and row[4])
+        commit = (f'<button class=commit onclick="fetch(\'/commit\')'
+                  f'.then(()=>location.reload())">Valider les Vu ({n_ack})</button>'
+                  if n_ack else '')
         body = (f'<nav><a href="/">All</a><a href="/?only=gif">GIF only</a>'
                 f'<a href="/?only=latest">À décider seulement</a>{age_link}'
                 f'<span class="t">'
                 f'{"derniere fournee" if latest else "6 h" if max_age else "sans limite d\'age"}'
-                f'</span></nav>') + body
+                f'</span>{commit}</nav>') + body
         self.send(200, 'text/html; charset=utf-8', PAGE.format(body=body, stamp=stamp(s)).encode())
 
     def log_message(self, *a):
