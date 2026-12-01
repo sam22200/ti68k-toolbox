@@ -23,6 +23,14 @@
 
 #define FX_FLASH 4                      // frames of impact flash from ACT_HIT
 
+// THE THREE MASKS, LOOKED UP AND NOT SHIFTED. A variable shift on the 68000 is
+// 6 cycles plus 2 a bit, so `0xFF >> (x & 7)` averages about 20, and a routine
+// that derives two of them per row pays 300 cycles a row for arithmetic. Eight
+// bytes of table each.
+static const u8 fx_lmask[8] = { 0xFF, 0x7F, 0x3F, 0x1F, 0x0F, 0x07, 0x03, 0x01 };
+static const u8 fx_rmask[8] = { 0x80, 0xC0, 0xE0, 0xF0, 0xF8, 0xFC, 0xFE, 0xFF };
+static const u8 fx_pix[8]   = { 0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01 };
+
 // One pixel, white or black, clipped. The plane idiom is draw_glints()'s.
 static void fx_dot(s16 x, s16 y, u8 white)
 {
@@ -314,7 +322,7 @@ static void fx_column(s16 cx, s16 cy, u8 t, u8 white)
 // Three levels and not two, since the sky is white (fx_focus.inc): a white beam on a
 // white sky is a pair of black lines with nothing between them, which is what the
 // first one drew. Light grey carries the body and white is kept for its core.
-enum { RS_WHITE, RS_LIGHT, RS_BLACK, RS_BEAM };
+enum { RS_WHITE, RS_LIGHT, RS_BLACK, RS_BEAM, RS_PILLAR };
 // `s0`/`s1` are the SPAN's end bytes and `m0`/`m1` the pattern inside them. The
 // first version folded the pattern in from the start, which is right for the
 // three levels that only paint where the pattern falls and wrong for RS_BEAM,
@@ -348,6 +356,13 @@ static void fx_rs_row(u8 *lp, u8 *dp, s16 x0, s16 x1, u8 level, u8 pat)
         lp[b0] |= m0; dp[b0] &= (u8)~m0;
         while (++b0 < b1) { lp[b0] |= pat; dp[b0] &= (u8)~pat; }
         if (m1) { lp[b1] |= m1; dp[b1] &= (u8)~m1; }
+    } else if (level == RS_PILLAR) {
+        // RS_PILLAR: the body WHITE and BLACK where the pattern falls -- a lit
+        // column seen as the original draws it, white with dark seams running
+        // down it. One pass: clear the span, then set the pattern inside it.
+        lp[b0] = (u8)((lp[b0] & ~s0) | m0); dp[b0] = (u8)((dp[b0] & ~s0) | m0);
+        while (++b0 < b1) { lp[b0] = pat; dp[b0] = pat; }
+        if (s1) { lp[b1] = (u8)((lp[b1] & ~s1) | m1); dp[b1] = (u8)((dp[b1] & ~s1) | m1); }
     } else {
         // RS_BEAM: the body light grey and WHITE where the pattern falls, in one
         // pass. Two passes -- a grey span then a white one -- measured 43,522
@@ -451,138 +466,82 @@ static void fx_ringstack(s16 cx, s16 cy, u8 t, u8 n, u8 head)
 //     Holy    boite 125x143   128 px au-dessus des pieds   16 images sur 77
 //     Meteor  boite  34x115   167 px                       echelle 0.080
 //
-// Holy is 128 px above the feet where the camera reaches 82, and sixteen images
-// of its seventy-seven survive the pool; Meteor's own file asks for the view to
-// be halved and pans 593 px into the sky to follow the rock down. Stored
-// pictures cannot hold either one. They are also the two that need it least:
-// what Holy IS, on the original, is a narrow beam and a screen that goes white,
-// and what Meteor IS is a rock and a blast that covers everything -- shapes a
-// routine draws for nothing, which is why FFT draws them with a routine too
-// (E015 is three mesh overlays, E047 one).
+// Holy is 128 px above the feet where the camera reaches 82, and sixteen
+// images of its seventy-seven survive the pool; Meteor's own file asks for the
+// view to be halved and pans 593 px into the sky to follow the rock down.
 //
-// Measured on the original playing a real battle at Gariland
-// (`effect_film_ps1.py 0x0a 15` and `0x0c 12`, films kept out of the tree):
+// WHAT THEY LOOK LIKE IS NOT A GUESS. It was composed, looked at and accepted
+// before either was coded (`x/fx-review/holy-procedural.gif` and
+// `meteor-procedural.gif`): the decoded effect in four greys over the real
+// board, with its one big blob replaced by a drawn shape. These two draw that
+// shape, and nothing else is invented.
 //
-//   Holy    the scene drops to 27.7 of 52.6, a thin column comes down out of
-//           the sky onto the target -- 6 px across on a 256-wide frame, so
-//           about 4 here -- sparks drift up around it over a field twenty
-//           times its width, and then the WHOLE PICTURE climbs to 252: white.
-//   Meteor  the scene drops to 4.8 of 52.9 and keeps going until the map is
-//           gone, a lit rock falls across the black, and the impact fills every
-//           pixel of the frame white before it burns down to scattered embers.
+//   Holy    a WIDE column -- about 23 px across, white with dark seams running
+//           down it -- that comes down out of the sky onto the target, and
+//           then a clean white dome that opens over the map.
+//   Meteor  a lit rock falls across the picture, and the impact opens the same
+//           dome with its edge DENTED: a cloud, not a lens.
+//
+// The first version drew neither: it washed the whole screen white through a
+// dither ladder. A flat wash has no edge and no centre, and it read as the
+// screen blanking.
+//
+// And the original, filmed in a real battle at Gariland (`effect_film_ps1.py
+// 0x0a 15` and `0x0c 12`): Holy drops the scene to 27.7 of 52.6 before its
+// column arrives, Meteor to 4.8 of 52.9 -- the map is simply gone -- and both
+// end with the frame far brighter than it started.
 
-// Every row of the screen at once, through a dither. Both effects end in "the
-// picture goes away", and the picture is 20 bytes a row on two planes.
-//
-// IN LONGS, and that is the whole difference between shipping this and not. The
-// first version was a byte loop -- 20 bytes by two planes by a hundred rows --
-// and it measured 126,000 cycles a frame on top of a 325,000-cycle picture,
-// which is 451,944 against the 360,000 limit. Five longs a row a plane is the
-// same four thousand bytes in a quarter of the accesses. The rows are 30 bytes
-// apart, so every other one starts two bytes off a long boundary: legal on the
-// 68000 (only an ODD address faults) and the two extra bus cycles are still far
-// cheaper than four byte accesses. The pattern is replicated into all four
-// bytes, which is why nothing here depends on the byte order.
-static void fx_screen_wash(u8 pat, u8 white, u8 every)
-{
-    // ONE bit's rotation between one drawn row and the next, so a dither is a
-    // checker and not a set of vertical bars. Four bits was the first try and
-    // it is a no-op on exactly the patterns a wash uses -- 0x11, 0x55 and 0x77
-    // are all unchanged by it -- which drew the picture out in stripes. The
-    // alternation counts DRAWN rows and not screen rows, or a wash that takes
-    // every second row would only ever use one of the two.
-    //
-    // The byte is spread over the long with shifts: `* 0x01010101UL` is a
-    // 32-bit multiply, which on this compiler is a call to `__mulsi3`.
-    u32 wa = pat, wb = (u8)((pat << 1) | (pat >> 7));
-    u8 odd = 0;
-    // `every` rows and not all of them, for the levels that do not have to be
-    // opaque: half the rows at twice the pattern is the same density on the
-    // LCD and half the work, which is what keeps the heaviest frame of Holy --
-    // beam plus wash -- inside the budget at all.
-    u16 step = (u16)(every * RT_PBYTES);
-    u8 *lp = (u8 *)rt_light, *dp = (u8 *)rt_dark;
-    s16 y, b;
-    wa |= wa << 8; wa |= wa << 16;
-    wb |= wb << 8; wb |= wb << 16;
-    for (y = 0; y < RT_H; y += every, lp += step, dp += step) {
-        u32 *l = (u32 *)(void *)lp, *d = (u32 *)(void *)dp;
-        u32 w = odd ? wa : wb;
-        odd ^= 1;
-        if (white) for (b = 0; b < RT_W / 32; b++) { l[b] &= ~w; d[b] &= ~w; }
-        else       for (b = 0; b < RT_W / 32; b++) { l[b] |= w;  d[b] |= w; }
-    }
-}
-
-// One solid row, in longs where it can be. `fx_span` walks the middle a byte at
-// a time because it also carries a pattern; a blast that covers the screen is a
-// hundred rows of twenty bytes and cannot afford that. The two end bytes are
-// masked as usual and only the whole longs between them go wide.
-static void fx_wide_row(u8 *lp, u8 *dp, s16 x0, s16 x1, u8 white)
+// One solid row at one of three levels, in longs where it can be, for the
+// shapes that are small enough to afford a call: `fx_span` walks the middle a
+// byte at a time because it also carries a pattern. The rows are 30 bytes
+// apart so every other one starts two bytes off a long boundary: legal on the
+// 68000, where only an ODD address faults.
+static void fx_wide_row(u8 *lp, u8 *dp, s16 x0, s16 x1, u8 level)
 {
     s16 b0, b1, b;
-    u8 m0, m1;
+    u8 m0, m1, lb, db;
+    u32 lv, dv;
     if (x0 < 0) x0 = 0;
     if (x1 > RT_W - 1) x1 = RT_W - 1;
     if (x1 < x0) return;
     b0 = (s16)(x0 >> 3); b1 = (s16)(x1 >> 3);
-    m0 = (u8)(0xFFu >> (x0 & 7));
-    m1 = (u8)(0xFFu << (7 - (x1 & 7)));
+    m0 = fx_lmask[x0 & 7]; m1 = fx_rmask[x1 & 7];
     if (b0 == b1) {
         u8 m = (u8)(m0 & m1);
-        if (white) { lp[b0] &= (u8)~m; dp[b0] &= (u8)~m; }
-        else       { lp[b0] |= m;      dp[b0] |= m; }
+        if (level == RS_WHITE)      { lp[b0] &= (u8)~m; dp[b0] &= (u8)~m; }
+        else if (level == RS_LIGHT) { lp[b0] |= m;      dp[b0] &= (u8)~m; }
+        else                        { lp[b0] |= m;      dp[b0] |= m; }
         return;
     }
-    if (white) { lp[b0] &= (u8)~m0; dp[b0] &= (u8)~m0; lp[b1] &= (u8)~m1; dp[b1] &= (u8)~m1; }
-    else       { lp[b0] |= m0;      dp[b0] |= m0;      lp[b1] |= m1;      dp[b1] |= m1; }
-    b = (s16)(b0 + 1);
-    while ((b & 3) && b < b1) {         /* up to a long boundary, a byte at a time */
-        if (white) { lp[b] = 0; dp[b] = 0; } else { lp[b] = 0xFF; dp[b] = 0xFF; }
-        b++;
+    if (level == RS_WHITE) {
+        lp[b0] &= (u8)~m0; dp[b0] &= (u8)~m0; lp[b1] &= (u8)~m1; dp[b1] &= (u8)~m1;
+    } else if (level == RS_LIGHT) {
+        lp[b0] |= m0; dp[b0] &= (u8)~m0; lp[b1] |= m1; dp[b1] &= (u8)~m1;
+    } else {
+        lp[b0] |= m0; dp[b0] |= m0; lp[b1] |= m1; dp[b1] |= m1;
     }
+    lv = level == RS_WHITE ? 0UL : 0xFFFFFFFFUL;
+    dv = level == RS_BLACK ? 0xFFFFFFFFUL : 0UL;
+    lb = (u8)lv; db = (u8)dv;
+    // Aligned to an EVEN byte and no further: walking up to a multiple of four
+    // cost three byte writes a plane for nothing, and a long inside a 30-byte
+    // row is never reliably long-aligned anyway.
+    b = (s16)(b0 + 1);
+    if (b < b1 && (b & 1)) { lp[b] = lb; dp[b] = db; b++; }
     while (b + 4 <= b1) {
-        u32 *l = (u32 *)(void *)(lp + b), *d = (u32 *)(void *)(dp + b);
-        if (white) { *l = 0; *d = 0; } else { *l = 0xFFFFFFFFUL; *d = 0xFFFFFFFFUL; }
+        *(u32 *)(void *)(lp + b) = lv; *(u32 *)(void *)(dp + b) = dv;
         b = (s16)(b + 4);
     }
-    while (b < b1) {
-        if (white) { lp[b] = 0; dp[b] = 0; } else { lp[b] = 0xFF; dp[b] = 0xFF; }
-        b++;
-    }
+    while (b < b1) { lp[b] = lb; dp[b] = db; b++; }
 }
 
-// The two pixels that bound a filled row: the shape's outline, written through
-// the row pointers the caller is already walking rather than through `fx_dot`,
-// which would pay a `y * RT_PBYTES` multiply for each of them.
-static void fx_edge_row(u8 *lp, u8 *dp, s16 xl, s16 xr, u8 white)
-{
-    if ((u16)xl < RT_W) {
-        u8 b = (u8)(0x80u >> (xl & 7));
-        if (white) { lp[xl >> 3] |= b; dp[xl >> 3] |= b; }
-        else       { lp[xl >> 3] &= (u8)~b; dp[xl >> 3] &= (u8)~b; }
-    }
-    if ((u16)xr < RT_W) {
-        u8 b = (u8)(0x80u >> (xr & 7));
-        if (white) { lp[xr >> 3] |= b; dp[xr >> 3] |= b; }
-        else       { lp[xr >> 3] &= (u8)~b; dp[xr >> 3] &= (u8)~b; }
-    }
-}
-
-// A filled circle, ROW BY ROW, with its own outline. The first version walked
-// the midpoint octants and drew four spans a step -- three hundred and twelve
-// `fx_span` calls for a blast of radius 110, and 739,536 cycles against the
-// 360,000 limit. A circle that covers the screen has a hundred rows whatever
-// its radius, so one row at a time is the bound that matters, and the only
-// thing a row needs is its half-width.
-//
-// No square root and no multiply: `x*x` and `dy*dy` are carried and stepped by
-// their own odd numbers, which is the midpoint walk written along the rows
-// instead of around the rim. The outline is the row's two end pixels, which is
-// what the project's visibility rule asks for and costs two writes instead of a
-// second circle.
+// A filled circle, ROW BY ROW: the midpoint walk written along the rows
+// instead of around the rim, so `x*x` and `dy*dy` are carried and stepped by
+// their own odd numbers and there is neither a square root nor a multiply.
+// Small shapes only -- the rock, its embers -- which is why it may call
+// `fx_wide_row` per row where the blast cannot.
 #define FX_DISC_MAX 127                 /* so r*r*2 stays inside a signed 16-bit word */
-static void fx_disc(s16 cx, s16 cy, s16 r, u8 white, u8 edge)
+static void fx_disc(s16 cx, s16 cy, s16 r, u8 level, u8 edge)
 {
     u8 *lt, *dt, *lb, *db;
     s16 r2, x2, dy2, x, dy, yt, yb;
@@ -590,15 +549,10 @@ static void fx_disc(s16 cx, s16 cy, s16 r, u8 white, u8 edge)
     if (r > FX_DISC_MAX) r = FX_DISC_MAX;
     if (cy - r >= RT_H || cy + r < 0 || cx - r >= RT_W || cx + r < 0) return;
     // ONE multiply, for the first row; the two walks then step by RT_PBYTES.
-    // The first version computed `y * RT_PBYTES` twice a row and called
-    // `fx_dot` twice more for the outline, and that overhead -- not the fill --
-    // was what made a blast covering the screen cost 177,000 cycles more than
-    // the same screen washed flat. The fill was never the problem.
-    // SIGNED, and a long: the rock enters thirty rows above the screen, so `cy`
-    // is negative here and `(u16)(cy * RT_PBYTES)` wrapped to an enormous
-    // offset. The walk then stepped down into the plane with a base pointing
-    // nowhere and wrote there -- SIGSEGV on the PC, and worse on the
-    // calculator. One 32-bit multiply, once, outside every loop.
+    // SIGNED, and a long: Meteor's rock enters thirty rows above the screen, so
+    // `cy` is negative here and `(u16)(cy * RT_PBYTES)` wrapped to an enormous
+    // offset -- the walk then stepped down into the plane from a base pointing
+    // nowhere. SIGSEGV on the PC, and worse on the calculator.
     yt = yb = cy;
     lt = lb = (u8 *)rt_light + (s32)cy * RT_PBYTES;
     dt = db = (u8 *)rt_dark + (s32)cy * RT_PBYTES;
@@ -606,12 +560,20 @@ static void fx_disc(s16 cx, s16 cy, s16 r, u8 white, u8 edge)
     for (dy = 0; dy <= r; dy++) {
         while (x > 0 && (s16)(x2 + dy2) > r2) { x2 = (s16)(x2 - (2 * x - 1)); x--; }
         if ((u16)yt < RT_H) {
-            fx_wide_row(lt, dt, (s16)(cx - x), (s16)(cx + x), white);
-            if (edge) fx_edge_row(lt, dt, (s16)(cx - x - 1), (s16)(cx + x + 1), white);
+            fx_wide_row(lt, dt, (s16)(cx - x), (s16)(cx + x), level);
+            if (edge) {
+                s16 a = (s16)(cx - x - 1), z = (s16)(cx + x + 1);
+                if ((u16)a < RT_W) { u8 e = fx_pix[a & 7]; lt[a >> 3] |= e; dt[a >> 3] |= e; }
+                if ((u16)z < RT_W) { u8 e = fx_pix[z & 7]; lt[z >> 3] |= e; dt[z >> 3] |= e; }
+            }
         }
         if (dy && (u16)yb < RT_H) {
-            fx_wide_row(lb, db, (s16)(cx - x), (s16)(cx + x), white);
-            if (edge) fx_edge_row(lb, db, (s16)(cx - x - 1), (s16)(cx + x + 1), white);
+            fx_wide_row(lb, db, (s16)(cx - x), (s16)(cx + x), level);
+            if (edge) {
+                s16 a = (s16)(cx - x - 1), z = (s16)(cx + x + 1);
+                if ((u16)a < RT_W) { u8 e = fx_pix[a & 7]; lb[a >> 3] |= e; db[a >> 3] |= e; }
+                if ((u16)z < RT_W) { u8 e = fx_pix[z & 7]; lb[z >> 3] |= e; db[z >> 3] |= e; }
+            }
         }
         dy2 = (s16)(dy2 + 2 * dy + 1);
         if (dy2 > r2) break;            /* past the rim: nothing left to fill */
@@ -621,76 +583,161 @@ static void fx_disc(s16 cx, s16 cy, s16 r, u8 white, u8 edge)
     }
 }
 
-// HOLY. The beam's TOP never moves -- it is off the screen the whole time, 128
-// px above feet the camera only reaches 82 above -- so what travels is its
-// FOOT, down onto the target, exactly as the ring stack's does.
-#define HY_FALL 18                      /* per cent of the window the foot takes to land */
-#define HY_WASH 62                      /* ...and past this the picture washes out */
+// THE BLAST, ROW BY ROW, AND EVERY ROW INLINE. This is the one place in the
+// layer where a function call a row cannot be afforded: the shape covers a
+// hundred rows, and the same four thousand bytes that a flat screen wash
+// writes for 14,000 cycles cost 100,000 through `fx_wide_row` -- 86,000 of
+// pure per-row overhead, arguments, re-derived masks and four calls. Written
+// out here, with the plane pointers walked and the masks looked up, it comes
+// back down to the traffic.
+//
+// The half-width is the circle walk of radius `ry` scaled by `rx / ry` in
+// 128ths: one `mulu` a row, no divide and no square root. Everything stays
+// inside sixteen bits -- 127 by 204 is 25,908 -- so none of it calls
+// `__mulsi3`. `lumpy` dents the half-width from a short table so the shape is
+// a cloud and not a lens, which is the one visible difference between Meteor's
+// blast and Holy's dome, and it is free.
+//
+// Three levels, as the accepted films have them: a WHITE body, a grey shoulder
+// at each end -- the end bytes of the run, which were going to be written
+// anyway -- and one black pixel just outside, which is the project's own
+// visibility rule.
+static void fx_blob(s16 cx, s16 cy, s16 rx, s16 ry, u8 lumpy)
+{
+    static const u8 wob[8] = { 128, 141, 118, 134, 112, 137, 123, 130 };
+    u8 *lt, *dt, *lb, *db;
+    s16 r2, x2, dy2, x, dy, yt, yb, kx;
+    if (rx <= 0 || ry <= 0) return;
+    if (ry > FX_DISC_MAX) ry = FX_DISC_MAX;
+    if (cy - ry >= RT_H || cy + ry < 0) return;
+    kx = (s16)(((u16)rx << 7) / (u16)ry);
+    yt = yb = cy;
+    lt = lb = (u8 *)rt_light + (s32)cy * RT_PBYTES;
+    dt = db = (u8 *)rt_dark + (s32)cy * RT_PBYTES;
+    r2 = (s16)(ry * ry); x = ry; x2 = r2; dy2 = 0;
+    for (dy = 0; dy <= ry; dy++) {
+        s16 h, x0, x1, pass;
+        while (x > 0 && (s16)(x2 + dy2) > r2) { x2 = (s16)(x2 - (2 * x - 1)); x--; }
+        h = (s16)(((u16)x * (u16)kx) >> 7);
+        if (lumpy) h = (s16)(((u16)h * wob[(u8)(((u16)dy >> 2) + lumpy) & 7]) >> 7);
+        x0 = (s16)(cx - h); x1 = (s16)(cx + h);
+        for (pass = 0; pass < 2; pass++) {
+            u8 *lp, *dp;
+            s16 y, a, z, b0, b1, b;
+            u8 m0, m1;
+            if (pass && !dy) break;                     /* the centre row, once */
+            y = pass ? yb : yt;
+            if ((u16)y >= RT_H) continue;
+            lp = pass ? lb : lt; dp = pass ? db : dt;
+            a = (s16)(x0 - 1); z = (s16)(x1 + 1);
+            if ((u16)a < RT_W) { u8 e = fx_pix[a & 7]; lp[a >> 3] |= e; dp[a >> 3] |= e; }
+            if ((u16)z < RT_W) { u8 e = fx_pix[z & 7]; lp[z >> 3] |= e; dp[z >> 3] |= e; }
+            a = x0 < 0 ? 0 : x0;
+            z = x1 > RT_W - 1 ? RT_W - 1 : x1;
+            if (z < a) continue;
+            b0 = (s16)(a >> 3); b1 = (s16)(z >> 3);
+            m0 = fx_lmask[a & 7]; m1 = fx_rmask[z & 7];
+            if (b0 == b1) {
+                u8 m = (u8)(m0 & m1);
+                lp[b0] |= m; dp[b0] &= (u8)~m;          /* too narrow for a core */
+                continue;
+            }
+            lp[b0] |= m0; dp[b0] &= (u8)~m0;            /* the grey shoulders */
+            lp[b1] |= m1; dp[b1] &= (u8)~m1;
+            b = (s16)(b0 + 1);
+            if (b < b1 && (b & 1)) { lp[b] = 0; dp[b] = 0; b++; }
+            while (b + 4 <= b1) {
+                *(u32 *)(void *)(lp + b) = 0; *(u32 *)(void *)(dp + b) = 0;
+                b = (s16)(b + 4);
+            }
+            while (b < b1) { lp[b] = 0; dp[b] = 0; b++; }
+        }
+        dy2 = (s16)(dy2 + 2 * dy + 1);
+        if (dy2 > r2) break;
+        yt--; lt -= RT_PBYTES; dt -= RT_PBYTES;
+        yb++; lb += RT_PBYTES; db += RT_PBYTES;
+        if (yt < 0 && yb >= RT_H) break;
+    }
+}
+
+// HOLY. The column's TOP never moves: it is off the screen the whole time, 128
+// px above feet the camera only reaches 82 above, so what travels is its FOOT.
+#define HY_FALL 16                      /* per cent of the window the foot takes to land */
+#define HY_BLAST 58                     /* ...and past this the dome opens */
+#define HY_GONE 94                      /* ...and is gone, in time for the number */
+#define HY_W 11                         /* half the column: 23 px across */
 static void fx_holy(s16 cx, s16 cy, u8 t, u8 n, u8 head)
 {
-    u8 *lp, *dp, pat, i, bare = 0;
-    s16 y, y1, w;
+    u8 *lp, *dp, pat, i;
+    s16 y, y1;
     u16 q;
     (void)head;                         /* the index's head frames the CAMERA, not this */
     if (!t || !n || t > n) return;
     q = (u16)((u16)(t * 100U) / n);
-    // The wash goes down FIRST so the beam's black edges survive it, which is
-    // what the original's last frames are: two dark lines on a white screen.
-    if (q >= HY_WASH) {
-        // One row in two until the last level, which is the only one that has
-        // to be opaque: 0x33 on half the rows reads as 0x11 on all of them.
-        static const u8 step[4] = { 0x33, 0xAA, 0xEE, 0xFF };
-        static const u8 rows[4] = {    2,    2,    2,    1 };
-        u16 g = (u16)((u16)((q - HY_WASH) * 4U) / (100 - HY_WASH));
-        if (g > 3) g = 3;
-        fx_screen_wash(step[g], 1, rows[g]);
-        // ON THE WHITE FRAME THE BEAM IS ITS OUTLINE AND NOTHING ELSE, which
-        // is both what the original's last frames look like and what pays for
-        // them: the body would be white on white, and skipping it takes the
-        // worst frame from 352,698 cycles to a figure with room in it.
-        bare = (u8)(g == 3);
-    }
     y1 = (s16)(q < HY_FALL ? (s16)((u16)((u16)cy * q) / HY_FALL) : cy);
     if (y1 >= RT_H) y1 = RT_H - 1;
-    // 6 px across on a 256-wide frame is about 4 here, and the column widens a
-    // little as it settles. `RS_BEAM` gives a light-grey body with white where
-    // the pattern falls; the two black columns are the visibility rule.
-    w = (s16)(2 + (s16)(q >> 6));
-    pat = 0x92;                         /* 10010010: three stripes in eight */
+    // White body, black seams, black edges. Not the ring stack's light-grey
+    // beam: that one is a narrow shaft of light and this is a wide pillar, and
+    // on a white sky (§11e) a wide white pillar needs its seams to be seen.
+    //
+    // THE COLUMN'S X RANGE IS THE SAME ON EVERY ROW, so its byte masks are
+    // computed once and the loop is four byte writes a plane. Calling
+    // `fx_rs_row` and an edge routine per row -- each re-deriving the same
+    // masks -- measured 123,000 cycles for a shaft 25 pixels wide.
+    pat = 0x49;                         /* 01001001: three seams in eight */
     { u8 k = (u8)(t & 7); pat = (u8)((pat << k) | (pat >> (8 - k))); }
-    lp = (u8 *)rt_light; dp = (u8 *)rt_dark;
-    for (y = 0; y <= y1; y++, lp += RT_PBYTES, dp += RT_PBYTES) {
-        s16 xl = (s16)(cx - w - 1), xr = (s16)(cx + w + 1);
-        if (!bare) fx_rs_row(lp, dp, (s16)(cx - w), (s16)(cx + w), RS_BEAM, pat);
-        if ((u16)xl < RT_W) { u8 b = (u8)(0x80u >> (xl & 7));
-                              lp[xl >> 3] |= b; dp[xl >> 3] |= b; }
-        if ((u16)xr < RT_W) { u8 b = (u8)(0x80u >> (xr & 7));
-                              lp[xr >> 3] |= b; dp[xr >> 3] |= b; }
+    if (q < HY_BLAST) {                 /* and it is gone once the dome covers it */
+        s16 x0 = (s16)(cx - HY_W - 1), x1 = (s16)(cx + HY_W + 1);
+        if (x0 < 0) x0 = 0;
+        if (x1 > RT_W - 1) x1 = RT_W - 1;
+        if (x1 >= x0) {
+            s16 b0 = (s16)(x0 >> 3), b1 = (s16)(x1 >> 3), b;
+            u8 e0 = fx_lmask[x0 & 7], e1 = fx_rmask[x1 & 7];
+            u8 el = fx_pix[x0 & 7], er = fx_pix[x1 & 7];
+            if (b0 == b1) { e0 &= e1; e1 = 0; }
+            lp = (u8 *)rt_light; dp = (u8 *)rt_dark;
+            for (y = 0; y <= y1; y++, lp += RT_PBYTES, dp += RT_PBYTES) {
+                u8 v = (u8)((pat & e0) | el);
+                lp[b0] = (u8)((lp[b0] & ~e0) | v);
+                dp[b0] = (u8)((dp[b0] & ~e0) | v);
+                for (b = (s16)(b0 + 1); b < b1; b++) { lp[b] = pat; dp[b] = pat; }
+                if (e1) {
+                    u8 w = (u8)((pat & e1) | er);
+                    lp[b1] = (u8)((lp[b1] & ~e1) | w);
+                    dp[b1] = (u8)((dp[b1] & ~e1) | w);
+                }
+            }
+        }
     }
-    // The sparks around it. The original's box is 125 wide against a 6 px beam:
-    // nearly all of that width is this scatter, and without it the effect is a
-    // stripe. Hashed by index and frame, never from the RNG -- the picture must
-    // not consume a draw the battle depends on.
-    for (i = 0; i < 14; i++) {
+    // The sparks around it. The original's box is 125 wide against a column a
+    // fifth of that: most of that width is this scatter, and without it the
+    // effect is a stripe. Hashed by index and frame, never from the RNG -- the
+    // picture must not consume a draw the battle depends on.
+    for (i = 0; i < 16; i++) {
         u16 h = (u16)(i * 2654U + (u16)(t >> 1) * 97U);
         s16 sx = (s16)(cx + (s16)(((h >> 3) & 63) - 32));
         s16 sy = (s16)(cy - (s16)((u16)((h >> 9) + (u16)(t * 2U)) % 96U));
         fx_dot(sx, sy, 1);
-        fx_dot(sx, (s16)(sy + 1), 0);   /* one black pixel under it, or it is lost in white */
+        fx_dot(sx, (s16)(sy + 1), 0);   /* one black pixel under it, or it is lost */
+    }
+    if (q >= HY_BLAST && q < HY_GONE) {
+        u16 g = (u16)(q - HY_BLAST), span = HY_GONE - HY_BLAST;
+        fx_blob(cx, (s16)(cy - 8), (s16)(14 + (s16)((u16)(g * 150U) / span)),
+                (s16)(7 + (s16)((u16)(g * 86U) / span)), 0);
     }
 }
 
 // METEOR. The original pans 593 px up into the sky and halves the view to
 // follow the rock; there is one fixed camera here, so the rock ENTERS the
 // picture out of the top corner instead of the picture going up to meet it.
-#define MT_FALL 40                      /* per cent: the rock comes down */
-#define MT_GROW 58                      /* ...the blast opens */
-#define MT_FLOOD 70                     /* ...and there is no picture left */
+#define MT_FALL 34                      /* per cent: the rock comes down */
+#define MT_PEAK 62                      /* ...the cloud is at its widest */
+#define MT_GONE 92                      /* ...and has thinned away */
 #define MT_HIGH 30                      /* rows above the screen it starts */
 
 static void fx_rock(s16 cx, s16 cy, u16 f, s16 *x, s16 *y)
 {
-    // Everything unsigned and 16-bit on purpose: 159 * 40 is 6,360, so this is
+    // Everything unsigned and 16-bit on purpose: 159 * 34 is 5,406, so this is
     // a `mulu` and a `divu` where an `(s32)a * b` would call `__mulsi3`.
     *x = (s16)(RT_W - 1 - (s16)((u16)((u16)(RT_W - 1 - cx) * f) / MT_FALL));
     *y = (s16)((s16)((u16)((u16)(cy + MT_HIGH) * f) / MT_FALL) - MT_HIGH);
@@ -699,68 +746,45 @@ static void fx_rock(s16 cx, s16 cy, u16 f, s16 *x, s16 *y)
 static void fx_meteor(s16 cx, s16 cy, u8 t, u8 n, u8 head)
 {
     u8 i;
-    u16 q;
-    s16 x, y, r;
+    u16 q, g;
+    s16 x, y, r, rx, ry;
     (void)head;
     if (!t || !n || t > n) return;
     q = (u16)((u16)(t * 100U) / n);
     if (q < MT_FALL) {
-        // THE NIGHT COMES FIRST. The original takes the picture from 52.9 down
-        // to 4.8 before the rock is anywhere near -- the map is simply gone --
-        // and that is not decoration: a white rock on this engine's WHITE sky
-        // is an outline and nothing more, and against a darkened picture it is
-        // the brightest thing on the screen. The dimming the staged bit buys
-        // only reaches 84 %; this is the rest of the way, one row in two.
-        static const u8 night[4] = { 0x11, 0x55, 0xAA, 0xEE };
-        u16 g = (u16)((u16)(q * 4U) / MT_FALL);
-        fx_screen_wash(night[g > 3 ? 3 : g], 0, 2);
         fx_rock(cx, cy, q, &x, &y);
-        // The trail, back along its own line, and each ember is a disc and not
-        // a dot: black body, white core, which is the project's visibility rule
-        // read the way a bright object on a dark sky needs it.
+        // The trail, back along its own line. Each ember is a disc and not a
+        // dot: a white pixel on a white sky is nothing, and the outline is
+        // what carries it -- the project's rule, at three writes.
         for (i = 1; i <= 5; i++) {
             s16 tx, ty;
             if ((u16)(i * 2U) > q) break;
             fx_rock(cx, cy, (u16)(q - i * 2U), &tx, &ty);
-            fx_disc(tx, ty, (s16)(3 - i / 2), 0, 0);
-            fx_disc(tx, ty, (s16)(1 - i / 3), 1, 0);
+            fx_disc(tx, ty, (s16)(3 - i / 2), RS_WHITE, 1);
         }
-        r = (s16)(3 + (s16)(q / 8U));
-        fx_disc(x, y, r, 0, 0);
-        fx_disc(x, y, (s16)(r - 2), 1, 0);
+        r = (s16)(3 + (s16)(q / 7U));
+        fx_disc(x, y, r, RS_WHITE, 1);
         return;
     }
-    if (q < MT_GROW) {
-        // IT OPENS, and what opens is the PICTURE, not a circle. The first
-        // version grew one disc to a hundred and twenty pixels so it would
-        // cover the screen, and a filled circle that size is a hundred rows of
-        // fill plus its outline: 396,412 cycles against the 360,000 limit,
-        // against 14,000 for washing the same pixels flat. The original is not
-        // a growing ring either -- the impact fills every pixel of the frame
-        // between two frames -- so the flood is the ladder and the disc is only
-        // the core it blows out from.
-        static const u8 open_[4] = { 0x33, 0xAA, 0xEE, 0xFF };
-        static const u8 rows_[4] = {    2,    2,    2,    1 };
-        u16 g = (u16)((u16)((q - MT_FALL) * 4U) / (MT_GROW - MT_FALL));
-        if (g > 3) g = 3;
-        fx_screen_wash(open_[g], 1, rows_[g]);
-        r = (s16)(6 + (s16)((u16)((u16)(q - MT_FALL) * 28U) / (MT_GROW - MT_FALL)));
-        fx_disc(cx, cy, r, 1, 1);
-        return;
-    }
-    if (q < MT_FLOOD) { fx_screen_wash(0xFF, 1, 1); return; }
-    {   // ...and burns down. The embers are the last thing the original shows,
-        // scattered over a picture that is coming back.
-        static const u8 fade[4] = { 0xEE, 0xAA, 0x22, 0x00 };
-        u16 g = (u16)((u16)((q - MT_FLOOD) * 4U) / (100 - MT_FLOOD));
-        if (g > 3) g = 3;
-        if (fade[g]) fx_screen_wash(fade[g], 1, (u8)(g ? 2 : 1));
-        for (i = 0; i < 12; i++) {
-            u16 h = (u16)(i * 2654U + (u16)(t >> 1) * 1103U);
-            s16 ex = (s16)(h % (u16)RT_W), ey = (s16)((u16)(h >> 5) % (u16)RT_H);
-            fx_disc(ex, ey, 2, 0, 0);
-            fx_disc(ex, ey, 1, 1, 0);
-        }
+    if (q >= MT_GONE) return;           /* gone, in time for the number */
+    // The cloud: out to its widest, then thinning away. It sits ABOVE the
+    // victim, the way the accepted film has it -- the blast is over the area,
+    // not under it.
+    if (q < MT_PEAK) { g = (u16)(q - MT_FALL);
+                       rx = (s16)(10 + (s16)((u16)(g * 150U) / (MT_PEAK - MT_FALL)));
+                       ry = (s16)(6 + (s16)((u16)(g * 88U) / (MT_PEAK - MT_FALL))); }
+    else             { g = (u16)(MT_GONE - q);
+                       rx = (s16)((u16)(g * 160U) / (MT_GONE - MT_PEAK));
+                       ry = (s16)((u16)(g * 94U) / (MT_GONE - MT_PEAK)); }
+    fx_blob(cx, (s16)(cy - (ry >> 1)), rx, ry, (u8)(1 + (u8)((t >> 1) & 3)));
+    // The embers, which are the last thing the original shows before the
+    // picture comes back. Only once the cloud is thinning: over a white sheet
+    // they are invisible, and they are not free.
+    if (q >= MT_PEAK + 14) for (i = 0; i < 6; i++) {
+        u16 h = (u16)(i * 2654U + (u16)(t >> 1) * 1103U);
+        s16 ex = (s16)(h % (u16)RT_W), ey = (s16)((u16)(h >> 5) % (u16)RT_H);
+        fx_disc(ex, ey, 2, RS_BLACK, 0);
+        fx_disc(ex, ey, 1, RS_WHITE, 0);
     }
 }
 
