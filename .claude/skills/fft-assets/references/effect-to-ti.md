@@ -1447,8 +1447,23 @@ So the rules, in the order they were worth:
 * **draw less when it cannot be seen.** The column goes once the dome covers
   it; the embers only come out while the cloud thins. Both were free.
 
-Final: **Holy 348,780** and **Meteor 342,652**, beside Lightning Stab's
+* **measure the shape, do not guess it.** The accepted film's dome covers
+  about 70 % of the screen in white: a wide FLAT ellipse, not a ball, which is
+  sixty rows instead of a hundred. Guessing it round cost 35 % of the frame
+  for a picture that was also wrong;
+* **a three-pixel band is two masks a side, not three pixels.** Six bounds
+  tests and twelve byte accesses a row measured 42,000 cycles a frame.
+
+Final: **Holy 293,170** and **Meteor 339,096**, beside Lightning Stab's
 342,416 and the ring stack's 325,706.
+
+**A camera can be part of the effect.** `cam_target` frames the victim at
+`head + FXB_CAM_PAD` above her feet, so a primitive that wants a pan raises the
+head while its clock runs: `fx_cam_rise` climbs 46 rows over the first third of
+Meteor's fall and comes back down as the rock lands, which is the original's
+593 px into the sky. The camera already eases toward its target, so it is a pan
+and not a jump, and `cam_clamp` keeps it on the map. It returns 0 for every
+other ability, so nothing else moves.
 
 ### Three levels, and which way round depends on the picture
 
@@ -1497,15 +1512,18 @@ original beside it.
 
 **A sheet that plays at three frames a second is not a sheet.** The cap was 35
 frames with `duration = 66 * step`, which kept the total length honest by
-throwing four frames in five away and holding each survivor 330 ms. It read as
-"slow, and it never reaches the end", and none of that was the browser or the
-number of tiles on the page -- the GIF said 330 ms. 90 frames and a 100 ms
-ceiling.
+throwing four frames in five away and holding each survivor 330 ms. None of
+that was the browser or the number of tiles on the page -- the GIF said 330 ms.
+And 66 was wrong anyway: **the two machines do not run at the same rate.** The
+PlayStation film is one libretro frame a picture at **59.5 fps** (measured:
+22 frames in 0.37 s) and the carrier films one picture an engine frame at 30,
+so the sheet is timed from the longer of the two windows in its own units.
 
-**The window is "far from the resting brightness", in either direction.** The
-dim rule alone -- under 60 % of the opening -- cut Holy off before it climbs to
-252 and Meteor before its impact reaches 137.8, which is the half everybody
-remembers.
+**The window is "far from the resting brightness", in either direction**, and
+`compose` needs it as much as `battle_frames` does. The dim rule alone -- under
+60 % of the opening -- kept frames 44 to 51 of a 300-frame film: EIGHT images
+of a 256-image effect. That, and nothing else, was "the animation never reaches
+its end".
 
 **And the target has to be somewhere the effect can be SEEN.** A tall effect
 needs a unit standing high with open sky above it, not merely an unobstructed

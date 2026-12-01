@@ -1478,7 +1478,15 @@ What brought them down, in order of how much it was worth:
 - the embers only while the cloud thins, and the column gone once the dome
   covers it.
 
-Final: **Holy 348,780** and **Meteor 342,652**, beside Lightning Stab's
+...and then the shape itself was measured against the accepted film rather
+than guessed: its dome is a wide FLAT ellipse covering about 70 % of the
+screen, not a ball, which is both what the film shows and sixty rows instead
+of a hundred. The grey shoulder is two masks a side and not three pixels
+(42,000 cycles a frame), and Meteor's camera climbs to meet the rock and comes
+back down with it (`fx_cam_rise`, the original's 593 px pan as 46 rows of
+framing).
+
+Final: **Holy 293,170** and **Meteor 339,096**, beside Lightning Stab's
 342,416. `effect-to-ti.md` §11k carries the rules; `EFFECT_CHOICES.md` carries
 the readings of the original they are drawn from.
 

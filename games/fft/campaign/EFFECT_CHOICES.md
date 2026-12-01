@@ -62,7 +62,8 @@ original. Films: `effect_film_ps1.py 0x0a 15` and `0x0c 12`, measured at
 Gariland.
 
 **La forme n'est pas une interprétation : elle a été composée, regardée et
-acceptée avant d'être codée.** `x/fx-review/holy-procedural.gif` et
+acceptée avant d'être codée**, et la première version codée ne lui ressemblait
+pas du tout -- c'est la régression qu'il a fallu rattraper. `x/fx-review/holy-procedural.gif` et
 `meteor-procedural.gif` (`scratchpad/ship.py`) montrent l'effet décodé en quatre
 gris sur le vrai plateau, son gros blob remplacé par une forme dessinée. Les
 deux primitives dessinent CETTE forme.
@@ -76,7 +77,9 @@ image sur la porte 13 acteurs : **348 780 / 360 000**.
 ouvre le même dôme avec le bord **cabossé** : un nuage, pas une lentille. Il
 enfle, puis s'amincit, et les braises sont la dernière chose avant que l'image
 revienne. 64 ticks, `*` parce que ses émetteurs sont ancrés au centre de la
-carte. Pire image : **342 652 / 360 000**.
+carte, et **la caméra monte à la rencontre du rocher puis redescend avec lui**
+(`fx_cam_rise`, le pan de 593 px de l'original ramené à 46 lignes de visée).
+Pire image : **339 096 / 360 000**.
 
 **La première version ne dessinait ni l'un ni l'autre** : elle lavait tout
 l'écran en blanc par un tramage. Un lavage à plat n'a ni bord ni centre, et ça
@@ -114,7 +117,7 @@ thin strokes needs the size that a solid shape does not.
     0x011 Fire 2 297 502   0x020 Haste 297 496   0x09b Stasis Sword 332 754
     0x09c Split Punch 333 644   0x09d Crush Punch 321 182
     0x09e Lightning Stab 342 416   0x0a4 Dark Sword 335 126
-    0x09f Holy Explosion 325 706   0x00f Holy 348 780   0x02c Meteor 342 652
+    0x09f Holy Explosion 325 706   0x00f Holy 293 170   0x02c Meteor 339 096
 
 It predates the two primitives and has nothing to do with them -- Flare is a
 bank and goes through `fx_baked_draw` -- but it is the one effect in `ffex`
