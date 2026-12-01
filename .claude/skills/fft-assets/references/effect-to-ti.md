@@ -282,6 +282,27 @@ one of them can be drawn.
 generator and carries its geometry in a comment. Use it to settle what the
 effect IS made of when the film and the table disagree.
 
+### WHAT A PRIMITIVE WEIGHS, AND IT IS NOT "0 BYTES OF ARCHIVE"
+
+A drawn effect costs no archive, and saying only that hides the space it does
+take, which is the most expensive space in the project: the PROGRAM. Measured
+by building the 68000 binary with and without each one:
+
+    programme complet                    63 385 o
+    sans fx_meteor                       61 790 o   ->  Meteor  1 595 o
+    sans fx_holy                         61 137 o   ->  Holy    2 248 o
+    sans les deux                        58 803 o   ->  ensemble 4 582 o
+      dont tables   fx_shape_holy.h  77 x 5 = 385 o
+                    fx_shape_meteor.h 64 x 5 = 320 o
+
+The 739 bytes between `1,595 + 2,248` and `4,582` are the drawing primitives
+the two share, which the linker only drops when both go.
+
+Against a bank: Meteor's measured 11.5 KB of archive for 64 images at 11 fps --
+and §0b refuses it anyway. **Both primitives together are 4.6 KB of program,
+less than half of one bank, for two effects that fit in none.** Quote that
+line, and `prim_bytes()` puts it on the sheet.
+
 ### THE WASH'S LENGTH IS A MEASUREMENT, NOT THE TABLE'S ROW COUNT
 
 The two bytes after the head in an `ffex` row are how many engine TICKS the
