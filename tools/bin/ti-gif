@@ -1,29 +1,141 @@
-#!/bin/sh
-# Animated GIF of the TiEmu LCD: ti-gif OUT.gif [SECONDS] [FPS] (default 10 s at 15 fps)
-# Use SECONDS=0 to record until Ctrl+C. Writes a 160x100, four-grey GIF directly,
-# with unchanged pixels encoded transparently; no intermediate video file.
-# Records the LCD area of the window with ffmpeg x11grab while you (or ti-key) play; run it in
-# the background: `ti-gif out.gif 20 & ti-key ...; wait`. The window must stay uncovered.
-OUT=$1; SEC=${2:-10}; FPS=${3:-15}
-[ -n "$OUT" ] || { echo "usage: ti-gif OUT.gif [SECONDS] [FPS]" >&2; exit 2; }
-W=$(xdotool search --name '^TiEmu \(' | head -1)
-[ -n "$W" ] || { echo "ti-gif: TiEmu window not found" >&2; exit 1; }
-eval "$(xwininfo -id "$W" | sed -n 's/.*Absolute upper-left X: *\(-*[0-9]*\)/TI_GIF_X=\1/p; s/.*Absolute upper-left Y: *\(-*[0-9]*\)/TI_GIF_Y=\1/p; s/^ *Width: *\([0-9]*\)/TI_GIF_W=\1/p; s/^ *Height: *\([0-9]*\)/TI_GIF_H=\1/p')"
-# Native LCD rectangles read from the Docker image's default .skn headers.
-# Scale both endpoints: the calculator window may have been resized by the user.
-case "$(xdotool getwindowname "$W")" in
-  'TiEmu (TI89t)') TI_GIF_BW=440; TI_GIF_BH=984; TI_GIF_L=63; TI_GIF_T=94; TI_GIF_R=379; TI_GIF_B=294 ;;
-  'TiEmu (TI89)') TI_GIF_BW=443; TI_GIF_BH=1006; TI_GIF_L=60; TI_GIF_T=104; TI_GIF_R=379; TI_GIF_B=304 ;;
-  *) echo "ti-gif: unsupported skin/model" >&2; exit 1 ;;
-esac
-TI_GIF_LEFT=$((TI_GIF_L * TI_GIF_W / TI_GIF_BW))
-TI_GIF_TOP=$((TI_GIF_T * TI_GIF_H / TI_GIF_BH))
-TI_GIF_WIDTH=$(((TI_GIF_R * TI_GIF_W + TI_GIF_BW - 1) / TI_GIF_BW - TI_GIF_LEFT))
-TI_GIF_HEIGHT=$(((TI_GIF_B * TI_GIF_H + TI_GIF_BH - 1) / TI_GIF_BH - TI_GIF_TOP))
-set --
-[ "$SEC" = 0 ] || set -- -t "$SEC"
-# Replace the shell so Ctrl+C reaches ffmpeg, which flushes the GIF trailer.
-exec ffmpeg -loglevel error -y -f x11grab -framerate "$FPS" -video_size "${TI_GIF_WIDTH}x${TI_GIF_HEIGHT}" \
-  -i "$DISPLAY+$((TI_GIF_X + TI_GIF_LEFT)),$((TI_GIF_Y + TI_GIF_TOP))" "$@" \
-  -vf "scale=160:100:flags=neighbor,format=gray,lut=y='floor(val/64)*85'" \
-  -c:v gif -gifflags +offsetting+transdiff -loop 0 -f gif "$OUT"
+#!/usr/bin/env python3
+"""Animated GIF of the TiEmu LCD: ti-gif OUT.gif [SECONDS] [FPS] (default 10 s at 15 fps).
+
+Use SECONDS=0 to record until Ctrl+C. Writes a 160x100 four-grey GIF directly, with unchanged
+pixels encoded transparently; no intermediate video file. Records with ffmpeg x11grab while you
+(or ti-key) play; run it in the background: `ti-gif out.gif 20 & ti-key ...; wait`. The window
+must stay uncovered.
+
+THE GRAB IS PIXEL-EXACT, AND THAT IS THE WHOLE POINT. TiEmu draws the calculator's 160x100 LCD
+1:1 inside the window it opens (half its skin bitmap: 220x492 on the Titanium), so the screen
+can be taken as it is. The old version instead took the skin's glass rectangle -- one screen
+pixel narrower than the LCD -- and stretched 159 -> 160 with a nearest-neighbour scaler. That
+duplicated one column at x=80 and shifted the whole right half of the picture by a pixel:
+9.5 % of the frame wrong, starting exactly in the middle of the screen, which is where the
+camera keeps the units. The background looked fine and the sprites came out mangled.
+So: the LCD rectangle is located, the grab is 160x100, and NO scale filter is ever applied.
+The rectangle is checked on a probe frame first (its four commonest colours must cover the
+block); if the skin's own rectangle is off, one grab of the whole window finds the right one.
+
+Resizing the TiEmu window does NOT rescale its LCD: TiEmu lays the skin out once, at startup,
+and a window resized afterwards just clips or pads that layout. If this refuses to record,
+`ti-emu restart` gives the window back its native size.
+
+The four levels TiEmu renders (ti89t skin, measured): CFE0CC 98A89B 62706B 2C393A, i.e. gray
+217 162 107 53 after ffmpeg's format=gray -- hence the thresholds below.
+"""
+import os, re, signal, subprocess, sys
+
+# Per skin: the LCD rectangle in skin coordinates (.skn header), and the bitmap it belongs to.
+# TiEmu opens the window at half the bitmap, which is where the LCD comes out 1:1.
+SKIN = {                       # window title -> (skin w, skin h, lcd x, lcd y)
+    'TI89t': (440, 984, 63, 94),
+    'TI89':  (443, 1006, 60, 104),
+}
+LCD_W, LCD_H = 160, 100
+THRESH = (80, 135, 190)        # midpoints of the gray ramp above
+SEARCH = 6                     # how far around the skin's rectangle the LCD is looked for
+
+
+def sh(*args):
+    return subprocess.run(args, capture_output=True, text=True).stdout
+
+
+def geometry(win):
+    g = sh('xwininfo', '-id', win)
+    def f(pat):
+        m = re.search(pat, g, re.M)
+        if not m:
+            sys.exit('ti-gif: cannot read the window geometry')
+        return int(m.group(1))
+    return (f(r'Absolute upper-left X:\s+(-?\d+)'), f(r'Absolute upper-left Y:\s+(-?\d+)'),
+            f(r'^\s+Width:\s+(\d+)'), f(r'^\s+Height:\s+(\d+)'))
+
+
+def grab(x, y, w, h):
+    """One frame of the screen as rgb24 bytes."""
+    p = subprocess.run(['ffmpeg', '-loglevel', 'error', '-f', 'x11grab', '-video_size',
+                        f'{w}x{h}', '-i', f"{os.environ.get('DISPLAY', '')}+{x},{y}",
+                        '-frames:v', '1', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'],
+                       capture_output=True)
+    if len(p.stdout) < w * h * 3:
+        sys.exit('ti-gif: the probe grab failed (window covered, or no DISPLAY)')
+    return p.stdout
+
+
+def locate(x, y, w, h, guess):
+    """The LCD's top-left in the window, and how much of that block is LCD. One grab of the
+    whole window, then every candidate offset scored at once through a summed-area table: the
+    LCD's four colours cover it entirely, and any block overlapping the bezel loses pixels."""
+    d = grab(x, y, w, h)
+    # The palette is the four commonest colours AROUND THE GUESS, not in the whole window:
+    # a screen showing only two of the four levels (a white flash, a text page) would
+    # otherwise hand two of the four slots to the bezel and lose its own greys.
+    n = {}
+    for yy in range(max(0, guess[1] - SEARCH), min(h, guess[1] + LCD_H + SEARCH)):
+        for xx in range(max(0, guess[0] - SEARCH), min(w, guess[0] + LCD_W + SEARCH)):
+            c = d[(yy * w + xx) * 3:(yy * w + xx) * 3 + 3]
+            n[c] = n.get(c, 0) + 1
+    pal = {c for c, _ in sorted(n.items(), key=lambda kv: -kv[1])[:4]}
+    s = [[0] * (w + 1) for _ in range(h + 1)]          # s[y][x] = LCD pixels above-left of (x,y)
+    for yy in range(h):
+        row, prev, cur = s[yy + 1], s[yy], 0
+        for xx in range(w):
+            cur += d[(yy * w + xx) * 3:(yy * w + xx) * 3 + 3] in pal
+            row[xx + 1] = cur + prev[xx + 1]
+    def score(bx, by):
+        return (s[by + LCD_H][bx + LCD_W] - s[by][bx + LCD_W]
+                - s[by + LCD_H][bx] + s[by][bx]) / (LCD_W * LCD_H)
+    cands = [(gx, gy) for gx in range(max(0, guess[0] - SEARCH), min(w - LCD_W, guess[0] + SEARCH) + 1)
+                      for gy in range(max(0, guess[1] - SEARCH), min(h - LCD_H, guess[1] + SEARCH) + 1)]
+    if not cands:
+        sys.exit(f'ti-gif: the window is {w}x{h}, too small to hold a 160x100 LCD '
+                 '(ti-emu restart gives it its native size)')
+    best = max(cands, key=lambda c: (round(score(*c), 4),
+                                     -abs(c[0] - guess[0]) - abs(c[1] - guess[1])))
+    return best, score(*best)
+
+
+def main(argv):
+    if not argv or argv[0] in ('-h', '--help'):
+        sys.exit('usage: ti-gif OUT.gif [SECONDS] [FPS]')
+    out = argv[0]
+    sec = float(argv[1]) if len(argv) > 1 else 10
+    fps = argv[2] if len(argv) > 2 else '15'
+    wins = sh('xdotool', 'search', '--name', r'^TiEmu \(').split()
+    if not wins:
+        sys.exit('ti-gif: TiEmu window not found')
+    win = wins[0]
+    name = sh('xdotool', 'getwindowname', win).strip()
+    model = name[len('TiEmu ('):-1] if name.startswith('TiEmu (') else ''
+    if model not in SKIN:
+        sys.exit(f'ti-gif: unsupported skin/model {name!r}')
+    sw, shh, lx, ly = SKIN[model]
+    x, y, w, h = geometry(win)
+    guess = (lx * w // sw, ly * h // shh)
+    # Twice, because TiEmu blends the two gray planes as it redraws and a probe caught in the
+    # middle of a plane swap shows a handful of in-between colours that belong to no level.
+    (bx, by), cover = max((locate(x, y, w, h, guess) for _ in range(2)), key=lambda r: r[1])
+    if cover < 0.95:
+        sys.exit(f'ti-gif: no 160x100 LCD here (best block is {cover:.0%} LCD colours). TiEmu '
+                 'lays its skin out at startup only, so a window resized since then draws the '
+                 'LCD at another scale: ti-emu restart')
+    if (bx, by) != guess:
+        print(f'ti-gif: LCD at {bx},{by}, not the {guess[0]},{guess[1]} the skin says',
+              file=sys.stderr)
+
+    t1, t2, t3 = THRESH
+    cmd = ['ffmpeg', '-loglevel', 'error', '-y', '-f', 'x11grab', '-framerate', str(fps),
+           '-video_size', f'{LCD_W}x{LCD_H}',
+           '-i', f"{os.environ.get('DISPLAY', '')}+{x + bx},{y + by}"]
+    if sec:
+        cmd += ['-t', str(sec)]
+    cmd += ['-vf', f"format=gray,lut=y='if(lt(val,{t1}),0,if(lt(val,{t2}),85,"
+                   f"if(lt(val,{t3}),170,255)))'",
+            '-c:v', 'gif', '-gifflags', '+offsetting+transdiff', '-loop', '0', '-f', 'gif', out]
+    return subprocess.call(cmd)              # Ctrl+C reaches ffmpeg: it flushes the GIF trailer
+
+
+if __name__ == '__main__':
+    signal.signal(signal.SIGINT, signal.SIG_IGN)      # ...and this process stays out of its way
+    sys.exit(main(sys.argv[1:]))
