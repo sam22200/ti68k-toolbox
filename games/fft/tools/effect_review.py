@@ -66,8 +66,17 @@ CAM_REACH = 82                         # rows cam_target can actually use above 
 # the frame rate. Seventy frames and a 64-colour palette is about 600 KB for
 # the same seconds: the PS1 panel is the only thing on the sheet that needs
 # more than a handful of colours, and it is the reference, not the subject.
-MAX_GIF_FRAMES = 70
-GIF_COLOURS = 128
+# A SLOW CAMERA IS MOVEMENT TOO, and the change-based walk starves it. Meteor's
+# first climb -- the camera rising to catch sight of the rock -- changes little
+# per frame, so at seventy images it got FIFTEEN of them, a median step of 7
+# source frames and a worst step of 19 (a third of a second crossed in one
+# image). That is the stutter on the climb. The cap below forbids a step longer
+# than the uniform one, which costs images; a hundred and ten of them, against
+# sixty-four palette entries instead of a hundred and twenty-eight, keeps the
+# sheet about the weight it was. The TI panels are four greys and the original
+# half resolution, so the palette loses nothing.
+MAX_GIF_FRAMES = 110
+GIF_COLOURS = 32
 PS1_FPS = 59.5
 TI_FPS = 30.0
 
@@ -348,6 +357,13 @@ def pick(frames, a, b, n):
     for i in range(1, len(small)):
         d.append(d[-1] + float(np.abs(small[i] - small[i - 1]).mean()) + 0.35)
     total = d[-1] or 1.0
+    # ...AND NEVER SKIP MORE THAN THE UNIFORM STEP. Equalising the change is
+    # right for a blast and wrong for a slow pan: the pan contributes little
+    # per frame, so it gets few images and each of them jumps. Capping the step
+    # at the uniform one means the pan is at worst a uniform sampling of
+    # itself, and the images the blast needs come out of the extra ones
+    # MAX_GIF_FRAMES allows.
+    cap = max(2, -(-len(span) // max(1, n - 1)))
     out, k = [], 0
     for j in range(n):
         want = total * j / (n - 1) if n > 1 else 0.0
@@ -362,13 +378,42 @@ def pick(frames, a, b, n):
         # 15, 27, 30, *0*, 26, *0*, 21 of change where the median was 9. Held
         # at one rate those zeroes are a stutter, and the stutter was in the
         # sheet, not in the original.
-        if out and k <= out[-1] - span[0]:
-            k = out[-1] - span[0] + 1
+        if out:
+            lo = out[-1] - span[0] + 1
+            hi = out[-1] - span[0] + cap
+            k = lo if k < lo else (hi if k > hi else k)
             if k >= len(span):
                 k = len(span) - 1
         out.append(span[k])
     out[-1] = span[-1]
     return out
+
+
+def ti_span(frames, ticks):
+    """The TI panel's window is KNOWN, exactly as the PS1 panel's length is.
+
+    The carrier films one picture per engine frame and the wash lasts `ticks`
+    engine frames, so there is nothing to detect. Detecting it anyway is what
+    hid Meteor's camera: during the climb the screen is sky and map, close to
+    its resting brightness, so `dim_window` started the window AT THE BLAST and
+    threw the whole pan away. Measured on the raw film the engine moves the map
+    **46 rows** -- up over 14 frames, held for 10, back down over 19 -- and the
+    sheet built from it showed **0**. Ten rounds of "Meteor has no scrolling"
+    were a window, not an engine.
+
+    The start is still read off the picture, because the carrier spends a few
+    frames before the action: the first frame that differs from the first one
+    at all. The LENGTH comes from the ticks.
+    """
+    import numpy as np
+    base = np.asarray(frames[0].convert('L').resize((64, 48)), dtype=np.int16)
+    a = 0
+    for i, f in enumerate(frames):
+        d = np.asarray(f.convert('L').resize((64, 48)), dtype=np.int16)
+        if float(np.abs(d - base).mean()) > 2.0:
+            a = max(0, i - 2)
+            break
+    return (a, min(len(frames) - 1, a + ticks + 6))
 
 
 def compose(panels, title, out, height, panel_w=336):
@@ -483,8 +528,29 @@ def compose(panels, title, out, height, panel_w=336):
     for i, f in enumerate(picks5):
         sample.paste(f, (0, i * H))
     ti = np.array(picks5[1])[:, (ref_w + gap + pad):]
-    keep = [tuple(int(v) for v in c) for c in np.unique(ti.reshape(-1, 3), axis=0)]
-    keep = keep[:8]
+    # THE EIGHT NAILED ENTRIES ARE THE EIGHT MOST COMMON ONES, not the first
+    # eight in RGB order. `np.unique` sorts, so the sheet's orange title text
+    # came ahead of a grey and pushed it out of the nailed half -- at 128
+    # colours the adaptive half caught it, at 32 it did not and Meteor's cloud
+    # came back ORANGE. Same failure as the green panel the comment above
+    # describes, one layer further in.
+    # THE FOUR GREYS ARE NAILED BY VALUE, not sampled. Reading them off one
+    # frame only works when all four are IN that frame: grey 152 was missing
+    # from Meteor's sample, so it was never nailed and 13,440 pixels an image
+    # came back BEIGE (192,157,137) once the adaptive half shrank to 32. The
+    # renderer's four are 216/152/88/24 -- the comment above is right that they
+    # are not the 255/176/96/0 a reader would guess, which is exactly why they
+    # belong in the code and not in a sample. The rest of the nailed entries
+    # are the panel's own most COMMON colours (np.unique sorts, so taking the
+    # first eight let the orange title text push a grey out).
+    keep = [(216, 216, 216), (152, 152, 152), (88, 88, 88), (24, 24, 24)]
+    cols, counts = np.unique(ti.reshape(-1, 3), axis=0, return_counts=True)
+    for i in np.argsort(-counts):
+        c = tuple(int(v) for v in cols[i])
+        if c not in keep:
+            keep.append(c)
+        if len(keep) >= 8:
+            break
     ramp = [v for c in keep for v in c]
     adaptive = sample.quantize(colors=GIF_COLOURS - len(keep),
                                method=Image.MEDIANCUT).getpalette()[:3 * (GIF_COLOURS - len(keep))]
@@ -600,7 +666,7 @@ def main():
                                 a.frames, prim=a.prim, ticks=a.ticks)
                 peak = peak or p
                 panels.append((shots, 'TI %-9s  0 Ko d archive   %d ticks   @%d'
-                               % (tag, a.ticks, a.prim), None))
+                               % (tag, a.ticks, a.prim), ti_span(shots, a.ticks)))
                 rows.append((tag, 0, 0, 0.0, ['@%d' % a.prim, '%d ticks' % a.ticks]))
                 continue
             bank, size, images, ticks, head = export(a.id, work / ('%s.bin' % tag), extra)
