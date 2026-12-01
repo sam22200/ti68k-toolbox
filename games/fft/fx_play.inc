@@ -602,6 +602,26 @@ static void fx_disc(s16 cx, s16 cy, s16 r, u8 level, u8 edge)
 // at each end -- the end bytes of the run, which were going to be written
 // anyway -- and one black pixel just outside, which is the project's own
 // visibility rule.
+#define FX_RIM 3                        /* the grey band inside the outline */
+
+// A short run of light grey, clipped, through row pointers the caller walks.
+// Short on purpose -- the blast's shoulders are three pixels -- so it never
+// needs the long path and is a handful of masked bytes.
+static void fx_grey_run(u8 *lp, u8 *dp, s16 x0, s16 x1)
+{
+    s16 b0, b1;
+    u8 m0, m1;
+    if (x0 < 0) x0 = 0;
+    if (x1 > RT_W - 1) x1 = RT_W - 1;
+    if (x1 < x0) return;
+    b0 = (s16)(x0 >> 3); b1 = (s16)(x1 >> 3);
+    m0 = fx_lmask[x0 & 7]; m1 = fx_rmask[x1 & 7];
+    if (b0 == b1) { u8 m = (u8)(m0 & m1); lp[b0] |= m; dp[b0] &= (u8)~m; return; }
+    lp[b0] |= m0; dp[b0] &= (u8)~m0;
+    while (++b0 < b1) { lp[b0] = 0xFF; dp[b0] = 0; }
+    lp[b1] |= m1; dp[b1] &= (u8)~m1;
+}
+
 static void fx_blob(s16 cx, s16 cy, s16 rx, s16 ry, u8 lumpy)
 {
     static const u8 wob[8] = { 128, 141, 118, 134, 112, 137, 123, 130 };
@@ -617,10 +637,12 @@ static void fx_blob(s16 cx, s16 cy, s16 rx, s16 ry, u8 lumpy)
     r2 = (s16)(ry * ry); x = ry; x2 = r2; dy2 = 0;
     for (dy = 0; dy <= ry; dy++) {
         s16 h, x0, x1, pass;
+        u8 cap;
         while (x > 0 && (s16)(x2 + dy2) > r2) { x2 = (s16)(x2 - (2 * x - 1)); x--; }
         h = (s16)(((u16)x * (u16)kx) >> 7);
         if (lumpy) h = (s16)(((u16)h * wob[(u8)(((u16)dy >> 2) + lumpy) & 7]) >> 7);
         x0 = (s16)(cx - h); x1 = (s16)(cx + h);
+        cap = (u8)(dy > (s16)(ry - FX_RIM));            /* the top and bottom band */
         for (pass = 0; pass < 2; pass++) {
             u8 *lp, *dp;
             s16 y, a, z, b0, b1, b;
@@ -635,15 +657,52 @@ static void fx_blob(s16 cx, s16 cy, s16 rx, s16 ry, u8 lumpy)
             a = x0 < 0 ? 0 : x0;
             z = x1 > RT_W - 1 ? RT_W - 1 : x1;
             if (z < a) continue;
+            // A BAND OF GREY ALL THE WAY ROUND, not whatever byte the run
+            // happened to end on. The accepted film's dome has an even
+            // shoulder three pixels wide; the end-byte trick gave one to eight
+            // depending on alignment and that read as a ragged edge. The top
+            // and bottom rows are grey all through. On a row wider than the
+            // screen both ends are off it, so this costs nothing where the
+            // shape is at its biggest.
+            if (cap || z - a < 2 * FX_RIM) { fx_grey_run(lp, dp, a, z); continue; }
+            // The shoulder is written PIXEL BY PIXEL, beside the outline that
+            // was just written the same way. Two short `fx_grey_run` calls a
+            // row did the same thing and cost 90,000 cycles a frame: at three
+            // pixels a side the masks and the call are the whole bill, and the
+            // writes are four bytes a plane.
+            // The shoulder as TWO MASKS a side, not three pixels: three pixels
+            // is six bounds tests and twelve byte accesses a row, and at
+            // ninety rows that measured 42,000 cycles a frame. A run of three
+            // spans one byte or two, so it is at most two masked writes.
+            {
+                s16 ga = (s16)(a + FX_RIM - 1), gz = (s16)(z - FX_RIM + 1);
+                u8 m;
+                if ((a >> 3) == (ga >> 3)) {
+                    m = (u8)(fx_lmask[a & 7] & fx_rmask[ga & 7]);
+                    lp[a >> 3] |= m; dp[a >> 3] &= (u8)~m;
+                } else {
+                    m = fx_lmask[a & 7];  lp[a >> 3] |= m;  dp[a >> 3] &= (u8)~m;
+                    m = fx_rmask[ga & 7]; lp[ga >> 3] |= m; dp[ga >> 3] &= (u8)~m;
+                }
+                if ((gz >> 3) == (z >> 3)) {
+                    m = (u8)(fx_lmask[gz & 7] & fx_rmask[z & 7]);
+                    lp[z >> 3] |= m; dp[z >> 3] &= (u8)~m;
+                } else {
+                    m = fx_lmask[gz & 7]; lp[gz >> 3] |= m; dp[gz >> 3] &= (u8)~m;
+                    m = fx_rmask[z & 7];  lp[z >> 3] |= m;  dp[z >> 3] &= (u8)~m;
+                }
+                a = (s16)(ga + 1); z = (s16)(gz - 1);
+                if (z < a) continue;
+            }
             b0 = (s16)(a >> 3); b1 = (s16)(z >> 3);
             m0 = fx_lmask[a & 7]; m1 = fx_rmask[z & 7];
             if (b0 == b1) {
                 u8 m = (u8)(m0 & m1);
-                lp[b0] |= m; dp[b0] &= (u8)~m;          /* too narrow for a core */
+                lp[b0] &= (u8)~m; dp[b0] &= (u8)~m;
                 continue;
             }
-            lp[b0] |= m0; dp[b0] &= (u8)~m0;            /* the grey shoulders */
-            lp[b1] |= m1; dp[b1] &= (u8)~m1;
+            lp[b0] &= (u8)~m0; dp[b0] &= (u8)~m0;       /* the white core */
+            lp[b1] &= (u8)~m1; dp[b1] &= (u8)~m1;
             b = (s16)(b0 + 1);
             if (b < b1 && (b & 1)) { lp[b] = 0; dp[b] = 0; b++; }
             while (b + 4 <= b1) {
@@ -665,7 +724,7 @@ static void fx_blob(s16 cx, s16 cy, s16 rx, s16 ry, u8 lumpy)
 #define HY_FALL 16                      /* per cent of the window the foot takes to land */
 #define HY_BLAST 58                     /* ...and past this the dome opens */
 #define HY_GONE 94                      /* ...and is gone, in time for the number */
-#define HY_W 11                         /* half the column: 23 px across */
+#define HY_W 7                          /* half the column: 15 px, as the film has it */
 static void fx_holy(s16 cx, s16 cy, u8 t, u8 n, u8 head)
 {
     u8 *lp, *dp, pat, i;
@@ -684,7 +743,7 @@ static void fx_holy(s16 cx, s16 cy, u8 t, u8 n, u8 head)
     // computed once and the loop is four byte writes a plane. Calling
     // `fx_rs_row` and an edge routine per row -- each re-deriving the same
     // masks -- measured 123,000 cycles for a shaft 25 pixels wide.
-    pat = 0x49;                         /* 01001001: three seams in eight */
+    pat = 0x92;                         /* 10010010: a sheaf of bars, not one block */
     { u8 k = (u8)(t & 7); pat = (u8)((pat << k) | (pat >> (8 - k))); }
     if (q < HY_BLAST) {                 /* and it is gone once the dome covers it */
         s16 x0 = (s16)(cx - HY_W - 1), x1 = (s16)(cx + HY_W + 1);
@@ -713,7 +772,7 @@ static void fx_holy(s16 cx, s16 cy, u8 t, u8 n, u8 head)
     // fifth of that: most of that width is this scatter, and without it the
     // effect is a stripe. Hashed by index and frame, never from the RNG -- the
     // picture must not consume a draw the battle depends on.
-    for (i = 0; i < 16; i++) {
+    for (i = 0; i < 12; i++) {
         u16 h = (u16)(i * 2654U + (u16)(t >> 1) * 97U);
         s16 sx = (s16)(cx + (s16)(((h >> 3) & 63) - 32));
         s16 sy = (s16)(cy - (s16)((u16)((h >> 9) + (u16)(t * 2U)) % 96U));
@@ -722,8 +781,8 @@ static void fx_holy(s16 cx, s16 cy, u8 t, u8 n, u8 head)
     }
     if (q >= HY_BLAST && q < HY_GONE) {
         u16 g = (u16)(q - HY_BLAST), span = HY_GONE - HY_BLAST;
-        fx_blob(cx, (s16)(cy - 8), (s16)(14 + (s16)((u16)(g * 150U) / span)),
-                (s16)(7 + (s16)((u16)(g * 86U) / span)), 0);
+        fx_blob(cx, (s16)(cy - 10), (s16)(14 + (s16)((u16)(g * 140U) / span)),
+                (s16)(6 + (s16)((u16)(g * 34U) / span)), 0);
     }
 }
 
@@ -734,6 +793,7 @@ static void fx_holy(s16 cx, s16 cy, u8 t, u8 n, u8 head)
 #define MT_PEAK 62                      /* ...the cloud is at its widest */
 #define MT_GONE 92                      /* ...and has thinned away */
 #define MT_HIGH 30                      /* rows above the screen it starts */
+#define MT_RISE 46                      /* rows the camera climbs, at most */
 
 static void fx_rock(s16 cx, s16 cy, u16 f, s16 *x, s16 *y)
 {
@@ -771,11 +831,11 @@ static void fx_meteor(s16 cx, s16 cy, u8 t, u8 n, u8 head)
     // victim, the way the accepted film has it -- the blast is over the area,
     // not under it.
     if (q < MT_PEAK) { g = (u16)(q - MT_FALL);
-                       rx = (s16)(10 + (s16)((u16)(g * 150U) / (MT_PEAK - MT_FALL)));
-                       ry = (s16)(6 + (s16)((u16)(g * 88U) / (MT_PEAK - MT_FALL))); }
+                       rx = (s16)(10 + (s16)((u16)(g * 140U) / (MT_PEAK - MT_FALL)));
+                       ry = (s16)(6 + (s16)((u16)(g * 42U) / (MT_PEAK - MT_FALL))); }
     else             { g = (u16)(MT_GONE - q);
-                       rx = (s16)((u16)(g * 160U) / (MT_GONE - MT_PEAK));
-                       ry = (s16)((u16)(g * 94U) / (MT_GONE - MT_PEAK)); }
+                       rx = (s16)((u16)(g * 150U) / (MT_GONE - MT_PEAK));
+                       ry = (s16)((u16)(g * 48U) / (MT_GONE - MT_PEAK)); }
     fx_blob(cx, (s16)(cy - (ry >> 1)), rx, ry, (u8)(1 + (u8)((t >> 1) & 3)));
     // The embers, which are the last thing the original shows before the
     // picture comes back. Only once the cloud is thinning: over a white sheet
@@ -1357,6 +1417,36 @@ static void fx_baked_for(u16 abil)
 // for EVERY staged ability during the ice window, not only for the one that draws
 // a spike. Wish (0x098) emptied the map for twenty frames and drew motes on it.
 // The test is now what the ability's own phase-3 primitive is.
+// METEOR'S CAMERA GOES UP TO MEET THE ROCK AND COMES DOWN WITH IT.
+//
+// The original pans 593 px into the sky to catch the meteor on its way down,
+// then follows it to the ground, and that travel is half of what the effect
+// IS. `cam_target` frames the victim at `head + FXB_CAM_PAD` above her feet,
+// so raising the head while the rock falls raises the camera: it climbs over
+// the first third of the fall and comes back down as the rock lands. The
+// camera already eases toward its target, so this is a pan and not a jump, and
+// `cam_clamp` keeps it on the map.
+//
+// It returns 0 for every other ability and every other primitive, so no other
+// framing moves. `fxb_for` is tested rather than calling `fx_baked_for`: the
+// camera runs before the effect on a frame and must not be the thing that
+// resolves the index.
+static s16 fx_cam_rise(void)
+{
+#ifdef FFT_FX_BAKED
+    u16 q;
+    if (fxb_for != st.abil || fxb_prim != FXN_METEOR || !fxb_ticks || !fx_wash_t)
+        return 0;
+    q = (u16)((u16)(fx_wash_t * 100U) / fxb_ticks);
+    if (q >= MT_FALL) return 0;         /* the blast: back on the ground */
+    if (q < MT_FALL / 3) return (s16)((u16)((u16)MT_RISE * q) / (MT_FALL / 3));
+    return (s16)(MT_RISE - (s16)((u16)((u16)MT_RISE * (u16)(q - MT_FALL / 3))
+                                 / (MT_FALL - MT_FALL / 3)));
+#else
+    return 0;                           /* no index, no primitive, no pan */
+#endif
+}
+
 static u8 fx_tall(void)
 {
 #ifdef FFT_FX_CUTAWAY_ALWAYS

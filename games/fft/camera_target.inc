@@ -48,6 +48,9 @@ static void cam_target(s16 *tx, s16 *ty)
             s16 head = fxb_headroom(st.abil);
             if (head) {
                 Feet t = unit_feet(st.rot, st.tgt);
+                // Meteor pans up to meet the rock and comes back down with it
+                // (fx_play.inc). Zero for every other ability.
+                head = (s16)(head + fx_cam_rise());
                 *tx = t.x - RT_W / 2;
                 *ty = (s16)(t.y - (head + FXB_CAM_PAD));
                 cam_clamp(tx, ty); return;

@@ -196,6 +196,7 @@ static u8 fx_tall(void);                // ...and the picture gets out of a tall
 static u8 fx_wash_hold(void);           // ...which the action's clock waits out (fx_play.inc)
 static u8 fx_washing(void);             // ...and whether the effect is on screen right now
 static u8 fx_washes(void);              // ...and whether this ability holds the picture at all
+static s16 fx_cam_rise(void);           // ...and how far the camera has climbed (Meteor)
 #if defined(FFT_CHAPTER) && defined(FFT_FX_BAKED)
 static void fx_parade_arm(void);        // ...an area cast presents its victims ONE AT A TIME
 static u8 fx_parade_next(void);         // ...the clock rewound for the next of them
@@ -5355,6 +5356,7 @@ static void cam_target(s16 *tx,s16 *ty)
         s16 head=fxb_headroom(st.abil);
         if(head){
             Feet t=unit_feet(st.rot,st.tgt);
+            head=(s16)(head+fx_cam_rise());   // Meteor pans up to the rock and back down
             *tx=(s16)(t.x-RT_W/2);*ty=(s16)(t.y-(head+FXB_CAM_PAD));
             cam_clamp(tx,ty);return;
         }
