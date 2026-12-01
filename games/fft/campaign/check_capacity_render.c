@@ -52,6 +52,13 @@ u8 game_update(void){
 #else
     if(fx_walk)fx_walk_step(1);
 #endif
+    /* AND THE CAMERA, EVERY FRAME. game_scenario places it once, which is right
+       for an effect that stands still -- but an effect may MOVE the framing:
+       Meteor's camera climbs to meet the rock and comes back down with it
+       (fx_cam_rise). Placed once, that pan is invisible, and a film that cannot
+       show it is a film of the wrong thing. The game calls cam_target on every
+       frame too. */
+    if(fx_walk){s16 tx,ty;cam_target(&tx,&ty);st.camx=tx;st.camy=ty;}
     /* the staged action is longer than ACT_END now, and the walk has to reach its end
        or the cycle check stops covering the half where the wash and the spike overlap */
     return 1;

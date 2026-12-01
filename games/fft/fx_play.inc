@@ -745,7 +745,11 @@ static void fx_holy(s16 cx, s16 cy, u8 t, u8 n, u8 head)
     // masks -- measured 123,000 cycles for a shaft 25 pixels wide.
     pat = 0x92;                         /* 10010010: a sheaf of bars, not one block */
     { u8 k = (u8)(t & 7); pat = (u8)((pat << k) | (pat >> (8 - k))); }
-    if (q < HY_BLAST) {                 /* and it is gone once the dome covers it */
+    // The column stays while the dome opens -- in the accepted film the two are
+    // on screen together -- and goes only once the dome is wide enough to have
+    // swallowed its foot. Cutting it the instant the dome started read as the
+    // beam being switched off.
+    if (q < HY_BLAST + (HY_GONE - HY_BLAST) / 2) {
         s16 x0 = (s16)(cx - HY_W - 1), x1 = (s16)(cx + HY_W + 1);
         if (x0 < 0) x0 = 0;
         if (x1 > RT_W - 1) x1 = RT_W - 1;
@@ -816,13 +820,23 @@ static void fx_meteor(s16 cx, s16 cy, u8 t, u8 n, u8 head)
         // The trail, back along its own line. Each ember is a disc and not a
         // dot: a white pixel on a white sky is nothing, and the outline is
         // what carries it -- the project's rule, at three writes.
-        for (i = 1; i <= 5; i++) {
+        // THE TRAIL HAS TO BE SEEN. At three pixels with a one-pixel outline
+        // it was a speck: the embers are discs of their own, tapering from
+        // five pixels to two, and spaced along the line the rock came down.
+        // THE TRAIL IS DOTS, NOT DISCS. The fall is where Meteor's budget is
+        // tightest -- the camera is panning, so `FFT_FX_KEEP` rebuilds the
+        // whole map on every one of those frames -- and five little discs cost
+        // 40,000 cycles there. Four white pixels with a black one under each,
+        // spaced along the line the rock came down, read as a streak for two
+        // thousand. The ROCK stays a disc: it is the thing being looked at.
+        for (i = 1; i <= 4; i++) {
             s16 tx, ty;
-            if ((u16)(i * 2U) > q) break;
-            fx_rock(cx, cy, (u16)(q - i * 2U), &tx, &ty);
-            fx_disc(tx, ty, (s16)(3 - i / 2), RS_WHITE, 1);
+            if ((u16)(i * 3U) > q) break;
+            fx_rock(cx, cy, (u16)(q - i * 3U), &tx, &ty);
+            fx_dot(tx, ty, 1); fx_dot((s16)(tx + 1), ty, 1);
+            fx_dot(tx, (s16)(ty + 1), 0); fx_dot((s16)(tx + 1), (s16)(ty + 1), 0);
         }
-        r = (s16)(3 + (s16)(q / 7U));
+        r = (s16)(4 + (s16)(q / 11U));  /* 4 px at the top of the screen, 7 at the ground */
         fx_disc(x, y, r, RS_WHITE, 1);
         return;
     }
@@ -1439,6 +1453,13 @@ static s16 fx_cam_rise(void)
         return 0;
     q = (u16)((u16)(fx_wash_t * 100U) / fxb_ticks);
     if (q >= MT_FALL) return 0;         /* the blast: back on the ground */
+    // ONE ROW A TICK, and not in steps. A pan that stands still for three
+    // frames in four would let `FFT_FX_KEEP` serve its kept picture in the
+    // middle of a wash, and the PC and the calculator then disagree about what
+    // that picture is -- reproduced twice, checksums FBF8 against EEF0. That is
+    // the FFT_FX_KEEP hole `effect-to-ti.md` already records as known and not
+    // fixed; this is not the place to open it. The pan costs a rebuilt map on
+    // every frame of the fall and that is paid for below instead.
     if (q < MT_FALL / 3) return (s16)((u16)((u16)MT_RISE * q) / (MT_FALL / 3));
     return (s16)(MT_RISE - (s16)((u16)((u16)MT_RISE * (u16)(q - MT_FALL / 3))
                                  / (MT_FALL - MT_FALL / 3)));
