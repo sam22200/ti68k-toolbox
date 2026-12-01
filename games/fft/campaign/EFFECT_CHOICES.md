@@ -35,7 +35,7 @@ above ten is spending somebody else's budget.
 ## Awaiting a verdict
 
 All measured 2026-11-30. Sheets in `x/fx-review/`, pinned with
-`ti-view --decision`.
+`ti-view --decision` (planches supprimées le 2026-12-01) ; les mesures ci-dessous font foi.
 
 | Ability | Effect | normale | gain | contraste |
 |---|---|---|---|---|

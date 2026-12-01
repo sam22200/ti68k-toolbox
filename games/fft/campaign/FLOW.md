@@ -34,7 +34,7 @@ and uses separate raised slabs with white rims. Tiles and actors are painted
 back-to-front so later grid cells cannot erase actors' feet. F1/F5 previous/next
 selection is exercised in both directions and through the roster wrap boundary.
 Each trophy row centres its icon and proportional-width name together.
-The replacement comparisons and actual-input GIF are in `x/qa/flow/review-2/new`;
+The replacement comparisons and actual-input GIF were in `x/qa/flow/review-2/new` (planches supprimées le 2026-12-01);
 their gallery decisions supersede the first four sheets.
 
 ## Sequence and state

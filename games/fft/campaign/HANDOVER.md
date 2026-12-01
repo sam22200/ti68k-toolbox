@@ -1359,7 +1359,7 @@ every assertion the human roster satisfies holds with the monster fielded, and
 the settled save keeps 4,500 gil, seven units and the monster's record at slot
 6. The board was reviewed against the ordinary one: identical scenery and
 allies, the Chocobo's wide body in place of the human at its deployed cell.
-Captures under `x/qa/flow/monster/`.
+Captures under `x/qa/flow/monster/` (planches supprimées le 2026-12-01).
 
 The 68000 side of that battle is not duplicated here: `check_monster_body.py`
 already renders thirteen actors with bodies on both CPUs, and the deployment
@@ -4061,7 +4061,7 @@ is identical. Deployment has raised white-rimmed slabs and depth-sorted actors;
 the former loop could erase actors' feet. F1/F5 is verified in both directions,
 including wrap, with an actual-input GIF. Trophy icon/name rows are centred.
 Updated88 battle checks (Gariland `8B4BB22B`) and10 UI/save replays agree PC/68000.
-Replacement comparisons/GIF are marked decisions in `x/qa/flow/review-2/new`;
+Replacement comparisons/GIF were marked decisions in `x/qa/flow/review-2/new` (planches supprimées le 2026-12-01);
 old flow markers are cleared. `review_white_edges.py` proposes white on gray
 faces, black on white, in four isolated Gariland views; active scenery remains
 unchanged. Await the new verdict before packaging/benchmarking presentation.

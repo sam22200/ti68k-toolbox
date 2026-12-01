@@ -64,7 +64,7 @@ detail layout shared by deployment; raised white-rimmed tiles and corrected
 tile/actor paint order; F1/F5 previous/next, including wrap; trophy icon/name rows
 centred together.88 battle-flow checks and10 flow UI/save replays agree PC/68000.
 New before/after sheets and actual-key GIF are marked gallery decisions under
-`x/qa/flow/review-2/new`, replacing the first flow markers. White-priority edges
+`x/qa/flow/review-2/new` (planches supprimées le 2026-12-01), replacing the first flow markers. White-priority edges
 have four isolated Gariland comparison views; source depth/masks stay unchanged
 and active scenery banks are untouched. See FLOW.md for the outstanding verdict.
 Original multi-squad deployment is confirmed: Gariland has one area; event39/
@@ -74,7 +74,7 @@ Gariland's grid. Source pyramids/arrows are also cursor/orientation indicators.
 
 **Previous flow batch —2026-10-23:** the user requested V01/S01/S02 and reactivated
 V02. All four now have actual runtime candidates; see [FLOW.md](FLOW.md).
-The four `x/qa/flow/new/flow-*.png` sheets were the initial marked gallery decisions
+The four `x/qa/flow/new/flow-*.png` sheets (planches supprimées le 2026-12-01) were the initial marked gallery decisions
 (superseded above).74 Gariland +14 Orbonne native/PC checks
 and10 flow-menu input/pixel/state/save replays pass, as do campaign unit tests.
 FSV3 preserves FSV2 parties while adding funds and deployment. Approval, complete
