@@ -282,6 +282,34 @@ one of them can be drawn.
 generator and carries its geometry in a comment. Use it to settle what the
 effect IS made of when the film and the table disagree.
 
+### THE WASH'S LENGTH IS A MEASUREMENT, NOT THE TABLE'S ROW COUNT
+
+The two bytes after the head in an `ffex` row are how many engine TICKS the
+wash lasts, and for both primitives they were set to the number of rows in the
+shape table -- 64 for Meteor -- because one tick a row is the obvious reading.
+It is the wrong one, and it makes the whole effect play **three and a half
+times too fast**:
+
+    l'original, mesure sur le film   effect_phases.py   8.64 s
+    la TI, 64 ticks a 30 fps                            2.13 s
+
+Nobody sees that as "the effect is fast". They see it as whatever part of it
+they were watching being too short -- *"le scroll qui va vers le bas doit durer
+beaucoup plus longtemps"* -- and every attempt to fix that one part by moving
+its own numbers is chasing a symptom. **Take the duration from
+`effect_phases.py` and set the ticks to it: `ticks = duree x 30`.**
+
+The table does not have to grow with it. Sixty-four rows over a hundred and
+fifty ticks is a shape that steps at 12.8 fps, which is about what the
+original's own art runs at. **But the CAMERA must be interpolated** between the
+rows: a framing that jumps three rows and then waits reads as a stutter where
+the whole point is a long, even fall. The shape may step; the framing may not.
+
+And watch the budget when you do it: a longer wash does not change the cost of
+a frame, but an interpolated camera moves on EVERY frame instead of every
+third, so every frame of the pan now pays the slide (`fx_keep.inc`) instead of
+one in three.
+
 ### What a level ladder costs, which decides how many levels you get
 
 Four greys read better than two -- a dark body against a white sky and a white

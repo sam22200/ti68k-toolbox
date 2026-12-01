@@ -767,8 +767,8 @@ typedef struct { u8 dy; u8 cx; s8 cy; u8 rx; u8 ry; } FxKey;
 // the camera stay exactly what the decoder says -- only the bloom's SIZE is
 // a budget decision, and it is one measured against the gate rather than
 // guessed. Everything the effect IS survives it.
-#define FX_BLOOM_RX   52
-#define FX_BLOOM_RY   24
+#define FX_BLOOM_RX   50
+#define FX_BLOOM_RY   20
 
 // A BLOB THAT FILLS THE SCREEN IS NOT A SHAPE, IT IS A WHITE-OUT.
 //
@@ -919,7 +919,12 @@ static void fx_rock(s16 cx, s16 cy, u16 f, s16 *x, s16 *y)
 // bell on a dimmed map. It is the wrong shape for a mass in the SKY, because
 // the sky is white (§11e) and a white mass on it is an outline and nothing
 // else -- which is what "il ne se passe rien a l'ecran" was.
-static void fx_ellipse(s16 cx, s16 cy, s16 rx, s16 ry, u8 level, u8 lumpy)
+// HALF an ellipse, so a shape can be longer one way than the other. A meteor
+// is not a ball: it has a head and it has a tail streaming back up the line it
+// came down, and a symmetric blob reads as a cloud. `dir` is -1 for the half
+// above the centre row and +1 for the half below it; the centre row belongs to
+// the downward half so it is not painted twice.
+static void fx_half(s16 cx, s16 cy, s16 rx, s16 ry, u8 level, u8 lumpy, s8 dir)
 {
     // DENTED, and more than the bell is. `fx_blob`'s wobble is +-11 % because
     // Holy's dome is a dome; a meteor is a rock on fire and reads as one only
@@ -929,27 +934,58 @@ static void fx_ellipse(s16 cx, s16 cy, s16 rx, s16 ry, u8 level, u8 lumpy)
     // repeat inside one shape.
     static const u8 wob[16] = { 128, 162, 104, 148,  94, 156, 112, 140,
                                 134,  98, 158, 118, 150, 102, 144, 126 };
-    u8 *lt, *dt, *lb, *db;
-    s16 r2, x2, dy2, x, dy, yt, yb, kx, h;
+    u8 *lp, *dp;
+    s16 r2, x2, dy2, x, dy, y, kx, h;
     if (rx <= 0 || ry <= 0) return;
     if (ry > FX_DISC_MAX) ry = FX_DISC_MAX;
-    if (cy - ry >= RT_H || cy + ry < 0) return;
     kx = (s16)(((u16)rx << 7) / (u16)ry);
-    yt = yb = cy;
-    lt = lb = (u8 *)rt_light + (s32)cy * RT_PBYTES;
-    dt = db = (u8 *)rt_dark + (s32)cy * RT_PBYTES;
+    y = cy;
+    lp = (u8 *)rt_light + (s32)cy * RT_PBYTES;
+    dp = (u8 *)rt_dark + (s32)cy * RT_PBYTES;
     r2 = (s16)(ry * ry); x = ry; x2 = r2; dy2 = 0;
     for (dy = 0; dy <= ry; dy++) {
         while (x > 0 && (s16)(x2 + dy2) > r2) { x2 = (s16)(x2 - (2 * x - 1)); x--; }
         h = (s16)(((u16)x * (u16)kx) >> 7);
         if (lumpy) h = (s16)(((u16)h * wob[(u8)((u16)dy + lumpy) & 15]) >> 7);
-        if ((u16)yt < RT_H) fx_wide_row(lt, dt, (s16)(cx - h), (s16)(cx + h), level);
-        if (dy && (u16)yb < RT_H) fx_wide_row(lb, db, (s16)(cx - h), (s16)(cx + h), level);
+        if ((dir > 0 || dy) && (u16)y < RT_H)
+            fx_wide_row(lp, dp, (s16)(cx - h), (s16)(cx + h), level);
         dy2 = (s16)(dy2 + 2 * dy + 1);
         if (dy2 > r2) break;
-        yt--; lt -= RT_PBYTES; dt -= RT_PBYTES;
-        yb++; lb += RT_PBYTES; db += RT_PBYTES;
-        if (yt < 0 && yb >= RT_H) break;
+        y = (s16)(y + dir);
+        lp += dir * RT_PBYTES; dp += dir * RT_PBYTES;
+        if (dir < 0 ? y < 0 : y >= RT_H) break;
+    }
+}
+
+static void fx_ellipse(s16 cx, s16 cy, s16 rx, s16 ry, u8 level, u8 lumpy)
+{
+    if (cy - ry >= RT_H || cy + ry < 0) return;
+    fx_half(cx, cy, rx, ry, level, lumpy, -1);
+    fx_half(cx, cy, rx, ry, level, lumpy, 1);
+}
+
+// THE TAIL IS A CONE, NOT HALF AN ELLIPSE. A half-ellipse keeps nearly its
+// full width for most of its length and only drops at the very tip, so a mass
+// with one stretched upward reads as an ARCH -- which is what it looked like.
+// A tail tapers from the head to nothing all the way along, and that is a
+// straight line, not a curve. It is also cheaper: half the rows are half as
+// wide.
+static void fx_cone(s16 cx, s16 cy, s16 rx, s16 len, u8 level, u8 lumpy)
+{
+    static const u8 wob[16] = { 128, 162, 104, 148,  94, 156, 112, 140,
+                                134,  98, 158, 118, 150, 102, 144, 126 };
+    u8 *lp, *dp;
+    s16 dy, y, h;
+    if (rx <= 0 || len <= 0) return;
+    y = cy;
+    lp = (u8 *)rt_light + (s32)cy * RT_PBYTES;
+    dp = (u8 *)rt_dark + (s32)cy * RT_PBYTES;
+    for (dy = 1; dy <= len; dy++) {
+        y--; lp -= RT_PBYTES; dp -= RT_PBYTES;
+        if (y < 0) break;
+        h = (s16)((rx * (len - dy)) / len);
+        if (lumpy) h = (s16)(((u16)h * wob[(u8)((u16)dy + lumpy) & 15]) >> 7);
+        if (h > 0 && (u16)y < RT_H) fx_wide_row(lp, dp, (s16)(cx - h), (s16)(cx + h), level);
     }
 }
 
@@ -999,16 +1035,25 @@ static void fx_ellipse(s16 cx, s16 cy, s16 rx, s16 ry, u8 level, u8 lumpy)
 // the light, and what is kept is the heart, which is where the eye goes.
 static void fx_fire(s16 cx, s16 cy, s16 rx, s16 ry, u8 lumpy)
 {
+    // A METEOR, NOT A BALL AND NOT AN ARCH. A round burning head, and a tail
+    // that TAPERS back up the line it came down -- drawn as a cone, because a
+    // stretched half-ellipse stays wide and reads as an arch. The heart of
+    // white sits in the head, which is what makes the tail read as a tail: the
+    // fire is where the rock is and the rest is only what it has burnt through.
+    s16 hr = (s16)((ry * 7) / 10);
     if (rx <= 0 || ry <= 0) return;
+    if (cy - ry * 2 >= RT_H || cy + hr < 0) return;
     if (rx * 2 >= RT_W - 48 && ry * 2 >= RT_H - 30) {
         memset(rt_light, FX_FIRE_FILL_L, RT_DRAW_BYTES);
         memset(rt_dark, FX_FIRE_FILL_D, RT_DRAW_BYTES);
         if (rx > FX_FIRE_CORE) rx = FX_FIRE_CORE;
         if (ry > FX_FIRE_CORE_Y) ry = FX_FIRE_CORE_Y;
+        hr = (s16)((ry * 7) / 10);
     } else {
-        fx_ellipse(cx, cy, rx, ry, FX_FIRE_BODY, lumpy);
+        fx_ellipse(cx, cy, rx, hr, FX_FIRE_BODY, lumpy);
+        fx_cone(cx, (s16)(cy - hr / 2), rx, (s16)(ry), FX_FIRE_BODY, lumpy);
     }
-    fx_ellipse(cx, cy, (s16)(rx / 3), (s16)(ry / 3), RS_WHITE, (u8)(lumpy + 5));
+    fx_ellipse(cx, cy, (s16)(rx / 3), (s16)(hr / 2), RS_WHITE, (u8)(lumpy + 5));
 }
 
 // WHAT METEOR ACTUALLY DOES, MEASURED ON THE ORIGINAL PLAYING IT.
@@ -1750,8 +1795,20 @@ static s16 fx_cam_rise(void)
     // rows at its peak: the screen is pure sky and stays pure sky while the
     // rock falls through nothing, then comes down with it. The table saturates
     // at 110 because past the screen height it says the same thing.
-    if (fxb_prim == FXN_METEOR)
-        return (s16)fx_meteor_key[fx_key_at((u8)fx_wash_t, (u8)fxb_ticks, FX_METEOR_N)].dy;
+    // INTERPOLATED, because the wash is now longer than the table. Sixty-four
+    // rows over a hundred and fifty ticks means each row lasts two and a bit,
+    // and a camera that jumps three rows and then waits reads as a stutter
+    // where the whole point is a long, even fall. The shape may step; the
+    // framing may not.
+    if (fxb_prim == FXN_METEOR) {
+        u16 q = (u16)((u16)(fx_wash_t ? fx_wash_t - 1 : 0) * FX_METEOR_N);
+        u16 a = (u16)(q / fxb_ticks), f = (u16)(q - a * fxb_ticks);
+        s16 d0, d1;
+        if (a >= FX_METEOR_N) a = FX_METEOR_N - 1;
+        d0 = (s16)fx_meteor_key[a].dy;
+        d1 = (s16)fx_meteor_key[a + 1 < FX_METEOR_N ? a + 1 : a].dy;
+        return (s16)(d0 + (s16)(((s16)(d1 - d0) * (s16)f) / (s16)fxb_ticks));
+    }
     // HOLY DOES NOT PAN. Its track reads 24 throughout with a few 20/21/22/23
     // in it -- decoder noise, four rows of it -- and feeding that to the camera
     // cost 90,000 cycles a frame: every wobble invalidates the kept picture.
