@@ -90,7 +90,22 @@ def export(effect_id, out, extra):
     return out, out.stat().st_size, int(m.group(1)), int(m.group(2)), int(h.group(1)) if h else 0
 
 
-def battle_frames(skill_set, index, out, frames=460, aim=None):
+def source_frames(effect_id):
+    """How many frames the effect's own timeline runs, from `--ti-plan`.
+
+    The end of the window is not a thing to guess at. The decoder knows: Holy
+    and Meteor are 229 frames each, the engine runs effects at 30 fps and the
+    film is one libretro frame at 59.5, so the effect spans 454 film frames
+    from wherever it starts. Three heuristics in a row got this wrong -- the
+    dim alone, then the dim or the flash, then adding motion, which keeps the
+    camera's slow return after Meteor's blast and never ends.
+    """
+    out = sh([PY, HERE / 'effect_anim.py', str(effect_id), '--ti-plan'])
+    m = re.search(r'(\d+) frames for one victim', out)
+    return int(m.group(1)) if m else 0
+
+
+def battle_frames(skill_set, index, out, frames=680, aim=None, source=0):
     """The ORIGINAL playing it in a real Gariland battle, whole screen.
 
     This is the left panel whenever the ability can be staged, and it is what
@@ -101,6 +116,14 @@ def battle_frames(skill_set, index, out, frames=460, aim=None):
     at nearly twice the size the original plays it.
 
     The run is cached: the emulator takes minutes and the frames do not change.
+
+    **LONG ENOUGH, and that is a number and not a guess.** `--ti-plan` says
+    Holy and Meteor are 229 frames of effect; the engine runs effects at 30 fps
+    and the film is one libretro frame at 59.5, so the effect alone spans 454
+    film frames -- and it does not start until about 140, after the walk, the
+    camera and the ability name. A 460-frame film therefore stopped 140 frames
+    SHORT of the end, every time, which is what "il manque la fin" was. It was
+    never the window and never the GIF.
     """
     from PIL import Image
     out.mkdir(parents=True, exist_ok=True)
@@ -129,17 +152,40 @@ def battle_frames(skill_set, index, out, frames=460, aim=None):
     # them off before the half everybody remembers. The frames that matter are
     # the ones FAR FROM the resting brightness, in either direction, which is
     # the same rule and not a special case.
-    lum = [sum(im.convert('L').resize((80, 60)).getdata()) / 4800.0 for im in ims]
+    # BRIGHTNESS *AND* MOTION. The brightness rule alone ends the window when
+    # the picture comes back towards its resting level -- and Meteor's blast
+    # burns down for another 86 frames after that, embers still falling. The
+    # effect is over when the picture is BOTH near its resting brightness again
+    # AND has stopped changing faster than the battle's own idle, for a run of
+    # frames. Measured on the films, idle is about 5 on this scale and the
+    # effect runs at 10 to 60.
+    import numpy as np
+    small = [np.asarray(im.convert('L').resize((80, 60)), dtype=np.int16) for im in ims]
+    lum = [float(a.mean()) for a in small]
+    move = [0.0] + [float(np.abs(small[i] - small[i - 1]).mean())
+                    for i in range(1, len(small))]
     bright = sum(lum[:5]) / 5.0
-    off = [i for i, v in enumerate(lum) if v < bright * 0.6 or v > bright * 1.4]
-    if off:
-        if off[-1] >= len(ims) - 2:
-            print('effect_review: le film s\'arrete PENDANT l\'effet (%d images, '
-                  'encore actif a la derniere) -- augmente --frames' % len(ims),
-                  file=sys.stderr)
-        a, b = max(0, off[0] - 4), min(len(ims) - 1, off[-1] + 4)
-        ims = ims[a:b + 1]
-    return ims
+    idle = max(2.0, float(np.percentile(move[5:60], 80)) * 1.6) if len(move) > 60 else 4.0
+    busy = [i for i, v in enumerate(lum)
+            if abs(v - bright) > bright * 0.25 or move[i] > idle]
+    if not busy:
+        return ims
+    a = max(0, busy[0] - 4)
+    # THE START IS MEASURED, THE LENGTH IS KNOWN. The picture says when the
+    # effect begins -- the dim, the first frame far from rest -- and the
+    # decoder says how long it runs. Nothing after that is the effect: Meteor's
+    # camera takes another hundred frames to come back, and every rule based on
+    # the picture alone kept chasing it.
+    if source:
+        b = a + int(round(source / 30.0 * PS1_FPS)) + 12
+        if b > len(ims) - 1:
+            print('effect_review: LE FILM EST TROP COURT -- %d images, il en faut %d '
+                  '(%d images d\'effet). Efface le cache et augmente --frames.'
+                  % (len(ims), b + 1, source), file=sys.stderr)
+            b = len(ims) - 1
+    else:
+        b = min(len(ims) - 1, busy[-1] + 6)
+    return ims[a:b + 1]
 
 
 def original_frames(effect_id, out, centre=None):
@@ -504,7 +550,8 @@ def main():
         work = Path(tmp)
         if a.skill_set is not None and a.index is not None:
             cache = a.ps1_cache or (a.out / ('ps1-e%03d' % a.id))
-            ps1 = battle_frames(a.skill_set, a.index, cache, aim=a.aim)
+            ps1 = battle_frames(a.skill_set, a.index, cache, aim=a.aim,
+                                source=source_frames(a.id))
             panels = [(ps1, 'ORIGINAL  PS1, vraie bataille', (0, len(ps1) - 1))]
         else:
             orig = original_frames(a.id, work / 'orig', a.centre)
