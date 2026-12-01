@@ -8025,7 +8025,13 @@ void game_render(void)
 #ifdef FFT_FX_KEEP
     // Only the focused unit's pose is wanted while the picture is kept: the others
     // hold theirs, so decoding a new one for them would be work thrown away.
-    if (served) { actor_show(vis, st.atk); actor_show(vis, st.tgt); W->actor_budget = 0; }
+    // ...and ALSO on the frames the picture cannot be kept. Meteor's camera pans,
+    // which invalidates the kept picture every frame it moves, and those frames
+    // were then paying for thirteen new poses on top of the full rebuild. The
+    // concession is the one the kept picture already makes and the one the wash
+    // makes bearable: during a wash the units that are not in the action hold
+    // their pose. The two the action concerns keep animating.
+    if (served || W->fx_sel) { actor_show(vis, st.atk); actor_show(vis, st.tgt); W->actor_budget = 0; }
     else
 #endif
     actor_animate(vis);

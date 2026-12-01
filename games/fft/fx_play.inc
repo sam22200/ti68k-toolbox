@@ -785,8 +785,19 @@ static void fx_holy(s16 cx, s16 cy, u8 t, u8 n, u8 head)
     }
     if (q >= HY_BLAST && q < HY_GONE) {
         u16 g = (u16)(q - HY_BLAST), span = HY_GONE - HY_BLAST;
-        fx_blob(cx, (s16)(cy - 10), (s16)(14 + (s16)((u16)(g * 140U) / span)),
-                (s16)(6 + (s16)((u16)(g * 34U) / span)), 0);
+        // THE BELL, MEASURED ON THE ACCEPTED MOCK-UP and not guessed again.
+        // Its white blob was traced frame by frame (scipy, largest white
+        // component, the sheet is the 160x100 screen at x2): it opens at
+        // rx 24 ry 35 -- TALLER than wide, a bell -- and grows to rx 79
+        // ry 40, centred ten rows above the victim's feet throughout.
+        //
+        // What was here grew 14 -> 154 wide by 6 -> 40 tall: it started as a
+        // flat sliver on the ground and ended twice as wide as the screen, so
+        // it never read as a bell at all, only as a white band creeping up
+        // from the bottom edge. Half of that was the framing (below) and half
+        // was these four numbers.
+        fx_blob(cx, (s16)(cy - 10), (s16)(24 + (s16)((u16)(g * 55U) / span)),
+                (s16)(35 + (s16)((u16)(g * 5U) / span)), 0);
     }
 }
 
@@ -1506,7 +1517,13 @@ static u8 fx_cutaway_action(void)
     // not repeated per frame (that cost 40,000 cycles a frame to the whole
     // catalogue); `fx_baked_for` is a no-op once the ability is resolved.
     fx_baked_for(st.abil);
-    if (fx_baked_has(st.abil)) return (u8)(fxb_prim == FXN_METEOR);
+    // NO BAKED EFFECT TAKES A CUT-AWAY ANY MORE, Meteor included. Looked at
+    // frame by frame on the review sheet, the flat field was not a concession
+    // but a hole: of twelve images pulled out of Meteor's panel, four were the
+    // board, two the blast, and the rest an empty grey rectangle with one
+    // silhouette standing in it. The map is what the effect plays OVER, and
+    // the accepted four-grey mock-up keeps it.
+    if (fx_baked_has(st.abil)) return 0;
 #endif
     kind = (u8)(st.effect_kind & EFFECT_KIND_MASK);
     return (u8)(kind < FX_KINDS && fx_table[kind][3] == FXP_SPIKE
@@ -1538,7 +1555,7 @@ static u8 fx_tall(void)
     // looked up again on every frame of every ability -- and that cost about
     // 40,000 cycles a frame to EVERY effect in the catalogue.
     fx_baked_for(st.abil);
-    if (fxb_prim == FXN_METEOR) return 1;
+    if (fxb_entry || fxb_prim) return 0;        /* a baked effect keeps its map */
 #endif
     if (fx_wash_t >= FX_ICE_LEN * 2) return 0;
     kind = (u8)(st.effect_kind & EFFECT_KIND_MASK);
