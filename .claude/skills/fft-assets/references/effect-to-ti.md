@@ -61,6 +61,37 @@ film of THAT, on the same board. Both of those already have one in the
 session's scratchpad and they read perfectly well. **Do not ask a person to
 judge a picture of a method you have already ruled out.**
 
+### BOTH PANELS ARE ON THE MAP. There is no decision tile without `--set`.
+
+A tile whose left panel is `effect_anim.py`'s quads on black is **not a
+comparison and must never be pinned**. It puts a shape next to a scene and asks
+a person to judge a transcription from it, which cannot be done: it carries no
+scale, no background, no framing and no contrast -- and those four are the
+whole of what goes wrong between the disc and the calculator.
+
+    # LA tuile de decision, les deux panneaux sur le terrain
+    effect_review.py 47 --abil 0x02c --prim 3 --ticks 64 --head 66 --global \
+                        --set 0x0c --index 12      # <- Meteor
+    effect_review.py 15 --abil 0x00f --prim 2 --ticks 77 --head 66 \
+                        --set 0x0a --index 15      # <- Holy
+
+`--set SET --index N` is what switches the left panel to `battle_frames()`: the
+original playing the ability in a real Gariland battle, whole screen, cached
+under `x/fx-review/ps1-eNNN/`. `effect_film_ps1.py --help` carries the pairs
+(`0x0c 12` Meteor, `0x0a 15` Holy, `0x0b 1` Fire 2, `0x0b 15` Flare,
+`0x0c 0` Haste, `0x1d 0` Stasis Sword). The emulator run takes minutes and is
+cached, so there is no excuse for skipping it after the first time.
+
+**The quads-on-black view is a DEBUG view and it is yours alone.** Use it to
+check a decode, to find an emitter, to see a shape without a background. Never
+put it in front of a person as the thing to compare against.
+
+And the omissions it hides are not small: pinned without the map, Meteor's
+sheet showed a left panel that ends in darkness and a right panel in which
+nothing happens at all. With the map, the same two panels say in one look that
+the original's climax is a mass of fire over three quarters of the screen and
+that ours was a five-pixel pebble.
+
 **AND WHEN THE VERDICT IS IN, WRITE IT DOWN.** The chosen variant's
 `effect_export.py` line goes into `campaign/Makefile`, and its row into
 `campaign/EFFECT_CHOICES.md` with what the other two cost and what was being
@@ -152,6 +183,122 @@ climb off. The user judges the sheet. Measure the sheet.
 
     # ce que ca donne, mesure et pas devine
     decalage de la carte, image par image, sur la PLANCHE -- pas sur le film
+
+## 0a-ter. THE PIVOT DESCRIPTION: write the effect down before you draw it
+
+**Nothing is coded until this exists.** It is half a page, it lives in
+`campaign/EFFECT_CHOICES.md` beside the effect's row, and every line of it is
+either a measurement or a quotation -- never a recollection.
+
+It exists because the two effects that cost the most round trips failed the
+same way, and it was never a coding mistake: **the thing the effect is named
+after was drawn at a tenth of its real size, and the loudest second of it was
+drawn as a blank screen.** Both were a failure to understand the effect, and
+you cannot debug an understanding that was never written down.
+
+### The form
+
+    EFFET    <nom>   E<NNN> / 0x<abil>
+    SOURCES  film   effect_film_ps1.py <set> <index>   -> x/fx-review/ps1-eNNN
+             phases effect_phases.py x/fx-review/ps1-eNNN --rows <N>
+             table  effect_shape.py <id> --name <nom>   -> fx_shape_<nom>.h
+             code   sources/fft_decomp/<fichier>:<fonction>
+             texte  <une description exterieure, si tu en trouves une>
+
+    SUJET    <l'objet que l'effet EST>          <- §2 : ce qu'on garde
+    LUMIERE  <ce qui l'entoure>                 <- §2 : ce qui saute en premier
+
+    PHASES   une ligne par phase, sortie d'effect_phases.py, avec
+             les images, la duree, la luminosite et le % d'ecran couvert
+
+    FOND     l'original : <noir / clair>        la TI : <blanc (§11e)>
+             -> <ce que l'inversion impose aux niveaux>
+
+    CAMERA   <ce que la camera fait, en lignes d'ecran>
+
+    TABLE    ligne a..b   -> <phase>
+             lignes VIDES -> <ce qu'elles sont vraiment>
+
+### The four questions it forces, and why each one has already been got wrong
+
+1. **WHAT IS THE SUBJECT, AND HOW BIG IS IT?** `effect_phases.py` prints the
+   share of the screen the effect covers, frame by frame. Meteor's mass reaches
+   **82 % of the screen**; it was drawn five pixels across. That single number
+   is the difference between a fireball and a pebble, and it is free to read.
+
+2. **WHAT DO THE EMPTY ROWS OF THE TABLE MEAN?** `effect_shape.py` writes the
+   largest blob per frame, and **a frame with no largest blob is almost always
+   the frame the effect is BIGGEST on** -- when every pixel is lit there is no
+   blob to find. Meteor's rows 16 to 27 are empty, and rows 16 to 27 are its
+   climax. Reading them as "nothing happens here" drew a blank screen over a
+   fifth of the effect. Line the phases up against the table *once*, in the
+   pivot description, and the empty rows get a name.
+
+3. **WHICH WAY ROUND IS THE BACKGROUND?** The original casts a bright effect on
+   a sky it DARKENS to a mean of 7. The TI's sky is white and `fx_dark()`
+   cannot darken white -- the dim is defined to preserve it. So a bright mass
+   transposed faithfully becomes **invisible**, and the honest transposition is
+   the photographic negative: a dark body with a bright heart. Write down which
+   way round the original is; it decides every level you pick afterwards.
+
+4. **IS IT ANCHORED TO A VICTIM OR TO THE SCREEN?** An effect whose index entry
+   carries `*` is global, and the decoder's frame is already a screen with the
+   effect file's own camera applied. Converting it to feet-relative through
+   `FX_KEY_FEET_X/Y` counts the pan twice: Meteor's camera climbs ninety-five
+   rows, so the victim's feet sit a hundred and fifty rows down and the mass
+   lands off the bottom of the screen. And `fx_play` returned early whenever
+   the victim was off screen at all, which during that climb is **the whole of
+   the effect's loudest phase**.
+
+### The outside sources, and what they are good for
+
+Look the ability up -- a FAQ, a mechanics list, a wiki, the decompilation's own
+function name. What it buys you is **the vocabulary**, not the numbers: that
+Meteor is "a meteor called down on the area", that Holy is "a pillar of light".
+That is what names the phases and tells you which one is the SUBJECT when §2
+asks. **Never take a size, a duration or a colour from a description.** Those
+come from the film, and only from the film; a page that says "a huge explosion"
+and a measurement that says 82 % of the screen are not the same fact, and only
+one of them can be drawn.
+
+`sources/fft_decomp` is the third source and the most precise one: it names the
+generator and carries its geometry in a comment. Use it to settle what the
+effect IS made of when the film and the table disagree.
+
+### What a level ladder costs, which decides how many levels you get
+
+Four greys read better than two -- a dark body against a white sky and a white
+heart against the body are both a full step of contrast, where a black rim
+round a white centre is a RING. But the levels are not free and the price is
+not where it looks:
+
+    4 ellipses imbriquees, taille de l'impact       fx_play  281,386
+    les memes 4 niveaux en BANDES concentriques     fx_play  404,690   <- pire
+    2 niveaux : corps gris fonce + coeur blanc      fx_play  153,680
+
+**The cost is the CALL to `fx_wide_row`, not the bytes it writes.** Bands write
+every pixel once instead of four times and are still worse, because four long
+spans a row beat seven short ones. So the lever is the NUMBER OF LEVELS, never
+the overdraw -- and two of them, chosen for contrast, is what fits.
+
+And past about seven tenths of the screen a shape stops being a shape:
+
+    une ellipse quasi plein ecran                            127,000
+    deux memsets couvrant les memes pixels                     5,000
+
+A frame has roughly **148,000 cycles** for `fx_play` once the board, the kept
+picture and the dimming are paid for. Price the primitive against that number
+and not against the budget, which is already spent.
+
+### Then, and only then, §0a-bis -- and it is not optional
+
+The pivot description says what to draw. **It does not say whether you drew
+it**, and the gap between those two has been the whole cost of this file. So
+the image check of §0a-bis runs on every iteration, against the same artefact
+the person will be shown: the original on the map above, yours on the map
+below, stacked, looked at. Three passes of your own; never ten of theirs.
+
+---
 
 ## 0b. BAKE OR DRAW? Decide this BEFORE you trim anything.
 

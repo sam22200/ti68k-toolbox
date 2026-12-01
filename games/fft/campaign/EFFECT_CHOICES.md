@@ -164,6 +164,59 @@ that would not hold 30 fps on a full board, and it should come down before the
 layer is switched on in the shipped chapter. The likely lever is the one §11h
 names: a fireball is a solid block of six bytes a row where a blade is one.
 
+## Description pivot -- Meteor (E047 / 0x02c)
+
+`effect-to-ti.md` §0a-ter. Ecrite APRES coup pour Meteor, et c'est exactement
+ce qui a coute cher : chacune des quatre questions qu'elle pose avait une
+mauvaise reponse dans le code, et aucune n'etait visible dans un chiffre.
+
+    EFFET    Meteor   E047 / 0x02c
+    SOURCES  film   effect_film_ps1.py 0x0c 12   -> x/fx-review/ps1-e047 (680 img)
+             phases effect_phases.py x/fx-review/ps1-e047 --rows 64
+             table  effect_shape.py 47 --name meteor --centre 42,96,0 --keep 0,2
+             code   sources/fft_decomp (generateur parametre, cf. CLAUDE.md)
+
+    SUJET    le meteore : une masse de feu qui tombe sur la zone
+    LUMIERE  les braises, la trainee, le rougeoiement de la carte
+
+    PHASES   (effect_phases.py, repos lum 54.4 / feu 35.4 %)
+             DARK   148..240   1.55 s   lum  14.4   feu  0.2 -> 33.7 %   lignes  0..11
+             FIRE   241..363   1.38 s   lum 110.8   feu 50.4 -> 89.6 %   lignes 11..26
+             impact 364..459   1.60 s   lum  69.5   feu 29.6 -> 47.8 %   lignes 26..38
+             WHITE  480..656   2.96 s   lum 244.1   feu 91.8 -> 100  %   lignes 41..63
+             pic de couverture : 100 % a l'image 493
+
+    FOND     l'original : il NOIRCIT le ciel (lum 54 -> 7) et y pose une masse
+             claire.  la TI : le ciel est blanc et `fx_dark()` ne peut pas
+             noircir du blanc, c'est sa definition meme (§11e).
+             -> inversion : corps sombre, coeur clair. Et les quatre gris, pas
+                deux : blanc / gris clair / gris fonce / bord noir, sinon la
+                masse se lit comme un ANNEAU parce que son coeur blanc est le
+                meme blanc que le ciel derriere.
+
+    CAMERA   la piste du fichier monte a 551 px ; mise a l'echelle de la portee
+             reelle de `cam_clamp` elle fait 95 lignes (fx_shape_meteor.h).
+
+    TABLE    0..11    la chute : rx 5, ry 7, cy 1 -> 60
+             12..27   VIDES -- et ce sont les images ou l'effet est le PLUS
+                      GROS : a 90 % de couverture il n'y a plus de "plus gros
+                      blob" a trouver. Les lire comme "il ne se passe rien" a
+                      dessine un ecran vide sur un cinquieme de l'effet.
+             15       46x50, le seul temoin de la masse dans le trou
+             28..46   l'impact, rx 57 -> 31, qui s'ecrase et s'etale
+             47..63   rx 29 -> 66 qui grandit : c'est le blanc total vu par un
+                      detecteur de blob, pas une boule qui regrandit
+
+**ANCRAGE.** L'entree d'index porte `*` : l'effet est global. Le repere du
+decodeur EST deja un ecran de 160x100 avec la camera du fichier appliquee, donc
+le convertir en coordonnees-pieds par `FX_KEY_FEET_X/Y` compte le travelling
+deux fois. La camera monte de 95 lignes, les pieds de la victime se retrouvent
+150 lignes plus bas, et la boule de feu atterrit sous l'ecran. Pire : `fx_play`
+sortait des que la victime n'etait plus visible -- c'est-a-dire pendant toute
+la phase la plus bruyante de l'effet.
+
+---
+
 ## What the variants cost, in general
 
 The gain variant is paid in frames per second and in nothing else: Fire 2 gives
