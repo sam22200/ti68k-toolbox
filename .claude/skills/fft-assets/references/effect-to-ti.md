@@ -95,6 +95,47 @@ own peak sits 39 to 68 % through its window -- so the one at ACT_HIT collides.
 Four of the seven have a narrow hot zone and can be scheduled around it; Flare
 and Meteor cannot. Nothing in this recipe fixes that; it is the open problem.
 
+## 0a-bis. PRE-VERIFICATION: look at both, yourself, before showing anything
+
+**Switch: `PRE_CHECK` — on by default. The user turns it off by saying so, and
+it is then skipped entirely. Say which it was in the report.**
+
+§0a says no effect ships without a human verdict. This is what happens BEFORE
+that verdict is asked for, and it exists because asking for it too early cost
+ten round trips on Meteor alone: each one was me guessing a number, showing a
+sheet, and being told it was wrong. The human is the judge of the LOOK. They
+are not the debugger of the transcription, and must not be used as one.
+
+So, up to **three** passes, and you do all three yourself:
+
+1. **Watch the original, with screenshots.** Not the decoder's contact sheet --
+   the effect playing in a real battle (`effect_film_ps1.py`). Pull ten to
+   twelve frames out of it and READ them. Write down, in one line each, what
+   the effect actually IS: what moves, where it starts and ends, what the
+   camera does, which single shape carries it. "A rock falls from off-screen
+   while the camera climbs into empty sky, then a wide lumpy cloud rises from
+   the ground." If you cannot write that line, you cannot port it.
+2. **Watch yours, with screenshots, the same way.** Same count of frames, from
+   the TI panel of the review sheet -- which is the real engine
+   (`build_carrier` compiles `check_capacity_render.c`, which includes
+   `gariland.c`). Write the same line for it.
+3. **Compare the two lines, not the two pictures.** The question is never "is
+   it pretty", it is **"is it the same idea"**. A missing camera move, a shape
+   that arrives at the wrong moment, a blast that is a band instead of a bell:
+   those are transcription faults and they are yours to find.
+4. **Fix and repeat, at most three times.** If the third pass still disagrees,
+   STOP and say what disagrees and why you could not close it. Three rounds of
+   your own are cheap; ten of the user's are not.
+
+**And verify on the ARTEFACT YOU ARE ABOUT TO SEND, not on the engine.** The
+single most expensive mistake in this whole file: Meteor's camera pan was
+traced in the engine at 46 rows and reported as working, ten times, while the
+review sheet showed zero -- the sheet's window started at the blast and cut the
+climb off. The user judges the sheet. Measure the sheet.
+
+    # ce que ca donne, mesure et pas devine
+    decalage de la carte, image par image, sur la PLANCHE -- pas sur le film
+
 ## 0b. BAKE OR DRAW? Decide this BEFORE you trim anything.
 
 Two roads leave the disc and only one of them suits a given effect.
@@ -734,6 +775,58 @@ frames a second instead of 30 while the camera pans. PC and 68000 agree
 risk, because the camera's HOLD was called safe precisely *because* Meteor took
 the cut-away and had no kept picture to serve mid-wash. It has one now, and they
 still agree.
+
+### STOP FITTING CURVES BY EYE: the shape is in the decoder  (2026-11-30)
+
+Holy's bell and Meteor's cloud were curves I fitted to a GIF -- `rx` 14 -> 154,
+`ry` 6 -> 40, a camera rising 46 rows. Every number a guess, every guess a
+round trip, and the loop could not converge because there was no source of
+truth in it, only my eye on a picture someone else had to judge.
+
+**The accepted four-grey mock-up was already using one.** `ship.py` does not
+draw anything: it DECODES the original (`EFFECT/E015.BIN`), thresholds it into
+four greys, and replaces only the largest blob with the ellipse the port would
+draw; its camera comes from the effect file's own track. The mock-up IS the
+original, quantised. So the primitive's job is to replay it, not to re-invent
+it, and `tools/effect_shape.py` writes that out:
+
+    typedef struct { u8 dy; u8 cx; s8 cy; u8 rx; u8 ry; } FxKey;
+
+Five bytes a TI frame -- the camera offset, and the largest blob's centre and
+radii in the decoder's frame (feet at 80,56 on 160x100). **77 rows for Holy,
+64 for Meteor: 705 bytes for both**, against the 6 KB of a real bank. The
+texture stays procedural (the sheaf of bars in Holy's column, Meteor's embers,
+the outline): it costs nothing and it was never what was wrong.
+
+What the table killed outright, because the decoder answers all of them:
+
+* `MT_FALL`, `MT_PEAK`, `MT_GONE`, `HY_BLAST`, `HY_GONE` -- the phase marks.
+  The rock and the cloud are the same table row told apart by its size (5x7
+  while falling, forty to sixty across once it lands);
+* `MT_RISE 46`, `MT_CLIMB`, `MT_HOLD` -- the pan. **The original climbs 551
+  rows at its peak**: the screen is pure sky and stays pure sky while the rock
+  falls through nothing. Forty-six was a tenth of it;
+* the growth curves. Holy's bell is rx 29 -> 80 with ry pinned at 40 to 47,
+  arriving at frame 34 of 77.
+
+Three things that are NOT in the decoder and have to be decided:
+
+* **a flat track is a flat track.** Holy's reads 24 throughout with a few
+  20/21/22/23 in it -- decoder noise, four rows -- and feeding that to the
+  camera cost **90,000 cycles a frame**, because every wobble invalidates the
+  kept picture. Range under a tenth of the screen means return 0;
+* **the saturation.** The pan is clamped to 110 in the table: past the screen
+  height it says the same thing for a tenth of the room;
+* **the climb only** (`max(0, dy)`), as the mock-up clamps it. Above a map
+  there is sky to slide into; below it there is ground, and sliding up leaves
+  a white band where the street should be.
+
+**The honest cost: Holy 380,286 and Meteor 429,630 against 360,000.** The
+real shape is bigger than the one I had fitted -- Holy's bell is 160x94 where
+my guess was 160x80 -- and the real camera moves on far more frames. Flipping
+`fx_tall()` on for the sky frames was tried and measured WORSE (48 frames
+served fell to 33, peak 429,630 -> 440,774): it is the same churn the cut-away
+was removed for.
 
 ### THE CAMERA HEAD IS PART OF THE PICTURE, not just of the framing
 

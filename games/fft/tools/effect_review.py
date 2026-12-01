@@ -75,7 +75,7 @@ CAM_REACH = 82                         # rows cam_target can actually use above 
 # sixty-four palette entries instead of a hundred and twenty-eight, keeps the
 # sheet about the weight it was. The TI panels are four greys and the original
 # half resolution, so the palette loses nothing.
-MAX_GIF_FRAMES = 110
+MAX_GIF_FRAMES = 240
 GIF_COLOURS = 32
 PS1_FPS = 59.5
 TI_FPS = 30.0
@@ -506,8 +506,26 @@ def compose(panels, title, out, height, panel_w=336):
     # still stretch cannot stall the sheet.
     ref = picks[0]
     gaps = [ref[j + 1] - ref[j] for j in range(len(ref) - 1)]
-    ms = [max(60, min(400, int(round(g * 1000.0 / PS1_FPS)))) for g in gaps]
+    raw = [g * 1000.0 / PS1_FPS for g in gaps]
+    # A GIF CANNOT PLAY 59.5 fps, so say which it is giving up. Browsers turn
+    # anything under 20 ms into 100 and nothing under ~50 plays evenly, so a
+    # 7.85 s window sampled finely enough to be smooth -- a step of two source
+    # frames -- wants 34 ms an image and cannot have it. Clamping each image to
+    # a 60 ms floor on its own would stretch only the fast parts and leave the
+    # slow ones alone, which distorts the very pacing the sheet is judged on.
+    # So the WHOLE strip is stretched by one factor instead: every ratio is
+    # preserved, the fastest image lands exactly on the floor, and the title
+    # says by how much. Uniform slow motion, not a variable one.
+    # Taken from the MEDIAN step, not the smallest: one image that happens to
+    # stand for a single source frame would otherwise stretch the whole strip
+    # by 3.6 and make a twenty-four second sheet. Capped at 2, so the handful
+    # of images below the floor are the only uneven ones.
+    _m = sorted(raw)[len(raw) // 2] if raw else 60.0
+    slow = min(2.0, max(1.0, 60.0 / _m))
+    ms = [max(60, min(400, int(round(v * slow)))) for v in raw]
     ms = [ms[0]] + ms if ms else int(round(1000.0 * real / max(1, len(out_frames))))
+    if slow > 1.05:
+        title = '%s   |   RALENTI x%.1f (le GIF ne tient pas 59,5 im/s)' % (title, slow)
     # THE FOUR GREYS ARE NOT NEGOTIABLE. Quantising the whole strip adaptively
     # lets the PS1 panel's colours win the palette and the calculator's greys get
     # mapped to the nearest of them -- the TI panel came out GREEN, which is the
