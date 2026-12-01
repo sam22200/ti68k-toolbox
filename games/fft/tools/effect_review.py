@@ -50,15 +50,19 @@ PY = str(ROOT / 'tools/pyenv/bin/python')
 TTBIN = ROOT / 'tools/gcc4ti-bin/bin/ttbin2oth'
 POOL = '4132,3000,6448,9510'           # FX_POOL, campaign/Makefile
 CAM_REACH = 82                         # rows cam_target can actually use above the feet
-# A SHEET IS WATCHED, SO IT HAS TO PLAY AT A WATCHABLE RATE. The cap was 35
-# frames, from the days of four panels at 1360 px, and the duration was written
-# as `66 * step` so the total length stayed honest -- which with a 150-frame
-# window meant one frame in five, each held 330 ms: THREE frames a second. The
-# sheet was then "slow" and looked as though it never reached its end, and none
-# of that was the browser or the number of tiles on the page. Two panels at 696
-# px are a quarter of the old file, so the cap can carry a real frame rate.
-MAX_GIF_FRAMES = 90
-MAX_GIF_MS = 100                       # 10 fps floor: never hold a frame longer
+# A SHEET IS WATCHED, SO IT HAS TO PLAY AT A WATCHABLE RATE, AND AT THE RIGHT
+# ONE. The cap was 35 frames and the duration `66 * step`, which held each
+# survivor 330 ms: THREE frames a second, and 66 ms was wrong anyway.
+#
+# The two machines do not run at the same rate and the panels have to be timed
+# from their own: the PlayStation film is one libretro frame a picture at
+# **59.5 fps** (measured: effect_stage_set's 22 frames in 0.37 s), and the
+# carrier films one picture an engine frame at 30. The sheet is then as long as
+# the longer of the two windows really is, and neither side is slowed down to
+# match the other.
+MAX_GIF_FRAMES = 110
+PS1_FPS = 59.5
+TI_FPS = 30.0
 
 
 def sh(cmd, cwd=None):
@@ -221,23 +225,28 @@ def film(binary, work, tag, effect_id, abil, head, bank, global_, frames, prim=N
 
 
 def dim_window(ims):
-    """The frames the picture is DARKENED for: the wash, on either machine.
+    """The frames the picture is FAR FROM ITS RESTING BRIGHTNESS: the wash.
 
-    One rule for both sides. The original dims while a staged effect plays and
-    so does the port -- that is the whole point of the staged bit -- so the
-    frames under 60 % of the opening brightness are the effect, on a PS1 film
-    and on a TI film alike. The generic "differs from frame zero" window calls
-    a camera move and an ability name active too, which is how a menu came to
-    be played against a fireball.
+    One rule for both sides. A staged effect darkens the picture -- that is the
+    whole point of the staged bit -- so the frames outside 60 % to 140 % of the
+    opening brightness are the effect, on a PS1 film and on a TI film alike,
+    and a camera move or an ability name is not.
+
+    IN EITHER DIRECTION, and that word is the whole of it. The rule used to be
+    the dim alone, and Holy's dome and Meteor's blast are the half of each one
+    that goes BRIGHT: measured on the 300-frame film, the dim rule kept frames
+    44 to 51 -- EIGHT images of a 256-image effect -- and that is what "the
+    animation never reaches its end" was. It was never the GIF and never the
+    browser.
     """
     lum = [sum(im.convert('L').resize((64, 48)).getdata()) / 3072.0 for im in ims]
     if not lum:
         return None
-    bright = sum(lum[:5]) / 5.0
-    dark = [i for i, v in enumerate(lum) if v < bright * 0.6]
-    if not dark:
+    rest = sum(lum[:5]) / 5.0
+    off = [i for i, v in enumerate(lum) if v < rest * 0.6 or v > rest * 1.4]
+    if not off:
         return None
-    return max(0, dark[0] - 3), min(len(ims) - 1, dark[-1] + 3)
+    return max(0, off[0] - 3), min(len(ims) - 1, off[-1] + 3)
 
 
 def active(ims):
@@ -307,6 +316,13 @@ def compose(panels, title, out, height, panel_w=336):
     # dozen, so nothing is lost and the file falls by about five to one.
     step = max(1, -(-len(out_frames) // MAX_GIF_FRAMES))   # ceil: // gives 1 below 2x
     out_frames = out_frames[::step]
+    # Real time, from the longest window: the PS1 panel at 59.5 and the TI ones
+    # at 30. Clamped so a very short effect is not a strobe and a very long one
+    # is not a slideshow.
+    real = max((b - a + 1) / (PS1_FPS if k == 0 else TI_FPS)
+               for k, (a, b) in enumerate(spans))
+    ms = int(round(1000.0 * real / max(1, len(out_frames))))
+    ms = 40 if ms < 40 else 140 if ms > 140 else ms
     # THE FOUR GREYS ARE NOT NEGOTIABLE. Quantising the whole strip adaptively
     # lets the PS1 panel's colours win the palette and the calculator's greys get
     # mapped to the nearest of them -- the TI panel came out GREEN, which is the
@@ -328,8 +344,7 @@ def compose(panels, title, out, height, panel_w=336):
     pal.putpalette(ramp + adaptive)
     out_frames = [f.quantize(palette=pal, dither=Image.NONE) for f in out_frames]
     out_frames[0].save(out, save_all=True, append_images=out_frames[1:],
-                       duration=min(MAX_GIF_MS, int(66 * step)), loop=0,
-                       optimize=True, disposal=1)
+                       duration=ms, loop=0, optimize=True, disposal=1)
     return out
 
 
