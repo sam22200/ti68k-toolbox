@@ -1454,20 +1454,32 @@ mechanical tests outright -- Holy stands 128 px above feet the camera reaches
 halves the view and pans 593 px into the sky -- and both are routines on the
 PlayStation too (E015 is three mesh overlays, E047 one).
 
-**What they cost is the frame, not the disc**, and the first versions did not
-fit it: 451,944 and 739,536 cycles against the 360,000 ceiling, measured on the
-13-actor board. What brought them down, in order of how much it was worth:
+**What they look like was accepted before it was coded**:
+`x/fx-review/holy-procedural.gif` and `meteor-procedural.gif` -- the decoded
+effect in four greys over the real board with its one big blob replaced by a
+drawn shape. A wide white column with dark seams, and a white dome with a grey
+shoulder and a black outline, dented for Meteor. The first version of these
+primitives invented something else (a dither ladder washing the whole screen
+white) and that was a regression, not a simplification: a flat wash has no edge
+and no centre.
 
-- a screen-wide wash in `u32` instead of bytes: 126,000 cycles to 14,000;
-- a filled circle walked by ROW POINTERS, with its outline written through the
-  same pointers, instead of `fx_span` and `fx_dot` per row: 190,000 to 70,000;
-- the blast FLOODING the picture through a dither ladder instead of growing a
-  disc to a hundred and twenty pixels, which is also what the original does;
-- one row in two for every wash level that need not be opaque, and the beam
-  reduced to its outline on the one level that is.
+**What they cost is the frame, not the disc**, and no early version fit it:
+451,944 and 739,536 cycles for the wash, 619,440 and 562,420 for the shape.
+What brought them down, in order of how much it was worth:
 
-Final: **Holy 328,896** and **Meteor 320,192**, beside Holy Explosion's
-325,706. `effect-to-ti.md` §11k carries the rules; `EFFECT_CHOICES.md` carries
+- the blast's row loop written out INLINE: the four thousand bytes a flat wash
+  writes for 14,000 cycles cost 100,000 through a per-row helper, which is
+  86,000 of arguments, re-derived masks and four calls;
+- the column's byte masks hoisted: its x range is the same on every row, and
+  deriving them per row cost 123,000 cycles for a shaft 25 px wide;
+- the three masks LOOKED UP instead of shifted (`fx_lmask`, `fx_rmask`,
+  `fx_pix`): a variable shift is 6 cycles plus 2 a bit;
+- wide rows in `u32`, aligned to an even byte and no further;
+- the embers only while the cloud thins, and the column gone once the dome
+  covers it.
+
+Final: **Holy 348,780** and **Meteor 342,652**, beside Lightning Stab's
+342,416. `effect-to-ti.md` §11k carries the rules; `EFFECT_CHOICES.md` carries
 the readings of the original they are drawn from.
 
 **Flare is the one entry of the index that does not pass this gate**: 405,114

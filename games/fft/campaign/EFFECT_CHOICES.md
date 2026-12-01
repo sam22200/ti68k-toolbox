@@ -29,8 +29,8 @@ above ten is spending somebody else's budget.
 | `0x0a4` Dark Sword | E172 | `--keep 0,3,4 --fit 64` | 3 114 | 22 | le croissant seul ; ses deux gerbes sont un disque blanc qui avale la case |
 | `0x0a5` Night Sword | E173 | `--keep 0,1,2` | 6 385 | 32 | la boule, la lame, la traînée |
 | `0x011` Fire 2 | E017 | `--keep 0,1 --scale 0.55 --speed 1.8 --pool $(FX_GAIN_POOL)` | 5 629 | 29 | **verdict rendu le 2026-11-30 : la variante gain.** 29 images sur 38 à 20,7 fps, et 1,5 Ko de moins que la normale |
-| `0x00f` Holy | E015 | natif `@2`, 56 ticks | 0 | — | `fx_holy` : faisceau étroit qui descend du ciel, étincelles autour, et l'image qui blanchit. Zéro archive |
-| `0x02c` Meteor | E047 | natif `@3`, 64 ticks, `*` | 0 | — | `fx_meteor` : la nuit tombe, un rocher traverse, le souffle prend tout l'écran. Zéro archive, et `*` parce que ses émetteurs sont ancrés au centre de la carte |
+| `0x00f` Holy | E015 | natif `@2`, 56 ticks | 0 | — | `fx_holy` : colonne large à coutures sombres qui descend du ciel, étincelles autour, puis un dôme blanc qui s'ouvre sur la carte. Zéro archive |
+| `0x02c` Meteor | E047 | natif `@3`, 64 ticks, `*` | 0 | — | `fx_meteor` : un rocher traverse l'image, l'impact ouvre le même dôme mais **cabossé**. Zéro archive, et `*` parce que ses émetteurs sont ancrés au centre de la carte |
 
 ## Awaiting a verdict
 
@@ -61,30 +61,38 @@ So both are DRAWN, and the choice to record is not a trim but a reading of the
 original. Films: `effect_film_ps1.py 0x0a 15` and `0x0c 12`, measured at
 Gariland.
 
-**Holy.** The scene drops to 27.7 of 52.6, a column comes down out of the sky
-onto the target -- 6 px across on a 256-wide frame, so about 4 here -- sparks
-drift up around it over a field twenty times its width, and then the whole
-picture climbs to 252: white. `fx_holy` is exactly that, in four phases over 56
-ticks, with the beam's body light grey and its core white (§11e: a white beam
-on a white sky is a pair of black lines). Worst frame on the 13-actor gate:
-**328 896 / 360 000**.
+**La forme n'est pas une interprétation : elle a été composée, regardée et
+acceptée avant d'être codée.** `x/fx-review/holy-procedural.gif` et
+`meteor-procedural.gif` (`scratchpad/ship.py`) montrent l'effet décodé en quatre
+gris sur le vrai plateau, son gros blob remplacé par une forme dessinée. Les
+deux primitives dessinent CETTE forme.
 
-**Meteor.** The scene drops to 4.8 of 52.9 -- the map is simply gone -- a lit
-rock falls across the black, and the impact fills every pixel of the frame
-white before it burns down to scattered embers. `fx_meteor` darkens the picture
-itself the rest of the way (the staged dim only reaches 84 %), drops a black
-rock with a white core across it, then floods. 64 ticks, `*` because its
-emitters are anchored to the map centre. Worst frame: **320 192 / 360 000**.
+**Holy.** Une colonne LARGE -- 23 px, blanche avec des coutures sombres qui la
+parcourent -- descend du ciel sur la cible, des étincelles dérivent autour, puis
+un dôme blanc net s'ouvre sur la carte, bordé de gris et cerné de noir. Pire
+image sur la porte 13 acteurs : **348 780 / 360 000**.
+
+**Meteor.** Un rocher éclairé traverse l'image depuis le coin haut, et l'impact
+ouvre le même dôme avec le bord **cabossé** : un nuage, pas une lentille. Il
+enfle, puis s'amincit, et les braises sont la dernière chose avant que l'image
+revienne. 64 ticks, `*` parce que ses émetteurs sont ancrés au centre de la
+carte. Pire image : **342 652 / 360 000**.
+
+**La première version ne dessinait ni l'un ni l'autre** : elle lavait tout
+l'écran en blanc par un tramage. Un lavage à plat n'a ni bord ni centre, et ça
+se lit comme un écran qui s'éteint. C'est la régression que la planche acceptée
+a rattrapée.
 
 Both sheets are two panels, `effect_review.py --prim`: there is no size to
 weigh and no three variants to choose between, only whether the drawn version
 reads as the original beside it.
 
 **What a drawn effect is paid in is CYCLES, and the first versions did not
-fit**: 451,944 for Holy and 739,536 for Meteor. The whole of how that came down
-is `effect-to-ti.md` §11k -- longs instead of bytes, row pointers instead of
-multiplies, half the rows for the levels that need not be opaque, and a blast
-that floods rather than growing a circle to 120 pixels.
+fit**: 451,944 for Holy, 739,536 for Meteor, and 619,440 / 562,420 once the
+shape replaced the wash. The whole of how that came down is `effect-to-ti.md`
+§11k -- longs instead of bytes, masks looked up instead of shifted, the
+column's constant masks hoisted out of its row loop, and the blast's row loop
+written out inline because four calls a row cost more than the pixels.
 
 **`0x020` Haste (E032) was refused in error, and the error is recorded because
 it is the instructive part.** The sheet showed a grey crumple and the verdict
@@ -106,7 +114,7 @@ thin strokes needs the size that a solid shape does not.
     0x011 Fire 2 297 502   0x020 Haste 297 496   0x09b Stasis Sword 332 754
     0x09c Split Punch 333 644   0x09d Crush Punch 321 182
     0x09e Lightning Stab 342 416   0x0a4 Dark Sword 335 126
-    0x09f Holy Explosion 325 706   0x00f Holy 328 896   0x02c Meteor 320 192
+    0x09f Holy Explosion 325 706   0x00f Holy 348 780   0x02c Meteor 342 652
 
 It predates the two primitives and has nothing to do with them -- Flare is a
 bank and goes through `fx_baked_draw` -- but it is the one effect in `ffex`
