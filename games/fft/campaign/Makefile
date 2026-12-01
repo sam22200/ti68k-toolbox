@@ -588,11 +588,13 @@ data/ffpz_%.bin: data/ffpg_%.bin
 	  print('$@ : %d -> %d o'%(len(r),2+len(z)))"
 	@rm -f $<.z
 
-data/ffex.bin: ../tools/effect_index.py data/ffe017.bin data/ffe031.bin data/ffe032.bin data/ffe163.bin data/ffe164.bin data/ffe165.bin data/ffe166.bin data/ffe172.bin data/ffe173.bin data/ffsh_holy.bin data/ffsh_meteor.bin
+data/ffex.bin: ../tools/effect_index.py data/ffe017.bin data/ffe031.bin data/ffe032.bin data/ffe163.bin data/ffe164.bin data/ffe165.bin data/ffe166.bin data/ffe172.bin data/ffe173.bin data/ffpz_ring.bin data/ffpz_holy.bin data/ffpz_meteor.bin
 	$(PY) ../tools/effect_index.py data/ffex.bin 0x011:ffe017:40 0x01f:ffe031:44 0x020:ffe032:34 \
 		0x09b:ffe163:82 0x09c:ffe164:82 \
 		0x09d:ffe165:82 0x09e:ffe166:77 0x0a4:ffe172:63 0x0a5:ffe173:79 \
-		0x09f:@1:82:41 0x00f:@2:66:77:data/ffsh_holy.bin 0x02c:@3:66*:150:data/ffsh_meteor.bin
+		0x09f:@126:82:41:data/ffpz_ring.bin \
+		0x00f:@126:66:77:data/ffpz_holy.bin \
+		0x02c:@126:66*:150:data/ffpz_meteor.bin
 
 
 data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin
