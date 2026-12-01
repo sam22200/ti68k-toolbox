@@ -35,11 +35,15 @@ so the list says at a glance which images are actually being asked about rather
 than which have ever been pinned. The batch is the invocation's own timestamp,
 written inside the marker, so it is exact and not a guess from file times.
 
-**A page of animated GIFs is slow**, and it is the browser decoding them all at
-once, not the server: eighty of them play simultaneously and every one of them
-drops frames. `?only=latest` is the answer -- the newest decision batch alone,
-usually one or two images, playing at full speed. Reach for it whenever the
-gallery feels sluggish.
+**A page of animated GIFs is slow**, and it is the browser, not the server:
+every one of them is decoded and played at once. Two levers against it, and
+both are needed:
+
+* images are `loading=lazy`, so only what is scrolled to is fetched at all. A
+  decision sheet is about 700 KB, so a gallery with a few of them was sending
+  megabytes before anything appeared;
+* `?only=latest` shows the newest decision batch ALONE, usually one or two
+  images, playing at full speed. Reach for it whenever the gallery is sluggish.
 
 By default the gallery shows only what was captured in the LAST SIX HOURS --
 a day of work puts hundreds of PNGs under the scratchpads and the ones that
@@ -60,7 +64,7 @@ SKIP = {'.git', 'tools', 'sources', 'node_modules', '__pycache__'}
 LIMIT = 80
 DECISION_SUFFIX = '.ti-view-decision'
 MAX_AGE = 6 * 3600                     # the default window: what was captured today, not ever
-LISTING_VERSION = 5                    # in-place acks; reload open gallery pages
+LISTING_VERSION = 6                    # lazy images, named commit; reload open pages
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 
 def _js(value):
@@ -191,10 +195,14 @@ function ack(p,el){{
 }}
 function count(){{
   const n=document.querySelectorAll('.decision.ack').length;
-  const b=document.getElementById('commit');
+  const b=document.getElementById('commitbtn');
   b.style.display=n?'':'none';b.textContent='Valider les Vu ('+n+')';
 }}
-function commit(){{
+// NOT `commit`, and not `id=commit` either: an element with an id becomes a
+// property of the same name on `window`, which competes with a function of
+// that name inside an inline `onclick`. The button did nothing at all and the
+// console said "commit is not a function". Distinct names, no ambiguity.
+function doCommit(){{
   fetch('/commit').then(()=>{{
     // They are normal captures now, so they leave this view at once instead of
     // waiting for a reload -- which is what "on ne devrait plus les voir" asks.
@@ -289,11 +297,12 @@ class Handler(BaseHTTPRequestHandler):
                     f'{"<span class=g>GIF</span> " if p.lower().endswith(".gif") else ""}'
                     f'<span class="t">Fichier modifié le '
                     f'{time.strftime("%d/%m/%Y %H:%M:%S", time.localtime(m))}</span>{tap}</p>'
-                    f'<img{click} src="/img?p={urllib.parse.quote(p)}&m={m}"></div>')
+                    f'<img{click} loading=lazy decoding=async '
+                    f'src="/img?p={urllib.parse.quote(p)}&m={m}"></div>')
         body = ''.join(card(*row) for row in s) or '<p>No PNG/GIF yet.</p>'
         age_link = ('<a href="/?age=all">Tout l\'historique</a>' if max_age
                     else '<a href="/">Six dernières heures</a>')
-        commit = ('<button id=commit class=commit onclick="commit()" '
+        commit = ('<button id=commitbtn class=commit onclick="doCommit()" '
                   'style="display:none">Valider les Vu (0)</button>')
         body = (f'<nav><a href="/">All</a><a href="/?only=gif">GIF only</a>'
                 f'<a href="/?only=latest">À décider seulement</a>{age_link}'
