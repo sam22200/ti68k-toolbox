@@ -793,11 +793,13 @@ static void fx_holy(s16 cx, s16 cy, u8 t, u8 n, u8 head)
 // METEOR. The original pans 593 px up into the sky and halves the view to
 // follow the rock; there is one fixed camera here, so the rock ENTERS the
 // picture out of the top corner instead of the picture going up to meet it.
-#define MT_FALL 34                      /* per cent: the rock comes down */
-#define MT_PEAK 62                      /* ...the cloud is at its widest */
+#define MT_FALL 46                      /* per cent: the rock comes down */
+#define MT_PEAK 70                      /* ...the cloud is at its widest */
 #define MT_GONE 92                      /* ...and has thinned away */
 #define MT_HIGH 30                      /* rows above the screen it starts */
 #define MT_RISE 46                      /* rows the camera climbs, at most */
+#define MT_CLIMB 15                     /* per cent: it goes up over this much */
+#define MT_HOLD 26                      /* ...holds until here, then comes down */
 
 static void fx_rock(s16 cx, s16 cy, u16 f, s16 *x, s16 *y)
 {
@@ -1007,14 +1009,14 @@ static const u16 fx_hold_abil[FX_HOLDS] = { 0x0a5, 0x09b, 0x178, 0x17d, 0x170, 0
                                             0x00f, 0x02c };
 static const u8  fx_hold_tick[FX_HOLDS] = {    55,    33,    42,    44,    49,    49,    59,    91,
                                                64,    42,    26,    44,    41,    42,    72,    56,
-                                               56,    64 };
+                                               56,    96 };
 //   Night Sword 1.83 s, Stasis Sword 1.10 s, Echo Grass 1.40 s, Phoenix Down 1.47 s,
 //   Potion 1.63 s, Antidote 1.63 s, Eye Drop 1.97 s, Wish 3.03 s
 //   Split Punch 32 images, Crush Punch 21, Lightning Stab 13, Dark Sword 22
 //   Holy Explosion: the 41 frames its own timeline gives the ring stack
 //   Fire 2: 42, the bank's own length at --speed 1.8 (its timeline gives 76,
 //   which is 2.53 s against the sword arts' 26 to 44 -- see effect-to-ti §11h)
-//   Holy 56 and Meteor 64: a DRAWN effect has no bank to take its length from,
+//   Holy 56 and Meteor 96: a DRAWN effect has no bank to take its length from,
 //   so these are chosen and not measured. The original runs both far longer --
 //   229 frames of file, 7.6 s, most of it camera -- and the pacing the rest of
 //   the suite checks is the sword arts' 26 to 44. These are the two biggest
@@ -1453,16 +1455,20 @@ static s16 fx_cam_rise(void)
         return 0;
     q = (u16)((u16)(fx_wash_t * 100U) / fxb_ticks);
     if (q >= MT_FALL) return 0;         /* the blast: back on the ground */
-    // ONE ROW A TICK, and not in steps. A pan that stands still for three
-    // frames in four would let `FFT_FX_KEEP` serve its kept picture in the
-    // middle of a wash, and the PC and the calculator then disagree about what
-    // that picture is -- reproduced twice, checksums FBF8 against EEF0. That is
-    // the FFT_FX_KEEP hole `effect-to-ti.md` already records as known and not
-    // fixed; this is not the place to open it. The pan costs a rebuilt map on
-    // every frame of the fall and that is paid for below instead.
-    if (q < MT_FALL / 3) return (s16)((u16)((u16)MT_RISE * q) / (MT_FALL / 3));
-    return (s16)(MT_RISE - (s16)((u16)((u16)MT_RISE * (u16)(q - MT_FALL / 3))
-                                 / (MT_FALL - MT_FALL / 3)));
+    // UP, HOLD, DOWN -- and the hold is what makes it read. Climbing and
+    // dropping straight back looked like a jolt rather than a camera going to
+    // meet something: the eye needs a moment at the top to understand that it
+    // is looking up at the sky. A seventh of the wash up, a tenth held, the
+    // rest coming down with the rock.
+    //
+    // The hold is safe now. It would once have let `FFT_FX_KEEP` serve its
+    // kept picture in the middle of a wash, which is where the PC and the
+    // calculator disagreed; Meteor takes the cut-away for its whole wash, so
+    // there is no kept picture to serve.
+    if (q < MT_CLIMB) return (s16)((u16)((u16)MT_RISE * q) / MT_CLIMB);
+    if (q < MT_HOLD) return MT_RISE;
+    return (s16)(MT_RISE - (s16)((u16)((u16)MT_RISE * (u16)(q - MT_HOLD))
+                                 / (MT_FALL - MT_HOLD)));
 #else
     return 0;                           /* no index, no primitive, no pan */
 #endif

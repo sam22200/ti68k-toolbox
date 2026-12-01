@@ -560,7 +560,7 @@ data/ffex.bin: ../tools/effect_index.py data/ffe017.bin data/ffe031.bin data/ffe
 	$(PY) ../tools/effect_index.py data/ffex.bin 0x011:ffe017:40 0x01f:ffe031:44 0x020:ffe032:34 \
 		0x09b:ffe163:82 0x09c:ffe164:82 \
 		0x09d:ffe165:82 0x09e:ffe166:77 0x0a4:ffe172:63 0x0a5:ffe173:79 \
-		0x09f:@1:82:41 0x00f:@2:82:56 0x02c:@3:82*:64
+		0x09f:@1:82:41 0x00f:@2:82:56 0x02c:@3:82*:96
 
 
 data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin
