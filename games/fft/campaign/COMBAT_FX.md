@@ -1421,6 +1421,41 @@ Three things got it there, and the order is the finding:
    (6,148). The cache was walked down in the emulator, not chosen: 28 refused
    with "need 97 KB, free 96 KB", 26 with "need 99, free 96", 13 started.
 
+### The +16 % is NOT the install, and NOT the block moves (2026-12-01)
+
+Both were tried, measured, and reverted. They are written down because each
+looks obviously right and each buys nothing.
+
+**It is not the eviction.** `cam_target()` ends with `mod_call(MOD_BEATS, ...)`
+every frame, which would evict MOD_FX from the zone -- except that it already
+returns early for an effect the index names (`fxb_headroom`), so an indexed
+wash installs the image **once**, counted. (An ability that is staged but has
+no index entry does pay it: 84 installs over 89 frames for a Potion, and that
+case was over budget before the image existed.) Installing the image at the
+wind-up, where the frame is already a known stall, moved the peak by **264
+cycles**: 418,810 to 419,074. Noise.
+
+**So moving MOD_FX into the companion would buy nothing either.** The companion
+is the right home for code that is evicted; this code is not evicted. The
+~7 KB of envelope it would cost -- which the battle does not have, `AC_N` being
+at 13 -- would be spent on a problem that is not there.
+
+**It is not the byte-loop block moves.** A module image has no C library, so
+`memset` and `memmove` fall back to byte loops, and `fx_program`'s fill is two
+of them over `RT_DRAW_BYTES`. Passing the resident's through `ModCtx`, the way
+`__divsi3` and friends already travel, shrank the image by 244 bytes and moved
+the peak by **nothing** (419,074 against 418,810). Reverted; the two `ModCtx`
+entries went with it, because they also pushed the companion image 8 bytes past
+its envelope and the whole bank then failed validation -- which is what the
+"Missing data" screen says.
+
+What is left is the image's own code: `module.py` builds it `-mpcrel`, and 7,042
+bytes of image for 6,315 bytes of the same source in the resident is +11 % of
+code. The measured penalty is 16 %, spread over 79 of the 89 frames at a median
+of 57,816 cycles, so **an effect is authored against about 310,000, not
+360,000** -- and that is a property of running from an image, not of any one
+effect.
+
 ### The zone call draws the same pixels, and that is checked
 
 `check_capacity_render.py --fx-image` builds the NATIVE carrier with the shapes
