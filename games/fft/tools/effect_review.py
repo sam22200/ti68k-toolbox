@@ -67,7 +67,7 @@ CAM_REACH = 82                         # rows cam_target can actually use above 
 # the same seconds: the PS1 panel is the only thing on the sheet that needs
 # more than a handful of colours, and it is the reference, not the subject.
 MAX_GIF_FRAMES = 70
-GIF_COLOURS = 64
+GIF_COLOURS = 128
 PS1_FPS = 59.5
 TI_FPS = 30.0
 
@@ -278,6 +278,40 @@ def active(ims):
     return (hot[0], hot[-1]) if hot else (0, len(ims) - 1)
 
 
+def pick(frames, a, b, n):
+    """n indices between a and b, spaced by HOW MUCH THE PICTURE CHANGES.
+
+    Spacing them evenly in TIME is what made the impact disappear. Meteor's
+    window is 230 frames of which the blast is about ten: at one frame in four
+    the blast got two of the fifty-eight, a fifth of a second on a four-second
+    sheet, and it read as "l'impact manque". The build-up -- a camera climbing
+    into an empty sky -- got the rest.
+
+    So the frames are spent where the picture moves: the per-frame difference
+    is accumulated and the samples are equally spaced along THAT. A slow pan
+    is still shown, in fewer frames; a blast that changes everything between
+    two frames gets as many as it needs. The last frame is always the last
+    frame, which uniform decimation also used to drop.
+    """
+    import numpy as np
+    span = list(range(a, min(b, len(frames) - 1) + 1))
+    if n >= len(span):
+        return span
+    small = [np.asarray(frames[i].convert('L').resize((64, 48)), dtype=np.int16) for i in span]
+    d = [0.0]
+    for i in range(1, len(small)):
+        d.append(d[-1] + float(np.abs(small[i] - small[i - 1]).mean()) + 0.35)
+    total = d[-1] or 1.0
+    out, k = [], 0
+    for j in range(n):
+        want = total * j / (n - 1) if n > 1 else 0.0
+        while k + 1 < len(d) and d[k + 1] <= want:
+            k += 1
+        out.append(span[k])
+    out[-1] = span[-1]
+    return out
+
+
 def compose(panels, title, out, height, panel_w=336):
     """panels: [(frames, caption)] left to right, time-aligned on their windows.
 
@@ -291,6 +325,13 @@ def compose(panels, title, out, height, panel_w=336):
     """
     from PIL import Image, ImageDraw
     pad, gap, bar = 8, 8, 32
+    # THE ORIGINAL IS THE REFERENCE, NOT THE SUBJECT, so it is the panel that
+    # gives ground when the sheet has to be small: half resolution, 128x120 of
+    # a 256x240 screen. The sheet is read on a phone, and at full size the two
+    # panels came to 696 px and most of a megabyte. The TI panel keeps its
+    # whole-number x2 -- it is the thing being judged and a fractional scale
+    # makes its pixels furry.
+    ref_w = panel_w // 2 - gap
     # A PANEL ALREADY TRIMMED IS NOT TRIMMED AGAIN. `battle_frames` hands back
     # the original's own window; running `dim_window` over it a second time
     # recomputes the resting brightness from frames that are ALREADY dark, so
@@ -299,11 +340,16 @@ def compose(panels, title, out, height, panel_w=336):
     # "l'animation ne va pas jusqu'au bout". A panel carries its own span or
     # asks for one.
     spans = [sp if sp else (dim_window(f) or active(f)) for f, _, sp in panels]
-    n = max(b - a for a, b in spans) + 1
+    n = min(MAX_GIF_FRAMES, max(b - a for a, b in spans) + 1)
+    picks = [pick(f, a, b, n) for (f, _, _), (a, b) in zip(panels, spans)]
 
-    def fit(im, whole):
+    def fit(im, ref):
         w, h = im.size
-        s = min(panel_w / w, height / h)
+        box = ref_w if ref else panel_w
+        if ref:
+            im = im.resize((max(1, w // 2), max(1, h // 2)), Image.BILINEAR)
+            w, h = im.size
+        s = min(box / w, height / h)
         # EVERY panel takes a whole-number scale, the PS1 one included: it is a
         # 256x240 screen and shrinking it by 0.87 is what made the left panel
         # look smaller than the calculator's, which is precisely the comparison
@@ -311,21 +357,20 @@ def compose(panels, title, out, height, panel_w=336):
         # x1, and the two are then honest about size.
         s = max(1, int(s))
         im = im.resize((max(1, int(w * s)), max(1, int(h * s))), Image.NEAREST)
-        c = Image.new('RGB', (panel_w, height), (20, 20, 24))
-        c.paste(im, ((panel_w - im.size[0]) // 2, (height - im.size[1]) // 2))
+        c = Image.new('RGB', (box, height), (20, 20, 24))
+        c.paste(im, ((box - im.size[0]) // 2, (height - im.size[1]) // 2))
         return c
 
-    W = pad * 2 + panel_w * len(panels) + gap * (len(panels) - 1)
+    W = pad * 2 + ref_w + panel_w * (len(panels) - 1) + gap * (len(panels) - 1)
     H = pad * 2 + height + bar
     out_frames = []
     for i in range(n):
         c = Image.new('RGB', (W, H), (38, 38, 44))
         d = ImageDraw.Draw(c)
         for k, (frames, caption, _sp) in enumerate(panels):
-            a, b = spans[k]
-            j = min(len(frames) - 1, a + (i * (b - a) // max(1, n - 1)))
-            x = pad + k * (panel_w + gap)
-            c.paste(fit(frames[j], True), (x, pad))
+            j = picks[k][min(i, len(picks[k]) - 1)]
+            x = pad + (0 if k == 0 else ref_w + gap + (k - 1) * (panel_w + gap))
+            c.paste(fit(frames[j], k == 0), (x, pad))
             d.text((x, pad + height + 4), caption, fill=(225, 225, 225))
         d.text((pad, pad + height + 18), title, fill=(255, 210, 120))
         out_frames.append(c)
@@ -335,11 +380,10 @@ def compose(panels, title, out, height, panel_w=336):
     # half the verdict is about -- cannot be judged. Cap the frames and quantise
     # to a small palette: the TI panels are four greys and the original is a
     # dozen, so nothing is lost and the file falls by about five to one.
-    step = max(1, -(-len(out_frames) // MAX_GIF_FRAMES))   # ceil: // gives 1 below 2x
-    out_frames = out_frames[::step]
-    # Real time, from the longest window: the PS1 panel at 59.5 and the TI ones
-    # at 30. Clamped so a very short effect is not a strobe and a very long one
-    # is not a slideshow.
+    # The frames were chosen, not decimated, so nothing is dropped here. The
+    # sheet is as long as the longer window really is: the PS1 film is one
+    # libretro frame a picture at 59.5 fps and the carrier one picture an
+    # engine frame at 30.
     real = max((b - a + 1) / (PS1_FPS if k == 0 else TI_FPS)
                for k, (a, b) in enumerate(spans))
     ms = int(round(1000.0 * real / max(1, len(out_frames))))
@@ -354,8 +398,16 @@ def compose(panels, title, out, height, panel_w=336):
     # four are 216/152/88/24, not the 255/176/96/0 a reader would guess, and
     # guessing them put the green back.
     import numpy as np
-    sample = out_frames[len(out_frames) // 2]
-    ti = np.array(sample)[:, (panel_w + gap + pad):]
+    # THE PALETTE IS BUILT FROM THE WHOLE STRIP, not from one frame. Taken from
+    # the middle frame alone it was sampled in the middle of Holy's white-out,
+    # so the adaptive half had almost no dark entries and the original's night
+    # panel came back flat grey. A column of five frames spread across the sheet
+    # carries both ends of it.
+    picks5 = [out_frames[i * (len(out_frames) - 1) // 4] for i in range(5)]
+    sample = Image.new('RGB', (W, H * 5))
+    for i, f in enumerate(picks5):
+        sample.paste(f, (0, i * H))
+    ti = np.array(picks5[1])[:, (ref_w + gap + pad):]
     keep = [tuple(int(v) for v in c) for c in np.unique(ti.reshape(-1, 3), axis=0)]
     keep = keep[:8]
     ramp = [v for c in keep for v in c]

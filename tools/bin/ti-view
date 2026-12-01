@@ -64,7 +64,7 @@ SKIP = {'.git', 'tools', 'sources', 'node_modules', '__pycache__'}
 LIMIT = 80
 DECISION_SUFFIX = '.ti-view-decision'
 MAX_AGE = 6 * 3600                     # the default window: what was captured today, not ever
-LISTING_VERSION = 6                    # lazy images, named commit; reload open pages
+LISTING_VERSION = 7                    # the page names what it commits; reload open pages
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 
 def _js(value):
@@ -182,16 +182,21 @@ img{{max-width:100%;image-rendering:pixelated;background:#555;min-width:min(480p
 // GIF on it -- a megabyte apiece -- and that was the whole of "c'est super
 // lent a changer". The card is updated in place and the local stamp is moved
 // forward so the poller stays quiet.
-let v={stamp!r};
+let v={stamp!r},busy=0;
+// NOTHING RELOADS WHILE A CLICK IS IN FLIGHT. `/stamp` takes about a second on
+// a tree this size, so the poller fired on top of the action and reloaded the
+// page from under it: the click was lost and the button "only worked after a
+// refresh". Every action raises `busy` and the poller skips its turn.
+function act(p){{busy++;return p.finally(()=>{{busy--}})}}
 function sync(){{return fetch('/stamp'+location.search).then(r=>r.text()).then(s=>{{v=s}})}}
 function ack(p,el){{
   const card=el.closest('.c');
-  fetch('/ack?p='+encodeURIComponent(p)).then(r=>r.text()).then(st=>{{
+  act(fetch('/ack?p='+encodeURIComponent(p)).then(r=>r.text()).then(st=>{{
     card.classList.toggle('ack',st=='ack');
     const b=card.querySelector('.badge');
     if(b){{b.className='badge'+(st=='ack'?' ack':' now');b.textContent=st=='ack'?'Vu':'À décider';}}
     count();return sync();
-  }});
+  }}));
 }}
 function count(){{
   const n=document.querySelectorAll('.decision.ack').length;
@@ -203,15 +208,17 @@ function count(){{
 // that name inside an inline `onclick`. The button did nothing at all and the
 // console said "commit is not a function". Distinct names, no ambiguity.
 function doCommit(){{
-  fetch('/commit').then(()=>{{
-    // They are normal captures now, so they leave this view at once instead of
-    // waiting for a reload -- which is what "on ne devrait plus les voir" asks.
-    document.querySelectorAll('.decision.ack').forEach(c=>c.remove());
-    count();return sync();
-  }});
+  const cards=[...document.querySelectorAll('.decision.ack')];
+  if(!cards.length)return;
+  // The page sends the paths, so the server has nothing to look for, and the
+  // cards leave the view at once: they are normal captures now.
+  const q=cards.map(c=>'p='+encodeURIComponent(c.dataset.p)).join('&');
+  cards.forEach(c=>c.remove());count();
+  act(fetch('/commit?'+q).then(()=>sync()));
 }}
 count();
-setInterval(()=>fetch('/stamp'+location.search).then(r=>r.text()).then(s=>{{if(s!==v)location.reload()}}),2000);
+setInterval(()=>{{if(busy)return;
+  fetch('/stamp'+location.search).then(r=>r.text()).then(s=>{{if(!busy&&s!==v)location.reload()}})}},5000);
 </script></body></html>"""
 
 class Handler(BaseHTTPRequestHandler):
@@ -259,14 +266,22 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == '/commit':
             # The verdict: every acknowledged tile drops its marker and becomes
             # an ordinary capture. The same thing `--clear-decision` does.
+            # THE PAGE SAYS WHICH ONES. Walking the served roots to find them
+            # again took a second on a tree this size, and a second is long
+            # enough for the auto-reload to fire on top of the click -- which
+            # is what "le bouton ne marche qu'apres un refresh" was.
             n = 0
-            for _m, p, decision, _b, acked in scan(self.roots, EXTS, 0, False):
-                if decision is not None and acked:
-                    try:
-                        os.unlink(p + DECISION_SUFFIX)
-                        n += 1
-                    except OSError:
-                        pass
+            for target in q.get('p', []):
+                target = os.path.realpath(target)
+                if not target.lower().endswith(EXTS):
+                    continue
+                if not any(target.startswith(r + os.sep) for r in self.roots):
+                    continue
+                try:
+                    os.unlink(target + DECISION_SUFFIX)
+                    n += 1
+                except OSError:
+                    pass
             return self.send(200, 'text/plain', str(n).encode())
         if url.path == '/img':
             p = os.path.realpath(urllib.parse.parse_qs(url.query).get('p', [''])[0])
@@ -293,7 +308,8 @@ class Handler(BaseHTTPRequestHandler):
             call = f'ack({_js(p)},this)'
             click = f' onclick="{call}"' if decision is not None else ''
             tap = f'<span class=tap{click}></span>' if decision is not None else ''
-            return (f'<div class="c{cls}"><p>{badge}{html.escape(self.rel(p))} '
+            data = f' data-p="{html.escape(p, quote=True)}"' if decision is not None else ''
+            return (f'<div class="c{cls}"{data}><p>{badge}{html.escape(self.rel(p))} '
                     f'{"<span class=g>GIF</span> " if p.lower().endswith(".gif") else ""}'
                     f'<span class="t">Fichier modifié le '
                     f'{time.strftime("%d/%m/%Y %H:%M:%S", time.localtime(m))}</span>{tap}</p>'
