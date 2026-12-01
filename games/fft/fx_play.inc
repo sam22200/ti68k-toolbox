@@ -725,6 +725,42 @@ static void fx_blob(s16 cx, s16 cy, s16 rx, s16 ry, u8 lumpy)
 #define HY_BLAST 58                     /* ...and past this the dome opens */
 #define HY_GONE 94                      /* ...and is gone, in time for the number */
 #define HY_W 7                          /* half the column: 15 px, as the film has it */
+// THE SHAPE COMES FROM THE DECODER, NOT FROM MY EYE.
+//
+// Everything above this line that draws a big blob used to be curves fitted by
+// eye to a GIF -- `rx` 14 -> 154, `ry` 6 -> 40, a camera rising 46 rows. Each
+// of those was a guess, each guess cost a round trip, and the loop could not
+// converge because there was no source of truth in it.
+//
+// The accepted four-grey mock-up was already using one. `ship.py` does not
+// draw: it DECODES the original, thresholds it into four greys and replaces
+// only the largest blob with the ellipse the port would draw; its camera is
+// the effect file's own track. So the mock-up is the original, quantised, and
+// the primitive's job is to replay it.
+//
+// Five bytes a frame, written by `tools/effect_shape.py`: the camera offset in
+// rows, and the largest blob's centre and radii in the decoder's frame (the
+// victim's feet at 80,56 on a 160x100 screen). 77 frames for Holy, 64 for
+// Meteor -- 705 bytes for both. The texture is still procedural: the sheaf of
+// bars inside Holy's column, Meteor's embers, the outline. Those cost nothing
+// and were never what was wrong.
+typedef struct { u8 dy; u8 cx; s8 cy; u8 rx; u8 ry; } FxKey;
+#include "fx_shape_holy.h"
+#include "fx_shape_meteor.h"
+
+#define FX_KEY_FEET_X 80
+#define FX_KEY_FEET_Y 56
+#define FX_KEY_BIG    10        /* rx below this is Holy's column, not its bell */
+
+// The row of the table this frame plays, `t` of `n` ticks over `len` rows.
+static u8 fx_key_at(u8 t, u8 n, u8 len)
+{
+    u16 q;
+    if (!n || !len) return 0;
+    q = (u16)((u16)(t - 1) * len) / n;
+    return (u8)(q >= len ? len - 1 : q);
+}
+
 static void fx_holy(s16 cx, s16 cy, u8 t, u8 n, u8 head)
 {
     u8 *lp, *dp, pat, i;
@@ -749,7 +785,7 @@ static void fx_holy(s16 cx, s16 cy, u8 t, u8 n, u8 head)
     // on screen together -- and goes only once the dome is wide enough to have
     // swallowed its foot. Cutting it the instant the dome started read as the
     // beam being switched off.
-    if (q < HY_BLAST + (HY_GONE - HY_BLAST) / 2) {
+    if (fx_holy_key[fx_key_at(t, n, FX_HOLY_N)].rx < FX_KEY_BIG) {
         s16 x0 = (s16)(cx - HY_W - 1), x1 = (s16)(cx + HY_W + 1);
         if (x0 < 0) x0 = 0;
         if (x1 > RT_W - 1) x1 = RT_W - 1;
@@ -783,21 +819,12 @@ static void fx_holy(s16 cx, s16 cy, u8 t, u8 n, u8 head)
         fx_dot(sx, sy, 1);
         fx_dot(sx, (s16)(sy + 1), 0);   /* one black pixel under it, or it is lost */
     }
-    if (q >= HY_BLAST && q < HY_GONE) {
-        u16 g = (u16)(q - HY_BLAST), span = HY_GONE - HY_BLAST;
-        // THE BELL, MEASURED ON THE ACCEPTED MOCK-UP and not guessed again.
-        // Its white blob was traced frame by frame (scipy, largest white
-        // component, the sheet is the 160x100 screen at x2): it opens at
-        // rx 24 ry 35 -- TALLER than wide, a bell -- and grows to rx 79
-        // ry 40, centred ten rows above the victim's feet throughout.
-        //
-        // What was here grew 14 -> 154 wide by 6 -> 40 tall: it started as a
-        // flat sliver on the ground and ended twice as wide as the screen, so
-        // it never read as a bell at all, only as a white band creeping up
-        // from the bottom edge. Half of that was the framing (below) and half
-        // was these four numbers.
-        fx_blob(cx, (s16)(cy - 10), (s16)(24 + (s16)((u16)(g * 55U) / span)),
-                (s16)(35 + (s16)((u16)(g * 5U) / span)), 0);
+    {
+        const FxKey *k = &fx_holy_key[fx_key_at(t, n, FX_HOLY_N)];
+        if (k->rx >= FX_KEY_BIG)
+            fx_blob((s16)(cx + (s16)k->cx - FX_KEY_FEET_X),
+                    (s16)(cy + (s16)k->cy - FX_KEY_FEET_Y),
+                    (s16)k->rx, (s16)k->ry, 0);
     }
 }
 
@@ -822,52 +849,45 @@ static void fx_rock(s16 cx, s16 cy, u16 f, s16 *x, s16 *y)
 
 static void fx_meteor(s16 cx, s16 cy, u8 t, u8 n, u8 head)
 {
+    const FxKey *k;
     u8 i;
-    u16 q, g;
-    s16 x, y, r, rx, ry;
+    s16 bx, by;
     (void)head;
     if (!t || !n || t > n) return;
-    q = (u16)((u16)(t * 100U) / n);
-    if (q < MT_FALL) {
-        fx_rock(cx, cy, q, &x, &y);
-        // The trail, back along its own line. Each ember is a disc and not a
-        // dot: a white pixel on a white sky is nothing, and the outline is
-        // what carries it -- the project's rule, at three writes.
-        // THE TRAIL HAS TO BE SEEN. At three pixels with a one-pixel outline
-        // it was a speck: the embers are discs of their own, tapering from
-        // five pixels to two, and spaced along the line the rock came down.
-        // THE TRAIL IS DOTS, NOT DISCS. The fall is where Meteor's budget is
-        // tightest -- the camera is panning, so `FFT_FX_KEEP` rebuilds the
-        // whole map on every one of those frames -- and five little discs cost
-        // 40,000 cycles there. Four white pixels with a black one under each,
-        // spaced along the line the rock came down, read as a streak for two
-        // thousand. The ROCK stays a disc: it is the thing being looked at.
+    k = &fx_meteor_key[fx_key_at(t, n, FX_METEOR_N)];
+    if (!k->rx) return;                 /* the decoder shows nothing this frame */
+    bx = (s16)(cx + (s16)k->cx - FX_KEY_FEET_X);
+    by = (s16)(cy + (s16)k->cy - FX_KEY_FEET_Y);
+    // THE ROCK AND THE CLOUD ARE THE SAME TABLE ENTRY, told apart by its size.
+    // The decoder's own blob is 5x7 while the rock falls and forty to sixty
+    // across once it lands, so there is nothing to decide here and no phase
+    // constants to get wrong: MT_FALL, MT_PEAK and MT_GONE were three more
+    // numbers fitted by eye and they are gone.
+    if (k->rx < FX_KEY_BIG) {
+        // The trail, back up the line the rock came down -- read off the table
+        // rather than recomputed, so it follows the original's path exactly.
+        // Dots, not discs: the fall is where the budget is tightest and five
+        // little discs cost 40,000 cycles there against two thousand for this.
+        u8 at = fx_key_at(t, n, FX_METEOR_N);
         for (i = 1; i <= 4; i++) {
+            const FxKey *p;
             s16 tx, ty;
-            if ((u16)(i * 3U) > q) break;
-            fx_rock(cx, cy, (u16)(q - i * 3U), &tx, &ty);
+            if (i * 2 > at) break;
+            p = &fx_meteor_key[at - i * 2];
+            if (!p->rx || p->rx >= FX_KEY_BIG) break;
+            tx = (s16)(cx + (s16)p->cx - FX_KEY_FEET_X);
+            ty = (s16)(cy + (s16)p->cy - FX_KEY_FEET_Y);
             fx_dot(tx, ty, 1); fx_dot((s16)(tx + 1), ty, 1);
             fx_dot(tx, (s16)(ty + 1), 0); fx_dot((s16)(tx + 1), (s16)(ty + 1), 0);
         }
-        r = (s16)(4 + (s16)(q / 11U));  /* 4 px at the top of the screen, 7 at the ground */
-        fx_disc(x, y, r, RS_WHITE, 1);
+        fx_disc(bx, by, (s16)(k->ry > k->rx ? k->ry : k->rx), RS_WHITE, 1);
         return;
     }
-    if (q >= MT_GONE) return;           /* gone, in time for the number */
-    // The cloud: out to its widest, then thinning away. It sits ABOVE the
-    // victim, the way the accepted film has it -- the blast is over the area,
-    // not under it.
-    if (q < MT_PEAK) { g = (u16)(q - MT_FALL);
-                       rx = (s16)(10 + (s16)((u16)(g * 124U) / (MT_PEAK - MT_FALL)));
-                       ry = (s16)(6 + (s16)((u16)(g * 36U) / (MT_PEAK - MT_FALL))); }
-    else             { g = (u16)(MT_GONE - q);
-                       rx = (s16)((u16)(g * 134U) / (MT_GONE - MT_PEAK));
-                       ry = (s16)((u16)(g * 42U) / (MT_GONE - MT_PEAK)); }
-    fx_blob(cx, (s16)(cy - (ry >> 1)), rx, ry, (u8)(1 + (u8)((t >> 1) & 3)));
-    // The embers, which are the last thing the original shows before the
-    // picture comes back. Only once the cloud is thinning: over a white sheet
-    // they are invisible, and they are not free.
-    if (q >= MT_PEAK + 14) for (i = 0; i < 6; i++) {
+    fx_blob(bx, by, (s16)k->rx, (s16)k->ry, (u8)(1 + (u8)((t >> 1) & 3)));
+    // The embers, the last thing the original shows before the picture comes
+    // back. Only while the cloud is thinning -- over a white sheet they are
+    // invisible, and they are not free. "Thinning" is now the table shrinking.
+    if (k->rx < fx_meteor_key[0 + (FX_METEOR_N >> 1)].rx) for (i = 0; i < 6; i++) {
         u16 h = (u16)(i * 2654U + (u16)(t >> 1) * 1103U);
         s16 ex = (s16)(h % (u16)RT_W), ey = (s16)((u16)(h >> 5) % (u16)RT_H);
         fx_disc(ex, ey, 2, RS_BLACK, 0);
@@ -1461,25 +1481,21 @@ static void fx_baked_for(u16 abil)
 static s16 fx_cam_rise(void)
 {
 #ifdef FFT_FX_BAKED
-    u16 q;
-    if (fxb_for != st.abil || fxb_prim != FXN_METEOR || !fxb_ticks || !fx_wash_t)
-        return 0;
-    q = (u16)((u16)(fx_wash_t * 100U) / fxb_ticks);
-    if (q >= MT_FALL) return 0;         /* the blast: back on the ground */
-    // UP, HOLD, DOWN -- and the hold is what makes it read. Climbing and
-    // dropping straight back looked like a jolt rather than a camera going to
-    // meet something: the eye needs a moment at the top to understand that it
-    // is looking up at the sky. A seventh of the wash up, a tenth held, the
-    // rest coming down with the rock.
-    //
-    // The hold is safe now. It would once have let `FFT_FX_KEEP` serve its
-    // kept picture in the middle of a wash, which is where the PC and the
-    // calculator disagreed; Meteor takes the cut-away for its whole wash, so
-    // there is no kept picture to serve.
-    if (q < MT_CLIMB) return (s16)((u16)((u16)MT_RISE * q) / MT_CLIMB);
-    if (q < MT_HOLD) return MT_RISE;
-    return (s16)(MT_RISE - (s16)((u16)((u16)MT_RISE * (u16)(q - MT_HOLD))
-                                 / (MT_FALL - MT_HOLD)));
+    if (fxb_for != st.abil || !fxb_ticks || !fx_wash_t) return 0;
+    // THE PAN IS THE EFFECT FILE'S OWN CAMERA TRACK, read off the same table
+    // as the shape. What was here was MT_RISE 46 over MT_CLIMB, held to
+    // MT_HOLD, then back -- four numbers I invented. The original climbs 551
+    // rows at its peak: the screen is pure sky and stays pure sky while the
+    // rock falls through nothing, then comes down with it. The table saturates
+    // at 110 because past the screen height it says the same thing.
+    if (fxb_prim == FXN_METEOR)
+        return (s16)fx_meteor_key[fx_key_at((u8)fx_wash_t, (u8)fxb_ticks, FX_METEOR_N)].dy;
+    // HOLY DOES NOT PAN. Its track reads 24 throughout with a few 20/21/22/23
+    // in it -- decoder noise, four rows of it -- and feeding that to the camera
+    // cost 90,000 cycles a frame: every wobble invalidates the kept picture.
+    // A track whose whole range is under a tenth of the screen is a track that
+    // stands still.
+    return 0;
 #else
     return 0;                           /* no index, no primitive, no pan */
 #endif
@@ -1497,6 +1513,35 @@ static s16 fx_cam_rise(void)
 //
 // Decided up front there is no churn: the keep is never taken over at all, and
 // the two machines agree because neither of them has anything to agree about.
+// THE CAMERA ABOVE THE MAP: there is no map to draw.
+//
+// Meteor's own camera track climbs 551 rows at its peak -- the original's
+// screen is pure sky while the rock falls through nothing -- and the table
+// saturates it at 110, past the hundred-row screen. On those frames there is
+// nothing of the battlefield in frame at all, so the picture is a white field
+// and two memsets, and the units standing on the ground are off-screen.
+//
+// This is NOT the cut-away that was removed. That one replaced a map that was
+// in frame with a flat grey field, which is why it read as a hole; this draws
+// what is actually there, and it is what the accepted mock-up shows too (its
+// `shifted()` returns all-sky once the pan passes the screen height).
+// MEASURED, AND IT DOES NOT PAY: flipping `fx_tall()` on and off through a
+// wash is the churn this file's header warns about. The sky frames broke the
+// kept picture on both sides of themselves -- 48 frames served fell to 33 and
+// the peak went UP, 429,730 to 440,774 -- which is the same shape of mistake
+// as the cut-away it replaced. Kept as a reading of the table, used by nothing.
+static u8 fx_sky_only(void)
+{
+#ifdef FFT_FX_BAKED
+    if (!fx_washing() || fxb_for != st.abil || !fxb_ticks) return 0;
+    if (fxb_prim != FXN_METEOR) return 0;
+    return (u8)(fx_meteor_key[fx_key_at((u8)fx_wash_t, (u8)fxb_ticks,
+                                        FX_METEOR_N)].dy >= RT_H);
+#else
+    return 0;
+#endif
+}
+
 static u8 fx_cutaway_action(void)
 {
     u8 kind;

@@ -193,6 +193,7 @@ static u8 *vbuf, vbuf_rot;
 #ifdef FFT_COMBAT_FX
 static u8 fx_act_end(void);             // fx_play.inc: the ordinary end, the wash is a hold
 static u8 fx_tall(void);                // ...and the picture gets out of a tall effect's way
+static u8 fx_sky_only(void);            // ...and whether it is sky, not a flat field
 static u8 fx_wash_hold(void);           // ...which the action's clock waits out (fx_play.inc)
 static u8 fx_washing(void);             // ...and whether the effect is on screen right now
 static u8 fx_washes(void);              // ...and whether this ability holds the picture at all
