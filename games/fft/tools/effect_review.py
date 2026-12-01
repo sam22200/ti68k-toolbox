@@ -50,7 +50,15 @@ PY = str(ROOT / 'tools/pyenv/bin/python')
 TTBIN = ROOT / 'tools/gcc4ti-bin/bin/ttbin2oth'
 POOL = '4132,3000,6448,9510'           # FX_POOL, campaign/Makefile
 CAM_REACH = 82                         # rows cam_target can actually use above the feet
-MAX_GIF_FRAMES = 35                    # beyond this the browser cannot play four at once
+# A SHEET IS WATCHED, SO IT HAS TO PLAY AT A WATCHABLE RATE. The cap was 35
+# frames, from the days of four panels at 1360 px, and the duration was written
+# as `66 * step` so the total length stayed honest -- which with a 150-frame
+# window meant one frame in five, each held 330 ms: THREE frames a second. The
+# sheet was then "slow" and looked as though it never reached its end, and none
+# of that was the browser or the number of tiles on the page. Two panels at 696
+# px are a quarter of the old file, so the cap can carry a real frame rate.
+MAX_GIF_FRAMES = 90
+MAX_GIF_MS = 100                       # 10 fps floor: never hold a frame longer
 
 
 def sh(cmd, cwd=None):
@@ -320,7 +328,8 @@ def compose(panels, title, out, height, panel_w=336):
     pal.putpalette(ramp + adaptive)
     out_frames = [f.quantize(palette=pal, dither=Image.NONE) for f in out_frames]
     out_frames[0].save(out, save_all=True, append_images=out_frames[1:],
-                       duration=int(66 * step), loop=0, optimize=True, disposal=1)
+                       duration=min(MAX_GIF_MS, int(66 * step)), loop=0,
+                       optimize=True, disposal=1)
     return out
 
 
