@@ -1828,8 +1828,9 @@ cycles a frame.
 
 The first version of both drew something nobody had agreed to: a dither ladder
 washing the whole screen white. The look that HAD been composed, looked at and
-accepted was sitting in `x/fx-review/holy-procedural.gif` and
-`meteor-procedural.gif` (made by `scratchpad/ship.py`): the decoded effect in
+accepted was shown by the review films `x/fx-review/holy-procedural.gif` and
+`meteor-procedural.gif` (made by `scratchpad/ship.py`; **both deleted
+2026-12-01**, so what follows is the record): the decoded effect in
 four greys over the real board, with its one big blob replaced by a drawn
 shape -- a wide white column with dark seams, and a white dome with a grey
 shoulder and a black outline, dented for Meteor. **A flat wash has no edge and

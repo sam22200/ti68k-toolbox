@@ -64,9 +64,10 @@ Gariland.
 **La forme n'est pas une interprétation : elle a été composée, regardée et
 acceptée avant d'être codée**, et la première version codée ne lui ressemblait
 pas du tout -- c'est la régression qu'il a fallu rattraper. `x/fx-review/holy-procedural.gif` et
-`meteor-procedural.gif` (`scratchpad/ship.py`) montrent l'effet décodé en quatre
-gris sur le vrai plateau, son gros blob remplacé par une forme dessinée. Les
-deux primitives dessinent CETTE forme.
+`meteor-procedural.gif` (`scratchpad/ship.py`) montraient l'effet décodé en quatre
+gris sur le vrai plateau, son gros blob remplacé par une forme dessinée ; **les deux
+ont été supprimés le 2026-12-01**, et c'est la description ci-dessous qui fait foi.
+Les deux primitives dessinent CETTE forme, et `ti-cycles` la refilme à la demande.
 
 **Holy.** Une colonne LARGE -- 23 px, blanche avec des coutures sombres qui la
 parcourent -- descend du ciel sur la cible, des étincelles dérivent autour, puis

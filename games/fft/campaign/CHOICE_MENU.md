@@ -124,7 +124,7 @@ redraw, so neither the hand nor its mask leaves trails; it never changes party
 placement or saves. A32-frame idle test verifies visible motion, exact return
 to the initial image and unchanged placement/save data.
 
-Review: `x/qa/flow/review-11/new/deployment-slabs-review.png`, actual renderer,
+Review: `x/qa/flow/review-11/new/deployment-slabs-review.png` (planche supprimée le 2026-12-01), actual renderer,
 same-scale before/after for initial placement, five units and confirmation.
 The review-11 sheet supersedes review-10's A/B decision marker. The hand and box
 are unchanged. The arrow now clears the footer, whose separator is continuous.
@@ -148,7 +148,7 @@ B(10px high,1px contour). A uses a2x2 contour brush; B lowers the upper-left
 vertex by2px, keeping the tip fixed. The sheet includes identical initial/full
 placement views and a6x close-up at the same scale for each variant.
 
-`x/qa/flow/review-10/deployment-arrow-ab.png` supersedes review-9's decision marker.
+`x/qa/flow/review-10/deployment-arrow-ab.png` (planche supprimée le 2026-12-01) supersedes review-9's decision marker.
 Six actual68000/PC input/pixel/state checks pass. Pixel differences are confined
 to the arrow area; the control reproduces review-9 exactly and active source
 bytes remain unchanged. The user selected A with a horizontal lower edge; that revision is now in

@@ -4017,7 +4017,7 @@ integration is claimed.
 
 **Arrow A selected:** the doubled2px contour is now active, with both lower vertices at y87 to make its bottom edge horizontal. Tip/placement/menu remain unchanged. Review-11 supersedes review-10's A/B decision marker. Deployment unit and15 PC/68000 replay checks pass; see CHOICE_MENU.md.
 
-**Arrow A/B pending:** `review_deploy_arrow.py` generates isolated current/A/B builds: A doubles the contour, B reduces height12->10px. Active deployment stays unchanged. Six PC/68000 cases pass; changes stay within the arrow region. Marked `x/qa/flow/review-10/deployment-arrow-ab.png` supersedes review-9; see CHOICE_MENU.md.
+**Arrow A/B pending:** `review_deploy_arrow.py` generates isolated current/A/B builds: A doubles the contour, B reduces height12->10px. Active deployment stays unchanged. Six PC/68000 cases pass; changes stay within the arrow region. Marked `x/qa/flow/review-10/deployment-arrow-ab.png` (planche supprimée le 2026-12-01) supersedes review-9; see CHOICE_MENU.md.
 
 **Placement triangle shape:** review-9 increases the arrow height8->12px, preserving its accepted tip position and making the hollow triangle clearer. Vertices(56,75),(61,86),(84,87). Only its silhouette changes. Review-9 supersedes review-8's decision marker; see CHOICE_MENU.md.
 
@@ -4052,7 +4052,7 @@ No shipping bundle, heap/FPS claim, live emulator changes or handwritten asm.
 **Latest placement-only revision:** omit all light-gray nondeployable cells and
 increase legal slab side depth2→4px. No rule/save changes. Deployment unit tests
 and five PC/68000 input/pixel/state/save replays pass. New marked comparison:
-`x/qa/flow/review-3/new/deployment-slabs-review.png`; previous placement sheet/GIF
+`x/qa/flow/review-3/new/deployment-slabs-review.png` (planche supprimée le 2026-12-01); previous placement sheet/GIF
 markers cleared. Other pending decisions retained. No bundle or TiEmu changes.
 
 **Latest user refinements:** Gariland's location title is on black (`ffs2`35B).
