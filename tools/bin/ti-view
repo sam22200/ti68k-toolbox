@@ -64,7 +64,9 @@ SKIP = {'.git', 'tools', 'sources', 'node_modules', '__pycache__'}
 LIMIT = 80
 DECISION_SUFFIX = '.ti-view-decision'
 MAX_AGE = 6 * 3600                     # the default window: what was captured today, not ever
-LISTING_VERSION = 7                    # the page names what it commits; reload open pages
+SCAN_TTL = 8.0                         # seconds a listing is reused for
+SCAN_REFRESH = 3.0                     # ...and how often a thread refreshes it
+LISTING_VERSION = 8                    # one pass, cached; reload open pages
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 
 def _js(value):
@@ -98,37 +100,78 @@ def set_ack(marker, acked):
         f.write('%.6f\n%s' % (batch, 'ack' if acked else ''))
 
 
-def scan(roots, exts=EXTS, max_age=MAX_AGE, latest_only=False):
-    found, now = [], time.time()
+_scan_cache = {}
+
+def scan(roots, exts=EXTS, max_age=MAX_AGE, latest_only=False, force=False):
+    """The gallery's listing, from ONE pass over the tree.
+
+    It used to cost about a second, and a page load pays it twice (the page and
+    then its stamp) -- which is why two tiles took three seconds to appear. The
+    walk itself is only a third of a second over 7,600 directories and 166,000
+    files; the rest was two extra syscalls per image:
+
+    * `os.path.isfile(p + '.ti-view-decision')` -- 65,000 stats for files that
+      are listed in the very same directory. `os.scandir` gives the names, so
+      the markers are a set lookup and cost nothing;
+    * `os.path.getmtime(p)` -- `DirEntry.stat()` caches it from the same walk.
+
+    And the result is held for a couple of seconds, so the page and its stamp
+    share one pass instead of doing two.
+    """
+    key = (tuple(roots), exts, max_age, latest_only)
+    now = time.time()
+    hit = _scan_cache.get(key)
+    # `force` recomputes and REPLACES; it never clears first. The refresher
+    # used to pop the entry and then walk, which left a window where a request
+    # landing in between paid the full second -- the page was instant and then
+    # once in a while took 1.2 s for no visible reason.
+    if hit and not force and now - hit[0] < SCAN_TTL:
+        return hit[1]
+    found = []
     for root in roots:
-        for d, dirs, files in os.walk(root):
+        for d, dirs, _files in os.walk(root):
             dirs[:] = [x for x in dirs if x not in SKIP]
-            for f in files:
-                if f.lower().endswith(EXTS):
-                    p = os.path.join(d, f)
-                    try:
-                        marker = p + DECISION_SUFFIX
-                        decision = os.path.getmtime(marker) if os.path.isfile(marker) else None
-                        m = os.path.getmtime(p)
-                        # A pending decision is exempt from every filter: it is
-                        # there to be answered, not to be recent.
-                        if decision is None and (not f.lower().endswith(exts)
-                                                 or (max_age and now - m > max_age)):
-                            continue
-                        batch, acked = marker_state(marker) if decision is not None else (0.0, False)
-                        found.append((m, p, decision, batch, acked))
-                    except OSError:
-                        pass
-    found.sort(key=lambda row: (row[2] is not None, row[2] if row[2] is not None else row[0], row[1]), reverse=True)
+            try:
+                entries = list(os.scandir(d))
+            except OSError:
+                continue
+            markers = {e.name for e in entries if e.name.endswith(DECISION_SUFFIX)}
+            for e in entries:
+                name = e.name
+                if not name.lower().endswith(EXTS):
+                    continue
+                marker = name + DECISION_SUFFIX
+                try:
+                    if marker in markers:
+                        mk = os.path.join(d, marker)
+                        decision = os.path.getmtime(mk)
+                        batch, acked = marker_state(mk)
+                    else:
+                        decision, batch, acked = None, 0.0, False
+                    # A pending decision is exempt from every filter: it is
+                    # there to be answered, not to be recent.
+                    if decision is None and (not name.lower().endswith(exts)
+                                             or (max_age and now - e.stat().st_mtime > max_age)):
+                        continue
+                    found.append((e.stat().st_mtime, os.path.join(d, name),
+                                  decision, batch, acked))
+                except OSError:
+                    pass
+    found.sort(key=lambda row: (row[2] is not None,
+                                row[2] if row[2] is not None else row[0], row[1]),
+               reverse=True)
     if latest_only:
         # The batch the red badge belongs to, and nothing else. Eighty animated
         # GIFs on one page are decoded by the browser all at once and every one
         # of them stutters; the two the person is actually being asked about
         # play properly on their own.
         top = newest_batch(found)
-        return [row for row in found if row[2] is not None and top and row[3] == top]
-    pending = sum(row[2] is not None for row in found)
-    return found[:max(LIMIT, pending)]
+        found = [row for row in found if row[2] is not None and top and row[3] == top]
+    else:
+        pending = sum(row[2] is not None for row in found)
+        found = found[:max(LIMIT, pending)]
+    _scan_cache[key] = (now, found)
+    return found
 
 
 def newest_batch(captures):
@@ -260,6 +303,7 @@ class Handler(BaseHTTPRequestHandler):
                 if os.path.exists(marker):
                     _, acked = marker_state(marker)
                     set_ack(marker, not acked)
+                    _scan_cache.clear()
                     return self.send(200, 'text/plain', b'wait' if acked else b'ack')
                 return self.send(200, 'text/plain', b'wait')
             return self.send(404, 'text/plain', b'not found')
@@ -282,6 +326,7 @@ class Handler(BaseHTTPRequestHandler):
                     n += 1
                 except OSError:
                     pass
+            _scan_cache.clear()          # the listing changed under us
             return self.send(200, 'text/plain', str(n).encode())
         if url.path == '/img':
             p = os.path.realpath(urllib.parse.parse_qs(url.query).get('p', [''])[0])
@@ -330,6 +375,29 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+def keep_warm(roots):
+    """Refresh the listings in the background so no request ever pays the walk.
+
+    The first pass costs about a second on a tree of 166,000 files. A phone
+    polling every five seconds would pay it on every poll, so a thread redoes
+    it every three and the requests only ever read what is already there.
+    """
+    import threading
+
+    def loop():
+        while True:
+            for args in ((EXTS, MAX_AGE, False), (EXTS, 0, False),
+                         ('.gif', MAX_AGE, False), (EXTS, 0, True)):
+                try:
+                    scan(roots, *args, force=True)
+                except Exception:
+                    pass
+            time.sleep(SCAN_REFRESH)
+
+    t = threading.Thread(target=loop, daemon=True)
+    t.start()
+
+
 def lan_ip():
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         try:
@@ -357,6 +425,7 @@ def main():
     Handler.roots = [os.path.realpath(d) for d in dirs if os.path.isdir(d)]
     if not Handler.roots:
         sys.exit('ti-view: no directory to serve')
+    keep_warm(Handler.roots)
     print(f'ti-view: http://{lan_ip()}:{a.port}  ({", ".join(Handler.roots)})', flush=True)
     ThreadingHTTPServer(('0.0.0.0', a.port), Handler).serve_forever()
 
