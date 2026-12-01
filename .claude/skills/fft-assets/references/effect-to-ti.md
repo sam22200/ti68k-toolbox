@@ -104,6 +104,16 @@ the `ti-view` marker once the row is written.
 
 ## 0. The budget you are spending
 
+**LE PLAFOND N'EST PLUS 360,000 MAIS ENVIRON 310,000** (2026-12-01). Les formes
+tournent depuis une image de module, MOD_FX, que `module.py` construit
+`-mpcrel`: mesuré, +16,3 % sur les frames qui dessinent (Meteor 418,810 contre
+356,520 en resident). C'est une propriete de l'image, pas d'un effet, et elle
+s'applique a tout ce qui sera ajoute. Le depassement actuel est accepte
+(`campaign/COMBAT_FX.md`), mais un effet neuf se dessine contre 310,000.
+
+La grille qui le voit est `check_capacity_render.py --fx-image`; sans le
+drapeau le porteur garde les deux moities et mesure l'ancien chiffre.
+
                               13 acteurs      11 acteurs (le vrai Gariland)
     la frame                     360,000           360,000
     une frame servie            -139,106          -121,782

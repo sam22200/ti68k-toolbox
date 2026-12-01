@@ -1401,6 +1401,27 @@ and an index line -- it is the reader, which is paid once and does not grow with
 the catalogue.
 
 
+## ACCEPTED: 418,810 on the frames that draw (user, 2026-12-01)
+
+The layer ships with the frames that draw an effect over the 360,000 budget --
+Meteor peaks at **418,810**, +16.3 %, on 79 of the 89 frames of its wash. The
+user's call, made against the measurement below and not around it.
+
+What it means on the calculator: an effect plays at roughly 26 frames a second
+instead of 30, for the one to two seconds it lasts. Nothing else in the battle
+moves: the board, the menus, the AI's thinking and the walks are untouched,
+because the image is only entered while `W->fx_sel` is set.
+
+What it does NOT mean: that 360,000 has stopped being the budget. It is still
+the number every other frame is held to, and `check_capacity_render.py` still
+asserts it without `--fx-image`. With the flag, the carrier builds the shapes
+into MOD_FX as the shipped battle does and `--report-only` prints the peak
+instead of asserting it -- that is the gate for this exception, and the number
+to watch when an effect is added.
+
+**So an effect is authored against about 310,000.** `effect-to-ti.md`'s cost
+step takes that as its ceiling now, not 360,000.
+
 ## IT STARTS. The layer runs in a real battle (2026-12-01)
 
 Measured in TiEmu on a Titanium with HW3Patch, Gariland entered by
