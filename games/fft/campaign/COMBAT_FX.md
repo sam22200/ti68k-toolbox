@@ -1580,6 +1580,62 @@ Which settles two moves that look obvious and are not:
   the rule `campaign/COMPANION.md` states for companion code, and it applies to
   any image: an image may not load an image.
 
+### The pressure table, and why the bank path is not the answer (2026-12-01)
+
+Program and companion envelope eat the same hole, so the thing to compare is
+their SUM. Five runs, same state, same procedure:
+
+| program | envelope | pressure | |
+|---:|---:|---:|---|
+| 57,994 | 13,312 | 71,306 | plays |
+| **59,882** | **12,816** | **72,698** | **plays** |
+| 59,882 | 13,312 | 73,194 | refused |
+| 63,252 | 13,312 | 76,564 | refused |
+| 64,341 | 13,312 | 77,653 | refused |
+
+The ceiling is inside a 496-byte window: **72,698 passes, 73,194 does not**. With
+the envelope at its measured 12,816 that is a program ceiling of 59,882, and the
+whole layer is 64,341. **The deficit is about 4,200 bytes, not 2,750.**
+
+And the bank path is worth far less than it looks. Measured by stubbing:
+
+| | bytes |
+|---|---:|
+| `fx_pool_pack_poses` | 672 |
+| `fx_baked_draw` | 528 |
+| the FFZ5 reader and `fx_bank_borrow`'s loop | 78 |
+| **the whole bank path** | **1,278** |
+
+Most of `FFT_FX_BAKED`'s 3,370 is the index and the program player -- the part
+that makes seventy-five effects a data change -- not the banks.
+
+Moving those 1,278 into the zone instead of deleting them is strictly worse:
+five of the nine banks use four parts, so pool block 3 IS the zone, and the
+image cannot live there while a bank does. The banks would have to be
+re-exported against a three-block pool (verified offline: E163 keeps 23 of its
+26 frames), and the result would still be 63,063 against a 59,882 ceiling.
+
+**So code motion is finished.** The zone's 2,494 free bytes have nothing left to
+put in them: the bank path was the last wash-only code in the resident, and
+deleting it beats moving it.
+
+### What actually closes the last four kilobytes
+
+Only two kinds of thing are left, and both are a decision, not a tuning:
+
+| | worth | what it costs |
+|---|---:|---|
+| delete the bank path | 1,278 | the nine decoded effects fall back to the staged primitives |
+| `AC_N` 42 -> 32 (212 bytes a frame) | 2,120 | ~15 % more pose decoding; the 48 -> 42 trade is already recorded above |
+| `AC_N` 42 -> 28 | 2,968 | more of the same |
+| the per-ability tables to `ffex` | ~246 | one more archive reader |
+| `FX_SLIDE_MAX 0` | 176 | the camera rebuilds instead of sliding |
+
+Banks out plus `AC_N` 42 -> 28 is 4,246 against a ~4,200 deficit, and nothing
+smaller gets there. That is the shape of the choice: **the layer costs the nine
+baked effects and a quarter of the pose cache**, or it waits for the battle to
+need less RAM for another reason.
+
 ### Where the last four kilobytes are, and are not
 
     ceiling (measured)                 59,882 plays; under 60,378
