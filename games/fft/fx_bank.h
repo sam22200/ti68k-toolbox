@@ -67,6 +67,12 @@ static const u8 *fx_index(u16 *count)
 // the number of effects, which is the whole point -- the resident is the one
 // hard AMS limit and thirty generator families are waiting.
 #define FXI_PRIM_PROGRAM 127
+// ...and the same thing ZX0 packed. The programs are runs of op codes and they
+// pack to about a fifth: Holy 9,337 -> 1,627, Meteor 6,283 -> 1,341. Seventy
+// five effects is the difference between 150 KB of archive and 600, which is
+// the whole archive budget -- so the packed form is the shipping one and the
+// raw form is for bringing one up.
+#define FXI_PRIM_PROGRAM_Z 126
 
 static const u8 *fx_index_payload(const u8 *e, u16 *size)
 {

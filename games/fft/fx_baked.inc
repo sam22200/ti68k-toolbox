@@ -129,6 +129,21 @@ static void fx_bank_borrow(void)
     const u8 *meta, *stream;
     u8 i;
     fx_baked_for(st.abil);              /* opens the file: without it, nothing to take */
+    // A PACKED PROGRAM TAKES ONE BLOCK AND NOTHING ELSE. It is runs of op
+    // codes, so it packs to about a fifth -- Holy 9,337 -> 1,627 -- and seventy
+    // five effects is then 150 KB of archive instead of 600, which is the whole
+    // budget. Block 3 is the big one and a program has no other part to place.
+    if (fxb_packed && !fxb_prog) {
+        u8 *blk = RT_NULL;
+        u16 cap = 0, raw = (u16)((u16)fxb_packed[0] << 8 | fxb_packed[1]);
+        fx_pool_block(3, &blk, &cap);
+        if (blk && raw && raw <= cap) {
+            zx0_unpack(fxb_packed + 2, blk);
+            fxb_prog = blk;
+            fxb_prog_size = raw;
+        }
+        return;                         /* a program has no bank to borrow for */
+    }
     if (fxb_bank || !fxb_file || !fxb_parts) return;
     meta = fxb_file + 10;
     stream = meta + 6 * fxb_parts;
@@ -182,6 +197,7 @@ static void fx_pool_pack_poses(void)
 // pathfinder rebuilds anyway.
 static void fx_bank_return(void)
 {
+    if (fxb_packed) { fxb_prog = RT_NULL; fxb_prog_size = 0; }
     if (!fxb_borrowed) return;
     fxb_borrowed = 0;
     fxb_bank = RT_NULL;

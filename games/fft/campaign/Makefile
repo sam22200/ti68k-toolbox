@@ -576,6 +576,17 @@ FX_REC := $(CURDIR)/x/fx-record
 data/ffpg_%.bin: ../tools/effect_program.py
 	@mkdir -p $(FX_REC)
 	$(PY) ../tools/effect_program.py $(FX_REC)/$*.txt $@
+# ...and the shipping form, ZX0 packed with its raw size in front. The programs
+# are runs of op codes and pack to about a fifth, which is what makes seventy
+# five of them 150 KB of archive instead of 600. `fx_bank_borrow` unpacks one
+# into pool block 3 when the wash starts, the same way a bank is unpacked.
+data/ffpz_%.bin: data/ffpg_%.bin
+	$(ROOT)/tools/bin/zx0 -f $< $<.z >/dev/null
+	$(PY) -c "import struct,sys,pathlib; r=pathlib.Path('$<').read_bytes(); \
+	  z=pathlib.Path('$<.z').read_bytes(); \
+	  pathlib.Path('$@').write_bytes(struct.pack('>H',len(r))+z); \
+	  print('$@ : %d -> %d o'%(len(r),2+len(z)))"
+	@rm -f $<.z
 
 data/ffex.bin: ../tools/effect_index.py data/ffe017.bin data/ffe031.bin data/ffe032.bin data/ffe163.bin data/ffe164.bin data/ffe165.bin data/ffe166.bin data/ffe172.bin data/ffe173.bin data/ffsh_holy.bin data/ffsh_meteor.bin
 	$(PY) ../tools/effect_index.py data/ffex.bin 0x011:ffe017:40 0x01f:ffe031:44 0x020:ffe032:34 \

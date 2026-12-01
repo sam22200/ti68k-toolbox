@@ -41,6 +41,7 @@ from pathlib import Path
 
 
 PRIM_PROGRAM = 127      # fx_play.inc FXN_PROGRAM: the payload is a program
+PRIM_PROGRAM_Z = 126    # ...and the same, ZX0 packed: u16 raw size then the stream
 
 
 def err(row, why):
@@ -67,7 +68,7 @@ def main(argv):
             off = rowcount = 0
             if len(f) > 4 and f[4]:
                 blob = Path(f[4]).read_bytes()
-                if prim == PRIM_PROGRAM:
+                if prim in (PRIM_PROGRAM, PRIM_PROGRAM_Z):
                     # A RECORDED PROGRAM, not a shape table: the per-effect
                     # logic resolved once offline (tools/effect_program.py).
                     # `rowcount` carries its SIZE, which the player bounds

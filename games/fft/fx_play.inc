@@ -837,6 +837,7 @@ typedef struct { u8 dy; u8 cx; s8 cy; u8 rx; u8 ry; } FxKey;
 static const u8 *fxb_table;             // the entry's rows, in the archive
 static const u8 *fxb_prog;              // ...or its recorded program
 static u16 fxb_prog_size;
+static const u8 *fxb_packed;            // ...still packed, until the wash borrows
 static u16 fxb_rows;                    // how many
 static u8 fxb_peak, fxb_tail;           // its two markers
 
@@ -991,6 +992,7 @@ enum { FXN_NONE, FXN_RINGSTACK, FXN_HOLY, FXN_METEOR };
 // PROGRAM, replayed by `fx_program`. An effect added this way is a line in the
 // index and some archive, and nothing in the battle resident.
 #define FXN_PROGRAM FXI_PRIM_PROGRAM
+#define FXN_PROGRAM_Z FXI_PRIM_PROGRAM_Z
 
 static u8 fx_flash(const FxKey *k)
 {
@@ -1989,7 +1991,7 @@ static void fx_baked_for(u16 abil)
     fx_baked_open("");
     fxb_prim = 0; fxb_head = 0; fxb_entry = 0; fxb_global = 0;
     fxb_table = RT_NULL; fxb_rows = 0; fxb_peak = 0; fxb_tail = 0;
-    fxb_prog = RT_NULL; fxb_prog_size = 0;
+    fxb_prog = RT_NULL; fxb_prog_size = 0; fxb_packed = RT_NULL;
     // CATALOG can switch the whole layer off, and then nothing below runs: no
     // bank is opened, `fxb_entry` stays clear, `fx_washes()` sees only
     // `FX_STAGES` and every ability plays the action a build with no `ffex`
@@ -2011,8 +2013,12 @@ static void fx_baked_for(u16 abil)
         fxb_prim = (u8)(e[FXI_PRIM] & FXI_PRIM_MASK);
         fxb_ticks = (u16)((u16)e[4] << 8 | e[5]);
         if (!fxb_ticks) fxb_ticks = 40;
-        if (fxb_prim == FXN_PROGRAM) {          // the payload is a program
+        if (fxb_prim == FXN_PROGRAM || fxb_prim == FXN_PROGRAM_Z) {
             fxb_prog = fx_index_payload(e, &fxb_prog_size);
+            // A packed one is not readable in place: it is unpacked into a
+            // pool block when the wash borrows (`fx_bank_borrow`), and until
+            // then there is nothing to walk.
+            if (fxb_prim == FXN_PROGRAM_Z) { fxb_packed = fxb_prog; fxb_prog = RT_NULL; }
             return;
         }
         // ...or its shape table, in place in the same archived file.
