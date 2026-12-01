@@ -2,6 +2,8 @@
 // The original decoded, one row per TI frame: the camera, and the
 // largest blob's centre and radii. Five bytes a frame.
 #define FX_HOLY_N 77
+#define FX_HOLY_PEAK 38
+#define FX_HOLY_TAIL 73
 static const FxKey fx_holy_key[FX_HOLY_N] = {
     {  24,  79,   19,   3,  19 },
     {  24,  79,   28,   1,  28 },

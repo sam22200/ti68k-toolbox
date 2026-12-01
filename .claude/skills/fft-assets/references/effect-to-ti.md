@@ -108,24 +108,41 @@ are not the debugger of the transcription, and must not be used as one.
 
 So, up to **three** passes, and you do all three yourself:
 
-1. **Watch the original, with screenshots.** Not the decoder's contact sheet --
-   the effect playing in a real battle (`effect_film_ps1.py`). Pull ten to
-   twelve frames out of it and READ them. Write down, in one line each, what
-   the effect actually IS: what moves, where it starts and ends, what the
-   camera does, which single shape carries it. "A rock falls from off-screen
-   while the camera climbs into empty sky, then a wide lumpy cloud rises from
-   the ground." If you cannot write that line, you cannot port it.
-2. **Watch yours, with screenshots, the same way.** Same count of frames, from
-   the TI panel of the review sheet -- which is the real engine
+**THIS IS DONE BY LOOKING AT IMAGES. Not by reading numbers, not by writing
+a summary and comparing summaries.** A sentence hides everything that matters:
+"a cloud rises" is true of a bell, of a band and of a blob twice the width of
+the screen. Build the contact sheets, OPEN them, and look.
+
+1. **Build a contact sheet of the original and look at it.** Not the decoder's
+   quad dump -- the effect playing in a real battle (`effect_film_ps1.py`).
+   Twelve frames spread across the window, laid out six by two, and then a
+   SECOND sheet densely sampled wherever the first one jumps. Open both.
+2. **Build the same sheet of yours and look at it.** Same frame count, same
+   layout, from the TI panel of the review sheet -- which is the real engine
    (`build_carrier` compiles `check_capacity_render.c`, which includes
-   `gariland.c`). Write the same line for it.
-3. **Compare the two lines, not the two pictures.** The question is never "is
-   it pretty", it is **"is it the same idea"**. A missing camera move, a shape
-   that arrives at the wrong moment, a blast that is a band instead of a bell:
-   those are transcription faults and they are yours to find.
+   `gariland.c`), not a preview of a bank.
+3. **Put the two sheets one above the other and look at THAT.** One image,
+   the original's row on top and yours underneath, frame for frame. The
+   question is never "is it pretty", it is **"is it the same thing"** -- and
+   the answer is visible in a second when the rows are stacked and invisible
+   when they are described.
 4. **Fix and repeat, at most three times.** If the third pass still disagrees,
    STOP and say what disagrees and why you could not close it. Three rounds of
    your own are cheap; ten of the user's are not.
+
+What stacking the rows caught that nothing else did: Holy's whole closing
+phase was missing (**a column of white balls rising out of the ground**, a
+third of its running time); Meteor's camera chase was invisible; Holy's bell
+was a band glued to the bottom edge. None of those is findable in a number.
+
+**AND WHEN IT DOES NOT FIT, §2 DECIDES WHAT GOES -- keep the object, drop
+the light.** That rule is not only about which emitters to bake: it is the
+budget rule too. Meteor's chosen trim is `0,2`, *le rocher*; Holy's is
+`mesh,0,1,2`, *le pilier et le faisceau*. So when a primitive is over the
+frame budget, what gives is the BLOOM -- the enormous white sheet is the
+light -- and never the rock, the pillar or the camera move that carries the
+idea. Spending four hundred thousand cycles on a 160x94 blob while the thing
+the effect is named after is four pixels wide is the rule applied backwards.
 
 **And verify on the ARTEFACT YOU ARE ABOUT TO SEND, not on the engine.** The
 single most expensive mistake in this whole file: Meteor's camera pan was

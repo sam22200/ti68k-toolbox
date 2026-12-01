@@ -75,7 +75,7 @@ CAM_REACH = 82                         # rows cam_target can actually use above 
 # sixty-four palette entries instead of a hundred and twenty-eight, keeps the
 # sheet about the weight it was. The TI panels are four greys and the original
 # half resolution, so the palette loses nothing.
-MAX_GIF_FRAMES = 240
+MAX_GIF_FRAMES = 180
 GIF_COLOURS = 32
 PS1_FPS = 59.5
 TI_FPS = 30.0
@@ -351,7 +351,13 @@ def pick(frames, a, b, n):
     import numpy as np
     span = list(range(a, min(b, len(frames) - 1) + 1))
     if n >= len(span):
-        return span
+        # STRETCHED TO THE STRIP, NOT HANDED BACK SHORT. `compose` indexes each
+        # panel's picks with `min(i, len - 1)`, so a panel with fewer picks
+        # than the strip has images FREEZES on its last frame for the rest of
+        # the sheet -- the TI panel ran out after 70 of 240 images and held
+        # still for ten seconds, which reads exactly as "elle hang a un moment
+        # et elle ne boucle pas". Both panels start and end together.
+        return [span[min(len(span) - 1, j * len(span) // max(1, n))] for j in range(n)]
     small = [np.asarray(frames[i].convert('L').resize((64, 48)), dtype=np.int16) for i in span]
     d = [0.0]
     for i in range(1, len(small)):
@@ -405,15 +411,13 @@ def ti_span(frames, ticks):
     frames before the action: the first frame that differs from the first one
     at all. The LENGTH comes from the ticks.
     """
-    import numpy as np
-    base = np.asarray(frames[0].convert('L').resize((64, 48)), dtype=np.int16)
-    a = 0
-    for i, f in enumerate(frames):
-        d = np.asarray(f.convert('L').resize((64, 48)), dtype=np.int16)
-        if float(np.abs(d - base).mean()) > 2.0:
-            a = max(0, i - 2)
-            break
-    return (a, min(len(frames) - 1, a + ticks + 6))
+    # NOTHING IS DETECTED HERE ANY MORE. The carrier starts the action on its
+    # first frame, so `frames[0]` is ALREADY inside the wind-up: comparing
+    # against it put the window's start wherever the picture happened to
+    # change next, and Meteor's sheet opened on a frame where the camera was
+    # already in the sky and the rock had fallen. The action begins at frame 0
+    # and the wash is `ticks` long; the pad covers the wind-up and the result.
+    return (0, min(len(frames) - 1, ticks + 20))
 
 
 def compose(panels, title, out, height, panel_w=336):
@@ -521,7 +525,10 @@ def compose(panels, title, out, height, panel_w=336):
     # by 3.6 and make a twenty-four second sheet. Capped at 2, so the handful
     # of images below the floor are the only uneven ones.
     _m = sorted(raw)[len(raw) // 2] if raw else 60.0
-    slow = min(2.0, max(1.0, 60.0 / _m))
+    # Capped at 1.4, not 2: at x1.9 the sheet reads as markedly slow motion --
+    # "30 % trop lent" -- and the pace is half of what is being judged. 1.4 is
+    # the most that buys smoothness without the eye noticing the stretch.
+    slow = min(1.4, max(1.0, 60.0 / _m))
     ms = [max(60, min(400, int(round(v * slow)))) for v in raw]
     ms = [ms[0]] + ms if ms else int(round(1000.0 * real / max(1, len(out_frames))))
     if slow > 1.05:

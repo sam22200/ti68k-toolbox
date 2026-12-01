@@ -752,6 +752,42 @@ typedef struct { u8 dy; u8 cx; s8 cy; u8 rx; u8 ry; } FxKey;
 #define FX_KEY_FEET_Y 56
 #define FX_KEY_BIG    10        /* rx below this is Holy's column, not its bell */
 
+// WHEN IT DOES NOT FIT, THE BLOOM IS WHAT GIVES. §2 of the recipe picks the
+// emitters by "keep the object, drop the light", and the same rule settles the
+// frame budget: Meteor's chosen trim is `0,2` -- *le rocher* -- and Holy's is
+// `mesh,0,1,2`, *le pilier et le faisceau*. The enormous white sheet is the
+// light. Replaying the decoder's own radii put Holy at 427,944 and Meteor at
+// 429,630 against 360,000, almost all of it in one blob 160 px wide and 94
+// tall; the rock it is named after is four pixels across.
+//
+// So the table's radii are clamped. The shape, the placement, the timing and
+// the camera stay exactly what the decoder says -- only the bloom's SIZE is
+// a budget decision, and it is one measured against the gate rather than
+// guessed. Everything the effect IS survives it.
+#define FX_BLOOM_RX   54
+#define FX_BLOOM_RY   32
+
+// A BLOB THAT FILLS THE SCREEN IS NOT A SHAPE, IT IS A WHITE-OUT.
+//
+// Stacking the original's frames over mine showed it at once: at Holy's peak
+// the original is a PURE WHITE SCREEN, and the decoder's "largest blob" there
+// is simply every lit pixel, so its box comes back 160x94 and the port drew a
+// wide flat ellipse where the original has no shape at all. Drawing the flash
+// as a flash is both truer and nearly free -- two memsets against the ~150,000
+// cycles of a blob that size -- and it is where most of the overrun lived.
+//
+// White, both planes clear: the sky IS white (§11e) and so is the flash.
+#define FX_FLASH_RX   72
+#define FX_FLASH_RY   42
+
+static u8 fx_flash(const FxKey *k)
+{
+    if (k->rx < FX_FLASH_RX || k->ry < FX_FLASH_RY) return 0;
+    memset(rt_light, 0x00, RT_DRAW_BYTES);
+    memset(rt_dark, 0x00, RT_DRAW_BYTES);
+    return 1;
+}
+
 // The row of the table this frame plays, `t` of `n` ticks over `len` rows.
 static u8 fx_key_at(u8 t, u8 n, u8 len)
 {
@@ -820,11 +856,39 @@ static void fx_holy(s16 cx, s16 cy, u8 t, u8 n, u8 head)
         fx_dot(sx, (s16)(sy + 1), 0);   /* one black pixel under it, or it is lost */
     }
     {
-        const FxKey *k = &fx_holy_key[fx_key_at(t, n, FX_HOLY_N)];
-        if (k->rx >= FX_KEY_BIG)
+        u8 at = fx_key_at(t, n, FX_HOLY_N);
+        const FxKey *k = &fx_holy_key[at];
+        if (k->rx >= FX_KEY_BIG && !fx_flash(k))
             fx_blob((s16)(cx + (s16)k->cx - FX_KEY_FEET_X),
                     (s16)(cy + (s16)k->cy - FX_KEY_FEET_Y),
-                    (s16)k->rx, (s16)k->ry, 0);
+                    (s16)(k->rx > FX_BLOOM_RX ? FX_BLOOM_RX : k->rx),
+                    (s16)(k->ry > FX_BLOOM_RY ? FX_BLOOM_RY : k->ry), 0);
+        // AND THE BALLS THAT COME OUT OF THE GROUND. A third of Holy's running
+        // time, after the bloom, is a column of white spheres rising out of
+        // the ground where the victim stands -- it is the last thing the
+        // original shows and the primitive had nothing there at all.
+        //
+        // Drawn and not tabled, on purpose: the decoder's own window ends four
+        // frames into it (the table holds c(74,69) -> (74,63) -> (74,58) and
+        // stops), and this is texture -- the rule above is that the table
+        // carries the big shape and the texture stays procedural.
+        //
+        // White with a black rim, because the sky behind them is white (§11e)
+        // and a white ball on it is nothing without its outline.
+        if (at >= FX_HOLY_PEAK) {
+            u8 g = (u8)(at - FX_HOLY_PEAK), j;
+            for (j = 0; j < 6; j++) {
+                u16 h = (u16)(j * 2654U);
+                s16 up = (s16)((s16)(g * 2) - (s16)(j * 7));
+                s16 bx, by, br;
+                if (up <= 0 || up > 70) continue;
+                bx = (s16)(cx + (s16)((h >> 4) & 15) - 8);
+                by = (s16)(cy - up);
+                br = (s16)(3 - (up > 48 ? 1 : 0));
+                fx_disc(bx, by, (s16)(br + 1), RS_BLACK, 0);
+                fx_disc(bx, by, br, RS_WHITE, 0);
+            }
+        }
     }
 }
 
@@ -854,8 +918,36 @@ static void fx_meteor(s16 cx, s16 cy, u8 t, u8 n, u8 head)
     s16 bx, by;
     (void)head;
     if (!t || !n || t > n) return;
-    k = &fx_meteor_key[fx_key_at(t, n, FX_METEOR_N)];
-    if (!k->rx) return;                 /* the decoder shows nothing this frame */
+    {
+        u8 at = fx_key_at(t, n, FX_METEOR_N);
+        k = &fx_meteor_key[at];
+        // THE POINT OF THE CLIMB IS TO SEE THE METEOR. The decoder's own rows
+        // go blank for a dozen frames in the middle -- the original's screen
+        // is near black there and the threshold finds nothing -- and the port
+        // drew an empty white sky for a third of the effect while the camera
+        // chased something that was not on screen. Stacked against the
+        // original, that was the worst fault of the lot: §2 says Meteor's
+        // trim is `0,2`, *le rocher*, and the rock was the one thing missing.
+        //
+        // So a blank row inside the fall carries the rock on: the last row
+        // that had it, walked down by the same step it was falling at. The
+        // table still says where it starts and where it lands.
+        if (!k->rx) {
+            u8 j = at;
+            const FxKey *a0 = 0, *a1 = 0;
+            while (j && !fx_meteor_key[j].rx) j--;
+            if (!fx_meteor_key[j].rx || fx_meteor_key[j].rx >= FX_KEY_BIG) return;
+            a1 = &fx_meteor_key[j];
+            a0 = &fx_meteor_key[j > 1 ? j - 2 : 0];
+            bx = (s16)(cx + (s16)a1->cx - FX_KEY_FEET_X
+                       + (s16)(((s16)a1->cx - (s16)a0->cx) * (s16)(at - j) / 2));
+            by = (s16)(cy + (s16)a1->cy - FX_KEY_FEET_Y
+                       + (s16)(((s16)a1->cy - (s16)a0->cy) * (s16)(at - j) / 2));
+            fx_disc(bx, by, 8, RS_BLACK, 0);
+            fx_disc(bx, by, 5, RS_WHITE, 0);
+            return;
+        }
+    }
     bx = (s16)(cx + (s16)k->cx - FX_KEY_FEET_X);
     by = (s16)(cy + (s16)k->cy - FX_KEY_FEET_Y);
     // THE ROCK AND THE CLOUD ARE THE SAME TABLE ENTRY, told apart by its size.
@@ -880,10 +972,22 @@ static void fx_meteor(s16 cx, s16 cy, u8 t, u8 n, u8 head)
             fx_dot(tx, ty, 1); fx_dot((s16)(tx + 1), ty, 1);
             fx_dot(tx, (s16)(ty + 1), 0); fx_dot((s16)(tx + 1), (s16)(ty + 1), 0);
         }
-        fx_disc(bx, by, (s16)(k->ry > k->rx ? k->ry : k->rx), RS_WHITE, 1);
+        // THE ROCK HAS TO READ ON A WHITE SKY. The original's meteor is a
+        // bright object on a BLACK sky; ours falls through white (§11e), so a
+        // white disc with a one-pixel rim is nothing at all -- stacked against
+        // the original, there was no meteor in my row anywhere. Black body,
+        // white core: the subject of the effect, drawn as the subject.
+        {
+            s16 rr = (s16)(k->ry > k->rx ? k->ry : k->rx);
+            fx_disc(bx, by, (s16)(rr + 1), RS_BLACK, 0);
+            fx_disc(bx, by, (s16)(rr - 2), RS_WHITE, 0);
+        }
         return;
     }
-    fx_blob(bx, by, (s16)k->rx, (s16)k->ry, (u8)(1 + (u8)((t >> 1) & 3)));
+    if (!fx_flash(k))
+        fx_blob(bx, by, (s16)(k->rx > FX_BLOOM_RX ? FX_BLOOM_RX : k->rx),
+                (s16)(k->ry > FX_BLOOM_RY ? FX_BLOOM_RY : k->ry),
+                (u8)(1 + (u8)((t >> 1) & 3)));
     // The embers, the last thing the original shows before the picture comes
     // back. Only while the cloud is thinning -- over a white sheet they are
     // invisible, and they are not free. "Thinning" is now the table shrinking.

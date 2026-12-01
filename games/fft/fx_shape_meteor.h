@@ -2,6 +2,8 @@
 // The original decoded, one row per TI frame: the camera, and the
 // largest blob's centre and radii. Five bytes a frame.
 #define FX_METEOR_N 64
+#define FX_METEOR_PEAK 63
+#define FX_METEOR_TAIL 64
 static const FxKey fx_meteor_key[FX_METEOR_N] = {
     {   0,  55,    1,   3,   1 },
     {   0,  55,    7,   5,   7 },
