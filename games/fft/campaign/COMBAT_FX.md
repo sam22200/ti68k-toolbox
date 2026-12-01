@@ -1492,3 +1492,25 @@ the readings of the original they are drawn from.
 
 **Flare is the one entry of the index that does not pass this gate**: 405,114
 cycles. It predates both primitives and is a bank, not a routine.
+
+
+### The kept picture and the cut-away, reconciled (2026-12-01)
+
+`fx_keep_serve` decided its ban from `fx_tall()`, a per-frame question, so an
+action whose cut-away began late composed the kept picture and then abandoned
+it -- the churn this file already blamed for a PC/68000 divergence, and it was
+still live. The ban now comes from `fx_cutaway_action()`, which asks the
+ability and answers the same on every frame.
+
+That is what makes Meteor possible at all. Its camera climbs to meet the rock
+and comes back down with it, a moving camera makes the kept picture useless
+(139,000 cycles a frame), and an action that takes a cut-away cannot keep its
+picture anyway -- so the cut-away has to cover the WHOLE wash, which is also
+what the original does: the map at 4.8 of 52.9 for 1.52 s.
+
+    sans rien           416 960      ni image gardee ni cut-away
+    cut-away partiel    379 414      la carte revient au dernier quart
+    cut-away complet    300 034      <- retenu
+
+Every other effect is unchanged: Night Sword 344,074, Stasis Sword 343,418,
+Holy 316,624, Holy Explosion 334,914.

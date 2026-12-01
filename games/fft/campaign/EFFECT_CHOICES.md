@@ -79,7 +79,11 @@ enfle, puis s'amincit, et les braises sont la dernière chose avant que l'image
 revienne. 64 ticks, `*` parce que ses émetteurs sont ancrés au centre de la
 carte, et **la caméra monte à la rencontre du rocher puis redescend avec lui**
 (`fx_cam_rise`, le pan de 593 px de l'original ramené à 46 lignes de visée).
-Pire image : **339 096 / 360 000**.
+
+Meteor est aussi le seul effet qui prend le **cut-away sur tout son lavage** :
+l'original efface la carte (4,8 sur 52,9) et c'est la seule chose qui paie le
+travelling, puisqu'une caméra qui bouge rend l'image gardée inutile. Pire
+image : **300 034 / 360 000**, contre 416 960 sans ni l'un ni l'autre.
 
 **La première version ne dessinait ni l'un ni l'autre** : elle lavait tout
 l'écran en blanc par un tramage. Un lavage à plat n'a ni bord ni centre, et ça
@@ -117,7 +121,8 @@ thin strokes needs the size that a solid shape does not.
     0x011 Fire 2 297 502   0x020 Haste 297 496   0x09b Stasis Sword 332 754
     0x09c Split Punch 333 644   0x09d Crush Punch 321 182
     0x09e Lightning Stab 342 416   0x0a4 Dark Sword 335 126
-    0x09f Holy Explosion 325 706   0x00f Holy 293 170   0x02c Meteor 339 096
+    0x09f Holy Explosion 334 914   0x00f Holy 316 624   0x02c Meteor 300 034
+    0x0a5 Night Sword 344 074      0x09b Stasis Sword 343 418
 
 It predates the two primitives and has nothing to do with them -- Flare is a
 bank and goes through `fx_baked_draw` -- but it is the one effect in `ffex`

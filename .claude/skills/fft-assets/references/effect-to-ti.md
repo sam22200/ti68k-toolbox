@@ -676,7 +676,44 @@ composed, and `make_panel` is 49,508 cycles**. A portrait built behind an effect
 nobody is reading was the single frame that put Night Sword over the budget.
 Hide them for the wash.
 
-### Known, and not fixed: FFT_FX_KEEP against a cut-away
+### FIXED: FFT_FX_KEEP against a cut-away  (2026-12-01)
+
+The hole was in WHEN the ban was decided. `fx_keep_serve` asked `fx_tall()`,
+which is a per-FRAME question -- false while the wash winds up, true once the
+effect is tall, false again past the ice pillar's 46-tick gate. An action whose
+cut-away starts late therefore composed the kept picture first and threw it
+away afterwards, and the two machines did not agree on what `W->bg` held across
+that churn (reproduced twice on a Meteor cut-away, FBF8 against EEF0).
+
+`fx_cutaway_action()` asks the same question of the ABILITY, so the answer is
+the same on every frame of it: the keep is never taken over at all and there is
+nothing left to disagree about. Three things it has to get right, each of which
+cost a measurement:
+
+* **ask `fx_washes()` first.** It is what resolves the index; without it
+  `fxb_entry` is still clear on the action's first frames and the test falls
+  through to the procedural rule;
+* **`fx_baked_has`, not `fxb_entry`.** The entry flag is only set once the BANK
+  has been resolved, and the pool is not borrowed yet on those first frames.
+  Night Sword went from 62 frames served to 0, and from 358,150 cycles to
+  425,142;
+* **never read the archived index per frame.** `fx_index_find` on every frame
+  of every ability cost about 40,000 cycles a frame to the whole catalogue;
+  `fx_baked_for` is a no-op once the ability is resolved and is what to call.
+
+With that, Meteor takes the cut-away for its whole wash -- which is what the
+original does, the map at 4.8 of 52.9 -- and the camera pan it needs becomes
+affordable: **300,034 cycles** against 416,960 with neither, and every other
+effect in the catalogue unchanged (Night Sword 344,074, Stasis Sword 343,418,
+Holy 316,624, Holy Explosion 334,914).
+
+**And the tick gate below `fx_washing()` is the ICE PILLAR's, not everyone's.**
+It ends the cut-away at 46 ticks, which is right for a spike that is over by
+then and wrong for a 64-tick wash: Meteor's map came back for the last quarter
+of its own blast, with the kept picture already banned, and that frame measured
+379,414.
+
+### Superseded: the note that said this was known and not fixed
 
 
 ## 10. Fifty effects: what has to be the same for all of them
