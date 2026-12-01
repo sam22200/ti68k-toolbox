@@ -61,6 +61,51 @@ static void fx_rec(const char *op, int a, int b, int c, int d, int e, int f, int
 
 #define FX_FLASH 4                      // frames of impact flash from ACT_HIT
 
+// WHICH HALF OF THIS FILE THE BUILD COMPILES.
+//
+// `fx_play` was measured at 1,865 instructions -- the third biggest function in
+// the battle resident, ahead of `draw_monster_ko`, `draw_hud` and
+// `game_scenario` -- because -Os inlines the whole shape toolbox and the
+// program player into it. 6,217 bytes, and the resident is 5,018 over the AMS
+// limit with the layer on: that mass IS the reason the effects do not ship
+// (campaign/COMBAT_FX.md).
+//
+// So the file has two halves. The DRAWING half -- the shapes, the program
+// player, `fx_draw` -- is the mass, touches nothing of the battle but the two
+// plane pointers, and is reached from exactly one place. It goes into its own
+// module image on the TI. The SCHEDULING half -- the clocks, the index, the
+// pool, the camera -- is read every frame and stays resident.
+//
+// On the PC and in any build without modules both halves are the same program,
+// so the two draw the same pixels and the checksums compare like for like.
+// It is OPT-IN, and that is deliberate: `FFT_MODULES` is on for every check
+// carrier built for the 68000 as well as for the shipped program, and a carrier
+// has no module bank to load an image out of. Only the battle the campaign
+// packages ships passes `FFT_FX_IMAGE`; everything else keeps both halves and
+// goes on comparing the same pixels.
+#ifdef FFT_MODULE
+#define FX_DRAW_HALF MOD_PART(MOD_FX)
+#elif defined(FFT_FX_IMAGE)
+#define FX_DRAW_HALF 0
+#else
+#define FX_DRAW_HALF 1
+#endif
+
+// The table's primitives. Named here because both halves read them: the table
+// itself is resident and `fx_draw`, which dispatches on it, is in the image.
+enum { FXP_NONE, FXP_RING, FXP_SLASH, FXP_BURST, FXP_BEAM, FXP_COLUMN, FXP_MOTES, FXP_SPIKE };
+
+// The few shape measurements the SCHEDULE also reads: how tall an effect has to
+// be before the picture gets out of its way, and the ice spike's phases. Their
+// reasoning is with the shapes that draw them, further down.
+#define FX_TALL 28                      // above this, the picture gets out of the way
+#define FX_SPIKE_H 82                   // 136 * 0.6: the original's height, at last
+#define FX_ICE_FALL 5                   // ticks: the blocks close on the target
+#define FX_ICE_RISE 4                   // the pillar grows out of it
+#define FX_ICE_HOLD 8                   // it stands, shards still falling
+#define FX_ICE_GONE 6                   // it thins away
+
+#if FX_DRAW_HALF
 // THE THREE MASKS, LOOKED UP AND NOT SHIFTED. A variable shift on the 68000 is
 // 6 cycles plus 2 a bit, so `0xFF >> (x & 7)` averages about 20, and a routine
 // that derives two of them per row pays 300 cycles a row for arithmetic. Eight
@@ -140,8 +185,6 @@ static void fx_span(s16 x0, s16 x1, s16 y, u8 white, u8 pat)
 // The criterion is the effect's own height and not the frame budget. W->left was tried
 // and it is NEGATIVE all through this scene, so a budget gate fires always or never; the
 // height is a property of what is about to be drawn and it is honest.
-#define FX_TALL 28                      // above this, the picture gets out of the way
-#define FX_SPIKE_H 82                   // 136 * 0.6: the original's height, at last
 #define FX_SPIKE_W 12                   // 40 * 0.6 / 2, its half-width at the base
 // It comes down, holds, and thins away -- the three the original shows, in its own
 // proportions: the wisp reaches the ground about twelve of its frames after it appears,
@@ -168,10 +211,6 @@ static void fx_span(s16 x0, s16 x1, s16 y, u8 white, u8 pat)
 // two earlier versions of this each drew one cone: first rising, then -- correcting the
 // direction -- falling. Both replaced the whole sequence with half of it, and the second
 // lost the pillar, which is the part that carries the effect, to gain the shard.
-#define FX_ICE_FALL 5                   // ticks: the blocks close on the target
-#define FX_ICE_RISE 4                   // the pillar grows out of it
-#define FX_ICE_HOLD 8                   // it stands, shards still falling
-#define FX_ICE_GONE 6                   // it thins away
 // The original's bright core is about 20 px of a 256-wide frame, which is 12 of our 160
 // -- a half-width of 6, roughly one unit across. FX_SPIKE_W is 12, and at that the foot
 // read as a white bar rather than a column.
@@ -819,7 +858,7 @@ static void fx_blob(s16 cx, s16 cy, s16 rx, s16 ry, u8 lumpy)
 // Meteor -- 705 bytes for both. The texture is still procedural: the sheaf of
 // bars inside Holy's column, Meteor's embers, the outline. Those cost nothing
 // and were never what was wrong.
-typedef struct { u8 dy; u8 cx; s8 cy; u8 rx; u8 ry; } FxKey;
+
 
 // THE TABLE IS DATA, AND IT LIVES IN THE ARCHIVE.
 //
@@ -834,6 +873,25 @@ typedef struct { u8 dy; u8 cx; s8 cy; u8 rx; u8 ry; } FxKey;
 // "code" effect files and one of them covers thirty-one, so most of what is
 // left to add is a line in the index and a table -- and both of those are now
 // zero bytes of the resident.
+#endif  /* FX_DRAW_HALF: the entry's table is read by both halves */
+typedef struct { u8 dy; u8 cx; s8 cy; u8 rx; u8 ry; } FxKey;
+
+#include "fx_args.h"            // FxArgs: what the image is handed
+
+
+// The index's renderer ids. They name a kind of effect, not a function, so
+// they stay whether or not this build carries the recorders.
+enum { FXN_NONE, FXN_RINGSTACK, FXN_HOLY, FXN_METEOR };
+
+// The entry kind that is not a renderer at all: its payload is a recorded
+// PROGRAM, replayed by `fx_program`. An effect added this way is a line in the
+// index and some archive, and nothing in the battle resident.
+#define FXN_PROGRAM FXI_PRIM_PROGRAM
+#define FXN_PROGRAM_Z FXI_PRIM_PROGRAM_Z
+// WHAT BOTH HALVES READ. The schedule needs the rows for the camera and the
+// sky test; the shapes need them to draw. Four accessors and seven pointers,
+// about forty instructions: cheap enough to carry in both, and a boundary is
+// not worth drawing through a `divu`.
 static const u8 *fxb_table;             // the entry's rows, in the archive
 static const u8 *fxb_prog;              // ...or its recorded program
 static u16 fxb_prog_size;
@@ -866,6 +924,16 @@ static u8 fx_key_dy(u16 i)
 #define FX_KEY_FEET_X 80
 #define FX_KEY_FEET_Y 56
 #define FX_KEY_BIG    10        /* rx below this is Holy's column, not its bell */
+
+// The row of the table this frame plays, `t` of `n` ticks over `len` rows.
+static u8 fx_key_at(u8 t, u8 n, u8 len)
+{
+    u16 q;
+    if (!n || !len) return 0;
+    q = (u16)((u16)(t - 1) * len) / n;
+    return (u8)(q >= len ? len - 1 : q);
+}
+#if FX_DRAW_HALF
 
 // WHEN IT DOES NOT FIT, THE BLOOM IS WHAT GIVES. §2 of the recipe picks the
 // emitters by "keep the object, drop the light", and the same rule settles the
@@ -984,16 +1052,6 @@ static void fx_program(const u8 *prog, u16 size, u16 t, s16 ax, s16 ay)
     }
 }
 
-// The index's renderer ids. They name a kind of effect, not a function, so
-// they stay whether or not this build carries the recorders.
-enum { FXN_NONE, FXN_RINGSTACK, FXN_HOLY, FXN_METEOR };
-
-// The entry kind that is not a renderer at all: its payload is a recorded
-// PROGRAM, replayed by `fx_program`. An effect added this way is a line in the
-// index and some archive, and nothing in the battle resident.
-#define FXN_PROGRAM FXI_PRIM_PROGRAM
-#define FXN_PROGRAM_Z FXI_PRIM_PROGRAM_Z
-
 static u8 fx_flash(const FxKey *k)
 {
     if (k->rx < FX_FLASH_RX || k->ry < FX_FLASH_RY) return 0;
@@ -1001,15 +1059,6 @@ static u8 fx_flash(const FxKey *k)
     memset(rt_light, 0x00, RT_DRAW_BYTES);
     memset(rt_dark, 0x00, RT_DRAW_BYTES);
     return 1;
-}
-
-// The row of the table this frame plays, `t` of `n` ticks over `len` rows.
-static u8 fx_key_at(u8 t, u8 n, u8 len)
-{
-    u16 q;
-    if (!n || !len) return 0;
-    q = (u16)((u16)(t - 1) * len) / n;
-    return (u8)(q >= len ? len - 1 : q);
 }
 
 // Holy's pillar, as a routine so a recorded program can ask for it too. The
@@ -1513,6 +1562,9 @@ static void fx_slash(s16 x0, s16 y0, s16 x1, s16 y1, u8 phase, u8 white)
     }
 }
 
+#endif  /* FX_DRAW_HALF: the shapes end here */
+#if MOD_CORE
+
 // Whether the original stages an ability -- dims and washes the picture for it --
 // is **a fact per ability**, not something derivable. Two candidate keys were
 // tried and each fell to a counter-example from the measurements:
@@ -1922,7 +1974,6 @@ static u8 fx_act_end(void)
 
 // What plays at each phase, per outcome category. This half is NOT measured: the
 // primitives were chosen, and only the staging above comes from the original.
-enum { FXP_NONE, FXP_RING, FXP_SLASH, FXP_BURST, FXP_BEAM, FXP_COLUMN, FXP_MOTES, FXP_SPIKE };
 #define FX_KINDS 32                     // EFFECT_KIND_MASK + 1
 static const u8 fx_table[FX_KINDS][4] = {   // gather, travel, impact, settle
     // The spike does NOT play at the impact: on the original the picture darkens with the
@@ -2266,6 +2317,9 @@ static void fx_schedule(const Feet *f, const u8 *vis)
     fx_focus(fx_wash_t ? st.tgt : st.atk, 1);
 }
 
+#endif  /* MOD_CORE: the schedule pauses for the image's last two functions */
+#if FX_DRAW_HALF
+
 // One primitive, placed for this phase. Separated from the schedule so the table says
 // what plays and this says where, and neither has to know the other's business.
 static void fx_draw(u8 which, u8 t, s16 ax, s16 ay, s16 bx, s16 by)
@@ -2282,9 +2336,47 @@ static void fx_draw(u8 which, u8 t, s16 ax, s16 ay, s16 bx, s16 by)
     }
 }
 
+// The drawing half. Everything below `fx_table` is reached from here and from
+// nowhere else, which is what makes the cut possible at all.
+static void fx_image(const FxArgs *A)
+{
+    if (A->prog) {
+        // A GLOBAL effect is anchored to the SCREEN, and the packer stored its
+        // coordinates as drawn; anything else is anchored to its victim and
+        // stored relative to it. Adding the anchor to an absolute coordinate
+        // moved the whole effect by the victim's position -- the tape of the
+        // replay said so on its first line, 135 against 215.
+        fx_program(A->prog, A->prog_size, A->wash_t,
+                   (s16)(A->global ? 0 : A->bx), (s16)(A->global ? 0 : A->by));
+        return;
+    }
+    fx_draw(A->which, A->dt, A->ax, A->ay, A->bx, A->by);
+}
+
+// THE IMAGE'S ONE DOOR. It draws and returns; it reads nothing of the battle
+// but the two plane pointers, which is why the cut is here and not anywhere
+// else in this file.
+#if !MOD_CORE && MOD_PART(MOD_FX)
+u16 mod_entry(u8 op,u8 a)
+{
+    (void)a;
+    if(op==250&&M.fx_args)fx_image(M.fx_args);
+    return 0;
+}
+#endif
+#endif  /* FX_DRAW_HALF */
+#if MOD_CORE
+
+// On the PC, and in any build without modules, the image is the program: the
+// two halves are the same code and the checksums compare like for like.
+#ifndef FX_IMAGE
+#define FX_IMAGE(a) fx_image(a)
+#endif
+
 // The animation, after the dimming and the focused unit, so it reads over both.
 static void fx_play(const Feet *f, const u8 *vis)
 {
+    FxArgs A;
     u8 t = st.act_t, atk = st.atk, tgt = st.tgt, phase, kind;
     s16 ax, ay, bx, by;
     if (st.mode != M_ACT || t < ACT_WIND || t >= fx_act_end()) return;
@@ -2329,19 +2421,12 @@ static void fx_play(const Feet *f, const u8 *vis)
             fx_rec_tick = fx_wash_t;
             FXR("tick", bx, by, fxb_ticks, fxb_head, fxb_global, 0, 0);
 #endif
-            if (1)
-                // A GLOBAL effect is anchored to the SCREEN, and the packer
-                // stored its coordinates as drawn; anything else is anchored
-                // to its victim and stored relative to it. Adding the anchor
-                // to an absolute coordinate moved the whole effect by the
-                // victim's position -- the tape of the replay said so on its
-                // first line, 135 against 215.
-                fx_program(fxb_prog, fxb_prog_size, fx_wash_t,
-                           (s16)(fxb_global ? 0 : bx), (s16)(fxb_global ? 0 : by));
 #ifdef FFT_FX_PRIMITIVES
-            else
-                fx_native(fxb_prim, bx, by, (u8)fx_wash_t, (u8)fxb_ticks, fxb_head);
+            if (0) fx_native(fxb_prim, bx, by, (u8)fx_wash_t, (u8)fxb_ticks, fxb_head);
 #endif
+            A.prog = fxb_prog; A.prog_size = fxb_prog_size;
+            A.wash_t = fx_wash_t; A.bx = bx; A.by = by; A.global = fxb_global;
+            FX_IMAGE(&A);
         }
         return;
     }
@@ -2367,9 +2452,12 @@ static void fx_play(const Feet *f, const u8 *vis)
         return;
     }
 #endif
-    fx_draw(fx_table[kind][phase],
-            (u8)(fx_wash_t ? fx_wash_t - 1
-                 : phase == 0 ? ACT_BLOW - t : phase == 1 ? t - ACT_BLOW
-                 : phase == 2 ? t - ACT_HIT : t - ACT_HIT - FX_FLASH),
-            ax, ay, bx, by);
+    A.prog = RT_NULL;
+    A.which = fx_table[kind][phase];
+    A.dt = (u8)(fx_wash_t ? fx_wash_t - 1
+                : phase == 0 ? ACT_BLOW - t : phase == 1 ? t - ACT_BLOW
+                : phase == 2 ? t - ACT_HIT : t - ACT_HIT - FX_FLASH);
+    A.ax = ax; A.ay = ay; A.bx = bx; A.by = by;
+    FX_IMAGE(&A);
 }
+#endif  /* MOD_CORE */

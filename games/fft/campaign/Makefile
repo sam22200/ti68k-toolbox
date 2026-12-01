@@ -381,27 +381,35 @@ package-probe:
 	$(ROOT)/tools/bin/ti-cc -o x/package/heapprob probe_package.c
 packed: $(TI_FILES)
 	$(MAKE) -C ../opening banks
-# THE EFFECT LAYER IS OFF, AND IT IS NOT THE LINKER THAT SAYS SO.
+# THE EFFECT LAYER IS STILL OFF, AND THE WALL IS NOW MEASURED ON BOTH SIDES.
 #
-# It links: 65,237 of the 65,514 AMS allows. It does not RUN. Measured in TiEmu
-# on a Titanium with HW3Patch, the shipped groups installed and `fftstory()`
-# walked to Gariland:
+# It links. It does not RUN, and those are not the same test: the battle unpacks
+# into one AMS block and its ~53 KB scene allocation needs another, so a few
+# hundred bytes of program decide whether that second one still exists.
 #
-#   with    -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED
-#           "Not enough RAM: need 103 KB, free 66 KB"
-#   without "Not enough RAM: need 103 KB, free 101 KB"
+# Measured in TiEmu on a Titanium with HW3Patch, Gariland entered by
+# `fftbat(261)` from an installed core:
 #
-# `BATTLE_RAM_BYTES` is 102,784 either way, so the layer costs nothing there.
-# What it costs is the PROGRAM: 58,993 -> 65,237, and the battle unpacks into
-# AMS's largest block, which is 65,520. The core then leaves no hole big enough
-# for the ~53 KB scene allocation (heap block 137, present without the layer and
-# absent with it), and the battle stops before it starts.
+#   program 64,315  (fx_play stubbed out)    the battle PLAYS, heap block 53,952 present
+#   program 65,443  (MOD_FX carries the
+#                    shapes, the rest in)    "Not enough RAM: need 103 KB, free 66 KB"
 #
-# Note the other half: WITHOUT the layer it is already only 2 KB clear. This is
-# a battle that needs room made for it, not a flag to flip. Turn these on again
-# once ~6 KB of cold code has left the resident.
+# The wall is between them, about 1,100 bytes away, and `BATTLE_RAM_BYTES` is
+# 102,784 on both sides: it is the PROGRAM that has to give, not the battle.
 #
-#	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED native_battle.c ...
+# Where the 65,443 goes, against 57,959 with no layer at all:
+#
+#   + FFT_COMBAT_FX  dimming, focus, schedule      2,036
+#   + FFT_FX_KEEP    the kept picture              1,960
+#   + FFT_FX_BAKED   index, banks, programs        3,450
+#     the shapes and the program player                0  -- they are MOD_FX now
+#
+# MOD_FX took 5,213 bytes out of the resident for a 5,880-byte image inside the
+# zone that was already allocated: no new RAM at all, which is the only kind of
+# move available -- the battle heap keeps about 1.4 KB free. The next piece has
+# to come out of those three lines; `campaign/COMBAT_FX.md` has the arbitration.
+#
+#	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_IMAGE native_battle.c ...
 	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftscn -pack ffscore native_scene.c $(RT_CORE) $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftdep -pack ffpccore native_deploy.c $(RT_CORE) $(ROOT)/tools/extgraph/lib/tilemap.a
@@ -601,7 +609,7 @@ data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.
 	$(PY) ../tools/chapter_desc.py campaign
 
 data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin &: ../tools/module.py battle.c ../fft.c ../fft.h ../core_limits.h ../chapter.h ../module.h ../unit_card.h ../choice_menu.h ../action_effect.h ../status_rules.h ../status_policy.h ../status_unit.h ../status_lifetime.h ../status_control.h ../reflect_rules.h ../common.h $(wildcard ../*.inc ../*.h *.inc *.h) ../opening/opening.inc
-	$(PY) ../tools/module.py data/ffbm.bin battle.c 29 --second data/ffbn.bin --third data/ffbo.bin --fourth data/ffbp.bin --companion 27 --companion-peer 28
+	$(PY) ../tools/module.py data/ffbm.bin battle.c 30 --second data/ffbn.bin --third data/ffbo.bin --fourth data/ffbp.bin --companion 27 --companion-peer 28
 	@touch data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin data/modules.h
 
 data/ffcp.bin ../opening/data/ffcp.bin &: ../tools/common_portraits.py ../tools/identity_assets.py ../tools/management_data.py

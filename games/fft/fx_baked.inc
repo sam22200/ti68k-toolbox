@@ -106,8 +106,15 @@ static void fx_pool_block(u8 i, u8 **blk, u16 *cap)
 #else
     // The PC has neither zone nor companion. Blocks of the same sizes, so both
     // builds unpack the same parts and draw the same pixels.
+    //
+    // Block 0 is the COMPANION'S WHOLE BLOCK and not the 4,132 bytes `FX_POOL`
+    // quotes the exporter: that figure is an export budget for a bank's part,
+    // and a recorded program is not a part -- it takes the block alone and may
+    // be up to the 9,510 a program may unpack to. Sized at the export budget,
+    // Meteor's 9,510-byte program did not fit, the PC drew nothing and the two
+    // builds parted company at 77C9 against 296A.
     {
-        static u8 pc0[4132], pc1[3000], pc3[9510];
+        static u8 pc0[FFT_CORE_COMPANION_MAX], pc1[3000], pc3[9510];
         switch (i) {
         case 0:  *blk = pc0; *cap = (u16)sizeof pc0; return;
         case 1:  *blk = pc1; *cap = (u16)sizeof pc1; return;
@@ -136,7 +143,13 @@ static void fx_bank_borrow(void)
     if (fxb_packed && !fxb_prog) {
         u8 *blk = RT_NULL;
         u16 cap = 0, raw = (u16)((u16)fxb_packed[0] << 8 | fxb_packed[1]);
-        fx_pool_block(3, &blk, &cap);
+        // BLOCK 0 AND NOT BLOCK 3. Block 3 is the execution zone, and since the
+        // shapes moved out of the resident the zone is where they RUN for the
+        // whole of a wash (fft.c: fx_zone_image). Unpacking a program over them
+        // would be jumping into its own data on the next frame. Block 0 is the
+        // companion's, 13,312 bytes against a program's 9,510 ceiling, and a
+        // program borrows nothing else.
+        fx_pool_block(0, &blk, &cap);
         if (blk && raw && raw <= cap) {
             zx0_unpack(fxb_packed + 2, blk);
             fxb_prog = blk;
@@ -153,6 +166,13 @@ static void fx_bank_borrow(void)
         fx_pool_block(i, &blk, &cap);
         if (!blk || raw > cap) { fxb_frames = 0; fxb_parts = 0; return; }
         if (i == 2) fx_pool_pack_poses();   /* before the cache's tail is written */
+#if defined(FFT_MODULES)
+        // Block 3 IS the execution zone. Whatever image was in it is gone the
+        // moment this writes, so the resident's record of it has to go too --
+        // otherwise the next `mod_call`, or `fx_zone_image`, calls into bank
+        // bytes. `fx_bank_return` does the same on the way out.
+        if (i == 3) mod_id = 0;
+#endif
         zx0_unpack(stream, blk);
         fxb_part[i] = blk;
         fxb_first[i] = RD16(meta, 3 * i);

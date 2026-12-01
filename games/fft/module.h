@@ -6,6 +6,7 @@
 // Included by fft.c after the Work type, with FFT_MODULES (core: the loader) or FFT_MODULE
 // (a module's own build: the core's names become the context's).
 // Include shared rule/data expectations, so an older AI cannot bypass new rules.
+#include "fx_args.h"                  // what the effect image is handed (FX250)
 #define MOD_ABI 99U   // PARTY16 owns cold body validation; context/save sizes unchanged
 #define MOD_SIG ((u16)(sizeof(State) * 3 + sizeof(Work) + sizeof(ModCtx) + sizeof(Save) + 257U*MOD_ABI))
 // Cold bootstrap allocates existing blocks and binds resident archive/cache pointers.
@@ -35,6 +36,7 @@ typedef struct {
                                         // RESOURCES12: AMS's free RAM / 16 in desc_size
         const u8 *chapter_ugfx;          // SAVE6 -> resident: the chapter's unit frames
         struct {s16 body_x,body_y;const Cover *body_cover;u8 body_rot;}; // COMPANION253
+        const FxArgs *fx_args;           // FX250: the shapes and the program player
     };
     u16 math_r;                        // second halfword for the companion's maths ops
     u8 map_w, map_h;

@@ -61,14 +61,25 @@ def one_section(asm):
     return '\n'.join(out) + '\n'
 
 
+# THE EFFECT IMAGE IS THE ONE BUILT WITH THE LAYER'S FLAGS. Every other image is
+# built without them, exactly as before, so no other image changes. They add
+# nothing to State, Work, ModCtx or Save, so MOD_SIG is the same on both sides
+# and a core still accepts every image it accepted yesterday -- which is checked
+# and not assumed: module_four_valid compares the signature per image.
+MOD_FX = int(re.search(r'#define MOD_FX (\d+)',
+                       (Path(__file__).resolve().parents[1] / 'fft.h').read_text())[1])
+PER_MODULE = {MOD_FX: ['-DFFT_COMBAT_FX', '-DFFT_FX_KEEP', '-DFFT_FX_BAKED']}
+
+
 def module(source, k, d):
     src = Path(source).resolve()
     asm, obj, img = d / 'm.s', d / 'm.o', d / 'm.img'
-    run('tigcc', '-S', *CFLAGS, '-DFFT_MODULE=%d' % (k + 1), '-o', asm, src, cwd=src.parent)
+    extra = PER_MODULE.get(k, [])
+    run('tigcc', '-S', *CFLAGS, *extra, '-DFFT_MODULE=%d' % (k + 1), '-o', asm, src, cwd=src.parent)
     mask=arithmetic_mask(asm.read_text())
     # Compiler libcalls appear after whole-program elimination. Compile once
     # to discover them, then retain exactly their C forwarding wrappers.
-    run('tigcc','-S',*CFLAGS,'-DFFT_MODULE=%d'%(k+1),
+    run('tigcc','-S',*CFLAGS,*extra,'-DFFT_MODULE=%d'%(k+1),
         '-DFFT_MODULE_ARITH_MASK=%d'%mask,'-o',asm,src,cwd=src.parent)
     asm.write_text(one_section(asm.read_text()))
     run('tigcc', '-c', '-o', obj, asm)

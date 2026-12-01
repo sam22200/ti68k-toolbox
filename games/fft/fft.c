@@ -7843,17 +7843,50 @@ u16 mod_entry(u8 op, u8 a)
 }
 #endif
 #endif
+#if defined(FFT_FX_IMAGE) && defined(FFT_COMBAT_FX)
+// THE SHAPES RUN FROM THE EXECUTION ZONE.
+//
+// Not from the companion block and not from a block of their own: measured in
+// TiEmu on a live Gariland battle, the heap keeps about 1.4 KB free once the
+// battle has its buffers, so there is no new block to take and the companion's
+// envelope cannot grow either. The zone is already allocated, is MOD_ZONE
+// (9,510) against this image's ~6,200, and is idle for exactly the frames a
+// wash lasts -- which is also why the effect pool borrows it, and why a
+// recorded program now unpacks into the companion block instead
+// (fx_baked.inc).
+//
+// NOT through `mod_call`. That walks five pending-request masks after the call
+// and each one can load another image, which would evict this one from under
+// the next frame and cost a 48,612-cycle reinstall inside the budget. This
+// binds and calls, the way `companion_body` does.
+static void fx_zone_image(const FxArgs *A)
+{
+    const u8 *m=mod_images[MOD_FX];
+    ModCtx *x;
+    if(!mod_zone||!m)return;
+    if(mod_id!=MOD_FX+1){mod_install(MOD_FX,(u8 *)mod_zone);mod_id=(u8)(MOD_FX+1);}
+    x=(ModCtx *)((u8 *)mod_zone+RD16(m,4));
+    x->fx_args=A;
+    ((u16 (*)(u8,u8))((u8 *)mod_zone+RD16(m,2)))(250,0);
+}
+#define FX_IMAGE(a) fx_zone_image(a)
+#endif
+// The effect layer. `fx_play.inc` carries two halves and compiles whichever this
+// build asks for (its own header says which): the resident keeps the schedule,
+// MOD_FX keeps the shapes.
+#if (MOD_CORE || MOD_PART(MOD_FX)) && defined(FFT_COMBAT_FX)
 #if MOD_CORE
-#ifdef FFT_COMBAT_FX
 #ifdef FFT_FX_KEEP
 static void fx_keep_save(const Feet *f, const u8 *vis);   // fx_keep.inc, after the unit pass
 #endif
 #include "fx_focus.inc"      // combat-effect focus: campaign/COMBAT_FX.md
+#endif
 #include "fx_play.inc"       // and its schedule and primitives
-#ifdef FFT_FX_KEEP
+#if MOD_CORE && defined(FFT_FX_KEEP)
 #include "fx_keep.inc"       // ...and the finished picture kept across its frames
 #endif
 #endif
+#if MOD_CORE
 
 // The battle cannot start: the RAM its buffers need (RESOURCES op 12 says how much), else a
 // missing bank
