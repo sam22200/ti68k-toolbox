@@ -162,13 +162,20 @@ levels. Count the levels of a finished GIF before shipping it.
 
 ## A film of the TI binary without the emulator (verified, FFT, 2026-12-01)
 
-`ti-cycles --frames N --png F` renders the 68000's own screen after N frames, so
-**N runs are a film of the real binary** -- module zone, archived banks and all.
-Eighty-nine frames of an FFT effect took 7.6 s, against minutes of driving
-TiEmu's menus to reach the same moment, and it is deterministic, so the frames
-can be diffed between builds. Assemble with ffmpeg and a four-colour palette
-(`palettegen=max_colors=5`, `paletteuse=dither=none`), never with PIL, which
-drops frames identical to the one before (see the reel note above).
+**`--png` is a pattern, and ONE run writes the whole film.** `ti-cycles` calls
+`snprintf(name, ..., png_pattern, shots++)` at every `BENCH_SHOT`, so
+`--frames 300 --png 'out/s%03d.png'` leaves 301 PNGs behind in a single
+invocation -- **3.3 s for 300 frames of an FFT effect** (measured 2026-12-01),
+against one process launch per frame, which is how this was first done. Module
+zone, archived banks and all, deterministic, so the frames diff between builds,
+and it costs seconds where driving TiEmu's menus to the same moment costs
+minutes.
+
+The frames are the whole 240x128 TI framebuffer; a game drawing 160x100 in its
+corner leaves the rest white, so crop before assembling. Assemble with ffmpeg
+and a four-colour palette (`palettegen=max_colors=5`, `paletteuse=dither=none`),
+never with PIL, which drops frames identical to the one before (see the reel
+note above).
 
 **And a check carrier can be a runnable demo.** A program built with `-DRT_CYCLES`
 cannot touch the I/O ports, but the same source without it is an ordinary TI
