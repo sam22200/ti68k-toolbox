@@ -60,7 +60,14 @@ CAM_REACH = 82                         # rows cam_target can actually use above 
 # carrier films one picture an engine frame at 30. The sheet is then as long as
 # the longer of the two windows really is, and neither side is slowed down to
 # match the other.
-MAX_GIF_FRAMES = 110
+# AND IT HAS TO BE LIGHT ENOUGH TO OPEN. A sheet is served to a tablet over the
+# LAN beside other sheets, and at 110 frames of 696x290 one of them came to
+# 1.8 MB -- the gallery was then slow for a reason that had nothing to do with
+# the frame rate. Seventy frames and a 64-colour palette is about 600 KB for
+# the same seconds: the PS1 panel is the only thing on the sheet that needs
+# more than a handful of colours, and it is the reference, not the subject.
+MAX_GIF_FRAMES = 70
+GIF_COLOURS = 64
 PS1_FPS = 59.5
 TI_FPS = 30.0
 
@@ -83,7 +90,7 @@ def export(effect_id, out, extra):
     return out, out.stat().st_size, int(m.group(1)), int(m.group(2)), int(h.group(1)) if h else 0
 
 
-def battle_frames(skill_set, index, out, frames=240, aim=None):
+def battle_frames(skill_set, index, out, frames=460, aim=None):
     """The ORIGINAL playing it in a real Gariland battle, whole screen.
 
     This is the left panel whenever the ability can be staged, and it is what
@@ -105,6 +112,9 @@ def battle_frames(skill_set, index, out, frames=240, aim=None):
     if not have:
         sys.exit('%s/%d: the staged battle filmed nothing' % (skill_set, index))
     ims = [Image.open(f).convert('RGB') for f in have]
+    if len(ims) < frames:
+        print('effect_review: le cache %s ne tient que %d images (il en faut %d) -- '
+              'efface-le pour refilmer' % (out, len(ims), frames), file=sys.stderr)
 
     # TRIM TO THE WASH, by the dim. The film starts when the cast is ordered and
     # most of it is wind-up: camera, poses, the ability name. Every frame of that
@@ -123,6 +133,10 @@ def battle_frames(skill_set, index, out, frames=240, aim=None):
     bright = sum(lum[:5]) / 5.0
     off = [i for i, v in enumerate(lum) if v < bright * 0.6 or v > bright * 1.4]
     if off:
+        if off[-1] >= len(ims) - 2:
+            print('effect_review: le film s\'arrete PENDANT l\'effet (%d images, '
+                  'encore actif a la derniere) -- augmente --frames' % len(ims),
+                  file=sys.stderr)
         a, b = max(0, off[0] - 4), min(len(ims) - 1, off[-1] + 4)
         ims = ims[a:b + 1]
     return ims
@@ -277,7 +291,14 @@ def compose(panels, title, out, height, panel_w=336):
     """
     from PIL import Image, ImageDraw
     pad, gap, bar = 8, 8, 32
-    spans = [dim_window(f) or active(f) for f, _ in panels]
+    # A PANEL ALREADY TRIMMED IS NOT TRIMMED AGAIN. `battle_frames` hands back
+    # the original's own window; running `dim_window` over it a second time
+    # recomputes the resting brightness from frames that are ALREADY dark, so
+    # the test fires on the wrong baseline and cuts again -- measured, 109
+    # images of Holy's film came back out as 56, and that is the other half of
+    # "l'animation ne va pas jusqu'au bout". A panel carries its own span or
+    # asks for one.
+    spans = [sp if sp else (dim_window(f) or active(f)) for f, _, sp in panels]
     n = max(b - a for a, b in spans) + 1
 
     def fit(im, whole):
@@ -300,7 +321,7 @@ def compose(panels, title, out, height, panel_w=336):
     for i in range(n):
         c = Image.new('RGB', (W, H), (38, 38, 44))
         d = ImageDraw.Draw(c)
-        for k, (frames, caption) in enumerate(panels):
+        for k, (frames, caption, _sp) in enumerate(panels):
             a, b = spans[k]
             j = min(len(frames) - 1, a + (i * (b - a) // max(1, n - 1)))
             x = pad + k * (panel_w + gap)
@@ -336,10 +357,10 @@ def compose(panels, title, out, height, panel_w=336):
     sample = out_frames[len(out_frames) // 2]
     ti = np.array(sample)[:, (panel_w + gap + pad):]
     keep = [tuple(int(v) for v in c) for c in np.unique(ti.reshape(-1, 3), axis=0)]
-    keep = keep[:32]
+    keep = keep[:8]
     ramp = [v for c in keep for v in c]
-    adaptive = sample.quantize(colors=256 - len(keep),
-                               method=Image.MEDIANCUT).getpalette()[:3 * (256 - len(keep))]
+    adaptive = sample.quantize(colors=GIF_COLOURS - len(keep),
+                               method=Image.MEDIANCUT).getpalette()[:3 * (GIF_COLOURS - len(keep))]
     pal = Image.new('P', (1, 1))
     pal.putpalette(ramp + adaptive)
     out_frames = [f.quantize(palette=pal, dither=Image.NONE) for f in out_frames]
@@ -431,11 +452,12 @@ def main():
         work = Path(tmp)
         if a.skill_set is not None and a.index is not None:
             cache = a.ps1_cache or (a.out / ('ps1-e%03d' % a.id))
-            panels = [(battle_frames(a.skill_set, a.index, cache, aim=a.aim),
-                       'ORIGINAL  PS1, vraie bataille')]
+            ps1 = battle_frames(a.skill_set, a.index, cache, aim=a.aim)
+            panels = [(ps1, 'ORIGINAL  PS1, vraie bataille', (0, len(ps1) - 1))]
         else:
-            panels = [(original_frames(a.id, work / 'orig', a.centre),
-                       'ORIGINAL  (quads sur noir -- PAS une echelle)')]
+            orig = original_frames(a.id, work / 'orig', a.centre)
+            panels = [(orig, 'ORIGINAL  (quads sur noir -- PAS une echelle)',
+                       (0, len(orig) - 1))]
         binary = build_carrier(abil, work)
         rows, peak, heads = [], None, []
         for tag, extra in variants:
@@ -445,7 +467,7 @@ def main():
                                 a.frames, prim=a.prim, ticks=a.ticks)
                 peak = peak or p
                 panels.append((shots, 'TI %-9s  0 Ko d archive   %d ticks   @%d'
-                               % (tag, a.ticks, a.prim)))
+                               % (tag, a.ticks, a.prim), None))
                 rows.append((tag, 0, 0, 0.0, ['@%d' % a.prim, '%d ticks' % a.ticks]))
                 continue
             bank, size, images, ticks, head = export(a.id, work / ('%s.bin' % tag), extra)
@@ -454,7 +476,7 @@ def main():
             shots, p = film(binary, work, tag, a.id, abil, head, bank, a.global_, a.frames)
             peak = peak or p
             panels.append((shots, 'TI %-9s  %4.1f Ko   %4.1f fps   %d img'
-                           % (tag, size / 1024.0, fps, images)))
+                           % (tag, size / 1024.0, fps, images), None))
             rows.append((tag, size, images, fps, extra))
         # AN EFFECT TALLER THAN THE CAMERA CANNOT BE JUDGED FROM THE PANELS.
         # `cam_target` frames `head + FXB_CAM_PAD` on a hundred-row screen, so
