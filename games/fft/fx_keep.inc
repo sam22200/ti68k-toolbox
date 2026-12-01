@@ -104,8 +104,15 @@ static u8 fx_keep_wants(void)
 static u8 fx_keep_serve(const u8 *vis)
 {
     u16 sig;
+    // ASKED OF THE ACTION, NOT OF THE FRAME. `fx_tall()` is false while the wash
+    // winds up and true once the effect is tall, so an action whose cut-away
+    // starts late composed the kept picture and then threw it away -- the churn
+    // this file's header names as a PC/68000 divergence, and it was still live:
+    // a Meteor cut-away came back FBF8 against EEF0. `fx_cutaway_action()` is
+    // the same answer on every frame of the action, so the keep is never taken
+    // over at all and there is nothing for the two machines to disagree about.
     if (!fx_keep_wants()) fx_keep_banned = 0;
-    else if (fx_tall()) fx_keep_banned = 1;
+    else if (fx_cutaway_action()) fx_keep_banned = 1;
     if (!fx_keep_wants() || fx_keep_banned) {
         fx_keep_slice = 0;
         if (fx_keep_on) {                  // the wash is over: the kept picture holds

@@ -845,11 +845,11 @@ static void fx_meteor(s16 cx, s16 cy, u8 t, u8 n, u8 head)
     // victim, the way the accepted film has it -- the blast is over the area,
     // not under it.
     if (q < MT_PEAK) { g = (u16)(q - MT_FALL);
-                       rx = (s16)(10 + (s16)((u16)(g * 140U) / (MT_PEAK - MT_FALL)));
-                       ry = (s16)(6 + (s16)((u16)(g * 42U) / (MT_PEAK - MT_FALL))); }
+                       rx = (s16)(10 + (s16)((u16)(g * 124U) / (MT_PEAK - MT_FALL)));
+                       ry = (s16)(6 + (s16)((u16)(g * 36U) / (MT_PEAK - MT_FALL))); }
     else             { g = (u16)(MT_GONE - q);
-                       rx = (s16)((u16)(g * 150U) / (MT_GONE - MT_PEAK));
-                       ry = (s16)((u16)(g * 48U) / (MT_GONE - MT_PEAK)); }
+                       rx = (s16)((u16)(g * 134U) / (MT_GONE - MT_PEAK));
+                       ry = (s16)((u16)(g * 42U) / (MT_GONE - MT_PEAK)); }
     fx_blob(cx, (s16)(cy - (ry >> 1)), rx, ry, (u8)(1 + (u8)((t >> 1) & 3)));
     // The embers, which are the last thing the original shows before the
     // picture comes back. Only once the cloud is thinning: over a white sheet
@@ -1468,6 +1468,46 @@ static s16 fx_cam_rise(void)
 #endif
 }
 
+// WILL THIS ACTION EVER TAKE A CUT-AWAY? Asked of the ABILITY, so the answer is
+// the same on every frame of it.
+//
+// `fx_keep_serve` used to ask `fx_tall()`, which is a per-FRAME question: it is
+// false while the wash winds up and true once the effect is tall, so an action
+// whose cut-away starts late -- Meteor's, which begins when the camera starts
+// climbing -- composed the kept picture first and threw it away afterwards. The
+// comment in `fx_keep.inc` names that churn as where a PC/68000 divergence
+// lived, and it was still there: a Meteor cut-away came back FBF8 against EEF0.
+//
+// Decided up front there is no churn: the keep is never taken over at all, and
+// the two machines agree because neither of them has anything to agree about.
+static u8 fx_cutaway_action(void)
+{
+    u8 kind;
+#ifdef FFT_FX_CUTAWAY_ALWAYS
+    return 1;
+#else
+    // `fx_washes()` FIRST, and not only as a guard: it is what resolves the
+    // index, and without it `fxb_entry` can still be clear on the action's
+    // first frames. The test below then fell through to the procedural rule
+    // and banned the kept picture for every BAKED effect too -- measured, Night
+    // Sword went from 62 frames served to 0 and from 358,150 cycles to 425,142.
+    if (!fx_washes()) return 0;
+#ifdef FFT_FX_BAKED
+    // `fx_baked_has` and not `fxb_entry`: the entry flag is only set once the
+    // BANK has been resolved, and on the action's first frames the pool has not
+    // been borrowed yet -- the test then fell through to the procedural rule
+    // and banned the kept picture for every baked effect. The index lookup is
+    // not repeated per frame (that cost 40,000 cycles a frame to the whole
+    // catalogue); `fx_baked_for` is a no-op once the ability is resolved.
+    fx_baked_for(st.abil);
+    if (fx_baked_has(st.abil)) return (u8)(fxb_prim == FXN_METEOR);
+#endif
+    kind = (u8)(st.effect_kind & EFFECT_KIND_MASK);
+    return (u8)(kind < FX_KINDS && fx_table[kind][3] == FXP_SPIKE
+                && FX_SPIKE_H > FX_TALL);
+#endif
+}
+
 static u8 fx_tall(void)
 {
 #ifdef FFT_FX_CUTAWAY_ALWAYS
@@ -1480,12 +1520,37 @@ static u8 fx_tall(void)
     // to stand for the whole wash and left twenty-five frames of empty grey field
     // with nothing happening on it.
     if (!fx_washing()) return 0;
+#ifdef FFT_FX_BAKED
+    // ...AND THE TICK GATE BELOW IS THE ICE PILLAR'S, not everyone's. It ends
+    // the cut-away at 46 ticks, which is right for a spike that is over by then
+    // and wrong for a 64-tick wash: Meteor's map came back for the last quarter
+    // of its own blast with the kept picture banned, and that frame measured
+    // 379,414.
+    //
+    // Through `fx_baked_for`, which is a no-op once the ability is resolved.
+    // The first version read `fx_index_find` here instead -- the archived index,
+    // looked up again on every frame of every ability -- and that cost about
+    // 40,000 cycles a frame to EVERY effect in the catalogue.
+    fx_baked_for(st.abil);
+    if (fxb_prim == FXN_METEOR) return 1;
+#endif
     if (fx_wash_t >= FX_ICE_LEN * 2) return 0;
     kind = (u8)(st.effect_kind & EFFECT_KIND_MASK);
 #ifdef FFT_FX_BAKED
     // A baked effect needs no cut-away: its box is 43x62 where the procedural
     // spike is 82 rows of the whole picture, so the map stays.
-    fx_baked_for(st.abil);
+    // METEOR TAKES THE CUT-AWAY FOR ITS WHOLE WASH, and here it is not a
+    // concession but the picture: the original takes the map to 4.8 of 52.9 --
+    // it is simply gone -- for the 1.52 s the effect lasts, and the rock falls
+    // through nothing.
+    //
+    // It is also the only thing that pays for the camera pan. A moving camera
+    // makes the kept picture useless (139,000 cycles a frame, measured), and an
+    // action that takes a cut-away cannot keep its picture at all without the
+    // PC and the 68000 disagreeing -- so for Meteor the keep is off either way,
+    // and a wash with no kept picture and no cut-away is the worst of both:
+    // 416,960 against a 360,000 budget. The cut-away draws a flat field and two
+    // units, and that is what makes the pan affordable.
     if (fxb_entry) return 0;            /* a baked effect needs none, bank returned or not */
 #endif
     return (u8)(kind < FX_KINDS && fx_table[kind][3] == FXP_SPIKE
