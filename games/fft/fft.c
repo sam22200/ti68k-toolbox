@@ -699,6 +699,12 @@ static u8 bg_usable(void);
 static u8 fx_keep_on;               // W->bg holds the FINISHED picture, not the scene
 static u16 fx_keep_what;            // what it is a picture of (fx_keep.inc)
 static u8 fx_keep_slice;            // rows kept so far, a slice a frame
+// ...and when the camera MOVES, the rows the picture travels this frame. The pan is
+// purely vertical, so the kept picture is still the right picture -- just at the
+// wrong offset -- and following it costs a memmove instead of a rebuild (fx_keep.inc).
+static s16 fx_slide_d;              // rows the camera moved (0: no slide this frame)
+static s16 fx_slide_y0, fx_slide_n; // the band that came in, which holds nothing yet
+static void fx_slide_bg(void);      // fx_keep.inc, called from screen_scene
 #endif
 
 #ifdef FFT_CHAPTER
@@ -745,6 +751,8 @@ static u16 status_set_id(u8 i, u8 row)
 #define BN_HOLD 40                      // hold the complete message before shading out
 #define SAVE_K 13                       // a quarter of the screen's copy kept (halves, 26k,
                                         // went over the budget once forced)
+#define SLIDE_K 30                      // the kept picture moved with the camera: one memmove of
+                                        // both planes plus the scene rows that came in
 #define SAVE_WAIT 2                     // frames the copy waits at most once the camera stops,
 #define WAIT_MAX 8                      // the rings going or a HUD part (then done anyway)
 #define CUR_K 15                        // the cursor's dashes made again (8-19k)
@@ -7998,17 +8006,38 @@ void game_render(void)
     // frame rebuilds the picture at all depends on it -- and so does what it costs.
     fx_schedule(f, vis);
     served = fx_keep_serve(vis);
-    if (served) n = UNIT_K;                    // the focused unit, and nothing else
+    if (served == 1) n = UNIT_K;               // the focused unit, and nothing else
+    else if (served == 2) {                    // ...or the picture travels, and only the units
+        u8 k;                                  // the band reaches have to be drawn again
+        n = UNIT_K + SLIDE_K + SAVE_K;
+        for (k = 0; k < NUNIT; k++)
+            if (vis[k] && !FX_KEEP_LIVE(k) && fx_slide_touches(&f[k])) n += UNIT_K;
+    }
     else if (W->fx_sel && !fx_tall()) n += 4 * SAVE_K;   // ...or this frame keeps the picture
 #endif
     if (st.morph_mask) n += 20;
     if (st.banner) n += BN_K + DK_K - HUD_K;   // the banner and its shade instead of the HUD
     n += W->upd_k;
-    cached = bg_usable();
+    cached = bg_usable()
+#ifdef FFT_FX_KEEP
+        || served == 2                     // the copy is a memmove away from being current
+#endif
+        ;
     W->left = (s16)(FRAME_K - BASE_K - n - (cached ? BG_K : VIEW_K));
     ZB(6);
     ensure_scene(st.rot);
     ZE(6);
+#ifdef FFT_FX_KEEP
+    // The scene may have been rebuilt under the slide (another orientation unpacked):
+    // what the slide would move is then a picture of the scene before, and the frame has
+    // to make the whole thing after all -- units the band test would have skipped and all.
+    if (served == 2 && (!W->bg_ok || W->bg_ver != scene_ver || W->bg_x != st.camx)) {
+        served = 0; fx_slide_d = 0;
+    }
+    // ...otherwise the picture travels with the camera, and `screen_scene` below finds a
+    // copy that is current again and blits it back for the price of a still frame.
+    if (served == 2) fx_slide_bg();
+#endif
     if (cached && !bg_usable()) W->left -= VIEW_K - BG_K;
     ZB(3); screen_scene();
     if (W->bg_drawn
@@ -8066,7 +8095,9 @@ void game_render(void)
 #ifdef FFT_FX_KEEP
         // Served: the kept picture has them all. Composing: all but the focused one,
         // which fx_apply draws after the dimming and which must not be baked.
-        if (served || FX_KEEP_LIVE(k)) continue;
+        // Sliding: the picture carries them all too, except where the band came in.
+        if (served == 1 || FX_KEEP_LIVE(k)) continue;
+        if (served == 2 && !fx_slide_touches(&f[k])) continue;
 #endif
         if (st.mode == M_ACT && k == st.atk) draw_weapon(f[k].x, f[k].y, k, f[k].depth);
         draw_unit_covered(f[k].x - st.camx, f[k].y - st.camy, st.rot, k, c);
@@ -8085,7 +8116,7 @@ void game_render(void)
 #endif
 #ifdef FFT_FX_KEEP
     if (fx_keep_wants() && !fx_tall()) {
-        if (!served) fx_keep_save(f, vis);   // every unit but the two in the action
+        if (served != 1) fx_keep_save(f, vis);   // every unit but the two in the action
         fx_keep_draw(f, vis);                // ...which are drawn here, then dimmed
     }
 #endif

@@ -185,11 +185,11 @@ int main(int argc,char **argv)
         if(strchr(argv[4],'%')){char path[512];sprintf(path,argv[4],i);sw_write_png(path,1);}
     }
     #if defined(FFT_FX_KEEP) && !defined(__m68k__)
-    {extern unsigned long fx_keep_served,fx_keep_baked;
+    {extern unsigned long fx_keep_served,fx_keep_baked,fx_keep_slid;
      extern long fx_keep_left_min,fx_keep_left_max,fx_keep_tries;
      extern unsigned char fx_keep_when[64],fx_keep_when_n; unsigned char q;
-     printf("kept picture: %lu served, %lu composed; compositions at act_t",
-            fx_keep_served,fx_keep_baked);
+     printf("kept picture: %lu served, %lu slid, %lu composed; compositions at act_t",
+            fx_keep_served,fx_keep_slid,fx_keep_baked);
      for(q=0;q<fx_keep_when_n;q++)printf(" %u",fx_keep_when[q]);
      printf("\n");}
 #endif

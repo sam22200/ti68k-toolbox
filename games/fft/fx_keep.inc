@@ -40,13 +40,21 @@
 // its window).
 #define FX_KEEP_LIVE(i) ((i) == st.atk || (i) == st.tgt)
 
+// It does NOT ask who is on screen. It used to, and that is what kept the pan paying for
+// a rebuild every frame: a camera that climbs to meet a meteor takes every unit off the
+// screen on the way up and brings them back on the way down, so the signature changed on
+// almost every frame of the climb and the picture was thrown away each time -- 2 frames
+// slid out of 48. Visibility is a fact about the CAMERA, and the camera is already in
+// `bg_x`/`bg_y`; what the signature is for is WHERE the units stand, which does not change
+// because the frame stopped showing them. A unit that walks off screen moves, so its
+// `feet_k` changes and the signature catches it the way it always did.
 static u16 fx_keep_sig(const u8 *vis, u8 focus)
 {
     u16 s = 0x9e37u;
     u8 i;
-    (void)focus;
+    (void)focus; (void)vis;
     for (i = 0; i < NUNIT; i++) {
-        if (!vis[i] || FX_KEEP_LIVE(i)) continue;
+        if (FX_KEEP_LIVE(i)) continue;
         s = (u16)(s * 31u + W->feet_k[i]);
         s = (u16)(s * 31u + W->cover[i].depth);
     }
@@ -54,7 +62,7 @@ static u16 fx_keep_sig(const u8 *vis, u8 focus)
 }
 
 #ifndef __m68k__
-unsigned long fx_keep_served, fx_keep_baked;   // the PC's instrument, not the engine's
+unsigned long fx_keep_served, fx_keep_baked, fx_keep_slid;   // the PC's instrument, not the engine's
 long fx_keep_left_min = 32000, fx_keep_left_max = -32000, fx_keep_tries;
 unsigned char fx_keep_when[64]; unsigned char fx_keep_when_n;   /* act_t de chaque composition */
 #endif
@@ -101,9 +109,87 @@ static u8 fx_keep_wants(void)
                 && (fx_keep_on || bg_usable()));
 }
 
+// THE PAN DOES NOT HAVE TO THROW THE PICTURE AWAY.
+//
+// `bg_usable()` wants the copy to be aligned to the camera, so a camera that moves one
+// row makes the finished picture worthless and the frame pays the whole rebuild again:
+// `copy_view()` at 105k, the thirteen-unit pass at ~200k and the dimming at 42k. That is
+// why Meteor -- whose camera climbs to meet the rock and comes back down with it --
+// measured 438,802 against a budget of 360,000, and why trimming the bloom changed nothing:
+// the peak is the frame the camera MOVES on, not the frame the effect is biggest on.
+//
+// But the pan is purely vertical, and on an isometric map a vertical pan is a pure
+// TRANSLATION of the screen: every pixel of the kept picture -- scenery and baked units
+// alike -- is still the right pixel, d rows further up or down. So the picture is moved
+// with a memmove, and only the band of `d` rows that came in over the edge is unknown.
+// That band is repaired from the scene, and then redrawn for the units whose box reaches
+// into it -- drawing a unit over the rows the slide already carries is the same pixels,
+// so there is nothing to clip and nothing to get wrong.
+//
+// Beyond this many rows in one frame the band is most of the screen and the rebuild is
+// the cheaper answer. Meteor's sharpest step is 17 rows (48 -> 65 on the climb).
+#ifndef FX_SLIDE_MAX                   // 0 builds the control the slide is checked against
+#define FX_SLIDE_MAX 40
+#endif
+
+// The band's share of the scene, written straight into `W->bg` at the NEW camera row.
+// `copy_view` does the same thing for the whole window; this is its row range, and the
+// rows above the scene are left white, exactly as `copy_view` leaves them (both planes
+// clear is white, and the sky is white).
+static void fx_slide_rows(s16 y0, s16 n)
+{
+    s16 r, j, sh = (s16)(st.camx & 15), wb = (s16)((st.camx >> 4) << 1);
+    for (r = y0; r < y0 + n; r++) {
+        u8 *bl = (u8 *)W->bg[0] + r * (RT_W / 8), *bd = (u8 *)W->bg[1] + r * (RT_W / 8);
+        s16 sy = (s16)(st.camy + r);
+        if (sy < 0) {
+            memset(bl, 0, RT_W / 8); memset(bd, 0, RT_W / 8);
+        } else {
+            const u8 *sl = scene_l + (long)sy * SC_BYTES + wb, *sd = scene_d + (long)sy * SC_BYTES + wb;
+            for (j = 0; j < RT_W / 16; j++) {
+                WR16(bl, j, (u16)((RD32(sl, j) << sh) >> 16));
+                WR16(bd, j, (u16)((RD32(sd, j) << sh) >> 16));
+            }
+        }
+    }
+}
+
+static void fx_slide_bg(void)
+{
+    s16 d = fx_slide_d, rows = (s16)(d < 0 ? -d : d);
+    u8 *p = (u8 *)W->bg[0], *q = (u8 *)W->bg[1];
+    u16 kept = (u16)((RT_H - rows) * (RT_W / 8)), off = (u16)(rows * (RT_W / 8));
+    // `memmove` and not a longword loop of our own: measured, the library's is the faster
+    // of the two here (396,804 against 401,392 on Meteor's peak frame), which is what the
+    // project's rule about reusing what is already measured is for.
+    if (d > 0) {                           // the camera went down: the picture rises
+        memmove(p, p + off, kept); memmove(q, q + off, kept);
+    } else {                               // ...and up: it falls, the band comes in on top
+        memmove(p + off, p, kept); memmove(q + off, q, kept);
+    }
+    W->bg_y = st.camy;                     // the copy is aligned again, so `bg_usable()` holds
+    fx_slide_rows(fx_slide_y0, rows);      // ...and the band holds the scene, with no units yet
+}
+
+// Which units have to be drawn again: the ones whose box reaches into the band. Drawing one
+// that did not need it only repeats pixels the slide already carries, so the box is taken
+// generously ABOVE -- the markers sit seven rows over the head and a monster body stands
+// taller than a human frame -- and exactly at the sprite's own bottom, which is where the
+// feet and their shadow are and where nothing is ever drawn lower. A pad on the bottom too
+// cost four units a frame instead of one on the way down, for pixels nobody draws.
+#define FX_SLIDE_UP 20
+static u8 fx_slide_touches(const Feet *f)
+{
+    s16 by = (s16)(f->y - st.camy - UNIT_FOOT);
+    return (u8)(by - FX_SLIDE_UP < fx_slide_y0 + fx_slide_n && by + UNIT_SH > fx_slide_y0);
+}
+
+// 0: the picture has to be made. 1: it is on screen as it stands. 2: it is the right
+// picture at the wrong offset, and this frame moves it.
 static u8 fx_keep_serve(const u8 *vis)
 {
     u16 sig;
+    fx_slide_d = 0;
     // ASKED OF THE ACTION, NOT OF THE FRAME. `fx_tall()` is false while the wash
     // winds up and true once the effect is tall, so an action whose cut-away
     // starts late composed the kept picture and then threw it away -- the churn
@@ -122,11 +208,30 @@ static u8 fx_keep_serve(const u8 *vis)
         return 0;
     }
     sig = fx_keep_sig(vis, fx_keep_focus());
-    if (fx_keep_on && fx_keep_what == sig && bg_usable()) {
+    if (fx_keep_on && fx_keep_what == sig) {
+        if (bg_usable()) {
 #ifndef __m68k__
-        fx_keep_served++;
+            fx_keep_served++;
 #endif
-        return 1;
+            return 1;
+        }
+        // The same picture of the same units, only the camera has moved -- and moved
+        // vertically, which is the one move that leaves every pixel valid.
+        if (W->bg_ok && W->bg_x == st.camx && W->bg_ver == scene_ver) {
+            s16 d = (s16)(st.camy - W->bg_y);
+            if (d && d > -FX_SLIDE_MAX && d < FX_SLIDE_MAX) {
+                fx_slide_d = d;
+                // The band is settled here and not in the slide itself, because the
+                // frame's budget is booked before the scene is drawn and what it books
+                // is exactly the units this band reaches.
+                fx_slide_n = (s16)(d < 0 ? -d : d);
+                fx_slide_y0 = (s16)(d > 0 ? RT_H - fx_slide_n : 0);
+#ifndef __m68k__
+                fx_keep_slid++;
+#endif
+                return 2;
+            }
+        }
     }
     if (fx_keep_what != sig) { fx_keep_slice = 0; fx_keep_what = sig; }
     if (fx_keep_on) { fx_keep_on = 0; W->bg_ok = W->bg_part = 0; }
@@ -144,6 +249,25 @@ static void fx_keep_save(const Feet *f, const u8 *vis)
     PlaneWord *p = W->bg[0], *q = W->bg[1], *a, *b;
     s16 y, y0 = RT_H, y1 = 0;
     u8 i;
+    if (fx_slide_d) {
+        // The slide carried everything but the band, and the unit pass has just drawn the
+        // units that reach into it, so the band is the whole of what the copy is missing.
+        // One frame, not four: the next frame slides again and a half-made copy would be
+        // slid with the rest.
+        y0 = fx_slide_y0; y1 = (s16)(y0 + fx_slide_n);
+        if (fx_keep_what == 0 || st.banner || st.morph_mask) {
+            W->bg_ok = 0; fx_keep_on = 0;      // nothing may be saved: the copy is torn, say so
+            return;
+        }
+        l += (long)y0 * RT_PBYTES; d += (long)y0 * RT_PBYTES;
+        p += (long)y0 * (RT_W / 32); q += (long)y0 * (RT_W / 32);
+        for (y = y0; y < y1; y++, l += RT_PBYTES, d += RT_PBYTES) {
+            a = (PlaneWord *)l; b = (PlaneWord *)d;
+            *p++ = a[0]; *p++ = a[1]; *p++ = a[2]; *p++ = a[3]; *p++ = a[4];
+            *q++ = b[0]; *q++ = b[1]; *q++ = b[2]; *q++ = b[3]; *q++ = b[4];
+        }
+        return;                                // bg_x/bg_y/bg_ver were set by the slide itself
+    }
     if (fx_keep_what == 0 || st.banner || st.morph_mask) return;
     // Only the rows the units stand in have to be kept: everywhere else `W->bg`
     // already holds the scene, and the scene is what belongs there. So the copy is
