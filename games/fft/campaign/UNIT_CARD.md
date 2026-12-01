@@ -52,7 +52,7 @@ Light-gray floor lines remain visible without restoring rejected filled inactive
 tiles. Bounded integer C only; no handwritten assembly.
 
 Review-4 was superseded by the source-photo wedge/animated shared choice menu in
-`x/qa/flow/review-6/new/deployment-slabs-review.png`, now marked as a gallery
+`x/qa/flow/review-6/new/deployment-slabs-review.png` (planche supprimée le 2026-12-01), now marked as a gallery
 decision. Old images and other pending decisions remain.
 Visual approval precedes full packaging, changed-presentation benchmarks or a
 hardware launch.

@@ -25,7 +25,7 @@ not a final width choice or a claim that all QA reports are closed.
 
 **Arrow A selected:** the doubled2px contour is now active, with both lower vertices at y87 to make its bottom edge horizontal. Tip/placement/menu remain unchanged. Review-11 supersedes review-10's A/B decision marker. Deployment unit and15 PC/68000 replay checks pass; see CHOICE_MENU.md.
 
-**Arrow A/B pending:** `review_deploy_arrow.py` generates isolated current/A/B builds: A doubles the contour, B reduces height12->10px. Active deployment stays unchanged. Six PC/68000 cases pass; changes stay within the arrow region. Marked `x/qa/flow/review-10/deployment-arrow-ab.png` supersedes review-9; see CHOICE_MENU.md.
+**Arrow A/B pending:** `review_deploy_arrow.py` generates isolated current/A/B builds: A doubles the contour, B reduces height12->10px. Active deployment stays unchanged. Six PC/68000 cases pass; changes stay within the arrow region. Marked `x/qa/flow/review-10/deployment-arrow-ab.png` (planche supprimée le 2026-12-01) supersedes review-9; see CHOICE_MENU.md.
 
 **Placement triangle shape:** review-9 increases the arrow height8->12px, preserving its accepted tip position and making the hollow triangle clearer. Vertices(56,75),(61,86),(84,87). Only its silhouette changes. Review-9 supersedes review-8's decision marker; see CHOICE_MENU.md.
 
@@ -56,7 +56,7 @@ matching `ffbm` and core, with context-size validation in the module signature.
 and thicker slabs. Nondeployable cells are now omitted; eight legal cells remain,
 with four-pixel side depth instead of two. Rules, cursor navigation and saves are
 unchanged. Deployment tests and five actual68000/PC UI/save replays pass. The
-new marked comparison is `x/qa/flow/review-3/new/deployment-slabs-review.png`;
+new marked comparison is `x/qa/flow/review-3/new/deployment-slabs-review.png` (planche supprimée le 2026-12-01);
 the review-2 placement sheet/GIF markers are cleared, other decisions retained.
 
 **Previous review follow-up —2026-10-23:** Gariland title on black; actual Formation

@@ -16,7 +16,7 @@ includes its own size because it gains the shared-renderer callback. Placement
 adds the depth0 outline-only5x5 grid, bottom-left orientation arrow and complete
 white rims with a dark outer keyline. Five deployment replays and all88 flow
 assertions/save checks agree PC/68000. Latest marked comparison:
-`x/qa/flow/review-4/new/deployment-slabs-review.png`; review-3 is superseded.
+`x/qa/flow/review-4/new/deployment-slabs-review.png` (planche supprimée le 2026-12-01); review-3 is superseded.
 
 **Latest placement refinement:** hide the light-gray nondeployable slabs; only
 the eight legal Gariland cells are drawn. Their side depth is four pixels rather

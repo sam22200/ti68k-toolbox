@@ -1853,10 +1853,13 @@ mechanical tests outright -- Holy stands 128 px above feet the camera reaches
 halves the view and pans 593 px into the sky -- and both are routines on the
 PlayStation too (E015 is three mesh overlays, E047 one).
 
-**What they look like was accepted before it was coded**:
-`x/fx-review/holy-procedural.gif` and `meteor-procedural.gif` -- the decoded
-effect in four greys over the real board with its one big blob replaced by a
-drawn shape. A wide white column with dark seams, and a white dome with a grey
+**What they look like was accepted before it was coded.** The review films
+`x/fx-review/holy-procedural.gif` and `meteor-procedural.gif` showed it -- the
+decoded effect in four greys over the real board with its one big blob replaced
+by a drawn shape -- and **they were deleted 2026-12-01**, so this paragraph is
+what is left of the decision. What ships draws that shape, and `ti-cycles`
+films it frame by frame from the 68000 binary whenever it has to be seen again
+(`.claude/skills/ti89-emulator/SKILL.md`). A wide white column with dark seams, and a white dome with a grey
 shoulder and a black outline, dented for Meteor. The first version of these
 primitives invented something else (a dither ladder washing the whole screen
 white) and that was a regression, not a simplification: a flat wash has no edge
