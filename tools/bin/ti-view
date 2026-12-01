@@ -10,10 +10,23 @@ when captures or decision markers change.
   ti-view --decision IMAGE...       pin these images with a Decision badge
   ti-view --clear-decision IMAGE... remove their decision markers after a verdict
 
-Each pinned card carries a **Vu** button, which is the same thing from the
-browser: a verdict is given by looking, and walking back to a terminal to type
-the path of what you just looked at is the kind of friction that leaves markers
-pinned for weeks.
+**A tile has two states and a verdict has two steps.** A tile is either NORMAL
+or a DECISION, and a decision tile is either waiting or acknowledged:
+
+    normal  <--- "Valider les Vu" ---  decision, Vu
+       |                                   ^
+       |                                   | clic sur la tuile
+       +------ ti-view --decision ---> decision, en attente
+
+Clicking the picture toggles Vu; nothing leaves the gallery on a click, so a
+mind can be changed. The **Valider les Vu** button in the bar is what commits
+them: every acknowledged tile drops its marker and becomes a normal capture
+again, which is the same thing `--clear-decision` does from a terminal.
+
+Two steps and not one on purpose. A verdict is given by looking, and walking
+back to a terminal to type the path of what you just looked at is the kind of
+friction that leaves markers pinned for weeks -- but a single stray tap that
+unpins an image for good is worse, and on a tablet it happens.
 
 One --decision call is one BATCH, and the newest batch wears a red "À décider"
 badge: those are the decisions just pushed, the ones still waiting on a verdict.
@@ -22,11 +35,15 @@ so the list says at a glance which images are actually being asked about rather
 than which have ever been pinned. The batch is the invocation's own timestamp,
 written inside the marker, so it is exact and not a guess from file times.
 
-**A page of animated GIFs is slow**, and it is the browser decoding them all at
-once, not the server: eighty of them play simultaneously and every one of them
-drops frames. `?only=latest` is the answer -- the newest decision batch alone,
-usually one or two images, playing at full speed. Reach for it whenever the
-gallery feels sluggish.
+**A page of animated GIFs is slow**, and it is the browser, not the server:
+every one of them is decoded and played at once. Two levers against it, and
+both are needed:
+
+* images are `loading=lazy`, so only what is scrolled to is fetched at all. A
+  decision sheet is about 700 KB, so a gallery with a few of them was sending
+  megabytes before anything appeared;
+* `?only=latest` shows the newest decision batch ALONE, usually one or two
+  images, playing at full speed. Reach for it whenever the gallery is sluggish.
 
 By default the gallery shows only what was captured in the LAST SIX HOURS --
 a day of work puts hundreds of PNGs under the scratchpads and the ones that
@@ -47,53 +64,114 @@ SKIP = {'.git', 'tools', 'sources', 'node_modules', '__pycache__'}
 LIMIT = 80
 DECISION_SUFFIX = '.ti-view-decision'
 MAX_AGE = 6 * 3600                     # the default window: what was captured today, not ever
-LISTING_VERSION = 3                    # batches and the age filter; reload open gallery pages
+SCAN_TTL = 8.0                         # seconds a listing is reused for
+SCAN_REFRESH = 3.0                     # ...and how often a thread refreshes it
+LISTING_VERSION = 8                    # one pass, cached; reload open pages
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 
-def batch_of(marker):
-    """The --decision invocation that pinned this image, as its timestamp.
+def _js(value):
+    """A string literal safe to drop inside an HTML onclick attribute."""
+    return "'" + value.replace('\\', '\\\\').replace("'", "\\'").replace('"', '&quot;') + "'"
 
-    Written inside the marker so one call is one batch exactly. Markers from
-    before this existed are empty and read as 0, which simply means "not the
-    newest batch" -- they keep the plain badge, which is what they are.
+
+def marker_state(marker):
+    """(batch, acknowledged) for a decision marker.
+
+    The first line is the `--decision` invocation's own timestamp, so one call
+    is one batch exactly; a second line `ack` is the Vu the browser set.
+    Markers from before this existed are empty and read as (0, False), which
+    means "not the newest batch, not acknowledged" -- which is what they are.
     """
     try:
         with open(marker) as f:
-            return float(f.read().strip() or 0)
-    except (OSError, ValueError):
-        return 0.0
+            lines = f.read().split('\n')
+    except OSError:
+        return 0.0, False
+    try:
+        batch = float(lines[0].strip() or 0)
+    except ValueError:
+        batch = 0.0
+    return batch, len(lines) > 1 and lines[1].strip() == 'ack'
 
 
-def scan(roots, exts=EXTS, max_age=MAX_AGE, latest_only=False):
-    found, now = [], time.time()
+def set_ack(marker, acked):
+    batch, _ = marker_state(marker)
+    with open(marker, 'w') as f:
+        f.write('%.6f\n%s' % (batch, 'ack' if acked else ''))
+
+
+_scan_cache = {}
+
+def scan(roots, exts=EXTS, max_age=MAX_AGE, latest_only=False, force=False):
+    """The gallery's listing, from ONE pass over the tree.
+
+    It used to cost about a second, and a page load pays it twice (the page and
+    then its stamp) -- which is why two tiles took three seconds to appear. The
+    walk itself is only a third of a second over 7,600 directories and 166,000
+    files; the rest was two extra syscalls per image:
+
+    * `os.path.isfile(p + '.ti-view-decision')` -- 65,000 stats for files that
+      are listed in the very same directory. `os.scandir` gives the names, so
+      the markers are a set lookup and cost nothing;
+    * `os.path.getmtime(p)` -- `DirEntry.stat()` caches it from the same walk.
+
+    And the result is held for a couple of seconds, so the page and its stamp
+    share one pass instead of doing two.
+    """
+    key = (tuple(roots), exts, max_age, latest_only)
+    now = time.time()
+    hit = _scan_cache.get(key)
+    # `force` recomputes and REPLACES; it never clears first. The refresher
+    # used to pop the entry and then walk, which left a window where a request
+    # landing in between paid the full second -- the page was instant and then
+    # once in a while took 1.2 s for no visible reason.
+    if hit and not force and now - hit[0] < SCAN_TTL:
+        return hit[1]
+    found = []
     for root in roots:
-        for d, dirs, files in os.walk(root):
+        for d, dirs, _files in os.walk(root):
             dirs[:] = [x for x in dirs if x not in SKIP]
-            for f in files:
-                if f.lower().endswith(EXTS):
-                    p = os.path.join(d, f)
-                    try:
-                        marker = p + DECISION_SUFFIX
-                        decision = os.path.getmtime(marker) if os.path.isfile(marker) else None
-                        m = os.path.getmtime(p)
-                        # A pending decision is exempt from every filter: it is
-                        # there to be answered, not to be recent.
-                        if decision is None and (not f.lower().endswith(exts)
-                                                 or (max_age and now - m > max_age)):
-                            continue
-                        found.append((m, p, decision, batch_of(marker) if decision is not None else 0.0))
-                    except OSError:
-                        pass
-    found.sort(key=lambda row: (row[2] is not None, row[2] if row[2] is not None else row[0], row[1]), reverse=True)
+            try:
+                entries = list(os.scandir(d))
+            except OSError:
+                continue
+            markers = {e.name for e in entries if e.name.endswith(DECISION_SUFFIX)}
+            for e in entries:
+                name = e.name
+                if not name.lower().endswith(EXTS):
+                    continue
+                marker = name + DECISION_SUFFIX
+                try:
+                    if marker in markers:
+                        mk = os.path.join(d, marker)
+                        decision = os.path.getmtime(mk)
+                        batch, acked = marker_state(mk)
+                    else:
+                        decision, batch, acked = None, 0.0, False
+                    # A pending decision is exempt from every filter: it is
+                    # there to be answered, not to be recent.
+                    if decision is None and (not name.lower().endswith(exts)
+                                             or (max_age and now - e.stat().st_mtime > max_age)):
+                        continue
+                    found.append((e.stat().st_mtime, os.path.join(d, name),
+                                  decision, batch, acked))
+                except OSError:
+                    pass
+    found.sort(key=lambda row: (row[2] is not None,
+                                row[2] if row[2] is not None else row[0], row[1]),
+               reverse=True)
     if latest_only:
         # The batch the red badge belongs to, and nothing else. Eighty animated
         # GIFs on one page are decoded by the browser all at once and every one
         # of them stutters; the two the person is actually being asked about
         # play properly on their own.
         top = newest_batch(found)
-        return [row for row in found if row[2] is not None and top and row[3] == top]
-    pending = sum(row[2] is not None for row in found)
-    return found[:max(LIMIT, pending)]
+        found = [row for row in found if row[2] is not None and top and row[3] == top]
+    else:
+        pending = sum(row[2] is not None for row in found)
+        found = found[:max(LIMIT, pending)]
+    _scan_cache[key] = (now, found)
+    return found
 
 
 def newest_batch(captures):
@@ -117,7 +195,7 @@ def mark_decisions(paths, pending):
         marker = p + DECISION_SUFFIX
         if pending:
             with open(marker, 'w') as f:      # one call, one batch, one timestamp
-                f.write('%.6f' % batch)
+                f.write('%.6f\n' % batch)     # ...and no ack: it is waiting again
             os.utime(marker, None)
         elif os.path.exists(marker):
             os.unlink(marker)
@@ -131,11 +209,59 @@ body{{margin:0;padding:12px;background:#222;color:#ddd;font:14px -apple-system,s
 .latest{{border-color:#ff4d4d}}
 .badge{{background:#ffc857;color:#222;border-radius:3px;padding:2px 6px;font-weight:bold}}
 .badge.now{{background:#ff4d4d;color:#fff}}
-.seen{{background:#2d7;color:#063;border:0;border-radius:3px;padding:3px 10px;
-  font:bold 12px -apple-system,sans-serif;cursor:pointer}}
+.badge.ack{{background:#2d7;color:#063}}
+.decision.ack{{border-color:#2d7}}
+.commit{{background:#2d7;color:#063;border:0;border-radius:3px;padding:6px 14px;
+  font:bold 13px -apple-system,sans-serif;cursor:pointer;margin-left:6px}}
+.tap{{display:inline-block;background:#333;color:#9cf;border:1px dashed #577;border-radius:3px;
+  padding:3px 10px;font-size:12px;cursor:pointer;margin-left:6px;user-select:none}}
+.decision.ack .tap::after{{content:"annuler le Vu"}}
+.decision .tap::after{{content:"appuyer ici, ou sur l'image, pour marquer Vu"}}
 img{{max-width:100%;image-rendering:pixelated;background:#555;min-width:min(480px,100%)}}
+.decision img{{cursor:pointer}}
 </style></head><body>{body}<script>
-const v={stamp!r};setInterval(()=>fetch('/stamp'+location.search).then(r=>r.text()).then(s=>{{if(s!==v)location.reload()}}),2000);
+// The stamp poller reloads the page when the gallery changes on disk. An ack
+// is OUR change, so it must not cost a reload: the page would re-fetch every
+// GIF on it -- a megabyte apiece -- and that was the whole of "c'est super
+// lent a changer". The card is updated in place and the local stamp is moved
+// forward so the poller stays quiet.
+let v={stamp!r},busy=0;
+// NOTHING RELOADS WHILE A CLICK IS IN FLIGHT. `/stamp` takes about a second on
+// a tree this size, so the poller fired on top of the action and reloaded the
+// page from under it: the click was lost and the button "only worked after a
+// refresh". Every action raises `busy` and the poller skips its turn.
+function act(p){{busy++;return p.finally(()=>{{busy--}})}}
+function sync(){{return fetch('/stamp'+location.search).then(r=>r.text()).then(s=>{{v=s}})}}
+function ack(p,el){{
+  const card=el.closest('.c');
+  act(fetch('/ack?p='+encodeURIComponent(p)).then(r=>r.text()).then(st=>{{
+    card.classList.toggle('ack',st=='ack');
+    const b=card.querySelector('.badge');
+    if(b){{b.className='badge'+(st=='ack'?' ack':' now');b.textContent=st=='ack'?'Vu':'À décider';}}
+    count();return sync();
+  }}));
+}}
+function count(){{
+  const n=document.querySelectorAll('.decision.ack').length;
+  const b=document.getElementById('commitbtn');
+  b.style.display=n?'':'none';b.textContent='Valider les Vu ('+n+')';
+}}
+// NOT `commit`, and not `id=commit` either: an element with an id becomes a
+// property of the same name on `window`, which competes with a function of
+// that name inside an inline `onclick`. The button did nothing at all and the
+// console said "commit is not a function". Distinct names, no ambiguity.
+function doCommit(){{
+  const cards=[...document.querySelectorAll('.decision.ack')];
+  if(!cards.length)return;
+  // The page sends the paths, so the server has nothing to look for, and the
+  // cards leave the view at once: they are normal captures now.
+  const q=cards.map(c=>'p='+encodeURIComponent(c.dataset.p)).join('&');
+  cards.forEach(c=>c.remove());count();
+  act(fetch('/commit?'+q).then(()=>sync()));
+}}
+count();
+setInterval(()=>{{if(busy)return;
+  fetch('/stamp'+location.search).then(r=>r.text()).then(s=>{{if(!busy&&s!==v)location.reload()}})}},5000);
 </script></body></html>"""
 
 class Handler(BaseHTTPRequestHandler):
@@ -165,17 +291,43 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == '/stamp':
             s = scan(self.roots, exts, max_age, latest)
             return self.send(200, 'text/plain', stamp(s).encode())
-        if url.path == '/seen':
-            # The Vu button: the same thing `--clear-decision` does, from the
-            # browser. Only ever REMOVES a marker, and only for a path already
-            # under a served root, so there is nothing here to abuse.
+        if url.path == '/ack':
+            # Clicking the picture: Vu, or not Vu again. It only ever rewrites
+            # a marker that is already there, for a path already under a served
+            # root, so there is nothing here to abuse -- and nothing is lost by
+            # a stray tap, which is why this step exists separately from the
+            # one below.
             target = os.path.realpath(q.get('p', [''])[0])
             if target.lower().endswith(EXTS) and any(target.startswith(r + os.sep) for r in self.roots):
                 marker = target + DECISION_SUFFIX
                 if os.path.exists(marker):
-                    os.unlink(marker)
-                return self.send(200, 'text/plain', b'ok')
+                    _, acked = marker_state(marker)
+                    set_ack(marker, not acked)
+                    _scan_cache.clear()
+                    return self.send(200, 'text/plain', b'wait' if acked else b'ack')
+                return self.send(200, 'text/plain', b'wait')
             return self.send(404, 'text/plain', b'not found')
+        if url.path == '/commit':
+            # The verdict: every acknowledged tile drops its marker and becomes
+            # an ordinary capture. The same thing `--clear-decision` does.
+            # THE PAGE SAYS WHICH ONES. Walking the served roots to find them
+            # again took a second on a tree this size, and a second is long
+            # enough for the auto-reload to fire on top of the click -- which
+            # is what "le bouton ne marche qu'apres un refresh" was.
+            n = 0
+            for target in q.get('p', []):
+                target = os.path.realpath(target)
+                if not target.lower().endswith(EXTS):
+                    continue
+                if not any(target.startswith(r + os.sep) for r in self.roots):
+                    continue
+                try:
+                    os.unlink(target + DECISION_SUFFIX)
+                    n += 1
+                except OSError:
+                    pass
+            _scan_cache.clear()          # the listing changed under us
+            return self.send(200, 'text/plain', str(n).encode())
         if url.path == '/img':
             p = os.path.realpath(urllib.parse.parse_qs(url.query).get('p', [''])[0])
             if p.lower().endswith(EXTS) and any(p.startswith(r + os.sep) for r in self.roots) \
@@ -188,31 +340,63 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(404, 'text/plain', b'not found')
         s = scan(self.roots, exts, max_age, latest)
         now = newest_batch(s)
-        def card(m, p, decision, batch):
-            fresh = decision is not None and now is not None and batch == now
-            cls = ' decision' + (' latest' if fresh else '') if decision is not None else ''
-            badge = ('<span class="badge now">À décider</span> ' if fresh
+        def card(m, p, decision, batch, acked):
+            fresh = decision is not None and now is not None and batch == now and not acked
+            cls = (' decision' + (' latest' if fresh else '') + (' ack' if acked else '')
+                   if decision is not None else '')
+            badge = ('<span class="badge ack">Vu</span> ' if acked
+                     else '<span class="badge now">À décider</span> ' if fresh
                      else '<span class=badge>Décision</span> ' if decision is not None else '')
-            seen = (f'<button class=seen onclick="fetch(\'/seen?p='
-                    f'{urllib.parse.quote(p)}\').then(()=>location.reload())">Vu</button> '
-                    if decision is not None else '')
-            return (f'<div class="c{cls}"><p>{seen}{badge}{html.escape(self.rel(p))} '
+            # The picture is the target, and so is a labelled strip beside the
+            # name: on a tablet "click the tile" is not discoverable, and a
+            # person should not have to guess where the hit area is.
+            call = f'ack({_js(p)},this)'
+            click = f' onclick="{call}"' if decision is not None else ''
+            tap = f'<span class=tap{click}></span>' if decision is not None else ''
+            data = f' data-p="{html.escape(p, quote=True)}"' if decision is not None else ''
+            return (f'<div class="c{cls}"{data}><p>{badge}{html.escape(self.rel(p))} '
                     f'{"<span class=g>GIF</span> " if p.lower().endswith(".gif") else ""}'
                     f'<span class="t">Fichier modifié le '
-                    f'{time.strftime("%d/%m/%Y %H:%M:%S", time.localtime(m))}</span></p>'
-                    f'<img src="/img?p={urllib.parse.quote(p)}&m={m}"></div>')
+                    f'{time.strftime("%d/%m/%Y %H:%M:%S", time.localtime(m))}</span>{tap}</p>'
+                    f'<img{click} loading=lazy decoding=async '
+                    f'src="/img?p={urllib.parse.quote(p)}&m={m}"></div>')
         body = ''.join(card(*row) for row in s) or '<p>No PNG/GIF yet.</p>'
         age_link = ('<a href="/?age=all">Tout l\'historique</a>' if max_age
                     else '<a href="/">Six dernières heures</a>')
+        commit = ('<button id=commitbtn class=commit onclick="doCommit()" '
+                  'style="display:none">Valider les Vu (0)</button>')
         body = (f'<nav><a href="/">All</a><a href="/?only=gif">GIF only</a>'
                 f'<a href="/?only=latest">À décider seulement</a>{age_link}'
                 f'<span class="t">'
                 f'{"derniere fournee" if latest else "6 h" if max_age else "sans limite d\'age"}'
-                f'</span></nav>') + body
+                f'</span>{commit}</nav>') + body
         self.send(200, 'text/html; charset=utf-8', PAGE.format(body=body, stamp=stamp(s)).encode())
 
     def log_message(self, *a):
         pass
+
+def keep_warm(roots):
+    """Refresh the listings in the background so no request ever pays the walk.
+
+    The first pass costs about a second on a tree of 166,000 files. A phone
+    polling every five seconds would pay it on every poll, so a thread redoes
+    it every three and the requests only ever read what is already there.
+    """
+    import threading
+
+    def loop():
+        while True:
+            for args in ((EXTS, MAX_AGE, False), (EXTS, 0, False),
+                         ('.gif', MAX_AGE, False), (EXTS, 0, True)):
+                try:
+                    scan(roots, *args, force=True)
+                except Exception:
+                    pass
+            time.sleep(SCAN_REFRESH)
+
+    t = threading.Thread(target=loop, daemon=True)
+    t.start()
+
 
 def lan_ip():
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
@@ -241,6 +425,7 @@ def main():
     Handler.roots = [os.path.realpath(d) for d in dirs if os.path.isdir(d)]
     if not Handler.roots:
         sys.exit('ti-view: no directory to serve')
+    keep_warm(Handler.roots)
     print(f'ti-view: http://{lan_ip()}:{a.port}  ({", ".join(Handler.roots)})', flush=True)
     ThreadingHTTPServer(('0.0.0.0', a.port), Handler).serve_forever()
 

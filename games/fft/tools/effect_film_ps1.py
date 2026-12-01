@@ -43,17 +43,26 @@ def main():
                     help='frames to save once the cast is ordered')
     ap.add_argument('--skip', type=int, default=0,
                     help='frames to run before saving starts (the wind-up)')
-    ap.add_argument('--aim', default='DOWN:40',
+    ap.add_argument('--aim', default='LEFT:40 UP:40',
                     help="how the cursor leaves the caster to pick a target.\n"
                          " Gariland's roofs mask half an effect and a masked\n"
-                         " effect cannot be judged, so this matters. Measured by\n"
-                         " the lit pixels of Haste's burst, and by looking:\n"
-                         "   DOWN:40   the near edge of a roof, nothing in front\n"
-                         "   RIGHT:40  more lit pixels, but a roof cuts the base\n"
-                         "   LEFT:40   behind a building -- the old default\n"
-                         " Two tiles out (UP:40 RIGHT:40, RIGHT:40 RIGHT:40) leave\n"
-                         " the valid targets and the cast is simply cancelled,\n"
-                         " which films a menu.")
+                         " effect cannot be judged, so this matters. A TALL\n"
+                         " effect needs a target standing high with open sky\n"
+                         " above it, not merely an unobstructed tile:\n"
+                         "   LEFT:40 UP:40  a unit up on the roofs, nothing in\n"
+                         "                  front and nothing overhead -- the\n"
+                         "                  default, and the only one of five\n"
+                         "                  tried that both casts AND shows the\n"
+                         "                  whole of Holy's column\n"
+                         "   DOWN:40        casts, but from down in the street:\n"
+                         "                  a roof cuts the effect in half\n"
+                         "   RIGHT:40       more lit pixels, the base cut\n"
+                         " Most two-tile aims (UP:40, UP:40 UP:40, RIGHT:40 UP:40,\n"
+                         " DOWN:40 DOWN:40) leave the valid targets and the cast\n"
+                         " is simply cancelled, which films a menu. The tell is\n"
+                         " that the screen never DIMS: a staged ability darkens\n"
+                         " the picture, so a film whose minimum brightness never\n"
+                         " drops is a film of a menu.")
     a = ap.parse_args()
     skill_set = int(a.skill_set, 0)
     os.makedirs(a.out, exist_ok=True)

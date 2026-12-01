@@ -1401,7 +1401,406 @@ and an index line -- it is the reader, which is paid once and does not grow with
 the catalogue.
 
 
-## The layer is OFF in the shipped chapter, and the emulator is why (2026-11-30)
+## ACCEPTED: 418,810 on the frames that draw (user, 2026-12-01)
+
+The layer ships with the frames that draw an effect over the 360,000 budget --
+Meteor peaks at **418,810**, +16.3 %, on 79 of the 89 frames of its wash. The
+user's call, made against the measurement below and not around it.
+
+What it means on the calculator: an effect plays at roughly 26 frames a second
+instead of 30, for the one to two seconds it lasts. Nothing else in the battle
+moves: the board, the menus, the AI's thinking and the walks are untouched,
+because the image is only entered while `W->fx_sel` is set.
+
+What it does NOT mean: that 360,000 has stopped being the budget. It is still
+the number every other frame is held to, and `check_capacity_render.py` still
+asserts it without `--fx-image`. With the flag, the carrier builds the shapes
+into MOD_FX as the shipped battle does and `--report-only` prints the peak
+instead of asserting it -- that is the gate for this exception, and the number
+to watch when an effect is added.
+
+**So an effect is authored against about 310,000.** `effect-to-ti.md`'s cost
+step takes that as its ceiling now, not 360,000.
+
+## IT STARTS. The layer runs in a real battle (2026-12-01)
+
+Measured in TiEmu on a Titanium with HW3Patch, Gariland entered by
+`fftbat(261)` from a core installed on the clean `hw3` state. The menu is up,
+every block is allocated, 68 blocks and 237,568 bytes:
+
+    program  62,892   scene and Work  53,952   depth  18,522
+    companion 12,818  zone   9,538    cache 2,758   nav 3,002
+
+Three things got it there, and the order is the finding:
+
+1. **MOD_FX** -- the shapes, the program player, the keep's blits and the
+   dimming, 7,042 bytes in the zone that was already allocated. 70,656 -> 62,892
+   of resident.
+2. **`FFT_CORE_COMPANION_MAX` 13,312 -> 12,816**, which is 496 bytes of heap
+   and therefore 496 bytes of program (the pressure table above).
+3. **The decoded banks out of the index** (1,464) and **`AC_N` 42 -> 13**
+   (6,148). The cache was walked down in the emulator, not chosen: 28 refused
+   with "need 97 KB, free 96 KB", 26 with "need 99, free 96", 13 started.
+
+### The +16 % is NOT the install, and NOT the block moves (2026-12-01)
+
+Both were tried, measured, and reverted. They are written down because each
+looks obviously right and each buys nothing.
+
+**It is not the eviction.** `cam_target()` ends with `mod_call(MOD_BEATS, ...)`
+every frame, which would evict MOD_FX from the zone -- except that it already
+returns early for an effect the index names (`fxb_headroom`), so an indexed
+wash installs the image **once**, counted. (An ability that is staged but has
+no index entry does pay it: 84 installs over 89 frames for a Potion, and that
+case was over budget before the image existed.) Installing the image at the
+wind-up, where the frame is already a known stall, moved the peak by **264
+cycles**: 418,810 to 419,074. Noise.
+
+**So moving MOD_FX into the companion would buy nothing either.** The companion
+is the right home for code that is evicted; this code is not evicted. The
+~7 KB of envelope it would cost -- which the battle does not have, `AC_N` being
+at 13 -- would be spent on a problem that is not there.
+
+**It is not the byte-loop block moves.** A module image has no C library, so
+`memset` and `memmove` fall back to byte loops, and `fx_program`'s fill is two
+of them over `RT_DRAW_BYTES`. Passing the resident's through `ModCtx`, the way
+`__divsi3` and friends already travel, shrank the image by 244 bytes and moved
+the peak by **nothing** (419,074 against 418,810). Reverted; the two `ModCtx`
+entries went with it, because they also pushed the companion image 8 bytes past
+its envelope and the whole bank then failed validation -- which is what the
+"Missing data" screen says.
+
+What is left is the image's own code: `module.py` builds it `-mpcrel`, and 7,042
+bytes of image for 6,315 bytes of the same source in the resident is +11 % of
+code. The measured penalty is 16 %, spread over 79 of the 89 frames at a median
+of 57,816 cycles, so **an effect is authored against about 310,000, not
+360,000** -- and that is a property of running from an image, not of any one
+effect.
+
+### The zone call draws the same pixels, and that is checked
+
+`check_capacity_render.py --fx-image` builds the NATIVE carrier with the shapes
+in MOD_FX while the PC keeps them in the program, so the checksum comparison is
+a check of the zone call itself. **296A against 296A.** The image is installed
+**once** per battle (counted), so there is no eviction thrash.
+
+### What it costs in cycles, and this is the open item
+
+The same run, measured: Meteor peaks at **418,810 against 360,000, +16.3 %**,
+and 32 of the 89 frames are over. Not an install -- one install, counted -- but
+the image's own code: `module.py` builds it `-mpcrel`, every global is reached
+PC-relative and `rt_light`/`rt_dark` through `ModCtx`, and the image is 7,042
+bytes for 6,315 bytes of the same source in the resident, +11 % of code for
++16 % of time.
+
+So an effect that runs at 99 % of budget in the resident runs at 115 % from the
+image. **The budget an effect is authored against is about 310,000, not
+360,000**, and that is a number for `effect-to-ti.md` to carry.
+
+The fix is not code. An effect is DATA now -- a recorded program, a list of
+shape calls per tick -- so sixteen percent is a decimation of the tape, not a
+rewrite of a renderer. That is what the whole move was for.
+
+## The shapes left the resident: MOD_FX (2026-12-01)
+
+The piece that keeps this layer out of the shipped build was never a list of
+small functions. `tigcc -S -ffunction-sections` on the battle, with the layer
+on, ranks it third in the whole program:
+
+    game_render        2,236      draw_monster_ko      603
+    update             2,061      draw_hud             602
+    fx_play            1,865      game_scenario        553
+
+`fx_play` is 1,865 instructions because -Os inlines the entire shape toolbox and
+the program player into it -- it is the only caller of either. Measured by
+stubbing it out and rebuilding: **6,217 bytes**, against the 5,018 the resident
+is over the AMS limit. Within it, by stubbing one branch at a time:
+
+| | bytes |
+|---|---:|
+| the program player and the shapes it calls | 3,850 |
+| the procedural staged primitives (`fx_draw`) | 1,332 |
+| the dispatch, the bank branch, the shared leaves | 1,035 |
+
+So the mass is the half that DRAWS, and that half touches nothing of the battle
+but the two plane pointers. It is now its own module image.
+
+### Where it lives, and why there and nowhere else
+
+Three candidate homes, and two of them were ruled out by measurement, not by
+argument:
+
+- **A block of its own.** There is no RAM for one. `ti-mem heap` on a live
+  Gariland battle: the battle's own blocks run solid from 0x012A86 to the top of
+  RAM, and about **1.4 KB** is free in front of them. (The 426 bytes of
+  2026-11-27 were the same finding from the other end.)
+- **The companion block**, which is where `companion_body` draws monster bodies
+  from, and which is the right profile -- installed once, never evicted, called
+  per frame. But its envelope is 13,312 for an image of 12,798, and raising it
+  by six kilobytes is the same 1.4 KB problem.
+- **The execution zone.** Already allocated, `MOD_ZONE` 9,524 against an image
+  of **5,880**, and idle for exactly the frames a wash lasts. No new RAM at all.
+
+The zone it is -- with the one consequence that makes it interesting: the zone
+is also **pool block 3**, the biggest block the effects borrow. A recorded
+program used to unpack into it, which with the shapes running from there would
+be a jump into its own data on the next frame. Programs unpack into block 0 (the
+companion's, 13,312 against a program's 9,510 ceiling) now, and a bank taking
+block 3 clears `mod_id` so the next call reinstalls rather than calling into
+bank bytes.
+
+It is not reached through `mod_call`, either: that walks five pending-request
+masks after the call and each can load another image, which would evict this one
+from under the next frame. `fx_zone_image` binds and calls, the way
+`companion_body` does.
+
+### What it cost to get the PC and the 68000 to agree again
+
+`FX_DRAW_HALF` is **opt-in** (`FFT_FX_IMAGE`), and the first version was not.
+`FFT_MODULES` is defined for every carrier built for the 68000 -- the capacity
+gate, the QA programs -- and a carrier has no module bank to load an image out
+of, so keying the split on `FFT_MODULES` silently took the shapes out of the
+gate's own TI build. It drew nothing, and the gate said so immediately: PC 1261
+against native EADB. Only the battle the campaign packages ships passes the flag.
+
+The second divergence was the other way round, PC 77C9 against native 296A, and
+it was the PC's mirror of the pool: `pc0` was sized 4,132 from `FX_POOL`, which
+is an export budget for a bank's PART. A program is not a part -- it takes the
+block alone and may be 9,510 bytes -- so Meteor did not fit on the PC and fitted
+on the calculator. The mirror is `FFT_CORE_COMPANION_MAX` now.
+
+With both fixed the three effects are bit-identical to before the split:
+**A1D3 336k, 1261 355k, 296A 358k**, all under 360,000, and `combat-fx` 510,
+`fx-parade` 28, `catalog-fx` 5 with no failure.
+
+### The keep and the dimming followed the shapes (2026-12-01)
+
+`fx_play` was not the only thing in the resident that runs ONLY during a wash.
+Measured by stubbing one body at a time:
+
+| | bytes |
+|---|---:|
+| `fx_keep_save` | 564 |
+| `fx_apply` (the dimming and the unit it spares) | 490 |
+| `fx_slide_bg` | 364 |
+| `fx_slide_rows` | 208 |
+
+All four draw, all four are reached only while `W->fx_sel` is set, and MOD_FX
+is installed for exactly that window. They are in it now: the image is **7,042
+bytes** of a 9,536-byte zone, and the resident is **64,341**.
+
+Two things had to cross with them. The keep's six statics became one `FxKeep`
+(fx_keep.h) that the image reaches through `ModCtx`, because an image's own
+statics do not survive a reinstall and a banked effect clears the zone. And
+`fx_apply`'s three branches became one: the two that leave the picture lit had
+the same body as each other, so the schedule now decides `lit` -- `fx_tall() ||
+fx_wash_tail()` -- and the image draws once.
+
+`FX_DRAW_HALF` moved into `fx_args.h` on the way: `fx_focus.inc` is read before
+`fx_play.inc`, so a selector defined in the latter was simply undefined in the
+former, and the PC build quietly lost its dimming.
+
+### THE CEILING, FOUND BY BISECTION -- and it is not where it was thought (2026-12-01)
+
+Four runs in TiEmu on a Titanium with HW3Patch, each from a core installed on
+the clean `hw3` state, the chapter and a save sent after it, Gariland entered by
+`fftbat(261)`. Same state, same procedure, only the battle program differs:
+
+| program | the scene's 53,952-byte block | |
+|---:|---|---|
+| **57,994** (no layer) | present | **plays** |
+| 59,882 (`FFT_COMBAT_FX` + MOD_FX) | absent | "need 103 KB, free 67 KB" |
+| 63,252 (+ `FFT_FX_BAKED`) | absent | the same |
+| 64,341 (the whole layer) | absent | the same |
+
+**The battle has under 1,888 bytes of program headroom**, and the geometry says
+about 1,100: the big free region runs from the top of the program to the first
+block allocated downwards from the top, and the scene (53,952) plus the buffer
+that follows it (8,906) have to fit in it. At 57,994 that gap is 63,952 against
+62,858 needed.
+
+An earlier "64,315 plays" reading was NOT a counter-example, and the heap says
+why: that run had **no companion block at all** (13,314 absent from its listing),
+so `mod_ready()` had failed against a stale bank and the battle ran without its
+modules -- and without `COMPANION_RAM` in what it asked for. A degraded run is
+not a measurement.
+
+**And heap is not a place to move code to.** The program is allocated at the
+bottom, the zone, companion and depth from the top, and the scene has to fit
+between: a kilobyte added to a heap block costs exactly what a kilobyte added to
+the program costs. That is why MOD_FX worked -- it used the zone that was
+*already* allocated -- and why putting `draw_monster_ko` in a bigger companion
+would buy nothing at all.
+
+So the arithmetic that is left:
+
+    the layer, with MOD_FX carrying 7,042      6,347 bytes of resident
+    what the battle has spare                  ~1,100
+    unused room in the zone (9,536 - 7,042)     2,494   -- the last free capacity
+    still to find                              ~2,750
+
+The 2,494 are free because MOD_ZONE is set by the largest OTHER image; anything
+of the layer that can be reached only during a wash can still go there. The
+~2,750 after that cannot be MOVED anywhere -- there is no free RAM to move it
+into. They have to be code the battle no longer compiles, or buffers it no
+longer reserves. The big reservations are the scene and `Work` (53,952), the
+depth (18,522), the companion (13,314) and the zone (9,538); the big resident
+functions outside the layer are `draw_monster_ko` (603 instructions),
+`draw_hud` (603), `game_scenario` (553), `spread_go` (474) and
+`unit_card_battle` (433).
+
+### The ceiling moves with the RAM, 1:1, and that is proven (2026-12-01)
+
+`FFT_CORE_COMPANION_MAX` was 13,312 for an image of 12,810 -- 502 bytes nobody
+used, left over from the measurement before ABI100 added three context entries.
+`core_limits.h` already says what to do with that: "reserve the measured image".
+It is **12,816** now, and the same build that failed before passes:
+
+| program | companion envelope | |
+|---:|---:|---|
+| 59,882 | 13,312 | no scene block, refused |
+| **59,882** | **12,816** | **the scene block is there, it plays** |
+
+496 bytes of heap given back bought 496 bytes of program headroom, exactly. So
+the rule is not a guess any more: **a byte anywhere in the heap costs what a
+byte of program costs**, because the program is allocated at the bottom, the
+zone/companion/depth from the top, and the scene has to fit between.
+
+Which settles two moves that look obvious and are not:
+
+- **`draw_monster_ko`** (603 instructions, ~1,970 bytes) can go to the companion
+  -- it is the same family as `draw_monster_body`, which already draws from
+  there, and the companion is the only image never evicted. But the companion's
+  envelope is now exact, so it would grow by what the resident loses. **Net
+  zero.** It was only ever worth doing while those 502 bytes of slack existed,
+  and they have been spent on something that costs nothing at all.
+- **`game_scenario`** (553 instructions) cannot move into a zone image at all:
+  it calls `mod_call(MOD_PARTY, 13, n)` and `mod_call(MOD_NATURE, 1, 0)`, which
+  load another image into the zone -- it would evict itself mid-call. That is
+  the rule `campaign/COMPANION.md` states for companion code, and it applies to
+  any image: an image may not load an image.
+
+### The pressure table, and why the bank path is not the answer (2026-12-01)
+
+Program and companion envelope eat the same hole, so the thing to compare is
+their SUM. Five runs, same state, same procedure:
+
+| program | envelope | pressure | |
+|---:|---:|---:|---|
+| 57,994 | 13,312 | 71,306 | plays |
+| **59,882** | **12,816** | **72,698** | **plays** |
+| 59,882 | 13,312 | 73,194 | refused |
+| 63,252 | 13,312 | 76,564 | refused |
+| 64,341 | 13,312 | 77,653 | refused |
+
+The ceiling is inside a 496-byte window: **72,698 passes, 73,194 does not**. With
+the envelope at its measured 12,816 that is a program ceiling of 59,882, and the
+whole layer is 64,341. **The deficit is about 4,200 bytes, not 2,750.**
+
+And the bank path is worth far less than it looks. Measured by stubbing:
+
+| | bytes |
+|---|---:|
+| `fx_pool_pack_poses` | 672 |
+| `fx_baked_draw` | 528 |
+| the FFZ5 reader and `fx_bank_borrow`'s loop | 78 |
+| **the whole bank path** | **1,278** |
+
+Most of `FFT_FX_BAKED`'s 3,370 is the index and the program player -- the part
+that makes seventy-five effects a data change -- not the banks.
+
+Moving those 1,278 into the zone instead of deleting them is strictly worse:
+five of the nine banks use four parts, so pool block 3 IS the zone, and the
+image cannot live there while a bank does. The banks would have to be
+re-exported against a three-block pool (verified offline: E163 keeps 23 of its
+26 frames), and the result would still be 63,063 against a 59,882 ceiling.
+
+**So code motion is finished.** The zone's 2,494 free bytes have nothing left to
+put in them: the bank path was the last wash-only code in the resident, and
+deleting it beats moving it.
+
+### What actually closes the last four kilobytes
+
+Only two kinds of thing are left, and both are a decision, not a tuning:
+
+| | worth | what it costs |
+|---|---:|---|
+| delete the bank path | 1,278 | the nine decoded effects fall back to the staged primitives |
+| `AC_N` 42 -> 32 (212 bytes a frame) | 2,120 | ~15 % more pose decoding; the 48 -> 42 trade is already recorded above |
+| `AC_N` 42 -> 28 | 2,968 | more of the same |
+| the per-ability tables to `ffex` | ~246 | one more archive reader |
+| `FX_SLIDE_MAX 0` | 176 | the camera rebuilds instead of sliding |
+
+Banks out plus `AC_N` 42 -> 28 is 4,246 against a ~4,200 deficit, and nothing
+smaller gets there. That is the shape of the choice: **the layer costs the nine
+baked effects and a quarter of the pose cache**, or it waits for the battle to
+need less RAM for another reason.
+
+### Where the last four kilobytes are, and are not
+
+    ceiling (measured)                 59,882 plays; under 60,378
+    the whole layer, with MOD_FX       64,341
+    still to find                      ~4,000
+
+What is left to take them from, with what each is worth:
+
+| | bytes | what it costs |
+|---|---:|---|
+| the zone's unused room (MOD_ZONE is set by another image) | 2,494 | nothing, but only wash-only code may go there |
+| `fx_baked_draw` + `fx_pool_pack_poses` | 1,166 | the nine decoded banks stop drawing |
+| shrinking the largest zone image below the next one | ~392 | that image's own work |
+
+Everything else in the resident's top twenty is a `ModCtx` callback -- the
+modules call `spread_go`, `ensure_scene`, `unit_card_battle`, `status_header`,
+`weapon_amount` -- so it is resident by contract, not by accident.
+
+And the layer cannot be shipped in pieces either, because the cycles decide
+that: `FFT_COMBAT_FX` alone peaks `battle-fx` at **386,504** against 360,000,
+and with `FFT_FX_KEEP` at **364,036**. The kept picture is what pays for the
+dimming, and the index is what the kept picture was tuned against. 60,917 for a
+combination that does not fit the frame is not a milestone.
+
+### What was measured before, and still holds
+
+The layer was still off here, and this is the measurement of the wall from the
+far side -- kept because nothing else measures it. In TiEmu on a Titanium with
+HW3Patch, Gariland entered by `fftbat(261)` from an installed core:
+
+| program | heap at the battle | |
+|---|---|---|
+| **64,315** (`fx_play` stubbed) | block 53,952 present | **the battle plays** |
+| **65,443** (MOD_FX, everything else in) | no 53 KB block | "need 103 KB, free 66 KB" |
+
+`BATTLE_RAM_BYTES` is 102,784 on both sides. What differs is that the battle
+unpacks into one AMS block and the scene allocation needs another, and a
+thousand bytes of program decide whether the second one still exists. **Linking
+is not the test**; this table is.
+
+So the next piece is about 1,100 bytes and has to come out of what is left,
+which is now only three lines (against 57,959 with no layer):
+
+| | bytes |
+|---|---:|
+| `FFT_COMBAT_FX` -- dimming, focus, schedule | 2,036 |
+| `FFT_FX_KEEP` -- the kept picture | 1,960 |
+| `FFT_FX_BAKED` -- index, banks, programs | 3,450 |
+
+- **`FFT_FX_KEEP`** cannot simply go: it is what pays for the dimming, and the
+  three gates are at 336k, 355k and 358k of 360,000 with it.
+  It could FOLLOW the shapes into the image -- it runs only during a wash, the
+  same window -- but its state (`fx_keep_on`, `fx_keep_what`, `fx_keep_slice`,
+  the slide's three) is resident statics bound to `W->bg`, and an image's
+  statics do not survive a reinstall. Putting them in `Work` changes `MOD_SIG`.
+- **`FFT_FX_BAKED`** is the bigger number, and part of it is the FFZ5 bank
+  reader, which nine of the twelve effects still use and which is the route the
+  index was meant to replace. The index and the program player are what make
+  seventy-five effects a data change; a bank is 3.3 KB of archive apiece against
+  a program's 1.2 KB packed.
+
+Both are the user's call, not a tuning decision. The slide is 176 bytes, for
+reference, and that is the scale of what is left to find by tidying.
+
+## The layer was OFF in the shipped chapter, and the emulator was why (2026-11-30, superseded)
 
 It was turned on, it links, and **it does not run**. 65,237 of the 65,514 AMS
 allows is not the test that matters.
@@ -1443,3 +1842,74 @@ the hold table.
 `catalog-fx-test` holds it, in `make test`: with the bit set there is no entry,
 no bank and no native primitive, the wash length comes back to the hold table's
 33 ticks for Stasis Sword, and nothing is left borrowed from the pool.
+
+### Two effects that are drawn and not stored (2026-11-30)
+
+Holy (`0x00f`, `@2`) and Meteor (`0x02c`, `@3`) join Holy Explosion on the
+native side of `ffex`: `fx_holy` and `fx_meteor` in `fx_play.inc`, no bank, no
+pool block, **zero bytes of archive**. Both failed `effect-to-ti.md` §0b's
+mechanical tests outright -- Holy stands 128 px above feet the camera reaches
+82 above and keeps sixteen of its seventy-seven images; Meteor's own file
+halves the view and pans 593 px into the sky -- and both are routines on the
+PlayStation too (E015 is three mesh overlays, E047 one).
+
+**What they look like was accepted before it was coded**:
+`x/fx-review/holy-procedural.gif` and `meteor-procedural.gif` -- the decoded
+effect in four greys over the real board with its one big blob replaced by a
+drawn shape. A wide white column with dark seams, and a white dome with a grey
+shoulder and a black outline, dented for Meteor. The first version of these
+primitives invented something else (a dither ladder washing the whole screen
+white) and that was a regression, not a simplification: a flat wash has no edge
+and no centre.
+
+**What they cost is the frame, not the disc**, and no early version fit it:
+451,944 and 739,536 cycles for the wash, 619,440 and 562,420 for the shape.
+What brought them down, in order of how much it was worth:
+
+- the blast's row loop written out INLINE: the four thousand bytes a flat wash
+  writes for 14,000 cycles cost 100,000 through a per-row helper, which is
+  86,000 of arguments, re-derived masks and four calls;
+- the column's byte masks hoisted: its x range is the same on every row, and
+  deriving them per row cost 123,000 cycles for a shaft 25 px wide;
+- the three masks LOOKED UP instead of shifted (`fx_lmask`, `fx_rmask`,
+  `fx_pix`): a variable shift is 6 cycles plus 2 a bit;
+- wide rows in `u32`, aligned to an even byte and no further;
+- the embers only while the cloud thins, and the column gone once the dome
+  covers it.
+
+...and then the shape itself was measured against the accepted film rather
+than guessed: its dome is a wide FLAT ellipse covering about 70 % of the
+screen, not a ball, which is both what the film shows and sixty rows instead
+of a hundred. The grey shoulder is two masks a side and not three pixels
+(42,000 cycles a frame), and Meteor's camera climbs to meet the rock and comes
+back down with it (`fx_cam_rise`, the original's 593 px pan as 46 rows of
+framing).
+
+Final: **Holy 293,170** and **Meteor 339,096**, beside Lightning Stab's
+342,416. `effect-to-ti.md` §11k carries the rules; `EFFECT_CHOICES.md` carries
+the readings of the original they are drawn from.
+
+**Flare is the one entry of the index that does not pass this gate**: 405,114
+cycles. It predates both primitives and is a bank, not a routine.
+
+
+### The kept picture and the cut-away, reconciled (2026-12-01)
+
+`fx_keep_serve` decided its ban from `fx_tall()`, a per-frame question, so an
+action whose cut-away began late composed the kept picture and then abandoned
+it -- the churn this file already blamed for a PC/68000 divergence, and it was
+still live. The ban now comes from `fx_cutaway_action()`, which asks the
+ability and answers the same on every frame.
+
+That is what makes Meteor possible at all. Its camera climbs to meet the rock
+and comes back down with it, a moving camera makes the kept picture useless
+(139,000 cycles a frame), and an action that takes a cut-away cannot keep its
+picture anyway -- so the cut-away has to cover the WHOLE wash, which is also
+what the original does: the map at 4.8 of 52.9 for 1.52 s.
+
+    sans rien           416 960      ni image gardee ni cut-away
+    cut-away partiel    379 414      la carte revient au dernier quart
+    cut-away complet    300 034      <- retenu
+
+Every other effect is unchanged: Night Sword 344,074, Stasis Sword 343,418,
+Holy 316,624, Holy Explosion 334,914.

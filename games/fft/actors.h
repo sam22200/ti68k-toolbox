@@ -33,7 +33,24 @@ static u8 actor_banks(const u8 **b)
 // (campaign/CORE_PACKAGES.md); six frames of this cache are 1,272 of them and the only
 // block of that size left. It is a measured trade, not a cleanup: README.md has Gariland's
 // AI battle at ~9,073 frames with 48 and ~10,445 with 32, so six frames cost roughly 5 %.
-#define AC_N 42
+//
+// 2026-12-01: 42 -> 13, and the same kind of trade for the same kind of reason.
+// A frame of this cache is 212 bytes and `BATTLE_RAM_BYTES` counts them, and
+// heap and program eat the same hole (campaign/COMBAT_FX.md: the pressure
+// table), so this is a dial on the battle program -- the one that was left once
+// `FFT_CORE_COMPANION_MAX` had been tightened and the decoded banks had gone.
+//
+// THIRTEEN IS ONE PER ACTOR, and it was walked down to in the emulator rather
+// than chosen: with the effect layer on, Gariland refused at 28 ("need 97 KB,
+// free 96 KB") and at 26 ("need 99, free 96"), and started at 13.
+//
+// What it gives up is the HISTORY behind the live poses, not the live poses:
+// the thirteen on the board each hold theirs, and a pose change now decodes
+// instead of finding its predecessor. The capacity gate barely moves (board
+// 336,544 at 13 against 337,636 at 26; Meteor 356,520 either way) because that
+// scenario does not churn poses -- README.md's AI-battle frame count is the
+// instrument that does, and it has not been re-measured here.
+#define AC_N 13
 #endif
 static u16 (*acache)[UNIT_FB / 2];      // AC_N frames, then ac_key and ac_age
 // HOW MANY OF THEM ARE LIVE. Normally AC_N; while an effect borrows the tail of

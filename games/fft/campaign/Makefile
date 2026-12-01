@@ -381,28 +381,39 @@ package-probe:
 	$(ROOT)/tools/bin/ti-cc -o x/package/heapprob probe_package.c
 packed: $(TI_FILES)
 	$(MAKE) -C ../opening banks
-# THE EFFECT LAYER IS OFF, AND IT IS NOT THE LINKER THAT SAYS SO.
+# THE EFFECT LAYER IS ON, AND THIS IS WHAT IT TOOK.
 #
-# It links: 65,237 of the 65,514 AMS allows. It does not RUN. Measured in TiEmu
-# on a Titanium with HW3Patch, the shipped groups installed and `fftstory()`
-# walked to Gariland:
+# Linking was never the test: the battle unpacks at the bottom of the heap, the
+# zone, companion and depth are taken from the top, and the scene's 53,952-byte
+# block has to fit between. Measured in TiEmu on a Titanium with HW3Patch, each
+# from a core installed on the clean `hw3` state, Gariland by `fftbat(261)`:
 #
-#   with    -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED
-#           "Not enough RAM: need 103 KB, free 66 KB"
-#   without "Not enough RAM: need 103 KB, free 101 KB"
+#   57,994  no layer                     the scene block is there, it PLAYS
+#   59,882  FFT_COMBAT_FX + MOD_FX       refused, until the companion envelope
+#                                        gave back the 496 bytes it reserved
+#                                        and did not use -- then it PLAYS
+#   62,892  the whole layer              PLAYS, with `AC_N` at 13
 #
-# `BATTLE_RAM_BYTES` is 102,784 either way, so the layer costs nothing there.
-# What it costs is the PROGRAM: 58,993 -> 65,237, and the battle unpacks into
-# AMS's largest block, which is 65,520. The core then leaves no hole big enough
-# for the ~53 KB scene allocation (heap block 137, present without the layer and
-# absent with it), and the battle stops before it starts.
+# Three things paid for it, in this order:
 #
-# Note the other half: WITHOUT the layer it is already only 2 KB clear. This is
-# a battle that needs room made for it, not a flag to flip. Turn these on again
-# once ~6 KB of cold code has left the resident.
+#   MOD_FX          the shapes, the program player, the keep's blits and the
+#                   dimming: 7,042 bytes inside the zone that was ALREADY
+#                   allocated. 70,656 -> 62,892 of resident. The only kind of
+#                   move that pays -- a kilobyte added to any other heap block
+#                   costs exactly what a kilobyte of program costs.
+#   the companion   FFT_CORE_COMPANION_MAX 13,312 -> 12,816, the measured image.
+#   the banks       the nine decoded effects leave `ffex` (1,464) and `AC_N`
+#                   goes 42 -> 13 (6,148), walked down in the emulator: 28
+#                   refused with "need 97 KB, free 96 KB", 26 with "need 99,
+#                   free 96", 13 started.
 #
-#	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED native_battle.c ...
-	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
+# WHAT IS STILL OPEN: the image costs +16 % on the frames that draw (Meteor
+# 418,810 against 360,000), because `module.py` builds it `-mpcrel`. It is not
+# the install and it is not the byte-loop block moves -- both were measured and
+# reverted, `campaign/COMBAT_FX.md` says so. `check_capacity_render.py
+# --fx-image` is the gate that sees it; without the flag the carrier keeps both
+# halves and passes.
+	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_IMAGE native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftscn -pack ffscore native_scene.c $(RT_CORE) $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftdep -pack ffpccore native_deploy.c $(RT_CORE) $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftmap -pack ffwmcore native_worldmap.c $(RT_CORE) $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
@@ -543,6 +554,12 @@ data/ffe017.bin data/ffe017.89y &: ../tools/effect_export.py ../tools/effect_ani
 # The ability -> effect index the engine reads. An `@N` entry is NATIVE: Holy
 # Explosion (0x09f) is a MIPS routine, not a cast of quads, and it is drawn by
 # fx_play.inc's own ring-stack renderer -- no bank, no archive, no pool.
+# Holy (0x00f, @2) and Meteor (0x02c, @3) are drawn for the opposite reason:
+# they CANNOT be baked. Holy stands 128 px above feet the camera reaches 82
+# above and keeps sixteen of its seventy-seven images; Meteor's own file halves
+# the view and pans 593 px into the sky. Both measured in EFFECT_CHOICES.md.
+# Meteor carries the `*`: its emitters are anchored to the map centre, so it
+# plays once over the area and the victims are then walked for their numbers.
 # The ability -> bank index the engine reads. Adding an effect is a line here and
 # its bank; removing one is deleting the line. No code change either way.
 # A `*` after the head marks an effect the original plays ONCE OVER THE AREA,
@@ -550,18 +567,65 @@ data/ffe017.bin data/ffe017.89y &: ../tools/effect_export.py ../tools/effect_ani
 # animation replays on each victim in turn. It is read off the effect's own cast
 # records (`effect_anim.py --ti-plan` prints it as "played") and none of the
 # seven below carries it -- all seven are per-victim effects.
-data/ffex.bin: ../tools/effect_index.py data/ffe017.bin data/ffe031.bin data/ffe032.bin data/ffe163.bin data/ffe164.bin data/ffe165.bin data/ffe166.bin data/ffe172.bin data/ffe173.bin
-	$(PY) ../tools/effect_index.py data/ffex.bin 0x011:ffe017:40 0x01f:ffe031:44 0x020:ffe032:34 \
-		0x09b:ffe163:82 0x09c:ffe164:82 \
-		0x09d:ffe165:82 0x09e:ffe166:77 0x0a4:ffe172:63 0x0a5:ffe173:79 \
-		0x09f:@1:82:41
+# THE SHAPE TABLES ARE DATA, AND THEY RIDE IN `ffex`. One row per TI frame,
+# five bytes -- the camera and the largest blob's centre and radii, straight out
+# of the decoder (`effect_shape.py`). Compiled into the program they were 385
+# bytes for Holy and 320 for Meteor plus a rebuilt core for every effect added;
+# in the archive they are read in place and cost the battle resident nothing,
+# which is what `fx_bank.h` promises this index costs.
+data/ffsh_holy.bin: ../tools/effect_shape.py ../tools/effect_anim.py
+	$(PY) ../tools/effect_shape.py 15 --name holy --keep 'mesh,0,1,2' --bin data/ffsh_holy.bin
+data/ffsh_meteor.bin: ../tools/effect_shape.py ../tools/effect_anim.py
+	$(PY) ../tools/effect_shape.py 47 --name meteor --centre 42,96,0 --keep '0,2' --bin data/ffsh_meteor.bin
+
+# A RECORDED PROGRAM, which is what an effect becomes once its drawing has been
+# captured. The per-effect logic -- phases, ramps, hashes, constants -- is
+# resolved once here, offline, and the engine replays a list of calls. The
+# recording is taken from the primitive ITSELF (`-DFFT_FX_RECORD`), so the
+# replay is bit-identical by construction: Meteor 296A, Holy 1261.
+FX_REC := $(CURDIR)/x/fx-record
+data/ffpg_%.bin: ../tools/effect_program.py
+	@mkdir -p $(FX_REC)
+	$(PY) ../tools/effect_program.py $(FX_REC)/$*.txt $@
+# ...and the shipping form, ZX0 packed with its raw size in front. The programs
+# are runs of op codes and pack to about a fifth, which is what makes seventy
+# five of them 150 KB of archive instead of 600. `fx_bank_borrow` unpacks one
+# into pool block 3 when the wash starts, the same way a bank is unpacked.
+data/ffpz_%.bin: data/ffpg_%.bin
+	$(ROOT)/tools/bin/zx0 -f $< $<.z >/dev/null
+	$(PY) -c "import struct,sys,pathlib; r=pathlib.Path('$<').read_bytes(); \
+	  z=pathlib.Path('$<.z').read_bytes(); \
+	  pathlib.Path('$@').write_bytes(struct.pack('>H',len(r))+z); \
+	  print('$@ : %d -> %d o'%(len(r),2+len(z)))"
+	@rm -f $<.z
+
+# THE INDEX IS PROGRAMS ONLY (fx_play.inc: "THE DECODED BANKS ARE OFF").
+#
+# A bank is one effect's frames, decoded and packed: 3.3 KB of archive apiece,
+# four pool blocks to unpack into, and one of those blocks is the execution zone
+# the shapes now run from. A recorded program is the same effect as a list of
+# shape calls: 1.2 KB, one block, nothing in the resident. For the seventy-five
+# of the ripping plan that is 90 KB of archive against 250 KB and a conflict.
+#
+# So the nine banked abilities leave the index until they come back as programs,
+# and their banks stay in `data/` for the recordings to be taken from. Bringing
+# one back is its line here plus -DFFT_FX_BANKS; the engine reads this file and
+# nothing else.
+#	0x011:ffe017:40 0x01f:ffe031:44 0x020:ffe032:34
+#	0x09b:ffe163:82 0x09c:ffe164:82 0x09d:ffe165:82 0x09e:ffe166:77
+#	0x0a4:ffe172:63 0x0a5:ffe173:79
+data/ffex.bin: ../tools/effect_index.py data/ffpz_ring.bin data/ffpz_holy.bin data/ffpz_meteor.bin
+	$(PY) ../tools/effect_index.py data/ffex.bin \
+		0x09f:@126:82:41:data/ffpz_ring.bin \
+		0x00f:@126:66:77:data/ffpz_holy.bin \
+		0x02c:@126:66*:150:data/ffpz_meteor.bin
 
 
 data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin
 	$(PY) ../tools/chapter_desc.py campaign
 
 data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin &: ../tools/module.py battle.c ../fft.c ../fft.h ../core_limits.h ../chapter.h ../module.h ../unit_card.h ../choice_menu.h ../action_effect.h ../status_rules.h ../status_policy.h ../status_unit.h ../status_lifetime.h ../status_control.h ../reflect_rules.h ../common.h $(wildcard ../*.inc ../*.h *.inc *.h) ../opening/opening.inc
-	$(PY) ../tools/module.py data/ffbm.bin battle.c 29 --second data/ffbn.bin --third data/ffbo.bin --fourth data/ffbp.bin --companion 27 --companion-peer 28
+	$(PY) ../tools/module.py data/ffbm.bin battle.c 30 --second data/ffbn.bin --third data/ffbo.bin --fourth data/ffbp.bin --companion 27 --companion-peer 28
 	@touch data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin data/modules.h
 
 data/ffcp.bin ../opening/data/ffcp.bin &: ../tools/common_portraits.py ../tools/identity_assets.py ../tools/management_data.py

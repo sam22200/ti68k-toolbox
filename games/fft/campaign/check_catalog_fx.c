@@ -9,16 +9,19 @@ int main(void)
 {
     u8 i;
     sw_init(201);
-    st.ai=0;st.banner=0;st.tick=0;st.mode=M_ACT;st.atk=8;st.tgt=10;st.abil=0x09b;
+    // 0x09f (Holy Explosion) and no longer 0x09b: the nine banked abilities left
+    // `ffex` with the decoded banks (campaign/COMBAT_FX.md). What this holds is
+    // the CATALOG bit, which is about having an index entry at all.
+    st.ai=0;st.banner=0;st.tick=0;st.mode=M_ACT;st.atk=8;st.tgt=10;st.abil=0x09f;
     st.effect_kind=AB_DAMAGE;st.hit=1;st.act_t=ACT_WIND;fx_wash_t=0;
     st.scenery&=(u8)~SCENERY_NO_FX;
     fxb_for=0xFFFF;                      /* forget whatever is open */
-    check("avec CATALOG: la banque est la", fx_baked_has(st.abil) && (fx_baked_for(st.abil),fxb_entry));
-    check("...et le lavage dure ce que dit la banque", fx_wash_len()!=0);
+    check("avec CATALOG: l entree est la", fx_baked_has(st.abil) && (fx_baked_for(st.abil),fxb_entry));
+    check("...et le lavage dure ce que dit l entree", fx_wash_len()!=0);
     st.scenery|=SCENERY_NO_FX; fxb_for=0xFFFF;
     fx_baked_for(st.abil);
     check("CATALOG off: aucune entree", !fxb_entry && !fxb_prim && !fxb_bank);
-    check("...et l'action ordinaire reprend", fx_wash_len()==33);  /* la table de maintien */
+    check("...et l'action ordinaire reprend", fx_wash_len()==41);  /* la table de maintien, 0x09f */
     for(i=ACT_WIND;i<ACT_HIT+8;i++){st.act_t=i;fx_wash_hold();}
     check("...rien ne reste a rendre", !fxb_borrowed);
     st.scenery&=(u8)~SCENERY_NO_FX;

@@ -61,6 +61,37 @@ film of THAT, on the same board. Both of those already have one in the
 session's scratchpad and they read perfectly well. **Do not ask a person to
 judge a picture of a method you have already ruled out.**
 
+### BOTH PANELS ARE ON THE MAP. There is no decision tile without `--set`.
+
+A tile whose left panel is `effect_anim.py`'s quads on black is **not a
+comparison and must never be pinned**. It puts a shape next to a scene and asks
+a person to judge a transcription from it, which cannot be done: it carries no
+scale, no background, no framing and no contrast -- and those four are the
+whole of what goes wrong between the disc and the calculator.
+
+    # LA tuile de decision, les deux panneaux sur le terrain
+    effect_review.py 47 --abil 0x02c --prim 3 --ticks 64 --head 66 --global \
+                        --set 0x0c --index 12      # <- Meteor
+    effect_review.py 15 --abil 0x00f --prim 2 --ticks 77 --head 66 \
+                        --set 0x0a --index 15      # <- Holy
+
+`--set SET --index N` is what switches the left panel to `battle_frames()`: the
+original playing the ability in a real Gariland battle, whole screen, cached
+under `x/fx-review/ps1-eNNN/`. `effect_film_ps1.py --help` carries the pairs
+(`0x0c 12` Meteor, `0x0a 15` Holy, `0x0b 1` Fire 2, `0x0b 15` Flare,
+`0x0c 0` Haste, `0x1d 0` Stasis Sword). The emulator run takes minutes and is
+cached, so there is no excuse for skipping it after the first time.
+
+**The quads-on-black view is a DEBUG view and it is yours alone.** Use it to
+check a decode, to find an emitter, to see a shape without a background. Never
+put it in front of a person as the thing to compare against.
+
+And the omissions it hides are not small: pinned without the map, Meteor's
+sheet showed a left panel that ends in darkness and a right panel in which
+nothing happens at all. With the map, the same two panels say in one look that
+the original's climax is a mass of fire over three quarters of the screen and
+that ours was a five-pixel pebble.
+
 **AND WHEN THE VERDICT IS IN, WRITE IT DOWN.** The chosen variant's
 `effect_export.py` line goes into `campaign/Makefile`, and its row into
 `campaign/EFFECT_CHOICES.md` with what the other two cost and what was being
@@ -72,6 +103,16 @@ the `ti-view` marker once the row is written.
 ---
 
 ## 0. The budget you are spending
+
+**LE PLAFOND N'EST PLUS 360,000 MAIS ENVIRON 310,000** (2026-12-01). Les formes
+tournent depuis une image de module, MOD_FX, que `module.py` construit
+`-mpcrel`: mesuré, +16,3 % sur les frames qui dessinent (Meteor 418,810 contre
+356,520 en resident). C'est une propriete de l'image, pas d'un effet, et elle
+s'applique a tout ce qui sera ajoute. Le depassement actuel est accepte
+(`campaign/COMBAT_FX.md`), mais un effet neuf se dessine contre 310,000.
+
+La grille qui le voit est `check_capacity_render.py --fx-image`; sans le
+drapeau le porteur garde les deux moities et mesure l'ancien chiffre.
 
                               13 acteurs      11 acteurs (le vrai Gariland)
     la frame                     360,000           360,000
@@ -94,6 +135,260 @@ transitions (measured: `act_t` 16 and 46, four frames each) and every effect's
 own peak sits 39 to 68 % through its window -- so the one at ACT_HIT collides.
 Four of the seven have a narrow hot zone and can be scheduled around it; Flare
 and Meteor cannot. Nothing in this recipe fixes that; it is the open problem.
+
+## 0a-bis. PRE-VERIFICATION: look at both, yourself, before showing anything
+
+**Switch: `PRE_CHECK` — on by default. The user turns it off by saying so, and
+it is then skipped entirely. Say which it was in the report.**
+
+§0a says no effect ships without a human verdict. This is what happens BEFORE
+that verdict is asked for, and it exists because asking for it too early cost
+ten round trips on Meteor alone: each one was me guessing a number, showing a
+sheet, and being told it was wrong. The human is the judge of the LOOK. They
+are not the debugger of the transcription, and must not be used as one.
+
+So, up to **three** passes, and you do all three yourself:
+
+**THIS IS DONE BY LOOKING AT IMAGES. Not by reading numbers, not by writing
+a summary and comparing summaries.** A sentence hides everything that matters:
+"a cloud rises" is true of a bell, of a band and of a blob twice the width of
+the screen. Build the contact sheets, OPEN them, and look.
+
+1. **Build a contact sheet of the original and look at it.** Not the decoder's
+   quad dump -- the effect playing in a real battle (`effect_film_ps1.py`).
+   Twelve frames spread across the window, laid out six by two, and then a
+   SECOND sheet densely sampled wherever the first one jumps. Open both.
+2. **Build the same sheet of yours and look at it.** Same frame count, same
+   layout, from the TI panel of the review sheet -- which is the real engine
+   (`build_carrier` compiles `check_capacity_render.c`, which includes
+   `gariland.c`), not a preview of a bank.
+3. **Put the two sheets one above the other and look at THAT.** One image,
+   the original's row on top and yours underneath, frame for frame. The
+   question is never "is it pretty", it is **"is it the same thing"** -- and
+   the answer is visible in a second when the rows are stacked and invisible
+   when they are described.
+4. **Fix and repeat, at most three times.** If the third pass still disagrees,
+   STOP and say what disagrees and why you could not close it. Three rounds of
+   your own are cheap; ten of the user's are not.
+
+What stacking the rows caught that nothing else did: Holy's whole closing
+phase was missing (**a column of white balls rising out of the ground**, a
+third of its running time); Meteor's camera chase was invisible; Holy's bell
+was a band glued to the bottom edge. None of those is findable in a number.
+
+**AND WHEN IT DOES NOT FIT, §2 DECIDES WHAT GOES -- keep the object, drop
+the light.** That rule is not only about which emitters to bake: it is the
+budget rule too. Meteor's chosen trim is `0,2`, *le rocher*; Holy's is
+`mesh,0,1,2`, *le pilier et le faisceau*. So when a primitive is over the
+frame budget, what gives is the BLOOM -- the enormous white sheet is the
+light -- and never the rock, the pillar or the camera move that carries the
+idea. Spending four hundred thousand cycles on a 160x94 blob while the thing
+the effect is named after is four pixels wide is the rule applied backwards.
+
+**A STRAY FRAME IS A BUG IN THE SHEET UNTIL YOU HAVE FILMED THE ENGINE.** Two
+images at the head of every TI panel showed the effect before the effect
+started, and the guesses were all about the engine: a leftover clock, a static
+that survived, the GIF's loop. Filming the carrier directly and looking at its
+first eight frames took one minute and they were clean. The fault was in the
+sheet: the carrier ends with `sw_write_png(argv[4])`, which with a `%d` in the
+path writes a file literally called `f%03d.png` holding the LAST screen of the
+run -- and `%` sorts before `0`, so `sorted(glob('f*.png'))` handed that ending
+back as the panel's first frame. Every panel ever filmed opened on its own end.
+
+**And verify on the ARTEFACT YOU ARE ABOUT TO SEND, not on the engine.** The
+single most expensive mistake in this whole file: Meteor's camera pan was
+traced in the engine at 46 rows and reported as working, ten times, while the
+review sheet showed zero -- the sheet's window started at the blast and cut the
+climb off. The user judges the sheet. Measure the sheet.
+
+    # ce que ca donne, mesure et pas devine
+    decalage de la carte, image par image, sur la PLANCHE -- pas sur le film
+
+## 0a-ter. THE PIVOT DESCRIPTION: write the effect down before you draw it
+
+**Nothing is coded until this exists.** It is half a page, it lives in
+`campaign/EFFECT_CHOICES.md` beside the effect's row, and every line of it is
+either a measurement or a quotation -- never a recollection.
+
+It exists because the two effects that cost the most round trips failed the
+same way, and it was never a coding mistake: **the thing the effect is named
+after was drawn at a tenth of its real size, and the loudest second of it was
+drawn as a blank screen.** Both were a failure to understand the effect, and
+you cannot debug an understanding that was never written down.
+
+### The form
+
+    EFFET    <nom>   E<NNN> / 0x<abil>
+    SOURCES  film   effect_film_ps1.py <set> <index>   -> x/fx-review/ps1-eNNN
+             phases effect_phases.py x/fx-review/ps1-eNNN --rows <N>
+             table  effect_shape.py <id> --name <nom>   -> fx_shape_<nom>.h
+             code   sources/fft_decomp/<fichier>:<fonction>
+             texte  <une description exterieure, si tu en trouves une>
+
+    SUJET    <l'objet que l'effet EST>          <- §2 : ce qu'on garde
+    LUMIERE  <ce qui l'entoure>                 <- §2 : ce qui saute en premier
+
+    PHASES   une ligne par phase, sortie d'effect_phases.py, avec
+             les images, la duree, la luminosite et le % d'ecran couvert
+
+    FOND     l'original : <noir / clair>        la TI : <blanc (§11e)>
+             -> <ce que l'inversion impose aux niveaux>
+
+    CAMERA   <ce que la camera fait, en lignes d'ecran>
+
+    TABLE    ligne a..b   -> <phase>
+             lignes VIDES -> <ce qu'elles sont vraiment>
+
+### The four questions it forces, and why each one has already been got wrong
+
+1. **WHAT IS THE SUBJECT, AND HOW BIG IS IT?** `effect_phases.py` prints the
+   share of the screen the effect covers, frame by frame. Meteor's mass reaches
+   **82 % of the screen**; it was drawn five pixels across. That single number
+   is the difference between a fireball and a pebble, and it is free to read.
+
+2. **WHAT DO THE EMPTY ROWS OF THE TABLE MEAN?** `effect_shape.py` writes the
+   largest blob per frame, and **a frame with no largest blob is almost always
+   the frame the effect is BIGGEST on** -- when every pixel is lit there is no
+   blob to find. Meteor's rows 16 to 27 are empty, and rows 16 to 27 are its
+   climax. Reading them as "nothing happens here" drew a blank screen over a
+   fifth of the effect. Line the phases up against the table *once*, in the
+   pivot description, and the empty rows get a name.
+
+3. **WHICH WAY ROUND IS THE BACKGROUND?** The original casts a bright effect on
+   a sky it DARKENS to a mean of 7. The TI's sky is white and `fx_dark()`
+   cannot darken white -- the dim is defined to preserve it. So a bright mass
+   transposed faithfully becomes **invisible**, and the honest transposition is
+   the photographic negative: a dark body with a bright heart. Write down which
+   way round the original is; it decides every level you pick afterwards.
+
+4. **IS IT ANCHORED TO A VICTIM OR TO THE SCREEN?** An effect whose index entry
+   carries `*` is global, and the decoder's frame is already a screen with the
+   effect file's own camera applied. Converting it to feet-relative through
+   `FX_KEY_FEET_X/Y` counts the pan twice: Meteor's camera climbs ninety-five
+   rows, so the victim's feet sit a hundred and fifty rows down and the mass
+   lands off the bottom of the screen. And `fx_play` returned early whenever
+   the victim was off screen at all, which during that climb is **the whole of
+   the effect's loudest phase**.
+
+### The outside sources, and what they are good for
+
+**`finalfantasy.fandom.com` is the one to try first** and it answers without a
+captcha. On Meteor it corrected a premise in one line -- it is TIME magick and
+not black, cast over twenty-five tiles, "warping space-time to bring an
+enormous meteor down on the battlefield". *Enormous* and *twenty-five tiles*
+are the vocabulary that made the impact wide and flat instead of a disc, and
+the shape table's own row 28 (57 wide, 18 tall) says the same thing in numbers.
+
+Look the ability up -- a FAQ, a mechanics list, a wiki, the decompilation's own
+function name. What it buys you is **the vocabulary**, not the numbers: that
+Meteor is "a meteor called down on the area", that Holy is "a pillar of light".
+That is what names the phases and tells you which one is the SUBJECT when §2
+asks. **Never take a size, a duration or a colour from a description.** Those
+come from the film, and only from the film; a page that says "a huge explosion"
+and a measurement that says 82 % of the screen are not the same fact, and only
+one of them can be drawn.
+
+`sources/fft_decomp` is the third source and the most precise one: it names the
+generator and carries its geometry in a comment. Use it to settle what the
+effect IS made of when the film and the table disagree.
+
+### WHAT A PRIMITIVE WEIGHS, AND IT IS NOT "0 BYTES OF ARCHIVE"
+
+A drawn effect costs no archive, and saying only that hides the space it does
+take, which is the most expensive space in the project: the PROGRAM. Measured
+by building the 68000 binary with and without each one:
+
+    programme complet                    63 385 o
+    sans fx_meteor                       61 790 o   ->  Meteor  1 595 o
+    sans fx_holy                         61 137 o   ->  Holy    2 248 o
+    sans les deux                        58 803 o   ->  ensemble 4 582 o
+      dont tables   fx_shape_holy.h  77 x 5 = 385 o
+                    fx_shape_meteor.h 64 x 5 = 320 o
+
+The 739 bytes between `1,595 + 2,248` and `4,582` are the drawing primitives
+the two share, which the linker only drops when both go.
+
+Against a bank: Meteor's measured 11.5 KB of archive for 64 images at 11 fps --
+and §0b refuses it anyway. **Both primitives together are 4.6 KB of program,
+less than half of one bank, for two effects that fit in none.** Quote that
+line, and `prim_bytes()` puts it on the sheet.
+
+### THE WASH'S LENGTH IS A MEASUREMENT, NOT THE TABLE'S ROW COUNT
+
+The two bytes after the head in an `ffex` row are how many engine TICKS the
+wash lasts, and for both primitives they were set to the number of rows in the
+shape table -- 64 for Meteor -- because one tick a row is the obvious reading.
+It is the wrong one, and it makes the whole effect play **three and a half
+times too fast**:
+
+    l'original, mesure sur le film   effect_phases.py   8.64 s
+    la TI, 64 ticks a 30 fps                            2.13 s
+
+Nobody sees that as "the effect is fast". They see it as whatever part of it
+they were watching being too short -- *"le scroll qui va vers le bas doit durer
+beaucoup plus longtemps"* -- and every attempt to fix that one part by moving
+its own numbers is chasing a symptom. **Take the duration from
+`effect_phases.py` and set the ticks to it: `ticks = duree x 30`.**
+
+The table does not have to grow with it. Sixty-four rows over a hundred and
+fifty ticks is a shape that steps at 12.8 fps, which is about what the
+original's own art runs at. **But the CAMERA must be interpolated** between the
+rows: a framing that jumps three rows and then waits reads as a stutter where
+the whole point is a long, even fall. The shape may step; the framing may not.
+
+And watch the budget when you do it: a longer wash does not change the cost of
+a frame, but an interpolated camera moves on EVERY frame instead of every
+third, so every frame of the pan now pays the slide (`fx_keep.inc`) instead of
+one in three.
+
+### What a level ladder costs, which decides how many levels you get
+
+Four greys read better than two -- a dark body against a white sky and a white
+heart against the body are both a full step of contrast, where a black rim
+round a white centre is a RING. But the levels are not free and the price is
+not where it looks:
+
+    4 ellipses imbriquees, taille de l'impact       fx_play  281,386
+    les memes 4 niveaux en BANDES concentriques     fx_play  404,690   <- pire
+    2 niveaux : corps gris fonce + coeur blanc      fx_play  153,680
+
+**The cost is the CALL to `fx_wide_row`, not the bytes it writes.** Bands write
+every pixel once instead of four times and are still worse, because four long
+spans a row beat seven short ones. So the lever is the NUMBER OF LEVELS, never
+the overdraw -- and two of them, chosen for contrast, is what fits.
+
+And past about seven tenths of the screen a shape stops being a shape:
+
+    une ellipse quasi plein ecran                            127,000
+    deux memsets couvrant les memes pixels                     5,000
+
+A frame has roughly **148,000 cycles** for `fx_play` once the board, the kept
+picture and the dimming are paid for. Price the primitive against that number
+and not against the budget, which is already spent.
+
+**And when you have to trim, trim the HEIGHT.** A filled shape costs its ROWS,
+not its area: every row is a loop turn and a `fx_wide_row` call, and the span
+inside that call is nearly free by comparison. Measured on Meteor's impact:
+
+    45 large x 28 haut     366,672        48 x 24     ~356,000
+    42 large x 28 haut     365,892   <- 3 px de moins en largeur : -800
+    52 large x 24 haut     355,384   <- 10 px de PLUS en largeur, 4 de moins
+                                        en hauteur : -11,000
+
+Which is luck as well as arithmetic here: the original's impact IS wide and
+flat, so the cheap direction and the faithful one are the same one. Check that
+before taking it -- an effect whose subject is a column pays its height, and
+then the height is not what gives.
+
+### Then, and only then, §0a-bis -- and it is not optional
+
+The pivot description says what to draw. **It does not say whether you drew
+it**, and the gap between those two has been the whole cost of this file. So
+the image check of §0a-bis runs on every iteration, against the same artefact
+the person will be shown: the original on the map above, yours on the map
+below, stacked, looked at. Three passes of your own; never ten of theirs.
+
+---
 
 ## 0b. BAKE OR DRAW? Decide this BEFORE you trim anything.
 
@@ -130,10 +425,14 @@ budget the rock is an eighth of its size and invisible, and at its real size
 the pool holds **one frame of seventy**. There is no setting between those two
 that works, and hunting for one is the day this section exists to save.
 
-Both of those are **already known to work procedurally** -- Meteor as a falling
-rock plus an expanding blast dome drawn as circles, Holy as the MIPS overlay of
-three native renderers that `effect_rip.py` says it is. The original draws them
-with code; so should we.
+Both of those **now ship drawn**, which is how this section's advice was paid
+for: Holy is `fx_holy` (`@2`), a wide white column with dark seams coming down
+out of the sky and a dome that opens over the map, and Meteor is `fx_meteor`
+(`@3`), a lit rock crossing the picture and the same dome with its edge dented.
+Zero bytes of archive between them, 348,780 and 342,652 cycles on the 13-actor
+gate. **What they cost is cycles, not disc**, and §11k is the whole of what
+that costs, how to not spend it, and -- first -- where to find the look that
+was already accepted instead of inventing one.
 
 **The tell before you even export:** `--ti-plan` prints `played` and the cost,
 and `effect_rip.py`'s header says which files are MIPS overlays. An effect that
@@ -524,7 +823,8 @@ the other end: above 15 % of the screen a shape wants a primitive. The exporter
 now refuses with that number rather than overflowing its u16 offset.
 
 **An effect goes in a bank when its picture stays small** -- a pillar, a blade.
-An effect whose shape covers the screen gets the disc, which is not built yet.
+An effect whose shape covers the screen gets drawn instead, and since
+2026-11-30 Holy is: `fx_holy`, `@2`, zero bytes (§11k).
 
 ### Fixed: the PC's invariant check against a half-baked copy
 
@@ -671,7 +971,133 @@ composed, and `make_panel` is 49,508 cycles**. A portrait built behind an effect
 nobody is reading was the single frame that put Night Sword over the budget.
 Hide them for the wash.
 
-### Known, and not fixed: FFT_FX_KEEP against a cut-away
+### FIXED: FFT_FX_KEEP against a cut-away  (2026-12-01)
+
+The hole was in WHEN the ban was decided. `fx_keep_serve` asked `fx_tall()`,
+which is a per-FRAME question -- false while the wash winds up, true once the
+effect is tall, false again past the ice pillar's 46-tick gate. An action whose
+cut-away starts late therefore composed the kept picture first and threw it
+away afterwards, and the two machines did not agree on what `W->bg` held across
+that churn (reproduced twice on a Meteor cut-away, FBF8 against EEF0).
+
+`fx_cutaway_action()` asks the same question of the ABILITY, so the answer is
+the same on every frame of it: the keep is never taken over at all and there is
+nothing left to disagree about. Three things it has to get right, each of which
+cost a measurement:
+
+* **ask `fx_washes()` first.** It is what resolves the index; without it
+  `fxb_entry` is still clear on the action's first frames and the test falls
+  through to the procedural rule;
+* **`fx_baked_has`, not `fxb_entry`.** The entry flag is only set once the BANK
+  has been resolved, and the pool is not borrowed yet on those first frames.
+  Night Sword went from 62 frames served to 0, and from 358,150 cycles to
+  425,142;
+* **never read the archived index per frame.** `fx_index_find` on every frame
+  of every ability cost about 40,000 cycles a frame to the whole catalogue;
+  `fx_baked_for` is a no-op once the ability is resolved and is what to call.
+
+**And the tick gate below `fx_washing()` is the ICE PILLAR's, not everyone's.**
+It ends the cut-away at 46 ticks, which is right for a spike that is over by
+then and wrong for a 64-tick wash.
+
+### ...AND THEN THE CUT-AWAY WAS REMOVED ALTOGETHER  (2026-11-30)
+
+The fix above made Meteor's cut-away cheap and sound. **Looking at the result
+frame by frame said it should not exist.** Twelve images pulled out of the TI
+panel of the review sheet: four the board, two the blast, and the rest an empty
+grey rectangle with one silhouette standing in it. The map is what an effect
+plays OVER, and the accepted four-grey mock-up keeps it.
+
+So `fx_tall()` and `fx_cutaway_action()` return 0 for every baked effect. The
+cost is the travelling, and it is `bg_usable()` that charges it: the kept
+picture is a copy ALIGNED ON THE SCREEN, so `W->bg_y != st.camy` makes it
+worthless and the frame repays the view copy (105k against 25k), the unit pass
+(~200k) and the dimming (42k).
+
+    cut-away + pan (the version above)    300,034   0 frames served
+    the map + the pan                     384,348   25 served
+    + poses held through the wash         371,772   25 served
+
+The last line extends the concession the kept picture already makes -- during a
+wash the units that are NOT in the action hold their pose -- to the frames where
+the camera moves and the copy therefore cannot serve. It pays everywhere:
+**Night Sword 344,074 -> 342,920**.
+
+Meteor is then **3.3 % over the 360,000 budget**, on the peak frame only: 29
+frames a second instead of 30 while the camera pans. PC and 68000 agree
+(checksum 0051 both sides, asserted before the cycle gate) -- which was the real
+risk, because the camera's HOLD was called safe precisely *because* Meteor took
+the cut-away and had no kept picture to serve mid-wash. It has one now, and they
+still agree.
+
+### STOP FITTING CURVES BY EYE: the shape is in the decoder  (2026-11-30)
+
+Holy's bell and Meteor's cloud were curves I fitted to a GIF -- `rx` 14 -> 154,
+`ry` 6 -> 40, a camera rising 46 rows. Every number a guess, every guess a
+round trip, and the loop could not converge because there was no source of
+truth in it, only my eye on a picture someone else had to judge.
+
+**The accepted four-grey mock-up was already using one.** `ship.py` does not
+draw anything: it DECODES the original (`EFFECT/E015.BIN`), thresholds it into
+four greys, and replaces only the largest blob with the ellipse the port would
+draw; its camera comes from the effect file's own track. The mock-up IS the
+original, quantised. So the primitive's job is to replay it, not to re-invent
+it, and `tools/effect_shape.py` writes that out:
+
+    typedef struct { u8 dy; u8 cx; s8 cy; u8 rx; u8 ry; } FxKey;
+
+Five bytes a TI frame -- the camera offset, and the largest blob's centre and
+radii in the decoder's frame (feet at 80,56 on 160x100). **77 rows for Holy,
+64 for Meteor: 705 bytes for both**, against the 6 KB of a real bank. The
+texture stays procedural (the sheaf of bars in Holy's column, Meteor's embers,
+the outline): it costs nothing and it was never what was wrong.
+
+What the table killed outright, because the decoder answers all of them:
+
+* `MT_FALL`, `MT_PEAK`, `MT_GONE`, `HY_BLAST`, `HY_GONE` -- the phase marks.
+  The rock and the cloud are the same table row told apart by its size (5x7
+  while falling, forty to sixty across once it lands);
+* `MT_RISE 46`, `MT_CLIMB`, `MT_HOLD` -- the pan. **The original climbs 551
+  rows at its peak**: the screen is pure sky and stays pure sky while the rock
+  falls through nothing. Forty-six was a tenth of it;
+* the growth curves. Holy's bell is rx 29 -> 80 with ry pinned at 40 to 47,
+  arriving at frame 34 of 77.
+
+Three things that are NOT in the decoder and have to be decided:
+
+* **a flat track is a flat track.** Holy's reads 24 throughout with a few
+  20/21/22/23 in it -- decoder noise, four rows -- and feeding that to the
+  camera cost **90,000 cycles a frame**, because every wobble invalidates the
+  kept picture. Range under a tenth of the screen means return 0;
+* **the saturation.** The pan is clamped to 110 in the table: past the screen
+  height it says the same thing for a tenth of the room;
+* **the climb only** (`max(0, dy)`), as the mock-up clamps it. Above a map
+  there is sky to slide into; below it there is ground, and sliding up leaves
+  a white band where the street should be.
+
+**The honest cost: Holy 380,286 and Meteor 429,630 against 360,000.** The
+real shape is bigger than the one I had fitted -- Holy's bell is 160x94 where
+my guess was 160x80 -- and the real camera moves on far more frames. Flipping
+`fx_tall()` on for the sky frames was tried and measured WORSE (48 frames
+served fell to 33, peak 429,630 -> 440,774): it is the same churn the cut-away
+was removed for.
+
+### THE CAMERA HEAD IS PART OF THE PICTURE, not just of the framing
+
+Holy's bell looked like a white band creeping up from the bottom edge. Half of
+that was four numbers (below) and **half was `head 82`**, which puts the victim
+at the very bottom of a hundred-row screen: the bell, centred ten rows above her
+feet with a radius of forty, was then half off-screen and only its top arc
+showed. At `head 66` the map fills the frame and the bell is a bell.
+
+Measure the shape on the accepted mock-up before blaming the drawing: largest
+white connected component, frame by frame, the sheet being the 160x100 screen at
+x2. Holy's bell **opens at rx 24 / ry 35 -- TALLER than wide -- and grows to
+rx 79 / ry 40**, ten rows above the feet throughout. What was shipped grew
+`14 -> 154` wide by `6 -> 40` tall: a flat sliver on the ground that ended twice
+as wide as the screen, and never read as a bell at all.
+
+### Superseded: the note that said this was known and not fixed
 
 
 ## 10. Fifty effects: what has to be the same for all of them
@@ -1389,6 +1815,183 @@ by `numbers.inc`, which is also compiled into **MOD_AREA_UI**, a module built
 without the effect flags -- and `sizeof(State)` and `sizeof(Work)` both feed
 `MOD_SIG`. So it is neither a static nor a flag-conditional field: it is
 `AreaImpact.parade`, **unconditional**, one byte, the victim index plus one.
+
+## 11k. WRITING A PRIMITIVE: what a drawn effect costs, and in what  (2026-11-30)
+
+Holy (E015) and Meteor (E047) ship DRAWN -- `fx_holy` and `fx_meteor`, `@2` and
+`@3` in `ffex`, zero bytes of archive. §0b said they had to be; this is what it
+took. Every number was measured on the 13-actor gate
+(`check_capacity_render.py --case battle-fx --fx-abil <id>`), ceiling 360,000
+cycles a frame.
+
+### DO NOT INVENT THE LOOK. It was accepted before you started.
+
+The first version of both drew something nobody had agreed to: a dither ladder
+washing the whole screen white. The look that HAD been composed, looked at and
+accepted was sitting in `x/fx-review/holy-procedural.gif` and
+`meteor-procedural.gif` (made by `scratchpad/ship.py`): the decoded effect in
+four greys over the real board, with its one big blob replaced by a drawn
+shape -- a wide white column with dark seams, and a white dome with a grey
+shoulder and a black outline, dented for Meteor. **A flat wash has no edge and
+no centre and it reads as the screen blanking.** Before coding a primitive,
+find the decision artefact the verdict was given on (§0a says to write it down;
+`EFFECT_CHOICES.md` names the file) and draw THAT.
+
+### The cost of a drawn effect is its per-row overhead, not its pixels
+
+Writing the whole screen is 100 rows of 20 bytes on two planes -- four thousand
+bytes. A flat wash walking the plane pointers does it for **14,000 cycles**.
+The same four thousand bytes cost:
+
+    126 000   une boucle d'octets
+    100 000   un helper appele par ligne (masques refaits, 4 appels)
+    190 000   un disque plein par fx_span + fx_dot par ligne
+    123 000   une colonne de 25 px de large, fx_rs_row + bords par ligne
+     14 000   ...le plancher: le trafic memoire lui-meme
+
+So the rules, in the order they were worth:
+
+* **a shape that covers the screen gets its row loop written out INLINE.** Not
+  a helper per row: the arguments, the re-derived masks and the call are five
+  sixths of the bill. `fx_blob` does this; `fx_disc` may call `fx_wide_row` per
+  row because the rock and its embers are five rows, not a hundred;
+* **hoist what is constant.** A column's x range is the same on every row, so
+  its byte masks are computed once and the loop is four byte writes a plane;
+* **look the masks up, never shift them.** A variable shift on the 68000 is 6
+  cycles plus 2 a bit, so `0xFF >> (x & 7)` averages about 20 and two of them a
+  row is 300 cycles a row of arithmetic. `fx_lmask`, `fx_rmask`, `fx_pix`:
+  eight bytes each;
+* **write the middle of a wide row in `u32`**, aligned to an EVEN byte and no
+  further. Rows are 30 bytes apart so a long inside one is never reliably
+  long-aligned anyway, and on the 68000 only an ODD address faults; walking up
+  to a multiple of four cost three byte writes a plane for nothing;
+* **draw less when it cannot be seen.** The column goes once the dome covers
+  it; the embers only come out while the cloud thins. Both were free.
+
+* **measure the shape, do not guess it.** The accepted film's dome covers
+  about 70 % of the screen in white: a wide FLAT ellipse, not a ball, which is
+  sixty rows instead of a hundred. Guessing it round cost 35 % of the frame
+  for a picture that was also wrong;
+* **a three-pixel band is two masks a side, not three pixels.** Six bounds
+  tests and twelve byte accesses a row measured 42,000 cycles a frame.
+
+Final: **Holy 293,170** and **Meteor 339,096**, beside Lightning Stab's
+342,416 and the ring stack's 325,706.
+
+**A camera can be part of the effect.** `cam_target` frames the victim at
+`head + FXB_CAM_PAD` above her feet, so a primitive that wants a pan raises the
+head while its clock runs: `fx_cam_rise` climbs 46 rows over the first third of
+Meteor's fall and comes back down as the rock lands, which is the original's
+593 px into the sky. The camera already eases toward its target, so it is a pan
+and not a jump, and `cam_clamp` keeps it on the map. It returns 0 for every
+other ability, so nothing else moves.
+
+### Three levels, and which way round depends on the picture
+
+The sky is white (§11e), so a bright object is an outline and nothing more
+unless something else is done about it:
+
+* a shape's BODY white, its end bytes grey -- they were going to be written
+  anyway -- and one black pixel just outside. That is the accepted films' own
+  reading and it costs two writes;
+* a wide white PILLAR needs dark seams running down it to be seen at all
+  (`RS_PILLAR`), where the ring stack's narrow shaft of light wants the
+  opposite: a light-grey body with a white core (`RS_BEAM`);
+* **`RS_BEAM` was wrong for anything narrower than a byte.** `fx_rs_row` folded
+  the pattern into its end-byte masks from the start -- right for the three
+  levels that only paint where the pattern falls, wrong for the one whose body
+  is the whole span: `w0 = m0 & pat` then equalled the body, so the end bytes
+  came out WHITE instead of grey. Invisible on the ring stack, whose column
+  spans two bytes; fatal for a five-pixel beam that lives inside one.
+
+### Traps worth the minute they cost
+
+* **compute a row base SIGNED, and in a long.** Meteor's rock enters thirty
+  rows above the screen, so `cy` is negative and `(u16)(cy * RT_PBYTES)` wraps
+  to an enormous offset; the walk then steps down into the plane from a base
+  pointing nowhere. SIGSEGV on the PC, worse on the calculator;
+* **a dither needs an ODD rotation between rows.** Half a byte is a no-op on
+  every pattern a wash uses (0x11, 0x55, 0x77) and the picture dissolves in
+  vertical bars;
+* **rebuild `data/ffex.89y`, not just `data/ffex.bin`.** The gate runs the PC
+  build against the TI build and the TI build reads the `.89y`. A `.bin`
+  written by hand leaves the two machines looking at different indexes, the
+  actions then have different lengths, and the final frames disagree -- which
+  reads exactly like a PC/TI divergence in the engine and cost an afternoon;
+* **the hold of a drawn effect is chosen, not measured.** A bank gives its own
+  length; a routine has none. The original runs both of these 229 frames --
+  7.6 s, most of it camera -- against the sword arts' 26 to 44 ticks, so Holy
+  takes 56 and Meteor 64.
+
+### The sheet itself: a primitive's, and at a watchable rate
+
+`effect_review.py <id> --abil <ab> --prim <N> --ticks <T> [--global]` films the
+`@N` index entry instead of exporting a bank: one TI panel, no three variants,
+and a title that says PRIMITIVE and 0 octet d'archive. There is nothing to
+weigh; what is worth a person's eyes is whether the drawn version reads as the
+original beside it.
+
+**A sheet that plays at three frames a second is not a sheet.** The cap was 35
+frames with `duration = 66 * step`, which kept the total length honest by
+throwing four frames in five away and holding each survivor 330 ms. None of
+that was the browser or the number of tiles on the page -- the GIF said 330 ms.
+And 66 was wrong anyway: **the two machines do not run at the same rate.** The
+PlayStation film is one libretro frame a picture at **59.5 fps** (measured:
+22 frames in 0.37 s) and the carrier films one picture an engine frame at 30,
+so the sheet is timed from the longer of the two windows in its own units.
+
+**The window is "far from the resting brightness", in either direction**, and
+`compose` needs it as much as `battle_frames` does. The dim rule alone -- under
+60 % of the opening -- kept frames 44 to 51 of a 300-frame film: EIGHT images
+of a 256-image effect. That, and nothing else, was "the animation never reaches
+its end".
+
+**FILM IT LONG ENOUGH, AND TAKE THE LENGTH FROM THE DECODER.** This one was
+got wrong four times in a row, each time by reaching for a better heuristic on
+the picture instead of for the number that was already known:
+
+    la regle          ce qu'elle gardait de Meteor (film de 460)
+    le noir seul      8 images sur 256     -- l'effet finit CLAIR
+    noir ou flash     230 sur 256          -- la queue brule encore apres
+    + le mouvement    jusqu'a la 679e      -- c'est la camera qui revient
+    le decodeur       454 images, exactement
+
+`--ti-plan` prints the effect's own length -- Holy and Meteor are 229 frames
+-- the engine runs effects at 30 fps and the film is one libretro frame at
+59.5, so the effect spans `229 / 30 * 59.5 = 454` film frames from wherever it
+starts. The PICTURE says where it starts (the first frame far from the resting
+brightness, which is the dim); the DECODER says how long it lasts. And it does
+not start until about frame 140, after the walk and the camera, so a 460-frame
+film stopped a hundred and forty frames short of the end -- every time, which
+is what "il manque la fin" was through four rounds of fixing the window.
+
+**CHOOSING THE IMAGES AND TIMING THEM ARE TWO DECISIONS, not one.** Once the
+film was long enough the sheet still stuttered, and only on the fast parts. Two
+faults, both measured on the cached film rather than argued about:
+
+* `pick()` spaces its samples along the CUMULATIVE CHANGE, which is right -- it
+  is what stops the blast getting two images while a slow pan gets fifty-six.
+  But it cannot go below one source frame: when a single frame changes more
+  than the per-image budget `total / (n - 1)`, the walk stands still and the
+  next image jumps two. On Meteor's film that happened **nine times out of
+  seventy, all during the fall**: the sheet showed 15, 27, 30, *0*, 26, *0*, 21
+  of change where the median was 9. Make the walk strictly increasing;
+* **one duration for every image is a lie about the pace.** The step between
+  two chosen images ran from one source frame to **eighty-six** -- a second and
+  a half of battle -- and both were held 110 ms. Hold each image for the time
+  it really stands for, taken from the reference panel's clock, floored at
+  60 ms (a GIF counts in hundredths and browsers turn anything under 20 ms into
+  100) and capped at 400 so a still stretch cannot stall the sheet. Meteor then
+  plays 70 images in 7.70 s against a real window of 7.85 s.
+
+**And the target has to be somewhere the effect can be SEEN.** A tall effect
+needs a unit standing high with open sky above it, not merely an unobstructed
+tile: from down in Gariland's street a roof cuts Holy's column in half. Of five
+aims tried, only `LEFT:40 UP:40` -- a unit up on the roofs -- both casts and
+shows the whole of it; it is now `effect_film_ps1.py`'s default. **The tell
+that an aim did not even cast is that the screen never DIMS**: a staged ability
+darkens the picture, so a film whose minimum brightness never drops is a film
+of a menu.
 
 ## 12. How to not waste a day
 

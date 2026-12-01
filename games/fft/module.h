@@ -6,6 +6,8 @@
 // Included by fft.c after the Work type, with FFT_MODULES (core: the loader) or FFT_MODULE
 // (a module's own build: the core's names become the context's).
 // Include shared rule/data expectations, so an older AI cannot bypass new rules.
+#include "fx_args.h"                  // what the effect image is handed (FX250)
+#include "fx_keep.h"                  // ...and the kept picture's shared state (FX248/249)
 #define MOD_ABI 99U   // PARTY16 owns cold body validation; context/save sizes unchanged
 #define MOD_SIG ((u16)(sizeof(State) * 3 + sizeof(Work) + sizeof(ModCtx) + sizeof(Save) + 257U*MOD_ABI))
 // Cold bootstrap allocates existing blocks and binds resident archive/cache pointers.
@@ -35,6 +37,7 @@ typedef struct {
                                         // RESOURCES12: AMS's free RAM / 16 in desc_size
         const u8 *chapter_ugfx;          // SAVE6 -> resident: the chapter's unit frames
         struct {s16 body_x,body_y;const Cover *body_cover;u8 body_rot;}; // COMPANION253
+        const FxArgs *fx_args;           // FX250: the shapes and the program player
     };
     u16 math_r;                        // second halfword for the companion's maths ops
     u8 map_w, map_h;
@@ -124,6 +127,14 @@ typedef struct {
     u8 (*ctx_unit_in_water)(u8 i);
     u8 (*ctx_unit_pose)(u8 i);
     const u8 *cgfx;
+    // THE EFFECT IMAGE'S THREE (campaign/COMBAT_FX.md). The keep's state, which
+    // it writes; the dimming, which is asm the resident links; and the weapon,
+    // which the focused unit swings. Unconditional fields: `MOD_SIG` must not
+    // depend on whether a build carries the layer, or the core would refuse the
+    // images that do not.
+    FxKeep *fx_keep;
+    void (*ctx_fx_dark)(void);
+    void (*ctx_draw_weapon)(s16 sx,s16 sy,u8 i,u8 depth);
 #ifdef FFT_CHAPTER
     u8 (*ranged_reach)(u8 a, u8 o, u8 c); // a255: fill manual mask for actor o/origin c
     u8 (*rt_load)(const char *name, void *data, u16 size);
@@ -206,6 +217,18 @@ ModCtx M = { MOD_SIG };                 // in the image (tools/module.py: one se
 #define scene_y M.scene_y
 #define draw_unit_covered M.draw_unit_covered
 #define scene_l (*M.scene_l)
+// The depth plane is the colour plane plus one plane's worth; the core sets the
+// two that way and nothing else may (fft.c: `scene_d = sbuf + SC_PLANE`).
+#define scene_d (scene_l + SC_PLANE)
+#define fx_keep_on    (M.fx_keep->on)
+#define fx_keep_what  (M.fx_keep->what)
+#define fx_keep_slice (M.fx_keep->slice)
+#define scene_ver     (M.fx_keep->ver)
+#define fx_slide_d    (M.fx_keep->slide_d)
+#define fx_slide_y0   (M.fx_keep->slide_y0)
+#define fx_slide_n    (M.fx_keep->slide_n)
+#define fx_dark       (*M.ctx_fx_dark)
+#define draw_weapon   M.ctx_draw_weapon
 #define items (M.items)
 #define ui_text M.ui_text
 #define ui_width M.ui_width

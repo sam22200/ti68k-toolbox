@@ -29,6 +29,8 @@ above ten is spending somebody else's budget.
 | `0x0a4` Dark Sword | E172 | `--keep 0,3,4 --fit 64` | 3 114 | 22 | le croissant seul ; ses deux gerbes sont un disque blanc qui avale la case |
 | `0x0a5` Night Sword | E173 | `--keep 0,1,2` | 6 385 | 32 | la boule, la lame, la traînée |
 | `0x011` Fire 2 | E017 | `--keep 0,1 --scale 0.55 --speed 1.8 --pool $(FX_GAIN_POOL)` | 5 629 | 29 | **verdict rendu le 2026-11-30 : la variante gain.** 29 images sur 38 à 20,7 fps, et 1,5 Ko de moins que la normale |
+| `0x00f` Holy | E015 | natif `@2`, 56 ticks | 0 | — | `fx_holy` : colonne large à coutures sombres qui descend du ciel, étincelles autour, puis un dôme blanc qui s'ouvre sur la carte. Zéro archive |
+| `0x02c` Meteor | E047 | natif `@3`, 64 ticks, `*` | 0 | — | `fx_meteor` : un rocher traverse l'image, l'impact ouvre le même dôme mais **cabossé**. Zéro archive, et `*` parce que ses émetteurs sont ancrés au centre de la carte |
 
 ## Awaiting a verdict
 
@@ -47,21 +49,69 @@ against the dimmed scenery where the normal one is a mid-grey disc, **and it is
 smaller** (6 035 against 6 345). That is a coincidence of how the fringe
 compresses, not a rule.
 
-## Refused
+## Refused as banks, and drawn instead
 
 **`0x00f` Holy (E015) cannot be a bank, and nor can `0x02c` Meteor (E047).**
-Both fail §0b's mechanical tests outright, and both are already known to work
-drawn: Meteor as a falling rock plus a blast dome of circles, Holy as the MIPS
-overlay of three native renderers it is. They want `@N` primitive entries, like
-Holy Explosion, which costs zero bytes of archive.
+Both fail §0b's mechanical tests outright:
 
     Holy    boite 125x143   128 px au-dessus des pieds   16 images sur 77
     Meteor  boite  34x115   167 px                       echelle 0.080
 
-Their decision artefacts are `x/fx-review/holy-procedural.gif` and
-`meteor-procedural.gif` -- films of the drawn version on the real board, not
-bake sheets. The four-panel sheet for either is an empty sky: it says the bake
-fails, which is true and useless once §0b has already said so.
+So both are DRAWN, and the choice to record is not a trim but a reading of the
+original. Films: `effect_film_ps1.py 0x0a 15` and `0x0c 12`, measured at
+Gariland.
+
+**La forme n'est pas une interprétation : elle a été composée, regardée et
+acceptée avant d'être codée**, et la première version codée ne lui ressemblait
+pas du tout -- c'est la régression qu'il a fallu rattraper. `x/fx-review/holy-procedural.gif` et
+`meteor-procedural.gif` (`scratchpad/ship.py`) montrent l'effet décodé en quatre
+gris sur le vrai plateau, son gros blob remplacé par une forme dessinée. Les
+deux primitives dessinent CETTE forme.
+
+**Holy.** Une colonne LARGE -- 23 px, blanche avec des coutures sombres qui la
+parcourent -- descend du ciel sur la cible, des étincelles dérivent autour, puis
+un dôme blanc net s'ouvre sur la carte, bordé de gris et cerné de noir, et des
+boules blanches montent du sol après le bloom. Pire image sur la porte
+13 acteurs : **352 790 / 360 000**.
+
+**Meteor** (réécrit le 2026-12-01 ; ce qui suit remplace la description
+précédente, qui décrivait un rocher et un dôme et ne ressemblait pas à
+l'original). Quatre phases, mesurées sur le film et non racontées :
+
+    noir      1,55 s   l'écran tombe de 54 a 7, quelques etincelles
+    le feu    1,38 s   une masse qui atteint 89,6 % de l'ecran
+    l'impact  1,60 s   elle s'ecrase, large et plate
+    le blanc  2,96 s   tout l'ecran, et ca tient
+
+La masse est un **météore** : tête ronde en feu, **queue en cône** qui remonte
+la ligne de chute, cœur blanc dans la tête. Une fois qu'elle prend l'écran, le
+champ est deux `memset` et le météore est dessiné **blanc et entier** dessus --
+ce qui garde la carte cachée jusqu'à 5,0 s au lieu de 2,17.
+
+`*` parce que l'effet est **global, ancré à l'écran** : le repère du décodeur
+est déjà un écran de 160x100 avec la caméra du fichier appliquée. **150 ticks**
+(5 s) et non 64, parce que la durée est une mesure ; et **la caméra est
+interpolée** entre les lignes de la table.
+
+Meteor ne prend **plus** le cut-away : la carte reste sous tous les effets
+cuits, et le travelling est payé par le **glissement de l'image gardée**
+(`fx_keep.inc`), pas en effaçant le plateau.
+
+**La première version ne dessinait ni l'un ni l'autre** : elle lavait tout
+l'écran en blanc par un tramage. Un lavage à plat n'a ni bord ni centre, et ça
+se lit comme un écran qui s'éteint. C'est la régression que la planche acceptée
+a rattrapée.
+
+Both sheets are two panels, `effect_review.py --prim`: there is no size to
+weigh and no three variants to choose between, only whether the drawn version
+reads as the original beside it.
+
+**What a drawn effect is paid in is CYCLES, and the first versions did not
+fit**: 451,944 for Holy, 739,536 for Meteor, and 619,440 / 562,420 once the
+shape replaced the wash. The whole of how that came down is `effect-to-ti.md`
+§11k -- longs instead of bytes, masks looked up instead of shifted, the
+column's constant masks hoisted out of its row loop, and the blast's row loop
+written out inline because four calls a row cost more than the pixels.
 
 **`0x020` Haste (E032) was refused in error, and the error is recorded because
 it is the instructive part.** The sheet showed a grey crumple and the verdict
@@ -73,6 +123,265 @@ effect, kept in the session's own scratchpad, read perfectly well.
 
 **Before calling an effect illegible, try it bigger** (§11f). An effect made of
 thin strokes needs the size that a solid shape does not.
+
+## La carte reste, et ce que le travelling de Meteor coute
+
+Meteor prenait un **cut-away** : la carte devenait un champ plat et seules les
+deux unites de l'action etaient dessinees, pour tout le lavage. Regarde image
+par image sur la planche de revue, ce n'etait pas un compromis mais un trou --
+sur douze images tirees du panneau, quatre montraient le plateau, deux
+l'explosion, et le reste un rectangle gris vide avec une silhouette debout
+dedans. Le cut-away est retire pour **tout effet baked** (`fx_play.inc`,
+`fx_tall` et `fx_cutaway_action`).
+
+Le prix est le travelling. `bg_usable()` (`fft.c`) exige
+`W->bg_y == st.camy` : l'image gardee est une copie alignee sur l'ecran, et la
+camera qui bouge d'une ligne la rend inutile. Mesure, sur le meme porteur a 13
+acteurs :
+
+    cut-away + pan (avant)            300 034   0 image servie
+    carte + pan                       384 348   25 servies
+    + les poses tenues pendant le lavage  371 772   25 servies
+
+La derniere ligne tient la concession que l'image gardee faisait deja -- pendant
+un lavage les unites qui ne sont pas dans l'action tiennent leur pose -- etendue
+aux images ou la camera bouge et ou la copie ne peut donc pas servir. Elle rend
+aussi Night Sword meilleur : 344 074 -> 342 920.
+
+**Meteor depasse donc le budget de 3,3 %**, sur l'image de pointe seulement :
+29 images/s au lieu de 30 pendant le pan. PC et 68000 sont d'accord (checksum
+0051 des deux cotes), ce qui etait le vrai risque : le palier de camera etait
+reputé sur *parce que* Meteor prenait le cut-away.
+
+**La hauteur de camera des deux primitives passe de 82 a 66.** A 82 la victime
+etait collee au bas de l'ecran et la cloche de Holy jouait a moitie hors cadre ;
+a 66 la carte remplit l'image. L'index : `0x00f:@2:66:56 0x02c:@3:66*:96`.
+
+## Known, and not fixed: Flare is over the frame budget
+
+`check_capacity_render.py --combat-fx --fx-keep --fx-baked --fx-abil 0x01f
+--case battle-fx` measures **405 114 cycles** on the 13-actor board, against a
+360 000 ceiling, on frame 53. Every other entry of the index passes:
+
+    0x011 Fire 2 297 502   0x020 Haste 297 496   0x09b Stasis Sword 332 754
+    0x09c Split Punch 333 644   0x09d Crush Punch 321 182
+    0x09e Lightning Stab 342 416   0x0a4 Dark Sword 335 126
+    0x09f Holy Explosion 334 914   0x00f Holy 354 274   0x02c Meteor 371 772*
+    0x0a5 Night Sword 342 920      0x09b Stasis Sword 343 418
+    (* Meteor : 3,3 % au-dessus, assume -- la section ci-dessus)
+
+It predates the two primitives and has nothing to do with them -- Flare is a
+bank and goes through `fx_baked_draw` -- but it is the one effect in `ffex`
+that would not hold 30 fps on a full board, and it should come down before the
+layer is switched on in the shipped chapter. The likely lever is the one §11h
+names: a fireball is a solid block of six bytes a row where a blade is one.
+
+## Ce que Holy et Meteor prennent vraiment
+
+Mesuré en construisant le binaire 68000 deux fois, avec et sans chaque
+primitive -- pas estimé :
+
+    programme complet                    63 385 o
+    sans fx_meteor                       61 790 o   ->  Meteor  1 595 o
+    sans fx_holy                         61 137 o   ->  Holy    2 248 o
+    sans les deux                        58 803 o   ->  ensemble 4 582 o
+
+    dont tables de formes  fx_shape_holy.h    77 lignes x 5 =  385 o
+                           fx_shape_meteor.h  64 lignes x 5 =  320 o
+
+    archive                                                       0 o
+
+Les 739 octets d'écart entre `1 595 + 2 248` et `4 582` sont les primitives de
+dessin que les deux partagent et que l'éditeur de liens ne jette que si les
+deux partent.
+
+**À comparer avec ce qu'un banc aurait coûté** : le banc de Meteor mesuré au
+même moment fait **11,5 Ko d'archive** pour 64 images à 11 fps -- et §0b le
+refuse de toute façon (167 px au-dessus des pieds, échelle 0,080). Les deux
+primitives ensemble tiennent dans **4,6 Ko de programme**, soit moins de la
+moitié d'un seul banc, pour deux effets qui ne rentraient dans aucun.
+
+Le programme est l'espace le plus cher du projet (AMS 2.xx refuse au-dessus de
+24 576 o, et le noyau de FFT vit déjà avec des images de module). Donc cette
+ligne est le vrai prix d'une primitive, et c'est elle qu'il faut citer, pas
+« 0 octet d'archive ».
+
+---
+
+## Ce que cette session a coûté, et ce qu'elle a appris
+
+Elle a été longue et pénible, et presque aucune des pertes n'était un bug de
+code. Toutes sauf une étaient **une mauvaise compréhension de l'effet, ou une
+vérification faite au mauvais endroit**. Elles sont listées ici parce que la
+prochaine se fera exactement de la même façon si elles ne le sont pas.
+
+### 1. Je regardais le moteur, pas l'artefact
+
+Le travelling de Meteor a été tracé dans le moteur à 46 lignes et rapporté
+comme fonctionnel **dix fois**, alors que la planche n'en montrait aucun : sa
+fenêtre commençait au blast et coupait la montée. Le juge, c'est la planche.
+
+Et la variante du même défaut, trouvée beaucoup plus tard : deux images
+parasites en tête de **toutes** les planches TI. J'ai cherché dans le moteur --
+une horloge résiduelle, un statique qui survit, la boucle du GIF. Filmer le
+porteur directement et regarder ses huit premières images a pris une minute :
+elles étaient propres. La faute était dans la planche. Le porteur finit par
+`sw_write_png(argv[4])`, ce qui avec un `%d` dans le chemin écrit un fichier
+appelé **littéralement `f%03d.png`** contenant le **dernier** écran -- et `%` se
+trie avant `0`.
+
+### 2. La tuile de décision ne comparait rien
+
+Le panneau de gauche était les quads du décodeur **sur fond noir**. Ça ne porte
+ni échelle, ni fond, ni cadrage, ni contraste -- et ces quatre-là sont tout ce
+qui se perd entre le disque et la calculatrice. Avec la carte des deux côtés,
+le défaut a sauté aux yeux en une seconde : le climax de l'original couvre 82 %
+de l'écran, le mien faisait cinq pixels.
+
+`--set SET --index N` était là depuis le début. Je ne le passais pas.
+
+### 3. Les lignes VIDES de la table sont le moment où l'effet est le plus gros
+
+`effect_shape.py` écrit le plus gros blob par image. Quand 90 % des pixels sont
+allumés, **il n'y a plus de plus gros blob à trouver**. Les lignes 16 à 27 de
+Meteor sont vides, et ce sont précisément celles de sa boule de feu. Les lire
+comme « la chute continue » a dessiné un caillou ; le code remontait, trouvait
+une ligne trop grosse pour être un rocher, et faisait `return` : **écran vide
+sur 19 % de l'effet**.
+
+### 4. Le fond est inversé, et ça change tous les niveaux
+
+L'original **noircit le ciel** (luminosité 54 -> 7) et y pose une masse claire.
+Notre ciel est blanc et `fx_dark()` ne peut pas noircir du blanc -- c'est sa
+définition même. Une masse claire transposée fidèlement est **invisible**. La
+transposition honnête est le négatif : corps sombre, cœur clair.
+
+Et deux niveaux ne suffisent pas : un bord noir autour d'un grand centre blanc
+est un **anneau**, parce que le centre est le même blanc que le ciel.
+
+### 5. L'ancrage : le repère du décodeur EST un écran
+
+Il porte déjà la caméra du fichier d'effet. Le convertir en coordonnées-pieds
+par `FX_KEY_FEET_X/Y` **compte le travelling deux fois**. La caméra monte de
+95 lignes, les pieds de la victime se retrouvent 150 lignes plus bas, et la
+boule de feu atterrit sous l'écran. Pire : `fx_play` sortait dès que la victime
+n'était plus visible, c'est-à-dire pendant toute la phase la plus bruyante.
+
+### 6. La durée du lavage est une mesure, pas le nombre de lignes de la table
+
+Les deux octets après la tête dans `ffex` valaient `64` parce que la table a
+64 lignes. Mesuré : l'original dure **8,64 s**, la TI **2,13 s**. L'effet
+entier jouait **3,5 fois trop vite**. Et personne ne lit ça comme « c'est
+rapide » : on le lit comme « la partie que je regardais est trop courte ».
+Trois demandes successives sur le scrolling étaient ce seul chiffre.
+
+La table n'a pas à grandir avec : 64 lignes sur 150 ticks, c'est une forme qui
+saute à 12,8 im/s, ce que fait aussi l'art de l'original. **Mais la caméra doit
+être interpolée** -- un cadrage qui saute trois lignes puis attend est un
+hoquet.
+
+### 7. Ce qui coûte cher n'est pas ce qu'on croit
+
+    4 ellipses imbriquees, taille de l'impact   fx_play  281 386
+    les memes 4 niveaux en BANDES concentriques fx_play  404 690   <- PIRE
+    2 niveaux, corps + coeur                    fx_play  153 680
+    une ellipse quasi plein ecran                        127 000
+    deux memsets couvrant les memes pixels                 5 000
+
+Les bandes écrivent chaque pixel une seule fois au lieu de quatre et sont
+quand même plus lentes : **c'est l'APPEL à `fx_wide_row` qui coûte, pas les
+octets**. Donc le levier est le nombre de niveaux, jamais le recouvrement.
+
+Et une forme pleine coûte ses **lignes**, pas sa surface : 10 px de plus en
+largeur contre 4 de moins en hauteur, c'est **-11 000 cycles**, là où 3 px de
+largeur seuls n'en valaient que 800.
+
+`memmove` de la bibliothèque bat une boucle de long mots écrite à la main
+(396 804 contre 401 392) -- la règle du projet sur le réemploi du mesuré.
+
+### 8. La forme : une demi-ellipse étirée n'est pas une queue
+
+Elle garde presque toute sa largeur jusqu'à la pointe et se lit comme une
+**arche**. Une queue s'effile sur toute sa longueur : c'est une droite, donc un
+**cône**. Et le cœur blanc doit être **dans la tête**, pas au centre de
+l'ensemble -- c'est ça qui fait lire la queue comme une queue.
+
+### 9. La signature de l'image gardée ne doit pas connaître la visibilité
+
+Une caméra qui grimpe sort toutes les unités de l'écran et les ramène, donc la
+signature changeait à presque chaque image de la montée : **2 glissements sur
+48**. La visibilité est un fait sur la caméra, déjà dans `bg_x`/`bg_y`.
+Retirée : 35 glissements, et Meteor passe de 438 802 à 396 804.
+
+### 10. Vérifier un transport par film, pas par checksum
+
+Le glissement a été vérifié en filmant 90 images avec et 90 sans
+(`-DFX_SLIDE_MAX=0`) et en comparant pixel à pixel. Les images 26 à 40 -- toute
+la montée, caméra dans le ciel, aucune unité à l'écran -- sont **identiques**.
+Les écarts restants sont tous dans les silhouettes : la concession déjà
+documentée du lavage. Un checksum PC/TI n'aurait rien dit : les deux machines
+peuvent avoir tort ensemble.
+
+### Le bilan chiffré
+
+    Meteor   438 802  ->  357 714      (-18,5 %)
+    Holy     388 306  ->  352 790      (-9,1 %, dessin bit-identique)
+    budget                360 000
+
+---
+
+## Description pivot -- Meteor (E047 / 0x02c)
+
+`effect-to-ti.md` §0a-ter. Ecrite APRES coup pour Meteor, et c'est exactement
+ce qui a coute cher : chacune des quatre questions qu'elle pose avait une
+mauvaise reponse dans le code, et aucune n'etait visible dans un chiffre.
+
+    EFFET    Meteor   E047 / 0x02c
+    SOURCES  film   effect_film_ps1.py 0x0c 12   -> x/fx-review/ps1-e047 (680 img)
+             phases effect_phases.py x/fx-review/ps1-e047 --rows 64
+             table  effect_shape.py 47 --name meteor --centre 42,96,0 --keep 0,2
+             code   sources/fft_decomp (generateur parametre, cf. CLAUDE.md)
+
+    SUJET    le meteore : une masse de feu qui tombe sur la zone
+    LUMIERE  les braises, la trainee, le rougeoiement de la carte
+
+    PHASES   (effect_phases.py, repos lum 54.4 / feu 35.4 %)
+             DARK   148..240   1.55 s   lum  14.4   feu  0.2 -> 33.7 %   lignes  0..11
+             FIRE   241..363   1.38 s   lum 110.8   feu 50.4 -> 89.6 %   lignes 11..26
+             impact 364..459   1.60 s   lum  69.5   feu 29.6 -> 47.8 %   lignes 26..38
+             WHITE  480..656   2.96 s   lum 244.1   feu 91.8 -> 100  %   lignes 41..63
+             pic de couverture : 100 % a l'image 493
+
+    FOND     l'original : il NOIRCIT le ciel (lum 54 -> 7) et y pose une masse
+             claire.  la TI : le ciel est blanc et `fx_dark()` ne peut pas
+             noircir du blanc, c'est sa definition meme (§11e).
+             -> inversion : corps sombre, coeur clair. Et les quatre gris, pas
+                deux : blanc / gris clair / gris fonce / bord noir, sinon la
+                masse se lit comme un ANNEAU parce que son coeur blanc est le
+                meme blanc que le ciel derriere.
+
+    CAMERA   la piste du fichier monte a 551 px ; mise a l'echelle de la portee
+             reelle de `cam_clamp` elle fait 95 lignes (fx_shape_meteor.h).
+
+    TABLE    0..11    la chute : rx 5, ry 7, cy 1 -> 60
+             12..27   VIDES -- et ce sont les images ou l'effet est le PLUS
+                      GROS : a 90 % de couverture il n'y a plus de "plus gros
+                      blob" a trouver. Les lire comme "il ne se passe rien" a
+                      dessine un ecran vide sur un cinquieme de l'effet.
+             15       46x50, le seul temoin de la masse dans le trou
+             28..46   l'impact, rx 57 -> 31, qui s'ecrase et s'etale
+             47..63   rx 29 -> 66 qui grandit : c'est le blanc total vu par un
+                      detecteur de blob, pas une boule qui regrandit
+
+**ANCRAGE.** L'entree d'index porte `*` : l'effet est global. Le repere du
+decodeur EST deja un ecran de 160x100 avec la camera du fichier appliquee, donc
+le convertir en coordonnees-pieds par `FX_KEY_FEET_X/Y` compte le travelling
+deux fois. La camera monte de 95 lignes, les pieds de la victime se retrouvent
+150 lignes plus bas, et la boule de feu atterrit sous l'ecran. Pire : `fx_play`
+sortait des que la victime n'etait plus visible -- c'est-a-dire pendant toute
+la phase la plus bruyante de l'effet.
+
+---
 
 ## What the variants cost, in general
 

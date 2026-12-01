@@ -50,9 +50,13 @@ int main(void)
     sw_init(201);
     st.ai = 0; st.banner = 0;
 
-    // Three living units on the board, and an ability that carries a bank.
+    // Three living units on the board, and an ability the index names. It is
+    // 0x09f (Holy Explosion) and no longer 0x09b: the nine banked abilities
+    // left `ffex` when the decoded banks did (campaign/COMBAT_FX.md), and what
+    // the parade turns on is an INDEX ENTRY that is not global, which a
+    // recorded program is as much as a bank ever was.
     a = 8; v0 = 10; v1 = 9; v2 = 7;
-    stage(a, v0, v1, v2, 0x09b);
+    stage(a, v0, v1, v2, 0x09f);
 
     fx_parade_arm();
     check("une zone a plusieurs victimes arme un defile", W->area_impact.parade != 0);
@@ -83,19 +87,19 @@ int main(void)
         check("aucun PV n'a bouge pendant la presentation", st.unit[i].hp == hp0[i]);
 
     // A sole victim keeps the timeline it always had.
-    stage(a, v0, v0, v0, 0x09b);
+    stage(a, v0, v0, v0, 0x09f);
     W->cast.mask = (u16)(1u << v0);
     fx_parade_arm();
     check("une victime unique ne defile pas", W->area_impact.parade == 0);
     check("...et fx_parade_next ne fait rien", !fx_parade_next());
 
     // An ability with no entry in the index keeps the old staging too.
-    stage(a, v0, v1, v2, 0x095);            // Heal: no bank
+    stage(a, v0, v1, v2, 0x095);            // Heal: no entry
     fx_parade_arm();
     check("une abilite sans effet decode ne defile pas", W->area_impact.parade == 0);
 
     // CATALOG off: the layer is gone, and so is the parade.
-    stage(a, v0, v1, v2, 0x09b);
+    stage(a, v0, v1, v2, 0x09f);
     st.scenery |= SCENERY_NO_FX; fxb_for = 0xFFFF;
     fx_parade_arm();
     check("CATALOG off: pas de defile non plus", W->area_impact.parade == 0);

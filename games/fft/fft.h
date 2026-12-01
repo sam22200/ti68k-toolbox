@@ -171,7 +171,9 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
 #define MOD_COMPANION 27                   // non-canonical jobs', monsters' and bosses' rules: its own
                                            // heap block, resident while loaded (HW3Patch), never the zone
 #define MOD_SAVE_READER 28                 // shares the companion block only during cold Save reads
-#define MOD_COUNT 29
+#define MOD_FX 29                          // the combat effects' shapes and program player: the
+                                           // mass of fx_play.inc, in the zone for a wash only
+#define MOD_COUNT 30
 #define AI_BAD (-0x7FFF)
 #ifdef FFT_MODULE
 #define MOD_CORE 0

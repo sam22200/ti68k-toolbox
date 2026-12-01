@@ -42,9 +42,12 @@ static void fx_baked_open(const char *name)
 {
     u16 n = 0;
     const u8 *p = resource_file(name, &n);
+#ifdef FFT_FX_BANKS
     fxb_bank = fxb_file = RT_NULL; fxb_frames = 0; fxb_parts = 0;
+#endif
     if (!p || n < 10) return;
     if (p[0] != 'F' || p[1] != 'F') return;
+#ifdef FFT_FX_BANKS
     if (p[2] == 'Z' && p[3] == '5') {
         // SPLIT AND PACKED. The archive holds 5 KB where the pictures are 15; the
         // pictures only exist while the effect plays, in blocks borrowed for the
@@ -66,6 +69,9 @@ static void fx_baked_open(const char *name)
     if (!fxb_frames || (u32)8 + 8UL * fxb_frames > n) { fxb_frames = 0; return; }
     fxb_parts = 1; fxb_part[0] = p; fxb_first[0] = 0;
     fxb_bank = p;                                 /* read in place, nothing to do */
+#else
+    (void)n;
+#endif
 }
 
 // THE SCRATCH POOL: the blocks that lie idle for exactly as long as a wash.
@@ -91,34 +97,59 @@ static void fx_baked_open(const char *name)
 // under the map. The PC never shows it; the 68000 film does, on the first frame.
 static void fx_pool_block(u8 i, u8 **blk, u16 *cap)
 {
+#ifndef FFT_FX_BANKS
+    (void)i; *blk = RT_NULL; *cap = 0;
+    if (i) return;
+#else
     if (i == 2) {                       /* the tail of the pose cache, always */
         *blk = acache ? (u8 *)acache[FXP_AC_KEEP] : RT_NULL;
         *cap = (u16)((AC_N - FXP_AC_KEEP) * UNIT_FB);
         return;
     }
+#endif
 #if defined(FFT_MODULES)
     switch (i) {
     case 0:  *blk = (u8 *)comp_block;   *cap = FFT_CORE_COMPANION_MAX; return;
+#ifdef FFT_FX_BANKS
     case 1:  *blk = navbuf;             *cap = nav_capacity; return;
+    // BLOCK 3 IS THE EXECUTION ZONE, and since the shapes moved into MOD_FX it
+    // is where they RUN for the whole of a wash. A bank unpacked over them is a
+    // jump into its own data on the next frame, which is why five of the nine
+    // banks -- the four-part ones -- could never have coexisted with the image.
     case 3:  *blk = (u8 *)mod_zone;     *cap = MOD_ZONE; return;
+#endif
     default: *blk = RT_NULL;            *cap = 0; return;
     }
 #else
     // The PC has neither zone nor companion. Blocks of the same sizes, so both
     // builds unpack the same parts and draw the same pixels.
+    //
+    // Block 0 is the COMPANION'S WHOLE BLOCK and not the 4,132 bytes `FX_POOL`
+    // quotes the exporter: that figure is an export budget for a bank's part,
+    // and a recorded program is not a part -- it takes the block alone and may
+    // be up to the 9,510 a program may unpack to. Sized at the export budget,
+    // Meteor's 9,510-byte program did not fit, the PC drew nothing and the two
+    // builds parted company at 77C9 against 296A.
     {
-        static u8 pc0[4132], pc1[3000], pc3[9510];
+        static u8 pc0[FFT_CORE_COMPANION_MAX];
+#ifdef FFT_FX_BANKS
+        static u8 pc1[3000], pc3[9510];
+#endif
         switch (i) {
         case 0:  *blk = pc0; *cap = (u16)sizeof pc0; return;
+#ifdef FFT_FX_BANKS
         case 1:  *blk = pc1; *cap = (u16)sizeof pc1; return;
         case 3:  *blk = pc3; *cap = (u16)sizeof pc3; return;
+#endif
         default: *blk = RT_NULL; *cap = 0; return;
         }
     }
 #endif
 }
 
+#ifdef FFT_FX_BANKS
 static void fx_pool_pack_poses(void);
+#endif
 
 // One ZX0 stream per block, at the wind-up. If any block is too small the whole
 // bank stands down -- `fxb_frames` goes to zero and the ability falls back to the
@@ -129,6 +160,30 @@ static void fx_bank_borrow(void)
     const u8 *meta, *stream;
     u8 i;
     fx_baked_for(st.abil);              /* opens the file: without it, nothing to take */
+    // A PACKED PROGRAM TAKES ONE BLOCK AND NOTHING ELSE. It is runs of op
+    // codes, so it packs to about a fifth -- Holy 9,337 -> 1,627 -- and seventy
+    // five effects is then 150 KB of archive instead of 600, which is the whole
+    // budget. Block 3 is the big one and a program has no other part to place.
+    if (fxb_packed && !fxb_prog) {
+        u8 *blk = RT_NULL;
+        u16 cap = 0, raw = (u16)((u16)fxb_packed[0] << 8 | fxb_packed[1]);
+        // BLOCK 0 AND NOT BLOCK 3. Block 3 is the execution zone, and since the
+        // shapes moved out of the resident the zone is where they RUN for the
+        // whole of a wash (fft.c: fx_zone_image). Unpacking a program over them
+        // would be jumping into its own data on the next frame. Block 0 is the
+        // companion's, 13,312 bytes against a program's 9,510 ceiling, and a
+        // program borrows nothing else.
+        fx_pool_block(0, &blk, &cap);
+        if (blk && raw && raw <= cap) {
+            zx0_unpack(fxb_packed + 2, blk);
+            fxb_prog = blk;
+            fxb_prog_size = raw;
+        }
+        return;                         /* a program has no bank to borrow for */
+    }
+#ifndef FFT_FX_BANKS
+    return;                             /* the nine decoded banks are gone: see below */
+#else
     if (fxb_bank || !fxb_file || !fxb_parts) return;
     meta = fxb_file + 10;
     stream = meta + 6 * fxb_parts;
@@ -138,6 +193,13 @@ static void fx_bank_borrow(void)
         fx_pool_block(i, &blk, &cap);
         if (!blk || raw > cap) { fxb_frames = 0; fxb_parts = 0; return; }
         if (i == 2) fx_pool_pack_poses();   /* before the cache's tail is written */
+#if defined(FFT_MODULES)
+        // Block 3 IS the execution zone. Whatever image was in it is gone the
+        // moment this writes, so the resident's record of it has to go too --
+        // otherwise the next `mod_call`, or `fx_zone_image`, calls into bank
+        // bytes. `fx_bank_return` does the same on the way out.
+        if (i == 3) mod_id = 0;
+#endif
         zx0_unpack(stream, blk);
         fxb_part[i] = blk;
         fxb_first[i] = RD16(meta, 3 * i);
@@ -149,8 +211,10 @@ static void fx_bank_borrow(void)
 #if defined(FFT_MEASURE) && defined(RT_CYCLES)
     frame_stall = 1;                    /* a known stall, like the camera rotation */
 #endif
+#endif
 }
 
+#ifdef FFT_FX_BANKS
 // MOVE THE LIVE POSES DOWN BEFORE LENDING THE TAIL.
 //
 // Thirteen actors hold one decoded pose each, scattered over the forty-two
@@ -180,23 +244,31 @@ static void fx_pool_pack_poses(void)
 // Giving the pool back costs nothing but two invalidations: the next `mod_call`
 // and the next `comp_bind` reinstall what they need, and `navbuf` is scratch the
 // pathfinder rebuilds anyway.
+#endif  /* FFT_FX_BANKS: fx_pool_pack_poses */
+
 static void fx_bank_return(void)
 {
+    if (fxb_packed) { fxb_prog = RT_NULL; fxb_prog_size = 0; }
     if (!fxb_borrowed) return;
     fxb_borrowed = 0;
+#ifdef FFT_FX_BANKS
     fxb_bank = RT_NULL;
     fxb_parts = 0;
+#endif
+#ifdef FFT_FX_BANKS
     {   // the lent entries come back FREE: they hold effect bytes, not poses
         u8 e;
         for (e = FXP_AC_KEEP; e < AC_N; e++) ac_key[e] = 0xFFFF;
         ac_live = AC_N;
     }
+#endif
 #if defined(FFT_MODULES)
     mod_id = 0;
     comp_id = 0; comp_ctx = RT_NULL;
 #endif
 }
 
+#ifdef FFT_FX_BANKS
 // One frame over whatever is on screen, its feet at (fx, fy). Returns 0 when the
 // bank has nothing for this frame, so the caller can fall back.
 static u8 fx_baked_draw(u16 frame, s16 fx, s16 fy)
@@ -252,3 +324,4 @@ static u8 fx_baked_draw(u16 frame, s16 fx, s16 fy)
     }
     return 1;
 }
+#endif  /* FFT_FX_BANKS: fx_baked_draw */

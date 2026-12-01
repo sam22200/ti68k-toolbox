@@ -120,6 +120,27 @@ ffmpeg -y -framerate 15 -i reel/%04d.png -i pal.png \
 Measured: 959 frames, 63.9 s, 354 KB at 160x100. `dither=none` with a 4-colour
 palette keeps the LCD's own greys instead of inventing texture.
 
+## A film of the TI binary without the emulator (verified, FFT, 2026-12-01)
+
+`ti-cycles --frames N --png F` renders the 68000's own screen after N frames, so
+**N runs are a film of the real binary** -- module zone, archived banks and all.
+Eighty-nine frames of an FFT effect took 7.6 s, against minutes of driving
+TiEmu's menus to reach the same moment, and it is deterministic, so the frames
+can be diffed between builds. Assemble with ffmpeg and a four-colour palette
+(`palettegen=max_colors=4`, `paletteuse=dither=none`), never with PIL, which
+drops frames identical to the one before (see the reel note above).
+
+**And a check carrier can be a runnable demo.** A program built with `-DRT_CYCLES`
+cannot touch the I/O ports, but the same source without it is an ordinary TI
+program: FFT's capacity carrier, built without the bench flag and with
+`-DBENCH_VALUE(x)=`, plays its battle scenario in TiEmu with the real grayscale
+driver and loops the action -- which is how an effect was captured with `ti-gif`
+after driving the game's own menus failed to reach one. It needs every data file
+the carrier opens, including the ones the check script generates into a temp
+directory; group them all and send the group, and the program alone afterwards,
+since a program is unarchived and can be overwritten while an archived bank
+cannot.
+
 ## Logs instead of screenshots
 
 1. Programs call `tilog("...", ...)` (`lib/tilog.h`, printf format) at transitions and outcomes;
