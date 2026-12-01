@@ -1401,6 +1401,117 @@ and an index line -- it is the reader, which is paid once and does not grow with
 the catalogue.
 
 
+## The shapes left the resident: MOD_FX (2026-12-01)
+
+The piece that keeps this layer out of the shipped build was never a list of
+small functions. `tigcc -S -ffunction-sections` on the battle, with the layer
+on, ranks it third in the whole program:
+
+    game_render        2,236      draw_monster_ko      603
+    update             2,061      draw_hud             602
+    fx_play            1,865      game_scenario        553
+
+`fx_play` is 1,865 instructions because -Os inlines the entire shape toolbox and
+the program player into it -- it is the only caller of either. Measured by
+stubbing it out and rebuilding: **6,217 bytes**, against the 5,018 the resident
+is over the AMS limit. Within it, by stubbing one branch at a time:
+
+| | bytes |
+|---|---:|
+| the program player and the shapes it calls | 3,850 |
+| the procedural staged primitives (`fx_draw`) | 1,332 |
+| the dispatch, the bank branch, the shared leaves | 1,035 |
+
+So the mass is the half that DRAWS, and that half touches nothing of the battle
+but the two plane pointers. It is now its own module image.
+
+### Where it lives, and why there and nowhere else
+
+Three candidate homes, and two of them were ruled out by measurement, not by
+argument:
+
+- **A block of its own.** There is no RAM for one. `ti-mem heap` on a live
+  Gariland battle: the battle's own blocks run solid from 0x012A86 to the top of
+  RAM, and about **1.4 KB** is free in front of them. (The 426 bytes of
+  2026-11-27 were the same finding from the other end.)
+- **The companion block**, which is where `companion_body` draws monster bodies
+  from, and which is the right profile -- installed once, never evicted, called
+  per frame. But its envelope is 13,312 for an image of 12,798, and raising it
+  by six kilobytes is the same 1.4 KB problem.
+- **The execution zone.** Already allocated, `MOD_ZONE` 9,524 against an image
+  of **5,880**, and idle for exactly the frames a wash lasts. No new RAM at all.
+
+The zone it is -- with the one consequence that makes it interesting: the zone
+is also **pool block 3**, the biggest block the effects borrow. A recorded
+program used to unpack into it, which with the shapes running from there would
+be a jump into its own data on the next frame. Programs unpack into block 0 (the
+companion's, 13,312 against a program's 9,510 ceiling) now, and a bank taking
+block 3 clears `mod_id` so the next call reinstalls rather than calling into
+bank bytes.
+
+It is not reached through `mod_call`, either: that walks five pending-request
+masks after the call and each can load another image, which would evict this one
+from under the next frame. `fx_zone_image` binds and calls, the way
+`companion_body` does.
+
+### What it cost to get the PC and the 68000 to agree again
+
+`FX_DRAW_HALF` is **opt-in** (`FFT_FX_IMAGE`), and the first version was not.
+`FFT_MODULES` is defined for every carrier built for the 68000 -- the capacity
+gate, the QA programs -- and a carrier has no module bank to load an image out
+of, so keying the split on `FFT_MODULES` silently took the shapes out of the
+gate's own TI build. It drew nothing, and the gate said so immediately: PC 1261
+against native EADB. Only the battle the campaign packages ships passes the flag.
+
+The second divergence was the other way round, PC 77C9 against native 296A, and
+it was the PC's mirror of the pool: `pc0` was sized 4,132 from `FX_POOL`, which
+is an export budget for a bank's PART. A program is not a part -- it takes the
+block alone and may be 9,510 bytes -- so Meteor did not fit on the PC and fitted
+on the calculator. The mirror is `FFT_CORE_COMPANION_MAX` now.
+
+With both fixed the three effects are bit-identical to before the split:
+**A1D3 336k, 1261 355k, 296A 358k**, all under 360,000, and `combat-fx` 510,
+`fx-parade` 28, `catalog-fx` 5 with no failure.
+
+### The wall, measured on both sides (2026-12-01)
+
+The layer is still off, and now we know by how much. In TiEmu on a Titanium with
+HW3Patch, Gariland entered by `fftbat(261)` from an installed core:
+
+| program | heap at the battle | |
+|---|---|---|
+| **64,315** (`fx_play` stubbed) | block 53,952 present | **the battle plays** |
+| **65,443** (MOD_FX, everything else in) | no 53 KB block | "need 103 KB, free 66 KB" |
+
+`BATTLE_RAM_BYTES` is 102,784 on both sides. What differs is that the battle
+unpacks into one AMS block and the scene allocation needs another, and a
+thousand bytes of program decide whether the second one still exists. **Linking
+is not the test**; this table is.
+
+So the next piece is about 1,100 bytes and has to come out of what is left,
+which is now only three lines (against 57,959 with no layer):
+
+| | bytes |
+|---|---:|
+| `FFT_COMBAT_FX` -- dimming, focus, schedule | 2,036 |
+| `FFT_FX_KEEP` -- the kept picture | 1,960 |
+| `FFT_FX_BAKED` -- index, banks, programs | 3,450 |
+
+- **`FFT_FX_KEEP`** cannot simply go: it is what pays for the dimming, and the
+  three gates are at 336k, 355k and 358k of 360,000 with it.
+  It could FOLLOW the shapes into the image -- it runs only during a wash, the
+  same window -- but its state (`fx_keep_on`, `fx_keep_what`, `fx_keep_slice`,
+  the slide's three) is resident statics bound to `W->bg`, and an image's
+  statics do not survive a reinstall. Putting them in `Work` changes `MOD_SIG`.
+- **`FFT_FX_BAKED`** is the bigger number, and part of it is the FFZ5 bank
+  reader, which nine of the twelve effects still use and which is the route the
+  index was meant to replace. The index and the program player are what make
+  seventy-five effects a data change; a bank is 3.3 KB of archive apiece against
+  a program's 1.2 KB packed.
+
+Both are the user's call, not a tuning decision. The slide is 176 bytes, for
+reference, and that is the scale of what is left to find by tidying.
+
 ## The layer is OFF in the shipped chapter, and the emulator is why (2026-11-30)
 
 It was turned on, it links, and **it does not run**. 65,237 of the 65,514 AMS
