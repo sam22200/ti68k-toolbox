@@ -40,6 +40,14 @@ Format
     6 column x0 s16, x1 s16, y1 s16, pat u8
     7 beam   cx s16, y0 s16, y1 s16, w u8, pat u8
     8 flare  cx s16, cy s16, r u8
+    9 dots   n u8, x s16, y s16, white u8, then n-1 x (dx s8, dy s8, white u8)
+
+`dots` is what makes a scatter affordable. Holy throws twenty-four of them a
+tick -- its sparks, and the original's box is 125 wide against a column a fifth
+of that, so most of that width IS the scatter -- and at six bytes a dot that
+was nine kilobytes of the fourteen. Written as one run with the positions delta
+coded it is three bytes a dot, and the whole effect drops under the pool block
+it has to unpack into.
 
 A GLOBAL effect (`*` in the index) is anchored to the SCREEN, so its
 coordinates are stored as recorded. Any other is anchored to its victim, so
@@ -52,7 +60,7 @@ import sys
 from pathlib import Path
 
 CODES = {'fill': 0, 'disc': 1, 'dot': 2, 'half': 3, 'cone': 4, 'blob': 5,
-         'column': 6, 'beam': 7, 'flare': 8}
+         'column': 6, 'beam': 7, 'flare': 8, 'dots': 9}
 
 
 def pack_op(op, a, rel):
@@ -91,6 +99,27 @@ def pack_op(op, a, rel):
     raise SystemExit('effect_program: op inconnu %s' % op)
 
 
+def pack_dots(dots, rel):
+    """A run of dots: the first in full, the rest as steps from the one before.
+
+    Out of range for a step byte, the run is cut and a fresh one started by the
+    caller's loop -- except that it never happens in practice: a scatter is
+    hashed into a box a few dozen pixels wide.
+    """
+    rx, ry = rel
+    out = bytearray([CODES['dots'], len(dots)])
+    px = py = None
+    for x, y, w in ((d[0] - rx, d[1] - ry, d[2]) for d in dots):
+        if px is None:
+            out += struct.pack('>hhB', max(-32768, min(32767, x)),
+                               max(-32768, min(32767, y)), w & 255)
+        else:
+            out += struct.pack('>bbB', max(-128, min(127, x - px)),
+                               max(-128, min(127, y - py)), w & 255)
+        px, py = x, y
+    return bytes(out)
+
+
 def main(argv):
     if len(argv) != 3:
         print(__doc__)
@@ -125,8 +154,22 @@ def main(argv):
         # screen, so nothing is subtracted and nothing is added.
         rel = (0, 0) if glob else anchors.get(t, (0, 0))
         offsets.append(len(stream))
-        body = b''.join(pack_op(op, a, rel) for op, a in ops)
-        stream += bytes((min(255, len(ops)),)) + body
+        body, n_ops, i = b'', 0, 0
+        while i < len(ops):
+            op, a = ops[i]
+            if op == 'dot':
+                j = i
+                while j < len(ops) and ops[j][0] == 'dot' and j - i < 255:
+                    j += 1
+                if j - i > 1:
+                    body += pack_dots([v for _, v in ops[i:j]], rel)
+                    n_ops += 1
+                    i = j
+                    continue
+            body += pack_op(op, a, rel)
+            n_ops += 1
+            i += 1
+        stream += bytes((min(255, n_ops),)) + body
 
     cams = bytes(max(0, min(255, cam.get(t, 0))) for t in range(ticks))
     data = struct.pack('>H', ticks) \

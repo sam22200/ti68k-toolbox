@@ -967,6 +967,16 @@ static void fx_program(const u8 *prog, u16 size, u16 t, s16 ax, s16 ay)
         case 8:                                 /* flare */
             fx_flare_run((s16)(ax + fx_pg_s16(p)), (s16)(ay + fx_pg_s16(p + 2)), (s16)p[4]);
             p += 5; break;
+        case 9: {                               /* dots: a scatter, delta coded */
+            u8 k = *p++, first = 1;
+            s16 x = 0, y = 0;
+            while (k--) {
+                if (first) { x = fx_pg_s16(p); y = fx_pg_s16(p + 2); p += 4; first = 0; }
+                else { x = (s16)(x + (s8)p[0]); y = (s16)(y + (s8)p[1]); p += 2; }
+                fx_dot((s16)(ax + x), (s16)(ay + y), *p++);
+            }
+            break;
+        }
         default:
             return;                             /* an op this build does not know */
         }
