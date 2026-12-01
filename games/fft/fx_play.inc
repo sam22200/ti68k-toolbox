@@ -1033,27 +1033,44 @@ static void fx_cone(s16 cx, s16 cy, s16 rx, s16 len, u8 level, u8 lumpy)
 // against the 127,000 one near-full-screen ellipse costs for the same pixels.
 // §2 once more -- the mass is the object, the ladder over its whole area is
 // the light, and what is kept is the heart, which is where the eye goes.
-static void fx_fire(s16 cx, s16 cy, s16 rx, s16 ry, u8 lumpy)
+// A METEOR, NOT A BALL AND NOT AN ARCH: a round burning head and a tail that
+// TAPERS back up the line it came down, drawn as a cone, because a stretched
+// half-ellipse stays wide and reads as an arch.
+//
+// AND ONCE THE MASS HAS TAKEN THE SCREEN, THE METEOR IS THE WHITE ONE. The
+// field it has set alight is two `memset`s, and the rock burning in it is
+// drawn white and WHOLE -- head and tail -- instead of a small heart inside a
+// grey body. That is three things at once: the meteor is big, it keeps its
+// shape instead of becoming a blob with a dot in it, and the map stays hidden
+// for as long as the mass is on the screen rather than coming back the moment
+// the shape stops filling it.
+//
+// `force` is what the IMPACT asks for. By size alone the fill ends when the
+// mass starts shrinking, and the board came back two seconds too early -- the
+// original keeps the map behind fire for the whole of its impact, and ours
+// cannot draw fire over a map in four greys.
+static void fx_fire(s16 cx, s16 cy, s16 rx, s16 ry, u8 lumpy, u8 force)
 {
-    // A METEOR, NOT A BALL AND NOT AN ARCH. A round burning head, and a tail
-    // that TAPERS back up the line it came down -- drawn as a cone, because a
-    // stretched half-ellipse stays wide and reads as an arch. The heart of
-    // white sits in the head, which is what makes the tail read as a tail: the
-    // fire is where the rock is and the rest is only what it has burnt through.
-    s16 hr = (s16)((ry * 7) / 10);
+    s16 hr;
+    u8 fill = (u8)(force || (rx * 2 >= RT_W - 48 && ry * 2 >= RT_H - 30));
     if (rx <= 0 || ry <= 0) return;
-    if (cy - ry * 2 >= RT_H || cy + hr < 0) return;
-    if (rx * 2 >= RT_W - 48 && ry * 2 >= RT_H - 30) {
+    if (fill) {
         memset(rt_light, FX_FIRE_FILL_L, RT_DRAW_BYTES);
         memset(rt_dark, FX_FIRE_FILL_D, RT_DRAW_BYTES);
         if (rx > FX_FIRE_CORE) rx = FX_FIRE_CORE;
         if (ry > FX_FIRE_CORE_Y) ry = FX_FIRE_CORE_Y;
         hr = (s16)((ry * 7) / 10);
-    } else {
-        fx_ellipse(cx, cy, rx, hr, FX_FIRE_BODY, lumpy);
-        fx_cone(cx, (s16)(cy - hr / 2), rx, (s16)(ry), FX_FIRE_BODY, lumpy);
+        fx_ellipse(cx, cy, rx, hr, RS_WHITE, lumpy);
+        fx_cone(cx, (s16)(cy - hr / 2), rx, ry, RS_WHITE, lumpy);
+        return;
     }
-    fx_ellipse(cx, cy, (s16)(rx / 3), (s16)(hr / 2), RS_WHITE, (u8)(lumpy + 5));
+    hr = (s16)((ry * 7) / 10);
+    if (cy - ry * 2 >= RT_H || cy + hr < 0) return;
+    fx_ellipse(cx, cy, rx, hr, FX_FIRE_BODY, lumpy);
+    fx_cone(cx, (s16)(cy - hr / 2), rx, ry, FX_FIRE_BODY, lumpy);
+    // ...and the heart in the head, half the width and not a third: a dot in a
+    // grey mass is a dot, and the fire is meant to be the subject.
+    fx_ellipse(cx, cy, (s16)(rx / 2), (s16)((hr * 2) / 3), RS_WHITE, (u8)(lumpy + 5));
 }
 
 // WHAT METEOR ACTUALLY DOES, MEASURED ON THE ORIGINAL PLAYING IT.
@@ -1134,7 +1151,7 @@ static void fx_meteor(s16 cx, s16 cy, u8 t, u8 n, u8 head)
         // 82 % of the screen is centred on it.
         bx = RT_W / 2;
         by = (s16)(FX_METEOR_CY0 + ((FX_METEOR_CY1 - FX_METEOR_CY0) * g) / span);
-        fx_fire(bx, by, rx, ry, (u8)(1 + (at & 3)));
+        fx_fire(bx, by, rx, ry, (u8)(1 + (at & 3)), 0);
         return;
     }
 
@@ -1190,7 +1207,7 @@ static void fx_meteor(s16 cx, s16 cy, u8 t, u8 n, u8 head)
     // back up. Clamping the height to 26 cut that climb off and left a disc.
     // The radii are the table's, capped where the budget says.
     fx_fire(bx, by, (s16)(k->rx > FX_BLOOM_RX ? FX_BLOOM_RX : k->rx),
-            (s16)(k->ry > FX_BLOOM_RY ? FX_BLOOM_RY : k->ry), (u8)(1 + (at & 3)));
+            (s16)(k->ry > FX_BLOOM_RY ? FX_BLOOM_RY : k->ry), (u8)(1 + (at & 3)), 1);
     // THE EMBERS ARE THE LIGHT, AND THE LIGHT IS WHAT GIVES (§2). Twelve discs
     // a frame over the frames where the mass is already at its biggest, for
     // specks the eye does not go to. Three of them, on the dark body where
