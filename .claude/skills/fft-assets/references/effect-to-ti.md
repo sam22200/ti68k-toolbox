@@ -1562,6 +1562,25 @@ so the sheet is timed from the longer of the two windows in its own units.
 of a 256-image effect. That, and nothing else, was "the animation never reaches
 its end".
 
+**FILM IT LONG ENOUGH, AND TAKE THE LENGTH FROM THE DECODER.** This one was
+got wrong four times in a row, each time by reaching for a better heuristic on
+the picture instead of for the number that was already known:
+
+    la regle          ce qu'elle gardait de Meteor (film de 460)
+    le noir seul      8 images sur 256     -- l'effet finit CLAIR
+    noir ou flash     230 sur 256          -- la queue brule encore apres
+    + le mouvement    jusqu'a la 679e      -- c'est la camera qui revient
+    le decodeur       454 images, exactement
+
+`--ti-plan` prints the effect's own length -- Holy and Meteor are 229 frames
+-- the engine runs effects at 30 fps and the film is one libretro frame at
+59.5, so the effect spans `229 / 30 * 59.5 = 454` film frames from wherever it
+starts. The PICTURE says where it starts (the first frame far from the resting
+brightness, which is the dim); the DECODER says how long it lasts. And it does
+not start until about frame 140, after the walk and the camera, so a 460-frame
+film stopped a hundred and forty frames short of the end -- every time, which
+is what "il manque la fin" was through four rounds of fixing the window.
+
 **And the target has to be somewhere the effect can be SEEN.** A tall effect
 needs a unit standing high with open sky above it, not merely an unobstructed
 tile: from down in Gariland's street a roof cuts Holy's column in half. Of five
