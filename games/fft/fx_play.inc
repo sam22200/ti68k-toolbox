@@ -322,7 +322,7 @@ static void fx_column(s16 cx, s16 cy, u8 t, u8 white)
 // Three levels and not two, since the sky is white (fx_focus.inc): a white beam on a
 // white sky is a pair of black lines with nothing between them, which is what the
 // first one drew. Light grey carries the body and white is kept for its core.
-enum { RS_WHITE, RS_LIGHT, RS_BLACK, RS_BEAM, RS_PILLAR };
+enum { RS_WHITE, RS_LIGHT, RS_BLACK, RS_BEAM, RS_PILLAR, RS_DARK };
 // `s0`/`s1` are the SPAN's end bytes and `m0`/`m1` the pattern inside them. The
 // first version folded the pattern in from the start, which is right for the
 // three levels that only paint where the pattern falls and wrong for RS_BEAM,
@@ -510,6 +510,7 @@ static void fx_wide_row(u8 *lp, u8 *dp, s16 x0, s16 x1, u8 level)
         u8 m = (u8)(m0 & m1);
         if (level == RS_WHITE)      { lp[b0] &= (u8)~m; dp[b0] &= (u8)~m; }
         else if (level == RS_LIGHT) { lp[b0] |= m;      dp[b0] &= (u8)~m; }
+        else if (level == RS_DARK)  { lp[b0] &= (u8)~m; dp[b0] |= m;      }
         else                        { lp[b0] |= m;      dp[b0] |= m; }
         return;
     }
@@ -517,11 +518,13 @@ static void fx_wide_row(u8 *lp, u8 *dp, s16 x0, s16 x1, u8 level)
         lp[b0] &= (u8)~m0; dp[b0] &= (u8)~m0; lp[b1] &= (u8)~m1; dp[b1] &= (u8)~m1;
     } else if (level == RS_LIGHT) {
         lp[b0] |= m0; dp[b0] &= (u8)~m0; lp[b1] |= m1; dp[b1] &= (u8)~m1;
+    } else if (level == RS_DARK) {
+        lp[b0] &= (u8)~m0; dp[b0] |= m0; lp[b1] &= (u8)~m1; dp[b1] |= m1;
     } else {
         lp[b0] |= m0; dp[b0] |= m0; lp[b1] |= m1; dp[b1] |= m1;
     }
-    lv = level == RS_WHITE ? 0UL : 0xFFFFFFFFUL;
-    dv = level == RS_BLACK ? 0xFFFFFFFFUL : 0UL;
+    lv = (level == RS_WHITE || level == RS_DARK) ? 0UL : 0xFFFFFFFFUL;
+    dv = (level == RS_BLACK || level == RS_DARK) ? 0xFFFFFFFFUL : 0UL;
     lb = (u8)lv; db = (u8)dv;
     // Aligned to an EVEN byte and no further: walking up to a multiple of four
     // cost three byte writes a plane for nothing, and a long inside a 30-byte
@@ -764,8 +767,8 @@ typedef struct { u8 dy; u8 cx; s8 cy; u8 rx; u8 ry; } FxKey;
 // the camera stay exactly what the decoder says -- only the bloom's SIZE is
 // a budget decision, and it is one measured against the gate rather than
 // guessed. Everything the effect IS survives it.
-#define FX_BLOOM_RX   54
-#define FX_BLOOM_RY   32
+#define FX_BLOOM_RX   44
+#define FX_BLOOM_RY   26
 
 // A BLOB THAT FILLS THE SCREEN IS NOT A SHAPE, IT IS A WHITE-OUT.
 //
@@ -911,72 +914,205 @@ static void fx_rock(s16 cx, s16 cy, u16 f, s16 *x, s16 *y)
     *y = (s16)((s16)((u16)((u16)(cy + MT_HIGH) * f) / MT_FALL) - MT_HIGH);
 }
 
+// An ellipse filled at a LEVEL, which `fx_blob` is not: `fx_blob` always paints
+// a white core with a grey shoulder, and that is the right shape for Holy's
+// bell on a dimmed map. It is the wrong shape for a mass in the SKY, because
+// the sky is white (§11e) and a white mass on it is an outline and nothing
+// else -- which is what "il ne se passe rien a l'ecran" was.
+static void fx_ellipse(s16 cx, s16 cy, s16 rx, s16 ry, u8 level, u8 lumpy)
+{
+    static const u8 wob[8] = { 128, 141, 118, 134, 112, 137, 123, 130 };
+    u8 *lt, *dt, *lb, *db;
+    s16 r2, x2, dy2, x, dy, yt, yb, kx, h;
+    if (rx <= 0 || ry <= 0) return;
+    if (ry > FX_DISC_MAX) ry = FX_DISC_MAX;
+    if (cy - ry >= RT_H || cy + ry < 0) return;
+    kx = (s16)(((u16)rx << 7) / (u16)ry);
+    yt = yb = cy;
+    lt = lb = (u8 *)rt_light + (s32)cy * RT_PBYTES;
+    dt = db = (u8 *)rt_dark + (s32)cy * RT_PBYTES;
+    r2 = (s16)(ry * ry); x = ry; x2 = r2; dy2 = 0;
+    for (dy = 0; dy <= ry; dy++) {
+        while (x > 0 && (s16)(x2 + dy2) > r2) { x2 = (s16)(x2 - (2 * x - 1)); x--; }
+        h = (s16)(((u16)x * (u16)kx) >> 7);
+        if (lumpy) h = (s16)(((u16)h * wob[(u8)(((u16)dy >> 2) + lumpy) & 7]) >> 7);
+        if ((u16)yt < RT_H) fx_wide_row(lt, dt, (s16)(cx - h), (s16)(cx + h), level);
+        if (dy && (u16)yb < RT_H) fx_wide_row(lb, db, (s16)(cx - h), (s16)(cx + h), level);
+        dy2 = (s16)(dy2 + 2 * dy + 1);
+        if (dy2 > r2) break;
+        yt--; lt -= RT_PBYTES; dt -= RT_PBYTES;
+        yb++; lb += RT_PBYTES; db += RT_PBYTES;
+        if (yt < 0 && yb >= RT_H) break;
+    }
+}
+
+// The mass itself. THE BODY IS GREY AND THE CORE IS SMALL, and both of those
+// were learned by looking at it: a black rim round a big white centre is not a
+// fireball, it is a RING -- the centre is the same white as the sky behind it,
+// so the only thing the eye finds is the rim. The original's mass is bright at
+// the heart and mid-toned over most of its area, which in four greys is a grey
+// body, a black edge against the white sky, and a white heart about two fifths
+// across.
+#define FX_FIRE_CORE    46      /* once the mass is a fill, this is its heart */
+#define FX_FIRE_CORE_Y  30
+
+// THE MASS IS A DARK BODY WITH A WHITE HEART, and that is two fills, not four.
+//
+// The original's mass is white-hot at the heart, orange over its body and dark
+// red at the rim. The first version drew all four greys, and it was right about
+// the LOOK -- a black rim round a big white centre is a RING, because the
+// centre is the same white as the sky behind it and the only thing the eye
+// finds is the outline. It was wrong about the price: four nested ellipses at
+// this size measured 281,386 cycles in `fx_play` against the ~148,000 a frame
+// has left once the board is drawn.
+//
+// Drawing the four levels as concentric BANDS instead -- every byte written
+// once -- was measured too, and it is WORSE: 404,690. The cost is the CALL to
+// `fx_wide_row`, not the bytes it writes, and bands are seven calls a row
+// against four. That is the measurement that decides the shape of this
+// function, and it is why it is written down.
+//
+// So: a dark grey body, a white heart, and nothing between them. Two calls a
+// row. The body is dark against a white sky and the heart is white against the
+// body, so both edges are a full step of contrast and the thing reads.
+//
+// And past seven tenths of the screen the body is a `memset`: 2,500 cycles
+// against the 127,000 one near-full-screen ellipse costs for the same pixels.
+// §2 once more -- the mass is the object, the ladder over its whole area is
+// the light, and what is kept is the heart, which is where the eye goes.
+static void fx_fire(s16 cx, s16 cy, s16 rx, s16 ry, u8 lumpy)
+{
+    if (rx <= 0 || ry <= 0) return;
+    if (rx * 2 >= RT_W - 48 && ry * 2 >= RT_H - 30) {
+        memset(rt_light, 0x00, RT_DRAW_BYTES);
+        memset(rt_dark, 0xFF, RT_DRAW_BYTES);
+        if (rx > FX_FIRE_CORE) rx = FX_FIRE_CORE;
+        if (ry > FX_FIRE_CORE_Y) ry = FX_FIRE_CORE_Y;
+    } else {
+        fx_ellipse(cx, cy, rx, ry, RS_DARK, lumpy);
+    }
+    fx_ellipse(cx, cy, (s16)(rx / 3), (s16)(ry / 3), RS_WHITE, (u8)(lumpy + 5));
+}
+
+// WHAT METEOR ACTUALLY DOES, MEASURED ON THE ORIGINAL PLAYING IT.
+//
+// 680 frames of a real Gariland battle at 59.5 fps (`x/fx-review/ps1-e047`,
+// `effect_film_ps1.py 0x0c 12`), read for mean brightness and for the share of
+// the screen that is on fire. Not a memory of the GIF and not a curve fitted
+// by eye -- the four phases and their boundaries are these numbers:
+//
+//   130-230   the screen DARKENS, mean 53 -> 7, a few sparks          (1.7 s)
+//   240-350   THE METEOR: a mass of fire, 33 % -> 82 % of the screen  (1.8 s)
+//   350-460   the impact: the map back and lit, 30-50 % still burning (1.5 s)
+//   460-645   WHITE. The whole screen, and it HOLDS                   (3.1 s)
+//
+// Mapped onto the table's 64 rows that is 0-12, 12-27, 28-40, 41-63, and the
+// table agrees with it row for row: row 15 is a blob 46x50 -- half the screen
+// -- rows 16-27 come back EMPTY because at the peak there is no largest blob
+// to find, every pixel is lit, and rows 47-63 are a blob growing to 66 wide,
+// which is the white-out seen through a blob detector.
+//
+// Reading those empty rows as "the fall continues" is what drew a five-pixel
+// pebble over the loudest second of the effect, and then drew nothing at all
+// for twelve frames because the row before the gap was too big to be a rock.
+// Nineteen per cent of the effect was a blank screen.
+#define FX_METEOR_BLAST 12      /* the mass is on screen from here */
+#define FX_METEOR_LAND  28      /* ...the table resolves it again from here */
+#define FX_METEOR_WHITE 47      /* ...and the screen is white from here */
+#define FX_METEOR_RX    84      /* the mass at its peak, which the original */
+#define FX_METEOR_RY    54      /* takes to over 90 % of the frame */
+#define FX_METEOR_CY0   40      /* it comes in high... */
+#define FX_METEOR_CY1   58      /* ...and lands on the middle of the map */
+
 static void fx_meteor(s16 cx, s16 cy, u8 t, u8 n, u8 head)
 {
     const FxKey *k;
-    u8 i;
+    u8 at, i;
     s16 bx, by;
-    (void)head;
+    (void)head; (void)cx; (void)cy;   /* global: anchored to the screen (below) */
     if (!t || !n || t > n) return;
-    {
-        u8 at = fx_key_at(t, n, FX_METEOR_N);
-        k = &fx_meteor_key[at];
-        // THE POINT OF THE CLIMB IS TO SEE THE METEOR. The decoder's own rows
-        // go blank for a dozen frames in the middle -- the original's screen
-        // is near black there and the threshold finds nothing -- and the port
-        // drew an empty white sky for a third of the effect while the camera
-        // chased something that was not on screen. Stacked against the
-        // original, that was the worst fault of the lot: §2 says Meteor's
-        // trim is `0,2`, *le rocher*, and the rock was the one thing missing.
-        //
-        // So a blank row inside the fall carries the rock on: the last row
-        // that had it, walked down by the same step it was falling at. The
-        // table still says where it starts and where it lands.
-        if (!k->rx) {
-            u8 j = at;
-            const FxKey *a0 = 0, *a1 = 0;
-            while (j && !fx_meteor_key[j].rx) j--;
-            if (!fx_meteor_key[j].rx || fx_meteor_key[j].rx >= FX_KEY_BIG) return;
-            a1 = &fx_meteor_key[j];
-            a0 = &fx_meteor_key[j > 1 ? j - 2 : 0];
-            bx = (s16)(cx + (s16)a1->cx - FX_KEY_FEET_X
-                       + (s16)(((s16)a1->cx - (s16)a0->cx) * (s16)(at - j) / 2));
-            by = (s16)(cy + (s16)a1->cy - FX_KEY_FEET_Y
-                       + (s16)(((s16)a1->cy - (s16)a0->cy) * (s16)(at - j) / 2));
-            fx_disc(bx, by, 8, RS_BLACK, 0);
-            fx_disc(bx, by, 5, RS_WHITE, 0);
-            return;
-        }
+    at = fx_key_at(t, n, FX_METEOR_N);
+
+    // The white-out, held. Two memsets, and nothing else is on the screen --
+    // which is both what the original shows for three seconds and the cheapest
+    // frame in the whole effect.
+    if (at >= FX_METEOR_WHITE) {
+        memset(rt_light, 0x00, RT_DRAW_BYTES);
+        memset(rt_dark, 0x00, RT_DRAW_BYTES);
+        return;
     }
-    bx = (s16)(cx + (s16)k->cx - FX_KEY_FEET_X);
-    by = (s16)(cy + (s16)k->cy - FX_KEY_FEET_Y);
-    // THE ROCK AND THE CLOUD ARE THE SAME TABLE ENTRY, told apart by its size.
-    // The decoder's own blob is 5x7 while the rock falls and forty to sixty
-    // across once it lands, so there is nothing to decide here and no phase
-    // constants to get wrong: MT_FALL, MT_PEAK and MT_GONE were three more
-    // numbers fitted by eye and they are gone.
-    if (k->rx < FX_KEY_BIG) {
-        // The trail, back up the line the rock came down -- read off the table
-        // rather than recomputed, so it follows the original's path exactly.
-        // Dots, not discs: the fall is where the budget is tightest and five
-        // little discs cost 40,000 cycles there against two thousand for this.
-        u8 at = fx_key_at(t, n, FX_METEOR_N);
+
+    // THE METEOR. It comes down the line the rock was on, growing to cover the
+    // screen the way the original's does, and it is drawn whether or not the
+    // decoder found a blob that frame -- the frames it found nothing on are
+    // precisely the frames the mass is biggest.
+    if (at >= FX_METEOR_BLAST && at < FX_METEOR_LAND) {
+        s16 g = (s16)(at - FX_METEOR_BLAST), span = FX_METEOR_LAND - FX_METEOR_BLAST;
+        s16 up = (s16)(span - (span >> 2));             /* grown by three quarters of the way */
+        s16 f = g < up ? (s16)((g * 64) / up) : 64;     /* 0..64 */
+        s16 rx = (s16)(26 + ((FX_METEOR_RX - 26) * f) / 64);
+        s16 ry = (s16)(16 + ((FX_METEOR_RY - 16) * f) / 64);
+        // From where the table last had it in the sky (row 15, 64,49) to where
+        // it lands (row 28, 67,81): the mass descends as it grows.
+        //
+        // IN SCREEN COORDINATES, and this is the whole reason the mass was
+        // invisible. The decoder's frame IS a 160x100 screen with the effect
+        // file's own camera already applied -- `FX_KEY_FEET_X/Y` only converts
+        // it to feet-relative for an effect that stands on a victim. Meteor's
+        // camera climbs ninety-five rows, so the victim's feet are a hundred
+        // and fifty rows down and anchoring to them puts the fireball well off
+        // the bottom of the screen, where `fx_ellipse` discards it. The pan is
+        // counted once, by the engine, and the table is read as what it is.
+        // ...and CENTRED, because rows 12-27 are the blank ones: there is no
+        // blob centre in them to read, only the two that bracket them, and row
+        // 28 is already the mass SPREAD ON THE GROUND at cy 81. Interpolating
+        // to that put the fireball half off the bottom of the screen while the
+        // original has it filling the frame. The measurement that does apply
+        // here is the coverage -- 82 % of the screen -- and a mass that covers
+        // 82 % of the screen is centred on it.
+        bx = RT_W / 2;
+        by = (s16)(FX_METEOR_CY0 + ((FX_METEOR_CY1 - FX_METEOR_CY0) * g) / span);
+        fx_fire(bx, by, rx, ry, (u8)(1 + (at & 3)));
+        return;
+    }
+
+    k = &fx_meteor_key[at];
+    if (!k->rx) {
+        // A blank row in the FALL, before the mass: the rock carries on down
+        // the line it was on, by the step it was falling at.
+        u8 j = at;
+        const FxKey *a0, *a1;
+        while (j && !fx_meteor_key[j].rx) j--;
+        if (!fx_meteor_key[j].rx || fx_meteor_key[j].rx >= FX_KEY_BIG) return;
+        a1 = &fx_meteor_key[j];
+        a0 = &fx_meteor_key[j > 1 ? j - 2 : 0];
+        bx = (s16)((s16)a1->cx + (s16)(((s16)a1->cx - (s16)a0->cx) * (s16)(at - j) / 2));
+        by = (s16)((s16)a1->cy + (s16)(((s16)a1->cy - (s16)a0->cy) * (s16)(at - j) / 2));
+        fx_disc(bx, by, 8, RS_BLACK, 0);
+        fx_disc(bx, by, 5, RS_WHITE, 0);
+        return;
+    }
+    bx = (s16)k->cx;                    /* the decoder's frame IS the screen */
+    by = (s16)k->cy;
+
+    if (at < FX_METEOR_BLAST) {
+        // The fall. The trail back up the line the rock came down -- read off
+        // the table rather than recomputed, so it follows the original's path
+        // exactly. Dots, not discs: five little discs cost 40,000 cycles here
+        // against two thousand for this.
         for (i = 1; i <= 4; i++) {
             const FxKey *p;
             s16 tx, ty;
             if (i * 2 > at) break;
             p = &fx_meteor_key[at - i * 2];
             if (!p->rx || p->rx >= FX_KEY_BIG) break;
-            tx = (s16)(cx + (s16)p->cx - FX_KEY_FEET_X);
-            ty = (s16)(cy + (s16)p->cy - FX_KEY_FEET_Y);
+            tx = (s16)p->cx;
+            ty = (s16)p->cy;
             fx_dot(tx, ty, 1); fx_dot((s16)(tx + 1), ty, 1);
             fx_dot(tx, (s16)(ty + 1), 0); fx_dot((s16)(tx + 1), (s16)(ty + 1), 0);
         }
-        // THE ROCK HAS TO READ ON A WHITE SKY. The original's meteor is a
-        // bright object on a BLACK sky; ours falls through white (§11e), so a
-        // white disc with a one-pixel rim is nothing at all -- stacked against
-        // the original, there was no meteor in my row anywhere. Black body,
-        // white core: the subject of the effect, drawn as the subject.
+        // THE ROCK HAS TO READ ON A WHITE SKY. Black body, white core: the
+        // subject of the effect, drawn as the subject.
         {
             s16 rr = (s16)(k->ry > k->rx ? k->ry : k->rx);
             fx_disc(bx, by, (s16)(rr + 1), RS_BLACK, 0);
@@ -984,17 +1120,18 @@ static void fx_meteor(s16 cx, s16 cy, u8 t, u8 n, u8 head)
         }
         return;
     }
-    if (!fx_flash(k))
-        fx_blob(bx, by, (s16)(k->rx > FX_BLOOM_RX ? FX_BLOOM_RX : k->rx),
-                (s16)(k->ry > FX_BLOOM_RY ? FX_BLOOM_RY : k->ry),
-                (u8)(1 + (u8)((t >> 1) & 3)));
-    // The embers, the last thing the original shows before the picture comes
-    // back. Only while the cloud is thinning -- over a white sheet they are
-    // invisible, and they are not free. "Thinning" is now the table shrinking.
-    if (k->rx < fx_meteor_key[0 + (FX_METEOR_N >> 1)].rx) for (i = 0; i < 6; i++) {
-        u16 h = (u16)(i * 2654U + (u16)(t >> 1) * 1103U);
-        s16 ex = (s16)(h % (u16)RT_W), ey = (s16)((u16)(h >> 5) % (u16)RT_H);
-        fx_disc(ex, ey, 2, RS_BLACK, 0);
+
+    // The impact. The table resolves the mass again here and it is shrinking
+    // onto the map: its own radii, clamped to the budget, drawn as fire.
+    fx_fire(bx, by, (s16)(k->rx > FX_BLOOM_RX ? FX_BLOOM_RX : k->rx),
+            (s16)(k->ry > FX_BLOOM_RY ? FX_BLOOM_RY : k->ry), (u8)(1 + (at & 3)));
+    // THE EMBERS ARE THE LIGHT, AND THE LIGHT IS WHAT GIVES (§2). Twelve discs
+    // a frame over the frames where the mass is already at its biggest, for
+    // specks the eye does not go to. Three of them, on the dark body where
+    // they read, and only while it is shrinking.
+    for (i = 0; i < 3; i++) {
+        u16 hh = (u16)(i * 2654U + (u16)(t >> 1) * 1103U);
+        s16 ex = (s16)(hh % (u16)RT_W), ey = (s16)((u16)(hh >> 5) % (u16)RT_H);
         fx_disc(ex, ey, 1, RS_WHITE, 0);
     }
 }
@@ -1781,7 +1918,24 @@ static void fx_play(const Feet *f, const u8 *vis)
     u8 t = st.act_t, atk = st.atk, tgt = st.tgt, phase, kind;
     s16 ax, ay, bx, by;
     if (st.mode != M_ACT || t < ACT_WIND || t >= fx_act_end()) return;
-    if (atk >= NUNIT || tgt >= NUNIT || !vis[atk] || !vis[tgt]) return;   // off screen: nothing to draw
+    if (atk >= NUNIT || tgt >= NUNIT) return;
+    // THE CAMERA LEAVES THE UNITS BEHIND, and that is the point of it. Meteor's
+    // climbs ninety-five rows into the sky to meet the rock, so for the whole of
+    // its loudest phase neither the caster nor the victim is on screen -- and
+    // this line then returned without drawing anything at all. Nineteen frames
+    // of nothing, which is exactly what "il ne se passe rien a l'ecran" was.
+    //
+    // An effect whose index entry carries `*` is GLOBAL: it plays once over the
+    // area, it is anchored to the screen and not to a victim, and whether a
+    // particular soldier is in frame has nothing to do with whether it draws.
+    if (!vis[atk] || !vis[tgt]) {
+#ifdef FFT_FX_BAKED
+        fx_baked_for(st.abil);
+        if (!fxb_prim || !fxb_global) return;
+#else
+        return;
+#endif
+    }
     ax = (s16)(f[atk].x - st.camx); ay = (s16)(f[atk].y - st.camy);
     bx = (s16)(f[tgt].x - st.camx); by = (s16)(f[tgt].y - st.camy);
     // While the wash runs the action's clock is held, so the phase comes from the
