@@ -643,7 +643,7 @@ static void fx_blob(s16 cx, s16 cy, s16 rx, s16 ry, u8 lumpy)
         u8 cap;
         while (x > 0 && (s16)(x2 + dy2) > r2) { x2 = (s16)(x2 - (2 * x - 1)); x--; }
         h = (s16)(((u16)x * (u16)kx) >> 7);
-        if (lumpy) h = (s16)(((u16)h * wob[(u8)(((u16)dy >> 2) + lumpy) & 7]) >> 7);
+        if (lumpy) h = (s16)(((u16)h * wob[(u8)((u16)dy + lumpy) & 15]) >> 7);
         x0 = (s16)(cx - h); x1 = (s16)(cx + h);
         cap = (u8)(dy > (s16)(ry - FX_RIM));            /* the top and bottom band */
         for (pass = 0; pass < 2; pass++) {
@@ -767,8 +767,8 @@ typedef struct { u8 dy; u8 cx; s8 cy; u8 rx; u8 ry; } FxKey;
 // the camera stay exactly what the decoder says -- only the bloom's SIZE is
 // a budget decision, and it is one measured against the gate rather than
 // guessed. Everything the effect IS survives it.
-#define FX_BLOOM_RX   44
-#define FX_BLOOM_RY   26
+#define FX_BLOOM_RX   52
+#define FX_BLOOM_RY   24
 
 // A BLOB THAT FILLS THE SCREEN IS NOT A SHAPE, IT IS A WHITE-OUT.
 //
@@ -921,7 +921,14 @@ static void fx_rock(s16 cx, s16 cy, u16 f, s16 *x, s16 *y)
 // else -- which is what "il ne se passe rien a l'ecran" was.
 static void fx_ellipse(s16 cx, s16 cy, s16 rx, s16 ry, u8 level, u8 lumpy)
 {
-    static const u8 wob[8] = { 128, 141, 118, 134, 112, 137, 123, 130 };
+    // DENTED, and more than the bell is. `fx_blob`'s wobble is +-11 % because
+    // Holy's dome is a dome; a meteor is a rock on fire and reads as one only
+    // when its edge is broken. +-27 %, and a new value EVERY ROW: held for two
+    // rows it drew horizontal stripes, which reads as a scanline artefact and
+    // not as a dent. Sixteen values rather than eight, so the pattern does not
+    // repeat inside one shape.
+    static const u8 wob[16] = { 128, 162, 104, 148,  94, 156, 112, 140,
+                                134,  98, 158, 118, 150, 102, 144, 126 };
     u8 *lt, *dt, *lb, *db;
     s16 r2, x2, dy2, x, dy, yt, yb, kx, h;
     if (rx <= 0 || ry <= 0) return;
@@ -935,7 +942,7 @@ static void fx_ellipse(s16 cx, s16 cy, s16 rx, s16 ry, u8 level, u8 lumpy)
     for (dy = 0; dy <= ry; dy++) {
         while (x > 0 && (s16)(x2 + dy2) > r2) { x2 = (s16)(x2 - (2 * x - 1)); x--; }
         h = (s16)(((u16)x * (u16)kx) >> 7);
-        if (lumpy) h = (s16)(((u16)h * wob[(u8)(((u16)dy >> 2) + lumpy) & 7]) >> 7);
+        if (lumpy) h = (s16)(((u16)h * wob[(u8)((u16)dy + lumpy) & 15]) >> 7);
         if ((u16)yt < RT_H) fx_wide_row(lt, dt, (s16)(cx - h), (s16)(cx + h), level);
         if (dy && (u16)yb < RT_H) fx_wide_row(lb, db, (s16)(cx - h), (s16)(cx + h), level);
         dy2 = (s16)(dy2 + 2 * dy + 1);
@@ -953,6 +960,16 @@ static void fx_ellipse(s16 cx, s16 cy, s16 rx, s16 ry, u8 level, u8 lumpy)
 // the heart and mid-toned over most of its area, which in four greys is a grey
 // body, a black edge against the white sky, and a white heart about two fifths
 // across.
+// WHICH WAY ROUND THE MASS IS READ. The original is a bright mass on a sky it
+// has blackened; ours is on a sky that cannot be blackened, so one of the two
+// middle greys carries the body and the white heart sits in it. Dark grey is
+// the stronger step against the white sky; light grey is closer to what the
+// original's mass actually IS. Both are filmed and the person picks.
+#ifndef FX_FIRE_BODY
+#define FX_FIRE_BODY RS_DARK
+#endif
+#define FX_FIRE_FILL_L (FX_FIRE_BODY == RS_DARK ? 0x00 : 0xFF)
+#define FX_FIRE_FILL_D (FX_FIRE_BODY == RS_DARK ? 0xFF : 0x00)
 #define FX_FIRE_CORE    46      /* once the mass is a fill, this is its heart */
 #define FX_FIRE_CORE_Y  30
 
@@ -984,12 +1001,12 @@ static void fx_fire(s16 cx, s16 cy, s16 rx, s16 ry, u8 lumpy)
 {
     if (rx <= 0 || ry <= 0) return;
     if (rx * 2 >= RT_W - 48 && ry * 2 >= RT_H - 30) {
-        memset(rt_light, 0x00, RT_DRAW_BYTES);
-        memset(rt_dark, 0xFF, RT_DRAW_BYTES);
+        memset(rt_light, FX_FIRE_FILL_L, RT_DRAW_BYTES);
+        memset(rt_dark, FX_FIRE_FILL_D, RT_DRAW_BYTES);
         if (rx > FX_FIRE_CORE) rx = FX_FIRE_CORE;
         if (ry > FX_FIRE_CORE_Y) ry = FX_FIRE_CORE_Y;
     } else {
-        fx_ellipse(cx, cy, rx, ry, RS_DARK, lumpy);
+        fx_ellipse(cx, cy, rx, ry, FX_FIRE_BODY, lumpy);
     }
     fx_ellipse(cx, cy, (s16)(rx / 3), (s16)(ry / 3), RS_WHITE, (u8)(lumpy + 5));
 }
@@ -1121,8 +1138,12 @@ static void fx_meteor(s16 cx, s16 cy, u8 t, u8 n, u8 head)
         return;
     }
 
-    // The impact. The table resolves the mass again here and it is shrinking
-    // onto the map: its own radii, clamped to the budget, drawn as fire.
+    // THE IMPACT IS WIDE AND FLAT BEFORE IT IS ANYTHING ELSE. The wiki calls
+    // Meteor "an enormous meteor falling on the battlefield" over twenty-five
+    // tiles, and the table says the same thing in numbers: row 28 is 57 wide
+    // and 18 tall, and it only becomes a column (42x50) as the fire climbs
+    // back up. Clamping the height to 26 cut that climb off and left a disc.
+    // The radii are the table's, capped where the budget says.
     fx_fire(bx, by, (s16)(k->rx > FX_BLOOM_RX ? FX_BLOOM_RX : k->rx),
             (s16)(k->ry > FX_BLOOM_RY ? FX_BLOOM_RY : k->ry), (u8)(1 + (at & 3)));
     // THE EMBERS ARE THE LIGHT, AND THE LIGHT IS WHAT GIVES (§2). Twelve discs

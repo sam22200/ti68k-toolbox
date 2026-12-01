@@ -175,6 +175,16 @@ light -- and never the rock, the pillar or the camera move that carries the
 idea. Spending four hundred thousand cycles on a 160x94 blob while the thing
 the effect is named after is four pixels wide is the rule applied backwards.
 
+**A STRAY FRAME IS A BUG IN THE SHEET UNTIL YOU HAVE FILMED THE ENGINE.** Two
+images at the head of every TI panel showed the effect before the effect
+started, and the guesses were all about the engine: a leftover clock, a static
+that survived, the GIF's loop. Filming the carrier directly and looking at its
+first eight frames took one minute and they were clean. The fault was in the
+sheet: the carrier ends with `sw_write_png(argv[4])`, which with a `%d` in the
+path writes a file literally called `f%03d.png` holding the LAST screen of the
+run -- and `%` sorts before `0`, so `sorted(glob('f*.png'))` handed that ending
+back as the panel's first frame. Every panel ever filmed opened on its own end.
+
 **And verify on the ARTEFACT YOU ARE ABOUT TO SEND, not on the engine.** The
 single most expensive mistake in this whole file: Meteor's camera pan was
 traced in the engine at 46 rows and reported as working, ten times, while the
@@ -252,6 +262,13 @@ you cannot debug an understanding that was never written down.
 
 ### The outside sources, and what they are good for
 
+**`finalfantasy.fandom.com` is the one to try first** and it answers without a
+captcha. On Meteor it corrected a premise in one line -- it is TIME magick and
+not black, cast over twenty-five tiles, "warping space-time to bring an
+enormous meteor down on the battlefield". *Enormous* and *twenty-five tiles*
+are the vocabulary that made the impact wide and flat instead of a disc, and
+the shape table's own row 28 (57 wide, 18 tall) says the same thing in numbers.
+
 Look the ability up -- a FAQ, a mechanics list, a wiki, the decompilation's own
 function name. What it buys you is **the vocabulary**, not the numbers: that
 Meteor is "a meteor called down on the area", that Holy is "a pillar of light".
@@ -289,6 +306,20 @@ And past about seven tenths of the screen a shape stops being a shape:
 A frame has roughly **148,000 cycles** for `fx_play` once the board, the kept
 picture and the dimming are paid for. Price the primitive against that number
 and not against the budget, which is already spent.
+
+**And when you have to trim, trim the HEIGHT.** A filled shape costs its ROWS,
+not its area: every row is a loop turn and a `fx_wide_row` call, and the span
+inside that call is nearly free by comparison. Measured on Meteor's impact:
+
+    45 large x 28 haut     366,672        48 x 24     ~356,000
+    42 large x 28 haut     365,892   <- 3 px de moins en largeur : -800
+    52 large x 24 haut     355,384   <- 10 px de PLUS en largeur, 4 de moins
+                                        en hauteur : -11,000
+
+Which is luck as well as arithmetic here: the original's impact IS wide and
+flat, so the cheap direction and the faithful one are the same one. Check that
+before taking it -- an effect whose subject is a column pays its height, and
+then the height is not what gives.
 
 ### Then, and only then, §0a-bis -- and it is not optional
 

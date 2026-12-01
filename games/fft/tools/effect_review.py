@@ -226,12 +226,51 @@ def original_frames(effect_id, out, centre=None):
     return [im.crop((box[0], box[1], box[2] + 1, box[3] + 1)) for im in ims]
 
 
-def build_carrier(abil, work):
-    """The battle-fx carrier, once: it does not depend on which bank is staged."""
-    binary = work / 'render'
+def prim_bytes(prim):
+    """What a primitive WEIGHS. It is not zero just because it is not a bank.
+
+    A drawn effect costs no archive, and saying only that on the sheet hides
+    the thing it does cost: the shape table `effect_shape.py` writes, five
+    bytes a frame, compiled into the program where space is tightest. Holy is
+    385 bytes and Meteor 320, and a person weighing one effect against another
+    is owed both numbers.
+    """
+    names = {2: 'holy', 3: 'meteor'}
+    if prim not in names:
+        return 0
+    header = ROOT / ('games/fft/fx_shape_%s.h' % names[prim])
+    if not header.exists():
+        return 0
+    m = re.search(r'#define FX_\w+_N (\d+)', header.read_text())
+    return int(m.group(1)) * 5 if m else 0
+
+
+def gate_peak(abil):
+    """The frame cost, from the gate that decides it and not from a guess.
+
+    `check_capacity_render.py` is what says whether an effect ships: the
+    thirteen-actor board, the 68000, the 360,000 budget. The sheet carries its
+    number so that the look and the price are judged on one artefact.
+    """
+    out = sh([PY, CAMPAIGN / 'check_capacity_render.py', '--case', 'battle-fx',
+              '--fx-abil', hex(abil), '--combat-fx', '--fx-baked', '--fx-keep',
+              '--measure-only'])
+    m = re.search(r'ordinary peak (\d+)/(\d+)', out)
+    return (m.group(1), m.group(2)) if m else None
+
+
+def build_carrier(abil, work, extra=(), name='render'):
+    """The battle-fx carrier, once: it does not depend on which bank is staged.
+
+    `extra` carries the defines that make a VARIANT OF THE DRAWING rather than
+    of the bank -- which way round a mass is read, say. A bank variant is
+    filmed from one build because the bank is data; a drawing variant is not,
+    because it is code.
+    """
+    binary = work / name
     sh(['cc', '-std=gnu99', '-O1', '-w', '-DCAP_MENU', '-DCAP_FX_ABIL=%d' % abil,
-        '-o', binary, '-DRT_DRAW_ROWS=100', '-DFFT_COMBAT_FX', '-DFFT_FX_KEEP',
-        '-DFFT_FX_BAKED', CAMPAIGN / 'check_capacity_render.c',
+        *extra, '-o', binary, '-DRT_DRAW_ROWS=100', '-DFFT_COMBAT_FX',
+        '-DFFT_FX_KEEP', '-DFFT_FX_BAKED', CAMPAIGN / 'check_capacity_render.c',
         ROOT / 'runtime/core/rt_core.c', ROOT / 'runtime/platform-sw/rt_sw.c'])
     return binary
 
@@ -287,7 +326,13 @@ def film(binary, work, tag, effect_id, abil, head, bank, global_, frames, prim=N
     shots.mkdir(exist_ok=True)
     out = sh([binary, 2, frames, keys, shots / 'f%03d.png'], data)
     peak = re.search(r'peak (\d+)/(\d+)', out)
-    files = sorted(shots.glob('f*.png'))
+    # ...AND NOT THE ONE WHOSE NAME IS THE PATTERN. The carrier ends with
+    # `sw_write_png(argv[4])`, which with a `%d` in the path writes a file
+    # called `f%03d.png` holding the LAST screen of the run -- and `%` sorts
+    # before `0`, so that last screen came back as the panel's FIRST frame.
+    # Every TI panel ever filmed opened on its own ending, which is the stray
+    # first image nobody could place.
+    files = [f for f in sorted(shots.glob('f*.png')) if '%' not in f.name]
     if not files:
         sys.exit('the carrier filmed nothing for %s:\n%s' % (tag, out))
     return [Image.open(f).convert('RGB') for f in files], (peak.groups() if peak else None)
@@ -634,6 +679,11 @@ def main():
     # the same two panels with the TI one filmed off an `@N` index entry.
     ap.add_argument('--prim', type=int, default=None,
                     help='un rendu natif (fx_play.inc FXN_*) au lieu d une banque')
+    ap.add_argument('--bodies', action='store_true',
+                    help="film la masse dans les deux sens -- corps gris fonce et corps gris clair -- "
+                         "cote a cote sur la meme planche (primitive seulement)")
+    ap.add_argument('--cycles', action='store_true',
+                    help='mesure le pic de la frame avec check_capacity_render.py et le porte sur la planche')
     ap.add_argument('--ticks', type=int, default=0, help='la duree du lavage, avec --prim')
     ap.add_argument('--head', type=int, default=82, help='la portee au-dessus des pieds')
     a = ap.parse_args()
@@ -685,15 +735,26 @@ def main():
             panels = [(orig, 'ORIGINAL  (quads sur noir -- PAS une echelle)',
                        (0, len(orig) - 1))]
         binary = build_carrier(abil, work)
+        # THE TWO READINGS OF A MASS, filmed together. Our sky is white and the
+        # original's is black, so the body of a mass is one of the two middle
+        # greys and which one is a judgement, not a measurement. Both, then.
+        bodies = [('', binary)]
+        if a.bodies and a.prim is not None:
+            bodies = [('corps fonce', binary),
+                      ('corps clair', build_carrier(abil, work, ['-DFX_FIRE_BODY=RS_LIGHT'],
+                                                    'render-light'))]
+        gate = gate_peak(abil) if a.cycles else None
         rows, peak, heads = [], None, []
         for tag, extra in variants:
             if a.prim is not None:
                 heads.append(a.head)
-                shots, p = film(binary, work, tag, a.id, abil, a.head, None, a.global_,
-                                a.frames, prim=a.prim, ticks=a.ticks)
-                peak = peak or p
-                panels.append((shots, 'TI %-9s  0 Ko d archive   %d ticks   @%d'
-                               % (tag, a.ticks, a.prim), ti_span(shots, a.ticks)))
+                for label, bin_ in bodies:
+                    shots, p = film(bin_, work, tag + label, a.id, abil, a.head, None,
+                                    a.global_, a.frames, prim=a.prim, ticks=a.ticks)
+                    peak = peak or p
+                    panels.append((shots, 'TI %s  0 o + %d o de table   %d ticks   @%d'
+                                   % (label or tag, prim_bytes(a.prim), a.ticks, a.prim),
+                                   ti_span(shots, a.ticks)))
                 rows.append((tag, 0, 0, 0.0, ['@%d' % a.prim, '%d ticks' % a.ticks]))
                 continue
             bank, size, images, ticks, head = export(a.id, work / ('%s.bin' % tag), extra)
@@ -715,8 +776,9 @@ def main():
             tall = 0                    # a primitive IS the answer to that warning
         title = '%s   E%03d / %s   |   %s%s%s' % (
             name, a.id, a.abil,
-            'PRIMITIVE, 0 octet d archive' if a.prim is not None else 'viser < 10 Ko',
-            '   |   pic %s / %s cycles' % peak if peak else '',
+            ('PRIMITIVE, 0 o d archive + %d o de table' % prim_bytes(a.prim))
+            if a.prim is not None else 'viser < 10 Ko',
+            '   |   pic %s / %s cycles' % (gate or peak) if (gate or peak) else '',
             '   |   !! %d px AU-DESSUS DES PIEDS, la camera en atteint %d :'
             ' cadrage impossible, cet effet veut une primitive'
             % (tall, CAM_REACH) if tall > CAM_REACH else '')
