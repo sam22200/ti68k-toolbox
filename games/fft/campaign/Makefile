@@ -394,9 +394,16 @@ packed: $(TI_FILES)
 #   63,252  + FFT_FX_BAKED                  the same
 #   64,341  the whole layer                 the same
 #
-# So the battle has UNDER 1,888 bytes of program headroom, about 1,100 by the
-# geometry -- not the thousand this comment used to claim from a run that turned
-# out to have had no companion block and therefore no modules at all.
+# So the battle has UNDER 1,888 bytes of program headroom -- not the thousand
+# this comment used to claim from a run that turned out to have had no companion
+# block and therefore no modules at all.
+#
+# Then `FFT_CORE_COMPANION_MAX` went 13,312 -> 12,816 (502 bytes it reserved and
+# nobody used) and the 59,882 build PLAYS. 496 bytes of heap bought 496 bytes of
+# program headroom, exactly: the program is allocated at the bottom, the zone,
+# companion and depth from the top, and the scene has to fit between. So moving
+# code into any other heap block buys NOTHING, and the ceiling is now known to
+# be at least 59,882 and under 60,378.
 #
 # Where the 64,341 goes, against 57,994 with no layer:
 #
@@ -406,12 +413,11 @@ packed: $(TI_FILES)
 #     the shapes, the player, the keep's blits         0   -- MOD_FX, 7,042 bytes
 #
 # MOD_FX took 6,315 bytes out of the resident for an image inside the zone that
-# was already allocated. That is the only kind of move that pays: a kilobyte
-# added to any OTHER heap block costs exactly what a kilobyte of program costs,
-# because both eat the same hole. 2,494 bytes of the zone are still free (MOD_ZONE
-# is set by the largest other image), and after those about 2,750 remain that
-# cannot be moved anywhere -- they have to stop being compiled, or the battle has
-# to reserve less. `campaign/COMBAT_FX.md` has the arbitration.
+# was already allocated -- the only kind of move that pays. About 4,000 remain,
+# against 2,494 bytes of zone still free (MOD_ZONE is set by the largest other
+# image) and 1,166 that the nine decoded banks' drawing would give up.
+# `campaign/COMBAT_FX.md` has the arbitration, including why `draw_monster_ko`
+# and `game_scenario` are not the answer.
 #
 #	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_IMAGE native_battle.c ...
 	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a

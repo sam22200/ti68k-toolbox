@@ -1549,6 +1549,61 @@ functions outside the layer are `draw_monster_ko` (603 instructions),
 `draw_hud` (603), `game_scenario` (553), `spread_go` (474) and
 `unit_card_battle` (433).
 
+### The ceiling moves with the RAM, 1:1, and that is proven (2026-12-01)
+
+`FFT_CORE_COMPANION_MAX` was 13,312 for an image of 12,810 -- 502 bytes nobody
+used, left over from the measurement before ABI100 added three context entries.
+`core_limits.h` already says what to do with that: "reserve the measured image".
+It is **12,816** now, and the same build that failed before passes:
+
+| program | companion envelope | |
+|---:|---:|---|
+| 59,882 | 13,312 | no scene block, refused |
+| **59,882** | **12,816** | **the scene block is there, it plays** |
+
+496 bytes of heap given back bought 496 bytes of program headroom, exactly. So
+the rule is not a guess any more: **a byte anywhere in the heap costs what a
+byte of program costs**, because the program is allocated at the bottom, the
+zone/companion/depth from the top, and the scene has to fit between.
+
+Which settles two moves that look obvious and are not:
+
+- **`draw_monster_ko`** (603 instructions, ~1,970 bytes) can go to the companion
+  -- it is the same family as `draw_monster_body`, which already draws from
+  there, and the companion is the only image never evicted. But the companion's
+  envelope is now exact, so it would grow by what the resident loses. **Net
+  zero.** It was only ever worth doing while those 502 bytes of slack existed,
+  and they have been spent on something that costs nothing at all.
+- **`game_scenario`** (553 instructions) cannot move into a zone image at all:
+  it calls `mod_call(MOD_PARTY, 13, n)` and `mod_call(MOD_NATURE, 1, 0)`, which
+  load another image into the zone -- it would evict itself mid-call. That is
+  the rule `campaign/COMPANION.md` states for companion code, and it applies to
+  any image: an image may not load an image.
+
+### Where the last four kilobytes are, and are not
+
+    ceiling (measured)                 59,882 plays; under 60,378
+    the whole layer, with MOD_FX       64,341
+    still to find                      ~4,000
+
+What is left to take them from, with what each is worth:
+
+| | bytes | what it costs |
+|---|---:|---|
+| the zone's unused room (MOD_ZONE is set by another image) | 2,494 | nothing, but only wash-only code may go there |
+| `fx_baked_draw` + `fx_pool_pack_poses` | 1,166 | the nine decoded banks stop drawing |
+| shrinking the largest zone image below the next one | ~392 | that image's own work |
+
+Everything else in the resident's top twenty is a `ModCtx` callback -- the
+modules call `spread_go`, `ensure_scene`, `unit_card_battle`, `status_header`,
+`weapon_amount` -- so it is resident by contract, not by accident.
+
+And the layer cannot be shipped in pieces either, because the cycles decide
+that: `FFT_COMBAT_FX` alone peaks `battle-fx` at **386,504** against 360,000,
+and with `FFT_FX_KEEP` at **364,036**. The kept picture is what pays for the
+dimming, and the index is what the kept picture was tuned against. 60,917 for a
+combination that does not fit the frame is not a milestone.
+
 ### What was measured before, and still holds
 
 The layer is still off, and now we know by how much. In TiEmu on a Titanium with

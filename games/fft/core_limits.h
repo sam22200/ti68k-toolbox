@@ -42,9 +42,16 @@
 // Preserve42 actor frames/depth18488.
 // ABI98 adds four context bytes to each image: graphics4132, cold reader3546.
 // The knockback moved in with the damage maths (fft.c, "THE DAMAGE MATHS"):
-// 12,798 measured. It is what bought the effect layer its last 923 resident
-// bytes, and the block is heap, where the resident is a hard AMS limit.
-#define FFT_CORE_COMPANION_MAX 13312U
+// 12,798 measured, then 12,810 once ABI100 added the effect image's three
+// context entries.
+//
+// 2026-12-01: back to the measured image, as the paragraph above says to do.
+// 13,312 was reserving 502 bytes nothing used, and the battle has under 1,888
+// of program headroom (campaign/COMBAT_FX.md) -- heap and program eat the same
+// hole, so 496 bytes here are 496 bytes of program. Also the floor for pool
+// block 0, which a recorded program unpacks into: 9,510 at most, and 12,816
+// clears it.
+#define FFT_CORE_COMPANION_MAX 12816U
 typedef u8 CoreTileId;                  // compact node0..255, includes both floors
 typedef u16 CoreTileCount;              // can represent count256 and loop endpoint
 typedef struct { u8 x, z_layer; } CoreTilePosition; // z in bits0..4; layer in bit5
