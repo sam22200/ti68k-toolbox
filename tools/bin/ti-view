@@ -60,8 +60,13 @@ SKIP = {'.git', 'tools', 'sources', 'node_modules', '__pycache__'}
 LIMIT = 80
 DECISION_SUFFIX = '.ti-view-decision'
 MAX_AGE = 6 * 3600                     # the default window: what was captured today, not ever
-LISTING_VERSION = 4                    # the two-step verdict; reload open gallery pages
+LISTING_VERSION = 5                    # in-place acks; reload open gallery pages
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+
+def _js(value):
+    """A string literal safe to drop inside an HTML onclick attribute."""
+    return "'" + value.replace('\\', '\\\\').replace("'", "\\'").replace('"', '&quot;') + "'"
+
 
 def marker_state(marker):
     """(batch, acknowledged) for a decision marker.
@@ -159,12 +164,46 @@ body{{margin:0;padding:12px;background:#222;color:#ddd;font:14px -apple-system,s
 .badge.now{{background:#ff4d4d;color:#fff}}
 .badge.ack{{background:#2d7;color:#063}}
 .decision.ack{{border-color:#2d7}}
-.commit{{background:#2d7;color:#063;border:0;border-radius:3px;padding:5px 12px;
+.commit{{background:#2d7;color:#063;border:0;border-radius:3px;padding:6px 14px;
   font:bold 13px -apple-system,sans-serif;cursor:pointer;margin-left:6px}}
+.tap{{display:inline-block;background:#333;color:#9cf;border:1px dashed #577;border-radius:3px;
+  padding:3px 10px;font-size:12px;cursor:pointer;margin-left:6px;user-select:none}}
+.decision.ack .tap::after{{content:"annuler le Vu"}}
+.decision .tap::after{{content:"appuyer ici, ou sur l'image, pour marquer Vu"}}
 img{{max-width:100%;image-rendering:pixelated;background:#555;min-width:min(480px,100%)}}
 .decision img{{cursor:pointer}}
 </style></head><body>{body}<script>
-const v={stamp!r};setInterval(()=>fetch('/stamp'+location.search).then(r=>r.text()).then(s=>{{if(s!==v)location.reload()}}),2000);
+// The stamp poller reloads the page when the gallery changes on disk. An ack
+// is OUR change, so it must not cost a reload: the page would re-fetch every
+// GIF on it -- a megabyte apiece -- and that was the whole of "c'est super
+// lent a changer". The card is updated in place and the local stamp is moved
+// forward so the poller stays quiet.
+let v={stamp!r};
+function sync(){{return fetch('/stamp'+location.search).then(r=>r.text()).then(s=>{{v=s}})}}
+function ack(p,el){{
+  const card=el.closest('.c');
+  fetch('/ack?p='+encodeURIComponent(p)).then(r=>r.text()).then(st=>{{
+    card.classList.toggle('ack',st=='ack');
+    const b=card.querySelector('.badge');
+    if(b){{b.className='badge'+(st=='ack'?' ack':' now');b.textContent=st=='ack'?'Vu':'À décider';}}
+    count();return sync();
+  }});
+}}
+function count(){{
+  const n=document.querySelectorAll('.decision.ack').length;
+  const b=document.getElementById('commit');
+  b.style.display=n?'':'none';b.textContent='Valider les Vu ('+n+')';
+}}
+function commit(){{
+  fetch('/commit').then(()=>{{
+    // They are normal captures now, so they leave this view at once instead of
+    // waiting for a reload -- which is what "on ne devrait plus les voir" asks.
+    document.querySelectorAll('.decision.ack').forEach(c=>c.remove());
+    count();return sync();
+  }});
+}}
+count();
+setInterval(()=>fetch('/stamp'+location.search).then(r=>r.text()).then(s=>{{if(s!==v)location.reload()}}),2000);
 </script></body></html>"""
 
 class Handler(BaseHTTPRequestHandler):
@@ -206,7 +245,8 @@ class Handler(BaseHTTPRequestHandler):
                 if os.path.exists(marker):
                     _, acked = marker_state(marker)
                     set_ack(marker, not acked)
-                return self.send(200, 'text/plain', b'ok')
+                    return self.send(200, 'text/plain', b'wait' if acked else b'ack')
+                return self.send(200, 'text/plain', b'wait')
             return self.send(404, 'text/plain', b'not found')
         if url.path == '/commit':
             # The verdict: every acknowledged tile drops its marker and becomes
@@ -239,21 +279,22 @@ class Handler(BaseHTTPRequestHandler):
             badge = ('<span class="badge ack">Vu</span> ' if acked
                      else '<span class="badge now">À décider</span> ' if fresh
                      else '<span class=badge>Décision</span> ' if decision is not None else '')
-            click = (f' onclick="fetch(\'/ack?p={urllib.parse.quote(p)}\')'
-                     f'.then(()=>location.reload())"' if decision is not None else '')
+            # The picture is the target, and so is a labelled strip beside the
+            # name: on a tablet "click the tile" is not discoverable, and a
+            # person should not have to guess where the hit area is.
+            call = f'ack({_js(p)},this)'
+            click = f' onclick="{call}"' if decision is not None else ''
+            tap = f'<span class=tap{click}></span>' if decision is not None else ''
             return (f'<div class="c{cls}"><p>{badge}{html.escape(self.rel(p))} '
                     f'{"<span class=g>GIF</span> " if p.lower().endswith(".gif") else ""}'
                     f'<span class="t">Fichier modifié le '
-                    f'{time.strftime("%d/%m/%Y %H:%M:%S", time.localtime(m))}</span></p>'
+                    f'{time.strftime("%d/%m/%Y %H:%M:%S", time.localtime(m))}</span>{tap}</p>'
                     f'<img{click} src="/img?p={urllib.parse.quote(p)}&m={m}"></div>')
         body = ''.join(card(*row) for row in s) or '<p>No PNG/GIF yet.</p>'
         age_link = ('<a href="/?age=all">Tout l\'historique</a>' if max_age
                     else '<a href="/">Six dernières heures</a>')
-        n_ack = sum(1 for row in scan(self.roots, EXTS, 0, False)
-                    if row[2] is not None and row[4])
-        commit = (f'<button class=commit onclick="fetch(\'/commit\')'
-                  f'.then(()=>location.reload())">Valider les Vu ({n_ack})</button>'
-                  if n_ack else '')
+        commit = ('<button id=commit class=commit onclick="commit()" '
+                  'style="display:none">Valider les Vu (0)</button>')
         body = (f'<nav><a href="/">All</a><a href="/?only=gif">GIF only</a>'
                 f'<a href="/?only=latest">À décider seulement</a>{age_link}'
                 f'<span class="t">'
