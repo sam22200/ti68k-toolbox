@@ -112,6 +112,39 @@ effect, kept in the session's own scratchpad, read perfectly well.
 **Before calling an effect illegible, try it bigger** (§11f). An effect made of
 thin strokes needs the size that a solid shape does not.
 
+## La carte reste, et ce que le travelling de Meteor coute
+
+Meteor prenait un **cut-away** : la carte devenait un champ plat et seules les
+deux unites de l'action etaient dessinees, pour tout le lavage. Regarde image
+par image sur la planche de revue, ce n'etait pas un compromis mais un trou --
+sur douze images tirees du panneau, quatre montraient le plateau, deux
+l'explosion, et le reste un rectangle gris vide avec une silhouette debout
+dedans. Le cut-away est retire pour **tout effet baked** (`fx_play.inc`,
+`fx_tall` et `fx_cutaway_action`).
+
+Le prix est le travelling. `bg_usable()` (`fft.c`) exige
+`W->bg_y == st.camy` : l'image gardee est une copie alignee sur l'ecran, et la
+camera qui bouge d'une ligne la rend inutile. Mesure, sur le meme porteur a 13
+acteurs :
+
+    cut-away + pan (avant)            300 034   0 image servie
+    carte + pan                       384 348   25 servies
+    + les poses tenues pendant le lavage  371 772   25 servies
+
+La derniere ligne tient la concession que l'image gardee faisait deja -- pendant
+un lavage les unites qui ne sont pas dans l'action tiennent leur pose -- etendue
+aux images ou la camera bouge et ou la copie ne peut donc pas servir. Elle rend
+aussi Night Sword meilleur : 344 074 -> 342 920.
+
+**Meteor depasse donc le budget de 3,3 %**, sur l'image de pointe seulement :
+29 images/s au lieu de 30 pendant le pan. PC et 68000 sont d'accord (checksum
+0051 des deux cotes), ce qui etait le vrai risque : le palier de camera etait
+reputé sur *parce que* Meteor prenait le cut-away.
+
+**La hauteur de camera des deux primitives passe de 82 a 66.** A 82 la victime
+etait collee au bas de l'ecran et la cloche de Holy jouait a moitie hors cadre ;
+a 66 la carte remplit l'image. L'index : `0x00f:@2:66:56 0x02c:@3:66*:96`.
+
 ## Known, and not fixed: Flare is over the frame budget
 
 `check_capacity_render.py --combat-fx --fx-keep --fx-baked --fx-abil 0x01f
@@ -121,8 +154,9 @@ thin strokes needs the size that a solid shape does not.
     0x011 Fire 2 297 502   0x020 Haste 297 496   0x09b Stasis Sword 332 754
     0x09c Split Punch 333 644   0x09d Crush Punch 321 182
     0x09e Lightning Stab 342 416   0x0a4 Dark Sword 335 126
-    0x09f Holy Explosion 334 914   0x00f Holy 316 624   0x02c Meteor 300 034
-    0x0a5 Night Sword 344 074      0x09b Stasis Sword 343 418
+    0x09f Holy Explosion 334 914   0x00f Holy 354 274   0x02c Meteor 371 772*
+    0x0a5 Night Sword 342 920      0x09b Stasis Sword 343 418
+    (* Meteor : 3,3 % au-dessus, assume -- la section ci-dessus)
 
 It predates the two primitives and has nothing to do with them -- Flare is a
 bank and goes through `fx_baked_draw` -- but it is the one effect in `ffex`

@@ -701,17 +701,54 @@ cost a measurement:
   of every ability cost about 40,000 cycles a frame to the whole catalogue;
   `fx_baked_for` is a no-op once the ability is resolved and is what to call.
 
-With that, Meteor takes the cut-away for its whole wash -- which is what the
-original does, the map at 4.8 of 52.9 -- and the camera pan it needs becomes
-affordable: **300,034 cycles** against 416,960 with neither, and every other
-effect in the catalogue unchanged (Night Sword 344,074, Stasis Sword 343,418,
-Holy 316,624, Holy Explosion 334,914).
-
 **And the tick gate below `fx_washing()` is the ICE PILLAR's, not everyone's.**
 It ends the cut-away at 46 ticks, which is right for a spike that is over by
-then and wrong for a 64-tick wash: Meteor's map came back for the last quarter
-of its own blast, with the kept picture already banned, and that frame measured
-379,414.
+then and wrong for a 64-tick wash.
+
+### ...AND THEN THE CUT-AWAY WAS REMOVED ALTOGETHER  (2026-11-30)
+
+The fix above made Meteor's cut-away cheap and sound. **Looking at the result
+frame by frame said it should not exist.** Twelve images pulled out of the TI
+panel of the review sheet: four the board, two the blast, and the rest an empty
+grey rectangle with one silhouette standing in it. The map is what an effect
+plays OVER, and the accepted four-grey mock-up keeps it.
+
+So `fx_tall()` and `fx_cutaway_action()` return 0 for every baked effect. The
+cost is the travelling, and it is `bg_usable()` that charges it: the kept
+picture is a copy ALIGNED ON THE SCREEN, so `W->bg_y != st.camy` makes it
+worthless and the frame repays the view copy (105k against 25k), the unit pass
+(~200k) and the dimming (42k).
+
+    cut-away + pan (the version above)    300,034   0 frames served
+    the map + the pan                     384,348   25 served
+    + poses held through the wash         371,772   25 served
+
+The last line extends the concession the kept picture already makes -- during a
+wash the units that are NOT in the action hold their pose -- to the frames where
+the camera moves and the copy therefore cannot serve. It pays everywhere:
+**Night Sword 344,074 -> 342,920**.
+
+Meteor is then **3.3 % over the 360,000 budget**, on the peak frame only: 29
+frames a second instead of 30 while the camera pans. PC and 68000 agree
+(checksum 0051 both sides, asserted before the cycle gate) -- which was the real
+risk, because the camera's HOLD was called safe precisely *because* Meteor took
+the cut-away and had no kept picture to serve mid-wash. It has one now, and they
+still agree.
+
+### THE CAMERA HEAD IS PART OF THE PICTURE, not just of the framing
+
+Holy's bell looked like a white band creeping up from the bottom edge. Half of
+that was four numbers (below) and **half was `head 82`**, which puts the victim
+at the very bottom of a hundred-row screen: the bell, centred ten rows above her
+feet with a radius of forty, was then half off-screen and only its top arc
+showed. At `head 66` the map fills the frame and the bell is a bell.
+
+Measure the shape on the accepted mock-up before blaming the drawing: largest
+white connected component, frame by frame, the sheet being the 160x100 screen at
+x2. Holy's bell **opens at rx 24 / ry 35 -- TALLER than wide -- and grows to
+rx 79 / ry 40**, ten rows above the feet throughout. What was shipped grew
+`14 -> 154` wide by `6 -> 40` tall: a flat sliver on the ground that ended twice
+as wide as the screen, and never read as a bell at all.
 
 ### Superseded: the note that said this was known and not fixed
 
@@ -1580,6 +1617,25 @@ brightness, which is the dim); the DECODER says how long it lasts. And it does
 not start until about frame 140, after the walk and the camera, so a 460-frame
 film stopped a hundred and forty frames short of the end -- every time, which
 is what "il manque la fin" was through four rounds of fixing the window.
+
+**CHOOSING THE IMAGES AND TIMING THEM ARE TWO DECISIONS, not one.** Once the
+film was long enough the sheet still stuttered, and only on the fast parts. Two
+faults, both measured on the cached film rather than argued about:
+
+* `pick()` spaces its samples along the CUMULATIVE CHANGE, which is right -- it
+  is what stops the blast getting two images while a slow pan gets fifty-six.
+  But it cannot go below one source frame: when a single frame changes more
+  than the per-image budget `total / (n - 1)`, the walk stands still and the
+  next image jumps two. On Meteor's film that happened **nine times out of
+  seventy, all during the fall**: the sheet showed 15, 27, 30, *0*, 26, *0*, 21
+  of change where the median was 9. Make the walk strictly increasing;
+* **one duration for every image is a lie about the pace.** The step between
+  two chosen images ran from one source frame to **eighty-six** -- a second and
+  a half of battle -- and both were held 110 ms. Hold each image for the time
+  it really stands for, taken from the reference panel's clock, floored at
+  60 ms (a GIF counts in hundredths and browsers turn anything under 20 ms into
+  100) and capped at 400 so a still stretch cannot stall the sheet. Meteor then
+  plays 70 images in 7.70 s against a real window of 7.85 s.
 
 **And the target has to be somewhere the effect can be SEEN.** A tall effect
 needs a unit standing high with open sky above it, not merely an unobstructed
