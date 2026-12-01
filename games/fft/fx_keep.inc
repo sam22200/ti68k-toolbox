@@ -1,3 +1,4 @@
+#if MOD_CORE
 // The picture an effect plays over does not change, so stop rebuilding it.
 //
 // During a wash the camera stands still, the scenery is dimmed the same way every
@@ -67,7 +68,6 @@ long fx_keep_left_min = 32000, fx_keep_left_max = -32000, fx_keep_tries;
 unsigned char fx_keep_when[64]; unsigned char fx_keep_when_n;   /* act_t de chaque composition */
 #endif
 
-#define FX_KEEP_SLICES 4            // frames the copy is spread over
 
 static u8 fx_keep_focus(void)
 {
@@ -132,6 +132,12 @@ static u8 fx_keep_wants(void)
 #define FX_SLIDE_MAX 40
 #endif
 
+#endif  /* MOD_CORE: the three routines that do the keep's WORK follow, and they
+           are 1,136 bytes that run only during a wash -- so they live in MOD_FX
+           with the shapes (fx_keep.h says how their state crosses). */
+#define FX_KEEP_SLICES 4            // frames the copy is spread over (both halves read it)
+#if FX_DRAW_HALF
+
 // The band's share of the scene, written straight into `W->bg` at the NEW camera row.
 // `copy_view` does the same thing for the whole window; this is its row range, and the
 // rows above the scene are left white, exactly as `copy_view` leaves them (both planes
@@ -170,6 +176,9 @@ static void fx_slide_bg(void)
     W->bg_y = st.camy;                     // the copy is aligned again, so `bg_usable()` holds
     fx_slide_rows(fx_slide_y0, rows);      // ...and the band holds the scene, with no units yet
 }
+
+#endif  /* FX_DRAW_HALF */
+#if MOD_CORE
 
 // Which units have to be drawn again: the ones whose box reaches into the band. Drawing one
 // that did not need it only repeats pixels the slide already carries, so the box is taken
@@ -237,6 +246,9 @@ static u8 fx_keep_serve(const u8 *vis)
     if (fx_keep_on) { fx_keep_on = 0; W->bg_ok = W->bg_part = 0; }
     return 0;
 }
+
+#endif  /* MOD_CORE */
+#if FX_DRAW_HALF
 
 // Called after the unit pass and BEFORE the dimming. Two reasons it goes there and
 // not after: the dimming is only 42k against the 200k of the unit pass, so keeping
@@ -318,6 +330,9 @@ static void fx_keep_save(const Feet *f, const u8 *vis)
     /* the four quarters were reserved in the frame's booking */
 }
 
+#endif  /* FX_DRAW_HALF */
+#if MOD_CORE
+
 // The focused unit again, over whatever has just been drawn on it.
 static void fx_keep_draw_focus(const Feet *f, const u8 *vis)
 {
@@ -340,3 +355,4 @@ static void fx_keep_draw(const Feet *f, const u8 *vis)
         draw_unit_covered(f[i].x - st.camx, f[i].y - st.camy, st.rot, i, &W->cover[i]);
     }
 }
+#endif  /* MOD_CORE */

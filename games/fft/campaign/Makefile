@@ -381,33 +381,37 @@ package-probe:
 	$(ROOT)/tools/bin/ti-cc -o x/package/heapprob probe_package.c
 packed: $(TI_FILES)
 	$(MAKE) -C ../opening banks
-# THE EFFECT LAYER IS STILL OFF, AND THE WALL IS NOW MEASURED ON BOTH SIDES.
+# THE EFFECT LAYER IS STILL OFF, AND THE CEILING IS NOW BISECTED.
 #
 # It links. It does not RUN, and those are not the same test: the battle unpacks
-# into one AMS block and its ~53 KB scene allocation needs another, so a few
-# hundred bytes of program decide whether that second one still exists.
+# at the bottom of the heap, the zone/companion/depth are taken from the top, and
+# the scene's 53,952-byte block has to fit between. Four runs in TiEmu on a
+# Titanium with HW3Patch, each from a core installed on the clean `hw3` state,
+# Gariland entered by `fftbat(261)`:
 #
-# Measured in TiEmu on a Titanium with HW3Patch, Gariland entered by
-# `fftbat(261)` from an installed core:
+#   57,994  no layer                        the scene block is there, it PLAYS
+#   59,882  FFT_COMBAT_FX + MOD_FX          no scene block, "need 103 KB, free 67 KB"
+#   63,252  + FFT_FX_BAKED                  the same
+#   64,341  the whole layer                 the same
 #
-#   program 64,315  (fx_play stubbed out)    the battle PLAYS, heap block 53,952 present
-#   program 65,443  (MOD_FX carries the
-#                    shapes, the rest in)    "Not enough RAM: need 103 KB, free 66 KB"
+# So the battle has UNDER 1,888 bytes of program headroom, about 1,100 by the
+# geometry -- not the thousand this comment used to claim from a run that turned
+# out to have had no companion block and therefore no modules at all.
 #
-# The wall is between them, about 1,100 bytes away, and `BATTLE_RAM_BYTES` is
-# 102,784 on both sides: it is the PROGRAM that has to give, not the battle.
-#
-# Where the 65,443 goes, against 57,959 with no layer at all:
+# Where the 64,341 goes, against 57,994 with no layer:
 #
 #   + FFT_COMBAT_FX  dimming, focus, schedule      2,036
-#   + FFT_FX_KEEP    the kept picture              1,960
+#   + FFT_FX_KEEP    the kept picture              1,960   (its WORK is in MOD_FX)
 #   + FFT_FX_BAKED   index, banks, programs        3,450
-#     the shapes and the program player                0  -- they are MOD_FX now
+#     the shapes, the player, the keep's blits         0   -- MOD_FX, 7,042 bytes
 #
-# MOD_FX took 5,213 bytes out of the resident for a 5,880-byte image inside the
-# zone that was already allocated: no new RAM at all, which is the only kind of
-# move available -- the battle heap keeps about 1.4 KB free. The next piece has
-# to come out of those three lines; `campaign/COMBAT_FX.md` has the arbitration.
+# MOD_FX took 6,315 bytes out of the resident for an image inside the zone that
+# was already allocated. That is the only kind of move that pays: a kilobyte
+# added to any OTHER heap block costs exactly what a kilobyte of program costs,
+# because both eat the same hole. 2,494 bytes of the zone are still free (MOD_ZONE
+# is set by the largest other image), and after those about 2,750 remain that
+# cannot be moved anywhere -- they have to stop being compiled, or the battle has
+# to reserve less. `campaign/COMBAT_FX.md` has the arbitration.
 #
 #	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_IMAGE native_battle.c ...
 	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a

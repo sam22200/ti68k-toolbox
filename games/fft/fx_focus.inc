@@ -1,3 +1,6 @@
+#define FX_ALL 255
+#define FX_NO_UNIT 255                  // what a caller passes for "dim everything"
+#if MOD_CORE
 // Focus dimming for combat effects: step 1 of campaign/COMBAT_FX.md -- the palette,
 // the focus and the restoration. No effect, primitive or asset lives here.
 //
@@ -40,8 +43,6 @@
 //   0        off
 //   1..n     on, unit n-1 stays bright
 //   FX_ALL   on, nothing stays bright
-#define FX_ALL 255
-#define FX_NO_UNIT 255                  // what a caller passes for "dim everything"
 
 // The 160 visible pixels of a row are its first five long words (screen_scene()).
 //
@@ -78,33 +79,40 @@ static void fx_focus(u8 unit, u8 on)
 // After the units are drawn and before the HUD. Returns whether it dimmed, so the frame
 // budget is charged for what happened rather than for what was asked.
 static u8 fx_wash_tail(void);           // fx_play.inc: the result is up, do not dim
-static u8 fx_apply(const Feet *f, const u8 *vis)
+#endif  /* MOD_CORE: the dimming itself follows, and it draws */
+#if FX_DRAW_HALF
+// THE DIMMING AND THE UNIT IT SPARES. 490 bytes of resident that run only while
+// `W->fx_sel` is set -- a wash -- so they go with the shapes (MOD_FX).
+//
+// `lit` is the two reasons the picture stays bright, decided by the schedule,
+// which stays resident: a cut-away is a flat field with nothing to dim, and the
+// tail of a wash has the result up. They used to be two branches with the same
+// body as the third; one body is both smaller and easier to be sure of.
+static u8 fx_apply_lit(const Feet *f, const u8 *vis, u8 lit)
 {
     u8 sel = W->fx_sel;
     if (!sel) return 0;
-    if (fx_tall()) {                    // a cut-away is a flat field: nothing to dim
-        if (sel != FX_ALL && --sel < NUNIT && vis[sel])
-            draw_unit_covered(f[sel].x - st.camx, f[sel].y - st.camy, st.rot, sel, &W->cover[sel]);
-        return 0;
-    }
-    if (fx_wash_tail()) {
-        // The result is up and the effect is ending: the picture comes back lit.
-        if (sel != FX_ALL && --sel < NUNIT && vis[sel])
-            draw_unit_covered(f[sel].x - st.camx, f[sel].y - st.camy, st.rot, sel, &W->cover[sel]);
-        return 0;
-    }
-    fx_dark();
+    if (!lit) fx_dark();
     // The focused unit returns to normal brightness, still occluded by the scenery:
     // its cover mask is the one the ordinary pass just used. A unit out of the view has
     // no mask and nothing to redraw, which is why vis is checked and not just the index.
     if (sel != FX_ALL && --sel < NUNIT && vis[sel]) {
 #ifdef FFT_FX_KEEP
         // The ordinary pass skipped this unit so that it would not be baked, and
-        // the weapon it may be swinging went with it.
-        if (st.mode == M_ACT && sel == st.atk)
+        // the weapon it may be swinging went with it. Only when the picture was
+        // dimmed: a cut-away never took it out in the first place.
+        if (!lit && st.mode == M_ACT && sel == st.atk)
             draw_weapon(f[sel].x, f[sel].y, sel, f[sel].depth);
 #endif
         draw_unit_covered(f[sel].x - st.camx, f[sel].y - st.camy, st.rot, sel, &W->cover[sel]);
     }
-    return 1;
+    return (u8)!lit;
 }
+#endif  /* FX_DRAW_HALF */
+#if MOD_CORE
+static u8 fx_apply(const Feet *f, const u8 *vis)
+{
+    if (!W->fx_sel) return 0;
+    return FX_APPLY(f, vis, (u8)(fx_tall() || fx_wash_tail()));
+}
+#endif  /* MOD_CORE */

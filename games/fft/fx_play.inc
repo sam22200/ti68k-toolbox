@@ -61,36 +61,6 @@ static void fx_rec(const char *op, int a, int b, int c, int d, int e, int f, int
 
 #define FX_FLASH 4                      // frames of impact flash from ACT_HIT
 
-// WHICH HALF OF THIS FILE THE BUILD COMPILES.
-//
-// `fx_play` was measured at 1,865 instructions -- the third biggest function in
-// the battle resident, ahead of `draw_monster_ko`, `draw_hud` and
-// `game_scenario` -- because -Os inlines the whole shape toolbox and the
-// program player into it. 6,217 bytes, and the resident is 5,018 over the AMS
-// limit with the layer on: that mass IS the reason the effects do not ship
-// (campaign/COMBAT_FX.md).
-//
-// So the file has two halves. The DRAWING half -- the shapes, the program
-// player, `fx_draw` -- is the mass, touches nothing of the battle but the two
-// plane pointers, and is reached from exactly one place. It goes into its own
-// module image on the TI. The SCHEDULING half -- the clocks, the index, the
-// pool, the camera -- is read every frame and stays resident.
-//
-// On the PC and in any build without modules both halves are the same program,
-// so the two draw the same pixels and the checksums compare like for like.
-// It is OPT-IN, and that is deliberate: `FFT_MODULES` is on for every check
-// carrier built for the 68000 as well as for the shipped program, and a carrier
-// has no module bank to load an image out of. Only the battle the campaign
-// packages ships passes `FFT_FX_IMAGE`; everything else keeps both halves and
-// goes on comparing the same pixels.
-#ifdef FFT_MODULE
-#define FX_DRAW_HALF MOD_PART(MOD_FX)
-#elif defined(FFT_FX_IMAGE)
-#define FX_DRAW_HALF 0
-#else
-#define FX_DRAW_HALF 1
-#endif
-
 // The table's primitives. Named here because both halves read them: the table
 // itself is resident and `fx_draw`, which dispatches on it, is in the image.
 enum { FXP_NONE, FXP_RING, FXP_SLASH, FXP_BURST, FXP_BEAM, FXP_COLUMN, FXP_MOTES, FXP_SPIKE };
@@ -2353,17 +2323,6 @@ static void fx_image(const FxArgs *A)
     fx_draw(A->which, A->dt, A->ax, A->ay, A->bx, A->by);
 }
 
-// THE IMAGE'S ONE DOOR. It draws and returns; it reads nothing of the battle
-// but the two plane pointers, which is why the cut is here and not anywhere
-// else in this file.
-#if !MOD_CORE && MOD_PART(MOD_FX)
-u16 mod_entry(u8 op,u8 a)
-{
-    (void)a;
-    if(op==250&&M.fx_args)fx_image(M.fx_args);
-    return 0;
-}
-#endif
 #endif  /* FX_DRAW_HALF */
 #if MOD_CORE
 

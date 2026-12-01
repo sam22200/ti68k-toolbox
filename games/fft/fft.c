@@ -664,6 +664,11 @@ static void grid_tables(void)
 #endif
 
 #endif
+// Both halves of the effect layer need these whether or not this build has
+// modules: `FX_DRAW_HALF` decides which half every file below compiles, and the
+// PC has no `module.h` to carry them in.
+#include "fx_args.h"
+#include "fx_keep.h"
 #if defined(FFT_MODULES) || defined(FFT_MODULE)
 #include "module.h"
 #ifdef FFT_MODULES
@@ -696,14 +701,19 @@ static u8 bg_usable(void);
 // the same three bytes and leave the signature alone. They need no reset -- a stale
 // `fx_keep` is cleared the first time `bg_usable()` says the copy is not current,
 // which a new battle guarantees.
-static u8 fx_keep_on;               // W->bg holds the FINISHED picture, not the scene
-static u16 fx_keep_what;            // what it is a picture of (fx_keep.inc)
-static u8 fx_keep_slice;            // rows kept so far, a slice a frame
+// ONE STRUCT AND NOT SIX STATICS, because MOD_FX reads and writes them too
+// (fx_keep.h): the keep's work moved there with the shapes and an image has no
+// statics of the resident's. The names below are unchanged everywhere else.
+static FxKeep fx_keep_s;
+#define fx_keep_on    fx_keep_s.on       // W->bg holds the FINISHED picture, not the scene
+#define fx_keep_what  fx_keep_s.what     // what it is a picture of (fx_keep.inc)
+#define fx_keep_slice fx_keep_s.slice    // rows kept so far, a slice a frame
 // ...and when the camera MOVES, the rows the picture travels this frame. The pan is
 // purely vertical, so the kept picture is still the right picture -- just at the
 // wrong offset -- and following it costs a memmove instead of a rebuild (fx_keep.inc).
-static s16 fx_slide_d;              // rows the camera moved (0: no slide this frame)
-static s16 fx_slide_y0, fx_slide_n; // the band that came in, which holds nothing yet
+#define fx_slide_d  fx_keep_s.slide_d   // rows the camera moved (0: no slide this frame)
+#define fx_slide_y0 fx_keep_s.slide_y0  // the band that came in, which holds nothing yet
+#define fx_slide_n  fx_keep_s.slide_n
 static void fx_slide_bg(void);      // fx_keep.inc, called from screen_scene
 #endif
 
@@ -7859,31 +7869,77 @@ u16 mod_entry(u8 op, u8 a)
 // and each one can load another image, which would evict this one from under
 // the next frame and cost a 48,612-cycle reinstall inside the budget. This
 // binds and calls, the way `companion_body` does.
-static void fx_zone_image(const FxArgs *A)
+static void fx_dark(void);              // fx_focus.inc, below: the asm dimming
+static u16 fx_zone_call(u8 op,const FxArgs *A)
 {
     const u8 *m=mod_images[MOD_FX];
     ModCtx *x;
-    if(!mod_zone||!m)return;
+    if(!mod_zone||!m)return 0;
     if(mod_id!=MOD_FX+1){mod_install(MOD_FX,(u8 *)mod_zone);mod_id=(u8)(MOD_FX+1);}
     x=(ModCtx *)((u8 *)mod_zone+RD16(m,4));
+    // Bound here and not in `mod_defaults`, which is assembled long before any
+    // of the three exists in this file. Four stores a call, against a frame.
     x->fx_args=A;
-    ((u16 (*)(u8,u8))((u8 *)mod_zone+RD16(m,2)))(250,0);
+#ifdef FFT_FX_KEEP
+    x->fx_keep=&fx_keep_s;
+#endif
+    x->ctx_fx_dark=fx_dark;
+    x->ctx_draw_weapon=draw_weapon;
+    return ((u16 (*)(u8,u8))((u8 *)mod_zone+RD16(m,2)))(op,0);
 }
-#define FX_IMAGE(a) fx_zone_image(a)
+#define FX_IMAGE(a) fx_zone_call(250,(a))
+// The three the keep and the dimming ask for. ONE shared `FxArgs` and not one
+// per thunk: a fresh struct on the stack at each of the three call sites is the
+// same fields written three times, in code.
+//
+// `scene_ver` is the resident's, and the copy stamps it into `W->bg_ver`, so it
+// travels with the rest of the keep's state.
+static FxArgs fx_zone_args;
+static u16 fx_zone_do(u8 op,const Feet *f,const u8 *vis,u8 lit)
+{
+    fx_zone_args.f=f; fx_zone_args.vis=vis; fx_zone_args.lit=lit;
+#ifdef FFT_FX_KEEP
+    fx_keep_s.ver=scene_ver;
+#endif
+    return fx_zone_call(op,&fx_zone_args);
+}
+#define FX_APPLY(f,vis,lit) ((u8)fx_zone_do(247,(f),(vis),(lit)))
+#ifdef FFT_FX_KEEP
+static void fx_slide_bg(void){fx_zone_do(248,RT_NULL,RT_NULL,0);}
+static void fx_keep_save(const Feet *f,const u8 *vis){fx_zone_do(249,f,vis,0);}
+#endif
+#endif
+#ifndef FX_APPLY
+#define FX_APPLY(f,vis,lit) fx_apply_lit((f),(vis),(lit))
 #endif
 // The effect layer. `fx_play.inc` carries two halves and compiles whichever this
 // build asks for (its own header says which): the resident keeps the schedule,
 // MOD_FX keeps the shapes.
 #if (MOD_CORE || MOD_PART(MOD_FX)) && defined(FFT_COMBAT_FX)
-#if MOD_CORE
 #ifdef FFT_FX_KEEP
 static void fx_keep_save(const Feet *f, const u8 *vis);   // fx_keep.inc, after the unit pass
 #endif
 #include "fx_focus.inc"      // combat-effect focus: campaign/COMBAT_FX.md
-#endif
 #include "fx_play.inc"       // and its schedule and primitives
-#if MOD_CORE && defined(FFT_FX_KEEP)
+#ifdef FFT_FX_KEEP
 #include "fx_keep.inc"       // ...and the finished picture kept across its frames
+#endif
+// THE IMAGE'S DOOR, once all three files are in: it draws, it dims, it keeps,
+// and it reads nothing of the battle that `ModCtx` does not already carry.
+#if !MOD_CORE && MOD_PART(MOD_FX)
+u16 mod_entry(u8 op,u8 a)
+{
+    const FxArgs *A=M.fx_args;
+    (void)a;
+    if(!A)return 0;
+    if(op==250){fx_image(A);return 0;}
+    if(op==247)return fx_apply_lit(A->f,A->vis,A->lit);
+#ifdef FFT_FX_KEEP
+    if(op==249){fx_keep_save(A->f,A->vis);return 0;}
+    if(op==248){fx_slide_bg();return 0;}
+#endif
+    return 0;
+}
 #endif
 #endif
 #if MOD_CORE

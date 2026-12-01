@@ -1473,7 +1473,83 @@ With both fixed the three effects are bit-identical to before the split:
 **A1D3 336k, 1261 355k, 296A 358k**, all under 360,000, and `combat-fx` 510,
 `fx-parade` 28, `catalog-fx` 5 with no failure.
 
-### The wall, measured on both sides (2026-12-01)
+### The keep and the dimming followed the shapes (2026-12-01)
+
+`fx_play` was not the only thing in the resident that runs ONLY during a wash.
+Measured by stubbing one body at a time:
+
+| | bytes |
+|---|---:|
+| `fx_keep_save` | 564 |
+| `fx_apply` (the dimming and the unit it spares) | 490 |
+| `fx_slide_bg` | 364 |
+| `fx_slide_rows` | 208 |
+
+All four draw, all four are reached only while `W->fx_sel` is set, and MOD_FX
+is installed for exactly that window. They are in it now: the image is **7,042
+bytes** of a 9,536-byte zone, and the resident is **64,341**.
+
+Two things had to cross with them. The keep's six statics became one `FxKeep`
+(fx_keep.h) that the image reaches through `ModCtx`, because an image's own
+statics do not survive a reinstall and a banked effect clears the zone. And
+`fx_apply`'s three branches became one: the two that leave the picture lit had
+the same body as each other, so the schedule now decides `lit` -- `fx_tall() ||
+fx_wash_tail()` -- and the image draws once.
+
+`FX_DRAW_HALF` moved into `fx_args.h` on the way: `fx_focus.inc` is read before
+`fx_play.inc`, so a selector defined in the latter was simply undefined in the
+former, and the PC build quietly lost its dimming.
+
+### THE CEILING, FOUND BY BISECTION -- and it is not where it was thought (2026-12-01)
+
+Four runs in TiEmu on a Titanium with HW3Patch, each from a core installed on
+the clean `hw3` state, the chapter and a save sent after it, Gariland entered by
+`fftbat(261)`. Same state, same procedure, only the battle program differs:
+
+| program | the scene's 53,952-byte block | |
+|---:|---|---|
+| **57,994** (no layer) | present | **plays** |
+| 59,882 (`FFT_COMBAT_FX` + MOD_FX) | absent | "need 103 KB, free 67 KB" |
+| 63,252 (+ `FFT_FX_BAKED`) | absent | the same |
+| 64,341 (the whole layer) | absent | the same |
+
+**The battle has under 1,888 bytes of program headroom**, and the geometry says
+about 1,100: the big free region runs from the top of the program to the first
+block allocated downwards from the top, and the scene (53,952) plus the buffer
+that follows it (8,906) have to fit in it. At 57,994 that gap is 63,952 against
+62,858 needed.
+
+An earlier "64,315 plays" reading was NOT a counter-example, and the heap says
+why: that run had **no companion block at all** (13,314 absent from its listing),
+so `mod_ready()` had failed against a stale bank and the battle ran without its
+modules -- and without `COMPANION_RAM` in what it asked for. A degraded run is
+not a measurement.
+
+**And heap is not a place to move code to.** The program is allocated at the
+bottom, the zone, companion and depth from the top, and the scene has to fit
+between: a kilobyte added to a heap block costs exactly what a kilobyte added to
+the program costs. That is why MOD_FX worked -- it used the zone that was
+*already* allocated -- and why putting `draw_monster_ko` in a bigger companion
+would buy nothing at all.
+
+So the arithmetic that is left:
+
+    the layer, with MOD_FX carrying 7,042      6,347 bytes of resident
+    what the battle has spare                  ~1,100
+    unused room in the zone (9,536 - 7,042)     2,494   -- the last free capacity
+    still to find                              ~2,750
+
+The 2,494 are free because MOD_ZONE is set by the largest OTHER image; anything
+of the layer that can be reached only during a wash can still go there. The
+~2,750 after that cannot be MOVED anywhere -- there is no free RAM to move it
+into. They have to be code the battle no longer compiles, or buffers it no
+longer reserves. The big reservations are the scene and `Work` (53,952), the
+depth (18,522), the companion (13,314) and the zone (9,538); the big resident
+functions outside the layer are `draw_monster_ko` (603 instructions),
+`draw_hud` (603), `game_scenario` (553), `spread_go` (474) and
+`unit_card_battle` (433).
+
+### What was measured before, and still holds
 
 The layer is still off, and now we know by how much. In TiEmu on a Titanium with
 HW3Patch, Gariland entered by `fftbat(261)` from an installed core:
