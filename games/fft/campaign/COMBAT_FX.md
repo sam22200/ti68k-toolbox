@@ -1741,7 +1741,8 @@ combination that does not fit the frame is not a milestone.
 
 ### What was measured before, and still holds
 
-The layer is still off, and now we know by how much. In TiEmu on a Titanium with
+The layer was still off here, and this is the measurement of the wall from the
+far side -- kept because nothing else measures it. In TiEmu on a Titanium with
 HW3Patch, Gariland entered by `fftbat(261)` from an installed core:
 
 | program | heap at the battle | |
@@ -1778,7 +1779,7 @@ which is now only three lines (against 57,959 with no layer):
 Both are the user's call, not a tuning decision. The slide is 176 bytes, for
 reference, and that is the scale of what is left to find by tidying.
 
-## The layer is OFF in the shipped chapter, and the emulator is why (2026-11-30)
+## The layer was OFF in the shipped chapter, and the emulator was why (2026-11-30, superseded)
 
 It was turned on, it links, and **it does not run**. 65,237 of the 65,514 AMS
 allows is not the test that matters.

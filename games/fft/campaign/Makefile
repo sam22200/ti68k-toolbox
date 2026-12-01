@@ -381,45 +381,38 @@ package-probe:
 	$(ROOT)/tools/bin/ti-cc -o x/package/heapprob probe_package.c
 packed: $(TI_FILES)
 	$(MAKE) -C ../opening banks
-# THE EFFECT LAYER IS STILL OFF, AND THE CEILING IS NOW BISECTED.
+# THE EFFECT LAYER IS ON, AND THIS IS WHAT IT TOOK.
 #
-# It links. It does not RUN, and those are not the same test: the battle unpacks
-# at the bottom of the heap, the zone/companion/depth are taken from the top, and
-# the scene's 53,952-byte block has to fit between. Four runs in TiEmu on a
-# Titanium with HW3Patch, each from a core installed on the clean `hw3` state,
-# Gariland entered by `fftbat(261)`:
+# Linking was never the test: the battle unpacks at the bottom of the heap, the
+# zone, companion and depth are taken from the top, and the scene's 53,952-byte
+# block has to fit between. Measured in TiEmu on a Titanium with HW3Patch, each
+# from a core installed on the clean `hw3` state, Gariland by `fftbat(261)`:
 #
-#   57,994  no layer                        the scene block is there, it PLAYS
-#   59,882  FFT_COMBAT_FX + MOD_FX          no scene block, "need 103 KB, free 67 KB"
-#   63,252  + FFT_FX_BAKED                  the same
-#   64,341  the whole layer                 the same
+#   57,994  no layer                     the scene block is there, it PLAYS
+#   59,882  FFT_COMBAT_FX + MOD_FX       refused, until the companion envelope
+#                                        gave back the 496 bytes it reserved
+#                                        and did not use -- then it PLAYS
+#   62,892  the whole layer              PLAYS, with `AC_N` at 13
 #
-# So the battle has UNDER 1,888 bytes of program headroom -- not the thousand
-# this comment used to claim from a run that turned out to have had no companion
-# block and therefore no modules at all.
+# Three things paid for it, in this order:
 #
-# Then `FFT_CORE_COMPANION_MAX` went 13,312 -> 12,816 (502 bytes it reserved and
-# nobody used) and the 59,882 build PLAYS. 496 bytes of heap bought 496 bytes of
-# program headroom, exactly: the program is allocated at the bottom, the zone,
-# companion and depth from the top, and the scene has to fit between. So moving
-# code into any other heap block buys NOTHING, and the ceiling is now known to
-# be at least 59,882 and under 60,378.
+#   MOD_FX          the shapes, the program player, the keep's blits and the
+#                   dimming: 7,042 bytes inside the zone that was ALREADY
+#                   allocated. 70,656 -> 62,892 of resident. The only kind of
+#                   move that pays -- a kilobyte added to any other heap block
+#                   costs exactly what a kilobyte of program costs.
+#   the companion   FFT_CORE_COMPANION_MAX 13,312 -> 12,816, the measured image.
+#   the banks       the nine decoded effects leave `ffex` (1,464) and `AC_N`
+#                   goes 42 -> 13 (6,148), walked down in the emulator: 28
+#                   refused with "need 97 KB, free 96 KB", 26 with "need 99,
+#                   free 96", 13 started.
 #
-# Where the 64,341 goes, against 57,994 with no layer:
-#
-#   + FFT_COMBAT_FX  dimming, focus, schedule      2,036
-#   + FFT_FX_KEEP    the kept picture              1,960   (its WORK is in MOD_FX)
-#   + FFT_FX_BAKED   index, banks, programs        3,450
-#     the shapes, the player, the keep's blits         0   -- MOD_FX, 7,042 bytes
-#
-# MOD_FX took 6,315 bytes out of the resident for an image inside the zone that
-# was already allocated -- the only kind of move that pays. About 4,000 remain,
-# against 2,494 bytes of zone still free (MOD_ZONE is set by the largest other
-# image) and 1,166 that the nine decoded banks' drawing would give up.
-# `campaign/COMBAT_FX.md` has the arbitration, including why `draw_monster_ko`
-# and `game_scenario` are not the answer.
-#
-#	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_IMAGE native_battle.c ...
+# WHAT IS STILL OPEN: the image costs +16 % on the frames that draw (Meteor
+# 418,810 against 360,000), because `module.py` builds it `-mpcrel`. It is not
+# the install and it is not the byte-loop block moves -- both were measured and
+# reverted, `campaign/COMBAT_FX.md` says so. `check_capacity_render.py
+# --fx-image` is the gate that sees it; without the flag the carrier keeps both
+# halves and passes.
 	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_IMAGE native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftscn -pack ffscore native_scene.c $(RT_CORE) $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftdep -pack ffpccore native_deploy.c $(RT_CORE) $(ROOT)/tools/extgraph/lib/tilemap.a
