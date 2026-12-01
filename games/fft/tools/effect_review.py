@@ -75,7 +75,7 @@ CAM_REACH = 82                         # rows cam_target can actually use above 
 # sixty-four palette entries instead of a hundred and twenty-eight, keeps the
 # sheet about the weight it was. The TI panels are four greys and the original
 # half resolution, so the palette loses nothing.
-MAX_GIF_FRAMES = 180
+MAX_GIF_FRAMES = 120
 GIF_COLOURS = 32
 PS1_FPS = 59.5
 TI_FPS = 30.0
@@ -525,10 +525,12 @@ def compose(panels, title, out, height, panel_w=336):
     # by 3.6 and make a twenty-four second sheet. Capped at 2, so the handful
     # of images below the floor are the only uneven ones.
     _m = sorted(raw)[len(raw) // 2] if raw else 60.0
-    # Capped at 1.4, not 2: at x1.9 the sheet reads as markedly slow motion --
-    # "30 % trop lent" -- and the pace is half of what is being judged. 1.4 is
-    # the most that buys smoothness without the eye noticing the stretch.
-    slow = min(1.4, max(1.0, 60.0 / _m))
+    # REAL TIME. Not 1.9, not 1.4: an effect is judged on its pace and any
+    # stretch is a lie about it. The image count is chosen instead so that the
+    # median step already clears the 60 ms floor -- 467 source frames over 120
+    # images is 3.9 of them, 65 ms -- and only the handful of images below it
+    # are held a little long.
+    slow = 1.0
     ms = [max(60, min(400, int(round(v * slow)))) for v in raw]
     ms = [ms[0]] + ms if ms else int(round(1000.0 * real / max(1, len(out_frames))))
     if slow > 1.05:
