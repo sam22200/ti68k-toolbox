@@ -252,6 +252,48 @@ The rule that came out of it: hoist what is *read* again (globals, derived
 constants), not what is *walked*. A measurement per change, kept or dropped on
 its own number.
 
+## Correction: the band order does change two screens (2026-12-02)
+
+[The band-ordered traversal](#only-the-bands-a-marker-fell-in-measured-2026-12-02)
+was recorded as producing the same picture as the map-ordered one. It does not.
+Two of the 62 replays differ, and have differed in `main` since that commit:
+
+| case | map order | band order |
+|---|---|---|
+| `reach` (260 frames) | 2A81 | 2A81 |
+| `reach-settings` (200) | 9D62 | 9D62 |
+| `reach-menu` (44) | C744 | C744 |
+| **`reach-contour` (70)** | **BBB7** | **E5CE** |
+| **`wide` (90)** | **9694** | **51A2** |
+
+Isolated by building `main` unchanged with the band loop forced back to map
+order (`ring_band[i] = 0` for every drawn tile, `band_used = 1`), banded R8
+views on both sides: only the order moved, and `reach-contour` went back to
+`BBB7`. The raw-R4 control (`FFT_RAW_VIEWS`, modules rebuilt with the same
+flag) gives `BBB7` too, because `FFT_RAW_VIEWS` also compiles the band loop
+out -- which is what made the view format look like the culprit at first.
+
+**Why order matters at all.** A marker is 24 pixels wide for a 12-pixel tile
+step, so neighbours overlap by half. Where the second marker's pixels are
+occluded, `ring_into_scene` writes the *view* back over them -- over the first
+marker's ring if it drew there. Whoever draws last wins, so the traversal order
+decides. With full rings the two orders agree everywhere measured; in contour
+style each marker is a partial edge, and the overlaps stop cancelling out.
+
+**How big.** Eight pixels of 16,000 on the contour screen, in two spots, none
+of them a missing or misplaced ring: `x=130..133,y=40..41` and `x=73..75,y=88`.
+Side by side the two frames are indistinguishable. The band order is kept: it
+is worth 827,000 cycles on the reach opening, against eight pixels on one
+optional style.
+
+**The process failure is the part worth keeping.** Both that commit and the
+later `perf(fft): key the terrain graph on its inputs` claimed "checksums
+identical", and both compared their run to a `make check` log taken before an
+unrelated change had landed. `make check` cannot catch this: it asserts PC ==
+TI, not PC == yesterday. **Compare against a log from the commit you are
+building on, and diff all 62 lines**, not the last one that happens to be on
+disk.
+
 # Reach colours in the archive (2026-11-12)
 
 This follows [bounded grayscale](CORE_RAM_MARGIN.md). The production battle now
