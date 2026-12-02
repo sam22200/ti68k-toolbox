@@ -223,3 +223,60 @@ LRU scan, 1256 to 2978 cycles, so 19 still over-reserves it roughly sixfold.
 Verified with `make -C games/fft/campaign test` (exit 0; actor cache 57 checks,
 unit-blit 1362, scene player, deployment and title suites) and `make -C
 games/fft/campaign packages` (exit 0, no resident overrun). No emulator run.
+
+# What a moving camera costs, and what did not fix it (measured, 2026-12-02)
+
+Four frames of the Gariland reach scenario sat over the 360,000 budget with no
+reach work in them at all: 392,824 when the cursor moves (f45), and three around
+365,000-372,000 after a camera rotation. `ensure_scene` does nothing on those
+frames (466 cycles), so the scene was not the cause.
+
+**It is not the pose decoding.** That was the first guess and it was wrong.
+`actor_animate` costs 22,000-31,500 a frame and is already spread --
+`ACTOR_BUDGET` is 1, one new pose decoded per frame. Measured per zone, the cost
+is `draw_unit_covered`, 15,000-19,500 per unit drawn, six to ten units a frame.
+
+**Inside it, the split is sharp.** Solving for the hit and miss costs from two
+frames with different hit rates (f45: 6 misses of 6, 93,334; f159: 6 hits and 3
+misses of 9, 61,902):
+
+| | cycles |
+|---|---:|
+| a cache hit, the whole blit | 2,539 |
+| a cache miss | 15,556 |
+| ...of which composing the 25 rows | 9,972 |
+
+**The trigger is `x & 15` in the cache key.** The composed rows were stored
+pre-shifted, so what a row holds depended on where it is drawn: one pixel of
+camera travel recomposed EVERY unit on screen. That is the whole of f45's
+excess -- 93,334 of its 392,824, 79 % of the unit drawing, for a frame in which
+nothing moved but the cursor.
+
+**The obvious fix makes it worse, and the measurement is the only reason we
+know.** Store the rows unshifted (6 bytes instead of 10) and shift in the blit:
+the key loses `x & 15`, so the camera moving becomes a hit. It does exactly
+that -- f45 went from 0 hits of 6 to 4 of 6, and -28,412 on the blit. But the
+blit now shifts on every frame, including the still ones where the cache was
+already hitting, and across the run:
+
+| | frames over 360k | worst outside f130 |
+|---|---:|---:|
+| before | 6 | 394,704 |
+| composition loop tightened | 6 | 385,584 |
+| ...+ rows stored unshifted | **11** | 388,408 |
+
+Rejected. The pre-shift pays for itself on every frame that is not a camera
+move, and those are the majority.
+
+**What was kept** is the composition loop itself: one walking pointer and
+constant word offsets instead of four pointers (four live address registers
+spilled the rest), the inner mask read once instead of twice, and `plain`
+resolved into one source offset and one xor before the loop. 9,972 -> 8,300 a
+recomposition, **-16.8 %**, and **-9,836 on every frame the camera moves**.
+
+**What is left on these frames**, with nothing obviously wasteful in it: at
+f159, of 151,046 for ten units -- blit cache 61,902, markers 24,872,
+`unit_frame` 21,008, the slow compositor for one oversized pose 16,622, one unit
+in water 13,532, `unit_flash` 2,420, and 10,690 of tests and calls. No single
+item dominates. These frames are 1 % to 9 % over budget and will not come down
+by one change.

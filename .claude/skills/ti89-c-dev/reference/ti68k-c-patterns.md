@@ -1390,3 +1390,43 @@ Two things worth doing:
 
 The compile-time check belongs in the shared header, so a future field fails the
 build rather than the loader: `typedef char ThisMustNotGrow[sizeof(Work) == N ? 1 : -1];`
+
+## A big-endian accessor macro is not a `u16 *`, and the TI build hides it (verified, FFT, 2026-12-02)
+
+A project that runs the same C on the 68000 and on the PC reads its plane data
+through an accessor, because the planes are big-endian words and the PC is not:
+
+```c
+#ifdef __m68k__
+#define RD16(p, i) (((const u16 *)(p))[i])
+#else
+#define RD16(p, i) ((u16)((p)[2 * (i)] << 8 | (p)[2 * (i) + 1]))
+#endif
+```
+
+On the 68000 the macro IS a `u16 *` dereference, so replacing indexed reads with
+a walking pointer looks like a free win:
+
+```c
+const u16 *gp = (const u16 *)g + first;     /* wrong off the 68000 */
+... gp[UNIT_SH] ...
+```
+
+It compiles everywhere, it is correct on the calculator, and it silently
+byte-swaps every word on the PC. Walk the bytes and keep the accessor instead --
+on the 68000 it generates the same code, because `RD16(gp, i)` with `gp` a `u8 *`
+is still one `move.w (d16,An)`:
+
+```c
+const u8 *gp = g + 2 * first;               /* right everywhere */
+... RD16(gp, UNIT_SH) ...  /* and gp += 2 per row */
+```
+
+**The dangerous part is which check catches it.** The TI-side measurement stayed
+green: `ti-cycles` runs 68000 code, so the screen checksum of the scenario was
+byte-identical before and after (`2A81`), on a build that was broken for every PC
+run. Only the PC-side unit test named it, with **516 failures out of 1362**.
+
+So a green `ti-cycles` checksum says nothing about the PC build, and that is the
+half `make check` exists to cover. Run the host tests before trusting a
+"measured, checksum unchanged" refactor of anything that touches plane data.
