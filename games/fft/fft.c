@@ -399,9 +399,6 @@ typedef struct {
     u8 from_who;                        // whose reach W->from holds the steps of (+ 1; 0: none)
     u16 ring_i;                          // next reach tile; MAP_N: all drawn
     u8 ring_bits[(MAP_NMAX + 7) / 8], ring_style; // last completed visual reach, not its costs
-#ifdef FFT_BANDED_VIEWS
-    u8 ring_band[MAP_NMAX];             // the view band each ring marker starts in (0xFF: none)
-#endif
     u32 cur_m[24];                      // the cursor's mask, dashed where the view is in front
     u16 cur_k;                          // of it, for this tile | rot << 8 | 0x8000 (0: none)
     u32 num[3][2][7];                   // an attack's number (or Miss), the EXP and the JP its user
@@ -1840,9 +1837,6 @@ static void __attribute__((noinline)) ring_into_scene(const Marker *mk)
     const u8 over = st.over;
     const u32 vs1 = (u32)DEPTH_STRIDE, vs2 = 2UL * DEPTH_STRIDE, vs3 = 3UL * DEPTH_STRIDE;
     u8 *const sl = scene_l; const u16 splane = (u16)SC_PLANE;
-#if defined(FFT_VIEW_SPLIT) && defined(FFT_BANDED_VIEWS)
-    s16 rb_ = -1; const u8 *rol_ = RT_NULL, *rod_ = RT_NULL;   // the band this marker is reading
-#endif
 #ifdef FFT_REACH_CONTOUR
     const u8 *edge=mk->edges ? contour_gfx+contour_off[mk->shape] : RT_NULL;
 #endif
@@ -1862,35 +1856,12 @@ static void __attribute__((noinline)) ring_into_scene(const Marker *mk)
         if ((u16)yy >= SC_H || !m) continue;
         a = m >> sh; m3[0] = (u16)(a >> 16) & km0; m3[1] = (u16)a & km1; m3[2] = (u16)(m << (16 - sh)) & km2;
         a = l >> sh; l3[0] = (u16)(a >> 16); l3[1] = (u16)a; l3[2] = (u16)(l << (16 - sh));
-#ifdef FFT_VIEW_SPLIT
-    #if defined(FFT_BANDED_VIEWS)
-        // A marker is 12 rows: it reads one band, two when it straddles a border.
-        // Ask the cache when the band changes, not on every row.
-        const u8 *ol, *od;
-        if ((s16)(yy >> BAND_SHIFT) != rb_) {
-            u16 bn_, bo_; const u8 *bb_;
-            rb_ = (s16)(yy >> BAND_SHIFT);
-            bb_ = band_get(scene_rot, rb_, &bn_);
-            bo_ = (u16)((u16)(yy & ~(BAND_ROWS - 1)) * SC_BYTES);
-            rol_ = bb_ - bo_; rod_ = bb_ + (u16)(bn_ * SC_BYTES) - bo_;
-        }
-        ol = rol_; od = rod_;
-    #elif defined(FFT_ARCHIVE_COLOURS)
-        const u8 *ol=views[scene_rot]+8,*od=ol+SC_PLANE;
-    #else
-        const u8 *ol = scene_l, *od = scene_d;      // past the backup: the row as it is
-        if (W->bk_of[yy] != 0xFF) { ol = W->bk[W->bk_of[yy]][0] - yy * SC_BYTES; od = W->bk[W->bk_of[yy]][1] - yy * SC_BYTES; }
-    #endif
-#else
-        const u8 *ol = vbuf, *od = vbuf + SC_PLANE;
-#endif
         const u8 *dt; u16 x0, dw;
         DEPTH_ROW(yy, dt, x0, dw);
         const u8 *t = dt + (u16)(2 * w0);   // the depth bytes walked, not rebuilt
         u16 bx = (u16)((u16)(2 * w0) - x0); // and the word's place in the depth span
         u8 *q = sl + o;                     // and the scene word it writes
-        u16 oo = o;
-        for (k = 0; k < 3; k++, t += 2, bx += 2, q += 2, oo += 2) {
+        for (k = 0; k < 3; k++, t += 2, bx += 2, q += 2) {
             u16 mw = m3[k], g1, g2, c;
             if (!mw) continue;
             if (over || bx >= dw) c = 0;    // over the scenery, or nothing in front
@@ -1899,21 +1870,12 @@ static void __attribute__((noinline)) ring_into_scene(const Marker *mk)
                 g2 = (u16)(RD16(t + vs2, 0) + dd) & 0x8080; g2 = (u16)((g2 << 1) - (g2 >> 7));
                 c = (u16)(((g1 & RD16(t + vs1, 0)) | (g2 & RD16(t + vs3, 0))) & mw & hp);
             }
-            if (!c) {                        // nothing of the scenery in front of these
-                u16 v = (u16)(l3[k] & mw);   // pixels: the ring alone, the same bits in
-                WR16(q, 0, (u16)((RD16(q, 0) & ~mw) | v));             // both planes and
-                WR16(q + splane, 0, (u16)((RD16(q + splane, 0) & ~mw) | v));
-                continue;                                              // the view unread
-            }
-            {u16 original_l=RD16(ol+oo,0),original_d=RD16(od+oo,0);
-#if defined(FFT_ARCHIVE_COLOURS) && defined(FFT_EDGE_WIDTH_REVIEW)
-             if((st.scenery&1)&&RD16(views[scene_rot],2)){
-                 u16 bits=RD16(od+SC_PLANE+oo,0),ink=(u16)~original_d&bits;
-                 original_l=(original_l&~bits)|ink;original_d=(original_d&~bits)|ink;
-             }
-#endif
-             WR16(q, 0, (u16)((RD16(q, 0) & ~mw) | (l3[k] & mw & ~c) | (original_l & c)));
-             WR16(q + splane, 0, (u16)((RD16(q + splane, 0) & ~mw) | (l3[k] & mw & ~c) | (original_d & c)));}
+            // The scene already holds the view's colours here, so the pixels the
+            // scenery hides are simply left alone: no view read, hence no band
+            // decode in this pass (campaign/CORE_REACH_ARCHIVE.md).
+            { u16 mv = (u16)(mw & ~c), v = (u16)(l3[k] & mv);
+              WR16(q, 0, (u16)((RD16(q, 0) & ~mv) | v));
+              WR16(q + splane, 0, (u16)((RD16(q + splane, 0) & ~mv) | v)); }
         }
     }
 }
@@ -2334,10 +2296,6 @@ static void ensure_scene(u8 rot)
     s16 patch_x0=SC_W,patch_x1=0;
     u16 i;
     Marker mk;
-#ifdef FFT_BANDED_VIEWS
-    u8 band;
-    u16 band_used = 0;                  // the bands the markers actually fall in
-#endif
 #if defined(FFT_MEASURE) && defined(RT_CYCLES)
     if (scene_rot != rot) frame_stall = 1;       // initial load or a rotated view
 #endif
@@ -2394,36 +2352,14 @@ rings:
 #endif
     ZB(10);
     memset(W->ring_bits,0,sizeof W->ring_bits);
-#ifdef FFT_BANDED_VIEWS
-    // In map order the markers cross the view's bands back and forth, so the
-    // band cache decodes 28 bands of a 13-band view (1.15M cycles) instead of
-    // 13. Sort the tiles by the band their top row falls in and draw band by
-    // band: each one is then decoded once. A marker spans at most two bands,
-    // which the four slots hold together, so the pass ahead costs one decode.
-    // The price is a second marker() per reach tile plus a byte scan per band,
-    // both far below a decode (campaign/CORE_REACH_ARCHIVE.md).
+    // The ring pass no longer reads the view, so the band cache is untouched by
+    // it: the markers are drawn straight in map order, without the sort, the
+    // second marker() per reach tile and the per-band scan the band order cost
+    // (campaign/CORE_REACH_ARCHIVE.md).
     for (i = 0; i < MAP_N; i++) {
-        s16 by;
-        W->ring_band[i] = 0xFF;
         if (st.reach[i] == 0xFF) continue;
         W->ring_bits[i>>3]|=(u8)(1U<<(i&7));
-        if (!ring_marker(rot, (u8)i, &mk)) continue;
-        by = mk.y < 0 ? 0 : mk.y >= SC_H ? SC_H - 1 : mk.y;
-        W->ring_band[i] = (u8)((u16)by >> BAND_SHIFT);
-        band_used |= (u16)(1U << W->ring_band[i]);
-    }
-    // Only the bands a marker fell in: the empty ones would each cost a scan of
-    // the whole map for nothing (a fifth of them on a Move 4 reach).
-    for (band = 0; band < (u8)(((u16)SC_H + BAND_ROWS - 1) >> BAND_SHIFT); band++)
-        if (band_used & (u16)(1U << band))
-#endif
-    for (i = 0; i < MAP_N; i++) {
-#ifdef FFT_BANDED_VIEWS
-        if (W->ring_band[i] != band) continue;
-#else
-        if (st.reach[i] == 0xFF) continue;
-        W->ring_bits[i>>3]|=(u8)(1U<<(i&7));
-#endif
+
         if (!ring_marker(rot, (u8)i, &mk)) continue;
         W->left -= RING_K * mk.rows / 12;
         if (mk.y < W->ring_y0) W->ring_y0 = mk.y < 0 ? 0 : mk.y;     // (first: the backup never
