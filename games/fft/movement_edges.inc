@@ -3,6 +3,24 @@
 #ifdef FFT_CHAPTER
 #define EDGE_CEILING(k,t) ((k)<2?W->edge_ceiling[(k)&1][t]:W->edge_ceiling_other[(k)&1][t])
 #endif
+// Everything edges_tables/edges_rows read that a turn can change: the jump they
+// walk with, the body height the move kind gives them, and every tile's walk
+// and water bits. Two units agreeing on all of it get the same graph down
+// to the byte, whatever job or Movement ability they carry. Keyed on the unit
+// instead, a Move+1 paid a full rebuild (3.0M cycles on Gariland) for a graph
+// identical to the one already in Work: campaign/CORE_REACH_ARCHIVE.md.
+#ifdef FFT_CHAPTER
+static u32 edge_signature(u8 jump)
+{
+    // The jump as edges_tables/edges_rows will actually use it (they cap it
+    // themselves when no ability is in play), and the body height they clear.
+    u16 i;u32 s=(u32)(W->move_kind?jump:step_jump_cap(jump))<<8|(u32)(W->move_kind?move_config.body:6)<<4;
+    // Only walk and water reach the graph: hw's cost and landing bits are the
+    // BFS's, and a Movement ability rewrites them without moving a single edge.
+    for(i=0;i<MAP_N;i++)s=(s<<1|s>>31)^(W->hw[i]&3);
+    return s?s:1;                       // 0 is the "no graph built" mark
+}
+#endif
 static void edges_tables(u8 jump,u16 first,u16 last)
 {
 #ifdef FFT_CHAPTER
@@ -114,7 +132,12 @@ static void edges_rows(u8 jump,u16 first,u16 last)
 
 static void edges(u8 jump)
 {
+#ifdef FFT_CHAPTER
+    u32 sig=edge_signature(jump);
+    if(sig!=W->edge_sig){edges_tables(jump,0,MAP_N);edges_rows(jump,0,MAP_N);W->edge_sig=sig;}
+#else
     edges_tables(jump,0,MAP_N);edges_rows(jump,0,MAP_N);
+#endif
 #ifdef FFT_CHAPTER
     W->ej=W->move_kind?st.unit[W->move_who-1].jump:W->surface?step_jump_cap(jump):jump;
     W->edge_phase=0;

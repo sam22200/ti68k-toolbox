@@ -1609,3 +1609,33 @@ A measured action frame peaks at 263424 of 360000, leaving about 85000 cycles
 for the effect itself. `games/fft/campaign/COMBAT_FX.md`.
 
 Datasheet cycles under `ti-cycles`, no emulator or calculator run.
+
+## Key a cache on its inputs, not on who asked (ti-cycles, FFT, 2026-12-02)
+
+A cache whose key is the *caller* throws its contents away whenever the caller
+changes, even when the new caller would have computed exactly the same thing.
+FFT kept its terrain graph that way: built once by `edges()`, kept while the
+actor's identity, job, status, weather and equipped Movement ability all matched.
+Give a unit Move+1 and the key missed, so the graph was rebuilt from scratch --
+**3,027,398 cycles, eight frames of the 360,000-cycle budget, inside the one
+frame that opens the reach** -- and the rebuilt graph was identical: the same
+screen checksum, the same state hash.
+
+**Key it on what it is built from.** Hash the inputs the producer actually
+reads, compare, and skip. Here: the jump the graph walks with, the body height
+it clears, and the walk/water bits of every tile. 4 bytes in the battle's `Work`
+for the hash, 1,224 cycles on the worst frame of a battle that never hits the
+case, 2,896,780 cycles off the frame that does.
+
+**Hash the bits the producer reads, not the bytes it reads them from.** The
+first attempt hashed each tile's whole byte and saved *nothing*, because a
+Movement ability does rewrite that byte -- its cost nibble and its landing bit,
+which the search reads and the graph ignores. Masking the hash down to the two
+bits the graph actually looks at took the saving from 0 to 2.9M. Before writing
+the signature, read the consumer and list the fields it dereferences; a field
+that sits next to one of them in the same struct is not one of them.
+
+The counterpart is honesty about what is left. `movement_begin`'s own 256-tile
+pass over the cost table stayed, 108,630 cycles: those costs really are the
+actor's and really do change. The graph was not, and only measuring the two
+separately showed which was which.

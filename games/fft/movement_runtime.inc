@@ -2,6 +2,9 @@
 #include "movement_access.inc"
 #if !defined(FFT_MODULE) || MOD_PART(MOD_MOVEMENT)
 static void edges(u8 jump);
+#ifdef FFT_CHAPTER
+static u32 edge_signature(u8 jump);
+#endif
 static void edges_tables(u8 jump,u16 first,u16 last);
 static void edges_rows(u8 jump,u16 first,u16 last);
 #if !defined(FFT_MODULES)
@@ -96,7 +99,11 @@ static u8 movement_poll(u8 who)
             W->move_weather=st.weather;W->move_code=st.movement[who];W->move_job=u->job;
         }
         if(W->move_kind>=2){W->ej=u->jump;return 1;}
-        W->edge_jump=W->move_kind?move_config.jump:u->jump;W->edge_at=0;W->edge_phase=1;
+        W->edge_jump=W->move_kind?move_config.jump:u->jump;
+        // The graph in Work may already be this unit's: see edge_signature.
+        if(edge_signature(W->edge_jump)==W->edge_sig){
+            W->ej=W->move_kind?u->jump:step_jump_cap(W->edge_jump);return 1;}
+        W->edge_at=0;W->edge_phase=1;
     }
     end=W->edge_at+4;if(end>MAP_N)end=MAP_N;
     if(W->edge_phase==1)edges_tables(W->edge_jump,W->edge_at,end);
@@ -105,7 +112,8 @@ static u8 movement_poll(u8 who)
     if(end==MAP_N){
         W->edge_at=0;
         if(W->edge_phase==1)W->edge_phase=2;
-        else{W->edge_phase=0;W->ej=W->move_kind?u->jump:step_jump_cap(u->jump);return 0;}
+        else{W->edge_phase=0;W->edge_sig=edge_signature(W->edge_jump);
+             W->ej=W->move_kind?u->jump:step_jump_cap(u->jump);return 0;}
     }
     return 0;
 #endif
