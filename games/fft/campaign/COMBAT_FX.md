@@ -1955,3 +1955,79 @@ what the original does: the map at 4.8 of 52.9 for 1.52 s.
 
 Every other effect is unchanged: Night Sword 344,074, Stasis Sword 343,418,
 Holy 316,624, Holy Explosion 334,914.
+
+
+### `FX_POOL` lied for a week, and the nine banks drew nothing (2026-12-02)
+
+The pool the exporter is told and the pool the engine owns are **one contract**,
+and it broke silently. `fx_play.inc` went to `FXP_MAX 2` when the pose cache's
+tail and the module zone stopped being lent -- the zone because the shapes now
+RUN from it for the whole of a wash -- but `campaign/Makefile` kept saying
+
+    FX_POOL := 4132,3000,6448,9510        # four blocks, 23,090 bytes
+
+So `effect_export.py` fitted every bank to four blocks and wrote three or four
+parts; `fx_baked_open` rejected all nine on `fxb_parts > FXP_MAX` and returned
+with `fxb_frames = 0`. The banks shipped in the package, the archive paid for
+them, and every ability fell back to its procedural primitive. **No build error,
+no failing check**: eight of the nine effects this branch exists to restore were
+simply not there.
+
+Fixed both ways round:
+
+- `FX_POOL := 9512,3000` and `FX_GAIN_POOL := 4756,1500` -- the companion block
+  as the split left it (`COMPANION.md`) and `navbuf`. The **length of the list
+  is the engine's block count**, so the exporter can no longer emit a part with
+  nowhere to go.
+- `data/.fxpool` is a stamp holding both pool strings and a prerequisite of
+  every bank rule. Before it, changing the pool rebuilt nothing: the banks were
+  older than the Makefile only by accident.
+
+What the nine cost once they fit (`--pool` on each export line):
+
+| banque | images retenues | parts | archive |
+|---|---|---|---|
+| `ffe032` Haste | 28/28 (100 %) | 9 059 | 5 450 |
+| `ffe165` Crush Punch | 21/21 (100 %) | 9 390 + 2 237 | 4 075 |
+| `ffe166` Lightning Stab | 13/13 (100 %) | 7 716 | 3 653 |
+| `ffe172` Dark Sword | 22/22 (100 %) | 6 607 | 3 108 |
+| `ffe163` Stasis Sword | 22/26 (85 %) | 9 454 + 2 809 | 4 842 |
+| `ffe164` Split Punch | 20/32 (62 %) | 8 939 + 2 958 | 5 201 |
+| `ffe173` Night Sword | 18/32 (56 %) | 9 231 + 2 808 | 4 102 |
+| `ffe017` Fire 2 (gain) | 16/38 (42 %) | 4 680 + 1 088 | 3 201 |
+| `ffe031` Flare (gain) | 5/36 (14 %) | 4 118 + 1 230 | 2 003 |
+
+35,635 bytes for the nine. **The retention loss is structural, not a bad cut**:
+the pool went from 23,090 bytes to 12,512, and dropping a `--keep` layer buys
+back almost nothing (Split Punch `--keep 0,1` is still 20/32 for 0.9 KB less;
+Night Sword `--keep 0,1` is 20/32 instead of 18). `--scale 0.85` makes it worse
+(9/32 and 10/32): the frames that survive are the ones that pack, and scaling
+changes which ones those are. The only lever on retention is the pool, and the
+pool is this size because the battle has to start at all.
+
+Verified, capacity gate, thirteen actors, `--fx-banks --fx-baked --combat-fx`,
+each bank unpacked and blitted (checksums differ from the procedural build:
+Stasis Sword AFC4 against 08A7 without the bank):
+
+    0x011 Fire 2         349 930   PASS
+    0x020 Haste          365 198
+    0x0a4 Dark Sword     378 796
+    0x09d Crush Punch    398 066
+    0x09b Stasis Sword   403 630
+    0x09e Lightning Stab 417 384
+    0x09c Split Punch    417 734
+    0x0a5 Night Sword    419 922
+    0x01f Flare          543 420   <- 1,5x le budget
+
+**Flare is the outlier and it is not a rounding error.** This file already noted
+it as "the one entry of the index that does not pass this gate" at 405,114 --
+that reading was taken while its bank was being refused, so it measured the
+fallback. Drawn for real, with five images out of thirty-six, it is 543,420 --
+**557,072 in the configuration the package ships** (`--fx-image`, the shapes
+running from MOD_FX). Night Sword, the next worst, is 420,882 there against the
+418,810 accepted on 2026-12-01: a shipped budget question, not an accident.
+
+`make packages` RC=0 (core 764,230 transport bytes, chapter 1 225,394,
+1,584,895 planning bytes after reserve) and `make check` RC=0 (62 replays,
+combat-fx 510, catalog-fx 5, fx-parade 28, actor cache 28, unit-blit 1362,
+storage 696, no failure).

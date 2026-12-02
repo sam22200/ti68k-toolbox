@@ -1225,6 +1225,31 @@ this is one `divu`, about 140 cycles. **Any fraction of the images then plays**:
 27 of 32 reads as the same effect, 16 of 32 does not, and a shift could only ever
 offer the second. The effect always lasts exactly as long whatever survives.
 
+### Price it before you rip it
+
+`games/fft/tools/effect_triage.py` renders an effect and prints the area of its
+biggest drawn box, with no rip and no export. That number is the whole cost:
+measured on the nine shipped banks,
+
+    peak ~= 315,000 + 29.4 * (biggest drawn box, px)
+
+least squares on nine points, worst residual 33,000. The accepted ceiling for a
+frame that draws an effect is 418,810, i.e. about 3,500 px; the ordinary 360,000
+budget is about 1,500. **Flare is why this exists**: it was ripped, shipped and
+only then measured at 7,623 px and 557,072 cycles.
+
+The figure is an UPPER BOUND -- the triage keeps every layer and does not scale,
+where a rip keeps a few (`--keep`) and may shrink (`--scale`), so Holy reads
+44,480 px and ships as a 316,624-cycle primitive. Over the ceiling means "needs a
+cutting pass", not "cannot ship". A render averages 45 seconds, so the scan is
+resumable and writes as it goes (`--resume --out FILE`).
+
+Measured 2026-12-02, the whole disc: of the **110 generators** only 9 fit the
+ordinary budget as they stand and 91 are over the ceiling, median box 27,840 px
+-- 1.7 screens. That is the catalogue's thesis in numbers: a generator is a
+full-frame halo the PlayStation computes, and **the generators are not the banks'
+vivier**. The 291 pictures are, and the nine shipped banks are all pictures.
+
 ### The scratch pool, and fitting every bank to it
 
 A bank read in place out of the archive has no RAM ceiling and costs 35 KB for
@@ -1249,6 +1274,21 @@ What is genuinely idle through a wash, measured on Gariland:
     mod_zone     9,510   zero module installs during a wash (measured)
                 ------
                 23,090   in four separate blocks
+
+**Two of those four were given back on 2026-12-02** (`fx_baked.inc`, `FXP_MAX 2`):
+the pose cache's tail and the module zone, which the shapes now RUN from for the
+whole of a wash. The pool is `comp_block` (9,512 since the companion block was
+split, `campaign/COMPANION.md`) and `navbuf` (3,000): 12,512 bytes in two blocks.
+
+**THE EXPORTER'S POOL AND `FXP_MAX` ARE ONE CONTRACT, AND BREAKING IT FAILS
+SILENTLY.** `FX_POOL` kept quoting the four blocks for a week after the engine
+dropped to two, so `effect_export.py` split every bank into three or four parts;
+`fx_baked_open` refused all nine at `fxb_parts > FXP_MAX`, and the effects
+shipped in the package and drew nothing -- no build error, no check failure,
+just the procedural fallback everywhere. Two things keep it honest: the pool
+list's LENGTH is the engine's block count, so the exporter cannot emit a part
+with nowhere to go; and `data/.fxpool` is a stamp file holding the pool strings,
+a prerequisite of every bank rule, so changing the pool re-exports the banks.
 
 **The pose cache is lent by its tail, and the live poses are moved down first.**
 `ac_live` is cut to 11 so the eviction scan cannot reach the lent entries. But
@@ -1330,7 +1370,9 @@ ability falls back to the procedural primitive, rather than drawing half an
 effect or writing past a buffer. `nav_capacity` is the one that varies by map,
 so it is the first and smallest part.
 
-Shipped: `FX_POOL := 3000,4132,9510` in `campaign/Makefile`.
+Shipped: `FX_POOL := 9512,3000` in `campaign/Makefile` (and `FX_GAIN_POOL :=
+4756,1500` for the effects that keep half the pool so another can share the
+wash). It read `3000,4132,9510` while the pool was still three blocks.
 
     Stasis Sword  24/24 (100%)  5+6+13 images   5,597 bytes in the archive
     Night Sword   23/32  (72%)  7+5+11 images   4,993 bytes
