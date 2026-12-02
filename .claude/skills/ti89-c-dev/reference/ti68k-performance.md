@@ -1640,6 +1640,21 @@ looked like the same kind of win and all of them lost:
   Applied one by one, four of them were worth 145,000 and four were worth
   negative.
 
+## A budget constant that lies hides the frame it is meant to protect (ti-cycles, FFT, 2026-12-02)
+
+A frame budget made of `#define`d costs only works while each constant matches
+what the code actually does. FFT charged `REACH_K 90` for computing a Move
+reach; measured with temporary bench zones, the thing costs **183,052**. The
+effect is not a wrong number in a report: the optional work that reads the
+budget -- here composing the reach rings -- saw `W->left` still positive and
+went ahead on a frame that was already full. Setting the constant to the
+measured value made that work defer and took **48,308 cycles off the frame**,
+with no change to any code that does the work.
+
+So when a frame overruns and its budget says it should not, suspect the
+constants before the code. Measure each one against its own zone, and treat a
+budget constant as a measurement with a date, not a design parameter.
+
 ## Work that lands off screen can be spread (ti-cycles, FFT, 2026-12-02)
 
 A pass that is five times the frame budget is not always a pass to make
