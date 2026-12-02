@@ -117,19 +117,44 @@ leave ~150,000 cycles of headroom each (210k used of 360k, room for 3.8 decodes 
 frame), but warming four bands only moves four of the twenty-eight decodes
 earlier, **at most 155,000 cycles, 13 % of the decode cost and 4 % of the frame**.
 
-The two levers that are worth something:
+The two levers were measured; the first one shipped.
 
-- **Walk the ring loop in screen-row order.** Each band would then be decoded at
-  most once: 13 decodes, ~504,000 cycles, **-645,000 with no extra RAM at all** --
-  better than doubling the cache. It changes the composition order, which
-  [REACH_CACHE.md](REACH_CACHE.md) deliberately preserves (overlapping markers,
-  the higher tile winning shared pixels), so it needs the same tie-breaking and a
-  visual validation.
-- **Six slots instead of four** (+2,560 bytes): -538,742 cycles, no behaviour
-  change at all, but it leaves only 1,926 bytes of free RAM.
+**Screen order (delivered).** `ensure_scene` sorts the markers before drawing
+them: one pass computes each reach tile's band into `W->ring_band` (256 bytes of
+`Work`), then the loop runs band by band. A band is then decoded once, and a
+marker that straddles a border finds both halves in the cache, since four slots
+hold far more than the two a pass is ever reading. **28 decodes -> 8** on the
+reach opening -- 8, not 13, because that reach spans eight of the thirteen bands
+-- so 1,149,614 cycles of decoding become 322,768, for a sort pass that costs
+126,412.
 
-Eight slots would be better still and does not fit: 10,240 bytes is over the
-9,600-byte largest block ([CORE_RAM_MARGIN.md](CORE_RAM_MARGIN.md)).
+That pass also made the per-row `band_get` worth hoisting: a marker is twelve
+rows and reads one band, two when it straddles a border, so `ring_into_scene`
+now asks the cache once or twice instead of twelve times.
+
+| ring frame (Move 4, scenario 61, frame 20) | whole frame | ring zone |
+|---|---:|---:|
+| raw R4 | 1,999,170 | 1,545,068 |
+| banded, map order | 3,645,254 (x1.82) | 3,191,144 |
+| + screen order | 3,162,570 (x1.58) | 2,708,480 |
+| + `band_get` hoisted out of the row loop | **2,802,204 (x1.40)** | 2,348,114 |
+
+`make check` returns the same 62 checksums and state hashes as the map-order
+build, so nothing the checks cover moved; `make packages` ships the core at
+726,290 transport bytes (+162) and chapter 1 unchanged at 225,394.
+
+**Six slots instead of four** (+2,560 bytes) was the other lever: -538,742
+cycles, no behaviour change, but only 1,926 bytes of free RAM left. Not taken --
+the ordering gives more for 256 bytes. Eight slots never fitted anyway: 10,240
+bytes is over the 9,600-byte largest block
+([CORE_RAM_MARGIN.md](CORE_RAM_MARGIN.md)), and with the markers sorted the
+cache is no longer what limits the frame.
+
+**Growing `Work` forces a module rebuild.** `MOD_SIG` is derived from
+`sizeof(Work)`, so the 256 bytes of `ring_band` make every previously built
+module image refuse the core. The symptom is not a message: the battle simply
+never starts -- three `malloc` calls instead of nine and not one measured frame.
+Rebuild `CORE_BANKS` (what `make check` does) before measuring anything.
 
 # Reach colours in the archive (2026-11-12)
 
