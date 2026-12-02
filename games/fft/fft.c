@@ -780,7 +780,9 @@ static u16 status_set_id(u8 i, u8 row)
 #define CUR_K 15                        // the cursor's dashes made again (8-19k)
 #define TURN_K 45                       // the update's own heavy work: a turn's start (the clock,
 #define AIM_K 35                        // the AT list), an aim (the reach, the preview), a Move's
-#define REACH_K 90                      // reach, an AI unit's facing (W->upd_k)
+#define REACH_K 183                     // reach, an AI unit's facing (W->upd_k): measured
+                                        // 183,052 -- 51,134 the MOD_MOVEMENT call, 94,838
+                                        // the spread, 37,080 the unit and tree exclusions
 #define FACE_K 50
 #define span_l (W->span_l)
 #define span_r (W->span_r)
