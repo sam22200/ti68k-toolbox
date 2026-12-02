@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""R4/R5 view -> banded R6/R7 (ZX0) or R8/R9 (LZSA1): the colour planes cut into bands of
+rows, each its own stream, with an index.
+
+Why: the R4 colour planes are raw so the engine can read them IN PLACE from the
+archive -- `scene_rows` restores arbitrary bands and `ring_into_scene` reads three
+words of a row -- and a whole-plane stream cannot serve either without a 2*SC_PLANE
+pristine copy in RAM, which does not fit (measured: 16,160 wanted, 9,606 free, the
+largest block 9,600). A band is an independent stream, so a row can be reached by
+decoding one band into a small buffer. Measured on Gariland's four views: 32-row
+bands pack to 38.9 % with ZX0, BETTER than the whole plane's 39.2 %, because a
+band holds the light and dark rows of the same lines, which resemble each other.
+
+Layout (the eight-byte R4 header is kept, so core_view_rows still reads the sizes):
+  'R6'..'R9', u16 colours_raw, u16 mask, u16 depth,    -- the R4 header
+  u16 packed, u16 band_rows, u16 off[bands+1],          -- then the band index
+  streams..., mask, ZX0 depth
+`packed` counts from `band_rows` to the mask, so the mask and depth are still
+found by walking from the header. `off` is relative to the first stream.
+A band is band_rows light rows then the same dark rows; the last band is short.
+An FC02 contour trailer is re-attached, since view 0 carries the contour art.
+"""
+import struct, subprocess, sys, tempfile, os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / 'lib'))
+import zx0pack
+
+LZSA = ROOT / 'tools' / 'bin' / 'lzsa'
+
+
+def pack_block(data, codec):
+    if codec == 'zx0':
+        return zx0pack.pack(data)
+    with tempfile.TemporaryDirectory() as d:
+        src = os.path.join(d, 'b.bin'); open(src, 'wb').write(data)
+        out = src + '.l1'
+        subprocess.run([str(LZSA), '-f', '1', '-r', src, out], check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return open(out, 'rb').read()
+
+
+# The tag carries the codec AND the row width: a build decodes one codec and
+# reads one stride (games/fft/view_format.h).
+BANDED = (b'R6', b'R7', b'R8', b'R9')   # zx0 narrow/wide, lzsa1 narrow/wide
+
+def band_view(bank, codec, band_rows=32):
+    if bank[:2] in BANDED: return None              # already banded: the rule is idempotent
+    tail = b''
+    if bank[-10:-6] in (b'FC01', b'FC02'):
+        original, offset, count = struct.unpack('>3H', bank[-6:])
+        tail = bank[offset:offset + count]; bank = bank[:original]
+    assert bank[:2] in (b'R4', b'R5'), 'not a raw-colour view'
+    stride = 44 if bank[1:2] == b'5' else 40
+    colours, mask_len, depth_len = struct.unpack_from('>3H', bank, 2)
+    assert mask_len == 0, 'the banded format carries no width mask'
+    rows = colours // (2 * stride)
+    plane = colours // 2
+    light = bank[8:8 + plane]
+    dark = bank[8 + plane:8 + colours]
+    rest = bank[8 + colours:]                      # the ZX0 depth, mask already excluded
+
+    streams, offs = [], [0]
+    for y in range(0, rows, band_rows):
+        n = min(band_rows, rows - y)
+        block = light[y * stride:(y + n) * stride] + dark[y * stride:(y + n) * stride]
+        s = pack_block(block, codec)
+        streams.append(s); offs.append(offs[-1] + len(s))
+    index = struct.pack('>%dH' % len(offs), *offs)
+    packed = 2 + len(index) + offs[-1]
+    out = bytes((ord('R'), (ord('6') if codec == 'zx0' else ord('8')) + (stride == 44))) \
+        + struct.pack('>3H', colours, 0, depth_len) \
+        + struct.pack('>2H', packed, band_rows) + index + b''.join(streams) + rest
+    if tail:
+        n = len(out); off = (n + 1) & ~1
+        out += bytes(off - n) + tail + b'FC02' + struct.pack('>3H', n, off, len(tail))
+    assert len(out) <= 65512, 'view plus AMS trailer exceeds a variable'
+    return out
+
+
+if __name__ == '__main__':
+    if len(sys.argv) < 4:
+        sys.exit('usage: band_views.py zx0|lzsa1 [--rows N] in.bin out.bin')
+    codec = sys.argv[1]; args = sys.argv[2:]; rows = 32
+    if args[0] == '--rows':
+        rows = int(args[1]); args = args[2:]
+    src, dst = Path(args[0]), Path(args[1])
+    data = src.read_bytes()
+    out = band_view(data, codec, rows)
+    if out is None:
+        if src != dst: dst.write_bytes(data)
+        print('%s already banded' % dst.name)
+    else:
+        dst.write_bytes(out)
+        print('%s %d -> %d bytes (%.1f%%)' % (dst.name, len(data), len(out), 100 * len(out) / len(data)))

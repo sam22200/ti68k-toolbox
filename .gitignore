@@ -42,6 +42,8 @@ __pycache__/
 # Host binaries (ZX0 v2 built from github.com/einar-saukas/ZX0) and duplicates
 /tools/bin/zx0
 /tools/bin/dzx0
+# LZSA, built from github.com/emmanuel-marty/lzsa (packs the banded FFT views)
+/tools/bin/lzsa
 # ti-cycles: Musashi (github.com/kstenerud/Musashi) and the host build (make -C tools/m68kbench)
 /tools/musashi/
 /tools/m68kbench/build/

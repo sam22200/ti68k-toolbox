@@ -151,6 +151,9 @@ Third-party, copyrighted or generated files are kept out of git (`.gitignore`):
 - `tools/bin/zx0`, `tools/bin/dzx0`: ZX0 v2 host packer/unpacker, built from
   [einar-saukas/ZX0](https://github.com/einar-saukas/ZX0) (`gcc -O2 -o zx0 src/zx0.c src/optimize.c src/compress.c src/memory.c`,
   `gcc -O2 -o dzx0 src/dzx0.c`).
+- `tools/bin/lzsa`: LZSA host packer, built from
+  [emmanuel-marty/lzsa](https://github.com/emmanuel-marty/lzsa) (`make` then copy `lzsa`).
+  `games/fft/tools/band_views.py` calls it with `-f 1 -r` to pack the banded chapter views.
 - `tools/musashi/`: the Musashi 68000 core (MIT), `git clone https://github.com/kstenerud/Musashi tools/musashi`;
   `make -C tools/m68kbench` then builds `tools/bin/ti-cycles`.
 - `runtime/platform-sw/amsfont.h`: AMS fonts, extracted from `tools/rom/` by `make`.
