@@ -20,7 +20,10 @@
     "axis": 18,
     "layers": 2,
     "scene_rows": 202,
-    "scene_widths": [320, 352],
+    "scene_widths": [
+      320,
+      352
+    ],
     "scene_colors": 16544
   },
   "variables": [
@@ -60,16 +63,7 @@
     "ffpr",
     "ffpe",
     "ffpt",
-    "ffex",
-    "ffe017",
-    "ffe031",
-    "ffe032",
-    "ffe163",
-    "ffe164",
-    "ffe165",
-    "ffe166",
-    "ffe172",
-    "ffe173"
+    "ffex"
   ],
   "proposition_format": "FPR1/FPE1/FPT1",
   "service_format": "FSV1",

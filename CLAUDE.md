@@ -362,8 +362,8 @@ that kind of task.
 - `runtime/`: Portable Game Runtime (core API, PC software/SDL backends, TI backend, `rt.mk`,
   self-tests, demo). `tools/sdl2/`: SDL2 headers extracted locally (the library is the system's).
 - `lib/`: shared code to link into programs: `tilog.h` (opt-in event log read by `ti-mem log`),
-  `unpack68k.s`/`.h` (ZX0 and LZ4 decoders in asm),
-  `zx0pack.py` (ZX0 packer on the PC; recipe in `ti68k-c-patterns.md` §10), archived proportional
+  `unpack68k.s`/`.h` (ZX0, LZ4, LZ4W, LZSA2 and LZSA1 decoders in asm, the last three in their own strippable sections; the frontier is measured in `ti68k-performance.md`),
+  `zx0pack.py` and `lz4wpack.py` (ZX0 and LZ4W packers on the PC, LZSA1/LZSA2 use Emmanuel Marty's own `lzsa -f 1 -r` / `-f 2 -r`; ZX0 recipe in `ti68k-c-patterns.md` §10), archived proportional
   bitmap fonts (`bitmap_font.c`/`.h`/`.py`, `BITMAP_FONT.md`) and the offline SVG outline
   converter (`svgfont.py`, `SVGFONT.md`).
 - `experiments/`: small verified tests (`hwinfo/`: HW version, AMS, timer values; `archfree/`: the real free archive Flash via
