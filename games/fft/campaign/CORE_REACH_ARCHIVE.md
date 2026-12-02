@@ -203,6 +203,10 @@ unchanged; `make packages` gives core 726,800 and chapter 1 225,394.
 
 `ring_into_scene` is the remaining three quarters and is not touched here.
 
+**Superseded** by *Not reading the view at all* below: once the ring pass
+stopped reading the view there was no band cache left to order, and the sort,
+the band loop and `W->ring_band` were all removed.
+
 ## Rewriting `ring_into_scene` (measured, 2026-12-02)
 
 `ring_into_scene` is 72.8 % of the ring zone above. It walks a marker's twelve
@@ -293,6 +297,118 @@ unrelated change had landed. `make check` cannot catch this: it asserts PC ==
 TI, not PC == yesterday. **Compare against a log from the commit you are
 building on, and diff all 62 lines**, not the last one that happens to be on
 disk.
+
+## Not reading the view at all (measured, 2026-12-02)
+
+The three sections above all shave the ring pass. This one removes most of what
+was left, and it removes the band order with it.
+
+`ring_into_scene` wrote the ring's pixels, and for the pixels the scenery stands
+in front of it wrote **the view's own colours** back over them. That write is
+what made the pass read the view: `ol`/`od` per row, hence `band_get`, hence the
+eight band decodes that are 30 % of the zone.
+
+But the scene buffer **already holds those colours**. `scene_rows` restores the
+view's rows before the rings are drawn, so the occluded pixels are already
+right: the pass can simply leave them alone.
+
+```c
+u16 mv = (u16)(mw & ~c);                 // the ring's pixels, minus the hidden ones
+u16 v  = (u16)(l3[k] & mv);
+WR16(q, 0, (u16)((RD16(q, 0) & ~mv) | v));
+WR16(q + splane, 0, (u16)((RD16(q + splane, 0) & ~mv) | v));
+```
+
+With the view unread, the band cache is untouched by the ring pass, so the band
+order has nothing left to buy: the sort pass, the second `ring_marker` per reach
+tile, the per-band map scan and the 256 bytes of `W->ring_band` all go, and the
+markers are drawn in map order again.
+
+| reach opening (scenario 61, frame 20) | whole frame | ring zone |
+|---|---:|---:|
+| band order, view restored | 2,479,248 | 2,022,140 |
+| map order, view never read | **1,747,364** | **1,290,240** |
+
+**-731,884 cycles, -29.5 % of the stall frame** (~207 ms -> ~146 ms at 12 MHz),
+and 256 bytes of `Work` back. What it is made of: 389,228 of band decodes that
+no longer happen, 126,412 of sort pass, 101,840 of second `ring_marker`, the
+rest the per-word view reads and the band bookkeeping.
+
+**What changes on screen.** The same eight pixels of the section above, and
+nothing else. Where two contour markers overlap and the second one's pixels are
+occluded, the first one's ring now survives instead of being painted over with
+scenery -- which is exactly what map order did before the band order landed, so
+`reach-contour` goes back to `BBB7`:
+
+| | before | after |
+|---|---|---|
+| `reach` (260 frames) | 2A81 | 2A81 |
+| `reach-settings` (200) | 9D62 | 9D62 |
+| **`reach-contour`** (70) | E5CE | **BBB7** |
+| `reach-menu` (44) | C744 | C744 |
+| `wide` (90) | A640 | A640 |
+
+Diffed pixel by pixel on the rendered frames: 8 of 30,720, at `x=130..133,y=40..41`
+and `x=73..75,y=88..89`. Side by side at 6x the two frames are indistinguishable.
+
+The `FFT_EDGE_WIDTH_REVIEW` tint of the restored view pixels went with the
+restore; it only ever recoloured pixels that are no longer written.
+
+**The rule.** The cheapest read is the one that is not done. Before writing a
+value back into a buffer, ask whether the buffer already holds it -- and if it
+does, mask those bits out of the write instead of sourcing them. Here it also
+deleted a cache, a sort and a second pass that existed only to make that read
+cheap.
+
+## Composing the rings over several frames (measured, 2026-12-02)
+
+Cutting the pass by 36 % still left one frame of 1,747,364 cycles: five times
+the 360,000 budget, 146 ms with the picture standing still. The remaining work
+is irreducible -- 45 markers at ~23,000 cycles each -- so the answer is not to
+make it smaller but to stop doing it all at once.
+
+**Why it can be spread at all.** The rings are composed into `scene_l`/`scene_d`,
+which is off screen. The screen is served by `screen_scene` from `W->bg`, the
+screen's own copy, and `W->bg` only learns about the rings when `bg_patch` runs.
+So the composition can stop on the budget and go on next frame without anything
+showing: the rings still appear **all at once**, on the frame the patch runs,
+which is what GAME_DESIGN.md requires ("old ranges disappear in this render,
+never row-by-row over later frames"). The game keeps animating meanwhile.
+
+The machinery was already there and had been short-circuited: `W->ring_i` is the
+resume index and `W->left` the frame's budget. What the pass needed was
+
+- the union to survive between frames (`W->ring_x0`/`ring_x1`, 4 bytes), since
+  it was a local;
+- the `memset` of `ring_bits` and the union's reset done only when the pass
+  starts (`W->ring_i == 0`);
+- a floor of `RING_MIN` markers a frame so the pass cannot drag, **except on the
+  opening frame**, which already carries the reach being computed;
+- `bg_patch` on its own frame when the budget cannot hold it as well
+  (`W->ring_patch`, `PATCH_K 150` -- the union measured at 148,420);
+- and a guard: spreading only while `bg_usable()`, because without the screen's
+  copy `screen_scene` draws the scene itself and would show the rings half
+  composed. Then the pass runs to the end in one frame, as it used to.
+
+| reach opening (scenario 61) | worst frame | frames | ring zone |
+|---|---:|---:|---:|
+| before the view read went | 2,479,248 | 1 | 2,022,140 |
+| view read gone, one frame | 1,747,364 | 1 | 1,290,240 |
+| **spread** | **536,116** | 10 | 1,296,336 |
+
+**-78 % on the worst frame**, for 2,400 cycles of bookkeeping over the whole
+pass and five bytes of `Work`. The frames in between are 341,000 to 365,000:
+`max zone 10 = 151,692`, so the ring work itself now fits the budget every time.
+
+**What is left in the 536,116 is not the rings.** `max zone 1 update = 241,482
+at call 20`: the Move reach being computed. That flood fill is two thirds of the
+frame and is the next thing to spread, not another ring optimisation.
+
+The ring frame used to set `frame_stall`, which takes a frame out of the budget
+metric entirely; that marking is gone, so what the reach opening costs is now
+visible in the numbers instead of being excused by them.
+
+The five reach scenarios render the identical final screen, spread or not.
 
 # Reach colours in the archive (2026-11-12)
 

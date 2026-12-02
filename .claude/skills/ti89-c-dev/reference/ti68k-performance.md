@@ -1640,6 +1640,57 @@ looked like the same kind of win and all of them lost:
   Applied one by one, four of them were worth 145,000 and four were worth
   negative.
 
+## Work that lands off screen can be spread (ti-cycles, FFT, 2026-12-02)
+
+A pass that is five times the frame budget is not always a pass to make
+smaller. Ask first **where its output goes**. FFT composes the reach rings into
+an off-screen scene buffer, and the screen is served from a separate copy that
+only learns about them when a single patch call runs. So the composition can
+stop when the frame's budget is spent and resume on the next frame: nothing on
+screen changes until the patch, so the rings still appear all at once -- and the
+game keeps animating through the frames that build them, instead of standing
+still.
+
+Measured: the worst frame went from 1,747,364 cycles to 536,116, **-78 %**, for
+about 2,400 cycles of bookkeeping over the whole pass and five bytes of state.
+Total work is unchanged; the latency moves from one 146 ms freeze to ten live
+frames.
+
+What such a pass needs, and each of these was a bug waiting to happen:
+
+- **the accumulators that were locals must move into the resumable state** (here
+  the bounding box the final patch uses);
+- **the per-pass initialisation runs only when the pass starts**, not on every
+  entry;
+- **a floor of work per frame**, or a frame whose budget is already spent makes
+  no progress and the pass never ends;
+- **the final commit gets its own frame** when the budget cannot hold it too,
+  otherwise the completing frame carries the whole of it;
+- **a guard on the assumption itself**: whenever the screen is NOT served from
+  the copy, the half-composed buffer would be drawn, so the pass runs to the end
+  in one frame instead.
+
+## The write that is already there (ti-cycles, FFT, 2026-12-02)
+
+Before sourcing a value to write into a buffer, ask whether the buffer already
+holds it. FFT's reach-ring blit composited its markers into the scene buffer
+and, for the pixels the scenery hides, wrote **the background's own colours**
+back over them -- colours the scene buffer had held since the background was
+drawn, a few hundred cycles earlier in the same function. Masking those bits
+out of the write instead (`mv = mask & ~hidden`, one `and`/`or` pair per word)
+left the pixels untouched and gave the identical picture.
+
+The saving is not the two reads it removes. It is everything that existed to
+make them cheap: the background lives packed in the archive, so each read went
+through a decompression cache, which cost **eight LZSA1 band decodes per
+frame**, which in turn justified sorting the markers by screen band, a second
+geometry pass to compute that sort, and 256 bytes of RAM to hold it. Dropping
+the read deleted the whole stack: **-731,884 cycles, -29.5 % of the frame**,
+and the RAM back.
+
+So when a cache, a sort or an extra pass exists only to serve one read, price
+the read out before optimising the machinery around it.
+
 ## Key a cache on its inputs, not on who asked (ti-cycles, FFT, 2026-12-02)
 
 A cache whose key is the *caller* throws its contents away whenever the caller
