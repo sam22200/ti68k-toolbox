@@ -203,6 +203,55 @@ unchanged; `make packages` gives core 726,800 and chapter 1 225,394.
 
 `ring_into_scene` is the remaining three quarters and is not touched here.
 
+## Rewriting `ring_into_scene` (measured, 2026-12-02)
+
+`ring_into_scene` is 72.8 % of the ring zone above. It walks a marker's twelve
+rows and, in each, three 16-bit words of the scene. Reading the compiled 68000
+showed where the time went, and it was not the blending: the loop rebuilt its
+own addresses. Per row it reloaded `scene_l`, `sc_bytes`, `sc_plane` and
+recomputed the three `vplane` multiples the four depth planes are reached
+through; per word it reloaded `st.over`, re-derived `sc_bytes / 2` for a bound
+that cannot change inside a marker, and rebuilt `dt + b` and `scene_l + oo`
+from the frame.
+
+Each change measured on its own, on the same reach opening:
+
+| | zone 10 | delta |
+|---|---:|---:|
+| before | 2,225,930 | |
+| the `c == 0` word written without reading the view | 2,215,530 | -10,400 |
+| `sc_bytes / 2` and `st.over` hoisted | 2,176,554 | -38,976 |
+| the three `vplane` multiples hoisted | 2,118,822 | -57,732 |
+| `scene_l` and `sc_plane` hoisted | 2,104,686 | -14,136 |
+| the bound folded into the row's mask words | 2,070,132 | -34,554 |
+| the depth bytes walked by a pointer | 2,055,732 | -14,400 |
+| the word's place in the depth span walked | 2,031,876 | -23,856 |
+| the scene word walked by a pointer | **2,022,140** | -9,736 |
+
+**-203,790 cycles, -9.2 %**, no RAM, screen checksum `2A81` and the 62 state
+hashes unchanged, `make packages` core 726,800 -> 726,841 bytes.
+
+**What made it slower, and why it is worth recording.** Four rewrites of the
+same loop lost against the compiler, every one of them an "obvious" win:
+
+- **`for (k = 0; k < 3; k++)` is load-bearing.** Replacing it with `k0`/`k1`
+  bounds computed once per marker -- strictly less work -- cost **+177,000**
+  cycles. With a constant trip count GCC 4.1 indexes everything off one
+  induction register; with a variable start it keeps the two bounds live and
+  rebuilds the bases. The bound belongs in the data (mask the row's words), not
+  in the loop.
+- **One induction variable too many undoes the gains.** Carrying `vl`/`vd` for
+  the view beside the five other walking values cost +84,000; interleaving the
+  mask and colour words behind one more pointer cost +220,000. The 68000 has
+  fifteen registers and -Os spills what does not fit.
+- **Loading the view's band lazily saved nothing.** 458 of the 1,020 words
+  written are occluded, and they fall in every band the pass decodes, so the
+  decode happens anyway and the test costs +50,000.
+
+The rule that came out of it: hoist what is *read* again (globals, derived
+constants), not what is *walked*. A measurement per change, kept or dropped on
+its own number.
+
 # Reach colours in the archive (2026-11-12)
 
 This follows [bounded grayscale](CORE_RAM_MARGIN.md). The production battle now

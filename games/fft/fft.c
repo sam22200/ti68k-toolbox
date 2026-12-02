@@ -1829,6 +1829,17 @@ static void __attribute__((noinline)) ring_into_scene(const Marker *mk)
     u16 dd = (u16)(0x7F7F - (mk->depth | mk->depth << 8));
     u16 hp = (u16)~(hide_pat[yy & 1] * 0x0101), o = (u16)(yy * SC_BYTES + 2 * w0);
     u32 inv = AIMING(st.mode) ? 0xFFFFFFFFUL : 0;   // black and white: one plane for both
+    // Everything below is fixed for the whole marker and was read again on
+    // every row or every word: `scene_l`, `sc_plane`, `st.over` and the three
+    // `vplane` multiples the four depth planes are reached through. Which of
+    // the three words of a row lands on the scene is fixed too; carried as a
+    // mask on the row's own words it leaves that test out of the loop.
+    const u16 wmax = (u16)(SC_BYTES / 2);
+    const u16 km0 = (u16)w0 < wmax ? 0xFFFFu : 0, km1 = (u16)(w0 + 1) < wmax ? 0xFFFFu : 0,
+              km2 = (u16)(w0 + 2) < wmax ? 0xFFFFu : 0;
+    const u8 over = st.over;
+    const u32 vs1 = (u32)DEPTH_STRIDE, vs2 = 2UL * DEPTH_STRIDE, vs3 = 3UL * DEPTH_STRIDE;
+    u8 *const sl = scene_l; const u16 splane = (u16)SC_PLANE;
 #if defined(FFT_VIEW_SPLIT) && defined(FFT_BANDED_VIEWS)
     s16 rb_ = -1; const u8 *rol_ = RT_NULL, *rod_ = RT_NULL;   // the band this marker is reading
 #endif
@@ -1849,7 +1860,7 @@ static void __attribute__((noinline)) ring_into_scene(const Marker *mk)
 #endif
         u16 m3[3], l3[3];
         if ((u16)yy >= SC_H || !m) continue;
-        a = m >> sh; m3[0] = (u16)(a >> 16); m3[1] = (u16)a; m3[2] = (u16)(m << (16 - sh));
+        a = m >> sh; m3[0] = (u16)(a >> 16) & km0; m3[1] = (u16)a & km1; m3[2] = (u16)(m << (16 - sh)) & km2;
         a = l >> sh; l3[0] = (u16)(a >> 16); l3[1] = (u16)a; l3[2] = (u16)(l << (16 - sh));
 #ifdef FFT_VIEW_SPLIT
     #if defined(FFT_BANDED_VIEWS)
@@ -1875,16 +1886,24 @@ static void __attribute__((noinline)) ring_into_scene(const Marker *mk)
 #endif
         const u8 *dt; u16 x0, dw;
         DEPTH_ROW(yy, dt, x0, dw);
-        for (k = 0; k < 3; k++) {
-            u16 mw = m3[k], g1, g2, c, oo = (u16)(o + 2 * k), b = (u16)(2 * (w0 + k));
-            const u8 *t = dt + b;          // depths, masks: constant offsets
-            u8 *q = scene_l + oo;
-            if (!mw || (u16)(w0 + k) >= SC_BYTES / 2) continue;
-            if (st.over || (u16)(b - x0) >= dw) c = 0;  // over the scenery, or nothing in front
+        const u8 *t = dt + (u16)(2 * w0);   // the depth bytes walked, not rebuilt
+        u16 bx = (u16)((u16)(2 * w0) - x0); // and the word's place in the depth span
+        u8 *q = sl + o;                     // and the scene word it writes
+        u16 oo = o;
+        for (k = 0; k < 3; k++, t += 2, bx += 2, q += 2, oo += 2) {
+            u16 mw = m3[k], g1, g2, c;
+            if (!mw) continue;
+            if (over || bx >= dw) c = 0;    // over the scenery, or nothing in front
             else {
                 g1 = (u16)(RD16(t, 0) + dd) & 0x8080; g1 = (u16)((g1 << 1) - (g1 >> 7));
-                g2 = (u16)(RD16(t + 2 * DEPTH_STRIDE, 0) + dd) & 0x8080; g2 = (u16)((g2 << 1) - (g2 >> 7));
-                c = (u16)(((g1 & RD16(t + DEPTH_STRIDE, 0)) | (g2 & RD16(t + 3 * DEPTH_STRIDE, 0))) & mw & hp);
+                g2 = (u16)(RD16(t + vs2, 0) + dd) & 0x8080; g2 = (u16)((g2 << 1) - (g2 >> 7));
+                c = (u16)(((g1 & RD16(t + vs1, 0)) | (g2 & RD16(t + vs3, 0))) & mw & hp);
+            }
+            if (!c) {                        // nothing of the scenery in front of these
+                u16 v = (u16)(l3[k] & mw);   // pixels: the ring alone, the same bits in
+                WR16(q, 0, (u16)((RD16(q, 0) & ~mw) | v));             // both planes and
+                WR16(q + splane, 0, (u16)((RD16(q + splane, 0) & ~mw) | v));
+                continue;                                              // the view unread
             }
             {u16 original_l=RD16(ol+oo,0),original_d=RD16(od+oo,0);
 #if defined(FFT_ARCHIVE_COLOURS) && defined(FFT_EDGE_WIDTH_REVIEW)
@@ -1894,7 +1913,7 @@ static void __attribute__((noinline)) ring_into_scene(const Marker *mk)
              }
 #endif
              WR16(q, 0, (u16)((RD16(q, 0) & ~mw) | (l3[k] & mw & ~c) | (original_l & c)));
-             WR16(q + SC_PLANE, 0, (u16)((RD16(q + SC_PLANE, 0) & ~mw) | (l3[k] & mw & ~c) | (original_d & c)));}
+             WR16(q + splane, 0, (u16)((RD16(q + splane, 0) & ~mw) | (l3[k] & mw & ~c) | (original_d & c)));}
         }
     }
 }
