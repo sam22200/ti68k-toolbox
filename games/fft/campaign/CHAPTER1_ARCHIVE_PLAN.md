@@ -50,6 +50,36 @@ bytes. The matching pilot is295145 transport bytes; key
 | Allowance:2700000 -131072 -700273 |1868655|
 | Planning margin |17623|
 
+## Banded colours: the thirteen-map control re-run (2026-12-02)
+
+The core now ships its views banded (R8, LZSA1 over 16-row bands), so the raw
+colour upper bound above is no longer what lands in the archive. The projection
+carries the measured ratio instead, at the same 112% calibration the depth
+estimate uses: the worst of the two shipped maps is 45.4% (Gariland 64640 ->
+29324; Orbonne 61440 -> 26989), so the plan declares **51%**, and the tool
+applies it only to a banded core (`view_format` R6-R9).
+
+| Current planning component | Bytes |
+|---|---:|
+| Dated 13-map view estimates with 112% calibration | 421016 |
+| Raw colours under declared per-map row/width budgets | 822016 |
+| ...at the plan's calibrated packed ratio (51%) | 419229 |
+| Other dated upper estimates | 608000 |
+| Projected chapter | 1448245 |
+| Allowance: 2700000 - 131072 - 726103 | 1842825 |
+| **Planning margin** | **394580** |
+
+**This is what the banded format bought.** The same thirteen maps projected
+**1851032** against an allowance of **1842825**: a margin of **-8207**, i.e. the
+chapter did not fit, by a hair. Packing the colours takes **402787** bytes off
+the projection and turns that into **+394580**, 21% of the allowance. The margin
+is also understated twice over: the 112% depth calibration is deliberately high
+(Gariland's real depth is 25041 against 39567 projected), and old compressed
+colours are still counted alongside their replacements.
+
+The two depth gates above are unchanged by this: packing colours does not touch
+the depth streams, which were already ZX0 in both formats.
+
 `packages/chapter1-plan.json` retains the cached source census and declares
 per-map authoring ceilings of `min(202, source_content_rows +8)`. The eight
 extra rows are an authoring allowance, not a measured final artwork bound.

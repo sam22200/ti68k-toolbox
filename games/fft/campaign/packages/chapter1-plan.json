@@ -202,5 +202,22 @@
     "flow_dialogue_results": 100000,
     "world_map": 18000
   },
-  "row_budget_policy": "Cached source content height plus8 authoring rows, capped at202; authoring must respect declared row budgets. Original all202 upper bound retained separately."
+  "row_budget_policy": "Cached source content height plus8 authoring rows, capped at202; authoring must respect declared row budgets. Original all202 upper bound retained separately.",
+  "colour_compression_percent": 51,
+  "colour_compression_evidence": {
+    "format": "R8 (LZSA1, 16-row bands)",
+    "measured": {
+      "Gariland four views": {
+        "raw": 64640,
+        "banded": 29324,
+        "percent": 45.4
+      },
+      "Orbonne four views": {
+        "raw": 61440,
+        "banded": 26989,
+        "percent": 43.9
+      }
+    },
+    "note": "The worst of the two maps (45.4%) carried at the same 112% calibration as the depth estimate, rounded up: 51%. Applies only to a banded core (view_format R6-R9); a raw core keeps the full colour upper bound."
+  }
 }
