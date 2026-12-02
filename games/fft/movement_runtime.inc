@@ -18,16 +18,33 @@ static void movement_begin(u8 who)
     W->move_kind=((f[0]|f[1]|f[2])||(W->surface_flags&SURFACE_COSTS)||weather>=3)?(move_config.kind<2?(u8)(3-move_config.kind):1):0;
     W->move_who=who+1;W->move_status=status;W->move_weather=weather;W->move_code=st.movement[who];W->move_job=u->job;
     weather=weather==3||weather==6?2:weather==4||weather==7?3:1;
-    costs=cj_section(common,CJ_BATTLE)+CJ_MOVEMENT+((u16)move_config.row<<6);
-    for(i=0;i<MAP_N;i++){
-        const Tile *t=&map_tiles[i];u8 terrain=t->water?17:0,cost=1,walk=t->walk!=0,landing=0;
-        if(W->surface&&(W->surface_flags&SURFACE_TERRAIN))terrain=W->surface[(area<<3)+((u16)(W->grid_row[TILE_Z[i]]+TILE_X[i])<<1)+node_layer((u8)i)];
-        if(W->move_kind){
-            cost=core_movement_cost(costs[terrain],f[1],weather);if(cost==255)walk=0;
-            if(t->water>=4&&!move_config.water)walk=0;
-            if((t->water==3&&!(move_config.stored&208))||(t->water>=4&&!move_config.water)||(terrain==18&&!move_config.lava))landing=64;
+    if(!W->move_kind){                  // no policy: walk and water, nothing else
+        for(i=0;i<MAP_N;i++)W->hw[i]=(u8)((map_tiles[i].walk!=0)|(map_tiles[i].water<<1));
+        return;
+    }
+    {
+        // The cost row turned once into the bits hw wants (blocked, cost, lava
+        // landing), so the tile loop reads a table instead of calling
+        // core_movement_cost, and the two invariant tests leave the loop with it.
+        u8 tb[64],deep=!move_config.water,shallow=!(move_config.stored&208);
+        const u8 *surf=(W->surface&&(W->surface_flags&SURFACE_TERRAIN))?W->surface+((u16)(area<<3)):RT_NULL;
+        costs=cj_section(common,CJ_BATTLE)+CJ_MOVEMENT+((u16)move_config.row<<6);
+        for(i=0;i<64;i++){
+            u8 c=core_movement_cost(costs[i],f[1],weather);
+            tb[i]=(u8)((c==255?0x38:(u8)((c-1)<<4))|(i==18&&!move_config.lava?64:0));
         }
-        W->hw[i]=(u8)(walk|(t->water<<1)|((cost==255?3:cost-1)<<4)|landing);
+#define MOVE_HW(TERRAIN) do{ \
+        const Tile *t=&map_tiles[i];u8 w=t->water,v=tb[TERRAIN]; \
+        W->hw[i]=(u8)((t->walk&&!(v&8)&&!(w>=4&&deep)?1:0)|(w<<1)|(v&0x30)| \
+                      ((v&64)||(w==3&&shallow)||(w>=4&&deep)?64:0)); }while(0)
+        if(surf){
+            // The column index is three indexed bytes and a shift a tile; the
+            // layer lookup leaves the loop as the pointer it dereferences.
+            const CoreTilePosition *pos=W->grid&&W->grid->position?W->grid->position:RT_NULL;
+            for(i=0;i<MAP_N;i++)
+                MOVE_HW(surf[((u16)(W->grid_row[TILE_Z[i]]+TILE_X[i])<<1)+(pos?(pos[i].z_layer>>5):0)]);
+        } else for(i=0;i<MAP_N;i++) MOVE_HW(map_tiles[i].water?17:0);
+#undef MOVE_HW
     }
 }
 static void movement_prepare(u8 who)

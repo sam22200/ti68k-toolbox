@@ -147,8 +147,27 @@ Hashing the full byte -- the first attempt -- changed the signature on every
 ability and saved zero cycles. Hashing `& 3` saved 2.9M.
 
 What is left of the cliff is `movement_begin`'s own 256-tile pass over the cost
-table, 108,630 cycles: the terrain costs really are the actor's, and they really
-do change. The graph is not.
+table: the terrain costs really are the actor's, and they really do change. The
+graph is not.
+
+**That pass cannot go, but most of it can.** Its landing bits are read by the
+ring display (`reach_menu.inc`), so skipping it changes what is drawn -- checked
+by skipping it. Caching it on the policy it derives (move kind, cost row, cost
+flags, weather, the three water/lava rules) saves **nothing**: there is one
+`movement_begin` per opening, so the key can never hit. That attempt was
+dropped. What did work was making the pass itself cheaper:
+
+| the pass, frame 20 with Move+3 | surcharge over no ability |
+|---|---:|
+| as written | 108,978 |
+| cost row turned once into a 64-byte bit table | 90,908 |
+| the two invariant tests and the layer pointer hoisted | **79,904** |
+
+The cost row becomes `tb[64]` -- blocked, cost nibble, lava landing -- before
+the loop, so no `core_movement_cost` call per tile; `move_kind == 0` gets its own
+two-operation loop; and `W->grid->position` is dereferenced once instead of
+`node_layer()` and its two tests per tile. **The update zone's peak goes from
+385,284 to 357,218, back under the 360,000-cycle frame budget.**
 
 The signature costs 1,224 cycles on the most expensive frame of a battle with no
 Movement ability at all (2,448 over 260 frames), because it is only computed
