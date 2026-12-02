@@ -1176,8 +1176,19 @@ bands had all been decoded once at load and were simply being evicted. That
 curve says the cost is RE-decoding, not cold decoding, so pre-warming the cache
 during an idle moment buys only one cache-full (4 of 28 decodes here, 4 % of the
 frame). The real lever was the traversal order: the consumer walked its items in
-storage order, not in asset order, and turning the cache over 2.2 times. Walking
-in asset order would decode each band once, for no extra RAM at all.
+storage order, not in asset order, and turning the cache over 2.2 times.
+
+**Sort the consumer's work into the asset's order; do not enlarge the cache.**
+Done here, it took the frame from 28 decodes to 8 -- 8 rather than the asset's 13
+bands, because that frame only touched eight of them. The sort is a first pass
+that computes each item's band into a byte array (256 bytes), then a loop per
+band; it cost 126,412 cycles and removed 826,846, where the next cache size up
+cost 2,560 bytes of RAM for less. **Sorting also makes the lookup hoistable**:
+once the items are grouped, one item reads one band (two when it straddles a
+border), so the cache is asked once or twice per item instead of once per row --
+another 360,070 cycles here, a sixth of the zone. Budget a re-validation: the
+sort changes the order overlapping items are composed in, which is pixel-visible
+where they share pixels.
 
 **Put the codec AND the layout in the format tag.** A build decodes one codec and
 reads one stride, so a bank packed for the other one has to be rejected, not
