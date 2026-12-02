@@ -25,12 +25,29 @@ static u8 __attribute__((noinline)) unit_blit_covered(s16 x,s16 y,const u8 *g,Co
         else if(RD16(g,UNIT_SH-1)==0&&RD16(g,2*UNIT_SH-1)==0&&RD16(g,3*UNIT_SH-1)==65535U)last--;
         else return 0;
         row=(u8 *)c->bc+1;                 // bc starts at an odd byte in Cover
-        for(r=first;r<last;r++,row+=10){
-            u16 k=r>=c->r0&&r<=c->r1?(u16)(c->cm[r]&RD16(g,3*UNIT_SH+r)):0;
-            WR32(row,0,(u32)(u16)(RD16(g,r)&~k)<<shift);
-            WR32(row,2,(u32)(u16)(RD16(g,UNIT_SH+r)&~k)<<shift);
-            WR16(row,4,(u16)~((plain?(u16)~RD16(g,3*UNIT_SH+r):RD16(g,2*UNIT_SH+r))
-                              |(r>=UNIT_FOOT?k:0)));
+        {
+            // Composing the rows IS what a cache miss costs: 9,972 cycles for 25
+            // rows, 399 a row, against 2,539 for the whole blit that reuses them.
+            // Every row paid for four indexed reads off `g`, the inner mask read
+            // twice, and the `plain` test -- none of which varies with the row.
+            // One walking pointer and constant word offsets, not four pointers:
+            // the 68000 has eight address registers and four live across the row
+            // spilled the rest (performance KB: pointers instead of indexing,
+            // hoist what is read again, not what is walked).
+            // `g` is a big-endian plane record, so it is walked as bytes and read
+            // through RD16, which is a byte pair on the PC and a word on the 68000:
+            // casting it to `const u16 *` builds fine and is wrong off the 68000.
+            const u8 *gp=g+2*first; const u16 *cmr=c->cm+first;
+            // `plain` keeps the frame's INNER body instead of its opaque mask,
+            // inverted: one source and one xor instead of a branch a row.
+            u16 moff=plain?3*UNIT_SH:2*UNIT_SH,inv=plain?(u16)0xFFFF:(u16)0;
+            u16 r0=c->r0,r1=c->r1;
+            for(r=first;r<last;r++,row+=10,gp+=2,cmr++){
+                u16 k=r>=r0&&r<=r1?(u16)(*cmr&RD16(gp,3*UNIT_SH)):0;
+                WR32(row,0,(u32)(u16)(RD16(gp,0)&~k)<<shift);
+                WR32(row,2,(u32)(u16)(RD16(gp,UNIT_SH)&~k)<<shift);
+                WR16(row,4,(u16)~((u16)(RD16(gp,moff)^inv)|(r>=UNIT_FOOT?k:0)));
+            }
         }
         c->bx=x&15;WR16(&c->bd,0,pose_key);
         c->b0=(u8)first;c->b1=(u8)last;c->bvalid=UNIT_BLIT_VALID(plain);
