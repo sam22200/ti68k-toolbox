@@ -1,5 +1,38 @@
 # Final core/campaign optimization pass
 
+Module-swap follow-up (2026-12-01): **the camera target is resident again.**
+`cam_target()` runs every frame, and as a BEATS4 call it reloaded a 9.5 KB module
+image into the zone each time -- then, having evicted whoever was there, made the
+frame's real module reload too. Measured with a bench zone inside `mod_install`
+over the 9,500-frame Gariland AI replay (`check.py`'s `ai` case, scenario 16):
+
+| | before | after |
+| --- | ---: | ---: |
+| module installs | 20,768 (2.19 a frame) | **3,272 (0.34)** |
+| `memcpy` calls / cycles | 67,198 / 1,085 M | 14,710 / 232 M |
+| replay cycles | 3,243,667,474 | **2,344,134,180** (-27.7 %) |
+| cycles a frame | 341,439 | 246,751 (**-94,688**) |
+| resident core (`tools/headroom.sh`) | 57,891 | 58,525 (+634, 6,411 left) |
+| core package | 725,810 | 725,314 transport bytes |
+
+The screen checksum of the replay is `041D` before and after: the framing is
+unchanged, which it must be, since the resident code is `camera_target.inc` --
+the same file the PC and the module-less builds already used, so the two CPUs
+still frame alike. The two cases that had been carved out of BEATS4 by hand (the
+baked effect's headroom, the command window) are that file's own branches.
+
+Three pairs were 66 % of all swaps before: BEATS/SCREENS 7,524, BEATS/RESULTS
+4,505, BEATS/AREA_UI 1,618. **The rule this leaves: a module call made on every
+frame costs about 49,000 cycles twice over -- its own install and the reinstall
+of whatever it evicted. Keep per-frame queries and predicates resident, whatever
+their size on paper.** The next candidate by the same measurement is SCREENS10
+(`ai_shown`, the AI cursor glide): resident as well, the replay would hold 1,366
+installs instead of 3,272.
+
+One warning for anyone repeating this: **bench zone ids 18-21 are already used by
+`turn_texture.inc`.** A zone 20 put inside `mod_install` reported 26,695 installs
+where there were 20,768, because it was counting both.
+
 Installed-width follow-up (2026-11-24): ABI99 is promoted; see
 [INSTALLED_RAM_ABI99.md](INSTALLED_RAM_ABI99.md). Bootstrap must not allocate a
 narrow scene before pinning actors: actual AMS left58376 total free but only
