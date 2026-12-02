@@ -12,6 +12,9 @@ PACKAGE_RESERVE ?= 131072
 PACKAGE_COMBINED ?=
 PACKAGE_CORE ?= $(PILOT_PACKAGE_DIR)/fft-core.89g
 DISC := $(ROOT)/roms/ps1/Final Fantasy Tactics (USA)/Final Fantasy Tactics (USA).cue
+# The nine ripped abilities, one decoded bank each (effect-catalog.md: every one
+# of them is a PICTURE, so none of them may ever ship as a drawn primitive).
+FX_BANKS := ffe017 ffe031 ffe032 ffe163 ffe164 ffe165 ffe166 ffe172 ffe173
 BANKS := ffs1 ffs2 ffflow fftitle ffbm ffbn ffbo ffbp ffmg ffwm ffcj ffgv0 ffgv1 ffgv2 ffgv3 ffga ffgi ffgd ffcp ffcu ffcw ffca ffcb
 # The battle core is four module banks, built by one rule. Eighty-two checks asked for
 # three of them: a change to the core rebuilt ffbm/ffbn/ffbo and left ffbp from the run
@@ -21,7 +24,7 @@ BANKS += ffwb ffeg ffma ffmb ffmc ffmd ffsh ffsk ffid ffbr ffru ffpr ffpe ffpt f
 # The effect layer: its index and one bank an effect. They are CORE resources --
 # an ability's effect does not belong to the chapter the battle is in -- and adding
 # one is a line in `ffex` plus its bank, here and in packages/core.json.
-BANKS += ffex
+BANKS += ffex $(FX_BANKS)
 TI_FILES := $(addprefix data/,$(BANKS:=.89y))
 .NOTPARALLEL:
 .PHONY: campaign-breeding-check
@@ -413,7 +416,7 @@ packed: $(TI_FILES)
 # reverted, `campaign/COMBAT_FX.md` says so. `check_capacity_render.py
 # --fx-image` is the gate that sees it; without the flag the carrier keeps both
 # halves and passes.
-	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_IMAGE native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
+	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS -DFFT_FX_IMAGE native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftscn -pack ffscore native_scene.c $(RT_CORE) $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftdep -pack ffpccore native_deploy.c $(RT_CORE) $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftmap -pack ffwmcore native_worldmap.c $(RT_CORE) $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
@@ -615,18 +618,81 @@ data/ffpz_%.bin: data/ffpg_%.bin
 #	0x011:ffe017:40 0x01f:ffe031:44 0x020:ffe032:34
 #	0x09b:ffe163:82 0x09c:ffe164:82 0x09d:ffe165:82 0x09e:ffe166:77
 #	0x0a4:ffe172:63 0x0a5:ffe173:79
-data/ffex.bin: ../tools/effect_index.py data/ffpz_ring.bin data/ffpz_holy.bin data/ffpz_meteor.bin
+
+# THE NINE RIPPED ABILITIES, AS TABLES AND NOT AS BANKS.
+#
+# They were exported as decoded banks (FFZ5, 3 to 7 KB apiece) and left the
+# index when the drawing moved into MOD_FX: a bank wants the ZX0 unpacker and
+# the blitter in the battle RESIDENT -- 1,387 bytes, measured 2026-12-02, which
+# puts it 614 over the AMS limit -- and four pool blocks, one of them the zone
+# the image runs from. `effect_shape.py` takes the same original and keeps what
+# an effect of this kind IS: the largest blob's centre and radii per TI frame,
+# five bytes. 68 to 193 bytes each, read in place, drawn by `FXN_SHAPE` (@4).
+# The banks stay in `data/` because the sheets were judged on them.
+FX_SHAPES := swordstasis swordsplit swordcrush swordstab sworddark swordnight \
+	haste fire2 flare
+data/ffsh_swordstasis.bin: ../tools/effect_shape.py ../tools/effect_anim.py
+	$(PY) ../tools/effect_shape.py 163 --name swordstasis --keep 0,2,3,4,5,6,9,10 --bin $@
+data/ffsh_swordsplit.bin: ../tools/effect_shape.py ../tools/effect_anim.py
+	$(PY) ../tools/effect_shape.py 164 --name swordsplit --keep 0,1,8 --bin $@
+data/ffsh_swordcrush.bin: ../tools/effect_shape.py ../tools/effect_anim.py
+	$(PY) ../tools/effect_shape.py 165 --name swordcrush --keep 0,3,5 --bin $@
+data/ffsh_swordstab.bin: ../tools/effect_shape.py ../tools/effect_anim.py
+	$(PY) ../tools/effect_shape.py 166 --name swordstab --keep 0,1,8 --bin $@
+data/ffsh_sworddark.bin: ../tools/effect_shape.py ../tools/effect_anim.py
+	$(PY) ../tools/effect_shape.py 172 --name sworddark --keep 0,3,4 --bin $@
+data/ffsh_swordnight.bin: ../tools/effect_shape.py ../tools/effect_anim.py
+	$(PY) ../tools/effect_shape.py 173 --name swordnight --keep 0,1,2 --bin $@
+data/ffsh_haste.bin: ../tools/effect_shape.py ../tools/effect_anim.py
+	$(PY) ../tools/effect_shape.py 32 --name haste --keep 1,2,3,4 --bin $@
+data/ffsh_fire2.bin: ../tools/effect_shape.py ../tools/effect_anim.py
+	$(PY) ../tools/effect_shape.py 17 --name fire2 --keep 0,1 --bin $@
+data/ffsh_flare.bin: ../tools/effect_shape.py ../tools/effect_anim.py
+	$(PY) ../tools/effect_shape.py 31 --name flare --keep 4,5 --bin $@
+
+
+# AND THE PROGRAM EACH OF THEM SHIPS AS. `FXN_SHAPE` draws what the table says
+# and nothing else, so the recording is one `blob` a tick -- 262 to 400 bytes
+# packed, against 3 to 7 KB for the same ability as a decoded bank, and against
+# the 1,387 bytes of battle resident a bank's unpacker and blitter cost.
+# These are EXPLICIT rules on purpose: `data/ffpz_%.bin: data/ffpg_%.bin` would
+# otherwise look for a recording that no `-DFFT_FX_RECORD` run of the shape
+# primitive ever writes under that name.
+data/ffpz_swordstasis.bin: ../tools/effect_record.py ../tools/effect_program.py data/ffsh_swordstasis.bin
+	$(PY) ../tools/effect_record.py 0x09b --prim 4 --table swordstasis --ticks 48 --head 82 --out $@
+data/ffpz_swordsplit.bin: ../tools/effect_record.py ../tools/effect_program.py data/ffsh_swordsplit.bin
+	$(PY) ../tools/effect_record.py 0x09c --prim 4 --table swordsplit --ticks 64 --head 82 --out $@
+data/ffpz_swordcrush.bin: ../tools/effect_record.py ../tools/effect_program.py data/ffsh_swordcrush.bin
+	$(PY) ../tools/effect_record.py 0x09d --prim 4 --table swordcrush --ticks 42 --head 82 --out $@
+data/ffpz_swordstab.bin: ../tools/effect_record.py ../tools/effect_program.py data/ffsh_swordstab.bin
+	$(PY) ../tools/effect_record.py 0x09e --prim 4 --table swordstab --ticks 26 --head 77 --out $@
+data/ffpz_sworddark.bin: ../tools/effect_record.py ../tools/effect_program.py data/ffsh_sworddark.bin
+	$(PY) ../tools/effect_record.py 0x0a4 --prim 4 --table sworddark --ticks 44 --head 63 --out $@
+data/ffpz_swordnight.bin: ../tools/effect_record.py ../tools/effect_program.py data/ffsh_swordnight.bin
+	$(PY) ../tools/effect_record.py 0x0a5 --prim 4 --table swordnight --ticks 64 --head 79 --out $@
+data/ffpz_haste.bin: ../tools/effect_record.py ../tools/effect_program.py data/ffsh_haste.bin
+	$(PY) ../tools/effect_record.py 0x020 --prim 4 --table haste --ticks 56 --head 34 --out $@
+data/ffpz_fire2.bin: ../tools/effect_record.py ../tools/effect_program.py data/ffsh_fire2.bin
+	$(PY) ../tools/effect_record.py 0x011 --prim 4 --table fire2 --ticks 42 --head 40 --out $@
+data/ffpz_flare.bin: ../tools/effect_record.py ../tools/effect_program.py data/ffsh_flare.bin
+	$(PY) ../tools/effect_record.py 0x01f --prim 4 --table flare --ticks 72 --head 44 --out $@
+
+data/ffex.bin: ../tools/effect_index.py data/ffpz_ring.bin data/ffpz_holy.bin data/ffpz_meteor.bin \
+               $(addsuffix .bin,$(addprefix data/,$(FX_BANKS)))
 	$(PY) ../tools/effect_index.py data/ffex.bin \
 		0x09f:@126:82:41:data/ffpz_ring.bin \
 		0x00f:@126:66:77:data/ffpz_holy.bin \
-		0x02c:@126:66*:150:data/ffpz_meteor.bin
+		0x02c:@126:66*:150:data/ffpz_meteor.bin \
+		0x011:ffe017:40 0x01f:ffe031:44 0x020:ffe032:34 \
+		0x09b:ffe163:82 0x09c:ffe164:82 0x09d:ffe165:82 0x09e:ffe166:77 \
+		0x0a4:ffe172:63 0x0a5:ffe173:79
 
 
 data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin
 	$(PY) ../tools/chapter_desc.py campaign
 
 data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin &: ../tools/module.py battle.c ../fft.c ../fft.h ../core_limits.h ../chapter.h ../module.h ../unit_card.h ../choice_menu.h ../action_effect.h ../status_rules.h ../status_policy.h ../status_unit.h ../status_lifetime.h ../status_control.h ../reflect_rules.h ../common.h $(wildcard ../*.inc ../*.h *.inc *.h) ../opening/opening.inc
-	$(PY) ../tools/module.py data/ffbm.bin battle.c 30 --second data/ffbn.bin --third data/ffbo.bin --fourth data/ffbp.bin --companion 27 --companion-peer 28
+	$(PY) ../tools/module.py data/ffbm.bin battle.c 31 --second data/ffbn.bin --third data/ffbo.bin --fourth data/ffbp.bin --companion 27 --companion-peer 28,30
 	@touch data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin data/modules.h
 
 data/ffcp.bin ../opening/data/ffcp.bin &: ../tools/common_portraits.py ../tools/identity_assets.py ../tools/management_data.py

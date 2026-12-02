@@ -37,8 +37,8 @@ static const u8 *contour_gfx;            // masks appended to the existing first
 #if MOD_CORE
 #include "monster_ko.h"
 #endif
-#if MOD_CORE || MOD_PART(MOD_COMPANION) || MOD_PART(MOD_PARTY)
-#include "monster_body.h"               // the companion draws the wide bodies
+#if MOD_CORE || MOD_PART(MOD_BODY) || MOD_PART(MOD_PARTY)
+#include "monster_body.h"               // MOD_BODY draws the wide bodies (companion.inc)
 #endif
 #endif
 
@@ -705,7 +705,13 @@ static void movement_settle(u8 who);
 #endif
 #endif
 static u8 bg_usable(void);
-#ifdef FFT_FX_KEEP
+#if defined(FFT_FX_KEEP) && MOD_CORE
+// MOD_CORE, BECAUSE module.h ALREADY DEFINED THESE NAMES FOR AN IMAGE.
+// Without the guard the image redefined all six onto statics of its own
+// (six "redefined" warnings, swallowed by `tools/module.py`'s capture), so
+// `x->fx_keep=&fx_keep_s` bound a struct the image never read and the two
+// halves kept the picture's state apart. Fixed 2026-12-02 with the same
+// boundary the preparation below uses.
 // Three bytes, and NOT in `Work`: sizeof(Work) feeds MOD_SIG, so a core built with
 // this flag and modules built without it refuse each other and the battle never
 // starts (measured: the native run came back with identity 0xff0000). Statics cost
@@ -726,6 +732,15 @@ static FxKeep fx_keep_s;
 #define fx_slide_y0 fx_keep_s.slide_y0  // the band that came in, which holds nothing yet
 #define fx_slide_n  fx_keep_s.slide_n
 static void fx_slide_bg(void);      // fx_keep.inc, called from screen_scene
+#endif
+#if defined(FFT_COMBAT_FX) && MOD_CORE
+// ...and the wash's resolved entry, on the same footing (fx_baked.h): the
+// resident owns the instance, `fx_zone_call` hands the image its address.
+// (included here too: module.h is only read by a build that HAS modules, and
+// the PC checks build the layer without them.)
+#include "fx_baked.h"
+static FxBaked fxb_s;
+#define FXB fxb_s
 #endif
 
 #ifdef FFT_CHAPTER
@@ -4330,6 +4345,7 @@ static u8 companion_reserve(void)
     if(comp_block)return 1;
     if(RD16(mod_images[MOD_COMPANION],3)>FFT_CORE_COMPANION_MAX||
        RD16(mod_images[MOD_SAVE_READER],3)>FFT_CORE_COMPANION_MAX||
+       RD16(mod_images[MOD_BODY],3)>FFT_CORE_COMPANION_MAX||
        !(comp_block=malloc(FFT_CORE_COMPANION_MAX)))return 0;
     comp_id=0;return 1;
 }
@@ -4387,9 +4403,12 @@ static u8 companion_body(s16 sx,s16 sy,u8 rot,u8 i,const Cover *c)
 {
     ModCtx *x=comp_ctx;
     if(!comp_block)return 0;
-    if(!x||x->w!=W||x->map_tiles!=map_tiles||x->unit_count!=encounter_units){
-        comp_ctx=x=comp_bind(MOD_COMPANION);
-        comp_entry=(u16 (*)(u8,u8))((u8 *)comp_block+RD16(mod_images[MOD_COMPANION],2));
+    // MOD_BODY, not MOD_COMPANION: the renderer is the block's second peer now
+    // (companion.inc). `comp_bind` clears `comp_ctx` whenever it reinstalls, so a
+    // maths call between two frames is what brings the renderer back, once.
+    if(!x||comp_id!=MOD_BODY+1||x->w!=W||x->map_tiles!=map_tiles||x->unit_count!=encounter_units){
+        comp_ctx=x=comp_bind(MOD_BODY);
+        comp_entry=(u16 (*)(u8,u8))((u8 *)comp_block+RD16(mod_images[MOD_BODY],2));
     }
     x->body_x=sx;x->body_y=sy;x->body_cover=c;x->body_rot=rot;
 #ifdef FFT_VIEW_SPLIT
@@ -5011,7 +5030,7 @@ static const u8 *unit_frame(u8 rot, u8 i)
 #include "monster_ko.inc"
 #endif
 #endif
-#if (MOD_CORE || MOD_PART(MOD_COMPANION)) && defined(FFT_CHAPTER)
+#if (MOD_CORE || MOD_PART(MOD_BODY)) && defined(FFT_CHAPTER)
 #include "monster_body.inc"
 #endif
 #if MOD_CORE
@@ -8034,6 +8053,12 @@ u16 mod_entry(u8 op, u8 a)
 // the next frame and cost a 48,612-cycle reinstall inside the budget. This
 // binds and calls, the way `companion_body` does.
 static void fx_dark(void);              // fx_focus.inc, below: the asm dimming
+// The decompressor is `zx0_asm`, which the image cannot name (no relocation, no
+// undefined symbol), so it travels as an ordinary pointer like `__divsi3` does.
+static void fx_unpack(const u8 *s,u8 *d){zx0_unpack(s,d);}
+// ...and what the preparation leaves behind when it gives the pool back: pool
+// block 0 IS the companion's block, so whatever image was loaded there is gone.
+static void fx_pool_dropped(void){comp_id=0;comp_ctx=RT_NULL;}
 static u16 fx_zone_call(u8 op,const FxArgs *A)
 {
     const u8 *m=mod_images[MOD_FX];
@@ -8049,9 +8074,17 @@ static u16 fx_zone_call(u8 op,const FxArgs *A)
 #endif
     x->ctx_fx_dark=fx_dark;
     x->ctx_draw_weapon=draw_weapon;
+    x->fx_baked=&fxb_s;
+    fxb_s.unpack=fx_unpack; fxb_s.comp=&comp_block;
+    fxb_s.nav=&navbuf; fxb_s.navcap=&nav_capacity;
     return ((u16 (*)(u8,u8))((u8 *)mod_zone+RD16(m,2)))(op,0);
 }
 #define FX_IMAGE(a) fx_zone_call(250,(a))
+// 251 resolve the ability, 252 borrow the pool, 253 give it back (fx_prep.inc).
+// They answer whether the pool went back, which is what `fx_pool_dropped()`
+// needs to know; `fx_zone_args` only stands in for an argument none of them
+// takes, because the image's door refuses a null one.
+#define FX_PREP(op) fx_zone_call((op),&fx_zone_args)
 // The three the keep and the dimming ask for. ONE shared `FxArgs` and not one
 // per thunk: a fresh struct on the stack at each of the three call sites is the
 // same fields written three times, in code.
@@ -8098,6 +8131,16 @@ u16 mod_entry(u8 op,u8 a)
     if(!A)return 0;
     if(op==250){fx_image(A);return 0;}
     if(op==247)return fx_apply_lit(A->f,A->vis,A->lit);
+#ifdef FFT_FX_BAKED
+    // The preparation, and whether it released the pool (fx_prep.inc).
+    if(op>=251&&op<=253){
+        u8 was=fxb_borrowed;
+        if(op==251)fx_baked_for(st.abil);
+        else if(op==252)fx_bank_borrow();
+        else fx_bank_return();
+        return (u16)(was&&!fxb_borrowed);
+    }
+#endif
 #ifdef FFT_FX_KEEP
     if(op==249){fx_keep_save(A->f,A->vis);return 0;}
     if(op==248){fx_slide_bg();return 0;}

@@ -52,5 +52,11 @@ typedef struct {
     const Feet *f;          /* ...and what the keep and the dimming need */
     const u8 *vis;
     u8 lit;                 /* the picture stays bright: a cut-away, or the tail */
+    // A BAKED BANK'S PART, ALREADY CHOSEN. The schedule owns `fxb_part[]` and
+    // `fxb_first[]` and resolves both with a compare and a subtract; what
+    // travels is the base to blit from and the image's index inside it, so the
+    // 492-byte blitter can live in the image with the rest of the pixel work.
+    const u8 *bank;
+    u16 bframe;
 } FxArgs;
 #endif

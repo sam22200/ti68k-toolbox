@@ -49,10 +49,30 @@ u16 mod_entry(u8 op,u8 a)
     if(op==246){knockback(M.cast_actor,M.cast_ref);return 0;}
 #endif
     if(op==252){window_blit(M.cast_ref);return 0;}
-    // The wide monster bodies draw from here: their renderer is far too big for the
-    // resident, and this image is never swapped out of its block (fft.c: companion_body).
-    if(op==253)return draw_monster_body(M.body_x,M.body_y,M.body_rot,a,M.body_cover);
     return companion_query(M.cast_actor,M.cast_ref,M.cast_ability,op);
+}
+#endif
+// THE WIDE MONSTER BODIES ARE THEIR OWN IMAGE (MOD_BODY), the companion block's
+// second peer, measured 2026-12-02. They were op 253 above, and the renderer is
+// 3,400 bytes of pixel work that the maths never touch: together they held the
+// block at 12,816, apart it is the larger of 9,440 and 3,884. The 3,376 bytes
+// that frees are what the battle was short of.
+//
+// WHY IT STILL NEEDS THE BLOCK AND NOT THE ZONE. It draws a unit, so it is
+// asked from the frame loop -- and during a wash the zone holds MOD_FX. The
+// block is the only place a renderer reached every frame can live.
+//
+// WHAT THE SWAP COSTS. `comp_bind` reinstalls only when the block holds the
+// other image. A story battle of Chapter I has no monster at all, so op 253 is
+// never asked and the maths stay installed from the first blow to the last. A
+// field encounter that does have one pays one install per transition, and the
+// AI's arithmetic runs while the picture stands still -- the frames that draw a
+// body and the frames that count damage are not the same frames.
+#if !MOD_CORE && MOD_PART(MOD_BODY)
+u16 mod_entry(u8 op,u8 a)
+{
+    (void)op;
+    return draw_monster_body(M.body_x,M.body_y,M.body_rot,a,M.body_cover);
 }
 #endif
 #if !MOD_CORE && MOD_PART(MOD_SAVE_READER)

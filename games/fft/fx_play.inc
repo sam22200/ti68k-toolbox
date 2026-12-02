@@ -847,11 +847,12 @@ static void fx_blob(s16 cx, s16 cy, s16 rx, s16 ry, u8 lumpy)
 typedef struct { u8 dy; u8 cx; s8 cy; u8 rx; u8 ry; } FxKey;
 
 #include "fx_args.h"            // FxArgs: what the image is handed
+#include "fx_baked.h"           // ...and the resolved entry both halves read
 
 
 // The index's renderer ids. They name a kind of effect, not a function, so
 // they stay whether or not this build carries the recorders.
-enum { FXN_NONE, FXN_RINGSTACK, FXN_HOLY, FXN_METEOR };
+enum { FXN_NONE, FXN_RINGSTACK, FXN_HOLY, FXN_METEOR, FXN_SHAPE };
 
 // The entry kind that is not a renderer at all: its payload is a recorded
 // PROGRAM, replayed by `fx_program`. An effect added this way is a line in the
@@ -862,12 +863,8 @@ enum { FXN_NONE, FXN_RINGSTACK, FXN_HOLY, FXN_METEOR };
 // sky test; the shapes need them to draw. Four accessors and seven pointers,
 // about forty instructions: cheap enough to carry in both, and a boundary is
 // not worth drawing through a `divu`.
-static const u8 *fxb_table;             // the entry's rows, in the archive
-static const u8 *fxb_prog;              // ...or its recorded program
-static u16 fxb_prog_size;
-static const u8 *fxb_packed;            // ...still packed, until the wash borrows
-static u16 fxb_rows;                    // how many
-static u8 fxb_peak, fxb_tail;           // its two markers
+// They are fields of `FXB` now (fx_baked.h), because the image read its own
+// empty copies of these two and drew every generator's rows from nothing.
 
 // One row, unpacked. `cy` is stored biased by 128 because the archive has no
 // signed bytes and the decoder's centre goes above the feet.
@@ -1232,12 +1229,24 @@ static void fx_cone(s16 cx, s16 cy, s16 rx, s16 len, u8 level, u8 lumpy)
     y = cy;
     lp = (u8 *)rt_light + (s32)cy * RT_PBYTES;
     dp = (u8 *)rt_dark + (s32)cy * RT_PBYTES;
-    for (dy = 1; dy <= len; dy++) {
-        y--; lp -= RT_PBYTES; dp -= RT_PBYTES;
-        if (y < 0) break;
-        h = (s16)((rx * (len - dy)) / len);
-        if (lumpy) h = (s16)(((u16)h * wob[(u8)((u16)dy + lumpy) & 15]) >> 7);
-        if (h > 0 && (u16)y < RT_H) fx_wide_row(lp, dp, (s16)(cx - h), (s16)(cx + h), level);
+    // THE SLOPE IS CARRIED, NOT DIVIDED. `rx * (len - dy) / len` is one `divs`
+    // (158 cycles on a 68000) plus one `muls` on EVERY row, and a cone is the
+    // tallest shape the player draws: the textured sword arts stack three of
+    // them a tick. The same quotient comes out of one division at the top and
+    // then adds, because the numerator falls by exactly `rx` a row. The `while`
+    // runs `rx` times over the whole cone, not per row.
+    {
+        u16 num = (u16)((u16)rx * (u16)(len - 1));
+        s16 q = (s16)(num / (u16)len), r = (s16)(num % (u16)len);
+        for (dy = 1; dy <= len; dy++) {
+            y--; lp -= RT_PBYTES; dp -= RT_PBYTES;
+            if (y < 0) break;
+            h = q;
+            if (lumpy) h = (s16)(((u16)h * wob[(u8)((u16)dy + lumpy) & 15]) >> 7);
+            if (h > 0 && (u16)y < RT_H) fx_wide_row(lp, dp, (s16)(cx - h), (s16)(cx + h), level);
+            r = (s16)(r - rx);
+            while (r < 0) { r = (s16)(r + len); q--; }
+        }
     }
 }
 
@@ -1483,12 +1492,86 @@ static void fx_meteor(s16 cx, s16 cy, u8 t, u8 n, u8 head)
 // One native renderer, named by the index entry. Adding the next family is a
 // case here and a line in `ffex`; neither is a change to the engine's shape.
 #ifdef FFT_FX_PRIMITIVES
+// THE RENDERER THAT HAS NO EFFECT OF ITS OWN: it draws whatever its entry's
+// table says, frame by frame, and nothing else.
+//
+// `effect_shape.py` reads the original's largest blob per TI frame -- centre
+// and radii, five bytes -- so an effect whose identity IS that one mass needs
+// no code at all: a line in `ffex` and its table, both in the archive, both
+// read in place. The nine abilities that were ripped as decoded BANKS come
+// back this way: a bank is 3 to 7 KB of archive, the ZX0 unpacker and the
+// blitter in the battle resident (1,387 bytes, measured) and four pool blocks
+// -- one of which is the zone MOD_FX runs from. A table is 68 to 193 bytes and
+// none of the rest.
+//
+// What it cannot carry is texture, and that is the trade: Stasis Sword becomes
+// its blade's mass and not its blade. `fx_holy` shows the other half of the
+// rule -- the table holds the big shape, the sheaf of bars and the sparks stay
+// procedural -- so a family that needs more than a mass gets its own case
+// below, keyed off the same table.
+static void fx_shape(s16 cx, s16 cy, u8 t, u8 n, u8 head)
+{
+    u8 at, w;
+    s16 bx, by, base, len;
+    FxKey k;
+    (void)head;                         /* the index's head frames the CAMERA */
+    if (!t || !n || t > n) return;
+    at = fx_key_at(t, n, (u8)fxb_rows);
+    fx_key(at, &k);
+    if (!k.rx || !k.ry) return;
+    if (fx_flash(&k)) return;           /* the decoder's own white-out frames */
+    bx = (s16)(cx + (s16)k.cx - FX_KEY_FEET_X);
+    by = (s16)(cy + (s16)k.cy - FX_KEY_FEET_Y);
+    // A CONE, POINT UP, AND NOT AN ELLIPSE. The table gives a box twice as tall
+    // as it is wide for every one of the nine, because what fills that box is a
+    // blade or a flame -- wide at the ground, tapering to a point. Drawn as a
+    // blob it came back as a grey egg standing on the tile: the right size, the
+    // right place, and nothing of the shape. `fx_cone` is the same two numbers
+    // read the way the original draws them.
+    //
+    // THREE CONES AND A SCATTER, which is what makes it an effect rather than
+    // a silhouette. A single grey cone is the egg's mistake again at another
+    // shape: the right outline with nothing inside it, and on a dimmed board a
+    // flat mass of one grey reads as a hole cut in the picture.
+    //
+    //   white  the outer edge, so it detaches from a dark street AND from the
+    //          white sky at the top of its reach;
+    //   light  the body, one grey in, `lumpy` walking with the TICK and not
+    //          with the table's row -- the row changes every other tick, so
+    //          keying the wobble to it froze the edge for two frames at a time;
+    //   white  the core, a third as wide: the bright seam every one of these
+    //          nine has down its middle, and the one thing a single cone
+    //          cannot show.
+    //
+    // The scatter above the point is texture and stays procedural, hashed by
+    // index and tick -- never from the RNG, which the battle depends on. It
+    // costs three bytes a dot in the recording (`dots`, delta coded).
+    base = (s16)(by + (s16)k.ry);
+    len = (s16)(2 * (s16)k.ry);
+    w = (u8)(1 + (t & 7));
+    fx_cone(bx, base, (s16)k.rx, len, RS_WHITE, w);
+    fx_cone(bx, base, (s16)(k.rx > 2 ? k.rx - 2 : 1), (s16)(len - 3), RS_LIGHT, (u8)(w + 5));
+    if (k.rx >= 6)
+        fx_cone(bx, base, (s16)(k.rx / 3), (s16)(len - 6), RS_WHITE, (u8)(w + 11));
+    {
+        u8 i;
+        for (i = 0; i < 5; i++) {
+            u16 h = (u16)(i * 2654U + (u16)(t >> 1) * 97U);
+            s16 sx = (s16)(bx + (s16)(((h >> 3) & 15) - 8));
+            s16 sy = (s16)(base - len - (s16)((u16)((h >> 9) + (u16)(t * 2U)) % 20U));
+            fx_dot(sx, sy, 1);
+            fx_dot(sx, (s16)(sy + 1), 0);   /* one black pixel under it, or it is lost */
+        }
+    }
+}
+
 static void fx_native(u8 prim, s16 cx, s16 cy, u8 t, u8 n, u8 head)
 {
     switch (prim) {
     case FXN_RINGSTACK: fx_ringstack(cx, cy, t, n, head); break;
     case FXN_HOLY:      fx_holy(cx, cy, t, n, head); break;
     case FXN_METEOR:    fx_meteor(cx, cy, t, n, head); break;
+    case FXN_SHAPE:     fx_shape(cx, cy, t, n, head); break;
     default: break;
     }
 }
@@ -1664,22 +1747,39 @@ static const u8  fx_hold_tick[FX_HOLDS] = {    55,    33,    42,    44,    49,  
 // which is what the layer needed and could not find anywhere else. The code
 // stays, behind the flag, because the recordings it made are what the programs
 // were taken from.
+//
+// THEY CAME BACK, 2026-12-02, and the measurement is worth keeping because the
+// obvious move is the wrong one. Switching `FFT_FX_BANKS` back on and putting
+// the nine lines back in the index builds, passes the parade, and then puts
+// the battle resident at 66,128 bytes -- 614 over the AMS limit -- because the
+// unpacker and `fx_baked_draw` are 1,387 bytes of it (measured by stubbing the
+// blitter: 65,636). It is also unplayable even if it fit: five of the nine are
+// four-part banks and part 3 goes into the execution zone, and `AC_N` has been
+// 13 since, so block 2 is 416 bytes against the 6,448 they were exported for.
+//
+// What came back instead is their SHAPE: `effect_shape.py` reads the largest
+// blob per TI frame out of the same original, `FXN_SHAPE` draws it, and the
+// recorder turns that into a program like any other. 164 to 400 bytes apiece,
+// no resident, no pool conflict -- against 3 to 7 KB and all of the above.
 #ifdef FFT_FX_BANKS
-#define FXP_MAX 4                       /* parts a bank may be split into */
+// TWO BLOCKS, AND THE POOL STOPS FIGHTING THE IMAGE  (measured 2026-12-02)
+//
+// This was 4, and the two blocks it added were the two that could not be had:
+// block 2 is the tail of the pose cache, which `AC_N` 42 -> 13 took from 6,448
+// bytes down to 416, and block 3 IS the execution zone MOD_FX runs from -- a
+// bank unpacked there is a jump into its own data on the next frame.
+//
+// Those two blocks were never worth what they cost. Re-exported against the
+// pool that actually exists (`--pool 12816,3000,416`), the companion's block
+// alone carries the nine: six of them keep 100 % of their images, none asks for
+// more than two parts, and the archive goes DOWN (Stasis Sword 5,527 -> 5,223).
+// So the whole of block 2's machinery -- `fx_pool_pack_poses`, the lent-entry
+// bookkeeping, the zone invalidation -- is dead code, and it is what put the
+// resident 614 bytes over the AMS limit with the banks in.
 #define FXP_AC_KEEP 11                  /* pose cache entries kept live during a wash */
-static const u8 *fxb_bank;              /* part 0, or the archived image itself */
-static const u8 *fxb_file;              /* the FFZ5 header, when the bank is split */
-static const u8 *fxb_part[FXP_MAX];     /* where each part was unpacked */
-static u16 fxb_first[FXP_MAX];          /* the first global frame of each part */
-static u8 fxb_parts;
-static u16 fxb_frames;
-#else
-#define fxb_bank 0
 #endif
-static u8 fxb_borrowed;                 /* the pool is taken: it has to go back */
-static u16 fxb_ticks;                   /* ticks in the whole wash */
-static u8 fxb_prim;                     /* a NATIVE primitive instead of a bank */
-static u8 fxb_head;                     /* its reach above the feet, from the index */
+/* `FXP_MAX` and every `fxb_` field moved to fx_baked.h, with the preparation
+   that writes them: the image reaches the one instance through `ModCtx`. */
 // WHICH OF THE TWO STAGINGS AN AREA CAST GETS, read off the index.
 //
 // It is a property of the EFFECT FILE, not of the ability, and the original
@@ -1690,7 +1790,6 @@ static u8 fxb_head;                     /* its reach above the feet, from the in
 // Meteor, Quake, Ultima, Ice 4, Earth Slash, the two Draw Out, Shell, Float,
 // Yell, Dark Holy, Galaxy Stop. `tools/effect_anim.py --ti-plan` prints it as
 // "played", and `effect_index.py` writes it into the top bit of `prim`.
-static u8 fxb_global;                   /* once over the area, not once per victim */
 // WHETHER THE ABILITY HAS AN ENTRY AT ALL, which outlives the bank.
 //
 // `fx_bank_return()` drops `fxb_bank` the moment the wash's last image has
@@ -1701,7 +1800,6 @@ static u8 fxb_global;                   /* once over the area, not once per vict
 // there as the old 82-row spike on an empty grey field for the rest of the
 // blow. This byte is set from the index and cleared only when the ability
 // changes, so the fallback cannot come back mid-action.
-static u8 fxb_entry;
 static void fx_bank_borrow(void);
 static void fx_bank_return(void);
 static void fx_baked_for(u16 abil);
@@ -2001,80 +2099,47 @@ static const u8 fx_table[FX_KINDS][4] = {   // gather, travel, impact, settle
 };
 
 #ifdef FFT_FX_BAKED
-#include "fx_baked.inc"
-// Which ability has a baked bank, opened once per action. A file that is missing
-// leaves the procedural primitive in place, which is what every other ability
-// still uses -- so this table is the whole of what "ported" means.
 // Which ability has a bank is `ffex`, the ARCHIVED INDEX (fx_bank.h), never a
 // table here: fifty effects cannot each be a code change and a rebuilt core.
 // Holy will not be in it either way -- baking it takes about 118 KB because its
 // flash covers 90 % of the screen, and `ti_fill_rule` says the same from the
 // other end. An effect that big wants the disc primitive, not stored pictures.
 #include "fx_bank.h"
-static u16 fxb_for = 0xffff;
 
-// A BANK IS A STAGING. `fx_staged` holds what was measured on the original; an
-// ability we have decoded and chosen to play is staged by the fact of being in
-// the index. An ability absent from it -- or every ability, when CATALOG turns
-// effects off or the chapter ships no `ffex` -- plays its ordinary action.
+// Whether the ability is in the index at all. This one STAYS RESIDENT: the
+// schedule asks it every frame, and a zone call a frame would evict whatever
+// image the battle is actually using. It is 98 bytes (measured by stubbing).
 static u8 fx_baked_has(u16 abil)
 {
     return (u8)(fx_index_find(abil) != RT_NULL);
 }
 
+#if FX_DRAW_HALF
+#include "fx_prep.inc"          /* ...and here the preparation is the program's own */
+#else
+// THE PREPARATION LIVES IN MOD_FX (fx_prep.inc, fx_baked.h). What is left here
+// is the early-out and three calls: `fx_baked_for` reaches the image only when
+// the ability has actually changed, which is once per action, on a wind-up
+// frame the bench already counts as a stall.
+//
+// Each op answers whether it gave the pool back, because block 0 is the
+// COMPANION'S block: once an effect has unpacked over it, the companion image
+// loaded there is gone and `comp_id` has to say so.
 static void fx_baked_for(u16 abil)
 {
-    const u8 *e;
-    if (abil == fxb_for) return;
-    fx_bank_return();                   /* another ability: give the pool back first */
-    fxb_for = abil;
-    fx_baked_open("");
-    fxb_prim = 0; fxb_head = 0; fxb_entry = 0; fxb_global = 0;
-    fxb_table = RT_NULL; fxb_rows = 0; fxb_peak = 0; fxb_tail = 0;
-    fxb_prog = RT_NULL; fxb_prog_size = 0; fxb_packed = RT_NULL;
-    // CATALOG can switch the whole layer off, and then nothing below runs: no
-    // bank is opened, `fxb_entry` stays clear, `fx_washes()` sees only
-    // `FX_STAGES` and every ability plays the action a build with no `ffex`
-    // plays. One bit, read in the one place that decides.
-#ifdef FFT_CHAPTER
-    if (st.scenery & SCENERY_NO_FX) return;
-#endif
-    e = fx_index_find(abil);
-    if (!e) return;
-    fxb_entry = 1;
-    fxb_head = e[FXI_HEAD_B];
-    fxb_global = (u8)((e[FXI_PRIM] & FXI_GLOBAL) != 0);
-    // A NATIVE entry names a primitive instead of a bank: no archive, no pool,
-    // no unpack. `effect_index.py` writes the primitive in the byte that used to
-    // be reserved and the wash's length in the first two of the name. This is
-    // the path the thirty routine families take -- one of them covers
-    // thirty-one effect files (fft-assets, effect-to-ti.md section 10b).
-    if (e[FXI_PRIM] & FXI_PRIM_MASK) {
-        fxb_prim = (u8)(e[FXI_PRIM] & FXI_PRIM_MASK);
-        fxb_ticks = (u16)((u16)e[4] << 8 | e[5]);
-        if (!fxb_ticks) fxb_ticks = 40;
-        if (fxb_prim == FXN_PROGRAM || fxb_prim == FXN_PROGRAM_Z) {
-            fxb_prog = fx_index_payload(e, &fxb_prog_size);
-            // A packed one is not readable in place: it is unpacked into a
-            // pool block when the wash borrows (`fx_bank_borrow`), and until
-            // then there is nothing to walk.
-            if (fxb_prim == FXN_PROGRAM_Z) { fxb_packed = fxb_prog; fxb_prog = RT_NULL; }
-            return;
-        }
-        // ...or its shape table, in place in the same archived file.
-        fxb_table = fx_index_table(e, &fxb_rows);
-        fxb_peak = fx_index_table_at(e, 1);
-        fxb_tail = fx_index_table_at(e, 2);
-        return;
-    }
-    {
-        char name[9];
-        u8 i;
-        for (i = 0; i < 8; i++) name[i] = (char)e[4 + i];
-        name[8] = 0;
-        fx_baked_open(name);
-    }
+    if (fxb_resolved && abil == fxb_for) return;
+    if (FX_PREP(251)) fx_pool_dropped();
 }
+static void fx_bank_borrow(void)
+{
+    if (FX_PREP(252)) fx_pool_dropped();
+}
+static void fx_bank_return(void)
+{
+    if (!fxb_borrowed && !fxb_packed) return;
+    if (FX_PREP(253)) fx_pool_dropped();
+}
+#endif
 #endif
 
 // Whether what is about to be drawn is taller than the ordinary picture affords.
@@ -2308,6 +2373,14 @@ static void fx_schedule(const Feet *f, const u8 *vis)
 
 #endif  /* MOD_CORE: the schedule pauses for the image's last two functions */
 #if FX_DRAW_HALF
+#if defined(FFT_FX_BAKED) && !MOD_CORE
+// THE IMAGE CARRIES THE PREPARATION (fx_prep.inc). The schedule above compiled
+// three callers instead; this is the code they reach. `fx_bank.h` comes with
+// it because `fx_index_find` is where the entry is resolved, and the image
+// cannot borrow the resident's copy any more than it can borrow its statics.
+#include "fx_bank.h"
+#include "fx_prep.inc"
+#endif
 
 // One primitive, placed for this phase. Separated from the schedule so the table says
 // what plays and this says where, and neither has to know the other's business.
@@ -2325,10 +2398,65 @@ static void fx_draw(u8 which, u8 t, s16 ax, s16 ay, s16 bx, s16 by)
     }
 }
 
+#ifdef FFT_FX_BANKS
+// One frame of a bank over whatever is on screen, its feet at (fx, fy). The
+// schedule picked the part and the index inside it (fx_baked.inc); this is the
+// pixel work, and it is the whole reason the banks could not stay resident.
+static u8 fx_bank_blit(const u8 *base, u16 frame, s16 fx, s16 fy)
+{
+    const u8 *t, *src;
+    s16 x, y, r;
+    u16 w, h, off;
+    if (!base || frame >= RD16(base, 2)) return 0;
+    t = base + 8 + 8 * frame;
+    w = t[4]; h = t[5];
+    if (!w || !h) return 1;                       /* une image vide, mais jouee */
+    x = (s16)(((s16)((u16)t[0] << 8 | t[1])) + fx);
+    y = (s16)(((s16)((u16)t[2] << 8 | t[3])) + fy);
+    off = (u16)((u16)t[6] << 8 | t[7]);
+    src = base + 8 + 8 * RD16(base, 2) + off;
+    /* L'octet le PLUS PROCHE, pas celui du dessous : un simple `&= ~7` arrondit
+       toujours vers la gauche et decale l'effet de 3,5 px en moyenne, ce qui se
+       voit tout de suite sur une cible large de 16 px. */
+    x = (s16)((x + 4) & ~7);
+    for (r = 0; r < (s16)h; r++) {
+        s16 py = (s16)(y + r);
+        u16 c, first = src[0], n = src[1];
+        const u8 *sl = src + 2, *sm = sl + n, *sr = sm + n;
+        src += 2 + 3 * n;
+        if (py < 0 || py >= RT_DRAW_ROWS || !n) continue;
+        {
+            u8 *dl = (u8 *)rt_light + (u16)py * RT_PBYTES + (x >> 3) + first;
+            u8 *dd = (u8 *)rt_dark + (u16)py * RT_PBYTES + (x >> 3) + first;
+            for (c = 0; c < n; c++) {
+                s16 px = (s16)(x + 8 * (s16)(first + c));
+                u8 m, rim, white, black, l, d;
+                if (px < 0 || px >= RT_W) continue;
+                m = sm[c];
+                l = (u8)((dl[c] & m) | (sl[c] & (u8)~m));
+                d = (u8)(dd[c] & m);       /* le plan dark est nul la ou on dessine */
+                rim = sr[c];
+                if (rim) {                 /* le contour, oppose a ce qu'il couvre */
+                    white = (u8)(rim & d);
+                    black = (u8)(rim & ~d);
+                    l = (u8)((l & (u8)~white) | black);
+                    d = (u8)((d & (u8)~white) | black);
+                }
+                dl[c] = l; dd[c] = d;
+            }
+        }
+    }
+    return 1;
+}
+#endif  /* FFT_FX_BANKS: fx_bank_blit */
+
 // The drawing half. Everything below `fx_table` is reached from here and from
 // nowhere else, which is what makes the cut possible at all.
 static void fx_image(const FxArgs *A)
 {
+#ifdef FFT_FX_BANKS
+    if (A->bank) { fx_bank_blit(A->bank, A->bframe, A->bx, A->by); return; }
+#endif
     if (A->prog) {
         // A GLOBAL effect is anchored to the SCREEN, and the packer stored its
         // coordinates as drawn; anything else is anchored to its victim and
@@ -2359,6 +2487,7 @@ static void fx_play(const Feet *f, const u8 *vis)
     s16 ax, ay, bx, by;
     if (st.mode != M_ACT || t < ACT_WIND || t >= fx_act_end()) return;
     if (atk >= NUNIT || tgt >= NUNIT) return;
+    A.bank = RT_NULL;                   /* only the baked path sets it */
     // THE CAMERA LEAVES THE UNITS BEHIND, and that is the point of it. Meteor's
     // climbs ninety-five rows into the sky to meet the rock, so for the whole of
     // its loudest phase neither the caster nor the victim is on screen -- and
@@ -2399,19 +2528,21 @@ static void fx_play(const Feet *f, const u8 *vis)
             fx_rec_tick = fx_wash_t;
             FXR("tick", bx, by, fxb_ticks, fxb_head, fxb_global, 0, 0);
 #endif
-#ifdef FFT_FX_PRIMITIVES
-            if (0) fx_native(fxb_prim, bx, by, (u8)fx_wash_t, (u8)fxb_ticks, fxb_head);
-#endif
+#if defined(FFT_FX_PRIMITIVES) && defined(FFT_FX_RECORD)
+            // THE RECORDING IS TAKEN FROM THE PRIMITIVE ITSELF, so this is the
+            // one build where the native renderer draws: the program that
+            // ships is the log of these calls, which is what makes the replay
+            // bit-identical by construction. Everywhere else the entry is
+            // already a program and the image replays it.
+            fx_native(fxb_prim, bx, by, (u8)fx_wash_t, (u8)fxb_ticks, fxb_head);
+#else
             A.prog = fxb_prog; A.prog_size = fxb_prog_size;
             A.wash_t = fx_wash_t; A.bx = bx; A.by = by; A.global = fxb_global;
             FX_IMAGE(&A);
+#endif
         }
         return;
     }
-    // An ability the index names draws ITS effect and nothing else, for the
-    // whole action -- including the ticks after `fx_bank_return()` has given
-    // the pool back, where the procedural primitive used to reappear.
-    if (fxb_entry) return;
 #ifdef FFT_FX_BANKS
     if (fxb_bank) {
         // `by` IS the victim's feet row: draw_unit_covered takes the same y and
@@ -2426,11 +2557,32 @@ static void fx_play(const Feet *f, const u8 *vis)
         // (t-1) * frames / ticks: the images spread evenly over the wash, whatever
         // fraction of them the bank kept. Both factors are small -- 64 ticks by 32
         // images -- so the product stays in 16 bits and this is one `divu`.
-        if (fx_wash_t)
-            fx_baked_draw((u16)((u16)((fx_wash_t - 1) * fxb_frames) / fxb_ticks), bx, by);
+        if (fx_wash_t) {
+            u16 frame = (u16)((u16)((fx_wash_t - 1) * fxb_frames) / fxb_ticks);
+            if (frame < fxb_frames && fxb_parts) {
+                u8 pt = 0;
+                while (pt + 1 < fxb_parts && frame >= fxb_first[pt + 1]) pt++;
+                A.prog = RT_NULL;
+                A.bank = fxb_part[pt];
+                A.bframe = (u16)(frame - fxb_first[pt]);
+                A.bx = bx; A.by = by;
+                FX_IMAGE(&A);
+            }
+        }
         return;
     }
 #endif
+    // An ability the index names draws ITS effect and nothing else, for the
+    // whole action -- including the ticks after `fx_bank_return()` has given
+    // the pool back, where the procedural primitive used to reappear.
+    //
+    // AFTER THE BANK, NOT BEFORE IT. This guard was written when every index
+    // entry was a program or a primitive, so `fxb_entry` meant "handled above".
+    // A BAKED entry sets `fxb_entry` too and sets no `fxb_prim`, so standing
+    // here it returned before the blit and the ability drew NOTHING AT ALL --
+    // a clean board, the right cycles, and the only tell was a frame peak that
+    // never moved off its no-effect value (322,480 at every instant).
+    if (fxb_entry) return;
 #endif
     A.prog = RT_NULL;
     A.which = fx_table[kind][phase];

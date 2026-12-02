@@ -226,7 +226,7 @@ def original_frames(effect_id, out, centre=None):
     return [im.crop((box[0], box[1], box[2] + 1, box[3] + 1)) for im in ims]
 
 
-def prim_bytes(prim):
+def prim_bytes(prim, shape_table=None):
     """What a primitive WEIGHS. It is not zero just because it is not a bank.
 
     A drawn effect costs no archive, and saying only that on the sheet hides
@@ -236,6 +236,10 @@ def prim_bytes(prim):
     is owed both numbers.
     """
     names = {2: 'holy', 3: 'meteor'}
+    if shape_table:
+        stem = 'ffpz_%s.bin' if prim in (126, 127) else 'ffsh_%s.bin'
+        bin_ = CAMPAIGN / 'data' / (stem % shape_table)
+        return bin_.stat().st_size if bin_.exists() else 0
     if prim not in names:
         return 0
     header = ROOT / ('games/fft/fx_shape_%s.h' % names[prim])
@@ -275,7 +279,8 @@ def build_carrier(abil, work, extra=(), name='render'):
     return binary
 
 
-def film(binary, work, tag, effect_id, abil, head, bank, global_, frames, prim=None, ticks=0):
+def film(binary, work, tag, effect_id, abil, head, bank, global_, frames, prim=None, ticks=0,
+         shape_table=None):
     """One variant's battle frames.
 
     The chapter's own `data/` is symlinked in and the two files this variant
@@ -314,7 +319,12 @@ def film(binary, work, tag, effect_id, abil, head, bank, global_, frames, prim=N
         # ...and its shape table, which now rides in `ffex` instead of being
         # compiled in. The chapter's own one is reused: the sheet must film
         # what the chapter ships, not a table made a different way.
-        table = CAMPAIGN / 'data' / ('ffsh_%s.bin' % {2: 'holy', 3: 'meteor'}.get(prim, ''))
+        # A PROGRAM ENTRY CARRIES ITS PROGRAM, not a shape table: same slot in
+        # the index line, different file, and the sheet has to film what the
+        # chapter ships.
+        stem = 'ffpz_%s.bin' if prim in (126, 127) else 'ffsh_%s.bin'
+        table = CAMPAIGN / 'data' / (stem % (shape_table or
+                                     {2: 'holy', 3: 'meteor'}.get(prim, '')))
         row = '%#05x:@%d:%d%s:%d%s' % (abil, prim, head, '*' if global_ else '', ticks,
                                        (':' + str(table)) if table.exists() else '')
     sh([PY, HERE / 'effect_index.py', data / 'ffex.bin', row])
@@ -690,6 +700,9 @@ def main():
     ap.add_argument('--cycles', action='store_true',
                     help='mesure le pic de la frame avec check_capacity_render.py et le porte sur la planche')
     ap.add_argument('--ticks', type=int, default=0, help='la duree du lavage, avec --prim')
+    ap.add_argument('--table', default=None,
+                    help="le nom de la table de formes dans campaign/data (ffsh_<NOM>.bin) : "
+                         "avec @4 (FXN_SHAPE) c'est elle qui porte l'effet")
     ap.add_argument('--head', type=int, default=82, help='la portee au-dessus des pieds')
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
@@ -755,10 +768,11 @@ def main():
                 heads.append(a.head)
                 for label, bin_ in bodies:
                     shots, p = film(bin_, work, tag + label, a.id, abil, a.head, None,
-                                    a.global_, a.frames, prim=a.prim, ticks=a.ticks)
+                                    a.global_, a.frames, prim=a.prim, ticks=a.ticks,
+                                    shape_table=a.table)
                     peak = peak or p
                     panels.append((shots, 'TI %s  0 o + %d o de table   %d ticks   @%d'
-                                   % (label or tag, prim_bytes(a.prim), a.ticks, a.prim),
+                                   % (label or tag, prim_bytes(a.prim, a.table), a.ticks, a.prim),
                                    ti_span(shots, a.ticks)))
                 rows.append((tag, 0, 0, 0.0, ['@%d' % a.prim, '%d ticks' % a.ticks]))
                 continue
@@ -781,7 +795,7 @@ def main():
             tall = 0                    # a primitive IS the answer to that warning
         title = '%s   E%03d / %s   |   %s%s%s' % (
             name, a.id, a.abil,
-            ('PRIMITIVE, 0 o d archive + %d o de table' % prim_bytes(a.prim))
+            ('PRIMITIVE, 0 o d archive + %d o de table' % prim_bytes(a.prim, a.table))
             if a.prim is not None else 'viser < 10 Ko',
             '   |   pic %s / %s cycles' % (gate or peak) if (gate or peak) else '',
             '   |   !! %d px AU-DESSUS DES PIEDS, la camera en atteint %d :'

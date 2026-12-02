@@ -324,7 +324,18 @@ def main():
             bd += blobs[i]
         return struct.pack('>4sHH', b'FFX4', len(sel), ticks) + bytes(tb) + bytes(bd)
 
-    if pool and len(parts) > 1:
+    # ONE PART IS STILL PACKED  (2026-12-02)
+    #
+    # This read `len(parts) > 1`, so an effect small enough to unpack into a
+    # single block shipped as a RAW FFX4 and paid full price in the archive:
+    # Crush Punch 11,619 bytes where ZX0 takes it to about 4,200, Haste 9,059,
+    # Lightning Stab 7,716, Dark Sword 6,607. Four effects, 22 KB wasted, and
+    # the engine has always been able to read a one-part FFZ5 -- the borrow loop
+    # runs `for i < fxb_parts` and does not care that the count is one.
+    #
+    # It matters because the target is 50 to 70 effects in 350 KB: at the raw
+    # size that is 411 KB and does not fit; packed it is ~260 KB and does.
+    if pool and len(parts) >= 1:
         # FFZ5: one ZX0 stream per pool block, each unpacking to a self-contained
         # FFX4 image. The engine reads `first` to know which part a frame is in and
         # `raw` to refuse a block that is too small rather than write past it.

@@ -51,6 +51,7 @@ def main():
     ap.add_argument('--fx-stasis',action='store_true',help='battle-fx walks Stasis Sword (0x09b) rather than Night Sword, so a baked build and a procedural one are compared on the same action')
     ap.add_argument('--fx-abil',default=None,metavar='ID',help="battle-fx walks this ability instead (e.g. 0x09c Split Punch); any entry of the ffex index, so each effect can be priced on the same carrier")
     ap.add_argument('--fx-baked',action='store_true',help="and with FFT_FX_BAKED: the decoder's own baked frames instead of the procedural primitive (games/fft/fx_baked.inc)")
+    ap.add_argument('--fx-banks',action='store_true',help="and with FFT_FX_BANKS: the ability's decoded bank out of the archive, blitted frame by frame, instead of a recorded program -- what every ripped effect ships as (games/fft/fx_baked.inc)")
     ap.add_argument('--fx-cutaway',action='store_true',help='and with FFT_FX_CUTAWAY_ALWAYS: the map is a flat field and only the two units the action concerns are drawn, for the whole wash')
     ap.add_argument('--report-only',action='store_true',help='print the peak instead of asserting it: for measuring a change before deciding what the budget should be')
     ap.add_argument('--fx-image',action='store_true',help='build the NATIVE carrier with FFT_FX_IMAGE, so the shapes run from MOD_FX in the execution zone while the PC keeps them in the program: the checksum comparison is then a check of the zone call itself')
@@ -75,6 +76,7 @@ def main():
             *(['-DFFT_FX_KEEP'] if args.fx_keep else []),
             *(['-DFFT_FX_CUTAWAY_ALWAYS'] if args.fx_cutaway else []),
             *(['-DFFT_FX_BAKED'] if args.fx_baked else []),
+            *(['-DFFT_FX_BANKS'] if args.fx_banks else []),
             args.source.resolve(),ROOT/'runtime/core/rt_core.c']
     # The whole battle plus every scenario no longer fits one 68000 variable, so each
     # group of scenarios is its own build: the certified four (CAP_STATUS), the monster

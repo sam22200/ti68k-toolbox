@@ -51,7 +51,22 @@
 // hole, so 496 bytes here are 496 bytes of program. Also the floor for pool
 // block 0, which a recorded program unpacks into: 9,510 at most, and 12,816
 // clears it.
-#define FFT_CORE_COMPANION_MAX 12816U
+//
+// 2026-12-02: 12,816 -> 9,512, and the reason is that ONE BLOCK WAS HOLDING TWO
+// UNRELATED THINGS. The image carried the damage maths AND the wide monster
+// bodies' renderer, and their sum is what the battle reserved: measured by
+// recompiling the image amputated of each half, the renderer is 3,400 bytes and
+// the maths 8,625. Split into MOD_COMPANION (9,412) and MOD_BODY (3,808), which
+// share the block one at a time exactly as MOD_SAVE_READER (3,576) already did,
+// the reservation is the LARGER and not the sum. The battle was 1,320 bytes
+// short of starting on the Titanium; this gives 3,304 back.
+//
+// WHY 9,512 AND NOT THE 9,412 IMAGE. The block is also pool block 0, which a
+// recorded combat-effect program unpacks into -- Holy is 9,337 today and the
+// ceiling the exporter works to is 9,510 (campaign/COMBAT_FX.md). Sizing this
+// to the image would quietly cap the effects at 9,412 instead, so it stays the
+// larger of the two with its even pad. Raise it with whichever grows first.
+#define FFT_CORE_COMPANION_MAX 9512U
 typedef u8 CoreTileId;                  // compact node0..255, includes both floors
 typedef u16 CoreTileCount;              // can represent count256 and loop endpoint
 typedef struct { u8 x, z_layer; } CoreTilePosition; // z in bits0..4; layer in bit5
