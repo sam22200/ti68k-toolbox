@@ -1610,6 +1610,36 @@ for the effect itself. `games/fft/campaign/COMBAT_FX.md`.
 
 Datasheet cycles under `ti-cycles`, no emulator or calculator run.
 
+## Hoist what is read again, not what is walked (ti-cycles, FFT, 2026-12-02)
+
+A 68000 inner loop that reads globals pays for them on every iteration, and
+GCC 4.1 at -Os will not hoist them: a global can change behind any call, and
+the register file is too small for it to keep them anyway. FFT's reach-ring
+blit lost **9.2 % of its frame** to exactly that -- `scene_l`, `sc_bytes`,
+`sc_plane` reloaded per row, the three multiples of a `vplane` global
+recomputed per row for four indexed depth reads, `st.over` and `sc_bytes / 2`
+reloaded per word. Copying each into a `const` local at the top of the function
+gave -145,000 cycles with no change to the algorithm.
+
+The other half of the lesson is what NOT to do, because every one of these
+looked like the same kind of win and all of them lost:
+
+- **Keep a constant trip count.** `for (k = 0; k < 3; k++)` lets GCC index the
+  whole body off one induction register. Replacing it with bounds computed once
+  per call -- strictly less work -- cost **+177,000 cycles**, because the two
+  bounds stay live and the base addresses get rebuilt. A bound that is fixed
+  for the call belongs in the data: mask the words the loop reads so the
+  out-of-range ones are already zero.
+- **Count the walking values.** Each extra pointer advanced per iteration is
+  one more thing to spill. Adding two (a second buffer read in a branch) cost
+  +84,000; replacing two indexed arrays by one more walking pointer cost
+  +220,000. Five induction variables was the point where this loop stopped
+  paying for another.
+- **Measure one change at a time.** Applied together these came out 66,000
+  cycles *worse* than the untouched loop, which reads as "the rewrite failed".
+  Applied one by one, four of them were worth 145,000 and four were worth
+  negative.
+
 ## Key a cache on its inputs, not on who asked (ti-cycles, FFT, 2026-12-02)
 
 A cache whose key is the *caller* throws its contents away whenever the caller
