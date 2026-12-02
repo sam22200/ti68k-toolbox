@@ -49,7 +49,6 @@ static void opening_after(void)
 #if !MOD_CORE
 u16 mod_entry(u8 op, u8 a)
 {
-    if(op==4){cam_target(M.camera_out,M.camera_out+1);return 0;}
     if (op == 0) return map_step();
     if (op == 1) map_render(); else map_start_step(a);
     return 0;
