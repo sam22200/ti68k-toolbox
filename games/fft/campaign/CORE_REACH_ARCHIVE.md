@@ -150,6 +150,30 @@ bytes is over the 9,600-byte largest block
 ([CORE_RAM_MARGIN.md](CORE_RAM_MARGIN.md)), and with the markers sorted the
 cache is no longer what limits the frame.
 
+## Clipping the rings to the 160x100 window (measured, 2026-12-02)
+
+The rings live in the 320x202 scene buffer, not on screen, so the obvious saving
+is to compose only what the camera frames. Measured on the reach opening with a
+**real Move 7** (every unit given Move+3 before its stats are derived, so the
+reach really is three tiles wider), instrumenting the sort pass:
+
+| | Move 4 | Move 7 |
+|---|---:|---:|
+| markers composed | 45 | 80 |
+| entirely outside the 160x100 window | 1 | 6 (1 across, 5 down) |
+| bands the visible markers touch | 8 | 8 |
+
+So clipping removes **6 markers of 80, 7.5 %** of the ring zone -- about 268,000
+cycles of 3,569,634 -- and **not one decode**: the eight bands the frame decodes
+are all touched by markers that are on screen anyway.
+
+The isometric projection is why the window is not the constraint it looks like.
+A reach step is 24 pixels wide but only 12 across and 6 down, and the camera
+frames the acting unit, so even a Move 7 diamond stays almost entirely inside
+160x100. And the saving is a one-off against a recurring cost: composed rings
+survive while the camera stands still, so clipping to the window means composing
+them again on every cursor scroll. Not taken.
+
 **Growing `Work` forces a module rebuild.** `MOD_SIG` is derived from
 `sizeof(Work)`, so the 256 bytes of `ring_band` make every previously built
 module image refuse the core. The symptom is not a message: the battle simply
