@@ -11,6 +11,9 @@ a C version instead. Verified asm routines to reuse:
 |---|---|---|---|
 | LZ4 block decoder | `lib/unpack68k.s` (prototypes `lib/unpack68k.h`) | 1.5–1.6× | `u8 *lz4_asm(const u8 *s asm("%a0"), u16 slen asm("%d0"), u8 *d asm("%a1")) __attribute__((__regparm__(3)));` |
 | ZX0 v2 decoder (used by `games/campfire`; packer `lib/zx0pack.py`, recipe in `ti68k-c-patterns.md` §10) | `lib/unpack68k.s` | 2.5× | `u8 *zx0_asm(const u8 *s asm("%a0"), u8 *d asm("%a1")) __attribute__((__regparm__(2)));` |
+| LZ4W block decoder (words only; packer `lib/lz4wpack.py`, format Stephane Dallongeville / SGDK) | `lib/unpack68k.s` | **1.7× over `lz4_asm`** (16.8 cycles per output byte against 28.6, on a 16160-byte FFT colour plane) | `u8 *lz4w_asm(const u8 *s asm("%a0"), u8 *d asm("%a1")) __attribute__((__regparm__(2)));` |
+| LZSA2 block decoder (packer: Emmanuel Marty's own `lzsa -f 2 -r`, format `BlockFormat_LZSA2.md`) | `lib/unpack68k.s` | **1.46× over `zx0_asm`** at two to five points more size (38.8 c/o against 56.6 on a colour plane, 54.6 against 79.6 on an effect image) | `u8 *lzsa2_asm(const u8 *s asm("%a0"), u8 *d asm("%a1")) __attribute__((__regparm__(2)));` |
+| LZSA1 block decoder (packer: Emmanuel Marty's own `lzsa -f 1 -r`, format `BlockFormat_LZSA1.md`) | `lib/unpack68k.s` | **2× `zx0_asm`, and it beats `lz4_asm` on BOTH axes** (28.3 c/o at 43.3 % against 28.6 at 46.7 %) | `u8 *lzsa1_asm(const u8 *s asm("%a0"), u8 *d asm("%a1")) __attribute__((__regparm__(2)));` |
 | `muls16` (16×16 → 32 multiply) | inline `asm()`, `ti68k-performance.md` §4 | avoids `__mulsi3` | |
 | `TriSpans` / `Span2` (verified with ti-cycles; mono caller launched on Titanium) | `games/mode7/src/render.s`; verbatim extraction by `games/tenchu/tools/reuse_mode7.py` | existing flat triangle scanline walker | stack parameters; declarations in `games/mode7/src/mode7.h` |
 | Four-grey Dark 1 over a 160x100 picture, both planes (verified with ti-cycles; PC C against TI asm on a real battle frame, same screen checksum) | `games/fft/fxdark.s` | **1.11x** (46,638 -> 42,010): the map wants ten long words at once and the 68000 has eight data registers, so `movem` cannot carry both planes and it goes 3 words then 2 | `void fx_dark_asm(u8 *l asm("%a0"), u8 *d asm("%a1"), short rows asm("%d0"), long stride asm("%d1")) __attribute__((__regparm__(4)));` |
@@ -69,11 +72,29 @@ void m7row_asm(unsigned char *out asm("%a0"), const short *horz asm("%a1"),
 ```
 Build: `ti-cc -o name main.c m7row.s` (tigcc assembles `.s` itself).
 
+- **One `.text` in a `.s` file is ONE section, and the linker keeps it whole**
+  (**verified**, 2026-12-01): a program calling only `zx0_asm` still carried
+  every other routine of `lib/unpack68k.s`; 1,002 bytes of `nop` appended to
+  that `.text` grew the `.89z` from 921 to 1,923 bytes although nothing
+  referenced them. Give each routine **its own `.section .text.<name>`** (no
+  attributes -- GNU as warns `unknown section attribute 'a'` on `"ax"`) and
+  ld-tigcc drops it when unreferenced: the same program stayed at 921 bytes,
+  and 1,925 once it called the routine. This is what lets a shared `.s` grow:
+  `lz4w_asm` was added to `lib/unpack68k.s` rather than shipped as its own file,
+  so the ~150 FFT check programs that link that file and never decode LZ4W pay
+  nothing and not one link line changed.
+
 - **Motorola operands without `%`** in a `.s` file: `ti-cc ... -Wa,--register-prefix-optional`
   (**verified**, `games/mode7/src/render.s`).
 - **`(d8,pc,Xn)` reaches only -128..127 bytes and GNU as truncates a farther offset without an
   error** (**verified**: a table moved after its routine gave wrong masks): keep such tables
   just before the code that indexes them.
+- **tigcc returns a pointer in `a0`, not in `d0`** (**verified**, 2026-12-01):
+  a routine declared to return `unsigned char *` that only sets `d0` hands back
+  garbage, while the decode it just did is perfectly correct -- so the bug shows
+  up as a wild pointer in the CALLER. `lz4_asm` in `lib/unpack68k.s` sets both
+  and always did; `lz4w_asm` set only `d0` and went unnoticed because FFT
+  ignores the return value. Set `a0` and `d0` both.
 - Save a callee-saved register **whole**: an old routine saving `d3` with `move.w` then using
   `moveq` into it worked under its TIGCC caller and broke under GCC4TI, which keeps 32-bit values
   in `d3` (**verified**).

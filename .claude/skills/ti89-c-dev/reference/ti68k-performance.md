@@ -1176,6 +1176,211 @@ cold rotation4962432 is separate. Installed startup/exit works in a private
 Titanium emulator, but the remaining16KiB free-RAM gate stays open. Details,
 configuration guards and approved range-overflow pixels: campaign/CORE_REACH_ARCHIVE.md.
 
+### The same view through LZ4, and the word-aligned variant worth porting (ti-cycles, 2026-12-01)
+
+The section above priced one FFT view's colours two ways and kept them raw. LZ4
+sits between the two, measured on the same kind of stream -- Gariland's
+`ffgv1` colour plane, 16160 bytes, the real shipped data, decoded by the
+verified `lib/unpack68k.s` routines under `ti-cycles`:
+
+| path | cycles | per output byte | frames at 360k |
+|---|---:|---:|---:|
+| raw archive copy (what ships) | 97244 | 6.0 | 0.27 |
+| the same copy written as a C `long` loop | 177790 | 11.0 | 0.49 |
+| `lz4_asm` | 462434 | 28.6 | 1.28 |
+| `zx0_asm` | 989008 | 61.2 | 2.75 |
+
+Three things to take from it.
+
+**`unpack68k.h` is optimistic about LZ4.** Its header claims 19-26 cycles per
+output byte, measured on 20 KB of game graphics; this stream decodes at **28.6**,
+outside that range. Quote the header as a floor, not a bracket.
+
+**Do not write the baseline copy in C.** The plain `long` loop costs 11.0 cycles
+a byte against the shipped transfer's 6.0: a C copy makes any decoder look 1.8x
+cheaper than it is, because it hides the `movem` the real path uses. Benchmark a
+decoder against the actual transfer it would replace.
+
+**The 68000 world has a faster LZ4, and we do not have it.** SGDK's **LZ4W**
+(Stephane Dallongeville, `bin/lz4w.txt`) is LZ4 restricted to word accesses:
+tokens carry literal count, match length and offset all in words. Its own figures
+on a 7.67 MHz 68000 are **550-950 KB/s against 270-390 KB/s for byte LZ4**, i.e.
+roughly **8-14 cycles per output byte**. Our 28.6 lands at the bottom of its LZ4
+bracket, so the 2-3x is credible for us too: the same 16160-byte view would cost
+about **131000-225000 cycles**, between one and two and a half times the raw copy
+rather than five times it. Its ratio matches LZ4HC on tile and sprite data and
+degrades on text, which is the right way round for colour planes. NOT MEASURED
+HERE -- no port exists in `lib/`; these are the format's published numbers.
+Arnaud Carre's `lz4-68k` is a second option, byte-format but with an unrolled
+decoder (3722 bytes) measured 2.36x his smallest one.
+
+Order of merit for a plane-sized graphics stream, then: raw copy, LZ4W (if
+ported), LZ4, ZX0. ZX0 keeps its place for streams decoded off the hot path,
+where its ratio is what matters -- actor frames, banks read once.
+
+### LZ4W ported and measured: 1.7x faster than LZ4 (ti-cycles, 2026-12-01)
+
+Written the same day as the note above, so the "if ported" is settled.
+`lib/unpack68k.s`'s `lz4w_asm` decodes the format of SGDK's `bin/lz4w.txt` (Stephane
+Dallongeville, MIT) -- LZ4 with literal count, match length and match offset all
+counted in WORDS inside one token word -- from `lib/lz4wpack.py`. It is an
+independent implementation from the published format, reading the subset the
+packer writes (matches always from the output, zero token ends the stream); it
+has NOT been checked against SGDK's own packer.
+
+Four real FFT view colour planes, each decoded and checksummed against the
+original under `ti-cycles`:
+
+| plane | bytes | cycles | per byte |
+|---|---:|---:|---:|
+| Gariland view 0 | 16160 | 267970 | 16.6 |
+| Gariland view 2 | 16160 | 271776 | 16.8 |
+| Orbonne view 1 | 15360 | 275394 | 17.9 |
+| Orbonne view 3 | 15360 | 289612 | 18.9 |
+
+Against the other decoders on the same Gariland plane: **LZ4W 271466, LZ4
+462430, ZX0 989004** -- LZ4W is **1.70x** LZ4 and **3.64x** ZX0, for 49.8 %
+packed against LZ4's 46.7 % and ZX0's 38.8 %. Three points of ratio buy most of
+the speed back.
+
+SGDK's own figures imply 8-14 cycles a byte; this reaches 16.6-18.9. The gap is
+the decoder, not the format: theirs is described as optimized assembly and Arnaud
+Carre's fastest LZ4 decoder is 3722 bytes of unrolled code, against 90 bytes here.
+
+**The obvious optimisation is not one** (measured, then reverted). `move.w
+(a2)+,(a1)+` costs 12 cycles and the `dbra` around it 10, so a word loop spends
+45 % of itself on the loop counter; copying longs where the offset clears four
+bytes should have cut that. It bought **1-2 %, and one of the four planes got
+slower**: a Gariland plane holds only 640 tokens for 8080 output words, so the
+per-token work -- mask, shift, test, branch, pointer setup -- is what the time
+goes on, and the guard that chooses between the two copy loops costs about as
+much per token as the copy saves. Count the tokens before unrolling a copy.
+
+**A register convention bug here does not look like one.** The decoder wants a
+third pointer for the match source and `a2` is the obvious free one -- but `a2`
+is callee-saved. Clobbering it left the decode CORRECT (the checksum matched)
+and blew the program up LATER, with an address error at pc 0, because the
+caller's own saved register had gone with it. So the symptom points at
+everything except the register convention. `movem.l %d2/%a2,-(%sp)` on entry
+(`d2` is scratch under GCC4TI -- `tigcc -S -mregparm=5` saves d3-d5 and passes
+the third argument in d2, checked 2026-12-01 -- it is saved here only so the
+routine stays safe under other flags; it costs ~20 cycles against 271,000).
+
+**FFT cannot use it on its views, and the reason is the point of the whole
+experiment.** The saving was real and large -- Gariland's four views pack
+**64640 -> 31162 bytes**, 33478 a map, about **435000 over Chapter I's thirteen
+maps**, for +174000 cycles on a view switch, half a frame where ZX0 costs two
+and a half. It still had to be reverted: the engine does not only decode a view,
+it **reads the shipped colour planes in place, straight out of the archive**,
+and an LZ4W stream has no random access. `scene_rows` restores the rows a reach
+ring covered by copying them back from the bank (`fft.c`), and the unit blitter
+takes the original pixels behind a sprite from the same bytes. That IS the R4
+format: raw planes so the archive is both the shipped form and the pristine copy
+in zero RAM. Compressing them would need a second decoded 16160-byte plane pair
+resident, plus 8080 for the width mask -- about 24 KB of RAM to save 33 KB of
+archive, on a machine where the archive is the plentiful one.
+
+**And the PC/68000 equality check could not see it.** Eight of the nine Gariland
+scenarios passed with the broken banks, because PC and TI read the *same* wrong
+bytes and agree pixel for pixel; the one that failed, `reach-settings`, only
+failed because its width-mask read ran PAST the end of the shortened bank, where
+the two platforms hold different rubbish. Its PNG is pure noise where the
+scenery should be. **An equality check proves two builds agree, never that
+either is right** -- when a change moves data, look at a picture.
+
+**On the calculator** (TiEmu, Titanium, grayscale driver running, a Gariland
+view rebuilt and a 160x100 window of it drawn EVERY frame for four seconds):
+raw copy **35 fps**, LZ4W **25**, LZ4 **18**, ZX0 **11**. A game decodes a view
+once per rotation and then draws from it for many frames, so this exaggerates
+the decoder's share on purpose; it is the worst case, not the frame cost.
+
+**And the C baseline lied twice.** `for (n = N/4; n; n--) *d++ = *s++;` at -Os
+compiled to `move.l (%a1,%d0.l),(%a0,%d0.l)` plus `addq.l`, `cmp.l` with a
+32-bit immediate and TWO branches an iteration -- about 20 cycles a byte, three
+times the real transfer -- and on that baseline **LZ4W measured FASTER than
+copying uncompressed data**, 25 fps against 20. Written as `movem.l (%a0)+,` of
+eight registers, the same copy runs at 35 fps. A decompressor benchmarked
+against a C copy loop will flatter itself; write the baseline in asm.
+
+
+### LZSA1 and LZSA2 ported and measured: the whole frontier, in numbers (ti-cycles, 2026-12-01)
+
+`lib/unpack68k.s`'s `lzsa1_asm` and `lzsa2_asm` decode Emmanuel Marty's LZSA1
+and LZSA2 raw blocks (`BlockFormat_LZSA*.md`, zlib/CC0), packed by his own
+`lzsa -f 1 -r` and `-f 2 -r`. Written from those descriptions, validated by
+decoding two real FFT streams to the same checksum as `zx0_asm` and `lz4w_asm`
+on the same data. A 68000 LZSA decoder does exist -- `tattlemuss/lz4-m68k`
+(MIT), which the LZSA project links -- but its own header says "Emphasis is on
+correctness rather than speed/size" and it publishes no numbers, so there was
+nothing to compare against.
+
+Two streams, both decoded under `ti-cycles`, every figure measured:
+
+| stream | raw | ZX0 | LZSA2 | LZSA1 | LZ4 | LZ4W |
+|---|---:|---:|---:|---:|---:|---:|
+| Gariland colour plane | 16160 | 38.7 %, 56.6 c/o | 40.7 %, 38.8 | **43.3 %, 28.3** | 46.7 %, 28.6 | 48.3 %, 16.6 |
+| FFT effect E164 block 3 | 7439 | 43.7 %, 79.6 c/o | 48.2 %, 54.6 | **55.2 %, 40.8** | -- | 75.6 %, 19.2 |
+
+**Five codecs, and only one of them is dominated.** Ordered by speed the list
+runs raw copy, LZ4W, LZSA1, LZ4, LZSA2, ZX0, and by size it runs exactly
+backwards -- except LZ4, which **LZSA1 beats on both axes at once** (43.3 %
+against 46.7 %, 28.3 cycles a byte against 28.6). There is no reason left to
+pick LZ4 on this machine. The other four are each the right answer somewhere:
+LZ4W when a view must be ready in half a frame, ZX0 when the archive is the
+scarce thing, LZSA1 and LZSA2 in between.
+
+**The ratios spread far more than the speeds, and they depend on the data.**
+From the flat colour plane to the sprite-dense effect image, ZX0 moves 5 points
+and LZSA2 7.5, while LZ4W moves **27** -- its word-granular matching finds
+almost nothing in sprite data (75.6 %). Rank the codecs on your own stream
+before choosing one on speed: a 2.8x faster decode that doubles the archive is
+not a win.
+
+**Where the time goes, measured by neutering the copies** (the loops replaced
+by `adda.w`, so the parse walks the same stream and moves nothing), on the
+colour plane:
+
+| | tokens | parse | per token | copy | per byte |
+|---|---:|---:|---:|---:|---:|
+| LZSA2 | 1073 | 305160 (48 %) | 284 | 334656 | 20.7 |
+| LZSA1 | 720 | 161442 (35 %) | 224 | 295872 | 18.3 |
+
+**LZSA1's parse is 1.9x cheaper, and that is the whole of its advantage.** It
+wins twice over: 720 tokens where LZSA2 needs 1073 (22.4 output bytes a token
+against 15.1), and 224 cycles each against 284. The difference is the format --
+LZSA1's token is one whole byte with a 3-bit literal field and a 4-bit match
+field and **no nibble stream at all**, where LZSA2 pays for a nibble state
+machine, inverted offset bits and three-way length encodings to buy three
+points of ratio. Those nibbles are the price of a design aimed at 8-bit CPUs.
+The ~19 cycles a byte both reach on the copy is the floor of
+`move.b (a2)+,(a1)+` (12) plus `dbra` (10), amortised by unrolling. LZSA1 ends
+up copy-bound (65 % of its time), which is where a decoder should be.
+
+**Four separate attempts to beat the copy loop all failed the same way.** Word
+copies when the match offset is even bought **5.4 %** on LZSA2 (63 % even) and
+**2.6 %** on LZSA1 (56 %); unrolling the byte loop four times bought **2.1 %**;
+and switching between a plain `dbra` loop and the unrolled one on the length
+was **worse than always unrolling**. The reason is the length distribution, not
+the loops: a quarter of LZSA2's matches are 2 bytes and a fifth are 3, so any
+per-run guard runs about as often as the bytes it saves. This is now the fourth
+measurement in this file saying the same thing (see LZ4W above). **Count the
+runs before optimising a copy, and if they are short, the set-up IS the cost.**
+
+What the stream looks like, for anyone writing another decoder for it (Gariland
+plane, 1073 tokens, 15.1 bytes each): offsets are 29 % repeat, 39 % 9-bit, 23 %
+13-bit, 5 % 5-bit, 1 % 16-bit; literal runs 25 % empty, 22 % one, 16 % two,
+37 % extended; match lengths 25 % two, 21 % three. Ordering the branches by
+that distribution is worth more than any instruction-level trick: a jump table
+on the three offset bits was COSTED AND REJECTED, because computing the index
+(`lsr.w #4` is 14 cycles) plus an indexed `move.w` and `jmp` comes to 54 cycles
+against the 40 the frequency-ordered `btst` chain averages.
+
+What LZSA1's stream looks like, for comparison: 720 tokens, 22.4 bytes each;
+offsets 57 % one byte and 43 % two; literal runs 26 % empty, mean 5.7 bytes;
+match lengths 19 % three, 16 % four, mean 10.9. Where LZSA2 spends a nibble to
+squeeze a 5-bit or 13-bit offset, LZSA1 spends a whole byte and gets on with it
+-- three points of archive for a 1.9x cheaper parse.
+
 ### Actor frame decode, and mirroring costs more than decompressing (FFT, ti-cycles, 2026-11-26)
 
 A 208-byte actor frame (16x26 pixels in four planes) costs **17690** datasheet
