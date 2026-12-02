@@ -1,4 +1,9 @@
-// Shared camera target; native BEATS4 owns calculation, resident owns easing.
+// Shared camera target: RESIDENT in every build, easing included (2026-12-01).
+// It was BEATS4 until then, and that single per-frame module call was 9,521 of
+// the 20,768 module installs of a 9,500-frame AI replay -- and, by evicting
+// whoever held the zone, it paid for most of the rest as well. Making it
+// resident costs 634 bytes of core and removed 94,688 cycles a frame.
+// Measurements: campaign/CORE_OPTIMIZATION.md.
 #include "camera_clamp.h"
 #ifdef FFT_FX_BAKED
 #include "fx_bank.h"

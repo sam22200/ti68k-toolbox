@@ -29,7 +29,6 @@ typedef struct {
         struct {u16 art_size;const u8 *art_bank;}; // PARTY16: cold FMB1 validation
         Unit *stats_unit;                // resident -> PARTY9 only
         char *window_out;               // resident -> RESULTS1 only
-        s16 *camera_out;                 // BEATS4: two camera target coordinates
         char *forecast_out;              // resident -> NUMBERS5 only
         CastBatch *cast_batch_out;        // resident -> TARGETS1/3 or SAVE7 only
         Save *save_out;                  // resident -> shared-block Save reader254; never the zone

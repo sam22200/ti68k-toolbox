@@ -5356,45 +5356,15 @@ u16 mod_entry(u8 op, u8 a) { if(op==4)return aim_ok(a);if(op==5)return pickable(
 #ifdef FFT_FX_BAKED
 #include "fx_bank.h"
 #endif
-#ifdef FFT_MODULES
-static void cam_target(s16 *tx,s16 *ty)
-{
-    // An effect with a bank of its own stands far above the headroom the ordinary
-    // framing keeps -- CAM_MT is 39 px, Stasis Sword's ice reaches 56 and Night
-    // Sword's blade 70 -- so its victim is centred across and set LOW, and the
-    // camera eases there from the first frame of the action rather than when the
-    // effect erupts fifteen frames later. Framed as usual the top of the effect is
-    // off screen for its whole length, which is the half the player watches.
-    //
-    // Resident, like the command-window case below, and for one more reason: the
-    // rule reads fx_bank.h, which belongs to the effect layer in the core. The
-    // same branch is in camera_target.inc for the builds that have no modules,
-    // so the two CPUs frame the action alike.
-#ifdef FFT_FX_BAKED
-    if(st.mode==M_ACT&&st.tgt<NUNIT&&!st.banner&&!st.morph_mask){
-        s16 head=fxb_headroom(st.abil);
-        if(head){
-            Feet t=unit_feet(st.rot,st.tgt);
-            head=(s16)(head+fx_cam_rise());   // Meteor pans up to the rock and back down
-            *tx=(s16)(t.x-RT_W/2);*ty=(s16)(t.y-(head+FXB_CAM_PAD));
-            cam_clamp(tx,ty);return;
-        }
-    }
-#endif
-    // Common command windows only centre the cursor. Keep this case resident:
-    // otherwise every HUD part swaps RESULTS out for BEATS and back.
-    if(!st.banner&&!st.morph_mask&&(st.mode==M_MENU||st.mode==M_ACTS)) {
-        s16 u,v;view_of(st.rot,st.cx,st.cz,&u,&v);
-        *tx=scene_x(st.rot,u,v)-RT_W/2;
-        *ty=scene_y(u,v)+HH-map_tiles[CURSOR_CELL].stand*(HU/2)-RT_H/2-6;
-        cam_clamp(tx,ty);return;
-    }
-    s16 target[2];mod_call(MOD_BEATS,255,0);mod_context(MOD_BEATS)->camera_out=target;
-    mod_call(MOD_BEATS,4,0);*tx=target[0];*ty=target[1];
-}
-#else
+// The camera target is RESIDENT, modules or not. It runs every frame, and as a
+// BEATS call it was 9,521 of the 20,768 module installs of a 9,500-frame AI
+// replay -- and, by evicting whoever was in the zone, it paid for most of the
+// others too: BEATS/SCREENS, BEATS/RESULTS and BEATS/AREA_UI alone were 66 % of
+// all transitions. Measured on that replay: 20,768 installs, 107,456 cycles a
+// frame; with this call resident, 3,271 installs. The two cases that were
+// already carved out by hand (the baked effect's headroom, the command window)
+// are the same code below, so nothing is lost by taking the whole file.
 #include "camera_target.inc"
-#endif
 
 static s16 ease(s16 c, s16 t)
 {
@@ -8305,7 +8275,6 @@ void game_render(void)
 #endif
 #endif
 #if !MOD_CORE && MOD_PART(MOD_BEATS) && defined(FFT_CHAPTER)
-#include "camera_target.inc"
 #include "opening/opening.inc"                  // its beats only (MOD_PART there)
 #endif
 #if (MOD_PART(MOD_SAVE) || MOD_PART(MOD_PARTY)) && defined(FFT_CHAPTER)

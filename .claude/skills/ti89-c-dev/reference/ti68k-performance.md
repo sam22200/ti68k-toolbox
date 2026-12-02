@@ -1111,6 +1111,36 @@ prepared before the binary prerequisite compiles, not merely before the parent
 `test` recipe runs: an order-only prerequisite on `test` alone still allowed a
 stale header/new bank pair. `games/fft/REACH_CONTOUR.md` records sizes and checks.
 
+## A per-frame call into a code overlay is paid twice (FFT, ti-cycles, 2026-12-01)
+
+A program too big for its RAM splits cold code into overlay images copied into one
+execution zone on demand (FFT: 30 images, a 9,536-byte zone, `games/fft/module.h`).
+The cost model that matters is not the image's size, it is **how often the resident
+image changes**, and one per-frame call is enough to wreck it.
+
+Measured on a 9,500-frame AI replay with a bench zone inside the loader:
+
+- **20,768 installs, 2.19 a frame, 49,154 cycles each: 107,456 cycles a frame, 30 %
+  of a 360k budget**, spent copying code and nothing else.
+- One call did it: the camera-target query, made every frame, pulled its image in
+  **9,521 times -- 46 % of every install in the run**.
+- And it was charged twice, because the image it evicted had to come back: the
+  three pairs around it were 66 % of all transitions.
+- Making that one query resident (634 bytes of code) cut the installs to **3,272
+  (-84 %)** and the whole replay from 3.24 G to 2.34 G cycles, **-94,688 cycles a
+  frame**, with an identical screen checksum.
+
+**The rule: anything called on every frame stays resident, however big it looks.**
+The overlay is for code a frame does not reach -- menus, result pages, cold setup.
+A one-line predicate that lives in an overlay costs more than a renderer that does
+not. And measure the loader itself before optimising anything inside it: this cost
+was invisible in every per-feature zone, because it sits between them.
+
+Corollary for compression: these images are the last thing to compress. Code packs
+badly (LZSA1 reached only 82 % on a real image, against 43 % on a picture) and
+decodes at 42 cycles an octet, so a compressed swap would cost ~340,000 cycles
+instead of 49,000. Frequency decides, not size.
+
 ## Targeted validation and exhaustive audits (2026-10-25)
 
 Distinguish validation workload from runtime cost. An exhaustive kernel sweep
