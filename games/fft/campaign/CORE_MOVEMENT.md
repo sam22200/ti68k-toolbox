@@ -111,3 +111,55 @@ image zone is8640; the three archives are43440/44018/44938 bytes, leaving
 is64175/64936 (761 bytes left), confirmed both by the raw production variable
 and the packed TP header; packed data is39327 bytes. The instrumented raw
 carrier differs and must not supply the production headroom number.
+
+## The cold rebuild a Movement ability forced (2026-12-02)
+
+"Cold special reach can exceed one frame" above was a cache key, not a cost.
+`edges()` builds the terrain graph once and `movement_cached()` decides whether
+to keep it; its key was **the actor** -- `move_who`, status, weather, movement
+code and job. So any Movement ability missed the key and rebuilt the whole graph
+from scratch, in the one frame that opens the reach.
+
+Measured on scenario 61 (Gariland), with every unit given Move+3:
+
+| frame 20, the reach opening | whole frame | max update zone |
+|---|---:|---:|
+| no Movement ability | 2,803,428 | 239,694 |
+| Move+3, actor key | 5,808,838 | 3,280,936 |
+| Move+3, graph key | **2,912,058** | **384,156** |
+
+The rebuilt graph was **identical**: both builds return checksum `2A81` and
+state hash `32`. Three million cycles -- eight frames of the 360,000-cycle
+budget -- bought nothing.
+
+**Key a cache on what it is built from, not on who asked for it.**
+`edge_signature()` (movement_edges.inc) hashes exactly what `edges_tables` and
+`edges_rows` read and a turn can change: the jump they will actually walk with,
+the body height the move kind clears, and `W->hw[i] & 3` over the map. `edges()`
+compares it with `W->edge_sig` (4 bytes of `Work`) and skips both passes when
+they agree; `movement_poll` does the same before starting its resumable slices,
+and stores the signature when it finishes one.
+
+The mask is the whole point. A Movement ability **does** rewrite `hw`, but only
+its cost nibble and its landing bit, which the BFS reads and the graph does not:
+`edges_rows` looks at `hw[next] & 1` (walk) and `& 2` (water), nothing else.
+Hashing the full byte -- the first attempt -- changed the signature on every
+ability and saved zero cycles. Hashing `& 3` saved 2.9M.
+
+What is left of the cliff is `movement_begin`'s own 256-tile pass over the cost
+table, 108,630 cycles: the terrain costs really are the actor's, and they really
+do change. The graph is not.
+
+The signature costs 1,224 cycles on the most expensive frame of a battle with no
+Movement ability at all (2,448 over 260 frames), because it is only computed
+where a rebuild was already being considered.
+
+`W->edge_sig` is cleared wherever `hw` is rewritten outside `movement_begin`
+(`battle_bind_grid`, `battle_bind_surface`, `chapter_grid`); 0 means "no graph".
+Growing `Work` by those 4 bytes changes `MOD_SIG` and invalidates every prebuilt
+module image, so `CORE_BANKS` must be rebuilt before measuring anything
+([CORE_REACH_ARCHIVE.md](CORE_REACH_ARCHIVE.md)).
+
+`make check` passes 62 replays with checksums and state hashes byte-identical to
+the run before the change; `make packages` ships the core at 726,487 transport
+bytes (+197) and chapter 1 unchanged at 225,394.
