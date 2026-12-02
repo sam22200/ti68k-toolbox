@@ -622,16 +622,26 @@ def read_view(bank, row_bytes=None):
     return bank[:2], bank[8:8 + a], bank[8 + a:8 + a + b], unragged_depth(depth, rows, row_bytes)
 
 
+# Banded colour planes (tools/band_views.py): the tag carries the codec and the
+# row width, R6/R7 = ZX0 narrow/wide, R8/R9 = LZSA1 narrow/wide.
+BANDED_VIEWS = (b'R6', b'R7', b'R8', b'R9')
+
 def view_info(bank, max_rows=202, color_max=16544, depth_max=18488):
-    """Cold packaging counterpart of core_view_rows; no decompression required."""
-    if len(bank)<9 or bank[:2] not in (b'R4',b'R5'):
-        raise ValueError('R4/R5 archive colors required')
+    """Cold packaging counterpart of core_view_rows; no decompression required.
+    `color_bytes` stays the RAW colour length, as the header and the engine read it."""
+    banded=bank[:2] in BANDED_VIEWS
+    if len(bank)<(13 if banded else 9) or not(banded or bank[:2] in (b'R4',b'R5')):
+        raise ValueError('R4/R5 or banded R6-R9 archive colors required')
     colors,mask,depth=struct.unpack_from('>3H',bank,2)
-    stride=44 if bank[:2]==b'R5' else 40
+    stride=44 if bank[:2] in (b'R5',b'R7',b'R9') else 40
     rows,remainder=divmod(colors,2*stride)
+    if banded:
+        packed,=struct.unpack_from('>H',bank,8)
+        if not packed or 10+packed>=len(bank) or mask:
+            raise ValueError('Banded section leaves the bank, or a width mask remains')
     if (not rows or rows>max_rows or remainder or colors>color_max or
         (mask and mask!=colors//2) or depth<4*rows or depth>depth_max or depth&3 or
-        8+colors+mask>=len(bank)):
+        (not banded and 8+colors+mask>=len(bank))):
         raise ValueError('View exceeds color/row/depth bounds or is truncated')
     return dict(rows=rows,row_bytes=stride,color_bytes=colors,depth_bytes=depth)
 

@@ -141,8 +141,8 @@ def select(source, names):
 def core_package(source, spec):
     if spec['schema'] != 'FFT_CORE_SPEC_1':
         raise ValueError('Unsupported core specification')
-    if spec.get('view_format')!='R4/R5':
-        raise ValueError('Core specification must declare R4/R5 archive colours')
+    if spec.get('view_format')!='R6-R9':
+        raise ValueError('Core specification must declare banded R6-R9 archive colours')
     if spec.get('encounter_format')!='FCD5':
         raise ValueError('Core specification must declare FCD5 encounter source maps')
     if spec.get('ko_actor_format')!='FKO1':

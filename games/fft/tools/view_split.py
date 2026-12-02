@@ -2,8 +2,9 @@
 """Convert local chapter view banks (ffov0..3, ffgv0..3) to the ragged format of
 extract.view_bank (R4: raw colours/width mask, compressed ragged depth), from the former
 formats: one ZX0 stream of six planes, or V2/V3 (colours, then four full depth/mask planes
-with row-XORed masks). Colour/mask pixels are preserved exactly; the contour tail of
-view 0 is re-attached by tools/contour_assets.py. Idempotent: R4 banks are skipped.
+with row-XORed masks), then bands the colour planes (tools/band_views.py: R7).
+Colour/mask pixels are preserved exactly; the contour tail of view 0 is re-attached
+by tools/contour_assets.py. Idempotent: banded banks are skipped.
 usage: view_split.py opening|campaign ...
 """
 from pathlib import Path
@@ -28,8 +29,10 @@ for chapter in sys.argv[1:]:
     for rot in range(4):
         path = HERE / chapter / 'data' / ('%s%d.bin' % (PREFIX[chapter], rot))
         data = path.read_bytes()
+        if data[:2] in (b'R6', b'R7', b'R8', b'R9'):
+            wrap(path);print(path.name, 'already banded'); continue
         if data[:2] == b'R4':
-            wrap(path);print(path.name, 'already R4'); continue
+            print(path.name, 'already R4'); continue
         if data[:2] in (b'R2',b'R3'):
             out=extract.archive_view(data);path.write_bytes(out);wrap(path)
             print(path.name,len(data),'->',len(out),'bytes');continue
@@ -50,3 +53,11 @@ for chapter in sys.argv[1:]:
         print(path.name, len(data), '->', len(out), 'bytes')
     first = HERE / chapter / 'data' / ('%s0.bin' % PREFIX[chapter])
     subprocess.run([sys.executable, HERE / 'tools/contour_assets.py', '--attach', first], check=True)
+    # The engine reads banded colours (fft.c, FFT_BANDED_VIEWS), so the attach has
+    # to be done first: band_views.py carries the tail across.
+    for rot in range(4):
+        path = HERE / chapter / 'data' / ('%s%d.bin' % (PREFIX[chapter], rot))
+        if path.read_bytes()[:2] in (b'R6', b'R7', b'R8', b'R9'): continue
+        subprocess.run([sys.executable, HERE / 'tools/band_views.py', 'lzsa1',
+                        '--rows', '16', path, path], check=True)
+        wrap(path)
