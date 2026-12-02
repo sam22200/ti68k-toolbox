@@ -1141,6 +1141,50 @@ badly (LZSA1 reached only 82 % on a real image, against 43 % on a picture) and
 decodes at 42 cycles an octet, so a compressed swap would cost ~340,000 cycles
 instead of 49,000. Frequency decides, not size.
 
+## Band an asset the code reads at random, do not stream it (FFT, ti-cycles, 2026-12-01)
+
+An asset kept raw so it can be read IN PLACE from the archive -- the usual answer
+to "it does not fit in RAM" -- looks incompressible, because compressing it needs
+a decoded copy in RAM and that copy is exactly what does not fit. FFT's scene
+colours: 16,160 bytes wanted, 9,606 free, largest block 9,600.
+
+**Cut it into independent streams of N rows with an index, and decode one band at
+a time into a small cache.** The blocker is random access, not throughput: the
+consumers touched 2.3 rows a frame, not 16 KB. Measured on eight views:
+**176,191 -> 106,441 bytes (-40 %) for a 5,120-byte cache** and +1.7 % on an
+ordinary frame.
+
+Three things this measurement taught:
+
+- **Pack together what resembles itself.** A band holding the light AND the dark
+  rows of the same lines packs to 38.9 % with ZX0 -- BETTER than the whole plane
+  at 39.2 %. Banding cost nothing in ratio here; it bought random access for free.
+- **At equal RAM, more smaller slots beat fewer bigger ones** when the reader
+  walks far apart rows. Four 16-row slots: +3.6 % on the reach case; two 32-row
+  slots in the same 5,120 bytes: +4.3 %.
+- **LZSA1 over ZX0 whenever the decode is on a frame path**: half the cycles
+  (28.3 vs 56.6 c/o) for 1 % more bytes. Reserve ZX0 for what is decoded once.
+
+The cost lands entirely on the frames that already decode a lot; the steady frame
+does not move (325,260 -> 325,270 cycles here). Check the worst case separately
+from the average: the same zone was x1.63 on average and x2.02 at its peak.
+
+**Count the decodes against the cache size before trying to hide them.** Sweep
+the slot count and watch the number fall: here 4 slots decoded 28 bands, 6 slots
+15, 8 slots 7, and a cache big enough for the whole asset decoded **zero** -- the
+bands had all been decoded once at load and were simply being evicted. That
+curve says the cost is RE-decoding, not cold decoding, so pre-warming the cache
+during an idle moment buys only one cache-full (4 of 28 decodes here, 4 % of the
+frame). The real lever was the traversal order: the consumer walked its items in
+storage order, not in asset order, and turning the cache over 2.2 times. Walking
+in asset order would decode each band once, for no extra RAM at all.
+
+**Put the codec AND the layout in the format tag.** A build decodes one codec and
+reads one stride, so a bank packed for the other one has to be rejected, not
+decoded as noise -- and the tag is the only place that survives into the archive.
+Note also that a build flag changing a shared format has to reach code overlays
+or modules built separately, or the two refuse each other at load.
+
 ## Targeted validation and exhaustive audits (2026-10-25)
 
 Distinguish validation workload from runtime cost. An exhaustive kernel sweep

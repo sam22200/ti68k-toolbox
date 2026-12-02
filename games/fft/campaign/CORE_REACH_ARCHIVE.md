@@ -1,3 +1,136 @@
+# Banded colours in the archive (2026-12-01)
+
+A follow-up to the R4 decision below: the colour planes are **cut into bands and
+compressed**, and the engine decodes the band it needs into a small cache instead
+of reading raw bytes in place. Measured on the four Gariland and the four Orbonne
+views: **89,713 -> 54,405** and **86,478 -> 52,036 bytes, 69,750 saved**, for
+5,120 bytes of RAM and a frame cost measured below. `make check` passes its 62
+replays with the same checksums and state hashes; `make packages` ships the core
+at 726,128 and chapter 1 at 225,394 transport bytes (the core grows 814 bytes for
+the cache).
+
+## Why a band, and not the whole plane
+
+The planes are raw precisely because three consumers reach into them at random:
+`unpack_colours` copies the lot, `scene_rows(y,n)` restores an arbitrary span of
+rows, and `ring_into_scene` reads three words of one row. A single compressed
+stream serves none of the last two without a pristine 2*SC_PLANE copy in RAM --
+16,160 bytes wanted against 9,606 free and a 9,600-byte largest block
+([CORE_RAM_MARGIN.md](CORE_RAM_MARGIN.md)), so it does not fit. A band is an
+independent stream: a row costs one band decode, and the measured cost is a cache
+question, not a throughput one.
+
+A band holds the light AND the dark rows of the same lines, which resemble each
+other, so 32-row bands pack to 38.9 % with ZX0 -- BETTER than the whole plane's
+39.2 %.
+
+## The format
+
+`tools/band_views.py` rewrites an R4/R5 bank keeping its eight-byte header, so
+`core_view_rows` still reads the sizes the same way:
+
+    'R6'..'R9', u16 colours_raw, u16 mask, u16 depth,   -- the R4 header
+    u16 packed, u16 band_rows, u16 off[bands+1],        -- the band index
+    streams..., mask, ZX0 depth
+
+The tag carries BOTH the codec and the row width, because a build decodes one
+codec and reads one stride: **R6/R7 = ZX0 narrow/wide, R8/R9 = LZSA1
+narrow/wide**. `packed` counts from `band_rows` to the mask, so the mask and the
+depth are still found by walking the header without knowing how well the colours
+compressed. `view_format.h` splits into `core_view_raw_rows` and
+`core_view_banded_rows`; `core_view_rows` returns only what THIS build can read,
+so a view packed by the other codec, or a raw one under a banded engine, is
+rejected instead of decoded as noise. The conversion is idempotent and runs in
+`view_split.py`, after the contour tail is attached (`band_views.py` carries it
+across).
+
+Ship with `FFT_BAND_LZSA1`, `FFT_BAND_SHIFT 4` (16-row bands) and
+`FFT_BAND_SLOTS 4`. `FFT_RAW_VIEWS` keeps the raw R4 control, and the width-mask
+review keeps it too, since the banded format carries no mask. A build flag that
+changes the format has to reach the module images as well (`FFT_MODULE_CFLAGS`):
+the cold chapter binding validates the views from inside a module, so a banded
+core and raw images refuse each other.
+
+## What it costs, measured
+
+ti-cycles, Gariland, identical screen checksums and state hashes throughout.
+The codec and the geometry were chosen on this table (RAM = the band cache):
+
+| variant | RAM | manual | rotations | reach | AI (9,500 frames) |
+|---|---:|---:|---:|---:|---:|
+| raw R4 | 0 | 27,520,248 | 53,680,344 | 94,369,046 | 2,344,138,342 |
+| ZX0 32x2 | 5,120 | +3.25 % | +5.11 % | +8.54 % | +5.02 % |
+| ZX0 16x2 | 2,560 | +3.27 % | +5.12 % | +8.08 % | +7.68 % |
+| ZX0 16x4 | 5,120 | +3.29 % | +5.14 % | +7.05 % | +3.72 % |
+| LZSA1 32x2 | 5,120 | +1.64 % | +2.59 % | +4.26 % | +2.71 % |
+| LZSA1 16x2 | 2,560 | +1.68 % | +2.63 % | +3.99 % | +3.86 % |
+| **LZSA1 16x4** | 5,120 | **+1.70 %** | **+2.65 %** | **+3.61 %** | **+2.17 %** |
+
+LZSA1 costs half of ZX0's cycles for 597 more bytes a map. Four 16-row slots beat
+two 32-row ones at the same RAM because a ring display walks far apart rows: the
+same 5,120 bytes hold four places in the view instead of two. 32x4 would need
+10,240 bytes and does not fit.
+
+The ordinary frame is untouched: the `manual` peak is 325,260 cycles raw against
+325,270 banded, both inside the 360k budget. The cost lands on the frames that
+were already long:
+
+| frame | raw | banded | |
+|---|---:|---:|---|
+| opening the reach | 1,999,170 | 3,645,254 | x1.82 |
+| a rotation (F5/F1) | 5,176,096 | 5,676,802 | +9.7 % |
+| the initial load | 1,618,914 | 2,079,060 | +28 % |
+
+**The x2 is the worst case, not the rule.** Over the AI replay's 105 ring
+displays, the ring zone averages 570,386 cycles raw and 931,954 banded (x1.63),
+with a worst case of 1,431,596 against 2,898,626 (x2.02). The x2 is the full-map
+reach, where every band is touched and the cache turns over; a short reach reuses
+its bands.
+
+Both numbers are already over one frame in the raw build: the reach appears all
+at once, on the first rendered frame, because input feedback is mandatory work on
+that frame ([../GAME_DESIGN.md](../GAME_DESIGN.md)) -- spreading the rings over
+later frames is explicitly forbidden there, so this stall is the accepted shape of
+the feature and banding makes it 1.6 to 2 times longer.
+
+## Where the ring frame's decodes go, and why pre-warming is not the answer
+
+A decode costs **38,800 cycles** (1,280 bytes at 30.3 c/o). Measured on the
+`reach` opening, counting the decodes of that one frame against the cache size:
+
+| slots | cache RAM | decodes | cycles | fits? |
+|---:|---:|---:|---:|---|
+| 4 | 5,120 | 28 | 1,149,614 | yes (shipping) |
+| 6 | 7,680 | 15 | 610,872 | 1,926 bytes of margin left |
+| 8 | 10,240 | 7 | 281,674 | no, over the 9,600 block |
+| 13 | 16,640 | 0 | 0 | no |
+
+**The view has 13 bands and the frame decodes 28 of them** (43 with a Move 7
+reach): the ring loop walks `W->ring_i` in MAP order, so consecutive markers land
+far apart on screen and the cache turns over 2.2 times. At 13 slots the frame
+decodes NOTHING -- the thirteen bands were decoded once when the view loaded and
+simply never get evicted.
+
+So the decode cost is **re-decoding, not cold decoding**, and pre-warming the
+cache while the turn menu is open is worth almost nothing: the menu frames do
+leave ~150,000 cycles of headroom each (210k used of 360k, room for 3.8 decodes a
+frame), but warming four bands only moves four of the twenty-eight decodes
+earlier, **at most 155,000 cycles, 13 % of the decode cost and 4 % of the frame**.
+
+The two levers that are worth something:
+
+- **Walk the ring loop in screen-row order.** Each band would then be decoded at
+  most once: 13 decodes, ~504,000 cycles, **-645,000 with no extra RAM at all** --
+  better than doubling the cache. It changes the composition order, which
+  [REACH_CACHE.md](REACH_CACHE.md) deliberately preserves (overlapping markers,
+  the higher tile winning shared pixels), so it needs the same tie-breaking and a
+  visual validation.
+- **Six slots instead of four** (+2,560 bytes): -538,742 cycles, no behaviour
+  change at all, but it leaves only 1,926 bytes of free RAM.
+
+Eight slots would be better still and does not fit: 10,240 bytes is over the
+9,600-byte largest block ([CORE_RAM_MARGIN.md](CORE_RAM_MARGIN.md)).
+
 # Reach colours in the archive (2026-11-12)
 
 This follows [bounded grayscale](CORE_RAM_MARGIN.md). The production battle now
