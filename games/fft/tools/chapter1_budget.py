@@ -27,8 +27,8 @@ def project(plan, manifest, spec):
     if (plan['schema'] != 'FFT_CHAPTER1_ARCHIVE_PLAN_1' or
         manifest['schema'] != 'FFT_CHAPTER_PACKAGES_1' or
         plan['baseline_view_format'] != 'R2' or plan['target_view_format'] != 'R4' or
-        spec.get('view_format') not in ('R4','R4/R5') or plan['production_width_mask']):
-        raise ValueError('Expected the dated R2 baseline and an R4/R5 core without width masks')
+        spec.get('view_format') not in ('R4','R4/R5','R6-R9') or plan['production_width_mask']):
+        raise ValueError('Expected the dated R2 baseline and an R4/R5 or banded core without width masks')
     envelope = spec['envelope']
     if manifest['envelope'] != envelope:
         raise ValueError('Package and core envelopes differ')

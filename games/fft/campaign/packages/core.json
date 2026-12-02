@@ -1,6 +1,6 @@
 {
   "schema": "FFT_CORE_SPEC_1",
-  "view_format": "R4/R5",
+  "view_format": "R6-R9",
   "encounter_format": "FCD5",
   "ko_actor_format": "FKO1",
   "objective_format": "FGO1",

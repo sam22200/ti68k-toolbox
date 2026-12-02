@@ -16,6 +16,7 @@ collects them into one .text; relocations/undefined symbols are rejected. No new
 assembly kernel is authored here. Omitting --second emits FMB2 only for historical
 controls; active runtime rejects it. modules.h records MOD_ZONE/MOD_BANK0_COUNT.
 """
+import os
 from pathlib import Path
 import argparse
 import re
@@ -33,6 +34,10 @@ ENV = {'TIGCC': str(T / 'gcc4ti-bin'), 'PATH': '%s:/usr/bin:/bin' % (T / 'gcc4ti
 BANK_BUDGET = 65000
 CFLAGS = ['-Os', '-Wall', '-W', '-mpcrel', '-mregparm=5', '-fomit-frame-pointer', '-fwhole-program',
           '-I%s' % (T / 'extgraph/lib')]
+# A build flag that changes a shared format must reach the images too: the cold
+# chapter binding (RESOURCES13) validates the views inside a module, so a core
+# built for banded views and modules built for raw ones refuse each other.
+CFLAGS += [f for f in os.environ.get('FFT_MODULE_CFLAGS', '').split() if f]
 
 
 def run(*args, cwd=None):

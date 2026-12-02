@@ -233,6 +233,12 @@ static u16 vplane;                      // bytes of one plane of the unpacked ra
 #define FFT_SHARED_ROTATION_WORK
 #ifndef FFT_LEGACY_REACH_BACKUPS       // explicitly selected historical PC reference only
 #define FFT_ARCHIVE_COLOURS
+// The colour planes are banded and compressed (tools/band_views.py). FFT_RAW_VIEWS
+// keeps the raw R4 control; the width-mask review has no banded form and keeps it too.
+#if !defined(FFT_RAW_VIEWS) && !defined(FFT_EDGE_WIDTH_REVIEW)
+#define FFT_BANDED_VIEWS
+#define FFT_BAND_LZSA1                 // half of ZX0's cycles for 597 bytes a map
+#endif
 #endif
 #endif
 #ifdef FFT_REFERENCE_BK_ROWS
@@ -1741,6 +1747,78 @@ static void marker(u8 rot, u8 i, u8 cur, Marker *k)
 // view put back over the whole box cost ~19k, and wiped a nearer tile's ring drawn before).
 static const u8 hide_pat[2] = { 0xCC, 0x33 };   // 2-pixel dashes (picked over the whole ring
                                                 // and a checkerboard)
+#ifdef FFT_BANDED_VIEWS
+#ifdef FFT_EDGE_WIDTH_REVIEW
+#error The banded view carries no width mask
+#endif
+// A banded view (tools/band_views.py) cuts the colour planes into independent
+// streams of BAND_ROWS rows, so a row can be reached by decoding one band
+// instead of the whole plane. That is what makes compressing them possible at
+// all: the readers below want arbitrary rows, and a pristine copy of both
+// planes is 16,160 bytes against 9,606 free and a largest block of 9,600.
+// 16-row bands, four of them: at equal RAM, four 16-row slots beat two 32-row
+// ones (+3.6 % against +4.3 % on the reach case). Both stay overridable, which
+// is how the capacity curve of campaign/CORE_REACH_ARCHIVE.md was measured.
+#ifndef FFT_BAND_SHIFT
+#define FFT_BAND_SHIFT 4
+#endif
+#ifndef FFT_BAND_SLOTS
+#define FFT_BAND_SLOTS 4
+#endif
+#define BAND_SHIFT FFT_BAND_SHIFT
+#define BAND_ROWS (1 << BAND_SHIFT)
+#define BAND_BYTES ((u16)(2 * BAND_ROWS * SC_BYTES_MAX))
+#ifdef FFT_BAND_LZSA1
+#define BAND_UNPACK(s, d) lzsa1_asm((s), (d))
+#else
+#define BAND_UNPACK(s, d) zx0_unpack((s), (d))
+#endif
+static u8 *band_buf;                      // FFT_BAND_SLOTS entries of BAND_BYTES
+static s16 band_key[FFT_BAND_SLOTS];      // the band each holds, -1 empty
+static u8 band_rot[FFT_BAND_SLOTS];
+static u16 band_age[FFT_BAND_SLOTS], band_clock;
+static void band_empty(void)
+{
+    u8 k; for (k = 0; k < FFT_BAND_SLOTS; k++) { band_key[k] = -1; band_age[k] = 0; }
+    band_clock = 0;
+}
+static u8 band_reserve(void)
+{
+    if (band_buf) return 1;
+    band_buf = malloc(FFT_BAND_SLOTS * BAND_BYTES);
+    band_empty();
+    return band_buf != RT_NULL;
+}
+static u16 band_rows_of(s16 b)
+{
+    s16 left = (s16)(SC_H - (s16)(b << BAND_SHIFT));
+    return (u16)(left < BAND_ROWS ? left : BAND_ROWS);
+}
+// The entry holding band b of rot, decoding it if neither entry does. Both the
+// band AND the rotation are checked: a turn reuses the same band numbers, and
+// the other consumer of this cache can have replaced the entry since.
+static u8 *band_get(u8 rot, s16 b, u16 *nrows)
+{
+    const u8 *v, *index, *base;
+    u16 nb; u8 k, worst;
+    if (++band_clock == 0) band_empty();  // the ages never outlive their counter
+    for (k = 0; k < FFT_BAND_SLOTS; k++)
+        if (band_key[k] == b && band_rot[k] == rot) {
+            band_age[k] = band_clock; *nrows = band_rows_of(b);
+            return band_buf + k * BAND_BYTES;
+        }
+    worst = 0;                            // least recently used
+    for (k = 1; k < FFT_BAND_SLOTS; k++) if (band_age[k] < band_age[worst]) worst = k;
+    k = worst;
+    v = views[rot];
+    nb = (u16)(((u16)SC_H + BAND_ROWS - 1) >> BAND_SHIFT);
+    index = v + 12; base = index + 2 * (nb + 1);
+    BAND_UNPACK(base + RD16(index, b), band_buf + k * BAND_BYTES);
+    band_key[k] = b; band_rot[k] = rot; band_age[k] = band_clock;
+    *nrows = band_rows_of(b);
+    return band_buf + k * BAND_BYTES;
+}
+#endif
 static void __attribute__((noinline)) ring_into_scene(const Marker *mk)
 {
     s16 r, k, w0 = mk->x >> 4, sh = mk->x & 15, yy = mk->y;
@@ -1767,7 +1845,11 @@ static void __attribute__((noinline)) ring_into_scene(const Marker *mk)
         a = m >> sh; m3[0] = (u16)(a >> 16); m3[1] = (u16)a; m3[2] = (u16)(m << (16 - sh));
         a = l >> sh; l3[0] = (u16)(a >> 16); l3[1] = (u16)a; l3[2] = (u16)(l << (16 - sh));
 #ifdef FFT_VIEW_SPLIT
-    #ifdef FFT_ARCHIVE_COLOURS
+    #if defined(FFT_BANDED_VIEWS)
+        u16 bn_; const u8 *bb_=band_get(scene_rot,(s16)(yy>>BAND_SHIFT),&bn_);
+        u16 bo_=(u16)((u16)(yy&~(BAND_ROWS-1))*SC_BYTES);
+        const u8 *ol=bb_-bo_,*od=bb_+(u16)(bn_*SC_BYTES)-bo_;
+    #elif defined(FFT_ARCHIVE_COLOURS)
         const u8 *ol=views[scene_rot]+8,*od=ol+SC_PLANE;
     #else
         const u8 *ol = scene_l, *od = scene_d;      // past the backup: the row as it is
@@ -1875,10 +1957,24 @@ static const u8 *unpack_colours(u8 rot)
 {
     const u8 *p=views[rot]+8,*mask;
     u16 extra=RD16(views[rot],2);           // optional mask bytes (ZX0 only in the control)
+#if defined(FFT_BANDED_VIEWS)
+    // `packed` counts from the band_rows word to the mask, so the tail is still
+    // walked from the header without knowing how well the colours compressed.
+    mask=views[rot]+10+RD16(views[rot],4);
+    {
+        s16 b_,nb_=(s16)(((u16)SC_H+BAND_ROWS-1)>>BAND_SHIFT);
+        for(b_=0;b_<nb_;b_++){
+            u16 n_; u8 *d_=band_get(rot,b_,&n_);
+            u16 bytes_=(u16)(n_*SC_BYTES),o_=(u16)((u16)(b_<<BAND_SHIFT)*SC_BYTES);
+            memcpy(scene_l+o_,d_,bytes_);
+            memcpy(scene_d+o_,d_+bytes_,bytes_);
+        }
+    }
+#elif defined(FFT_ARCHIVE_COLOURS)
     mask=p+RD16(views[rot],1);
-#ifdef FFT_ARCHIVE_COLOURS
     memcpy(scene_l,p,2*SC_PLANE);
 #else
+    mask=p+RD16(views[rot],1);
     zx0_unpack(p,scene_l);
 #endif
 #ifdef FFT_EDGE_WIDTH_REVIEW
@@ -1906,6 +2002,9 @@ static const u8 *unpack_colours(u8 rot)
 static void unpack_view(u8 rot)
 {
     if (vbuf_rot == rot) return;
+#ifdef FFT_BANDED_VIEWS
+    if (!band_reserve()) return;          // no cache, no colours: keep the picture
+#endif
 #ifdef FFT_VIEW_SPLIT
     zx0_unpack(unpack_colours(rot),vbuf);
     depth_rows();
@@ -2082,7 +2181,19 @@ static u8 bg_usable(void)
 // scene rows [y, y + n) put back from the view (u32 copies: ~0.6k a row)
 static void scene_rows(s16 y, s16 n)
 {
-#ifdef FFT_ARCHIVE_COLOURS
+#if defined(FFT_BANDED_VIEWS)
+    s16 end=(s16)(y+n);
+    while(y<end){
+        u16 bn_; u8 *d=band_get(scene_rot,(s16)(y>>BAND_SHIFT),&bn_);
+        s16 first=(s16)(y&~(BAND_ROWS-1)),take=(s16)(first+(s16)bn_-y);
+        u16 off=(u16)((u16)(y-first)*SC_BYTES),bytes;
+        if(take>(s16)(end-y))take=(s16)(end-y);
+        bytes=(u16)(take*SC_BYTES);
+        memcpy(scene_l+(u16)(y*SC_BYTES),d+off,bytes);
+        memcpy(scene_d+(u16)(y*SC_BYTES),d+(u16)(bn_*SC_BYTES)+off,bytes);
+        y=(s16)(y+take);
+    }
+#elif defined(FFT_ARCHIVE_COLOURS)
     const u8 *p=views[scene_rot]+8+(u16)(y*SC_BYTES),*q=p+SC_PLANE;
     u16 bytes=(u16)(n*SC_BYTES);
     memcpy(scene_l+y*SC_BYTES,p,bytes);memcpy(scene_d+y*SC_BYTES,q,bytes);
@@ -5403,6 +5514,10 @@ release(void)
     if (sbuf) free(sbuf);
     if (vbuf) free(vbuf);
     sbuf = vbuf = RT_NULL;
+#ifdef FFT_BANDED_VIEWS
+    if (band_buf) free(band_buf);
+    band_buf = RT_NULL; band_empty();
+#endif
 #ifdef FFT_CHAPTER
     scene_capacity=0;
 #endif
@@ -5446,7 +5561,10 @@ void game_init(void)
     flow_bank=flow_ui=RT_NULL;
 #ifdef __m68k__
     navbuf=RT_NULL;nav_capacity=0;
-    sbuf=vbuf=RT_NULL;acache=RT_NULL; // reset before any allocation can fail
+    sbuf=vbuf=RT_NULL;acache=RT_NULL;
+#ifdef FFT_BANDED_VIEWS
+    band_buf=RT_NULL;
+#endif // reset before any allocation can fail
     scene_capacity=0;
 #endif
 #ifdef FFT_MODULES

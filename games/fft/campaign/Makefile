@@ -474,6 +474,7 @@ fftintro_pc fftgar_pc fftgar_status_test: | contour-assets
 data/ffgv0.bin data/ffgv1.bin data/ffgv2.bin data/ffgv3.bin &: ../tools/campaign_scenery.py ../tools/extract.py $(wildcard ../x/isometric-style/variant-*.raw)
 	$(PY) ../tools/campaign_scenery.py
 	$(PY) ../tools/contour_assets.py --attach data/ffgv0.bin
+	for v in 0 1 2 3; do $(PY) ../tools/band_views.py lzsa1 --rows 16 data/ffgv$$v.bin data/ffgv$$v.bin; done
 	touch data/ffgv0.bin data/ffgv1.bin data/ffgv2.bin data/ffgv3.bin
 
 # One decoded effect, baked into the frames the TI blits (games/fft/fx_baked.inc).

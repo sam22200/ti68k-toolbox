@@ -76,6 +76,33 @@ static u8 *zx0_unpack(const u8 *s, u8 *d)
         }
     }
 }
+
+// LZSA1 (Emmanuel Marty), the PC's copy of lib/unpack68k.s's lzsa1_asm: the
+// banded views are packed with it, and the PC build has to read the same files.
+static u8 *lzsa1_asm(const u8 *s, u8 *d)
+{
+    for (;;) {
+        u16 t = *s++, n = (u16)((t >> 4) & 7), lo;
+        const u8 *m;
+        if (n == 7) {
+            n = *s++;
+            if (n < 249) n = (u16)(n + 7);
+            else if (n == 249) { n = (u16)(s[0] | (s[1] << 8)); s += 2; }
+            else n = (u16)(256 + *s++);
+        }
+        while (n--) *d++ = *s++;
+        lo = *s++;
+        m = d + (s16)(t & 0x80 ? (u16)(lo | (*s++ << 8)) : (u16)(lo | 0xFF00));
+        n = (u16)(t & 15);
+        if (n == 15) {
+            n = *s++;
+            if (n < 238) n = (u16)(n + 18);
+            else if (n == 238) { n = (u16)(s[0] | (s[1] << 8)); s += 2; if (!n) return d; }
+            else n = (u16)(256 + *s++);
+        } else n = (u16)(n + 3);
+        while (n--) *d++ = *m++;
+    }
+}
 #endif
 
 #endif
