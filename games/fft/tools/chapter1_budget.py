@@ -51,9 +51,19 @@ def project(plan, manifest, spec):
     if any(n*(w//8)*2>envelope.get('scene_colors',202*80) for n,w in zip(row_limits,widths)):
         raise ValueError('Per-map colours exceed the core allocation envelope')
     raw = sum(n*(w//8)*2*4 for n,w in zip(row_limits,widths))
+    # A banded core (R6-R9) stores the colour planes LZSA1-packed, so the raw
+    # upper bound above is not what lands in the archive. Carry the measured
+    # ratio, calibrated the same way the depth estimate is; a raw core keeps
+    # the full bound. See `colour_compression_evidence` in the plan.
+    colour_percent = plan.get('colour_compression_percent', 100)
+    if spec['view_format'] != 'R6-R9':
+        colour_percent = 100
+    if type(colour_percent) is not int or not 1 <= colour_percent <= 100:
+        raise ValueError('Invalid colour compression percent')
+    colours = (raw * colour_percent + 99) // 100
     all_max_raw=len(rows) * 4 * envelope['scene_rows'] * 40 * 2
     other = sum(plan['other_upper_estimates'].values())
-    projected = calibrated + raw + other
+    projected = calibrated + colours + other
     core_stored=manifest['core']['stored_variable_bytes']
     allowance = manifest['planning_budget_bytes'] - manifest['reserved_bytes'] - core_stored
     depth_adaptations=[dict(map=r['map'],name=r['name'],estimated_max=max(r['cropped_depth_bytes']),
@@ -66,6 +76,8 @@ def project(plan, manifest, spec):
                 pilot_chapter_bytes=[c['bytes'] for c in manifest['chapters']],
                 chapter_allowance_bytes=allowance, legacy_view_estimate_bytes=legacy,
                 calibrated_legacy_views_bytes=calibrated, raw_colour_upper_bytes=raw,
+                colour_compression_percent=colour_percent, projected_colour_bytes=colours,
+                colour_compression_saving_bytes=raw-colours,
                 original_all_max_raw_colour_bytes=all_max_raw,
                 per_map_rows=[dict(map=r['map'],rows=n,width_pixels=w) for r,n,w in zip(rows,row_limits,widths)],
                 other_upper_estimates=plan['other_upper_estimates'],
@@ -78,9 +90,11 @@ def project(plan, manifest, spec):
                 remaining=['Assemble and audit all actual chapter banks',
                            'Review per-map crops/placement; width flags are not artwork validation',
                            'Measure installed Flash/VAT overhead and fragmentation'],
-                caveat='Dated estimates, not a full chapter build. Raw colours are added without '
-                       'subtracting legacy colours. Other content retains dated upper estimates; '
-                       'this is not an absolute bound on unfinished content. RAM is separate.')
+                caveat='Dated estimates, not a full chapter build. Colours are added without '
+                       'subtracting legacy colours, at the plan\'s calibrated packed ratio for a '
+                       'banded core and in full otherwise. Other content retains dated upper '
+                       'estimates; this is not an absolute bound on unfinished content. RAM is '
+                       'separate.')
 
 
 def main():
