@@ -392,3 +392,48 @@ contrast variant is sometimes bigger and sometimes smaller than the normal one
 -- a tighter threshold drops fringe pixels but compresses differently -- so it
 is a legibility choice and never a budget one. The only free lever is
 `--speed`, which shortens the wash without touching an image.
+
+## `FXN_SHAPE` (`@4`) : les neuf rippés reviennent comme formes, pas comme banques
+
+Les neuf abilités rippées en 2026-11 existaient en **banque** : les images du
+PS1, décodées et packées. Remises telles quelles (2026-12-02), elles
+construisent et passent la parade, puis butent sur deux murs mesurés :
+
+* le résident de bataille monte à **66 128 octets, 614 au-dessus de la limite
+  AMS** -- le dépaqueteur ZX0 et `fx_baked_draw` en pèsent **1 387** (mesuré en
+  neutralisant le blitter : 65 636) ;
+* cinq des neuf sont des banques en quatre parties, et la partie 3 va dans la
+  **zone d'exécution** où tourne MOD_FX ; `AC_N` vaut 13 depuis leur retrait,
+  donc le bloc 2 fait **416 octets** contre les 6 448 pour lesquels elles ont
+  été exportées.
+
+Ce qui revient à la place, c'est leur **forme** : `effect_shape.py` lit le plus
+gros blob par image TI dans le même original (5 octets la ligne), `FXN_SHAPE`
+la dessine, et l'enregistreur en fait un programme comme les autres. Zéro
+résident, zéro conflit de pool.
+
+| Ability | Table | Programme | La banque qu'il remplace |
+|---|---:|---:|---:|
+| `0x09b` Stasis Sword | 123 o | voir `data/` | 5 642 |
+| `0x09c` Split Punch | 163 o | | 6 185 |
+| `0x09d` Crush Punch | 108 o | | 3 859 |
+| `0x09e` Lightning Stab | 68 o | | 2 614 |
+| `0x0a4` Dark Sword | 113 o | | 3 521 |
+| `0x0a5` Night Sword | 163 o | | 6 369 |
+| `0x020` Haste | 143 o | | 10 316 |
+| `0x011` Fire 2 | 193 o | | 5 629 |
+| `0x01f` Flare | 183 o | | 3 010 |
+
+**Un cône, pas une ellipse.** La table donne une boîte deux fois plus haute que
+large pour les neuf, parce que ce qui la remplit est une lame ou une flamme :
+large au sol, en pointe en haut. Dessinée en `blob`, elle revenait en **œuf gris
+posé sur la case** -- la bonne taille, la bonne place, et rien de la forme.
+`fx_cone` lit les deux mêmes nombres comme l'original les dessine.
+
+**Et trois cônes, pas un.** Un cône gris uni est la même erreur à une autre
+forme : le bon contour avec rien dedans, et sur un plateau assombri une masse
+d'un seul gris se lit comme un trou découpé dans l'image. Bord blanc, corps gris
+clair, cœur blanc au tiers de la largeur -- la veine brillante que les neuf ont
+tous -- et une gerbe d'étincelles au-dessus de la pointe, qui reste procédurale.
+Le `lumpy` suit le **tick** et non la ligne de table : la ligne ne change qu'un
+tick sur deux et le bord restait figé par paires d'images.

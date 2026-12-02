@@ -30,6 +30,15 @@ drop the light, check the trim still covers the action, read the camera, decide 
 big shape is filled, cost it against a measured budget, and draw it on the real
 battlefield. Two of the steps need a human and it says which.
 
+**Before any of that, look the effect up in
+[effect-catalog.md](references/effect-catalog.md).** It sorts all 512 of the disc's
+slots -- 401 used, **291 PICTURES and 110 GENERATORS** -- from the decompilation's
+own names for the MIPS overlays. A PICTURE ships as a bank and never as a drawn
+primitive, whatever the battle resident costs that week; a GENERATOR is the only
+kind that MAY ship drawn. Nine ripped abilities were converted the wrong way on
+2026-12-02 because nothing said which was which, and the pictures were lost from
+the build. Regenerate it with `games/fft/tools/effect_catalog.py`.
+
 **And one of them is a gate, not a step.** No effect ships without a human
 verdict on a four-panel sheet -- the original, then three TI variants (normale,
 gain disque, fort contraste), each captioned with its own size and frame rate
