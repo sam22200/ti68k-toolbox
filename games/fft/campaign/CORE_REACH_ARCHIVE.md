@@ -447,14 +447,91 @@ With `compute_reach` at 175,840 the opening frame cannot go below ~438,000
 whatever is done to the rings -- and the rings now contribute almost nothing to
 it.
 
-**What would break that floor, and why it is not done here.** The spread can be
-cut into frames: `spread_go(n)` already takes a tile count, and the AI drives it
-that way over several frames (`spread_go(AI_SPREAD)`). Doing the same for Move
-would take 90,134 off the frame. But `st.reach` would then be **incomplete for a
-few frames**, and it is read by the turn menu, the cursor, `make_path` and the
-AI: a partial reach means wrong rings and moves allowed that should not be. That
-is a change of contract, not a local optimisation, and it needs every reader
-audited first.
+**What breaks that floor** is spreading the spread itself, and the section below
+does it. It is a change of contract, not a local optimisation, so it starts with
+the audit the contract needs.
+
+# Spreading the Move spread (measured, 2026-12-02)
+
+`spread_go(n)` already takes a tile count -- the AI drives it that way over
+several frames (`spread_go(AI_SPREAD)`). The reason Move did not was that
+`st.reach` would be **incomplete for a few frames**, and a partial reach means
+wrong rings and moves allowed that should not be.
+
+**The audit says who would see it.** Every runtime read of `st.reach`, tests
+excluded:
+
+| reader | where | sees a partial reach |
+|---|---|---|
+| the ring composition loop | `fft.c` `ensure_scene` | yes |
+| the contour edge bits of a marker | `fft.c` `ring_marker` | yes |
+| the reach bit scan | `fft.c` `ring_marker` | yes |
+| `make_path_cell` -> `core_nav_path` | `path_menu.inc` | yes |
+| the destination confirm | `fft.c`, the cursor's `[2nd]` | yes |
+| `pickable()` / `target_ok` | `target_pick.inc` | yes |
+| the AI mask `W->ai_m` | `fft.c` `ai_move` | no (not the player's turn) |
+| the aim confirm and the HUD forecast | `fft.c` | no (aiming modes) |
+
+The three that matter are **all in one place each**: the first three are inside
+`ensure_scene`, which one `if (W->reach_wait) return;` covers, and the last three
+are inside the single `input_pressed(K_A | K_ENTER)` block of the cursor --
+`pickable()` is called there and nowhere else, **on input, not every frame**,
+which is what makes the whole thing work.
+
+**So the contract is: spread opportunistically, finish on demand.** The rings
+wait; a reader forces the spread to its end in its own frame. The worst case is
+one frame at the old cost, and only when the player is faster than the spread.
+Leaving M_TARGET drops the pending spread: `W->from_who` is already 0 while it
+runs, so whatever reads `st.reach` next rebuilds it from scratch.
+
+**Only the player's Move opening takes this path.** The scenario setup, the
+auto-battle screens, the AI's own Move and the nested `compute_reach` inside
+`make_path_cell` all still call `compute_reach`, which is now `begin` plus a
+loop of `step`, and pay it at once.
+
+**What a slice costs, measured.** `reach_open`'s preparation -- the module
+installed into the execution zone, the graph made ready, the frontier seeded --
+is **60,420**, and cannot be cut: it is one `movement_ready` and one
+`spread_start`. The spread itself is ~2,580 cycles a tile, so a slice of 8 tiles
+is ~21,000; the Gariland opening takes **five slices**, and the last one also
+pays the unit and tree exclusions (29,868), which is why it is charged
+`REACH_END_K` and not `REACH_STEP_K`.
+
+**Three details decided the result, and each was worth more than the split.**
+
+*The preparation does not go on the frame that opens Move.* That frame closes
+the turn menu and redraws the whole scene; it costs ~303,000 on its own.
+`reach_open` only arms the spread (`W->reach_wait = who + 1`, `W->reach_go = 0`)
+and the preparation runs on the next frame, a still one. **363,552 -> 336,232**.
+
+*The frame that empties the frontier does not also start the rings.* It already
+pays the exclusions, and a ring marker costs as much again. `W->reach_go = 2`
+marks the spread done without clearing `W->reach_wait`, so `ensure_scene` still
+returns that frame and the rings begin on the next. **375,976 -> 234,874**.
+
+*The ring pass stops while a marker can still be paid for.* The budget test
+`W->left < 0` is made **before** composing, so it overshoots by a whole marker,
+~30,000 -- which is exactly how much the first ring frame was over. Testing
+`W->left < RING_K` instead: **369,962 -> 326,876** on that frame, for one extra
+frame of composition.
+
+**The result.** Measured on `check_native` at Gariland, the reach opening
+(`--arg 61`, `range.keys`), worst frame of the opening window:
+
+| step | worst frame |
+|---|---:|
+| start | 2,479,248 |
+| the view no longer read | 1,747,364 |
+| the ring composition spread | 536,116 |
+| `REACH_K` made honest, the exclusion loops | 480,402 |
+| **the spread spread** | **336,300** |
+
+**-86.4 % overall**, ~207 ms down to ~28 ms, and **the reach opening no longer
+has a single frame over 360k**: the two it still had (480,402 and 364,754) are
+gone from the run's over-budget list, and the frames that remain over it
+(900,016 at f130, 392,824 at f45, and three around 365,000) are other scenes,
+unchanged to within the noise. The screen checksum is identical at every step:
+**2A81**.
 
 # Reach colours in the archive (2026-11-12)
 

@@ -1655,6 +1655,65 @@ So when a frame overruns and its budget says it should not, suspect the
 constants before the code. Measure each one against its own zone, and treat a
 budget constant as a measurement with a date, not a design parameter.
 
+## Spreading a computation is an audit of its readers, not a loop change
+(ti-cycles, FFT, 2026-12-02)
+
+Cutting a long computation into per-frame slices is a few lines. What decides
+whether it can be done is the list of everything that reads the result while it
+is incomplete. FFT's Move reach -- a 90,134-cycle flood fill into `st.reach` --
+had been left whole for exactly that reason: eight runtime readers, and a
+partial reach means wrong rings and moves allowed that should not be.
+
+The audit is what made it cheap. Six of the eight readers see a partial reach,
+but they sit in **two places**: three inside the scene builder, three inside the
+one input block that handles `[2nd]`. Two guards cover all six -- the scene
+returns while the spread is pending, and the input block forces the spread to
+its end in its own frame. The pivot was noticing that the picker is called **on
+input, not every frame**: had it run per frame, forcing would have defeated the
+spread entirely and the whole idea would be dead.
+
+So the contract to aim for is **spread opportunistically, finish on demand**:
+the worst case is one frame at the old cost, and only when the user is faster
+than the spread. And only the one call site that needs it takes the spread path;
+the AI's own call and the nested one inside pathfinding still pay it at once,
+which keeps the change to the frames that were actually over budget.
+
+Grep every read of the shared state first, and put the result in a table with a
+"sees it partial" column. If the readers do not collapse into a couple of
+guards, the spread is not worth it.
+
+## Two expensive blocks on the same frame undo the spread that separated them
+(ti-cycles, FFT, 2026-12-02)
+
+Spreading two passes separately still leaves the frame where one ends and the
+next begins paying for both. Twice in the same change this cost more than the
+split had saved:
+
+- The frame that opened the Move menu already redrew the whole scene (~303,000).
+  Starting the spread's preparation (60,420) there put it at 363,552. Arming the
+  spread with a flag and doing the preparation on the **next** frame, a still
+  one: **336,232**.
+- The frame that emptied the frontier also paid the exclusions (29,868), and
+  then began composing rings at ~30,000 a marker: 375,976. An explicit "done,
+  the rings start next frame" state -- one byte -- gave **234,874**.
+
+A boolean "pending" flag is not enough for this: it conflates *not started*,
+*running* and *finished but the next stage has not seen it yet*. Spend the extra
+state, and make the handover between stages cost a frame on purpose.
+
+## A budget test made before the work overshoots by one unit of work
+(ti-cycles, FFT, 2026-12-02)
+
+A loop that stops on `W->left < 0` tests **before** doing the next item, so it
+always runs one item past the budget. For FFT's ring composition that item is a
+marker, ~30,000 cycles -- and the first ring frame was over by 9,962. Stopping
+on `W->left < RING_K` instead, where `RING_K` is one marker's charged cost:
+**369,962 -> 326,876**, at the price of one more frame of composition.
+
+The rule is to compare the remaining budget against the cost of the next unit,
+not against zero. It is free, and on a machine with a 360,000-cycle frame a
+single unit of work is often the whole overrun.
+
 ## Work that lands off screen can be spread (ti-cycles, FFT, 2026-12-02)
 
 A pass that is five times the frame budget is not always a pass to make
