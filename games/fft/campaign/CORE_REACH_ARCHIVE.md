@@ -360,6 +360,56 @@ does, mask those bits out of the write instead of sourcing them. Here it also
 deleted a cache, a sort and a second pass that existed only to make that read
 cheap.
 
+## Composing the rings over several frames (measured, 2026-12-02)
+
+Cutting the pass by 36 % still left one frame of 1,747,364 cycles: five times
+the 360,000 budget, 146 ms with the picture standing still. The remaining work
+is irreducible -- 45 markers at ~23,000 cycles each -- so the answer is not to
+make it smaller but to stop doing it all at once.
+
+**Why it can be spread at all.** The rings are composed into `scene_l`/`scene_d`,
+which is off screen. The screen is served by `screen_scene` from `W->bg`, the
+screen's own copy, and `W->bg` only learns about the rings when `bg_patch` runs.
+So the composition can stop on the budget and go on next frame without anything
+showing: the rings still appear **all at once**, on the frame the patch runs,
+which is what GAME_DESIGN.md requires ("old ranges disappear in this render,
+never row-by-row over later frames"). The game keeps animating meanwhile.
+
+The machinery was already there and had been short-circuited: `W->ring_i` is the
+resume index and `W->left` the frame's budget. What the pass needed was
+
+- the union to survive between frames (`W->ring_x0`/`ring_x1`, 4 bytes), since
+  it was a local;
+- the `memset` of `ring_bits` and the union's reset done only when the pass
+  starts (`W->ring_i == 0`);
+- a floor of `RING_MIN` markers a frame so the pass cannot drag, **except on the
+  opening frame**, which already carries the reach being computed;
+- `bg_patch` on its own frame when the budget cannot hold it as well
+  (`W->ring_patch`, `PATCH_K 150` -- the union measured at 148,420);
+- and a guard: spreading only while `bg_usable()`, because without the screen's
+  copy `screen_scene` draws the scene itself and would show the rings half
+  composed. Then the pass runs to the end in one frame, as it used to.
+
+| reach opening (scenario 61) | worst frame | frames | ring zone |
+|---|---:|---:|---:|
+| before the view read went | 2,479,248 | 1 | 2,022,140 |
+| view read gone, one frame | 1,747,364 | 1 | 1,290,240 |
+| **spread** | **536,116** | 10 | 1,296,336 |
+
+**-78 % on the worst frame**, for 2,400 cycles of bookkeeping over the whole
+pass and five bytes of `Work`. The frames in between are 341,000 to 365,000:
+`max zone 10 = 151,692`, so the ring work itself now fits the budget every time.
+
+**What is left in the 536,116 is not the rings.** `max zone 1 update = 241,482
+at call 20`: the Move reach being computed. That flood fill is two thirds of the
+frame and is the next thing to spread, not another ring optimisation.
+
+The ring frame used to set `frame_stall`, which takes a frame out of the budget
+metric entirely; that marking is gone, so what the reach opening costs is now
+visible in the numbers instead of being excused by them.
+
+The five reach scenarios render the identical final screen, spread or not.
+
 # Reach colours in the archive (2026-11-12)
 
 This follows [bounded grayscale](CORE_RAM_MARGIN.md). The production battle now
