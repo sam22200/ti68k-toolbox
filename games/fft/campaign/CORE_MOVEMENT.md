@@ -204,3 +204,17 @@ module image, so `CORE_BANKS` must be rebuilt before measuring anything
 `make check` passes 62 replays with checksums and state hashes byte-identical to
 the run before the change; `make packages` ships the core at 726,487 transport
 bytes (+197) and chapter 1 unchanged at 225,394.
+
+**With a real Move 7** -- the ability applied before the stats are derived, so
+the reach is three tiles wider and not just the graph rebuilt:
+
+| frame 20, scenario 61 | whole frame | max update | ring zone |
+|---|---:|---:|---:|
+| Move 4 | 2,805,216 | 240,474 | 2,348,114 |
+| Move 7, actor key | 7,157,458 | 3,397,764 | 3,544,074 |
+| Move 7, graph key | **4,233,740** | **474,046** | 3,544,074 |
+
+The freeze goes from 19.9 frames of budget (662 ms) to 11.8 (392 ms). The ring
+zone is untouched by this work and is now what the frame is made of: 3.54M of
+4.23M. The update zone is over budget again at Move 7 (474,046), this time
+because the search itself walks a wider reach, not because of the graph.
