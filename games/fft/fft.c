@@ -604,6 +604,7 @@ typedef struct {
     s16 ai_proc_gain[2][UNIT_CAPACITY];   // expected spell utility after a reflected weapon hit
 #endif
     u16 edge_at;u8 edge_phase,edge_jump; // resumable graph construction before AI search
+    u32 edge_sig;                      // what the built graph was built from (edge_signature)
 #ifndef FFT_PACKED_PANELS
     u8 ab_j,ab_self,ab_walk;           // resumable scalar origin/target cursor
 #endif
@@ -2511,7 +2512,7 @@ u8 battle_bind_grid(const CoreGrid *grid,const Tile *tiles,const u8 *x,const u8 
         W->hw[i]=(u8)((tiles[i].walk!=0)|(tiles[i].water<<1));
         W->top[i]=(u16)(tile_h(&tiles[i])*12);
     }
-    W->ej=255;W->from_who=0;W->cur_k=0;
+    W->ej=255;W->edge_sig=0;W->from_who=0;W->cur_k=0;
     memset(W->feet_k,0,sizeof W->feet_k);
     W->bg_ok=W->bg_part=0;
     return 1;
@@ -2527,7 +2528,7 @@ u8 battle_bind_surface(const u8 *bank,u16 bytes)
     W->surface=bank+SURFACE_HEADER;
     W->surface_flags=(W->surface_flags&SURFACE_GRID_UPPER)|surface_profile(W->surface,(u16)MAP_W*MAP_H)|(bank[3]=='2'?SURFACE_TERRAIN:0);
     if(W->surface_flags&SURFACE_GRID_UPPER)W->surface_flags|=SURFACE_ROOM;
-    W->ej=255;movement_profile();
+    W->ej=255;W->edge_sig=0;movement_profile();
     return 1;
 }
 #endif
@@ -3475,7 +3476,7 @@ static void chapter_grid(void)
         W->top[i] = (u16)(tile_h(t) * 12);
     }
     for(i=0;i<NUNIT;i++)W->cover[i].rot=0xFF;
-    W->wrot=0xFF;setup_glyphs();
+    W->edge_sig=0;W->wrot=0xFF;setup_glyphs();
 }
 #endif
 
