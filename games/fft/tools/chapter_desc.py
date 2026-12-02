@@ -17,6 +17,11 @@ import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parents[1]
+# The view tags this reads: ragged R4/R5 and the banded R6-R9 the same views
+# become (tools/band_views.py, extract.BANDED_VIEWS). Odd tags are the 44-byte
+# rows, even ones the 40-byte rows.
+VIEW_TAGS = (b'R4', b'R5', b'R6', b'R7', b'R8', b'R9')
+WIDE_VIEWS = (b'R5', b'R7', b'R9')
 # Numbers: header #define name (None: computed here)
 NUMBERS = [('NABIL', 'NABIL'), ('NSET', 'NSET'),
            ('SET_BASIC', 'SET_BASIC'), ('NRSM_PRE', 'NRSM_PRE'), ('DEFEND_JP', 'DEFEND_JP'),
@@ -167,10 +172,19 @@ def build(chapter):
     fields = {}
     fields['UNIT_COUNT']=unit_count
     values['SC_TOP'] = SC_TOP[chapter]
+    # RAGGED R4/R5 OR BANDED R6-R9, because the descriptor is rebuilt from views
+    # that `tools/view_split.py` has already converted IN PLACE. This asked for a
+    # ragged view and nothing else, so any later touch of `core_limits.h` -- a
+    # dependency of this rule -- failed with "ffgv1 is not a ragged view" on a
+    # tree that was perfectly correct (2026-12-02). The two numbers read here are
+    # the same in both forms: word 1 stays the RAW colour length and word 3 the
+    # ragged depth (`view_format.h`, `tools/band_views.py`), and the tag carries
+    # the row width in its parity -- R5/R7/R9 are the 44-byte rows.
     view = (folder / (VIEW[chapter] + '.bin')).read_bytes()
-    if view[:2] not in (b'R4',b'R5'):
-        raise ValueError(f'{chapter}: {VIEW[chapter]} is not a ragged view (tools/view_split.py)')
-    values['SC_H'] = int.from_bytes(view[2:4], 'big') // (88 if view[:2]==b'R5' else 80)
+    if view[:2] not in VIEW_TAGS:
+        raise ValueError(f'{chapter}: {VIEW[chapter]} is neither a ragged R4/R5 view '
+                         f'nor a banded R6-R9 one (tools/view_split.py)')
+    values['SC_H'] = int.from_bytes(view[2:4], 'big') // (88 if view[:2] in WIDE_VIEWS else 80)
     depth_max=int(re.search(r'^#define FFT_CORE_DEPTH_MAX (\d+)',(HERE/'core_limits.h').read_text(),re.M)[1])
     for rot in range(4):
         v=(folder / (VIEW[chapter][:-1] + str(rot) + '.bin')).read_bytes()
