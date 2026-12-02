@@ -1,5 +1,37 @@
 # Companion image: specials shared by every chapter
 
+2026-12-02, the block split in two. One block was holding two unrelated things:
+the damage maths, asked from the resident and from every zone image, and
+`draw_monster_body`, 3,400 bytes of pixel work asked from the frame loop. Their
+SUM is what the battle reserved. Measured by recompiling the image amputated of
+each half (12,835 whole, 9,435 without the renderer, 4,210 without the maths),
+the renderer became its own image **`MOD_BODY` (30)** and now shares the block
+one at a time, exactly as `MOD_SAVE_READER` (28) already did:
+
+| image | bytes |
+|---|---|
+| `MOD_COMPANION` 27, maths + `window_blit` | 9,412 |
+| `MOD_BODY` 30, the wide monster bodies | 3,808 |
+| `MOD_SAVE_READER` 28, cold Save reads | 3,576 |
+
+`FFT_CORE_COMPANION_MAX` is the LARGER and no longer the sum: 12,816 -> 9,512
+(9,512 and not 9,412 because the block is also the combat effects' pool block 0,
+which a recorded program unpacks into: `core_limits.h` says why). **3,304 bytes
+of battle RAM**, which is what the campaign battle was short of -- it refused to
+start on the Titanium, 1,320 bytes missing, and now starts with ~1,940 to spare
+(`nav` allocated, heap read live in TiEmu).
+
+What the swap costs: `comp_bind` reinstalls only when the block holds the other
+image. A story battle of Chapter I has no monster at all, so op 253 is never
+asked and the maths stay installed from the first blow to the last. An encounter
+that does have one pays one install per transition, and the AI's arithmetic runs
+while the picture stands still -- the frames that draw a body and the frames
+that count damage are not the same frames. `companion_body` therefore tests
+`comp_id` as well as its cached bindings before reusing `comp_entry`.
+
+`tools/module.py` takes `--companion-peer` as a comma-separated list now, and
+the zone excludes EVERY image of the block, not only the first.
+
 2026-11-14 update, ABI92/ModCtx356: companion op254 owns the shared real campaign
 Save reader/migration/validation. Zone SAVE/PARTY call resident `load_save`,
 which refreshes companion bindings, passes `save_out` through its transient

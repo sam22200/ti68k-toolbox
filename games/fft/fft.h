@@ -173,7 +173,13 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
 #define MOD_SAVE_READER 28                 // shares the companion block only during cold Save reads
 #define MOD_FX 29                          // the combat effects' shapes and program player: the
                                            // mass of fx_play.inc, in the zone for a wash only
-#define MOD_COUNT 30
+#define MOD_BODY 30                        // the wide monster bodies' renderer: the second peer of
+                                           // the companion block (2026-12-02, campaign/COMPANION.md).
+                                           // It was op 253 of MOD_COMPANION and held that block at
+                                           // 12,816 bytes for a renderer the story battles never
+                                           // call; on its own it is 3,884 and the maths 9,440, so
+                                           // the block is the larger of the two instead of their sum.
+#define MOD_COUNT 31
 #define AI_BAD (-0x7FFF)
 #ifdef FFT_MODULE
 #define MOD_CORE 0

@@ -1442,6 +1442,45 @@ Three things got it there, and the order is the finding:
    (6,148). The cache was walked down in the emulator, not chosen: 28 refused
    with "need 97 KB, free 96 KB", 26 with "need 99, free 96", 13 started.
 
+## IT STARTS AGAIN, with the wash in the image (2026-12-02)
+
+The resident grew ~2,500 bytes over the `perf(fft)` run that followed the entry
+above, and the campaign battle stopped starting -- on `main`, with or without
+the effect layer. Two changes got it back, and the second is the one worth
+keeping in mind.
+
+1. **The wash preparation moved into MOD_FX.** Resolving the ability against
+   the archived index, opening its bank, unpacking its parts into the pool and
+   giving them back runs at an action's wind-up and at the end of a wash, so it
+   belongs with the shapes. Resident 65,329 -> 64,255 (**-1,074**); MOD_FX
+   7,502 -> 9,328, `MOD_ZONE` 9,536 -> 9,540. The shared state is one `FxBaked`
+   the resident owns and the image reaches through `ModCtx` (`fx_baked.h`),
+   exactly as `FxKeep` does -- and that fixed a live bug: the image had been
+   redefining `fxb_table`/`fxb_rows` onto statics of its own that were never
+   written, so **every table-driven generator effect drew from an empty table**.
+2. **The companion block split in two** (`COMPANION.md`), which is where the
+   RAM actually was. The block was holding the damage maths AND
+   `draw_monster_body`, and reserved their sum; as two images sharing it one at
+   a time it reserves the larger. `FFT_CORE_COMPANION_MAX` 12,816 -> 9,512,
+   **3,304 bytes of heap**.
+
+Measured in TiEmu, Titanium with HW3Patch, `fftbat(261)` from the clean `hw3`
+state. Before the split the message read `need 97 KB, 1 320 B short` (the
+message was made byte-precise for the measurement and put back afterwards).
+After it the menu is up, 68 blocks and 235,784 bytes:
+
+    program  64,398   scene and Work  53,962   depth  18,522
+    companion 9,514   zone   9,542    cache 2,758   nav 3,002
+
+The margin is ~1,940 bytes rather than the ~100 that the alternative -- moving
+cold code out of the resident -- would have left. That inventory is worth
+recording because it is the reason the companion was looked at at all:
+**113 resident symbols are exported to the images through `ModCtx`** and cannot
+move, `ModCtx` itself cannot grow (every field costs 4 bytes in every image, so
+8 bytes of heap), and an image cannot call another module. What remained was
+`chapter_load` (1,360, measured with `noinline`) and `opening_battle` (292),
+both of which orchestrate cross-module calls.
+
 ### The +16 % is NOT the install, and NOT the block moves (2026-12-01)
 
 Both were tried, measured, and reverted. They are written down because each

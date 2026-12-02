@@ -62,13 +62,9 @@ static void fx_baked_open(const char *name)
         fxb_file = p;
         return;
     }
-    if (p[2] != 'X' || p[3] != '4') return;
-    fxb_frames = RD16(p, 2);
-    fxb_ticks = RD16(p, 3);
-    if (!fxb_ticks) fxb_ticks = (u16)(2 * fxb_frames);
-    if (!fxb_frames || (u32)8 + 8UL * fxb_frames > n) { fxb_frames = 0; return; }
-    fxb_parts = 1; fxb_part[0] = p; fxb_first[0] = 0;
-    fxb_bank = p;                                 /* read in place, nothing to do */
+    // NO RAW FFX4 READER. `effect_export.py` packs every bank, one part or
+    // several (2026-12-02), so a raw image can no longer reach the calculator
+    // and reading one in place was costing resident bytes the layer has none of.
 #else
     (void)n;
 #endif
@@ -100,23 +96,15 @@ static void fx_pool_block(u8 i, u8 **blk, u16 *cap)
 #ifndef FFT_FX_BANKS
     (void)i; *blk = RT_NULL; *cap = 0;
     if (i) return;
-#else
-    if (i == 2) {                       /* the tail of the pose cache, always */
-        *blk = acache ? (u8 *)acache[FXP_AC_KEEP] : RT_NULL;
-        *cap = (u16)((AC_N - FXP_AC_KEEP) * UNIT_FB);
-        return;
-    }
 #endif
-#if defined(FFT_MODULES)
+    /* Blocks 2 and 3 are not lent any more (fx_play.inc: FXP_MAX 2). */
+#if defined(FFT_MODULES) || defined(FFT_MODULE)
+    // FFT_MODULE too: the image this code now lives in is not the core, and
+    // without it the switch below handed back the PC's static arrays.
     switch (i) {
-    case 0:  *blk = (u8 *)comp_block;   *cap = FFT_CORE_COMPANION_MAX; return;
+    case 0:  *blk = FXP_COMP;           *cap = FFT_CORE_COMPANION_MAX; return;
 #ifdef FFT_FX_BANKS
-    case 1:  *blk = navbuf;             *cap = nav_capacity; return;
-    // BLOCK 3 IS THE EXECUTION ZONE, and since the shapes moved into MOD_FX it
-    // is where they RUN for the whole of a wash. A bank unpacked over them is a
-    // jump into its own data on the next frame, which is why five of the nine
-    // banks -- the four-part ones -- could never have coexisted with the image.
-    case 3:  *blk = (u8 *)mod_zone;     *cap = MOD_ZONE; return;
+    case 1:  *blk = FXP_NAVBUF;         *cap = FXP_NAVCAP; return;
 #endif
     default: *blk = RT_NULL;            *cap = 0; return;
     }
@@ -133,13 +121,12 @@ static void fx_pool_block(u8 i, u8 **blk, u16 *cap)
     {
         static u8 pc0[FFT_CORE_COMPANION_MAX];
 #ifdef FFT_FX_BANKS
-        static u8 pc1[3000], pc3[9510];
+        static u8 pc1[3000];
 #endif
         switch (i) {
         case 0:  *blk = pc0; *cap = (u16)sizeof pc0; return;
 #ifdef FFT_FX_BANKS
         case 1:  *blk = pc1; *cap = (u16)sizeof pc1; return;
-        case 3:  *blk = pc3; *cap = (u16)sizeof pc3; return;
 #endif
         default: *blk = RT_NULL; *cap = 0; return;
         }
@@ -148,7 +135,6 @@ static void fx_pool_block(u8 i, u8 **blk, u16 *cap)
 }
 
 #ifdef FFT_FX_BANKS
-static void fx_pool_pack_poses(void);
 #endif
 
 // One ZX0 stream per block, at the wind-up. If any block is too small the whole
@@ -175,7 +161,7 @@ static void fx_bank_borrow(void)
         // program borrows nothing else.
         fx_pool_block(0, &blk, &cap);
         if (blk && raw && raw <= cap) {
-            zx0_unpack(fxb_packed + 2, blk);
+            FXP_UNPACK(fxb_packed + 2, blk);
             fxb_prog = blk;
             fxb_prog_size = raw;
         }
@@ -191,60 +177,26 @@ static void fx_bank_borrow(void)
         u16 raw = RD16(meta, 3 * i + 1), pk = RD16(meta, 3 * i + 2), cap = 0;
         u8 *blk = RT_NULL;
         fx_pool_block(i, &blk, &cap);
-        if (!blk || raw > cap) { fxb_frames = 0; fxb_parts = 0; return; }
-        if (i == 2) fx_pool_pack_poses();   /* before the cache's tail is written */
-#if defined(FFT_MODULES)
-        // Block 3 IS the execution zone. Whatever image was in it is gone the
-        // moment this writes, so the resident's record of it has to go too --
-        // otherwise the next `mod_call`, or `fx_zone_image`, calls into bank
-        // bytes. `fx_bank_return` does the same on the way out.
-        if (i == 3) mod_id = 0;
-#endif
-        zx0_unpack(stream, blk);
+        if (!blk || raw > cap) {
+            fxb_frames = 0; fxb_parts = 0; return; }
+
+        // The zone is NOT lent any more, so the image it runs stays installed
+        // for the whole wash and `mod_id` keeps its meaning.
+        FXP_UNPACK(stream, blk);
         fxb_part[i] = blk;
         fxb_first[i] = RD16(meta, 3 * i);
         stream += pk;
     }
     fxb_bank = fxb_part[0];
     fxb_borrowed = 1;
-    ac_live = FXP_AC_KEEP;              /* the lent entries leave the eviction scan */
 #if defined(FFT_MEASURE) && defined(RT_CYCLES)
     frame_stall = 1;                    /* a known stall, like the camera rotation */
 #endif
 #endif
 }
 
-#ifdef FFT_FX_BANKS
-// MOVE THE LIVE POSES DOWN BEFORE LENDING THE TAIL.
-//
-// Thirteen actors hold one decoded pose each, scattered over the forty-two
-// entries, so lending [18..41] blindly throws about seven of them away -- and the
-// frame after the wash then decodes all seven at once, 19,083 cycles each,
-// 133,000 on a frame that already costs 250,000. That is the visible break.
-//
-// A pose is 208 bytes. Copying it down to a spare low entry costs about 500
-// cycles against 19,083 to decode it again, and it happens on the frame that is
-// already a known stall. So nothing is lost and nothing has to come back.
-static void fx_pool_pack_poses(void)
-{
-    u8 slot, lo = 0, e;
-    if (!acache || !W) return;
-    for (slot = 0; slot < ACTOR_SLOTS; slot++) {
-        e = W->actor_ent[slot];
-        if (e < FXP_AC_KEEP || e >= AC_N) continue;
-        while (lo < FXP_AC_KEEP && ac_key[lo] != 0xFFFF) lo++;
-        if (lo >= FXP_AC_KEEP) break;          /* no room: that one takes the miss */
-        memcpy(acache[lo], acache[e], UNIT_FB);
-        ac_key[lo] = ac_key[e]; ac_age[lo] = ac_age[e];
-        ac_key[e] = 0xFFFF;
-        W->actor_ent[slot] = lo;
-    }
-}
-
-// Giving the pool back costs nothing but two invalidations: the next `mod_call`
-// and the next `comp_bind` reinstall what they need, and `navbuf` is scratch the
-// pathfinder rebuilds anyway.
-#endif  /* FFT_FX_BANKS: fx_pool_pack_poses */
+// The pose cache is no longer lent (fx_play.inc: FXP_MAX 2), so there is
+// nothing to pack down before a wash and nothing to hand back after one.
 
 static void fx_bank_return(void)
 {
@@ -255,73 +207,22 @@ static void fx_bank_return(void)
     fxb_bank = RT_NULL;
     fxb_parts = 0;
 #endif
-#ifdef FFT_FX_BANKS
-    {   // the lent entries come back FREE: they hold effect bytes, not poses
-        u8 e;
-        for (e = FXP_AC_KEEP; e < AC_N; e++) ac_key[e] = 0xFFFF;
-        ac_live = AC_N;
-    }
-#endif
 #if defined(FFT_MODULES)
-    mod_id = 0;
+    // `mod_id` is NOT cleared any more: the zone is not lent (FXP_MAX 2), so
+    // the image that ran the wash is still the image the zone holds, and
+    // clearing it bought a 48,612-cycle reinstall and nothing else. The
+    // companion's block IS overwritten -- it is pool block 0 -- so `comp_id`
+    // still has to say so. The shipped build does the same through
+    // `fx_pool_dropped()`, which is why both say it in one place each.
     comp_id = 0; comp_ctx = RT_NULL;
 #endif
 }
 
-#ifdef FFT_FX_BANKS
-// One frame over whatever is on screen, its feet at (fx, fy). Returns 0 when the
-// bank has nothing for this frame, so the caller can fall back.
-static u8 fx_baked_draw(u16 frame, s16 fx, s16 fy)
-{
-    const u8 *t, *src, *base;
-    s16 x, y, r;
-    u16 w, h, off;
-    if (!fxb_bank || frame >= fxb_frames || !fxb_parts) return 0;
-    {   // which part holds this frame, and its index inside it
-        u8 p = 0;
-        while (p + 1 < fxb_parts && frame >= fxb_first[p + 1]) p++;
-        base = fxb_part[p];
-        frame = (u16)(frame - fxb_first[p]);
-        if (frame >= RD16(base, 2)) return 0;
-    }
-    t = base + 8 + 8 * frame;
-    w = t[4]; h = t[5];
-    if (!w || !h) return 1;                       /* une image vide, mais jouee */
-    x = (s16)(((s16)((u16)t[0] << 8 | t[1])) + fx);
-    y = (s16)(((s16)((u16)t[2] << 8 | t[3])) + fy);
-    off = (u16)((u16)t[6] << 8 | t[7]);
-    src = base + 8 + 8 * RD16(base, 2) + off;
-    /* L'octet le PLUS PROCHE, pas celui du dessous : un simple `&= ~7` arrondit
-       toujours vers la gauche et decale l'effet de 3,5 px en moyenne, ce qui se
-       voit tout de suite sur une cible large de 16 px. */
-    x = (s16)((x + 4) & ~7);
-    for (r = 0; r < (s16)h; r++) {
-        s16 py = (s16)(y + r);
-        u16 c, first = src[0], n = src[1];
-        const u8 *sl = src + 2, *sm = sl + n, *sr = sm + n;
-        src += 2 + 3 * n;
-        if (py < 0 || py >= RT_DRAW_ROWS || !n) continue;
-        {
-            u8 *dl = (u8 *)rt_light + (u16)py * RT_PBYTES + (x >> 3) + first;
-            u8 *dd = (u8 *)rt_dark + (u16)py * RT_PBYTES + (x >> 3) + first;
-            for (c = 0; c < n; c++) {
-                s16 px = (s16)(x + 8 * (s16)(first + c));
-                u8 m, rim, white, black, l, d;
-                if (px < 0 || px >= RT_W) continue;
-                m = sm[c];
-                l = (u8)((dl[c] & m) | (sl[c] & (u8)~m));
-                d = (u8)(dd[c] & m);       /* le plan dark est nul la ou on dessine */
-                rim = sr[c];
-                if (rim) {                 /* le contour, oppose a ce qu'il couvre */
-                    white = (u8)(rim & d);
-                    black = (u8)(rim & ~d);
-                    l = (u8)((l & (u8)~white) | black);
-                    d = (u8)((d & (u8)~white) | black);
-                }
-                dl[c] = l; dd[c] = d;
-            }
-        }
-    }
-    return 1;
-}
-#endif  /* FFT_FX_BANKS: fx_baked_draw */
+// THE BLIT LIVES IN THE DRAWING HALF (fx_play.inc, `fx_bank_blit`).
+//
+// It is 492 bytes of pure pixel work reached from one place, which is the
+// definition of what belongs in MOD_FX, and leaving it resident is what kept
+// the banks out: 65,842 with it, 328 over the AMS limit. The schedule still
+// picks the part and the image index -- a compare and a subtract -- and hands
+// the part's base over in `FxArgs`.
+

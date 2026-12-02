@@ -8,6 +8,7 @@
 // Include shared rule/data expectations, so an older AI cannot bypass new rules.
 #include "fx_args.h"                  // what the effect image is handed (FX250)
 #include "fx_keep.h"                  // ...and the kept picture's shared state (FX248/249)
+#include "fx_baked.h"                 // ...and the wash's resolved entry (FX251-253)
 #define MOD_ABI 99U   // PARTY16 owns cold body validation; context/save sizes unchanged
 #define MOD_SIG ((u16)(sizeof(State) * 3 + sizeof(Work) + sizeof(ModCtx) + sizeof(Save) + 257U*MOD_ABI))
 // Cold bootstrap allocates existing blocks and binds resident archive/cache pointers.
@@ -134,6 +135,16 @@ typedef struct {
     FxKeep *fx_keep;
     void (*ctx_fx_dark)(void);
     void (*ctx_draw_weapon)(s16 sx,s16 sy,u8 i,u8 depth);
+    // ...and the wash's PREPARATION, which moved there too (fx_baked.h): the
+    // resolved entry both halves read, the decompressor the resident links and
+    // the two pool blocks it unpacks into.
+    // ONE POINTER AND NOT FIVE. The decompressor and the pool's two blocks
+    // ride in `FxBaked` instead, because every image carries a whole `ModCtx`
+    // and the companion's envelope is exact: five pointers here pushed its
+    // image 14 bytes past `FFT_CORE_COMPANION_MAX` and the bank failed
+    // validation ("Missing data"), which is the same trap the byte-loop block
+    // moves fell into (campaign/COMBAT_FX.md).
+    FxBaked *fx_baked;
 #ifdef FFT_CHAPTER
     u8 (*ranged_reach)(u8 a, u8 o, u8 c); // a255: fill manual mask for actor o/origin c
     u8 (*rt_load)(const char *name, void *data, u16 size);
@@ -226,6 +237,7 @@ ModCtx M = { MOD_SIG };                 // in the image (tools/module.py: one se
 #define fx_slide_d    (M.fx_keep->slide_d)
 #define fx_slide_y0   (M.fx_keep->slide_y0)
 #define fx_slide_n    (M.fx_keep->slide_n)
+#define FXB           (*M.fx_baked)
 #define fx_dark       (*M.ctx_fx_dark)
 #define draw_weapon   M.ctx_draw_weapon
 #define items (M.items)

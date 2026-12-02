@@ -132,9 +132,16 @@ def main(argv):
             continue
         tick, op, args = int(f[0]), f[1], [int(v) for v in f[2:]]
         if op == 'tick':
+            # ONE `tick` LINE IS ONE PASS, AND THE LAST PASS WINS.
+            # An effect anchored to its victim is replayed on each of them, so
+            # the carrier's action logs the whole wash once per victim: Stasis
+            # Sword came back 56 calls a tick where the primitive makes 14, the
+            # same four drawings stacked. Accumulating them costs four times the
+            # archive AND four times the cycles for a picture identical to one
+            # pass, since the engine replays the program per victim anyway.
             anchors[tick] = (args[0], args[1])
             glob = args[4]
-            per_tick.setdefault(tick, [])
+            per_tick[tick] = []
             continue
         if op == 'cam':
             cam[tick] = args[0]
