@@ -398,6 +398,8 @@ typedef struct {
     s16 drop_y0, drop_y1;               // the rows still to put back (rings going)
     u8 from_who;                        // whose reach W->from holds the steps of (+ 1; 0: none)
     u16 ring_i;                          // next reach tile; MAP_N: all drawn
+    s16 ring_x0, ring_x1;               // the union the finished pass patches (rings spread)
+    u8 ring_patch;                      // the union is composed and waits for its own frame
     u8 ring_bits[(MAP_NMAX + 7) / 8], ring_style; // last completed visual reach, not its costs
     u32 cur_m[24];                      // the cursor's mask, dashed where the view is in front
     u16 cur_k;                          // of it, for this tile | rot << 8 | 0x8000 (0: none)
@@ -753,6 +755,9 @@ static u16 status_set_id(u8 i, u8 row)
 #define RELOAD_K 800                    // FFT_VIEW_SPLIT: the colours decoded again (16 KB ZX0)
 #define RING_K 30                       // a new flat ring (12 rows; a sloped one by its rows): taken
                                         // from the budget, the other optional work waits
+#define RING_MIN 4                      // markers composed per frame whatever the budget says
+#define PATCH_K 150                     // the union put on the screen's copy: 148k measured,
+                                        // so the reach is never more than six frames coming
 #define ROW_K 2                         // a scene row put back (rings going), and on the screen's copy
 #define HUD_K 60                        // a part of the HUD made
 #define HUMAN_CACHE_K 5                 // conservative warm-human saving versus UNIT_K
@@ -2293,18 +2298,18 @@ static u8 ring_marker(u8 rot, u8 i, Marker *k)
 
 static void ensure_scene(u8 rot)
 {
-    s16 patch_x0=SC_W,patch_x1=0;
-    u16 i;
+    u16 i, drawn;
+    u8 spread = 0;                      // the composition may stop on the budget
     Marker mk;
 #if defined(FFT_MEASURE) && defined(RT_CYCLES)
     if (scene_rot != rot) frame_stall = 1;       // initial load or a rotated view
 #endif
     if (scene_rot == rot && scene_seq == hl_seq) {
         if (W->drop_y0 < W->drop_y1) goto drop;
-        if (W->ring_i >= MAP_N) return;
+        if (W->ring_i >= MAP_N && !W->ring_patch) return;
         goto rings;
     }
-    if(scene_rot==rot && W->drop_y0>=W->drop_y1 && W->ring_i>=MAP_N && rings_unchanged()){
+    if(scene_rot==rot && W->drop_y0>=W->drop_y1 && W->ring_i>=MAP_N && !W->ring_patch && rings_unchanged()){
         scene_seq=hl_seq;return;
     }
     unpack_view(rot);
@@ -2323,7 +2328,8 @@ static void ensure_scene(u8 rot)
         }
     }
     scene_rot = rot; scene_seq = hl_seq;
-    W->ring_i = 0;
+    W->ring_i = 0; W->ring_patch = 0;   // a pass that was interrupted starts over
+
     W->ring_y0 = SC_H; W->ring_y1 = 0;
 drop:
     if (W->drop_y0 < W->drop_y1) {                 // the rings going: their rows put back from
@@ -2342,24 +2348,37 @@ drop:
         scene_rows(W->drop_y0, n);                 // copy, 130k, or the rings' boxes one by one,
         bg_patch(0, W->drop_y0, SC_W, n);          // ~10k each, went over the budget)
         W->drop_y0 += n; W->left -= n * ROW_K;
-        if (W->drop_y0 < W->drop_y1) return;
+        // The old rings going is the frame's work; the new ones start on the
+        // next one rather than piling a second pass onto the same budget.
+        if (W->drop_y0 < W->drop_y1 || W->left < 0) return;
     }
 rings:
     dst_scene();
-    if (!RINGS(st.mode)) { W->ring_i = MAP_N; W->ring_style=0; return; }
-#if defined(FFT_MEASURE) && defined(RT_CYCLES)
-    frame_stall = 1;
-#endif
+    if (!RINGS(st.mode)) { W->ring_i = MAP_N; W->ring_patch = 0; W->ring_style=0; return; }
     ZB(10);
-    memset(W->ring_bits,0,sizeof W->ring_bits);
+    if (W->ring_patch) goto patch;
+    // Spreading is only safe while the screen is served from its copy: without
+    // it `screen_scene` draws the scene itself, which would show the rings half
+    // composed. Then the pass runs to the end in this frame, as it used to.
+    spread = bg_usable();
+    if (W->ring_i == 0) {               // the pass starts: the union and the bits are fresh
+        memset(W->ring_bits,0,sizeof W->ring_bits);
+        W->ring_x0 = SC_W; W->ring_x1 = 0;
+    }
     // The ring pass no longer reads the view, so the band cache is untouched by
     // it: the markers are drawn straight in map order, without the sort, the
     // second marker() per reach tile and the per-band scan the band order cost
     // (campaign/CORE_REACH_ARCHIVE.md).
-    for (i = 0; i < MAP_N; i++) {
+    for (i = W->ring_i, drawn = 0; i < MAP_N; i++) {
         if (st.reach[i] == 0xFF) continue;
         W->ring_bits[i>>3]|=(u8)(1U<<(i&7));
-
+        // The scene is off screen until the patch below, so the composition can
+        // stop on the budget and go on next frame: the rings still appear all
+        // at once, but the game never stands still waiting for them.
+        // The opening frame already carries the reach computed: it composes one
+        // marker, not the floor the frames after it get.
+        if (spread && drawn >= (W->ring_i ? RING_MIN : 1) && W->left < 0) { W->ring_i = i; ZE(10); return; }
+        drawn++;
         if (!ring_marker(rot, (u8)i, &mk)) continue;
         W->left -= RING_K * mk.rows / 12;
         if (mk.y < W->ring_y0) W->ring_y0 = mk.y < 0 ? 0 : mk.y;     // (first: the backup never
@@ -2368,13 +2387,18 @@ rings:
         { s16 y; for (y = W->ring_y0 > mk.y ? W->ring_y0 : mk.y; y < mk.y + mk.rows && y < SC_H; y++) if (!bk_save(y)) W->bk_over = 1; }
 #endif
         ring_into_scene(&mk);
-        if(mk.x<patch_x0)patch_x0=mk.x;
-        if(mk.x+24>patch_x1)patch_x1=mk.x+24;
+        if(mk.x<W->ring_x0)W->ring_x0=mk.x;
+        if(mk.x+24>W->ring_x1)W->ring_x1=mk.x+24;
     }
     W->ring_i = MAP_N;                  // every reach tile is drawn
     // All rings appear together. Patch their union once, avoiding repeated
-    // screen-cache shifts where adjacent/sloped markers overlap.
-    bg_patch(patch_x0,W->ring_y0,patch_x1-patch_x0,W->ring_y1-W->ring_y0);
+    // screen-cache shifts where adjacent/sloped markers overlap -- and on its
+    // own frame when the last composed markers already spent the budget, so no
+    // frame of the pass carries both.
+    if (spread && W->left < PATCH_K && !W->ring_patch) { W->ring_patch = 1; ZE(10); return; }
+patch:
+    W->ring_patch = 0;
+    bg_patch(W->ring_x0,W->ring_y0,W->ring_x1-W->ring_x0,W->ring_y1-W->ring_y0);
     W->ring_style=ring_style();
     ZE(10);
 }
