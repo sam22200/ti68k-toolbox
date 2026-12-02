@@ -67,17 +67,24 @@ applies it only to a banded core (`view_format` R6-R9).
 | Other dated upper estimates | 608000 |
 | Projected chapter | 1448245 |
 | Allowance: 2700000 - 131072 - 726103 | 1842825 |
-| Combat effects, 75 at the bank upper bound | 247500 |
-| **Planning margin** | **147080** |
+| Combat effects, 75 recorded programs | 90000 |
+| **Planning margin** | **304516** |
 
 **The seventy-five combat effects are now a line of the plan.** They were in
-none of the "other" estimates. `COMBAT_FX.md` prices both forms: **a bank is
-3.3 KB of archive apiece against a program's 1.2 KB packed**, and the index and
-the program player are what make seventy-five effects a data change. The six
-shipped effects are banks: 28,190 bytes plus a 78-byte index, 4,699 each. The
-plan carries the upper bound, all 75 as banks -- **247,500** -- which takes the
-margin to **147,080**; the recorded-program target would be 90,000 and leave
-304,580. Revise it down as effects move to programs.
+none of the "other" estimates.
+
+**The bank form is already gone**, which is what the line has to be priced
+against. The nine `ffe*.89y` banks are commented out of `campaign/Makefile` and
+absent from `packages.json`: the only effect variable shipped is `ffex`, the
+index, and it CARRIES the effects. An effect is a recorded program embedded in
+it -- `ffpz_ring` 241 bytes, `ffpz_meteor` 1,307, `ffpz_holy` 1,629, plus a
+12-byte record apiece -- so the three shipped effects average **1,059 bytes**,
+not the 3.3 KB a bank cost.
+
+At that rate 75 effects are 80,325. The plan carries **90,000**, the 1.2 KB
+figure `COMBAT_FX.md` quotes, which leaves a margin of **304,516**. A native
+renderer (`@PRIM`) costs no archive at all, but costs resident bytes against the
+65,514-byte AMS limit, which is why the programs exist.
 
 **This is what the banded format bought.** The same thirteen maps projected
 **1851032** against an allowance of **1842825**: a margin of **-8207**, i.e. the
