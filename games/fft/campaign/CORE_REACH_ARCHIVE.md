@@ -180,6 +180,29 @@ module image refuse the core. The symptom is not a message: the battle simply
 never starts -- three `malloc` calls instead of nine and not one measured frame.
 Rebuild `CORE_BANKS` (what `make check` does) before measuring anything.
 
+## Only the bands a marker fell in (measured, 2026-12-02)
+
+Decomposing the ring zone of a Move 4 opening (2,352,064 cycles) with temporary
+bench zones gave:
+
+| part | cycles | share |
+|---|---:|---:|
+| `ring_into_scene` (45 calls, avg 38,044) | 1,711,994 | 72.8 % |
+| `bg_patch` of the union | 148,420 | 6.3 % |
+| sort pass over the markers | 126,412 | 5.4 % |
+| second `ring_marker` pass (avg 2,263) | 101,840 | 4.3 % |
+| the rest | 263,398 | 11.2 % |
+
+The rest was the band loop: it walked the 256 tiles once **per band**, 13 bands
+including the five no marker ever falls in, with `W->ring_i` -- a `Work` field,
+so a memory read and write per iteration -- as its counter. Recording the bands
+during the sort pass (`band_used |= 1 << (by >> BAND_SHIFT)`), skipping the
+empty ones and counting in a local brought the zone to **2,225,930: -122,184,
+-5.2 %**, for no RAM at all. Screen checksum `2A81` and the 62 state hashes are
+unchanged; `make packages` gives core 726,800 and chapter 1 225,394.
+
+`ring_into_scene` is the remaining three quarters and is not touched here.
+
 # Reach colours in the archive (2026-11-12)
 
 This follows [bounded grayscale](CORE_RAM_MARGIN.md). The production battle now
