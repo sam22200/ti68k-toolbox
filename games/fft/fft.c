@@ -2317,6 +2317,7 @@ static void ensure_scene(u8 rot)
     Marker mk;
 #ifdef FFT_BANDED_VIEWS
     u8 band;
+    u16 band_used = 0;                  // the bands the markers actually fall in
 #endif
 #if defined(FFT_MEASURE) && defined(RT_CYCLES)
     if (scene_rot != rot) frame_stall = 1;       // initial load or a rotated view
@@ -2390,11 +2391,14 @@ rings:
         if (!ring_marker(rot, (u8)i, &mk)) continue;
         by = mk.y < 0 ? 0 : mk.y >= SC_H ? SC_H - 1 : mk.y;
         W->ring_band[i] = (u8)((u16)by >> BAND_SHIFT);
+        band_used |= (u16)(1U << W->ring_band[i]);
     }
+    // Only the bands a marker fell in: the empty ones would each cost a scan of
+    // the whole map for nothing (a fifth of them on a Move 4 reach).
     for (band = 0; band < (u8)(((u16)SC_H + BAND_ROWS - 1) >> BAND_SHIFT); band++)
+        if (band_used & (u16)(1U << band))
 #endif
-    for (W->ring_i = 0; W->ring_i < MAP_N; W->ring_i++) {
-        i = W->ring_i;
+    for (i = 0; i < MAP_N; i++) {
 #ifdef FFT_BANDED_VIEWS
         if (W->ring_band[i] != band) continue;
 #else
@@ -2412,6 +2416,7 @@ rings:
         if(mk.x<patch_x0)patch_x0=mk.x;
         if(mk.x+24>patch_x1)patch_x1=mk.x+24;
     }
+    W->ring_i = MAP_N;                  // every reach tile is drawn
     // All rings appear together. Patch their union once, avoiding repeated
     // screen-cache shifts where adjacent/sloped markers overlap.
     bg_patch(patch_x0,W->ring_y0,patch_x1-patch_x0,W->ring_y1-W->ring_y0);
