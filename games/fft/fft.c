@@ -400,6 +400,8 @@ typedef struct {
     u16 ring_i;                          // next reach tile; MAP_N: all drawn
     s16 ring_x0, ring_x1;               // the union the finished pass patches (rings spread)
     u8 ring_patch;                      // the union is composed and waits for its own frame
+    u8 reach_wait;                      // whose Move reach is still spreading (+ 1; 0: none)
+    u8 reach_go;                        // 0: not started yet, 1: spreading, 2: done, rings next
     u8 ring_bits[(MAP_NMAX + 7) / 8], ring_style; // last completed visual reach, not its costs
     u32 cur_m[24];                      // the cursor's mask, dashed where the view is in front
     u16 cur_k;                          // of it, for this tile | rot << 8 | 0x8000 (0: none)
@@ -780,6 +782,11 @@ static u16 status_set_id(u8 i, u8 row)
 #define CUR_K 15                        // the cursor's dashes made again (8-19k)
 #define TURN_K 45                       // the update's own heavy work: a turn's start (the clock,
 #define AIM_K 35                        // the AT list), an aim (the reach, the preview), a Move's
+#define REACH_START_K 60                // the spread's preparation alone: the module installed,
+                                        // the graph made ready, the frontier seeded: measured
+#define REACH_STEP_K 21                 // a slice of the spread: ~2,580 cycles a tile, measured
+#define REACH_END_K 51                  // the last slice also pays the unit and tree exclusions
+#define REACH_STEP 8                    // tiles a frame while the player's reach spreads
 #define REACH_K 183                     // reach, an AI unit's facing (W->upd_k): measured
                                         // 183,052 -- 51,134 the MOD_MOVEMENT call, 94,838
                                         // the spread, 37,080 the unit and tree exclusions
@@ -2357,6 +2364,7 @@ drop:
 rings:
     dst_scene();
     if (!RINGS(st.mode)) { W->ring_i = MAP_N; W->ring_patch = 0; W->ring_style=0; return; }
+    if (W->reach_wait) return;          // a partial reach would draw a partial ring
     ZB(10);
     if (W->ring_patch) goto patch;
     // Spreading is only safe while the screen is served from its copy: without
@@ -2379,7 +2387,9 @@ rings:
         // at once, but the game never stands still waiting for them.
         // The opening frame already carries the reach computed: it composes one
         // marker, not the floor the frames after it get.
-        if (spread && drawn >= (W->ring_i ? RING_MIN : 1) && W->left < 0) { W->ring_i = i; ZE(10); return; }
+        // Stop while a marker can still be paid for, not once the budget is already spent:
+        // the test is made before composing, so `< 0` overshoots by a whole marker.
+        if (spread && drawn >= (W->ring_i ? RING_MIN : 1) && W->left < RING_K) { W->ring_i = i; ZE(10); return; }
         drawn++;
         if (!ring_marker(rot, (u8)i, &mk)) continue;
         W->left -= RING_K * mk.rows / 12;
@@ -2568,10 +2578,34 @@ static void bfs(u8 who, u8 *from)
 }
 
 #ifdef FFT_MODULES
-void compute_reach(u8 who){ModCtx *ctx;movement_ready(who);mod_call(MOD_MOVEMENT,255,0);ctx=mod_context(MOD_MOVEMENT);ctx->cast_actor=who;mod_call(MOD_MOVEMENT,8,0);}
+static void reach_bind(u8 who){ModCtx *ctx;movement_ready(who);mod_call(MOD_MOVEMENT,255,0);ctx=mod_context(MOD_MOVEMENT);ctx->cast_actor=who;}
+void compute_reach(u8 who){reach_bind(who);mod_call(MOD_MOVEMENT,8,0);}
+static u8 compute_reach_begin(u8 who){reach_bind(who);return (u8)mod_call(MOD_MOVEMENT,14,0);}
+static u8 compute_reach_step(u8 who,u8 n){ModCtx *ctx;mod_call(MOD_MOVEMENT,255,0);ctx=mod_context(MOD_MOVEMENT);ctx->cast_actor=who;return (u8)mod_call(MOD_MOVEMENT,15,n);}
 #else
 #include "reach_menu.inc"
 #endif
+
+// The player's Move reach is spread over frames: the spread alone costs ~90k, which the
+// opening frame cannot pay on top of composing the rings. Nothing reads `st.reach` while
+// it is pending -- the scene keeps its rings off, and the one input block that reads it
+// forces the spread to its end in its own frame (campaign/CORE_REACH_ARCHIVE.md).
+//
+// Opening Move only arms it: the frame that closes the turn menu redraws the whole scene
+// and has no room for the preparation (60k) on top, so the slices start on the next one.
+static void reach_open(u8 who)
+{
+    W->reach_wait = (u8)(who + 1); W->reach_go = 0;
+}
+static void reach_force(void)
+{
+    u8 who = W->reach_wait;
+    if (!who) return;
+    W->reach_wait = 0;
+    if (W->reach_go == 2) return;                 // the spread finished, the rings are next
+    if (!W->reach_go && compute_reach_begin((u8)(who - 1))) return;
+    while (!compute_reach_step((u8)(who - 1), 255)) {}
+}
 
 // the path to (tx, tz) from the steps of who's reach (made again unless compute_reach made them:
 // a spread costs ~90k)
@@ -6243,7 +6277,7 @@ static void auto_control(u8 choice)
 #ifdef FFT_MODULES
 static void menu_keys(void)
 {
-    if(input_pressed(K_UP|K_DOWN|K_LEFT|K_RIGHT|K_A|K_ENTER|K_ESC|K_B)&&mod_call(MOD_SCREENS,5,0))compute_reach(st.act);
+    if(input_pressed(K_UP|K_DOWN|K_LEFT|K_RIGHT|K_A|K_ENTER|K_ESC|K_B)&&mod_call(MOD_SCREENS,5,0))reach_open(st.act);
 }
 static u8 modal_keys(void){return (u8)mod_call(MOD_SCREENS,13,0);}
 static void acts_keys(void)
@@ -6269,7 +6303,7 @@ static void menu_keys(void)
 #endif
         ) {
             st.mode = M_TARGET; st.sel = st.act;
-            compute_reach(st.act);
+            reach_open(st.act);
         } else if (st.menu == MN_ACT && !st.acted
 #ifdef FFT_CHAPTER
             && unit_can_act(u)
@@ -6661,6 +6695,7 @@ static u8 update(u8 fast)
             if (input_pressed(K_F2 | K_F4)) cursor_place(order_cell(19, input_pressed(K_F4) ? 1 : 0));
             if (input_pressed(K_A | K_ENTER)) {
                 u8 o, c = (u8)(CURSOR_CELL);
+                reach_force();                   // the player is faster than the spread
                 if (
                     (st.mode == M_TARGET || st.mode == M_AIM || st.mode==M_CAST_RANGE) && !pickable(c, st.mode != M_TARGET)) {
                     u16 t = twin(c, st.mode != M_TARGET);
@@ -8235,6 +8270,22 @@ void game_render(void)
 #endif
         ;
     W->left = (s16)(FRAME_K - BASE_K - n - (cached ? BG_K : VIEW_K));
+    // The pending Move spread, a slice a frame. Leaving M_TARGET drops it: `from_who` is
+    // already 0, so whatever reads `st.reach` next rebuilds it from scratch.
+    if (W->reach_wait) {
+        u8 who = (u8)(W->reach_wait - 1);
+        if (st.mode != M_TARGET) W->reach_wait = 0;
+        else if (W->reach_go == 2) W->reach_wait = 0;  // the rings compose from this frame on
+        else if (!W->reach_go) {
+            if (compute_reach_begin(who)) W->reach_wait = 0;
+            else { W->reach_go = 1; W->left -= REACH_START_K; }
+        } else {
+            // The frame that empties the frontier does not also start the rings: it already
+            // pays the exclusions, and a ring marker costs as much again.
+            if (compute_reach_step(who, REACH_STEP)) { W->reach_go = 2; W->left -= REACH_END_K; }
+            else W->left -= REACH_STEP_K;
+        }
+    }
     ZB(6);
     ensure_scene(st.rot);
     ZE(6);
@@ -8450,6 +8501,8 @@ u16 mod_entry(u8 op,u8 a)
     if(op==12){movement_ready(a);return 0;}
     if(op==13)return movement_poll(a);
     if(op==8){compute_reach(M.cast_actor);return 0;}
+    if(op==14)return compute_reach_begin(M.cast_actor);
+    if(op==15)return compute_reach_step(M.cast_actor,a);
     if(op==7)return make_path_cell(M.cast_actor,M.cast_ref);
     if(op==5){skill_range(st.formula.actor,st.formula.ability);return 0;}
     if(!op){W->move_kind=0;edges((u8)M.cast_ability);return 0;}
