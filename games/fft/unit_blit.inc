@@ -13,11 +13,18 @@ typedef char UnitBlitCapacity[(UNIT_SH==26&&sizeof(((Cover *)0)->bc)>=251)?1:-1]
 // Bypassing the cache instead would charge HUMAN_MISS_K (16k) on EVERY frame of
 // the action, for every unit that is not the victim.
 #define UNIT_BLIT_VALID(plain) ((u8)((plain)?5:3))
+// Whether the composed rows can be blitted as they stand. The caller asks first
+// so that it can skip resolving the pose: `g` is read only when the rows have to
+// be composed again, and resolving a pose costs 2,334 cycles against the 2,539
+// the whole cache-hit blit costs -- a hit used to pay nearly double for a
+// pointer it never read (campaign/RENDER_OPTIMIZATION.md).
+#define UNIT_BLIT_FRESH(c,x,pose_key,plain) \
+    ((c)&&(c)->bvalid==UNIT_BLIT_VALID(plain)&&(c)->bx==((x)&15)&&RD16(&(c)->bd,0)==(pose_key))
 static u8 __attribute__((noinline)) unit_blit_covered(s16 x,s16 y,const u8 *g,Cover *c,u16 pose_key,u8 plain)
 {
     u16 r,first,last,shift=(u16)(16-(x&15));u8 *row,*dl,*dd,changed=0;
     if(!c||(u16)x>=RT_PBYTES*8-16)return 0;
-    if(c->bvalid!=UNIT_BLIT_VALID(plain)||c->bx!=(x&15)||RD16(&c->bd,0)!=pose_key){
+    if(!UNIT_BLIT_FRESH(c,x,pose_key,plain)){
         c->bvalid=0;first=0;last=UNIT_SH;
         // One transparent endpoint is enough to fit25 rows. Avoid a full trim
         // scan; oversized poses retain the ordinary compositor.

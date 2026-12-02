@@ -280,3 +280,41 @@ f159, of 151,046 for ten units -- blit cache 61,902, markers 24,872,
 in water 13,532, `unit_flash` 2,420, and 10,690 of tests and calls. No single
 item dominates. These frames are 1 % to 9 % over budget and will not come down
 by one change.
+
+# Resolving a pose only where it is read (measured, 2026-12-02)
+
+The frames above kept `unit_frame` in the list of what they spend on, 21,008 for
+nine units at f159, and it was being called twice per unit per frame: once by
+`actor_animate` for its side effect of populating the actor cache, once by
+`draw_unit_covered` for the pointer.
+
+**The second call was free to skip.** `draw_unit_covered` resolved the pose
+BEFORE asking the blit cache whether it needed one, and on a cache hit nothing
+reads it: the composed rows already hold the body, the cover and the outline.
+A hit blit costs 2,539; the lookup it did not need costs 2,334.
+
+`UNIT_BLIT_FRESH` now exposes the cache's own validity test so the caller can
+ask first, and `unit_blit_covered` uses the same macro, which is what keeps the
+two from drifting apart. The slow compositor still resolves the pose, and a
+refused blit falls through to a resolve.
+
+**Frames over the 360,000 budget on the reach scenario: six down to two.**
+
+| frame | before | after |
+|---|---:|---:|
+| f159 | 360,790 | **335,742** |
+| f161 | 369,376 | **344,616** |
+| f162 | 363,538 | **357,518** |
+| f220 | 363,474 | **357,310** |
+| f130 | 898,448 | 892,322 |
+| f45 | 383,082 | 383,528 |
+
+f45 goes UP by 446, which is the budget system working as designed: the cycles
+freed on the units are spent on the optional work the frame was withholding.
+What is left over budget is f130 -- the ring drop re-decoding eleven LZSA1
+bands, which needs RAM, not cycles -- and f45.
+
+**A trap worth naming.** `fft.c` has `#define key (W->key)`, so a local named
+`key` expands into `u16 (W->key) = ...` and the compiler points at the macro's
+line, not yours. Check the short, obvious names against the file's defines
+before using one.

@@ -5176,13 +5176,20 @@ static void draw_unit_covered(s16 sx, s16 sy, u8 rot, u8 i, const Cover *c)
     if ((c ? c->wet : unit_in_water(i)) && !DC_OBJ(st.unit[i].dc)) {
         draw_unit_water(sx, sy, rot, i, c); return;
     }
-    g = unit_frame(rot, i);
 #if defined(FFT_CHAPTER) && defined(FFT_ACTOR_BANK)
+    // The pose is resolved only where it is read: on a blit-cache hit nothing
+    // looks at `g`, and resolving one costs almost as much as the blit itself.
+    g = RT_NULL;
     if(!flash&&!DC_OBJ(st.unit[i].dc)) {
-        u8 blit=unit_blit_covered(sx-8,sy-UNIT_FOOT,g,(Cover *)c,W->actor_key[i],plain);
+        u16 pkey=W->actor_key[i];u8 blit;   // not `key`: fft.c #defines it as W->key
+        if(!UNIT_BLIT_FRESH((const Cover *)c,sx-8,pkey,plain))g=unit_frame(rot,i);
+        blit=unit_blit_covered(sx-8,sy-UNIT_FOOT,g,(Cover *)c,pkey,plain);
         if(blit!=1)W->left-=HUMAN_MISS_K;
         if(blit){sy-=UNIT_FOOT;goto markers;}
     }
+    if(!g)g=unit_frame(rot,i);          // the slow compositor below does read it
+#else
+    g = unit_frame(rot, i);
 #endif
     sy -= UNIT_FOOT;
     // The cached path handles ordinary human rows. Rare oversized/object poses
