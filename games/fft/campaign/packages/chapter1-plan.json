@@ -201,7 +201,7 @@
     "scenes": 100000,
     "flow_dialogue_results": 100000,
     "world_map": 18000,
-    "combat_effects": 247500
+    "combat_effects": 90000
   },
   "row_budget_policy": "Cached source content height plus8 authoring rows, capped at202; authoring must respect declared row budgets. Original all202 upper bound retained separately.",
   "colour_compression_percent": 51,
@@ -223,9 +223,20 @@
   },
   "combat_effects_evidence": {
     "count": 75,
-    "per_effect_bank_bytes": 3300,
     "per_effect_program_bytes": 1200,
-    "basis": "COMBAT_FX.md: \"a bank is 3.3 KB of archive apiece against a program's 1.2 KB packed\"; the index and the program player are what make seventy-five effects a data change. The six shipped effects are banks: 28,190 bytes plus a 78-byte index, 4,699 each.",
-    "note": "Upper bound: all 75 as banks. The target is the recorded-program form, which would be 90,000. Carried high like the rest of the plan; revise down as effects move to programs."
+    "shipped": {
+      "form": "recorded programs carried inside `ffex`",
+      "index_bytes": 3219,
+      "entries": 3,
+      "records_bytes": 42,
+      "programs": {
+        "ffpz_ring.bin": 241,
+        "ffpz_meteor.bin": 1307,
+        "ffpz_holy.bin": 1629
+      },
+      "mean_per_effect": 1059
+    },
+    "basis": "The bank form (FFZ5, ~3.3 KB each) is NOT shipped: the nine ffe*.89y banks are commented out of campaign/Makefile and absent from packages.json, which carries only ffex. An effect is a recorded program embedded in the index; the three shipped ones average 1,059 bytes plus a 12-byte record.",
+    "note": "75 x 1,059 + 75 x 12 = 80,325 measured-rate; carried at 90,000, the 1.2 KB figure COMBAT_FX.md quotes. A native renderer (@PRIM) costs no archive at all but costs resident bytes, which is why the programs exist."
   }
 }
