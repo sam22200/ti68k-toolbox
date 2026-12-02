@@ -1244,11 +1244,23 @@ where a rip keeps a few (`--keep`) and may shrink (`--scale`), so Holy reads
 cutting pass", not "cannot ship". A render averages 45 seconds, so the scan is
 resumable and writes as it goes (`--resume --out FILE`).
 
-Measured 2026-12-02, the whole disc: of the **110 generators** only 9 fit the
-ordinary budget as they stand and 91 are over the ceiling, median box 27,840 px
--- 1.7 screens. That is the catalogue's thesis in numbers: a generator is a
-full-frame halo the PlayStation computes, and **the generators are not the banks'
-vivier**. The 291 pictures are, and the nine shipped banks are all pictures.
+Measured 2026-12-02, the whole disc:
+
+    110 generators    median box 27,840 px (1.7 screens)
+                      9 under 360,000, 7 under the ceiling, 91 over, 3 mute
+    291 pictures      median box 2,226 px (a sprite)
+                      66 under 360,000, 84 under the ceiling, 73 over, 68 mute
+
+That is the catalogue's thesis in numbers: a generator is a full-frame halo the
+PlayStation computes, and **the generators are not the banks' vivier**. The
+pictures are, and the nine shipped banks are all pictures -- 150 of the 223 the
+tool can render are under the ceiling untouched, so 50 to 70 banks is reachable
+without a cutting pass on most of them.
+
+**68 pictures do not measure**, 67 of them on `IndexError: index N is out of
+bounds for axis 1 with size 128` inside `effect_anim.render`'s atlas lookup.
+That is a limit of the renderer, not a verdict on those effects; fixing it is
+the next thing the scan wants.
 
 ### The scratch pool, and fitting every bank to it
 
