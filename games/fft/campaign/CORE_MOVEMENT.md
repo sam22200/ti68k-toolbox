@@ -169,6 +169,28 @@ two-operation loop; and `W->grid->position` is dereferenced once instead of
 `node_layer()` and its two tests per tile. **The update zone's peak goes from
 385,284 to 357,218, back under the 360,000-cycle frame budget.**
 
+**A 256-byte `terrain[]` was the next idea, and it is slower.** The surface
+column a tile stands on never moves while the map is bound, so the terrain id
+looks cacheable: 256 bytes of `Work`, filled once, and the pass reads one byte
+instead of three indexed bytes, a shift and a layer lookup. Built and measured:
+the frame went from **79,904 to 101,008 cycles**, +21,104. Splitting one pass
+over 256 tiles into two -- fill, then read -- costs more than the indexing it
+removes: a second loop prologue, 256 stores and 256 loads that did not exist.
+
+Filling it at map binding instead would move that cost out of the frame, and
+the remaining pass would be worth roughly 24,000 cycles less than today's. It
+was not taken: 256 bytes off a 9,606-byte margin and an invalidation to keep
+right at three binding points, for 24,000 cycles on a zone already under budget.
+The binding call also does not link cleanly -- `terrain_table()` would sit in
+one module image and be called from another, which the single-section module
+format refuses.
+
+Two probes that looked cheaper were both wrong, and worth remembering: feeding
+the pass a constant terrain, or a terrain read from another byte array, changes
+`hw`'s cost and landing bits, which changes the reach the search returns and the
+rings the frame draws. The zone-10 and zone-6 totals move with it. There is no
+way to measure that pass without computing exactly what it computes.
+
 The signature costs 1,224 cycles on the most expensive frame of a battle with no
 Movement ability at all (2,448 over 260 frames), because it is only computed
 where a rebuild was already being considered.
