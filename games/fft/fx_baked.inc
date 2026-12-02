@@ -72,10 +72,15 @@ static void fx_baked_open(const char *name)
 
 // THE SCRATCH POOL: the blocks that lie idle for exactly as long as a wash.
 //
-//   comp_block  4,132   monster bodies, cold save reads -- FIRST, see below
+//   comp_block  9,512   monster bodies, cold save reads -- FIRST, see below
 //   navbuf      3,000   pathfinding -- no AI and no movement during an action
-//   acache tail 4,992   24 of the 42 decoded poses: thirteen actors hold one each
-//   mod_zone    9,510   zero module installs during a wash (measured)
+//
+// TWO BLOCKS, AND THE EXPORTER MUST BE TOLD THE SAME TWO. The pose cache's tail
+// and the module zone were lent until 2026-12-02; they are not any more
+// (FXP_MAX 2), and campaign/Makefile's `FX_POOL` has to quote exactly these
+// sizes. It quoted the old four for a while, so the exporter split every bank
+// into three or four parts and `fx_baked_open` refused all nine at `fxb_parts >
+// FXP_MAX`: the effects shipped and drew nothing.
 //
 // `comp_block` goes first and therefore holds the EARLY images, because it is the
 // one that can be taken back mid-wash: the combat core may call `special()` at
@@ -149,7 +154,7 @@ static void fx_bank_borrow(void)
     // A PACKED PROGRAM TAKES ONE BLOCK AND NOTHING ELSE. It is runs of op
     // codes, so it packs to about a fifth -- Holy 9,337 -> 1,627 -- and seventy
     // five effects is then 150 KB of archive instead of 600, which is the whole
-    // budget. Block 3 is the big one and a program has no other part to place.
+    // budget. Block 0 is the big one and a program has no other part to place.
     if (fxb_packed && !fxb_prog) {
         u8 *blk = RT_NULL;
         u16 cap = 0, raw = (u16)((u16)fxb_packed[0] << 8 | fxb_packed[1]);
@@ -157,7 +162,7 @@ static void fx_bank_borrow(void)
         // shapes moved out of the resident the zone is where they RUN for the
         // whole of a wash (fft.c: fx_zone_image). Unpacking a program over them
         // would be jumping into its own data on the next frame. Block 0 is the
-        // companion's, 13,312 bytes against a program's 9,510 ceiling, and a
+        // companion's, 9,512 bytes against a program's 9,510 ceiling, and a
         // program borrows nothing else.
         fx_pool_block(0, &blk, &cap);
         if (blk && raw && raw <= cap) {

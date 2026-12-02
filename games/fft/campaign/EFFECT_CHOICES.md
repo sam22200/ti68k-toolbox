@@ -32,6 +32,29 @@ above ten is spending somebody else's budget.
 | `0x00f` Holy | E015 | natif `@2`, 56 ticks | 0 | — | `fx_holy` : colonne large à coutures sombres qui descend du ciel, étincelles autour, puis un dôme blanc qui s'ouvre sur la carte. Zéro archive |
 | `0x02c` Meteor | E047 | natif `@3`, 64 ticks, `*` | 0 | — | `fx_meteor` : un rocher traverse l'image, l'impact ouvre le même dôme mais **cabossé**. Zéro archive, et `*` parce que ses émetteurs sont ancrés au centre de la carte |
 
+**Les colonnes Octets et Images datent d'avant le 2026-12-02.** Le verdict (la
+liste `--keep`) tient toujours ; ce qui a changé, c'est le pool : 23 090 octets
+en quatre blocs, puis 12 512 en deux, parce que la cache de poses et la zone
+d'exécution ont été rendues pour que la bataille démarre (`COMBAT_FX.md`,
+« `FX_POOL` lied for a week »). Le même `--keep` retient donc moins d'images :
+
+| effet | avant | maintenant | archive |
+|---|---|---|---|
+| `0x020` Haste E032 | 24 img · 10 316 o (`--scale 0.9`) | **28/28** (`--scale 0.55`) | 5 450 |
+| `0x09d` Crush Punch E165 | 21 img · 4 186 o | **21/21** | 4 075 |
+| `0x09e` Lightning Stab E166 | 13 img · 3 824 o | **13/13** | 3 653 |
+| `0x0a4` Dark Sword E172 | 22 img · 3 114 o | **22/22** | 3 108 |
+| `0x09b` Stasis Sword E163 | 24 img · 5 527 o | 22/26 (85 %) | 4 842 |
+| `0x09c` Split Punch E164 | 32 img · 7 677 o | 20/32 (62 %) | 5 201 |
+| `0x0a5` Night Sword E173 | 32 img · 6 385 o | 18/32 (56 %) | 4 102 |
+| `0x011` Fire 2 E017 (gain) | 29 img · 5 629 o | 16/38 (42 %) | 3 201 |
+| `0x01f` Flare E031 (gain) | 8 img · 3 010 o | 5/36 (14 %) | 2 003 |
+
+Les quatre premiers sont intacts ou meilleurs. Les cinq derniers perdent des
+images et **attendent un verdict** : garder la coupe plus maigre, ou sortir Fire 2
+et Flare du `FX_GAIN_POOL` (34/38 pour 6 307 o et 11/36 pour 3 843 o, c'est-à-dire
+tout le pool pour un seul effet pendant le lavage).
+
 ## Awaiting a verdict
 
 All measured 2026-11-30. Sheets in `x/fx-review/`, pinned with
