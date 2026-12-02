@@ -67,7 +67,17 @@ applies it only to a banded core (`view_format` R6-R9).
 | Other dated upper estimates | 608000 |
 | Projected chapter | 1448245 |
 | Allowance: 2700000 - 131072 - 726103 | 1842825 |
-| **Planning margin** | **394580** |
+| Combat effects, 75 at the bank upper bound | 247500 |
+| **Planning margin** | **147080** |
+
+**The seventy-five combat effects are now a line of the plan.** They were in
+none of the "other" estimates. `COMBAT_FX.md` prices both forms: **a bank is
+3.3 KB of archive apiece against a program's 1.2 KB packed**, and the index and
+the program player are what make seventy-five effects a data change. The six
+shipped effects are banks: 28,190 bytes plus a 78-byte index, 4,699 each. The
+plan carries the upper bound, all 75 as banks -- **247,500** -- which takes the
+margin to **147,080**; the recorded-program target would be 90,000 and leave
+304,580. Revise it down as effects move to programs.
 
 **This is what the banded format bought.** The same thirteen maps projected
 **1851032** against an allowance of **1842825**: a margin of **-8207**, i.e. the
