@@ -410,6 +410,52 @@ visible in the numbers instead of being excused by them.
 
 The five reach scenarios render the identical final screen, spread or not.
 
+## What the reach opening is really made of (measured, 2026-12-02)
+
+With the rings spread, `max zone 1 update = 241,482 at call 20` was two thirds
+of what the opening frame still spent. Temporary bench zones inside
+`compute_reach` and around `spread_start`/`spread_go` broke it down:
+
+| part | cycles |
+|---|---:|
+| `movement_ready` + `mod_call(MOD_MOVEMENT, 255)` | 51,134 |
+| the spread itself, `core_nav_step(0xFFFF)` | 90,134 |
+| `spread_start` (the blocked cells, `core_nav_begin`) | 4,704 |
+| the unit and tree exclusions, in the module's op 8 | 37,080 |
+| **total `compute_reach`** | **183,052** |
+
+Two things came out of it.
+
+**`edges()` was never called.** `movement_poll` already builds the step graph
+four tiles a frame while the turn menu is open, so by the time Move is picked
+the graph is cached and `movement_cached()` returns at once. The 51,134 is the
+three `mod_call`s into MOD_MOVEMENT, not the graph.
+
+**`REACH_K` was 90 for something that costs 183.** The budget was charging half
+the truth, so `W->left` stayed positive on the opening frame and the ring pass
+composed markers there instead of deferring. Set to the measured 183, the pass
+backs off and the frame drops **536,116 -> 487,808**.
+
+**The exclusions were reading `W` on all 256 tiles.** `W->move_kind` and
+`W->hw[i]` were fetched through the `Work` pointer every iteration, `map_tiles`
+indexed from the frame, and `UNIT_CELL` computed three times per unit. Walking
+pointers, with `move_kind` tested once outside the loop: **37,080 -> 29,868**,
+and the frame **487,808 -> 480,402**.
+
+**Where the floor is.** An ordinary frame of this scene costs 204,000 to render.
+With `compute_reach` at 175,840 the opening frame cannot go below ~438,000
+whatever is done to the rings -- and the rings now contribute almost nothing to
+it.
+
+**What would break that floor, and why it is not done here.** The spread can be
+cut into frames: `spread_go(n)` already takes a tile count, and the AI drives it
+that way over several frames (`spread_go(AI_SPREAD)`). Doing the same for Move
+would take 90,134 off the frame. But `st.reach` would then be **incomplete for a
+few frames**, and it is read by the turn menu, the cursor, `make_path` and the
+AI: a partial reach means wrong rings and moves allowed that should not be. That
+is a change of contract, not a local optimisation, and it needs every reader
+audited first.
+
 # Reach colours in the archive (2026-11-12)
 
 This follows [bounded grayscale](CORE_RAM_MARGIN.md). The production battle now
