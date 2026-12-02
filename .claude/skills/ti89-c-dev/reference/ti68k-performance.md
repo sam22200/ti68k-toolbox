@@ -1640,6 +1640,27 @@ looked like the same kind of win and all of them lost:
   Applied one by one, four of them were worth 145,000 and four were worth
   negative.
 
+## The write that is already there (ti-cycles, FFT, 2026-12-02)
+
+Before sourcing a value to write into a buffer, ask whether the buffer already
+holds it. FFT's reach-ring blit composited its markers into the scene buffer
+and, for the pixels the scenery hides, wrote **the background's own colours**
+back over them -- colours the scene buffer had held since the background was
+drawn, a few hundred cycles earlier in the same function. Masking those bits
+out of the write instead (`mv = mask & ~hidden`, one `and`/`or` pair per word)
+left the pixels untouched and gave the identical picture.
+
+The saving is not the two reads it removes. It is everything that existed to
+make them cheap: the background lives packed in the archive, so each read went
+through a decompression cache, which cost **eight LZSA1 band decodes per
+frame**, which in turn justified sorting the markers by screen band, a second
+geometry pass to compute that sort, and 256 bytes of RAM to hold it. Dropping
+the read deleted the whole stack: **-731,884 cycles, -29.5 % of the frame**,
+and the RAM back.
+
+So when a cache, a sort or an extra pass exists only to serve one read, price
+the read out before optimising the machinery around it.
+
 ## Key a cache on its inputs, not on who asked (ti-cycles, FFT, 2026-12-02)
 
 A cache whose key is the *caller* throws its contents away whenever the caller

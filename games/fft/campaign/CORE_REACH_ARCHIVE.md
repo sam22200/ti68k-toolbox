@@ -203,6 +203,10 @@ unchanged; `make packages` gives core 726,800 and chapter 1 225,394.
 
 `ring_into_scene` is the remaining three quarters and is not touched here.
 
+**Superseded** by *Not reading the view at all* below: once the ring pass
+stopped reading the view there was no band cache left to order, and the sort,
+the band loop and `W->ring_band` were all removed.
+
 ## Rewriting `ring_into_scene` (measured, 2026-12-02)
 
 `ring_into_scene` is 72.8 % of the ring zone above. It walks a marker's twelve
@@ -293,6 +297,68 @@ unrelated change had landed. `make check` cannot catch this: it asserts PC ==
 TI, not PC == yesterday. **Compare against a log from the commit you are
 building on, and diff all 62 lines**, not the last one that happens to be on
 disk.
+
+## Not reading the view at all (measured, 2026-12-02)
+
+The three sections above all shave the ring pass. This one removes most of what
+was left, and it removes the band order with it.
+
+`ring_into_scene` wrote the ring's pixels, and for the pixels the scenery stands
+in front of it wrote **the view's own colours** back over them. That write is
+what made the pass read the view: `ol`/`od` per row, hence `band_get`, hence the
+eight band decodes that are 30 % of the zone.
+
+But the scene buffer **already holds those colours**. `scene_rows` restores the
+view's rows before the rings are drawn, so the occluded pixels are already
+right: the pass can simply leave them alone.
+
+```c
+u16 mv = (u16)(mw & ~c);                 // the ring's pixels, minus the hidden ones
+u16 v  = (u16)(l3[k] & mv);
+WR16(q, 0, (u16)((RD16(q, 0) & ~mv) | v));
+WR16(q + splane, 0, (u16)((RD16(q + splane, 0) & ~mv) | v));
+```
+
+With the view unread, the band cache is untouched by the ring pass, so the band
+order has nothing left to buy: the sort pass, the second `ring_marker` per reach
+tile, the per-band map scan and the 256 bytes of `W->ring_band` all go, and the
+markers are drawn in map order again.
+
+| reach opening (scenario 61, frame 20) | whole frame | ring zone |
+|---|---:|---:|
+| band order, view restored | 2,479,248 | 2,022,140 |
+| map order, view never read | **1,747,364** | **1,290,240** |
+
+**-731,884 cycles, -29.5 % of the stall frame** (~207 ms -> ~146 ms at 12 MHz),
+and 256 bytes of `Work` back. What it is made of: 389,228 of band decodes that
+no longer happen, 126,412 of sort pass, 101,840 of second `ring_marker`, the
+rest the per-word view reads and the band bookkeeping.
+
+**What changes on screen.** The same eight pixels of the section above, and
+nothing else. Where two contour markers overlap and the second one's pixels are
+occluded, the first one's ring now survives instead of being painted over with
+scenery -- which is exactly what map order did before the band order landed, so
+`reach-contour` goes back to `BBB7`:
+
+| | before | after |
+|---|---|---|
+| `reach` (260 frames) | 2A81 | 2A81 |
+| `reach-settings` (200) | 9D62 | 9D62 |
+| **`reach-contour`** (70) | E5CE | **BBB7** |
+| `reach-menu` (44) | C744 | C744 |
+| `wide` (90) | A640 | A640 |
+
+Diffed pixel by pixel on the rendered frames: 8 of 30,720, at `x=130..133,y=40..41`
+and `x=73..75,y=88..89`. Side by side at 6x the two frames are indistinguishable.
+
+The `FFT_EDGE_WIDTH_REVIEW` tint of the restored view pixels went with the
+restore; it only ever recoloured pixels that are no longer written.
+
+**The rule.** The cheapest read is the one that is not done. Before writing a
+value back into a buffer, ask whether the buffer already holds it -- and if it
+does, mask those bits out of the write instead of sourcing them. Here it also
+deleted a cache, a sort and a second pass that existed only to make that read
+cheap.
 
 # Reach colours in the archive (2026-11-12)
 
