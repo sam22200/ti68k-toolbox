@@ -1980,6 +1980,14 @@ Fixed both ways round:
   as the split left it (`COMPANION.md`) and `navbuf`. The **length of the list
   is the engine's block count**, so the exporter can no longer emit a part with
   nowhere to go.
+- **And `navbuf`'s 3,000 had to be made true.** `nav_reserve` sizes that buffer
+  from the loaded map, `MAP_N * 20` bytes, so the figure the exporter was quoted
+  was simply Gariland's: Orbonne's 140 nodes give 2,800, Stasis Sword's second
+  part is 2,841, and the bank stood down at `raw > cap` on that map alone --
+  same build, same ability, drawn at Gariland and not at Orbonne (QA.md B10).
+  `NAV_FLOOR` (`fft.c`) floors the buffer at the quoted size whenever
+  `FFT_FX_BANKS` is compiled in, 200 bytes on a map smaller than Gariland's, and
+  `make effect-pool-test` now refuses any bank a block cannot hold.
 - `data/.fxpool` is a stamp holding both pool strings and a prerequisite of
   every bank rule. Before it, changing the pool rebuilt nothing: the banks were
   older than the Makefile only by accident.
