@@ -111,6 +111,32 @@ def atlas(raw):
     return width, height, sec[PALETTE_BYTES:PALETTE_BYTES + width * height], colours
 
 
+def palettes(raw):
+    """The effect's TWO palette blocks, 256 colours each, or None.
+
+    `battle_effect_init_palette` loads them into `MAP_PALETTE_BANK_EFFECT` and
+    `MAP_PALETTE_BANK_EFFECT_SECOND` (adamrt/fft_decomp), i.e. two VRAM rows of
+    sixteen 16-colour CLUTs. A 4-bit part names its CLUT in its own flags word:
+    `flags & 0xf` is the row, `flags & 0x10` picks the second block. An 8-bit
+    part uses the whole block as one 256-colour CLUT.
+
+    The blocks start at the section's offset 0 and 0x200
+    (`EFFECT_FILE_PALETTE_SECOND_BLOCK_OFFSET`); index 0 is transparent.
+    """
+    base = data_base(raw)
+    if base is None:
+        return None
+    raw = raw[base:]
+    off = struct.unpack_from('<10I', raw, 0)
+    if not off[9] or off[9] >= len(raw):
+        return None
+    sec = raw[off[9]:]
+    if len(sec) < PALETTE_BYTES:
+        return None
+    return (struct.unpack_from('<256H', sec, 0),
+            struct.unpack_from('<256H', sec, 0x200))
+
+
 def animation(raw):
     """The frames of an effect: section 0 is the animation.
 

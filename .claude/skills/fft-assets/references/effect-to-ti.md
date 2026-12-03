@@ -1246,21 +1246,53 @@ resumable and writes as it goes (`--resume --out FILE`).
 
 Measured 2026-12-02, the whole disc:
 
-    110 generators    median box 27,840 px (1.7 screens)
-                      9 under 360,000, 7 under the ceiling, 91 over, 3 mute
-    291 pictures      median box 2,226 px (a sprite)
-                      66 under 360,000, 84 under the ceiling, 73 over, 68 mute
+    110 generators    median box 28,000 px (1.7 screens)
+                      9 under 360,000, 7 under the ceiling, 93 over, 1 mute
+    291 pictures      median box 2,160 px (a sprite)
+                      98 under 360,000, 104 under the ceiling, 79 over, 10 mute
 
 That is the catalogue's thesis in numbers: a generator is a full-frame halo the
 PlayStation computes, and **the generators are not the banks' vivier**. The
-pictures are, and the nine shipped banks are all pictures -- 150 of the 223 the
+pictures are, and the nine shipped banks are all pictures -- 202 of the 281 the
 tool can render are under the ceiling untouched, so 50 to 70 banks is reachable
 without a cutting pass on most of them.
 
-**68 pictures do not measure**, 67 of them on `IndexError: index N is out of
-bounds for axis 1 with size 128` inside `effect_anim.render`'s atlas lookup.
-That is a limit of the renderer, not a verdict on those effects; fixing it is
-the next thing the scan wants.
+Eleven slots still do not measure, down from seventy-one: eight have no cast the
+reader can find, two no polygon record it reads (`effect_rip.animation` already
+says the longer frame variants are skipped), and one renders every frame empty.
+None of them is the atlas.
+
+### Four bits a texel, and why sixty effects could not be rendered
+
+`battle_effect_init_palette` uploads the image with `rect.w = 0x40` HALFWORDS --
+128 bytes a row, 0x80 when `wide_image` is set -- and
+`battle_effect_submit_sprite_to_ordering_table` hands the GPU the part's own
+tpage unchanged. **A part whose tpage says 4 bits a texel therefore reads 256
+texels out of those 128 bytes**, and its `u` runs to 255 where an 8-bit part's
+stops at 127. 2,494 of the disc's 22,916 polygons are 4-bit.
+
+Read as one byte a texel they raised `IndexError: index 128 is out of bounds for
+axis 1 with size 128`, and 61 of the 401 used slots could not be rendered at all.
+`effect_anim.Atlas4` reads them properly:
+
+- a byte holds two texels and the **low nibble is the left one** (the file's
+  bytes go to VRAM untouched and the GPU reads a halfword from its low end).
+  Checked both ways on ten effects: the low-first decode has 30 to 60 per cent
+  less horizontal variation, i.e. it is the one that makes smooth sprites.
+- the CLUT comes from the part's **flags** word, not its tpage: `flags & 0xf` is
+  the row of sixteen colours and `flags & 0x10` picks the second palette block.
+  E321's first block is all zeros and every one of its parts sets that bit.
+- index 0 of a row is transparent, as at 8 bits.
+
+**Beware the two halfwords of a polygon record**: the decompilation has `flags`
+first and `tpage` second, and `effect_anim` keys them `tpage` and `clut`, in
+that order -- so the names are swapped and the uses are not. The depth is
+`(p['clut'] >> 7) & 3`; the CLUT is in `p['tpage']`.
+
+Two more were unblocked by clamping the sample inside the atlas: a generator's
+own quads can name a texel past the effect's image (E065 asks for v = 275 of a
+256-row atlas, E074 for 328) because on the console VRAM holds whatever was
+uploaded beside it.
 
 ### The scratch pool, and fitting every bank to it
 

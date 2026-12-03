@@ -18,7 +18,9 @@ and every record reads shifted, which is how the quads came to be called "six co
 
 A record is `u16 marker, u16 npoly`, then `npoly` polygons of 24 bytes:
 
-    u16 tpage, u16 clut, u8 u, v, w, h, then FOUR points (s16 x, s16 y): TL TR BL BR
+    u16 flags, u16 tpage, u8 u, v, w, h, then FOUR points (s16 x, s16 y): TL TR BL BR
+    (this reader keys them 'tpage' and 'clut', in that order, so the names are
+     swapped against the decompilation; the uses are not)
 
 Four, not three: a record is 4 + 24*npoly, and npoly runs 1..4. The old decoder kept only
 the records of exactly 28 bytes -- the single-polygon ones -- and read three of the four
@@ -1043,6 +1045,62 @@ def timeline(fr, seqs, cs):
 
 # ---------------------------------------------------------------- rendering
 
+class Atlas4:
+    """An effect's atlas read as 4-BIT texels, with one CLUT per part.
+
+    WHY THIS EXISTS. `battle_effect_init_palette` uploads the image with
+    `rect.w = 0x40` HALFWORDS -- 128 bytes a row (0x80 when `wide_image` is
+    set) -- and `battle_effect_submit_sprite_to_ordering_table` hands the GPU
+    the part's own tpage. A part whose tpage says 4 bits a texel therefore
+    reads **256 texels** out of those 128 bytes, and its `u` runs to 255 where
+    an 8-bit part's stops at 127.
+
+    Read as one byte a texel, those effects raised
+    `IndexError: index 128 is out of bounds for axis 1 with size 128` and 61 of
+    the disc's 401 slots could not be rendered at all (2026-12-02).
+
+    The CLUT comes from the part's FLAGS word, not its tpage: `flags & 0xf` is
+    the row of sixteen colours and `flags & 0x10` picks the second block --
+    which is the only one E321 fills, its first being all zeros. Index 0 of a
+    row is transparent, as at 8 bits.
+    """
+
+    def __init__(self, raw):
+        import numpy as np
+        got = effect_rip.atlas(raw)
+        pal = effect_rip.palettes(raw)
+        if not got or not pal:
+            self.idx = None
+            return
+        w, h, pixels, _ = got
+        b = np.frombuffer(pixels, dtype=np.uint8).reshape(h, w)
+        # A byte holds two texels and the LOW nibble is the left one: the file's
+        # bytes go to VRAM untouched (`LoadImage`) and the GPU reads a halfword
+        # from its low end.
+        self.idx = np.empty((h, w * 2), np.uint8)
+        self.idx[:, 0::2] = b & 0x0F
+        self.idx[:, 1::2] = b >> 4
+        self.pal = pal
+        self.cache = {}
+
+    def clut(self, flags):
+        """(rgb, alpha) of the whole atlas through the CLUT this part names."""
+        import numpy as np
+        key = ((flags >> 4) & 1, flags & 0x0F)
+        got = self.cache.get(key)
+        if got is None:
+            colours = self.pal[key[0]]
+            lut = np.zeros((16, 4))
+            for i in range(1, 16):
+                c = colours[key[1] * 16 + i]
+                if c == 0 or c == 0xFFFF:
+                    continue            # the two colours the hardware does not draw
+                lut[i] = ((c & 31) << 3, ((c >> 5) & 31) << 3, ((c >> 10) & 31) << 3, 1.0)
+            px = lut[self.idx]
+            got = self.cache[key] = (px[:, :, :3], px[:, :, 3])
+        return got
+
+
 def _atlas_rgb(raw):
     """The atlas as RGB and a draw mask, blended the way the hardware does.
 
@@ -1151,6 +1209,15 @@ def _tri(acc, cov, tex, alpha, dst, src, cell, rgb=None):
     # the cell picks up the neighbouring sprite and draws a bright fringe round
     # everything, which is what a first pass at this did.
     u0, v0, u1, v1 = cell
+    # AND INSIDE THE ATLAS. A generator's own quads can name a texel past the
+    # effect's image -- E065 asks for v = 275 of a 256-row atlas, E074 for 328
+    # -- because on the console VRAM holds whatever was uploaded next to it, and
+    # nothing here can reproduce that. Clamping draws the atlas's own edge where
+    # the console draws a neighbour; without it the two effects raised
+    # `IndexError` and could not be measured at all (2026-12-02).
+    ah, aw = alpha.shape[:2]
+    u0, u1 = min(u0, aw - 1), min(max(u1, 0), aw - 1)
+    v0, v1 = min(v0, ah - 1), min(max(v1, 0), ah - 1)
     su = np.clip(su.astype(int), u0, u1)
     sv = np.clip(sv.astype(int), v0, v1)
     a = alpha[sv, su] * inside
@@ -2052,6 +2119,8 @@ def render(raw, fr, seqs, cs, size, anchor, scale, raw_sections=None, scatter=Tr
     if tex is None:
         return []
     tex, alpha = tex
+    # Built once and its CLUTs cached lazily: most effects never ask for it.
+    at4 = Atlas4(raw)
     eye_track = (camera_play(raw_sections[7], (phases(raw_sections[7]) or {}).get('total', 0),
                              centre=centre)
                  if eye and raw_sections else None)
@@ -2189,13 +2258,23 @@ def render(raw, fr, seqs, cs, size, anchor, scale, raw_sections=None, scatter=Tr
                 u1, v1 = (u + p['w']) & 0xff, (v + p['h']) & 0xff
                 s = [(u, v), (u1, v), (u, v1), (u1, v1)]
                 cell = (min(u, u1), min(v, v1), max(u, u1) - 1, max(v, v1) - 1)
+                # FOUR BITS A TEXEL IS A DIFFERENT ATLAS, not a different clamp.
+                # The field this reader calls `clut` is the part's TPAGE (the
+                # one it calls `tpage` is the flags word: see the record above),
+                # and its bits 7-8 are the depth. At 4 bits the same 128 bytes a
+                # row are 256 texels and the colours come from a 16-entry CLUT
+                # the flags name, so `Atlas4` is consulted instead.
+                if ((p['clut'] >> 7) & 3) == 0 and at4 is not None and at4.idx is not None:
+                    base_tex, base_alpha = at4.clut(p['tpage'])
+                else:
+                    base_tex, base_alpha = tex, alpha
                 tint = d.get('tint')
-                tx = tex * np.array(tint) if tint else tex
+                tx = base_tex * np.array(tint) if tint else base_tex
                 # One POLY_FT4 a part, rasterised whole and then blended once.
                 prim[:] = 0
                 cov[:] = 0
-                _tri(prim, cov, tx, alpha, (q[0], q[1], q[2]), (s[0], s[1], s[2]), cell)
-                _tri(prim, cov, tx, alpha, (q[1], q[3], q[2]), (s[1], s[3], s[2]), cell)
+                _tri(prim, cov, tx, base_alpha, (q[0], q[1], q[2]), (s[0], s[1], s[2]), cell)
+                _tri(prim, cov, tx, base_alpha, (q[1], q[3], q[2]), (s[1], s[3], s[2]), cell)
                 _blend(fb, prim, cov, (p['tpage'] & 0x200) != 0, (p['clut'] >> 5) & 3)
         # The overlay's own renderers, after the sprites: their quads come back
         # farthest first, which is the ordering table's own answer.
