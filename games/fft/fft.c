@@ -238,6 +238,15 @@ static u16 vplane;                      // bytes of one plane of the unpacked ra
 #if !defined(FFT_RAW_VIEWS) && !defined(FFT_EDGE_WIDTH_REVIEW)
 #define FFT_BANDED_VIEWS
 #define FFT_BAND_LZSA1                 // half of ZX0's cycles for 597 bytes a map
+#ifndef FFT_BAND_SHIFT
+#define FFT_BAND_SHIFT 4
+#endif
+#ifndef FFT_BAND_SLOTS
+#define FFT_BAND_SLOTS 4
+#endif
+#define BAND_SHIFT FFT_BAND_SHIFT
+#define BAND_ROWS (1 << BAND_SHIFT)
+#define BAND_BYTES ((u16)(2 * BAND_ROWS * SC_BYTES_MAX))
 #endif
 #endif
 #endif
@@ -628,10 +637,19 @@ typedef char SceneWorkFitsAmsBlock[(SC_BUFFER_BYTES+sizeof(Work)+2UL<=65520UL)?1
 // not reserved at the worst case any more (bootstrap_files.inc), so the guard counts the
 // same thing the battle allocates; MAP_NMAX is only the ceiling the buffer may grow to.
 #define NAV_ENVELOPE ((u32)MAP_N * 20U)
+// The banded colour cache shrinks to fit (band_reserve), so the guard counts the
+// one slot it never goes below. It used to count nothing at all, which is how a
+// battle reaching its first reach drop with 2.5 KB free passed the guard and then
+// faulted on a cache that was never there (campaign/QA.md B09).
+#ifdef FFT_BANDED_VIEWS
+#define BAND_RAM ((u32)BAND_BYTES + 4U)
+#else
+#define BAND_RAM 0UL
+#endif
 // What a battle allocates beyond its program (game_init, bootstrap_files.inc): State and Save,
 // the depth envelope, the scene and Work, the actor cache, the map envelope, AMS's headers
 #define BATTLE_RAM_BYTES (BATTLE_STORAGE_BYTES + FFT_CORE_DEPTH_MAX + SC_BUFFER_BYTES \
-    + sizeof(Work) + AC_N * (UNIT_FB + 4UL) + NAV_ENVELOPE + COMPANION_RAM + 5 * 4)
+    + sizeof(Work) + AC_N * (UNIT_FB + 4UL) + NAV_ENVELOPE + COMPANION_RAM + BAND_RAM + 5 * 4)
 #define COMPANION_RAM (FFT_CORE_COMPANION_MAX + 4U)  // its block and AMS's header (preloaded)
 #endif
 #if MOD_CORE
@@ -1789,21 +1807,13 @@ static const u8 hide_pat[2] = { 0xCC, 0x33 };   // 2-pixel dashes (picked over t
 // 16-row bands, four of them: at equal RAM, four 16-row slots beat two 32-row
 // ones (+3.6 % against +4.3 % on the reach case). Both stay overridable, which
 // is how the capacity curve of campaign/CORE_REACH_ARCHIVE.md was measured.
-#ifndef FFT_BAND_SHIFT
-#define FFT_BAND_SHIFT 4
-#endif
-#ifndef FFT_BAND_SLOTS
-#define FFT_BAND_SLOTS 4
-#endif
-#define BAND_SHIFT FFT_BAND_SHIFT
-#define BAND_ROWS (1 << BAND_SHIFT)
-#define BAND_BYTES ((u16)(2 * BAND_ROWS * SC_BYTES_MAX))
 #ifdef FFT_BAND_LZSA1
 #define BAND_UNPACK(s, d) lzsa1_asm((s), (d))
 #else
 #define BAND_UNPACK(s, d) zx0_unpack((s), (d))
 #endif
-static u8 *band_buf;                      // FFT_BAND_SLOTS entries of BAND_BYTES
+static u8 *band_buf;                      // band_slots entries of BAND_BYTES
+static u8 band_slots;                     // what the battle left room for, 0 none
 static s16 band_key[FFT_BAND_SLOTS];      // the band each holds, -1 empty
 static u8 band_rot[FFT_BAND_SLOTS];
 static u16 band_age[FFT_BAND_SLOTS], band_clock;
@@ -1812,10 +1822,20 @@ static void band_empty(void)
     u8 k; for (k = 0; k < FFT_BAND_SLOTS; k++) { band_key[k] = -1; band_age[k] = 0; }
     band_clock = 0;
 }
+// Sized to what the battle actually left free, not to what the four slots want:
+// Orbonne reaches its first reach drop with ~2.5 KB free where FFT_BAND_SLOTS
+// wants 5,632, the lazy malloc failed there, and band_get() then decoded into
+// address 0 -- "Error: Protected memory" (campaign/QA.md B09). Halving down
+// keeps every map with the room on four slots; Orbonne runs on two.
 static u8 band_reserve(void)
 {
+    u8 k;
     if (band_buf) return 1;
-    band_buf = malloc(FFT_BAND_SLOTS * BAND_BYTES);
+    for (k = FFT_BAND_SLOTS; k; k >>= 1) {
+        band_buf = malloc((u32)k * BAND_BYTES);
+        if (band_buf) break;
+    }
+    band_slots = k;
     band_empty();
     return band_buf != RT_NULL;
 }
@@ -1831,14 +1851,15 @@ static u8 *band_get(u8 rot, s16 b, u16 *nrows)
 {
     const u8 *v, *index, *base;
     u16 nb; u8 k, worst;
+    if (!band_reserve()) return RT_NULL;  // no cache: the caller keeps its rows
     if (++band_clock == 0) band_empty();  // the ages never outlive their counter
-    for (k = 0; k < FFT_BAND_SLOTS; k++)
+    for (k = 0; k < band_slots; k++)
         if (band_key[k] == b && band_rot[k] == rot) {
             band_age[k] = band_clock; *nrows = band_rows_of(b);
             return band_buf + k * BAND_BYTES;
         }
     worst = 0;                            // least recently used
-    for (k = 1; k < FFT_BAND_SLOTS; k++) if (band_age[k] < band_age[worst]) worst = k;
+    for (k = 1; k < band_slots; k++) if (band_age[k] < band_age[worst]) worst = k;
     k = worst;
     v = views[rot];
     nb = (u16)(((u16)SC_H + BAND_ROWS - 1) >> BAND_SHIFT);
@@ -1990,7 +2011,9 @@ static const u8 *unpack_colours(u8 rot)
         s16 b_,nb_=(s16)(((u16)SC_H+BAND_ROWS-1)>>BAND_SHIFT);
         for(b_=0;b_<nb_;b_++){
             u16 n_; u8 *d_=band_get(rot,b_,&n_);
-            u16 bytes_=(u16)(n_*SC_BYTES),o_=(u16)((u16)(b_<<BAND_SHIFT)*SC_BYTES);
+            u16 bytes_,o_;
+            if(!d_)break;                 // out of RAM: the rows already there stay
+            bytes_=(u16)(n_*SC_BYTES);o_=(u16)((u16)(b_<<BAND_SHIFT)*SC_BYTES);
             memcpy(scene_l+o_,d_,bytes_);
             memcpy(scene_d+o_,d_+bytes_,bytes_);
         }
@@ -2210,8 +2233,10 @@ static void scene_rows(s16 y, s16 n)
     s16 end=(s16)(y+n);
     while(y<end){
         u16 bn_; u8 *d=band_get(scene_rot,(s16)(y>>BAND_SHIFT),&bn_);
-        s16 first=(s16)(y&~(BAND_ROWS-1)),take=(s16)(first+(s16)bn_-y);
-        u16 off=(u16)((u16)(y-first)*SC_BYTES),bytes;
+        s16 first,take; u16 off,bytes;
+        if(!d)return;                     // out of RAM: the rows already there stay
+        first=(s16)(y&~(BAND_ROWS-1));take=(s16)(first+(s16)bn_-y);
+        off=(u16)((u16)(y-first)*SC_BYTES);
         if(take>(s16)(end-y))take=(s16)(end-y);
         bytes=(u16)(take*SC_BYTES);
         memcpy(scene_l+(u16)(y*SC_BYTES),d+off,bytes);
@@ -5610,7 +5635,7 @@ release(void)
     sbuf = vbuf = RT_NULL;
 #ifdef FFT_BANDED_VIEWS
     if (band_buf) free(band_buf);
-    band_buf = RT_NULL; band_empty();
+    band_buf = RT_NULL; band_slots = 0; band_empty();
 #endif
 #ifdef FFT_CHAPTER
     scene_capacity=0;
@@ -5657,7 +5682,7 @@ void game_init(void)
     navbuf=RT_NULL;nav_capacity=0;
     sbuf=vbuf=RT_NULL;acache=RT_NULL;
 #ifdef FFT_BANDED_VIEWS
-    band_buf=RT_NULL;
+    band_buf=RT_NULL;band_slots=0;
 #endif // reset before any allocation can fail
     scene_capacity=0;
 #endif
