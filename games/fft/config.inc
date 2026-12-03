@@ -34,6 +34,46 @@ enum {
 // the clock then ends on it, as it would have on its own turn.
 #define DEBUG_CAST 2
 #if defined(FFT_CHAPTER) && MOD_CORE
+// Entry k of a unit's debug action list: Attack, its command's abilities, its Secondary's,
+// and then EVERY ability the effect index names. That tail is what makes the page useful for
+// the effects: Orbonne's eleven units know ONE Sword Art between them, so the other ten banks
+// could not be put on screen at all. An ability nobody learned casts all the same -- the page
+// skips `can_use` on purpose, and `skill_range` reads the ability table, not what the unit
+// learned. The list is the CORE's because `ffex` is (fx_bank.h) and SCREENS has no
+// `resource_file`; an ability that is both learned and indexed simply appears twice.
+static u16 debug_action(u8 who, u8 k, u8 *count)
+{
+    u8 n1 = (u8)known(who, 255), n2 = (u8)known2(who, 255), n3 = 0;
+#ifdef FFT_FX_BAKED
+    u16 nfx = 0;
+    const u8 *e = fx_index(&nfx);
+    n3 = (u8)nfx;
+#endif
+    *count = (u8)(1 + n1 + n2 + n3);
+    if (!k) return NO_ABIL;                      // Attack: the weapon, the menu's first entry
+    k--;
+    if (k < n1) return known(who, k);
+    k = (u8)(k - n1);
+    if (k < n2) return known2(who, k);
+#ifdef FFT_FX_BAKED
+    k = (u8)(k - n2);
+    if (e && k < n3) { const u8 *r = e + (u16)FXI_ENTRY * k; return (u16)((u16)r[0] << 8 | r[1]); }
+#endif
+    return NO_ABIL;
+}
+
+#ifdef FFT_MODULES
+// SCREENS draws the entry and stores it on ENTER, so the core hands it over in the module's
+// own context -- before the input AND before the drawing, since the row moves in between.
+// Only while the cast page is up: this loads the image, and an ordinary frame must not.
+static void debug_publish(void)
+{
+    ModCtx *c; u8 n; u16 ab = debug_action(st.dbg_act, st.dbg_row, &n);
+    mod_call(MOD_SCREENS, 255, 0); c = mod_context(MOD_SCREENS);
+    c->cast_ability = ab; c->cast_ref = n;
+}
+#endif
+
 static void debug_cast_begin(void)
 {
     Unit *u = &st.unit[st.dbg_act];
@@ -52,13 +92,24 @@ static void debug_cast_begin(void)
 // Avoid loading a module on ordinary game frames; the chapter core is near64K.
 static u8 config_update(void)
 {
-    u8 r = st.config || input_pressed(K_MODE|K_CATALOG) ? (u8)mod_call(MOD_SCREENS,2,0) : 0;
+    u8 r;
+    if (!st.config && !input_pressed(K_MODE|K_CATALOG)) return 0;
+#ifdef FFT_CHAPTER
+    if (st.config == 4) debug_publish();         // the entry the page is standing on
+#endif
+    r = (u8)mod_call(MOD_SCREENS,2,0);
 #ifdef FFT_CHAPTER
     if (r == DEBUG_CAST) { debug_cast_begin(); return 1; }
 #endif
     return r;
 }
-static void config_draw(void){mod_call(MOD_SCREENS,3,0);}
+static void config_draw(void)
+{
+#ifdef FFT_CHAPTER
+    if (st.config == 4) debug_publish();         // ...again: the input above may have moved it
+#endif
+    mod_call(MOD_SCREENS,3,0);
+}
 #else
 #ifdef FFT_CHAPTER
 #include "debug_battle.inc"
