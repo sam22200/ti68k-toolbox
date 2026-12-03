@@ -215,7 +215,7 @@ traverse, avec ses propres outils aux étages 1, 2 et 5 :
 | **interface** | `interface.py`, `status_glyphs.py` | `slot_icons.py` | `check_interface.py` |
 | **textes** | `item_help.py`, `story_text.py` | fonte proportionnelle | `shop_scene.py` |
 | **monstres** | `monster_body_assets.py` | `monster_body_bank.py` | `monster_body_review.py` |
-| **effets** | `effect_anim.py` | `effect_export.py` / `effect_shape.py` | `effect_review.py`, `swordart_gif.py` |
+| **effets** | `effect_anim.py` | `effect_export.py` / `effect_shape.py`, pilotés par `effect_manifest.py` + `campaign/effects.json` | `effect_review.py`, `swordart_gif.py`, `effects-check` |
 
 **Les étages 3, 4, 6, 7 et 8 sont les mêmes pour tout le monde**, et ce sont
 ceux où ça se perd. Un extracteur générique, c'est donc :
@@ -232,7 +232,19 @@ ceux où ça se perd. Un extracteur générique, c'est donc :
    réelle (59,5 et 30 im/s rééchantillonnés à 20, ×1), nommée d'après l'effet
    et filmée sur un plateau réduit au duel ;
 4. un **étage 6 commun** -- tout ce qui est donnée part dans une archive lue en
-   place, et le programme ne garde que du code.
+   place, et le programme ne garde que du code ;
+5. un **étage 9 commun, le manifeste** -- la commande qui a produit l'asset,
+   enregistrée avec le **SHA-256 de ses octets**. Les effets l'ont depuis le
+   2026-12-03 : `campaign/effects.json`, une entrée par effet (aptitude, fichier
+   disque, `--keep`/`--scale`/`--fit`, pool, tête caméra, hash, taille, images,
+   ticks, boîte), lue par `tools/effect_manifest.py`. Le Makefile construit à
+   travers lui, l'index `ffex` est engendré depuis lui, et `make test` réexporte
+   chaque banc depuis l'ISO et compare les empreintes (`effects-check`).
+   **L'export est déterministe** : même disque, mêmes arguments, mêmes octets.
+   C'est ce qui rend « 50 à 70 effets extraits de l'ISO » rejouable, et c'est
+   le modèle à reprendre pour les autres familles -- les arguments vivaient
+   avant dans le Makefile ET dans la feuille de décision, et ils ont divergé
+   (E163 avait perdu son `--fit 400` d'un côté seulement).
 
 ---
 

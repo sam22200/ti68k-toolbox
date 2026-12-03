@@ -879,6 +879,45 @@ What the seven ship as, all in four greys:
 whole thing takes longer. Truncating it is a bug -- the first comparison did it
 and Meteor never showed its impact.
 
+### THE PER-ABILITY GATE ONLY MEASURES ONCE THE INDEX LINE EXISTS  (2026-12-03)
+
+`check_capacity_render.py --case battle-fx --fx-abil 0x0a1 --combat-fx
+--fx-baked --fx-keep --report-only` is the number that decides whether an effect
+is affordable. It stages THAT ability's bank on the thirteen-actor board and
+prints `ordinary peak N/360000`.
+
+**It answers even when the ability has no line in `ffex`, and the answer is
+meaningless.** Icewolf Bite was measured at 351,064 for a day on the strength of
+it; the chapter simply had no entry for 0x0a3, so the carrier drew no effect at
+all and what got measured was the board. Put the index line in FIRST, rebuild
+`data/ffex.bin`, then measure. The four Mighty Sword arts, measured properly:
+
+    0x09b Stasis Sword     322,626      the cheap end of the shipped set
+    0x09e Lightning Stab   329,264
+    0x0a1 Blastar Punch    404,648
+    0x0a2 Hellcry Punch    406,084
+    0x0a0 Shellbust Stab   418,086
+    0x0a3 Icewolf Bite     419,534      over Meteor's line, ACCEPTED
+
+**The line is 418,810 and not 360,000.** 360,000 is the ordinary frame budget and
+`check_capacity_render.py` asserts on it, which is why the per-ability
+measurement is run with `--report-only`. The frames that DRAW an effect run from
+the module image and were accepted at Meteor's 418,810 on 2026-12-01
+(`campaign/COMBAT_FX.md`). Icewolf Bite's 419,534 is 724 cycles past it and was
+accepted on 2026-12-03 on the reel: **at the real rate it plays at, it reads
+fine.** A number that close to the line is settled by watching it at x1, not by
+arithmetic -- which is the whole reason the reel exists.
+
+### `ti-cycles` TOOK ONLY 64 `--file`, AND THE CHAPTER PASSED IT  (2026-12-03)
+
+Adding the four Mighty Sword banks took the chapter run to 68 archived banks and
+every capacity check died on `more than 64 --file` -- a message from the host
+emulator, not from the game, so it reads like a tooling accident rather than a
+budget. `NVAR` in `tools/m68kbench/ti-cycles.c` is the emulated VAT's capacity;
+it is now 192, and the table has 32 KB before `FONT_ADDR`, so it costs nothing.
+**Expect to meet it again** as the effect list grows: fifty effects is fifty
+more banks.
+
 ## 7. What the engine has to provide
 
 * **`FFT_FX_KEEP`** (`fx_keep.inc`). The finished picture -- dimmed scenery plus
@@ -2321,6 +2360,96 @@ shows the whole of it; it is now `effect_film_ps1.py`'s default. **The tell
 that an aim did not even cast is that the screen never DIMS**: a staged ability
 darkens the picture, so a film whose minimum brightness never drops is a film
 of a menu.
+
+## 11m. THE PIPELINE IS A FILE, AND ITS HASH IS THE CONTRACT  (2026-12-03)
+
+The goal is fifty to seventy effects coming off the ISO and onto the
+calculator, and **the same ISO must give the same bytes next year**. That is not
+true of a recipe written in prose: it is true of one command recorded with the
+hash of what it produced.
+
+`games/fft/campaign/effects.json` is that record, one entry an effect:
+
+    {
+      "ability": "0x0a2", "name": "Hellcry Punch", "effect": 170,
+      "kind": "bank", "bank": "ffe170",
+      "args": ["--keep", "1,5"], "pool": "fx", "head": 82,
+      "why": "la lame (em5) et la fumee a sa BASE (em1); em9 coiffait la pointe",
+      "sha256": "219a84a7...", "bytes": 4723, "images": 15, "images_total": 15,
+      "ticks": 30, "box": "45x82", "real_head": 82
+    }
+
+`games/fft/tools/effect_manifest.py` is the only thing that reads it:
+
+    effect_manifest.py build 0x0a2 --out data/ffe170.bin   what the Makefile runs
+    effect_manifest.py index                               the ffex argument list
+    effect_manifest.py check [0x0a2 ...]                   re-export, compare hashes
+    effect_manifest.py record [0x0a2 ...]                  refresh after a verdict
+    effect_manifest.py list                                the table, for a human
+
+**The export is byte-deterministic** -- same disc, same arguments, same bytes,
+verified -- so `check` is a real gate and not a smell test. It is wired into
+`make -C games/fft/campaign test` as `effects-check`; without the local ISO it
+says which entries it could not rebuild and checks the hashes of the files on
+disk for the rest.
+
+### WHY: the arguments lived in three places and they drifted
+
+The trim used to be typed into the campaign `Makefile`, written again in the
+`EFFECT_CHOICES.md` row, and typed a third time by whoever was filming the reel.
+They diverged, quietly and more than once:
+
+* **E163 lost its `--fit 400`** in the Makefile while the sheet still claimed
+  it, so the shipped Stasis Sword was not the one the verdict was given on.
+* **E170's `--keep`** was corrected in the sheet and not in the Makefile on the
+  same afternoon, and the reel filmed the sheet's version.
+
+A bank whose command was never recorded cannot be made again from the ISO; a
+bank whose command is recorded in three places cannot be made again either,
+because you do not know which copy is the one that ran. One file, and the
+Makefile and the `ffex` index both read it.
+
+### THE COMPOSITION: which skill does which step
+
+Ripping one effect is three skills in order, and each hands the next a named
+artefact rather than a description:
+
+    ti-port-ps1     the disc, read with psxiso.py / extract.py; the decompilation
+                    (sources/fft_decomp) names the overlay and says what it does
+          |         -> EFFECT/Exxx.BIN, and a PICTURE-or-GENERATOR answer
+          v
+    fft-assets      references/effect-catalog.md says which kind it is;
+    (this file)     effect_anim.py --ti-roles ranks the emitters; a HUMAN picks
+                    the object; effect_export.py bakes the bank; effect_review.py
+                    draws the four-panel sheet and swordart_gif.py the PS1-vs-TI
+                    reel; a HUMAN gives the verdict at x1
+          |         -> the `--keep`/`--scale`/`--fit` line, and a pinned reel
+          v
+    effects.json    the line is recorded with the hash of what it produced,
+                    by `effect_manifest.py record`; the Makefile builds from it
+          |         -> data/ffeNNN.89y, an ffex entry, a row in EFFECT_CHOICES.md
+          v
+    ti-commit       branch, tests (`effects-check` included), merge
+
+**The two human steps are step 2 (which emitter is the object) and the verdict.**
+Everything on either side of them is a command that can be replayed, and
+`effects-check` is what proves it still replays the same.
+
+### ADDING THE FIFTY-FIRST EFFECT
+
+1. `effect_catalog.py` / `effect-catalog.md`: PICTURE or GENERATOR. A picture
+   ships as a bank, always, whatever the resident costs that week.
+2. `effect_anim.py <id> --ti-roles`, pick the emitters, `--keep` them.
+3. `effect_review.py` for the sheet, `swordart_gif.py` for the reel, pin both
+   with `ti-view --decision`, get the verdict at x1.
+4. Add the entry to `effects.json` with its `args`, `pool`, `head` and `why`,
+   leaving `sha256` empty.
+5. Add `ffeNNN` to `FX_BANKS` in the campaign Makefile, to `packages/core.json`,
+   and write the two-line rule that calls `effect_manifest.py build`.
+6. `effect_manifest.py record 0xNNN` fills the hash and the figures.
+7. Measure it: index line first, then `check_capacity_render.py --fx-abil`
+   `--report-only` against 418,810.
+8. The row goes into `EFFECT_CHOICES.md`, and `make test` keeps it honest.
 
 ## 12. How to not waste a day
 

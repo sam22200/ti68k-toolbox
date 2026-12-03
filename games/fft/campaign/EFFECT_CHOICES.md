@@ -55,7 +55,19 @@ elles la porte mesurait un chapitre qui ne connaissait pas ces aptitudes) :
 
 Pour mémoire, Stasis Sword mesure 322 626 et Lightning Stab 329 264 : les quatre
 Mighty Sword sont les effets les plus chers du lot, et Icewolf Bite est le seul
-à dépasser la ligne de Meteor. **Décision en attente.**
+à dépasser la ligne de Meteor. **Verdict rendu le 2026-12-03 : les quatre sont
+acceptés, Icewolf Bite compris** -- 724 cycles au-dessus de la ligne, et à la
+vitesse réelle de la bobine il se lit parfaitement. Un écart aussi serré se
+tranche en regardant à ×1, pas en arithmétique.
+
+**Et la commande de chaque effet n'est plus ici.** Elle vit dans
+`campaign/effects.json`, une entrée par effet avec le **SHA-256 des octets
+qu'elle produit** ; `../tools/effect_manifest.py` la lit, le Makefile construit
+à travers lui, l'index `ffex` en est engendré, et `make test` réexporte chaque
+banc depuis l'ISO pour comparer les empreintes (`effects-check`). Les colonnes
+« Retenu » ci-dessus restent la trace du verdict humain ; **en cas de doute,
+c'est le manifeste qui dit ce qui a été construit** -- E163 avait perdu son
+`--fit 400` dans le Makefile alors que cette feuille le revendiquait encore.
 
 **Les colonnes Octets et Images datent d'avant le 2026-12-02.** Le verdict (la
 liste `--keep`) tient toujours ; ce qui a changé, c'est le pool : 23 090 octets
