@@ -2361,6 +2361,33 @@ that an aim did not even cast is that the screen never DIMS**: a staged ability
 darkens the picture, so a film whose minimum brightness never drops is a film
 of a menu.
 
+## 11l. THE EFFECTS SHIP, AND THE ONLY BATTLE THAT CASTS ONE DOES NOT RUN  (2026-12-03)
+
+The thirteen banks and the three native programs are in `FX_BANKS`, in `ffex` and in
+`packages/core.json`, and `fftbat` is built with `-DFFT_COMBAT_FX -DFFT_FX_KEEP
+-DFFT_FX_BAKED -DFFT_FX_BANKS -DFFT_FX_IMAGE`: the layer is on, and the battle
+starts with it on. **Seeing one cast in a real battle is another matter.**
+
+Chapter I has two battles. **Gariland has no Sword Art user at all** -- squires and
+thieves -- so nothing in it reaches the index. **Orbonne does**: u2 is Agrias
+(job23, Holy Sword: 0x09b..0x09f) and u1 is Gaffgarion (job52, Night Sword 0x0a5),
+both guests, both AI. And the Orbonne battle **dies with `Error: Protected memory`
+on Agrias's turn**, a few seconds after the field is drawn (`campaign/QA.md` B09).
+
+**It is not the effect layer.** The same walk with an EMPTY `ffex` -- the index
+rebuilt with no rows, core 773,513 bytes instead of 776,882 -- crashes in the same
+place. The honest reading is that Orbonne's battle has never run on hardware:
+`CORE_PACKAGES.md` records Gariland, 2026-11-22, as the first and only battle seen
+running with this core.
+
+**So do not try to film a shipped effect through the game yet.** What exists, and
+what the verdicts were given on, is the PS1-vs-TI reel: `swordart_gif.py` films the
+TI side from the carrier's own framebuffer on Gariland's real board. And beware the
+carrier as a DEMO: `check_capacity_render.c` built without `-DRT_CYCLES` runs in
+TiEmu and loops the action, but with `-DCAP_FX_ABIL` alone it played the cut-away
+and drew no picture -- the staging the check does around it is part of what makes
+the bank draw.
+
 ## 11m. THE PIPELINE IS A FILE, AND ITS HASH IS THE CONTRACT  (2026-12-03)
 
 The goal is fifty to seventy effects coming off the ISO and onto the
