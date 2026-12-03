@@ -1,0 +1,161 @@
+# FFT combat checks — a battle's actions, and above all: THE EFFECT MUST FIRE
+
+What to run, and in what order, to be sure a Final Fantasy Tactics battle still
+does what it is supposed to do when a unit acts. The list grows; **add a check
+here whenever a combat failure is found and fixed**, with the evidence that
+proved it (`## Adding a check`, at the bottom).
+
+**The rule this skill exists for.** An effect that is a PICTURE must be seen on
+the battlefield. The layer fails silently by design — a missing binding, a block
+too small, an ability absent from the index all end in `return 0` — so "the
+battle did not crash" and "the damage landed" prove **nothing** about the
+picture. Only a measured frame does.
+
+---
+
+## 1. Offline, no build (seconds)
+
+```sh
+make -C games/fft/campaign effect-pool-test
+```
+
+Every shipped bank must fit the pool the **smallest map** can offer. Block 0 is
+the companion's block (`FFT_CORE_COMPANION_MAX`), block 1 is the **pathfinding
+buffer**, and `nav_reserve` sizes that one from the loaded map: `MAP_N * 20`
+bytes. A map smaller than the one the banks were exported against offers less
+than `campaign/Makefile`'s `FX_POOL` promised the exporter, `fx_bank_borrow`
+takes its `raw > cap` exit, `fxb_frames` goes to zero and the bank stands down —
+the wash still runs, the map dims, the damage lands, **no picture is ever
+drawn**. That is QA.md B10: Orbonne's 140 nodes gave 2,800 bytes against Stasis
+Sword's 2,841. `NAV_FLOOR` (`fft.c`) makes the promise real and this check keeps
+it real.
+
+## 2. On the PC, headless (a minute)
+
+```sh
+make -C games/fft/campaign test          # the whole suite
+```
+
+The combat ones inside it: `combat-fx-test`, `fx-parade-test` (every indexed
+effect is reachable and costs no second hit), `catalog-fx-test` (the layer
+switched off plays exactly what a build with no `ffex` plays), `debug-cast-test`
+(the hidden page reaches any unit and any of its actions).
+
+**What the PC cannot tell you.** Only the TI package defines `FFT_FX_BANKS`, and
+the PC's `fx_pool_block` hands back a static `pc1[3000]` instead of the live
+buffer — **no PC check exercises a two-part bank at all**. Anything about bank
+storage is decided at step 1 or step 3, never here.
+
+## 3. The film: the TI binary, headless (seconds per effect)
+
+The decisive check, and the one to reach for first when "the effect does not
+play". `ti-cycles` runs the real 68000 program with no emulator and writes one
+PNG a frame.
+
+```sh
+# a) the key script, written by the game itself -- never by hand
+make -C games/fft/campaign gen-cast-keys
+cd games/fft/campaign/x/qa/fxdata
+../gen-cast-keys 9 /path/keys.txt 101        # ENTRY, OUT, SCENARIO (101 Orbonne, 261 Gariland)
+#   -> prints the ability, the frame the action starts on, and exits non-zero
+#      if the cast never fired. Loop over the entries to find the ability you want.
+
+# b) the film: ONE run writes the whole thing
+FILES=$(... --file per data file ...)
+ti-cycles --arg 101 --keys /path/keys.txt --frames N --png 'film/%03d.png' $FILES fxfilm.89z
+```
+
+`gen_cast_keys.c` drives the PC build to the DEBUG page's Cast action, **walks
+the cursor onto a target the battle itself says is legal** and presses
+confirmations only while the action has not started. Hand-counted scripts do not
+work: a reach may want one confirmation or three, and a single-target ability
+refuses every tile until a unit the reach accepts is under the cursor — six of
+eleven Sword Arts never fired from a hand-written script, and the empty films
+were blamed on the effects.
+
+The carrier is the battle built with `-DRT_CYCLES -DRT_CYCLES_FILM` plus the
+shipping flags (`-DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS
+-DFFT_FX_IMAGE`). **Do not `-pack` it**: the packed loader calls a ROM entry
+`ti-cycles` does not emulate and the run stops at 646 cycles. `#undef off` after
+`tigcclib.h` (its power-off macro eats `u16 off` in `fx_bank.h`).
+
+### Reading a film — the measurement, not the impression
+
+**Never conclude from watching a GIF.** The first Stasis Sword capture was
+reported as "the effect plays" and was thirteen consecutive pixel-identical
+frames. Measure:
+
+```python
+d = [abs(frame[i] - frame[i-1]).sum() for i in range(1, n)]   # crop 160x100 first
+```
+
+* a run of `d == 0` across the dark period = **the wash ran empty**, the bank
+  stood down (go to step 1);
+* a bright shape distinct from the scenery, changing every frame = the picture
+  is drawn.
+
+Assemble with ffmpeg, never PIL — PIL silently drops a frame identical to the
+one before, so every still moment runs short:
+
+```sh
+ffmpeg -y -framerate 15 -i film/%04d.png -vf palettegen=max_colors=5 pal.png
+ffmpeg -y -framerate 15 -i film/%04d.png -i pal.png -lavfi paletteuse=dither=none -loop 0 out.gif
+```
+
+`max_colors=5`, not 4: `palettegen` reserves its last slot for transparency and
+four leaves three colours, merging the two greys.
+
+## 4. The calculator, last of all
+
+Only for what the PC and `ti-cycles` cannot run: the real grayscale driver, the
+real AMS heap, the archive. One pass, at a milestone.
+
+```sh
+ti-emu restart tools/patches/hw3patch/hw3patch.89z \
+    games/fft/campaign/x/build-packages/fft-core.89g \
+    games/fft/campaign/x/build-packages/chapter-01.89g   # TI_WINDOW_WAIT=500, ~75 s
+ti-key HOME CLEAR 'hw3patch()' ENTER        # once per fresh state
+ti-key CLEAR 'fftbat(101)' ENTER            # the battle door, no story to walk
+ti-mem heap                                 # the blocks: nav, companion, zone, scene
+python3 games/fft/tools/fftmem.py battle    # mode, units, and the DEBUG page's cast
+```
+
+Drive the cast from RAM, not from screenshots: `fftmem.py battle` prints
+`PAGE 4 row 1 cast uN entry E abil 0xXXX`, so a loop can press RIGHT until the
+ability it wants is standing there. Reach it with `CATALOG`, `ALPHA`, `DOWN`,
+`DOWN`, `ENTER`, `DOWN`, then RIGHT per entry.
+
+Take a capture only for the picture itself, and start `ti-gif` **before** the
+last confirmation — once the action has started it is too late, and
+`ti-shot` afterwards catches only the damage numbers.
+
+### Traps on the calculator
+
+* **`ti-gif` swallows `ti-key` presses** while recording: use `--hold 2.0`.
+* **An ENTER too many re-fires the cast** from `M_AREA` and can leave the battle
+  in `M_ACT` with no way back; press one at a time and read the mode between.
+* **Never `ti-emu save`** — it opens the GTK file chooser, which breaks TiEmu's
+  keyboard handling until a restart.
+* The core changes whenever `fft.c` does, so a `TI_STATE` holding an installed
+  core is stale after any battle change: send the groups again.
+
+---
+
+## The checklist
+
+| # | Check | Where |
+|---|---|---|
+| 1 | Every bank fits the smallest map's pool | `make effect-pool-test` |
+| 2 | Every indexed effect is reachable, costs no second hit | `make fx-parade-test` |
+| 3 | CATALOG off plays exactly a no-`ffex` build | `make catalog-fx-test` |
+| 4 | The DEBUG page reaches any unit and any of its actions | `make debug-cast-test` |
+| 5 | The picture is really drawn, per ability | the film, step 3 |
+| 6 | The battle still allocates and draws on hardware | step 4 |
+
+## Adding a check
+
+A combat failure that was found and fixed leaves two things behind: the smallest
+automatic check that would have caught it, and the row above. Prefer, in order:
+offline over PC, PC over film, film over emulator. Prove a new check by breaking
+the thing on purpose and watching it fail — `effect-pool-test` was proved by
+lowering `NAV_FLOOR` back to 2,800 and seeing it name `ffe163` and `ffe164`.
