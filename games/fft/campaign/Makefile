@@ -14,7 +14,8 @@ PACKAGE_CORE ?= $(PILOT_PACKAGE_DIR)/fft-core.89g
 DISC := $(ROOT)/roms/ps1/Final Fantasy Tactics (USA)/Final Fantasy Tactics (USA).cue
 # The nine ripped abilities, one decoded bank each (effect-catalog.md: every one
 # of them is a PICTURE, so none of them may ever ship as a drawn primitive).
-FX_BANKS := ffe017 ffe031 ffe032 ffe163 ffe164 ffe165 ffe166 ffe172 ffe173
+FX_BANKS := ffe017 ffe031 ffe032 ffe163 ffe164 ffe165 ffe166 ffe172 ffe173 \
+	ffe168 ffe169 ffe170 ffe171
 BANKS := ffs1 ffs2 ffflow fftitle ffbm ffbn ffbo ffbp ffmg ffwm ffcj ffgv0 ffgv1 ffgv2 ffgv3 ffga ffgi ffgd ffcp ffcu ffcw ffca ffcb
 # The battle core is four module banks, built by one rule. Eighty-two checks asked for
 # three of them: a change to the core rebuilt ffbm/ffbn/ffbo and left ffbp from the run
@@ -223,6 +224,7 @@ test: actor-cache-test
 test: unit-blit-test
 test: combat-fx-test
 test: catalog-fx-test
+test: effects-check
 .PHONY: combat-fx-test
 # The combat-effect layer draws and decides nothing: the spec's single-impact
 # acceptance test (campaign/COMBAT_FX.md). Only this target builds FFT_COMBAT_FX.
@@ -385,6 +387,14 @@ fftgar_pc: gariland.c ../fft.c ../fft.h
 # map's own envelope, so it is the SMALLEST map a bank has to play on and not
 # the biggest -- the engine checks the live `nav_capacity` and stands the bank
 # down where it does not fit.
+# THE MANIFEST IS THE SOURCE OF TRUTH FOR EVERY EFFECT'S COMMAND.
+# `effects.json` holds one line an effect -- the trim a human chose, the pool it
+# was judged against, the camera head, and the SHA-256 of the bytes it produced.
+# The rules below call it instead of repeating the arguments, because the
+# arguments used to live here AND in EFFECT_CHOICES.md and they drifted: E163
+# lost its `--fit 400` here while the sheet still claimed it. `make effects-check`
+# rebuilds every bank from the ISO and compares the hashes.
+FX_MANIFEST := effects.json ../tools/effect_manifest.py
 FX_POOL := 9512,3000
 # Half of it, as a DECIMATION TARGET and not as a real pool: an effect exported
 # against it keeps about half its images and unpacks into the full pool at run
@@ -504,30 +514,72 @@ data/.fxpool: Makefile
 	@printf '%s|%s\n' '$(FX_POOL)' '$(FX_GAIN_POOL)' > $@.new
 	@cmp -s $@.new $@ && rm -f $@.new || mv $@.new $@
 
-data/ffe163.bin data/ffe163.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
-	$(PY) ../tools/effect_export.py 163 --keep 0,2,3,4,5,6,9,10 --pool $(FX_POOL) --out data/ffe163.bin
+data/ffe163.bin data/ffe163.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
+	$(PY) ../tools/effect_manifest.py build 0x09b --out data/ffe163.bin
 
 # E173 is Night Sword, the other sword art: same family, same ground anchor.
-data/ffe173.bin data/ffe173.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
-	$(PY) ../tools/effect_export.py 173 --keep 0,1,2 --pool $(FX_POOL) --out data/ffe173.bin
+data/ffe173.bin data/ffe173.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
+	$(PY) ../tools/effect_manifest.py build 0x0a5 --out data/ffe173.bin
+
+# THE FOUR MIGHTY SWORD ARTS (skill set 0x1e), ripped 2026-12-03. Each one is a
+# PICTURE in effect-catalog.md, so each ships as a bank and never as a drawn
+# primitive. The trims were judged on the PS1-vs-TI reels of `swordart_gif.py`,
+# filmed on a duel board; the rows and the numbers are in EFFECT_CHOICES.md.
+#
+# Shellbust Stab keeps its blade (0) AND its smoke (1). Emitter 4 was dropped:
+# it is the impact's light pillar, the vertical column that stood at the end of
+# every take. 0.50 and not TI_SCALE because the blade is 73 px wide and a solid
+# shape pays by the row.
+data/ffe168.bin data/ffe168.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
+	$(PY) ../tools/effect_manifest.py build 0x0a0 --out data/ffe168.bin
+
+# Blastar Punch, and emitter 5 is the half of it that was missing: without it
+# the blade fell and vanished in eight images, with it the animation runs 15
+# images over 30 ticks and the blade STAYS PLANTED.
+#
+# `--fit 164`, which is TWICE the camera's reach and deliberate. The original
+# sweeps a curved blade down across the WHOLE screen, its top off the edge; at
+# `--fit 82` the whole trajectory was squeezed into the camera's 82 rows and the
+# blade came out a 30x72 sliver. Fitting it to 164 doubles the render (0.215 ->
+# 0.440, box 54x147) and the index carries the 82 cap instead, so the top of the
+# fall rides off the top of the screen exactly as it does on the PlayStation.
+# `--scale` is the wrong lever here: the fit dominates it.
+data/ffe169.bin data/ffe169.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
+	$(PY) ../tools/effect_manifest.py build 0x0a1 --out data/ffe169.bin
+
+# Hellcry Punch: the blade is 5 and emitter 1 is the SMOKE AT THE BASE of it --
+# rim 0.00, radial -0.77, the signature of a diffuse emitter. It was missing at
+# first and what read as smoke was 5's tip dissolving at the TOP, the wrong end.
+#
+# EMITTER 9 WAS DROPPED on the 2026-12-03 verdict. It is a 44 px lumpy glyph
+# that sits ON TOP of the blade for the whole impact, and against the original
+# -- a clean blue lance rising out of a white burst at the feet -- it reads as a
+# second puff of smoke at the wrong end. Dropping it also brings the head from
+# 88 px to exactly 82, the camera's reach, so nothing rides off the top any
+# more, and the bank from 6,400 to 4,723 bytes.
+data/ffe170.bin data/ffe170.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
+	$(PY) ../tools/effect_manifest.py build 0x0a2 --out data/ffe170.bin
+
+data/ffe171.bin data/ffe171.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
+	$(PY) ../tools/effect_manifest.py build 0x0a3 --out data/ffe171.bin
 
 # The rest of Orlandu's sword arts, each trimmed the same way: the emitters that
 # carry the OBJECT are kept, the haloes and loose sparks dropped (the per-emitter
 # sheets `--keep <n>` draws are what the choice is made on). Holy Explosion 0x09f
 # is deliberately absent: it is a MIPS routine (update_ring_stack_mesh_state), not
 # a cast of quads, and wants a native primitive rather than a bank.
-data/ffe164.bin data/ffe164.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
+data/ffe164.bin data/ffe164.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
 # Split Punch is its SWORD, and the sword was the one thing that did not read:
 # at 0.414 it was a fifteen-pixel sliver beside Lightning Stab's thirty-three.
 # Emitter 11's shard chain was what cost it that scale. Dropped, the sword (0),
 # its three rising glyphs (1) and its impact (8) fit at full TI_SCALE: 32x175,
 # 32 of 32 images, 333,826 -- the glyphs are free, same peak frame either way.
-	$(PY) ../tools/effect_export.py 164 --keep 0,1,8 --fit 400 --pool $(FX_POOL) --out data/ffe164.bin
+	$(PY) ../tools/effect_manifest.py build 0x09c --out data/ffe164.bin
 
-data/ffe165.bin data/ffe165.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
-	$(PY) ../tools/effect_export.py 165 --keep 0,3,5 --pool $(FX_POOL) --out data/ffe165.bin
+data/ffe165.bin data/ffe165.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
+	$(PY) ../tools/effect_manifest.py build 0x09d --out data/ffe165.bin
 
-data/ffe166.bin data/ffe166.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
+data/ffe166.bin data/ffe166.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
 # Lightning Stab drops its bolts and keeps its BLADE, which is the thing that
 # reads. They were also what made it the one effect that could not grow: a row
 # is stored as ONE run, the bolt is diagonal, and most rows then spanned from
@@ -537,10 +589,10 @@ data/ffe166.bin data/ffe166.89y &: ../tools/effect_export.py ../tools/effect_ani
 # render and not an upscale. 0.62 puts the blade at 77 px, three times a unit,
 # and measures 339,780; 0.68 is 357,666 and 0.80 is 392,336 -- a solid shape
 # costs about 2,400 cycles a row of box and the wall is right there.
-	$(PY) ../tools/effect_export.py 166 --keep 0,1,8 --scale 0.62 --pool $(FX_POOL) --out data/ffe166.bin
+	$(PY) ../tools/effect_manifest.py build 0x09e --out data/ffe166.bin
 
-data/ffe172.bin data/ffe172.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
-	$(PY) ../tools/effect_export.py 172 --keep 0,3,4 --fit 64 --pool $(FX_POOL) --out data/ffe172.bin
+data/ffe172.bin data/ffe172.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
+	$(PY) ../tools/effect_manifest.py build 0x0a4 --out data/ffe172.bin
 
 # Fire 2, the first spell that is not a sword art, and the first trim where
 # "keep the object, drop the light" MISFIRES. Emitter 0 is the biggest by far
@@ -557,8 +609,8 @@ data/ffe172.bin data/ffe172.89y &: ../tools/effect_export.py ../tools/effect_ani
 # Flare, at the "small" variant: eight of its thirty-six images. The verdict was
 # that a fireball reads by its shape and not by its frame rate, and 3 KB against
 # 6.3 is worth the 3.3 fps.
-data/ffe031.bin data/ffe031.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
-	$(PY) ../tools/effect_export.py 31 --keep 4,5 --pool $(FX_GAIN_POOL) --out data/ffe031.bin
+data/ffe031.bin data/ffe031.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
+	$(PY) ../tools/effect_manifest.py build 0x01f --out data/ffe031.bin
 
 # Haste, and its trim is the finding: its identity is the green roman numerals
 # rising around the unit -- emitter 2, six hundred sprites -- which the first
@@ -567,15 +619,15 @@ data/ffe031.bin data/ffe031.89y &: ../tools/effect_export.py ../tools/effect_ani
 # 35, so x1.6 a unit, which on a 26 px unit is 34 px above the feet = 0.55.
 # The 0.9 that was tried first was twice too big and nothing in the decoded
 # data could have said so.
-data/ffe032.bin data/ffe032.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
-	$(PY) ../tools/effect_export.py 32 --keep 1,2,3,4 --scale 0.55 --pool $(FX_POOL) --out data/ffe032.bin
+data/ffe032.bin data/ffe032.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
+	$(PY) ../tools/effect_manifest.py build 0x020 --out data/ffe032.bin
 
-data/ffe017.bin data/ffe017.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
+data/ffe017.bin data/ffe017.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
 # ...and --speed, because 76 ticks is 2.53 s and the sword arts run 26 to 44.
 # The engine shows image `(wash_t - 1) * frames / ticks`, so a shorter tick count
 # plays the SAME thirty-eight images in less time: 1.40 s, and not one byte
 # different. It is the one lever here that costs nothing at all.
-	$(PY) ../tools/effect_export.py 17 --keep 0,1 --scale 0.55 --speed 1.8 --pool $(FX_GAIN_POOL) --out data/ffe017.bin
+	$(PY) ../tools/effect_manifest.py build 0x011 --out data/ffe017.bin
 
 # The ability -> effect index the engine reads. An `@N` entry is NATIVE: Holy
 # Explosion (0x09f) is a MIPS routine, not a cast of quads, and it is drawn by
@@ -699,15 +751,17 @@ data/ffpz_fire2.bin: ../tools/effect_record.py ../tools/effect_program.py data/f
 data/ffpz_flare.bin: ../tools/effect_record.py ../tools/effect_program.py data/ffsh_flare.bin
 	$(PY) ../tools/effect_record.py 0x01f --prim 4 --table flare --ticks 72 --head 44 --out $@
 
-data/ffex.bin: ../tools/effect_index.py data/ffpz_ring.bin data/ffpz_holy.bin data/ffpz_meteor.bin \
+data/ffex.bin: ../tools/effect_index.py $(FX_MANIFEST) data/ffpz_ring.bin data/ffpz_holy.bin data/ffpz_meteor.bin \
                $(addsuffix .bin,$(addprefix data/,$(FX_BANKS)))
-	$(PY) ../tools/effect_index.py data/ffex.bin \
-		0x09f:@126:82:41:data/ffpz_ring.bin \
-		0x00f:@126:66:77:data/ffpz_holy.bin \
-		0x02c:@126:66*:150:data/ffpz_meteor.bin \
-		0x011:ffe017:40 0x01f:ffe031:44 0x020:ffe032:34 \
-		0x09b:ffe163:82 0x09c:ffe164:82 0x09d:ffe165:82 0x09e:ffe166:77 \
-		0x0a4:ffe172:63 0x0a5:ffe173:79
+	$(PY) ../tools/effect_index.py data/ffex.bin $$($(PY) ../tools/effect_manifest.py index)
+
+# AND THE HASHES ARE A GATE. The export is deterministic -- same disc, same
+# arguments, same bytes -- so a bank that comes out different means the pipeline
+# changed, and somebody has to say so. Needs the local ISO; without it the
+# command says which entries it could not rebuild and checks the rest.
+.PHONY: effects-check
+effects-check: $(FX_MANIFEST)
+	$(PY) ../tools/effect_manifest.py check
 
 
 data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin

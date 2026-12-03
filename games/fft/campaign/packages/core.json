@@ -72,7 +72,11 @@
   "ffe165",
   "ffe166",
   "ffe172",
-  "ffe173"
+  "ffe173",
+  "ffe168",
+  "ffe169",
+  "ffe170",
+  "ffe171"
  ],
  "proposition_format": "FPR1/FPE1/FPT1",
  "service_format": "FSV1",

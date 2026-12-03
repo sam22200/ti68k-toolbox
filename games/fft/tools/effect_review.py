@@ -48,7 +48,23 @@ ROOT = HERE.parents[2]
 CAMPAIGN = HERE.parent / 'campaign'
 PY = str(ROOT / 'tools/pyenv/bin/python')
 TTBIN = ROOT / 'tools/gcc4ti-bin/bin/ttbin2oth'
-POOL = '4132,3000,6448,9510'           # FX_POOL, campaign/Makefile
+def _fx_pool():
+    """FX_POOL, read from `campaign/Makefile` instead of copied.
+
+    IT WAS COPIED, AND IT WENT STALE. The engine dropped to `FXP_MAX 2`
+    (9,512 + 3,000) on 2026-12-02 and this constant still named the four old
+    blocks, so every sheet printed an export command that splits a bank into
+    three or four parts -- which `fx_baked_open` refuses, silently, leaving the
+    effect drawing nothing. The pool list's LENGTH is the engine's block count:
+    there is one true copy of it, and it is the Makefile's.
+    """
+    for line in (CAMPAIGN / 'Makefile').read_text().splitlines():
+        if line.startswith('FX_POOL'):
+            return line.split(':=', 1)[1].strip()
+    raise SystemExit('FX_POOL not found in campaign/Makefile')
+
+
+POOL = _fx_pool()
 CAM_REACH = 82                         # rows cam_target can actually use above the feet
 # A SHEET IS WATCHED, SO IT HAS TO PLAY AT A WATCHABLE RATE, AND AT THE RIGHT
 # ONE. The cap was 35 frames and the duration `66 * step`, which held each
@@ -272,9 +288,20 @@ def build_carrier(abil, work, extra=(), name='render'):
     because it is code.
     """
     binary = work / name
+    # -DFFT_FX_BANKS IS NOT OPTIONAL HERE, AND LEAVING IT OUT DRAWS NOTHING.
+    # `fx_baked.inc` compiles the bank blitter only under it; without it the
+    # carrier resolves the index, opens the bank, runs the wash, dims the
+    # board, moves the camera and prints the damage -- and never puts one
+    # image of the effect on the screen. The sheet still comes out, three TI
+    # panels of Gariland with nothing on them, which reads as "the bank is
+    # broken" and is not. The chapter's own `fftbat` has always had it
+    # (campaign/Makefile), and so does MOD_FX (tools/module.py); this carrier
+    # lost it when the nine shipped effects became recorded programs and
+    # nobody filmed a bank for a while. Found 2026-12-03 on Icewolf Bite.
     sh(['cc', '-std=gnu99', '-O1', '-w', '-DCAP_MENU', '-DCAP_FX_ABIL=%d' % abil,
         *extra, '-o', binary, '-DRT_DRAW_ROWS=100', '-DFFT_COMBAT_FX',
-        '-DFFT_FX_KEEP', '-DFFT_FX_BAKED', CAMPAIGN / 'check_capacity_render.c',
+        '-DFFT_FX_KEEP', '-DFFT_FX_BAKED', '-DFFT_FX_BANKS',
+        CAMPAIGN / 'check_capacity_render.c',
         ROOT / 'runtime/core/rt_core.c', ROOT / 'runtime/platform-sw/rt_sw.c'])
     return binary
 

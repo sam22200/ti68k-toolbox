@@ -26,11 +26,48 @@ above ten is spending somebody else's budget.
 | `0x09d` Crush Punch | E165 | `--keep 0,3,5` | 4 186 | 21 | la pointe, le nuage, les lames de sol |
 | `0x09e` Lightning Stab | E166 | `--keep 0,1,8 --scale 0.62` | 3 824 | 13 | **l'éclair est accessoire, la lame est le sujet** ; agrandie à ~3 hauteurs de perso |
 | `0x09f` Holy Explosion | E167 | natif `@1`, 41 ticks | 0 | — | routine MIPS, pas une fonte de quads : rendue par `fx_ringstack`, zéro archive |
+| `0x0a0` Shellbust Stab | E168 | `--keep 0,1 --scale 0.50` | 4 135 | 11 | le grand croissant (em0) et **sa fumée (em1, `rim` 0,03, radial −0,76, 44 % du rendu), ajoutée le 2026-12-03 sur demande** : l'effet passe de 0,50 à 0,83 s. **em4 a été retiré le 2026-12-02 sur verdict :** une seule cellule d'atlas (39 px, `rim` 0,59, radial +0,19) tenue toute la séquence, c'est-à-dire la colonne de lumière de l'impact, pas un objet -- elle se dressait verticalement sur la victime pendant que le croissant balayait. Le nuage violet em2 porte 44 % du rendu et rien d'autre. À l'échelle 0,55 par défaut il passait de 1,8 % au-dessus du plafond |
+| `0x0a1` Blastar Punch | E169 | `--keep 0,1,5 --fit 164` | 4 421 | 15 | la lame oblique, blanche (em0) dans son enveloppe bleue (em1), **plus em5 (`rim` 0,29, radial −0,84) ajouté le 2026-12-03 : il porte à lui seul la seconde moitié de l'animation**, 8 images / 16 ticks -> 14 / 28, soit 0,53 s -> 0,93 s, et la lame reste plantée. **La lame a été doublée le 2026-12-03 sur verdict** : `--fit 164`, soit deux fois la portée de la caméra. L'original balaie une lame courbe sur TOUT l'écran, sommet hors cadre ; à `--fit 82` toute la trajectoire était comprimée dans les 82 rangées atteintes et la lame sortait en copeau de 30x72. À 164 l'échelle passe de 0,215 à 0,440 et la boîte de 30x72 à 54x147 ; l'index garde le plafond 82, donc le haut de la chute sort par le haut comme sur la PlayStation. **`--scale` est le mauvais levier ici** : le `--fit` le domine. **L'effet le plus grand du disque parmi les onze** : 10 251 px bruts, il ne rentre qu'au quart. Sans `--fit` il monte à 92 px contre 82 atteints par la caméra |
+| `0x0a2` Hellcry Punch | E170 | `--keep 1,5` | 4 723 | 15 | la lame (em5) et **la fumée em1 (`rim` 0,00, radial −0,77), ajoutée le 2026-12-03 : elle se pose à la BASE de la lame**, là où le disque la met. Sans elle, le seul nuage visible était la pointe de em5 en train de se dissoudre, en haut, ce qui se lit comme une fumée mal placée. 0,77 s -> 1,10 s ; **`--ti-roles` classait em0 comme l'objet le plus net et em0 ne dessine rien du tout** -- la planche de contact l'a dit, le classement non. **em9 a été retiré le 2026-12-03 sur verdict :** ce glyphe grumeleux de 44 px se tient SUR LA POINTE de la lame pendant tout l'impact et, face à l'original (une lance bleue nette sortant d'une gerbe blanche au sol), il se lit comme une seconde fumée du mauvais côté. Le retirer ramène aussi la tête de 88 px à 82 exactement, la portée de la caméra, donc plus rien ne sort par le haut, et le banc de 6 400 à 4 723 octets |
+| `0x0a3` Icewolf Bite | E171 | `--keep 0,1` | 1 756 | 9 | **verdict rendu le 2026-12-03.** Le pic de glace (em0) et sa spirale d'éclats (em1) ; **em4 est une lueur diffuse qui coûtait 52 % du rendu** et ne porte rien. Pic 351 064 / 360 000 : sous le budget ordinaire, pas seulement sous le plafond |
 | `0x0a4` Dark Sword | E172 | `--keep 0,3,4 --fit 64` | 3 114 | 22 | le croissant seul ; ses deux gerbes sont un disque blanc qui avale la case |
 | `0x0a5` Night Sword | E173 | `--keep 0,1,2` | 6 385 | 32 | la boule, la lame, la traînée |
 | `0x011` Fire 2 | E017 | `--keep 0,1 --scale 0.55 --speed 1.8 --pool $(FX_GAIN_POOL)` | 5 629 | 29 | **verdict rendu le 2026-11-30 : la variante gain.** 29 images sur 38 à 20,7 fps, et 1,5 Ko de moins que la normale |
 | `0x00f` Holy | E015 | natif `@2`, 56 ticks | 0 | — | `fx_holy` : colonne large à coutures sombres qui descend du ciel, étincelles autour, puis un dôme blanc qui s'ouvre sur la carte. Zéro archive |
 | `0x02c` Meteor | E047 | natif `@3`, 64 ticks, `*` | 0 | — | `fx_meteor` : un rocher traverse l'image, l'impact ouvre le même dôme mais **cabossé**. Zéro archive, et `*` parce que ses émetteurs sont ancrés au centre de la carte |
+
+**Les quatre Mighty Sword (0x0a0..0x0a3) sont expédiées depuis le 2026-12-03.**
+Leurs règles d'export sont dans `campaign/Makefile`, leurs bancs dans
+`FX_BANKS` et dans `packages/core.json`, et leurs lignes dans l'index `ffex` :
+`0x0a0:ffe168:63 0x0a1:ffe169:82 0x0a2:ffe170:82 0x0a3:ffe171:68`. Mesuré après
+l'ajout : noyau 775 744 octets de transport, cœur + chapitre 999 280 stockés.
+
+**Et leur coût par image, mesuré pour la première fois le 2026-12-03** avec
+`check_capacity_render.py --fx-abil`, une fois les lignes d'index en place (sans
+elles la porte mesurait un chapitre qui ne connaissait pas ces aptitudes) :
+
+| aptitude | pic ordinaire | contre 418 810 (Meteor, accepté le 2026-12-01) |
+|---|---|---|
+| `0x0a1` Blastar Punch | 404 648 | −3,4 % |
+| `0x0a2` Hellcry Punch | 406 084 | −3,0 % |
+| `0x0a0` Shellbust Stab | 418 086 | −0,2 % |
+| `0x0a3` Icewolf Bite | **419 534** | **+0,2 %, au-dessus** |
+
+Pour mémoire, Stasis Sword mesure 322 626 et Lightning Stab 329 264 : les quatre
+Mighty Sword sont les effets les plus chers du lot, et Icewolf Bite est le seul
+à dépasser la ligne de Meteor. **Verdict rendu le 2026-12-03 : les quatre sont
+acceptés, Icewolf Bite compris** -- 724 cycles au-dessus de la ligne, et à la
+vitesse réelle de la bobine il se lit parfaitement. Un écart aussi serré se
+tranche en regardant à ×1, pas en arithmétique.
+
+**Et la commande de chaque effet n'est plus ici.** Elle vit dans
+`campaign/effects.json`, une entrée par effet avec le **SHA-256 des octets
+qu'elle produit** ; `../tools/effect_manifest.py` la lit, le Makefile construit
+à travers lui, l'index `ffex` en est engendré, et `make test` réexporte chaque
+banc depuis l'ISO pour comparer les empreintes (`effects-check`). Les colonnes
+« Retenu » ci-dessus restent la trace du verdict humain ; **en cas de doute,
+c'est le manifeste qui dit ce qui a été construit** -- E163 avait perdu son
+`--fit 400` dans le Makefile alors que cette feuille le revendiquait encore.
 
 **Les colonnes Octets et Images datent d'avant le 2026-12-02.** Le verdict (la
 liste `--keep`) tient toujours ; ce qui a changé, c'est le pool : 23 090 octets

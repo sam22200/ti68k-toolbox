@@ -43,9 +43,14 @@ the build. Regenerate it with `games/fft/tools/effect_catalog.py`.
 verdict on a four-panel sheet -- the original, then three TI variants (normale,
 gain disque, fort contraste), each captioned with its own size and frame rate
 and filmed on Gariland's real board by `tools/effect_review.py`. Aim for under
-10 KB a bank. The chosen variant's export line goes into `campaign/Makefile` and
-its row into `campaign/EFFECT_CHOICES.md`, because a bank whose command was
-never recorded cannot be made again from the ISO.
+10 KB a bank. The chosen variant's export line goes into
+`campaign/effects.json` -- ONE entry an effect, its arguments and the SHA-256 of
+the bytes they produced -- and its row into `campaign/EFFECT_CHOICES.md`,
+because a bank whose command was never recorded cannot be made again from the
+ISO, and one recorded in three places cannot either. `tools/effect_manifest.py`
+is what reads it: the Makefile builds through it, the `ffex` index is generated
+from it, and `make -C games/fft/campaign test` re-exports every bank from the
+disc and compares the hashes (`effects-check`).
 [effects-on-ti.md](references/effects-on-ti.md) is where each of its numbers came from
 -- the evidence, not the procedure -- including the budget **measured** with `ti-cycles`
 rather than looked up, against which none of the seven effects fits untrimmed.
