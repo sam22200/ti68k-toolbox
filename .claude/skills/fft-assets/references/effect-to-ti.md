@@ -558,6 +558,46 @@ separate abilities with separate files (`effects.md` §"The 2 spells"). Then:
 `--map-centre x,y,z` is the one thing a preview cannot know (Gariland's roof
 tile: `42,96,0`); an effect anchored to the map centre needs it.
 
+### WHICH EFFECT IS THIS? `effect_names.json` SAYS, FOR 391 OF THEM  (2026-12-03)
+
+**An effect file holds no name**, and no table on the disc maps a file to a
+word. The disc holds the other direction, and inverting it is the whole trick:
+
+    g_battle_effect_ability_ids  0x801b63f0 (BATTLE.BIN), 492 s16
+        ability id -> effect id, masked 0x1ff; negative = this ability has none
+
+and the effect id IS the file number. So E173 is named "the file Night Sword
+plays", because ability `0x0a5` points at it. `effect_names.py` does this and
+writes `effect_names.json`, which is committed: 391 of the 401 non-empty files
+get a name, 10 are played by no ability at all (events, a summon's own stages),
+and 20 are shared -- Cure and the nine Arithmeticks selectors all run E001.
+
+The nine shipped banks, finally in words:
+
+| file | ability | file | ability |
+|---|---|---|---|
+| E017 | Fire 2 | E164 | Split Punch |
+| E031 | Flare | E165 | Crush Punch |
+| E032 | Haste | E166 | Lightning Stab |
+| E163 | Stasis Sword | E172 | Dark Sword |
+| | | E173 | **Night Sword** |
+
+**The ability names are not on the disc** in a form worth parsing; they come
+from FFTPatcher's `EntryEdit/EntryData/PSX/AbilityEffectNames.xml`
+(github.com/Glain/FFTPatcher). **Despite its name that file is indexed by
+ABILITY id, not by effect id**, and reading it the other way is the trap: it
+would call E163 "Icewolf Bite" and E173 "Space Storage", both wrong, and both
+plausible enough to ship. The check is the disc's own table -- XML[0x09b] =
+"Stasis Sword" and `g_battle_effect_ability_ids[0x09b]` = 163, the file this
+project ripped and the user approved under that name. Ten of ten agree.
+
+And **ffhacktics.com cannot be read by an agent**: every page returns 403
+through Cloudflare, to a plain fetch and to a real browser alike, and
+web.archive.org is refused as well. The wiki is still the right reference for a
+human to open; it is not a source a tool run can rely on. FFTPatcher's
+repository on GitHub is, and `gh api repos/Glain/FFTPatcher/...` reads it
+without a browser.
+
 ## 2. Keep the object, drop the light  **(human)**
 
     effect_anim.py <id> --ti-roles

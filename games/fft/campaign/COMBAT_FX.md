@@ -538,8 +538,9 @@ a brightening effect would have been invisible to the detector. And Night Sword'
 ## The first solid shape, read off the original's atlas (2026-11-27)
 
 The outline failed on a scatter of dots, so the shapes came first. `E173.BIN` is
-Night Sword (the effect belongs to an ability by its file **name**: there is no
-table, and `effect_names.json` holds the list). `tools/effect_rip.py --frames`
+Night Sword (**there IS a table**, found 2026-12-03:
+`g_battle_effect_ability_ids` maps ability to effect, and `tools/effect_names.py`
+inverts it into `effect_names.json` -- 391 of the 401 files named). `tools/effect_rip.py --frames`
 gives its animation, and frame 0 is the whole look:
 
 > cell (56, 48), **40x136**, quad spanning y -26..110 about the anchor
