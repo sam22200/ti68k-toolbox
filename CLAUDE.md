@@ -84,7 +84,9 @@ make xcheck                     # runtime game: TI binary under ti-cycles = PC h
 
 **FFT battle without screenshots:** `python3 games/fft/tools/fftmem.py watch` prints a live
 battle's turns, moves, HP changes and outcome from TiEmu's RAM; `set god|fast on` toggles the
-debug flags (hidden DEBUG page: Settings then [alpha]). Saves, skips: `games/fft/campaign/CORE_PACKAGES.md`.
+debug flags (hidden DEBUG page: Settings then [alpha]). That page's **Cast action** makes any
+unit, ally or enemy, perform one of its own actions on demand -- how a combat effect is put on
+screen without waiting for the AI. Saves, skips, the page: `games/fft/campaign/CORE_PACKAGES.md`.
 
 **FFT campaign packaging:** `make -C games/fft/campaign packages` builds separate core and
 chapter groups. `make chapter-package` in that directory reuses an existing core without

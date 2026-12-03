@@ -1,8 +1,81 @@
 // Hidden debug aids (SCREENS on the TI; direct in builds without modules). st.dbg holds them
 // for the current battle; tools/fftmem.py set writes the same byte from the PC (live RAM).
-// In Settings (MODE/CATALOG), [alpha] opens the DEBUG page: God mode, Fast AI, Skip this fight
-// ("Skip this fight?" No/Yes). Skipping takes every enemy out: the next turn start finds the
-// victory, then the rewards, aftermath and session save run as in play.
+// In Settings (MODE/CATALOG), [alpha] opens the DEBUG page: God mode, Fast AI, Cast action,
+// Skip this fight ("Skip this fight?" No/Yes). Skipping takes every enemy out: the next turn
+// start finds the victory, then the rewards, aftermath and session save run as in play.
+//
+// CAST ACTION is how an effect is put on screen on demand instead of waiting for the AI to
+// pick it: the page names ANY unit of the board, ally or enemy, and one of ITS own actions
+// (Attack, its command's abilities, its Secondary's), and ENTER hands that unit the turn and
+// opens its reach -- the ordinary M_AIM, so the preview, the hit chance, the camera and the
+// effect are the ones the battle draws. The lists live here because `known`/`known2` are
+// SCREENS'; the reach is the core's, so the page only returns DEBUG_CAST and config.inc's
+// `debug_cast_begin` does the turn and the `aim` (module images have no relocations, and
+// SCREENS cannot call MOD_MOVEMENT itself).
+
+// A unit's actions, as the turn menu lists them: Attack, then its command, then its Secondary.
+// `known_cmd` follows st.skill2, which belongs to the player's own menu, so the two sets are
+// walked by hand rather than through it.
+static u16 debug_action(u8 who, u8 k, u8 *count)
+{
+    u8 n1 = (u8)known(who, 255), n2 = (u8)known2(who, 255);
+    *count = (u8)(1 + n1 + n2);
+    if (!k) return NO_ABIL;                      // Attack: the weapon, as the menu's first entry
+    k--;
+    return k < n1 ? known(who, k) : known2(who, (u8)(k - n1));
+}
+
+// The next unit of the board with a body, in either direction: every team, KO included, since
+// a KO unit is exactly what a death or a crystal has to be filmed on.
+static u8 debug_unit_step(u8 who, s8 d)
+{
+    u8 i;
+    for (i = 0; i < NUNIT; i++) {
+        who = (u8)((who + NUNIT + d) % NUNIT);
+        if (st.unit[who].max_hp) return who;
+    }
+    return who;
+}
+
+static u8 debug_cast_keys(void)
+{
+    u8 count, n;
+    if (!st.unit[st.dbg_act].max_hp) st.dbg_act = debug_unit_step(st.dbg_act, 1);
+    debug_action(st.dbg_act, 0, &count);
+    if (input_pressed(K_UP | K_DOWN)) st.config_row ^= 1;
+    if (input_pressed(K_LEFT | K_RIGHT)) {
+        s8 d = input_pressed(K_RIGHT) ? 1 : -1;
+        if (st.config_row) st.dbg_row = (u8)((st.dbg_row + count + d) % count);
+        else { st.dbg_act = debug_unit_step(st.dbg_act, d); st.dbg_row = 0; }
+    }
+    if (input_pressed(K_ESC | K_B)) { st.config = 2; st.config_row = 2; return 1; }
+    if (input_pressed(K_A | K_ENTER)) {
+        if (st.dbg_row >= count) st.dbg_row = 0;
+        st.dbg_abil = debug_action(st.dbg_act, st.dbg_row, &n);
+        st.config = 0; W->hold = W->frz = 0;
+        return DEBUG_CAST;                       // config.inc: the turn, then the reach
+    }
+    return 1;
+}
+
+static void debug_cast_draw(void)
+{
+    u8 count;
+    u16 ab = debug_action(st.dbg_act, st.dbg_row, &count);
+    const Unit *u = &st.unit[st.dbg_act];
+    draw_rect(0, 0, RT_W, RT_H, C_WHITE);
+    draw_text(4, 1, "CAST ACTION", F_MEDIUM, C_BLACK);
+    if (st.config_row) { draw_rect(3, 45, 154, 12, C_BLACK); draw_rect(4, 46, 152, 10, C_LGRAY); }
+    else { draw_rect(3, 27, 154, 12, C_BLACK); draw_rect(4, 28, 152, 10, C_LGRAY); }
+    draw_text(8, 30, "Unit", F_SMALL, C_BLACK);
+    draw_text(8, 48, "Action", F_SMALL, C_BLACK);
+    draw_text(52, 30, unit_name(st.dbg_act), F_SMALL, C_BLACK);
+    draw_text(52, 48, ab == NO_ABIL ? "Attack" : ABIL_NAME(ab), F_SMALL, C_BLACK);
+    draw_text(120, 30, u->team == TEAM_ENEMY ? "enemy" : u->team == TEAM_GUEST ? "guest" : "ally",
+              F_SMALL, u->hp ? C_BLACK : C_DGRAY);
+    draw_text(4, 70, "Its MP is filled, its reach opens.", F_SMALL, C_BLACK);
+    draw_text(4, 93, "<>:pick  ENTER:aim  ESC:back", F_SMALL, C_BLACK);
+}
 
 static void debug_skip(void)
 {
@@ -11,31 +84,38 @@ static void debug_skip(void)
     st.config = 0; st.ai = AI_OFF; st.mode = M_CLOCK; W->hold = W->frz = 0;
 }
 
+#define DEBUG_ROWS 4                             // God mode, Fast AI, Cast action, Skip this fight
 static u8 debug_config(void)
 {
+    if (st.config == 4) return debug_cast_keys();
     if (st.config == 3) {                        // "Skip this fight?": No unless Yes is picked
         if (input_pressed(K_UP | K_DOWN)) st.config_row ^= 1;
         if (input_pressed(K_A | K_ENTER) && st.config_row) debug_skip();
-        else if (input_pressed(K_A | K_ENTER | K_ESC | K_B)) { st.config = 2; st.config_row = 2; }
+        else if (input_pressed(K_A | K_ENTER | K_ESC | K_B)) { st.config = 2; st.config_row = 3; }
         return 1;
     }
     if (input_pressed(K_ESC | K_B | K_MODE | K_CATALOG)) { st.config = 0; W->hold = W->frz = 0; return 1; }
-    if (input_pressed(K_DOWN)) st.config_row = st.config_row < 2 ? st.config_row + 1 : 0;
-    else if (input_pressed(K_UP)) st.config_row = st.config_row ? st.config_row - 1 : 2;
+    if (input_pressed(K_DOWN)) st.config_row = st.config_row < DEBUG_ROWS - 1 ? st.config_row + 1 : 0;
+    else if (input_pressed(K_UP)) st.config_row = st.config_row ? st.config_row - 1 : DEBUG_ROWS - 1;
     if (st.config_row < 2) { if (input_pressed(K_A | K_ENTER | K_LEFT | K_RIGHT)) st.dbg ^= (u8)(1 << st.config_row); }
-    else if (input_pressed(K_A | K_ENTER)) { st.config = 3; st.config_row = 0; }
+    else if (input_pressed(K_A | K_ENTER)) {
+        if (st.config_row == 2) { st.config = 4; st.config_row = 0; st.dbg_act = st.act; st.dbg_row = 0; }
+        else { st.config = 3; st.config_row = 0; }
+    }
     return 1;
 }
 
 static void debug_draw(void)
 {
     u8 row, y;                                   // (no pointer table: module images have no relocations)
+    if (st.config == 4) { debug_cast_draw(); return; }
     draw_rect(0, 0, RT_W, RT_H, C_WHITE);
     draw_text(4, 1, "DEBUG", F_MEDIUM, C_BLACK);
-    for (row = 0; row < 3; row++) {
-        y = 28 + 18 * row;
-        if (row == (st.config == 3 ? 2 : st.config_row)) { draw_rect(3, y - 3, 154, 12, C_BLACK); draw_rect(4, y - 2, 152, 10, C_LGRAY); }
-        draw_text(8, y, row == 0 ? "God mode" : row == 1 ? "Fast AI" : "Skip this fight", F_SMALL, C_BLACK);
+    for (row = 0; row < DEBUG_ROWS; row++) {
+        y = (u8)(24 + 17 * row);
+        if (row == (st.config == 3 ? 3 : st.config_row)) { draw_rect(3, y - 3, 154, 12, C_BLACK); draw_rect(4, y - 2, 152, 10, C_LGRAY); }
+        draw_text(8, y, row == 0 ? "God mode" : row == 1 ? "Fast AI" : row == 2 ? "Cast action" : "Skip this fight",
+                  F_SMALL, C_BLACK);
         if (row < 2) draw_text(120, y, st.dbg & (1 << row) ? "On" : "Off", F_SMALL, C_BLACK);
     }
     if (st.config == 3) {                        // the question, its hand on No or Yes
