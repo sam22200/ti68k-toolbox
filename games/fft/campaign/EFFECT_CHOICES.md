@@ -26,6 +26,10 @@ above ten is spending somebody else's budget.
 | `0x09d` Crush Punch | E165 | `--keep 0,3,5` | 4 186 | 21 | la pointe, le nuage, les lames de sol |
 | `0x09e` Lightning Stab | E166 | `--keep 0,1,8 --scale 0.62` | 3 824 | 13 | **l'éclair est accessoire, la lame est le sujet** ; agrandie à ~3 hauteurs de perso |
 | `0x09f` Holy Explosion | E167 | natif `@1`, 41 ticks | 0 | — | routine MIPS, pas une fonte de quads : rendue par `fx_ringstack`, zéro archive |
+| `0x0a0` Shellbust Stab | E168 | `--keep 0,4 --scale 0.50` | 3 413 | 10 | le grand croissant (em0) et le glyphe rouge (em4) ; le nuage violet em2 porte 44 % du rendu et rien d'autre. À l'échelle 0,55 par défaut il passait de 1,8 % au-dessus du plafond |
+| `0x0a1` Blastar Punch | E169 | `--keep 0,1 --scale 0.25 --fit 82` | 1 372 | 8 | la lame oblique, blanche (em0) dans son enveloppe bleue (em1). **L'effet le plus grand du disque parmi les onze** : 10 251 px bruts, il ne rentre qu'au quart. Sans `--fit` il monte à 92 px contre 82 atteints par la caméra |
+| `0x0a2` Hellcry Punch | E170 | `--keep 5,9` | 4 480 | 10 | la lame (em5) et le sceau bleu (em9) ; **`--ti-roles` classait em0 comme l'objet le plus net et em0 ne dessine rien du tout** -- la planche de contact l'a dit, le classement non |
+| `0x0a3` Icewolf Bite | E171 | `--keep 0,1` | 1 756 | 9 | **verdict rendu le 2026-12-03.** Le pic de glace (em0) et sa spirale d'éclats (em1) ; **em4 est une lueur diffuse qui coûtait 52 % du rendu** et ne porte rien. Pic 351 064 / 360 000 : sous le budget ordinaire, pas seulement sous le plafond |
 | `0x0a4` Dark Sword | E172 | `--keep 0,3,4 --fit 64` | 3 114 | 22 | le croissant seul ; ses deux gerbes sont un disque blanc qui avale la case |
 | `0x0a5` Night Sword | E173 | `--keep 0,1,2` | 6 385 | 32 | la boule, la lame, la traînée |
 | `0x011` Fire 2 | E017 | `--keep 0,1 --scale 0.55 --speed 1.8 --pool $(FX_GAIN_POOL)` | 5 629 | 29 | **verdict rendu le 2026-11-30 : la variante gain.** 29 images sur 38 à 20,7 fps, et 1,5 Ko de moins que la normale |
