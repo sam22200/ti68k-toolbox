@@ -303,6 +303,12 @@ that kind of task.
   the calculator, end to end: decode it, keep the object and drop the light, read the
   camera, decide how the big shape is filled, cost it against a measured budget, and
   draw it on the real battlefield.
+- `fft-combat-checks`: what to run, and in what order, to be sure a battle's actions still
+  work -- and above all that an **effect really fires**: the pool check offline
+  (`make effect-pool-test`, every bank must fit the smallest map's blocks), the PC suite,
+  the film of the TI binary under `ti-cycles` with a key script the game writes itself
+  (`make gen-cast-keys`), and the calculator last. The layer fails in silence, so a
+  measured frame is the only proof; the skill grows a row per failure found.
 - `ti-commit`: commit (Conventional Commits, one concern per commit, docs delta check) on a branch
   per task, push to `github.com/sam22200/ti68k-toolbox`, merge into `main` once the tests pass.
 - When you learn something new and verified about the platform, add it to

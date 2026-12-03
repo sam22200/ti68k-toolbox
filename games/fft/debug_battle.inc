@@ -13,17 +13,21 @@
 // `debug_cast_begin` does the turn and the `aim` (module images have no relocations, and
 // SCREENS cannot call MOD_MOVEMENT itself).
 
-// A unit's actions, as the turn menu lists them: Attack, then its command, then its Secondary.
-// `known_cmd` follows st.skill2, which belongs to the player's own menu, so the two sets are
-// walked by hand rather than through it.
-static u16 debug_action(u8 who, u8 k, u8 *count)
+// The entry the page is standing on, and how many there are. The list itself is the core's
+// (config.inc `debug_action`): its tail is the effect index, and `ffex` is read with
+// `resource_file`, which this module does not have. The core publishes both in this module's
+// context before the input and before the drawing, so a module build reads them from there.
+#if MOD_CORE
+#define DBG_ACTION(who, k, cnt) debug_action((who), (k), (cnt))
+#else
+static u16 debug_published(u8 who, u8 k, u8 *count)
 {
-    u8 n1 = (u8)known(who, 255), n2 = (u8)known2(who, 255);
-    *count = (u8)(1 + n1 + n2);
-    if (!k) return NO_ABIL;                      // Attack: the weapon, as the menu's first entry
-    k--;
-    return k < n1 ? known(who, k) : known2(who, (u8)(k - n1));
+    (void)who; (void)k;
+    *count = M.cast_ref ? M.cast_ref : 1;
+    return M.cast_ability;
 }
+#define DBG_ACTION(who, k, cnt) debug_published((who), (k), (cnt))
+#endif
 
 // The next unit of the board with a body, in either direction: every team, KO included, since
 // a KO unit is exactly what a death or a crystal has to be filmed on.
@@ -39,9 +43,11 @@ static u8 debug_unit_step(u8 who, s8 d)
 
 static u8 debug_cast_keys(void)
 {
-    u8 count, n;
+    u8 count;
     if (!st.unit[st.dbg_act].max_hp) st.dbg_act = debug_unit_step(st.dbg_act, 1);
-    debug_action(st.dbg_act, 0, &count);
+    // Kept in step every frame, not only at ENTER: `fftmem.py battle` then prints the action
+    // the page is standing on, and a scripted run walks the list without a screenshot.
+    st.dbg_abil = DBG_ACTION(st.dbg_act, st.dbg_row, &count);
     if (input_pressed(K_UP | K_DOWN)) st.config_row ^= 1;
     if (input_pressed(K_LEFT | K_RIGHT)) {
         s8 d = input_pressed(K_RIGHT) ? 1 : -1;
@@ -50,8 +56,6 @@ static u8 debug_cast_keys(void)
     }
     if (input_pressed(K_ESC | K_B)) { st.config = 2; st.config_row = 2; return 1; }
     if (input_pressed(K_A | K_ENTER)) {
-        if (st.dbg_row >= count) st.dbg_row = 0;
-        st.dbg_abil = debug_action(st.dbg_act, st.dbg_row, &n);
         st.config = 0; W->hold = W->frz = 0;
         return DEBUG_CAST;                       // config.inc: the turn, then the reach
     }
@@ -61,7 +65,7 @@ static u8 debug_cast_keys(void)
 static void debug_cast_draw(void)
 {
     u8 count;
-    u16 ab = debug_action(st.dbg_act, st.dbg_row, &count);
+    u16 ab = DBG_ACTION(st.dbg_act, st.dbg_row, &count);
     const Unit *u = &st.unit[st.dbg_act];
     draw_rect(0, 0, RT_W, RT_H, C_WHITE);
     draw_text(4, 1, "CAST ACTION", F_MEDIUM, C_BLACK);

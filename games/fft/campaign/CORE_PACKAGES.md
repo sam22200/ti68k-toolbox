@@ -479,7 +479,11 @@ that unit the turn, fills its MP and opens its reach. From there the battle is t
 one: the preview, the hit chance, the camera and the combat effect are the ones it draws, and
 the clock ends on that unit as it would have on its own turn. It is how an effect is put on
 screen on demand instead of waiting for the AI to pick it (Agrias's Stasis Sword, filmed on
-the Titanium 2026-12-03). The lists live in SCREENS (`known`/`known2`); the page only answers
+the Titanium 2026-12-03). The action list does not stop at what the unit learned: its tail is
+**every ability the effect index names**, so a Sword Art nobody on the board knows still
+reaches the screen -- Orbonne's eleven units know one between them. `st.dbg_abil` follows the
+row every frame, so `fftmem.py battle` prints the action the page is standing on and a
+scripted run walks the list without a screenshot. The lists live in SCREENS (`known`/`known2`); the page only answers
 `DEBUG_CAST` and the core does the turn and the `aim`, because a module image cannot call
 MOD_MOVEMENT. `make -C games/fft/campaign debug-cast-test` drives the whole page by its real
 keys on the PC (`check_debug_cast.c`, 19 checks), and `fftmem.py battle` prints the page, the

@@ -252,9 +252,28 @@ test: fx-parade-test
 debug-cast-test:
 	@mkdir -p x/qa/fxdata
 	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
-	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -o x/qa/debug-cast check_debug_cast.c $(RT_CORE) $(RT_SW)
+	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED \
+	  -o x/qa/debug-cast check_debug_cast.c $(RT_CORE) $(RT_SW)
 	cd x/qa/fxdata && ../debug-cast
 test: debug-cast-test
+
+.PHONY: gen-cast-keys
+# The key script for one DEBUG-page cast, written by the PC build (gen_cast_keys.c),
+# then replayed on the TI binary: see .claude/skills/fft-combat-checks.
+gen-cast-keys:
+	@mkdir -p x/qa/fxdata
+	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
+	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED \
+	  -o x/qa/gen-cast-keys gen_cast_keys.c $(RT_CORE) $(RT_SW)
+
+.PHONY: effect-pool-test
+# EVERY SHIPPED BANK MUST FIT THE POOL THE SMALLEST MAP CAN OFFER. Block 1 is the
+# pathfinding buffer, sized `MAP_N * 20` by the loaded map, so a map smaller than
+# the one the banks were exported against makes a bank stand down in silence:
+# the wash runs, the map dims, nothing is drawn (QA.md B10). Offline, no build.
+effect-pool-test: data/ffex.bin
+	$(PY) ../tools/effect_pool_check.py $(CURDIR)/data
+test: effect-pool-test
 
 .PHONY: catalog-fx-test
 # CATALOG's own switch: with the effects off the battle must play exactly what a
