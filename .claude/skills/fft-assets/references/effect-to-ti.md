@@ -88,6 +88,50 @@ figure `effect_review.py` prints on the sheet. Without it the reel reads as
 twenty ticks". The caption is `<nom>  -  PS1 Gariland  30.0 fps` on the left
 and `TI Gariland   <octets> o   <fps> fps   <N> img` on the right.
 
+### AND IT PLAYS AT x1, OR IT SAYS NOTHING ABOUT THE PACE
+
+**The two sides do not share a clock.** The PS1 film is one libretro frame a
+picture at **59.5 fps**; the carrier writes one picture an **engine frame, 30
+fps**. Those are `effect_review.PS1_FPS` and `TI_FPS`, and a reel that ignores
+them is a lie about the one thing half the verdict is made of.
+
+Two ways to get it wrong, both found on 2026-12-02 on reels that had already
+been pinned:
+
+* **pairing the windows frame for frame.** `max(len(ps), len(ti))` frames and
+  each side indexed proportionally stretches the SHORTER window over the
+  longer one's length. Icewolf Bite's TI window is 0.70 s against the
+  original's 1.75 s, so the calculator was played 2.5x slow -- and the slower
+  it looked the more it looked like the bank's fault;
+* **a flat `duration=` on the GIF.** 90 ms a frame on top of that slowed both
+  sides again by 2.7. The calculator ended up about **6x** slow and the
+  PlayStation **2.7x**, and nothing on the picture said so.
+
+The fix is one real-time timeline, not two frame counts: span =
+`max(len(ps)/59.5, len(ti)/30)`, one frame every **50 ms** (20 fps -- a GIF
+counts in hundredths, browsers turn anything under 20 ms into 100 and nothing
+under ~50 plays evenly), each side indexed by **its own** rate at that instant
+and holding its last picture once its own window ends. Uniform 50 ms, so x1
+and no stretch factor to declare.
+
+**Both panels print their own length** (`2.29 s` / `0.77 s`), because they are
+not the same: the original's staged ability carries the dim, the approach and
+the camera's return, the bank only the drawn images. Without the figures the
+short panel's freeze reads as the capture having died.
+
+**And check the frame count after writing**, because PIL drops a frame
+identical to the one before it -- with a uniform duration that silently
+shortens the reel's real time. `swordart_gif.py` nudges one corner pixel per
+frame so no two are ever byte-equal, then counts what landed in the file and
+fails rather than ship a reel that is quietly short.
+
+**One honest caveat on the TI's 30.** It is the engine's nominal rate and what
+the carrier's film assumes. A frame that DRAWS an effect is over the 360,000
+budget (the four Sword Arts peak 351k-409k, Meteor 418,810), so on hardware
+those particular frames run up to ~15 % long. The reel is therefore the
+engine's intended pace, not a stopwatch on a Titanium; when the pace itself is
+the question, film it in TiEmu with `ti-gif`.
+
 ### BOTH PANELS ARE ON THE MAP. There is no decision tile without `--set`.
 
 A tile whose left panel is `effect_anim.py`'s quads on black is **not a

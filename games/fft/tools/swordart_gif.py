@@ -24,6 +24,14 @@ reading that the TI is simply slower, when what it is doing is showing N images
 over the original's M ticks: `30 * images / ticks`, the same number
 `effect_review.py` prints on the decision sheet.
 
+**And the reel plays at x1.** The two sides have different clocks -- 59.5 fps
+for the libretro film, 30 for the carrier -- so they are resampled onto one
+real-time timeline at 20 fps rather than paired frame for frame. Pairing them
+by index stretches the shorter window over the longer one, and a flat 90 ms a
+frame slowed the whole thing again: the first four Sword Art reels played the
+calculator about 6x slow and the PlayStation about 2.7x. A reel that lies
+about pace is worse than no reel, because pace is half of what the verdict is.
+
 The PS1 window is found by brightness: the original dims the whole screen for
 a staged ability, so the frames far from the opening brightness ARE the effect.
 """
@@ -92,9 +100,38 @@ def ti_window(frames):
     return max(0, lo - 2), min(len(frames) - 1, hi + 2)
 
 
-def strip(a, b, n):
-    return [a[min(i * len(a) // n, len(a) - 1)] for i in range(n)], \
-           [b[min(i * len(b) // n, len(b) - 1)] for i in range(n)]
+# THE TWO SIDES DO NOT SHARE A CLOCK, SO THE REEL IS BUILT ON TIME, NOT ON
+# FRAME INDICES. The PS1 film is one libretro frame a picture at 59.5 fps and
+# the carrier one picture an engine frame at 30 -- the same two constants
+# `effect_review.compose()` works from. Mapping index i of one window onto
+# index i of the other, which is what this did until 2026-12-02, stretches the
+# SHORTER window over the longer one's length: Icewolf Bite's TI window is
+# 0.70 s and its PS1 window 1.75 s, so the calculator was played 2.5x slow on
+# top of a flat 90 ms a frame that already slowed BOTH sides by 2.7. The reel
+# read as a slideshow and said nothing true about either pace.
+PS1_FPS = R.PS1_FPS                    # 59.5, libretro
+TI_FPS = R.TI_FPS                      # 30.0, one carrier picture an engine frame
+# A GIF counts in hundredths of a second and browsers turn anything under 20 ms
+# into 100; nothing under ~50 plays evenly (measured, `effect_review.compose`).
+# 50 ms is the fastest even step, so the reel samples both sides at 20 fps and
+# every frame is held exactly that long: x1, real time, no stretch factor.
+STEP_MS = 50
+
+
+def timeline(ps, ti):
+    """Both windows resampled onto one real-time clock at `STEP_MS`.
+
+    Each side is indexed by ITS OWN rate and holds its last picture once its
+    window ends, so a short TI window freezes instead of being stretched.
+    """
+    span = max(len(ps) / PS1_FPS, len(ti) / TI_FPS)
+    n = max(2, int(round(span * 1000.0 / STEP_MS)))
+    out_ps, out_ti = [], []
+    for k in range(n):
+        t = k * STEP_MS / 1000.0
+        out_ps.append(ps[min(int(round(t * PS1_FPS)), len(ps) - 1)])
+        out_ti.append(ti[min(int(round(t * TI_FPS)), len(ti) - 1)])
+    return out_ps, out_ti, span
 
 
 def main():
@@ -139,27 +176,45 @@ def main():
         sys.exit('no PS1 frames in %s' % a.ps1)
     p0, p1 = ps1_window(ps)
     t0, t1 = ti_window(ti)
-    ps, ti = ps[p0:p1 + 1:2], ti[t0:t1 + 1]
-    n = max(len(ps), len(ti))
-    ps, ti = strip(ps, ti, n)
+    ps, ti = ps[p0:p1 + 1], ti[t0:t1 + 1]
+    ps, ti, span = timeline(ps, ti)
     H = a.height
     ps = [x.resize((int(x.width * H / x.height), H), Image.NEAREST) for x in ps]
     ti = [x.resize((int(x.width * H / x.height), H), Image.NEAREST) for x in ti]
     W = ps[0].width + ti[0].width + 12
-    caption = '%s o   %.1f fps   %d img' % (size, fps, images)
+    # EACH PANEL SAYS HOW LONG ITS OWN WINDOW IS. They are not the same length
+    # -- the original's staged ability carries its dim, its approach and the
+    # camera's return, the bank only the drawn images -- so the shorter panel
+    # holds its last picture while the other finishes. Without the two figures
+    # that freeze reads as the capture having stopped.
+    ps_s, ti_s = (p1 - p0 + 1) / PS1_FPS, (t1 - t0 + 1) / TI_FPS
+    caption = '%s o   %.1f fps   %d img   %.2f s' % (size, fps, images, ti_s)
     reel = []
     for x, y in zip(ps, ti):
         f = Image.new('RGB', (W, H + 22), (16, 16, 20))
         f.paste(x, (0, 22))
         f.paste(y, (x.width + 12, 22))
         d = ImageDraw.Draw(f)
-        d.text((4, 6), '%s  -  PS1 Gariland  30.0 fps' % (name or 'E%03d' % a.id),
-               fill=(200, 200, 255))
+        d.text((4, 6), '%s  -  PS1 Gariland  30.0 fps   %.2f s'
+               % (name or 'E%03d' % a.id, ps_s), fill=(200, 200, 255))
         d.text((x.width + 16, 6), 'TI Gariland   ' + caption, fill=(160, 230, 160))
         reel.append(f)
-    reel[0].save(a.out, save_all=True, append_images=reel[1:], duration=90, loop=0)
-    print('%s  PS1 %d..%d, TI %d..%d, %d frames, banque %d o, %.1f fps TI'
-          % (a.out, p0, p1, t0, t1, len(reel), size, fps))
+    # PIL DROPS A FRAME IDENTICAL TO THE ONE BEFORE IT, which with a uniform
+    # duration silently shortens the reel's real time. Nudge one corner pixel
+    # so no two frames are ever byte-equal, and check the count afterwards.
+    for i, f in enumerate(reel):
+        f.putpixel((W - 1, H + 21), (16, 16, 20 + (i & 1)))
+    reel[0].save(a.out, save_all=True, append_images=reel[1:],
+                 duration=STEP_MS, loop=0)
+    from PIL import ImageSequence
+    wrote = sum(1 for _ in ImageSequence.Iterator(Image.open(a.out)))
+    if wrote != len(reel):
+        sys.exit('GIF lost %d frames of %d' % (len(reel) - wrote, len(reel)))
+    print('%s  PS1 %d..%d (%.2f s), TI %d..%d (%.2f s), %d frames x %d ms'
+          ' = %.2f s x1, banque %d o, %.1f fps TI'
+          % (a.out, p0, p1, (p1 - p0 + 1) / PS1_FPS, t0, t1,
+             (t1 - t0 + 1) / TI_FPS, len(reel), STEP_MS,
+             len(reel) * STEP_MS / 1000.0, size, fps))
 
 
 if __name__ == '__main__':
