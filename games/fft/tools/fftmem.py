@@ -131,7 +131,12 @@ class Battle:
                     ai=AI[b('ai')] if b('ai') < len(AI) else str(b('ai')), end=END[b('end')] if b('end') < 3 else b('end'),
                     rounds=b('rounds'), moved=b('moved'), acted=b('acted'), rot=b('rot'),
                     cursor=(b('cx'), b('cz')), turns=list(d[s + L['State__turns']:s + L['State__turns'] + 6]),
-                    dmg=w('dmg'), units=units,
+                    dmg=w('dmg'), abil=w('abil'), units=units,
+                    # The hidden DEBUG page (debug_battle.inc), so a scripted run can drive its
+                    # cast without a screenshot: 0 shut, 1 Settings, 2 DEBUG, 3 the skip box,
+                    # 4 "Cast action" (the unit and the entry it is standing on).
+                    config=b('config'), config_row=b('config_row'),
+                    dbg=b('dbg'), dbg_act=b('dbg_act'), dbg_row=b('dbg_row'), dbg_abil=w('dbg_abil'),
                     # The battle's opening sequence, so a scripted run can tell a
                     # pre-battle dialogue from a hung battle without a screenshot:
                     # ti89-emulator says to add the decoder field rather than look.
@@ -149,7 +154,11 @@ def unit_line(u):
 def snapshot(st):
     o = st['opening']
     print(f"mode {st['mode']} act u{st['act']} ai {st['ai']} end {st['end'] or '-'} round {st['rounds']} "
-          f"rot {st['rot']} cursor {st['cursor']} next {st['turns']}"
+          f"rot {st['rot']} cursor {st['cursor']} next {st['turns']} abil 0x{st['abil']:03X}"
+          + (f" | PAGE {st['config']} row {st['config_row']}"
+             + (f" cast u{st['dbg_act']} entry {st['dbg_row']} abil 0x{st['dbg_abil']:03X}"
+                if st['config'] == 4 else '') if st['config'] else '')
+          + (f" | dbg {st['dbg']}" if st['dbg'] else '')
           + (' | OPENING ' + ' '.join('%s %d' % kv for kv in o.items()) if any(o.values()) else '')
           + (f" | banner {st['banner']}" if st['banner'] else ""))
     for u in st['units']:

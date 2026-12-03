@@ -13,6 +13,8 @@ F(State,rounds) F(State,banner) F(State,open_handoff) F(State,open_stage) F(Stat
    from a hung battle without a screenshot (ti89-emulator) */
 F(State,open_beat) F(State,open_clock)
 F(State,camx) F(State,camy) F(State,menu) F(State,dbg) F(State,banner_t)
+/* the hidden DEBUG page and its cast, so a scripted run drives it by RAM, not by eye */
+F(State,config) F(State,config_row) F(State,dbg_act) F(State,dbg_row) F(State,dbg_abil)
 F(Unit,x) F(Unit,z) F(Unit,gfx) F(Unit,team) F(Unit,face) F(Unit,job) F(Unit,level) F(Unit,name)
 F(Unit,female) F(Unit,status) F(Unit,hp) F(Unit,max_hp) F(Unit,mp) F(Unit,max_mp) F(Unit,ct)
 F(Unit,dc) F(Unit,exp) F(Unit,kos) F(Unit,slot) F(Unit,cell)
