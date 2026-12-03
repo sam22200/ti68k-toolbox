@@ -607,6 +607,9 @@ typedef struct {
     u8 banner, banner_t;               // BN_*: the battle's objective, its outcome; its frame
     u8 dbg;                            // DBG_* (debug_battle.inc; fftmem.py set): the former
                                        // alignment byte before morph_mask, State size unchanged
+    u8 dbg_act, dbg_row;               // the hidden page's cast: the unit, the entry in its list
+    u16 dbg_abil;                      // ...the entry resolved at ENTER, because the action lists
+                                       // live in SCREENS and the reach is the core's (config.inc)
     u16 morph_mask;                    // converted units awaiting their visible transformation
     u8 morph_t;                        // current lowest set bit's animation frame, 0..31
 #ifdef FFT_CHAPTER

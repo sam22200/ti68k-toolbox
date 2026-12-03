@@ -28,11 +28,35 @@ enum {
     CONFIG_ROWS
 };
 
+// The hidden DEBUG page's "Cast action" (debug_battle.inc): the page names the unit and the
+// entry, and answers DEBUG_CAST; the turn and the reach are done HERE, because `aim` belongs to
+// the core (MOD_MOVEMENT) and SCREENS cannot call it. A unit of any team may be handed the turn:
+// the clock then ends on it, as it would have on its own turn.
+#define DEBUG_CAST 2
+#if defined(FFT_CHAPTER) && MOD_CORE
+static void debug_cast_begin(void)
+{
+    Unit *u = &st.unit[st.dbg_act];
+    st.act = st.sel = st.dbg_act;
+    st.ai = AI_OFF; st.ai_t = 0; st.moved = st.acted = 0;
+    st.menu = MN_MOVE; st.sub = st.skill = st.skill2 = 0;
+    u->mp = u->max_mp;                 // the one refusal a cast asked for by hand must not hit
+    if (W) { W->ai_k = 0; W->frz = W->frz_n = W->frz_h = 0; W->hold = 0; }
+    cursor_place(UNIT_CELL(u));
+    aim(st.dbg_abil);
+    hl_seq++;
+}
+#endif
+
 #ifdef FFT_MODULES
 // Avoid loading a module on ordinary game frames; the chapter core is near64K.
 static u8 config_update(void)
 {
-    return st.config || input_pressed(K_MODE|K_CATALOG) ? (u8)mod_call(MOD_SCREENS,2,0) : 0;
+    u8 r = st.config || input_pressed(K_MODE|K_CATALOG) ? (u8)mod_call(MOD_SCREENS,2,0) : 0;
+#ifdef FFT_CHAPTER
+    if (r == DEBUG_CAST) { debug_cast_begin(); return 1; }
+#endif
+    return r;
 }
 static void config_draw(void){mod_call(MOD_SCREENS,3,0);}
 #else
@@ -44,7 +68,13 @@ static u8 config_update(void)
     if (!W) return 0;
     if (st.config) {
 #ifdef FFT_CHAPTER
-        if (st.config >= 2) return debug_config();
+        if (st.config >= 2) {
+            u8 r = debug_config();
+#if MOD_CORE
+            if (r == DEBUG_CAST) { debug_cast_begin(); return 1; }
+#endif
+            return r;                  // in SCREENS: the resident's wrapper above opens the reach
+        }
         if (input_pressed(K_D)) { st.config = 2; st.config_row = 0; return 1; }   // hidden: [alpha]
 #endif
         if (input_pressed(K_CATALOG | K_ESC | K_B
