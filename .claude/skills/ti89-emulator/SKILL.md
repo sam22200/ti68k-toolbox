@@ -20,7 +20,8 @@ Tools live in `tools/bin/` (put them on the PATH: `export PATH=$PWD/tools/bin:$P
 |---|---|
 | `ti-mem wait FILE\|NAME` | **until a transfer has landed** (polls the VAT every 0.3 s): the last variable of the file is there, archived if the file says so, else with its size word. `ti-emu start/restart FILE...` already end with it (`TI_WAIT=0`: return at once): no screenshot or fixed sleep to wait for a transfer |
 | `ti-mem log [--clear]` / `heap` / `peek ADDR` / `dump F` | **read the live calculator RAM, no screenshot** (0.2 s): the `tilog` event ring (`lib/tilog.h`; send the variable made by `ti-mem mkvar F.89y`), every AMS heap block with its size, lock and variable name, raw bytes |
-| `ti-emu save NAME`, `TI_STATE=NAME ti-emu restart file…` | a named saved state (e.g. a game's core installed once) next to the clean default, which stays untouched; boots from it and sends only the files under test (FFT chapter: 17 s instead of ~60 s for core + chapter) |
+| `ti-emu save NAME`, `TI_STATE=NAME ti-emu restart file…` | a named saved state (e.g. a game's core installed once) next to the clean default, which stays untouched; boots from it and sends only the files under test (FFT chapter: 4 s instead of ~14 s for core + chapter) |
+| `TI_LINK=fast` (default) / `TI_LINK=accurate` | boot transfers in **fast** mode: the image's TiEmu is rebuilt with `tools/tiemu-fastlink.patch`, which checks the link timeout every 4096 emulated instructions instead of calling `clock()` (a system call) on every one; the 68000 runs the same code. Measured 2026-12-03 (`-send`, to the VAT): FFT chapter 220 KB 14.7 s → 0.6 s, core + chapter 981 KB 67.7 s → 10.2 s; the rest is the emulated CPU itself. `accurate` restores the old check, for a transfer bug only |
 | `ti-emu start\|stop\|restart\|status\|save` | TiEmu in Docker. `TI_CALC=89t` (default, Titanium AMS 3.10) or `TI_CALC=89` (TI-89 HW2, AMS 2.09 AMSpatch) or `TI_CALC=89u` (TI-89 HW2, official unpatched AMS 2.09: the one to test program size limits and execution protection; no saved state, boots to a fresh HOME) |
 | `ti-run prog.89z [extra…]` | **the way to test a build**: `ti-emu restart` from the clean saved state with the files sent at boot (`-send=`, several files merged by `ti-group`), then `prog($TI_ARGS)` |
 | `ti-emu restart file…` | clean state + files sent at boot, without running |
@@ -216,7 +217,8 @@ effect.
   unarchived `.89z`, so waiting on bank names showed "the group's first variable arrived
   and nothing else" -- which looks exactly like a transfer dying mid-group, and is not.
   **Wait on the file, not on a name.** With the right form, a headless TiEmu took 6.3 s for
-  a 95 KB group, 21.1 s for 288 KB and 57.5 s for the whole 684 KB core: there is no
+  a 95 KB group, 21.1 s for 288 KB and 57.5 s for the whole 684 KB core (`TI_LINK=accurate`
+  timings; the default fast link takes ~1/6 of that): there is no
   large-group failure. A **boot** transfer works too -- `ti-emu restart core.89g
   chapter.89g` sent 980 KB in 57.7 s -- but the window is mapped only afterwards, so
   `TI_WINDOW_WAIT` has to exceed the transfer (400 for that one; the default 30 and even

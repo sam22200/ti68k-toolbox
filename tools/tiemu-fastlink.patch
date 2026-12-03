@@ -1,0 +1,63 @@
+--- a/src/core/ti_hw/dbus.c
++++ b/src/core/ti_hw/dbus.c
+@@ -368,6 +368,24 @@
+ 
+ /* libticables functions (link API) */
+ 
++/*
++    Fast link (ti68k-toolbox patch): TO_ELAPSED calls clock(), a system call
++    (clock_gettime of the process CPU time), and the loops below made it once
++    per emulated instruction: ~12 KB/s. Checking it every 4096 instructions
++    runs exactly the same 68000 code; TIEMU_LINK=accurate restores the
++    per-instruction check.
++*/
++static int link_poll_mask(void)
++{
++	static int mask = -1;
++	if(mask < 0)
++	{
++		const char *m = getenv("TIEMU_LINK");
++		mask = (m && !strcmp(m, "accurate")) ? 0 : 4095;
++	}
++	return mask;
++}
++
+ int ilp_reset(CableHandle *h)
+ {
+ 	return t2f_flag = f2t_flag = 0;
+@@ -375,7 +393,7 @@
+ 
+ int ilp_send(CableHandle *h, uint8_t *data, uint32_t len)
+ {
+-	unsigned int i;
++	unsigned int i, n = 0;
+ 	tiTIME clk;
+ 
+ 	for(i = 0; i < len; i++)
+@@ -390,7 +408,7 @@
+   		while(f2t_flag) 
+ 		{ 
+ 			hw_m68k_run(1, 0);
+-			if(TO_ELAPSED(clk, linkp.cable_timeout))
++			if(!(++n & link_poll_mask()) && TO_ELAPSED(clk, linkp.cable_timeout))
+ 				return ERROR_WRITE_TIMEOUT;
+ 		};
+ 	}
+@@ -400,7 +418,7 @@
+ 
+ int ilp_recv(CableHandle *h, uint8_t *data, uint32_t len)
+ {
+-	unsigned int i;
++	unsigned int i, n = 0;
+ 	tiTIME clk;
+ 
+ 	for(i = 0; i < len; i++)
+@@ -409,7 +427,7 @@
+   		while(!t2f_flag) 
+ 		{ 
+       		hw_m68k_run(1, 0);
+-			if(TO_ELAPSED(clk, linkp.cable_timeout))
++			if(!(++n & link_poll_mask()) && TO_ELAPSED(clk, linkp.cable_timeout))
+ 				return ERROR_WRITE_TIMEOUT;
+ 		};
+     

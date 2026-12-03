@@ -1,3 +1,4 @@
 *
 !tiemu-keyfix.c
 !tiemu-memread.c
+!tiemu-fastlink.patch
