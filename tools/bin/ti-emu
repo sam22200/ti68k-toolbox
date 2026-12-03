@@ -11,6 +11,9 @@
 #         clean default untouched; TI_STATE=NAME ti-emu start|restart [FILE...] boots from it.
 #         Example: install a game's core once, `ti-emu save fftcore`, then each test sends
 #         only its chapter files: `TI_STATE=fftcore ti-emu restart chapter.89g`.
+#   TI_LINK=fast (default): a TiEmu rebuilt with tiemu-fastlink.patch checks its link timeout every
+#         4096 instructions, same 68000 code, transfers 5-20x faster (core+chapter 981 KB: 10 s
+#         instead of 68 s); TI_LINK=accurate: the timeout checked every instruction, as before.
 #   TI_CALC=89t (default): TI-89 Titanium, AMS 3.10     TI_CALC=89: TI-89 HW2, AMS 2.09 AMSpatch
 #   TI_CALC=89u: TI-89 HW2, official unpatched AMS 2.09 (24 KB program limit, execution protection)
 # TiEmu 3.04 from Ubuntu 22.04 (tilibs 2011) in Docker, shown on the host display: the TiEmu of
@@ -37,7 +40,7 @@ case "$1" in
     docker build -q -t tiemu-jammy -f "$T/Dockerfile.tiemu" "$T" >/dev/null || exit 1   # cached: rebuilds only on a change
     docker run -d --rm --name tiemu --network host -u "$(id -u):$(id -g)" \
       -e DISPLAY="$DISPLAY" -e XAUTHORITY=/xauth -v "$XAUTHORITY:/xauth:ro" \
-      -e HOME="$H" $NOFIX -v "$W:$W" -w "$W" tiemu-jammy tiemu $SEND >/dev/null
+      -e HOME="$H" -e TIEMU_LINK="${TI_LINK:-fast}" $NOFIX -v "$W:$W" -w "$W" tiemu-jammy tiemu $SEND >/dev/null
     # A boot transfer of a large group (the campaign packages are 300-700 KB)
     # keeps TiEmu busy before it maps its window: raise TI_WINDOW_WAIT for those.
     timeout "${TI_WINDOW_WAIT:-30}" xdotool search --sync --name '^TiEmu \(' >/dev/null || { echo "ti-emu: no window after ${TI_WINDOW_WAIT:-30} s ('Set ROM version' dialog?)" >&2; exit 1; }

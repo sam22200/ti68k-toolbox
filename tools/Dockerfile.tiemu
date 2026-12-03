@@ -4,7 +4,18 @@ COPY tiemu-keyfix.c tiemu-memread.c /src/
 RUN gcc -O2 -shared -fPIC -o /src/tiemu-keyfix.so /src/tiemu-keyfix.c $(pkg-config --cflags --libs gtk+-2.0) -lX11 -ldl
 RUN gcc -O2 -shared -fPIC -o /src/tiemu-memread.so /src/tiemu-memread.c
 
+# The same TiEmu 3.04 package, rebuilt with tiemu-fastlink.patch: a file transfer checks
+# its timeout every 4096 instructions instead of every one (TIEMU_LINK=accurate: as before).
+FROM ubuntu:22.04 AS fastlink
+RUN sed -i '/^deb /{p;s/^deb /deb-src /}' /etc/apt/sources.list && apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y dpkg-dev && DEBIAN_FRONTEND=noninteractive apt-get build-dep -y tiemu
+WORKDIR /build
+RUN apt-get source tiemu
+COPY tiemu-fastlink.patch /build/
+RUN cd tiemu-*/ && patch -p1 < ../tiemu-fastlink.patch && DEB_BUILD_OPTIONS=nocheck dpkg-buildpackage -b -uc -us -j"$(nproc)"
+
 FROM ubuntu:22.04
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y tiemu && rm -rf /var/lib/apt/lists/*
+COPY --from=fastlink /build/tiemu_*.deb /tmp/
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y /tmp/tiemu_*.deb && rm -rf /var/lib/apt/lists/* /tmp/*.deb
 COPY --from=keyfix /src/tiemu-keyfix.so /src/tiemu-memread.so /usr/local/lib/
 ENV LD_PRELOAD=/usr/local/lib/tiemu-keyfix.so:/usr/local/lib/tiemu-memread.so
