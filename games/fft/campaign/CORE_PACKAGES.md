@@ -468,10 +468,22 @@ ENTER/2nd passes to the normal battle/aftermath handoff, without returning to
 the title. Scene timers/fades pause during the shared confirmation.
 See [scene/save delivery](SCENE_SAVE_FIXES.md). In battle, Settings (MODE/CATALOG) then [alpha] opens the hidden DEBUG page: God
 mode (allied blows kill, damage on allies misses; single blows and area batches, not the
-deferred weapon panel/line victims), Fast AI (AI turns as with [2nd] held, no 1.5 s hold) and
-"Skip this fight?" (No/Yes: every enemy at 0 HP, the ordinary victory, rewards, aftermath and
-session save follow). Flags live in `st.dbg` (State's former alignment byte) for the current
-battle. The turn order ([APPS]) now takes UP/DOWN: the cursor and camera go to the selected
+deferred weapon panel/line victims), Fast AI (AI turns as with [2nd] held, no 1.5 s hold),
+**Cast action** and "Skip this fight?" (No/Yes: every enemy at 0 HP, the ordinary victory,
+rewards, aftermath and session save follow). Flags live in `st.dbg` (State's former alignment
+byte) for the current battle.
+
+**Cast action** names ANY unit of the board, ally or enemy, and one of ITS own actions --
+Attack, its command's abilities, its Secondary's -- with LEFT/RIGHT on two rows; ENTER hands
+that unit the turn, fills its MP and opens its reach. From there the battle is the ordinary
+one: the preview, the hit chance, the camera and the combat effect are the ones it draws, and
+the clock ends on that unit as it would have on its own turn. It is how an effect is put on
+screen on demand instead of waiting for the AI to pick it (Agrias's Stasis Sword, filmed on
+the Titanium 2026-12-03). The lists live in SCREENS (`known`/`known2`); the page only answers
+`DEBUG_CAST` and the core does the turn and the `aim`, because a module image cannot call
+MOD_MOVEMENT. `make -C games/fft/campaign debug-cast-test` drives the whole page by its real
+keys on the PC (`check_debug_cast.c`, 19 checks), and `fftmem.py battle` prints the page, the
+row and the cast it is standing on, so a scripted run needs no screenshot. The turn order ([APPS]) now takes UP/DOWN: the cursor and camera go to the selected
 unit, other keys close it and restore the cursor. The list is 39 turns deep, as the source's
 own Turn window is, and the six rows scroll through it with the usual continuation marks;
 an enemy's row keeps its dark grey and carries the map's diamond. [F2] and [F4] step the
