@@ -1294,6 +1294,24 @@ own quads can name a texel past the effect's image (E065 asks for v = 275 of a
 256-row atlas, E074 for 328) because on the console VRAM holds whatever was
 uploaded beside it.
 
+### The palette starts at offset 0 of its section
+
+`battle_effect_init_palette` hands `battle_map_load_palette_data` the palette
+section's own pointer, and the second 256-colour block is at
+`EFFECT_FILE_PALETTE_SECOND_BLOCK_OFFSET` = 0x200; the image follows at 0x404.
+`effect_rip.atlas` read the colours from offset **4** until 2026-12-02, so every
+ripped sprite was shifted by two palette entries -- and the two it lost are the
+darkest, which is why Flare's drop came out a solid white block instead of a
+white core in a grey halo (8 % of its pixels; the other eight banks moved 1.7 %
+or less, four not at all).
+
+**The tell is index 0.** It is the transparent entry, so a correctly aligned
+palette has exactly one zero where a shifted one has two. Check that before
+trusting any palette offset.
+
+Correcting it gave the nine banks back 2,600 archive bytes and one frame each to
+three of them, because a graded sprite packs better than a saturated one.
+
 ### The scratch pool, and fitting every bank to it
 
 A bank read in place out of the archive has no RAM ceiling and costs 35 KB for

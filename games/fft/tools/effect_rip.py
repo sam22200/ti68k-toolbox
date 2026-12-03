@@ -107,7 +107,16 @@ def atlas(raw):
         return None
     width = WIDE if sec[0x403] else WIDTH
     height = (len(sec) - PALETTE_BYTES) // width
-    colours = struct.unpack_from('<512H', sec, 4)[:256]
+    # OFFSET 0, NOT 4. `battle_effect_init_palette` hands
+    # `battle_map_load_palette_data` the section's own start, and the second
+    # block is at `EFFECT_FILE_PALETTE_SECOND_BLOCK_OFFSET` = 0x200
+    # (adamrt/fft_decomp). Read from 4 -- which this did until 2026-12-02 -- the
+    # whole atlas is shifted by two palette entries and the two it loses are the
+    # darkest: Flare's drop came out a solid white block instead of a white core
+    # in a grey halo, 8 % of its pixels. Index 0 is the transparent one, and at
+    # offset 0 there is exactly one zero in the palette where at offset 4 there
+    # were two -- the signature of the shift.
+    colours = struct.unpack_from('<256H', sec, 0)
     return width, height, sec[PALETTE_BYTES:PALETTE_BYTES + width * height], colours
 
 

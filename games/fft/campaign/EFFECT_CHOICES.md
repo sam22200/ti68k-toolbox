@@ -40,15 +40,39 @@ d'exécution ont été rendues pour que la bataille démarre (`COMBAT_FX.md`,
 
 | effet | avant | maintenant | archive |
 |---|---|---|---|
-| `0x020` Haste E032 | 24 img · 10 316 o (`--scale 0.9`) | **28/28** (`--scale 0.55`) | 5 450 |
-| `0x09d` Crush Punch E165 | 21 img · 4 186 o | **21/21** | 4 075 |
-| `0x09e` Lightning Stab E166 | 13 img · 3 824 o | **13/13** | 3 653 |
-| `0x0a4` Dark Sword E172 | 22 img · 3 114 o | **22/22** | 3 108 |
-| `0x09b` Stasis Sword E163 | 24 img · 5 527 o | 22/26 (85 %) | 4 842 |
-| `0x09c` Split Punch E164 | 32 img · 7 677 o | 20/32 (62 %) | 5 201 |
-| `0x0a5` Night Sword E173 | 32 img · 6 385 o | 18/32 (56 %) | 4 102 |
-| `0x011` Fire 2 E017 (gain) | 29 img · 5 629 o | 16/38 (42 %) | 3 201 |
-| `0x01f` Flare E031 (gain) | 8 img · 3 010 o | 5/36 (14 %) | 2 003 |
+| `0x020` Haste E032 | 24 img · 10 316 o (`--scale 0.9`) | **28/28** (`--scale 0.55`) | 4 953 |
+| `0x09d` Crush Punch E165 | 21 img · 4 186 o | **21/21** | 4 084 |
+| `0x09e` Lightning Stab E166 | 13 img · 3 824 o | **13/13** | 2 180 |
+| `0x0a4` Dark Sword E172 | 22 img · 3 114 o | **22/22** | 3 104 |
+| `0x09b` Stasis Sword E163 | 24 img · 5 527 o | 22/26 (85 %) | 4 832 |
+| `0x09c` Split Punch E164 | 32 img · 7 677 o | 21/32 (66 %) | 5 285 |
+| `0x0a5` Night Sword E173 | 32 img · 6 385 o | 18/32 (56 %) | 4 128 |
+| `0x011` Fire 2 E017 (gain) | 29 img · 5 629 o | 17/38 (45 %) | 2 762 |
+| `0x01f` Flare E031 (gain) | 8 img · 3 010 o | 6/36 (17 %) | 1 708 |
+
+Total des neuf : **33 036 octets d'archive**. Les chiffres de la colonne de droite
+datent du 2026-12-02, après la correction de l'offset de palette ci-dessous.
+
+### L'offset de palette, verdict rendu le 2026-12-02
+
+`effect_rip.atlas` lisait les couleurs à l'offset 4 de la section alors que la
+palette commence à 0 (`battle_effect_init_palette` passe `data` tel quel) : tout
+l'art rippé était décalé de deux entrées, et les deux perdues sont les plus
+sombres. **Planche avant/après approuvée** (`games/fft/x/palette-review/palette-offset.png`,
+épinglée par `ti-view --decision`) :
+
+| effet | pixels changés | ce qu'on voit |
+|---|---|---|
+| E031 Flare | 8,03 % | la goutte, bloc blanc plein, redevient un cœur blanc dans un halo gris clair |
+| E017 Fire 2 | 1,73 % | un ou deux pixels de bord |
+| E032 Haste | 1,66 % | un ou deux pixels de bord |
+| E172 Dark Sword | 0,21 % | rien de visible |
+| E163 Stasis Sword | 0,00 % | identique |
+
+Les quatre autres banques sont identiques au pixel près. Le gris retrouvé est
+exactement ce que la contrainte de lisibilité demande : une forme qui se lit au
+lieu d'une tache. L'archive des neuf baisse de 35 636 à 33 036 octets et trois
+effets retiennent une image de plus.
 
 Les quatre premiers sont intacts ou meilleurs. Les cinq derniers perdent des
 images et **attendent un verdict** : garder la coupe plus maigre, ou sortir Fire 2

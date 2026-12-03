@@ -504,11 +504,11 @@ data/.fxpool: Makefile
 	@printf '%s|%s\n' '$(FX_POOL)' '$(FX_GAIN_POOL)' > $@.new
 	@cmp -s $@.new $@ && rm -f $@.new || mv $@.new $@
 
-data/ffe163.bin data/ffe163.89y &: ../tools/effect_export.py ../tools/effect_anim.py data/.fxpool
+data/ffe163.bin data/ffe163.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
 	$(PY) ../tools/effect_export.py 163 --keep 0,2,3,4,5,6,9,10 --pool $(FX_POOL) --out data/ffe163.bin
 
 # E173 is Night Sword, the other sword art: same family, same ground anchor.
-data/ffe173.bin data/ffe173.89y &: ../tools/effect_export.py ../tools/effect_anim.py data/.fxpool
+data/ffe173.bin data/ffe173.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
 	$(PY) ../tools/effect_export.py 173 --keep 0,1,2 --pool $(FX_POOL) --out data/ffe173.bin
 
 # The rest of Orlandu's sword arts, each trimmed the same way: the emitters that
@@ -516,7 +516,7 @@ data/ffe173.bin data/ffe173.89y &: ../tools/effect_export.py ../tools/effect_ani
 # sheets `--keep <n>` draws are what the choice is made on). Holy Explosion 0x09f
 # is deliberately absent: it is a MIPS routine (update_ring_stack_mesh_state), not
 # a cast of quads, and wants a native primitive rather than a bank.
-data/ffe164.bin data/ffe164.89y &: ../tools/effect_export.py ../tools/effect_anim.py data/.fxpool
+data/ffe164.bin data/ffe164.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
 # Split Punch is its SWORD, and the sword was the one thing that did not read:
 # at 0.414 it was a fifteen-pixel sliver beside Lightning Stab's thirty-three.
 # Emitter 11's shard chain was what cost it that scale. Dropped, the sword (0),
@@ -524,10 +524,10 @@ data/ffe164.bin data/ffe164.89y &: ../tools/effect_export.py ../tools/effect_ani
 # 32 of 32 images, 333,826 -- the glyphs are free, same peak frame either way.
 	$(PY) ../tools/effect_export.py 164 --keep 0,1,8 --fit 400 --pool $(FX_POOL) --out data/ffe164.bin
 
-data/ffe165.bin data/ffe165.89y &: ../tools/effect_export.py ../tools/effect_anim.py data/.fxpool
+data/ffe165.bin data/ffe165.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
 	$(PY) ../tools/effect_export.py 165 --keep 0,3,5 --pool $(FX_POOL) --out data/ffe165.bin
 
-data/ffe166.bin data/ffe166.89y &: ../tools/effect_export.py ../tools/effect_anim.py data/.fxpool
+data/ffe166.bin data/ffe166.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
 # Lightning Stab drops its bolts and keeps its BLADE, which is the thing that
 # reads. They were also what made it the one effect that could not grow: a row
 # is stored as ONE run, the bolt is diagonal, and most rows then spanned from
@@ -539,7 +539,7 @@ data/ffe166.bin data/ffe166.89y &: ../tools/effect_export.py ../tools/effect_ani
 # costs about 2,400 cycles a row of box and the wall is right there.
 	$(PY) ../tools/effect_export.py 166 --keep 0,1,8 --scale 0.62 --pool $(FX_POOL) --out data/ffe166.bin
 
-data/ffe172.bin data/ffe172.89y &: ../tools/effect_export.py ../tools/effect_anim.py data/.fxpool
+data/ffe172.bin data/ffe172.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
 	$(PY) ../tools/effect_export.py 172 --keep 0,3,4 --fit 64 --pool $(FX_POOL) --out data/ffe172.bin
 
 # Fire 2, the first spell that is not a sword art, and the first trim where
@@ -557,7 +557,7 @@ data/ffe172.bin data/ffe172.89y &: ../tools/effect_export.py ../tools/effect_ani
 # Flare, at the "small" variant: eight of its thirty-six images. The verdict was
 # that a fireball reads by its shape and not by its frame rate, and 3 KB against
 # 6.3 is worth the 3.3 fps.
-data/ffe031.bin data/ffe031.89y &: ../tools/effect_export.py ../tools/effect_anim.py data/.fxpool
+data/ffe031.bin data/ffe031.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
 	$(PY) ../tools/effect_export.py 31 --keep 4,5 --pool $(FX_GAIN_POOL) --out data/ffe031.bin
 
 # Haste, and its trim is the finding: its identity is the green roman numerals
@@ -567,10 +567,10 @@ data/ffe031.bin data/ffe031.89y &: ../tools/effect_export.py ../tools/effect_ani
 # 35, so x1.6 a unit, which on a 26 px unit is 34 px above the feet = 0.55.
 # The 0.9 that was tried first was twice too big and nothing in the decoded
 # data could have said so.
-data/ffe032.bin data/ffe032.89y &: ../tools/effect_export.py ../tools/effect_anim.py data/.fxpool
+data/ffe032.bin data/ffe032.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
 	$(PY) ../tools/effect_export.py 32 --keep 1,2,3,4 --scale 0.55 --pool $(FX_POOL) --out data/ffe032.bin
 
-data/ffe017.bin data/ffe017.89y &: ../tools/effect_export.py ../tools/effect_anim.py data/.fxpool
+data/ffe017.bin data/ffe017.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
 # ...and --speed, because 76 ticks is 2.53 s and the sword arts run 26 to 44.
 # The engine shows image `(wash_t - 1) * frames / ticks`, so a shorter tick count
 # plays the SAME thirty-eight images in less time: 1.40 s, and not one byte
