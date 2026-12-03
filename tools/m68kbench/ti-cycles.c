@@ -59,7 +59,11 @@ static const unsigned char ams_f4x6[1536] = { 0 }, ams_f6x8[2048] = { 0 };
 #define VAT_ADDR   0x3D0000u                 /* SYM_ENTRY table, 14 bytes each */
 #define FONT_ADDR  0x3D8000u                 /* F_4x6 (6 bytes per glyph), then F_6x8 (8) */
 #define ZERO_WORD  0x3DFF80u                 /* EV_runningApp: no running app */
-#define NVAR       64
+/* Emulated VAT entries. 64 was reached on 2026-12-03: FFT's chapter run sends
+   68 archived banks once the four Mighty Sword effects ship, and the capacity
+   check died on "more than 64 --file". The table lives at VAT_ADDR, 14 bytes
+   an entry, and has 32 KB before FONT_ADDR, so this costs nothing. */
+#define NVAR       192
 
 static uint8_t ram[RAM_SIZE];
 static unsigned long long total;             /* cycles before the current timeslice */

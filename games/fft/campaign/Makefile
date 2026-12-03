@@ -525,19 +525,31 @@ data/ffe168.bin data/ffe168.89y &: ../tools/effect_export.py ../tools/effect_ani
 	$(PY) ../tools/effect_export.py 168 --keep 0,1 --scale 0.50 --pool $(FX_POOL) --out data/ffe168.bin
 
 # Blastar Punch, and emitter 5 is the half of it that was missing: without it
-# the blade fell and vanished in eight images, with it the animation runs 14
-# images over 28 ticks and the blade STAYS PLANTED. `--fit 82` and no --scale:
-# the fit dominates, and at 0.25 the box only went 30x62 against 30x72 here.
+# the blade fell and vanished in eight images, with it the animation runs 15
+# images over 30 ticks and the blade STAYS PLANTED.
+#
+# `--fit 164`, which is TWICE the camera's reach and deliberate. The original
+# sweeps a curved blade down across the WHOLE screen, its top off the edge; at
+# `--fit 82` the whole trajectory was squeezed into the camera's 82 rows and the
+# blade came out a 30x72 sliver. Fitting it to 164 doubles the render (0.215 ->
+# 0.440, box 54x147) and the index carries the 82 cap instead, so the top of the
+# fall rides off the top of the screen exactly as it does on the PlayStation.
+# `--scale` is the wrong lever here: the fit dominates it.
 data/ffe169.bin data/ffe169.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
-	$(PY) ../tools/effect_export.py 169 --keep 0,1,5 --fit 82 --pool $(FX_POOL) --out data/ffe169.bin
+	$(PY) ../tools/effect_export.py 169 --keep 0,1,5 --fit 164 --pool $(FX_POOL) --out data/ffe169.bin
 
-# Hellcry Punch: the blade is 5, the impact 9, and emitter 1 is the SMOKE AT THE
-# BASE of it -- rim 0.00, radial -0.77, the signature of a diffuse emitter. It
-# was missing at first and what read as smoke was 5's tip dissolving at the TOP,
-# which is the wrong end. Its head is 88 px for a camera that reaches 82, so the
-# index carries 82 and the last few rows ride off the top.
+# Hellcry Punch: the blade is 5 and emitter 1 is the SMOKE AT THE BASE of it --
+# rim 0.00, radial -0.77, the signature of a diffuse emitter. It was missing at
+# first and what read as smoke was 5's tip dissolving at the TOP, the wrong end.
+#
+# EMITTER 9 WAS DROPPED on the 2026-12-03 verdict. It is a 44 px lumpy glyph
+# that sits ON TOP of the blade for the whole impact, and against the original
+# -- a clean blue lance rising out of a white burst at the feet -- it reads as a
+# second puff of smoke at the wrong end. Dropping it also brings the head from
+# 88 px to exactly 82, the camera's reach, so nothing rides off the top any
+# more, and the bank from 6,400 to 4,723 bytes.
 data/ffe170.bin data/ffe170.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
-	$(PY) ../tools/effect_export.py 170 --keep 1,5,9 --pool $(FX_POOL) --out data/ffe170.bin
+	$(PY) ../tools/effect_export.py 170 --keep 1,5 --pool $(FX_POOL) --out data/ffe170.bin
 
 data/ffe171.bin data/ffe171.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
 	$(PY) ../tools/effect_export.py 171 --keep 0,1 --pool $(FX_POOL) --out data/ffe171.bin
@@ -739,7 +751,7 @@ data/ffex.bin: ../tools/effect_index.py data/ffpz_ring.bin data/ffpz_holy.bin da
 		0x011:ffe017:40 0x01f:ffe031:44 0x020:ffe032:34 \
 		0x09b:ffe163:82 0x09c:ffe164:82 0x09d:ffe165:82 0x09e:ffe166:77 \
 		0x0a4:ffe172:63 0x0a5:ffe173:79 \
-		0x0a0:ffe168:63 0x0a1:ffe169:81 0x0a2:ffe170:82 0x0a3:ffe171:68
+		0x0a0:ffe168:63 0x0a1:ffe169:82 0x0a2:ffe170:82 0x0a3:ffe171:68
 
 
 data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin
