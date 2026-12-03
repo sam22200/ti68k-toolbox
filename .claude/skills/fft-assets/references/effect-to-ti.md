@@ -61,6 +61,33 @@ film of THAT, on the same board. Both of those already have one in the
 session's scratchpad and they read perfectly well. **Do not ask a person to
 judge a picture of a method you have already ruled out.**
 
+### THE PS1-vs-TI REEL: NAME IT AFTER THE EFFECT, AND PRINT THE TI's fps
+
+Once a bank is under 10 KB the artefact to pin alongside the sheet is
+`swordart_gif.py`'s reel -- the original on Gariland on the left, the carrier's
+own framebuffer on the right:
+
+    swordart_gif.py 170 --abil 0x0a2 --keep 5,9 \
+        --ps1 x/swordarts/e170/ps1 --out-dir x/swordarts
+    # -> x/swordarts/hellcry-punch-ps1-vs-ti.gif
+
+**`--out-dir`, never `--out e170-....gif`.** The file is named after the
+effect, from `effect_names.json` (the disc's `g_battle_effect_ability_ids`
+inverted, §1), slugified: `hellcry-punch`, `icewolf-bite`, `shellbust-stab`.
+A gallery of thirty `eNNN-ps1-vs-ti.gif` is unreadable to the person giving the
+verdict, who knows the blow by its name and not by its file number -- and the
+number is already on the sheet, in `EFFECT_CHOICES.md` and in the export line.
+Only an effect `effect_names.json` does not name falls back to `e%03d`.
+
+**Both panels carry their frame rate**, because the two sides do not run at the
+same one. The PlayStation plays an effect at a fixed 30 fps; the TI bank holds
+each kept image for several of the original's ticks, so it plays
+`30 * images / ticks` -- 15.0 fps for all four Sword Arts, which is the same
+figure `effect_review.py` prints on the sheet. Without it the reel reads as
+"the TI is slower", when what it says is "ten images over the original's
+twenty ticks". The caption is `<nom>  -  PS1 Gariland  30.0 fps` on the left
+and `TI Gariland   <octets> o   <fps> fps   <N> img` on the right.
+
 ### BOTH PANELS ARE ON THE MAP. There is no decision tile without `--set`.
 
 A tile whose left panel is `effect_anim.py`'s quads on black is **not a
