@@ -636,7 +636,20 @@ typedef char SceneWorkFitsAmsBlock[(SC_BUFFER_BYTES+sizeof(Work)+2UL<=65520UL)?1
 // What nav_reserve(MAP_N, 2) takes for the map that is loaded: 16 + 4 bytes a node. It is
 // not reserved at the worst case any more (bootstrap_files.inc), so the guard counts the
 // same thing the battle allocates; MAP_NMAX is only the ceiling the buffer may grow to.
-#define NAV_ENVELOPE ((u32)MAP_N * 20U)
+// ...and never less than a combat effect's SECOND PART, which is unpacked into
+// this very buffer (fx_baked.inc, pool block 1). Its size is a contract with
+// the exporter -- campaign/Makefile's FX_POOL quotes it -- and not whatever the
+// loaded map happens to need: Orbonne's 140 nodes give 2,800 bytes, Stasis
+// Sword's second part is 2,841, the bank stood down at `raw > cap` and the wash
+// ran empty, so the map darkened and nothing was ever drawn on it. Gariland's
+// 150 nodes give exactly the 3,000 the banks were exported against, which is
+// why the same build played the same effect there (campaign/QA.md B10).
+#ifdef FFT_FX_BANKS
+#define NAV_FLOOR 3000U
+#else
+#define NAV_FLOOR 0U
+#endif
+#define NAV_ENVELOPE ((u32)MAP_N * 20U < NAV_FLOOR ? (u32)NAV_FLOOR : (u32)MAP_N * 20U)
 // The banded colour cache shrinks to fit (band_reserve), so the guard counts the
 // one slot it never goes below. It used to count nothing at all, which is how a
 // battle reaching its first reach drop with 2.5 KB free passed the guard and then
@@ -673,6 +686,7 @@ static u8 nav_reserve(u16 count,u8 upper)
     // Bit1 selects the live builder's proven8/16-link maximum. Diagnostic
     // graph injection retains its wider16/32-link reserve with flags0/1.
     u8 shift=(upper&1)?6:5;if(upper&2)shift--;u16 bytes=(u16)((count<<shift)+(count<<2));
+    if(bytes<NAV_FLOOR)bytes=NAV_FLOOR;     // the effect pool's block 1, above
     if(bytes>nav_capacity) {
         u8 *next=malloc(bytes);
         if(!next)return 0;
