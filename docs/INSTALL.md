@@ -18,7 +18,7 @@ milestone; it is the only part that needs an X11 display.
 | ZX0 packer | `tools/bin/zx0`, `dzx0` | github.com/einar-saukas/ZX0 | data compression |
 | Musashi (MIT) → `ti-cycles` | `tools/musashi/`, `tools/bin/ti-cycles` | github.com/kstenerud/Musashi | cycle counts and screens of TI binaries, headless |
 | TI OS images | `tools/rom/` | you: see step 8 | the emulator, the AMS fonts of the PC build |
-| TiEmu 3.04 | Docker image `tiemu-jammy` | `tools/Dockerfile.tiemu` (Ubuntu 22.04 package + `tiemu-keyfix.c`) | the emulator, last step |
+| TiEmu 3.04 | Docker image `tiemu-jammy` | `tools/Dockerfile.tiemu` (Ubuntu 22.04 package rebuilt with `tiemu-fastlink.patch`, + `tiemu-keyfix.c`; first build ~4 min) | the emulator, last step |
 | TiEmu profiles | `tools/tiemu/{89t,89,89u}/` | created once, step 9 | clean saved state for `ti-run` |
 
 ## Ubuntu / Linux
