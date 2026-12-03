@@ -1,0 +1,75 @@
+# ti3ds — TI-89 Titanium emulator for the New 3DS, driven from the PC
+
+Goal: FFT QA on a New 3DS XL instead of TiEmu on the PC, with Claude driving the
+console from the PC (push builds, files, configuration, states; read RAM, logs, screens).
+Status: planned (2026-12-03). Nothing built yet; the PC fast link it reuses is done
+(`tools/tiemu-fastlink.patch`, `TI_LINK`).
+
+## Decisions
+
+| Topic | Decision | Why |
+|---|---|---|
+| Core | TiEmu's core (GPL-2), starting from n-89's GTK-free `core/` (github.com/lights0123/n-89), save states taken back from TiEmu's `state.c` | runs AMS 3.10 + HW3Patch + grey already; n-89 proves it on ARM. No 3DS TI-89 emulator exists (searched 2026-12-03) |
+| Model | TI-89 **Titanium** first; HW2 later if ever | FFT is Titanium + HW3Patch only |
+| Hosts | one core, two hosts: **PC headless** (Linux) and **3DS** (devkitARM, libctru, citro3d) | tests without UI first; the PC host prepares states and serves the same API |
+| Dev console | Azahar first, real New 3DS last | Azahar does not reproduce the 3DS CPU speed: performance is measured on the console only |
+| Transport | **HTTP/1.1** server inside the emulator, LAN only, shared token header | `curl`-able, carries commands as well as files; HTTPS adds TLS cost for nothing on a home LAN |
+| Link | `fast` (default) / `accurate`, as `TI_LINK` on the PC | same 68000 code, the timeout checked every 4096 instructions |
+| Fast push | the PC host sends the files unthrottled, saves the state, uploads only the delta against the base state (the 4 MB ROM is already on the SD) | a 981 KB core + chapter took 68 s through the emulated link |
+| Audio | postponed (design: `FFT68k_3DS_Mode_Enhanced_Audio.pdf`, mailbox) | user's call |
+
+## Control API (served by both hosts)
+
+Every request carries `X-TI3DS-Token`. Reads never change the calculator; writes answer
+once the change is done (a transfer: once the last variable is in the VAT).
+
+| Verb | Path | Does |
+|---|---|---|
+| GET | `/status` | model, AMS, loaded build and state, running/paused, fps, emulated speed %, SD free, battery |
+| GET | `/mem?addr=A&len=N` | raw bytes, RAM or Flash (what `ti-mem` and `fftmem.py` read) |
+| POST | `/mem?addr=A` | raw write into RAM (`fftmem.py set god on`) |
+| GET | `/screen[.png\|.raw]` | the LCD now: PNG (native or scaled) or the grey planes for a checksum |
+| GET/PUT | `/config` | display (scale, filter, palette, grey blending), key map, hotkeys; PUT merges JSON and persists on the SD |
+| GET/PUT/DELETE | `/fs/<path>` | SD files under `sdmc:/ti89/`: builds, states, shots, GIFs, config |
+| POST | `/send?mode=fast\|accurate&archive=keep\|yes\|no` | `.89z/.89y/.89g` bodies into the calculator; `archive=yes` sets the attribute byte so AMS stores them straight into the archive |
+| POST | `/state/save?name=` · `/state/load?name=` | named states on the SD; `load` also takes an uploaded delta (fast push) |
+| POST | `/keys` | a key script, `ti-key` names or `ti-play` lines, injected **per emulated frame** (closed loop, unlike xdotool in real time) |
+| POST | `/run?prog=NAME&args=` | HOME CLEAR CLEAR `NAME(args)` ENTER |
+| POST | `/reset` · `/pause` · `/resume` · `/speed?x=` | machine control |
+| POST | `/shot` · `/gif/start` · `/gif/stop` | captures saved on the SD, fetched with `/fs` |
+
+## PC side
+
+- `tools/bin/ti-3ds` (Python stdlib): `find` (the console's address, also shown on its
+  bottom screen), `status`, `push FILES... [--archive] [--accurate]`, `state save|load|ls|rm`,
+  `config get|set KEY=VAL`, `keys …`, `run NAME`, `shot`, `gif`, `pull`. Host and token from
+  `TI3DS_HOST` / `TI3DS_TOKEN` (or a local, untracked config file).
+- `TI_TARGET=3ds` (or `pc-headless`) makes `ti-mem` and `fftmem.py` read and write memory
+  through `/mem` instead of `/proc/PID/mem`: `ti-mem log`, `fftmem.py watch` work on the console.
+- A `ti-3ds` skill: the commands, the QA loop (push build → load state → run → log → shot),
+  pitfalls as they are found. Pulled screenshots land where `ti-view` shows them.
+
+## Milestones
+
+- **M0 environment**: devkitARM in Docker, Azahar, a `.3dsx` hello in Azahar; check whether
+  Azahar emulates `soc:U` sockets (else the network is tested on the PC host).
+- **M1 core on the PC**: n-89/TiEmu core headless on Linux; boots the Titanium image and an
+  FFT state; same LCD checksums as TiEmu for the same state and keys; fast/accurate link.
+- **M2 control API on the PC host** + `ti-3ds` + `TI_TARGET`: the whole driving loop tested
+  without any 3DS (push, state, keys, mem, screen).
+- **M3 3DS host**: the same core and API on the console; top screen x2, D-pad/buttons, speed
+  counter; then the real console once: emulated MHz and Wi-Fi throughput measured.
+- **M4 display and input**: x2 / x2.4 (800 px wide mode), filters (nearest, bilinear,
+  sharp-bilinear = anti-aliasing), grey blending and LCD ghosting, palette, touch keyboard,
+  FFT key profile (ZL/ZR = F1/F5).
+- **M5 builds and states on the SD**: `builds/<branch-hash>/` switched from a menu, state slots,
+  quick save/load; the fast push (delta states from the PC host).
+- **M6 monitoring**: PNG shots, GIF, fps/speed overlay; C-stick hotkeys (up shot, down quick
+  save, left quick load, right GIF).
+
+## Risks
+
+- Real 3DS speed (estimate: 2-4x margin at 804 MHz; ti68k-cg50 runs AMS at ~60 % on a
+  ~118 MHz SH4 with Musashi) — measured at M3.
+- State compatibility holds only between builds of the same core and the same base state.
+- Wi-Fi throughput on the console (delta size ~1 MB per core push) — measured at M3.
