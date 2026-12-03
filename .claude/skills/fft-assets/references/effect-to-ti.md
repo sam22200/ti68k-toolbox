@@ -1246,10 +1246,15 @@ resumable and writes as it goes (`--resume --out FILE`).
 
 Measured 2026-12-02, the whole disc:
 
-    110 generators    median box 28,000 px (1.7 screens)
-                      9 under 360,000, 7 under the ceiling, 93 over, 1 mute
-    291 pictures      median box 2,160 px (a sprite)
-                      98 under 360,000, 104 under the ceiling, 79 over, 10 mute
+    110 generators    median box 27,840 px (1.7 screens)
+                      8 under 360,000, 8 under the ceiling, 93 over, 1 mute
+    291 pictures      median box 2,156 px (a sprite)
+                      99 under 360,000, 104 under the ceiling, 78 over, 10 mute
+
+(Re-measured after the palette offset was corrected. **It moves almost
+nothing**: the median goes 2,160 -> 2,156 and five effects of 391 change band,
+three of them for the better. A shifted palette changes which texels clear the
+halo threshold, not how big the sprite is.)
 
 That is the catalogue's thesis in numbers: a generator is a full-frame halo the
 PlayStation computes, and **the generators are not the banks' vivier**. The
