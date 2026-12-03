@@ -1,0 +1,1211 @@
+{
+ "E000": [
+  "<Nothing>",
+  "Jump+3"
+ ],
+ "E001": [
+  "Cure",
+  "CT",
+  "Level",
+  "Exp",
+  "Height",
+  "Prime Number",
+  "5",
+  "4",
+  "3"
+ ],
+ "E002": [
+  "Cure 2"
+ ],
+ "E003": [
+  "Cure 3"
+ ],
+ "E004": [
+  "Cure 4"
+ ],
+ "E005": [
+  "Raise"
+ ],
+ "E006": [
+  "Raise 2"
+ ],
+ "E007": [
+  "Reraise"
+ ],
+ "E008": [
+  "Regen",
+  "Regenerator"
+ ],
+ "E009": [
+  "Protect"
+ ],
+ "E010": [
+  "Protect 2"
+ ],
+ "E011": [
+  "Shell"
+ ],
+ "E012": [
+  "Shell 2"
+ ],
+ "E013": [
+  "Wall"
+ ],
+ "E014": [
+  "Esuna"
+ ],
+ "E015": [
+  "Holy"
+ ],
+ "E016": [
+  "Fire"
+ ],
+ "E017": [
+  "Fire 2"
+ ],
+ "E018": [
+  "Fire 3"
+ ],
+ "E019": [
+  "Fire 4"
+ ],
+ "E020": [
+  "Bolt"
+ ],
+ "E021": [
+  "Bolt 2"
+ ],
+ "E022": [
+  "Bolt 3"
+ ],
+ "E023": [
+  "Bolt 4"
+ ],
+ "E024": [
+  "Ice"
+ ],
+ "E025": [
+  "Ice 2"
+ ],
+ "E026": [
+  "Ice 3"
+ ],
+ "E027": [
+  "Ice 4"
+ ],
+ "E028": [
+  "Poison"
+ ],
+ "E029": [
+  "Frog"
+ ],
+ "E030": [
+  "Death"
+ ],
+ "E031": [
+  "Flare"
+ ],
+ "E032": [
+  "Haste"
+ ],
+ "E033": [
+  "Haste 2"
+ ],
+ "E034": [
+  "Slow"
+ ],
+ "E035": [
+  "Slow 2"
+ ],
+ "E036": [
+  "Stop"
+ ],
+ "E039": [
+  "Don't Move"
+ ],
+ "E040": [
+  "Float"
+ ],
+ "E041": [
+  "Reflect"
+ ],
+ "E043": [
+  "(Summon Demon)"
+ ],
+ "E044": [
+  "Quick",
+  "Critical Quick"
+ ],
+ "E045": [
+  "Demi"
+ ],
+ "E046": [
+  "Demi 2"
+ ],
+ "E047": [
+  "Meteor"
+ ],
+ "E049": [
+  "Blind"
+ ],
+ "E050": [
+  "Aspel"
+ ],
+ "E051": [
+  "Drain"
+ ],
+ "E052": [
+  "Faith",
+  "Face Up"
+ ],
+ "E053": [
+  "Innocent"
+ ],
+ "E054": [
+  "Zombie"
+ ],
+ "E055": [
+  "Silence"
+ ],
+ "E056": [
+  "Berserk",
+  "Brave Up"
+ ],
+ "E057": [
+  "Chicken"
+ ],
+ "E058": [
+  "Confuse"
+ ],
+ "E059": [
+  "Despair"
+ ],
+ "E060": [
+  "Don't Act"
+ ],
+ "E061": [
+  "Sleep"
+ ],
+ "E062": [
+  "Break"
+ ],
+ "E063": [
+  "Moogle"
+ ],
+ "E065": [
+  "Shiva"
+ ],
+ "E066": [
+  "Ramuh"
+ ],
+ "E067": [
+  "Ifrit"
+ ],
+ "E068": [
+  "Titan"
+ ],
+ "E069": [
+  "Golem"
+ ],
+ "E070": [
+  "Carbunkle"
+ ],
+ "E071": [
+  "Bahamut"
+ ],
+ "E072": [
+  "Odin"
+ ],
+ "E073": [
+  "Leviathan"
+ ],
+ "E074": [
+  "Salamander"
+ ],
+ "E076": [
+  "Silf"
+ ],
+ "E077": [
+  "Fairy"
+ ],
+ "E078": [
+  "Lich"
+ ],
+ "E079": [
+  "Cyclops"
+ ],
+ "E080": [
+  "Zodiac"
+ ],
+ "E081": [
+  "Angel Song"
+ ],
+ "E082": [
+  "Life Song"
+ ],
+ "E083": [
+  "Cheer Song"
+ ],
+ "E084": [
+  "Battle Song"
+ ],
+ "E085": [
+  "Magic Song"
+ ],
+ "E086": [
+  "Nameless Song"
+ ],
+ "E087": [
+  "Last Song"
+ ],
+ "E088": [
+  "Witch Hunt"
+ ],
+ "E089": [
+  "Wiznaibus"
+ ],
+ "E090": [
+  "Slow Dance"
+ ],
+ "E091": [
+  "Polka Polka"
+ ],
+ "E092": [
+  "Disillusion"
+ ],
+ "E093": [
+  "Nameless Dance"
+ ],
+ "E094": [
+  "Last Dance"
+ ],
+ "E095": [
+  "Spin Fist"
+ ],
+ "E096": [
+  "Repeating Fist"
+ ],
+ "E097": [
+  "Wave Fist"
+ ],
+ "E098": [
+  "Earth Slash"
+ ],
+ "E099": [
+  "Secret Fist"
+ ],
+ "E100": [
+  "Stigma Magic"
+ ],
+ "E101": [
+  "Chakra"
+ ],
+ "E102": [
+  "Revive"
+ ],
+ "E103": [
+  "Gil Taking",
+  "Gilgame Heart"
+ ],
+ "E104": [
+  "Steal Heart"
+ ],
+ "E105": [
+  "Steal Helmet"
+ ],
+ "E106": [
+  "Steal Armor"
+ ],
+ "E107": [
+  "Steal Shield"
+ ],
+ "E108": [
+  "Steal Weapon"
+ ],
+ "E109": [
+  "Steal Accessory"
+ ],
+ "E110": [
+  "Steal Exp"
+ ],
+ "E111": [
+  "Invitation"
+ ],
+ "E112": [
+  "Persuade"
+ ],
+ "E113": [
+  "Praise"
+ ],
+ "E114": [
+  "Threaten"
+ ],
+ "E115": [
+  "Preach"
+ ],
+ "E116": [
+  "Solution"
+ ],
+ "E117": [
+  "Death Sentence"
+ ],
+ "E118": [
+  "Negotiate"
+ ],
+ "E119": [
+  "Insult"
+ ],
+ "E120": [
+  "Mimic Daravon"
+ ],
+ "E121": [
+  "Pitfall"
+ ],
+ "E122": [
+  "Water Ball"
+ ],
+ "E123": [
+  "Hell Ivy"
+ ],
+ "E124": [
+  "Carve Model"
+ ],
+ "E125": [
+  "Local Quake"
+ ],
+ "E126": [
+  "Kamaitachi"
+ ],
+ "E127": [
+  "Demon Fire"
+ ],
+ "E128": [
+  "Quicksand"
+ ],
+ "E129": [
+  "Sand Storm"
+ ],
+ "E130": [
+  "Blizzard"
+ ],
+ "E131": [
+  "Gusty Wind"
+ ],
+ "E132": [
+  "Lava Ball"
+ ],
+ "E133": [
+  "Asura"
+ ],
+ "E134": [
+  "Koutetsu"
+ ],
+ "E135": [
+  "Bizen Boat"
+ ],
+ "E136": [
+  "Murasame"
+ ],
+ "E137": [
+  "Heaven's Cloud"
+ ],
+ "E138": [
+  "Kiyomori"
+ ],
+ "E139": [
+  "Muramasa"
+ ],
+ "E140": [
+  "Kikuichimoji"
+ ],
+ "E141": [
+  "Masamune"
+ ],
+ "E142": [
+  "Chirijiraden"
+ ],
+ "E154": [
+  "Dash",
+  "Wing Attack"
+ ],
+ "E156": [
+  "Heal"
+ ],
+ "E157": [
+  "Yell"
+ ],
+ "E158": [
+  "Cheer Up"
+ ],
+ "E159": [
+  "Scream"
+ ],
+ "E160": [
+  "Ultima"
+ ],
+ "E161": [
+  "Wish"
+ ],
+ "E163": [
+  "Stasis Sword"
+ ],
+ "E164": [
+  "Split Punch"
+ ],
+ "E165": [
+  "Crush Punch"
+ ],
+ "E166": [
+  "Lightning Stab"
+ ],
+ "E167": [
+  "Holy Explosion"
+ ],
+ "E168": [
+  "Shellbust Stab"
+ ],
+ "E169": [
+  "Blastar Punch"
+ ],
+ "E170": [
+  "Hellcry Punch"
+ ],
+ "E171": [
+  "Icewolf Bite"
+ ],
+ "E172": [
+  "Dark Sword"
+ ],
+ "E173": [
+  "Night Sword"
+ ],
+ "E174": [
+  "Dark Holy"
+ ],
+ "E175": [
+  "Deathspell 2"
+ ],
+ "E176": [
+  "Galaxy Stop"
+ ],
+ "E177": [
+  "Heaven Thunder"
+ ],
+ "E178": [
+  "Asura"
+ ],
+ "E179": [
+  "Diamond Sword"
+ ],
+ "E180": [
+  "Hydragon Pit"
+ ],
+ "E181": [
+  "Space Storage"
+ ],
+ "E182": [
+  "Sky Demon"
+ ],
+ "E183": [
+  "Heaven Bolt Back"
+ ],
+ "E184": [
+  "Asura Back"
+ ],
+ "E185": [
+  "Diamond Sword Back"
+ ],
+ "E186": [
+  "Hydragon Pit Back"
+ ],
+ "E187": [
+  "Space Storage Back"
+ ],
+ "E188": [
+  "Sky Demon Back"
+ ],
+ "E189": [
+  "Seal",
+  "Sunken State"
+ ],
+ "E190": [
+  "Shadow Stitch"
+ ],
+ "E191": [
+  "Stop Bracelet"
+ ],
+ "E192": [
+  "(Summon Angel)"
+ ],
+ "E193": [
+  "Shock"
+ ],
+ "E194": [
+  "Difference"
+ ],
+ "E195": [
+  "Seal"
+ ],
+ "E196": [
+  "Chicken Race"
+ ],
+ "E197": [
+  "Hold Tight"
+ ],
+ "E198": [
+  "Darkness"
+ ],
+ "E199": [
+  "Lose Voice"
+ ],
+ "E200": [
+  "Loss"
+ ],
+ "E201": [
+  "Spell"
+ ],
+ "E202": [
+  "Nightmare"
+ ],
+ "E203": [
+  "Death Cold"
+ ],
+ "E204": [
+  "Magic Ruin"
+ ],
+ "E205": [
+  "Speed Ruin"
+ ],
+ "E206": [
+  "Power Ruin"
+ ],
+ "E208": [
+  "Mind Ruin"
+ ],
+ "E210": [
+  "Blood Suck"
+ ],
+ "E211": [
+  "Allure"
+ ],
+ "E212": [
+  "Bio"
+ ],
+ "E213": [
+  "Bio"
+ ],
+ "E214": [
+  "Bio"
+ ],
+ "E215": [
+  "Bio 2"
+ ],
+ "E216": [
+  "Bio 2"
+ ],
+ "E217": [
+  "Bio 2"
+ ],
+ "E218": [
+  "Bio 2"
+ ],
+ "E219": [
+  "Bio 3"
+ ],
+ "E220": [
+  "Bio 3"
+ ],
+ "E221": [
+  "Bio 3"
+ ],
+ "E222": [
+  "Magic Barrier"
+ ],
+ "E228": [
+  "Melt"
+ ],
+ "E229": [
+  "Tornado"
+ ],
+ "E230": [
+  "Quake"
+ ],
+ "E231": [
+  "(Teleport 3: Send)"
+ ],
+ "E232": [
+  "(Teleport 3: Arrive)"
+ ],
+ "E233": [
+  "Toad 2"
+ ],
+ "E234": [
+  "Gravi 2"
+ ],
+ "E235": [
+  "Flare 2"
+ ],
+ "E236": [
+  "Blind 2"
+ ],
+ "E237": [
+  "Small Bomb"
+ ],
+ "E238": [
+  "Small Bomb"
+ ],
+ "E239": [
+  "Confuse 2"
+ ],
+ "E240": [
+  "Sleep 2"
+ ],
+ "E241": [
+  "Ultima"
+ ],
+ "E242": [
+  "All-ultima"
+ ],
+ "E243": [
+  "Mute"
+ ],
+ "E244": [
+  "Despair 2"
+ ],
+ "E245": [
+  "Return 2"
+ ],
+ "E246": [
+  "Shock!"
+ ],
+ "E247": [
+  "Braver"
+ ],
+ "E248": [
+  "Blade Beam"
+ ],
+ "E249": [
+  "Cross-slash"
+ ],
+ "E255": [
+  "Climhazzard"
+ ],
+ "E256": [
+  "Meteorain"
+ ],
+ "E257": [
+  "Finish Touch"
+ ],
+ "E258": [
+  "Cherry Blossom"
+ ],
+ "E259": [
+  "Omnislash"
+ ],
+ "E260": [
+  "Potion",
+  "Auto Potion",
+  "Distribute"
+ ],
+ "E261": [
+  "Antidote"
+ ],
+ "E262": [
+  "Eye Drop"
+ ],
+ "E263": [
+  "Hi-Potion",
+  "HP Restore"
+ ],
+ "E264": [
+  "Remedy"
+ ],
+ "E265": [
+  "Echo Grass"
+ ],
+ "E266": [
+  "X-Potion"
+ ],
+ "E267": [
+  "Soft"
+ ],
+ "E268": [
+  "Phoenix Down"
+ ],
+ "E269": [
+  "Ether",
+  "Absorb Used MP"
+ ],
+ "E270": [
+  "Holy Water"
+ ],
+ "E271": [
+  "Maiden's Kiss"
+ ],
+ "E272": [
+  "Hi-Ether",
+  "MP Restore"
+ ],
+ "E273": [
+  "Elixir",
+  "Dragon Spirit"
+ ],
+ "E288": [
+  "Blind"
+ ],
+ "E289": [
+  "Spell Absorb"
+ ],
+ "E290": [
+  "Life Drain"
+ ],
+ "E291": [
+  "Pray Faith"
+ ],
+ "E292": [
+  "Doubt Faith"
+ ],
+ "E293": [
+  "Zombie"
+ ],
+ "E294": [
+  "Silence Song"
+ ],
+ "E295": [
+  "Blind Rage"
+ ],
+ "E310": [
+  "Dragon Tame"
+ ],
+ "E311": [
+  "Dragon Care"
+ ],
+ "E312": [
+  "Dragon Power Up"
+ ],
+ "E313": [
+  "Dragon Level Up"
+ ],
+ "E314": [
+  "Holy Bracelet"
+ ],
+ "E316": [
+  "Choco Attack"
+ ],
+ "E317": [
+  "Choco Ball"
+ ],
+ "E318": [
+  "Choco Meteor"
+ ],
+ "E319": [
+  "Choco Esuna"
+ ],
+ "E320": [
+  "Choco Cure"
+ ],
+ "E321": [
+  "Tackle"
+ ],
+ "E322": [
+  "Goblin Punch"
+ ],
+ "E323": [
+  "Turn Punch"
+ ],
+ "E324": [
+  "Eye Gouge"
+ ],
+ "E325": [
+  "Mutilate"
+ ],
+ "E326": [
+  "Bite"
+ ],
+ "E327": [
+  "Small Bomb"
+ ],
+ "E328": [
+  "Self Destruct"
+ ],
+ "E329": [
+  "Flame Attack"
+ ],
+ "E330": [
+  "Spark"
+ ],
+ "E331": [
+  "Scratch"
+ ],
+ "E332": [
+  "Cat Kick"
+ ],
+ "E333": [
+  "Blaster"
+ ],
+ "E334": [
+  "Poison Nail"
+ ],
+ "E335": [
+  "Blood Suck"
+ ],
+ "E336": [
+  "Tentacle"
+ ],
+ "E337": [
+  "Black Ink"
+ ],
+ "E338": [
+  "Odd Soundwave"
+ ],
+ "E339": [
+  "Mind Blast"
+ ],
+ "E340": [
+  "Level Blast"
+ ],
+ "E341": [
+  "Knife Hand",
+  "Damage Split"
+ ],
+ "E342": [
+  "Thunder Soul"
+ ],
+ "E343": [
+  "Aqua Soul"
+ ],
+ "E344": [
+  "Ice Soul"
+ ],
+ "E345": [
+  "Wind Soul"
+ ],
+ "E346": [
+  "Throw Spirit"
+ ],
+ "E347": [
+  "Zombie Touch"
+ ],
+ "E348": [
+  "Sleep Touch"
+ ],
+ "E349": [
+  "Drain Touch"
+ ],
+ "E350": [
+  "Grease Touch"
+ ],
+ "E352": [
+  "Look of Devil"
+ ],
+ "E353": [
+  "Look of Fright"
+ ],
+ "E354": [
+  "Circle"
+ ],
+ "E355": [
+  "Death Sentence"
+ ],
+ "E356": [
+  "Scratch Up"
+ ],
+ "E357": [
+  "Beak"
+ ],
+ "E358": [
+  "Shine Lover"
+ ],
+ "E359": [
+  "Feather Bomb"
+ ],
+ "E360": [
+  "Beaking"
+ ],
+ "E361": [
+  "Straight Dash"
+ ],
+ "E362": [
+  "Nose Bracelet"
+ ],
+ "E363": [
+  "Oink"
+ ],
+ "E364": [
+  "Pooh-"
+ ],
+ "E365": [
+  "Please Eat"
+ ],
+ "E366": [
+  "Leaf Dance"
+ ],
+ "E367": [
+  "Protect Spirit"
+ ],
+ "E368": [
+  "Clam Spirit"
+ ],
+ "E369": [
+  "Spirit of Life"
+ ],
+ "E370": [
+  "Magic Spirit"
+ ],
+ "E371": [
+  "Shake Off"
+ ],
+ "E372": [
+  "Wave Around"
+ ],
+ "E373": [
+  "Mimic Titan"
+ ],
+ "E374": [
+  "Gather Power",
+  "Caution"
+ ],
+ "E375": [
+  "Blow Fire"
+ ],
+ "E376": [
+  "Tentacle"
+ ],
+ "E377": [
+  "Lick"
+ ],
+ "E378": [
+  "Goo"
+ ],
+ "E379": [
+  "Bad Bracelet"
+ ],
+ "E380": [
+  "Moldball Virus"
+ ],
+ "E381": [
+  "Stab Up"
+ ],
+ "E382": [
+  "Sudden Cry"
+ ],
+ "E383": [
+  "Hurricane"
+ ],
+ "E384": [
+  "Ulmaguest"
+ ],
+ "E385": [
+  "Giga Flare"
+ ],
+ "E386": [
+  "Dash"
+ ],
+ "E387": [
+  "Tail Swing"
+ ],
+ "E388": [
+  "Ice Bracelet",
+  "Ice Bracelet"
+ ],
+ "E389": [
+  "Fire Bracelet",
+  "Fire Bracelet"
+ ],
+ "E390": [
+  "Thunder Bracelet",
+  "Thunder Bracelet"
+ ],
+ "E391": [
+  "Triple Attack"
+ ],
+ "E392": [
+  "Triple Bracelet"
+ ],
+ "E393": [
+  "Triple Thunder"
+ ],
+ "E394": [
+  "Triple Flame"
+ ],
+ "E395": [
+  "Dark Whisper"
+ ],
+ "E396": [
+  "Foxbird"
+ ],
+ "E397": [
+  "Confusion Song"
+ ],
+ "E398": [
+  "Energy"
+ ],
+ "E399": [
+  "Parasite"
+ ],
+ "E400": [
+  "Dispel Magic"
+ ],
+ "E401": [
+  "Snake Carrier"
+ ],
+ "E402": [
+  "Poison Frog"
+ ],
+ "E403": [
+  "Midgar Swarm"
+ ],
+ "E404": [
+  "Paralyze"
+ ],
+ "E405": [
+  "Sleep"
+ ],
+ "E406": [
+  "Petrify"
+ ],
+ "E407": [
+  "Lifebreak"
+ ],
+ "E408": [
+  "Nanoflare"
+ ],
+ "E409": [
+  "Grand Cross"
+ ],
+ "E410": [
+  "Destroy"
+ ],
+ "E411": [
+  "Compress"
+ ],
+ "E412": [
+  "Dispose"
+ ],
+ "E413": [
+  "Crush"
+ ],
+ "E450": [
+  "Monster Skill"
+ ],
+ "E451": [
+  "Non-charge"
+ ],
+ "E452": [
+  "Gained Jp UP"
+ ],
+ "E453": [
+  "Move+2"
+ ],
+ "E454": [
+  "Defend"
+ ],
+ "E455": [
+  "Concentrate"
+ ],
+ "E456": [
+  "Equip Knife"
+ ],
+ "E457": [
+  "Equip Armor"
+ ],
+ "E458": [
+  "Equip Shield"
+ ],
+ "E459": [
+  "Equip Sword"
+ ],
+ "E460": [
+  "Two Hands"
+ ],
+ "E461": [
+  "Equip Crossbow"
+ ],
+ "E462": [
+  "Equip Spear"
+ ],
+ "E463": [
+  "Equip Axe"
+ ],
+ "E464": [
+  "Equip Change"
+ ],
+ "E465": [
+  "Equip Gun"
+ ],
+ "E466": [
+  "Half of MP"
+ ],
+ "E467": [
+  "Train"
+ ],
+ "E468": [
+  "Secret Hunt"
+ ],
+ "E469": [
+  "Martial Arts"
+ ],
+ "E470": [
+  "Monster Talk"
+ ],
+ "E471": [
+  "Throw Item"
+ ],
+ "E472": [
+  "Maintenance"
+ ],
+ "E473": [
+  ""
+ ],
+ "E474": [
+  "Gained Exp UP"
+ ],
+ "E475": [
+  "Attack UP"
+ ],
+ "E476": [
+  "Defense UP"
+ ],
+ "E477": [
+  "Magic AttackUP"
+ ],
+ "E478": [
+  "Magic DefendUP"
+ ],
+ "E479": [
+  "Two Swords"
+ ],
+ "E480": [
+  "Move+1"
+ ],
+ "E481": [
+  ""
+ ],
+ "E482": [
+  ""
+ ],
+ "E483": [
+  "Short Charge"
+ ],
+ "E484": [
+  "Jump+1"
+ ],
+ "E485": [
+  "Jump+2"
+ ],
+ "E486": [
+  "Move+3"
+ ],
+ "E510": [
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "",
+  ""
+ ]
+}
