@@ -2031,3 +2031,59 @@ running from MOD_FX). Night Sword, the next worst, is 420,882 there against the
 1,584,895 planning bytes after reserve) and `make check` RC=0 (62 replays,
 combat-fx 510, catalog-fx 5, fx-parade 28, actor cache 28, unit-blit 1362,
 storage 696, no failure).
+
+
+### The palette was read two colours late (2026-12-02)
+
+`effect_rip.atlas` took the atlas's colours from offset 4 of the palette
+section. They start at 0: `battle_effect_init_palette` hands
+`battle_map_load_palette_data` the section's own pointer, and the second block
+is at `EFFECT_FILE_PALETTE_SECOND_BLOCK_OFFSET` = 0x200. So every ripped sprite
+was shifted by two palette entries, **and the two it lost are the darkest**.
+
+The tell was there to read: index 0 is the transparent one, and at offset 0
+there is exactly one zero in Stasis Sword's palette where at offset 4 there are
+two.
+
+What it cost, on the frames the nine banks actually ship (halo 12, core at the
+65th percentile x 0.90, the rim by dilation):
+
+| bank | pixels changed | what you see |
+|---|---|---|
+| E031 Flare | 8.03 % | the drop was a solid white block; it is a white core in a grey halo again |
+| E017 Fire 2 | 1.73 % | a pixel or two of edge |
+| E032 Haste | 1.66 % | a pixel or two of edge |
+| E172 Dark Sword | 0.21 % | nothing visible |
+| E163 Stasis Sword | 0.00 % | identical |
+
+The four others are identical to the pixel. The sheet is
+`games/fft/x/palette-review/palette-offset.png`, pinned with `ti-view
+--decision` and approved; `EFFECT_CHOICES.md` carries the verdict.
+
+The grey it gives back is what the visibility constraint asks for -- a shape
+that reads instead of a blob -- and it is also cheaper: the nine banks go from
+35,636 to **33,036 archive bytes**, three of them keep one frame more
+(Fire 2 16 -> 17, Flare 5 -> 6, Split Punch 20 -> 21), and the core package
+drops from 764,230 to 761,631 transport bytes.
+
+At the gate, thirteen actors, in the configuration the package ships
+(`--fx-banks --fx-baked --combat-fx --fx-image`), the two readings that have a
+before:
+
+    0x01f Flare        557 072  ->  489 024   (-12,2 %)
+    0x0a5 Night Sword  420 882  ->  421 516   (+0,15 %)
+
+Flare costs twelve per cent LESS with the right palette: the drop is a grey
+halo round a smaller white core, so the blit writes fewer of the levels it
+cannot skip. It is still 36 % over the 360,000 budget and 17 % over the 418,810
+ceiling, and that remains its own open question -- the effect is 7,623 px at its
+widest, twice what the budget buys.
+
+First readings in that configuration, with no before to compare: Fire 2
+404,764, Haste 394,342. Their pictures moved 1.7 per cent, so there is no reason
+to read a palette effect into them.
+
+**`effect_rip.py` is now a prerequisite of the nine export rules.** It was not,
+so correcting the reader rebuilt nothing: the banks were older than the code
+that makes them, and only `effect_export.py`, `effect_anim.py` and the pool
+stamp forced a re-export.
