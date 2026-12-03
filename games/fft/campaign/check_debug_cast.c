@@ -37,9 +37,25 @@ int main(void)
     for (i = 0; i < NUNIT && st.dbg_act != enemy; i++) press(K_RIGHT);
     check("RIGHT reaches it", st.dbg_act == enemy);
 
-    // Its own actions: Attack, then its command's, then its Secondary's.
+    // Its own actions: Attack, its command's, its Secondary's, then every ability the effect
+    // index names -- the tail is what lets a Sword Art nobody learned reach the screen.
     debug_action(enemy, 0, &count);
-    check("its list is Attack and its abilities", count == 1 + (u8)known(enemy, 255) + (u8)known2(enemy, 255));
+    {
+        u16 nfx = 0, i;
+        const u8 *e = fx_index(&nfx);
+        check("the effect index is there to extend the list", e && nfx);
+        check("its list is Attack, its abilities and every indexed effect",
+              count == 1 + (u8)known(enemy, 255) + (u8)known2(enemy, 255) + (u8)nfx);
+        // Every indexed ability is reachable from this unit, in the index's own order.
+        for (i = 0; i < nfx; i++) {
+            u8 at = (u8)(1 + (u8)known(enemy, 255) + (u8)known2(enemy, 255) + i);
+            u16 want_ab = (u16)((u16)e[FXI_ENTRY * i] << 8 | e[FXI_ENTRY * i + 1]);
+            if (debug_action(enemy, at, &n) != want_ab) {
+                failures++; printf("FAIL indexed effect %u is not at entry %u\n", i, at);
+            }
+        }
+        checks++;
+    }
     press(K_DOWN);
     check("DOWN moves to the action row", st.config_row == 1);
     press(K_RIGHT);

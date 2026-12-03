@@ -252,7 +252,8 @@ test: fx-parade-test
 debug-cast-test:
 	@mkdir -p x/qa/fxdata
 	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
-	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -o x/qa/debug-cast check_debug_cast.c $(RT_CORE) $(RT_SW)
+	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED \
+	  -o x/qa/debug-cast check_debug_cast.c $(RT_CORE) $(RT_SW)
 	cd x/qa/fxdata && ../debug-cast
 test: debug-cast-test
 
