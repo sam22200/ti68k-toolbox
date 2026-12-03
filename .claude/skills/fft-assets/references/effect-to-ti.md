@@ -132,6 +132,28 @@ those particular frames run up to ~15 % long. The reel is therefore the
 engine's intended pace, not a stopwatch on a Titanium; when the pace itself is
 the question, film it in TiEmu with `ti-gif`.
 
+### THE REEL'S BOARD IS A DUEL. THE SHEET'S IS THE CAPACITY WORST CASE.
+
+`effect_review.film()` installs `descriptor13`, the thirteen-actor board the
+cycle gate prices -- right for a SHEET, which is also a price tag. A reel is
+only a picture, and Gariland's nine bystanders stand in it. One of them, a
+black silhouette with a white rim at the left edge, read as a vertical bar
+somebody had forgotten to erase and cost a whole round of "is the bank drawing
+that?" It was not: the same shape is in frame 0, before the effect, and in a
+film made with an EMPTY bank.
+
+**That empty-bank film is the test to run** whenever something on a TI panel
+cannot be placed. Export any emitter that draws nothing (`E170 --keep 0` gives
+a 29-byte bank, one image, head 0), stage it on the ability, film: whatever is
+still on the screen belongs to the board, the map or the UI, and no amount of
+`--keep` will move it.
+
+`swordart_gif.py` therefore films a **duel board**: the carrier stages
+`act_start(8, 10)`, so units 8 and 10 are the blow and every other unit is
+walked onto the walkable tiles FARTHEST from the victim. They cannot simply be
+removed -- `st.atk`/`st.tgt` are indices and the harness asserts `NUNIT > 10`
+-- so they are parked out of shot instead. The sheet keeps the thirteen.
+
 ### BOTH PANELS ARE ON THE MAP. There is no decision tile without `--set`.
 
 A tile whose left panel is `effect_anim.py`'s quads on black is **not a

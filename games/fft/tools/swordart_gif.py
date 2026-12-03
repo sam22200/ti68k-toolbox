@@ -118,6 +118,46 @@ TI_FPS = R.TI_FPS                      # 30.0, one carrier picture an engine fra
 STEP_MS = 50
 
 
+# THE REEL IS A DUEL, NOT A CAPACITY BOARD. `effect_review.film` installs the
+# thirteen-actor worst case, because the SHEET is also a price tag. A reel is
+# only a picture, and Gariland's nine bystanders stand in it -- one of them a
+# black silhouette at the left edge that reads as a bar someone forgot to
+# erase, and that cost a round of "is the bank drawing that?" (it was not: the
+# same shape is there before the effect, and with an empty bank).
+#
+# The carrier stages `act_start(8, 10)`, so units 8 and 10 are the blow. The
+# others cannot simply be dropped -- `st.atk`/`st.tgt` are INDICES and the
+# harness needs `NUNIT > 10` -- so they are walked off the camera instead, onto
+# the walkable tiles farthest from the victim.
+ATTACKER, VICTIM = 8, 10
+
+
+def duel_board(descriptor, interface, actors=13):
+    """The chapter's own board with every bystander parked out of shot."""
+    import struct
+    sys.path.insert(0, str(R.CAMPAIGN.parent / 'tools'))
+    from surface_data import detach_descriptor, attach_descriptor
+    original, surface = detach_descriptor(descriptor)
+    data = bytearray(original)
+    off = struct.unpack_from('>H', data, 2 * 17)[0]
+    n = struct.unpack_from('>H', data, 2 * 50)[0]
+    tile_off = struct.unpack_from('>H', data, 2 * 21)[0]
+    width, height = (struct.unpack_from('>H', data, 2 * f)[0] for f in (9, 10))
+    tgt = (data[off + VICTIM * 28 + 8], data[off + VICTIM * 28 + 9])
+    keep = {ATTACKER, VICTIM}
+    busy = {(data[off + i * 28 + 8], data[off + i * 28 + 9]) for i in keep}
+    far = sorted(((i % width, i // width) for i in range(width * height)
+                  if interface[tile_off + i * 12 + 9] == 1),
+                 key=lambda t: -((t[0] - tgt[0]) ** 2 + (t[1] - tgt[1]) ** 2))
+    spare = [t for t in far if t not in busy]
+    for i in range(n):
+        if i in keep:
+            continue
+        x, z = spare.pop(0)
+        data[off + i * 28 + 8], data[off + i * 28 + 9] = x, z
+    return attach_descriptor(data, surface)
+
+
 def timeline(ps, ti):
     """Both windows resampled onto one real-time clock at `STEP_MS`.
 
@@ -165,6 +205,11 @@ def main():
         if value:
             extra += [flag, value]
     bank, size, images, ticks, head = R.export(a.id, work / ('ffe%03d.bin' % a.id), extra)
+    # `film` imports descriptor13 by name at call time, so replacing the module
+    # attribute is enough and `effect_review` itself is untouched.
+    sys.path.insert(0, str(R.CAMPAIGN))
+    import check_core_boundaries
+    check_core_boundaries.descriptor13 = duel_board
     # 30 fps is the engine's rate for an effect; the bank holds `images` of the
     # original's `ticks`, so this is what the TI panel actually plays.
     fps = 30.0 * images / ticks if ticks else 0.0
