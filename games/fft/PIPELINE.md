@@ -215,7 +215,7 @@ traverse, avec ses propres outils aux étages 1, 2 et 5 :
 | **interface** | `interface.py`, `status_glyphs.py` | `slot_icons.py` | `check_interface.py` |
 | **textes** | `item_help.py`, `story_text.py` | fonte proportionnelle | `shop_scene.py` |
 | **monstres** | `monster_body_assets.py` | `monster_body_bank.py` | `monster_body_review.py` |
-| **effets** | `effect_anim.py` | `effect_export.py` / `effect_shape.py` | `effect_review.py` |
+| **effets** | `effect_anim.py` | `effect_export.py` / `effect_shape.py` | `effect_review.py`, `swordart_gif.py` |
 
 **Les étages 3, 4, 6, 7 et 8 sont les mêmes pour tout le monde**, et ce sont
 ceux où ça se perd. Un extracteur générique, c'est donc :
@@ -227,7 +227,10 @@ ceux où ça se perd. Un extracteur générique, c'est donc :
 3. un **étage 7 commun** -- une planche à deux panneaux sur le terrain, un
    bandeau qui dit le poids et le coût, épinglée pour verdict. `effect_review.py`
    est déjà presque générique : ce qui est spécifique aux effets, c'est le
-   choix de la fenêtre et le porteur compilé ;
+   choix de la fenêtre et le porteur compilé. `swordart_gif.py` en est la
+   variante « bobine » : l'original et la TI côte à côte sur une seule horloge
+   réelle (59,5 et 30 im/s rééchantillonnés à 20, ×1), nommée d'après l'effet
+   et filmée sur un plateau réduit au duel ;
 4. un **étage 6 commun** -- tout ce qui est donnée part dans une archive lue en
    place, et le programme ne garde que du code.
 
