@@ -14,7 +14,8 @@ PACKAGE_CORE ?= $(PILOT_PACKAGE_DIR)/fft-core.89g
 DISC := $(ROOT)/roms/ps1/Final Fantasy Tactics (USA)/Final Fantasy Tactics (USA).cue
 # The nine ripped abilities, one decoded bank each (effect-catalog.md: every one
 # of them is a PICTURE, so none of them may ever ship as a drawn primitive).
-FX_BANKS := ffe017 ffe031 ffe032 ffe163 ffe164 ffe165 ffe166 ffe172 ffe173
+FX_BANKS := ffe017 ffe031 ffe032 ffe163 ffe164 ffe165 ffe166 ffe172 ffe173 \
+	ffe168 ffe169 ffe170 ffe171
 BANKS := ffs1 ffs2 ffflow fftitle ffbm ffbn ffbo ffbp ffmg ffwm ffcj ffgv0 ffgv1 ffgv2 ffgv3 ffga ffgi ffgd ffcp ffcu ffcw ffca ffcb
 # The battle core is four module banks, built by one rule. Eighty-two checks asked for
 # three of them: a change to the core rebuilt ffbm/ffbn/ffbo and left ffbp from the run
@@ -511,6 +512,36 @@ data/ffe163.bin data/ffe163.89y &: ../tools/effect_export.py ../tools/effect_ani
 data/ffe173.bin data/ffe173.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
 	$(PY) ../tools/effect_export.py 173 --keep 0,1,2 --pool $(FX_POOL) --out data/ffe173.bin
 
+# THE FOUR MIGHTY SWORD ARTS (skill set 0x1e), ripped 2026-12-03. Each one is a
+# PICTURE in effect-catalog.md, so each ships as a bank and never as a drawn
+# primitive. The trims were judged on the PS1-vs-TI reels of `swordart_gif.py`,
+# filmed on a duel board; the rows and the numbers are in EFFECT_CHOICES.md.
+#
+# Shellbust Stab keeps its blade (0) AND its smoke (1). Emitter 4 was dropped:
+# it is the impact's light pillar, the vertical column that stood at the end of
+# every take. 0.50 and not TI_SCALE because the blade is 73 px wide and a solid
+# shape pays by the row.
+data/ffe168.bin data/ffe168.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
+	$(PY) ../tools/effect_export.py 168 --keep 0,1 --scale 0.50 --pool $(FX_POOL) --out data/ffe168.bin
+
+# Blastar Punch, and emitter 5 is the half of it that was missing: without it
+# the blade fell and vanished in eight images, with it the animation runs 14
+# images over 28 ticks and the blade STAYS PLANTED. `--fit 82` and no --scale:
+# the fit dominates, and at 0.25 the box only went 30x62 against 30x72 here.
+data/ffe169.bin data/ffe169.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
+	$(PY) ../tools/effect_export.py 169 --keep 0,1,5 --fit 82 --pool $(FX_POOL) --out data/ffe169.bin
+
+# Hellcry Punch: the blade is 5, the impact 9, and emitter 1 is the SMOKE AT THE
+# BASE of it -- rim 0.00, radial -0.77, the signature of a diffuse emitter. It
+# was missing at first and what read as smoke was 5's tip dissolving at the TOP,
+# which is the wrong end. Its head is 88 px for a camera that reaches 82, so the
+# index carries 82 and the last few rows ride off the top.
+data/ffe170.bin data/ffe170.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
+	$(PY) ../tools/effect_export.py 170 --keep 1,5,9 --pool $(FX_POOL) --out data/ffe170.bin
+
+data/ffe171.bin data/ffe171.89y &: ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
+	$(PY) ../tools/effect_export.py 171 --keep 0,1 --pool $(FX_POOL) --out data/ffe171.bin
+
 # The rest of Orlandu's sword arts, each trimmed the same way: the emitters that
 # carry the OBJECT are kept, the haloes and loose sparks dropped (the per-emitter
 # sheets `--keep <n>` draws are what the choice is made on). Holy Explosion 0x09f
@@ -707,7 +738,8 @@ data/ffex.bin: ../tools/effect_index.py data/ffpz_ring.bin data/ffpz_holy.bin da
 		0x02c:@126:66*:150:data/ffpz_meteor.bin \
 		0x011:ffe017:40 0x01f:ffe031:44 0x020:ffe032:34 \
 		0x09b:ffe163:82 0x09c:ffe164:82 0x09d:ffe165:82 0x09e:ffe166:77 \
-		0x0a4:ffe172:63 0x0a5:ffe173:79
+		0x0a4:ffe172:63 0x0a5:ffe173:79 \
+		0x0a0:ffe168:63 0x0a1:ffe169:81 0x0a2:ffe170:82 0x0a3:ffe171:68
 
 
 data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin

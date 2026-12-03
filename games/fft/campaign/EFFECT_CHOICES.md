@@ -36,6 +36,14 @@ above ten is spending somebody else's budget.
 | `0x00f` Holy | E015 | natif `@2`, 56 ticks | 0 | — | `fx_holy` : colonne large à coutures sombres qui descend du ciel, étincelles autour, puis un dôme blanc qui s'ouvre sur la carte. Zéro archive |
 | `0x02c` Meteor | E047 | natif `@3`, 64 ticks, `*` | 0 | — | `fx_meteor` : un rocher traverse l'image, l'impact ouvre le même dôme mais **cabossé**. Zéro archive, et `*` parce que ses émetteurs sont ancrés au centre de la carte |
 
+**Les quatre Mighty Sword (0x0a0..0x0a3) sont expédiées depuis le 2026-12-03.**
+Leurs règles d'export sont dans `campaign/Makefile`, leurs bancs dans
+`FX_BANKS` et dans `packages/core.json`, et leurs lignes dans l'index `ffex` :
+`0x0a0:ffe168:63 0x0a1:ffe169:81 0x0a2:ffe170:82 0x0a3:ffe171:68`. La tête de
+Hellcry Punch mesure 88 px pour une caméra qui atteint 82, donc l'index porte
+82 et les dernières rangées sortent par le haut. Mesuré après l'ajout : noyau
+775 744 octets de transport, cœur + chapitre 999 280 stockés.
+
 **Les colonnes Octets et Images datent d'avant le 2026-12-02.** Le verdict (la
 liste `--keep`) tient toujours ; ce qui a changé, c'est le pool : 23 090 octets
 en quatre blocs, puis 12 512 en deux, parce que la cache de poses et la zone
