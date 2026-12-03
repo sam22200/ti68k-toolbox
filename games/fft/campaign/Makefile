@@ -246,6 +246,16 @@ fx-parade-test: data/ffex.bin
 	cd x/qa/fxdata && ../fx-parade
 test: fx-parade-test
 
+.PHONY: debug-cast-test
+# The hidden DEBUG page's cast: an enemy handed the turn and one of its own actions, through
+# the real keys (debug_battle.inc). It is how an effect is filmed on demand.
+debug-cast-test:
+	@mkdir -p x/qa/fxdata
+	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
+	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -o x/qa/debug-cast check_debug_cast.c $(RT_CORE) $(RT_SW)
+	cd x/qa/fxdata && ../debug-cast
+test: debug-cast-test
+
 .PHONY: catalog-fx-test
 # CATALOG's own switch: with the effects off the battle must play exactly what a
 # build with no `ffex` plays -- the one bit, read where it decides (fx_play.inc).
