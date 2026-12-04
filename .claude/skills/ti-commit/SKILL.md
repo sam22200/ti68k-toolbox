@@ -58,7 +58,9 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    unit on screen is drawn on every frame, the battle keys, and whole battles (AI on both
    sides) that end with no stalled turn at the original's walking pace; then `real-check`
    builds the packages and runs them on the real AMS headless (ti3ds-pc): no AMS error, the
-   pace no slower than `campaign/ti3ds_baseline.json` (~5 min in all, mostly compiling). A
+   Move rings and the cursor's unit plate (portrait included) on screen in the first frames
+   (`RING_MAX`, `PLATE_MAX`), the pace no slower than `campaign/ti3ds_baseline.json`
+   (~5 min in all, mostly compiling). A
    deliberate pace change rewrites the baseline: `ti3ds_check.py ... --save-baseline`. A failure blocks the commit: fix it, or tell the user which rule fails and why.
    A bug found by hand that no rule caught gets a new rule there (skill `fft-combat-checks`).
 

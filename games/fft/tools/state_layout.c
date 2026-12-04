@@ -24,3 +24,5 @@ F(Unit,status_flags) F(State,scene_hide) F(State,reach) F(State,path_i)
 S(Cover, sizeof(Cover)) F(Cover,x) F(Cover,y) F(Cover,depth) F(Cover,rot) F(Cover,r0) F(Cover,r1) F(Cover,cm)
 F(Cover,bx) F(Cover,bd) F(Cover,b0) F(Cover,b1) F(Cover,bvalid) F(Cover,bc)
 F(Work,cover) F(Work,actor_key) F(Work,actor_ent) F(Work,feet) S(Feet, sizeof(Feet)) S(COVER_H, COVER_H)
+/* the HUD plates: the unit each side shows (pan_fk[side][0], 1-based) once whole (pan_ok) */
+F(Work,pan_fk) F(Work,pan_ok) F(State,cursor_cell)

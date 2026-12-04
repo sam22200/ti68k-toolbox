@@ -2,7 +2,8 @@
 """R4/R5 view -> banded R6/R7 (ZX0) or RA/RB (LZSA1): the colour planes cut into bands of
 rows, each its own stream, with an index. RA/RB also pack the depth with LZSA1 (a rotation
 decodes it whole: 833k -> 583k cycles for both maps' eight views, +6.3 KB); R8/R9, LZSA1
-bands over a ZX0 depth, are converted to RA/RB in place.
+bands over a ZX0 depth, and R6/R7, ZX0 throughout, are converted to RA/RB in place
+when the codec asked for is LZSA1 (tools/lzsa1_data.py: generated banks stay out of git).
 
 Why: the R4 colour planes are raw so the engine can read them IN PLACE from the
 archive -- `scene_rows` restores arbitrary bands and `ring_into_scene` reads three
@@ -65,12 +66,33 @@ def with_tail(out, tail):
     return out
 
 
+def unband(bank):
+    """A ZX0-banded R6/R7 view back to its raw R4/R5 form, its ZX0 depth kept."""
+    colours, _, depth_len = struct.unpack_from('>3H', bank, 2)
+    packed, band_rows = struct.unpack_from('>2H', bank, 8)
+    stride = 44 if bank[1:2] == b'7' else 40
+    rows = colours // (2 * stride); bands = -(-rows // band_rows)
+    offs = struct.unpack_from('>%dH' % (bands + 1), bank, 12); base = 12 + 2 * (bands + 1)
+    light, dark = bytearray(), bytearray()
+    for k in range(bands):
+        n = min(band_rows, rows - k * band_rows) * stride
+        block = unzx0(bank[base + offs[k]:base + offs[k + 1]])
+        assert len(block) == 2 * n, 'band size'
+        light += block[:n]; dark += block[n:]
+    return (b'R' + (b'5' if stride == 44 else b'4') + struct.pack('>3H', colours, 0, depth_len)
+            + light + dark + bank[10 + packed:])
+
+
 def band_view(bank, codec, band_rows=32):
-    if bank[:2] in BANDED: return None              # already banded: the rule is idempotent
+    tag = bank[:2]
+    if tag in BANDED and not (codec == 'lzsa1' and tag in (b'R6', b'R7')):
+        return None                                 # already banded: the rule is idempotent
     tail = b''
     if bank[-10:-6] in (b'FC01', b'FC02'):
         original, offset, count = struct.unpack('>3H', bank[-6:])
         tail = bank[offset:offset + count]; bank = bank[:original]
+    if tag in (b'R6', b'R7'):                       # ZX0 bands: back to raw, then LZSA1
+        bank = unband(bank)
     if bank[:2] in LEGACY:                          # its depth repacked, the bands kept
         packed, = struct.unpack_from('>H', bank, 8)
         depth = unzx0(bank[10 + packed:])

@@ -52,7 +52,7 @@ static void cam_target(s16 *tx, s16 *ty)
         if (st.mode == M_ACT && st.tgt < NUNIT) {
             s16 head = fxb_headroom(st.abil);
             if (head) {
-                Feet t = unit_feet(st.rot, st.tgt);
+                Feet t = unit_feet(st.rot, fx_victim());   // not the caster (area_impact_rules.inc)
                 // Meteor pans up to meet the rock and comes back down with it
                 // (fx_play.inc). Zero for every other ability.
                 head = (s16)(head + fx_cam_rise());

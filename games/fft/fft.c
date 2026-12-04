@@ -1037,6 +1037,8 @@ static u8 ranged_reach(u8 a,u8 o,u8 c);
 #endif
 #ifdef FFT_CHAPTER
 #include "area_impact_rules.inc"
+#else
+#define fx_victim() (st.tgt)
 #endif
 #if defined(FFT_CHAPTER) && (MOD_CORE || MOD_PART(MOD_COMMAND) || MOD_PART(MOD_COMBAT) || MOD_PART(MOD_TARGETS) || MOD_PART(MOD_AREA_UI) || MOD_PART(MOD_PERFORMANCE) || MOD_PART(MOD_RESPONSE))
 static u8 hamedo_begin(u8 a,u8 t,AbId ab);

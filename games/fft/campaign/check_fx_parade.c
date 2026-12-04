@@ -92,6 +92,21 @@ int main(void)
     for (i = 0; i < NUNIT; i++)
         check("aucun PV n'a bouge pendant la presentation", st.unit[i].hp == hp0[i]);
 
+    // THE FIRST WASH FALLS ON A VICTIM, NOT ON THE CASTER (2026-12-04: Agrias' Stasis
+    // Sword drew its ice on Agrias). batch_prepare starts the action on the caster
+    // (act_start(a,a)) and batch_commit only walks st.tgt over the victims at ACT_HIT,
+    // after the first wash: the drawing, the light and the camera read fx_victim().
+    stage(a, v0, v1, v2, 0x09f);
+    st.tgt = a; st.act_t = ACT_HIT - 1; W->cast.phase = CAST_BATCH_READY;
+    check("avant le commit, l'effet tombe sur une victime, pas sur le lanceur",
+          fx_victim() != a && (W->cast.mask >> fx_victim() & 1));
+    check("...celle que le commit laissera dans st.tgt (la derniere du masque), donc le home du defile",
+          fx_victim() == (v0 > v1 ? (v0 > v2 ? v0 : v2) : (v1 > v2 ? v1 : v2)));
+    W->cast.phase = CAST_BATCH_APPLIED; st.tgt = v1;
+    check("apres le commit, la victime presentee", fx_victim() == v1);
+    W->cast.phase = CAST_BATCH_EMPTY; st.tgt = v2;
+    check("une action sans salve garde sa cible", fx_victim() == v2);
+
     // A sole victim keeps the timeline it always had.
     stage(a, v0, v0, v0, 0x09f);
     W->cast.mask = (u16)(1u << v0);

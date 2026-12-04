@@ -541,7 +541,12 @@ OPENING_BANKS := $(addprefix ../opening/data/,$(addsuffix .89y,ffov0 ffov1 ffov2
 package-probe:
 	@mkdir -p x/package
 	$(ROOT)/tools/bin/ti-cc -o x/package/heapprob probe_package.c
-packed: $(TI_FILES)
+# Generated actor/blade banks have no rule from their scripts, so a tree built before
+# 2026-12-04 keeps ZX0 streams the engine misreads: converted in place, a no-op after.
+.PHONY: lzsa1-data
+lzsa1-data:
+	$(PY) ../tools/lzsa1_data.py "$(DISC)"
+packed: lzsa1-data $(TI_FILES)
 	$(MAKE) -C ../opening banks
 # THE EFFECT LAYER IS ON, AND THIS IS WHAT IT TOOK.
 #
@@ -622,7 +627,7 @@ contour-assets:
 	@test -f "$(DISC)" || { echo "missing the local disc roms/ps1/Final Fantasy Tactics (USA) (not in git)"; exit 1; }
 	$(PY) ../tools/other_actors.py --header $@
 fftgar_pc fftintro_pc fftbatflow_pc: ../creature_art.h ../status_art.h
-pc test cycles ti packed regression-check visual-check: | contour-assets ../creature_art.h
+pc test cycles ti packed regression-check visual-check: | lzsa1-data contour-assets ../creature_art.h
 fftgar_pc: ../config.inc ../contour.h ../contour_art.inc
 
 ../contour.h ../contour_art.inc: ../tools/contour_assets.py ../art.h ../setup_glyphs.inc ../fft.c ../config.inc
@@ -633,7 +638,7 @@ fftintro_pc fftgar_pc fftgar_status_test: | contour-assets
 
 # The selected style is an actual bank prerequisite, so .89y wrappers cannot
 # silently retain older colours after a phony preparation target runs.
-data/ffgv0.bin data/ffgv1.bin data/ffgv2.bin data/ffgv3.bin &: ../tools/campaign_scenery.py ../tools/extract.py $(wildcard ../x/isometric-style/variant-*.raw)
+data/ffgv0.bin data/ffgv1.bin data/ffgv2.bin data/ffgv3.bin &: ../tools/campaign_scenery.py ../tools/extract.py ../tools/band_views.py $(wildcard ../x/isometric-style/variant-*.raw)
 	$(PY) ../tools/campaign_scenery.py
 	$(PY) ../tools/contour_assets.py --attach data/ffgv0.bin
 	for v in 0 1 2 3; do $(PY) ../tools/band_views.py lzsa1 --rows 16 data/ffgv$$v.bin data/ffgv$$v.bin; done

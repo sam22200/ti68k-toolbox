@@ -141,6 +141,7 @@ def build(cue, header, preview=None):
     assert len(out) < 65520
     with open(header, 'w') as f:
         f.write('// Disc-derived armed poses, tools/weapons.py; never committed.\n'
+                '// Blades are LZSA1 streams.\n'    # tools/lzsa1_data.py: older trees hold ZX0 ones
                 '#define WEAPON_SH %d\n#define WEAPON_FOOT %d\n#define WEAPON_FB %d\n'
                 '#define WEAPON_INDEX %dUL\n#define WEAPON_ZOFF %dUL\n#define WEAPON_OFF %dUL\n'
                 '#define WEAPON_UNIQUE %d\n'

@@ -6,8 +6,10 @@ installs -- modules, packed programs, the real AMS heap, VAT and archive -- on t
 (TiEmu's core, MC68000 datasheet cycles), several scenarios at once, one server each:
 
   orbonne   the user's report: Ramza drawn on Gafgarion's first turn (his blit composed),
-            then Ramza's Move reach after Gafgarion's action, then his longest walk on offer:
-            its game updates per emulated second (real time, B17)
+            then on Ramza's turn the Move rings on screen within RING_MAX emulated frames
+            of ENTER, the cursor's unit's plate whole within PLATE_MAX frames of the cursor
+            landing on it, Ramza's Move reach after Gafgarion's action, then his longest walk
+            on offer: its game updates per emulated second (real time, B17)
   auto      Orbonne played by the AI on both sides for SECONDS: frames per second, the
             longest frame, frames the calculator could not keep at 30 fps, the AMS heap's
             lowest free block, AMS errors, turns that never end
@@ -15,12 +17,13 @@ installs -- modules, packed programs, the real AMS heap, VAT and archive -- on t
     ti3ds_check.py CORE.89g CHAPTER.89g [--seconds 120] [--keep DIR] [--baseline F [--save-baseline]]
 
 Exit status 1 when a rule fails: an AMS error or protection fault, Ramza not drawn, a
-stalled turn, a reach of fewer than --min-reach tiles, a walk under --min-walk-rate
-updates a second, or -- against --baseline -- frames
+stalled turn, rings or a plate later than the first frames, a reach of fewer than
+--min-reach tiles, a walk under --min-walk-rate updates a second, or -- against --baseline -- frames
 per second 5 % lower, dropped frames 15 % more, the heap's largest free block under 256.
 """
 import argparse
 import hashlib
+import io
 import json
 import struct
 import sys
@@ -31,6 +34,11 @@ from pathlib import Path
 import ti3ds_fft as t3  # noqa: E402 (fftmem is imported lazily by Emu)
 
 RAMZA_COVER = struct.pack('>hhBB', 176, 52, 8, 2)      # Ramza's cover at Orbonne's start, view 2
+# "Dès les premières frames" (the user, 2026-12-04), in emulated 60 Hz frames:
+RING_MAX = 16     # ENTER on Move to the rings on screen: 10-14 since the rings come with the
+                  # menu's close, 26-36 before (the scene composed first, then the rings)
+PLATE_MAX = 8     # the cursor on a unit to that unit's plate whole, portrait and all: 3-5
+                  # since the plate is made whole in its frame, ~40 when it was a part a frame
 
 
 def prepare(core, chapter, cache):
@@ -44,9 +52,59 @@ def prepare(core, chapter, cache):
 
 
 def ramza_blit(emu):
+    """(Ramza's blit composed, Work's address): Work is found by his cover, as fftwork.py does."""
     d = emu.mem(0, 0x40000)
     at = d.find(RAMZA_COVER)
-    return d[at + emu.L['Cover__bvalid']] if at >= 0 and 'Cover__bvalid' in emu.L else None
+    if at < 0 or 'Cover__bvalid' not in emu.L:
+        return None, None
+    return d[at + emu.L['Cover__bvalid']], at - emu.L['Work__cover']
+
+
+def white(emu):
+    """White pixels on the LCD: the reach rings are white tiles (+1,500 at Orbonne)."""
+    from PIL import Image
+    return Image.open(io.BytesIO(emu.get_raw('/screen.png?scale=1'))).convert('L').histogram()[255]
+
+
+def ring_frames(emu):
+    """From the turn menu (Move first): emulated frames from ENTER to the rings on screen. A press
+    the menu never saw (the emulated keyboard drops one at times: mode still MENU 20 frames on)
+    is pressed again and the count starts over."""
+    base, menu = white(emu), emu.read('mode')
+    for _ in range(4):
+        emu.post('/script', b'0 ENTER\n7\n')
+        for f in range(1, 61):
+            emu.frames(1)
+            if white(emu) >= base + 600:
+                return f
+            if f == 20 and emu.read('mode') == menu:
+                break                                        # not seen: again
+        else:
+            return None
+    return None
+
+
+def plate_frames(emu, work):
+    """Move open: the cursor set on the nearest other unit (State cx/cz, between two frames: the
+    emulated keyboard drops a first arrow at times, and this times the drawing, not the keys),
+    then (that unit, emulated frames until its plate is whole, portrait and all)."""
+    fk, ok = work + emu.L['Work__pan_fk'] + 12, work + emu.L['Work__pan_ok'] + 1   # the right side
+    cx, cz = emu.read('cx'), emu.read('cz')
+    shown = int.from_bytes(emu.mem(fk, 2), 'big')
+    near = sorted((abs(u['x'] - cx) + abs(u['z'] - cz), u['i'] + 1, u['x'], u['z'])
+                  for u in emu.snapshot()['units'] if u['hp'] and u['i'] + 1 != shown and (u['x'], u['z']) != (cx, cz))
+    if not near:
+        return None, None
+    _, who, x, z = near[0]
+    emu.post(f'/mem?addr={emu.addr("cx")}', bytes([x, z]))
+    if 'State__cursor_cell' in emu.L:                        # the chapter build's cursor: a node
+        cell = emu.state + emu.L['State__unit'] + (who - 1) * emu.L['Unit'] + emu.L['Unit__cell']
+        emu.post(f'/mem?addr={emu.addr("cursor_cell")}', emu.mem(cell, 1))
+    for f in range(1, 61):
+        emu.frames(1)
+        if emu.mem(ok, 1)[0] and int.from_bytes(emu.mem(fk, 2), 'big') == who:
+            return who - 1, f
+    return who - 1, None
 
 
 def scenario_orbonne(battle, out):
@@ -58,14 +116,21 @@ def scenario_orbonne(battle, out):
         emu.watch_fft()
         emu.until('banner', 'eq', 0, max=900)                # BATTLE START gone, Gafgarion's turn
         emu.frames(40)                                       # the camera on him
-        out['ramza_blit_on_gafgarion_turn'] = ramza_blit(emu)
+        out['ramza_blit_on_gafgarion_turn'], work = ramza_blit(emu)
         emu.until('act', 'eq', 0, max=8000)                  # Ramza's turn
         emu.until('mode', 'eq', t3.mode('MENU'), max=900)
         out['gafgarion_ability'] = '0x%03X' % emu.read('abil', 2)
+        emu.frames(30)                                       # the menu whole
+        out['ring_frames'] = ring_frames(emu)
         for _ in range(6):                                   # Move
-            emu.keys('ENTER', gap=30)
             if emu.read('mode') == t3.mode('TARGET'):
                 break
+            emu.keys('ENTER', gap=30)
+        if work is not None and 'Work__pan_fk' in emu.L and emu.read('mode') == t3.mode('TARGET'):
+            emu.frames(60)
+            emu.post('/state/save?name=move')
+            out['plate_unit'], out['plate_frames'] = plate_frames(emu, work)
+            emu.post('/state/load?name=move')
         if 'State__reach' in emu.L:                          # an older build's layout may lack it
             out['ramza_reach'] = sum(1 for v in emu.mem(emu.addr('reach'), 256) if v != 255)
         if emu.read('mode') == t3.mode('TARGET'):          # a walk keeps real time (B17)
@@ -149,6 +214,11 @@ def main():
             if e.startswith(('AMS ', 'hardware protection')): fails.append(f'{name}: {e}')
     o, u = res['orbonne'], res['auto']
     if o.get('ramza_blit_on_gafgarion_turn') == 0: fails.append('orbonne: Ramza not drawn on Gafgarion\'s turn')
+    if o.get('ring_frames') is None or o['ring_frames'] > RING_MAX:
+        fails.append(f"orbonne: the Move rings {o.get('ring_frames')} frames after ENTER, over {RING_MAX}")
+    if o.get('plate_frames') is None or o['plate_frames'] > PLATE_MAX:
+        fails.append(f"orbonne: unit {o.get('plate_unit')}'s plate whole {o.get('plate_frames')} frames "
+                     f"after the cursor landed on it, over {PLATE_MAX}")
     if o.get('ramza_reach', 99) < a.min_reach: fails.append(f'orbonne: Ramza reaches {o.get("ramza_reach")} tiles')
     if u.get('stalled_turns'): fails.append(f'auto: {u["stalled_turns"]} stalled turns')
     w = o.get('walk')
@@ -184,6 +254,7 @@ def main():
             'when': __import__('time').strftime('%Y-%m-%d %H:%M'),
             'battle_state': str(battle.resolve()), 'sizes': sizes, 'pace': pace,
             'walk': res['orbonne'].get('walk'), 'reach': res['orbonne'].get('ramza_reach'),
+            'ring_frames': res['orbonne'].get('ring_frames'), 'plate_frames': res['orbonne'].get('plate_frames'),
             'stalled_turns': res['auto'].get('stalled_turns'), 'fails': fails}, indent=1) + '\n')
     print('ti3ds-check: ' + ('; '.join(fails) if fails else 'every rule holds on the shipped build'))
     return 1 if fails else 0
