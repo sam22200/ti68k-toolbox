@@ -14,6 +14,7 @@
 
 int ti3ds_datasheet;
 unsigned long long ti3ds_stopped_cycles;
+void (*ti3ds_profile_hook)(unsigned pc, unsigned cycles);  /* set while profiling (profile.c) */
 
 static unsigned ones16(unsigned v)
 {

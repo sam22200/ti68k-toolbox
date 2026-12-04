@@ -167,6 +167,12 @@ def main():
         api(port, 'POST', '/keys', b'ESC'); api(port, 'POST', '/wait')
         hp = api(port, 'GET', '/heap')
         check('AMS heap walked', hp.get('ok') and 0 < hp['max_block'] <= hp['free'] < 262144, str(hp))
+        api(port, 'POST', '/profile?on=1'); api(port, 'POST', '/frames?n=10'); api(port, 'POST', '/profile?on=0')
+        pr = api(port, 'GET', '/profile'); api(port, 'POST', '/profile?free=1')
+        check('profiler: cycles per address, ROM time charged to its RAM caller',
+              pr['total'] > 0 and sum(c for _, c in pr['ram']) + sum(c for _, c in pr['rom']) + pr['other'] == pr['total']
+              and sum(c for _, c in pr['sites']) == sum(c for _, c in pr['rom']) + pr['other'],
+              f"{pr['total']} cycles, {len(pr['ram'])} RAM / {len(pr['rom'])} ROM addresses")
         d = api(port, 'POST', '/datasheet?on=1')
         check('datasheet cycles switch', d.get('datasheet') == 1 and api(port, 'POST', '/datasheet?on=0')['datasheet'] == 0)
     finally:
