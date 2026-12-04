@@ -13,6 +13,7 @@
 #include "emu.h"
 #include "keydefs.h"
 #include "state.h"
+#include "monitor.h"
 
 #define MAGIC "T3S1"
 /* extension X1 (after the Flash blocks; older states load without it): what TiEmu keeps outside
@@ -196,6 +197,7 @@ int t3s_load(const uint8_t *buf, size_t len, char *err, size_t errlen)
     MakeFromSR();
     m68k_setpc(v);
     if (x3) { regs.irc = x3_irc; regs.ir = x3_ir; }
+    monitor_disarm();                   /* breakpoints are not in states: set them again */
     return 0;
 bad:
     snprintf(err, errlen, "truncated or inconsistent state");

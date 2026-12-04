@@ -8,6 +8,7 @@
 #include <time.h>
 #include "emu.h"
 #include "link.h"
+#include "monitor.h"
 #include "png.h"
 #include "state.h"
 #include "session.h"
@@ -279,7 +280,8 @@ void session_frame(void)
     int i;
     if (!emu_booted()) return;
     run_queue();
-    for (i = 0; i < speed || (link_busy() && i < 1); i++) { emu_frame(); frames++; rec_limit(); }
+    if (!monitor_armed()) monitor_arm();
+    for (i = 0; i < speed || (link_busy() && i < 1); i++) { emu_frame(); frames++; monitor_frame(frames); rec_limit(); }
     cp_tick();
 }
 

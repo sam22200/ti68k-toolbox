@@ -151,6 +151,24 @@ def main():
         api(port, 'POST', '/state/load?name=t')
         r2 = api(port, 'GET', '/mem?addr=0&len=262144', raw=True)
         check('keys change the screen, state load restores the RAM', h1 != h2 and r1 == r2, f'{h1} {h2}')
+        # in-emulator measurement (src/monitor.c): a watched value's change is an event, /until
+        # stops on it, AMS errors are caught at ER_throwVar, the heap is walked
+        api(port, 'POST', '/watch?name=probe&addr=4c10&len=1')
+        api(port, 'POST', '/frames?n=2')
+        api(port, 'POST', '/mem?addr=19472', b'\x5a')                  # 0x4c10: an LCD byte
+        u = api(port, 'POST', '/until?name=probe&op=eq&value=90&max=10')
+        ev = api(port, 'GET', '/events?since=0')['events']
+        check('watch event and /until', u.get('met') and any(e['text'].endswith('-> 90') for e in ev),
+              f"{u} {[e['text'] for e in ev][-2:]}")
+        api(port, 'POST', '/keys', b'HOME CLEAR "(" ENTER'); api(port, 'POST', '/wait'); api(port, 'POST', '/frames?n=60')
+        ev = api(port, 'GET', '/events?since=0')['events']
+        check('an AMS error becomes an event', any(e['text'].startswith('AMS error') for e in ev),
+              str([e['text'] for e in ev][-1:]))
+        api(port, 'POST', '/keys', b'ESC'); api(port, 'POST', '/wait')
+        hp = api(port, 'GET', '/heap')
+        check('AMS heap walked', hp.get('ok') and 0 < hp['max_block'] <= hp['free'] < 262144, str(hp))
+        d = api(port, 'POST', '/datasheet?on=1')
+        check('datasheet cycles switch', d.get('datasheet') == 1 and api(port, 'POST', '/datasheet?on=0')['datasheet'] == 0)
     finally:
         srv.kill()
     r = subprocess.run([os.path.join(T3, 'test/check_replay.sh'), IMG, st, str(port + 1)], capture_output=True, text=True)

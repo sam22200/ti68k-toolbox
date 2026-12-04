@@ -10,7 +10,8 @@ Plan and decisions: [ROADMAP.md](ROADMAP.md).
 | Path | What |
 |---|---|
 | `fetch-core.sh` | fetches Ubuntu 22.04's `tiemu 3.04~git20110801` source (the PC's TiEmu) into `upstream/` (local, GPL-2) and applies `patches/` |
-| `patches/` | two speed patches, same emulated timeline (checked: equal cycles and RAM hashes): a stopped CPU jumps to the next hardware tick; Titanium RAM/Flash reads skip the memory dispatch. Two more make TiEmu's hidden statics (hardware tick phase, keyboard) visible to states, for exact replays |
+| `patches/` | speed patches, same emulated timeline (checked: equal cycles and RAM hashes): a stopped CPU jumps to the next hardware tick; Titanium RAM/Flash reads skip the memory dispatch (0002) and, since 0006, Titanium RAM is read and written straight from the dispatch, `hwp_fetch` and the grayscale hook are only called when they can act. Two make TiEmu's hidden statics (hardware tick phase, keyboard) visible to states, for exact replays. 0005 counts the cycles the CPU sleeps and optionally takes MOVEM and register shifts from the MC68000 datasheet (`src/cycles.c`) |
+| `src/monitor.c` | measurement inside the emulator: load per game frame (a write breakpoint on the frame byte), AMS errors (breakpoints on ER_throwVar / ERD_dialog), the AMS heap's free bytes and largest block, watched values whose changes are events, run-until conditions |
 | `shim/` | the GLib and TiLP pieces the core names (no GLib on the 3DS); the core's clock reads become the emulated time |
 | `src/emu.c` | drives the core like TiEmu's GUI: cycle budget, 50 ms LCD hook, grey planes blended as `screen.c` |
 | `src/link.c` | TiEmu's `dbus.c` replaced: sends `.89z/.89y/.89g` through the emulated link port, speaking libticalcs' protocol (RTS/ACK/CTS/XDP/EOT; archived = type 0x27) |
@@ -148,6 +149,12 @@ TiEmu's LCD, grey, high contrast), `bug_lang` (auto, fr, en),
 | POST | `/unpair` | forget the PC |
 | GET | `/log?n=` | the journal (also `sdmc:/ti89/ti3ds.log`) |
 | GET | `/cpu` | remote debug: D0-D7, A0-A7, PC, SR, USP/ISP, stopped, the words at PC |
+| GET | `/events?since=SEQ` | the event journal: watched values' changes, AMS errors (`AMS error N`), protection faults, heap low |
+| POST | `/watch?name=&addr=HEX&len=1\|2\|4`, `?clear=1` | a named RAM value checked after every frame; a change is an event |
+| POST | `/until?name=\|addr=&len=&op=eq\|ne\|lt\|le\|gt\|ge\|change&value=&max=FRAMES[&event=PREFIX]` | run until the condition holds (or an event starting with PREFIX appears): one request instead of one per frame |
+| GET / POST | `/load`, `?addr=HEX` | load per game frame: POST names the byte the program writes once a frame (FFT: State.tick); GET: frames, fps, mean and max busy and period cycles, frames over 1/30 s, dropped (> 1.5 periods), a 25k histogram |
+| POST | `/datasheet?on=1` | MOVEM and register shifts at the MC68000 datasheet's cost, so the emulated calculator runs at the real one's speed (off by default: runs stay equal to TiEmu's and the 3DS's) |
+| GET / POST | `/heap`, `?every=FRAMES&low=BYTES&reset=1` | the AMS heap: blocks, free bytes, largest free block, the lowest of both; an event when the largest block falls under `low` |
 | POST | `/erase?var=` | unarchive and delete a calculator variable |
 | PUT | `/update` | 3DS: a new `ti3ds.3dsx` written to `sdmc:/3ds/` (`ti-3ds update`), used at the next launch |
 | POST | `/bug?title=&desc=` | a capture report, written to the SD then sent to the gateway |
@@ -158,6 +165,11 @@ TiEmu's LCD, grey, high contrast), `bug_lang` (auto, fr, en),
 
 - PC host (i7-12700H): 8.6x real time booting AMS, 22x in an FFT Gariland auto-battle (after the
   patches: -26 % and -38 % time, identical results).
+- 2026-12-03, patch 0006: an FFT Orbonne battle, 6,000 frames (100 s emulated), 6.9 -> 5.3 s
+  of CPU (~19x real time), the same RAM, LCD and cycle count. `-O3 -flto -march=native` adds
+  ~5 %; a gprof profile puts ~40 % of the time in memory accesses and ~23 % in the CPU loop.
+  Over HTTP, a script that steps frame by frame and reads the RAM each time is the bottleneck
+  (6x the core in measurements): wait inside the emulator with `/until` and watches instead.
 - Real New 3DS XL (2026-12-03, `cpu_x` 3.0 = the 804 MHz boost on): FFT opening and battle at
   57.8 fps, 100 % speed, 10 ms of emulation per 16.7 ms frame, any scale or filter. The 68000
   runs on core 2, paced on the clock; the main thread (screens, panels) never waits for a frame;

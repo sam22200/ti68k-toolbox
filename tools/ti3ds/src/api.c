@@ -12,6 +12,8 @@
 #include "link.h"
 #include "state.h"
 #include "session.h"
+#include "monitor.h"
+#include "cycles.h"
 #include "http.h"
 #include "bug.h"
 
@@ -251,6 +253,93 @@ void api_handle(const HttpReq *req, HttpResp *resp)
         config_set("token", ""); config_set("gateway", ""); config_set("pc_name", ""); config_save();
         session_log("unpaired");
         OK("{\"ok\": true}");
+        return;
+    }
+    /* ---- in-emulator measurement (monitor.c) ---- */
+    if (!strcmp(p, "/events")) {                              /* ?since=SEQ */
+        uint64_t since = query_get(req->query, "since", v, sizeof v) ? strtoull(v, NULL, 10) : 0;
+        resp->body = malloc(65536); resp->len = monitor_events_json(since, (char *)resp->body, 65536);
+        resp->owned = 1; resp->status = 200;
+        return;
+    }
+    if (!strcmp(p, "/load")) {                                /* GET the stats; POST ?addr= sets the frame byte */
+        char b[1024];
+        if (post) {
+            uint32_t a = query_get(req->query, "addr", v, sizeof v) ? (uint32_t)strtoul(v, NULL, 16) : 0;
+            monitor_frame_byte(a);
+        }
+        monitor_load_json(b, sizeof b); OK("%s", b);
+        return;
+    }
+    if (!strcmp(p, "/datasheet") && post) {                   /* ?on=1: MC68000 counts (cycles.c) */
+        ti3ds_datasheet = query_get(req->query, "on", v, sizeof v) ? atoi(v) != 0 : 1;
+        monitor_load_reset();
+        OK("{\"ok\": true, \"datasheet\": %d}", ti3ds_datasheet);
+        return;
+    }
+    if (!strcmp(p, "/heap")) {                                /* POST ?every=FRAMES&low=BYTES, ?reset=1 */
+        char b[512];
+        if (post) {
+            int every = query_get(req->query, "every", v, sizeof v) ? atoi(v) : 0;
+            uint32_t low = query_get(req->query, "low", v, sizeof v) ? (uint32_t)strtoul(v, NULL, 10) : 0;
+            if (query_get(req->query, "reset", v, sizeof v)) monitor_heap_reset();
+            if (every || low) monitor_heap_every(every, low);
+        }
+        monitor_heap_json(b, sizeof b); OK("%s", b);
+        return;
+    }
+    if (!strcmp(p, "/watch") && post) {                       /* ?name=&addr=HEX&len=1|2|4, ?clear=1 */
+        char name[32];
+        int len = query_get(req->query, "len", v, sizeof v) ? atoi(v) : 1;
+        uint32_t a = query_get(req->query, "addr", v, sizeof v) ? (uint32_t)strtoul(v, NULL, 16) : 0;
+        if (query_get(req->query, "clear", v, sizeof v)) { monitor_watch_clear(); OK("{\"ok\": true}"); return; }
+        query_get(req->query, "name", name, sizeof name);
+        if (!name[0] || !a || monitor_watch_add(name, a, len)) { FAIL(400, "name, addr (hex), len; 16 at most"); return; }
+        OK("{\"ok\": true, \"name\": \"%s\", \"value\": %u}", name, monitor_read(a, len));
+        return;
+    }
+    if (!strcmp(p, "/until") && post) {
+        /* run until a watched value (name=) or a RAM value (addr=HEX&len=) satisfies op
+           (eq ne lt le gt ge change) against value=, or an event starting with event= appears;
+           at most max= frames. One request instead of one per frame. */
+        char name[32], op[8] = "eq", evp[64] = "";
+        uint32_t a = 0, val = 0, cur = 0, start;
+        int len = 1, max = query_get(req->query, "max", v, sizeof v) ? atoi(v) : 600, i, met = 0;
+        uint64_t ev0;
+        char b[256];
+        if (query_get(req->query, "name", name, sizeof name) && name[0]) {
+            if (monitor_watch_get(name, &a, &len)) { FAIL(400, "no such watch"); return; }
+        } else if (query_get(req->query, "addr", v, sizeof v)) {
+            a = (uint32_t)strtoul(v, NULL, 16);
+            if (query_get(req->query, "len", v, sizeof v)) len = atoi(v);
+        }
+        query_get(req->query, "op", op, sizeof op);
+        if (query_get(req->query, "value", v, sizeof v)) val = (uint32_t)strtoul(v, NULL, 0);
+        query_get(req->query, "event", evp, sizeof evp);
+        if (!a && !evp[0]) { FAIL(400, "name, addr or event"); return; }
+        monitor_events_json(~0ull, b, sizeof b);              /* the next event's number, in b */
+        ev0 = strtoull(strstr(b, "\"next\": ") + 8, NULL, 10);
+        start = a ? monitor_read(a, len) : 0;
+        for (i = 0; i < max && !met; i++) {
+            int s = session_speed(); session_set_speed(1); session_frame(); session_set_speed(s);
+            if (a) {
+                cur = monitor_read(a, len);
+                met = !strcmp(op, "eq") ? cur == val : !strcmp(op, "ne") ? cur != val : !strcmp(op, "lt") ? cur < val
+                    : !strcmp(op, "le") ? cur <= val : !strcmp(op, "gt") ? cur > val : !strcmp(op, "ge") ? cur >= val
+                    : !strcmp(op, "change") ? cur != start : 0;
+            }
+            if (!met && evp[0]) {
+                static char eb[65536];
+                char *t, *e;
+                monitor_events_json(ev0, eb, sizeof eb);
+                for (t = eb; (t = strstr(t, "\"text\": \"")); t += 9) {
+                    e = t + 9;
+                    if (!strncmp(e, evp, strlen(evp))) { met = 1; break; }
+                }
+            }
+        }
+        OK("{\"ok\": true, \"met\": %s, \"frames\": %d, \"value\": %u, \"total_frames\": %llu}", met ? "true" : "false",
+           i, cur, (unsigned long long)session_frames());
         return;
     }
     if (!strcmp(p, "/status")) do_status(resp);
