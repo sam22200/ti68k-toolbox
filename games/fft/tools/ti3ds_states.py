@@ -66,8 +66,11 @@ def moments(installed, battle, tmp):
         emu.save(tmp / 'ramza-move.t3s')
         out['ramza-move'] = ("Orbonne, Move de Ramza : portée affichée, choisis une case", tmp / 'ramza-move.t3s')
         emu.post('/state/load?name=menu')
-        emu.keys('MODE', gap=20)                             # Settings, then [alpha]: DEBUG
-        emu.keys('ALPHA', gap=20)
+        # Settings, then [alpha]: DEBUG. Held 8 frames as a hand does: the 3-frame tap of
+        # emu.keys() was missed by the settings module depending on the frame's phase
+        # (2026-12-04, LZSA1 poses moved the phase; the old build missed taps too).
+        for k in ('MODE', 'ALPHA'):
+            emu.post('/script', f'0 {k}\n8\n'.encode()); emu.frames(20)
         if emu.read('config') != 2:
             sys.exit(f"debug: the DEBUG page did not open (page {emu.read('config')})")
         emu.save(tmp / 'debug.t3s')
