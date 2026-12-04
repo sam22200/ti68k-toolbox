@@ -37,7 +37,10 @@ The tag carries BOTH the codec and the row width, because a build decodes one
 codec and reads one stride: **R6/R7 = ZX0 narrow/wide, RA/RB = LZSA1
 narrow/wide**, depth included since 2026-12-04 (x1.43 on a rotation's depth
 decode for +6.3 KB on chapter 1; the former R8/R9, LZSA1 bands over a ZX0 depth,
-are refused by the engine and converted in place by `band_views.py`). `packed` counts from `band_rows` to the mask, so the mask and the
+and R6/R7 are refused by the LZSA1 engine and converted in place by `band_views.py`,
+byte-identical to a fresh build). The generated banks stay out of git, so the build
+converts an older tree by itself: views in `view_split.py`, actor frames and blades
+in `tools/lzsa1_data.py` (`make packed`, a no-op once done). `packed` counts from `band_rows` to the mask, so the mask and the
 depth are still found by walking the header without knowing how well the colours
 compressed. `view_format.h` splits into `core_view_raw_rows` and
 `core_view_banded_rows`; `core_view_rows` returns only what THIS build can read,

@@ -168,6 +168,7 @@ last confirmation — once the action has started it is too late, and
 | 4f | Whole battles, AI on both sides: each turn's reach = a fresh graph's (B11), no stalled turn, the battle ends (B14), every walk step lasts WALK_FRAMES/CLIMB_FRAMES | `make battle-live-test` |
 | 4f2 | After every camera turn (8, both ways, 2 band slots) each unit's cover is the new view's from the first frame (QA.md B18) | `make rotation-covers-test` |
 | 4g | The SHIPPED packages on the real AMS (ti3ds-pc, datasheet cycles): Orbonne as reported, a walk at real time (≥ 29 game updates per emulated second, B17), two minutes of AI battle against `ti3ds_baseline.json`, no AMS error, no stalled turn | `make real-check` |
+| 4h | **The HUD answers at once** (the user, 2026-12-04: "dès les premières frames"): the Move rings on screen ≤ `RING_MAX` 16 emulated frames after ENTER (10-14; 26-36 when they waited for the scene), and the plate of the unit under the cursor whole, portrait and all, ≤ `PLATE_MAX` 8 frames after the cursor lands on it (3-5; ~40 when it was a part a frame). The cursor is set by RAM (`cx`/`cz`/`cursor_cell`), since the emulated keyboard drops a first arrow at times; a dropped ENTER is pressed again | `make real-check` (`ti3ds_check.py`: `ring_frames`, `plate_frames`) |
 | ALL | **Before every commit touching games/fft** | `make guard` (includes real-check) |
 | 5 | The picture is really drawn, per ability | the film, step 3 |
 | 6 | The battle still allocates and draws on hardware | step 4 |
