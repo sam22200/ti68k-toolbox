@@ -2,7 +2,9 @@
 """Test states for the person: a moment prepared on the fast headless emulator (ti3ds-pc),
 opened in TiEmu on demand so they test right where it matters.
 
-  ti-push NAME                  TiEmu restarted on test state NAME (the Titanium profile)
+  ti-push NAME                  TiEmu restarted on test state NAME (the Titanium profile);
+                                idempotent, safe to click again (whatever TiEmu ran is replaced)
+                                and without DISPLAY (the desktop's display is found)
   ti-push                       the list: name, what it shows, build, age
   ti-push NAME --make STATE.t3s --desc TEXT [--build TEXT]
                                 STATE.t3s (a ti3ds-pc state) as TiEmu's named state test-NAME
@@ -15,6 +17,7 @@ the running program, its grayscale. Games write their own set (FFT: `make -C
 games/fft/campaign test-states`).
 """
 import argparse
+import fcntl
 import json
 import os
 import shutil
@@ -64,15 +67,50 @@ def tests():
     return out
 
 
+def desktop_env():
+    """the person's X display: a click in another app's terminal may come without DISPLAY, so
+    take the one most of their desktop processes have (Xvfb :97/:99 are ours, skipped)"""
+    env = dict(os.environ, TI_CALC='89t')
+    if env.get('DISPLAY'):
+        return env
+    seen = {}
+    for pid in filter(str.isdigit, os.listdir('/proc')):
+        try:
+            if os.stat(f'/proc/{pid}').st_uid != os.getuid():
+                continue
+            e = dict(kv.split(b'=', 1) for kv in open(f'/proc/{pid}/environ', 'rb').read().split(b'\0') if b'=' in kv)
+        except OSError:
+            continue
+        d = e.get(b'DISPLAY', b'').decode()
+        num = d.rsplit(':', 1)[-1].split('.')[0]
+        if num.isdigit() and int(num) < 90:
+            seen.setdefault((d, e.get(b'XAUTHORITY', b'').decode()), 0)
+            seen[(d, e.get(b'XAUTHORITY', b'').decode())] += 1
+    if seen:
+        (d, xa), _ = max(seen.items(), key=lambda kv: kv[1])
+        env['DISPLAY'] = d
+        if xa and not env.get('XAUTHORITY'):
+            env['XAUTHORITY'] = xa
+    return env
+
+
 def push(name):
+    """Idempotent: whatever TiEmu runs (another test state, a game, the comparator's), it is
+    stopped and started again on NAME; two clicks in a row end on the last one."""
     if not (STATES / f'test-{name}' / '.tiemu/state.sav').exists():
         known = ', '.join(t['name'] for t in tests()) or 'none (ti-push --make)'
         sys.exit(f'ti-push: no test state {name}; known: {known}')
-    env = dict(os.environ, TI_STATE=f'test-{name}', TI_CALC='89t')
+    env = dict(desktop_env(), TI_STATE=f'test-{name}')
     tool = MAIN / 'tools/bin/ti-emu'                 # the profiles live in the main checkout
-    subprocess.run([str(tool), 'stop'], env=env, capture_output=True)
-    time.sleep(1)
-    r = subprocess.run([str(tool), 'start'], env=env)
+    with open(STATES / '.ti-push.lock', 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)             # one restart at a time
+        subprocess.run([str(tool), 'stop'], env=env, capture_output=True)
+        for _ in range(50):                          # --rm: the name is free once it is removed
+            if not subprocess.run(['docker', 'ps', '-aq', '--filter', 'name=^tiemu$'],
+                                  capture_output=True, text=True).stdout.strip():
+                break
+            time.sleep(0.2)
+        r = subprocess.run([str(tool), 'start'], env=env)
     if r.returncode:
         sys.exit(r.returncode)
     info = json.loads((STATES / f'test-{name}' / 'info.json').read_text())
