@@ -358,6 +358,20 @@ real-check: packages
 	$(PY) ../tools/ti3ds_check.py $(PACKAGE_OUTPUT)/fft-core.89g $(PACKAGE_OUTPUT)/chapter-01.89g \
 	  --baseline ti3ds_baseline.json --keep x/ti3ds-check --json x/ti3ds-check/result.json
 
+.PHONY: test-states
+# Moments of the shipped packages for the person to test in TiEmu: prepared on ti3ds-pc,
+# opened with `ti-push NAME` (title, Ramza's menu, his Move, the DEBUG page...). Not in the guard.
+test-states: packages
+	$(MAKE) -C $(ROOT)/tools/ti3ds build/gen/cpuemu.c
+	$(MAKE) -C $(ROOT)/tools/ti3ds
+	$(PY) ../tools/ti3ds_states.py $(PACKAGE_OUTPUT)/fft-core.89g $(PACKAGE_OUTPUT)/chapter-01.89g --keep x/ti3ds-check
+
+.PHONY: tiemu-vs-ti3ds
+# The same actions on TiEmu (Xvfb :99) and ti3ds-pc from the test states: the battle as the
+# game sees it must match; the screens side by side in x/tiemu-vs-ti3ds. Stops a running TiEmu.
+tiemu-vs-ti3ds: test-states
+	$(PY) ../tools/tiemu_vs_ti3ds.py
+
 .PHONY: walk-prof
 # Where a walk's frame goes, per function, on the shipped packages and datasheet cycles:
 # ti3ds-pc's profiler and the linker's own symbol dump (skill fft-debug). Not in the guard.
