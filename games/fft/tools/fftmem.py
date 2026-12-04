@@ -125,7 +125,8 @@ class Battle:
                 continue
             units.append(dict(i=i, team=TEAMS[ub('team')] if ub('team') < 3 else '?', job=ub('job'),
                               lv=ub('level'), hp=uw('hp'), mhp=uw('max_hp'), mp=uw('mp'), mmp=uw('max_mp'),
-                              ct=ub('ct'), x=ub('x'), z=ub('z'), dc=ub('dc'), face=ub('face')))
+                              ct=ub('ct'), x=ub('x'), z=ub('z'), dc=ub('dc'), face=ub('face'),
+                              flags=ub('status_flags') if 'Unit__status_flags' in L else 0))
         mode = b('mode')
         return dict(mode=MODES[mode] if mode < len(MODES) else str(mode), act=b('act'),
                     ai=AI[b('ai')] if b('ai') < len(AI) else str(b('ai')), end=END[b('end')] if b('end') < 3 else b('end'),
@@ -143,24 +144,31 @@ class Battle:
                     opening={k: d[s + L['State__open_' + k]]
                              for k in ('stage', 'beat', 'clock', 'handoff')
                              if 'State__open_' + k in L},
-                    banner=b('banner'))
+                    banner=b('banner'),
+                    scene_hide=w('scene_hide') if 'State__scene_hide' in L else 0,
+                    reach=(sum(1 for v in d[s + L['State__reach']:s + L['State__reach'] + 256] if v != 255)
+                           if 'State__reach' in L else None),
+                    cam=tuple(struct.unpack_from('>h', d, s + L['State__' + k])[0] for k in ('camx', 'camy')))
 
 
 def unit_line(u):
     return (f"u{u['i']:<2} {u['team']} job{u['job']:<3} Lv{u['lv']:<2} HP{u['hp']:>4}/{u['mhp']:<4} "
-            f"MP{u['mp']:>3}/{u['mmp']:<3} CT{u['ct']:>3} ({u['x']},{u['z']}) dc{u['dc']}")
+            f"MP{u['mp']:>3}/{u['mmp']:<3} CT{u['ct']:>3} ({u['x']},{u['z']}) dc{u['dc']}"
+            + (f" flags 0x{u['flags']:02X}" if u.get('flags') else ''))
 
 
 def snapshot(st):
     o = st['opening']
     print(f"mode {st['mode']} act u{st['act']} ai {st['ai']} end {st['end'] or '-'} round {st['rounds']} "
-          f"rot {st['rot']} cursor {st['cursor']} next {st['turns']} abil 0x{st['abil']:03X}"
+          f"rot {st['rot']} cam {st['cam']} cursor {st['cursor']} next {st['turns']} abil 0x{st['abil']:03X}"
           + (f" | PAGE {st['config']} row {st['config_row']}"
              + (f" cast u{st['dbg_act']} entry {st['dbg_row']} abil 0x{st['dbg_abil']:03X}"
                 if st['config'] == 4 else '') if st['config'] else '')
           + (f" | dbg {st['dbg']}" if st['dbg'] else '')
           + (' | OPENING ' + ' '.join('%s %d' % kv for kv in o.items()) if any(o.values()) else '')
-          + (f" | banner {st['banner']}" if st['banner'] else ""))
+          + (f" | banner {st['banner']}" if st['banner'] else "")
+          + (f" | scene_hide 0x{st['scene_hide']:04X}" if st.get('scene_hide') else "")
+          + (f" | reach {st['reach']} tiles" if st['mode'] == 'TARGET' and st.get('reach') is not None else ""))
     for u in st['units']:
         print(('> ' if u['i'] == st['act'] else '  ') + unit_line(u))
 
