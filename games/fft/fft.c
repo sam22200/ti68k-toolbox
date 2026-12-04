@@ -6842,9 +6842,13 @@ static u8 battle_update(void);
 u8 game_update(void)
 {
 #ifdef FFT_CHAPTER
-    if(!battle_state)return !input_pressed(K_ESC);
+    if(!battle_state){rt_catch_up=0;return !input_pressed(K_ESC);}
 #endif
-    if (battle_update()) return 1;
+    if (battle_update()) {
+        rt_catch_up = W && st.mode == M_WALK;    // a walk keeps real time (B17, rt.h)
+        return 1;
+    }
+    rt_catch_up = 0;
 #ifdef FFT_CHAPTER
     if (W && (st.end == END_VICTORY || st.open_handoff)) {
         st.open_handoff = 1;                    // the campaign goes on (fftbat returns it)
@@ -6996,11 +7000,20 @@ static void screen_scene(void)
     }
 #endif
     if (W->bg_drawn) {
+#if defined(__m68k__) && RT_W == 160
+        // ExtGraph's movem copy of 20-byte rows into the 30-byte planes: 40k -> ~24k a
+        // frame on the datasheet (ti3ds_prof.py, a walk at Orbonne), the C loop below
+        // being move.l d(An),d(An) per long word
+        (void)a; (void)b; (void)y;
+        FastCopyScreen160to240_R(RT_H, p, l);
+        FastCopyScreen160to240_R(RT_H, q, d);
+#else
         for (y = 0; y < RT_H; y++, l += RT_PBYTES, d += RT_PBYTES) {
             a = (PlaneWord *)l; b = (PlaneWord *)d;
             a[0] = *p++; a[1] = *p++; a[2] = *p++; a[3] = *p++; a[4] = *p++;
             b[0] = *q++; b[1] = *q++; b[2] = *q++; b[3] = *q++; b[4] = *q++;
         }
+#endif
 #ifndef __m68k__
         {                                      // the tests: the copy is the view's
             static u8 t[2][RT_DRAW_BYTES];
