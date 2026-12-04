@@ -2,14 +2,15 @@
 
 Goal: FFT QA on a New 3DS XL instead of TiEmu on the PC, with Claude driving the
 console from the PC (push builds, files, configuration, states; read RAM, logs, screens).
-Status: planned (2026-12-03). Nothing built yet; the PC fast link it reuses is done
-(`tools/tiemu-fastlink.patch`, `TI_LINK`).
+Status (2026-12-03): M0-M6 built and checked on the PC and in Azahar (New 3DS clock
+approximated); FFT 68k plays there at full speed. Not yet run on the real console. Usage:
+[README.md](README.md).
 
 ## Decisions
 
 | Topic | Decision | Why |
 |---|---|---|
-| Core | TiEmu's core (GPL-2), starting from n-89's GTK-free `core/` (github.com/lights0123/n-89), save states taken back from TiEmu's `state.c` | runs AMS 3.10 + HW3Patch + grey already; n-89 proves it on ARM. No 3DS TI-89 emulator exists (searched 2026-12-03) |
+| Core | TiEmu's core (GPL-2), the very source of the PC's TiEmu (Ubuntu 22.04 package), compiled as is behind GLib/TiLP shims, two speed patches | runs AMS 3.10 + HW3Patch + grey already; n-89 (GTK-free TiEmu core on the Nspire) proved it on ARM. No 3DS TI-89 emulator exists (searched 2026-12-03) |
 | Model | TI-89 **Titanium** first; HW2 later if ever | FFT is Titanium + HW3Patch only |
 | Hosts | one core, two hosts: **PC headless** (Linux) and **3DS** (devkitARM, libctru, citro3d) | tests without UI first; the PC host prepares states and serves the same API |
 | Dev console | Azahar first, real New 3DS last | Azahar does not reproduce the 3DS CPU speed: performance is measured on the console only |
@@ -50,6 +51,12 @@ once the change is done (a transfer: once the last variable is in the VAT).
   pitfalls as they are found. Pulled screenshots land where `ti-view` shows them.
 
 ## Milestones
+
+Done 2026-12-03 (details and numbers in the README): M0 toolchain and Azahar, M1 core on the
+PC (same screens as TiEmu, TiEmu states imported), M2 API + `ti-3ds` + `TI_TARGET=3ds`, M3 3DS
+host (network thread), M4 display/input (scales, sharp-bilinear, palettes, pad map, touch
+keyboard), M5 builds and states on the SD with the PC-prepared fast push, M6 PNG shots on the
+console, GIFs on the PC side. Next: the real console (speed, Wi-Fi), then the audio mailbox.
 
 - **M0 environment**: devkitARM in Docker, Azahar, a `.3dsx` hello in Azahar; check whether
   Azahar emulates `soc:U` sockets (else the network is tested on the PC host).

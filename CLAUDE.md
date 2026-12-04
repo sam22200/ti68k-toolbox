@@ -75,6 +75,7 @@ ti-shot /path/x.png --lcd       # screenshot, then read the image to check
 ti-mem log | heap               # live RAM, no screenshot: the tilog event ring (lib/tilog.h), AMS heap blocks
 ti-mem wait x.89g               # until a transfer has landed (ti-emu start/restart already wait for their files)
 TI_LINK=accurate ti-emu start   # old per-instruction link timeout; default fast link: 5-20x faster transfers, same 68000 code
+ti-3ds push core.89g ch.89g --run 'fftstory()'  # the 3DS (TI3DS_HOST=<ip>:8089) or Azahar: build as a PC-prepared state
 ti-emu save NAME; TI_STATE=NAME ti-run x.89z  # a saved state (e.g. a core installed once), only x sent
 ti-gif /path/x.gif 20 &         # animated GIF of the LCD (20 s) while ti-key plays
 ti-play keys/win.txt            # a runtime key script played in TiEmu in real time (held keys, diagonals)
@@ -163,6 +164,8 @@ that kind of task.
   - `sources/`: old reference sources (TICT tutorials, TI-Chess, TICT-Explorer, small games),
     indexed in `sources/README.md`. Read-only.
 - `ti89-emulator`: drive TiEmu (keys, sending files, screenshots, saved states, pitfalls): the last step only.
+- `ti-3ds`: the TI-89 emulator on the user's New 3DS (or Azahar here) from the PC: push a
+  build or a state, keys, config, shots/GIFs, RAM/tilog/fftmem over Wi-Fi (`TI3DS_HOST`).
 - `ti-port-sdl`: port an open SDL game (upstream pick, engine + tests on the PC, TI bench and run,
   graphics variants compared on screenshots, TI again, knowledge update, commit).
 - `ti-port-tibasic`: remake a TI-Basic game (FFA): extraction, understanding with the guide, part by
@@ -383,8 +386,10 @@ that kind of task.
   and CPU exceptions; `bigprog/`: size limits, packing, data files read from archive; `heapcode/`: running code from the heap; `link/`: link timeouts;
   `sprites/`: ExtGraph mirror routines; `tilemap/`: TileMap engine + pre-shifted sprites; `fonts/`: AMS fonts read in place; `hwsync/`: LCD sync bit and 16 kHz fine timer; `demoscene/`: ideas from the pouet.net TI-68k demos measured (voxel terrain, raster wobble; `gamefx.c`: bump-mapped torch, lake reflection, twister, TV static, plasma title as GIFs), game-techniques §14; `render/`, `ai/`, `struct/`, `compress/`, `maps/`: the
   measured ideas of game-techniques §13; `bench/m7row.s`: C-callable asm example). `sources/`: old reference sources.
-- `tools/ti3ds/`: planned TI-89 Titanium emulator for the New 3DS (TiEmu core, HTTP control
-  API for `ti-3ds`/Claude, PC-prepared states), not started: `ROADMAP.md`.
+- `tools/ti3ds/`: TI-89 Titanium emulator for the New 3DS (TiEmu 3.04's core fetched by
+  `fetch-core.sh`, PC host `build/ti3ds-pc`, `build-3ds.sh` -> `.3dsx`, Azahar via `azahar.sh`),
+  HTTP control API driven by `tools/bin/ti-3ds` (push builds as PC-prepared states, states,
+  keys, shots/GIFs, config) and `TI_TARGET=3ds` for `ti-mem`/`fftmem.py`: `README.md`.
 - `tools/m68kbench/`: `ti-cycles` sources, `bench.h` markers, self-test. `docs/INSTALL.md`: toolchain install (Ubuntu, macOS).
 - `tools/bin/`: `ti-cc ti-emu ti-run ti-send ti-group ti-key ti-shot ti-gif ti-play ti-table ti-view`, `ti-cycles` (host 68000 cycle counter, built from `tools/m68kbench/` with Musashi in `tools/musashi/`), `zx0`/`dzx0` (host ZX0 v2 packer and unpacker). `tools/pyenv/`: Python venv
   (numpy, scipy, pillow) for asset pipelines.
