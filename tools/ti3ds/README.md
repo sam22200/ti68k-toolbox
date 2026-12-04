@@ -15,7 +15,7 @@ Plan and decisions: [ROADMAP.md](ROADMAP.md).
 | `shim/` | the GLib and TiLP pieces the core names (no GLib on the 3DS); the core's clock reads become the emulated time |
 | `src/emu.c` | drives the core like TiEmu's GUI: cycle budget, 50 ms LCD hook, grey planes blended as `screen.c` |
 | `src/link.c` | TiEmu's `dbus.c` replaced: sends `.89z/.89y/.89g` through the emulated link port, speaking libticalcs' protocol (RTS/ACK/CTS/XDP/EOT; archived = type 0x27) |
-| `src/state.c` | T3S1 states, portable little-endian (TiEmu's `.sav` is a raw x86-64 struct dump); the PC host imports TiEmu `.sav` files |
+| `src/state.c` | T3S1 states, portable little-endian (TiEmu's `.sav` is a raw x86-64 struct dump); the PC host imports TiEmu `.sav` files and writes them (`ti3ds-pc --load X.t3s --tiemu-out OUT.sav REF.sav`, image paths copied from a state TiEmu saved: `tools/bin/ti-push` opens a ti3ds moment in the Docker TiEmu) |
 | `src/session.c` | timed key/text queue, frame stepping, PNG, `ti3ds.cfg`, named states, the journal, the input recorder (pre-roll checkpoints, timelines) |
 | `src/bug.c` | bug reports: capture, annotated picture, the report folder written to the SD |
 | `src/http.c`, `src/api.c` | the HTTP server (a network thread on the 3DS) and the control API |
@@ -36,7 +36,7 @@ make && make test        # PC host build/ti3ds-pc and its checks (needs the loca
 ./azahar.sh restart      # run it in Azahar (tools/azahar, local); API on 127.0.0.1:8089
 ```
 
-`make test`: boot determinism, state round trip, TiEmu `.sav` import, `/status`, `/screen.png`,
+`make test`: boot determinism, state round trip, TiEmu `.sav` import and export, `/status`, `/screen.png`,
 `/config`, `/fs`, link sends (RAM and archived) found in the VAT by `ti-mem` over HTTP, state
 load restoring the RAM, pairing, `/cpu`, `/log`, a timeline and a pre-roll recorded with keys then
 replayed to the same RAM hash (`test/check_replay.sh`), the gateway (`test/check_gateway.py`).

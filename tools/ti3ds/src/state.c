@@ -234,36 +234,74 @@ int t3s_load_file(const char *path, char *err, size_t errlen)
 #ifdef TI3DS_TIEMU_SAV
 #include "state.h"
 int ti68k_state_load(const char *filename);
-/* state.c's ti68k_state_parse compares the image paths stored in the .sav with params.rom_file
-   and params.tib_file: take them from the file, the image itself is checked by its header. */
-int tiemu_sav_import(const char *path, char *err, size_t errlen)
+int ti68k_state_save(const char *filename);
+/* the ROM and Flash image paths stored at the end of a TiEmu .sav (SAV_INFO.str_offset) */
+static int sav_paths(const char *path, char **rom, char **tib)
 {
     FILE *f = fopen(path, "rb");
     long so, len;
     long hdr[9];
-    int r;
-    if (!f) { snprintf(err, errlen, "cannot open %s", path); return -1; }
-    if (fseek(f, (long)sizeof(IMG_INFO), SEEK_SET) || fread(hdr, sizeof hdr, 1, f) != 1) goto bad;
+    int ok = 0;
+    *rom = *tib = NULL;
+    if (!f) return -1;
+    if (fseek(f, (long)sizeof(IMG_INFO), SEEK_SET) || fread(hdr, sizeof hdr, 1, f) != 1) goto out;
     so = hdr[8];                                        /* SAV_INFO.str_offset */
-    if (fseek(f, so, SEEK_SET) || fread(&len, sizeof len, 1, f) != 1 || len <= 0 || len > 4096) goto bad;
-    params.rom_file = malloc((size_t)len);
-    if (fread(params.rom_file, 1, (size_t)len, f) != (size_t)len) goto bad;
-    if (fread(&len, sizeof len, 1, f) != 1 || len <= 0 || len > 4096) goto bad;
-    params.tib_file = malloc((size_t)len);
-    if (fread(params.tib_file, 1, (size_t)len, f) != (size_t)len) goto bad;
+    if (fseek(f, so, SEEK_SET) || fread(&len, sizeof len, 1, f) != 1 || len <= 0 || len > 4096) goto out;
+    *rom = malloc((size_t)len);
+    if (fread(*rom, 1, (size_t)len, f) != (size_t)len) goto out;
+    if (fread(&len, sizeof len, 1, f) != 1 || len <= 0 || len > 4096) goto out;
+    *tib = malloc((size_t)len);
+    ok = fread(*tib, 1, (size_t)len, f) == (size_t)len;
+out:
     fclose(f);
+    if (!ok) { free(*rom); free(*tib); *rom = *tib = NULL; }
+    return ok ? 0 : -1;
+}
+
+/* state.c's ti68k_state_parse compares the image paths stored in the .sav with params.rom_file
+   and params.tib_file: take them from the file, the image itself is checked by its header. */
+int tiemu_sav_import(const char *path, char *err, size_t errlen)
+{
+    int r;
+    if (sav_paths(path, &params.rom_file, &params.tib_file)) {
+        snprintf(err, errlen, "not a TiEmu 3.04 x86-64 state");
+        return -1;
+    }
     r = ti68k_state_load(path);
     if (r) snprintf(err, errlen, "TiEmu state rejected (error %d: another image?)", r);
     return r;
-bad:
-    fclose(f);
-    snprintf(err, errlen, "not a TiEmu 3.04 x86-64 state");
-    return -1;
+}
+
+/* The running machine as a TiEmu 3.04 x86-64 .sav, which the Docker TiEmu (ti-emu) boots from.
+   TiEmu refuses a state whose stored image paths differ from its own: they are copied from a
+   state that TiEmu saved itself (ref). TiEmu keeps neither the hardware tick nor the held keys
+   (T3S1's extensions): save at a moment with no key down. */
+int tiemu_sav_export(const char *path, const char *ref, char *err, size_t errlen)
+{
+    char *rom0 = params.rom_file, *tib0 = params.tib_file, *rom, *tib;
+    int r;
+    if (sav_paths(ref, &rom, &tib)) { snprintf(err, errlen, "%s: not a TiEmu 3.04 x86-64 state", ref); return -1; }
+    params.rom_file = rom; params.tib_file = tib;
+    {   /* rtc3_state_save (called by the save) writes the clock into io3: keep the running machine */
+        uint8_t keep[5];
+        if (tihw.io3_size > 0x49) memcpy(keep, tihw.io3 + 0x45, 5);
+        r = ti68k_state_save(path);
+        if (tihw.io3_size > 0x49) memcpy(tihw.io3 + 0x45, keep, 5);
+    }
+    params.rom_file = rom0; params.tib_file = tib0;
+    free(rom); free(tib);
+    if (r) snprintf(err, errlen, "cannot write %s (error %d)", path, r);
+    return r;
 }
 #else
 int tiemu_sav_import(const char *path, char *err, size_t errlen)
 {
     (void)path; snprintf(err, errlen, "TiEmu states are imported on the PC host");
+    return -1;
+}
+int tiemu_sav_export(const char *path, const char *ref, char *err, size_t errlen)
+{
+    (void)path; (void)ref; snprintf(err, errlen, "TiEmu states are written on the PC host");
     return -1;
 }
 #endif

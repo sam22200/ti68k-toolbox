@@ -5,6 +5,7 @@
               [--save F.t3s] [--shot F.png] [--hash] [--pair-code CODE] [--tiemu-cycles]
               [--replay inputs.log [--png-dir DIR] [--every N]] (after --load start.t3s) [--serve PORT [--realtime]]
               [--t3sd STATE.t3s BASE.t3s BASE_NAME OUT.t3s]   (a bug-report delta, state.h)
+              [--tiemu-out OUT.sav REF.sav]   (the machine as a TiEmu .sav, image paths from REF)
 */
 #include <stdio.h>
 #include <stdlib.h>
@@ -122,6 +123,9 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--tiemu") && v) {
             if (tiemu_sav_import(v, err, sizeof err)) { fprintf(stderr, "ti3ds: %s\n", err); return 1; }
             i++;
+        } else if (!strcmp(a, "--tiemu-out") && v && i + 2 < argc) {   /* --tiemu-out OUT.sav REF.sav */
+            if (tiemu_sav_export(v, argv[i + 2], err, sizeof err)) { fprintf(stderr, "ti3ds: %s\n", err); return 1; }
+            i += 2;
         } else if (!strcmp(a, "--load") && v) {
             if (t3s_load_file(v, err, sizeof err)) { fprintf(stderr, "ti3ds: %s\n", err); return 1; }
             i++;
