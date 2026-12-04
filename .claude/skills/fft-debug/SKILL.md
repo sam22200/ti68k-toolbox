@@ -120,7 +120,10 @@ slower pace than the baseline. ~25 s after the packages; the morning build of
 2026-12-03 failed it in 23 s from scratch ("Ramza not drawn", "reaches 7 tiles").
 `ti3ds_walk.py` measures one walk.
 
-**Show the user a GIF, not a still** (2026-12-04, B18): load the cached `battle-*.t3s` of
+**Before/after on the same moment: `ti3ds_film.py OUT.gif STATE=avant STATE=après`** films
+Ramza's longest walk that every given build can take, then a quarter turn, side by side at
+the calculator's pace (labels carry each walk's seconds); `ti-card --film` uses it with the
+battle states the commit cards keep. **Show the user a GIF, not a still** (2026-12-04, B18): load the cached `battle-*.t3s` of
 `x/ti3ds-check`, `datasheet(True)`, drive keys over the API and save `/screen.png?scale=1`
 every 2 frames -- 300 frames of the shipped build in 12 s, real-TI pace at 30 fps. Assemble
 with ffmpeg (`scale=480:300:flags=neighbor`, `palettegen=max_colors=5`,

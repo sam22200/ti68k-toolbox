@@ -80,7 +80,9 @@ ti-3ds push core.89g ch.89g --run 'fftstory()'  # QA on the 3DS (TI3DS_HOST=<ip>
 ti-emu save NAME; TI_STATE=NAME ti-run x.89z  # a saved state (e.g. a core installed once), only x sent
 ti-gif /path/x.gif 20 &         # animated GIF of the LCD (20 s) while ti-key plays
 ti-play keys/win.txt            # a runtime key script played in TiEmu in real time (held keys, diagonals)
-ti-view                         # PNG/GIF captures on the LAN, newest first: http://<PC IP>:8000 (iPad Safari, /?only=gif)
+ti-view                         # LAN dashboard http://<PC IP>:8000: commit cards to stamp, captures at /images
+ti-card HEAD --metrics R --film # the card of a commit/merge: numbers before/after, GIF, checks (skill ti-commit)
+ti-view --purge --dry-run       # captures older than 7 days in scratchpads and games' x/ (the server: --auto-purge 7)
 ti-cycles [--arg N] [--png F] name.89z   # the program on the PC: datasheet cycles per zone (average, max), screen as PNG
 make xcheck                     # runtime game: TI binary under ti-cycles = PC headless, per scenario
 ```
@@ -399,7 +401,7 @@ that kind of task.
   HTTP control API driven by `tools/bin/ti-3ds` (push builds as PC-prepared states, states,
   keys, shots/GIFs, config) and `TI_TARGET=3ds` for `ti-mem`/`fftmem.py`: `README.md`.
 - `tools/m68kbench/`: `ti-cycles` sources, `bench.h` markers, self-test. `docs/INSTALL.md`: toolchain install (Ubuntu, macOS).
-- `tools/bin/`: `ti-cc ti-emu ti-run ti-send ti-group ti-key ti-shot ti-gif ti-play ti-table ti-view`, `ti-cycles` (host 68000 cycle counter, built from `tools/m68kbench/` with Musashi in `tools/musashi/`), `zx0`/`dzx0` (host ZX0 v2 packer and unpacker). `tools/pyenv/`: Python venv
+- `tools/bin/`: `ti-cc ti-emu ti-run ti-send ti-group ti-key ti-shot ti-gif ti-play ti-table ti-view ti-card`, `ti-cycles` (host 68000 cycle counter, built from `tools/m68kbench/` with Musashi in `tools/musashi/`), `zx0`/`dzx0` (host ZX0 v2 packer and unpacker). `tools/pyenv/`: Python venv
   (numpy, scipy, pillow) for asset pipelines.
 - `tools/gcc4ti-bin/`: installed GCC4TI (HTML docs in `doc/html/`); `tools/build-gcc4ti.sh`
   rebuilds it in Docker (GCC 4.1.2 does not build with the host gcc).
