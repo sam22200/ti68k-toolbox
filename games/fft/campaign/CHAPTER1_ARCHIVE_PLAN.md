@@ -52,7 +52,9 @@ bytes. The matching pilot is295145 transport bytes; key
 
 ## Banded colours: the thirteen-map control re-run (2026-12-02)
 
-The core now ships its views banded (R8, LZSA1 over 16-row bands), so the raw
+The core now ships its views banded (RA, LZSA1 over 16-row bands; since
+2026-12-04 the depth is LZSA1 too, +24 % on the depth bytes the calibrated
+ZX0 estimate below does not carry yet), so the raw
 colour upper bound above is no longer what lands in the archive. The projection
 carries the measured ratio instead, at the same 112% calibration the depth
 estimate uses: the worst of the two shipped maps is 45.4% (Gariland 64640 ->

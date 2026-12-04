@@ -367,3 +367,12 @@ What still differs on screen (1-6 % of the pixels) is phase: the glove and curso
 animations, and TiEmu's window blending the two grey planes where ti3ds-pc's `/screen.png`
 shows the current planes. Whole-RAM differences (2-5 KB) are frame counters, the stack and
 the LCD buffers; the State itself differs only by its `tick` byte.
+
+**Speed: TiEmu flatters, ti3ds-pc does not (measured 2026-12-04).** `games/fft/tools/walk_speed.py
+OUT.gif STATE=LABEL...` times Ramza's walk from the game's own WALK mode on both (TiEmu: the
+mode byte polled from its RAM with the wall clock, its LCD grabbed by x11grab, whose first
+frame carries the wall clock, so the film is placed exactly) and builds a GIF, one row per build.
+Same 4-tile walk, twice each: before B17's fix (7ca45a4) ti3ds-pc 1.03 s, TiEmu 0.92 / 0.92 s;
+today 0.80 s and 0.77 / 0.78 s. TiEmu's cheap `movem` and shifts hid 11 % of the slowdown that
+a real calculator shows. **Never judge a pace in TiEmu**; ti3ds-pc with datasheet cycles is
+the reference, TiEmu only checks that the game decides the same things.
