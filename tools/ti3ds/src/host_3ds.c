@@ -1,11 +1,16 @@
-/* ti3ds 3DS host: the TI-89 Titanium LCD on the top screen, a touch keyboard and the menus on
-   the bottom one, the pad mapped to TI keys, the C-stick to emulator shortcuts, and the HTTP
-   control API on the Wi-Fi (http.c / api.c, the same as the PC host). */
+/* ti3ds 3DS host: the TI-89 Titanium LCD on the top screen; on the bottom one a touch keyboard,
+   commands, files and settings, pairing, the journal and the bug reporter (snapshot or timeline,
+   annotation, dictation); the pad mapped to TI keys, the C-stick to shortcuts, the HTTP control
+   API on the Wi-Fi (http.c / api.c, as the PC host). Bug reports: bug.h, and the SamWhispers note
+   (FFT68k_3DS_SamWhispers_Bug_Reporting_v2): voice to the paired PC's gateway, SD first, resent
+   until the PC confirms. The UI follows the user's mockups: rounded anti-aliased widgets, Noto Sans
+   (build/gen/uifont.h, gen-font.py). */
 #include <3ds.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <malloc.h>
+#include <time.h>
 #include <dirent.h>
 #include <sys/stat.h>
 #include <arpa/inet.h>
@@ -14,43 +19,228 @@
 #include "state.h"
 #include "session.h"
 #include "http.h"
+#include "png.h"
+#include "bug.h"
+#include "uifont.h"
 
 #define ROOT "sdmc:/ti89"
 #define TOP_W 400
 #define BOT_W 320
 #define SCR_H 240
-#define RGB(r, g, b) ((u16)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3)))
+#ifndef TI3DS_GIT
+#define TI3DS_GIT "dev"
+#endif
 
 extern void (*api_host_info)(char *out, size_t n);
 static u16 top_img[TOP_W * SCR_H], bot_img[BOT_W * SCR_H];   /* framebuffer layout (rotated) */
 static int top_dirty = 1, bot_dirty = 1;
-static char toast[64];
+static char toast[80];
 static int toast_frames;
 static float host_fps = 60, speed_pct = 100;
 static u32 ip;
 static int quit;
 
-static void say(const char *msg) { snprintf(toast, sizeof toast, "%s", msg); toast_frames = 120; bot_dirty = 1; }
+static void say(const char *msg) { snprintf(toast, sizeof toast, "%s", msg); toast_frames = 150; bot_dirty = 1; }
 
-/* ---------------- top screen: the LCD, scaled and filtered ---------------- */
-static const char *scale_names[] = { "x2", "x2.4", "plein" };
-static const char *filter_names[] = { "net", "lissé", "sharp" };
-static const char *palette_names[] = { "LCD", "gris", "contraste" };
+/* ================= drawing toolkit (RGB565, rotated framebuffers) ================= */
+static u16 *tgt = bot_img;
+static int tgt_w = BOT_W;
+static void target(u16 *buf, int w) { tgt = buf; tgt_w = w; }
+static inline u16 RGB(int r, int g, int b) { return (u16)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)); }
+static inline u16 mix(u16 d, u16 s, int a)
+{
+    int dr = d >> 11, dg = (d >> 5) & 63, db = d & 31, sr = s >> 11, sg = (s >> 5) & 63, sb = s & 31;
+    return (u16)(((dr + (sr - dr) * a / 255) << 11) | ((dg + (sg - dg) * a / 255) << 5) | (db + (sb - db) * a / 255));
+}
+static inline u16 *at(int x, int y) { return &tgt[x * SCR_H + (SCR_H - 1 - y)]; }
+static inline void pset(int x, int y, u16 c) { if (x >= 0 && x < tgt_w && y >= 0 && y < SCR_H) *at(x, y) = c; }
+static inline void pblend(int x, int y, u16 c, int a)
+{
+    if (a <= 0 || x < 0 || x >= tgt_w || y < 0 || y >= SCR_H) return;
+    if (a >= 255) *at(x, y) = c; else *at(x, y) = mix(*at(x, y), c, a);
+}
+static void fill(int x, int y, int w, int h, u16 c)
+{
+    int i, j;
+    for (i = x; i < x + w; i++) for (j = y; j < y + h; j++) pset(i, j, c);
+}
+/* coverage of a pixel by a disc (4x4 samples) */
+static int disc_cover(float cx, float cy, float r, int x, int y)
+{
+    int n = 0, i, j;
+    for (i = 0; i < 4; i++) for (j = 0; j < 4; j++) {
+        float dx = x + (i + 0.5f) / 4 - cx, dy = y + (j + 0.5f) / 4 - cy;
+        n += dx * dx + dy * dy <= r * r;
+    }
+    return n * 255 / 16;
+}
+/* a rounded rectangle, anti-aliased corners, vertical gradient top -> bottom */
+static void round_grad(int x, int y, int w, int h, int r, u16 top, u16 bot)
+{
+    int i, j;
+    if (r * 2 > h) r = h / 2;
+    if (r * 2 > w) r = w / 2;
+    for (j = 0; j < h; j++) {
+        u16 c = h > 1 ? mix(top, bot, j * 255 / (h - 1)) : top;
+        for (i = 0; i < w; i++) {
+            int cx = i < r ? r : i >= w - r ? w - r : -1, cy = j < r ? r : j >= h - r ? h - r : -1;
+            if (cx >= 0 && cy >= 0) pblend(x + i, y + j, c, disc_cover((float)cx, (float)cy, (float)r, i, j));
+            else pset(x + i, y + j, c);
+        }
+    }
+}
+static void round_rect(int x, int y, int w, int h, int r, u16 c) { round_grad(x, y, w, h, r, c, c); }
+static void round_border(int x, int y, int w, int h, int r, u16 fillc, u16 border)
+{
+    round_rect(x, y, w, h, r, border);
+    round_rect(x + 1, y + 1, w - 2, h - 2, r > 1 ? r - 1 : 0, fillc);
+}
+static void circle(int cx, int cy, float r, u16 c)
+{
+    int x, y;
+    for (y = (int)(cy - r - 1); y <= cy + r + 1; y++)
+        for (x = (int)(cx - r - 1); x <= cx + r + 1; x++) pblend(x, y, c, disc_cover(cx + 0.5f, cy + 0.5f, r, x, y));
+}
+
+/* text: UTF-8 through the generated atlases, alpha-blended */
+static const UiGlyph *glyph_of(const UiFont *f, unsigned cp)
+{
+    int lo = 0, hi = f->n - 1;
+    while (lo <= hi) {
+        int m = (lo + hi) / 2;
+        if (f->g[m].cp == cp) return &f->g[m];
+        if (f->g[m].cp < cp) lo = m + 1; else hi = m - 1;
+    }
+    return NULL;
+}
+static unsigned utf8(const char **s)
+{
+    const unsigned char *p = (const unsigned char *)*s;
+    unsigned c = p[0];
+    if (c < 0x80) { (*s)++; return c; }
+    if ((c & 0xE0) == 0xC0 && p[1]) { *s += 2; return (c & 31) << 6 | (p[1] & 63); }
+    if ((c & 0xF0) == 0xE0 && p[1] && p[2]) { *s += 3; return (c & 15) << 12 | (p[1] & 63) << 6 | (p[2] & 63); }
+    (*s)++;
+    return '?';
+}
+static int text_w(const UiFont *f, const char *s)
+{
+    int w = 0;
+    while (*s) { const UiGlyph *g = glyph_of(f, utf8(&s)); w += g ? g->adv : 4; }
+    return w;
+}
+static int text(const UiFont *f, int x, int y, const char *s, u16 c)
+{
+    int x0 = x;
+    while (*s) {
+        const UiGlyph *g = glyph_of(f, utf8(&s));
+        int i, j;
+        if (!g) { x += 4; continue; }
+        for (j = 0; j < g->h; j++)
+            for (i = 0; i < g->w; i++) pblend(x + g->x + i, y + g->y + j, c, f->alpha[g->at + j * g->w + i]);
+        x += g->adv;
+    }
+    return x - x0;
+}
+static void text_c(const UiFont *f, int x, int y, int w, const char *s, u16 c) { text(f, x + (w - text_w(f, s)) / 2, y, s, c); }
+static void text_r(const UiFont *f, int right, int y, const char *s, u16 c) { text(f, right - text_w(f, s), y, s, c); }
+/* wrapped text in a box; returns the lines used */
+static int text_wrap(const UiFont *f, int x, int y, int w, int maxlines, const char *s, u16 c)
+{
+    char line[160];
+    int n = 0;
+    while (*s && n < maxlines) {
+        const char *p = s, *brk = NULL;
+        size_t k;
+        while (*p) {
+            const char *q = p;
+            char tmp[160];
+            utf8(&q);
+            k = (size_t)(q - s) < sizeof tmp - 1 ? (size_t)(q - s) : sizeof tmp - 1;
+            memcpy(tmp, s, k); tmp[k] = 0;
+            if (text_w(f, tmp) > w) break;
+            if (*p == ' ') brk = p;
+            if (*p == '\n') { brk = p; p++; break; }
+            p = q;
+        }
+        if (*p && brk && brk > s) p = brk + 1;
+        if (p == s) { const char *q = s; utf8(&q); p = q; }
+        k = (size_t)(p - s) < sizeof line - 1 ? (size_t)(p - s) : sizeof line - 1;
+        memcpy(line, s, k); line[k] = 0;
+        if (k && (line[k - 1] == '\n' || line[k - 1] == ' ')) line[k - 1] = 0;
+        text(f, x, y + n * f->line, line, c);
+        n++;
+        s = p;
+    }
+    return n;
+}
+
+/* colours (the mockups' dark theme) */
+#define C_BG RGB(21, 23, 28)
+#define C_SURF RGB(34, 37, 45)
+#define C_SURF2 RGB(43, 47, 56)
+#define C_BORDER RGB(60, 65, 77)
+#define C_TXT RGB(241, 243, 247)
+#define C_MUTED RGB(154, 161, 174)
+#define C_ACCENT RGB(61, 123, 224)
+#define C_ACCENT2 RGB(91, 149, 240)
+#define C_DANGER RGB(229, 72, 77)
+#define C_WARN RGB(245, 165, 36)
+#define C_OK RGB(63, 185, 80)
+#define C_2ND RGB(244, 197, 66)
+#define C_ALPHA RGB(125, 179, 255)
+#define C_INK RGB(22, 24, 28)
+#define C_PEN RGB(230, 30, 40)
+
+/* icons, vector-drawn in a 16x16 box */
+enum { I_SAVE, I_LOAD, I_CAMERA, I_BUG, I_PAUSE, I_SPEED, I_RESET, I_HOME, I_LOG, I_POWER, I_FILE, I_STATE, I_MIC };
+static void icon(int k, int x, int y, u16 c, u16 bg)
+{
+    int i;
+    switch (k) {
+    case I_SAVE: round_rect(x + 1, y + 1, 14, 14, 2, c); fill(x + 4, y + 2, 8, 5, bg); fill(x + 4, y + 10, 8, 4, bg); break;
+    case I_LOAD: round_rect(x + 1, y + 3, 7, 4, 1, c); round_rect(x + 1, y + 5, 14, 10, 2, c); break;
+    case I_CAMERA: round_rect(x + 1, y + 4, 14, 10, 2, c); fill(x + 5, y + 2, 6, 3, c); circle(x + 8, y + 9, 3.2f, bg); circle(x + 8, y + 9, 1.8f, c); break;
+    case I_BUG: circle(x + 8, y + 9, 5, c); circle(x + 8, y + 3, 2.5f, c);
+        for (i = 0; i < 3; i++) { fill(x + 1, y + 6 + 3 * i, 3, 1, c); fill(x + 12, y + 6 + 3 * i, 3, 1, c); }
+        fill(x + 8, y + 5, 1, 9, bg); break;
+    case I_PAUSE: round_rect(x + 3, y + 2, 4, 12, 1, c); round_rect(x + 9, y + 2, 4, 12, 1, c); break;
+    case I_SPEED: for (i = 0; i < 6; i++) { fill(x + 1 + i, y + 2 + i, 1, 12 - 2 * i, c); fill(x + 8 + i, y + 2 + i, 1, 12 - 2 * i, c); } break;
+    case I_RESET: circle(x + 8, y + 8, 6.5f, c); circle(x + 8, y + 8, 4.5f, bg); fill(x + 8, y + 1, 7, 6, bg);
+        for (i = 0; i < 4; i++) fill(x + 9 + i, y + 1 + i, 1, 7 - 2 * i, c); break;
+    case I_HOME: for (i = 0; i < 7; i++) fill(x + 8 - i, y + 2 + i, 2 * i + 1, 1, c); fill(x + 3, y + 9, 11, 6, c); fill(x + 7, y + 11, 3, 4, bg); break;
+    case I_LOG: for (i = 0; i < 4; i++) round_rect(x + 2, y + 2 + 4 * i, i == 3 ? 8 : 12, 2, 1, c); break;
+    case I_POWER: circle(x + 8, y + 9, 6.5f, c); circle(x + 8, y + 9, 4.5f, bg); fill(x + 6, y + 1, 5, 6, bg); fill(x + 7, y + 1, 3, 8, c); break;
+    case I_FILE: round_rect(x + 3, y + 1, 10, 14, 2, c); fill(x + 5, y + 5, 6, 1, bg); fill(x + 5, y + 8, 6, 1, bg); fill(x + 5, y + 11, 4, 1, bg); break;
+    case I_STATE: round_rect(x + 2, y + 2, 12, 12, 3, c); circle(x + 8, y + 8, 2.5f, bg); break;
+    case I_MIC: circle(x + 8, y + 7, 5.5f, c); circle(x + 8, y + 7, 4, bg); fill(x + 2, y + 1, 12, 7, bg);
+        round_rect(x + 5, y + 1, 6, 9, 3, c); fill(x + 7, y + 12, 2, 3, c); fill(x + 5, y + 14, 6, 1, c); break;
+    }
+}
+
+/* ================= top screen: the LCD, scaled, filtered, coloured ================= */
+static const char *scale_names[] = { "x2  (320×200)", "x2.4  (384×240)", "Plein écran" };
+static const char *filter_names[] = { "Pixels nets", "Lissé", "Sharp-bilinéaire" };
+static const char *palette_names[] = { "TI 4 gris", "LCD TiEmu", "Gris", "Contraste" };
+static const u8 anchors[4][4][3] = {
+    { { 0xC4, 0xCC, 0xAE }, { 0x93, 0x9C, 0x84 }, { 0x5C, 0x65, 0x52 }, { 0x22, 0x28, 0x20 } },
+    { { 0xCF, 0xE0, 0xCE }, { 0x9D, 0xAB, 0x9E }, { 0x60, 0x6D, 0x67 }, { 0x22, 0x2E, 0x31 } },
+    { { 0xF0, 0xF0, 0xF0 }, { 0xA8, 0xA8, 0xA8 }, { 0x60, 0x60, 0x60 }, { 0x10, 0x10, 0x10 } },
+    { { 0xFF, 0xFF, 0xFF }, { 0xAA, 0xAA, 0xAA }, { 0x55, 0x55, 0x55 }, { 0x00, 0x00, 0x00 } },
+};
 static int lut_x0[TOP_W], lut_wx[TOP_W], lut_y0[SCR_H], lut_wy[SCR_H];
 static int out_x, out_y, out_w, out_h, lut_key = -1;
 static u16 pal[256];
 static uint8_t inten[EMU_LCD_W * EMU_LCD_H], lcd_lv[EMU_LCD_W * EMU_LCD_H];
 
-/* source coordinate of output pixel i (fixed point 8 bits) for out pixels over in, with an
-   optional integer prescale (sharp bilinear = bilinear over a k-times nearest upscaled image) */
 static void axis(int *i0, int *w, int out, int in, int filter)
 {
     int i;
     for (i = 0; i < out; i++) {
         if (filter == 0) { i0[i] = i * in / out; w[i] = 0; continue; }
-        int k = filter == 2 ? (out / in > 1 ? out / in : 1) : 1;     /* prescale */
+        int k = filter == 2 ? (out / in > 1 ? out / in : 1) : 1;
         int big = in * k;
-        int pos = ((2 * i + 1) * big * 256 / out - 256) / 2;          /* prescaled coordinate * 256 */
+        int pos = ((2 * i + 1) * big * 256 / out - 256) / 2;
         if (pos < 0) pos = 0;
         int p0 = pos >> 8, f = pos & 255;
         if (p0 >= big - 1) { p0 = big - 1; f = 0; }
@@ -63,11 +253,16 @@ static void axis(int *i0, int *w, int out, int in, int filter)
 
 static void set_palette(int which)
 {
-    int i, wr = 0xCF, wg = 0xE0, wb = 0xCE, br = 0x22, bg = 0x2E, bb = 0x31;   /* TiEmu's LCD skin */
-    if (which == 1) { wr = wg = wb = 0xF0; br = bg = bb = 0x10; }
-    if (which == 2) { wr = wg = wb = 0xFF; br = bg = bb = 0x00; }
-    for (i = 0; i < 256; i++)
-        pal[i] = RGB(br + (wr - br) * i / 255, bg + (wg - bg) * i / 255, bb + (wb - bb) * i / 255);
+    int v, c;
+    if (which < 0 || which > 3) which = 0;
+    for (v = 0; v < 256; v++) {
+        int d = (255 - v) * 3, seg = d / 255, f = d % 255;
+        u8 rgb[3];
+        if (seg >= 3) { seg = 2; f = 255; }
+        for (c = 0; c < 3; c++)
+            rgb[c] = (u8)(anchors[which][seg][c] + (anchors[which][seg + 1][c] - anchors[which][seg][c]) * f / 255);
+        pal[v] = RGB(rgb[0], rgb[1], rgb[2]);
+    }
 }
 
 static void render_top(void)
@@ -89,13 +284,13 @@ static void render_top(void)
     }
     {
         static uint8_t last[EMU_LCD_W * EMU_LCD_H];
-        static int last_levels = -1, last_key = -1, last_ghost = -1, last_pal = -1;
+        static int last_levels = -1, last_key = -1, last_pal = -1;
         if (!emu_booted()) memset(lcd_lv, 0, sizeof lcd_lv), levels = 1;
         else emu_lcd(lcd_lv, &levels);
-        if (levels == last_levels && key == last_key && ghost == last_ghost && last_palette == last_pal
+        if (levels == last_levels && key == last_key && last_palette == last_pal
             && !memcmp(last, lcd_lv, sizeof last) && !ghost) return;
         memcpy(last, lcd_lv, sizeof last);
-        last_levels = levels; last_key = key; last_ghost = ghost; last_pal = last_palette;
+        last_levels = levels; last_key = key; last_pal = last_palette;
     }
     for (x = 0; x < EMU_LCD_W * EMU_LCD_H; x++) {
         int v = 255 - lcd_lv[x] * 255 / levels;
@@ -103,7 +298,7 @@ static void render_top(void)
         prev[x] = (uint8_t)v;
         inten[x] = (uint8_t)v;
     }
-    bgc = RGB(24, 24, 28);
+    bgc = RGB(16, 17, 20);
     for (x = 0; x < TOP_W; x++) {
         u16 *col = top_img + x * SCR_H;
         int ox = x - out_x;
@@ -126,93 +321,98 @@ static void render_top(void)
     }
 }
 
-/* ---------------- bottom screen: text, keyboard, menus ---------------- */
-static u8 *font;
-static void px(int x, int y, u16 c) { if (x >= 0 && x < BOT_W && y >= 0 && y < SCR_H) bot_img[x * SCR_H + (SCR_H - 1 - y)] = c; }
-static void fill(int x, int y, int w, int h, u16 c)
+/* the REC badge, drawn on the top framebuffer after the copy (never in captures) */
+static void rec_badge(u16 *fb)
 {
-    int i, j;
-    for (i = x; i < x + w; i++) for (j = y; j < y + h; j++) px(i, j, c);
+    char t[24];
+    unsigned s = (unsigned)(session_rec_frames() / 60);
+    target(fb, TOP_W);
+    round_rect(8, 8, 92, 22, 11, RGB(20, 20, 24));
+    circle(20, 18, 5, (session_frames() / 30) & 1 ? C_DANGER : RGB(140, 40, 44));
+    snprintf(t, sizeof t, "REC %u:%02u", s / 60, s % 60);
+    text(&font_bold, 32, 11, t, C_TXT);
+    target(bot_img, BOT_W);
 }
-static void frame_rect(int x, int y, int w, int h, u16 c)
-{
-    fill(x, y, w, 1, c); fill(x, y + h - 1, w, 1, c); fill(x, y, 1, h, c); fill(x + w - 1, y, 1, h, c);
-}
-/* UTF-8 accents to the console font's CP437 codes */
-static int glyph(const char **s)
-{
-    const unsigned char *p = (const unsigned char *)*s;
-    if (p[0] == 0xC3) {
-        *s += 2;
-        switch (p[1]) {
-        case 0xA9: return 0x82; case 0xA8: return 0x8A; case 0xAA: return 0x88; case 0xA0: return 0x85;
-        case 0xA7: return 0x87; case 0xB4: return 0x93; case 0xBB: return 0x96; case 0x89: return 0x90;
-        default: return '?';
-        }
-    }
-    if (p[0] == 0xE2 && p[1] == 0x86) { *s += 3; return p[2] == 0x90 ? 0x1B : p[2] == 0x91 ? 0x18 : p[2] == 0x92 ? 0x1A : 0x19; }
-    if (p[0] == 0xE2 && p[1] == 0x97 && p[2] == 0x86) { *s += 3; return 0x04; }   /* ◆ */
-    (*s)++;
-    return p[0];
-}
-static int text_w(const char *s) { int n = 0; while (*s) { glyph(&s); n++; } return n * 8; }
-static void text(int x, int y, const char *s, u16 c)
-{
-    while (*s) {
-        const u8 *g = font + 8 * glyph(&s);
-        int i, j;
-        for (j = 0; j < 8; j++) for (i = 0; i < 8; i++) if (g[j] & (0x80 >> i)) px(x + i, y + j, c);
-        x += 8;
-    }
-}
-static void text_c(int x, int y, int w, const char *s, u16 c) { text(x + (w - text_w(s)) / 2, y, s, c); }
 
-#define C_BG RGB(26, 28, 34)
-#define C_PANEL RGB(40, 44, 54)
-#define C_KEY RGB(64, 68, 80)
-#define C_KEYHI RGB(96, 140, 220)
-#define C_TXT RGB(235, 235, 240)
-#define C_DIM RGB(150, 155, 165)
-#define C_2ND RGB(230, 190, 60)
-#define C_ALPHA RGB(120, 170, 240)
-#define C_TAB RGB(80, 130, 220)
-
-typedef struct { int x, y, w, h; const char *label; const char *key; u16 color; } Btn;
-static const char *tabs[] = { "Clavier", "Commandes", "Fichiers", "Options" };
-static int tab;
-
-/* the TI-89 Titanium keys, by rows (D-pad and circle pad are the arrows) */
-static const Btn keyboard[] = {
-    { 2, 22, 38, 18, "F1", "F1", 0 }, { 42, 22, 38, 18, "F2", "F2", 0 }, { 82, 22, 38, 18, "F3", "F3", 0 },
-    { 122, 22, 38, 18, "F4", "F4", 0 }, { 162, 22, 38, 18, "F5", "F5", 0 },
-    { 230, 22, 28, 18, "↑", "UP", 0 }, { 200, 42, 28, 18, "←", "LEFT", 0 }, { 260, 42, 28, 18, "→", "RIGHT", 0 },
-    { 230, 62, 28, 18, "↓", "DOWN", 0 }, { 290, 22, 28, 38, "ON", "ON", 0 },
-    { 2, 44, 38, 18, "2nd", "2ND", 1 }, { 42, 44, 38, 18, "◆", "DIAMOND", 0 }, { 82, 44, 38, 18, "shift", "SHIFT", 0 },
-    { 122, 44, 38, 18, "ESC", "ESC", 0 },
-    { 2, 66, 38, 18, "alpha", "ALPHA", 2 }, { 42, 66, 38, 18, "APPS", "APPS", 0 }, { 82, 66, 38, 18, "HOME", "HOME", 0 },
-    { 122, 66, 38, 18, "MODE", "MODE", 0 }, { 162, 66, 36, 18, "CATLG", "CATALOG", 0 },
-    { 262, 66, 26, 18, "DEL", "DEL", 0 }, { 290, 66, 28, 18, "CLR", "CLEAR", 0 },
-    { 2, 88, 38, 18, "X", "X", 0 }, { 42, 88, 38, 18, "Y", "Y", 0 }, { 82, 88, 38, 18, "Z", "Z", 0 },
-    { 122, 88, 38, 18, "T", "T", 0 }, { 162, 88, 38, 18, "^", "^", 0 },
-    { 2, 110, 38, 18, "=", "=", 0 }, { 42, 110, 38, 18, "(", "(", 0 }, { 82, 110, 38, 18, ")", ")", 0 },
-    { 122, 110, 38, 18, ",", ",", 0 }, { 162, 110, 38, 18, "/", "/", 0 },
-    { 2, 132, 38, 18, "|", "|", 0 }, { 2, 154, 38, 18, "EE", "EE", 0 }, { 2, 176, 38, 18, "STO", "STO", 0 },
-    { 2, 198, 38, 18, "th", "THETA", 0 },
-    { 210, 88, 34, 30, "7", "7", 0 }, { 246, 88, 34, 30, "8", "8", 0 }, { 282, 88, 34, 30, "9", "9", 0 },
-    { 210, 120, 34, 30, "4", "4", 0 }, { 246, 120, 34, 30, "5", "5", 0 }, { 282, 120, 34, 30, "6", "6", 0 },
-    { 210, 152, 34, 30, "1", "1", 0 }, { 246, 152, 34, 30, "2", "2", 0 }, { 282, 152, 34, 30, "3", "3", 0 },
-    { 210, 184, 34, 30, "0", "0", 0 }, { 246, 184, 34, 30, ".", ".", 0 }, { 282, 184, 34, 30, "(-)", "(-)", 0 },
-    { 162, 132, 44, 18, "*", "*", 0 }, { 162, 154, 44, 18, "-", "-", 0 }, { 162, 176, 44, 18, "+", "+", 0 },
-    { 42, 132, 36, 18, "SIN", "SIN", 0 }, { 80, 132, 36, 18, "COS", "COS", 0 }, { 118, 132, 40, 18, "TAN", "TAN", 0 },
-    { 42, 154, 56, 18, "LN", "LN", 0 }, { 100, 154, 58, 18, "SPACE", "SPACE", 0 },
-    { 42, 176, 116, 18, "ESC", "ESC", 0 },
-    { 42, 198, 116, 18, "ENTER", "ENTER", 0 }, { 162, 198, 44, 18, "HAND", "HAND", 0 },
+/* ================= the touch keyboard (TI-89 Titanium) ================= */
+enum { K_NORMAL, K_2ND, K_ALPHA, K_DIAMOND, K_ARROW };
+typedef struct { short x, y, w, h; const char *label, *key, *sub; u8 style; } Key;
+#define PAD_X 272
+#define PAD_Y 58
+static const Key keyboard[] = {
+    { 4, 30, 40, 18, "F1", "F1", "Y=", 0 }, { 48, 30, 40, 18, "F2", "F2", "WINDOW", 0 },
+    { 92, 30, 40, 18, "F3", "F3", "GRAPH", 0 }, { 136, 30, 40, 18, "F4", "F4", "TblSet", 0 },
+    { 180, 30, 40, 18, "F5", "F5", "TABLE", 0 },
+    { PAD_X - 11, PAD_Y - 25, 22, 18, "", "UP", NULL, K_ARROW }, { PAD_X - 11, PAD_Y + 7, 22, 18, "", "DOWN", NULL, K_ARROW },
+    { PAD_X - 25, PAD_Y - 9, 18, 18, "", "LEFT", NULL, K_ARROW }, { PAD_X + 7, PAD_Y - 9, 18, 18, "", "RIGHT", NULL, K_ARROW },
+    { 4, 58, 34, 18, "2nd", "2ND", NULL, K_2ND }, { 41, 58, 26, 18, "◆", "DIAMOND", NULL, K_DIAMOND },
+    { 70, 58, 40, 18, "alpha", "ALPHA", "A-LOCK", K_ALPHA }, { 113, 58, 38, 18, "APPS", "APPS", NULL, 0 },
+    { 154, 58, 38, 18, "MODE", "MODE", NULL, 0 }, { 195, 58, 40, 18, "CATLG", "CATALOG", NULL, 0 },
+    { 4, 86, 42, 18, "shift", "SHIFT", NULL, 0 }, { 49, 86, 36, 18, "ESC", "ESC", "QUIT", 0 },
+    { 88, 86, 42, 18, "HOME", "HOME", NULL, 0 }, { 133, 86, 46, 18, "CLEAR", "CLEAR", NULL, 0 },
+    { 182, 86, 36, 18, "DEL", "DEL", "INS", 0 }, { 221, 86, 36, 18, "STO", "STO", "RCL", 0 },
+    { 260, 86, 56, 18, "ON", "ON", "OFF", 0 },
+    { 4, 114, 36, 18, "X", "X", NULL, 0 }, { 43, 114, 36, 18, "Y", "Y", NULL, 0 }, { 82, 114, 36, 18, "Z", "Z", NULL, 0 },
+    { 121, 114, 36, 18, "T", "T", NULL, 0 }, { 160, 114, 36, 18, "^", "^", NULL, 0 },
+    { 4, 134, 36, 18, "=", "=", NULL, 0 }, { 43, 134, 36, 18, "(", "(", NULL, 0 }, { 82, 134, 36, 18, ")", ")", NULL, 0 },
+    { 121, 134, 36, 18, ",", ",", NULL, 0 }, { 160, 134, 36, 18, "÷", "/", NULL, 0 },
+    { 4, 154, 36, 18, "|", "|", NULL, 0 }, { 43, 154, 36, 18, "EE", "EE", NULL, 0 }, { 82, 154, 36, 18, "SIN", "SIN", NULL, 0 },
+    { 121, 154, 36, 18, "COS", "COS", NULL, 0 }, { 160, 154, 36, 18, "TAN", "TAN", NULL, 0 },
+    { 4, 174, 36, 18, "LN", "LN", NULL, 0 }, { 43, 174, 36, 18, "θ", "THETA", NULL, 0 },
+    { 82, 174, 114, 18, "SPACE", "SPACE", NULL, 0 }, { 4, 194, 192, 18, "ENTER", "ENTER", NULL, 0 },
+    { 200, 114, 27, 18, "7", "7", NULL, 0 }, { 229, 114, 27, 18, "8", "8", NULL, 0 }, { 258, 114, 27, 18, "9", "9", NULL, 0 },
+    { 287, 114, 29, 18, "×", "*", NULL, 0 },
+    { 200, 134, 27, 18, "4", "4", NULL, 0 }, { 229, 134, 27, 18, "5", "5", NULL, 0 }, { 258, 134, 27, 18, "6", "6", NULL, 0 },
+    { 287, 134, 29, 18, "-", "-", NULL, 0 },
+    { 200, 154, 27, 18, "1", "1", NULL, 0 }, { 229, 154, 27, 18, "2", "2", NULL, 0 }, { 258, 154, 27, 18, "3", "3", NULL, 0 },
+    { 287, 154, 29, 18, "+", "+", NULL, 0 },
+    { 200, 174, 27, 18, "0", "0", NULL, 0 }, { 229, 174, 27, 18, ".", ".", NULL, 0 }, { 258, 174, 27, 18, "(-)", "(-)", "ANS", 0 },
+    { 287, 174, 29, 38, "ENT", "ENTER", NULL, 0 },
 };
 #define NKEYS ((int)(sizeof keyboard / sizeof *keyboard))
+static int touched_key = -1;
 
-static int touched_key = -1;          /* keyboard[] index held by the stylus */
+static void draw_keyboard(void)
+{
+    int i;
+    circle(PAD_X, PAD_Y, 29, C_BORDER);
+    circle(PAD_X, PAD_Y, 28, RGB(36, 39, 47));
+    circle(PAD_X, PAD_Y, 9, C_SURF2);
+    for (i = 0; i < NKEYS; i++) {
+        const Key *k = &keyboard[i];
+        int pressed = i == touched_key;
+        if (k->style == K_ARROW) {
+            int cx = k->x + k->w / 2, cy = k->y + k->h / 2, t;
+            u16 c = pressed ? C_ACCENT2 : C_TXT;
+            for (t = 0; t < 5; t++) {
+                if (!strcmp(k->key, "UP")) fill(cx - t, cy - 2 + t, 2 * t + 1, 1, c);
+                else if (!strcmp(k->key, "DOWN")) fill(cx - t, cy + 2 - t, 2 * t + 1, 1, c);
+                else if (!strcmp(k->key, "LEFT")) fill(cx - 2 + t, cy - t, 1, 2 * t + 1, c);
+                else fill(cx + 2 - t, cy - t, 1, 2 * t + 1, c);
+            }
+            continue;
+        }
+        {
+            u16 top = RGB(80, 84, 94), bot = RGB(58, 61, 70), ink = C_TXT;
+            if (k->style == K_2ND) { top = RGB(255, 214, 90); bot = RGB(232, 179, 32); ink = C_INK; }
+            if (k->style == K_ALPHA) { top = RGB(150, 196, 255); bot = RGB(94, 158, 240); ink = C_INK; }
+            if (k->style == K_DIAMOND) { top = RGB(126, 212, 140); bot = RGB(79, 174, 92); ink = C_INK; }
+            if (pressed) { top = C_ACCENT2; bot = C_ACCENT; ink = C_TXT; }
+            round_rect(k->x, k->y + 1, k->w, k->h, 5, RGB(14, 15, 18));        /* shadow */
+            round_grad(k->x, k->y, k->w, k->h, 5, top, bot);
+            text_c(&font_bold, k->x, k->y + (k->h - font_bold.line) / 2 + 1, k->w, k->label, ink);
+        }
+        if (k->sub) text_c(&font_small, k->x, k->y + k->h, k->w, k->sub,
+                           k->style == K_ALPHA ? C_ALPHA : k->y == 30 ? C_MUTED : C_2ND);
+    }
+}
 
-/* files tab */
+/* ================= tabs, panels ================= */
+static const char *tabs[] = { "Clavier", "Commandes", "Fichiers", "Options" };
+static int tab;
+enum { P_NONE, P_PAIR, P_LOG, P_BUG, P_ANNOT };
+static int panel;
+
 #define MAXF 64
 static char files[MAXF][96];
 static int nfiles, fsel = -1, fscroll;
@@ -231,7 +431,6 @@ static void scan_files(void)
         while ((e = readdir(dir)) && nfiles < MAXF) {
             if (e->d_name[0] == '.') continue;
             if (d == 1 && !strstr(e->d_name, ".89") && !strstr(e->d_name, ".9x") && !strstr(e->d_name, ".t3s")) {
-                /* builds/<version>/ folders: list their files */
                 char sub[200];
                 DIR *sd;
                 struct dirent *f;
@@ -248,107 +447,698 @@ static void scan_files(void)
     }
 }
 
-typedef struct { const char *label, *key; int count; const char *const *names; } Opt;
-static const char *onoff[] = { "non", "oui" };
-static const Opt options[] = {
-    { "Échelle", "scale", 3, scale_names }, { "Filtre (anti-crénelage)", "filter", 3, filter_names },
-    { "Palette", "palette", 3, palette_names }, { "Rémanence LCD", "ghost", 2, onoff },
-    { "Afficher FPS / vitesse", "show_fps", 2, onoff }, { "Reprise au lancement", "resume", 2, onoff },
-    { "Protection HW (redémarrage)", "hw_protect", 2, onoff },
+/* settings: categories on the left, controls on the right (the mockup's Paramètres) */
+typedef struct { const char *label, *key; int count; const char *const *names; int dflt; } Opt;
+static const char *lang_names[] = { "Auto", "Français", "English" };
+static const char *lang_keys[] = { "auto", "fr", "en" };
+static const char *tl_names[] = { "30 s", "60 s", "120 s" };
+static const int tl_secs[] = { 30, 60, 120 };
+static const Opt opt_display[] = {
+    { "Échelle", "scale", 3, scale_names, 1 }, { "Filtre d'affichage", "filter", 3, filter_names, 2 },
+    { "Couleurs", "palette", 4, palette_names, 0 }, { "Rémanence LCD", "ghost", 2, NULL, 0 },
+    { "Afficher FPS / vitesse", "show_fps", 2, NULL, 1 },
 };
-#define NOPTS ((int)(sizeof options / sizeof *options))
-static int opt_default(const char *key)
+static const Opt opt_bugs[] = {
+    { "Langue de la dictée", "bug_lang_i", 3, lang_names, 0 }, { "Joindre les states", "bug_states", 2, NULL, 1 },
+    { "Durée max de la timeline", "timeline_i", 3, tl_names, 1 },
+};
+static const Opt opt_system[] = {
+    { "Reprise au lancement", "resume", 2, NULL, 1 }, { "Protection HW (reboot)", "hw_protect", 2, NULL, 1 },
+};
+static const char *cats[] = { "Affichage", "Appairage", "Bugs", "Système" };
+static int cat;
+static const Opt *cat_opts(int c, int *n)
 {
-    if (!strcmp(key, "scale")) return 1;
-    if (!strcmp(key, "filter")) return 2;
-    if (!strcmp(key, "show_fps") || !strcmp(key, "resume") || !strcmp(key, "hw_protect")) return 1;
+    if (c == 0) { *n = 5; return opt_display; }
+    if (c == 2) { *n = 3; return opt_bugs; }
+    if (c == 3) { *n = 2; return opt_system; }
+    *n = 0; return NULL;
+}
+
+typedef struct { const char *label; int icon; } Cmd;
+static const Cmd commands[] = {
+    { "Sauver (rapide)", I_SAVE }, { "Charger (rapide)", I_LOAD }, { "Capture d'écran", I_CAMERA },
+    { "Signaler un bug", I_BUG }, { "Pause / reprendre", I_PAUSE }, { "Vitesse ×1 ×2 ×4", I_SPEED },
+    { "Reset calculatrice", I_RESET }, { "HOME + CLEAR", I_HOME }, { "Journal", I_LOG }, { "Quitter", I_POWER },
+};
+#define NCMDS 10
+
+/* ================= bug reporter state ================= */
+static Bug bug;
+enum { REC_NONE, REC_NAME, REC_DESC };
+static int recording, prev_speed = 1;
+static u8 *micbuf;
+static const u32 micbuf_size = 0x30000;
+static u32 mic_datasize, mic_pos;
+static u8 *rec;
+static u32 rec_len;
+static char bug_status[96];
+#define REC_MAX (16364u * 2u * 60u)
+
+/* annotation: strokes of points; a clear-all is a stroke too, so undo brings the drawing back */
+typedef struct { int start, count, clear; } Stroke;
+#define MAXPTS 6000
+#define MAXSTROKES 300
+static short pts[MAXPTS][2];
+static Stroke strokes[MAXSTROKES];
+static int npts, nstrokes, nshown, drawing;
+static int saved_npts, saved_nstrokes, saved_nshown;
+
+/* the worker: transcriptions and report sends without freezing the screens */
+enum { JOB_NONE, JOB_TRANSCRIBE, JOB_SEND, JOB_RETRY };
+static volatile int job, job_done, job_status;
+static Thread job_thread;
+static int job_field;
+static u8 *job_wav;
+static u32 job_wav_len;
+static char job_text[1024], job_dir[400];
+static int pending_count;
+
+static const char *gateway(void) { return config_get("gateway", ""); }
+
+static void wav_header(u8 *h, u32 data_len, u32 rate)
+{
+    u32 v;
+    memcpy(h, "RIFF", 4); v = 36 + data_len; memcpy(h + 4, &v, 4); memcpy(h + 8, "WAVEfmt ", 8);
+    v = 16; memcpy(h + 16, &v, 4); h[20] = 1; h[21] = 0; h[22] = 1; h[23] = 0;
+    memcpy(h + 24, &rate, 4); v = rate * 2; memcpy(h + 28, &v, 4); h[32] = 2; h[33] = 0; h[34] = 16; h[35] = 0;
+    memcpy(h + 36, "data", 4); memcpy(h + 40, &data_len, 4);
+}
+
+static void json_text(const char *json, char *out, size_t n)
+{
+    const char *p = strstr(json, "\"text\"");
+    size_t i = 0;
+    if (n) out[0] = 0;
+    if (!p || !(p = strchr(p + 6, '"'))) return;
+    for (p++; *p && *p != '"' && i + 4 < n; p++) {
+        if (*p == '\\' && p[1]) {
+            p++;
+            if (*p == 'n' || *p == 't') out[i++] = ' ';
+            else if (*p == 'u') {
+                char hx[5] = { p[1], p[2], p[3], p[4], 0 };
+                unsigned u = (unsigned)strtoul(hx, NULL, 16);
+                p += 4;
+                if (u < 0x80) out[i++] = (char)u;
+                else if (u < 0x800) { out[i++] = (char)(0xC0 | u >> 6); out[i++] = (char)(0x80 | (u & 63)); }
+                else { out[i++] = (char)(0xE0 | u >> 12); out[i++] = (char)(0x80 | (u >> 6 & 63)); out[i++] = (char)(0x80 | (u & 63)); }
+            } else out[i++] = *p;
+        } else out[i++] = *p;
+    }
+    out[i] = 0;
+}
+
+static u8 *slurp(const char *path, u32 *n)
+{
+    FILE *f = fopen(path, "rb");
+    u8 *b;
+    long l;
+    *n = 0;
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END); l = ftell(f); fseek(f, 0, SEEK_SET);
+    b = malloc((size_t)l + 1);
+    if (b) *n = (u32)fread(b, 1, (size_t)l, f);
+    fclose(f);
+    return b;
+}
+
+/* POST one SD report, every attachment as a part named by its file; "sent" marks the PC's yes */
+static int send_report_dir(const char *dir)
+{
+    static const char *names[] = { "screenshot.png", "screenshot-raw.png", "state.t3s", "pre.t3s",
+                                   "pre-inputs.log", "start.t3s", "inputs.log" };
+    char path[460], url[200], reply[256], ctype[96];
+    const char *bnd = "ti3dsBoundary7f3a91c2";
+    u8 *parts[8] = { 0 }, *body;
+    u32 lens[8] = { 0 }, total = 0;
+    size_t at = 0, cap;
+    unsigned i;
+    int st;
+    FILE *f;
+    snprintf(path, sizeof path, "%s/report.json", dir);
+    if (!(parts[7] = slurp(path, &lens[7]))) return 0;
+    for (i = 0; i < 7; i++) {
+        snprintf(path, sizeof path, "%s/%s", dir, names[i]);
+        parts[i] = slurp(path, &lens[i]);
+        total += lens[i];
+    }
+    cap = total + lens[7] + 2048;
+    if (!(body = malloc(cap))) { for (i = 0; i < 8; i++) free(parts[i]); return 0; }
+    at += (size_t)snprintf((char *)body + at, cap - at, "--%s\r\nContent-Disposition: form-data; name=\"metadata\"\r\n"
+                           "Content-Type: application/json; charset=utf-8\r\n\r\n", bnd);
+    memcpy(body + at, parts[7], lens[7]); at += lens[7];
+    for (i = 0; i < 7; i++) {
+        if (!parts[i]) continue;
+        at += (size_t)snprintf((char *)body + at, cap - at, "\r\n--%s\r\nContent-Disposition: form-data; name=\"%s\"; "
+                               "filename=\"%s\"\r\nContent-Type: application/octet-stream\r\n\r\n", bnd, names[i], names[i]);
+        memcpy(body + at, parts[i], lens[i]); at += lens[i];
+    }
+    at += (size_t)snprintf((char *)body + at, cap - at, "\r\n--%s--\r\n", bnd);
+    snprintf(url, sizeof url, "%s/v1/bug-reports", gateway());
+    snprintf(ctype, sizeof ctype, "multipart/form-data; boundary=%s", bnd);
+    st = http_request("POST", url, config_get("token", ""), ctype, body, at, reply, sizeof reply, 30);
+    for (i = 0; i < 8; i++) free(parts[i]);
+    free(body);
+    if (st == 200 || st == 201) {
+        snprintf(path, sizeof path, "%s/sent", dir);
+        if ((f = fopen(path, "w"))) { fputs("ok\n", f); fclose(f); }
+    }
+    return st;
+}
+
+static int count_pending(void)
+{
+    char path[200];
+    DIR *d = opendir(ROOT "/bug-reports");
+    struct dirent *e;
+    struct stat st;
+    int n = 0;
+    if (!d) return 0;
+    while ((e = readdir(d))) {
+        if (e->d_name[0] == '.') continue;
+        snprintf(path, sizeof path, ROOT "/bug-reports/%s/sent", e->d_name);
+        if (stat(path, &st)) n++;
+    }
+    closedir(d);
+    return n;
+}
+
+static void worker(void *arg)
+{
+    (void)arg;
+    if (job == JOB_TRANSCRIBE) {
+        char url[200];
+        int li = config_get_int("bug_lang_i", 0);
+        snprintf(url, sizeof url, "%s/v1/transcriptions?language=%s", gateway(), lang_keys[li >= 0 && li < 3 ? li : 0]);
+        job_status = http_request("POST", url, config_get("token", ""), "audio/wav", job_wav, job_wav_len,
+                                  job_text, sizeof job_text, 90);
+    } else if (job == JOB_SEND) {
+        job_status = send_report_dir(job_dir);
+    } else if (job == JOB_RETRY) {
+        DIR *d = opendir(ROOT "/bug-reports");
+        struct dirent *e;
+        struct stat st;
+        job_status = 0;
+        while (d && (e = readdir(d))) {
+            char dir[200], mark[240];
+            if (e->d_name[0] == '.') continue;
+            snprintf(dir, sizeof dir, ROOT "/bug-reports/%s", e->d_name);
+            snprintf(mark, sizeof mark, "%s/sent", dir);
+            if (stat(mark, &st)) job_status = send_report_dir(dir);
+        }
+        if (d) closedir(d);
+    }
+    job_done = 1;
+}
+
+static int job_start(int kind)
+{
+    s32 prio = 0x30;
+    if (job) return -1;
+    job = kind; job_done = 0; job_status = 0;
+    svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
+    job_thread = threadCreate(worker, NULL, 32 * 1024, prio + 1, -2, false);
+    if (!job_thread) { job = JOB_NONE; return -1; }
     return 0;
 }
 
-static const char *commands[] = {
-    "Sauver (rapide)", "Charger (rapide)", "Capture d'écran", "Pause / reprendre",
-    "Vitesse x1/x2/x4", "Reset calculatrice", "HOME + CLEAR", "Quitter",
-};
-#define NCMDS 8
+static void job_poll(void)
+{
+    char t[700];
+    if (!job || !job_done) return;
+    threadJoin(job_thread, U64_MAX);
+    threadFree(job_thread);
+    if (job == JOB_TRANSCRIBE) {
+        if (job_status == 200) {
+            json_text(job_text, t, sizeof t);
+            if (!t[0]) snprintf(bug_status, sizeof bug_status, "Rien de reconnu, réessaie");
+            else {
+                char *f = job_field == REC_NAME ? bug.title : bug.desc;
+                size_t cap = job_field == REC_NAME ? sizeof bug.title : sizeof bug.desc;
+                if (job_field == REC_NAME || !f[0]) snprintf(f, cap, "%s", t);
+                else { strncat(f, " ", cap - strlen(f) - 1); strncat(f, t, cap - strlen(f) - 1); }
+                snprintf(bug_status, sizeof bug_status, "Dictée ajoutée");
+            }
+            session_log("bug dictation: %d chars", (int)strlen(t));
+        } else {
+            snprintf(bug_status, sizeof bug_status, job_status ? "PC : erreur %d (Whisper ?)" : "PC injoignable : audio gardé sur SD", job_status);
+            session_log("bug dictation failed: %d", job_status);
+        }
+        free(job_wav); job_wav = NULL;
+    } else if (job == JOB_SEND) {
+        if (job_status == 200 || job_status == 201) say("Bug envoyé au PC");
+        else say(job_status ? "Bug refusé par le PC, gardé sur SD" : "Bug en attente (PC injoignable)");
+        session_log("bug send: %s (%d)", job_status == 200 || job_status == 201 ? "sent" : "pending", job_status);
+    } else if (job == JOB_RETRY && (job_status == 200 || job_status == 201)) session_log("pending bug reports resent");
+    job = JOB_NONE;
+    pending_count = count_pending();
+    bot_dirty = 1;
+}
+
+static void mic_start(int field)
+{
+    if (recording || job) return;
+    if (!micbuf) micbuf = memalign(0x1000, micbuf_size);
+    if (!micbuf || micInit(micbuf, micbuf_size)) { snprintf(bug_status, sizeof bug_status, "Micro indisponible"); return; }
+    mic_datasize = micGetSampleDataSize();
+    if (MICU_StartSampling(MICU_ENCODING_PCM16_SIGNED, MICU_SAMPLE_RATE_16360, 0, mic_datasize, true)) {
+        micExit(); snprintf(bug_status, sizeof bug_status, "Micro indisponible"); return;
+    }
+    if (!rec) rec = malloc(REC_MAX);
+    rec_len = 0; mic_pos = 0;
+    recording = field;
+    snprintf(bug_status, sizeof bug_status, "Enregistrement… touche l'écran pour arrêter");
+    bot_dirty = 1;
+}
+
+static void mic_poll(void)
+{
+    u32 off;
+    if (!recording) return;
+    off = micGetLastSampleOffset();
+    while (mic_pos != off && rec_len + 2 <= REC_MAX) {
+        u32 end = off > mic_pos ? off : mic_datasize, n = end - mic_pos;
+        if (rec_len + n > REC_MAX) n = REC_MAX - rec_len;
+        memcpy(rec + rec_len, micbuf + mic_pos, n);
+        rec_len += n;
+        mic_pos = (mic_pos + n) % mic_datasize;
+    }
+    if (rec_len >= REC_MAX) snprintf(bug_status, sizeof bug_status, "60 s atteintes : touche pour arrêter");
+}
+
+static void mic_stop(void)
+{
+    char path[200];
+    FILE *f;
+    if (!recording) return;
+    mic_poll();
+    MICU_StopSampling();
+    micExit();
+    job_field = recording;
+    recording = REC_NONE;
+    if (rec_len < 16364) { snprintf(bug_status, sizeof bug_status, "Audio trop court"); return; }
+    job_wav_len = 44 + rec_len;
+    job_wav = malloc(job_wav_len);
+    wav_header(job_wav, rec_len, 16364);
+    memcpy(job_wav + 44, rec, rec_len);
+    mkdir(ROOT "/bug-reports", 0777); mkdir(ROOT "/bug-reports/.drafts", 0777);
+    snprintf(path, sizeof path, ROOT "/bug-reports/.drafts/%s-%s.wav", bug.id, job_field == REC_NAME ? "name" : "desc");
+    if ((f = fopen(path, "wb"))) { fwrite(job_wav, 1, job_wav_len, f); fclose(f); }
+    if (!gateway()[0]) { snprintf(bug_status, sizeof bug_status, "Pas de PC appairé : audio gardé sur SD"); free(job_wav); job_wav = NULL; return; }
+    snprintf(bug_status, sizeof bug_status, "Transcription sur le PC…");
+    job_start(JOB_TRANSCRIBE);
+}
+
+static void timeline_max_from_settings(void)
+{
+    char v[8];
+    int ti = config_get_int("timeline_i", 1);
+    snprintf(v, sizeof v, "%d", tl_secs[ti >= 0 && ti < 3 ? ti : 1]);
+    config_set("timeline_max", v);
+}
+
+static void bug_open(int mode)
+{
+    if (panel == P_BUG || panel == P_ANNOT || !emu_booted()) return;
+    timeline_max_from_settings();
+    bug_capture(&bug, mode);                  /* the game as it is, before any overlay */
+    npts = nstrokes = nshown = drawing = 0;
+    snprintf(bug_status, sizeof bug_status, "%s", gateway()[0] ? "Émulation en pause" : "PC non appairé : rapport gardé sur SD");
+    if (mode == BUG_TIMELINE)
+        snprintf(bug_status, sizeof bug_status, "Timeline : %.1f s enregistrées%s", bug.frames / 60.0, bug.broken ? " (rejeu impossible)" : "");
+    prev_speed = session_speed() ? session_speed() : 1;
+    session_set_speed(0);
+    panel = P_BUG;
+    session_log("bug report opened (%s): %s", mode == BUG_TIMELINE ? "timeline" : "snapshot", bug.title);
+    bot_dirty = 1;
+}
+
+static void bug_close(void)
+{
+    if (recording) { MICU_StopSampling(); micExit(); recording = REC_NONE; }
+    bug_free(&bug);
+    session_set_speed(prev_speed);
+    panel = P_NONE;
+    bot_dirty = 1;
+}
+
+/* the timeline: record from now (the panel closes, the game runs, REC on the top screen) */
+static void timeline_start(void)
+{
+    timeline_max_from_settings();
+    bug_free(&bug);
+    panel = P_NONE;
+    session_set_speed(prev_speed);
+    session_rec_start();
+    say("Timeline : C-stick haut pour arrêter");
+}
+
+static void edit_field(char *field, size_t cap, const char *hint, int multiline)
+{
+    SwkbdState sw;
+    char buf[700];
+    swkbdInit(&sw, SWKBD_TYPE_NORMAL, 2, (int)cap - 1);
+    swkbdSetInitialText(&sw, field);
+    swkbdSetHintText(&sw, hint);
+    if (multiline) swkbdSetFeatures(&sw, SWKBD_MULTILINE);
+    if (swkbdInputText(&sw, buf, cap < sizeof buf ? cap : sizeof buf) == SWKBD_BUTTON_CONFIRM)
+        snprintf(field, cap, "%s", buf);
+    bot_dirty = 1;
+}
+
+static void bug_submit(void)
+{
+    char err[120];
+    if (job) return;
+    if (bug_write(&bug, job_dir, sizeof job_dir, err, sizeof err)) { say(err); return; }
+    bug_close();
+    if (gateway()[0]) { *bug_kick() = 0; job_start(JOB_SEND); say("Bug écrit sur SD, envoi au PC…"); }
+    else say("Bug écrit sur SD (PC non appairé)");
+    pending_count = count_pending();
+}
+
+/* annotation mask from the visible strokes (those after the last clear) */
+static void annot_rebuild(void)
+{
+    int s, first = 0, i, r;
+    if (!bug.annot) bug.annot = calloc(BUG_W * BUG_H, 1);
+    memset(bug.annot, 0, BUG_W * BUG_H);
+    for (s = 0; s < nshown; s++) if (strokes[s].clear) first = s + 1;
+    for (s = first; s < nshown; s++) {
+        const Stroke *k = &strokes[s];
+        for (i = 0; i < k->count; i++) {
+            int a = k->start + (i ? i - 1 : 0), b = k->start + i;
+            int x0 = pts[a][0], y0 = pts[a][1], x1 = pts[b][0], y1 = pts[b][1], n, t;
+            n = abs(x1 - x0) > abs(y1 - y0) ? abs(x1 - x0) : abs(y1 - y0);
+            for (t = 0; t <= n; t++) {
+                int x = x0 + (n ? (x1 - x0) * t / n : 0), y = y0 + (n ? (y1 - y0) * t / n : 0);
+                for (r = 0; r < 9; r++) {
+                    int px = x + r % 3 - 1, py = y + r / 3 - 1;
+                    if (px >= 0 && px < BUG_W && py >= 0 && py < BUG_H) bug.annot[py * BUG_W + px] = 1;
+                }
+            }
+        }
+    }
+}
+
+static int annot_any(void)
+{
+    int i;
+    if (!bug.annot) return 0;
+    for (i = 0; i < BUG_W * BUG_H; i++) if (bug.annot[i]) return 1;
+    return 0;
+}
+
+/* ================= panels drawing ================= */
+static void header(const char *title, u16 color)
+{
+    fill(0, 0, BOT_W, 26, C_SURF);
+    fill(0, 26, BOT_W, 1, C_BORDER);
+    circle(14, 13, 5, color);
+    text(&font_title, 26, 3, title, C_TXT);
+}
+
+static void button(int x, int y, int w, int h, const char *label, int style)
+{
+    round_rect(x, y + 1, w, h, 8, RGB(12, 13, 16));
+    if (style == 1) round_grad(x, y, w, h, 8, C_ACCENT2, C_ACCENT);
+    else if (style == 2) round_grad(x, y, w, h, 8, RGB(240, 96, 100), C_DANGER);
+    else { round_rect(x, y, w, h, 8, C_BORDER); round_grad(x + 1, y + 1, w - 2, h - 2, 7, C_SURF2, RGB(36, 39, 47)); }
+    text_c(&font_bold, x, y + (h - font_bold.line) / 2 + 1, w, label, C_TXT);
+}
+
+static void toggle(int x, int y, int on)
+{
+    round_rect(x, y, 36, 20, 10, on ? C_ACCENT : RGB(70, 74, 84));
+    circle(on ? x + 26 : x + 10, y + 10, 8, C_TXT);
+}
+
+static void dropdown(int x, int y, int w, const char *value)
+{
+    int i;
+    round_border(x, y, w, 22, 6, C_SURF2, C_BORDER);
+    text(&font_body, x + 8, y + 3, value, C_TXT);
+    for (i = 0; i < 4; i++) fill(x + w - 16 + i, y + 9 + i, 7 - 2 * i, 1, C_MUTED);
+}
+
+static void preview(int x, int y, int w, int h)
+{
+    int i, j;
+    round_rect(x - 2, y - 2, w + 4, h + 4, 4, C_BORDER);
+    for (j = 0; j < h; j++)
+        for (i = 0; i < w; i++) {
+            int sx = i * BUG_W / w, sy = j * BUG_H / h;
+            if (bug.annot && bug.annot[sy * BUG_W + sx]) { pset(x + i, y + j, C_PEN); continue; }
+            pset(x + i, y + j, bug.shot ? pal[255 - bug.lv[(sy / 2) * EMU_LCD_W + sx / 2] * 255 / (bug.levels ? bug.levels : 1)]
+                                        : RGB(60, 62, 70));
+        }
+}
+
+static void draw_bug_panel(void)
+{
+    char t[80];
+    header(bug.mode == BUG_TIMELINE ? "Signaler un bug · timeline" : "Signaler un bug", C_DANGER);
+    round_border(4, 31, 312, 22, 11, C_SURF, C_BORDER);
+    round_rect(6, 33, 153, 18, 9, bug.mode == BUG_SNAPSHOT ? C_ACCENT : C_SURF);
+    round_rect(161, 33, 153, 18, 9, bug.mode == BUG_TIMELINE ? C_ACCENT : C_SURF);
+    text_c(&font_bold, 6, 34, 153, "Capture", C_TXT);
+    if (bug.mode == BUG_TIMELINE) snprintf(t, sizeof t, "Timeline · %.1f s", bug.frames / 60.0);
+    else snprintf(t, sizeof t, "● Timeline");
+    text_c(&font_bold, 161, 34, 153, t, bug.mode == BUG_TIMELINE ? C_TXT : C_MUTED);
+    text(&font_small, 6, 56, "NOM DU BUG", C_MUTED);
+    round_border(4, 67, 186, 24, 6, C_SURF2, recording == REC_NAME ? C_DANGER : C_BORDER);
+    text_wrap(&font_body, 10, 71, 150, 1, bug.title, C_TXT);
+    circle(176, 79, 9, recording == REC_NAME ? C_DANGER : C_ACCENT);
+    icon(I_MIC, 168, 71, C_TXT, recording == REC_NAME ? C_DANGER : C_ACCENT);
+    round_border(4, 97, 18, 18, 4, bug.shot ? C_ACCENT : C_SURF2, bug.shot ? C_ACCENT : C_BORDER);
+    if (bug.shot) text(&font_bold, 7, 98, "✓", C_TXT);
+    text(&font_body, 28, 98, "Joindre screenshot", C_TXT);
+    preview(198, 62, 116, 72);
+    button(198, 140, 116, 22, bug.annot ? "✎ Annotée" : "✎ Annoter", 0);
+    text(&font_small, 6, 120, "DESCRIPTION", C_MUTED);
+    round_border(4, 131, 186, 58, 6, C_SURF2, recording == REC_DESC ? C_DANGER : C_BORDER);
+    if (bug.desc[0]) text_wrap(&font_body, 10, 134, 150, 3, bug.desc, C_TXT);
+    else text(&font_body, 10, 134, "Toucher pour écrire…", C_MUTED);
+    circle(176, 174, 9, recording == REC_DESC ? C_DANGER : C_ACCENT);
+    icon(I_MIC, 168, 166, C_TXT, recording == REC_DESC ? C_DANGER : C_ACCENT);
+    text_wrap(&font_small, 198, 168, 118, 2, bug_status, recording ? C_DANGER : C_WARN);
+    button(4, 196, 152, 28, job ? "…" : "Envoyer", 1);
+    button(164, 196, 152, 28, "Annuler", 0);
+}
+
+static void draw_annot(void)
+{
+    int x, y;
+    for (y = 0; y < BUG_H; y++)
+        for (x = 0; x < BUG_W; x++)
+            pset(x, y, bug.annot && bug.annot[y * BUG_W + x] ? C_PEN
+                       : pal[255 - bug.lv[(y / 2) * EMU_LCD_W + x / 2] * 255 / (bug.levels ? bug.levels : 1)]);
+    fill(0, BUG_H, BOT_W, SCR_H - BUG_H, C_SURF);
+    fill(0, BUG_H, BOT_W, 1, C_BORDER);
+    round_rect(3, 208, 25, 25, 6, C_PEN);                 /* the one tool: the red pen */
+    text_c(&font_title, 3, 211, 25, "✎", C_TXT);
+    button(32, 206, 34, 28, "↶", 0);
+    button(70, 206, 34, 28, "↷", 0);
+    button(108, 206, 62, 28, "Effacer", 0);
+    button(174, 206, 70, 28, "Annuler", 0);
+    button(248, 206, 68, 28, "OK", 1);
+}
+
+static void draw_pair_panel(void)
+{
+    char line[96];
+    int paired = config_get("token", "")[0] != 0, i;
+    header("Appairage avec le PC", C_ACCENT);
+    round_border(4, 32, 312, 46, 8, C_SURF, C_BORDER);
+    text(&font_small, 12, 36, "CONSOLE", C_MUTED);
+    snprintf(line, sizeof line, "%s : %d", inet_ntoa(*(struct in_addr *)&ip), http_port());
+    text(&font_bold, 12, 50, line, C_TXT);
+    if (paired) { snprintf(line, sizeof line, "● Appairée : %s", config_get("pc_name", "PC")); text_r(&font_body, 308, 50, line, C_OK); }
+    else text_r(&font_body, 308, 50, "● Pas encore appairée", C_WARN);
+    if (session_pair_code()[0]) {
+        const char *c = session_pair_code();
+        text_c(&font_small, 0, 86, BOT_W, "CODE D'APPAIRAGE", C_MUTED);
+        for (i = 0; c[i]; i++) {
+            char d[2] = { c[i], 0 };
+            int x = 160 - 92 + i * 46 + 4;
+            round_border(x, 98, 38, 48, 8, C_SURF2, C_ACCENT);
+            text_c(&font_huge, x, 102, 38, d, C_TXT);
+        }
+        text_c(&font_small, 0, 154, BOT_W, "SUR LE PC", C_MUTED);
+        snprintf(line, sizeof line, "ti-3ds pair %s %s", inet_ntoa(*(struct in_addr *)&ip), c);
+        round_rect(20, 166, 280, 22, 6, RGB(16, 18, 22));
+        text_c(&font_bold, 20, 169, 280, line, C_ACCENT2);
+    } else {
+        snprintf(line, sizeof line, "Passerelle : %s", config_get("gateway", "—"));
+        text_wrap(&font_body, 12, 96, 296, 2, line, C_MUTED);
+    }
+    button(4, 200, 100, 28, "Nouveau code", 0);
+    button(110, 200, 100, 28, "Oublier le PC", 0);
+    button(216, 200, 100, 28, "Fermer", 1);
+}
+
+static void draw_log_panel(void)
+{
+    static char buf[8192];
+    char *p, *nl;
+    int y = 32;
+    header("Journal", C_MUTED);
+    session_log_text(buf, sizeof buf, 13);
+    for (p = buf; *p && y < 184; p = nl + 1, y += 12) {
+        char line[120];
+        nl = strchr(p, '\n');
+        if (!nl) nl = p + strlen(p);
+        snprintf(line, sizeof line, "%.*s", (int)(nl - p), p);
+        text_wrap(&font_small, 6, y, 308, 1, line, C_TXT);
+        if (!*nl) break;
+    }
+    text(&font_small, 6, 190, "sdmc:/ti89/ti3ds.log", C_MUTED);
+    button(216, 200, 100, 28, "Fermer", 1);
+}
+
+static void draw_tabs(void)
+{
+    int i;
+    round_border(4, 4, 312, 22, 11, C_SURF, C_BORDER);
+    for (i = 0; i < 4; i++) {
+        if (i == tab) round_grad(6 + i * 77, 6, 77, 18, 9, C_ACCENT2, C_ACCENT);
+        text_c(&font_bold, 6 + i * 77, 7, 77, tabs[i], i == tab ? C_TXT : C_MUTED);
+    }
+}
 
 static void draw_bottom(void)
 {
     int i;
-    char line[96];
+    char line[120];
     fill(0, 0, BOT_W, SCR_H, C_BG);
-    for (i = 0; i < 4; i++) {                                     /* tabs */
-        fill(i * 80 + 1, 1, 78, 16, i == tab ? C_TAB : C_PANEL);
-        text_c(i * 80 + 1, 5, 78, tabs[i], C_TXT);
+    if (panel == P_ANNOT) { draw_annot(); return; }
+    if (panel == P_BUG) draw_bug_panel();
+    else if (panel == P_PAIR) draw_pair_panel();
+    else if (panel == P_LOG) draw_log_panel();
+    else {
+        draw_tabs();
+        if (tab == 0) draw_keyboard();
+        else if (tab == 1) {
+            for (i = 0; i < NCMDS; i++) {
+                int x = 4 + (i % 2) * 158, y = 31 + (i / 2) * 37;
+                u16 ic = i == 3 ? C_DANGER : i == 9 ? C_MUTED : C_ACCENT2;
+                round_border(x, y, 154, 33, 8, C_SURF, C_BORDER);
+                round_rect(x + 6, y + 6, 22, 22, 6, C_SURF2);
+                icon(commands[i].icon, x + 9, y + 9, ic, C_SURF2);
+                text(&font_bold, x + 36, y + 8, commands[i].label, C_TXT);
+            }
+        } else if (tab == 2) {
+            text(&font_small, 8, 31, "PARCOURIR LA CARTE SD", C_MUTED);
+            round_border(4, 43, 312, 148, 8, C_SURF, C_BORDER);
+            text(&font_body, 12, 46, "sdmc:/ti89/", C_MUTED);
+            for (i = 0; i < 7 && fscroll + i < nfiles; i++) {
+                int k = fscroll + i, y = 64 + i * 18;
+                const char *name = strrchr(files[k], '/') ? strrchr(files[k], '/') + 1 : files[k];
+                if (k == fsel) round_grad(8, y - 1, 304, 18, 5, C_ACCENT2, C_ACCENT);
+                icon(strstr(files[k], ".t3s") ? I_STATE : I_FILE, 12, y, k == fsel ? C_TXT : C_ACCENT2, k == fsel ? C_ACCENT : C_SURF);
+                text(&font_body, 34, y, name, C_TXT);
+                snprintf(line, sizeof line, "%.*s", (int)(strrchr(files[k], '/') - files[k]), files[k]);
+                text_r(&font_small, 306, y + 3, line, k == fsel ? C_TXT : C_MUTED);
+            }
+            if (!nfiles) text(&font_body, 12, 70, "Vide : pousse un build (ti-3ds push)", C_MUTED);
+            button(4, 196, 96, 24, "Charger", 1);
+            button(104, 196, 104, 24, "Envoyer archivé", 0);
+            button(212, 196, 46, 24, "Suppr.", 2);
+            button(262, 196, 26, 24, "▲", 0);
+            button(290, 196, 26, 24, "▼", 0);
+        } else {
+            int n, y;
+            const Opt *o = cat_opts(cat, &n);
+            round_border(4, 31, 92, 186, 8, C_SURF, C_BORDER);
+            for (i = 0; i < 4; i++) {
+                if (i == cat) round_grad(7, 34 + i * 26, 86, 22, 6, C_ACCENT2, C_ACCENT);
+                text(&font_bold, 14, 37 + i * 26, cats[i], i == cat ? C_TXT : C_MUTED);
+            }
+            if (cat == 1) {
+                int paired = config_get("token", "")[0] != 0;
+                text(&font_small, 104, 33, "PC APPAIRÉ", C_MUTED);
+                text(&font_bold, 104, 44, paired ? config_get("pc_name", "PC") : "Aucun", paired ? C_OK : C_WARN);
+                text(&font_small, 104, 64, "PASSERELLE (RAPPORTS, DICTÉE)", C_MUTED);
+                text_wrap(&font_body, 104, 75, 210, 2, paired ? config_get("gateway", "—") : "—", C_TXT);
+                text(&font_small, 104, 110, "CONSOLE", C_MUTED);
+                snprintf(line, sizeof line, "%s : %d", inet_ntoa(*(struct in_addr *)&ip), http_port());
+                text(&font_body, 104, 121, line, C_TXT);
+                button(104, 150, 210, 26, "Appairer un PC", 1);
+                button(104, 182, 210, 26, "Oublier ce PC", 0);
+            } else
+                for (i = 0, y = 34; i < n; i++, y += 36) {
+                    int v = config_get_int(o[i].key, o[i].dflt);
+                    if (v < 0 || v >= o[i].count) v = o[i].dflt;
+                    if (o[i].names) {
+                        text(&font_small, 104, y, o[i].label, C_MUTED);
+                        dropdown(104, y + 11, 210, o[i].names[v]);
+                    } else {
+                        text(&font_body, 104, y + 6, o[i].label, C_TXT);
+                        toggle(278, y + 4, v);
+                    }
+                }
+        }
     }
-    if (tab == 0) {
-        for (i = 0; i < NKEYS; i++) {
-            const Btn *b = &keyboard[i];
-            if (!b->key) continue;
-            fill(b->x, b->y, b->w, b->h, i == touched_key ? C_KEYHI : C_KEY);
-            text_c(b->x, b->y + (b->h - 8) / 2, b->w, b->label, b->color == 1 ? C_2ND : b->color == 2 ? C_ALPHA : C_TXT);
-        }
-    } else if (tab == 1) {
-        for (i = 0; i < NCMDS; i++) {
-            int x = 4 + (i % 2) * 158, y = 24 + (i / 2) * 44;
-            fill(x, y, 154, 38, C_KEY);
-            text_c(x, y + 15, 154, commands[i], C_TXT);
-        }
-    } else if (tab == 2) {
-        text(4, 22, "states/ et builds/ (sdmc:/ti89)", C_DIM);
-        for (i = 0; i < 9 && fscroll + i < nfiles; i++) {
-            int k = fscroll + i;
-            fill(2, 34 + i * 18, 316, 16, k == fsel ? C_KEYHI : C_PANEL);
-            snprintf(line, sizeof line, "%.38s", files[k]);
-            text(6, 38 + i * 18, line, C_TXT);
-        }
-        if (!nfiles) text(6, 40, "(vide: pousse des fichiers depuis le PC)", C_DIM);
-        {
-            const char *b[] = { "Charger/Env.", "Env. archivé", "Suppr.", "\x1e", "\x1f" };
-            int bx[] = { 2, 112, 206, 266, 294 }, bw[] = { 108, 92, 58, 26, 24 };
-            for (i = 0; i < 5; i++) { fill(bx[i], 198, bw[i], 22, C_KEY); text_c(bx[i], 205, bw[i], b[i], C_TXT); }
-        }
-    } else {
-        for (i = 0; i < NOPTS; i++) {
-            int v = config_get_int(options[i].key, opt_default(options[i].key));
-            if (v < 0 || v >= options[i].count) v = 0;
-            fill(2, 22 + i * 24, 316, 22, C_PANEL);
-            text(8, 29 + i * 24, options[i].label, C_TXT);
-            text(316 - 8 - text_w(options[i].names[v]), 29 + i * 24, options[i].names[v], C_2ND);
-        }
-        text(4, 196, "A=2nd B=shift X=◆ Y=alpha L=F1 ZL=F2", C_DIM);
-        text(4, 206, "ZR=F4 R=F5 START=CATALOG SELECT=MODE", C_DIM);
+    /* status bar */
+    fill(0, 222, BOT_W, 18, C_SURF);
+    fill(0, 222, BOT_W, 1, C_BORDER);
+    if (session_recording() && panel == P_NONE) {
+        unsigned s = (unsigned)(session_rec_frames() / 60);
+        circle(10, 231, 4, C_DANGER);
+        snprintf(line, sizeof line, "REC %u:%02u · C-stick haut pour arrêter", s / 60, s % 60);
+        text(&font_bold, 20, 224, line, C_DANGER);
+        return;
     }
-    /* status line */
-    fill(0, 224, BOT_W, 16, C_PANEL);
-    if (toast_frames > 0) snprintf(line, sizeof line, "%s", toast);
-    else if (!emu_booted()) snprintf(line, sizeof line, "Pas d'image ROM: %s/  %s:%d", ROOT, inet_ntoa(*(struct in_addr *)&ip), http_port());
-    else snprintf(line, sizeof line, "%s:%d %3.0ffps %3.0f%%%s", inet_ntoa(*(struct in_addr *)&ip), http_port(),
-                  host_fps, speed_pct, session_speed() ? "" : " PAUSE");
-    text(4, 228, line, C_TXT);
+    if (toast_frames > 0) { text(&font_bold, 8, 224, toast, C_TXT); return; }
+    circle(10, 231, 4, config_get("token", "")[0] ? C_OK : C_MUTED);
+    if (!emu_booted()) snprintf(line, sizeof line, "Pas d'image ROM dans %s/", ROOT);
+    else snprintf(line, sizeof line, "%s : %d", inet_ntoa(*(struct in_addr *)&ip), http_port());
+    text(&font_body, 20, 224, line, C_TXT);
+    if (emu_booted()) {
+        snprintf(line, sizeof line, "%s%.0f fps · %.0f %%%s", pending_count ? "bugs → PC · " : "", host_fps, speed_pct,
+                 session_speed() ? "" : " · pause");
+        text_r(&font_body, 314, 224, line, C_MUTED);
+    }
 }
 
-/* ---------------- actions ---------------- */
-static void cycle(const char *key, int n)
+/* ================= actions ================= */
+static void set_int(const char *key, int v)
 {
-    char v[8];
-    snprintf(v, sizeof v, "%d", (config_get_int(key, opt_default(key)) + 1) % n);
-    config_set(key, v); config_save();
+    char s[8];
+    snprintf(s, sizeof s, "%d", v);
+    config_set(key, s);
+    if (!strcmp(key, "bug_lang_i")) config_set("bug_lang", lang_keys[v]);
+    config_save();
     top_dirty = bot_dirty = 1;
+}
+static void cycle(const char *key, int n, int dflt) { set_int(key, (config_get_int(key, dflt) + 1) % n); }
+
+/* C-stick right: anti-aliasing off (sharp pixels) / back on with the smoothing chosen in Options
+   (aa_filter, sharp-bilinear by default) */
+static void toggle_aa(void)
+{
+    char m[64];
+    int f = config_get_int("filter", 2);
+    if (f) { set_int("aa_filter", f); set_int("filter", 0); say("Anti-crénelage : off"); return; }
+    f = config_get_int("aa_filter", 2);
+    set_int("filter", f >= 1 && f <= 2 ? f : 2);
+    snprintf(m, sizeof m, "Anti-crénelage : on (%s)", filter_names[config_get_int("filter", 2)]);
+    say(m);
 }
 
 static void shot(void)
 {
-    char name[64], msg[80];
+    char name[64], msg[96];
     if (!emu_booted()) return;
     if (session_shot(name, sizeof name)) say("Capture impossible");
-    else { snprintf(msg, sizeof msg, "Capture shots/%s", name); say(msg); }
+    else { snprintf(msg, sizeof msg, "Capture shots/%s", name); say(msg); session_log("screenshot %s", name); }
 }
 
 static void quick_save(void)
 {
     char err[120];
     if (!emu_booted()) return;
-    if (session_state_save("quick", err, sizeof err)) say(err); else say("State 'quick' sauvé");
+    if (session_state_save("quick", err, sizeof err)) say(err); else say("State « quick » sauvé");
 }
 
 static void boot_image(void)
@@ -357,11 +1147,31 @@ static void boot_image(void)
     const char *c = config_get("image", "TI89Titanium_OS.img");
     snprintf(img, sizeof img, "%s/%s", ROOT, c);
     emu_set_hw_protect(config_get_int("hw_protect", 1));
-    if (emu_boot(img)) { say("Image ROM introuvable"); return; }
+    if (emu_boot(img)) { say("Image ROM introuvable"); session_log("no image %s", img); return; }
+    session_note_jump("a reset");
+    session_log("booted %s (%s)", c, emu_calc_name());
     if (config_get_int("resume", 1)) {
         char err[120];
-        if (!session_state_load("last", err, sizeof err)) say("Reprise du state 'last'");
+        if (!session_state_load("last", err, sizeof err)) say("Reprise du state « last »");
     }
+}
+
+static void pair_open(void)
+{
+    char code[8];
+    session_random_hex(code, 4, 1);
+    session_set_pair_code(code);
+    panel = P_PAIR;
+    config_set("pair_prompted", "1"); config_save();
+    session_log("pairing open");
+    bot_dirty = 1;
+}
+
+static void unpair(void)
+{
+    config_set("token", ""); config_set("gateway", ""); config_set("pc_name", ""); config_save();
+    session_log("unpaired from the console");
+    say("PC oublié");
 }
 
 static void command(int i)
@@ -369,14 +1179,16 @@ static void command(int i)
     char err[120];
     switch (i) {
     case 0: quick_save(); break;
-    case 1: if (session_state_load("quick", err, sizeof err)) say(err); else say("State 'quick' chargé"); break;
+    case 1: if (session_state_load("quick", err, sizeof err)) say(err); else say("State « quick » chargé"); break;
     case 2: shot(); break;
-    case 3: session_set_speed(session_speed() ? 0 : 1); say(session_speed() ? "Reprise" : "Pause"); break;
-    case 4: session_set_speed(session_speed() >= 4 || !session_speed() ? 1 : session_speed() * 2);
-            snprintf(err, sizeof err, "Vitesse x%d", session_speed()); say(err); break;
-    case 5: boot_image(); say("Reset"); break;
-    case 6: session_keys("HOME CLEAR CLEAR"); break;
-    case 7: quit = 1; break;
+    case 3: bug_open(BUG_SNAPSHOT); break;
+    case 4: session_set_speed(session_speed() ? 0 : 1); say(session_speed() ? "Reprise" : "Pause"); break;
+    case 5: session_set_speed(session_speed() >= 4 || !session_speed() ? 1 : session_speed() * 2);
+            snprintf(err, sizeof err, "Vitesse ×%d", session_speed()); say(err); break;
+    case 6: boot_image(); say("Reset"); break;
+    case 7: session_keys("HOME CLEAR CLEAR"); break;
+    case 8: panel = P_LOG; bot_dirty = 1; break;
+    case 9: quit = 1; break;
     }
 }
 
@@ -387,58 +1199,144 @@ static void file_action(int which)
     snprintf(path, sizeof path, "%s/%s", ROOT, files[fsel]);
     if (which == 2) { remove(path); scan_files(); fsel = -1; say("Supprimé"); return; }
     if (strstr(files[fsel], ".t3s")) {
-        if (t3s_load_file(path, err, sizeof err)) say(err); else { session_note_state(files[fsel]); say("State chargé"); }
+        if (t3s_load_file(path, err, sizeof err)) say(err);
+        else { session_note_state(files[fsel]); say("State chargé"); session_log("state loaded: %s", files[fsel]); }
         return;
     }
     {
-        FILE *f = fopen(path, "rb");
-        static uint8_t *buf;
-        long n;
-        if (!f) { say("Lecture impossible"); return; }
-        fseek(f, 0, SEEK_END); n = ftell(f); fseek(f, 0, SEEK_SET);
-        free(buf); buf = malloc((size_t)n);
-        fread(buf, 1, (size_t)n, f); fclose(f);
-        say("Envoi...");
-        if (link_send(buf, (size_t)n, which == 1 ? LINK_ARCHIVE_YES : LINK_ARCHIVE_KEEP, 1)) say(link_error());
-        else say("Envoyé");
+        static u8 *buf;
+        u32 n;
+        free(buf);
+        if (!(buf = slurp(path, &n))) { say("Lecture impossible"); return; }
+        session_note_jump("a link transfer");
+        say("Envoi…");
+        if (link_send(buf, n, which == 1 ? LINK_ARCHIVE_YES : LINK_ARCHIVE_KEEP, 1)) say(link_error());
+        else { say("Envoyé"); session_log("sent %s from the SD", files[fsel]); }
     }
+}
+
+static int hit(int x, int y, int bx, int by, int bw, int bh) { return x >= bx && x < bx + bw && y >= by && y < by + bh; }
+
+static void touch_annot(int x, int y, int down_edge)
+{
+    if (y < BUG_H) {
+        if (!down_edge && !drawing) return;                 /* the touch that opened the panel, or slid off a button */
+        if (down_edge) {                                    /* a new stroke drops the redo tail */
+            int start = nshown ? strokes[nshown - 1].start + strokes[nshown - 1].count : 0;
+            if (nshown >= MAXSTROKES || start >= MAXPTS) return;
+            nstrokes = nshown; npts = start;
+            strokes[nstrokes].start = npts; strokes[nstrokes].count = 0; strokes[nstrokes].clear = 0;
+            nshown = ++nstrokes; drawing = 1;
+        }
+        if (npts < MAXPTS) {
+            Stroke *k = &strokes[nstrokes - 1];
+            if (!k->count || abs(pts[npts - 1][0] - x) + abs(pts[npts - 1][1] - y) >= 2) {
+                pts[npts][0] = (short)x; pts[npts][1] = (short)y; npts++; k->count++;
+                annot_rebuild();
+            }
+        }
+    } else if (down_edge) {
+        drawing = 0;
+        if (hit(x, y, 32, 206, 34, 28)) { if (nshown) nshown--; annot_rebuild(); }
+        else if (hit(x, y, 70, 206, 34, 28)) { if (nshown < nstrokes) nshown++; annot_rebuild(); }
+        else if (hit(x, y, 108, 206, 62, 28) && nshown < MAXSTROKES) {
+            int start = nshown ? strokes[nshown - 1].start + strokes[nshown - 1].count : 0;
+            nstrokes = nshown; npts = start;
+            strokes[nstrokes].start = npts; strokes[nstrokes].count = 0; strokes[nstrokes].clear = 1;
+            nshown = ++nstrokes;
+            annot_rebuild();
+        } else if (hit(x, y, 174, 206, 70, 28)) {           /* cancel: back to the drawing at entry */
+            npts = saved_npts; nstrokes = saved_nstrokes; nshown = saved_nshown;
+            annot_rebuild();
+            if (!annot_any()) { free(bug.annot); bug.annot = NULL; }
+            panel = P_BUG;
+        } else if (hit(x, y, 248, 206, 68, 28)) {
+            annot_rebuild();
+            if (!annot_any()) { free(bug.annot); bug.annot = NULL; }
+            bug.shot = 1;
+            session_log("screenshot annotated (%d strokes)", nshown);
+            panel = P_BUG;
+        }
+    }
+    bot_dirty = 1;
+}
+
+static void touch_panel(int x, int y, int down_edge)
+{
+    if (panel == P_ANNOT) { touch_annot(x, y, down_edge); return; }
+    if (!down_edge) return;
+    if (panel == P_BUG) {
+        if (recording) { mic_stop(); bot_dirty = 1; return; }
+        if (job) return;
+        if (hit(x, y, 161, 31, 155, 22) && bug.mode == BUG_SNAPSHOT) { timeline_start(); return; }
+        if (hit(x, y, 4, 67, 160, 24)) edit_field(bug.title, sizeof bug.title, "Nom du bug", 0);
+        else if (hit(x, y, 165, 67, 25, 24)) mic_start(REC_NAME);
+        else if (hit(x, y, 4, 95, 186, 22)) bug.shot = !bug.shot;
+        else if (hit(x, y, 196, 60, 120, 104)) {
+            saved_npts = npts; saved_nstrokes = nstrokes; saved_nshown = nshown;
+            if (!bug.annot) annot_rebuild();
+            panel = P_ANNOT;
+        } else if (hit(x, y, 4, 131, 160, 58)) edit_field(bug.desc, sizeof bug.desc, "Ce qui se passe, comment le refaire", 1);
+        else if (hit(x, y, 165, 160, 25, 29)) mic_start(REC_DESC);
+        else if (hit(x, y, 4, 196, 152, 28)) bug_submit();
+        else if (hit(x, y, 164, 196, 152, 28)) { session_log("bug report cancelled"); bug_close(); }
+    } else if (panel == P_PAIR) {
+        if (hit(x, y, 4, 200, 100, 28)) pair_open();
+        else if (hit(x, y, 110, 200, 100, 28)) unpair();
+        else if (hit(x, y, 216, 200, 100, 28)) { session_set_pair_code(""); panel = P_NONE; }
+    } else if (panel == P_LOG) {
+        if (hit(x, y, 216, 200, 100, 28)) panel = P_NONE;
+    }
+    bot_dirty = 1;
 }
 
 static void touch(int x, int y, int down_edge)
 {
     int i;
-    if (y < 18) { if (down_edge) { tab = x / 80; if (tab == 2) scan_files(); bot_dirty = 1; } return; }
+    if (panel) { touch_panel(x, y, down_edge); return; }
+    if (y < 28) {
+        if (down_edge) { tab = (x - 6) / 77; if (tab < 0) tab = 0; if (tab > 3) tab = 3; if (tab == 2) scan_files(); bot_dirty = 1; }
+        return;
+    }
     if (tab == 0) {
         if (touched_key >= 0) return;
         for (i = 0; i < NKEYS; i++) {
-            const Btn *b = &keyboard[i];
-            if (b->key && x >= b->x && x < b->x + b->w && y >= b->y && y < b->y + b->h) { touched_key = i; bot_dirty = 1; break; }
+            const Key *k = &keyboard[i];
+            if (hit(x, y, k->x, k->y, k->w, k->h)) { touched_key = i; bot_dirty = 1; break; }
         }
         return;
     }
     if (!down_edge) return;
     if (tab == 1) {
-        i = (y - 24) / 44 * 2 + (x >= 160);
-        if (y >= 24 && i >= 0 && i < NCMDS) command(i);
+        i = (y - 31) / 37 * 2 + (x >= 160);
+        if (y >= 31 && i >= 0 && i < NCMDS) command(i);
     } else if (tab == 2) {
-        if (y >= 198 && y < 220) {
-            if (x < 110) file_action(0);
-            else if (x < 204) file_action(1);
-            else if (x < 264) file_action(2);
-            else if (x < 292) { if (fscroll > 0) fscroll--; }
-            else if (fscroll + 9 < nfiles) fscroll++;
-        } else if (y >= 34 && y < 34 + 9 * 18) {
-            int k = fscroll + (y - 34) / 18;
+        if (y >= 196 && y < 220) {
+            if (x < 102) file_action(0);
+            else if (x < 210) file_action(1);
+            else if (x < 260) file_action(2);
+            else if (x < 289) { if (fscroll > 0) fscroll--; }
+            else if (fscroll + 7 < nfiles) fscroll++;
+        } else if (y >= 63 && y < 63 + 7 * 18) {
+            int k = fscroll + (y - 63) / 18;
             if (k < nfiles) fsel = k;
         }
     } else if (tab == 3) {
-        i = (y - 22) / 24;
-        if (y >= 22 && i >= 0 && i < NOPTS) cycle(options[i].key, options[i].count);
+        int n;
+        const Opt *o = cat_opts(cat, &n);
+        if (x < 98) { i = (y - 34) / 26; if (y >= 34 && i >= 0 && i < 4) cat = i; }
+        else if (cat == 1) {
+            if (hit(x, y, 104, 150, 210, 26)) pair_open();
+            else if (hit(x, y, 104, 182, 210, 26)) unpair();
+        } else {
+            i = (y - 34) / 36;
+            if (y >= 34 && i >= 0 && i < n) cycle(o[i].key, o[i].count, o[i].dflt);
+        }
     }
     bot_dirty = 1;
 }
 
-/* ---------------- pad -> TI keys ---------------- */
+/* ================= pad -> TI keys ================= */
 typedef struct { u32 bit; const char *cfg, *dflt; } Map;
 static const Map pad[] = {
     { KEY_A, "map_a", "2ND" }, { KEY_B, "map_b", "SHIFT" }, { KEY_X, "map_x", "DIAMOND" }, { KEY_Y, "map_y", "ALPHA" },
@@ -452,15 +1350,16 @@ static void host_info(char *out, size_t n)
 {
     u8 bat = 0;
     PTMU_GetBatteryLevel(&bat);
-    snprintf(out, n, "\"host\": \"3ds\", \"fps\": %.1f, \"speed_pct\": %.0f, \"ip\": \"%s\", \"battery\": %d",
-             host_fps, speed_pct, inet_ntoa(*(struct in_addr *)&ip), bat);
+    snprintf(out, n, "\"host\": \"3ds\", \"fps\": %.1f, \"speed_pct\": %.0f, \"ip\": \"%s\", \"battery\": %d, "
+             "\"bugs_pending\": %d, \"panel\": %d, \"emulator_build\": \"%s\"",
+             host_fps, speed_pct, inet_ntoa(*(struct in_addr *)&ip), bat, pending_count, panel, TI3DS_GIT);
 }
 
 int main(void)
 {
     u32 *socbuf;
-    u64 t_last = osGetTime();
-    int frames_in_sec = 0, emu_frames_in_sec = 0;
+    u64 t_last = osGetTime(), t_retry = 0;
+    int frames_in_sec = 0, emu_frames_in_sec = 0, was_rec = 0;
     osSetSpeedupEnable(true);
     gfxInitDefault();
     gfxSetScreenFormat(GFX_TOP, GSP_RGB565_OES);
@@ -468,60 +1367,86 @@ int main(void)
     gfxSetDoubleBuffering(GFX_TOP, true);
     gfxSetDoubleBuffering(GFX_BOTTOM, true);
     ptmuInit();
-    font = consoleGetDefault()->font.gfx;
     mkdir(ROOT, 0777);
-    session_set_root(ROOT);
     session_init(ROOT "/TI89Titanium_OS.img");
     session_set_root(ROOT);
-    socbuf = memalign(0x1000, 0x100000);
-    if (!socbuf || socInit(socbuf, 0x100000)) { say("Wi-Fi: socInit a échoué"); toast_frames = 600; }
-    else {
-        ip = (u32)gethostid();
-        if (http_start_thread(config_get_int("port", 8089))) { char m[80]; snprintf(m, sizeof m, "HTTP: %s", http_error()); say(m); toast_frames = 600; }
-    }
+    session_log("ti3ds %s started", TI3DS_GIT);
     api_host_info = host_info;
     boot_image();
+    /* the API only once the calculator is up: a request arriving while the image loads killed
+       Azahar about one start in three (no guest exception logged); it still starts without an
+       image, for ti-3ds image */
+    socbuf = memalign(0x1000, 0x100000);
+    if (!socbuf || socInit(socbuf, 0x100000)) { say("Wi-Fi : socInit a échoué"); toast_frames = 600; }
+    else {
+        ip = (u32)gethostid();
+        if (http_start_thread(config_get_int("port", 8089))) { char m[80]; snprintf(m, sizeof m, "HTTP : %s", http_error()); say(m); toast_frames = 600; }
+        else session_log("API on %s:%d", inet_ntoa(*(struct in_addr *)&ip), http_port());
+    }
     scan_files();
+    pending_count = count_pending();
+    if (!config_get("token", "")[0] && !config_get_int("pair_prompted", 0)) pair_open();   /* first launch */
     while (aptMainLoop() && !quit) {
         u32 down, held, i;
         touchPosition tp;
+        u16 *fb;
         hidScanInput();
         down = hidKeysDown(); held = hidKeysHeld();
-        /* C-stick: emulator shortcuts */
-        if (down & KEY_CSTICK_UP) shot();
-        if (down & KEY_CSTICK_DOWN) quick_save();
-        if (down & KEY_CSTICK_LEFT) { cycle("scale", 3); say(scale_names[config_get_int("scale", 1)]); }
-        if (down & KEY_CSTICK_RIGHT) { cycle("filter", 3); say(filter_names[config_get_int("filter", 2)]); }
-        /* pad and touch keyboard -> held TI keys, only changes reach the emulator */
+        /* C-stick: bug report (or stop the timeline), screenshot, scale, anti-aliasing on/off */
+        if (down & KEY_CSTICK_UP) {
+            if (session_recording()) bug_open(BUG_TIMELINE);
+            else bug_open(BUG_SNAPSHOT);
+        }
+        if (down & KEY_CSTICK_DOWN) shot();
+        if (down & KEY_CSTICK_LEFT) { cycle("scale", 3, 1); say(scale_names[config_get_int("scale", 1)]); }
+        if (down & KEY_CSTICK_RIGHT) toggle_aa();
+        if (session_rec_autostopped() && panel == P_NONE) bug_open(BUG_TIMELINE);   /* timeline_max reached */
+        /* pad and touch keyboard -> held TI keys (not while a panel owns the screen) */
         memset(held_now, 0, sizeof held_now);
-        for (i = 0; i < sizeof pad / sizeof *pad; i++)
-            if (held & pad[i].bit) {
-                int k = emu_key_by_name(pad[i].cfg ? config_get(pad[i].cfg, pad[i].dflt) : pad[i].dflt);
-                if (k >= 0 && k < 128) held_now[k] = 1;
-            }
+        if (!panel)
+            for (i = 0; i < sizeof pad / sizeof *pad; i++)
+                if (held & pad[i].bit) {
+                    int k = emu_key_by_name(pad[i].cfg ? config_get(pad[i].cfg, pad[i].dflt) : pad[i].dflt);
+                    if (k >= 0 && k < 128) held_now[k] = 1;
+                }
         if (held & KEY_TOUCH) {
             hidTouchRead(&tp);
             touch(tp.px, tp.py, (down & KEY_TOUCH) != 0);
-            if (touched_key >= 0) {
+            if (!panel && touched_key >= 0) {
                 int k = emu_key_by_name(keyboard[touched_key].key);
                 if (k >= 0 && k < 128) held_now[k] = 1;
             }
-        } else if (touched_key >= 0) { touched_key = -1; bot_dirty = 1; }
+        } else {
+            if (touched_key >= 0) { touched_key = -1; bot_dirty = 1; }
+            drawing = 0;
+        }
         if (emu_booted())
             for (i = 0; i < 128; i++) if (held_now[i] != held_prev[i]) session_hold((int)i, held_now[i]);
         memcpy(held_prev, held_now, sizeof held_prev);
 
         http_service();
+        mic_poll();
+        job_poll();
+        if (!job && gateway()[0] && (*bug_kick() || (pending_count && osGetTime() - t_retry > 60000))) {
+            t_retry = osGetTime(); *bug_kick() = 0;
+            job_start(JOB_RETRY);                       /* reports made by the API, or still pending */
+        }
         if (emu_booted()) {
             uint64_t f0 = session_frames();
             session_frame();
             emu_frames_in_sec += (int)(session_frames() - f0);
             top_dirty = 1;
         }
+        if (session_recording() != was_rec) { was_rec = session_recording(); bot_dirty = 1; }
+        if (was_rec && session_frames() % 30 == 0) bot_dirty = 1;
+        if (recording && session_frames() % 15 == 0) bot_dirty = 1;
         if (top_dirty) { render_top(); top_dirty = 0; }
         if (toast_frames > 0 && --toast_frames == 0) bot_dirty = 1;
-        if (bot_dirty) { draw_bottom(); bot_dirty = 0; }
-        memcpy(gfxGetFramebuffer(GFX_TOP, GFX_LEFT, NULL, NULL), top_img, sizeof top_img);
+        if (panel == P_LOG && frames_in_sec % 30 == 0) bot_dirty = 1;
+        if (bot_dirty) { target(bot_img, BOT_W); draw_bottom(); bot_dirty = 0; }
+        fb = (u16 *)gfxGetFramebuffer(GFX_TOP, GFX_LEFT, NULL, NULL);
+        memcpy(fb, top_img, sizeof top_img);
+        if (session_recording() && !session_rec_autostopped()) rec_badge(fb);
         memcpy(gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, NULL, NULL), bot_img, sizeof bot_img);
         gfxFlushBuffers();
         gfxSwapBuffers();
@@ -532,10 +1457,11 @@ int main(void)
             host_fps = frames_in_sec * 1000.0f / (float)(now - t_last);
             speed_pct = emu_frames_in_sec * 100000.0f / 60.0f / (float)(now - t_last);
             frames_in_sec = emu_frames_in_sec = 0; t_last = now;
-            if (config_get_int("show_fps", 1)) bot_dirty = 1;
+            if (config_get_int("show_fps", 1) && !panel) bot_dirty = 1;
         }
     }
     if (emu_booted() && config_get_int("resume", 1)) { char err[80]; session_state_save("last", err, sizeof err); }
+    session_log("quit");
     http_stop();
     socExit();
     ptmuExit();
