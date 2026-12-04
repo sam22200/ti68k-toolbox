@@ -13,6 +13,7 @@
 #include "keydefs.h"
 #include "emu.h"
 #include "link.h"
+#include "monitor.h"
 
 int hw_m68k_run(int n, unsigned maxcycles);
 static uint64_t total;          /* emulated cycles since boot */
@@ -54,6 +55,7 @@ int emu_boot(const char *img_path)
     for (uint32_t i = 0; i < (uint32_t)tihw.rom_size; i++) image_id = (image_id ^ pristine[i]) * 16777619u;
     params.recv_file = 0;
     booted = 1;
+    monitor_disarm();                   /* its breakpoints are set again on the next frame */
     return 0;
 }
 
@@ -74,8 +76,11 @@ static void run_to(uint64_t until)
                     link_poll();
                     hw_m68k_run(1, 0);
                 }
-            else
-                hw_m68k_run(c / 4 + 1, c);     /* breakpoints are never set: ignore the result */
+            else if (hw_m68k_run(c / 4 + 1, c) && monitor_break()) {
+                /* monitor.c's breakpoints (AMS errors, the frame byte): recorded, run on */
+                total += hw_m68k_get_cycle_count(0) - before;
+                continue;
+            }
             ran = hw_m68k_get_cycle_count(0) - before;
             if (!ran) ran = c;
             total += ran;

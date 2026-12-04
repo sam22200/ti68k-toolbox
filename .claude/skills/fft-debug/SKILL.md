@@ -99,26 +99,39 @@ steps frame by frame on request (deterministic), keeps named states, serves RAM 
 (`ti-mem`, `fftmem.py`, `fftwork.py` with `TI_TARGET=3ds TI3DS_HOST=127.0.0.1:PORT`), and
 several run side by side on different ports (an old build against the new one).
 
-```sh
-T=tools/ti3ds/build/ti3ds-pc; IMG=tools/tiemu/89t/.tiemu/images/TI89Titanium_OS.img
-$T $IMG --tiemu tools/tiemu/89t/states/hw3/.tiemu/state.sav \
-   --send fft-core.89g --send chapter-01.89g --save installed.t3s     # 13 s (TiEmu: ~70)
-$T $IMG --load installed.t3s --serve 8091 &
-TI3DS_HOST=127.0.0.1:8091 games/fft/tools/ti3ds_story.py --save orb --until 'cam \(12[0-6],'
-#   -> the Orbonne battle in 20 s (TiEmu's window: ~2.5 min); then `/state/load?name=orb` is instant
-TI3DS_HOST=127.0.0.1:8091 games/fft/tools/ti3ds_walk.py --load STATE --keys "DOWN DOWN ENTER"
-#   -> a walk's emulated duration and frames/s, by RAM
+```python
+# games/fft/tools/ti3ds_fft.py: the shared client (CLI state preparation, servers, watches)
+import ti3ds_fft as t3
+installed = t3.install('fft-core.89g', 'chapter-01.89g', 'installed.t3s')  # 13 s (TiEmu: ~70)
+battle = t3.story_to_battle(installed, 'battle.t3s')     # the story to Orbonne's battle, by RAM
+emu = t3.Emu.start(battle)          # its own port and data folder; state loaded
+emu.datasheet(True)                 # MOVEM and shifts at the real 68000's cost
+emu.find_state(); emu.watch_fft()   # mode/act/abil/banner/ai watched IN the emulator, tick = frame byte
+emu.until('act', 'eq', 0, max=8000) # one request: runs until Ramza's turn
+print(emu.load(), emu.heap(), emu.events())
 ```
+
+`make -C games/fft/campaign real-check` (in `make guard`) is the whole thing on the SHIPPED
+packages: `ti3ds_check.py` runs two scenarios in parallel servers -- Orbonne as the user
+reported it, two minutes of AI-played battle against `campaign/ti3ds_baseline.json` -- and
+fails on an AMS error, a protection fault, Ramza not drawn, a short reach, a stalled turn,
+or a slower pace than the baseline. ~25 s after the packages; the morning build of
+2026-12-03 failed it in 23 s from scratch ("Ramza not drawn", "reaches 7 tiles").
+`ti3ds_walk.py` measures one walk.
 
 - **Named states are files in ONE folder shared by every server** started from the same
   directory: two builds saving `orb` overwrite each other, and the "comparison" then runs one
   build twice (identical numbers down to the frame are the tell). Name states per build
   (`orb-morning`, `orb-fixed`).
-- `ti3ds_diagnose.py --load STATE` replays the user's Orbonne report on any build and prints
-  it as numbers: Ramza drawn on Gafgarion's turn (blit valid), Gafgarion's ability, Ramza's
-  reach after it. Proven 2026-12-03 on two builds side by side: the morning build gave
-  `blit valid 0` and **7 tiles**, the fixed one `3` and **35** — what the user had seen in
-  TiEmu (B16, B11), found in seconds.
+- **Measure in the emulator, not over HTTP.** A script stepping one frame at a time and
+  reading 256 KB each time ran 6x slower than the core; recreating `fftmem.Battle()` per
+  call reloads `ti-mem` as a module each time. Keep one client, watch values, `/until`.
+- **Busy is not work in FFT's battle**: it waits for the grayscale plane switch with
+  `GrayWaitNSwitches` (a busy loop, `RT_GRAY_COPY_PRESENT`), so the CPU never sleeps and
+  busy = period. The pace is the PERIOD between two `State.tick` writes: fps and dropped
+  frames are the numbers that slow a walk.
+- **`perf` is blocked on this machine** (perf_event_paranoid 4, no sudo): profile with a
+  `-pg` copy of ti3ds-pc and `gprof`.
 - **An older build's State has another layout**: extract its `games/fft runtime lib` with
   `git archive <commit>` into a temp dir, copy the generated headers (`games/fft/*.h *.inc`,
   `campaign/data/*.h`, `opening/data/*.h`), link `tools/gcc4ti-bin`, `extgraph`, `bin`, and
@@ -130,6 +143,10 @@ TI3DS_HOST=127.0.0.1:8091 games/fft/tools/ti3ds_walk.py --load STATE --keys "DOW
 - Measured 2026-12-03 with it: a walk is 7 game frames a tile at ~29 frames/s in both the
   2026-11-22 build and the current one (FFT's 14 at 60 Hz); the pose cache's 48 -> 13 entries
   changes nothing for the walker (PC probe, `-DAC_N=13/48`: identical pose changes).
+  With datasheet cycles, the same Orbonne segment ran 27.5 fps against TiEmu's 27.9 (21
+  dropped frames against 5): the calculator is slower than TiEmu. Two minutes of AI battle:
+  current build 21.1 fps, 874 dropped, longest frame 1.69M cycles; the 2026-11-22 build
+  18.9 fps, 1,355, 2.82M -- no regression, but neither holds 30 fps on AI turns.
 
 ## 4b. TiEmu's window: when the user wants to see it
 

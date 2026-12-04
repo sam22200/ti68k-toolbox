@@ -1,0 +1,109 @@
+--- a/src/core/ti_hw/mem.c
++++ b/src/core/ti_hw/mem.c
+@@ -204,6 +204,16 @@
+     return 0;
+ }
+ 
++/* ti3ds: TI-89 Titanium RAM straight from the dispatch, one call instead of three (hw_ ->
++   hwp_ -> array), when no memory breakpoint is set. It does what patches/0002's hwp_ fast
++   path does for the same addresses -- the protection counters reset, the array read or
++   written -- and writes below $120 keep the slow path, which raises the protection IRQ. */
++extern int access1, access2, crash, arch_mem_crash;
++#define RAM89T(a, n) (tihw.calc_type == TI89t && (a) <= 0x40000 - (n))
++#define HWP_RESET() (access1 = access2 = crash = arch_mem_crash = 0)
++#define NO_RBK (!bkpts.mem_rb && !bkpts.mem_rw && !bkpts.mem_rl && !bkpts.mem_rng_r)
++#define NO_WBK (!bkpts.mem_wb && !bkpts.mem_ww && !bkpts.mem_wl && !bkpts.mem_rng_w)
++
+ uint8_t* hw_get_real_address(uint32_t adr)
+ {
+ 	return mem_get_real_addr_ptr(adr);
+@@ -214,6 +224,8 @@
+     GList* l;
+   
+     adr &= 0xFFFFFF;
++    if (RAM89T(adr, 4) && !(adr & 1) && NO_RBK) { HWP_RESET(); const uint8_t *m = tihw.ram + adr;
++        return ((uint32_t)m[0] << 24) | ((uint32_t)m[1] << 16) | ((uint32_t)m[2] << 8) | m[3]; }
+ 
+     if (bkpts.mem_rl && !(regs.spcflags & SPCFLAG_BRK)) 
+     {
+@@ -260,6 +272,7 @@
+     GList* l;
+ 	
+     adr &= 0xFFFFFF;
++    if (RAM89T(adr, 2) && !(adr & 1) && NO_RBK) { HWP_RESET(); return (uint16_t)((tihw.ram[adr] << 8) | tihw.ram[adr + 1]); }
+ 
+     if (bkpts.mem_rw && !(regs.spcflags & SPCFLAG_BRK)) 
+     {
+@@ -306,6 +319,7 @@
+     GList* l;
+   
+     adr &= 0xFFFFFF;
++    if (RAM89T(adr, 1) && NO_RBK) { HWP_RESET(); return tihw.ram[adr]; }
+ 
+     if (bkpts.mem_rb && !(regs.spcflags & SPCFLAG_BRK)) 
+     {
+@@ -351,6 +365,7 @@
+     GList* l;
+ 
+     adr &= 0xFFFFFF;
++    if (RAM89T(adr, 4) && adr >= 0x120 && !(adr & 1) && NO_WBK) { HWP_RESET(); uint8_t *m = tihw.ram + adr; m[0] = (uint8_t)(arg >> 24); m[1] = (uint8_t)(arg >> 16); m[2] = (uint8_t)(arg >> 8); m[3] = (uint8_t)arg; return; }
+ 
+     if (bkpts.mem_wl && !(regs.spcflags & SPCFLAG_BRK)) 
+     {
+@@ -402,6 +417,7 @@
+     GList* l;
+ 	
+     adr &= 0xFFFFFF;
++    if (RAM89T(adr, 2) && adr >= 0x120 && !(adr & 1) && NO_WBK) { HWP_RESET(); tihw.ram[adr] = (uint8_t)(arg >> 8); tihw.ram[adr + 1] = (uint8_t)arg; return; }
+ 
+     if (bkpts.mem_ww && !(regs.spcflags & SPCFLAG_BRK)) 
+     {
+@@ -453,6 +469,7 @@
+     GList* l;
+ 	
+     adr &= 0xFFFFFF;
++    if (RAM89T(adr, 1) && adr >= 0x120 && NO_WBK) { HWP_RESET(); tihw.ram[adr] = arg; return; }
+   
+     if (bkpts.mem_wb && !(regs.spcflags & SPCFLAG_BRK)) 
+     {
+--- a/src/core/ti_hw/hwprot.c
++++ b/src/core/ti_hw/hwprot.c
+@@ -50,10 +50,10 @@
+ 
+ static uint32_t ba;			// FLASH ROM base address (shortcut)
+ 
+-static int access1;			// protection access authorization (hw1)
+-static int access2;			// protection access authorization (hw2)
+-static int crash;			// access counter before crashing
+-static int arch_mem_crash;	// same
++int access1;			// ti3ds: not static, mem.c resets them on its fast RAM path			// protection access authorization (hw1)
++int access2;			// protection access authorization (hw2)
++int crash;			// access counter before crashing
++int arch_mem_crash;	// same
+ 
+ #define IN_BOUNDS2(a,v,b)	(((v) >= ((a)+ba)) && ((v) <= ((b)+ba)))
+ #define HWP
+--- a/src/core/ti_hw/m68k.c
++++ b/src/core/ti_hw/m68k.c
+@@ -259,7 +259,10 @@
+         }
+ 
+ 		// hardware protection
+-		if(params.hw_protect)
++		// ti3ds: on HW2/3 a PC in a RAM page that may execute makes hwp_fetch return 0 and
++		// change nothing: skip the call there (patches/0006)
++		if(params.hw_protect && (tihw.hw_type == HW1 || m68k_getpc() >= 0x40000
++		                         || tihw.ram_exec[m68k_getpc() >> 12]))
+ 		{
+ 			if((bkpts.id = hwp_fetch(m68k_getpc())))
+ 			{
+@@ -283,6 +286,9 @@
+ 		tihw.lcd_tick += insn_cycles; // used by grayscale for time plane exposure
+ 
+ 		// HW2/3 grayscales management
++		// ti3ds: lcd_hook_hw2(0) first tests for a `movem.l (a0)+` at the new PC; test it
++		// here and save the call on every other instruction (patches/0006)
++		if (regs.pc_p[0] == 0x4c && regs.pc_p[1] == 0xd8)
+ 		lcd_hook_hw2(0);
+ 
+ #ifndef NO_SOUND

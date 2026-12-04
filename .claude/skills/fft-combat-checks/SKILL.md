@@ -166,7 +166,8 @@ last confirmation — once the action has started it is too late, and
 | 4d | Every unit on screen is drawn on every frame, with the SHIPPING flags (QA.md B16) | `make units-drawn-test` |
 | 4e | Every effect with pictures draws on its second cast too (QA.md B13) | `make fx-twice-test` |
 | 4f | Whole battles, AI on both sides: each turn's reach = a fresh graph's (B11), no stalled turn, the battle ends (B14), every walk step lasts WALK_FRAMES/CLIMB_FRAMES | `make battle-live-test` |
-| ALL | **Before every commit touching games/fft** | `make guard` |
+| 4g | The SHIPPED packages on the real AMS (ti3ds-pc, datasheet cycles): Orbonne as reported, two minutes of AI battle against `ti3ds_baseline.json`, no AMS error, no stalled turn | `make real-check` |
+| ALL | **Before every commit touching games/fft** | `make guard` (includes real-check) |
 | 5 | The picture is really drawn, per ability | the film, step 3 |
 | 6 | The battle still allocates and draws on hardware | step 4 |
 
