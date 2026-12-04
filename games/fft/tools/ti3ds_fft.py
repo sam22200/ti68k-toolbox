@@ -138,6 +138,9 @@ class Emu:
     def get(self, path):
         return json.loads(urllib.request.urlopen(f'http://{self.host}{path}', timeout=600).read())
 
+    def get_raw(self, path):
+        return urllib.request.urlopen(f'http://{self.host}{path}', timeout=60).read()
+
     def mem(self, addr, n):
         return urllib.request.urlopen(f'http://{self.host}/mem?addr={addr}&len={n}', timeout=60).read()
 
