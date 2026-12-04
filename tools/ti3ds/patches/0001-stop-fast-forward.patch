@@ -1,0 +1,26 @@
+--- a/src/core/ti_hw/m68k.c
++++ b/src/core/ti_hw/m68k.c
+@@ -185,9 +185,20 @@
+ 				}
+ 			}
+ 
+-			cycles += 4; // cycle count for hw_m68k_run loop
+-			cycle_count += 4; // cycle count for hw.c timers
+-			tihw.lcd_tick += 4; // used by grayscale for time plane exposure
++			{
++			// ti3ds: jump to the next hardware update instead of 4 cycles per loop; nothing
++			// can wake the CPU before it, so the timeline is the same (fewer host loops)
++			// (only while still stopped: the waking loop keeps its 4 cycles)
++			unsigned skip = (regs.spcflags & SPCFLAG_STOP) && cycle_instr > cycle_count
++			                ? cycle_instr - cycle_count : 4;
++			if (maxcycles && maxcycles - (cycles - cycles_at_start) < skip)
++				skip = maxcycles - (cycles - cycles_at_start);
++			skip = (skip + 3) & ~3u;
++			if (!skip) skip = 4;
++			cycles += skip; // cycle count for hw_m68k_run loop
++			cycle_count += skip; // cycle count for hw.c timers
++			tihw.lcd_tick += skip; // used by grayscale for time plane exposure
++			}
+ 
+ #ifdef NO_SOUND
+ 			continue;

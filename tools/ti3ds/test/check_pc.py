@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""ti3ds PC checks (make test): the core boots the Titanium image the same way twice, a variable
+sent by our link lands in the VAT (read by ti-mem over the API, as on the 3DS), a state round trip
+replays identically, a TiEmu .sav imports, and the HTTP API answers. Needs the local Titanium
+image (tools/tiemu/89t, not in git): skipped without it."""
+import json
+import os
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+T3 = os.path.dirname(HERE)
+REPO = os.path.dirname(os.path.dirname(T3))
+EXE = os.path.join(T3, 'build/ti3ds-pc')
+sys.path.insert(0, os.path.join(REPO, 'tools/bin'))
+os.environ['TI3DS_CLOCK'] = '1800000000'       # the calculator clock's start: replays are exact
+TI3DS = os.path.join(REPO, 'tools/bin/ti-3ds')
+
+
+def profile():
+    common = subprocess.run(['git', '-C', REPO, 'rev-parse', '--git-common-dir'], capture_output=True, text=True).stdout.strip()
+    for p in (os.path.join(REPO, 'tools/tiemu/89t'),
+              os.path.join(os.path.dirname(os.path.abspath(os.path.join(REPO, common))), 'tools/tiemu/89t')):
+        if os.path.isdir(p):
+            return p
+    return None
+
+
+fails = 0
+
+
+def check(name, ok, detail=''):
+    global fails
+    print(f"{'ok  ' if ok else 'FAIL'} {name}{(': ' + detail) if detail else ''}")
+    fails += not ok
+
+
+def run(*args):
+    r = subprocess.run([EXE, IMG, *args], capture_output=True, text=True, timeout=600)
+    if r.returncode:
+        print(r.stderr)
+    return '\n'.join(l for l in r.stdout.splitlines() if not l.startswith('UAE:'))
+
+
+def mkvar(path, name, payload, archived):
+    """A single-variable .89y file holding payload (an OTH variable), archived or not."""
+    data = struct.pack('>H', len(payload) + 1) + payload + b'\xF8'          # size, data, OTH tag
+    block = b'\0\0\0\0' + data + struct.pack('<H', sum(data) & 0xFFFF)
+    head = (b'**TI89**\x01\x00' + b'main'.ljust(8, b'\0') + b'ti3ds test'.ljust(40, b'\0') + struct.pack('<H', 1)
+            + struct.pack('<I8sBBH', 0x52, name.ljust(8, b'\0'), 0x1C, 3 if archived else 0, 0)
+            + struct.pack('<I', 0x52 + len(block)) + b'\xA5\x5A')
+    open(path, 'wb').write(head + block)
+
+
+def api(port, method, path, body=None, raw=False):
+    r = urllib.request.Request(f'http://127.0.0.1:{port}{path}', data=body, method=method)
+    with urllib.request.urlopen(r, timeout=300) as f:
+        d = f.read()
+    return d if raw else json.loads(d)
+
+
+def main():
+    global IMG
+    p = profile()
+    IMG = p and os.path.join(p, '.tiemu/images/TI89Titanium_OS.img')
+    if not IMG or not os.path.exists(IMG):
+        print('skip: no Titanium image (tools/tiemu/89t/.tiemu/images)')
+        return 0
+    tmp = tempfile.mkdtemp(prefix='ti3ds-test-')
+
+    a, b = run('--frames', '300', '--hash'), run('--frames', '300', '--hash')
+    lcd = lambda s: s.split()[1] if s.startswith('lcd') else s
+    check('boot to HOME, same LCD twice', lcd(a) == lcd(b) and lcd(a) != '', f'{lcd(a)} / {lcd(b)}')
+
+    st = os.path.join(tmp, 'home.t3s')
+    run('--frames', '300', '--save', st)
+    one = run('--load', st, '--frames', '120', '--hash').split()
+    two = run('--load', st, '--frames', '120', '--hash').split()
+    check('state round trip replays identically', one[:6] == two[:6] and len(one) >= 6, f'{one[1:4]} / {two[1:4]}')
+
+    sav = os.path.join(p, 'states/hw3/.tiemu/state.sav')
+    if os.path.exists(sav):
+        out = run('--tiemu', sav, '--frames', '30', '--hash')
+        check('TiEmu x86-64 .sav import', out.startswith('lcd'), out.strip())
+
+    # the API, served by the PC host exactly as on the 3DS
+    s = socket.socket(); s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]; s.close()
+    env = dict(os.environ, TI3DS_ROOT=os.path.join(tmp, 'root'))
+    srv = subprocess.Popen([EXE, IMG, '--load', st, '--serve', str(port), '--realtime'], env=env,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(100):
+            try:
+                api(port, 'GET', '/status'); break
+            except OSError:
+                time.sleep(0.1)
+        stt = api(port, 'GET', '/status')
+        check('API /status', stt.get('calc') == 'TI-89 Titanium', stt.get('calc'))
+        png = api(port, 'GET', '/screen.png?scale=2', raw=True)
+        check('API /screen.png', png[:8] == b'\x89PNG\r\n\x1a\n' and len(png) > 1000, f'{len(png)} bytes')
+        api(port, 'PUT', '/config', b'scale=1\nfilter=2')
+        check('API /config', api(port, 'GET', '/config').get('filter') == '2')
+        api(port, 'PUT', '/fs/builds/t/x.bin', b'hello')
+        check('API /fs put/get', api(port, 'GET', '/fs/builds/t/x.bin', raw=True) == b'hello')
+
+        env3 = dict(os.environ, TI_TARGET='3ds', TI3DS_HOST=f'127.0.0.1:{port}')
+        for archived in (False, True):
+            f = os.path.join(tmp, f'v{int(archived)}.89y')
+            name = b'ti3dsa' if archived else b'ti3dsr'
+            mkvar(f, name, os.urandom(3000), archived)
+            r = api(port, 'POST', '/send', open(f, 'rb').read())
+            w = subprocess.run([os.path.join(REPO, 'tools/bin/ti-mem'), 'wait', f, '--timeout', '10'],
+                               env=env3, capture_output=True, text=True)
+            check(f"link send ({'archived' if archived else 'RAM'}) lands in the VAT (ti-mem over HTTP)",
+                  r.get('ok') and w.returncode == 0, (w.stdout + w.stderr).strip()[-80:])
+
+        api(port, 'POST', '/pause')
+        api(port, 'POST', '/state/save?name=t')
+        r1 = api(port, 'GET', '/mem?addr=0&len=262144', raw=True)
+        h1 = api(port, 'GET', '/status')['lcd_hash']
+        api(port, 'POST', '/keys', b'HOME CLEAR "1+2" ENTER'); api(port, 'POST', '/wait')
+        h2 = api(port, 'GET', '/status')['lcd_hash']
+        api(port, 'POST', '/state/load?name=t')
+        r2 = api(port, 'GET', '/mem?addr=0&len=262144', raw=True)
+        check('keys change the screen, state load restores the RAM', h1 != h2 and r1 == r2, f'{h1} {h2}')
+    finally:
+        srv.kill()
+    print('all passed' if not fails else f'{fails} failed')
+    return 1 if fails else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

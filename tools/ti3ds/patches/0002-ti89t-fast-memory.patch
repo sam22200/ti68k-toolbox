@@ -1,0 +1,49 @@
+--- a/src/core/ti_hw/hwprot.c
++++ b/src/core/ti_hw/hwprot.c
+@@ -39,6 +39,14 @@
+ #include "hwprot.h"
+ #include "ti68k_def.h"
+ #include "ti68k_int.h"
++#include "flash.h"
++
++/* ti3ds: TI-89 Titanium RAM (000000-03ffff) and Flash code/data reads above the protected
++   pages (820000-bfffff, read-array mode) go straight to memory. These addresses take the
++   final "else" of the checks below (counters reset) then ti89t_get/put_*: same effect. */
++#define FAST89T (tihw.calc_type == TI89t)
++#define FAST_RESET() (access1 = access2 = 0, crash = arch_mem_crash = 0)
++#define FAST_FLASH(a) ((a) >= 0x820000 && (a) < 0xc00000 && wsm.write_phase != 0x90)
+ 
+ static uint32_t ba;			// FLASH ROM base address (shortcut)
+ 
+@@ -137,6 +145,11 @@
+ 
+ uint8_t hwp_get_byte(uint32_t adr) 
+ {
++	if(FAST89T)
++	{
++		if(adr < 0x40000) { FAST_RESET(); return tihw.ram[adr]; }
++		if(FAST_FLASH(adr)) { FAST_RESET(); return tihw.rom[adr - 0x800000] | wsm.ret_or; }
++	}
+ #ifdef HWP
+ 	// stealth I/O
+ 	if(IN_BOUNDS(0x040000, adr, 0x07ffff))				// archive memory limit bit 0 (hw1)
+@@ -227,6 +240,11 @@
+ 
+ uint16_t hwp_get_word(uint32_t adr) 
+ {
++	if(FAST89T)
++	{
++		if(adr < 0x40000) { FAST_RESET(); return (uint16_t)((tihw.ram[adr] << 8) | tihw.ram[adr+1]); }
++		if(FAST_FLASH(adr)) { FAST_RESET(); return (uint16_t)(((tihw.rom[adr - 0x800000] << 8) | tihw.rom[adr - 0x7fffff]) | wsm.ret_or); }
++	}
+ // We can't implement this in terms of hwp_get_byte, because the FlashROM
+ // hardware behaves differently for byte and word reads (see flash.c).
+ #ifdef HWP
+@@ -319,6 +337,7 @@
+ 
+ void hwp_put_byte(uint32_t adr, uint8_t arg) 
+ {
++	if(FAST89T && adr < 0x40000) { FAST_RESET(); tihw.ram[adr] = arg; return; }
+ #ifdef HWP
+     // stealth I/O
+ 	if(IN_BOUNDS(0x040000, adr, 0x07ffff))				// archive memory limit bit 0 (hw1)
