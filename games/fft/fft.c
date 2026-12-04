@@ -802,7 +802,8 @@ static u16 status_set_id(u8 i, u8 row)
 #define BG_K 25                         // the screen's copy of the scene put back
 #define VIEW_K 105                      // the view copied (the camera moved)
 #define RELOAD_K 800                    // FFT_VIEW_SPLIT: the colours decoded again (16 KB ZX0)
-#define RING_K 30                       // a new flat ring (12 rows; a sloped one by its rows): taken
+#define RING_K 25                       // a new flat ring (12 rows; a sloped one by its rows): ~25k
+                                        // measured with ring_scene.inc's asm, marker included; taken
                                         // from the budget, the other optional work waits
 #define RING_MIN 4                      // markers composed per frame whatever the budget says
 #define PATCH_K 150                     // the union put on the screen's copy: 148k measured,
@@ -831,9 +832,6 @@ static u16 status_set_id(u8 i, u8 row)
 #define AIM_K 35                        // the AT list), an aim (the reach, the preview), a Move's
 #define REACH_START_K 60                // the spread's preparation alone: the module installed,
                                         // the graph made ready, the frontier seeded: measured
-#define REACH_STEP_K 21                 // a slice of the spread: ~2,580 cycles a tile, measured
-#define REACH_END_K 51                  // the last slice also pays the unit and tree exclusions
-#define REACH_STEP 8                    // tiles a frame while the player's reach spreads
 #define REACH_K 183                     // reach, an AI unit's facing (W->upd_k): measured
                                         // 183,052 -- 51,134 the MOD_MOVEMENT call, 94,838
                                         // the spread, 37,080 the unit and tree exclusions
@@ -1884,65 +1882,7 @@ static u8 *band_get(u8 rot, s16 b, u16 *nrows)
     return band_buf + k * BAND_BYTES;
 }
 #endif
-static void __attribute__((noinline)) ring_into_scene(const Marker *mk)
-{
-    s16 r, k, w0 = mk->x >> 4, sh = mk->x & 15, yy = mk->y;
-    u16 dd = (u16)(0x7F7F - (mk->depth | mk->depth << 8));
-    u16 hp = (u16)~(hide_pat[yy & 1] * 0x0101), o = (u16)(yy * SC_BYTES + 2 * w0);
-    u32 inv = AIMING(st.mode) ? 0xFFFFFFFFUL : 0;   // black and white: one plane for both
-    // Everything below is fixed for the whole marker and was read again on
-    // every row or every word: `scene_l`, `sc_plane`, `st.over` and the three
-    // `vplane` multiples the four depth planes are reached through. Which of
-    // the three words of a row lands on the scene is fixed too; carried as a
-    // mask on the row's own words it leaves that test out of the loop.
-    const u16 wmax = (u16)(SC_BYTES / 2);
-    const u16 km0 = (u16)w0 < wmax ? 0xFFFFu : 0, km1 = (u16)(w0 + 1) < wmax ? 0xFFFFu : 0,
-              km2 = (u16)(w0 + 2) < wmax ? 0xFFFFu : 0;
-    const u8 over = st.over;
-    const u32 vs1 = (u32)DEPTH_STRIDE, vs2 = 2UL * DEPTH_STRIDE, vs3 = 3UL * DEPTH_STRIDE;
-    u8 *const sl = scene_l; const u16 splane = (u16)SC_PLANE;
-#ifdef FFT_REACH_CONTOUR
-    const u8 *edge=mk->edges ? contour_gfx+contour_off[mk->shape] : RT_NULL;
-#endif
-    for (r = 0; r < mk->rows; r++, yy++, o += SC_BYTES, hp = (u16)~hp) {
-        u32 m = mk->m[r], l = (mk->l[r] ^ inv) & m, a;
-#ifdef FFT_REACH_CONTOUR
-        if(mk->edges){
-            u32 selected=0;
-            if(mk->edges&1)selected|=RD32(edge,0);
-            if(mk->edges&2)selected|=RD32(edge,2);
-            if(mk->edges&4)selected|=RD32(edge,4);
-            if(mk->edges&8)selected|=RD32(edge,6);
-            m&=selected;l&=m;edge+=16;
-        }
-#endif
-        u16 m3[3], l3[3];
-        if ((u16)yy >= SC_H || !m) continue;
-        a = m >> sh; m3[0] = (u16)(a >> 16) & km0; m3[1] = (u16)a & km1; m3[2] = (u16)(m << (16 - sh)) & km2;
-        a = l >> sh; l3[0] = (u16)(a >> 16); l3[1] = (u16)a; l3[2] = (u16)(l << (16 - sh));
-        const u8 *dt; u16 x0, dw;
-        DEPTH_ROW(yy, dt, x0, dw);
-        const u8 *t = dt + (u16)(2 * w0);   // the depth bytes walked, not rebuilt
-        u16 bx = (u16)((u16)(2 * w0) - x0); // and the word's place in the depth span
-        u8 *q = sl + o;                     // and the scene word it writes
-        for (k = 0; k < 3; k++, t += 2, bx += 2, q += 2) {
-            u16 mw = m3[k], g1, g2, c;
-            if (!mw) continue;
-            if (over || bx >= dw) c = 0;    // over the scenery, or nothing in front
-            else {
-                g1 = (u16)(RD16(t, 0) + dd) & 0x8080; g1 = (u16)((g1 << 1) - (g1 >> 7));
-                g2 = (u16)(RD16(t + vs2, 0) + dd) & 0x8080; g2 = (u16)((g2 << 1) - (g2 >> 7));
-                c = (u16)(((g1 & RD16(t + vs1, 0)) | (g2 & RD16(t + vs3, 0))) & mw & hp);
-            }
-            // The scene already holds the view's colours here, so the pixels the
-            // scenery hides are simply left alone: no view read, hence no band
-            // decode in this pass (campaign/CORE_REACH_ARCHIVE.md).
-            { u16 mv = (u16)(mw & ~c), v = (u16)(l3[k] & mv);
-              WR16(q, 0, (u16)((RD16(q, 0) & ~mv) | v));
-              WR16(q + splane, 0, (u16)((RD16(q + splane, 0) & ~mv) | v)); }
-        }
-    }
-}
+#include "ring_scene.inc"
 
 // The scene of orientation rot with the current reach rings: the view copied from its file,
 // then a dotted ring on each reachable tile, behind what stands in front of it
@@ -1974,6 +1914,8 @@ static void depth_rows(void)
 }
 #endif
 
+#include "scene_asm.inc"
+
 #ifdef FFT_VIEW_SPLIT
 static void bk_reset(void)
 {
@@ -2000,8 +1942,8 @@ static u8 bk_save(s16 y)
         W->bk_of[W->bk_row[s]] = 0xFF;
     }
     W->bk_of[y] = s; W->bk_row[s] = (u8)y;
-    memcpy(W->bk[s][0], scene_l + y * SC_BYTES, SC_BYTES);
-    memcpy(W->bk[s][1], scene_d + y * SC_BYTES, SC_BYTES);
+    fcopy(W->bk[s][0], scene_l + y * SC_BYTES, SC_BYTES);
+    fcopy(W->bk[s][1], scene_d + y * SC_BYTES, SC_BYTES);
     return 1;
 }
 #endif
@@ -2067,7 +2009,10 @@ static void unpack_view(u8 rot)
 #ifdef FFT_BANDED_VIEWS
     if (!band_reserve()) return;          // no cache, no colours: keep the picture
 #endif
-#ifdef FFT_VIEW_SPLIT
+#if defined(FFT_BANDED_VIEWS) && defined(FFT_BAND_LZSA1)
+    lzsa1_asm(unpack_colours(rot),vbuf);  // RA/RB: the depth is LZSA1 too, 70 % of ZX0's cycles
+    depth_rows();
+#elif defined(FFT_VIEW_SPLIT)
     zx0_unpack(unpack_colours(rot),vbuf);
     depth_rows();
 #else
@@ -2213,7 +2158,7 @@ static void draw_glints(void)
 // x .. x + w - 1, rows y .. y + h - 1) that changed: it stays valid while rings come and go
 static void bg_patch(s16 x, s16 y, s16 w, s16 h)
 {
-    s16 j, j0, j1, r, sh = st.camx & 15, wb = (st.camx >> 4) << 1;
+    s16 j0, j1, sh = st.camx & 15, wb = (st.camx >> 4) << 1;
     if (!(W->bg_ok || W->bg_part) || W->bg_x != st.camx || W->bg_y != st.camy) return;
     x -= st.camx; y -= st.camy;                // (a copy partly made: the rest comes after)
     if (y < 0) { h += y; y = 0; }
@@ -2221,14 +2166,8 @@ static void bg_patch(s16 x, s16 y, s16 w, s16 h)
     if (h <= 0 || x + w <= 0 || x >= RT_W) return;
     j0 = x < 0 ? 0 : x >> 4; j1 = (x + w - 1) >> 4;
     if (j1 >= RT_W / 16) j1 = RT_W / 16 - 1;
-    for (r = y; r < y + h; r++) {
-        const u8 *sl = scene_l + (st.camy + r) * SC_BYTES + wb, *sd = sl + SC_PLANE;
-        u8 *bl = (u8 *)W->bg[0] + r * (RT_W / 8), *bd = (u8 *)W->bg[1] + r * (RT_W / 8);
-        for (j = j0; j <= j1; j++) {
-            WR16(bl, j, (u16)((RD32(sl, j) << sh) >> 16));
-            WR16(bd, j, (u16)((RD32(sd, j) << sh) >> 16));
-        }
-    }
+    bg_rows(scene_l + (st.camy + y) * SC_BYTES + wb + 2 * j0, (u8 *)W->bg[0] + y * (RT_W / 8) + 2 * j0,
+            h, (s16)(j1 - j0 + 1), (u16)sh, (u16)SC_BYTES, (u16)SC_PLANE, (u16)sizeof W->bg[0]);
 }
 
 // a new view, or many rings to drop (a Move's): copied whole (130k); a few (an attack's): only
@@ -2274,8 +2213,8 @@ static void scene_rows(s16 y, s16 n)
     for (; n > 0; n--, y++) {
         u8 s = W->bk_of[y];
         if (s == 0xFF) continue;
-        memcpy(scene_l + y * SC_BYTES, W->bk[s][0], SC_BYTES);
-        memcpy(scene_d + y * SC_BYTES, W->bk[s][1], SC_BYTES);
+        fcopy(scene_l + y * SC_BYTES, W->bk[s][0], SC_BYTES);
+        fcopy(scene_d + y * SC_BYTES, W->bk[s][1], SC_BYTES);
     }
 #else
     PlaneWord *a = (PlaneWord *)(scene_l + y * SC_BYTES), *b = (PlaneWord *)(scene_d + y * SC_BYTES);
@@ -2424,7 +2363,10 @@ rings:
     // Spreading is only safe while the screen is served from its copy: without
     // it `screen_scene` draws the scene itself, which would show the rings half
     // composed. Then the pass runs to the end in this frame, as it used to.
-    spread = bg_usable();
+    // The player's own Move does not spread either: spread over the frames the rest of the
+    // picture costs, its 35 rings showed 28 emulated frames after ENTER; in one frame, 10: the
+    // one after the menu closes (2026-12-04, at the price of that one long frame). The AI's moves and the aims keep it.
+    spread = bg_usable() && (st.ai || st.mode != M_TARGET);
     if (W->ring_i == 0) {               // the pass starts: the union and the bits are fresh
         memset(W->ring_bits,0,sizeof W->ring_bits);
         W->ring_x0 = SC_W; W->ring_x1 = 0;
@@ -4334,8 +4276,8 @@ static void mod_install(u8 id,u8 *dst)
     {
         u16 offset=RD16(m,4);
         ModCtx *c=(ModCtx *)(dst+offset);
-        memcpy(dst,m+10,offset);
-        memcpy((u8 *)c+sizeof *c,m+12+offset,RD16(m,3)-offset-sizeof *c);
+        fcopy(dst,m+10,offset);               // (fcopy: 109k with AMS's memcpy for MOVEMENT)
+        fcopy((u8 *)c+sizeof *c,m+12+offset,RD16(m,3)-offset-sizeof *c);
         memcpy(c,&mod_defaults,sizeof *c);
         c->map_w=map_w;
         c->map_h=map_h;
@@ -5307,7 +5249,7 @@ static const u8 *weapon_frame(u8 pose, u8 slot)
     u8 id = wgfx[WEAPON_INDEX + pose], cache_key = id + 1;
     if (W->blade_k[slot] != cache_key) {
         ZB(19);
-        zx0_unpack(wgfx + WEAPON_OFF + RD16(wgfx + WEAPON_ZOFF, id), (u8 *)W->blade[slot]);
+        lzsa1_asm(wgfx + WEAPON_OFF + RD16(wgfx + WEAPON_ZOFF, id), (u8 *)W->blade[slot]);   // LZSA1 (tools/weapons.py)
         ZE(19);
         W->blade_k[slot] = cache_key;
     }
@@ -6945,7 +6887,11 @@ static void __attribute__((noinline)) copy_view(void)   // its own registers (in
         memset(dl, 0, bytes); memset(dd, 0, bytes);
         dl += bytes; dd += bytes;
     }
-#ifdef __m68k__                                 // a row: 5 longs, each a long and the next word
+#ifdef SCENE_ASM                                // scene_asm.inc: ~70 cycles a long against ~90
+    (void)rs;
+    cv_rows(sl, dl, (s16)(RT_H - y), (u16)sh, (u16)stride);
+    cv_rows(sd, dd, (s16)(RT_H - y), (u16)sh, (u16)stride);
+#elif defined(__m68k__)                         // a row: 5 longs, each a long and the next word
     for (; y < RT_H; y++, sl += stride, sd += stride, dl += RT_PBYTES, dd += RT_PBYTES) {
         const u16 *a = (const u16 *)sl, *b = (const u16 *)sd;
         PlaneWord *p = (PlaneWord *)dl, *q = (PlaneWord *)dd;
@@ -7547,6 +7493,12 @@ static void draw_hud(void)
 #ifdef FFT_CHAPTER
     if(k[0]==M_SKILLS&&(st.sub&128))W->hud_wait=0; // mandatory first-frame Math feedback
 #endif
+    // The player's cursor on a unit: its plate whole in this frame, portrait and all, whatever
+    // the budget (a part a frame showed it five frames or more later); the AI keeps the schedule.
+    if (!st.ai && pk[1]) {
+        if (W->tag_ok != 1) make_tags();
+        while (panel_part(pk)) W->left -= HUD_K;
+    }
     for (parts = W->hud_wait ? 1 : 0; parts == 0 || W->left >= HUD_K; parts++) {
         u8 win = k[0] && (k[0] != W->win_k[0] || k[1] != W->win_k[1] || k[2] != W->win_k[2] || W->win_n < W->win_m);
         if (win && (!pre || ahead)) {              // a menu first; one made ahead after the panels
@@ -8400,19 +8352,11 @@ void game_render(void)
     W->left = (s16)(FRAME_K - BASE_K - n - (cached ? BG_K : VIEW_K));
     // The pending Move spread, a slice a frame. Leaving M_TARGET drops it: `from_who` is
     // already 0, so whatever reads `st.reach` next rebuilds it from scratch.
+    // The player's Move: the whole reach now, and its rings in this same frame (ensure_scene
+    // does not spread them either), so the frame after the menu already shows them.
     if (W->reach_wait) {
-        u8 who = (u8)(W->reach_wait - 1);
         if (st.mode != M_TARGET) W->reach_wait = 0;
-        else if (W->reach_go == 2) W->reach_wait = 0;  // the rings compose from this frame on
-        else if (!W->reach_go) {
-            if (compute_reach_begin(who)) W->reach_wait = 0;
-            else { W->reach_go = 1; W->left -= REACH_START_K; }
-        } else {
-            // The frame that empties the frontier does not also start the rings: it already
-            // pays the exclusions, and a ring marker costs as much again.
-            if (compute_reach_step(who, REACH_STEP)) { W->reach_go = 2; W->left -= REACH_END_K; }
-            else W->left -= REACH_STEP_K;
-        }
+        else reach_force();
     }
     ZB(6);
     ensure_scene(st.rot);

@@ -131,7 +131,7 @@ def build(cue, header, preview=None):
     unique = list(dict.fromkeys(blades)); lookup = {frame:i for i,frame in enumerate(unique)}
     ids = bytes(lookup[frame] for frame in blades)
     assert len(unique) < 256 and all(unique[ids[i]] == frame for i,frame in enumerate(blades))
-    packed = [extract.zx0pack.pack(frame) for frame in unique]
+    packed = [extract.lzsa1pack(frame) for frame in unique]   # LZSA1: x1.42 faster to decode than ZX0, +978 bytes
     starts = [0]
     for frame in packed: starts.append(starts[-1] + len(frame))
     directory = struct.pack('>%dH' % len(starts), *starts)

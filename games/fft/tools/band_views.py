@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""R4/R5 view -> banded R6/R7 (ZX0) or R8/R9 (LZSA1): the colour planes cut into bands of
-rows, each its own stream, with an index.
+"""R4/R5 view -> banded R6/R7 (ZX0) or RA/RB (LZSA1): the colour planes cut into bands of
+rows, each its own stream, with an index. RA/RB also pack the depth with LZSA1 (a rotation
+decodes it whole: 833k -> 583k cycles for both maps' eight views, +6.3 KB); R8/R9, LZSA1
+bands over a ZX0 depth, are converted to RA/RB in place.
 
 Why: the R4 colour planes are raw so the engine can read them IN PLACE from the
 archive -- `scene_rows` restores arbitrary bands and `ring_into_scene` reads three
@@ -12,9 +14,9 @@ bands pack to 38.9 % with ZX0, BETTER than the whole plane's 39.2 %, because a
 band holds the light and dark rows of the same lines, which resemble each other.
 
 Layout (the eight-byte R4 header is kept, so core_view_rows still reads the sizes):
-  'R6'..'R9', u16 colours_raw, u16 mask, u16 depth,    -- the R4 header
+  'R6','R7','RA','RB', u16 colours_raw, u16 mask, u16 depth,  -- the R4 header
   u16 packed, u16 band_rows, u16 off[bands+1],          -- then the band index
-  streams..., mask, ZX0 depth
+  streams..., mask, depth (ZX0 for R6/R7, LZSA1 for RA/RB)
 `packed` counts from `band_rows` to the mask, so the mask and depth are still
 found by walking from the header. `off` is relative to the first stream.
 A band is band_rows light rows then the same dark rows; the last band is short.
@@ -43,7 +45,25 @@ def pack_block(data, codec):
 
 # The tag carries the codec AND the row width: a build decodes one codec and
 # reads one stride (games/fft/view_format.h).
-BANDED = (b'R6', b'R7', b'R8', b'R9')   # zx0 narrow/wide, lzsa1 narrow/wide
+BANDED = (b'R6', b'R7', b'RA', b'RB')   # zx0 narrow/wide, lzsa1 narrow/wide
+LEGACY = (b'R8', b'R9')                 # lzsa1 bands over a zx0 depth
+
+
+def unzx0(stream):
+    with tempfile.TemporaryDirectory() as d:
+        src = os.path.join(d, 'i'); dst = os.path.join(d, 'o')
+        open(src, 'wb').write(stream)
+        subprocess.run([zx0pack.DZX0, '-f', src, dst], check=True, capture_output=True)
+        return open(dst, 'rb').read()
+
+
+def with_tail(out, tail):
+    if tail:
+        n = len(out); off = (n + 1) & ~1
+        out += bytes(off - n) + tail + b'FC02' + struct.pack('>3H', n, off, len(tail))
+    assert len(out) <= 65512, 'view plus AMS trailer exceeds a variable'
+    return out
+
 
 def band_view(bank, codec, band_rows=32):
     if bank[:2] in BANDED: return None              # already banded: the rule is idempotent
@@ -51,6 +71,12 @@ def band_view(bank, codec, band_rows=32):
     if bank[-10:-6] in (b'FC01', b'FC02'):
         original, offset, count = struct.unpack('>3H', bank[-6:])
         tail = bank[offset:offset + count]; bank = bank[:original]
+    if bank[:2] in LEGACY:                          # its depth repacked, the bands kept
+        packed, = struct.unpack_from('>H', bank, 8)
+        depth = unzx0(bank[10 + packed:])
+        assert len(depth) == struct.unpack_from('>H', bank, 6)[0], 'depth size field'
+        return with_tail(b'R' + bytes((ord('A') + (bank[1:2] == b'9'),)) + bank[2:10 + packed]
+                         + pack_block(depth, 'lzsa1'), tail)
     assert bank[:2] in (b'R4', b'R5'), 'not a raw-colour view'
     stride = 44 if bank[1:2] == b'5' else 40
     colours, mask_len, depth_len = struct.unpack_from('>3H', bank, 2)
@@ -60,6 +86,8 @@ def band_view(bank, codec, band_rows=32):
     light = bank[8:8 + plane]
     dark = bank[8 + plane:8 + colours]
     rest = bank[8 + colours:]                      # the ZX0 depth, mask already excluded
+    if codec != 'zx0':
+        rest = pack_block(unzx0(rest), codec)
 
     streams, offs = [], [0]
     for y in range(0, rows, band_rows):
@@ -69,14 +97,10 @@ def band_view(bank, codec, band_rows=32):
         streams.append(s); offs.append(offs[-1] + len(s))
     index = struct.pack('>%dH' % len(offs), *offs)
     packed = 2 + len(index) + offs[-1]
-    out = bytes((ord('R'), (ord('6') if codec == 'zx0' else ord('8')) + (stride == 44))) \
+    out = bytes((ord('R'), (ord('6') if codec == 'zx0' else ord('A')) + (stride == 44))) \
         + struct.pack('>3H', colours, 0, depth_len) \
         + struct.pack('>2H', packed, band_rows) + index + b''.join(streams) + rest
-    if tail:
-        n = len(out); off = (n + 1) & ~1
-        out += bytes(off - n) + tail + b'FC02' + struct.pack('>3H', n, off, len(tail))
-    assert len(out) <= 65512, 'view plus AMS trailer exceeds a variable'
-    return out
+    return with_tail(out, tail)
 
 
 if __name__ == '__main__':

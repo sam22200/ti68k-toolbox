@@ -29,7 +29,7 @@ for chapter in sys.argv[1:]:
     for rot in range(4):
         path = HERE / chapter / 'data' / ('%s%d.bin' % (PREFIX[chapter], rot))
         data = path.read_bytes()
-        if data[:2] in (b'R6', b'R7', b'R8', b'R9'):
+        if data[:2] in (b'R6', b'R7', b'R8', b'R9', b'RA', b'RB'):
             wrap(path);print(path.name, 'already banded'); continue
         if data[:2] == b'R4':
             print(path.name, 'already R4'); continue
@@ -57,7 +57,7 @@ for chapter in sys.argv[1:]:
     # to be done first: band_views.py carries the tail across.
     for rot in range(4):
         path = HERE / chapter / 'data' / ('%s%d.bin' % (PREFIX[chapter], rot))
-        if path.read_bytes()[:2] in (b'R6', b'R7', b'R8', b'R9'): continue
+        if path.read_bytes()[:2] in (b'R6', b'R7', b'RA', b'RB'): continue   # R8/R9: depth to LZSA1
         subprocess.run([sys.executable, HERE / 'tools/band_views.py', 'lzsa1',
                         '--rows', '16', path, path], check=True)
         wrap(path)
