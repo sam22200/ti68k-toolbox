@@ -10,6 +10,7 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
+#include <poll.h>
 #include "http.h"
 
 static int lsock = -1, lport;
@@ -59,6 +60,61 @@ static const char *reason(int st)
 }
 
 static void (*dispatch)(const HttpReq *, HttpResp *) = api_handle;
+
+int http_request(const char *method, const char *url, const char *token, const char *ctype,
+                 const uint8_t *body, size_t len, char *resp, size_t n, int timeout_s)
+{
+    char host[128], head[512];
+    const char *p = url, *path;
+    int port = 80, s, status = 0;
+    size_t got = 0, hl;
+    struct sockaddr_in a;
+    struct timeval tv;
+    static char buf[16384];
+    if (n) resp[0] = 0;
+    if (!strncmp(p, "http://", 7)) p += 7;
+    path = strchr(p, '/');
+    if (!path) path = "/";
+    hl = (size_t)(path - p);
+    if (hl >= sizeof host) return 0;
+    memcpy(host, p, hl); host[hl] = 0;
+    if (strchr(host, ':')) { port = atoi(strchr(host, ':') + 1); *strchr(host, ':') = 0; }
+    memset(&a, 0, sizeof a);
+    a.sin_family = AF_INET; a.sin_port = htons((uint16_t)port);
+    if (!inet_aton(host, &a.sin_addr)) return 0;                /* the paired PC: an IP address */
+    if ((s = socket(AF_INET, SOCK_STREAM, 0)) < 0) return 0;
+    (void)tv;
+    {   /* connect with a deadline (the 3DS has no SO_RCVTIMEO): non-blocking + poll */
+        struct pollfd pf = { s, POLLOUT, 0 };
+        fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK);
+        if (connect(s, (struct sockaddr *)&a, sizeof a) && errno != EINPROGRESS) { close(s); return 0; }
+        if (poll(&pf, 1, timeout_s * 1000) != 1 || (pf.revents & (POLLERR | POLLHUP))) { close(s); return 0; }
+        fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) & ~O_NONBLOCK);
+    }
+    snprintf(head, sizeof head, "%s %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\nContent-Length: %zu\r\n"
+             "%s%s%s%s%s\r\n", method, path, host, len,
+             ctype ? "Content-Type: " : "", ctype ? ctype : "", ctype ? "\r\n" : "",
+             token && token[0] ? "X-TI3DS-Token: " : "", token && token[0] ? token : "");
+    if (token && token[0]) strcat(head, "\r\n");
+    if (send_all(s, head, strlen(head)) || (len && send_all(s, body, len))) { close(s); return 0; }
+    for (;;) {
+        struct pollfd pf = { s, POLLIN, 0 };
+        ssize_t k;
+        if (poll(&pf, 1, timeout_s * 1000) != 1) break;
+        k = recv(s, buf + got, sizeof buf - 1 - got, 0);
+        if (k <= 0) break;
+        got += (size_t)k;
+        if (got >= sizeof buf - 1) break;
+    }
+    close(s);
+    buf[got] = 0;
+    if (sscanf(buf, "HTTP/%*s %d", &status) != 1) return 0;
+    {
+        char *b = strstr(buf, "\r\n\r\n");
+        if (b && n) snprintf(resp, n, "%s", b + 4);
+    }
+    return status;
+}
 
 static void serve(int c)
 {

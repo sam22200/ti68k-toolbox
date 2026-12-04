@@ -37,21 +37,35 @@ int memmap_load(const char *path) { (void)path; return 0; }
 #include <stdint.h>
 uint64_t emu_total_cycles(void);
 uint32_t emu_cycles_per_frame(void);
-static time_t clock_base;
+static int64_t clock_base_us;     /* calculator time at emulated cycle 0, in microseconds */
+static int clock_ready;
 
-int ti3ds_gettimeofday(struct timeval *tv, void *tz)
+static uint64_t cps(void) { uint64_t c = (uint64_t)emu_cycles_per_frame() * 60; return c ? c : 12000000; }
+
+int64_t ti3ds_clock_us(void)
 {
-    uint64_t cps = (uint64_t)emu_cycles_per_frame() * 60, c = emu_total_cycles(), us;
-    (void)tz;
-    if (!clock_base) {
+    if (!clock_ready) {
         const char *e = getenv("TI3DS_CLOCK");
         struct timeval now;
         gettimeofday(&now, NULL);
-        clock_base = e ? (time_t)atoll(e) : now.tv_sec;
+        clock_base_us = (int64_t)(e ? atoll(e) : now.tv_sec) * 1000000;
+        clock_ready = 1;
     }
-    if (!cps) cps = 12000000;
-    us = c % cps * 1000000 / cps;
-    tv->tv_sec = clock_base + (time_t)(c / cps);
-    tv->tv_usec = (suseconds_t)us;
+    return clock_base_us + (int64_t)(emu_total_cycles() / cps() * 1000000 + emu_total_cycles() % cps() * 1000000 / cps());
+}
+
+/* a state brings its calculator time: the clock continues from it (exact replays elsewhere) */
+void ti3ds_clock_set_us(int64_t us)
+{
+    ti3ds_clock_us();
+    clock_base_us = us - (ti3ds_clock_us() - clock_base_us);
+}
+
+int ti3ds_gettimeofday(struct timeval *tv, void *tz)
+{
+    int64_t us = ti3ds_clock_us();
+    (void)tz;
+    tv->tv_sec = (time_t)(us / 1000000);
+    tv->tv_usec = (suseconds_t)(us % 1000000);
     return 0;
 }

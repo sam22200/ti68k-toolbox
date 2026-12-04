@@ -1,0 +1,16 @@
+--- a/src/core/ti_hw/kbd.c
++++ b/src/core/ti_hw/kbd.c
+@@ -41,10 +41,10 @@
+ #include "ports.h"
+ #include "tichars.h"
+ 
+-static TiKey key_states[NB_MAX_KEYS];
++TiKey key_states[NB_MAX_KEYS];       /* ti3ds: saved in states */
+ static int  *key_row;
+-static int   key_change;
+-static int	 on_change;
++int   key_change;                   /* ti3ds: saved in states */
++int	 on_change;                    /* ti3ds: saved in states */
+ static int *key_buffer;
+ static int *key_buffer_ptr;
+ static int key_buffer_state;

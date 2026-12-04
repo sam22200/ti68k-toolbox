@@ -11,9 +11,19 @@
 #include "images.h"
 #include "gscales.h"
 #include "emu.h"
+#include "keydefs.h"
 #include "state.h"
 
 #define MAGIC "T3S1"
+/* extension X1 (after the Flash blocks; older states load without it): what TiEmu keeps outside
+   its own states and an exact replay needs: the hardware tick and its phase, pending interrupts,
+   the keyboard, the calculator clock */
+extern unsigned int hw_update_timer, cycle_count, timer_mask;
+extern int pending_ints, key_change, on_change;
+extern TiKey key_states[NB_MAX_KEYS];   /* an enum: 1 byte with ARM EABI short enums, 4 on x86 */
+int64_t ti3ds_clock_us(void);
+extern int currIntLev;
+void ti3ds_clock_set_us(int64_t us);
 
 typedef struct { uint8_t *p; size_t n, cap; } Buf;
 static void put(Buf *b, const void *d, size_t n)
@@ -60,7 +70,13 @@ size_t t3s_save(uint8_t **out)
     put32(&b, (uint32_t)tihw.io2_size); put(&b, tihw.io2, (size_t)tihw.io2_size);
     put32(&b, (uint32_t)tihw.io3_size); put(&b, tihw.io3, (size_t)tihw.io3_size);
     put(&b, tihw.ram, (size_t)tihw.ram_size);
-    rtc3_state_save();
+    {   /* rtc3_state_save writes the clock into io3 0x45-0x49 for TiEmu's states: a save must not
+           change the running machine (checkpoints happen mid-run), so those bytes come back */
+        uint8_t keep[5];
+        if (tihw.io3_size > 0x49) memcpy(keep, tihw.io3 + 0x45, 5);
+        rtc3_state_save();
+        if (tihw.io3_size > 0x49) memcpy(tihw.io3 + 0x45, keep, 5);
+    }
     put32(&b, (uint32_t)tihw.on_off); put32(&b, tihw.lcd_adr); put32(&b, (uint32_t)tihw.contrast);
     put32(&b, (uint32_t)tihw.protect); put32(&b, tihw.archive_limit);
     for (i = 0; i < 64; i++) put32(&b, (uint32_t)tihw.ram_exec[i]);
@@ -73,6 +89,25 @@ size_t t3s_save(uint8_t **out)
         put32(&b, (uint32_t)(wsm.changed[i] != 0));
         if (wsm.changed[i]) put(&b, &tihw.rom[i << 16], 65536);
     }
+    {
+        int64_t us = ti3ds_clock_us();
+        put(&b, "X1\0\0", 4);
+        put32(&b, hw_update_timer); put32(&b, cycle_count); put32(&b, timer_mask);
+        put32(&b, (uint32_t)pending_ints); put32(&b, (uint32_t)key_change); put32(&b, (uint32_t)on_change);
+        put32(&b, (uint32_t)(us & 0xFFFFFFFF)); put32(&b, (uint32_t)((uint64_t)us >> 32));
+        put32(&b, NB_MAX_KEYS);
+        for (i = 0; i < NB_MAX_KEYS; i++) put32(&b, (uint32_t)key_states[i]);
+        {   /* X2: the emulated time line, so frames fall on the same cycles after a load */
+            uint64_t t, rf, tg;
+            emu_timeline_get(&t, &rf, &tg);
+            put(&b, "X2\0\0", 4);
+            put32(&b, (uint32_t)t); put32(&b, (uint32_t)(t >> 32));
+            put32(&b, (uint32_t)rf); put32(&b, (uint32_t)(rf >> 32));
+            put32(&b, (uint32_t)tg); put32(&b, (uint32_t)(tg >> 32));
+        }
+        put(&b, "X3\0\0", 4);                 /* X3: UAE's prefetch word and interrupt level */
+        put32(&b, regs.irc); put32(&b, regs.ir); put32(&b, (uint32_t)currIntLev);
+    }
     *out = b.p;
     return b.n;
 }
@@ -84,7 +119,8 @@ int t3s_load(const uint8_t *buf, size_t len, char *err, size_t errlen)
     Rd r = { buf, len, 0, 0 };
     const uint8_t *p;
     uint32_t v;
-    int i, n;
+    int i, n, x3 = 0;
+    uae_u16 x3_irc = 0, x3_ir = 0;
     if (len < 24 || memcmp(buf, MAGIC, 4)) { snprintf(err, errlen, "not a ti3ds state"); return -1; }
     r.at = 4;
     if (get32(&r) != (uint32_t)tihw.calc_type || get32(&r) != emu_image_id()
@@ -125,12 +161,41 @@ int t3s_load(const uint8_t *buf, size_t len, char *err, size_t errlen)
         wsm.changed[i] = changed;
     }
     if (r.bad) goto bad;
+    if (r.at + 4 <= r.n && !memcmp(r.p + r.at, "X1\0\0", 4)) {
+        uint32_t lo, hi;
+        int64_t us;
+        r.at += 4;
+        hw_update_timer = get32(&r); cycle_count = get32(&r); timer_mask = get32(&r);
+        pending_ints = (int)get32(&r); key_change = (int)get32(&r); on_change = (int)get32(&r);
+        lo = get32(&r); hi = get32(&r);
+        us = (int64_t)(((uint64_t)hi << 32) | lo);
+        n = (int)get32(&r);
+        for (i = 0; i < n && i < NB_MAX_KEYS; i++) key_states[i] = (TiKey)get32(&r);
+        if (r.bad) goto bad;
+        if (r.at + 4 <= r.n && !memcmp(r.p + r.at, "X2\0\0", 4)) {
+            uint64_t t, rf, tg;
+            r.at += 4;
+            t = get32(&r); t |= (uint64_t)get32(&r) << 32;
+            rf = get32(&r); rf |= (uint64_t)get32(&r) << 32;
+            tg = get32(&r); tg |= (uint64_t)get32(&r) << 32;
+            if (r.bad) goto bad;
+            emu_timeline_set(t, rf, tg);
+        }
+        if (r.at + 4 <= r.n && !memcmp(r.p + r.at, "X3\0\0", 4)) {
+            r.at += 4;
+            x3 = 1;
+            x3_irc = (uae_u16)get32(&r); x3_ir = (uae_u16)get32(&r); currIntLev = (int)get32(&r);
+            if (r.bad) goto bad;
+        }
+        ti3ds_clock_set_us(us);
+    }
     rtc3_state_load();
     lcd_planebufs[0] = lcd_planebufs[1] = lcd_planebufs[2] = NULL;   /* no grey planes of the */
     ngc = 1;                                        /* previous screen: the LCD until new ones */
     regs.s = (regs.sr >> 13) & 1;                   /* MakeFromSR must not swap the stacks */
     MakeFromSR();
     m68k_setpc(v);
+    if (x3) { regs.irc = x3_irc; regs.ir = x3_ir; }
     return 0;
 bad:
     snprintf(err, errlen, "truncated or inconsistent state");

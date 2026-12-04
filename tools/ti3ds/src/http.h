@@ -26,6 +26,11 @@ int http_start_thread(int port);             /* 3DS: network thread + http_servi
 void http_service(void);
 void http_stop(void);
 
+/* client: a request to http://host:port/path (the PC gateway); returns the status, 0 if no answer;
+   the reply body (NUL-terminated, cut to n) in resp */
+int http_request(const char *method, const char *url, const char *token, const char *ctype,
+                 const uint8_t *body, size_t len, char *resp, size_t n, int timeout_s);
+
 /* api.c */
 void api_handle(const HttpReq *req, HttpResp *resp);
 int query_get(const char *query, const char *key, char *out, size_t n);

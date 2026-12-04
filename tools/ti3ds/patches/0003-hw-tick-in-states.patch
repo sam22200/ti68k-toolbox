@@ -1,0 +1,16 @@
+--- a/src/core/ti_hw/hw.c
++++ b/src/core/ti_hw/hw.c
+@@ -154,9 +154,12 @@
+     This function is called by do_cycles to regularly updates the hardware.
+     Rate is the same as the timer tick rate.
+ */
++unsigned int hw_update_timer;     /* ti3ds: was a static of hw_update, now saved in states */
++#define timer hw_update_timer
++
+ void hw_update(void)
+ {
+-	static unsigned int timer;
++	/* ti3ds: the tick counter lives in hw_update_timer, saved in states */
+ 	//time_t curr_clock;
+ 
+ 	// OSC2 enable (bit clear means oscillator stopped!)
