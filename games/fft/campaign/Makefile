@@ -275,6 +275,68 @@ effect-pool-test: data/ffex.bin
 	$(PY) ../tools/effect_pool_check.py $(CURDIR)/data
 test: effect-pool-test
 
+.PHONY: fx-navbuf-test
+# A TWO-PART BANK UNPACKS OVER THE TERRAIN GRAPH. Block 1 is `navbuf`, which holds
+# `W->eg`/`W->via`; the graph must be forgotten when it is overwritten, or every
+# reach after the wash spreads over the effect's bytes (QA.md B11). The only PC
+# build WITH banks, so block 1 is the live buffer as on the calculator.
+fx-navbuf-test: data/ffex.bin
+	@mkdir -p x/qa/fxdata
+	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
+	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS \
+	  -o x/qa/fx-navbuf check_fx_navbuf.c $(RT_CORE) $(RT_SW)
+	cd x/qa/fxdata && ../fx-navbuf
+test: fx-navbuf-test
+
+.PHONY: battle-keys-test
+# The battle's keys as README.md's Controls table states them (QA.md B12).
+battle-keys-test:
+	@mkdir -p x/qa/fxdata
+	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
+	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED \
+	  -o x/qa/battle-keys check_battle_keys.c $(RT_CORE) $(RT_SW)
+	cd x/qa/fxdata && ../battle-keys
+test: battle-keys-test
+
+.PHONY: units-drawn-test
+# EVERY UNIT ON SCREEN IS DRAWN, ON EVERY FRAME, with the SHIPPING effect flags
+# (QA.md B16: FFT_FX_KEEP left the last attacker and target out between actions).
+units-drawn-test: data/ffex.bin
+	@mkdir -p x/qa/fxdata
+	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
+	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS \
+	  -o x/qa/units-drawn check_units_drawn.c $(RT_CORE) $(RT_SW)
+	cd x/qa/fxdata && ../units-drawn
+test: units-drawn-test
+
+SHIP_FX := -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS
+.PHONY: fx-twice-test battle-live-test guard
+# EVERY EFFECT DRAWS EVERY TIME IT IS CAST, not only the first (QA.md B13).
+fx-twice-test: data/ffex.bin
+	@mkdir -p x/qa/fxdata
+	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
+	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 $(SHIP_FX) -o x/qa/fx-twice check_fx_twice.c $(RT_CORE) $(RT_SW)
+	cd x/qa/fxdata && ../fx-twice
+test: fx-twice-test
+# WHOLE BATTLES PLAYED BY THE AI ON BOTH SIDES stay sound: every turn's Move reach is a
+# fresh graph's (B11), no turn stalls and the battle ends (B14), every walk step lasts
+# WALK_FRAMES/CLIMB_FRAMES (the original's pace).
+battle-live-test: data/ffex.bin
+	@mkdir -p x/qa/fxdata
+	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
+	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 $(SHIP_FX) -o x/qa/battle-live check_battle_live.c $(RT_CORE) $(RT_SW)
+	cd x/qa/fxdata && ../battle-live
+test: battle-live-test
+
+# THE BATTLE GUARD: run before every commit that touches games/fft (skill ti-commit,
+# fft-combat-checks). The rules a player notices, on the SHIPPING flags, in seconds:
+# effects fit the pool and draw on every cast, the reach is right after any effect, an
+# area cast ends, every unit on screen is drawn, the keys do what the README says, whole
+# battles end at the original's walking pace.
+guard: effect-pool-test fx-navbuf-test fx-twice-test fx-parade-test debug-cast-test \
+       battle-keys-test units-drawn-test battle-live-test combat-fx-test catalog-fx-test
+	@echo "guard: every battle rule holds"
+
 .PHONY: catalog-fx-test
 # CATALOG's own switch: with the effects off the battle must play exactly what a
 # build with no `ffex` plays -- the one bit, read where it decides (fx_play.inc).
@@ -469,7 +531,7 @@ packed: $(TI_FILES)
 # reverted, `campaign/COMBAT_FX.md` says so. `check_capacity_render.py
 # --fx-image` is the gate that sees it; without the flag the carrier keeps both
 # halves and passes.
-	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS -DFFT_FX_IMAGE native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
+	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore $(FFT_DEBUG) -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS -DFFT_FX_IMAGE native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftscn -pack ffscore native_scene.c $(RT_CORE) $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftdep -pack ffpccore native_deploy.c $(RT_CORE) $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftmap -pack ffwmcore native_worldmap.c $(RT_CORE) $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a

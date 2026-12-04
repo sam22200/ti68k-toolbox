@@ -74,6 +74,12 @@ int main(void)
         check("...et son propre montant, relu de la salve",
               st.dmg == W->cast.victim[st.tgt].amount);
         check("...le defile rembobine l'horloge", st.act_t < ACT_HIT + 1);
+        // Rewound to ACT_WIND, the clock comes back through ACT_HIT, where
+        // attack_step arms the parade: that must not restart it (QA.md B14 --
+        // it did, and two victims were presented in turn forever).
+        { u8 was = W->area_impact.parade;
+          st.act_t = ACT_HIT; fx_parade_arm();
+          check("...repasser par l'impact ne rearme pas le defile", W->area_impact.parade == was); }
         st.act_t = ACT_END;                 // as attack_step would, next time round
     }
     check("les deux autres victimes passent", n == 2);
