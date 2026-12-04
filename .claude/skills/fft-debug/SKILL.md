@@ -105,7 +105,7 @@ import ti3ds_fft as t3
 installed = t3.install('fft-core.89g', 'chapter-01.89g', 'installed.t3s')  # 13 s (TiEmu: ~70)
 battle = t3.story_to_battle(installed, 'battle.t3s')     # the story to Orbonne's battle, by RAM
 emu = t3.Emu.start(battle)          # its own port and data folder; state loaded
-emu.datasheet(True)                 # MOVEM and shifts at the real 68000's cost
+emu.datasheet(True)                 # the default on the PC: the real 68000's cost (TiEmu undercounts)
 emu.find_state(); emu.watch_fft()   # mode/act/abil/banner/ai watched IN the emulator, tick = frame byte
 emu.until('act', 'eq', 0, max=8000) # one request: runs until Ramza's turn
 print(emu.load(), emu.heap(), emu.events())
@@ -119,6 +119,14 @@ or a slower pace than the baseline. ~25 s after the packages; the morning build 
 2026-12-03 failed it in 23 s from scratch ("Ramza not drawn", "reaches 7 tiles").
 `ti3ds_walk.py` measures one walk.
 
+**Show the user a GIF, not a still** (2026-12-04, B18): load the cached `battle-*.t3s` of
+`x/ti3ds-check`, `datasheet(True)`, drive keys over the API and save `/screen.png?scale=1`
+every 2 frames -- 300 frames of the shipped build in 12 s, real-TI pace at 30 fps. Assemble
+with ffmpeg (`scale=480:300:flags=neighbor`, `palettegen=max_colors=5`,
+`paletteuse=dither=none`), write it under the repo (ti-view serves the worktrees too) and pin
+it: `ti-view --decision FILE.gif` puts it first at `http://<PC IP>:8000`. One GIF settled in
+one round what three stills had not: the user saw the rotation bug was gone.
+
 - **Named states are files in ONE folder shared by every server** started from the same
   directory: two builds saving `orb` overwrite each other, and the "comparison" then runs one
   build twice (identical numbers down to the frame are the tell). Name states per build
@@ -126,6 +134,8 @@ or a slower pace than the baseline. ~25 s after the packages; the morning build 
 - **Measure in the emulator, not over HTTP.** A script stepping one frame at a time and
   reading 256 KB each time ran 6x slower than the core; recreating `fftmem.Battle()` per
   call reloads `ti-mem` as a module each time. Keep one client, watch values, `/until`.
+- **The PC host runs the real 68000's cycles by default** (2026-12-04): a walk is ~20 fps
+  there against ~29 with TiEmu's counts -- the hardware's pace, which TiEmu hides.
 - **Busy is not work in FFT's battle**: it waits for the grayscale plane switch with
   `GrayWaitNSwitches` (a busy loop, `RT_GRAY_COPY_PRESENT`), so the CPU never sleeps and
   busy = period. The pace is the PERIOD between two `State.tick` writes: fps and dropped

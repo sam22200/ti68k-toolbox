@@ -78,3 +78,22 @@ animation against light, dark and busy backgrounds at native size; keep actor oc
 readable after strengthening scenery. Costs and verified examples are in the linked recipes.
 
 A new bank worth keeping: add a row above, in its category (game, where its sprites shine, URL).
+
+## Title cards: in left to right, out left to right (user rule, 2026-12-04)
+
+Every place or chapter title card -- "Orbonne Monastery" on black, "Chapter 1 / The Meager",
+"Military Academy's Auditorium", "Magic City Gariland" over the shaded Academy picture,
+and any new one -- comes in AND goes out the same way, never cut off:
+
+- **in**: the serif text revealed left to right by a sweeping front with a grey leading
+  edge (`serif_reveal.inc` / `qtitle_reveal`, `sweep` growing with the clock);
+- **out**: wiped left to right before the card leaves -- on black, a front of light grey,
+  dark grey then black (`title_erase`); over a picture, the picture's own pixels coming
+  back with a 6-pixel dithered edge (`overlay_wipe`, the row recomposed as
+  `draw_picture` + `qshade` draw it). Both in `games/fft/campaign/scene.c`, from clock 120
+  to 150 at 6 px a frame;
+- [2nd]/[ENTER] during the hold starts the wipe instead of cutting the card.
+
+A new title screen reuses these two functions; review a strip of its frames (in, hold,
+wipe) before building on it.
+

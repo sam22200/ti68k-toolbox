@@ -2,7 +2,7 @@
    Arguments run in order:
      ti3ds-pc IMAGE.img [--tiemu F.sav] [--load F.t3s] [--send F.89g [--archive yes|no]
               [--accurate]] [--frames N] [--keys "HOME CLEAR ENTER"] [--type "fftstory()"]
-              [--save F.t3s] [--shot F.png] [--hash] [--pair-code CODE]
+              [--save F.t3s] [--shot F.png] [--hash] [--pair-code CODE] [--tiemu-cycles]
               [--replay inputs.log [--png-dir DIR] [--every N]] (after --load start.t3s) [--serve PORT [--realtime]]
               [--t3sd STATE.t3s BASE.t3s BASE_NAME OUT.t3s]   (a bug-report delta, state.h)
 */
@@ -15,6 +15,7 @@
 #include "state.h"
 #include "session.h"
 #include "http.h"
+#include "cycles.h"
 
 static uint8_t *slurp(const char *path, size_t *n)
 {
@@ -44,6 +45,7 @@ static int replay(const char *path, const char *dir, int every)
     char line[400];
     unsigned long long total = 0, at = 0, fr;
     unsigned end_ram = 0, end_lcd = 0;
+    int datasheet = 0, was = ti3ds_datasheet;    /* no line: a 3DS recording, TiEmu's counts */
     long pos;
     int shots = 0;
     if (!f) { fprintf(stderr, "ti3ds: cannot read %s\n", path); return 1; }
@@ -51,7 +53,9 @@ static int replay(const char *path, const char *dir, int every)
         sscanf(line, "# frames %llu", &total);
         sscanf(line, "# end_ram %x", &end_ram);
         sscanf(line, "# end_lcd %x", &end_lcd);
+        sscanf(line, "# datasheet %d", &datasheet);
     }
+    ti3ds_datasheet = datasheet;
     pos = ftell(f) - (long)strlen(line);
     fseek(f, pos, SEEK_SET);
     for (fr = 0; fr <= total; fr++) {
@@ -78,6 +82,7 @@ static int replay(const char *path, const char *dir, int every)
         }
     }
     fclose(f);
+    ti3ds_datasheet = was;
     printf("replay %llu frames: ram %08x (recorded %08x) lcd %08x (recorded %08x): %s\n", total, ram_hash_pc(), end_ram,
            emu_lcd_hash(), end_lcd, ram_hash_pc() == end_ram ? "MATCH" : "MISMATCH");
     return ram_hash_pc() == end_ram ? 0 : 3;
@@ -97,10 +102,15 @@ int main(int argc, char **argv)
     if (argc < 2) { fprintf(stderr, "usage: ti3ds-pc IMAGE.img [options...]\n"); return 2; }
     if (emu_boot(argv[1])) return 1;
     session_init(argv[1]);
+    /* The PC measures the calculator, so its 68000 costs what the real one's does (cycles.c):
+       MOVEM and register shifts from the datasheet. --tiemu-cycles (or TI3DS_TIEMU_CYCLES=1)
+       keeps TiEmu's counts, as the 3DS does; a replay uses whatever its recording used. */
+    ti3ds_datasheet = !getenv("TI3DS_TIEMU_CYCLES");
     for (i = 2; i < argc; i++) {
         const char *a = argv[i], *v = i + 1 < argc ? argv[i + 1] : NULL;
         if (!strcmp(a, "--archive") && v) { archive = !strcmp(v, "yes") ? LINK_ARCHIVE_YES : !strcmp(v, "no") ? LINK_ARCHIVE_NO : LINK_ARCHIVE_KEEP; i++; }
         else if (!strcmp(a, "--accurate")) fast = 0;
+        else if (!strcmp(a, "--tiemu-cycles")) ti3ds_datasheet = 0;
         else if (!strcmp(a, "--pair-code") && v) { session_set_pair_code(v); i++; }
         else if (!strcmp(a, "--replay") && v) {
             const char *dir = NULL; int every = 4;

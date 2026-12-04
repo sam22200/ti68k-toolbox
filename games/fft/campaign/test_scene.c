@@ -63,14 +63,29 @@ int main(void)
     for(i=0;i<1000&&st.step==0;i++)assert(sw_step(i%2?0:K_ENTER));
     assert(st.step==1&&st.open_stage==OPEN_DONE);
     for(i=0;i<30;i++)assert(sw_step(0));
-    press(K_ENTER);assert(st.step==2);
+    press(K_ENTER);assert(st.step==1&&st.open_clock>120);   // ENTER starts the card's wipe
+    for(i=0;i<40&&st.step==1;i++)assert(sw_step(0));
+    assert(st.step==2);
     for(i=0;i<30;i++)assert(sw_step(0));
-    press(K_ENTER);assert(st.step==3&&st.open_stage==OPEN_CHAPEL);
+    press(K_ENTER);
+    for(i=0;i<40&&st.step==2;i++)assert(sw_step(0));
+    assert(st.step==3&&st.open_stage==OPEN_CHAPEL);
     for(i=0;i<2000&&sw_step(i%2?0:K_ENTER);i++){}
     assert(i<2000&&chapter_completed());
     fail_picture=1;game_scenario(0);assert(!set&&!vbuf&&!picture_bytes&&W&&acache);
     fail_picture=0;game_scenario(0);assert(vbuf&&picture_bytes==6U*28*100);
     game_scenario(1);assert(vbuf&&picture_bytes==6U*20*100); // shrink on same-process reuse
+    {   // A title card goes out as it came in (skill ti-art-refs): the text is there in the
+        // hold, then wiped left to right to its background before the card leaves.
+        int x,y,text;
+        sw_init(2);
+        for(i=0;i<110&&st.open_clock<110;i++)assert(sw_step(0));
+        for(text=0,y=36;y<64;y++)for(x=0;x<160;x++)text+=sw_level(x,y)!=sw_level(x,10);
+        assert(text>50);
+        while(st.open_clock<149&&step_at(st.step)[0]==STEP_OVERLAY)assert(sw_step(0));
+        for(text=0,y=36;y<64;y++)for(x=0;x<160;x++)text+=sw_level(x,y)!=sw_level(x,10);
+        assert(text==0);
+    }
     sw_init(2);assert(step_at(0)[0]==STEP_OVERLAY);
     press(K_ENTER);assert(!chapter_completed());
     for(i=0;i<160&&sw_step(0);i++){}

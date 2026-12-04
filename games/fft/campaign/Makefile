@@ -328,13 +328,22 @@ battle-live-test: data/ffex.bin
 	cd x/qa/fxdata && ../battle-live
 test: battle-live-test
 
+.PHONY: rotation-covers-test
+# After every camera turn the units' covers are the new view's from the first frame (B18).
+rotation-covers-test: data/ffex.bin
+	@mkdir -p x/qa/fxdata
+	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
+	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 $(SHIP_FX) -DFFT_BAND_SLOTS=2 -o x/qa/rotation-covers check_rotation_covers.c $(RT_CORE) $(RT_SW)
+	cd x/qa/fxdata && ../rotation-covers
+test: rotation-covers-test
+
 # THE BATTLE GUARD: run before every commit that touches games/fft (skill ti-commit,
 # fft-combat-checks). The rules a player notices, on the SHIPPING flags, in seconds:
 # effects fit the pool and draw on every cast, the reach is right after any effect, an
 # area cast ends, every unit on screen is drawn, the keys do what the README says, whole
 # battles end at the original's walking pace.
 guard: effect-pool-test fx-navbuf-test fx-twice-test fx-parade-test debug-cast-test \
-       battle-keys-test units-drawn-test battle-live-test combat-fx-test catalog-fx-test real-check
+       battle-keys-test units-drawn-test battle-live-test rotation-covers-test combat-fx-test catalog-fx-test real-check
 	@echo "guard: every battle rule holds"
 
 .PHONY: real-check
