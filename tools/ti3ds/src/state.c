@@ -265,3 +265,62 @@ int tiemu_sav_import(const char *path, char *err, size_t errlen)
     return -1;
 }
 #endif
+
+/* ---- T3SD (state.h) ---- */
+uint32_t t3s_fnv(const uint8_t *p, size_t n)
+{
+    uint32_t h = 2166136261u;
+    while (n--) { h ^= *p++; h *= 16777619u; }
+    return h;
+}
+
+static uint32_t rd32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
+
+/* offset of the Flash block count in a T3S1, 0 if malformed */
+static size_t t3s_blocks_at(const uint8_t *p, size_t n)
+{
+    size_t at = 20 + 22 * 4;
+    int i;
+    if (n < at || memcmp(p, MAGIC, 4)) return 0;
+    for (i = 0; i < 3; i++) {                     /* io, io2, io3 */
+        if (at + 4 > n) return 0;
+        at += 4 + rd32(p + at);
+    }
+    at += rd32(p + 16);                           /* RAM */
+    at += (5 + 64 + 4 + 5) * 4;                   /* the misc hardware fields */
+    return at + 4 <= n ? at : 0;
+}
+
+size_t t3s_delta(const uint8_t *st, size_t n, const uint8_t *base, size_t bn, const char *base_name, uint8_t **out)
+{
+    size_t sa = t3s_blocks_at(st, n), ba = t3s_blocks_at(base, bn), at, bat, nl = strlen(base_name);
+    uint32_t nb, bnb, i;
+    const uint8_t **bblk;
+    Buf b = { 0 };
+    uint8_t len2[2] = { (uint8_t)nl, (uint8_t)(nl >> 8) };
+    *out = NULL;
+    if (!sa || !ba || nl > 1000) return 0;
+    nb = rd32(st + sa); bnb = rd32(base + ba);
+    if (!(bblk = calloc(bnb ? bnb : 1, sizeof *bblk))) return 0;
+    for (i = 0, bat = ba + 4; i < bnb; i++) {     /* the base's changed blocks, by index */
+        if (bat + 4 > bn) { free(bblk); return 0; }
+        if (rd32(base + bat)) { if (bat + 4 + 65536 > bn) { free(bblk); return 0; } bblk[i] = base + bat + 4; bat += 65536; }
+        bat += 4;
+    }
+    put(&b, "T3SD", 4); put32(&b, t3s_fnv(base, bn)); put(&b, len2, 2); put(&b, base_name, nl);
+    put(&b, st + 4, sa + 4 - 4);                  /* everything up to and with the block count */
+    for (i = 0, at = sa + 4; i < nb; i++) {
+        uint32_t f;
+        if (at + 4 > n) { free(b.p); free(bblk); return 0; }
+        f = rd32(st + at); at += 4;
+        if (!f) { put32(&b, 0); continue; }
+        if (at + 65536 > n) { free(b.p); free(bblk); return 0; }
+        if (i < bnb && bblk[i] && !memcmp(bblk[i], st + at, 65536)) put32(&b, 2);   /* as in the base */
+        else { put32(&b, 1); put(&b, st + at, 65536); }
+        at += 65536;
+    }
+    put(&b, st + at, n - at);                     /* the X1/X2/X3 extensions */
+    free(bblk);
+    *out = b.p;
+    return b.n;
+}

@@ -4,6 +4,7 @@
               [--accurate]] [--frames N] [--keys "HOME CLEAR ENTER"] [--type "fftstory()"]
               [--save F.t3s] [--shot F.png] [--hash] [--pair-code CODE]
               [--replay inputs.log [--png-dir DIR] [--every N]] (after --load start.t3s) [--serve PORT [--realtime]]
+              [--t3sd STATE.t3s BASE.t3s BASE_NAME OUT.t3s]   (a bug-report delta, state.h)
 */
 #include <stdio.h>
 #include <stdlib.h>
@@ -114,6 +115,14 @@ int main(int argc, char **argv)
         } else if (!strcmp(a, "--load") && v) {
             if (t3s_load_file(v, err, sizeof err)) { fprintf(stderr, "ti3ds: %s\n", err); return 1; }
             i++;
+        } else if (!strcmp(a, "--t3sd") && v && i + 3 < argc) {   /* --t3sd STATE BASE NAME OUT: a T3SD delta */
+            size_t n, bn, dn;
+            uint8_t *st = slurp(v, &n), *base = slurp(argv[i + 2], &bn), *d = NULL;
+            if (!st || !base || !(dn = t3s_delta(st, n, base, bn, argv[i + 3], &d))) { fprintf(stderr, "ti3ds: no delta\n"); return 1; }
+            { FILE *f = fopen(argv[i + 4], "wb"); if (!f || fwrite(d, 1, dn, f) != dn) return 1; fclose(f); }
+            printf("t3sd %zu -> %zu bytes\n", n, dn);
+            free(st); free(base); free(d);
+            i += 4;
         } else if (!strcmp(a, "--save") && v) {
             if (t3s_save_file(v)) { fprintf(stderr, "ti3ds: cannot write %s\n", v); return 1; }
             i++;

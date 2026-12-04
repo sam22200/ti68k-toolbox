@@ -76,14 +76,25 @@ Circle pad up (or Commands > Signaler un bug): the game is captured before any o
 The panel has the name (automatic, editable), "Joindre screenshot" (on by default, with a preview)
 and a description; each text field opens the system keyboard, and MIC records the console's
 microphone (16364 Hz, up to 60 s) sent to the gateway, which resamples it to 16 kHz and asks
-whisper (FR/auto: `ggml-small.bin` on :8178, EN: `ggml-small.en.bin` on :8179). Send writes
-`sdmc:/ti89/bug-reports/<id>/` (report.json, screenshot.png) first, then posts it; without the PC
-it stays pending and is resent every minute (no duplicate: the gateway dedupes by id). The PC
+whisper (FR/auto: `ggml-small.bin` on :8178, EN: `ggml-small.en.bin` on :8179); French by
+default (auto-detection cost ~7 s), the encoder sized to the clip (`audio_ctx`, never under 512):
+a sentence comes back in ~7 s on the console (2.5-3 s of whisper). A dictation has 30 s, its text
+goes only to the report it was made for, a failure shows in red. Send writes
+`sdmc:/ti89/bug-reports/<id>/` first, then posts the light report (JSON, pictures, input logs,
+~2 s); the states (3 MB each) follow one by one (`PUT /v1/bug-reports/<id>/<name>`) in the
+background, paused while a dictation or a send runs. Without the PC a report stays pending and is
+resent (1, 2, 4, then every 5 min; no duplicate: the gateway dedupes by id). The PC
 keeps `tools/ti3ds/bug-reports/<id>/` and `REPORT.md` (`ti-3ds bugs`, `ti-3ds bugs report`).
 
 Two modes, one report format (`src/bug.h`):
-- **Capture** (default): the screen, `state.t3s` (load it to stand at the bug) and the 10-20 s
-  before it as `pre.t3s` + `pre-inputs.log` (a checkpoint every 10 s, the inputs since).
+- **Capture** (default): the screen and the 10-20 s before the bug as `pre.t3s` +
+  `pre-inputs.log` (a checkpoint every 10 s, the inputs since); the gateway replays them to the
+  bug and writes `state.t3s` (load it to stand there). Only a pre-roll broken by a state load,
+  reset or link send makes the console send `state.t3s` itself.
+- States leave the console as T3SD deltas (`src/state.h`) against the pushed build it runs
+  (`base_state` in `ti3ds.cfg`, set when a `builds/.../state.t3s` is loaded): ~260 KB instead
+  of ~2.9 MB (the archived core + chapter is ~2.5 MB of Flash). The gateway rebuilds the T3S1
+  byte for byte, fetching that build from the console once (`bug-reports/.bases/`).
 - **● Timeline**: the segment starts a recording (a REC badge on the top screen, the counter on
   the bottom one) while you play; circle pad up stops it and reopens the panel. It stops by itself
   at the limit chosen in Options > Bugs (30, 60 by default, or 120 s). It sends `start.t3s` +
@@ -106,7 +117,7 @@ and at each push of another archive: nothing to start or stop.
 
 Gateway: `ti-3ds gateway --start-whisper` (SamWhispers in `~/workspace/SAMPLES/SamWhispers`,
 its whisper-server moved to port 8178, models `ggml-small.bin` + `ggml-small.en.bin`: CPU-only,
-a 5 s note takes ~7 s in English). Test in Azahar: a PulseAudio null sink as microphone
+a 4.5 s French note 2.5-3 s). Test in Azahar: a PulseAudio null sink as microphone
 (`pactl load-module module-null-sink sink_name=ti3ds_mic`, then `pactl set-sink-mute ti3ds_mic 0`:
 PipeWire creates it muted), `TI3DS_MIC_SOURCE=ti3ds_mic.monitor ./azahar.sh start`, and during
 the recording `paplay --device=ti3ds_mic build/sample-en.wav` (`test/make_sample.py`).
@@ -161,7 +172,9 @@ TiEmu's LCD, grey, high contrast), `bug_lang` (auto, fr, en),
 - Real New 3DS XL (2026-12-03, `cpu_x` 3.0 = the 804 MHz boost on): FFT opening and battle at
   57.8 fps, 100 % speed, 10 ms of emulation per 16.7 ms frame, any scale or filter. The 68000
   runs on core 2, paced on the clock; the main thread (screens, panels) never waits for a frame;
-  keys and API calls are applied between frames by the emulation thread (replays stay exact).
+  held keys are applied between frames by the emulation thread, API requests by the main thread
+  under the emulation lock (replays stay exact). Wi-Fi console -> PC: 545 KB/s with the network
+  threads above the UI thread (60 KB/s below it).
   LTO took a frame from ~17 to ~10 ms. Azahar's speed is not the console's: measure there
   (`ti-3ds monitor`, `/status` `emu_ms`).
 - Azahar at 804 MHz-equivalent: 60 fps, 100 % speed in the Gariland battle, menus and auto-battle.

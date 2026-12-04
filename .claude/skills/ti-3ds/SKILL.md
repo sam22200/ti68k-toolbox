@@ -54,9 +54,10 @@ description by keyboard or microphone (whisper through `tools/ti3ds/gateway.py`)
 copy until the gateway confirms. To analyse one: read report.json, look at the PNG, load the
 matching build (`game_build`) and reproduce with `keys`/`state`, `TI_TARGET=3ds fftmem.py`.
 
-Two modes, one format (`tools/ti3ds/src/bug.h`): a **capture** carries `state.t3s` (the bug) and
-a 10-20 s pre-roll (`pre.t3s` + `pre-inputs.log`); a **timeline** (the "● Timeline" segment, REC
+Two modes, one format (`tools/ti3ds/src/bug.h`): a **capture** carries a 10-20 s pre-roll
+(`pre.t3s` + `pre-inputs.log`), replayed by the gateway to `state.t3s` (the bug); a **timeline** (the "● Timeline" segment, REC
 badge, stopped by circle pad up or its 30/60/120 s limit) carries `start.t3s` + `inputs.log`. The
+states travel as T3SD deltas against the pushed build (~260 KB, rebuilt by the gateway). The
 gateway replays both on the PC host and writes `replay.json` (MATCH = same RAM hash as the
 console) and `timeline.gif`; `screenshot.png` may carry red pen annotations
 (`screenshot-raw.png` without).
@@ -95,6 +96,12 @@ console and step `ti-3ds frames N` while reading RAM: the replay runs the same c
 4. The real console last, by the user (speed is only known there).
 
 ## Pitfalls
+
+- Real-console traps Azahar hides (2026-12-03): network threads below the UI priority -> 60 KB/s
+  (above it: 545 KB/s); `readdir()` from the core-2 thread returned nothing (the API stays on the
+  main thread); closing a socket blocked in `accept()` took 15 s at exit (the listener is
+  non-blocking, polled every 100 ms); `socExit()` waits for threads in socket calls (quit cuts
+  every connection first). Each exit step is in the journal (`exit: ...`) with its time.
 
 - Azahar's microphone in tests: a PulseAudio null sink (`pactl load-module module-null-sink
   sink_name=ti3ds_mic`) is created MUTED by PipeWire: `pactl set-sink-mute ti3ds_mic 0`, start

@@ -474,7 +474,7 @@ static const Opt opt_display[] = {
     { "Afficher FPS / vitesse", "show_fps", 2, NULL, 1 },
 };
 static const Opt opt_bugs[] = {
-    { "Langue de la dictée", "bug_lang_i", 3, lang_names, 0 }, { "Joindre les states", "bug_states", 2, NULL, 1 },
+    { "Langue de la dictée", "bug_lang_i", 3, lang_names, 1 }, { "Joindre les states", "bug_states", 2, NULL, 1 },
     { "Durée max de la timeline", "timeline_i", 3, tl_names, 1 },
 };
 static const Opt opt_system[] = {
@@ -508,6 +508,7 @@ static u32 mic_datasize, mic_pos;
 static u8 *rec;
 static u32 rec_len;
 static char bug_status[96];
+static int bug_status_err;                  /* the status line in red: a failure the user must see */
 #define REC_MAX (16364u * 2u * 60u)
 
 /* annotation: strokes of points; a clear-all is a stroke too, so undo brings the drawing back */
@@ -519,15 +520,30 @@ static Stroke strokes[MAXSTROKES];
 static int npts, nstrokes, nshown, drawing;
 static int saved_npts, saved_nstrokes, saved_nshown;
 
-/* the worker: transcriptions and report sends without freezing the screens */
-enum { JOB_NONE, JOB_TRANSCRIBE, JOB_SEND, JOB_RETRY };
-static volatile int job, job_done, job_status;
-static Thread job_thread;
-static int job_field;
-static u8 *job_wav;
-static u32 job_wav_len;
-static char job_text[1024], job_dir[400];
-static int pending_count;
+/* background work, one slot per kind so that none waits for another: a dictation (30 s at most,
+   its text kept only for the report it was made for), the send of a report (light: JSON,
+   pictures, input logs), the resend of what is still pending (light reports, then the states,
+   one file per request); with the PC away the resend backs off to 5 min */
+enum { JOB_NONE, JOB_TRANSCRIBE, JOB_SEND, JOB_RETRY, JOB_KINDS };
+typedef struct { Thread th; volatile int done; int kind, status; } Job;
+static Job jobs[JOB_KINDS];
+#define BUSY(k) (jobs[k].kind != JOB_NONE)
+static u64 retry_wait = 60000;
+static int dict_field;
+static u8 *dict_wav;
+static u32 dict_wav_len;
+static char dict_text[1024], dict_bug[20], send_dir[400];
+static u64 dict_t0;                         /* when the audio left: the journal gives each dictation's time */
+static int pending_count, heavy_count;
+static volatile int bulk_yield;              /* set while a dictation or a send runs: the states wait */
+static volatile int quitting;                /* every background request stops at once */
+/* Envoyer: the report is written to the SD (6 MB of states, the PNGs) and its light part posted
+   by the send job, not the UI thread (it froze 2-3 s); the panel shows the phase meanwhile */
+static Bug send_bug;
+static volatile int send_phase;              /* 0 idle, 1 writing to the SD, 2 posting to the PC */
+static size_t send_bytes;
+static char send_err[120];
+static void bug_close(void);
 
 static const char *gateway(void) { return config_get("gateway", ""); }
 
@@ -580,8 +596,8 @@ static u8 *slurp(const char *path, u32 *n)
 /* POST one SD report, every attachment as a part named by its file; "sent" marks the PC's yes */
 static int send_report_dir(const char *dir)
 {
-    static const char *names[] = { "screenshot.png", "screenshot-raw.png", "state.t3s", "pre.t3s",
-                                   "pre-inputs.log", "start.t3s", "inputs.log" };
+    static const char *names[] = { "screenshot.png", "screenshot-raw.png", "pre-inputs.log", "inputs.log",
+                                   NULL, NULL, NULL };      /* the states follow one by one (send_state) */
     char path[460], url[200], reply[256], ctype[96];
     const char *bnd = "ti3dsBoundary7f3a91c2";
     u8 *parts[8] = { 0 }, *body;
@@ -593,6 +609,7 @@ static int send_report_dir(const char *dir)
     snprintf(path, sizeof path, "%s/report.json", dir);
     if (!(parts[7] = slurp(path, &lens[7]))) return 0;
     for (i = 0; i < 7; i++) {
+        if (!names[i]) continue;
         snprintf(path, sizeof path, "%s/%s", dir, names[i]);
         parts[i] = slurp(path, &lens[i]);
         total += lens[i];
@@ -611,7 +628,8 @@ static int send_report_dir(const char *dir)
     at += (size_t)snprintf((char *)body + at, cap - at, "\r\n--%s--\r\n", bnd);
     snprintf(url, sizeof url, "%s/v1/bug-reports", gateway());
     snprintf(ctype, sizeof ctype, "multipart/form-data; boundary=%s", bnd);
-    st = http_request("POST", url, config_get("token", ""), ctype, body, at, reply, sizeof reply, 30);
+    send_bytes = at;
+    st = http_request_ex("POST", url, config_get("token", ""), ctype, body, at, reply, sizeof reply, 30, &quitting);
     for (i = 0; i < 8; i++) free(parts[i]);
     free(body);
     if (st == 200 || st == 201) {
@@ -621,98 +639,184 @@ static int send_report_dir(const char *dir)
     return st;
 }
 
-static int count_pending(void)
+static const char *heavy_names[] = { "state.t3s", "pre.t3s", "start.t3s" };
+
+/* reports not sent at all; states still to upload for the sent ones */
+static void count_pending(void)
 {
-    char path[200];
+    char path[260];
     DIR *d = opendir(ROOT "/bug-reports");
     struct dirent *e;
     struct stat st;
-    int n = 0;
-    if (!d) return 0;
+    unsigned i;
+    pending_count = heavy_count = 0;
+    if (!d) return;
     while ((e = readdir(d))) {
         if (e->d_name[0] == '.') continue;
         snprintf(path, sizeof path, ROOT "/bug-reports/%s/sent", e->d_name);
-        if (stat(path, &st)) n++;
+        if (stat(path, &st)) { pending_count++; continue; }
+        for (i = 0; i < 3; i++) {
+            char mark[300];
+            snprintf(path, sizeof path, ROOT "/bug-reports/%s/%s", e->d_name, heavy_names[i]);
+            snprintf(mark, sizeof mark, ROOT "/bug-reports/%s/sent-%s", e->d_name, heavy_names[i]);
+            if (!stat(path, &st) && stat(mark, &st)) heavy_count++;
+        }
     }
     closedir(d);
-    return n;
+}
+
+/* PUT one state of a report already sent; "sent-<name>" marks the PC's yes */
+static int send_state(const char *dir, const char *id, const char *name)
+{
+    char path[460], url[300], reply[128];
+    u32 n;
+    u8 *data;
+    int st;
+    FILE *f;
+    snprintf(path, sizeof path, "%s/%s", dir, name);
+    if (!(data = slurp(path, &n))) return 0;
+    snprintf(url, sizeof url, "%s/v1/bug-reports/%s/%s", gateway(), id, name);
+    st = http_request_ex("PUT", url, config_get("token", ""), "application/octet-stream", data, n, reply, sizeof reply,
+                         120, &bulk_yield);
+    free(data);
+    if (st == 200 || st == 201) {
+        snprintf(path, sizeof path, "%s/sent-%s", dir, name);
+        if ((f = fopen(path, "w"))) { fputs("ok\n", f); fclose(f); }
+    }
+    return st;
+}
+
+static int resend(void)
+{
+    DIR *d;
+    struct dirent *e;
+    struct stat st;
+    char url[200], r[64];
+    int status = 0, pass;
+    unsigned i;
+    snprintf(url, sizeof url, "%s/health", gateway());      /* the PC first: 2 s, not minutes */
+    if (http_request_ex("GET", url, config_get("token", ""), NULL, NULL, 0, r, sizeof r, 2, &quitting) != 200) return -1;
+    for (pass = 0; pass < 2; pass++) {                    /* light reports first, then the states */
+        if (!(d = opendir(ROOT "/bug-reports"))) return 0;
+        while ((e = readdir(d))) {
+            char dir[200], mark[260];
+            if (e->d_name[0] == '.') continue;
+            snprintf(dir, sizeof dir, ROOT "/bug-reports/%s", e->d_name);
+            snprintf(mark, sizeof mark, "%s/sent", dir);
+            if (quitting) break;
+            if (pass == 0) { if (stat(mark, &st)) status = send_report_dir(dir); continue; }
+            if (stat(mark, &st)) continue;
+            for (i = 0; i < 3; i++) {
+                char path[300];
+                snprintf(path, sizeof path, "%s/%s", dir, heavy_names[i]);
+                snprintf(mark, sizeof mark, "%s/sent-%s", dir, heavy_names[i]);
+                if (bulk_yield) { closedir(d); return 0; }   /* a dictation or a send first */
+                if (!stat(path, &st) && stat(mark, &st)) {
+                    status = send_state(dir, e->d_name, heavy_names[i]);
+                    if (status != 200 && status != 201) { closedir(d); return status; }
+                }
+            }
+        }
+        closedir(d);
+    }
+    return status;
 }
 
 static void worker(void *arg)
 {
-    (void)arg;
-    if (job == JOB_TRANSCRIBE) {
+    Job *j = arg;
+    if (j->kind == JOB_TRANSCRIBE) {
         char url[200];
-        int li = config_get_int("bug_lang_i", 0);
-        snprintf(url, sizeof url, "%s/v1/transcriptions?language=%s", gateway(), lang_keys[li >= 0 && li < 3 ? li : 0]);
-        job_status = http_request("POST", url, config_get("token", ""), "audio/wav", job_wav, job_wav_len,
-                                  job_text, sizeof job_text, 90);
-    } else if (job == JOB_SEND) {
-        job_status = send_report_dir(job_dir);
-    } else if (job == JOB_RETRY) {
-        DIR *d = opendir(ROOT "/bug-reports");
-        struct dirent *e;
-        struct stat st;
-        job_status = 0;
-        while (d && (e = readdir(d))) {
-            char dir[200], mark[240];
-            if (e->d_name[0] == '.') continue;
-            snprintf(dir, sizeof dir, ROOT "/bug-reports/%s", e->d_name);
-            snprintf(mark, sizeof mark, "%s/sent", dir);
-            if (stat(mark, &st)) job_status = send_report_dir(dir);
-        }
-        if (d) closedir(d);
+        int li = config_get_int("bug_lang_i", 1);   /* French by default: auto-detection cost ~7 s */
+        snprintf(url, sizeof url, "%s/v1/transcriptions?language=%s", gateway(), lang_keys[li >= 0 && li < 3 ? li : 1]);
+        j->status = http_request_ex("POST", url, config_get("token", ""), "audio/wav", dict_wav, dict_wav_len,
+                                    dict_text, sizeof dict_text, 30, &quitting);
+    } else if (j->kind == JOB_SEND) {
+        int bad = bug_write(&send_bug, send_dir, sizeof send_dir, send_err, sizeof send_err);
+        bug_free(&send_bug);
+        if (bad) j->status = -2;
+        else if (!gateway()[0]) j->status = -3;
+        else { send_phase = 2; j->status = send_report_dir(send_dir); }
     }
-    job_done = 1;
+    else if (j->kind == JOB_RETRY) j->status = resend();
+    j->done = 1;
 }
 
 static int job_start(int kind)
 {
     s32 prio = 0x30;
-    if (job) return -1;
-    job = kind; job_done = 0; job_status = 0;
+    Job *j = &jobs[kind];
+    if (BUSY(kind)) return -1;
+    j->kind = kind; j->done = 0; j->status = 0;
     svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
-    job_thread = threadCreate(worker, NULL, 32 * 1024, prio + 1, -2, false);
-    if (!job_thread) { job = JOB_NONE; return -1; }
+    if (kind != JOB_RETRY) bulk_yield = 1;
+    /* dictation and send above the UI thread (below it, transfers ran at 60 KB/s); the background
+       resend of the 3 MB states below it, so that it never makes the game stutter */
+    if (!(j->th = threadCreate(worker, j, 32 * 1024, kind == JOB_RETRY ? prio + 1 : prio - 1, -2, false))) { j->kind = JOB_NONE; return -1; }
     return 0;
 }
 
 static void job_poll(void)
 {
     char t[700];
-    if (!job || !job_done) return;
-    threadJoin(job_thread, U64_MAX);
-    threadFree(job_thread);
-    if (job == JOB_TRANSCRIBE) {
-        if (job_status == 200) {
-            json_text(job_text, t, sizeof t);
-            if (!t[0]) snprintf(bug_status, sizeof bug_status, "Rien de reconnu, réessaie");
-            else {
-                char *f = job_field == REC_NAME ? bug.title : bug.desc;
-                size_t cap = job_field == REC_NAME ? sizeof bug.title : sizeof bug.desc;
-                if (job_field == REC_NAME || !f[0]) snprintf(f, cap, "%s", t);
-                else { strncat(f, " ", cap - strlen(f) - 1); strncat(f, t, cap - strlen(f) - 1); }
-                snprintf(bug_status, sizeof bug_status, "Dictée ajoutée");
+    int k;
+    for (k = 1; k < JOB_KINDS; k++) {
+        Job *j = &jobs[k];
+        if (!BUSY(k) || !j->done) continue;
+        threadJoin(j->th, U64_MAX);
+        threadFree(j->th);
+        if (k == JOB_TRANSCRIBE) {
+            int here = (panel == P_BUG || panel == P_ANNOT) && !strcmp(dict_bug, bug.id);
+            if (!here) session_log("bug dictation dropped: its report was closed");
+            else if (j->status == 200) {
+                json_text(dict_text, t, sizeof t);
+                if (!t[0]) snprintf(bug_status, sizeof bug_status, "Rien de reconnu, réessaie");
+                else {
+                    char *f = dict_field == REC_NAME ? bug.title : bug.desc;
+                    size_t cap = dict_field == REC_NAME ? sizeof bug.title : sizeof bug.desc;
+                    if (dict_field == REC_NAME || !f[0]) snprintf(f, cap, "%s", t);
+                    else { strncat(f, " ", cap - strlen(f) - 1); strncat(f, t, cap - strlen(f) - 1); }
+                    snprintf(bug_status, sizeof bug_status, "Dictée ajoutée");
+                    bug_status_err = 0;
+                }
+                session_log("bug dictation: %d chars in %.1f s", (int)strlen(t), (osGetTime() - dict_t0) / 1000.0);
+            } else {
+                snprintf(bug_status, sizeof bug_status, j->status ? "Transcription échouée (PC : erreur %d). Tape le texte."
+                         : "Transcription échouée en 30 s (PC injoignable ou lent). Tape le texte.", j->status);
+                bug_status_err = 1;
+                session_log("bug dictation failed: %d after %.1f s", j->status, (osGetTime() - dict_t0) / 1000.0);
             }
-            session_log("bug dictation: %d chars", (int)strlen(t));
-        } else {
-            snprintf(bug_status, sizeof bug_status, job_status ? "PC : erreur %d (Whisper ?)" : "PC injoignable : audio gardé sur SD", job_status);
-            session_log("bug dictation failed: %d", job_status);
+            free(dict_wav); dict_wav = NULL;
+        } else if (k == JOB_SEND) {
+            char m[96];
+            send_phase = 0;
+            bug_close();
+            if (j->status == -2) snprintf(m, sizeof m, "%s", send_err);
+            else if (j->status == -3) snprintf(m, sizeof m, "Bug écrit sur SD (PC non appairé)");
+            else if (j->status == 200 || j->status == 201)
+                snprintf(m, sizeof m, "Bug envoyé au PC (%u Ko, les states suivent)", (unsigned)(send_bytes + 1023) / 1024);
+            else snprintf(m, sizeof m, j->status ? "Bug refusé par le PC (%d), gardé sur SD" : "PC injoignable : bug gardé sur SD, renvoi auto", j->status);
+            say(m);
+            session_log("bug send: %s (%d, %u bytes)", j->status == 200 || j->status == 201 ? "sent" : "kept", j->status, (unsigned)send_bytes);
+            *bug_kick() = 1;                                /* its states follow in the resend */
+        } else if (k == JOB_RETRY) {
+            if (j->status == 200 || j->status == 201) { session_log("pending bug reports resent"); retry_wait = 60000; }
+            else if (j->status < 0) retry_wait = retry_wait * 2 > 300000 ? 300000 : retry_wait * 2;   /* PC away: up to 5 min */
         }
-        free(job_wav); job_wav = NULL;
-    } else if (job == JOB_SEND) {
-        if (job_status == 200 || job_status == 201) say("Bug envoyé au PC");
-        else say(job_status ? "Bug refusé par le PC, gardé sur SD" : "Bug en attente (PC injoignable)");
-        session_log("bug send: %s (%d)", job_status == 200 || job_status == 201 ? "sent" : "pending", job_status);
-    } else if (job == JOB_RETRY && (job_status == 200 || job_status == 201)) session_log("pending bug reports resent");
-    job = JOB_NONE;
-    pending_count = count_pending();
-    bot_dirty = 1;
+        j->kind = JOB_NONE;
+        if (!BUSY(JOB_TRANSCRIBE) && !BUSY(JOB_SEND)) {
+            if (bulk_yield && heavy_count) *bug_kick() = 1;   /* the states resume */
+            bulk_yield = 0;
+        }
+        count_pending();
+        bot_dirty = 1;
+    }
 }
 
 static void mic_start(int field)
 {
-    if (recording || job) return;
+    if (recording) return;
+    if (BUSY(JOB_TRANSCRIBE)) { snprintf(bug_status, sizeof bug_status, "Dictée précédente en cours (30 s max)"); return; }
     if (!micbuf) micbuf = memalign(0x1000, micbuf_size);
     if (!micbuf || micInit(micbuf, micbuf_size)) { snprintf(bug_status, sizeof bug_status, "Micro indisponible"); return; }
     mic_datasize = micGetSampleDataSize();
@@ -749,19 +853,22 @@ static void mic_stop(void)
     mic_poll();
     MICU_StopSampling();
     micExit();
-    job_field = recording;
+    dict_field = recording;
     recording = REC_NONE;
     if (rec_len < 16364) { snprintf(bug_status, sizeof bug_status, "Audio trop court"); return; }
-    job_wav_len = 44 + rec_len;
-    job_wav = malloc(job_wav_len);
-    wav_header(job_wav, rec_len, 16364);
-    memcpy(job_wav + 44, rec, rec_len);
+    dict_wav_len = 44 + rec_len;
+    dict_wav = malloc(dict_wav_len);
+    wav_header(dict_wav, rec_len, 16364);
+    memcpy(dict_wav + 44, rec, rec_len);
     mkdir(ROOT "/bug-reports", 0777); mkdir(ROOT "/bug-reports/.drafts", 0777);
-    snprintf(path, sizeof path, ROOT "/bug-reports/.drafts/%s-%s.wav", bug.id, job_field == REC_NAME ? "name" : "desc");
-    if ((f = fopen(path, "wb"))) { fwrite(job_wav, 1, job_wav_len, f); fclose(f); }
-    if (!gateway()[0]) { snprintf(bug_status, sizeof bug_status, "Pas de PC appairé : audio gardé sur SD"); free(job_wav); job_wav = NULL; return; }
+    snprintf(path, sizeof path, ROOT "/bug-reports/.drafts/%s-%s.wav", bug.id, dict_field == REC_NAME ? "name" : "desc");
+    if ((f = fopen(path, "wb"))) { fwrite(dict_wav, 1, dict_wav_len, f); fclose(f); }
+    if (!gateway()[0]) { snprintf(bug_status, sizeof bug_status, "Pas de PC appairé : audio gardé sur SD"); free(dict_wav); dict_wav = NULL; return; }
+    snprintf(dict_bug, sizeof dict_bug, "%s", bug.id);
+    dict_t0 = osGetTime();
     snprintf(bug_status, sizeof bug_status, "Transcription sur le PC…");
-    job_start(JOB_TRANSCRIBE);
+    bug_status_err = 0;
+    if (job_start(JOB_TRANSCRIBE)) { snprintf(bug_status, sizeof bug_status, "Transcription impossible"); free(dict_wav); dict_wav = NULL; }
 }
 
 static void timeline_max_from_settings(void)
@@ -779,6 +886,7 @@ static void bug_open(int mode)
     bug_capture(&bug, mode);                  /* the game as it is, before any overlay */
     npts = nstrokes = nshown = drawing = 0;
     snprintf(bug_status, sizeof bug_status, "%s", gateway()[0] ? "Émulation en pause" : "PC non appairé : rapport gardé sur SD");
+    bug_status_err = 0;
     if (mode == BUG_TIMELINE)
         snprintf(bug_status, sizeof bug_status, "Timeline : %.1f s enregistrées%s", bug.frames / 60.0, bug.broken ? " (rejeu impossible)" : "");
     prev_speed = session_speed() ? session_speed() : 1;
@@ -824,12 +932,22 @@ static void edit_field(char *field, size_t cap, const char *hint, int multiline)
 static void bug_submit(void)
 {
     char err[120];
-    if (job) return;
-    if (bug_write(&bug, job_dir, sizeof job_dir, err, sizeof err)) { say(err); return; }
-    bug_close();
-    if (gateway()[0]) { *bug_kick() = 0; job_start(JOB_SEND); say("Bug écrit sur SD, envoi au PC…"); }
-    else say("Bug écrit sur SD (PC non appairé)");
-    pending_count = count_pending();
+    if (BUSY(JOB_TRANSCRIBE) && !strcmp(dict_bug, bug.id)) {        /* its text is on its way */
+        snprintf(bug_status, sizeof bug_status, "Dictée en cours : envoi possible dans quelques secondes");
+        bot_dirty = 1; return;
+    }
+    (void)err;
+    if (send_phase || BUSY(JOB_SEND)) return;             /* already on its way */
+    send_bug = bug;                                       /* the job owns the states and the drawing now */
+    bug.annot = NULL; bug.state = NULL; bug.pre = NULL; bug.inputs = NULL;
+    send_phase = 1;
+    if (job_start(JOB_SEND)) {                            /* no thread: give everything back */
+        send_phase = 0;
+        bug.annot = send_bug.annot; bug.state = send_bug.state; bug.pre = send_bug.pre; bug.inputs = send_bug.inputs;
+        memset(&send_bug, 0, sizeof send_bug);
+        snprintf(bug_status, sizeof bug_status, "Envoi impossible, réessaie"); bug_status_err = 1;
+    }
+    bot_dirty = 1;
 }
 
 /* annotation mask from the visible strokes (those after the last clear) */
@@ -936,8 +1054,18 @@ static void draw_bug_panel(void)
     else text(&font_body, 10, 134, "Toucher pour écrire…", C_MUTED);
     circle(176, 174, 9, recording == REC_DESC ? C_DANGER : C_ACCENT);
     icon(I_MIC, 168, 166, C_TXT, recording == REC_DESC ? C_DANGER : C_ACCENT);
-    text_wrap(&font_small, 198, 168, 118, 2, bug_status, recording ? C_DANGER : C_WARN);
-    button(4, 196, 152, 28, job ? "…" : "Envoyer", 1);
+    if (BUSY(JOB_TRANSCRIBE) && !strcmp(dict_bug, bug.id))       /* the dictation's seconds, live */
+        snprintf(bug_status, sizeof bug_status, "Transcription sur le PC… %d s / 30", (int)((osGetTime() - dict_t0) / 1000));
+    text_wrap(&font_small, 198, 168, 118, 2, bug_status, recording || bug_status_err ? C_DANGER : C_WARN);
+    if (send_phase) {                                     /* what Envoyer is doing, with a spinner */
+        int i2, lit = (int)(osGetTime() / 90) % 8;
+        static const signed char sx[8] = { 0, 4, 6, 4, 0, -4, -6, -4 }, sy[8] = { -6, -4, 0, 4, 6, 4, 0, -4 };
+        button(4, 196, 152, 28, send_phase == 1 ? "    Écriture SD…" : "    Envoi au PC…", 1);
+        for (i2 = 0; i2 < 8; i2++)
+            circle(30 + sx[i2], 210 + sy[i2], i2 == lit ? 2.2f : 1.4f, i2 == lit ? C_TXT : RGB(150, 190, 240));
+        snprintf(bug_status, sizeof bug_status, send_phase == 1 ? "Écriture du rapport sur la carte SD…" : "Envoi au PC (rapport léger, ~70 Ko)…");
+        bug_status_err = 0;
+    } else button(4, 196, 152, 28, "Envoyer", 1);
     button(164, 196, 152, 28, "Annuler", 0);
 }
 
@@ -1282,8 +1410,8 @@ static void touch_panel(int x, int y, int down_edge)
     if (panel == P_ANNOT) { touch_annot(x, y, down_edge); return; }
     if (!down_edge) return;
     if (panel == P_BUG) {
+        if (send_phase) return;                       /* writing / sending: the panel waits */
         if (recording) { mic_stop(); bot_dirty = 1; return; }
-        if (job) return;
         if (hit(x, y, 161, 31, 155, 22) && bug.mode == BUG_SNAPSHOT) { timeline_start(); return; }
         if (hit(x, y, 4, 67, 160, 24)) edit_field(bug.title, sizeof bug.title, "Nom du bug", 0);
         else if (hit(x, y, 165, 67, 25, 24)) mic_start(REC_NAME);
@@ -1372,9 +1500,10 @@ static void host_info(char *out, size_t n)
 }
 
 /* the 68000 runs on its own core (core 2 on the New 3DS), paced on the clock. Between two frames
-   it applies the held keys and serves the API, then publishes the LCD: inputs still land between
-   frames (replays stay exact). The main loop (screens, panels) never waits for a frame: it takes
-   emu_lock only for one-off actions (shortcuts, taps, panels) */
+   it applies the held keys, then publishes the LCD: inputs still land between frames (replays
+   stay exact). The main loop (screens, panels) never waits for a frame: it takes emu_lock only
+   for one-off actions (shortcuts, taps, panels) and API requests. The API stays on the main
+   thread: on the real console readdir() returned nothing from the core-2 thread (Azahar listed) */
 
 static void emu_main(void *arg)
 {
@@ -1388,7 +1517,6 @@ static void emu_main(void *arg)
         int ran = 0;
         if (due > done + 12 || due + 1 < done) { t0 = now; done = 0; due = 0; }   /* a stall: no spiral */
         LightLock_Lock(&emu_lock);
-        http_service();
         if (emu_booted())
             for (i = 0; i < 128; i++)
                 if (held_shared[i] != applied[i]) { applied[i] = held_shared[i]; session_hold(i, applied[i]); }
@@ -1441,18 +1569,8 @@ int main(void)
     session_log("ti3ds %s started", TI3DS_GIT);
     api_host_info = host_info;
     boot_image();
-    /* the API only once the calculator is up: a request arriving while the image loads killed
-       Azahar about one start in three (no guest exception logged); it still starts without an
-       image, for ti-3ds image */
-    socbuf = memalign(0x1000, 0x100000);
-    if (!socbuf || socInit(socbuf, 0x100000)) { say("Wi-Fi : socInit a échoué"); toast_frames = 600; }
-    else {
-        ip = (u32)gethostid();
-        if (http_start_thread(config_get_int("port", 8089))) { char m[80]; snprintf(m, sizeof m, "HTTP : %s", http_error()); say(m); toast_frames = 600; }
-        else session_log("API on %s:%d", inet_ntoa(*(struct in_addr *)&ip), http_port());
-    }
     scan_files();
-    pending_count = count_pending();
+    count_pending();
     if (!config_get("token", "")[0] && !config_get_int("pair_prompted", 0)) pair_open();   /* first launch */
     LightLock_Init(&emu_lock); LightLock_Init(&snap_lock);
     emu_run = 1;
@@ -1469,6 +1587,16 @@ int main(void)
         }
         session_log("emulation thread on core %d", emu_core);
     }
+    /* the API last, just before the loop (after the boot, the SD scan and the emulation thread): a request arriving while the image loads killed
+       Azahar about one start in three (no guest exception logged); it still starts without an
+       image, for ti-3ds image */
+    socbuf = memalign(0x1000, 0x100000);
+    if (!socbuf || socInit(socbuf, 0x100000)) { say("Wi-Fi : socInit a échoué"); toast_frames = 600; }
+    else {
+        ip = (u32)gethostid();
+        if (http_start_thread(config_get_int("port", 8089))) { char m[80]; snprintf(m, sizeof m, "HTTP : %s", http_error()); say(m); toast_frames = 600; }
+        else session_log("API on %s:%d", inet_ntoa(*(struct in_addr *)&ip), http_port());
+    }
     while (aptMainLoop() && !quit) {
         u32 down, held, i;
         touchPosition tp;
@@ -1481,11 +1609,11 @@ int main(void)
         if (locked) LightLock_Lock(&emu_lock);
         /* circle pad: bug report (or stop the timeline), screenshot, scale, anti-aliasing on/off */
         if (down & KEY_CPAD_UP) {
-            if (panel == P_BUG) { session_log("bug report cancelled"); bug_close(); }   /* up again: close */
+            if (panel == P_BUG) { if (!send_phase) { session_log("bug report cancelled"); bug_close(); } }   /* up again: close */
             else if (session_recording()) bug_open(BUG_TIMELINE);
             else bug_open(BUG_SNAPSHOT);
         }
-        if ((down & KEY_B) && panel == P_BUG && !recording) { session_log("bug report cancelled"); bug_close(); }
+        if ((down & KEY_B) && panel == P_BUG && !recording && !send_phase) { session_log("bug report cancelled"); bug_close(); }
         if (down & KEY_CPAD_DOWN) shot();
         if (down & KEY_CPAD_LEFT) { cycle("scale", 3, 1); say(scale_names[config_get_int("scale", 1)]); }
         if (down & KEY_CPAD_RIGHT) toggle_aa();
@@ -1511,9 +1639,10 @@ int main(void)
         }
         if (locked) LightLock_Unlock(&emu_lock);
         for (i = 0; i < 128; i++) held_shared[i] = (u8)held_now[i];   /* applied by the emulation thread */
+        if (http_pending()) { LightLock_Lock(&emu_lock); http_service(); LightLock_Unlock(&emu_lock); }
         mic_poll();
         job_poll();
-        if (!job && gateway()[0] && (*bug_kick() || (pending_count && osGetTime() - t_retry > 60000))) {
+        if (!BUSY(JOB_RETRY) && gateway()[0] && (*bug_kick() || ((pending_count || heavy_count) && osGetTime() - t_retry > retry_wait))) {
             t_retry = osGetTime(); *bug_kick() = 0;
             job_start(JOB_RETRY);                       /* reports made by the API, or still pending */
         }
@@ -1526,6 +1655,8 @@ int main(void)
         if (top_dirty) { render_top(); top_dirty = 0; }
         if (toast_frames > 0 && --toast_frames == 0) bot_dirty = 1;
         if (panel == P_LOG && frames_in_sec % 30 == 0) bot_dirty = 1;
+        if (panel == P_BUG && BUSY(JOB_TRANSCRIBE) && frames_in_sec % 30 == 0) bot_dirty = 1;
+        if (panel == P_BUG && send_phase && frames_in_sec % 4 == 0) bot_dirty = 1;   /* the spinner turns */
         if (bot_dirty) { target(bot_img, BOT_W); draw_bottom(); bot_dirty = 0; }
         fb = (u16 *)gfxGetFramebuffer(GFX_TOP, GFX_LEFT, NULL, NULL);
         memcpy(fb, top_img, sizeof top_img);
@@ -1548,13 +1679,35 @@ int main(void)
             if (config_get_int("show_fps", 1) && !panel) bot_dirty = 1;
         }
     }
+    /* every step in the SD journal: the real console hung on "Vous allez quitter le logiciel"
+       (Azahar quit cleanly); the last line written says where */
+    session_log("exit: main loop left (%s)", quit ? "Quitter" : "HOME / close");
     emu_run = 0;
-    if (emu_thread) { threadJoin(emu_thread, U64_MAX); threadFree(emu_thread); }
+    if (emu_thread) {
+        int r = (int)threadJoin(emu_thread, 3000000000ULL);
+        session_log("exit: emulation thread %s", r ? "still running" : "joined");
+        if (!r) threadFree(emu_thread);
+    }
     if (emu_booted() && config_get_int("resume", 1)) { char err[80]; session_state_save("last", err, sizeof err); }
-    session_log("quit");
-    http_stop();
+    {   /* threads blocked in a socket can make socExit() hang: stop the microphone, cut the
+           connections, give each worker 2 s, then the network */
+        int k;
+        if (recording) { MICU_StopSampling(); micExit(); recording = REC_NONE; session_log("exit: microphone off"); }
+        quitting = 1; bulk_yield = 1;             /* every request and the resend stop at once */
+        http_abort_all();
+        for (k = 1; k < JOB_KINDS; k++)
+            if (BUSY(k)) {
+                int r = (int)threadJoin(jobs[k].th, 2000000000ULL);
+                session_log("exit: job %d %s", k, r ? "still running" : "joined");
+                if (!r) { threadFree(jobs[k].th); jobs[k].kind = JOB_NONE; }
+            }
+    }
+    session_log("exit: API %s", http_stop() ? "stopped" : "thread still running");
     socExit();
+    session_log("exit: network closed");
+    osSetSpeedupEnable(false);                    /* the console back to its own clock */
     ptmuExit();
     gfxExit();
+    session_log("exit: done, back to the system");
     return 0;
 }

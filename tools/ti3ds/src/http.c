@@ -76,6 +76,21 @@ static void set_nonblock(int s, int on)
     int f = fcntl(s, F_GETFL, 0);
     fcntl(s, F_SETFL, on ? f | O_NONBLOCK : f & ~O_NONBLOCK);
 }
+/* every open connection (client and server side), so that quitting can cut them: on the 3DS
+   socExit() waited for a thread blocked in a send (a 3 MB state on its way) and the app hung */
+static volatile int open_socks[16];             /* fd + 1, 0 = free */
+static void sock_track(int s, int on)
+{
+    int i;
+    for (i = 0; i < 16; i++)
+        if (on ? !open_socks[i] : open_socks[i] == s + 1) { open_socks[i] = on ? s + 1 : 0; return; }
+}
+void http_abort_all(void)
+{
+    int i;
+    for (i = 0; i < 16; i++) if (open_socks[i]) shutdown(open_socks[i] - 1, SHUT_RDWR);
+}
+
 /* recv on a non-blocking socket: data (>0), end (0), error (-1) or nothing before the deadline (-2) */
 static ssize_t recv_until(int s, void *buf, size_t n, uint64_t deadline)
 {
@@ -88,16 +103,35 @@ static ssize_t recv_until(int s, void *buf, size_t n, uint64_t deadline)
     }
 }
 
-int http_request(const char *method, const char *url, const char *token, const char *ctype,
-                 const uint8_t *body, size_t len, char *resp, size_t n, int timeout_s)
+/* send on a non-blocking socket until done, the deadline or *cancel */
+static int send_until(int s, const void *p, size_t n, uint64_t end, volatile int *cancel)
+{
+    const uint8_t *b = p;
+    while (n) {
+        ssize_t k;
+        if ((cancel && *cancel) || now_ms() >= end) return -1;
+        k = send(s, b, n > 32768 ? 32768 : n, 0);
+        if (k < 0) {
+            if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) return -1;
+            nap_ms(); continue;
+        }
+        b += k; n -= (size_t)k;
+    }
+    return 0;
+}
+
+/* timeout_s bounds the whole request (connect, send, answer), not just the answer: a dictation
+   stuck behind a 3 MB upload took 2-3 min; cancel (may be NULL) stops it at once */
+int http_request_ex(const char *method, const char *url, const char *token, const char *ctype,
+                    const uint8_t *body, size_t len, char *resp, size_t n, int timeout_s, volatile int *cancel)
 {
     char host[128], head[512];
     const char *p = url, *path;
-    int port = 80, s, status = 0;
+    int port = 80, s, status = 0, sz = 32768;
     size_t got = 0, hl;
     struct sockaddr_in a;
-    struct timeval tv;
-    static char buf[16384];
+    char *buf;
+    uint64_t end = now_ms() + (uint64_t)timeout_s * 1000;
     if (n) resp[0] = 0;
     if (!strncmp(p, "http://", 7)) p += 7;
     path = strchr(p, '/');
@@ -109,42 +143,46 @@ int http_request(const char *method, const char *url, const char *token, const c
     memset(&a, 0, sizeof a);
     a.sin_family = AF_INET; a.sin_port = htons((uint16_t)port);
     if (!inet_aton(host, &a.sin_addr)) return 0;                /* the paired PC: an IP address */
-    if ((s = socket(AF_INET, SOCK_STREAM, 0)) < 0) return 0;
-    (void)tv;
-    {   /* connect with a deadline (the 3DS has no SO_RCVTIMEO): non-blocking, asked again until
-           it says connected (EISCONN) */
-        uint64_t end = now_ms() + (uint64_t)timeout_s * 1000;
-        set_nonblock(s, 1);
-        while (connect(s, (struct sockaddr *)&a, sizeof a)) {
-            if (errno == EISCONN) break;
-            if ((errno != EINPROGRESS && errno != EALREADY && errno != EAGAIN && errno != EINTR) || now_ms() >= end) {
-                close(s); return 0;
-            }
-            nap_ms();
-        }
-        set_nonblock(s, 0);
+    if (!(buf = malloc(16384))) return 0;                       /* per call: threads send at once */
+    if ((s = socket(AF_INET, SOCK_STREAM, 0)) < 0) { free(buf); return 0; }
+    sock_track(s, 1);
+    setsockopt(s, SOL_SOCKET, SO_SNDBUF, &sz, sizeof sz);
+    set_nonblock(s, 1);
+    while (connect(s, (struct sockaddr *)&a, sizeof a)) {   /* asked again until connected (EISCONN) */
+        if (errno == EISCONN) break;
+        if ((errno != EINPROGRESS && errno != EALREADY && errno != EAGAIN && errno != EINTR)
+            || now_ms() >= end || (cancel && *cancel)) goto out;
+        nap_ms();
     }
     snprintf(head, sizeof head, "%s %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\nContent-Length: %zu\r\n"
              "%s%s%s%s%s\r\n", method, path, host, len,
              ctype ? "Content-Type: " : "", ctype ? ctype : "", ctype ? "\r\n" : "",
              token && token[0] ? "X-TI3DS-Token: " : "", token && token[0] ? token : "");
     if (token && token[0]) strcat(head, "\r\n");
-    if (send_all(s, head, strlen(head)) || (len && send_all(s, body, len))) { close(s); return 0; }
-    set_nonblock(s, 1);
+    if (send_until(s, head, strlen(head), end, cancel) || (len && send_until(s, body, len, end, cancel))) goto out;
     for (;;) {
-        ssize_t k = recv_until(s, buf + got, sizeof buf - 1 - got, now_ms() + (uint64_t)timeout_s * 1000);
+        ssize_t k;
+        if (cancel && *cancel) break;
+        k = recv_until(s, buf + got, 16383 - got, end);
         if (k <= 0) break;
         got += (size_t)k;
-        if (got >= sizeof buf - 1) break;
+        if (got >= 16383) break;
     }
-    close(s);
     buf[got] = 0;
-    if (sscanf(buf, "HTTP/%*s %d", &status) != 1) return 0;
-    {
+    if (sscanf(buf, "HTTP/%*s %d", &status) == 1) {
         char *b = strstr(buf, "\r\n\r\n");
         if (b && n) snprintf(resp, n, "%s", b + 4);
-    }
+    } else status = 0;
+out:
+    sock_track(s, 0); close(s);
+    free(buf);
     return status;
+}
+
+int http_request(const char *method, const char *url, const char *token, const char *ctype,
+                 const uint8_t *body, size_t len, char *resp, size_t n, int timeout_s)
+{
+    return http_request_ex(method, url, token, ctype, body, len, resp, n, timeout_s, NULL);
 }
 
 static void serve(int c)
@@ -239,6 +277,8 @@ static void dispatch_main(const HttpReq *r, HttpResp *s)
     LightEvent_Wait(&done);
 }
 
+int http_pending(void) { return pending_req != NULL; }
+
 void http_service(void)
 {
     if (!pending_req) return;
@@ -254,11 +294,14 @@ static void net_main(void *arg)
     while (net_running) {
         struct sockaddr_in a;
         socklen_t al = sizeof a;
-        int c = accept(lsock, (struct sockaddr *)&a, &al);
-        if (c < 0) { svcSleepThread(50000000LL); continue; }
+        int c = accept(lsock, (struct sockaddr *)&a, &al);   /* non-blocking, polled every 100 ms: */
+        if (c < 0) { svcSleepThread(100000000LL); continue; }  /* closing a socket blocked in accept()
+                                                                   took 15 s on the real console */
         snprintf(last_client, sizeof last_client, "%s", inet_ntoa(a.sin_addr));
+        sock_track(c, 1);
         serve(c);
         shutdown(c, SHUT_RDWR);
+        sock_track(c, 0);
         close(c);
     }
 }
@@ -266,21 +309,34 @@ static void net_main(void *arg)
 int http_start_thread(int port)
 {
     s32 prio = 0x30;
-    if (http_start(port)) return -1;
-    fcntl(lsock, F_SETFL, fcntl(lsock, F_GETFL, 0) & ~O_NONBLOCK);
+    if (http_start(port)) return -1;                   /* lsock stays non-blocking (net_main) */
     LightEvent_Init(&done, RESET_ONESHOT);
     dispatch = dispatch_main;
     net_running = 1;
     svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
-    net_thread = threadCreate(net_main, NULL, 64 * 1024, prio + 1, -2, true);
+    /* above the UI thread: it sleeps in socket calls; below it, transfers ran at 60 KB/s */
+    net_thread = threadCreate(net_main, NULL, 64 * 1024, prio - 1, -2, false);   /* joined by http_stop */
     if (!net_thread) { snprintf(lerr, sizeof lerr, "thread"); return -1; }
     return 0;
 }
 
-void http_stop(void)
+int http_stop(void)                               /* 1: the network thread ended (or none) */
 {
+    int ok = 1;
     net_running = 0;
-    if (lsock >= 0) { shutdown(lsock, SHUT_RDWR); close(lsock); lsock = -1; }
+    if (pending_req) {                                   /* a request waiting for the main loop: 503 */
+        pending_resp->status = 503;
+        pending_req = NULL;
+        __sync_synchronize();
+        LightEvent_Signal(&done);
+    }
+    if (net_thread) {                                    /* it sees net_running within 100 ms */
+        if (!threadJoin(net_thread, 1000000000ULL)) threadFree(net_thread);
+        else ok = 0;
+        net_thread = NULL;
+    }
+    if (lsock >= 0) { close(lsock); lsock = -1; }
+    return ok;
 }
 #else
 #include <time.h>

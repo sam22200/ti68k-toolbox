@@ -12,6 +12,13 @@ int t3s_load(const uint8_t *buf, size_t len, char *err, size_t errlen);   /* 0 =
 int t3s_save_file(const char *path);
 int t3s_load_file(const char *path, char *err, size_t errlen);
 
+/* T3SD, a state for bug reports: a T3S1 whose Flash blocks equal to a base state's (the pushed
+   build, which the PC has) are only marked (flag 2), so ~260 KB instead of ~2.9 MB; layout:
+   "T3SD", u32 FNV-1a of the base file, u16 name length, base name (e.g. builds/x/state.t3s),
+   then the T3S1 bytes after its magic. gateway.py rebuilds the T3S1. 0 = not possible. */
+size_t t3s_delta(const uint8_t *st, size_t n, const uint8_t *base, size_t bn, const char *base_name, uint8_t **out);
+uint32_t t3s_fnv(const uint8_t *p, size_t n);
+
 /* PC host only: a TiEmu 3.04 x86-64 .sav (ti-emu save NAME) for the same image */
 int tiemu_sav_import(const char *path, char *err, size_t errlen);
 #endif

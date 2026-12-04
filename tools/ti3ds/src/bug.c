@@ -99,7 +99,7 @@ int bug_write(Bug *b, char *dir, size_t dn, char *err, size_t errlen)
     char root[300], tmp[400], title[160], desc[1400], meta[3000], when[32], build[80], att[300] = "";
     time_t t = time(NULL);
     struct tm *tm = localtime(&t);
-    int bad = 0;
+    int bad = 0, delta = 0;
     snprintf(root, sizeof root, "%s/bug-reports", session_root());
     mkdir(session_root(), 0777); mkdir(root, 0777);
     snprintf(tmp, sizeof tmp, "%s/.tmp-%s", root, b->id);
@@ -111,15 +111,38 @@ int bug_write(Bug *b, char *dir, size_t dn, char *err, size_t errlen)
         ATT("screenshot.png");
         if (b->annot) { bad |= put_png(tmp, "screenshot-raw.png", b, 0); ATT("screenshot-raw.png"); }
     }
-    if (b->mode == BUG_SNAPSHOT) {
-        if (b->state) { bad |= put_file(tmp, "state.t3s", b->state, b->state_len); ATT("state.t3s"); }
-        if (b->pre && b->inputs) {
-            bad |= put_file(tmp, "pre.t3s", b->pre, b->pre_len); ATT("pre.t3s");
-            bad |= put_file(tmp, "pre-inputs.log", b->inputs, strlen(b->inputs)); ATT("pre-inputs.log");
+    /* states as T3SD deltas against the pushed build (~260 KB, not 2.9 MB); a snapshot whose
+       pre-roll replays sends no state.t3s: the gateway replays pre.t3s + pre-inputs.log to it
+       (checked by the RAM hash) */
+    {
+        uint8_t *base = NULL;
+        size_t bn = 0;
+        const char *bname = config_get("base_state", "");
+        if (bname[0]) {
+            char bp[400];
+            FILE *f;
+            snprintf(bp, sizeof bp, "%s/%s", session_root(), bname);
+            if ((f = fopen(bp, "rb"))) {
+                long l;
+                fseek(f, 0, SEEK_END); l = ftell(f); fseek(f, 0, SEEK_SET);
+                if (l > 0 && (base = malloc((size_t)l)) && fread(base, 1, (size_t)l, f) == (size_t)l) bn = (size_t)l;
+                fclose(f);
+            }
         }
-    } else if (b->state && b->inputs) {
-        bad |= put_file(tmp, "start.t3s", b->state, b->state_len); ATT("start.t3s");
-        bad |= put_file(tmp, "inputs.log", b->inputs, strlen(b->inputs)); ATT("inputs.log");
+#define PUT_STATE(name, data, len) do { uint8_t *d_ = NULL; size_t dl_ = bn ? t3s_delta(data, len, base, bn, bname, &d_) : 0; \
+            bad |= dl_ ? put_file(tmp, name, d_, dl_) : put_file(tmp, name, data, len); free(d_); \
+            delta |= dl_ != 0; ATT(name); } while (0)
+        if (b->mode == BUG_SNAPSHOT) {
+            if (b->pre && b->inputs) {
+                PUT_STATE("pre.t3s", b->pre, b->pre_len);
+                bad |= put_file(tmp, "pre-inputs.log", b->inputs, strlen(b->inputs)); ATT("pre-inputs.log");
+            } else if (b->state) PUT_STATE("state.t3s", b->state, b->state_len);   /* no pre-roll to replay */
+        } else if (b->state && b->inputs) {
+            PUT_STATE("start.t3s", b->state, b->state_len);
+            bad |= put_file(tmp, "inputs.log", b->inputs, strlen(b->inputs)); ATT("inputs.log");
+        }
+#undef PUT_STATE
+        free(base);
     }
     strftime(when, sizeof when, "%Y-%m-%dT%H:%M:%S", tm);
     json_escape(title, sizeof title, b->title);
@@ -135,11 +158,12 @@ int bug_write(Bug *b, char *dir, size_t dn, char *err, size_t errlen)
              "\"created_at\": \"%s\", \"clock\": \"console local time\", \"program\": \"%s\", \"archive\": \"%s\", "
              "\"game_build\": \"%s\", \"emulator_build\": \"ti3ds %s\", \"screenshot_attached\": %s, "
              "\"annotated\": %s, \"timeline_frames\": %llu, \"replayable\": %s, \"lcd_hash\": \"%08lx\", "
-             "\"emulated_s\": %.1f, \"attachments\": [%s]}",
+             "\"emulated_s\": %.1f, \"states\": \"%s\", \"base_state\": \"%s\", \"attachments\": [%s]}",
              b->id, b->mode == BUG_TIMELINE ? "timeline" : "snapshot", title, desc, when, session_program(),
              config_get("archive", ""), build, TI3DS_GIT, b->shot ? "true" : "false", b->annot ? "true" : "false",
              (unsigned long long)b->frames, b->inputs && !b->broken ? "true" : "false",
-             (unsigned long)emu_lcd_hash(), emu_total_cycles() / (double)(emu_cycles_per_frame() * EMU_FPS), att);
+             (unsigned long)emu_lcd_hash(), emu_total_cycles() / (double)(emu_cycles_per_frame() * EMU_FPS),
+             delta ? "delta" : "full", delta ? config_get("base_state", "") : "", att);
     bad |= put_file(tmp, "report.json", meta, strlen(meta));
     if (bad || rename(tmp, dir)) {
         snprintf(err, errlen, "SD: report not written (full?)");

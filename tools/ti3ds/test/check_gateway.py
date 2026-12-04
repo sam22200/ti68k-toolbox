@@ -116,6 +116,17 @@ def main():
         time.sleep(0.5)
         check('stored with its PNG, Markdown export', os.path.exists(os.path.join(d, 'screenshot.png'))
               and 'Ramza bloqué' in md and 'abcdef12/screenshot.png' in md)
+        st_ = b'T3S1' + b'\0' * 60
+        def put(name, data, tok='tok123'):
+            r = urllib.request.Request(f'http://127.0.0.1:{gp}/v1/bug-reports/abcdef12/{name}', data=data, method='PUT')
+            r.add_header('X-TI3DS-Token', tok)
+            try:
+                return urllib.request.urlopen(r, timeout=30).status
+            except urllib.error.HTTPError as e:
+                return e.code
+        codes = (put('state.t3s', st_), put('state.t3s', st_), put('state.t3s', st_ + b'x'), put('evil.sh', b'x'))
+        check('state attached later: 201, same 200, other 409, unknown name 400', codes == (201, 200, 409, 400)
+              and os.path.exists(os.path.join(d, 'state.t3s')), codes)
     finally:
         gw.kill()
     print('all passed' if not fails else f'{fails} failed')

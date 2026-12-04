@@ -10,7 +10,9 @@ bug-reports/<report_id>/ (report.json, screenshot.png), deduplicated by id, expo
   POST /v1/transcriptions     WAV (multipart `audio`, or the raw body), ?language=auto|fr|en -> {"text"}
   POST /v1/bug-reports        multipart `metadata` (JSON) + `screenshot` (PNG, optional)
                               -> 201 {report_id} new, 200 same report again, 409 same id other content
-  GET  /v1/bug-reports        -> the reports' metadata
+  PUT  /v1/bug-reports/ID/NAME  one more attachment of a report already received (the console sends
+                           its states after the light report): 201 new, 200 same bytes, 409 other
+GET  /v1/bug-reports        -> the reports' metadata
 Every request but /health carries X-TI3DS-Token = the pairing token (~/.config/ti3ds/pairing.json).
 Whisper URL: --whisper, $WHISPER_URL, else SamWhispers' config.toml [whisper] server_url (8178);
 English goes to --whisper-en / $WHISPER_URL_EN (8179, an English-only model) when it answers.
@@ -117,9 +119,24 @@ def to_16k_mono(wav_bytes):
     return buf.getvalue()
 
 
+def audio_ctx(wav16):
+    """Whisper's encoder sized to the clip (1500 = 30 s, 50 per second) instead of always 30 s: a
+    4.5 s French note 8.3 s -> 2.8 s with ggml-small on this PC (2026-12-03), same or better
+    text. Never under 512: at 320 the text went wrong and the fallbacks made it slower."""
+    try:
+        w = wave.open(io.BytesIO(wav16))
+        seconds = w.getnframes() / float(w.getframerate())
+    except (wave.Error, EOFError):
+        return 0
+    ctx = int(seconds * 50) + 128
+    return min(1500, max(512, (ctx + 63) // 64 * 64))
+
+
 def transcribe(wav16, language):
     boundary = uuid.uuid4().hex
     fields = {'temperature': '0.0', 'response_format': 'json', 'language': language or 'auto'}
+    if audio_ctx(wav16):
+        fields['audio_ctx'] = str(audio_ctx(wav16))
     body = b''.join(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
                     for k, v in fields.items())
     body += (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="audio.wav"\r\n'
@@ -179,6 +196,87 @@ def write_report(root, meta, files):
     return 201
 
 
+def _fnv(b):
+    h = 2166136261
+    for x in b:
+        h = ((h ^ x) * 16777619) & 0xffffffff
+    return h
+
+
+def _blocks_at(t):
+    """Offset of the Flash block count in a T3S1 (src/state.c t3s_blocks_at)."""
+    at = 20 + 22 * 4
+    for _ in range(3):
+        at += 4 + struct.unpack_from('<I', t, at)[0]
+    at += struct.unpack_from('<I', t, 16)[0] + (5 + 64 + 4 + 5) * 4
+    return at
+
+
+def base_state(root, name, fnv):
+    """The pushed build a T3SD was made against: cached by hash, fetched once from the console."""
+    cache = os.path.join(root, '.bases', f'{fnv:08x}.t3s')
+    if os.path.exists(cache):
+        return open(cache, 'rb').read()
+    pair = json.load(open(PAIRING))
+    r = urllib.request.Request(f"http://{pair['host']}/fs/{name}", headers={'X-TI3DS-Token': pair.get('token', '')})
+    data = urllib.request.urlopen(r, timeout=120).read()
+    if _fnv(data) != fnv:
+        raise ValueError(f'base {name} on the console changed since the report')
+    os.makedirs(os.path.dirname(cache), exist_ok=True)
+    open(cache + '.tmp', 'wb').write(data)
+    os.rename(cache + '.tmp', cache)
+    return data
+
+
+def rebuild_t3sd(root, d):
+    """T3SD (a report's state: Flash blocks equal to the pushed build only marked) -> the T3S1."""
+    fnv, nl = struct.unpack_from('<IH', d, 4)
+    name = d[10:10 + nl].decode()
+    t = b'T3S1' + d[10 + nl:]
+    base = base_state(root, name, fnv)
+    ba = _blocks_at(base)
+    bblk, at = {}, ba + 4
+    for i in range(struct.unpack_from('<I', base, ba)[0]):
+        if struct.unpack_from('<I', base, at)[0]:
+            bblk[i] = base[at + 4:at + 4 + 65536]
+            at += 65536
+        at += 4
+    sa = _blocks_at(t)
+    out, at = [t[:sa + 4]], sa + 4
+    for i in range(struct.unpack_from('<I', t, sa)[0]):
+        f = struct.unpack_from('<I', t, at)[0]
+        at += 4
+        if f == 2:
+            out.append(struct.pack('<I', 1) + bblk[i])
+        elif f == 1:
+            out.append(t[at - 4:at + 65536])
+            at += 65536
+        else:
+            out.append(struct.pack('<I', 0))
+    out.append(t[at:])
+    return b''.join(out)
+
+
+def attach(root, rid, name, data):
+    """A state sent after its report: written once (atomic), the same bytes again are fine."""
+    if not re.fullmatch(r'[A-Za-z0-9_-]{6,64}', rid) or name not in ATTACHMENTS:
+        raise ValueError(f'attachment {name!r} not allowed')
+    if name.endswith('.t3s') and data[:4] == b'T3SD':
+        data = rebuild_t3sd(root, data)                   # stored whole: every tool reads T3S1
+    if name.endswith('.t3s') and data[:4] != b'T3S1':
+        raise ValueError(f'{name} is not a ti3ds state')
+    d = os.path.join(root, rid)
+    with LOCK:
+        if not os.path.isdir(d):
+            return 404
+        path = os.path.join(d, name)
+        if os.path.exists(path):
+            return 200 if open(path, 'rb').read() == data else 409
+        open(path + '.tmp', 'wb').write(data)
+        os.rename(path + '.tmp', path)
+    return 201
+
+
 def replay(d, start, inputs, gif):
     """Replays a recording with the PC host: exact (RAM hash) or not, and an animated GIF."""
     if not (os.path.exists(os.path.join(d, start)) and os.path.exists(os.path.join(d, inputs))):
@@ -188,8 +286,11 @@ def replay(d, start, inputs, gif):
     frames = os.path.join(d, '.frames-' + gif)
     shutil.rmtree(frames, ignore_errors=True)
     os.makedirs(frames)
+    save = []                                           # a snapshot sends no state.t3s: its pre-roll ends there
+    if start == 'pre.t3s' and not os.path.exists(os.path.join(d, 'state.t3s')):
+        save = ['--save', os.path.join(d, 'state.t3s')]
     r = subprocess.run([PC_HOST, IMAGE, '--load', os.path.join(d, start), '--replay', os.path.join(d, inputs),
-                        '--png-dir', frames, '--every', '4'], capture_output=True, text=True, timeout=600)
+                        '--png-dir', frames, '--every', '4', *save], capture_output=True, text=True, timeout=600)
     line = next((l for l in r.stdout.splitlines() if l.startswith('replay')), r.stderr.strip()[-200:])
     pngs = sorted(os.listdir(frames))
     if pngs:
@@ -313,6 +414,22 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/v1/bug-reports':
             return self.reply(200, [{k: v for k, v in m.items() if k != '_dir'} for m in reports(self.root)])
         self.reply(404, {'error': 'unknown endpoint'})
+
+    def do_PUT(self):
+        path = self.path.split('?')[0]
+        if not self.authed():
+            return
+        m = re.fullmatch(r'/v1/bug-reports/([A-Za-z0-9_-]+)/([A-Za-z0-9_.-]+)', path)
+        if not m:
+            return self.reply(404, {'error': 'unknown endpoint'})
+        try:
+            st = attach(self.root, m.group(1), m.group(2), self.body())
+        except ValueError as e:
+            return self.reply(400, {'error': str(e)})
+        if st == 201:                                   # the replay may now have what it needs
+            threading.Thread(target=analyse, args=(self.root, m.group(1)), daemon=True).start()
+        return self.reply(st, {'report_id': m.group(1), 'attachment': m.group(2)} if st < 400 else
+                          {'error': 'no such report' if st == 404 else 'other content already there'})
 
     def do_POST(self):
         path, _, query = self.path.partition('?')

@@ -24,12 +24,16 @@ const char *http_last_client(void);
 int http_serve_pc(int port, int realtime);   /* PC host main loop */
 int http_start_thread(int port);             /* 3DS: network thread + http_service() per frame */
 void http_service(void);
-void http_stop(void);
+int http_pending(void);
+void http_abort_all(void);                 /* cuts every open connection (quitting) */                     /* 3DS: a request waits for http_service */
+int http_stop(void);
 
 /* client: a request to http://host:port/path (the PC gateway); returns the status, 0 if no answer;
    the reply body (NUL-terminated, cut to n) in resp */
 int http_request(const char *method, const char *url, const char *token, const char *ctype,
                  const uint8_t *body, size_t len, char *resp, size_t n, int timeout_s);
+int http_request_ex(const char *method, const char *url, const char *token, const char *ctype,
+                    const uint8_t *body, size_t len, char *resp, size_t n, int timeout_s, volatile int *cancel);
 
 /* api.c */
 void api_handle(const HttpReq *req, HttpResp *resp);
