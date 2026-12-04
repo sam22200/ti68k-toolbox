@@ -3,10 +3,10 @@ include $(DEVKITARM)/3ds_rules
 UP   := upstream/tiemu/src/core
 GEN  := build/gen
 CORE := $(shell sed -n '/^CORE :=/,/^PC_ONLY/p' Makefile | sed 's/^CORE :=//; s/PC_ONLY.*//; s/\\//g')
-OURS := src/emu.c src/glib.c src/glue.c src/link.c src/state.c src/session.c src/http.c src/api.c src/png.c src/host_3ds.c
+OURS := src/emu.c src/glib.c src/glue.c src/link.c src/state.c src/session.c src/http.c src/api.c src/png.c src/bug.c src/host_3ds.c
 ARCH := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
-CFLAGS := -O2 -g -mword-relocations -ffunction-sections $(ARCH) -D__3DS__ -DNO_SOUND -DNO_GDB \
-          -D__inline__=inline -I$(CTRULIB)/include -Ishim -Isrc -I$(GEN) -I$(UP) -I$(UP)/uae \
+CFLAGS := -O2 -flto -g -mword-relocations -ffunction-sections $(ARCH) -D__3DS__ -DNO_SOUND -DNO_GDB \
+          -D__inline__=inline -DTI3DS_GIT=\"$(GIT)\" -I$(CTRULIB)/include -Ishim -Isrc -I$(GEN) -I$(UP) -I$(UP)/uae \
           -I$(UP)/ti_hw -I$(UP)/ti_sw -I$(UP)/dbg
 OBJ := $(patsubst %.c,build/3ds/core/%.o,$(CORE)) \
        $(patsubst $(GEN)/%.c,build/3ds/gen/%.o,$(GEN)/cpudefs.c $(GEN)/cpustbl.c $(GEN)/cpuemu.c) \
@@ -23,12 +23,12 @@ build/3ds/core/%.o: $(UP)/%.c
 build/3ds/gen/%.o: $(GEN)/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -w -c $< -o $@
-build/3ds/src/%.o: src/%.c $(wildcard src/*.h)
+build/3ds/src/%.o: src/%.c $(wildcard src/*.h) $(GEN)/uifont.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -Wall -Wno-unused-function -c $< -o $@
 
 build/3ds/ti3ds.elf: $(OBJ)
-	$(CC) -specs=3dsx.specs -g $(ARCH) -o $@ $^ -L$(CTRULIB)/lib -lctru -lm
+	$(CC) -specs=3dsx.specs -O2 -flto -g $(ARCH) -o $@ $^ -L$(CTRULIB)/lib -lctru -lm
 build/3ds/ti3ds.smdh: icon.png
 	smdhtool --create "$(APP_TITLE)" "$(APP_DESCRIPTION)" "$(APP_AUTHOR)" $< $@
 build/3ds/ti3ds.3dsx: build/3ds/ti3ds.elf build/3ds/ti3ds.smdh

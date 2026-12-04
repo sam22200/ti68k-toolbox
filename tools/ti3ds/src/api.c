@@ -13,6 +13,7 @@
 #include "state.h"
 #include "session.h"
 #include "http.h"
+#include "bug.h"
 
 #define TI3DS_VERSION "1.0"
 void (*api_host_info)(char *out, size_t n);   /* host extras for /status: fps, battery... */
@@ -111,12 +112,15 @@ static void do_send(const HttpReq *req, HttpResp *resp)
         if (!req->body_len) { FAIL(400, "empty body"); return; }
         send_buf = malloc(req->body_len); memcpy(send_buf, req->body, req->body_len); n = req->body_len;
     }
+    session_note_jump("a link transfer");
     if (link_send(send_buf, n, archive, fast)) {
+        session_log("send failed: %s", link_error());
         json_escape(err, sizeof err, link_error());
         text(resp, 409, "{\"ok\": false, \"error\": \"%s\"}", err);
         return;
     }
     link_progress(&done, &total);
+    session_log("sent %d variables (%zu bytes, %s)", total, n, fast ? "fast" : "accurate");
     OK("{\"ok\": true, \"variables\": %d, \"bytes\": %zu, \"mode\": \"%s\", \"emulated_s\": %.2f}",
        total, n, fast ? "fast" : "accurate",
        fast ? (emu_total_cycles() - c0) / (double)(emu_cycles_per_frame() * EMU_FPS) : 0.0);
@@ -140,10 +144,11 @@ static void do_status(HttpResp *resp)
     OK("{\"ok\": true, \"version\": \"" TI3DS_VERSION "\", \"calc\": \"%s\", \"frames\": %llu, "
        "\"emulated_s\": %.2f, \"speed\": %d, \"lcd_hash\": \"%08x\", \"grey_levels\": %d, "
        "\"state\": \"%s\", \"link\": {\"busy\": %d, \"sent\": %d, \"total\": %d, \"error\": \"%s\"}, "
-       "\"requests\": %u%s%s}",
+       "\"requests\": %u, \"paired\": %s, \"pc\": \"%s\", \"program\": \"%s\"%s%s}",
        emu_calc_name(), (unsigned long long)session_frames(),
        emu_total_cycles() / (double)(emu_cycles_per_frame() * EMU_FPS), session_speed(),
        emu_lcd_hash(), levels, session_last_state(), busy, done, total, err, http_requests(),
+       config_get("token", "")[0] ? "true" : "false", config_get("pc_name", ""), session_program(),
        host[0] ? ", " : "", host);
 }
 
@@ -212,13 +217,69 @@ void api_handle(const HttpReq *req, HttpResp *resp)
     const char *p = req->path, *m = req->method, *tok = config_get("token", "");
     char v[256], err[160] = "";
     int post = !strcmp(m, "POST");
-    if (tok[0] && strcmp(tok, req->token)) { FAIL(401, "missing or wrong X-TI3DS-Token"); return; }
+    if (!strcmp(p, "/pair") && post) {                  /* open only while the console shows a code */
+        char code[16], gw[160], name[64], t[40];
+        query_get(req->query, "code", code, sizeof code);
+        query_get(req->query, "gateway", gw, sizeof gw);
+        query_get(req->query, "name", name, sizeof name);
+        if (!session_pair_code()[0]) { FAIL(403, "pairing is not open on the console (Options > Appairer)"); return; }
+        if (strcmp(code, session_pair_code())) { session_log("pairing: wrong code"); FAIL(403, "wrong pairing code"); return; }
+        session_random_hex(t, 32, 0);
+        config_set("token", t); config_set("gateway", gw); config_set("pc_name", name[0] ? name : "PC");
+        config_save();
+        session_set_pair_code("");
+        session_log("paired with %s (%s)", name[0] ? name : "PC", gw);
+        OK("{\"ok\": true, \"token\": \"%s\"}", t);
+        return;
+    }
+    if (tok[0] && strcmp(tok, req->token)) { FAIL(401, "missing or wrong X-TI3DS-Token (ti-3ds pair)"); return; }
+    if (strcmp(p, "/status") && strncmp(p, "/mem", 4) && strncmp(p, "/screen", 7) && strcmp(p, "/log") && strcmp(p, "/cpu"))
+        session_log("%s %s%s%s", m, p, req->query[0] ? "?" : "", req->query);
 
-    if (!emu_booted() && strcmp(p, "/status") && strcmp(p, "/config") && strcmp(p, "/reset") && strncmp(p, "/fs/", 4)) {
+    if (!emu_booted() && strcmp(p, "/status") && strcmp(p, "/config") && strcmp(p, "/reset") && strncmp(p, "/fs/", 4)
+        && strcmp(p, "/log") && strcmp(p, "/unpair")) {
         FAIL(409, "no calculator image loaded: PUT it with /fs/<name>.img, set config image=<name>.img, POST /reset");
         return;
     }
+    if (!strcmp(p, "/log")) {
+        int n = query_get(req->query, "n", v, sizeof v) ? atoi(v) : 100;
+        resp->body = malloc(32768); resp->len = session_log_text((char *)resp->body, 32768, n);
+        resp->owned = 1; resp->type = "text/plain; charset=utf-8";
+        return;
+    }
+    if (!strcmp(p, "/unpair") && post) {
+        config_set("token", ""); config_set("gateway", ""); config_set("pc_name", ""); config_save();
+        session_log("unpaired");
+        OK("{\"ok\": true}");
+        return;
+    }
     if (!strcmp(p, "/status")) do_status(resp);
+    else if (!strcmp(p, "/update") && (post || !strcmp(m, "PUT"))) {   /* a new ti3ds.3dsx, used at next launch */
+#ifdef __3DS__
+        const char *dst = "sdmc:/3ds/ti3ds.3dsx", *tmp = "sdmc:/3ds/ti3ds.3dsx.new";
+        FILE *f;
+        if (req->body_len < 32 || memcmp(req->body, "3DSX", 4)) { FAIL(400, "not a .3dsx"); return; }
+        mkdir("sdmc:/3ds", 0777);
+        if (!(f = fopen(tmp, "wb"))) { FAIL(500, "cannot write"); return; }
+        if (fwrite(req->body, 1, req->body_len, f) != req->body_len) { fclose(f); remove(tmp); FAIL(500, "SD full?"); return; }
+        fclose(f);
+        remove(dst);
+        if (rename(tmp, dst)) { FAIL(500, "rename"); return; }
+        session_log("app updated (%zu bytes): relaunch ti3ds", req->body_len);
+        OK("{\"ok\": true, \"bytes\": %zu, \"next\": \"relaunch ti3ds\"}", req->body_len);
+#else
+        FAIL(400, "the 3DS app only");
+#endif
+    } else if (!strcmp(p, "/cpu")) {
+        resp->body = malloc(1024); resp->len = emu_cpu_json((char *)resp->body, 1024); resp->owned = 1;
+    } else if (!strcmp(p, "/erase") && post) {          /* delete calculator variables, archived or not */
+        char cmd[300];
+        if (!query_get(req->query, "var", v, sizeof v) || !v[0]) { FAIL(400, "var"); return; }
+        snprintf(cmd, sizeof cmd, "unarchiv %s:delvar %s", v, v);
+        session_keys("HOME CLEAR CLEAR"); session_type(cmd); session_keys("ENTER");
+        session_log("erase %s", v);
+        OK("{\"ok\": true, \"typed\": \"%s\"}", cmd);
+    }
     else if (!strcmp(p, "/mem") && !strcmp(m, "GET")) {
         uint32_t addr, len;
         query_get(req->query, "addr", v, sizeof v); addr = (uint32_t)strtoul(v, NULL, 0);
@@ -248,6 +309,7 @@ void api_handle(const HttpReq *req, HttpResp *resp)
     } else if (!strcmp(p, "/state/load") && post) {
         if (req->body_len) {                                  /* an uploaded state */
             if (t3s_load(req->body, req->body_len, err, sizeof err)) { FAIL(400, err); return; }
+            session_note_jump("a state load");
             session_note_state("(uploaded)");
             OK("{\"ok\": true, \"state\": \"(uploaded)\"}");
             return;
@@ -281,6 +343,7 @@ void api_handle(const HttpReq *req, HttpResp *resp)
         query_get(req->query, "args", args, sizeof args);
         if (!v[0]) { FAIL(400, "prog"); return; }
         snprintf(cmd, sizeof cmd, "%s(%s)", v, args);
+        session_set_program(v);
         session_keys("HOME CLEAR CLEAR"); session_type(cmd); session_keys("ENTER");
         OK("{\"ok\": true, \"typed\": \"%s\"}", cmd);
     } else if (!strcmp(p, "/hold") && post) {
@@ -308,11 +371,43 @@ void api_handle(const HttpReq *req, HttpResp *resp)
         if (c && c[0] != '/' && !strchr(c, ':')) snprintf(img, sizeof img, "%s/%s", session_root(), c);
         else snprintf(img, sizeof img, "%s", c ? c : session_image());
         if (emu_boot(img)) { FAIL(500, "boot failed (image?)"); return; }
+        session_note_jump("a reset");
         OK("{\"ok\": true}");
     } else if (!strcmp(p, "/shot") && post) {
         char name[64];
         if (session_shot(name, sizeof name)) { FAIL(500, "cannot write the shot"); return; }
         OK("{\"ok\": true, \"file\": \"shots/%s\"}", name);
+    } else if (!strcmp(p, "/bug") && post) {             /* a snapshot report, made from the PC */
+        static Bug b;
+        char dir[400];
+        bug_capture(&b, BUG_SNAPSHOT);
+        if (query_get(req->query, "title", v, sizeof v) && v[0]) snprintf(b.title, sizeof b.title, "%s", v);
+        if (query_get(req->query, "desc", v, sizeof v)) snprintf(b.desc, sizeof b.desc, "%s", v);
+        if (query_get(req->query, "shot", v, sizeof v)) b.shot = atoi(v);
+        if (bug_write(&b, dir, sizeof dir, err, sizeof err)) { bug_free(&b); FAIL(500, err); return; }
+        OK("{\"ok\": true, \"report_id\": \"%s\", \"title\": \"%s\", \"mode\": \"snapshot\"}", b.id, b.title);
+        bug_free(&b);
+    } else if (!strcmp(p, "/bug/timeline") && post) {    /* start / stop a timeline recording */
+        query_get(req->query, "action", v, sizeof v);
+        if (!strcmp(v, "start")) {
+            if (session_recording()) { FAIL(409, "already recording"); return; }
+            session_rec_start();
+            OK("{\"ok\": true, \"recording\": true}");
+        } else if (!strcmp(v, "stop")) {
+            static Bug b;
+            char dir[400];
+            if (!session_recording()) { FAIL(409, "not recording"); return; }
+            bug_capture(&b, BUG_TIMELINE);
+            if (query_get(req->query, "title", v, sizeof v) && v[0]) snprintf(b.title, sizeof b.title, "%s", v);
+            if (query_get(req->query, "desc", v, sizeof v)) snprintf(b.desc, sizeof b.desc, "%s", v);
+            if (bug_write(&b, dir, sizeof dir, err, sizeof err)) { bug_free(&b); FAIL(500, err); return; }
+            OK("{\"ok\": true, \"report_id\": \"%s\", \"title\": \"%s\", \"mode\": \"timeline\", \"frames\": %llu, \"replayable\": %s}",
+               b.id, b.title, (unsigned long long)b.frames, b.broken ? "false" : "true");
+            bug_free(&b);
+        } else FAIL(400, "action=start|stop");
+    } else if (!strcmp(p, "/bug/status")) {
+        OK("{\"ok\": true, \"recording\": %s, \"frames\": %llu}", session_recording() ? "true" : "false",
+           (unsigned long long)session_rec_frames());
     } else if (!strcmp(p, "/config")) do_config(req, resp);
     else if (!strncmp(p, "/fs/", 4)) do_fs(req, resp);
     else FAIL(404, "unknown endpoint");

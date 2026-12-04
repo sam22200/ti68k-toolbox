@@ -56,7 +56,19 @@ Done 2026-12-03 (details and numbers in the README): M0 toolchain and Azahar, M1
 PC (same screens as TiEmu, TiEmu states imported), M2 API + `ti-3ds` + `TI_TARGET=3ds`, M3 3DS
 host (network thread), M4 display/input (scales, sharp-bilinear, palettes, pad map, touch
 keyboard), M5 builds and states on the SD with the PC-prepared fast push, M6 PNG shots on the
-console, GIFs on the PC side. Next: the real console (speed, Wi-Fi), then the audio mailbox.
+console, GIFs on the PC side. Then: pairing (4-digit code, token), journal, `/cpu`, `/erase`,
+the Titanium keyboard look and 4-grey palette, and voice bug reports (SamWhispers note: MIC ->
+gateway -> whisper, SD queue, dedupe, Markdown), checked end to end in Azahar. Then the
+modern UI (dark theme, cards, segmented tabs, anti-aliased fonts), screenshot annotation (red
+pen, undo/redo/clear), and replayable reports: the "timeline" mode (REC badge, C-stick up or
+its 30/60/120 s limit stops it) and a 10-20 s pre-roll in every capture, both replayed by the
+gateway on the PC host to the same RAM hash, with a GIF. Exact replays needed TiEmu's hidden
+statics in the states (hardware tick phase, keyboard, UAE prefetch, absolute frame targets,
+the emulated clock); ARM EABI's 1-byte enums made `key_states` a 120-byte array on the 3DS,
+which the state code first read as 480 bytes.
+Next: the microphone latency on the real console, then the audio mailbox. Real console (2026-12-03):
+FFT at 57.8 fps and 100 % in battle (emulation on core 2, LTO), every button checked from a
+recording, installed and updated over FTP / `ti-3ds update`.
 
 - **M0 environment**: devkitARM in Docker, Azahar, a `.3dsx` hello in Azahar; check whether
   Azahar emulates `soc:U` sockets (else the network is tested on the PC host).

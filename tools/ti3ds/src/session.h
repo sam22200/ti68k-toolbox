@@ -40,4 +40,27 @@ const char *session_last_state(void);
 void session_note_state(const char *name);   /* a state loaded from elsewhere (builds/...) */
 
 uint64_t session_frames(void);
+
+/* journal: a ring in memory (GET /log) and <root>/ti3ds.log */
+void session_log(const char *fmt, ...);
+size_t session_log_text(char *out, size_t n, int lines);
+
+/* pairing with the PC: a code shown on the console while pairing is open, then a token */
+void session_set_pair_code(const char *code);   /* "" closes pairing */
+const char *session_pair_code(void);
+void session_random_hex(char *out, int digits, int decimal);
+const char *session_program(void);              /* the program last run (bug report names) */
+void session_set_program(const char *name);
+void session_bug_name(char *out, size_t n);
+
+/* input recording for exact replays (same core, deterministic): a rolling pre-roll (checkpoint
+   every 10 s, the inputs since the older one: 10-20 s) and explicit timeline recordings.
+   inputs.log: "# frames N", "# end_ram H", then "<frame> K <tikey> <0|1>" / "<frame> T <text>" */
+void session_note_jump(const char *why);       /* state load, link send, reset: replay breaks */
+int session_preroll(uint8_t **state, size_t *len, char **inputs);
+void session_rec_start(void);
+int session_recording(void);                  /* recording, or stopped at timeline_max */
+int session_rec_autostopped(void);            /* timeline_max (s, default 60) reached: waits for its report */
+uint64_t session_rec_frames(void);
+int session_rec_stop(uint8_t **state, size_t *len, char **inputs, int *broken);    /* <archive>_<DD-MM>_<XYZ>_<NN>, see session.c */
 #endif

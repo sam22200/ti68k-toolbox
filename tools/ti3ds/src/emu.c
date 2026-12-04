@@ -23,6 +23,7 @@ int emu_booted(void) { return booted; }
 static int hw_protect = 1;
 void emu_set_hw_protect(int on) { hw_protect = on; }
 static uint64_t next_refresh;   /* cycle of the next 50 ms LCD hook */
+static uint64_t target;         /* the frame end, in absolute emulated cycles */
 
 /* engine.c: cycles per 30 ms loop (HW1 10 MHz, HW2/3 12 MHz, HW4 16 MHz) */
 static uint32_t cycles_per_30ms(void)
@@ -45,7 +46,7 @@ int emu_boot(const char *img_path)
     if ((err = ti68k_load_image(img_path))) { fprintf(stderr, "ti3ds: image %s: error %d\n", img_path, err); return err; }
     if ((err = ti68k_init())) { fprintf(stderr, "ti3ds: init error %d\n", err); return err; }
     if ((err = ti68k_reset())) return err;
-    total = 0; next_refresh = 0;
+    total = 0; next_refresh = 0; target = 0;
     free(pristine);
     pristine = malloc(tihw.rom_size);
     memcpy(pristine, tihw.rom, tihw.rom_size);
@@ -59,13 +60,15 @@ int emu_boot(const char *img_path)
 const uint8_t *emu_rom_pristine(void) { return pristine; }
 uint32_t emu_image_id(void) { return image_id; }
 
-void emu_run_cycles(uint32_t cycles)
+/* runs up to the absolute cycle `target` (what an instruction overshoots is taken from the next
+   call): frame boundaries, and so input timings, depend on the emulated time only */
+static void run_to(uint64_t until)
 {
-    while (cycles) {
-        uint32_t c = cycles, before = hw_m68k_get_cycle_count(0), ran;
-        uint64_t to_refresh = next_refresh > total ? next_refresh - total : 0;
-        if (to_refresh && to_refresh < c) c = (uint32_t)to_refresh;
-        if (to_refresh) {
+    while (total < until) {
+        uint32_t before = hw_m68k_get_cycle_count(0), ran;
+        uint64_t end = until < next_refresh ? until : next_refresh;
+        uint32_t c = end > total ? (uint32_t)(end - total) : 0;
+        if (c) {
             if (link_busy())                   /* dbus.c ilp_send: one instruction per step */
                 while (link_busy() && hw_m68k_get_cycle_count(0) - before < c) {
                     link_poll();
@@ -76,14 +79,25 @@ void emu_run_cycles(uint32_t cycles)
             ran = hw_m68k_get_cycle_count(0) - before;
             if (!ran) ran = c;
             total += ran;
-            cycles = ran >= cycles ? 0 : cycles - ran;
         }
         if (total >= next_refresh) {           /* calc.c hid_refresh, every 50 ms */
             if (tihw.hw_type >= HW2) lcd_hook_hw2(1);
-            next_refresh = total + cycles_per_30ms() * 5 / 3;
+            next_refresh += cycles_per_30ms() * 5 / 3;
+            if (next_refresh <= total) next_refresh = total + cycles_per_30ms() * 5 / 3;
         }
     }
 }
+
+void emu_run_cycles(uint32_t cycles)
+{
+    if (target < total) target = total;
+    target += cycles;
+    run_to(target);
+}
+
+/* states carry the emulated time line (total, the next LCD refresh, the frame target) */
+void emu_timeline_get(uint64_t *t, uint64_t *refresh, uint64_t *tgt) { *t = total; *refresh = next_refresh; *tgt = target; }
+void emu_timeline_set(uint64_t t, uint64_t refresh, uint64_t tgt) { total = t; next_refresh = refresh; target = tgt; }
 
 void emu_frame(void) { emu_run_cycles(emu_cycles_per_frame()); }
 
@@ -196,4 +210,28 @@ const char *emu_calc_name(void)
     case V200: return "Voyage 200";
     default: return "TI-92";
     }
+}
+
+/* remote debug: the 68000's registers and the words at PC, as JSON */
+size_t emu_cpu_json(char *out, size_t n)
+{
+    size_t at;
+    int i;
+    uint32_t pc;
+    MakeSR();
+    pc = m68k_getpc();
+    at = (size_t)snprintf(out, n, "{\"ok\": true, \"pc\": \"%06x\", \"sr\": \"%04x\", \"stopped\": %d, "
+                          "\"usp\": \"%06x\", \"isp\": \"%06x\", \"d\": [", pc, regs.sr, regs.stopped ? 1 : 0,
+                          regs.usp, regs.isp);
+    for (i = 0; i < 8 && at < n; i++) at += (size_t)snprintf(out + at, n - at, "%s\"%08x\"", i ? ", " : "", regs.regs[i]);
+    if (at < n) at += (size_t)snprintf(out + at, n - at, "], \"a\": [");
+    for (i = 0; i < 8 && at < n; i++) at += (size_t)snprintf(out + at, n - at, "%s\"%08x\"", i ? ", " : "", regs.regs[8 + i]);
+    if (at < n) at += (size_t)snprintf(out + at, n - at, "], \"at_pc\": \"");
+    for (i = 0; i < 8 && at < n; i++) {
+        uint8_t w[2] = { 0, 0 };
+        emu_read(pc + 2 * i, w, 2);
+        at += (size_t)snprintf(out + at, n - at, "%02x%02x%s", w[0], w[1], i < 7 ? " " : "");
+    }
+    if (at < n) at += (size_t)snprintf(out + at, n - at, "\", \"cycles\": %llu}", (unsigned long long)total);
+    return at;
 }

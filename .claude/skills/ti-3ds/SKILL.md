@@ -10,10 +10,19 @@ API on port 8089. `tools/bin/ti-3ds` wraps it; `TI_TARGET=3ds` makes `ti-mem` an
 `games/fft/tools/fftmem.py` read the console instead of TiEmu. Details, API table, controls:
 `tools/ti3ds/README.md`.
 
-## Target
+**Developing a game on the PC stays on TiEmu with the fast link** (`ti-run`, `ti-emu`,
+`TI_LINK=fast`, the default): the 3DS and Azahar are for QA on the console and for work on the
+3DS emulator itself, not for the PC edit-build-test loop.
 
-- `TI3DS_HOST` = the console's address shown on its bottom screen (`192.168.x.y:8089`); default
-  `127.0.0.1:8089` = Azahar on this PC. `TI3DS_TOKEN` if the console's config sets `token`.
+## Target and pairing
+
+- A real console set up from nothing (FTP install, pairing in advance, monitor): the
+  `ti-3ds-bootstrap` skill.
+
+- Pair once: the console shows a 4-digit code (first launch, Options > Appairage PC);
+  `ti-3ds pair <console IP> <code>` stores host + token in `~/.config/ti3ds/pairing.json`, used
+  by every command (`TI3DS_HOST` / `TI3DS_TOKEN` override; unpaired default `127.0.0.1:8089`
+  = Azahar here). A paired console refuses requests without the token (401).
 - Azahar (the dev target, never the user's display): `tools/ti3ds/azahar.sh restart` (Xvfb `:97`,
   private home in `tools/azahar/home`, CPU 300 % = New 3DS clock), `shot F.png` for the whole
   window (both screens), `sd` for the SD folder. Rebuild first with `tools/ti3ds/build-3ds.sh`.
@@ -30,7 +39,39 @@ TI_TARGET=3ds python3 games/fft/tools/fftmem.py battle
 ti-3ds shot                                     # tools/ti3ds/shots/ (ti-view shows it)
 ti-3ds gif out.gif 10 15
 ti-3ds config scale=1 filter=2 palette=0        # display; map_a=2ND ... for the pad
+ti-3ds log -f                                   # the emulator's journal
+ti-3ds cpu                                      # registers + words at PC (remote debug)
+ti-3ds erase ffpack; ti-3ds hw3patch; ti-3ds send x.89z; ti-3ds image TI89Titanium_OS.img
+ti-3ds gateway --start-whisper                  # receive bug reports (keep it running)
+ti-3ds bugs; ti-3ds bugs report                 # list, Markdown with screenshots
 ```
+
+## Bug reports from the console
+
+Circle pad up on the console: capture, pause, name `<archive>_<DD-MM>_<XYZ>_<NN>`, screenshot box,
+description by keyboard or microphone (whisper through `tools/ti3ds/gateway.py`). Reports land in
+`tools/ti3ds/bug-reports/<id>/` (report.json, screenshot.png) and `REPORT.md`; the console keeps a
+copy until the gateway confirms. To analyse one: read report.json, look at the PNG, load the
+matching build (`game_build`) and reproduce with `keys`/`state`, `TI_TARGET=3ds fftmem.py`.
+
+Two modes, one format (`tools/ti3ds/src/bug.h`): a **capture** carries `state.t3s` (the bug) and
+a 10-20 s pre-roll (`pre.t3s` + `pre-inputs.log`); a **timeline** (the "● Timeline" segment, REC
+badge, stopped by circle pad up or its 30/60/120 s limit) carries `start.t3s` + `inputs.log`. The
+gateway replays both on the PC host and writes `replay.json` (MATCH = same RAM hash as the
+console) and `timeline.gif`; `screenshot.png` may carry red pen annotations
+(`screenshot-raw.png` without).
+
+```sh
+ti-3ds bugs                                     # id, date, mode, title
+ti-3ds bugs replay ID                           # replay on the PC: MATCH or not, GIF
+ti-3ds bugs load ID [--pre|--start]             # the console back at the bug (or before it)
+ti-3ds bug --title T --desc D                   # a capture made from here
+ti-3ds bug start; ...keys...; ti-3ds bug stop   # a timeline driven from here
+tools/ti3ds/build/ti3ds-pc IMG --load start.t3s --replay inputs.log --png-dir D --every 2
+```
+
+For a hard case, replay it on the PC with `--png-dir` and read frames, or load `pre.t3s` on the
+console and step `ti-3ds frames N` while reading RAM: the replay runs the same cycles on both.
 
 - **push is fast by default**: the PC host (`tools/ti3ds/build/ti3ds-pc`) installs the files
   from a base state at host speed (default base `hw3`: TiEmu's state with HW3Patch, imported),
@@ -44,7 +85,8 @@ ti-3ds config scale=1 filter=2 palette=0        # display; map_a=2ND ... for the
 
 ## Checks before claiming it works
 
-1. `make -C tools/ti3ds test` (PC host: boot determinism, link into the VAT, states, API).
+1. `make -C tools/ti3ds test` (PC host: boot determinism, link into the VAT, states, API,
+   timeline and pre-roll replays, the gateway).
 2. A changed core path: compare `ti3ds-pc IMG --load S.t3s --frames N --hash` before/after (same
    `cycles` and `ram` = same timeline). The calculator clock is the emulated time, so replays
    are deterministic (`TI3DS_CLOCK=<unix s>` fixes its start).
@@ -54,6 +96,12 @@ ti-3ds config scale=1 filter=2 palette=0        # display; map_a=2ND ... for the
 
 ## Pitfalls
 
+- Azahar's microphone in tests: a PulseAudio null sink (`pactl load-module module-null-sink
+  sink_name=ti3ds_mic`) is created MUTED by PipeWire: `pactl set-sink-mute ti3ds_mic 0`, start
+  Azahar with `TI3DS_MIC_SOURCE=ti3ds_mic.monitor`, play `paplay --device=ti3ds_mic sample.wav`
+  while recording; unload the module afterwards. Silence in = 0 chars out, not a whisper fault.
+- whisper-server needs `LD_LIBRARY_PATH` to SamWhispers' `build/src` and `build/ggml/src`
+  (gateway.py sets it); port 8080 is taken on this PC, SamWhispers now uses 8178 (+8179 English).
 - Azahar's HLE sockets make every socket call cost about a frame: the 3DS host keeps them in a
   network thread (`http_start_thread`) and only runs requests between frames
   (`http_service`). Never call socket functions from the frame loop.
@@ -62,6 +110,17 @@ ti-3ds config scale=1 filter=2 palette=0        # display; map_a=2ND ... for the
 - `pkill -f AppRun.wrapped` matches the shell running it: `azahar.sh stop` kills by `pgrep -x`.
 - States are T3S1 and need the same calculator image as their maker; TiEmu `.sav` files import
   on the PC host only (raw x86-64 structs).
+- devkitARM uses ARM EABI short enums: an enum array of the core (`TiKey key_states[]`) is
+  1 byte per entry on the 3DS, 4 on the PC. Declare core globals with their own type in our
+  sources, never `int`: the wrong `extern` read 480 bytes of a 120-byte array and broke every
+  3DS->PC replay. Check a cross-platform doubt by stepping both side by side (`/frames?n=1`,
+  compare `/cpu` and `/mem`) from one state.
+- `poll()` on the real 3DS waited its whole timeout although data had arrived (every API
+  request took ~15 s; Azahar answered at once): sockets use non-blocking calls with deadlines.
+  Azahar does not reproduce real-console timing or socket quirks: check on the console.
+- A request reaching the app while it loaded the image killed Azahar about one start in three,
+  with nothing in its log: the 3DS host opens the API only after the boot.
 - UAE prints its banner on stdout: parse `ti3ds-pc` output by line prefix (`lcd`, `sent`).
-- The 3DS framebuffers are rotated (240-pixel columns); the bottom font is libctru's console
-  font (CP437: `glyph()` maps the accents used).
+- The 3DS framebuffers are rotated (240-pixel columns). The UI's fonts are generated at build
+  time by `tools/ti3ds/gen-font.py` (Noto Sans + DejaVu symbols): a new glyph in a label must be
+  added to its `TEXT` or `SYMBOLS`, or it draws as `?`.

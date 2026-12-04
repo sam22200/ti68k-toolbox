@@ -10,17 +10,21 @@ Plan and decisions: [ROADMAP.md](ROADMAP.md).
 | Path | What |
 |---|---|
 | `fetch-core.sh` | fetches Ubuntu 22.04's `tiemu 3.04~git20110801` source (the PC's TiEmu) into `upstream/` (local, GPL-2) and applies `patches/` |
-| `patches/` | two speed patches, same emulated timeline (checked: equal cycles and RAM hashes): a stopped CPU jumps to the next hardware tick; Titanium RAM/Flash reads skip the memory dispatch |
+| `patches/` | two speed patches, same emulated timeline (checked: equal cycles and RAM hashes): a stopped CPU jumps to the next hardware tick; Titanium RAM/Flash reads skip the memory dispatch. Two more make TiEmu's hidden statics (hardware tick phase, keyboard) visible to states, for exact replays |
 | `shim/` | the GLib and TiLP pieces the core names (no GLib on the 3DS); the core's clock reads become the emulated time |
 | `src/emu.c` | drives the core like TiEmu's GUI: cycle budget, 50 ms LCD hook, grey planes blended as `screen.c` |
 | `src/link.c` | TiEmu's `dbus.c` replaced: sends `.89z/.89y/.89g` through the emulated link port, speaking libticalcs' protocol (RTS/ACK/CTS/XDP/EOT; archived = type 0x27) |
 | `src/state.c` | T3S1 states, portable little-endian (TiEmu's `.sav` is a raw x86-64 struct dump); the PC host imports TiEmu `.sav` files |
-| `src/session.c` | timed key/text queue, frame stepping, PNG, `ti3ds.cfg`, named states |
+| `src/session.c` | timed key/text queue, frame stepping, PNG, `ti3ds.cfg`, named states, the journal, the input recorder (pre-roll checkpoints, timelines) |
+| `src/bug.c` | bug reports: capture, annotated picture, the report folder written to the SD |
 | `src/http.c`, `src/api.c` | the HTTP server (a network thread on the 3DS) and the control API |
 | `src/host_pc.c` | PC host: headless runs, state preparation, `--serve` |
-| `src/host_3ds.c` | 3DS host: screens, pad, touch, menus |
-| `test/check_pc.py` | `make test` |
-| `azahar.sh` | the 3DS build in Azahar on Xvfb `:97` (start, stop, restart, shot, sd) |
+| `src/host_3ds.c` | 3DS host: screens, pad, touch, menus, bug and annotation panels |
+| `gen-font.py` | the UI's anti-aliased fonts (Noto Sans, DejaVu Sans symbols), rasterised at build time |
+| `test/check_pc.py`, `test/check_replay.sh` | `make test` |
+| `azahar.sh` | the 3DS build in Azahar on Xvfb `:97` (install, start, stop, restart, shot, sd) |
+| `gateway.py` | the PC side of bug reports: voice to SamWhispers' whisper-server, reports stored and exported to Markdown (`ti-3ds gateway`) |
+| `test/check_gateway.py`, `test/make_sample.py` | gateway checks with a fake whisper; an English voice sample made offline by libespeak-ng |
 
 ## Build and test
 
@@ -33,17 +37,21 @@ make && make test        # PC host build/ti3ds-pc and its checks (needs the loca
 
 `make test`: boot determinism, state round trip, TiEmu `.sav` import, `/status`, `/screen.png`,
 `/config`, `/fs`, link sends (RAM and archived) found in the VAT by `ti-mem` over HTTP, state
-load restoring the RAM.
+load restoring the RAM, pairing, `/cpu`, `/log`, a timeline and a pre-roll recorded with keys then
+replayed to the same RAM hash (`test/check_replay.sh`), the gateway (`test/check_gateway.py`).
 
 **Azahar** (2127.1 AppImage extracted in `tools/azahar/squashfs-root`, private home
 `tools/azahar/home`, SD card `home/data/azahar-emu/sdmc`) does not emulate the New 3DS clock
 boost (`ConfigureNew3DSCPU` unimplemented): its CPU clock is set to 300 % (268 → 804 MHz) to
 approximate the console. Its keyboard: A=`a` B=`s` X=`z` Y=`x` L=`q` R=`w` ZL=`1` ZR=`2`
-START=`m` SELECT=`n` D-pad=`t g f h` circle pad=arrows C-stick=`i k j l`; the mouse is the stylus.
+START=`m` SELECT=`n` D-pad=`t g f h` circle pad=arrow keys C-stick=`i k j l`; the mouse is the stylus.
 
 ## On the console
 
-Luma3DS + Homebrew Launcher: copy `build/3ds/ti3ds.3dsx` to `sdmc:/3ds/`, start it. Without a
+Luma3DS + Homebrew Launcher. With ftpd running on the console, `ti-3ds install <IP>:5000` puts
+the app, the image and a configuration already paired with this PC on the SD (no code to type),
+then start ti3ds from the Homebrew Launcher; `ti-3ds monitor [--fft]` follows it (skill
+`ti-3ds-bootstrap`). By hand: copy `build/3ds/ti3ds.3dsx` to `sdmc:/3ds/`, start it. Without a
 calculator image the bottom screen shows the console's address; from the PC:
 
 ```sh
@@ -55,21 +63,70 @@ ti-3ds push games/fft/campaign/x/packages/fft-core.89g games/fft/campaign/x/pack
 Files live in `sdmc:/ti89/`: the image, `ti3ds.cfg`, `states/`, `shots/`, `builds/<version>/`
 (each push: its files and `state.t3s`, loadable from the Files tab).
 
+## Pairing
+
+On first launch (or Options > Appairage PC) the console shows a 4-digit code; on the PC
+`ti-3ds pair <console IP> <code>`. The console then requires a token on every request and knows
+the PC's gateway (`http://<PC IP>:8790`); the PC keeps host and token in
+`~/.config/ti3ds/pairing.json`, so `ti-3ds` needs no address afterwards.
+
+## Bug reports (FFT68k_3DS_SamWhispers_Bug_Reporting_v2)
+
+Circle pad up (or Commands > Signaler un bug): the game is captured before any overlay and paused.
+The panel has the name (automatic, editable), "Joindre screenshot" (on by default, with a preview)
+and a description; each text field opens the system keyboard, and MIC records the console's
+microphone (16364 Hz, up to 60 s) sent to the gateway, which resamples it to 16 kHz and asks
+whisper (FR/auto: `ggml-small.bin` on :8178, EN: `ggml-small.en.bin` on :8179). Send writes
+`sdmc:/ti89/bug-reports/<id>/` (report.json, screenshot.png) first, then posts it; without the PC
+it stays pending and is resent every minute (no duplicate: the gateway dedupes by id). The PC
+keeps `tools/ti3ds/bug-reports/<id>/` and `REPORT.md` (`ti-3ds bugs`, `ti-3ds bugs report`).
+
+Two modes, one report format (`src/bug.h`):
+- **Capture** (default): the screen, `state.t3s` (load it to stand at the bug) and the 10-20 s
+  before it as `pre.t3s` + `pre-inputs.log` (a checkpoint every 10 s, the inputs since).
+- **● Timeline**: the segment starts a recording (a REC badge on the top screen, the counter on
+  the bottom one) while you play; circle pad up stops it and reopens the panel. It stops by itself
+  at the limit chosen in Options > Bugs (30, 60 by default, or 120 s). It sends `start.t3s` +
+  `inputs.log`.
+
+Inputs are logged per frame (`<frame> K <key> <0|1>`, `<frame> T <text>`) with the end RAM and
+LCD hashes. The gateway replays each one on the PC host (`ti3ds-pc --load start.t3s --replay
+inputs.log --png-dir D`), reports whether it ends on the same RAM (`replay.json`) and makes
+`timeline.gif`. `ti-3ds bugs replay ID` replays it again, and `ti-3ds bugs load ID --pre|--start` puts the
+console back there. A replay is exact across the 3DS (ARM) and the PC (x86-64) as long as no
+state transfer, reset or link send happened inside the window (the log then says it is not
+replayable).
+
+"✎ Annoter" draws on the screenshot with one red pen (↶ ↷ Effacer, Annuler / OK); the report
+keeps `screenshot.png` (annotated) and `screenshot-raw.png`.
+
+Names: `<archive>_<DD-MM>_<XYZ>_<NN>` (e.g. `chapter-01_03-12_KQZ_01`): the last file pushed,
+the date, three letters drawn per session and a counter. A session starts by itself at each launch
+and at each push of another archive: nothing to start or stop.
+
+Gateway: `ti-3ds gateway --start-whisper` (SamWhispers in `~/workspace/SAMPLES/SamWhispers`,
+its whisper-server moved to port 8178, models `ggml-small.bin` + `ggml-small.en.bin`: CPU-only,
+a 5 s note takes ~7 s in English). Test in Azahar: a PulseAudio null sink as microphone
+(`pactl load-module module-null-sink sink_name=ti3ds_mic`, then `pactl set-sink-mute ti3ds_mic 0`:
+PipeWire creates it muted), `TI3DS_MIC_SOURCE=ti3ds_mic.monitor ./azahar.sh start`, and during
+the recording `paplay --device=ti3ds_mic build/sample-en.wav` (`test/make_sample.py`).
+
 ## Controls
 
 | 3DS | TI-89 / emulator |
 |---|---|
-| D-pad, circle pad | arrows |
+| D-pad | arrows |
 | A / B / X / Y | [2nd] (FFT: confirm) / [shift] (FFT: cancel) / [◆] / [alpha] |
 | L / ZL / ZR / R | F1 / F2 / F4 / F5 |
 | START / SELECT | CATALOG / MODE |
-| C-stick up / down | screenshot (`shots/`) / quick save (state `quick`) |
-| C-stick left / right | scale (x2, x2.4, full) / filter (sharp pixels, smoothed, sharp-bilinear) |
-| touch | tabs Keyboard (every TI key), Commands (save/load, shot, pause, speed x1/x2/x4, reset, HOME, quit), Files (states and builds: load or send, archived or not), Options |
+| Circle pad up / down | bug report (stops a timeline being recorded) / screenshot (`shots/`) |
+| Circle pad left / right | scale (x2, x2.4, full) / anti-aliasing on/off (off = sharp pixels; on = the smoothing chosen in Options, sharp-bilinear by default) |
+| touch | tabs Keyboard (every TI key, the Titanium's layout), Commands (quick save/load, shot, bug report, pause, speed x1/x2/x4, reset, HOME, journal, quit), Files (states and builds: load or send, archived or not), Options (display, pairing) |
 
 The pad mapping is in the configuration (`map_a=2ND`, `map_l=F1`... any key name). Options:
 `scale` 0-2, `filter` 0-2 (2 = sharp-bilinear: integer prescale then bilinear, the
-anti-aliasing that keeps pixels even), `palette` 0-2 (TiEmu's LCD green, grey, high contrast),
+anti-aliasing that keeps pixels even), `palette` 0-3 (the Titanium's four greenish greys,
+TiEmu's LCD, grey, high contrast), `bug_lang` (auto, fr, en),
 `ghost` (LCD persistence), `show_fps`, `resume` (state `last` saved on exit and loaded at start),
 `hw_protect`, `port` (8089), `token` (then every request needs `X-TI3DS-Token`).
 
@@ -87,21 +144,38 @@ anti-aliasing that keeps pixels even), `palette` 0-2 (TiEmu's LCD green, grey, h
 | POST | `/pause`, `/resume`, `/speed?x=`, `/frames?n=`, `/reset`, `/shot` | machine control, a PNG into `shots/` |
 | GET / PUT | `/config` | `key=value` lines in, JSON out |
 | GET / PUT / DELETE | `/fs/<path>` | the data folder (a directory GET lists it) |
+| POST | `/pair?code=&gateway=&name=` | while the console shows its code: returns the token |
+| POST | `/unpair` | forget the PC |
+| GET | `/log?n=` | the journal (also `sdmc:/ti89/ti3ds.log`) |
+| GET | `/cpu` | remote debug: D0-D7, A0-A7, PC, SR, USP/ISP, stopped, the words at PC |
+| POST | `/erase?var=` | unarchive and delete a calculator variable |
+| PUT | `/update` | 3DS: a new `ti3ds.3dsx` written to `sdmc:/3ds/` (`ti-3ds update`), used at the next launch |
+| POST | `/bug?title=&desc=` | a capture report, written to the SD then sent to the gateway |
+| POST | `/bug/timeline?action=start\|stop` | a timeline driven from the PC (stop writes and sends the report) |
+| GET | `/bug/status` | recording or not, frames recorded |
 
 ## Speed
 
 - PC host (i7-12700H): 8.6x real time booting AMS, 22x in an FFT Gariland auto-battle (after the
   patches: -26 % and -38 % time, identical results).
+- Real New 3DS XL (2026-12-03, `cpu_x` 3.0 = the 804 MHz boost on): FFT opening and battle at
+  57.8 fps, 100 % speed, 10 ms of emulation per 16.7 ms frame, any scale or filter. The 68000
+  runs on core 2, paced on the clock; the main thread (screens, panels) never waits for a frame;
+  keys and API calls are applied between frames by the emulation thread (replays stay exact).
+  LTO took a frame from ~17 to ~10 ms. Azahar's speed is not the console's: measure there
+  (`ti-3ds monitor`, `/status` `emu_ms`).
 - Azahar at 804 MHz-equivalent: 60 fps, 100 % speed in the Gariland battle, menus and auto-battle.
-  The real console is not measured yet: the speed % on the bottom screen and in `/status` is
-  the number to read first on it.
 - Pushing FFT core + chapter 1: the PC prepares the state (core 8.7 s, chapter 2.6 s, then cached)
   and the console loads it: 1.6 s cached, 12 s the first time (TiEmu: 71 s through its link).
 
 ## Limits
 
-Calculator to PC transfers (TI-initiated sends) are not implemented. TiEmu `.sav` import is PC
-only; states are portable between the PC host and the 3DS when made from the same image. The
+Calculator to PC transfers (TI-initiated sends) are not implemented. The microphone path is
+checked in Azahar only (HLE mic fed by PulseAudio); the console's latency and memory are not
+measured. TiEmu `.sav` import is PC
+only; states are portable between the PC host and the 3DS when made from the same image, and a
+replay started from one runs the same cycles on both (checked: 300 frames stepped side by side,
+then 3DS timelines and pre-rolls replayed on the PC to the same RAM and LCD hashes). The
 audio mailbox of the "Mode Enhanced" note is not started.
 
 ## Licence

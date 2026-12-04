@@ -4,6 +4,8 @@
 #include <string.h>
 #include <ctype.h>
 #include <sys/stat.h>
+#include <stdarg.h>
+#include <time.h>
 #include "emu.h"
 #include "link.h"
 #include "png.h"
@@ -29,6 +31,151 @@ static void push(int kind, int arg, const char *text)
     if (next == qhead) return;                          /* full: drop */
     q[qtail].kind = kind; q[qtail].arg = arg; q[qtail].text = text ? strdup(text) : NULL;
     qtail = next;
+}
+
+/* ---- input recording (pre-roll and timeline): every input applied, by emulated frame ---- */
+typedef struct { uint8_t *st; size_t len; uint64_t frame; } Cp;
+static Cp cp_old, cp_new, rec_cp;
+static char *pre_log, *rec_log;
+static size_t pre_len, pre_cap, rec_len, rec_cap;
+static int rec_on, rec_broken, rec_auto;
+static uint8_t *auto_st; static size_t auto_len; static char *auto_inputs; static int auto_broken;
+#define CP_EVERY (60 * 10)
+
+static void append(char **b, size_t *len, size_t *cap, const char *line)
+{
+    size_t n = strlen(line);
+    if (*len + n + 1 > *cap) { *cap = (*len + n + 1) * 2 + 4096; *b = realloc(*b, *cap); }
+    memcpy(*b + *len, line, n + 1); *len += n;
+}
+
+static void ev(const char *kind, const char *arg)
+{
+    char line[300];
+    if (cp_new.st) {
+        snprintf(line, sizeof line, "%llu %s %s\n", (unsigned long long)frames, kind, arg);
+        append(&pre_log, &pre_len, &pre_cap, line);
+    }
+    if (rec_on) {
+        snprintf(line, sizeof line, "%llu %s %s\n", (unsigned long long)(frames - rec_cp.frame), kind, arg);
+        append(&rec_log, &rec_len, &rec_cap, line);
+    }
+}
+
+static void key_apply(int key, int down)
+{
+    char a[24];
+    emu_key(key, down);
+    snprintf(a, sizeof a, "%d %d", key, down);
+    ev("K", a);
+}
+
+static int chars_push(const char *text)
+{
+    if (!ti68k_kbd_push_chars(text)) return 0;
+    ev("T", text);
+    return 1;
+}
+
+static void cp_take(Cp *c)
+{
+    free(c->st);
+    c->len = t3s_save(&c->st);
+    c->frame = frames;
+}
+
+/* a state load, a link transfer or a reset: the inputs alone no longer explain what follows */
+void session_note_jump(const char *why)
+{
+    free(cp_old.st); cp_old.st = NULL;
+    free(cp_new.st); cp_new.st = NULL;
+    pre_len = 0; if (pre_log) pre_log[0] = 0;
+    if (rec_on) { rec_broken = 1; session_log("timeline: %s breaks the replay", why); }
+}
+
+static void cp_tick(void)
+{
+    if (!emu_booted() || session_queue_busy() || link_busy()) return;
+    if (!cp_new.st) { cp_take(&cp_new); return; }
+    if (frames - cp_new.frame < CP_EVERY) return;
+    {   /* rotate: keep the inputs since the older checkpoint */
+        Cp t = cp_old; cp_old = cp_new; cp_new = t;
+        cp_take(&cp_new);
+        if (pre_log) {
+            char *p = pre_log;
+            while (*p && strtoull(p, NULL, 10) < cp_old.frame) { char *nl = strchr(p, '\n'); if (!nl) break; p = nl + 1; }
+            pre_len -= (size_t)(p - pre_log);
+            memmove(pre_log, p, pre_len + 1);
+        }
+    }
+}
+
+static uint32_t ram_hash(void)
+{
+    uint32_t h = 2166136261u, k;
+    for (k = 0; k < emu_ram_size(); k++) h = (h ^ emu_ram()[k]) * 16777619u;
+    return h;
+}
+
+/* inputs.log for a replay from a checkpoint taken at frame `from`, events relative to it */
+static char *inputs_file(const char *events, uint64_t from, int relative)
+{
+    size_t len = 0, cap = 0;
+    char *out = NULL, line[400];
+    const char *p = events ? events : "";
+    snprintf(line, sizeof line, "# ti3ds inputs 1\n# frames %llu\n# end_ram %08x\n# end_lcd %08x\n",
+             (unsigned long long)(frames - from), ram_hash(), emu_lcd_hash());
+    append(&out, &len, &cap, line);
+    while (*p) {
+        const char *nl = strchr(p, '\n');
+        size_t n = nl ? (size_t)(nl - p) : strlen(p);
+        char *rest;
+        unsigned long long f = strtoull(p, &rest, 10);
+        if (!relative) f -= from;
+        snprintf(line, sizeof line, "%llu%.*s\n", f, (int)(n - (size_t)(rest - p)), rest);
+        append(&out, &len, &cap, line);
+        p += n + (nl ? 1 : 0);
+    }
+    return out;
+}
+
+int session_preroll(uint8_t **state, size_t *len, char **inputs)
+{
+    Cp *c = cp_old.st ? &cp_old : &cp_new;
+    if (!c->st) return -1;
+    *state = malloc(c->len); memcpy(*state, c->st, c->len); *len = c->len;
+    *inputs = inputs_file(pre_log, c->frame, 0);
+    return 0;
+}
+
+void session_rec_start(void)
+{
+    if (rec_auto) { free(auto_st); free(auto_inputs); auto_st = NULL; auto_inputs = NULL; rec_auto = 0; }
+    cp_take(&rec_cp);
+    rec_len = 0; if (rec_log) rec_log[0] = 0;
+    rec_on = 1; rec_broken = 0;
+    session_log("timeline recording started");
+}
+
+int session_recording(void) { return rec_on || rec_auto; }
+uint64_t session_rec_frames(void) { return rec_on ? frames - rec_cp.frame : 0; }
+
+int session_rec_autostopped(void) { return rec_auto; }
+
+int session_rec_stop(uint8_t **state, size_t *len, char **inputs, int *broken)
+{
+    if (rec_auto) {                                    /* stopped by timeline_max: the kept result */
+        *state = auto_st; *len = auto_len; *inputs = auto_inputs; *broken = auto_broken;
+        auto_st = NULL; auto_inputs = NULL; rec_auto = 0;
+        return 0;
+    }
+    if (!rec_on) return -1;
+    rec_on = 0;
+    *state = rec_cp.st; *len = rec_cp.len; rec_cp.st = NULL;
+    *inputs = inputs_file(rec_log, rec_cp.frame, 1);
+    *broken = rec_broken;
+    session_log("timeline recording stopped: %llu frames%s", (unsigned long long)(frames - rec_cp.frame), rec_broken ? " (broken)" : "");
+    return 0;
 }
 
 static void tap(int key) { push(EV_DOWN, key, NULL); push(EV_WAIT, 3, NULL); push(EV_UP, key, NULL); push(EV_WAIT, 3, NULL); }
@@ -99,11 +246,11 @@ static void run_queue(void)
     while (qhead != qtail) {
         Ev *e = &q[qhead];
         switch (e->kind) {
-        case EV_DOWN: emu_key(e->arg, 1); break;
-        case EV_UP: emu_key(e->arg, 0); break;
+        case EV_DOWN: key_apply(e->arg, 1); break;
+        case EV_UP: key_apply(e->arg, 0); break;
         case EV_WAIT: if (e->arg-- > 0) return; break;
-        case EV_TEXT: if (!ti68k_kbd_push_chars(e->text)) return; break;
-        case EV_TEXT_WAIT: if (!ti68k_kbd_push_chars("")) return; break;   /* buffer still busy */
+        case EV_TEXT: if (!chars_push(e->text)) return; break;
+        case EV_TEXT_WAIT: if (!chars_push("")) return; break;   /* buffer still busy */
         }
         free(e->text); e->text = NULL;
         qhead = (qhead + 1) % QMAX;
@@ -113,18 +260,27 @@ static void run_queue(void)
 void session_run_queue(void)
 {
     int guard = 60 * 120, i;
-    while (session_queue_busy() && guard--) { run_queue(); emu_frame(); frames++; }
+    while (session_queue_busy() && guard--) { run_queue(); emu_frame(); frames++; cp_tick(); }
     for (i = 0; i < 6; i++) session_frame();
 }
 
-void session_hold(int tikey, int down) { emu_key(tikey, down); }
+void session_hold(int tikey, int down) { key_apply(tikey, down); }
+
+static void rec_limit(void)
+{
+    if (!rec_on || frames - rec_cp.frame < (uint64_t)config_get_int("timeline_max", 60) * 60) return;
+    session_rec_stop(&auto_st, &auto_len, &auto_inputs, &auto_broken);
+    rec_auto = 1;
+    session_log("timeline stopped at its %d s limit", config_get_int("timeline_max", 60));
+}
 
 void session_frame(void)
 {
     int i;
     if (!emu_booted()) return;
     run_queue();
-    for (i = 0; i < speed || (link_busy() && i < 1); i++) { emu_frame(); frames++; }
+    for (i = 0; i < speed || (link_busy() && i < 1); i++) { emu_frame(); frames++; rec_limit(); }
+    cp_tick();
 }
 
 int session_speed(void) { return speed; }
@@ -262,8 +418,9 @@ int session_state_save(const char *name, char *err, size_t n)
     if (!valid_name(name)) { snprintf(err, n, "bad state name"); return -1; }
     subdir(dir, sizeof dir, "states");
     snprintf(path, sizeof path, "%s/%s.t3s", dir, name);
-    if (t3s_save_file(path)) { snprintf(err, n, "cannot write %s", path); return -1; }
+    if (t3s_save_file(path)) { snprintf(err, n, "cannot write %s", path); session_log("state save %s: error", name); return -1; }
     snprintf(last_state, sizeof last_state, "%s", name);
+    session_log("state saved: %s", name);
     return 0;
 }
 
@@ -272,13 +429,15 @@ int session_state_load(const char *name, char *err, size_t n)
     char path[400];
     if (!valid_name(name)) { snprintf(err, n, "bad state name"); return -1; }
     snprintf(path, sizeof path, "%s/states/%s.t3s", root, name);
-    if (t3s_load_file(path, err, n)) return -1;
+    if (t3s_load_file(path, err, n)) { session_log("state load %s: %s", name, err); return -1; }
+    session_note_jump("a state load");
     snprintf(last_state, sizeof last_state, "%s", name);
+    session_log("state loaded: %s", name);
     return 0;
 }
 
 const char *session_last_state(void) { return last_state; }
-void session_note_state(const char *name) { snprintf(last_state, sizeof last_state, "%s", name); }
+void session_note_state(const char *name) { snprintf(last_state, sizeof last_state, "%s", name); session_note_jump("a state load"); }
 const char *session_root(void) { return root; }
 const char *session_image(void) { return image; }
 void session_set_root(const char *r) { snprintf(root, sizeof root, "%s", r); config_load(); }
@@ -289,4 +448,90 @@ void session_init(const char *image_path)
     snprintf(image, sizeof image, "%s", image_path);
     if (r) snprintf(root, sizeof root, "%s", r);
     config_load();
+}
+
+/* ---- journal ---- */
+#define LOGN 200
+static char logring[LOGN][128];
+static int loghead, logcount;
+
+void session_log(const char *fmt, ...)
+{
+    char msg[112], path[300];
+    va_list ap;
+    time_t t = time(NULL);
+    struct tm *tm = localtime(&t);
+    FILE *f;
+    va_start(ap, fmt); vsnprintf(msg, sizeof msg, fmt, ap); va_end(ap);
+    snprintf(logring[loghead], sizeof logring[0], "%02d:%02d:%02d %s",
+             tm ? tm->tm_hour : 0, tm ? tm->tm_min : 0, tm ? tm->tm_sec : 0, msg);
+    snprintf(path, sizeof path, "%s/ti3ds.log", root);
+    if ((f = fopen(path, "a"))) {
+        if (ftell(f) > 256 * 1024) {                     /* keep the file bounded */
+            char old[310]; fclose(f);
+            snprintf(old, sizeof old, "%s.1", path); remove(old); rename(path, old);
+            f = fopen(path, "a");
+        }
+        if (f) { fprintf(f, "%s\n", logring[loghead]); fclose(f); }
+    }
+    loghead = (loghead + 1) % LOGN;
+    if (logcount < LOGN) logcount++;
+}
+
+size_t session_log_text(char *out, size_t n, int lines)
+{
+    size_t at = 0;
+    int i, k = lines < logcount ? lines : logcount;
+    if (n) out[0] = 0;
+    for (i = k; i > 0 && at + 1 < n; i--) {
+        const char *l = logring[(loghead - i + LOGN) % LOGN];
+        at += (size_t)snprintf(out + at, n - at, "%s\n", l);
+        if (at >= n) at = n - 1;
+    }
+    return at;
+}
+
+/* ---- pairing ---- */
+static char pair_code[8], program[24];
+void session_set_pair_code(const char *code) { snprintf(pair_code, sizeof pair_code, "%s", code); }
+const char *session_pair_code(void) { return pair_code; }
+const char *session_program(void) { return program; }
+void session_set_program(const char *name) { snprintf(program, sizeof program, "%s", name); }
+
+void session_random_hex(char *out, int digits, int decimal)
+{
+    static uint32_t x;
+    int i;
+    if (!x) x = (uint32_t)time(NULL) ^ (uint32_t)clock() * 2654435761u ^ (uint32_t)(uintptr_t)&x;
+    for (i = 0; i < digits; i++) {
+        x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+        out[i] = decimal ? (char)('0' + x % 10) : "0123456789abcdef"[x & 15];
+    }
+    out[digits] = 0;
+}
+
+/* bug names: <archive>_<DD-MM>_<XYZ>_<NN>; a session (XYZ, NN from 01) starts at each launch and
+   whenever another archive is pushed: nothing to start or stop by hand */
+static char sess_letters[4], sess_archive[40];
+static int sess_count;
+
+void session_bug_name(char *out, size_t n)
+{
+    const char *arch = config_get("archive", "");
+    time_t t = time(NULL);
+    struct tm *tm = localtime(&t);
+    if (!arch[0]) arch = program[0] ? program : "ti89";
+    if (!sess_letters[0] || strcmp(arch, sess_archive)) {
+        char h[8];
+        int i;
+        session_random_hex(h, 6, 1);
+        for (i = 0; i < 3; i++) sess_letters[i] = (char)('A' + ((h[2 * i] - '0') * 10 + (h[2 * i + 1] - '0')) % 26);
+        sess_letters[3] = 0;
+        snprintf(sess_archive, sizeof sess_archive, "%s", arch);
+        sess_count = 0;
+        session_log("bug session %s for %s", sess_letters, arch);
+    }
+    sess_count++;
+    snprintf(out, n, "%s_%02d-%02d_%s_%02d", arch, tm ? tm->tm_mday : 0, tm ? tm->tm_mon + 1 : 0,
+             sess_letters, sess_count);
 }

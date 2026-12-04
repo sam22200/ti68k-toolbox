@@ -13,7 +13,7 @@ CORE := uae/newcpu.c uae/readcpu.c uae/fpp.c uae/missing.c uae/xmalloc.c \
         ti_hw/tichars.c hwpm.c images.c interface.c type2str.c
 PC_ONLY := state.c
 GENSRC := $(GEN)/cpudefs.c $(GEN)/cpustbl.c $(GEN)/cpuemu.c
-OURS := src/emu.c src/glib.c src/glue.c src/link.c src/state.c src/session.c src/http.c src/api.c src/png.c
+OURS := src/emu.c src/glib.c src/glue.c src/link.c src/state.c src/session.c src/http.c src/api.c src/png.c src/bug.c
 INC  := -Ishim -Isrc -I$(GEN) -I$(UP) -I$(UP)/uae -I$(UP)/ti_hw -I$(UP)/ti_sw -I$(UP)/dbg
 DEFS := -DNO_SOUND -DNO_GDB -D__inline__=inline
 CFLAGS ?= -O2 -g
@@ -42,7 +42,7 @@ build/ti3ds-pc: $(PC_OBJ)
 	$(CC) $(LDFLAGS) -o $@ $^ -lm
 
 test: build/ti3ds-pc
-	python3 test/check_pc.py
+	python3 test/check_pc.py && python3 test/check_gateway.py
 
 3ds:
 	./build-3ds.sh
