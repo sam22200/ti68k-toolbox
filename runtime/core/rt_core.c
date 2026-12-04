@@ -4,6 +4,7 @@
 
 u32 rt_keys, rt_prev;
 u16 rt_frame;
+u8 rt_catch_up;
 u16 rt_seed = 1;
 void *rt_state;
 u16 rt_state_size;

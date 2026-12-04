@@ -41,6 +41,10 @@ void game_render(void);      // draw the whole frame
 - Frame rate: `RT_FRAME_TICKS` ticks of 256 Hz per frame (8 = 32 fps). `-DRT_FRAME_TICKS2=17`
   (in `CFLAGS_GAME`, for every file) alternates frames of 8 and 9 ticks: 30.1 fps, a PICO-8
   cart's 30 fps (`games/celeste`); the PC's virtual clock follows it.
+- Real time on the TI when drawing is slow: a game sets `rt_catch_up = 1` after an update whose
+  motion must keep its speed; a frame that ends a whole frame late then runs one more
+  `game_update` without its picture (no new key edge). Lateness from frames that did not ask is
+  not repaid. FFT asks during a walk (B17); the PC, whose clock is virtual, ignores it.
 - Input: `input_held(K_UP)`, `input_pressed(K_A)`, `input_released(...)`, one snapshot per
   frame. Keys: arrows, `K_A` [2nd], `K_B` [shift], `K_C` [◆], `K_D` [alpha], `K_ENTER`, `K_ESC`,
   `K_F1`, `K_F5`, `K_F2`, `K_F4`, `K_APPS` [APPS] or [CATALOG], `K_CATALOG` [CATALOG], `K_MODE` [MODE], `K_DIGIT(1..9)` (keypad grid,
