@@ -6,6 +6,10 @@ Pairing first: the console shows a code (first launch, or Options > Appairage PC
                                          (host + token, used by every command) and gives the console
                                          this PC's gateway for bug reports (ti-3ds gateway)
   ti-3ds unpair
+  ti-3ds install IP[:5000] [--image IMG] [--wait]   first setup over the console's FTP (ftpd, ti3ds
+                                         closed): the app, the image, ti3ds.cfg paired in advance (no code)
+  ti-3ds update                         a new build/3ds/ti3ds.3dsx through the running app (then relaunch it)
+  ti-3ds monitor [--every S] [--fft] [--once]   one status line per period (fps, speed %, bugs, battle)
 Target: TI3DS_HOST / TI3DS_TOKEN override the pairing (default 127.0.0.1:8089 = Azahar here).
 
   ti-3ds status                          the console, the calculator, the link, fps and speed
@@ -266,6 +270,102 @@ def cmd_pair(a):
     print(f'paired with {HOST}; the console sends bug reports to {gw} (run: ti-3ds gateway --start-whisper)')
 
 
+def cmd_install(a):
+    """The console set up over FTP (ftpd on the 3DS, ti3ds closed): the app, the calculator image,
+    a ti3ds.cfg already paired with this PC, then pairing.json pointing at the console."""
+    global HOST, TOKEN
+    import ftplib, io, secrets, socket
+    if not a or a[0].startswith('-'):
+        sys.exit('ti-3ds install CONSOLE_IP[:FTP_PORT] [--image IMG] [--port 8089] [--wait]')
+    host, _, fport = a[0].partition(':')
+    api = f"{host}:{opt(a, '--port', '8089')}"
+    app, img = os.path.join(T3, 'build/3ds/ti3ds.3dsx'), opt(a, '--image', IMAGE)
+    if not os.path.exists(app):
+        sys.exit(f'ti-3ds: {app} missing: tools/ti3ds/build-3ds.sh first')
+    ftp = ftplib.FTP()
+    ftp.connect(host, int(fport or 5000), timeout=30); ftp.login()
+
+    def sizes(d):
+        out = {}
+        try:
+            ftp.dir(d, lambda l: out.__setitem__(l.split(None, 8)[-1], int(l.split()[4])) if len(l.split()) > 8 else None)
+        except ftplib.error_perm:
+            return None
+        return out
+
+    def put(path, data):
+        ftp.storbinary(f'STOR {path}', io.BytesIO(data))
+        back = io.BytesIO(); ftp.retrbinary(f'RETR {path}', back.write)
+        if back.getvalue() != data:
+            sys.exit(f'ti-3ds: {path} differs after upload')
+        print(f'  {path}  {len(data)} bytes, checked')
+
+    put('/3ds/ti3ds.3dsx', open(app, 'rb').read())
+    if sizes('/ti89') is None:
+        ftp.mkd('/ti89')
+    name = os.path.basename(img)
+    if (sizes('/ti89') or {}).get(name) == os.path.getsize(img):
+        print(f'  /ti89/{name}  already there')
+    else:
+        put(f'/ti89/{name}', open(img, 'rb').read())
+    cfg = {}
+    try:
+        old = io.BytesIO(); ftp.retrbinary('RETR /ti89/ti3ds.cfg', old.write)
+        cfg = dict(l.split('=', 1) for l in old.getvalue().decode('utf-8', 'replace').splitlines() if '=' in l)
+    except ftplib.error_perm:
+        pass
+    token = cfg.get('token') or TOKEN or secrets.token_hex(16)
+    gw = f'http://{local_ip(host)}:{GATEWAY_PORT}'
+    cfg.update(token=token, gateway=gw, pc_name=socket.gethostname(), pair_prompted='1', image=name)
+    put('/ti89/ti3ds.cfg', ''.join(f'{k}={v}\n' for k, v in cfg.items()).encode())
+    ftp.quit()
+    os.makedirs(os.path.dirname(PAIRING), exist_ok=True)
+    json.dump({'host': api, 'token': token, 'gateway': gw}, open(PAIRING, 'w'), indent=1)
+    os.chmod(PAIRING, 0o600)
+    print(f'paired in advance: ti-3ds now targets {api}; reports go to {gw}')
+    print('on the console: quit ftpd, Homebrew Launcher > ti3ds')
+    if '--wait' in a:
+        HOST, TOKEN = api, token
+        print('waiting for the app...', flush=True)
+        for _ in range(600):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(f'http://{api}/status', headers={'X-TI3DS-Token': token}), timeout=3) as f:
+                    s = json.loads(f.read())
+                print(f"up: {s.get('calc')} {s.get('fps')} fps {s.get('speed_pct')} %, build {s.get('emulator_build')}"); return
+            except (OSError, ValueError):
+                time.sleep(2)
+        sys.exit('ti-3ds: no answer after 20 min')
+
+
+def cmd_monitor(a):
+    """One line per period: what runs, its speed, the link, reports waiting; --fft adds the battle."""
+    period = float(opt(a, '--every', '2'))
+    while True:
+        line = time.strftime('%H:%M:%S ')
+        try:
+            r = urllib.request.Request(f'http://{HOST}/status')
+            if TOKEN:
+                r.add_header('X-TI3DS-Token', TOKEN)
+            with urllib.request.urlopen(r, timeout=5) as f:
+                s = json.loads(f.read())
+            lk = s.get('link', {})
+            line += (f"{s.get('program') or '-':<10} {s.get('fps', '?'):>5} fps {s.get('speed_pct', '?'):>4} % "
+                     f"x{s.get('speed')} frames {s.get('frames')} lcd {s.get('lcd_hash')} "
+                     f"bugs {s.get('bugs_pending', 0)} bat {s.get('battery', '?')}"
+                     + (f" link {lk.get('sent')}/{lk.get('total')}" if lk.get('busy') else '')
+                     + (f" link error {lk['error']}" if lk.get('error') else ''))
+            if '--fft' in a:
+                o = subprocess.run([sys.executable, os.path.join(REPO, 'games/fft/tools/fftmem.py'), 'battle'],
+                                   env=dict(os.environ, TI_TARGET='3ds'), capture_output=True, text=True, timeout=30)
+                line += ' | ' + (o.stdout.splitlines() or ['no battle'])[0][:70]
+        except (OSError, ValueError) as e:
+            line += f'{HOST} unreachable ({e.__class__.__name__})'
+        print(line, flush=True)
+        if '--once' in a:
+            return
+        time.sleep(period)
+
+
 def cmd_log(a):
     n = int(a[a.index('-n') + 1]) if '-n' in a else 60
     seen = ''
@@ -368,6 +468,11 @@ def main():
         req('PUT', '/config', f'image={name}'.encode())
         print(req('POST', '/reset'))
     elif c == 'pair': cmd_pair(a)
+    elif c == 'install': cmd_install(a)
+    elif c == 'update':                         # the running app replaces its own .3dsx (no ftpd)
+        print(req('PUT', '/update', open(os.path.join(T3, 'build/3ds/ti3ds.3dsx'), 'rb').read(), timeout=300))
+        print('quit ti3ds and launch it again from the Homebrew Launcher')
+    elif c == 'monitor': cmd_monitor(a)
     elif c == 'unpair':
         print(req('POST', '/unpair'))
         if os.path.exists(PAIRING): os.remove(PAIRING)
