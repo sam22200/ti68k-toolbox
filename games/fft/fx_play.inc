@@ -2374,7 +2374,7 @@ static void fx_schedule(const Feet *f, const u8 *vis)
     // The caster stays lit through the swing and the target takes over the moment
     // the effect erupts: on the original the lit figure is Agrias while the blade
     // travels, and the effect only appears on the target afterwards.
-    fx_focus(fx_wash_t ? st.tgt : st.atk, 1);
+    fx_focus(fx_wash_t ? fx_victim() : st.atk, 1);
 }
 
 #endif  /* MOD_CORE: the schedule pauses for the image's last two functions */
@@ -2489,7 +2489,7 @@ static void fx_image(const FxArgs *A)
 static void fx_play(const Feet *f, const u8 *vis)
 {
     FxArgs A;
-    u8 t = st.act_t, atk = st.atk, tgt = st.tgt, phase, kind;
+    u8 t = st.act_t, atk = st.atk, tgt = fx_victim(), phase, kind;
     s16 ax, ay, bx, by;
     if (st.mode != M_ACT || t < ACT_WIND || t >= fx_act_end()) return;
     if (atk >= NUNIT || tgt >= NUNIT) return;
