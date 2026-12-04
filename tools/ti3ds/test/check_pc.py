@@ -155,6 +155,22 @@ def main():
         srv.kill()
     r = subprocess.run([os.path.join(T3, 'test/check_replay.sh'), IMG, st, str(port + 1)], capture_output=True, text=True)
     check('timeline and pre-roll replays end on the recorded RAM', r.returncode == 0, r.stdout.strip().splitlines()[-1] if r.stdout else r.stderr)
+
+    # bug-report states as T3SD deltas against a pushed build: small, rebuilt byte for byte by the gateway
+    if os.path.exists(sav):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('gw', os.path.join(T3, 'gateway.py'))
+        gw = importlib.util.module_from_spec(spec); spec.loader.exec_module(gw)
+        base, later, delta = (os.path.join(tmp, n) for n in ('base.t3s', 'later.t3s', 'later.t3sd'))
+        run('--tiemu', sav, '--frames', '10', '--save', base)
+        run('--load', base, '--keys', 'HOME CLEAR', '--frames', '120', '--save', later)
+        run('--t3sd', later, base, 'builds/test/state.t3s', delta)
+        b = open(base, 'rb').read()
+        os.makedirs(os.path.join(tmp, 'gw/.bases'), exist_ok=True)
+        open(os.path.join(tmp, 'gw/.bases', f'{gw._fnv(b):08x}.t3s'), 'wb').write(b)
+        full = gw.rebuild_t3sd(os.path.join(tmp, 'gw'), open(delta, 'rb').read())
+        check('T3SD delta state rebuilt byte for byte', full == open(later, 'rb').read()
+              and os.path.getsize(delta) * 4 < os.path.getsize(later), f'{os.path.getsize(later)} -> {os.path.getsize(delta)} bytes')
     print('all passed' if not fails else f'{fails} failed')
     return 1 if fails else 0
 

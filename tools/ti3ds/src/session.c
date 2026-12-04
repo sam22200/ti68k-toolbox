@@ -437,7 +437,14 @@ int session_state_load(const char *name, char *err, size_t n)
 }
 
 const char *session_last_state(void) { return last_state; }
-void session_note_state(const char *name) { snprintf(last_state, sizeof last_state, "%s", name); session_note_jump("a state load"); }
+void session_note_state(const char *name)
+{
+    size_t l = strlen(name);
+    snprintf(last_state, sizeof last_state, "%s", name);
+    session_note_jump("a state load");
+    /* a pushed build's state: the reference bug reports' states are made against (state.h, T3SD) */
+    if (!strncmp(name, "builds/", 7) && l > 4 && !strcmp(name + l - 4, ".t3s")) config_set("base_state", name);
+}
 const char *session_root(void) { return root; }
 const char *session_image(void) { return image; }
 void session_set_root(const char *r) { snprintf(root, sizeof root, "%s", r); config_load(); }

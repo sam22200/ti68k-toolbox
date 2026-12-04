@@ -2,8 +2,10 @@
      report.json            mode "snapshot" | "timeline", title, description, context, attachments
      screenshot.png         what the report shows (annotated in red when drawn on), 320x200 greys
      screenshot-raw.png     the capture without annotation, when annotated
-     state.t3s              snapshot: the machine at the bug (load it to stand there)
-     pre.t3s, pre-inputs.log    snapshot: the 10-20 s before, as checkpoint + inputs (replayable)
+     pre.t3s, pre-inputs.log    snapshot: the 10-20 s before, as checkpoint + inputs (replayable;
+                            the gateway replays them to state.t3s, the machine at the bug)
+     state.t3s              snapshot: sent only when the pre-roll cannot replay
+   States are T3SD deltas against the pushed build when one is known (state.h, ~260 KB).
      start.t3s, inputs.log      timeline: the recording, as start state + inputs (replayable)
    A replay (ti3ds-pc --load start.t3s --replay inputs.log) must end on the recorded RAM hash. */
 #ifndef TI3DS_BUG_H
