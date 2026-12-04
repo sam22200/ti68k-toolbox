@@ -1,12 +1,24 @@
 #!/usr/bin/env python3
-"""Image gallery on the LAN: view the PNG/GIF captures (ti-shot, ti-cycles --png, PC --shot) from
-an iPad or any browser, pending decisions first, then newest captures. The page reloads
-when captures or decision markers change.
+"""The project's dashboard on the LAN, from an iPad or any browser.
+
+  /        the COMMIT CARDS (tools/bin/ti-card, <main checkout>/.ti-view/cards): per commit or
+           merge, what changed, the shipped build's numbers before/after, a GIF, what to check
+           by hand; the person stamps each one OK or À revoir (stamp.json beside the card)
+  /images  the PNG/GIF captures (ti-shot, ti-cycles --png, PC --shot), pending decisions first,
+           then newest captures
+
+Pages reload when what they show changes on disk. Run from a worktree, it still serves the
+main checkout (and the worktrees under it) and every agent scratchpad of the repository.
+
+  ti-view --purge [--days 7] [--dry-run]   captures older than N days, in capture places only:
+                                     agent scratchpads, a game's x/ output, tools/ti3ds/shots;
+                                     never a git-tracked file, a decision or a card
+  ti-view --auto-purge 7             the server purges at start and then once a day
 
   ti-view [--port 8000] [DIR...]     then open http://<PC IP>:8000 in Safari
-                                     (/?only=gif: the GIFs only, e.g. ti-gif recordings)
-                                     (/?only=latest: the newest decision batch ALONE)
-                                     (/?age=all: everything, not just the last six hours)
+                                     (/images?only=gif: the GIFs only, e.g. ti-gif recordings)
+                                     (/images?only=latest: the newest decision batch ALONE)
+                                     (/images?age=all: everything, not just the last six hours)
   ti-view --decision IMAGE...       pin these images with a Decision badge
   ti-view --clear-decision IMAGE... remove their decision markers after a verdict
 
@@ -56,7 +68,7 @@ Markers are local IMAGE.ti-view-decision sidecars; the images themselves are unt
 Default DIRs: the repo and this repo's agent scratchpads (/tmp/claude-<uid>/<repo path, / as ->). Only .png/.gif/.jpg files
 under those DIRs are served (nothing else is readable); tools/, sources/, .git are skipped.
 """
-import argparse, hashlib, html, os, socket, sys, time, urllib.parse
+import argparse, hashlib, html, json, os, socket, sys, time, urllib.parse
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 EXTS = ('.png', '.gif', '.jpg', '.jpeg')
@@ -68,6 +80,17 @@ SCAN_TTL = 8.0                         # seconds a listing is reused for
 SCAN_REFRESH = 3.0                     # ...and how often a thread refreshes it
 LISTING_VERSION = 8                    # one pass, cached; reload open pages
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+def _main_checkout(tree):
+    """The main checkout when run from a worktree: the gallery, the purge and the commit
+    cards cover the whole repository (its worktrees live under it) wherever it is started."""
+    import subprocess
+    try:
+        common = subprocess.run(['git', '-C', tree, 'rev-parse', '--path-format=absolute', '--git-common-dir'],
+                                capture_output=True, text=True).stdout.strip()
+    except OSError:
+        return tree
+    return os.path.dirname(common) if common.endswith(os.sep + '.git') else tree
+REPO = _main_checkout(REPO)
 
 def _js(value):
     """A string literal safe to drop inside an HTML onclick attribute."""
@@ -200,6 +223,101 @@ def mark_decisions(paths, pending):
         elif os.path.exists(marker):
             os.unlink(marker)
 
+# ---- housekeeping: captures older than a week go, what matters stays ----
+def scratch_roots():
+    """Every agent scratchpad of this repo: the main checkout's sessions and its worktrees'
+    (/tmp/claude-<uid>/<repo path with / as -> and anything that extends it)."""
+    import glob
+    base = f'/tmp/claude-{os.getuid()}/' + REPO.replace('/', '-')
+    return sorted(d for d in glob.glob(base + '*') if os.path.isdir(d))
+
+
+def tracked_files():
+    """Absolute paths git tracks in the repo and in every worktree (some live in scratchpads)."""
+    import subprocess
+    out = set()
+    try:
+        wl = subprocess.run(['git', '-C', REPO, 'worktree', 'list', '--porcelain'],
+                            capture_output=True, text=True).stdout
+    except OSError:
+        return out
+    for line in wl.split('\n'):
+        if line.startswith('worktree '):
+            wt = line.split(' ', 1)[1]
+            r = subprocess.run(['git', '-C', wt, 'ls-files', '-z'], capture_output=True, text=True)
+            out.update(os.path.realpath(os.path.join(wt, f)) for f in r.stdout.split('\0') if f)
+    return out
+
+
+def purge_candidates(days):
+    """Images older than `days` in the capture places only: agent scratchpads, a game's `x/`
+    build output, `tools/ti3ds/shots`. Never a file git tracks, never one with a decision
+    marker, never a commit card (.ti-view)."""
+    limit = time.time() - days * 86400
+    tracked = tracked_files()
+    found = []
+
+    def capture_place(path, scratch):
+        parts = path.split(os.sep)
+        if '.ti-view' in parts:
+            return False
+        if scratch:
+            return True
+        if 'games' in parts and 'x' in parts[parts.index('games'):]:
+            return True
+        return os.sep + os.path.join('tools', 'ti3ds', 'shots') + os.sep in path
+
+    for root, scratch in [(r, True) for r in scratch_roots()] + [(REPO, False)]:
+        for d, dirs, _files in os.walk(root):
+            dirs[:] = [x for x in dirs if x not in SKIP and x != '.ti-view']
+            try:
+                entries = list(os.scandir(d))
+            except OSError:
+                continue
+            names = {e.name for e in entries}
+            for e in entries:
+                if not e.name.lower().endswith(EXTS) or e.name + DECISION_SUFFIX in names:
+                    continue
+                p = os.path.join(d, e.name)
+                try:
+                    if e.stat().st_mtime > limit:
+                        continue
+                except OSError:
+                    continue
+                if capture_place(p, scratch) and os.path.realpath(p) not in tracked:
+                    found.append(p)
+    return found
+
+
+def purge(days, dry):
+    found = purge_candidates(days)
+    total = 0
+    for p in found:
+        try:
+            total += os.path.getsize(p)
+            if not dry:
+                os.unlink(p)
+        except OSError:
+            pass
+    _scan_cache.clear()
+    return found, total
+
+
+def auto_purge(days):
+    """Once at start, then once a day."""
+    import threading
+
+    def loop():
+        while True:
+            try:
+                found, total = purge(days, False)
+                print(f'ti-view: purged {len(found)} captures older than {days} days ({total >> 20} MB)', flush=True)
+            except Exception as e:
+                print(f'ti-view: purge failed: {e}', flush=True)
+            time.sleep(86400)
+
+    threading.Thread(target=loop, daemon=True).start()
+
 PAGE = """<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>ti-view</title><style>
 body{{margin:0;padding:12px;background:#222;color:#ddd;font:14px -apple-system,sans-serif}}
@@ -263,6 +381,175 @@ count();
 setInterval(()=>{{if(busy)return;
   fetch('/stamp'+location.search).then(r=>r.text()).then(s=>{{if(!busy&&s!==v)location.reload()}})}},5000);
 </script></body></html>"""
+
+# ---- commit cards (tools/bin/ti-card writes them) ----
+CARDS = os.path.join(REPO, '.ti-view', 'cards')
+CARD_METRICS = (('fps', 'Combat IA, images/s', '', 1), ('dropped', 'Images en retard (2 min)', '', -1),
+                ('heap_min_block', 'Tas : plus petit plus grand bloc', ' o', 1),
+                ('walk_rate', 'Marche : mises à jour/s (32 visées)', '', 1), ('reach', 'Portée de Move de Ramza', '', 0),
+                ('core', 'Paquet core', ' o', -1), ('chapter', 'Paquet chapitre', ' o', -1),
+                ('battle_program', 'Programme fftbat', ' o', -1), ('battle_code', 'Code ffbcore', ' o', -1))
+
+
+def load_cards():
+    out = []
+    if os.path.isdir(CARDS):
+        for d in os.listdir(CARDS):
+            try:
+                with open(os.path.join(CARDS, d, 'card.json')) as f:
+                    c = json.load(f)
+                st = os.path.join(CARDS, d, 'stamp.json')
+                c['stamp'] = json.load(open(st)) if os.path.exists(st) else {}
+                out.append(c)
+            except (OSError, ValueError):
+                pass
+    return sorted(out, key=lambda c: c.get('date', ''), reverse=True)
+
+
+def cards_stamp():
+    parts = []
+    if os.path.isdir(CARDS):
+        for d in sorted(os.listdir(CARDS)):
+            for f in ('card.json', 'stamp.json'):
+                p = os.path.join(CARDS, d, f)
+                if os.path.exists(p):
+                    parts.append((d, f, os.path.getmtime(p)))
+    return hashlib.sha256(repr(parts).encode()).hexdigest()
+
+
+def card_dir(cid):
+    return os.path.join(CARDS, cid) if cid.isalnum() and os.path.isdir(os.path.join(CARDS, cid)) else None
+
+
+def card_file(cid, name):
+    d = card_dir(cid)
+    if not d or os.sep in name or not name.lower().endswith(EXTS):
+        return None
+    p = os.path.join(d, name)
+    return p if os.path.isfile(p) else None
+
+
+def set_card_stamp(cid, v):
+    d = card_dir(cid)
+    if not d or v not in ('ok', 'review', ''):
+        return 'bad'
+    p = os.path.join(d, 'stamp.json')
+    if v:
+        with open(p, 'w') as f:
+            json.dump({'v': v, 'when': time.strftime('%Y-%m-%d %H:%M')}, f)
+    elif os.path.exists(p):
+        os.unlink(p)
+    return v or 'none'
+
+
+def _fmt(v, unit):
+    if v is None:
+        return '–'
+    if isinstance(v, float):
+        return f'{v:.2f}{unit}'
+    return f'{v:,}{unit}'.replace(',', ' ')
+
+
+def render_card(c):
+    e = html.escape
+    st = c.get('stamp', {}).get('v', '')
+    cls = {'ok': ' ok', 'review': ' review'}.get(st, ' wait')
+    badge = {'ok': '<span class="badge ack">OK</span>', 'review': '<span class="badge now">À revoir</span>'}.get(
+        st, '<span class=badge>À tamponner</span>')
+    h = [f'<div class="card{cls}" id="c{e(c["id"])}"><p class=hd>{badge} <b>{e(c.get("title") or c["subject"])}</b> '
+         f'<span class=t>{e(c["id"])} · {e(c.get("kind", ""))} · {e(c.get("date", "")[:16].replace("T", " "))}</span>'
+         f'<span class=stampbar><button onclick="stampCard(\'{e(c["id"])}\',\'ok\')">OK</button>'
+         f'<button onclick="stampCard(\'{e(c["id"])}\',\'review\')">À revoir</button>'
+         f'<button class=lite onclick="stampCard(\'{e(c["id"])}\',\'\')">effacer</button></span></p>']
+    if c.get('summary'):
+        h.append(f'<p class=sum>{e(c["summary"])}</p>')
+
+    def part(key, cls, title, boxes=False):
+        if c.get(key):
+            li = ''.join(f'<li><label><input type=checkbox> {e(x)}</label></li>' if boxes else f'<li>{e(x)}</li>'
+                         for x in c[key])
+            h.append(f'<div class={cls}><b>{title}</b><ul>{li}</ul></div>')
+
+    part('wins', 'win', 'Victoires')
+    h.append('<p class=sec>Mesures</p>' if c.get('metrics') or c.get('media') else '')
+    m = c.get('metrics')
+    if m and m.get('after'):
+        a, b = m['after'], m.get('before', {})
+        rows = []
+        for k, label, unit, better in CARD_METRICS:
+            if k not in a and k not in b:
+                continue
+            av, bv = a.get(k), b.get(k)
+            d = ''
+            if isinstance(av, (int, float)) and isinstance(bv, (int, float)) and av != bv:
+                delta = av - bv
+                good = better and (delta > 0) == (better > 0)
+                pct = f' ({delta / bv * 100:+.1f} %)' if bv else ''
+                num = f'{delta:+,}' if isinstance(delta, int) else f'{delta:+,.2f}'
+                d = f'<span class="{"good" if good else "bad" if better else "t"}">{num.replace(",", " ")}{pct}</span>'
+            rows.append(f'<tr><td>{e(label)}</td><td>{_fmt(bv, unit)}</td><td><b>{_fmt(av, unit)}</b></td><td>{d}</td></tr>')
+        note = '' if m.get('same_tree', True) else ' <span class=bad>mesuré sur un autre arbre que ce commit</span>'
+        h.append(f'<table class=m><tr><th>Mesure (build livré, cycles d\'une vraie TI)</th>'
+                 f'<th>avant {e(m.get("before_from", ""))}</th><th>après</th><th>écart</th></tr>{"".join(rows)}</table>'
+                 f'<p class=t>mesuré {e(m.get("when") or "")}{note}</p>')
+    for md in c.get('media', []):
+        h.append(f'<figure><img loading=lazy src="/card-media?id={e(c["id"])}&f={urllib.parse.quote(md["file"])}">'
+                 f'<figcaption>{e(md.get("caption", ""))}</figcaption></figure>')
+    part('risks', 'risk', 'Doutes : là où ça peut casser')
+    part('concessions', 'conc', 'Concessions acceptées')
+    part('checks', 'chk', 'À vérifier par toi', boxes=True)
+    if c.get('commits'):
+        h.append('<details><summary>' + str(len(c['commits'])) + ' commits</summary><ul>' +
+                 ''.join(f'<li><code>{e(x[0])}</code> {e(x[1] if len(x) > 1 else "")}</li>' for x in c['commits']) + '</ul></details>')
+    areas = c.get('areas', {})
+    if areas:
+        tot = ' · '.join(f'{e(k)} <span class=good>+{v["add"]}</span> <span class=bad>−{v["del"]}</span>'
+                         for k, v in sorted(areas.items(), key=lambda kv: -(kv[1]['add'] + kv[1]['del'])))
+        files = ''.join(f'<li><code>{e(p)}</code> <span class=good>+{a_}</span> <span class=bad>−{d_}</span></li>'
+                        for v in areas.values() for p, a_, d_ in v['files'])
+        h.append(f'<details><summary>Fichiers : {tot}</summary><ul>{files}</ul></details>')
+    for d in c.get('docs', []):
+        more = f'\n… {d["more"]} lignes de plus' if d.get('more') else ''
+        h.append(f'<details><summary>Écrit dans <code>{e(d["path"])}</code> ({len(d["added"]) + d.get("more", 0)} lignes)</summary>'
+                 f'<pre>{e(chr(10).join(d["added"]) + more)}</pre></details>')
+    if c.get('body'):
+        h.append(f'<details><summary>Message du commit</summary><pre>{e(c["body"])}</pre></details>')
+    h.append('</div>')
+    return ''.join(h)
+
+
+CARDS_PAGE = """<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>ti-view</title><style>
+body{{margin:0;padding:12px;background:#222;color:#ddd;font:14px -apple-system,sans-serif;max-width:1100px}}
+nav{{margin:0 0 12px}} nav a{{color:#9cf;margin-right:14px}} .t{{color:#888}} code{{color:#fc9}}
+.card{{border:2px solid #555;border-radius:6px;padding:10px;margin:0 0 18px;background:#262626}}
+.card.ok{{border-color:#2d7}} .card.review{{border-color:#ff4d4d}} .card.wait{{border-color:#ffc857}}
+.hd{{margin:0 0 6px}} .sum{{font-size:15px;line-height:1.4}}
+.badge{{background:#ffc857;color:#222;border-radius:3px;padding:2px 6px;font-weight:bold}}
+.badge.now{{background:#ff4d4d;color:#fff}} .badge.ack{{background:#2d7;color:#063}}
+.stampbar{{float:right}} .stampbar button{{background:#2d7;color:#063;border:0;border-radius:3px;padding:4px 10px;
+  margin-left:4px;font-weight:bold;cursor:pointer}} .stampbar button+button{{background:#ff4d4d;color:#fff}}
+.stampbar button.lite{{background:#444;color:#aaa;font-weight:normal}}
+table.m{{border-collapse:collapse;margin:6px 0}} .m td,.m th{{padding:3px 10px;border-bottom:1px solid #3a3a3a;text-align:right}}
+.m td:first-child,.m th:first-child{{text-align:left}} .good{{color:#4e8}} .bad{{color:#f66}}
+figure{{margin:8px 0}} figcaption{{color:#aaa;font-size:13px}}
+img{{max-width:100%;image-rendering:pixelated;background:#555}}
+.chk{{background:#1f2a1f;border-left:3px solid #2d7;padding:4px 10px;margin:8px 0}}
+.risk{{background:#2a1f1f;border-left:3px solid #f66;padding:4px 10px;margin:8px 0}}
+.win{{background:#1f2a24;border-left:3px solid #4e8;padding:4px 10px;margin:8px 0}}
+.conc{{background:#2a261f;border-left:3px solid #fb3;padding:4px 10px;margin:8px 0}}
+.chk{{background:#1f232a;border-left:3px solid #9cf}} .sec{{color:#aaa;font-weight:bold;margin:10px 0 2px}}
+details{{margin:4px 0}} summary{{cursor:pointer;color:#9cf}} pre{{white-space:pre-wrap;background:#1b1b1b;padding:8px;font-size:12px}}
+</style></head><body>{body}<script>
+let v={stamp!r},busy=0;
+function stampCard(id,s){{busy++;fetch('/card-stamp?id='+id+'&v='+s).then(r=>r.text()).then(st=>{{
+  const c=document.getElementById('c'+id);c.className='card '+({{ok:'ok',review:'review'}}[st]||'wait');
+  const b=c.querySelector('.badge');b.className='badge'+(st=='ok'?' ack':st=='review'?' now':'');
+  b.textContent=st=='ok'?'OK':st=='review'?'À revoir':'À tamponner';
+  return fetch('/cards-stamp').then(r=>r.text()).then(x=>{{v=x}})}}).finally(()=>{{busy--}})}}
+setInterval(()=>{{if(busy)return;fetch('/cards-stamp').then(r=>r.text()).then(s=>{{if(!busy&&s!==v)location.reload()}})}},5000);
+</script></body></html>"""
+
 
 class Handler(BaseHTTPRequestHandler):
     roots = []
@@ -336,7 +623,20 @@ class Handler(BaseHTTPRequestHandler):
                 with open(p, 'rb') as f:
                     return self.send(200, 'image/' + ('jpeg' if ext == 'jpg' else ext), f.read())
             return self.send(404, 'text/plain', b'not found')
-        if url.path != '/':
+        if url.path == '/':
+            return self.commits_page()
+        if url.path == '/cards-stamp':
+            return self.send(200, 'text/plain', cards_stamp().encode())
+        if url.path == '/card-stamp':
+            return self.send(200, 'text/plain', set_card_stamp(q.get('id', [''])[0], q.get('v', [''])[0]).encode())
+        if url.path == '/card-media':
+            f = card_file(q.get('id', [''])[0], q.get('f', [''])[0])
+            if f:
+                ext = f.rsplit('.', 1)[1].lower()
+                with open(f, 'rb') as fh:
+                    return self.send(200, 'image/' + ('jpeg' if ext == 'jpg' else ext), fh.read())
+            return self.send(404, 'text/plain', b'not found')
+        if url.path != '/images':
             return self.send(404, 'text/plain', b'not found')
         s = scan(self.roots, exts, max_age, latest)
         now = newest_batch(s)
@@ -361,16 +661,27 @@ class Handler(BaseHTTPRequestHandler):
                     f'<img{click} loading=lazy decoding=async '
                     f'src="/img?p={urllib.parse.quote(p)}&m={m}"></div>')
         body = ''.join(card(*row) for row in s) or '<p>No PNG/GIF yet.</p>'
-        age_link = ('<a href="/?age=all">Tout l\'historique</a>' if max_age
-                    else '<a href="/">Six dernières heures</a>')
+        age_link = ('<a href="/images?age=all">Tout l\'historique</a>' if max_age
+                    else '<a href="/images">Six dernières heures</a>')
         commit = ('<button id=commitbtn class=commit onclick="doCommit()" '
                   'style="display:none">Valider les Vu (0)</button>')
-        body = (f'<nav><a href="/">All</a><a href="/?only=gif">GIF only</a>'
-                f'<a href="/?only=latest">À décider seulement</a>{age_link}'
+        body = (f'<nav><a href="/"><b>Commits</b></a><a href="/images">Captures</a><a href="/images?only=gif">GIF only</a>'
+                f'<a href="/images?only=latest">À décider seulement</a>{age_link}'
                 f'<span class="t">'
                 f'{"derniere fournee" if latest else "6 h" if max_age else "sans limite d\'age"}'
                 f'</span>{commit}</nav>') + body
         self.send(200, 'text/html; charset=utf-8', PAGE.format(body=body, stamp=stamp(s)).encode())
+
+    def commits_page(self):
+        cards = load_cards()
+        pending = sum(1 for row in scan(self.roots, EXTS, MAX_AGE) if row[2] is not None and not row[4])
+        nav = (f'<nav><a href="/"><b>Commits</b></a><a href="/images">Captures</a>'
+               f'<a href="/images?only=latest">À décider ({pending})</a>'
+               f'<span class=t>{len(cards)} fiches · tampon : OK / À revoir</span></nav>')
+        body = nav + (''.join(render_card(c) for c in cards) or
+                      '<p>Aucune fiche. <code>ti-card HEAD --metrics ... --film</code> en fait une.</p>')
+        self.send(200, 'text/html; charset=utf-8',
+                  CARDS_PAGE.format(body=body, stamp=cards_stamp()).encode())
 
     def log_message(self, *a):
         pass
@@ -412,8 +723,25 @@ def main():
     actions = ap.add_mutually_exclusive_group()
     actions.add_argument('--decision', nargs='+', metavar='IMAGE', help='pin images awaiting a decision')
     actions.add_argument('--clear-decision', nargs='+', metavar='IMAGE', help='remove decision markers')
+    actions.add_argument('--purge', action='store_true', help='delete captures older than --days (capture places only)')
+    ap.add_argument('--days', type=int, default=7)
+    ap.add_argument('--dry-run', action='store_true', help='with --purge: list, delete nothing')
+    ap.add_argument('--auto-purge', type=int, default=0, metavar='DAYS',
+                    help='server: purge captures older than DAYS at start and daily (0: never)')
     ap.add_argument('dirs', nargs='*')
     a = ap.parse_args()
+    if a.purge:
+        found, total = purge(a.days, a.dry_run)
+        by = {}
+        for p in found:
+            parts = p.split(os.sep)
+            key = 'scratchpads' if p.startswith('/tmp/') else os.path.relpath(p, REPO).split(os.sep + 'x' + os.sep)[0] + '/x'
+            by[key] = by.get(key, 0) + 1
+        for k, n in sorted(by.items(), key=lambda kv: -kv[1]):
+            print(f'{n:6d}  {k}')
+        print(f"ti-view: {'would delete' if a.dry_run else 'deleted'} {len(found)} captures older than "
+              f'{a.days} days, {total / 1e6:.1f} MB')
+        return
     if a.decision or a.clear_decision:
         try:
             mark_decisions(a.decision or a.clear_decision, bool(a.decision))
@@ -421,11 +749,13 @@ def main():
             ap.error(str(e))
         print('ti-view: decision markers ' + ('set' if a.decision else 'cleared'))
         return
-    dirs = a.dirs or [REPO, f'/tmp/claude-{os.getuid()}/' + REPO.replace('/', '-')]
+    dirs = a.dirs or [REPO] + scratch_roots()
     Handler.roots = [os.path.realpath(d) for d in dirs if os.path.isdir(d)]
     if not Handler.roots:
         sys.exit('ti-view: no directory to serve')
     keep_warm(Handler.roots)
+    if a.auto_purge:
+        auto_purge(a.auto_purge)
     print(f'ti-view: http://{lan_ip()}:{a.port}  ({", ".join(Handler.roots)})', flush=True)
     ThreadingHTTPServer(('0.0.0.0', a.port), Handler).serve_forever()
 

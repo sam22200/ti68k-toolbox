@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""A card per commit or merge for ti-view's Commits page: what changed, the numbers before
+and after, a GIF, what to check by hand -- the human review step after each ship.
+
+  ti-card [REV] [--title TEXT] [--summary TEXT] [--win TEXT]... [--risk TEXT]...
+          [--concession TEXT]... [--check TEXT]...
+          [--metrics RESULT.json] [--state BATTLE.t3s] [--film] [--media FILE[=CAPTION]]...
+
+REV (default HEAD): a merge lists the commits it brings and diffs against its first parent.
+--metrics: real-check's result.json (`make -C games/fft/campaign real-check` writes
+  x/ti3ds-check/result.json): frames per second, dropped frames, heap margin, walk rate,
+  package sizes. "Before" is the previous card's numbers, else the parent's baseline file.
+--film: the same Orbonne moment on the previous card's build and this one, side by side
+  (games/fft/tools/ti3ds_film.py, from the battle states the cards keep).
+The card's parts: Victories (--win), Measures (--metrics, --film), Doubts (--risk: where it
+can break, what is not verified), Accepted concessions (--concession: the trade-off and its
+cost), To check by hand (--check, on the calculator), and the person's stamp (OK / to review).
+
+Cards live in <main checkout>/.ti-view/cards/<short hash>/ (not in git), shown at
+http://<PC IP>:8000/ by ti-view.
+"""
+import argparse
+import gzip
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+TREE = Path(__file__).resolve().parents[2]                  # this checkout (maybe a worktree)
+
+
+def git(*a, cwd=TREE):
+    return subprocess.run(['git', '-C', str(cwd), *a], capture_output=True, text=True).stdout.strip()
+
+
+MAIN = Path(git('rev-parse', '--path-format=absolute', '--git-common-dir')).parent
+CARDS = MAIN / '.ti-view' / 'cards'
+
+AREAS = (('.claude/skills/ti89-c-dev/reference/', 'knowledge base'), ('.claude/skills/', 'skills'),
+         ('runtime/', 'runtime'), ('lib/', 'lib'), ('tools/', 'tools'), ('experiments/', 'experiments'))
+METRICS = (  # key, label, unit, better: +1 higher, -1 lower
+    ('fps', 'AI battle, frames/s', '', +1), ('dropped', 'frames dropped (2 min)', '', -1),
+    ('heap_min_block', 'heap: lowest largest free block', ' B', +1),
+    ('walk_rate', 'walk: game updates/s (32 asked)', '', +1), ('reach', "Ramza's Move reach", ' tiles', 0),
+    ('core', 'core package', ' B', -1), ('chapter', 'chapter package', ' B', -1),
+    ('battle_program', 'battle program fftbat', ' B', -1), ('battle_code', 'battle code ffbcore', ' B', -1))
+
+
+def area(path):
+    for prefix, name in AREAS:
+        if path.startswith(prefix):
+            return name
+    if path.startswith('games/'):
+        return 'game ' + path.split('/')[1]
+    return 'docs' if path.endswith('.md') else 'other'
+
+
+def flat_metrics(r):
+    m = dict(r.get('sizes', {}))
+    p = r.get('pace') or {}
+    for k in ('fps', 'dropped', 'heap_min_block'):
+        if p.get(k) is not None:
+            m[k] = p[k]
+    if r.get('walk'):
+        m['walk_rate'] = r['walk'].get('updates_per_s')
+    if r.get('reach') is not None:
+        m['reach'] = r['reach']
+    return m
+
+
+def previous_card(before_date, exclude):
+    best = None
+    for d in CARDS.glob('*/card.json') if CARDS.exists() else []:
+        try:
+            c = json.loads(d.read_text())
+        except (OSError, ValueError):
+            continue
+        if c['id'] != exclude and c.get('date', '') < before_date and (not best or c['date'] > best['date']):
+            best = c
+    return best
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('rev', nargs='?', default='HEAD')
+    ap.add_argument('--title', default='', help="the card's headline (default: the commit subject)")
+    ap.add_argument('--summary', default='')
+    ap.add_argument('--win', action='append', default=[], help='a victory: what now works or got better')
+    ap.add_argument('--risk', action='append', default=[], help='a doubt: where it can break, what is not verified')
+    ap.add_argument('--concession', action='append', default=[], help='a trade-off accepted, and what it costs')
+    ap.add_argument('--check', action='append', default=[], help='what the person should try by hand')
+    ap.add_argument('--metrics', type=Path)
+    ap.add_argument('--film', action='store_true')
+    ap.add_argument('--state', type=Path, help='the battle state of this build (else the one --metrics names)')
+    ap.add_argument('--media', action='append', default=[])
+    a = ap.parse_args()
+
+    rev = git('rev-parse', a.rev)
+    if not rev:
+        sys.exit(f'ti-card: unknown revision {a.rev}')
+    parents = git('rev-list', '--parents', '-n1', rev).split()[1:]
+    sid = rev[:7]
+    out = CARDS / sid
+    out.mkdir(parents=True, exist_ok=True)
+    date = git('show', '-s', '--format=%cI', rev)
+    card = {'id': sid, 'rev': rev, 'date': date, 'subject': git('show', '-s', '--format=%s', rev),
+            'body': git('show', '-s', '--format=%b', rev), 'kind': 'merge' if len(parents) > 1 else 'commit',
+            'title': a.title, 'summary': a.summary, 'wins': a.win, 'risks': a.risk, 'concessions': a.concession, 'checks': a.check, 'made': time.strftime('%Y-%m-%d %H:%M')}
+    base = parents[0] if parents else git('hash-object', '-t', 'tree', '/dev/null')
+    if len(parents) > 1:
+        card['commits'] = [l.split(' ', 1) for l in git('log', '--format=%h %s', f'{parents[0]}..{parents[1]}').split('\n') if l]
+    files = {}
+    for line in git('diff', '--numstat', base, rev).split('\n'):
+        if not line:
+            continue
+        add, dele, path = line.split('\t', 2)
+        g = files.setdefault(area(path), {'files': [], 'add': 0, 'del': 0})
+        add, dele = (int(add), int(dele)) if add != '-' else (0, 0)
+        g['files'].append([path, add, dele]); g['add'] += add; g['del'] += dele
+    card['areas'] = files
+    docs = []                                                # skills, knowledge base, docs: what was written
+    for g in files.values():
+        for path, add, _ in g['files']:
+            if path.endswith('.md') and add:
+                diff = git('diff', '-U0', base, rev, '--', path)
+                lines = [l[1:] for l in diff.split('\n') if l.startswith('+') and not l.startswith('+++')]
+                docs.append({'path': path, 'added': lines[:40], 'more': max(0, len(lines) - 40)})
+    card['docs'] = docs
+
+    prev = previous_card(date, sid)
+    if a.metrics:
+        r = json.loads(a.metrics.read_text())
+        # the numbers belong to this commit when what is BUILT is the same here and in the
+        # working tree they were measured in (tools, docs and recipes may differ)
+        same = subprocess.run(['git', '-C', str(TREE), 'diff', '--quiet', rev, '--', 'runtime', 'lib', 'games/fft',
+                               ':!games/fft/tools', ':!*.md', ':!games/fft/campaign/Makefile',
+                               ':!games/fft/campaign/ti3ds_baseline.json']).returncode == 0
+        card['metrics'] = {'after': flat_metrics(r), 'measured_on': r.get('tree', '')[:10],
+                           'same_tree': same, 'when': r.get('when')}
+        if prev and prev.get('metrics'):
+            card['metrics']['before'] = prev['metrics']['after']; card['metrics']['before_from'] = prev['id']
+        elif parents:
+            try:
+                b = json.loads(git('show', f'{parents[0]}:games/fft/campaign/ti3ds_baseline.json'))
+                card['metrics']['before'] = {k: b[k] for k in ('fps', 'dropped', 'heap_min_block') if k in b}
+                card['metrics']['before_from'] = parents[0][:7] + ' baseline'
+            except ValueError:
+                pass
+        a.state = a.state or (Path(r['battle_state']) if r.get('battle_state') else None)
+    if a.state and a.state.exists():                         # kept for the next card's comparison
+        with open(a.state, 'rb') as f, gzip.open(out / 'state.t3s.gz', 'wb') as g:
+            shutil.copyfileobj(f, g)
+    media = []
+    if a.film and (out / 'state.t3s.gz').exists():
+        tmp = out / 'state.t3s'
+        tmp.write_bytes(gzip.decompress((out / 'state.t3s.gz').read_bytes()))
+        states = []
+        prev_state = CARDS / prev['id'] / 'state.t3s.gz' if prev else None
+        if prev_state and prev_state.exists():
+            pt = out / 'prev.t3s'
+            pt.write_bytes(gzip.decompress(prev_state.read_bytes()))
+            states.append(f'{pt}=avant {prev["id"]}')
+        states.append(f'{tmp}=après {sid}')
+        py = MAIN / 'tools/pyenv/bin/python'
+        r = subprocess.run([str(py if py.exists() else sys.executable), str(TREE / 'games/fft/tools/ti3ds_film.py'),
+                            str(out / 'film.gif'), *states], capture_output=True, text=True,
+                           cwd=TREE / 'games/fft/tools')
+        for p in (tmp, out / 'prev.t3s'):
+            p.unlink(missing_ok=True)
+        if r.returncode == 0:
+            info = json.loads(r.stdout.strip().split('\n')[-1])
+            cap = ' · '.join(f"{f['label']} : marche {f['walk_s']} s" for f in info['films'] if f['walk_s'])
+            media.append({'file': 'film.gif', 'caption': f'Orbonne : Ramza marche ({info["films"][0]["keys"]}) puis la caméra tourne, '
+                                                         f'à la vitesse réelle de la calculatrice. {cap}'})
+        else:
+            print('ti-card: film failed:', r.stderr[-400:], file=sys.stderr)
+    for spec in a.media:
+        f, _, cap = spec.partition('=')
+        shutil.copy(f, out / Path(f).name)
+        media.append({'file': Path(f).name, 'caption': cap})
+    old = out / 'card.json'
+    if old.exists() and not media:                          # a re-run without media keeps the old ones
+        try:
+            media = json.loads(old.read_text()).get('media', [])
+        except ValueError:
+            pass
+    card['media'] = media
+    old.write_text(json.dumps(card, indent=1, ensure_ascii=False) + '\n')
+    print(f'ti-card: {out}')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
