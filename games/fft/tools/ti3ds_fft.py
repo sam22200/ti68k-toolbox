@@ -37,6 +37,10 @@ def _fftmem():
     return fftmem
 
 os.environ.setdefault('TI_TARGET', '3ds')
+# The calculator's clock starts at a fixed date, not the PC's: FFT seeds its random numbers
+# from it, so with the PC's clock the AI chose differently on every run (Gafgarion's action,
+# then Ramza's reach) and a scenario or a pace baseline did not replay.
+os.environ.setdefault('TI3DS_CLOCK', '1800000000')
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 MAIN = Path(subprocess.run(['git', '-C', str(ROOT), 'worktree', 'list', '--porcelain'], text=True,
@@ -197,6 +201,36 @@ class Emu:
 
     def datasheet(self, on=True):
         return self.post(f'/datasheet?on={int(on)}')
+
+
+# cursor keys from Ramza (Orbonne, Move open) to a tile; which ones are reachable depends on
+# Gafgarion's first action, so callers try them in turn
+WALK_CANDIDATES = ['UP UP UP UP RIGHT', 'UP UP RIGHT RIGHT', 'RIGHT RIGHT UP UP', 'UP UP UP RIGHT', 'UP UP UP UP',
+                   'DOWN DOWN DOWN', 'LEFT LEFT LEFT', 'RIGHT RIGHT RIGHT', 'DOWN DOWN LEFT LEFT', 'UP UP LEFT LEFT',
+                   'DOWN DOWN RIGHT RIGHT', 'LEFT LEFT UP UP', 'UP UP UP', 'RIGHT RIGHT', 'LEFT LEFT', 'DOWN DOWN']
+
+
+def start_walk(emu, keys):
+    """From a state saved as `target` (Move open): the cursor to a tile, ENTER; True once WALKing."""
+    emu.post('/state/load?name=target')
+    for k in keys.split():
+        emu.keys(k, gap=12)
+    emu.post('/keys', b'ENTER'); emu.post('/wait')
+    walk = mode('WALK')
+    return emu.read('mode') == walk or bool(emu.until('mode', 'eq', walk, max=60).get('met'))
+
+
+def longest_walk(emu, candidates=None):
+    """(emulated frames, keys) of the longest walk on offer from Move, its state saved as `target`."""
+    emu.post('/state/save?name=target')
+    best = None
+    for cand in candidates or WALK_CANDIDATES:
+        if not start_walk(emu, cand):
+            continue
+        n = emu.until('mode', 'ne', mode('WALK'), max=2000)['frames']
+        if not best or n > best[0]:
+            best = (n, cand)
+    return best
 
 
 def ai(name):

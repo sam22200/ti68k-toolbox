@@ -6,7 +6,8 @@ installs -- modules, packed programs, the real AMS heap, VAT and archive -- on t
 (TiEmu's core, MC68000 datasheet cycles), several scenarios at once, one server each:
 
   orbonne   the user's report: Ramza drawn on Gafgarion's first turn (his blit composed),
-            then Ramza's Move reach after Gafgarion's action
+            then Ramza's Move reach after Gafgarion's action, then his longest walk on offer:
+            its game updates per emulated second (real time, B17)
   auto      Orbonne played by the AI on both sides for SECONDS: frames per second, the
             longest frame, frames the calculator could not keep at 30 fps, the AMS heap's
             lowest free block, AMS errors, turns that never end
@@ -14,7 +15,8 @@ installs -- modules, packed programs, the real AMS heap, VAT and archive -- on t
     ti3ds_check.py CORE.89g CHAPTER.89g [--seconds 120] [--keep DIR] [--baseline F [--save-baseline]]
 
 Exit status 1 when a rule fails: an AMS error or protection fault, Ramza not drawn, a
-stalled turn, a reach of fewer than --min-reach tiles, or -- against --baseline -- frames
+stalled turn, a reach of fewer than --min-reach tiles, a walk under --min-walk-rate
+updates a second, or -- against --baseline -- frames
 per second 5 % lower, dropped frames 15 % more, the heap's largest free block under 256.
 """
 import argparse
@@ -66,6 +68,14 @@ def scenario_orbonne(battle, out):
                 break
         if 'State__reach' in emu.L:                          # an older build's layout may lack it
             out['ramza_reach'] = sum(1 for v in emu.mem(emu.addr('reach'), 256) if v != 255)
+        if emu.read('mode') == t3.mode('TARGET'):          # a walk keeps real time (B17)
+            best = t3.longest_walk(emu)
+            if best and t3.start_walk(emu, best[1]):
+                t0, f0 = emu.read('tick'), emu.get('/status')['frames']
+                emu.until('mode', 'ne', t3.mode('WALK'), max=2000)
+                t1, f1 = emu.read('tick'), emu.get('/status')['frames']
+                out['walk'] = {'keys': best[1], 'updates': (t1 - t0) & 0xFF, 'seconds': round((f1 - f0) / 60, 3)}
+                out['walk']['updates_per_s'] = round(out['walk']['updates'] / max(out['walk']['seconds'], 1 / 60), 1)
         out['events'] = [e['text'] for e in emu.events()]
     finally:
         emu.stop()
@@ -112,6 +122,8 @@ def main():
     ap.add_argument('core'); ap.add_argument('chapter')
     ap.add_argument('--seconds', type=int, default=120)
     ap.add_argument('--min-reach', type=int, default=20)
+    ap.add_argument('--min-walk-rate', type=float, default=29.0,
+                    help="a walk's game updates per emulated second (32 asked; 25 before rt_catch_up)")
     ap.add_argument('--baseline', type=Path, help='the pace to hold (fps, dropped frames, heap); --save-baseline writes it')
     ap.add_argument('--save-baseline', action='store_true')
     ap.add_argument('--keep', type=Path)
@@ -138,6 +150,10 @@ def main():
     if o.get('ramza_blit_on_gafgarion_turn') == 0: fails.append('orbonne: Ramza not drawn on Gafgarion\'s turn')
     if o.get('ramza_reach', 99) < a.min_reach: fails.append(f'orbonne: Ramza reaches {o.get("ramza_reach")} tiles')
     if u.get('stalled_turns'): fails.append(f'auto: {u["stalled_turns"]} stalled turns')
+    w = o.get('walk')
+    if not w: fails.append('orbonne: no walk measured (no tile reachable)')
+    elif w['updates_per_s'] < a.min_walk_rate:
+        fails.append(f"orbonne: a walk runs {w['updates_per_s']} updates/s, under {a.min_walk_rate} (B17)")
     pace = {'fps': u.get('load', {}).get('fps'), 'dropped': u.get('load', {}).get('dropped'),
             'heap_min_block': u.get('heap', {}).get('min_max_block'), 'seconds': a.seconds}
     if a.baseline and a.save_baseline:

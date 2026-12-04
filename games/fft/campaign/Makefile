@@ -358,6 +358,15 @@ real-check: packages
 	$(PY) ../tools/ti3ds_check.py $(PACKAGE_OUTPUT)/fft-core.89g $(PACKAGE_OUTPUT)/chapter-01.89g \
 	  --baseline ti3ds_baseline.json --keep x/ti3ds-check
 
+.PHONY: walk-prof
+# Where a walk's frame goes, per function, on the shipped packages and datasheet cycles:
+# ti3ds-pc's profiler and the linker's own symbol dump (skill fft-debug). Not in the guard.
+walk-prof: packages
+	$(MAKE) -C $(ROOT)/tools/ti3ds
+	@mkdir -p x/prof
+	$(ROOT)/tools/bin/ti-cc -o x/prof/fftbat $(FFT_DEBUG) -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS -DFFT_FX_IMAGE native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a --dump > x/prof/fftbat.dump
+	$(PY) ../tools/ti3ds_prof.py $(PACKAGE_OUTPUT)/fft-core.89g $(PACKAGE_OUTPUT)/chapter-01.89g x/prof/fftbat.dump --keep x/ti3ds-check $(PROF_ARGS)
+
 .PHONY: catalog-fx-test
 # CATALOG's own switch: with the effects off the battle must play exactly what a
 # build with no `ffex` plays -- the one bit, read where it decides (fx_play.inc).

@@ -1,6 +1,6 @@
 {
- "fps": 21.13,
- "dropped": 874,
- "heap_min_block": 422,
+ "fps": 22.66,
+ "dropped": 558,
+ "heap_min_block": 298,
  "seconds": 120
 }
