@@ -14,6 +14,7 @@
 #include "session.h"
 #include "monitor.h"
 #include "cycles.h"
+#include "profile.h"
 #include "http.h"
 #include "bug.h"
 
@@ -275,6 +276,19 @@ void api_handle(const HttpReq *req, HttpResp *resp)
         ti3ds_datasheet = query_get(req->query, "on", v, sizeof v) ? atoi(v) != 0 : 1;
         monitor_load_reset();
         OK("{\"ok\": true, \"datasheet\": %d}", ti3ds_datasheet);
+        return;
+    }
+    if (!strcmp(p, "/profile")) {                             /* POST ?on=1 (zeroed), ?on=0, ?free=1; GET: counters */
+        if (post) {
+            if (query_get(req->query, "free", v, sizeof v)) profile_reset();
+            else if (query_get(req->query, "on", v, sizeof v) && !atoi(v)) profile_stop();
+            else if (profile_start()) { FAIL(500, "out of memory"); return; }
+            OK("{\"ok\": true, \"on\": %d}", profile_on());
+            return;
+        }
+        resp->body = (uint8_t *)profile_json(&resp->len);
+        if (!resp->body) { FAIL(500, "out of memory"); return; }
+        resp->owned = 1; resp->type = "application/json";
         return;
     }
     if (!strcmp(p, "/heap")) {                                /* POST ?every=FRAMES&low=BYTES, ?reset=1 */

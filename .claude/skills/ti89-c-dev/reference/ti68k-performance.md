@@ -274,6 +274,13 @@ tools/bin/ti-table sqrt > sqrt.h              # isqrt(0..255)
   + `cmp.l` + indexed store every iteration (worst). Write `while (n--) *p++ = …;`.
 - Move data as `long` words when you can (fewer instructions even on a 16-bit bus); `short` and
   `long` accesses **must be even-aligned** (odd address = Address Error crash).
+- **GCC4TI folds `*q++ = *p++` runs into `move.l d(An),d(An)`** (measured with ti3ds-pc's
+  profiler, datasheet cycles, 2026-12-04): five long words then `p += 10` became five indexed
+  moves and two `lea` -- 32 cycles a long word instead of 20 for `(An)+,(An)+`, and a 160-pixel
+  row copy lost to AMS `memcpy` (6.2 cycles a byte). An empty
+  `asm("" : "+a"(p), "+a"(q));` after the moves emits no instruction but keeps both pointers in
+  address registers, and GCC then writes `move.l (a0)+,(a1)+` x5, two `lea`, `dbra`: 126
+  cycles a row (`present_rows`, `runtime/platform-ti68k/rt_ti.c`). Check the `.s`.
 - Hoist invariant work out of loops yourself: GCC 4.1 does not always do it, and at -O2 it may
   "optimise" in the wrong direction (the multiply above).
 - Unroll only the innermost, hottest loops, and only a little (×2/×4): code size is limited too.
@@ -296,6 +303,10 @@ tools/bin/ti-table sqrt > sqrt.h              # isqrt(0..255)
   for menus and static screens.
 - The library `memcpy`/`memset` are ~10× slower than ExtGraph on screen-sized blocks (measured):
   use `FastCopyScreen_R`, `FastClearScreen_R` and friends there.
+  A 160x100 picture kept in 20-byte rows goes into a 240-pixel plane with
+  `FastCopyScreen160to240_R(rows, src, dst)` (movem): 22k cycles for both planes of 100 rows,
+  against ~40k for the C loop of `move.l d(An),d(An)` it replaced (FFT `screen_scene`, datasheet cycles,
+  2026-12-04).
 - **Dispatch in interpreters and state machines** (**verified**, `experiments/bench/bench4.c`, toy
   VM with 8 opcodes, cycles per executed opcode including the loop): dense `switch` 136, function-
   pointer table 152, GCC computed goto (`goto *lbl[op]`) 130. Keep the `switch` (small cases inline
@@ -1818,6 +1829,16 @@ breakpoint on the byte the game writes once per frame gives each frame's period.
 - Two minutes of AI-played battle (datasheet): 21.1 fps, 874 dropped, longest 1.69M cycles.
 - A busy-waited grayscale sync (`GrayWaitNSwitches`) keeps the CPU awake through the wait:
   busy cycles then equal the period, so measure the period, not the sleep.
+- **That sync quantises the frame rate** (2026-12-04): the HW2+ driver switches planes every
+  3 ticks of auto-int 1 (256 Hz, verified: 256.2 ticks per emulated second), and the runtime's
+  `RT_GRAY_COPY_PRESENT` path waits for a switch before copying. A frame therefore lasts 9
+  ticks (28.4 fps) or 12 (21.3 fps): an FFT walk measured 19 frames of 9, 4 of 12 and 4 of 15,
+  25.5 fps for ~406k cycles of work. Dropping the wait gave 28.9 fps but can tear (the driver
+  copies a plane in thirds, one a tick); keep it, and make what must keep time catch up
+  instead (`rt_catch_up`, `runtime/README.md`).
+- **Profile per function on the shipped build**: ti3ds-pc's `/profile` (cycles per instruction
+  address, ROM time charged to its RAM caller) with the linker's `--dump` as the symbol table;
+  FFT's front end is `games/fft/tools/ti3ds_prof.py` (skill `fft-debug`).
 - ti3ds-pc itself: patch 0006 (Titanium RAM straight from the dispatch, the fetch and grayscale
   hooks called only when they can act) took 100 s of emulated battle from 6.9 to 5.3 s of CPU
   with identical RAM, LCD and cycles; `-O3 -flto -march=native` adds ~5 %.

@@ -94,6 +94,10 @@ extern u32 rt_keys, rt_prev;           // this frame, previous frame
 #define input_pressed(k) (rt_keys & ~rt_prev & (k))
 #define input_released(k) (~rt_keys & rt_prev & (k))
 extern u16 rt_frame;                   // frames since start (wraps)
+extern u8 rt_catch_up;                 // the game, after its update: keep real time. On the TI, a
+                                       // frame a whole frame late then runs one more update
+                                       // without a picture (no key edge), so what moves by frames
+                                       // keeps its speed when drawing is slow; the PC ignores it
 
 // ---------------------------------------------------------------- drawing (hidden planes)
 enum { C_WHITE, C_LGRAY, C_DGRAY, C_BLACK };   // = ExtGraph COLOR_* (checked at compile time)

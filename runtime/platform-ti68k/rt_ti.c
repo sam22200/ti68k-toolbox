@@ -376,6 +376,23 @@ void _main(void)                                   // the PC --headless loop (rt
     free(planes);
 }
 #else
+#if defined(RT_GRAY_COPY_PRESENT) && !defined(RT_MONO) && RT_DRAW_ROWS < RT_PH
+static void present_rows(const void *src, void *dst)
+{
+    const u32 *p = src;
+    u32 *q = dst;
+    u16 r = RT_DRAW_ROWS - 1;
+    do {
+        *q++ = *p++; *q++ = *p++; *q++ = *p++; *q++ = *p++; *q++ = *p++;
+        // no instruction: it only keeps p and q in address registers, else GCC folds the
+        // increments into move.l d(An),d(An) (32 cycles a long word instead of 20) and the
+        // loop loses to memcpy (verified on the generated asm and with ti3ds_prof.py)
+        asm("" : "+a"(p), "+a"(q));
+        p = (const u32 *)((const u8 *)p + (RT_PBYTES - RT_W / 8));
+        q = (u32 *)((u8 *)q + (RT_PBYTES - RT_W / 8));
+    } while (r--);
+}
+#endif
 void _main(void)
 {
     INT_HANDLER old_int1 = GetIntVec(AUTO_INT_1);
@@ -383,6 +400,7 @@ void _main(void)
     u16 scenario = 0;
 #ifndef RT_BENCH
     u16 last;
+    u8 caught = 0;                                 // the last update asked to keep real time
 #endif
     ESI ap;
 #ifdef RT_MONO
@@ -396,7 +414,7 @@ void _main(void)
 #ifdef RT_MONO
     tm_mono = 0;
 #endif
-    rt_frame = 0; rt_keys = rt_prev = 0; rt_seed = 1; rt_state = 0; rt_state_size = 0;
+    rt_frame = 0; rt_catch_up = 0; rt_keys = rt_prev = 0; rt_seed = 1; rt_state = 0; rt_state_size = 0;
     if (!get_fonts()) return;
 #ifdef RT_MONO
     scr = malloc(RT_PSIZE);
@@ -452,6 +470,16 @@ void _main(void)
         rt_prev = rt_keys;
         rt_keys = read_keys();
         if (!game_update()) break;
+        if (rt_catch_up && !caught && (s16)(ticks - last) > 0) last = ticks;   // a walk repays
+        caught = rt_catch_up;                      // its own lateness, not the menu's before it
+        if (rt_catch_up && (u16)(ticks - last) >= RT_FRAME_LEN(rt_frame)) {
+            // a whole frame late: that frame's update too, without its picture (a walk keeps
+            // FFT's 0.233 s a tile when its frames cost more than 1/30 s, B17)
+            last += RT_FRAME_LEN(rt_frame);
+            rt_frame++;
+            rt_prev = rt_keys;
+            if (!game_update()) break;
+        }
         game_render();
 #ifdef RT_MONO
         FastCopyScreen_R(scr, LCD_MEM);
@@ -460,8 +488,11 @@ void _main(void)
         // Opt-in native review control: fixed source addresses for TiEmu grayscale inference.
         GrayWaitNSwitches(1);
 #if RT_DRAW_ROWS < RT_PH
-        memcpy(GrayGetPlane(LIGHT_PLANE),rt_light,RT_DRAW_BYTES);
-        memcpy(GrayGetPlane(DARK_PLANE),rt_dark,RT_DRAW_BYTES);
+        // the 160 pixels the LCD shows of each 240-pixel row: 20 of its 30 bytes, five long
+        // words with post-increment (126 cycles a row), against a 3000-byte memcpy per plane
+        // (18.6k each in a walk at Orbonne, ti3ds_prof.py)
+        present_rows(rt_light, GrayGetPlane(LIGHT_PLANE));
+        present_rows(rt_dark, GrayGetPlane(DARK_PLANE));
 #else
         FastCopyScreen_R(rt_light,GrayGetPlane(LIGHT_PLANE));
         FastCopyScreen_R(rt_dark,GrayGetPlane(DARK_PLANE));

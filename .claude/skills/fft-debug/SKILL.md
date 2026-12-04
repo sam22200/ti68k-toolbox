@@ -114,8 +114,9 @@ print(emu.load(), emu.heap(), emu.events())
 `make -C games/fft/campaign real-check` (in `make guard`) is the whole thing on the SHIPPED
 packages: `ti3ds_check.py` runs two scenarios in parallel servers -- Orbonne as the user
 reported it, two minutes of AI-played battle against `campaign/ti3ds_baseline.json` -- and
-fails on an AMS error, a protection fault, Ramza not drawn, a short reach, a stalled turn,
-or a slower pace than the baseline. ~25 s after the packages; the morning build of
+fails on an AMS error, a protection fault, Ramza not drawn, a short reach, a walk slower
+than real time (under 29 game updates per emulated second, B17), a stalled turn, or a
+slower pace than the baseline. ~25 s after the packages; the morning build of
 2026-12-03 failed it in 23 s from scratch ("Ramza not drawn", "reaches 7 tiles").
 `ti3ds_walk.py` measures one walk.
 
@@ -140,8 +141,25 @@ one round what three stills had not: the user saw the rotation bug was gone.
   `GrayWaitNSwitches` (a busy loop, `RT_GRAY_COPY_PRESENT`), so the CPU never sleeps and
   busy = period. The pace is the PERIOD between two `State.tick` writes: fps and dropped
   frames are the numbers that slow a walk.
-- **`perf` is blocked on this machine** (perf_event_paranoid 4, no sudo): profile with a
-  `-pg` copy of ti3ds-pc and `gprof`.
+  The switch comes every 3 ticks of auto-int 1 (256 Hz), so a battle frame lasts 9 ticks
+  (28.4 fps) or 12 (21.3): a frame a little over ~400k cycles of work loses a quarter of
+  its rate (`ti3ds_prof.py` prints the histogram). A walk now keeps real time anyway: the
+  runtime runs a late frame's update without its picture (`rt_catch_up`, set in `M_WALK`).
+- **Where a frame's cycles go, per function: `make -C games/fft/campaign walk-prof`**
+  (2026-12-04, B17). ti3ds-pc's profiler (`POST /profile?on=1`, `src/profile.c`) counts
+  every executed instruction's datasheet cycles at its address; `ld-tigcc --dump` of the same
+  fftbat link line gives every symbol at its offset, and the program is found in RAM by its
+  own bytes (it is unpacked at a heap address). `ti3ds_prof.py` prints the walk's cycles
+  per function, the ROM time charged to the RAM instruction that entered it (who calls
+  `memcpy`), each frame's length in 256 Hz ticks, and `--detail FN` disassembles a
+  function's hottest instructions from RAM. A run takes ~7 s after the build. Profile
+  between two tick changes (one game frame) to see WHICH frames are slow: the average hid
+  that a walk's frames are fine except those where the camera follows (`copy_view`, ~100k).
+- **The calculator's clock decides the AI** (2026-12-04): FFT seeds its random numbers from
+  it, and ti3ds-pc started the clock at the PC's time, so Gafgarion acted differently on
+  every run and "the same" keys then found another reach. `ti3ds_fft` sets `TI3DS_CLOCK`
+  (a fixed date): runs replay. A rebuilt program still moves the AI (other timings), so a
+  script picks its tile from candidates (`ti3ds_prof.py`'s `CANDIDATES`).
 - **An older build's State has another layout**: extract its `games/fft runtime lib` with
   `git archive <commit>` into a temp dir, copy the generated headers (`games/fft/*.h *.inc`,
   `campaign/data/*.h`, `opening/data/*.h`), link `tools/gcc4ti-bin`, `extgraph`, `bin`, and

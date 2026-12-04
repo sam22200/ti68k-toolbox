@@ -115,6 +115,7 @@ int monitor_armed(void) { return armed; }
 static struct {
     uint64_t frames, busy_sum, period_sum, slow, dropped;
     uint32_t busy_max, period_max, hist[HIST];
+    uint32_t ticks[HIST];                       /* frames per period in 256 Hz ticks, rounded */
     uint32_t last_cyc;                          /* hw_m68k cycle counter at the last write */
     uint64_t last_stop;
     int have;
@@ -140,6 +141,10 @@ static void frame_written(void)
             if (busy > ld.busy_max) ld.busy_max = busy;
             if (period > ld.period_max) ld.period_max = period;
             ld.hist[busy / 25000 < HIST ? busy / 25000 : HIST - 1]++;
+            {   /* the runtime paces on auto-int 1 (256 Hz): a frame lasts a whole number of them */
+                uint32_t tick = emu_cycles_per_frame() * EMU_FPS / 256, k = (period + tick / 2) / tick;
+                ld.ticks[k < HIST ? k : HIST - 1]++;
+            }
             if (busy > frame_period()) ld.slow++;
             if (period > frame_period() + frame_period() / 2) ld.dropped++;
         } else return;
@@ -172,6 +177,8 @@ size_t monitor_load_json(char *out, size_t n)
                           ld.period_sum ? (double)emu_cycles_per_frame() * EMU_FPS * ld.frames / ld.period_sum : 0,
                           (unsigned long long)ld.slow, (unsigned long long)ld.dropped);
     for (i = 0; i < HIST && at < n; i++) at += (size_t)snprintf(out + at, n - at, "%s%u", i ? ", " : "", ld.hist[i]);
+    if (at < n) at += (size_t)snprintf(out + at, n - at, "], \"period_ticks\": [");
+    for (i = 0; i < HIST && at < n; i++) at += (size_t)snprintf(out + at, n - at, "%s%u", i ? ", " : "", ld.ticks[i]);
     if (at < n) at += (size_t)snprintf(out + at, n - at, "]}");
     return at;
 }
