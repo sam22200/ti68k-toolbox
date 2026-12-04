@@ -51,7 +51,16 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    (`git config user.email` must print `coz.samuel@gmail.com`, not the global work address); if it
    does not, run `git config user.email coz.samuel@gmail.com` before committing.
 
-2. **Branch: one per task** (a task = what the user asked for: a feature, a fix, a port step, a
+2. **FFT: the battle guard before any commit touching `games/fft`** —
+   `make -C games/fft/campaign guard` must print `guard: every battle rule holds`. It replays
+   the rules a player notices on the SHIPPING effect flags: every effect fits the pool and
+   draws on every cast, the Move reach is right after any effect, an area cast ends, every
+   unit on screen is drawn on every frame, the battle keys, and whole battles (AI on both
+   sides) that end with no stalled turn at the original's walking pace (~3 min, mostly
+   compiling). A failure blocks the commit: fix it, or tell the user which rule fails and why.
+   A bug found by hand that no rule caught gets a new rule there (skill `fft-combat-checks`).
+
+3. **Branch: one per task** (a task = what the user asked for: a feature, a fix, a port step, a
    room; not one per commit).
    - Name: `<type>/<scope>-<short-desc>`, lowercase, hyphens: `feat/ffa-equip-lists`,
      `fix/tools-ti-cycles-strlen`, `docs/skills-art-refs`.
@@ -60,7 +69,7 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    - Already on the task's branch: keep committing there. On another task's branch with
      unrelated changes: ask which branch they belong to.
 
-3. **Files to commit: only this session's work.**
+4. **Files to commit: only this session's work.**
    - Stage by **explicit path** (`git add <path> ...`); never `git add -A`, `git add .` or `-u`.
    - Leave the user's own unrelated modifications alone (do not stage, do not unstage).
    - **Never commit what `.gitignore` keeps out**, even with `-f`: TI OS images and TiEmu
@@ -69,7 +78,7 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
      build outputs (`*.89z`, `*_pc`, `*_test`). Check `git status --short` before each commit.
    - If unsure whether a file is yours, list the candidates and ask.
 
-4. **Docs delta check** (skip silently for trivial changes: typos, formatting, test-only).
+5. **Docs delta check** (skip silently for trivial changes: typos, formatting, test-only).
    Look at the diff and ask whether it makes any of these stale, then fix the **minimal delta**
    (only the sections the diff invalidates, same structure and tone, no rewrites):
    - `README.md` (root: layout table, quick start, "not in the repository") and the `README.md`
@@ -84,19 +93,19 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    Doc edits are their own `docs:` commit, last, unless a one-liner belongs with its change.
    Never write project facts into the user-global `~/.claude/CLAUDE.md`.
 
-5. **Split into commits** (below), in dependency order. Each commit must build on its own.
+6. **Split into commits** (below), in dependency order. Each commit must build on its own.
 
-6. **Messages from context.** Use what was done and measured in the conversation. If your
+7. **Messages from context.** Use what was done and measured in the conversation. If your
    confidence in the type or the subject is below 80 %, ask the user.
 
-7. **Commit group by group**: stage that group's explicit paths, commit, next group. Append the
+8. **Commit group by group**: stage that group's explicit paths, commit, next group. Append the
    `Co-Authored-By:` trailer the environment mandates, if any.
 
-8. **Push the branch**: `git push -u origin <branch>` (later pushes: `git push`). Never
+9. **Push the branch**: `git push -u origin <branch>` (later pushes: `git push`). Never
    force-push. If the push is rejected, stop and report; do not rebase or overwrite without the
    user.
 
-9. **Merge into `main`** when the task is done: its tests pass (`make test`, and `make xcheck`
+10. **Merge into `main`** when the task is done: its tests pass (`make test`, and `make xcheck`
    for a runtime game) and the user has not asked to keep it open.
    **A change to FFT's battle core also needs `make -C games/fft/campaign packages`**: the
    checks build test programs, which have no packer, so only that build sees the resident's
@@ -111,7 +120,7 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    ```
    A merge conflict: `git merge --abort`, stop and report. Never merge a branch whose tests fail.
 
-10. **Report** the branch, each commit (short hash, subject, files), whether it was merged into
+11. **Report** the branch, each commit (short hash, subject, files), whether it was merged into
     `main`, and the push result with the repo URL.
 
 ## Splitting into commits
