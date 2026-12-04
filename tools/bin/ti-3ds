@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """Drives the ti3ds TI-89 Titanium emulator on the 3DS (or in Azahar, or the PC host) over HTTP.
 
-Target: TI3DS_HOST (default 127.0.0.1:8089 = Azahar on this PC; the console: its IP shown on the
-bottom screen, e.g. 192.168.1.42:8089), TI3DS_TOKEN when the console sets `token`.
+Pairing first: the console shows a code (first launch, or Options > Appairage PC), then
+  ti-3ds pair 192.168.1.42 123456        the console's IP and code; saves ~/.config/ti3ds/pairing.json
+                                         (host + token, used by every command) and gives the console
+                                         this PC's gateway for bug reports (ti-3ds gateway)
+  ti-3ds unpair
+Target: TI3DS_HOST / TI3DS_TOKEN override the pairing (default 127.0.0.1:8089 = Azahar here).
 
   ti-3ds status                          the console, the calculator, the link, fps and speed
   ti-3ds push [opts] FILE...             a build into the calculator (default: fast, see below)
@@ -27,6 +31,17 @@ bottom screen, e.g. 192.168.1.42:8089), TI3DS_TOKEN when the console sets `token
   ti-3ds image IMG                       the calculator image to the SD, then reboot on it
   ti-3ds pause | resume | reset | speed X | frames N | hold KEY 0|1
   ti-3ds mem ADDR LEN > out.bin          (ti-mem and fftmem.py: TI_TARGET=3ds)
+  ti-3ds send FILE... [--archive yes|no] through the console's link, as they are
+  ti-3ds erase VAR...                    unarchive + delete calculator variables
+  ti-3ds hw3patch                        send HW3Patch and run it (tools/patches/hw3patch)
+  ti-3ds log [-n N] [-f]                 the emulator's journal (-f: follow)
+  ti-3ds cpu                             68000 registers, SR, the words at PC (remote debug)
+  ti-3ds gateway [--start-whisper]       the PC bug-report gateway (tools/ti3ds/gateway.py, :8790)
+  ti-3ds bugs [list | report [OUT.md]]   reports received from the console, Markdown export
+  ti-3ds bugs replay ID                  replay its timeline / pre-roll on the PC: exact or not, GIF
+  ti-3ds bugs load ID [--pre|--start]    put the console back where the bug was (or before it)
+  ti-3ds bug [--title T] [--desc D]      a snapshot report made from here (Claude driving)
+  ti-3ds bug start | stop [--title T] [--desc D]   a timeline recording driven from here
 """
 import hashlib
 import json
@@ -40,7 +55,14 @@ import urllib.request
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 T3 = os.path.join(REPO, 'tools/ti3ds')
-HOST = os.environ.get('TI3DS_HOST', '127.0.0.1:8089')
+PAIRING = os.path.expanduser('~/.config/ti3ds/pairing.json')
+try:
+    _pair = json.load(open(PAIRING))
+except (OSError, ValueError):
+    _pair = {}
+HOST = os.environ.get('TI3DS_HOST', _pair.get('host', '127.0.0.1:8089'))
+TOKEN = os.environ.get('TI3DS_TOKEN', _pair.get('token', ''))
+GATEWAY_PORT = 8790
 PROFILE = os.environ.get('TI3DS_PROFILE', os.path.join(REPO, 'tools/tiemu/89t'))
 if not os.path.isdir(PROFILE):                  # a git worktree: the profiles live in the main checkout
     common = subprocess.run(['git', '-C', REPO, 'rev-parse', '--git-common-dir'], capture_output=True, text=True).stdout.strip()
@@ -51,8 +73,8 @@ IMAGE = os.environ.get('TI3DS_IMAGE', os.path.join(PROFILE, '.tiemu/images/TI89T
 
 def req(method, path, body=None, raw=False, timeout=120):
     r = urllib.request.Request(f'http://{HOST}{path}', data=body, method=method)
-    if os.environ.get('TI3DS_TOKEN'):
-        r.add_header('X-TI3DS-Token', os.environ['TI3DS_TOKEN'])
+    if TOKEN:
+        r.add_header('X-TI3DS-Token', TOKEN)
     try:
         with urllib.request.urlopen(r, timeout=timeout) as f:
             d = f.read()
@@ -151,11 +173,11 @@ def cmd_push(a):
         req('PUT', f'/fs/builds/{q(name)}/state.t3s', open(state, 'rb').read())
         req('POST', f'/state/load?file=builds/{q(name)}/state.t3s')
         print(f'  state builds/{name}/state.t3s loaded ({os.path.getsize(state) // 1024} KB)')
+    req('PUT', '/config', f'archive={os.path.splitext(os.path.basename(files[-1]))[0]}'.encode())
     if opts['run']:
-        prog = opts['run']
-        req('POST', '/keys', b'HOME CLEAR CLEAR')
-        req('POST', '/type', prog.encode())
-        req('POST', '/keys', b'ENTER')
+        m = re.fullmatch(r'([^(]+)\((.*)\)', opts['run'].strip())
+        prog, args = (m.group(1), m.group(2)) if m else (opts['run'], '')
+        req('POST', f'/run?prog={q(prog)}&args={q(args)}')
     print(f'pushed {name} in {time.time() - t0:.1f} s')
 
 
@@ -218,6 +240,94 @@ def cmd_gif(a):
     print(f'{out}: {len(frames)} frames, {len(pics)} distinct')
 
 
+def local_ip(towards):
+    import socket
+    h = towards.split(':')[0]
+    if h.startswith('127.'):
+        return '127.0.0.1'
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect((h, 9)); return s.getsockname()[0]
+    finally:
+        s.close()
+
+
+def cmd_pair(a):
+    global HOST, TOKEN
+    if len(a) < 2:
+        sys.exit('ti-3ds pair CONSOLE_IP[:PORT] CODE')
+    HOST, TOKEN = (a[0] if ':' in a[0] else a[0] + ':8089'), ''
+    import socket
+    gw = f'http://{local_ip(HOST)}:{GATEWAY_PORT}'
+    r = req('POST', f'/pair?code={q(a[1])}&gateway={q(gw)}&name={q(socket.gethostname())}')
+    os.makedirs(os.path.dirname(PAIRING), exist_ok=True)
+    json.dump({'host': HOST, 'token': r['token'], 'gateway': gw}, open(PAIRING, 'w'), indent=1)
+    os.chmod(PAIRING, 0o600)
+    print(f'paired with {HOST}; the console sends bug reports to {gw} (run: ti-3ds gateway --start-whisper)')
+
+
+def cmd_log(a):
+    n = int(a[a.index('-n') + 1]) if '-n' in a else 60
+    seen = ''
+    while True:
+        t = req('GET', f'/log?n={n}', raw=True).decode('utf-8', 'replace')
+        new = t[len(seen):] if seen and t.startswith(seen[:len(t)]) and len(t) > len(seen) else (t if not seen else '')
+        if not seen:
+            new = t
+        sys.stdout.write(new); sys.stdout.flush()
+        seen = t
+        if '-f' not in a:
+            return
+        time.sleep(1)
+
+
+def opt(a, name, default=''):
+    return a[a.index(name) + 1] if name in a else default
+
+
+def cmd_bug(a):
+    title, desc = opt(a, '--title'), opt(a, '--desc')
+    tail = f'&title={q(title)}&desc={q(desc)}'
+    if a and a[0] == 'start':
+        print(req('POST', '/bug/timeline?action=start'))
+    elif a and a[0] == 'stop':
+        print(req('POST', '/bug/timeline?action=stop' + tail))
+    elif a and a[0] == 'status':
+        print(req('GET', '/bug/status'))
+    else:
+        print(req('POST', '/bug?' + tail[1:]))
+
+
+def cmd_bugs(a):
+    root = os.path.join(T3, 'bug-reports')
+    if a and a[0] == 'replay':
+        os.execv(sys.executable, [sys.executable, os.path.join(T3, 'gateway.py'), '--dir', root, '--replay', a[1]])
+    if a and a[0] == 'load':
+        d = os.path.join(root, a[1])
+        name = 'pre.t3s' if '--pre' in a else 'start.t3s' if '--start' in a else 'state.t3s'
+        if not os.path.exists(os.path.join(d, name)):
+            name = 'start.t3s' if os.path.exists(os.path.join(d, 'start.t3s')) else name
+        f = os.path.join(d, name)
+        if not os.path.exists(f):
+            sys.exit(f'ti-3ds: {a[1]} has no {name}')
+        req('PUT', f'/fs/bug-states/{q(a[1])}-{q(name)}', open(f, 'rb').read(), timeout=600)
+        print(req('POST', f'/state/load?file=bug-states/{q(a[1])}-{q(name)}'))
+        if name != 'state.t3s':
+            print(f'inputs to replay: {os.path.join(d, "inputs.log" if name == "start.t3s" else "pre-inputs.log")}')
+        return
+    if a and a[0] == 'report':
+        out = a[1] if len(a) > 1 else os.path.join(root, 'REPORT.md')
+        os.execv(sys.executable, [sys.executable, os.path.join(T3, 'gateway.py'), '--dir', root, '--markdown', out])
+    rows = []
+    for d in os.listdir(root) if os.path.isdir(root) else []:
+        p = os.path.join(root, d, 'report.json')
+        if os.path.exists(p):
+            rows.append((json.load(open(p, encoding='utf-8')), d))
+    for m, d in sorted(rows, key=lambda r: r[0].get('created_at', '')):
+        print(f"{m.get('created_at', '?'):<20} {d}  {m.get('mode', 'snapshot'):<8} "
+              f"{m.get('title', d)}: {m.get('description', '')[:50]}")
+
+
 def cmd_config(a):
     if a:
         req('PUT', '/config', '\n'.join(a).encode())
@@ -257,6 +367,33 @@ def main():
         req('PUT', '/fs/' + q(name), open(a[0], 'rb').read(), timeout=600)
         req('PUT', '/config', f'image={name}'.encode())
         print(req('POST', '/reset'))
+    elif c == 'pair': cmd_pair(a)
+    elif c == 'unpair':
+        print(req('POST', '/unpair'))
+        if os.path.exists(PAIRING): os.remove(PAIRING)
+    elif c == 'log': cmd_log(a)
+    elif c == 'cpu': print(json.dumps(req('GET', '/cpu'), indent=1))
+    elif c == 'erase':
+        for v in a: print(req('POST', f'/erase?var={q(v)}')); req('POST', '/wait')
+    elif c == 'send':
+        arch = a[a.index('--archive') + 1] if '--archive' in a else None
+        for f in [x for x in a if x != '--archive' and x != arch]:
+            print(f, req('POST', '/send' + (f'?archive={arch}' if arch else ''), open(f, 'rb').read(), timeout=900))
+    elif c == 'hw3patch':
+        common = subprocess.run(['git', '-C', REPO, 'rev-parse', '--path-format=absolute', '--git-common-dir'],
+                                capture_output=True, text=True).stdout.strip()
+        for base in (REPO, os.path.dirname(common)):
+            f = os.path.join(base, 'tools/patches/hw3patch/hw3patch.89z')
+            if os.path.exists(f):
+                break
+        else:
+            sys.exit('ti-3ds: tools/patches/hw3patch/hw3patch.89z not found')
+        print(req('POST', '/send', open(f, 'rb').read(), timeout=300))
+        print(req('POST', '/run?prog=hw3patch&args=')); req('POST', '/wait')
+    elif c == 'gateway':
+        os.execv(sys.executable, [sys.executable, os.path.join(T3, 'gateway.py'), '--dir', os.path.join(T3, 'bug-reports'), *a])
+    elif c == 'bugs': cmd_bugs(a)
+    elif c == 'bug': cmd_bug(a)
     elif c == 'mem':
         sys.stdout.buffer.write(req('GET', f'/mem?addr={int(a[0], 16)}&len={int(a[1], 0)}', raw=True))
     else:

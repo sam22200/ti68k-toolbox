@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -57,8 +58,13 @@ def mkvar(path, name, payload, archived):
     open(path, 'wb').write(head + block)
 
 
+TOKEN = ''
+
+
 def api(port, method, path, body=None, raw=False):
     r = urllib.request.Request(f'http://127.0.0.1:{port}{path}', data=body, method=method)
+    if TOKEN:
+        r.add_header('X-TI3DS-Token', TOKEN)
     with urllib.request.urlopen(r, timeout=300) as f:
         d = f.read()
     return d if raw else json.loads(d)
@@ -91,7 +97,7 @@ def main():
     # the API, served by the PC host exactly as on the 3DS
     s = socket.socket(); s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]; s.close()
     env = dict(os.environ, TI3DS_ROOT=os.path.join(tmp, 'root'))
-    srv = subprocess.Popen([EXE, IMG, '--load', st, '--serve', str(port), '--realtime'], env=env,
+    srv = subprocess.Popen([EXE, IMG, '--load', st, '--pair-code', '4711', '--serve', str(port), '--realtime'], env=env,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(100):
@@ -119,6 +125,23 @@ def main():
             check(f"link send ({'archived' if archived else 'RAM'}) lands in the VAT (ti-mem over HTTP)",
                   r.get('ok') and w.returncode == 0, (w.stdout + w.stderr).strip()[-80:])
 
+        try:
+            api(port, 'POST', '/pair?code=0000&gateway=http%3A%2F%2F127.0.0.1%3A1&name=t'); bad = False
+        except urllib.error.HTTPError as e:
+            bad = e.code == 403
+        tok = api(port, 'POST', '/pair?code=4711&gateway=http%3A%2F%2F127.0.0.1%3A1&name=test')['token']
+        try:
+            api(port, 'GET', '/status'); refused = False
+        except urllib.error.HTTPError as e:
+            refused = e.code == 401
+        global TOKEN
+        TOKEN = tok
+        ok = api(port, 'GET', '/status')
+        check('pairing: wrong code refused, token required then accepted', bad and refused and ok.get('paired'), ok.get('pc'))
+        cpu = api(port, 'GET', '/cpu')
+        check('API /cpu (remote debug registers)', len(cpu.get('d', [])) == 8 and cpu.get('pc'), cpu.get('pc'))
+        log = api(port, 'GET', '/log?n=20', raw=True).decode()
+        check('API /log journal', 'paired with test' in log, log.splitlines()[-1] if log else '')
         api(port, 'POST', '/pause')
         api(port, 'POST', '/state/save?name=t')
         r1 = api(port, 'GET', '/mem?addr=0&len=262144', raw=True)
@@ -130,6 +153,8 @@ def main():
         check('keys change the screen, state load restores the RAM', h1 != h2 and r1 == r2, f'{h1} {h2}')
     finally:
         srv.kill()
+    r = subprocess.run([os.path.join(T3, 'test/check_replay.sh'), IMG, st, str(port + 1)], capture_output=True, text=True)
+    check('timeline and pre-roll replays end on the recorded RAM', r.returncode == 0, r.stdout.strip().splitlines()[-1] if r.stdout else r.stderr)
     print('all passed' if not fails else f'{fails} failed')
     return 1 if fails else 0
 
