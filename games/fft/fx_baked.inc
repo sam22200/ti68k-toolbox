@@ -123,15 +123,17 @@ static void fx_pool_block(u8 i, u8 **blk, u16 *cap)
     // be up to the 9,510 a program may unpack to. Sized at the export budget,
     // Meteor's 9,510-byte program did not fit, the PC drew nothing and the two
     // builds parted company at 77C9 against 296A.
+    //
+    // Block 1 IS the live `navbuf` here too, not a static of its own: a static
+    // hid both of the bugs that buffer has caused -- a map too small for the
+    // part (QA.md B10) and the terrain graph it holds left for dead after the
+    // wash (QA.md B11). `check_fx_navbuf.c` builds the PC with banks for that.
     {
         static u8 pc0[FFT_CORE_COMPANION_MAX];
-#ifdef FFT_FX_BANKS
-        static u8 pc1[3000];
-#endif
         switch (i) {
         case 0:  *blk = pc0; *cap = (u16)sizeof pc0; return;
 #ifdef FFT_FX_BANKS
-        case 1:  *blk = pc1; *cap = (u16)sizeof pc1; return;
+        case 1:  *blk = FXP_NAVBUF; *cap = FXP_NAVCAP; return;
 #endif
         default: *blk = RT_NULL; *cap = 0; return;
         }
@@ -188,6 +190,14 @@ static void fx_bank_borrow(void)
         // The zone is NOT lent any more, so the image it runs stays installed
         // for the whole wash and `mod_id` keeps its meaning.
         FXP_UNPACK(stream, blk);
+        // Block 1 is `navbuf`, and `navbuf` holds the terrain graph (`W->eg`,
+        // `W->via`). Unpacked over, it left `edge_sig` and `ej` naming a graph
+        // that was no longer there, and every reach after the wash spread over
+        // garbage: Ramza down to two tiles, a roof tile every unit could reach,
+        // the AI stalled (QA.md B11). Forget it the moment it is gone; nothing
+        // moves during a wash, then the AI rebuilds it in slices
+        // (`movement_poll`) and the player's Move at its opening.
+        if (i) { W->ej = 255; W->edge_sig = 0; W->edge_phase = 0; }
         fxb_part[i] = blk;
         fxb_first[i] = RD16(meta, 3 * i);
         stream += pk;
@@ -210,7 +220,11 @@ static void fx_bank_return(void)
     fxb_borrowed = 0;
 #ifdef FFT_FX_BANKS
     fxb_bank = RT_NULL;
-    fxb_parts = 0;
+    // `fxb_parts` is NOT cleared: it describes the FILE, which stays resolved
+    // (`fxb_resolved`, `fxb_for`) and is not opened again while the same ability
+    // comes back. Cleared here, the next cast of that ability found no part to
+    // borrow and drew nothing -- Gafgarion's second Night Sword (QA.md B13).
+    // `fxb_bank` is what says the pictures are there, and it is gone.
 #endif
 #if defined(FFT_MODULES)
     // `mod_id` is NOT cleared any more: the zone is not lent (FXP_MAX 2), so

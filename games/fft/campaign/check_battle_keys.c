@@ -1,0 +1,52 @@
+// The campaign battle's keys, as the README's Controls table states them.
+// QA.md B12: [F2]/[F4] did nothing from the turn menu -- the state a player's turn
+// spends most of its time in -- because only the cursor branch read them.
+#include <stdio.h>
+#include "../../../runtime/platform-sw/rt_sw.h"
+#define FFT_CAMPAIGN_FLOW
+#define FFT_PRODUCTION_CORE
+#include "battle.c"
+
+static unsigned checks, failures;
+static void check(const char *w, int ok) { checks++; if (!ok) { failures++; printf("FAIL %s\n", w); } }
+static void step(u32 k) { rt_prev = rt_keys; rt_keys = k; game_update(); game_render(); rt_frame++; }
+static void press(u32 k) { step(k); step(0); step(0); step(0); }
+static u8 cursor_on(void) { u8 i; for (i = 0; i < NUNIT; i++)
+    if (st.unit[i].max_hp && st.unit[i].hp && st.unit[i].x == st.cx && st.unit[i].z == st.cz) return (u8)(i + 1);
+    return 0; }
+
+int main(void)
+{
+    u8 first, second;
+    sw_init(101);                                  // Orbonne, Ramza's turn menu
+    check("the battle starts on the turn menu", st.mode == M_MENU);
+
+    press(K_F4);
+    first = cursor_on();
+    check("[F4] from the turn menu looks around", st.mode == M_BROWSE);
+    check("...with the cursor on another unit", first && first - 1 != st.act);
+    press(K_F4);
+    second = cursor_on();
+    check("[F4] again steps on to a third unit", second && second != first);
+    press(K_F2);
+    check("[F2] steps back", cursor_on() == first);
+
+    sw_init(101);
+    press(K_F2);
+    check("[F2] from the turn menu looks around too", st.mode == M_BROWSE && cursor_on() && cursor_on() - 1 != st.act);
+
+    sw_init(101);
+    press(K_APPS);
+    check("[APPS] opens the turn order", st.mode == M_ORDER);
+
+    sw_init(101);
+    press(K_CATALOG | K_APPS);                     // the calculator's CATALOG sets both bits
+    check("[CATALOG] opens the settings, not the turn order", st.config == 1 && st.mode != M_ORDER);
+    press(K_CATALOG | K_APPS);
+    check("[CATALOG] closes them", st.config == 0);
+    press(K_MODE);
+    check("[MODE] opens the settings", st.config == 1);
+
+    printf("battle-keys failures %u checks %u\n", failures, checks);
+    return failures != 0;
+}

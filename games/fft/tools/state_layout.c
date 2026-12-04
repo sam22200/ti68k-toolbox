@@ -18,3 +18,9 @@ F(State,config) F(State,config_row) F(State,dbg_act) F(State,dbg_row) F(State,db
 F(Unit,x) F(Unit,z) F(Unit,gfx) F(Unit,team) F(Unit,face) F(Unit,job) F(Unit,level) F(Unit,name)
 F(Unit,female) F(Unit,status) F(Unit,hp) F(Unit,max_hp) F(Unit,mp) F(Unit,max_mp) F(Unit,ct)
 F(Unit,dc) F(Unit,exp) F(Unit,kos) F(Unit,slot) F(Unit,cell)
+/* what takes a unit out of the picture: airborne and other flags, the scene's hide mask */
+F(Unit,status_flags) F(State,scene_hide) F(State,reach) F(State,path_i)
+/* the renderer's per-unit state in Work, found in RAM by its first cover's signature */
+S(Cover, sizeof(Cover)) F(Cover,x) F(Cover,y) F(Cover,depth) F(Cover,rot) F(Cover,r0) F(Cover,r1) F(Cover,cm)
+F(Cover,bx) F(Cover,bd) F(Cover,b0) F(Cover,b1) F(Cover,bvalid) F(Cover,bc)
+F(Work,cover) F(Work,actor_key) F(Work,actor_ent) F(Work,feet) S(Feet, sizeof(Feet)) S(COVER_H, COVER_H)

@@ -377,7 +377,10 @@ u8 game_update(void)
     if (st.open_stage == OPEN_TITLE) {
         // Do not consume the ENTER which launched the program. Finish the source-letter
         // reveal and leave a readable hold before skipping.
-        if (st.open_clock >= 150 || (st.open_clock >= 110 && input_pressed(K_A | K_ENTER))) next_step();
+        // Then it is wiped out left to right from 120 (draw_title); [2nd]/[ENTER]
+        // from 110 starts the wipe instead of cutting the title off.
+        if (st.open_clock >= 150) next_step();
+        else if (st.open_clock >= 110 && st.open_clock < 120 && input_pressed(K_A | K_ENTER)) st.open_clock = 120;
         return !input_pressed(K_ESC);
     }
     if (st.open_stage == OPEN_DONE) {
@@ -408,11 +411,28 @@ u8 game_update(void)
     return !input_pressed(K_ESC);
 }
 
+// The place name leaves as it came: a front sweeping left to right, light grey,
+// dark grey, then black -- the reveal's three steps (serif_reveal.inc) in reverse.
+static void title_erase(s16 front)
+{
+    u8 row;
+    for (row = 36; row < 64; row++) {
+        u8 *l = (u8 *)rt_light + (u16)row * RT_PBYTES, *d = (u8 *)rt_dark + (u16)row * RT_PBYTES;
+        s16 x = front >= 12 ? (front - 12) & ~7 : 0;
+        if (x > 160) x = 160;
+        memset(l, 0xFF, (u16)x >> 3); memset(d, 0xFF, (u16)x >> 3);
+        for (; x < front && x < 160; x++) {
+            s16 a = front - x; u8 b = (u8)(0x80 >> (x & 7)), k = (u8)(x >> 3);
+            if (a > 12) { l[k] |= b; d[k] |= b; } else if (a > 6) d[k] |= b; else l[k] |= b;
+        }
+    }
+}
 static void draw_title(void)
 {
 #ifdef FFT_SHARED_SERIF
     draw_rect(0,0,160,100,C_BLACK);
     if(scene_flow)qtitle_reveal(scene_flow,12,42,(u16)st.open_clock*2);
+    if(st.open_clock>120)title_erase((s16)(st.open_clock-120)*6);
 #else
     u8 col, y; u16 sweep = (u16)st.open_clock * 2;
     draw_rect(0, 0, 160, 100, C_BLACK);

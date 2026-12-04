@@ -2003,6 +2003,12 @@ static u8 fx_parade_home;               /* the one the ordinary action already s
 static void fx_parade_arm(void)
 {
     if (st.mode != M_ACT || !area_impact_root()) return;
+    // ONCE A CAST. A per-victim effect rewinds to ACT_WIND, so the clock comes
+    // back through ACT_HIT for every victim; re-armed there, the parade restarted
+    // with the victim on screen as its new "home" and presented the other one
+    // again, forever -- the action never ended and the battle stood still
+    // (QA.md B14). `batch_prepare` zeroes `parade` for each new cast.
+    if (W->area_impact.parade) return;
     W->area_impact.parade = 0;
     if (!(W->cast.mask & (u16)(W->cast.mask - 1))) return;   /* one bit set: a sole victim */
     fx_baked_for(st.abil);

@@ -310,6 +310,11 @@ that kind of task.
   the calculator, end to end: decode it, keep the object and drop the light, read the
   camera, decide how the big shape is filled, cost it against a measured budget, and
   draw it on the real battlefield.
+- `fft-debug`: take a bug seen on the calculator to its line without guessing: build with
+  the SHIPPING flags first (a probe or film without them runs other code), PC probes on the
+  battle, 68000 films and cycles per frame under `ti-cycles`, TiEmu reproduced by script and
+  read by RAM (`fftmem.py` State, `fftwork.py` Work), why `tilog` is a last resort in the
+  battle, and how to compare with an older build.
 - `fft-combat-checks`: what to run, and in what order, to be sure a battle's actions still
   work -- and above all that an **effect really fires**: the pool check offline
   (`make effect-pool-test`, every bank must fit the smallest map's blocks), the PC suite,

@@ -18,7 +18,9 @@ int main(void)
     assert(vbuf&&picture_bytes==6U*28*100); // widest picture in this set, not the engine maximum
     press(K_ENTER);assert(st.open_stage==OPEN_TITLE);   // the launch key cannot hide the title
     for(i=0;i<110;i++)assert(sw_step(0));
-    press(K_ENTER);assert(st.open_stage==OPEN_CHAPEL);
+    press(K_ENTER);assert(st.open_stage==OPEN_TITLE&&st.open_clock>120);  // ENTER starts the wipe
+    for(i=0;i<40&&st.open_stage==OPEN_TITLE;i++)assert(sw_step(0));
+    assert(st.open_stage==OPEN_CHAPEL);                // ...and the title leaves once wiped
     for(i=0;i<30;i++)assert(sw_step(0));
     assert(st.open_reveal>30);press(K_CATALOG);assert(st.open_white);
     press(K_CATALOG);assert(!st.open_white);
@@ -26,7 +28,9 @@ int main(void)
     prior=st.open_beat;press(K_ENTER);press(K_ENTER);assert(st.open_beat>prior);
     for(i=0;i<1000&&sw_step(i%2?0:K_ENTER);i++){}  // every chapel message, then the fade
     assert(i<1000&&chapter_completed());
-    sw_init(0);for(i=0;i<110;i++)assert(sw_step(0));press(K_ENTER);press(K_B);
+    sw_init(0);for(i=0;i<110;i++)assert(sw_step(0));press(K_ENTER);
+    for(i=0;i<40&&st.open_stage==OPEN_TITLE;i++)assert(sw_step(0));   // the wipe
+    press(K_B);
     for(i=0;i<20&&sw_step(0);i++){}
     assert(chapter_completed());   // SHIFT skips the chapel
     // ESC asks "Skip scene?": No (default) or SHIFT/ESC resumes, Yes ends it as played through.

@@ -3,7 +3,11 @@
 What to run, and in what order, to be sure a Final Fantasy Tactics battle still
 does what it is supposed to do when a unit acts. The list grows; **add a check
 here whenever a combat failure is found and fixed**, with the evidence that
-proved it (`## Adding a check`, at the bottom).
+proved it (`**Build checks with the shipping flags** (`-DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED
+-DFFT_FX_BANKS`): B16 hid behind `FFT_FX_KEEP` while flag-less films agreed pixel for
+pixel. Debugging techniques: skill `fft-debug`.
+
+## Adding a check`, at the bottom).
 
 **The rule this skill exists for.** An effect that is a PICTURE must be seen on
 the battlefield. The layer fails silently by design — a missing binding, a block
@@ -41,10 +45,18 @@ effect is reachable and costs no second hit), `catalog-fx-test` (the layer
 switched off plays exactly what a build with no `ffex` plays), `debug-cast-test`
 (the hidden page reaches any unit and any of its actions).
 
-**What the PC cannot tell you.** Only the TI package defines `FFT_FX_BANKS`, and
-the PC's `fx_pool_block` hands back a static `pc1[3000]` instead of the live
-buffer — **no PC check exercises a two-part bank at all**. Anything about bank
-storage is decided at step 1 or step 3, never here.
+**Banks on the PC: `fx-navbuf-test` only.** Only the TI package and this one
+check define `FFT_FX_BANKS`. The PC's block 1 is the live `navbuf` (it was a
+static `pc1[3000]`, which hid QA.md B10 and B11), so a two-part bank really lands
+on the terrain graph. The check casts every indexed effect at Orbonne and
+compares Ramza's reach after each wash that wrote into `navbuf` with a graph
+built from scratch. **Whatever borrows a buffer must invalidate what lived in
+it**: the graph key (`edge_sig`, `ej`) outlived the graph and every reach after
+the wash spread over the effect's bytes.
+
+**Cast the same ability twice.** A bank state cleared on return but resolved
+once per ability (QA.md B13: `fxb_parts`) draws the first cast only. A probe
+that casts each effect once proves nothing about the second.
 
 ## 3. The film: the TI binary, headless (seconds per effect)
 
@@ -149,6 +161,12 @@ last confirmation — once the action has started it is too late, and
 | 2 | Every indexed effect is reachable, costs no second hit | `make fx-parade-test` |
 | 3 | CATALOG off plays exactly a no-`ffex` build | `make catalog-fx-test` |
 | 4 | The DEBUG page reaches any unit and any of its actions | `make debug-cast-test` |
+| 4b | A two-part bank leaves the terrain graph rebuilt, not stale | `make fx-navbuf-test` |
+| 4c | An area cast's victim parade ends (re-arming at ACT_HIT, QA.md B14) | `make fx-parade-test` |
+| 4d | Every unit on screen is drawn on every frame, with the SHIPPING flags (QA.md B16) | `make units-drawn-test` |
+| 4e | Every effect with pictures draws on its second cast too (QA.md B13) | `make fx-twice-test` |
+| 4f | Whole battles, AI on both sides: each turn's reach = a fresh graph's (B11), no stalled turn, the battle ends (B14), every walk step lasts WALK_FRAMES/CLIMB_FRAMES | `make battle-live-test` |
+| ALL | **Before every commit touching games/fft** | `make guard` |
 | 5 | The picture is really drawn, per ability | the film, step 3 |
 | 6 | The battle still allocates and draws on hardware | step 4 |
 

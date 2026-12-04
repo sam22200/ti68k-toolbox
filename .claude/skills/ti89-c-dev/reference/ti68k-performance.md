@@ -1794,3 +1794,13 @@ The counterpart is honesty about what is left. `movement_begin`'s own 256-tile
 pass over the cost table stayed, 108,630 cycles: those costs really are the
 actor's and really do change. The graph was not, and only measuring the two
 separately showed which was which.
+
+**And the key must die with the storage.** The same graph lives in a buffer that
+is also lent out: a combat effect unpacks its second part into it while nothing
+moves. The hash of the *inputs* still matched afterwards, so the graph was
+"current" and every reach after the effect spread over the effect's bytes --
+Ramza down to 2 tiles of 35 (FFT QA.md B11, 2026-12-03). An input-keyed cache
+has a second invalidation besides "the inputs changed": "the bytes are gone".
+Whoever borrows the buffer clears the key, at the moment it writes. A test
+double for the lent buffer (a static array of the same size) hides exactly this
+bug; lend the real one in the test build too.
