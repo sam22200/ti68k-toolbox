@@ -20,6 +20,7 @@ Tools live in `tools/bin/` (put them on the PATH: `export PATH=$PWD/tools/bin:$P
 |---|---|
 | `ti-mem wait FILE\|NAME` | **until a transfer has landed** (polls the VAT every 0.3 s): the last variable of the file is there, archived if the file says so, else with its size word. `ti-emu start/restart FILE...` already end with it (`TI_WAIT=0`: return at once): no screenshot or fixed sleep to wait for a transfer |
 | `ti-mem log [--clear]` / `heap` / `peek ADDR` / `dump F` | **read the live calculator RAM, no screenshot** (0.2 s): the `tilog` event ring (`lib/tilog.h`; send the variable made by `ti-mem mkvar F.89y`), every AMS heap block with its size, lock and variable name, raw bytes |
+| `ti-push [NAME]`, `ti-push NAME --make X.t3s --desc TEXT` | **test states for the person**: a moment prepared on ti3ds-pc (headless, seconds) written as TiEmu's named state `test-NAME` (`ti3ds-pc --tiemu-out`), and TiEmu restarted on it on request ("pousse le build à tester"): the person tests right where it matters, no keys typed. No NAME lists them with what each shows and its build. FFT: `make -C games/fft/campaign test-states` (title, Orbonne, Ramza's menu, his Move, the DEBUG page). Verified 2026-12-04: battle, menus and grayscale resume in TiEmu. `make -C games/fft/campaign tiemu-vs-ti3ds` plays the same keys on both from those states (TiEmu on Xvfb :99) and compares the decoded battle, the State bytes and the screen: 4/4 SAME on 2026-12-04, including a whole AI round |
 | `ti-emu save NAME`, `TI_STATE=NAME ti-emu restart file…` | a named saved state (e.g. a game's core installed once) next to the clean default, which stays untouched; boots from it and sends only the files under test (FFT chapter: 4 s instead of ~14 s for core + chapter) |
 | `TI_LINK=fast` (default) / `TI_LINK=accurate` | boot transfers in **fast** mode: the image's TiEmu is rebuilt with `tools/tiemu-fastlink.patch`, which checks the link timeout every 4096 emulated instructions instead of calling `clock()` (a system call) on every one; the 68000 runs the same code. Measured 2026-12-03 (`-send`, to the VAT): FFT chapter 220 KB 14.7 s → 0.6 s, core + chapter 981 KB 67.7 s → 10.2 s; the rest is the emulated CPU itself. `accurate` restores the old check, for a transfer bug only |
 | `ti-emu start\|stop\|restart\|status\|save` | TiEmu in Docker. `TI_CALC=89t` (default, Titanium AMS 3.10) or `TI_CALC=89` (TI-89 HW2, AMS 2.09 AMSpatch) or `TI_CALC=89u` (TI-89 HW2, official unpatched AMS 2.09: the one to test program size limits and execution protection; no saved state, boots to a fresh HOME) |
@@ -343,3 +344,26 @@ effect.
   infer a precise path-length threshold from this observation. Wait until the
   `Sending var(s)` window disappears before typing; the700KB archived group
   takes over a minute here, and its progress dialog can obscure the LCD.
+
+## TiEmu against ti3ds-pc: what differs is the timing, not the game (verified, 2026-12-04)
+
+`games/fft/tools/tiemu_vs_ti3ds.py` (`make tiemu-vs-ti3ds`) loads the same test state in
+both, plays the same keys and reads the battle once it has settled. On FFT's Orbonne, a walk,
+the Status sheet, a camera turn and a whole AI round (eight units, random rolls) end on the
+same positions, HP, CT, turn order, camera and cursor. The three false differences met on the
+way were all in the script, and each is a rule for any such comparison:
+
+- **A ti3ds `/keys` tap lasts 3 emulated frames (50 ms)**: when a game frame is slow (the
+  reach being drawn, a turn starting) the press falls between two game updates and is lost.
+  TiEmu's `ti-key` holds 120 ms. Hold the same time on both: `/script` with `0 KEY\n7\n`.
+- **Keys right after a state load can be ignored** by the game itself (it is finishing a
+  frame's work): give both sides the same delay (TiEmu gets its first key ~1 s after boot).
+- **Read once the game is at rest**, not when the condition first holds: the camera glides
+  for a few frames more and FFT's menu is drawn after it, so a reading taken at once differs
+  by a pixel of camera and a missing menu. Wait until camera, cursor, mode and page have not
+  changed for 1 s, on both.
+
+What still differs on screen (1-6 % of the pixels) is phase: the glove and cursor blink, idle
+animations, and TiEmu's window blending the two grey planes where ti3ds-pc's `/screen.png`
+shows the current planes. Whole-RAM differences (2-5 KB) are frame counters, the stack and
+the LCD buffers; the State itself differs only by its `tick` byte.
