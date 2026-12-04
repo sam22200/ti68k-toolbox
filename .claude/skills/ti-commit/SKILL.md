@@ -122,7 +122,26 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    ```
    A merge conflict: `git merge --abort`, stop and report. Never merge a branch whose tests fail.
 
-11. **Report** the branch, each commit (short hash, subject, files), whether it was merged into
+11. **The card: the person's review step** (after the merge, or after the last commit when
+    nothing is merged). `tools/bin/ti-card <merge or commit>` writes a card for ti-view's
+    Commits page (`http://<PC IP>:8000/`), where the person stamps it OK or À revoir:
+    - `--title`: the change in a few words, in French (the person reads French);
+    - `--summary`: two or three sentences, French: what changed and why, for a player;
+    - the four parts, each repeatable, French, one short line each:
+      `--win` the victories (what now works, what got better, with the number);
+      `--risk` the doubts: where it can break, what is not verified, what got worse -- be
+      honest, this is where the person looks first;
+      `--concession` the trade-offs accepted and what they cost (a skipped frame, RAM, a
+      shortcut kept as minor);
+      `--check` what the person should try by hand to see what tests cannot (on the
+      calculator: a key sequence, a screen, a feeling of pace);
+    - FFT: `--metrics games/fft/campaign/x/ti3ds-check/result.json --film` (real-check wrote
+      it in the guard): the shipped build's numbers before/after and the same Orbonne moment
+      on the previous card's build and this one, side by side (~30 s);
+    - `--media FILE=CAPTION` for any review picture or GIF made during the task.
+    Give the person the card's link in the report.
+
+12. **Report** the branch, each commit (short hash, subject, files), whether it was merged into
     `main`, and the push result with the repo URL.
 
 ## Splitting into commits

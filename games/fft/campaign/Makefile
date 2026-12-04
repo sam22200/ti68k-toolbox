@@ -356,7 +356,7 @@ real-check: packages
 	$(MAKE) -C $(ROOT)/tools/ti3ds build/gen/cpuemu.c
 	$(MAKE) -C $(ROOT)/tools/ti3ds
 	$(PY) ../tools/ti3ds_check.py $(PACKAGE_OUTPUT)/fft-core.89g $(PACKAGE_OUTPUT)/chapter-01.89g \
-	  --baseline ti3ds_baseline.json --keep x/ti3ds-check
+	  --baseline ti3ds_baseline.json --keep x/ti3ds-check --json x/ti3ds-check/result.json
 
 .PHONY: walk-prof
 # Where a walk's frame goes, per function, on the shipped packages and datasheet cycles:

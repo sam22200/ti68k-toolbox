@@ -127,6 +127,7 @@ def main():
     ap.add_argument('--baseline', type=Path, help='the pace to hold (fps, dropped frames, heap); --save-baseline writes it')
     ap.add_argument('--save-baseline', action='store_true')
     ap.add_argument('--keep', type=Path)
+    ap.add_argument('--json', type=Path, help='the run as JSON (commit, sizes, numbers, battle state): `ti-card` reads it')
     ap.add_argument('--decoder', help="an older build's games/fft/tools (its State layout)")
     a = ap.parse_args()
     if a.decoder:                                            # before ti3ds_fft imports fftmem
@@ -170,6 +171,20 @@ def main():
                 fails.append(f"auto: {pace['dropped']} frames dropped, baseline {b['dropped']}")
             if pace['heap_min_block'] is not None and pace['heap_min_block'] < min(256, b['heap_min_block']):
                 fails.append(f"auto: largest free heap block {pace['heap_min_block']} bytes")
+    if a.json:
+        import subprocess
+        git = lambda *c: subprocess.run(['git', *c], capture_output=True, text=True).stdout.strip()
+        sizes = {n: Path(f).stat().st_size for n, f in (('core', a.core), ('chapter', a.chapter),
+                 ('battle_program', 'fftbat.89z'), ('battle_code', 'ffbcore.89y')) if Path(f).exists()}
+        a.json.write_text(json.dumps({
+            'head': git('rev-parse', 'HEAD'), 'tree': git('rev-parse', 'HEAD^{tree}'),
+            # changes to what is built (the tools and docs do not count)
+            'dirty': bool(git('status', '--porcelain', '--untracked-files=no', '--', 'runtime', 'lib',
+                              '../../../runtime', '../../../lib', '..', ':!../tools', ':!*.md')),
+            'when': __import__('time').strftime('%Y-%m-%d %H:%M'),
+            'battle_state': str(battle.resolve()), 'sizes': sizes, 'pace': pace,
+            'walk': res['orbonne'].get('walk'), 'reach': res['orbonne'].get('ramza_reach'),
+            'stalled_turns': res['auto'].get('stalled_turns'), 'fails': fails}, indent=1) + '\n')
     print('ti3ds-check: ' + ('; '.join(fails) if fails else 'every rule holds on the shipped build'))
     return 1 if fails else 0
 
