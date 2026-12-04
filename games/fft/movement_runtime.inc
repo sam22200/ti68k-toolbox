@@ -92,12 +92,17 @@ static u8 movement_cached(u8 who)
     return !W->edge_phase&&W->ej==step_jump_cap(st.unit[who].jump)&&(movement_plain(who)||movement_key(who));
 }
 #endif
+static u8 movement_poll(u8 who);
 static void movement_ready(u8 who)
 {
 #ifdef FFT_MODULES
     mod_call(MOD_MOVEMENT,12,who);
 #else
     if(movement_cached(who))return;
+    // A graph already being rebuilt in slices for this unit (the turn menu's idle
+    // frames do that after an effect forgot it, QA.md B11): finish it rather than
+    // start the 2.66M-cycle build over.
+    if(W->edge_phase&&movement_key(who)){while(!movement_poll(who)){}return;}
     if(movement_plain(who))edges(st.unit[who].jump);else movement_prepare(who);
 #endif
 }
@@ -107,7 +112,14 @@ static u8 movement_poll(u8 who)
     return (u8)mod_call(MOD_MOVEMENT,13,who);
 #else
     const Unit *u=&st.unit[who];u16 end;
-    if(W->edge_phase&&!movement_key(who))W->edge_phase=0;
+    // A plain unit walking with the same jump wants the very graph being built:
+    // carry on under its name (the actor's slices after an effect, QA.md B11).
+    if(W->edge_phase&&!movement_key(who)){
+        if(!W->move_kind&&movement_plain(who)&&W->edge_jump==u->jump){
+            W->move_who=who+1;W->move_status=core_status_current(&u->statuses,2);
+            W->move_weather=st.weather;W->move_code=st.movement[who];W->move_job=u->job;
+        }else W->edge_phase=0;
+    }
     if(!W->edge_phase){
         if(movement_cached(who))return 1;
         if(!movement_plain(who))movement_begin(who);

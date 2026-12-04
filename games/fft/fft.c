@@ -5203,8 +5203,18 @@ static void __attribute__((noinline)) draw_unit_water(s16 sx, s16 sy, u8 rot, u8
 #if defined(FFT_CHAPTER) && defined(FFT_ACTOR_BANK)
 #include "unit_blit.inc"
 #endif
+#ifndef __m68k__
+// The PC's instrument, not the engine's (check_units_drawn.c): which units reached the
+// drawing this frame, which were on screen, and whether the frame was entitled to leave
+// them out (a kept picture served whole, or an effect's cut-away). QA.md B16.
+u32 dbg_unit_drawn, dbg_unit_vis;
+u8 dbg_frame_excused;
+#endif
 static void draw_unit_covered(s16 sx, s16 sy, u8 rot, u8 i, const Cover *c)
 {
+#ifndef __m68k__
+    dbg_unit_drawn |= 1UL << i;
+#endif
 #ifdef FFT_CHAPTER
     if(unit_airborne(&st.unit[i]))return;
 #endif
@@ -6680,6 +6690,12 @@ static u8 update(u8 fast)
         }
     } else if (st.mode == M_ACT) {
         attack_step();
+#ifdef FFT_FX_BANKS
+        // The pool is back and the action's tail (numbers, EXP, JP) runs no search:
+        // start rebuilding the graph the effect forgot (QA.md B11), a slice a frame,
+        // so the next unit's Move does not pay 2.66M in one frame.
+        if (st.mode == M_ACT && !fxb_borrowed && (W->ej == 255 || W->edge_phase)) movement_poll(st.act);
+#endif
     } else if (st.mode == M_PICK) {                // the message, then the menu (no undo)
         if (++st.pick_t >= PICK_FRAMES) {
             st.mode=M_MENU;
@@ -6723,6 +6739,9 @@ static u8 update(u8 fast)
     } else if (st.ai) {                            // an AI unit's turn
         if (!st.turn) ai_step();
     } else if (!st.turn) {
+        // [F2]/[F4] from the turn menu: look around, as [ESC] would, and the cursor
+        // branch below steps to the unit in this same frame (QA.md B12).
+        if (st.mode == M_MENU && input_pressed(K_F2 | K_F4)) st.mode = M_BROWSE;
         if (input_pressed(K_APPS) && (st.mode == M_BROWSE || st.mode == M_MENU || st.mode == M_TARGET
             || st.mode == M_AIM || st.mode == M_CAST_RANGE || st.mode == M_ACTS || st.mode == M_SKILLS)) {
             st.back = st.mode; st.mode = M_ORDER;  // the turn order (modal_input.inc)
@@ -6734,6 +6753,9 @@ static u8 update(u8 fast)
             if (st.mode == M_ORDER) { if (st.status_row != row) cursor_place(order_cell(3, st.status_row)); }
             else if (was == M_ORDER) turn_order();  // the six the scrolled window borrowed
         } else if (st.mode == M_MENU) {
+            // A graph an effect forgot (QA.md B11) is rebuilt here, a slice a frame
+            // (~40k), rather than all at once (2.66M) in the frame that opens Move.
+            if (!st.moved && (W->ej == 255 || W->edge_phase)) movement_poll(st.act);
             menu_keys();
         } else if (st.mode == M_ACTS || st.mode == M_SKILLS) {
             acts_keys();
@@ -8321,6 +8343,10 @@ void game_render(void)
 #ifdef FFT_CHAPTER
         if(flow_bank&&st.scene_hide&(1U<<i))vis[i]=0;
 #endif
+#ifndef __m68k__
+        if (!i) { dbg_unit_drawn = dbg_unit_vis = 0; dbg_frame_excused = 0; }
+        if (vis[i]) dbg_unit_vis |= 1UL << i;
+#endif
         if (vis[i]) {
             const Cover *c = &W->cover[i];
             n += UNIT_K;
@@ -8422,6 +8448,20 @@ void game_render(void)
     // the two the action concerns are drawn at all.
     fx_schedule(f, vis);
 #endif
+#ifdef FFT_FX_KEEP
+    // Whether fx_keep_draw will draw the action's two units after this pass
+    // (the same test as its call below). Only then may the pass leave them out:
+    // skipped on every frame, the last attacker and target were never drawn
+    // between actions -- Ramza, unit 0, from the first frame of the battle
+    // (st.atk = st.tgt = 0), then whoever acted last (QA.md B16).
+    u8 keep_draws_live = (u8)(fx_keep_wants() && !fx_tall());
+#ifndef __m68k__
+    dbg_frame_excused = (u8)(served != 0);
+#endif
+#endif
+#if defined(FFT_COMBAT_FX) && !defined(__m68k__)
+    if (W->fx_sel && fx_tall()) dbg_frame_excused = 1;
+#endif
     for (i = 0; i < NUNIT; i++) {
         u8 k = ord[i];
         Cover *c = &W->cover[k];
@@ -8447,7 +8487,7 @@ void game_render(void)
         // Served: the kept picture has them all. Composing: all but the focused one,
         // which fx_apply draws after the dimming and which must not be baked.
         // Sliding: the picture carries them all too, except where the band came in.
-        if (served == 1 || FX_KEEP_LIVE(k)) continue;
+        if (served == 1 || (keep_draws_live && FX_KEEP_LIVE(k))) continue;
         if (served == 2 && !fx_slide_touches(&f[k])) continue;
 #endif
         if (st.mode == M_ACT && k == st.atk) draw_weapon(f[k].x, f[k].y, k, f[k].depth);
