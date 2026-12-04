@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+"""Drives the ti3ds TI-89 Titanium emulator on the 3DS (or in Azahar, or the PC host) over HTTP.
+
+Target: TI3DS_HOST (default 127.0.0.1:8089 = Azahar on this PC; the console: its IP shown on the
+bottom screen, e.g. 192.168.1.42:8089), TI3DS_TOKEN when the console sets `token`.
+
+  ti-3ds status                          the console, the calculator, the link, fps and speed
+  ti-3ds push [opts] FILE...             a build into the calculator (default: fast, see below)
+      --name NAME     version folder builds/NAME on the SD (default: <branch>-<commit>)
+      --base STATE    starting state: a TiEmu state name (tools/tiemu/89t/states/NAME, default
+                      hw3 = HW3Patch installed) or a .t3s/.sav file
+      --direct        send through the console's own link (no PC preparation)
+      --accurate      with --direct: at calculator speed, frame by frame
+      --archive yes|no  force every variable archived / in RAM (default: as in each file)
+      --run 'fftstory()'  then type it at HOME and ENTER
+    fast: the PC host (tools/ti3ds/build/ti3ds-pc) installs the files from the base state at
+    host speed, caching each step (a core already installed costs nothing), then the console
+    loads the resulting state: seconds instead of a minute of link transfer.
+  ti-3ds state save|load|rm NAME | ls | pull NAME [OUT] | put FILE.t3s [NAME]
+  ti-3ds shot [OUT.png] [--scale N]      the LCD now (default tools/ti3ds/shots/, seen by ti-view)
+  ti-3ds gif [OUT.gif] [SECONDS] [FPS]   animated GIF of the LCD (default 10 s at 15 fps)
+  ti-3ds keys 'HOME CLEAR fftstory() ENTER'   key names tap, other words are typed
+  ti-3ds type TEXT | run PROG [ARGS] | script KEYS.txt | wait
+  ti-3ds config [KEY=VALUE...]           show or change (scale 0-2, filter 0-2, palette 0-2, ghost,
+                                         map_a=2ND..., token, port...)
+  ti-3ds ls [DIR] | get REMOTE [LOCAL] | put LOCAL REMOTE | rm REMOTE      SD files (sdmc:/ti89)
+  ti-3ds image IMG                       the calculator image to the SD, then reboot on it
+  ti-3ds pause | resume | reset | speed X | frames N | hold KEY 0|1
+  ti-3ds mem ADDR LEN > out.bin          (ti-mem and fftmem.py: TI_TARGET=3ds)
+"""
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+T3 = os.path.join(REPO, 'tools/ti3ds')
+HOST = os.environ.get('TI3DS_HOST', '127.0.0.1:8089')
+PROFILE = os.environ.get('TI3DS_PROFILE', os.path.join(REPO, 'tools/tiemu/89t'))
+if not os.path.isdir(PROFILE):                  # a git worktree: the profiles live in the main checkout
+    common = subprocess.run(['git', '-C', REPO, 'rev-parse', '--git-common-dir'], capture_output=True, text=True).stdout.strip()
+    if common:
+        PROFILE = os.path.join(os.path.dirname(os.path.abspath(os.path.join(REPO, common))), 'tools/tiemu/89t')
+IMAGE = os.environ.get('TI3DS_IMAGE', os.path.join(PROFILE, '.tiemu/images/TI89Titanium_OS.img'))
+
+
+def req(method, path, body=None, raw=False, timeout=120):
+    r = urllib.request.Request(f'http://{HOST}{path}', data=body, method=method)
+    if os.environ.get('TI3DS_TOKEN'):
+        r.add_header('X-TI3DS-Token', os.environ['TI3DS_TOKEN'])
+    try:
+        with urllib.request.urlopen(r, timeout=timeout) as f:
+            d = f.read()
+    except urllib.error.HTTPError as e:
+        d = e.read()
+        try:
+            sys.exit(f'ti-3ds: {json.loads(d).get("error", d)}')
+        except ValueError:
+            sys.exit(f'ti-3ds: HTTP {e.code}')
+    except OSError as e:
+        sys.exit(f'ti-3ds: {HOST} unreachable ({e}); TI3DS_HOST=<console IP>:8089?')
+    return d if raw else json.loads(d or b'{}')
+
+
+def q(s):
+    return urllib.request.quote(s, safe='')
+
+
+def version_name():
+    def git(*a):
+        return subprocess.run(['git', '-C', REPO, *a], capture_output=True, text=True).stdout.strip()
+    name = f"{git('rev-parse', '--abbrev-ref', 'HEAD')}-{git('rev-parse', '--short', 'HEAD')}"
+    if git('status', '--porcelain', '--untracked-files=no'):
+        name += '-dirty'
+    return re.sub(r'[^A-Za-z0-9_.-]', '_', name)
+
+
+def pc_host():
+    exe = os.path.join(T3, 'build/ti3ds-pc')
+    if not os.path.exists(exe):
+        subprocess.run(['make', '-C', T3, '-s'], check=True)
+    return exe
+
+
+def base_args(base):
+    if base.endswith('.t3s'):
+        return ['--load', base], open(base, 'rb').read()
+    sav = base if base.endswith('.sav') else os.path.join(PROFILE, 'states', base, '.tiemu/state.sav')
+    if not os.path.exists(sav):
+        sys.exit(f'ti-3ds: no base state {sav}')
+    return ['--tiemu', sav], open(sav, 'rb').read()
+
+
+def prepare(files, base, archive):
+    """The state after sending files one by one from base, each step cached."""
+    cache = os.path.join(T3, 'build/cache')
+    os.makedirs(cache, exist_ok=True)
+    args, content = base_args(base)
+    h = hashlib.sha1(open(IMAGE, 'rb').read(1 << 16) + content + (archive or '').encode())
+    prev = None
+    for f in files:
+        h.update(open(f, 'rb').read())
+        out = os.path.join(cache, h.hexdigest()[:16] + '.t3s')
+        if os.path.exists(out):
+            print(f'  {os.path.basename(f)}: cached')
+        else:
+            cmd = [pc_host(), IMAGE] + (['--load', prev] if prev else args)
+            if archive:
+                cmd += ['--archive', archive]
+            cmd += ['--send', f, '--frames', '30', '--save', out]
+            t = time.time()
+            r = subprocess.run(cmd, capture_output=True, text=True)
+            if r.returncode:
+                sys.exit(f'ti-3ds: preparing {f} failed:\n{r.stderr.strip()}')
+            print(f'  {os.path.basename(f)}: installed on the PC in {time.time() - t:.1f} s')
+        prev = out
+    return prev
+
+
+def cmd_push(a):
+    opts = {'name': None, 'base': 'hw3', 'archive': None, 'run': None}
+    direct = accurate = False
+    files = []
+    i = 0
+    while i < len(a):
+        if a[i] in ('--name', '--base', '--archive', '--run'):
+            opts[a[i][2:]] = a[i + 1]; i += 2; continue
+        if a[i] == '--direct': direct = True
+        elif a[i] == '--accurate': accurate = direct = True
+        else: files.append(a[i])
+        i += 1
+    if not files:
+        sys.exit('ti-3ds push: no file')
+    name = opts['name'] or version_name()
+    t0 = time.time()
+    for f in files:                                     # the build itself, kept on the SD
+        req('PUT', f'/fs/builds/{q(name)}/{q(os.path.basename(f))}', open(f, 'rb').read())
+    if direct:
+        for f in files:
+            mode = 'accurate' if accurate else 'fast'
+            r = req('POST', f'/send?file=builds/{q(name)}/{q(os.path.basename(f))}&mode={mode}'
+                    + (f'&archive={opts["archive"]}' if opts['archive'] else ''), timeout=900)
+            print(f'  {os.path.basename(f)}: {r.get("variables")} variables sent by the console ({mode})')
+    else:
+        state = prepare(files, opts['base'], opts['archive'])
+        req('PUT', f'/fs/builds/{q(name)}/state.t3s', open(state, 'rb').read())
+        req('POST', f'/state/load?file=builds/{q(name)}/state.t3s')
+        print(f'  state builds/{name}/state.t3s loaded ({os.path.getsize(state) // 1024} KB)')
+    if opts['run']:
+        prog = opts['run']
+        req('POST', '/keys', b'HOME CLEAR CLEAR')
+        req('POST', '/type', prog.encode())
+        req('POST', '/keys', b'ENTER')
+    print(f'pushed {name} in {time.time() - t0:.1f} s')
+
+
+def cmd_state(a):
+    if not a or a[0] == 'ls':
+        for e in req('GET', '/fs/states/').get('entries', []):
+            print(f"{e['name']:<32} {e['size'] // 1024:6d} KB")
+        return
+    op, name = a[0], a[1] if len(a) > 1 else None
+    if op == 'save': print(req('POST', f'/state/save?name={q(name)}'))
+    elif op == 'load': print(req('POST', f'/state/load?name={q(name)}'))
+    elif op == 'rm': print(req('DELETE', f'/fs/states/{q(name)}.t3s'))
+    elif op == 'pull':
+        out = a[2] if len(a) > 2 else name + '.t3s'
+        open(out, 'wb').write(req('GET', f'/fs/states/{q(name)}.t3s', raw=True)); print(out)
+    elif op == 'put':
+        n = a[2] if len(a) > 2 else os.path.splitext(os.path.basename(name))[0]
+        print(req('PUT', f'/fs/states/{q(n)}.t3s', open(name, 'rb').read()))
+    else:
+        sys.exit(__doc__)
+
+
+def cmd_shot(a):
+    scale = '2'
+    if '--scale' in a:
+        i = a.index('--scale'); scale = a[i + 1]; del a[i:i + 2]
+    out = a[0] if a else os.path.join(T3, 'shots', time.strftime('3ds-%Y%m%d-%H%M%S.png'))
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    open(out, 'wb').write(req('GET', f'/screen.png?scale={scale}', raw=True))
+    print(out)
+
+
+def cmd_gif(a):
+    try:
+        from PIL import Image
+    except ImportError:                                  # the repo's venv has Pillow
+        py = os.path.join(REPO, 'tools/pyenv/bin/python')
+        if not os.path.exists(py):
+            py = os.path.join(os.path.dirname(PROFILE), '../pyenv/bin/python')
+        os.execv(py, [py, __file__, 'gif', *a])
+    out = a[0] if a else os.path.join(T3, 'shots', time.strftime('3ds-%Y%m%d-%H%M%S.gif'))
+    secs = float(a[1]) if len(a) > 1 else 10
+    fps = float(a[2]) if len(a) > 2 else 15
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    frames, t_end, nxt = [], time.time() + secs, time.time()
+    while time.time() < t_end:
+        raw = req('GET', '/screen.raw', raw=True)
+        lv = raw[0] or 1
+        frames.append(bytes(255 - v * 255 // lv for v in raw[1:]))
+        nxt += 1 / fps
+        time.sleep(max(0, nxt - time.time()))
+    ims, durs = [], []
+    for f in frames:                                     # identical frames merged into one longer
+        if ims and f == ims[-1]:
+            durs[-1] += 1000 / fps
+        else:
+            ims.append(f); durs.append(1000 / fps)
+    pics = [Image.frombytes('L', (160, 100), f).resize((320, 200), Image.NEAREST) for f in ims]
+    pics[0].save(out, save_all=True, append_images=pics[1:], duration=[int(d) for d in durs], loop=0)
+    print(f'{out}: {len(frames)} frames, {len(pics)} distinct')
+
+
+def cmd_config(a):
+    if a:
+        req('PUT', '/config', '\n'.join(a).encode())
+    print(json.dumps(req('GET', '/config'), indent=1))
+
+
+def main():
+    a = sys.argv[1:]
+    if not a or a[0] in ('-h', '--help'):
+        sys.exit(__doc__)
+    c, a = a[0], a[1:]
+    simple = {'pause': '/pause', 'resume': '/resume', 'reset': '/reset', 'wait': '/wait'}
+    if c == 'status': print(json.dumps(req('GET', '/status'), indent=1))
+    elif c == 'push': cmd_push(a)
+    elif c == 'state': cmd_state(a)
+    elif c == 'shot': cmd_shot(a)
+    elif c == 'gif': cmd_gif(a)
+    elif c == 'keys': print(req('POST', '/keys', ' '.join(a).encode()))
+    elif c == 'type': print(req('POST', '/type', ' '.join(a).encode()))
+    elif c == 'script': print(req('POST', '/script', open(a[0], 'rb').read()))
+    elif c == 'run': print(req('POST', f'/run?prog={q(a[0])}&args={q(" ".join(a[1:]))}'))
+    elif c == 'config': cmd_config(a)
+    elif c in simple: print(req('POST', simple[c], timeout=600))
+    elif c == 'speed': print(req('POST', f'/speed?x={a[0]}'))
+    elif c == 'frames': print(req('POST', f'/frames?n={a[0]}', timeout=600))
+    elif c == 'hold': print(req('POST', f'/hold?key={q(a[0])}&down={a[1]}'))
+    elif c == 'ls':
+        for e in req('GET', '/fs/' + (a[0].strip('/') + '/' if a else '')).get('entries', []):
+            print(f"{e['name'] + ('/' if e['dir'] else ''):<40} {e['size']:>10}")
+    elif c == 'get':
+        out = a[1] if len(a) > 1 else os.path.basename(a[0])
+        open(out, 'wb').write(req('GET', '/fs/' + a[0], raw=True)); print(out)
+    elif c == 'put': print(req('PUT', '/fs/' + a[1], open(a[0], 'rb').read(), timeout=600))
+    elif c == 'rm': print(req('DELETE', '/fs/' + a[0]))
+    elif c == 'image':
+        name = os.path.basename(a[0])
+        req('PUT', '/fs/' + q(name), open(a[0], 'rb').read(), timeout=600)
+        req('PUT', '/config', f'image={name}'.encode())
+        print(req('POST', '/reset'))
+    elif c == 'mem':
+        sys.stdout.buffer.write(req('GET', f'/mem?addr={int(a[0], 16)}&len={int(a[1], 0)}', raw=True))
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == '__main__':
+    main()

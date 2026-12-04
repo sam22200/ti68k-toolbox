@@ -13,7 +13,7 @@ ExtGraph 2, NOSTUB. Roadmap: [`TI68K_Game_Development_Toolbox.pdf`](TI68K_Game_D
 | `experiments/` | small measured tests (hardware, timers, keyboard, graphics, benchmarks) |
 | `hello/` | reference Hello World |
 | `tools/bin/` | `ti-cc` (build), `ti-emu`/`ti-run`/`ti-send`/`ti-group`/`ti-key`/`ti-shot` (TiEmu in Docker, `Dockerfile.tiemu` + `tiemu-keyfix.c`, rebuilt with `tiemu-fastlink.patch`: fast transfers, `TI_LINK=accurate` for the old ones), `ti-table`, `ti-view` (PNG/GIF gallery on the LAN, pending decisions first), `zx0`, `ti-cycles` (cycle counter, `tools/m68kbench/`) |
-| `tools/ti3ds/` | planned TI-89 Titanium emulator for the New 3DS, driven from the PC over HTTP ([ROADMAP](tools/ti3ds/ROADMAP.md)) |
+| `tools/ti3ds/` | TI-89 Titanium emulator for the New 3DS (TiEmu core), driven from the PC over HTTP by `ti-3ds` ([README](tools/ti3ds/README.md)) |
 | `.claude/skills/` | Claude Code skills and the knowledge base (`ti89-c-dev/reference/*.md`) |
 | `CLAUDE.md` (`AGENTS.md` links to it) | project rules and workflow, for any coding agent; collaboration rules in `docs/working-rules.md` |
 

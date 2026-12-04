@@ -12,6 +12,8 @@ Usage:
                               else with the file's size word (polled every 0.3 s, default 300 s)
 The emulated RAM is the 256 KB malloc block whose first longs are the 68000 vectors (initial
 SSP 0x4C00, reset vector in ROM). Reading needs tools/tiemu-memread.c preloaded (ti-emu does).
+TI_TARGET=3ds reads and writes the ti3ds emulator's memory over HTTP instead (the 3DS, Azahar or
+the PC host: TI3DS_HOST, default 127.0.0.1:8089; TI3DS_TOKEN if set on the console).
 """
 import os, struct, subprocess, sys
 
@@ -19,7 +21,41 @@ RAM = 0x40000
 MAGIC = b'TLG1'
 
 
+class RemoteMem:
+    """The ti3ds API's /mem as a file: TI address = file offset (TI_TARGET=3ds)."""
+    def __init__(self):
+        self.host = os.environ.get('TI3DS_HOST', '127.0.0.1:8089')
+        self.pos = 0
+
+    def _req(self, method, path, body=None):
+        import urllib.request
+        r = urllib.request.Request(f'http://{self.host}{path}', data=body, method=method)
+        if os.environ.get('TI3DS_TOKEN'):
+            r.add_header('X-TI3DS-Token', os.environ['TI3DS_TOKEN'])
+        with urllib.request.urlopen(r, timeout=30) as f:
+            return f.read()
+
+    def seek(self, at):
+        self.pos = at
+
+    def read(self, n):
+        d = self._req('GET', f'/mem?addr={self.pos}&len={n}')
+        self.pos += len(d)
+        return d
+
+    def write(self, data):
+        self._req('POST', f'/mem?addr={self.pos}', bytes(data))
+        self.pos += len(data)
+        return len(data)
+
+
+def remote():
+    return os.environ.get('TI_TARGET') == '3ds'
+
+
 def tiemu_pid():
+    if remote():
+        return 0
     pids = subprocess.run(['pgrep', '-x', 'tiemu'], capture_output=True, text=True).stdout.split()
     if not pids:
         sys.exit('ti-mem: TiEmu is not running')
@@ -28,6 +64,8 @@ def tiemu_pid():
 
 def locate(pid):
     """(file object, host address of TI address 0)."""
+    if remote():
+        return RemoteMem(), 0
     mem = open(f'/proc/{pid}/mem', 'r+b', buffering=0)
     for line in open(f'/proc/{pid}/maps'):
         p = line.split()
