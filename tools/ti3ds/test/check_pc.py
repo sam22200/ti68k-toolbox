@@ -93,6 +93,10 @@ def main():
     if os.path.exists(sav):
         out = run('--tiemu', sav, '--frames', '30', '--hash')
         check('TiEmu x86-64 .sav import', out.startswith('lcd'), out.strip())
+        back = os.path.join(tmp, 'back.sav')                     # ti-push: a ti3ds state for TiEmu
+        a = run('--load', st, '--frames', '30', '--hash', '--tiemu-out', back, sav).split()
+        b = run('--tiemu', back, '--hash').split()
+        check('TiEmu .sav export re-imports to the same RAM', len(a) > 3 and a[2:4] == b[2:4], f'{a[2:4]} / {b[2:4]}')
 
     # the API, served by the PC host exactly as on the 3DS
     s = socket.socket(); s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]; s.close()

@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Test states for the person: a moment prepared on the fast headless emulator (ti3ds-pc),
+opened in TiEmu on demand so they test right where it matters.
+
+  ti-push NAME                  TiEmu restarted on test state NAME (the Titanium profile)
+  ti-push                       the list: name, what it shows, build, age
+  ti-push NAME --make STATE.t3s --desc TEXT [--build TEXT]
+                                STATE.t3s (a ti3ds-pc state) as TiEmu's named state test-NAME
+
+A ti3ds-pc state becomes a TiEmu 3.04 .sav (`ti3ds-pc --tiemu-out`; the image paths are those
+of the profile's own state), in tools/tiemu/89t/states/test-NAME/ with its tiemu.ini and an
+info.json (what it shows, which build, when). TiEmu boots from it with
+`TI_STATE=test-NAME ti-emu start`, the machine exactly as ti3ds-pc left it: AMS, archive,
+the running program, its grayscale. Games write their own set (FFT: `make -C
+games/fft/campaign test-states`).
+"""
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+TREE = Path(__file__).resolve().parents[2]
+MAIN = Path(subprocess.run(['git', '-C', str(TREE), 'rev-parse', '--path-format=absolute', '--git-common-dir'],
+                           capture_output=True, text=True).stdout.strip()).parent
+PROFILE = MAIN / 'tools/tiemu/89t'
+STATES = PROFILE / 'states'
+IMAGE = PROFILE / '.tiemu/images/TI89Titanium_OS.img'
+REF = PROFILE / '.tiemu/ti89t.sav'                   # a state TiEmu saved: its image paths
+T3DS = next((p for p in (TREE / 'tools/ti3ds/build/ti3ds-pc', MAIN / 'tools/ti3ds/build/ti3ds-pc') if p.exists()), None)
+
+
+def make(name, state, desc, build):
+    if not T3DS:
+        sys.exit('ti-push: build ti3ds-pc first (make -C tools/ti3ds)')
+    home = STATES / f'test-{name}'
+    tiemu = home / '.tiemu'
+    tiemu.mkdir(parents=True, exist_ok=True)
+    sav = tiemu / 'state.sav'
+    r = subprocess.run([str(T3DS), str(IMAGE), '--load', str(state), '--tiemu-out', str(sav), str(REF)],
+                       capture_output=True, text=True)
+    if r.returncode:
+        sys.exit(f'ti-push: {r.stderr.strip() or r.stdout.strip()}')
+    ini = (PROFILE / '.tiemu/tiemu.ini').read_bytes().split(b'\n')
+    ini = [b'sav_file=' + str(sav).encode() if l.startswith(b'sav_file=') else l for l in ini]
+    (tiemu / 'tiemu.ini').write_bytes(b'\n'.join(ini))
+    (home / 'info.json').write_text(json.dumps({'name': name, 'desc': desc, 'build': build,
+                                                'made': time.strftime('%Y-%m-%d %H:%M')}, ensure_ascii=False) + '\n')
+    print(f'ti-push: test-{name} ready ({desc})')
+
+
+def tests():
+    out = []
+    for d in sorted(STATES.glob('test-*')):
+        if (d / '.tiemu/state.sav').exists():
+            try:
+                info = json.loads((d / 'info.json').read_text())
+            except (OSError, ValueError):
+                info = {'name': d.name[5:]}
+            out.append(info)
+    return out
+
+
+def push(name):
+    if not (STATES / f'test-{name}' / '.tiemu/state.sav').exists():
+        known = ', '.join(t['name'] for t in tests()) or 'none (ti-push --make)'
+        sys.exit(f'ti-push: no test state {name}; known: {known}')
+    env = dict(os.environ, TI_STATE=f'test-{name}', TI_CALC='89t')
+    tool = MAIN / 'tools/bin/ti-emu'                 # the profiles live in the main checkout
+    subprocess.run([str(tool), 'stop'], env=env, capture_output=True)
+    time.sleep(1)
+    r = subprocess.run([str(tool), 'start'], env=env)
+    if r.returncode:
+        sys.exit(r.returncode)
+    info = json.loads((STATES / f'test-{name}' / 'info.json').read_text())
+    print(f"ti-push: TiEmu on {name}: {info.get('desc', '')}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('name', nargs='?')
+    ap.add_argument('--make', metavar='STATE.t3s', type=Path)
+    ap.add_argument('--desc', default='')
+    ap.add_argument('--build', default='')
+    a = ap.parse_args()
+    if a.make:
+        if not a.name:
+            sys.exit('ti-push: --make needs a NAME')
+        make(a.name, a.make, a.desc, a.build)
+    elif a.name:
+        push(a.name)
+    else:
+        for t in tests():
+            print(f"{t['name']:<14} {t.get('desc', '')}  [{t.get('build', '?')}, {t.get('made', '?')}]")
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

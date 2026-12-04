@@ -21,4 +21,6 @@ uint32_t t3s_fnv(const uint8_t *p, size_t n);
 
 /* PC host only: a TiEmu 3.04 x86-64 .sav (ti-emu save NAME) for the same image */
 int tiemu_sav_import(const char *path, char *err, size_t errlen);
+/* PC host only: the running machine as such a .sav, image paths copied from REF (one TiEmu saved) */
+int tiemu_sav_export(const char *path, const char *ref, char *err, size_t errlen);
 #endif
