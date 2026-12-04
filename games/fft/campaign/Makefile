@@ -334,8 +334,20 @@ test: battle-live-test
 # area cast ends, every unit on screen is drawn, the keys do what the README says, whole
 # battles end at the original's walking pace.
 guard: effect-pool-test fx-navbuf-test fx-twice-test fx-parade-test debug-cast-test \
-       battle-keys-test units-drawn-test battle-live-test combat-fx-test catalog-fx-test
+       battle-keys-test units-drawn-test battle-live-test combat-fx-test catalog-fx-test real-check
 	@echo "guard: every battle rule holds"
+
+.PHONY: real-check
+# THE SHIPPED PACKAGES ON THE CALCULATOR'S OWN SOFTWARE, headless (ti3ds-pc: TiEmu's core,
+# the real AMS heap/VAT/archive, MC68000 datasheet cycles), two scenarios in parallel:
+# Orbonne as the user reported it (Ramza drawn on Gafgarion's turn, his reach after the
+# effect) and two minutes of AI-played battle against ti3ds_baseline.json (frames per
+# second, dropped frames, heap margin), no AMS error, no stalled turn. ~25 s after packages.
+real-check: packages
+	$(MAKE) -C $(ROOT)/tools/ti3ds build/gen/cpuemu.c
+	$(MAKE) -C $(ROOT)/tools/ti3ds
+	$(PY) ../tools/ti3ds_check.py $(PACKAGE_OUTPUT)/fft-core.89g $(PACKAGE_OUTPUT)/chapter-01.89g \
+	  --baseline ti3ds_baseline.json --keep x/ti3ds-check
 
 .PHONY: catalog-fx-test
 # CATALOG's own switch: with the effects off the battle must play exactly what a
