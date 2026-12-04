@@ -254,7 +254,23 @@ void api_handle(const HttpReq *req, HttpResp *resp)
         return;
     }
     if (!strcmp(p, "/status")) do_status(resp);
-    else if (!strcmp(p, "/cpu")) {
+    else if (!strcmp(p, "/update") && (post || !strcmp(m, "PUT"))) {   /* a new ti3ds.3dsx, used at next launch */
+#ifdef __3DS__
+        const char *dst = "sdmc:/3ds/ti3ds.3dsx", *tmp = "sdmc:/3ds/ti3ds.3dsx.new";
+        FILE *f;
+        if (req->body_len < 32 || memcmp(req->body, "3DSX", 4)) { FAIL(400, "not a .3dsx"); return; }
+        mkdir("sdmc:/3ds", 0777);
+        if (!(f = fopen(tmp, "wb"))) { FAIL(500, "cannot write"); return; }
+        if (fwrite(req->body, 1, req->body_len, f) != req->body_len) { fclose(f); remove(tmp); FAIL(500, "SD full?"); return; }
+        fclose(f);
+        remove(dst);
+        if (rename(tmp, dst)) { FAIL(500, "rename"); return; }
+        session_log("app updated (%zu bytes): relaunch ti3ds", req->body_len);
+        OK("{\"ok\": true, \"bytes\": %zu, \"next\": \"relaunch ti3ds\"}", req->body_len);
+#else
+        FAIL(400, "the 3DS app only");
+#endif
+    } else if (!strcmp(p, "/cpu")) {
         resp->body = malloc(1024); resp->len = emu_cpu_json((char *)resp->body, 1024); resp->owned = 1;
     } else if (!strcmp(p, "/erase") && post) {          /* delete calculator variables, archived or not */
         char cmd[300];

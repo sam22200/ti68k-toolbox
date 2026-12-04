@@ -10,7 +10,6 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
-#include <poll.h>
 #include "http.h"
 
 static int lsock = -1, lport;
@@ -61,6 +60,34 @@ static const char *reason(int st)
 
 static void (*dispatch)(const HttpReq *, HttpResp *) = api_handle;
 
+/* deadlines without poll(): on the real 3DS poll() waited its whole timeout although the data
+   was there (every API request took ~15 s, 2026-12-03); non-blocking calls + 1 ms naps instead */
+#ifdef __3DS__
+#include <3ds.h>
+static uint64_t now_ms(void) { return osGetTime(); }
+static void nap_ms(void) { svcSleepThread(1000000LL); }
+#else
+#include <time.h>
+static uint64_t now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000; }
+static void nap_ms(void) { struct timespec t = { 0, 1000000 }; nanosleep(&t, NULL); }
+#endif
+static void set_nonblock(int s, int on)
+{
+    int f = fcntl(s, F_GETFL, 0);
+    fcntl(s, F_SETFL, on ? f | O_NONBLOCK : f & ~O_NONBLOCK);
+}
+/* recv on a non-blocking socket: data (>0), end (0), error (-1) or nothing before the deadline (-2) */
+static ssize_t recv_until(int s, void *buf, size_t n, uint64_t deadline)
+{
+    for (;;) {
+        ssize_t k = recv(s, buf, n, 0);
+        if (k >= 0) return k;
+        if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) return -1;
+        if (now_ms() >= deadline) return -2;
+        nap_ms();
+    }
+}
+
 int http_request(const char *method, const char *url, const char *token, const char *ctype,
                  const uint8_t *body, size_t len, char *resp, size_t n, int timeout_s)
 {
@@ -84,12 +111,18 @@ int http_request(const char *method, const char *url, const char *token, const c
     if (!inet_aton(host, &a.sin_addr)) return 0;                /* the paired PC: an IP address */
     if ((s = socket(AF_INET, SOCK_STREAM, 0)) < 0) return 0;
     (void)tv;
-    {   /* connect with a deadline (the 3DS has no SO_RCVTIMEO): non-blocking + poll */
-        struct pollfd pf = { s, POLLOUT, 0 };
-        fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK);
-        if (connect(s, (struct sockaddr *)&a, sizeof a) && errno != EINPROGRESS) { close(s); return 0; }
-        if (poll(&pf, 1, timeout_s * 1000) != 1 || (pf.revents & (POLLERR | POLLHUP))) { close(s); return 0; }
-        fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) & ~O_NONBLOCK);
+    {   /* connect with a deadline (the 3DS has no SO_RCVTIMEO): non-blocking, asked again until
+           it says connected (EISCONN) */
+        uint64_t end = now_ms() + (uint64_t)timeout_s * 1000;
+        set_nonblock(s, 1);
+        while (connect(s, (struct sockaddr *)&a, sizeof a)) {
+            if (errno == EISCONN) break;
+            if ((errno != EINPROGRESS && errno != EALREADY && errno != EAGAIN && errno != EINTR) || now_ms() >= end) {
+                close(s); return 0;
+            }
+            nap_ms();
+        }
+        set_nonblock(s, 0);
     }
     snprintf(head, sizeof head, "%s %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\nContent-Length: %zu\r\n"
              "%s%s%s%s%s\r\n", method, path, host, len,
@@ -97,11 +130,9 @@ int http_request(const char *method, const char *url, const char *token, const c
              token && token[0] ? "X-TI3DS-Token: " : "", token && token[0] ? token : "");
     if (token && token[0]) strcat(head, "\r\n");
     if (send_all(s, head, strlen(head)) || (len && send_all(s, body, len))) { close(s); return 0; }
+    set_nonblock(s, 1);
     for (;;) {
-        struct pollfd pf = { s, POLLIN, 0 };
-        ssize_t k;
-        if (poll(&pf, 1, timeout_s * 1000) != 1) break;
-        k = recv(s, buf + got, sizeof buf - 1 - got, 0);
+        ssize_t k = recv_until(s, buf + got, sizeof buf - 1 - got, now_ms() + (uint64_t)timeout_s * 1000);
         if (k <= 0) break;
         got += (size_t)k;
         if (got >= sizeof buf - 1) break;
@@ -125,9 +156,10 @@ static void serve(int c)
     HttpResp resp;
     char hdr[256];
     memset(&req, 0, sizeof req);
-    while (hn < sizeof head - 1) {                       /* the request head */
-        ssize_t k = recv(c, head + hn, sizeof head - 1 - hn, 0);
-        if (k <= 0) { if (k < 0 && (errno == EAGAIN || errno == EINTR)) continue; return; }
+    set_nonblock(c, 1);                                  /* one connection at a time: a silent */
+    while (hn < sizeof head - 1) {                       /* client gets 5 s, not the server */
+        ssize_t k = recv_until(c, head + hn, sizeof head - 1 - hn, now_ms() + 5000);
+        if (k <= 0) return;                              /* closed, error or silent for 5 s */
         hn += (size_t)k; head[hn] = 0;
         if ((end = strstr(head, "\r\n\r\n"))) break;
     }
@@ -154,8 +186,8 @@ static void serve(int c)
         if (have > clen) have = clen;
         memcpy(req.body, end + 4, have);
         while (have < clen) {
-            ssize_t k = recv(c, req.body + have, clen - have, 0);
-            if (k <= 0) { if (k < 0 && (errno == EAGAIN || errno == EINTR)) continue; free(req.body); return; }
+            ssize_t k = recv_until(c, req.body + have, clen - have, now_ms() + 5000);
+            if (k <= 0) { free(req.body); return; }
             have += (size_t)k;
         }
         req.body[clen] = 0;
@@ -165,6 +197,7 @@ static void serve(int c)
     resp.status = 200; resp.type = "application/json";
     dispatch(&req, &resp);
     nreq++;
+    set_nonblock(c, 0);                                  /* the answer (states, PNGs) sent blocking */
     snprintf(hdr, sizeof hdr, "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\nConnection: close\r\n\r\n",
              resp.status, reason(resp.status), resp.type, resp.len);
     if (!send_all(c, hdr, strlen(hdr)) && resp.len) send_all(c, resp.body, resp.len);
