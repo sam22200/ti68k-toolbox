@@ -384,9 +384,13 @@ u8 game_update(void)
         return !input_pressed(K_ESC);
     }
     if (st.open_stage == OPEN_DONE) {
-        if ((step_at(st.step)[0]==STEP_OVERLAY&&st.open_clock>=150)||
-            (input_pressed(K_A | K_ENTER)&&(step_at(st.step)[0]!=STEP_OVERLAY||st.open_clock>=30))) {
-            next_step();return 1;
+        u8 overlay = step_at(st.step)[0] == STEP_OVERLAY;
+        // A title over a picture leaves as the place name does: wiped left to right from
+        // 120 (draw_overlay); [2nd]/[ENTER] from 30 starts the wipe rather than cutting.
+        if (overlay && st.open_clock >= 150) { next_step(); return 1; }
+        if (input_pressed(K_A | K_ENTER)) {
+            if (!overlay) { next_step(); return 1; }
+            if (st.open_clock >= 30 && st.open_clock < 120) st.open_clock = 120;
         }
         return !input_pressed(K_ESC);
     }
@@ -424,6 +428,34 @@ static void title_erase(s16 front)
         for (; x < front && x < 160; x++) {
             s16 a = front - x; u8 b = (u8)(0x80 >> (x & 7)), k = (u8)(x >> 3);
             if (a > 12) { l[k] |= b; d[k] |= b; } else if (a > 6) d[k] |= b; else l[k] |= b;
+        }
+    }
+}
+// The same wipe over a shaded picture: the columns left of the front show the picture
+// again (its row recomposed as draw_picture and qshade make it), and the 6 pixels before
+// the front every other pixel, a soft edge on any background.
+static void overlay_wipe(u8 y0, u8 y1, s16 front)
+{
+    u8 row, k, bl[20], bd[20];
+    if (front <= 0) return;
+    for (row = y0; row < y1 && row < 100; row++) {
+        u8 *l = (u8 *)rt_light + (u16)row * RT_PBYTES, *d = (u8 *)rt_dark + (u16)row * RT_PBYTES;
+        u16 at = (u16)row * pic_stride + (st.open_pan >> 3);
+        for (k = 0; k < 20; k++) {                       /* draw_picture's row, then qshade */
+            u8 a = vbuf[at + k], b = vbuf[pic_plane + at + k];
+            bl[k] = (u8)(b | ~a); bd[k] = (u8)(b | a);
+        }
+        for (k = 0; k < 20; k++) {
+            s16 x = (s16)(k * 8);
+            u8 m = 0, b;
+            if (x >= front) break;
+            if (x + 8 <= front - 6) m = 0xFF;
+            else for (b = 0; b < 8; b++) {
+                s16 px = (s16)(x + b);
+                if (px < front - 6 || (px < front && ((px + row) & 1))) m |= (u8)(0x80 >> b);
+            }
+            l[k] = (u8)((l[k] & ~m) | (bl[k] & m));
+            d[k] = (u8)((d[k] & ~m) | (bd[k] & m));
         }
     }
 }
@@ -499,6 +531,7 @@ void game_render(void)
             while(n--){
                 s16 sweep=(s16)st.open_clock*3-line*48;
                 qtitle_reveal(scene_flow,p[0],p[1],sweep>0?(u16)sweep:0);
+                if(st.open_clock>120)overlay_wipe((u8)(p[1]>2?p[1]-2:0),(u8)(p[1]+18),(s16)(st.open_clock-120)*6);
                 p+=2;line++;
             }
         }
