@@ -17,12 +17,13 @@ static u16 core_view_raw_rows(const u8 *p,u16 size,u16 max_rows)
        (u32)8+colors+mask>=size)return 0;
     return rows;
 }
-// R6..R9 band the colour planes (tools/band_views.py). The tag carries BOTH the
+// R6/R7 and RA/RB band the colour planes (tools/band_views.py). The tag carries BOTH the
 // codec and the row width, because a build decodes one codec and reads one
-// stride: R6/R7 = ZX0 narrow/wide, R8/R9 = LZSA1 narrow/wide. Word 1 stays the
+// stride: R6/R7 = ZX0 narrow/wide, RA/RB = LZSA1 narrow/wide, depth included
+// (R8/R9, LZSA1 bands over a ZX0 depth, are refused: band_views.py converts them). Word 1 stays the
 // RAW colour length, so the row count is read the same way, and word 4 gives the
 // packed section so the mask and depth are still found by walking the header.
-// `codec` is '6' for ZX0, '8' for LZSA1; the wide tag is that plus one.
+// `codec` is '6' for ZX0, 'A' for LZSA1; the wide tag is that plus one.
 static u16 core_view_banded_rows(const u8 *p,u16 size,u16 max_rows,u8 codec)
 {
     u16 colors,mask,depth,rows,stride,packed;
@@ -41,7 +42,7 @@ static u16 core_view_banded_rows(const u8 *p,u16 size,u16 max_rows,u8 codec)
 static u16 core_view_rows(const u8 *p,u16 size,u16 max_rows)
 {
 #if defined(FFT_BANDED_VIEWS) && defined(FFT_BAND_LZSA1)
-    return core_view_banded_rows(p,size,max_rows,'8');
+    return core_view_banded_rows(p,size,max_rows,'A');
 #elif defined(FFT_BANDED_VIEWS)
     return core_view_banded_rows(p,size,max_rows,'6');
 #else

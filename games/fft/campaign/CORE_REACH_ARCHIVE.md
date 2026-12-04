@@ -29,13 +29,15 @@ other, so 32-row bands pack to 38.9 % with ZX0 -- BETTER than the whole plane's
 `tools/band_views.py` rewrites an R4/R5 bank keeping its eight-byte header, so
 `core_view_rows` still reads the sizes the same way:
 
-    'R6'..'R9', u16 colours_raw, u16 mask, u16 depth,   -- the R4 header
+    'R6','R7','RA','RB', u16 colours_raw, u16 mask, u16 depth,   -- the R4 header
     u16 packed, u16 band_rows, u16 off[bands+1],        -- the band index
-    streams..., mask, ZX0 depth
+    streams..., mask, depth (ZX0 for R6/R7, LZSA1 for RA/RB)
 
 The tag carries BOTH the codec and the row width, because a build decodes one
-codec and reads one stride: **R6/R7 = ZX0 narrow/wide, R8/R9 = LZSA1
-narrow/wide**. `packed` counts from `band_rows` to the mask, so the mask and the
+codec and reads one stride: **R6/R7 = ZX0 narrow/wide, RA/RB = LZSA1
+narrow/wide**, depth included since 2026-12-04 (x1.43 on a rotation's depth
+decode for +6.3 KB on chapter 1; the former R8/R9, LZSA1 bands over a ZX0 depth,
+are refused by the engine and converted in place by `band_views.py`). `packed` counts from `band_rows` to the mask, so the mask and the
 depth are still found by walking the header without knowing how well the colours
 compressed. `view_format.h` splits into `core_view_raw_rows` and
 `core_view_banded_rows`; `core_view_rows` returns only what THIS build can read,

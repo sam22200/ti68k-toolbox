@@ -16,6 +16,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 import chapter_packages as packages
 import core_audit
+import common_actors
 import extract
 import isometric_style as style
 import map_budget
@@ -148,7 +149,7 @@ def frame(logical, cache):
                 continue
             offset = struct.unpack_from('>H',bank,2+2*index)[0]
             end = struct.unpack_from('>H',bank,4+2*index)[0] if index+1 < count else len(bank)-2-2*count
-            raw = extract.unzx0(bank[2+2*count+offset:2+2*count+end])
+            raw = common_actors.frame_decoder()(bank[2+2*count+offset:2+2*count+end])
             planes = np.unpackbits(np.frombuffer(raw,np.uint8).reshape(4,26,2),axis=2)
             if key & 0x8000:
                 planes = planes[:,:,::-1]

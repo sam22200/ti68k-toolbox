@@ -26,7 +26,7 @@ static const u8 *actor_frame(u16 logical, u8 slot)
             if (unused >= best) { best = unused; victim = e; }
         }
         e = victim;
-        {   // frames are numbered across ffca then ffcb (tools/common_actors.py)
+        {   // frames are numbered across ffca then ffcb, LZSA1 streams (tools/common_actors.py)
             const u8 *const *k = abank, *b; u16 r = id;
             while (r >= RD16(*k, 0) && k[1]) { r -= RD16(*k, 0); k++; }   // its bank, its index there
             b = *k;
@@ -34,11 +34,11 @@ static const u8 *actor_frame(u16 logical, u8 slot)
 #ifdef __m68k__
             if (frame_key & 0x8000) {           // every 16-pixel row of the four planes; the
                 u16 tmp[UNIT_FB / 2];           // routine writes each row backwards: never in place
-                zx0_unpack(b, (u8 *)tmp);
+                lzsa1_asm(b, (u8 *)tmp);
                 SpriteX8_MIRROR_H_R(UNIT_FB / 2, (const u8 *)tmp, 2, (u8 *)acache[e]);
             } else
 #endif
-            zx0_unpack(b, (u8 *)acache[e]);
+            lzsa1_asm(b, (u8 *)acache[e]);
         }
 #ifndef __m68k__
         if (frame_key & 0x8000) {

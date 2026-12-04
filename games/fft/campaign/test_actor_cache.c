@@ -23,7 +23,7 @@ static u16 storage[AC_N * (UNIT_FB + 4) / 2];
 static u8 banks[2][194];
 static u16 decodes,checks,failures;
 static u32 digest=17;
-static void zx0_unpack(const u8 *source,u8 *dest)
+static void lzsa1_asm(const u8 *source,u8 *dest)
 {decodes++;memset(dest,*source,UNIT_FB);}
 #ifndef ACTOR_CACHE_SOURCE
 #define ACTOR_CACHE_SOURCE "../actors.inc"

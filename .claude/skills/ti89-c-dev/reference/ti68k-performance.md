@@ -1504,6 +1504,17 @@ Measured with the renderer zones of `campaign/check_capacity_render.py
 --profile-zones` on the 13-actor board and rotation cases. Datasheet cycles under
 `ti-cycles`, not a TiEmu or calculator observation.
 
+**The same frames in LZSA1 (2026-12-04): half the decode, +13.7 % archive.** Every
+one of FFT's 597 stored frames packed with `lzsa -f 1 -r` and decoded by `lzsa1_asm`
+under `ti-cycles`, byte-identical to ZX0: **16,067 -> 8,165 cycles** a frame on
+average (x1.97), the worst 19,900 -> 10,902; the banks grow 83,245 -> 94,666 bytes.
+Small streams are where ZX0's bit-by-bit parse hurts most, so they gain the most.
+The battle's depth views, decoded whole at each rotation, gain less (x1.43, both
+maps' eight views 833,673 -> 582,626 cycles for +6,298 bytes): a big stream already
+amortises ZX0's parse. The 40 432-byte blade streams: 18,394 -> 12,950 (x1.42) for
++978 bytes. FFT ships all three in LZSA1 (chapter 1: +17.3 KB, 220 -> 237 KB; core
++1 KB). Datasheet cycles, not a calculator observation.
+
 ### Overlap a deliberate pause with the work it hides (FFT, 68000-checked, 2026-10-28)
 
 When the design already asks for a pause -- an AI unit "thinking", a turn

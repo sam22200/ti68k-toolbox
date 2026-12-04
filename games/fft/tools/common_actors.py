@@ -3,7 +3,8 @@
 
 ffca, ffcb (then ffcc..ffcf when needed, actors.h ACTOR_BANKS): every distinct 208-byte
 actor frame of every chapter, stored once as its own
-ZX0 stream; a frame that is another one mirrored is not stored (bit 15 of a mapping entry:
+LZSA1 stream (twice ZX0's decoding speed for 14 % more bytes; the banks before were ZX0,
+told apart by LZSA1_MARK in opening/data/units.h); a frame that is another one mirrored is not stored (bit 15 of a mapping entry:
 fft.c actor_frame() flips it after decoding). Frames are numbered across the two
 variables (one variable holds at most 65,512 bytes). Layout of each: u16 count, u16
 stream offsets (from the end of that table), the streams.
@@ -31,6 +32,7 @@ FB = 208
 BANKS = ('ffca', 'ffcb', 'ffcc', 'ffcd', 'ffce', 'ffcf')   # actors.h ACTOR_BANKS; two at least
 BODY = 19968                     # fftw: 6 actors x 16 armed bodies, then the blades
 MARK = '// Actor frames live in ffca (tools/common_actors.py).'
+LZSA1_MARK = '// Actor frames are LZSA1 streams.'
 REV = bytes(int('{:08b}'.format(i)[::-1], 2) for i in range(256))
 
 
@@ -43,6 +45,11 @@ def unzx0(stream):
         src = Path(d) / 'i'; dst = Path(d) / 'o'; src.write_bytes(stream)
         subprocess.run([HERE.parents[1] / 'tools/bin/dzx0', '-f', src, dst], check=True, capture_output=True)
         return dst.read_bytes()
+
+
+def frame_decoder():
+    """The codec of the current ffca..: LZSA1 once LZSA1_MARK is written, ZX0 before."""
+    return extract.unlzsa1 if LZSA1_MARK in (HERE / 'opening/data/units.h').read_text() else unzx0
 
 
 def defines(text):
@@ -65,13 +72,13 @@ def opening_frames():
 
 
 def read_common(folder):
-    out = []
+    out = []; unpack = frame_decoder()
     for name in BANKS:
         if not (folder / (name + '.bin')).exists(): break
         data = (folder / (name + '.bin')).read_bytes(); count = struct.unpack_from('>H', data)[0]
         offsets = struct.unpack_from('>%dH' % count, data, 2); base = 2 + 2 * count
         ends = list(offsets[1:]) + [len(data) - base]
-        out += [unzx0(data[base + a:base + b])[:FB] for a, b in zip(offsets, ends)]
+        out += [unpack(data[base + a:base + b])[:FB] for a, b in zip(offsets, ends)]
     return out
 
 
@@ -111,7 +118,7 @@ def main():
         canonical[raw] = len(records); records.append(raw); return canonical[raw]
     omap = [store(f) for f in orbonne]; gmap = [store(f) for f in gariland]
     assert len(records) < 0x8000
-    streams = [extract.zx0pack.pack(r) for r in records]
+    streams = [extract.lzsa1pack(r) for r in records]
     common = split(streams)
     blades = (HERE / 'fftw.bin').read_bytes()[BODY:]
     wh = (HERE / 'weapons.h').read_text()
@@ -126,7 +133,8 @@ def main():
     (HERE / 'opening/data/ffoa.bin').write_bytes(struct.pack('>%dH' % len(omap), *omap))
     header = (HERE / 'opening/data/units.h').read_text()
     header = re.sub(r'#define ACTOR_(DIR|DATA) \d+\n', '', header)
-    if MARK not in header: header = header.rstrip('\n') + '\n' + MARK + '\n'
+    for line in (MARK, LZSA1_MARK):
+        if line not in header: header = header.rstrip('\n') + '\n' + line + '\n'
     (HERE / 'opening/data/units.h').write_text(header)
     (HERE / 'campaign/data/ffga.bin').write_bytes(struct.pack('>%dH' % len(gmap), *gmap))
     (HERE / 'campaign/data/actors.h').write_text(

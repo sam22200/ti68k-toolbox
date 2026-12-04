@@ -201,7 +201,7 @@ Both columns are measured. The native30 column is the budget; the extended colum
 
 ### 4.3 Actor-bank ceiling, and why native30 is the budget
 
-Actor frames live in `ffca..ffcf`. Each is one archive variable that `tools/common_actors.py` `split()` caps at 65,000 bytes (header + u16 directory + ZX0 streams; the in-bank offsets are u16, so the cap is a format limit, not a preference). `actors.h` declares ACTOR_BANKS 6, giving a hard ceiling of **390,000 bytes of actor frames resident at once** for any pack. The builder asserts rather than truncating, so the limit cannot be crossed silently.
+Actor frames live in `ffca..ffcf`. Each is one archive variable that `tools/common_actors.py` `split()` caps at 65,000 bytes (header + u16 directory + LZSA1 streams, ZX0 before 2026-12-04; the in-bank offsets are u16, so the cap is a format limit, not a preference). `actors.h` declares ACTOR_BANKS 6, giving a hard ceiling of **390,000 bytes of actor frames resident at once** for any pack. The builder asserts rather than truncating, so the limit cannot be crossed silently.
 
 | Profile | Whole corpus | Banks needed | Worst pack | Fits 6 slots |
 |---|---:|---:|---:|---|

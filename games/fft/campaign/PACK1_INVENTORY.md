@@ -383,3 +383,33 @@ rendered by `preview_scenery.c`) and accepted them. The decision markers set wit
 `ti-view --decision` are cleared.
 
 The 442,297 margin absorbs the 4,077 without moving the verdict.
+
+## 9. Re-measured with the production codecs (2026-12-04)
+
+The views now ship banded (RA: LZSA1 colour bands, LZSA1 depth) instead of raw R4
+colours, and the actor frames and blades are LZSA1. The twelve maps were re-extracted
+with today's `extract.views()` (four greys, first `SC_HMAX` rows, underside per
+`KEEP_UNDERSIDE`) and converted by `band_views.py lzsa1 --rows 16`; the FC02 contour
+tail is not counted, the packager strips it.
+
+| Line | Bytes | How |
+|---|---:|---|
+| Core, 51 variables | 780,399 | Measured, `make packages` |
+| 12 battle maps, four RA views | 424,789 | **Measured**: 842,031 as R4 |
+| Per-map data, 12 x 8,071 | 97,680 | Section 7 |
+| Random formations, 33 x 1,806 | 59,598 | Upper bound: one `ffgi` each |
+| Actor frames, full cast, LZSA1 | 288,773 | 253,813 x the measured 1.137 |
+| 9 narrative rooms, one direction, 320px (ZX0) | 46,968 | Section 4 |
+| Event text | 18,547 | Section 1 |
+| Missing portraits | 2,784 | Section 7 |
+| Scripts, flow, world map, rumors, save | 41,681 | Today's chapter package |
+| **Total** | **1,761,219** | 23-byte header per variable included |
+| **Margin** against 2,424,754 | **663,535** | 421,535..529,535 after section 1's unmeasured 134..242 KB |
+
+The random fields are Mandalia, Fovoham, Sweegy, Lenalia and Zeklaus (`TOWN_SERVICES.md`):
+three are story maps already counted, Fovoham (072) and Zeklaus (076) are the two extra.
+Depth with this generic crop: Slums in Dorter view 2 reaches 19,232 and Orbonne view 3
+18,528 against `FFT_CORE_DEPTH_MAX` 18,520 -- a RAM cap, not storage; Orbonne ships at
+18,488 with its authored window, and Slums needs its underside dropped (section 8).
+Scratch measurement script, not a tool: re-run section 5 for the R4 figures.
+
