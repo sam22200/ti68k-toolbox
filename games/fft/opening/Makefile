@@ -56,6 +56,7 @@ review: pc
 # The battle program and the campaign bundle are ../campaign's (make packed, make bundle).
 .PHONY: banks
 banks:                         # the shared contour tail first: ffov0 must match ffcu's
+	$(PY) ../tools/lzsa1_data.py "$(DISC)"
 	$(PY) ../tools/view_split.py opening
 	$(PY) ../tools/contour_assets.py --attach data/ffov0.bin
 	$(MAKE) $(TI_FILES)
@@ -64,7 +65,10 @@ banks:                         # the shared contour tail first: ffov0 must match
 contour-assets:
 	$(PY) ../tools/view_split.py opening
 	$(PY) ../tools/contour_assets.py --attach data/ffov0.bin
-pc test cycles ti packed regression-check visual-check: | contour-assets data/ffcj.bin data/ffod.bin
+pc test cycles ti packed regression-check visual-check: | lzsa1-data contour-assets data/ffcj.bin data/ffod.bin
+.PHONY: lzsa1-data
+lzsa1-data:                    # ZX0 actor/blade banks of an older tree to LZSA1 (a no-op after)
+	$(PY) ../tools/lzsa1_data.py "$(DISC)"
 $(NAME)_pc $(NAME)_test $(NAME).89z $(NAME)c.89z: ../config.inc ../contour.h ../contour_art.inc
 
 ../contour.h ../contour_art.inc: ../tools/contour_assets.py ../art.h ../setup_glyphs.inc ../fft.c ../config.inc
