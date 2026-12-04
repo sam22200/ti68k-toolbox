@@ -1,6 +1,6 @@
 /* ti3ds 3DS host: the TI-89 Titanium LCD on the top screen; on the bottom one a touch keyboard,
    commands, files and settings, pairing, the journal and the bug reporter (snapshot or timeline,
-   annotation, dictation); the pad mapped to TI keys, the C-stick to shortcuts, the HTTP control
+   annotation, dictation); the pad mapped to TI keys, the circle pad to shortcuts, the HTTP control
    API on the Wi-Fi (http.c / api.c, as the PC host). Bug reports: bug.h, and the SamWhispers note
    (FFT68k_3DS_SamWhispers_Bug_Reporting_v2): voice to the paired PC's gateway, SD first, resent
    until the PC confirms. The UI follows the user's mockups: rounded anti-aliased widgets, Noto Sans
@@ -36,7 +36,13 @@ static u16 top_img[TOP_W * SCR_H], bot_img[BOT_W * SCR_H];   /* framebuffer layo
 static int top_dirty = 1, bot_dirty = 1;
 static char toast[80];
 static int toast_frames;
-static float host_fps = 60, speed_pct = 100;
+static float host_fps = 60, speed_pct = 100, emu_ms, cpu_x;   /* emu_ms: per emulated frame; cpu_x: New 3DS boost measured */
+static LightLock emu_lock, snap_lock;      /* emu_lock: the calculator; snap_lock: the LCD copy, stats */
+static volatile int emu_run, emu_frames_in_sec;
+static u64 emu_ticks, emu_calls, snap_seq;
+static uint8_t lcd_snap[EMU_LCD_W * EMU_LCD_H], lcd_view[EMU_LCD_W * EMU_LCD_H];
+static int snap_levels = 1, view_levels = 1, emu_core = -1;
+static volatile u8 held_shared[128];        /* TI keys held on the pad/touch, applied between frames */
 static u32 ip;
 static int quit;
 
@@ -285,8 +291,8 @@ static void render_top(void)
     {
         static uint8_t last[EMU_LCD_W * EMU_LCD_H];
         static int last_levels = -1, last_key = -1, last_pal = -1;
-        if (!emu_booted()) memset(lcd_lv, 0, sizeof lcd_lv), levels = 1;
-        else emu_lcd(lcd_lv, &levels);
+        memcpy(lcd_lv, lcd_view, sizeof lcd_lv);           /* the emulation thread's last frame */
+        levels = view_levels;
         if (levels == last_levels && key == last_key && last_palette == last_pal
             && !memcmp(last, lcd_lv, sizeof last) && !ghost) return;
         memcpy(last, lcd_lv, sizeof last);
@@ -322,6 +328,15 @@ static void render_top(void)
 }
 
 /* the REC badge, drawn on the top framebuffer after the copy (never in captures) */
+/* the game is paused while the bug panels are open: say so on the top screen too */
+static void pause_banner(u16 *fb)
+{
+    target(fb, TOP_W);
+    round_rect(8, 8, 384, 24, 12, RGB(20, 20, 24));
+    text(&font_bold, 18, 12, "Pause · rapport de bug en cours (B : annuler)", C_TXT);
+    target(bot_img, BOT_W);
+}
+
 static void rec_badge(u16 *fb)
 {
     char t[24];
@@ -790,7 +805,7 @@ static void timeline_start(void)
     panel = P_NONE;
     session_set_speed(prev_speed);
     session_rec_start();
-    say("Timeline : C-stick haut pour arrêter");
+    say("Timeline : stick gauche haut pour arrêter");
 }
 
 static void edit_field(char *field, size_t cap, const char *hint, int multiline)
@@ -1085,7 +1100,7 @@ static void draw_bottom(void)
     if (session_recording() && panel == P_NONE) {
         unsigned s = (unsigned)(session_rec_frames() / 60);
         circle(10, 231, 4, C_DANGER);
-        snprintf(line, sizeof line, "REC %u:%02u · C-stick haut pour arrêter", s / 60, s % 60);
+        snprintf(line, sizeof line, "REC %u:%02u · stick haut pour arrêter", s / 60, s % 60);
         text(&font_bold, 20, 224, line, C_DANGER);
         return;
     }
@@ -1095,8 +1110,9 @@ static void draw_bottom(void)
     else snprintf(line, sizeof line, "%s : %d", inet_ntoa(*(struct in_addr *)&ip), http_port());
     text(&font_body, 20, 224, line, C_TXT);
     if (emu_booted()) {
-        snprintf(line, sizeof line, "%s%.0f fps · %.0f %%%s", pending_count ? "bugs → PC · " : "", host_fps, speed_pct,
-                 session_speed() ? "" : " · pause");
+        char wait[16] = "";                            /* reports waiting for the PC, kept short */
+        if (pending_count) snprintf(wait, sizeof wait, "↑%d · ", pending_count);
+        snprintf(line, sizeof line, "%s%.0f fps · %.0f %%%s", wait, host_fps, speed_pct, session_speed() ? "" : " · pause");
         text_r(&font_body, 314, 224, line, C_MUTED);
     }
 }
@@ -1113,7 +1129,7 @@ static void set_int(const char *key, int v)
 }
 static void cycle(const char *key, int n, int dflt) { set_int(key, (config_get_int(key, dflt) + 1) % n); }
 
-/* C-stick right: anti-aliasing off (sharp pixels) / back on with the smoothing chosen in Options
+/* circle pad right: anti-aliasing off (sharp pixels) / back on with the smoothing chosen in Options
    (aa_filter, sharp-bilinear by default) */
 static void toggle_aa(void)
 {
@@ -1342,25 +1358,77 @@ static const Map pad[] = {
     { KEY_A, "map_a", "2ND" }, { KEY_B, "map_b", "SHIFT" }, { KEY_X, "map_x", "DIAMOND" }, { KEY_Y, "map_y", "ALPHA" },
     { KEY_L, "map_l", "F1" }, { KEY_ZL, "map_zl", "F2" }, { KEY_ZR, "map_zr", "F4" }, { KEY_R, "map_r", "F5" },
     { KEY_START, "map_start", "CATALOG" }, { KEY_SELECT, "map_select", "MODE" },
-    { KEY_UP, NULL, "UP" }, { KEY_DOWN, NULL, "DOWN" }, { KEY_LEFT, NULL, "LEFT" }, { KEY_RIGHT, NULL, "RIGHT" },
+    { KEY_DUP, NULL, "UP" }, { KEY_DDOWN, NULL, "DOWN" }, { KEY_DLEFT, NULL, "LEFT" }, { KEY_DRIGHT, NULL, "RIGHT" },   /* D-pad only: the circle pad holds the shortcuts */
 };
-static int held_now[128], held_prev[128];
+static int held_now[128];
 
 static void host_info(char *out, size_t n)
 {
     u8 bat = 0;
     PTMU_GetBatteryLevel(&bat);
-    snprintf(out, n, "\"host\": \"3ds\", \"fps\": %.1f, \"speed_pct\": %.0f, \"ip\": \"%s\", \"battery\": %d, "
-             "\"bugs_pending\": %d, \"panel\": %d, \"emulator_build\": \"%s\"",
-             host_fps, speed_pct, inet_ntoa(*(struct in_addr *)&ip), bat, pending_count, panel, TI3DS_GIT);
+    snprintf(out, n, "\"host\": \"3ds\", \"fps\": %.1f, \"speed_pct\": %.0f, \"emu_ms\": %.1f, \"cpu_x\": %.2f, "
+             "\"emu_core\": %d, \"ip\": \"%s\", \"battery\": %d, \"bugs_pending\": %d, \"panel\": %d, \"emulator_build\": \"%s\"",
+             host_fps, speed_pct, emu_ms, cpu_x, emu_core, inet_ntoa(*(struct in_addr *)&ip), bat, pending_count, panel, TI3DS_GIT);
+}
+
+/* the 68000 runs on its own core (core 2 on the New 3DS), paced on the clock. Between two frames
+   it applies the held keys and serves the API, then publishes the LCD: inputs still land between
+   frames (replays stay exact). The main loop (screens, panels) never waits for a frame: it takes
+   emu_lock only for one-off actions (shortcuts, taps, panels) */
+
+static void emu_main(void *arg)
+{
+    u64 t0 = osGetTime(), done = 0;
+    u8 applied[128] = { 0 };
+    int i;
+    (void)arg;
+    while (emu_run) {
+        u64 now = osGetTime(), due = (now - t0) * 60 / 1000, a = 0, t = 0;
+        uint64_t f0 = 0, f1 = 0;
+        int ran = 0;
+        if (due > done + 12 || due + 1 < done) { t0 = now; done = 0; due = 0; }   /* a stall: no spiral */
+        LightLock_Lock(&emu_lock);
+        http_service();
+        if (emu_booted())
+            for (i = 0; i < 128; i++)
+                if (held_shared[i] != applied[i]) { applied[i] = held_shared[i]; session_hold(i, applied[i]); }
+        if (due >= done) {
+            f0 = session_frames(); a = svcGetSystemTick();
+            session_frame();                            /* paused: still runs the input queue */
+            t = svcGetSystemTick() - a; f1 = session_frames();
+            LightLock_Lock(&snap_lock);
+            if (emu_booted()) emu_lcd(lcd_snap, &snap_levels);
+            else { memset(lcd_snap, 0, sizeof lcd_snap); snap_levels = 1; }
+            snap_seq++; emu_ticks += t; emu_calls++; emu_frames_in_sec += (int)(f1 - f0);
+            LightLock_Unlock(&snap_lock);
+            done++; ran = 1;
+        }
+        LightLock_Unlock(&emu_lock);
+        if (!ran) svcSleepThread(1000000LL);           /* ahead: 1 ms naps */
+    }
+}
+
+/* the same loop timed with the New 3DS boost off then on: ~3 at 804 MHz (L2 cache too), 1 without it */
+static u64 spin(void)
+{
+    volatile u32 i;
+    u64 t = svcGetSystemTick();
+    for (i = 0; i < 2000000; i++) {}
+    return svcGetSystemTick() - t;
 }
 
 int main(void)
 {
     u32 *socbuf;
     u64 t_last = osGetTime(), t_retry = 0;
-    int frames_in_sec = 0, emu_frames_in_sec = 0, was_rec = 0;
-    osSetSpeedupEnable(true);
+    int frames_in_sec = 0, was_rec = 0, locked;
+    u64 seen_seq = 0;
+    Thread emu_thread = NULL;
+    {
+        u64 slow;
+        osSetSpeedupEnable(false); slow = spin();
+        osSetSpeedupEnable(true); cpu_x = (float)slow / (float)spin();
+    }
     gfxInitDefault();
     gfxSetScreenFormat(GFX_TOP, GSP_RGB565_OES);
     gfxSetScreenFormat(GFX_BOTTOM, GSP_RGB565_OES);
@@ -1386,20 +1454,41 @@ int main(void)
     scan_files();
     pending_count = count_pending();
     if (!config_get("token", "")[0] && !config_get_int("pair_prompted", 0)) pair_open();   /* first launch */
+    LightLock_Init(&emu_lock); LightLock_Init(&snap_lock);
+    emu_run = 1;
+    {
+        s32 prio = 0x30;
+        bool n3ds = false;
+        svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
+        APT_CheckNew3DS(&n3ds);
+        if (n3ds && (emu_thread = threadCreate(emu_main, NULL, 64 * 1024, prio - 1, 2, false))) emu_core = 2;
+        else {
+            APT_SetAppCpuTimeLimit(80);
+            if ((emu_thread = threadCreate(emu_main, NULL, 64 * 1024, prio - 1, 1, false))) emu_core = 1;
+            else if ((emu_thread = threadCreate(emu_main, NULL, 64 * 1024, prio + 1, -2, false))) emu_core = 0;
+        }
+        session_log("emulation thread on core %d", emu_core);
+    }
     while (aptMainLoop() && !quit) {
         u32 down, held, i;
         touchPosition tp;
         u16 *fb;
         hidScanInput();
         down = hidKeysDown(); held = hidKeysHeld();
-        /* C-stick: bug report (or stop the timeline), screenshot, scale, anti-aliasing on/off */
-        if (down & KEY_CSTICK_UP) {
-            if (session_recording()) bug_open(BUG_TIMELINE);
+        /* the calculator only for one-off actions: never wait for a frame on the plain path */
+        locked = (down & (KEY_CPAD_UP | KEY_CPAD_DOWN | KEY_CPAD_LEFT | KEY_CPAD_RIGHT | KEY_TOUCH)) || panel
+                 || session_rec_autostopped();
+        if (locked) LightLock_Lock(&emu_lock);
+        /* circle pad: bug report (or stop the timeline), screenshot, scale, anti-aliasing on/off */
+        if (down & KEY_CPAD_UP) {
+            if (panel == P_BUG) { session_log("bug report cancelled"); bug_close(); }   /* up again: close */
+            else if (session_recording()) bug_open(BUG_TIMELINE);
             else bug_open(BUG_SNAPSHOT);
         }
-        if (down & KEY_CSTICK_DOWN) shot();
-        if (down & KEY_CSTICK_LEFT) { cycle("scale", 3, 1); say(scale_names[config_get_int("scale", 1)]); }
-        if (down & KEY_CSTICK_RIGHT) toggle_aa();
+        if ((down & KEY_B) && panel == P_BUG && !recording) { session_log("bug report cancelled"); bug_close(); }
+        if (down & KEY_CPAD_DOWN) shot();
+        if (down & KEY_CPAD_LEFT) { cycle("scale", 3, 1); say(scale_names[config_get_int("scale", 1)]); }
+        if (down & KEY_CPAD_RIGHT) toggle_aa();
         if (session_rec_autostopped() && panel == P_NONE) bug_open(BUG_TIMELINE);   /* timeline_max reached */
         /* pad and touch keyboard -> held TI keys (not while a panel owns the screen) */
         memset(held_now, 0, sizeof held_now);
@@ -1420,23 +1509,17 @@ int main(void)
             if (touched_key >= 0) { touched_key = -1; bot_dirty = 1; }
             drawing = 0;
         }
-        if (emu_booted())
-            for (i = 0; i < 128; i++) if (held_now[i] != held_prev[i]) session_hold((int)i, held_now[i]);
-        memcpy(held_prev, held_now, sizeof held_prev);
-
-        http_service();
+        if (locked) LightLock_Unlock(&emu_lock);
+        for (i = 0; i < 128; i++) held_shared[i] = (u8)held_now[i];   /* applied by the emulation thread */
         mic_poll();
         job_poll();
         if (!job && gateway()[0] && (*bug_kick() || (pending_count && osGetTime() - t_retry > 60000))) {
             t_retry = osGetTime(); *bug_kick() = 0;
             job_start(JOB_RETRY);                       /* reports made by the API, or still pending */
         }
-        if (emu_booted()) {
-            uint64_t f0 = session_frames();
-            session_frame();
-            emu_frames_in_sec += (int)(session_frames() - f0);
-            top_dirty = 1;
-        }
+        LightLock_Lock(&snap_lock);
+        if (snap_seq != seen_seq) { memcpy(lcd_view, lcd_snap, sizeof lcd_view); view_levels = snap_levels; seen_seq = snap_seq; top_dirty = 1; }
+        LightLock_Unlock(&snap_lock);
         if (session_recording() != was_rec) { was_rec = session_recording(); bot_dirty = 1; }
         if (was_rec && session_frames() % 30 == 0) bot_dirty = 1;
         if (recording && session_frames() % 15 == 0) bot_dirty = 1;
@@ -1447,6 +1530,7 @@ int main(void)
         fb = (u16 *)gfxGetFramebuffer(GFX_TOP, GFX_LEFT, NULL, NULL);
         memcpy(fb, top_img, sizeof top_img);
         if (session_recording() && !session_rec_autostopped()) rec_badge(fb);
+        else if (panel == P_BUG || panel == P_ANNOT) pause_banner(fb);
         memcpy(gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, NULL, NULL), bot_img, sizeof bot_img);
         gfxFlushBuffers();
         gfxSwapBuffers();
@@ -1455,11 +1539,17 @@ int main(void)
         if (osGetTime() - t_last >= 1000) {
             u64 now = osGetTime();
             host_fps = frames_in_sec * 1000.0f / (float)(now - t_last);
+            LightLock_Lock(&snap_lock);
             speed_pct = emu_frames_in_sec * 100000.0f / 60.0f / (float)(now - t_last);
-            frames_in_sec = emu_frames_in_sec = 0; t_last = now;
+            emu_ms = emu_calls ? (float)emu_ticks * 1000.0f / SYSCLOCK_ARM11 / (float)emu_calls : 0;
+            emu_ticks = emu_calls = 0; emu_frames_in_sec = 0;
+            LightLock_Unlock(&snap_lock);
+            frames_in_sec = 0; t_last = now;
             if (config_get_int("show_fps", 1) && !panel) bot_dirty = 1;
         }
     }
+    emu_run = 0;
+    if (emu_thread) { threadJoin(emu_thread, U64_MAX); threadFree(emu_thread); }
     if (emu_booted() && config_get_int("resume", 1)) { char err[80]; session_state_save("last", err, sizeof err); }
     session_log("quit");
     http_stop();
