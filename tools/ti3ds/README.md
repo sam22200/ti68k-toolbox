@@ -164,7 +164,7 @@ TiEmu's LCD, grey, high contrast), `bug_lang` (auto, fr, en),
 | POST | `/watch?name=&addr=HEX&len=1\|2\|4`, `?clear=1` | a named RAM value checked after every frame; a change is an event |
 | POST | `/until?name=\|addr=&len=&op=eq\|ne\|lt\|le\|gt\|ge\|change&value=&max=FRAMES[&event=PREFIX]` | run until the condition holds (or an event starting with PREFIX appears): one request instead of one per frame |
 | GET / POST | `/load`, `?addr=HEX` | load per game frame: POST names the byte the program writes once a frame (FFT: State.tick); GET: frames, fps, mean and max busy and period cycles, frames over 1/30 s, dropped (> 1.5 periods), a 25k histogram |
-| POST | `/datasheet?on=1` | MOVEM and register shifts at the MC68000 datasheet's cost, so the emulated calculator runs at the real one's speed (off by default: runs stay equal to TiEmu's and the 3DS's) |
+| POST | `/datasheet?on=0\|1` | MOVEM and register shifts at the MC68000 datasheet's cost, so the emulated calculator runs at the real one's speed. **On by default on the PC host** (`--tiemu-cycles` or `TI3DS_TIEMU_CYCLES=1`: TiEmu's counts); off on the 3DS. Recordings note the mode (`# datasheet N`) and `--replay` uses it, so 3DS reports replay exactly |
 | GET / POST | `/heap`, `?every=FRAMES&low=BYTES&reset=1` | the AMS heap: blocks, free bytes, largest free block, the lowest of both; an event when the largest block falls under `low` |
 | POST | `/erase?var=` | unarchive and delete a calculator variable |
 | PUT | `/update` | 3DS: a new `ti3ds.3dsx` written to `sdmc:/3ds/` (`ti-3ds update`), used at the next launch |

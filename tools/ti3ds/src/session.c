@@ -9,6 +9,7 @@
 #include "emu.h"
 #include "link.h"
 #include "monitor.h"
+#include "cycles.h"
 #include "png.h"
 #include "state.h"
 #include "session.h"
@@ -124,8 +125,9 @@ static char *inputs_file(const char *events, uint64_t from, int relative)
     size_t len = 0, cap = 0;
     char *out = NULL, line[400];
     const char *p = events ? events : "";
-    snprintf(line, sizeof line, "# ti3ds inputs 1\n# frames %llu\n# end_ram %08x\n# end_lcd %08x\n",
-             (unsigned long long)(frames - from), ram_hash(), emu_lcd_hash());
+    /* `datasheet`: the cycle counts the run used (cycles.c); a replay must use the same */
+    snprintf(line, sizeof line, "# ti3ds inputs 1\n# frames %llu\n# end_ram %08x\n# end_lcd %08x\n# datasheet %d\n",
+             (unsigned long long)(frames - from), ram_hash(), emu_lcd_hash(), ti3ds_datasheet);
     append(&out, &len, &cap, line);
     while (*p) {
         const char *nl = strchr(p, '\n');
