@@ -44,11 +44,14 @@ replayed to the same RAM hash (`test/check_replay.sh`), the gateway (`test/check
 `tools/azahar/home`, SD card `home/data/azahar-emu/sdmc`) does not emulate the New 3DS clock
 boost (`ConfigureNew3DSCPU` unimplemented): its CPU clock is set to 300 % (268 → 804 MHz) to
 approximate the console. Its keyboard: A=`a` B=`s` X=`z` Y=`x` L=`q` R=`w` ZL=`1` ZR=`2`
-START=`m` SELECT=`n` D-pad=`t g f h` circle pad=arrows C-stick=`i k j l`; the mouse is the stylus.
+START=`m` SELECT=`n` D-pad=`t g f h` circle pad=arrow keys C-stick=`i k j l`; the mouse is the stylus.
 
 ## On the console
 
-Luma3DS + Homebrew Launcher: copy `build/3ds/ti3ds.3dsx` to `sdmc:/3ds/`, start it. Without a
+Luma3DS + Homebrew Launcher. With ftpd running on the console, `ti-3ds install <IP>:5000` puts
+the app, the image and a configuration already paired with this PC on the SD (no code to type),
+then start ti3ds from the Homebrew Launcher; `ti-3ds monitor [--fft]` follows it (skill
+`ti-3ds-bootstrap`). By hand: copy `build/3ds/ti3ds.3dsx` to `sdmc:/3ds/`, start it. Without a
 calculator image the bottom screen shows the console's address; from the PC:
 
 ```sh
@@ -69,7 +72,7 @@ the PC's gateway (`http://<PC IP>:8790`); the PC keeps host and token in
 
 ## Bug reports (FFT68k_3DS_SamWhispers_Bug_Reporting_v2)
 
-C-stick up (or Commands > Signaler un bug): the game is captured before any overlay and paused.
+Circle pad up (or Commands > Signaler un bug): the game is captured before any overlay and paused.
 The panel has the name (automatic, editable), "Joindre screenshot" (on by default, with a preview)
 and a description; each text field opens the system keyboard, and MIC records the console's
 microphone (16364 Hz, up to 60 s) sent to the gateway, which resamples it to 16 kHz and asks
@@ -82,7 +85,7 @@ Two modes, one report format (`src/bug.h`):
 - **Capture** (default): the screen, `state.t3s` (load it to stand at the bug) and the 10-20 s
   before it as `pre.t3s` + `pre-inputs.log` (a checkpoint every 10 s, the inputs since).
 - **● Timeline**: the segment starts a recording (a REC badge on the top screen, the counter on
-  the bottom one) while you play; C-stick up stops it and reopens the panel. It stops by itself
+  the bottom one) while you play; circle pad up stops it and reopens the panel. It stops by itself
   at the limit chosen in Options > Bugs (30, 60 by default, or 120 s). It sends `start.t3s` +
   `inputs.log`.
 
@@ -112,12 +115,12 @@ the recording `paplay --device=ti3ds_mic build/sample-en.wav` (`test/make_sample
 
 | 3DS | TI-89 / emulator |
 |---|---|
-| D-pad, circle pad | arrows |
+| D-pad | arrows |
 | A / B / X / Y | [2nd] (FFT: confirm) / [shift] (FFT: cancel) / [◆] / [alpha] |
 | L / ZL / ZR / R | F1 / F2 / F4 / F5 |
 | START / SELECT | CATALOG / MODE |
-| C-stick up / down | bug report (stops a timeline being recorded) / screenshot (`shots/`) |
-| C-stick left / right | scale (x2, x2.4, full) / anti-aliasing on/off (off = sharp pixels; on = the smoothing chosen in Options, sharp-bilinear by default) |
+| Circle pad up / down | bug report (stops a timeline being recorded) / screenshot (`shots/`) |
+| Circle pad left / right | scale (x2, x2.4, full) / anti-aliasing on/off (off = sharp pixels; on = the smoothing chosen in Options, sharp-bilinear by default) |
 | touch | tabs Keyboard (every TI key, the Titanium's layout), Commands (quick save/load, shot, bug report, pause, speed x1/x2/x4, reset, HOME, journal, quit), Files (states and builds: load or send, archived or not), Options (display, pairing) |
 
 The pad mapping is in the configuration (`map_a=2ND`, `map_l=F1`... any key name). Options:
@@ -146,6 +149,7 @@ TiEmu's LCD, grey, high contrast), `bug_lang` (auto, fr, en),
 | GET | `/log?n=` | the journal (also `sdmc:/ti89/ti3ds.log`) |
 | GET | `/cpu` | remote debug: D0-D7, A0-A7, PC, SR, USP/ISP, stopped, the words at PC |
 | POST | `/erase?var=` | unarchive and delete a calculator variable |
+| PUT | `/update` | 3DS: a new `ti3ds.3dsx` written to `sdmc:/3ds/` (`ti-3ds update`), used at the next launch |
 | POST | `/bug?title=&desc=` | a capture report, written to the SD then sent to the gateway |
 | POST | `/bug/timeline?action=start\|stop` | a timeline driven from the PC (stop writes and sends the report) |
 | GET | `/bug/status` | recording or not, frames recorded |
@@ -154,9 +158,13 @@ TiEmu's LCD, grey, high contrast), `bug_lang` (auto, fr, en),
 
 - PC host (i7-12700H): 8.6x real time booting AMS, 22x in an FFT Gariland auto-battle (after the
   patches: -26 % and -38 % time, identical results).
+- Real New 3DS XL (2026-12-03, `cpu_x` 3.0 = the 804 MHz boost on): FFT opening and battle at
+  57.8 fps, 100 % speed, 10 ms of emulation per 16.7 ms frame, any scale or filter. The 68000
+  runs on core 2, paced on the clock; the main thread (screens, panels) never waits for a frame;
+  keys and API calls are applied between frames by the emulation thread (replays stay exact).
+  LTO took a frame from ~17 to ~10 ms. Azahar's speed is not the console's: measure there
+  (`ti-3ds monitor`, `/status` `emu_ms`).
 - Azahar at 804 MHz-equivalent: 60 fps, 100 % speed in the Gariland battle, menus and auto-battle.
-  The real console is not measured yet: the speed % on the bottom screen and in `/status` is
-  the number to read first on it.
 - Pushing FFT core + chapter 1: the PC prepares the state (core 8.7 s, chapter 2.6 s, then cached)
   and the console loads it: 1.6 s cached, 12 s the first time (TiEmu: 71 s through its link).
 

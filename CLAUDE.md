@@ -75,7 +75,8 @@ ti-shot /path/x.png --lcd       # screenshot, then read the image to check
 ti-mem log | heap               # live RAM, no screenshot: the tilog event ring (lib/tilog.h), AMS heap blocks
 ti-mem wait x.89g               # until a transfer has landed (ti-emu start/restart already wait for their files)
 TI_LINK=accurate ti-emu start   # old per-instruction link timeout; default fast link: 5-20x faster transfers, same 68000 code
-ti-3ds push core.89g ch.89g --run 'fftstory()'  # the 3DS (TI3DS_HOST=<ip>:8089) or Azahar: build as a PC-prepared state
+                                # dev on the PC = TiEmu with the fast link (ti-run, ti-emu); the 3DS/Azahar only for QA on the console
+ti-3ds push core.89g ch.89g --run 'fftstory()'  # QA on the 3DS (TI3DS_HOST=<ip>:8089) or Azahar: build as a PC-prepared state
 ti-emu save NAME; TI_STATE=NAME ti-run x.89z  # a saved state (e.g. a core installed once), only x sent
 ti-gif /path/x.gif 20 &         # animated GIF of the LCD (20 s) while ti-key plays
 ti-play keys/win.txt            # a runtime key script played in TiEmu in real time (held keys, diagonals)
@@ -166,6 +167,8 @@ that kind of task.
 - `ti89-emulator`: drive TiEmu (keys, sending files, screenshots, saved states, pitfalls): the last step only.
 - `ti-3ds`: the TI-89 emulator on the user's New 3DS (or Azahar here) from the PC: push a
   build or a state, keys, config, shots/GIFs, RAM/tilog/fftmem over Wi-Fi (`TI3DS_HOST`).
+- `ti-3ds-bootstrap`: the real New 3DS from nothing: app, image and pairing over its FTP
+  (`ti-3ds install`), FFT pushed and launched, the session watched (`ti-3ds monitor --fft`).
 - `ti-port-sdl`: port an open SDL game (upstream pick, engine + tests on the PC, TI bench and run,
   graphics variants compared on screenshots, TI again, knowledge update, commit).
 - `ti-port-tibasic`: remake a TI-Basic game (FFA): extraction, understanding with the guide, part by

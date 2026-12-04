@@ -10,7 +10,14 @@ API on port 8089. `tools/bin/ti-3ds` wraps it; `TI_TARGET=3ds` makes `ti-mem` an
 `games/fft/tools/fftmem.py` read the console instead of TiEmu. Details, API table, controls:
 `tools/ti3ds/README.md`.
 
+**Developing a game on the PC stays on TiEmu with the fast link** (`ti-run`, `ti-emu`,
+`TI_LINK=fast`, the default): the 3DS and Azahar are for QA on the console and for work on the
+3DS emulator itself, not for the PC edit-build-test loop.
+
 ## Target and pairing
+
+- A real console set up from nothing (FTP install, pairing in advance, monitor): the
+  `ti-3ds-bootstrap` skill.
 
 - Pair once: the console shows a 4-digit code (first launch, Options > Appairage PC);
   `ti-3ds pair <console IP> <code>` stores host + token in `~/.config/ti3ds/pairing.json`, used
@@ -41,7 +48,7 @@ ti-3ds bugs; ti-3ds bugs report                 # list, Markdown with screenshot
 
 ## Bug reports from the console
 
-C-stick up on the console: capture, pause, name `<archive>_<DD-MM>_<XYZ>_<NN>`, screenshot box,
+Circle pad up on the console: capture, pause, name `<archive>_<DD-MM>_<XYZ>_<NN>`, screenshot box,
 description by keyboard or microphone (whisper through `tools/ti3ds/gateway.py`). Reports land in
 `tools/ti3ds/bug-reports/<id>/` (report.json, screenshot.png) and `REPORT.md`; the console keeps a
 copy until the gateway confirms. To analyse one: read report.json, look at the PNG, load the
@@ -49,7 +56,7 @@ matching build (`game_build`) and reproduce with `keys`/`state`, `TI_TARGET=3ds 
 
 Two modes, one format (`tools/ti3ds/src/bug.h`): a **capture** carries `state.t3s` (the bug) and
 a 10-20 s pre-roll (`pre.t3s` + `pre-inputs.log`); a **timeline** (the "● Timeline" segment, REC
-badge, stopped by C-stick up or its 30/60/120 s limit) carries `start.t3s` + `inputs.log`. The
+badge, stopped by circle pad up or its 30/60/120 s limit) carries `start.t3s` + `inputs.log`. The
 gateway replays both on the PC host and writes `replay.json` (MATCH = same RAM hash as the
 console) and `timeline.gif`; `screenshot.png` may carry red pen annotations
 (`screenshot-raw.png` without).
@@ -108,6 +115,9 @@ console and step `ti-3ds frames N` while reading RAM: the replay runs the same c
   sources, never `int`: the wrong `extern` read 480 bytes of a 120-byte array and broke every
   3DS->PC replay. Check a cross-platform doubt by stepping both side by side (`/frames?n=1`,
   compare `/cpu` and `/mem`) from one state.
+- `poll()` on the real 3DS waited its whole timeout although data had arrived (every API
+  request took ~15 s; Azahar answered at once): sockets use non-blocking calls with deadlines.
+  Azahar does not reproduce real-console timing or socket quirks: check on the console.
 - A request reaching the app while it loaded the image killed Azahar about one start in three,
   with nothing in its log: the 3DS host opens the API only after the boot.
 - UAE prints its banner on stdout: parse `ti3ds-pc` output by line prefix (`lcd`, `sent`).

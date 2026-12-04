@@ -66,7 +66,9 @@ gateway on the PC host to the same RAM hash, with a GIF. Exact replays needed Ti
 statics in the states (hardware tick phase, keyboard, UAE prefetch, absolute frame targets,
 the emulated clock); ARM EABI's 1-byte enums made `key_states` a 120-byte array on the 3DS,
 which the state code first read as 480 bytes.
-Next: the real console (speed, Wi-Fi, microphone latency), then the audio mailbox.
+Next: the microphone latency on the real console, then the audio mailbox. Real console (2026-12-03):
+FFT at 57.8 fps and 100 % in battle (emulation on core 2, LTO), every button checked from a
+recording, installed and updated over FTP / `ti-3ds update`.
 
 - **M0 environment**: devkitARM in Docker, Azahar, a `.3dsx` hello in Azahar; check whether
   Azahar emulates `soc:U` sockets (else the network is tested on the PC host).
