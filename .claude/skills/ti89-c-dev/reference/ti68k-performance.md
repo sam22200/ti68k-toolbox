@@ -1804,3 +1804,21 @@ has a second invalidation besides "the inputs changed": "the bytes are gone".
 Whoever borrows the buffer clears the key, at the moment it writes. A test
 double for the lent buffer (a static array of the same size) hides exactly this
 bug; lend the real one in the test build too.
+
+## The shipped program's real pace, headless (ti3ds-pc, FFT, 2026-12-03, verified)
+
+TiEmu's core runs the real AMS but charges MOVEM 8-14 cycles and a register shift 4 whatever
+their counts. ti3ds-pc can take those two families from the MC68000 datasheet instead
+(`POST /datasheet?on=1`, `tools/ti3ds/src/cycles.c`, checked by `test/check_cycles.c`), and
+then times the SHIPPED program -- modules, packed images, real heap -- frame by frame: a write
+breakpoint on the byte the game writes once per frame gives each frame's period.
+
+- FFT Orbonne, same 60 s segment: 27.9 fps with TiEmu's counts, **27.5** with the datasheet's;
+  frames over 1.5 periods 5 against **21**, longest frame 706k against **846k** cycles.
+- Two minutes of AI-played battle (datasheet): 21.1 fps, 874 dropped, longest 1.69M cycles.
+- A busy-waited grayscale sync (`GrayWaitNSwitches`) keeps the CPU awake through the wait:
+  busy cycles then equal the period, so measure the period, not the sleep.
+- ti3ds-pc itself: patch 0006 (Titanium RAM straight from the dispatch, the fetch and grayscale
+  hooks called only when they can act) took 100 s of emulated battle from 6.9 to 5.3 s of CPU
+  with identical RAM, LCD and cycles; `-O3 -flto -march=native` adds ~5 %.
+
