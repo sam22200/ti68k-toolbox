@@ -30,10 +30,14 @@ static void choice_cursor(const ChoiceLayout *p,u8 row)
     choice_hand_at(p->x+p->hand_x,p->y+p->hand_y+(u16)row*p->pitch);
 }
 
+#ifndef CHOICE_HAND_HOOK
+#define CHOICE_HAND_HOOK(x, y)          // (a PC test reads where the animated glove went)
+#endif
 static void choice_cursor_animated(const ChoiceLayout *p,u8 row,u16 frame)
 {
     // Same bounded three-pixel sway as battle; no saved state or extra graphics.
     static const u8 sway[8]={0,1,2,3,3,2,1,0};
+    CHOICE_HAND_HOOK(p->x+p->hand_x+sway[(frame>>2)&7],p->y+p->hand_y+(u16)row*p->pitch);
     choice_hand_at(p->x+p->hand_x+sway[(frame>>2)&7],p->y+p->hand_y+(u16)row*p->pitch);
 }
 

@@ -7,6 +7,16 @@
 #include "fixture_save.h"
 #include <unistd.h>
 static void use_save(const Save *s) { remove("ffsave.sav"); assert(rt_save(SAVE_NAME, s, sizeof *s)); }
+// Walking into a service's room or out of it fades through black (fade.inc), read from the
+// state: the screen left is the one drawn while the counter darkens (1..8), the new one while
+// it clears (9..16), then the fade is over.
+static void fade_from(u8 left)
+{
+    u8 f;
+    assert(fade == 1 && fade_screen == left);
+    for (f = 2; f <= 16; f++) assert(sw_step(0) && fade == f && fade_screen == left);
+    assert(sw_step(0) && !fade);
+}
 static void point_at(u8 to)
 {
     u16 n=0;
@@ -62,6 +72,7 @@ int main(void)
     assert(shop && shop_type() == 1 && sh_place[24] == 2);   // Gariland a town, Mandalia a field
     assert(sw_step(K_ENTER) && wm.screen == SC_TOWN);        // its services, not its won battle
     assert(sw_step(0) && sw_step(K_ENTER) && wm.screen == SC_STORE);     // Shop
+    fade_from(SC_TOWN);
     assert(sw_step(0) && sw_step(K_ENTER) && wm.screen == SC_SHOP && wm.buy);   // Buy
     {
         u8 dagger = shop_nth(0), i, n = shop_n, total = 0;
@@ -115,6 +126,7 @@ int main(void)
     }
     assert(sw_step(0) && sw_step(K_ESC) && wm.screen == SC_STORE);
     assert(sw_step(0) && sw_step(K_ESC) && wm.screen == SC_TOWN);
+    fade_from(SC_STORE);
     assert(sw_step(0) && sw_step(K_DOWN) && sw_step(0));
     assert(sw_step(K_ENTER) && wm.screen == SC_OFFICE && wm.trow == 0);
     {

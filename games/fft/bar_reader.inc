@@ -19,5 +19,5 @@ static void town_reader(const u8 *face,const char *title,const char *article,u8 
     text(7,95,footer,C_WHITE,155);
 }
 static void bar_reader(const u8 *face,const char *title,const char *article,u8 first)
-{town_reader(face,title,article,first,"Rumor","L/R page     SHIFT back");}
+{town_reader(face,title,article,first,"Rumor","</> page     SHIFT back");}
 #endif

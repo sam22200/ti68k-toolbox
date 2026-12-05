@@ -165,18 +165,45 @@ last confirmation — once the action has started it is too late, and
 | 4c | An area cast's victim parade ends (re-arming at ACT_HIT, QA.md B14) | `make fx-parade-test` |
 | 4d | Every unit on screen is drawn on every frame, with the SHIPPING flags (QA.md B16) | `make units-drawn-test` |
 | 4e | Every effect with pictures draws on its second cast too (QA.md B13) | `make fx-twice-test` |
-| 4f | Whole battles, AI on both sides: each turn's reach = a fresh graph's (B11), no stalled turn, the battle ends (B14), every walk step lasts WALK_FRAMES/CLIMB_FRAMES | `make battle-live-test` |
+| 4f | Whole battles, AI on both sides: each turn's reach = a fresh graph's (B11), no stalled turn, the battle ends (B14), every walk step lasts WALK_FRAMES/CLIMB_FRAMES, every AI area cast marks exactly the tiles it hits while it aims (3DS bugs 49726c77/0076c2d7) and Orbonne has one | `make battle-live-test` |
 | 4f2 | After every camera turn (8, both ways, 2 band slots) each unit's cover is the new view's from the first frame (QA.md B18) | `make rotation-covers-test` |
+| 4f3 | The water glints shine on every frame the cursor pans the camera (Gariland, 3DS bug 6651b142) | `make glints-pan-test` |
 | 4g | The SHIPPED packages on the real AMS (ti3ds-pc, datasheet cycles): Orbonne as reported, a walk at real time (≥ 29 game updates per emulated second, B17), two minutes of AI battle against `ti3ds_baseline.json`, no AMS error, no stalled turn | `make real-check` |
-| 4h | **The HUD answers at once** (the user, 2026-12-04: "dès les premières frames"): the Move rings on screen ≤ `RING_MAX` 16 emulated frames after ENTER (10-14; 26-36 when they waited for the scene), and the plate of the unit under the cursor whole, portrait and all, ≤ `PLATE_MAX` 8 frames after the cursor lands on it (3-5; ~40 when it was a part a frame). The cursor is set by RAM (`cx`/`cz`/`cursor_cell`), since the emulated keyboard drops a first arrow at times; a dropped ENTER is pressed again | `make real-check` (`ti3ds_check.py`: `ring_frames`, `plate_frames`) |
-| ALL | **Before every commit that changes what the calculator runs** (C, asm, generated banks, build flags). Not run when no TI code changed: docs, plans, ledgers, PC-only tools (the user, 2026-12-04) | `make guard` (includes real-check) |
+| 4h | **The HUD answers at once** (the user, 2026-12-04: "dès les premières frames"): the Move rings on screen ≤ `RING_MAX` 16 emulated frames after ENTER (10-14; 26-36 when they waited for the scene), and the plate of the unit under the cursor whole, portrait and all, ≤ `PLATE_MAX` 8 frames after the cursor lands on it (3-5; ~40 when it was a part a frame). Both are read from RAM, never the LCD: the rings from Work's `ring_style`/`ring_y0`/`ring_y1` (set once the pass is patched to the screen), the plate from `pan_ok`/`pan_fk`. The cursor is set by RAM (`cx`/`cz`/`cursor_cell`), since the emulated keyboard drops a first arrow at times; a dropped ENTER is pressed again | `make real-check` (`ti3ds_check.py`: `ring_frames`, `plate_frames`) |
+| ALL | **Before every commit that changes what the calculator runs** (C, asm, generated banks, build flags). Not run when no TI code changed: docs, plans, ledgers, PC-only tools (the user, 2026-12-04) | `make test-guard-j` (test + guard, each check once, in parallel: ~1 min) or `make guard` (serial, ~4 min; includes real-check) |
 | 5 | The picture is really drawn, per ability | the film, step 3 |
 | 6 | The battle still allocates and draws on hardware | step 4 |
+
+## Running the suites in parallel
+
+`make test-j`, `make guard-j`, `make test-guard-j` (campaign Makefile, `../tools/run_checks.py`)
+run what `make test` / `make guard` run, in ~1 min instead of ~6 + ~4. The Makefile stays
+`.NOTPARALLEL` (the mixed-bank hazard); the driver reads the checks and their inputs from
+make's own database, builds the inputs SERIALLY, then runs only the checks with
+`make -j -k -Otarget CHECKS_PARALLEL=1` and every input as `-o` (never remade there). The
+checks' binaries run one at a time under `$(RUN_LOCK)` (`flock`: they share
+`data/ffsave.sav`); the battle checks' data links are the shared `fxdata` target. In that
+mode the checks compile at `-O0` (with section garbage collection): 6 s instead of 15 s each,
+same verdicts, line for line (checked 2026-12-04). Measured: inputs ~21 s, checks ~28 s.
+
+**Every new check (test, guard or check target) is written to run in parallel** (the user,
+2026-12-04):
+- its inputs are its prerequisites (banks, headers, `| fxdata`), so the serial phase builds
+  them; it never generates or rewrites a shared file in its recipe;
+- its outputs are its own: a binary name and files no other check writes (`x/qa/<name>`);
+- its binary runs as `$(RUN_LOCK) ./x/qa/<name>` or `cd DIR && $(RUN_LOCK) ../x` when it
+  reads or writes a shared directory (`data/`, `x/qa/fxdata`, saves);
+- it depends on no other check's output or order, and its verdict holds at `-O0` and `-O1`
+  (no undefined behaviour, no timing);
+- it is proved by `make test-guard-j` passing, and failing when the fix is broken.
 
 ## Adding a check
 
 A combat failure that was found and fixed leaves two things behind: the smallest
 automatic check that would have caught it, and the row above. Prefer, in order:
-offline over PC, PC over film, film over emulator. Prove a new check by breaking
+offline over PC, PC over film, film over emulator, and **state over pixels**: assert on
+`st`/`W` fields or a PC-only hook counter before reading the screen (skill `ti89-c-dev`,
+"Checks assert on state, not pixels"); a picture only where the look is the rule, such as
+an effect's frame drawn. Prove a new check by breaking
 the thing on purpose and watching it fail — `effect-pool-test` was proved by
 lowering `NAV_FLOOR` back to 2,800 and seeing it name `ffe163` and `ffe164`.

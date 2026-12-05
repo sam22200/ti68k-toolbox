@@ -4,6 +4,9 @@
 #include <stdlib.h>
 static unsigned char fail_picture; // only armed for game_scenario's picture allocation
 static void *scene_malloc(size_t bytes){return fail_picture?NULL:malloc(bytes);}
+static int text_lines, text_hidden, text_front = -1;   // the card's lines drawn this frame
+#define SCENE_TEXT_HOOK(sweep, front) \
+    (text_lines++, text_hidden += (sweep) <= 0, text_front = (front))
 #define malloc scene_malloc
 #include "scene.c"
 #undef malloc
@@ -76,15 +79,16 @@ int main(void)
     fail_picture=0;game_scenario(0);assert(vbuf&&picture_bytes==6U*28*100);
     game_scenario(1);assert(vbuf&&picture_bytes==6U*20*100); // shrink on same-process reuse
     {   // A title card goes out as it came in (skill ti-art-refs): the text is there in the
-        // hold, then wiped left to right to its background before the card leaves.
-        int x,y,text;
+        // hold, then wiped left to right to its background before the card leaves -- read from
+        // the render's own numbers (SCENE_TEXT_HOOK), not the pixels: overlay_wipe leaves no
+        // text once its front is 6 dithered pixels past the screen's 160.
+        int last = -1;
         sw_init(2);
         for(i=0;i<110&&st.open_clock<110;i++)assert(sw_step(0));
-        for(text=0,y=36;y<64;y++)for(x=0;x<160;x++)text+=sw_level(x,y)!=sw_level(x,10);
-        assert(text>50);
-        while(st.open_clock<149&&step_at(st.step)[0]==STEP_OVERLAY)assert(sw_step(0));
-        for(text=0,y=36;y<64;y++)for(x=0;x<160;x++)text+=sw_level(x,y)!=sw_level(x,10);
-        assert(text==0);
+        text_lines=text_hidden=0;assert(sw_step(0));
+        assert(text_lines&&!text_hidden&&text_front==0);         // every line revealed, no wipe
+        while(step_at(st.step)[0]==STEP_OVERLAY){text_front=-1;assert(sw_step(0));if(text_front>=0)last=text_front;}
+        assert(last>=160+6);                                      // wiped whole before it left
     }
     sw_init(2);assert(step_at(0)[0]==STEP_OVERLAY);
     press(K_ENTER);assert(!chapter_completed());

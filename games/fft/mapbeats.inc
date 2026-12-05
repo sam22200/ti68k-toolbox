@@ -15,6 +15,7 @@
 #include "choice_menu.inc"
 #endif
 #include "scene_skip.h"
+#include "fade.inc"
 enum { MS_AFTER = 1, MS_FADE = 2, MS_PLACED = 4, MS_CAMERA = 8 };
 static const u8 *map_script_data(void)
 {
@@ -202,15 +203,6 @@ static void map_render(void)
             ZB(22); opening_dialog_draw(); ZE(22);
         }
     }
-    if (st.open_fade) {
-        u8 level = st.open_fade < 9 ? st.open_fade : 17 - st.open_fade;
-        u8 phase = (level + 1) >> 1, r;
-        u16 pat = phase >= 4 ? 0xFFFF : phase == 3 ? 0xEEEE : phase == 2 ? 0xAAAA : 0x8888;
-        for (r = 0; r < 100; r++) {
-            u8 *l = (u8 *)rt_light + (u16)r * RT_PBYTES, *d = (u8 *)rt_dark + (u16)r * RT_PBYTES, w;
-            u16 bits = r & 1 ? (u16)((pat << 1) | (pat >> 15)) : pat;
-            for (w = 0; w < 10; w++) { RMW16(l + 2 * w, bits, bits); RMW16(d + 2 * w, bits, bits); }
-        }
-    }
+    if (st.open_fade) fade_draw(st.open_fade);
     if(st.quit)scene_skip_draw(st.quit,W->frz_n);
 }

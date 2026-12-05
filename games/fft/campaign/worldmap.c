@@ -73,6 +73,11 @@ static const u8 *bar_art,*bar_text;      // core artwork / chapter-owned passive
 static u8 *page;
 static u8 p_screen = 255, p_cat, p_buy, p_trow, p_ttop, p_n,p_rpage;
 static u32 p_gil;
+// Walking into a service's room or back out to the map fades through black as a battle starts
+// (fade.inc): the state changes at once, so keys keep their meaning; only the picture shows
+// the screen that was left (fade_screen, its row) for 8 frames, then the new one for 8 more.
+static u8 fade, fade_screen, fade_trow;
+#define IN_ROOM(s) ((s) >= SC_STORE)
 
 static RtTilemap map;
 static u8 *wmcache,*idle_sprites;
@@ -119,6 +124,7 @@ static u8 map_menu_width(const char *s)
 #define WF_TEXT(x,y,s,c,l) text(x,y,s,c,l)
 #define WF_WIDTH(s) map_menu_width(s)
 #include "../war_funds.inc"
+#include "../fade.inc"
 
 static u8 flag(u8 k) { return (u8)(save.flags[k >> 3] >> (k & 7) & 1); }
 
@@ -586,7 +592,7 @@ void game_init(void)
 #endif
     wmcache=idle_sprites=RT_NULL;
     bank = mgb = shop = scene = help = identity = bar_art = bar_text = RT_NULL;
-    strip_decor=decor_ready=0;
+    strip_decor=decor_ready=fade=0;
     memset(&wm, 0, sizeof wm);
     bank = rt_file("ffwm", &size);
     if (bank && memcmp(bank, "FWM3", 4)) bank = RT_NULL;
@@ -810,11 +816,18 @@ u8 game_update(void)
 {
     u32 key = rt_keys & ~rt_prev;
     wm.tick++;
+    if (fade && ++fade >= 17) fade = 0;
     if (!bank || !mgb) return !(key & K_ESC);
     if (wm.moving) { travel_step(); if(wm.moving)travel_step(); return 1; }
     if (wm.note) { if (key & (K_ENTER | K_A | K_B | K_ESC)) wm.note = 0; return 1; }
     if (wm.handoff) { if (key & (K_ENTER | K_A | K_B | K_ESC)) wm.handoff = 0; return 1; }
-    if (wm.screen) return town_update(key);
+    if (wm.screen) {
+        u8 was = wm.screen, row = wm.trow;
+        if (!town_update(key)) return 0;
+        if ((!fade || fade >= 9) && IN_ROOM(was) != IN_ROOM(wm.screen))   // a fade out keeps going
+            { fade = 1; fade_screen = was; fade_trow = row; }
+        return 1;
+    }
     if ((key & K_F1) && wm.chapter) { wm.handoff = 1; return 1; }   // read the handover again
     if (key & K_ESC) {if(wm.menu){wm.menu=0;return 1;}return leave(0);}
     if (key & (K_C | K_D)) { wm.menu^=1;wm.row=0;return 1; }
@@ -1484,7 +1497,7 @@ static void town_render(void)
     if (wm.screen == SC_HIRE && wm.card) candidate_card();
 }
 
-void game_render(void)
+static void world_render(void)
 {
     s16 cx, cy;
     u8 i;
@@ -1518,6 +1531,15 @@ void game_render(void)
     }
     if (wm.chapter && !wm.handoff) chapter_plate();
     if (wm.handoff) handoff_panel();
+}
+
+void game_render(void)
+{
+    if (fade && fade < 9) {             // the screen that was left, fading out
+        u8 s = wm.screen, r = wm.trow;
+        wm.screen = fade_screen; wm.trow = fade_trow; world_render(); wm.screen = s; wm.trow = r;
+    } else world_render();
+    if (fade) fade_draw(fade);
 }
 
 u16 map_result(void) { return wm.result; }

@@ -11,6 +11,8 @@
 #define SAVE_V4_BYTES 3202U
 #define SAVE_V3_BYTES 3138U
 #define SAVE_DISCOVERY_BYTES 64U
+#define SAVE_PREF_CYCLE_LIVE 1               // prefs: [F2]/[F4] skip KO units (battle Settings)
+#define SAVE_PREF_MASK SAVE_PREF_CYCLE_LIVE
 #define SAVE_FLAGS 4                    // byte offset of the story flags (fftstory reads them)
 #define FLAG_N 256                      // story flags: bit k of flags[k >> 3]
 #define PARTY_MAX 16                    // FFT's roster
@@ -50,7 +52,7 @@ typedef struct {
     u8 guest_raw, guest_reserved;       // current-raw bitmap; reserved must be zero
     SaveUnit guest[GUEST_MAX];
     WorldParty world;                   // append-only FSV7; old guest/prefix offsets stay
-    u8 world_rng[4],world_pad;           // BE nonzero xorshift32 state; even total size
+    u8 world_rng[4],prefs;               // BE nonzero xorshift32 state; SAVE_PREF_* (was a zero pad)
     u8 profiles[32];                    // FSV8:64 source Brave Story profile nibbles
     PropositionState missions;         // FSV9: pending reports and collection dates
     u8 poach[256];                     // Fur Shop stock, separate from the bag, cap255

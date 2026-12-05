@@ -11,6 +11,7 @@ static unsigned checks, failures;
 static void check(const char *w, int ok) { checks++; if (!ok) { failures++; printf("FAIL %s\n", w); } }
 static void step(u32 k) { rt_prev = rt_keys; rt_keys = k; game_update(); game_render(); rt_frame++; }
 static void press(u32 k) { step(k); step(0); step(0); step(0); }
+static u8 cursor_at_unit(void) { return unit_at_cell(CURSOR_CELL); }
 static u8 cursor_on(void) { u8 i; for (i = 0; i < NUNIT; i++)
     if (st.unit[i].max_hp && st.unit[i].hp && st.unit[i].x == st.cx && st.unit[i].z == st.cz) return (u8)(i + 1);
     return 0; }
@@ -46,6 +47,25 @@ int main(void)
     check("[CATALOG] closes them", st.config == 0);
     press(K_MODE);
     check("[MODE] opens the settings", st.config == 1);
+
+    // Settings: [F2]/[F4] over living units only (3DS bug d6919090), kept in the save's prefs.
+    {
+        u8 i, ko = 0xFF, met = 0, rows = 0;
+        while (st.config_row != CONFIG_CYCLE && rows++ < CONFIG_ROWS) press(K_DOWN);
+        check("the settings list the F2/F4 row", st.config_row == CONFIG_CYCLE);
+        press(K_ENTER);
+        check("...which toggles living units only", (st.scenery & SCENERY_CYCLE_LIVE) != 0);
+        if (getenv("SHOT")) sw_write_png(getenv("SHOT"), 2);
+        press(K_MODE);
+        for (i = 0; i < NUNIT; i++) if (i != st.act && st.unit[i].team == TEAM_ENEMY && st.unit[i].hp) { ko = i; break; }
+        check("an enemy to knock out", ko != 0xFF);
+        st.unit[ko].hp = 0;
+        for (i = 0; i < 2 * NUNIT; i++) { press(K_F4); if (cursor_at_unit() == ko + 1) met = 1; }
+        check("[F4] never stops on a KO unit", !met);
+        st.scenery &= (u8)~SCENERY_CYCLE_LIVE;
+        for (i = 0; i < 2 * NUNIT; i++) { press(K_F4); if (cursor_at_unit() == ko + 1) met = 1; }
+        check("...and does again with every unit", met);
+    }
 
     printf("battle-keys failures %u checks %u\n", failures, checks);
     return failures != 0;

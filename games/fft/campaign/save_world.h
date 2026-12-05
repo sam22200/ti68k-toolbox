@@ -7,7 +7,7 @@
 static void save_world_init(Save *s)
 {
     memset(&s->world,0,sizeof s->world);s->world.month=s->world.day=1;
-    s->world_rng[0]=0x25;s->world_rng[1]=0x45;s->world_rng[2]=0xf4;s->world_rng[3]=0x91;s->world_pad=0;
+    s->world_rng[0]=0x25;s->world_rng[1]=0x45;s->world_rng[2]=0xf4;s->world_rng[3]=0x91;s->prefs=0;
 }
 static void save_init(Save *s)
 {
@@ -17,7 +17,7 @@ static void save_init(Save *s)
 static u8 save_world_valid(const Save *s)
 {
     const WorldParty *w=&s->world;u8 i;
-    if(!save_guests_valid(s)||w->reserved||s->world_pad||w->era>99||!w->month||w->month>12||
+    if(!save_guests_valid(s)||w->reserved||(s->prefs&~SAVE_PREF_MASK)||w->era>99||!w->month||w->month>12||
        !w->day||w->day>world_month_days[w->month-1]||
        !(s->world_rng[0]|s->world_rng[1]|s->world_rng[2]|s->world_rng[3]))return 0;
     for(i=0;i<WB_SLOTS;i++){

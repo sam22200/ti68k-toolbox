@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../monster_formation.h"
+#include "pack_format.h"
 #ifndef __m68k__
 #include "story_choice_file.h"
 #endif
@@ -56,6 +57,9 @@ Save save;
 static const u8 *bank, *common,*identity,*egg_bank,*monster_bank,*item_text;
 static u8 *cache;
 static u8 dirty;
+// fftmng(FP_MANAGE_FORMATION): the pre-battle Formation, fftdep's child (native_deploy.c). No roster
+// change (the kept placement indexes the roster); [shift] goes back to the deployment.
+static u8 formation_only;
 static u8 settled;                       // hidden planes already carrying this page
 static u8 props_on;
 static u16 props_result=1;
@@ -525,7 +529,7 @@ static void formation(void)
     if(save_egg(&save,mg.unit)){draw_rect(0,62,160,1,C_BLACK);egg_card(mg.unit);return;}
     (void)s;
     plate_at(62);                        // the sheet's own plate, under the roster
-    if(mg.screen==S_FORM)black(37,95,"ENTER:unit  ALPHA:menu");
+    if(mg.screen==S_FORM){const char *f=formation_only?"ENTER:unit SHIFT:back":"ENTER:unit ALPHA:menu SHIFT:exit";black((s16)((160-card_width(f))/2),95,f);}
 }
 
 static void formation_cursor(void)
@@ -580,7 +584,7 @@ static void jobs_page(void)
     black(15,85,"Move");number(36,85,job_rec(mg.row)[J_MOVE]);
     black(52,85,"Jump");number(73,85,job_rec(mg.row)[J_JUMP]);
     black(110,85,"JP");number(125,85,jp(u,mg.row));
-    black(15,94,unlocked(u,mg.row,RT_NULL)?"< > jobs ENTER:change":"Known by another unit");
+    black(15,94,unlocked(u,mg.row,RT_NULL)?"< > jobs ENTER:change SHIFT:back":"Known by another unit");
 }
 
 static const char *ability_or_set(u8 which, u16 a) { return !a ? "-" : which ? ability_name(a) : set_name((u8)a); }
@@ -1019,6 +1023,7 @@ static u16 detail_ability(void)
         return k < 22 ? job_ability(job_rec(record(u, mg.ljob)), k) : 0;
     }
     if (mg.screen == S_PICK && mg.back == S_SET && mg.slot) return mg.pick[mg.top + mg.row];
+    if (mg.screen == S_SET && mg.row) return slot_value(u, mg.row);   // Reaction, Support, Movement
     return 0;
 }
 // The ability's own panel: the same frame the item detail uses, so the two read as one
@@ -1114,7 +1119,7 @@ void game_init(void)
     if(cache)free(cache);
 #endif
     bank = RT_NULL; cache = RT_NULL; item_text = RT_NULL;   // (statics survive between runs)
-    memset(&mg, 0, sizeof mg);props_on=0;props_result=1;
+    memset(&mg, 0, sizeof mg);props_on=0;props_result=1;formation_only=0;
     bank = rt_file("ffmg", &size);
     if (bank && memcmp(bank, "FMG5", 4)) bank = RT_NULL;
     identity=rt_file("ffcp",&size);if(!identity_valid(identity,size))bank=RT_NULL;
@@ -1136,7 +1141,8 @@ void game_scenario(u16 n)                // test doors: a screen of the first un
 {
     static const u8 doors[] = { S_FORM, S_STATUS, S_EQUIP, S_SET, S_LEARN, S_JOBS, S_MENU,
                                 S_ITEM, S_INV, S_ORDER, S_JOBTABLE, S_FORM, S_FORM };
-    if(save.missions.report.ready&&n<100)n=100;
+    if(n==FP_MANAGE_FORMATION){formation_only=1;n=0;}
+    else if(save.missions.report.ready&&n<100)n=100;
     if(n>=100&&n<=101){props_start(n);return;}
     mg.screen = n < sizeof doors ? doors[n] : S_FORM;
     mg.unit = mg.row = mg.top = 0;
@@ -1263,6 +1269,7 @@ u8 game_update(void)
         u8 tab = screen_tab(mg.screen);
         tab = (u8)(key & K_LEFT ? (tab ? tab - 1 : TAB_N - 1) : (tab + 1 == TAB_N ? 0 : tab + 1));
         if (u->type == 3 && (tab == TAB_LEARN || tab == TAB_JOB)) tab = TAB_STATUS;
+        if (dest[tab] == S_JOBS) mg.back = mg.screen;   // the wheel's [shift] returns there
         mg.screen = dest[tab]; mg.row = mg.top = 0;
         if (mg.screen == S_JOBS) open_jobs();
         else if (mg.screen == S_JOBTABLE) mg.ljob = career(u);
@@ -1270,7 +1277,7 @@ u8 game_update(void)
     }
     switch (mg.screen) {
     case S_FORM:
-        if (key&K_ESC||(save_egg(&save,mg.unit)&&(key&K_B)))return leave();
+        if (key & (K_ESC | K_B)) return leave();   // [shift] too: no 3DS button carries [ESC]
         at = mg.unit;
         if (key & K_LEFT) at = at ? (u8)(at - 1) : (u8)(save.n - 1);
         if (key & K_RIGHT) at = (u8)(at + 1 == save.n ? 0 : at + 1);
@@ -1285,7 +1292,7 @@ u8 game_update(void)
         if (at / 5 < mg.top) mg.top = at / 5;
         if (at / 5 > mg.top + 1) mg.top = at / 5 - 1;
         if ((key & (K_ENTER | K_A))&&!save_egg(&save,mg.unit)) { mg.screen = prop_away(&save.missions.dispatches,mg.unit)?S_STATUS:S_EQUIP; mg.row = mg.top = 0; }
-        if (key & (K_C | K_D)) { mg.screen = S_MENU; mg.row = 0;mg.slide=0; }
+        if ((key & (K_C | K_D)) && !formation_only) { mg.screen = S_MENU; mg.row = 0;mg.slide=0; }
         return 1;
     case S_MENU:
         if (key & (K_B | K_ESC)) { roster_position(S_FORM); return 1; }
@@ -1400,7 +1407,14 @@ u8 game_update(void)
         }
         return 1;
     case S_JOBS:
-        if (key & (K_B | K_ESC)) { roster_position(S_FORM); return 1; }
+        // The wheel owns the arrows, so [shift] goes back to the sheet's tab it came from.
+        if (key & K_ESC) { roster_position(S_FORM); return 1; }
+        if (key & K_B) {
+            mg.screen = mg.back == S_STATUS || mg.back == S_LEARN ? mg.back : S_JOBTABLE;
+            mg.row = mg.top = 0;
+            if (mg.screen == S_JOBTABLE) mg.ljob = career(u);
+            return 1;
+        }
         if(key&(K_LEFT|K_UP|K_RIGHT|K_DOWN)) {
             u8 old=mg.job_pos;
             s16 delta;

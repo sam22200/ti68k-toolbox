@@ -23,7 +23,6 @@ per second 5 % lower, dropped frames 15 % more, the heap's largest free block un
 """
 import argparse
 import hashlib
-import io
 import json
 import struct
 import sys
@@ -60,22 +59,27 @@ def ramza_blit(emu):
     return d[at + emu.L['Cover__bvalid']], at - emu.L['Work__cover']
 
 
-def white(emu):
-    """White pixels on the LCD: the reach rings are white tiles (+1,500 at Orbonne)."""
-    from PIL import Image
-    return Image.open(io.BytesIO(emu.get_raw('/screen.png?scale=1'))).convert('L').histogram()[255]
+def rings_shown(emu, work):
+    """The Move rings on screen, read from Work: a pass sets ring_style only once its last ring
+    is patched into the screen's copy (fft.c draw_rings), on rows ring_y0..ring_y1; a mode
+    without rings sets it back to 0."""
+    style = emu.mem(work + emu.L['Work__ring_style'], 1)[0]
+    y0, y1 = struct.unpack('>hh', emu.mem(work + emu.L['Work__ring_y0'], 4))
+    return style & 1 and y0 < y1
 
 
-def ring_frames(emu):
-    """From the turn menu (Move first): emulated frames from ENTER to the rings on screen. A press
-    the menu never saw (the emulated keyboard drops one at times: mode still MENU 20 frames on)
-    is pressed again and the count starts over."""
-    base, menu = white(emu), emu.read('mode')
+def ring_frames(emu, work):
+    """From the turn menu (Move first): emulated frames from ENTER to the rings on screen (RAM,
+    not the LCD: Work's ring fields). A press the menu never saw (the emulated keyboard drops
+    one at times: mode still MENU 20 frames on) is pressed again and the count starts over."""
+    if work is None or 'Work__ring_style' not in emu.L:
+        return None
+    menu = emu.read('mode')
     for _ in range(4):
         emu.post('/script', b'0 ENTER\n7\n')
         for f in range(1, 61):
             emu.frames(1)
-            if white(emu) >= base + 600:
+            if rings_shown(emu, work):
                 return f
             if f == 20 and emu.read('mode') == menu:
                 break                                        # not seen: again
@@ -121,7 +125,7 @@ def scenario_orbonne(battle, out):
         emu.until('mode', 'eq', t3.mode('MENU'), max=900)
         out['gafgarion_ability'] = '0x%03X' % emu.read('abil', 2)
         emu.frames(30)                                       # the menu whole
-        out['ring_frames'] = ring_frames(emu)
+        out['ring_frames'] = ring_frames(emu, work)
         for _ in range(6):                                   # Move
             if emu.read('mode') == t3.mode('TARGET'):
                 break

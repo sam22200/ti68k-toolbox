@@ -27,7 +27,31 @@ BANKS += ffwb ffeg ffma ffmb ffmc ffmd ffsh ffsk ffid ffbr ffru ffpr ffpe ffpt f
 # one is a line in `ffex` plus its bank, here and in packages/core.json.
 BANKS += ffex $(FX_BANKS)
 TI_FILES := $(addprefix data/,$(BANKS:=.89y))
+# Serial, except for the checks run by ../tools/run_checks.py (make test-j, guard-j,
+# test-guard-j): it builds every input serially first, then runs only the checks with
+# CHECKS_PARALLEL=1 and each input marked "do not remake" (make -o).
+ifndef CHECKS_PARALLEL
 .NOTPARALLEL:
+else
+# The parallel run's checks compile the whole game each (~15 s at -O1 -g, ~6 s at -O0) and
+# run it for a second or three: unoptimised, the suites take half the time, same verdicts
+# (the sections are collected because -O0 keeps unused static functions and their calls).
+PC_CFLAGS := $(filter-out -O1 -g,$(PC_CFLAGS)) -O0 -ffunction-sections -Wl,--gc-sections
+endif
+# The checks' binaries share data/ffsave.sav and x/qa/fxdata: they run one at a time.
+# A NEW CHECK MUST RUN IN PARALLEL: its inputs as prerequisites (| fxdata for the data links),
+# never generated in its recipe; its own output names; $(RUN_LOCK) before its binary when
+# it touches a shared directory (skill fft-combat-checks, "Running the suites in parallel").
+RUN_LOCK = $(if $(CHECKS_PARALLEL),flock $(CURDIR)/x/qa/.run.lock)
+.PHONY: test-j guard-j test-guard-j fxdata
+test-j guard-j:
+	$(PY) ../tools/run_checks.py $(@:-j=)
+test-guard-j:                           # both suites, each check once
+	$(PY) ../tools/run_checks.py test guard
+# Every data file linked where the battle checks run (theirs and the opening's).
+fxdata:
+	@mkdir -p x/qa/fxdata
+	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
 .PHONY: campaign-breeding-check
 campaign-breeding-check:
 	$(PY) -m unittest discover -s ../tools -p test_breeding_rules.py
@@ -208,7 +232,7 @@ charge-check: x/charge/source.h $(TI_FILES)
 charge-review: data/ffcj.bin data/ffgd.bin | contour-assets
 	@mkdir -p x/charge
 	$(CC) $(PC_CFLAGS) -o x/charge/preview preview_charge.c $(RT_CORE) $(RT_SW)
-	cd data && ../x/charge/preview ../x/charge
+	cd data && $(RUN_LOCK) ../x/charge/preview ../x/charge
 	$(PY) -c "from PIL import Image,ImageDraw; from pathlib import Path; p=Path('x/charge'); b=Image.new('RGB',(1464,324),'white'); d=ImageDraw.Draw(b); [(b.paste(Image.open(p/n).resize((480,300),Image.Resampling.NEAREST),(492*i,24)),d.text((492*i+6,5),t,fill='black')) for i,(n,t) in enumerate([('first.png','First: more below'),('middle.png','Middle: more above and below'),('last.png','Last: more above')])]; b.save(p/'menu-review.png')"
 .PHONY: common-check
 common-check: data/ffcj.89y
@@ -225,44 +249,41 @@ test: unit-blit-test
 test: combat-fx-test
 test: catalog-fx-test
 test: effects-check
+test: key-labels-test
+.PHONY: key-labels-test
+# On-screen key labels name TI keys, never PlayStation buttons (a 3DS report: "L/R page").
+key-labels-test:
+	$(PY) ../tools/key_labels_lint.py
 .PHONY: combat-fx-test
 # The combat-effect layer draws and decides nothing: the spec's single-impact
 # acceptance test (campaign/COMBAT_FX.md). Only this target builds FFT_COMBAT_FX.
-combat-fx-test: data/ffex.bin
-	@mkdir -p x/qa/fxdata
-	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
+combat-fx-test: data/ffex.bin | fxdata
 	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -o x/qa/combat-fx-test \
 	  check_combat_fx.c $(RT_CORE) $(RT_SW)
-	cd x/qa/fxdata && ../combat-fx-test
+	cd x/qa/fxdata && $(RUN_LOCK) ../combat-fx-test
 .PHONY: fx-parade-test
 # The parade is PRESENTATION ONLY: the batch commits once and the scalar state
 # the drawing reads is re-armed from it per victim. If that slips, an area cast
 # deals its damage twice, so the check walks one and asserts no HP moved.
-fx-parade-test: data/ffex.bin
-	@mkdir -p x/qa/fxdata
-	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
+fx-parade-test: data/ffex.bin | fxdata
 	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED \
 	  -o x/qa/fx-parade check_fx_parade.c $(RT_CORE) $(RT_SW)
-	cd x/qa/fxdata && ../fx-parade
+	cd x/qa/fxdata && $(RUN_LOCK) ../fx-parade
 test: fx-parade-test
 
 .PHONY: debug-cast-test
 # The hidden DEBUG page's cast: an enemy handed the turn and one of its own actions, through
 # the real keys (debug_battle.inc). It is how an effect is filmed on demand.
-debug-cast-test:
-	@mkdir -p x/qa/fxdata
-	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
+debug-cast-test: | fxdata
 	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED \
 	  -o x/qa/debug-cast check_debug_cast.c $(RT_CORE) $(RT_SW)
-	cd x/qa/fxdata && ../debug-cast
+	cd x/qa/fxdata && $(RUN_LOCK) ../debug-cast
 test: debug-cast-test
 
 .PHONY: gen-cast-keys
 # The key script for one DEBUG-page cast, written by the PC build (gen_cast_keys.c),
 # then replayed on the TI binary: see .claude/skills/fft-combat-checks.
-gen-cast-keys:
-	@mkdir -p x/qa/fxdata
-	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
+gen-cast-keys: | fxdata
 	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED \
 	  -o x/qa/gen-cast-keys gen_cast_keys.c $(RT_CORE) $(RT_SW)
 
@@ -280,62 +301,57 @@ test: effect-pool-test
 # `W->eg`/`W->via`; the graph must be forgotten when it is overwritten, or every
 # reach after the wash spreads over the effect's bytes (QA.md B11). The only PC
 # build WITH banks, so block 1 is the live buffer as on the calculator.
-fx-navbuf-test: data/ffex.bin
-	@mkdir -p x/qa/fxdata
-	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
+fx-navbuf-test: data/ffex.bin | fxdata
 	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS \
 	  -o x/qa/fx-navbuf check_fx_navbuf.c $(RT_CORE) $(RT_SW)
-	cd x/qa/fxdata && ../fx-navbuf
+	cd x/qa/fxdata && $(RUN_LOCK) ../fx-navbuf
 test: fx-navbuf-test
 
 .PHONY: battle-keys-test
 # The battle's keys as README.md's Controls table states them (QA.md B12).
-battle-keys-test:
-	@mkdir -p x/qa/fxdata
-	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
+battle-keys-test: | fxdata
 	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED \
 	  -o x/qa/battle-keys check_battle_keys.c $(RT_CORE) $(RT_SW)
-	cd x/qa/fxdata && ../battle-keys
+	cd x/qa/fxdata && $(RUN_LOCK) ../battle-keys
 test: battle-keys-test
 
 .PHONY: units-drawn-test
 # EVERY UNIT ON SCREEN IS DRAWN, ON EVERY FRAME, with the SHIPPING effect flags
 # (QA.md B16: FFT_FX_KEEP left the last attacker and target out between actions).
-units-drawn-test: data/ffex.bin
-	@mkdir -p x/qa/fxdata
-	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
+units-drawn-test: data/ffex.bin | fxdata
 	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS \
 	  -o x/qa/units-drawn check_units_drawn.c $(RT_CORE) $(RT_SW)
-	cd x/qa/fxdata && ../units-drawn
+	cd x/qa/fxdata && $(RUN_LOCK) ../units-drawn
 test: units-drawn-test
 
 SHIP_FX := -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS
 .PHONY: fx-twice-test battle-live-test guard
 # EVERY EFFECT DRAWS EVERY TIME IT IS CAST, not only the first (QA.md B13).
-fx-twice-test: data/ffex.bin
-	@mkdir -p x/qa/fxdata
-	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
+fx-twice-test: data/ffex.bin | fxdata
 	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 $(SHIP_FX) -o x/qa/fx-twice check_fx_twice.c $(RT_CORE) $(RT_SW)
-	cd x/qa/fxdata && ../fx-twice
+	cd x/qa/fxdata && $(RUN_LOCK) ../fx-twice
 test: fx-twice-test
 # WHOLE BATTLES PLAYED BY THE AI ON BOTH SIDES stay sound: every turn's Move reach is a
 # fresh graph's (B11), no turn stalls and the battle ends (B14), every walk step lasts
 # WALK_FRAMES/CLIMB_FRAMES (the original's pace).
-battle-live-test: data/ffex.bin
-	@mkdir -p x/qa/fxdata
-	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
+battle-live-test: data/ffex.bin | fxdata
 	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 $(SHIP_FX) -o x/qa/battle-live check_battle_live.c $(RT_CORE) $(RT_SW)
-	cd x/qa/fxdata && ../battle-live
+	cd x/qa/fxdata && $(RUN_LOCK) ../battle-live
 test: battle-live-test
 
 .PHONY: rotation-covers-test
 # After every camera turn the units' covers are the new view's from the first frame (B18).
-rotation-covers-test: data/ffex.bin
-	@mkdir -p x/qa/fxdata
-	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
+rotation-covers-test: data/ffex.bin | fxdata
 	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 $(SHIP_FX) -DFFT_BAND_SLOTS=2 -o x/qa/rotation-covers check_rotation_covers.c $(RT_CORE) $(RT_SW)
-	cd x/qa/fxdata && ../rotation-covers
+	cd x/qa/fxdata && $(RUN_LOCK) ../rotation-covers
 test: rotation-covers-test
+
+.PHONY: glints-pan-test
+# The water glints keep shining while the cursor pans the camera (3DS bug 6651b142).
+glints-pan-test: data/ffex.bin | fxdata
+	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 $(SHIP_FX) -o x/qa/glints-pan check_glints_pan.c $(RT_CORE) $(RT_SW)
+	cd x/qa/fxdata && $(RUN_LOCK) ../glints-pan
+test: glints-pan-test
 
 # THE BATTLE GUARD: run before every commit that touches games/fft (skill ti-commit,
 # fft-combat-checks). The rules a player notices, on the SHIPPING flags, in seconds:
@@ -343,7 +359,7 @@ test: rotation-covers-test
 # area cast ends, every unit on screen is drawn, the keys do what the README says, whole
 # battles end at the original's walking pace.
 guard: effect-pool-test fx-navbuf-test fx-twice-test fx-parade-test debug-cast-test \
-       battle-keys-test units-drawn-test battle-live-test rotation-covers-test combat-fx-test catalog-fx-test real-check
+       battle-keys-test units-drawn-test battle-live-test rotation-covers-test glints-pan-test combat-fx-test catalog-fx-test real-check
 	@echo "guard: every battle rule holds"
 
 .PHONY: real-check
@@ -384,21 +400,19 @@ walk-prof: packages
 .PHONY: catalog-fx-test
 # CATALOG's own switch: with the effects off the battle must play exactly what a
 # build with no `ffex` plays -- the one bit, read where it decides (fx_play.inc).
-catalog-fx-test: data/ffex.bin
-	@mkdir -p x/qa/fxdata
-	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
+catalog-fx-test: data/ffex.bin | fxdata
 	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED \
 	  -o x/qa/catalog-fx check_catalog_fx.c $(RT_CORE) $(RT_SW)
-	cd x/qa/fxdata && ../catalog-fx
+	cd x/qa/fxdata && $(RUN_LOCK) ../catalog-fx
 .PHONY: unit-blit-test
 unit-blit-test:
 	@mkdir -p x/qa
 	$(CC) $(PC_CFLAGS) -DRT_DRAW_ROWS=100 -o x/qa/unit-blit-test check_unit_blit.c
-	./x/qa/unit-blit-test
+	$(RUN_LOCK) ./x/qa/unit-blit-test
 .PHONY: secondary-test
 secondary-test: data/ffcj.bin data/ffgd.bin
 	$(CC) $(PC_CFLAGS) -w -o x/qa/secondary-test check_secondary.c $(RT_CORE) $(RT_SW)
-	cd data && ../x/qa/secondary-test
+	cd data && $(RUN_LOCK) ../x/qa/secondary-test
 test: secondary-test
 .PHONY: status-frames-test
 # The reference hash is the one a build that redraws everything produces
@@ -411,7 +425,7 @@ test: secondary-test
 status-frames-test: data/ffcj.bin data/ffgd.bin
 	$(CC) $(PC_CFLAGS) -w -DSTATUS_FRAMES_HASH=0x57512F12UL -o x/qa/status-frames-test \
 	  check_status_frames.c $(RT_CORE) $(RT_SW)
-	cd data && ../x/qa/status-frames-test
+	cd data && $(RUN_LOCK) ../x/qa/status-frames-test
 test: status-frames-test
 test: deploy-test
 test: title-test
@@ -419,47 +433,47 @@ test: title-test
 title-test: data/fftitle.bin data/ffmg.bin
 	@mkdir -p x/qa
 	$(CC) $(PC_CFLAGS) -o x/qa/title-test test_title.c $(RT_CORE) $(RT_SW)
-	./x/qa/title-test
+	$(RUN_LOCK) ./x/qa/title-test
 .PHONY: deploy-test
 deploy-test: data/ffflow.bin data/ffmg.bin data/ffcj.bin
 	@mkdir -p x/qa
 	$(CC) $(PC_CFLAGS) -o x/qa/deploy-test test_deploy.c $(RT_CORE) $(RT_SW)
-	./x/qa/deploy-test
+	$(RUN_LOCK) ./x/qa/deploy-test
 .PHONY: scene-test
 scene-test: data/ffs1.bin
 	$(CC) $(PC_CFLAGS) -o fftscn_test test_scene.c $(RT_CORE) $(RT_SW)
-	./fftscn_test
+	$(RUN_LOCK) ./fftscn_test
 .PHONY: actor-cache-test
 actor-cache-test:
 	@mkdir -p x/qa
 	$(CC) $(PC_CFLAGS) -o x/qa/actor-cache-test test_actor_cache.c
-	./x/qa/actor-cache-test
+	$(RUN_LOCK) ./x/qa/actor-cache-test
 .PHONY: dialogue-test
 dialogue-test:
 	$(CC) $(PC_CFLAGS) -o fftscn_dialogue_test test_dialogue.c $(RT_CORE) $(RT_SW)
-	./fftscn_dialogue_test
+	$(RUN_LOCK) ./fftscn_dialogue_test
 .PHONY: map-test
 map-test: data/ffwm.bin data/ffmg.bin data/ffwb.bin data/ffsh.bin data/ffsk.bin data/ffid.bin
 	$(CC) $(PC_CFLAGS) -o fftmap_test test_worldmap.c $(RT_CORE) $(RT_SW)
-	./fftmap_test
+	$(RUN_LOCK) ./fftmap_test
 .PHONY: manage-test
 manage-test: data/ffmg.bin data/ffcj.bin data/ffeg.bin data/ffid.bin data/slot_icons.h
 	$(CC) $(PC_CFLAGS) -o fftmng_test test_manage.c $(RT_CORE) $(RT_SW)
-	./fftmng_test
+	$(RUN_LOCK) ./fftmng_test
 fftmng_pc: manage.c pc_manage_entry.c ../common.h data/slot_icons.h
 	$(CC) $(PC_CFLAGS) $(SDL_CFLAGS) -o $@ manage.c $(RT_CORE) $(RT_SW) pc_manage_entry.c $(SDL_LIBS)
 .PHONY: save-test
 save-test: data/ffcj.bin data/ffgd.bin
 	$(CC) $(PC_CFLAGS) -o fftgar_save_test test_save.c $(RT_CORE) $(RT_SW)
-	./fftgar_save_test
+	$(RUN_LOCK) ./fftgar_save_test
 .PHONY: status-test
 status-test: data/ffcj.bin data/ffgd.bin
 	$(CC) $(PC_CFLAGS) -o fftgar_status_test test_status.c $(RT_CORE) $(RT_SW)
-	./fftgar_status_test
+	$(RUN_LOCK) ./fftgar_status_test
 .PHONY: abilities-test
 abilities-test: data/ffcj.bin data/ffgd.bin ../oracle.h
 	$(CC) $(PC_CFLAGS) -o fftgar_abilities_test test_abilities.c $(RT_CORE) $(RT_SW)
-	./fftgar_abilities_test
+	$(RUN_LOCK) ./fftgar_abilities_test
 ../oracle.h:
 	$(MAKE) -C .. oracle.h
 # What campaign_assets.py (and the chapter_desc/common_* steps it runs) reads, as an
@@ -983,7 +997,7 @@ shop-review: data/ffwm.bin data/ffmg.bin data/ffwb.bin data/ffsh.bin data/ffsk.b
 	@mkdir -p x/shop-review
 	$(CC) $(PC_CFLAGS) -o x/check/preview_shop preview_shop.c $(RT_CORE) $(RT_SW)
 	cp x/check/ffsave_won.sav data/ffsave.sav
-	cd data && ../x/check/preview_shop ../x/shop-review ../x/check/ffsave_won.sav
+	cd data && $(RUN_LOCK) ../x/check/preview_shop ../x/shop-review ../x/check/ffsave_won.sav
 	rm -f data/ffsave.sav
 
 data/ffwb.bin: ../tools/breeding_rules.py

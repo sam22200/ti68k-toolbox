@@ -1142,10 +1142,24 @@ static void action_pose_start(u8 a,u8 t);
 #include "reaction_flood.inc"
 #include "batch_forecast.inc"
 #include "area_preview.inc"
+// An AI area cast aims at a tile, often an empty one: its rings become what the cast will
+// hit, drawn as the player's own footprint is, for the whole aim (3DS bugs 49726c77, 0076c2d7).
+// Every AI aim calls it and it decides here: the battle's resident has no bytes to spare
+// (ti3ds_baseline.json heap_min_block), a module install per AI action costs far less.
+static void ai_area_reach(void)
+{
+    const u8 *r;u16 c;
+    if(st.ai_ab>=512||(abilities[st.ai_ab].flags&(AF_CAST|AF_AREA))!=(AF_CAST|AF_AREA)
+       ||st.unit[st.act].set==21)return;                               // Math binds to units
+    r=cj_range(common,st.ai_ab);
+    for(c=0;c<MAP_N;c++)st.reach[c]=area_cell(st.act,st.ai_tgt,r,(u8)c)?1:255;
+    hl_seq++;
+}
 #if !MOD_CORE
 
 u16 mod_entry(u8 op,u8 a)
 {
+    if(op==13){ai_area_reach();return 0;}
     if(op==11||op==12){reaction_area_launch(op==12);return 0;}
     if(op==1)return batch_prepare(M.cast_batch_out,0);
     if(op==2)return batch_owned_prepare();
@@ -2135,9 +2149,13 @@ static void make_glints(u8 rot)
 }
 
 // this frame's glints on the screen, white (a phase every 8 frames)
+#ifndef GLINTS_HOOK
+#define GLINTS_HOOK                     // (a PC check counts the frames that drew them)
+#endif
 static void draw_glints(void)
 {
     u8 ph = (u8)((st.tick >> 3) & 3), n = W->glints[ph], i;
+    GLINTS_HOOK;
 #ifdef FFT_WATER_BANK
     const u8 *p=W->puddle[ph];
 #endif
@@ -6425,6 +6443,13 @@ static void ai_next(void)
         if (st.ai_ab == ABIL_DEFEND) { st.acted = 1; defend(st.act); return; }
         st.ai = AI_AIM;
         aim(st.ai_ab);
+#ifdef FFT_CHAPTER
+#ifdef FFT_MODULES                                      // an area cast's footprint
+        mod_call(MOD_TARGETS,13,0);
+#else
+        ai_area_reach();
+#endif
+#endif
         if (st.ai_view != 0xFF && st.ai_view != st.rot) {   // the view turned first
             if (st.prot == 0xFF) st.prot = st.rot;
             st.want = st.ai_view;
@@ -8376,13 +8401,16 @@ void game_render(void)
 #endif
     if (cached && !bg_usable()) W->left -= VIEW_K - BG_K;
     ZB(3); screen_scene();
-    if (W->bg_drawn
+    // The glints go on whatever the camera does: the cursor pans it at every step, and with
+    // them skipped while it moves (and until the kept copy was rebuilt) the water froze
+    // as soon as the player moved the cursor (3DS bug 6651b142). They are written after the
+    // scene, a few pixels each, within BASE_K.
 #ifdef FFT_FX_KEEP
-        && !served            // the glints are IN the kept picture, and stay where they were:
+    if (!served)              // the glints are IN the kept picture, and stay where they were:
                               // a wash lasts a second or two and the water holding still for it
                               // is what "the picture does not change" means
 #endif
-        ) draw_glints();                       // (not while the camera pans: the view copied, ~105k)
+        draw_glints();
     if (st.banner && !st.morph_mask) bn_shade();                 // (the scenery only: the units stay bright)
     ZE(3);
     ZB(4);

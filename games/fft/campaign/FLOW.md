@@ -45,7 +45,12 @@ The active supervisor sequence is:
 2. `fftbat(100)`: outside dialogue, battle and Orbonne aftermath; no results pages.
 3. `fftscn(1)`: original Academy narration on dark scenery, dark chapter and
    location titles, then normal Academy dialogue with identified portraits.
-4. `fftdep(200)`: playable Gariland deployment.
+4. `fftdep(200)`: playable Gariland deployment. [MODE] opens the source's
+   pre-battle Formation: `fftdep` keeps its placement in the save and runs
+   `fftmng(102)` as its own child (management screens, equipment, no roster
+   change), then deploys again (`native_deploy.c`; `play.py` does the same on the
+   PC from exit code 24). The supervisor never sees it: its bytes stay in the
+   battle's heap.
 5. `fftscn(2)`: Gariland location title.
 6. `fftbat(200)`: pre-battle dialogue, battle, post-battle dialogue,
    congratulations, bonus money, war trophies with item icons, then world map.

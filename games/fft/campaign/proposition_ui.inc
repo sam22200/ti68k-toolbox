@@ -283,7 +283,7 @@ static void props_page(void)
         if(ps.screen==PS_DAYS) {
             const char *day=wf_digits(digits,ps.days);
             ps.cursor=ps_box(24,36,(u8)(card_width(day)+12),1);choice_frame(&ps.cursor,"Days");choice_row(&ps.cursor,0,day,C_BLACK);
-            plate_pair(105,"L/R days","ENTER next SHIFT back");
+            plate_pair(105,"</> days","ENTER next SHIFT back");
         } else {
             ps.cursor=ps_box(24,36,(u8)(card_width("Yes")+12),2);choice_frame(&ps.cursor,"Send?");
             choice_row(&ps.cursor,0,"Yes",C_BLACK);choice_row(&ps.cursor,1,"No",C_BLACK);ps_team(ps.n,92,36);

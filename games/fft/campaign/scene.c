@@ -14,6 +14,7 @@
 #include "../resource_file.h"
 #include "../identity_pool.h"
 #include "save.h"
+#include "../fade.inc"
 #include "story_choice.h"
 #include "story_choice_file.h"
 #include "flow.h"
@@ -434,6 +435,9 @@ static void title_erase(s16 front)
 // The same wipe over a shaded picture: the columns left of the front show the picture
 // again (its row recomposed as draw_picture and qshade make it), and the 6 pixels before
 // the front every other pixel, a soft edge on any background.
+#ifndef SCENE_TEXT_HOOK
+#define SCENE_TEXT_HOOK(sweep, front)   // (test_scene.c reads each card line's reveal and wipe)
+#endif
 static void overlay_wipe(u8 y0, u8 y1, s16 front)
 {
     u8 row, k, bl[20], bd[20];
@@ -531,6 +535,7 @@ void game_render(void)
             while(n--){
                 s16 sweep=(s16)st.open_clock*3-line*48;
                 qtitle_reveal(scene_flow,p[0],p[1],sweep>0?(u16)sweep:0);
+                SCENE_TEXT_HOOK(sweep,st.open_clock>120?(s16)(st.open_clock-120)*6:0);
                 if(st.open_clock>120)overlay_wipe((u8)(p[1]>2?p[1]-2:0),(u8)(p[1]+18),(s16)(st.open_clock-120)*6);
                 p+=2;line++;
             }
@@ -552,15 +557,7 @@ void game_render(void)
             ZB(22); opening_dialog_draw(); ZE(22);
         }
     }
-    if (st.open_fade) {
-        u8 level = st.open_fade < 9 ? st.open_fade : 17 - st.open_fade;
-        u8 phase = (level + 1) >> 1, r; u16 pat = phase >= 4 ? 0xFFFF : phase == 3 ? 0xEEEE : phase == 2 ? 0xAAAA : 0x8888;
-        for (r = 0; r < 100; r++) {
-            u8 *l = (u8 *)rt_light + (u16)r * RT_PBYTES, *d = (u8 *)rt_dark + (u16)r * RT_PBYTES; u8 w;
-            u16 bits = r & 1 ? (u16)((pat << 1) | (pat >> 15)) : pat;
-            for (w = 0; w < 10; w++) { RMW16(l + 2 * w, bits, bits); RMW16(d + 2 * w, bits, bits); }
-        }
-    }
+    if (st.open_fade) fade_draw(st.open_fade);
     if(skip_ask)scene_skip_draw(skip_ask,rt_frame);
     if(st.open_stage==OPEN_CHOICE)scene_choice_draw(choice_record(),st.choice_row,st.choice_error,rt_frame);
 }

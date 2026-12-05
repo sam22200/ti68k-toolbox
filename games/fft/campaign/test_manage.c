@@ -86,6 +86,18 @@ int main(void)
     assert(sw_step(K_RIGHT)); assert(sw_step(0)); assert(mg.screen == S_JOBS);
     assert(sw_step(K_LEFT)); do { assert(sw_step(0)); } while (mg.spin);        // the wheel keeps its arrows
     assert(mg.screen == S_JOBS);
+    // [shift] leaves the wheel for the sheet's tab it came from, then the sheet for Formation
+    assert(sw_step(K_B)); assert(sw_step(0)); assert(mg.screen == S_JOBTABLE);
+    assert(sw_step(K_LEFT)); assert(sw_step(0)); assert(mg.screen == S_SET);
+    // [MODE] on the Abil. tab: Reaction/Support/Movement open the ability detail
+    mg.row = 0; assert(sw_step(K_MODE)); assert(sw_step(0)); assert(!mg.detail);   // Secondary: a set
+    set16(slot_of(unit(0), 2), 0x1C6);         // a support, as the tester's Ramza had (Defend)
+    for (before = 0, i = 1; i < 4; i++) {
+        mg.row = i;
+        if (slot_value(unit(0), i)) { assert(sw_step(K_MODE)); assert(sw_step(0)); assert(mg.detail);
+            assert(sw_step(K_MODE)); assert(sw_step(0)); assert(!mg.detail); before++; }
+    }
+    assert(before); set16(slot_of(unit(0), 2), 0);
     assert(sw_step(K_B)); assert(sw_step(0)); assert(mg.screen == S_FORM);
     assert(sw_step(K_ENTER)); assert(sw_step(0)); assert(mg.screen == S_EQUIP);
     for (i = 0; i < 3; i++) { assert(sw_step(K_RIGHT)); assert(sw_step(0)); }
@@ -94,8 +106,9 @@ int main(void)
     assert(sw_step(K_ENTER)); assert(sw_step(0)); assert(mg.confirm);
     assert(sw_step(K_ENTER)); assert(sw_step(0)); assert(unit(0)->job == 0x4C);
     assert(mg.job_anim);for(i=0;i<JOB_CHANGE_FRAMES;i++)assert(sw_step(0));assert(!mg.job_anim);
+    assert(sw_step(K_B)); assert(sw_step(0)); assert(mg.screen == S_JOBTABLE);
     assert(sw_step(K_B)); assert(sw_step(0)); assert(mg.screen == S_FORM);
-    assert(!sw_step(K_ESC));
+    assert(!sw_step(K_B));                     // [shift] leaves Formation (no 3DS button is [ESC])
     {
         Save back; assert(rt_load(SAVE_NAME, &back, sizeof back) && back.unit[0].job == 0x4C);
     }
@@ -222,6 +235,20 @@ int main(void)
         assert(mg.screen == S_LEARN && mg.ljob == jobtable_entry(unit(0), 0));
         assert(sw_step(K_B)); assert(sw_step(0)); assert(mg.screen == S_JOBTABLE);
     }
+    // fftmng(FP_MANAGE_FORMATION): the pre-battle Formation between two fftdep runs. The
+    // sheets open, the roster menu does not, [shift] hands back to the deployment.
+    {
+        FILE *f = fopen("../x/check/ffsave_won.sav", "rb"); assert(f);
+        assert(read_save_fixture(f,&save)); fclose(f);
+        assert(rt_save(SAVE_NAME, &save, sizeof save));
+    }
+    sw_init(FP_MANAGE_FORMATION); assert(sw_step(0) && formation_only && mg.screen == S_FORM);
+    assert(sw_step(K_D) && mg.screen == S_FORM && sw_step(0));
+    assert(sw_step(K_ENTER) && mg.screen == S_EQUIP && sw_step(0));
+    assert(sw_step(K_RIGHT) && mg.screen == S_SET && sw_step(0));
+    assert(sw_step(K_B) && mg.screen == S_FORM && sw_step(0));
+    assert(!sw_step(K_B));
+    sw_init(0); assert(sw_step(0) && !formation_only);
     puts("Management: levels, unlocks, statistics, job change, equipment, learning, slots,\n            Remove Unit, Order Unit, Best fit, the inventory, the job table and the save");
     return 0;
 }
