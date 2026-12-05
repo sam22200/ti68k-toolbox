@@ -25,7 +25,7 @@
       "head": 66,
       "ticks": 77,
       "why": "128 px au-dessus des pieds pour une camera qui atteint 82: ne peut pas etre cuit",
-      "sha256": "d6eaabca17e9e5acdff8fad55e6f805192461a8e6cec9f535de4d64e864b0ee1",
+      "sha256": "e9ac3d0874f7c3c5f0862c859b19166a6898de18563e0457f29d9162918cc950",
       "bytes": 1629
     },
     {
@@ -107,8 +107,8 @@
       "ticks": 150,
       "once": true,
       "why": "son fichier divise la vue et monte de 593 px; emetteurs ancres au centre",
-      "sha256": "1dbb7801b2ad8a83f3530aada9dde5f2e73d0c67891473539c920f962cd5b3a6",
-      "bytes": 1307
+      "sha256": "7ef27908b8fad3df0e8713facbed4e745e33627da38a95aacea862151dec188c",
+      "bytes": 1301
     },
     {
       "ability": "0x09b",
