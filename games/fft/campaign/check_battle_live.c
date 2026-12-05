@@ -9,7 +9,10 @@
 //   stall   no turn lasts more than STALL frames and the battle ends (B14: an area cast
 //           paraded its two victims forever, the battle stood still);
 //   pace    every step of a walk takes its own WALK_FRAMES or CLIMB_FRAMES game frames
-//           (FFT's 14 at 60 Hz), so a unit crosses the board at the original's speed.
+//           (FFT's 14 at 60 Hz), so a unit crosses the board at the original's speed;
+//   area    an AI area cast marks the tiles it will hit while it aims (3DS bugs 49726c77,
+//           0076c2d7: Agrias's Holy Sword hit an Archer with no tile shown), and Orbonne
+//           has at least one such cast.
 // Units being drawn on every frame is check_units_drawn.c; effects drawing on every cast,
 // check_fx_twice.c. Orbonne from its door and from the story start, then Gariland.
 #include <stdio.h>
@@ -21,7 +24,7 @@
 
 #define STALL 2500u
 #define LIMIT 20000u
-static unsigned failures, turns, reach_checks, steps, steps_off, step_hist[32];
+static unsigned failures, turns, reach_checks, steps, steps_off, step_hist[32], area_aims;
 
 static void fail(const char *name, unsigned f, const char *what)
 {
@@ -44,6 +47,7 @@ static void play(u16 scenario, const char *name)
 {
     unsigned f, battle = 0, turn_at = 0, step_at = 0;
     u8 last_act = 255, walking = 0, pi = 0, i;
+    unsigned aims = 0;
     sw_init(scenario);
     for (f = 0; f < LIMIT; f++) {
         u32 keys = 0;
@@ -72,7 +76,21 @@ static void play(u16 scenario, const char *name)
                 walking = 1; pi = st.path_i; step_at = f;
             }
         } else walking = 0;
+        if (st.ai == AI_AIM && st.ai_t == 1 && st.ai_ab < 512 && CURSOR_CELL == st.ai_tgt && W->hud_ok &&
+            (abilities[st.ai_ab].flags & (AF_CAST | AF_AREA)) == (AF_CAST | AF_AREA) &&
+            st.unit[st.act].set != 21) {                       // (Math binds to units)
+            const u8 *r = cj_range(common, st.ai_ab);
+            u16 c, n = 0, off = 0;
+            for (c = 0; c < MAP_N; c++) {
+                u8 hit = area_cell(st.act, st.ai_tgt, r, (u8)c) != 0;
+                n += st.reach[c] == 1; off += (st.reach[c] == 1) != hit;
+            }
+            aims++;
+            if (!n || off) fail(name, f, "an AI area cast's marked tiles are not the tiles it hits");
+        }
     }
+    area_aims += aims;
+    if (!strncmp(name, "orbonne", 7) && !aims) fail(name, f, "no AI area cast to check its tiles");
     if (!battle) fail(name, f, "the battle never started");
     else if (!st.end && st.mode != M_END) fail(name, f, "the battle did not end");
     printf("%s: %u frames, %s\n", name, f - battle,
@@ -91,6 +109,6 @@ int main(void)
         printf(" (WALK_FRAMES %d, CLIMB_FRAMES %d)\n", WALK_FRAMES, CLIMB_FRAMES);
     }
     if (!steps || steps_off) fail("pace", 0, "a path step does not last its WALK_FRAMES/CLIMB_FRAMES");
-    printf("battle-live failures %u turns %u reach checks %u\n", failures, turns, reach_checks);
+    printf("battle-live failures %u turns %u reach checks %u AI area aims %u\n", failures, turns, reach_checks, area_aims);
     return failures != 0;
 }
