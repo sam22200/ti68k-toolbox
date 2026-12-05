@@ -51,7 +51,9 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    (`git config user.email` must print `coz.samuel@gmail.com`, not the global work address); if it
    does not, run `git config user.email coz.samuel@gmail.com` before committing.
 
-2. **FFT: the battle guard before any commit touching `games/fft`** —
+2. **FFT: the battle guard before any commit that changes what the calculator runs in
+   `games/fft`** (C, asm, generated banks, build flags; skip it, and the card's test-states
+   and tiemu-vs-ti3ds, for docs, plans and PC-only tools) —
    `make -C games/fft/campaign guard` must print `guard: every battle rule holds`. It replays
    the rules a player notices on the SHIPPING effect flags: every effect fits the pool and
    draws on every cast, the Move reach is right after any effect, an area cast ends, every

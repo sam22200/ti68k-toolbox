@@ -448,3 +448,24 @@ real Flash/LCD effects. No claim of measured calculator FPS or a universal30fps
 frame budget. The live oldFCJ4 campaign group remains untouched. Remaining
 visual decisions and full native campaign packaging are independent of this
 approved map integration.
+
+## P0.1 QA pass -- 2026-12-04 (STUDIO_PLAN.md)
+
+Every suite of the campaign and the opening, run on main `60d8a20` plus this branch, in
+the worktree. Guard, real-check, test-states and tiemu-vs-ti3ds had passed the same morning
+(card a260b0f). The game itself showed no failure; the failures were the check harnesses.
+
+| Suite | Result | Cause / fix |
+|---|---|---|
+| campaign `make test` (all unit tests) | pass | |
+| `common-check`, `charge-check`, `world-storage-check` | **failed, fixed** | `ld-tigcc` cuts the `-o` path at its FIRST dot: under `.claude/worktrees/...` (or `../x/...`) the program is written as `/home/.../ti/.89z`, the requested file never appears and `ti-cc` still exits 0. The checks then ran ti-cycles on a missing file. `tools/bin/ti-cc` now links such a path as NAME in a dot-free temporary folder and moves the outputs; all three pass (catalogue B9686645, charge 276A2090, storage 03DDD563). Any check run from a worktree before this fix may have read a stale binary. |
+| `packages-check` | **failed, fixed** | the PC harness cached at most 64 variables; core + chapter are 77 since the effect banks, so the preflight saw files "missing" and 64 of 1193 checks failed. Cache raised to 128: 1193 checks, PC/sanitizers/68000 agree (76DB6DB6). |
+| `chapter2-packages handoff-check` | pass | |
+| `pilot-e2e-check` | pass | run on `x/build-packages` (`PILOT_PACKAGE_DIR`): the default `x/core-abi99-1125` exists only in the main checkout. New Game / scenes / deployment / results / world Save / Continue / defeat / retry, PC and sanitizers. |
+| `save-transfer-check` | pass | seeded from that run's save (`SAVE_TRANSFER_FLAGS=--seed x/pilot-e2e/latest/...`). |
+| `qa-check` | **open** | `check_qa.c` calls `depth_byte()` (PC-only since the ragged depth rows) and `wait_arrow()` in its 68000 build: the harness predates both changes. |
+| opening `make check` | **open, 3 items** | (1) `visual_checks.c:45` calls `PAN_MAKE` with one argument, the macro takes two: stale test. (2) `make cycles`: `HeapAvail` unresolved in the opening's RT_CYCLES build (`fft.c:8189`), needs the bench stub. (3) `regressions.c:31`: the delayed Charge replacement-occupant case expects damage from ONE `attack_step` at ACT_HIT; the action now runs through context phases. Campaign `charge-check` (48 original cases) passes on the same code, so a stale assumption is likely -- not yet proven. |
+| golden (`tools/golden.py check`) after every rebuild above | 230/230 identical | the generated data did not move. |
+
+Open `QA.md` items above (B01-B08, V/S/W/M rows) still carry their candidate state; this
+pass did not re-review them on screen.
