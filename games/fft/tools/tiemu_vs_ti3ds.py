@@ -155,11 +155,33 @@ def ai_round_done(seen):
     return cond
 
 
-def walk_keys(state):
+def press(emu, keys):
+    """Each key held 7 frames (0.12 s) then 0.5 s, as ti-key: a 3-frame tap can fall
+    between two game updates when a frame is slow, and is lost."""
+    for k in keys.split():
+        emu.post('/script', f'0 {k}\n7\n'.encode())
+        emu.post('/wait'); emu.frames(30)
+
+
+def walk_keys(state, tiemu_cycles):
+    """The longest walk Move offers, found with the keys pressed exactly as the replay
+    presses them. `t3.longest_walk` taps them instead, and a tap it loses changes the
+    tile: its 'LEFT LEFT UP UP' walked from (8,9), while the replay of those keys
+    reached (8,10), outside the reach, and ENTER was refused (2026-12-04)."""
     emu = t3.Emu.start(state)
     try:
+        emu.datasheet(not tiemu_cycles)
         emu.find_state(); emu.watch_fft()
-        best = t3.longest_walk(emu)
+        emu.post('/state/save?name=target')
+        walk, best = t3.mode('WALK'), None
+        for cand in t3.WALK_CANDIDATES:
+            emu.post('/state/load?name=target'); emu.frames(32)
+            press(emu, cand + ' ENTER')
+            if emu.read('mode') != walk and not emu.until('mode', 'eq', walk, max=60).get('met'):
+                continue
+            n = emu.until('mode', 'ne', walk, max=2000)['frames']
+            if not best or n > best[0]:
+                best = (n, cand)
         return (best[1] + ' ENTER') if best else None
     finally:
         emu.stop()
@@ -171,9 +193,7 @@ def run_ti3ds(state, keys, cond, tiemu_cycles):
         emu.datasheet(not tiemu_cycles)
         emu.find_state(); emu.watch_fft()
         emu.frames(32)                                    # TiEmu gets its keys ~1 s after the load
-        for k in keys.split():                            # held 7 frames (0.12 s) then 0.5 s, as ti-key:
-            emu.post('/script', f'0 {k}\n7\n'.encode())  # a 3-frame tap can fall between two game
-            emu.post('/wait'); emu.frames(30)             # updates when a frame is slow, and is lost
+        press(emu, keys)
         for _ in range(4000):                             # 4000 x 6 frames: 400 s of game at most
             d = emu.snapshot()
             if cond(d):
@@ -225,7 +245,7 @@ def compare(name, spec, a, out_dir, tiemu, timeout):
     if not t3s.exists():
         return {'name': name, 'verdict': 'SKIP', 'why': f'no {t3s} (make test-states)'}
     if keys is None:
-        keys = walk_keys(t3s)
+        keys = walk_keys(t3s, a.tiemu_cycles)
     seen_a, seen_b = {}, {}
     ca = cond or ai_round_done(seen_a)
     cb = cond or ai_round_done(seen_b)
