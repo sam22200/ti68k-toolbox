@@ -11,8 +11,27 @@ TI_FILES := $(addprefix data/,$(BANKS:=.89y))
 .PHONY: assets reference check review
 reference:
 	$(PY) ../tools/opening_oracle.py "$(DISC)" --story --frames 90000
-assets: data/ffcj.bin
-	$(PY) ../tools/opening_assets.py "$(DISC)"
+# The original replayed from cold boot (pcsx_rearmed, tools/build-pcsx.sh; ~50 s each):
+# the message order and battle states, then the scene actors and cameras. Replays of
+# the pinned core are byte-identical (checked 2026-12-04). The roster's random rolls
+# are frozen in the manifest instead (`make units-fixture` re-freezes them).
+REF := ../x/opening/reference
+CHOREO := ../x/opening/choreography
+UNITS := ../manifest/opening-units.json
+$(REF)/event-02.state $(REF)/event-05.state $(REF)/event-06.state $(REF)/story.json &: ../tools/opening_oracle.py
+	$(PY) ../tools/opening_oracle.py "$(DISC)" --story --frames 90000
+$(CHOREO)/scene-02.json $(CHOREO)/scene-06.json &: ../tools/opening_scene_oracle.py $(REF)/event-02.state $(REF)/event-06.state
+	$(PY) ../tools/opening_scene_oracle.py "$(DISC)"
+assets: data/ffcj.bin $(REF)/story.json $(CHOREO)/scene-02.json $(UNITS) ../campaign/data/ffac.bin \
+        ../contour.h ../creature_art.h data/ffcp.bin
+	$(PY) ../tools/opening_assets.py "$(DISC)" --units $(UNITS)
+../campaign/data/ffac.bin:
+	$(MAKE) -C ../campaign data/ffac.bin
+../creature_art.h:
+	$(MAKE) -C ../campaign $@
+.PHONY: units-fixture
+units-fixture: data/ffcj.bin $(REF)/event-05.state $(CHOREO)/scene-02.json
+	$(PY) ../tools/opening_assets.py "$(DISC)" --write-units $(UNITS)
 data/%.89y: data/%.bin
 	cd data && ../../../../tools/gcc4ti-bin/bin/ttbin2oth -89 dat $*.bin $*
 	python3 -c "from pathlib import Path; p=Path('$@'); b=bytearray(p.read_bytes()); b[0x49]=3; p.write_bytes(b)"
@@ -71,7 +90,7 @@ lzsa1-data:                    # ZX0 actor/blade banks of an older tree to LZSA1
 	$(PY) ../tools/lzsa1_data.py "$(DISC)"
 $(NAME)_pc $(NAME)_test $(NAME).89z $(NAME)c.89z: ../config.inc ../contour.h ../contour_art.inc
 
-../contour.h ../contour_art.inc: ../tools/contour_assets.py ../art.h ../setup_glyphs.inc ../fft.c ../config.inc
+../contour.h ../contour_art.inc: ../tools/contour_assets.py ../art.h ../setup_glyphs.inc ../fft.c ../config.inc ../creature_art.h
 	$(PY) ../tools/contour_assets.py
 
 $(NAME)_pc $(NAME)_test $(NAME).89z $(NAME)c.89z fftopen_regression_test fftopen_visual_test: | contour-assets

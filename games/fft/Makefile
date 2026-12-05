@@ -15,6 +15,22 @@ include ../../runtime/rt.mk
 $(NAME)_pc $(NAME)_test $(NAME).89z $(NAME)c.89z: beats.inc dialogue_box.inc
 
 VIEWS := fftv0 fftv1 fftv2 fftv3
+# THE EXTRACTOR (STUDIO_PLAN.md P1): every FFT data file and the two shipped packages
+# from the disc alone, in an empty clone. Fetches the pinned decompilation (symbols for
+# the MIPS run under Unicorn) and builds the pinned PS1 core (cold-boot replays).
+# It checks the disc first and ends by comparing the tree with manifest/golden.json.
+.PHONY: from-iso
+from-iso:
+	@test -f $(DISC) || { echo "missing the disc: roms/ps1/Final Fantasy Tactics (USA)/*.cue"; exit 1; }
+	$(PY) tools/golden.py disc
+	sh $(TI)/tools/fetch-decomp.sh
+	sh $(TI)/tools/build-pcsx.sh
+	$(MAKE) map.h units.h weapons.h interface.h battle.h fftmesh.bin fftiso.bin
+	$(MAKE) -C campaign data/ffac.bin
+	$(MAKE) -C opening assets
+	$(MAKE) -C campaign assets
+	$(MAKE) -C campaign packages
+	$(PY) tools/golden.py check
 map.h: tools/extract.py
 	@test -f $(DISC) || { echo "missing the local disc roms/ps1/Final Fantasy Tactics (USA) (not in git)"; exit 1; }
 	$(PY) tools/extract.py $(DISC)

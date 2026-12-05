@@ -462,8 +462,24 @@ abilities-test: data/ffcj.bin data/ffgd.bin ../oracle.h
 	./fftgar_abilities_test
 ../oracle.h:
 	$(MAKE) -C .. oracle.h
-assets: data/ffcj.bin
+# What campaign_assets.py (and the chapter_desc/common_* steps it runs) reads, as an
+# empty tree showed (2026-12-04): headers it compiles, banks it pools, the scene oracle.
+assets: data/ffcj.bin data/ffcp.bin data/slot_icons.h ../creature_art.h ../contour.h ../fftmesh.bin \
+        ../ffti.bin ../fftu.bin ../fftw.bin ../battle.h ../fftiso.bin ../x/opening/choreography/scene-06.json \
+        ../opening/data/ffoa.bin
 	$(PY) ../tools/campaign_assets.py "$(DISC)"
+# The Academy bank alone, which the opening's scene sets read: the opening is built
+# between it and the rest of the campaign (common_actors.py pools both chapters' frames)
+data/ffac.bin data/academy.h &: ../tools/campaign_assets.py ../ffti.bin ../x/opening/choreography/scene-06.json
+	$(PY) ../tools/campaign_assets.py "$(DISC)" --academy-only
+../opening/data/ffoa.bin:
+	$(MAKE) -C ../opening assets
+../x/opening/choreography/scene-06.json:
+	$(MAKE) -C ../opening ../x/opening/choreography/scene-06.json
+# fftiso.bin also leaves x/isometric-style/variant-*.raw, which campaign_scenery.py
+# reads; built in its own process, because extract.MAP is the campaign map by then
+../fftmesh.bin ../ffti.bin ../fftu.bin ../fftw.bin ../battle.h ../fftiso.bin:
+	$(MAKE) -C .. $(notdir $@)
 data/%.89y: data/%.bin
 	cd data && ../../../../tools/gcc4ti-bin/bin/ttbin2oth -89 dat $*.bin $*
 	python3 -c "from pathlib import Path; p=Path('$@'); b=bytearray(p.read_bytes()); b[0x49]=3; p.write_bytes(b)"
@@ -630,7 +646,7 @@ fftgar_pc fftintro_pc fftbatflow_pc: ../creature_art.h ../status_art.h
 pc test cycles ti packed regression-check visual-check: | lzsa1-data contour-assets ../creature_art.h
 fftgar_pc: ../config.inc ../contour.h ../contour_art.inc
 
-../contour.h ../contour_art.inc: ../tools/contour_assets.py ../art.h ../setup_glyphs.inc ../fft.c ../config.inc
+../contour.h ../contour_art.inc: ../tools/contour_assets.py ../art.h ../setup_glyphs.inc ../fft.c ../config.inc ../creature_art.h
 	$(PY) ../tools/contour_assets.py
 	@touch ../contour.h ../contour_art.inc
 
@@ -801,21 +817,17 @@ data/ffsh_meteor.bin: ../tools/effect_shape.py ../tools/effect_anim.py
 # resolved once here, offline, and the engine replays a list of calls. The
 # recording is taken from the primitive ITSELF (`-DFFT_FX_RECORD`), so the
 # replay is bit-identical by construction: Meteor 296A, Holy 1261.
-FX_REC := $(CURDIR)/x/fx-record
-data/ffpg_%.bin: ../tools/effect_program.py
-	@mkdir -p $(FX_REC)
-	$(PY) ../tools/effect_program.py $(FX_REC)/$*.txt $@
-# ...and the shipping form, ZX0 packed with its raw size in front. The programs
-# are runs of op codes and pack to about a fifth, which is what makes seventy
-# five of them 150 KB of archive instead of 600. `fx_bank_borrow` unpacks one
-# into pool block 3 when the wash starts, the same way a bank is unpacked.
-data/ffpz_%.bin: data/ffpg_%.bin
-	$(ROOT)/tools/bin/zx0 -f $< $<.z >/dev/null
-	$(PY) -c "import struct,sys,pathlib; r=pathlib.Path('$<').read_bytes(); \
-	  z=pathlib.Path('$<.z').read_bytes(); \
-	  pathlib.Path('$@').write_bytes(struct.pack('>H',len(r))+z); \
-	  print('$@ : %d -> %d o'%(len(r),2+len(z)))"
-	@rm -f $<.z
+# Ring, Holy and Meteor are recorded from their native primitives (FXN_RINGSTACK 1,
+# FXN_HOLY 2, FXN_METEOR 3, `-DFFT_FX_PRIMITIVES -DFFT_FX_RECORD`) by the same
+# `effect_record.py` as the nine shapes below: re-recorded 2026-12-04, byte-identical
+# to the programs shipped since 2026-12-01. Holy and Meteor's natives read their
+# shape tables; Ring has none.
+data/ffpz_ring.bin: ../tools/effect_record.py ../tools/effect_program.py
+	$(PY) ../tools/effect_record.py 0x09f --prim 1 --table ring --ticks 41 --head 82 --out $@
+data/ffpz_holy.bin: ../tools/effect_record.py ../tools/effect_program.py data/ffsh_holy.bin
+	$(PY) ../tools/effect_record.py 0x00f --prim 2 --table holy --ticks 77 --head 66 --out $@
+data/ffpz_meteor.bin: ../tools/effect_record.py ../tools/effect_program.py data/ffsh_meteor.bin
+	$(PY) ../tools/effect_record.py 0x02c --prim 3 --table meteor --global --ticks 150 --head 66 --out $@
 
 # THE INDEX IS PROGRAMS ONLY (fx_play.inc: "THE DECODED BANKS ARE OFF").
 #
@@ -980,6 +992,13 @@ data/ffeg.bin: ../tools/egg_art.py
 	$(PY) ../tools/egg_art.py "$(DISC)" $@ --pooled
 data/ffma.bin: ../tools/monster_formation_bank.py ../tools/monster_appearance.py x/monster-family-review/ffmr.bin
 	$(PY) ../tools/monster_formation_bank.py x/monster-family-review/ffmr.bin $@
+# The selected-family bank and rows, and the private animation review the bodies are
+# gated on: both from the disc (the review runs retail MIPS under Unicorn, symbols from
+# sources/fft_decomp, tools/fetch-decomp.sh), no human input (STUDIO_PLAN.md P1).
+x/monster-family-review/ffmr.bin x/monster-family-review/results.json &: ../tools/monster_formation_review.py ../tools/monster_appearance.py
+	$(PY) ../tools/monster_formation_review.py "$(DISC)" x/monster-family-review
+x/monster-combat-review/results.json: ../tools/monster_combat_review.py x/monster-family-review/results.json
+	$(PY) ../tools/monster_combat_review.py
 # The wide battle bodies (MONSTER_BODY.md). All sixteen appearances, not just the ten
 # the chapter's own encounters place: the player may breed any family and deploy it.
 # They pass one archive variable, so the loader reads ffmb, ffmc then ffmd.
@@ -991,8 +1010,15 @@ data/ffmb.bin data/ffmc.bin data/ffmd.bin &: ../tools/monster_body_assets.py ../
 FLOW_STATE := x/mandalia/gariland-deployment.state
 $(FLOW_STATE):
 	$(PY) ../tools/mandalia_preflight.py "$(DISC)"
-data/ffflow.bin: ../tools/flow_assets.py ../tools/shared_font_assets.py $(ROOT)/lib/bitmap_font.py $(FLOW_STATE)
-	$(PY) ../tools/flow_assets.py "$(DISC)" $(FLOW_STATE)
+# The roster's random rolls (recruits' raw stats, inventory, deployment record) are
+# frozen in the manifest: the extractor reads only the disc. `make flow-fixture`
+# re-freezes them from the emulator's Gariland door (STUDIO_PLAN.md P1).
+FLOW_FIXTURE := ../manifest/flow-roster.json
+data/ffflow.bin: ../tools/flow_assets.py ../tools/shared_font_assets.py $(ROOT)/lib/bitmap_font.py $(FLOW_FIXTURE)
+	$(PY) ../tools/flow_assets.py "$(DISC)" --fixture $(FLOW_FIXTURE)
+.PHONY: flow-fixture
+flow-fixture: $(FLOW_STATE)
+	$(PY) ../tools/flow_assets.py "$(DISC)" $(FLOW_STATE) --write-fixture $(FLOW_FIXTURE)
 data/fftitle.bin: ../tools/title_assets.py
 	$(PY) ../tools/title_assets.py "$(DISC)"
 

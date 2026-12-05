@@ -12,11 +12,11 @@ menu.c: $(DATA)/fixture.h
 $(NAME)_pc $(NAME)_test $(NAME).89z $(NAME)c.89z: menu.h $(DATA)/fixture.h ../art.h ../units.h ../interface.h
 .PHONY: assets review check
 assets: $(DATA)/fixture.h $(DATA)/fftmfont.bin $(DATA)/fftmicon.bin $(DATA)/fftmvis.bin
-	ln -sf $(abspath $(DATA)/fftmfont.bin) fftmfont.bin
-	ln -sf $(abspath $(DATA)/fftmicon.bin) fftmicon.bin
-	ln -sf $(abspath $(DATA)/fftmvis.bin) fftmvis.bin
-	ln -sf $(abspath ../fftu.bin) fftu.bin
-	ln -sf $(abspath ../ffti.bin) ffti.bin
+	ln -sf $(DATA)/fftmfont.bin fftmfont.bin
+	ln -sf $(DATA)/fftmicon.bin fftmicon.bin
+	ln -sf $(DATA)/fftmvis.bin fftmvis.bin
+	ln -sf ../fftu.bin fftu.bin
+	ln -sf ../ffti.bin ffti.bin
 test pc ti cycles: assets
 review: test pc
 	../../../tools/pyenv/bin/python ../tools/management_review.py

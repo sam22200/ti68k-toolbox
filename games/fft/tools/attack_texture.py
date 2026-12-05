@@ -14,24 +14,54 @@ from texture_review import HERE, TONES, extract, pack, texture_scene, unpack
 OUT = HERE/'x/attack-camera/textures'
 
 
+def iso_thresholds(mesh, tex, palettes):
+    """The isometric extraction's grey thresholds, computed exactly as
+    `texture_review.py` records them (percentiles 25/55/82 of the four-view luminosity),
+    so the extractor does not need the review run (STUDIO_PLAN.md P1)."""
+    terrain = struct.unpack_from('<I', mesh, 0x68)[0]
+    nx, nz = mesh[terrain:terrain+2]
+    maxh = 0
+    for i in range(nx*nz):
+        b = mesh[terrain+2+i*8:terrain+10+i*8]
+        maxh = max(maxh, *extract.corners(b[2], b[3] & 31, b[4] if b[3] & 31 else 0))
+    sc_h = 6*(nx+nz)+6*maxh+8
+    luminosity, _, _ = extract.render(extract.polygons(mesh), tex, palettes, 0, nx, nz, sc_h)
+    small = luminosity.reshape(sc_h, extract.K, extract.SC_W, extract.K).mean((1, 3))
+    background = (luminosity == extract.BG).reshape(sc_h, extract.K, extract.SC_W, extract.K).mean((1, 3)) > .5
+    return np.percentile(small[~background], [25, 55, 82])
+
+
 def load_scene():
+    """MAP022 with the module defaults, whatever a caller set: campaign_assets.py sets
+    extract.MAP=24 and SOURCE_CAMERA=True for its own map, and this scene must stay the
+    one fftmesh.bin was built from (seen in an empty tree, 2026-12-04)."""
+    saved = extract.MAP, extract.SOURCE_CAMERA
+    extract.MAP, extract.SOURCE_CAMERA = 22, False
+    try:
+        return _load_scene()
+    finally:
+        extract.MAP, extract.SOURCE_CAMERA = saved
+
+
+def _load_scene():
     disc, files = extract.disc_files(str(HERE/'../../roms/ps1/Final Fantasy Tactics (USA)/Final Fantasy Tactics (USA).cue'))
     records = extract.gns_records(disc, files)
     _, sector, size = next(r for r in records if r[0] == 0x2e01)
     mesh = disc.read(sector, size)
     _, sector, size = next(r for r in records if r[0] == 0x1701)
     raw_texture = disc.read(sector, size)
-    source = HERE/'x/scenery-textures/manifest-pc.json'
-    if not source.exists():
-        raise RuntimeError('Run make fixed-scenery-textures once to establish the existing isometric grey thresholds.')
-    original = json.loads(source.read_text())
-    assert original['mesh_sha256'] == hashlib.sha256(mesh).hexdigest()
-    assert original['texture_sha256'] == hashlib.sha256(raw_texture).hexdigest()
-    thresholds = np.array(original['thresholds'])
-    strong = thresholds[1]+(thresholds-thresholds[1])*.65
     raw = np.frombuffer(raw_texture,np.uint8).reshape(1024,128)
     tex = np.empty((1024,256),np.uint8); tex[:,::2],tex[:,1::2] = raw & 15,raw >> 4
     palettes = np.array(struct.unpack_from('<256H',mesh,struct.unpack_from('<I',mesh,0x44)[0])).reshape(16,16)
+    source = HERE/'x/scenery-textures/manifest-pc.json'
+    if source.exists():
+        original = json.loads(source.read_text())
+        assert original['mesh_sha256'] == hashlib.sha256(mesh).hexdigest()
+        assert original['texture_sha256'] == hashlib.sha256(raw_texture).hexdigest()
+        thresholds = np.array(original['thresholds'])
+    else:
+        thresholds = iso_thresholds(mesh, tex, palettes)
+    strong = thresholds[1]+(thresholds-thresholds[1])*.65
     bank = (HERE/'fftmesh.bin').read_bytes(); nv,nf,_,np_ = struct.unpack_from('>4H',bank)
     extra = 2120+nv*6+nf*8+np_*8; ne = struct.unpack_from('>H',bank,extra)[0]
     materials = np.frombuffer(bank,np.uint8,nf,extra+2+ne*4); water_faces = (materials & 4) != 0

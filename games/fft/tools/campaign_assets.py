@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Academy bridge + mirrored Gariland banks, reusing the reviewed local art."""
-import argparse,json,struct,subprocess,sys,re
+import argparse,json,os,struct,subprocess,sys,re
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
@@ -10,7 +10,11 @@ import extract,battle,units,interface,story_text
 HERE=Path(__file__).resolve().parents[1];OUT=HERE/'campaign/data'
 
 def main():
-    ap=argparse.ArgumentParser(__doc__);ap.add_argument('disc');ap.add_argument('--reuse-views',action='store_true');args=ap.parse_args()
+    ap=argparse.ArgumentParser(__doc__);ap.add_argument('disc');ap.add_argument('--reuse-views',action='store_true')
+    # the Academy bank alone: the opening's scenes.py reads ffac, and the rest of this
+    # script needs the opening's banks (common_actors.py), so an empty tree runs
+    # --academy-only, then the opening, then this script whole
+    ap.add_argument('--academy-only',action='store_true');args=ap.parse_args()
     OUT.mkdir(parents=True,exist_ok=True);disc,files=extract.disc_files(args.disc)
     rows=json.loads((HERE/'x/opening/choreography/scene-06.json').read_text())
     messages=[];seen=set();raw=disc.read(*files['EVENT/TEST.EVT'])
@@ -60,6 +64,7 @@ def main():
     (OUT/'academy.h').write_text('// Generated from the local original; never committed.\n#define AC_BG %d\n#define AC_ACTORS %d\n#define AC_NACTORS %d\n#define AC_MESSAGES %d\n#define AC_NMESSAGES %d\n'%(bg_off,actor_off,len(actors),msg_off,len(messages)))
     (OUT/'academy.json').write_text(json.dumps(dict(map=24,bytes=len(data),messages=messages,camera=[cx,cy],actors=len(actors)),indent=2)+'\n')
     Image.fromarray(np.uint8(255-canvas*85)).save(OUT/'academy.png')
+    if args.academy_only:sys.exit(0)
     # Flip colours and masks bitwise; depth values are reversed in byte order only.
     # No retail texture is replaced or recomputed, preserving reviewed relief art.
     def mirror_view(rot):
@@ -103,13 +108,17 @@ unsigned i;for(i=0;i<5;i++){putchar(sizes[i]>>8);putchar(sizes[i]&255);fwrite(p[
         data+=block
     (OUT/'battle.h').write_text(header);(OUT/'ffgi.bin').write_bytes(data)
     for name in ('fftu','fftw'):
-        target=OUT/(name+'.bin');target.unlink(missing_ok=True);target.symlink_to(HERE/(name+'.bin'))
+        target=OUT/(name+'.bin');target.unlink(missing_ok=True);target.symlink_to(os.path.relpath(HERE/(name+'.bin'),OUT))
     print('Campaign: Academy',len(messages),'source messages,',len(data),'bytes; four mirrored Gariland views')
 
 if __name__=='__main__':
     main()
     import subprocess
     subprocess.run([sys.executable,HERE/'tools/contour_assets.py','--attach',OUT/'ffgv0.bin'],check=True)
+    # ...then LZSA1 bands, as the data/ffgv*.bin make rule does: chapter_desc's water dump
+    # reads the views in their shipped form (an empty tree failed here, 2026-12-04).
+    for v in range(4):
+        subprocess.run([sys.executable,HERE/'tools/band_views.py','lzsa1','--rows','16',OUT/f'ffgv{v}.bin',OUT/f'ffgv{v}.bin'],check=True)
     subprocess.run([sys.executable,HERE/'tools/common_ui.py','campaign'],check=True)  # ffcu, shared with the other chapter
     subprocess.run([sys.executable,HERE/'tools/common_actors.py'],check=True)  # ffca/ffcb/ffcw, shared
     subprocess.run([sys.executable,HERE/'tools/chapter_desc.py','campaign'],check=True)  # its descriptor
