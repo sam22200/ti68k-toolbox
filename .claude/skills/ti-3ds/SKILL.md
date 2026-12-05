@@ -50,8 +50,8 @@ ti-3ds bugs; ti-3ds bugs report                 # list, Markdown with screenshot
 
 Circle pad up on the console: capture, pause, name `<archive>_<DD-MM>_<XYZ>_<NN>`, screenshot box,
 description by keyboard or microphone (whisper through `tools/ti3ds/gateway.py`). Reports land in
-`tools/ti3ds/bug-reports/<id>/` (report.json, screenshot.png) and `REPORT.md`; the console keeps a
-copy until the gateway confirms. To analyse one: read report.json, look at the PNG, load the
+the bugs root `~/workspace/ti-bugs/<id>/` (outside git and worktrees; skill `ti-3ds-bugs`) and
+its `REPORT.md`; the console keeps a copy on its SD. To analyse one: read report.json, look at the PNG, load the
 matching build (`game_build`) and reproduce with `keys`/`state`, `TI_TARGET=3ds fftmem.py`.
 
 Two modes, one format (`tools/ti3ds/src/bug.h`): a **capture** carries a 10-20 s pre-roll
