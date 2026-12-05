@@ -1,0 +1,1712 @@
+{
+ "schema": "FFT_CHAPTER_CENSUS_1",
+ "chapter": 1,
+ "progress": {
+  "story_var": "0x6e",
+  "first": 0,
+  "last": 13,
+  "title_event": "008",
+  "shop_tier_values_on_world_map": [
+   1,
+   2,
+   3,
+   4
+  ]
+ },
+ "story_battles": [
+  {
+   "scenario": "003",
+   "events": [
+    "003",
+    "004",
+    "005",
+    "006"
+   ],
+   "map": 56,
+   "map_name": "Orbonne Monastery",
+   "entd": "183",
+   "squads": [
+    0,
+    0
+   ],
+   "progress": 0,
+   "trigger": {
+    "kind": "chained",
+    "source": "ATTACK next / save-and-continue of 001"
+   },
+   "new_map": true,
+   "source": "EVENT/ATTACK.OUT row 0x10968"
+  },
+  {
+   "scenario": "009",
+   "events": [
+    "009",
+    "00A",
+    "00B",
+    "00C"
+   ],
+   "map": 22,
+   "map_name": "Magic City Gariland",
+   "entd": "184",
+   "squads": [
+    256,
+    0
+   ],
+   "progress": 0,
+   "trigger": {
+    "kind": "writer",
+    "source": "writes 0x6e"
+   },
+   "new_map": true,
+   "source": "EVENT/ATTACK.OUT row 0x109f8"
+  },
+  {
+   "scenario": "00F",
+   "events": [
+    "00F",
+    "010",
+    "011",
+    "012",
+    "013",
+    "014",
+    "015",
+    "016",
+    "017"
+   ],
+   "map": 85,
+   "map_name": "Mandalia Plains",
+   "entd": "185",
+   "squads": [
+    257,
+    0
+   ],
+   "progress": 2,
+   "trigger": {
+    "kind": "world",
+    "location": 24,
+    "source": "WLDCORE script, var 0x6e == 2"
+   },
+   "new_map": true,
+   "source": "EVENT/ATTACK.OUT row 0x10a88"
+  },
+  {
+   "scenario": "01E",
+   "events": [
+    "01E",
+    "01F",
+    "020"
+   ],
+   "map": 74,
+   "map_name": "Sweegy Woods",
+   "entd": "180",
+   "squads": [
+    258,
+    0
+   ],
+   "progress": 4,
+   "trigger": {
+    "kind": "world",
+    "location": 26,
+    "source": "WLDCORE script, var 0x6e == 4"
+   },
+   "new_map": true,
+   "source": "EVENT/ATTACK.OUT row 0x10bf0"
+  },
+  {
+   "scenario": "021",
+   "events": [
+    "021",
+    "022",
+    "023",
+    "024"
+   ],
+   "map": 32,
+   "map_name": "Slums in Dorter",
+   "entd": "181",
+   "squads": [
+    259,
+    0
+   ],
+   "progress": 5,
+   "trigger": {
+    "kind": "world",
+    "location": 9,
+    "source": "WLDCORE script, var 0x6e == 5"
+   },
+   "new_map": true,
+   "source": "EVENT/ATTACK.OUT row 0x10c38"
+  },
+  {
+   "scenario": "027",
+   "events": [
+    "027",
+    "028",
+    "029"
+   ],
+   "map": 34,
+   "map_name": "Cellar of Sand Mouse",
+   "entd": "182",
+   "squads": [
+    260,
+    261
+   ],
+   "progress": 6,
+   "trigger": {
+    "kind": "world",
+    "location": 28,
+    "source": "WLDCORE script, var 0x6e == 6"
+   },
+   "new_map": true,
+   "source": "EVENT/ATTACK.OUT row 0x10cc8"
+  },
+  {
+   "scenario": "02E",
+   "events": [
+    "02E",
+    "02F",
+    "030",
+    "031",
+    "032"
+   ],
+   "map": 91,
+   "map_name": "Thieves Fort",
+   "entd": "18B",
+   "squads": [
+    262,
+    0
+   ],
+   "progress": 8,
+   "trigger": {
+    "kind": "world",
+    "location": 17,
+    "source": "WLDCORE script, var 0x6e == 8"
+   },
+   "new_map": true,
+   "source": "EVENT/ATTACK.OUT row 0x10d70"
+  },
+  {
+   "scenario": "03D",
+   "events": [
+    "03D",
+    "03E",
+    "03F",
+    "040",
+    "041",
+    "042",
+    "043"
+   ],
+   "map": 77,
+   "map_name": "Lenalia Plateau",
+   "entd": "18F",
+   "squads": [
+    263,
+    0
+   ],
+   "progress": 11,
+   "trigger": {
+    "kind": "world",
+    "location": 29,
+    "source": "WLDCORE script, var 0x6e == 11"
+   },
+   "new_map": true,
+   "source": "EVENT/ATTACK.OUT row 0x10ed8"
+  },
+  {
+   "scenario": "046",
+   "events": [
+    "046",
+    "047",
+    "048",
+    "049",
+    "04A",
+    "04B"
+   ],
+   "map": 103,
+   "map_name": "Windmill Shed",
+   "entd": "190",
+   "squads": [
+    264,
+    0
+   ],
+   "progress": 12,
+   "trigger": {
+    "kind": "chained",
+    "source": "ATTACK next / save-and-continue of 044"
+   },
+   "new_map": true,
+   "source": "EVENT/ATTACK.OUT row 0x10fb0"
+  },
+  {
+   "scenario": "04E",
+   "events": [
+    "04E",
+    "04F",
+    "050",
+    "051",
+    "052",
+    "053",
+    "054",
+    "055",
+    "056",
+    "057",
+    "058"
+   ],
+   "map": 49,
+   "map_name": "Fort Zeakden",
+   "entd": "191",
+   "squads": [
+    265,
+    266
+   ],
+   "progress": 13,
+   "trigger": {
+    "kind": "world",
+    "location": 15,
+    "source": "WLDCORE script, var 0x6e == 13"
+   },
+   "new_map": true,
+   "source": "EVENT/ATTACK.OUT row 0x11070"
+  }
+ ],
+ "battle_maps": [
+  {
+   "map": 22,
+   "name": "Magic City Gariland",
+   "new": true
+  },
+  {
+   "map": 32,
+   "name": "Slums in Dorter",
+   "new": true
+  },
+  {
+   "map": 34,
+   "name": "Cellar of Sand Mouse",
+   "new": true
+  },
+  {
+   "map": 49,
+   "name": "Fort Zeakden",
+   "new": true
+  },
+  {
+   "map": 56,
+   "name": "Orbonne Monastery",
+   "new": true
+  },
+  {
+   "map": 74,
+   "name": "Sweegy Woods",
+   "new": true
+  },
+  {
+   "map": 77,
+   "name": "Lenalia Plateau",
+   "new": true
+  },
+  {
+   "map": 85,
+   "name": "Mandalia Plains",
+   "new": true
+  },
+  {
+   "map": 91,
+   "name": "Thieves Fort",
+   "new": true
+  },
+  {
+   "map": 103,
+   "name": "Windmill Shed",
+   "new": true
+  }
+ ],
+ "random_fields": [
+  {
+   "location": 24,
+   "name": "Mandalia Plains",
+   "map": 85,
+   "map_name": "Mandalia Plains",
+   "visible_from_progress": 1,
+   "routes": [
+    {
+     "route": 1,
+     "ends": [
+      2,
+      24
+     ],
+     "path_visible_from": 1,
+     "path_drawn_by_chapter_end": true,
+     "tiers": [
+      0,
+      1
+     ],
+     "shop_values": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "formations_entd": [
+      157,
+      158
+     ]
+    },
+    {
+     "route": 2,
+     "ends": [
+      24,
+      17
+     ],
+     "path_visible_from": 8,
+     "path_drawn_by_chapter_end": true,
+     "tiers": [
+      0,
+      1
+     ],
+     "shop_values": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "formations_entd": [
+      161
+     ]
+    },
+    {
+     "route": 3,
+     "ends": [
+      24,
+      6
+     ],
+     "path_visible_from": 1,
+     "path_drawn_by_chapter_end": true,
+     "tiers": [
+      0,
+      1
+     ],
+     "shop_values": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "formations_entd": [
+      165,
+      166
+     ]
+    }
+   ],
+   "source": "WORLD/WLDCORE.BIN 0x2fa40",
+   "formations_entd": [
+    157,
+    158,
+    161,
+    165,
+    166
+   ],
+   "formations_entd_drawn_routes": [
+    157,
+    158,
+    161,
+    165,
+    166
+   ]
+  },
+  {
+   "location": 25,
+   "name": "Fovoham Plains",
+   "map": 72,
+   "map_name": "Fovoham Plains",
+   "visible_from_progress": 10,
+   "routes": [
+    {
+     "route": 5,
+     "ends": [
+      29,
+      25
+     ],
+     "path_visible_from": 10,
+     "path_drawn_by_chapter_end": true,
+     "tiers": [
+      0
+     ],
+     "shop_values": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "formations_entd": [
+      13
+     ]
+    },
+    {
+     "route": 6,
+     "ends": [
+      25,
+      15
+     ],
+     "path_visible_from": 10,
+     "path_drawn_by_chapter_end": true,
+     "tiers": [
+      0
+     ],
+     "shop_values": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "formations_entd": [
+      17
+     ]
+    },
+    {
+     "route": 7,
+     "ends": [
+      25,
+      1
+     ],
+     "path_visible_from": null,
+     "path_drawn_by_chapter_end": false,
+     "tiers": [
+      0
+     ],
+     "shop_values": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "formations_entd": [
+      21,
+      22
+     ]
+    }
+   ],
+   "source": "WORLD/WLDCORE.BIN 0x2fa40",
+   "formations_entd": [
+    13,
+    17,
+    21,
+    22
+   ],
+   "formations_entd_drawn_routes": [
+    13,
+    17
+   ]
+  },
+  {
+   "location": 26,
+   "name": "Sweegy Woods",
+   "map": 74,
+   "map_name": "Sweegy Woods",
+   "visible_from_progress": 4,
+   "routes": [
+    {
+     "route": 11,
+     "ends": [
+      9,
+      26
+     ],
+     "path_visible_from": 4,
+     "path_drawn_by_chapter_end": true,
+     "tiers": [
+      0,
+      1
+     ],
+     "shop_values": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "formations_entd": [
+      25
+     ]
+    },
+    {
+     "route": 12,
+     "ends": [
+      26,
+      6
+     ],
+     "path_visible_from": 4,
+     "path_drawn_by_chapter_end": true,
+     "tiers": [
+      0,
+      1
+     ],
+     "shop_values": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "formations_entd": [
+      29,
+      30
+     ]
+    }
+   ],
+   "source": "WORLD/WLDCORE.BIN 0x2fa40",
+   "formations_entd": [
+    25,
+    29,
+    30
+   ],
+   "formations_entd_drawn_routes": [
+    25,
+    29,
+    30
+   ]
+  },
+  {
+   "location": 28,
+   "name": "Zeklaus Desert",
+   "map": 76,
+   "map_name": "Zeklaus Desert",
+   "visible_from_progress": 6,
+   "routes": [
+    {
+     "route": 9,
+     "ends": [
+      27,
+      28
+     ],
+     "path_visible_from": null,
+     "path_drawn_by_chapter_end": false,
+     "tiers": [
+      0
+     ],
+     "shop_values": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "formations_entd": [
+      49,
+      50
+     ]
+    },
+    {
+     "route": 10,
+     "ends": [
+      28,
+      9
+     ],
+     "path_visible_from": 6,
+     "path_drawn_by_chapter_end": true,
+     "tiers": [
+      0
+     ],
+     "shop_values": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "formations_entd": [
+      53,
+      54
+     ]
+    },
+    {
+     "route": 18,
+     "ends": [
+      8,
+      28
+     ],
+     "path_visible_from": 31,
+     "path_drawn_by_chapter_end": false,
+     "tiers": [
+      0
+     ],
+     "shop_values": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "formations_entd": [
+      57,
+      58
+     ]
+    }
+   ],
+   "source": "WORLD/WLDCORE.BIN 0x2fa40",
+   "formations_entd": [
+    49,
+    50,
+    53,
+    54,
+    57,
+    58
+   ],
+   "formations_entd_drawn_routes": [
+    53,
+    54
+   ]
+  },
+  {
+   "location": 29,
+   "name": "Lenalia Plateau",
+   "map": 77,
+   "map_name": "Lenalia Plateau",
+   "visible_from_progress": 10,
+   "routes": [
+    {
+     "route": 4,
+     "ends": [
+      6,
+      29
+     ],
+     "path_visible_from": 10,
+     "path_drawn_by_chapter_end": true,
+     "tiers": [
+      0
+     ],
+     "shop_values": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "formations_entd": [
+      61
+     ]
+    },
+    {
+     "route": 5,
+     "ends": [
+      29,
+      25
+     ],
+     "path_visible_from": 10,
+     "path_drawn_by_chapter_end": true,
+     "tiers": [
+      0
+     ],
+     "shop_values": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "formations_entd": [
+      65
+     ]
+    }
+   ],
+   "source": "WORLD/WLDCORE.BIN 0x2fa40",
+   "formations_entd": [
+    61,
+    65
+   ],
+   "formations_entd_drawn_routes": [
+    61,
+    65
+   ]
+  }
+ ],
+ "extra_random_maps": [
+  {
+   "map": 72,
+   "name": "Fovoham Plains",
+   "new": true
+  },
+  {
+   "map": 76,
+   "name": "Zeklaus Desert",
+   "new": true
+  }
+ ],
+ "scene_rooms": [
+  {
+   "map": 9,
+   "name": "Citadel of Igros Castle",
+   "new": true,
+   "sources": [
+    "ATTACK 01C map"
+   ]
+  },
+  {
+   "map": 11,
+   "name": "Office of Igros Castle",
+   "new": true,
+   "sources": [
+    "ATTACK 01A map",
+    "ATTACK 02C map"
+   ]
+  },
+  {
+   "map": 23,
+   "name": "Beoulve residence",
+   "new": true,
+   "sources": [
+    "ATTACK 035 map",
+    "ATTACK 039 map"
+   ]
+  },
+  {
+   "map": 24,
+   "name": "Military Academy's Auditorium",
+   "new": true,
+   "sources": [
+    "ATTACK 007 map"
+   ]
+  },
+  {
+   "map": 62,
+   "name": "Chapel of Orbonne Monastery",
+   "new": true,
+   "sources": [
+    "ATTACK 001 map"
+   ]
+  },
+  {
+   "map": 73,
+   "name": "Inside of Windmill Shed",
+   "new": true,
+   "sources": [
+    "ATTACK 044 map",
+    "ATTACK 04C map"
+   ]
+  },
+  {
+   "map": 93,
+   "name": "Broke down shed - Wooden building",
+   "new": true,
+   "sources": [
+    "ATTACK 025 map"
+   ]
+  },
+  {
+   "map": 94,
+   "name": "Broke down shed - Stone building",
+   "new": true,
+   "sources": [
+    "ATTACK 02A map"
+   ]
+  },
+  {
+   "map": 104,
+   "name": "Beoulve Residence Room",
+   "new": true,
+   "sources": [
+    "ATTACK 00D map",
+    "ATTACK 037 map"
+   ]
+  }
+ ],
+ "scenes": [
+  {
+   "scenario": "001",
+   "events": [
+    "001",
+    "002"
+   ],
+   "map": 62,
+   "map_name": "Chapel of Orbonne Monastery",
+   "progress": 0,
+   "trigger": {
+    "kind": "new game",
+    "source": "event 001"
+   }
+  },
+  {
+   "scenario": "007",
+   "events": [
+    "007",
+    "008"
+   ],
+   "map": 24,
+   "map_name": "Military Academy's Auditorium",
+   "progress": 0,
+   "trigger": {
+    "kind": "chained",
+    "source": "ATTACK next / save-and-continue of 003"
+   }
+  },
+  {
+   "scenario": "00D",
+   "events": [
+    "00D",
+    "00E"
+   ],
+   "map": 104,
+   "map_name": "Beoulve Residence Room",
+   "progress": 1,
+   "trigger": {
+    "kind": "world",
+    "location": 6,
+    "source": "WLDCORE script, var 0x6e == 1"
+   }
+  },
+  {
+   "scenario": "018",
+   "events": [
+    "018",
+    "019"
+   ],
+   "map": 85,
+   "map_name": "Mandalia Plains",
+   "progress": 2,
+   "trigger": {
+    "kind": "chained",
+    "source": "ATTACK next / save-and-continue of 00F"
+   }
+  },
+  {
+   "scenario": "01A",
+   "events": [
+    "01A",
+    "01B"
+   ],
+   "map": 11,
+   "map_name": "Office of Igros Castle",
+   "progress": 3,
+   "trigger": {
+    "kind": "world",
+    "location": 2,
+    "source": "WLDCORE script, var 0x6e == 3"
+   }
+  },
+  {
+   "scenario": "01C",
+   "events": [
+    "01C",
+    "01D"
+   ],
+   "map": 9,
+   "map_name": "Citadel of Igros Castle",
+   "progress": 3,
+   "trigger": {
+    "kind": "chained",
+    "source": "ATTACK next / save-and-continue of 01A"
+   }
+  },
+  {
+   "scenario": "025",
+   "events": [
+    "025",
+    "026"
+   ],
+   "map": 93,
+   "map_name": "Broke down shed - Wooden building",
+   "progress": 5,
+   "trigger": {
+    "kind": "chained",
+    "source": "ATTACK next / save-and-continue of 021"
+   }
+  },
+  {
+   "scenario": "02A",
+   "events": [
+    "02A",
+    "02B"
+   ],
+   "map": 94,
+   "map_name": "Broke down shed - Stone building",
+   "progress": 6,
+   "trigger": {
+    "kind": "chained",
+    "source": "ATTACK next / save-and-continue of 027"
+   }
+  },
+  {
+   "scenario": "02C",
+   "events": [
+    "02C",
+    "02D"
+   ],
+   "map": 11,
+   "map_name": "Office of Igros Castle",
+   "progress": 7,
+   "trigger": {
+    "kind": "world",
+    "location": 2,
+    "source": "WLDCORE script, var 0x6e == 7"
+   }
+  },
+  {
+   "scenario": "033",
+   "events": [
+    "033",
+    "034"
+   ],
+   "map": 91,
+   "map_name": "Thieves Fort",
+   "progress": 8,
+   "trigger": {
+    "kind": "chained",
+    "source": "ATTACK next / save-and-continue of 02E"
+   }
+  },
+  {
+   "scenario": "035",
+   "events": [
+    "035",
+    "036"
+   ],
+   "map": 23,
+   "map_name": "Beoulve residence",
+   "progress": 8,
+   "trigger": {
+    "kind": "chained",
+    "source": "ATTACK next / save-and-continue of 033"
+   }
+  },
+  {
+   "scenario": "037",
+   "events": [
+    "037",
+    "038"
+   ],
+   "map": 104,
+   "map_name": "Beoulve Residence Room",
+   "progress": 9,
+   "trigger": {
+    "kind": "world",
+    "location": 2,
+    "source": "WLDCORE script, var 0x6e == 9"
+   }
+  },
+  {
+   "scenario": "039",
+   "events": [
+    "039",
+    "03A"
+   ],
+   "map": 23,
+   "map_name": "Beoulve residence",
+   "progress": 9,
+   "trigger": {
+    "kind": "chained",
+    "source": "ATTACK next / save-and-continue of 037"
+   }
+  },
+  {
+   "scenario": "03B",
+   "events": [
+    "03B",
+    "03C"
+   ],
+   "map": 85,
+   "map_name": "Mandalia Plains",
+   "progress": 10,
+   "trigger": {
+    "kind": "world",
+    "location": 24,
+    "source": "WLDCORE script, var 0x6e == 10"
+   }
+  },
+  {
+   "scenario": "044",
+   "events": [
+    "044",
+    "045"
+   ],
+   "map": 73,
+   "map_name": "Inside of Windmill Shed",
+   "progress": 12,
+   "trigger": {
+    "kind": "world",
+    "location": 25,
+    "source": "WLDCORE script, var 0x6e == 12"
+   }
+  },
+  {
+   "scenario": "04C",
+   "events": [
+    "04C",
+    "04D"
+   ],
+   "map": 73,
+   "map_name": "Inside of Windmill Shed",
+   "progress": 12,
+   "trigger": {
+    "kind": "chained",
+    "source": "ATTACK next / save-and-continue of 046"
+   }
+  },
+  {
+   "scenario": "059",
+   "events": [
+    "059",
+    "05A"
+   ],
+   "map": 49,
+   "map_name": "Fort Zeakden",
+   "progress": 13,
+   "trigger": {
+    "kind": "chained",
+    "source": "ATTACK next / save-and-continue of 04E"
+   }
+  }
+ ],
+ "optional": [],
+ "cast": [
+  {
+   "sheet": 1,
+   "file": "BATTLE/RAMUZA.SPR",
+   "label": "ramza_chapter_1",
+   "named": true,
+   "new": true,
+   "speaker": true,
+   "sources": [
+    "ENTD 101",
+    "ENTD 104",
+    "ENTD 107",
+    "ENTD 10B",
+    "ENTD 10C",
+    "ENTD 10E"
+   ]
+  },
+  {
+   "sheet": 2,
+   "file": "BATTLE/RAMUZA2.SPR",
+   "label": "ramza_chapter_2_3",
+   "named": true,
+   "new": true,
+   "speaker": true,
+   "sources": [
+    "ENTD 100",
+    "ENTD 183"
+   ]
+  },
+  {
+   "sheet": 4,
+   "file": "BATTLE/DILY.SPR",
+   "label": "delita_chapter_1",
+   "named": true,
+   "new": true,
+   "speaker": true,
+   "sources": [
+    "ENTD 101",
+    "ENTD 107",
+    "ENTD 10B",
+    "ENTD 10C",
+    "ENTD 10E",
+    "ENTD 10F"
+   ]
+  },
+  {
+   "sheet": 5,
+   "file": "BATTLE/DILY2.SPR",
+   "label": "delita_chapter_2_3",
+   "named": true,
+   "new": true,
+   "speaker": true,
+   "sources": [
+    "ENTD 183"
+   ]
+  },
+  {
+   "sheet": 7,
+   "file": "BATTLE/ARU.SPR",
+   "label": "algus",
+   "named": true,
+   "new": true,
+   "speaker": true,
+   "sources": [
+    "ENTD 101",
+    "ENTD 107",
+    "ENTD 10B",
+    "ENTD 180",
+    "ENTD 181",
+    "ENTD 182"
+   ]
+  },
+  {
+   "sheet": 8,
+   "file": "BATTLE/ZARU.SPR",
+   "label": "zalbag",
+   "named": true,
+   "new": true,
+   "speaker": true,
+   "sources": [
+    "ENTD 104",
+    "ENTD 107",
+    "ENTD 186",
+    "ENTD 18D",
+    "ENTD 191"
+   ]
+  },
+  {
+   "sheet": 9,
+   "file": "BATTLE/DAISU.SPR",
+   "label": "dycedarg",
+   "named": true,
+   "new": true,
+   "speaker": true,
+   "sources": [
+    "ENTD 101",
+    "ENTD 104",
+    "ENTD 107",
+    "ENTD 18D"
+   ]
+  },
+  {
+   "sheet": 10,
+   "file": "BATTLE/RAGU.SPR",
+   "label": "larg",
+   "named": true,
+   "new": true,
+   "speaker": true,
+   "sources": [
+    "ENTD 101"
+   ]
+  },
+  {
+   "sheet": 12,
+   "file": "BATTLE/HIME.SPR",
+   "label": "ovelia",
+   "named": true,
+   "new": true,
+   "speaker": true,
+   "sources": [
+    "ENTD 100",
+    "ENTD 183"
+   ]
+  },
+  {
+   "sheet": 19,
+   "file": "BATTLE/SIMON.SPR",
+   "label": "simon",
+   "named": true,
+   "new": true,
+   "speaker": true,
+   "sources": [
+    "ENTD 100"
+   ]
+  },
+  {
+   "sheet": 23,
+   "file": "BATTLE/H61.SPR",
+   "label": "gafgarion_guest",
+   "named": true,
+   "new": true,
+   "speaker": true,
+   "sources": [
+    "ENTD 100",
+    "ENTD 183"
+   ]
+  },
+  {
+   "sheet": 27,
+   "file": "BATTLE/ERU.SPR",
+   "label": "elmdor",
+   "named": true,
+   "new": true,
+   "speaker": true,
+   "sources": [
+    "ENTD 18A"
+   ]
+  },
+  {
+   "sheet": 28,
+   "file": "BATTLE/FURAIA.SPR",
+   "label": "teta",
+   "named": true,
+   "new": true,
+   "speaker": true,
+   "sources": [
+    "ENTD 107",
+    "ENTD 10F",
+    "ENTD 186",
+    "ENTD 191"
+   ]
+  },
+  {
+   "sheet": 32,
+   "file": "BATTLE/WIGU.SPR",
+   "label": "wiegraf_chapter_1",
+   "named": true,
+   "new": true,
+   "speaker": true,
+   "sources": [
+    "ENTD 10D",
+    "ENTD 181",
+    "ENTD 18A",
+    "ENTD 190"
+   ]
+  },
+  {
+   "sheet": 48,
+   "file": "BATTLE/ARUMA.SPR",
+   "label": "alma_events",
+   "named": true,
+   "new": true,
+   "speaker": true,
+   "sources": [
+    "ENTD 104",
+    "ENTD 107",
+    "ENTD 10B",
+    "ENTD 186",
+    "ENTD 18D"
+   ]
+  },
+  {
+   "sheet": 52,
+   "file": "BATTLE/AGURI.SPR",
+   "label": "agrias_guest",
+   "named": true,
+   "new": true,
+   "speaker": true,
+   "sources": [
+    "ENTD 100",
+    "ENTD 183"
+   ]
+  },
+  {
+   "sheet": 96,
+   "file": "BATTLE/MINA_M.SPR",
+   "label": "fixed_male_squire",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 09E (random)",
+    "ENTD 100",
+    "ENTD 183",
+    "ENTD 184",
+    "ENTD 185",
+    "ENTD 188"
+   ]
+  },
+  {
+   "sheet": 97,
+   "file": "BATTLE/MINA_W.SPR",
+   "label": "fixed_female_squire",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 184",
+    "ENTD 188",
+    "TEST.EVT 006 AddGhostUnit"
+   ]
+  },
+  {
+   "sheet": 98,
+   "file": "BATTLE/ITEM_M.SPR",
+   "label": "fixed_male_chemist",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 100",
+    "ENTD 183",
+    "ENTD 184",
+    "ENTD 188",
+    "TEST.EVT 006 AddGhostUnit"
+   ]
+  },
+  {
+   "sheet": 99,
+   "file": "BATTLE/ITEM_W.SPR",
+   "label": "fixed_female_chemist",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 188",
+    "TEST.EVT 006 AddGhostUnit"
+   ]
+  },
+  {
+   "sheet": 100,
+   "file": "BATTLE/KNIGHT_M.SPR",
+   "label": "fixed_male_knight",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 032 (random)",
+    "ENTD 0A6 (random)",
+    "ENTD 100",
+    "ENTD 10D",
+    "ENTD 181",
+    "ENTD 182"
+   ]
+  },
+  {
+   "sheet": 101,
+   "file": "BATTLE/KNIGHT_W.SPR",
+   "label": "fixed_female_knight",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 100",
+    "ENTD 183",
+    "ENTD 188",
+    "ENTD 18B",
+    "ENTD 18C",
+    "ENTD 18D"
+   ]
+  },
+  {
+   "sheet": 102,
+   "file": "BATTLE/YUMI_M.SPR",
+   "label": "fixed_male_archer",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 100",
+    "ENTD 181",
+    "ENTD 182",
+    "ENTD 183"
+   ]
+  },
+  {
+   "sheet": 103,
+   "file": "BATTLE/YUMI_W.SPR",
+   "label": "fixed_female_archer",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 032 (random)",
+    "ENTD 09E (random)"
+   ]
+  },
+  {
+   "sheet": 104,
+   "file": "BATTLE/MONK_M.SPR",
+   "label": "fixed_male_monk",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 01E (random)",
+    "ENTD 182"
+   ]
+  },
+  {
+   "sheet": 105,
+   "file": "BATTLE/MONK_W.SPR",
+   "label": "fixed_female_monk",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 10D",
+    "ENTD 190"
+   ]
+  },
+  {
+   "sheet": 107,
+   "file": "BATTLE/SIRO_W.SPR",
+   "label": "fixed_female_priest",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 18B"
+   ]
+  },
+  {
+   "sheet": 108,
+   "file": "BATTLE/KURO_M.SPR",
+   "label": "fixed_male_wizard",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 036 (random)",
+    "ENTD 181",
+    "ENTD 18F"
+   ]
+  },
+  {
+   "sheet": 109,
+   "file": "BATTLE/KURO_W.SPR",
+   "label": "fixed_female_wizard",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 191"
+   ]
+  },
+  {
+   "sheet": 111,
+   "file": "BATTLE/TOKI_W.SPR",
+   "label": "fixed_female_time_mage",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 18F"
+   ]
+  },
+  {
+   "sheet": 112,
+   "file": "BATTLE/SYOU_M.SPR",
+   "label": "fixed_male_summoner",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 03A (random)"
+   ]
+  },
+  {
+   "sheet": 114,
+   "file": "BATTLE/THIEF_M.SPR",
+   "label": "fixed_male_thief",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 185",
+    "ENTD 18A",
+    "ENTD 18B",
+    "ENTD 18C",
+    "ENTD 18D"
+   ]
+  },
+  {
+   "sheet": 119,
+   "file": "BATTLE/ONMYO_W.SPR",
+   "label": "fixed_female_oracle",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 016 (random)"
+   ]
+  },
+  {
+   "sheet": 134,
+   "file": "BATTLE/CYOKO.SPR",
+   "label": "",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 015 (random)",
+    "ENTD 01E (random)",
+    "ENTD 03D (random)",
+    "ENTD 041 (random)",
+    "ENTD 09D (random)",
+    "ENTD 09E (random)"
+   ]
+  },
+  {
+   "sheet": 135,
+   "file": "BATTLE/GOB.SPR",
+   "label": "",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 00D (random)",
+    "ENTD 019 (random)",
+    "ENTD 01D (random)",
+    "ENTD 031 (random)",
+    "ENTD 03D (random)",
+    "ENTD 041 (random)"
+   ]
+  },
+  {
+   "sheet": 136,
+   "file": "BATTLE/BOM.SPR",
+   "label": "",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 019 (random)",
+    "ENTD 01D (random)",
+    "ENTD 01E (random)",
+    "ENTD 031 (random)",
+    "ENTD 035 (random)",
+    "ENTD 036 (random)"
+   ]
+  },
+  {
+   "sheet": 137,
+   "file": "BATTLE/HYOU.SPR",
+   "label": "",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 011 (random)",
+    "ENTD 03D (random)",
+    "ENTD 041 (random)",
+    "ENTD 09D (random)",
+    "ENTD 0A1 (random)",
+    "ENTD 0A5 (random)"
+   ]
+  },
+  {
+   "sheet": 138,
+   "file": "BATTLE/IKA.SPR",
+   "label": "",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 00D (random)",
+    "ENTD 011 (random)",
+    "ENTD 015 (random)",
+    "ENTD 016 (random)",
+    "ENTD 041 (random)"
+   ]
+  },
+  {
+   "sheet": 139,
+   "file": "BATTLE/SUKERU.SPR",
+   "label": "",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 019 (random)",
+    "ENTD 01D (random)",
+    "ENTD 01E (random)",
+    "ENTD 031 (random)",
+    "ENTD 032 (random)",
+    "ENTD 035 (random)"
+   ]
+  },
+  {
+   "sheet": 141,
+   "file": "BATTLE/ARLI.SPR",
+   "label": "",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 00D (random)",
+    "ENTD 011 (random)",
+    "ENTD 015 (random)",
+    "ENTD 016 (random)"
+   ]
+  },
+  {
+   "sheet": 142,
+   "file": "BATTLE/TORI.SPR",
+   "label": "",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 011 (random)",
+    "ENTD 015 (random)",
+    "ENTD 031 (random)",
+    "ENTD 032 (random)",
+    "ENTD 035 (random)",
+    "ENTD 039 (random)"
+   ]
+  },
+  {
+   "sheet": 145,
+   "file": "BATTLE/MINOTA.SPR",
+   "label": "",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 00D (random)",
+    "ENTD 011 (random)",
+    "ENTD 01D (random)",
+    "ENTD 032 (random)",
+    "ENTD 035 (random)",
+    "ENTD 036 (random)"
+   ]
+  },
+  {
+   "sheet": 146,
+   "file": "BATTLE/MOL.SPR",
+   "label": "",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 016 (random)"
+   ]
+  },
+  {
+   "sheet": 148,
+   "file": "BATTLE/DORA1.SPR",
+   "label": "",
+   "named": false,
+   "new": true,
+   "speaker": false,
+   "sources": [
+    "ENTD 03D (random)"
+   ]
+  }
+ ],
+ "evtchr_banks": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  11,
+  12,
+  13,
+  14,
+  15,
+  17,
+  18,
+  19,
+  20,
+  21,
+  22,
+  23,
+  24,
+  25,
+  26,
+  53
+ ],
+ "message_portrait_overrides": [
+  0,
+  1,
+  3,
+  8
+ ],
+ "text": {
+  "stored_bytes_all_messages": 72407,
+  "stored_bytes_referenced": 34019,
+  "expanded_bytes_referenced": 34019,
+  "source": "EVENT/TEST.EVT message tables of the chapter's events"
+ },
+ "counts": {
+  "battles": 10,
+  "battle_maps": 10,
+  "new_battle_maps": 10,
+  "random_fields": 5,
+  "extra_random_maps": 2,
+  "formations": 20,
+  "formations_drawn_routes": 14,
+  "scene_rooms": 9,
+  "new_scene_rooms": 9,
+  "scene_scenarios": 17,
+  "events": 90,
+  "sprite_sheets": 44,
+  "new_sprite_sheets": 44,
+  "new_named_sheets": 16,
+  "speaker_portraits": 16,
+  "new_speaker_portraits": 16,
+  "evtchr_banks": 26,
+  "text_stored_bytes": 72407,
+  "text_referenced_bytes": 34019,
+  "text_expanded_bytes": 34019,
+  "optional_scenarios": 0
+ }
+}

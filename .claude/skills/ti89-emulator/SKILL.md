@@ -194,10 +194,11 @@ cannot.
 screen (`-DRT_DRAW_ROWS=100`): the compact-plane path is only compiled for the
 real TI runtime, so `-DRT_CYCLES` never reaches it and the demo build stops at
 `#error Compact planes require RT_GRAY_COPY_PRESENT`. **Check that the `.89z`
-was actually written** before sending it -- `ti-cc -o DIR/name` ignores the
-directory and writes `name.89z` into the current one, so a failed build leaves
-the previous binary sitting there and the next capture silently films the wrong
-effect.
+was actually written** before sending it: a failed build leaves the previous
+binary sitting there and the next capture silently films the wrong effect.
+(ld-tigcc cuts the `-o` path at its first dot, so `../x/name` or a path under
+`.claude/worktrees` landed elsewhere; `ti-cc` links such paths in a dot-free
+temporary folder since 2026-12-04.)
 
 ## Logs instead of screenshots
 

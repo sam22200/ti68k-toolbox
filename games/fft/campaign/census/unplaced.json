@@ -1,0 +1,70 @@
+{
+ "schema": "FFT_CHAPTER_CENSUS_1",
+ "chapter": null,
+ "note": "Scenarios no world script, link or story write places: tutorials, Deep Dungeon floors, debug and alternative rows.",
+ "scenarios": [
+  {
+   "scenario": "09F",
+   "events": 2,
+   "map": 41,
+   "map_name": "Besrodio's House",
+   "battle": false
+  },
+  {
+   "scenario": "19C",
+   "events": 2,
+   "map": 101,
+   "map_name": "Tutorial (1)",
+   "battle": false
+  },
+  {
+   "scenario": "19E",
+   "events": 2,
+   "map": 101,
+   "map_name": "Tutorial (1)",
+   "battle": false
+  },
+  {
+   "scenario": "1A0",
+   "events": 2,
+   "map": 101,
+   "map_name": "Tutorial (1)",
+   "battle": false
+  },
+  {
+   "scenario": "1A2",
+   "events": 2,
+   "map": 101,
+   "map_name": "Tutorial (1)",
+   "battle": false
+  },
+  {
+   "scenario": "1A4",
+   "events": 2,
+   "map": 102,
+   "map_name": "Tutorial (2)",
+   "battle": false
+  },
+  {
+   "scenario": "1A6",
+   "events": 2,
+   "map": 101,
+   "map_name": "Tutorial (1)",
+   "battle": false
+  },
+  {
+   "scenario": "1A8",
+   "events": 2,
+   "map": 102,
+   "map_name": "Tutorial (2)",
+   "battle": false
+  },
+  {
+   "scenario": "1EA",
+   "events": 1,
+   "map": 64,
+   "map_name": "In front of Bethla Garrison's Sluice",
+   "battle": true
+  }
+ ]
+}

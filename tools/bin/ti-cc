@@ -16,4 +16,28 @@ OPT="-ffunction-sections -fdata-sections -fomit-frame-pointer -mregparm=5 -mno-b
 [ -n "$TI_CC_PLAIN" ] && OPT=
 # tigcc writes its .s/.o next to each source (runtime/core/rt_core.o, lib/unpack68k.o):
 # concurrent builds would overwrite each other's intermediates, so builds take turns.
-exec flock "${TMPDIR:-/tmp}/ti-cc-$(id -u).lock" tigcc -Os -Wall -W $OPT -I"$EG" "$@" "$EG/extgraph.a"
+LOCK="${TMPDIR:-/tmp}/ti-cc-$(id -u).lock"
+# ld-tigcc cuts the -o path at its FIRST dot to add .89z (verified 2026-12-04): an output under
+# .claude/worktrees/... or ../x/... is written as /home/.../ti/.89z or .89z, the requested file
+# never appears and ti-cc still exits 0. Such a path is linked as NAME in a dot-free temporary
+# folder, then the outputs are moved to the requested folder.
+OUT=; TAKE=
+for a do
+    shift
+    if [ -n "$TAKE" ]; then OUT=$a; TAKE=; a=@OUT@; fi
+    [ "$a" = -o ] && TAKE=1
+    set -- "$@" "$a"
+done
+case "$OUT" in
+*.*)
+    TMP=$(mktemp -d /tmp/ticc-XXXXXX) || exit 1
+    NAME=$(basename -- "$OUT"); DIR=$(dirname -- "$OUT")
+    for a do shift; [ "$a" = @OUT@ ] && a=$TMP/$NAME; set -- "$@" "$a"; done
+    flock "$LOCK" tigcc -Os -Wall -W $OPT -I"$EG" "$@" "$EG/extgraph.a"; RC=$?
+    rm -f "$DIR/$NAME.89z" "$DIR/$NAME.9xz" "$DIR/$NAME.v2z"
+    [ $RC = 0 ] && for f in "$TMP/$NAME".*; do [ -e "$f" ] && mv -f "$f" "$DIR/"; done
+    rm -rf "$TMP"
+    exit $RC;;
+esac
+for a do shift; [ "$a" = @OUT@ ] && a=$OUT; set -- "$@" "$a"; done
+exec flock "$LOCK" tigcc -Os -Wall -W $OPT -I"$EG" "$@" "$EG/extgraph.a"
