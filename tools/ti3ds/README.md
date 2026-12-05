@@ -85,7 +85,9 @@ goes only to the report it was made for, a failure shows in red. Send writes
 ~2 s); the states (3 MB each) follow one by one (`PUT /v1/bug-reports/<id>/<name>`) in the
 background, paused while a dictation or a send runs. Without the PC a report stays pending and is
 resent (1, 2, 4, then every 5 min; no duplicate: the gateway dedupes by id). The PC
-keeps `tools/ti3ds/bug-reports/<id>/` and `REPORT.md` (`ti-3ds bugs`, `ti-3ds bugs report`).
+keeps them in the bugs root, outside git and worktrees: `$TI3DS_BUGS`, else `ti-bugs/` next to
+the main checkout (`~/workspace/ti-bugs/<id>/`, `REPORT.md`, a `triage.json` per report;
+`ti-3ds bugs`, `bugs collect`, `bugs mark`, `bugs report`; skill `ti-3ds-bugs`).
 
 Two modes, one report format (`src/bug.h`):
 - **Capture** (default): the screen and the 10-20 s before the bug as `pre.t3s` +

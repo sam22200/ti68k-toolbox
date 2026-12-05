@@ -3,7 +3,10 @@
 
 The paired 3DS posts its voice notes and bug reports here; voice goes to SamWhispers' whisper-server
 (`POST /inference`, multipart `file`, `response_format=json`, `language`), reports land in
-bug-reports/<report_id>/ (report.json, screenshot.png), deduplicated by id, exported to Markdown.
+<bugs root>/<report_id>/ (report.json, screenshot.png, states, replays), deduplicated by id,
+exported to <bugs root>/REPORT.md. The bugs root lives outside git and worktrees so that no
+branch or clean-up deletes it: $TI3DS_BUGS, else ti-bugs/ next to the main checkout
+(~/workspace/ti-bugs). Per report, triage.json (status open|fixed|test, severity, notes) is ours.
 
   gateway.py [--port 8790] [--dir DIR] [--whisper URL]
   GET  /health                -> {"ok", "whisper": "up"|"down", "whisper_url"}
@@ -20,6 +23,7 @@ English goes to --whisper-en / $WHISPER_URL_EN (8179, an English-only model) whe
 ggml-small.en.bin (EN), found in SamWhispers/tools/whisper.cpp.
 """
 import argparse
+import calendar
 import subprocess
 import email.parser
 import email.policy
@@ -117,6 +121,35 @@ def to_16k_mono(wav_bytes):
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
         w.writeframes(struct.pack(f'<{len(s)}h', *s))
     return buf.getvalue()
+
+
+def bugs_root():
+    """$TI3DS_BUGS, else ti-bugs/ next to the main checkout (not inside a worktree)."""
+    if os.environ.get('TI3DS_BUGS'):
+        return os.path.expanduser(os.environ['TI3DS_BUGS'])
+    try:
+        common = subprocess.run(['git', '-C', HERE, 'rev-parse', '--path-format=absolute', '--git-common-dir'],
+                                capture_output=True, text=True, timeout=10).stdout.strip()
+        if common:
+            return os.path.join(os.path.dirname(os.path.dirname(common)), 'ti-bugs')
+    except OSError:
+        pass
+    return os.path.expanduser('~/ti-bugs')
+
+
+SEVERITIES = ('urgent', 'important', 'moyen', 'mineur')
+
+
+def triage(d, meta=None):
+    """triage.json of a report (ours, never sent by the console); severity guessed from the
+    description's first words when not set (the tester says "bug urgent", "bug moyen"...)."""
+    p = os.path.join(d, 'triage.json')
+    t = json.load(open(p, encoding='utf-8')) if os.path.exists(p) else {}
+    if not t.get('severity') and meta is not None:
+        words = (meta.get('description') or '').lower()[:80]
+        t['severity'] = next((w for w in SEVERITIES if w in words), '')
+    t.setdefault('status', 'open')
+    return t
 
 
 def audio_ctx(wav16):
@@ -327,20 +360,54 @@ def reports(root):
 
 
 def markdown(root, out):
-    """All reports as one Markdown file next to them: text, pictures, replay verdicts."""
+    """All reports as one Markdown file in the bugs root: an index table (open bugs first, by
+    severity), then one section per report grouped by session; tests listed last."""
     base = os.path.dirname(os.path.abspath(out))
     rel = lambda p: os.path.relpath(p, base)
-    lines = ['# FFT 68k: bugs reported from the 3DS', '']
+    rank = {w: i for i, w in enumerate(SEVERITIES)}
+    items = []
     for m in reports(root):
-        d = m['_dir']
+        t = triage(m['_dir'], m)
         rp = {}
-        if os.path.exists(os.path.join(d, 'replay.json')):
-            rp = json.load(open(os.path.join(d, 'replay.json')))
-        lines += [f"## {m.get('title') or m['report_id']}", '',
+        if os.path.exists(os.path.join(m['_dir'], 'replay.json')):
+            rp = json.load(open(os.path.join(m['_dir'], 'replay.json')))
+        items.append((m, t, rp))
+    real = [x for x in items if x[1]['status'] != 'test']
+    tests = [x for x in items if x[1]['status'] == 'test']
+    real.sort(key=lambda x: (x[1]['status'] != 'open', rank.get(x[1]['severity'], 9), x[0].get('created_at', '')))
+    def local(m):                                       # received_at is UTC: the PC's local time reads better
+        r = m.get('received_at')
+        if not r:
+            return m.get('created_at', '?')
+        try:
+            return time.strftime('%Y-%m-%d %H:%M', time.localtime(calendar.timegm(time.strptime(r, '%Y-%m-%dT%H:%M:%SZ'))))
+        except ValueError:
+            return r
+    verdict = lambda rp: ', '.join(f"{'rejeu' if k == 'timeline' else 'avant'} {'exact' if v.get('match') else 'DIVERGE' if v.get('match') is False else '?'}"
+                                   for k, v in rp.items()) or '-'
+    lines = ['# FFT 68k: bugs reported from the 3DS', '',
+             f'{len(real)} reports ({sum(1 for x in real if x[1]["status"] == "open")} open), {len(tests)} tests. '
+             'Triage in each `<id>/triage.json`; regenerate with `ti-3ds bugs report`.', '',
+             '| # | When | Severity | Status | Summary | Replay | Id |', '|---|---|---|---|---|---|---|']
+    for n, (m, t, rp) in enumerate(real, 1):
+        summ = ' '.join((m.get('description') or m.get('title') or '').split())[:90].replace('|', '/')
+        lines.append(f"| {n} | {local(m)} | {t['severity'] or '-'} | {t['status']} | "
+                     f"{summ} | {verdict(rp)} | [`{m['report_id']}`](#{m['report_id']}) |")
+    lines.append('')
+    session = None
+    for m, t, rp in sorted(real, key=lambda x: x[0].get('received_at', x[0].get('created_at', ''))):
+        parts = (m.get('title') or '').split('_')
+        s_ = parts[2] if len(parts) >= 4 else '-'
+        if s_ != session:
+            session = s_
+            lines += [f'## Session {session}', '']
+        d = m['_dir']
+        lines += [f'<a id="{m["report_id"]}"></a>', f"### {m.get('title') or m['report_id']}", '',
+                  f"- **Severity / status**: {t['severity'] or '-'} / {t['status']}" + (f" - {t['notes']}" if t.get('notes') else ''),
                   f"- **Mode**: {m.get('mode', 'snapshot')}" + (f" ({m.get('timeline_frames')} frames)" if m.get('mode') == 'timeline' else ''),
-                  f"- **When**: {m.get('created_at', '?')}",
-                  f"- **Build**: {m.get('game_build') or '?'} - emulator {m.get('emulator_build') or '?'}",
-                  f"- **Program**: {m.get('program') or '?'}", f"- **Id**: `{m['report_id']}`"]
+                  f"- **When**: {local(m)} (console clock {m.get('created_at', '?')})",
+                  f"- **Build**: {m.get('game_build') or '?'} - emulator {m.get('emulator_build') or '?'} - program {m.get('program') or '?'}",
+                  f"- **Id**: `{m['report_id']}`"]
         for key, label in (('timeline', 'Replay'), ('pre_roll', 'Before the bug (10-20 s)')):
             if key in rp:
                 v = rp[key]
@@ -349,13 +416,47 @@ def markdown(root, out):
         att = [a for a in ATTACHMENTS if os.path.exists(os.path.join(d, a))]
         if att:
             lines.append('- **Files**: ' + ', '.join(f'[{a}]({rel(os.path.join(d, a))})' for a in att))
-        lines += ['', (m.get('description') or '(no description)').strip(), '']
+        lines += ['', '> ' + ' '.join((m.get('description') or '(no description)').split()), '']
         for name in ('screenshot.png', 'timeline.gif', 'preroll.gif'):
             if os.path.exists(os.path.join(d, name)):
                 lines += [f"![{name}]({rel(os.path.join(d, name))})", '']
         lines += [f"Reproduce: `ti-3ds bugs load {m['report_id']}`" + (' (`--pre` for the moments before)' if 'pre.t3s' in att else ''), '']
+    if tests:
+        lines += ['## Tests (not bugs)', ''] + [f"- `{m['report_id']}` {m.get('title')}: {' '.join((m.get('description') or '').split())[:60]}" for m, t, rp in tests] + ['']
     open(out, 'w', encoding='utf-8').write('\n'.join(lines))
     return out
+
+
+def collect(root):
+    """Every report on the paired console's SD that the bugs root lacks (or lacks states of):
+    the light part, then the states (T3SD rebuilt), then the replay; REPORT.md regenerated."""
+    pair = json.load(open(PAIRING))
+    def get(path, raw=True):
+        r = urllib.request.Request(f"http://{pair['host']}/fs/{path}", headers={'X-TI3DS-Token': pair.get('token', '')})
+        d = urllib.request.urlopen(r, timeout=120).read()
+        return d if raw else json.loads(d)
+    new = states = 0
+    for e in get('bug-reports/', False)['entries']:
+        rid = e['name']
+        if not e['dir'] or rid.startswith('.'):
+            continue
+        names = {f['name'] for f in get(f'bug-reports/{rid}/', False)['entries']}
+        if 'report.json' not in names:
+            continue
+        d = os.path.join(root, rid)
+        if not os.path.isdir(d):
+            meta = json.loads(get(f'bug-reports/{rid}/report.json'))
+            light = {n: get(f'bug-reports/{rid}/{n}') for n in names if n in ATTACHMENTS and not n.endswith('.t3s')}
+            write_report(root, meta, light)
+            new += 1
+        for n in sorted(names):
+            if n.endswith('.t3s') and n in ATTACHMENTS and not os.path.exists(os.path.join(d, n)):
+                attach(root, rid, n, get(f'bug-reports/{rid}/{n}'))
+                states += 1
+        if not os.path.exists(os.path.join(d, 'replay.json')):
+            analyse(root, rid)
+    markdown(root, os.path.join(root, 'REPORT.md'))
+    return new, states
 
 
 def start_whisper(threads):
@@ -481,13 +582,14 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--port', type=int, default=8790)
-    ap.add_argument('--dir', default=os.path.join(HERE, 'bug-reports'))
+    ap.add_argument('--dir', default=None, help='the bugs root (default: $TI3DS_BUGS or ti-bugs/ next to the main checkout)')
     ap.add_argument('--whisper')
     ap.add_argument('--whisper-en')
     ap.add_argument('--start-whisper', action='store_true', help="run SamWhispers' whisper-server (FR + EN)")
     ap.add_argument('--threads', type=int, default=8)
     ap.add_argument('--markdown', metavar='OUT', help='write the Markdown report and exit')
     ap.add_argument('--replay', metavar='ID', help='replay a stored report (GIF, verdict) and exit')
+    ap.add_argument('--collect', action='store_true', help='pull the reports the console has and the root lacks, then exit')
     a = ap.parse_args()
     if a.whisper:
         os.environ['WHISPER_URL'] = a.whisper
@@ -495,7 +597,10 @@ def main():
         os.environ['WHISPER_URL_EN'] = a.whisper_en
     if a.start_whisper:
         start_whisper(a.threads)
+    a.dir = a.dir or bugs_root()
     os.makedirs(a.dir, exist_ok=True)
+    if a.collect:
+        n, st = collect(a.dir); print(f'{n} new reports, {st} states, index {os.path.join(a.dir, "REPORT.md")}'); return
     if a.markdown:
         print(markdown(a.dir, a.markdown)); return
     if a.replay:
