@@ -6,7 +6,7 @@ UI and ZX0 converters; only a single chapel viewpoint is retained. Actor records
 are deduplicated *before* compression; mirrored poses share the same record.
 """
 from pathlib import Path
-import argparse, contextlib, json, os, struct, sys
+import argparse, contextlib, hashlib, json, os, struct, sys
 import numpy as np
 from scipy import ndimage
 from PIL import Image
@@ -290,10 +290,13 @@ def dialogue(disc,files,chapel_tiles,cam,scene_pose):
     return beats
 
 def main():
-    ap=argparse.ArgumentParser(__doc__);ap.add_argument('disc');ap.add_argument('--reuse-scenes',action='store_true');ap.add_argument('--facings-only',action='store_true');args=ap.parse_args();OUT.mkdir(parents=True,exist_ok=True)
+    ap=argparse.ArgumentParser(__doc__);ap.add_argument('disc');ap.add_argument('--reuse-scenes',action='store_true');ap.add_argument('--facings-only',action='store_true')
+    ap.add_argument('--units',type=Path,help='the frozen Orbonne roster (manifest/opening-units.json) instead of event-05.state')
+    ap.add_argument('--write-units',type=Path,help='freeze event-05.state\'s roster into this JSON, then build');args=ap.parse_args();OUT.mkdir(parents=True,exist_ok=True)
     disc,files=extract.disc_files(args.disc);read=lambda s:disc.read(*files[s]);extract.SOURCE_CAMERA=True
     import oracle
-    p=oracle.PSX(args.disc);p.load(str(REF/'event-05.state'))
+    p=None if args.units else oracle.PSX(args.disc)
+    if p:p.load(str(REF/'event-05.state'))
     if args.facings_only:
         import re
         header=(OUT/'battle.h').read_text()
@@ -313,7 +316,12 @@ def main():
         return
     # Confirm actor files against the original's resolved sheet table and packed body.
     bat=read('BATTLE.BIN');source=[];bd=battle.Disc(args.disc)
-    for i in range(11):
+    if args.units:
+        # The generics' raw stats, names, birthdays and equipment are the original's
+        # random rolls in that run: frozen once as a decision of the port
+        # (STUDIO_PLAN.md P1), so this step needs no emulator state.
+        fx=json.loads(args.units.read_text());assert fx['schema']=='FFT_OPENING_UNITS_1';source=fx['units']
+    for i in range(0 if args.units else 11):
         a=oracle.UNITS+i*448;r=lambda o,k=1:p.read(a+o,k)
         sheet=r(0x15f);lba,size=struct.unpack_from('<II',bat,0x80094cd4-battle.BAT+8*sheet)
         path=next(k for k,v in files.items() if v[0]==lba);assert path=='BATTLE/'+CHARS[GFX[i]][1]+'.SPR',(i,path)
@@ -334,6 +342,11 @@ def main():
         source.append(dict(gfx=GFX[i],job=r(3),type=1 if r(6)&64 else 0,level=r(0x22),brave=r(0x24),faith=r(0x26),day=r(8,2)&511,
                            x=r(0x47),z=r(0x48),face=battle.FACE[r(0x49)&3],team=0 if i==0 else 1 if 5<=i<=9 else 2,
                            eq=eq,raw=raw,name=name,ct=0,exp=r(0x21),zodiac=r(9)>>4,stats=got))
+    if args.write_units:
+        args.write_units.parent.mkdir(parents=True,exist_ok=True)
+        args.write_units.write_text(json.dumps(dict(schema='FFT_OPENING_UNITS_1',
+            source='opening_oracle.py --story, x/opening/reference/event-05.state, frozen',
+            state_sha256=hashlib.sha256((REF/'event-05.state').read_bytes()).hexdigest(),units=source),indent=1)+'\n')
     # Data tables for the common combat model. No fixture positions leak into code.
     jobs=sorted({u['job'] for u in source});items=sorted({v for u in source for v in u['eq'] if v!=255})
     sets=[('Guts',[0,1,2]),('Holy Sword',[3]),('Dark Sword',[4]),('Battle Skill',[5,6]),('Charge',[7,8]),('Item',[9,10]),('Basic Skill',[1,11])]
@@ -478,3 +491,10 @@ if __name__=='__main__':
     subprocess.run([sys.executable,HERE/'tools/common_actors.py'],check=True)  # ffca/ffcb/ffcw, shared
     subprocess.run([sys.executable,HERE/'tools/chapter_desc.py','opening'],check=True)  # its descriptor
     subprocess.run([sys.executable,HERE/'tools/scenes.py'],check=True)  # the scene player's sets
+    # The archive sizes once every bank above exists, over the shipped set (opening/Makefile
+    # BANKS) in a fixed order: a directory listing taken in main() depended on what an
+    # earlier build had left in data/ (two empty clones disagreed, 2026-12-04).
+    SHIPPED=('ffov0','ffov1','ffov2','ffov3','ffoa','ffoi','ffost','ffod','ffs0','ffcp','ffcu','ffcw','ffca','ffcb','ffcj')
+    report=json.loads((OUT/'storage.json').read_text())
+    report['archive']={n+'.bin':(OUT/(n+'.bin')).stat().st_size for n in SHIPPED}
+    (OUT/'storage.json').write_text(json.dumps(report,indent=2)+'\n')
