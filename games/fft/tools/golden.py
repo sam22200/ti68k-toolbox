@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
 """The reference hashes of every file FFT generates from the disc (STUDIO_PLAN.md, P0.2).
 
-The extractor must turn the reference disc into exactly these files. `write` records
-today's tree; `check` compares a tree against the record and lists every file that is
-missing, extra or different -- the test `make from-iso` will run in an empty clone (P1.4).
+The extractor must turn the reference disc into exactly these files. The record is
+written in an EMPTY clone right after `make from-iso` (P1.4), so it holds what the
+extractor produces and nothing else; `check` then compares any tree with it.
 
-The set is every git-ignored file under games/fft except build products: compiled
-programs and module images (code, not disc data), test binaries, logs, saves, stamps
-and the review directories x/. Programs are hashed by the build's own checks.
+A development tree carries more: stale banks no rule writes any more, lab and
+fixture outputs (`make` targets of their own). `check` lists those as extra without
+failing; a missing or different file fails. Build products are never hashed:
+compiled programs and module images (code, not disc data), test binaries, logs,
+saves, stamps and the review directories x/. Programs are hashed by the build's
+own checks.
 
-usage: golden.py write|check [--tree ROOT] [--disc CUE] [--out FILE]
+`disc` checks the disc image against the record before anything is built: another
+dump or region would build for ten minutes and then differ everywhere.
+
+usage: golden.py write|check|disc [--tree ROOT] [--disc CUE] [--out FILE]
 """
 import argparse
 import hashlib
@@ -88,20 +94,30 @@ def check(args):
     if tc != record['toolchain']:
         print('toolchain differs:', json.dumps({k: (record['toolchain'].get(k), v)
                                                 for k, v in tc.items() if record['toolchain'].get(k) != v}))
-    ok = not (missing or extra or differ)
+    ok = not (missing or differ)  # extra: a dev tree's labs and stale banks (docstring)
     print(f'golden: {len(want) - len(missing) - len(differ)}/{len(want)} identical, '
           f'{len(missing)} missing, {len(differ)} different, {len(extra)} extra')
     sys.exit(0 if ok else 1)
 
 
+def disc(args):
+    want = json.loads(Path(args.out).read_text())['disc']
+    image = disc_image(Path(args.disc))
+    got = sha(image)
+    if got != want['sha256']:
+        sys.exit(f'golden: {image.name} is not the reference disc ({got[:16]}..., want {want["name"]} '
+                 f'{want["sha256"][:16]}...)')
+    print(f'golden: disc {image.name} is the reference')
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    p.add_argument('action', choices=('write', 'check'))
+    p.add_argument('action', choices=('write', 'check', 'disc'))
     p.add_argument('--tree', default=REPO)
     p.add_argument('--disc', default=DISC)
     p.add_argument('--out', default=GOLDEN)
     args = p.parse_args()
-    (write if args.action == 'write' else check)(args)
+    {'write': write, 'check': check, 'disc': disc}[args.action](args)
 
 
 if __name__ == '__main__':

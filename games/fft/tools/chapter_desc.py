@@ -416,5 +416,7 @@ if __name__ == '__main__':
     for chapter in sys.argv[1:]:
         build(chapter)
         if chapter == 'campaign':
-            dump_water(); build(chapter)
+            # the water dump is compiled against chapters.h: refresh it with the descriptor
+            # just built, or a tree where it is new compiles too small a map (2026-12-04)
+            maxima(); dump_water(); build(chapter)
     maxima()

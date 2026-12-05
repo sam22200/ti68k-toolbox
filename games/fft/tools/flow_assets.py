@@ -100,13 +100,29 @@ def deployment(p):
 
 
 def main():
-    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('disc');ap.add_argument('state',type=Path)
+    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('disc');ap.add_argument('state',type=Path,nargs='?')
     ap.add_argument('--legacy-serif',action='store_true',help='Historical whole-line strip control')
     ap.add_argument('--out',type=Path)
-    args=ap.parse_args();p=oracle.PSX(args.disc);p.load(str(args.state))
-    assert oracle.var(p,oracle.EVENT)==9
+    ap.add_argument('--fixture',type=Path,help='the frozen roster/deployment (manifest/flow-roster.json) instead of a state')
+    ap.add_argument('--write-fixture',type=Path,help='freeze the state\'s roster/deployment into this JSON, then build')
+    args=ap.parse_args()
+    if args.fixture:
+        # The recruits' raw stats, the inventory and the deployment record are the
+        # original's random rolls at the Gariland door: frozen once as a decision of
+        # the port (STUDIO_PLAN.md P1), so the extractor needs no emulator here.
+        fx=json.loads(args.fixture.read_text());assert fx['schema']=='FFT_FLOW_ROSTER_1'
+        boot=bytes.fromhex(fx['roster']);deploy=bytes.fromhex(fx['deploy']);info=fx['deployment']
+        state_sha=fx['state_sha256']
+    else:
+        p=oracle.PSX(args.disc);p.load(str(args.state))
+        assert oracle.var(p,oracle.EVENT)==9
+        boot=roster(p);deploy,info=deployment(p);state_sha=hashlib.sha256(args.state.read_bytes()).hexdigest()
+        if args.write_fixture:
+            args.write_fixture.parent.mkdir(parents=True,exist_ok=True)
+            args.write_fixture.write_text(json.dumps(dict(schema='FFT_FLOW_ROSTER_1',
+                source='oracle.boot Gariland deployment door (mandalia_preflight.py), frozen',
+                state_sha256=state_sha,roster=boot.hex(),deploy=deploy.hex(),deployment=info),indent=1)+'\n')
     disk,files=extract.disc_files(args.disc);d=battle.Disc(args.disc)
-    boot=roster(p);deploy,info=deployment(p)
     # Orbonne has no result sequence. Gariland metadata follows native unit order.
     rewards=bytearray((0,4,3))+bytes(22)+bytes((1,255,255))
     for i in range(11):
@@ -130,7 +146,7 @@ def main():
         struct.pack_into('>H',body,4+2*i,len(body));body+=data
     out=args.out or HERE/'campaign/data/ffflow.bin';out.parent.mkdir(parents=True,exist_ok=True);out.write_bytes(body)
     report=dict(source='Unmodified original recruitment/deployment state; disc ENTD/text/price tables',
-                state_sha256=hashlib.sha256(args.state.read_bytes()).hexdigest(),
+                state_sha256=state_sha,
                 starting_money=2000,party_members=7,deployment=info,bytes=len(body),
                 starting_party='Fixed observed source roster; no claim of native random recruitment equality')
     report_path=HERE/'campaign/x/qa/flow-source.json';report_path.parent.mkdir(parents=True,exist_ok=True)

@@ -133,3 +133,17 @@ def build(cue, out):
                 source_scope='Retail job/sheet/SHP/direct SEQ records and original monster names; static first idle only',
                 proposal='One selected palette per family; uniform fit at most0.6, 32x26 thumbnail, 32x29 portrait',
                 shipping=False, optimized=False)
+
+
+if __name__ == '__main__':
+    # The selected-family bank and its rows, as monster_formation_bank.py and
+    # monster_body_assets.py read them (campaign/Makefile). The selection itself is the
+    # code above (REPRESENTATIVE_JOBS, the palette and fit rules), so this is
+    # reproducible from the disc alone (STUDIO_PLAN.md P1).
+    import json
+    import sys
+    from pathlib import Path
+    cue, out = sys.argv[1], Path(sys.argv[2])
+    out.mkdir(parents=True, exist_ok=True)
+    report = build(cue, out)
+    write_changed(out/'results.json', (json.dumps(report, indent=2)+'\n').encode())

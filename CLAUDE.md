@@ -96,6 +96,11 @@ debug flags (hidden DEBUG page: Settings then [alpha]). That page's **Cast actio
 unit, ally or enemy, perform one of its own actions on demand -- how a combat effect is put on
 screen without waiting for the AI. Saves, skips, the page: `games/fft/campaign/CORE_PACKAGES.md`.
 
+**FFT from the disc alone:** `make -C games/fft from-iso` rebuilds every FFT data file and
+both packages in an empty clone (~10 min: checks the disc hash, fetches the pinned
+decompilation, builds the pinned PS1 core, ends with `tools/golden.py check` against
+`games/fft/manifest/golden.json`). Random rolls live in `games/fft/manifest/*.json`.
+
 **FFT campaign packaging:** `make -C games/fft/campaign packages` builds separate core and
 chapter groups. `make chapter-package` in that directory reuses an existing core without
 compiling it. A finished chapter marks the save, says on the world map which
