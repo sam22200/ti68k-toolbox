@@ -35,6 +35,25 @@ description: Write, compile, optimise or port C code (GCC4TI/TIGCC) for the TI-8
   an injection door (`game_scenario(n)`) per game; TI checks without UI under `ti-cycles`
   (`make cycles`, `make xcheck`: the TI binary's screen equal to the PC's, per scenario).
 
+- **Checks assert on state, not pixels** (the user, 2026-12-04): a test or check proves its
+  rule from what is in memory -- game state fields (`st.mode`, `st.reach`, `wm.screen`, a
+  fade counter), a PC-only hook macro that is empty by default (zero TI bytes) and counts a
+  routine's calls in the check (`GLINTS_HOOK` in `games/fft/fft.c`, `check_glints_pan.c`),
+  RAM read through `fftmem.py` / `ti-mem` on the emulators. Read pixels (`sw_level`,
+  `sw_checksum`, a PNG, a screenshot) only when the look itself is the rule: a reviewed render
+  locked by its checksum, PC/TI framebuffer equality (`xcheck`), an art review. When a check
+  seems to need a picture, add the missing state field or hook instead. Prove the check by
+  breaking the fix on purpose and watching it fail.
+- **Keep the check suites current** (the user, 2026-12-04): a new check is wired into the
+  game's `make test` (FFT: also `guard` when it guards the battle) and listed where its skill
+  keeps the suite (FFT: `fft-combat-checks`' table); a check that went stale is fixed or
+  removed, not left failing. FFT: `guard`'s PC checks are all in `test` too, `real-check` only
+  in `guard`; run both at once with `make test-guard-j` (~50 s, `fft-combat-checks`).
+  **A new check is written to run in parallel**: inputs declared as prerequisites (never
+  generated in its recipe), outputs of its own, shared directories touched only under the
+  suite's lock, no dependence on another check or on the optimisation level; FFT's list:
+  `fft-combat-checks`, "Running the suites in parallel".
+
 ## Scope validation to the change
 
 Use the affected mechanic and its direct dependency closure. Start with a small
