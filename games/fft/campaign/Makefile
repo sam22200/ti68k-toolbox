@@ -673,6 +673,15 @@ data/ffgv0.bin data/ffgv1.bin data/ffgv2.bin data/ffgv3.bin &: ../tools/campaign
 	$(PY) ../tools/contour_assets.py --attach data/ffgv0.bin
 	for v in 0 1 2 3; do $(PY) ../tools/band_views.py lzsa1 --rows 16 data/ffgv$$v.bin data/ffgv$$v.bin; done
 	touch data/ffgv0.bin data/ffgv1.bin data/ffgv2.bin data/ffgv3.bin
+# ffgv0 carries contour.h's archive tail, and contour.h is regenerated after the views
+# (fft.c, config.inc, creature_art.h): re-attached before anything reads them, or the
+# water dump finds no tail and no map (chapter_desc.py exits 1) and the packages see
+# artwork that differs from ffcu, as a tree built before 2026-12-04 did. The opening's
+# `banks` does the same for ffov0. Idempotent: rewrites the bank only when it changed.
+x/ffgv0-tail: ../contour.h data/ffgv0.bin
+	$(PY) ../tools/contour_assets.py --attach data/ffgv0.bin
+	@mkdir -p x && touch $@
+data/ffgv0.89y: x/ffgv0-tail
 
 # One decoded effect, baked into the frames the TI blits (games/fft/fx_baked.inc).
 # E163 is Stasis Sword; its keep set is the one `--ti-roles` and a human settled on.
@@ -930,7 +939,7 @@ effects-check: $(FX_MANIFEST)
 	$(PY) ../tools/effect_manifest.py check
 
 
-data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin
+data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin | x/ffgv0-tail
 	$(PY) ../tools/chapter_desc.py campaign
 
 data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin &: ../tools/module.py battle.c ../fft.c ../fft.h ../core_limits.h ../chapter.h ../module.h ../unit_card.h ../choice_menu.h ../action_effect.h ../status_rules.h ../status_policy.h ../status_unit.h ../status_lifetime.h ../status_control.h ../reflect_rules.h ../common.h $(wildcard ../*.inc ../*.h *.inc *.h) ../opening/opening.inc
