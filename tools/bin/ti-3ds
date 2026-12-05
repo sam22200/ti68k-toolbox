@@ -41,7 +41,10 @@ Target: TI3DS_HOST / TI3DS_TOKEN override the pairing (default 127.0.0.1:8089 = 
   ti-3ds log [-n N] [-f]                 the emulator's journal (-f: follow)
   ti-3ds cpu                             68000 registers, SR, the words at PC (remote debug)
   ti-3ds gateway [--start-whisper]       the PC bug-report gateway (tools/ti3ds/gateway.py, :8790)
-  ti-3ds bugs [list | report [OUT.md]]   reports received from the console, Markdown export
+  ti-3ds bugs [list | report [OUT.md]]   reports in the bugs root ($TI3DS_BUGS, else ti-bugs/ next to
+                                         the main checkout: outside git), REPORT.md index
+  ti-3ds bugs collect                    pull every report the console has and the root lacks
+  ti-3ds bugs mark ID open|fixed|test [severity=urgent|important|moyen|mineur] [note...]
   ti-3ds bugs replay ID                  replay its timeline / pre-roll on the PC: exact or not, GIF
   ti-3ds bugs load ID [--pre|--start]    put the console back where the bug was (or before it)
   ti-3ds bug [--title T] [--desc D]      a snapshot report made from here (Claude driving)
@@ -398,8 +401,35 @@ def cmd_bug(a):
         print(req('POST', '/bug?' + tail[1:]))
 
 
+def bugs_root():
+    """$TI3DS_BUGS, else ti-bugs/ next to the main checkout: outside git and worktrees (gateway.py)."""
+    if os.environ.get('TI3DS_BUGS'):
+        return os.path.expanduser(os.environ['TI3DS_BUGS'])
+    common = subprocess.run(['git', '-C', REPO, 'rev-parse', '--path-format=absolute', '--git-common-dir'],
+                            capture_output=True, text=True).stdout.strip()
+    return os.path.join(os.path.dirname(os.path.dirname(common)), 'ti-bugs') if common else os.path.expanduser('~/ti-bugs')
+
+
 def cmd_bugs(a):
-    root = os.path.join(T3, 'bug-reports')
+    root = bugs_root()
+    if a and a[0] == 'collect':
+        os.execv(sys.executable, [sys.executable, os.path.join(T3, 'gateway.py'), '--dir', root, '--collect'])
+    if a and a[0] == 'mark':                    # bugs mark ID open|fixed|test [severity=X] [note words...]
+        d = os.path.join(root, a[1])
+        p = os.path.join(d, 'triage.json')
+        if not os.path.isdir(d):
+            sys.exit(f'ti-3ds: no report {a[1]} in {root}')
+        t = json.load(open(p, encoding='utf-8')) if os.path.exists(p) else {}
+        t['status'] = a[2]
+        rest = [x for x in a[3:] if not x.startswith('severity=')]
+        for x in a[3:]:
+            if x.startswith('severity='):
+                t['severity'] = x.split('=', 1)[1]
+        if rest:
+            t['notes'] = ' '.join(rest)
+        json.dump(t, open(p, 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
+        print(a[1], t)
+        return
     if a and a[0] == 'replay':
         os.execv(sys.executable, [sys.executable, os.path.join(T3, 'gateway.py'), '--dir', root, '--replay', a[1]])
     if a and a[0] == 'load':
@@ -496,7 +526,7 @@ def main():
         print(req('POST', '/send', open(f, 'rb').read(), timeout=300))
         print(req('POST', '/run?prog=hw3patch&args=')); req('POST', '/wait')
     elif c == 'gateway':
-        os.execv(sys.executable, [sys.executable, os.path.join(T3, 'gateway.py'), '--dir', os.path.join(T3, 'bug-reports'), *a])
+        os.execv(sys.executable, [sys.executable, os.path.join(T3, 'gateway.py'), '--dir', bugs_root(), *a])
     elif c == 'bugs': cmd_bugs(a)
     elif c == 'bug': cmd_bug(a)
     elif c == 'mem':
