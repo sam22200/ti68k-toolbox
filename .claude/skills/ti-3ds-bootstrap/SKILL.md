@@ -83,7 +83,7 @@ running monitor through `cut`/`head` (they buffer until the end).
 | Circle pad down | screenshot to `sdmc:/ti89/shots/` |
 | Circle pad left | scale: x2, x2.4, full screen |
 | Circle pad right | anti-aliasing on/off |
-| Touch | Keyboard (every TI key), Commands, Files, Options (palette "TI 4 gris" = the greenish true greys, the default; filter; pairing; bugs) |
+| Touch | Keyboard (every TI key), Commands (Correctifs = the bug-fix verification menu), Files, Options (palette "TI 4 gris" = the greenish true greys, the default; filter; pairing; bugs) |
 
 ## Pitfalls
 

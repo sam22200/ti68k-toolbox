@@ -44,6 +44,7 @@ ti-3ds cpu                                      # registers + words at PC (remot
 ti-3ds erase ffpack; ti-3ds hw3patch; ti-3ds send x.89z; ti-3ds image TI89Titanium_OS.img
 ti-3ds gateway --start-whisper                  # receive bug reports (keep it running)
 ti-3ds bugs; ti-3ds bugs report                 # list, Markdown with screenshots
+ti-3ds bugs verify-push ID...                   # fixed bugs' states to the Correctifs menu (OK / KO)
 ```
 
 ## Bug reports from the console
@@ -70,6 +71,14 @@ ti-3ds bug --title T --desc D                   # a capture made from here
 ti-3ds bug start; ...keys...; ti-3ds bug stop   # a timeline driven from here
 tools/ti3ds/build/ti3ds-pc IMG --load start.t3s --replay inputs.log --png-dir D --every 2
 ```
+
+After fixes: `ti-3ds bugs verify-push ID[=STATE]...` sends per bug a state made on the fixed
+build (T3SD against the console's pushed build, `GET /fs/<base>?hash=1` finds it locally), the
+report's screenshot as a 160x100 RGB565 `thumb.bin` and its words to `sdmc:/ti89/verify/<id>/`;
+the tester loads each one from Commandes > Correctifs and answers OK / KO (+ a note), sent to the
+gateway (`POST /v1/verify/<id>`) into `triage.json`. Workflow: skill `ti-3ds-bugs`; API and
+layout: README "Bug-fix verification". The console loads T3SD states itself now (`t3s_load`
+rebuilds them from the base on its SD).
 
 For a hard case, replay it on the PC with `--png-dir` and read frames, or load `pre.t3s` on the
 console and step `ti-3ds frames N` while reading RAM: the replay runs the same cycles on both.
@@ -107,6 +116,15 @@ console and step `ti-3ds frames N` while reading RAM: the replay runs the same c
   sink_name=ti3ds_mic`) is created MUTED by PipeWire: `pactl set-sink-mute ti3ds_mic 0`, start
   Azahar with `TI3DS_MIC_SOURCE=ti3ds_mic.monitor`, play `paplay --device=ti3ds_mic sample.wav`
   while recording; unload the module afterwards. Silence in = 0 chars out, not a whisper fault.
+- devkitARM's GCC 16 (2026) makes patch 0005's `regs.regs` pointer (uae_u32 = unsigned long on
+  ARM) a hard error: `Makefile.3ds` builds the core with `-Wno-error=incompatible-pointer-types`.
+- `build-3ds.sh` runs in Docker with only `tools/ti3ds` mounted: in a worktree, copy
+  `upstream/` (and `build/gen/`) from the main checkout, never symlink them.
+- Azahar: the first click after the system keyboard's Qt dialog only gives the window its focus
+  (the console has no such step): click again.
+- Never let Azahar's ti3ds post verdicts or reports to the user's running gateway (:8790, the
+  real bugs root) in a test: point its `gateway` at a test gateway (`gateway.py --port 8791
+  --dir TMP`) and put the value back afterwards.
 - whisper-server needs `LD_LIBRARY_PATH` to SamWhispers' `build/src` and `build/ggml/src`
   (gateway.py sets it); port 8080 is taken on this PC, SamWhispers now uses 8178 (+8179 English).
 - Azahar's HLE sockets make every socket call cost about a frame: the 3DS host keeps them in a

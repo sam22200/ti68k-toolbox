@@ -180,7 +180,8 @@ that kind of task.
 - `ti-3ds-bootstrap`: the real New 3DS from nothing: app, image and pairing over its FTP
   (`ti-3ds install`), FFT pushed and launched, the session watched (`ti-3ds monitor --fft`).
 - `ti-3ds-bugs`: the bugs the user reports from the 3DS, kept for good in `~/workspace/ti-bugs`
-  (outside git): collect from the console, the `REPORT.md` index, triage, reproduce.
+  (outside git): collect from the console, the `REPORT.md` index, triage, reproduce, then
+  `bugs verify-push` the fixes (states on the fixed build) for the console's OK/KO menu.
 - `ti-port-sdl`: port an open SDL game (upstream pick, engine + tests on the PC, TI bench and run,
   graphics variants compared on screenshots, TI again, knowledge update, commit).
 - `ti-port-tibasic`: remake a TI-Basic game (FFA): extraction, understanding with the guide, part by
