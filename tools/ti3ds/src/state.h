@@ -15,7 +15,8 @@ int t3s_load_file(const char *path, char *err, size_t errlen);
 /* T3SD, a state for bug reports: a T3S1 whose Flash blocks equal to a base state's (the pushed
    build, which the PC has) are only marked (flag 2), so ~260 KB instead of ~2.9 MB; layout:
    "T3SD", u32 FNV-1a of the base file, u16 name length, base name (e.g. builds/x/state.t3s),
-   then the T3S1 bytes after its magic. gateway.py rebuilds the T3S1. 0 = not possible. */
+   then the T3S1 bytes after its magic. gateway.py rebuilds the T3S1; t3s_load takes one too, its
+   base read from the data folder (the bug-fix verification states, verify.h). 0 = not possible. */
 size_t t3s_delta(const uint8_t *st, size_t n, const uint8_t *base, size_t bn, const char *base_name, uint8_t **out);
 uint32_t t3s_fnv(const uint8_t *p, size_t n);
 

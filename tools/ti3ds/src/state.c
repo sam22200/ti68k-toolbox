@@ -14,6 +14,7 @@
 #include "keydefs.h"
 #include "state.h"
 #include "monitor.h"
+#include "session.h"
 
 #define MAGIC "T3S1"
 /* extension X1 (after the Flash blocks; older states load without it): what TiEmu keeps outside
@@ -55,6 +56,7 @@ static uint32_t get32(Rd *r)
 }
 
 uint32_t emu_image_id(void);
+static uint8_t *t3s_undelta(const uint8_t *d, size_t n, size_t *outn, char *err, size_t errlen);
 
 size_t t3s_save(uint8_t **out)
 {
@@ -122,6 +124,14 @@ int t3s_load(const uint8_t *buf, size_t len, char *err, size_t errlen)
     uint32_t v;
     int i, n, x3 = 0;
     uae_u16 x3_irc = 0, x3_ir = 0;
+    if (len >= 10 && !memcmp(buf, "T3SD", 4)) {         /* a delta: rebuilt from its base on the SD */
+        size_t n;
+        uint8_t *full = t3s_undelta(buf, len, &n, err, errlen);
+        if (!full) return -1;
+        i = t3s_load(full, n, err, errlen);
+        free(full);
+        return i;
+    }
     if (len < 24 || memcmp(buf, MAGIC, 4)) { snprintf(err, errlen, "not a ti3ds state"); return -1; }
     r.at = 4;
     if (get32(&r) != (uint32_t)tihw.calc_type || get32(&r) != emu_image_id()
@@ -363,4 +373,62 @@ size_t t3s_delta(const uint8_t *st, size_t n, const uint8_t *base, size_t bn, co
     free(bblk);
     *out = b.p;
     return b.n;
+}
+
+/* T3SD -> T3S1 (what gateway.py's rebuild_t3sd does on the PC): the base named inside is read from
+   the data folder and must still hash the same; NULL with err set otherwise */
+static uint8_t *t3s_undelta(const uint8_t *d, size_t n, size_t *outn, char *err, size_t errlen)
+{
+    size_t nl = n >= 10 ? (size_t)(d[8] | d[9] << 8) : 0, tn, bn = 0, sa, ba, at, bat;
+    uint32_t nb, bnb, i;
+    char name[1024], path[1300];
+    uint8_t *t, *base = NULL;
+    const uint8_t **bblk = NULL;
+    Buf b = { 0 };
+    FILE *f;
+    long l;
+    if (n < 10 + nl || nl >= sizeof name) { snprintf(err, errlen, "bad T3SD state"); return NULL; }
+    memcpy(name, d + 10, nl); name[nl] = 0;
+    if (strstr(name, "..") || name[0] == '/') { snprintf(err, errlen, "bad T3SD base %s", name); return NULL; }
+    snprintf(path, sizeof path, "%s/%s", session_root(), name);
+    if ((f = fopen(path, "rb"))) {
+        fseek(f, 0, SEEK_END); l = ftell(f); fseek(f, 0, SEEK_SET);
+        if (l > 0 && (base = malloc((size_t)l)) && fread(base, 1, (size_t)l, f) == (size_t)l) bn = (size_t)l;
+        fclose(f);
+    }
+    if (!bn) { free(base); snprintf(err, errlen, "base state %s missing", name); return NULL; }
+    if (t3s_fnv(base, bn) != rd32(d + 4)) { free(base); snprintf(err, errlen, "base state %s changed", name); return NULL; }
+    tn = n - 10 - nl + 4;                         /* the T3S1 with marked blocks */
+    if (!(t = malloc(tn))) { free(base); snprintf(err, errlen, "out of memory"); return NULL; }
+    memcpy(t, MAGIC, 4); memcpy(t + 4, d + 10 + nl, tn - 4);
+    sa = t3s_blocks_at(t, tn); ba = t3s_blocks_at(base, bn);
+    if (!sa || !ba) goto bad;
+    nb = rd32(t + sa); bnb = rd32(base + ba);
+    if (!(bblk = calloc(bnb ? bnb : 1, sizeof *bblk))) goto bad;
+    for (i = 0, bat = ba + 4; i < bnb; i++) {
+        if (bat + 4 > bn) goto bad;
+        if (rd32(base + bat)) { if (bat + 4 + 65536 > bn) goto bad; bblk[i] = base + bat + 4; bat += 65536; }
+        bat += 4;
+    }
+    put(&b, t, sa + 4);
+    for (i = 0, at = sa + 4; i < nb; i++) {
+        uint32_t fl;
+        if (at + 4 > tn) goto bad;
+        fl = rd32(t + at); at += 4;
+        if (fl == 2) {                            /* as in the base */
+            if (i >= bnb || !bblk[i]) goto bad;
+            put32(&b, 1); put(&b, bblk[i], 65536);
+        } else if (fl == 1) {
+            if (at + 65536 > tn) goto bad;
+            put32(&b, 1); put(&b, t + at, 65536); at += 65536;
+        } else put32(&b, 0);
+    }
+    put(&b, t + at, tn - at);
+    free(t); free(base); free(bblk);
+    *outn = b.n;
+    return b.p;
+bad:
+    free(t); free(base); free(bblk); free(b.p);
+    snprintf(err, errlen, "bad T3SD state");
+    return NULL;
 }

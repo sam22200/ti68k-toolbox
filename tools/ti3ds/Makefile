@@ -13,7 +13,7 @@ CORE := uae/newcpu.c uae/readcpu.c uae/fpp.c uae/missing.c uae/xmalloc.c \
         ti_hw/tichars.c hwpm.c images.c interface.c type2str.c
 PC_ONLY := state.c
 GENSRC := $(GEN)/cpudefs.c $(GEN)/cpustbl.c $(GEN)/cpuemu.c
-OURS := src/cycles.c src/profile.c src/monitor.c src/emu.c src/glib.c src/glue.c src/link.c src/state.c src/session.c src/http.c src/api.c src/png.c src/bug.c
+OURS := src/cycles.c src/profile.c src/monitor.c src/emu.c src/glib.c src/glue.c src/link.c src/state.c src/session.c src/http.c src/api.c src/png.c src/bug.c src/verify.c
 INC  := -Ishim -Isrc -I$(GEN) -I$(UP) -I$(UP)/uae -I$(UP)/ti_hw -I$(UP)/ti_sw -I$(UP)/dbg
 DEFS := -DNO_SOUND -DNO_GDB -D__inline__=inline
 CFLAGS ?= -O2 -g
