@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw, ImageFont
 NOTO = '/usr/share/fonts/truetype/noto/NotoSans-%s.ttf'
 DEJAVU = '/usr/share/fonts/truetype/dejavu/DejaVuSans%s.ttf'
 TEXT = [chr(c) for c in range(32, 127)] + list('éèêëàâäçôöùûüîïÉÈÊÀÂÇÔÙÛÎ°·’…«»θ÷−—')
-SYMBOLS = list('←→↑↓●▲▼◆✓×■▶⏺↶↷✎✕')
+SYMBOLS = list('←→↑↓●▲▼◀◆✓×■▶⏺↶↷✎✕')
 FONTS = [  # name, Noto weight, size, symbols too
     ('small', 'Regular', 9, False), ('body', 'Regular', 12, True), ('bold', 'Bold', 12, True),
     ('title', 'Bold', 15, True), ('huge', 'Bold', 30, False),
