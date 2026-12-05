@@ -1,6 +1,6 @@
 /* ti3ds 3DS host: the TI-89 Titanium LCD on the top screen; on the bottom one a touch keyboard,
    commands, files and settings, pairing, the journal and the bug reporter (snapshot or timeline,
-   annotation, dictation); the pad mapped to TI keys, the circle pad to shortcuts, the HTTP control
+   annotation, dictation), the bug-fix verification menu (verify.h); the pad mapped to TI keys, the circle pad to shortcuts, the HTTP control
    API on the Wi-Fi (http.c / api.c, as the PC host). Bug reports: bug.h, and the SamWhispers note
    (FFT68k_3DS_SamWhispers_Bug_Reporting_v2): voice to the paired PC's gateway, SD first, resent
    until the PC confirms. The UI follows the user's mockups: rounded anti-aliased widgets, Noto Sans
@@ -21,6 +21,7 @@
 #include "http.h"
 #include "png.h"
 #include "bug.h"
+#include "verify.h"
 #include "uifont.h"
 
 #define ROOT "sdmc:/ti89"
@@ -32,6 +33,7 @@
 #endif
 
 extern void (*api_host_info)(char *out, size_t n);
+extern void (*api_host_verify)(int open);
 static u16 top_img[TOP_W * SCR_H], bot_img[BOT_W * SCR_H];   /* framebuffer layout (rotated) */
 static int top_dirty = 1, bot_dirty = 1;
 static char toast[80];
@@ -199,7 +201,7 @@ static int text_wrap(const UiFont *f, int x, int y, int w, int maxlines, const c
 #define C_PEN RGB(230, 30, 40)
 
 /* icons, vector-drawn in a 16x16 box */
-enum { I_SAVE, I_LOAD, I_CAMERA, I_BUG, I_PAUSE, I_SPEED, I_RESET, I_HOME, I_LOG, I_POWER, I_FILE, I_STATE, I_MIC };
+enum { I_SAVE, I_LOAD, I_CAMERA, I_BUG, I_PAUSE, I_SPEED, I_RESET, I_HOME, I_LOG, I_POWER, I_FILE, I_STATE, I_MIC, I_CHECK };
 static void icon(int k, int x, int y, u16 c, u16 bg)
 {
     int i;
@@ -221,6 +223,9 @@ static void icon(int k, int x, int y, u16 c, u16 bg)
     case I_STATE: round_rect(x + 2, y + 2, 12, 12, 3, c); circle(x + 8, y + 8, 2.5f, bg); break;
     case I_MIC: circle(x + 8, y + 7, 5.5f, c); circle(x + 8, y + 7, 4, bg); fill(x + 2, y + 1, 12, 7, bg);
         round_rect(x + 5, y + 1, 6, 9, 3, c); fill(x + 7, y + 12, 2, 3, c); fill(x + 5, y + 14, 6, 1, c); break;
+    case I_CHECK: for (i = 0; i < 5; i++) fill(x + 2 + i, y + 7 + i, 3, 3, c);
+        for (i = 0; i < 9; i++) fill(x + 6 + i, y + 10 - i, 3, 3, c);
+        break;
     }
 }
 
@@ -329,11 +334,11 @@ static void render_top(void)
 
 /* the REC badge, drawn on the top framebuffer after the copy (never in captures) */
 /* the game is paused while the bug panels are open: say so on the top screen too */
-static void pause_banner(u16 *fb)
+static void pause_banner(u16 *fb, const char *msg)
 {
     target(fb, TOP_W);
     round_rect(8, 8, 384, 24, 12, RGB(20, 20, 24));
-    text(&font_bold, 18, 12, "Pause · rapport de bug en cours (B : annuler)", C_TXT);
+    text(&font_bold, 18, 12, msg, C_TXT);
     target(bot_img, BOT_W);
 }
 
@@ -425,7 +430,7 @@ static void draw_keyboard(void)
 /* ================= tabs, panels ================= */
 static const char *tabs[] = { "Clavier", "Commandes", "Fichiers", "Options" };
 static int tab;
-enum { P_NONE, P_PAIR, P_LOG, P_BUG, P_ANNOT };
+enum { P_NONE, P_PAIR, P_LOG, P_BUG, P_ANNOT, P_VERIFY };
 static int panel;
 
 #define MAXF 64
@@ -493,14 +498,15 @@ static const Opt *cat_opts(int c, int *n)
 typedef struct { const char *label; int icon; } Cmd;
 static const Cmd commands[] = {
     { "Sauver (rapide)", I_SAVE }, { "Charger (rapide)", I_LOAD }, { "Capture d'écran", I_CAMERA },
-    { "Signaler un bug", I_BUG }, { "Pause / reprendre", I_PAUSE }, { "Vitesse ×1 ×2 ×4", I_SPEED },
-    { "Reset calculatrice", I_RESET }, { "HOME + CLEAR", I_HOME }, { "Journal", I_LOG }, { "Quitter", I_POWER },
+    { "Signaler un bug", I_BUG }, { "Correctifs", I_CHECK }, { "Pause / reprendre", I_PAUSE },
+    { "Vitesse ×1 ×2 ×4", I_SPEED }, { "Reset calculatrice", I_RESET }, { "HOME + CLEAR", I_HOME }, { "Journal", I_LOG },
+    { "Quitter", I_POWER },
 };
-#define NCMDS 10
+#define NCMDS 11
 
 /* ================= bug reporter state ================= */
 static Bug bug;
-enum { REC_NONE, REC_NAME, REC_DESC };
+enum { REC_NONE, REC_NAME, REC_DESC, REC_NOTE };
 static int recording, prev_speed = 1;
 static u8 *micbuf;
 static const u32 micbuf_size = 0x30000;
@@ -510,6 +516,18 @@ static u32 rec_len;
 static char bug_status[96];
 static int bug_status_err;                  /* the status line in red: a failure the user must see */
 #define REC_MAX (16364u * 2u * 60u)
+
+/* bug-fix verification (verify.h): the set read from the SD with each screenshot at the LCD's size
+   (detail) and a 64x40 reduction (list); vsel = the bug shown in detail, -1 = the list */
+#define MAXV 48
+#define TH_W 160
+#define TH_H 100
+#define TL_W 64
+#define TL_H 40
+static VerifyItem vitems[MAXV];
+static u16 *vthumb[MAXV], *vthumb_s[MAXV];
+static int nv, vsel = -1, vscroll, vtodo, verdict_count, v_prev_speed = 1;
+static char vlast[40], vnote[400];
 
 /* annotation: strokes of points; a clear-all is a stroke too, so undo brings the drawing back */
 typedef struct { int start, count, clear; } Stroke;
@@ -532,7 +550,7 @@ static u64 retry_wait = 60000;
 static int dict_field;
 static u8 *dict_wav;
 static u32 dict_wav_len;
-static char dict_text[1024], dict_bug[20], send_dir[400];
+static char dict_text[1024], dict_bug[40], send_dir[400];
 static u64 dict_t0;                         /* when the audio left: the journal gives each dictation's time */
 static int pending_count, heavy_count;
 static volatile int bulk_yield;              /* set while a dictation or a send runs: the states wait */
@@ -544,6 +562,7 @@ static volatile int send_phase;              /* 0 idle, 1 writing to the SD, 2 p
 static size_t send_bytes;
 static char send_err[120];
 static void bug_close(void);
+static void verify_resave_note(void);
 
 static const char *gateway(void) { return config_get("gateway", ""); }
 
@@ -650,6 +669,7 @@ static void count_pending(void)
     struct stat st;
     unsigned i;
     pending_count = heavy_count = 0;
+    verdict_count = verify_unsent();
     if (!d) return;
     while ((e = readdir(d))) {
         if (e->d_name[0] == '.') continue;
@@ -686,6 +706,38 @@ static int send_state(const char *dir, const char *id, const char *name)
     return st;
 }
 
+/* the tester's verdicts on the verification set, each to the gateway (POST /v1/verify/<id>, the
+   verdict.txt lines); "verdict-sent" marks the PC's yes (a 404, no such report there, too) */
+static int send_verdicts(void)
+{
+    DIR *d = opendir(ROOT "/verify");
+    struct dirent *e;
+    struct stat st;
+    int status = 0;
+    if (!d) return 0;
+    while ((e = readdir(d)) && !quitting) {
+        char path[300], mark[300], url[300], r[128];
+        u8 *data;
+        u32 n;
+        if (e->d_name[0] == '.') continue;
+        snprintf(path, sizeof path, ROOT "/verify/%s/verdict.txt", e->d_name);
+        snprintf(mark, sizeof mark, ROOT "/verify/%s/verdict-sent", e->d_name);
+        if (stat(path, &st) || !stat(mark, &st) || !(data = slurp(path, &n))) continue;
+        snprintf(url, sizeof url, "%s/v1/verify/%s", gateway(), e->d_name);
+        status = http_request_ex("POST", url, config_get("token", ""), "text/plain; charset=utf-8", data, n, r, sizeof r, 10, &quitting);
+        free(data);
+        if (status == 404 && !strstr(r, "no such report")) break;     /* an older gateway: later */
+        if (status == 200 || status == 201 || status == 404) {
+            FILE *f = fopen(mark, "w");
+            if (f) { fprintf(f, "%d\n", status); fclose(f); }
+            session_log("verify %s: verdict sent to the PC (%d)", e->d_name, status);
+            if (status == 404) status = 200;
+        } else break;
+    }
+    closedir(d);
+    return status;
+}
+
 static int resend(void)
 {
     DIR *d;
@@ -696,6 +748,7 @@ static int resend(void)
     unsigned i;
     snprintf(url, sizeof url, "%s/health", gateway());      /* the PC first: 2 s, not minutes */
     if (http_request_ex("GET", url, config_get("token", ""), NULL, NULL, 0, r, sizeof r, 2, &quitting) != 200) return -1;
+    if (verdict_count && (status = send_verdicts()) != 200 && status != 201 && status) return status;
     for (pass = 0; pass < 2; pass++) {                    /* light reports first, then the states */
         if (!(d = opendir(ROOT "/bug-reports"))) return 0;
         while ((e = readdir(d))) {
@@ -766,18 +819,20 @@ static void job_poll(void)
         threadJoin(j->th, U64_MAX);
         threadFree(j->th);
         if (k == JOB_TRANSCRIBE) {
-            int here = (panel == P_BUG || panel == P_ANNOT) && !strcmp(dict_bug, bug.id);
+            int here = dict_field == REC_NOTE ? panel == P_VERIFY && vsel >= 0 && !strcmp(dict_bug, vitems[vsel].id)
+                                              : (panel == P_BUG || panel == P_ANNOT) && !strcmp(dict_bug, bug.id);
             if (!here) session_log("bug dictation dropped: its report was closed");
             else if (j->status == 200) {
                 json_text(dict_text, t, sizeof t);
                 if (!t[0]) snprintf(bug_status, sizeof bug_status, "Rien de reconnu, réessaie");
                 else {
-                    char *f = dict_field == REC_NAME ? bug.title : bug.desc;
-                    size_t cap = dict_field == REC_NAME ? sizeof bug.title : sizeof bug.desc;
+                    char *f = dict_field == REC_NAME ? bug.title : dict_field == REC_NOTE ? vnote : bug.desc;
+                    size_t cap = dict_field == REC_NAME ? sizeof bug.title : dict_field == REC_NOTE ? sizeof vnote : sizeof bug.desc;
                     if (dict_field == REC_NAME || !f[0]) snprintf(f, cap, "%s", t);
                     else { strncat(f, " ", cap - strlen(f) - 1); strncat(f, t, cap - strlen(f) - 1); }
                     snprintf(bug_status, sizeof bug_status, "Dictée ajoutée");
                     bug_status_err = 0;
+                    if (dict_field == REC_NOTE) verify_resave_note();
                 }
                 session_log("bug dictation: %d chars in %.1f s", (int)strlen(t), (osGetTime() - dict_t0) / 1000.0);
             } else {
@@ -812,6 +867,9 @@ static void job_poll(void)
         bot_dirty = 1;
     }
 }
+
+/* whose dictation it is: the open report, or the bug shown in the verification menu */
+static const char *rec_owner(void) { return panel == P_VERIFY && vsel >= 0 ? vitems[vsel].id : bug.id; }
 
 static void mic_start(int field)
 {
@@ -861,10 +919,11 @@ static void mic_stop(void)
     wav_header(dict_wav, rec_len, 16364);
     memcpy(dict_wav + 44, rec, rec_len);
     mkdir(ROOT "/bug-reports", 0777); mkdir(ROOT "/bug-reports/.drafts", 0777);
-    snprintf(path, sizeof path, ROOT "/bug-reports/.drafts/%s-%s.wav", bug.id, dict_field == REC_NAME ? "name" : "desc");
+    snprintf(path, sizeof path, ROOT "/bug-reports/.drafts/%s-%s.wav", rec_owner(),
+             dict_field == REC_NAME ? "name" : dict_field == REC_NOTE ? "note" : "desc");
     if ((f = fopen(path, "wb"))) { fwrite(dict_wav, 1, dict_wav_len, f); fclose(f); }
     if (!gateway()[0]) { snprintf(bug_status, sizeof bug_status, "Pas de PC appairé : audio gardé sur SD"); free(dict_wav); dict_wav = NULL; return; }
-    snprintf(dict_bug, sizeof dict_bug, "%s", bug.id);
+    snprintf(dict_bug, sizeof dict_bug, "%s", rec_owner());
     dict_t0 = osGetTime();
     snprintf(bug_status, sizeof bug_status, "Transcription sur le PC…");
     bug_status_err = 0;
@@ -996,6 +1055,7 @@ static void button(int x, int y, int w, int h, const char *label, int style)
     round_rect(x, y + 1, w, h, 8, RGB(12, 13, 16));
     if (style == 1) round_grad(x, y, w, h, 8, C_ACCENT2, C_ACCENT);
     else if (style == 2) round_grad(x, y, w, h, 8, RGB(240, 96, 100), C_DANGER);
+    else if (style == 3) round_grad(x, y, w, h, 8, RGB(98, 212, 114), C_OK);
     else { round_rect(x, y, w, h, 8, C_BORDER); round_grad(x + 1, y + 1, w - 2, h - 2, 7, C_SURF2, RGB(36, 39, 47)); }
     text_c(&font_bold, x, y + (h - font_bold.line) / 2 + 1, w, label, C_TXT);
 }
@@ -1139,6 +1199,77 @@ static void draw_log_panel(void)
     button(216, 200, 100, 28, "Fermer", 1);
 }
 
+/* the verification menu: a list (thumbnail, the bug's words, its verdict), then one bug in detail
+   (screenshot at the LCD's size, description, the fix, a note, load / OK / KO) */
+static int pill(int right, int y, const char *verdict)
+{
+    const char *t = !verdict[0] ? "À TESTER" : !strcmp(verdict, "ok") ? "OK" : "KO";
+    int w = text_w(&font_small, t) + 12;
+    round_rect(right - w, y, w, 15, 7, !verdict[0] ? C_WARN : !strcmp(verdict, "ok") ? C_OK : C_DANGER);
+    text(&font_small, right - w + 6, y + 1, t, verdict[0] ? C_TXT : C_INK);
+    return w;
+}
+
+static void thumb(int x, int y, int w, int h, const u16 *px)
+{
+    int i, j;
+    if (!px) { fill(x, y, w, h, RGB(60, 62, 70)); text_c(&font_small, x, y + h / 2 - 7, w, "pas de capture", C_MUTED); return; }
+    for (j = 0; j < h; j++) for (i = 0; i < w; i++) pset(x + i, y + j, px[j * w + i]);
+}
+
+static void draw_verify_panel(void)
+{
+    char t[160];
+    int i;
+    if (vsel < 0 || vsel >= nv) {
+        header("Vérifier les correctifs", C_OK);
+        snprintf(t, sizeof t, "%d / %d", nv - vtodo, nv);
+        if (nv) text(&font_small, 34 + text_w(&font_title, "Vérifier les correctifs"), 9, t, C_MUTED);
+        button(262, 3, 54, 20, "Fermer", 0);
+        if (!nv) { text_wrap(&font_body, 12, 40, 296, 4, "Aucun correctif à vérifier. Sur le PC : ti-3ds bugs verify-push ID…", C_MUTED); return; }
+        for (i = 0; i < 4 && vscroll + i < nv; i++) {
+            const VerifyItem *v = &vitems[vscroll + i];
+            int y = 30 + i * 47, pw;
+            round_border(4, y, 284, 44, 8, C_SURF, C_BORDER);
+            thumb(8, y + 2, TL_W, TL_H, vthumb_s[vscroll + i]);
+            pw = pill(282, y + 4, v->verdict);
+            text_wrap(&font_bold, 78, y + 3, 282 - pw - 84, 1, v->desc[0] ? v->desc : v->title, C_TXT);
+            snprintf(t, sizeof t, "%s%s%s", v->title, v->severity[0] ? " · " : "", v->severity);
+            text_wrap(&font_small, 78, y + 25, 204, 1, t, C_MUTED);
+        }
+        button(292, 30, 24, 90, "▲", 0);
+        button(292, 124, 24, 90, "▼", 0);
+        return;
+    }
+    {
+        const VerifyItem *v = &vitems[vsel];
+        int rec = recording == REC_NOTE, busy = BUSY(JOB_TRANSCRIBE) && !strcmp(dict_bug, v->id);
+        snprintf(t, sizeof t, "Correctif %d / %d", vsel + 1, nv);
+        header(t, C_OK);
+        button(208, 3, 52, 20, "Liste", 0);
+        button(264, 3, 52, 20, "Fermer", 0);
+        round_rect(4, 30, TH_W + 4, TH_H + 4, 4, C_BORDER);
+        thumb(6, 32, TH_W, TH_H, vthumb[vsel]);
+        pill(316, 31, v->verdict);
+        text(&font_small, 174, 33, "BUG", C_MUTED);
+        text_wrap(&font_small, 174, 49, 142, 6, v->desc[0] ? v->desc : v->title, C_TXT);
+        snprintf(t, sizeof t, "Corrigé : %s", v->fix[0] ? v->fix : "(pas de note)");
+        text_wrap(&font_small, 6, 137, 308, 2, t, C_MUTED);
+        round_border(4, 165, 312, 24, 6, C_SURF2, rec ? C_DANGER : C_BORDER);
+        if (busy) snprintf(bug_status, sizeof bug_status, "Transcription sur le PC… %d s / 30", (int)((osGetTime() - dict_t0) / 1000));
+        if (rec || busy || bug_status[0]) text_wrap(&font_small, 10, 170, 268, 1, bug_status, rec || bug_status_err ? C_DANGER : C_WARN);
+        else if (vnote[0]) text_wrap(&font_body, 10, 168, 268, 1, vnote, C_TXT);
+        else text(&font_body, 10, 168, "Note (optionnelle), puis OK ou KO", C_MUTED);
+        circle(302, 177, 9, rec ? C_DANGER : C_ACCENT);
+        icon(I_MIC, 294, 169, C_TXT, rec ? C_DANGER : C_ACCENT);
+        button(4, 193, 118, 26, "▶ Charger", 1);
+        button(126, 193, 58, 26, "OK ✓", !strcmp(v->verdict, "ok") ? 3 : 0);
+        button(188, 193, 58, 26, "KO ✕", !strcmp(v->verdict, "ko") ? 2 : 0);
+        button(250, 193, 32, 26, "◀", 0);
+        button(284, 193, 32, 26, "▶", 0);
+    }
+}
+
 static void draw_tabs(void)
 {
     int i;
@@ -1158,17 +1289,24 @@ static void draw_bottom(void)
     if (panel == P_BUG) draw_bug_panel();
     else if (panel == P_PAIR) draw_pair_panel();
     else if (panel == P_LOG) draw_log_panel();
+    else if (panel == P_VERIFY) draw_verify_panel();
     else {
         draw_tabs();
         if (tab == 0) draw_keyboard();
         else if (tab == 1) {
             for (i = 0; i < NCMDS; i++) {
-                int x = 4 + (i % 2) * 158, y = 31 + (i / 2) * 37;
-                u16 ic = i == 3 ? C_DANGER : i == 9 ? C_MUTED : C_ACCENT2;
-                round_border(x, y, 154, 33, 8, C_SURF, C_BORDER);
-                round_rect(x + 6, y + 6, 22, 22, 6, C_SURF2);
-                icon(commands[i].icon, x + 9, y + 9, ic, C_SURF2);
-                text(&font_bold, x + 36, y + 8, commands[i].label, C_TXT);
+                int x = 4 + (i % 2) * 158, y = 31 + (i / 2) * 31;
+                u16 ic = i == 3 ? C_DANGER : i == 4 ? C_OK : i == 10 ? C_MUTED : C_ACCENT2;
+                round_border(x, y, 154, 28, 8, C_SURF, C_BORDER);
+                round_rect(x + 5, y + 3, 22, 22, 6, C_SURF2);
+                icon(commands[i].icon, x + 8, y + 6, ic, C_SURF2);
+                text(&font_bold, x + 34, y + 5, commands[i].label, C_TXT);
+                if (i == 4 && vtodo) {                 /* fixes waiting for the tester */
+                    char n[8];
+                    snprintf(n, sizeof n, "%d", vtodo);
+                    round_rect(x + 154 - 8 - text_w(&font_small, n) - 10, y + 7, text_w(&font_small, n) + 10, 15, 7, C_WARN);
+                    text(&font_small, x + 154 - 8 - text_w(&font_small, n) - 5, y + 8, n, C_INK);
+                }
             }
         } else if (tab == 2) {
             text(&font_small, 8, 31, "PARCOURIR LA CARTE SD", C_MUTED);
@@ -1238,8 +1376,9 @@ static void draw_bottom(void)
     else snprintf(line, sizeof line, "%s : %d", inet_ntoa(*(struct in_addr *)&ip), http_port());
     text(&font_body, 20, 224, line, C_TXT);
     if (emu_booted()) {
-        char wait[16] = "";                            /* reports waiting for the PC, kept short */
+        char wait[32] = "";                            /* reports waiting for the PC, kept short */
         if (pending_count) snprintf(wait, sizeof wait, "↑%d · ", pending_count);
+        if (vtodo) snprintf(wait + strlen(wait), sizeof wait - strlen(wait), "✓%d · ", vtodo);
         snprintf(line, sizeof line, "%s%.0f fps · %.0f %%%s", wait, host_fps, speed_pct, session_speed() ? "" : " · pause");
         text_r(&font_body, 314, 224, line, C_MUTED);
     }
@@ -1318,6 +1457,123 @@ static void unpair(void)
     say("PC oublié");
 }
 
+/* ---- the bug-fix verification menu (verify.h) ---- */
+static void verify_rescan(void)
+{
+    char keep[40];
+    int i, x, y;
+    snprintf(keep, sizeof keep, "%s", vsel >= 0 && vsel < nv ? vitems[vsel].id : "");
+    for (i = 0; i < nv; i++) { free(vthumb[i]); free(vthumb_s[i]); vthumb[i] = vthumb_s[i] = NULL; }
+    nv = verify_scan(vitems, MAXV);
+    vtodo = 0; vsel = -1;
+    for (i = 0; i < nv; i++) {
+        char path[200];
+        u32 n;
+        u8 *b;
+        if (!vitems[i].verdict[0]) vtodo++;
+        if (keep[0] && !strcmp(keep, vitems[i].id)) vsel = i;
+        snprintf(path, sizeof path, ROOT "/verify/%s/thumb.bin", vitems[i].id);
+        b = slurp(path, &n);
+        if (b && n == 8 + TH_W * TH_H * 2 && !memcmp(b, "T3TH", 4) && (b[4] | b[5] << 8) == TH_W && (b[6] | b[7] << 8) == TH_H
+            && (vthumb[i] = malloc(TH_W * TH_H * 2)) && (vthumb_s[i] = malloc(TL_W * TL_H * 2))) {
+            memcpy(vthumb[i], b + 8, TH_W * TH_H * 2);      /* RGB565 little-endian, as the framebuffer */
+            for (y = 0; y < TL_H; y++)                       /* the list's 64x40: a box average */
+                for (x = 0; x < TL_W; x++) {
+                    int x0 = x * TH_W / TL_W, x1 = (x + 1) * TH_W / TL_W, y0 = y * TH_H / TL_H, y1 = (y + 1) * TH_H / TL_H;
+                    int r = 0, g = 0, bl = 0, k = 0, u, w;
+                    for (w = y0; w < y1; w++) for (u = x0; u < x1; u++, k++) {
+                        u16 c = vthumb[i][w * TH_W + u];
+                        r += c >> 11; g += (c >> 5) & 63; bl += c & 31;
+                    }
+                    vthumb_s[i][y * TL_W + x] = (u16)((r / k) << 11 | (g / k) << 5 | (bl / k));
+                }
+        }
+        free(b);
+    }
+    if (vscroll > nv - 4) vscroll = nv > 4 ? nv - 4 : 0;
+    bot_dirty = 1;
+}
+
+static void verify_detail(int i)
+{
+    vsel = i;
+    snprintf(vlast, sizeof vlast, "%s", vitems[i].id);
+    snprintf(vnote, sizeof vnote, "%s", vitems[i].note);
+    bug_status[0] = 0; bug_status_err = 0;
+    if (vscroll > i) vscroll = i;
+    if (vscroll + 4 <= i) vscroll = i - 3;
+    bot_dirty = 1;
+}
+
+/* Commandes > Vérifier correctifs: back on the bug looked at last, the game paused meanwhile */
+static void verify_open(void)
+{
+    int i;
+    if (panel || !emu_booted()) return;
+    vsel = -1;
+    verify_rescan();
+    for (i = 0; i < nv; i++) if (vlast[0] && !strcmp(vlast, vitems[i].id)) verify_detail(i);
+    bug_status[0] = 0; bug_status_err = 0;
+    v_prev_speed = session_speed() ? session_speed() : 1;
+    session_set_speed(0);
+    panel = P_VERIFY;
+    session_log("verification menu opened (%d bugs, %d to test)", nv, vtodo);
+    bot_dirty = 1;
+}
+
+static void verify_close(void)
+{
+    if (recording) { MICU_StopSampling(); micExit(); recording = REC_NONE; }
+    session_set_speed(v_prev_speed);
+    panel = P_NONE;
+    bot_dirty = 1;
+}
+
+static void verify_load_sel(void)
+{
+    char err[160];
+    if (vsel < 0) return;
+    if (verify_load(vitems[vsel].id, err, sizeof err)) { snprintf(bug_status, sizeof bug_status, "%s", err); bug_status_err = 1; return; }
+    v_prev_speed = 1;                                   /* the game runs from there */
+    verify_close();
+    say("Teste, puis Commandes > Correctifs : OK / KO");
+}
+
+static void verify_mark(const char *verdict)
+{
+    const char *id = vitems[vsel].id;
+    if (BUSY(JOB_TRANSCRIBE) && !strcmp(dict_bug, id)) {
+        snprintf(bug_status, sizeof bug_status, "Dictée en cours : verdict possible dans quelques secondes"); bug_status_err = 0; return;
+    }
+    if (verify_set(id, verdict, vnote)) { snprintf(bug_status, sizeof bug_status, "Verdict non écrit sur la SD"); bug_status_err = 1; return; }
+    *bug_kick() = 1;                                    /* to the PC with the pending reports */
+    verify_rescan();
+    count_pending();
+    {   /* the toast, not the note field: the note stays visible */
+        char m[64];
+        snprintf(m, sizeof m, gateway()[0] ? "Verdict %s enregistré, envoi au PC" : "Verdict %s gardé sur SD (PC non appairé)",
+                 !strcmp(verdict, "ok") ? "OK" : "KO");
+        say(m);
+    }
+    bug_status[0] = 0; bug_status_err = 0;
+}
+
+/* a note typed or dictated after the verdict goes with it */
+static void verify_resave_note(void)
+{
+    if (vsel >= 0 && vitems[vsel].verdict[0] && strcmp(vnote, vitems[vsel].note)) verify_mark(vitems[vsel].verdict);
+}
+
+/* api_host_verify: a set pushed by the PC (open: show it), or a verdict given through the API */
+static void verify_changed(int open)
+{
+    char m[64];
+    verify_rescan();
+    count_pending();
+    if (open && panel == P_NONE && nv) { vlast[0] = 0; verify_open(); }
+    if (open) { snprintf(m, sizeof m, "Correctifs à vérifier : %d", vtodo); say(m); }
+}
+
 static void command(int i)
 {
     char err[120];
@@ -1326,13 +1582,14 @@ static void command(int i)
     case 1: if (session_state_load("quick", err, sizeof err)) say(err); else say("State « quick » chargé"); break;
     case 2: shot(); break;
     case 3: bug_open(BUG_SNAPSHOT); break;
-    case 4: session_set_speed(session_speed() ? 0 : 1); say(session_speed() ? "Reprise" : "Pause"); break;
-    case 5: session_set_speed(session_speed() >= 4 || !session_speed() ? 1 : session_speed() * 2);
+    case 4: verify_open(); break;
+    case 5: session_set_speed(session_speed() ? 0 : 1); say(session_speed() ? "Reprise" : "Pause"); break;
+    case 6: session_set_speed(session_speed() >= 4 || !session_speed() ? 1 : session_speed() * 2);
             snprintf(err, sizeof err, "Vitesse ×%d", session_speed()); say(err); break;
-    case 6: boot_image(); say("Reset"); break;
-    case 7: session_keys("HOME CLEAR CLEAR"); break;
-    case 8: panel = P_LOG; bot_dirty = 1; break;
-    case 9: quit = 1; break;
+    case 7: boot_image(); say("Reset"); break;
+    case 8: session_keys("HOME CLEAR CLEAR"); break;
+    case 9: panel = P_LOG; bot_dirty = 1; break;
+    case 10: quit = 1; break;
     }
 }
 
@@ -1405,11 +1662,34 @@ static void touch_annot(int x, int y, int down_edge)
     bot_dirty = 1;
 }
 
+static void touch_verify(int x, int y)
+{
+    int k;
+    if (recording) { mic_stop(); return; }
+    if (vsel < 0) {
+        if (hit(x, y, 262, 3, 54, 20)) verify_close();
+        else if (hit(x, y, 292, 30, 24, 90)) { if (vscroll > 0) vscroll--; }
+        else if (hit(x, y, 292, 124, 24, 90)) { if (vscroll + 4 < nv) vscroll++; }
+        else if (x < 288 && y >= 30 && y < 30 + 4 * 47 && (y - 30) % 47 < 44 && (k = vscroll + (y - 30) / 47) < nv) verify_detail(k);
+        return;
+    }
+    if (hit(x, y, 208, 3, 52, 20)) { vsel = -1; vlast[0] = 0; bug_status[0] = 0; }
+    else if (hit(x, y, 264, 3, 52, 20)) verify_close();
+    else if (hit(x, y, 284, 165, 32, 24)) mic_start(REC_NOTE);
+    else if (hit(x, y, 4, 165, 280, 24)) { edit_field(vnote, sizeof vnote, "Ce que tu as constaté (optionnel)", 0); verify_resave_note(); }
+    else if (hit(x, y, 4, 193, 118, 26)) verify_load_sel();
+    else if (hit(x, y, 126, 193, 58, 26)) verify_mark("ok");
+    else if (hit(x, y, 188, 193, 58, 26)) verify_mark("ko");
+    else if (hit(x, y, 250, 193, 32, 26)) verify_detail((vsel + nv - 1) % nv);
+    else if (hit(x, y, 284, 193, 32, 26)) verify_detail((vsel + 1) % nv);
+}
+
 static void touch_panel(int x, int y, int down_edge)
 {
     if (panel == P_ANNOT) { touch_annot(x, y, down_edge); return; }
     if (!down_edge) return;
-    if (panel == P_BUG) {
+    if (panel == P_VERIFY) touch_verify(x, y);
+    else if (panel == P_BUG) {
         if (send_phase) return;                       /* writing / sending: the panel waits */
         if (recording) { mic_stop(); bot_dirty = 1; return; }
         if (hit(x, y, 161, 31, 155, 22) && bug.mode == BUG_SNAPSHOT) { timeline_start(); return; }
@@ -1452,7 +1732,7 @@ static void touch(int x, int y, int down_edge)
     }
     if (!down_edge) return;
     if (tab == 1) {
-        i = (y - 31) / 37 * 2 + (x >= 160);
+        i = (y - 31) / 31 * 2 + (x >= 160);
         if (y >= 31 && i >= 0 && i < NCMDS) command(i);
     } else if (tab == 2) {
         if (y >= 196 && y < 220) {
@@ -1495,8 +1775,10 @@ static void host_info(char *out, size_t n)
     u8 bat = 0;
     PTMU_GetBatteryLevel(&bat);
     snprintf(out, n, "\"host\": \"3ds\", \"fps\": %.1f, \"speed_pct\": %.0f, \"emu_ms\": %.1f, \"cpu_x\": %.2f, "
-             "\"emu_core\": %d, \"ip\": \"%s\", \"battery\": %d, \"bugs_pending\": %d, \"panel\": %d, \"emulator_build\": \"%s\"",
-             host_fps, speed_pct, emu_ms, cpu_x, emu_core, inet_ntoa(*(struct in_addr *)&ip), bat, pending_count, panel, TI3DS_GIT);
+             "\"emu_core\": %d, \"ip\": \"%s\", \"battery\": %d, \"bugs_pending\": %d, \"panel\": %d, \"emulator_build\": \"%s\", "
+             "\"verify_todo\": %d, \"verdicts_pending\": %d",
+             host_fps, speed_pct, emu_ms, cpu_x, emu_core, inet_ntoa(*(struct in_addr *)&ip), bat, pending_count, panel, TI3DS_GIT,
+             vtodo, verdict_count);
 }
 
 /* the 68000 runs on its own core (core 2 on the New 3DS), paced on the clock. Between two frames
@@ -1568,8 +1850,10 @@ int main(void)
     session_set_root(ROOT);
     session_log("ti3ds %s started", TI3DS_GIT);
     api_host_info = host_info;
+    api_host_verify = verify_changed;
     boot_image();
     scan_files();
+    verify_rescan();
     count_pending();
     if (!config_get("token", "")[0] && !config_get_int("pair_prompted", 0)) pair_open();   /* first launch */
     LightLock_Init(&emu_lock); LightLock_Init(&snap_lock);
@@ -1614,6 +1898,9 @@ int main(void)
             else bug_open(BUG_SNAPSHOT);
         }
         if ((down & KEY_B) && panel == P_BUG && !recording && !send_phase) { session_log("bug report cancelled"); bug_close(); }
+        else if ((down & KEY_B) && panel == P_VERIFY && !recording) {
+            if (vsel >= 0) { vsel = -1; vlast[0] = 0; bug_status[0] = 0; bot_dirty = 1; } else verify_close();
+        }
         if (down & KEY_CPAD_DOWN) shot();
         if (down & KEY_CPAD_LEFT) { cycle("scale", 3, 1); say(scale_names[config_get_int("scale", 1)]); }
         if (down & KEY_CPAD_RIGHT) toggle_aa();
@@ -1642,7 +1929,7 @@ int main(void)
         if (http_pending()) { LightLock_Lock(&emu_lock); http_service(); LightLock_Unlock(&emu_lock); }
         mic_poll();
         job_poll();
-        if (!BUSY(JOB_RETRY) && gateway()[0] && (*bug_kick() || ((pending_count || heavy_count) && osGetTime() - t_retry > retry_wait))) {
+        if (!BUSY(JOB_RETRY) && gateway()[0] && (*bug_kick() || ((pending_count || heavy_count || verdict_count) && osGetTime() - t_retry > retry_wait))) {
             t_retry = osGetTime(); *bug_kick() = 0;
             job_start(JOB_RETRY);                       /* reports made by the API, or still pending */
         }
@@ -1655,13 +1942,14 @@ int main(void)
         if (top_dirty) { render_top(); top_dirty = 0; }
         if (toast_frames > 0 && --toast_frames == 0) bot_dirty = 1;
         if (panel == P_LOG && frames_in_sec % 30 == 0) bot_dirty = 1;
-        if (panel == P_BUG && BUSY(JOB_TRANSCRIBE) && frames_in_sec % 30 == 0) bot_dirty = 1;
+        if ((panel == P_BUG || panel == P_VERIFY) && BUSY(JOB_TRANSCRIBE) && frames_in_sec % 30 == 0) bot_dirty = 1;
         if (panel == P_BUG && send_phase && frames_in_sec % 4 == 0) bot_dirty = 1;   /* the spinner turns */
         if (bot_dirty) { target(bot_img, BOT_W); draw_bottom(); bot_dirty = 0; }
         fb = (u16 *)gfxGetFramebuffer(GFX_TOP, GFX_LEFT, NULL, NULL);
         memcpy(fb, top_img, sizeof top_img);
         if (session_recording() && !session_rec_autostopped()) rec_badge(fb);
-        else if (panel == P_BUG || panel == P_ANNOT) pause_banner(fb);
+        else if (panel == P_BUG || panel == P_ANNOT) pause_banner(fb, "Pause · rapport de bug en cours (B : annuler)");
+        else if (panel == P_VERIFY) pause_banner(fb, "Pause · vérification des correctifs (B : fermer)");
         memcpy(gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, NULL, NULL), bot_img, sizeof bot_img);
         gfxFlushBuffers();
         gfxSwapBuffers();

@@ -16,6 +16,8 @@ branch or clean-up deletes it: $TI3DS_BUGS, else ti-bugs/ next to the main check
   PUT  /v1/bug-reports/ID/NAME  one more attachment of a report already received (the console sends
                            its states after the light report): 201 new, 200 same bytes, 409 other
 GET  /v1/bug-reports        -> the reports' metadata
+POST /v1/verify/ID          the tester's verdict on a fix (the console's verify/ID/verdict.txt lines:
+                            verdict=ok|ko, note, at, build) -> triage.json `verified`; 404 no such report
 Every request but /health carries X-TI3DS-Token = the pairing token (~/.config/ti3ds/pairing.json).
 Whisper URL: --whisper, $WHISPER_URL, else SamWhispers' config.toml [whisper] server_url (8178);
 English goes to --whisper-en / $WHISPER_URL_EN (8179, an English-only model) when it answers.
@@ -229,6 +231,37 @@ def write_report(root, meta, files):
     return 201
 
 
+def parse_kv(text):
+    """key=value lines (the console's info.txt / verdict.txt) -> dict."""
+    return dict(l.split('=', 1) for l in text.splitlines() if '=' in l)
+
+
+def apply_verdict(root, rid, v):
+    """A verdict from the 3DS verification menu into <root>/<rid>/triage.json: `verified` ok|ko,
+    its note, the console's time and the build checked, and every verdict in `verifications` (the
+    same verdict sent twice is kept once). 404 when the report is unknown, 400 for a bad verdict."""
+    d = os.path.join(root, rid)
+    if not re.fullmatch(r'[A-Za-z0-9_-]{1,64}', rid) or not os.path.isdir(d):
+        return 404
+    if v.get('verdict') not in ('ok', 'ko'):
+        return 400
+    entry = {k: v.get(k, '') for k in ('verdict', 'note', 'at', 'build')}
+    p = os.path.join(d, 'triage.json')
+    with LOCK:
+        t = json.load(open(p, encoding='utf-8')) if os.path.exists(p) else {}
+        hist = t.setdefault('verifications', [])
+        if not any({k: h.get(k, '') for k in entry} == entry for h in hist):
+            hist.append(dict(entry, received_at=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())))
+        t.update(verified=entry['verdict'], verified_note=entry['note'], verified_at=entry['at'],
+                 verified_build=entry['build'])
+        open(p + '.tmp', 'w', encoding='utf-8').write(json.dumps(t, indent=1, ensure_ascii=False))
+        os.replace(p + '.tmp', p)
+    return 200
+
+
+VERIFIED = {'ok': 'OK', 'ko': 'KO', 'pending': 'to check'}
+
+
 def _fnv(b):
     h = 2166136261
     for x in b:
@@ -388,10 +421,10 @@ def markdown(root, out):
     lines = ['# FFT 68k: bugs reported from the 3DS', '',
              f'{len(real)} reports ({sum(1 for x in real if x[1]["status"] == "open")} open), {len(tests)} tests. '
              'Triage in each `<id>/triage.json`; regenerate with `ti-3ds bugs report`.', '',
-             '| # | When | Severity | Status | Summary | Replay | Id |', '|---|---|---|---|---|---|---|']
+             '| # | When | Severity | Status | 3DS check | Summary | Replay | Id |', '|---|---|---|---|---|---|---|---|']
     for n, (m, t, rp) in enumerate(real, 1):
         summ = ' '.join((m.get('description') or m.get('title') or '').split())[:90].replace('|', '/')
-        lines.append(f"| {n} | {local(m)} | {t['severity'] or '-'} | {t['status']} | "
+        lines.append(f"| {n} | {local(m)} | {t['severity'] or '-'} | {t['status']} | {VERIFIED.get(t.get('verified'), '-')} | "
                      f"{summ} | {verdict(rp)} | [`{m['report_id']}`](#{m['report_id']}) |")
     lines.append('')
     session = None
@@ -404,6 +437,10 @@ def markdown(root, out):
         d = m['_dir']
         lines += [f'<a id="{m["report_id"]}"></a>', f"### {m.get('title') or m['report_id']}", '',
                   f"- **Severity / status**: {t['severity'] or '-'} / {t['status']}" + (f" - {t['notes']}" if t.get('notes') else ''),
+                  *([f"- **Checked on the 3DS**: {VERIFIED.get(t['verified'], t['verified'])}"
+                     + (f" ({t['verified_at']}, build {t.get('verified_build') or '?'})" if t.get('verified_at') else
+                        f" (build {t['verify_build']})" if t.get('verify_build') else '')
+                     + (f" - {t['verified_note']}" if t.get('verified_note') else '')] if t.get('verified') else []),
                   f"- **Mode**: {m.get('mode', 'snapshot')}" + (f" ({m.get('timeline_frames')} frames)" if m.get('mode') == 'timeline' else ''),
                   f"- **When**: {local(m)} (console clock {m.get('created_at', '?')})",
                   f"- **Build**: {m.get('game_build') or '?'} - emulator {m.get('emulator_build') or '?'} - program {m.get('program') or '?'}",
@@ -431,9 +468,11 @@ def collect(root):
     """Every report on the paired console's SD that the bugs root lacks (or lacks states of):
     the light part, then the states (T3SD rebuilt), then the replay; REPORT.md regenerated."""
     pair = json.load(open(PAIRING))
+    def api(path):
+        r = urllib.request.Request(f"http://{pair['host']}{path}", headers={'X-TI3DS-Token': pair.get('token', '')})
+        return urllib.request.urlopen(r, timeout=120).read()
     def get(path, raw=True):
-        r = urllib.request.Request(f"http://{pair['host']}/fs/{path}", headers={'X-TI3DS-Token': pair.get('token', '')})
-        d = urllib.request.urlopen(r, timeout=120).read()
+        d = api('/fs/' + path)
         return d if raw else json.loads(d)
     new = states = 0
     for e in get('bug-reports/', False)['entries']:
@@ -455,8 +494,23 @@ def collect(root):
                 states += 1
         if not os.path.exists(os.path.join(d, 'replay.json')):
             analyse(root, rid)
+    pull_verdicts(root, api)
     markdown(root, os.path.join(root, 'REPORT.md'))
     return new, states
+
+
+def pull_verdicts(root, api):
+    """The verification menu's verdicts kept on the console (GET /verify through api(path)), in
+    case the gateway was away when they were given; returns [(id, verdict, note)] applied."""
+    out = []
+    try:
+        items = json.loads(api('/verify'))['items']
+    except (OSError, ValueError, KeyError):
+        return out                                      # an older app: no verification menu
+    for it in items:
+        if it.get('verdict') and apply_verdict(root, it['id'], it) == 200:
+            out.append((it['id'], it['verdict'], it.get('note', '')))
+    return out
 
 
 def start_whisper(threads):
@@ -557,6 +611,13 @@ class Handler(BaseHTTPRequestHandler):
                 except (OSError, ValueError) as e:
                     return self.reply(503, {'error': f'Whisper unavailable at {whisper_url()}: {e}'})
                 return self.reply(200, {'text': text})
+            m = re.fullmatch(r'/v1/verify/([A-Za-z0-9_-]+)', path)
+            if m:
+                st = apply_verdict(self.root, m.group(1), parse_kv(body.decode('utf-8', 'replace')))
+                if st == 200:
+                    markdown(self.root, os.path.join(self.root, 'REPORT.md'))
+                return self.reply(st, {'report_id': m.group(1)} if st == 200 else
+                                  {'error': 'no such report' if st == 404 else 'verdict=ok|ko'})
             if path == '/v1/bug-reports':
                 files = {}
                 if ctype.startswith('multipart/'):

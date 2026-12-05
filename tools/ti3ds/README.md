@@ -18,6 +18,7 @@ Plan and decisions: [ROADMAP.md](ROADMAP.md).
 | `src/state.c` | T3S1 states, portable little-endian (TiEmu's `.sav` is a raw x86-64 struct dump); the PC host imports TiEmu `.sav` files and writes them (`ti3ds-pc --load X.t3s --tiemu-out OUT.sav REF.sav`, image paths copied from a state TiEmu saved: `tools/bin/ti-push` opens a ti3ds moment in the Docker TiEmu) |
 | `src/session.c` | timed key/text queue, frame stepping, PNG, `ti3ds.cfg`, named states, the journal, the input recorder (pre-roll checkpoints, timelines) |
 | `src/bug.c` | bug reports: capture, annotated picture, the report folder written to the SD |
+| `src/verify.c` | bug-fix verification set: the fixed states the PC pushed, their verdicts (OK / KO) |
 | `src/http.c`, `src/api.c` | the HTTP server (a network thread on the 3DS) and the control API |
 | `src/host_pc.c` | PC host: headless runs, state preparation, `--serve` |
 | `src/host_3ds.c` | 3DS host: screens, pad, touch, menus, bug and annotation panels |
@@ -39,7 +40,9 @@ make && make test        # PC host build/ti3ds-pc and its checks (needs the loca
 `make test`: boot determinism, state round trip, TiEmu `.sav` import and export, `/status`, `/screen.png`,
 `/config`, `/fs`, link sends (RAM and archived) found in the VAT by `ti-mem` over HTTP, state
 load restoring the RAM, pairing, `/cpu`, `/log`, a timeline and a pre-roll recorded with keys then
-replayed to the same RAM hash (`test/check_replay.sh`), the gateway (`test/check_gateway.py`).
+replayed to the same RAM hash (`test/check_replay.sh`), a bug-fix verification set pushed by
+`ti-3ds bugs verify-push` (T3SD loaded on the console, verdict, `verify-pull`), the gateway
+(`test/check_gateway.py`, verdicts included).
 
 **Azahar** (2127.1 AppImage extracted in `tools/azahar/squashfs-root`, private home
 `tools/azahar/home`, SD card `home/data/azahar-emu/sdmc`) does not emulate the New 3DS clock
@@ -62,7 +65,8 @@ ti-3ds push games/fft/campaign/x/packages/fft-core.89g games/fft/campaign/x/pack
 ```
 
 Files live in `sdmc:/ti89/`: the image, `ti3ds.cfg`, `states/`, `shots/`, `builds/<version>/`
-(each push: its files and `state.t3s`, loadable from the Files tab).
+(each push: its files and `state.t3s`, loadable from the Files tab), `bug-reports/`, `verify/<id>/`
+(the bug-fix verification set).
 
 ## Pairing
 
@@ -111,6 +115,34 @@ console back there. A replay is exact across the 3DS (ARM) and the PC (x86-64) a
 state transfer, reset or link send happened inside the window (the log then says it is not
 replayable).
 
+## Bug-fix verification
+
+Once bugs are fixed on the PC, the tester checks each fix on the console from the state where the
+bug happened, replayed on the fixed build:
+
+1. The agent fixes the bugs, pushes the fixed build (`ti-3ds push ... --name fix-xyz`), and for each
+   fixed report makes a T3S1 state **on that build**, just before the bug's moment, saved as
+   `<bugs root>/<id>/verify.t3s` (or given as `ID=FILE`), then marks it `ti-3ds bugs mark ID fixed <what changed>`.
+2. `ti-3ds bugs verify-push ID...` sends the set: per bug its state as a T3SD delta against the
+   pushed build the console runs (`base_state`, `--base` otherwise; ~260 KB), the report's
+   screenshot reduced to the LCD's 160x100 (`thumb.bin`, RGB565), and `info.txt` (the report's
+   title and description, the triage note as "Corrigé :", the severity, the build). They land in
+   `sdmc:/ti89/verify/<id>/`; `--replace` drops the others. The console opens the menu at once.
+3. On the console, **Commandes > Correctifs** (an orange count on the tile, `✓N` in the status
+   bar while some wait): a list (thumbnail, the bug's words, À TESTER / OK / KO), then one bug in
+   detail: the screenshot, the description, the fix, a note (system keyboard, or the microphone
+   like the bug reporter), **▶ Charger** (the state loads and the game runs), **OK ✓** / **KO ✕**,
+   ◀ ▶ for the previous / next. The menu reopens on the bug last looked at; B goes back.
+4. A verdict is written to the SD (`verdict.txt`), then sent to the gateway (`POST /v1/verify/<id>`)
+   with the pending reports; it becomes `verified` ok|ko (+ `verified_note`, `verified_at`,
+   `verified_build`, and the history in `verifications`) in the report's `triage.json`, and the
+   "3DS check" column of `REPORT.md`. `ti-3ds bugs verify-pull` reads them from the console if the
+   gateway was away; `ti-3ds bugs collect` does too.
+
+A pushed state is a T3SD: the console rebuilds it from its base on the SD (`t3s_load`, which
+refuses a base that is missing or changed since). Loading it makes that build the base for new bug
+reports too.
+
 "✎ Annoter" draws on the screenshot with one red pen (↶ ↷ Effacer, Annuler / OK); the report
 keeps `screenshot.png` (annotated) and `screenshot-raw.png`.
 
@@ -135,7 +167,7 @@ the recording `paplay --device=ti3ds_mic build/sample-en.wav` (`test/make_sample
 | START / SELECT | CATALOG / MODE |
 | Circle pad up / down | bug report (stops a timeline being recorded) / screenshot (`shots/`) |
 | Circle pad left / right | scale (x2, x2.4, full) / anti-aliasing on/off (off = sharp pixels; on = the smoothing chosen in Options, sharp-bilinear by default) |
-| touch | tabs Keyboard (every TI key, the Titanium's layout), Commands (quick save/load, shot, bug report, pause, speed x1/x2/x4, reset, HOME, journal, quit), Files (states and builds: load or send, archived or not), Options (display, pairing) |
+| touch | tabs Keyboard (every TI key, the Titanium's layout), Commands (quick save/load, shot, bug report, bug-fix verification, pause, speed x1/x2/x4, reset, HOME, journal, quit), Files (states and builds: load or send, archived or not), Options (display, pairing) |
 
 The pad mapping is in the configuration (`map_a=2ND`, `map_l=F1`... any key name). Options:
 `scale` 0-2, `filter` 0-2 (2 = sharp-bilinear: integer prescale then bilinear, the
@@ -157,7 +189,7 @@ TiEmu's LCD, grey, high contrast), `bug_lang` (auto, fr, en),
 | POST | `/keys`, `/type`, `/script`, `/run?prog=&args=`, `/hold?key=&down=`, `/wait` | input (key names tap, other words type; ti-play scripts frame by frame) |
 | POST | `/pause`, `/resume`, `/speed?x=`, `/frames?n=`, `/reset`, `/shot` | machine control, a PNG into `shots/` |
 | GET / PUT | `/config` | `key=value` lines in, JSON out |
-| GET / PUT / DELETE | `/fs/<path>` | the data folder (a directory GET lists it) |
+| GET / PUT / DELETE | `/fs/<path>` | the data folder (a directory GET lists it; `?hash=1`: size and FNV-1a, a T3SD's base) |
 | POST | `/pair?code=&gateway=&name=` | while the console shows its code: returns the token |
 | POST | `/unpair` | forget the PC |
 | GET | `/log?n=` | the journal (also `sdmc:/ti89/ti3ds.log`) |
@@ -174,6 +206,8 @@ TiEmu's LCD, grey, high contrast), `bug_lang` (auto, fr, en),
 | POST | `/bug?title=&desc=` | a capture report, written to the SD then sent to the gateway |
 | POST | `/bug/timeline?action=start\|stop` | a timeline driven from the PC (stop writes and sends the report) |
 | GET | `/bug/status` | recording or not, frames recorded |
+| GET | `/verify` | the bug-fix verification set: id, title, desc, build, verdict, note, at, sent |
+| POST | `/verify/load?id=`, `/verify/verdict?id=&verdict=ok\|ko&note=`, `/verify/notify` | load a bug's fixed state; judge it (as the menu); after a push (the 3DS rescans and opens the menu) |
 
 ## Speed
 

@@ -17,9 +17,11 @@
 #include "profile.h"
 #include "http.h"
 #include "bug.h"
+#include "verify.h"
 
 #define TI3DS_VERSION "1.0"
 void (*api_host_info)(char *out, size_t n);   /* host extras for /status: fps, battery... */
+void (*api_host_verify)(int open);            /* the verification set changed (open: show the menu) */
 
 int query_get(const char *query, const char *key, char *out, size_t n)
 {
@@ -162,6 +164,15 @@ static void do_fs(const HttpReq *req, HttpResp *resp)
     struct stat st;
     if (fs_path(rel, path, sizeof path)) { FAIL(400, "bad path"); return; }
     if (!strcmp(req->method, "GET")) {
+        char v[8];
+        if (query_get(req->query, "hash", v, sizeof v)) {    /* ?hash=1: size and FNV-1a (a T3SD's base) */
+            size_t n;
+            uint8_t *b = slurp(path, &n);
+            if (!b) { FAIL(404, "no such file"); return; }
+            OK("{\"ok\": true, \"size\": %zu, \"fnv\": \"%08lx\"}", n, (unsigned long)t3s_fnv(b, n));
+            free(b);
+            return;
+        }
         if (!stat(path, &st) && S_ISDIR(st.st_mode)) {     /* directory listing */
             DIR *d = opendir(path);
             struct dirent *e;
@@ -511,6 +522,24 @@ void api_handle(const HttpReq *req, HttpResp *resp)
     } else if (!strcmp(p, "/bug/status")) {
         OK("{\"ok\": true, \"recording\": %s, \"frames\": %llu}", session_recording() ? "true" : "false",
            (unsigned long long)session_rec_frames());
+    } else if (!strcmp(p, "/verify") && !strcmp(m, "GET")) {   /* the bug-fix verification set (verify.h) */
+        resp->body = malloc(196608); resp->len = verify_json((char *)resp->body, 196608); resp->owned = 1;
+    } else if (!strcmp(p, "/verify/load") && post) {
+        query_get(req->query, "id", v, sizeof v);
+        if (verify_load(v, err, sizeof err)) { FAIL(400, err); return; }
+        OK("{\"ok\": true, \"state\": \"verify/%s/state.t3s\"}", v);
+    } else if (!strcmp(p, "/verify/verdict") && post) {   /* as the menu's OK / KO buttons */
+        char verdict[8], note[400];
+        query_get(req->query, "id", v, sizeof v);
+        query_get(req->query, "verdict", verdict, sizeof verdict);
+        query_get(req->query, "note", note, sizeof note);
+        if (verify_set(v, verdict, note)) { FAIL(400, "id of the set, verdict=ok|ko"); return; }
+        *bug_kick() = 1;                                     /* the 3DS sends it to the gateway */
+        if (api_host_verify) api_host_verify(0);
+        OK("{\"ok\": true, \"id\": \"%s\", \"verdict\": \"%s\"}", v, verdict);
+    } else if (!strcmp(p, "/verify/notify") && post) {    /* after a push: the 3DS rescans and opens it */
+        if (api_host_verify) api_host_verify(1);
+        OK("{\"ok\": true}");
     } else if (!strcmp(p, "/config")) do_config(req, resp);
     else if (!strncmp(p, "/fs/", 4)) do_fs(req, resp);
     else FAIL(404, "unknown endpoint");

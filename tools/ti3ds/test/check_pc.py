@@ -70,6 +70,75 @@ def api(port, method, path, body=None, raw=False):
     return d if raw else json.loads(d)
 
 
+def verify_checks(tmp, base, later):
+    """The bug-fix verification set: ti-3ds bugs verify-push sends a fixed state as a T3SD against
+    the console's pushed build with the report's words and thumbnail; the console lists it, loads
+    it (rebuilt from the base on its SD), takes a verdict, and verify-pull brings it to triage.json."""
+    import shutil
+    root, bugs, rid = os.path.join(tmp, 'vroot'), os.path.join(tmp, 'bugs'), '0123456789abcdef'
+    os.makedirs(os.path.join(root, 'builds/test'))
+    shutil.copy(base, os.path.join(root, 'builds/test/state.t3s'))
+    d = os.path.join(bugs, rid)
+    os.makedirs(d)
+    json.dump({'report_id': rid, 'title': 'chapter-01_04-12_ABC_01', 'description': 'Ramza reste bloqué\nau tour 3',
+               'created_at': '2026-12-04T10:00:00'}, open(os.path.join(d, 'report.json'), 'w'))
+    json.dump({'status': 'fixed', 'severity': 'moyen', 'notes': 'fixed in abc1234, the turn order'}, open(os.path.join(d, 'triage.json'), 'w'))
+    run('--load', later, '--shot', os.path.join(d, 'screenshot.png'))
+    shutil.copy(later, os.path.join(d, 'verify.t3s'))
+    s = socket.socket(); s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]; s.close()
+    srv = subprocess.Popen([EXE, IMG, '--load', base, '--serve', str(port), '--realtime'], env=dict(os.environ, TI3DS_ROOT=root),
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    env = dict(os.environ, TI3DS_HOST=f'127.0.0.1:{port}', TI3DS_TOKEN='', TI3DS_BUGS=bugs)
+    cli = lambda *a: subprocess.run([TI3DS, 'bugs', *a], env=env, capture_output=True, text=True, timeout=300)
+    global TOKEN
+    tok, TOKEN = TOKEN, ''
+    try:
+        for _ in range(100):
+            try:
+                api(port, 'GET', '/status'); break
+            except OSError:
+                time.sleep(0.1)
+        api(port, 'PUT', '/config', b'base_state=builds/test/state.t3s')
+        api(port, 'POST', '/pause')
+        r = cli('verify-push', rid[:6])
+        items = api(port, 'GET', '/verify')['items']
+        vs = os.path.join(root, 'verify', rid, 'state.t3s')
+        th = os.path.join(root, 'verify', rid, 'thumb.bin')
+        check('verify-push: T3SD state, thumbnail, the report\'s words and the fix note on the console',
+              r.returncode == 0 and len(items) == 1 and items[0]['desc'] == 'Ramza reste bloqué au tour 3'
+              and open(vs, 'rb').read(4) == b'T3SD' and os.path.getsize(vs) * 4 < os.path.getsize(later)
+              and os.path.getsize(th) == 8 + 160 * 100 * 2 and 'fix=fixed in abc1234' in open(os.path.join(root, 'verify', rid, 'info.txt')).read(),
+              (r.stdout + r.stderr).strip()[-200:])
+        want = run('--load', later, '--hash').split()
+        api(port, 'POST', f'/verify/load?id={rid}')
+        ram = api(port, 'GET', '/mem?addr=0&len=0', raw=True)
+        h = 2166136261
+        for x in ram:
+            h = ((h ^ x) * 16777619) & 0xffffffff
+        os.rename(os.path.join(root, 'builds/test/state.t3s'), os.path.join(root, 'gone.t3s'))
+        try:
+            api(port, 'POST', f'/verify/load?id={rid}'); refused = ''
+        except urllib.error.HTTPError as e:
+            refused = json.loads(e.read()).get('error', '')
+        os.rename(os.path.join(root, 'gone.t3s'), os.path.join(root, 'builds/test/state.t3s'))
+        check('the console loads the T3SD (rebuilt from its base): same RAM; a missing base refused',
+              len(want) > 3 and f'{h:08x}' == want[3] and 'missing' in refused, f'{h:08x} / {want[3:4]} / {refused}')
+        api(port, 'POST', f'/verify/verdict?id={rid}&verdict=ok&note=corrig%C3%A9')
+        it = api(port, 'GET', '/verify')['items'][0]
+        r = cli('verify-pull')
+        t = json.load(open(os.path.join(d, 'triage.json'), encoding='utf-8'))
+        md = open(os.path.join(bugs, 'REPORT.md'), encoding='utf-8').read()
+        check('verdict on the console, verify-pull -> triage.json and REPORT.md',
+              it['verdict'] == 'ok' and it['note'] == 'corrigé' and not it['sent'] and t.get('verified') == 'ok'
+              and t.get('verified_note') == 'corrigé' and t.get('status') == 'fixed' and '| OK |' in md,
+              str((it, t.get('verified'), (r.stdout + r.stderr).strip()[-300:])))
+        r = cli('verify-clear', '--all')
+        check('verify-clear empties the set', r.returncode == 0 and not api(port, 'GET', '/verify')['items'], r.stderr[-100:])
+    finally:
+        TOKEN = tok
+        srv.kill()
+
+
 def main():
     global IMG
     p = profile()
@@ -199,6 +268,7 @@ def main():
         full = gw.rebuild_t3sd(os.path.join(tmp, 'gw'), open(delta, 'rb').read())
         check('T3SD delta state rebuilt byte for byte', full == open(later, 'rb').read()
               and os.path.getsize(delta) * 4 < os.path.getsize(later), f'{os.path.getsize(later)} -> {os.path.getsize(delta)} bytes')
+        verify_checks(tmp, base, later)
     print('all passed' if not fails else f'{fails} failed')
     return 1 if fails else 0
 

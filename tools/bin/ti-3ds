@@ -47,6 +47,15 @@ Target: TI3DS_HOST / TI3DS_TOKEN override the pairing (default 127.0.0.1:8089 = 
   ti-3ds bugs mark ID open|fixed|test [severity=urgent|important|moyen|mineur] [note...]
   ti-3ds bugs replay ID                  replay its timeline / pre-roll on the PC: exact or not, GIF
   ti-3ds bugs load ID [--pre|--start]    put the console back where the bug was (or before it)
+  ti-3ds bugs verify-push ID[=STATE.t3s]... [--state F] [--base builds/NAME/state.t3s] [--build NAME] [--replace]
+                                         bug-fix verification set to the console's menu (Commandes >
+                                         Correctifs): per bug its state on the FIXED build just
+                                         before the bug (default <bugs root>/ID/verify.t3s), the report's
+                                         screenshot and words, the triage note; states go as T3SD deltas
+                                         against the pushed build (default: the console's base_state)
+  ti-3ds bugs verify-pull                the set on the console and its verdicts -> triage.json `verified`
+                                         (the console also sends each verdict to the gateway at once)
+  ti-3ds bugs verify-clear [ID... | --all]   remove bugs from the console's set
   ti-3ds bug [--title T] [--desc D]      a snapshot report made from here (Claude driving)
   ti-3ds bug start | stop [--title T] [--desc D]   a timeline recording driven from here
 """
@@ -54,6 +63,7 @@ import hashlib
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
 import time
@@ -217,14 +227,20 @@ def cmd_shot(a):
     print(out)
 
 
-def cmd_gif(a):
+def with_pillow():
+    """Pillow, or this command again under the repo's venv (tools/pyenv has it)."""
     try:
-        from PIL import Image
-    except ImportError:                                  # the repo's venv has Pillow
+        import PIL.Image
+        return PIL.Image
+    except ImportError:
         py = os.path.join(REPO, 'tools/pyenv/bin/python')
         if not os.path.exists(py):
             py = os.path.join(os.path.dirname(PROFILE), '../pyenv/bin/python')
-        os.execv(py, [py, __file__, 'gif', *a])
+        os.execv(py, [py, __file__, *sys.argv[1:]])
+
+
+def cmd_gif(a):
+    Image = with_pillow()
     out = a[0] if a else os.path.join(T3, 'shots', time.strftime('3ds-%Y%m%d-%H%M%S.gif'))
     secs = float(a[1]) if len(a) > 1 else 10
     fps = float(a[2]) if len(a) > 2 else 15
@@ -410,6 +426,158 @@ def bugs_root():
     return os.path.join(os.path.dirname(os.path.dirname(common)), 'ti-bugs') if common else os.path.expanduser('~/ti-bugs')
 
 
+def gateway_module():
+    """gateway.py's functions (T3SD, triage, REPORT.md), shared rather than copied."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('ti3ds_gateway', os.path.join(T3, 'gateway.py'))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def try_req(method, path, body=None):
+    """(HTTP status, body) without exiting: for what may be missing (a file, an older app)."""
+    r = urllib.request.Request(f'http://{HOST}{path}', data=body, method=method)
+    if TOKEN:
+        r.add_header('X-TI3DS-Token', TOKEN)
+    try:
+        with urllib.request.urlopen(r, timeout=120) as f:
+            return f.status, f.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+    except OSError as e:
+        sys.exit(f'ti-3ds: {HOST} unreachable ({e})')
+
+
+def report_id(root, prefix):
+    ids = [d for d in os.listdir(root) if d.startswith(prefix) and os.path.exists(os.path.join(root, d, 'report.json'))]
+    if len(ids) != 1:
+        sys.exit(f'ti-3ds: {prefix}: {"no" if not ids else "several"} reports in {root}')
+    return ids[0]
+
+
+def verify_base(gw, root, rel):
+    """The local bytes of the console's file rel (a pushed build's state): the gateway's base cache,
+    a state this PC prepared (build/cache), else fetched once from the console."""
+    st, d = try_req('GET', f'/fs/{urllib.request.quote(rel)}?hash=1')
+    try:
+        info = json.loads(d)
+        fnv, size = int(info['fnv'], 16), info['size']
+    except (ValueError, KeyError):
+        sys.exit(f'ti-3ds: no {rel} on the console, or an app without the verification menu (ti-3ds update)')
+    cache = os.path.join(root, '.bases', f'{fnv:08x}.t3s')
+    if os.path.exists(cache):
+        return cache
+    pc_cache = os.path.join(T3, 'build/cache')
+    for f in sorted(os.listdir(pc_cache)) if os.path.isdir(pc_cache) else []:
+        f = os.path.join(pc_cache, f)
+        if f.endswith('.t3s') and os.path.getsize(f) == size and gw._fnv(open(f, 'rb').read()) == fnv:
+            return f
+    print(f'  base {rel}: fetched from the console ({size // 1024} KB, once)')
+    data = req('GET', f'/fs/{urllib.request.quote(rel)}', raw=True, timeout=600)
+    if gw._fnv(data) != fnv:
+        sys.exit(f'ti-3ds: {rel} changed while fetching it')
+    os.makedirs(os.path.dirname(cache), exist_ok=True)
+    open(cache + '.tmp', 'wb').write(data)
+    os.replace(cache + '.tmp', cache)
+    return cache
+
+
+def thumb_bin(Image, png):
+    """The report's screenshot (320x200, the LCD twice) at the LCD's size: "T3TH", u16 w, h, RGB565 LE."""
+    im = Image.open(png).convert('RGB').resize((160, 100), Image.BOX)
+    px = im.tobytes()
+    out = bytearray(b'T3TH' + struct.pack('<HH', 160, 100))
+    for i in range(0, len(px), 3):
+        out += struct.pack('<H', (px[i] >> 3) << 11 | (px[i + 1] >> 2) << 5 | px[i + 2] >> 3)
+    return bytes(out)
+
+
+def verify_push(root, a):
+    """ti-3ds bugs verify-push ID[=STATE]... [--state F] [--base REL] [--build NAME] [--replace]"""
+    Image = with_pillow()
+    gw = gateway_module()
+    flat = lambda x: ' '.join(str(x or '').split())
+    state1, base, build = opt(a, '--state'), opt(a, '--base'), opt(a, '--build')
+    args = [x for i, x in enumerate(a) if not x.startswith('--') and (i == 0 or a[i - 1] not in ('--state', '--base', '--build'))]
+    if not args:
+        sys.exit('ti-3ds bugs verify-push ID[=STATE.t3s]... [--state F] [--base builds/NAME/state.t3s] [--build NAME] [--replace]')
+    if state1 and len(args) > 1:
+        sys.exit('ti-3ds: --state goes with one bug; several: ID=STATE.t3s')
+    items = []
+    for x in args:
+        rid, _, st = x.partition('=')
+        rid = report_id(root, rid)
+        st = st or state1 or os.path.join(root, rid, 'verify.t3s')
+        if not os.path.exists(st) or open(st, 'rb').read(4) != b'T3S1':
+            sys.exit(f'ti-3ds: {rid}: no state {st} (a T3S1 made on the fixed build, just before the bug)')
+        items.append((rid, st))
+    base = base or json.loads(req('GET', '/config', raw=True)).get('base_state', '')
+    base_file = verify_base(gw, root, base) if base else None
+    if not base_file:
+        print('  no pushed build on the console (base_state): whole states (~3 MB each)')
+    build = build or (base.split('/')[1] if base.startswith('builds/') else '')
+    if '--replace' in a:                                   # the console keeps only this set
+        keep = {r for r, _ in items}
+        for e in req('GET', '/fs/verify/').get('entries', []) if try_req('GET', '/fs/verify/')[0] == 200 else []:
+            if e['dir'] and e['name'] not in keep:
+                verify_rm(e['name'])
+    stamp = (int(time.time()) - 1577836800) // 60 * 100      # minutes since 2020: fits the 3DS's 32-bit long
+    tmp = os.path.join(T3, 'build/verify')
+    os.makedirs(tmp, exist_ok=True)
+    for i, (rid, st) in enumerate(items):
+        d = os.path.join(root, rid)
+        m = json.load(open(os.path.join(d, 'report.json'), encoding='utf-8'))
+        t = gw.triage(d, m)
+        data = open(st, 'rb').read()
+        if base_file:
+            out = os.path.join(tmp, rid + '.t3sd')
+            r = subprocess.run([pc_host(), IMAGE, '--t3sd', st, base_file, base, out], capture_output=True, text=True)
+            if r.returncode:
+                sys.exit(f'ti-3ds: {rid}: delta failed: {r.stderr.strip()}')
+            data = open(out, 'rb').read()
+        for n in ('verdict.txt', 'verdict-sent'):          # a new state: judged again
+            try_req('DELETE', f'/fs/verify/{rid}/{n}')
+        req('PUT', f'/fs/verify/{rid}/state.t3s', data, timeout=600)
+        shot = os.path.join(d, 'screenshot.png')
+        if os.path.exists(shot):
+            req('PUT', f'/fs/verify/{rid}/thumb.bin', thumb_bin(Image, shot))
+        info = {'order': stamp + i, 'title': m.get('title') or rid, 'desc': m.get('description'),
+                'fix': t.get('notes'), 'severity': t.get('severity'), 'build': build,
+                'pushed': time.strftime('%Y-%m-%d %H:%M')}
+        req('PUT', f'/fs/verify/{rid}/info.txt', ''.join(f'{k}={flat(v)}\n' for k, v in info.items()).encode())
+        p = os.path.join(d, 'triage.json')
+        raw = json.load(open(p, encoding='utf-8')) if os.path.exists(p) else {}
+        for k in ('verified_note', 'verified_at', 'verified_build'):
+            raw.pop(k, None)
+        raw.update(verified='pending', verify_build=build, verify_pushed_at=time.strftime('%Y-%m-%dT%H:%M:%S'))
+        json.dump(raw, open(p, 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
+        print(f"  {rid}  {len(data) // 1024:5d} KB {'delta' if base_file else 'whole'}  "
+              f"{flat(m.get('description'))[:60]}")
+    try_req('POST', '/verify/notify')
+    gw.markdown(root, os.path.join(root, 'REPORT.md'))
+    print(f'{len(items)} bugs to check on the console (Commandes > Correctifs); '
+          'verdicts come back to triage.json (ti-3ds bugs verify-pull if the gateway was off)')
+
+
+def verify_rm(rid):
+    st, d = try_req('GET', f'/fs/verify/{rid}/')
+    for e in json.loads(d).get('entries', []) if st == 200 else []:
+        try_req('DELETE', f'/fs/verify/{rid}/{e["name"]}')
+    try_req('DELETE', f'/fs/verify/{rid}')
+
+
+def verify_pull(root):
+    gw = gateway_module()
+    items = req('GET', '/verify').get('items', [])
+    for it in items:
+        applied = it.get('verdict') and gw.apply_verdict(root, it['id'], it) == 200
+        print(f"{it['id']}  {(it.get('verdict') or 'to check').upper():<8}  {'' if applied or not it.get('verdict') else '(not in the bugs root) '}"
+              f"{it.get('note') or ''}  {' '.join((it.get('desc') or '').split())[:50]}")
+    gw.markdown(root, os.path.join(root, 'REPORT.md'))
+    print(f"{sum(1 for i in items if i.get('verdict'))}/{len(items)} checked, triage.json and REPORT.md updated")
+
+
 def cmd_bugs(a):
     root = bugs_root()
     if a and a[0] == 'collect':
@@ -429,6 +597,17 @@ def cmd_bugs(a):
             t['notes'] = ' '.join(rest)
         json.dump(t, open(p, 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
         print(a[1], t)
+        return
+    if a and a[0] == 'verify-push':
+        return verify_push(root, a[1:])
+    if a and a[0] == 'verify-pull':
+        return verify_pull(root)
+    if a and a[0] == 'verify-clear':
+        st, d = try_req('GET', '/fs/verify/')
+        ids = [e['name'] for e in json.loads(d).get('entries', []) if e['dir']] if '--all' in a and st == 200 else a[1:]
+        for rid in ids:
+            verify_rm(rid); print(f'{rid}: removed from the console')
+        try_req('POST', '/verify/notify')
         return
     if a and a[0] == 'replay':
         os.execv(sys.executable, [sys.executable, os.path.join(T3, 'gateway.py'), '--dir', root, '--replay', a[1]])
@@ -454,7 +633,9 @@ def cmd_bugs(a):
         if os.path.exists(p):
             rows.append((json.load(open(p, encoding='utf-8')), d))
     for m, d in sorted(rows, key=lambda r: r[0].get('created_at', '')):
-        print(f"{m.get('created_at', '?'):<20} {d}  {m.get('mode', 'snapshot'):<8} "
+        tp = os.path.join(root, d, 'triage.json')
+        v = (json.load(open(tp, encoding='utf-8')) if os.path.exists(tp) else {}).get('verified', '')
+        print(f"{m.get('created_at', '?'):<20} {d}  {m.get('mode', 'snapshot'):<8} {v.upper():<7} "
               f"{m.get('title', d)}: {m.get('description', '')[:50]}")
 
 
