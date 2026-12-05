@@ -821,9 +821,13 @@ data/ffe017.bin data/ffe017.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../t
 # bytes for Holy and 320 for Meteor plus a rebuilt core for every effect added;
 # in the archive they are read in place and cost the battle resident nothing,
 # which is what `fx_bank.h` promises this index costs.
-data/ffsh_holy.bin: ../tools/effect_shape.py ../tools/effect_anim.py
+# `effect_anim` reads the pictures through `effect_rip` and `effect_mesh`: both are
+# prerequisites, or a reader fix (369647d, the palette offset) rebuilds no table and the
+# manifest records programs drawn from the old one.
+FX_SHAPE_TOOLS := ../tools/effect_shape.py ../tools/effect_anim.py ../tools/effect_rip.py ../tools/effect_mesh.py
+data/ffsh_holy.bin: $(FX_SHAPE_TOOLS)
 	$(PY) ../tools/effect_shape.py 15 --name holy --keep 'mesh,0,1,2' --bin data/ffsh_holy.bin
-data/ffsh_meteor.bin: ../tools/effect_shape.py ../tools/effect_anim.py
+data/ffsh_meteor.bin: $(FX_SHAPE_TOOLS)
 	$(PY) ../tools/effect_shape.py 47 --name meteor --centre 42,96,0 --keep '0,2' --bin data/ffsh_meteor.bin
 
 # A RECORDED PROGRAM, which is what an effect becomes once its drawing has been
