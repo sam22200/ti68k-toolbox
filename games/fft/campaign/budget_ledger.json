@@ -1,0 +1,406 @@
+{
+ "schema": "FFT_BUDGET_LEDGER_1",
+ "ceiling": 2555826,
+ "ceiling_source": "experiments/archfree, PACK1_INVENTORY.md section 1",
+ "reserve": 131072,
+ "calibration": 1.12,
+ "rates": {
+  "battle_map": 35399,
+  "map_data": 8140,
+  "formation": 1806,
+  "room": 5219,
+  "effect": 1200,
+  "frame": 161,
+  "pose": 322,
+  "portrait": 348,
+  "header": 23,
+  "sprite_sheet": 6563,
+  "text_ratio": 0.545,
+  "flow_per_event": 463,
+  "pending_per_event": 2689,
+  "lzsa1_over_zx0": 1.137
+ },
+ "rate_sources": {
+  "battle_map": "four RA views (LZSA1 bands + depth): 424,789 / 12 Chapter I maps, PACK1 section 9",
+  "map_data": "geometry and descriptors: 97,680 / 12, PACK1 section 9",
+  "formation": "upper bound, one ffgi per random formation, PACK1 section 9; 4 formations a field door (Chapter I: 20 over 5 doors, census)",
+  "room": "narrative room, one direction, 320 px, ZX0: 46,968 / 9, PACK1 section 4",
+  "effect": "a recorded effect program, COMBAT_FX.md",
+  "frame": "one 208-byte actor frame as LZSA1 (mean 158.6 over 597 in ffca+ffcb, 2026-12-04) + its u16 offset",
+  "pose": "one pose of one character: two drawn facings (the others are mirrored), 2 x frame",
+  "portrait": "one 32x29 light/dark/mask portrait record, common_portraits.py",
+  "header": "archive header per variable, measured",
+  "sprite_sheet": "Chapter I actor frames 288,773 / its 44 sprite sheets (census)",
+  "text_ratio": "Chapter I event text 18,547 stored / 34,019 referenced bytes (census): 4 KiB ZX0 chunks",
+  "flow_per_event": "Chapter I scripts, flow, world map, rumors, save 41,681 / 90 events",
+  "pending_per_event": "Chapter I not-yet-measured upper bound 242,000 / 90 events",
+  "lzsa1_over_zx0": "Chapter I cast 288,773 LZSA1 / 253,813 ZX0, measured 2026-12-04"
+ },
+ "chapters": [
+  {
+   "id": "I",
+   "title": "The Meager, one pack (half measured)",
+   "status": "maps measured; scenes, flow, encounters partly estimated",
+   "note": "Lines from PACK1_INVENTORY.md section 9 (2026-12-04). The actor line is the full stable cast as LZSA1, so part of later chapters' cast is already paid here (about 33 KB in the ZX0 count).",
+   "lines": [
+    {
+     "name": "12 battle maps, four RA views",
+     "estimate": 424789,
+     "measured": 424789,
+     "source": "PACK1 section 9, measured"
+    },
+    {
+     "name": "per-map data, 12 maps",
+     "estimate": 97680,
+     "measured": 97680,
+     "source": "PACK1 section 7"
+    },
+    {
+     "name": "random formations, 33",
+     "estimate": 59598,
+     "measured": null,
+     "source": "upper bound, one ffgi each"
+    },
+    {
+     "name": "actor frames, full cast, LZSA1",
+     "estimate": 288773,
+     "measured": null,
+     "source": "253,813 ZX0 x measured 1.137"
+    },
+    {
+     "name": "9 narrative rooms, one direction",
+     "estimate": 46968,
+     "measured": 46968,
+     "source": "PACK1 section 4"
+    },
+    {
+     "name": "event text",
+     "estimate": 18547,
+     "measured": 18547,
+     "source": "PACK1 section 1"
+    },
+    {
+     "name": "missing portraits",
+     "estimate": 2784,
+     "measured": 2784,
+     "source": "PACK1 section 7"
+    },
+    {
+     "name": "scripts, flow, world map, rumors, save",
+     "estimate": 41681,
+     "measured": 41681,
+     "source": "today's chapter package"
+    },
+    {
+     "name": "not yet measured: choreography, encounters/objectives/deployment, cold text reader, optional effects, C2 delta",
+     "estimate": 242000,
+     "measured": null,
+     "source": "PACK1 section 1: 134,000..242,000, upper bound kept"
+    }
+   ],
+   "earmarks": []
+  },
+  {
+   "id": "I (control)",
+   "title": "Chapter I by the census method, to check the method",
+   "status": "control: compare with the measured row I",
+   "census": "census/chapter-01.json",
+   "census_rates": [
+    [
+     "battle_maps",
+     "battle_map"
+    ],
+    [
+     "battle_maps",
+     "map_data"
+    ],
+    [
+     "extra_random_maps",
+     "battle_map"
+    ],
+    [
+     "extra_random_maps",
+     "map_data"
+    ],
+    [
+     "formations",
+     "formation"
+    ],
+    [
+     "scene_rooms",
+     "room"
+    ],
+    [
+     "sprite_sheets",
+     "sprite_sheet"
+    ],
+    [
+     "speaker_portraits",
+     "portrait"
+    ],
+    [
+     "text_referenced_bytes",
+     "text_ratio"
+    ],
+    [
+     "events",
+     "flow_per_event"
+    ],
+    [
+     "events",
+     "pending_per_event"
+    ]
+   ],
+   "earmarks": [],
+   "note": "Same census method as II-IV, applied to Chapter I."
+  },
+  {
+   "id": "II-A",
+   "title": "Chapter II pack, ends after Goug",
+   "status": "cold estimate (census + accepted boundaries)",
+   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
+   "pack": {
+    "census": "census/chapter-02.json",
+    "progress": [
+     14,
+     24
+    ],
+    "maps": [
+     31,
+     35,
+     40,
+     78,
+     80,
+     83,
+     84,
+     74,
+     85
+    ],
+    "rooms": [
+     11,
+     12,
+     14,
+     37,
+     38,
+     41,
+     56,
+     93,
+     94
+    ],
+    "field_doors": 5,
+    "formations_per_door": 4,
+    "first": true,
+    "human_native30_zx0": 240023
+   },
+   "earmarks": []
+  },
+  {
+   "id": "II-B",
+   "title": "Chapter II pack, ends after Lionel",
+   "status": "cold estimate (census + accepted boundaries)",
+   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
+   "pack": {
+    "census": "census/chapter-02.json",
+    "progress": [
+     25,
+     29
+    ],
+    "maps": [
+     12,
+     13,
+     63,
+     87,
+     74,
+     85
+    ],
+    "rooms": [
+     14,
+     20,
+     43,
+     94
+    ],
+    "field_doors": 5,
+    "formations_per_door": 4,
+    "first": false,
+    "human_native30_zx0": 235982
+   },
+   "earmarks": []
+  },
+  {
+   "id": "III-A",
+   "title": "Chapter III pack, ends after Orbonne",
+   "status": "cold estimate (census + accepted boundaries)",
+   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
+   "pack": {
+    "census": "census/chapter-03.json",
+    "progress": [
+     30,
+     34
+    ],
+    "maps": [
+     2,
+     27,
+     57,
+     58,
+     59,
+     80,
+     84
+    ],
+    "rooms": [
+     4,
+     56,
+     68
+    ],
+    "field_doors": 5,
+    "formations_per_door": 4,
+    "first": true,
+    "human_native30_zx0": 249800
+   },
+   "earmarks": []
+  },
+  {
+   "id": "III-B",
+   "title": "Chapter III pack, ends after Riovanes",
+   "status": "cold estimate (census + accepted boundaries)",
+   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
+   "pack": {
+    "census": "census/chapter-03.json",
+    "progress": [
+     35,
+     40
+    ],
+    "maps": [
+     5,
+     6,
+     7,
+     25,
+     79,
+     81,
+     80,
+     84
+    ],
+    "rooms": [
+     8,
+     26,
+     31,
+     45,
+     94
+    ],
+    "field_doors": 5,
+    "formations_per_door": 4,
+    "first": false,
+    "human_native30_zx0": 248257
+   },
+   "earmarks": []
+  },
+  {
+   "id": "IV-A",
+   "title": "Chapter IV pack, ends after Bethla",
+   "status": "cold estimate (census + accepted boundaries)",
+   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
+   "pack": {
+    "census": "census/chapter-04.json",
+    "progress": [
+     41,
+     46
+    ],
+    "maps": [
+     36,
+     44,
+     64,
+     66,
+     67,
+     82,
+     86,
+     88,
+     79,
+     81
+    ],
+    "rooms": [
+     7,
+     21,
+     65,
+     68,
+     95,
+     115
+    ],
+    "field_doors": 5,
+    "formations_per_door": 4,
+    "first": true,
+    "human_native30_zx0": 250579
+   },
+   "earmarks": []
+  },
+  {
+   "id": "IV-B",
+   "title": "Chapter IV pack, ends after Igros",
+   "status": "cold estimate (census + accepted boundaries)",
+   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
+   "pack": {
+    "census": "census/chapter-04.json",
+    "progress": [
+     47,
+     51
+    ],
+    "maps": [
+     10,
+     16,
+     17,
+     19,
+     89,
+     90,
+     82,
+     86
+    ],
+    "rooms": [
+     1,
+     18,
+     20,
+     46,
+     47,
+     92
+    ],
+    "field_doors": 5,
+    "formations_per_door": 4,
+    "first": false,
+    "human_native30_zx0": 254037
+   },
+   "earmarks": []
+  },
+  {
+   "id": "IV-C",
+   "title": "Chapter IV pack, through the ending (Doguola dropped, PACK_REPORT refinement)",
+   "status": "cold estimate (census + accepted boundaries)",
+   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
+   "pack": {
+    "census": "census/chapter-04.json",
+    "progress": [
+     52,
+     99
+    ],
+    "maps": [
+     3,
+     50,
+     52,
+     54,
+     55,
+     60,
+     61,
+     69,
+     82
+    ],
+    "rooms": [
+     45,
+     51,
+     53,
+     100
+    ],
+    "field_doors": 5,
+    "formations_per_door": 4,
+    "first": false,
+    "human_native30_zx0": 249914
+   },
+   "earmarks": []
+  }
+ ]
+}
