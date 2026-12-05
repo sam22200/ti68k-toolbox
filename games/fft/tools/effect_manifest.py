@@ -30,10 +30,12 @@ their line carries the hash of the shipped `.bin` and nothing to rebuild.
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -134,27 +136,33 @@ def cmd_check(a):
     disc = core_audit.DEFAULT_DISC
     bad = 0
     with tempfile.TemporaryDirectory() as tmp:
-        for e in chosen:
-            if e['kind'] != 'bank':
-                shipped = CAMPAIGN / 'data' / ('%s.bin' % e['program'])
-                if not shipped.exists():
-                    print('%-6s %-18s pas construit' % (e['ability'], e['program']))
+        # Each bank is re-exported by its own process: all at once, printed in order.
+        def rebuild(i, e):
+            out = Path(tmp) / ('%d-%s.bin' % (i, e['bank']))
+            return figures(out, export(e, out))
+        banks = disc.exists() and [(i, e) for i, e in enumerate(chosen) if e['kind'] == 'bank']
+        with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as pool:
+            made = {i: pool.submit(rebuild, i, e) for i, e in (banks or [])}
+            for i, e in enumerate(chosen):
+                if e['kind'] != 'bank':
+                    shipped = CAMPAIGN / 'data' / ('%s.bin' % e['program'])
+                    if not shipped.exists():
+                        print('%-6s %-18s pas construit' % (e['ability'], e['program']))
+                        continue
+                    ok = sha256(shipped) == e['sha256']
+                    bad += not ok
+                    print('%-6s %-18s %s' % (e['ability'], e['program'],
+                                             'OK' if ok else 'HASH DIFFERENT (fichier livre)'))
                     continue
-                ok = sha256(shipped) == e['sha256']
-                bad += not ok
-                print('%-6s %-18s %s' % (e['ability'], e['program'],
-                                         'OK' if ok else 'HASH DIFFERENT (fichier livre)'))
-                continue
-            if not disc.exists():
-                print('%-6s %-18s disque absent, non reconstruit' % (e['ability'], e['bank']))
-                continue
-            out = Path(tmp) / ('%s.bin' % e['bank'])
-            got = figures(out, export(e, out))
-            diff = [f for f in FIELDS if f in e and e[f] != got.get(f)]
-            bad += bool(diff)
-            print('%-6s %-18s %s%s' % (e['ability'], e['bank'], 'OK' if not diff else 'DIFFERENT: ',
-                                       '' if not diff else ', '.join(
-                                           '%s %s -> %s' % (f, e[f], got.get(f)) for f in diff)))
+                if not disc.exists():
+                    print('%-6s %-18s disque absent, non reconstruit' % (e['ability'], e['bank']))
+                    continue
+                got = made[i].result()
+                diff = [f for f in FIELDS if f in e and e[f] != got.get(f)]
+                bad += bool(diff)
+                print('%-6s %-18s %s%s' % (e['ability'], e['bank'], 'OK' if not diff else 'DIFFERENT: ',
+                                           '' if not diff else ', '.join(
+                                               '%s %s -> %s' % (f, e[f], got.get(f)) for f in diff)))
     print('%d entrees, %d divergentes' % (len(chosen), bad))
     return 1 if bad else 0
 
