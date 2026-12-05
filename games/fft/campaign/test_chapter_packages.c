@@ -19,7 +19,7 @@ static unsigned char same_name(const char *a,const char *b)
 {unsigned short n=(unsigned short)strlen(a);return n==strlen(b)&&!memcmp(a,b,n);}
 #ifndef __m68k__
 typedef struct {char name[9];unsigned char *p;unsigned short n;} Cached;
-static Cached cache[64];static unsigned short cache_n;
+static Cached cache[128];static unsigned short cache_n;   /* core + chapter: 77 on 2026-12-04 */
 #endif
 static const unsigned char *actual_file(const char *name,unsigned short *size)
 {
@@ -31,7 +31,7 @@ static const unsigned char *actual_file(const char *name,unsigned short *size)
     unsigned short i;char path[64];FILE *f;long n;
     for(i=0;i<cache_n;i++)if(same_name(cache[i].name,name)){*size=cache[i].n;return cache[i].p;}
     sprintf(path,"%s.payload",name);f=fopen(path,"rb");if(!f)return 0;
-    fseek(f,0,SEEK_END);n=ftell(f);rewind(f);if(n>65520||cache_n==64){fclose(f);return 0;}
+    fseek(f,0,SEEK_END);n=ftell(f);rewind(f);if(n>65520||cache_n==128){fclose(f);return 0;}
     i=cache_n++;strcpy(cache[i].name,name);cache[i].n=(unsigned short)n;
     cache[i].p=malloc(n);if(fread(cache[i].p,1,n,f)!=(unsigned long)n)exit(2);fclose(f);
     *size=cache[i].n;return cache[i].p;
