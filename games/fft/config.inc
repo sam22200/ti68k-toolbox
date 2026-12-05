@@ -21,6 +21,7 @@ enum {
 #ifdef FFT_FX_BAKED
     CONFIG_FX,
 #endif
+    CONFIG_CYCLE,
 #endif
 #ifdef FFT_CONFIG
     CONFIG_ZOOM, CONFIG_MESH,
@@ -158,6 +159,7 @@ static u8 config_update(void)
             // `fx_washes()` falls back to what a build with no `ffex` does.
             if(st.config_row==CONFIG_FX){st.scenery^=SCENERY_NO_FX;hl_seq++;}
 #endif
+            if(st.config_row==CONFIG_CYCLE)st.scenery^=SCENERY_CYCLE_LIVE;   // kept by a won battle's save
 #endif
 #ifdef FFT_REACH_CONTOUR
             if(st.config_row==CONFIG_MOVE){
@@ -210,16 +212,17 @@ static void config_draw(void)
 #if defined(__m68k__) && defined(FFT_REACH_CONTOUR)
 #define chapter_ui CONTOUR_REF_chapter_ui
 #else
-    static const char chapter_ui[13][24]={"SETTINGS","Move: full tiles","Move: contour","ENTER:toggle  ESC:back",
+    static const char chapter_ui[15][24]={"SETTINGS","Move: full tiles","Move: contour","ENTER:toggle  ESC:back",
         "Edges: 1px","Edges: 2px","Edges: unavailable","Tiles: covered","Tiles: over scenery",
-        "Status icons: shown","Status icons: hidden","Effects: decoded","Effects: plain"};
+        "Status icons: shown","Status icons: hidden","Effects: decoded","Effects: plain",
+        "F2/F4: every unit","F2/F4: living units"};
 #endif
     draw_rect(0,0,RT_W,RT_H,C_WHITE);
     draw_text(4,1,chapter_ui[0],F_MEDIUM,C_BLACK);
     {
         u8 row;
         for(row=0;row<CONFIG_ROWS;row++) {
-            u8 label=st.reach_contour ? 2 : 1,y=28+18*row;
+            u8 label=st.reach_contour ? 2 : 1,y=28+(CONFIG_ROWS>4?14:18)*row;   // five rows fit above the footer
 #ifdef FFT_EDGE_WIDTH_REVIEW
             if(row==CONFIG_EDGE)label=(st.scenery&2) ? 4+(st.scenery&1) : 6;
 #endif
@@ -230,6 +233,7 @@ static void config_draw(void)
 #ifdef FFT_FX_BAKED
             if(row==CONFIG_FX)label=(st.scenery&SCENERY_NO_FX) ? 12 : 11;
 #endif
+            if(row==CONFIG_CYCLE)label=(st.scenery&SCENERY_CYCLE_LIVE) ? 14 : 13;
             if(row==st.config_row){draw_rect(3,y-3,154,12,C_BLACK);draw_rect(4,y-2,152,10,C_LGRAY);}
             draw_text(8,y,chapter_ui[label],F_SMALL,C_BLACK);
         }

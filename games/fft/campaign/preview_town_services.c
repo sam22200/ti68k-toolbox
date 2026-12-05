@@ -108,7 +108,7 @@ static void rumor_page(u8 variant, u8 page_number)
     // Reuse the campaign's exact ready-to-advance cue, including the final page.
     dlg_continue(variant ? 152 : 151, variant ? 87 : 91, rt_frame, !variant);
     draw_rect(4, 94, 152, 6, C_BLACK);
-    text(7, 95, "L/R page     SHIFT back", C_WHITE, 155);
+    text(7, 95, "</> page     SHIFT back", C_WHITE, 155);
     shot(variant ? (page_number ? "b-read-2" : "b-read") : (page_number ? "a-read-2" : "a-read"));
 }
 

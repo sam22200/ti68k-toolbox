@@ -593,6 +593,7 @@ typedef struct {
                                       // State by four bytes and move MOD_SIG for one bit.
 #define SCENERY_NO_PICTO 4            // CATALOG: draw no status pictogram above a unit
 #define SCENERY_NO_FX 8               // CATALOG: no decoded effects, the plain action instead
+#define SCENERY_CYCLE_LIVE 16         // Settings: [F2]/[F4] skip KO units (the save's prefs, save.inc)
     u8 weather;                       // effective source weather0..7; adds2 native State bytes with alignment
     u16 golem[2];                     // source g_battle_team_golem: allies, enemies (battle-only)
     u32 reward_base,reward_bonus;

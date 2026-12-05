@@ -36,6 +36,10 @@ u8 game_update(void)
     }
     if(key&K_ESC){tilog("deploy cancelled");return deploy_exit();}
     if(key)dp.note=0;
+    // [MODE]: the pre-battle Formation, as the source opens before a battle (EVENT/BUNIT). It is
+    // the management program itself (pack_format.h FP_DEPLOY_FORMATION): this one keeps its
+    // placement in the save and hands over, rather than linking every management screen.
+    if((key&K_MODE)&&deploy_store(save.flow)){tilog("deploy formation: %u placed",dp.n);dp.done=FP_DEPLOY_FORMATION;return deploy_exit();}
     if(key&K_F1)dp.unit=dp.unit?dp.unit-1:save.n-1;
     if(key&K_F5)dp.unit=dp.unit+1<save.n?dp.unit+1:0;
     if(key&K_LEFT)deploy_move(0,1);
@@ -124,6 +128,7 @@ static void deploy_background(void)
     draw_rect(0,38,160,1,C_WHITE);
     black(2,45,"Squad 1");black(2,53,"Limit");number(26,53,deploy_rules()[2]);
     black(2,62,"Left");
+    black(2,69,"MODE:units");
     black(2,77,"ALPHA:go");
     black(2,85,"ENTER:set");
     // Full5x5 reference grid, outline only at ground level: no inactive slabs.

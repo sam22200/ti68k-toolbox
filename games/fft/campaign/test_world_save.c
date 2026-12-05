@@ -75,7 +75,7 @@ static void trials(void)
         if(i==3)a.world.egg[2]=0x20;
         if(i==4){a.n=15;a.world.egg[15]=0x22;}
         if(i==5)memset(a.world_rng,0,4);
-        if(i==6)a.world_pad=1;
+        if(i==6)a.prefs=2;                  // an unknown preference bit
         if(i==7)a.guest_id[1][1]=4;
         if(i==8)a.poach[0]=1;
         if(i==9){a.n=15;save_generic_set(&a,15,1);}

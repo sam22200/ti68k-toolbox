@@ -16,6 +16,9 @@
 static void funds_load(void)
 {
     if(!save_load(&save))save_init(&save);
+#ifdef FFT_CHAPTER
+    st.scenery=(u8)((st.scenery&~SCENERY_CYCLE_LIVE)|(save.prefs&SAVE_PREF_CYCLE_LIVE?SCENERY_CYCLE_LIVE:0));
+#endif
 }
 #endif
 
@@ -207,6 +210,9 @@ static void save_campaign(void)
     if (!save_load(&save)) {
         save_init(&save);
     }
+#ifdef FFT_CHAPTER
+    save.prefs=(u8)((save.prefs&~SAVE_PREF_CYCLE_LIVE)|(st.scenery&SCENERY_CYCLE_LIVE?SAVE_PREF_CYCLE_LIVE:0));
+#endif
     qput(save.money,funds);memcpy(save.inv,inventory,256);memcpy(save.discovered,inventory+256,SAVE_DISCOVERY_BYTES);
     memcpy(save.poach,inventory+256+SAVE_DISCOVERY_BYTES,256);
     already=w?(u8)(save.flags[(w-1)>>3]>>((w-1)&7)&1):0;

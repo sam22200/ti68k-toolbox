@@ -90,6 +90,9 @@ u8 unit_cycle(u8 forward)
     for (i = 0; i < NUNIT; i++) {
         s16 r;
         if (st.unit[i].x >= MAP_W || st.unit[i].z >= MAP_H || DC_OBJ(st.unit[i].dc)) continue;
+#ifdef FFT_CHAPTER
+        if ((st.scenery & SCENERY_CYCLE_LIVE) && !st.unit[i].hp) continue;   // Settings: living only
+#endif
         r = CYCLE_RANK(i);
         if (forward) {
             if (r > here && (best == 0xFF || r < CYCLE_RANK(best))) best = i;
