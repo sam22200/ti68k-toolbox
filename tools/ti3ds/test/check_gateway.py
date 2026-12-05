@@ -2,7 +2,7 @@
 """gateway.py checks (make test): a fake whisper-server answers /inference; a WAV at the 3DS's
 16364 Hz is resampled to 16 kHz mono and transcribed; bug reports are created (201), repeated (200),
 refused when the id is reused with other content (409), stored with their PNG and exported to
-Markdown; the pairing token is enforced."""
+Markdown; the pairing token is enforced; a fix verdict from the 3DS lands in triage.json."""
 import io
 import json
 import os
@@ -127,6 +127,17 @@ def main():
         codes = (put('state.t3s', st_), put('state.t3s', st_), put('state.t3s', st_ + b'x'), put('evil.sh', b'x'))
         check('state attached later: 201, same 200, other 409, unknown name 400', codes == (201, 200, 409, 400)
               and os.path.exists(os.path.join(d, 'state.t3s')), codes)
+        verdict = 'verdict=ko\nnote=toujours bloqué\nat=2026-12-04T10:00:00\nbuild=fix-1\n'.encode()
+        v1 = call(gp, 'POST', '/v1/verify/abcdef12', verdict, 'text/plain', 'tok123')[0]
+        v2 = call(gp, 'POST', '/v1/verify/abcdef12', verdict, 'text/plain', 'tok123')[0]
+        v3 = call(gp, 'POST', '/v1/verify/nosuch99', verdict, 'text/plain', 'tok123')
+        v4 = call(gp, 'POST', '/v1/verify/abcdef12', verdict, 'text/plain')[0]
+        t = json.load(open(os.path.join(d, 'triage.json'), encoding='utf-8'))
+        md = open(os.path.join(tmp, 'reports', 'REPORT.md'), encoding='utf-8').read()
+        check('fix verdict: 200, resent once in the history, unknown 404 "no such report", token, REPORT.md',
+              (v1, v2, v3[0], v4) == (200, 200, 404, 401) and v3[1].get('error') == 'no such report'
+              and t.get('verified') == 'ko' and t.get('verified_note') == 'toujours bloqué' and len(t['verifications']) == 1
+              and '| KO |' in md and 'Checked on the 3DS**: KO' in md, (v1, v2, v3, v4, t))
     finally:
         gw.kill()
     print('all passed' if not fails else f'{fails} failed')
