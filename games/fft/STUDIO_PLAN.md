@@ -317,17 +317,46 @@ them. Effects run in parallel throughout (they touch other files).
 | P0.5 | Third-party audit | **done**: libfft (BSD-2) the only reusable code, GaneshaDX (GPL-3) a format reference, the rest weak or missing |
 | P0.6 | Scene format audit and benchmark design | **audit done**; the benchmark runs at P5's start |
 
-### P1. Extractor v1: the closed loop
+### P1. Extractor v1: the closed loop (in progress)
 
 Needs: P0.2 golden; the census (to know every file a chapter needs).
 
-| # | Work | Done when |
-|---|---|---|
-| P1.1 | Manifest schema; existing decisions moved out of Python constants and Makefile arguments | output hashes unchanged |
-| P1.2 | A make rule for every generated file | `make -n` from an empty tree lists every output |
-| P1.3 | Disc-derived data out of the `.89z` into archived descriptors | the core holds no disc bytes; heap and cycles unchanged or charged |
-| P1.4 | `fft-extract DISC OUT/`: disc hash check, pinned toolchain, one command | `make from-iso` in an empty clone matches `golden.json` |
-| P1.5 | Distribution form (Docker vs plain Python with ported packers) | decided; a dry run on another machine |
+| # | Work | Done when | Status |
+|---|---|---|---|
+| P1.1 | Manifest schema; existing decisions moved out of Python constants and Makefile arguments | output hashes unchanged | **started**: the two random rolls frozen (`manifest/flow-roster.json`, `manifest/opening-units.json`, outputs identical to the states'); the schema itself open |
+| P1.2 | A make rule for every generated file | `make -n` from an empty tree lists every output | **done for the shipped set**: effect programs, monster reviews, the Academy bank, the cold-boot oracles, missing prerequisites; dev labs keep their own targets |
+| P1.3 | Disc-derived data out of the `.89z` into archived descriptors | the core holds no disc bytes; heap and cycles unchanged or charged | open (touches TI code) |
+| P1.4 | `fft-extract DISC OUT/`: disc hash check, pinned toolchain, one command | `make from-iso` in an empty clone matches `golden.json` | **done** 2026-12-04: `make from-iso` (games/fft), 9 min 39 s; two independent empty clones give 195/195 identical files and byte-identical packages |
+| P1.5 | Distribution form (Docker vs plain Python with ported packers) | decided; a dry run on another machine | open |
+
+**Decided 2026-12-04, "Mixte".** Random rolls (generic stats, Ramza, recruits) are frozen
+as numbers in the manifest; choreography and the title are replayed from cold boot by
+the pinned PS1 core (pcsx_rearmed `c881679`, `tools/build-pcsx.sh`, HLE BIOS, scripted
+keys, no `.state` shipped: replays verified byte-identical); static decoding through the
+decompilation waits for P5.
+
+**What the extractor reads besides the disc** (P1.5 must carry them): the TI OS image
+(`tools/rom/`, AMS fonts for `interface.h` and the management fonts), gcc4ti (module
+images, `ttbin2oth`), `lzsa`/`zx0`, inkscape with Lato Black (`banner.py`) and DejaVu
+Serif Bold (flow), the pinned decompilation (`tools/fetch-decomp.sh`, `83c1e00`, symbols
+for the MIPS run under Unicorn) and the pinned PS1 core.
+
+**What the empty clone found.** The golden now holds what the extractor produces
+(written in the clone after `make from-iso`; `golden.py check` lists a dev tree's
+extras without failing). Against P0.2's record of the dev tree: 180 files unchanged;
+42 dropped (stale banks no rule writes, lab and fixture outputs); 7 added (review
+pictures). 8 changed: Holy's and Meteor's shape tables (`ffsh_*`, then `ffpz_*` and
+`ffex`) were shipped from before the 2026-12-02 atlas fix, so today's decoder gives
+other big-shape ellipses (Holy 1-3 px, Meteor's falling rock up to 13 px narrower,
+hugging the rock instead of its glow) -- **accepted 2026-12-04** on a side-by-side battle
+film (`campaign/x/review/meteor-rouge-vert.gif`): the rebuilt tables ship;
+`campaign/data/fftw.bin` was an absolute symlink into another checkout;
+`opening/data/storage.json` listed whatever an earlier build left in `data/`. Order bugs
+fixed: the opening's scenes read the Academy bank, and the campaign pools the opening's
+actor frames (`campaign_assets.py --academy-only`, then the opening, then the campaign);
+`isometric_style` run inside another script inherited its map; Gariland's views were
+read before their LZSA1 conversion; the water dump ran before the maxima. The committed
+`pcsx_vram.patch` was rtk-compacted text and did not apply; regenerated.
 
 ### P2. Studio server, map extractor, try-in-game (spec P0 + P1)
 
