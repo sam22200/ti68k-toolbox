@@ -111,6 +111,8 @@ console and step `ti-3ds frames N` while reading RAM: the replay runs the same c
   main thread); closing a socket blocked in `accept()` took 15 s at exit (the listener is
   non-blocking, polled every 100 ms); `socExit()` waits for threads in socket calls (quit cuts
   every connection first). Each exit step is in the journal (`exit: ...`) with its time.
+- On the real console `GET /fs/DIR/` (trailing slash) lists nothing, `GET /fs/DIR` lists the
+  folder (2026-12-05; the PC host and Azahar accept both): never end a listed path with `/`.
 
 - Azahar's microphone in tests: a PulseAudio null sink (`pactl load-module module-null-sink
   sink_name=ti3ds_mic`) is created MUTED by PipeWire: `pactl set-sink-mute ti3ds_mic 0`, start

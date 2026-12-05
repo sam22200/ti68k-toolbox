@@ -200,7 +200,7 @@ def cmd_push(a):
 
 def cmd_state(a):
     if not a or a[0] == 'ls':
-        for e in req('GET', '/fs/states/').get('entries', []):
+        for e in req('GET', '/fs/states').get('entries', []):
             print(f"{e['name']:<32} {e['size'] // 1024:6d} KB")
         return
     op, name = a[0], a[1] if len(a) > 1 else None
@@ -519,7 +519,7 @@ def verify_push(root, a):
     build = build or (base.split('/')[1] if base.startswith('builds/') else '')
     if '--replace' in a:                                   # the console keeps only this set
         keep = {r for r, _ in items}
-        for e in req('GET', '/fs/verify/').get('entries', []) if try_req('GET', '/fs/verify/')[0] == 200 else []:
+        for e in req('GET', '/fs/verify').get('entries', []) if try_req('GET', '/fs/verify')[0] == 200 else []:
             if e['dir'] and e['name'] not in keep:
                 verify_rm(e['name'])
     stamp = (int(time.time()) - 1577836800) // 60 * 100      # minutes since 2020: fits the 3DS's 32-bit long
@@ -561,7 +561,7 @@ def verify_push(root, a):
 
 
 def verify_rm(rid):
-    st, d = try_req('GET', f'/fs/verify/{rid}/')
+    st, d = try_req('GET', f'/fs/verify/{rid}')
     for e in json.loads(d).get('entries', []) if st == 200 else []:
         try_req('DELETE', f'/fs/verify/{rid}/{e["name"]}')
     try_req('DELETE', f'/fs/verify/{rid}')
@@ -603,7 +603,7 @@ def cmd_bugs(a):
     if a and a[0] == 'verify-pull':
         return verify_pull(root)
     if a and a[0] == 'verify-clear':
-        st, d = try_req('GET', '/fs/verify/')
+        st, d = try_req('GET', '/fs/verify')
         ids = [e['name'] for e in json.loads(d).get('entries', []) if e['dir']] if '--all' in a and st == 200 else a[1:]
         for rid in ids:
             verify_rm(rid); print(f'{rid}: removed from the console')
