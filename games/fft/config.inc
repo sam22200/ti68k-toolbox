@@ -179,7 +179,11 @@ static u8 config_update(void)
 #endif
 #ifdef FFT_REACH_CONTOUR
             if(st.config_row==CONFIG_MOVE){
-                if(contour_gfx){st.reach_contour^=1;hl_seq++;}
+                // full tiles -> contour (when its masks exist) -> dots, LEFT the other way
+                u8 s=st.reach_contour;
+                do s=input_pressed(K_LEFT) ? (u8)(s ? s-1 : REACH_DOTS) : (u8)(s<REACH_DOTS ? s+1 : 0);
+                while(s==1&&!contour_gfx);
+                st.reach_contour=s;hl_seq++;
             }
 #endif
 #ifdef FFT_CONFIG
@@ -228,17 +232,17 @@ static void config_draw(void)
 #if defined(__m68k__) && defined(FFT_REACH_CONTOUR)
 #define chapter_ui CONTOUR_REF_chapter_ui
 #else
-    static const char chapter_ui[15][24]={"SETTINGS","Move: full tiles","Move: contour","ENTER:toggle  ESC:back",
+    static const char chapter_ui[16][24]={"SETTINGS","Move: full tiles","Move: contour","ENTER:toggle  ESC:back",
         "Edges: 1px","Edges: 2px","Edges: unavailable","Tiles: covered","Tiles: over scenery",
         "Status icons: shown","Status icons: hidden","Effects: decoded","Effects: plain",
-        "F2/F4: every unit","F2/F4: living units"};
+        "F2/F4: every unit","F2/F4: living units","Move: dots"};
 #endif
     draw_rect(0,0,RT_W,RT_H,C_WHITE);
     draw_text(4,1,chapter_ui[0],F_MEDIUM,C_BLACK);
     {
         u8 row;
         for(row=0;row<CONFIG_ROWS;row++) {
-            u8 label=st.reach_contour ? 2 : 1,y=28+(CONFIG_ROWS>4?14:18)*row;   // five rows fit above the footer
+            u8 label=st.reach_contour==REACH_DOTS ? 15 : st.reach_contour ? 2 : 1,y=28+(CONFIG_ROWS>4?14:18)*row;   // five rows fit above the footer
 #ifdef FFT_EDGE_WIDTH_REVIEW
             if(row==CONFIG_EDGE)label=(st.scenery&2) ? 4+(st.scenery&1) : 6;
 #endif
@@ -257,7 +261,7 @@ static void config_draw(void)
 #else
     const char *labels[CONFIG_ROWS]; u8 values[CONFIG_ROWS],i,y=38;
 #ifdef FFT_REACH_CONTOUR
-    labels[CONFIG_MOVE]=!contour_gfx ? "No contours" :
+    labels[CONFIG_MOVE]=st.reach_contour==REACH_DOTS ? "Move: dots" : !contour_gfx ? "No contours" :
         st.reach_contour ? "Move: contour" : "Move: full tiles";
     values[CONFIG_MOVE]=st.reach_contour;
 #endif

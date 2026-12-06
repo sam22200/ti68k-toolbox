@@ -1,5 +1,16 @@
 # Exterior-only movement reach: native comparison
 
+2026-12-06: a third style, **Move: dots**, is the default (QA E1). Each reach tile gets an
+8 x 4 white diamond outlined in black at its centre, composed by the rings' own routine
+(`ring_into_scene`: the same depth rule and hidden dashes) on four rows instead of the
+tile's twelve. Opening Gariland's 45-tile Move (ti-cycles, campaign carrier): full tiles
+1,456,336 cycles, contour 1,212,252, dots 925,874. ENTER/RIGHT steps full tiles -> contour
+-> dots, LEFT the other way; the save's `prefs` keep the choice between battles (`(style +
+1) % 3`, so a save that never chose reads dots). Attack and ability ranges keep their
+inverted full tiles. A dedicated routine (one depth test at the centre, eight bytes
+written) measured 0.74M but costs ~220 more bytes than the battle program has; the
+`AIMING` test became a function to pay for the dots' 82 bytes.
+
 2026-10-23: MODE/CATALOG now opens a three-row chapter settings menu. Move style
 retains its behavior; scenery width and highlight cover are separate choices.
 See [EDGE_WIDTH.md](campaign/EDGE_WIDTH.md) for the current controls and native

@@ -104,7 +104,7 @@ static void sort_trials(void)
 static void dense_trials(u16 scenario,u8 wide)
 {
     u8 rot,style,pass;u16 i;u32 plain,depth;
-    for(rot=0;rot<4;rot++)for(style=0;style<2;style++){
+    for(rot=0;rot<4;rot++)for(style=0;style<3;style++){
         game_scenario(scenario);st.rot=rot;st.ai=st.banner=st.turn=0;st.want=255;
         st.act=st.sel=U_RAMZA;st.mode=M_MENU;st.menu=MN_MOVE;st.scenery=wide;
         st.reach_contour=style;W->frz=W->hold=0;
