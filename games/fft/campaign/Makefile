@@ -359,7 +359,8 @@ test: glints-pan-test
 # area cast ends, every unit on screen is drawn, the keys do what the README says, whole
 # battles end at the original's walking pace.
 guard: effect-pool-test fx-navbuf-test fx-twice-test fx-parade-test debug-cast-test \
-       battle-keys-test units-drawn-test battle-live-test rotation-covers-test glints-pan-test combat-fx-test catalog-fx-test real-check
+       battle-keys-test units-drawn-test battle-live-test rotation-covers-test glints-pan-test combat-fx-test catalog-fx-test real-check \
+       ram-check
 	@echo "guard: every battle rule holds"
 
 .PHONY: real-check
@@ -368,11 +369,29 @@ guard: effect-pool-test fx-navbuf-test fx-twice-test fx-parade-test debug-cast-t
 # Orbonne as the user reported it (Ramza drawn on Gafgarion's turn, his reach after the
 # effect) and two minutes of AI-played battle against ti3ds_baseline.json (frames per
 # second, dropped frames, heap margin), no AMS error, no stalled turn. ~25 s after packages.
-real-check: packages
-	$(MAKE) -C $(ROOT)/tools/ti3ds build/gen/cpuemu.c
-	$(MAKE) -C $(ROOT)/tools/ti3ds
+real-check: packages ti3ds-pc
 	$(PY) ../tools/ti3ds_check.py $(PACKAGE_OUTPUT)/fft-core.89g $(PACKAGE_OUTPUT)/chapter-01.89g \
 	  --baseline ti3ds_baseline.json --keep x/ti3ds-check --json x/ti3ds-check/result.json
+
+# ti3ds-pc, built once for every check that runs it (an input of the parallel suites: two
+# checks each making it raced on build/gen/cpuemu.c).
+.PHONY: ti3ds-pc
+ti3ds-pc:
+	$(MAKE) -C $(ROOT)/tools/ti3ds build/gen/cpuemu.c
+	$(MAKE) -C $(ROOT)/tools/ti3ds
+
+.PHONY: ram-check
+# EVERY BATTLE OF THE CHAPTER STARTS AND PLAYS IN THE CALCULATOR'S RAM, read from RAM only.
+# Orbonne starts with ~290 bytes of AMS heap free, Gariland with ~900: the margin is the
+# map's, so a change that fits one can stop another at "Not enough RAM". The shipped
+# packages on ti3ds-pc walk the story through every battle its steps list (victory set in
+# State), then each battle plays 20 emulated seconds AI against AI in its own server: the heap at
+# its first frame and its lowest block in play, against ram_baseline.json (a drop of over
+# 512 bytes fails), no block under 128, no AMS error. ~12 s after packages.
+# A new map is covered by its chapter's steps, with nothing to add here.
+ram-check: packages ti3ds-pc
+	$(PY) ../tools/ti3ds_ram.py $(PACKAGE_OUTPUT)/fft-core.89g $(PACKAGE_OUTPUT)/chapter-01.89g \
+	  packages/chapter-01.json --baseline ram_baseline.json --keep x/ram-check
 
 .PHONY: test-states
 # Moments of the shipped packages for the person to test in TiEmu: prepared on ti3ds-pc,
