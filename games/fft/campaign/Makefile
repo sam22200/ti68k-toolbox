@@ -362,6 +362,34 @@ glints-pan-test: data/ffex.bin | fxdata
 	cd x/qa/fxdata && $(RUN_LOCK) ../glints-pan
 test: glints-pan-test
 
+# The tactical engine's own suites (games/fft): the demo battle, the reach cache, Auto-battle
+# and the 68000 rows against their C versions. A campaign target fft-NAME runs games/fft's
+# NAME, one check each so the parallel run spreads them (run alone they went stale for three
+# days, 2026-12-03..06: a field moved under FFT_CHAPTER and nothing compiled them).
+FFT_SUITES := fft-test auto-battle-test rings-test ring-asm-test rain-test scene-asm-test
+.PHONY: $(addprefix fft-,$(FFT_SUITES))
+fft-fft-test:
+	$(MAKE) -C .. fft_test
+	cd .. && ./fft_test
+$(addprefix fft-,$(filter-out fft-test,$(FFT_SUITES))): fft-%:
+	$(MAKE) -C .. $*
+test: $(addprefix fft-,$(FFT_SUITES))
+
+.PHONY: suites-check zone-check
+# Every *-test / *-check target of this Makefile and of games/fft's runs in a suite, or is
+# listed with its reason in checks_outside.txt: a check nothing runs goes stale unseen
+# (check_town_complete.py: 106 s and broken by FSV9, outside every suite).
+suites-check:
+	$(PY) ../tools/check_suites.py
+test: suites-check
+# The module execution zone is resident RAM taken from every battle's heap: it must not grow
+# without a decision (9540 -> 9598 went by unseen). A deliberate growth: --save-baseline.
+zone-check: data/ffbm.bin
+	$(PY) ../tools/check_zone.py data/modules.h zone_baseline.json
+test: zone-check
+test: packages-check
+test: town-service-test
+
 # THE BATTLE GUARD: run before every commit that touches games/fft (skill ti-commit,
 # fft-combat-checks). The rules a player notices, on the SHIPPING flags, in seconds:
 # effects fit the pool and draw on every cast, the reach is right after any effect, an
@@ -369,7 +397,7 @@ test: glints-pan-test
 # battles end at the original's walking pace.
 guard: effect-pool-test fx-navbuf-test fx-twice-test fx-parade-test debug-cast-test \
        battle-keys-test units-drawn-test battle-live-test rotation-covers-test glints-pan-test combat-fx-test catalog-fx-test real-check \
-       ram-check
+       ram-check packages-routing-check
 	@echo "guard: every battle rule holds"
 
 .PHONY: real-check
@@ -398,6 +426,14 @@ ti3ds-pc:
 # its first frame and its lowest block in play, against ram_baseline.json (a drop of over
 # 512 bytes fails), no block under 128, no AMS error. ~12 s after packages.
 # A new map is covered by its chapter's steps, with nothing to add here.
+.PHONY: story-check
+# Chapter 1's story on the shipped packages, by RAM (ti3ds-pc): Orbonne's first turn (B6, B3,
+# E1), the Academy's save prompt and no slot before it (D3), the deployment, Gariland, the
+# world map. Optional, ~20 s after an install (~35 s cold); STATES=DIR keeps every moment as
+# the 3DS verification set (ti-3ds bugs verify-push).
+story-check: packages ti3ds-pc
+	$(PY) ../tools/ti3ds_story.py $(PACKAGE_OUTPUT)/fft-core.89g $(PACKAGE_OUTPUT)/chapter-01.89g \
+	  --keep x/story-check $(if $(STATES),--states $(STATES))
 ram-check: packages ti3ds-pc
 	$(PY) ../tools/ti3ds_ram.py $(PACKAGE_OUTPUT)/fft-core.89g $(PACKAGE_OUTPUT)/chapter-01.89g \
 	  packages/chapter-01.json --baseline ram_baseline.json --keep x/ram-check
