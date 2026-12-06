@@ -25,3 +25,14 @@ static void window_blit(u8 y)
         }
     }
 }
+// The Act lists of a charging unit, once composed: the battle then draws the source's note
+// 0x8001 (MOD_AREA_UI's strip, QA 2026-12-05 B3). Asked here because the blit runs every frame
+// from the companion's spare bytes, so the resident only tests the answer.
+static u8 window_note(void)
+{
+#ifdef FFT_CHAPTER
+    return (u8)(st.mode-M_ACTS)<2&&st.pending[st.act].state;
+#else
+    return 0;
+#endif
+}

@@ -35,7 +35,11 @@ canonical Dead bit.
 Charging/Jump/Defend/Perform share the original command-state nibble, with
 mutable command bits replaced together. Existing Archer Charge sets Charging;
 resolution/interruption clears it. Attack/new actions and Defend cancel pending
-Charge consistently without deleting unrelated ailments. Start-turn Defend
+Charge consistently without deleting unrelated ailments. The source says so on
+entering the Act lists (message 0x8001, "Charging <ability>. To cancel, select a
+new action."): a black strip at the top of the screen while a charging unit's
+Act or ability list is open, drawn by MOD_AREA_UI once the companion's window
+blit reports it (`window_note`, 12 resident bytes). Start-turn Defend
 removal is the explicit source command-state upkeep rule, including its innate
 bit; ordinary cures cannot remove innate statuses. This adds neither Lancer
 Jump nor Perform gameplay. Jump research remains deferred.

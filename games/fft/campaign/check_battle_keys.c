@@ -58,6 +58,19 @@ int main(void)
         check("Move then opens the active unit's own reach", st.mode == M_TARGET && st.sel == act);
     }
 
+    // A charging unit's Act lists carry the source's note 0x8001 (QA 2026-12-05 B3), the turn
+    // menu does not, and a new action still cancels the charge.
+    sw_init(101);
+    st.pending[st.act].state = DEFER_CAST_TILE; st.pending[st.act].ability = 0x10;
+    st.menu = MN_ACT; press(K_ENTER);
+    { u8 f; for (f = 0; f < 40; f++) step(0); }      // the Act window composed, then blitted
+    check("a charging unit's Act list asks for the note", st.mode == M_ACTS && window_note());
+    if (getenv("SHOT_B3")) sw_write_png(getenv("SHOT_B3"), 3);
+    press(K_B);
+    check("...its turn menu does not", st.mode == M_MENU && !window_note());
+    st.pending[st.act].state = DEFER_NONE;
+    check("...nor a unit that does not charge", !window_note());
+
     sw_init(101);
     press(K_APPS);
     check("[APPS] opens the turn order", st.mode == M_ORDER);

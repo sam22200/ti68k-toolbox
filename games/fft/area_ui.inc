@@ -64,7 +64,12 @@ static u8 area_input(u8 begin)
 }
 static void area_draw(u8 header)
 {
-    AreaUi *q=&W->area_ui;char s[48];u8 k,n,allies=0;
+    AreaUi *q=&W->area_ui;char s[64];u8 k,n,allies=0;
+    if(st.mode!=M_CAST_RANGE){              // the Act lists of a charging unit (window_blit.inc)
+        n=put_s(s,0,st.pending[st.act].state==DEFER_PERFORMING?"Performing ":"Charging ");
+        n=put_s(s,n,ABIL_NAME(st.pending[st.act].ability));n=put_s(s,n,": a new action cancels it");
+        draw_rect(0,0,160,8,C_BLACK);s[n]=0;ui_text(2,1,s,C_WHITE,158);return;
+    }
     if(!header&&q->ready){
         if(q->forecast_dirty){
             for(k=0;k<AREA_UI_ROWS&&q->top+k<q->count;k++)area_line(q->ids[q->top+k],q->line[k]);
