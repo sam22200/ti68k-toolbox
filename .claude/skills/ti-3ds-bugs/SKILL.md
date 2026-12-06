@@ -66,6 +66,11 @@ tools/ti3ds/build/ti3ds-pc IMG --load <root>/ID/pre.t3s --replay <root>/ID/pre-i
      (`ti-3ds push` prints nothing of it: the latest `tools/ti3ds/build/cache/*.t3s`), e.g.
      `ti3ds-pc IMG --load BUILD.t3s --keys ... --frames N --save <root>/<id>/verify.t3s`, or a
      scenario/injection door of the game; check it shows the moment (`--shot`) before pushing;
+   - **saves taken from a report go back ARCHIVED**: set the `.89y`'s attribute byte (offset
+     0x49) to 2 before `--send`, then check `ti-mem heap` lists no `ffsave*` block. Orbonne
+     starts with ~290 bytes of RAM free: a 4.7 KB slot sent as a RAM variable (attribute 0)
+     made the tester's next battle stop at "Not enough RAM" (e0365ca8, 2026-12-05), a bug of
+     our state, not of the game;
    - `ti-3ds bugs verify-push ID... [--replace]`: the console opens Commandes > Correctifs;
      each verdict comes back to `triage.json` (`verified` ok / ko and the tester's note) and to
      REPORT.md's "3DS check" column. A KO stays `fixed` in `status`: reopen it by hand after
