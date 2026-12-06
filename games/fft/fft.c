@@ -1757,8 +1757,11 @@ static void fill_poly(const s16 *px, const s16 *py, u8 n, const u16 *pl, const u
 #define FAST_K 10
 #define RINGS(m) ((m) == M_CAST_RANGE || (m) == M_AREA || (m) == M_TARGET || (m) == M_AIM || ((m) == M_ORDER && (st.back == M_TARGET || st.back == M_AIM || st.back==M_CAST_RANGE)))
                                                  // the modes that show st.reach
-#define AIMING(m) ((m) == M_CAST_RANGE || (m) == M_AREA || (m) == M_AIM || ((m) == M_ORDER && (st.back == M_AIM || st.back==M_CAST_RANGE)))   // its rings inverted:
-                                                 // black, a white edge (the user's pick)
+// The modes whose rings are inverted: black, a white edge (the user's pick). A function, not
+// an expression repeated at each of its seven uses: the bytes went to the Move's dots.
+static u8 aiming(u8 m)
+{return m == M_CAST_RANGE || m == M_AREA || m == M_AIM || (m == M_ORDER && (st.back == M_AIM || st.back==M_CAST_RANGE));}
+#define AIMING(m) aiming(m)
 
 // A tile's marker (a reach ring, or the cursor: cur) in view rot: the flat diamond (hi_*,
 // cur_*, 24 x 12) at its standing height, or on a sloped tile the outline of its four corners
@@ -2244,11 +2247,15 @@ static void scene_rows(s16 y, s16 n)
 #endif
 }
 
+#ifdef FFT_REACH_CONTOUR
+// The Move's style the reach is drawn in: aims keep their inverted full tiles.
+static u8 move_style(void) { return AIMING(st.mode) ? 0 : st.reach_contour; }
+#endif
 static u8 ring_style(void)
 {
     return RINGS(st.mode) ? (u8)(1 | (AIMING(st.mode) ? 2 : 0) | (st.over ? 4 : 0)
 #ifdef FFT_REACH_CONTOUR
-        | (!AIMING(st.mode) && st.reach_contour && contour_gfx ? 8 : 0)
+        | (move_style()==REACH_DOTS ? 16 : move_style() && contour_gfx ? 8 : 0)
 #endif
         ) : 0;
 }
@@ -2306,16 +2313,28 @@ static const u8 reflected[16]={0,8,4,12,2,10,6,14,1,9,5,13,3,11,7,15};
 // The marker a reach tile draws, or 0 when the contour style hides it. Split
 // out because the banded traversal below asks for it twice: once to sort the
 // tiles by band, once to draw them in that order.
+#ifdef FFT_REACH_CONTOUR
+// The Move's default style: an 8 x 4 white diamond outlined in black at the tile's centre,
+// composed by the rings' own routine (its depth rule, dashed where the scenery hides it) on
+// four rows instead of the tile's twelve: opening Gariland's 45-tile Move costs about half.
+// Its mask is dot[0..3], its black dot[3..6].
+static const PlaneWord dot[7]={0x003C0000UL,0x00FF0000UL,0x00FF0000UL,0x003C0000UL,0x00C30000UL,0x00C30000UL,0x003C0000UL};
+#endif
 static u8 ring_marker(u8 rot, u8 i, Marker *k)
 {
 #ifdef FFT_REACH_CONTOUR
-    if(st.reach_contour && contour_gfx && !AIMING(st.mode)){
+    u8 s=move_style();
+    if(s==1 && contour_gfx){
         u8 edges=reach_edges(i,rot);
         if(!edges)return 0;
         marker(rot,i,1,k);k->edges=edges;return 1;
     }
 #endif
-    marker(rot,i,0,k);return 1;
+    marker(rot,i,0,k);
+#ifdef FFT_REACH_CONTOUR
+    if(s==REACH_DOTS){k->y+=(k->rows>>1)-2;k->rows=4;k->m=dot;k->l=dot+3;}   // the dot's four rows only
+#endif
+    return 1;
 }
 
 static void ensure_scene(u8 rot)

@@ -64,7 +64,9 @@ static void verify(void)
     if(RINGS(st.mode))for(i=0;i<MAP_W*MAP_H;i++)if(st.reach[i]!=0xFF){
         Marker mk;
 #ifdef FFT_REACH_CONTOUR
-        if(st.reach_contour && contour_gfx && !AIMING(st.mode)){
+        if(move_style()==REACH_DOTS){     // the dot: the tile's centre rows only
+            marker(st.rot,(u8)i,0,&mk);mk.y+=(mk.rows>>1)-2;mk.rows=4;mk.m=dot;mk.l=dot+3;
+        }else if(move_style()==1 && contour_gfx){
             u8 edges=reference_edges((u8)i);
             assert(edges==reach_edges((u8)i,st.rot));
             if(!edges)continue;
@@ -112,15 +114,16 @@ int main(void)
     // Real key routing: settings freeze the battle, consume keys and persist
     // through Move/AT-list switches; APPS stays distinct from CATALOG.
     {
-        State saved;u32 rng;u8 k;
-        assert(contour_gfx && !st.reach_contour);
+        // ENTER steps the style forward: full tiles -> contour -> dots -> full tiles.
+        State saved;u32 rng;u8 k,s0=st.reach_contour,s1=(u8)(s0<REACH_DOTS?s0+1:0),s2=(u8)(s1<REACH_DOTS?s1+1:0);
+        assert(contour_gfx && s0<=REACH_DOTS);
         for(k=0;k<60;k++)assert(sw_step(0));
         assert(sw_step(K_ENTER));assert(sw_step(0));assert(st.mode==M_TARGET);
         saved=st;rng=rng32;
         assert(sw_step(K_CATALOG|K_APPS));assert(st.config && st.config_row==CONFIG_MOVE);
         for(k=0;k<8;k++)assert(sw_step(K_CATALOG|K_APPS));
         assert(sw_step(0));assert(sw_step(K_ENTER));assert(sw_step(0));
-        assert(st.reach_contour && st.config);
+        assert(st.reach_contour==s1 && st.config);
         assert(!memcmp(saved.unit,st.unit,sizeof st.unit));
         assert(!memcmp(saved.bag,st.bag,sizeof st.bag));
         assert(!memcmp(saved.reach,st.reach,sizeof st.reach));
@@ -128,9 +131,9 @@ int main(void)
         assert(sw_step(K_ESC));assert(!st.config && st.mode==M_TARGET);
         assert(sw_step(0));assert(sw_step(K_APPS));assert(st.mode==M_ORDER);
         assert(sw_step(0));assert(sw_step(K_APPS));assert(sw_step(0));
-        assert(st.mode==M_TARGET && st.reach_contour);
+        assert(st.mode==M_TARGET && st.reach_contour==s1);
         assert(sw_step(K_CATALOG));assert(sw_step(0));
-        assert(sw_step(K_ENTER));assert(sw_step(0));assert(!st.reach_contour);
+        assert(sw_step(K_ENTER));assert(sw_step(0));assert(st.reach_contour==s2);
         assert(sw_step(K_CATALOG));assert(sw_step(0));assert(!st.config && st.mode==M_TARGET);
         assert(sw_step(K_B));assert(sw_step(0));assert(st.mode==M_MENU);
     }
@@ -142,7 +145,7 @@ int main(void)
 #endif
 #ifdef FFT_REACH_CONTOUR
     assert(contour_gfx);
-    for(style=0;style<2;style++){
+    for(style=0;style<=REACH_DOTS;style++){
         st.reach_contour=style;hl_seq++;
 #endif
     for(rot=0;rot<4;rot++){

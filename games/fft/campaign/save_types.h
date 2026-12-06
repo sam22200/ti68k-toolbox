@@ -12,7 +12,8 @@
 #define SAVE_V3_BYTES 3138U
 #define SAVE_DISCOVERY_BYTES 64U
 #define SAVE_PREF_CYCLE_LIVE 1               // prefs: [F2]/[F4] skip KO units (battle Settings)
-#define SAVE_PREF_MASK SAVE_PREF_CYCLE_LIVE
+#define SAVE_PREF_MOVE 6                     // prefs: the Move's style, (style + 1) % 3: 0 = dots
+#define SAVE_PREF_MASK (SAVE_PREF_CYCLE_LIVE|SAVE_PREF_MOVE)
 #define SAVE_FLAGS 4                    // byte offset of the story flags (fftstory reads them)
 #define FLAG_N 256                      // story flags: bit k of flags[k >> 3]
 #define PARTY_MAX 16                    // FFT's roster

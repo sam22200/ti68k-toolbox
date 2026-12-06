@@ -18,6 +18,7 @@ static void funds_load(void)
     if(!save_load(&save))save_init(&save);
 #ifdef FFT_CHAPTER
     st.scenery=(u8)((st.scenery&~SCENERY_CYCLE_LIVE)|(save.prefs&SAVE_PREF_CYCLE_LIVE?SCENERY_CYCLE_LIVE:0));
+    {u8 s=(u8)((save.prefs&SAVE_PREF_MOVE)>>1);st.reach_contour=s==1 ? 0 : s==2 ? 1 : REACH_DOTS;}
 #endif
 }
 #endif
@@ -211,7 +212,8 @@ static void save_campaign(void)
         save_init(&save);
     }
 #ifdef FFT_CHAPTER
-    save.prefs=(u8)((save.prefs&~SAVE_PREF_CYCLE_LIVE)|(st.scenery&SCENERY_CYCLE_LIVE?SAVE_PREF_CYCLE_LIVE:0));
+    save.prefs=(u8)((save.prefs&~(SAVE_PREF_CYCLE_LIVE|SAVE_PREF_MOVE))|(st.scenery&SCENERY_CYCLE_LIVE?SAVE_PREF_CYCLE_LIVE:0)
+        |(u8)(((st.reach_contour+1)%3)<<1));
 #endif
     qput(save.money,funds);memcpy(save.inv,inventory,256);memcpy(save.discovered,inventory+256,SAVE_DISCOVERY_BYTES);
     memcpy(save.poach,inventory+256+SAVE_DISCOVERY_BYTES,256);

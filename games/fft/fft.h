@@ -593,6 +593,7 @@ typedef struct {
                                       // State by four bytes and move MOD_SIG for one bit.
 #define SCENERY_NO_PICTO 4            // CATALOG: draw no status pictogram above a unit
 #define SCENERY_NO_FX 8               // CATALOG: no decoded effects, the plain action instead
+#define REACH_DOTS 2                  // st.reach_contour: a dot per tile (the default, save prefs)
 #define SCENERY_CYCLE_LIVE 16         // Settings: [F2]/[F4] skip KO units (the save's prefs, save.inc)
     u8 weather;                       // effective source weather0..7; adds2 native State bytes with alignment
     u16 golem[2];                     // source g_battle_team_golem: allies, enemies (battle-only)
@@ -603,7 +604,7 @@ typedef struct {
     u8 config, config_row;
 #endif
 #ifdef FFT_REACH_CONTOUR
-    u8 reach_contour;                  // full movement tiles by default; exterior edges when set
+    u8 reach_contour;                  // the Move's style: 0 full tiles, 1 exterior edges, REACH_DOTS
 #endif
     u8 banner, banner_t;               // BN_*: the battle's objective, its outcome; its frame
     u8 dbg;                            // DBG_* (debug_battle.inc; fftmem.py set): the former
