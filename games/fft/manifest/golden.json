@@ -425,12 +425,12 @@
    "sha256": "ed1e668783c4a92bee63705f107a6c6b312c1e8175a216065f79abd4598169a5"
   },
   "games/fft/campaign/data/ffsh.89y": {
-   "bytes": 1564,
-   "sha256": "293fc7dc76fa01cd5480103e44a657102003ffe6bbfa451d9ca9c1af0ec07a06"
+   "bytes": 2034,
+   "sha256": "12b5377f29c7b143221ba049fe5d368f6f404b8040665f38235e862a105c7231"
   },
   "games/fft/campaign/data/ffsh.bin": {
-   "bytes": 1468,
-   "sha256": "137e29586e5e7bc2b8c806853e467e853ca9055930c9f407a5e159f9d8ae1271"
+   "bytes": 1938,
+   "sha256": "1f289e9442579979dace4fa449b75dd67d8841f79ff632074d888fbb1e7a5322"
   },
   "games/fft/campaign/data/ffsh_holy.bin": {
    "bytes": 388,

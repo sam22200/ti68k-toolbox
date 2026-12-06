@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A town's services and a field's encounters: shop prices, stock tiers and
-categories, the Soldier Office's two recruit generators, and the random
-formations of each field location (FSH2).
+categories, which town sells what, the Soldier Office's two recruit generators,
+and the random formations of each field location (FSH3).
 
 usage: shop_assets.py DISC.cue OUT.bin
 
@@ -19,9 +19,20 @@ recruit: Leather Hat, Clothes and a Broad Sword for a man, a Dagger for a
 woman. campaign/breeding.h already runs that generator for monster row 3; the
 runtime reuses it unchanged for these two.
 
-INTERPRETATION (Shop Guide, S. Maxson 2004): which categories each shop type
-carries, and which type each town is. The game derives both from data we have
-not located yet; the tables below reproduce its shop lists.
+OBSERVED in WORLD/WORLD.BIN (loaded at 0x800e0000): the source's own shop
+table, g_world_shop_item_availability at 0x8018d844, 256 two-byte masks stored
+most significant byte first. world_shop_build_item_list sells item id (< 0xfe)
+in town t (location ids 0..14 are the towns, and a town's id is its shop id)
+when the mask holds bit 0x8000 >> t and the item's stock tier is no higher than
+story variable 0x6f. The bank carries the table verbatim. It replaced the Shop
+Guide's per-type category lists on 2026-12-06: they agreed on every town up to
+tier 3 and disagreed at tier 4, where the guide sells a Healing Staff the disc
+sells nowhere.
+
+OBSERVED in EVENT/TEST.EVT (chapter_census.py): variable 0x6f is written by the
+story -- 1 by event 0x00C (the end of Gariland), 2 by 0x01D, 3 by 0x02B and 4 by
+0x043 in Chapter I. The world map opens only after event 0x00C, so tier 1 is
+open whenever the map runs; the later tiers wait for their battles.
 
 INTERPRETATION (Final Fantasy Wiki, "Warriors' Guild"): a recruit costs 1,500
 gil, 100 less for a woman. We have not located that price on the disc.
@@ -39,31 +50,14 @@ import management_data
 import world_assets
 
 ITEMS = 256
-# The item category byte (offset 5), named as the guide names them.
-DAGGER, NINJA_SWORD, SWORD, KNIGHT_SWORD, KATANA, AXE = 1, 2, 3, 4, 5, 6
-ROD, STAFF, FLAIL, GUN, CROSSBOW, LONGBOW, HARP, BOOK, SPEAR, STICK = range(7, 17)
-BAG, TEXTILE, SHIELD, HELMET, HAT, HAIR, ARMOR, CLOTHES, ROBE = range(17, 26)
-SHOE, ARMGUARD, RING, ARMLET, MANTLE, PERFUME = range(26, 32)
-SHURIKEN, BOMB, BASIC = 32, 33, 34
-# "All shops have all accessories and basic items available."
-EVERY = (HAIR, SHOE, ARMGUARD, RING, ARMLET, MANTLE, PERFUME, BASIC)
-TYPES = {
-    1: (BAG, BOMB, CLOTHES, DAGGER, HAT, ROBE, ROD, SHURIKEN, STAFF, STICK),      # A Gariland
-    2: (ARMOR, AXE, CROSSBOW, DAGGER, FLAIL, HELMET, LONGBOW, SHIELD, SPEAR, SWORD),  # B castles
-    3: (BAG, BOMB, BOOK, CLOTHES, FLAIL, HARP, HAT, KATANA, NINJA_SWORD, ROBE,    # C trade cities
-        ROD, SHIELD, SHURIKEN, STAFF, STICK, TEXTILE),
-    4: (BAG, BOMB, CLOTHES, HAT, ROBE, ROD, SHURIKEN, STAFF, STICK),              # D other cities
-    5: (BOMB, CROSSBOW, GUN),                                                     # E Goug
-    6: (ARMOR, AXE, DAGGER, HELMET, LONGBOW, SHIELD, SPEAR, SWORD),               # F Lesalia
-}
-# Location index (world_assets order) -> shop type.
-SHOPS = {6: 1, 2: 2, 3: 2, 1: 2, 5: 2, 4: 2, 9: 3, 12: 3, 14: 3,
-         10: 4, 8: 4, 7: 4, 13: 4, 11: 5, 0: 6}
-# Gariland alone carries one sword, and no other.
-LONE = {1: ('Broad Sword',)}
+WORLD_BASE = 0x800e0000
+AVAILABILITY = 0x8018d844            # g_world_shop_item_availability, 256 big-endian u16
+TOWNS = 15                           # world_location_id: 0 Lesalia .. 14 Zarghidas
+SOLD = 0xfe                          # world_shop_build_item_list walks ids below this
 TIERS = 16
-# Story flag that opens each stock tier: 0 always, 255 not in this build.
-# Chapter I advances it as its battles are authored; the pilot has two.
+# The port's story flag (+1) that stands for each value of variable 0x6f: 0 from the start,
+# 255 no battle of this build reaches it. Tier 1 is set by event 0x00C, before the world
+# map ever opens; 0x01D, 0x02B and 0x043 (tiers 2..4) are not ripped yet.
 TIER_FLAG = {1: 0}
 # The two generator rows the Soldier Office hires from, and what a recruit costs.
 OFFICE_ROWS = (0, 1)                 # battle.py gen(): 0 male, 1 female
@@ -87,7 +81,9 @@ def build(cue):
     core = disc.read(*files['WORLD/WLDCORE.BIN'])
     world = disc.read(*files['WORLD/WORLD.BIN'])
     names = management_data.names(world, world_assets.NAMES, 43)
-    item_names = management_data.names(d.bat, management_data.ITEM_NAMES, ITEMS)
+    at = AVAILABILITY - WORLD_BASE
+    avail = bytearray(world[at:at + 2 * ITEMS])     # kept big-endian, as the source stores it
+    avail[2 * SOLD:] = bytes(2 * (ITEMS - SOLD))    # never offered: not walked by the source
     price = bytearray(2 * ITEMS)
     tier = bytearray(ITEMS)
     kind = bytearray(ITEMS)
@@ -95,23 +91,16 @@ def build(cue):
         r = d.at(battle.ITEMS + 12 * i, 12)
         struct.pack_into('>H', price, 2 * i, r[8] | r[9] << 8)
         tier[i], kind[i] = r[10], r[5]
-    cats = bytearray(5 * (len(TYPES) + 1))
-    for t, group in TYPES.items():
-        for c in tuple(group) + EVERY:
-            cats[5 * t + (c >> 3)] |= 1 << (c & 7)
-    lone = bytearray(len(TYPES) + 1)
-    for t, items in LONE.items():
-        lone[t] = item_names.index(items[0])
     loc = bytearray(43)
     place = bytearray(43)
     for i in range(43):
         a, _ = struct.unpack_from('<II', core, world_assets.DOTS + 8 * i)
         place[i] = (a >> 16) & 255
-        if place[i] > 1 and i in SHOPS:
-            raise ValueError('%s is a battle site, not a town' % names[i])
+        if i < TOWNS and place[i] > 1:
+            raise ValueError('%s is a battle site: its id is no shop id' % names[i])
         if place[i] < 2 and i in ENCOUNTERS:
             raise ValueError('%s is a town, not a field' % names[i])
-        loc[i] = SHOPS.get(i, 0)
+        loc[i] = 1 if i < TOWNS else 0
     flags = bytearray(255 for _ in range(TIERS))
     for t, f in TIER_FLAG.items():
         flags[t] = f
@@ -125,8 +114,8 @@ def build(cue):
     for i, doors in ENCOUNTERS.items():
         for k, door in enumerate(doors[:ENCOUNTERS_MAX]):
             struct.pack_into('>H', encounters, 2 * (ENCOUNTERS_MAX * i + k), door)
-    out = (b'FSH2' + bytes((ITEMS - 1, len(TYPES))) + bytes(price) + bytes(tier)
-           + bytes(kind) + bytes(cats) + bytes(lone) + bytes(loc) + bytes(flags)
+    out = (b'FSH3' + bytes((ITEMS - 1, TOWNS)) + bytes(price) + bytes(tier)
+           + bytes(kind) + bytes(avail) + bytes(loc) + bytes(flags)
            + bytes(place) + bytes(office) + bytes(OFFICE_JOBS) + bytes(encounters))
     sold = sum(1 for t in tier if t and t < 20)
     return out, dict(bytes=len(out), sold=sold, fields=len(ENCOUNTERS),

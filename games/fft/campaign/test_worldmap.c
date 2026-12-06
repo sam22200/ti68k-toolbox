@@ -70,6 +70,50 @@ int main(void)
     use_save(&won);
     sw_init(0); assert(sw_step(0));
     assert(shop && shop_type() == 1 && sh_place[24] == 2);   // Gariland a town, Mandalia a field
+    // The source's own table (WORLD.BIN g_world_shop_item_availability, tools/shop_assets.py):
+    // every town's stock at every value of variable 0x6f, by the source's rule read straight
+    // off the bank, and the counts the disc gives (shop_assets.py, 2026-12-06).
+    {
+        static const u8 count[5][15] = {
+            { 0 },
+            { 9, 10, 10, 10, 10, 10, 10, 8, 8, 9, 8, 5, 9, 8, 9 },
+            { 17, 18, 18, 18, 18, 18, 17, 14, 14, 15, 14, 9, 15, 14, 15 },
+            { 25, 26, 26, 26, 26, 26, 27, 23, 23, 25, 23, 11, 25, 23, 25 },
+            { 31, 33, 33, 33, 33, 33, 30, 25, 25, 28, 25, 12, 28, 25, 28 } };
+        static const char *const gariland[10] = { "Dagger", "Broad Sword", "Rod", "Oak Staff",
+            "Leather Hat", "Clothes", "Potion", "Antidote", "Eye Drop", "Phoenix Down" };
+        u8 level, town, at = wm.at, keep = sh_level, i;
+        u16 id;
+        assert(sh_level == 1);                               // 0x6f is 1 once Gariland is won
+        for (town = 0; town < 15; town++) assert(sh_shop[town]);
+        for (town = 15; town < LOC_N; town++) assert(!sh_shop[town]);
+        for (level = 0; level <= 16; level++)
+            for (town = 0; town < 15; town++) {
+                u8 n = 0;
+                sh_level = level; wm.at = town;
+                for (id = 1; id < 256; id++) {
+                    u16 mask = b16(sh_avail + 2 * id);
+                    u8 rule = (u8)(id < 0xFE && (mask & (0x8000U >> town)) && sh_tier[id] <= level);
+                    assert(on_sale((u8)id) == rule);
+                    if (rule) n++;
+                    if (sh_tier[id] >= 20) assert(!on_sale((u8)id));   // the rare items
+                }
+                if (level <= 4) assert(n == count[level][town]);
+            }
+        // The Shop Guide sold a Healing Staff at tier 4; the disc sells it nowhere.
+        sh_level = 4;
+        for (id = 1; id < 256; id++) if (!strcmp(item_name((u8)id), "Healing Staff"))
+            for (town = 0; town < 15; town++) { wm.at = town; assert(!on_sale((u8)id)); }
+        sh_level = keep; wm.at = at;
+        for (i = 0; i < 10; i++) {
+            for (id = 1; id < 256 && strcmp(item_name((u8)id), gariland[i]); id++) ;
+            assert(id < 256 && on_sale((u8)id));
+        }
+        // Event 0x00C writes 0x6f = 1 before the map ever opens, so tier 1 needs no flag; the
+        // later tiers wait for battles this build does not have.
+        assert(!sh_tierflag[1]);
+        for (i = 2; i < 16; i++) assert(sh_tierflag[i] == 255);
+    }
     assert(sw_step(K_ENTER) && wm.screen == SC_TOWN);        // its services, not its won battle
     assert(sw_step(0) && sw_step(K_ENTER) && wm.screen == SC_STORE);     // Shop
     fade_from(SC_TOWN);
@@ -90,10 +134,53 @@ int main(void)
         n = shop_n;
         for (i = 0; i < n; i++) assert(on_sale(shop_nth(i)) && item_price(shop_nth(i)));
         memset(save.inv, 0, sizeof save.inv); gil_set(100);
-        assert(sw_step(0) && sw_step(K_ENTER));
+        // The source's purchase: the item, then how many, then Yes / No over the total.
+        assert(sw_step(0) && sw_step(K_ENTER) && wm.ask == 1 && wm.qty == 1 && gil() == 100);
+        assert(buy_limit(dagger) == 1 && qty_digits(1) == 1);
+        assert(sw_step(0) && sw_step(K_UP) && wm.qty == 1);           // one is all 100 buys
+        assert(sw_step(0) && sw_step(K_LEFT) && !wm.digit);           // one digit to set
+        assert(sw_step(0) && sw_step(K_ENTER) && wm.ask == 2 && !wm.no);
+        assert(sw_step(0) && sw_step(K_ENTER) && !wm.ask);
         assert(gil() == 0 && save.inv[dagger] == 1 && !wm.note);
-        assert(sw_step(0) && sw_step(K_ENTER) && wm.note == NOTE_NOGIL);
+        assert(sw_step(0) && sw_step(K_ENTER) && wm.note == NOTE_NOGIL && !wm.ask);
         assert(sw_step(K_B) && !wm.note);
+        // max = min(gil / price, 99 - held), held counting what the party wears.
+        {
+            u8 worn = 0, i, k;
+            for (i = 0; i < save.n; i++) for (k = 0; k < 5; k++) if (save.unit[i].eq[k] == dagger) worn++;
+            gil_set(1234);
+            assert(held(dagger) == (u8)(1 + worn) && buy_limit(dagger) == 12);
+            save.inv[dagger] = (u8)(95 - worn);
+            assert(held(dagger) == 95 && buy_limit(dagger) == 4);
+            save.inv[dagger] = (u8)(99 - worn);
+            assert(sw_step(0) && sw_step(K_ENTER) && wm.note == NOTE_STOCK && !wm.ask);
+            assert(sw_step(K_B) && !wm.note);
+            save.inv[dagger] = 0; gil_set(1234);
+            assert(sw_step(0) && sw_step(K_ENTER) && wm.ask == 1 && wm.qty == 1);   // 1 kept: fits
+            assert(qty_digits(buy_limit(dagger)) == 2);
+            assert(sw_step(0) && sw_step(K_UP) && wm.qty == 2);
+            assert(sw_step(0) && sw_step(K_LEFT) && wm.digit == 1);   // the tens
+            assert(sw_step(0) && sw_step(K_LEFT) && wm.digit == 1);   // no third digit
+            assert(sw_step(0) && sw_step(K_UP) && wm.qty == 12);      // clamped to the limit
+            assert(sw_step(0) && sw_step(K_DOWN) && wm.qty == 2);
+            assert(sw_step(0) && sw_step(K_DOWN) && wm.qty == 1);     // never below one
+            assert(sw_step(0) && sw_step(K_RIGHT) && !wm.digit);
+            assert(sw_step(0) && sw_step(K_DOWN) && wm.qty == 1);
+            for (i = 0; i < 4; i++) assert(sw_step(0) && sw_step(K_UP));
+            assert(wm.qty == 5 && shop_nth(wm.trow) == dagger);
+            assert(sw_step(0) && sw_step(K_ENTER) && wm.ask == 2);
+            assert(sw_step(0) && sw_step(K_ESC) && wm.ask == 1 && wm.qty == 5);   // one step back
+            assert(sw_step(0) && sw_step(K_ENTER) && wm.ask == 2);
+            assert(sw_step(0) && sw_step(K_DOWN) && wm.no == 1);
+            assert(sw_step(0) && sw_step(K_ENTER) && !wm.ask && gil() == 1234 && !save.inv[dagger]);
+            assert(sw_step(0) && sw_step(K_ENTER) && wm.ask == 1 && wm.qty == 5);   // remembered
+            assert(sw_step(0) && sw_step(K_ESC) && !wm.ask && wm.screen == SC_SHOP);
+            assert(sw_step(0) && sw_step(K_ENTER) && sw_step(0) && sw_step(K_ENTER) && wm.ask == 2);
+            assert(sw_step(0) && sw_step(K_ENTER) && !wm.ask);
+            assert(gil() == 734 && save.inv[dagger] == 5 && wm.changed);
+            save.inv[dagger] = 0; gil_set(0);
+        }
+        save.inv[dagger] = 1;
         assert(sw_step(0) && sw_step(K_LEFT) && !wm.buy && shop_n == 1);
         assert(sw_step(0) && sw_step(K_ENTER));
         assert(gil() == 50 && !save.inv[dagger] && !shop_n && !wm.trow);
@@ -186,6 +273,6 @@ int main(void)
     // A field answers with one of its formations; Chapter I has none ripped, so it still waits.
     wm.at = 24; assert(!encounter() && sh_enc[2 * 3 * 24] == 0);
     remove("ffsave.sav");
-    puts("World map: shown locations, routes, travel to Mandalia, its notice, the save, menus, a battle door,\n           Gariland's shop (10 items, buying, selling back) and its Soldier Office");
+    puts("World map: shown locations, routes, travel to Mandalia, its notice, the save, menus, a battle door,\n           every town's stock from the disc, Gariland's shop (10 items, buying\n           by quantity, selling back) and its Soldier Office");
     return 0;
 }

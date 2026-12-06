@@ -21,6 +21,7 @@
 #include <string.h>
 #include "../monster_formation.h"
 #include "pack_format.h"
+#include "shop_stock.h"
 #ifndef __m68k__
 #include "story_choice_file.h"
 #endif
