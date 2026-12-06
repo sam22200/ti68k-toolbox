@@ -73,6 +73,14 @@ int main(void)
     choices(c, 0); assert(find(mg.pick, mg.pick_n, 0x05) != 0xFF);
     choices(c, 2); assert(find(mg.pick, mg.pick_n, 0x1E0) != 0xFF);
     choices(c, 1); assert(mg.pick_n == 1);                 // no reaction learned
+    // the Secondary lists every job the unit has unlocked, nothing learned needed
+    // (world_ability_list_secondary_skillsets): Ramza's Item, Battle Skill and Charge
+    memset(r->learned[2], 0, sizeof r->learned[2]); memset(r->learned[3], 0, sizeof r->learned[3]);
+    choices(r, 0);
+    for (i = 1; i < 4; i++) assert(find(mg.pick, mg.pick_n, job_rec(i)[J_SET]) != 0xFF);
+    assert(find(mg.pick, mg.pick_n, job_rec(record(r, 0))[J_SET]) == 0xFF);   // not his own
+    assert(find(mg.pick, mg.pick_n, job_rec(4)[J_SET]) == 0xFF);              // Monk: locked
+    assert(mg.pick_n == 4);
     // the tabs: Formation -> the unit's sheet -> Job tab -> Knight -> yes, then ESC saves
     sw_init(0);
     assert(sw_step(K_RIGHT)&&mg.slide==4&&sw_step(0)&&mg.slide==3);
@@ -235,20 +243,6 @@ int main(void)
         assert(mg.screen == S_LEARN && mg.ljob == jobtable_entry(unit(0), 0));
         assert(sw_step(K_B)); assert(sw_step(0)); assert(mg.screen == S_JOBTABLE);
     }
-    // fftmng(FP_MANAGE_FORMATION): the pre-battle Formation between two fftdep runs. The
-    // sheets open, the roster menu does not, [shift] hands back to the deployment.
-    {
-        FILE *f = fopen("../x/check/ffsave_won.sav", "rb"); assert(f);
-        assert(read_save_fixture(f,&save)); fclose(f);
-        assert(rt_save(SAVE_NAME, &save, sizeof save));
-    }
-    sw_init(FP_MANAGE_FORMATION); assert(sw_step(0) && formation_only && mg.screen == S_FORM);
-    assert(sw_step(K_D) && mg.screen == S_FORM && sw_step(0));
-    assert(sw_step(K_ENTER) && mg.screen == S_EQUIP && sw_step(0));
-    assert(sw_step(K_RIGHT) && mg.screen == S_SET && sw_step(0));
-    assert(sw_step(K_B) && mg.screen == S_FORM && sw_step(0));
-    assert(!sw_step(K_B));
-    sw_init(0); assert(sw_step(0) && !formation_only);
     puts("Management: levels, unlocks, statistics, job change, equipment, learning, slots,\n            Remove Unit, Order Unit, Best fit, the inventory, the job table and the save");
     return 0;
 }

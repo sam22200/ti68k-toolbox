@@ -37,10 +37,7 @@ def main():
     if run('ffttitle_pc',1 if args.new else 0) not in (1,2):return
     k=resume(data)
     while k<6:
-        code=run(*STEPS[k])
-        while code==24:                 # fftdep's [MODE]: the Formation, then the deployment again
-            run('fftmng_pc',102);code=run(*STEPS[k])
-        if code!=23:return
+        if run(*STEPS[k])!=23:return
         k+=1
     saved=0
     while True:

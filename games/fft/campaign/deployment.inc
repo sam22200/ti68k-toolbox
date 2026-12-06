@@ -70,22 +70,15 @@ static u8 deploy_place(void)
     if(old!=255)dp.placed[old]=255;else dp.n++;
     dp.placed[cell]=dp.unit;return 1;
 }
-// The placement into the save: deploy_init restores it for this encounter, so it survives
-// the pre-battle Formation (FP_DEPLOY_FORMATION) as well as the battle's start.
-static u8 deploy_store(u8 flow)
+static u8 deploy_commit(void)
 {
     u8 i,n=0;
+    if(!deploy_ready()){dp.note=4;return 0;}
     for(i=0;i<25;i++)if(dp.placed[i]!=255) {
         const u8 *c=deploy_cell(i);u8 *p=save.deploy[n++];
         p[0]=dp.placed[i];p[1]=c[1];p[2]=c[2];p[3]=deploy_rules()[3];
     }
-    save.deploy_n=n;memcpy(save.deploy_battle,deploy_rules(),2);save.flow=flow;
+    save.deploy_n=n;memcpy(save.deploy_battle,deploy_rules(),2);save.flow=2;
     if(!rt_save(SAVE_NAME,&save,sizeof save)){dp.note=5;return 0;}
-    return 1;
-}
-static u8 deploy_commit(void)
-{
-    if(!deploy_ready()){dp.note=4;return 0;}
-    if(!deploy_store(2))return 0;
     dp.done=1;return 1;
 }

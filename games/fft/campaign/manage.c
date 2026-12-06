@@ -58,9 +58,6 @@ Save save;
 static const u8 *bank, *common,*identity,*egg_bank,*monster_bank,*item_text;
 static u8 *cache;
 static u8 dirty;
-// fftmng(FP_MANAGE_FORMATION): the pre-battle Formation, fftdep's child (native_deploy.c). No roster
-// change (the kept placement indexes the roster); [shift] goes back to the deployment.
-static u8 formation_only;
 static u8 settled;                       // hidden planes already carrying this page
 static u8 props_on;
 static u16 props_result=1;
@@ -258,10 +255,9 @@ static void choices(SaveUnit *u, u8 which)
     mg.pick[0] = 0;                                // "Remove"
     for (c = 0; c < CAREERS; c++) {
         const u8 *j = job_rec(record(u, c));
-        if (!which) {
-            if (c == own) continue;
-            for (k = 0; k < 16; k++) if (learned(u, c, k) && job_ability(j, k)) break;
-            if (k < 16) mg.pick[n++] = j[J_SET];
+        if (!which) {   // world_ability_list_secondary_skillsets: every unlocked job, learned or not,
+            // but the unit's own and Mime's (QA 2026-12-05: Ramza at Gariland, Item / Battle Skill / Charge)
+            if (c != own && c != 0x5D - 0x4A && unlocked(u, c, RT_NULL)) mg.pick[n++] = j[J_SET];
             continue;
         }
         for (k = 16; k < 22; k++) {
@@ -530,7 +526,7 @@ static void formation(void)
     if(save_egg(&save,mg.unit)){draw_rect(0,62,160,1,C_BLACK);egg_card(mg.unit);return;}
     (void)s;
     plate_at(62);                        // the sheet's own plate, under the roster
-    if(mg.screen==S_FORM){const char *f=formation_only?"ENTER:unit SHIFT:back":"ENTER:unit ALPHA:menu SHIFT:exit";black((s16)((160-card_width(f))/2),95,f);}
+    if(mg.screen==S_FORM){const char *f="ENTER:unit ALPHA:menu SHIFT:exit";black((s16)((160-card_width(f))/2),95,f);}
 }
 
 static void formation_cursor(void)
@@ -1120,7 +1116,7 @@ void game_init(void)
     if(cache)free(cache);
 #endif
     bank = RT_NULL; cache = RT_NULL; item_text = RT_NULL;   // (statics survive between runs)
-    memset(&mg, 0, sizeof mg);props_on=0;props_result=1;formation_only=0;
+    memset(&mg, 0, sizeof mg);props_on=0;props_result=1;
     bank = rt_file("ffmg", &size);
     if (bank && memcmp(bank, "FMG5", 4)) bank = RT_NULL;
     identity=rt_file("ffcp",&size);if(!identity_valid(identity,size))bank=RT_NULL;
@@ -1142,8 +1138,7 @@ void game_scenario(u16 n)                // test doors: a screen of the first un
 {
     static const u8 doors[] = { S_FORM, S_STATUS, S_EQUIP, S_SET, S_LEARN, S_JOBS, S_MENU,
                                 S_ITEM, S_INV, S_ORDER, S_JOBTABLE, S_FORM, S_FORM };
-    if(n==FP_MANAGE_FORMATION){formation_only=1;n=0;}
-    else if(save.missions.report.ready&&n<100)n=100;
+    if(save.missions.report.ready&&n<100)n=100;
     if(n>=100&&n<=101){props_start(n);return;}
     mg.screen = n < sizeof doors ? doors[n] : S_FORM;
     mg.unit = mg.row = mg.top = 0;
@@ -1293,7 +1288,7 @@ u8 game_update(void)
         if (at / 5 < mg.top) mg.top = at / 5;
         if (at / 5 > mg.top + 1) mg.top = at / 5 - 1;
         if ((key & (K_ENTER | K_A))&&!save_egg(&save,mg.unit)) { mg.screen = prop_away(&save.missions.dispatches,mg.unit)?S_STATUS:S_EQUIP; mg.row = mg.top = 0; }
-        if ((key & (K_C | K_D)) && !formation_only) { mg.screen = S_MENU; mg.row = 0;mg.slide=0; }
+        if (key & (K_C | K_D)) { mg.screen = S_MENU; mg.row = 0;mg.slide=0; }
         return 1;
     case S_MENU:
         if (key & (K_B | K_ESC)) { roster_position(S_FORM); return 1; }

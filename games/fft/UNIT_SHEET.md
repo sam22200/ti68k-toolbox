@@ -107,6 +107,11 @@ It now reaches the battle, end to end:
   because the two list different abilities under the same mode, scroll and unit -- without
   that the second command would show the first one's list.
 
+The management sheet offers as a Secondary the set of every job the unit has unlocked, but
+its own and Mime's, whether or not it has learned anything there yet -- the source's
+`world_ability_list_secondary_skillsets` (Ramza at Gariland: Item, Battle Skill, Charge).
+The battle shows the row once the set holds a learned ability (`ACTS_TWO`).
+
 `check_secondary.c` holds the whole path: the save's set and learned bits, the two lists not
 leaking into each other, the extra menu row and its name, a unit without one left exactly as
 it was, and a Secondary equal to the job's own set not shown twice. The 62 replays are

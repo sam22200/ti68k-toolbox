@@ -50,12 +50,8 @@ The active supervisor sequence is:
    `packages/chapter-01.json` makes `fftstory` call `ffttitle(3)` once it completes;
    SHIFT/ESC declines. The slot is written by the title's own save, archived; the
    Academy has already written flow 1, so Continue resumes at the deployment.
-4. `fftdep(200)`: playable Gariland deployment. [MODE] opens the source's
-   pre-battle Formation: `fftdep` keeps its placement in the save and runs
-   `fftmng(102)` as its own child (management screens, equipment, no roster
-   change), then deploys again (`native_deploy.c`; `play.py` does the same on the
-   PC from exit code 24). The supervisor never sees it: its bytes stay in the
-   battle's heap.
+4. `fftdep(200)`: playable Gariland deployment. As in the source's deployment
+   screen, no Formation or equipment there: they are the world map's.
 5. `fftscn(2)`: Gariland location title.
 6. `fftbat(200)`: pre-battle dialogue, battle, post-battle dialogue,
    congratulations, bonus money, war trophies with item icons, then world map.
