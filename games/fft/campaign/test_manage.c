@@ -243,6 +243,22 @@ int main(void)
         assert(mg.screen == S_LEARN && mg.ljob == jobtable_entry(unit(0), 0));
         assert(sw_step(K_B)); assert(sw_step(0)); assert(mg.screen == S_JOBTABLE);
     }
+    // Learning goes through the chosen job: its abilities, its JP, never the current job's
+    // (QA 2026-12-05, as the source's Learn).
+    {
+        SaveUnit *u = unit(0); u8 c, k, row, own = career(u); u16 own_jp = jp(u, own), cost;
+        for (i = 0; (c = jobtable_entry(u, i)) == own; i++) {}
+        assert(c < CAREERS);
+        mg.screen = S_JOBTABLE; mg.top = 0; mg.row = i;
+        assert(sw_step(K_ENTER)); assert(sw_step(0)); assert(mg.screen == S_LEARN && mg.ljob == c);
+        for (row = 0; (k = learn_entry(u, row)) < 22 && learned(u, c, k); row++) {}
+        assert(k < 22);
+        cost = ability_cost(job_ability(job_rec(record(u, c)), k)); set16(u->jp[c], cost);
+        mg.top = 0; mg.row = row;
+        assert(sw_step(K_ENTER)); assert(sw_step(0)); assert(mg.confirm == 1);
+        assert(sw_step(K_ENTER)); assert(sw_step(0));
+        assert(learned(u, c, k) && jp(u, c) == 0 && jp(u, own) == own_jp);
+    }
     puts("Management: levels, unlocks, statistics, job change, equipment, learning, slots,\n            Remove Unit, Order Unit, Best fit, the inventory, the job table and the save");
     return 0;
 }

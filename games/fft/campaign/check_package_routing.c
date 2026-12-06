@@ -41,6 +41,10 @@ static void trials(u16 scenario)
     if(!W||!igfx||!cdesc)return;
     CHECK(CD(LOCATION)==(scenario/100==1?19:7));
     CHECK(chapter_now==scenario/100);
+    /* The terrain is the scenario's own map, not only its location: views, descriptor and
+       Move-Find all come from one chapter letter (3DS e97af1a4572766b9: Gariland's arcades
+       were read as Orbonne's). tools/chapter_desc.py SOURCE_MAP; its high byte is the weather. */
+    CHECK((u8)CD(SOURCE_MAP)==(scenario/100==1?56:22));
     CHECK(MAP_N==MAP_W*MAP_H);CHECK(MAP_N<=256);
     CHECK(st.unit[U_RAMZA].hp>0);
     CHECK(st.unit[U_RAMZA].x<MAP_W);CHECK(st.unit[U_RAMZA].z<MAP_H);

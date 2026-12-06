@@ -28,3 +28,5 @@ F(Work,cover) F(Work,actor_key) F(Work,actor_ent) F(Work,feet) S(Feet, sizeof(Fe
 F(Work,pan_fk) F(Work,pan_ok) F(State,cursor_cell)
 /* the reach rings: a completed pass's style once patched to the screen, on rows y0..y1 */
 F(Work,ring_style) F(Work,ring_y0) F(Work,ring_y1)
+/* a unit's deferred action (Charge, a spell's charge): a state made by RAM, B3's note */
+F(State,pending) S(Pending, sizeof st.pending[0])
