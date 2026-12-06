@@ -17,6 +17,8 @@ taken from opening/data/ffost.bin (tools/opening_assets.py). Layout, big-endian:
            arg is the forward destination when the record's condition is false
            (0 for an unconditional choice). Resolved choices follow the saved answer.
     BRANCH a = flag1..256; arg = expected0/1; b/c = next step on mismatch/match.
+    WATER  a = water record (tools/igros_scene.py): the falls' ropes and the glints of the
+           next step, which must be a STORY.
 All branch destinations move forward; step count denotes the end. Records,
 questions and pictures use the usual shared scene pool at the shipping boundary.
 The pose table's name is empty when no step draws actors.
@@ -27,7 +29,7 @@ import re
 import struct
 
 HERE = Path(__file__).resolve().parents[1]
-TITLE, STORY, CARD, NARRATE, OVERLAY, CHOICE, BRANCH = 1, 2, 3, 4, 5, 6, 7
+TITLE, STORY, CARD, NARRATE, OVERLAY, CHOICE, BRANCH, WATER = 1, 2, 3, 4, 5, 6, 7, 8
 
 
 def beats(story):

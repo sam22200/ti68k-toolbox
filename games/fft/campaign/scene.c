@@ -30,7 +30,7 @@
 #define ZE(n)
 #endif
 
-enum { STEP_TITLE = 1, STEP_STORY, STEP_CARD, STEP_NARRATE, STEP_OVERLAY, STEP_CHOICE, STEP_BRANCH };
+enum { STEP_TITLE = 1, STEP_STORY, STEP_CARD, STEP_NARRATE, STEP_OVERLAY, STEP_CHOICE, STEP_BRANCH, STEP_WATER };
 enum { OPEN_PLAY, OPEN_TITLE, OPEN_CHAPEL, OPEN_GATE, OPEN_AFTER, OPEN_DONE, OPEN_BANTER, OPEN_CHOICE };
 #define NUNIT FFT_CORE_UNIT_MAX         // scripted role capacity; beats carry their own counts
 #define COVER_H UNIT_SH
@@ -73,6 +73,12 @@ static Save scene_save;
 static u8 scene_save_loaded,scene_save_dirty;
 static const u8 *picture_source;
 static u8 scene_set_id;
+// The water of the next STORY's picture (a WATER step, tools/igros_scene.py; WATERFALL.md): its
+// falls get swaying white ropes in the picture's light plane, its still water the battle's slow
+// glints on the screen, each at the record's own pace (a frame shift: calm or violent water, a
+// low or a high fall). RT_NULL: a still picture.
+static const u8 *scene_water;
+static u8 water_ph;                     // the rope phase last written into the picture (255: none)
 #define PIC_STRIDE_MAX 40                // a picture is 320 pixels wide at most
 static u16 pic_stride, pic_plane, picture_bytes;
 #define CHAPEL_STRIDE pic_stride
@@ -168,6 +174,7 @@ static void step_start(void)
             st.open_stage=OPEN_CHOICE;st.open_fade=0;st.choice_row=st.choice_error=0;
             st.choice_armed=!(rt_keys&(K_A|K_ENTER));return;
         }
+        if (s[0] == STEP_WATER) { scene_water = scene_assets + RD16(s, 1); st.step++; continue; }
         st.open_clock = 0; st.open_seen = 0;
         memset(W->actor_key, 255, sizeof W->actor_key);
         W->dialog_key = 0xFFFF;
@@ -177,6 +184,8 @@ static void step_start(void)
             pic_stride = RD16(s, 2); pic_plane = (u16)(pic_stride * 100);
             zx0_unpack(scene_assets + RD16(s, 1), vbuf);
             picture_source=scene_assets+RD16(s,1);
+            if (!st.step || step_at((u8)(st.step - 1))[0] != STEP_WATER) scene_water = RT_NULL;
+            water_ph = 255;
             st.open_stage = OPEN_CHAPEL;
             if(s[0]!=STEP_OVERLAY)opening_find(opening_story[RD16(opening_story, 1)]);
             else st.open_stage=OPEN_DONE;
@@ -251,7 +260,7 @@ void game_scenario(u16 n)
     u16 size,asset_size,i,required=0;
     memset(&st, 0, sizeof st); skip_ask = 0;
     if(!scene_save_dirty)scene_save_loaded=0;
-    picture_source=RT_NULL;
+    picture_source=RT_NULL;scene_water=RT_NULL;
     scene_set_id=(u8)n;
     name[3] = (char)('0' + n);
     set = resource_file(name, &size);asset_size=size;
@@ -295,6 +304,22 @@ void game_scenario(u16 n)
                     if(scene_assets[at]<32||scene_assets[at]>126||at-start>=(j?127:31)){set=RT_NULL;return;}at++;
                 }
                 if(at==asset_size||(j&&at==start)){set=RT_NULL;return;}at++;
+            }
+            continue;
+        }
+        if(s[0]==STEP_WATER){            // falls inside the next STORY's colour plane, glints on it
+            const u8 *w;u16 at=RD16(s,1),k,plane;u8 ph;
+            if(i+1>=RD16(set,5)||step_at((u8)(i+1))[0]!=STEP_STORY||(at&1)||at>asset_size-2){set=RT_NULL;return;}
+            w=scene_assets+at;plane=RD16(step_at((u8)(i+1)),2)*100U;
+            if(at>asset_size-4||w[0]>7||w[1]>7){set=RT_NULL;return;}
+            w+=2;at+=2;
+            if(RD16(w,0)>(asset_size-at-2-224)/4){set=RT_NULL;return;}
+            for(k=0;k<RD16(w,0);k++)if(RD16(w+2+4*k,0)>=plane||w[2+4*k+3]>=112){set=RT_NULL;return;}
+            at+=2+4*RD16(w,0)+224;
+            for(ph=0;ph<4;ph++){
+                if(at>asset_size-2||RD16(scene_assets+at,0)>(asset_size-at-2)/2){set=RT_NULL;return;}
+                for(k=0;k<RD16(scene_assets+at,0);k++)if(scene_assets[at+3+2*k]>=100){set=RT_NULL;return;}
+                at+=2+2*RD16(scene_assets+at,0);
             }
             continue;
         }
@@ -507,6 +532,46 @@ static void draw_picture(void)
         memcpy((u8 *)rt_dark+(u16)i*RT_PBYTES,vbuf+pic_plane+at,20);
     }
 }
+// The falls' ropes, written into the picture's light plane when their phase moves (1 px down
+// every 1 << speed frames): the pixels of each fall byte's mask take its phase's light-plane pattern
+// (white ropes, light grey between: the dark plane is clear there), the others are untouched.
+// The pattern table is stored twice, so a byte's phase minus the frame's needs no wrap.
+static void water_falls(void)
+{
+    const u8 *p = scene_water + 2, *light;
+    u16 n = RD16(p, 0);
+    u8 ph = (u8)((st.tick >> scene_water[0]) % 112);
+    if (ph == water_ph) return;
+    water_ph = ph; light = p + 2 + 4 * n + 112 - ph; p += 2;
+    while (n--) {
+#ifdef __m68k__
+        u8 *q = vbuf + *(const u16 *)p;          // even: the record and its 4-byte entries
+#else
+        u8 *q = vbuf + ((u16)p[0] << 8 | p[1]);
+#endif
+        *q ^= (u8)((*q ^ light[p[3]]) & p[2]);
+        p += 4;
+    }
+}
+// the still water's glints, white over the picture: a phase every 1 << speed frames (the
+// battle's fft.c draw_glints: every 8)
+static void water_glints(void)
+{
+    const u8 *p = scene_water + 2;
+    u8 ph = (u8)((st.tick >> scene_water[1]) & 3);
+    u16 n;
+    p += 2 + 4 * RD16(p, 0) + 224;
+    while (ph--) p += 2 + 2 * RD16(p, 0);
+    n = RD16(p, 0); p += 2;
+    while (n--) {
+        s16 x = (s16)(p[0] << 1) - st.open_pan;
+        u16 o = (u16)(p[1] * RT_PBYTES + (x >> 3));
+        u8 b = (u8)~(0xC0 >> (x & 7));          // x even: both pixels in one byte
+        p += 2;
+        if (x < 0 || x >= RT_W) continue;
+        ((u8 *)rt_light)[o] &= b; ((u8 *)rt_dark)[o] &= b;
+    }
+}
 static void draw_narration(void)
 {
     u8 row;u16 reveal=st.open_reveal;
@@ -544,8 +609,10 @@ void game_render(void)
     else if (st.open_stage == OPEN_DONE) draw_card();
     else {
         const u8 *b = opening_beat(), *a = b + 4;
+        ZB(23); if (scene_water) water_falls(); ZE(23);
         ZB(21);
         draw_picture();
+        ZB(24); if (scene_water) water_glints(); ZE(24);
         for (i = 0; i < b[1]; i++, a += 8) {
             u8 slot = a[0] >> 4;
             opening_actor(a[0] & 15, slot, W->feet[slot].x, W->feet[slot].y, a[1], RD16(a + 6, 0));

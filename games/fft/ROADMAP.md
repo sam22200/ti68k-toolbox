@@ -617,6 +617,9 @@ What a public tool still needs:
 - [ ] The supervised steps have to degrade gracefully. A prop drop or a crop is a
   judgement call; the tool should ship the decisions already taken as data (the
   way `PROPS_DROPPED` does) and ask only for the maps nobody has reviewed.
+- [ ] Water is one of those supervised steps: falls are proposed from the disc's
+  palette animations and confirmed or circled by the user, the verdict kept per map
+  and view (skill `fft-map-extraction`, `references/water-and-falls.md`).
 - [ ] A map the user picks that nobody has ever reviewed must still produce
   something, even if it is the uncropped view with a warning that it is over
   budget.

@@ -365,13 +365,14 @@ SC_W, SC_OY, BG = 320, 64, 40.0                 # fft.h: SC_BYTES * 8, SC_OY; ba
 SOURCE_CAMERA = False                          # historical controls retain their archived views
 
 
-def render(polys, tex, pal, rot, nx, nz, sc_h, return_depth=False):
+def render(polys, tex, pal, rot, nx, nz, sc_h, return_depth=False, return_index=False):
     """One view at K x the TI's pixels: luminance (BG outside the map), the view diagonal of
     the tile each pixel belongs to (-1 outside) and its face: world tile * 5 + 0 top, 1 +x,
-    2 -x, 3 +z, 4 -z wall (-1 outside the grid)."""
+    2 -x, 3 +z, 4 -z wall (-1 outside the grid). return_index adds each pixel's source
+    colour, palette * 16 + index (-1 untextured or outside: the water's palettes)."""
     W, H = SC_W * K, sc_h * K
     lum = np.full((H, W), BG); diag = np.full((H, W), -1, np.int16); zb = np.full((H, W), -1e9)
-    face = np.full((H, W), -1, np.int16)
+    face = np.full((H, W), -1, np.int16); cidx = np.full((H, W), -1, np.int16)
     lpal = (pal & 31) * .299 + (pal >> 5 & 31) * .587 + (pal >> 10 & 31) * .114
     lpal = lpal * 255 / 31
     vh = nx if rot & 1 else nz
@@ -415,16 +416,17 @@ def render(polys, tex, pal, rot, nx, nz, sc_h, return_depth=False):
         D = l0 * d[0] + l1 * d[1] + l2 * d[2]
         m &= D > zb[y0:y1, x0:x1]
         if uv is None:
-            col = np.zeros(X.shape)
+            col = np.zeros(X.shape); ci = np.full(X.shape, -1)
         else:
             U = np.clip((l0 * uv[0][0] + l1 * uv[1][0] + l2 * uv[2][0]).astype(int), 0, 255)
             V = np.clip((l0 * uv[0][1] + l1 * uv[1][1] + l2 * uv[2][1]).astype(int), 0, 255) + pg * 256
             idx = tex[V, U]
             m &= pal[pl][idx] != 0                     # colour 0: transparent
-            col = lpal[pl][idx]
+            col = lpal[pl][idx]; ci = pl * 16 + idx
         zb[y0:y1, x0:x1][m] = D[m]; lum[y0:y1, x0:x1][m] = col[m]; diag[y0:y1, x0:x1][m] = td
-        face[y0:y1, x0:x1][m] = fc
-    return (lum, diag, face, zb) if return_depth else (lum, diag, face)
+        face[y0:y1, x0:x1][m] = fc; cidx[y0:y1, x0:x1][m] = ci[m]
+    out = (lum, diag, face, zb) if return_depth else (lum, diag, face)
+    return out + (cidx,) if return_index else out
 
 
 def views(disc, files, nx, nz, maxh, preview=None, quantize=None, decorate=None):
