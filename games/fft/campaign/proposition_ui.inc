@@ -37,13 +37,10 @@ static ChoiceLayout ps_box(s16 x,s16 y,u8 width,u8 rows)
 }
 static PropositionContext ps_context(void)
 {
-    PropositionContext c;u8 i;
+    PropositionContext c;
     c.unlocked=service_open(&save,ps.gates,0);c.location=save.loc?(u8)(save.loc-1):255;c.tier=0;
     c.zodiac=(u8)(wb_zodiac(ps.clock,save.world.month,save.world.day)+1);
-    if(ps.stock) {
-        const u8 *f=ps.stock+6+512+256+256+6*((u16)ps.stock[5]+1)+43;
-        for(i=1;i<16;i++)if(f[i]!=255&&(!f[i]||(save.flags[(f[i]-1)>>3]&(1U<<((f[i]-1)&7)))))c.tier=i;
-    }
+    if(ps.stock)c.tier=shop_stock_level(ps.stock+FSH_TIERFLAG,save.flags);
     return c;
 }
 static u8 ps_count(u8 screen)
@@ -114,7 +111,7 @@ static void props_start(u16 n)
     ps.room=rt_file("ffbr",&size);if(!bar_art_valid(ps.room,size))return;
     ps.gates=rt_file("ffsv",&size);if(!service_bank_valid(ps.gates,size))return;
     ps.clock=rt_file("ffwb",&size);if(!world_rules_valid(ps.clock,size))return;
-    ps.stock=rt_file("ffsh",&size);if(!ps.stock||size<1468||memcmp(ps.stock,"FSH2",4))return;
+    ps.stock=rt_file("ffsh",&size);if(!ps.stock||size<FSH_BYTES||memcmp(ps.stock,"FSH3",4))return;
     if(!prop_state_valid(&save.missions,ps.rules,save.n))return;
     ps.valid=1;ps.note=n==101?PROP_STORAGE:0;
     if(!service_open(&save,ps.gates,0)){ps.note=PROP_LOCKED;return;}

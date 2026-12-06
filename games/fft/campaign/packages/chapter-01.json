@@ -46,7 +46,8 @@
       "program": "scene",
       "argument": 1,
       "skip_flag": 2,
-      "skip_flow": 1
+      "skip_flow": 1,
+      "save_prompt": true
     },
     {
       "program": "deploy",

@@ -18,8 +18,8 @@ OUT=HERE/'x/town-complete'
 def bank_fixture(data):
     (data/'ffsv.bin').unlink()
     (data/'ffsv.bin').write_bytes(service_assets.bindings(dict(service_events=[dict(event=117,flag=33),dict(event=203,flag=34)])))
-    source=bytearray((HERE/'data/ffsh.bin').read_bytes());types=source[5]+1
-    source[6+512+256+256+6*types+43+5]=33
+    source=bytearray((HERE/'data/ffsh.bin').read_bytes())
+    source[6+512+256+256+512+43+5]=33          # FSH3: tierflag[5], shop_stock.h FSH_TIERFLAG
     (data/'ffsh.bin').unlink();(data/'ffsh.bin').write_bytes(source)
 
 

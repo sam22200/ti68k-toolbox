@@ -190,6 +190,10 @@ Rebuilt to the source's own screen on 2026-11-20:
   management's Equip screen, then its name, its count when selling, and its
   price (half when selling).
 - the list **scrolls** six rows at a time with the shared triangles.
+- **ENTER buys by quantity**, as the source does: a *Quantity* window over
+  the list (the shared choice renderer, fitted to its widest row at the
+  largest count, animated glove) sets the count digit by digit, then Yes / No
+  over the total. See [TOWN_SERVICES.md](TOWN_SERVICES.md).
 - **[MODE] opens the item's detail** through `item_detail.inc`, the campaign's
   one detail panel: icon, name, family, a weapon's power, **FFT's own
   description** and every non-zero bonus. See [ITEM_DETAIL.md](ITEM_DETAIL.md).

@@ -145,14 +145,30 @@ static void trials(void)
         CHECK(programs[0]==first[i]);CHECK(!reset_count);
         CHECK(saved[1000]==0x5a&&saved[3201]==0x5a);CHECK(saved[4]==3);CHECK(saved[3114]==4);
     }
-    for(i=1;i<=7;i++){
+    /* The source asks to save once the Academy is over (TEST.EVT event 0x008, CallFunction
+       0x43 function 6): the shipped pack marks that step, and only it. */
+    start=fp_word(pack+38);
+    for(i=0;i<fp_word(pack+32);i++){
+        const unsigned char *s=pack+start+i*FP_STEP_BYTES;
+        CHECK(s[1]==((s[0]==FP_SCENE&&fp_word(s+2)==1)?FP_SAVE_PROMPT:0));
+    }
+    for(i=1;i<=8;i++){
         unsigned char before[3202];prepare(0,0);stop_at=i;memcpy(before,saved,sizeof before);
-        CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);CHECK(calls==i);
+        CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+        if(i==4){   /* the Save screen: declining it is no quit, the deployment follows */
+            CHECK(programs[2]==FP_SCENE&&arguments[2]==1&&programs[3]==FP_TITLE&&arguments[3]==3);
+            CHECK(programs[4]==FP_DEPLOY);continue;
+        }
+        CHECK(calls==i);
         CHECK(saved[1000]==before[1000]&&saved[3201]==before[3201]);
     }
+    /* Saved at the prompt (flow 1): Continue resumes at the deployment, no second prompt. */
+    prepare(1,1);CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    CHECK(programs[0]==FP_DEPLOY&&programs[1]==FP_SCENE&&programs[2]==FP_BATTLE);
     prepare(3,4);CHECK(fp_story(read_file,child,progress,reset,1,&notice)==FP_OK);CHECK(reset_count==1);
     prepare(0,0);CHECK(fp_story(read_file,child,progress,reset,99,&notice)==FP_OK);
     CHECK(programs[0]==FP_BATTLE&&arguments[0]==105);CHECK(programs[1]==FP_SCENE&&arguments[1]==1);
+    CHECK(programs[2]==FP_TITLE&&arguments[2]==3&&programs[3]==FP_DEPLOY);
     /* A normal start: a lost battle goes back to the title, Continue replays the battle. */
     prepare(1,3);lose_once=1;CHECK(fp_story(read_file,child,progress,reset,0,&notice)==FP_OK);
     CHECK(programs[0]==FP_TITLE&&programs[1]==FP_BATTLE&&arguments[1]==200);

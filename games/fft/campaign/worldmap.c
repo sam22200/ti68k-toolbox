@@ -25,6 +25,7 @@
 #include "../common.h"
 #include "../identity_pool.h"
 #include "pack_format.h"          // the chapter handover codes fftstory passes in
+#include "shop_stock.h"
 #ifndef __m68k__
 #include "story_choice_file.h"
 #endif
@@ -52,6 +53,7 @@ typedef struct {
     u8 screen, trow, ttop, buy;          // a town's services: its row, the list's first row
     u8 fur;
     u8 cat, detail;                      // the shop tab (F1/F5) and whether [MODE] is showing
+    u8 ask, qty, digit, no;              // Buy: 1 how many, 2 Yes/No; the count, its digit, No
     u8 card, cand;                       // SC_HIRE: the status panel, and which row made him
     u8 rumor, rpage, rlast, rrow, rtop;   // archive record, page bounds and remembered list cursor
     u8 note, changed, tick;
@@ -62,7 +64,8 @@ typedef struct {
 Wm wm;
 Save save;
 static const u8 *bank, *mgb,*breed_rules;
-static const u8 *shop,*sh_price,*sh_tier,*sh_kind,*sh_cats,*sh_lone,*sh_shop,*sh_tierflag;
+static const u8 *shop,*sh_price,*sh_tier,*sh_kind,*sh_avail,*sh_shop,*sh_tierflag;
+static u8 sh_level;                      // story variable 0x6f, read when the bank is bound
 static const u8 *sh_place,*sh_office,*sh_jobs,*sh_enc;
 static const u8 *scene;                  // ffsk: the source's rooms and the speaker's portrait
 static const u8 *identity;               // ffcp: the generic names a recruit is given
@@ -72,6 +75,7 @@ static const u8 *bar_art,*bar_text;      // core artwork / chapter-owned passive
 #define PAGE_PLANE (100 * RT_PBYTES)
 static u8 *page;
 static u8 p_screen = 255, p_cat, p_buy, p_trow, p_ttop, p_n,p_rpage;
+static u16 p_ask;
 static u32 p_gil;
 // Walking into a service's room or back out to the map fades through black as a battle starts
 // (fade.inc): the state changes at once, so keys keep their meaning; only the picture shows
@@ -257,8 +261,8 @@ static void travel_step(void)            // a pixel a frame along the route's po
 }
 
 // ------------------------------------------------- a town's services, a field's encounters
-// The bank ffsh (FSH2) holds FFT's own prices, stock tiers and item categories, the shop type
-// of each location, the two Soldier Office generator rows and the random formations of each
+// The bank ffsh (FSH3) holds FFT's own prices, stock tiers and item categories, the source's
+// table of which town sells what, the two Soldier Office generator rows and the random formations of each
 // field. Lists are walked over the item ids rather than materialized: 255 cheap tests cost far
 // less than the32-byte buffer a cached list would add to Wm and to every state file.
 static u16 wdraw(void) { return (u16)(world_draw(&save) & 32767U); }
@@ -330,22 +334,15 @@ static void item_detail(u8 id)
 }
 static u16 item_price(u8 id) { return b16(sh_price + 2 * (u16)id); }
 static u8 shop_type(void) { return shop && wm.at < LOC_N ? sh_shop[wm.at] : 0; }
-// A stock tier opens with its story flag (0: from the start, 255: no battle of this build
-// reaches it), exactly as the source widens a shop's stock as the chapter advances.
-static u8 tier_open(u8 tier)
-{
-    u8 f;
-    if (!tier || tier >= 16) return 0;
-    f = sh_tierflag[tier];
-    return f == 255 ? 0 : (u8)(!f || flag((u8)(f - 1)));
-}
+// The source's rule (world_shop_build_item_list): the town's bit, 0x8000 >> its location id,
+// in the item's availability mask, and a stock tier no higher than variable 0x6f.
 static u8 on_sale(u8 id)
 {
-    u8 t = shop_type(), k;
-    if (!t || !id) return 0;
-    k = sh_kind[id];
-    if (!(sh_cats[5 * (u16)t + (k >> 3)] & (u8)(1u << (k & 7))) && id != sh_lone[t]) return 0;
-    return tier_open(sh_tier[id]);
+    const u8 *m;
+    if (!shop_type() || !id) return 0;
+    m = sh_avail + 2 * (u16)id;
+    if (!((wm.at < 8 ? m[0] << wm.at : m[1] << (wm.at - 8)) & 0x80)) return 0;
+    return (u8)(sh_tier[id] <= sh_level);
 }
 static u8 in_tab(u8 id)
 { u8 k = sh_kind[id]; return (u8)(k >= tab_first[wm.cat] && k <= tab_last[wm.cat]); }
@@ -468,6 +465,50 @@ static void fit_buy(void)
     wm.changed = 1;
 }
 
+// The source's purchase (world_shop_run_item_purchase_quantity_menu): what the party holds
+// counts what it wears too, and the count runs 1..min(gil / price, 99 - held).
+static u8 held(u8 id)
+{
+    u8 n = save.inv[id], i, k;
+    for (i = 0; i < save.n; i++) for (k = 0; k < 5; k++) if (save.unit[i].eq[k] == id) n++;
+    return n;
+}
+static u8 buy_limit(u8 id)
+{
+    u8 have = held(id);
+    u32 n;
+    if (have >= 99 || !item_price(id)) return 0;
+    n = gil() / item_price(id);
+    return (u8)(n < 99U - have ? n : 99U - have);
+}
+static u8 qty_digits(u8 limit) { return (u8)(limit >= 10 ? 2 : 1); }
+// How many, one decimal digit at a time as the source's number entry does: LEFT/RIGHT pick
+// the digit, UP/DOWN step it, clamped to 1..limit. ENTER asks Yes / No over the total; No
+// goes back to the list, SHIFT/ESC one step back.
+static void buy_ask(u32 key)
+{
+    u8 id = shop_nth(wm.trow), limit = buy_limit(id);
+    if (wm.ask == 1) {
+        u8 step = (u8)(wm.digit ? 10 : 1);
+        if (key & (K_ESC | K_B)) { wm.ask = 0; return; }
+        if ((key & K_LEFT) && wm.digit + 1 < qty_digits(limit)) wm.digit++;
+        if ((key & K_RIGHT) && wm.digit) wm.digit--;
+        if (key & K_UP) wm.qty = (u8)(wm.qty + step <= limit ? wm.qty + step : limit);
+        if (key & K_DOWN) wm.qty = (u8)(wm.qty > step ? wm.qty - step : 1);
+        if (key & (K_ENTER | K_A)) { wm.ask = 2; wm.no = 0; }
+        return;
+    }
+    if (key & (K_ESC | K_B)) { wm.ask = 1; return; }
+    wm.no = choice_move(wm.no, 2, key);
+    if (!(key & (K_ENTER | K_A))) return;
+    wm.ask = 0;
+    if (wm.no || !id || wm.qty > limit) return;
+    gil_set(gil() - (u32)item_price(id) * wm.qty);
+    save.inv[id] = (u8)(save.inv[id] + wm.qty);
+    shop_refresh();
+    wm.changed = 1;
+}
+
 // FFT sells back at half the shop price; the row leaves the list with its last copy.
 static void shop_trade(void)
 {
@@ -486,10 +527,12 @@ static void shop_trade(void)
 #endif
         shop_refresh();if(wm.trow>=shop_n)wm.trow=shop_n?(u8)(shop_n-1):0;wm.changed=1;return;
     }
-    if (wm.buy) {
-        if (save.inv[id] >= 99) { wm.note = NOTE_STOCK; return; }
-        if (gil() < price) { wm.note = NOTE_NOGIL; return; }
-        gil_set(gil() - price); save.inv[id]++;
+    if (wm.buy) {                         // the item first; how many comes next
+        if (held(id) >= 99) { wm.note = NOTE_STOCK; return; }
+        if (!buy_limit(id)) { wm.note = NOTE_NOGIL; return; }
+        if (!wm.qty || wm.qty > buy_limit(id)) wm.qty = 1;   // the source keeps the last count
+        wm.digit = 0; wm.ask = 1;
+        return;
     } else {
         gil_set(gil() + (price >> 1)); save.inv[id]--;
         if (!shop_has(id) && wm.trow) wm.trow--;
@@ -603,14 +646,13 @@ void game_init(void)
     service_common=rt_file("ffcj",&size);if(!cj_valid(service_common,size))service_common=RT_NULL;
     // A town without its services is still a map: ffsh only disables them.
     shop = rt_file("ffsh", &size);
-    if (shop && !memcmp(shop, "FSH2", 4) && size > 6 && shop[4] == 255) {
-        u16 types = (u16)shop[5] + 1;
-        sh_price = shop + 6; sh_tier = sh_price + 512; sh_kind = sh_tier + 256;
-        sh_cats = sh_kind + 256; sh_lone = sh_cats + 5 * types; sh_shop = sh_lone + types;
-        sh_tierflag = sh_shop + LOC_N; sh_place = sh_tierflag + 16;
-        sh_office = sh_place + LOC_N; sh_jobs = sh_office + 2 * OFFICE_REC; sh_enc = sh_jobs + 2;
+    if (shop && !memcmp(shop, "FSH3", 4) && size >= FSH_BYTES && shop[4] == 255) {
         // A TI variable reports its trailing tag bytes too: the bank must fit, not match.
-        if ((u16)(sh_enc + 2 * ENC_MAX * LOC_N - shop) > size) shop = RT_NULL;
+        sh_price = shop + FSH_PRICE; sh_tier = shop + FSH_TIER; sh_kind = shop + FSH_KIND;
+        sh_avail = shop + FSH_AVAIL; sh_shop = shop + FSH_TOWN; sh_tierflag = shop + FSH_TIERFLAG;
+        sh_place = shop + FSH_PLACE; sh_office = shop + FSH_OFFICE;
+        sh_jobs = sh_office + 2 * OFFICE_REC; sh_enc = sh_jobs + 2;
+        sh_level = shop_stock_level(sh_tierflag, save.flags);   // flags change only in battle
     } else shop = RT_NULL;
     scene = rt_file("ffsk", &size);
     if (scene && (memcmp(scene, "FSK4", 4) || scene[4] < ROOM_N)) scene = RT_NULL;
@@ -706,6 +748,7 @@ static u8 town_update(u32 key)
         }
         return 1;
     }
+    if (wm.ask) { buy_ask(key); return 1; }
     if ((key & (K_ESC | K_B)) && !wm.detail) {
         if (wm.card) { wm.card = 0; return 1; }
         wm.screen = (u8)(wm.screen == SC_TOWN ? SC_MAP :
@@ -1331,6 +1374,45 @@ static void shop_rows(void)
     if (shop_n) scroll_marks(p, shop_n, shown);
 }
 
+// The purchase window over the list (CHOICE_MENU.md): the item and how many, the total, then
+// Yes / No, greyed until the count is confirmed. Its width is the widest row at the largest
+// count, so it does not move while the count changes; the digit being set is inverted, in
+// cells one pixel apart so it never touches its neighbour.
+static ChoiceLayout qty_box =
+    { 0, 24, 0, 49, 7, CHOICE_TAB_PLAIN, 3, 1, 0, 6, 12, 9, 158,
+      CHOICE_HAND_X(6), CHOICE_HAND_Y(12) };
+static void qty_rows(void)
+{
+    ChoiceLayout *p = &qty_box;
+    u8 id = shop_nth(wm.trow), limit = buy_limit(id), digits = qty_digits(limit), k, v = wm.qty;
+    u8 w = (u8)(map_menu_width(item_name(id)) + 6 + 5 * digits), total;
+    char d[9];
+    const char *n = wf_digits(d, (u32)item_price(id) * limit);
+    s16 end, y;
+    total = (u8)(map_menu_width("Total") + 6 + map_menu_width(n));
+    if (total > w) w = total;
+    p->width = (u8)(w + 12);
+    p->x = (s16)((160 - p->width) >> 1);
+    choice_frame(p, "Quantity");
+    end = (s16)(p->x + p->width - 6);
+    y = (s16)(p->y + p->row_y);
+    choice_row(p, 0, item_name(id), C_BLACK);
+    for (k = 0; k < digits; k++, v /= 10) {
+        char c[2];
+        s16 x = (s16)(end - 5 * k - 4);         // 5-pixel cells: one blank pixel apart
+        c[0] = (char)('0' + v % 10); c[1] = 0;
+        if (wm.ask == 1 && k == wm.digit) {
+            draw_rect((s16)(x - 1), (s16)(y - 1), 5, 7, C_BLACK);
+            text(x, y, c, C_WHITE, 159);
+        } else black(x, y, c);
+    }
+    choice_row(p, 1, "Total", C_BLACK);
+    n = wf_digits(d, (u32)item_price(id) * wm.qty);
+    black((s16)(end - map_menu_width(n)), (s16)(y + p->pitch), n);
+    choice_row(p, 2, "Yes", wm.ask == 2 ? C_BLACK : C_DGRAY);
+    choice_row(p, 3, "No", wm.ask == 2 ? C_BLACK : C_DGRAY);
+}
+
 // The bench itself: the party on the left, and under the cursor what the store would put on
 // that unit and what it would cost.
 static ChoiceLayout fit_box =
@@ -1412,6 +1494,8 @@ static void rename_rows(void)
     draw_rect(20, 64, 124, 11, C_BLACK);
     text(24, 67, "ENTER draws another name", C_WHITE, 142);
 }
+// What the purchase window shows, as one word: a change in it recomposes the page.
+static u16 ask_shown(void) { return (u16)(wm.ask | wm.digit << 2 | wm.no << 3 | (u16)wm.qty << 8); }
 static void town_compose(void)
 {
     static const char *const store_rows[4] = { "Buy", "Sell", "Fitting room", "Leave store" };
@@ -1429,6 +1513,7 @@ static void town_compose(void)
             u8 id = shop_n ? shop_nth(wm.trow) : 0;
             eqp_all((s16)(left - 3), id ? item_wearers(id) : 0, save.n);
         }
+        if (wm.ask) qty_rows();
     } else if (wm.screen == SC_FIT) {
         fit_rows();
         war_funds(gil());
@@ -1458,18 +1543,21 @@ static void town_compose(void)
     rt_light = l; rt_dark = d;
     p_screen = wm.screen; p_cat = wm.cat; p_buy = wm.buy; p_trow = wm.trow;
     p_ttop = wm.ttop; p_n = shop_n; p_gil = gil();
-    p_rpage=wm.rpage;
+    p_rpage=wm.rpage; p_ask = ask_shown();
 }
 static void town_page(void)
 {
     if (p_screen != wm.screen || p_cat != wm.cat || p_buy != wm.buy || p_trow != wm.trow ||
-        p_ttop != wm.ttop || p_n != shop_n || p_gil != gil() || p_rpage!=wm.rpage)
+        p_ttop != wm.ttop || p_n != shop_n || p_gil != gil() || p_rpage!=wm.rpage ||
+        p_ask != ask_shown())
         town_compose();
     page_blit();
     if(wm.screen==SC_RUMOR)dlg_continue(151,91,rt_frame,1);
     else if(wm.screen==SC_BAR||wm.screen==SC_RUMORS) {
         if(wm.screen==SC_BAR||rumor_count())choice_cursor_animated(&rumor_box,(u8)(wm.trow-wm.ttop),rt_frame);
     }
+    else if (wm.screen == SC_SHOP && wm.ask)
+        choice_cursor_animated(&qty_box, (u8)(wm.ask == 1 ? 0 : 2 + wm.no), rt_frame);
     else if (wm.screen == SC_SHOP) { if (shop_n) choice_cursor_animated(&shop_box, (u8)(wm.trow - wm.ttop), rt_frame); }
     else if (wm.screen == SC_FIT) { if (save.n) choice_cursor_animated(&fit_box, (u8)(wm.trow - wm.ttop), rt_frame); }
     else if (wm.screen == SC_RENAME) { if (save.n) choice_cursor_animated(&fit_box, (u8)(wm.trow - wm.ttop), rt_frame); }
