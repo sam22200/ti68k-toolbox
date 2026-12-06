@@ -88,6 +88,10 @@ field's formation table. The shop sells Gariland's ten tier-1 items at the
 original prices and buys back at half; the office hires a level-1 Squire or
 Chemist from the source generator, equipped as the source equips it. Only
 worldmap.c, ffsh and the map's manifests change: no battle, Save or ABI change.
+2026-12-06: ffsh is FSH3 (1,938 bytes, `shop_stock.h`): the source's own shop table
+(WORLD.BIN 0x8018d844) replaces the six shop types' guide lists, Buy asks a quantity then
+Yes / No, and the Save screen opens after the Academy (event 0x008); see
+[TOWN_SERVICES.md](TOWN_SERVICES.md) and [FLOW.md](FLOW.md).
 Steady frames306638 (shop),242054 (office),149136 (town) of360k; the list is a
 256-bit set because rescanning the ids cost1276832. Five new PC/68000 replays
 (28 map/menu replays), map-test and927 package checks pass. The random battles

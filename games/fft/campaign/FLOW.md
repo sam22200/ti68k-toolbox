@@ -45,6 +45,11 @@ The active supervisor sequence is:
 2. `fftbat(100)`: outside dialogue, battle and Orbonne aftermath; no results pages.
 3. `fftscn(1)`: original Academy narration on dark scenery, dark chapter and
    location titles, then normal Academy dialogue with identified portraits.
+   Then **the Save screen**, as the source asks at the end of the Academy (TEST.EVT
+   event 0x008, CallFunction 0x43 function 6): the step's `save_prompt` in
+   `packages/chapter-01.json` makes `fftstory` call `ffttitle(3)` once it completes;
+   SHIFT/ESC declines. The slot is written by the title's own save, archived; the
+   Academy has already written flow 1, so Continue resumes at the deployment.
 4. `fftdep(200)`: playable Gariland deployment. [MODE] opens the source's
    pre-battle Formation: `fftdep` keeps its placement in the save and runs
    `fftmng(102)` as its own child (management screens, equipment, no roster
