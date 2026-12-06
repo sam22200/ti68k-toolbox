@@ -244,6 +244,7 @@ test: manage-test
 test: map-test
 test: dialogue-test
 test: scene-test
+test: water-scene-test
 test: actor-cache-test
 test: unit-blit-test
 test: combat-fx-test
@@ -466,6 +467,11 @@ deploy-test: data/ffflow.bin data/ffmg.bin data/ffcj.bin
 	@mkdir -p x/qa
 	$(CC) $(PC_CFLAGS) -o x/qa/deploy-test test_deploy.c $(RT_CORE) $(RT_SW)
 	$(RUN_LOCK) ./x/qa/deploy-test
+.PHONY: water-scene-test
+water-scene-test: data/ffs3.bin data/ffs1.bin
+	@mkdir -p x/qa
+	$(CC) $(PC_CFLAGS) -o x/qa/water-scene-test test_water_scene.c $(RT_CORE) $(RT_SW)
+	$(RUN_LOCK) ./x/qa/water-scene-test
 .PHONY: scene-test
 scene-test: data/ffs1.bin
 	$(CC) $(PC_CFLAGS) -o fftscn_test test_scene.c $(RT_CORE) $(RT_SW)
@@ -1082,6 +1088,10 @@ fftscn_pc fftbatflow_pc: $(ROOT)/lib/bitmap_font.c $(ROOT)/lib/bitmap_font.h
 
 data/ffs1.bin data/ffs2.bin &: ../tools/scenes.py data/ffac.bin data/academy.h
 	$(PY) ../tools/scenes.py
+# ffs3, the Citadel of Igros with its waterfalls (WATERFALL.md milestone 1): a review set,
+# not in the packages until the scene has its actors and dialogue
+data/ffs3.bin: ../tools/igros_scene.py ../tools/scenes.py ../tools/extract.py ../tools/isometric_style.py
+	$(PY) ../tools/igros_scene.py "$(DISC)"
 
 .PHONY: white-title-review
 white-title-review: $(TI_FILES) $(OPENING_BANKS)
