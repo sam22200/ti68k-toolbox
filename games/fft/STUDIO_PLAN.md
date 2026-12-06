@@ -366,6 +366,10 @@ runners. Orbonne first, then Gariland.
 - The server, the job queue, the event stream and logs; the `fft-studio` CLI and its skill.
 - The map model (tiles, surfaces, groups with confidence from deterministic grouping); four
   synchronised views; group/tile selection; corrections and locks written to the manifest.
+- Water as a group class: still water and falls proposed from the disc's palette animations
+  (mesh 0x6C), shown as an overlay, confirmed or circled by the user when the rule misses
+  (Igros's falls, 2026-12-06), the verdict kept per map and view
+  (`fft-map-extraction` skill, `references/water-and-falls.md`).
 - Renders: PS1 reference and TI preview from our renderer, side by side and overlaid.
 - Try-in-game (section 6) with its gates, its ledger delta and its ti3ds-pc run.
 - Done when: the spec's section 11 criteria pass on Orbonne and Gariland; re-exporting an

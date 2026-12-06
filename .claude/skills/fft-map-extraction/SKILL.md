@@ -47,6 +47,12 @@ a rework:
   maps) -- and the grey percentiles never move, being measured on the full
   geometry. Re-run the census after changing a map's crop, its props or the cap.
 
+Water is its own pass: [still water and falls](references/water-and-falls.md)
+says how to find them (the terrain does not mark side-face falls; the disc's
+palette animations at mesh 0x6C separate still water from falls), when to ask the
+user to circle them in red, how that verdict is kept as data, and the approved
+looks (C ropes on falls, the shipped slow glints on still water).
+
 Current scripts live in `games/fft/tools/`;
 resource ownership rules are `games/fft/campaign/CORE_RESOURCES.md`.
 
