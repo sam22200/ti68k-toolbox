@@ -9,7 +9,7 @@ static u16 chapter_surface_offset(const u8 *desc,u16 desc_size,u16 interface_siz
     const u8 *surface;
     if(!desc||desc_size<CD_HEADER_BYTES||
        RD16(desc,0)!=0x4643||RD16(desc,1)!=0x4435||
-       (FIELD(SOURCE_MAP)>127&&FIELD(SOURCE_MAP)!=255)||
+       ((u8)FIELD(SOURCE_MAP)>127&&(u8)FIELD(SOURCE_MAP)!=255)||
        (u16)(FIELD(MAP_W)-1)>=MAP_WMAX||(u16)(FIELD(MAP_H)-1)>=MAP_HMAX||
        (u16)(FIELD(SC_H)-1)>=SC_HMAX||
        FIELD(MAP_W)*FIELD(MAP_H)>MAP_NMAX||

@@ -294,7 +294,7 @@ def chapter_package(source, spec, core_spec, key):
             raise ValueError('Unsupported encounter descriptor')
         words = struct.unpack_from('>53H', desc)
         route_won[band] = words[44]
-        if words[52]>127 and words[52]!=255:
+        if words[52]&255>127 and words[52]&255!=255:   # (the high byte: the weather)
             raise ValueError('Encounter source_map: expected0..127 or255')
         if words[42] and 'ff'+prefix+'st' not in spec['variables']:
             raise ValueError('Scripted encounter requires its story bank')
