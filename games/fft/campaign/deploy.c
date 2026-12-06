@@ -11,7 +11,7 @@
 #include "flow.h"
 #include "deployment.inc"
 static Stats deploy_stats;
-static u8 stats_unit;
+static u8 stats_unit,stats_placed;
 
 void game_init(void)
 {
@@ -144,16 +144,27 @@ static void deploy_background(void)
     draw_rect(0,93,160,1,C_BLACK);
 }
 
+// FFT greys the portrait of a unit already placed. The plate's own portrait (32x29 at its left,
+// portrait32.inc) goes one step darker in place -- white, light grey, dark grey, black -- so no
+// second picture is stored; the plate's black ground under it stays black.
+static void deploy_dim_portrait(s16 top)
+{
+    u8 *l=(u8 *)rt_light+top*RT_PBYTES,*d=(u8 *)rt_dark+top*RT_PBYTES,r,b;
+    for(r=0;r<29;r++,l+=RT_PBYTES,d+=RT_PBYTES)for(b=0;b<4;b++){u8 lo=l[b],hi=d[b];l[b]=(u8)(~lo|hi);d[b]=(u8)(lo|hi);}
+}
+
 void game_render(void)
 {
-    u8 r,c;s16 diagonal;
+    u8 r,c,placed;s16 diagonal;
     if(!flowbank||!bank||!save.n||!cache){draw_clear();draw_text(3,40,"Missing flow data / RAM",F_SMALL,C_BLACK);return;}
-    if(dirty||stats_unit!=dp.unit) {
+    placed=deploy_where(dp.unit)!=255;
+    if(dirty||stats_unit!=dp.unit||stats_placed!=placed) {
         void *light=rt_light,*dark=rt_dark;
         rt_light=cache;rt_dark=cache+RT_PSIZE;
         if(dirty)deploy_background();
-        deploy_stats=stats(unit(dp.unit));stats_unit=dp.unit;
+        deploy_stats=stats(unit(dp.unit));stats_unit=dp.unit;stats_placed=placed;
         plate_unit(unit(dp.unit),RT_NULL,7);   // the sheet's own plate (unit_sheet.inc)
+        if(placed)deploy_dim_portrait(7);
         rt_light=light;rt_dark=dark;dirty=0;
     }
     memcpy(rt_light,cache,RT_PSIZE);memcpy(rt_dark,cache+RT_PSIZE,RT_PSIZE);
