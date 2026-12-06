@@ -1356,8 +1356,8 @@ Retail art, text, binary data and captures remain generated/ignored.
 
 On the calculator, send that group and run **`fftstory()`**. ENTER/2nd advances
 dialogue; SHIFT skips the current Orbonne section; CATALOG inverts its dialogue
-window. During battle, CATALOG selects **Move: full tiles / Move: contour**
-(default full); ENTER toggles and ESC/CATALOG closes settings. Ordinary Gariland controls apply after the Academy. In scenario scenes,
+window. During battle, CATALOG selects **Move: dots / full tiles / contour**
+(default dots, kept in the save); ENTER steps it and ESC/CATALOG closes settings. Ordinary Gariland controls apply after the Academy. In scenario scenes,
 ESC asks Skip scene? with No selected; No/ESC resumes, Yes skips to the normal
 battle/aftermath handoff. It does not quit to the title. In combat, MODE/CATALOG
 then ALPHA opens DEBUG; ENTER/2nd toggles God mode. `fftbat(n)` alone plays one chapter (100 + an

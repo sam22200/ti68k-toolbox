@@ -752,7 +752,9 @@ visually unchanged ranges and batches overlapping background patches, reducing
 the measured large-range entry frames by 8.6–9.6% for 20 extra RAM bytes;
 warm-frame cost is unchanged. See [REACH_CACHE.md](REACH_CACHE.md).
 The [exterior contour](REACH_CONTOUR.md) is selectable in CATALOG on Orbonne
-and campaign Gariland: **Move: full tiles** (default) / **Move: contour**.
+and campaign Gariland: **Move: dots** (default since 2026-12-06: a small outlined diamond
+at each tile's centre, the Move opening in 0.93M cycles against 1.46M) / **Move: full tiles**
+/ **Move: contour**; the choice is kept in the save.
 It improves reach-entry CPU time while preserving exact movement rules.
 [Map workload profiles](MAP_COSTS.md) explain the animation cost difference and
 the corrected source tactical facing for Ramza at Orbonne.
