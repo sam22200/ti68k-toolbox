@@ -11,14 +11,6 @@ typedef const unsigned char *(*FpRead)(const char *, unsigned short *);
 #define FP_ROUTE_BYTES 4U
 #define FP_NONE 65535U
 enum { FP_SCENE=1, FP_BATTLE, FP_DEPLOY };
-/* fftdep's own run ending on [MODE]: the pre-battle Formation (the source's EVENT/BUNIT).
-   native_deploy.c then runs fftmng(FP_MANAGE_FORMATION) as its child -- the management
-   screens, roster changes off -- and the deployment again, which finds the placement it kept
-   in the save (deployment.inc). fftstory never sees it: its bytes are in the battle's heap. */
-#define FP_DEPLOY_FORMATION 2U
-#define FP_MANAGE_FORMATION 102            /* no suffix: also spelled into the AMS command */
-#define FP_TEXT_(x) #x
-#define FP_TEXT(x) FP_TEXT_(x)
 #define FP_SAVE_PROMPT 1   /* step byte 1: offer the Save screen once the step completes */
 /* The world map's argument carries the chapter handover beside its own small codes
    (0 normal, 1 just saved, 100/101 the Fur Shop). A completed chapter does not end

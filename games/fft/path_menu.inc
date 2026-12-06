@@ -4,7 +4,8 @@ u8 make_path_cell(u8 who,u8 c)
     u8 s,n,i,kept;
     if(who>=NUNIT||c>=MAP_N){st.path_n=0;return 0;}
 #ifdef FFT_CHAPTER
-    if(!unit_can_move(&st.unit[who])){st.path_n=0;W->from_who=0;return 0;}
+    // the active unit only: [diamond] shows another unit's reach, never to walk it (config.inc)
+    if(who!=st.act||!unit_can_move(&st.unit[who])){st.path_n=0;W->from_who=0;return 0;}
 #endif
     s=UNIT_CELL(&st.unit[who]);kept=W->from_who==who+1;
 #ifdef FFT_CHAPTER

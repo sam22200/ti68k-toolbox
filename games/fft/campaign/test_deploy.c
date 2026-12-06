@@ -65,13 +65,9 @@ int main(void)
     assert(rt_save(SAVE_NAME,&old,SAVE_V2_BYTES));
     assert(save_load(&back)&&back.flags[3]==0x40&&back.inv[7]==19&&back.n==7&&qlong(back.money)==2000);
     assert(!memcmp(old.unit,back.unit,sizeof old.unit));
-    // [MODE]: the pre-battle Formation is the management program (FP_DEPLOY_FORMATION): the
-    // placement so far goes to the save, the flow does not move, and the next run gets it back.
-    remove("ffsave.sav");sw_init(0);assert(sw_step(0)&&dp.n==1&&deploy_where(0)==8);
-    dp.unit=1;dp.row=cells[cells[0]==8]/5;dp.col=cells[cells[0]==8]%5;assert(deploy_place()&&dp.n==2);
-    assert(!sw_step(K_MODE)&&chapter_completed()==FP_DEPLOY_FORMATION&&!cache);
-    assert(rt_load(SAVE_NAME,&back,sizeof back)&&back.deploy_n==2&&back.flow!=2&&qword(back.deploy_battle)==200);
-    sw_init(0);assert(dp.n==2&&deploy_where(0)==8&&deploy_where(1)==cells[cells[0]==8]&&!dp.done);
+    // [MODE] opens nothing: the source's deployment has no Formation or equipment (QA 2026-12-05).
+    remove("ffsave.sav");sw_init(0);assert(sw_step(0)&&dp.n==1);
+    {Deployment before=dp;assert(sw_step(K_MODE)&&!dp.done&&!memcmp(&before,&dp,sizeof dp));}
     remove("ffsave.sav");puts("Deployment: source Ramza/six recruits, automatic mandatory slot, legal grid, capacity, reserves, explicit save, resume and FSV2 migration passed");
     return 0;
 }

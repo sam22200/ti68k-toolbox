@@ -36,6 +36,28 @@ int main(void)
     press(K_F2);
     check("[F2] from the turn menu looks around too", st.mode == M_BROWSE && cursor_on() && cursor_on() - 1 != st.act);
 
+    // [diamond] looking around: the Move reach of the unit under the cursor (QA 2026-12-05,
+    // the source's free cursor), never walked; [shift] goes back to the turn menu.
+    sw_init(101);
+    press(K_F4);
+    first = cursor_on();
+    {
+        u8 who = first - 1, ux = st.unit[who].x, uz = st.unit[who].z, act = st.act, c, n = 0, far = 0xFF;
+        press(K_C);
+        check("[diamond] on a unit opens its Move reach", st.mode == M_TARGET && st.sel == who && st.act == act);
+        for (c = 0; c < MAP_N; c++) if (st.reach[c] != 0xFF && st.reach[c] > 0) { n++; if (far == 0xFF) far = c; }
+        check("...its reach is spread", n > 0 && !W->reach_wait);
+        if (far != 0xFF) cursor_place(far);
+        press(K_ENTER);
+        check("...[ENTER] never walks that unit", st.mode == M_TARGET && st.unit[who].x == ux && st.unit[who].z == uz);
+        press(K_B);
+        check("...[shift] goes back to the active unit's turn menu", st.mode == M_MENU && st.act == act);
+        press(K_ESC); cursor_place(UNIT_CELL(&st.unit[act])); press(K_C);
+        check("[diamond] on the active unit opens nothing", st.mode == M_BROWSE);
+        press(K_B); st.menu = MN_MOVE; press(K_ENTER);
+        check("Move then opens the active unit's own reach", st.mode == M_TARGET && st.sel == act);
+    }
+
     sw_init(101);
     press(K_APPS);
     check("[APPS] opens the turn order", st.mode == M_ORDER);
