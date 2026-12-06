@@ -65,6 +65,8 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    builds the packages and runs them on the real AMS headless (ti3ds-pc): no AMS error, the
    Move rings and the cursor's unit plate (portrait included) on screen in the first frames
    (`RING_MAX`, `PLATE_MAX`), the pace no slower than `campaign/ti3ds_baseline.json`
+   and `ram-check` walks every battle of the chapter and plays it: each must start and keep
+   its heap margin (`campaign/ram_baseline.json`, a deliberate change: `ti3ds_ram.py ... --save-baseline`)
    (each check compiles the game, ~15 s: the parallel run is the one to use). A
    deliberate pace change rewrites the baseline: `ti3ds_check.py ... --save-baseline`. A failure blocks the commit: fix it, or tell the user which rule fails and why.
    A bug found by hand that no rule caught gets a new rule there (skill `fft-combat-checks`).
