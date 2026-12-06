@@ -66,6 +66,9 @@ tools/ti3ds/build/ti3ds-pc IMG --load <root>/ID/pre.t3s --replay <root>/ID/pre-i
      (`ti-3ds push` prints nothing of it: the latest `tools/ti3ds/build/cache/*.t3s`), e.g.
      `ti3ds-pc IMG --load BUILD.t3s --keys ... --frames N --save <root>/<id>/verify.t3s`, or a
      scenario/injection door of the game; check it shows the moment (`--shot`) before pushing;
+     FFT: `make -C games/fft/campaign story-check STATES=DIR` walks chapter 1 on the shipped
+     packages and keeps orbonne, ramza-menu, b3-charging, ramza-move, academy-save, deployment,
+     gariland and worldmap as .t3s (~30 s), each asserted in RAM on the way;
    - **saves taken from a report go back ARCHIVED**: set the `.89y`'s attribute byte (offset
      0x49) to 2 before `--send`, then check `ti-mem heap` lists no `ffsave*` block. Orbonne
      starts with ~290 bytes of RAM free: a 4.7 KB slot sent as a RAM variable (attribute 0)

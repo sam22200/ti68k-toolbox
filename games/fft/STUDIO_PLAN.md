@@ -101,6 +101,18 @@ accept/reject, undo). Scenery edits open in the Map Editor; explicit scene varia
 Simplification modes (fixed shot, recropped, a few shots, complex). The scene script format
 question (A native / B interpreted / C compiled) is answered by measurement (section 8).
 
+**Versus shot** (the user, 2026-12-06; PSX QA, Orbonne's intro item 3b): where two camps
+talk across the map, or two speakers stand too far apart for one 160x100 shot, the original
+pans between them; the TI can instead cut to a **VS screen** in the manner of Advance Wars on
+the GBA: the two sides face each other, each with its speaker's portrait and name, split by a
+"VS" band, the dialogue running underneath. In the Scene Editor the user marks it on the
+timeline ("a VS here", an instant or an interval, the two sides chosen from the scene's
+actors or camps), exactly like an annotation, and Claude can propose one where the automaton
+finds two speakers out of frame. It is a TI-only shot: labelled as such against the PS1
+reference, an explicit scene variant, its bytes counted like any other (portraits from the
+shared bank, never a copy). The alternative the same item named -- a scroll from one camp to
+the other and back to the speaker -- stays available as a camera track.
+
 **Where this plan departs from the spec, and why**
 
 - *Architecture*: client-server instead of a desktop app (Tauri or a GaneshaDX extension).
@@ -396,7 +408,8 @@ actor/camera RAM fields from `fft_decomp`; save states before each scene. Orbonn
 the scene model and tracks, PS1 references (four orientations where the original or the map
 allows, labelled otherwise), the player and annotations, the correction package and its
 apply/undo loop, the automaton and comparison of section 7, scenery round-trips through the
-map module. Done when the Orbonne intro passes the anchor comparison and its reel is approved.
+map module, the versus shot (section 3: marked on the timeline, one renderer in the scene
+player, first used on Orbonne's two camps). Done when the Orbonne intro passes the anchor comparison and its reel is approved.
 
 ### P6. Chapters II-IV
 

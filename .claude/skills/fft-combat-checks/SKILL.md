@@ -171,7 +171,7 @@ last confirmation — once the action has started it is too late, and
 | 4g | The SHIPPED packages on the real AMS (ti3ds-pc, datasheet cycles): Orbonne as reported, a walk at real time (≥ 29 game updates per emulated second, B17), two minutes of AI battle against `ti3ds_baseline.json`, no AMS error, no stalled turn | `make real-check` |
 | 4h | **The HUD answers at once** (the user, 2026-12-04: "dès les premières frames"): the Move rings on screen ≤ `RING_MAX` 16 emulated frames after ENTER (10-14; 26-36 when they waited for the scene), and the plate of the unit under the cursor whole, portrait and all, ≤ `PLATE_MAX` 8 frames after the cursor lands on it (3-5; ~40 when it was a part a frame). Both are read from RAM, never the LCD: the rings from Work's `ring_style`/`ring_y0`/`ring_y1` (set once the pass is patched to the screen), the plate from `pan_ok`/`pan_fk`. The cursor is set by RAM (`cx`/`cz`/`cursor_cell`), since the emulated keyboard drops a first arrow at times; a dropped ENTER is pressed again | `make real-check` (`ti3ds_check.py`: `ring_frames`, `plate_frames`) |
 | 4i | **Every battle map starts and plays in the calculator's RAM** (3DS report e0365ca8: the margin is the map's -- Orbonne starts with ~290 bytes of AMS heap free, Gariland ~900 -- so a change that fits one map stops another at "Not enough RAM"). The shipped packages walk the story through every battle the chapter's steps list (scenes skipped with [shift], deployment confirmed, each victory set in State), then each battle plays 20 emulated seconds AI against AI in its own server: heap at the first frame and lowest block in play against `campaign/ram_baseline.json` (over 512 bytes lost fails), no block under 128, no AMS error. RAM only: no screen, no log. **A new map needs nothing**: listed in its chapter's steps, it is walked. A deliberate RAM change rewrites the baseline (`--save-baseline`). Proved: 900 bytes taken from the heap and Gariland never starts | `make ram-check` (`ti3ds_ram.py`, ~12 s after packages) |
-| ALL | **Before every commit that changes what the calculator runs** (C, asm, generated banks, build flags). Not run when no TI code changed: docs, plans, ledgers, PC-only tools (the user, 2026-12-04) | `make test-guard-j` (test + guard, each check once, in parallel: ~1 min) or `make guard` (serial, ~4 min; includes real-check and ram-check) |
+| ALL | **Before every commit that changes what the calculator runs** (C, asm, generated banks, build flags). Not run when no TI code changed: docs, plans, ledgers, PC-only tools (the user, 2026-12-04) | `make test-guard-j` (test + guard, 42 checks, each once, in parallel: ~2 min after a code change) or `make guard` (serial, ~4 min; includes real-check and ram-check) |
 | 5 | The picture is really drawn, per ability | the film, step 3 |
 | 6 | The battle still allocates and draws on hardware | step 4 |
 
@@ -197,6 +197,19 @@ same verdicts, line for line (checked 2026-12-04). Measured: inputs ~21 s, check
 - it depends on no other check's output or order, and its verdict holds at `-O0` and `-O1`
   (no undefined behaviour, no timing);
 - it is proved by `make test-guard-j` passing, and failing when the fix is broken.
+
+**Every check runs in a suite or says why not** (2026-12-06): `suites-check` (in `test`,
+0.2 s, `../tools/check_suites.py`) fails on a `*-test` / `*-check` target of the campaign's
+or games/fft's Makefile that neither `test`/`guard` reaches nor `checks_outside.txt` lists
+with its reason. Outside a suite a check rots unseen: games/fft's own `make test` stopped
+compiling for three days, `check_town_complete.py` for longer. games/fft's targets enter the
+campaign as `fft-NAME` (one check each, so they run in parallel). `zone-check` holds
+`MOD_ZONE` to `zone_baseline.json` (a deliberate growth: `check_zone.py ... --save-baseline`).
+`story-check` (optional, ~30 s, `../tools/ti3ds_story.py`) walks chapter 1's story on the
+shipped packages by RAM, the save variables read from the VAT (D3: no slot before the
+Academy). A slow check is made cheap before it joins (compiles in parallel, `-O0` for a program that
+only boots the battle): `check_town_complete.py` 106 -> 5 s, `check_package_routing.py`
+81 -> 22 s.
 
 ## Adding a check
 
