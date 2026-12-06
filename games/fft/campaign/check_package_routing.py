@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
-"""Boot the unchanged tactical rules with real installed and remapped pack data."""
+"""Boot the unchanged tactical rules with real installed and remapped pack data.
+
+The three programs compile at once (the PC two at -O0: they only boot the battle) and the
+seven installed cases run at once, each in its own folder (81 s serial before)."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -22,16 +26,15 @@ def main():
     core=json.loads((HERE/'packages/core.json').read_text())
     chapter=json.loads((HERE/'packages/chapter-01.json').read_text())
     src=HERE/'check_package_routing.c';rt=ROOT/'runtime/core/rt_core.c'
-    run(['cc','-std=gnu99','-O1','-g','-w','-o',out/'pc',src,rt,ROOT/'runtime/platform-sw/rt_sw.c'],ROOT,out/'pc-build.log')
-    run(['cc','-std=gnu99','-O1','-g','-w','-fsanitize=address,undefined','-fno-pie','-no-pie',
-         '-o',out/'san',src,rt,ROOT/'runtime/platform-sw/rt_sw.c'],ROOT,out/'san-build.log')
-    run([ROOT/'tools/bin/ti-cc','-DRT_CYCLES','-o',out/'pkroute',src,rt,
-         ROOT/'lib/unpack68k.s',ROOT/'tools/extgraph/lib/tilemap.a'],ROOT,out/'native-build.log')
-    report=[]
-    for label,scenario,remap in [('orbonne',101,False),('gariland',201,False),
-                                  ('remapped-gariland',301,True),('continuation-only',301,True),
-                                  ('shared-arena',301,False),
-                                  ('absent-route',401,True),('missing-pack',299,False)]:
+    builds=[(['cc','-std=gnu99','-O0','-g','-w','-o',out/'pc',src,rt,ROOT/'runtime/platform-sw/rt_sw.c'],out/'pc-build.log'),
+            (['cc','-std=gnu99','-O0','-g','-w','-fsanitize=address,undefined','-fno-pie','-no-pie',
+              '-o',out/'san',src,rt,ROOT/'runtime/platform-sw/rt_sw.c'],out/'san-build.log'),
+            ([ROOT/'tools/bin/ti-cc','-DRT_CYCLES','-o',out/'pkroute',src,rt,
+              ROOT/'lib/unpack68k.s',ROOT/'tools/extgraph/lib/tilemap.a'],out/'native-build.log')]
+    with ThreadPoolExecutor(len(builds)) as pool:
+        list(pool.map(lambda b:run(b[0],ROOT,b[1]),builds))
+    def case(job):
+        label,scenario,remap=job
         spec=deepcopy(chapter)
         case_source=source
         if label=='shared-arena':
@@ -64,8 +67,12 @@ def main():
             native=run([*cmd,out/'pkroute.89z'],ROOT,out/(label+'-native.log'))
             values=[int(v,16)for v in re.findall(r'value: .*?\(0x([0-9a-f]+)\)',native)]
             assert values[-3:]==[int(m[1],16),0,int(m[2])],(label,pc,values)
-        report.append(dict(case=label,checks=int(m[2]),hash=m[1],native_equal=True))
-        print(label+': '+pc.strip(),flush=True)
+        return dict(case=label,checks=int(m[2]),hash=m[1],native_equal=True),label+': '+pc.strip()
+    cases=[('orbonne',101,False),('gariland',201,False), ('remapped-gariland',301,True),('continuation-only',301,True), ('shared-arena',301,False), ('absent-route',401,True),('missing-pack',299,False)]
+    with ThreadPoolExecutor(len(cases)) as pool:
+        results=list(pool.map(case,cases))
+    report=[r for r,_ in results]
+    for _,line in results:print(line,flush=True)
     (out/'results.json').write_text(json.dumps(report,indent=2)+'\n')
 
 

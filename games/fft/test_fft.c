@@ -1095,8 +1095,9 @@ static void test_ai_battle(void)
            (unsigned long)i, (unsigned long)turns, (double)think / turns, (unsigned long)most, (double)frozen / turns,
            (unsigned long)fmost);
     CHECK(st.mode == M_END && fmost <= 15);
-    printf("redraw: %lu frames from the screen's copy of the scene so far, %lu of them not the view's\n",
-           (unsigned long)bg_used, (unsigned long)bg_bad);
+    printf("redraw: %lu frames from the screen's copy of the scene so far, %lu of them not the view's"
+           " (%lu inside a spread ring pass, compared outside the rings' rows)\n",
+           (unsigned long)bg_used, (unsigned long)bg_bad, (unsigned long)bg_spread);
     CHECK(bg_used > 1000 && bg_bad == 0);
 }
 

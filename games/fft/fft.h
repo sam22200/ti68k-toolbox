@@ -765,7 +765,7 @@ const AiAct *ai_ranked(u8 *n);
 u8 ai_fallback(void);
 u8 ai_frozen(void);
 #ifndef __m68k__
-extern u32 bg_used, bg_bad;            // frames drawn from the screen's copy of the scene, and
+extern u32 bg_used, bg_bad, bg_spread;  // frames drawn from the screen's copy of the scene, and
 #endif                                  // those that differ from the view's (tests)
 u8 ai_facing(u8 a);
 u8 view_hides(u8 rot, u8 i);           // rows of unit i's sprite view rot hides (4 columns, 0..88):

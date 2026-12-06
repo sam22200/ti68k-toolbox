@@ -54,8 +54,8 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
 2. **FFT: the battle guard before any commit that changes what the calculator runs in
    `games/fft`** (C, asm, generated banks, build flags; skip it, and the card's test-states
    and tiemu-vs-ti3ds, for docs, plans and PC-only tools) —
-   `make -C games/fft/campaign test-guard-j` (both suites, ~50 s: inputs serially, then
-   every check at once; `guard-j` alone, or the serial `guard`, ~4 min) must end with
+   `make -C games/fft/campaign test-guard-j` (both suites, 42 checks, ~2 min after a code
+   change: inputs serially ~70 s, then every check at once ~45 s; `guard-j` alone, or the serial `guard`, ~4 min) must end with
    `run_checks: checks in N s, all passed` (`guard`: `guard: every battle rule holds`). It replays
    the rules a player notices on the SHIPPING effect flags: every effect fits the pool and
    draws on every cast, the Move reach is right after any effect, an area cast ends, every
