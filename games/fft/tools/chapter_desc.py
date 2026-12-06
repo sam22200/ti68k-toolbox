@@ -68,6 +68,11 @@ START = {'opening': 1, 'campaign': 0}           # 1: a story start (opening.inc)
 PARTY = {'opening': 0, 'campaign': 1}
 LOCATION = {'opening': 19, 'campaign': 7}       # its world map location: FFT id + 1 (Orbonne, Gariland)
 SOURCE_MAP = {'opening': 56, 'campaign': 22}   # original terrain/Move-Find identity, independent of world location
+# SOURCE_MAP's high byte: the scenario's weather, ATTACK.OUT byte 3 & 7 (FFT's
+# attack_load_scenario_conditionals: 0/1 none, 2 rain, 3 storm, 4 strong storm; a map's snow
+# flag turns 2..4 into snow, none here). The battle draws rain from it (rain.inc); readers of
+# the source map take the low byte. ENTD: the encounter whose scenario rows hold it.
+ENTD = {'opening': 387, 'campaign': 388}
 WON = {'opening': 1, 'campaign': 2}
 SAVE_IDS = ('DEFEND_ID', 'EQUIP_CHANGE_ID', 'EQUIP_CHANGE_POS')
 FIELDS = [f for f, _ in NUMBERS] + [f for f, _ in IGFX] + [f for f, _, _ in TABLES] + \
@@ -250,6 +255,11 @@ def build(chapter):
     import surface_data
     disc,files=surface_data.extract.disc_files(str(HERE.parents[1]/'roms/ps1/Final Fantasy Tactics (USA)/Final Fantasy Tactics (USA).cue'))
     raw,geometry,_=surface_data.terrain(disc,files,SOURCE_MAP[chapter])
+    import core_audit
+    weathers={bytes.fromhex(r['raw'])[3]&7 for r in core_audit.scenarios(disc.read(*files['EVENT/ATTACK.OUT']))
+              if r['entd']==ENTD[chapter] and r['map']==SOURCE_MAP[chapter]}
+    if len(weathers)!=1:raise ValueError(f'{chapter}: scenario weather {sorted(weathers)} is not one value')
+    struct.pack_into('>H',body,4+2*FIELDS.index('SOURCE_MAP'),SOURCE_MAP[chapter]|weathers.pop()<<8)
     body=surface_data.attach_descriptor(body,surface_data.encode(raw,geometry['width'],geometry['height'],with_terrain=True))
     (folder / (NAMES[chapter] + '.bin')).write_bytes(bytes(body))
     print(NAMES[chapter], len(body), 'bytes')

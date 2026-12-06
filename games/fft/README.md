@@ -466,6 +466,11 @@ and never committed: without the disc the game does not build. `art.h` is ours a
   sliding 2 px right every 8 frames: a current. Only the positions the view shows (its depth:
   not under a bank or a roof) are kept, once per orientation (`make_glints`, ~100 per phase),
   and drawn on the screen after the view copy (~13k cycles). The views themselves stay still.
+- **Rain.** A scenario whose weather (ATTACK.OUT byte 3, kept in the descriptor's
+  SOURCE_MAP high byte) is rain -- 2 to 4, Orbonne's opening battle -- gets 24 black streaks
+  1 x 2 px falling straight down over the units, under the menus (`rain.inc`: no state, each
+  drop a function of its index and the frame; 68000 asm, 6.0k cycles a frame, max 6.4k,
+  equal to its C under `make rain-test`). Snow flags and storms' lightning are not decoded.
   Grounded humans in depth 1 are cropped at the projected surface: 15 of the 26 stored
   rows, removing the lower legs and the shadow. A light-grey cut edge follows the same
   scenery/contour cover rule as the body. The weapon is clipped at the same height; hit

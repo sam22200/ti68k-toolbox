@@ -1755,8 +1755,10 @@ static void fill_poly(const s16 *px, const s16 *py, u8 n, const u16 *pl, const u
 #define DENY_FRAMES 16                  // the cursor's blinks when [2nd] cannot pick its tile
 #define AI_FAST 3                       // AI turn steps a frame while [2nd] is held
 #define FAST_K 10
-#define RINGS(m) ((m) == M_CAST_RANGE || (m) == M_AREA || (m) == M_TARGET || (m) == M_AIM || ((m) == M_ORDER && (st.back == M_TARGET || st.back == M_AIM || st.back==M_CAST_RANGE)))
-                                                 // the modes that show st.reach
+// The modes that show st.reach. A function like aiming() below: its six uses paid for the rain.
+static u8 rings(u8 m)
+{return m == M_CAST_RANGE || m == M_AREA || m == M_TARGET || m == M_AIM || (m == M_ORDER && (st.back == M_TARGET || st.back == M_AIM || st.back==M_CAST_RANGE));}
+#define RINGS(m) rings(m)
 // The modes whose rings are inverted: black, a white edge (the user's pick). A function, not
 // an expression repeated at each of its seven uses: the bytes went to the Move's dots.
 static u8 aiming(u8 m)
@@ -2176,6 +2178,9 @@ static void draw_glints(void)
         }
     }
 }
+#ifdef FFT_CHAPTER
+#include "rain.inc"
+#endif
 
 // the screen-aligned copy of the scene (W->bg) brought up to date on a box of the scene (pixels
 // x .. x + w - 1, rows y .. y + h - 1) that changed: it stays valid while rings come and go
@@ -8539,6 +8544,7 @@ void game_render(void)
 #endif
     ZE(4); ZB(5);
 #ifdef FFT_CHAPTER
+    if (RAIN_ON()) rain_draw(st.tick);           // the scenario's rain: over the units, under the menus
     if(st.mode==M_END&&flow_bank&&st.end==END_VICTORY&&st.reward_ready&&st.story_done) {
         draw_end();ZE(5);FRAME_END();return;
     }

@@ -112,6 +112,13 @@ ring-asm-test:
 	cd x/rings && $(abspath $(TI))/tools/bin/ti-cc -o ringasm ../../test_ring_asm.c
 	$(TI)/tools/bin/ti-cycles --max 6000 x/rings/ringasm.89z | tee x/rings/ringasm.txt
 	@awk '/^value/ {n++; if (n == 2 && $$2 != 0) bad = 1} END {exit bad || n != 2}' x/rings/ringasm.txt
+# rain.inc's 68000 drops against its C version, under ti-cycles (every frame of its clock)
+.PHONY: rain-test
+rain-test:
+	@mkdir -p x/rain
+	cd x/rain && $(abspath $(TI))/tools/bin/ti-cc -o rainasm ../../test_rain_asm.c
+	$(TI)/tools/bin/ti-cycles --max 6000 x/rain/rainasm.89z | tee x/rain/rainasm.txt
+	@awk '/^value/ {n++; if (n == 2 && $$2 != 0) bad = 1} END {exit bad || n != 2}' x/rain/rainasm.txt
 # scene_asm.inc's 68000 copy and scene rows against their C versions, under ti-cycles
 .PHONY: scene-asm-test
 scene-asm-test:
