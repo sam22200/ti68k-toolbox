@@ -189,6 +189,7 @@ shadow, with a light surface edge, including wading and wet blows (milestone 27,
 | [shift] or [ESC] | back: from the targets to the list they came from, from a list a level up, from the reach or the facing to the menu; in the menu, undo the move (before acting) or look around; [ESC] while looking around asks "Quit?" (No first; [ESC] again: No) |
 | [APPS] | the turn order (PC: A): UP/DOWN scroll its 39 turns six at a time and send the cursor to each, any other key closes it |
 | [F2] / [F4] | the cursor to the previous / next unit, the player's then the enemy's, cyclic; from the turn menu it looks around first (PC: PageUp / PageDown) |
+| [diamond] | campaign battles, looking around: the Move reach of the unit under the cursor (the source's free cursor), never walked; [shift] goes back to the turn menu |
 | [CATALOG] or [MODE] | campaign battles: the settings -- Move as full tiles or contour, the reach tiles covered by the scenery or drawn over it, status icons, effects (PC: F4 / M); then [alpha] the hidden DEBUG page |
 | Auto-battle (turn menu) | Manual / This unit / All allies; Shift/ESC during AI turns stops player automation |
 | results | [2nd] / [ENTER] the battle again (new draws), [ESC] quits |

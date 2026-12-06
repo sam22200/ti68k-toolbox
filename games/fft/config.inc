@@ -94,7 +94,11 @@ static void debug_cast_begin(void)
 static u8 config_update(void)
 {
     u8 r;
-    if (!st.config && !input_pressed(K_MODE|K_CATALOG)) return 0;
+    if (!st.config && !input_pressed(K_MODE|K_CATALOG
+#ifdef FFT_CHAPTER
+                                     |K_C           // [diamond]: another unit's reach, below
+#endif
+                                     )) return 0;
 #ifdef FFT_CHAPTER
     if (st.config == 4) debug_publish();         // the entry the page is standing on
 #endif
@@ -118,6 +122,18 @@ static void config_draw(void)
 static u8 config_update(void)
 {
     if (!W) return 0;
+#ifdef FFT_CHAPTER
+    // [diamond] looking around: the Move reach of the living unit under the cursor, as the
+    // source's free cursor shows it (battle_state_handle_default_state, CROSS); [shift] goes
+    // back to the turn menu, and make_path_cell walks the active unit only. In SCREENS, behind
+    // the resident's key test above: the resident pays nothing, and SCREENS stays under the
+    // execution zone (9,534 of MOD_ZONE's 9,540; a [diamond]-closes branch did not fit).
+    if (!st.config && input_pressed(K_C) && !st.ai && !st.turn && st.mode == M_BROWSE) {
+        u8 o;
+        for (o = 0; o < NUNIT && (UNIT_CELL(&st.unit[o]) != CURSOR_CELL || !st.unit[o].hp || o == st.act); o++) {}
+        if (o < NUNIT) { st.sel = o; st.mode = M_TARGET; W->reach_wait = o + 1; W->reach_go = 0; hl_seq++; return 1; }
+    }
+#endif
     if (st.config) {
 #ifdef FFT_CHAPTER
         if (st.config >= 2) {
