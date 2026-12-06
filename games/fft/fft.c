@@ -7498,7 +7498,7 @@ static void draw_hud(void)
     // is 49,508 cycles -- measured as the single frame that put Night Sword over
     // the budget at 367,254 while its neighbours sat at 317,000. A plate composed
     // behind an effect nobody is reading is the most expensive thing on the frame.
-    u8 o, i, pk[2], forecast = 0, hidden = (u8)(st.turn
+    u8 o, i, pk[2], forecast = 0, note = 0, hidden = (u8)(st.turn
 #ifdef FFT_COMBAT_FX
                                                || fx_washing()
 #endif
@@ -7604,9 +7604,9 @@ static const u8 forecast_mask[11] = { 0x0F, 0x07, 0x03, 0x81, 0xC0, 0xE0, 0xC0, 
     if (!hidden && !pre && k[0] && W->win_k[0] == k[0] && W->win_k[1] == k[1] && W->win_k[2] == k[2] && W->win_n == W->win_m) {
         u8 y = k[0] == M_ACT ? PANEL_Y - W->win_h : RT_H - W->win_h;
 #ifdef FFT_MODULES
-        special(0,y,NO_ABIL,252);
+        note=(u8)special(0,y,NO_ABIL,252);
 #else
-        window_blit(y);
+        window_blit(y);note=window_note();
 #endif
         if (k[0] == M_MENU || k[0] == M_AUTO || k[0] == M_ACTS || k[0] == M_SKILLS || k[0] == M_QUIT || k[0] == M_ORDER) {
             u8 e = k[0] == M_MENU ? st.menu : k[0] == M_ACTS || k[0] == M_AUTO ? st.sub : k[0] == M_SKILLS ? st.skill - W->win_k[1]
@@ -7625,7 +7625,7 @@ static const u8 forecast_mask[11] = { 0x0F, 0x07, 0x03, 0x81, 0xC0, 0xE0, 0xC0, 
         && (!forecast || W->fc_key == forecast_key)
         && (hidden || pre || !k[0] || (W->win_k[0] == k[0] && W->win_k[1] == k[1] && W->win_k[2] == k[2] && W->win_n == W->win_m));
 #ifdef FFT_CHAPTER
-    if(st.mode==M_CAST_RANGE){
+    if(st.mode==M_CAST_RANGE||note){         // note: a charging unit's Act lists (window_blit.inc)
 #ifdef FFT_MODULES
         mod_call(MOD_AREA_UI,AREA_HEADER,0);
 #else

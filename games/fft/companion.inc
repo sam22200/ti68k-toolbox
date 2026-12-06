@@ -48,7 +48,7 @@ u16 mod_entry(u8 op,u8 a)
     if(op==245)return punch_strike(M.cast_actor,M.cast_ref,M.cast_ability,M.math_r);
     if(op==246){knockback(M.cast_actor,M.cast_ref);return 0;}
 #endif
-    if(op==252){window_blit(M.cast_ref);return 0;}
+    if(op==252){window_blit(M.cast_ref);return window_note();}
     return companion_query(M.cast_actor,M.cast_ref,M.cast_ability,op);
 }
 #endif
