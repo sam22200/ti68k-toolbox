@@ -315,6 +315,14 @@ battle-keys-test: | fxdata
 	cd x/qa/fxdata && $(RUN_LOCK) ../battle-keys
 test: battle-keys-test
 
+.PHONY: rain-check-test
+# The scenario's rain is on at Orbonne (ATTACK.OUT weather 2) and off at Gariland (rain.inc).
+rain-check-test: | fxdata
+	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS \
+	  -o x/qa/rain-check check_rain.c $(RT_CORE) $(RT_SW)
+	cd x/qa/fxdata && $(RUN_LOCK) ../rain-check
+test: rain-check-test
+
 .PHONY: units-drawn-test
 # EVERY UNIT ON SCREEN IS DRAWN, ON EVERY FRAME, with the SHIPPING effect flags
 # (QA.md B16: FFT_FX_KEEP left the last attacker and target out between actions).
