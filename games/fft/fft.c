@@ -6748,7 +6748,9 @@ static u8 update(u8 fast)
         } else if (st.mode == M_MENU) {
             // A graph an effect forgot (QA.md B11) is rebuilt here, a slice a frame
             // (~40k), rather than all at once (2.66M) in the frame that opens Move.
+#ifdef FFT_CHAPTER
             if (!st.moved && (W->ej == 255 || W->edge_phase)) movement_poll(st.act);
+#endif
             menu_keys();
         } else if (st.mode == M_ACTS || st.mode == M_SKILLS) {
             acts_keys();
@@ -6976,6 +6978,7 @@ static void __attribute__((noinline)) copy_view(void)   // its own registers (in
 // to the screen (~25k), else the view copied (~105k), kept once the camera stands still
 #ifndef __m68k__
 u32 bg_used, bg_bad;                           // the tests: frames from the copy, those wrong
+u32 bg_spread;                                 // ...those inside a spread ring pass
 #endif
 static void screen_scene(void)
 {
@@ -7026,7 +7029,20 @@ static void screen_scene(void)
             memcpy(t[0], rt_light, RT_DRAW_BYTES); memcpy(t[1], rt_dark, RT_DRAW_BYTES);
             copy_view();
             bg_used++;
-            if (memcmp(t[0], rt_light, RT_DRAW_BYTES) || memcmp(t[1], rt_dark, RT_DRAW_BYTES)) bg_bad++;
+            if (RINGS(st.mode) && (W->ring_i < MAP_N || W->ring_patch)) {
+                // A spread ring pass (an AI's Move, an aim): the scene already holds the rings
+                // composed so far, the copy gets them in one patch at the end, on purpose (the
+                // rings appear all at once). Their rows only may differ meanwhile.
+                s16 y0 = W->ring_y0 - st.camy, y1 = W->ring_y1 - st.camy, y;
+                if (y0 < 0) y0 = 0;
+                if (y1 > RT_DRAW_ROWS) y1 = RT_DRAW_ROWS;
+                bg_spread++;
+                for (y = 0; y < RT_DRAW_ROWS; y++) {
+                    u16 o = (u16)(y * RT_PBYTES);
+                    if (y >= y0 && y < y1) continue;
+                    if (memcmp(t[0] + o, (u8 *)rt_light + o, RT_PBYTES) || memcmp(t[1] + o, (u8 *)rt_dark + o, RT_PBYTES)) { bg_bad++; break; }
+                }
+            } else if (memcmp(t[0], rt_light, RT_DRAW_BYTES) || memcmp(t[1], rt_dark, RT_DRAW_BYTES)) bg_bad++;
         }
 #endif
         return;
