@@ -12,6 +12,22 @@ int main(void)
     remove("ffsave.sav");sw_init(0);
     assert(sizeof(SaveUnit)==176&&sizeof(Save)==4684);
     assert(save.n==7&&qlong(save.money)==2000&&dp.n==1&&deploy_where(0)==8);
+    // A placed unit's plate portrait is the same portrait one step darker (deploy_dim_portrait):
+    // Ramza, placed from the start, against Ramza taken back; nothing else of the plate moves.
+    {
+        u8 dark[2][29*4],moved=0,r,b;
+        const u8 *l=(const u8 *)rt_light,*d=(const u8 *)rt_dark;
+        assert(dp.unit==0&&sw_step(0));
+        for(r=0;r<29;r++)for(b=0;b<4;b++){dark[0][r*4+b]=l[(7+r)*RT_PBYTES+b];dark[1][r*4+b]=d[(7+r)*RT_PBYTES+b];}
+        dp.placed[deploy_where(0)]=255;dp.n--;assert(sw_step(0));
+        for(r=0;r<29;r++)for(b=0;b<4;b++) {
+            u8 lo=l[(7+r)*RT_PBYTES+b],hi=d[(7+r)*RT_PBYTES+b];
+            assert(dark[0][r*4+b]==(u8)(~lo|hi)&&dark[1][r*4+b]==(u8)(lo|hi));
+            moved|=dark[0][r*4+b]!=lo||dark[1][r*4+b]!=hi;
+        }
+        assert(moved);
+        deploy_init();assert(sw_step(0)&&dp.n==1&&deploy_where(0)==8);
+    }
     assert(sw_step(K_F1)&&dp.unit==6);assert(sw_step(0));
     assert(sw_step(K_F5)&&dp.unit==0);assert(sw_step(0));
     // Real direction inputs cannot leave the legal bitmap or raise a tile error.

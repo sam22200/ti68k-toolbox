@@ -35,7 +35,7 @@ no state: the owner fills the snapshot from whatever it has.
 | --- | --- | --- |
 | Management, the five tabs | `SaveUnit` + `Stats` | **done** (`manage.c`, `plate_at`) |
 | Management, Formation's foot | `SaveUnit` + `Stats` | **done**, replaced the old `UC_FORMATION` card |
-| Deployment's head | `SaveUnit` + `Stats` | **done** (`deploy.c`, `plate_unit`) |
+| Deployment's head | `SaveUnit` + `Stats` | **done** (`deploy.c`, `plate_unit`); a unit already placed has its portrait one step darker, computed in place (`deploy_dim_portrait`, user's pick 2026-12-06) |
 | Battle's Status screen | `Unit` (tactical) | **done** (`fft.c`, `status_header`) |
 | The sheet's tab bar | -- | **done** (`unit_sheet_tabs`), shared by management and the battle |
 | The Eqp. page | `SaveUnit` / `Unit` | **done** (`unit_sheet_equip`), management and the battle |
