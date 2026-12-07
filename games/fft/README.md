@@ -190,7 +190,7 @@ shadow, with a light surface edge, including wading and wet blows (milestone 27,
 | [APPS] | the turn order (PC: A): UP/DOWN scroll its 39 turns six at a time and send the cursor to each, any other key closes it |
 | [F2] / [F4] | the cursor to the previous / next unit, the player's then the enemy's, cyclic; from the turn menu it looks around first (PC: PageUp / PageDown) |
 | [diamond] held | campaign battles, looking around: the Move reach of the unit under the cursor (the source's free cursor), never walked; letting it go hides it; [shift] goes back to the turn menu |
-| [CATALOG] or [MODE] | campaign battles: the settings -- Move as full tiles or contour, the reach tiles covered by the scenery or drawn over it, status icons, effects (PC: F4 / M); then [alpha] the hidden DEBUG page |
+| [CATALOG] or [MODE] | campaign battles: the settings -- Move as full tiles or contour, the reach tiles covered by the scenery or drawn over it, status icons, effects (PC: F4 / M); then [alpha] the hidden DEBUG page. In the turn menu, the Act list and an ability list [MODE] instead describes the entry the glove points at (`campaign/CHOICE_MENU.md` rule 10); [MODE], [shift] or [ESC] close it |
 | Auto-battle (turn menu) | Manual / This unit / All allies; Shift/ESC during AI turns stops player automation |
 | results | [2nd] / [ENTER] the battle again (new draws), [ESC] quits |
 

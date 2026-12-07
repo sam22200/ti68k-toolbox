@@ -4,7 +4,7 @@
 
 Decided with the user on 2026-11-20, after the town menu shipped too wide, with
 its glove off the screen and no room under its last row. **Every new menu obeys
-these nine rules, and a menu that cannot must say in a comment why.**
+these ten rules, and a menu that cannot must say in a comment why.**
 
 1. **One renderer.** `choice_frame` / `choice_row` / `choice_cursor_animated`
    from `../choice_menu.inc`. No menu draws its own frame, rows or hand.
@@ -68,12 +68,32 @@ these nine rules, and a menu that cannot must say in a comment why.**
    management menus, the deployment screen and (next) the battle fill it from
    three different structures.
 
+10. **[MODE] describes what the glove points at, in every menu.** Mandatory
+   (the user, 2026-12-06, 3DS KCK_09: the source's Select gives the help of
+   the selected entry almost everywhere). An item, an ability, a job or a
+   command set opens its detail panel (below). Any other entry -- a command --
+   shows the one help strip, `help_strip()` in `../item_detail.inc`: a black
+   strip across the top of the screen, white text wrapped on the screen's own
+   font, three lines at most (the battle's charge note's look). The text is
+   FFT's own (`ffid`) when the disc has one, a line of ours otherwise. Up and
+   down move under the strip and its text follows; [MODE], [shift] or [ESC]
+   close it and do nothing else; any other key closes it and acts as usual.
+   In battle [CATALOG] still opens the settings. Exempt: Yes/No confirmations,
+   quantity prompts, lists of units or save slots (a unit's description is its
+   sheet, a slot shows its contents) and a list that already prints its row's
+   description. Today: the battle's turn menu, Act list and ability lists
+   (`../menu_help.inc`, drawn by MOD_TURN, input in the resident's
+   `help_key()`), the world map's menu and every town screen (`worldmap.c`
+   `menu_help_text`), management's Menu, Item and Order (`manage.c`
+   `command_help`), the title's New Game / Continue. A new menu without its
+   help is a defect.
+
 Management's own Item and Order Unit menus measure their rows with `card_width`
 at draw time (`fit_width`), so rule 2 holds whatever the labels say.
 
 Disabled entries are drawn in `C_DGRAY`, as the source greys what it will not
 let you pick: Formation's Remove Unit is grey on Ramza, whom FFT refuses to
-let go. **[MODE] opens the detail of whatever the cursor is on**, through
+let go. **[MODE] opens the detail of whatever the cursor is on** (rule 10), through
 the shared `item_detail.inc` ([ITEM_DETAIL.md](ITEM_DETAIL.md)); [MODE] or
 SHIFT closes it, and while it is up its owner draws no live cursor over it.
 Over an ability (Learn's list, the four ability slots' choices) the same frame

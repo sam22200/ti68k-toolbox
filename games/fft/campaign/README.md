@@ -1458,6 +1458,10 @@ rebuilt, because they were mostly white and wasted rows.
 - **[MODE] on Status** opens the legend of the plate's short names (Exp, JLv, Br, Fa, Mv,
   Jp, Sp, PA, MA, C-EV, S-EV, A-EV, W-EV, M-EV), the one screen the source never needed
   because its own plate spells every word out.
+- **[MODE] on a command** -- Formation's Menu, Item and Order Unit, the world map's menu,
+  every town screen, the title's New Game / Continue, the battle's turn menu, Act list and
+  ability lists -- shows the one help strip across the top (`help_strip()`, CHOICE_MENU.md
+  rule 10, 3DS KCK_09); [MODE], [shift] or [ESC] close it.
 - **Eqp.** draws the source's own slot pictograms (a hand holding a weapon, a hand, a
   helmet, a ring, a tunic) from `EVENT/FRAME.BIN` rows 171..182 (`tools/slot_icons.py`,
   twelve by twelve in four greys with a black outline), then the item's icon and name.
