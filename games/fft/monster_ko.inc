@@ -7,6 +7,10 @@ static u8 monster_ko_active(u8 i)
        (DC_OBJ(st.unit[i].dc)&&!(st.morph_mask&((u16)1<<i))))return 0;
     return monster_ko_frame(ko_gfx,st.unit[i].job,0,&mirror)!=RT_NULL;
 }
+// The renderer below runs from MOD_BODY on the calculator (companion.inc, op 252): 1,798
+// resident bytes for poses no story battle of Chapter I ever draws. The test above stays
+// resident too, for the cover check of the frame loop.
+#ifndef MONSTER_KO_ACTIVE_ONLY
 #ifdef FFT_ACTOR_BANK
 // Two existing cache entries hold the shaded 16-column halves. Cover.cm is
 // otherwise unused in raw-KO mode; keep the two remembered indexes and height
@@ -55,7 +59,7 @@ static u8 __attribute__((noinline)) draw_monster_ko(s16 sx,s16 sy,u8 rot,u8 i,u8
     }
 #endif
     if(mirror){
-#if defined(__m68k__) && defined(FFT_ACTOR_BANK)
+#if defined(__m68k__) && defined(FFT_ACTOR_BANK) && MOD_CORE   // an image links no ExtGraph
         SpriteX8_MIRROR_H_R(4*h,g,4,(u8 *)flipped);
 #else
         static const u8 rev[16]={0,8,4,12,2,10,6,14,1,9,5,13,3,11,7,15};
@@ -122,3 +126,4 @@ static u8 __attribute__((noinline)) draw_monster_ko(s16 sx,s16 sy,u8 rot,u8 i,u8
     draw_sprite(bx-st.camx,by-st.camy,&sp);
     return 1;
 }
+#endif

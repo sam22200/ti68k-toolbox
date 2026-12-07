@@ -96,9 +96,13 @@ static u8 config_update(void)
     u8 r;
     if (!st.config && !input_pressed(K_MODE|K_CATALOG
 #ifdef FFT_CHAPTER
-                                     |K_C           // [diamond]: another unit's reach, below
+                                     |K_C           // [diamond] held: another unit's reach, below
 #endif
-                                     )) return 0;
+                                     )
+#ifdef FFT_CHAPTER
+        && !input_released(K_C)                      // ... until it is let go
+#endif
+        ) return 0;
 #ifdef FFT_CHAPTER
     if (st.config == 4) debug_publish();         // the entry the page is standing on
 #endif
@@ -132,6 +136,11 @@ static u8 config_update(void)
         u8 o;
         for (o = 0; o < NUNIT && (UNIT_CELL(&st.unit[o]) != CURSOR_CELL || !st.unit[o].hp || o == st.act); o++) {}
         if (o < NUNIT) { st.sel = o; st.mode = M_TARGET; W->reach_wait = o + 1; W->reach_go = 0; hl_seq++; return 1; }
+    }
+    // ... shown while [diamond] is held: letting it go hides it, the cursor where it was
+    // (3DS report KCK_03, the user's own rule).
+    if (!st.config && input_released(K_C) && st.mode == M_TARGET && st.sel != st.act) {
+        st.mode = M_BROWSE; st.sel = st.act; W->reach_wait = 0; hl_seq++; return 1;
     }
 #endif
     if (st.config) {

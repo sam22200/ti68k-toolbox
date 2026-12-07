@@ -8,6 +8,9 @@ static const ModCtx mod_defaults={
     .ctx_unit_flash=unit_flash,
     .ctx_unit_in_water=unit_in_water,
     .ctx_unit_pose=unit_pose,
+#ifdef FFT_MODULES
+    .ctx_ko=&ko_ctx,
+#endif
 #endif
     .highlight_seq=&hl_seq,
     .rand15=rand15,

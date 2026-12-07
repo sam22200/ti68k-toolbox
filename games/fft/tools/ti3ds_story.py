@@ -85,6 +85,8 @@ def orbonne(story, battle):
         emu.post('/state/load?name=story-menu')
         p = emu.addr('pending')                  # Ramza charging Fire (0x10) on a tile, as a mage would
         emu.post(f'/mem?addr={p}', bytes([0x00, 0x10, 4, 10, emu.read('cursor_cell'), 0, 0, 0]))
+        cmd = emu.addr('unit') + emu.L['Unit__statuses']             # and Charging, as incantation.inc
+        emu.post(f'/mem?addr={cmd}', bytes([emu.mem(cmd, 1)[0] & 0xF0 | 8]))   # sets it: the star (KCK_04)
         emu.frames(2)
         story.keep(emu, 'b3-charging')
         emu.keys('DOWN', gap=20); emu.keys('ENTER', gap=20); emu.frames(60)
