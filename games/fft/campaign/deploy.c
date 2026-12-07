@@ -12,18 +12,33 @@
 #include "deployment.inc"
 static Stats deploy_stats;
 static u8 stats_unit,stats_placed;
+// The unit's own sheet, read only (3DS KCK_06): [diamond] opens it on the plate's unit, as the
+// source's deployment shows a unit's status. Status / Eqp. / Abil. are the management sheet's
+// own pages (manage.c); LEFT/RIGHT change tab, F1/F5 the unit, [shift] / [ESC] / [diamond] go
+// back with that unit picked. Nothing on it changes the roster: no Learn, no Job, no fitting.
+static u8 deploy_sheet;                  // 0: the grid, else the tab + 1
+static u8 sheet_dirty;
+// The sheet's own two planes, so the deployment's picture stays in `cache`: redrawing the
+// grid point by point took ~0.75 s on the calculator every time the sheet closed. Without
+// the 6 KB it draws into `cache` and the grid is redrawn.
+static u8 *sheet_buf;
+static void sheet_close(void)
+{
+    deploy_sheet=0;
+    if(sheet_buf){free(sheet_buf);sheet_buf=RT_NULL;}else dirty=1;
+}
 
 void game_init(void)
 {
     management_init();flowbank=rt_file("ffflow",RT_NULL);
     if(!qvalid(flowbank))flowbank=RT_NULL;
-    stats_unit=255;dirty=1;
+    stats_unit=255;dirty=1;deploy_sheet=0;sheet_buf=RT_NULL;
     rt_state=&dp;rt_state_size=sizeof dp;
 }
 void game_scenario(u16 n){(void)n;if(flowbank&&bank)deploy_init();}
 u8 chapter_completed(void){return dp.done;}
 #include "../../../lib/tilog.h"
-static u8 deploy_exit(void){if(cache)free(cache);cache=RT_NULL;return 0;}
+static u8 deploy_exit(void){if(sheet_buf)sheet_close();if(cache)free(cache);cache=RT_NULL;return 0;}
 u8 game_update(void)
 {
     u32 key=rt_keys&~rt_prev;
@@ -34,8 +49,23 @@ u8 game_update(void)
         if(key&(K_ENTER|K_A)){if(dp.confirm==1&&deploy_commit()){tilog("deploy start battle: %u units",dp.n);return deploy_exit();}dp.confirm=0;}
         return 1;
     }
+    if(deploy_sheet) {
+        if(mg.detail){if(key&(K_MODE|K_A|K_ENTER|K_B|K_ESC)){mg.detail=0;sheet_dirty=1;}return 1;}
+        if((key&K_MODE)&&deploy_sheet==1){mg.detail=1;sheet_dirty=1;return 1;}   // Status's MODE:help
+        if(key&(K_B|K_ESC|K_C)){sheet_close();return 1;}
+        if(key&K_LEFT)deploy_sheet=deploy_sheet>1?deploy_sheet-1:3;
+        if(key&K_RIGHT)deploy_sheet=deploy_sheet<3?deploy_sheet+1:1;
+        if(key&(K_F1|K_F5)){u8 tries=save.n;
+            do dp.unit=(u8)((dp.unit+(key&K_F1?save.n-1:1))%save.n);while(save_egg(&save,dp.unit)&&--tries);}
+        if(key)sheet_dirty=1;
+        return 1;
+    }
+    // A note is read, then closed: the key that closes it does nothing else, so [shift]
+    // never takes the unit off the tile the note was about (3DS KCK_05).
+    if(dp.note&&(key&(K_A|K_ENTER|K_B|K_ESC))){dp.note=0;return 1;}
     if(key&K_ESC){tilog("deploy cancelled");return deploy_exit();}
     if(key)dp.note=0;
+    if((key&K_C)&&!save_egg(&save,dp.unit)){sheet_buf=(u8 *)malloc(2*RT_PSIZE);deploy_sheet=1;mg.detail=0;sheet_dirty=1;return 1;}
     if(key&K_F1)dp.unit=dp.unit?dp.unit-1:save.n-1;
     if(key&K_F5)dp.unit=dp.unit+1<save.n?dp.unit+1:0;
     if(key&K_LEFT)deploy_move(0,1);
@@ -50,7 +80,7 @@ u8 game_update(void)
     }
     if(key&K_B){u8 cell=(u8)(dp.row*5+dp.col);if(dp.placed[cell]!=255){
         tilog("deploy remove slot %u cell %u",dp.placed[cell],cell);dp.placed[cell]=255;dp.n--;}}
-    if(key&(K_C|K_D)){if(deploy_ready())dp.confirm=1;else dp.note=4;}
+    if(key&K_D){if(deploy_ready())dp.confirm=1;else dp.note=4;}
     return 1;
 }
 
@@ -124,8 +154,9 @@ static void deploy_background(void)
     draw_rect(0,38,160,1,C_WHITE);
     black(2,45,"Squad 1");black(2,53,"Limit");number(26,53,deploy_rules()[2]);
     black(2,62,"Left");
-    black(2,77,"ALPHA:go");
-    black(2,85,"ENTER:set");
+    black(2,69,"ALPHA:go");
+    black(2,77,"ENTER:set");
+    black(2,85,"DIAMOND:unit");
     // Full5x5 reference grid, outline only at ground level: no inactive slabs.
     for(r=0;r<5;r++)for(c=0;c<5;c++)deploy_rim(100+((s16)r-c)*9,88-((s16)r+c)*4,C_LGRAY);
     for(diagonal=8;diagonal>=0;diagonal--)for(r=0;r<5;r++) {
@@ -157,6 +188,22 @@ void game_render(void)
 {
     u8 r,c,placed;s16 diagonal;
     if(!flowbank||!bank||!save.n||!cache){draw_clear();draw_text(3,40,"Missing flow data / RAM",F_SMALL,C_BLACK);return;}
+    if(deploy_sheet) {                   // a still page, drawn once into the cache
+        u8 *buf=sheet_buf?sheet_buf:cache;
+        if(sheet_dirty) {
+            void *light=rt_light,*dark=rt_dark;
+            rt_light=buf;rt_dark=buf+RT_PSIZE;
+            draw_clear();mg.unit=dp.unit;
+            plate_unit(unit(dp.unit),RT_NULL,0);
+            unit_sheet_tabs(TAB_Y,tab_name,3,(u8)(deploy_sheet-1),save.n>1?"F1 F5":RT_NULL);
+            body();
+            if(deploy_sheet==1)status_page();else if(deploy_sheet==2)equip_page();else set_page();
+            if(mg.detail)legend_panel();
+            rt_light=light;rt_dark=dark;sheet_dirty=0;
+        }
+        memcpy(rt_light,buf,RT_PSIZE);memcpy(rt_dark,buf+RT_PSIZE,RT_PSIZE);
+        return;
+    }
     placed=deploy_where(dp.unit)!=255;
     if(dirty||stats_unit!=dp.unit||stats_placed!=placed) {
         void *light=rt_light,*dark=rt_dark;
@@ -200,7 +247,9 @@ void game_render(void)
         choice_cursor_animated(&menu,dp.confirm-1,rt_frame);
     } else if(dp.note) {
         static const char *const notes[]={"","Not a legal tile","Tile occupied","Squad full","Ramza must deploy","Save failed","An egg cannot fight","Unit away on mission"};
-        draw_rect(12,40,136,21,C_BLACK);draw_rect(13,41,134,19,C_WHITE);
-        black(18,44,notes[dp.note]);
+        // over the plate, never over the grid: drawn there it hid the units placed behind
+        // it, which read as taken off (3DS KCK_05)
+        draw_rect(12,9,136,21,C_BLACK);draw_rect(13,10,134,19,C_WHITE);
+        black(18,13,notes[dp.note]);
     }
 }

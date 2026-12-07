@@ -36,7 +36,7 @@ from ti3ds_check import scenario_auto
 FLOOR = 128          # the largest free block a battle may reach: below, the next allocation
                      # (a band slot, an effect's bank) has nothing to take
 DROP = 512           # bytes a map may lose against its baseline before it is a regression
-KEYS = ('SHIFT', 'ENTER', 'DIAMOND', 'ENTER')   # skip a scene; place, confirm and start a
+KEYS = ('SHIFT', 'ENTER', 'ALPHA', 'ENTER')   # skip a scene; place, confirm and start a
                      # deployment; advance a battle's results -- one cycle fits every step
 
 

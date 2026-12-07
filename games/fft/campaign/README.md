@@ -1611,7 +1611,7 @@ campaign through. From a state carrying the core and the chapter
 | `fftscn()` | the opening: "Orbonne Monastery" lettering, then Ovelia in the chapel |
 | `fftbat(100)` / `fftbat(200)` | the Orbonne gate / the Gariland battle |
 | `fftmap()` | the world map, its date, War Funds and travelling hand |
-| `fftdep()` | deployment on the next battle's grid |
+| `fftdep()` | deployment on the next battle's grid: [alpha] starts, [diamond] opens the plate's unit's sheet (Status / Eqp. / Abil., read only, 3DS KCK_06) |
 | `fftmng()` | Formation, the roster and the unit sheet |
 | the map's town ENTER | Shop / Soldier Office / Bar |
 
