@@ -259,6 +259,45 @@ int main(void)
         assert(sw_step(K_ENTER)); assert(sw_step(0));
         assert(learned(u, c, k) && jp(u, c) == 0 && jp(u, own) == own_jp);
     }
+    // Learn's tabs list one ability kind each, [F2]/[F4] turn them; [F1]/[F5] on Learn go to
+    // the next unit's job table, on its own job (KCK_16).
+    {
+        SaveUnit *u = unit(0); u8 t, row, k, n[4], all = 0;
+        const u8 *j = job_rec(record(u, career(u)));
+        mg.unit = 0; mg.screen = S_JOBTABLE; mg.top = mg.row = 0;
+        while (jobtable_entry(u, (u8)mg.row) != career(u)) mg.row++;
+        assert(sw_step(K_ENTER)); assert(sw_step(0)); assert(mg.screen == S_LEARN && mg.lcat == 0);
+        for (t = 0; t < 4; t++) {
+            n[t] = learn_count(u); all = (u8)(all + n[t]);
+            for (row = 0; row < n[t]; row++) { k = learn_entry(u, row); assert(kind(job_ability(j, k)) == t); }
+            mg.row = 1; assert(sw_step(K_F4)); assert(sw_step(0)); assert(mg.lcat == ((t + 1) & 3) && !mg.row);
+        }
+        for (k = 0, t = 0; k < 22; k++) t = (u8)(t + !!job_ability(j, k));
+        assert(all == t && n[0] && (n[1] || n[2] || n[3]));   // every ability in one tab, actions not alone
+        assert(sw_step(K_F2)); assert(sw_step(0)); assert(mg.lcat == 3);
+        assert(sw_step(K_F5)); assert(sw_step(0));
+        assert(mg.screen == S_JOBTABLE && mg.unit != 0 && mg.ljob == career(unit(mg.unit)) && !mg.row && !mg.top);
+        mg.screen = S_LEARN; mg.lcat = 2;
+        assert(sw_step(K_F1)); assert(sw_step(0));
+        assert(mg.screen == S_JOBTABLE && mg.ljob == career(unit(mg.unit)));
+    }
+    // [MODE] describes whatever the cursor is on: a job of the table, the Secondary command,
+    // an item's effects after its prose (KCK_08: Antidote's "Cancel:Poison").
+    {
+        mg.unit = 0; mg.screen = S_JOBTABLE; mg.top = mg.row = 0;
+        assert(detail_job() == 0x01 && *job_help(0x01) && *job_help(0x4B));
+        assert(sw_step(K_MODE)); assert(sw_step(0)); assert(mg.detail);
+        assert(sw_step(K_MODE)); assert(sw_step(0)); assert(!mg.detail);
+        mg.screen = S_SET; mg.row = 0;
+        if (unit(0)->secondary) {
+            assert(*set_help(unit(0)->secondary));
+            assert(sw_step(K_MODE)); assert(sw_step(0)); assert(mg.detail);
+            assert(sw_step(K_MODE)); assert(sw_step(0)); assert(!mg.detail);
+        }
+        assert(*set_help(5) && *set_help(6));                       // Basic Skill, Item
+        assert(!strcmp(item_effect(0xF6), "Cancel:Poison") && !*item_effect(0xF0));
+        assert(!strcmp(item_effect(0xDF), "Cancel:Dead - Darkness\nAlways:Reraise"));
+    }
     puts("Management: levels, unlocks, statistics, job change, equipment, learning, slots,\n            Remove Unit, Order Unit, Best fit, the inventory, the job table and the save");
     return 0;
 }

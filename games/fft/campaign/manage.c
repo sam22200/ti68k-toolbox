@@ -46,6 +46,7 @@ typedef struct {
     u8 remove;                          // Remove Unit: 1 the check, 2 the unit's reply
     u8 remove_row;                      // its Yes/No, then Remove/Quit
     u8 ljob;                            // S_LEARN: the career whose abilities are listed
+    u8 lcat;                            // S_LEARN: its tab, FFT's ability kind (0 action..3 movement)
     u8 inv_all;                         // Inventory: 0 what this unit can equip, 1 everything
     u8 inv_n;                           // its entries
     u8 inv[128];                        // their item ids
@@ -345,22 +346,24 @@ static void icon(s16 x, s16 y, u8 id)
     RtSprite sp = { 8, 8, p, p + 8, p + 16 };
     draw_sprite(x, y, &sp);
 }
-// ffid (tools/item_help.py): FFT's own description, read in place from the archive.
-static const char *item_help(u8 id)
+// ffid (tools/item_help.py): FFT's own texts, read in place from the archive; k is the
+// entry across its five tables.
+static const char *id_text(u16 k)
 {
     u16 at;
     if (!item_text) return "";
-    at = b16(item_text + 8 + 2 * (u16)id);
+    at = b16(item_text + 8 + 2 * k);
     return at ? (const char *)item_text + at : "";
 }
+static const char *item_help(u8 id) { return id_text(id); }
 // The same bank's second table: the source's own text for all 512 abilities (HELP.LZW).
 static const char *ability_help(u16 a)
-{
-    u16 at;
-    if (!item_text || a >= 512) return "";
-    at = b16(item_text + 8 + 2 * (256 + a));
-    return at ? (const char *)item_text + at : "";
-}
+{ return a < 512 ? id_text((u16)(256 + a)) : ""; }
+// ... and its others: an item's effects ("Cancel:Poison"), a job's own description (by FFT
+// job id), a command set's (by skillset id).
+static const char *item_effect(u8 id) { return id_text((u16)(768 + id)); }
+static const char *job_help(u8 job) { return job < 160 ? id_text((u16)(1024 + job)) : ""; }
+static const char *set_help(u8 set) { return set < 188 ? id_text((u16)(1184 + set)) : ""; }
 #define ID_TEXT(x,y,s,c,l) text(x,y,s,c,l)
 #define ID_NUM(x,y,n) number(x,y,n)
 #define ID_ICON(x,y,id) icon(x,y,id)
@@ -652,7 +655,7 @@ static u8 learn_entry(const SaveUnit *u, u8 row)   // the row-th entry of the li
     u8 monster_job[JOB_SIZE];
     if(u->type==3){const u8 *p=cj_section(common,CJ_JOBS)+14U*u->job;memset(monster_job,0,sizeof monster_job);memcpy(monster_job+J_GROWTH,p,10);monster_job[J_MOVE]=p[10];monster_job[J_JUMP]=p[11];j=monster_job;}
     u8 k;
-    for (k = 0; k < 22; k++) if (job_ability(j, k) && !row--) return k;
+    for (k = 0; k < 22; k++) if (job_ability(j, k) && kind(job_ability(j, k)) == mg.lcat && !row--) return k;
     return 22;
 }
 static u8 learn_count(const SaveUnit *u) { u8 n = 0; while (learn_entry(u, n) < 22) n++; return n; }
@@ -678,9 +681,12 @@ static void learn_row(u8 i, s16 y)
     u8 monster_job[JOB_SIZE];
     if(u->type==3){const u8 *p=cj_section(common,CJ_JOBS)+14U*u->job;memset(monster_job,0,sizeof monster_job);memcpy(monster_job+J_GROWTH,p,10);monster_job[J_MOVE]=p[10];monster_job[J_JUMP]=p[11];j=monster_job;}
     u8 k = learn_entry(u, i);
-    black(26, y, ability_name(job_ability(j, k)));
+    u16 cost = ability_cost(job_ability(j, k));
+    // the source greys what this job's JP cannot pay yet (KCK_11)
+    u8 ink = !learned(u, mg.ljob, k) && cost > jp(u, mg.ljob) ? C_DGRAY : C_BLACK;
+    text(26, y, ability_name(job_ability(j, k)), ink, 159);
     if (learned(u, mg.ljob, k)) text(118, y, "Learned", C_DGRAY, 151);
-    else right(150, y, ability_cost(job_ability(j, k)));
+    else right_in(150, y, cost, ink);
 }
 
 static void pick_row(u8 i, s16 y)
@@ -804,8 +810,8 @@ static void inventory_row(u8 i, s16 y)
 // The source's own Eqp./All indicator, on a floating plate over the list.
 static void float_plate(const char *label, u16 value, u8 number)
 {
-    draw_rect(104, (s16)(BODY_Y + 1), 54, 10, C_BLACK);
-    text(108, (s16)(BODY_Y + 3), label, C_WHITE, 150);
+    draw_rect(116, (s16)(BODY_Y + 1), 42, 10, C_BLACK);     // Learn's tabs fill the row up to it
+    text(120, (s16)(BODY_Y + 3), label, C_WHITE, 150);
     if (number) us_number(154, (s16)(BODY_Y + 3), value, 0, C_WHITE);
 }
 // The source heads its bag with two options, "Eqp." and "ALL", the active one lit
@@ -859,16 +865,35 @@ static void jobtable_row(u8 i, s16 y)
     y = (s16)(y + 2);
     black(26, y, job_name(u, c));
     right(100, y, lv);
-    right(124, y, tjp(u, c));
+    right(124, y, jp(u, c));
     if (job_mastered(u, c)) text(126, y, "Master", C_DGRAY, 151);
     else right(150, y, lv < 8 ? (u16)(need[lv - 1] - tjp(u, c)) : jp(u, c));
 }
+// Learn's tabs, on the plate's own row like the job table's headings: FFT's four ability
+// kinds, the active one lit. The source draws them as icons (FRAME.BIN rows 32..62); at this
+// size the user chose their names (2026-12-06).
+static void learn_tabs(void)
+{
+    static const char *const name[4] = { "Act.", "React.", "Supp.", "Move" };
+    s16 x = 22, y = (s16)(BODY_Y + 1);
+    u8 i;
+    for (i = 0; i < 4; i++) {
+        s16 w = (s16)(card_width(name[i]) + 4);
+        if (i == mg.lcat) draw_rect(x, y, w, 10, C_BLACK);
+        text((s16)(x + 2), (s16)(y + 2), name[i], i == mg.lcat ? C_WHITE : C_DGRAY, 157);
+        x = (s16)(x + w);
+    }
+}
+// The columns' headings sit on the plate's own row, so they cost the list no line (KCK_10,
+// KCK_13): Lv, the JP the job can spend, and what its next level still needs.
 static void jobtable_page(void)
 {
-    const SaveUnit *u = unit(mg.unit);
-    u8 c = jobtable_entry(u, (u8)(mg.top + mg.row));
-    list_rows(jobtable_count(u), jobtable_row);
-    float_plate("JP", c < CAREERS ? jp(u, c) : 0, 1);
+    static const char *const head[3] = { "Lv", "JP", "Next" };
+    static const u8 at[3] = { 100, 124, 150 };
+    u8 i;
+    list_rows(jobtable_count(unit(mg.unit)), jobtable_row);
+    draw_rect(84, (s16)(BODY_Y + 1), 74, 10, C_BLACK);
+    for (i = 0; i < 3; i++) text((s16)(at[i] - card_width(head[i])), (s16)(BODY_Y + 3), head[i], C_WHITE, 157);
 }
 
 // A command overlay: fitted to its labels, no air under the last row, its glove outside
@@ -1023,21 +1048,43 @@ static u16 detail_ability(void)
     if (mg.screen == S_SET && mg.row) return slot_value(u, mg.row);   // Reaction, Support, Movement
     return 0;
 }
-// The ability's own panel: the same frame the item detail uses, so the two read as one
-// screen, with FFT's text for all 489 described abilities (ffid's second table).
+// The job under the cursor (its FFT job id), 0xFF when none: the job table's row, the wheel's.
+static u8 detail_job(void)
+{
+    const SaveUnit *u = unit(mg.unit);
+    u8 c;
+    if (u->type == 3) return 0xFF;
+    if (mg.screen == S_JOBTABLE) c = jobtable_entry(u, (u8)(mg.top + mg.row));
+    else if (mg.screen == S_JOBS) c = mg.row;
+    else return 0xFF;
+    return c < CAREERS ? (u8)(c == 0 && u->type == 2 ? 0x01 : 0x4A + c) : 0xFF;
+}
+// The command set under the cursor, 0 when none: Abil.'s Secondary row, or a choice for it.
+static u8 detail_set(void)
+{
+    if (mg.screen == S_SET && !mg.row) return unit(mg.unit)->secondary;
+    if (mg.screen == S_PICK && mg.back == S_SET && !mg.slot) return (u8)mg.pick[mg.top + mg.row];
+    return 0;
+}
+// An ability's, a job's or a command set's own panel: the same frame the item detail uses, so
+// they read as one screen, with FFT's text (ffid: 489 abilities, the jobs, the command sets).
+static void text_panel(const char *title, const char *what, const char *help)
+{
+    draw_rect(5, 13, 150, 74, C_BLACK);
+    draw_rect(6, 14, 148, 72, C_WHITE);
+    text(10, 17, title, C_BLACK, 152);
+    text(10, 26, what, C_DGRAY, 100);
+    item_detail_wrap(help, 10, 38, 140, 5);
+    text(10, 78, "MODE or SHIFT closes", C_DGRAY, 152);
+}
 static void ability_panel(void)
 {
     static const char *const kind_name[4] = { "Action", "Reaction", "Support", "Movement" };
     u16 a = detail_ability();
     if (!a) { mg.detail = 0; return; }
-    draw_rect(5, 13, 150, 74, C_BLACK);
-    draw_rect(6, 14, 148, 72, C_WHITE);
-    text(10, 17, ability_name(a), C_BLACK, 152);
-    text(10, 26, kind_name[kind(a)], C_DGRAY, 100);
+    text_panel(ability_name(a), kind_name[kind(a)], ability_help(a));
     text(104, 26, "JP", C_DGRAY, 152);
     right(146, 26, ability_cost(a));
-    item_detail_wrap(ability_help(a), 10, 38, 140, 4);
-    text(10, 78, "MODE or SHIFT closes", C_DGRAY, 152);
 }
 static void detail_panel(void)
 {
@@ -1048,7 +1095,7 @@ static void detail_panel(void)
     if (!id) { mg.detail = 0; return; }
     r = item_rec(id);
     d.id = id; d.kind = r[I_TYPE]; d.flags = r[I_FLAGS]; d.name = str(b16(r));
-    d.help = item_help(id); d.power = r[I_WP]; d.evade = r[I_PEV];
+    d.help = item_help(id); d.effect = item_effect(id); d.power = r[I_WP]; d.evade = r[I_PEV];
     for (i = 0; i < 7; i++) d.stat[i] = (s8)r[I_HP + i];
     item_detail_draw(&d);
 }
@@ -1069,7 +1116,11 @@ static void page(void)
         note_panel();
         return;
     }
-    if (mg.screen == S_JOBS) { heading("Change Job"); jobs_page(); note_panel(); return; }
+    if (mg.screen == S_JOBS) {
+        heading("Change Job"); jobs_page(); note_panel();
+        if (mg.detail) text_panel(job_name(unit(mg.unit), mg.row), "Job", job_help(detail_job()));
+        return;
+    }
     // Every other screen is a tab of the unit's own sheet: the plate, the bar, the body.
     plate();
     tab_bar(screen_tab(mg.screen));
@@ -1080,6 +1131,7 @@ static void page(void)
     case S_SET: set_page(); break;
     case S_LEARN:
         list_rows(learn_count(unit(mg.unit)), learn_row);
+learn_tabs();
         float_plate("JP", jp(unit(mg.unit), mg.ljob), 1); break;
     case S_PICK: list_rows(mg.pick_n, pick_row); break;
     case S_INV: inventory_page(); break;
@@ -1089,6 +1141,9 @@ static void page(void)
     if (mg.detail) {
         if (mg.screen == S_STATUS) legend_panel();
         else if (detail_ability()) ability_panel();
+        else if (detail_job() != 0xFF)
+            text_panel(job_name(unit(mg.unit), jobtable_entry(unit(mg.unit), (u8)(mg.top + mg.row))), "Job", job_help(detail_job()));
+        else if (detail_set()) text_panel(set_name(detail_set()), "Command", set_help(detail_set()));
         else detail_panel();
     }
 }
@@ -1125,7 +1180,7 @@ void game_init(void)
     save_load(&save);
     egg_bank=rt_file("ffeg",&size);if(!egg_art_valid(egg_bank,size))bank=RT_NULL;
     item_text=rt_file("ffid",&size);
-    if(item_text&&(memcmp(item_text,"FID2",4)||b16(item_text+4)!=256||b16(item_text+6)!=512))
+    if(item_text&&(memcmp(item_text,"FID3",4)||b16(item_text+4)!=256||b16(item_text+6)!=512))
         item_text=RT_NULL;
     monster_bank=rt_file("ffma",&size);if(!monster_formation_valid(monster_bank,size))monster_bank=RT_NULL;
     if (save.n > PARTY_MAX) save.n = 0;
@@ -1145,7 +1200,7 @@ void game_scenario(u16 n)                // test doors: a screen of the first un
     if(save_egg(&save,0))mg.screen=S_FORM;
     else if(unit(0)->type==3&&mg.screen!=S_FORM&&mg.screen!=S_MENU)mg.screen=S_STATUS;
     if (mg.screen == S_JOBS) open_jobs();
-    if (mg.screen == S_LEARN || mg.screen == S_JOBTABLE) mg.ljob = career(unit(mg.unit));
+    if (mg.screen == S_LEARN || mg.screen == S_JOBTABLE) { mg.ljob = career(unit(mg.unit)); mg.lcat = 0; }
     if (mg.screen == S_INV) build_inventory(unit(mg.unit));
     if (n == 11 || n == 12) {             // Remove Unit's two beats, on a unit it lets go
         while (mg.unit < save.n && unit(mg.unit)->type == 2) mg.unit++;
@@ -1222,7 +1277,8 @@ u8 game_update(void)
         return 1;
     }
     if (mg.detail) { if (key & (K_MODE | K_B | K_ESC | K_ENTER | K_A)) mg.detail = 0; return 1; }
-    if ((key & K_MODE) && (detail_item() || detail_ability() || mg.screen == S_STATUS))
+    if ((key & K_MODE) && (detail_item() || detail_ability() || detail_job() != 0xFF || detail_set()
+                           || mg.screen == S_STATUS))
         { mg.detail = 1; return 1; }
     if (mg.confirm) {
         if(save_egg(&save,mg.unit)){
@@ -1254,7 +1310,9 @@ u8 game_update(void)
         while((save_egg(&save,mg.unit)||(unit(mg.unit)->type==3&&mg.screen!=S_STATUS))&&--tries);
         if(save_egg(&save,mg.unit)||(unit(mg.unit)->type==3&&mg.screen!=S_STATUS)){roster_position(S_FORM);return 1;}
         if (mg.screen == S_JOBS) open_jobs();
-        else if (mg.screen == S_LEARN) mg.row = mg.top = 0;
+        else if (mg.screen == S_LEARN || mg.screen == S_JOBTABLE) {   // KCK_16: the new unit's own jobs
+            mg.screen = S_JOBTABLE; mg.ljob = career(unit(mg.unit)); mg.row = mg.top = 0;
+        }
         return 1;
     }
     // Left and right change tab on the unit's own sheet; its screens have no horizontal
@@ -1347,7 +1405,7 @@ u8 game_update(void)
         at = list_move(key, jobtable_count(u));
         if (key & (K_ENTER | K_A)) {
             u8 c = jobtable_entry(u, at);
-            if (c < CAREERS) { mg.ljob = c; mg.screen = S_LEARN; mg.row = mg.top = 0; }
+            if (c < CAREERS) { mg.ljob = c; mg.lcat = 0; mg.screen = S_LEARN; mg.row = mg.top = 0; }
         }
         return 1;
     case S_STATUS:
@@ -1393,8 +1451,10 @@ u8 game_update(void)
             else { mg.screen = S_JOBTABLE; mg.row = mg.top = 0; }
             return 1;
         }
+        // the source's four tabs, one ability kind each, turned by its shoulder buttons
+        if (key & (K_F2 | K_F4)) { mg.lcat = (u8)((mg.lcat + (key & K_F2 ? 3 : 1)) & 3); mg.row = mg.top = 0; return 1; }
         at = list_move(key, learn_count(u));
-        if ((key & (K_ENTER | K_A)) && !learned(u, mg.ljob, learn_entry(u, at))) {
+        if ((key & (K_ENTER | K_A)) && learn_entry(u, at) < 22 && !learned(u, mg.ljob, learn_entry(u, at))) {
             const u8 *j = job_rec(record(u, mg.ljob));
     u8 monster_job[JOB_SIZE];
     if(u->type==3){const u8 *p=cj_section(common,CJ_JOBS)+14U*u->job;memset(monster_job,0,sizeof monster_job);memcpy(monster_job+J_GROWTH,p,10);monster_job[J_MOVE]=p[10];monster_job[J_JUMP]=p[11];j=monster_job;}

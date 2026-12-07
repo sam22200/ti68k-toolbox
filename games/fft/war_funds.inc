@@ -31,8 +31,8 @@ static s16 war_funds(u32 amount)
     char digits[9];
     return plate_pair(159, "War Funds", wf_digits(digits, amount));
 }
-// The source's Eqp. / All counter: how many of the party can wear the item the cursor is on,
-// out of how many are in it.
+// The source's Eqp. / All counter: how many of the item the cursor is on the party wears, out
+// of how many it owns (worn or in the bag).
 static void eqp_all(s16 right, u8 fit, u8 all)
 {
     char n[8];

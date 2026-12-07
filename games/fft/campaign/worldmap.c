@@ -293,6 +293,14 @@ static const char *item_help(u8 id)
     at = b16(help + 8 + 2 * (u16)id);
     return at ? (const char *)help + at : "";
 }
+// Its third table: the effects the source prints under the description ("Cancel:Poison").
+static const char *item_effect(u8 id)
+{
+    u16 at;
+    if (!help) return "";
+    at = b16(help + 8 + 2 * (768 + (u16)id));
+    return at ? (const char *)help + at : "";
+}
 static void item_icon(s16 x, s16 y, u8 id)
 {
     const u8 *p = mgb + b16(mgb + 4 + 2 * 4) + (u16)item_rec(id)[MI_ICON] * 24;
@@ -312,8 +320,10 @@ static u8 item_fits(const SaveUnit *u, u8 id)
     if (type >= 32) return 0;
     return (u8)((j[MJ_CATS + (type >> 3)] >> (7 - (type & 7))) & 1);
 }
-static u8 item_wearers(u8 id)
-{ u8 i, n = 0; for (i = 0; i < save.n; i++) if (item_fits(&save.unit[i], id)) n++; return n; }
+// The source's Eqp./All (KCK_07): how many of the item the party wears, and how many it owns,
+// worn or in the bag (save_owned_count, guests included). A consumable is never worn: 0/bag.
+static u8 item_worn(u8 id) { return (u8)(save_owned_count(&save, id) - save.inv[id]); }
+static u8 item_owned(u8 id) { u16 n = save_owned_count(&save, id); return (u8)(n > 99 ? 99 : n); }
 #define ID_TEXT(x,y,s,c,l) text(x,y,s,c,l)
 #define ID_NUM(x,y,n) number(x,y,n)
 #define ID_ICON(x,y,id) item_icon(x,y,id)
@@ -327,7 +337,7 @@ static void item_detail(u8 id)
     ItemDetail d;
     u8 i;
     d.id = id; d.kind = sh_kind[id]; d.flags = r[MI_FLAGS]; d.name = item_name(id);
-    d.help = item_help(id);
+    d.help = item_help(id); d.effect = item_effect(id);
     for (i = 0; i < 7; i++) d.stat[i] = (s8)r[MI_HP + i];
     d.power = r[MI_WP]; d.evade = r[MI_PEV];
     item_detail_draw(&d);
@@ -659,7 +669,7 @@ void game_init(void)
     identity = rt_file("ffcp", &size);
     if (!identity_valid(identity, size)) identity = RT_NULL;
     help = rt_file("ffid", &size);
-    if (help && (memcmp(help, "FID2", 4) || b16(help + 4) != 256 || b16(help + 6) != 512))
+    if (help && (memcmp(help, "FID3", 4) || b16(help + 4) != 256 || b16(help + 6) != 512))
         help = RT_NULL;
     bar_art=rt_file("ffbr",&size);if(!bar_art_valid(bar_art,size))bar_art=RT_NULL;
     bar_text=rt_file("ffru",&size);if(!bar_text_valid(bar_text,size))bar_text=RT_NULL;
@@ -1511,7 +1521,7 @@ static void town_compose(void)
         {
             s16 left = war_funds(gil());
             u8 id = shop_n ? shop_nth(wm.trow) : 0;
-            eqp_all((s16)(left - 3), id ? item_wearers(id) : 0, save.n);
+            eqp_all((s16)(left - 3), id ? item_worn(id) : 0, id ? item_owned(id) : 0);
         }
         if (wm.ask) qty_rows();
     } else if (wm.screen == SC_FIT) {

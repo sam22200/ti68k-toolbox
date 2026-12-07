@@ -7710,8 +7710,8 @@ static const u8 *id_bank(void)
     if (!looked) {
         looked = 1;
         help = rt_file("ffid", RT_NULL);
-        // FID2: the magic, the item count, the ability count, then one u16 offset each.
-        if (help && (memcmp(help, "FID2", 4) || RD16(help, 2) != 256 || RD16(help, 3) != 512))
+        // FID3: the magic, the item count, the ability count, then one u16 offset each.
+        if (help && (memcmp(help, "FID3", 4) || RD16(help, 2) != 256 || RD16(help, 3) != 512))
             help = RT_NULL;
     }
     return help;
@@ -7728,6 +7728,11 @@ static const char *item_help(u8 id) { return id_text(id); }
 // The same bank's second table: the source's own text for all 512 abilities, which is what
 // the Abil. page's Reaction, Support and Movement rows describe.
 static const char *ability_help(u16 a) { return a < 512 ? id_text((u16)(256 + a)) : ""; }
+// Its third table, an item's effects ("Cancel:Poison", KCK_08), and its fifth, a command set's.
+static const char *item_effect(u8 id) { return id_text((u16)(768 + id)); }
+#ifdef FFT_CHAPTER
+static const char *set_help(u8 set) { return set < 188 ? id_text((u16)(1184 + set)) : ""; }
+#endif
 
 #define ID_ADV(c) (UI_SHARED(ADV)[(u8)(c) - 32])
 #include "item_detail.inc"
@@ -7804,7 +7809,13 @@ static void status_detail(u8 k)
         else if (k == 5) { n = put_s(s, n, "Speed +"); n = put_n(s, n, it->sp); n = put_s(s, n, "   Move +"); n = put_n(s, n, it->move);
                            n = put_s(s, n, "   Jump +"); n = put_n(s, n, it->jump);
                            if (it->wp) { n = put_s(s, n, "   Power "); n = put_n(s, n, it->wp); } }
-        else { item_detail_line(item_help((u8)id), 150, (u8)(k - 6), s); n = (u8)strlen(s); }
+        else {                                 // the description, then its effects
+            const char *t = item_help((u8)id);
+            u8 row = (u8)(k - 6), h = 0;
+            while (h <= row && item_detail_line(t, 150, h, s)) h++;
+            if (row >= h) { t = item_effect((u8)id); row = (u8)(row - h); }
+            item_detail_line(t, 150, row, s); n = (u8)strlen(s);
+        }
     } else {
 #ifdef FFT_CHAPTER
         // The Abil. page: Secondary names a whole skill set, the three below it name one
@@ -7819,9 +7830,11 @@ static void status_detail(u8 k)
                                 : u->set2 ? SKILL_NAME(u->set2) : "None", C_BLACK, 159);
             return;
         }
-        if (!row) {                            // the Secondary names a whole command
-            if (k == 4 && u->set2)
-                ui_text(6, 51, "A second command, taken from another job.", C_BLACK, 159);
+        if (!row) {                            // the Secondary names a whole command: its text
+            if (u->set2) {
+                item_detail_line(set_help(u->set2), 150, (u8)(k - 4), s);
+                ui_text(6, (s16)(51 + 7 * (k - 4)), s, C_BLACK, 159);
+            }
             return;
         }
         if (!a) return;
