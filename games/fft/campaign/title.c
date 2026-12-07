@@ -26,6 +26,7 @@ enum { SLOT_EMPTY,SLOT_VALID,SLOT_DAMAGED };
 typedef struct {u8 kind,level,place;} TitleSlot;
 typedef struct {
     u8 screen,row,action,answer,notice,result,slot,wrote;
+    u8 help;                         // [MODE]'s help on New Game / Continue (CHOICE_MENU.md 10)
     u8 selected[SAVE_SELECT_BYTES];
 #if FFT_TITLE_VARIANT==2
     u8 reveal;
@@ -48,6 +49,11 @@ static u8 title_width(const char *s)
 #define CHOICE_TEXT(x,y,s,c,l) text(x,y,s,c,l)
 #define CHOICE_WIDTH(s) title_width(s)
 #include "../choice_menu.inc"
+#define ID_TEXT(x,y,s,c,l) text(x,y,s,c,l)
+#define ID_ADV(c) (menu_font()[103+(u8)(c)-32])
+#include "../item_detail.inc"           // the shared help strip
+static const char *title_help(void)
+{ return title.row?"Load a saved campaign.":"Start a new campaign from the beginning."; }
 
 static void title_scan(void)
 {
@@ -149,6 +155,10 @@ u8 game_update(void)
     }
 #endif
     if(title.screen==TITLE_MAIN) {
+        // [MODE] describes the entry (CHOICE_MENU.md rule 10): up and down move under it,
+        // [MODE], [shift] or [ESC] close it, any other key closes it and acts.
+        if(title.help){if(pressed&~(u32)(K_UP|K_DOWN)){title.help=0;if(pressed&(K_MODE|K_B|K_ESC))return 1;}}
+        else if(pressed&K_MODE){title.help=1;return 1;}
         if(pressed&K_ESC)return 0;
         title.row=choice_move(title.row,2,pressed);
         if(pressed&(K_ENTER|K_A)){
@@ -260,6 +270,7 @@ void game_render(void)
 #endif
         choice_frame(&menu,""); // CHOICE_BARE deliberately draws no title or frame
         choice_list(&menu,labels,2,title.row,C_WHITE,C_LGRAY,rt_frame);
+        if(title.help)help_strip(title_help());
     } else {
         static const ChoiceLayout cursor={0,0,160,100,0,CHOICE_BARE,0,0,0,47,12,28,159,3,18};
         static const char *const places[]={"Orbonne Monastery","Military Academy","Gariland","Mandalia Plains"};

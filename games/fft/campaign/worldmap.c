@@ -59,6 +59,7 @@ typedef struct {
     u8 note, changed, tick;
     u8 chapter;                          // 0 the chapter is unfinished, else the next one (FP_MAP_LAST: none)
     u8 handoff;                          // the handover panel is open
+    u8 help;                             // [MODE]'s help on a menu entry (CHOICE_MENU.md rule 10)
     u16 result;                          // what fftmap returns
 } Wm;
 Wm wm;
@@ -865,6 +866,52 @@ static u8 town_update(u32 key)
     }
 }
 
+// CHOICE_MENU.md rule 10 (3DS KCK_09): [MODE] describes the entry the glove points at, in
+// the shared help strip. The shop's lists open the item detail instead; RT_NULL where nothing
+// is listed (the map itself, a page being read, a panel already open).
+static const char *menu_help_text(void)
+{
+    u8 r = wm.trow;
+    if (wm.ask || wm.card || wm.detail) return RT_NULL;
+    switch (wm.screen) {
+    case SC_MAP:
+        if (!wm.menu) return RT_NULL;
+        r = wm.row;
+        return r == 0 ? "Close the menu and move on the map." :
+               r == 1 ? "Check the party: equipment, abilities and jobs." :
+               r == 2 ? "Look back on the story so far. Not available yet." :
+               r == 3 ? "Lessons on how to play. Not available yet." :
+               r == 4 ? "Save or load the campaign." : "Game settings. Not available yet.";
+    case SC_TOWN:
+        return r == 0 ? "Buy and sell weapons, armor and items." :
+               r == 1 ? "Hire new soldiers or rename the party's." :
+               r == 2 ? "Trade the hides of poached monsters." :
+               r == 3 ? "Hear rumors and take on propositions." : "Return to the world map.";
+    case SC_STORE:
+        return r == 0 ? "Buy weapons, armor and items." :
+               r == 1 ? "Sell what the party does not need." :
+               r == 2 ? "Buy and equip the best piece this shop sells, one unit at a time." :
+                        "Return to the town.";
+    case SC_FUR:
+        return r == 0 ? "Buy the rare goods made from hides." :
+               r == 1 ? "Sell the hides of poached monsters." : "Return to the town.";
+    case SC_FIT: return save.n ? "Buy and equip the best piece this shop sells for this unit." : RT_NULL;
+    case SC_OFFICE:
+        return r == 0 ? "Hire a new male soldier." : r == 1 ? "Hire a new female soldier." :
+               r == 2 ? "Give a unit of the party a new name." : "Return to the town.";
+    case SC_HIRE:
+        return r == 0 ? "Take this soldier into the party." : r == 1 ? "Turn this soldier away." :
+               r == 2 ? "See this soldier's job, Brave, Faith and sign." :
+                        "Ask the soldier for another name.";
+    case SC_RENAME: return save.n ? "Give this unit a new name. Ramza keeps his own." : RT_NULL;
+    case SC_BAR:
+        if (service_open(&save, service_gates, 0) && r == 1) return "Take on propositions: jobs for idle units.";
+        return r == 0 ? "Listen to the rumors going around." : "Return to the town.";
+    case SC_RUMORS: return rumor_count() ? "Hear this rumor." : RT_NULL;
+    }
+    return RT_NULL;
+}
+
 u8 game_update(void)
 {
     u32 key = rt_keys & ~rt_prev;
@@ -874,6 +921,10 @@ u8 game_update(void)
     if (wm.moving) { travel_step(); if(wm.moving)travel_step(); return 1; }
     if (wm.note) { if (key & (K_ENTER | K_A | K_B | K_ESC)) wm.note = 0; return 1; }
     if (wm.handoff) { if (key & (K_ENTER | K_A | K_B | K_ESC)) wm.handoff = 0; return 1; }
+    // [MODE]'s help: up and down move under it; [MODE], [shift] or [ESC] close it and do
+    // nothing else, any other key closes it and acts as usual.
+    if (wm.help) { if (key & ~(u32)(K_UP | K_DOWN)) { wm.help = 0; if (key & (K_MODE | K_B | K_ESC)) return 1; } }
+    else if ((key & K_MODE) && menu_help_text()) { wm.help = 1; return 1; }
     if (wm.screen) {
         u8 was = wm.screen, row = wm.trow;
         if (!town_update(key)) return 0;
@@ -1637,6 +1688,7 @@ void game_render(void)
         u8 s = wm.screen, r = wm.trow;
         wm.screen = fade_screen; wm.trow = fade_trow; world_render(); wm.screen = s; wm.trow = r;
     } else world_render();
+    if (wm.help && !fade) { const char *t = menu_help_text(); if (t) help_strip(t); }
     if (fade) fade_draw(fade);
 }
 

@@ -37,6 +37,7 @@ enum { JOB_CHANGE_FRAMES=96 }; // source-observed light column, adapted to30Hz/f
 typedef struct {
     u8 screen, back, unit, row, top, slot, confirm, note;   // note: a message (NOTE_*)
     u8 detail;                          // [MODE]: the shared item detail panel
+    u8 help;                            // [MODE] on a command: the help strip (CHOICE_MENU.md 10)
     u8 pick_n;                          // S_PICK: entries (pick[]: an item id or an ability)
     u16 pick[64];
     u8 changed;                         // the party edited (written at the end)
@@ -1066,6 +1067,24 @@ static u8 detail_set(void)
     if (mg.screen == S_PICK && mg.back == S_SET && !mg.slot) return (u8)mg.pick[mg.top + mg.row];
     return 0;
 }
+// CHOICE_MENU.md rule 10 (3DS KCK_09): the commands' own lines for the shared help strip --
+// an item, an ability, a job or a command set opens its detail panel instead (above).
+static const char *command_help(void)
+{
+    u8 r = mg.row;
+    if (mg.screen == S_MENU)
+        return r ? "Sort the party by job, level, HP, MP, Faith or Brave." : "Dismiss this unit from the party for good.";
+    if (mg.screen == S_ITEM)
+        return r == 0 ? "Choose this unit's equipment, slot by slot." :
+               r == 1 ? "Equip the strongest items the party owns." :
+               r == 2 ? "Take off all of this unit's equipment." : "See every item the party carries.";
+    if (mg.screen == S_ORDER)
+        return r == 0 ? "Sort the party by job." : r == 1 ? "Sort the party in the order it was formed." :
+               r == 2 ? "Sort the party by level." : r == 3 ? "Sort the party by maximum MP." :
+               r == 4 ? "Sort the party by maximum HP." : r == 5 ? "Sort the party by Faith." :
+                        "Sort the party by Brave.";
+    return RT_NULL;
+}
 // An ability's, a job's or a command set's own panel: the same frame the item detail uses, so
 // they read as one screen, with FFT's text (ffid: 489 abilities, the jobs, the command sets).
 static void text_panel(const char *title, const char *what, const char *help)
@@ -1276,6 +1295,10 @@ u8 game_update(void)
         }
         return 1;
     }
+    // [MODE] on a command: up and down move under its help; [MODE], [shift] or [ESC] close it
+    // and do nothing else, any other key closes it and acts as usual.
+    if (mg.help) { if (key & ~(u32)(K_UP | K_DOWN)) { mg.help = 0; if (key & (K_MODE | K_B | K_ESC)) return 1; } }
+    else if ((key & K_MODE) && !mg.confirm && command_help()) { mg.help = 1; return 1; }
     if (mg.detail) { if (key & (K_MODE | K_B | K_ESC | K_ENTER | K_A)) mg.detail = 0; return 1; }
     if ((key & K_MODE) && (detail_item() || detail_ability() || detail_job() != 0xFF || detail_set()
                            || mg.screen == S_STATUS))
@@ -1517,6 +1540,7 @@ void game_render(void)
     list_cursor();
     confirm_panel();
     remove_panel();
+    if (mg.help) { const char *t = command_help(); if (t) help_strip(t); }
 }
 
 

@@ -223,6 +223,13 @@ int main(void)
         mg.screen = S_FORM; mg.row = 0;
         assert(sw_step(K_C)); assert(sw_step(0)); assert(mg.screen == S_MENU);
         assert(mg.row == 0);
+        // [MODE] on a command: its help strip (CHOICE_MENU.md rule 10, 3DS KCK_09); up and
+        // down move under it, [shift] closes it and does nothing else.
+        assert(sw_step(K_MODE)); assert(sw_step(0)); assert(mg.help && mg.screen == S_MENU && !mg.remove);
+        if (getenv("SHOT_HELP")) sw_write_png(getenv("SHOT_HELP"), 3);
+        assert(sw_step(K_DOWN)); assert(sw_step(0)); assert(mg.help && mg.row == 1);
+        assert(sw_step(K_UP)); assert(sw_step(0)); assert(mg.help && mg.row == 0);
+        assert(sw_step(K_B)); assert(sw_step(0)); assert(!mg.help && mg.screen == S_MENU);
         assert(sw_step(K_ENTER)); assert(sw_step(0)); assert(mg.remove == 1);
         assert(sw_step(K_ENTER)); assert(sw_step(0)); assert(mg.remove == 2);
         assert(sw_step(K_DOWN)); assert(sw_step(0));            // Quit

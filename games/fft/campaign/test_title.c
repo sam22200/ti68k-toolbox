@@ -28,6 +28,11 @@ int main(void)
     press(K_DOWN);press(K_ENTER);assert(title.action&&title.screen==TITLE_FILES);
     press(K_UP);assert(title.row==2);press(K_ENTER);assert(title.notice==1&&!title.result);
     press(K_B);press(K_B);assert(title.screen==TITLE_MAIN);
+    // [MODE]: the entry's help (CHOICE_MENU.md rule 10, 3DS KCK_09); [shift] closes it and stays.
+    press(K_MODE);assert(title.help&&title.screen==TITLE_MAIN&&title.row==1);
+    if(getenv("SHOT_HELP"))sw_write_png(getenv("SHOT_HELP"),3);
+    press(K_UP);assert(title.help&&!title.row);press(K_B);assert(!title.help&&title.screen==TITLE_MAIN);
+    press(K_DOWN);
     // New Game: a fresh session at once, no slot chosen or written.
     press(K_UP);assert(!sw_step(K_ENTER));finish(1);
     assert(save_load(&back)&&!back.n&&back.money[2]==7&&back.money[3]==208);
