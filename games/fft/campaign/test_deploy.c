@@ -47,7 +47,7 @@ int main(void)
     assert(dp.n==5&&deploy_ready());
     // Confirmation is a real choice menu: wrap, return, SHIFT/ESC cancellation,
     // no file/state commit until Start Battle is explicitly selected.
-    assert(sw_step(0)&&sw_step(K_C)&&dp.confirm==1);
+    assert(sw_step(0)&&sw_step(K_D)&&dp.confirm==1);
     {
         Save frozen=save;Deployment placed=dp;
         int first_x,first_y;u8 f,moved=0;            // the glove sways (CHOICE_HAND_HOOK), period 32
@@ -61,12 +61,41 @@ int main(void)
     assert(sw_step(0)&&sw_step(K_DOWN)&&dp.confirm==2);
     assert(sw_step(0)&&sw_step(K_ENTER)&&!dp.confirm&&!dp.done);
     assert(access("ffsave.sav",F_OK));
-    assert(sw_step(0)&&sw_step(K_C)&&dp.confirm==1);
+    assert(sw_step(0)&&sw_step(K_D)&&dp.confirm==1);
     assert(sw_step(0)&&sw_step(K_ESC)&&!dp.confirm&&!dp.done);
-    assert(sw_step(0)&&sw_step(K_C)&&dp.confirm==1);
+    assert(sw_step(0)&&sw_step(K_D)&&dp.confirm==1);
     assert(sw_step(0)&&sw_step(K_B)&&!dp.confirm&&!dp.done);
     assert(sw_step(0)&&sw_step(K_D)&&dp.confirm==1); // physical ALPHA
     assert(sw_step(0)&&sw_step(K_B)&&!dp.confirm);
+    // [diamond] is the unit's sheet, read only, not a second start key (3DS KCK_06).
+    {
+        Save frozen=save;Deployment placed=dp;
+        static u8 grid[2*RT_PSIZE];
+        assert(sw_step(0));memcpy(grid,cache,sizeof grid);
+        assert(sw_step(0)&&sw_step(K_C)&&deploy_sheet==1&&!dp.confirm&&sheet_buf);
+        assert(sw_step(0)&&!memcmp(grid,cache,sizeof grid));    // the grid's picture is kept
+        assert(sw_step(0)&&sw_step(K_MODE)&&mg.detail&&sw_step(0)&&sw_step(K_B)&&!mg.detail&&deploy_sheet==1);
+        assert(sw_step(0)&&sw_step(K_RIGHT)&&deploy_sheet==2&&sw_step(0)&&sw_step(K_RIGHT)&&deploy_sheet==3);
+        assert(sw_step(0)&&sw_step(K_RIGHT)&&deploy_sheet==1&&sw_step(0)&&sw_step(K_LEFT)&&deploy_sheet==3);
+        assert(sw_step(0)&&sw_step(K_ENTER)&&sw_step(0)&&sw_step(K_A)&&sw_step(0)&&sw_step(K_D)&&deploy_sheet==3);
+        assert(sw_step(0)&&sw_step(K_F5)&&dp.unit==placed.unit+1&&deploy_sheet==3);
+        assert(sw_step(0)&&sw_step(K_B)&&!deploy_sheet&&dp.unit==placed.unit+1&&!dp.confirm&&!dp.done);
+        assert(!sheet_buf&&!dirty);                                // closing redraws no grid
+        assert(!memcmp(&frozen,&save,sizeof save)&&!memcmp(placed.placed,dp.placed,sizeof dp.placed)&&dp.n==placed.n);
+        assert(sw_step(0)&&sw_step(K_C)&&deploy_sheet&&sw_step(0)&&sw_step(K_ESC)&&!deploy_sheet&&!dp.done);
+        assert(sw_step(0)&&sw_step(K_C)&&deploy_sheet&&sw_step(0)&&sw_step(K_C)&&!deploy_sheet);
+        dp.unit=placed.unit;
+    }
+    // A note closed with [shift] takes nobody off the tile it is about (3DS KCK_05).
+    {
+        u8 other=dp.placed[cells[1]]==dp.unit?cells[2]:cells[1],who=dp.placed[other];
+        dp.row=other/5;dp.col=other%5;
+        assert(who!=255&&who!=dp.unit&&sw_step(0)&&sw_step(K_ENTER)&&dp.note==2&&dp.n==5);
+        assert(sw_step(0)&&sw_step(K_B)&&!dp.note&&dp.placed[other]==who&&dp.n==5);
+        assert(sw_step(0)&&sw_step(K_ENTER)&&dp.note==2&&sw_step(0)&&sw_step(K_ESC)&&!dp.note&&!dp.done&&dp.placed[other]==who);
+        assert(sw_step(0)&&sw_step(K_B)&&dp.placed[other]==255&&dp.n==4);   // [shift] alone still undoes
+        dp.placed[other]=who;dp.n=5;
+    }
     assert(save.flow!=2);
     dp.unit=5;dp.row=cells[5]/5;dp.col=cells[5]%5;assert(!deploy_place()&&dp.n==5);
     memcpy(reserve[0],&save.unit[5],sizeof(SaveUnit));memcpy(reserve[1],&save.unit[6],sizeof(SaveUnit));

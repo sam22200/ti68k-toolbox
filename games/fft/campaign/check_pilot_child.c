@@ -93,7 +93,7 @@ static void place_squad(void)
         do{tap(K_F5);}while(deploy_where(dp.unit)!=255);
         tap(K_ENTER);assert(dp.placed[target]==dp.unit);
     }
-    tap(K_C);assert(dp.confirm==1);tap(K_ENTER);assert(!running&&chapter_completed());
+    tap(K_D);assert(dp.confirm==1);tap(K_ENTER);assert(!running&&chapter_completed());
 }
 #endif
 int main(int argc,char **argv)

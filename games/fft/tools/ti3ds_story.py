@@ -30,7 +30,7 @@ from pathlib import Path
 import ti3ds_fft as t3
 from ti3ds_states import to_ramza_menu
 
-KEYS = ('SHIFT', 'ENTER', 'DIAMOND', 'ENTER')   # ti3ds_ram.py's cycle: skip, place, confirm, results
+KEYS = ('SHIFT', 'ENTER', 'ALPHA', 'ENTER')   # ti3ds_ram.py's cycle: skip, place, confirm, results
 RAM = 256 * 1024
 HANDLES = 0x7FCE                                 # AMS: the handle table's pointer
 ARCHIVED = 0x0200
@@ -80,7 +80,9 @@ def orbonne(story, battle):
         story.check(emu.read('mode') == t3.mode('MENU') and emu.read('act') == 0, "Orbonne: Ramza's turn menu")
         story.keep(emu, 'ramza-menu')
         emu.post('/state/save?name=story-menu')
-        emu.keys('F4', gap=20)
+        # held 6 frames (~100 ms, a finger's press): the API's 3-frame tap can fall inside one
+        # game frame of the menu's first second and never be seen, whatever the build
+        emu.post('/hold?key=F4&down=1'); emu.frames(6); emu.post('/hold?key=F4&down=0'); emu.frames(20)
         story.check(emu.read('mode') == t3.mode('BROWSE'), 'B6: [F4] from the turn menu looks around')
         emu.post('/state/load?name=story-menu')
         p = emu.addr('pending')                  # Ramza charging Fire (0x10) on a tile, as a mage would
