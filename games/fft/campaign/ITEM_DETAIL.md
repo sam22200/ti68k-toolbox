@@ -26,9 +26,21 @@ compressed.
 Inside an entry the prose comes first, then a format code opens the stat block
 the original prints under it ("Attack power 3  Evade 5%", the list of jobs that
 may equip it). Those numbers are already in `ffmg`'s item record, so
-`tools/item_help.py` keeps the prose alone: **253 of the 256 items have one,
-11,855 bytes**, written to `ffid` (FID1, 12,373 bytes with its table) and read
-in place from the archive -- no RAM, no decompression.
+`tools/item_help.py` keeps the prose (**253 of the 256 items have one**) and,
+from the stat block, **only the effects**, which nothing else derives
+(2026-12-06, 3DS report KCK_08: Antidote said nothing of Poison). They are the
+lines the source labels `Add:`, `Cancel:`, `Always:`, `Absorb:`, `Half:`,
+`Weakness:`, `Strengthen:`, `Magic:`, `<Element> elemental`, plus two bare
+words (Stone Gun's Petrify, Vanish Mantle's Transparent): **86 items**, one
+effect per line, a label printed twice merged (Ribbon's eighteen immunities).
+"Cancel" is the source's word for a consumable's cure and for a piece's
+immunity alike. Page glyphs 238, 2056 and 2060 are `+`, `%` and `/`.
+
+`ffid` is **FID3**: the magic, the item and ability counts, then five tables of
+u16 offsets -- 256 item descriptions, 512 ability descriptions, 256 item
+effects, 160 job descriptions (section 12, by FFT job id) and 188 command set
+descriptions (section 19, by skillset id) -- and the strings, shared between
+them: 52 KB, read in place from the archive -- no RAM, no decompression.
 
 `EVENT/HELP.LZW` and `EVENT/WLDHELP.LZW` are the menu and tutorial help, and
 those two *are* compressed: their literals are the same text encoding but
@@ -40,7 +52,11 @@ needs them, so that encoding is not cracked.
 
 `games/fft/item_detail.inc` draws it: the item's icon, its name, its family,
 a weapon's power, FFT's description wrapped over three lines on the caller's
-own font, and every non-zero bonus. The caller fills an `ItemDetail` from its
+own font, its effects (the label black, the values grey, as the source lights
+its labels), and every non-zero bonus. The frame keeps its 74 rows unless the
+text needs more (Ribbon, 108 Gems): it then reaches the screen's foot and drops
+its "MODE or SHIFT closes" hint. The battle's Status page prints the effects on
+whatever of its three description rows the prose leaves free. The caller fills an `ItemDetail` from its
 own banks and supplies four macros (`ID_TEXT`, `ID_NUM`, `ID_ICON`, `ID_ADV`),
 so the panel itself needs no bank, no allocation and no state of its own.
 

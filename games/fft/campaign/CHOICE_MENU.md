@@ -78,8 +78,10 @@ the shared `item_detail.inc` ([ITEM_DETAIL.md](ITEM_DETAIL.md)); [MODE] or
 SHIFT closes it, and while it is up its owner draws no live cursor over it.
 Over an ability (Learn's list, the four ability slots' choices) the same frame
 carries the ability's own panel -- name, kind, JP and FFT's text for all 489
-described abilities -- and over the Status tab, where the cursor points at no
-one thing, it carries the legend of the plate's short names.
+described abilities; over a job (the job table, the Change Job wheel) and a
+command set (Abil.'s Secondary and its choices) it carries FFT's own text for
+them (`ffid`'s job and command tables); over the Status tab, where the cursor
+points at no one thing, it carries the legend of the plate's short names.
 
 
 `../choice_menu.h` and `../choice_menu.inc` share the command-window frame,
