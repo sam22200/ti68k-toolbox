@@ -19,21 +19,23 @@ static s16 text(s16 x, s16 y, const char *s, u8 color, s16 limit)   // the proto
 static s16 black(s16 x, s16 y, const char *s) { return text(x, y, s, C_BLACK, 159); }
 
 #ifndef MGTEXT_TEXT_ONLY                // (fftmap shows no numbers)
-static s16 number(s16 x, s16 y, u16 n)
+static s16 number_in(s16 x, s16 y, u16 n, u8 color)
 {
     char b[6];
     u8 k = 5;
     b[k] = 0;
     do { b[--k] = (char)('0' + n % 10); n /= 10; } while (n);
-    return black(x, y, b + k);
+    return text(x, y, b + k, color, 159);
 }
-static s16 right(s16 x, s16 y, u16 n)           // right-aligned at x
+static s16 number(s16 x, s16 y, u16 n) { return number_in(x, y, n, C_BLACK); }
+static s16 right_in(s16 x, s16 y, u16 n, u8 color)   // right-aligned at x
 {
     u16 m = n;
     s16 w = 0;
     do { w += 4; m /= 10; } while (m);
-    return number(x - w, y, n);
+    return number_in(x - w, y, n, color);
 }
+static s16 right(s16 x, s16 y, u16 n) { return right_in(x, y, n, C_BLACK); }
 
 #endif
 

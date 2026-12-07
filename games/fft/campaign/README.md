@@ -1466,10 +1466,14 @@ rebuilt, because they were mostly white and wasted rows.
   now carries the item's **evade %** beside its power, as the source's Help box does.
   The bag heads itself with the source's own two options, **Eqp.** and **All**, the
   active one lit (F1/F5 switch them there).
-- **Learn** opens the job table (Job, Lv, Total JP, the JP its next level needs, or
-  Master), then that job's abilities with their costs; [MODE] opens the ability's own
-  description -- name, kind, JP and FFT's own text. **JP rides on a floating black plate**
-  over the list, its amount on the column the costs are right-aligned to.
+- **Learn** opens the job table (Job, Lv, the JP the job can spend, the JP its next level
+  needs, or Master; their headings **Lv / JP / Next** ride on a black plate on the list's
+  first row, so they cost no line), then that job's abilities with their costs, under the
+  source's four tabs (**Act. React. Supp. Move**, [F2]/[F4] turn them; the source draws
+  icons, the user chose names at this size, 2026-12-06). An ability its job's JP cannot pay
+  yet is grey. [MODE] opens the ability's own description -- name, kind, JP and FFT's own
+  text -- and over a job, FFT's own description of it. **JP rides on a floating black
+  plate** at the tabs' right. [F1]/[F5] on Learn go to the next unit's job table.
 - **Evasion comes from the disc**: the class evade is the job's own byte, the shield's
   and the accessory's their two-byte tables between the weapon and armour tables
   (checked on Buckler 13/3 and Escutcheon 75/50). `ffmg` is **FMG5**, its item record 16

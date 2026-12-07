@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""FFT's own item descriptions, for the campaign's shared detail panel (FID1).
+"""FFT's own item descriptions, for the campaign's shared detail panel (FID3).
 
 usage: item_help.py DISC.cue OUT.bin
 
@@ -24,10 +24,18 @@ A code in 0xE0..0xEF takes exactly one argument byte. Reading it as two ate the
 following letter and produced "~ttack power"; the whole file decodes cleanly
 once that is right, which is also what shows that nothing here is compressed.
 
-FID2: magic, u16 items, u16 abilities, then one u16 offset an item and one an ability
-(0: no description, offsets from the bank's start), then the NUL-terminated strings,
-shared between the two tables. Read in place, never unpacked.
+The stat block also carries the item's effects, which nothing else in the port derives:
+"Cancel:Poison" (a consumable's cure, a piece's immunity), "Add:", "Always:", "Absorb:",
+"Half:", "Weakness:", "Strengthen:", "Magic:", "<Element> elemental" and two bare words
+(Stone Gun's Petrify, Vanish Mantle's Transparent): 86 items (KCK_08). `effects()` keeps
+those segments and nothing else, one per line.
+
+FID3: magic, u16 items, u16 abilities, then five tables of u16 offsets (0: no text, offsets
+from the bank's start): 256 items' descriptions, 512 abilities', 256 items' effects, 160
+jobs' (section 12, by job id) and 188 command sets' (section 19, by skillset id); then the
+NUL-terminated strings, shared between the tables. Read in place, never unpacked.
 """
+import re
 from pathlib import Path
 import struct
 import sys
@@ -38,25 +46,66 @@ import management_research as mr
 
 SECTION = 13                      # the item descriptions
 ABILITY_SECTION = 15              # the ability descriptions
-ITEMS, ABILITIES = 256, 512
+JOB_SECTION, SET_SECTION = 12, 19 # the job and command set descriptions
+ITEMS, ABILITIES, JOBS, SETS = 256, 512, 160, 188
+# three page glyphs the stat blocks use that management_data's table does not map
+GLYPHS = {**md.PAGED, 238: '+', 2056: '%', 2060: '/'}
+SPLIT = re.compile(r"\s{2,}|\s(?=(?:Add|Cancel|Always|Absorb|Half|Weakness|Strengthen|Magic):)")
+EFFECT = re.compile(r"^((Add|Cancel|Always|Absorb|Half|Weakness|Strengthen|Magic):|\w+ elemental$|Petrify$|Transparent$)")
 
 
-def prose(b):
-    """One entry's description, without the stat block the port derives itself."""
+def decode(b, codes=False):
+    """FFT's text encoding; `codes` keeps the stat block (0xF8 as a new line)."""
     out, i = [], 0
     while i < len(b):
         c = b[i]; i += 1
         if 0xE0 <= c <= 0xEF:
-            break                 # the stat block opens with a format code
+            if not codes: break   # the stat block opens with a format code
+            i += 1; continue      # one argument byte (E3 08: a lit label)
         if c < 10: out.append(chr(48 + c))
         elif c < 36: out.append(chr(55 + c))
         elif c < 62: out.append(chr(c - 36 + 97))
-        elif c == 0xFA or c == 0xF8: out.append(' ')
+        elif c == 0xFA: out.append(' ')
+        elif c == 0xF8: out.append('\n' if codes else ' ')
         elif 0xD0 <= c <= 0xDF and i < len(b):
             g = (c & 15) * 208 + b[i]; i += 1
-            out.append(md.PAGED.get(g, '?'))
+            out.append(GLYPHS.get(g, '?'))
         elif c in md.SIGNS: out.append(md.SIGNS[c])
-    return ' '.join(''.join(out).split())
+    return ''.join(out)
+
+
+def effects(b):
+    """The effect segments of one item entry's stat block, one per line, a label's repeats
+    merged (Ribbon prints Cancel: twice)."""
+    text = decode(b, True)
+    if b.find(bytes([0xE3])) < 0:
+        return ''
+    lines = []
+    for line in text.split('\n')[1:]:
+        if line.startswith('   ') and lines:            # the source's indented continuation
+            more = line.strip()
+            if more:
+                lines[-1] += (' ' if ' - ' not in lines[-1] else ' - ') + more
+        else:
+            lines.append(line)
+    out = []
+    for line in lines:
+        for seg in SPLIT.split(line.strip()):
+            seg = ' '.join(seg.split())
+            if not EFFECT.match(seg):
+                continue
+            label, _, rest = seg.partition(':')
+            for k, done in enumerate(out):
+                if rest and done.startswith(label + ':'):
+                    out[k] = done + ' - ' + rest; break
+            else:
+                out.append(seg)
+    return '\n'.join(out)
+
+
+def prose(b):
+    """One entry's description, without the stat block."""
+    return ' '.join(decode(b).split())
 
 
 def packed_entries(raw, start, end):
@@ -86,14 +135,14 @@ def ability_texts(cue):
     return [prose(bytes(mr.expanded(raw, at)[:-1])) for at in pos]
 
 
-def section_texts(raw, offs, section, count):
+def section_texts(raw, offs, section, count, read=prose):
     seg = raw[128 + offs[section]:128 + offs[section + 1]]
     texts, at = [], 0
     while len(texts) < count:
         j = seg.find(0xFE, at)
         if j < 0:
             break
-        texts.append(prose(seg[at:j])); at = j + 1
+        texts.append(read(seg[at:j])); at = j + 1
     if len(texts) != count:
         raise ValueError('ATCHELP section %d holds %d entries' % (section, len(texts)))
     return texts
@@ -105,27 +154,33 @@ def build(cue):
     offs = struct.unpack_from('<32I', raw, 0)
     texts = section_texts(raw, offs, SECTION, ITEMS)
     abilities = ability_texts(cue)
+    effect = section_texts(raw, offs, SECTION, ITEMS, effects)
+    jobs = section_texts(raw, offs, JOB_SECTION, JOBS)
+    sets = section_texts(raw, offs, SET_SECTION, SETS)
+    every = texts + abilities + effect + jobs + sets
     body, where = bytearray(), {}
-    head = 4 + 4 + 2 * (ITEMS + ABILITIES)
-    table = bytearray(2 * (ITEMS + ABILITIES))
-    for i, t in enumerate(texts + abilities):
+    head = 4 + 4 + 2 * len(every)
+    table = bytearray(2 * len(every))
+    for i, t in enumerate(every):
         if not t:
             continue
         if t not in where:
             where[t] = head + len(body)
             body += t.encode('ascii') + b'\0'
         struct.pack_into('>H', table, 2 * i, where[t])
-    out = b'FID2' + struct.pack('>HH', ITEMS, ABILITIES) + bytes(table) + bytes(body)
+    out = b'FID3' + struct.pack('>HH', ITEMS, ABILITIES) + bytes(table) + bytes(body)
     return out, dict(bytes=len(out), described=sum(1 for t in texts if t),
-                     abilities=sum(1 for t in abilities if t), unique=len(where))
+                     abilities=sum(1 for t in abilities if t), effects=sum(1 for t in effect if t),
+                     jobs=sum(1 for t in jobs if t), sets=sum(1 for t in sets if t), unique=len(where))
 
 
 def main():
     cue, out = sys.argv[1], Path(sys.argv[2])
     raw, info = build(cue)
     out.write_bytes(raw)
-    print('%s: %d bytes, %d items and %d abilities described, %d distinct' %
-          (out.name, info['bytes'], info['described'], info['abilities'], info['unique']))
+    print('%s: %d bytes, %d items, %d abilities, %d item effects, %d jobs and %d command sets '
+          'described, %d distinct' % (out.name, info['bytes'], info['described'], info['abilities'],
+                                      info['effects'], info['jobs'], info['sets'], info['unique']))
 
 
 if __name__ == '__main__':

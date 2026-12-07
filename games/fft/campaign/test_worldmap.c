@@ -130,7 +130,13 @@ int main(void)
         assert(sw_step(0) && sw_step(K_F5) && !wm.cat && shop_n == 4);
         assert(sw_step(0) && sw_step(K_MODE) && wm.detail);  // the shared item detail
         assert(sw_step(0) && sw_step(K_MODE) && !wm.detail);
-        assert(item_wearers(dagger) <= save.n);
+        {   // Eqp./All: worn, then owned (KCK_07); a consumable is never worn
+            u8 inv = save.inv[dagger], eq = save.unit[0].eq[3], potion = save.inv[0xF0], worn;   // eq[3]: the right hand
+            save.unit[0].eq[3] = dagger; save.inv[dagger] = 2; worn = item_worn(dagger);
+            assert(worn >= 1 && item_owned(dagger) == worn + 2);
+            save.unit[0].eq[3] = eq; save.inv[dagger] = inv;
+            save.inv[0xF0] = 7; assert(!item_worn(0xF0) && item_owned(0xF0) == 7); save.inv[0xF0] = potion;   // Potion
+        }
         n = shop_n;
         for (i = 0; i < n; i++) assert(on_sale(shop_nth(i)) && item_price(shop_nth(i)));
         memset(save.inv, 0, sizeof save.inv); gil_set(100);

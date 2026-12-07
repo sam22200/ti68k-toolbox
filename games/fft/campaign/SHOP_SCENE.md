@@ -198,7 +198,8 @@ Rebuilt to the source's own screen on 2026-11-20:
   one detail panel: icon, name, family, a weapon's power, **FFT's own
   description** and every non-zero bonus. See [ITEM_DETAIL.md](ITEM_DETAIL.md).
 - **Eqp./All** sits beside the War Funds in the same plates: how many of the
-  party can wear the item the cursor is on, out of how many are in it.
+  item the cursor is on the party wears, out of how many it owns, worn or in
+  the bag (the source's meaning, 3DS report KCK_07): a consumable reads 0/N.
 
 ## In the game
 
