@@ -66,10 +66,11 @@ def moments(installed, battle, tmp):
         emu.save(tmp / 'ramza-move.t3s')
         out['ramza-move'] = ("Orbonne, Move de Ramza : portée affichée, choisis une case", tmp / 'ramza-move.t3s')
         emu.post('/state/load?name=menu')
-        # Settings, then [alpha]: DEBUG. Held 8 frames as a hand does: the 3-frame tap of
-        # emu.keys() was missed by the settings module depending on the frame's phase
-        # (2026-12-04, LZSA1 poses moved the phase; the old build missed taps too).
-        for k in ('MODE', 'ALPHA'):
+        # Settings ([CATALOG]: on the turn menu [MODE] describes the entry since 2026-12-06,
+        # CHOICE_MENU.md rule 10), then [alpha]: DEBUG. Held 8 frames as a hand does: the
+        # 3-frame tap of emu.keys() was missed by the settings module depending on the frame's
+        # phase (2026-12-04, LZSA1 poses moved the phase; the old build missed taps too).
+        for k in ('CATALOG', 'ALPHA'):
             emu.post('/script', f'0 {k}\n8\n'.encode()); emu.frames(20)
         if emu.read('config') != 2:
             sys.exit(f"debug: the DEBUG page did not open (page {emu.read('config')})")

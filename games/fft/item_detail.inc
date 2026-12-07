@@ -53,6 +53,19 @@ static u8 item_detail_line(const char *s, u8 limit, u8 want, char *out)
     out[0] = 0;
     return 0;
 }
+#ifdef ID_TEXT
+// The menus' [MODE] help (CHOICE_MENU.md rule 10): the entry described across the top of the
+// screen, white on a black strip of up to three lines -- the battle's charge note's look.
+static void help_strip(const char *t)
+{
+    char line[64];
+    u8 r;
+    for (r = 0; r < 3 && item_detail_line(t, 156, r, line); r++) {
+        draw_rect(0, (s16)(7 * r), 160, 9, C_BLACK);
+        ID_TEXT(2, (s16)(1 + 7 * r), line, C_WHITE, 158);
+    }
+}
+#endif
 #ifdef ID_ICON
 // `effect`: the source's effect lines, their values grey and the label before the colon black
 // (drawn again over the grey one, glyph for glyph). Returns the lines drawn.

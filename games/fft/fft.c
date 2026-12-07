@@ -523,6 +523,8 @@ typedef struct {
     s16 ai_base;                        // the fallback tile's score: to beat
 #endif
     u8 frz, frz_n, hold;                // a unit thinking: the picture stands still (no longer
+    u8 help;                            // ([MODE]'s menu help, CHOICE_MENU.md rule 10: the padding
+                                        // byte before frz_h, so sizeof(Work) does not move)
     u32 frz_h;                          // drawn), its frames so far, one more frame not drawn,
     u32 bg[2][RT_H * RT_W / 32];        // the scene as the screen shows it (copy_view's), from
     s16 bg_x, bg_y;                     // this camera and scene version (bg_ok): copied to the
@@ -1195,6 +1197,8 @@ static void choice_frame(const ChoiceLayout *p,const char *title);
 static void choice_row(const ChoiceLayout *p,u8 row,const char *label,u8 color);
 static void choice_cursor_animated(const ChoiceLayout *p,u8 row,u16 frame);
 static void choice_list(const ChoiceLayout *p,const char *const *labels,u8 count,u8 selected,u8 color,u8 other,u16 frame);
+static void menu_help(void);             // the menus' [MODE] help: MOD_TURN's with modules
+static u8 help_key(void);
 #endif
 #if !MOD_CORE
 #define st_names CONTOUR_REF_st_names
@@ -5611,7 +5615,9 @@ static void render_turn(void)
 #include "math_aim.inc"
 #include "attack_range.inc"
 #include "target_pick.inc"
-u16 mod_entry(u8 op, u8 a) { if(op==4)return aim_ok(a);if(op==5)return pickable(a,M.cast_ref);if(op==6)return twin(a,M.cast_ref);if(op==1)return math_menu();if(op==2){attack_range(st.formula.actor);return 0;}if(op==3){math_aim();return 0;}draw_turn();return 0; }
+#include "item_help.inc"
+#include "menu_help.inc"                // [MODE]'s help in the turn menus (CHOICE_MENU.md rule 10)
+u16 mod_entry(u8 op, u8 a) { if(op==8)return help_key();if(op==7){menu_help();return 0;}if(op==4)return aim_ok(a);if(op==5)return pickable(a,M.cast_ref);if(op==6)return twin(a,M.cast_ref);if(op==1)return math_menu();if(op==2){attack_range(st.formula.actor);return 0;}if(op==3){math_aim();return 0;}draw_turn();return 0; }
 #endif
 #endif
 #if MOD_CORE
@@ -7667,10 +7673,10 @@ static const u8 forecast_mask[11] = { 0x0F, 0x07, 0x03, 0x81, 0xC0, 0xE0, 0xC0, 
         && (hidden || pre || !k[0] || (W->win_k[0] == k[0] && W->win_k[1] == k[1] && W->win_k[2] == k[2] && W->win_n == W->win_m));
 #ifdef FFT_CHAPTER
     if(st.mode==M_CAST_RANGE||note){         // note: a charging unit's Act lists (window_blit.inc)
-#ifdef FFT_MODULES
-        mod_call(MOD_AREA_UI,AREA_HEADER,0);
+#ifdef FFT_MODULES                         // or [MODE]'s help, drawn by MOD_TURN (menu_help.inc)
+        if(W->help)mod_call(MOD_TURN,7,0);else mod_call(MOD_AREA_UI,AREA_HEADER,0);   // (only menus open it)
 #else
-        area_draw(1);
+        if(W->help)menu_help();else area_draw(1);
 #endif
     }
 #endif
@@ -7725,42 +7731,10 @@ static const char *const equip_labels[5] = { "Head", "Body", "Accessory", "Weapo
 #if !MOD_CORE && defined(__m68k__) && defined(FFT_REACH_CONTOUR)
 #define st_names CONTOUR_REF_st_names
 #endif
-// Details describe the equipped item or learned ability; browsing never changes the loadout.
-// ffid (tools/item_help.py): FFT's own description, read in place from the archive. The
-// pointer is cached in this image; a module swap only makes the next call bind it again.
-static const u8 *id_bank(void)
-{
-    static const u8 *help;
-    static u8 looked;
-    if (!looked) {
-        looked = 1;
-        help = rt_file("ffid", RT_NULL);
-        // FID3: the magic, the item count, the ability count, then one u16 offset each.
-        if (help && (memcmp(help, "FID3", 4) || RD16(help, 2) != 256 || RD16(help, 3) != 512))
-            help = RT_NULL;
-    }
-    return help;
-}
-static const char *id_text(u16 k)
-{
-    const u8 *help = id_bank();
-    u16 at;
-    if (!help) return "";
-    at = RD16(help, 4 + k);
-    return at ? (const char *)help + at : "";
-}
-static const char *item_help(u8 id) { return id_text(id); }
-// The same bank's second table: the source's own text for all 512 abilities, which is what
-// the Abil. page's Reaction, Support and Movement rows describe.
-static const char *ability_help(u16 a) { return a < 512 ? id_text((u16)(256 + a)) : ""; }
-// Its third table, an item's effects ("Cancel:Poison", KCK_08), and its fifth, a command set's.
-static const char *item_effect(u8 id) { return id_text((u16)(768 + id)); }
-#ifdef FFT_CHAPTER
-static const char *set_help(u8 set) { return set < 188 ? id_text((u16)(1184 + set)) : ""; }
+#include "item_help.inc"
+#if defined(FFT_CHAPTER) && MOD_CORE
+#include "menu_help.inc"                // the modular build carries it in MOD_TURN
 #endif
-
-#define ID_ADV(c) (UI_SHARED(ADV)[(u8)(c) - 32])
-#include "item_detail.inc"
 
 #ifdef US_PAGES
 // An item's 8x8 icon, read in place from ffmg -- the management bank, which already carries
