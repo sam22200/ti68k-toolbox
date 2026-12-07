@@ -103,9 +103,12 @@ shared. Management retains its page cache; world-map travel is unaffected.
 There is no extra graphics bank, allocation, persistent state or overlay ABI
 change. Shared headers are build dependencies of the affected core and modules.
 
-Deployment now has two explicit choices: Start Battle and Return. UP/DOWN wrap
+Deployment now has two explicit choices: Start Battle and Return, opened by [alpha]
+([diamond] opens the unit's sheet since 2026-12-06, 3DS KCK_06). UP/DOWN wrap
 between them; ENTER/2nd confirms the selected choice, SHIFT/ESC returns without
-saving. The existing confirmation byte stores selection+1, so no state/save
+saving. A note ("Tile occupied"...) sits over the plate, never over the grid, and the
+[2nd]/[ENTER]/[shift]/[ESC] that closes it does nothing else (3DS KCK_05). The existing
+confirmation byte stores selection+1, so no state/save
 format grows. Only Start Battle commits the chosen party. Missing data still
 allows ESC to exit.
 
