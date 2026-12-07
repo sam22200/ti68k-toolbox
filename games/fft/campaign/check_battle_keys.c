@@ -110,9 +110,58 @@ int main(void)
     press(K_CATALOG | K_APPS);
     check("[CATALOG] closes them", st.config == 0);
     press(K_MODE);
-    check("[MODE] opens the settings", st.config == 1);
+    check("[MODE] closes them too", st.config == 0);
+
+    // [MODE] in the turn menus describes the entry the glove points at (CHOICE_MENU.md rule
+    // 10, 3DS KCK_09), in the charge note's strip; [CATALOG] alone opens the settings there.
+    sw_init(101);
+    { u8 f; for (f = 0; f < 40; f++) step(0); }
+    press(K_MODE);
+    { u8 f; for (f = 0; f < 4; f++) step(0); }
+    check("[MODE] on the turn menu shows the entry's help, not the settings",
+          W->help && !st.config && st.mode == M_MENU && window_note());
+    if (getenv("SHOT_HELP")) { char n[256]; sprintf(n, "%s-menu.png", getenv("SHOT_HELP")); sw_write_png(n, 3); }
+    {
+        u8 m = st.menu;
+        press(K_DOWN);
+        check("...up and down move under it, the help kept", W->help && st.menu != m && st.mode == M_MENU);
+    }
+    press(K_MODE);
+    check("...[MODE] again closes it and does nothing else", !W->help && !st.config && st.mode == M_MENU && !window_note());
+    press(K_MODE); press(K_B);
+    check("...[shift] closes it and stays on the menu", !W->help && st.mode == M_MENU);
+    st.menu = MN_ACT; press(K_ENTER);
+    { u8 f; for (f = 0; f < 40; f++) step(0); }
+    press(K_MODE);
+    { u8 f; for (f = 0; f < 4; f++) step(0); }
+    check("[MODE] on the Act list shows its help", W->help && st.mode == M_ACTS && window_note());
+    if (getenv("SHOT_HELP")) { char n[256]; sprintf(n, "%s-act.png", getenv("SHOT_HELP")); sw_write_png(n, 3); }
+    press(K_DOWN);
+    { u8 f; for (f = 0; f < 4; f++) step(0); }
+    check("...the job command's own text from the disc", W->help && st.sub == 1 && *set_help(st.unit[st.act].set));
+    if (getenv("SHOT_HELP")) { char n[256]; sprintf(n, "%s-set.png", getenv("SHOT_HELP")); sw_write_png(n, 3); }
+    press(K_ENTER);
+    { u8 f; for (f = 0; f < 40; f++) step(0); }
+    check("...[ENTER] closes it and opens the command's list", !W->help && st.mode == M_SKILLS);
+    press(K_MODE);
+    { u8 f; for (f = 0; f < 4; f++) step(0); }
+    check("[MODE] on an ability shows the disc's own text for it", W->help && st.mode == M_SKILLS && window_note()
+          && *ability_help(known_cmd(st.act, st.skill)));
+    if (getenv("SHOT_HELP")) { char n[256]; sprintf(n, "%s-skill.png", getenv("SHOT_HELP")); sw_write_png(n, 3); }
+    press(K_ESC);
+    check("...[ESC] closes it and stays on the list", !W->help && st.mode == M_SKILLS);
+    press(K_B);
+    { u8 f; for (f = 0; f < 40; f++) step(0); }
+    press(K_MODE); press(K_UP); press(K_ENTER);
+    check("...[ENTER] closes it and acts: Attack aims", !W->help && st.mode == M_AIM);
+    press(K_B); press(K_B);
+    press(K_CATALOG | K_APPS);
+    check("[CATALOG] on the turn menu still opens the settings", st.config == 1 && !W->help);
+    press(K_CATALOG | K_APPS);
 
     // Settings: [F2]/[F4] over living units only (3DS bug d6919090), kept in the save's prefs.
+    sw_init(101);
+    press(K_CATALOG | K_APPS);
     {
         u8 i, ko = 0xFF, met = 0, rows = 0;
         while (st.config_row != CONFIG_CYCLE && rows++ < CONFIG_ROWS) press(K_DOWN);

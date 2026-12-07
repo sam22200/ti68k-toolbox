@@ -192,6 +192,14 @@ int main(void)
         assert(gil() == 50 && !save.inv[dagger] && !shop_n && !wm.trow);
     }
     assert(sw_step(K_ESC) && wm.screen == SC_STORE);
+    // [MODE] on a menu entry describes it (CHOICE_MENU.md rule 10, 3DS KCK_09); up and down
+    // move under it, [shift] closes it and does nothing else.
+    assert(sw_step(0) && sw_step(K_MODE) && wm.help && wm.screen == SC_STORE && !wm.trow &&
+           !strcmp(menu_help_text(), "Buy weapons, armor and items."));
+    if (getenv("SHOT_HELP")) sw_write_png(getenv("SHOT_HELP"), 3);
+    assert(sw_step(0) && sw_step(K_DOWN) && wm.help && wm.trow == 1);
+    assert(sw_step(0) && sw_step(K_B) && !wm.help && wm.screen == SC_STORE);
+    assert(sw_step(0) && sw_step(K_UP) && !wm.trow);
     // The fitting bench: the store's Fitting room, on the party.
     assert(sw_step(0) && sw_step(K_DOWN) && sw_step(0) && sw_step(K_DOWN) && sw_step(0));
     assert(sw_step(K_ENTER) && wm.screen == SC_FIT && wm.trow == 0);

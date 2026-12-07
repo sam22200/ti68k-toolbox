@@ -89,11 +89,17 @@ static void debug_cast_begin(void)
 }
 #endif
 
+
 #ifdef FFT_MODULES
 // Avoid loading a module on ordinary game frames; the chapter core is near64K.
 static u8 config_update(void)
 {
     u8 r;
+#ifdef FFT_CHAPTER
+    // [MODE]'s help in the turn menus (menu_help.inc, in MOD_TURN): asked on [MODE], and on
+    // every frame it is shown -- MOD_TURN is then in the zone anyway, it draws the strip.
+    if (W && (W->help || input_pressed(K_MODE)) && mod_call(MOD_TURN, 8, 0)) return 1;
+#endif
     if (!st.config && !input_pressed(K_MODE|K_CATALOG
 #ifdef FFT_CHAPTER
                                      |K_C           // [diamond] held: another unit's reach, below
@@ -127,6 +133,9 @@ static u8 config_update(void)
 {
     if (!W) return 0;
 #ifdef FFT_CHAPTER
+#if MOD_CORE
+    if (help_key()) return 1;                  // menu_help.inc; with modules MOD_TURN's, from the gate
+#endif
     // [diamond] looking around: the Move reach of the living unit under the cursor, as the
     // source's free cursor shows it (battle_state_handle_default_state, CROSS); [shift] goes
     // back to the turn menu, and make_path_cell walks the active unit only. In SCREENS, behind

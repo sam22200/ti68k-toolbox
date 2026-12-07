@@ -27,11 +27,12 @@ static void window_blit(u8 y)
 }
 // The Act lists of a charging unit, once composed: the battle then draws the source's note
 // 0x8001 (MOD_AREA_UI's strip, QA 2026-12-05 B3). Asked here because the blit runs every frame
-// from the companion's spare bytes, so the resident only tests the answer.
+// from the companion's spare bytes, so the resident only tests the answer. The menus' [MODE]
+// help (CHOICE_MENU.md rule 10) is drawn in the same strip.
 static u8 window_note(void)
 {
 #ifdef FFT_CHAPTER
-    return (u8)(st.mode-M_ACTS)<2&&st.pending[st.act].state;
+    return (u8)(st.mode-M_ACTS)<2&&(st.pending[st.act].state||W->help)||st.mode==M_MENU&&W->help;   // or [MODE]'s help
 #else
     return 0;
 #endif
