@@ -21,6 +21,9 @@ of battle RAM**, which is what the campaign battle was short of -- it refused to
 start on the Titanium, 1,320 bytes missing, and now starts with ~1,940 to spare
 (`nav` allocated, heap read live in TiEmu).
 
+`MOD_BODY` also answers op 252, a monster's KO pose (`draw_monster_ko`, moved out of the
+resident 2026-12-06: `RESIDENT_BUDGET.md`).
+
 What the swap costs: `comp_bind` reinstalls only when the block holds the other
 image. A story battle of Chapter I has no monster at all, so op 253 is never
 asked and the maths stay installed from the first blow to the last. An encounter

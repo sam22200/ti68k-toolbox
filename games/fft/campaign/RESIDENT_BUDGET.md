@@ -58,11 +58,20 @@ chapter object: 214 functions, 61976 bytes of `.text`.
 | `magic_hit` | 2102 | shared formula, modules call back into it through `ModCtx` |
 | `game_scenario` | 1992 | **once per battle** |
 | `magic_heal` | 1940 | shared formula |
-| `draw_monster_ko` | 1798 | drawing |
+| `draw_monster_ko` | 1798 | drawing; in `MOD_BODY` since 2026-12-06 (below) |
 | `spread_go` | 1554 | exported through `ModCtx` |
 | `ensure_scene` | 1398 | on camera change |
 | `unit_card_battle` | 1204 | drawing |
 | `battle_runtime_main` | 1014 | the entry |
+
+**`draw_monster_ko` went to `MOD_BODY` (2026-12-06).** `MOD_BODY` (6204 bytes) is the
+companion block's smallest peer, so the block -- sized by `MOD_COMPANION`, 9468 -- did not
+grow, and the resident lost 1870 bytes: Orbonne's battle now starts with a 670-byte largest
+free block (was ~300), Gariland 1278. The resident reaches it as companion op 252 with its
+pointers in a `KoCtx` (`module.h`); `monster_ko_active` stays resident for the frame loop's
+cover check. The image mirrors with the C loop, not ExtGraph's `SpriteX8_MIRROR_H_R` (an
+image links no library). No Chapter I package ships `ffko`, so no shipped battle draws it
+yet: check it on the calculator when a chapter does.
 
 ## Moving `game_scenario` out: the analysis
 

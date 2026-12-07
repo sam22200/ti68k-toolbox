@@ -189,7 +189,7 @@ shadow, with a light surface edge, including wading and wet blows (milestone 27,
 | [shift] or [ESC] | back: from the targets to the list they came from, from a list a level up, from the reach or the facing to the menu; in the menu, undo the move (before acting) or look around; [ESC] while looking around asks "Quit?" (No first; [ESC] again: No) |
 | [APPS] | the turn order (PC: A): UP/DOWN scroll its 39 turns six at a time and send the cursor to each, any other key closes it |
 | [F2] / [F4] | the cursor to the previous / next unit, the player's then the enemy's, cyclic; from the turn menu it looks around first (PC: PageUp / PageDown) |
-| [diamond] | campaign battles, looking around: the Move reach of the unit under the cursor (the source's free cursor), never walked; [shift] goes back to the turn menu |
+| [diamond] held | campaign battles, looking around: the Move reach of the unit under the cursor (the source's free cursor), never walked; letting it go hides it; [shift] goes back to the turn menu |
 | [CATALOG] or [MODE] | campaign battles: the settings -- Move as full tiles or contour, the reach tiles covered by the scenery or drawn over it, status icons, effects (PC: F4 / M); then [alpha] the hidden DEBUG page |
 | Auto-battle (turn menu) | Manual / This unit / All allies; Shift/ESC during AI turns stops player automation |
 | results | [2nd] / [ENTER] the battle again (new draws), [ESC] quits |
@@ -468,7 +468,8 @@ and never committed: without the disc the game does not build. `art.h` is ours a
   and drawn on the screen after the view copy (~13k cycles). The views themselves stay still.
 - **Rain.** A scenario whose weather (ATTACK.OUT byte 3, kept in the descriptor's
   SOURCE_MAP high byte) is rain -- 2 to 4, Orbonne's opening battle -- gets 24 black streaks
-  1 x 2 px falling straight down over the units, under the menus (`rain.inc`: no state, each
+  1 x 2 px falling straight down over the units, one column every 67 px modulo 160 so they
+  cover the whole width (53 bunched them in three bands, 3DS KCK_02), under the menus (`rain.inc`: no state, each
   drop a function of its index and the frame; 68000 asm, 6.0k cycles a frame, max 6.4k,
   equal to its C under `make rain-test`). Snow flags and storms' lightning are not decoded.
 - **Waterfalls**: swaying ropes on the falling faces and the existing glints on still water,
@@ -485,6 +486,11 @@ and never committed: without the disc the game does not build. `art.h` is ours a
   `make check-water-original` probes all 38 actual canals on the headless original and
   a real pad-driven entry; `make check-water` compares 168 PC/TI phase screens and every
   ordinary frame's budget. `make review-water` makes the twelve-state review sheet.
+- **Off the reach.** With Move open, the cursor on a tile Move cannot reach is the free
+  cursor again, white and blinking (3DS KCK_01).
+- **Charging.** A charging unit wears the twinkling charge star above its head; on its own
+  turn the star shares the pointer's slot, turn about (two sways of the pointer, then one
+  second of star), and any other status stands beside it on the same line (3DS KCK_04).
 - **Team at a glance.** Enemies have a black diamond with a white border above the head
   (`foe_gfx`, `art.py`), never covered (the user's pick of eight shapes,
   `x/bench_marqueurs_ennemis.png`, local): a hidden enemy shows its contour and its diamond over
