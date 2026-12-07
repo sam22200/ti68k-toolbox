@@ -4,7 +4,9 @@
 // 3 storm, 4 strong storm), which tools/chapter_desc.py keeps in SOURCE_MAP's high byte.
 //
 // A drop is a function of its index and the frame counter, nothing is kept: drop i stands in
-// column 3 + 53 i (mod 160: 24 distinct columns spread over the screen), falls 5 + (i & 3) rows
+// column 3 + 67 i (mod 160: 24 distinct columns, 4 to 11 pixels apart, neighbours far apart in
+// the order; 53 put three drops a pixel apart, 3 x 53 = 159, and read as four bands of water:
+// 3DS report KCK_02), falls 5 + (i & 3) rows
 // a frame from row 37 i, and spends 14 rows of its 128-row cycle above the screen. The C is the
 // reference (PC, checks); the calculator runs the same drops in 68000 asm, ~6k cycles a frame
 // (`make rain-test` compares the two under ti-cycles).
@@ -30,7 +32,7 @@ static void __attribute__((noinline)) RAIN_C_FN(u16 t)
             u8 b = (u8)(0x80 >> (x & 7));
             l[o] |= b; l[o + RT_PBYTES] |= b; d[o] |= b; d[o + RT_PBYTES] |= b;
         }
-        x += 53; if (x >= 160) x -= 160;
+        x += 67; if (x >= 160) x -= 160;
         y0 += 37;
     }
 }
@@ -73,7 +75,7 @@ static void __attribute__((noinline)) rain_draw(u16 t)
 	"	bset	%%d6,0(%%a1,%%d2.w)\n"
 	"	bset	%%d6,30(%%a1,%%d2.w)\n"
 	"1:	addq.w	#1,%%d5\n"
-	"	add.w	#53,%%d3\n"
+	"	add.w	#67,%%d3\n"
 	"	cmp.w	#160,%%d3\n"
 	"	jcs	2f\n"
 	"	sub.w	#160,%%d3\n"

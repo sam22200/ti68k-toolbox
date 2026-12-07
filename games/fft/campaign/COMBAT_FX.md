@@ -1714,6 +1714,8 @@ Which settles two moves that look obvious and are not:
   envelope is now exact, so it would grow by what the resident loses. **Net
   zero.** It was only ever worth doing while those 502 bytes of slack existed,
   and they have been spent on something that costs nothing at all.
+  *2026-12-06:* it went to `MOD_BODY` instead, the block's smallest peer: the block did
+  not grow and the resident lost 1870 bytes (`RESIDENT_BUDGET.md`).
 - **`game_scenario`** (553 instructions) cannot move into a zone image at all:
   it calls `mod_call(MOD_PARTY, 13, n)` and `mod_call(MOD_NATURE, 1, 0)`, which
   load another image into the zone -- it would evict itself mid-call. That is

@@ -69,9 +69,10 @@ u16 mod_entry(u8 op,u8 a)
 // AI's arithmetic runs while the picture stands still -- the frames that draw a
 // body and the frames that count damage are not the same frames.
 #if !MOD_CORE && MOD_PART(MOD_BODY)
+static u8 draw_monster_ko(s16 sx,s16 sy,u8 rot,u8 i,u8 depth);   // monster_ko.inc, further down
 u16 mod_entry(u8 op,u8 a)
 {
-    (void)op;
+    if(op==252)return draw_monster_ko(M.body_x,M.body_y,M.body_rot,a,M.body_cover?M.body_cover->depth:255);
     return draw_monster_body(M.body_x,M.body_y,M.body_rot,a,M.body_cover);
 }
 #endif

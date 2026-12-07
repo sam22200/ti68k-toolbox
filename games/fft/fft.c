@@ -34,8 +34,8 @@ static const u8 *contour_gfx;            // masks appended to the existing first
 #include "base.inc"
 #ifdef FFT_CHAPTER
 #include "identity_pool.h"
-#if MOD_CORE
-#include "monster_ko.h"
+#if MOD_CORE || MOD_PART(MOD_BODY)
+#include "monster_ko.h"                 // MOD_BODY draws the KO poses (companion.inc)
 #endif
 #if MOD_CORE || MOD_PART(MOD_BODY) || MOD_PART(MOD_PARTY)
 #include "monster_body.h"               // MOD_BODY draws the wide bodies (companion.inc)
@@ -4306,6 +4306,13 @@ static u8 module_save_load(Save *out);
 #ifdef FFT_CHAPTER
 static u8 unit_flash(u8 i);             // bound into the context below, defined with the
 static u8 unit_pose(u8 i);              // rest of the drawing
+#ifdef FFT_MODULES
+static u32 cover_bytes(s16 y, s16 b0, u8 depth, u8 n, u8 *tail);
+static const u8 *object_frame(u8 i);
+static u16 morph_bits(u8 r);
+static u8 morph_first(void);
+static const KoCtx ko_ctx={&ko_gfx,&acache,&ac_key,&ac_age,cover_bytes,object_frame,morph_bits,morph_first};
+#endif
 #endif
 #include "module_defaults.inc"
 // Copies image id into dst (the zone, or the companion's block) and binds its context.
@@ -4424,7 +4431,8 @@ u16 punch_strike(u8 a,u8 t,AbId ab,u16 r)
 }
 #endif
 #ifdef FFT_CHAPTER
-static u8 companion_body(s16 sx,s16 sy,u8 rot,u8 i,const Cover *c)
+// op 253 a wide body, 252 a monster's KO pose: MOD_BODY draws both
+static u8 companion_body(u8 op,s16 sx,s16 sy,u8 rot,u8 i,const Cover *c)
 {
     ModCtx *x=comp_ctx;
     if(!comp_block)return 0;
@@ -4439,7 +4447,7 @@ static u8 companion_body(s16 sx,s16 sy,u8 rot,u8 i,const Cover *c)
 #ifdef FFT_VIEW_SPLIT
     x->ctx_vbuf=vbuf;x->ctx_vplane=vplane;
 #endif
-    return (u8)comp_entry(253,i);
+    return (u8)comp_entry(op,i);
 }
 #endif
 static void companion_free(void){if(comp_block)free(comp_block);comp_block=RT_NULL;comp_ctx=RT_NULL;comp_id=0;}
@@ -5052,8 +5060,14 @@ static const u8 *unit_frame(u8 rot, u8 i)
 #define DC_Y 18                         // a death counter's top above the feet
 
 #ifdef FFT_CHAPTER
+#ifdef FFT_MODULES
+#define MONSTER_KO_ACTIVE_ONLY                  // the renderer is MOD_BODY's (op 252)
+#endif
 #include "monster_ko.inc"
 #endif
+#endif
+#if !MOD_CORE && MOD_PART(MOD_BODY) && defined(FFT_CHAPTER)
+#include "monster_ko.inc"
 #endif
 #if (MOD_CORE || MOD_PART(MOD_BODY)) && defined(FFT_CHAPTER)
 #include "monster_body.inc"
@@ -5063,9 +5077,11 @@ static const u8 *unit_frame(u8 rot, u8 i)
 // The resident reaches the renderer through the companion image; a zone image that draws
 // units keeps its own copy, as it did before.
 #ifdef FFT_MODULES
-#define MONSTER_BODY_DRAW(sx,sy,rot,i,c) companion_body((sx),(sy),(rot),(i),(c))
+#define MONSTER_BODY_DRAW(sx,sy,rot,i,c) companion_body(253,(sx),(sy),(rot),(i),(c))
+#define MONSTER_KO_DRAW(sx,sy,rot,i,c) companion_body(252,(sx),(sy),(rot),(i),(c))
 #else
 #define MONSTER_BODY_DRAW(sx,sy,rot,i,c) draw_monster_body((sx),(sy),(rot),(i),(c))
+#define MONSTER_KO_DRAW(sx,sy,rot,i,c) draw_monster_ko((sx),(sy),(rot),(i),(c)?(c)->depth:255)
 #endif
 #endif
 
@@ -5087,6 +5103,8 @@ static const u8 *unit_frame(u8 rot, u8 i)
 #ifndef charge_cycle                    // archived on the native chapter, see above
 static const u8 charge_cycle[16] = { 0,1,2,3,4,0,1,2,3,4,0,1,2,3,4,0 };
 #endif
+// The active unit's charge star shares its pointer's slot (draw_active), so it leaves this
+// list, which then holds only what stands beside the pointer.
 static const u16 *unit_picto(u8 i)
 {
     const CoreStatus *cs = &st.unit[i].statuses;
@@ -5100,7 +5118,7 @@ static const u16 *unit_picto(u8 i)
             for (j = 0; !(v & (u8)(0x80 >> j)); j++) ;
             v &= (u8)~(0x80 >> j);
             g = picto_of_sid[(b << 3) + j];
-            if (g != 0xFF && n < 8) list[n++] = g;
+            if (g != 0xFF && n < 8 && (g != PICTO_COUNT || i != st.act)) list[n++] = g;
         }
     }
     if (!n) return RT_NULL;
@@ -5109,8 +5127,12 @@ static const u16 *unit_picto(u8 i)
     g = list[k];
     if (g == PICTO_COUNT) g = (u8)(PICTO_COUNT + charge_cycle[(st.tick >> 3) & 15]);
     return picto_blob + (u16)g * PICTO_STRIDE;
+    return picto_blob + (u16)g * PICTO_STRIDE;
 }
 #endif
+
+// The frames that draw the active unit's pointer above its head (draw_active).
+#define ACTIVE_UP() (st.mode != M_WALK && st.mode != M_ACT && !st.banner && !st.morph_mask)
 
 // The team diamond, the status pictogram and a KO unit's death counter, drawn
 // above the head. Shared by the water and ordinary unit paths, which carried the
@@ -5140,7 +5162,10 @@ static void draw_unit_markers(s16 sx, s16 sy, u8 i)
 #ifdef FFT_STATUS_PICTO
     if (pic) {
         s.h = PICTO_H; s.light = pic; s.dark = pic + PICTO_H; s.mask = pic + 2 * PICTO_H;
-        draw_sprite(st.unit[i].team == TEAM_ENEMY ? (s16)(bx + PICTO_PAIR_SHIFT) : bx,
+        // right of the diamond, or a little further right of the active unit's pointer: one
+        // line (the user's rule, 3DS KCK_04)
+        draw_sprite(st.unit[i].team == TEAM_ENEMY ? (s16)(bx + PICTO_PAIR_SHIFT)
+                    : i == st.act ? (s16)(bx + 2 * PICTO_PAIR_SHIFT) : bx,
                     sy - UNIT_FOOT - s.h + 1 - PICTO_RAISE, &s);
     }
 #endif
@@ -5219,7 +5244,7 @@ static void draw_unit_covered(s16 sx, s16 sy, u8 rot, u8 i, const Cover *c)
 #ifdef FFT_CHAPTER
     if(unit_monster(&st.unit[i])) {
         if(c&&c->bvalid)((Cover *)c)->bvalid=0;
-        if(ko_gfx&&draw_monster_ko(sx,sy,rot,i,c?c->depth:255)){sy-=UNIT_FOOT;goto markers;}
+        if(ko_gfx&&MONSTER_KO_DRAW(sx,sy,rot,i,c)){sy-=UNIT_FOOT;goto markers;}
         if((r=MONSTER_BODY_DRAW(sx,sy,rot,i,c))!=0){  // markers above a body taller than a human
             if(r>=UNIT_FOOT)sy-=r-UNIT_FOOT+1;
             sy-=UNIT_FOOT;goto markers;}
@@ -8022,7 +8047,18 @@ static void draw_active(const Feet *f)
 static const u8 bob[8] = { 0, 1, 2, 3, 3, 2, 1, 0 };
 #endif   // up and down as the glove sways
     RtSprite sp = { 16, ACTIVE_H, active_gfx[0], active_gfx[1], active_gfx[2] };
-    draw_sprite(f->x - st.camx - 8, f->y - st.camy - UNIT_FOOT - ACTIVE_H + 1 - bob[(st.tick >> 2) & 7], &sp);
+#ifdef FFT_STATUS_PICTO
+    // A charging unit's own turn (3DS KCK_04): its pointer and its charge star share the slot,
+    // a second each (a full sway, which the star rides too); pointer, pointer, star, pointer,
+    // pointer, star, pointer, star over st.tick's eight seconds: no division, and the star is
+    // never gone for more than two. Charging, Jump and Perform wear it (picto_of_sid).
+    if (core_status_current(&st.unit[st.act].statuses, 0) & 0x0D && (0xA4 >> (st.tick >> 5)) & 1
+        && !(st.scenery & SCENERY_NO_PICTO)) {
+        const u16 *g = picto_blob + (u16)(PICTO_COUNT + charge_cycle[(st.tick >> 3) & 15]) * PICTO_STRIDE;
+        sp.h = PICTO_H; sp.light = g; sp.dark = g + PICTO_H; sp.mask = g + 2 * PICTO_H;
+    }
+#endif
+    draw_sprite(f->x - st.camx - 8, f->y - st.camy - UNIT_FOOT + 1 - sp.h - bob[(st.tick >> 2) & 7], &sp);
 }
 
 // A number rising NUM_RISE pixels above a unit (k: 0 the target's, 1 the EXP, 2 the JP): AMS
@@ -8605,6 +8641,9 @@ void game_render(void)
         Marker mk;
         u32 fl[24];                            // alive through blit24, including return from inspection
         u8 c = (u8)(CURSOR_CELL), ring = RINGS(st.mode);
+        // Off a Move reach's tiles it is the free cursor again, white and blinking, so a tile
+        // Move cannot reach reads at a glance (3DS KCK_01).
+        if (st.mode == M_TARGET && st.reach[c] == 0xFF) { if (!(st.tick & 8)) goto no_cursor; ring = 0; }
         marker(st.rot, c, !ring, &mk);
         if (ring && !AIMING(st.mode)) {         // over the rings: the tile as their inverse
                                                 // (the user's pick over a checkerboard): black,
@@ -8614,7 +8653,8 @@ void game_render(void)
         }
         blit24(mk.x, mk.y, mk.rows, mk.l, mk.d, cursor_mask(&mk, (u16)(c | ring << 12)));
     }
-    if (vis[st.act] && st.mode != M_WALK && st.mode != M_ACT && !st.banner && !st.morph_mask) draw_active(&f[st.act]);
+no_cursor:
+    if (vis[st.act] && ACTIVE_UP()) draw_active(&f[st.act]);
     if (st.banner && !st.morph_mask) bn_draw(); else if (!st.morph_mask) draw_hud();
     ZE(5);
     // Prepare at most one swing phase after ordinary UI work during each wind-up

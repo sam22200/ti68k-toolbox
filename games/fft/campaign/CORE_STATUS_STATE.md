@@ -39,7 +39,10 @@ Charge consistently without deleting unrelated ailments. The source says so on
 entering the Act lists (message 0x8001, "Charging <ability>. To cancel, select a
 new action."): a black strip at the top of the screen while a charging unit's
 Act or ability list is open, drawn by MOD_AREA_UI once the companion's window
-blit reports it (`window_note`, 12 resident bytes). Start-turn Defend
+blit reports it (`window_note`, 12 resident bytes). Over the map a charging unit
+(Charging, Jump or Perform bit, `0x0D`) wears the twinkling charge star; on its own
+turn the star alternates with the active pointer in one slot (`draw_active`: two
+sways, then a second of star) and leaves the status list beside it (3DS KCK_04). Start-turn Defend
 removal is the explicit source command-state upkeep rule, including its innate
 bit; ordinary cures cannot remove innate statuses. This adds neither Lancer
 Jump nor Perform gameplay. Jump research remains deferred.

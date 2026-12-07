@@ -36,21 +36,26 @@ int main(void)
     press(K_F2);
     check("[F2] from the turn menu looks around too", st.mode == M_BROWSE && cursor_on() && cursor_on() - 1 != st.act);
 
-    // [diamond] looking around: the Move reach of the unit under the cursor (QA 2026-12-05,
-    // the source's free cursor), never walked; [shift] goes back to the turn menu.
+    // [diamond] held looking around: the Move reach of the unit under the cursor (QA 2026-12-05,
+    // the source's free cursor), never walked; letting it go hides it (KCK_03); [shift] goes
+    // back to the turn menu.
     sw_init(101);
     press(K_F4);
     first = cursor_on();
     {
-        u8 who = first - 1, ux = st.unit[who].x, uz = st.unit[who].z, act = st.act, c, n = 0, far = 0xFF;
-        press(K_C);
-        check("[diamond] on a unit opens its Move reach", st.mode == M_TARGET && st.sel == who && st.act == act);
+        u8 who = first - 1, ux = st.unit[who].x, uz = st.unit[who].z, act = st.act, c, n = 0, far = 0xFF, i;
+        for (i = 0; i < 4; i++) step(K_C);
+        check("[diamond] held on a unit opens its Move reach", st.mode == M_TARGET && st.sel == who && st.act == act);
         for (c = 0; c < MAP_N; c++) if (st.reach[c] != 0xFF && st.reach[c] > 0) { n++; if (far == 0xFF) far = c; }
         check("...its reach is spread", n > 0 && !W->reach_wait);
+        step(0);
+        check("...letting [diamond] go hides it, the cursor still on that unit",
+              st.mode == M_BROWSE && cursor_on() == first && st.sel == act);
+        for (i = 0; i < 4; i++) step(K_C);
         if (far != 0xFF) cursor_place(far);
-        press(K_ENTER);
+        step(K_C | K_ENTER); step(K_C);
         check("...[ENTER] never walks that unit", st.mode == M_TARGET && st.unit[who].x == ux && st.unit[who].z == uz);
-        press(K_B);
+        step(K_C | K_B); step(0);
         check("...[shift] goes back to the active unit's turn menu", st.mode == M_MENU && st.act == act);
         press(K_ESC); cursor_place(UNIT_CELL(&st.unit[act])); press(K_C);
         check("[diamond] on the active unit opens nothing", st.mode == M_BROWSE);
@@ -70,6 +75,30 @@ int main(void)
     check("...its turn menu does not", st.mode == M_MENU && !window_note());
     st.pending[st.act].state = DEFER_NONE;
     check("...nor a unit that does not charge", !window_note());
+
+    // A charging unit wears the charge star above its head (3DS KCK_04: the report came from a
+    // state that set the deferred action by RAM and not the Charging bit the real order sets).
+    // On its own turn the star shares the pointer's slot, turn about, and leaves the list of
+    // statuses drawn beside it.
+    sw_init(101);
+    {
+        u8 a = st.act, c, r = 0;
+        const u16 *pic;
+        check("no star before the order", !unit_picto(a));
+        for (c = 0; c < MAP_N && !r; c++) r = command_cast(a, c, 0x10, 0);   // Fire, on a tile
+        pic = unit_picto(a);
+        check("on its own turn a charged spell puts the star in its pointer's slot, not beside it",
+              r == 2 && st.mode == M_MENU && !pic && (core_status_current(&st.unit[a].statuses, 0) & 0x0D));
+        st.act = (u8)(a + 1);                       // another unit's turn
+        pic = unit_picto(a);
+        check("...on another's turn the star stands above it", pic &&
+              pic >= picto_blob + PICTO_COUNT * PICTO_STRIDE && pic < picto_blob + PICTO_N * PICTO_STRIDE);
+        st.act = a;
+        st.unit[a].statuses.inflicted[3] |= 0x80;   // and Poison: beside the pointer
+        pic = unit_picto(a);
+        check("...a status stands beside its pointer, not the star", pic &&
+              (pic < picto_blob + PICTO_COUNT * PICTO_STRIDE || pic >= picto_blob + PICTO_N * PICTO_STRIDE));
+    }
 
     sw_init(101);
     press(K_APPS);

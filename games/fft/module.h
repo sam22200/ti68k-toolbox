@@ -20,6 +20,19 @@ typedef struct {
     const PlaneWord **p_sl_l,**p_sl_m,**p_sc_l,**p_sc_m;
     u16 campaign_flow;                   // resident build policy, shared images serve both entries
 } CoreBoot;
+// THE KO MONSTERS' RENDERER IS MOD_BODY'S (op 252, 2026-12-06): what it reaches back for in
+// the resident, behind ONE context pointer -- every image carries a whole ModCtx, so eight
+// fields would have grown each of them, the zone and the companion's exact envelope by 32
+// bytes; this grows them by 4, and the table is data the resident already holds.
+typedef struct {
+    const u8 *const *ko_gfx;
+    u16 (**acache)[UNIT_FB/2];
+    u16 **ac_key,**ac_age;
+    u32 (*cover_bytes)(s16 y,s16 b0,u8 depth,u8 n,u8 *tail);
+    const u8 *(*object_frame)(u8 i);
+    u16 (*morph_bits)(u8 r);
+    u8 (*morph_first)(void);
+} KoCtx;
 typedef struct {
     u16 sig;                            // MOD_SIG, from the module's own build
     union {                             // transient input, never gameplay/save state
@@ -126,6 +139,7 @@ typedef struct {
     u8 (*ctx_unit_flash)(u8 i);         // the three unit questions the bodies ask
     u8 (*ctx_unit_in_water)(u8 i);
     u8 (*ctx_unit_pose)(u8 i);
+    const KoCtx *ctx_ko;                // MOD_BODY's KO poses (op 252)
     const u8 *cgfx;
     // THE EFFECT IMAGE'S THREE (campaign/COMBAT_FX.md). The keep's state, which
     // it writes; the dimming, which is asm the resident links; and the weapon,
@@ -272,6 +286,16 @@ ModCtx M = { MOD_SIG };                 // in the image (tools/module.py: one se
 #define unit_flash M.ctx_unit_flash
 #define unit_in_water M.ctx_unit_in_water
 #define unit_pose M.ctx_unit_pose
+#if MOD_PART(MOD_BODY)
+#define ko_gfx (*M.ctx_ko->ko_gfx)
+#define acache (*M.ctx_ko->acache)
+#define ac_key (*M.ctx_ko->ac_key)
+#define ac_age (*M.ctx_ko->ac_age)
+#define cover_bytes M.ctx_ko->cover_bytes
+#define object_frame M.ctx_ko->object_frame
+#define morph_bits M.ctx_ko->morph_bits
+#define morph_first M.ctx_ko->morph_first
+#endif
 #define vbuf (M.ctx_vbuf)
 #define vplane (M.ctx_vplane)
 #define cgfx (M.cgfx)
