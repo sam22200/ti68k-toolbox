@@ -500,6 +500,18 @@ runners. Orbonne first, then Gariland.
   here" notes then become offsets on that base, for a region **of that map**. They are
   stored as data in the record, like `PROPS_DROPPED`, and replayed by the extractor. The
   thresholds stay pinned to the full geometry (c2-pipeline.md, the requantisation trap).
+- **A note can sit on either side, PS1 or TI, and both mean the same thing** (the user,
+  2026-12-09). The web page already takes notes on both. Both sides share the projection,
+  so a point on either resolves to the same tile, face and source material (palette,
+  texture page). Claude reads both kinds the same way:
+  - on the PS1 side, the note names the source, for instance "this stone of the monastery
+    should be darker";
+  - on the TI side, it names the result, for instance "the monastery as rendered is too
+    white".
+
+  Either way the edit is an offset on that material, or on the region circled, **within that
+  map**. The note's text context gives both readings: the PS1 colour and the TI grey at the
+  point, plus the material's share of each grey in the view.
 - **No material catalogue shared across maps** (rejected 2026-12-09). The idea was to
   decide one grey per source material and apply it to every map that uses it. Three
   reasons kill it:
@@ -574,6 +586,58 @@ runners. Orbonne first, then Gariland.
      The user approves it or annotates it. Nothing is applied without the user's OK.
    - The scores are also shown for every shipped map, so a flat map is visible in the
      catalogue before anyone opens it.
+5. **A 3DS client: a review station driven by Claude** (the user, 2026-12-09; after the
+   closed loop and the first rip variants, when there are versions to choose between).
+   The PC keeps the server and stays the main post; the 3DS is a second client of the same
+   records, like the web page and the CLI.
+   - **What it reuses from ti3ds** (`tools/ti3ds/README.md`):
+     - the pairing and its token, and the PC gateway (:8790);
+     - `PUT /fs` to drop files on the SD;
+     - the red pen with undo and redo;
+     - the microphone, transcribed by whisper through the gateway;
+     - the "Correctifs" menu: a list with thumbnails, one item in detail, a verdict and a
+       note, then a send to the PC that is retried while the PC is away;
+     - the emulator itself, to load a battle state on the map.
+   - **PS1 on top, TI below, at once** (the user's layout, 2026-12-09). A view is 320 x 192
+     to 202 pixels. The top screen (400 x 240) shows the PS1 view whole at 1:1, centred. The
+     touch screen (320 x 240) has exactly its width and shows the TI view, so the pen
+     annotates the TI view at scale 1. Both screens have the same pixel size (0.192 mm, and
+     0.266 mm on the New 3DS XL), so the PS1 view sits exactly above the TI one at the same
+     physical size. Nothing to flip:
+     - a point drawn below shows as a crosshair above, since both views share the
+       projection. The note keeps its tile and its PS1 colour;
+     - zoom x2 shows the same 160 x 120 region on both screens, moved with the circle pad,
+       like the PC loupe;
+     - the 38 to 48 rows left under the TI view hold one strip of buttons (note kind, MIC,
+       approve, reject, rip state). A shoulder button hides the strip for a whole view;
+     - one key swaps the two screens **at any time**, in the zoom and while drawing. The touch
+       screen is the one annotated, so either side can take a note, as on the PC;
+     - during "Essayer", the game takes the top screen as usual.
+   - **The loop:**
+     1. `fft-studio push-3ds N` sends the map's review set (views, result, Claude's
+        proposals and questions) and opens a "Studio" menu on the console.
+     2. The user goes through the four views with L/R (PS1 above, TI below), zooms x2,
+        draws, dictates, approves or rejects, and sets the rip state.
+     3. **▶ Essayer** loads the battle on that map in the emulator: the real TI rendering
+        with the units, on a small screen, where readability is judged most honestly.
+     4. The notes reach the Studio like the web client's (`fft-studio notes`); Claude
+        answers and pushes the next version.
+   - **Payloads, measured on Orbonne and Gariland** (limit set by the user: 20 MB per send):
+
+     | send | direction | size |
+     |---|---|---|
+     | one map: 4 PS1 + 4 TI views | PC -> 3DS | ~100 KB (zlib RGB565 + 2 bpp), ~200 KB as PNG |
+     | the 109 catalogue thumbnails | PC -> 3DS | ~1 MB, once |
+     | a try-in-game state | PC -> 3DS | ~260 KB (T3SD against the installed build) |
+     | notes, pen strokes as points, decisions | 3DS -> PC | a few KB |
+     | a voice note, 60 s at most | 3DS -> PC | <= 2 MB |
+
+     At the console's measured 545 KB/s a map arrives in under a second. The app has no
+     inflate yet: add zlib (a devkitPro portlib) or send raw RGB565 (~1 MB a map, ~2 s).
+   - **Scope, kept small.** The full catalogue and its filters stay on the PC. The 3DS lists
+     the maps Claude pushed, plus a plain list per pack.
+   - **Cost:** on the PC, gateway routes and the push command. On the 3DS, a new screen in
+     C on the model of the Correctifs menu, checked in Azahar before the console.
 
 **Weather and time of day, read from the disc and adjustable** (the user, 2026-12-09):
 - What the original does (decompilation):
