@@ -11,6 +11,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import catalog as cat    # noqa: E402
 import mapstudio as ms   # noqa: E402
 
 
@@ -79,7 +80,28 @@ def main():
         assert v['spare'] == ms.DEPTH_MAX - max(v['depth'])
         assert v['light'] in ('orange', 'red') if v['spare'] < ms.TIGHT else True
         assert ms.stamp() > 0 and ms.EVENTS.read_text().count('\n') >= 8
-    print('studio-test: records, proposals, notes and the light hold')
+
+        # the rip catalogue: every map has Claude's note with known tags, the packs follow the
+        # story, a state change is kept and logged for that map only, Pack I comes first
+        cat.PROGRESS = Path(tmp) / 'progress.json'
+        built, notes = cat.built(), cat.notes()
+        assert len(built['maps']) >= 100 and all(str(e['map']) in notes for e in built['maps'])
+        assert all(t in cat.TAGS for n in notes.values() for t in n['tags'])
+        assert [p['pack'] for p in built['packs']] == [p for p, _ in cat.PACKS]
+        v = cat.catalog()
+        by = {r['map']: r for r in v['maps']}
+        assert by[22]['state'] == by[56]['state'] == 'shipped' and by[22]['pack'] == 'I'
+        assert 'cascade' in by[83]['tags'] and by[83]['effort']['level'] == 'long'
+        assert by[v['next']]['pack'] == 'I' and by[v['next']]['state'] == 'todo'
+        cat.set_progress(83, 'wip', 'claude', 'test')
+        assert cat.catalog()['next'] == 83, 'a map in progress comes before the next new one'
+        assert [e['state'] for e in cat.history(83)] == ['wip'] and not cat.history(84)
+        try:
+            cat.set_progress(83, 'finished')
+            raise AssertionError('an unknown rip state was accepted')
+        except ValueError:
+            pass
+    print('studio-test: records, proposals, notes, the light and the rip catalogue hold')
 
 
 if __name__ == '__main__':

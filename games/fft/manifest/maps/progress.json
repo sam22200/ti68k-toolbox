@@ -1,0 +1,7 @@
+{
+ "schema": "FFT_STUDIO_PROGRESS_1",
+ "maps": {
+  "22": {"state": "shipped", "at": "2026-12-09T12:00:00-06:00", "by": "seed", "note": "Gariland, campaign/data/ffgv*"},
+  "56": {"state": "shipped", "at": "2026-12-09T12:00:00-06:00", "by": "seed", "note": "Orbonne, opening/data/ffov*"}
+ }
+}

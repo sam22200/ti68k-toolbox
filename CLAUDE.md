@@ -332,10 +332,12 @@ that kind of task.
   battle, and how to compare with an older build.
 - `fft-studio`: the FFT map Studio, client-server: the user's web client
   (`fft-studio serve`, port 8091) shows each orientation's PS1 reference next to the
-  shipped TI view with units, a green/yellow/red light and its problems with actions,
+  shipped TI view with units, a green/orange/red light and its problems with actions,
   and takes their notes and decisions; Claude reads and answers them with the
   `fft-studio` CLI (`notes`, `reply`, `decide` = proposed, `measure`, `render`, `check`).
-  Records in `games/fft/manifest/maps/`; v0 covers Orbonne and Gariland.
+  It opens on the rip catalogue: all 109 maps by TI pack, with thumbnail, story, enemies,
+  tags, effort and rip state (`catalog`, `next`, `progress N STATE`, `history N`).
+  Records in `games/fft/manifest/maps/`; Orbonne and Gariland open in the Studio's views.
 - `fft-combat-checks`: what to run, and in what order, to be sure a battle's actions still
   work -- and above all that an **effect really fires**: the pool check offline
   (`make effect-pool-test`, every bank must fit the smallest map's blocks), the PC suite,

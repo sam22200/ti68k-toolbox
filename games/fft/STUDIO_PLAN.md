@@ -404,6 +404,43 @@ try-in-game.
   pieces such as trees, towers and cacti; dropping one whole frees depth".
 - Notes can now say "lighten here" or "darken here".
 
+**v0.2, 2026-12-09: the rip catalogue** (the user: a hundred maps, find them at a glance and
+see how far the rip has gone). The page opens on it; `studio/catalog.py`:
+- `manifest/maps/catalog.json`, built from the census and the disc (`fft-studio catalog
+  --build`, 2 s), one record per map (109):
+  - its TI pack (I to IV-C, by story progress), its chapter and its order in the story;
+  - its kind: story, random, both, scene, optional or outside the campaign;
+  - its battles, with each ENTD's enemies (bosses by name, then jobs and monsters, counted),
+    its weather (ATTACK.OUT byte 3) and its night (byte 4);
+  - its random fields, with the formations' enemies;
+  - its tile surfaces (`MAP_SURFACE_*`), which tag it by themselves: water, falls, snow,
+    roofs, marsh, forest, desert, bridge, lava, graves, machines.
+  - its animation table (mesh pointer 0x6C: palette cycles and looping textures), which tags
+    it "animated" and lists the candidates for the user's smoke, lava and windmills
+    (`references/weather.md`).
+- `manifest/maps/notes.json`, written by Claude: a nickname ("la cascade", "le moulin"), the
+  tags the disc cannot tell (town, castle, interior, church, plain, mountain, ruins, mine),
+  and one sentence of story per map.
+- `manifest/maps/progress.json`: the rip state of each map. The states are to do, in
+  progress, ripped, approved and shipped. Each change is also an event, so a map's history
+  is its lines of the event log.
+- Thumbnails: each map's source colours in one orientation, cropped. They are made by
+  `fft-studio catalog --thumbs` (109 maps in about 40 s, 3.7 MB) and stay local
+  (`x/studio/thumbs`, no Square data).
+- The page:
+  - the overall progress (2 of 87 campaign maps) and a bar per pack;
+  - the next map to rip: a map in progress first, else Pack I's next one in story order;
+  - filters: search, pack, chapter, kind (story only, random only, both, scenes, optional),
+    tags, state, light and effort;
+  - a grid of thumbnails per pack;
+  - a detail panel: story, battles and enemies, random encounters, light and its reasons,
+    the state buttons, the map's history, and "open in the Studio" for a ripped map.
+- Effort is short, medium or long, estimated from what is known before the rip: over the
+  cap, a thin margin, water or falls, a crop, a dropped underside, roofs or trees.
+- The CLI twins: `fft-studio catalog [--pack --tag --kind --state]`, `progress N STATE`,
+  `next` and `history N`.
+- A loupe on each view: PS1 and TI side by side, x2 to x8, scrolling together.
+
 Needs: P1.1 manifest; the test states (`make test-states`); ti3ds-pc and ti-cycles as job
 runners. Orbonne first, then Gariland.
 
@@ -499,6 +536,44 @@ runners. Orbonne first, then Gariland.
    `PROPS_SHRUNK`. The outline is the existing one-pixel ring, drawn at final size and
    clipped by nearer geometry (`map_preferred_review.py`). An outline the props share with
    the units' outline rule reads at a glance on the LCD.
+4. **The TI look: contrast, brightness and offset, and Claude's auto mode** (the user,
+   2026-12-09). The user found Orbonne "very flat" next to Gariland. The numbers agree:
+
+   | shipped TI view | white | light | dark | black | grey changes per pixel | mean step |
+   |---|---:|---:|---:|---:|---:|---:|
+   | Orbonne (4 views) | 4-8 % | 36-39 % | 32-34 % | 20-25 % | 0.37-0.41 | 0.25-0.27 |
+   | Gariland (4 views) | 14-32 % | 16-22 % | 20-29 % | 26-41 % | 0.50-0.55 | 0.33-0.39 |
+
+   The cause is known, and it is not the source: the source luminance of both maps is
+   alike (mean 38-67 and 42-61). Orbonne still ships the opening's own quantiser from
+   2026-10-18 (`opening_assets.battle_greys`). It keeps the scenery in the two middle greys
+   on purpose: 1 % black, 4 % white, a threshold at the median. Grass and stone fall in the
+   same dithered light grey. It predates C2 and was never re-ripped. Gariland is C2.
+   **Orbonne's first fix is the C2 rip**, with the remedies of `fft-map-extraction`, because
+   its depth margin is only 32 bytes.
+
+   What the Studio adds:
+   - **Controls per map**, on the chosen strategy: contrast (how far the four-grey
+     thresholds spread), brightness (all of them shifted), and an offset per grey band
+     (move the light/dark cut alone). They are decisions like the others, rendered live
+     on the TI side, measured for depth (more texture breaks mean more depth bytes), and
+     replayed by the extractor. "Lighten here" and "darken here" notes become offsets on a
+     region.
+   - **The auto mode, "the magic wand", run by Claude**, for a session that starts with
+     "rip map N". Claude searches the controls and the strategies, scores each candidate
+     with numbers, and only then reads the two or three best pictures. The scores:
+     - grey balance, with each of the four greys used;
+     - grey changes per pixel and the mean step, the flatness the table above measures;
+     - material separation: each source material should keep its own grey, so two
+       materials side by side, such as grass against stone, must not share one;
+     - height edges kept;
+     - unit contrast against the ground (item 2);
+     - the depth cost against the margin.
+
+     Claude proposes the winner with its numbers and its picture next to the shipped one.
+     The user approves it or annotates it. Nothing is applied without the user's OK.
+   - The scores are also shown for every shipped map, so a flat map is visible in the
+     catalogue before anyone opens it.
 
 **Weather and time of day, read from the disc and adjustable** (the user, 2026-12-09):
 - What the original does (decompilation):

@@ -99,16 +99,71 @@ nav button.inv.red { border-left-color: var(--red); } nav button.inv.orange { bo
 #alert.red { background: var(--red-bg); } #alert.orange { background: var(--orange-bg); }
 #alert b.red { color: var(--red); } #alert b.orange { color: var(--orange); } #alert b.green { color: var(--green); }
 .filter button { font-size: 12px; }
+header .tabs { display: flex; gap: 4px; }
+header .tabs button { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 6px; padding: 4px 12px; cursor: pointer; font: inherit; }
+header .tabs button.on { background: var(--accent); color: var(--panel); border-color: var(--accent); }
+body.catmode #maps { display: none; } body.catmode #layout { grid-template-columns: 1fr; } body.catmode #alert { display: none; }
+.prog { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--line); }
+.prog i { display: block; height: 100%; }
+.st-todo { background: var(--line); } .st-wip { background: #e0a526; } .st-ripped { background: var(--info); } .st-approved { background: #7cb87f; } .st-shipped { background: var(--green); }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.packs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
+.packs button { text-align: left; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 6px; padding: 6px 8px; cursor: pointer; font: inherit; font-size: 12px; }
+.packs button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.fbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.fbar .grp { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.fbar .grp > span { color: var(--muted); font-size: 12px; margin-right: 2px; }
+.chip { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 99px; padding: 2px 9px; cursor: pointer; font: inherit; font-size: 12px; }
+.chip.on { background: var(--accent); color: var(--panel); border-color: var(--accent); }
+.fbar input[type=search], .fbar select { font: inherit; font-size: 13px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; }
+.packhead { display: flex; align-items: baseline; gap: 10px; margin: 18px 0 6px; }
+.packhead h3 { margin: 0; font-size: 16px; } .packhead .prog { flex: 1; max-width: 260px; height: 8px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--green); border-radius: 7px; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; }
+.tile.orange { border-left-color: var(--orange); } .tile.red { border-left-color: var(--red); }
+.tile:hover { border-color: var(--accent); }
+.tile.next { box-shadow: 0 0 0 2px #e0a526; }
+.tile .pic { height: 96px; display: flex; align-items: center; justify-content: center; background: #fff; }
+.tile .pic img { max-width: 100%; max-height: 96px; image-rendering: pixelated; }
+.tile .pic .none { color: #999; font-size: 12px; }
+.tile .bd { padding: 5px 7px 7px; font-size: 12px; }
+.tile .nm { font-weight: 600; font-size: 13px; }
+.tile .sub { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .tg { color: var(--muted); margin-top: 3px; }
+.pill { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 99px; margin: 3px 3px 0 0; color: #fff; }
+.pill.todo { background: #8a8982; } .pill.wip { background: #c58a10; } .pill.ripped { background: var(--info); } .pill.approved { background: #5e9c61; } .pill.shipped { background: var(--green); }
+.pill.e-short { background: transparent; color: var(--green); border: 1px solid var(--green); }
+.pill.e-medium { background: transparent; color: var(--orange); border: 1px solid var(--orange); }
+.pill.e-long { background: transparent; color: var(--red); border: 1px solid var(--red); }
+.pill.k { background: var(--bg); color: var(--ink); border: 1px solid var(--line); }
+#zoom { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.85); display: none; flex-direction: column; }
+#zoom.on { display: flex; }
+#zoom .zt { display: flex; gap: 8px; align-items: center; padding: 8px 12px; color: #eee; flex-wrap: wrap; }
+#zoom .zp { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; min-height: 0; padding: 0 6px 6px; }
+#zoom .zp > div { overflow: auto; background: #fff; border-radius: 4px; }
+#zoom .zp img { display: block; image-rendering: pixelated; }
+.zbtn { border: 0; background: none; cursor: pointer; font-size: 13px; color: var(--accent); padding: 0 4px; }
+#drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(460px, 100vw); background: var(--panel); border-left: 1px solid var(--line); box-shadow: -6px 0 24px rgba(0,0,0,.2); z-index: 15; overflow-y: auto; padding: 14px 16px; display: none; }
+#drawer.on { display: block; }
+#drawer .big { width: 100%; background: #fff; border: 1px solid var(--line); border-radius: 6px; image-rendering: pixelated; }
+#drawer h2 { margin: 0 0 2px; font-size: 18px; }
+#drawer .states { display: flex; gap: 4px; flex-wrap: wrap; margin: 8px 0; }
+#drawer .ev { font-size: 12px; border-bottom: 1px solid var(--line); padding: 3px 0; }
+.nextbox { display: flex; gap: 12px; align-items: center; }
+.nextbox img { height: 54px; image-rendering: pixelated; background: #fff; border-radius: 4px; }
 @media (max-width: 900px) {
   #layout { grid-template-columns: 1fr; } nav { border-right: 0; border-bottom: 1px solid var(--line); }
   .row { grid-template-columns: 1fr; } .grid2 { grid-template-columns: 1fr; }
+  header .sub { display: none; } .nextbox { flex-wrap: wrap; } .tiles { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
   main { padding: 16px; }
 }
 </style>
 </head>
 <body>
 <header>
-  <h1>FFT Studio</h1><span class="sub">maps · v0 · clique sur une vue pour annoter, Claude lit les notes via <code>fft-studio notes</code></span>
+  <h1>FFT Studio</h1><span class="sub">maps · v0.2 · clique sur une vue pour annoter, Claude lit les notes via <code>fft-studio notes</code></span>
+  <span class="tabs"><button id="tab-cat">Catalogue</button><button id="tab-map">Maps ripées</button></span>
   <span style="flex:1"></span><span id="live" class="muted"></span>
 </header>
 <div id="alert"></div>
@@ -116,6 +171,11 @@ nav button.inv.red { border-left-color: var(--red); } nav button.inv.orange { bo
   <nav id="maps"></nav>
   <main id="main"><p class="muted">Chargement…</p></main>
 </div>
+<div id="drawer"></div>
+<div id="zoom"><div class="zt"><b id="zoom-t"></b><span style="flex:1"></span>
+  <span>Zoom</span><button class="act" data-z="2">×2</button><button class="act" data-z="4">×4</button><button class="act" data-z="6">×6</button><button class="act" data-z="8">×8</button>
+  <label class="chk"><input type="checkbox" id="zoom-u"> unités</label><button class="act primary" id="zoom-x">Fermer (Échap)</button></div>
+  <div class="zp"><div id="zoom-a"></div><div id="zoom-b"></div></div></div>
 <div id="pop">
   <div class="where" id="pop-where"></div>
   <textarea id="pop-text" placeholder="Ce qu'il faut changer, la question, ce que tu vois…"></textarea>
@@ -177,7 +237,7 @@ async function loadMaps() {
       <b class="orange">${inv.count.orange} orange</b><b class="green">${inv.count.green} vertes</b>
       <span class="muted">rouge = ne tient pas avec les décisions actuelles ; orange = tient avec une concession ou un doute</span>`;
   }
-  if (cur === null && maps.length) { cur = maps[0].map; loadMaps(); load(); }
+  if (cur === null && maps.length && mode === 'map') { cur = maps[0].map; loadMaps(); load(); }
 }
 
 function showInv() {
@@ -210,7 +270,7 @@ function render() {
       `<span class="pin ${a.state === 'done' ? 'done' : ''}" style="left:${100 * a.x / v.width}%;top:${100 * a.y / v.rows[rot]}%">${a.id}</span>`).join('');
     return `<div class="view${worst}${kept.includes(rot) ? '' : ' dropped'}">
       <img data-kind="${kind}" data-rot="${rot}" src="/api/maps/${cur}/img/${kind}/${rot}.png?units=${units ? 1 : 0}&k=${imgKey}" alt="vue ${rot}">${pins}
-      <div class="cap"><span>${kind === 'ps1' ? 'PS1 · reconstruction source' : `TI · banque livrée · ${v.depth[rot]} o de profondeur`}</span>
+      <div class="cap"><span>${kind === 'ps1' ? 'PS1 · reconstruction source' : `TI · banque livrée · ${v.depth[rot]} o de profondeur`} <button class="zbtn" data-zoom="${rot}" title="PS1 et TI côte à côte, agrandies, défilement lié">🔍 loupe</button></span>
       ${kind === 'ti' ? `<label class="chk"><input type="checkbox" data-orient="${rot}" ${kept.includes(rot) ? 'checked' : ''}> garder</label>` : ''}</div>
       ${kind === 'ti' ? `<div class="bar"><i class="${cls}" style="width:${pct}%"></i></div>` : ''}</div>`;
   };
@@ -262,7 +322,38 @@ function control(k, d) {
 }
 const sel = (k, v, opts) => `<select data-dec="${k}">${opts.map(([o, l]) => `<option value="${o}" ${o === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
 
+let zoomRot = 0, zoomScale = 4;
+function zoom(rot) {
+  zoomRot = rot; $('#zoom').classList.add('on'); $('#zoom-u').checked = units;
+  $('#zoom-t').textContent = `${String(cur).padStart(3, '0')} ${data.record.name} · vue ${rot} · à gauche PS1, à droite TI`;
+  drawZoom();
+}
+function drawZoom() {
+  const u = $('#zoom-u').checked ? 1 : 0;
+  ['ps1', 'ti'].forEach((k, i) => {
+    const box = i ? $('#zoom-b') : $('#zoom-a');
+    box.innerHTML = `<img src="/api/maps/${cur}/img/${k}/${zoomRot}.png?units=${u}&k=${imgKey}" alt="">`;
+    const img = box.firstChild;
+    img.onload = () => { img.style.width = img.naturalWidth * zoomScale + 'px'; };
+  });
+  document.querySelectorAll('#zoom [data-z]').forEach(b => b.classList.toggle('primary', +b.dataset.z === zoomScale));
+}
+document.querySelectorAll('#zoom [data-z]').forEach(b => b.onclick = () => {
+  const a = $('#zoom-a'), fx = (a.scrollLeft + a.clientWidth / 2) / a.scrollWidth, fy = (a.scrollTop + a.clientHeight / 2) / a.scrollHeight;
+  zoomScale = +b.dataset.z; drawZoom();
+  setTimeout(() => { a.scrollLeft = fx * a.scrollWidth - a.clientWidth / 2; a.scrollTop = fy * a.scrollHeight - a.clientHeight / 2; }, 80);
+});
+$('#zoom-u').onchange = drawZoom;
+$('#zoom-x').onclick = () => $('#zoom').classList.remove('on');
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#zoom').classList.remove('on'); });
+let zsync = false;           // the two panes scroll together: the same stone on both sides
+[['#zoom-a', '#zoom-b'], ['#zoom-b', '#zoom-a']].forEach(([f, t]) => $(f).onscroll = () => {
+  if (zsync) { zsync = false; return; }
+  zsync = true; $(t).scrollLeft = $(f).scrollLeft; $(t).scrollTop = $(f).scrollTop;
+});
+
 function bind() {
+  document.querySelectorAll('button[data-zoom]').forEach(b => b.onclick = () => zoom(+b.dataset.zoom));
   $('#units').onchange = e => { units = e.target.checked; render(); };
   document.querySelectorAll('button[data-p]').forEach(b => b.onclick = () => action(data.verdict.problems[+b.dataset.p].actions[+b.dataset.a]));
   document.querySelectorAll('select[data-dec]').forEach(s => s.onchange = () => decide(s.dataset.dec, s.value));
@@ -306,18 +397,139 @@ $('#pop-ok').onclick = async () => {
   $('#pop').style.display = 'none'; pending = null; refresh();
 };
 
+
+// ---------------------------------------------------------------- the rip catalogue
+let mode = 'cat', catv = null, opened = null;
+const F = {q: '', pack: '', chapter: '', kind: 'campaign', tags: [], state: '', light: '', effort: ''};
+try { Object.assign(F, JSON.parse(localStorage.getItem('studio-cat-filter') || '{}')); } catch (e) {}
+const saveF = () => { try { localStorage.setItem('studio-cat-filter', JSON.stringify(F)); } catch (e) {} };
+const KINDS = [['campaign', 'Campagne (tout)'], ['story', 'Histoire seule'], ['random', 'Aléatoire seule'], ['both', 'Les deux'], ['scene', 'Scènes'], ['extra', 'Optionnelles / hors campagne'], ['', 'Toutes']];
+const KIND_FR = {story: 'histoire', random: 'aléatoire', both: 'histoire + aléatoire', scene: 'scène', optional: 'optionnelle', other: 'hors campagne'};
+const EFF = {short: 'court', medium: 'moyen', long: 'long'};
+const pad = n => String(n).padStart(3, '0');
+
+function setMode(m) {
+  mode = m; document.body.classList.toggle('catmode', m === 'cat');
+  $('#tab-cat').classList.toggle('on', m === 'cat'); $('#tab-map').classList.toggle('on', m === 'map');
+  if (m === 'cat') loadCat(); else { $('#drawer').classList.remove('on'); opened = null; if (cur !== null && maps.some(x => x.map === cur)) load(); else { cur = null; loadMaps(); } }
+}
+$('#tab-cat').onclick = () => setMode('cat');
+$('#tab-map').onclick = () => setMode('map');
+
+async function loadCat() { catv = await api('/api/catalog'); renderCat(); if (opened !== null) openTile(opened); }
+
+function keep(r) {
+  if (F.q) { const q = F.q.toLowerCase(); if (![pad(r.map), r.name, r.nick, r.story, ...r.tags].join(' ').toLowerCase().includes(q)) return false; }
+  if (F.pack && r.pack !== F.pack) return false;
+  if (F.chapter && String(r.chapter) !== F.chapter) return false;
+  if (F.kind === 'campaign' && !['story', 'random', 'both', 'scene'].includes(r.kind)) return false;
+  if (F.kind === 'extra' && !['optional', 'other'].includes(r.kind)) return false;
+  if (!['', 'campaign', 'extra'].includes(F.kind) && r.kind !== F.kind) return false;
+  if (F.tags.some(t => !r.tags.includes(t))) return false;
+  if (F.state && r.state !== F.state) return false;
+  if (F.light && r.light !== F.light) return false;
+  if (F.effort && r.effort.level !== F.effort) return false;
+  return true;
+}
+
+const bar = st => { const n = Object.values(st).reduce((a, b) => a + b, 0) || 1;
+  return `<div class="prog">${catv.states.filter(k => k !== 'todo').map(k => `<i class="st-${k}" style="width:${100 * st[k] / n}%" title="${catv.state_fr[k]} ${st[k]}"></i>`).join('')}</div>`; };
+
+function tile(r) {
+  return `<div class="tile ${r.light}${r.map === catv.next ? ' next' : ''}" data-t="${r.map}" title="${esc(r.story)}">
+    <div class="pic">${r.thumb ? `<img loading="lazy" src="/api/thumbs/${r.map}.png" alt="">` : '<span class="none">pas de vignette</span>'}</div>
+    <div class="bd"><div class="nm">${pad(r.map)} ${esc(r.nick || r.name)}</div><div class="sub">${esc(r.name)}</div>
+    <span class="pill ${r.state}">${catv.state_fr[r.state]}</span><span class="pill e-${r.effort.level}" title="${esc(r.effort.why.join(', '))}">effort ${EFF[r.effort.level]}</span><span class="pill k">${KIND_FR[r.kind]}</span>
+    <div class="tg">${r.chapter ? 'ch. ' + r.chapter + ' · ' : ''}${esc(r.tags.join(' · '))}</div></div></div>`;
+}
+
+function renderCat() {
+  const v = catv, t = v.total, rows = v.maps.filter(keep);
+  const nx = v.maps.find(r => r.map === v.next);
+  const chip = (k, val, label, on) => `<button class="chip ${on ? 'on' : ''}" data-k="${k}" data-v="${esc(val)}">${esc(label)}</button>`;
+  const groups = [...v.packs.map(p => p.pack), null];
+  const sect = groups.map(pk => {
+    const mine = rows.filter(r => r.pack === pk).sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || a.map - b.map);
+    if (!mine.length) return '';
+    const pi = v.packs.find(p => p.pack === pk);
+    return `<div class="packhead"><h3>${pk ? 'Pack ' + pk : 'Hors des packs'}</h3>${pi ? `<span class="muted">jusqu'à ${esc(pi.ends)} · ${pi.done}/${pi.maps} faites</span>${bar(pi.states)}` : ''}<span class="muted">${mine.length} affichée(s)</span></div>
+      <div class="tiles">${mine.map(tile).join('')}</div>`;
+  }).join('');
+  $('#main').innerHTML = `
+    <div class="card"><div class="title"><h2>Avancement du rip</h2><span class="badge green">${t.done} / ${t.maps} maps de campagne · ${String(t.percent).replace('.', ',')} %</span></div>
+      <div style="margin-top:8px">${bar(t.states)}</div>
+      <div class="legend">${v.states.map(k => `<span><i class="st-${k}"></i>${v.state_fr[k]} ${t.states[k]}</span>`).join('')}</div>
+      <div class="packs">${v.packs.map(p => `<button data-k="pack" data-v="${p.pack}" class="${F.pack === p.pack ? 'on' : ''}"><b>Pack ${p.pack}</b> · ${p.done}/${p.maps}<div class="muted">jusqu'à ${esc(p.ends)}</div>${bar(p.states)}</button>`).join('')}</div></div>
+    ${nx ? `<div class="card lit-${nx.light}"><div class="nextbox">${nx.thumb ? `<img src="/api/thumbs/${nx.map}.png" alt="">` : ''}
+      <div><div class="muted">Prochaine map conseillée (Pack I d'abord, dans l'ordre du jeu)</div><b>${pad(nx.map)} ${esc(nx.nick)}</b> · ${esc(nx.name)} · Pack ${nx.pack} · effort ${EFF[nx.effort.level]}<div class="muted">${esc(nx.story)}</div></div>
+      <span style="flex:1"></span><button class="act primary" data-t="${nx.map}">Voir la fiche</button></div></div>` : ''}
+    <div class="card"><div class="fbar">
+      <input type="search" id="q" placeholder="Chercher : nom, surnom, tag, boss…" value="${esc(F.q)}" style="min-width:220px">
+      <div class="grp"><span>Pack</span>${chip('pack', '', 'tous', !F.pack)}${v.packs.map(p => chip('pack', p.pack, p.pack, F.pack === p.pack)).join('')}</div>
+      <div class="grp"><span>Chapitre</span>${chip('chapter', '', 'tous', !F.chapter)}${[1, 2, 3, 4].map(c => chip('chapter', String(c), String(c), F.chapter === String(c))).join('')}</div>
+      <div class="grp"><span>Type</span>${KINDS.map(([k, l]) => chip('kind', k, l, F.kind === k)).join('')}</div>
+      <div class="grp"><span>Tags</span>${v.tags.filter(tg => v.maps.some(r => r.tags.includes(tg))).map(tg => chip('tag', tg, tg, F.tags.includes(tg))).join('')}</div>
+      <div class="grp"><span>État</span><select data-s="state"><option value="">tous</option>${v.states.map(k => `<option value="${k}" ${F.state === k ? 'selected' : ''}>${v.state_fr[k]}</option>`).join('')}</select>
+        <span>Feu</span><select data-s="light"><option value="">tous</option>${['green', 'orange', 'red'].map(k => `<option value="${k}" ${F.light === k ? 'selected' : ''}>${RES[k].toLowerCase()}</option>`).join('')}</select>
+        <span>Effort</span><select data-s="effort"><option value="">tous</option>${['short', 'medium', 'long'].map(k => `<option value="${k}" ${F.effort === k ? 'selected' : ''}>${EFF[k]}</option>`).join('')}</select></div>
+      <span class="muted">${rows.length} map(s)</span>
+    </div></div>
+    ${sect || '<p class="muted">Aucune map ne correspond à ces filtres.</p>'}`;
+  $('#q').oninput = e => { F.q = e.target.value; saveF(); const pos = e.target.selectionStart; renderCat(); const q = $('#q'); q.focus(); q.setSelectionRange(pos, pos); };
+  document.querySelectorAll('#main [data-k]').forEach(b => b.onclick = () => {
+    const k = b.dataset.k, val = b.dataset.v;
+    if (k === 'tag') F.tags = F.tags.includes(val) ? F.tags.filter(x => x !== val) : [...F.tags, val];
+    else F[k] = F[k] === val && k === 'pack' ? '' : val;
+    saveF(); renderCat();
+  });
+  document.querySelectorAll('#main select[data-s]').forEach(x => x.onchange = () => { F[x.dataset.s] = x.value; saveF(); renderCat(); });
+  document.querySelectorAll('#main [data-t]').forEach(x => x.onclick = () => openTile(+x.dataset.t));
+}
+
+const foes = list => list.map(([n, k]) => k > 1 ? `${esc(n)} ×${k}` : esc(n)).join(', ') || '—';
+const WEATHER = {0: '', 1: '', 2: 'pluie', 3: 'orage', 4: 'gros orage'};
+
+async function openTile(m) {
+  opened = m;
+  const r = catv.maps.find(x => x.map === m); if (!r) return;
+  const hist = await api(`/api/catalog/${m}/history`);
+  const d = $('#drawer'); d.classList.add('on');
+  d.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><span class="muted">${r.pack ? 'Pack ' + r.pack : 'hors des packs'}${r.chapter ? ' · chapitre ' + r.chapter : ''} · ${KIND_FR[r.kind]}</span><button class="act" id="dclose">Fermer</button></div>
+    <h2>${pad(r.map)} ${esc(r.nick || r.name)}</h2><div class="muted">${esc(r.name)}</div>
+    ${r.thumb ? `<img class="big" src="/api/thumbs/${m}.png" alt="" style="margin-top:8px">` : '<p class="muted">Pas de vignette : <code>fft-studio catalog --thumbs</code></p>'}
+    <p>${esc(r.story)}</p>
+    <div><span class="pill ${r.state}">${catv.state_fr[r.state]}</span><span class="pill e-${r.effort.level}">effort ${EFF[r.effort.level]}${r.effort.why.length ? ' : ' + esc(r.effort.why.join(', ')) : ''}</span></div>
+    <div class="muted" style="margin-top:4px">${esc(r.tags.join(' · '))}</div>
+    <div class="states">${catv.states.map(k => `<button class="act ${r.state === k ? 'primary' : ''}" data-ps="${k}">${catv.state_fr[k]}</button>`).join('')}</div>
+    ${r.in_studio ? `<button class="act primary" id="dstudio">Ouvrir dans le Studio (vues PS1 / TI, notes, décisions)</button>` : '<p class="muted">Pas encore dans le Studio : il y entrera au rip (P4).</p>'}
+    <div class="result ${r.light}"><div class="big">${RES[r.light]}${r.depth != null ? ` · pire vue ${r.depth} o, marge ${r.spare} o, ${r.rows} lignes` : ''}</div>
+      ${r.items.length ? `<ul>${r.items.map(i => `<li>${esc(i.text)}</li>`).join('')}</ul>` : ''}</div>
+    ${r.battles.length ? `<h4 style="margin:12px 0 4px">Combats (${r.battles.length})</h4><table>${r.battles.map(b => `<tr><td>${esc(b.scenario)}<div class="muted">ch. ${b.chapter}, étape ${b.progress}</div></td><td>${foes(b.enemies)}${WEATHER[b.weather] ? `<div class="muted">${WEATHER[b.weather]}</div>` : ''}${b.time === 1 ? '<div class="muted">nuit</div>' : ''}</td></tr>`).join('')}</table>` : ''}
+    ${r.fields.length ? `<h4 style="margin:12px 0 4px">Rencontres aléatoires</h4><table>${r.fields.map(f => `<tr><td>ch. ${f.chapter}</td><td>${f.extra ? 'terrain de rencontre en plus' : `${f.formations} formation(s) : ${foes(f.enemies.slice(0, 6))}`}</td></tr>`).join('')}</table>` : ''}
+    ${r.scenes.length ? `<div class="muted" style="margin-top:8px">Scènes : ${r.scenes.map(x => x.scenario).join(', ')}</div>` : ''}
+    ${r.animations && (r.animations.palette.length || r.animations.texture.length) ? `<div class="muted" style="margin-top:8px">Animations du disque : ${r.animations.palette.length} cycle(s) de palette, ${r.animations.texture.filter(([md, f]) => f > 1).length} texture(s) en boucle (${[...new Set(r.animations.texture.filter(([md, f]) => f > 1).map(([md, f]) => f + ' images'))].join(', ') || '—'})</div>` : ''}
+    <h4 style="margin:12px 0 4px">Historique</h4>${hist.length ? hist.slice().reverse().map(e => `<div class="ev"><span class="muted">${esc(e.at.slice(0, 16).replace('T', ' '))}</span> ${esc(e.kind)} ${esc(e.author || '')} ${esc(e.state || e.key || '')}${e.note ? ' · ' + esc(e.note) : ''}</div>`).join('') : '<p class="muted">Rien encore.</p>'}`;
+  $('#dclose').onclick = () => { d.classList.remove('on'); opened = null; };
+  d.querySelectorAll('button[data-ps]').forEach(b => b.onclick = async () => { await api(`/api/catalog/${m}/progress`, {state: b.dataset.ps}); stamp = (await api('/api/stamp')).stamp; loadCat(); });
+  const st = $('#dstudio'); if (st) st.onclick = () => { cur = m; d.classList.remove('on'); opened = null; setMode('map'); imgKey++; load(); loadMaps(); };
+}
+
 async function refresh() { stamp = (await api('/api/stamp')).stamp; imgKey++; await load(); loadMaps(); }
 async function tick() {
   try {
     const s = (await api('/api/stamp')).stamp;
     const busy = $('#pop').style.display === 'block' || (document.activeElement && document.activeElement.matches('#main input[data-reply]'));
     const invShown = inv && inv.maps && inv.maps.some(x => x.map === cur && !x.ripped);
-    if (s !== stamp && !busy) { if (stamp !== -1 && cur !== null && !invShown) { imgKey++; await load(); loadMaps(); } stamp = s; }
+    if (s !== stamp && !busy) {
+      if (stamp !== -1 && mode === 'cat') await loadCat();
+      else if (stamp !== -1 && cur !== null && !invShown) { imgKey++; await load(); loadMaps(); }
+      stamp = s;
+    }
     $('#live').textContent = $('#live').textContent.startsWith('mesure en cours') ? $('#live').textContent : 'à jour ' + new Date().toLocaleTimeString();
   } catch (e) { $('#live').textContent = 'serveur injoignable'; }
   setTimeout(tick, 2000);
 }
-loadMaps(); tick();
+loadMaps(); setMode('cat'); tick();
 </script>
 </body>
 </html>

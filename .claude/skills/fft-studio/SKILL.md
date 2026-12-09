@@ -45,6 +45,37 @@ user reads the answers on the page, not in the chat.
 until the user clicks Approve. A `locked` decision refuses Claude's proposals.
 Never edit a record by hand to approve one.
 
+## The rip catalogue
+
+The page opens on the catalogue: all 109 maps by TI pack. Each has a thumbnail, a
+nickname, its rip state, an effort estimate and tags. Filters cover pack, chapter, kind
+(story, random, both, scenes, optional), tags, state, light and effort. A detail panel holds
+the story sentence, the battles with their enemies, the random encounters, the light and the
+map's history. `studio/catalog.py` has three files:
+
+- `manifest/maps/catalog.json`: **built** (`fft-studio catalog --build`, 2 s, needs the disc
+  and `sources/fft_decomp` for the names). It holds the census battles and fields, each ENTD's
+  enemies, the weather and night per battle, the tile surfaces and the animation table. The
+  surfaces and animations give the automatic tags: water, falls, snow, roofs, marsh, forest,
+  desert, bridge, lava, graves, machines, animated, rain, storm, night.
+- `manifest/maps/notes.json`: **yours**. Each map has a nickname, the tags the disc cannot
+  tell (town, castle, interior, church, plain, mountain, ruins, mine) and one sentence of
+  story. When a map's story or look is better known, fix its note here.
+- `manifest/maps/progress.json`: the rip state. Set it as the work moves:
+  `fft-studio progress N wip`, then `ripped` when its banks exist, `approved` on the user's
+  OK, `shipped` when it is in a package.
+
+```sh
+fft-studio next                      # what to rip next (a map in progress, else Pack I in order)
+fft-studio catalog --pack I          # the pack's maps: state, light, effort, tags
+fft-studio catalog --tag cascade --all
+fft-studio history 83                # that map's changes
+fft-studio catalog --thumbs          # missing thumbnails (local, x/studio/thumbs)
+```
+
+Each view has a loupe: PS1 and TI side by side, x2 to x8, scrolling together. It is
+where the user judges a texture.
+
 ## The light
 
 - **Red**: the map does not fit. Today that means a view over
@@ -93,8 +124,12 @@ record rules.
 
 ## v0 limits
 
-- Only the shipped maps (56 Orbonne, 22 Gariland). Pack I's other maps join as
-  they are ripped (P4), with the census numbers of `fft-map-extraction`.
+- Only the shipped maps (56 Orbonne, 22 Gariland) open in the Studio's views. The other
+  maps are in the catalogue only (census numbers, thumbnail, notes) until they are ripped
+  (P4).
+- Orbonne ships the opening's own pre-C2 quantiser (`opening_assets.battle_greys`, middle
+  greys only), so it looks flat next to Gariland. STUDIO_PLAN P2 "The TI look" gives the
+  numbers; its fix is a C2 rip.
 - Decisions are recorded, but the extractor still reads `extract.py`'s constants.
   A new decision shows "not applied yet" until P1.1 moves them into the record.
 - The PS1 side is static. Water, falls and windmill animation come in the next step.

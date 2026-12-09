@@ -6,6 +6,9 @@ stamp the client polls). JSON in and out, PNG for pictures, stdlib only, like ti
   GET  /api/stamp                      change counter
   GET  /api/maps                       every map: light, spare depth, open notes
   GET  /api/inventory                  every map of the census: light and reasons (not ripped yet)
+  GET  /api/catalog                    the rip catalogue: every map, packs, progress, next map
+  GET  /api/catalog/N/history          this map's events
+  GET  /api/thumbs/N.png               the map's thumbnail (404 until `fft-studio catalog --thumbs`)
   GET  /api/maps/N                     record + verdict
   GET  /api/maps/N/img/ps1|ti/R.png    a panel (?units=0 without the preview units)
   GET  /api/events?tail=50             the last events
@@ -16,6 +19,7 @@ stamp the client polls). JSON in and out, PNG for pictures, stdlib only, like ti
   POST /api/maps/N/decisions/KEY       {state: approved|locked|rejected}
   POST /api/maps/N/units               {units: [...]}
   POST /api/maps/N/measure             {underside: keep|drop} -> {job}
+  POST /api/catalog/N/progress         {state: todo|wip|ripped|approved|shipped, note?}
 """
 import json
 import re
@@ -26,6 +30,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import catalog as cat
 import mapstudio as ms
 
 WEB = Path(__file__).resolve().parent / 'web'
@@ -78,6 +83,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, ms.maps())
             if p == '/api/inventory':
                 return self.send(200, dict(ms.inventory(), depth_max=ms.DEPTH_MAX))
+            if p == '/api/catalog':
+                return self.send(200, cat.catalog())
+            m = re.fullmatch(r'/api/catalog/(\d+)/history', p)
+            if m:
+                return self.send(200, cat.history(int(m[1])))
+            m = re.fullmatch(r'/api/thumbs/(\d+)\.png', p)
+            if m:
+                t = cat.thumb_path(int(m[1]))
+                return self.send(200, t.read_bytes(), 'image/png') if t.exists() else self.send(404, dict(error='no thumbnail'))
             if p == '/api/events':
                 n = int(q.get('tail', ['50'])[0])
                 try:
@@ -98,6 +112,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, ms.png(ms.picture(int(m[1]), m[2], int(m[3]), units)), 'image/png')
             return self.send(404, dict(error='no route ' + p))
         b = self.body()
+        m = re.fullmatch(r'/api/catalog/(\d+)/progress', p)
+        if m:
+            return self.send(200, cat.set_progress(int(m[1]), b['state'], b.get('author', 'user'), b.get('note', '')))
         m = re.fullmatch(r'/api/maps/(\d+)/(annotations|decisions|units|measure)(?:/(\w+))?', p)
         if not m:
             return self.send(404, dict(error='no route ' + p))

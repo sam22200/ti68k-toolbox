@@ -1,0 +1,10298 @@
+{
+ "schema": "FFT_STUDIO_CATALOG_1",
+ "note": "Built by `fft-studio catalog --build` from campaign/census and the disc; hand notes live in notes.json, rip states in progress.json.",
+ "packs": [
+  {
+   "pack": "I",
+   "first": 0,
+   "ends": "Zeakden"
+  },
+  {
+   "pack": "II-A",
+   "first": 14,
+   "ends": "Goug"
+  },
+  {
+   "pack": "II-B",
+   "first": 25,
+   "ends": "Lionel"
+  },
+  {
+   "pack": "III-A",
+   "first": 30,
+   "ends": "Orbonne"
+  },
+  {
+   "pack": "III-B",
+   "first": 35,
+   "ends": "Riovanes"
+  },
+  {
+   "pack": "IV-A",
+   "first": 41,
+   "ends": "Bethla"
+  },
+  {
+   "pack": "IV-B",
+   "first": 47,
+   "ends": "Igros"
+  },
+  {
+   "pack": "IV-C",
+   "first": 52,
+   "ends": "la fin"
+  }
+ ],
+ "maps": [
+  {
+   "map": 1,
+   "name": "Main Gate of Igros Castle",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "1B1",
+     "progress": 51,
+     "chapter": 4
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-B",
+   "order": 51,
+   "kind": "scene",
+   "depth": 15632,
+   "rows": 196,
+   "fits": true,
+   "spare": 2888,
+   "with_underside": 19224,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 72,
+    "waterway": 26
+   },
+   "auto_tags": [
+    "eau",
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      4,
+      4,
+      3
+     ]
+    ],
+    "texture": [
+     [
+      5,
+      5
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      21,
+      5
+     ],
+     [
+      21,
+      5
+     ],
+     [
+      21,
+      5
+     ],
+     [
+      21,
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "map": 2,
+   "name": "Back Gate of Lesalia Castle",
+   "battles": [
+    {
+     "scenario": "0E1",
+     "progress": 33,
+     "chapter": 3,
+     "entd": "1A4",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Zalmo",
+       1
+      ],
+      [
+       "Knight",
+       3
+      ],
+      [
+       "Monk",
+       2
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "0E6",
+     "progress": 33,
+     "chapter": 3
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 3,
+   "pack": "III-A",
+   "order": 33,
+   "kind": "story",
+   "depth": 14624,
+   "rows": 190,
+   "fits": true,
+   "spare": 3896,
+   "with_underside": 16568,
+   "optional_group": null,
+   "surfaces": {
+    "tree": 1,
+    "stone floor": 35
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 3,
+   "name": "Hall of St. Murond Temple",
+   "battles": [
+    {
+     "scenario": "1BE",
+     "progress": 52,
+     "chapter": 4,
+     "entd": "1CD",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Vormav",
+       1
+      ],
+      [
+       "Rofel",
+       1
+      ],
+      [
+       "Kletian",
+       2
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": 52,
+   "kind": "story",
+   "depth": 17816,
+   "rows": 190,
+   "fits": true,
+   "spare": 704,
+   "with_underside": 19340,
+   "optional_group": null,
+   "surfaces": {
+    "rug": 36,
+    "stone floor": 45,
+    "waterway": 14,
+    "furniture": 2
+   },
+   "auto_tags": [
+    "eau",
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      4,
+      3,
+      3
+     ],
+     [
+      5,
+      3,
+      4
+     ]
+    ],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 4,
+   "name": "Office of Lesalia Castle",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "0DF",
+     "progress": 32,
+     "chapter": 3
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 3,
+   "pack": "III-A",
+   "order": 32,
+   "kind": "scene",
+   "depth": 13768,
+   "rows": 172,
+   "fits": true,
+   "spare": 4752,
+   "with_underside": 16432,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 16,
+    "furniture": 12,
+    "rug": 39,
+    "wooden floor": 1
+   },
+   "auto_tags": [
+    "animé"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      1,
+      3
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 5,
+   "name": "Roof of Riovanes Castle",
+   "battles": [
+    {
+     "scenario": "123",
+     "progress": 40,
+     "chapter": 3,
+     "entd": "1B1",
+     "weather": 0,
+     "time": 1,
+     "enemies": [
+      [
+       "Rafa",
+       1
+      ],
+      [
+       "Malak 12",
+       1
+      ],
+      [
+       "Elmdor",
+       1
+      ],
+      [
+       "Celia",
+       1
+      ],
+      [
+       "Lede",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "127",
+     "progress": 40,
+     "chapter": 3
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 3,
+   "pack": "III-B",
+   "order": 40,
+   "kind": "story",
+   "depth": 18464,
+   "rows": 202,
+   "fits": true,
+   "spare": 56,
+   "with_underside": 18888,
+   "optional_group": null,
+   "surfaces": {
+    "roof": 118,
+    "wooden floor": 18
+   },
+   "auto_tags": [
+    "toits",
+    "nuit"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 6,
+   "name": "Gate of Riovanes Castle",
+   "battles": [
+    {
+     "scenario": "114",
+     "progress": 40,
+     "chapter": 3,
+     "entd": "1AF",
+     "weather": 0,
+     "time": 1,
+     "enemies": [
+      [
+       "Malak",
+       1
+      ],
+      [
+       "Knight",
+       4
+      ],
+      [
+       "Archer",
+       3
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 3,
+   "pack": "III-B",
+   "order": 40,
+   "kind": "story",
+   "depth": 17720,
+   "rows": 190,
+   "fits": true,
+   "spare": 800,
+   "with_underside": 20424,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 76,
+    "marsh": 12,
+    "waterway": 12
+   },
+   "auto_tags": [
+    "eau",
+    "marais",
+    "animé",
+    "nuit"
+   ],
+   "animations": {
+    "palette": [
+     [
+      2,
+      4,
+      3
+     ]
+    ],
+    "texture": [
+     [
+      1,
+      4
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      1,
+      4
+     ]
+    ]
+   }
+  },
+  {
+   "map": 7,
+   "name": "Inside of Riovanes Castle",
+   "battles": [
+    {
+     "scenario": "11C",
+     "progress": 40,
+     "chapter": 3,
+     "entd": "1B0",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Wiegraf",
+       4
+      ],
+      [
+       "Velius",
+       1
+      ],
+      [
+       "Archaic Demon",
+       3
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "148",
+     "progress": 41,
+     "chapter": 4
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 3,
+   "pack": "III-B",
+   "order": 40,
+   "kind": "story",
+   "depth": 17128,
+   "rows": 188,
+   "fits": true,
+   "spare": 1392,
+   "with_underside": 19696,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 65,
+    "waterway": 22
+   },
+   "auto_tags": [
+    "eau",
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      7,
+      4,
+      3
+     ],
+     [
+      8,
+      3,
+      4
+     ]
+    ],
+    "texture": [
+     [
+      1,
+      4
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 8,
+   "name": "Riovanes Castle",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "112",
+     "progress": 40,
+     "chapter": 3
+    },
+    {
+     "scenario": "121",
+     "progress": 40,
+     "chapter": 3
+    },
+    {
+     "scenario": "129",
+     "progress": 40,
+     "chapter": 3
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 3,
+   "pack": "III-B",
+   "order": 40,
+   "kind": "scene",
+   "depth": 14360,
+   "rows": 146,
+   "fits": true,
+   "spare": 4160,
+   "with_underside": 14528,
+   "optional_group": null,
+   "surfaces": {
+    "rug": 28,
+    "furniture": 8,
+    "wooden floor": 6
+   },
+   "auto_tags": [
+    "animé"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      1,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "map": 9,
+   "name": "Citadel of Igros Castle",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "01C",
+     "progress": 3,
+     "chapter": 1
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 1,
+   "pack": "I",
+   "order": 3,
+   "kind": "scene",
+   "depth": 12968,
+   "rows": 174,
+   "fits": true,
+   "spare": 5552,
+   "with_underside": 15664,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 20,
+    "waterway": 45,
+    "bridge": 2
+   },
+   "auto_tags": [
+    "eau",
+    "pont",
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      2,
+      4,
+      3
+     ],
+     [
+      5,
+      3,
+      4
+     ],
+     [
+      7,
+      3,
+      4
+     ]
+    ],
+    "texture": []
+   }
+  },
+  {
+   "map": 10,
+   "name": "Inside of Igros Castle",
+   "battles": [
+    {
+     "scenario": "1B3",
+     "progress": 51,
+     "chapter": 4,
+     "entd": "1CB",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Dycedarg",
+       1
+      ],
+      [
+       "Adramelk",
+       1
+      ],
+      [
+       "Knight",
+       5
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-B",
+   "order": 51,
+   "kind": "story",
+   "depth": 18312,
+   "rows": 190,
+   "fits": true,
+   "spare": 208,
+   "with_underside": 20680,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 110
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      0,
+      1
+     ],
+     [
+      0,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 11,
+   "name": "Office of Igros Castle",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "01A",
+     "progress": 3,
+     "chapter": 1
+    },
+    {
+     "scenario": "02C",
+     "progress": 7,
+     "chapter": 1
+    },
+    {
+     "scenario": "099",
+     "progress": 20,
+     "chapter": 2
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 1,
+   "pack": "I",
+   "order": 3,
+   "kind": "scene",
+   "depth": 14744,
+   "rows": 184,
+   "fits": true,
+   "spare": 3776,
+   "with_underside": 17744,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 60,
+    "furniture": 10
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 12,
+   "name": "Gate of Lionel Castle",
+   "battles": [
+    {
+     "scenario": "0BF",
+     "progress": 29,
+     "chapter": 2,
+     "entd": "19F",
+     "weather": 1,
+     "time": 1,
+     "enemies": [
+      [
+       "Gafgarion",
+       1
+      ],
+      [
+       "Knight",
+       3
+      ],
+      [
+       "Archer",
+       2
+      ],
+      [
+       "Summoner",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "09B",
+     "progress": 21,
+     "chapter": 2
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 2,
+   "pack": "II-A",
+   "order": 21,
+   "kind": "story",
+   "depth": 15704,
+   "rows": 202,
+   "fits": true,
+   "spare": 2816,
+   "with_underside": 19952,
+   "optional_group": null,
+   "surfaces": {
+    "marsh": 11,
+    "stone floor": 45
+   },
+   "auto_tags": [
+    "marais",
+    "animé",
+    "nuit"
+   ],
+   "animations": {
+    "palette": [
+     [
+      8,
+      4,
+      3
+     ]
+    ],
+    "texture": [
+     [
+      1,
+      4
+     ],
+     [
+      5,
+      7
+     ],
+     [
+      21,
+      7
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      1,
+      4
+     ]
+    ]
+   }
+  },
+  {
+   "map": 13,
+   "name": "Inside of Lionel Castle",
+   "battles": [
+    {
+     "scenario": "0C4",
+     "progress": 29,
+     "chapter": 2,
+     "entd": "1A0",
+     "weather": 0,
+     "time": 1,
+     "enemies": [
+      [
+       "Queklain",
+       1
+      ],
+      [
+       "Draclau",
+       2
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 2,
+   "pack": "II-B",
+   "order": 29,
+   "kind": "story",
+   "depth": 14568,
+   "rows": 166,
+   "fits": true,
+   "spare": 3952,
+   "with_underside": 15604,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 48,
+    "rug": 10,
+    "furniture": 4
+   },
+   "auto_tags": [
+    "animé",
+    "nuit"
+   ],
+   "animations": {
+    "palette": [
+     [
+      15,
+      3,
+      4
+     ]
+    ],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 14,
+   "name": "Office of Lionel Castle",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "09D",
+     "progress": 21,
+     "chapter": 2
+    },
+    {
+     "scenario": "0AD",
+     "progress": 26,
+     "chapter": 2
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 2,
+   "pack": "II-A",
+   "order": 21,
+   "kind": "scene",
+   "depth": 10076,
+   "rows": 141,
+   "fits": true,
+   "spare": 8444,
+   "with_underside": 10936,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 31,
+    "furniture": 10,
+    "rug": 6
+   },
+   "auto_tags": [
+    "animé"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      1,
+      4
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      0,
+      4
+     ],
+     [
+      0,
+      4
+     ],
+     [
+      0,
+      4
+     ]
+    ]
+   }
+  },
+  {
+   "map": 16,
+   "name": "Inside of Limberry Castle",
+   "battles": [
+    {
+     "scenario": "186",
+     "progress": 49,
+     "chapter": 4,
+     "entd": "1C8",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Elmdor",
+       1
+      ],
+      [
+       "Celia",
+       1
+      ],
+      [
+       "Lede",
+       1
+      ],
+      [
+       "Ultima Demon",
+       2
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-B",
+   "order": 49,
+   "kind": "story",
+   "depth": 18480,
+   "rows": 176,
+   "fits": true,
+   "spare": 40,
+   "with_underside": 21440,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 88,
+    "rug": 22
+   },
+   "auto_tags": [
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      8,
+      3,
+      4
+     ]
+    ],
+    "texture": [
+     [
+      1,
+      4
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 17,
+   "name": "Underground Cemetery of Limberry Castle",
+   "battles": [
+    {
+     "scenario": "18B",
+     "progress": 49,
+     "chapter": 4,
+     "entd": "1C9",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Elmdor",
+       1
+      ],
+      [
+       "Zalera",
+       1
+      ],
+      [
+       "Fixed Male Knight 3D",
+       2
+      ],
+      [
+       "Living Bone",
+       3
+      ],
+      [
+       "Bone Snatch",
+       1
+      ],
+      [
+       "Skeleton",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "1AA",
+     "progress": 49,
+     "chapter": 4
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-B",
+   "order": 49,
+   "kind": "story",
+   "depth": 16608,
+   "rows": 172,
+   "fits": true,
+   "spare": 1912,
+   "with_underside": 20136,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 63,
+    "tombstone": 3,
+    "waterway": 16,
+    "bridge": 8,
+    "coffin": 4
+   },
+   "auto_tags": [
+    "eau",
+    "pont",
+    "cimetière",
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      0,
+      3,
+      3
+     ]
+    ],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 18,
+   "name": "Office of Limberry Castle",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "184",
+     "progress": 49,
+     "chapter": 4
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-B",
+   "order": 49,
+   "kind": "scene",
+   "depth": 14200,
+   "rows": 162,
+   "fits": true,
+   "spare": 4320,
+   "with_underside": 15112,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 37,
+    "rug": 26,
+    "furniture": 7
+   },
+   "auto_tags": [
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      10,
+      3,
+      4
+     ],
+     [
+      3,
+      3,
+      4
+     ],
+     [
+      10,
+      3,
+      4
+     ]
+    ],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      1,
+      4
+     ]
+    ]
+   }
+  },
+  {
+   "map": 19,
+   "name": "Gate of Limberry Castle (2)",
+   "battles": [
+    {
+     "scenario": "181",
+     "progress": 49,
+     "chapter": 4,
+     "entd": "1C6",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Celia",
+       1
+      ],
+      [
+       "Lede",
+       1
+      ],
+      [
+       "Apanda",
+       4
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-B",
+   "order": 49,
+   "kind": "story",
+   "depth": 15304,
+   "rows": 196,
+   "fits": true,
+   "spare": 3216,
+   "with_underside": 18408,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 53
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 20,
+   "name": "Inside of Zeltennia Castle",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "0C8",
+     "progress": 29,
+     "chapter": 2
+    },
+    {
+     "scenario": "1AC",
+     "progress": 50,
+     "chapter": 4
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 2,
+   "pack": "II-B",
+   "order": 29,
+   "kind": "scene",
+   "depth": 16888,
+   "rows": 178,
+   "fits": true,
+   "spare": 1632,
+   "with_underside": 17712,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 86
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 21,
+   "name": "Zeltennia Castle",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "14A",
+     "progress": 41,
+     "chapter": 4
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-A",
+   "order": 41,
+   "kind": "scene",
+   "depth": 14720,
+   "rows": 166,
+   "fits": true,
+   "spare": 3800,
+   "with_underside": 15976,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 41,
+    "rug": 21,
+    "furniture": 12
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 22,
+   "name": "Magic City Gariland",
+   "battles": [
+    {
+     "scenario": "009",
+     "progress": 0,
+     "chapter": 1,
+     "entd": "184",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Squire",
+       4
+      ],
+      [
+       "Chemist",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 1,
+   "pack": "I",
+   "order": 0,
+   "kind": "story",
+   "depth": 16168,
+   "rows": 186,
+   "fits": true,
+   "spare": 2352,
+   "with_underside": 18304,
+   "optional_group": null,
+   "surfaces": {
+    "tree": 2,
+    "waterway": 38,
+    "stone floor": 42,
+    "wooden floor": 7,
+    "roof": 23,
+    "bridge": 5
+   },
+   "auto_tags": [
+    "eau",
+    "toits",
+    "pont",
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      13,
+      4,
+      3
+     ],
+     [
+      14,
+      4,
+      3
+     ],
+     [
+      15,
+      4,
+      3
+     ]
+    ],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 23,
+   "name": "Beoulve residence",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "035",
+     "progress": 8,
+     "chapter": 1
+    },
+    {
+     "scenario": "039",
+     "progress": 9,
+     "chapter": 1
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 1,
+   "pack": "I",
+   "order": 8,
+   "kind": "scene",
+   "depth": 15200,
+   "rows": 184,
+   "fits": true,
+   "spare": 3320,
+   "with_underside": 18472,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 30,
+    "waterway": 16,
+    "tree": 4,
+    "roof": 31
+   },
+   "auto_tags": [
+    "eau",
+    "toits",
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      0,
+      3,
+      3
+     ]
+    ],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 24,
+   "name": "Military Academy's Auditorium",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "007",
+     "progress": 0,
+     "chapter": 1
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 1,
+   "pack": "I",
+   "order": 0,
+   "kind": "scene",
+   "depth": 14476,
+   "rows": 167,
+   "fits": true,
+   "spare": 4044,
+   "with_underside": 17272,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 45,
+    "rug": 7,
+    "wooden floor": 14,
+    "furniture": 3
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 25,
+   "name": "Yardow Fort City",
+   "battles": [
+    {
+     "scenario": "105",
+     "progress": 38,
+     "chapter": 3,
+     "entd": "1AC",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Malak",
+       1
+      ],
+      [
+       "Ninja",
+       3
+      ],
+      [
+       "Summoner",
+       2
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 3,
+   "pack": "III-B",
+   "order": 38,
+   "kind": "story",
+   "depth": 14248,
+   "rows": 192,
+   "fits": true,
+   "spare": 4272,
+   "with_underside": 17008,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 24,
+    "tree": 2,
+    "roof": 11,
+    "wooden floor": 3
+   },
+   "auto_tags": [
+    "toits"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 26,
+   "name": "Weapon storage of Yardow",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "10D",
+     "progress": 38,
+     "chapter": 3
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 3,
+   "pack": "III-B",
+   "order": 38,
+   "kind": "scene",
+   "depth": 18404,
+   "rows": 195,
+   "fits": true,
+   "spare": 116,
+   "with_underside": 21140,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 50,
+    "wooden floor": 6
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 27,
+   "name": "Goland Coal City",
+   "battles": [
+    {
+     "scenario": "0CC",
+     "progress": 31,
+     "chapter": 3,
+     "entd": "1A1",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Thief",
+       3
+      ],
+      [
+       "Chemist",
+       2
+      ],
+      [
+       "Mediator",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "0D0",
+     "progress": 31,
+     "chapter": 3
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 3,
+   "pack": "III-A",
+   "order": 31,
+   "kind": "story",
+   "depth": 11928,
+   "rows": 180,
+   "fits": true,
+   "spare": 6592,
+   "with_underside": 13208,
+   "optional_group": null,
+   "surfaces": {
+    "snow": 73,
+    "stone floor": 1,
+    "roof": 23,
+    "wooden floor": 2
+   },
+   "auto_tags": [
+    "neige",
+    "toits"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 28,
+   "name": "Colliery Underground First Floor",
+   "battles": [],
+   "fields": [],
+   "scenes": [],
+   "optional": [
+    {
+     "scenario": "1DA",
+     "chapter": 4,
+     "battle": true
+    }
+   ],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": null,
+   "kind": "optional",
+   "depth": 18624,
+   "rows": 192,
+   "fits": false,
+   "spare": -104,
+   "with_underside": 21864,
+   "optional_group": "colliery",
+   "surfaces": {
+    "snow": 135,
+    "stone floor": 5
+   },
+   "auto_tags": [
+    "neige"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 29,
+   "name": "Colliery Underground Second Floor",
+   "battles": [],
+   "fields": [],
+   "scenes": [],
+   "optional": [
+    {
+     "scenario": "1D7",
+     "chapter": 4,
+     "battle": true
+    }
+   ],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": null,
+   "kind": "optional",
+   "depth": 19384,
+   "rows": 202,
+   "fits": false,
+   "spare": -864,
+   "with_underside": 22736,
+   "optional_group": "colliery",
+   "surfaces": {
+    "snow": 155
+   },
+   "auto_tags": [
+    "neige"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 30,
+   "name": "Colliery Underground Third Floor",
+   "battles": [],
+   "fields": [],
+   "scenes": [],
+   "optional": [
+    {
+     "scenario": "1D4",
+     "chapter": 4,
+     "battle": true
+    }
+   ],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": null,
+   "kind": "optional",
+   "depth": 19248,
+   "rows": 196,
+   "fits": false,
+   "spare": -728,
+   "with_underside": 22456,
+   "optional_group": "colliery",
+   "surfaces": {
+    "snow": 114,
+    "wooden floor": 3
+   },
+   "auto_tags": [
+    "neige"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 31,
+   "name": "Dorter Trade City",
+   "battles": [
+    {
+     "scenario": "076",
+     "progress": 15,
+     "chapter": 2,
+     "entd": "193",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Vormav",
+       1
+      ],
+      [
+       "Thief",
+       2
+      ],
+      [
+       "Archer",
+       2
+      ],
+      [
+       "Wizard",
+       2
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "0FA",
+     "progress": 35,
+     "chapter": 3
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 2,
+   "pack": "II-A",
+   "order": 15,
+   "kind": "story",
+   "depth": 15496,
+   "rows": 184,
+   "fits": true,
+   "spare": 3024,
+   "with_underside": 18160,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 36,
+    "roof": 32,
+    "tree": 1
+   },
+   "auto_tags": [
+    "toits"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 32,
+   "name": "Slums in Dorter",
+   "battles": [
+    {
+     "scenario": "021",
+     "progress": 5,
+     "chapter": 1,
+     "entd": "181",
+     "weather": 1,
+     "time": 0,
+     "enemies": [
+      [
+       "Wiegraf",
+       1
+      ],
+      [
+       "Archer",
+       3
+      ],
+      [
+       "Wizard",
+       2
+      ],
+      [
+       "Knight",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 1,
+   "pack": "I",
+   "order": 5,
+   "kind": "story",
+   "depth": 18480,
+   "rows": 194,
+   "fits": true,
+   "spare": 40,
+   "with_underside": 21792,
+   "optional_group": null,
+   "surfaces": {
+    "sea": 17,
+    "stone floor": 5,
+    "roof": 62
+   },
+   "auto_tags": [
+    "eau",
+    "toits",
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      13,
+      3,
+      3
+     ]
+    ],
+    "texture": [
+     [
+      1,
+      2
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 34,
+   "name": "Cellar of Sand Mouse",
+   "battles": [
+    {
+     "scenario": "027",
+     "progress": 6,
+     "chapter": 1,
+     "entd": "182",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Knight",
+       3
+      ],
+      [
+       "Monk",
+       2
+      ],
+      [
+       "Archer",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 1,
+   "pack": "I",
+   "order": 6,
+   "kind": "story",
+   "depth": 12056,
+   "rows": 174,
+   "fits": true,
+   "spare": 6464,
+   "with_underside": 13448,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 25,
+    "tree": 3,
+    "roof": 2
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 35,
+   "name": "Zaland Fort City",
+   "battles": [
+    {
+     "scenario": "08B",
+     "progress": 18,
+     "chapter": 2,
+     "entd": "197",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Knight",
+       2
+      ],
+      [
+       "Wizard",
+       2
+      ],
+      [
+       "Archer",
+       2
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 2,
+   "pack": "II-A",
+   "order": 18,
+   "kind": "story",
+   "depth": 15644,
+   "rows": 189,
+   "fits": true,
+   "spare": 2876,
+   "with_underside": 18388,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 48,
+    "roof": 21
+   },
+   "auto_tags": [
+    "toits"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 36,
+   "name": "Church outside the town",
+   "battles": [
+    {
+     "scenario": "15A",
+     "progress": 44,
+     "chapter": 4,
+     "entd": "1BD",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Zalmo",
+       1
+      ],
+      [
+       "Knight",
+       3
+      ],
+      [
+       "Oracle",
+       2
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "15F",
+     "progress": 44,
+     "chapter": 4
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-A",
+   "order": 44,
+   "kind": "story",
+   "depth": 15136,
+   "rows": 178,
+   "fits": true,
+   "spare": 3384,
+   "with_underside": 16488,
+   "optional_group": null,
+   "surfaces": {
+    "roof": 29,
+    "stone floor": 37,
+    "wooden floor": 5,
+    "tree": 1
+   },
+   "auto_tags": [
+    "toits"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 37,
+   "name": "Ruins outside Zaland",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "094",
+     "progress": 19,
+     "chapter": 2
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 2,
+   "pack": "II-A",
+   "order": 19,
+   "kind": "scene",
+   "depth": 13056,
+   "rows": 186,
+   "fits": true,
+   "spare": 5464,
+   "with_underside": 14280,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 19,
+    "tree": 3
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 38,
+   "name": "Goug Machine City",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "0A4",
+     "progress": 23,
+     "chapter": 2
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 2,
+   "pack": "II-A",
+   "order": 23,
+   "kind": "scene",
+   "depth": 13976,
+   "rows": 178,
+   "fits": true,
+   "spare": 4544,
+   "with_underside": 16440,
+   "optional_group": null,
+   "surfaces": {
+    "roof": 33,
+    "stone floor": 24,
+    "bridge": 2
+   },
+   "auto_tags": [
+    "toits",
+    "pont"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 39,
+   "name": "Underground Passage in Goland",
+   "battles": [],
+   "fields": [],
+   "scenes": [],
+   "optional": [
+    {
+     "scenario": "1DD",
+     "chapter": 4,
+     "battle": true
+    },
+    {
+     "scenario": "1E2",
+     "chapter": 4,
+     "battle": false
+    }
+   ],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": null,
+   "kind": "optional",
+   "depth": 17888,
+   "rows": 202,
+   "fits": true,
+   "spare": 632,
+   "with_underside": 19544,
+   "optional_group": "colliery",
+   "surfaces": {
+    "wooden floor": 52,
+    "stone floor": 1
+   },
+   "auto_tags": [
+    "animé"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      1,
+      4
+     ]
+    ]
+   }
+  },
+  {
+   "map": 40,
+   "name": "Slums in Goug",
+   "battles": [
+    {
+     "scenario": "0A6",
+     "progress": 24,
+     "chapter": 2,
+     "entd": "19B",
+     "weather": 2,
+     "time": 1,
+     "enemies": [
+      [
+       "Rudvich",
+       1
+      ],
+      [
+       "Thief",
+       4
+      ],
+      [
+       "Archer",
+       2
+      ],
+      [
+       "Summoner",
+       2
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 2,
+   "pack": "II-A",
+   "order": 24,
+   "kind": "story",
+   "depth": 11680,
+   "rows": 168,
+   "fits": true,
+   "spare": 6840,
+   "with_underside": 13128,
+   "optional_group": null,
+   "surfaces": {
+    "wooden floor": 6,
+    "stone floor": 33,
+    "roof": 24
+   },
+   "auto_tags": [
+    "toits",
+    "pluie",
+    "nuit"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 41,
+   "name": "Besrodio's House",
+   "battles": [],
+   "fields": [],
+   "scenes": [],
+   "optional": [
+    {
+     "scenario": "0D2",
+     "chapter": 4,
+     "battle": false
+    },
+    {
+     "scenario": "0D4",
+     "chapter": 4,
+     "battle": false
+    },
+    {
+     "scenario": "0D6",
+     "chapter": 4,
+     "battle": false
+    },
+    {
+     "scenario": "0D8",
+     "chapter": 4,
+     "battle": false
+    }
+   ],
+   "unplaced": [
+    "09F"
+   ],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": null,
+   "kind": "optional",
+   "depth": 13104,
+   "rows": 160,
+   "fits": true,
+   "spare": 5416,
+   "with_underside": 13608,
+   "optional_group": null,
+   "surfaces": {
+    "wooden floor": 37,
+    "book": 7,
+    "rug": 9
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 43,
+   "name": "Port of Warjilis",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "0AB",
+     "progress": 25,
+     "chapter": 2
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 2,
+   "pack": "II-B",
+   "order": 25,
+   "kind": "scene",
+   "depth": 16344,
+   "rows": 190,
+   "fits": true,
+   "spare": 2176,
+   "with_underside": 17944,
+   "optional_group": null,
+   "surfaces": {
+    "sea": 36,
+    "wooden floor": 4,
+    "stone floor": 33,
+    "deck": 24,
+    "bridge": 2,
+    "roof": 8
+   },
+   "auto_tags": [
+    "eau",
+    "toits",
+    "pont",
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      13,
+      4,
+      6
+     ],
+     [
+      14,
+      4,
+      6
+     ]
+    ],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      0,
+      5
+     ],
+     [
+      0,
+      5
+     ],
+     [
+      0,
+      5
+     ],
+     [
+      0,
+      5
+     ],
+     [
+      0,
+      5
+     ],
+     [
+      0,
+      5
+     ],
+     [
+      0,
+      5
+     ],
+     [
+      0,
+      5
+     ],
+     [
+      0,
+      5
+     ],
+     [
+      0,
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "map": 44,
+   "name": "Bervenia Free City",
+   "battles": [
+    {
+     "scenario": "14F",
+     "progress": 42,
+     "chapter": 4,
+     "entd": "1BB",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Meliadoul",
+       1
+      ],
+      [
+       "Summoner",
+       2
+      ],
+      [
+       "Archer",
+       2
+      ],
+      [
+       "Ninja",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-A",
+   "order": 42,
+   "kind": "story",
+   "depth": 18288,
+   "rows": 202,
+   "fits": true,
+   "spare": 232,
+   "with_underside": 21272,
+   "optional_group": null,
+   "surfaces": {
+    "roof": 23,
+    "stone floor": 34
+   },
+   "auto_tags": [
+    "toits"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 45,
+   "name": "Ruins of Zeltennia Castle's church",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "0FE",
+     "progress": 36,
+     "chapter": 3
+    },
+    {
+     "scenario": "12B",
+     "progress": 41,
+     "chapter": 4
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 3,
+   "pack": "III-B",
+   "order": 36,
+   "kind": "scene",
+   "depth": 15552,
+   "rows": 202,
+   "fits": true,
+   "spare": 2968,
+   "with_underside": 18168,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 35
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 46,
+   "name": "Cemetery of Heavenly Knight, Balbanes",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "1AF",
+     "progress": 51,
+     "chapter": 4
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-B",
+   "order": 51,
+   "kind": "scene",
+   "depth": 14992,
+   "rows": 202,
+   "fits": true,
+   "spare": 3528,
+   "with_underside": 16696,
+   "optional_group": null,
+   "surfaces": {
+    "tree": 4,
+    "stone floor": 3,
+    "tombstone": 3,
+    "lake": 12
+   },
+   "auto_tags": [
+    "eau",
+    "cimetière",
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      5,
+      4,
+      3
+     ]
+    ],
+    "texture": []
+   }
+  },
+  {
+   "map": 47,
+   "name": "Zarghidas Trade City",
+   "battles": [],
+   "fields": [],
+   "scenes": [],
+   "optional": [
+    {
+     "scenario": "0DA",
+     "chapter": 4,
+     "battle": true
+    }
+   ],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": null,
+   "kind": "optional",
+   "depth": 17256,
+   "rows": 202,
+   "fits": true,
+   "spare": 1264,
+   "with_underside": 22648,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 49,
+    "roof": 53,
+    "wasteland": 35
+   },
+   "auto_tags": [
+    "toits",
+    "désert",
+    "animé"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      1,
+      4
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 48,
+   "name": "Slums of Zarghidas",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "1CA",
+     "progress": 47,
+     "chapter": 4
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-B",
+   "order": 47,
+   "kind": "scene",
+   "depth": 16952,
+   "rows": 198,
+   "fits": true,
+   "spare": 1568,
+   "with_underside": 20248,
+   "optional_group": null,
+   "surfaces": {
+    "river": 21,
+    "roof": 51,
+    "stone floor": 60,
+    "wooden floor": 2
+   },
+   "auto_tags": [
+    "eau",
+    "toits",
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      10,
+      4,
+      4
+     ]
+    ],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 49,
+   "name": "Fort Zeakden",
+   "battles": [
+    {
+     "scenario": "04E",
+     "progress": 13,
+     "chapter": 1,
+     "entd": "191",
+     "weather": 2,
+     "time": 0,
+     "enemies": [
+      [
+       "Algus",
+       1
+      ],
+      [
+       "Zalbag",
+       1
+      ],
+      [
+       "Knight",
+       5
+      ],
+      [
+       "Wizard",
+       2
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "059",
+     "progress": 13,
+     "chapter": 1
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 1,
+   "pack": "I",
+   "order": 13,
+   "kind": "story",
+   "depth": 15560,
+   "rows": 186,
+   "fits": true,
+   "spare": 2960,
+   "with_underside": 16400,
+   "optional_group": null,
+   "surfaces": {
+    "snow": 115,
+    "wooden floor": 2
+   },
+   "auto_tags": [
+    "neige"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 50,
+   "name": "St. Murond Temple",
+   "battles": [
+    {
+     "scenario": "1BB",
+     "progress": 52,
+     "chapter": 4,
+     "entd": "1CC",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Geomancer",
+       2
+      ],
+      [
+       "Mediator",
+       2
+      ],
+      [
+       "Priest",
+       1
+      ],
+      [
+       "Summoner",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": 52,
+   "kind": "story",
+   "depth": 17216,
+   "rows": 202,
+   "fits": true,
+   "spare": 1304,
+   "with_underside": 18536,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 26,
+    "roof": 36,
+    "tree": 2
+   },
+   "auto_tags": [
+    "toits"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 51,
+   "name": "St. Murond Temple",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "1B9",
+     "progress": 52,
+     "chapter": 4
+    },
+    {
+     "scenario": "1C8",
+     "progress": 52,
+     "chapter": 4
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": 52,
+   "kind": "scene",
+   "depth": 18328,
+   "rows": 190,
+   "fits": true,
+   "spare": 192,
+   "with_underside": 18744,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 63,
+    "rug": 22,
+    "furniture": 9
+   },
+   "auto_tags": [
+    "animé"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      1,
+      3
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 52,
+   "name": "Chapel of St. Murond Temple",
+   "battles": [
+    {
+     "scenario": "1C3",
+     "progress": 52,
+     "chapter": 4,
+     "entd": "1CE",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Vormav",
+       1
+      ],
+      [
+       "Zalbag Zombie",
+       2
+      ],
+      [
+       "Archaic Demon",
+       2
+      ],
+      [
+       "Ultima Demon",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": 52,
+   "kind": "story",
+   "depth": 17856,
+   "rows": 184,
+   "fits": true,
+   "spare": 664,
+   "with_underside": 18192,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 80,
+    "rug": 10,
+    "coffin": 2
+   },
+   "auto_tags": [
+    "cimetière",
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      0,
+      3,
+      3
+     ],
+     [
+      4,
+      3,
+      3
+     ],
+     [
+      3,
+      3,
+      3
+     ],
+     [
+      5,
+      3,
+      3
+     ],
+     [
+      10,
+      3,
+      3
+     ]
+    ],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      1,
+      3
+     ],
+     [
+      1,
+      3
+     ],
+     [
+      1,
+      3
+     ],
+     [
+      1,
+      3
+     ]
+    ]
+   }
+  },
+  {
+   "map": 53,
+   "name": "Entrance to Death City",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "134",
+     "progress": 53,
+     "chapter": 4
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": 53,
+   "kind": "scene",
+   "depth": 15984,
+   "rows": 164,
+   "fits": true,
+   "spare": 2536,
+   "with_underside": 17328,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 65
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [
+     [
+      1,
+      0,
+      0
+     ]
+    ],
+    "texture": []
+   }
+  },
+  {
+   "map": 54,
+   "name": "Lost Sacred Precincts",
+   "battles": [
+    {
+     "scenario": "13A",
+     "progress": 53,
+     "chapter": 4,
+     "entd": "1B7",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Balk",
+       1
+      ],
+      [
+       "Chemist",
+       1
+      ],
+      [
+       "Hyudra",
+       1
+      ],
+      [
+       "Hydra",
+       1
+      ],
+      [
+       "Tiamat",
+       1
+      ],
+      [
+       "Dark Behemoth",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": 53,
+   "kind": "story",
+   "depth": 17992,
+   "rows": 202,
+   "fits": true,
+   "spare": 528,
+   "with_underside": 20112,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 68,
+    "roof": 33,
+    "wooden floor": 14
+   },
+   "auto_tags": [
+    "toits"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 55,
+   "name": "Graveyard of Airships",
+   "battles": [
+    {
+     "scenario": "13E",
+     "progress": 53,
+     "chapter": 4,
+     "entd": "1B8",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Vormav",
+       1
+      ],
+      [
+       "Hashmalum",
+       1
+      ],
+      [
+       "Ajora",
+       1
+      ],
+      [
+       "Alma 2C",
+       2
+      ]
+     ]
+    },
+    {
+     "scenario": "142",
+     "progress": 53,
+     "chapter": 4,
+     "entd": "1B9",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Ajora",
+       2
+      ],
+      [
+       "Altima First Form",
+       1
+      ],
+      [
+       "Altima Second Form",
+       1
+      ],
+      [
+       "Ultima Demon",
+       4
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": 53,
+   "kind": "story",
+   "depth": 17368,
+   "rows": 202,
+   "fits": true,
+   "spare": 1152,
+   "with_underside": 17368,
+   "optional_group": null,
+   "surfaces": {
+    "deck": 65,
+    "machine": 22
+   },
+   "auto_tags": [
+    "machines"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 56,
+   "name": "Orbonne Monastery",
+   "battles": [
+    {
+     "scenario": "003",
+     "progress": 0,
+     "chapter": 1,
+     "entd": "183",
+     "weather": 2,
+     "time": 0,
+     "enemies": [
+      [
+       "Delita",
+       1
+      ],
+      [
+       "Archer",
+       3
+      ],
+      [
+       "Knight",
+       1
+      ],
+      [
+       "Chemist",
+       1
+      ],
+      [
+       "Chocobo",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "074",
+     "progress": 14,
+     "chapter": 2
+    },
+    {
+     "scenario": "0F8",
+     "progress": 34,
+     "chapter": 3
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 1,
+   "pack": "I",
+   "order": 0,
+   "kind": "story",
+   "depth": 16312,
+   "rows": 184,
+   "fits": true,
+   "spare": 2208,
+   "with_underside": 18480,
+   "optional_group": null,
+   "surfaces": {
+    "sea": 20,
+    "wooden floor": 22,
+    "stone floor": 13,
+    "roof": 13
+   },
+   "auto_tags": [
+    "eau",
+    "toits",
+    "animé",
+    "pluie"
+   ],
+   "animations": {
+    "palette": [
+     [
+      5,
+      4,
+      3
+     ]
+    ],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      6,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      8,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 57,
+   "name": "Underground Book Storage, First Floor",
+   "battles": [
+    {
+     "scenario": "0F2",
+     "progress": 34,
+     "chapter": 3,
+     "entd": "1A8",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Wiegraf",
+       1
+      ],
+      [
+       "Knight",
+       4
+      ],
+      [
+       "Archer",
+       2
+      ],
+      [
+       "Wizard",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "0E8",
+     "progress": 34,
+     "chapter": 3
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 3,
+   "pack": "III-A",
+   "order": 34,
+   "kind": "story",
+   "depth": 16360,
+   "rows": 196,
+   "fits": true,
+   "spare": 2160,
+   "with_underside": 16992,
+   "optional_group": null,
+   "surfaces": {
+    "wooden floor": 12,
+    "book": 3,
+    "furniture": 5
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 58,
+   "name": "Underground Book Storage, Second Floor",
+   "battles": [
+    {
+     "scenario": "0EA",
+     "progress": 34,
+     "chapter": 3,
+     "entd": "1A6",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Izlude",
+       1
+      ],
+      [
+       "Lancer",
+       3
+      ],
+      [
+       "Time Mage",
+       2
+      ],
+      [
+       "Chemist",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 3,
+   "pack": "III-A",
+   "order": 34,
+   "kind": "story",
+   "depth": 15984,
+   "rows": 196,
+   "fits": true,
+   "spare": 2536,
+   "with_underside": 20952,
+   "optional_group": null,
+   "surfaces": {
+    "furniture": 23,
+    "book": 1
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 59,
+   "name": "Underground Book Storage, Third Floor",
+   "battles": [
+    {
+     "scenario": "0ED",
+     "progress": 34,
+     "chapter": 3,
+     "entd": "1A7",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Izlude",
+       1
+      ],
+      [
+       "Knight",
+       2
+      ],
+      [
+       "Archer",
+       2
+      ],
+      [
+       "Summoner",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 3,
+   "pack": "III-A",
+   "order": 34,
+   "kind": "story",
+   "depth": 14916,
+   "rows": 183,
+   "fits": true,
+   "spare": 3604,
+   "with_underside": 17360,
+   "optional_group": null,
+   "surfaces": {
+    "book": 88,
+    "stone floor": 41
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 60,
+   "name": "Underground Book Storage, Fourth Floor",
+   "battles": [
+    {
+     "scenario": "12D",
+     "progress": 53,
+     "chapter": 4,
+     "entd": "1B3",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Rofel",
+       1
+      ],
+      [
+       "Knight",
+       3
+      ],
+      [
+       "Monk",
+       2
+      ],
+      [
+       "Archer",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": 53,
+   "kind": "story",
+   "depth": 14936,
+   "rows": 186,
+   "fits": true,
+   "spare": 3584,
+   "with_underside": 17744,
+   "optional_group": null,
+   "surfaces": {
+    "book": 28,
+    "stone floor": 61,
+    "furniture": 4
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 61,
+   "name": "Underground Book Storage, Fifth Floor",
+   "battles": [
+    {
+     "scenario": "130",
+     "progress": 53,
+     "chapter": 4,
+     "entd": "1B4",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Rofel",
+       1
+      ],
+      [
+       "Wizard",
+       2
+      ],
+      [
+       "Summoner",
+       2
+      ],
+      [
+       "Time Mage",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": 53,
+   "kind": "story",
+   "depth": 18008,
+   "rows": 192,
+   "fits": true,
+   "spare": 512,
+   "with_underside": 20008,
+   "optional_group": null,
+   "surfaces": {
+    "book": 62,
+    "wooden floor": 34
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 62,
+   "name": "Chapel of Orbonne Monastery",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "001",
+     "progress": 0,
+     "chapter": 1
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 1,
+   "pack": "I",
+   "order": 0,
+   "kind": "scene",
+   "depth": 18432,
+   "rows": 180,
+   "fits": true,
+   "spare": 88,
+   "with_underside": 19888,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 67,
+    "rug": 21,
+    "wooden floor": 3
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      3
+     ],
+     [
+      6,
+      3
+     ],
+     [
+      23,
+      3
+     ],
+     [
+      24,
+      3
+     ]
+    ]
+   }
+  },
+  {
+   "map": 63,
+   "name": "Golgorand Execution Site",
+   "battles": [
+    {
+     "scenario": "0B4",
+     "progress": 28,
+     "chapter": 2,
+     "entd": "19E",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Gafgarion",
+       1
+      ],
+      [
+       "Knight",
+       3
+      ],
+      [
+       "Archer",
+       2
+      ],
+      [
+       "Time Mage",
+       2
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 2,
+   "pack": "II-B",
+   "order": 28,
+   "kind": "story",
+   "depth": 15272,
+   "rows": 190,
+   "fits": true,
+   "spare": 3248,
+   "with_underside": 16840,
+   "optional_group": null,
+   "surfaces": {
+    "wooden floor": 22,
+    "stone floor": 4
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 64,
+   "name": "In front of Bethla Garrison's Sluice",
+   "battles": [
+    {
+     "scenario": "16F",
+     "progress": 46,
+     "chapter": 4,
+     "entd": "1C2",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Knight",
+       4
+      ],
+      [
+       "Archer",
+       2
+      ],
+      [
+       "Wizard",
+       2
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [
+    "1EA"
+   ],
+   "chapter": 4,
+   "pack": "IV-A",
+   "order": 46,
+   "kind": "story",
+   "depth": 14696,
+   "rows": 186,
+   "fits": true,
+   "spare": 3824,
+   "with_underside": 18056,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 33,
+    "lake": 18,
+    "sand": 12,
+    "wooden floor": 2,
+    "iron plate": 2,
+    "river": 17,
+    "bridge": 2
+   },
+   "auto_tags": [
+    "eau",
+    "pont",
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      3,
+      3,
+      3
+     ],
+     [
+      11,
+      3,
+      3
+     ],
+     [
+      14,
+      3,
+      4
+     ]
+    ],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 65,
+   "name": "Granary of Bethla Garrison",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "175",
+     "progress": 46,
+     "chapter": 4
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-A",
+   "order": 46,
+   "kind": "scene",
+   "depth": 10720,
+   "rows": 148,
+   "fits": true,
+   "spare": 7800,
+   "with_underside": 11976,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 28,
+    "wooden floor": 5,
+    "furniture": 2
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 66,
+   "name": "South Wall of Bethla Garrison",
+   "battles": [
+    {
+     "scenario": "167",
+     "progress": 46,
+     "chapter": 4,
+     "entd": "1C0",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Knight",
+       3
+      ],
+      [
+       "Archer",
+       2
+      ],
+      [
+       "Ninja",
+       1
+      ],
+      [
+       "Thief",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-A",
+   "order": 46,
+   "kind": "story",
+   "depth": 17888,
+   "rows": 190,
+   "fits": true,
+   "spare": 632,
+   "with_underside": 19072,
+   "optional_group": null,
+   "surfaces": {
+    "wasteland": 16
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 67,
+   "name": "North Wall of Bethla Garrison",
+   "battles": [
+    {
+     "scenario": "16A",
+     "progress": 46,
+     "chapter": 4,
+     "entd": "1C1",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Archer",
+       2
+      ],
+      [
+       "Lancer",
+       2
+      ],
+      [
+       "Summoner",
+       1
+      ],
+      [
+       "Monk",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-A",
+   "order": 46,
+   "kind": "story",
+   "depth": 18520,
+   "rows": 202,
+   "fits": true,
+   "spare": 0,
+   "with_underside": 20104,
+   "optional_group": null,
+   "surfaces": {
+    "wasteland": 24
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 68,
+   "name": "Bethla Garrison",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "0CA",
+     "progress": 30,
+     "chapter": 3
+    },
+    {
+     "scenario": "165",
+     "progress": 46,
+     "chapter": 4
+    },
+    {
+     "scenario": "177",
+     "progress": 46,
+     "chapter": 4
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 3,
+   "pack": "III-A",
+   "order": 30,
+   "kind": "scene",
+   "depth": 14784,
+   "rows": 174,
+   "fits": true,
+   "spare": 3736,
+   "with_underside": 15488,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 39,
+    "furniture": 13,
+    "book": 1,
+    "rug": 23
+   },
+   "auto_tags": [
+    "animé"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      2,
+      3
+     ],
+     [
+      2,
+      3
+     ],
+     [
+      2,
+      3
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 69,
+   "name": "Murond Death City",
+   "battles": [
+    {
+     "scenario": "136",
+     "progress": 53,
+     "chapter": 4,
+     "entd": "1B6",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Kletian",
+       1
+      ],
+      [
+       "Time Mage",
+       2
+      ],
+      [
+       "Ninja",
+       2
+      ],
+      [
+       "Samurai",
+       2
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": 53,
+   "kind": "story",
+   "depth": 15808,
+   "rows": 186,
+   "fits": true,
+   "spare": 2712,
+   "with_underside": 16696,
+   "optional_group": null,
+   "surfaces": {
+    "wasteland": 69,
+    "stone floor": 56,
+    "wooden floor": 8
+   },
+   "auto_tags": [
+    "désert"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 70,
+   "name": "Nelveska Temple",
+   "battles": [],
+   "fields": [],
+   "scenes": [],
+   "optional": [
+    {
+     "scenario": "1E4",
+     "chapter": 4,
+     "battle": true
+    },
+    {
+     "scenario": "1E8",
+     "chapter": 4,
+     "battle": false
+    }
+   ],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": null,
+   "kind": "optional",
+   "depth": 11152,
+   "rows": 168,
+   "fits": true,
+   "spare": 7368,
+   "with_underside": 13328,
+   "optional_group": "nelveska temple",
+   "surfaces": {
+    "sand": 11,
+    "stone floor": 28
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 71,
+   "name": "Dolbodar Swamp",
+   "battles": [],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": null,
+   "pack": null,
+   "order": null,
+   "kind": "other",
+   "depth": 11600,
+   "rows": 124,
+   "fits": true,
+   "spare": 6920,
+   "with_underside": 12568,
+   "optional_group": null,
+   "surfaces": {
+    "marsh": 51,
+    "water plant": 5
+   },
+   "auto_tags": [
+    "eau",
+    "marais",
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      9,
+      4,
+      3
+     ]
+    ],
+    "texture": [
+     [
+      1,
+      8
+     ],
+     [
+      1,
+      8
+     ],
+     [
+      1,
+      8
+     ],
+     [
+      1,
+      8
+     ],
+     [
+      1,
+      8
+     ]
+    ]
+   }
+  },
+  {
+   "map": 72,
+   "name": "Fovoham Plains",
+   "battles": [],
+   "fields": [
+    {
+     "chapter": 1,
+     "location": "Fovoham Plains",
+     "formations": 4,
+     "enemies": [
+      [
+       "Pisco Demon",
+       8
+      ],
+      [
+       "Squidlarkin",
+       8
+      ],
+      [
+       "Flotiball",
+       7
+      ],
+      [
+       "Ahriman",
+       5
+      ],
+      [
+       "Juravis",
+       4
+      ],
+      [
+       "Mindflare",
+       3
+      ],
+      [
+       "Goblin",
+       2
+      ],
+      [
+       "Bull Demon",
+       2
+      ],
+      [
+       "Oracle",
+       2
+      ],
+      [
+       "Morbol",
+       2
+      ],
+      [
+       "Red Panther",
+       1
+      ],
+      [
+       "Black Chocobo",
+       1
+      ],
+      [
+       "Cocatoris",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 2,
+     "location": "Fovoham Plains",
+     "formations": 5,
+     "enemies": [
+      [
+       "Squidlarkin",
+       12
+      ],
+      [
+       "Pisco Demon",
+       11
+      ],
+      [
+       "Flotiball",
+       8
+      ],
+      [
+       "Juravis",
+       5
+      ],
+      [
+       "Ahriman",
+       5
+      ],
+      [
+       "Mindflare",
+       3
+      ],
+      [
+       "Goblin",
+       2
+      ],
+      [
+       "Bull Demon",
+       2
+      ],
+      [
+       "Thief",
+       2
+      ],
+      [
+       "Oracle",
+       2
+      ],
+      [
+       "Morbol",
+       2
+      ],
+      [
+       "Red Panther",
+       1
+      ],
+      [
+       "Black Chocobo",
+       1
+      ],
+      [
+       "Cocatoris",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 3,
+     "location": "Fovoham Plains",
+     "formations": 5,
+     "enemies": [
+      [
+       "Squidlarkin",
+       12
+      ],
+      [
+       "Pisco Demon",
+       11
+      ],
+      [
+       "Flotiball",
+       8
+      ],
+      [
+       "Juravis",
+       5
+      ],
+      [
+       "Ahriman",
+       5
+      ],
+      [
+       "Mindflare",
+       3
+      ],
+      [
+       "Goblin",
+       2
+      ],
+      [
+       "Bull Demon",
+       2
+      ],
+      [
+       "Thief",
+       2
+      ],
+      [
+       "Oracle",
+       2
+      ],
+      [
+       "Morbol",
+       2
+      ],
+      [
+       "Red Panther",
+       1
+      ],
+      [
+       "Black Chocobo",
+       1
+      ],
+      [
+       "Cocatoris",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 4,
+     "location": "Fovoham Plains",
+     "formations": 13,
+     "enemies": [
+      [
+       "Squidlarkin",
+       17
+      ],
+      [
+       "Flotiball",
+       15
+      ],
+      [
+       "Juravis",
+       14
+      ],
+      [
+       "Bull Demon",
+       12
+      ],
+      [
+       "Mindflare",
+       12
+      ],
+      [
+       "Ahriman",
+       12
+      ],
+      [
+       "Pisco Demon",
+       11
+      ],
+      [
+       "Steel Hawk",
+       8
+      ],
+      [
+       "Sacred",
+       5
+      ],
+      [
+       "Archer",
+       5
+      ],
+      [
+       "Knight",
+       5
+      ],
+      [
+       "Cocatoris",
+       5
+      ],
+      [
+       "Goblin",
+       4
+      ],
+      [
+       "Monk",
+       4
+      ],
+      [
+       "Red Panther",
+       3
+      ],
+      [
+       "Summoner",
+       3
+      ],
+      [
+       "Minitaurus",
+       3
+      ],
+      [
+       "Wizard",
+       3
+      ],
+      [
+       "Time Mage",
+       3
+      ],
+      [
+       "Thief",
+       2
+      ],
+      [
+       "Oracle",
+       2
+      ],
+      [
+       "Morbol",
+       2
+      ],
+      [
+       "Vampire",
+       1
+      ],
+      [
+       "Gobbledeguck",
+       1
+      ],
+      [
+       "Black Chocobo",
+       1
+      ],
+      [
+       "Plague",
+       1
+      ]
+     ]
+    }
+   ],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 1,
+   "pack": "I",
+   "order": 0,
+   "kind": "random",
+   "depth": 16384,
+   "rows": 192,
+   "fits": true,
+   "spare": 2136,
+   "with_underside": 19480,
+   "optional_group": null,
+   "surfaces": {
+    "sea": 15
+   },
+   "auto_tags": [
+    "eau",
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      3,
+      4,
+      6
+     ]
+    ],
+    "texture": [
+     [
+      2,
+      10
+     ],
+     [
+      2,
+      10
+     ],
+     [
+      2,
+      10
+     ],
+     [
+      2,
+      10
+     ],
+     [
+      2,
+      10
+     ],
+     [
+      2,
+      10
+     ],
+     [
+      2,
+      10
+     ],
+     [
+      2,
+      10
+     ],
+     [
+      2,
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "map": 73,
+   "name": "Inside of Windmill Shed",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "044",
+     "progress": 12,
+     "chapter": 1
+    },
+    {
+     "scenario": "04C",
+     "progress": 12,
+     "chapter": 1
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 1,
+   "pack": "I",
+   "order": 12,
+   "kind": "scene",
+   "depth": 12976,
+   "rows": 154,
+   "fits": true,
+   "spare": 5544,
+   "with_underside": 14944,
+   "optional_group": null,
+   "surfaces": {
+    "wooden floor": 11,
+    "stone floor": 32
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 74,
+   "name": "Sweegy Woods",
+   "battles": [
+    {
+     "scenario": "01E",
+     "progress": 4,
+     "chapter": 1,
+     "entd": "180",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Goblin",
+       2
+      ],
+      [
+       "Bomb",
+       2
+      ],
+      [
+       "Black Goblin",
+       1
+      ],
+      [
+       "Red Panther",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [
+    {
+     "chapter": 1,
+     "location": "Sweegy Woods",
+     "formations": 3,
+     "enemies": [
+      [
+       "Black Goblin",
+       7
+      ],
+      [
+       "Skeleton",
+       7
+      ],
+      [
+       "Bomb",
+       6
+      ],
+      [
+       "Monk",
+       3
+      ],
+      [
+       "Chocobo",
+       2
+      ],
+      [
+       "Bull Demon",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 2,
+     "location": "Sweegy Woods",
+     "formations": 3,
+     "enemies": [
+      [
+       "Black Goblin",
+       7
+      ],
+      [
+       "Skeleton",
+       7
+      ],
+      [
+       "Bomb",
+       6
+      ],
+      [
+       "Monk",
+       3
+      ],
+      [
+       "Chocobo",
+       2
+      ],
+      [
+       "Bull Demon",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 3,
+     "location": "Sweegy Woods",
+     "formations": 3,
+     "enemies": [
+      [
+       "Black Goblin",
+       7
+      ],
+      [
+       "Skeleton",
+       7
+      ],
+      [
+       "Bomb",
+       6
+      ],
+      [
+       "Monk",
+       3
+      ],
+      [
+       "Chocobo",
+       2
+      ],
+      [
+       "Bull Demon",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 4,
+     "location": "Sweegy Woods",
+     "formations": 9,
+     "enemies": [
+      [
+       "Black Goblin",
+       13
+      ],
+      [
+       "Skeleton",
+       10
+      ],
+      [
+       "Bomb",
+       6
+      ],
+      [
+       "Archer",
+       5
+      ],
+      [
+       "Woodman",
+       5
+      ],
+      [
+       "Living Bone",
+       5
+      ],
+      [
+       "Grenade",
+       5
+      ],
+      [
+       "Goblin",
+       4
+      ],
+      [
+       "Gobbledeguck",
+       4
+      ],
+      [
+       "Wizard",
+       4
+      ],
+      [
+       "Explosive",
+       4
+      ],
+      [
+       "Squire",
+       3
+      ],
+      [
+       "Bone Snatch",
+       3
+      ],
+      [
+       "Monk",
+       3
+      ],
+      [
+       "Knight",
+       3
+      ],
+      [
+       "Bull Demon",
+       2
+      ],
+      [
+       "Chocobo",
+       2
+      ],
+      [
+       "Trent",
+       1
+      ],
+      [
+       "Black Chocobo",
+       1
+      ],
+      [
+       "Red Panther",
+       1
+      ],
+      [
+       "Red Chocobo",
+       1
+      ],
+      [
+       "Cuar",
+       1
+      ],
+      [
+       "Vampire",
+       1
+      ],
+      [
+       "Summoner",
+       1
+      ],
+      [
+       "Geomancer",
+       1
+      ],
+      [
+       "Time Mage",
+       1
+      ],
+      [
+       "Oracle",
+       1
+      ]
+     ]
+    }
+   ],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 1,
+   "pack": "I",
+   "order": 4,
+   "kind": "both",
+   "depth": 16272,
+   "rows": 190,
+   "fits": true,
+   "spare": 2248,
+   "with_underside": 19104,
+   "optional_group": null,
+   "surfaces": {
+    "swamp": 28,
+    "tree": 5,
+    "bridge": 7
+   },
+   "auto_tags": [
+    "marais",
+    "pont",
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      9,
+      4,
+      4
+     ]
+    ],
+    "texture": [
+     [
+      1,
+      7
+     ],
+     [
+      1,
+      7
+     ],
+     [
+      1,
+      7
+     ],
+     [
+      1,
+      7
+     ],
+     [
+      1,
+      7
+     ],
+     [
+      1,
+      7
+     ],
+     [
+      1,
+      7
+     ],
+     [
+      1,
+      7
+     ],
+     [
+      1,
+      7
+     ],
+     [
+      1,
+      7
+     ],
+     [
+      1,
+      7
+     ],
+     [
+      0,
+      10
+     ],
+     [
+      0,
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "map": 75,
+   "name": "Bervenia Volcano",
+   "battles": [],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": null,
+   "pack": null,
+   "order": null,
+   "kind": "other",
+   "depth": 13824,
+   "rows": 184,
+   "fits": true,
+   "spare": 4696,
+   "with_underside": 17440,
+   "optional_group": null,
+   "surfaces": {
+    "lava rocks": 76,
+    "lava": 44
+   },
+   "auto_tags": [
+    "lave",
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      1,
+      3,
+      5
+     ],
+     [
+      2,
+      3,
+      5
+     ]
+    ],
+    "texture": [
+     [
+      1,
+      10
+     ],
+     [
+      1,
+      10
+     ],
+     [
+      1,
+      10
+     ],
+     [
+      1,
+      10
+     ],
+     [
+      1,
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "map": 76,
+   "name": "Zeklaus Desert",
+   "battles": [],
+   "fields": [
+    {
+     "chapter": 1,
+     "location": "Zeklaus Desert",
+     "formations": 6,
+     "enemies": [
+      [
+       "Bone Snatch",
+       16
+      ],
+      [
+       "Skeleton",
+       8
+      ],
+      [
+       "Bull Demon",
+       7
+      ],
+      [
+       "Black Goblin",
+       6
+      ],
+      [
+       "Grenade",
+       6
+      ],
+      [
+       "Juravis",
+       6
+      ],
+      [
+       "Steel Hawk",
+       5
+      ],
+      [
+       "Bomb",
+       5
+      ],
+      [
+       "Wizard",
+       3
+      ],
+      [
+       "Archer",
+       1
+      ],
+      [
+       "Knight",
+       1
+      ],
+      [
+       "Summoner",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 2,
+     "location": "Zeklaus Desert",
+     "formations": 6,
+     "enemies": [
+      [
+       "Bone Snatch",
+       16
+      ],
+      [
+       "Skeleton",
+       8
+      ],
+      [
+       "Bull Demon",
+       7
+      ],
+      [
+       "Black Goblin",
+       6
+      ],
+      [
+       "Grenade",
+       6
+      ],
+      [
+       "Juravis",
+       6
+      ],
+      [
+       "Steel Hawk",
+       5
+      ],
+      [
+       "Bomb",
+       5
+      ],
+      [
+       "Wizard",
+       3
+      ],
+      [
+       "Archer",
+       1
+      ],
+      [
+       "Knight",
+       1
+      ],
+      [
+       "Summoner",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 3,
+     "location": "Zeklaus Desert",
+     "formations": 6,
+     "enemies": [
+      [
+       "Bone Snatch",
+       16
+      ],
+      [
+       "Skeleton",
+       8
+      ],
+      [
+       "Bull Demon",
+       7
+      ],
+      [
+       "Black Goblin",
+       6
+      ],
+      [
+       "Grenade",
+       6
+      ],
+      [
+       "Juravis",
+       6
+      ],
+      [
+       "Steel Hawk",
+       5
+      ],
+      [
+       "Bomb",
+       5
+      ],
+      [
+       "Wizard",
+       3
+      ],
+      [
+       "Archer",
+       1
+      ],
+      [
+       "Knight",
+       1
+      ],
+      [
+       "Summoner",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 4,
+     "location": "Zeklaus Desert",
+     "formations": 13,
+     "enemies": [
+      [
+       "Minitaurus",
+       18
+      ],
+      [
+       "Bone Snatch",
+       16
+      ],
+      [
+       "Bull Demon",
+       15
+      ],
+      [
+       "Grenade",
+       10
+      ],
+      [
+       "Juravis",
+       8
+      ],
+      [
+       "Explosive",
+       8
+      ],
+      [
+       "Skeleton",
+       8
+      ],
+      [
+       "Cocatoris",
+       7
+      ],
+      [
+       "Wizard",
+       7
+      ],
+      [
+       "Black Goblin",
+       6
+      ],
+      [
+       "Steel Hawk",
+       6
+      ],
+      [
+       "Bomb",
+       5
+      ],
+      [
+       "Living Bone",
+       5
+      ],
+      [
+       "Archer",
+       4
+      ],
+      [
+       "Dragon",
+       3
+      ],
+      [
+       "Ninja",
+       3
+      ],
+      [
+       "Behemoth",
+       3
+      ],
+      [
+       "Red Dragon",
+       2
+      ],
+      [
+       "Summoner",
+       2
+      ],
+      [
+       "Monk",
+       2
+      ],
+      [
+       "Knight",
+       1
+      ],
+      [
+       "Red Chocobo",
+       1
+      ],
+      [
+       "Sacred",
+       1
+      ]
+     ]
+    }
+   ],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 1,
+   "pack": "I",
+   "order": 0,
+   "kind": "random",
+   "depth": 14560,
+   "rows": 148,
+   "fits": true,
+   "spare": 3960,
+   "with_underside": 15616,
+   "optional_group": null,
+   "surfaces": {
+    "sand": 112,
+    "tree": 4
+   },
+   "auto_tags": [
+    "désert"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 77,
+   "name": "Lenalia Plateau",
+   "battles": [
+    {
+     "scenario": "03D",
+     "progress": 11,
+     "chapter": 1,
+     "entd": "18F",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Knight",
+       3
+      ],
+      [
+       "Wizard",
+       2
+      ],
+      [
+       "Time Mage",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [
+    {
+     "chapter": 1,
+     "location": "Lenalia Plateau",
+     "formations": 2,
+     "enemies": [
+      [
+       "Red Panther",
+       7
+      ],
+      [
+       "Chocobo",
+       5
+      ],
+      [
+       "Black Goblin",
+       3
+      ],
+      [
+       "Goblin",
+       3
+      ],
+      [
+       "Pisco Demon",
+       2
+      ],
+      [
+       "Dragon",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 2,
+     "location": "Lenalia Plateau",
+     "formations": 4,
+     "enemies": [
+      [
+       "Red Panther",
+       9
+      ],
+      [
+       "Black Goblin",
+       8
+      ],
+      [
+       "Pisco Demon",
+       6
+      ],
+      [
+       "Chocobo",
+       5
+      ],
+      [
+       "Time Mage",
+       3
+      ],
+      [
+       "Goblin",
+       3
+      ],
+      [
+       "Knight",
+       3
+      ],
+      [
+       "Squidlarkin",
+       2
+      ],
+      [
+       "Priest",
+       2
+      ],
+      [
+       "Dragon",
+       1
+      ],
+      [
+       "Cuar",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 3,
+     "location": "Lenalia Plateau",
+     "formations": 4,
+     "enemies": [
+      [
+       "Red Panther",
+       9
+      ],
+      [
+       "Black Goblin",
+       8
+      ],
+      [
+       "Pisco Demon",
+       6
+      ],
+      [
+       "Chocobo",
+       5
+      ],
+      [
+       "Time Mage",
+       3
+      ],
+      [
+       "Goblin",
+       3
+      ],
+      [
+       "Knight",
+       3
+      ],
+      [
+       "Squidlarkin",
+       2
+      ],
+      [
+       "Priest",
+       2
+      ],
+      [
+       "Dragon",
+       1
+      ],
+      [
+       "Cuar",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 4,
+     "location": "Lenalia Plateau",
+     "formations": 9,
+     "enemies": [
+      [
+       "Red Panther",
+       11
+      ],
+      [
+       "Pisco Demon",
+       11
+      ],
+      [
+       "Calculator",
+       10
+      ],
+      [
+       "Squidlarkin",
+       9
+      ],
+      [
+       "Black Goblin",
+       8
+      ],
+      [
+       "Gobbledeguck",
+       6
+      ],
+      [
+       "Chocobo",
+       5
+      ],
+      [
+       "Ochu",
+       4
+      ],
+      [
+       "Morbol",
+       4
+      ],
+      [
+       "Priest",
+       4
+      ],
+      [
+       "Time Mage",
+       3
+      ],
+      [
+       "Geomancer",
+       3
+      ],
+      [
+       "Goblin",
+       3
+      ],
+      [
+       "Knight",
+       3
+      ],
+      [
+       "Archer",
+       3
+      ],
+      [
+       "Dragon",
+       2
+      ],
+      [
+       "Cuar",
+       2
+      ],
+      [
+       "Wizard",
+       2
+      ],
+      [
+       "Red Chocobo",
+       1
+      ],
+      [
+       "Vampire",
+       1
+      ],
+      [
+       "Black Chocobo",
+       1
+      ]
+     ]
+    }
+   ],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 1,
+   "pack": "I",
+   "order": 10,
+   "kind": "both",
+   "depth": 14672,
+   "rows": 174,
+   "fits": true,
+   "spare": 3848,
+   "with_underside": 15808,
+   "optional_group": null,
+   "surfaces": {
+    "lake": 26
+   },
+   "auto_tags": [
+    "eau",
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      4,
+      3,
+      12
+     ]
+    ],
+    "texture": [
+     [
+      2,
+      20
+     ]
+    ]
+   }
+  },
+  {
+   "map": 78,
+   "name": "Zigolis Swamp",
+   "battles": [
+    {
+     "scenario": "0A1",
+     "progress": 22,
+     "chapter": 2,
+     "entd": "19A",
+     "weather": 3,
+     "time": 0,
+     "enemies": [
+      [
+       "Skeleton",
+       2
+      ],
+      [
+       "Ghoul",
+       2
+      ],
+      [
+       "Bone Snatch",
+       1
+      ],
+      [
+       "Flotiball",
+       1
+      ],
+      [
+       "Morbol",
+       1
+      ],
+      [
+       "Uribo",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [
+    {
+     "chapter": 2,
+     "location": "Zigolis Swamp",
+     "formations": 4,
+     "enemies": [
+      [
+       "Ghoul",
+       12
+      ],
+      [
+       "Bone Snatch",
+       9
+      ],
+      [
+       "Skeleton",
+       6
+      ],
+      [
+       "Bull Demon",
+       4
+      ],
+      [
+       "Flotiball",
+       3
+      ],
+      [
+       "Time Mage",
+       3
+      ],
+      [
+       "Gust",
+       3
+      ],
+      [
+       "Cuar",
+       3
+      ],
+      [
+       "Bomb",
+       2
+      ],
+      [
+       "Red Panther",
+       2
+      ],
+      [
+       "Ahriman",
+       2
+      ],
+      [
+       "Morbol",
+       1
+      ],
+      [
+       "Minitaurus",
+       1
+      ],
+      [
+       "Geomancer",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 3,
+     "location": "Zigolis Swamp",
+     "formations": 4,
+     "enemies": [
+      [
+       "Ghoul",
+       12
+      ],
+      [
+       "Bone Snatch",
+       9
+      ],
+      [
+       "Skeleton",
+       6
+      ],
+      [
+       "Bull Demon",
+       4
+      ],
+      [
+       "Flotiball",
+       3
+      ],
+      [
+       "Time Mage",
+       3
+      ],
+      [
+       "Gust",
+       3
+      ],
+      [
+       "Cuar",
+       3
+      ],
+      [
+       "Bomb",
+       2
+      ],
+      [
+       "Red Panther",
+       2
+      ],
+      [
+       "Ahriman",
+       2
+      ],
+      [
+       "Morbol",
+       1
+      ],
+      [
+       "Minitaurus",
+       1
+      ],
+      [
+       "Geomancer",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 4,
+     "location": "Zigolis Swamp",
+     "formations": 9,
+     "enemies": [
+      [
+       "Ghoul",
+       14
+      ],
+      [
+       "Gust",
+       11
+      ],
+      [
+       "Bone Snatch",
+       9
+      ],
+      [
+       "Explosive",
+       7
+      ],
+      [
+       "Revnant",
+       7
+      ],
+      [
+       "Skeleton",
+       6
+      ],
+      [
+       "Morbol",
+       6
+      ],
+      [
+       "Archer",
+       5
+      ],
+      [
+       "Living Bone",
+       5
+      ],
+      [
+       "Bull Demon",
+       4
+      ],
+      [
+       "Cocatoris",
+       4
+      ],
+      [
+       "Flotiball",
+       3
+      ],
+      [
+       "Time Mage",
+       3
+      ],
+      [
+       "Ochu",
+       3
+      ],
+      [
+       "Cuar",
+       3
+      ],
+      [
+       "Bomb",
+       2
+      ],
+      [
+       "Red Panther",
+       2
+      ],
+      [
+       "Ahriman",
+       2
+      ],
+      [
+       "Juravis",
+       2
+      ],
+      [
+       "Wizard",
+       2
+      ],
+      [
+       "Knight",
+       2
+      ],
+      [
+       "Summoner",
+       1
+      ],
+      [
+       "Minitaurus",
+       1
+      ],
+      [
+       "Geomancer",
+       1
+      ],
+      [
+       "Vampire",
+       1
+      ],
+      [
+       "Steel Hawk",
+       1
+      ],
+      [
+       "Oracle",
+       1
+      ],
+      [
+       "Lancer",
+       1
+      ],
+      [
+       "Monk",
+       1
+      ],
+      [
+       "Samurai",
+       1
+      ],
+      [
+       "Squire",
+       1
+      ]
+     ]
+    }
+   ],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 2,
+   "pack": "II-A",
+   "order": 22,
+   "kind": "both",
+   "depth": 13528,
+   "rows": 148,
+   "fits": true,
+   "spare": 4992,
+   "with_underside": 14944,
+   "optional_group": null,
+   "surfaces": {
+    "wasteland": 24,
+    "poisoned marsh": 52,
+    "tree": 18
+   },
+   "auto_tags": [
+    "marais",
+    "forêt",
+    "animé",
+    "orage"
+   ],
+   "animations": {
+    "palette": [
+     [
+      5,
+      4,
+      4
+     ],
+     [
+      8,
+      4,
+      4
+     ],
+     [
+      13,
+      4,
+      4
+     ],
+     [
+      15,
+      4,
+      4
+     ]
+    ],
+    "texture": [
+     [
+      1,
+      8
+     ],
+     [
+      1,
+      8
+     ],
+     [
+      1,
+      8
+     ],
+     [
+      1,
+      8
+     ],
+     [
+      1,
+      8
+     ],
+     [
+      1,
+      8
+     ],
+     [
+      1,
+      8
+     ],
+     [
+      1,
+      8
+     ]
+    ]
+   }
+  },
+  {
+   "map": 79,
+   "name": "Yuguo Woods",
+   "battles": [
+    {
+     "scenario": "10F",
+     "progress": 39,
+     "chapter": 3,
+     "entd": "1AE",
+     "weather": 1,
+     "time": 1,
+     "enemies": [
+      [
+       "Fixed Male Wizard 42",
+       2
+      ],
+      [
+       "Fixed Female Time Mage 44",
+       2
+      ],
+      [
+       "Ghoul",
+       1
+      ],
+      [
+       "Gust",
+       1
+      ],
+      [
+       "Revnant",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [
+    {
+     "chapter": 3,
+     "location": "Yuguo Woods",
+     "formations": 4,
+     "enemies": [
+      [
+       "Ghoul",
+       12
+      ],
+      [
+       "Gust",
+       12
+      ],
+      [
+       "Black Goblin",
+       6
+      ],
+      [
+       "Skeleton",
+       6
+      ],
+      [
+       "Woodman",
+       5
+      ],
+      [
+       "Bone Snatch",
+       4
+      ],
+      [
+       "Time Mage",
+       1
+      ],
+      [
+       "Archer",
+       1
+      ],
+      [
+       "Trent",
+       1
+      ],
+      [
+       "Bomb",
+       1
+      ],
+      [
+       "Ninja",
+       1
+      ],
+      [
+       "Wizard",
+       1
+      ],
+      [
+       "Cuar",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 4,
+     "location": "Yuguo Woods",
+     "formations": 9,
+     "enemies": [
+      [
+       "Gust",
+       26
+      ],
+      [
+       "Ghoul",
+       25
+      ],
+      [
+       "Samurai",
+       14
+      ],
+      [
+       "Black Goblin",
+       6
+      ],
+      [
+       "Trent",
+       6
+      ],
+      [
+       "Skeleton",
+       6
+      ],
+      [
+       "Woodman",
+       5
+      ],
+      [
+       "Revnant",
+       5
+      ],
+      [
+       "Bone Snatch",
+       4
+      ],
+      [
+       "Cuar",
+       3
+      ],
+      [
+       "Chocobo",
+       3
+      ],
+      [
+       "Gobbledeguck",
+       2
+      ],
+      [
+       "Wizard",
+       2
+      ],
+      [
+       "Monk",
+       2
+      ],
+      [
+       "Time Mage",
+       1
+      ],
+      [
+       "Archer",
+       1
+      ],
+      [
+       "Summoner",
+       1
+      ],
+      [
+       "Bomb",
+       1
+      ],
+      [
+       "Ninja",
+       1
+      ],
+      [
+       "Taiju",
+       1
+      ],
+      [
+       "Vampire",
+       1
+      ],
+      [
+       "Oracle",
+       1
+      ],
+      [
+       "Geomancer",
+       1
+      ]
+     ]
+    }
+   ],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 3,
+   "pack": "III-B",
+   "order": 36,
+   "kind": "both",
+   "depth": 10284,
+   "rows": 159,
+   "fits": true,
+   "spare": 8236,
+   "with_underside": 11484,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 19,
+    "tree": 14
+   },
+   "auto_tags": [
+    "forêt",
+    "nuit"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 80,
+   "name": "Araguay Woods",
+   "battles": [
+    {
+     "scenario": "079",
+     "progress": 16,
+     "chapter": 2,
+     "entd": "194",
+     "weather": 1,
+     "time": 0,
+     "enemies": [
+      [
+       "Goblin",
+       5
+      ],
+      [
+       "Black Goblin",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [
+    {
+     "chapter": 2,
+     "location": "Araguay Woods",
+     "formations": 4,
+     "enemies": [
+      [
+       "Ghoul",
+       8
+      ],
+      [
+       "Bone Snatch",
+       6
+      ],
+      [
+       "Morbol",
+       6
+      ],
+      [
+       "Goblin",
+       5
+      ],
+      [
+       "Archer",
+       4
+      ],
+      [
+       "Cuar",
+       3
+      ],
+      [
+       "Skeleton",
+       3
+      ],
+      [
+       "Red Panther",
+       3
+      ],
+      [
+       "Juravis",
+       2
+      ],
+      [
+       "Black Goblin",
+       1
+      ],
+      [
+       "Gust",
+       1
+      ],
+      [
+       "Trent",
+       1
+      ],
+      [
+       "Knight",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 3,
+     "location": "Araguay Woods",
+     "formations": 4,
+     "enemies": [
+      [
+       "Ghoul",
+       8
+      ],
+      [
+       "Bone Snatch",
+       6
+      ],
+      [
+       "Morbol",
+       6
+      ],
+      [
+       "Goblin",
+       5
+      ],
+      [
+       "Archer",
+       4
+      ],
+      [
+       "Cuar",
+       3
+      ],
+      [
+       "Skeleton",
+       3
+      ],
+      [
+       "Red Panther",
+       3
+      ],
+      [
+       "Juravis",
+       2
+      ],
+      [
+       "Black Goblin",
+       1
+      ],
+      [
+       "Gust",
+       1
+      ],
+      [
+       "Trent",
+       1
+      ],
+      [
+       "Knight",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 4,
+     "location": "Araguay Woods",
+     "formations": 9,
+     "enemies": [
+      [
+       "Ninja",
+       14
+      ],
+      [
+       "Archer",
+       11
+      ],
+      [
+       "Ghoul",
+       10
+      ],
+      [
+       "Bone Snatch",
+       8
+      ],
+      [
+       "Morbol",
+       7
+      ],
+      [
+       "Goblin",
+       5
+      ],
+      [
+       "Skeleton",
+       5
+      ],
+      [
+       "Revnant",
+       5
+      ],
+      [
+       "Red Panther",
+       5
+      ],
+      [
+       "Cuar",
+       4
+      ],
+      [
+       "Gust",
+       4
+      ],
+      [
+       "Steel Hawk",
+       4
+      ],
+      [
+       "Taiju",
+       4
+      ],
+      [
+       "Black Goblin",
+       3
+      ],
+      [
+       "Juravis",
+       3
+      ],
+      [
+       "Trent",
+       3
+      ],
+      [
+       "Knight",
+       3
+      ],
+      [
+       "Living Bone",
+       2
+      ],
+      [
+       "Woodman",
+       2
+      ],
+      [
+       "Summoner",
+       2
+      ],
+      [
+       "Ochu",
+       1
+      ],
+      [
+       "Gobbledeguck",
+       1
+      ],
+      [
+       "Cocatoris",
+       1
+      ],
+      [
+       "Vampire",
+       1
+      ]
+     ]
+    }
+   ],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 2,
+   "pack": "II-A",
+   "order": 16,
+   "kind": "both",
+   "depth": 16328,
+   "rows": 166,
+   "fits": true,
+   "spare": 2192,
+   "with_underside": 21232,
+   "optional_group": null,
+   "surfaces": {
+    "tree": 10
+   },
+   "auto_tags": [
+    "forêt"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 81,
+   "name": "Grog Hill",
+   "battles": [
+    {
+     "scenario": "100",
+     "progress": 37,
+     "chapter": 3,
+     "entd": "1AA",
+     "weather": 3,
+     "time": 1,
+     "enemies": [
+      [
+       "Olan",
+       1
+      ],
+      [
+       "Squire",
+       2
+      ],
+      [
+       "Chemist",
+       2
+      ],
+      [
+       "Archer",
+       1
+      ],
+      [
+       "Thief",
+       1
+      ],
+      [
+       "Knight",
+       1
+      ],
+      [
+       "Chocobo",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [
+    {
+     "chapter": 3,
+     "location": "Grog Hill",
+     "formations": 6,
+     "enemies": [
+      [
+       "Grenade",
+       16
+      ],
+      [
+       "Chocobo",
+       14
+      ],
+      [
+       "Flotiball",
+       8
+      ],
+      [
+       "Cuar",
+       7
+      ],
+      [
+       "Bomb",
+       6
+      ],
+      [
+       "Red Panther",
+       5
+      ],
+      [
+       "Ahriman",
+       5
+      ],
+      [
+       "Knight",
+       3
+      ],
+      [
+       "Black Chocobo",
+       3
+      ],
+      [
+       "Woodman",
+       2
+      ],
+      [
+       "Geomancer",
+       2
+      ],
+      [
+       "Juravis",
+       2
+      ],
+      [
+       "Blue Dragon",
+       1
+      ],
+      [
+       "Priest",
+       1
+      ],
+      [
+       "Red Chocobo",
+       1
+      ],
+      [
+       "Samurai",
+       1
+      ],
+      [
+       "Bull Demon",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 4,
+     "location": "Grog Hill",
+     "formations": 13,
+     "enemies": [
+      [
+       "Grenade",
+       27
+      ],
+      [
+       "Chocobo",
+       19
+      ],
+      [
+       "Bull Demon",
+       17
+      ],
+      [
+       "Ahriman",
+       15
+      ],
+      [
+       "Flotiball",
+       14
+      ],
+      [
+       "Bomb",
+       12
+      ],
+      [
+       "Monk",
+       11
+      ],
+      [
+       "Cuar",
+       9
+      ],
+      [
+       "Red Panther",
+       5
+      ],
+      [
+       "Black Chocobo",
+       5
+      ],
+      [
+       "Knight",
+       3
+      ],
+      [
+       "Trent",
+       3
+      ],
+      [
+       "Oracle",
+       3
+      ],
+      [
+       "Revnant",
+       2
+      ],
+      [
+       "Woodman",
+       2
+      ],
+      [
+       "Geomancer",
+       2
+      ],
+      [
+       "Red Chocobo",
+       2
+      ],
+      [
+       "Archer",
+       2
+      ],
+      [
+       "Summoner",
+       2
+      ],
+      [
+       "Juravis",
+       2
+      ],
+      [
+       "Explosive",
+       2
+      ],
+      [
+       "Blue Dragon",
+       1
+      ],
+      [
+       "Gust",
+       1
+      ],
+      [
+       "Taiju",
+       1
+      ],
+      [
+       "Priest",
+       1
+      ],
+      [
+       "Black Goblin",
+       1
+      ],
+      [
+       "Goblin",
+       1
+      ],
+      [
+       "Wizard",
+       1
+      ],
+      [
+       "Samurai",
+       1
+      ]
+     ]
+    }
+   ],
+   "scenes": [
+    {
+     "scenario": "103",
+     "progress": 37,
+     "chapter": 3
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 3,
+   "pack": "III-B",
+   "order": 36,
+   "kind": "both",
+   "depth": 16816,
+   "rows": 202,
+   "fits": true,
+   "spare": 1704,
+   "with_underside": 19608,
+   "optional_group": null,
+   "surfaces": {
+    "thicket": 24,
+    "stone floor": 3
+   },
+   "auto_tags": [
+    "forêt",
+    "orage",
+    "nuit"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 82,
+   "name": "Bed Desert",
+   "battles": [
+    {
+     "scenario": "161",
+     "progress": 45,
+     "chapter": 4,
+     "entd": "1BF",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Balk",
+       3
+      ],
+      [
+       "Knight",
+       2
+      ],
+      [
+       "Archer",
+       2
+      ],
+      [
+       "Wizard",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [
+    {
+     "chapter": 4,
+     "location": "Bed Desert",
+     "formations": 9,
+     "enemies": [
+      [
+       "Grenade",
+       20
+      ],
+      [
+       "Dragon",
+       10
+      ],
+      [
+       "Flotiball",
+       9
+      ],
+      [
+       "Ahriman",
+       8
+      ],
+      [
+       "Bomb",
+       7
+      ],
+      [
+       "Bone Snatch",
+       6
+      ],
+      [
+       "Knight",
+       6
+      ],
+      [
+       "Archer",
+       6
+      ],
+      [
+       "Skeleton",
+       5
+      ],
+      [
+       "Geomancer",
+       5
+      ],
+      [
+       "Living Bone",
+       4
+      ],
+      [
+       "Explosive",
+       4
+      ],
+      [
+       "Behemoth",
+       3
+      ],
+      [
+       "Steel Hawk",
+       3
+      ],
+      [
+       "Red Panther",
+       2
+      ],
+      [
+       "Blue Dragon",
+       2
+      ],
+      [
+       "Wizard",
+       2
+      ],
+      [
+       "Oracle",
+       2
+      ],
+      [
+       "Summoner",
+       2
+      ],
+      [
+       "Thief",
+       1
+      ],
+      [
+       "King Behemoth",
+       1
+      ],
+      [
+       "Cuar",
+       1
+      ],
+      [
+       "Vampire",
+       1
+      ],
+      [
+       "Plague",
+       1
+      ],
+      [
+       "Minitaurus",
+       1
+      ],
+      [
+       "Bull Demon",
+       1
+      ]
+     ]
+    }
+   ],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-A",
+   "order": 45,
+   "kind": "both",
+   "depth": 12680,
+   "rows": 150,
+   "fits": true,
+   "spare": 5840,
+   "with_underside": 14576,
+   "optional_group": null,
+   "surfaces": {
+    "sand": 64,
+    "wooden floor": 13,
+    "stone floor": 9
+   },
+   "auto_tags": [
+    "désert"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 83,
+   "name": "Zirekile Falls",
+   "battles": [
+    {
+     "scenario": "080",
+     "progress": 17,
+     "chapter": 2,
+     "entd": "195",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Gafgarion",
+       1
+      ],
+      [
+       "Knight",
+       5
+      ]
+     ]
+    }
+   ],
+   "fields": [
+    {
+     "chapter": 2,
+     "location": "Zirekile Falls",
+     "formations": 6,
+     "enemies": [
+      [
+       "Chocobo",
+       13
+      ],
+      [
+       "Cuar",
+       11
+      ],
+      [
+       "Bone Snatch",
+       10
+      ],
+      [
+       "Flotiball",
+       6
+      ],
+      [
+       "Squidlarkin",
+       5
+      ],
+      [
+       "Mindflare",
+       5
+      ],
+      [
+       "Pisco Demon",
+       3
+      ],
+      [
+       "Red Panther",
+       3
+      ],
+      [
+       "Oracle",
+       2
+      ],
+      [
+       "Wizard",
+       2
+      ],
+      [
+       "Ahriman",
+       2
+      ],
+      [
+       "Black Chocobo",
+       2
+      ],
+      [
+       "Skeleton",
+       2
+      ],
+      [
+       "Time Mage",
+       2
+      ],
+      [
+       "Morbol",
+       1
+      ],
+      [
+       "Bomb",
+       1
+      ],
+      [
+       "Grenade",
+       1
+      ],
+      [
+       "Red Chocobo",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 3,
+     "location": "Zirekile Falls",
+     "formations": 6,
+     "enemies": [
+      [
+       "Chocobo",
+       13
+      ],
+      [
+       "Cuar",
+       11
+      ],
+      [
+       "Bone Snatch",
+       10
+      ],
+      [
+       "Flotiball",
+       6
+      ],
+      [
+       "Squidlarkin",
+       5
+      ],
+      [
+       "Mindflare",
+       5
+      ],
+      [
+       "Pisco Demon",
+       3
+      ],
+      [
+       "Red Panther",
+       3
+      ],
+      [
+       "Oracle",
+       2
+      ],
+      [
+       "Wizard",
+       2
+      ],
+      [
+       "Ahriman",
+       2
+      ],
+      [
+       "Black Chocobo",
+       2
+      ],
+      [
+       "Skeleton",
+       2
+      ],
+      [
+       "Time Mage",
+       2
+      ],
+      [
+       "Morbol",
+       1
+      ],
+      [
+       "Bomb",
+       1
+      ],
+      [
+       "Grenade",
+       1
+      ],
+      [
+       "Red Chocobo",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 4,
+     "location": "Zirekile Falls",
+     "formations": 13,
+     "enemies": [
+      [
+       "Chocobo",
+       21
+      ],
+      [
+       "Cuar",
+       16
+      ],
+      [
+       "Bone Snatch",
+       15
+      ],
+      [
+       "Squidlarkin",
+       12
+      ],
+      [
+       "Flotiball",
+       10
+      ],
+      [
+       "Black Chocobo",
+       9
+      ],
+      [
+       "Red Panther",
+       8
+      ],
+      [
+       "Bull Demon",
+       7
+      ],
+      [
+       "Time Mage",
+       6
+      ],
+      [
+       "Living Bone",
+       6
+      ],
+      [
+       "Oracle",
+       5
+      ],
+      [
+       "Ahriman",
+       5
+      ],
+      [
+       "Mindflare",
+       5
+      ],
+      [
+       "Wizard",
+       4
+      ],
+      [
+       "Pisco Demon",
+       4
+      ],
+      [
+       "Summoner",
+       3
+      ],
+      [
+       "Red Chocobo",
+       3
+      ],
+      [
+       "Minitaurus",
+       3
+      ],
+      [
+       "Geomancer",
+       3
+      ],
+      [
+       "Archer",
+       2
+      ],
+      [
+       "Knight",
+       2
+      ],
+      [
+       "Skeleton",
+       2
+      ],
+      [
+       "Vampire",
+       2
+      ],
+      [
+       "Morbol",
+       1
+      ],
+      [
+       "Bomb",
+       1
+      ],
+      [
+       "Grenade",
+       1
+      ],
+      [
+       "Samurai",
+       1
+      ],
+      [
+       "Ninja",
+       1
+      ]
+     ]
+    }
+   ],
+   "scenes": [
+    {
+     "scenario": "089",
+     "progress": 17,
+     "chapter": 2
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 2,
+   "pack": "II-A",
+   "order": 16,
+   "kind": "both",
+   "depth": 13712,
+   "rows": 178,
+   "fits": true,
+   "spare": 4808,
+   "with_underside": 19688,
+   "optional_group": null,
+   "surfaces": {
+    "river": 20,
+    "waterfall": 18
+   },
+   "auto_tags": [
+    "eau",
+    "cascade",
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      1,
+      3,
+      5
+     ],
+     [
+      3,
+      3,
+      8
+     ]
+    ],
+    "texture": [
+     [
+      1,
+      10
+     ],
+     [
+      1,
+      10
+     ],
+     [
+      1,
+      10
+     ],
+     [
+      1,
+      10
+     ],
+     [
+      1,
+      10
+     ],
+     [
+      1,
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "map": 84,
+   "name": "Bariaus Hill",
+   "battles": [
+    {
+     "scenario": "096",
+     "progress": 20,
+     "chapter": 2,
+     "entd": "199",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Knight",
+       2
+      ],
+      [
+       "Archer",
+       2
+      ],
+      [
+       "Summoner",
+       2
+      ]
+     ]
+    }
+   ],
+   "fields": [
+    {
+     "chapter": 2,
+     "location": "Bariaus Hill",
+     "formations": 4,
+     "enemies": [
+      [
+       "Chocobo",
+       11
+      ],
+      [
+       "Bomb",
+       9
+      ],
+      [
+       "Bull Demon",
+       6
+      ],
+      [
+       "Black Chocobo",
+       5
+      ],
+      [
+       "Juravis",
+       3
+      ],
+      [
+       "Steel Hawk",
+       3
+      ],
+      [
+       "Time Mage",
+       3
+      ],
+      [
+       "Archer",
+       2
+      ],
+      [
+       "Minitaurus",
+       2
+      ],
+      [
+       "Monk",
+       2
+      ],
+      [
+       "Red Chocobo",
+       1
+      ],
+      [
+       "Cuar",
+       1
+      ],
+      [
+       "Red Panther",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 3,
+     "location": "Bariaus Hill",
+     "formations": 4,
+     "enemies": [
+      [
+       "Chocobo",
+       11
+      ],
+      [
+       "Bomb",
+       9
+      ],
+      [
+       "Bull Demon",
+       6
+      ],
+      [
+       "Black Chocobo",
+       5
+      ],
+      [
+       "Juravis",
+       3
+      ],
+      [
+       "Steel Hawk",
+       3
+      ],
+      [
+       "Time Mage",
+       3
+      ],
+      [
+       "Archer",
+       2
+      ],
+      [
+       "Minitaurus",
+       2
+      ],
+      [
+       "Monk",
+       2
+      ],
+      [
+       "Red Chocobo",
+       1
+      ],
+      [
+       "Cuar",
+       1
+      ],
+      [
+       "Red Panther",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 4,
+     "location": "Bariaus Hill",
+     "formations": 9,
+     "enemies": [
+      [
+       "Bomb",
+       17
+      ],
+      [
+       "Chocobo",
+       16
+      ],
+      [
+       "Black Chocobo",
+       13
+      ],
+      [
+       "Bull Demon",
+       10
+      ],
+      [
+       "Steel Hawk",
+       7
+      ],
+      [
+       "Minitaurus",
+       5
+      ],
+      [
+       "Red Chocobo",
+       4
+      ],
+      [
+       "Juravis",
+       4
+      ],
+      [
+       "Wizard",
+       3
+      ],
+      [
+       "Explosive",
+       3
+      ],
+      [
+       "Time Mage",
+       3
+      ],
+      [
+       "Archer",
+       2
+      ],
+      [
+       "Monk",
+       2
+      ],
+      [
+       "Grenade",
+       2
+      ],
+      [
+       "Oracle",
+       2
+      ],
+      [
+       "Thief",
+       2
+      ],
+      [
+       "Behemoth",
+       1
+      ],
+      [
+       "King Behemoth",
+       1
+      ],
+      [
+       "Dark Behemoth",
+       1
+      ],
+      [
+       "Dragon",
+       1
+      ],
+      [
+       "Blue Dragon",
+       1
+      ],
+      [
+       "Red Dragon",
+       1
+      ],
+      [
+       "Hyudra",
+       1
+      ],
+      [
+       "Hydra",
+       1
+      ],
+      [
+       "Cuar",
+       1
+      ],
+      [
+       "Red Panther",
+       1
+      ],
+      [
+       "Sacred",
+       1
+      ],
+      [
+       "Cocatoris",
+       1
+      ]
+     ]
+    }
+   ],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 2,
+   "pack": "II-A",
+   "order": 18,
+   "kind": "both",
+   "depth": 13352,
+   "rows": 180,
+   "fits": true,
+   "spare": 5168,
+   "with_underside": 16176,
+   "optional_group": null,
+   "surfaces": {
+    "tree": 3
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 85,
+   "name": "Mandalia Plains",
+   "battles": [
+    {
+     "scenario": "00F",
+     "progress": 2,
+     "chapter": 1,
+     "entd": "185",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Squire",
+       4
+      ],
+      [
+       "Thief",
+       1
+      ],
+      [
+       "Red Panther",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [
+    {
+     "chapter": 1,
+     "location": "Mandalia Plains",
+     "formations": 5,
+     "enemies": [
+      [
+       "Goblin",
+       15
+      ],
+      [
+       "Chocobo",
+       13
+      ],
+      [
+       "Red Panther",
+       12
+      ],
+      [
+       "Squire",
+       3
+      ],
+      [
+       "Knight",
+       3
+      ],
+      [
+       "Archer",
+       2
+      ]
+     ]
+    },
+    {
+     "chapter": 2,
+     "location": "Mandalia Plains",
+     "formations": 5,
+     "enemies": [
+      [
+       "Goblin",
+       15
+      ],
+      [
+       "Chocobo",
+       13
+      ],
+      [
+       "Red Panther",
+       12
+      ],
+      [
+       "Squire",
+       3
+      ],
+      [
+       "Knight",
+       3
+      ],
+      [
+       "Archer",
+       2
+      ]
+     ]
+    },
+    {
+     "chapter": 3,
+     "location": "Mandalia Plains",
+     "formations": 5,
+     "enemies": [
+      [
+       "Goblin",
+       15
+      ],
+      [
+       "Chocobo",
+       13
+      ],
+      [
+       "Red Panther",
+       12
+      ],
+      [
+       "Squire",
+       3
+      ],
+      [
+       "Knight",
+       3
+      ],
+      [
+       "Archer",
+       2
+      ]
+     ]
+    },
+    {
+     "chapter": 4,
+     "location": "Mandalia Plains",
+     "formations": 13,
+     "enemies": [
+      [
+       "Goblin",
+       17
+      ],
+      [
+       "Red Panther",
+       16
+      ],
+      [
+       "Chocobo",
+       16
+      ],
+      [
+       "Black Goblin",
+       13
+      ],
+      [
+       "Black Chocobo",
+       9
+      ],
+      [
+       "Knight",
+       9
+      ],
+      [
+       "Cuar",
+       8
+      ],
+      [
+       "Archer",
+       7
+      ],
+      [
+       "Blue Dragon",
+       6
+      ],
+      [
+       "Gobbledeguck",
+       6
+      ],
+      [
+       "Wizard",
+       5
+      ],
+      [
+       "Vampire",
+       4
+      ],
+      [
+       "Squire",
+       3
+      ],
+      [
+       "Summoner",
+       2
+      ],
+      [
+       "Lancer",
+       2
+      ],
+      [
+       "Ahriman",
+       2
+      ],
+      [
+       "Oracle",
+       2
+      ],
+      [
+       "Red Dragon",
+       1
+      ],
+      [
+       "Morbol",
+       1
+      ],
+      [
+       "Grenade",
+       1
+      ]
+     ]
+    }
+   ],
+   "scenes": [
+    {
+     "scenario": "018",
+     "progress": 2,
+     "chapter": 1
+    },
+    {
+     "scenario": "03B",
+     "progress": 10,
+     "chapter": 1
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 1,
+   "pack": "I",
+   "order": 1,
+   "kind": "both",
+   "depth": 13972,
+   "rows": 145,
+   "fits": true,
+   "spare": 4548,
+   "with_underside": 15164,
+   "optional_group": null,
+   "surfaces": {},
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 86,
+   "name": "Doguola Pass",
+   "battles": [
+    {
+     "scenario": "14C",
+     "progress": 41,
+     "chapter": 4,
+     "entd": "1BA",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Wizard",
+       2
+      ],
+      [
+       "Lancer",
+       2
+      ],
+      [
+       "Knight",
+       1
+      ],
+      [
+       "Archer",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [
+    {
+     "chapter": 4,
+     "location": "Doguola Pass",
+     "formations": 9,
+     "enemies": [
+      [
+       "Chocobo",
+       18
+      ],
+      [
+       "Steel Hawk",
+       15
+      ],
+      [
+       "Cuar",
+       14
+      ],
+      [
+       "Behemoth",
+       11
+      ],
+      [
+       "Juravis",
+       10
+      ],
+      [
+       "Black Chocobo",
+       8
+      ],
+      [
+       "Archer",
+       7
+      ],
+      [
+       "Bull Demon",
+       5
+      ],
+      [
+       "Monk",
+       4
+      ],
+      [
+       "Red Chocobo",
+       4
+      ],
+      [
+       "Red Panther",
+       4
+      ],
+      [
+       "Knight",
+       4
+      ],
+      [
+       "Time Mage",
+       3
+      ],
+      [
+       "Woodman",
+       2
+      ],
+      [
+       "Bomb",
+       2
+      ],
+      [
+       "Grenade",
+       2
+      ],
+      [
+       "Explosive",
+       1
+      ]
+     ]
+    }
+   ],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-A",
+   "order": 41,
+   "kind": "both",
+   "depth": 11696,
+   "rows": 166,
+   "fits": true,
+   "spare": 6824,
+   "with_underside": 14672,
+   "optional_group": null,
+   "surfaces": {},
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 87,
+   "name": "Bariaus Valley",
+   "battles": [
+    {
+     "scenario": "0AF",
+     "progress": 27,
+     "chapter": 2,
+     "entd": "19D",
+     "weather": 4,
+     "time": 0,
+     "enemies": [
+      [
+       "Knight",
+       2
+      ],
+      [
+       "Archer",
+       2
+      ],
+      [
+       "Wizard",
+       2
+      ]
+     ]
+    }
+   ],
+   "fields": [
+    {
+     "chapter": 2,
+     "location": "Bariaus Valley",
+     "formations": 6,
+     "enemies": [
+      [
+       "Chocobo",
+       12
+      ],
+      [
+       "Goblin",
+       10
+      ],
+      [
+       "Pisco Demon",
+       9
+      ],
+      [
+       "Cuar",
+       9
+      ],
+      [
+       "Red Panther",
+       7
+      ],
+      [
+       "Black Goblin",
+       6
+      ],
+      [
+       "Squidlarkin",
+       6
+      ],
+      [
+       "Gobbledeguck",
+       4
+      ],
+      [
+       "Monk",
+       3
+      ],
+      [
+       "Mindflare",
+       3
+      ],
+      [
+       "Archer",
+       2
+      ],
+      [
+       "Knight",
+       2
+      ],
+      [
+       "Steel Hawk",
+       2
+      ],
+      [
+       "Black Chocobo",
+       1
+      ],
+      [
+       "Vampire",
+       1
+      ],
+      [
+       "Juravis",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 3,
+     "location": "Bariaus Valley",
+     "formations": 6,
+     "enemies": [
+      [
+       "Chocobo",
+       12
+      ],
+      [
+       "Goblin",
+       10
+      ],
+      [
+       "Pisco Demon",
+       9
+      ],
+      [
+       "Cuar",
+       9
+      ],
+      [
+       "Red Panther",
+       7
+      ],
+      [
+       "Black Goblin",
+       6
+      ],
+      [
+       "Squidlarkin",
+       6
+      ],
+      [
+       "Gobbledeguck",
+       4
+      ],
+      [
+       "Monk",
+       3
+      ],
+      [
+       "Mindflare",
+       3
+      ],
+      [
+       "Archer",
+       2
+      ],
+      [
+       "Knight",
+       2
+      ],
+      [
+       "Steel Hawk",
+       2
+      ],
+      [
+       "Black Chocobo",
+       1
+      ],
+      [
+       "Vampire",
+       1
+      ],
+      [
+       "Juravis",
+       1
+      ]
+     ]
+    },
+    {
+     "chapter": 4,
+     "location": "Bariaus Valley",
+     "formations": 13,
+     "enemies": [
+      [
+       "Squidlarkin",
+       19
+      ],
+      [
+       "Gobbledeguck",
+       14
+      ],
+      [
+       "Chocobo",
+       13
+      ],
+      [
+       "Cuar",
+       12
+      ],
+      [
+       "Pisco Demon",
+       11
+      ],
+      [
+       "Goblin",
+       10
+      ],
+      [
+       "Black Goblin",
+       9
+      ],
+      [
+       "Mindflare",
+       9
+      ],
+      [
+       "Red Chocobo",
+       8
+      ],
+      [
+       "Vampire",
+       8
+      ],
+      [
+       "Red Panther",
+       7
+      ],
+      [
+       "Black Chocobo",
+       5
+      ],
+      [
+       "Archer",
+       5
+      ],
+      [
+       "Ochu",
+       4
+      ],
+      [
+       "Morbol",
+       3
+      ],
+      [
+       "Monk",
+       3
+      ],
+      [
+       "Wizard",
+       3
+      ],
+      [
+       "Summoner",
+       3
+      ],
+      [
+       "Steel Hawk",
+       3
+      ],
+      [
+       "Cocatoris",
+       3
+      ],
+      [
+       "Tiamat",
+       2
+      ],
+      [
+       "Behemoth",
+       2
+      ],
+      [
+       "Blue Dragon",
+       2
+      ],
+      [
+       "Knight",
+       2
+      ],
+      [
+       "Juravis",
+       2
+      ],
+      [
+       "Lancer",
+       2
+      ],
+      [
+       "Ahriman",
+       1
+      ],
+      [
+       "Plague",
+       1
+      ]
+     ]
+    }
+   ],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 2,
+   "pack": "II-B",
+   "order": 25,
+   "kind": "both",
+   "depth": 15904,
+   "rows": 178,
+   "fits": true,
+   "spare": 2616,
+   "with_underside": 22776,
+   "optional_group": null,
+   "surfaces": {
+    "river": 42,
+    "tree": 4,
+    "stone floor": 14
+   },
+   "auto_tags": [
+    "eau",
+    "animé",
+    "orage"
+   ],
+   "animations": {
+    "palette": [
+     [
+      2,
+      3,
+      6
+     ],
+     [
+      4,
+      3,
+      4
+     ]
+    ],
+    "texture": [
+     [
+      1,
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "map": 88,
+   "name": "Finath River",
+   "battles": [
+    {
+     "scenario": "155",
+     "progress": 43,
+     "chapter": 4,
+     "entd": "1BC",
+     "weather": 3,
+     "time": 0,
+     "enemies": [
+      [
+       "Chocobo",
+       6
+      ],
+      [
+       "Red Chocobo",
+       4
+      ],
+      [
+       "Black Chocobo",
+       1
+      ],
+      [
+       "Uribo",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [
+    {
+     "chapter": 4,
+     "location": "Finath River",
+     "formations": 9,
+     "enemies": [
+      [
+       "Squidlarkin",
+       16
+      ],
+      [
+       "Pisco Demon",
+       9
+      ],
+      [
+       "Chocobo",
+       9
+      ],
+      [
+       "Red Panther",
+       9
+      ],
+      [
+       "Morbol",
+       8
+      ],
+      [
+       "Red Chocobo",
+       8
+      ],
+      [
+       "Mindflare",
+       8
+      ],
+      [
+       "Cuar",
+       7
+      ],
+      [
+       "Dragon",
+       7
+      ],
+      [
+       "Trent",
+       6
+      ],
+      [
+       "Behemoth",
+       5
+      ],
+      [
+       "Black Chocobo",
+       5
+      ],
+      [
+       "Ochu",
+       5
+      ],
+      [
+       "Woodman",
+       4
+      ],
+      [
+       "Oracle",
+       3
+      ],
+      [
+       "Archer",
+       3
+      ],
+      [
+       "Summoner",
+       3
+      ],
+      [
+       "Lancer",
+       3
+      ],
+      [
+       "Knight",
+       2
+      ],
+      [
+       "Ninja",
+       2
+      ],
+      [
+       "Blue Dragon",
+       1
+      ],
+      [
+       "Red Dragon",
+       1
+      ],
+      [
+       "Taiju",
+       1
+      ],
+      [
+       "Great Morbol",
+       1
+      ]
+     ]
+    }
+   ],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-A",
+   "order": 41,
+   "kind": "both",
+   "depth": 18464,
+   "rows": 198,
+   "fits": true,
+   "spare": 56,
+   "with_underside": 21720,
+   "optional_group": null,
+   "surfaces": {
+    "river": 52,
+    "tree": 3
+   },
+   "auto_tags": [
+    "eau",
+    "animé",
+    "orage"
+   ],
+   "animations": {
+    "palette": [
+     [
+      4,
+      3,
+      6
+     ],
+     [
+      5,
+      3,
+      6
+     ],
+     [
+      9,
+      3,
+      4
+     ],
+     [
+      13,
+      0,
+      4
+     ],
+     [
+      14,
+      0,
+      4
+     ]
+    ],
+    "texture": [
+     [
+      1,
+      10
+     ],
+     [
+      1,
+      10
+     ],
+     [
+      1,
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "map": 89,
+   "name": "Poeskas Lake",
+   "battles": [
+    {
+     "scenario": "17C",
+     "progress": 48,
+     "chapter": 4,
+     "entd": "1C5",
+     "weather": 2,
+     "time": 1,
+     "enemies": [
+      [
+       "Fixed Male Oracle 46",
+       1
+      ],
+      [
+       "Fixed Male Archer 3F",
+       2
+      ],
+      [
+       "Fixed Female Summoner 47",
+       1
+      ],
+      [
+       "Revnant",
+       2
+      ]
+     ]
+    }
+   ],
+   "fields": [
+    {
+     "chapter": 4,
+     "location": "Poeskas Lake",
+     "formations": 9,
+     "enemies": [
+      [
+       "Bomb",
+       15
+      ],
+      [
+       "Grenade",
+       14
+      ],
+      [
+       "Bone Snatch",
+       11
+      ],
+      [
+       "Behemoth",
+       10
+      ],
+      [
+       "Gust",
+       9
+      ],
+      [
+       "Skeleton",
+       7
+      ],
+      [
+       "Explosive",
+       7
+      ],
+      [
+       "Ghoul",
+       6
+      ],
+      [
+       "King Behemoth",
+       6
+      ],
+      [
+       "Dark Behemoth",
+       5
+      ],
+      [
+       "Wizard",
+       4
+      ],
+      [
+       "Living Bone",
+       4
+      ],
+      [
+       "Summoner",
+       3
+      ],
+      [
+       "Archer",
+       3
+      ],
+      [
+       "Minitaurus",
+       3
+      ],
+      [
+       "Chemist",
+       2
+      ],
+      [
+       "Cocatoris",
+       2
+      ],
+      [
+       "Monk",
+       2
+      ],
+      [
+       "Steel Hawk",
+       2
+      ],
+      [
+       "Revnant",
+       2
+      ],
+      [
+       "Time Mage",
+       1
+      ],
+      [
+       "Priest",
+       1
+      ],
+      [
+       "Oracle",
+       1
+      ],
+      [
+       "Red Dragon",
+       1
+      ],
+      [
+       "Bull Demon",
+       1
+      ]
+     ]
+    }
+   ],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-B",
+   "order": 47,
+   "kind": "both",
+   "depth": 16896,
+   "rows": 192,
+   "fits": true,
+   "spare": 1624,
+   "with_underside": 18472,
+   "optional_group": null,
+   "surfaces": {
+    "salt": 44,
+    "wooden floor": 8,
+    "bridge": 2,
+    "sand": 8
+   },
+   "auto_tags": [
+    "désert",
+    "pont",
+    "pluie",
+    "nuit"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 90,
+   "name": "Germinas Peak",
+   "battles": [
+    {
+     "scenario": "179",
+     "progress": 47,
+     "chapter": 4,
+     "entd": "1C4",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Archer",
+       3
+      ],
+      [
+       "Thief",
+       2
+      ],
+      [
+       "Ninja",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [
+    {
+     "chapter": 4,
+     "location": "Germinas Peak",
+     "formations": 9,
+     "enemies": [
+      [
+       "Cuar",
+       14
+      ],
+      [
+       "Dragon",
+       13
+      ],
+      [
+       "Juravis",
+       12
+      ],
+      [
+       "Archer",
+       10
+      ],
+      [
+       "Red Panther",
+       9
+      ],
+      [
+       "Chemist",
+       6
+      ],
+      [
+       "Bull Demon",
+       6
+      ],
+      [
+       "Plague",
+       6
+      ],
+      [
+       "Behemoth",
+       5
+      ],
+      [
+       "Mediator",
+       4
+      ],
+      [
+       "Steel Hawk",
+       4
+      ],
+      [
+       "Vampire",
+       4
+      ],
+      [
+       "Minitaurus",
+       3
+      ],
+      [
+       "Red Dragon",
+       3
+      ],
+      [
+       "Chocobo",
+       3
+      ],
+      [
+       "Monk",
+       3
+      ],
+      [
+       "Black Chocobo",
+       2
+      ],
+      [
+       "Red Chocobo",
+       2
+      ],
+      [
+       "Lancer",
+       2
+      ],
+      [
+       "Wizard",
+       1
+      ],
+      [
+       "Summoner",
+       1
+      ],
+      [
+       "Blue Dragon",
+       1
+      ]
+     ]
+    }
+   ],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-B",
+   "order": 47,
+   "kind": "both",
+   "depth": 13976,
+   "rows": 174,
+   "fits": true,
+   "spare": 4544,
+   "with_underside": 15264,
+   "optional_group": null,
+   "surfaces": {
+    "wooden floor": 16
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 91,
+   "name": "Thieves Fort",
+   "battles": [
+    {
+     "scenario": "02E",
+     "progress": 8,
+     "chapter": 1,
+     "entd": "18B",
+     "weather": 3,
+     "time": 0,
+     "enemies": [
+      [
+       "Thief",
+       3
+      ],
+      [
+       "Priest",
+       2
+      ],
+      [
+       "Knight",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "033",
+     "progress": 8,
+     "chapter": 1
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 1,
+   "pack": "I",
+   "order": 8,
+   "kind": "story",
+   "depth": 14624,
+   "rows": 180,
+   "fits": true,
+   "spare": 3896,
+   "with_underside": 15608,
+   "optional_group": null,
+   "surfaces": {
+    "sea": 36,
+    "wooden floor": 45,
+    "stone floor": 25
+   },
+   "auto_tags": [
+    "eau",
+    "animé",
+    "orage"
+   ],
+   "animations": {
+    "palette": [
+     [
+      0,
+      4,
+      4
+     ]
+    ],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 92,
+   "name": "Igros - Beoulve residence",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "17F",
+     "progress": 49,
+     "chapter": 4
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-B",
+   "order": 49,
+   "kind": "scene",
+   "depth": 13296,
+   "rows": 172,
+   "fits": true,
+   "spare": 5224,
+   "with_underside": 14404,
+   "optional_group": null,
+   "surfaces": {
+    "rug": 57,
+    "furniture": 4
+   },
+   "auto_tags": [
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      10,
+      3,
+      4
+     ],
+     [
+      12,
+      13,
+      6
+     ],
+     [
+      13,
+      13,
+      6
+     ]
+    ],
+    "texture": [
+     [
+      1,
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "map": 93,
+   "name": "Broke down shed - Wooden building",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "025",
+     "progress": 5,
+     "chapter": 1
+    },
+    {
+     "scenario": "0A9",
+     "progress": 24,
+     "chapter": 2
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 1,
+   "pack": "I",
+   "order": 5,
+   "kind": "scene",
+   "depth": 12864,
+   "rows": 166,
+   "fits": true,
+   "spare": 5656,
+   "with_underside": 16888,
+   "optional_group": null,
+   "surfaces": {
+    "wooden floor": 24,
+    "rug": 15
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 94,
+   "name": "Broke down shed - Stone building",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "02A",
+     "progress": 6,
+     "chapter": 1
+    },
+    {
+     "scenario": "092",
+     "progress": 18,
+     "chapter": 2
+    },
+    {
+     "scenario": "0BD",
+     "progress": 28,
+     "chapter": 2
+    },
+    {
+     "scenario": "11A",
+     "progress": 40,
+     "chapter": 3
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 1,
+   "pack": "I",
+   "order": 6,
+   "kind": "scene",
+   "depth": 10984,
+   "rows": 152,
+   "fits": true,
+   "spare": 7536,
+   "with_underside": 11164,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 26,
+    "rug": 16,
+    "furniture": 2
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 95,
+   "name": "Church",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "158",
+     "progress": 44,
+     "chapter": 4
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-A",
+   "order": 44,
+   "kind": "scene",
+   "depth": 17400,
+   "rows": 170,
+   "fits": true,
+   "spare": 1120,
+   "with_underside": 19408,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 84,
+    "rug": 8,
+    "furniture": 16
+   },
+   "auto_tags": [
+    "animé"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      1,
+      3
+     ],
+     [
+      1,
+      3
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 96,
+   "name": "Pub",
+   "battles": [],
+   "fields": [],
+   "scenes": [],
+   "optional": [
+    {
+     "scenario": "1CE",
+     "chapter": 4,
+     "battle": false
+    },
+    {
+     "scenario": "1D0",
+     "chapter": 4,
+     "battle": false
+    }
+   ],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": null,
+   "kind": "optional",
+   "depth": 13256,
+   "rows": 166,
+   "fits": true,
+   "spare": 5264,
+   "with_underside": 14224,
+   "optional_group": null,
+   "surfaces": {
+    "furniture": 12,
+    "wooden floor": 11
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      2
+     ],
+     [
+      21,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "map": 100,
+   "name": "Public Cemetery",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "146",
+     "progress": 53,
+     "chapter": 4
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": 53,
+   "kind": "scene",
+   "depth": 18472,
+   "rows": 164,
+   "fits": true,
+   "spare": 48,
+   "with_underside": 19992,
+   "optional_group": null,
+   "surfaces": {
+    "tombstone": 23,
+    "tree": 3,
+    "stone floor": 25,
+    "coffin": 1
+   },
+   "auto_tags": [
+    "cimetière"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 101,
+   "name": "Tutorial (1)",
+   "battles": [],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [
+    "19C",
+    "19E",
+    "1A0",
+    "1A2",
+    "1A6"
+   ],
+   "chapter": null,
+   "pack": null,
+   "order": null,
+   "kind": "other",
+   "depth": 9896,
+   "rows": 106,
+   "fits": true,
+   "spare": 8624,
+   "with_underside": 10568,
+   "optional_group": null,
+   "surfaces": {
+    "sea": 44,
+    "stone floor": 77
+   },
+   "auto_tags": [
+    "eau",
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      1,
+      3,
+      6
+     ]
+    ],
+    "texture": [
+     [
+      2,
+      20
+     ]
+    ]
+   }
+  },
+  {
+   "map": 102,
+   "name": "Tutorial (2)",
+   "battles": [],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [
+    "1A4",
+    "1A8"
+   ],
+   "chapter": null,
+   "pack": null,
+   "order": null,
+   "kind": "other",
+   "depth": 15376,
+   "rows": 184,
+   "fits": true,
+   "spare": 3144,
+   "with_underside": 16080,
+   "optional_group": null,
+   "surfaces": {
+    "stone floor": 121
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 103,
+   "name": "Windmill Shed",
+   "battles": [
+    {
+     "scenario": "046",
+     "progress": 12,
+     "chapter": 1,
+     "entd": "190",
+     "weather": 0,
+     "time": 0,
+     "enemies": [
+      [
+       "Wiegraf",
+       1
+      ],
+      [
+       "Monk",
+       2
+      ],
+      [
+       "Chocobo",
+       1
+      ],
+      [
+       "Knight",
+       1
+      ]
+     ]
+    }
+   ],
+   "fields": [],
+   "scenes": [],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 1,
+   "pack": "I",
+   "order": 12,
+   "kind": "story",
+   "depth": 11104,
+   "rows": 172,
+   "fits": true,
+   "spare": 7416,
+   "with_underside": 12728,
+   "optional_group": null,
+   "surfaces": {
+    "roof": 12,
+    "stone floor": 2
+   },
+   "auto_tags": [
+    "toits"
+   ],
+   "animations": {
+    "palette": [],
+    "texture": [
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "map": 104,
+   "name": "Beoulve Residence Room",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "00D",
+     "progress": 1,
+     "chapter": 1
+    },
+    {
+     "scenario": "037",
+     "progress": 9,
+     "chapter": 1
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 1,
+   "pack": "I",
+   "order": 1,
+   "kind": "scene",
+   "depth": 11268,
+   "rows": 153,
+   "fits": true,
+   "spare": 7252,
+   "with_underside": 12656,
+   "optional_group": null,
+   "surfaces": {
+    "rug": 51,
+    "furniture": 4
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [
+     [
+      4,
+      13,
+      4
+     ],
+     [
+      5,
+      13,
+      4
+     ],
+     [
+      6,
+      13,
+      4
+     ]
+    ],
+    "texture": []
+   }
+  },
+  {
+   "map": 105,
+   "name": "TERMINATE",
+   "battles": [],
+   "fields": [],
+   "scenes": [],
+   "optional": [
+    {
+     "scenario": "05F",
+     "chapter": 4,
+     "battle": true
+    }
+   ],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": null,
+   "kind": "optional",
+   "depth": 13632,
+   "rows": 184,
+   "fits": true,
+   "spare": 4888,
+   "with_underside": 16496,
+   "optional_group": "deep dungeon",
+   "surfaces": {},
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 106,
+   "name": "DELTA",
+   "battles": [],
+   "fields": [],
+   "scenes": [],
+   "optional": [
+    {
+     "scenario": "061",
+     "chapter": 4,
+     "battle": true
+    }
+   ],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": null,
+   "kind": "optional",
+   "depth": 12856,
+   "rows": 142,
+   "fits": true,
+   "spare": 5664,
+   "with_underside": 13400,
+   "optional_group": "deep dungeon",
+   "surfaces": {},
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 107,
+   "name": "NOGIAS",
+   "battles": [],
+   "fields": [],
+   "scenes": [],
+   "optional": [
+    {
+     "scenario": "05B",
+     "chapter": 4,
+     "battle": true
+    }
+   ],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": null,
+   "kind": "optional",
+   "depth": 13352,
+   "rows": 184,
+   "fits": true,
+   "spare": 5168,
+   "with_underside": 18456,
+   "optional_group": "deep dungeon",
+   "surfaces": {},
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 108,
+   "name": "VOYAGE",
+   "battles": [],
+   "fields": [],
+   "scenes": [],
+   "optional": [
+    {
+     "scenario": "06B",
+     "chapter": 4,
+     "battle": true
+    }
+   ],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": null,
+   "kind": "optional",
+   "depth": 20232,
+   "rows": 198,
+   "fits": false,
+   "spare": -1712,
+   "with_underside": 21184,
+   "optional_group": "deep dungeon",
+   "surfaces": {},
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 109,
+   "name": "BRIDGE",
+   "battles": [],
+   "fields": [],
+   "scenes": [],
+   "optional": [
+    {
+     "scenario": "069",
+     "chapter": 4,
+     "battle": true
+    }
+   ],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": null,
+   "kind": "optional",
+   "depth": 14632,
+   "rows": 186,
+   "fits": true,
+   "spare": 3888,
+   "with_underside": 17120,
+   "optional_group": "deep dungeon",
+   "surfaces": {},
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 110,
+   "name": "VALKYRIES",
+   "battles": [],
+   "fields": [],
+   "scenes": [],
+   "optional": [
+    {
+     "scenario": "063",
+     "chapter": 4,
+     "battle": true
+    }
+   ],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": null,
+   "kind": "optional",
+   "depth": 15108,
+   "rows": 201,
+   "fits": true,
+   "spare": 3412,
+   "with_underside": 15800,
+   "optional_group": "deep dungeon",
+   "surfaces": {},
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 111,
+   "name": "MLAPAN",
+   "battles": [],
+   "fields": [],
+   "scenes": [],
+   "optional": [
+    {
+     "scenario": "065",
+     "chapter": 4,
+     "battle": true
+    }
+   ],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": null,
+   "kind": "optional",
+   "depth": 12192,
+   "rows": 172,
+   "fits": true,
+   "spare": 6328,
+   "with_underside": 14800,
+   "optional_group": "deep dungeon",
+   "surfaces": {
+    "river": 36
+   },
+   "auto_tags": [
+    "eau",
+    "animé"
+   ],
+   "animations": {
+    "palette": [
+     [
+      4,
+      3,
+      4
+     ],
+     [
+      9,
+      3,
+      3
+     ]
+    ],
+    "texture": []
+   }
+  },
+  {
+   "map": 112,
+   "name": "TIGER",
+   "battles": [],
+   "fields": [],
+   "scenes": [],
+   "optional": [
+    {
+     "scenario": "067",
+     "chapter": 4,
+     "battle": true
+    }
+   ],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": null,
+   "kind": "optional",
+   "depth": 12444,
+   "rows": 165,
+   "fits": true,
+   "spare": 6076,
+   "with_underside": 14228,
+   "optional_group": "deep dungeon",
+   "surfaces": {},
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 113,
+   "name": "HORROR",
+   "battles": [],
+   "fields": [],
+   "scenes": [],
+   "optional": [
+    {
+     "scenario": "06D",
+     "chapter": 4,
+     "battle": true
+    }
+   ],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": null,
+   "kind": "optional",
+   "depth": 13400,
+   "rows": 162,
+   "fits": true,
+   "spare": 5120,
+   "with_underside": 13816,
+   "optional_group": "deep dungeon",
+   "surfaces": {},
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 114,
+   "name": "END",
+   "battles": [],
+   "fields": [],
+   "scenes": [],
+   "optional": [
+    {
+     "scenario": "06F",
+     "chapter": 4,
+     "battle": true
+    },
+    {
+     "scenario": "072",
+     "chapter": 4,
+     "battle": true
+    }
+   ],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-C",
+   "order": null,
+   "kind": "optional",
+   "depth": 19184,
+   "rows": 192,
+   "fits": false,
+   "spare": -664,
+   "with_underside": 19184,
+   "optional_group": "deep dungeon",
+   "surfaces": {},
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  },
+  {
+   "map": 115,
+   "name": "Banished fort",
+   "battles": [],
+   "fields": [],
+   "scenes": [
+    {
+     "scenario": "16D",
+     "progress": 46,
+     "chapter": 4
+    }
+   ],
+   "optional": [],
+   "unplaced": [],
+   "chapter": 4,
+   "pack": "IV-A",
+   "order": 46,
+   "kind": "scene",
+   "depth": 10980,
+   "rows": 165,
+   "fits": true,
+   "spare": 7540,
+   "with_underside": 12588,
+   "optional_group": null,
+   "surfaces": {
+    "wooden floor": 3
+   },
+   "auto_tags": [],
+   "animations": {
+    "palette": [],
+    "texture": []
+   }
+  }
+ ]
+}

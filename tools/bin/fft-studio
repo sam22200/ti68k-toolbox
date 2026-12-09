@@ -6,6 +6,12 @@ The user's side is the web client (`fft-studio serve`); both read and write the 
   fft-studio serve [--port 8091]          the server and web client, on the LAN
   fft-studio maps                         every map: light, worst-view margin, open notes
   fft-studio inventory [--all]            every map of the census, problem maps first (not ripped yet)
+  fft-studio catalog [--pack P] [--tag T] [--kind K] [--state S] [--all]
+                                          the rip catalogue by TI pack: state, light, effort, tags
+  fft-studio catalog --build | --thumbs   rebuild catalog.json from the disc | render missing thumbnails
+  fft-studio progress N STATE [--note T]  a map's rip state: todo wip ripped approved shipped
+  fft-studio next                         the next map to rip (Pack I first, in story order)
+  fft-studio history N [--tail 30]        this map's changes
   fft-studio show N                       a map's verdict: problems and actions, numbers
   fft-studio notes [N] [--all]            the user's notes still open (what to do next)
   fft-studio reply N ID TEXT [--done]     answer a note (and close it)
@@ -31,6 +37,7 @@ if PY.exists() and Path(sys.prefix).resolve() != PY.parents[1].resolve() and not
     os.execv(str(PY), [str(PY), __file__] + sys.argv[1:])
 sys.path.insert(0, str(ROOT / 'games/fft/studio'))
 os.environ.setdefault('PYTHONDONTWRITEBYTECODE', '1')
+import catalog as cat    # noqa: E402
 import mapstudio as ms   # noqa: E402
 
 MARK = {'green': 'VERT  ', 'orange': 'ORANGE', 'red': 'ROUGE ', 'info': 'info  '}
@@ -49,6 +56,14 @@ def main():
     p = sub.add_parser('serve'); p.add_argument('--port', type=int, default=8091)
     sub.add_parser('maps')
     p = sub.add_parser('inventory'); p.add_argument('--all', action='store_true')
+    p = sub.add_parser('catalog'); p.add_argument('--pack'); p.add_argument('--tag'); p.add_argument('--kind')
+    p.add_argument('--state'); p.add_argument('--all', action='store_true')
+    p.add_argument('--build', action='store_true'); p.add_argument('--thumbs', action='store_true')
+    p.add_argument('--force', action='store_true')
+    p = sub.add_parser('progress'); p.add_argument('map', type=int); p.add_argument('state', choices=cat.STATES)
+    p.add_argument('--note', default='')
+    sub.add_parser('next')
+    p = sub.add_parser('history'); p.add_argument('map', type=int); p.add_argument('--tail', type=int, default=30)
     p = sub.add_parser('show'); p.add_argument('map', type=int); p.add_argument('--json', action='store_true')
     p = sub.add_parser('notes'); p.add_argument('map', type=int, nargs='?'); p.add_argument('--all', action='store_true')
     p = sub.add_parser('reply'); p.add_argument('map', type=int); p.add_argument('id', type=int)
@@ -87,6 +102,43 @@ def main():
                                                     ' (in the Studio)' if m['ripped'] else ''))
                 for i in m['items']:
                     print('         %s' % i['text'])
+    elif a.cmd == 'catalog':
+        if a.build:
+            print('catalog: %d maps' % len(cat.build()['maps']))
+            return
+        if a.thumbs:
+            cat.make_thumbs(force=a.force)
+            return
+        v = cat.catalog()
+        t = v['total']
+        print('rip: %d/%d campaign maps done (%.1f %%); %s' % (t['done'], t['maps'], t['percent'],
+              ', '.join('%s %d' % (v['state_fr'][s], n) for s, n in t['states'].items() if n)))
+        for pk in [None] + [p['pack'] for p in v['packs']]:
+            rows = [r for r in v['maps'] if r['pack'] == pk and (a.all or r['kind'] in cat.CAMPAIGN)
+                    and (not a.pack or a.pack == pk) and (not a.tag or a.tag in r['tags'])
+                    and (not a.kind or a.kind == r['kind']) and (not a.state or a.state == r['state'])]
+            if not rows:
+                continue
+            pi = next((p for p in v['packs'] if p['pack'] == pk), None)
+            print('\nPack %s%s' % (pk, ' (ends: %s) %d/%d done' % (pi['ends'], pi['done'], pi['maps']) if pi else '')
+                  if pk else '\nOutside the packs')
+            for r in sorted(rows, key=lambda r: (r['order'] if r['order'] is not None else 99, r['map'])):
+                print('  %s %03d %-28s %-9s %-8s %-6s %s' % (MARK[r['light']], r['map'], (r['nick'] or r['name'])[:28],
+                      cat.STATE_FR[r['state']], r['kind'], r['effort']['level'], ','.join(r['tags'])))
+    elif a.cmd == 'progress':
+        print(json.dumps(cat.set_progress(a.map, a.state, 'claude', a.note), ensure_ascii=False))
+    elif a.cmd == 'next':
+        v = cat.catalog()
+        r = next((r for r in v['maps'] if r['map'] == v['next']), None)
+        if not r:
+            print('nothing left to rip')
+        else:
+            print('%03d %s (%s), pack %s, %s, effort %s %s' % (r['map'], r['name'], r['nick'], r['pack'],
+                  cat.STATE_FR[r['state']], r['effort']['level'], r['effort']['why']))
+            print('  ' + r['story'])
+    elif a.cmd == 'history':
+        for e in cat.history(a.map, a.tail):
+            print(json.dumps(e, ensure_ascii=False))
     elif a.cmd == 'show':
         v = ms.verdict(a.map)
         if a.json:
