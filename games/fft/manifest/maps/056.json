@@ -1,0 +1,159 @@
+{
+ "schema": "FFT_STUDIO_MAP_1",
+ "map": 56,
+ "name": "Orbonne Monastery",
+ "role": "battle (opening, ENTD 387)",
+ "decisions": {
+  "underside": {
+   "value": "keep",
+   "applied": true,
+   "note": "underside_census.py: worst view with the skirt under the cap",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26"
+  },
+  "crop": {
+   "value": null,
+   "applied": true,
+   "note": "opening_assets.py: the first 192 rows of its MAXH-10 views; the decorative towers above are cut, the walkable terrain is whole",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26"
+  },
+  "props_dropped": {
+   "value": [],
+   "applied": true,
+   "note": "extract.PROPS_DROPPED",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26"
+  },
+  "orientations": {
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "applied": true,
+   "note": "all four views ship",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26"
+  },
+  "water": {
+   "value": "still",
+   "applied": true,
+   "note": "opening_assets.py: still water, palette 5 asserted",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26"
+  }
+ },
+ "annotations": [],
+ "units": [
+  {
+   "name": "Ramza",
+   "gfx": 0,
+   "x": 6,
+   "z": 8,
+   "face": 3,
+   "team": 0
+  },
+  {
+   "name": "Agrias",
+   "gfx": 2,
+   "x": 5,
+   "z": 6,
+   "face": 3,
+   "team": 0
+  },
+  {
+   "name": "Gafgarion",
+   "gfx": 3,
+   "x": 6,
+   "z": 6,
+   "face": 3,
+   "team": 0
+  },
+  {
+   "name": "Alicia",
+   "gfx": 4,
+   "x": 7,
+   "z": 7,
+   "face": 3,
+   "team": 0
+  },
+  {
+   "name": "Lavian",
+   "gfx": 4,
+   "x": 4,
+   "z": 7,
+   "face": 3,
+   "team": 0
+  },
+  {
+   "name": "Lezales",
+   "gfx": 5,
+   "x": 6,
+   "z": 0,
+   "face": 2,
+   "team": 1
+  },
+  {
+   "name": "Wezaleff",
+   "gfx": 6,
+   "x": 7,
+   "z": 1,
+   "face": 2,
+   "team": 1
+  },
+  {
+   "name": "Viggs",
+   "gfx": 6,
+   "x": 5,
+   "z": 1,
+   "face": 2,
+   "team": 1
+  },
+  {
+   "name": "Dish",
+   "gfx": 6,
+   "x": 8,
+   "z": 0,
+   "face": 2,
+   "team": 1
+  },
+  {
+   "name": "Fukes",
+   "gfx": 7,
+   "x": 4,
+   "z": 0,
+   "face": 2,
+   "team": 1
+  },
+  {
+   "name": "Rad",
+   "gfx": 8,
+   "x": 5,
+   "z": 8,
+   "face": 3,
+   "team": 0
+  }
+ ],
+ "created": "2026-12-09T10:53:27-06:00",
+ "measures": {
+  "underside=drop": {
+   "depth": [
+    13536,
+    13736,
+    14672,
+    16336
+   ],
+   "worst": 16336,
+   "spare": 2184,
+   "at": "2026-12-09T10:59:19-06:00",
+   "author": "claude"
+  }
+ }
+}

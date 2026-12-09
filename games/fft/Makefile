@@ -31,6 +31,14 @@ from-iso:
 	$(MAKE) -C campaign assets
 	$(MAKE) -C campaign packages
 	$(PY) tools/golden.py check
+# fft-studio (STUDIO_PLAN.md P2, studio/): its record and verdict rules on scratch records
+# (0.4 s, no render), and its pictures against the shipped banks: coverage = handedness and
+# window, banks = golden, records = extract.py's decisions (~20 s cold, then cached).
+.PHONY: studio-test studio-check
+studio-test:
+	$(PY) studio/test_mapstudio.py
+studio-check:
+	$(TI)/tools/bin/fft-studio check
 map.h: tools/extract.py
 	@test -f $(DISC) || { echo "missing the local disc roms/ps1/Final Fantasy Tactics (USA) (not in git)"; exit 1; }
 	$(PY) tools/extract.py $(DISC)

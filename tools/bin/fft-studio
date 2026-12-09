@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""fft-studio: the FFT map Studio (games/fft/STUDIO_PLAN.md P2), for Claude and scripts.
+The user's side is the web client (`fft-studio serve`); both read and write the same records
+(games/fft/manifest/maps/NNN.json) and log every change to games/fft/x/studio/events.jsonl.
+
+  fft-studio serve [--port 8091]          the server and web client, on the LAN
+  fft-studio maps                         every map: light, worst-view margin, open notes
+  fft-studio inventory [--all]            every map of the census, problem maps first (not ripped yet)
+  fft-studio show N                       a map's verdict: problems and actions, numbers
+  fft-studio notes [N] [--all]            the user's notes still open (what to do next)
+  fft-studio reply N ID TEXT [--done]     answer a note (and close it)
+  fft-studio note N VIEW X Y TEXT         pin a note yourself (VIEW: ps1:2, ti:0)
+  fft-studio decide N KEY VALUE [--note]  propose a decision (the user approves it)
+  fft-studio measure N --underside keep|drop   a variant's depth, kept in the record
+  fft-studio render N ps1|ti ROT OUT.png [--no-units] [--scale S]
+  fft-studio units N                      the preview units; --set FILE.json to replace
+  fft-studio check [N...]                 record = extract.py, handedness, banks = golden
+  fft-studio events [--tail 20]           the change log
+"""
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PY = ROOT / 'tools/pyenv/bin/python'            # the project's numpy/Pillow, as make uses
+# the venv's python is a symlink to the system one: tell them apart by sys.prefix
+if PY.exists() and Path(sys.prefix).resolve() != PY.parents[1].resolve() and not os.environ.get('FFT_STUDIO_PY'):
+    os.environ['FFT_STUDIO_PY'] = '1'
+    os.execv(str(PY), [str(PY), __file__] + sys.argv[1:])
+sys.path.insert(0, str(ROOT / 'games/fft/studio'))
+os.environ.setdefault('PYTHONDONTWRITEBYTECODE', '1')
+import mapstudio as ms   # noqa: E402
+
+MARK = {'green': 'VERT  ', 'orange': 'ORANGE', 'red': 'ROUGE ', 'info': 'info  '}
+
+
+def value(text):
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        return text
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    p = sub.add_parser('serve'); p.add_argument('--port', type=int, default=8091)
+    sub.add_parser('maps')
+    p = sub.add_parser('inventory'); p.add_argument('--all', action='store_true')
+    p = sub.add_parser('show'); p.add_argument('map', type=int); p.add_argument('--json', action='store_true')
+    p = sub.add_parser('notes'); p.add_argument('map', type=int, nargs='?'); p.add_argument('--all', action='store_true')
+    p = sub.add_parser('reply'); p.add_argument('map', type=int); p.add_argument('id', type=int)
+    p.add_argument('text'); p.add_argument('--done', action='store_true')
+    p = sub.add_parser('note'); p.add_argument('map', type=int); p.add_argument('view')
+    p.add_argument('x', type=int); p.add_argument('y', type=int); p.add_argument('text')
+    p.add_argument('--kind', default='question')
+    p = sub.add_parser('decide'); p.add_argument('map', type=int); p.add_argument('key')
+    p.add_argument('value'); p.add_argument('--note', default='')
+    p = sub.add_parser('measure'); p.add_argument('map', type=int)
+    p.add_argument('--underside', choices=('keep', 'drop'), required=True)
+    p = sub.add_parser('render'); p.add_argument('map', type=int); p.add_argument('kind', choices=('ps1', 'ti'))
+    p.add_argument('rot', type=int); p.add_argument('out'); p.add_argument('--no-units', action='store_true')
+    p.add_argument('--scale', type=int, default=2)
+    p = sub.add_parser('units'); p.add_argument('map', type=int); p.add_argument('--set')
+    p = sub.add_parser('check'); p.add_argument('maps', type=int, nargs='*')
+    p = sub.add_parser('events'); p.add_argument('--tail', type=int, default=20)
+    a = ap.parse_args()
+
+    if a.cmd == 'serve':
+        import server
+        server.serve(a.port)
+    elif a.cmd == 'maps':
+        for m in ms.maps():
+            print('%s %03d %-24s %s' % (MARK[m['light']], m['map'], m['name'],
+                                        m.get('error') or 'margin %d, %d problem(s), %d open note(s)'
+                                        % (m['spare'], m['problems'], m['open_notes'])))
+    elif a.cmd == 'inventory':
+        inv = ms.inventory()
+        if inv.get('error'):
+            sys.exit(inv['error'])
+        print('inventory: %(red)d red, %(orange)d orange, %(green)d green' % inv['count'])
+        for m in sorted(inv['maps'], key=lambda r: (-ms.LIGHTS.index(r['light']), r['map'])):
+            if a.all or m['light'] != 'green':
+                print('%s %03d %-32s margin %5d%s' % (MARK[m['light']], m['map'], m['name'][:32], m['spare'],
+                                                    ' (in the Studio)' if m['ripped'] else ''))
+                for i in m['items']:
+                    print('         %s' % i['text'])
+    elif a.cmd == 'show':
+        v = ms.verdict(a.map)
+        if a.json:
+            print(json.dumps(v, indent=1, ensure_ascii=False))
+            return
+        print('%s %03d %s' % (MARK[v['light']], a.map, v['name']))
+        print('  RESULT %s: %s' % (ms.LIGHT_FR[v['light']], v['result']['headline']))
+        for i in v['result']['items']:
+            print('    - ' + i)
+        print('  depth %s / %d (worst view %d, margin %d); rows %s; archive %d; water tiles %d'
+              % (v['depth'], v['depth_max'], v['worst_view'], v['spare'], v['rows'], v['archive'], v['water_tiles']))
+        for p in v['problems']:
+            print('  %s %s' % (MARK[p['level']], p['text']))
+            for act in p['actions']:
+                print('        -> %s %s' % (act['label'], {k: w for k, w in act.items() if k != 'label'}))
+        for k, d in ms.record(a.map)['decisions'].items():
+            print('  decision %-14s %-22s %s (%s)%s' % (k, json.dumps(d['value']), d['state'], d.get('author'),
+                                                     '' if d.get('applied', True) else ' NOT APPLIED'))
+    elif a.cmd == 'notes':
+        for m in ([a.map] if a.map is not None else list(ms.SHIPPED)):
+            for n in ms.record(m)['annotations']:
+                if a.all or n['state'] == 'open':
+                    print('%03d #%d [%s] %s %s%s: %s' % (m, n['id'], n['state'], n['view'], n['kind'],
+                                                       ' tile %(x)d,%(z)d' % n['tile'] if n.get('tile') else '',
+                                                       n['text']))
+                    for r in n['replies']:
+                        print('       %s: %s' % (r['author'], r['text']))
+    elif a.cmd == 'reply':
+        ms.reply(a.map, a.id, a.text, 'claude', 'done' if a.done else None)
+    elif a.cmd == 'note':
+        print(json.dumps(ms.annotate(a.map, a.view, a.x, a.y, a.text, a.kind, 'claude'), ensure_ascii=False))
+    elif a.cmd == 'decide':
+        print(json.dumps(ms.decide(a.map, a.key, value(a.value), 'claude', note=a.note), ensure_ascii=False))
+    elif a.cmd == 'measure':
+        d = ms.measure(a.map, a.underside, 'claude')
+        print('underside=%s: depth %s, worst %d, margin %d' % (a.underside, d, max(d), ms.DEPTH_MAX - max(d)))
+    elif a.cmd == 'render':
+        from PIL import Image
+        img = Image.fromarray(ms.picture(a.map, a.kind, a.rot, not a.no_units))
+        img.resize((img.width * a.scale, img.height * a.scale), Image.NEAREST).save(a.out)
+        print(a.out)
+    elif a.cmd == 'units':
+        if a.set:
+            ms.set_units(a.map, json.loads(Path(a.set).read_text()), 'claude')
+        print(json.dumps(ms.record(a.map)['units'], ensure_ascii=False))
+    elif a.cmd == 'check':
+        bad = 0
+        for m in a.maps or list(ms.SHIPPED):
+            lines, errors = ms.check(m)
+            print('%03d %s' % (m, ms.SHIPPED[m]['name']))
+            for line in lines:
+                print('  ' + line)
+            for e in errors:
+                print('  FAIL ' + e)
+            bad += len(errors)
+        print('studio check: %s' % ('every map holds' if not bad else '%d failure(s)' % bad))
+        sys.exit(1 if bad else 0)
+    elif a.cmd == 'events':
+        try:
+            for line in ms.EVENTS.read_text().splitlines()[-a.tail:]:
+                print(line)
+        except FileNotFoundError:
+            pass
+
+
+if __name__ == '__main__':
+    main()
