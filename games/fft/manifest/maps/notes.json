@@ -1,0 +1,796 @@
+{
+ "schema": "FFT_STUDIO_NOTES_1",
+ "note": "Claude's hand notes per map (nickname, tags, one sentence); the build never overwrites them. The battle lines (enemies, weather, packs) come from catalog.json.",
+ "maps": {
+  "1": {
+   "nick": "le portail d'Igros",
+   "tags": [
+    "château"
+   ],
+   "story": "Portail du château d'Igros : Ramza rentre chez les Beoulve (scène, chapitre IV)."
+  },
+  "2": {
+   "nick": "la porte de Lesalia",
+   "tags": [
+    "château"
+   ],
+   "story": "Porte arrière de Lesalia : l'inquisiteur Zalmo veut arrêter Ramza et Alma."
+  },
+  "3": {
+   "nick": "le hall de Murond",
+   "tags": [
+    "église",
+    "intérieur"
+   ],
+   "story": "Hall de St. Murond : les Templiers Vormav, Rofel et Kletian barrent la route."
+  },
+  "4": {
+   "nick": "le bureau de Lesalia",
+   "tags": [
+    "château",
+    "intérieur"
+   ],
+   "story": "Bureau du château de Lesalia : la cour du prince Larg (scène)."
+  },
+  "5": {
+   "nick": "les toits de Riovanes",
+   "tags": [
+    "château"
+   ],
+   "story": "Sur les toits de Riovanes, de nuit : sauver Rafa d'Elmdor, de Malak et des assassins."
+  },
+  "6": {
+   "nick": "la porte de Riovanes",
+   "tags": [
+    "château"
+   ],
+   "story": "Devant Riovanes, de nuit : Malak et les chevaliers de Barinten gardent l'entrée."
+  },
+  "7": {
+   "nick": "Velius",
+   "tags": [
+    "château",
+    "intérieur"
+   ],
+   "story": "Dans Riovanes : Wiegraf se change en Velius, Ramza se bat seul."
+  },
+  "8": {
+   "nick": "la salle de Riovanes",
+   "tags": [
+    "château",
+    "intérieur"
+   ],
+   "story": "Salle du château de Riovanes : Barinten, Rafa et Malak (scène)."
+  },
+  "9": {
+   "nick": "la citadelle d'Igros",
+   "tags": [
+    "château"
+   ],
+   "story": "Citadelle d'Igros au chapitre I : la maison Beoulve (scène)."
+  },
+  "10": {
+   "nick": "Adramelk",
+   "tags": [
+    "château",
+    "intérieur"
+   ],
+   "story": "Dans Igros : Dycedarg devient Adramelk face à Ramza et Zalbag."
+  },
+  "11": {
+   "nick": "le bureau d'Igros",
+   "tags": [
+    "château",
+    "intérieur"
+   ],
+   "story": "Bureau d'Igros : Dycedarg et le prince Larg complotent (scène)."
+  },
+  "12": {
+   "nick": "le pont-levis de Lionel",
+   "tags": [
+    "château"
+   ],
+   "story": "Portes de Lionel : Gafgarion trahit, Agrias doit faire baisser le pont-levis."
+  },
+  "13": {
+   "nick": "Queklain",
+   "tags": [
+    "château",
+    "intérieur"
+   ],
+   "story": "Dans Lionel : le cardinal Draclau se révèle Queklain, le premier démon."
+  },
+  "14": {
+   "nick": "le bureau de Draclau",
+   "tags": [
+    "château",
+    "intérieur"
+   ],
+   "story": "Bureau du cardinal Draclau à Lionel (scène)."
+  },
+  "16": {
+   "nick": "le palais de Limberry",
+   "tags": [
+    "château",
+    "intérieur"
+   ],
+   "story": "Château de Limberry : Elmdor, Celia et Lede, puis les démons Ultima."
+  },
+  "17": {
+   "nick": "le cimetière de Limberry",
+   "tags": [
+    "château",
+    "intérieur"
+   ],
+   "story": "Cimetière sous Limberry : Elmdor se change en Zalera."
+  },
+  "18": {
+   "nick": "le bureau de Limberry",
+   "tags": [
+    "château",
+    "intérieur"
+   ],
+   "story": "Bureau d'Elmdor à Limberry (scène)."
+  },
+  "19": {
+   "nick": "les portes de Limberry",
+   "tags": [
+    "château"
+   ],
+   "story": "Portes de Limberry : Celia et Lede avec des Apandas."
+  },
+  "20": {
+   "nick": "la salle de Zeltennia",
+   "tags": [
+    "château",
+    "intérieur"
+   ],
+   "story": "Dans Zeltennia : le duc Goltana et Orlandu (scène)."
+  },
+  "21": {
+   "nick": "Zeltennia",
+   "tags": [
+    "château"
+   ],
+   "story": "Le château de Zeltennia au chapitre IV (scène)."
+  },
+  "22": {
+   "nick": "le canal de Gariland",
+   "tags": [
+    "ville"
+   ],
+   "story": "Premier vrai combat : les cadets Ramza et Delita contre des voleurs, autour du canal."
+  },
+  "23": {
+   "nick": "la maison Beoulve",
+   "tags": [
+    "ville"
+   ],
+   "story": "La demeure des Beoulve à Igros : Ramza, Delita et Teta (scène)."
+  },
+  "24": {
+   "nick": "l'auditorium",
+   "tags": [
+    "intérieur"
+   ],
+   "story": "L'auditorium de l'académie militaire de Gariland : les cadets (scène)."
+  },
+  "25": {
+   "nick": "Yardow",
+   "tags": [
+    "ville"
+   ],
+   "story": "Yardow : Malak et ses ninjas tendent une embuscade pour reprendre Rafa."
+  },
+  "26": {
+   "nick": "l'armurerie de Yardow",
+   "tags": [
+    "intérieur"
+   ],
+   "story": "Le dépôt d'armes de Yardow (scène)."
+  },
+  "27": {
+   "nick": "Goland sous la neige",
+   "tags": [
+    "ville",
+    "mine"
+   ],
+   "story": "Goland, cité minière enneigée : des voleurs, au début du chapitre III."
+  },
+  "28": {
+   "nick": "la mine, 1er niveau",
+   "tags": [
+    "mine",
+    "intérieur"
+   ],
+   "story": "Galeries de la mine de Goland, premier niveau (quête optionnelle)."
+  },
+  "29": {
+   "nick": "la mine, 2e niveau",
+   "tags": [
+    "mine",
+    "intérieur"
+   ],
+   "story": "Galeries de la mine de Goland, deuxième niveau (quête optionnelle)."
+  },
+  "30": {
+   "nick": "la mine, 3e niveau",
+   "tags": [
+    "mine",
+    "intérieur"
+   ],
+   "story": "Galeries de la mine de Goland, troisième niveau (quête optionnelle)."
+  },
+  "31": {
+   "nick": "Dorter",
+   "tags": [
+    "ville"
+   ],
+   "story": "Dorter, ville marchande : Ramza et Agrias contre les chevaliers du Temple."
+  },
+  "32": {
+   "nick": "les bas-quartiers de Dorter",
+   "tags": [
+    "ville"
+   ],
+   "story": "Bas-quartiers de Dorter : les cadets contre le Corps de la Mort, sous les yeux de Wiegraf."
+  },
+  "34": {
+   "nick": "la cave du Sand Mouse",
+   "tags": [
+    "ville",
+    "intérieur"
+   ],
+   "story": "La cave du Sand Mouse : les cadets attaquent un repaire du Corps de la Mort."
+  },
+  "35": {
+   "nick": "Zaland",
+   "tags": [
+    "ville"
+   ],
+   "story": "Zaland : sauver Mustadio, poursuivi par les hommes de Ludvich."
+  },
+  "36": {
+   "nick": "l'église hors les murs",
+   "tags": [
+    "église"
+   ],
+   "story": "Une église hors de la ville : l'inquisiteur Zalmo revient, au chapitre IV."
+  },
+  "37": {
+   "nick": "les ruines de Zaland",
+   "tags": [
+    "ruines"
+   ],
+   "story": "Ruines près de Zaland (scène)."
+  },
+  "38": {
+   "nick": "Goug",
+   "tags": [
+    "ville"
+   ],
+   "story": "Goug, la ville des machines : chez Besrodio (scène)."
+  },
+  "39": {
+   "nick": "le passage de Goland",
+   "tags": [
+    "mine",
+    "intérieur"
+   ],
+   "story": "Passage souterrain de Goland (quête optionnelle)."
+  },
+  "40": {
+   "nick": "les bas-quartiers de Goug",
+   "tags": [
+    "ville"
+   ],
+   "story": "Bas-quartiers de Goug, la nuit sous la pluie : libérer Besrodio des hommes de Ludvich."
+  },
+  "41": {
+   "nick": "chez Besrodio",
+   "tags": [
+    "intérieur"
+   ],
+   "story": "La maison de Besrodio à Goug (scènes optionnelles)."
+  },
+  "43": {
+   "nick": "le port de Warjilis",
+   "tags": [
+    "ville"
+   ],
+   "story": "Le port de Warjilis (scène)."
+  },
+  "44": {
+   "nick": "Bervenia",
+   "tags": [
+    "ville"
+   ],
+   "story": "Bervenia : Meliadoul, la sœur d'Izlude, défie Ramza."
+  },
+  "45": {
+   "nick": "l'église en ruine",
+   "tags": [
+    "ruines",
+    "église"
+   ],
+   "story": "L'église en ruine de Zeltennia : Delita et Ovelia (scène)."
+  },
+  "46": {
+   "nick": "la tombe de Balbanes",
+   "tags": [],
+   "story": "Le cimetière du chevalier Balbanes (scène)."
+  },
+  "47": {
+   "nick": "Zarghidas",
+   "tags": [
+    "ville"
+   ],
+   "story": "Zarghidas, ville marchande (scènes optionnelles)."
+  },
+  "48": {
+   "nick": "les bas-quartiers de Zarghidas",
+   "tags": [
+    "ville"
+   ],
+   "story": "Bas-quartiers de Zarghidas (scène)."
+  },
+  "49": {
+   "nick": "le fort enneigé",
+   "tags": [
+    "château",
+    "montagne"
+   ],
+   "story": "Fort Zeakden sous la neige : Algus et Zalbag ; fin du chapitre I (Teta, Delita)."
+  },
+  "50": {
+   "nick": "le parvis de Murond",
+   "tags": [
+    "église"
+   ],
+   "story": "Le parvis de St. Murond : des chevaliers du Temple avant l'entrée."
+  },
+  "51": {
+   "nick": "le temple de Murond",
+   "tags": [
+    "église",
+    "intérieur"
+   ],
+   "story": "Intérieur du temple de St. Murond (scène)."
+  },
+  "52": {
+   "nick": "la chapelle de Murond",
+   "tags": [
+    "église",
+    "intérieur"
+   ],
+   "story": "La chapelle de St. Murond : Vormav, et Zalbag ramené en zombie."
+  },
+  "53": {
+   "nick": "l'entrée de la cité morte",
+   "tags": [
+    "ruines"
+   ],
+   "story": "L'entrée de la cité de la mort sous Murond (scène)."
+  },
+  "54": {
+   "nick": "l'enceinte perdue",
+   "tags": [
+    "ruines"
+   ],
+   "story": "L'enceinte sacrée perdue : Balk et des hydres."
+  },
+  "55": {
+   "nick": "le cimetière des vaisseaux",
+   "tags": [
+    "ruines"
+   ],
+   "story": "Le cimetière des vaisseaux : Hashmalum, puis Altima ; le dernier combat."
+  },
+  "56": {
+   "nick": "le monastère sous la pluie",
+   "tags": [
+    "église"
+   ],
+   "story": "Le prologue sous la pluie : Ramza, Gafgarion et Agrias défendent le monastère d'Orbonne."
+  },
+  "57": {
+   "nick": "la bibliothèque, 1er sous-sol",
+   "tags": [
+    "église",
+    "intérieur"
+   ],
+   "story": "Sous Orbonne, premier niveau : Wiegraf et ses chevaliers."
+  },
+  "58": {
+   "nick": "la bibliothèque, 2e sous-sol",
+   "tags": [
+    "église",
+    "intérieur"
+   ],
+   "story": "Sous Orbonne, deuxième niveau : Izlude et des lanciers."
+  },
+  "59": {
+   "nick": "la bibliothèque, 3e sous-sol",
+   "tags": [
+    "église",
+    "intérieur"
+   ],
+   "story": "Sous Orbonne, troisième niveau : Izlude parmi les livres."
+  },
+  "60": {
+   "nick": "la bibliothèque, 4e sous-sol",
+   "tags": [
+    "église",
+    "intérieur"
+   ],
+   "story": "Sous Orbonne, quatrième niveau : Rofel, au chapitre IV."
+  },
+  "61": {
+   "nick": "la bibliothèque, 5e sous-sol",
+   "tags": [
+    "église",
+    "intérieur"
+   ],
+   "story": "Sous Orbonne, cinquième niveau : Rofel et des mages."
+  },
+  "62": {
+   "nick": "la chapelle d'Orbonne",
+   "tags": [
+    "église",
+    "intérieur"
+   ],
+   "story": "La chapelle d'Orbonne : Ovelia prie, ouverture du jeu (scène)."
+  },
+  "63": {
+   "nick": "l'échafaud de Golgorand",
+   "tags": [
+    "ville"
+   ],
+   "story": "Le lieu d'exécution de Golgorand : le dernier duel contre Gafgarion."
+  },
+  "64": {
+   "nick": "l'écluse de Bethla",
+   "tags": [
+    "château"
+   ],
+   "story": "L'écluse de Bethla : ouvrir les vannes pour inonder la garnison."
+  },
+  "65": {
+   "nick": "le grenier de Bethla",
+   "tags": [
+    "château",
+    "intérieur"
+   ],
+   "story": "Le grenier de la garnison de Bethla (scène)."
+  },
+  "66": {
+   "nick": "le mur sud de Bethla",
+   "tags": [
+    "château"
+   ],
+   "story": "Le mur sud de la garnison de Bethla : l'assaut."
+  },
+  "67": {
+   "nick": "le mur nord de Bethla",
+   "tags": [
+    "château"
+   ],
+   "story": "Le mur nord de la garnison de Bethla : l'assaut."
+  },
+  "68": {
+   "nick": "la garnison de Bethla",
+   "tags": [
+    "château",
+    "intérieur"
+   ],
+   "story": "La garnison de Bethla au chapitre III (scène)."
+  },
+  "69": {
+   "nick": "la cité de la mort",
+   "tags": [
+    "ruines"
+   ],
+   "story": "La cité de la mort sous Murond : Kletian et des samouraïs."
+  },
+  "70": {
+   "nick": "le temple de Nelveska",
+   "tags": [
+    "ruines"
+   ],
+   "story": "Le temple de Nelveska : le robot gardien (quête optionnelle)."
+  },
+  "71": {
+   "nick": "le marais de Dolbodar",
+   "tags": [
+    "marais"
+   ],
+   "story": "Le marais de Dolbodar : map non placée par le recensement."
+  },
+  "72": {
+   "nick": "les plaines de Fovoham",
+   "tags": [
+    "plaine"
+   ],
+   "story": "Les plaines de Fovoham : rencontres aléatoires seulement."
+  },
+  "73": {
+   "nick": "dans le moulin",
+   "tags": [
+    "intérieur"
+   ],
+   "story": "L'intérieur du moulin (scène)."
+  },
+  "74": {
+   "nick": "les bois aux bombes",
+   "tags": [
+    "forêt"
+   ],
+   "story": "Les bois de Sweegy : les cadets contre des gobelins et des bombes."
+  },
+  "75": {
+   "nick": "le volcan",
+   "tags": [
+    "montagne"
+   ],
+   "story": "Le volcan de Bervenia : map non placée par le recensement."
+  },
+  "76": {
+   "nick": "le désert de Zeklaus",
+   "tags": [
+    "désert"
+   ],
+   "story": "Le désert de Zeklaus : rencontres aléatoires seulement."
+  },
+  "77": {
+   "nick": "le plateau de Lenalia",
+   "tags": [
+    "plaine"
+   ],
+   "story": "Le plateau de Lenalia : Ramza et Delita contre le Corps de la Mort."
+  },
+  "78": {
+   "nick": "le marais de Zigolis",
+   "tags": [
+    "marais"
+   ],
+   "story": "Le marais de Zigolis sous l'orage : des morts-vivants."
+  },
+  "79": {
+   "nick": "les bois de Yuguo",
+   "tags": [
+    "forêt"
+   ],
+   "story": "Les bois de Yuguo, la nuit : Rafa et Malak traqués par des mages et des morts-vivants."
+  },
+  "80": {
+   "nick": "les bois d'Araguay",
+   "tags": [
+    "forêt"
+   ],
+   "story": "Les bois d'Araguay : protéger le chocobo Boco des gobelins."
+  },
+  "81": {
+   "nick": "la colline de Grog",
+   "tags": [
+    "plaine"
+   ],
+   "story": "La colline de Grog sous l'orage, avec Olan, au chapitre III."
+  },
+  "82": {
+   "nick": "le désert de Bed",
+   "tags": [
+    "désert"
+   ],
+   "story": "Le désert de Bed : Balk et ses hommes avant Bethla."
+  },
+  "83": {
+   "nick": "la cascade",
+   "tags": [
+    "montagne"
+   ],
+   "story": "Les chutes de Zirekile : Gafgarion contre Ramza, Delita protège Ovelia."
+  },
+  "84": {
+   "nick": "la colline de Bariaus",
+   "tags": [
+    "plaine"
+   ],
+   "story": "La colline de Bariaus : escorter Mustadio vers Goug."
+  },
+  "85": {
+   "nick": "les plaines de Mandalia",
+   "tags": [
+    "plaine"
+   ],
+   "story": "Les plaines de Mandalia : sauver Algus des voleurs du Corps de la Mort."
+  },
+  "86": {
+   "nick": "le col de Doguola",
+   "tags": [
+    "montagne"
+   ],
+   "story": "Le col de Doguola, au début du chapitre IV."
+  },
+  "87": {
+   "nick": "la vallée de Bariaus",
+   "tags": [
+    "plaine"
+   ],
+   "story": "La vallée de Bariaus, sous l'orage : protéger Agrias."
+  },
+  "88": {
+   "nick": "la rivière Finath",
+   "tags": [
+    "plaine"
+   ],
+   "story": "La rivière Finath, sous l'orage : des chocobos sauvages."
+  },
+  "89": {
+   "nick": "le lac de Poeskas",
+   "tags": [
+    "plaine"
+   ],
+   "story": "Le lac salé de Poeskas, la nuit : des revenants."
+  },
+  "90": {
+   "nick": "le pic de Germinas",
+   "tags": [
+    "montagne"
+   ],
+   "story": "Le pic de Germinas : des ninjas et des voleurs."
+  },
+  "91": {
+   "nick": "le fort des voleurs",
+   "tags": [
+    "château"
+   ],
+   "story": "Le fort des voleurs, sous l'orage : la base du Corps de la Mort."
+  },
+  "92": {
+   "nick": "la maison Beoulve (IV)",
+   "tags": [
+    "château",
+    "intérieur"
+   ],
+   "story": "La demeure des Beoulve au chapitre IV (scène)."
+  },
+  "93": {
+   "nick": "la cabane de bois",
+   "tags": [
+    "intérieur"
+   ],
+   "story": "Une cabane en bois en ruine (scène, chapitre I)."
+  },
+  "94": {
+   "nick": "la cabane de pierre",
+   "tags": [
+    "intérieur"
+   ],
+   "story": "Une cabane en pierre en ruine (scène, chapitre I)."
+  },
+  "95": {
+   "nick": "l'église",
+   "tags": [
+    "église",
+    "intérieur"
+   ],
+   "story": "Une église, au chapitre IV (scène)."
+  },
+  "96": {
+   "nick": "la taverne",
+   "tags": [
+    "ville",
+    "intérieur"
+   ],
+   "story": "La taverne : rumeurs et quêtes optionnelles."
+  },
+  "100": {
+   "nick": "le cimetière public",
+   "tags": [],
+   "story": "Le cimetière public, à la fin du jeu (scène)."
+  },
+  "101": {
+   "nick": "tutoriel 1",
+   "tags": [],
+   "story": "Décor du tutoriel (hors campagne)."
+  },
+  "102": {
+   "nick": "tutoriel 2",
+   "tags": [
+    "intérieur"
+   ],
+   "story": "Décor du tutoriel (hors campagne)."
+  },
+  "103": {
+   "nick": "le moulin",
+   "tags": [
+    "plaine"
+   ],
+   "story": "Le moulin : Wiegraf arrête les cadets, Algus et Delita."
+  },
+  "104": {
+   "nick": "la chambre Beoulve",
+   "tags": [
+    "intérieur"
+   ],
+   "story": "Une chambre de la maison Beoulve (scène)."
+  },
+  "105": {
+   "nick": "donjon 1",
+   "tags": [
+    "ruines"
+   ],
+   "story": "Le donjon profond de Midlight, étage 1 « TERMINATE » (quête optionnelle)."
+  },
+  "106": {
+   "nick": "donjon 2",
+   "tags": [
+    "ruines"
+   ],
+   "story": "Le donjon profond de Midlight, étage 2 « DELTA » (quête optionnelle)."
+  },
+  "107": {
+   "nick": "donjon 3",
+   "tags": [
+    "ruines"
+   ],
+   "story": "Le donjon profond de Midlight, étage 3 « NOGIAS » (quête optionnelle)."
+  },
+  "108": {
+   "nick": "donjon 4",
+   "tags": [
+    "ruines"
+   ],
+   "story": "Le donjon profond de Midlight, étage 4 « VOYAGE » (quête optionnelle)."
+  },
+  "109": {
+   "nick": "donjon 5",
+   "tags": [
+    "ruines"
+   ],
+   "story": "Le donjon profond de Midlight, étage 5 « BRIDGE » (quête optionnelle)."
+  },
+  "110": {
+   "nick": "donjon 6",
+   "tags": [
+    "ruines"
+   ],
+   "story": "Le donjon profond de Midlight, étage 6 « VALKYRIES » (quête optionnelle)."
+  },
+  "111": {
+   "nick": "donjon 7",
+   "tags": [
+    "ruines"
+   ],
+   "story": "Le donjon profond de Midlight, étage 7 « MLAPAN » (quête optionnelle)."
+  },
+  "112": {
+   "nick": "donjon 8",
+   "tags": [
+    "ruines"
+   ],
+   "story": "Le donjon profond de Midlight, étage 8 « TIGER » (quête optionnelle)."
+  },
+  "113": {
+   "nick": "donjon 9",
+   "tags": [
+    "ruines"
+   ],
+   "story": "Le donjon profond de Midlight, étage 9 « HORROR » (quête optionnelle)."
+  },
+  "114": {
+   "nick": "donjon 10",
+   "tags": [
+    "ruines"
+   ],
+   "story": "Le donjon profond de Midlight, étage 10 « END » (quête optionnelle)."
+  },
+  "115": {
+   "nick": "le fort abandonné",
+   "tags": [
+    "château"
+   ],
+   "story": "Le fort abandonné, au chapitre IV (scène)."
+  }
+ }
+}
