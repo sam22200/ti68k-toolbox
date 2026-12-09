@@ -98,57 +98,31 @@ static const char *set_name(u8 s) { return cj_set_name(common, s); }
 #define J_CEV 31        // the job's own class evasion
 static const u8 slot_flag[SLOTS] = { 0x20, 0x10, 0x08, 0x80, 0x40 };
 
-static u16 job_ability(const u8 *j, u8 k) { return cj_set_ability(common, j[J_SET], k); }
-static u16 ability_cost(u16 id)
-{
-    const u8 *p = cj_primary(common, id);
-    return p ? cj_word(p) : 0;
-}
+// A saved unit's careers, read the way the battle's job mastery reads them (../job_mastery.h).
+#define JM_JOB(c) job_rec(c)
+#include "../job_mastery.h"
+static u16 job_ability(const u8 *j, u8 k) { return jm_ability(j, k); }
+static u16 ability_cost(u16 id) { return jm_cost(id); }
 
 // ---------------------------------------------------------------- the party's rules
 static SaveUnit *unit(u8 i) { return &save.unit[i]; }
-static u8 career(const SaveUnit *u) { u8 c = (u8)(u->job - 0x4A); return c < CAREERS ? c : 0; }
+static u8 career(const SaveUnit *u) { return jm_career(u); }
 // a career's job record: Ramza's own Squire for his first one
-static u8 record(const SaveUnit *u, u8 c) { return c == 0 && u->type == 2 ? RAMZA_JOB : c; }
-static u16 jp(const SaveUnit *u, u8 c) { return b16(u->jp[c]); }
-static u16 tjp(const SaveUnit *u, u8 c) { return b16(u->tjp[c]); }
+static u8 record(const SaveUnit *u, u8 c) { return jm_record(u, c); }
+static u16 jp(const SaveUnit *u, u8 c) { return jm_jp(u, c); }
+static u16 tjp(const SaveUnit *u, u8 c) { return jm_tjp(u, c); }
 static void set16(u8 *p, u16 v) { p[0] = (u8)(v >> 8); p[1] = (u8)v; }
 
-u8 job_level(const SaveUnit *u, u8 c)    // FFT's: level 2 at 200 JP earned .. 8 at 2100
-{
-    static const u16 need[7] = { 200, 350, 550, 800, 1150, 1550, 2100 };
-    u8 k = 0;
-    while (k < 7 && tjp(u, c) >= need[k]) k++;
-    return (u8)(k + 1);
-}
+u8 job_level(const SaveUnit *u, u8 c) { return jm_level(u, c); }   // FFT's: level 2 at 200 JP earned .. 8 at 2100
 
-u8 learned(const SaveUnit *u, u8 c, u8 k) { return (u->learned[c][k >> 3] >> (7 - (k & 7))) & 1; }
+u8 learned(const SaveUnit *u, u8 c, u8 k) { return jm_learned(u, c, k); }
 
 // the job levels career c needs, met; 0: locked (and *what: the first career short of it)
-u8 unlocked(const SaveUnit *u, u8 c, u8 *what)
-{
-    const u8 *j = job_rec(c);
-    u8 r, only = j[J_ONLY];
-    if(u->type==3){if(what)*what=255;return 0;}
-    if (only && only != (u->type == 1 ? 2 : 1)) { if (what) *what = 0xFF; return 0; }
-    for (r = 0; r < CAREERS; r++) {
-        u8 need = (u8)(j[J_REQ + (r >> 1)] >> (r & 1 ? 0 : 4) & 15);
-        if (need && job_level(u, r) < need) { if (what) *what = r; return 0; }
-    }
-    return 1;
-}
+u8 unlocked(const SaveUnit *u, u8 c, u8 *what) { return jm_unlocked(u, c, what); }
 
 // Source world_job_build_unit_list(mode2): reveal jobs unlocked by any party
 // member, tint those unavailable to this unit, hide undiscovered jobs entirely.
-static u8 job_visible(const SaveUnit *u, u8 c)
-{
-    u8 i,only=job_rec(c)[J_ONLY];
-    if(u->type==3)return 0;
-    if(only && only!=(u->type==1?2:1))return 0;
-    if(c==career(u)||unlocked(u,c,RT_NULL))return 1;
-    for(i=0;i<save.n;i++)if(unlocked(unit(i),c,RT_NULL))return 1;
-    return 0;
-}
+static u8 job_visible(const SaveUnit *u, u8 c) { return jm_visible(u, c, save.unit, save.n); }
 
 static void open_jobs(void)
 {
@@ -235,7 +209,7 @@ u8 learn(SaveUnit *u, u8 c, u8 k)
 }
 
 // the ability kind of FFT id a: 1 reaction, 2 support, 3 movement (0 an action)
-static u8 kind(u16 a) { return a >= 0x1E6 ? 3 : a >= 0x1C6 ? 2 : a >= 0x1A6 ? 1 : 0; }
+static u8 kind(u16 a) { return jm_kind(a); }
 static u8 *slot_of(SaveUnit *u, u8 k) { return k == 1 ? u->reaction : k == 2 ? u->support : u->movement; }
 
 void change_job(SaveUnit *u, u8 c)
@@ -426,6 +400,7 @@ static void evades(const SaveUnit *u, u8 *ce, u8 *se, u8 *ae, u8 *we, u8 *me)
 #define US_WIDTH(t) card_width(t)
 #define US_PAGES
 #include "../unit_sheet.inc"
+#include "../job_mastery.inc"               // the Learn tab's pages, shared with the battle
 
 // One snapshot of a saved unit, which is all the shared plate ever sees. The portrait is
 // filled separately, because finding it is by far the dearest part (175k cycles on the
@@ -655,9 +630,7 @@ static u8 learn_entry(const SaveUnit *u, u8 row)   // the row-th entry of the li
     const u8 *j = job_rec(record(u, mg.ljob));
     u8 monster_job[JOB_SIZE];
     if(u->type==3){const u8 *p=cj_section(common,CJ_JOBS)+14U*u->job;memset(monster_job,0,sizeof monster_job);memcpy(monster_job+J_GROWTH,p,10);monster_job[J_MOVE]=p[10];monster_job[J_JUMP]=p[11];j=monster_job;}
-    u8 k;
-    for (k = 0; k < 22; k++) if (job_ability(j, k) && kind(job_ability(j, k)) == mg.lcat && !row--) return k;
-    return 22;
+    return jm_entry(j, mg.lcat, row);
 }
 static u8 learn_count(const SaveUnit *u) { u8 n = 0; while (learn_entry(u, n) < 22) n++; return n; }
 
@@ -667,27 +640,23 @@ static void list_rows(u8 n, void (*one)(u8 k, s16 y))
     u8 shown = list_shown(), i;
     for (i = mg.top; i < n && i < mg.top + shown; i++)
         one(i, (s16)(top + (i - mg.top) * LIST_H));
-    // CHOICE_MENU.md rule 6: a solid three-pixel triangle where the list goes on.
-    if (mg.top) for (i = 0; i < 3; i++)
-        draw_rect((s16)(153 + i), (s16)(top + 3 - i), (s16)(1 + 2 * i), 1, C_BLACK);
-    if (mg.top + shown < n) for (i = 0; i < 3; i++)
-        draw_rect((s16)(153 + i), (s16)(top + (shown - 1) * LIST_H + 2 + i), (s16)(5 - 2 * i), 1, C_BLACK);
+    jm_more(top, shown, mg.top, n);         // CHOICE_MENU.md rule 6 (../job_mastery.inc)
 }
 
 static void learn_row(u8 i, s16 y)
 {
     const SaveUnit *u = unit(mg.unit);
     const u8 *j = job_rec(record(u, mg.ljob));
-    y = (s16)(y + 2);
     u8 monster_job[JOB_SIZE];
     if(u->type==3){const u8 *p=cj_section(common,CJ_JOBS)+14U*u->job;memset(monster_job,0,sizeof monster_job);memcpy(monster_job+J_GROWTH,p,10);monster_job[J_MOVE]=p[10];monster_job[J_JUMP]=p[11];j=monster_job;}
     u8 k = learn_entry(u, i);
-    u16 cost = ability_cost(job_ability(j, k));
+    JmAbility r;
+    r.name = ability_name(job_ability(j, k));
+    r.cost = ability_cost(job_ability(j, k));
+    r.learned = learned(u, mg.ljob, k);
     // the source greys what this job's JP cannot pay yet (KCK_11)
-    u8 ink = !learned(u, mg.ljob, k) && cost > jp(u, mg.ljob) ? C_DGRAY : C_BLACK;
-    text(26, y, ability_name(job_ability(j, k)), ink, 159);
-    if (learned(u, mg.ljob, k)) text(118, y, "Learned", C_DGRAY, 151);
-    else right_in(150, y, cost, ink);
+    r.ink = !r.learned && r.cost > jp(u, mg.ljob) ? C_DGRAY : C_BLACK;
+    jm_ability_row(&r, y);
 }
 
 static void pick_row(u8 i, s16 y)
@@ -808,13 +777,6 @@ static void inventory_row(u8 i, s16 y)
     icon(24, (s16)(y - 2), id); black(36, y, str(b16(item_rec(id))));
     black(132, y, "x"); number(136, y, save.inv[id]);
 }
-// The source's own Eqp./All indicator, on a floating plate over the list.
-static void float_plate(const char *label, u16 value, u8 number)
-{
-    draw_rect(116, (s16)(BODY_Y + 1), 42, 10, C_BLACK);     // Learn's tabs fill the row up to it
-    text(120, (s16)(BODY_Y + 3), label, C_WHITE, 150);
-    if (number) us_number(154, (s16)(BODY_Y + 3), value, 0, C_WHITE);
-}
 // The source heads its bag with two options, "Eqp." and "ALL", the active one lit
 // (orig/mgt_item_list.png): Eqp. keeps what this unit could wear, All shows the whole bag.
 static void inventory_filter(void)
@@ -838,63 +800,31 @@ static void inventory_page(void)
 }
 
 // Learn: the source opens on the unit's jobs, one row each, before their abilities.
-static u8 jobtable_entry(const SaveUnit *u, u8 row)
-{
-    u8 c;
-    for (c = 0; c < CAREERS; c++) if (job_visible(u, c) && !row--) return c;
-    return CAREERS;
-}
+static u8 jobtable_entry(const SaveUnit *u, u8 row) { return jm_job_entry(u, row, save.unit, save.n); }
 static u8 jobtable_count(const SaveUnit *u)
 {
     u8 n = 0;
     while (jobtable_entry(u, n) < CAREERS) n++;
     return n;
 }
-static u8 job_mastered(const SaveUnit *u, u8 c)
-{
-    const u8 *j = job_rec(record(u, c));
-    u8 k;
-    for (k = 0; k < 22; k++) if (job_ability(j, k) && !learned(u, c, k)) return 0;
-    return 1;
-}
+static u8 job_mastered(const SaveUnit *u, u8 c) { return jm_mastered(u, c); }
+// One job's row: its snapshot drawn by ../job_mastery.inc, as the battle's job mastery does.
 static void jobtable_row(u8 i, s16 y)
 {
     const SaveUnit *u = unit(mg.unit);
     u8 c = jobtable_entry(u, i);
-    static const u16 need[7] = { 200, 350, 550, 800, 1150, 1550, 2100 };
-    u8 lv = job_level(u, c);
-    y = (s16)(y + 2);
-    black(26, y, job_name(u, c));
-    right(100, y, lv);
-    right(124, y, jp(u, c));
-    if (job_mastered(u, c)) text(126, y, "Master", C_DGRAY, 151);
-    else right(150, y, lv < 8 ? (u16)(need[lv - 1] - tjp(u, c)) : jp(u, c));
+    JmJob r;
+    r.name = job_name(u, c);
+    r.lv = job_level(u, c);
+    r.jp = jp(u, c);
+    r.next = jm_next(u, c);
+    r.master = job_mastered(u, c);
+    jm_job_row(&r, y);
 }
-// Learn's tabs, on the plate's own row like the job table's headings: FFT's four ability
-// kinds, the active one lit. The source draws them as icons (FRAME.BIN rows 32..62); at this
-// size the user chose their names (2026-12-06).
-static void learn_tabs(void)
-{
-    static const char *const name[4] = { "Act.", "React.", "Supp.", "Move" };
-    s16 x = 22, y = (s16)(BODY_Y + 1);
-    u8 i;
-    for (i = 0; i < 4; i++) {
-        s16 w = (s16)(card_width(name[i]) + 4);
-        if (i == mg.lcat) draw_rect(x, y, w, 10, C_BLACK);
-        text((s16)(x + 2), (s16)(y + 2), name[i], i == mg.lcat ? C_WHITE : C_DGRAY, 157);
-        x = (s16)(x + w);
-    }
-}
-// The columns' headings sit on the plate's own row, so they cost the list no line (KCK_10,
-// KCK_13): Lv, the JP the job can spend, and what its next level still needs.
 static void jobtable_page(void)
 {
-    static const char *const head[3] = { "Lv", "JP", "Next" };
-    static const u8 at[3] = { 100, 124, 150 };
-    u8 i;
     list_rows(jobtable_count(unit(mg.unit)), jobtable_row);
-    draw_rect(84, (s16)(BODY_Y + 1), 74, 10, C_BLACK);
-    for (i = 0; i < 3; i++) text((s16)(at[i] - card_width(head[i])), (s16)(BODY_Y + 3), head[i], C_WHITE, 157);
+    jm_job_head();
 }
 
 // A command overlay: fitted to its labels, no air under the last row, its glove outside
@@ -1087,23 +1017,12 @@ static const char *command_help(void)
 }
 // An ability's, a job's or a command set's own panel: the same frame the item detail uses, so
 // they read as one screen, with FFT's text (ffid: 489 abilities, the jobs, the command sets).
-static void text_panel(const char *title, const char *what, const char *help)
-{
-    draw_rect(5, 13, 150, 74, C_BLACK);
-    draw_rect(6, 14, 148, 72, C_WHITE);
-    text(10, 17, title, C_BLACK, 152);
-    text(10, 26, what, C_DGRAY, 100);
-    item_detail_wrap(help, 10, 38, 140, 5);
-    text(10, 78, "MODE or SHIFT closes", C_DGRAY, 152);
-}
+static void text_panel(const char *title, const char *what, const char *help) { jm_text_panel(title, what, help); }
 static void ability_panel(void)
 {
-    static const char *const kind_name[4] = { "Action", "Reaction", "Support", "Movement" };
     u16 a = detail_ability();
     if (!a) { mg.detail = 0; return; }
-    text_panel(ability_name(a), kind_name[kind(a)], ability_help(a));
-    text(104, 26, "JP", C_DGRAY, 152);
-    right(146, 26, ability_cost(a));
+    jm_ability_panel(ability_name(a), a, ability_help(a), ability_cost(a));
 }
 static void detail_panel(void)
 {
@@ -1150,8 +1069,8 @@ static void page(void)
     case S_SET: set_page(); break;
     case S_LEARN:
         list_rows(learn_count(unit(mg.unit)), learn_row);
-learn_tabs();
-        float_plate("JP", jp(unit(mg.unit), mg.ljob), 1); break;
+        jm_kind_tabs(mg.lcat);
+        jm_float_plate("JP", jp(unit(mg.unit), mg.ljob), 1); break;
     case S_PICK: list_rows(mg.pick_n, pick_row); break;
     case S_INV: inventory_page(); break;
     case S_JOBTABLE: jobtable_page(); break;

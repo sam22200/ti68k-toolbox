@@ -6,6 +6,27 @@ blocked by Silence). Wish was already enabled. Production: 120 normalized
 records, 87 casts; Guts is not one of the 201 generic action entries (still
 114/201, 87 remaining entries are not 87 effects).
 
+## Which unit has which special set (read from the disc, 2026-12-08)
+
+Three characters wear a generic job's name with their own skill set; the
+job record's set byte picks it (`battle.py` `Disc.skillset`, `SKILLSETS +
+25 * k`; ids from `include/fft/data.h` `SKILLSET_ID_*`). Every set starts
+with Basic Skill's four (Accumulate, Dash, Throw Stone, Heal); the extras:
+
+| Set | Unit | Extras |
+|---|---|---|
+| 0x19 Guts | Ramza, chapter I | Yell, Wish |
+| 0x1A Guts | Ramza, chapters II-III | Yell, Wish, Cheer Up |
+| 0x1B Guts | Ramza, chapter IV | Yell, Wish, Cheer Up, Scream, Ultima |
+| 0x1C Guts | Delita | Wish |
+| 0x1F Basic Skill | Algus | Head Break, Armor Break (the Knight's two) |
+
+Ramza's set grows by chapter: one set per chapter, not one set with locks. A
+popular summary credits chapter I Ramza with all five and Algus with Head
+Break alone; the disc says otherwise. Nothing is hard-coded: the battle reads
+the unit's job set, so Algus's set arrives with his encounters (Mandalia and
+later), and Ultima with chapter IV.
+
 ## Source behavior (decompiled MIPS, `sources/fft_decomp`)
 
 - Formula table entries (BATTLE.BIN, index = formula - 1): 0x39

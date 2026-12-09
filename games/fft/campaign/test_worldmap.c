@@ -130,6 +130,21 @@ int main(void)
         assert(sw_step(0) && sw_step(K_F5) && !wm.cat && shop_n == 4);
         assert(sw_step(0) && sw_step(K_MODE) && wm.detail);  // the shared item detail
         assert(sw_step(0) && sw_step(K_MODE) && !wm.detail);
+        {   // [diamond] on a Buy row: who can wear it, the others dimmed (KCK_08's note), read only
+            u8 k, fits = 0, dims = 0, gil0 = (u8)gil(), inv0 = save.inv[dagger], eq0 = save.unit[0].eq[3];
+            assert(sw_step(0) && sw_step(K_C) && wm.who && !wm.wrow && wm.screen == SC_SHOP);
+            for (k = 0; k < save.n; k++) { if (who_dims(&save.unit[k], dagger)) dims++; else fits++; }
+            assert(fits && fits + dims == save.n);
+            save.unit[0].eq[3] = dagger; assert(who_dims(&save.unit[0], dagger)); save.unit[0].eq[3] = eq0;
+            if (save.n > 1) assert(sw_step(0) && sw_step(K_DOWN) && wm.wrow == 1 && wm.trow == 0);
+            assert(sw_step(0) && sw_step(K_ENTER) && wm.who && !wm.ask);         // buys nothing
+            assert(sw_step(0) && sw_step(K_MODE) && wm.who && !wm.detail);       // a unit list: no help
+            assert(sw_step(0) && sw_step(K_B) && !wm.who && wm.screen == SC_SHOP);   // back to the list
+            assert(sw_step(0) && sw_step(K_C) && wm.who && sw_step(0) && sw_step(K_ESC) && !wm.who && wm.screen == SC_SHOP);
+            assert(sw_step(0) && sw_step(K_C) && wm.who && sw_step(0) && sw_step(K_C) && !wm.who);
+            assert((u8)gil() == gil0 && save.inv[dagger] == inv0 && save.unit[0].eq[3] == eq0);
+            if (getenv("SHOT_WHO")) { wm.who = 1; wm.wrow = wm.wtop = 0; sw_step(0); sw_write_png(getenv("SHOT_WHO"), 3); wm.who = 0; sw_step(0); }
+        }
         {   // Eqp./All: worn, then owned (KCK_07); a consumable is never worn
             u8 inv = save.inv[dagger], eq = save.unit[0].eq[3], potion = save.inv[0xF0], worn;   // eq[3]: the right hand
             save.unit[0].eq[3] = dagger; save.inv[dagger] = 2; worn = item_worn(dagger);

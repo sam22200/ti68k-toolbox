@@ -124,6 +124,11 @@ byte-swapped.
 
 ## Traps found the hard way
 
+**Special characters' skill sets come from the job record, per chapter.** Ramza's
+Guts is three sets (0x19/0x1A/0x1B) that grow with the chapters, Delita's 0x1C adds
+Wish, Algus's 0x1F adds Head Break and Armor Break. Read them with `battle.py`'s
+`Disc.skillset(k)`, never from a summary: `campaign/CORE_GUTS.md` has the table.
+
 **`units.sprite()` is human-only.** It looks for hair, a face, eyes and skin to
 apply the portrait rules. Run on a chicken it produces floating bars above the
 body. Share only the tile compositing: `other_actors.assemble()` repeats that

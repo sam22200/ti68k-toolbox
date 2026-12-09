@@ -24,10 +24,19 @@ static const char *const automatic[3] = { "Manual", "This unit", "All allies" };
     if (m == M_QUIT) {
         n = put_s(s, 0, k == 0 ? "Quit?" : k == 1 ? "Yes" : "No");
     } else if (m == M_ORDER) {                     // the next turns, the active unit first,
-        u8 e = (u8)(k + (u8)W->win_k[1]);          // numbered as the source numbers them;
-        const Unit *t = &st.unit[st.turns[k]];     // enemies in dark grey, and marked
-        s[0] = (char)('0' + (e + 1) / 10); s[1] = (char)('0' + (e + 1) % 10); s[2] = ' ';
-        n = put_s(s, 3, unit_name(st.turns[k]));
+        u8 e = (u8)(k + (u8)W->win_k[1]), code = st.turns[k];   // numbered as the source numbers
+        const Unit *t = &st.unit[code & 0x7F];     // them; enemies in dark grey, and marked
+        s[0] = (char)('0' + (e + 1) / 10); s[1] = (char)('0' + (e + 1) % 10); s[2] = ' '; n = 3;
+#ifdef FFT_CHAPTER
+        if (code & ORDER_ACT) {                    // an action: what fires, then its caster
+            n = put_s(s, 3, ABIL_NAME(order_ability(code)));   // bracketed, as the source brackets it
+            n = put_s(s, n, " [");
+        }
+#endif
+        n = put_s(s, n, unit_name(code & 0x7F));
+#ifdef FFT_CHAPTER
+        if (code & ORDER_ACT) s[n++] = ']';
+#endif
         if (t->team == TEAM_ENEMY) c = C_DGRAY;
     } else if (m == M_AUTO) {
         n = put_s(s, 0, automatic[k]);

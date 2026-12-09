@@ -61,6 +61,7 @@ typedef struct {
     u8 handoff;                          // the handover panel is open
     u8 help;                             // [MODE]'s help on a menu entry (CHOICE_MENU.md rule 10)
     u16 result;                          // what fftmap returns
+    u8 who, wrow, wtop;                  // Buy's [diamond]: the party who could wear the item
 } Wm;
 Wm wm;
 Save save;
@@ -77,6 +78,7 @@ static const u8 *bar_art,*bar_text;      // core artwork / chapter-owned passive
 static u8 *page;
 static u8 p_screen = 255, p_cat, p_buy, p_trow, p_ttop, p_n,p_rpage;
 static u16 p_ask;
+static u8 p_who, p_wrow, p_wtop;
 static u32 p_gil;
 // Walking into a service's room or back out to the map fades through black as a battle starts
 // (fade.inc): the state changes at once, so keys keep their meaning; only the picture shows
@@ -760,7 +762,7 @@ static u8 town_update(u32 key)
         return 1;
     }
     if (wm.ask) { buy_ask(key); return 1; }
-    if ((key & (K_ESC | K_B)) && !wm.detail) {
+    if ((key & (K_ESC | K_B)) && !wm.detail && !wm.who) {
         if (wm.card) { wm.card = 0; return 1; }
         wm.screen = (u8)(wm.screen == SC_TOWN ? SC_MAP :
                          wm.screen == SC_SHOP || wm.screen == SC_FIT ? (wm.fur?SC_FUR:SC_STORE) :
@@ -843,6 +845,20 @@ static u8 town_update(u32 key)
     {
         u8 n;
         if (wm.detail) { if (key & (K_MODE | K_B | K_ESC | K_ENTER | K_A)) wm.detail = 0; return 1; }
+        // Who can wear it (3DS KCK_08's note): the source's TRIANGLE on a Buy row
+        // (world_shop_handle_item_purchase_menu -> world_shop_run_equip_candidate_step) shows the
+        // party, the units that cannot wear the item dimmed, and under the cursor what it would
+        // make of that unit. Read only here; [diamond], [shift] or [ESC] go back to the list.
+        if (wm.who) {
+            if (key & (K_C | K_B | K_ESC)) { wm.who = 0; return 1; }
+            wm.wrow = choice_move(wm.wrow, save.n, key);
+            if (wm.wrow < wm.wtop) wm.wtop = wm.wrow;
+            if (wm.wrow >= wm.wtop + FIT_ROWS) wm.wtop = (u8)(wm.wrow - FIT_ROWS + 1);
+            return 1;
+        }
+        if ((key & K_C) && wm.buy && !wm.fur && shop_n && save.n && fit_slot(shop_nth(wm.trow)) < 5) {
+            wm.who = 1; wm.wrow = wm.wtop = 0; return 1;
+        }
         if (key & (K_F1 | K_F5)) {      // the source's L1/R1: the next tab, wrapping
             wm.cat = (u8)(key & K_F1 ? (wm.cat ? wm.cat - 1 : SHOP_TABS - 1)
                                      : (wm.cat + 1 < SHOP_TABS ? wm.cat + 1 : 0));
@@ -872,7 +888,7 @@ static u8 town_update(u32 key)
 static const char *menu_help_text(void)
 {
     u8 r = wm.trow;
-    if (wm.ask || wm.card || wm.detail) return RT_NULL;
+    if (wm.ask || wm.card || wm.detail || wm.who) return RT_NULL;   // the party: a unit list
     switch (wm.screen) {
     case SC_MAP:
         if (!wm.menu) return RT_NULL;
@@ -1496,24 +1512,37 @@ static s16 fit_pair(s16 x, const char *label, u16 now, u16 then)
     us_changed(x, 75, then, (u8)(then > now));
     return (s16)(x + 5);
 }
-static void fit_rows(void)
+// `who`: the item Buy's [diamond] asks about (0: Best fit, each unit's own best piece). A unit
+// that cannot wear it, or already does, is dimmed, as the source dims it.
+static u8 who_dims(const SaveUnit *u, u8 who)
+{
+    return who && (!item_fits(u, who) || u->eq[fit_slot(who)] == who);
+}
+static void fit_rows(u8 who, u8 row, u8 top)
 {
     ChoiceLayout *p = &fit_box;
-    u8 r, shown = save.n - wm.ttop > FIT_ROWS ? FIT_ROWS : (u8)(save.n - wm.ttop);
-    u8 id = save.n ? best_fit(&save.unit[wm.trow]) : 0;
+    u8 r, shown = save.n - top > FIT_ROWS ? FIT_ROWS : (u8)(save.n - top);
+    u8 id = !save.n ? 0 : who ? who : best_fit(&save.unit[row]);
     if (!save.n) shown = 1;
     p->height = (u8)(13 + 9 * shown);
-    choice_frame(p, "Best fit");
+    choice_frame(p, who ? "Who can equip" : "Best fit");
     if (!save.n) black((s16)(p->x + p->text_x), (s16)(p->y + p->row_y), "No one to fit");
     for (r = 0; r < shown; r++) {
-        const SaveUnit *u = &save.unit[wm.ttop + r];
+        const SaveUnit *u = &save.unit[top + r];
         s16 y = (s16)(p->y + p->row_y + (u16)r * p->pitch);
-        black((s16)(p->x + p->text_x), y, identity ? unit_label(u) : job_name(u->job));
-        black((s16)(p->x + 62), y, job_name(u->job));
+        u8 ink = who_dims(u, who) ? C_DGRAY : C_BLACK;
+        text((s16)(p->x + p->text_x), y, identity ? unit_label(u) : job_name(u->job), ink, 158);
+        text((s16)(p->x + 62), y, job_name(u->job), ink, 158);
     }
     if (save.n) scroll_marks(p, save.n, shown);
     draw_rect(20, 64, 124, 18, C_BLACK);
     if (!save.n) return;
+    if (who && who_dims(&save.unit[row], who)) {
+        item_icon(23, 66, id);
+        text(34, 67, item_name(id), C_WHITE, 110);
+        text(24, 75, item_fits(&save.unit[row], who) ? "Already equipped" : "Cannot equip", C_LGRAY, 142);
+        return;
+    }
     if (id) {
         item_icon(23, 66, id);
         text(34, 67, item_name(id), C_WHITE, 110);
@@ -1522,8 +1551,8 @@ static void fit_rows(void)
     } else text(24, 67, "Nothing in stock would help", C_DGRAY, 142);
     // Try it on: the unit as it stands, and as it would stand wearing this.
     {
-        SaveUnit worn = save.unit[wm.trow];
-        Stats now = unit_stats(&save.unit[wm.trow]), then;
+        SaveUnit worn = save.unit[row];
+        Stats now = unit_stats(&save.unit[row]), then;
         u8 slot = id ? fit_slot(id) : 255;
         s16 x = 24;
         if (slot < 5) worn.eq[slot] = id;
@@ -1567,7 +1596,10 @@ static void town_compose(void)
     if(wm.screen>=SC_BAR)memcpy(page,bar_art+360,2*PAGE_PLANE);
     else zx0_unpack(scene_room(TOWN_ROOM(office)) + 1, page);
     if(wm.screen>=SC_BAR)bar_compose();
-    else if (wm.screen == SC_SHOP) {          // a list screen keeps the room but takes its height
+    else if (wm.screen == SC_SHOP && wm.who) {   // replaces the list (CHOICE_MENU.md rule 11)
+        fit_rows(shop_nth(wm.trow), wm.wrow, wm.wtop);
+        war_funds(gil());
+    } else if (wm.screen == SC_SHOP) {          // a list screen keeps the room but takes its height
         shop_rows();
         {
             s16 left = war_funds(gil());
@@ -1576,7 +1608,7 @@ static void town_compose(void)
         }
         if (wm.ask) qty_rows();
     } else if (wm.screen == SC_FIT) {
-        fit_rows();
+        fit_rows(0, wm.trow, wm.ttop);
         war_funds(gil());
     } else {
         says(town_speaker(),
@@ -1604,13 +1636,13 @@ static void town_compose(void)
     rt_light = l; rt_dark = d;
     p_screen = wm.screen; p_cat = wm.cat; p_buy = wm.buy; p_trow = wm.trow;
     p_ttop = wm.ttop; p_n = shop_n; p_gil = gil();
-    p_rpage=wm.rpage; p_ask = ask_shown();
+    p_rpage=wm.rpage; p_ask = ask_shown(); p_who = wm.who; p_wrow = wm.wrow; p_wtop = wm.wtop;
 }
 static void town_page(void)
 {
     if (p_screen != wm.screen || p_cat != wm.cat || p_buy != wm.buy || p_trow != wm.trow ||
         p_ttop != wm.ttop || p_n != shop_n || p_gil != gil() || p_rpage!=wm.rpage ||
-        p_ask != ask_shown())
+        p_ask != ask_shown() || p_who != wm.who || p_wrow != wm.wrow || p_wtop != wm.wtop)
         town_compose();
     page_blit();
     if(wm.screen==SC_RUMOR)dlg_continue(151,91,rt_frame,1);
@@ -1619,6 +1651,7 @@ static void town_page(void)
     }
     else if (wm.screen == SC_SHOP && wm.ask)
         choice_cursor_animated(&qty_box, (u8)(wm.ask == 1 ? 0 : 2 + wm.no), rt_frame);
+    else if (wm.screen == SC_SHOP && wm.who) choice_cursor_animated(&fit_box, (u8)(wm.wrow - wm.wtop), rt_frame);
     else if (wm.screen == SC_SHOP) { if (shop_n) choice_cursor_animated(&shop_box, (u8)(wm.trow - wm.ttop), rt_frame); }
     else if (wm.screen == SC_FIT) { if (save.n) choice_cursor_animated(&fit_box, (u8)(wm.trow - wm.ttop), rt_frame); }
     else if (wm.screen == SC_RENAME) { if (save.n) choice_cursor_animated(&fit_box, (u8)(wm.trow - wm.ttop), rt_frame); }

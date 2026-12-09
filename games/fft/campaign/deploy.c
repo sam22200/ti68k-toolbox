@@ -12,15 +12,22 @@
 #include "deployment.inc"
 static Stats deploy_stats;
 static u8 stats_unit,stats_placed;
-// The unit's own sheet, read only (3DS KCK_06): [diamond] opens it on the plate's unit, as the
-// source's deployment shows a unit's status. Status / Eqp. / Abil. are the management sheet's
-// own pages (manage.c); LEFT/RIGHT change tab, F1/F5 the unit, [shift] / [ESC] / [diamond] go
-// back with that unit picked. Nothing on it changes the roster: no Learn, no Job, no fitting.
+// The unit's own sheet, read only (3DS KCK_06): [MODE] or [APPS] opens it on the plate's unit,
+// as the source's deployment shows a unit's status ([MODE] describes the entry, CHOICE_MENU.md
+// rule 10: a unit's description is its sheet). [diamond] finds the unit standing on the
+// cursor's tile: the plate above shows it, ready for F1/F5 or its sheet. Status / Eqp. / Abil.
+// are the management sheet's own pages (manage.c); LEFT/RIGHT change tab, F1/F5 the unit,
+// [shift] / [ESC] / [APPS] go back with that unit picked. Nothing on it changes the roster: no
+// Learn, no Job, no fitting. The source's own pair (attack_deploy_run_screen): TRIANGLE selects
+// the roster unit on the cursor's tile, SQUARE opens the combined equipment and ability panel
+// (attack_panel_run_character_status_thread) with L/R still stepping the roster, CROSS closes
+// it; the deployment opens no job mastery (JOBSTTS).
 static u8 deploy_sheet;                  // 0: the grid, else the tab + 1
 static u8 sheet_dirty;
 // The sheet's own two planes, so the deployment's picture stays in `cache`: redrawing the
 // grid point by point took ~0.75 s on the calculator every time the sheet closed. Without
-// the 6 KB it draws into `cache` and the grid is redrawn.
+// the 6 KB it draws into `cache` and the grid is redrawn. CHOICE_MENU.md rule 11's stated
+// exception: outside a battle the RAM is there, and the redraw is what the player would wait on.
 static u8 *sheet_buf;
 static void sheet_close(void)
 {
@@ -52,7 +59,7 @@ u8 game_update(void)
     if(deploy_sheet) {
         if(mg.detail){if(key&(K_MODE|K_A|K_ENTER|K_B|K_ESC)){mg.detail=0;sheet_dirty=1;}return 1;}
         if((key&K_MODE)&&deploy_sheet==1){mg.detail=1;sheet_dirty=1;return 1;}   // Status's MODE:help
-        if(key&(K_B|K_ESC|K_C)){sheet_close();return 1;}
+        if(key&(K_B|K_ESC|K_APPS)){sheet_close();return 1;}
         if(key&K_LEFT)deploy_sheet=deploy_sheet>1?deploy_sheet-1:3;
         if(key&K_RIGHT)deploy_sheet=deploy_sheet<3?deploy_sheet+1:1;
         if(key&(K_F1|K_F5)){u8 tries=save.n;
@@ -65,7 +72,8 @@ u8 game_update(void)
     if(dp.note&&(key&(K_A|K_ENTER|K_B|K_ESC))){dp.note=0;return 1;}
     if(key&K_ESC){tilog("deploy cancelled");return deploy_exit();}
     if(key)dp.note=0;
-    if((key&K_C)&&!save_egg(&save,dp.unit)){sheet_buf=(u8 *)malloc(2*RT_PSIZE);deploy_sheet=1;mg.detail=0;sheet_dirty=1;return 1;}
+    if((key&(K_MODE|K_APPS))&&!save_egg(&save,dp.unit)){sheet_buf=(u8 *)malloc(2*RT_PSIZE);deploy_sheet=1;mg.detail=0;sheet_dirty=1;return 1;}
+    if(key&K_C){u8 who=dp.placed[dp.row*5+dp.col];if(who!=255)dp.unit=who;return 1;}
     if(key&K_F1)dp.unit=dp.unit?dp.unit-1:save.n-1;
     if(key&K_F5)dp.unit=dp.unit+1<save.n?dp.unit+1:0;
     if(key&K_LEFT)deploy_move(0,1);
@@ -152,11 +160,12 @@ static void deploy_background(void)
     draw_clear();heading("Deploy: Gariland");
     if(!flowbank||!bank||!save.n){black(3,40,"Missing flow data");return;}
     draw_rect(0,38,160,1,C_WHITE);
-    black(2,45,"Squad 1");black(2,53,"Limit");number(26,53,deploy_rules()[2]);
-    black(2,62,"Left");
-    black(2,69,"ALPHA:go");
-    black(2,77,"ENTER:set");
-    black(2,85,"DIAMOND:unit");
+    black(2,45,"Squad 1");black(2,52,"Limit");number(26,52,deploy_rules()[2]);
+    black(2,59,"Left");
+    black(2,66,"ALPHA:go");
+    black(2,73,"ENTER:set");
+    black(2,80,"DIAMOND:find");
+    black(2,87,"MODE:sheet");
     // Full5x5 reference grid, outline only at ground level: no inactive slabs.
     for(r=0;r<5;r++)for(c=0;c<5;c++)deploy_rim(100+((s16)r-c)*9,88-((s16)r+c)*4,C_LGRAY);
     for(diagonal=8;diagonal>=0;diagonal--)for(r=0;r<5;r++) {
@@ -215,7 +224,7 @@ void game_render(void)
         rt_light=light;rt_dark=dark;dirty=0;
     }
     memcpy(rt_light,cache,RT_PSIZE);memcpy(rt_dark,cache+RT_PSIZE,RT_PSIZE);
-    number(26,62,deploy_rules()[2]-dp.n);
+    number(26,59,deploy_rules()[2]-dp.n);
     // White floor selection, underneath the actors; no hovering tile arrow.
     {
         s16 row,x=100+((s16)dp.row-dp.col)*9,y=85-((s16)dp.row+dp.col)*4;

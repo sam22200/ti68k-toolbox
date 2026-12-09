@@ -15,21 +15,23 @@ static struct {u16 *win[2];u8 win_h,win_w;} work,*W=&work;
 static u16 failures,checks;static u32 digest=17;
 static void trials(void)
 {
-    static const u8 widths[]={64,52,34,17,1};
-    u8 k,p,r,x;u16 at;W->win[0]=cache[0];W->win[1]=cache[1];W->win_h=41;
+    // A window ends on a word: as many words as it covers, against the right edge.
+    static const u8 widths[]={64,52,34,17,1,65,88,112};
+    u8 k,p,r,x,end;u16 at;W->win[0]=cache[0];W->win[1]=cache[1];W->win_h=41;
     for(k=0;k<sizeof widths;k++) {
         W->win_w=widths[k];memset(cache,0,sizeof cache);
+        end=(u8)((W->win_w+15)&~15);
         for(p=0;p<2;p++)for(at=0;at<RT_PSIZE;at++)((u8 *)planes[p])[at]=(u8)(at*13+p*71);
         memcpy(expected,planes,sizeof planes);
-        for(r=0;r<W->win_h;r++)for(x=(u8)(64-W->win_w);x<64;x++) {
+        for(r=0;r<W->win_h;r++)for(x=(u8)(end-W->win_w);x<end;x++) {
             u8 bit=(u8)(128U>>(x&7));
             // A shorter title is transparent outside its first-row silhouette.
-            if(r<3&&x<54)continue;
+            if(r<3&&x<end-10)continue;
             for(p=0;p<2;p++) {
                 u8 color=(u8)(r==0||r==W->win_h-1||((r+x+p)&3)==0);
                 at=(u16)r*RT_PBYTES+(x>>3);
                 if(color)((u8 *)cache[p])[at]|=bit;
-                at=(u16)(r+51)*RT_PBYTES+12+(x>>3);
+                at=(u16)(r+51)*RT_PBYTES+20-(end>>3)+(x>>3);
                 ((u8 *)expected[p])[at]&=(u8)~bit;
                 if(color)((u8 *)expected[p])[at]|=bit;
             }
