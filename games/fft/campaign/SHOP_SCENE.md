@@ -119,6 +119,13 @@ What that changed, and what it still asks for:
   save -- 16 bytes times twenty, an FSV8 and its migration -- before a single
   letter could be typed. The disc's alphabet runs are in `WORLD/WORLD.BIN`
   whenever that is wanted.
+- **Buy's [diamond] shows who can wear the item** (3DS KCK_08's note, 2026-12-08):
+  the source's TRIANGLE on a Buy row (`world_shop_handle_item_purchase_menu` ->
+  `world_shop_run_equip_candidate_step`) shows the party, dimming whoever cannot
+  wear the piece or already does, and under the cursor what it would make of that
+  unit. Ours is the fitting bench's own renderer (`fit_rows(who, ...)`), titled
+  "Who can equip", in place of the list (CHOICE_MENU.md rule 11), read only:
+  [diamond], [shift] or [ESC] go back. The original never lists jobs for an item.
 - **the Fitting room is a try-on bench**, not a shop: *Try it on* puts a piece
   of the store's stock on a unit, *Best fit* picks the best the stock offers,
   *Quit fitting* leaves. **Best fit is built** as one bench: the party on the
