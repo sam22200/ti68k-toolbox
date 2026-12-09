@@ -67,12 +67,22 @@ int main(void)
     assert(sw_step(0)&&sw_step(K_B)&&!dp.confirm&&!dp.done);
     assert(sw_step(0)&&sw_step(K_D)&&dp.confirm==1); // physical ALPHA
     assert(sw_step(0)&&sw_step(K_B)&&!dp.confirm);
-    // [diamond] is the unit's sheet, read only, not a second start key (3DS KCK_06).
+    // [MODE] / [APPS] open the unit's sheet, read only, not a second start key; [diamond] finds
+    // the unit on the cursor's tile (3DS KCK_06, and its KO of 2026-12-07).
     {
         Save frozen=save;Deployment placed=dp;
         static u8 grid[2*RT_PSIZE];
+        u8 here=dp.row*5+dp.col,c,other=255;
+        for(c=0;c<25;c++)if(dp.placed[c]!=255&&dp.placed[c]!=dp.unit){other=c;break;}
+        assert(other!=255);
+        dp.row=other/5;dp.col=other%5;
+        assert(sw_step(0)&&sw_step(K_C)&&dp.unit==placed.placed[other]&&!deploy_sheet&&!dp.confirm);
+        dp.row=placed.row;dp.col=placed.col;
+        for(c=0;c<25;c++)if(dp.placed[c]==255){dp.row=c/5;dp.col=c%5;break;}
+        assert(sw_step(0)&&sw_step(K_C)&&dp.unit==placed.placed[other]&&!deploy_sheet);   // an empty tile: nobody
+        dp.unit=placed.unit;dp.row=here/5;dp.col=here%5;
         assert(sw_step(0));memcpy(grid,cache,sizeof grid);
-        assert(sw_step(0)&&sw_step(K_C)&&deploy_sheet==1&&!dp.confirm&&sheet_buf);
+        assert(sw_step(0)&&sw_step(K_MODE)&&deploy_sheet==1&&!dp.confirm&&sheet_buf);
         assert(sw_step(0)&&!memcmp(grid,cache,sizeof grid));    // the grid's picture is kept
         assert(sw_step(0)&&sw_step(K_MODE)&&mg.detail&&sw_step(0)&&sw_step(K_B)&&!mg.detail&&deploy_sheet==1);
         assert(sw_step(0)&&sw_step(K_RIGHT)&&deploy_sheet==2&&sw_step(0)&&sw_step(K_RIGHT)&&deploy_sheet==3);
@@ -82,8 +92,9 @@ int main(void)
         assert(sw_step(0)&&sw_step(K_B)&&!deploy_sheet&&dp.unit==placed.unit+1&&!dp.confirm&&!dp.done);
         assert(!sheet_buf&&!dirty);                                // closing redraws no grid
         assert(!memcmp(&frozen,&save,sizeof save)&&!memcmp(placed.placed,dp.placed,sizeof dp.placed)&&dp.n==placed.n);
-        assert(sw_step(0)&&sw_step(K_C)&&deploy_sheet&&sw_step(0)&&sw_step(K_ESC)&&!deploy_sheet&&!dp.done);
-        assert(sw_step(0)&&sw_step(K_C)&&deploy_sheet&&sw_step(0)&&sw_step(K_C)&&!deploy_sheet);
+        assert(sw_step(0)&&sw_step(K_MODE)&&deploy_sheet&&sw_step(0)&&sw_step(K_ESC)&&!deploy_sheet&&!dp.done);
+        assert(sw_step(0)&&sw_step(K_APPS)&&deploy_sheet&&sw_step(0)&&sw_step(K_APPS)&&!deploy_sheet);
+        assert(sw_step(0)&&sw_step(K_MODE)&&deploy_sheet&&sw_step(0)&&sw_step(K_C)&&deploy_sheet==1&&sw_step(0)&&sw_step(K_B)&&!deploy_sheet);   // [diamond] stays
         dp.unit=placed.unit;
     }
     // A note closed with [shift] takes nobody off the tile it is about (3DS KCK_05).
