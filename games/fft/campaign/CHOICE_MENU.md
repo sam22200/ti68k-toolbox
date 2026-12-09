@@ -4,7 +4,7 @@
 
 Decided with the user on 2026-11-20, after the town menu shipped too wide, with
 its glove off the screen and no room under its last row. **Every new menu obeys
-these ten rules, and a menu that cannot must say in a comment why.**
+these eleven rules, and a menu that cannot must say in a comment why.**
 
 1. **One renderer.** `choice_frame` / `choice_row` / `choice_cursor_animated`
    from `../choice_menu.inc`. No menu draws its own frame, rows or hand.
@@ -87,6 +87,20 @@ these ten rules, and a menu that cannot must say in a comment why.**
    `menu_help_text`), management's Menu, Item and Order (`manage.c`
    `command_help`), the title's New Game / Continue. A new menu without its
    help is a defect.
+
+11. **A full-screen view replaces the screen it opens from; it never stacks on
+   it.** Decided with the user on 2026-12-08 (battle Status -> job mastery):
+   when the new view covers about the area of the current one (most of the
+   LCD), it is drawn *instead of* it. Nothing of the screen underneath is kept:
+   no saved copy of its planes, no second page, no cached picture of it. Only
+   the few bytes that redraw it are kept (which unit, which tab, where the
+   cursor stood), and closing the new view recomposes the old one from them,
+   the same way it was first drawn (rule 7's composition runs again once).
+   A battle runs a few hundred bytes from out of memory, and a stacked page
+   costs 2-4 KB for a picture nobody can see. What may still be drawn over a
+   screen: a box that leaves most of it visible (a choice window, a detail
+   panel, the [MODE] help strip, a note). Those keep the screen underneath
+   because it stays on view.
 
 Management's own Item and Order Unit menus measure their rows with `card_width`
 at draw time (`fit_width`), so rule 2 holds whatever the labels say.
