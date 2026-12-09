@@ -6,13 +6,20 @@
 // disc has none. Up to three lines; the list keeps moving under it and the text follows.
 // It lives in MOD_TURN, which has room to spare: beside the strip in AREA_UI it took that image
 // 1,092 bytes up and the execution zone 318 (measured 2026-12-06).
+#include "order_rows.h"
+// The Turn window's row under the glove (turn_order.inc): an action's code has ORDER_ACT.
+#define ORDER_ROW() (st.turns[(u8)(st.status_row - (u8)W->win_k[1])])
 static void menu_help(void)
 {
     const Unit *u=&st.unit[st.act];const char *t,*name;u8 k=st.sub,base=(u8)(2+ACTS_TWO(st.act));
     if(st.mode==M_MENU)t=name=st.menu==MN_MOVE?"Move to another panel.":st.menu==MN_ACT?"Choose an action to perform."
         :st.menu==MN_WAIT?"End the turn and choose a facing.":st.menu==MN_STATUS?"Check this unit's status."
         :"Let the AI play this unit or all allies.";   // no pointer table: an image has no relocations
-    else if(st.mode==M_SKILLS){AbId ab=known_cmd(st.act,st.skill);name=ABIL_NAME(ab);t=ability_help(ab);}
+    // The Turn window: an action's own text (rule 10); a unit's row is its name (a list of units
+    // is exempt, and the strip opens only on an action, but up and down carry it on).
+    else if(st.mode==M_ORDER&&!(ORDER_ROW()&ORDER_ACT))t=name=unit_name(ORDER_ROW());
+    else if(st.mode==M_SKILLS||st.mode==M_ORDER){AbId ab=st.mode==M_ORDER?order_ability(ORDER_ROW()):known_cmd(st.act,st.skill);
+        name=ABIL_NAME(ab);t=ability_help(ab);}
     else if(k==base+u->defend)t=name="Change this unit's equipment.";
     else if(k==base)t=name="Raises evasion until the next turn.";
     else if(k){u8 x=k==2?u->set2:u->set;name=SKILL_NAME(x);t=set_help(x);}
@@ -21,7 +28,8 @@ static void menu_help(void)
     help_strip(t);
 }
 // [MODE] in the turn menus describes the entry the glove points at (CHOICE_MENU.md rule 10,
-// 3DS KCK_09; menu_help() above draws it); [CATALOG] still opens the settings there. Up and down
+// 3DS KCK_09; menu_help() above draws it), and in the Turn window an action's row (KCK_19);
+// [CATALOG] still opens the settings there. Up and down
 // move under it; [MODE], [shift] or [ESC] close it and do nothing else, any other key closes
 // it and acts as usual. 1: the key is used up. Not in SCREENS, which sets the execution zone
 // (118 bytes up there), nor in the resident (148 bytes of heap there), 2026-12-06.
@@ -33,8 +41,17 @@ static u8 help_key(void)
         W->help = 0;
         return ((u16)k & (K_MODE | K_B | K_ESC)) != 0;
     }
+    // The job mastery's pages (mastery.inc): [MODE] opens and closes the detail of the row.
+    if (((u16)k & (K_MODE | K_CATALOG)) == K_MODE && st.mode == M_STATUS && st.page > 2) {
+        st.status_info ^= 1;
+        return 1;
+    }
     if (((u16)k & (K_MODE | K_CATALOG)) == K_MODE && !st.config && !st.ai
-        && (st.mode == M_MENU || (u8)(st.mode - M_ACTS) < 2)) { W->help = 1; return 1; }
+        && (st.mode == M_MENU || (u8)(st.mode - M_ACTS) < 2 || (st.mode == M_ORDER && (ORDER_ROW() & ORDER_ACT)))) {
+        // [diamond] held on an action's row (turn_order.inc, ORDER_AREA): the key does nothing.
+        if (st.mode != M_ORDER || !(st.status_info & ORDER_AREA)) W->help = 1;
+        return 1;
+    }
     return 0;
 }
 #endif

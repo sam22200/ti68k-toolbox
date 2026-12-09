@@ -316,6 +316,26 @@ battle-keys-test: | fxdata
 	cd x/qa/fxdata && $(RUN_LOCK) ../battle-keys
 test: battle-keys-test
 
+.PHONY: turn-actions-test
+# The Turn window's deferred actions (3DS KCK_19): a charged Fire's row, [diamond] held on it,
+# its row gone when cancelled or resolved, [right]/[left]'s preview from an ability list (none on Act).
+# SHOT_KCK19=<dir> writes the review PNGs there.
+turn-actions-test: | fxdata
+	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED \
+	  -o x/qa/turn-actions check_turn_actions.c $(RT_CORE) $(RT_SW)
+	cd x/qa/fxdata && $(RUN_LOCK) ../turn-actions
+test: turn-actions-test
+
+.PHONY: job-mastery-test
+# The battle's read-only job mastery (3DS lot 6, mastery.inc: the source's JOBSTTS): opened for
+# Ramza and a guest, refused for an enemy and a monster, its rows against the record, its keys,
+# nothing changed. SHOT_LOT6=<dir> writes the review PNGs there.
+job-mastery-test: | fxdata
+	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED \
+	  -o x/qa/job-mastery check_job_mastery.c $(RT_CORE) $(RT_SW)
+	cd x/qa/fxdata && $(RUN_LOCK) ../job-mastery
+test: job-mastery-test
+
 .PHONY: rain-check-test
 # The scenario's rain is on at Orbonne (ATTACK.OUT weather 2) and off at Gariland (rain.inc).
 rain-check-test: | fxdata
@@ -396,7 +416,7 @@ test: town-service-test
 # area cast ends, every unit on screen is drawn, the keys do what the README says, whole
 # battles end at the original's walking pace.
 guard: effect-pool-test fx-navbuf-test fx-twice-test fx-parade-test debug-cast-test \
-       battle-keys-test units-drawn-test battle-live-test rotation-covers-test glints-pan-test combat-fx-test catalog-fx-test real-check \
+       battle-keys-test turn-actions-test units-drawn-test battle-live-test rotation-covers-test glints-pan-test combat-fx-test catalog-fx-test real-check \
        ram-check packages-routing-check
 	@echo "guard: every battle rule holds"
 
@@ -581,6 +601,7 @@ fftmap_pc: bar_bank.h ../bar_reader.inc ../dialogue_box.inc ../choice_menu.inc .
 fftmap_pc: data/ffbr.bin data/ffru.bin
 fftbatflow_pc: $(wildcard ../*.inc *.inc *.h) ../opening/opening.inc
 fftdep_pc fftmng_pc: $(wildcard *.inc *.h)
+fftdep_pc fftmng_pc: ../job_mastery.h ../job_mastery.inc
 fftbatflow_pc fftdep_pc fftmng_pc fftgar_pc fftintro_pc fftmap_pc: ../unit_card.h ../unit_card.inc ../portrait32.inc ../choice_menu.h ../choice_menu.inc
 fftbatflow_pc fftdep_pc fftmng_pc fftgar_pc fftintro_pc fftmap_pc: save.h save_slots.h
 fftbatflow_pc fftdep_pc fftmng_pc fftgar_pc fftintro_pc fftmap_pc ffttitle_pc fftscn_pc: save_types.h
@@ -1016,7 +1037,7 @@ data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.
 	$(PY) ../tools/chapter_desc.py campaign
 
 data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin &: ../tools/module.py battle.c ../fft.c ../fft.h ../core_limits.h ../chapter.h ../module.h ../unit_card.h ../choice_menu.h ../action_effect.h ../status_rules.h ../status_policy.h ../status_unit.h ../status_lifetime.h ../status_control.h ../reflect_rules.h ../common.h $(wildcard ../*.inc ../*.h *.inc *.h) ../opening/opening.inc
-	$(PY) ../tools/module.py data/ffbm.bin battle.c 31 --second data/ffbn.bin --third data/ffbo.bin --fourth data/ffbp.bin --companion 27 --companion-peer 28,30
+	$(PY) ../tools/module.py data/ffbm.bin battle.c 32 --second data/ffbn.bin --third data/ffbo.bin --fourth data/ffbp.bin --companion 27 --companion-peer 28,30
 	@touch data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin data/modules.h
 
 data/ffcp.bin ../opening/data/ffcp.bin &: ../tools/common_portraits.py ../tools/identity_assets.py ../tools/management_data.py

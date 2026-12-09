@@ -1114,6 +1114,8 @@ u16 mod_entry(u8 op,u8 a)
     if(op==14)return status_dead_turn(a);
     if(op==15){Unit *u=&st.unit[a];u->ct=core_status_end_ct(&u->statuses,u->ct,st.formula.roll&1,st.formula.roll&2);if(st.formula.roll&2)status_turn_action(a);return status_upkeep(a);}
     if(op==3)return turn_page(a);
+    if(op==20)return order_open(a);
+    if(op==21)return order_keys();
     if(op==19)return unit_cycle(a);
     if(op==4){status_tick();return 0;}
     if(op==5)return status_upkeep(a);
@@ -1148,20 +1150,22 @@ static void action_pose_start(u8 a,u8 t);
 // hit, drawn as the player's own footprint is, for the whole aim (3DS bugs 49726c77, 0076c2d7).
 // Every AI aim calls it and it decides here: the battle's resident has no bytes to spare
 // (ti3ds_baseline.json heap_min_block), a module install per AI action costs far less.
-static void ai_area_reach(void)
+// The Turn window's [diamond] (turn_order.inc) rings a deferred cast's area the same way: it
+// names the caster + 1 (`who`; 0: the active unit, the AI's aim).
+static void ai_area_reach(u8 who)
 {
-    const u8 *r;u16 c;
+    const u8 *r;u16 c;u8 a=who?(u8)(who-1):st.act;
     if(st.ai_ab>=512||(abilities[st.ai_ab].flags&(AF_CAST|AF_AREA))!=(AF_CAST|AF_AREA)
-       ||st.unit[st.act].set==21)return;                               // Math binds to units
+       ||st.unit[a].set==21)return;                                    // Math binds to units
     r=cj_range(common,st.ai_ab);
-    for(c=0;c<MAP_N;c++)st.reach[c]=area_cell(st.act,st.ai_tgt,r,(u8)c)?1:255;
+    for(c=0;c<MAP_N;c++)st.reach[c]=area_cell(a,st.ai_tgt,r,(u8)c)?1:255;
     hl_seq++;
 }
 #if !MOD_CORE
 
 u16 mod_entry(u8 op,u8 a)
 {
-    if(op==13){ai_area_reach();return 0;}
+    if(op==13){ai_area_reach(a);return 0;}
     if(op==11||op==12){reaction_area_launch(op==12);return 0;}
     if(op==1)return batch_prepare(M.cast_batch_out,0);
     if(op==2)return batch_owned_prepare();
@@ -1560,9 +1564,18 @@ void turn_order(void){mod_call(MOD_ORDER,0,0);}
 // both answer the cell the cursor moves to and both live in ORDER's cold image, so the
 // resident carries neither. ORDER is not executing when the resident asks.
 static u8 order_cell(u8 op,u8 a){return (u8)mod_call(MOD_ORDER,op,a);}
+// ...and the window itself: op 20 opens it (a: [right]'s preview), op 21 reads its keys.
+#define order_turn(op,a) mod_call(MOD_ORDER,op,a)
+#define order_area(a) mod_call(MOD_TARGETS,13,a)   // ...whose [diamond] names a cast's caster + 1
 #else
 #include "turn_order.inc"
 static u8 order_cell(u8 op,u8 a){return op==3?turn_page(a):unit_cycle(a);}
+#define order_turn(op,a) ((op)==20?order_open(a):order_keys())
+#ifdef FFT_CHAPTER
+#define order_area(a) ai_area_reach(a)
+#else
+#define order_area(a) ((void)(a))                  // the demo defers nothing: never asked
+#endif
 #endif
 
 static void end_battle(u8 e);
@@ -4525,7 +4538,7 @@ static u8 ai_think(void)
 }
 static void draw_turn(void) { mod_call(MOD_TURN, 0, 0); }
 static void draw_end(void) { mod_call(MOD_RESULTS, 0, 0); }
-static void draw_status(void) { mod_call(MOD_SCREENS, 1, 0); }
+static void draw_status(void) { mod_call(st.page > 2 ? MOD_MASTERY : MOD_SCREENS, 1, 0); }   // 3, 4: mastery.inc
 #ifdef FFT_CHAPTER
 static u8 map_update(void)
 {
@@ -6502,7 +6515,7 @@ static void ai_next(void)
 #ifdef FFT_MODULES                                      // an area cast's footprint
         mod_call(MOD_TARGETS,13,0);
 #else
-        ai_area_reach();
+        ai_area_reach(0);
 #endif
 #endif
         if (st.ai_view != 0xFF && st.ai_view != st.rot) {   // the view turned first
@@ -6615,7 +6628,13 @@ static u16 twin(u8 c,u8 aiming){return pick_query(6,c,aiming);}
 #endif
 
 #ifdef FFT_MODULES
-static void status_keys(void){mod_call(MOD_SCREENS,4,0);}
+// The job mastery (MOD_MASTERY, mastery.inc) takes pages 3 and 4, and the Status tab's [ENTER]
+// when the unit has one; SCREENS everything else.
+static void status_keys(void)
+{
+    if (st.page < 2 || (st.page == 2 && !input_pressed(K_A | K_ENTER)) || !mod_call(MOD_MASTERY, 2, 0))
+        mod_call(MOD_SCREENS, 4, 0);
+}
 #else
 #include "status_input.inc"
 #endif
@@ -6766,16 +6785,17 @@ static u8 update(u8 fast)
         // [F2]/[F4] from the turn menu: look around, as [ESC] would, and the cursor
         // branch below steps to the unit in this same frame (QA.md B12).
         if (st.mode == M_MENU && input_pressed(K_F2 | K_F4)) st.mode = M_BROWSE;
-        if (input_pressed(K_APPS) && (st.mode == M_BROWSE || st.mode == M_MENU || st.mode == M_TARGET
-            || st.mode == M_AIM || st.mode == M_CAST_RANGE || st.mode == M_ACTS || st.mode == M_SKILLS)) {
-            st.back = st.mode; st.mode = M_ORDER;  // the turn order (modal_input.inc)
-            st.status_row = 0;                     // its first page, and how deep it goes
-            W->win_k[1] = 0xFFFF; order_cell(3, 0);   // no page of that number: it is made
-        } else if ((u8)(st.mode - M_ORDER) < 3) {  // turn order, Quit?, Auto-battle (modal_input.inc)
-            u8 row = st.status_row, was = st.mode;
+        // [APPS]: the turn order (turn_order.inc); [right] or [left] over an ability list's
+        // entry: the same list previewing that entry (3DS KCK_19:
+        // battle_menu_run_scrolling_ability_list_thread starts
+        // battle_menu_preview_ability_turn_at_list on LEFT/RIGHT; the Act list has no preview)
+        u8 view = (u8)(input_pressed(K_RIGHT | K_LEFT) && st.mode == M_SKILLS);
+        if (view || (input_pressed(K_APPS) && (st.mode == M_BROWSE || st.mode == M_MENU || st.mode == M_TARGET
+            || st.mode == M_AIM || st.mode == M_CAST_RANGE || st.mode == M_ACTS || st.mode == M_SKILLS)))
+            order_turn(20, view);
+        else if (st.mode == M_ORDER) { u8 a = (u8)order_turn(21, 0); if (a) order_area(a); }
+        else if ((u8)(st.mode - M_QUIT) < 2) {     // Quit?, Auto-battle (modal_input.inc)
             if (modal_keys()) return 0;
-            if (st.mode == M_ORDER) { if (st.status_row != row) cursor_place(order_cell(3, st.status_row)); }
-            else if (was == M_ORDER) turn_order();  // the six the scrolled window borrowed
         } else if (st.mode == M_MENU) {
             // A graph an effect forgot (QA.md B11) is rebuilt here, a slice a frame
             // (~40k), rather than all at once (2.66M) in the frame that opens Move.
@@ -7559,6 +7579,9 @@ static void draw_hud(void)
         : o && o - 1 != st.act && (st.mode == M_AIM || st.mode==M_CAST_RANGE || st.mode == M_BROWSE || st.mode==M_CLOCK || st.mode == M_TARGET) ? o : 0;
     k[0] = st.mode == M_MENU || st.mode == M_AUTO || st.mode == M_ACTS || st.mode == M_SKILLS
         || st.mode == M_PICK || st.mode == M_ORDER || st.mode == M_QUIT ? st.mode : 0;
+#ifdef FFT_CHAPTER
+    if (st.status_info & ORDER_AREA && k[0] == M_ORDER) k[0] = 0;   // [diamond] held: the target
+#endif                                                               // in view (turn_order.inc)
     if (pre) k[0] = M_MENU;
     k[1] = k[0] == M_MENU ? (u8)(pre | st.moved | st.acted << 1) : k[0] == M_ACTS ? known(st.act, 0) == NO_ABIL
         : k[0] == M_PICK ? st.pick : k[0] == M_ORDER ? W->win_k[1] : k[0] == M_SKILLS ? SKILL_TOP : 0;
@@ -7664,7 +7687,9 @@ static const u8 forecast_mask[11] = { 0x0F, 0x07, 0x03, 0x81, 0xC0, 0xE0, 0xC0, 
             // The glove follows its own list's text_x (make_window gives the turn list 3,
             // the framed lists 6), so at full sway the finger keeps the one empty pixel
             // CHOICE_MENU.md asks for, whichever list it points at.
-            draw_hand((s16)(96+CHOICE_HAND_X(k[0]==M_ORDER?3:6)+(k[0]==M_MENU||k[0]==M_ACTS?64-W->win_w:0)), y + 7 + 6 * e);
+            // Every window stands against the right edge, W->win_w wide (64 but a fitted Menu or
+            // Act, or the wide Turn window).
+            draw_hand((s16)(160-W->win_w+CHOICE_HAND_X(k[0]==M_ORDER?3:6)), y + 7 + 6 * e);
 #endif
         }
     }
@@ -7921,6 +7946,9 @@ static void status_band(u8 y)
 static u8 status_hand_row(void)
 { return (u8)(st.page ? US_SET_HAND_Y(st.status_row) : US_EQ_HAND_Y(st.status_row)); }
 static s16 status_hand_x(void) { return st.page ? US_SET_HAND_X : US_EQ_HAND_X; }
+#if defined(FFT_CHAPTER) && MOD_CORE
+#include "mastery.inc"                  // the job mastery: with modules, MOD_MASTERY's image
+#endif
 
 static void draw_status(void)
 {
@@ -7928,6 +7956,9 @@ static void draw_status(void)
     const Unit *u = &st.unit[st.sel];
     u8 k, n = 0, i;
     char s[64];
+#if defined(FFT_CHAPTER) && MOD_CORE
+    if (st.page > 2) { mastery_draw(); return; }
+#endif
     if (W->status_i != st.sel + 1 || W->status_page != st.page || W->status_info != st.status_info ||
         (st.status_info && (W->status_col != st.status_col || W->status_row != st.status_row))) {
         W->status_i = st.sel + 1; W->status_page = st.page; W->status_n = 0;
@@ -8009,6 +8040,14 @@ u16 mod_entry(u8 op,u8 a)
 #endif
     draw_status();return 0;
 }
+#endif
+#endif
+#if !MOD_CORE && MOD_PART(MOD_MASTERY)         // the job mastery's image (mastery.inc)
+#ifdef FFT_CHAPTER
+#include "mastery.inc"
+u16 mod_entry(u8 op, u8 a) { (void)a; if (op == 2) return mastery_keys(); mastery_draw(); return 0; }
+#else
+u16 mod_entry(u8 op, u8 a) { (void)op; (void)a; return 0; }
 #endif
 #endif
 #if MOD_CORE

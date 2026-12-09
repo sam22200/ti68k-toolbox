@@ -179,7 +179,9 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
                                            // 12,816 bytes for a renderer the story battles never
                                            // call; on its own it is 3,884 and the maths 9,440, so
                                            // the block is the larger of the two instead of their sum.
-#define MOD_COUNT 31
+#define MOD_MASTERY 31                     // the read-only job mastery from the Status sheet (mastery.inc,
+                                           // the source's JOBSTTS overlay): cold, away from SCREENS
+#define MOD_COUNT 32
 #define AI_BAD (-0x7FFF)
 #ifdef FFT_MODULE
 #define MOD_CORE 0
@@ -363,6 +365,11 @@ extern const Tile *map_tiles;           // read from ffti (fft.c)
 #define ORDER_N 6                      // turns shown at once, the active one first: WIN_ROWS
 #define ORDER_DEEP 39                  // and the window scrolls this deep, the source's own
                                        // Turn list (10 rows of 39 on the PlayStation)
+#define ORDER_ACT 0x80                 // a row: that unit's deferred action, not its turn
+#define ORDER_SAVED 1                  // st.status_info in M_ORDER: the cursor kept in status_col;
+#define ORDER_PREVIEW 2                // the list previews the ability under the glove ([right]/[left]);
+#define ORDER_AREA 4                   // [diamond] holds an action's area; bits 3..7: st.back + 1
+#define ORDER_WIDE 112                 // the Turn window's widest (turn_page fits it to its rows)
 // the death counter (Unit.dc): 3..0 while KO, then the unit is a crystal or a chest on its tile,
 // gone once picked up
 #define DC_CRYSTAL 0xFD

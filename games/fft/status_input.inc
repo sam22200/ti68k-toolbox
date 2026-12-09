@@ -23,9 +23,15 @@ static AbId status_ability(void)
 // Three tabs, as the management sheet has them: Eqp., Abil., Status. Left and right change
 // tab, up and down walk the page's rows, ENTER opens the detail of whatever is under the
 // glove. st.status_col stays as the detail panel's own question -- an item or an ability.
+#if defined(FFT_CHAPTER) && MOD_CORE
+static u8 mastery_keys(void);           // in one piece, the job mastery's (mastery.inc)
+#endif
 static void status_keys(void)
 {
     u8 count;
+#if defined(FFT_CHAPTER) && MOD_CORE
+    if ((st.page > 2 || (st.page == 2 && input_pressed(K_A | K_ENTER))) && mastery_keys()) return;
+#endif
     if (st.status_info) {
         if (input_pressed(K_A | K_ENTER | K_ESC | K_B)) st.status_info = 0;
         return;
