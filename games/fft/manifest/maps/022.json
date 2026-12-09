@@ -1,0 +1,167 @@
+{
+ "schema": "FFT_STUDIO_MAP_1",
+ "map": 22,
+ "name": "Magic City Gariland",
+ "role": "battle (Gariland, ENTD 388)",
+ "decisions": {
+  "underside": {
+   "value": "keep",
+   "state": "approved",
+   "author": "user",
+   "at": "2026-12-09T11:40:08-06:00",
+   "note": "",
+   "applied": false,
+   "previous": {
+    "value": "drop",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-09T11:40:06-06:00",
+    "applied": false,
+    "note": ""
+   }
+  },
+  "crop": {
+   "value": null,
+   "applied": true,
+   "note": "extract.MAP_CROP (rows, offset below the first lit row)",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26"
+  },
+  "props_dropped": {
+   "value": [],
+   "applied": true,
+   "note": "extract.PROPS_DROPPED",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26"
+  },
+  "orientations": {
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "applied": true,
+   "note": "all four views ship",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26"
+  },
+  "water": {
+   "value": "still",
+   "applied": true,
+   "note": "canal tiles (surface 0x0E); slow glints shipped",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26"
+  }
+ },
+ "annotations": [],
+ "units": [
+  {
+   "name": "Delita",
+   "gfx": 2,
+   "x": 8,
+   "z": 12,
+   "face": 3,
+   "team": 0
+  },
+  {
+   "name": "Squire_M",
+   "gfx": 2,
+   "x": 6,
+   "z": 5,
+   "face": 2,
+   "team": 1
+  },
+  {
+   "name": "Squire_M",
+   "gfx": 2,
+   "x": 1,
+   "z": 1,
+   "face": 2,
+   "team": 1
+  },
+  {
+   "name": "Squire_M",
+   "gfx": 2,
+   "x": 5,
+   "z": 4,
+   "face": 2,
+   "team": 1
+  },
+  {
+   "name": "Chemist_M",
+   "gfx": 2,
+   "x": 7,
+   "z": 4,
+   "face": 2,
+   "team": 1
+  },
+  {
+   "name": "Squire_F",
+   "gfx": 2,
+   "x": 3,
+   "z": 3,
+   "face": 2,
+   "team": 1
+  },
+  {
+   "name": "Ramza",
+   "gfx": 0,
+   "x": 4,
+   "z": 11,
+   "face": 3,
+   "team": 0
+  },
+  {
+   "name": "Squire_M",
+   "gfx": 2,
+   "x": 3,
+   "z": 11,
+   "face": 3,
+   "team": 0
+  },
+  {
+   "name": "Chemist_F",
+   "gfx": 2,
+   "x": 6,
+   "z": 12,
+   "face": 3,
+   "team": 0
+  },
+  {
+   "name": "Chemist_M",
+   "gfx": 2,
+   "x": 5,
+   "z": 12,
+   "face": 3,
+   "team": 0
+  },
+  {
+   "name": "Squire_M",
+   "gfx": 2,
+   "x": 4,
+   "z": 12,
+   "face": 3,
+   "team": 0
+  }
+ ],
+ "created": "2026-12-09T10:53:27-06:00",
+ "measures": {
+  "underside=drop": {
+   "depth": [
+    14336,
+    15112,
+    16224,
+    14632
+   ],
+   "worst": 16224,
+   "spare": 2296,
+   "at": "2026-12-09T10:59:35-06:00",
+   "author": "claude"
+  }
+ }
+}

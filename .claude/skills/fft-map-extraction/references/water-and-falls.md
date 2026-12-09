@@ -1,5 +1,7 @@
 # Water, still or falling: detecting it on a map and the approved looks
 
+Rain, storm, snow and the list of every ambient effect already coded: [weather.md](weather.md).
+
 Learned on 2026-12-06 from E5, the waterfall proposal. Tested on Igros Castle (map 9, view 2,
 the 01C cutscene) and Zirekile Falls (map 83). The decided look and its formulas are in
 `games/fft/WATERFALL.md`. This file covers how to find the water, and when to ask the user.

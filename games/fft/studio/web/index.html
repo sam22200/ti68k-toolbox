@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FFT Studio</title>
+<style>
+:root {
+  --bg: #f4f3ef; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a64; --line: #dddbd3;
+  --green: #2f8a3e; --orange: #d0650f; --red: #c63a2f; --info: #3d6fb4;
+  --green-bg: #e5f3e7; --orange-bg: #fde8d6; --red-bg: #f9e2df; --info-bg: #e3ecf8;
+  --pin: #e0322b; --accent: #23477a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17181a; --panel: #222326; --ink: #ecebe6; --muted: #9b9a94; --line: #36373b;
+    --green-bg: #1d3322; --orange-bg: #3d2615; --red-bg: #3e1f1c; --info-bg: #1d2a3d; --accent: #8fb3e8;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+header h1 { font-size: 16px; margin: 0; }
+header .sub { color: var(--muted); font-size: 12px; }
+#layout { display: grid; grid-template-columns: 230px 1fr; min-height: calc(100vh - 50px); }
+nav { border-right: 1px solid var(--line); padding: 8px; background: var(--panel); }
+nav button { display: flex; width: 100%; align-items: center; gap: 8px; text-align: left; border: 0; background: none; color: inherit; padding: 8px; border-radius: 6px; cursor: pointer; font: inherit; }
+nav button.on { background: var(--bg); font-weight: 600; }
+nav .meta { color: var(--muted); font-size: 12px; }
+.dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.dot.green { background: var(--green); } .dot.orange { background: var(--orange); } .dot.red { background: var(--red); }
+main { padding: 16px; min-width: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; }
+.title { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.title h2 { margin: 0; font-size: 20px; }
+.badge { padding: 2px 10px; border-radius: 99px; font-weight: 600; font-size: 13px; }
+.badge.green { background: var(--green-bg); color: var(--green); }
+.badge.orange { background: var(--orange-bg); color: var(--orange); }
+.badge.red { background: var(--red-bg); color: var(--red); }
+.nums { display: flex; gap: 18px; flex-wrap: wrap; color: var(--muted); font-size: 13px; margin-top: 6px; }
+.nums b { color: var(--ink); }
+.prob { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 6px; margin: 6px 0; }
+.prob.red { background: var(--red-bg); } .prob.orange { background: var(--orange-bg); } .prob.info { background: var(--info-bg); }
+.prob .lvl { font-weight: 700; min-width: 64px; }
+.prob.red .lvl { color: var(--red); } .prob.orange .lvl { color: var(--orange); } .prob.info .lvl { color: var(--info); }
+.prob .txt { flex: 1; }
+.prob .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+button.act { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 5px; padding: 3px 9px; cursor: pointer; font: inherit; font-size: 13px; }
+button.act:hover { border-color: var(--accent); }
+button.act.primary { background: var(--accent); color: var(--panel); border-color: var(--accent); }
+.ok { color: var(--green); font-weight: 600; }
+.tools { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.row-label { font-weight: 600; margin: 4px 0; display: flex; gap: 8px; align-items: baseline; }
+.row-label span { color: var(--muted); font-weight: 400; font-size: 12px; }
+.view { position: relative; border: 2px solid var(--line); border-radius: 6px; overflow: hidden; background: #fff; }
+.view.worst-orange { border-color: var(--orange); } .view.worst-red { border-color: var(--red); }
+.view.dropped { opacity: .35; }
+.view img { display: block; width: 100%; image-rendering: pixelated; cursor: crosshair; }
+.view .cap { display: flex; justify-content: space-between; align-items: center; font-size: 12px; padding: 3px 6px; background: var(--panel); color: var(--muted); border-top: 1px solid var(--line); }
+.pin { position: absolute; transform: translate(-50%, -100%); background: var(--pin); color: #fff; font-size: 11px; font-weight: 700; border-radius: 9px 9px 9px 0; padding: 0 5px; pointer-events: none; }
+.pin.done { background: var(--green); }
+.bar { height: 5px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 2px; }
+.bar i { display: block; height: 100%; background: var(--green); }
+.bar i.orange { background: var(--orange); } .bar i.red { background: var(--red); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+td, th { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; }
+.state { font-size: 12px; padding: 1px 7px; border-radius: 99px; background: var(--bg); }
+.state.proposed { background: var(--orange-bg); color: var(--orange); }
+.state.locked { background: var(--info-bg); color: var(--info); }
+.note { border-bottom: 1px solid var(--line); padding: 8px 0; }
+.note .h { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.note .h b { color: var(--pin); }
+.note.done .h b { color: var(--green); }
+.note .r { margin: 4px 0 0 18px; padding-left: 8px; border-left: 2px solid var(--line); font-size: 13px; }
+.note .r .who { color: var(--muted); font-size: 12px; }
+#pop { position: fixed; z-index: 20; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; width: 300px; box-shadow: 0 6px 24px rgba(0,0,0,.25); display: none; }
+#pop textarea { width: 100%; height: 70px; font: inherit; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; padding: 5px; }
+#pop select { font: inherit; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; }
+#pop .f { display: flex; gap: 6px; justify-content: space-between; margin-top: 6px; align-items: center; }
+#pop .where { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.muted { color: var(--muted); font-size: 12px; }
+label.chk { display: flex; gap: 5px; align-items: center; cursor: pointer; }
+.result { border-left: 6px solid var(--line); padding: 8px 12px; border-radius: 6px; margin: 10px 0 4px; }
+.result.green { border-color: var(--green); background: var(--green-bg); }
+.result.orange { border-color: var(--orange); background: var(--orange-bg); }
+.result.red { border-color: var(--red); background: var(--red-bg); }
+.result .big { font-weight: 700; font-size: 15px; }
+.result.green .big { color: var(--green); } .result.orange .big { color: var(--orange); } .result.red .big { color: var(--red); }
+.result ul { margin: 4px 0 0; padding-left: 20px; }
+.card.lit-green { border-left: 6px solid var(--green); } .card.lit-orange { border-left: 6px solid var(--orange); } .card.lit-red { border-left: 6px solid var(--red); }
+nav h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 12px 8px 4px; }
+nav button.inv { padding: 4px 8px; border-left: 4px solid transparent; border-radius: 0 6px 6px 0; }
+nav button.inv.red { border-left-color: var(--red); } nav button.inv.orange { border-left-color: var(--orange); }
+#alert { padding: 6px 16px; font-size: 13px; display: none; border-bottom: 1px solid var(--line); }
+#alert.on { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+#alert.red { background: var(--red-bg); } #alert.orange { background: var(--orange-bg); }
+#alert b.red { color: var(--red); } #alert b.orange { color: var(--orange); } #alert b.green { color: var(--green); }
+.filter button { font-size: 12px; }
+@media (max-width: 900px) {
+  #layout { grid-template-columns: 1fr; } nav { border-right: 0; border-bottom: 1px solid var(--line); }
+  .row { grid-template-columns: 1fr; } .grid2 { grid-template-columns: 1fr; }
+  main { padding: 16px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>FFT Studio</h1><span class="sub">maps · v0 · clique sur une vue pour annoter, Claude lit les notes via <code>fft-studio notes</code></span>
+  <span style="flex:1"></span><span id="live" class="muted"></span>
+</header>
+<div id="alert"></div>
+<div id="layout">
+  <nav id="maps"></nav>
+  <main id="main"><p class="muted">Chargement…</p></main>
+</div>
+<div id="pop">
+  <div class="where" id="pop-where"></div>
+  <textarea id="pop-text" placeholder="Ce qu'il faut changer, la question, ce que tu vois…"></textarea>
+  <div class="f">
+    <select id="pop-kind">
+      <option value="fix">À corriger</option>
+      <option value="question">Question</option>
+      <option value="water">Eau / cascade / animé</option>
+      <option value="lighten">Éclaircir ici</option>
+      <option value="darken">Assombrir ici</option>
+      <option value="keep">À garder tel quel</option>
+    </select>
+    <span><button class="act" id="pop-cancel">Annuler</button> <button class="act primary" id="pop-ok">Envoyer</button></span>
+  </div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+let inv = null, invShow = 'problems', maps = [], cur = null, data = null, stamp = -1, units = true, pending = null, imgKey = 0;
+const LVL = {red: 'Rouge', orange: 'Orange', info: 'Info', green: 'Vert'};
+const KIND = {fix: 'à corriger', question: 'question', water: 'eau / animé', lighten: 'éclaircir', darken: 'assombrir', keep: 'à garder'};
+const RES = {green: 'VERT', orange: 'ORANGE', red: 'ROUGE'};
+const DEC = {
+  underside: ['Dessous (underside)', 'La jupe non texturée sous le terrain. La garder pose la map sur un socle ; la retirer économise de la profondeur (RAM) mais le terrain flotte.'],
+  crop: ['Recadrage', 'Lignes de scène gardées : couper en haut ne coûte que des têtes, couper en bas retire du sol.'],
+  props_dropped: ['Décor retiré (props)', 'Les props sont des éléments de décor isolés (arbres, tours, cactus) : en retirer un entier libère de la profondeur. Vide ici. Dans tout le jeu, seule Sweegy Woods perd un arbre.'],
+  orientations: ['Orientations gardées', 'Les vues de caméra livrées ; décoche une vue inutile (ex. Zirekile).'],
+  water: ['Eau : animation', 'calme = reflets lents livrés ; rapide = deux fois plus vite ; cascade = cordes qui ondulent ; figée = sans animation.'],
+  water_tone: ['Eau : ton', 'sombre = l\'eau livrée ; claire = blanc et gris clair, reflets inversés (là où la pierre est plus sombre que l\'eau).'],
+};
+const STATE = {approved: 'approuvé', proposed: 'proposé', locked: 'verrouillé', rejected: 'rejeté'};
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const j = await r.json();
+  if (!r.ok) { alert(j.error || r.status); throw new Error(j.error); }
+  return j;
+}
+
+async function loadMaps() {
+  maps = await api('/api/maps');
+  if (!inv) inv = await api('/api/inventory');
+  const shown = (inv.maps || []).filter(m => !m.ripped && (invShow === 'all' || m.light !== 'green'));
+  $('#maps').innerHTML = `<h3>Dans le Studio</h3>` + maps.map(m => `<button data-m="${m.map}" class="${m.map === cur ? 'on' : ''}">
+    <span class="dot ${m.light}"></span><span><div>${String(m.map).padStart(3, '0')} ${esc(m.name)}</div>
+    <div class="meta">${m.error ? esc(m.error) : `marge ${m.spare} o · ${m.problems} point(s)` + (m.open_notes ? ` · ${m.open_notes} note(s)` : '')}</div></span></button>`).join('')
+    + `<h3>Inventaire, pas encore ripées</h3><div class="filter" style="margin:0 8px 4px">
+       <button class="act" data-f="problems">à problème</button> <button class="act" data-f="all">toutes</button></div>`
+    + (inv.error ? `<p class="muted" style="margin:0 8px">${esc(inv.error)}</p>` : shown.map(m => `<button data-i="${m.map}" class="inv ${m.light} ${m.map === cur ? 'on' : ''}">
+    <span class="dot ${m.light}"></span><span><div>${String(m.map).padStart(3, '0')} ${esc(m.name)}</div>
+    <div class="meta">marge ${m.spare} o${m.optional ? ' · optionnelle' : ''}</div></span></button>`).join(''));
+  $('#maps').querySelectorAll('button[data-m]').forEach(b => b.onclick = () => { cur = +b.dataset.m; imgKey++; load(); loadMaps(); });
+  $('#maps').querySelectorAll('button[data-i]').forEach(b => b.onclick = () => { cur = +b.dataset.i; showInv(); loadMaps(); });
+  $('#maps').querySelectorAll('button[data-f]').forEach(b => b.onclick = () => { invShow = b.dataset.f; loadMaps(); });
+  if (inv.count) {
+    const worst = inv.count.red ? 'red' : inv.count.orange ? 'orange' : 'green';
+    const a = $('#alert'); a.className = 'on ' + worst;
+    a.innerHTML = `<span>Inventaire des maps (${inv.maps.length}) :</span><b class="red">${inv.count.red} rouge(s)</b>
+      <b class="orange">${inv.count.orange} orange</b><b class="green">${inv.count.green} vertes</b>
+      <span class="muted">rouge = ne tient pas avec les décisions actuelles ; orange = tient avec une concession ou un doute</span>`;
+  }
+  if (cur === null && maps.length) { cur = maps[0].map; loadMaps(); load(); }
+}
+
+function showInv() {
+  const m = inv.maps.find(x => x.map === cur);
+  $('#main').innerHTML = `<div class="card lit-${m.light}"><div class="title"><h2>${String(m.map).padStart(3, '0')} ${esc(m.name)}</h2>
+    <span class="muted">pas encore ripée (P4) : chiffres du recensement</span></div>
+    <div class="nums"><span>Pire vue <b>${inv.depth_max - m.spare}</b> / ${inv.depth_max} o, marge <b>${m.spare}</b></span><span>${m.rows} lignes</span>
+    ${m.optional ? `<span>optionnelle : ${esc(m.optional)}</span>` : ''}</div>
+    <div class="result ${m.light}"><div class="big">${RES[m.light]} · ${{green: 'Tout passe avec les décisions actuelles.', orange: 'Ça passe, avec ces risques ou concessions :', red: 'Il faut agir :'}[m.light]}</div>
+    ${m.items.length ? `<ul>${m.items.map(i => `<li>${esc(i.text)}</li>`).join('')}</ul>` : ''}</div></div>`;
+}
+
+async function load() {
+  data = await api('/api/maps/' + cur);
+  render();
+}
+
+function render() {
+  const {record: r, verdict: v} = data;
+  const kept = r.decisions.orientations?.value ?? [0, 1, 2, 3];
+  const probs = v.problems.length ? v.problems.map((p, i) => `<div class="prob ${p.level}"><span class="lvl">${LVL[p.level]}</span>
+      <div class="txt">${esc(p.text)}${p.actions.length ? `<div class="acts">${p.actions.map((a, k) =>
+        `<button class="act" data-p="${i}" data-a="${k}">${esc(a.label)}</button>`).join('')}</div>` : ''}</div></div>`).join('')
+    : '<p class="ok">Rien à signaler : la map tient, avec de la marge.</p>';
+  const panel = (kind, rot) => {
+    const worst = rot === v.worst_view && v.light !== 'green' ? ' worst-' + (v.spare < 0 ? 'red' : 'orange') : '';
+    const pct = Math.min(100, 100 * v.depth[rot] / v.depth_max);
+    const cls = v.depth[rot] > v.depth_max ? 'red' : v.depth_max - v.depth[rot] < 512 ? 'orange' : '';
+    const pins = r.annotations.filter(a => a.view === `${kind}:${rot}`).map(a =>
+      `<span class="pin ${a.state === 'done' ? 'done' : ''}" style="left:${100 * a.x / v.width}%;top:${100 * a.y / v.rows[rot]}%">${a.id}</span>`).join('');
+    return `<div class="view${worst}${kept.includes(rot) ? '' : ' dropped'}">
+      <img data-kind="${kind}" data-rot="${rot}" src="/api/maps/${cur}/img/${kind}/${rot}.png?units=${units ? 1 : 0}&k=${imgKey}" alt="vue ${rot}">${pins}
+      <div class="cap"><span>${kind === 'ps1' ? 'PS1 · reconstruction source' : `TI · banque livrée · ${v.depth[rot]} o de profondeur`}</span>
+      ${kind === 'ti' ? `<label class="chk"><input type="checkbox" data-orient="${rot}" ${kept.includes(rot) ? 'checked' : ''}> garder</label>` : ''}</div>
+      ${kind === 'ti' ? `<div class="bar"><i class="${cls}" style="width:${pct}%"></i></div>` : ''}</div>`;
+  };
+  const rows = [0, 1, 2, 3].map(rot => `<div class="row-label">Vue ${rot}${rot === v.worst_view ? ' <span>la plus chère en profondeur</span>' : ''}</div>
+    <div class="row">${panel('ps1', rot)}${panel('ti', rot)}</div>`).join('');
+  const dec = Object.entries(r.decisions).map(([k, d]) => `<tr><td><b title="${esc(DEC[k]?.[1] || '')}">${esc(DEC[k]?.[0] || k)}</b>
+    <div class="muted">${esc(DEC[k]?.[1] || '')}</div><div class="muted"><i>${esc(d.note || '')}</i></div></td>
+    <td>${control(k, d)}</td>
+    <td><span class="state ${d.state}">${STATE[d.state] || d.state}</span><div class="muted">${esc(d.author || '')}${d.applied === false ? ' · pas encore appliqué' : ''}</div></td>
+    <td>${d.state === 'proposed' ? `<button class="act" data-st="${k}" data-v="approved">Approuver</button> <button class="act" data-st="${k}" data-v="rejected">Rejeter</button>`
+       : d.state === 'locked' ? `<button class="act" data-st="${k}" data-v="approved">Déverrouiller</button>` : `<button class="act" data-st="${k}" data-v="locked">Verrouiller</button>`}</td></tr>`).join('');
+  const notes = r.annotations.slice().reverse().map(a => `<div class="note ${a.state}">
+    <div class="h"><b>#${a.id}</b> ${esc(a.view.replace('ps1', 'PS1').replace('ti', 'TI'))}${a.tile ? ` · case ${a.tile.x},${a.tile.z}` : ''} · ${KIND[a.kind] || a.kind} · ${esc(a.author)} · ${a.at.slice(0, 16).replace('T', ' ')}
+      <span class="state ${a.state === 'answered' ? 'proposed' : ''}">${{open: 'pour Claude', answered: 'à lire', done: 'fait'}[a.state] || a.state}</span>
+      <span style="flex:1"></span>${a.state !== 'done' ? `<button class="act" data-done="${a.id}">Fait</button>` : `<button class="act" data-open="${a.id}">Rouvrir</button>`}</div>
+    <div>${esc(a.text)}</div>
+    ${a.replies.map(x => `<div class="r"><span class="who">${esc(x.author)} · ${x.at.slice(0, 16).replace('T', ' ')}</span><br>${esc(x.text)}</div>`).join('')}
+    ${a.state !== 'done' ? `<div class="r"><input data-reply="${a.id}" placeholder="Répondre (Entrée)" style="width:100%;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:3px 6px"></div>` : ''}
+    </div>`).join('') || '<p class="muted">Aucune note. Clique sur une vue pour en poser une.</p>';
+  $('#main').innerHTML = `
+    <div class="card lit-${v.light}"><div class="title"><h2>${String(cur).padStart(3, '0')} ${esc(r.name)}</h2>
+      <span class="badge ${v.light}">${{green: 'Vert : ça passe', orange: 'Orange : ça passe avec des risques', red: 'Rouge : ça ne passe pas'}[v.light]}</span>
+      <span class="muted">${esc(r.role)}</span></div>
+      <div class="nums"><span>Pire vue <b>${v.worst_view}</b> : <b>${v.depth[v.worst_view]}</b> / ${v.depth_max} o de profondeur (RAM), marge <b>${v.spare}</b></span>
+      <span>Archive des 4 vues <b>${v.archive}</b> o</span><span>${v.rows[0]} lignes × ${v.width} px</span>
+      <span>Eau : <b>${v.water_tiles}</b> cases</span></div>
+      <div class="result ${v.light}"><div class="big">RÉSULTAT ${RES[v.light]} · ${esc(v.result.headline)}</div>
+      ${v.result.items.length ? `<ul>${v.result.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}</div>
+      <details ${v.light === 'red' ? 'open' : ''}><summary class="muted">Détail et actions (${v.problems.length})</summary>${probs}</details></div>
+    <div class="card">
+      <div class="tools"><label class="chk"><input type="checkbox" id="units" ${units ? 'checked' : ''}> unités</label>
+        <span class="muted">PS1 : couleurs du disque, reconstruction non éclairée (pas une capture), unités avec leurs sprites et palettes PS1. TI : la banque livrée, décodée, avec les sprites TI. Découpe des unités approchée.</span></div>
+      ${rows}
+    </div>
+    <div class="grid2">
+      <div class="card"><b>Décisions</b><table><tr><th>Clé</th><th>Valeur</th><th>État</th><th></th></tr>${dec}</table></div>
+      <div class="card"><b>Notes</b>${notes}</div>
+    </div>`;
+  bind();
+}
+
+function control(k, d) {
+  if (k === 'underside') return sel(k, d.value, [['keep', 'garder'], ['drop', 'retirer']]);
+  if (k === 'water') return sel(k, d.value, [['still', 'calme'], ['rapid', 'rapide (×2)'], ['falls', 'cascade'], ['static', 'figée'], ['none', 'aucune']]);
+  if (k === 'water_tone') return sel(k, d.value, [['dark', 'sombre (livrée)'], ['light', 'claire (inversée)']]);
+  if (k === 'props_dropped') return d.value && d.value.length ? `<code>${esc(JSON.stringify(d.value))}</code>` : 'aucun';
+  if (k === 'crop' && d.value == null) return 'aucun (voir la note)';
+  return `<code>${esc(JSON.stringify(d.value))}</code>`;
+}
+const sel = (k, v, opts) => `<select data-dec="${k}">${opts.map(([o, l]) => `<option value="${o}" ${o === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+
+function bind() {
+  $('#units').onchange = e => { units = e.target.checked; render(); };
+  document.querySelectorAll('button[data-p]').forEach(b => b.onclick = () => action(data.verdict.problems[+b.dataset.p].actions[+b.dataset.a]));
+  document.querySelectorAll('select[data-dec]').forEach(s => s.onchange = () => decide(s.dataset.dec, s.value));
+  document.querySelectorAll('button[data-st]').forEach(b => b.onclick = () => api(`/api/maps/${cur}/decisions/${b.dataset.st}`, {state: b.dataset.v}).then(refresh));
+  document.querySelectorAll('button[data-done]').forEach(b => b.onclick = () => api(`/api/maps/${cur}/annotations/${b.dataset.done}`, {state: 'done'}).then(refresh));
+  document.querySelectorAll('button[data-open]').forEach(b => b.onclick = () => api(`/api/maps/${cur}/annotations/${b.dataset.open}`, {state: 'open'}).then(refresh));
+  document.querySelectorAll('input[data-reply]').forEach(i => i.onkeydown = e => {
+    if (e.key === 'Enter' && i.value.trim()) api(`/api/maps/${cur}/annotations/${i.dataset.reply}`, {text: i.value.trim(), author: 'user'}).then(refresh);
+  });
+  document.querySelectorAll('input[data-orient]').forEach(c => c.onchange = () => {
+    const kept = [...document.querySelectorAll('input[data-orient]')].filter(x => x.checked).map(x => +x.dataset.orient);
+    decide('orientations', kept);
+  });
+  document.querySelectorAll('.view img').forEach(img => img.onclick = e => {
+    const b = img.getBoundingClientRect();
+    const x = Math.round((e.clientX - b.left) * img.naturalWidth / b.width), y = Math.round((e.clientY - b.top) * img.naturalHeight / b.height);
+    pending = {view: `${img.dataset.kind}:${img.dataset.rot}`, x, y};
+    $('#pop-where').textContent = `${img.dataset.kind === 'ps1' ? 'PS1' : 'TI'} vue ${img.dataset.rot} · point ${x},${y}`;
+    const p = $('#pop'); p.style.display = 'block';
+    p.style.left = Math.min(e.clientX, innerWidth - 320) + 'px'; p.style.top = Math.min(e.clientY, innerHeight - 170) + 'px';
+    $('#pop-text').value = ''; $('#pop-text').focus();
+  });
+}
+
+async function action(a) {
+  if (a.do === 'measure') {
+    const j = await api(`/api/maps/${cur}/measure`, {underside: a.underside});
+    $('#live').textContent = 'mesure en cours (~15 s la première fois)…';
+    const poll = async () => { const s = await api('/api/jobs/' + j.id); if (s.state === 'running') setTimeout(poll, 1000); else { $('#live').textContent = s.state === 'done' ? 'mesure faite' : 'échec : ' + s.error; refresh(); } };
+    poll();
+  } else if (a.do === 'decide') decide(a.key, a.value);
+  else if (a.do === 'state') api(`/api/maps/${cur}/decisions/${a.key}`, {state: a.state}).then(refresh);
+  else if (a.do === 'note') alert('Pose une note sur la vue concernée : Claude s\'en charge.');
+}
+function decide(key, value) { api(`/api/maps/${cur}/decisions`, {key, value}).then(refresh); }
+
+$('#pop-cancel').onclick = () => { $('#pop').style.display = 'none'; pending = null; };
+$('#pop-ok').onclick = async () => {
+  const text = $('#pop-text').value.trim(); if (!text || !pending) return;
+  await api(`/api/maps/${cur}/annotations`, {...pending, text, kind: $('#pop-kind').value});
+  $('#pop').style.display = 'none'; pending = null; refresh();
+};
+
+async function refresh() { stamp = (await api('/api/stamp')).stamp; imgKey++; await load(); loadMaps(); }
+async function tick() {
+  try {
+    const s = (await api('/api/stamp')).stamp;
+    const busy = $('#pop').style.display === 'block' || (document.activeElement && document.activeElement.matches('#main input[data-reply]'));
+    const invShown = inv && inv.maps && inv.maps.some(x => x.map === cur && !x.ripped);
+    if (s !== stamp && !busy) { if (stamp !== -1 && cur !== null && !invShown) { imgKey++; await load(); loadMaps(); } stamp = s; }
+    $('#live').textContent = $('#live').textContent.startsWith('mesure en cours') ? $('#live').textContent : 'à jour ' + new Date().toLocaleTimeString();
+  } catch (e) { $('#live').textContent = 'serveur injoignable'; }
+  setTimeout(tick, 2000);
+}
+loadMaps(); tick();
+</script>
+</body>
+</html>

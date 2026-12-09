@@ -372,6 +372,38 @@ read before their LZSA1 conversion; the water dump ran before the maxima. The co
 
 ### P2. Studio server, map extractor, try-in-game (spec P0 + P1)
 
+**v0 done 2026-12-09** (`studio/`, `tools/bin/fft-studio`, skill `fft-studio`): the server
+and web client (port 8091), the CLI on the same records (`manifest/maps/NNN.json`,
+`FFT_STUDIO_MAP_1`) and an event log both clients follow. Orbonne and Gariland: each
+orientation's source-colour reconstruction beside the **shipped** bank decoded (its depth is
+the real gate), the records' units placed with the engine's projection, a green / yellow /
+red light whose problems carry actions (measure a variant, approve / reject a proposal),
+notes pinned on a view (open -> answered -> done), decisions proposed by Claude and approved
+or locked by the user. `fft-studio check`: coverage = shipped depth masks on all eight
+views (>= 99.6 %, handedness and window), banks = golden, records = `extract.py`. Not yet:
+decisions applied by the extractor (P1.1), the other Pack I maps, the animated PS1 side,
+try-in-game.
+
+**v0.1, 2026-12-09, after the user's first look:**
+- The PS1 side draws the original's sprites in colour. The sheet comes from the actor
+  table: `opening_assets.CHARS` for Orbonne, `units.CHARS` for Gariland. The palette is the
+  ENTD record's byte 0x17 (Gariland's enemies: 3; Orbonne's: 2).
+- A result block heads each map. **Green**: everything passes on this version. **Orange**:
+  it passes, with these risks or concessions. **Red**: we must act. Orange replaces yellow.
+  The concessions are stated: Orbonne's towers cut by its 192-row window, a dropped
+  underside, dropped props, a crop.
+- An inventory of every map in the depth census sits under the Studio's maps. A banner
+  counts the lights (5 red, all optional maps; 33 orange; 71 green). Each problem map has a
+  coloured edge and its reasons. They come from `campaign/x/depth-budget/all-maps.json`, the
+  underside census log and the reviews' findings (`mapstudio.KNOWN`, c2-pipeline.md):
+  crops and what they cost, Sweegy's tree, Zirekile's falls and orientations, Igros's falls.
+- Water now has calm, rapid (twice as fast), falls, frozen and none, and a second decision
+  for the tone: dark (shipped) or light (white and light grey, the glints XOR the light
+  plane). Both are recorded; the extractor applies neither yet (P1.1).
+- Each decision has a plain label and a one-line explanation. Props, for instance: "decor
+  pieces such as trees, towers and cacti; dropping one whole frees depth".
+- Notes can now say "lighten here" or "darken here".
+
 Needs: P1.1 manifest; the test states (`make test-states`); ti3ds-pc and ti-cycles as job
 runners. Orbonne first, then Gariland.
 
@@ -384,6 +416,161 @@ runners. Orbonne first, then Gariland.
   (`fft-map-extraction` skill, `references/water-and-falls.md`).
 - Renders: PS1 reference and TI preview from our renderer, side by side and overlaid.
 - Try-in-game (section 6) with its gates, its ledger delta and its ti3ds-pc run.
+- **Voice notes** (the user, 2026-12-09, as on the 3DS): a MIC button in every note and reply
+  field. The page records, encodes 16 kHz mono WAV in the browser and posts it to the Studio
+  (`POST /api/transcribe`). The Studio asks SamWhispers' whisper-server through the 3DS
+  gateway's own `transcribe()` (`tools/ti3ds/gateway.py`, French model on :8178, English
+  on :8179, `audio_ctx` sized to the clip; `ti-3ds gateway --start-whisper` starts it):
+  reuse it, do not write a second client. The text lands in the field for the user to fix
+  before sending; the WAV is not kept. Two constraints: browsers give the microphone only
+  to a secure page (localhost, or HTTPS on the LAN: a self-signed certificate and a
+  `--tls` option, as the phone/tablet path needs); whisper down = the button says so in red,
+  the typed note still works.
+- **Text first for Claude** (the project's rule: logs and memory over pictures). Every note,
+  proposal and result carries what Claude needs to act without opening a PNG, read from
+  the data rather than the image:
+  - a note's point: its tile (x, z), height, slope, surface and walk flags, water;
+    the face hit (top or which wall) and its source material (palette, texture page);
+    the PS1 colour and the TI grey there; the depth diagonal; the units within a tile;
+  - a view: grey histogram, how many source materials fell into each grey,
+    the rows' depth cost around the point;
+  - try-in-game: numbers and RAM fields (ti3ds-pc `/mem`, `fftmem.py`, `ti-cycles` zones),
+    and the frame as a diff against the previous build: changed pixels per grey and per
+    region, instead of a screenshot;
+  - the PS1 side, once animated: psxrun RAM and VRAM reads (palette cycles, the animated
+    texture's frame index), never a film to watch.
+  `fft-studio notes` prints that context under each note. A PNG is fetched only when the
+  note is about the look itself.
+- **Claude drives, the user mostly talks to Claude** (2026-12-09). The page is where the user
+  looks and notes small things, as on the 3DS bug reporter; the decisions and the runs go
+  through Claude. So every page action has a CLI twin, and two are still missing:
+  - `fft-studio try N [--variant V]`: builds the map's banks for a variant, installs them on
+    a ti3ds-pc test state (`ti3ds_states.py`, `ti-push`), plays the 6v6 battle headless and
+    answers with numbers. Those are the depth gate, the frame cycles peak and the RAM headroom
+    (`ti3ds_check.py --json`), plus a screen diff against the shipped build. `--show` leaves
+    TiEmu on that state for the user, the way "pousse le build à tester" works today.
+  - `fft-studio variants N`: the rip strategies of the next item, rendered and measured.
+- **Rip strategies: a few proposed, one picked, then local edits** (2026-12-09). For each
+  map, Claude proposes two or three treatments, all at the same camera, scale and units, each
+  with its depth and archive bytes:
+  - **C2** as approved (light ground, source textures, height and material edges, white prop
+    rings);
+  - **C2 light**: the quantisation thresholds raised, so the ground and walls go one grey
+    lighter;
+  - **C2 flat**: the textures merged per material into flat greys, with the edges kept. It
+    is the cheapest to read on the LCD and costs nothing in depth.
+  The user picks one as the map's base (a `style` decision). The "lighten here" and "darken
+  here" notes then become offsets on that base, for a region **of that map**. They are
+  stored as data in the record, like `PROPS_DROPPED`, and replayed by the extractor. The
+  thresholds stay pinned to the full geometry (c2-pipeline.md, the requantisation trap).
+- **No material catalogue shared across maps** (rejected 2026-12-09). The idea was to
+  decide one grey per source material and apply it to every map that uses it. Three
+  reasons kill it:
+  - the shared-piece experiment (`scenery/README.md`) changed 28 to 40 % of the pixels on
+    Gariland and Orbonne;
+  - the same texture does not give the same grey: wall faces get their own shade, and the
+    four-grey thresholds are percentiles of each view;
+  - a material change would reopen every map already approved.
+  Edits stay per map.
+
+**Next, in this order** (the user's agreement, 2026-12-09):
+1. **Close the loop, and show which lights changed.** An "Apply" action has the extractor
+   read the record, rebuild the banks, measure depth and archive, and compare with the
+   golden. After any change to the extractor, all 94 maps are measured again, and the Studio
+   lists the lights that moved ("3 maps went from orange to red"), so a fix on one map cannot
+   silently break another. This is P1.1; without it the other items only produce opinions.
+2. **Unit visibility, measured** (the second hard constraint). For each walkable tile and
+   each view, the share of a 26-row unit hidden by scenery in front, a head cut by the
+   window, and the contrast between the sprite and the ground grey under it. The result is
+   a heat map on the TI view plus numbers ("view 1: 18 % of the tiles hide a unit"). It
+   decides orientation pruning on data (Zirekile) and turns the orange "rows of head lost"
+   into the tiles that lose them.
+3. **Vertical 2D props: find them, outline them, decide each one.** FFT draws trees,
+   cacti, banners and posts as vertical textured cards (MAP076's cacti: palette 9, page 2,
+   64 triangles). The Studio finds them:
+   - near-vertical polygons with transparent texels, standing on one tile;
+   - the prop rule of `depth_budget.py` (`test_prop_rule.py`): rising above the ground,
+     free-standing, not part of the enclosure.
+
+   It lists them as a layer you can select. Each prop shows its tile, height, polygon count
+   and **its depth cost**: the bytes saved by dropping it whole, since a half prop saves
+   zero. Per prop, one decision: keep with the C2 white outline, keep without an outline,
+   shrink (60 % keeps both woods), or drop. These are stored in `PROPS_DROPPED` and a new
+   `PROPS_SHRUNK`. The outline is the existing one-pixel ring, drawn at final size and
+   clipped by nearer geometry (`map_preferred_review.py`). An outline the props share with
+   the units' outline rule reads at a glance on the LCD.
+
+**Weather and time of day, read from the disc and adjustable** (the user, 2026-12-09):
+- What the original does (decompilation):
+  - Each battle scenario carries its weather and time of day, in bytes 0x03 and 0x04 of the
+    0x18-byte record in `EVENT/ATTACK.OUT` (`attack_scenario_t`,
+    `attack_load_scenario_conditionals`). `chapter_census.scenarios()` already reads that
+    table; it only needs the two bytes.
+  - Otherwise `battle_weather_randomize_from_calendar` draws a strength of 0 to 4 from the
+    date: four seasons, a random adjustment.
+  - `battle_map_get_effective_weather` returns none on an indoor map, and moves the
+    strength into the snow range when the map's snow flag is set.
+  - `battle_map_init_weather_particles` draws snow as 64 flakes, rain as 32 pairs of drops.
+    `battle_map_run_weather_command` gives the speeds per strength, and the strong storm's
+    random lightning (a 60-frame timer). All of it, and every effect already coded:
+    `fft-map-extraction`'s `references/weather.md`.
+  - A night battle, or a different weather, also selects another GNS map state, with its
+    own palettes (`GNS_RESOURCE_STATE_RECORDS`). The Studio should render that state, not
+    the day one.
+- What the Studio does with it:
+  - it shows each map's weather and time of day as found, with their source (scenario,
+    calendar, indoor);
+  - two decisions, `weather` (none, rain, storm, snow) and `weather_strength` (0 to 4),
+    seeded from the disc and changeable, like water;
+  - the TI look is a light overlay of particles, budgeted in cycles per frame against the
+    360k frame, and checked by `fft-studio try` like any other effect;
+  - a night battle is a separate look to decide (darker thresholds or the night palettes),
+    with the same base-plus-edits flow as the rip strategies.
+- **Effects reuse the approved designs, not new ones** (the user, 2026-12-09). Water, falls
+  and weather start from what was already reviewed:
+  - still water: A, the shipped glints (`draw_glints`), their pace per scene;
+  - falls: C, the swaying ropes, white on light grey, the light plane only;
+  - the pace table and the four compared versions: `games/fft/WATERFALL.md`;
+  - the looks and how they were picked: `fft-map-extraction`'s `water-and-falls.md`.
+
+  "Rapid" is the same art at twice the pace.
+- **Rain is shipped; storm and snow have to be coded.** The rain is the user's pick E2
+  (2026-12-06), in `rain.inc`, and is not redone:
+  - 24 black drops, 1 x 2 px, falling straight down;
+  - drawn over the units and under the menus;
+  - stateless 68000 asm, 6.0k cycles a frame (`make rain-test`);
+  - on when the scenario's weather byte is 2 to 4, so on at Orbonne.
+
+  Storm and snow follow its pattern: stateless particles, asm with a C reference, a fixed
+  cost per frame against the 360k frame.
+  - The storm is the same rain plus lightning, reusing the combat layer's flash, which costs
+    nothing.
+  - Snow comes once the map's snow flag is found on the disc.
+
+  Each new look is proposed in two or three versions and picked by the user, like E2 and E5.
+- **History, undo and redo** (the user, 2026-12-09). `x/studio/events.jsonl` already
+  records every change, and each decision keeps its previous value. The Studio adds:
+  - a timeline panel listing each change with its author and time;
+  - Undo, which writes the inverse change as a new event: a decision back to its previous
+    value, a note withdrawn, a reply removed. History is never rewritten;
+  - Redo, which replays an undone change. A new change made after an undo clears the redo
+    list, as in an editor;
+  - the CLI twins `fft-studio history`, `undo` and `redo`.
+
+  Measures and try-in-game runs are results, not changes, so they are not undone. This
+  stays small because every change already passes through `decide`, `annotate`, `reply`,
+  `set_state` and `set_units`.
+- **The output is the TI version plus its recipe** (the user, 2026-12-09). A finished map
+  produces two things:
+  - the TI banks;
+  - the descriptor of how to make them from the ISO: the record (`manifest/maps/NNN.json`),
+    the disc's hash, the map id, the extractor's code hash and every decision, crop,
+    dropped or shrunk prop, style, regional edit, water, weather and orientation.
+
+  The descriptor is committed; the banks never are (no Square data). `make from-iso`
+  replays the descriptors to rebuild every bank from the disc alone and ends on the golden
+  check, as it does today for the shipped maps. A map is done when its descriptor rebuilds
+  its banks byte for byte in an empty clone.
 - Done when: the spec's section 11 criteria pass on Orbonne and Gariland; re-exporting an
   untouched map gives its golden hash; Claude completes a map review loop from the CLI alone
   (propose, try, read the report); try-in-game under 60 s for a map change.
