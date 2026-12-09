@@ -100,6 +100,26 @@ They are references for a new look, not approved designs.
 - **Night**: a night battle loads another GNS map state (`GNS_RESOURCE_STATE_RECORDS`), with
   its own palettes.
 
+## Smoke, lava and windmills: to identify (the user's memory, 2026-12-09)
+
+The user remembers smoke over some towns, a lava map and windmills. Nothing draws them
+yet. The disc's animation table (water-and-falls.md) lists, per map, its palette cycles and
+its looping texture animations. The Studio's catalogue reads it (`catalog.animations`, the
+`animé` tag), so the candidates are listed. None is confirmed: each needs its VRAM rectangle
+mapped to the polygons that use it.
+
+- **Lava**: Bervenia Volcano (75) has two palette cycles (mode 3, 5 frames) and five texture
+  loops of 10 frames. It is outside the campaign (unplaced in the census), so it is low
+  priority.
+- **Windmills**: possibly Fovoham Plains (72), with nine texture loops of 10 frames in mode
+  2 (INTERPRETATION). The Windmill Shed battle (103) has no looping animation.
+- **Smoke**: not found yet. Zarghidas (47) has eight 4-frame loops, and the Port of
+  Warjilis (43) ten 5-frame loops (waves?). Goug and Goland have only the one-frame mode 5
+  records, which are not decoded.
+
+As for water, each is proposed in two or three looks with their cycles before anything is
+coded. A 2D loop drawn over the view (sails turning, smoke puffs) costs no depth.
+
 ## Not done yet
 
 - Snow, the storms' lightning and night. They should follow rain's pattern:
