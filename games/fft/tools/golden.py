@@ -30,9 +30,12 @@ REPO = Path(__file__).resolve().parents[3]
 GOLDEN = REPO / 'games/fft/manifest/golden.json'
 DISC = REPO / 'roms/ps1/Final Fantasy Tactics (USA)/Final Fantasy Tactics (USA).cue'
 SCHEMA = 'FFT_GOLDEN_1'
-# build products, not extraction outputs
+# build products, not extraction outputs: the battle's module images (ffbm..ffbp and their
+# modules.h) are fft.c compiled by gcc4ti, so every TI code change moved them -- they were
+# hashed by mistake until 2026-12-06 and went stale on each merge that touched the game
 SKIP = re.compile(r'(^|/)x/|\.(89z|9xz|v2z|log|sav|stamp|o|s)$|_(test|pc)$|(^|/)-$'
-                  r'|^games/fft/campaign/ff[a-z]*core\.89y$')
+                  r'|^games/fft/campaign/ff[a-z]*core\.89y$'
+                  r'|^games/fft/campaign/data/(ffb[m-p]\.(bin|89y)|modules\.h)$')
 TOOLS = ('tools/bin/lzsa', 'tools/bin/zx0', 'tools/gcc4ti-bin/bin/ttbin2oth')
 
 
