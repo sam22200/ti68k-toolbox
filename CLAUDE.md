@@ -311,7 +311,9 @@ that kind of task.
   treatment, source material boundaries and prop silhouettes; preserve full
   geometry/cover and validate shared framing on PC before selected TI checks.
   Its depth-budget section sorts a map into fits / cosmetic / structural and
-  gives the arbitration order when one is over `FFT_CORE_DEPTH_MAX`.
+  gives the arbitration order when one is over `FFT_CORE_DEPTH_MAX`. Its
+  `references/weather.md` lists every weather and water effect already coded
+  (the shipped rain, glints, ropes) and what the original does: reuse them.
 - `fft-assets`: where every FFT asset lives on the disc and how to turn it into
   the TI's four greys: unit and creature sprites, portraits, UI and status icons
   from `EVENT/FRAME.BIN`, weapons, fonts, item and event text. Holds the disc
@@ -328,6 +330,12 @@ that kind of task.
   battle, 68000 films and cycles per frame under `ti-cycles`, TiEmu reproduced by script and
   read by RAM (`fftmem.py` State, `fftwork.py` Work), why `tilog` is a last resort in the
   battle, and how to compare with an older build.
+- `fft-studio`: the FFT map Studio, client-server: the user's web client
+  (`fft-studio serve`, port 8091) shows each orientation's PS1 reference next to the
+  shipped TI view with units, a green/yellow/red light and its problems with actions,
+  and takes their notes and decisions; Claude reads and answers them with the
+  `fft-studio` CLI (`notes`, `reply`, `decide` = proposed, `measure`, `render`, `check`).
+  Records in `games/fft/manifest/maps/`; v0 covers Orbonne and Gariland.
 - `fft-combat-checks`: what to run, and in what order, to be sure a battle's actions still
   work -- and above all that an **effect really fires**: the pool check offline
   (`make effect-pool-test`, every bank must fit the smallest map's blocks), the PC suite,

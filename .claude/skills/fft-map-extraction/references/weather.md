@@ -1,0 +1,114 @@
+# Weather and ambient effects: what is already coded, and where
+
+**Read this before drawing any weather, water or ambient effect for FFT.** Several are already
+shipped and were picked by the user from proposals. Reuse them; do not redo them. A new
+effect is proposed as two or three versions for the user to pick, with the cycles per
+frame beside each, the way rain (E2) and the falls (E5) were chosen.
+
+## Rain: shipped (the user's pick E2, 2026-12-06)
+
+- **The look**: 24 black streaks, 1 x 2 px, falling straight down, drawn **over the
+  battlefield and its units, under the menus**. The user chose 24 drops, not the
+  original's 32 pairs.
+- **Code**: `games/fft/rain.inc`, included by `fft.c` and called once a frame
+  (`if (RAIN_ON()) rain_draw(st.tick)`).
+  - It keeps no state: each drop is a function of its index and the frame clock.
+  - Drop i stands in column 3 + 67 i (mod 160) and falls 5 + (i & 3) rows a frame, from row
+    37 i, over a 128-row cycle with 14 rows above the screen.
+  - The column step was 53 at first. It bunched the drops into three bands, which the 3DS
+    reported as KCK_02; 67 covers the whole width (`a8d1c3c`).
+- **Cost**: 68000 asm (`bset` on memory, no table): 6.0k cycles a frame on average, 6.4k at
+  most. `make -C games/fft rain-test` checks the asm against its C on all 256 frames, under
+  `ti-cycles`.
+- **When it rains**: the scenario's weather is ATTACK.OUT byte 3 (`attack_scenario_t`).
+  `tools/chapter_desc.py` keeps it in the encounter descriptor's `SOURCE_MAP` high byte
+  (`c486f80`). `RAIN_ON()` is true for 2 (rain), 3 (storm) and 4 (strong storm): the
+  storms draw the same rain, with no lightning yet. Orbonne's opening battle is 2;
+  Gariland is 0.
+- **Checks**: `make -C games/fft/campaign rain-check-test` (`check_rain.c`): rain on at
+  Orbonne, off at Gariland, the source maps unchanged.
+- During the AI's thinking (one frame in four), the rain steps by jerks like the rest of
+  the picture.
+- Docs: `games/fft/README.md` (Rain); card `9d657bc` in ti-view.
+
+## Still water: shipped (A, the glints)
+
+- White 2-pixel glints on a lattice of the scene, sliding 2 px right every 8 frames (a
+  current). Only the positions the view shows are kept, once per orientation
+  (`make_glints`, about 100 per phase). They are drawn after the view copy, about 13k cycles.
+  See `games/fft/README.md` (Water).
+- Pace is part of the look: at Igros the glints step every 16 frames, because the basins
+  are near-still.
+- Units standing in water (depth 1) lose their lower legs and shadow, with a light surface
+  edge, including when wading and in wet blows (milestone 27, `x/m27_water.png`).
+
+## Falls: built for Igros (C, the swaying ropes, E5)
+
+- White ropes on light grey, on the light plane only. They cost 18.8k cycles on the frames
+  where they move (one in two), 9.6k on average.
+- Scene set `ffs3` (`campaign/scene.c`, the WATER step), `make -C games/fft/campaign
+  water-scene-test`.
+- The formulas, the masks, the pace table and the **lit still water kept for later** (white
+  and light grey, the glints XOR the light plane): `games/fft/WATERFALL.md`.
+- How to find falls and still water on a map: [water-and-falls.md](water-and-falls.md).
+
+## Pieces of the combat-effect layer that cost no archive
+
+Flash, shake, rings, particles, beams, auras and ground waves are procedural
+(`campaign/COMBAT_FX.md`). The hit flash is two-tone (`hit_flash`). A storm's lightning
+should reuse this flash, not add a new one.
+
+## Measured but never picked (candidates)
+
+These are the demoscene effects in `experiments/demoscene/`, measured in game-techniques §14
+(`.claude/skills/ti89-c-dev/reference/ti68k-game-techniques.md`):
+- raster wobble, 55k a frame: heat haze, underwater, a warp;
+- lake reflection, 117k for 40 rows;
+- TV static, 31k to 135k;
+- twister pillars, plasma, the bump-mapped torch.
+
+They are references for a new look, not approved designs.
+
+## What the original does (decompilation)
+
+- **Strength**: script variable 0x23. 0 and 1 are none, 2 rain, 3 storm, 4 strong storm
+  (`BATTLE_WEATHER_*`). It comes from the scenario's byte 3, or is drawn from the date by
+  `battle_weather_randomize_from_calendar` (four seasons, a random adjustment, clamped to
+  0..4). Byte 4 is the time of day.
+- **Per map** (`battle_map_get_effective_weather`): the map's weather flag word (0x800b6698)
+  has two bits:
+  - `IGNORE_WEATHER` (0x02): indoors, so no weather at all;
+  - `SNOW` (0x01): the strength moves by +3 into snow (5 to 7).
+
+  Where that word comes from on the disc is **not decoded yet**: it is the next thing to read
+  before the Studio can show each map's weather.
+- **Particles** (`battle_map_init_weather_particles`): snow is 64 flakes, rain 32 pairs of
+  drops. The speeds come from `battle_map_run_weather_command`:
+
+  | weather | fall | primary | rain secondary | extra |
+  |---|---:|---:|---:|---|
+  | light rain (2) | 3 | 5 | 8 | |
+  | rain (3, storm) | 5 | 6 | 9 | thunder sound |
+  | heavy rain (4) | 5 | 9 | 18 | random lightning, 60-frame timer |
+  | light snow (2 + snow) | 1 | 1 | | |
+  | snow (3 + snow) | 1 | 4 | | |
+  | heavy snow (4 + snow) | 3 | 16 | | |
+
+- **Lightning**: `MAP_LIGHTNING_ONCE` (command THUNDER) or `MAP_LIGHTNING_RANDOM` (strong
+  storm), a 60-frame timer. It changes the lighting through the GTE colour matrices. Read its
+  exact look before designing ours.
+- **Night**: a night battle loads another GNS map state (`GNS_RESOURCE_STATE_RECORDS`), with
+  its own palettes.
+
+## Not done yet
+
+- Snow, the storms' lightning and night. They should follow rain's pattern:
+  - stateless, each particle a function of its index and the clock;
+  - in 68000 asm, with a C reference and a `rain-test`-style check;
+  - a fixed cost per frame, measured with `ti-cycles` against the 360k frame;
+  - two or three versions proposed to the user, who picks one.
+- Strength. Today 2, 3 and 4 draw the same 24 drops. The table above gives the original's
+  speeds per strength, if the user wants them told apart.
+- The Studio's weather decisions (`games/fft/STUDIO_PLAN.md`, P2). They are seeded from the
+  scenario byte and the map flags, and they choose among these looks; they do not invent
+  new ones.

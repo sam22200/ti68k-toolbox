@@ -53,6 +53,11 @@ palette animations at mesh 0x6C separate still water from falls), when to ask th
 user to circle them in red, how that verdict is kept as data, and the approved
 looks (C ropes on falls, the shipped slow glints on still water).
 
+Weather and every other ambient effect already coded (the shipped rain, picked as E2: 24
+black drops in asm over the units; glints; ropes; the free flash of the combat layer) and
+what the original does for rain, storm, snow and night: [weather.md](references/weather.md).
+Read it before drawing any of them: reuse, do not redo.
+
 Current scripts live in `games/fft/tools/`;
 resource ownership rules are `games/fft/campaign/CORE_RESOURCES.md`.
 
