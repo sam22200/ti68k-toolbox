@@ -66,6 +66,7 @@ def main():
     names = json.loads((HERE / 'campaign/x/core-audit/map-viewer-names.json').read_text())
     disc, files = extract.disc_files(str(args.disc))
     limit, shipping = depth_budget.LIMIT, set(extract.KEEP_UNDERSIDE)
+    extract.USE_RECORDS = False        # both ways on the legacy constant, not a Studio record
     report = dict(schema='FFT_UNDERSIDE_CENSUS_1', limit=limit, maps={})
 
     for m in maps:

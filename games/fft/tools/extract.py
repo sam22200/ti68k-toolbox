@@ -246,6 +246,38 @@ def prop_polygons(polys, top, props, nx, nz, grow=0.75):
     return sorted(set(out))
 
 
+def card_polygons(polys, tex, pal, clear=.05):
+    """The decor cards: upright textured polygons with transparent texels (colour 0), FFT's
+    way of drawing shrubs, cacti and foliage as crossed billboards -- Gariland's 32
+    bushes (palette 7), Zeklaus's 64 cactus triangles (palette 9, page 2: the C2
+    control's own), Sweegy's 176 leaves. Terrain textures are opaque, so the colour-0
+    share of a polygon's UV triangle (a 45-point barycentric grid) separates them; a
+    lone polygon of a palette and page is an opaque texture's stray edge, not a card.
+    The C2 direction draws a 1 px white silhouette around them (look.outline_mask)."""
+    t = np.linspace(0, 1, 9)
+    a, b = np.meshgrid(t, t)
+    inside = a + b <= 1
+    a, b = a[inside], b[inside]
+    c = 1 - a - b
+    found = []
+    for i, (v, uv, pl, pg) in enumerate(polys):
+        if uv is None:
+            continue
+        uv = np.asarray(uv, float)
+        U = np.clip((a * uv[0][0] + b * uv[1][0] + c * uv[2][0]).astype(int), 0, 255)
+        V = np.clip((a * uv[0][1] + b * uv[1][1] + c * uv[2][1]).astype(int), 0, 255) + pg * 256
+        if (pal[pl][tex[V, U]] == 0).mean() <= clear:
+            continue
+        p3 = np.stack([v[:, 0], v[:, 2], -v[:, 1]], 1) / 28           # tiles, height in the same unit
+        n = np.cross(p3[1] - p3[0], p3[2] - p3[0])
+        if abs(n[2]) < .3 * (np.linalg.norm(n) or 1):        # upright: a card, not a grate
+            found.append((i, pl, pg))
+    groups = {}
+    for i, pl, pg in found:
+        groups.setdefault((pl, pg), []).append(i)
+    return sorted(i for g in groups.values() if len(g) > 1 for i in g)
+
+
 # FFT leaves the skirt under a map's terrain untextured, and polygons() draws an
 # untextured polygon black. The PS1's camera never shows it; our four orientations
 # do, and on a cliff map it fills the screen -- Zirekile Falls reads as 13,410
@@ -279,9 +311,11 @@ KEEP_UNDERSIDE = {
     2, 4, 8, 9, 11, 13, 14, 18, 19, 20, 21, 22, 23, 24, 25, 27, 31, 34,
     35, 36, 37, 38, 40, 41, 43, 45, 46, 49, 52, 53, 55, 56, 57, 59, 60,
     63, 64, 65, 68, 69, 70, 71, 73, 75, 76, 77, 78, 79, 82, 84, 85, 86,
-    89, 90, 91, 92, 93, 94, 96, 101, 102, 103, 104, 105, 106, 107, 109,
+    89, 90, 91, 92, 93, 94, 96, 101, 102, 103, 104, 105, 106, 109,
     110, 111, 112, 113, 115,
 }
+# NOGIAS (107) left 2026-12-09: on extract.frame()'s whole canvas (its top 74 rows were
+# clipped before) it is 400 bytes over with the skirt, 3,608 under without it.
 
 
 # Scene crops the authoring pass has approved, as (rows, offset): keep `rows`
@@ -296,14 +330,95 @@ KEEP_UNDERSIDE = {
 # Three cost nothing at all; three cost head rows and no ground. North Wall of
 # Bethla is deliberately absent: it was the only one that would have lost ground,
 # and FFT_CORE_DEPTH_MAX was raised 32 bytes for it instead.
+#
+# The offsets are on extract.frame()'s canvas (2026-12-09): the old one clipped a tall map
+# above row 0, so these windows were reviewed without the rows that canvas never drew --
+# each offset was moved by them (and by the 2-row rim above a map without its underside),
+# the same pixels stay in every window. Where it grew a lot (Dorter Slums 26 -> 60, Yardow
+# 10 -> 62, Orbonne's chapel 22 -> 74, Colliery 2F 21 -> 67), the window cuts more above
+# than its comment says: re-review them in the Studio, which shows the whole map now.
 MAP_CROP = {
-    16:  (176, 20),   # Inside of Limberry Castle: 18,480, nothing lost
-    26:  (195, 10),   # Weapon storage of Yardow: 18,404, nothing lost
-    32:  (194, 26),   # Slums in Dorter: 18,480, 26 head rows, no ground
-    62:  (180, 22),   # Chapel of Orbonne: 18,432, the empty vault above the room
-    88:  (198, 28),   # Finath River: 18,464, 6 head rows
+    16:  (176, 33),   # Inside of Limberry Castle: 18,480, nothing lost
+    26:  (195, 62),   # Weapon storage of Yardow: 18,404, nothing lost
+    32:  (194, 60),   # Slums in Dorter: 18,480, 26 head rows, no ground
+    62:  (180, 74),   # Chapel of Orbonne: 18,432, the empty vault above the room
+    88:  (198, 32),   # Finath River: 18,464, 6 head rows
     100: (164, 58),   # Public Cemetery: 18,472, 16 head rows
+    # The five battle maps still over the cap once the underside goes (2026-12-09: the user
+    # asked for them hard-coded, as Sweegy's tree; crop_review.py's windows, each map's ONE
+    # dearest view decides for all four, no prop to give up). Reviewed again in the Studio.
+    28:  (186, 8),    # Colliery 1F: 18,520, nothing clipped
+    29:  (193, 67),   # Colliery 2F: 18,468, heads up to 47 rows above clipped (37 at full height)
+    30:  (186, 38),   # Colliery 3F: 18,504, heads up to 12 rows above clipped (2 at full height)
+    108: (159, 2),    # VOYAGE: 18,516, 38 ROWS OF GROUND LOST BELOW: a per-view crop would spare it
+    114: (181, 2),    # END: 18,508, 4 rows of ground lost below
 }
+
+# What a crop costs a unit, for the Studio's concession line (crop_review.py's numbers).
+MAP_CROP_COST = {
+    28: 'rien de coupé',
+    29: 'têtes coupées jusqu\'à 47 lignes au-dessus (37 sans recadrage)',
+    30: 'têtes coupées jusqu\'à 12 lignes au-dessus (2 sans recadrage)',
+    108: '38 lignes de sol perdues en bas : une unité au bord avant est coupée ; '
+         'recadrer la seule vue 2 l\'éviterait',
+    114: '4 lignes de sol perdues en bas',
+}
+
+
+# P1.1 (STUDIO_PLAN.md): a map's geometry decisions live in its Studio record
+# (manifest/maps/NNN.json, FFT_STUDIO_MAP_1) once it has one, approved or locked by the
+# user; a proposal changes nothing until approved. The three constants above are the legacy
+# seed, still in force for a map without a record (and `fft-studio check` asserts the two
+# shipped maps' records agree with them). OVERRIDE lets a measuring tool try a variant
+# without touching either; USE_RECORDS = False restores the constants alone (a census of
+# the legacy decisions).
+RECORDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'manifest', 'maps')
+USE_RECORDS = True
+OVERRIDE = {}                                   # (map, key): value, for measurements
+_records = {}
+
+
+def legacy(m, key):
+    """The constant's decision for map m, read from the module globals at call time (tools
+    reassign them to measure)."""
+    if key == 'underside':
+        return 'keep' if m in KEEP_UNDERSIDE else 'drop'
+    if key == 'crop':
+        return list(MAP_CROP[m]) if m in MAP_CROP else None
+    if key == 'props_dropped':
+        return [list(t) for t in PROPS_DROPPED.get(m, [])]
+    raise KeyError(key)
+
+
+def record_decision(m, key):
+    """(found, value) of the record's decision in force, cached by file mtime."""
+    path = os.path.join(RECORDS, '%03d.json' % m)
+    try:
+        stamp = os.stat(path).st_mtime_ns
+    except FileNotFoundError:
+        return False, None
+    if _records.get(m, (None,))[0] != stamp:
+        import json
+        with open(path) as f:
+            _records[m] = (stamp, json.load(f))
+    d = _records[m][1].get('decisions', {}).get(key)
+    if not d:
+        return False, None
+    if d.get('state') == 'proposed':
+        prev = d.get('previous') or {}
+        return ('value' in prev and prev.get('state') != 'proposed'), prev.get('value')
+    return True, d.get('value')
+
+
+def decision(m, key):
+    """A geometry decision of map m: OVERRIDE, else its record, else the legacy constant."""
+    if (m, key) in OVERRIDE:
+        return OVERRIDE[(m, key)]
+    if USE_RECORDS:
+        found, value = record_decision(m, key)
+        if found:
+            return value
+    return legacy(m, key)
 
 
 def shipped_polygons(mesh, nx, nz, m=None):
@@ -315,14 +430,14 @@ def shipped_polygons(mesh, nx, nz, m=None):
     it, which made campaign_scenery.py's "depth/mask changed" assertion fire."""
     polys = polygons(mesh)
     drop = set(dropped_props(mesh, nx, nz, m))
-    if DROP_UNDERSIDE and (MAP if m is None else m) not in KEEP_UNDERSIDE:
+    if DROP_UNDERSIDE and decision(MAP if m is None else m, 'underside') != 'keep':
         drop |= {i for i, q in enumerate(polys) if q[1] is None}
     return [q for i, q in enumerate(polys) if i not in drop] if drop else polys
 
 
 def crop_window(m, lo, content):
     """(first row, rows) of this map's approved scene window, or the full content."""
-    c = MAP_CROP.get(m)
+    c = decision(m, 'crop')
     if not c:
         return lo, content
     rows, offset = c
@@ -349,7 +464,7 @@ PROPS_DROPPED = {
 
 def dropped_props(mesh, nx, nz, m=None):
     """Polygon indices this map's approved prop drops remove, [] for every other map."""
-    tiles = PROPS_DROPPED.get(MAP if m is None else m)
+    tiles = [tuple(t) for t in decision(MAP if m is None else m, 'props_dropped')]
     if not tiles:
         return []
     _, top, props = terrain(mesh, nx, nz)
@@ -363,21 +478,95 @@ def dropped_props(mesh, nx, nz, m=None):
 K = 4                                           # supersampling
 SC_W, SC_OY, BG = 320, 64, 40.0                 # fft.h: SC_BYTES * 8, SC_OY; background marker
 SOURCE_CAMERA = False                          # historical controls retain their archived views
+SC_OY0 = SC_OY                                 # Gariland's: fft.h HU * MAXH + 4, MAXH 10
+
+# The canvas a map's views are drawn on. fft.h places a view's top with Gariland's SC_OY
+# (MAXH 10) and sizes it from the map's own height, so a tall map ran above row 0 -- 39 of
+# the combat maps, up to 74 rows (Roof of Riovanes, Zirekile Falls 68: high ground units
+# stand on) -- and a low wide one below its last row (Mandalia 26 rows of its front, Zeklaus
+# and Zigolis 32). Every other map is framed on its real bounds, underside included: OY
+# grows by what the top needs (the chapter's sc_top goes down by as much: s16, fft.c
+# scene_y), SC_H by what the bottom needs. The two shipped maps keep their canvas, their
+# banks' windows are on it (Orbonne's towers cut by approval, opening_assets.py).
+FRAME_SHIPPED = (22, 56)
 
 
-def render(polys, tex, pal, rot, nx, nz, sc_h, return_depth=False, return_index=False):
+def frame(mesh, nx, nz, maxh, m=None):
+    """(oy, sc_h): the scene y of view tile (0, 0) at height 0, and the canvas rows."""
+    m = MAP if m is None else m
+    oy, sc_h = SC_OY0, 6 * (nx + nz) + 6 * maxh + 8
+    if m not in FRAME_SHIPPED:
+        import map_budget
+        b = map_budget.bounds(polygons(mesh), nx, nz)
+        y0 = min(t[2] for t in b) - SC_OY + SC_OY0          # bounds() reads the global SC_OY
+        y1 = max(t[3] for t in b) - SC_OY + SC_OY0
+        oy += max(0, int(np.ceil(4 - y0)))
+        sc_h = max(sc_h, int(np.ceil(y1)) + oy - SC_OY0 + 4)
+    return oy, sc_h
+
+
+# A map drawn without its underside gets a black rim of RIM_NO_UNDERSIDE TI pixels around
+# its terrain instead (user 2026-12-09, 2 px picked over 3): it stops floating on the white,
+# and the rim costs no depth byte (background, outside the coverage) and no terrain pixel.
+# The terrain alone: a tree or a tower standing on the edge gets no rim of its own.
+RIM_NO_UNDERSIDE = 2
+
+
+def quant_polygons(mesh, textured=False):
+    """The geometry the grey thresholds are measured on: the whole of it, skirt included
+    (dropping it re-quantised Gariland: the roofs went black), or its textured polygons
+    alone when that collapses them (quant_thresholds)."""
+    polys = polygons(mesh)
+    return [q for q in polys if q[1] is not None] if textured else polys
+
+
+def quant_thresholds(measure, pcts=(25, 55, 82)):
+    """The grey thresholds from measure(textured) -> (small, bg): on the whole geometry,
+    unless they are not strictly increasing -- the black skirt over most of the view, as on
+    Zirekile Falls (82 % of view 0: all three at 0, the terrain all white, in the views and
+    the Studio alike, 2026-12-09) -- then on the textured polygons alone. Every map whose
+    thresholds were sound keeps them, and so the look it was reviewed with."""
+    small, bg = measure(False)
+    q = np.percentile(small[~bg], pcts)
+    if not (q[0] < q[1] < q[2]):
+        small, bg = measure(True)
+        q = np.percentile(small[~bg], pcts)
+    return q
+
+
+def ground_polygons(mesh, nx, nz, m=None):
+    """The terrain the rim follows: the source's polygons less every prop (terrain()'s
+    decorative tiles: trees, cacti, towers) and, when dropped, the skirt."""
+    polys = polygons(mesh)
+    _, top, props = terrain(mesh, nx, nz)
+    drop = set(prop_polygons(polys, top, props, nx, nz))
+    if DROP_UNDERSIDE and decision(MAP if m is None else m, 'underside') != 'keep':
+        drop |= {i for i, q in enumerate(polys) if q[1] is None}
+    return [q for i, q in enumerate(polys) if i not in drop]
+
+
+def rim(ground, bg, n):
+    """The background pixels within n TI pixels of the terrain (4-connected steps: a clean
+    stair on the 2:1 isometric edges, no blob at the corners)."""
+    from scipy import ndimage
+    return ndimage.binary_dilation(ground, ndimage.generate_binary_structure(2, 1), iterations=n) & bg
+
+
+def render(polys, tex, pal, rot, nx, nz, sc_h, return_depth=False, return_index=False, return_poly=False):
     """One view at K x the TI's pixels: luminance (BG outside the map), the view diagonal of
     the tile each pixel belongs to (-1 outside) and its face: world tile * 5 + 0 top, 1 +x,
     2 -x, 3 +z, 4 -z wall (-1 outside the grid). return_index adds each pixel's source
-    colour, palette * 16 + index (-1 untextured or outside: the water's palettes)."""
+    colour, palette * 16 + index (-1 untextured or outside: the water's palettes); return_poly
+    then each pixel's polygon, its index in polys (-1 outside)."""
     W, H = SC_W * K, sc_h * K
     lum = np.full((H, W), BG); diag = np.full((H, W), -1, np.int16); zb = np.full((H, W), -1e9)
     face = np.full((H, W), -1, np.int16); cidx = np.full((H, W), -1, np.int16)
+    pid = np.full((H, W), -1, np.int32) if return_poly else None
     lpal = (pal & 31) * .299 + (pal >> 5 & 31) * .587 + (pal >> 10 & 31) * .114
     lpal = lpal * 255 / 31
     vh = nx if rot & 1 else nz
     cam = np.array([1.0, 1.0, 2 * 12 / 28])     # towards the camera in (u, v, height in tiles)
-    for v, uv, pl, pg in polys:
+    for pi, (v, uv, pl, pg) in enumerate(polys):
         x, z, h = v[:, 0] / 28, v[:, 2] / 28, -v[:, 1] / 12
         u, w = [(x, z), (nz - z, x), (nx - x, nz - z), (z, nx - x)][rot]
         sx = (u - w + vh) * 12 * K
@@ -425,8 +614,10 @@ def render(polys, tex, pal, rot, nx, nz, sc_h, return_depth=False, return_index=
             col = lpal[pl][idx]; ci = pl * 16 + idx
         zb[y0:y1, x0:x1][m] = D[m]; lum[y0:y1, x0:x1][m] = col[m]; diag[y0:y1, x0:x1][m] = td
         face[y0:y1, x0:x1][m] = fc; cidx[y0:y1, x0:x1][m] = ci[m]
+        if return_poly: pid[y0:y1, x0:x1][m] = pi
     out = (lum, diag, face, zb) if return_depth else (lum, diag, face)
-    return out + (cidx,) if return_index else out
+    out = out + (cidx,) if return_index else out
+    return out + (pid,) if return_poly else out
 
 
 def views(disc, files, nx, nz, maxh, preview=None, quantize=None, decorate=None):
@@ -442,7 +633,18 @@ def views(disc, files, nx, nz, maxh, preview=None, quantize=None, decorate=None)
     pal = np.array(struct.unpack_from('<256H', mesh, struct.unpack_from('<I', mesh, 0x44)[0])).reshape(16, 16)
     quant_polys = polygons(mesh)             # see the percentiles below
     polys = shipped_polygons(mesh, nx, nz)
-    sc_h = 6 * (nx + nz) + 6 * maxh + 8                            # fft.h SC_H
+    global SC_OY
+    old_oy = SC_OY
+    SC_OY, sc_h = frame(mesh, nx, nz, maxh)                        # fft.h SC_OY / SC_H, whole map
+    rimmed = DROP_UNDERSIDE and decision(MAP, 'underside') != 'keep'
+    ground = ground_polygons(mesh, nx, nz) if rimmed else None
+    try:
+        return _views(polys, quant_polys, ground, tex, pal, nx, nz, sc_h, preview, quantize, decorate)
+    finally:
+        SC_OY = old_oy
+
+
+def _views(polys, quant_polys, ground, tex, pal, nx, nz, sc_h, preview, quantize, decorate):
     out, q = [], None
     gsum, gcnt = np.zeros(nx * nz * 5), np.zeros(nx * nz * 5)
     for rot in range(4):
@@ -457,11 +659,12 @@ def views(disc, files, nx, nz, maxh, preview=None, quantize=None, decorate=None)
                 # Gariland the roofs went black. Measure them on the geometry
                 # the approved C2 treatment was reviewed against, and let the
                 # removal change only what is drawn.
-                ql = render(quant_polys, tex, pal, rot, nx, nz, sc_h)[0] \
-                    if quant_polys is not polys else lum
-                qs = ql.reshape(sc_h, K, SC_W, K).mean((1, 3))
-                qbg = (ql == BG).reshape(sc_h, K, SC_W, K).mean((1, 3)) > .5
-                q = np.percentile(qs[~qbg], [25, 55, 82])
+                def measure(textured, rot=rot):
+                    qp = [p for p in quant_polys if p[1] is not None] if textured else quant_polys
+                    ql = render(qp, tex, pal, rot, nx, nz, sc_h)[0] if qp is not polys else lum
+                    return (ql.reshape(sc_h, K, SC_W, K).mean((1, 3)),
+                            (ql == BG).reshape(sc_h, K, SC_W, K).mean((1, 3)) > .5)
+                q = quant_thresholds(measure)
             g = np.where(small > q[2], 0, np.where(small > q[1], 1, np.where(small > q[0], 2, 3)))
         else:
             g = quantize(small, bg)
@@ -469,6 +672,10 @@ def views(disc, files, nx, nz, maxh, preview=None, quantize=None, decorate=None)
         if decorate is not None:
             g = decorate(g, bg, rendered[3], rot, polys, tex, pal)
             g[bg] = 0
+        if ground is not None:                                     # no underside: the rim
+            gl = render(ground, tex, pal, rot, nx, nz, sc_h)[0]
+            on = (gl != BG).reshape(sc_h, K, SC_W, K).mean((1, 3)) >= .5
+            g[rim(on, bg, RIM_NO_UNDERSIDE)] = 3
         fc = face[K // 2::K, K // 2::K]                            # each face's mean grey
         seen = (fc >= 0) & ~bg
         gsum += np.bincount(fc[seen], g[seen], nx * nz * 5); gcnt += np.bincount(fc[seen], None, nx * nz * 5)
@@ -671,6 +878,15 @@ def view_info(bank, max_rows=202, color_max=16544, depth_max=18488):
     return dict(rows=rows,row_bytes=stride,color_bytes=colors,depth_bytes=depth)
 
 
+# The surfaces that get the battle's slow water glints (fft.c make_glints) -- decompilation
+# map.h MAP_SURFACE_*: swamp, marsh, poisoned marsh, waterway, river, lake, sea, water plant.
+# FFT's water is nearly always still, so every one of them gets it by default (user
+# 2026-12-09); Gariland has only waterways (0x0E), its tile table is unchanged. Waterfalls
+# (0x2D) are falls, not still water (WATERFALL.md).
+STILL_WATER = (0x09, 0x0A, 0x0B, 0x0E, 0x0F, 0x10, 0x11, 0x24)
+FALLS = (0x2D,)
+
+
 def main():
     disc, files = disc_files(sys.argv[1])
     mesh = mesh_blob(disc, files)
@@ -684,7 +900,7 @@ def main():
         # FFT's blocked bit (none at Gariland: its canals and chimneys are stood on, measured on the
         # original); an untargetable tile (its trees) is crossed, not stopped on: 2
         walk_ok = 0 if flags & 0x01 else 2 if flags & 0x02 else 1
-        tiles.append((c, walk_ok, 2 * h + (st if sl else 0), int(surf == 0x0E)))   # 0x0E: water
+        tiles.append((c, walk_ok, 2 * h + (st if sl else 0), int(surf in STILL_WATER)))
     maxh = max(max(c) for c, *_ in tiles)
     raw, shade = views(disc, files, nx, nz, maxh, sys.argv[2] if len(sys.argv) > 2 else None)
     f = open('map.h', 'w')

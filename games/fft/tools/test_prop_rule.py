@@ -188,7 +188,7 @@ class ApprovedCrops(unittest.TestCase):
             del extract.MAP_CROP[999]
 
     def test_every_approved_crop_is_a_map_the_census_knows(self):
-        self.assertEqual(sorted(extract.MAP_CROP), [16, 26, 32, 62, 88, 100])
+        self.assertEqual(sorted(extract.MAP_CROP), [16, 26, 28, 29, 30, 32, 62, 88, 100, 108, 114])
 
     def test_north_wall_of_bethla_is_not_cropped(self):
         """It was the only crop that took ground; the depth cap was raised instead."""
