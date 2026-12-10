@@ -21,7 +21,8 @@ for (const line of readFileSync(process.argv[2], 'utf8').split('\n')) {
     const look = {style: STYLES[Number(f[1])], contrast: Number(f[2]), brightness: Number(f[3]), shadow: Number(f[4]),
                   colour: Number(f[5]), rim: Number(f[6]) < 0 ? null : Number(f[6]),
                   outline: Number(f[7]) < 0 ? null : Number(f[7]), matter: Number(f[8]), crisp: Number(f[9]), light: Number(f[10]),
-                  seams: Number(f[11]), features: Number(f[12]), elements, offsets};
+                  seams: Number(f[11]), features: Number(f[12]), elements, offsets, volumes: Number(f[15 + 2 * n + 2 * ne]),
+                  fold: Number(f[16 + 2 * n + 2 * ne])};
     const g = render(kit, look), px = g && rgba(kit, g), size = kit.W * kit.rows;
     let diff = g ? 0 : -1;
     if (g) for (let i = 0; i < size; i++) if (px[4 * i] !== exp[li * size + i]) diff++;

@@ -210,11 +210,14 @@ def main():
         assert all(con.fs['studio/lk-%d.bin' % r_][:4] == b'T3LK' for r_ in range(4))
         assert b'\nlookp=3;' in con.fs['studio/map.txt'] and b'\nlookseed=3;' in con.fs['studio/map.txt'], \
             'Orbonne: its bank style'
-        assert look.wire(dict(contrast=.55, offsets={'3': -1, '1': 2})) == '0;0.55;0.0;0.0;0.0;-1;-1;0.0;0.0;0.0;0;0;1;1:2,3:-1;'
+        assert look.wire(dict(contrast=.55, offsets={'3': -1, '1': 2})) == '0;0.55;0.0;0.0;0.0;-1;-1;0.0;0.0;0.0;0;0;1;1:2,3:-1;;0;3'
         # the wall elements: a treatment each by name, in the wire as name=0|1|2, ordered P F C
-        assert look.wire(dict(features=1, elements={'C2': 'fill', 'P10': 'off', 'P3': 'contour'})).endswith(';1;1;;P3=1,P10=0,C2=2')
-        assert look.wire(dict(elements={'P': 'dark', 'C': 'off'})).endswith(';;P=3,C=0')
-        for bad in (dict(features=6), dict(elements={'X1': 'fill'}), dict(elements={'P1': 'bold'}), dict(elements={'P0': 'dark'})):
+        assert look.wire(dict(features=1, elements={'C2': 'fill', 'P10': 'off', 'P3': 'contour'})).endswith(';1;1;;P3=1,P10=0,C2=2;0;3')
+        assert look.wire(dict(elements={'P': 'dark', 'C': 'off'})).endswith(';;P=3,C=0;0;3')
+        # the volumes and a fold's line: the wire's last fields, a value outside 0..2 / 1..3 refused
+        assert look.wire(dict(volumes=2)).endswith(';;2;3') and look.normal(dict(volumes=1))['volumes'] == 1
+        assert look.wire(dict(volumes=2, fold=1)).endswith(';2;1')
+        for bad in (dict(features=6), dict(elements={'X1': 'fill'}), dict(elements={'P1': 'bold'}), dict(elements={'P0': 'dark'}), dict(volumes=3), dict(fold=0), dict(fold=4)):
             try:
                 look.normal(bad)
                 raise AssertionError('look accepted %r' % bad)

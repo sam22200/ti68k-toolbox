@@ -1,7 +1,7 @@
 /* games/fft/studio/test_lookkit.py's C side: src/lookkit.h on the PC, every case of a
    manifest compared with the PC's own picture.
      K kit expect nlooks            a kit file and the pictures expected (GREYS bytes, window)
-     L style contrast brightness shadow colour rim outline matter crisp light seams features noff [pal step]... nel [name treatment]...
+     L style contrast brightness shadow colour rim outline matter crisp light seams features noff [pal step]... nel [name treatment]... volumes fold
    Prints the looks that differ; exit 1 when one does. */
 #include <stdio.h>
 #include "../src/lookkit.h"
@@ -70,6 +70,8 @@ int main(int argc, char **argv)
                 s = s[1] == ' ' ? s + 1 : e;
                 p.elt[j] = (int)strtol(s, &e, 10); s = e;
             }
+            p.volumes = (int)strtol(s, &e, 10); s = e;
+            p.fold = (int)strtol(s, &e, 10); s = e;
             looks++;
             if (lookkit_render(&k, &p, out) || !exp || en < (li + 1) * (unsigned)k.W * k.rows) diff = -1;
             else

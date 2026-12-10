@@ -378,7 +378,7 @@ def fnv(img):
 
 LOOK_CHECKS = [{}, dict(contrast=.35), dict(brightness=-2), dict(shadow=1), dict(colour=1, shadow=-1),
                dict(style='c2-light'), dict(style='flat', offsets={'1': 1}), dict(rim=3, colour=-1),
-               dict(matter=.5), dict(matter=1, colour=1), dict(crisp=1, light=2), dict(seams=1, features=1, light=-1),
+               dict(matter=.5), dict(matter=1, colour=1), dict(crisp=1, light=2), dict(seams=1, features=1, light=-1), dict(volumes=1), dict(volumes=2, colour=1), dict(volumes=2, fold=1),
                dict(features=2, elements={'P3': 'contour', 'F1': 'off', 'C2': 'fill'})]
 
 

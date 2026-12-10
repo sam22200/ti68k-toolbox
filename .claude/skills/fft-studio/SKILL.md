@@ -317,6 +317,27 @@ and undo, a map asked for during a sync round).
   Mandalia), so `C=off` or a pick of real elements is the answer there. Global contrast, brightness or
   saturation on the PS1 picture would add nothing: four greys are three thresholds, and
   moving the image or the thresholds is the same (the existing knobs).
+- `--volumes off|sil|folds` (the look's `volumes` 0/1/2; web: Volumes, 3DS: Look ▸ Plus ▸
+  Volumes · plis, its left button cycles): the scene's 3D read where the greys lose it. `look._breaks`
+  marks, from each TI pixel's centre-sample polygon and depth, a silhouette (two
+  neighbours a tile or more apart in depth: a roof before the street below) and a fold
+  (two faces whose normals' |cos| < 0.8: a wall corner, a rock's facets); render's last
+  step (`look._volumes`, on the window only) puts a 1 px line on the farther pixel where
+  both took one grey, black on light and white on dark like the ledges, a break fused
+  along most of its run drawn whole (gaps of 4 px bridged), no lone pixel. No line on the
+  untextured skirt, on any decor card (crossed billboards: a cypress's middle, a cactus's
+  edges -- the outline knob draws their silhouette; user 2026-12-10) nor inside a piece
+  thin against the background (4 px of it both sides: a spire's ornament). The kit (v5)
+  carries the breaks as one byte a pixel; it works on every map with no setting. Measured
+  2026-12-10 with folds: +18 to +170 archive bytes a view on Gariland, St. Murond and
+  Mandalia, no depth byte; the user's verdict: « silhouettes + plis, c'est très bien ».
+  `--fold 1|2|3` (the look's `fold`, default 3; web: Plis, 3DS: the row's right button):
+  how far a fold's line moves from the grey it fused into, 1 or 2 greys or full; a
+  silhouette's stays full. Mandalia's rocks are two thirds folds (974 of 1422 added px)
+  in long runs, so neither a stricter angle (|cos| < .3 still kept 1111 of 1702 px) nor a
+  length filter thins them: a softer fold does (user 2026-12-10, « trop d'arêtes »).
+  The auto mode (`look.grid`) tries volumes 0/1/2 too (81 variants, 0.8 s warm): the
+  score already ranks 2 > 1 > 0 on every map tried; `fold` stays the record's.
   `fft-studio look N` reads the look; any change to `look.render` goes to all three.
 - Every view opens **centred** (user 2026-12-09): the game anchors maps to the canvas's
   right edge (Nelveska: 80 white px on the left), so the web client slides each picture by

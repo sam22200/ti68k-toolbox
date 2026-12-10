@@ -7,6 +7,7 @@
 
 export const GREYS = [255, 170, 85, 0];
 export const TREATMENTS = ['off', 'contour', 'fill', 'dark', 'light', 'contrast'];   // look.TREATMENTS
+export const VOL_BRIDGE = 2, VOL_THIN = 4;                                             // look.VOL_BRIDGE, VOL_THIN
 
 // parse(buffer, inflate): inflate(Uint8Array) -> Uint8Array (zlib), sync or async
 export async function parse(buf, inflate) {
@@ -57,8 +58,11 @@ export async function parse(buf, inflate) {
   k.elkinds = u8.slice(o, o + nel); o += nel;
   const nums = new DataView(b, o, 2 * nel); o += 2 * nel;
   k.elnames = Array.from({length: nel}, (_, i) => 'PFC'[k.elkinds[i]] + nums.getUint16(2 * i, true));
-  k.elem = nel ? u8.slice(o, o + n) : new Uint8Array(n); if (nel) o += n;
-  k.ring = nel ? u8.slice(o, o + n) : new Uint8Array(n);
+  k.elem = k.version >= 4 ? u8.slice(o, o + n) : new Uint8Array(n); if (k.version >= 4) o += n;
+  k.ring = k.version >= 4 ? u8.slice(o, o + n) : new Uint8Array(n); if (k.version >= 4) o += n;
+  // the 3D breaks (look._breaks): bits 0-1 the right pair (1 silhouette, 2 fold), 2 the line
+  // on the right pixel; 3-5 the same with the pixel below
+  k.brk = k.version >= 5 ? u8.slice(o, o + n) : new Uint8Array(n);
   return k;
 }
 
@@ -77,7 +81,7 @@ const quant = (s, q0, q1, q2) => s > q2 ? 0 : s > q1 ? 1 : s > q0 ? 2 : 3;
 // window's greys 0..3 (rows x W), or null when the kit cannot compute it (other percentiles)
 export function render(k, look) {
   const W = k.W, top = k.top, rows = k.rows;
-  const p = {contrast: 0.65, brightness: 0, shadow: 0, colour: 0, matter: 0, crisp: 0, light: 0, seams: 0, features: 0, elements: {}, style: 'c2', offsets: {}, rim: null, outline: null, ...look};
+  const p = {contrast: 0.65, brightness: 0, shadow: 0, colour: 0, matter: 0, crisp: 0, light: 0, seams: 0, features: 0, elements: {}, volumes: 0, fold: 3, style: 'c2', offsets: {}, rim: null, outline: null, ...look};
   if (p.percentiles && String(p.percentiles.map(Number)) !== '25,55,82') return null;
   const rim = p.rim === null || p.rim === undefined ? k.rim : p.rim;
   const outline = p.outline === null || p.outline === undefined ? k.outlineDefault : !!p.outline;
@@ -176,7 +180,52 @@ export function render(k, look) {
     if (rim && rd > 0 && rd <= rim) g = 3;
     out[y * W + x] = g;
   }
+  if (Number(p.volumes)) volumes(k, out, Number(p.volumes), ledges, Number(p.fold));
   return out;
+}
+
+// the volumes knob (look._volumes) on the window's greys, in place: where two neighbours break
+// in 3D but took one grey, the farther one becomes a line (black on light, white on dark);
+// a fold's line (no silhouette asked for the pixel) moves `fold` greys only
+function volumes(k, out, level, ledges, fold) {
+  const W = k.W, rows = k.rows, top = k.top, n = rows * W;
+  const cand = new Uint8Array(n), sil = new Uint8Array(n);
+  let hit = new Uint8Array(n);
+  const led = j => ledges && (k.bits[top * W + j] & 8);
+  for (const [sh, dx, dy] of [[0, 1, 0], [3, 0, 1]])
+    for (let y = 0; y < rows - dy; y++) for (let x = 0; x < W - dx; x++) {
+      const a = y * W + x, c = a + dy * W + dx, bits = k.brk[top * W + a] >> sh;
+      if (!(bits & 1) && !((bits & 2) && level >= 2)) continue;
+      const t = bits & 4 ? c : a;
+      cand[t] = 1;
+      if (bits & 1) sil[t] = 1;
+      if (out[a] === out[c] && !led(a) && !led(c)) hit[t] = 1;
+    }
+  // none inside a piece thin against the background (a spire's ornament)
+  const bg = (x, y) => x >= 0 && x < W && (k.bits[(top + y) * W + x] & 1);
+  for (let y = 0; y < rows; y++) for (let x = 0; x < W; x++) {
+    let l = 0, r = 0;
+    for (let d = 1; d <= VOL_THIN; d++) { l = l || bg(x - d, y); r = r || bg(x + d, y); }
+    if (l && r) cand[y * W + x] = hit[y * W + x] = 0;
+  }
+  const around = (m, x, y) => {
+    let s = 0;
+    for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++)
+      if ((u || v) && x + u >= 0 && x + u < W && y + v >= 0 && y + v < rows) s += m[(y + v) * W + x + u];
+    return s;
+  };
+  for (let it = 0; it < VOL_BRIDGE; it++) {
+    const next = hit.slice();
+    for (let y = 0; y < rows; y++) for (let x = 0; x < W; x++)
+      if (cand[y * W + x] && !hit[y * W + x] && around(hit, x, y)) next[y * W + x] = 1;
+    hit = next;
+  }
+  const keep = hit.slice();
+  for (let y = 0; y < rows; y++) for (let x = 0; x < W; x++) if (hit[y * W + x] && !around(hit, x, y)) keep[y * W + x] = 0;
+  for (let j = 0; j < n; j++) if (keep[j]) {
+    const step = sil[j] ? 3 : fold;
+    out[j] = out[j] >= 2 ? Math.max(out[j] - step, 0) : Math.min(out[j] + step, 3);
+  }
 }
 
 // the greys with the preview units over them, as RGBA for an ImageData
