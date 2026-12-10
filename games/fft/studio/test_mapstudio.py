@@ -4,15 +4,52 @@ render): who may change a decision, what a rejection restores, how a note moves 
 user and Claude, what turns the light orange or red. The shipped banks are decoded for real
 (the verdict reads them), so a bank that no longer decodes fails here too.
 
+The 3DS bridge runs against a console held in a dict (tds.req replaced): what a push
+writes, what a second push leaves out, what a pull applies and deletes, a map asked for.
+
 usage: test_mapstudio.py        (make -C games/fft studio-test)
 """
+import json
 import sys
 import tempfile
 from pathlib import Path
 
+import numpy as np
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import catalog as cat    # noqa: E402
 import mapstudio as ms   # noqa: E402
+import look   # noqa: E402
+import tds               # noqa: E402
+
+
+class Console:
+    """The ti3ds API's /fs and /studio, in memory."""
+    def __init__(self):
+        self.fs, self.puts, self.opens = {}, [], 0
+
+    def __call__(self, host, token, method, path, body=None, timeout=60):
+        if path.startswith('/fs/studio/out') and method == 'GET' and path == '/fs/studio/out':
+            names = [k.split('/')[-1] for k in self.fs if k.startswith('studio/out/')]
+            return 200, json.dumps(dict(ok=True, entries=[dict(name=n, dir=False, size=1) for n in names])).encode()
+        if path.startswith('/fs/'):
+            k = path[4:]
+            if method == 'PUT':
+                self.fs[k] = body
+                self.puts.append(k)
+                return 200, b'{"ok": true}'
+            if method == 'DELETE':
+                return (200, b'{}') if self.fs.pop(k, None) is not None else (404, b'{}')
+            return (200, self.fs[k]) if k in self.fs else (404, b'{}')
+        if path.startswith('/studio'):
+            if 'act=open' in path:
+                self.opens += 1
+            m = int(self.fs['studio/map.txt'].split(b'\n')[0][4:]) if 'studio/map.txt' in self.fs else -1
+            return 200, json.dumps(dict(ok=True, open=self.opens > 0, map=m)).encode()
+        return 404, b'{}'
+
+    def write(self, name, obj):
+        self.fs['studio/out/' + name] = json.dumps(obj).encode()
 
 
 def main():
@@ -20,6 +57,9 @@ def main():
         ms.RECORDS = Path(tmp) / 'maps'
         ms.WORK = Path(tmp) / 'work'
         ms.EVENTS = ms.WORK / 'events.jsonl'
+        ms.extract.RECORDS = str(ms.RECORDS)
+        # a note's context needs the map rendered (seconds): its checks are fft-studio check's
+        ms.context = lambda m, view, x, y: dict(palette=3, tile=(4, 5), grey=1)
         m = 56
 
         seed = ms.record(m)
@@ -93,6 +133,8 @@ def main():
         assert by[22]['state'] == by[56]['state'] == 'shipped' and by[22]['pack'] == 'I'
         assert 'cascade' in by[83]['tags'] and by[83]['effort']['level'] == 'long'
         assert by[v['next']]['pack'] == 'I' and by[v['next']]['state'] == 'todo'
+        assert by[62]['kind'] == 'scene' and not by[62]['ripper'] and by[74]['ripper'] and by[28]['ripper']
+        assert v['total']['maps'] == sum(r['kind'] in cat.CAMPAIGN and bool(r['pack']) for r in v['maps'])
         cat.set_progress(83, 'wip', 'claude', 'test')
         assert cat.catalog()['next'] == 83, 'a map in progress comes before the next new one'
         assert [e['state'] for e in cat.history(83)] == ['wip'] and not cat.history(84)
@@ -101,7 +143,192 @@ def main():
             raise AssertionError('an unknown rip state was accepted')
         except ValueError:
             pass
-    print('studio-test: records, proposals, notes, the light and the rip catalogue hold')
+        # P1.1: the extractor reads the record: an approved decision wins over the constants,
+        # a proposal does not (the value before it), OVERRIDE wins over both
+        legacy = ms.extract.legacy(22, 'underside')
+        other = 'keep' if legacy == 'drop' else 'drop'
+        assert ms.extract.decision(22, 'underside') == legacy
+        ms.decide(22, 'underside', other, 'user')
+        assert ms.extract.decision(22, 'underside') == other
+        ms.decide(22, 'underside', legacy, 'claude')
+        assert ms.extract.decision(22, 'underside') == other, 'a proposal is not in force'
+        ms.extract.OVERRIDE[(22, 'underside')] = legacy
+        assert ms.extract.decision(22, 'underside') == legacy
+        ms.extract.OVERRIDE.clear()
+        ms.extract.USE_RECORDS = False
+        assert ms.extract.decision(22, 'underside') == legacy
+        ms.extract.USE_RECORDS = True
+        ms.set_state(22, 'underside', 'rejected')
+
+        # undo / redo walk the decision history, both ways
+        ms.decide(22, 'water', 'falls', 'user')
+        ms.decide(22, 'water', 'rapid', 'user')
+        ms.undo(22, 'user')
+        assert ms.record(22)['decisions']['water']['value'] == 'falls'
+        ms.redo(22, 'user')
+        assert ms.record(22)['decisions']['water']['value'] == 'rapid'
+        assert ms.verdict(22)['undo'] >= 3 and ms.verdict(22)['redo'] == 0
+
+        # the look decision: checked knobs; the shipped bank only for a shipped map
+        for bad in ({'style': 'neon'}, {'contrast': 5}, {'percentiles': [50, 20, 90]}, {'zoom': 1}):
+            try:
+                ms.decide(22, 'look', bad, 'user')
+                raise AssertionError('look %r accepted' % bad)
+            except ValueError:
+                pass
+        try:
+            ms.decide(74, 'look', {'style': 'bank'}, 'user')
+            raise AssertionError('an unshipped map took the bank style')
+        except ValueError:
+            pass
+
+        # a "darker" note moves its material one grey step at once, and says so; the words
+        # of a console note choose its kind
+        a = ms.annotate(22, 'ti:1', 100, 50, 'pierre trop blanche', 'darker', 'user')
+        assert ms.record(22)['decisions']['look']['value']['offsets'] == {'3': 1}
+        assert a['state'] == 'answered' and 'Palette 3' in a['replies'][0]['text']
+        ms.annotate(22, 'ti:1', 100, 50, 'non, plus clair', 'lighter', 'user')
+        assert 'offsets' not in ms.record(22)['decisions']['look']['value'], 'back to no offset'
+        g = ms.annotate(22, 'ti:1', None, None, 'tout est trop sombre', 'lighter', 'user')
+        assert g['x'] is None and g['context'] == {'general': True} and g['state'] == 'answered'
+        assert ms.record(22)['decisions']['look']['value']['brightness'] == 1.0, 'a general note: the whole map'
+        assert [ms.note_kind(t) for t in ('la pierre est trop blanche', 'trop sombre ici', 'plus foncé',
+                                          'éclaircir le toit', 'le mur est coupé')] \
+            == ['darker', 'lighter', 'darker', 'lighter', 'fix']
+
+        # the 3DS bridge: a push writes the pictures as RGB565 thumbs and the texts, map.txt
+        # last; a second push writes nothing new; the console's notes, decisions and rip
+        # states come back as the user's and are deleted; a map asked for is pushed and opened
+        assert tds.t3th(np.zeros((2, 320, 3), np.uint8))[:8] == b'T3TH' + bytes([64, 1, 2, 0])
+        con = Console()
+        tds.req, tds.target = con, lambda host=None: ('console', '')
+        ms.picture = lambda m, kind, rot, units=True, params=None: np.full((180, 320, 3), 128, np.uint8)
+        r = tds.push(56)
+        assert len(r['files']) == 17 and r['files'][-1] == 'map.txt' and con.opens == 1
+        assert len(con.fs['studio/ti-0.bin']) == 8 + 320 * 180 * 2
+        # the look kits and the look in force: the console computes a Look tap itself
+        assert all(con.fs['studio/lk-%d.bin' % r_][:4] == b'T3LK' for r_ in range(4))
+        assert b'\nlookp=3;' in con.fs['studio/map.txt'] and b'\nlookseed=3;' in con.fs['studio/map.txt'], \
+            'Orbonne: its bank style'
+        assert look.wire(dict(contrast=.55, offsets={'3': -1, '1': 2})) == '0;0.55;0.0;0.0;0.0;-1;-1;0.0;0.0;0.0;0;0;1;1:2,3:-1;'
+        # the wall elements: a treatment each by name, in the wire as name=0|1|2, ordered P F C
+        assert look.wire(dict(features=1, elements={'C2': 'fill', 'P10': 'off', 'P3': 'contour'})).endswith(';1;1;;P3=1,P10=0,C2=2')
+        assert look.wire(dict(elements={'P': 'dark', 'C': 'off'})).endswith(';;P=3,C=0')
+        for bad in (dict(features=6), dict(elements={'X1': 'fill'}), dict(elements={'P1': 'bold'}), dict(elements={'P0': 'dark'})):
+            try:
+                look.normal(bad)
+                raise AssertionError('look accepted %r' % bad)
+            except ValueError:
+                pass
+        assert tds.sync_once()['pushed'] is None, 'nothing changed: nothing re-sent'
+        ml = tds.maps_list(99, dict(light='red', name='Sans record')).decode().splitlines()
+        combat = [r['map'] for r in cat.catalog()['maps'] if r['ripper']]
+        assert '99\tred\tSans record\tà faire\t-' in ml and len(ml) == len(combat) + 1, \
+            'every combat map, the one shown too'
+        assert not [x for x in ml if x.split('\t')[0] in ('1', '62')], 'scene maps: another studio'
+        assert ml[0].startswith('56\t') or ml[0].split('\t')[4] == 'I', 'campaign order first'
+        assert '! ORANGE' in tds.info(56).decode() or '! VERT' in tds.info(56).decode()
+        n0 = len(ms.record(56)['annotations'])
+        con.write('056-1-0.json', dict(type='note', map=56, kind='fix', view='ti:2', x=10, y=20,
+                                       text='le toit est trop blanc', **{'from': '3ds'}))
+        con.write('056-1-3.json', dict(type='note', map=56, kind='fix', view='ps1:0', x=-1, y=-1,
+                                       text='manque de contraste partout', **{'from': '3ds'}))
+        con.write('056-1-1.json', dict(type='progress', map=56, state='wip'))
+        con.write('056-1-2.json', dict(type='open', map=56, want=22))
+        r = tds.sync_once()
+        notes = ms.record(56)['annotations']
+        assert len(notes) == n0 + 2 and notes[-2]['kind'] == 'darker' and notes[-2]['author'] == 'user'
+        assert notes[-1]['x'] is None and notes[-1]['context'] == {'general': True}, 'x = -1: the whole map'
+        assert cat.progress()['56']['state'] == 'wip'
+        assert not [k for k in con.fs if k.startswith('studio/out/')], 'applied files are deleted'
+        assert r['pushed']['map'] == 22 and b'map=22' in con.fs['studio/map.txt'] and con.opens == 2
+        # the canvas holds every view whole: Mandalia (low and wide) used to lose its front
+        # corner below fft.h's SC_H; a shipped map keeps its framing (its bank's window)
+        g = ms.geometry(85)
+        b = ms.map_budget.bounds(ms.extract.polygons(g['mesh']), g['nx'], g['nz'])
+        assert max(y1 for *_, y1 in b) + g['oy'] - ms.extract.SC_OY < g['sc_h'] and g['sc_h'] > 200
+        assert min(y0 for _, _, y0, _ in b) + g['oy'] - ms.extract.SC_OY >= 0
+        assert ms.geometry(22)['oy'] == ms.extract.SC_OY == 64
+        # water: every wet surface starts as still water (the slow glints), marshes included
+        # (Sweegy's swamp, Zigolis' poisoned marsh); Poeskas' lake is salt, Mandalia is dry;
+        # the disc's cycled palettes count only on wet tiles (the Chapel's glass is not water)
+        assert ms.record(74)['decisions']['water']['value'] == 'still' and ms.water_palettes(74) == [9]
+        assert ms.record(78)['decisions']['water']['value'] == 'still'
+        assert ms.record(85)['decisions']['water']['value'] == 'none' == ms.record(89)['decisions']['water']['value']
+        assert ms.water_palettes(52) == [] and 'falls' in ms.record(83)['decisions']['water']['note']
+        assert ms.decide(74, 'water', 'rapid', 'user')['value'] == 'rapid'
+        assert ms.record(74)['decisions']['water']['value'] == 'rapid', 'a user choice is not re-seeded'
+        # the rim: 2 px by default only where the underside is dropped, the terrain's outline
+        # alone (a prop standing on the background gets none), an explicit 0 removes it
+        assert look.rim_px(74, look.normal({})) == 2 and look.rim_px(74, look.normal({'rim': 0})) == 0
+        ms.extract.OVERRIDE[(74, 'underside')] = 'keep'
+        assert look.rim_px(74, look.normal({})) == 0 and look.rim_px(74, look.normal({'rim': 3})) == 3
+        del ms.extract.OVERRIDE[(74, 'underside')]
+        ground = np.zeros((9, 9), bool); ground[4:6, 1:4] = True
+        tree = np.zeros((9, 9), bool); tree[1:6, 6] = True         # a prop: drawn, not terrain
+        r = look.rim(ground, ~(ground | tree), 2)
+        assert r[4, 0] and r[2, 2] and not r[1, 7] and not (r & (ground | tree)).any()
+        b0 = look.normal(ms.decision(22, 'look'))['brightness']
+        con.write('022-2-0.json', dict(type='look', map=22, what='brightness+'))
+        con.write('022-2-1.json', dict(type='look', map=22, what='contrast+'))
+        con.write('022-2-2.json', dict(type='undo', map=22))
+        con.write('022-2-3.json', dict(type='look', map=22, what='shadow+'))
+        con.write('022-2-4.json', dict(type='look', map=22, what='colour+'))
+        tds.pull()
+        lk = look.normal(ms.decision(22, 'look'))
+        assert lk['brightness'] == b0 + 1 and lk['contrast'] == .65, 'the d-pad steps a knob, undo takes one back'
+        assert lk['shadow'] == 1 and 'ombres +1' in look.describe(lk), 'the walls\' shadow knob'
+        assert lk['colour'] == 1 and 'couleurs +1' in look.describe(lk), 'the saturation knob'
+        try:
+            look.normal({'colour': 3})
+            raise AssertionError('colour 3 accepted')
+        except ValueError:
+            pass
+        con.write('022-2-5.json', dict(type='look', map=22, what='reset'))
+        tds.pull()
+        assert look.normal(ms.decision(22, 'look')) == look.normal({}), 'Défaut: every knob back'
+        ms.undo(22)
+        assert look.normal(ms.decision(22, 'look'))['colour'] == 1, 'the reset is undoable'
+        n_undo = len(ms.record(22).get('undo', []))
+        con.write('022-2-6.json', dict(type='look', map=22, what='contrast+,contrast+,brightness-'))
+        tds.pull()
+        lk2 = look.normal(ms.decision(22, 'look'))
+        assert abs(lk2['contrast'] - (lk['contrast'] - .2)) < 1e-9 and lk2['brightness'] == lk['brightness'] - 1
+        assert len(ms.record(22).get('undo', [])) == n_undo + 1, 'grouped taps: one decision, one undo'
+        assert 'luminosité' in con.fs['studio/map.txt'].decode() or tds.sync_once()['pushed']
+        ms.reply(22, 1, '', 'user', 'done')          # the web client closes a note: its pin turns green
+        r = tds.sync_once()
+        assert r['pushed'] and set(r['pushed']['files']) <= {'notes.txt', 'info.txt', 'map.txt'} \
+            and 'notes.txt' in r['pushed']['files'], r['pushed']['files']        # texts only, no picture
+        cat.set_progress(22, 'approved', 'user', 'depuis la 3DS')      # Validée on the console:
+        r = tds.sync_once()                                           # the sheet comes back updated
+        assert r['pushed'] and 'info.txt' in r['pushed']['files'] and 'ti-0.bin' not in r['pushed']['files']
+
+        # a map the web client asks for while a sync round is running (seconds on the real
+        # console) is shown in the next round, not dropped with the round's own request
+        class Stop(BaseException):
+            pass
+        follows, once, sleep = [], tds.sync_once, tds.time.sleep
+
+        def round_(host=None, follow=None):
+            follows.append(follow)
+            if len(follows) == 1:
+                tds.FOLLOW['console'] = 74
+            return dict(pulled=dict(applied=0, done=[]), pushed=None)
+
+        def stop(_):
+            if len(follows) >= 2:
+                raise Stop
+        tds.sync_once, tds.time.sleep = round_, stop
+        try:
+            tds.sync('console', log=lambda t: None)
+        except Stop:
+            pass
+        finally:
+            tds.sync_once, tds.time.sleep = once, sleep
+        assert follows == [None, 74], follows
+    print('studio-test: records, proposals, notes, the light, the rip catalogue, P1.1, undo, '
+          'the look and the 3DS sync hold')
 
 
 if __name__ == '__main__':

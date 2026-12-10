@@ -10,16 +10,29 @@ stamp the client polls). JSON in and out, PNG for pictures, stdlib only, like ti
   GET  /api/catalog/N/history          this map's events
   GET  /api/thumbs/N.png               the map's thumbnail (404 until `fft-studio catalog --thumbs`)
   GET  /api/maps/N                     record + verdict
-  GET  /api/maps/N/img/ps1|ti/R.png    a panel (?units=0 without the preview units)
+  GET  /api/maps/N/img/ps1|ti|shipped|heat/R.png   a panel (?units=0, ?look={json} a variant)
+  GET  /api/maps/N/kit/R.bin           view R's look kit (look.kit_bytes, ?units=0): the page
+                                       computes every look from it (web/lookkit.js)
   GET  /api/events?tail=50             the last events
   GET  /api/jobs/ID                    a job's state and result
-  POST /api/maps/N/annotations         {view: 'ti:2', x, y, text, kind}
+  POST /api/maps/N/annotations         {view: 'ti:2', x, y, text, kind, region?} (x, y null: the whole
+                                       map; region [[x, y], ...]: an outlined area)
   POST /api/maps/N/annotations/ID      {text?, state?}  (a reply, done / open)
   POST /api/maps/N/decisions           {key, value, state?, note?}
   POST /api/maps/N/decisions/KEY       {state: approved|locked|rejected}
   POST /api/maps/N/units               {units: [...]}
   POST /api/maps/N/measure             {underside: keep|drop} -> {job}
   POST /api/catalog/N/progress         {state: todo|wip|ripped|approved|shipped, note?}
+  POST /api/maps/N/open                give a catalogue map its record (it opens in the views)
+  POST /api/maps/N/apply|variants|auto|visibility  {rot?} -> {job}
+  POST /api/maps/N/undo|redo           the last decision change undone / redone
+  POST /api/maps/N/push-3ds            {host?} -> {job}: the map on the 3DS Studio screen
+  POST /api/3ds/pull                   {host?} -> {job}: the 3DS's notes into the records
+  GET  /api/3ds                        the console: its Studio state, the sync's on/off
+  POST /api/3ds/show                   {map}: show that map on the console (the sync follows
+                                       the web client; without `serve --3ds`, a push job)
+  POST /api/transcribe                 audio (wav/webm/ogg) -> {text}: SamWhispers via the
+                                       ti3ds gateway (a voice note from the web client)
 """
 import json
 import re
@@ -35,6 +48,7 @@ import mapstudio as ms
 
 WEB = Path(__file__).resolve().parent / 'web'
 JOBS = {}
+SYNC = {}            # the 3DS sync thread's host when `serve --3ds` runs it
 
 
 def job(fn, *args, **kw):
@@ -77,6 +91,8 @@ class Handler(BaseHTTPRequestHandler):
         if method == 'GET':
             if p == '/':
                 return self.send(200, (WEB / 'index.html').read_bytes(), 'text/html; charset=utf-8')
+            if p == '/lookkit.js':                   # the look computed in the page
+                return self.send(200, (WEB / 'lookkit.js').read_bytes(), 'text/javascript; charset=utf-8')
             if p == '/api/stamp':
                 return self.send(200, dict(stamp=ms.stamp()))
             if p == '/api/maps':
@@ -92,6 +108,15 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 t = cat.thumb_path(int(m[1]))
                 return self.send(200, t.read_bytes(), 'image/png') if t.exists() else self.send(404, dict(error='no thumbnail'))
+            if p == '/api/3ds':
+                import tds
+                if not SYNC.get('host'):                 # no sync: the console is not polled
+                    return self.send(200, dict(console={}, sync=False))
+                try:
+                    st = tds.state(SYNC['host'], timeout=3)
+                except Exception as e:
+                    st = dict(error=str(e))
+                return self.send(200, dict(console=st, sync=bool(SYNC.get('host')), host=tds.target(SYNC.get('host'))[0]))
             if p == '/api/events':
                 n = int(q.get('tail', ['50'])[0])
                 try:
@@ -106,12 +131,57 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 n = int(m[1])
                 return self.send(200, dict(record=ms.record(n), verdict=ms.verdict(n)))
-            m = re.fullmatch(r'/api/maps/(\d+)/img/(ps1|ti)/(\d)\.png', p)
+            m = re.fullmatch(r'/api/maps/(\d+)/kit/(\d)\.bin', p)
+            if m:
+                import look
+                return self.send(200, look.kit_bytes(int(m[1]), int(m[2]), q.get('units', ['1'])[0] != '0'),
+                                 'application/octet-stream')
+            m = re.fullmatch(r'/api/maps/(\d+)/img/(ps1|ti|shipped|heat)/(\d)\.png', p)
             if m:
                 units = q.get('units', ['1'])[0] != '0'
-                return self.send(200, ms.png(ms.picture(int(m[1]), m[2], int(m[3]), units)), 'image/png')
+                if m[2] == 'heat':
+                    import visibility
+                    return self.send(200, ms.png(visibility.heatmap(int(m[1]), int(m[3]))), 'image/png')
+                params = json.loads(q['look'][0]) if 'look' in q else None
+                return self.send(200, ms.png(ms.picture(int(m[1]), m[2], int(m[3]), units, params)), 'image/png')
             return self.send(404, dict(error='no route ' + p))
+        if p == '/api/transcribe':
+            import tds
+            n = int(self.headers.get('Content-Length') or 0)
+            return self.send(200, tds.transcribe(self.rfile.read(n), self.headers.get('Content-Type', '')))
         b = self.body()
+        if p == '/api/3ds/pull':
+            import tds
+            return self.send(200, job(tds.pull, b.get('host')))
+        if p == '/api/3ds/show':
+            import tds
+            if SYNC.get('host'):
+                tds.FOLLOW[SYNC['host']] = int(b['map'])
+                return self.send(200, dict(state='queued', sync=True))
+            return self.send(200, job(tds.push, int(b['map']), b.get('host')))
+        m = re.fullmatch(r'/api/maps/(\d+)/(open|apply|variants|auto|visibility|undo|redo|push-3ds)', p)
+        if m:
+            n, what, who = int(m[1]), m[2], b.get('author', 'user')
+            if what == 'open':
+                return self.send(200, ms.open_map(n, who))
+            if what in ('undo', 'redo'):
+                return self.send(200, (ms.undo if what == 'undo' else ms.redo)(n, who))
+            if what == 'apply':
+                import build
+                return self.send(200, job(build.apply, n, who))
+            if what == 'variants':
+                import look
+                return self.send(200, job(look.grid, n, int(b.get('rot', 0))))
+            if what == 'auto':
+                import look
+                return self.send(200, job(lambda: {k: v for k, v in look.auto(n, int(b.get('rot', 0)), who).items()
+                                                   if k != 'ranked'}))
+            if what == 'visibility':
+                import visibility
+                return self.send(200, job(lambda: {k: v for k, v in visibility.measure(n).items() if k != 'rows'}))
+            if what == 'push-3ds':
+                import tds
+                return self.send(200, job(tds.push, n, b.get('host')))
         m = re.fullmatch(r'/api/catalog/(\d+)/progress', p)
         if m:
             return self.send(200, cat.set_progress(int(m[1]), b['state'], b.get('author', 'user'), b.get('note', '')))
@@ -120,8 +190,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(404, dict(error='no route ' + p))
         n, what, sub = int(m[1]), m[2], m[3]
         if what == 'annotations' and sub is None:
-            return self.send(200, ms.annotate(n, b['view'], int(b['x']), int(b['y']), b['text'],
-                                              b.get('kind', 'fix'), b.get('author', 'user')))
+            return self.send(200, ms.annotate(n, b['view'], None if b.get('x') is None else int(b['x']),
+                                              None if b.get('y') is None else int(b['y']), b['text'],
+                                              b.get('kind', 'fix'), b.get('author', 'user'), b.get('region')))
         if what == 'annotations':
             return self.send(200, ms.reply(n, int(sub), b.get('text', ''), b.get('author', 'user'),
                                            b.get('state')))
@@ -155,7 +226,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send(500, dict(error='%s: %s' % (type(e).__name__, e)))
 
 
-def serve(port):
+def serve(port, three_ds=False, host=None):
     import socket
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         try:
@@ -164,13 +235,20 @@ def serve(port):
         except OSError:
             ip = '127.0.0.1'
     def warm():                     # the renders are cached; the first visit should not wait
-        for m in ms.SHIPPED:
+        for m in ms.opened():
             for rot in range(4):
                 try:
                     ms.source_view(m, rot)
+                    ms.ti_view(m, rot)  # the verdicts' views: the 3DS list asks every map's
                 except Exception as e:
                     print('warm %d/%d: %s' % (m, rot, e), flush=True)
     threading.Thread(target=warm, daemon=True).start()
+    if three_ds:
+        import tds
+        SYNC['host'] = tds.target(host)[0]
+        threading.Thread(target=tds.sync, args=(SYNC['host'],),
+                         kwargs=dict(log=lambda t: print(t, flush=True)), daemon=True).start()
+        print('fft-studio: 3DS sync with %s' % SYNC['host'], flush=True)
     server = ThreadingHTTPServer(('0.0.0.0', port), Handler)
     print('fft-studio: http://%s:%d/' % (ip, port), flush=True)
     server.serve_forever()

@@ -1,0 +1,1206 @@
+"""The TI look of any map, from the disc, with the knobs the Studio turns (STUDIO_PLAN P2
+"The TI look"): which grey each pixel gets, which relief edges are drawn, and the numbers
+that judge the result.
+
+It is the shipped recipe made a function, not a new one:
+  - 'c2' is Gariland's bank (isometric_style.prepare_iso + campaign_scenery): four greys by
+    the percentiles 25/55/82 of view 0's luminance, pulled towards the middle threshold by
+    `contrast` 0.65, water kept at the plain thresholds, then the visibility-tested
+    geometric ledges (black on light faces, white on dark ones), white around the map;
+  - 'c2-light' is c2 whose ledges turn white wherever the face allows it, 'flat' is c2
+    without ledges;
+  - 'bank' is a shipped map's bank as it is, decoded: Orbonne's opening recipe
+    (opening_assets: per-view 1/50/96 greys, Gariland's floors borrowed, clamped water) is
+    bespoke, so it is shown as shipped rather than imitated.
+`test_look.py` proves 'c2' reproduces Gariland's four banks pixel for pixel and their
+depth byte for byte; the knobs then move away from it on purpose:
+  - contrast: the thresholds' spread around the middle one (lower = harder greys);
+  - brightness: every threshold moved by that many quarters of the 25-82 spread
+    (positive = lighter);
+  - offsets: {palette: steps} after quantising, a material made lighter (-) or darker (+),
+    which is what a "la pierre est trop blanche" note becomes;
+  - shadow: the walls' black threshold alone, 15 points of their black share a step (-2..2,
+    + = lighter; the C2 ledge lines stay black, so a third step would change nothing): walls turned from the light (Mandalia's +x walls) stop reading as solid black;
+  - colour: the source's saturation folded into the grey before quantising (-2..2): +
+    darkens the vivid colours and lightens the pale ones by up to a quarter of the 25-82
+    spread a step, so two materials of one brightness but different saturation (Dorter's
+    brown wood and pale plaster) split; it moves along contrast where brightness and
+    saturation go together (Dorter -0.80), measured before it was added (user 2026-12-09);
+  - outline: the C2 direction's 1 px white silhouette around the decor cards (shrubs,
+    cacti, foliage: extract.card_polygons), outside them and only over what lies behind;
+    unset, on for a map not shipped and off for a shipped bank approved without it
+    (Gariland's bushes wait for the user's OK, 2026-12-09);
+  - matter: the materials pulled apart before quantising (0-1, steps of a quarter): FFT
+    paints doors, windows, timber frames and drapes into each tile's texture, and each
+    palette holds its materials as ramps of one hue (wood, plaster, slate, grass), so a
+    texel's material is its palette and hue group (ramps()). Two materials that touch and
+    would take one grey are pushed apart (materials(): their mean luminances repelled,
+    map-wide so the four views agree) and the grain inside a material is calmed by half
+    at 1: doors and roofs stop melting into the walls (user 2026-12-09);
+  - crisp: each TI pixel's luminance moved towards the commonest of its source samples
+    (0-1): the texture's flat areas kept instead of the mean's grey mush;
+  - light: a light from one side (-2..2, + = from the left, a quarter of the 25-82 spread
+    a step): our PS1 render has no lighting, only the palettes' colours, so walls facing
+    left and right lighten and darken in opposite ways and split without the ledges;
+  - seams: a line one grey darker on the darker side of every border between two
+    materials (regions of four pixels or more), where a grey step alone does not show it;
+  - features: the doors, windows and timber found on the walls (_wall_features), the
+    vertical content the playable-surface data never names, each named once for the four
+    views (elements(): P1.., F1.., C1..) and drawn by its treatment: 0 off, 1 contour (the
+    rip kept, its edge black and a white ring around it, as the sprites' outline), 2 fill
+    (a door black, a window dark grey in a white frame, timber black on a light wall),
+    3 dark and 4 light (one grey darker or lighter), 5 contrast (its greys pushed to white
+    or black); the knob is every element's treatment, `elements` {name: treatment} one
+    element's own (P3) or a whole kind's (P: every door) (user 2026-12-09);
+  - rim: a black rim of that many TI pixels around the terrain (0-4; props such as trees
+    get none), on the background only; unset, RIM_NO_UNDERSIDE (2) on a map without its
+    underside and none otherwise:
+    a map without its underside stops floating on the white, and the rim costs no depth
+    byte (it is outside the coverage) and no terrain pixel.
+
+The renders are the expensive part (seconds a view); they are cached by map, view and
+polygon set, so turning a knob costs a quantisation and the ledges only.
+"""
+import hashlib
+import json
+import threading
+
+import numpy as np
+
+import mapstudio as ms
+extract = ms.extract
+
+STYLES = ('c2', 'c2-light', 'flat', 'bank')
+DEFAULT = dict(style='c2', percentiles=[25, 55, 82], contrast=.65, brightness=0.0, offsets={}, rim=None, shadow=0.0, colour=0.0,
+               outline=None, matter=0.0, crisp=0.0, light=0.0, seams=0, features=0, elements={})
+RIM_NO_UNDERSIDE = extract.RIM_NO_UNDERSIDE   # 2 px around a map without its underside
+WATER = ms.WATER                        # every wet surface (extract.STILL_WATER + FALLS)
+_mem = {}
+_mem_lock = threading.Lock()
+
+
+def normal(params):
+    """A full parameter set from a partial one (a decision may hold only what it changes)."""
+    p = dict(DEFAULT, offsets={}, elements={})
+    for k, v in (params or {}).items():
+        if k not in DEFAULT:
+            raise ValueError('look: unknown knob %r (one of %s)' % (k, ', '.join(DEFAULT)))
+        p[k] = v
+    if p['style'] not in STYLES:
+        raise ValueError('look: style %r not in %s' % (p['style'], STYLES))
+    p['contrast'] = float(p['contrast'])
+    p['brightness'] = float(p['brightness'])
+    p['shadow'] = float(p['shadow'])
+    p['colour'] = float(p['colour'])
+    p['matter'] = float(p['matter'])
+    p['crisp'] = float(p['crisp'])
+    p['light'] = float(p['light'])
+    p['seams'] = int(bool(p['seams']))
+    p['features'] = int(p['features'])
+    if not 0 <= p['features'] < len(TREATMENTS):
+        raise ValueError('look: features %r: an index of %s' % (p['features'], ', '.join(TREATMENTS)))
+    import re
+    el = {}
+    for n, t in (p['elements'] or {}).items():
+        if not re.fullmatch(r'[%s]([1-9][0-9]{0,3})?' % KINDS, str(n)) or t not in TREATMENTS:
+            raise ValueError('look: element %r=%r (a name such as P1, F2, C3, or P, F, C for all of a kind, and one of %s)'
+                             % (n, t, ', '.join(TREATMENTS)))
+        el[str(n)] = t
+    p['elements'] = dict(sorted(el.items(), key=lambda kv: (KINDS.index(kv[0][0]), int(kv[0][1:] or 0))))
+    if not 0 <= p['crisp'] <= 1:
+        raise ValueError('look: crisp %g outside 0..1' % p['crisp'])
+    if not -2 <= p['light'] <= 2:
+        raise ValueError('look: light %+g outside -2..2' % p['light'])
+    if not 0 <= p['matter'] <= 1:
+        raise ValueError('look: matter %g outside 0..1' % p['matter'])
+    if not -2 <= p['colour'] <= 2:
+        raise ValueError('look: colour %+g outside -2..2' % p['colour'])
+    if not -2 <= p['shadow'] <= 2:
+        raise ValueError('look: shadow %+g outside -2..2' % p['shadow'])
+    p['percentiles'] = [float(x) for x in p['percentiles']]
+    if not (len(p['percentiles']) == 3 and 0 <= p['percentiles'][0] < p['percentiles'][1]
+            < p['percentiles'][2] <= 100):
+        raise ValueError('look: percentiles must be three increasing values in 0..100')
+    if not .05 <= p['contrast'] <= 2:
+        raise ValueError('look: contrast %.2f outside 0.05..2' % p['contrast'])
+    p['offsets'] = {str(int(k)): int(v) for k, v in p['offsets'].items() if int(v)}
+    if p['outline'] is not None:
+        p['outline'] = int(bool(p['outline']))
+    if p['rim'] is not None:
+        p['rim'] = int(p['rim'])
+        if not 0 <= p['rim'] <= 4:
+            raise ValueError('look: rim %d outside 0..4' % p['rim'])
+    return p
+
+
+def outline_on(m, p):
+    """The decor's white silhouette in force: the look's own, else on for a map not shipped."""
+    return bool(p['outline']) if p['outline'] is not None else m not in ms.SHIPPED
+
+
+def rim_px(m, p):
+    """The rim in force: the look's own when it sets one (0 = none), else RIM_NO_UNDERSIDE
+    on a map whose underside is dropped and none on a map that keeps it."""
+    if p['rim'] is not None:
+        return p['rim']
+    return RIM_NO_UNDERSIDE if extract.DROP_UNDERSIDE and extract.decision(m, 'underside') != 'keep' else 0
+
+
+STEPS = {'brightness+': ('brightness', 1.0), 'brightness-': ('brightness', -1.0),
+         'contrast+': ('contrast', -.1), 'contrast-': ('contrast', .1),   # more contrast = harder greys
+         'shadow+': ('shadow', 1.0), 'shadow-': ('shadow', -1.0),        # + lighter shadows
+         'colour+': ('colour', 1.0), 'colour-': ('colour', -1.0),        # + colours split more
+         'matter+': ('matter', .25), 'matter-': ('matter', -.25),        # + materials split more
+         'crisp+': ('crisp', .25), 'crisp-': ('crisp', -.25),            # + flatter textures
+         'light+': ('light', 1.0), 'light-': ('light', -1.0)}            # + light from the left
+
+
+def step(m, what, author='user'):
+    """One step of a knob from a button (the 3DS Look page, its d-pad): 'brightness+' / '-'
+    (a quarter of the spread), 'contrast+' / '-' (0.1, more = harder greys), 'shadow+' / '-'
+    (the walls' black threshold alone, + = lighter shadows), 'colour+' / '-' (the source's
+    saturation folded in, + = vivid darker and pale lighter), 'matter+' / '-' (a quarter:
+    the materials pulled apart), 'style=NAME', 'reset' (the
+    map's starting look: C2, Orbonne's bank).
+    Several steps comma-separated ('contrast+,contrast+,brightness-': the console groups
+    the taps of a second, user 2026-12-09) are one decision: one render, one undo.
+    Saved as the map's look decision (undoable like any other); returns the new look."""
+    cur = normal(ms.decision(m, 'look'))
+    labels = []
+    for w in what.split(','):
+        if w == 'reset':                      # every knob back to the map's starting look
+            cur = normal(ms.seeded(m)['decisions']['look']['value'])
+            labels.append('tout par défaut')
+        elif w.startswith('outline='):        # the decor's white silhouette: on, off, auto
+            v = w.split('=', 1)[1]
+            cur['outline'] = dict(on=1, off=0, auto=None)[v]
+            labels.append('contour décor ' + dict(on='oui', off='non', auto='auto')[v])
+        elif w.split('=')[0] == 'seams' and w.split('=')[-1] in ('on', 'off'):
+            cur['seams'] = int(w.endswith('=on'))
+            labels.append('traits matières ' + ('oui' if cur['seams'] else 'non'))
+        elif w.split('=')[0] == 'features' and w.split('=')[-1] in ('on',) + TREATMENTS:
+            v = w.split('=')[-1]
+            cur['features'] = 1 if v == 'on' else TREATMENTS.index(v)
+            labels.append('éléments ' + TREAT_FR[cur['features']])
+        elif w.startswith('el:') and '=' in w:      # one element's treatment: el:P3=fill, el:P3=auto
+            n, v = w[3:].split('=')
+            el = dict(cur['elements'])
+            if v == 'auto':
+                el.pop(n, None)
+            else:
+                el[n] = v
+            cur['elements'] = el
+            labels.append('%s %s' % (n, 'auto' if v == 'auto' else TREAT_FR[TREATMENTS.index(v)]))
+        elif w.startswith('style='):
+            cur['style'] = w.split('=', 1)[1]
+            labels.append('style ' + cur['style'])
+        elif w in STEPS:
+            k, d = STEPS[w]
+            lo, hi = dict(brightness=(-4.0, 4.0), contrast=(.2, 1.5), shadow=(-2.0, 2.0), colour=(-2.0, 2.0),
+                          matter=(0.0, 1.0), crisp=(0.0, 1.0), light=(-2.0, 2.0))[k]
+            cur[k] = round(max(lo, min(hi, cur[k] + d)), 2)
+            labels.append('%s %s' % (dict(brightness='luminosité', contrast='contraste', shadow='ombres',
+                                          colour='couleurs', matter='matières', crisp='aplats',
+                                          light='lumière')[k], w[-1]))
+        else:
+            raise ValueError('look step %r: brightness+/-, contrast+/-, shadow+/-, colour+/-, matter+/-, crisp+/-, light+/-, seams=on|off, features=TREATMENT, el:P3|P=TREATMENT|auto, style=NAME, '
+                             'outline=on|off|auto, reset' % w)
+        cur = normal(cur)
+    ms.decide(m, 'look', cur, author, note='3DS : ' + ', '.join(labels))
+    return cur
+
+
+def describe(p, m=None):
+    """A look in one short line (the console's Look page); with the map, the rim in force."""
+    p = normal(p)
+    r = rim_px(m, p) if m is not None else p['rim']
+    o = outline_on(m, p) if m is not None else p['outline']
+    return '%s · contraste %.2f · luminosité %+g%s%s%s%s%s%s%s' % (p['style'], p['contrast'], p['brightness'],
+                                                        ' · ombres %+g' % p['shadow'] if p['shadow'] else '',
+                                                        ' · couleurs %+g' % p['colour'] if p['colour'] else '',
+                                                        ' · matières %g' % p['matter'] if p['matter'] else '',
+                                                        ''.join(t for t, on in ((' · aplats %g' % p['crisp'], p['crisp']),
+                                                                                (' · lumière %+g' % p['light'], p['light']),
+                                                                                (' · traits matières', p['seams']),
+                                                                                (' · éléments ' + TREAT_FR[p['features']], p['features']),
+                                                                                (' · ' + ' '.join('%s %s' % (n, TREAT_FR[TREATMENTS.index(t)])
+                                                                                                  for n, t in p['elements'].items()),
+                                                                                 p['elements'])) if on),
+                                                        ' · liseré %d px' % r if r else '',
+                                                        ' · contour décor' if o else '',
+                                                        ' · palettes ' + ' '.join('%s%+d' % kv for kv in sorted(p['offsets'].items()))
+                                                        if p['offsets'] else '')
+
+
+def _code():
+    from pathlib import Path
+    return ms._code_key() + hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:12]
+
+
+def key(params):
+    return hashlib.sha256(json.dumps(normal(params), sort_keys=True).encode()).hexdigest()[:12]
+
+
+# ---------------------------------------------------------------- the cached renders
+
+def _polyset(m):
+    g = ms.geometry(m)
+    if 'polyset' not in g:
+        g['polyset'] = hashlib.sha256(repr([(v.tobytes(), None if uv is None else np.asarray(uv).tobytes(),
+                                             pl, pg) for v, uv, pl, pg in g['polys']]).encode()).hexdigest()[:16]
+    return g['polyset']
+
+
+def base(m, rot):
+    """The source render of view rot in the shipped handedness: TI-sized luminance and
+    background, each pixel's face, palette and tile diagonal, the supersampled depth (the
+    ledges' visibility test), mirrored as campaign_scenery mirrors Gariland's views."""
+    k = (m, rot, _polyset(m))
+    with _mem_lock:
+        if k in _mem:
+            return _mem[k]
+    g = ms.geometry(m)
+
+    def make():
+        K = extract.K
+        with ms.canvas(g):
+            lum, diag, face, zb, cidx, pid = extract.render(g['polys'], g['tex'], g['pal'], rot, g['nx'],
+                                                            g['nz'], g['sc_h'], return_depth=True,
+                                                            return_index=True, return_poly=True)
+        h = g['sc_h']
+        c = g['pal'].reshape(-1)[np.clip(cidx, 0, 255)].astype(int)
+        rgb = np.stack([c & 31, c >> 5 & 31, c >> 10 & 31])
+        hi = rgb.max(0)
+        sat = np.where(cidx >= 0, (hi - rgb.min(0)) / np.maximum(hi, 1), 0.0)
+        return dict(small=lum.reshape(h, K, extract.SC_W, K).mean((1, 3)),
+                    sat=sat.reshape(h, K, extract.SC_W, K).mean((1, 3)),
+                    bg=(lum == extract.BG).reshape(h, K, extract.SC_W, K).mean((1, 3)) > .5,
+                    ground=_ground(m, rot),
+                    face=face[K // 2::K, K // 2::K], diag=diag[K // 2::K, K // 2::K],
+                    pal=(cidx[K // 2::K, K // 2::K] >> 4).astype(np.int8),
+                    mat=_pixel_material(cidx, ramps(g['pal']), h, K),
+                    mode=_pixel_mode(lum, h, K),
+                    **_wall_features(m, rot, lum, face, cidx, pid, h, K, g['pal']),
+                    zb=zb)
+    out = ms._cached('look-base|%d|%d|%s|%s' % (m, rot, k[2], _code()), make)
+    with _mem_lock:
+        _mem[k] = out
+    return out
+
+
+def ramps(pal, hue_bins=8, grey=.18):
+    """Each palette colour's material (palette * 16 + group): FFT's 16-colour palettes hold
+    their materials as ramps of one hue at several brightnesses, so the greys (and the
+    near-blacks) are one group and the rest one per hue sector of 45 degrees."""
+    import colorsys
+    out = np.zeros(pal.size, np.int16)
+    for i, c in enumerate(pal.reshape(-1).astype(int)):
+        r, g, b = (c & 31) / 31, (c >> 5 & 31) / 31, (c >> 10 & 31) / 31
+        hi = max(r, g, b)
+        sat = (hi - min(r, g, b)) / max(hi, 1e-6)
+        grp = 0 if sat < grey or hi < .12 else 1 + int(colorsys.rgb_to_hls(r, g, b)[0] * hue_bins + .5) % hue_bins
+        out[i] = (i // 16) * 16 + grp
+    return out
+
+
+def _pixel_material(cidx, lab, h, K):
+    """A TI pixel's material: the one most of its K x K samples show (-1 none: background,
+    untextured skirt)."""
+    W = extract.SC_W
+    mat = np.where(cidx >= 0, lab[np.clip(cidx, 0, None)], -1)
+    blk = mat.reshape(h, K, W, K).transpose(0, 2, 1, 3).reshape(h, W, K * K)
+    out = np.full((h, W), -1, np.int16)
+    best = np.zeros((h, W), int)
+    for v in np.unique(blk):
+        if v < 0:
+            continue
+        cnt = (blk == v).sum(2)
+        better = cnt > best
+        out[better], best[better] = v, cnt[better]
+    return out
+
+
+def _pixel_mode(lum, h, K):
+    """A TI pixel's commonest source sample (the lowest of equally common ones)."""
+    W = extract.SC_W
+    blk = np.sort(lum.reshape(h, K, W, K).transpose(0, 2, 1, 3).reshape(h, W, K * K), 2)
+    cnt = (blk[..., :, None] == blk[..., None, :]).sum(-1)
+    return np.take_along_axis(blk, cnt.argmax(2)[..., None], 2)[..., 0]
+
+
+def _wall_side(face, rot):
+    """+1 where a wall faces the screen's right, -1 its left, 0 elsewhere (the render's
+    handedness): the face's world normal turned into view rot (extract.render's table
+    inverted), its screen x from sx ~ u - w."""
+    f = np.where(face >= 0, face % 5, 0)
+    wx = np.select([f == 1, f == 2], [1, -1], 0)
+    wz = np.select([f == 3, f == 4], [1, -1], 0)
+    n0, n1 = [(wx, wz), (-wz, wx), (-wx, -wz), (wz, -wx)][rot]
+    return np.sign(n0 - n1).astype(np.int8)
+
+
+def _seams(mat, M, bg):
+    """The darker side of every border between two materials, regions under four pixels
+    ignored (a misread texel is not a material)."""
+    from scipy import ndimage
+    ok = (mat >= 0) & ~bg
+    for v in np.unique(mat[ok]):
+        lab, n = ndimage.label(mat == v)
+        size = np.bincount(lab.ravel())
+        ok &= ~((mat == v) & (size[lab] < 4))
+    Mp = np.where(mat >= 0, M[np.maximum(mat, 0)], 0)
+    out = np.zeros(mat.shape, bool)
+    h, W = mat.shape
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        ys, yd = slice(max(dy, 0), h + min(dy, 0)), slice(max(-dy, 0), h + min(-dy, 0))
+        xs, xd = slice(max(dx, 0), W + min(dx, 0)), slice(max(-dx, 0), W + min(-dx, 0))
+        out[yd, xd] |= ok[yd, xd] & ok[ys, xs] & (mat[yd, xd] != mat[ys, xs]) & (Mp[yd, xd] < Mp[ys, xs])
+    return out
+
+
+def _wall_features(m, rot, lum, face, cidx, pid, h, K, g_pal):
+    """The doors, windows and timber painted on the walls, read on the supersampled render
+    (K x K samples a TI pixel: about the textures' own resolution, the facades already
+    assembled), then given to the TI pixels most of whose samples they cover (timber: a
+    third, the lines are thin). A facade is a run of wall turned to one side of the screen,
+    its ground the lightest colour covering a sixth of it (per tile face would fail: a door
+    often fills a whole face; the commonest too: the wood outweighs the plaster). A region of clearly other colours (48 apart in RGB: not a material nor a
+    brightness, Gariland's plaster and door wood share one palette ramp and nearly one
+    brightness), of two TI
+    pixels' area and two rows high, is
+      timber where it is a stripe (what an opening a TI pixel and a half wide removes: the
+      frames that touch a door no longer hide it), and of the masses left
+      a door, column by column, where it rises from the facade's foot and stops in the
+      plaster (the beams it merges with, running on to the roof, are cut away from it),
+      a window when the facade surrounds it entirely (it gets a frame: the TI wall pixels
+      around it); what reaches the facade's top or sides is left as it is.
+    The vertical content the playable-surface data never names (user 2026-12-09)."""
+    from scipy import ndimage
+    H, W = lum.shape
+    wall = (face >= 0) & (face % 5 != 0) & (cidx >= 0)
+    side = _wall_side(face, rot)
+    fac = np.zeros((H, W), np.int64)
+    nf = 0
+    for sd in (-1, 1):
+        f, n = ndimage.label(wall & (side == sd))
+        fac[f > 0] = f[f > 0] + nf
+        nf += n
+    # a facade's ground: the lightest colour covering a sixth of it or more (on a timbered
+    # wall the wood outweighs the plaster); a candidate is a sample of a clearly other
+    # colour. Not the materials nor the brightness: Gariland's plaster and its doors' wood
+    # are one ramp of one palette, and nearly one brightness -- only the colour tells them
+    pal = g_pal.reshape(-1).astype(int)
+    ci = np.clip(cidx, 0, 255)
+    rgb = np.stack([pal & 31, pal >> 5 & 31, pal >> 10 & 31], 1).astype(float) * 255 / 31
+    cnt = np.bincount((fac * 256 + ci)[fac > 0], minlength=(nf + 1) * 256).reshape(nf + 1, 256)
+    share = cnt / np.maximum(cnt.sum(1, keepdims=True), 1)
+    light = rgb @ [.299, .587, .114]
+    ground_c = np.where(share >= .15, light[None, :], -1).argmax(1)    # the lightest major colour
+    dist = np.sqrt(((rgb[ci] - rgb[ground_c[fac]]) ** 2).sum(-1))
+    cand = (fac > 0) & (dist > 48)
+    comps, nc = ndimage.label(cand)
+    door = np.zeros((H, W), bool)
+    window = np.zeros((H, W), bool)
+    timber = np.zeros((H, W), bool)
+    for i, sl in enumerate(ndimage.find_objects(comps), 1):
+        ys, xs = sl
+        hh, ww = ys.stop - ys.start, xs.stop - xs.start
+        if hh < 2 * K or hh * ww < 2 * K * K:
+            continue
+        y0, y1, x0, x1 = max(ys.start - 1, 0), min(ys.stop + 1, H), max(xs.start - 1, 0), min(xs.stop + 1, W)
+        c = comps[y0:y1, x0:x1] == i
+        if c.sum() < 2 * K * K:
+            continue
+        own = fac[y0:y1, x0:x1][c][0]
+        edge = ndimage.binary_dilation(c) & ~c
+        ring = edge & (fac[y0:y1, x0:x1] == own) & ~cand[y0:y1, x0:x1]
+        if not ring.any():
+            continue
+        # the masses (doors, windows) apart from the stripes that touch them (timber): an
+        # opening a TI pixel and a half wide keeps the masses, the rest is timber
+        S = max(2, int(1.5 * K))
+        mass = ndimage.binary_opening(c, structure=np.ones((S, S), bool))
+        timber[y0:y1, x0:x1] |= c & ~mass
+        blobs, nb = ndimage.label(mass)
+        for j in range(1, nb + 1):
+            bl = blobs == j
+            by = np.nonzero(bl.any(1))[0]
+            if bl.sum() < 2 * K * K or by[-1] - by[0] + 1 < 2 * K:
+                continue
+            fo = fac[y0:y1, x0:x1]
+            out = ndimage.binary_dilation(bl) & ~bl & (fo != own)
+            if not out.any():
+                window[y0:y1, x0:x1] |= bl
+                continue
+            # a door, column by column: the wood that rises from the facade's foot (the
+            # pixel under it is no longer this facade) and stops in the plaster (the pixel
+            # above it is this facade's ground) -- the beams that frame it and run on to
+            # the roof or the sides are cut away from it, so a door merged with its
+            # timber is still found (Gariland's gable doors)
+            dr = np.zeros_like(bl)
+            for x in np.nonzero(bl.any(0))[0]:
+                col = bl[:, x]
+                yb = np.nonzero(col)[0][-1]
+                if yb + 1 < col.size and fo[yb + 1, x] == own:
+                    continue
+                yt = yb
+                while yt > 0 and col[yt - 1]:
+                    yt -= 1
+                if yt == 0 or fo[yt - 1, x] != own or cand[y0 + yt - 1, x0 + x] or yb - yt + 1 < 2 * K:
+                    continue
+                dr[yt:yb + 1, x] = True
+            dr = ndimage.binary_opening(dr, structure=np.ones((1, 2 * K), bool))
+            door[y0:y1, x0:x1] |= dr
+
+    def ti(a, share):
+        return a.reshape(h, K, extract.SC_W, K).mean((1, 3)) >= share
+    tdoor, twindow, ttimber = ti(door, .5), ti(window, .5), ti(timber, 1 / 3)
+    ttimber &= ~tdoor & ~twindow
+    # the elements of this view: each door and window a connected region of TI pixels,
+    # the timber of a facade one element; each with the polygons it lies on (elements()
+    # names them across the four views by those)
+    elem = np.zeros((h, extract.SC_W), np.int16)
+    kinds, owner, polys = [], [], []
+    tfac = fac.reshape(h, K, extract.SC_W, K).max((1, 3))
+    groups = [(0, ndimage.label(tdoor, np.ones((3, 3), bool))[0], door),
+              (1, ndimage.label(twindow, np.ones((3, 3), bool))[0], window),
+              (2, np.where(ttimber, tfac, 0), timber)]
+    for kind, lab_, fine in groups:
+        for v in np.unique(lab_[lab_ > 0]):
+            sel = lab_ == v
+            big = np.repeat(np.repeat(sel, K, 0), K, 1) & fine & (pid >= 0)
+            ps = np.unique(pid[big]) if big.any() else np.unique(pid[np.repeat(np.repeat(sel, K, 0), K, 1) & (pid >= 0)])
+            if not len(ps):
+                continue
+            kinds.append(kind)
+            elem[sel] = len(kinds)
+            owner.append(np.full(len(ps), len(kinds) - 1))
+            polys.append(ps)
+    return dict(elem=elem, ekind=np.asarray(kinds, np.int8),
+                epoly=np.concatenate(polys).astype(np.int32) if polys else np.zeros(0, np.int32),
+                eowner=np.concatenate(owner).astype(np.int32) if owner else np.zeros(0, np.int32))
+
+
+KINDS = 'PFC'                           # porte, fenêtre, colombage: the elements' letters
+TREATMENTS = ('off', 'contour', 'fill', 'dark', 'light', 'contrast')
+TREAT_FR = ('rien', 'contour', 'aplat', 'plus sombre', 'plus clair', 'contraste')
+
+
+def elements(m):
+    """The map's wall elements named once for its four views: a view's door, window or
+    facade timber (_wall_features) is the same element in another view when it is of the
+    same kind and shares a polygon with it. Named by kind and position, P1.., F1.., C1..
+    (ordered by the polygons' mean position), so a treatment given to P3 holds
+    in every view. Returns names, kind and, per view, each local element's index."""
+    k = ('elements', m, _polyset(m))
+    with _mem_lock:
+        if k in _mem:
+            return _mem[k]
+
+    def make():
+        nodes, kind, parent = [], [], []
+
+        def find(i):
+            while parent[i] != i:
+                parent[i] = parent[parent[i]]
+                i = parent[i]
+            return i
+        seen = {}
+        bases = [base(m, rot) for rot in range(4)]
+        for rot, b in enumerate(bases):
+            for i, kd in enumerate(b['ekind']):
+                n = len(nodes)
+                nodes.append((rot, i))
+                kind.append(int(kd))
+                parent.append(n)
+                for pp in b['epoly'][b['eowner'] == i]:
+                    j = seen.setdefault((int(kd), int(pp)), n)
+                    if j != n:
+                        parent[find(n)] = find(j)
+        polys = ms.geometry(m)['polys']
+        groups = {}
+        for n, (rot, i) in enumerate(nodes):
+            groups.setdefault(find(n), []).append(n)
+        order = []
+        for root, ns in groups.items():
+            ps = np.unique(np.concatenate([bases[nodes[n][0]]['epoly'][bases[nodes[n][0]]['eowner'] == nodes[n][1]]
+                                           for n in ns]))
+            c = np.mean([polys[pp][0].mean(0) for pp in ps], 0)
+            order.append((kind[root], round(float(c[2])), round(float(c[0])), root))
+        order.sort()
+        names, kinds, glob = [], [], {}
+        count = [0, 0, 0]
+        for kd, _, _, root in order:
+            count[kd] += 1
+            glob[root] = len(names)
+            names.append('%s%d' % (KINDS[kd], count[kd]))
+            kinds.append(kd)
+        out = dict(names=np.asarray(names, dtype='<U8'), kind=np.asarray(kinds, np.int8))
+        for rot, b in enumerate(bases):
+            out['g%d' % rot] = np.asarray([glob[find(n)] for n, (r, i) in enumerate(nodes) if r == rot], np.int32)
+        return out
+    out = ms._cached('look-elements|%d|%s|%s' % (m, _polyset(m), _code()), make)
+    with _mem_lock:
+        _mem[k] = out
+    return out
+
+
+def treatments(p, names, kinds):
+    """Each element's treatment (an index of TREATMENTS): the look's own for that name, else
+    its kind's (P, F or C: all the doors, windows or timber), else the features knob's."""
+    over = p['elements']
+    return np.asarray([TREATMENTS.index(over[n]) if n in over else
+                       TREATMENTS.index(over[KINDS[k]]) if KINDS[k] in over else p['features']
+                       for n, k in zip(names, kinds)], np.uint8)
+
+
+def materials(m):
+    """The map's materials as the matter knob moves them: each one's mean luminance M over
+    the four views and its target T, the means of materials that touch pushed apart until
+    they lie half the 25-82 spread from each other (weighted by how much border they share,
+    the smaller one moving more), so neighbours quantise to different greys. Map-wide: a
+    door keeps its grey whatever the view."""
+    def make():
+        q = thresholds(m, DEFAULT['percentiles'])
+        labs, sums, cnts, pairs = {}, {}, {}, {}
+        for rot in range(4):
+            b = base(m, rot)
+            mat, small = b['mat'], b['small']
+            for v in np.unique(mat[mat >= 0]):
+                sel = mat == v
+                sums[int(v)] = sums.get(int(v), 0.0) + float(small[sel].sum())
+                cnts[int(v)] = cnts.get(int(v), 0) + int(sel.sum())
+            for a, c in ((mat[:, 1:], mat[:, :-1]), (mat[1:], mat[:-1])):
+                d = (a != c) & (a >= 0) & (c >= 0)
+                lo, hi = np.minimum(a[d], c[d]), np.maximum(a[d], c[d])
+                for (x, y), n in zip(*np.unique(np.stack([lo, hi], 1), axis=0, return_counts=True)):
+                    pairs[(int(x), int(y))] = pairs.get((int(x), int(y)), 0) + int(n)
+        ids = sorted(cnts)
+        ix = {v: i for i, v in enumerate(ids)}
+        area = np.array([cnts[v] for v in ids], float)
+        M = np.array([sums[v] / cnts[v] for v in ids])
+        gap = (q[2] - q[0]) / 2
+        T = M.copy()
+        edges = [(ix[a], ix[c], min(1.0, n / 80)) for (a, c), n in pairs.items()]
+        for _ in range(60):
+            D = np.zeros(len(ids))
+            for i, j, w in edges:
+                d = T[i] - T[j]
+                if abs(d) < gap:
+                    push = (gap - abs(d)) * (1 if d >= 0 else -1) * w * .1
+                    D[i] += push * area[j] / (area[i] + area[j])
+                    D[j] -= push * area[i] / (area[i] + area[j])
+            T += D
+        return dict(ids=np.array(ids, np.int16), M=M, T=T)
+    return ms._cached('look-mat|%d|%s|%s' % (m, _polyset(m), _code()), make)
+
+
+def _ground(m, rot):
+    """The TI-sized mask of the terrain alone in view rot: the shipped polygons less every
+    prop (extract.terrain's decorative tiles: trees, cacti, towers), whose outline is the
+    one the rim follows -- the user 2026-12-09: the edge of the map, not its scenery."""
+    g = ms.geometry(m)
+    with ms.canvas(g):
+        lum = extract.render(extract.ground_polygons(g['mesh'], g['nx'], g['nz'], m), g['tex'], g['pal'],
+                             rot, g['nx'], g['nz'], g['sc_h'])[0]
+    K, h = extract.K, g['sc_h']
+    return (lum != extract.BG).reshape(h, K, extract.SC_W, K).mean((1, 3)) >= .5
+
+
+def thresholds(m, pcts):
+    """Percentiles of view 0's luminance over the map's whole geometry (a removed underside
+    must not re-quantise the map), its textured polygons alone when the black skirt
+    collapses them (extract.quant_thresholds: Zirekile), unmirrored like iso_thresholds."""
+    k = ('thr', m, tuple(pcts))
+    with _mem_lock:
+        if k in _mem:
+            return _mem[k]
+    g = ms.geometry(m)
+
+    def make():
+        K, h = extract.K, g['sc_h']
+
+        def measure(textured):
+            with ms.canvas(g):
+                lum = extract.render(extract.quant_polygons(g['mesh'], textured), g['tex'], g['pal'], 0,
+                                     g['nx'], g['nz'], h)[0]
+            return (lum.reshape(h, K, extract.SC_W, K).mean((1, 3)),
+                    (lum == extract.BG).reshape(h, K, extract.SC_W, K).mean((1, 3)) > .5)
+        return dict(q=extract.quant_thresholds(measure, pcts))
+    q = ms._cached('look-thr|%d|%s|%s' % (m, list(pcts), _code()), make)['q']
+    with _mem_lock:
+        _mem[k] = q
+    return q
+
+
+def _edges(m):
+    k = ('edges', m, _polyset(m))
+    with _mem_lock:
+        if k not in _mem:
+            import isometric_style
+            _mem[k] = isometric_style.ledges(ms.geometry(m)['polys'])
+        return _mem[k]
+
+
+def water_tiles(m):
+    g = ms.geometry(m)
+    return np.array([i for i, b in enumerate(g['cells']) if (b[0] & 0x3F) in WATER], int)
+
+
+# ---------------------------------------------------------------- the look
+
+def quantise(small, q):
+    return np.where(small > q[2], 0, np.where(small > q[1], 1, np.where(small > q[0], 2, 3))).astype(np.uint8)
+
+
+def grey(m, rot, params=None):
+    """The full-canvas TI picture of view rot with these knobs, source-handed (mirrored),
+    plus its ledge mask: what the window then cuts. render() on the view's kit."""
+    p = normal(params)
+    if p['style'] == 'bank':
+        raise ValueError('look: the bank style has no render (view() decodes the bank)')
+    return render(kit(m, rot), p, thresholds(m, p['percentiles']))
+
+
+# ---------------------------------------------------------------- the kit
+
+KIT_VERSION = 4
+
+
+def kit(m, rot):
+    """Everything a look of view rot is computed from, source-handed, on the whole canvas:
+    the luminance and saturation of each TI pixel (exact floats, as the PC computes them),
+    its flags (background, wall, water, ledge), its palette, its distance to the terrain on
+    the background (the rim), the map's thresholds and median saturation; for a shipped map
+    its bank's greys and coverage on the window. The knobs move none of it: render() turns
+    it into greys, and so do the web client (web/lookkit.js) and the 3DS
+    (tools/ti3ds/src/lookkit.h) -- the same arithmetic in the same order, so a look is
+    computed on the device that shows it, pixel for pixel the PC's (test_lookkit.py)."""
+    k = ('kit', m, rot, _polyset(m), json.dumps([extract.decision(m, 'underside'), extract.decision(m, 'crop')]))
+    with _mem_lock:
+        if k in _mem:
+            return _mem[k]
+    b = base(m, rot)
+    gm = ms.geometry(m)
+    bg = b['bg']
+    wall = (b['face'] >= 0) & (b['face'] % 5 != 0) & ~bg
+    water = np.isin(b['face'], water_tiles(m) * 5)
+    if m not in ms.SHIPPED:
+        water |= np.isin(b['pal'], ms.water_palettes(m)) & ~bg
+
+    def ledges():
+        import isometric_style
+        with ms.canvas(gm):
+            return dict(ledge=isometric_style.outline(np.zeros(bg.shape, np.uint8), b['zb'], _edges(m), rot,
+                                                      gm['nx'], gm['nz'])[1])
+    ledge = ms._cached('look-ledge|%d|%d|%s|%s' % (m, rot, _polyset(m), _code()), ledges)['ledge']
+    top, rows = window(m, rot)
+    mats = materials(m)
+    mat = np.searchsorted(mats['ids'], b['mat']).astype(np.int16)    # an index into the table
+    mat[b['mat'] < 0] = -1
+    kmat, kbg = np.fliplr(mat), np.fliplr(bg)
+    kside = -np.fliplr(np.where(wall & (b['mat'] >= 0), _wall_side(b['face'], rot), 0)).astype(np.int8)
+    outline = ms._cached('look-outline|%d|%d|%s|%s' % (m, rot, _polyset(m), _code()),
+                         lambda: dict(outline=outline_mask(m, rot)))['outline']
+    out = dict(small=np.fliplr(b['small']), sat=np.fliplr(b['sat']), bg=np.fliplr(bg), wall=np.fliplr(wall),
+               water=np.fliplr(water), ledge=np.fliplr(ledge), pal=np.fliplr(b['pal']),
+               rimd=np.fliplr(_rim_distance(b['ground'], bg)),
+               q=np.asarray(thresholds(m, DEFAULT['percentiles']), float),
+               med=float(np.median(b['sat'][~bg])) if (~bg).any() else 0.0,
+               outline=np.fliplr(outline), outline_default=outline_on(m, DEFAULT),
+               mat=kmat, matM=mats['M'], matT=mats['T'],
+               mode=np.fliplr(b['mode']), side=kside,
+               seam=_seams(kmat, mats['M'], kbg), **_kit_elements(m, rot, b, np.fliplr(wall & ~bg)),
+               top=top, rows=rows, rim=rim_px(m, DEFAULT))
+    if m in ms.SHIPPED:
+        s = ms.shipped_view(m, rot)
+        out['bank'] = s['grey']
+        out['cover'] = s['cover']
+        out['rimb'] = _rim_distance(np.fliplr(b['ground'])[top:top + rows], ~s['cover'])
+    for a in out.values():
+        if isinstance(a, np.ndarray):
+            a.flags.writeable = False
+    with _mem_lock:
+        _mem[k] = out
+    return out
+
+
+def outline_mask(m, rot):
+    """The TI pixels of view rot (unmirrored) the decor's white silhouette paints: outside
+    the cards (a pixel where they are frontmost on half its samples), 4-next to one, and
+    showing something BEHIND that card -- never over a nearer wall or the ground in front
+    (the C2 rule: hidden parts and nearer foreground excluded)."""
+    g = ms.geometry(m)
+    b = base(m, rot)
+    K, h, W = extract.K, g['sc_h'], extract.SC_W
+    cards = extract.card_polygons(g['polys'], g['tex'], g['pal'])
+    if not cards:
+        return np.zeros((h, W), bool)
+    with ms.canvas(g):
+        zc = extract.render([g['polys'][i] for i in cards], g['tex'], g['pal'], rot, g['nx'], g['nz'], h,
+                            return_depth=True)[3]
+    zb = b['zb']
+    front = (zc > -1e8) & (zc == zb)
+    card = front.reshape(h, K, W, K).mean((1, 3)) >= .5
+    cz = np.where(front, zc, -np.inf).reshape(h, K, W, K).max((1, 3))      # the card's nearest sample
+    fz = zb.reshape(h, K, W, K).max((1, 3))                                # what the pixel shows
+    out = np.zeros((h, W), bool)
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        nb = np.zeros((h, W), bool)
+        nz = np.full((h, W), -np.inf)
+        ys, yd = slice(max(dy, 0), h + min(dy, 0)), slice(max(-dy, 0), h + min(-dy, 0))
+        xs, xd = slice(max(dx, 0), W + min(dx, 0)), slice(max(-dx, 0), W + min(-dx, 0))
+        nb[yd, xd] = card[ys, xs]
+        nz[yd, xd] = cz[ys, xs]
+        out |= nb & (nz > fz)
+    return out & ~card
+
+
+def _rim_distance(ground, bg, most=4):
+    """Each background pixel's rim step (1..most: in the rim of that many pixels and the
+    wider ones), 0 elsewhere: rim(ground, bg, n) is rimd in 1..n."""
+    d = np.zeros(ground.shape, np.uint8)
+    for n in range(most, 0, -1):
+        d[rim(ground, bg, n)] = n
+    return d
+
+
+def _kit_elements(m, rot, b, wall):
+    """View rot's elements in the kit's handedness: elem (0 none, else 1 + an index into
+    elnames / elkinds, the map-wide names of the elements this view shows), edge (an
+    element pixel beside another or none: the contour's black) and ring (a wall pixel
+    outside every element beside one: 1 + that element's index, the first of up, down,
+    left, right; the contour's white, a window's frame)."""
+    el = elements(m)
+    loc = b['elem']
+    gid = np.where(loc > 0, el['g%d' % rot][np.maximum(loc, 1) - 1], -1) if len(el['g%d' % rot]) else np.full(loc.shape, -1)
+    present = np.unique(gid[gid >= 0])
+    assert len(present) < 256, 'look kit: more than 255 elements in a view'
+    e = np.fliplr(np.where(gid >= 0, np.searchsorted(present, gid) + 1, 0)).astype(np.uint8)
+    pad = np.pad(e, 1)
+    nbs = (pad[:-2, 1:-1], pad[2:, 1:-1], pad[1:-1, :-2], pad[1:-1, 2:])
+    edge = (e > 0) & np.any([nb != e for nb in nbs], 0)
+    ring = np.zeros(e.shape, np.uint8)
+    for nb in nbs:
+        ring = np.where((ring == 0) & (e == 0) & (nb > 0) & wall, nb, ring)
+    return dict(elem=e, edge=edge, ring=ring.astype(np.uint8), elnames=el['names'][present], elkinds=el['kind'][present])
+
+
+def render(k, params, q=None):
+    """A kit's full-canvas greys and ledge mask with these knobs (q: the thresholds of the
+    look's percentiles, the kit's own by default). The reference the web client and the
+    3DS repeat step for step; the bank style has its own, render_bank()."""
+    p = normal(params)
+    q = k['q'] if q is None else q
+    small, bg = k['small'], k['bg']
+    strong = q[1] + (q - q[1]) * p['contrast'] - p['brightness'] * (q[2] - q[0]) / 4
+    plain = quantise(small, q)
+    if p['crisp']:
+        small = small + p['crisp'] * (k['mode'] - small)          # towards the commonest sample
+    if p['matter']:
+        # each material's grain calmed and its mean moved towards its target (materials())
+        s_ = p['matter']
+        sel = k['mat'] >= 0
+        mm, tt = k['matM'][k['mat'][sel]], k['matT'][k['mat'][sel]]
+        small = small.copy()
+        small[sel] = mm + (1 - s_ / 2) * (small[sel] - mm) + s_ * (tt - mm)
+    if p['light']:
+        small = small - p['light'] * k['side'] * (q[2] - q[0]) / 4  # + : the left-facing walls lighter
+    if p['colour']:
+        # the source's saturation, centred on the map's own median: + darkens the vivid
+        # colours and lightens the pale ones (a quarter of the 25-82 spread a step at 0.5)
+        small = small - p['colour'] * (k['sat'] - k['med']) * (q[2] - q[0]) / 2
+    g = quantise(small, strong)
+    if p['shadow']:
+        # the walls' black threshold alone, 15 points of their black share a step (+ =
+        # fewer blacks): walls turned from the source's light go black (Mandalia's +x
+        # walls, 76-86 %), the floors keep their greys
+        wall = k['wall']
+        if wall.any():
+            share = float((small[wall] <= strong[0]).mean()) * 100
+            shade = strong.copy()
+            shade[0] = min(np.percentile(small[wall], min(100.0, max(0.0, share - 15 * p['shadow']))),
+                           shade[1] - 1e-6)
+            g[wall] = quantise(small[wall], shade)
+    g[bg] = 0
+    # the water: wet tiles' tops, and on a map not shipped the disc's water palettes too
+    # (falls, banks' sides; a shipped bank keeps the recipe it was built with)
+    water = k['water']
+    g[water] = plain[water]
+    for pal, step in p['offsets'].items():
+        sel = (k['pal'] == int(pal)) & ~bg
+        g[sel] = np.clip(g[sel].astype(int) + step, 0, 3)
+    if p['seams']:
+        g[k['seam']] = np.minimum(g[k['seam']] + 1, 3)
+    t = np.concatenate([[0], treatments(p, k['elnames'], k['elkinds'])])
+    if t.any():
+        # the wall elements, each by its treatment: fill (a door black, a window dark grey
+        # in a white frame, timber black where the wall is light) or contour (the rip kept,
+        # its edge black inside and its ring white outside, as the sprites' outline)
+        kd = np.concatenate([[255], k['elkinds']])
+        e, r = k['elem'], k['ring']
+        te, ke = t[e], kd[e]
+        g[(te == 2) & (ke == 2) & (g <= 1)] = 3
+        g[(te == 2) & (ke == 0)] = 3
+        g[(te == 2) & (ke == 1)] = 2
+        g[(te == 1) & k['edge']] = 3
+        g[te == 3] = np.minimum(g[te == 3] + 1, 3)          # one grey darker
+        g[te == 4] = np.maximum(g[te == 4].astype(int) - 1, 0)   # one grey lighter
+        g[te == 5] = np.where(g[te == 5] <= 1, 0, 3)        # contrast: the greys pushed to white or black
+        tr, kr = t[r], kd[r]
+        g[(tr == 1) | ((tr == 2) & (kr == 1))] = 0
+    mask = np.zeros(g.shape, bool)
+    if p['style'] in ('c2', 'c2-light'):
+        # isometric_style.outline's colours on its visibility-tested ledges; a ledge pixel
+        # on the background stays black, as in the shipped banks (prepare_iso never
+        # re-blanks them)
+        mask = k['ledge'].copy()
+        g[mask] = np.where(g[mask] >= (1 if p['style'] == 'c2-light' else 2), 0, 3)
+    if k['outline_default'] if p['outline'] is None else p['outline']:
+        g[k['outline']] = 0                   # the decor's white silhouette wins over the ledges
+    r = k['rim'] if p['rim'] is None else p['rim']
+    if r:
+        g[(k['rimd'] > 0) & (k['rimd'] <= r)] = 3
+    return g, mask
+
+
+def render_bank(k, params):
+    """The bank style on the window: the shipped greys, the palette offsets on the covered
+    pixels, the rim around the coverage."""
+    p = normal(params)
+    top, rows = k['top'], k['rows']
+    pal = k['pal'][top:top + rows]
+    g = k['bank'].copy()
+    for key_, step in p['offsets'].items():
+        sel = (pal == int(key_)) & k['cover']
+        g[sel] = np.clip(g[sel].astype(int) + step, 0, 3)
+    if k['outline_default'] if p['outline'] is None else p['outline']:
+        g[k['outline'][top:top + rows]] = 0
+    r = k['rim'] if p['rim'] is None else p['rim']
+    if r:
+        g[(k['rimb'] > 0) & (k['rimb'] <= r)] = 3
+    return g
+
+
+def overlay(m, rot):
+    """The preview units on the window as a plane: 0 nothing, 1 + the grey (0 white .. 3
+    black) of a unit pixel -- ms.draw_units on the TI side, which the look never moves."""
+    top, rows = window(m, rot)
+    sentinel = np.full((rows, extract.SC_W), 7, np.uint8)
+    drawn = ms.draw_units(sentinel, m, rot, ms.record(m)['units'], ms.source_view(m, rot)['diag'][top:top + rows],
+                          True)
+    out = np.zeros(drawn.shape, np.uint8)
+    for i, v in enumerate(ms.GREYS):
+        out[drawn == v] = i + 1
+    return out
+
+
+def kit_bytes(m, rot, units=True):
+    """The kit of view rot as the clients read it, little-endian:
+        'T3LK' u16 version, u16 W, u16 H (the canvas), u16 top, u16 rows (the window),
+        u8 flags (1: a bank, 2: u32 indices, 4: the decor outline on by default), u8 default rim,
+        u32 pairs,
+        f64 q0 q1 q2 (the default percentiles' thresholds), f64 median saturation,
+        u32 length of the zlib stream, u16 materials, u16 elements, then the stream:
+        f64 luminance[pairs], f64 saturation[pairs], f64 commonest sample[pairs] (each distinct
+        triple once),
+        u16|u32 pair index[H*W], u8 bits[H*W] (1 background, 2 wall, 4 water, 8 ledge,
+        16 covered by the bank, 32 the decor's white silhouette), i8 palette[H*W], u8 rim[H*W] (low nibble: rim step,
+        high: the bank's), u8 extra[H*W] (bits 0-1 bank grey, 4-6 unit pixel 1 + grey),
+        f64 material mean[materials], f64 material target[materials], u8 material[H*W]
+        (0 none, else 1 + its index), u8 marks[H*W] (1 wall facing left, 2 right, 4 seam,
+        8 an element's edge), u8 element kind[elements] (0 door P, 1 window F, 2 timber C),
+        u16 element number[elements] (P3: kind 0, number 3), u8 element[H*W] (0 none, else
+        1 + its index), u8 ring[H*W] (the element whose ring this wall pixel is, same).
+    Bank planes and the units live on the window's rows of the canvas."""
+    import struct
+    import zlib
+    mk = ('kitb', m, rot, units, _polyset(m), json.dumps([extract.decision(m, 'underside'), extract.decision(m, 'crop'),
+                                                         ms.record(m)['units'] if units else None], default=str))
+    with _mem_lock:
+        if mk in _mem:
+            return _mem[mk]
+    k = kit(m, rot)
+    H, W = k['small'].shape
+    top, rows = k['top'], k['rows']
+    pairs, idx = np.unique(np.stack([k['small'], k['sat'], k['mode']], -1).reshape(-1, 3), axis=0, return_inverse=True)
+    wide = len(pairs) > 0xFFFF
+    bits = (k['bg'] * 1 | k['wall'] * 2 | k['water'] * 4 | k['ledge'] * 8 | k['outline'] * 32).astype(np.uint8)
+    rimd = k['rimd'].astype(np.uint8).copy()
+    extra = np.zeros((H, W), np.uint8)
+    if 'bank' in k:
+        bits[top:top + rows] |= (k['cover'] * 16).astype(np.uint8)
+        rimd[top:top + rows] |= (k['rimb'] << 4).astype(np.uint8)
+        extra[top:top + rows] |= k['bank'].astype(np.uint8)
+    if units:
+        extra[top:top + rows] |= (overlay(m, rot) << 4).astype(np.uint8)
+    marks = ((k['side'] < 0) * 1 | (k['side'] > 0) * 2 | k['seam'] * 4 | k['edge'] * 8).astype(np.uint8)
+    body = b''.join([pairs[:, 0].astype('<f8').tobytes(), pairs[:, 1].astype('<f8').tobytes(),
+                     pairs[:, 2].astype('<f8').tobytes(),
+                     idx.reshape(-1).astype('<u4' if wide else '<u2').tobytes(), bits.tobytes(),
+                     k['pal'].astype(np.int8).tobytes(), rimd.tobytes(), extra.tobytes(),
+                     k['matM'].astype('<f8').tobytes(), k['matT'].astype('<f8').tobytes(),
+                     (k['mat'] + 1).astype(np.uint8).tobytes(), marks.tobytes(),
+                     k['elkinds'].astype(np.uint8).tobytes(),
+                     np.asarray([int(n[1:]) for n in k['elnames']], '<u2').tobytes(),
+                     k['elem'].astype(np.uint8).tobytes(), k['ring'].astype(np.uint8).tobytes()])
+    assert len(k['matM']) < 256, 'look kit: more than 255 materials'
+    z = zlib.compress(body, 6)
+    head = b'T3LK' + struct.pack('<HHHHHBBI4dIHH', KIT_VERSION, W, H, top, rows, ('bank' in k) | 2 * wide | 4 * k['outline_default'],
+                                 k['rim'], len(pairs), *k['q'], k['med'], len(z), len(k['matM']), len(k['elnames']))
+    with _mem_lock:
+        _mem[mk] = head + z
+    return head + z
+
+
+def wire(params):
+    """A look on one line for the console (map.txt lookp= / lookseed=, studio_3ds.inc
+    st_parse_look): style index;contrast;brightness;shadow;colour;rim (-1 default);outline
+    (-1 default);matter;crisp;light;seams;features (0 off, 1 contour, 2 fill);1 when the kit
+    computes it;palette:step,...;element=treatment,... (P3=2: 0 off, 1 contour, 2 fill)
+    -- floats in repr, read back exactly."""
+    p = normal(params)
+    return '%d;%r;%r;%r;%r;%d;%d;%r;%r;%r;%d;%d;%d;%s;%s' % (
+        STYLES.index(p['style']), p['contrast'], p['brightness'], p['shadow'], p['colour'],
+        -1 if p['rim'] is None else p['rim'], -1 if p['outline'] is None else p['outline'], p['matter'],
+        p['crisp'], p['light'], p['seams'], p['features'], local(p),
+        ','.join('%s:%d' % kv for kv in sorted(p['offsets'].items())),
+        ','.join('%s=%d' % (n, TREATMENTS.index(t)) for n, t in p['elements'].items()))
+
+
+def local(params):
+    """Whether a client can compute this look from the kit alone (the default percentiles;
+    every other knob is the kit's arithmetic)."""
+    return normal(params)['percentiles'] == DEFAULT['percentiles']
+
+
+rim = extract.rim                       # the game's rim (views() draws the same)
+
+
+def front_masks(diag):
+    """The two frontmost depth masks of each 8-pixel byte, as extract.views() packs them."""
+    h = diag.shape[0]
+    mk, dd = np.zeros(diag.shape, bool), diag.copy()
+    for _ in range(2):
+        thr = dd.reshape(h, extract.SC_W // 8, 8).max(2)
+        front = (dd == np.repeat(thr, 8, 1)) & (dd >= 0)
+        mk |= front
+        dd = np.where(front, -1, dd)
+    return mk
+
+
+def row_costs(front):
+    """Each row's ragged-depth bytes (fft.c depth_rows): 4 + four planes over its even span."""
+    out = np.full(front.shape[0], 4)
+    for y in range(front.shape[0]):
+        nz = np.nonzero(np.packbits(front[y]))[0]
+        if len(nz):
+            out[y] += 4 * (((int(nz[-1]) + 2) & ~1) - (int(nz[0]) & ~1))
+    return out
+
+
+def window(m, rot=None):
+    """(top, rows) of map m's scene window, the same for its four views: a shipped map's own,
+    else the crop decision (rows, offset below the first lit row), else the whole content
+    when it fits SC_HMAX, else the SC_HMAX rows that cost the least depth over the worst view
+    (the census's cheapest window)."""
+    if m in ms.SHIPPED:
+        return ms.SHIPPED[m]['top'], ms.shipped_view(m, 0)['rows']
+    k = ('win', m, _polyset(m), json.dumps(ms.decision(m, 'crop')))
+    with _mem_lock:
+        if k in _mem:
+            return _mem[k]
+    fronts = [front_masks(np.fliplr(base(m, r)['diag'])) for r in range(4)]
+    lit = [np.nonzero(f.any(1))[0] for f in fronts]
+    lo = min(int(x[0]) for x in lit if len(x))
+    hi = max(int(x[-1]) for x in lit if len(x)) + 1
+    crop = ms.decision(m, 'crop')
+    if crop:
+        rows, off = crop
+        out = (lo + off, rows)
+    elif hi - lo <= ms.SC_HMAX:
+        out = (lo, hi - lo)
+    else:
+        costs = np.max([row_costs(f) for f in fronts], 0)
+        sums = np.convolve(costs[lo:hi], np.ones(ms.SC_HMAX, int), 'valid')
+        out = (lo + int(np.argmin(sums)), ms.SC_HMAX)
+    with _mem_lock:
+        _mem[k] = out
+    return out
+
+
+def view(m, rot, params=None):
+    """The preview bank of view rot: what an export with these decisions would ship (grey,
+    coverage, ragged depth bytes on the window), without writing a bank. Style 'bank': the
+    shipped bank itself, with the offsets applied on top.
+
+    Kept in memory per look and geometry, read-only: a 3DS push asks the verdict several
+    times and each asked the four views again, half a second each for the ledges
+    (isometric_style.outline) -- 5 to 8 s of a push that sent 4 KB of text (2026-12-09)."""
+    p = normal(params)
+    k = ('view', m, rot, key(p), _polyset(m), json.dumps([extract.decision(m, 'underside'),
+                                                           extract.decision(m, 'crop')]))
+    with _mem_lock:
+        if k in _mem:
+            return _mem[k]
+    out = _view(m, rot, p)
+    for a in out.values():
+        if isinstance(a, np.ndarray):
+            a.flags.writeable = False
+    with _mem_lock:
+        if sum(1 for x in _mem if x[0] == 'view') > 256:
+            for x in [x for x in _mem if x[0] == 'view']:
+                del _mem[x]
+        _mem[k] = out
+    return out
+
+
+def _view(m, rot, p):
+    top, rows = window(m, rot)
+    diag = np.fliplr(base(m, rot)['diag'])
+    if p['style'] == 'bank':
+        if m not in ms.SHIPPED:
+            raise ValueError('look: map %d has no shipped bank' % m)
+        s = ms.shipped_view(m, rot)
+        pal = np.fliplr(base(m, rot)['pal'])[top:top + rows]
+        g = render_bank(kit(m, rot), p)
+        return dict(grey=g, ledges=np.zeros(g.shape, bool), cover=s['cover'], depth=s['depth'],
+                    rows=rows, width=s['width'], top=top, pal=pal)
+    g, mask = grey(m, rot, p)
+    front = front_masks(diag)[top:top + rows]
+    return dict(grey=g[top:top + rows], ledges=mask[top:top + rows], cover=(diag >= 0)[top:top + rows],
+                depth=int(row_costs(front).sum()), rows=rows, width=extract.SC_W, top=top,
+                pal=np.fliplr(base(m, rot)['pal'])[top:top + rows])
+
+
+# ---------------------------------------------------------------- the scores
+
+SCORE_FR = dict(balance='équilibre des gris', edges='arêtes / pixel', step='écart moyen entre voisins',
+                materials='séparation des matières', relief='relief lisible', units='contraste unités',
+                specks='points isolés', score='note')
+
+
+def scores(m, v, units=None):
+    """Numbers a look is judged on (the auto mode ranks variants by `score`):
+      balance   entropy of the four greys over the map, 0..1 (1: equal shares);
+      edges     share of map pixels whose right or lower neighbour differs;
+      step      mean grey difference between neighbours (texture strength);
+      materials share of palette boundaries drawn as a grey change;
+      relief    share of ledge pixels that differ from both sides' greys;
+      units     mean |grey under a unit's feet - the outline's white| over the roster's
+                tiles: a mid or dark floor keeps the white outline readable;
+      specks    share of map pixels alone in their grey among their 8 neighbours (detail
+                under 2 px, which the LCD loses).
+    score = a weighted sum, higher is better; the weights are a starting point, the user's
+    verdicts are what tune them."""
+    g = v['grey'].astype(int)
+    on = v['cover']
+    n = max(int(on.sum()), 1)
+    hist = np.bincount(g[on], minlength=4) / n
+    nzh = hist[hist > 0]
+    balance = float(-(nzh * np.log(nzh)).sum() / np.log(4))
+    dx = (g[:, 1:] != g[:, :-1]) & on[:, 1:] & on[:, :-1]
+    dy = (g[1:] != g[:-1]) & on[1:] & on[:-1]
+    edges = float((dx.sum() + dy.sum()) / n)
+    step = float((np.abs(np.diff(g, axis=1))[on[:, 1:] & on[:, :-1]].sum()
+                  + np.abs(np.diff(g, axis=0))[on[1:] & on[:-1]].sum()) / (2 * n))
+    pal = v['pal'].astype(int)
+    bx = (pal[:, 1:] != pal[:, :-1]) & (pal[:, 1:] >= 0) & (pal[:, :-1] >= 0)
+    materials = float(((g[:, 1:] != g[:, :-1]) & bx).sum() / max(int(bx.sum()), 1))
+    lm = v['ledges']
+    if lm.any():
+        ys, xs = np.nonzero(lm[1:-1, 1:-1])
+        ys, xs = ys + 1, xs + 1
+        here = g[ys, xs]
+        relief = float(((here != g[ys - 1, xs]) & (here != g[ys + 1, xs])
+                        | (here != g[ys, xs - 1]) & (here != g[ys, xs + 1])).mean())
+    else:
+        relief = 0.0
+    pad = np.pad(g, 1, constant_values=-1)
+    same = sum((pad[1 + dy_:1 + dy_ + g.shape[0], 1 + dx_:1 + dx_ + g.shape[1]] == g).astype(int)
+               for dy_ in (-1, 0, 1) for dx_ in (-1, 0, 1) if dy_ or dx_)
+    specks = float(((same == 0) & on).sum() / n)
+    unit = 0.0
+    if units:
+        vals = []
+        for u in units:
+            try:
+                sx, sy = ms.project(m, v.get('rot', 0), u['x'] + .5, u['z'] + .5, ms.tile(m, u['x'], u['z'])['h'])
+            except Exception:
+                continue
+            sx, sy = int(sx), int(sy)
+            patch = g[max(sy - 2, 0):sy + 3, max(sx - 6, 0):sx + 7]
+            if patch.size:
+                vals.append(float(np.mean(patch)) / 3)
+        unit = float(np.mean(vals)) if vals else 0.0
+    score = 2 * balance + 1.5 * min(edges / .35, 1) + materials + relief + .6 * unit - 6 * specks \
+        - abs(step - .55)
+    return dict(balance=round(balance, 3), edges=round(edges, 3), step=round(step, 3),
+                materials=round(materials, 3), relief=round(relief, 3), units=round(unit, 3),
+                specks=round(specks, 4), score=round(score, 3))
+
+
+def grid(m, rot=0, styles=None, contrasts=(.45, .65, .85), brightness=(-1, 0, 1), extra=None):
+    """The variants the auto mode compares: every style x contrast x brightness on view rot
+    (the record's offsets kept), each with its scores. Sorted best first."""
+    current = normal(ms.decision(m, 'look'))
+    out = []
+    styles = styles or [s for s in STYLES if s != 'bank' or m in ms.SHIPPED]
+    for s in styles:
+        for c in (contrasts if s != 'bank' else (current['contrast'],)):
+            for br in (brightness if s != 'bank' else (0,)):
+                p = dict(current, style=s, contrast=c, brightness=br)
+                v = view(m, rot, p)
+                v['rot'] = rot
+                out.append(dict(params=normal(p), key=key(p), scores=scores(m, v, ms.record(m)['units']),
+                                current=key(p) == key(current)))
+    out.sort(key=lambda r: -r['scores']['score'])
+    return out
+
+
+def auto(m, rot=0, author='claude'):
+    """The auto mode ("la baguette magique"): rank the variants and, when the best is not
+    the look in force, PROPOSE it (the user approves; a locked look refuses). Claude reads
+    the variant sheet before trusting the numbers: they find a candidate, the eye decides."""
+    g = grid(m, rot)
+    best = g[0]
+    cur = next((r for r in g if r['current']), None)
+    out = dict(best=best, current=cur, proposed=False, ranked=g)
+    if cur is None or best['key'] != cur['key']:
+        params = {k: v for k, v in best['params'].items() if v != DEFAULT[k]}
+        why = 'auto, vue %d : note %.3f contre %.3f pour le look en vigueur (%s)' % (
+            rot, best['scores']['score'], cur['scores']['score'] if cur else float('nan'),
+            ', '.join('%s %s' % (SCORE_FR[k], v) for k, v in best['scores'].items() if k != 'score'))
+        ms.decide(m, 'look', params, author, note=why)
+        out['proposed'] = True
+    return out
+
+
+def sheet(m, rot, ranked, n=6, scale=1):
+    """The variants side by side with their scores (the user and Claude judge on this)."""
+    from PIL import Image, ImageDraw, ImageFont
+    try:
+        font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 11)
+    except OSError:
+        font = ImageFont.load_default()
+    pics = []
+    for r in ranked[:n]:
+        v = view(m, rot, r['params'])
+        pics.append((Image.fromarray(ms.GREYS[v['grey']]), r))
+    w, h = pics[0][0].size
+    cols = 3
+    out = Image.new('RGB', (cols * (w + 8) + 8, -(-len(pics) // cols) * (h + 40) + 8), 'white')
+    d = ImageDraw.Draw(out)
+    for i, (img, r) in enumerate(pics):
+        x, y = 8 + (i % cols) * (w + 8), 8 + (i // cols) * (h + 40)
+        out.paste(img.convert('RGB'), (x, y + 32))
+        p, s = r['params'], r['scores']
+        d.text((x, y), '#%d %s c%.2f b%+g%s  note %.3f' % (i + 1, p['style'], p['contrast'], p['brightness'],
+                                                         ' *' if r['current'] else '', s['score']),
+               fill='black', font=font)
+        d.text((x, y + 15), 'gr %.2f ar %.2f mat %.2f rel %.2f un %.2f pts %.3f'
+               % (s['balance'], s['edges'], s['materials'], s['relief'], s['units'], s['specks']),
+               fill=(80, 80, 80), font=font)
+    if scale > 1:
+        out = out.resize((out.width * scale, out.height * scale), Image.NEAREST)
+    return out

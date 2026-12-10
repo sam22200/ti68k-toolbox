@@ -3,7 +3,9 @@
 The user's side is the web client (`fft-studio serve`); both read and write the same records
 (games/fft/manifest/maps/NNN.json) and log every change to games/fft/x/studio/events.jsonl.
 
-  fft-studio serve [--port 8091]          the server and web client, on the LAN
+  fft-studio serve [--port 8091] [--3ds [--host IP:PORT]]
+                                          the server and web client, on the LAN; --3ds also
+                                          runs the 3DS sync (web and console interchangeable)
   fft-studio maps                         every map: light, worst-view margin, open notes
   fft-studio inventory [--all]            every map of the census, problem maps first (not ripped yet)
   fft-studio catalog [--pack P] [--tag T] [--kind K] [--state S] [--all]
@@ -15,10 +17,26 @@ The user's side is the web client (`fft-studio serve`); both read and write the 
   fft-studio show N                       a map's verdict: problems and actions, numbers
   fft-studio notes [N] [--all]            the user's notes still open (what to do next)
   fft-studio reply N ID TEXT [--done]     answer a note (and close it)
-  fft-studio note N VIEW X Y TEXT         pin a note yourself (VIEW: ps1:2, ti:0)
+  fft-studio note N VIEW X Y TEXT         pin a note yourself (VIEW: ps1:2, ti:0; X Y -1 -1: the whole map)
   fft-studio decide N KEY VALUE [--note]  propose a decision (the user approves it)
   fft-studio measure N --underside keep|drop   a variant's depth, kept in the record
-  fft-studio render N ps1|ti ROT OUT.png [--no-units] [--scale S]
+  fft-studio open N                       give a catalogue map its record: it opens in the views
+  fft-studio look N [--style S] [--contrast C] [--brightness B] [--offset PAL:+1]...
+                                          propose a TI look (shown at once as a preview)
+  fft-studio variants N [--rot R] [--out PNG]   every look variant ranked by its scores
+  fft-studio auto N [--rot R] [--out PNG] the auto mode: propose the best-scored look
+  fft-studio apply N                      build the four banks from the decisions (x/studio/build)
+  fft-studio visibility N [--png DIR]     units hidden per tile and view, heads cut, floors
+  fft-studio undo N | redo N              the last decision change undone / redone
+  fft-studio render N ps1|ti|shipped|heat ROT OUT.png [--no-units] [--scale S] [--look JSON]
+  fft-studio push-3ds N [--host IP:PORT]  the map on the 3DS's Studio screen (PS1 top, TI bottom)
+  fft-studio pull-3ds [--host IP:PORT]    the notes written on the 3DS, into the records
+  fft-studio sync [--host IP:PORT] [--once] [--map N]
+                                          the two-way sync: console notes/decisions/requests in,
+                                          record changes out (only the files that changed)
+  fft-studio 3ds ACT [K=V ...] [--shot DIR]   one action of the console's Studio mode (QA):
+                                          state open close swap rot zoom pan tap side note page
+                                          ask decide progress shot
   fft-studio units N                      the preview units; --set FILE.json to replace
   fft-studio check [N...]                 record = extract.py, handedness, banks = golden
   fft-studio events [--tail 20]           the change log
@@ -54,6 +72,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
     p = sub.add_parser('serve'); p.add_argument('--port', type=int, default=8091)
+    p.add_argument('--3ds', dest='tds', action='store_true'); p.add_argument('--host')
     sub.add_parser('maps')
     p = sub.add_parser('inventory'); p.add_argument('--all', action='store_true')
     p = sub.add_parser('catalog'); p.add_argument('--pack'); p.add_argument('--tag'); p.add_argument('--kind')
@@ -75,9 +94,43 @@ def main():
     p.add_argument('value'); p.add_argument('--note', default='')
     p = sub.add_parser('measure'); p.add_argument('map', type=int)
     p.add_argument('--underside', choices=('keep', 'drop'), required=True)
-    p = sub.add_parser('render'); p.add_argument('map', type=int); p.add_argument('kind', choices=('ps1', 'ti'))
+    p = sub.add_parser('render'); p.add_argument('map', type=int)
+    p.add_argument('kind', choices=('ps1', 'ti', 'shipped', 'heat'))
     p.add_argument('rot', type=int); p.add_argument('out'); p.add_argument('--no-units', action='store_true')
-    p.add_argument('--scale', type=int, default=2)
+    p.add_argument('--scale', type=int, default=2); p.add_argument('--look')
+    p = sub.add_parser('open'); p.add_argument('map', type=int)
+    p = sub.add_parser('elements'); p.add_argument('map', type=int)
+    p = sub.add_parser('look'); p.add_argument('map', type=int); p.add_argument('--style')
+    p.add_argument('--contrast', type=float); p.add_argument('--brightness', type=float)
+    p.add_argument('--rim', type=int, help='black rim in TI px, 0-4 (unset: 2 without underside)')
+    p.add_argument('--shadow', type=float, help='walls\' black threshold, -2..2 steps (+ = lighter)')
+    p.add_argument('--colour', type=float, help='source saturation folded in, -2..2 steps (+ = vivid darker, pale lighter)')
+    p.add_argument('--matter', type=float, help='materials pulled apart before quantising, 0..1 (quarters)')
+    p.add_argument('--crisp', type=float, help='towards each pixel\'s commonest source sample, 0..1')
+    p.add_argument('--light', type=float, help='a side light, -2..2 (+ = from the left)')
+    p.add_argument('--seams', choices=('on', 'off'), help='a darker line on material borders')
+    p.add_argument('--features', choices=('off', 'contour', 'fill', 'dark', 'light', 'contrast', 'on'),
+                   help='every wall element (doors, windows, timber): contour (on) keeps the rip with a black edge and a white ring, '
+                        'fill paints it, dark / light one grey darker / lighter, contrast its greys to white or black')
+    p.add_argument('--element', action='append', default=[],
+                   help='one element\'s or a kind\'s treatment, NAME=TREATMENT|auto (P3=fill, C=off: every timber; '
+                        'names: fft-studio elements N)')
+    p.add_argument('--outline', choices=('on', 'off', 'auto'), help='the decor cards\' white silhouette (auto: on unless shipped)')
+    p.add_argument('--percentiles'); p.add_argument('--offset', action='append', default=[])
+    p.add_argument('--reset', action='store_true'); p.add_argument('--note', default='')
+    for name in ('variants', 'auto'):
+        p = sub.add_parser(name); p.add_argument('map', type=int); p.add_argument('--rot', type=int, default=0)
+        p.add_argument('--out')
+    p = sub.add_parser('apply'); p.add_argument('map', type=int)
+    p = sub.add_parser('visibility'); p.add_argument('map', type=int); p.add_argument('--png')
+    p = sub.add_parser('undo'); p.add_argument('map', type=int)
+    p = sub.add_parser('redo'); p.add_argument('map', type=int)
+    p = sub.add_parser('push-3ds'); p.add_argument('map', type=int); p.add_argument('--host')
+    p = sub.add_parser('pull-3ds'); p.add_argument('--host')
+    p = sub.add_parser('sync'); p.add_argument('--host'); p.add_argument('--once', action='store_true')
+    p.add_argument('--map', type=int)
+    p = sub.add_parser('3ds'); p.add_argument('act'); p.add_argument('params', nargs='*'); p.add_argument('--host')
+    p.add_argument('--shot')
     p = sub.add_parser('units'); p.add_argument('map', type=int); p.add_argument('--set')
     p = sub.add_parser('check'); p.add_argument('maps', type=int, nargs='*')
     p = sub.add_parser('events'); p.add_argument('--tail', type=int, default=20)
@@ -85,7 +138,7 @@ def main():
 
     if a.cmd == 'serve':
         import server
-        server.serve(a.port)
+        server.serve(a.port, three_ds=a.tds, host=a.host)
     elif a.cmd == 'maps':
         for m in ms.maps():
             print('%s %03d %-24s %s' % (MARK[m['light']], m['map'], m['name'],
@@ -148,28 +201,40 @@ def main():
         print('  RESULT %s: %s' % (ms.LIGHT_FR[v['light']], v['result']['headline']))
         for i in v['result']['items']:
             print('    - ' + i)
-        print('  depth %s / %d (worst view %d, margin %d); rows %s; archive %d; water tiles %d'
-              % (v['depth'], v['depth_max'], v['worst_view'], v['spare'], v['rows'], v['archive'], v['water_tiles']))
+        print('  depth %s / %d (worst view %d, margin %d); rows %s; archive %s; water tiles %d%s'
+              % (v['depth'], v['depth_max'], v['worst_view'], v['spare'], v['rows'],
+                 v['archive'] if v['archive'] is not None else '? (apply)', v['water_tiles'],
+                 '' if v['shipped'] else ' [preview]'))
         for p in v['problems']:
             print('  %s %s' % (MARK[p['level']], p['text']))
             for act in p['actions']:
                 print('        -> %s %s' % (act['label'], {k: w for k, w in act.items() if k != 'label'}))
         for k, d in ms.record(a.map)['decisions'].items():
-            print('  decision %-14s %-22s %s (%s)%s' % (k, json.dumps(d['value']), d['state'], d.get('author'),
-                                                     '' if d.get('applied', True) else ' NOT APPLIED'))
+            flag = '' if not v['shipped'] or d.get('applied') else (' BUILT, NOT SHIPPED' if d.get('built')
+                                                                       else ' NOT IN THE BANK')
+            print('  decision %-14s %-30s %s (%s)%s' % (k, json.dumps(d['value'], ensure_ascii=False)[:30],
+                                                     d['state'], d.get('author'), flag))
+        if v.get('built'):
+            b = v['built']
+            print('  built %s: depth %s, archive %d, same as shipped %s' % (b['at'], b['depth'], b['archive'],
+                                                                           b.get('same_as_shipped')))
+        print('  history: %d to undo, %d to redo' % (v['undo'], v['redo']))
     elif a.cmd == 'notes':
-        for m in ([a.map] if a.map is not None else list(ms.SHIPPED)):
+        for m in ([a.map] if a.map is not None else ms.opened()):
             for n in ms.record(m)['annotations']:
                 if a.all or n['state'] == 'open':
                     print('%03d #%d [%s] %s %s%s: %s' % (m, n['id'], n['state'], n['view'], n['kind'],
                                                        ' tile %(x)d,%(z)d' % n['tile'] if n.get('tile') else '',
                                                        n['text']))
+                    if n.get('context'):
+                        print('       (%s)' % ms.context_text(n['context']))
                     for r in n['replies']:
                         print('       %s: %s' % (r['author'], r['text']))
     elif a.cmd == 'reply':
         ms.reply(a.map, a.id, a.text, 'claude', 'done' if a.done else None)
     elif a.cmd == 'note':
-        print(json.dumps(ms.annotate(a.map, a.view, a.x, a.y, a.text, a.kind, 'claude'), ensure_ascii=False))
+        print(json.dumps(ms.annotate(a.map, a.view, a.x if a.x >= 0 else None, a.y if a.y >= 0 else None,
+                                     a.text, a.kind, 'claude'), ensure_ascii=False))
     elif a.cmd == 'decide':
         print(json.dumps(ms.decide(a.map, a.key, value(a.value), 'claude', note=a.note), ensure_ascii=False))
     elif a.cmd == 'measure':
@@ -177,9 +242,135 @@ def main():
         print('underside=%s: depth %s, worst %d, margin %d' % (a.underside, d, max(d), ms.DEPTH_MAX - max(d)))
     elif a.cmd == 'render':
         from PIL import Image
-        img = Image.fromarray(ms.picture(a.map, a.kind, a.rot, not a.no_units))
+        if a.kind == 'heat':
+            import visibility
+            img = Image.fromarray(visibility.heatmap(a.map, a.rot))
+        else:
+            img = Image.fromarray(ms.picture(a.map, a.kind, a.rot, not a.no_units,
+                                             value(a.look) if a.look else None))
         img.resize((img.width * a.scale, img.height * a.scale), Image.NEAREST).save(a.out)
         print(a.out)
+    elif a.cmd == 'open':
+        r = ms.open_map(a.map, 'claude')
+        print('%03d %s: record %s, %d unit(s)' % (a.map, r['name'], ms.record_path(a.map), len(r['units'])))
+    elif a.cmd == 'elements':
+        import look
+        el = look.elements(a.map)
+        own = look.normal(ms.decision(a.map, 'look'))
+        tr = look.treatments(own, [str(n) for n in el['names']], el['kind'])
+        views = {}
+        for rot in range(4):
+            for gi in set(el['g%d' % rot].tolist()):
+                views.setdefault(gi, []).append(rot)
+        for i, n in enumerate(el['names']):
+            print('%-5s %-9s vues %-8s %s' % (n, ('porte', 'fenêtre', 'colombage')[el['kind'][i]],
+                                             ','.join(map(str, views.get(i, []))),
+                                             look.TREATMENTS[tr[i]] + ('' if str(n) in own['elements'] else ' (auto)')))
+        print('%d éléments' % len(el['names']))
+    elif a.cmd == 'look':
+        import look
+        if not (a.reset or a.percentiles or a.offset
+                or any(getattr(a, k) is not None for k in ('style', 'contrast', 'brightness', 'rim', 'shadow', 'colour',
+                                                            'matter', 'crisp', 'light', 'seams', 'features', 'outline'))
+                or a.element):
+            print(look.describe(ms.decision(a.map, 'look'), a.map))    # no option: read only
+            sys.exit(0)
+        cur = {} if a.reset else dict(look.normal(ms.decision(a.map, 'look')))
+        for k in ('style', 'contrast', 'brightness', 'rim', 'shadow', 'colour', 'matter', 'crisp', 'light'):
+            if getattr(a, k) is not None:
+                cur[k] = getattr(a, k)
+        if a.seams:
+            cur['seams'] = int(a.seams == 'on')
+        if a.features:
+            cur['features'] = 1 if a.features == 'on' else look.TREATMENTS.index(a.features)
+        els = dict(cur.get('elements', {}))
+        for e in a.element:
+            n, t = e.split('=')
+            if t == 'auto':
+                els.pop(n, None)
+            else:
+                els[n] = t
+        cur['elements'] = els
+        if a.outline:
+            cur['outline'] = dict(on=1, off=0, auto=None)[a.outline]
+        if a.percentiles:
+            cur['percentiles'] = [float(x) for x in a.percentiles.split(',')]
+        offs = dict(cur.get('offsets', {}))
+        for o in a.offset:
+            pal, step = o.split(':')
+            offs[str(int(pal))] = int(step)
+        cur['offsets'] = offs
+        print(json.dumps(ms.decide(a.map, 'look', cur, 'claude', note=a.note), ensure_ascii=False))
+    elif a.cmd in ('variants', 'auto'):
+        import look
+        if a.cmd == 'auto':
+            r = look.auto(a.map, a.rot)
+            ranked = r['ranked']
+            print('auto: %s' % ('proposed %s (score %.3f)' % (json.dumps(r['best']['params'], ensure_ascii=False),
+                                                               r['best']['scores']['score'])
+                                if r['proposed'] else 'the look in force is already the best'))
+        else:
+            ranked = look.grid(a.map, a.rot)
+        for i, r in enumerate(ranked):
+            p = r['params']
+            print('%2d %-8s c%.2f b%+.0f %s %s' % (i + 1, p['style'], p['contrast'], p['brightness'],
+                                                  '*' if r['current'] else ' ', json.dumps(r['scores'])))
+        if a.out:
+            look.sheet(a.map, a.rot, ranked).save(a.out)
+            print(a.out)
+    elif a.cmd == 'apply':
+        import build
+        i = build.apply(a.map, 'claude')
+        print('built %s: depth %s (margin %d), archive %d bytes, same as shipped %s'
+              % (i['dir'], i['depth'], i['spare'], i['archive'], i['same_as_shipped']))
+    elif a.cmd == 'visibility':
+        import visibility
+        r = visibility.measure(a.map)
+        print('%03d: %d standable tiles' % (a.map, r['tiles']))
+        for v in r['views']:
+            print('  view %(view)d: %(lost)d tile(s) more than half hidden, %(heads_cut)d head(s) cut, '
+                  'mean hidden %(mean_hidden).2f, %(white_floor)d on a white floor' % v)
+        print('  never seen in any view: %s' % (r['never_seen'] or 'none'))
+        for u in r['roster']:
+            print('  %-12s %d,%d hidden %s%s' % (u['name'], u['x'], u['z'], u['hidden'],
+                                                ' head cut %s' % u['head_cut'] if any(u['head_cut']) else ''))
+        if a.png:
+            from PIL import Image
+            Path(a.png).mkdir(parents=True, exist_ok=True)
+            for rot in range(4):
+                img = Image.fromarray(visibility.heatmap(a.map, rot, r))
+                img.resize((img.width * 2, img.height * 2), Image.NEAREST).save(Path(a.png) / ('heat-%d.png' % rot))
+            print(a.png)
+    elif a.cmd in ('undo', 'redo'):
+        step = (ms.undo if a.cmd == 'undo' else ms.redo)(a.map, 'claude')
+        print('%s %s -> %s' % (a.cmd, step['key'], json.dumps(ms.record(a.map)['decisions'][step['key']]['value'],
+                                                                ensure_ascii=False)))
+    elif a.cmd == 'push-3ds':
+        import tds
+        print(json.dumps(tds.push(a.map, a.host), ensure_ascii=False))
+    elif a.cmd == 'pull-3ds':
+        import tds
+        print(json.dumps(tds.pull(a.host), ensure_ascii=False))
+    elif a.cmd == 'sync':
+        import tds
+        if a.once:
+            print(json.dumps(tds.sync_once(a.host, a.map), ensure_ascii=False, default=str))
+        else:
+            if a.map is not None:
+                tds.FOLLOW[tds.target(a.host)[0]] = a.map
+            tds.sync(a.host, log=lambda t: print(t, flush=True))
+    elif a.cmd == '3ds':
+        import tds
+        kv = dict(x.split('=', 1) for x in a.params)
+        if a.act == 'shot':
+            r = tds.shot(a.shot or '.', a.host)
+        elif a.act == 'state':
+            r = tds.state(a.host)
+        elif a.act == 'lookcheck':                # the console's own looks against the PC's
+            r = tds.look_check(a.host)
+        else:
+            r = tds.act(a.act, a.host, **kv)
+        print(json.dumps(r, ensure_ascii=False))
     elif a.cmd == 'units':
         if a.set:
             ms.set_units(a.map, json.loads(Path(a.set).read_text()), 'claude')
@@ -188,7 +379,7 @@ def main():
         bad = 0
         for m in a.maps or list(ms.SHIPPED):
             lines, errors = ms.check(m)
-            print('%03d %s' % (m, ms.SHIPPED[m]['name']))
+            print('%03d %s' % (m, ms.info(m)['name']))
             for line in lines:
                 print('  ' + line)
             for e in errors:
