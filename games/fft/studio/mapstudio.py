@@ -707,9 +707,9 @@ def seed(m):
         'orientations': dict(value=[0, 1, 2, 3], note='all four views ship', **legacy),
         'water': dict(value=s['water'], note=s['water_source'], **art) if s else
                  dict(zip(('value', 'note'), water_seed(m)), **art),
-        'water_tone': dict(value='dark', note='the shipped water: texture split light/dark at its '
+        'water_tone': dict(value='texture', note='the shipped water: texture split light/dark at its '
                            'median, slow white glints (water-and-falls.md)', **art) if s else
-                      dict(value='light', note='lit water by default (user 2026-12-10: "clair et lente")', **art),
+                      dict(value='light', note='light grey under white glints by default (user 2026-12-10)', **art),
         'look': dict(value={'style': 'bank'} if m == 56 else {},
                      note='Orbonne ships the opening\'s own quantiser (opening_assets)' if m == 56 else
                      'C2, approved 2026-11-23: Gariland\'s recipe (studio/look.py)',
@@ -771,7 +771,7 @@ def record(m):
         if k not in rec['decisions']:            # a decision added after the record was made
             rec['decisions'][k] = fresh[k]
         d = rec['decisions'][k]
-        if k in ('water', 'water_tone') and d.get('author') == 'approved art' and m not in SHIPPED:
+        if k in ('water', 'water_tone') and d.get('author') == 'approved art' and (m not in SHIPPED or k == 'water_tone'):
             d.update(value=fresh[k]['value'], note=fresh[k]['note'])   # the seed follows the detection
         d['applied'] = m in SHIPPED and d.get('value') == fresh[k]['value']
         d['built'] = k in built and built[k] == d.get('value')
@@ -1057,7 +1057,8 @@ DECISIONS = {
     'underside': ('keep', 'drop'),
     'orientations': None,          # a list of kept views
     'water': ('still', 'rapid', 'falls', 'static', 'none'),   # calm, twice as fast, ropes, frozen, none
-    'water_tone': ('dark', 'light'),     # the shipped dark water, or lit (white / light grey, glints XOR)
+    'water_tone': ('light', 'dark', 'scales-light', 'scales-dark', 'texture'),   # flat light / dark grey, the scales
+                                                   # (white / light grey + darker scales), the look's texture (shipped)
     'crop': None, 'props_dropped': None,
     'look': None,                  # studio/look.py knobs: style, percentiles, contrast, brightness, offsets
     'weather': WEATHERS,           # rain.inc's drops for rain and the storms; snow/lightning not coded yet

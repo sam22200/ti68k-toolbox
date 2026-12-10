@@ -1184,15 +1184,33 @@ def render_bank(k, params):
 WOB = np.array([0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, -1, -1, -1, -1, -1])
 
 
-def water_frame(bits, unit, top, g, t, mode='still', tone='dark'):
+TONE_GREY = {'light': 1, 'dark': 2}   # the water's surface (user 2026-12-10: a constant grey under white glints)
+TONE_SCALES = {'scales-light': (0, 1), 'scales-dark': (1, 2)}   # (base, scale): Lenalia's water (user 2026-12-10)
+
+
+def water_surface(g, wet, tone):
+    """The water's surface in one flat grey (user 2026-12-10: "light grey with white waves",
+    whatever the look gives the PS1 texture): light 1, dark 2; 'texture' keeps the look's
+    greys (the shipped maps' water); the scales keep the texture in two greys, its white the
+    base and every darker grey a scale: scales-light white with light-grey scales, scales-dark
+    light grey with dark-grey scales. In place on g, which it returns."""
+    if tone in TONE_GREY:
+        g[wet] = TONE_GREY[tone]
+    elif tone in TONE_SCALES:
+        base, scale = TONE_SCALES[tone]
+        g[wet] = np.where(g[wet] > 0, scale, base)
+    return g
+
+
+def water_frame(bits, unit, top, g, t, mode='still', tone='light'):
     """Frame t (the TI's 30 fps) of the battle's water over a view's final greys g (window
     rows, units drawn), as the decisions `water` and `water_tone` say -- what the Studio
     clients play over the TI picture (web/lookkit.js water, tools/ti3ds/src/lookkit.h
     lookkit_water: the same arithmetic). bits and unit are the kit's whole canvas (bits 4
     water top, 64 falling face; unit pixels are never touched). draw_glints: 2-px dashes
     on even rows at even columns, phase ((x/2)+3(y/2))&3, one every 8 frames (rapid 4,
-    static 0), cleared white on both tones; lit water also takes its surface one grey lighter
-    (never white: that is the glints'), dark water keeps the look's. falls also
+    static 0), cleared white on every tone; the surface flat (water_surface): light grey,
+    dark grey, or the look's own texture ('texture', the shipped water). falls also
     pours the ropes of WATERFALL.md on the falling faces, one pixel down every 2 frames."""
     g = g.copy()
     if mode not in ('still', 'rapid', 'static', 'falls'):
@@ -1210,9 +1228,7 @@ def water_frame(bits, unit, top, g, t, mode='still', tone='dark'):
     start = wet & right & (y % 2 == 0) & (x % 2 == 0) & ((((x >> 1) + 3 * (y >> 1)) & 3) == ph)
     dash = start.copy()
     dash[:, 1:] |= start[:, :-1]
-    if tone == 'light':                 # lit water (user 2026-12-10): the surface one grey lighter, never white
-        lit = wet & (g > 1)
-        g[lit] -= 1
+    water_surface(g, wet, tone)
     g[dash] = 0
     if fall.any():
         i = y - (t >> 1) + 5 * (x >> 3)

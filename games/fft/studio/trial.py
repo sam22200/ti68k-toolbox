@@ -370,15 +370,14 @@ def play(chapter, spec_path, keep, views=(0, 1, 2, 3)):
 def natives(m, made):
     """The battle's native animations this map gets (fft.c draw_glints, rain.inc), read back
     from the descriptor the package installs, and the Studio's that the battle cannot play
-    yet (user 2026-12-10: rapid water, the light tone and the falls ropes exist only in the
-    Studio's preview and, for the falls, the scene player)."""
-    water, tone, weather = ms.decision(m, 'water') or 'none', ms.decision(m, 'water_tone') or 'dark', made['weather']
+    yet (user 2026-12-10: rapid water and the falls ropes exist only in the Studio's preview
+    and, for the falls, the scene player; the surface's tone is baked into the banks)."""
+    water, tone, weather = ms.decision(m, 'water') or 'none', ms.decision(m, 'water_tone') or 'light', made['weather']
     glints = [sum(made['glints'][r]) for r in made['keep']]      # the views shipped
     out = dict(water=water, tone=tone, weather=weather, glints=glints, rain=weather_code(m) >= 2,
                has_water=ms.water_tiles(m) > 0)
     out['missing'] = [x for x in (
         'eau %s' % ('rapide' if water == 'rapid' else 'en cascade') if water in ('rapid', 'falls') else None,
-        'eau claire' if tone == 'light' and water not in ('none', 'static') else None,
         'météo %s' % weather if weather in ('snow',) else None) if x]
     out['fails'] = []
     if out['has_water'] and water in ('still', 'rapid') and 0 in glints:
@@ -551,6 +550,8 @@ def _o(n):
 
 
 WATER_FR = dict(still='lente', rapid='rapide', falls='cascade', static='figée', none='aucune')
+TONE_FR = {'light': 'eau gris clair', 'dark': 'eau gris foncé', 'scales-light': 'eau à écailles claires',
+           'scales-dark': 'eau à écailles foncées', 'texture': 'eau texturée (livrée)'}
 
 
 def report(res):
@@ -599,13 +600,13 @@ def report(res):
     if n:
         played = []
         if n['has_water']:
-            played.append('reflets %s (%s par vue)' % ('blancs, eau sombre' if n['tone'] == 'dark' else 'eau claire',
+            played.append('reflets blancs, %s (%s par vue)' % (TONE_FR.get(n['tone'], n['tone']),
                                                      '/'.join(map(str, n['glints']))))
         if n['rain']:
             played.append('pluie 24 gouttes')
         add('ok', 'Animations natives', ', '.join(played) or 'aucune (carte sèche, sans pluie)')
         if n['has_water']:
-            add('info', 'Eau décidée', '%s, %s' % ('sombre' if n['tone'] == 'dark' else 'claire', WATER_FR.get(n['water'], n['water'])))
+            add('info', 'Eau décidée', '%s, %s' % (TONE_FR.get(n['tone'], n['tone']), WATER_FR.get(n['water'], n['water'])))
         if n['missing']:
             add('warn', 'Pas jouées en combat', ', '.join(n['missing']))
     k = res.get('package')

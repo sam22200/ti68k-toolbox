@@ -47,7 +47,10 @@ typedef struct { char key[24], value[64], author[24], note[120], wire[200]; } St
 typedef struct { char name[44], note[112]; LookParams lp; int ok; } StAlt;   /* a look proposed */
 #define ST_ALTS 4
 static StAlt st_alts[ST_ALTS];
-static int st_prop_on = -1;                  /* a proposed look shown "après" on the Décisions page */
+static int st_prop_on = -1;                  /* a proposal shown "après" on the Décisions page */
+static int st_prop_wet = -1, st_prop_tone;   /* a water proposal's preview: the water and tone it replaced */
+static int st_prop_pic(int i);
+static int st_dec_top(void);
 static int st_nalts, st_alt_on = -1;         /* the looks proposed, the one previewed here (-1 none) */
 /* the blind duel (studio/duel.txt, games/fft/studio/duel.py): page 6, one look on each screen,
    never named; the votes go to the PC one by one, the last one adopts the winner there */
@@ -102,8 +105,14 @@ static LookKit st_kit[4];                   /* the views' look kits (studio/lk-R
 static const u16 st_c565[4] = { 0xFFFF, 0xAD55, 0x52AA, 0x0000 };   /* the TI's greys 255 170 85 0 */
 static int st_wtiles;                       /* map.txt wtiles=: the map's water tiles (the Look page's water row) */
 static int st_keep = 15;                    /* map.txt keep=: the views the map ships, a bit each (decision orientations) */
-static int st_water, st_water_lit, st_water_key = -1;   /* map.txt water= (0 none 1 still 2 rapid 3 static
-                                               4 falls) and watertone=: played over the TI picture */
+static int st_water, st_water_tone, st_water_key = -1;  /* map.txt water= (0 none 1 still 2 rapid 3 static
+                                               4 falls) and watertone= (0 texture 1 light 2 dark 3 scales-light
+                                               4 scales-dark): played over the TI picture */
+static const char *const ST_TONE_FR[5] = { "Eau texturée", "Eau claire", "Eau sombre", "Écailles cl.", "Écailles fo." };
+static int st_tone_of(const char *v)
+{
+    return !strcmp(v, "light") ? 1 : !strcmp(v, "dark") ? 2 : !strcmp(v, "scales-light") ? 3 : !strcmp(v, "scales-dark") ? 4 : 0;
+}
 static LookParams st_lp_force;             /* the look in force, back after a proposed look's preview */
 static LookParams st_lp, st_lp_seed;        /* the look in force (map.txt lookp=), the map's starting one */
 static int st_lp_ok, st_lp_seed_ok;         /* the kits compute them (the default percentiles) */
@@ -341,7 +350,7 @@ static const char *studio_load(void)
     st_name[0] = st_light[0] = st_head[0] = 0;
     st_map = -1;
     st_lp_ok = st_lp_seed_ok = 0;
-    st_water = st_water_lit = st_wtiles = 0;
+    st_water = st_water_tone = st_wtiles = 0;
     st_keep = 15;
     if (!(f = fopen(ROOT "/studio/map.txt", "r"))) return "rien de poussé : sur le PC, fft-studio push-3ds N";
     while (fgets(line, sizeof line, f)) {
@@ -359,7 +368,7 @@ static const char *studio_load(void)
             static const char *modes[5] = { "none", "still", "rapid", "static", "falls" };
             for (st_water = 4; st_water > 0 && strcmp(v, modes[st_water]); st_water--) ;
         }
-        else if (!strcmp(line, "watertone")) st_water_lit = !strcmp(v, "light");
+        else if (!strcmp(line, "watertone")) st_water_tone = st_tone_of(v);
         else if (!strcmp(line, "wtiles")) st_wtiles = atoi(v);
         else if (!strcmp(line, "keep")) {
             const char *c;
@@ -499,7 +508,7 @@ static const char *studio_load(void)
             st_trial_wait = 0;
         }
     }
-    st_prop_on = -1;
+    st_prop_on = st_prop_wet = -1;
     st_nalts = 0;
     if ((f = fopen(ROOT "/studio/looks.txt", "r"))) {
         while (st_nalts < ST_ALTS && fgets(line, sizeof line, f)) {
@@ -764,7 +773,7 @@ static void st_duel_pic(int s, int x0, int y0, int area_w, int area_h)
             int ix = x - st_ox[rot], g;
             if (ix < 0 || ix >= kt->W) { pset(x0 + x, y0 + y, RGB(255, 255, 255)); continue; }
             g = st_dg[s][iy * kt->W + ix];
-            if (st_water) g = lookkit_water(kt, g, ix, iy, st_tick >> 1, st_water, st_water_lit);
+            if (st_water) g = lookkit_water(kt, g, ix, iy, st_tick >> 1, st_water, st_water_tone);
             pset(x0 + x, y0 + y, st_c565[g]);
         }
     }
@@ -833,7 +842,7 @@ static u16 st_wpx(const u16 *px, int w, int ix, int iy)
     int g;
     if (!st_wkit) return c;
     for (g = 0; g < 3 && st_c565[g] != c; g++) ;
-    return st_c565[lookkit_water(st_wkit, g, ix, iy, st_tick >> 1, st_water, st_water_lit)];
+    return st_c565[lookkit_water(st_wkit, g, ix, iy, st_tick >> 1, st_water, st_water_tone)];
 }
 #define ST_PX(px, w, ix, iy) (st_wkit ? st_wpx(px, w, ix, iy) : (px)[(iy) * (w) + (ix)])
 
@@ -972,6 +981,18 @@ static void studio_draw_top(void)
     }
     if (st_page == 5) k = st_look_more == 2 ? 0 : 1;   /* the Look page: the TI view above its knobs,
                                                           the PS1 one with its elements named */
+    if (st_page == 1 && st_dec_top()) {       /* a proposal changes the picture: the TI view, avant | après */
+        const char *on = st_prop_on >= 0 ? st_props[st_prop_on].key : NULL;
+        int w;
+        st_picture(1, 0, 0, TOP_W, SCR_H);
+        if (on) snprintf(t, sizeof t, "Après : %s proposé · vue %d", on, st_rot);
+        else snprintf(t, sizeof t, "Avant : en vigueur · vue %d (touche Après)", st_rot);
+        w = text_w(&font_small, t);
+        round_rect(4, 4, w + 12, 16, 7, on ? RGB(150, 90, 0) : RGB(20, 20, 24));
+        text(&font_small, 10, 5, t, C_TXT);
+        target(bot_img, BOT_W);
+        return;
+    }
     if (st_page == 1 || st_page == 2 || st_page == 4 || st_page == 7) {
         st_sheet();
         target(bot_img, BOT_W);
@@ -1010,7 +1031,7 @@ static void studio_draw_decisions(void)
     for (i = 0; i < st_nprops && i < 3; i++) {
         int y = 32 + i * 38;
         round_border(4, y, 312, 34, 6, C_SURF, C_BORDER);
-        int cmp = st_props[i].wire[0] && st_lp_ok;     /* a look: avant | après on the picture */
+        int cmp = st_prop_pic(i);                       /* a look or the water: avant | après, on the top screen */
         snprintf(t, sizeof t, "%s = %s", st_props[i].key, st_props[i].value);
         text_wrap(&font_bold, 10, y + 2, cmp ? 162 : 220, 1, t, C_TXT);
         text_wrap(&font_small, 10, y + 18, cmp ? 162 : 220, 1, st_props[i].note[0] ? st_props[i].note : st_props[i].author, C_MUTED);
@@ -1348,11 +1369,10 @@ static void studio_draw_look(void)
         button(150, 156, 100, 24, st_lp.volumes == 2 ? "+ plis" : st_lp.volumes ? "silhouettes" : "✕ non", 0);
         button(254, 156, 58, 24, st_lp.fold == 1 ? "1 gris" : st_lp.fold == 2 ? "2 gris" : "plein", 0);   /* look fold */
         button(8, 184, 70, 24, "↶", 0); button(82, 184, 70, 24, "↷", 0);
-        if (st_wtiles) {                     /* the water's animation: claire / sombre x lente / rapide */
-            char w[48];
-            snprintf(w, sizeof w, "Eau : %s · %s", st_water_lit ? "claire" : "sombre",
-                     st_water == 2 ? "rapide" : st_water == 1 ? "lente" : st_water == 4 ? "cascade" : st_water == 3 ? "figée" : "aucune");
-            button(156, 184, 156, 24, w, 0);
+        if (st_wtiles) {                     /* the water's animation: its tone, then its pace */
+            button(156, 184, 100, 24, ST_TONE_FR[st_water_tone], 0);
+            button(260, 184, 52, 24, st_water == 2 ? "rapide" : st_water == 1 ? "lente" : st_water == 4 ? "cascade"
+                                    : st_water == 3 ? "figée" : "aucune", 0);
         }
         text_wrap(&font_small, 10, 212, 300, 1, st_look_line("réglage en vigueur : renvoie la carte depuis le PC"), C_MUTED);
         text_wrap(&font_small, 10, 225, 300, 1, "Transformations du PS1 avant les 4 gris : calculées ici.", C_MUTED);
@@ -1576,12 +1596,60 @@ static void st_back_waiting(const char *pending, const char *done)
     st_dirty_top = 1; bot_dirty = 1;
 }
 
+/* a proposal the picture shows (user 2026-12-10: see what a decision does before deciding):
+   a look, or the water's animation or tone */
+static int st_prop_pic(int i)
+{
+    if (i < 0 || i >= st_nprops) return 0;
+    if (st_props[i].wire[0]) return st_lp_ok;
+    return st_wtiles && (!strcmp(st_props[i].key, "water") || !strcmp(st_props[i].key, "water_tone"));
+}
+
+/* the Décisions page shows the TI view on the top screen while a proposal there changes it */
+static int st_dec_top(void)
+{
+    int i;
+    for (i = 0; i < st_nprops && i < 3; i++) if (st_prop_pic(i)) return 1;
+    return 0;
+}
+
+/* the preview off: the look and the water in force again */
+static void st_prop_off(void)
+{
+    if (st_prop_on < 0) return;
+    if (st_prop_wet >= 0) { st_water = st_prop_wet; st_water_tone = st_prop_tone; st_prop_wet = -1; st_water_key = -1; }
+    else { st_lp = st_lp_force; st_local_look(); }
+    st_prop_on = -1; st_dirty_top = 1;
+}
+
+/* Après on proposal i: the picture as it would be */
+static int st_prop_show(int i)
+{
+    const StProp *q = &st_props[i];
+    if (q->wire[0]) {
+        LookParams lp;
+        if (!st_parse_look(q->wire, &lp)) return 0;
+        st_lp = lp; st_prop_on = i; st_dirty_top = 1;
+        return st_local_look();
+    }
+    st_prop_wet = st_water; st_prop_tone = st_water_tone; st_prop_on = i;
+    if (!strcmp(q->key, "water_tone")) st_water_tone = st_tone_of(q->value);
+    else {
+        static const char *modes[5] = { "none", "still", "rapid", "static", "falls" };
+        int m;
+        for (m = 4; m > 0 && strcmp(q->value, modes[m]); m--) ;
+        st_water = m;
+    }
+    st_water_key = -1; st_dirty_top = 1;
+    return 1;
+}
+
 static void st_decide(int i, const char *state)
 {
     char key[24];
     if (i < 0 || i >= st_nprops) return;
     snprintf(key, sizeof key, "%s", st_props[i].key);
-    if (st_prop_on >= 0) { st_lp = st_lp_force; st_prop_on = -1; st_local_look(); }
+    st_prop_off();
     st_out("decision", "key", st_props[i].key, "state", state, 0, NULL);
     memmove(&st_props[i], &st_props[i + 1], sizeof *st_props * (size_t)(st_nprops - i - 1));
     st_nprops--;
@@ -1594,17 +1662,20 @@ static void st_decide(int i, const char *state)
     }
 }
 
-/* the Look page's water setting (user 2026-12-10): sombre lente -> sombre rapide -> claire
-   lente -> claire rapide; played here at once, the PC records it (decisions water, water_tone) */
-static void st_water_next(void)
+/* the Look page's water setting (user 2026-12-10): the tone cycles claire -> sombre ->
+   écailles claires -> écailles foncées (the shipped texture is left by the first touch),
+   the pace lente <-> rapide; played here at once, the PC records both (decisions water_tone,
+   water) */
+static void st_water_set(int tone, int pace)
 {
-    int i = st_water == 1 || st_water == 2 ? (st_water_lit * 2 + st_water - 1 + 1) & 3 : 0;
-    char v[16];
-    snprintf(v, sizeof v, "%s/%s", i >= 2 ? "light" : "dark", i & 1 ? "rapid" : "still");
+    static const char *tones[5] = { "texture", "light", "dark", "scales-light", "scales-dark" };
+    char v[32], said[64];
+    snprintf(v, sizeof v, "%s/%s", tones[tone], pace == 2 ? "rapid" : "still");
     if (st_out("water", "value", v, NULL, NULL, 0, NULL)) { st_say("écriture SD impossible"); return; }
     st_saving++;                                 /* the animation is the console's: the PC only saves it */
-    st_water = (i & 1) + 1; st_water_lit = i >= 2; st_water_key = -1; st_dirty_top = 1;
-    st_say(i == 0 ? "Eau sombre, lente" : i == 1 ? "Eau sombre, rapide" : i == 2 ? "Eau claire, lente" : "Eau claire, rapide");
+    st_water = pace; st_water_tone = tone; st_water_key = -1; st_dirty_top = 1;
+    snprintf(said, sizeof said, "%s, %s", ST_TONE_FR[tone], pace == 2 ? "rapide" : "lente");
+    st_say(said);
 }
 
 static void studio_touch(int x, int y, int down_edge)
@@ -1768,7 +1839,8 @@ static void studio_touch(int x, int y, int down_edge)
                              st_lp.volumes == 0 ? "Volumes : silhouettes" : st_lp.volumes == 1 ? "Volumes : silhouettes + plis" : "Sans traits de volumes");
             else if (hit(x, y, 8, 184, 70, 24)) { if (!st_out("undo", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Annulé : le PC renvoie la carte"); }
             else if (hit(x, y, 82, 184, 70, 24)) { if (!st_out("redo", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Rétabli : le PC renvoie la carte"); }
-            else if (st_wtiles && hit(x, y, 156, 184, 156, 24)) st_water_next();
+            else if (st_wtiles && hit(x, y, 156, 184, 100, 24)) st_water_set(st_water_tone % 4 + 1, st_water == 2 ? 2 : 1);
+            else if (st_wtiles && hit(x, y, 260, 184, 52, 24)) st_water_set(st_water_tone ? st_water_tone : 1, st_water == 2 ? 1 : 2);
         }
         else if (hit(x, y, 150, 26, 78, 24)) st_look_step("contrast-", "Moins de contraste");
         else if (hit(x, y, 234, 26, 78, 24)) st_look_step("contrast+", "Plus de contraste");
@@ -1826,6 +1898,7 @@ static void studio_touch(int x, int y, int down_edge)
     }
     if (st_page == 1) {
         int i;
+        if (hit(x, y, 262, 3, 54, 20) || hit(x, y, 138, 3, 58, 20) || hit(x, y, 200, 3, 58, 20)) st_prop_off();
         if (hit(x, y, 262, 3, 54, 20)) { st_page = 0; st_dirty_top = 1; }
         if (hit(x, y, 138, 3, 58, 20)) { st_page = 4; st_notes_top = 0; bot_dirty = 1; return; }
         if (hit(x, y, 200, 3, 58, 20)) {               /* the catalogue opens on the current map */
@@ -1850,13 +1923,11 @@ static void studio_touch(int x, int y, int down_edge)
             }
         for (i = 0; i < st_nprops && i < 3; i++) {
             int yy = 32 + i * 38;
-            if (st_props[i].wire[0] && st_lp_ok && hit(x, y, 176, yy + 4, 54, 26)) {
-                LookParams lp;
-                if (st_prop_on == i) { st_lp = st_lp_force; st_prop_on = -1; st_local_look(); st_say("Avant : le look en vigueur"); }
-                else if (st_parse_look(st_props[i].wire, &lp)) {
-                    st_lp = lp; st_prop_on = i;
-                    st_say(st_local_look() ? "Après : le look proposé (pas encore approuvé)" : "Aperçu impossible ici");
-                }
+            if (st_prop_pic(i) && hit(x, y, 176, yy + 4, 54, 26)) {   /* seen on the top screen */
+                int was = st_prop_on;
+                st_prop_off();
+                if (was == i) st_say("Avant : ce qui est en vigueur");
+                else st_say(st_prop_show(i) ? "Après : la proposition (pas encore approuvée), en haut" : "Aperçu impossible ici");
                 bot_dirty = 1; break;
             }
             if (hit(x, y, 234, yy + 4, 38, 26)) { st_decide(i, "approved"); break; }
@@ -2053,7 +2124,7 @@ static void studio_keys(u32 down, u32 held)
         if (key != st_water_key) {                                     /* the screen the TI view is on */
             st_water_key = key;
             if (st_page == 6) { st_dirty_top = 1; bot_dirty = 1; }
-            else if (st_swap || st_page == 5) st_dirty_top = 1; else bot_dirty = 1;
+            else if (st_swap || st_page == 5 || (st_page == 1 && st_dec_top())) st_dirty_top = 1; else bot_dirty = 1;
         }
     }
     if (st_quit_ask && down) {

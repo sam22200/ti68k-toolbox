@@ -52,8 +52,10 @@ LOOKS = [{}, dict(contrast=.35), dict(brightness=-2), dict(brightness=3, contras
          dict(seams=0), dict(seams=2, style='c2-light', colour=1), dict(seams=2, matter=.5, relight_view=3),
          dict(seams=3), dict(seams=3, style='flat', crisp=.5)]
 WATER_MODES = ('none', 'still', 'rapid', 'static', 'falls')
-WATERS = [('still', 'dark', 0), ('still', 'dark', 9), ('rapid', 'light', 4), ('static', 'dark', 37),
-          ('falls', 'light', 51), ('falls', 'dark', 2), ('none', 'dark', 3)]   # mode, tone, frame
+WATERS = [('still', 'dark', 0), ('still', 'texture', 9), ('rapid', 'light', 4), ('static', 'dark', 37),
+          ('falls', 'light', 51), ('falls', 'texture', 2), ('none', 'dark', 3), ('still', 'scales-light', 17),
+          ('rapid', 'scales-dark', 6)]   # mode, tone, frame
+TONES = ('texture', 'light', 'dark', 'scales-light', 'scales-dark')   # the clients' tone numbers (lookkit_water)
 CASES = [(22, 0), (22, 1), (22, 2), (22, 3), (56, 0), (56, 1), (74, 0), (83, 1), (28, 2), (76, 0), (50, 2)]
 
 
@@ -97,7 +99,7 @@ def main():
             for j, (mode, tone, t) in enumerate(WATERS):
                 w = tmp / ('%03d-%d-w%d.exp' % (m, rot, j))
                 w.write_bytes(np.array(ms.GREYS, np.uint8)[look.water_frame(bits, unit, top, grey, t, mode, tone)].tobytes())
-                manifest.append('W %d %d %d %s\n' % (WATER_MODES.index(mode), tone == 'light', t, w))
+                manifest.append('W %d %d %d %s\n' % (WATER_MODES.index(mode), TONES.index(tone), t, w))
         (tmp / 'cases.txt').write_text(''.join(manifest))
         cbin = tmp / 'lookkit_test'
         subprocess.run(['gcc', '-O2', '-Wall', '-o', str(cbin), str(ROOT / 'tools/ti3ds/test/lookkit_test.c'), '-lz',
