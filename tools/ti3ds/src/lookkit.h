@@ -341,4 +341,31 @@ static int lookkit_pixel(const LookKit *k, const unsigned char *greys, int x, in
     int u = k->extra[(unsigned)(k->top + y) * k->W + x] >> 4;
     return u ? u - 1 : greys[y * k->W + x];
 }
+
+/* look.water_frame for one pixel: the grey g of the final picture at (x, y) on frame t (the
+   TI's 30 fps) of the battle's water -- mode 0 none, 1 still, 2 rapid, 3 static, 4 falls;
+   tone 0 dark (white glints), 1 lit (the light plane inverted). draw_glints' 2-px dashes on
+   even rows at even columns, phase ((x/2)+3(y/2))&3, one every 8 frames (rapid 4, static 0)
+   on the water tops (kit bit 4); falls pours WATERFALL.md's ropes on the falling faces (64) */
+static int lookkit_wet(const LookKit *k, int x, int y, int mode)
+{
+    unsigned i = (unsigned)(k->top + y) * k->W + x;
+    return (k->bits[i] & 4) && !(k->extra[i] >> 4) && !(mode == 4 && (k->bits[i] & 64));
+}
+static int lookkit_water(const LookKit *k, int g, int x, int y, int t, int mode, int tone)
+{
+    static const signed char wob[16] = { 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, -1, -1, -1, -1, -1 };
+    unsigned i = (unsigned)(k->top + y) * k->W + x;
+    int cy = k->top + y, x0 = x & ~1, ph;
+    if (mode < 1 || mode > 4 || (k->extra[i] >> 4)) return g;
+    if (mode == 4 && (k->bits[i] & 64)) {
+        int j = cy - (t >> 1) + 5 * (x >> 3), u;
+        u = ((x + wob[((j % 16) + 16) % 16]) % 8 + 8) % 8;
+        return u < 2 + (((j % 14) + 14) % 14 < 6) ? 0 : 1;
+    }
+    ph = mode == 3 ? 0 : (t >> (mode == 2 ? 2 : 3)) & 3;
+    if ((cy & 1) || x0 + 1 >= k->W || (((x0 >> 1) + 3 * (cy >> 1)) & 3) != ph
+        || !lookkit_wet(k, x0, y, mode) || !lookkit_wet(k, x0 + 1, y, mode)) return g;
+    return tone ? g ^ 1 : 0;
+}
 #endif

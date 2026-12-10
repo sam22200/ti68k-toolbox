@@ -2,6 +2,7 @@
    manifest compared with the PC's own picture.
      K kit expect nlooks            a kit file and the pictures expected (GREYS bytes, window)
      L style contrast brightness shadow colour rim outline matter crisp light seams features noff [pal step]... nel [name treatment]... volumes fold
+     W mode tone t expect           the water's frame t over the kit's first expected picture
    Prints the looks that differ; exit 1 when one does. */
 #include <stdio.h>
 #include "../src/lookkit.h"
@@ -43,6 +44,20 @@ int main(int argc, char **argv)
             exp = slurp(ep, &en);
             out = malloc((size_t)k.W * k.rows);
             have = 1; li = 0;
+        } else if (line[0] == 'W' && have) {      /* lookkit_water over the first look's picture */
+            char wp[256];
+            int mode, tone, t, x, y, g, diff = 0;
+            unsigned wn;
+            unsigned char *w;
+            if (sscanf(line, "W %d %d %d %255s", &mode, &tone, &t, wp) != 4 || !(w = slurp(wp, &wn))) { fprintf(stderr, "bad %s", line); return 2; }
+            for (y = 0; y < k.rows; y++)
+                for (x = 0; x < k.W; x++) {
+                    for (g = 0; g < 3 && greys[g] != exp[y * k.W + x]; g++) ;
+                    diff += greys[lookkit_water(&k, g, x, y, t, mode, tone)] != w[y * k.W + x];
+                }
+            looks++;
+            if (diff) { bad++; printf("C %s water %d/%d/%d: %d px differ\n", kp, mode, tone, t, diff); }
+            free(w);
         } else if (line[0] == 'L' && have) {
             LookParams p;
             char *s = line + 2, *e;

@@ -238,3 +238,30 @@ export function rgba(k, greys) {
   }
   return px;
 }
+
+// frame t (the TI's 30 fps) of the battle's water over a view's final greys (window rows,
+// units drawn): look.water_frame, the same arithmetic -- draw_glints' 2-px dashes (a phase
+// every 8 frames, rapid 4, static none), white on dark water, the light plane inverted on lit
+// water; falls also pours WATERFALL.md's ropes on the falling faces (kit bit 64)
+const WOB = [0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, -1, -1, -1, -1, -1];
+const md = (a, n) => ((a % n) + n) % n;
+export function water(k, greys, t, mode, tone) {
+  const out = Uint8Array.from(greys);
+  if (!['still', 'rapid', 'static', 'falls'].includes(mode)) return out;
+  const W = k.W, rows = k.rows, ph = mode === 'static' ? 0 : (t >> (mode === 'rapid' ? 2 : 3)) & 3;
+  const at = (x, y) => (k.top + y) * W + x;
+  const fall = (x, y) => mode === 'falls' && (k.bits[at(x, y)] & 64) && !(k.extra[at(x, y)] >> 4);
+  const wet = (x, y) => (k.bits[at(x, y)] & 4) && !(k.extra[at(x, y)] >> 4) && !fall(x, y);
+  for (let y = 0; y < rows; y++) {
+    const cy = k.top + y;
+    if (!(cy & 1)) for (let x = 0; x + 1 < W; x += 2) {
+      if ((((x >> 1) + 3 * (cy >> 1)) & 3) !== ph || !wet(x, y) || !wet(x + 1, y)) continue;
+      for (const j of [y * W + x, y * W + x + 1]) out[j] = tone === 'dark' ? 0 : out[j] ^ 1;
+    }
+    if (mode === 'falls') for (let x = 0; x < W; x++) if (fall(x, y)) {
+      const i = cy - (t >> 1) + 5 * (x >> 3), u = md(x + WOB[md(i, 16)], 8);
+      out[y * W + x] = u < 2 + (md(i, 14) < 6) ? 0 : 1;
+    }
+  }
+  return out;
+}
