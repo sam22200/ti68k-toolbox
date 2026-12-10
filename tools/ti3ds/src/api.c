@@ -158,6 +158,21 @@ static void do_status(HttpResp *resp)
        host[0] ? ", " : "", host);
 }
 
+/* files the PC wrote into studio/: the Studio's ▼ (studio_3ds.inc st_spinner, user 2026-12-10) */
+volatile unsigned api_studio_rx;
+/* each file's writes (PUT, DELETE), by a hash of its path: the Studio reloads only the files
+   a push changed (studio_load); a collision only costs a reload */
+static volatile unsigned fs_gen[64];
+
+static unsigned fs_slot(const char *rel)
+{
+    unsigned h = 2166136261u;
+    while (*rel) h = (h ^ (unsigned char)*rel++) * 16777619u;
+    return h & 63;
+}
+
+unsigned api_fs_gen(const char *rel) { return fs_gen[fs_slot(rel)]; }
+
 static void do_fs(const HttpReq *req, HttpResp *resp)
 {
     char path[512];
@@ -203,11 +218,24 @@ static void do_fs(const HttpReq *req, HttpResp *resp)
         mkdirs(path);
         if (!(f = fopen(path, "wb"))) { FAIL(500, "cannot write"); return; }
         fwrite(req->body, 1, req->body_len, f); fclose(f);
+        fs_gen[fs_slot(rel)]++;
+        if (!strncmp(rel, "studio/", 7)) api_studio_rx++;
         OK("{\"ok\": true, \"bytes\": %zu}", req->body_len);
     } else if (!strcmp(req->method, "DELETE")) {
         if (unlink(path) && rmdir(path)) { FAIL(404, "no such file"); return; }
+        fs_gen[fs_slot(rel)]++;
         OK("{\"ok\": true}");
     } else FAIL(400, "method");
+}
+
+/* /fs/ on the network thread itself (user 2026-12-10: "nothing sent to the PC may block"; a
+   push froze the Studio while the main loop wrote ~1 MB of pictures to the SD): files only,
+   no calculator or UI state, no log (session_log is the main thread's) */
+void api_fs(const HttpReq *req, HttpResp *resp)
+{
+    const char *tok = config_get("token", "");
+    if (tok[0] && strcmp(tok, req->token)) { FAIL(401, "missing or wrong X-TI3DS-Token (ti-3ds pair)"); return; }
+    do_fs(req, resp);
 }
 
 static void do_config(const HttpReq *req, HttpResp *resp)
