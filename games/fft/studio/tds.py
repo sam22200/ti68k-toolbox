@@ -80,11 +80,11 @@ def _sha(b):
 
 def signature(m):
     """What the console shows of map m, in two parts: the pictures (decisions and units) and
-    the text (light, notes, proposals). A sync re-pushes only the part that changed."""
+    the text (light, notes, proposals, looks proposed, the duel). A sync re-pushes only the part that changed."""
     rec = ms.record(m)
     pics = json.dumps([{k: d['value'] for k, d in rec['decisions'].items()}, rec['units']], sort_keys=True, default=str)
     import catalog as cat                    # the rip state too: Validée / À revoir on the console
-    text = json.dumps([rec['annotations'], rec['decisions'], cat.progress().get(str(m))],
+    text = json.dumps([rec['annotations'], rec['decisions'], cat.progress().get(str(m)), rec.get('looks'), rec.get('duel')],
                       sort_keys=True, default=str)
     return _sha(pics.encode()), _sha(text.encode())
 
@@ -192,11 +192,20 @@ def payload(m, pictures=True):
     files['props.txt'] = ''.join('%s\t%s\t%s\t%s\n' % (k, _flat(json.dumps(d['value'], ensure_ascii=False))[:60],
                                                        _flat(d.get('author')), _flat(d.get('note'))[:110])
                                  for k, d in rec['decisions'].items() if d.get('state') == 'proposed').encode()
+    import look
+    files['looks.txt'] = ''.join('%s\t%s\t%s\n' % (_flat(x['name'])[:40], look.wire(x['params']), _flat(x.get('note', ''))[:110])
+                                 for x in rec.get('looks', [])[:4]).encode()   # the looks proposed (look.propose)
+    d = rec.get('duel')                        # the blind duel, played on the console (duel.py)
+    files['duel.txt'] = ('' if not d else
+                         ''.join('C\t%s\t%s\n' % (_flat(c['name'])[:40], look.wire(c['params'])) for c in d['cands'])
+                         + ''.join('R\t%d\t%d\t%d\t%d\n' % (r['a'], r['b'], r['rot'], r['left']) for r in d['rounds'])
+                         + 'V\t%s\n' % ''.join(d['votes']) + 'I\t%d\n' % d.get('id', 0)).encode()
     files['maps.txt'] = maps_list(m, v)
     files['info.txt'] = info(m, v, rec)
     import look
-    files['map.txt'] = ('map=%d\nname=%s\nlight=%s\nhead=%s\nlook=%s\nlookp=%s\nlookseed=%s\n' % (   # last: the console reads it first
+    files['map.txt'] = ('map=%d\nname=%s\nlight=%s\nhead=%s\nwater=%s\nwatertone=%s\nlook=%s\nlookp=%s\nlookseed=%s\n' % (   # last: the console reads it first
         m, _flat(rec['name']), ms.LIGHT_FR[v['light']], _flat(head)[:190],
+        ms.decision(m, 'water') or 'none', ms.decision(m, 'water_tone') or 'dark',   # played over the TI view
         _flat(look.describe(ms.decision(m, 'look'), m))[:120], look.wire(ms.decision(m, 'look')),
         look.wire(ms.seeded(m)['decisions']['look']['value']))).encode()
     return files
@@ -276,6 +285,18 @@ def pull(host=None):
                 import look
                 look.step(m, o['what'], 'user')
                 done.append('look %s on %03d' % (o['what'], m))
+            elif o['type'] == 'duel':                   # a blind duel's vote ('3:L': round 3, the top screen)
+                import duel
+                draw, _, v = o['vote'].rpartition('/')   # 'ID/3:L': the draw it was cast in
+                draw = int(draw) if draw else None
+                if v == 'start':                         # 'start': a new duel; 'undo': the last vote back
+                    duel.start(m, author='user')
+                elif v == 'undo':
+                    duel.undo(m, draw)
+                else:
+                    at, choice = v.split(':')
+                    duel.vote(m, choice, int(at), 'user', draw)
+                done.append('duel vote %s on %03d' % (o['vote'], m))
             elif o['type'] in ('undo', 'redo'):
                 getattr(ms, o['type'])(m, 'user')
                 done.append('%s on %03d' % (o['type'], m))

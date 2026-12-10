@@ -4,6 +4,7 @@
      studio/ps1-R.bin, ti-R.bin     the four views: "T3TH" u16 w, h, RGB565 little-endian rows
      studio/notes.txt               pins already on the map: id TAB view TAB x TAB y TAB state TAB text
      studio/props.txt               proposals waiting: key TAB value TAB author TAB note
+     studio/looks.txt               looks proposed side by side (look.propose): name TAB wire TAB note
      studio/maps.txt                the maps it may ask for: map TAB light TAB name
      studio/lk-R.bin                each view's look kit (lookkit.h): a Look tap redraws the
                                     TI views here, the PC's pixels, before the PC answers
@@ -38,6 +39,21 @@
 typedef struct { int id, rot, x, y, rn; short rx[ST_REG], ry[ST_REG]; char kind[4], state[12], text[120]; } StPin;
 typedef struct { int map; char light[8], name[44], state[16], pack[8]; } StMap;
 typedef struct { char key[24], value[64], author[24], note[120]; } StProp;
+typedef struct { char name[44], note[112]; LookParams lp; int ok; } StAlt;   /* a look proposed */
+#define ST_ALTS 4
+static StAlt st_alts[ST_ALTS];
+static int st_nalts, st_alt_on = -1;         /* the looks proposed, the one previewed here (-1 none) */
+/* the blind duel (studio/duel.txt, games/fft/studio/duel.py): page 6, one look on each screen,
+   never named; the votes go to the PC one by one, the last one adopts the winner there */
+#define ST_DC 6
+#define ST_DR 40
+static char st_dname[ST_DC][44];
+static LookParams st_dlp[ST_DC];
+static int st_dok[ST_DC], st_nd, st_ndr, st_dround = -1;   /* candidates, rounds, the round drawn */
+static unsigned char st_dra[ST_DR], st_drb[ST_DR], st_drrot[ST_DR], st_drleft[ST_DR];
+static char st_dv[ST_DR + 2];                /* the votes: 'L' top, 'R' bottom, '=' tie */
+static unsigned st_did;                      /* the draw's id: a vote names it (duel.vote draw=) */
+static unsigned char *st_dg[2];              /* the round's two pictures, greys (window rows) */
 static u16 *st_img[2][4];                    /* [0] PS1, [1] TI; row-major RGB565 */
 static int st_w[2][4], st_h[2][4];
 static u16 studio_top[TOP_W * SCR_H];
@@ -65,6 +81,10 @@ static int st_look_at, st_look_n;
 static int st_ez = 1;                       /* SELECT's eight views: zoom x1..x4 ... */
 static float st_ecx = .5f, st_ecy = .5f;    /* ... and their common centre (a share of each view) */
 static LookKit st_kit[4];                   /* the views' look kits (studio/lk-R.bin) */
+static const u16 st_c565[4] = { 0xFFFF, 0xAD55, 0x52AA, 0x0000 };   /* the TI's greys 255 170 85 0 */
+static int st_water, st_water_lit, st_water_key = -1;   /* map.txt water= (0 none 1 still 2 rapid 3 static
+                                               4 falls) and watertone=: played over the TI picture */
+static LookParams st_lp_force;             /* the look in force, back after a proposed look's preview */
 static LookParams st_lp, st_lp_seed;        /* the look in force (map.txt lookp=), the map's starting one */
 static int st_lp_ok, st_lp_seed_ok;         /* the kits compute them (the default percentiles) */
 static int st_sy, st_status_left;            /* zoom 1: first image row on a short area; frames the status stays */
@@ -185,7 +205,6 @@ static int st_parse_look(const char *v, LookParams *p)
 /* the four TI views drawn again from their kits with st_lp (a Look tap): 1 when they were */
 static int st_local_look(void)
 {
-    static const u16 c565[4] = { 0xFFFF, 0xAD55, 0x52AA, 0x0000 };   /* the TI's greys 255 170 85 0 */
     int r, x, y, done = 0;
     if (!st_lp_ok) return 0;
     for (r = 0; r < 4; r++) {
@@ -195,7 +214,7 @@ static int st_local_look(void)
         if (!(g = malloc((size_t)k->W * k->rows))) continue;
         if (!lookkit_render(k, &st_lp, g)) {
             for (y = 0; y < k->rows; y++)
-                for (x = 0; x < k->W; x++) st_img[1][r][y * k->W + x] = c565[lookkit_pixel(k, g, x, y)];
+                for (x = 0; x < k->W; x++) st_img[1][r][y * k->W + x] = st_c565[lookkit_pixel(k, g, x, y)];
             done++;
         }
         free(g);
@@ -243,6 +262,7 @@ static const char *studio_load(void)
     st_name[0] = st_light[0] = st_head[0] = 0;
     st_map = -1;
     st_lp_ok = st_lp_seed_ok = 0;
+    st_water = st_water_lit = 0;
     if (!(f = fopen(ROOT "/studio/map.txt", "r"))) return "rien de poussé : sur le PC, fft-studio push-3ds N";
     while (fgets(line, sizeof line, f)) {
         char *v = strchr(line, '='), *e;
@@ -254,7 +274,12 @@ static const char *studio_load(void)
         else if (!strcmp(line, "light")) snprintf(st_light, sizeof st_light, "%s", v);
         else if (!strcmp(line, "head")) snprintf(st_head, sizeof st_head, "%s", v);
         else if (!strcmp(line, "look")) snprintf(st_look, sizeof st_look, "%s", v);
-        else if (!strcmp(line, "lookp")) st_lp_ok = st_parse_look(v, &st_lp);
+        else if (!strcmp(line, "lookp")) { st_lp_ok = st_parse_look(v, &st_lp); st_lp_force = st_lp; st_alt_on = -1; }
+        else if (!strcmp(line, "water")) {
+            static const char *modes[5] = { "none", "still", "rapid", "static", "falls" };
+            for (st_water = 4; st_water > 0 && strcmp(v, modes[st_water]); st_water--) ;
+        }
+        else if (!strcmp(line, "watertone")) st_water_lit = !strcmp(v, "light");
         else if (!strcmp(line, "lookseed")) st_lp_seed_ok = st_parse_look(v, &st_lp_seed);
     }
     fclose(f);
@@ -327,6 +352,39 @@ static const char *studio_load(void)
             snprintf(q->value, sizeof q->value, "%s", st_field(&p));
             snprintf(q->author, sizeof q->author, "%s", st_field(&p));
             snprintf(q->note, sizeof q->note, "%s", st_field(&p));
+        }
+        fclose(f);
+    }
+    st_nalts = 0;
+    if ((f = fopen(ROOT "/studio/looks.txt", "r"))) {
+        while (st_nalts < ST_ALTS && fgets(line, sizeof line, f)) {
+            char *p = line;
+            StAlt *q = &st_alts[st_nalts++];
+            snprintf(q->name, sizeof q->name, "%s", st_field(&p));
+            q->ok = st_parse_look(st_field(&p), &q->lp) != 0;
+            snprintf(q->note, sizeof q->note, "%s", st_field(&p));
+        }
+        fclose(f);
+    }
+    st_nd = st_ndr = 0; st_dv[0] = 0; st_dround = -1; st_did = 0;
+    if ((f = fopen(ROOT "/studio/duel.txt", "r"))) {
+        while (fgets(line, sizeof line, f)) {
+            char *p = line + 2, *e;
+            if (line[0] == 'C' && line[1] == '\t' && st_nd < ST_DC) {
+                snprintf(st_dname[st_nd], sizeof st_dname[0], "%s", st_field(&p));
+                st_dok[st_nd] = st_parse_look(st_field(&p), &st_dlp[st_nd]) != 0;
+                st_nd++;
+            } else if (line[0] == 'R' && st_ndr < ST_DR) {
+                int a, b, r, l;
+                if (sscanf(p, "%d %d %d %d", &a, &b, &r, &l) == 4 && a < ST_DC && b < ST_DC && r < 4) {
+                    st_dra[st_ndr] = a; st_drb[st_ndr] = b; st_drrot[st_ndr] = r; st_drleft[st_ndr] = l; st_ndr++;
+                }
+            } else if (line[0] == 'I') {
+                st_did = (unsigned)strtoul(p, NULL, 10);
+            } else if (line[0] == 'V') {
+                snprintf(st_dv, sizeof st_dv, "%s", p);
+                if ((e = strpbrk(st_dv, "\r\n"))) *e = 0;
+            }
         }
         fclose(f);
     }
@@ -491,10 +549,150 @@ static void st_outline(const short *xs, const short *ys, int n, int area_w, int 
     }
 }
 
+/* the duel's points (duel.scores: a win 1, a tie half) and its ranking (duel.ranking: the
+   points, then the rounds between the tied ones, then the proposal order) */
+static void st_duel_points(float *pts, int only_pts_eq, float eq, const float *all)
+{
+    int i, n = (int)strlen(st_dv);
+    for (i = 0; i < st_nd; i++) pts[i] = 0;
+    for (i = 0; i < n && i < st_ndr; i++) {
+        int a = st_dra[i], b = st_drb[i], right = st_drleft[i] == a ? b : a;
+        if (only_pts_eq && (all[a] != eq || all[b] != eq)) continue;
+        if (st_dv[i] == '=') { pts[a] += .5f; pts[b] += .5f; }
+        else pts[st_dv[i] == 'L' ? st_drleft[i] : right] += 1;
+    }
+}
+static void st_duel_rank(int *order, float *pts)
+{
+    float head[ST_DC], sub[ST_DC];
+    int i, j;
+    st_duel_points(pts, 0, 0, NULL);
+    for (i = 0; i < st_nd; i++) { st_duel_points(sub, 1, pts[i], pts); head[i] = sub[i]; order[i] = i; }
+    for (i = 1; i < st_nd; i++)
+        for (j = i; j > 0; j--) {
+            int a = order[j - 1], b = order[j];
+            if (pts[b] > pts[a] || (pts[b] == pts[a] && head[b] > head[a])) { order[j - 1] = b; order[j] = a; }
+            else break;
+        }
+}
+
+/* the round's two looks drawn from the view's kit: 1 when they are ready */
+static int st_duel_draw(void)
+{
+    int k = (int)strlen(st_dv), s, x, y;
+    const LookKit *kt;
+    if (k >= st_ndr) return 0;
+    if (st_dround == k) return 1;
+    kt = &st_kit[st_drrot[k]];
+    if (!kt->W) return 0;
+    for (s = 0; s < 2; s++) {
+        int c = s ? (st_drleft[k] == st_dra[k] ? st_drb[k] : st_dra[k]) : st_drleft[k];
+        unsigned char *g = malloc((size_t)kt->W * kt->rows);
+        free(st_dg[s]);
+        st_dg[s] = malloc((size_t)kt->W * kt->rows);
+        if (!g || !st_dg[s] || !st_dok[c] || lookkit_render(kt, &st_dlp[c], g)) { free(g); return 0; }
+        for (y = 0; y < kt->rows; y++)
+            for (x = 0; x < kt->W; x++) st_dg[s][y * kt->W + x] = (unsigned char)lookkit_pixel(kt, g, x, y);
+        free(g);
+    }
+    st_dround = k;
+    return 1;
+}
+
+/* one of the round's pictures at x1 (0 the top screen's, 1 the bottom's), the water playing */
+static void st_duel_pic(int s, int x0, int y0, int area_w, int area_h)
+{
+    int k = (int)strlen(st_dv), rot = st_drrot[k < st_ndr ? k : 0], x, y, r0;
+    const LookKit *kt = &st_kit[rot];
+    char t[48];
+    if (!st_duel_draw()) { text_c(&font_body, x0, y0 + area_h / 2 - 8, area_w, "vue pas encore reçue du PC", C_MUTED); return; }
+    r0 = st_row0(area_h, kt->rows);
+    for (y = 0; y < area_h; y++) {
+        int iy = y - r0;
+        if (iy < 0 || iy >= kt->rows) continue;
+        for (x = 0; x < area_w; x++) {
+            int ix = x - st_ox[rot], g;
+            if (ix < 0 || ix >= kt->W) { pset(x0 + x, y0 + y, RGB(255, 255, 255)); continue; }
+            g = st_dg[s][iy * kt->W + ix];
+            if (st_water) g = lookkit_water(kt, g, ix, iy, st_tick >> 1, st_water, st_water_lit);
+            pset(x0 + x, y0 + y, st_c565[g]);
+        }
+    }
+    snprintf(t, sizeof t, "%s · manche %d / %d · vue %d", s ? "▼ En bas" : "▲ En haut", k + 1, st_ndr, rot);
+    round_rect(x0 + 4, y0 + 4, text_w(&font_small, t) + 12, 16, 7, RGB(20, 20, 24));
+    text(&font_small, x0 + 10, y0 + 5, t, C_TXT);
+}
+
+static void st_duel_vote(const char *v)
+{
+    int k = (int)strlen(st_dv);
+    char w[32];
+    if (!strcmp(v, "start")) { if (!st_out("duel", "vote", "start", NULL, NULL, 0, NULL)) st_say("Duel demandé au PC"); return; }
+    if (!strcmp(v, "undo")) {
+        if (!k || k >= st_ndr) return;
+        st_dv[k - 1] = 0;
+        snprintf(w, sizeof w, "%u/undo", st_did);
+        if (!st_out("duel", "vote", w, NULL, NULL, 0, NULL)) st_say("Dernier vote annulé");
+    } else {
+        if (k >= st_ndr) return;
+        snprintf(w, sizeof w, "%u/%d:%s", st_did, k, v);
+        if (st_out("duel", "vote", w, NULL, NULL, 0, NULL)) { st_say("écriture SD impossible"); return; }
+        st_dv[k] = v[0]; st_dv[k + 1] = 0;
+        st_say(k + 1 == st_ndr ? "Duel fini : le PC adopte le gagnant" : v[0] == '=' ? "Égalité" : v[0] == 'L' ? "Celle du haut" : "Celle du bas");
+    }
+    st_dirty_top = 1; bot_dirty = 1;
+}
+
+static void studio_draw_duel(void)
+{
+    int k = (int)strlen(st_dv), i, order[ST_DC];
+    float pts[ST_DC];
+    char t[120];
+    if (st_ndr && k < st_ndr) {
+        st_duel_pic(1, 0, 0, BOT_W, ST_BAR);
+        fill(0, ST_BAR, BOT_W, SCR_H - ST_BAR, C_BG);
+        button(4, ST_BAR + 4, 100, 30, "▲ Celle du haut", 3);
+        button(108, ST_BAR + 4, 52, 30, "Égal", 0);
+        button(164, ST_BAR + 4, 100, 30, "Celle du bas ▼", 3);
+        button(268, ST_BAR + 4, 48, 30, "↶", 0);
+        return;
+    }
+    fill(0, 0, BOT_W, SCR_H, C_BG);
+    header("Duel à l'aveugle", C_ACCENT);
+    button(262, 3, 54, 20, "Retour", 0);
+    if (!st_ndr) {
+        text_wrap(&font_body, 10, 36, 300, 3, "Pas de duel sur cette carte. Les looks proposés et le C2 par défaut, deux par deux sans leur nom : le gagnant devient le look.", C_MUTED);
+        button(60, 110, 200, 30, st_nalts ? "Lancer un duel" : "Aucun look proposé", st_nalts ? 3 : 1);
+        return;
+    }
+    st_duel_rank(order, pts);
+    snprintf(t, sizeof t, "Gagnant : %s, adopté par le PC (annulable).", st_dname[order[0]]);
+    text_wrap(&font_bold, 10, 30, 300, 2, t, C_TXT);
+    for (i = 0; i < st_nd; i++) {
+        snprintf(t, sizeof t, "%d. %s · %g pt%s", i + 1, st_dname[order[i]], pts[order[i]], pts[order[i]] > 1 ? "s" : "");
+        text_wrap(&font_body, 10, 66 + i * 22, 300, 1, t, i ? C_MUTED : C_TXT);
+    }
+    button(60, 204, 200, 28, "Relancer un duel", 0);
+}
+
+/* the water's frame (lookkit_water, the TI's 30 fps from the console's 60) on a TI pixel */
+static const LookKit *st_wkit;
+static u16 st_wpx(const u16 *px, int w, int ix, int iy)
+{
+    u16 c = px[iy * w + ix];
+    int g;
+    if (!st_wkit) return c;
+    for (g = 0; g < 3 && st_c565[g] != c; g++) ;
+    return st_c565[lookkit_water(st_wkit, g, ix, iy, st_tick >> 1, st_water, st_water_lit)];
+}
+#define ST_PX(px, w, ix, iy) (st_wkit ? st_wpx(px, w, ix, iy) : (px)[(iy) * (w) + (ix)])
+
 static void st_picture(int k, int x0, int y0, int area_w, int area_h)
 {
     const u16 *px = st_img[k][st_rot];
     int w = st_w[k][st_rot], h = st_h[k][st_rot], x, y, i;
+    const LookKit *wk = &st_kit[st_rot];
+    st_wkit = k == 1 && st_water && wk->W == w && wk->rows == h ? wk : NULL;
     if (!px) { text_c(&font_body, x0, y0 + area_h / 2 - 8, area_w, "pas d'image pour cette vue", C_MUTED); return; }
     if (st_zoom == 1) {
         int r0 = st_row0(area_h, h);
@@ -503,7 +701,7 @@ static void st_picture(int k, int x0, int y0, int area_w, int area_h)
             if (iy < 0 || iy >= h) continue;
             for (x = 0; x < area_w; x++) {
                 int ix = x - st_ox[st_rot];
-                pset(x0 + x, y0 + y, ix >= 0 && ix < w ? px[iy * w + ix] : RGB(255, 255, 255));
+                pset(x0 + x, y0 + y, ix >= 0 && ix < w ? ST_PX(px, w, ix, iy) : RGB(255, 255, 255));
             }
         }
     } else {
@@ -511,7 +709,7 @@ static void st_picture(int k, int x0, int y0, int area_w, int area_h)
         for (y = 0; y < area_h; y++)
             for (x = 0; x < area_w; x++) {
                 int ix = sx0 + x / st_zoom, iy = sy0 + y / st_zoom;
-                pset(x0 + x, y0 + y, ix >= 0 && ix < w && iy >= 0 && iy < h ? px[iy * w + ix] : RGB(255, 255, 255));
+                pset(x0 + x, y0 + y, ix >= 0 && ix < w && iy >= 0 && iy < h ? ST_PX(px, w, ix, iy) : RGB(255, 255, 255));
             }
     }
     if (st_page == 5) {                          /* the Look page: the picture alone, no notes */
@@ -613,6 +811,12 @@ static void studio_draw_top(void)
     fill(0, 0, TOP_W, SCR_H, RGB(255, 255, 255));
     if (st_page == 3) {
         st_ensemble(st_swap ? 1 : 0, 0, 0, TOP_W, SCR_H);   /* X swaps here too */
+        target(bot_img, BOT_W);
+        return;
+    }
+    if (st_page == 6) {                       /* the duel: the round's other look */
+        if (st_ndr && (int)strlen(st_dv) < st_ndr) st_duel_pic(0, 40, 0, 320, SCR_H);
+        else text_c(&font_body, 0, SCR_H / 2 - 8, TOP_W, "Duel à l'aveugle", C_MUTED);
         target(bot_img, BOT_W);
         return;
     }
@@ -847,6 +1051,23 @@ static void studio_draw_look(void)
     button(124, 3, 70, 20, st_look_more == 2 ? "◀ Plus" : st_look_more ? "◀ Base" : "Plus ▶", 0);
     button(198, 3, 60, 20, "Défaut", 0); button(262, 3, 54, 20, "Retour", 0);
     if (st_look_more == 2) { studio_draw_elements(); return; }
+    if (st_look_more == 3) {                 /* the looks proposed (look.propose): preview, then pick */
+        int i;
+        if (!st_nalts) text_wrap(&font_body, 10, 36, 300, 2, "Aucun look proposé sur cette carte : demande-les à Claude.", C_MUTED);
+        for (i = 0; i < st_nalts; i++) {     /* four looks: a line of note each */
+            int rh = st_nalts > 3 ? 38 : 51, y = 28 + i * rh, by = y + (rh - 30) / 2;
+            round_border(4, y, 312, rh - 4, 6, st_alt_on == i ? C_BORDER : C_SURF, C_BORDER);
+            text_wrap(&font_bold, 10, y + 3, 196, 1, st_alts[i].name, C_TXT);
+            text_wrap(&font_small, 10, y + 20, 196, st_nalts > 3 ? 1 : 2, st_alts[i].note, C_MUTED);
+            button(208, by, 48, 26, "Voir", st_alt_on == i ? 1 : 0);
+            button(260, by, 52, 26, "Choisir", 3);
+        }
+        button(8, 184, 98, 24, "En vigueur", 0); button(110, 184, 98, 24, "↶ Annuler", 0);
+        button(212, 184, 100, 24, "Duel ▶", st_nalts ? 3 : 1);
+        text_wrap(&font_small, 10, 212, 300, 1, st_look[0] ? st_look : "réglage en vigueur", C_MUTED);
+        text_wrap(&font_small, 10, 225, 300, 1, "Voir : aperçu ici. Choisir : le look. Duel : à l'aveugle.", C_MUTED);
+        return;
+    }
     if (st_look_more) {                      /* the PS1-side transforms (look.py: crisp, light, seams, features) */
         text(&font_bold, 10, 31, "Aplats", C_TXT);
         button(150, 26, 78, 24, "− moins", 0); button(234, 26, 78, 24, "+ plus", 0);
@@ -878,7 +1099,8 @@ static void studio_draw_look(void)
     button(150, 130, 78, 24, "− fondues", 0); button(234, 130, 78, 24, "+ séparées", 0);
     text(&font_bold, 10, 161, "Style", C_TXT);
     button(84, 156, 74, 24, "C2", 0); button(162, 156, 74, 24, "C2 clair", 0); button(240, 156, 74, 24, "Plat", 0);
-    button(8, 184, 148, 24, "↶ Annuler", 0); button(164, 184, 148, 24, "↷ Rétablir", 0);
+    button(8, 184, 98, 24, "↶ Annuler", 0); button(110, 184, 98, 24, "↷ Rétablir", 0);
+    { char t[24]; snprintf(t, sizeof t, "Proposés (%d)", st_nalts); button(212, 184, 100, 24, t, st_nalts ? 1 : 0); }
     text_wrap(&font_small, 10, 212, 300, 1, st_look[0] ? st_look : "réglage en vigueur : renvoie la carte depuis le PC", C_MUTED);
     text_wrap(&font_small, 10, 225, 300, 1, "Chaque réglage redessine les vues TI ici, puis part au PC (annulable).", C_MUTED);
 }
@@ -912,6 +1134,7 @@ static void studio_draw_page(void)
     if (st_page == 2) { fill(0, 0, BOT_W, SCR_H, C_BG); studio_draw_maps(); return; }
     if (st_page == 4) { fill(0, 0, BOT_W, SCR_H, C_BG); studio_draw_notes(); return; }
     if (st_page == 5) { fill(0, 0, BOT_W, SCR_H, C_BG); studio_draw_look(); return; }
+    if (st_page == 6) { studio_draw_duel(); return; }
     if (st_page == 3) {
         st_ensemble(st_swap ? 0 : 1, 0, 0, BOT_W, ST_BAR);
         fill(0, ST_BAR, BOT_W, SCR_H - ST_BAR, C_BG);
@@ -1056,6 +1279,19 @@ static void st_stroke_end(void)
     st_dirty_top = 1; bot_dirty = 1;
 }
 
+/* a choice that matters (a look picked, the map validated): back to the picture at once, the
+   spinner turning, "pending" said until the PC has taken the request, then "done" (user
+   2026-12-10) */
+static char st_confirm[120];
+static void st_back_waiting(const char *pending, const char *done)
+{
+    st_page = 0; st_look_more = 0;
+    snprintf(st_confirm, sizeof st_confirm, "%s", done);
+    st_say(pending);
+    st_status_left = 60 * 60;                    /* held until the PC answers */
+    st_dirty_top = 1; bot_dirty = 1;
+}
+
 static void st_decide(int i, const char *state)
 {
     if (i < 0 || i >= st_nprops) return;
@@ -1070,6 +1306,18 @@ static void studio_touch(int x, int y, int down_edge)
     const char *err;
     if (st_page == 0 && y < ST_BAR && recording != REC_STUDIO && (down_edge || st_drag)) { st_stroke(x, y, down_edge); return; }
     if (!down_edge) return;
+    if (st_page == 6) {
+        int k = (int)strlen(st_dv);
+        if (st_ndr && k < st_ndr) {
+            if (hit(x, y, 4, ST_BAR + 4, 100, 30)) st_duel_vote("L");
+            else if (hit(x, y, 108, ST_BAR + 4, 52, 30)) st_duel_vote("=");
+            else if (hit(x, y, 164, ST_BAR + 4, 100, 30)) st_duel_vote("R");
+            else if (hit(x, y, 268, ST_BAR + 4, 48, 30)) st_duel_vote("undo");
+        } else if (hit(x, y, 262, 3, 54, 20)) { st_page = 5; st_dirty_top = 1; }
+        else if ((!st_ndr && st_nalts && hit(x, y, 60, 110, 200, 30)) || (st_ndr && hit(x, y, 60, 204, 200, 28))) st_duel_vote("start");
+        bot_dirty = 1;
+        return;
+    }
     if (st_page == 3) {
         if (y < ST_BAR) { st_set_rot((x >= BOT_W / 2) + 2 * (y >= ST_BAR / 2)); st_page = 0; st_dirty_top = 1; }
         bot_dirty = 1;
@@ -1091,7 +1339,41 @@ static void studio_touch(int x, int y, int down_edge)
     if (st_page == 5) {
         if (hit(x, y, 262, 3, 54, 20)) { st_page = 0; st_dirty_top = 1; }
         else if (hit(x, y, 198, 3, 60, 20)) st_look_step("reset", "Tout par défaut");
-        else if (hit(x, y, 124, 3, 70, 20)) { st_look_more = st_look_more == 2 ? 1 : !st_look_more; st_dirty_top = 1; }
+        else if (hit(x, y, 124, 3, 70, 20)) {
+            if (st_look_more == 3 && st_alt_on >= 0) { st_lp = st_lp_force; st_alt_on = -1; st_local_look(); st_describe(); }
+            st_look_more = st_look_more == 2 ? 1 : st_look_more == 3 ? 0 : !st_look_more; st_dirty_top = 1;
+        }
+        else if (st_look_more == 3) {
+            int i;
+            for (i = 0; i < st_nalts; i++) {
+                int rh = st_nalts > 3 ? 38 : 51, yy = 28 + i * rh + (rh - 30) / 2 - 10;
+                char said[96];
+                if (hit(x, y, 208, yy + 10, 48, 26) && st_alts[i].ok) {
+                    st_lp = st_alts[i].lp; st_alt_on = i;
+                    if (st_local_look()) st_describe();
+                    snprintf(said, sizeof said, "Aperçu : %s (pas encore choisi)", st_alts[i].name);
+                    st_say(said);
+                }
+                if (hit(x, y, 260, yy + 10, 52, 26)) {
+                    char w[16];
+                    snprintf(w, sizeof w, "pick=%d", i);
+                    char done[120];
+                    snprintf(said, sizeof said, "Look « %s » choisi : le PC l'enregistre…", st_alts[i].name);
+                    snprintf(done, sizeof done, "✓ Look « %s » enregistré sur le PC", st_alts[i].name);
+                    st_alt_on = -1;
+                    st_look_step(w, said);
+                    st_look_flush();                 /* at once: the spinner follows it */
+                    st_back_waiting(said, done);
+                }
+            }
+            if (hit(x, y, 8, 184, 98, 24)) { st_lp = st_lp_force; st_alt_on = -1; if (st_local_look()) st_describe(); st_say("Look en vigueur"); }
+            if (hit(x, y, 110, 184, 98, 24)) { if (!st_out("undo", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Annulé : le PC renvoie la carte"); }
+            if (hit(x, y, 212, 184, 100, 24)) {      /* the duel: the one under way, else ask the PC */
+                if (st_alt_on >= 0) { st_lp = st_lp_force; st_alt_on = -1; st_local_look(); st_describe(); }
+                if (!st_ndr || (int)strlen(st_dv) >= st_ndr) { if (st_nalts) st_duel_vote("start"); }
+                st_page = 6; st_sy = 0; st_dirty_top = 1;
+            }
+        }
         else if (st_look_more == 2) {
             const LookKit *k = &st_kit[st_rot];
             int i;
@@ -1166,8 +1448,9 @@ static void studio_touch(int x, int y, int down_edge)
         else if (hit(x, y, 84, 156, 74, 24)) st_look_step("style=c2", "Style C2");
         else if (hit(x, y, 162, 156, 74, 24)) st_look_step("style=c2-light", "Style C2 clair");
         else if (hit(x, y, 240, 156, 74, 24)) st_look_step("style=flat", "Style plat");
-        else if (hit(x, y, 8, 184, 148, 24)) { if (!st_out("undo", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Annulé : le PC renvoie la carte"); }
-        else if (hit(x, y, 164, 184, 148, 24)) { if (!st_out("redo", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Rétabli : le PC renvoie la carte"); }
+        else if (hit(x, y, 8, 184, 98, 24)) { if (!st_out("undo", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Annulé : le PC renvoie la carte"); }
+        else if (hit(x, y, 110, 184, 98, 24)) { if (!st_out("redo", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Rétabli : le PC renvoie la carte"); }
+        else if (hit(x, y, 212, 184, 100, 24)) { st_look_more = 3; st_dirty_top = 1; }
         bot_dirty = 1;
         return;
     }
@@ -1202,9 +1485,12 @@ static void studio_touch(int x, int y, int down_edge)
             if (hit(x, y, 234, yy + 4, 38, 26)) { st_decide(i, "approved"); break; }
             if (hit(x, y, 276, yy + 4, 38, 26)) { st_decide(i, "rejected"); break; }
         }
-        if (hit(x, y, 4, 204, 100, 28)) { st_out("progress", "state", "ripped", NULL, NULL, 0, NULL); st_say("État : rippée"); }
-        if (hit(x, y, 110, 204, 100, 28)) { st_out("progress", "state", "approved", NULL, NULL, 0, NULL); st_say("État : validée"); }
-        if (hit(x, y, 216, 204, 100, 28)) { st_out("progress", "state", "wip", NULL, NULL, 0, NULL); st_say("État : à revoir"); }
+        if (hit(x, y, 4, 204, 100, 28) && !st_out("progress", "state", "ripped", NULL, NULL, 0, NULL))
+            st_back_waiting("Carte rippée : le PC l'enregistre…", "✓ Carte rippée, enregistrée sur le PC");
+        if (hit(x, y, 110, 204, 100, 28) && !st_out("progress", "state", "approved", NULL, NULL, 0, NULL))
+            st_back_waiting("Carte validée : le PC l'enregistre…", "✓ Carte validée, enregistrée sur le PC");
+        if (hit(x, y, 216, 204, 100, 28) && !st_out("progress", "state", "wip", NULL, NULL, 0, NULL))
+            st_back_waiting("Carte à revoir : le PC l'enregistre…", "✓ Carte à revoir, enregistrée sur le PC");
         bot_dirty = 1;
         return;
     }
@@ -1234,6 +1520,11 @@ static int st_look_apply(const char *what)
     double *v = NULL, d = 0, lo = 0, hi = 0;
     int i;
     if (!strcmp(what, "reset")) { if (!st_lp_seed_ok) return 0; st_lp = st_lp_seed; return 1; }
+    if (!strncmp(what, "pick=", 5)) {
+        int n = atoi(what + 5);
+        if (n < 0 || n >= st_nalts || !st_alts[n].ok) return 0;
+        st_lp = st_alts[n].lp; return 1;
+    }
     if (!strcmp(what, "outline=on")) { st_lp.outline = 1; return 1; }
     if (!strcmp(what, "outline=off")) { st_lp.outline = 0; return 1; }
     if (!strcmp(what, "outline=auto")) { st_lp.outline = -1; return 1; }
@@ -1327,12 +1618,21 @@ static void studio_keys(u32 down, u32 held)
     if (++st_tick % 30 == 0) {                                       /* the spinner: twice a second */
         int b = st_pending() + (st_want >= 0);
         if (b != st_busy) { st_busy = b; st_busy_age = 0; st_stale = 0; bot_dirty = 1; }
+        if (!b && st_confirm[0]) { st_say(st_confirm); st_confirm[0] = 0; st_dirty_top = 1; }
         else if (b && !st_stale && (st_busy_age += 30) > 60 * 45) {  /* 45 s without an answer */
             st_stale = 1; bot_dirty = 1;
             st_say("Le PC ne répond pas : fft-studio serve --3ds tourne-t-il ? (B pour quitter annule les envois)");
         }
     }
     if (st_busy && !st_stale && st_tick % 4 == 0) bot_dirty = 1;
+    if (st_water && st_kit[st_rot].W) {                               /* the water's next frame */
+        int t = st_tick >> 1, key = st_water == 4 ? t >> 1 : st_water == 3 ? 0 : t >> (st_water == 2 ? 2 : 3);
+        if (key != st_water_key) {                                     /* the screen the TI view is on */
+            st_water_key = key;
+            if (st_page == 6) { st_dirty_top = 1; bot_dirty = 1; }
+            else if (st_swap || st_page == 5) st_dirty_top = 1; else bot_dirty = 1;
+        }
+    }
     if (st_quit_ask && down) {
         if (down & (KEY_A | KEY_B)) { st_quit(); return; }
         st_quit_ask = 0; st_say("On reste");
@@ -1363,10 +1663,17 @@ static void studio_keys(u32 down, u32 held)
     if (down & KEY_A) { st_page = st_page == 5 ? 0 : 5; st_dirty_top = 1; bot_dirty = 1; }
     if (down & KEY_B) {
         if (st_page == 4) st_page = 1;
+        else if (st_page == 6) st_page = 5;
         else if (st_page) st_page = 0;
         else if (st_pin_x >= 0) { st_say(st_rn ? "Zone effacée" : "Point retiré"); st_pin_x = st_pin_y = -1; st_rn = 0; }
         else st_quit();
         st_dirty_top = 1; bot_dirty = 1;
+    }
+    if (st_page == 6) {                              /* the duel: up the top screen's, down the bottom's */
+        if (down & KEY_DUP) st_duel_vote("L");
+        if (down & KEY_DDOWN) st_duel_vote("R");
+        if (down & KEY_DRIGHT) st_duel_vote("=");
+        if (down & KEY_DLEFT) st_duel_vote("undo");
     }
     if (st_page == 0) {                              /* the d-pad on the picture: the look, one step */
         if (down & KEY_DLEFT) st_look_step("brightness-", "Plus sombre");
@@ -1506,7 +1813,7 @@ static int studio_api(const char *act, const char *query, char *out, size_t n)
         err = studio_note(v, v2[0] ? v2 : "fix");
     } else if (!strcmp(act, "page")) {
         query_get(query, "p", v, sizeof v);
-        st_page = atoi(v) >= 0 && atoi(v) <= 5 ? atoi(v) : 0;
+        st_page = atoi(v) >= 0 && atoi(v) <= 6 ? atoi(v) : 0;
         st_dirty_top = 1;
     }
     else if (!strcmp(act, "ask")) { query_get(query, "map", v, sizeof v); st_ask(atoi(v)); }

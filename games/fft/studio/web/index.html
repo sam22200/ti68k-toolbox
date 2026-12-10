@@ -382,6 +382,44 @@ function Img({src, alt = '', onClick}) {
   return html`<div class="pic">${!ok && html`<div class="shimmer"></div>`}
     <img ref=${el} src=${src} alt=${alt} class=${ok ? '' : 'loading'} onLoad=${() => setOk(true)} onClick=${onClick} draggable=${false}/></div>`;
 }
+// the battle's water played over a TI picture (LK.water = look.water_frame): a transparent
+// canvas holding only the pixels the frame changes, at the TI's 30 fps
+function WaterAnim({kit, src, mode, tone}) {
+  const cv = useRef(null);
+  useEffect(() => {
+    if (!kit || !src || !['still', 'rapid', 'static', 'falls'].includes(mode)) return;
+    let base = null, last = -1, raf = 0, dead = false;
+    const im = new Image();
+    im.onload = () => {
+      if (dead || im.naturalWidth !== kit.W || im.naturalHeight !== kit.rows) return;
+      const c = document.createElement('canvas');
+      c.width = kit.W; c.height = kit.rows;
+      const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+      const d = x.getImageData(0, 0, kit.W, kit.rows).data;
+      base = new Uint8Array(kit.W * kit.rows);
+      for (let i = 0; i < base.length; i++) { const j = LK.GREYS.indexOf(d[4 * i]); base[i] = j < 0 ? 0 : j; }
+      raf = requestAnimationFrame(tick);
+    };
+    const tick = now => {
+      if (dead) return;
+      const t = Math.floor(now * 30 / 1000), key = mode === 'falls' ? t >> 1 : mode === 'static' ? 0 : t >> (mode === 'rapid' ? 2 : 3);
+      if (key !== last && cv.current) {
+        last = key;
+        const out = LK.water(kit, base, t, mode, tone), px = new ImageData(kit.W, kit.rows);
+        for (let i = 0; i < out.length; i++) if (out[i] !== base[i]) {
+          const v = LK.GREYS[out[i]];
+          px.data[4 * i] = px.data[4 * i + 1] = px.data[4 * i + 2] = v; px.data[4 * i + 3] = 255;
+        }
+        cv.current.width = kit.W; cv.current.height = kit.rows;
+        cv.current.getContext('2d').putImageData(px, 0, 0);
+      }
+      if (mode !== 'static') raf = requestAnimationFrame(tick);
+    };
+    im.src = src;
+    return () => { dead = true; cancelAnimationFrame(raf); if (cv.current) cv.current.getContext('2d').clearRect(0, 0, cv.current.width, cv.current.height); };
+  }, [kit, src, mode, tone]);
+  return html`<canvas ref=${cv} style="position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none"/>`;
+}
 // a click pins a point, a stroke around something outlines a zone (the 3DS does the same)
 // the wall elements of a view over its PS1 picture (Look ▸ Éléments): each one's edge in
 // its kind's colour, the one picked in the pen's, and its name to pick it (look.elements)
@@ -639,10 +677,12 @@ function MapView({m, stamp, busy}) {
   const [layout, setLayout] = useState(store.get('studio-layout', 'side'));
   const [tiKind, setTiKind] = useState('ti');
   const [units, setUnits] = useState(true);
+  const [waterOn, setWaterOn] = useState(() => store.get('studio-water', true));   // the water played over the TI view
   const [look, setLook] = useState(null);           // a preview, not yet proposed
   const [tab, setTab] = useState(store.get('studio-tab', 'look'));
   const [pop, setPop] = useState(null);
   const [loupe, setLoupe] = useState(false);
+  const [duelOpen, setDuelOpen] = useState(false);
   const [k, setK] = useState(0);
   const [vars, setVars] = useState(null);
   const [vis, setVis] = useState(null);
@@ -658,13 +698,15 @@ function MapView({m, stamp, busy}) {
   useEffect(() => store.set('studio-rot', rot), [rot]);
   useEffect(() => store.set('studio-layout', layout), [layout]);
   useEffect(() => store.set('studio-tab', tab), [tab]);
+  useEffect(() => store.set('studio-water', waterOn), [waterOn]);
   useEffect(() => { busy.current = !!pop; }, [pop]);
   useEffect(() => { clearTimeout(lookDeb.current); lookDeb.current = setTimeout(() => setLookQ(look), 160); }, [look]);
   useEffect(() => {                                   // the Look tab fetches the kits ahead of the first knob
-    if (tiKind !== 'ti' || !(tab === 'look' || look)) return;
+    const wet = waterOn && d && !['none', 'static', undefined].includes(d.record.decisions.water?.value);
+    if (!((tiKind === 'ti' && (tab === 'look' || look)) || ((tiKind === 'ti' || tiKind === 'shipped') && wet))) return;
     const u = units ? 1 : 0;
     [0, 1, 2, 3].forEach(rr => kitFor(m, rr, k, u).then(kt => setKits(o => ({...o, [`${m}|${rr}|${k}|${u}`]: kt}))));
-  }, [m, k, units, tiKind, tab, look !== null]);
+  }, [m, k, units, tiKind, tab, look !== null, waterOn, d && d.record.decisions.water?.value]);
   const localTI = useMemo(() => {
     if (!look || tiKind !== 'ti') return {};
     const u = units ? 1 : 0, out = {};
@@ -728,12 +770,13 @@ function MapView({m, stamp, busy}) {
             <div class="slide" style=${slide(rr)}><${Img} src=${src(kind, rr)}/></div><span class="lbl">${kind === 'ps1' ? 'PS1' : 'TI'} · ${rr}${kind !== 'ps1' ? ' · ' + v.depth[rr] + ' o' : ''}</span></button>`))}</div>`
         : layout === 'side' ? html`<div class="panes">
           <div class="pane"><span class="lbl">PS1 · reconstruction source</span><div class="slide" style=${slide(rot)}><${Img} src=${src('ps1', rot)}/><${Lasso} w=${v.width} h=${v.rows[rot]} regions=${regionsOn('ps1')} onPick=${pick('ps1')}/>${pinsOn('ps1')}${elShow && html`<${ElOverlay} kit=${kitNow} sel=${elPick} onPick=${togglePick}/>`}</div></div>
-          <div class="pane"><span class="lbl">${tiLabel}</span><div class="slide" style=${slide(rot)}><${Img} src=${src(tiK, rot)}/><${Lasso} w=${v.width} h=${v.rows[rot]} regions=${regionsOn(tiK === 'shipped' ? 'shipped' : 'ti')} onPick=${pick(tiK === 'shipped' ? 'shipped' : 'ti')}/>${pinsOn(tiK === 'shipped' ? 'shipped' : 'ti')}</div></div></div>`
+          <div class="pane"><span class="lbl">${tiLabel}</span><div class="slide" style=${slide(rot)}><${Img} src=${src(tiK, rot)}/>${waterOn && tiK !== 'heat' && html`<${WaterAnim} kit=${kitNow} src=${src(tiK, rot)} mode=${r.decisions.water?.value} tone=${r.decisions.water_tone?.value || 'dark'}/>`}<${Lasso} w=${v.width} h=${v.rows[rot]} regions=${regionsOn(tiK === 'shipped' ? 'shipped' : 'ti')} onPick=${pick(tiK === 'shipped' ? 'shipped' : 'ti')}/>${pinsOn(tiK === 'shipped' ? 'shipped' : 'ti')}</div></div></div>`
         : html`<${Wipe} a=${src('ps1', rot)} b=${src(tiK, rot)} la="PS1" lb=${tiLabel} onClickA=${clickAt('ps1')} onClickB=${clickAt(tiK === 'shipped' ? 'shipped' : 'ti')} slide=${slide(rot)}/>`}
       ${tiK === 'heat' && html`<div class="muted" style="margin-top:8px">${vis && vis.k === k ? visText(vis) : 'mesure de la visibilité…'}</div>`}
       <div class="depthbar"><span>vue ${rot} · ${v.depth[rot]} / ${v.depth_max} o</span><${Meter} value=${v.depth[rot]} max=${v.depth_max}/>
         <label style="display:flex;gap:5px;align-items:center"><input type="checkbox" checked=${kept.includes(rot)} onChange=${e => decide('orientations', e.target.checked ? [...kept, rot].sort() : kept.filter(x => x !== rot))}/> garder</label>
         <label style="display:flex;gap:5px;align-items:center"><input type="checkbox" checked=${units} onChange=${e => setUnits(e.target.checked)}/> unités</label>
+        ${v.water_tiles > 0 && html`<label style="display:flex;gap:5px;align-items:center" title=${'Les reflets du combat, au rythme de la décision Eau (' + (r.decisions.water?.value || '?') + ', ' + (r.decisions.water_tone?.value || 'dark') + ')'}><input type="checkbox" checked=${waterOn} onChange=${e => setWaterOn(e.target.checked)}/> eau animée</label>`}
         <button class="btn sm" onClick=${() => setLoupe(true)}>🔍 Loupe</button></div>
     </section>
     ${loupe && html`<${Loupe} m=${m} rot=${rot} k=${k} units=${u} title=${`${pad(m)} ${r.name} · vue ${rot}`} close=${() => setLoupe(false)}/>`}
@@ -749,10 +792,11 @@ function MapView({m, stamp, busy}) {
     </div>
     ${v.built && html`<div class="muted" style="margin-bottom:10px">Construite ${v.built.at.slice(0, 16).replace('T', ' ')} · pire vue ${v.built.worst} o · marge ${v.built.spare}${v.built.same_as_shipped && v.built.same_as_shipped[0] !== null ? ' · = livrée : ' + v.built.same_as_shipped.map(x => x ? 'oui' : 'non').join('/') : ''}</div>`}
     <div class="seg">${[['look', 'Look'], ['dec', 'Décisions'], ['notes', `Notes${r.annotations.filter(a => a.state !== 'done').length ? ' · ' + r.annotations.filter(a => a.state !== 'done').length : ''}`]].map(([kk, l]) => html`<button class=${tab === kk ? 'on' : ''} onClick=${() => setTab(kk)}>${l}</button>`)}</div>
-    ${tab === 'look' && html`<${LookPanel} m=${m} r=${r} v=${v} look=${look} setLook=${setLook} vars=${vars} setVars=${setVars} kit=${kitNow} rot=${rot} elOpen=${elOpen} setElOpen=${o => { setElOpen(o); if (o && layout !== 'side') setLayout('side'); }} elPick=${elPick} setElPick=${setElPick} togglePick=${togglePick} elGrp=${elGrp} setElGrp=${setElGrp} decide=${(key, val) => { setLook(null); return decide(key, val); }} after=${after}/>`}
+    ${tab === 'look' && html`<${LookPanel} m=${m} r=${r} v=${v} look=${look} setLook=${setLook} vars=${vars} setVars=${setVars} kit=${kitNow} rot=${rot} elOpen=${elOpen} setElOpen=${o => { setElOpen(o); if (o && layout !== 'side') setLayout('side'); }} elPick=${elPick} setElPick=${setElPick} togglePick=${togglePick} elGrp=${elGrp} setElGrp=${setElGrp} decide=${(key, val) => { setLook(null); return decide(key, val); }} after=${after} openDuel=${() => { setLook(null); setDuelOpen(true); after(); }}/>`}
     ${tab === 'dec' && html`<${Decisions} m=${m} r=${r} decide=${decide} after=${after}/>`}
     ${tab === 'notes' && html`<${Notes} m=${m} r=${r} after=${after} busy=${busy}/>`}
-  </aside>`;
+  </aside>
+  ${duelOpen && html`<${Duel} m=${m} k=${k} mode=${waterOn ? r.decisions.water?.value : 'none'} tone=${r.decisions.water_tone?.value || 'dark'} close=${() => { setDuelOpen(false); after(); }} after=${after}/>`}`;
 
   function action(a) {
     if (a.do === 'measure') job(`/api/maps/${m}/measure`, {underside: a.underside}, 'Mesure (~15 s)').then(after).catch(() => {});
@@ -778,7 +822,7 @@ function Wipe({a, b, la, lb, onClickA, onClickB, slide}) {
   </div>`;
 }
 
-function LookPanel({m, r, v, look, setLook, vars, setVars, decide, after, kit, rot, elOpen, setElOpen, elPick, setElPick, togglePick, elGrp, setElGrp}) {
+function LookPanel({m, r, v, look, setLook, vars, setVars, decide, after, openDuel, kit, rot, elOpen, setElOpen, elPick, setElPick, togglePick, elGrp, setElGrp}) {
   const inForce = full(r.decisions.look?.value), l = full(look || r.decisions.look?.value);
   const styles = ['c2', 'c2-light', 'flat', ...(v.shipped ? ['bank'] : [])];
   const upd = p => setLook({...l, ...p});
@@ -823,6 +867,13 @@ function LookPanel({m, r, v, look, setLook, vars, setVars, decide, after, kit, r
       <button class="btn" onClick=${() => job(`/api/maps/${m}/variants`, {rot: 0}, 'Variantes (vue 0)').then(list => setVars({m, list})).catch(() => {})}>Variantes</button>
       <button class="btn" title="Classe toutes les variantes et propose la meilleure" onClick=${() => job(`/api/maps/${m}/auto`, {rot: 0}, 'Mode auto').then(x => { toast(x.proposed ? `Auto : proposé ${lookText(x.best.params)}` : 'Auto : le look en vigueur est déjà le meilleur'); after(); }).catch(() => {})}>✨ Auto</button>
     </div>
+    ${(r.looks || []).length > 0 && html`<div class="h" style="margin-top:12px"><b>Looks proposés</b><span class="muted">un clic : l'aperçu, puis « Proposer ce look » pour le choisir</span></div>
+    <div class="vars">${r.looks.map((x, i) => html`<button class="var ${look && JSON.stringify(full(look)) === JSON.stringify(full(x.params)) ? 'on' : ''}" title=${lookText(x.params)} onClick=${() => setLook(full(x.params))}>
+      <img loading="lazy" src=${`/api/maps/${m}/img/ti/0.png?units=1&look=${encodeURIComponent(JSON.stringify(x.params))}`} alt=""/>
+      <div><b>${i + 1}. ${x.name}</b><div class="muted">${x.note}</div></div></button>`)}</div>`}
+    ${(r.looks || []).length > 0 && html`<div class="h" style="margin-top:8px"><button class="btn primary" title="Les looks proposés et le C2 par défaut, deux par deux sans leur nom (~12 manches) : le gagnant devient le look de la carte"
+      onClick=${() => (r.duel && !r.duel.done ? Promise.resolve() : api(`/api/maps/${m}/duel/start`, {})).then(openDuel)}>⚔ Duel à l'aveugle</button>
+      <span class="muted">${r.duel ? (r.duel.done ? `dernier duel : « ${r.duel.done} » gagne` : `duel en cours : ${r.duel.votes.length} / ${r.duel.rounds.length}`) : ''}</span></div>`}
     ${vars && vars.m === m && html`<div class="vars">${vars.list.slice(0, 8).map((x, i) => html`<button class="var ${x.current ? 'cur' : ''} ${look && JSON.stringify(full(look)) === JSON.stringify(full(x.params)) ? 'on' : ''}" onClick=${() => setLook(full(x.params))}>
       <img loading="lazy" src=${`/api/maps/${m}/img/ti/0.png?units=1&look=${encodeURIComponent(JSON.stringify(x.params))}`} alt=""/>
       <div><b>#${i + 1}</b> · ${x.scores.score.toFixed(2)}${x.current ? ' · en vigueur' : ''}<div class="muted">${lookText(x.params)}</div></div></button>`)}</div>`}
@@ -909,6 +960,41 @@ function NotePop({pop, close, send}) {
     <div class="h" style="margin-top:10px"><button class="mic ${rec ? 'rec' : ''}" disabled=${!micOk} title=${micOk ? 'Dicter (SamWhispers)' : 'Micro : https ou localhost seulement'} onClick=${mic}>${rec ? '■' : '🎤'}</button>
       <span class="grow"></span><button class="btn ghost" onClick=${close}>Annuler</button><button class="btn primary" disabled=${!text.trim()} onClick=${() => send(text.trim(), kind)}>Envoyer</button></div>
   </div>`;
+}
+
+// the blind duel (duel.py): two looks of the same view side by side, never named; ← → or
+// the buttons vote, ↓ a tie, Retour arrière takes the last vote back; the last vote adopts
+// the winner and the names come out with their points
+function Duel({m, k, mode, tone, close, after}) {
+  const [d, setD] = useState(null), [pics, setPics] = useState(null), [kit, setKit] = useState(null);
+  const show = x => setD(x.duel);
+  useEffect(() => { api(`/api/maps/${m}/duel`).then(show); }, [m]);
+  useEffect(() => {
+    setPics(null);
+    if (!d || d.done) return;
+    const url = p => `/api/maps/${m}/img/ti/${d.rot}.png?units=1&look=${encodeURIComponent(JSON.stringify(p))}`;
+    kitFor(m, d.rot, k, 1).then(kt => { setKit(kt); setPics([lookURL(kt, full(d.left)) || url(d.left), lookURL(kt, full(d.right)) || url(d.right)]); });
+  }, [d && d.voted, d && d.rounds, m]);
+  const vote = c => d && !d.done && api(`/api/maps/${m}/duel/vote`, {choice: c, at: d.voted}).then(x => { show(x); if (x.duel.done) after(); });
+  const undo = () => api(`/api/maps/${m}/duel/undo`, {}).then(show);
+  const again = () => api(`/api/maps/${m}/duel/start`, {}).then(show);
+  useEffect(() => {
+    const kk = e => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowLeft') vote('L'); else if (e.key === 'ArrowRight') vote('R');
+                      else if (e.key === 'ArrowDown' || e.key === '=') vote('='); else if (e.key === 'Backspace') undo(); };
+    addEventListener('keydown', kk); return () => removeEventListener('keydown', kk);
+  }, [d]);
+  if (!d) return html`<div class="loupe"><div class="bar"><b>Duel à l'aveugle</b><span class="grow"></span><button class="btn primary" onClick=${close}>Fermer</button></div><p style="color:#eee;padding:16px">Pas de duel sur cette carte.</p></div>`;
+  const pic = (src, side) => html`<div style="display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;padding:8px">
+    <div style="position:relative;width:100%">${src && html`<img src=${src} style="width:100%;display:block;image-rendering:pixelated" alt=""/>`}${src && kit && html`<${WaterAnim} kit=${kit} src=${src} mode=${mode} tone=${tone}/>`}</div>
+    <button class="btn primary" onClick=${() => vote(side)}>${side === 'L' ? '← Celle-ci' : 'Celle-ci →'}</button></div>`;
+  return html`<div class="loupe"><div class="bar"><b>Duel à l'aveugle · ${d.done ? 'fini' : `manche ${d.voted + 1} / ${d.rounds} · vue ${d.rot}`}</b><span class="muted" style="color:#aaa">${d.done ? '' : '← → : la meilleure · ↓ : égal · Retour arrière : annuler'}</span><span class="grow"></span>
+      ${!d.done && html`<button class="btn" disabled=${!d.voted} onClick=${undo}>↶ Annuler</button><button class="btn" onClick=${() => vote('=')}>Égal</button>`}
+      <button class="btn primary" onClick=${close}>Fermer (Échap)</button></div>
+    ${d.done ? html`<div style="padding:16px;color:#eee;overflow:auto"><p>Gagnant : <b>${d.winner || d.cands[d.ranking[0]].name}</b>, adopté comme look de la carte (annulable avec ↶ des décisions).</p>
+      <div class="vars">${d.ranking.map((i, n) => { const c = d.cands[i]; return html`<div class="var" style="cursor:default"><img loading="lazy" src=${`/api/maps/${m}/img/ti/0.png?units=1&look=${encodeURIComponent(JSON.stringify(c.params))}`} alt=""/>
+        <div><b>${n + 1}. ${c.name}</b> · ${c.points} pt${c.points > 1 ? 's' : ''}<div class="muted">${lookText(c.params)}</div></div></div>`; })}</div>
+      <button class="btn" style="margin-top:12px" onClick=${again}>Relancer un duel</button></div>`
+      : html`<div class="two">${pic(pics && pics[0], 'L')}${pic(pics && pics[1], 'R')}</div>`}</div>`;
 }
 
 function Loupe({m, rot, k, units, title, close}) {

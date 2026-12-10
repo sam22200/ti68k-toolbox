@@ -24,6 +24,11 @@ The user's side is the web client (`fft-studio serve`); both read and write the 
   fft-studio look N [--style S] [--contrast C] [--brightness B] [--offset PAL:+1]...
                                           propose a TI look (shown at once as a preview)
   fft-studio variants N [--rot R] [--out PNG]   every look variant ranked by its scores
+  fft-studio looks N [FILE.json | --clear]  the looks proposed side by side ([{name, params, note}]):
+                                          the user previews and picks one (web Look tab, 3DS Look ▸ Proposés)
+  fft-studio duel N [start [--no-witness] | clear | reveal]   the blind duel of the proposed looks
+                                          (+ C2 by default): ~12 rounds two by two, names hidden; the
+                                          last vote adopts the winner (web Look tab, 3DS Look ▸ Duel)
   fft-studio auto N [--rot R] [--out PNG] the auto mode: propose the best-scored look
   fft-studio apply N                      build the four banks from the decisions (x/studio/build)
   fft-studio visibility N [--png DIR]     units hidden per tile and view, heads cut, floors
@@ -123,6 +128,11 @@ def main():
     for name in ('variants', 'auto'):
         p = sub.add_parser(name); p.add_argument('map', type=int); p.add_argument('--rot', type=int, default=0)
         p.add_argument('--out')
+    p = sub.add_parser('looks'); p.add_argument('map', type=int); p.add_argument('file', nargs='?')
+    p.add_argument('--clear', action='store_true')
+    p = sub.add_parser('duel'); p.add_argument('map', type=int)
+    p.add_argument('what', nargs='?', choices=('start', 'clear', 'reveal'))
+    p.add_argument('--no-witness', action='store_true')
     p = sub.add_parser('apply'); p.add_argument('map', type=int)
     p = sub.add_parser('visibility'); p.add_argument('map', type=int); p.add_argument('--png')
     p = sub.add_parser('undo'); p.add_argument('map', type=int)
@@ -308,6 +318,26 @@ def main():
             offs[str(int(pal))] = int(step)
         cur['offsets'] = offs
         print(json.dumps(ms.decide(a.map, 'look', cur, 'claude', note=a.note), ensure_ascii=False))
+    elif a.cmd == 'looks':
+        import look
+        if a.file or a.clear:
+            look.propose(a.map, [] if a.clear else json.loads(Path(a.file).read_text()))
+        for i, x in enumerate(ms.record(a.map).get('looks', [])):
+            print('%d %s: %s%s' % (i, x['name'], look.describe(x['params'], a.map), ' -- ' + x['note'] if x['note'] else ''))
+    elif a.cmd == 'duel':
+        import duel
+        if a.what == 'start':
+            duel.start(a.map, witness=not a.no_witness, author='claude')
+        elif a.what == 'clear':
+            duel.clear(a.map)
+        v = duel.view(a.map, reveal=a.what == 'reveal')
+        if not v:
+            print('no duel on %03d' % a.map)
+        else:
+            print('duel %03d: %d/%d rounds voted%s' % (a.map, v['voted'], v['rounds'], ', won by %s' % v['winner'] if v.get('winner') else ''))
+            for i in v.get('ranking', []):
+                c = v['cands'][i]
+                print('  %4.1f  %s' % (c['points'], c['name']))
     elif a.cmd in ('variants', 'auto'):
         import look
         if a.cmd == 'auto':

@@ -5,7 +5,11 @@ dozen looks -- every knob, both C2 styles, the flat one, the bank, palette offse
 -- then the browser's code (web/lookkit.js, under node) and the console's
 (tools/ti3ds/src/lookkit.h, compiled on the PC with zlib) must draw the same pixels.
 
-Cases: Gariland's four views (its bank style too, its bushes outlined), Orbonne's bank,
+Then the water's animation (look.water_frame) over each case's first picture, a few frames
+of every mode and tone.
+
+Cases: Gariland's four views (its bank style too, its bushes outlined), Orbonne's bank and a
+C2 re-rip of it,
 Sweegy (74: water palettes, foliage cards), falls (83), a mine (28), Zeklaus's cacti (76):
 about 130 looks a language, a few seconds once the
 views' renders are in the Studio's cache.
@@ -21,6 +25,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE))
+import numpy as np       # noqa: E402
 import look              # noqa: E402
 import mapstudio as ms   # noqa: E402
 
@@ -40,7 +45,10 @@ LOOKS = [{}, dict(contrast=.35), dict(brightness=-2), dict(brightness=3, contras
          dict(volumes=1), dict(volumes=2), dict(volumes=2, style='c2-light', colour=1), dict(volumes=2, style='flat', rim=3),
          dict(volumes=1, features=1, outline=1, seams=1, light=-1), dict(volumes=2, fold=1),
          dict(volumes=2, fold=2, style='c2-light'), dict(volumes=2, fold=1, style='flat', colour=-1), dict(volumes=1, fold=1)]
-CASES = [(22, 0), (22, 1), (22, 2), (22, 3), (56, 0), (74, 0), (83, 1), (28, 2), (76, 0)]
+WATER_MODES = ('none', 'still', 'rapid', 'static', 'falls')
+WATERS = [('still', 'dark', 0), ('still', 'dark', 9), ('rapid', 'light', 4), ('static', 'dark', 37),
+          ('falls', 'light', 51), ('falls', 'dark', 2), ('none', 'dark', 3)]   # mode, tone, frame
+CASES = [(22, 0), (22, 1), (22, 2), (22, 3), (56, 0), (56, 1), (74, 0), (83, 1), (28, 2), (76, 0)]
 
 
 def line(p):
@@ -66,13 +74,24 @@ def main():
     try:
         manifest = []
         for m, rot in CASES:
-            # the bank style on Orbonne and on one of Gariland's views
-            looks = [dict(p, style='bank') for p in LOOKS] if m == 56 or (m, rot) == (22, 3) else LOOKS
+            # the bank style on Orbonne's view 0 and on one of Gariland's; Orbonne's view 1 re-ripped
+            looks = [dict(p, style='bank') for p in LOOKS] if (m, rot) in ((56, 0), (22, 3)) else LOOKS
             kit = tmp / ('%03d-%d.kit' % (m, rot))
             kit.write_bytes(look.kit_bytes(m, rot))
             exp = tmp / ('%03d-%d.exp' % (m, rot))
             exp.write_bytes(b''.join(ms.picture(m, 'ti', rot, params=p).tobytes() for p in looks))
             manifest.append('K %s %s %d\n' % (kit, exp, len(looks)) + ''.join(line(p) for p in looks))
+            # the water's frames over the first look's picture (look.water_frame)
+            k = look.kit(m, rot)
+            top, rows = k['top'], k['rows']
+            bits = (k['water'] * 4 | k['falls'] * 64).astype(np.uint8)
+            unit = np.zeros(bits.shape, np.uint8)
+            unit[top:top + rows] = look.overlay(m, rot)
+            grey = np.searchsorted(-np.array(ms.GREYS, int), -ms.picture(m, 'ti', rot, params=looks[0]).astype(int))
+            for j, (mode, tone, t) in enumerate(WATERS):
+                w = tmp / ('%03d-%d-w%d.exp' % (m, rot, j))
+                w.write_bytes(np.array(ms.GREYS, np.uint8)[look.water_frame(bits, unit, top, grey, t, mode, tone)].tobytes())
+                manifest.append('W %d %d %d %s\n' % (WATER_MODES.index(mode), tone == 'light', t, w))
         (tmp / 'cases.txt').write_text(''.join(manifest))
         cbin = tmp / 'lookkit_test'
         subprocess.run(['gcc', '-O2', '-Wall', '-o', str(cbin), str(ROOT / 'tools/ti3ds/test/lookkit_test.c'), '-lz',

@@ -204,7 +204,7 @@ def main():
         tds.req, tds.target = con, lambda host=None: ('console', '')
         ms.picture = lambda m, kind, rot, units=True, params=None: np.full((180, 320, 3), 128, np.uint8)
         r = tds.push(56)
-        assert len(r['files']) == 17 and r['files'][-1] == 'map.txt' and con.opens == 1
+        assert len(r['files']) == 19 and r['files'][-1] == 'map.txt' and con.opens == 1
         assert len(con.fs['studio/ti-0.bin']) == 8 + 320 * 180 * 2
         # the look kits and the look in force: the console computes a Look tap itself
         assert all(con.fs['studio/lk-%d.bin' % r_][:4] == b'T3LK' for r_ in range(4))
@@ -330,8 +330,42 @@ def main():
         finally:
             tds.sync_once, tds.time.sleep = once, sleep
         assert follows == [None, 74], follows
+        # the looks proposed side by side: in the record, on the console (looks.txt, a look.wire
+        # each), taken whole by a pick (the user's look decision)
+        look.propose(56, [dict(name='Matières', params=dict(style='c2', volumes=2, fold=1), note='toits sombres')])
+        tds.push(56)
+        assert con.fs['studio/looks.txt'].startswith('Matières\t0;'.encode()) and b'toits sombres' in con.fs['studio/looks.txt']
+        cur = look.step(56, 'pick=0')
+        assert cur['volumes'] == 2 and cur['fold'] == 1 and ms.record(56)['decisions']['look']['state'] == 'approved'
+        # the blind duel: the looks proposed and C2 by default, every pair as often, names
+        # hidden from a round's view; a console vote for a stale round is dropped; the last
+        # vote adopts the winner
+        import duel
+        look.propose(56, [dict(name='Matières', params=dict(style='c2', volumes=2, fold=1)),
+                          dict(name='Plat', params=dict(style='flat'))])
+        d = duel.start(56, seed=3)
+        assert [c['name'] for c in d['cands']] == ['Matières', 'Plat', 'C2 par défaut'] and len(d['rounds']) == 12
+        assert sorted({(r['a'], r['b']) for r in d['rounds']}) == [(0, 1), (0, 2), (1, 2)]
+        assert all(sum((r['a'], r['b']) == p for r in d['rounds']) == 4 for p in [(0, 1), (0, 2), (1, 2)])
+        v = duel.view(56)
+        assert 'cands' not in v and v['voted'] == 0 and 'left' in v
+        tds.push(56)
+        assert con.fs['studio/duel.txt'].count(b'\nR\t') == 12 and con.fs['studio/duel.txt'].startswith(b'C\tMati')
+        con.write('d1.json', dict(type='duel', map=56, vote='0:L'))
+        con.write('d2.json', dict(type='duel', map=56, vote='0:R'))     # the same round again: dropped
+        con.write('d3.json', dict(type='duel', map=56, vote='%d/1:R' % (d['id'] + 1)))   # an earlier draw: dropped
+        tds.pull()
+        assert ms.record(56)['duel']['votes'] == ['L']
+        fav = 0                                       # always vote for "Matières"
+        for r in ms.record(56)['duel']['rounds'][1:]:
+            duel.vote(56, '=' if fav not in (r['a'], r['b']) else 'L' if r['left'] == fav else 'R')
+        v = duel.view(56)
+        assert v['done'] and v['ranking'][0] == 0 and v['winner'] == 'Matières'
+        assert ms.decision(56, 'look')['fold'] == 1 and 'duel' in ms.record(56)['decisions']['look']['note']
+        assert look.propose(56, []) == []
+        duel.clear(56)
     print('studio-test: records, proposals, notes, the light, the rip catalogue, P1.1, undo, '
-          'the look and the 3DS sync hold')
+          'the look, the duel and the 3DS sync hold')
 
 
 if __name__ == '__main__':

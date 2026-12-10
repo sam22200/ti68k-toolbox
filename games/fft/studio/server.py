@@ -131,6 +131,10 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 n = int(m[1])
                 return self.send(200, dict(record=ms.record(n), verdict=ms.verdict(n)))
+            m = re.fullmatch(r'/api/maps/(\d+)/duel', p)
+            if m:                                    # the blind duel: the round to judge, no names
+                import duel
+                return self.send(200, dict(duel=duel.view(int(m[1]))))
             m = re.fullmatch(r'/api/maps/(\d+)/kit/(\d)\.bin', p)
             if m:
                 import look
@@ -182,6 +186,17 @@ class Handler(BaseHTTPRequestHandler):
             if what == 'push-3ds':
                 import tds
                 return self.send(200, job(tds.push, n, b.get('host')))
+        m = re.fullmatch(r'/api/maps/(\d+)/duel/(start|vote|undo|clear)', p)
+        if m:
+            import duel
+            n, what = int(m[1]), m[2]
+            if what == 'start':
+                duel.start(n, author=b.get('author', 'user'))
+            elif what == 'vote':
+                duel.vote(n, b['choice'], b.get('at'), b.get('author', 'user'))
+            else:
+                getattr(duel, what)(n)
+            return self.send(200, dict(duel=duel.view(n)))
         m = re.fullmatch(r'/api/catalog/(\d+)/progress', p)
         if m:
             return self.send(200, cat.set_progress(int(m[1]), b['state'], b.get('author', 'user'), b.get('note', '')))

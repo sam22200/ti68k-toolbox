@@ -180,6 +180,7 @@ def step(m, what, author='user'):
     map's starting look: C2, Orbonne's bank).
     Several steps comma-separated ('contrast+,contrast+,brightness-': the console groups
     the taps of a second, user 2026-12-09) are one decision: one render, one undo.
+    'pick=N' takes the map's proposed look N whole (`propose`: Claude's top looks).
     Saved as the map's look decision (undoable like any other); returns the new look."""
     cur = normal(ms.decision(m, 'look'))
     labels = []
@@ -187,6 +188,10 @@ def step(m, what, author='user'):
         if w == 'reset':                      # every knob back to the map's starting look
             cur = normal(ms.seeded(m)['decisions']['look']['value'])
             labels.append('tout par défaut')
+        elif w.startswith('pick=') and w[5:].isdigit() and int(w[5:]) < len(ms.record(m).get('looks', [])):
+            alt = ms.record(m)['looks'][int(w[5:])]
+            cur = normal(alt['params'])
+            labels.append('look proposé « %s »' % alt['name'])
         elif w.startswith('outline='):        # the decor's white silhouette: on, off, auto
             v = w.split('=', 1)[1]
             cur['outline'] = dict(on=1, off=0, auto=None)[v]
@@ -226,10 +231,28 @@ def step(m, what, author='user'):
                                           light='lumière')[k], w[-1]))
         else:
             raise ValueError('look step %r: brightness+/-, contrast+/-, shadow+/-, colour+/-, matter+/-, crisp+/-, light+/-, seams=on|off, volumes=off|sil|folds, fold=1|2|3, features=TREATMENT, el:P3|P=TREATMENT|auto, style=NAME, '
-                             'outline=on|off|auto, reset' % w)
+                             'outline=on|off|auto, pick=N, reset' % w)
         cur = normal(cur)
     ms.decide(m, 'look', cur, author, note='3DS : ' + ', '.join(labels))
     return cur
+
+
+def propose(m, looks, author='claude'):
+    """Looks proposed side by side for the user to pick (Claude's top looks, the
+    "baguette magique"): [{name, params, note}] kept in the record's `looks`, shown in the
+    web client's Look tab and on the console's Look ▸ Proposés page, each previewed there
+    and taken whole by a pick (`step 'pick=N'`, the user's decision). An empty list
+    clears them. Returns the list kept."""
+    out = []
+    for i, x in enumerate(looks):
+        out.append(dict(name=str(x['name'])[:40], params={k: v for k, v in normal(x['params']).items() if v != DEFAULT[k]},
+                        note=str(x.get('note', ''))[:110], author=author))
+    with ms._lock:
+        rec = ms.record(m)
+        rec['looks'] = out
+        ms.save(rec)
+    ms.event('looks', map=m, author=author, names=[x['name'] for x in out])
+    return out
 
 
 def describe(p, m=None):
@@ -678,6 +701,11 @@ def water_tiles(m):
     return np.array([i for i, b in enumerate(g['cells']) if (b[0] & 0x3F) in WATER], int)
 
 
+def falls_tiles(m):
+    g = ms.geometry(m)
+    return np.array([i for i, b in enumerate(g['cells']) if (b[0] & 0x3F) in extract.FALLS], int)
+
+
 # ---------------------------------------------------------------- the look
 
 def quantise(small, q):
@@ -716,6 +744,7 @@ def kit(m, rot):
     bg = b['bg']
     wall = (b['face'] >= 0) & (b['face'] % 5 != 0) & ~bg
     water = np.isin(b['face'], water_tiles(m) * 5)
+    falls = np.isin(b['face'] // 5, falls_tiles(m)) & wall     # the falling faces: the ropes (WATERFALL.md)
     if m not in ms.SHIPPED:
         water |= np.isin(b['pal'], ms.water_palettes(m)) & ~bg
 
@@ -734,7 +763,7 @@ def kit(m, rot):
     outline = ms._cached('look-outline|%d|%d|%s|%s' % (m, rot, _polyset(m), _code()),
                          lambda: dict(outline=outline_mask(m, rot)))['outline']
     out = dict(small=np.fliplr(b['small']), sat=np.fliplr(b['sat']), bg=np.fliplr(bg), wall=np.fliplr(wall),
-               water=np.fliplr(water), ledge=np.fliplr(ledge), pal=np.fliplr(b['pal']),
+               water=np.fliplr(water), falls=np.fliplr(falls), ledge=np.fliplr(ledge), pal=np.fliplr(b['pal']),
                rimd=np.fliplr(_rim_distance(b['ground'], bg)),
                q=np.asarray(thresholds(m, DEFAULT['percentiles']), float),
                med=float(np.median(b['sat'][~bg])) if (~bg).any() else 0.0,
@@ -995,6 +1024,43 @@ def render_bank(k, params):
     return g
 
 
+WOB = np.array([0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, -1, -1, -1, -1, -1])
+
+
+def water_frame(bits, unit, top, g, t, mode='still', tone='dark'):
+    """Frame t (the TI's 30 fps) of the battle's water over a view's final greys g (window
+    rows, units drawn), as the decisions `water` and `water_tone` say -- what the Studio
+    clients play over the TI picture (web/lookkit.js water, tools/ti3ds/src/lookkit.h
+    lookkit_water: the same arithmetic). bits and unit are the kit's whole canvas (bits 4
+    water top, 64 falling face; unit pixels are never touched). draw_glints: 2-px dashes
+    on even rows at even columns, phase ((x/2)+3(y/2))&3, one every 8 frames (rapid 4,
+    static 0); dark water clears them white, lit water inverts the light plane. falls also
+    pours the ropes of WATERFALL.md on the falling faces, one pixel down every 2 frames."""
+    g = g.copy()
+    if mode not in ('still', 'rapid', 'static', 'falls'):
+        return g
+    rows, W = g.shape
+    b = bits[top:top + rows].astype(np.int32)
+    free = unit[top:top + rows] == 0
+    y = np.arange(top, top + rows)[:, None]
+    x = np.arange(W)[None, :]
+    fall = (b & 64 > 0) & free if mode == 'falls' else np.zeros_like(free)
+    wet = (b & 4 > 0) & free & ~fall
+    ph = 0 if mode == 'static' else (t >> (2 if mode == 'rapid' else 3)) & 3
+    right = np.zeros_like(wet)
+    right[:, :-1] = wet[:, 1:]
+    start = wet & right & (y % 2 == 0) & (x % 2 == 0) & ((((x >> 1) + 3 * (y >> 1)) & 3) == ph)
+    dash = start.copy()
+    dash[:, 1:] |= start[:, :-1]
+    g[dash] = 0 if tone == 'dark' else g[dash] ^ 1
+    if fall.any():
+        i = y - (t >> 1) + 5 * (x >> 3)
+        u = (x + WOB[i % 16]) % 8
+        rope = np.where(u < 2 + (i % 14 < 6), 0, 1)
+        g[fall] = np.broadcast_to(rope, g.shape)[fall]
+    return g
+
+
 def overlay(m, rot):
     """The preview units on the window as a plane: 0 nothing, 1 + the grey (0 white .. 3
     black) of a unit pixel -- ms.draw_units on the TI side, which the look never moves."""
@@ -1018,7 +1084,8 @@ def kit_bytes(m, rot, units=True):
         f64 luminance[pairs], f64 saturation[pairs], f64 commonest sample[pairs] (each distinct
         triple once),
         u16|u32 pair index[H*W], u8 bits[H*W] (1 background, 2 wall, 4 water, 8 ledge,
-        16 covered by the bank, 32 the decor's white silhouette), i8 palette[H*W], u8 rim[H*W] (low nibble: rim step,
+        16 covered by the bank, 32 the decor's white silhouette, 64 a falling face of a
+        waterfall tile: the clients animate the water from 4 and 64, water_frame), i8 palette[H*W], u8 rim[H*W] (low nibble: rim step,
         high: the bank's), u8 extra[H*W] (bits 0-1 bank grey, 4-6 unit pixel 1 + grey),
         f64 material mean[materials], f64 material target[materials], u8 material[H*W]
         (0 none, else 1 + its index), u8 marks[H*W] (1 wall facing left, 2 right, 4 seam,
@@ -1040,7 +1107,8 @@ def kit_bytes(m, rot, units=True):
     top, rows = k['top'], k['rows']
     pairs, idx = np.unique(np.stack([k['small'], k['sat'], k['mode']], -1).reshape(-1, 3), axis=0, return_inverse=True)
     wide = len(pairs) > 0xFFFF
-    bits = (k['bg'] * 1 | k['wall'] * 2 | k['water'] * 4 | k['ledge'] * 8 | k['outline'] * 32).astype(np.uint8)
+    bits = (k['bg'] * 1 | k['wall'] * 2 | k['water'] * 4 | k['ledge'] * 8 | k['outline'] * 32
+            | k['falls'] * 64).astype(np.uint8)
     rimd = k['rimd'].astype(np.uint8).copy()
     extra = np.zeros((H, W), np.uint8)
     if 'bank' in k:

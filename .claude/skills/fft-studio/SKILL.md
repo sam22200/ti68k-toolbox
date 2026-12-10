@@ -67,6 +67,8 @@ fft-studio look 22                   # no option: print the look in force, write
 fft-studio look 74 --rim 3           # the rim around the terrain, in TI px (0 = none)
 fft-studio variants 22 --out v.png   # every style x contrast x brightness, scored, as a sheet
 fft-studio auto 22                   # propose the best-scored look; read the sheet before trusting it
+fft-studio looks 56 top3.json        # up to 4 looks offered side by side ([{name, params, note}]); --clear
+fft-studio duel 56 start | reveal | clear   # the blind duel of those looks (+ C2 by default)
 fft-studio apply 22                  # the 4 banks from the decisions -> x/studio/build/022/
 fft-studio visibility 22 --png DIR   # per tile and view: unit hidden share, heads cut, floors
 fft-studio undo 22 | redo 22         # the decision history (50 steps)
@@ -80,6 +82,22 @@ fft-studio undo 22 | redo 22         # the decision history (50 steps)
   pixel). The default
   look reproduces Gariland's banks pixel for pixel. `look.step(m, 'contrast+')` is one
   button press (the 3DS Look page and d-pad).
+- **Proposed looks** (`look.propose`, the record's `looks`): Claude's candidates, offered
+  without touching the look in force. The web client shows them as thumbnails above the
+  variants (a click previews, "Proposer ce look" then proposes it); the console's Look page
+  lists them under "Proposés (n)" (`looks.txt`: Voir previews on the console, Choisir sends
+  `pick=N`, which approves that look whole). Name them by what they do, never reuse a name
+  for other settings, and give the same settings one name everywhere.
+- **The blind duel** (`duel.py`, user 2026-12-10): how the user chooses among the
+  proposed looks. `fft-studio duel N start` draws ~12 rounds: every pair of the proposed
+  looks plus C2 by default (the control), each pair on one or more kept views, same view
+  on both sides, side and order random, names hidden (`duel.view`). Web: Look ▸ "Duel à
+  l'aveugle" (← → vote, ↓ tie, Backspace undo); console: Look ▸ Proposés ▸ Duel ▶ (one
+  look per screen, d-pad up/down vote, right tie, left undo; `duel.txt`, votes back
+  as `type=duel`). Score = wins (tie half), ties broken by the tied ones' own rounds,
+  then proposal order; the last vote adopts the winner as the look decision. Read the
+  ranking (`fft-studio duel N reveal`) to learn what the user prefers before the next
+  auto proposals.
 - Notes have three shapes: a point (x, y), a zone (`region`, its context lists the
   materials by share, the tiles and the units inside) and the whole map (x = y = None).
 - A note of kind `darker` / `lighter` moves its material one grey step at once (an
@@ -98,7 +116,7 @@ fft-studio undo 22 | redo 22         # the decision history (50 steps)
 fft-studio serve --3ds [--host IP:8089]   # web client + the two-way 3DS sync thread
 fft-studio sync [--once] [--map N]        # the sync alone
 fft-studio push-3ds N | pull-3ds          # one push (pulls first) | one pull
-fft-studio 3ds state|open|rot to=1|zoom z=1..4|pan dy=|tap x= y=|stroke pts=x,y;x,y;...|note text=...|side side=ps1|page p=0..5|ask map=N|decide key= state=|shot --shot DIR
+fft-studio 3ds state|open|rot to=1|zoom z=1..4|pan dy=|tap x= y=|stroke pts=x,y;x,y;...|note text=...|side side=ps1|page p=0..6|ask map=N|decide key= state=|shot --shot DIR
 ```
 
 The Studio is for the maps fought on (catalogue kinds story/random/both/optional,
@@ -232,6 +250,27 @@ record rules, P1.1's precedence, undo/redo, look validation, darker/lighter note
 out, what a pull applies and deletes, a map asked for, zones and general notes, look steps
 and undo, a map asked for during a sync round).
 
+## What a TI look must do (user 2026-12-10)
+
+Judge every look, proposal and auto ranking against these, in this order:
+1. **Readable on the TI**: 160x100, four greys, a small low-contrast LCD. A look is
+   seen at 1:1 on the calculator, never zoomed: judge it at that scale too.
+2. **Strong contrast**: use the four greys, no washed-out map of light greys.
+3. **Materials stand apart**: two neighbouring materials (stone and roof, grass and
+   path, wood and wall) must not take one grey. Sort by material first: that is
+   what carries a map's essence at four greys.
+4. **Objects stand apart, no fusion**: a tower, a rock, a tree, a roof must not melt
+   into what is behind it (the volumes knob's silhouettes, the decor outline).
+5. **Keep the map's essence**: what makes the PS1 map recognisable (Orbonne's grey
+   stone and dark roofs, Mandalia's rocks in grass) must still read. A busier picture
+   is not a better one: lines and dither that a player does not need are noise.
+The scores (`look.scores`) measure 2-4 only roughly (`materials`, `specks`, `edges`);
+the eye decides on side-by-side pictures at 1:1 and 3x, with the PS1 view next to them.
+
+- Taste notes (user 2026-12-10, Orbonne duel): plain C2 with full folds ("C2 + volumes",
+  `volumes 2`, fold 3) reads as fused and loses too much information; the favourites keep
+  the stone's texture (crisp 1, matter .5, seams) with folds of 1-2 greys.
+
 ## Limits
 
 - Orbonne ships the opening's own pre-C2 quantiser (`opening_assets.battle_greys`, middle
@@ -351,6 +390,13 @@ and undo, a map asked for during a sync round).
   palettes count as water only when half their view-0 pixels lie on wet tiles
   (`water_palettes`: torches and the Chapel's glass stay dry); on a map not shipped the look
   keeps them at the plain greys. An untouched seed follows the detection; a user's choice stays.
+- **The water plays over the TI view** (user 2026-12-10), as the `water` and `water_tone`
+  decisions say: `look.water_frame` (`draw_glints`' dashes, a phase every 8 TI frames,
+  rapid 4, static frozen; dark water white glints, lit water the light plane inverted;
+  falls adds WATERFALL.md's ropes on the falling faces, kit bit 64), the same arithmetic in
+  `web/lookkit.js` `water` (a transparent canvas over the picture, "eau animée" under it)
+  and `lookkit.h` `lookkit_water` (the console redraws the TI view's screen per phase,
+  `map.txt` `water=` / `watertone=`). `lookkit-test` checks seven frames per case.
 - Visibility uses the Studio's per-pixel tile diagonal, not the engine's two-depth cover.
 - 3DS dictation needs the console's `gateway=` on the PC's current address
   (`ti-3ds config gateway=http://<PC IP>:8790`): a DHCP change silently breaks it.
