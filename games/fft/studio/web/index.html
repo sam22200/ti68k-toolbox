@@ -335,14 +335,14 @@ const DEC = {
   props_dropped: ['Décor retiré', 'Un prop entier retiré libère de la profondeur.'],
   orientations: ['Orientations', 'Les vues de caméra livrées.'],
   water: ['Eau : animation', 'calme, rapide (×2), cascade, figée ou aucune.'],
-  water_tone: ['Eau : ton', 'sombre (livrée) ou claire (reflets inversés).'],
+  water_tone: ['Eau : ton', 'la surface sous les reflets blancs : gris clair ou foncé fixe, écailles claires ou foncées, ou la texture du look (eau livrée).'],
   weather: ['Météo', 'pluie et orages codés ; neige et éclairs pas encore.'],
   night: ['Nuit', 'combat de nuit (ATTACK.OUT) : pas encore codé sur la TI.'],
 };
 const OPTS = {
   underside: [['keep', 'garder'], ['drop', 'retirer']],
   water: [['still', 'calme'], ['rapid', 'rapide ×2'], ['falls', 'cascade'], ['static', 'figée'], ['none', 'aucune']],
-  water_tone: [['dark', 'sombre'], ['light', 'claire']],
+  water_tone: [['light', 'gris clair'], ['dark', 'gris foncé'], ['scales-light', 'écailles claires'], ['scales-dark', 'écailles foncées'], ['texture', 'texturée (livrée)']],
   weather: [['none', 'aucune'], ['rain', 'pluie'], ['storm', 'orage'], ['strong-storm', 'gros orage'], ['snow', 'neige']],
   night: [[false, 'jour'], [true, 'nuit']],
 };
@@ -803,13 +803,13 @@ function MapView({m, stamp, busy}) {
             <div class="slide" style=${slide(rr)}><${Img} src=${src(kind, rr)}/></div><span class="lbl">${kind === 'ps1' ? 'PS1' : 'TI'} · ${rr}${kind !== 'ps1' ? ' · ' + v.depth[rr] + ' o' : ''}</span></button>`))}</div>`
         : layout === 'side' ? html`<div class="panes">
           <div class="pane"><span class="lbl">PS1 · reconstruction source</span><div class="slide" style=${slide(rot)}><${Img} src=${src('ps1', rot)}/><${Lasso} w=${v.width} h=${v.rows[rot]} regions=${regionsOn('ps1')} onPick=${pick('ps1')}/>${pinsOn('ps1')}${elShow && html`<${ElOverlay} kit=${kitNow} sel=${elPick} onPick=${togglePick}/>`}</div></div>
-          <div class="pane"><span class="lbl">${tiLabel}</span><div class="slide" style=${slide(rot)}><${Img} src=${src(tiK, rot)}/>${waterOn && tiK !== 'heat' && html`<${WaterAnim} kit=${kitNow} src=${src(tiK, rot)} mode=${r.decisions.water?.value} tone=${r.decisions.water_tone?.value || 'dark'}/>`}<${Lasso} w=${v.width} h=${v.rows[rot]} regions=${regionsOn(tiK === 'shipped' ? 'shipped' : 'ti')} onPick=${pick(tiK === 'shipped' ? 'shipped' : 'ti')}/>${pinsOn(tiK === 'shipped' ? 'shipped' : 'ti')}</div></div></div>`
+          <div class="pane"><span class="lbl">${tiLabel}</span><div class="slide" style=${slide(rot)}><${Img} src=${src(tiK, rot)}/>${waterOn && tiK !== 'heat' && html`<${WaterAnim} kit=${kitNow} src=${src(tiK, rot)} mode=${r.decisions.water?.value} tone=${r.decisions.water_tone?.value || 'light'}/>`}<${Lasso} w=${v.width} h=${v.rows[rot]} regions=${regionsOn(tiK === 'shipped' ? 'shipped' : 'ti')} onPick=${pick(tiK === 'shipped' ? 'shipped' : 'ti')}/>${pinsOn(tiK === 'shipped' ? 'shipped' : 'ti')}</div></div></div>`
         : html`<${Wipe} a=${src('ps1', rot)} b=${src(tiK, rot)} la="PS1" lb=${tiLabel} onClickA=${clickAt('ps1')} onClickB=${clickAt(tiK === 'shipped' ? 'shipped' : 'ti')} slide=${slide(rot)}/>`}
       ${tiK === 'heat' && html`<div class="muted" style="margin-top:8px">${vis && vis.k === k ? visText(vis) : 'mesure de la visibilité…'}</div>`}
       <div class="depthbar"><span>vue ${rot} · ${v.depth[rot]} / ${v.depth_max} o</span><${Meter} value=${v.depth[rot]} max=${v.depth_max}/>
         <label style="display:flex;gap:5px;align-items:center"><input type="checkbox" checked=${kept.includes(rot)} onChange=${e => decide('orientations', e.target.checked ? [...kept, rot].sort() : kept.filter(x => x !== rot))}/> garder</label>
         <label style="display:flex;gap:5px;align-items:center"><input type="checkbox" checked=${units} onChange=${e => setUnits(e.target.checked)}/> unités</label>
-        ${v.water_tiles > 0 && html`<label style="display:flex;gap:5px;align-items:center" title=${'Les reflets du combat, au rythme de la décision Eau (' + (r.decisions.water?.value || '?') + ', ' + (r.decisions.water_tone?.value || 'dark') + ')'}><input type="checkbox" checked=${waterOn} onChange=${e => setWaterOn(e.target.checked)}/> eau animée</label>`}
+        ${v.water_tiles > 0 && html`<label style="display:flex;gap:5px;align-items:center" title=${'Les reflets du combat, au rythme de la décision Eau (' + (r.decisions.water?.value || '?') + ', ' + (r.decisions.water_tone?.value || 'light') + ')'}><input type="checkbox" checked=${waterOn} onChange=${e => setWaterOn(e.target.checked)}/> eau animée</label>`}
         <button class="btn sm" onClick=${() => setLoupe(true)}>🔍 Loupe</button></div>
     </section>
     ${loupe && html`<${Loupe} m=${m} rot=${rot} k=${k} units=${u} title=${`${pad(m)} ${r.name} · vue ${rot}`} close=${() => setLoupe(false)}/>`}
@@ -829,7 +829,7 @@ function MapView({m, stamp, busy}) {
     ${tab === 'dec' && html`<${Decisions} m=${m} r=${r} report=${report} decide=${decide} after=${after} rot=${rot}/>`}
     ${tab === 'notes' && html`<${Notes} m=${m} r=${r} after=${after} busy=${busy}/>`}
   </aside>
-  ${duelOpen && html`<${Duel} m=${m} k=${k} mode=${waterOn ? r.decisions.water?.value : 'none'} tone=${r.decisions.water_tone?.value || 'dark'} close=${() => { setDuelOpen(false); after(); }} after=${after}/>`}`;
+  ${duelOpen && html`<${Duel} m=${m} k=${k} mode=${waterOn ? r.decisions.water?.value : 'none'} tone=${r.decisions.water_tone?.value || 'light'} close=${() => { setDuelOpen(false); after(); }} after=${after}/>`}`;
 
   function action(a) {
     if (a.do === 'measure') job(`/api/maps/${m}/measure`, {underside: a.underside}, 'Mesure (~15 s)').then(after).catch(() => {});
@@ -895,7 +895,7 @@ function LookPanel({m, r, v, lookName, look, setLook, vars, setVars, decide, aft
       <div class="seg sm" style="flex-wrap:wrap">${[...(elPick.length || elGrp ? ['auto'] : []), ...TREAT].map(t => html`<button class=${cur === t ? 'on' : ''} title=${t === 'auto' ? 'comme le groupe ou tous' : ''} onClick=${() => apply(t)}>${t === 'auto' ? 'auto' : TREAT_FR[t]}</button>`)}</div>
     </div>`; })()}
     <div class="field" title="Le liseré blanc de 1 px autour des arbustes, cactus et feuillages (cartes du décor), seulement sur ce qui est derrière eux. Auto : oui (par défaut sur toutes les cartes)."><span>Contour décor</span><div class="seg sm">${[[null, 'Auto'], [1, 'Oui'], [0, 'Non']].map(([o, t]) => html`<button class=${l.outline === o ? 'on' : ''} onClick=${() => upd({outline: o})}>${t}</button>`)}</div></div>
-    ${v.water_tiles > 0 && html`<div class="field" title="L'animation de l'eau (les décisions Eau et Eau : ton, prises tout de suite) : claire = la surface de l'eau un gris plus clair, sombre = celle du look ; des reflets blancs dans les deux cas, une phase toutes les 8 images (lente) ou 4 (rapide). Le combat TI ne joue nativement que « Sombre – lente » pour l'instant."><span>Animation eau</span><div class="seg sm" style="flex-wrap:wrap">${[['light', 'still', 'Claire – lente'], ['light', 'rapid', 'Claire – rapide'], ['dark', 'still', 'Sombre – lente'], ['dark', 'rapid', 'Sombre – rapide']].map(([tone, w, t]) => html`<button class=${r.decisions.water?.value === w && (r.decisions.water_tone?.value || 'dark') === tone ? 'on' : ''} onClick=${() => decide('water', w).then(() => decide('water_tone', tone))}>${t}</button>`)}</div></div>`}
+    ${v.water_tiles > 0 && html`<div class="field" title="L'animation de l'eau (les décisions Eau : ton et Eau, prises tout de suite), quel que soit le look et cuite dans les vues TI au rip : claire = surface gris clair, sombre = gris foncé, écailles claires = blanc avec la texture en écailles gris clair (Lenalia), écailles foncées = gris clair avec des écailles gris foncé ; des reflets blancs partout, une phase toutes les 8 images (lente) ou 4 (rapide). Le combat TI ne joue nativement que les reflets lents pour l'instant."><span>Animation eau</span><div class="seg sm" style="flex-wrap:wrap">${[['light', 'Claire'], ['dark', 'Sombre'], ['scales-light', 'Écailles claires'], ['scales-dark', 'Écailles foncées']].map(([tone, t]) => html`<button class=${(r.decisions.water_tone?.value || 'light') === tone ? 'on' : ''} onClick=${() => decide('water_tone', tone)}>${t}</button>`)}</div><div class="seg sm">${[['still', 'Lente'], ['rapid', 'Rapide']].map(([w, t]) => html`<button class=${r.decisions.water?.value === w ? 'on' : ''} onClick=${() => decide('water', w)}>${t}</button>`)}</div></div>`}
     <div class="muted">Matériaux :${Object.keys(l.offsets).length ? Object.entries(l.offsets).map(([p, o]) => html`<button class="chip" title="retirer" onClick=${() => { const n = {...l.offsets}; delete n[p]; upd({offsets: n}); }}>pal ${p} ${o > 0 ? '+' : ''}${o} ✕</button> `) : 'aucun décalage (une note « assombrir / éclaircir » en pose un)'}</div>
     <div class="h" style="margin-top:12px">
       ${look && html`<button class="btn primary" onClick=${() => decide('look', minimal(look))}>Proposer ce look</button><button class="btn ghost" onClick=${() => setLook(null)}>Annuler l'aperçu</button>`}

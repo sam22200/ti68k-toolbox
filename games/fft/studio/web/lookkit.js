@@ -276,9 +276,8 @@ export function rgba(k, greys) {
 }
 
 // frame t (the TI's 30 fps) of the battle's water over a view's final greys (window rows,
-// units drawn): look.water_frame, the same arithmetic -- draw_glints' 2-px dashes (a phase
-// every 8 frames, rapid 4, static none), white on dark water, the light plane inverted on lit
-// water; falls also pours WATERFALL.md's ropes on the falling faces (kit bit 64)
+// every 8 frames, rapid 4, static none) in white over a flat surface (light 1, dark 2, or the
+// look's texture); falls also pours WATERFALL.md's ropes on the falling faces (kit bit 64)
 const WOB = [0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, -1, -1, -1, -1, -1];
 const md = (a, n) => ((a % n) + n) % n;
 export function water(k, greys, t, mode, tone) {
@@ -290,8 +289,9 @@ export function water(k, greys, t, mode, tone) {
   const wet = (x, y) => (k.bits[at(x, y)] & 4) && !(k.extra[at(x, y)] >> 4) && !fall(x, y);
   for (let y = 0; y < rows; y++) {
     const cy = k.top + y;
-    if (tone === 'light') for (let x = 0; x < W; x++)   // lit water: the surface one grey lighter, never white
-      if (wet(x, y) && out[y * W + x] > 1) out[y * W + x]--;
+    const flat = {light: 1, dark: 2}[tone], sc = {'scales-light': [0, 1], 'scales-dark': [1, 2]}[tone];
+    if (flat !== undefined) for (let x = 0; x < W; x++) if (wet(x, y)) out[y * W + x] = flat;   // one flat grey
+    if (sc) for (let x = 0; x < W; x++) if (wet(x, y)) out[y * W + x] = sc[out[y * W + x] > 0 ? 1 : 0];   // the scales
     if (!(cy & 1)) for (let x = 0; x + 1 < W; x += 2) {
       if ((((x >> 1) + 3 * (cy >> 1)) & 3) !== ph || !wet(x, y) || !wet(x + 1, y)) continue;
       out[y * W + x] = out[y * W + x + 1] = 0;

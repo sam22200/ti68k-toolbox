@@ -222,7 +222,7 @@ def payload(m, pictures=True):
     import look
     files['map.txt'] = ('map=%d\nname=%s\nlight=%s\nhead=%s\nwater=%s\nwatertone=%s\nwtiles=%d\nkeep=%s\nlook=%s\nlookp=%s\nlookseed=%s\n' % (   # last: the console reads it first
         m, _flat(rec['name']), ms.LIGHT_FR[v['light']], _flat(head)[:190],
-        ms.decision(m, 'water') or 'none', ms.decision(m, 'water_tone') or 'dark',   # played over the TI view
+        ms.decision(m, 'water') or 'none', ms.decision(m, 'water_tone') or 'light',   # played over the TI view
         ms.water_tiles(m),                     # the Look page's water setting shows only with water
         ','.join(map(str, ms.decision(m, 'orientations') or (0, 1, 2, 3))),   # Décis.' kept views
         _flat(look.describe(ms.decision(m, 'look'), m))[:120], look.wire(ms.decision(m, 'look')),

@@ -123,7 +123,7 @@ def main():
         rec = ms.record(m)
         del rec['decisions']['water_tone']
         ms.save(rec)
-        assert ms.record(m)['decisions']['water_tone']['value'] == 'dark'
+        assert ms.record(m)['decisions']['water_tone']['value'] == 'texture', 'Orbonne ships its textured water'
         ms.decide(m, 'water', 'rapid', 'user')
         assert not ms.record(m)['decisions']['water']['applied']
         v = ms.verdict(m)
@@ -469,10 +469,18 @@ def main():
         assert cat.progress()['56']['state'] == 'rejected' and cat.STATE_FR['rejected'] == 'à revoir'
         con.write('s1.json', dict(type='refresh', map=56))
         assert tds.pull()['refresh'], 'Recevoir du PC: the map re-sent whole'
-        # lit water: its surface one grey lighter (never white), glints white on both tones
-        bits = np.full((4, 8), 4, np.uint8); unit = np.zeros((4, 8), np.uint8); g = np.full((4, 8), 3, np.uint8)
-        lit, dark = look.water_frame(bits, unit, 0, g, 0, 'still', 'light'), look.water_frame(bits, unit, 0, g, 0, 'still', 'dark')
-        assert set(np.unique(lit)) == {0, 2} and set(np.unique(dark)) == {0, 3}
+        # the water's surface one flat grey (light 1, dark 2) whatever the look gives it, the
+        # texture kept on the shipped water, glints white on every tone; a unit pixel never moves
+        bits = np.full((4, 8), 4, np.uint8); unit = np.zeros((4, 8), np.uint8); unit[3, 7] = 1
+        g = np.array([[0, 1, 2, 3] * 2] * 4, np.uint8)
+        lit, dark, tex = (look.water_frame(bits, unit, 0, g, 0, 'still', t) for t in ('light', 'dark', 'texture'))
+        free = unit == 0
+        assert set(np.unique(lit[free])) == {0, 1} and set(np.unique(dark[free])) == {0, 2}
+        assert (tex[free & (tex != 0)] == g[free & (tex != 0)]).all() and lit[3, 7] == dark[3, 7] == g[3, 7]
+        # the scales (Lenalia's water): the texture's white the base, every darker grey a scale
+        sl, sd = (look.water_frame(bits, unit, 0, g, 0, 'still', t) for t in ('scales-light', 'scales-dark'))
+        assert set(np.unique(sl[free])) == {0, 1} and set(np.unique(sd[free])) == {0, 1, 2}
+        assert (sl[free & (g > 0) & (sl != 0)] == 1).all() and (sd[free & (g == 0) & (sd != 0)] == 1).all()
         assert look.DEFAULT['volumes'] == 2 and look.outline_on(22, look.normal({}))
         # the Look page's water setting: one of four, both decisions at once
         assert b'\nwtiles=%d\n' % ms.water_tiles(56) in con.fs['studio/map.txt'] and ms.water_tiles(56) > 0

@@ -403,7 +403,9 @@ static int lookkit_pixel(const LookKit *k, const unsigned char *greys, int x, in
 
 /* look.water_frame for one pixel: the grey g of the final picture at (x, y) on frame t (the
    TI's 30 fps) of the battle's water -- mode 0 none, 1 still, 2 rapid, 3 static, 4 falls;
-   tone 0 dark (white glints), 1 lit (the light plane inverted). draw_glints' 2-px dashes on
+   tone 0 texture (the look's greys, the shipped water), 1 light grey, 2 dark grey (the
+   surface one flat grey), 3 / 4 the scales: white / light grey, every darker grey of the
+   texture a light / dark grey scale (look.water_surface); white glints on every tone. draw_glints' 2-px dashes on
    even rows at even columns, phase ((x/2)+3(y/2))&3, one every 8 frames (rapid 4, static 0)
    on the water tops (kit bit 4); falls pours WATERFALL.md's ropes on the falling faces (64) */
 static int lookkit_wet(const LookKit *k, int x, int y, int mode)
@@ -422,7 +424,8 @@ static int lookkit_water(const LookKit *k, int g, int x, int y, int t, int mode,
         u = ((x + wob[((j % 16) + 16) % 16]) % 8 + 8) % 8;
         return u < 2 + (((j % 14) + 14) % 14 < 6) ? 0 : 1;
     }
-    if (tone && g > 1 && lookkit_wet(k, x, y, mode)) g--;   /* lit water: one grey lighter, never white */
+    if (tone && lookkit_wet(k, x, y, mode))
+        g = tone < 3 ? tone : (tone - 3) + (g > 0);       /* flat light / dark grey, or the scales */
     ph = mode == 3 ? 0 : (t >> (mode == 2 ? 2 : 3)) & 3;
     if ((cy & 1) || x0 + 1 >= k->W || (((x0 >> 1) + 3 * (cy >> 1)) & 3) != ph
         || !lookkit_wet(k, x0, y, mode) || !lookkit_wet(k, x0 + 1, y, mode)) return g;
