@@ -145,6 +145,7 @@ static int st_parse_look(const char *v, LookParams *p)
     char *e;
     int local;
     memset(p, 0, sizeof *p);
+    p->fold = 3;                          /* a fold's line full unless the wire says otherwise */
     p->style = (int)strtol(v, &e, 10); if (*e != ';') return 0; v = e + 1;
     p->contrast = strtod(v, &e); if (*e != ';') return 0; v = e + 1;
     p->brightness = strtod(v, &e); if (*e != ';') return 0; v = e + 1;
@@ -172,6 +173,12 @@ static int st_parse_look(const char *v, LookParams *p)
         p->eln[p->nel] = (int)strtol(v + 1, &e, 10); if (*e != '=') break; v = e + 1;
         p->elt[p->nel++] = (int)strtol(v, &e, 10); v = *e == ',' ? e + 1 : e;
     }
+    /* the volumes: 0 off, 1 silhouettes, 2 and folds */
+    while (*v && *v != '\n' && *v != ';') v++;
+    if (*v == ';') p->volumes = atoi(++v);
+    /* a fold's line: 1 or 2 greys, 3 full */
+    while (*v && *v != '\n' && *v != ';') v++;
+    if (*v == ';') p->fold = atoi(v + 1);
     return local;
 }
 
@@ -209,6 +216,8 @@ static void st_describe(void)
     if (st_lp.crisp != 0 && n < (int)sizeof t) n += snprintf(t + n, sizeof t - n, " · aplats %g", st_lp.crisp);
     if (st_lp.light != 0 && n < (int)sizeof t) n += snprintf(t + n, sizeof t - n, " · lumière %+g", st_lp.light);
     if (st_lp.seams && n < (int)sizeof t) n += snprintf(t + n, sizeof t - n, " · traits");
+    if (st_lp.volumes && n < (int)sizeof t) n += snprintf(t + n, sizeof t - n, " · volumes %s", st_lp.volumes == 2 ? "+ plis" : "silh.");
+    if (st_lp.volumes == 2 && st_lp.fold < 3 && n < (int)sizeof t) n += snprintf(t + n, sizeof t - n, " %d gris", st_lp.fold);
     if (st_lp.features && n < (int)sizeof t) n += snprintf(t + n, sizeof t - n, " · éléments %s", st_lp.features == 2 ? "aplat" : "contour");
     if (st_lp.nel && n < (int)sizeof t) n += snprintf(t + n, sizeof t - n, " · %d élément%s réglé%s", st_lp.nel, st_lp.nel > 1 ? "s" : "", st_lp.nel > 1 ? "s" : "");
     snprintf(st_look, sizeof st_look, "%s", t);
@@ -792,7 +801,7 @@ static int st_el_ownk(int kind, int num)
     return -1;
 }
 
-/* the Éléments page (Look ▸ Plus ▸ Éléments): a target -- every element, a kind, or the
+/* the Éléments page (Look ▶ Plus ▶ Éléments): a target -- every element, a kind, or the
    elements picked (in the grid or on the PS1 view above) -- then a treatment */
 static void studio_draw_elements(void)
 {
@@ -816,7 +825,7 @@ static void studio_draw_elements(void)
         snprintf(t, sizeof t, "%s %s", n, own < 0 ? "auto" : st_treat_fr[own]);
         button(8 + (c % 3) * 104, 80 + (c / 3) * 25, 100, 22, t, st_el_pick[i] ? 2 : own >= 0 ? 1 : 0);
     }
-    button(8, 184, 44, 24, "◂", 0); button(56, 184, 44, 24, "▸", 0);
+    button(8, 184, 44, 24, "◀", 0); button(56, 184, 44, 24, "▶", 0);
     button(108, 184, 100, 24, "↶ Annuler", 0); button(212, 184, 100, 24, "↷ Rétablir", 0);
     if (st_el_npick) {
         int n = 0;
@@ -826,29 +835,32 @@ static void studio_draw_elements(void)
     } else snprintf(t, sizeof t, "%s", st_el_grp ? (st_el_grp == 1 ? "toutes les portes" : st_el_grp == 2 ? "toutes les fenêtres" : "tous les colombages") : "tous les éléments");
     {
         char line[140];
-        snprintf(line, sizeof line, "Cible : %s · vue %d, %u éléments%s", t, st_rot, k->nel, k->nel > ST_EL_CELLS ? " (◂ ▸)" : "");
+        snprintf(line, sizeof line, "Cible : %s · vue %d, %u éléments%s", t, st_rot, k->nel, k->nel > ST_EL_CELLS ? " (◀ ▶)" : "");
         text_wrap(&font_small, 10, 212, 300, 1, line, C_MUTED);
     }
-    text_wrap(&font_small, 10, 225, 300, 1, "Touche des éléments (ici ou en haut) puis un traitement. P porte, F fenêtre, C colombage.", C_MUTED);
+    text_wrap(&font_small, 10, 225, 300, 1, "P porte · F fenêtre · C colombage. Touche-les, puis un traitement.", C_MUTED);
 }
 
 static void studio_draw_look(void)
 {
     header("Look TI", C_ACCENT);
-    button(124, 3, 70, 20, st_look_more == 2 ? "◂ Plus" : st_look_more ? "◂ Base" : "Plus ▸", 0);
+    button(124, 3, 70, 20, st_look_more == 2 ? "◀ Plus" : st_look_more ? "◀ Base" : "Plus ▶", 0);
     button(198, 3, 60, 20, "Défaut", 0); button(262, 3, 54, 20, "Retour", 0);
     if (st_look_more == 2) { studio_draw_elements(); return; }
     if (st_look_more) {                      /* the PS1-side transforms (look.py: crisp, light, seams, features) */
         text(&font_bold, 10, 31, "Aplats", C_TXT);
         button(150, 26, 78, 24, "− moins", 0); button(234, 26, 78, 24, "+ plus", 0);
         text(&font_bold, 10, 57, "Lumière", C_TXT);
-        button(150, 52, 78, 24, "◂ gauche", 0); button(234, 52, 78, 24, "droite ▸", 0);
+        button(150, 52, 78, 24, "◀ gauche", 0); button(234, 52, 78, 24, "droite ▶", 0);
         text(&font_bold, 10, 83, "Traits matières", C_TXT);
-        button(150, 78, 162, 24, st_lp.seams ? "✓ oui" : "✗ non", 0);
+        button(150, 78, 162, 24, st_lp.seams ? "✓ oui" : "✕ non", 0);
         text(&font_bold, 10, 109, "Éléments", C_TXT);          /* doors, windows, timber: their own page */
-        button(150, 104, 162, 24, "Régler ▸", 0);
+        button(150, 104, 162, 24, "Régler ▶", 0);
         text(&font_bold, 10, 135, "Contour décor", C_TXT);
-        button(150, 130, 162, 24, st_outline_on() ? "✓ oui" : "✗ non", 0);
+        button(150, 130, 162, 24, st_outline_on() ? "✓ oui" : "✕ non", 0);
+        text(&font_bold, 10, 161, "Volumes · plis", C_TXT);    /* look.VOLUMES: 3D lines where the greys fuse */
+        button(150, 156, 100, 24, st_lp.volumes == 2 ? "+ plis" : st_lp.volumes ? "silhouettes" : "✕ non", 0);
+        button(254, 156, 58, 24, st_lp.fold == 1 ? "1 gris" : st_lp.fold == 2 ? "2 gris" : "plein", 0);   /* look fold */
         button(8, 184, 148, 24, "↶ Annuler", 0); button(164, 184, 148, 24, "↷ Rétablir", 0);
         text_wrap(&font_small, 10, 212, 300, 1, st_look[0] ? st_look : "réglage en vigueur : renvoie la carte depuis le PC", C_MUTED);
         text_wrap(&font_small, 10, 225, 300, 1, "Transformations du PS1 avant les 4 gris : calculées ici.", C_MUTED);
@@ -1132,6 +1144,12 @@ static void studio_touch(int x, int y, int down_edge)
             else if (hit(x, y, 150, 130, 162, 24))
                 st_look_step(st_outline_on() ? "outline=off" : "outline=on",
                              st_outline_on() ? "Sans contour blanc du décor" : "Contour blanc du décor (arbustes, cactus)");
+            else if (hit(x, y, 254, 156, 58, 24))          /* a fold's line: plein -> 2 gris -> 1 gris -> plein */
+                st_look_step(st_lp.fold == 3 ? "fold=2" : st_lp.fold == 2 ? "fold=1" : "fold=3",
+                             st_lp.fold == 3 ? "Plis : 2 gris" : st_lp.fold == 2 ? "Plis : 1 gris" : "Plis : plein");
+            else if (hit(x, y, 150, 156, 100, 24))         /* non -> silhouettes -> + plis -> non */
+                st_look_step(st_lp.volumes == 0 ? "volumes=sil" : st_lp.volumes == 1 ? "volumes=folds" : "volumes=off",
+                             st_lp.volumes == 0 ? "Volumes : silhouettes" : st_lp.volumes == 1 ? "Volumes : silhouettes + plis" : "Sans traits de volumes");
             else if (hit(x, y, 8, 184, 148, 24)) { if (!st_out("undo", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Annulé : le PC renvoie la carte"); }
             else if (hit(x, y, 164, 184, 148, 24)) { if (!st_out("redo", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Rétabli : le PC renvoie la carte"); }
         }
@@ -1220,6 +1238,8 @@ static int st_look_apply(const char *what)
     if (!strcmp(what, "outline=off")) { st_lp.outline = 0; return 1; }
     if (!strcmp(what, "outline=auto")) { st_lp.outline = -1; return 1; }
     if (!strcmp(what, "seams=on") || !strcmp(what, "seams=off")) { st_lp.seams = what[7] == 'n'; return 1; }
+    if (!strncmp(what, "fold=", 5)) { st_lp.fold = atoi(what + 5); return 1; }
+    if (!strncmp(what, "volumes=", 8)) { st_lp.volumes = !strcmp(what + 8, "folds") ? 2 : !strcmp(what + 8, "sil"); return 1; }
     if (!strncmp(what, "features=", 9)) {
         const char *v = what + 9;
         int j;
