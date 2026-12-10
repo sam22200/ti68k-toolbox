@@ -287,8 +287,11 @@ def chapter_package(source, spec, core_spec, key):
         for suffix in ('v0', 'v1', 'v2', 'v3', 'a', 'i', 'd'):
             if 'ff'+prefix+suffix in core_spec['variables']:
                 raise ValueError('Encounter names collide with shared core variables')
-            if 'ff'+prefix+suffix not in spec['variables']:
+            if suffix[0] != 'v' and 'ff'+prefix+suffix not in spec['variables']:
                 raise ValueError(f'Route {band}: missing ff{prefix}{suffix}')
+        kept = [r for r in range(4) if 'ff'+prefix+'v'+str(r) in spec['variables']]   # a view not kept is
+        if not kept:                                                                  # not shipped (the camera
+            raise ValueError(f'Route {band}: no view ff{prefix}v0..3')               # skips it: fft.c view_next)
         desc = resources.resolve(source,'ff'+prefix+'d',set(spec['variables'])|set(core_spec['variables']))
         if len(desc) < 106 or desc[:4] != b'FCD5':
             raise ValueError('Unsupported encounter descriptor')
@@ -303,7 +306,7 @@ def chapter_package(source, spec, core_spec, key):
                 1 <= words[10] <= e['axis'] and words[9]*words[10] <= e['tiles'] and
                 1 <= words[13] <= e['scene_rows']):
             raise ValueError('Encounter exceeds the core envelope; regenerate/adapt content')
-        views=[extract.view_info(resources.resolve(source,'ff'+prefix+'v'+str(r)),e['scene_rows'],e['scene_colors']) for r in range(4)]
+        views=[extract.view_info(resources.resolve(source,'ff'+prefix+'v'+str(r)),e['scene_rows'],e['scene_colors']) for r in kept]
         if any(v['rows']!=words[13] or v['row_bytes']!=views[0]['row_bytes'] for v in views):
             raise ValueError('Encounter views disagree on rows/stride or descriptor height')
     steps = bytearray()

@@ -978,8 +978,8 @@ ASK_FR = dict(note='la note #%s', notes='toutes les notes ouvertes', looks='des 
 
 def ask(m, what, note=None, author='user'):
     """A button's request to Claude (user 2026-12-10, "session ouverte"): 'note' (one note,
-    its id), 'notes' (every open note of the map) or 'looks' (looks proposed for a map that has
-    none). Nothing runs here: the request waits in the record's `asks`, the open Claude Code
+    its id), 'notes' (every open note of the map) or 'looks' (looks proposed for the map, new
+    ones replacing those it has: the "↻" button, user 2026-12-10). Nothing runs here: the request waits in the record's `asks`, the open Claude Code
     session watching `fft-studio asks --watch` takes it, on the user's plan. It closes itself
     when Claude answers (reply: its note; the map's last open note: 'notes'; propose: 'looks')
     or by `ask_done`. The same request twice while it waits is one."""

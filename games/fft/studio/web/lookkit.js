@@ -99,7 +99,7 @@ const quant = (s, q0, q1, q2) => s > q2 ? 0 : s > q1 ? 1 : s > q0 ? 2 : 3;
 // window's greys 0..3 (rows x W), or null when the kit cannot compute it (other percentiles)
 export function render(k, look) {
   const W = k.W, top = k.top, rows = k.rows;
-  const p = {contrast: 0.65, brightness: 0, shadow: 0, colour: 0, matter: 0, crisp: 0, light: 0, relight: 0.5, relight_view: -1, seams: 0, features: 0, elements: {}, volumes: 2, fold: 3, style: 'c2', offsets: {}, rim: null, outline: null, ...look};
+  const p = {contrast: 0.65, brightness: 0, shadow: 0, colour: 0, matter: 0, crisp: 0, light: 0, relight: 0.5, relight_view: -1, seams: 3, features: 0, elements: {}, volumes: 2, fold: 3, style: 'c2', offsets: {}, rim: null, outline: null, ...look};
   if (p.percentiles && String(p.percentiles.map(Number)) !== '25,55,82') return null;
   const rim = p.rim === null || p.rim === undefined ? k.rim : p.rim;
   const outline = p.outline === null || p.outline === undefined ? k.outlineDefault : !!p.outline;
@@ -120,7 +120,7 @@ export function render(k, look) {
   }
   const [q0, q1, q2] = k.q, n = W * k.H;
   const c = Number(p.contrast), br = Number(p.brightness), col = Number(p.colour), sh = Number(p.shadow), mt = Number(p.matter);
-  const cr = Number(p.crisp), li = Number(p.light), seams = !!Number(p.seams);
+  const cr = Number(p.crisp), li = Number(p.light), seams = Number(p.seams);   // 1 everywhere, 2 on the water, 3 and half the others
   // each element's treatment (look.treatments): its own, else its kind's, else the features knob's
   const own = p.elements || {};
   const treat = Uint8Array.from([0, ...k.elnames.map(nm => nm in own ? TREATMENTS.indexOf(own[nm])
@@ -198,7 +198,7 @@ export function render(k, look) {
     if (bits & 4) g = quant(k.small[i], q0, q1, q2);
     if (!(bits & 1)) for (const [pl, s] of offs) if (k.pal[i] === pl) g = Math.min(3, Math.max(0, g + s));
     const mk = k.marks[i];
-    if (seams && mk & 4) g = Math.min(g + 1, 3);       // a seam: one grey darker
+    if (seams && mk & 4 && (seams === 1 || bits & 4 || (seams === 3 && !((top + y + x) & 1)))) g = Math.min(g + 1, 3);   // a seam: one grey darker
     if (anyt && k.elem[i]) {                           // a wall element: fill, or contour (its edge black)
       const t = treat[k.elem[i]], kd = k.elkinds[k.elem[i] - 1];
       if (t === 2) g = kd === 0 ? 3 : kd === 1 ? 2 : g <= 1 ? 3 : g;

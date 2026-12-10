@@ -220,10 +220,11 @@ def payload(m, pictures=True):
     files['maps.txt'] = maps_list(m, v)
     files['info.txt'] = info(m, v, rec)
     import look
-    files['map.txt'] = ('map=%d\nname=%s\nlight=%s\nhead=%s\nwater=%s\nwatertone=%s\nwtiles=%d\nlook=%s\nlookp=%s\nlookseed=%s\n' % (   # last: the console reads it first
+    files['map.txt'] = ('map=%d\nname=%s\nlight=%s\nhead=%s\nwater=%s\nwatertone=%s\nwtiles=%d\nkeep=%s\nlook=%s\nlookp=%s\nlookseed=%s\n' % (   # last: the console reads it first
         m, _flat(rec['name']), ms.LIGHT_FR[v['light']], _flat(head)[:190],
         ms.decision(m, 'water') or 'none', ms.decision(m, 'water_tone') or 'dark',   # played over the TI view
         ms.water_tiles(m),                     # the Look page's water setting shows only with water
+        ','.join(map(str, ms.decision(m, 'orientations') or (0, 1, 2, 3))),   # Décis.' kept views
         _flat(look.describe(ms.decision(m, 'look'), m))[:120], look.wire(ms.decision(m, 'look')),
         look.wire(ms.seeded(m)['decisions']['look']['value']))).encode()
     return files
@@ -338,6 +339,10 @@ def pull(host=None):
             elif o['type'] == 'ask':                    # "Claude ▶": a request to the open session
                 ms.ask(m, o['what'], o.get('note') or None, 'user')
                 done.append('ask %s on %03d' % (o['what'], m))
+            elif o['type'] == 'views':                  # Décis.' kept views: '2,3' (user 2026-12-10)
+                keep = sorted({int(x) for x in o['value'].split(',')})
+                ms.decide(m, 'orientations', keep, 'user', note='3DS : vues gardées %s' % ', '.join(map(str, keep)))
+                done.append('views %s on %03d' % (o['value'], m))
             elif o['type'] == 'progress':
                 catalog.set_progress(m, o['state'], 'user', 'depuis la 3DS')
                 done.append('state %s on %03d' % (o['state'], m))

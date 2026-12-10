@@ -52,8 +52,9 @@ user reads the answers on the page, not in the chat.
 **The "Claude" buttons: requests to the open session** (user 2026-12-10: on the user's
 plan, never API credits, so no server-side `claude -p`). Web: « 🤖 Claude » on an open
 note, « 🤖 Toutes les notes à Claude » in the Notes tab, « 🤖 Looks par Claude » in the
-Look tab; 3DS: « Claude » on a note and « Toutes à Claude » on the Notes page, « Demander
-à Claude » on Look ▸ Proposés when none (outbox type `ask`). `ms.ask(m, what, note)`
+Look tab (« ↻ Nouveaux looks par Claude » once some exist: the new ones replace them); 3DS:
+« Claude » on a note and « Toutes à Claude » on the Notes page, « Demander à Claude » on
+Look ▸ Proposés when none, « Refaire » when some (outbox type `ask`). `ms.ask(m, what, note)`
 keeps the request in the record's `asks` (`note` / `notes` / `looks`; the same one twice
 while it waits is one); the clients show « ⏳ demandée à Claude » / « ● à Claude »
 (`asks.txt`). Nothing runs by itself: a Claude Code session the user left open watches
@@ -118,17 +119,23 @@ fft-studio undo 22 | redo 22         # the decision history (50 steps)
   then proposal order; the last vote adopts the winner as the look decision. Read the
   ranking (`fft-studio duel N reveal`) to learn what the user prefers before the next
   auto proposals.
+- **Kept views** (decision `orientations`, user 2026-12-10: Fovoham keeps 2 and 3): decided
+  before Validée and Rip + test -- web Vues « garder » per view, 3DS Décis. « Vues gardées »
+  0-3 (outbox type `views`, `map.txt keep=`; never none). A view not kept is not shipped:
+  the trial and `chapter_packages.py` accept a route without some `ff?vN`, and the battle
+  engine's camera turns only between the views present (`fft.c view_next / view_turn`, the
+  AI camera skips the others; `campaign/check_kept_views.c`, `make kept-views-test`).
 - **Rip + test** (`trial.py`, user 2026-12-10), once the map is validated: web
   Décisions ▸ "Essai TI" (`POST /api/maps/N/trial`, a job), console Décis. ▸ "Rip + test"
   (`type=trial`, run by the pull; `trial.txt` = headline, date, then `trial.report`'s rows
   `level TAB label TAB value`, said when the date changes; its line opens the console's
   Résultat page, the web shows the same rows in Décisions and in the catalogue's sheet),
-  CLI `fft-studio trial N`. It builds the four views from the record, writes a chapter
+  CLI `fft-studio trial N`. It builds the views the map keeps from the record, writes a chapter
   descriptor (FCD5: 6 v 6 on the map's free tiles, its weather, the water block from the
   engine's own `water_dump`) into the free route prefix `z` (`t` is ffti's), packs it
   against the built core, then on ti3ds-pc: the battle starts, AI on both sides for 20 s,
-  four F5 quarter turns read back from `State__rot` (waits for rot to settle: the layout
-  has no turn field), heap floor 128, no stalled turn, no AMS error. It records
+  one F5 per kept view read back from `State__rot`, each the next kept view (waits for
+  rot to settle: the layout has no turn field), heap floor 128, no stalled turn, no AMS error. It records
   `rec['trial']` (`lines`, `headline`, sizes against `PACK1_INVENTORY.md`, the native
   animations played and the ones the battle cannot play yet) and moves a todo/wip map to
   ripped. One trial at a time (`trial.LOCK`). Natively the TI battle plays only the slow
@@ -144,7 +151,8 @@ fft-studio undo 22 | redo 22         # the decision history (50 steps)
   grey lighter (never white), dark = the look's own; glints white on both. A new map
   starts light and still (user 2026-12-10); the shipped maps keep their dark water.
 - Defaults (user 2026-12-10): `volumes` = + plis and the decor outline on, on every map
-  (shipped ones too), so every proposal and "C2 de base" carry them unless set.
+  (shipped ones too), and the seams `water-half` (« Eau + 50 % »): every lookset, every
+  look Claude proposes and "C2 de base" carry them unless set.
 - The map list's pictos (web tiles and the console's Cartes page, `catalog.flags`,
   `maps.txt` 6th field L/P/T/X/R): ✎ en cours, ⚑ à revoir (`rejected`, the console's and
   web's "À revoir"), ⚒ rippée, ✓ validée, ★ livrée, ✦ looks proposed (filled with a count:
@@ -415,8 +423,12 @@ the eye decides on side-by-side pictures at 1:1 and 3x, with the PS1 view next t
   each pixel's commonest sample in the pair table, a u8 marks plane; 3DS Look page « Plus »):
   `--crisp` 0..1 (towards the commonest of a pixel's 16 samples: flat texture areas kept),
   `--light` -2..2 (a side light by the wall's screen side, `look._wall_side`; our PS1 render
-  has none; untextured skirts excluded), `--seams on` (the darker side of material borders
-  one grey darker; noisy on busy textures: Nelveska, Sweegy), `--features off|contour|fill|dark|light|contrast` (every wall element; contour keeps the
+  has none; untextured skirts excluded), `--seams off|all|water|water-half` (the darker side
+  of material borders one grey darker; `water` on the wet tiles only (user 2026-12-10: the
+  water always reads better with them); `water-half`, the default (user 2026-12-10), adds
+  the others at 50 %, one seam pixel in two on a canvas checkerboard; `all` is noisy on busy textures:
+  Nelveska, Sweegy; web « Traits matières » Sans / Eau / Eau + 50 % / Partout, 3DS Look ▸
+  Plus cycles them), `--features off|contour|fill|dark|light|contrast` (every wall element; contour keeps the
   rip with a black edge inside and a white ring outside, as the sprites' outline; fill
   paints a door black, a window dark grey in a white frame, timber black on light plaster;
   dark / light one grey darker / lighter; contrast its greys to white or black) and

@@ -43,7 +43,10 @@ depth byte for byte; the knobs then move away from it on purpose:
     a step): our PS1 render has no lighting, only the palettes' colours, so walls facing
     left and right lighten and darken in opposite ways and split without the ledges;
   - seams: a line one grey darker on the darker side of every border between two
-    materials (regions of four pixels or more), where a grey step alone does not show it;
+    materials (regions of four pixels or more), where a grey step alone does not show it:
+    0 off, 1 everywhere, 2 on the water tiles only (the default: user 2026-12-10, the
+    water always reads better with them), 3 the water's all and the others' at 50 % (one
+    seam pixel in two, a checkerboard of the canvas: (row + column) even);
   - features: the doors, windows and timber found on the walls (_wall_features), the
     vertical content the playable-surface data never names, each named once for the four
     views (elements(): P1.., F1.., C1..) and drawn by its treatment: 0 off, 1 contour (the
@@ -81,8 +84,10 @@ import mapstudio as ms
 extract = ms.extract
 
 STYLES = ('c2', 'c2-light', 'flat', 'bank')
+SEAMS = ('off', 'all', 'water', 'water-half')   # the seams knob: none, every material border, the water's
+SEAMS_FR = ('sans', 'partout', 'eau uniquement', 'eau + autres 50 %')   # only, the water's + half the others
 DEFAULT = dict(style='c2', percentiles=[25, 55, 82], contrast=.65, brightness=0.0, offsets={}, rim=None, shadow=0.0, colour=0.0,
-               outline=None, matter=0.0, crisp=0.0, light=0.0, seams=0, features=0, elements={}, volumes=2, fold=3,   # volumes: + plis by default (user 2026-12-10)
+               outline=None, matter=0.0, crisp=0.0, light=0.0, seams=3, features=0, elements={}, volumes=2, fold=3,   # volumes: + plis by default (user 2026-12-10)
                relight=.5,       # the walls' lighting equalised by facing, half way (user 2026-12-10, Murond)
                relight_view=-1)  # -1 by facing; 0-3: every view's left/right walls lit as that view's (user 2026-12-10)
 RIM_NO_UNDERSIDE = extract.RIM_NO_UNDERSIDE   # 2 px around a map without its underside
@@ -113,7 +118,9 @@ def normal(params):
     p['relight_view'] = int(p['relight_view'])
     if not -1 <= p['relight_view'] <= 3:
         raise ValueError('look: relight_view %r: -1 by facing, or the master view 0-3' % p['relight_view'])
-    p['seams'] = int(bool(p['seams']))
+    p['seams'] = int(p['seams'])
+    if not 0 <= p['seams'] < len(SEAMS):
+        raise ValueError('look: seams %r: 0 off, 1 everywhere, 2 on the water, 3 the water and half the others' % p['seams'])
     p['features'] = int(p['features'])
     p['volumes'] = int(p['volumes'])
     if not 0 <= p['volumes'] < len(VOLUMES):
@@ -206,9 +213,10 @@ def step(m, what, author='user'):
             v = w.split('=', 1)[1]
             cur['outline'] = dict(on=1, off=0, auto=None)[v]
             labels.append('contour décor ' + dict(on='oui', off='non', auto='auto')[v])
-        elif w.split('=')[0] == 'seams' and w.split('=')[-1] in ('on', 'off'):
-            cur['seams'] = int(w.endswith('=on'))
-            labels.append('traits matières ' + ('oui' if cur['seams'] else 'non'))
+        elif w.split('=')[0] == 'seams' and w.split('=')[-1] in SEAMS + ('on',):
+            v = w.split('=')[-1]
+            cur['seams'] = 1 if v == 'on' else SEAMS.index(v)
+            labels.append('traits ' + SEAMS_FR[cur['seams']])
         elif w.split('=')[0] == 'features' and w.split('=')[-1] in ('on',) + TREATMENTS:
             v = w.split('=')[-1]
             cur['features'] = 1 if v == 'on' else TREATMENTS.index(v)
@@ -243,7 +251,7 @@ def step(m, what, author='user'):
                                           colour='couleurs', matter='matières', crisp='aplats',
                                           light='lumière', relight='éclairage')[k], w[-1]))
         else:
-            raise ValueError('look step %r: brightness+/-, contrast+/-, shadow+/-, colour+/-, matter+/-, crisp+/-, light+/-, relight+/-, master=-1|0..3, seams=on|off, volumes=off|sil|folds, fold=1|2|3, features=TREATMENT, el:P3|P=TREATMENT|auto, style=NAME, '
+            raise ValueError('look step %r: brightness+/-, contrast+/-, shadow+/-, colour+/-, matter+/-, crisp+/-, light+/-, relight+/-, master=-1|0..3, seams=off|all|water|water-half, volumes=off|sil|folds, fold=1|2|3, features=TREATMENT, el:P3|P=TREATMENT|auto, style=NAME, '
                              'outline=on|off|auto, pick=N, reset' % w)
         cur = normal(cur)
     ms.decide(m, 'look', cur, author, note='3DS : ' + ', '.join(labels))
@@ -299,7 +307,7 @@ def describe(p, m=None):
                                                                                 (' · lumière %+g' % p['light'], p['light']),
                                                                                 (' · éclairage %s' % RELIGHT_FR(p['relight']), p['relight'] != DEFAULT['relight']),
                                                                                 (' · éclairage ' + RELIGHT_VIEW_FR(p['relight_view']), p['relight_view'] >= 0),
-                                                                                (' · traits matières', p['seams']),
+                                                                                (' · traits ' + SEAMS_FR[p['seams']], p['seams']),
                                                                                 (' · volumes ' + VOLUMES_FR[p['volumes']], p['volumes']),
                                                                                 (' · plis ' + FOLD_FR[p['fold']], p['volumes'] == 2 and p['fold'] < 3),
                                                                                 (' · éléments ' + TREAT_FR[p['features']], p['features']),
@@ -1116,7 +1124,11 @@ def render(k, params, q=None):
         sel = (k['pal'] == int(pal)) & ~bg
         g[sel] = np.clip(g[sel].astype(int) + step, 0, 3)
     if p['seams']:
-        g[k['seam']] = np.minimum(g[k['seam']] + 1, 3)
+        sel = k['seam']
+        if p['seams'] >= 2:                   # the water's; 3: and one other in two (a checkerboard)
+            half = (np.add(*np.indices(sel.shape)) & 1) == 0 if p['seams'] == 3 else False
+            sel = sel & (water | half)
+        g[sel] = np.minimum(g[sel] + 1, 3)
     t = np.concatenate([[0], treatments(p, k['elnames'], k['elkinds'])])
     if t.any():
         # the wall elements, each by its treatment: fill (a door black, a window dark grey

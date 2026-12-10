@@ -171,6 +171,7 @@ storage-cleanup-check untriaged
 story-check optional: the whole chapter 1 story on ti3ds-pc (~20-35 s), before a 3DS push; covered piecewise by test/guard
 story-choices-check untriaged
 studio-check opt-in: renders every shipped view from the disc (~20 s cold), run after a change to extract.py, the banks or studio/; the guard does not need it
+lookkit-test opt-in: the Studio's look kits drawn by the console (C) and the browser (JS) against the PC, pixel for pixel (~2 min); run after a change to studio/look.py, web/lookkit.js or tools/ti3ds/src/lookkit.h; the guard does not need it
 textured-transitions-test untriaged
 town-service-native-test untriaged
 turn-direction-check untriaged

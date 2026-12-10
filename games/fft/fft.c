@@ -6639,13 +6639,32 @@ static void status_keys(void)
 #include "status_input.inc"
 #endif
 
+// The views a map ships (some maps keep two or three of the four: the Studio's orientations,
+// user 2026-12-10): a view not shipped has no variable, so views[q] is null. The next view
+// shipped from the current one in direction d; the current one when it is the only one.
+static u8 view_next(s8 d)
+{
+    u8 i, q;
+    for (i = 1; i < 4; i++) if (views[q = (u8)((st.rot + d * i) & 3)]) return q;
+    return st.rot;
+}
+// The turn toward view q: one quarter each way as before; half a turn steps through a shipped
+// neighbour (the AI's want, as before) or, with none, turns the two quarters at once
+static s8 view_turn(u8 q)
+{
+    u8 d = (u8)((q - st.rot) & 3);
+    if (d == 2) return views[(st.rot + 1) & 3] ? 1 : views[(st.rot + 3) & 3] ? -1 : 2;
+    return d == 3 ? -1 : (s8)d;
+}
+
 // a frame's update (fast: an extra step of a held [2nd], the keys already read)
 static u8 update(u8 fast)
 {
     if (W) W->upd_k = 0;
     s16 tx, ty;
     u8 mode0 = st.mode;
-    if (!W || !ugfx || !wgfx || !igfx || !views[0] || !views[1] || !views[2] || !views[3]) return !input_pressed(K_ESC);
+    if (!views[st.rot]) st.rot = view_next(1);  // a battle or a script starting on a view not shipped
+    if (!W || !ugfx || !wgfx || !igfx || !views[st.rot]) return !input_pressed(K_ESC);
     if (!fast && st.ai && st.mode!=M_END && (st.auto_units || st.ai_all) && input_pressed(K_ESC | K_B)) {
         auto_control(0); return 1;                 // consume cancellation, including during animation
     }
@@ -6692,11 +6711,11 @@ static u8 update(u8 fast)
             cam_clamp(&st.camx, &st.camy);
         }
     } else if (!fast && input_pressed(K_F5 | K_F1)) {   // the player's view from now on
-        st.turn = input_pressed(K_F5) ? 1 : -1; st.turn_t = 0;
+        st.turn = view_turn(view_next(input_pressed(K_F5) ? 1 : -1)); st.turn_t = 0;
         st.want = st.prot = 0xFF;
     } else if (st.want != 0xFF) {                  // turning to the view an AI unit wants
         if (st.want == st.rot) st.want = 0xFF;
-        else { st.turn = ((st.want - st.rot) & 3) == 3 ? -1 : 1; st.turn_t = 0; }
+        else { st.turn = view_turn(st.want); st.turn_t = 0; }
     }
 
 #ifdef FFT_CHAPTER
@@ -8337,7 +8356,7 @@ void game_render(void)
 #ifdef FFT_CHAPTER
        !battle_state||
 #endif
-       !W||!ugfx||!wgfx||!igfx||!views[0]||!views[1]||!views[2]||!views[3]) {
+       !W||!ugfx||!wgfx||!igfx||!views[st.rot]) {
         missing_message();
 #ifdef FFT_CHAPTER
         if(battle_state)

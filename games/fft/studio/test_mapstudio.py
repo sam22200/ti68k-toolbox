@@ -225,7 +225,13 @@ def main():
         assert all(con.fs['studio/lk-%d.bin' % r_][:4] == b'T3LK' for r_ in range(4))
         assert b'\nlookp=3;' in con.fs['studio/map.txt'] and b'\nlookseed=3;' in con.fs['studio/map.txt'], \
             'Orbonne: its bank style'
-        assert look.wire(dict(contrast=.55, offsets={'3': -1, '1': 2})) == '0;0.55;0.0;0.0;0.0;-1;-1;0.0;0.0;0.0;0;0;1;1:2,3:-1;;2;3;0.5;-1'
+        assert look.wire(dict(contrast=.55, offsets={'3': -1, '1': 2})) == '0;0.55;0.0;0.0;0.0;-1;-1;0.0;0.0;0.0;3;0;1;1:2,3:-1;;2;3;0.5;-1'
+        # the seams: the water and half the others by default (user 2026-12-10), everywhere, none; a step each
+        assert look.normal({})['seams'] == 3 and look.normal(dict(seams=0))['seams'] == 0
+        try:
+            look.normal(dict(seams=4)); raise AssertionError('seams 4 accepted')
+        except ValueError:
+            pass
         # the wall elements: a treatment each by name, in the wire as name=0|1|2, ordered P F C
         assert look.wire(dict(features=1, elements={'C2': 'fill', 'P10': 'off', 'P3': 'contour'})).endswith(';1;1;;P3=1,P10=0,C2=2;2;3;0.5;-1')
         assert look.wire(dict(elements={'P': 'dark', 'C': 'off'})).endswith(';;P=3,C=0;2;3;0.5;-1')
@@ -265,6 +271,7 @@ def main():
         con.write('056-1-1.json', dict(type='progress', map=56, state='wip'))
         con.write('056-1-2.json', dict(type='open', map=56, want=22))
         con.write('056-1-4.json', dict(type='ask', map=56, what='notes', **{'from': '3ds'}))
+        con.write('056-1-7.json', dict(type='views', map=56, value='3,1', **{'from': '3ds'}))
         con.write('056-1-5.json', dict(type='lookset', map=56, value=look.wire(dict(ms.decision(56, 'look'), contrast=.45)),
                                        taps='3', **{'from': '3ds'}))
         con.write('056-1-6.json', dict(type='lookset', map=56, value=look.wire(dict(ms.decision(56, 'look'), contrast=.45)),
@@ -276,6 +283,8 @@ def main():
         assert cat.progress()['56']['state'] == 'wip'
         assert [y['what'] for mm, y in ms.asks() if mm == 56] == ['notes'] and \
             tds.payload(56, pictures=False)['asks.txt'] == b'notes\t\n', "the console's ask, and asks.txt back"
+        assert ms.decision(56, 'orientations') == [1, 3] and b'\nkeep=1,3\n' in tds.payload(56, pictures=False)['map.txt'], \
+            "Décis.' kept views, and map.txt keep= back"
         assert look.normal(ms.decision(56, 'look'))['contrast'] == .45 and ms.record(56)['decisions']['look']['note'] == '3DS : 3 réglages', \
             'a snapshot is one decision, the same state again none'
         assert not [k for k in con.fs if k.startswith('studio/out/')], 'applied files are deleted'

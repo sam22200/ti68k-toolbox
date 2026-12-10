@@ -122,7 +122,7 @@ def main():
     p.add_argument('--relight', type=float, help="the walls' lighting by facing, 0 (the PS1's) .. 1 (equalised); default .5")
     p.add_argument('--relight-view', type=int, choices=(-1, 0, 1, 2, 3),
                    help="the master view: every view's left/right walls lit as this view's (-1: by facing)")
-    p.add_argument('--seams', choices=('on', 'off'), help='a darker line on material borders')
+    p.add_argument('--seams', choices=('off', 'all', 'water', 'water-half'), help='a darker line on material borders: none, everywhere, the water only, the water and half the others (default)')
     p.add_argument('--volumes', choices=('off', 'sil', 'folds'), help='1 px lines where two surfaces apart in 3D took one grey: silhouettes, and folds')
     p.add_argument('--fold', type=int, choices=(1, 2, 3), help='a fold\'s line: 1 or 2 greys from the fused grey, 3 full')
     p.add_argument('--features', choices=('off', 'contour', 'fill', 'dark', 'light', 'contrast', 'on'),
@@ -334,7 +334,7 @@ def main():
             if getattr(a, k) is not None:
                 cur[k] = getattr(a, k)
         if a.seams:
-            cur['seams'] = int(a.seams == 'on')
+            cur['seams'] = look.SEAMS.index(a.seams)
         if a.volumes:
             cur['volumes'] = look.VOLUMES.index(a.volumes)
         if a.fold:

@@ -371,7 +371,8 @@ static int lookkit_render(const LookKit *k, const LookParams *p, unsigned char *
             if (b & 1) g = 0;
             if (b & 4) g = lk_quant(k->lum[k->idx[j]], q);
             if (!(b & 1)) g = lk_offset(k, p, j, g);
-            if (p->seams && (k->marks[j] & 4)) g = g + 1 > 3 ? 3 : g + 1;          /* a seam: one grey darker */
+            if (p->seams && (k->marks[j] & 4) && (p->seams == 1 || (b & 4) || (p->seams == 3 && !((k->top + y + x) & 1))))
+                g = g + 1 > 3 ? 3 : g + 1;   /* a seam (2: the water's only, 3: and one other in two): one grey darker */
             if (anyt && k->elem[j]) {           /* a wall element: fill, or contour (its edge black) */
                 int t = treat[k->elem[j]], kd = k->elkind[k->elem[j] - 1];
                 if (t == 2) g = kd == 0 ? 3 : kd == 1 ? 2 : g <= 1 ? 3 : g;
