@@ -48,7 +48,9 @@ LOOKS = [{}, dict(contrast=.35), dict(brightness=-2), dict(brightness=3, contras
          dict(relight=0), dict(relight=1), dict(relight=.25, light=1, colour=1, shadow=1),
          dict(relight=.75, matter=.5, crisp=.5, style='c2-light'),
          dict(relight_view=0), dict(relight_view=0, relight=1), dict(relight_view=3, relight=.25, light=-1, colour=1),
-         dict(relight_view=2, relight=1, shadow=-1, style='flat'), dict(relight_view=1, relight=0)]
+         dict(relight_view=2, relight=1, shadow=-1, style='flat'), dict(relight_view=1, relight=0),
+         dict(seams=0), dict(seams=2, style='c2-light', colour=1), dict(seams=2, matter=.5, relight_view=3),
+         dict(seams=3), dict(seams=3, style='flat', crisp=.5)]
 WATER_MODES = ('none', 'still', 'rapid', 'static', 'falls')
 WATERS = [('still', 'dark', 0), ('still', 'dark', 9), ('rapid', 'light', 4), ('static', 'dark', 37),
           ('falls', 'light', 51), ('falls', 'dark', 2), ('none', 'dark', 3)]   # mode, tone, frame
