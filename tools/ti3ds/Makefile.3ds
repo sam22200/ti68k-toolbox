@@ -7,7 +7,7 @@ OURS := src/cycles.c src/profile.c src/monitor.c src/emu.c src/glib.c src/glue.c
 ARCH := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
 CFLAGS := -O2 -flto -g -mword-relocations -ffunction-sections $(ARCH) -D__3DS__ -DNO_SOUND -DNO_GDB \
           -D__inline__=inline -DTI3DS_GIT=\"$(GIT)\" -I$(CTRULIB)/include -Ishim -Isrc -I$(GEN) -I$(UP) -I$(UP)/uae \
-          -I$(UP)/ti_hw -I$(UP)/ti_sw -I$(UP)/dbg
+          -I$(UP)/ti_hw -I$(UP)/ti_sw -I$(UP)/dbg -I$(DEVKITPRO)/portlibs/3ds/include
 OBJ := $(patsubst %.c,build/3ds/core/%.o,$(CORE)) \
        $(patsubst $(GEN)/%.c,build/3ds/gen/%.o,$(GEN)/cpudefs.c $(GEN)/cpustbl.c $(GEN)/cpuemu.c) \
        $(patsubst src/%.c,build/3ds/src/%.o,$(OURS))
@@ -25,12 +25,12 @@ build/3ds/core/%.o: $(UP)/%.c
 build/3ds/gen/%.o: $(GEN)/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -w -c $< -o $@
-build/3ds/src/%.o: src/%.c $(wildcard src/*.h) $(GEN)/uifont.h
+build/3ds/src/%.o: src/%.c $(wildcard src/*.h src/*.inc) $(GEN)/uifont.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -Wall -Wno-unused-function -c $< -o $@
 
 build/3ds/ti3ds.elf: $(OBJ)
-	$(CC) -specs=3dsx.specs -O2 -flto -g $(ARCH) -o $@ $^ -L$(CTRULIB)/lib -lctru -lm
+	$(CC) -specs=3dsx.specs -O2 -flto -g $(ARCH) -o $@ $^ -L$(DEVKITPRO)/portlibs/3ds/lib -L$(CTRULIB)/lib -lz -lctru -lm
 build/3ds/ti3ds.smdh: icon.png
 	smdhtool --create "$(APP_TITLE)" "$(APP_DESCRIPTION)" "$(APP_AUTHOR)" $< $@
 build/3ds/ti3ds.3dsx: build/3ds/ti3ds.elf build/3ds/ti3ds.smdh

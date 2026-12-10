@@ -16,13 +16,17 @@ historical controls). `check()` renders each view's coverage and requires it to 
 shipped bank's depth masks, so a mirror or an offset error fails here, not on the LCD.
 
 The record (manifest/maps/NNN.json, FFT_STUDIO_MAP_1) holds decisions, annotations and the
-preview units. v0: the decisions seeded from extract.py are a mirror of its constants
-(`check()` asserts they agree); the extractor does not read the record yet.
+preview units. Any of the 109 maps opens: a shipped map's TI side is its bank, any other's is
+the preview of its decisions (studio/look.py, the shipped C2 recipe as a function). P1.1:
+the extractor reads the geometry decisions from the record (extract.decision); a seed
+mirrors extract.py's legacy constants, so a map without a record ships as before.
 """
+import contextlib
 import datetime
 import hashlib
 import json
 import os
+import re
 import struct
 import sys
 import threading
@@ -41,6 +45,23 @@ DISC = os.environ.get('FFT_DISC', str(ROOT / 'roms/ps1/Final Fantasy Tactics (US
 RECORDS = FFT / 'manifest/maps'
 WORK = FFT / 'x/studio'
 EVENTS = WORK / 'events.jsonl'
+# FFT_STUDIO_SANDBOX=DIR: records, rip progress and the event log under DIR (copied from the
+# real ones on first use), for QA that must not touch the committed records. The extractor
+# follows, so an apply in the sandbox reads the sandbox's decisions.
+SANDBOX = os.environ.get('FFT_STUDIO_SANDBOX')
+if SANDBOX:
+    import shutil
+    _real = RECORDS
+    RECORDS = Path(SANDBOX) / 'maps'
+    WORK = Path(SANDBOX) / 'work'
+    EVENTS = WORK / 'events.jsonl'
+    if not RECORDS.exists():
+        RECORDS.mkdir(parents=True)
+        for f in _real.glob('[0-9][0-9][0-9].json'):
+            shutil.copy(f, RECORDS / f.name)
+        if (_real / 'progress.json').exists():
+            shutil.copy(_real / 'progress.json', RECORDS / 'progress.json')
+    extract.RECORDS = str(RECORDS)
 SCHEMA = 'FFT_STUDIO_MAP_1'
 DEPTH_MAX = map_budget.DEPTH_MAX           # core_limits.h FFT_CORE_DEPTH_MAX, a RAM cap
 SC_HMAX = map_budget.SC_HMAX               # chapters.h
@@ -61,6 +82,7 @@ SHIPPED = {
              role='battle (Gariland, ENTD 388)', entd=0x184, water='still',
              water_source='canal tiles (surface 0x0E); slow glints shipped'),
 }
+WATER = extract.STILL_WATER + extract.FALLS   # every wet surface: marshes, water plants and falls too
 LIGHTS = ('green', 'orange', 'red')
 LIGHT_FR = dict(green='VERT', orange='ORANGE', red='ROUGE')
 _lock = threading.Lock()      # records and the event log
@@ -99,8 +121,10 @@ def disc():
 
 
 def geometry(m):
-    """mesh, size, texture and palette of map m, and its shipped polygon set."""
-    if m not in _geo:
+    """mesh, size, texture and palette of map m, and its polygon set under the geometry
+    decisions in force (re-made when one of them changes)."""
+    k = (m, json.dumps([extract.decision(m, 'underside'), extract.decision(m, 'props_dropped')]))
+    if k not in _geo:
         d, files = disc()
         with _render:
             extract.MAP = m
@@ -115,9 +139,25 @@ def geometry(m):
             polys = extract.shipped_polygons(mesh, nx, nz, m)
             p = struct.unpack_from('<I', mesh, 0x68)[0]
             cells = [mesh[p + 2 + 8 * i:p + 10 + 8 * i] for i in range(nx * nz)]
-        _geo[m] = dict(mesh=mesh, nx=nx, nz=nz, maxh=maxh, tex=tex, pal=pal, polys=polys,
-                       cells=cells, sc_h=6 * (nx + nz) + 6 * maxh + 8)
-    return _geo[m]
+            # The canvas: the game's own (extract.frame: every view whole, the underside
+            # included; Mandalia used to lose its front corner, user 2026-12-09)
+            oy, sc_h = extract.frame(mesh, nx, nz, maxh, m)
+        _geo[k] = dict(mesh=mesh, nx=nx, nz=nz, maxh=maxh, tex=tex, pal=pal, polys=polys,
+                       cells=cells, sc_h=sc_h, oy=oy)
+    return _geo[k]
+
+
+@contextlib.contextmanager
+def canvas(g, source_camera=False):
+    """extract.render()'s module globals for map g's canvas: its own SC_OY (geometry()), the
+    TI's handedness or the source camera's; restored after, under the render lock."""
+    with _render:
+        saved = extract.SOURCE_CAMERA, extract.SC_OY
+        extract.SOURCE_CAMERA, extract.SC_OY = source_camera, g['oy']
+        try:
+            yield
+        finally:
+            extract.SOURCE_CAMERA, extract.SC_OY = saved
 
 
 def tile(m, x, z):
@@ -127,12 +167,78 @@ def tile(m, x, z):
     st = b[3] & 0x1F
     c = extract.corners(b[2], st, b[4] if st else 0)
     return dict(h=sum(c) / 4, walk=0 if b[6] & 1 else 2 if b[6] & 2 else 1,
-                water=(b[0] & 0x3F) == 0x0E)
+                water=(b[0] & 0x3F) in WATER)
 
 
 def water_tiles(m):
     g = geometry(m)
-    return sum((b[0] & 0x3F) == 0x0E for b in g['cells'])
+    return sum((b[0] & 0x3F) in WATER for b in g['cells'])
+
+
+def water_seed(m):
+    """The water decision a map starts with: still (the battle's slow glints, Igros' and
+    Gariland's) as soon as it has a wet tile -- FFT's water is nearly always still (user
+    2026-12-09); a map with falls says so in the note, the falls' ropes are a choice."""
+    g = geometry(m)
+    surf = [b[0] & 0x3F for b in g['cells']]
+    wet = sum(s in WATER for s in surf)
+    if not wet:
+        return 'none', 'no wet tile on the disc'
+    falls = sum(s in extract.FALLS for s in surf)
+    note = 'seeded: still water on %d wet tiles (marshes and water plants included)' % wet
+    pals = water_palettes(m)
+    if pals:
+        note += ', the disc animates palette%s %s' % ('s' if len(pals) > 1 else '', ', '.join(map(str, pals)))
+    if falls:
+        note += '; %d waterfall tiles: falls (ropes) to choose (WATERFALL.md)' % falls
+    return 'still', note
+
+
+def water_palettes(m):
+    """The palettes the disc cycles (animation table, mode 3/4: water-and-falls.md) whose
+    view-0 pixels lie mostly (>= 50 %) on wet tiles: the map's water artwork, sides and
+    waterfalls included. Torches and stained glass cycle too, on dry tiles: left out."""
+    k = ('wpal', m)
+    if k not in _geo:
+        import catalog
+        import look
+        anims = sorted({p for p, mode, _ in catalog.animations(m)['palette'] if mode in (3, 4)})
+        out = []
+        if anims:
+            g = geometry(m)
+            wet = np.array([i for i, b in enumerate(g['cells']) if (b[0] & 0x3F) in WATER], int)
+            b = look.base(m, 0)
+            on = np.isin(b['face'] // 5, wet) & (b['face'] >= 0) & ~b['bg']
+            for p in anims:
+                sel = (b['pal'] == p) & ~b['bg']
+                if sel.any() and (sel & on).sum() * 2 >= sel.sum():
+                    out.append(p)
+        _geo[k] = out
+    return _geo[k]
+
+
+def info(m):
+    """Name, role and first encounter of any map: SHIPPED for the two that ship, else the
+    rip catalogue (story battles first, then random fields)."""
+    if m in SHIPPED:
+        s = SHIPPED[m]
+        return dict(name=s['name'], role=s['role'], entd=s['entd'], weather=0, time=0)
+    import catalog
+    e = next((r for r in catalog.built()['maps'] if r['map'] == m), None)
+    if e is None:
+        raise ValueError('map %d is not in the catalogue' % m)
+    b = (e['battles'] or [None])[0]
+    if b:
+        role = 'battle (scénario %s, ENTD %s)' % (b['scenario'], b['entd'])
+        return dict(name=e['name'], role=role, entd=int(b['entd'], 16) if b.get('entd') else None,
+                    weather=b.get('weather', 0), time=b.get('time', 0))
+    role = 'random' if e['fields'] else e['kind']
+    return dict(name=e['name'], role=role, entd=None, weather=0, time=0)
+
+
+def top(m):
+    import look
+    return look.window(m)[0]
 
 
 # ---------------------------------------------------------------- the shipped TI view
@@ -222,20 +328,16 @@ def source_view(m, rot, underside=None):
 
     def make():
         import cosmetic_prop_review as cpr
-        with _render:
+        with canvas(g, source_camera=True):
             polys = g['polys']
-            saved = extract.KEEP_UNDERSIDE, extract.SOURCE_CAMERA
             try:
                 if underside is not None:
-                    keep = set(extract.KEEP_UNDERSIDE)
-                    (keep.add if underside == 'keep' else keep.discard)(m)
-                    extract.KEEP_UNDERSIDE = keep
+                    extract.OVERRIDE[(m, 'underside')] = underside
                     polys = extract.shipped_polygons(g['mesh'], g['nx'], g['nz'], m)
-                extract.SOURCE_CAMERA = True
                 rgb, _, _ = cpr.colour_view(polys, g['tex'], g['pal'], rot, g['nx'], g['nz'], g['sc_h'])
                 _, diag, _ = extract.render(polys, g['tex'], g['pal'], rot, g['nx'], g['nz'], g['sc_h'])
             finally:
-                extract.KEEP_UNDERSIDE, extract.SOURCE_CAMERA = saved
+                extract.OVERRIDE.pop((m, 'underside'), None)
         K = extract.K
         d = diag[K // 2::K, K // 2::K]
         cover = (diag >= 0).reshape(g['sc_h'], K, extract.SC_W, K).mean((1, 3)) > .5
@@ -250,9 +352,22 @@ def source_view(m, rot, underside=None):
     return _cached(key, make)
 
 
-def window(m, rot, rows):
-    top = SHIPPED[m]['top']
-    return slice(top, top + rows)
+def centre_shift(m, rot):
+    """How far to slide view rot sideways so the map sits in the middle of its picture
+    (TI pixels, + = right): the game anchors every map to the right edge of the 320-pixel
+    canvas, so Nelveska's 240 pixels leave 80 white on the left. The clients show it slid
+    (user 2026-12-09: a map opens centred); notes keep the picture's own coordinates."""
+    cover = source_view(m, rot)['cover'][window(m, rot)]
+    cols = np.nonzero(cover.any(0))[0]
+    return int((cover.shape[1] - (cols[0] + cols[-1] + 1)) // 2) if len(cols) else 0
+
+
+def window(m, rot, rows=None):
+    """The scene window of view rot (look.window: a shipped map's own, else the crop
+    decision or the census's cheapest SC_HMAX window)."""
+    import look
+    t, n = look.window(m)
+    return slice(t, t + (n if rows is None else rows))
 
 
 def measure(m, underside, author='user'):
@@ -273,6 +388,8 @@ def depth_variant(m, underside):
     plus (variant - as shipped) measured the same way, since Gariland's views are mirrored
     after rendering and their even-byte spans can differ from a source-handed render by a
     few bytes (18,296 measured, 18,304 shipped, view 2)."""
+    if m not in SHIPPED:                      # the preview is the reference: no bank to correct
+        return depth_of_variant(m, underside)
     base, var = depth_of_variant(m, None), depth_of_variant(m, underside)
     return [shipped_view(m, r)['depth'] + var[r] - base[r] for r in range(4)]
 
@@ -283,12 +400,13 @@ def depth_of_variant(m, underside):
     planes over each row's even byte span of the two frontmost masks."""
     out = []
     for rot in range(4):
-        v = shipped_view(m, rot)
+        win = window(m, rot)
         src = source_view(m, rot, underside)
-        cov = src['front'][window(m, rot, v['rows'])]
+        cov = src['front'][win]
+        rows = cov.shape[0]
         # the ragged span of each row (fft.c depth_rows): even bytes around the mask bits
-        size = 4 * v['rows']
-        for y in range(v['rows']):
+        size = 4 * rows
+        for y in range(rows):
             nz = np.nonzero(np.packbits(cov[y]))[0]
             if len(nz):
                 size += 4 * (((int(nz[-1]) + 2) & ~1) - (int(nz[0]) & ~1))
@@ -325,9 +443,9 @@ def _read(name):
     return disc.read(*files[name])
 
 
-def _entd(m):
+def _entd(m, e=None):
     """The map's ENTD encounter, 16 records of 40 bytes (BATTLE/ENTDn.ENT)."""
-    e = SHIPPED[m]['entd']
+    e = info(m)['entd'] if e is None else e
     if ('entd', e) not in _ps1:
         raw = _read('BATTLE/ENTD%d.ENT' % (e // 0x80 + 1))
         o = (e % 0x80) * 640
@@ -339,7 +457,12 @@ def ps1_look(m, un):
     """(sheet file, SHP file, palette) of one record unit, or None: Orbonne by the opening's
     actor table (opening_assets.CHARS, the gfx the frozen roster carries), Gariland by the
     battle's (units.CHARS, by name); the palette from the encounter's record of the same
-    tile (Gariland) or the same sheet (Orbonne, whose units the event script moves)."""
+    tile (Gariland) or the same sheet (Orbonne, whose units the event script moves). A unit
+    seeded from an ENTD carries its own sheet, shape and palette."""
+    if un.get('sheet'):
+        return un['sheet'], un.get('shp', 'TYPE1'), un.get('pal', 0)
+    if m not in (22, 56):
+        return None
     if m == 56:
         import opening_assets
         if not 0 <= un.get('gfx', -1) < len(opening_assets.CHARS):
@@ -418,7 +541,7 @@ def project(m, rot, x, z, h):
     u, w = [(x, z), (nz - z, x), (nx - x, nz - z), (z, nx - x)][rot]
     vh = nx if rot & 1 else nz
     sx = extract.SC_W - (u - w + vh) * 12
-    sy = extract.SC_OY + (u + w) * 6 - h * 6 - SHIPPED[m]['top']
+    sy = g['oy'] + (u + w) * 6 - h * 6 - top(m)
     return sx, sy
 
 
@@ -455,7 +578,16 @@ def draw_units(pixels, m, rot, units, diag, grey):
         face = (un.get('face', 0) + rot) & 3
         look = None if grey else ps1_look(m, un)
         if look:
-            spr = ps1_frame(*look, face & 1)
+            try:
+                spr = ps1_frame(*look, face & 1)
+                op = spr[:, :, 3] > 0
+                # a monster sheet (MON.SHP, another layout: fft-assets) decodes as a black
+                # blot through the human shape table: show the TI frame instead
+                if not op.any() or spr[:, :, :3][op].mean() < 24:
+                    look = None
+            except Exception:
+                look = None
+        if look:
             spr = spr if face & 2 else spr[:, ::-1]   # source-handed, as the TI frames below
             x0, y0 = int(round(sx)) - PS1_W // 2, int(round(sy)) - PS1_FOOT
             for yy, xx in zip(*np.nonzero(spr[:, :, 3])):
@@ -487,19 +619,30 @@ def draw_units(pixels, m, rot, units, diag, grey):
     return pixels
 
 
-def picture(m, kind, rot, units=True):
-    """The PNG-ready array of one panel: kind 'ps1' (source colours, reconstruction) or
-    'ti' (the shipped bank, four greys), with the record's preview units."""
-    v = shipped_view(m, rot)
+def ti_view(m, rot, params=None):
+    """The TI side of view rot: the look decision's preview (look.view), which for a shipped
+    map with its shipped look IS the bank (Gariland's c2 is proven pixel-equal, Orbonne's is
+    the 'bank' style)."""
+    import look
+    return look.view(m, rot, decision(m, 'look') if params is None else params)
+
+
+def picture(m, kind, rot, units=True, params=None):
+    """The PNG-ready array of one panel: kind 'ps1' (source colours, reconstruction), 'ti'
+    (the look decision: the shipped bank or the preview of a change) or 'shipped' (the bank
+    as shipped), with the record's preview units."""
     src = source_view(m, rot)
-    win = window(m, rot, v['rows'])
+    win = window(m, rot)
     diag = src['diag'][win]
     if kind == 'ps1':
         img = src['rgb'][win].copy()
         img[~src['cover'][win]] = 255
         grey = False
+    elif kind == 'shipped':
+        img = GREYS[shipped_view(m, rot)['grey']]
+        grey = True
     else:
-        img = GREYS[v['grey']]
+        img = GREYS[ti_view(m, rot, params)['grey']]
         grey = True
     if units:
         img = draw_units(img.copy(), m, rot, record(m)['units'], diag, grey)
@@ -520,28 +663,66 @@ def record_path(m):
     return RECORDS / ('%03d.json' % m)
 
 
+WEATHERS = ('none', 'rain', 'storm', 'strong-storm', 'snow')
+WEATHER_OF = {2: 'rain', 3: 'storm', 4: 'strong-storm'}        # ATTACK.OUT byte 3 & 7
+
+
+def entd_units(m, e):
+    """Preview units of an ENTD encounter (entd_unit_t): every record with a sprite set, at
+    its tile (x 0x19, y 0x1a, facing 0x1b & 3), enemy when its team bits are 1, with the
+    original's sheet and palette for the PS1 side."""
+    import catalog
+    jobs, ident = catalog._enums()
+    out = []
+    for b in _entd(m, e):
+        if not b[0]:
+            continue
+        name = catalog._label(jobs.get(b[10], 'job %#x' % b[10]) if b[0] >= 0x80
+                              else ident.get(b[0], 'unit %#x' % b[0]))
+        try:
+            sheet = _sheet_file(b)
+        except Exception:
+            sheet = None
+        out.append(dict(name=name, gfx=0 if b[0] == 1 else 2, x=b[0x19], z=b[0x1a], face=b[0x1b] & 3,
+                        team=1 if (b[0x18] >> 4 & 3) == 1 else 0, sheet=sheet, shp='TYPE1', pal=b[0x17]))
+    return out
+
+
 def seed(m):
-    """A first record from what is already decided (extract.py constants, the frozen
-    rosters), every decision marked approved by its legacy author."""
-    s = SHIPPED[m]
+    """A first record from what is already decided: extract.py's legacy constants and the
+    frozen rosters for the shipped maps, the C2 default and the disc's weather for the
+    others, every decision marked approved by its legacy author."""
+    s = SHIPPED.get(m, {})
+    meta = info(m)
     legacy = dict(state='approved', author='extract.py', at='2026-11-26')
+    art = dict(legacy, author='approved art')
     dec = {
-        'underside': dict(value='keep' if m in extract.KEEP_UNDERSIDE else 'drop', applied=True,
-                          note='underside_census.py: worst view with the skirt under the cap',
-                          **legacy),
-        'crop': dict(value=list(extract.MAP_CROP[m]) if m in extract.MAP_CROP else None,
-                     applied=True, note=s.get('crop_source', 'extract.MAP_CROP (rows, offset below the first lit row)'),
+        'underside': dict(value=extract.legacy(m, 'underside'),
+                          note='underside_census.py: worst view with the skirt under the cap', **legacy),
+        'crop': dict(value=extract.legacy(m, 'crop'),
+                     note=s.get('crop_source', 'extract.MAP_CROP (rows, offset below the first lit row)'),
                      **legacy),
-        'props_dropped': dict(value=[list(t) for t in extract.PROPS_DROPPED.get(m, [])],
-                              applied=True, note='extract.PROPS_DROPPED', **legacy),
-        'orientations': dict(value=[0, 1, 2, 3], applied=True,
-                             note='all four views ship', **legacy),
-        'water': dict(value=s['water'], applied=True, note=s['water_source'],
-                      **dict(legacy, author='approved art')),
-        'water_tone': dict(value='dark', applied=True, note='the shipped water: texture split '
-                           'light/dark at its median, slow white glints (water-and-falls.md)',
-                           **dict(legacy, author='approved art')),
+        'props_dropped': dict(value=extract.legacy(m, 'props_dropped'),
+                              note='extract.PROPS_DROPPED', **legacy),
+        'orientations': dict(value=[0, 1, 2, 3], note='all four views ship', **legacy),
+        'water': dict(value=s['water'], note=s['water_source'], **art) if s else
+                 dict(zip(('value', 'note'), water_seed(m)), **art),
+        'water_tone': dict(value='dark', note='the shipped water: texture split light/dark at its '
+                           'median, slow white glints (water-and-falls.md)', **art),
+        'look': dict(value={'style': 'bank'} if m == 56 else {},
+                     note='Orbonne ships the opening\'s own quantiser (opening_assets)' if m == 56 else
+                     'C2, approved 2026-11-23: Gariland\'s recipe (studio/look.py)',
+                     **dict(art, author='C2 (2026-11-23)')),
+        'weather': dict(value=WEATHER_OF.get(meta.get('weather', 0) & 7, 'none'),
+                        note='ATTACK.OUT byte 3 of its first battle (weather.md)', **dict(legacy, author='disc')),
+        'night': dict(value=bool(meta.get('time') == 1), note='ATTACK.OUT byte 4 of its first battle',
+                      **dict(legacy, author='disc')),
     }
+    if m in SHIPPED:
+        dec['weather']['value'] = 'rain' if m == 56 else 'none'
+        dec['weather']['note'] = 'shipped: rain.inc at Orbonne (scenario byte 2), none at Gariland'
+    for d in dec.values():
+        d['applied'] = True
     units = []
     if m == 56:
         for u in json.loads((FFT / 'manifest/opening-units.json').read_text())['units']:
@@ -554,21 +735,55 @@ def seed(m):
             v = [int(t, 0) for t in row[1].replace(' ', '').strip(',').split(',')]
             units.append(dict(name=row[0][3:].title(), gfx=0 if row[0] == 'UG_RAMZA' else 2,
                               x=v[6], z=v[7], face=v[8], team=1 if v[9] == 1 else 0))
-    return dict(schema=SCHEMA, map=m, name=s['name'], role=s['role'], decisions=dec,
+    elif meta.get('entd') is not None:
+        try:
+            units = entd_units(m, meta['entd'])
+        except Exception:
+            units = []
+    return dict(schema=SCHEMA, map=m, name=meta['name'], role=meta['role'], decisions=dec,
                 annotations=[], units=units, created=now())
 
 
+_seeds = {}
+
+
+def seeded(m):
+    """seed() is a few disc reads: kept per process."""
+    if m not in _seeds:
+        _seeds[m] = seed(m)
+    return json.loads(json.dumps(_seeds[m]))
+
+
+def shipped_value(m, key):
+    """What the shipped bank was built with (the legacy seed), None for a map not shipped."""
+    return seeded(m)['decisions'][key]['value'] if m in SHIPPED else None
+
+
 def record(m):
+    """The map's record, a seed when it has none. Each decision says whether the shipped bank
+    has it (`applied`) and whether the last `fft-studio apply` built it (`built`)."""
     p = record_path(m)
-    if not p.exists():
-        return seed(m)
-    rec = json.loads(p.read_text())
-    fresh = seed(m)['decisions']                 # what the extractor applies today (v0)
+    rec = json.loads(p.read_text()) if p.exists() else seeded(m)
+    fresh = seeded(m)['decisions']
+    built = (rec.get('built') or {}).get('decisions', {})
     for k in DECISIONS:
         if k not in rec['decisions']:            # a decision added after the record was made
             rec['decisions'][k] = fresh[k]
-        rec['decisions'][k]['applied'] = rec['decisions'][k].get('value') == fresh[k]['value']
+        d = rec['decisions'][k]
+        if k == 'water' and d.get('author') == 'approved art' and m not in SHIPPED:
+            d.update(value=fresh[k]['value'], note=fresh[k]['note'])   # the seed follows the detection
+        d['applied'] = m in SHIPPED and d.get('value') == fresh[k]['value']
+        d['built'] = k in built and built[k] == d.get('value')
     return rec
+
+
+def decision(m, key):
+    """The value in force: an approved or locked decision's, a proposal's previous value
+    (Claude's proposals change nothing until the user approves them)."""
+    d = record(m)['decisions'][key]
+    if d.get('state') == 'proposed':
+        return (d.get('previous') or {}).get('value', seeded(m)['decisions'][key]['value'])
+    return d.get('value')
 
 
 def save(rec):
@@ -578,23 +793,181 @@ def save(rec):
     tmp.replace(record_path(rec['map']))
 
 
-def annotate(m, view, x, y, text, kind='fix', author='user'):
+SURFACE_NAMES = None
+
+
+def context(m, view, x, y):
+    """What is under a point of a panel, as text Claude can act on without the picture: the
+    tile (x, z, height, surface), the face's palette (the material a lighter/darker note
+    moves), the PS1 colour and the TI grey there, and the units within two tiles."""
+    global SURFACE_NAMES
+    if SURFACE_NAMES is None:
+        import catalog
+        SURFACE_NAMES = catalog.SURFACE
+    kind, rot = view.split(':')
+    rot = int(rot)
+    out = {}
+    v = ti_view(m, rot)
+    xi, yi = int(x), int(y)
+    if 0 <= yi < v['grey'].shape[0] and 0 <= xi < v['grey'].shape[1]:
+        out['grey'] = int(v['grey'][yi, xi])
+        pal = int(v['pal'][yi, xi])
+        out['palette'] = pal if pal >= 0 else None
+        src = source_view(m, rot)
+        win = window(m, rot)
+        rgb = src['rgb'][win][yi, xi]
+        out['ps1_rgb'] = '#%02x%02x%02x' % tuple(int(c) for c in rgb) if src['cover'][win][yi, xi] else None
+    t = tile_at(m, rot, x, y)
+    if t:
+        g = geometry(m)
+        b = g['cells'][t['z'] * g['nx'] + t['x']]
+        tt = tile(m, t['x'], t['z'])
+        out['tile'] = [t['x'], t['z']]
+        out['height'] = tt['h']
+        out['surface'] = SURFACE_NAMES.get(b[0] & 0x3F, '0x%02x' % (b[0] & 0x3F))
+        out['units'] = [u['name'] for u in record(m)['units']
+                        if abs(u['x'] - t['x']) + abs(u['z'] - t['z']) <= 2]
+    return out
+
+
+def region_context(m, view, pts):
+    """What a drawn outline (a lasso on either client) holds: its materials by share (the
+    biggest one is what a lighter/darker note moves), the tiles it covers, the units on them."""
+    from PIL import Image, ImageDraw
+    rot = int(view.split(':')[1])
+    v = ti_view(m, rot)
+    h, w = v['grey'].shape
+    im = Image.new('1', (w, h), 0)
+    xy = [(float(x), float(y)) for x, y in pts]
+    d = ImageDraw.Draw(im)                   # the stroke is drawn open: what it surrounds, and itself
+    d.polygon(xy, fill=1, outline=1)
+    d.line(xy, fill=1, width=3)
+    mask = np.array(im, bool)
+    out = dict(region=True, pixels=int(mask.sum()))
+    pal = v['pal'][mask]
+    pal = pal[pal >= 0]
+    if pal.size:
+        ids, n = np.unique(pal, return_counts=True)
+        order = np.argsort(-n)
+        out['palettes'] = [[int(ids[i]), round(float(n[i]) / pal.size, 2)] for i in order[:5]]
+        out['palette'] = int(ids[order[0]])
+    ys, xs = np.nonzero(mask)
+    step = max(1, len(xs) // 60)
+    tiles = set()
+    for i in range(0, len(xs), step):
+        t = tile_at(m, rot, int(xs[i]), int(ys[i]))
+        if t:
+            tiles.add((t['x'], t['z']))
+    out['tiles'] = sorted([list(t) for t in tiles])[:40]
+    out['units'] = [u['name'] for u in record(m)['units'] if (u['x'], u['z']) in tiles]
+    return out
+
+
+def context_text(c):
+    if not c:
+        return ''
+    bits = ['toute la carte'] if c.get('general') else []
+    if c.get('region'):
+        bits.append('zone de %d case(s)' % len(c.get('tiles', [])))
+        if c.get('palettes'):
+            bits.append('palettes ' + ', '.join('%d (%d %%)' % (p, round(100 * f)) for p, f in c['palettes'][:3]))
+        if c.get('units'):
+            bits.append('unités ' + ', '.join(c['units']))
+        return ' · '.join(bits)
+    if c.get('tile'):
+        bits.append('case %d,%d h%g %s' % (c['tile'][0], c['tile'][1], c['height'], c['surface']))
+    if c.get('palette') is not None:
+        bits.append('palette %d' % c['palette'])
+    if 'grey' in c:
+        bits.append('gris TI %d' % c['grey'])
+    if c.get('ps1_rgb'):
+        bits.append('PS1 %s' % c['ps1_rgb'])
+    if c.get('units'):
+        bits.append('près de ' + ', '.join(c['units']))
+    return ' · '.join(bits)
+
+
+NOTE_KINDS = ('fix', 'question', 'idea', 'darker', 'lighter', 'water', 'keep')
+_DARKER = re.compile(r"trop (blanc|blanche|clair|claire|p[aâ]le)|plus (sombre|fonc[ée]|noir|dark)|assombri|fonce[rz]?\b")
+_LIGHTER = re.compile(r"trop (sombre|fonc[ée]|noir|noire|dark)|plus (clair|claire|blanc|blanche|l[ée]ger)|[ée]clairci")
+
+
+def note_kind(text):
+    """A spoken or typed note's kind from its words: 'trop blanc' / 'plus sombre' darkens,
+    'trop sombre' / 'plus clair' lightens, anything else is a fix (the 3DS has one button)."""
+    t = ' '.join(str(text).lower().split())
+    d, li = _DARKER.search(t), _LIGHTER.search(t)
+    if d and not li:
+        return 'darker'
+    if li and not d:
+        return 'lighter'
+    return 'fix'
+
+
+def annotate(m, view, x, y, text, kind='fix', author='user', region=None):
     """A note pinned on a panel point ('ps1:2', 'ti:0'): to Claude, a task; to the user, a
-    question or a proposal. The tile under the point is kept too."""
+    question or a proposal. The note keeps its context (tile, material, greys, units).
+    x = y = None: a general note, about the whole map as that side shows it (contrast, mood).
+    region = [[x, y], ...] (3+ points, image pixels): an outlined area; x, y become its centre
+    and the context lists the materials, tiles and units inside.
+    Kinds 'darker' / 'lighter' are acted on at once: the material (palette) under the point
+    moves one grey step in the look decision, the whole map's brightness one quarter step
+    for a general note, and the note says so."""
+    if kind not in NOTE_KINDS:
+        raise ValueError('note kind %r' % kind)
+    if not (view.split(':')[0] in ('ps1', 'ti', 'shipped') and view.split(':')[1] in '0123'):
+        raise ValueError('view %r: ps1:N or ti:N' % view)
+    if region is not None:
+        region = [[int(round(float(p[0]))), int(round(float(p[1])))] for p in region][:64]
+        if len(region) < 3:
+            raise ValueError('region: at least three points')
+        x = int(round(sum(p[0] for p in region) / len(region)))
+        y = int(round(sum(p[1] for p in region) / len(region)))
+    general = region is None and (x is None or y is None)
+    if general:
+        x = y = None
+        ctx = dict(general=True)
+    elif region is not None:
+        try:
+            ctx = region_context(m, view, region)
+        except Exception as e:
+            ctx = dict(region=True, error=str(e))
+    else:
+        try:
+            ctx = context(m, view, x, y)
+        except Exception as e:
+            ctx = dict(error=str(e))
     with _lock:
         rec = record(m)
         n = 1 + max([a['id'] for a in rec['annotations']] + [0])
-        kind_, rot = view.split(':')
-        a = dict(id=n, view=view, x=x, y=y, tile=None, kind=kind, text=text, state='open',
-                 author=author, at=now(), replies=[])
+        a = dict(id=n, view=view, x=x, y=y, tile=dict(x=ctx['tile'][0], z=ctx['tile'][1]) if ctx.get('tile') else None,
+                 kind=kind, text=text, state='open', author=author, at=now(), replies=[], context=ctx)
+        if region is not None:
+            a['region'] = region
         rec['annotations'].append(a)
-    try:
-        a['tile'] = tile_at(m, int(rot), x, y)
-    except Exception:
-        pass
-    with _lock:
         save(rec)
-    event('annotation', map=m, id=n, author=author, text=text)
+    event('annotation', map=m, id=n, author=author, text=text, note=kind)
+    if kind in ('darker', 'lighter') and general:
+        import look
+        cur = look.normal(decision(m, 'look'))
+        cur['brightness'] = max(-4.0, min(4.0, cur['brightness'] + (-1 if kind == 'darker' else 1)))
+        decide(m, 'look', cur, author, note='note #%d: toute la carte %s' % (n, 'plus sombre' if kind == 'darker'
+                                                                             else 'plus claire'))
+        reply(m, n, 'Toute la carte %s d\'un quart de cran (luminosité %+g, décision look, annulable).'
+              % ('assombrie' if kind == 'darker' else 'éclaircie', cur['brightness']), 'studio', 'answered')
+        a = next(x for x in record(m)['annotations'] if x['id'] == n)
+    elif kind in ('darker', 'lighter') and ctx.get('palette') is not None:
+        import look
+        cur = look.normal(decision(m, 'look'))
+        offs = dict(cur['offsets'])
+        k = str(ctx['palette'])
+        offs[k] = max(-3, min(3, offs.get(k, 0) + (1 if kind == 'darker' else -1)))
+        cur['offsets'] = offs
+        decide(m, 'look', cur, author, note='note #%d: palette %s %s' % (n, k, 'plus sombre' if kind == 'darker'
+                                                                         else 'plus clair'))
+        reply(m, n, 'Palette %s %s d\'un cran (décision look, annulable). Décalage : %+d.'
+              % (k, 'assombrie' if kind == 'darker' else 'éclaircie', offs[k]), 'studio', 'answered')
+        a = next(x for x in record(m)['annotations'] if x['id'] == n)
     return a
 
 
@@ -621,46 +994,115 @@ DECISIONS = {
     'water': ('still', 'rapid', 'falls', 'static', 'none'),   # calm, twice as fast, ropes, frozen, none
     'water_tone': ('dark', 'light'),     # the shipped dark water, or lit (white / light grey, glints XOR)
     'crop': None, 'props_dropped': None,
+    'look': None,                  # studio/look.py knobs: style, percentiles, contrast, brightness, offsets
+    'weather': WEATHERS,           # rain.inc's drops for rain and the storms; snow/lightning not coded yet
+    'night': (False, True),
 }
+GEOMETRY = ('underside', 'crop', 'props_dropped')    # what extract.decision() reads (P1.1)
 
 
-def decide(m, key, value, author='user', state=None, note=''):
-    """A change of decision. Claude's land as 'proposed'; the user's as 'approved' unless
-    they lock it. A locked decision is never changed by a proposal."""
+def _valid(m, key, value):
     if key not in DECISIONS:
         raise ValueError('unknown decision %r (one of %s)' % (key, ', '.join(DECISIONS)))
     allowed = DECISIONS[key]
     if allowed and value not in allowed:
         raise ValueError('%s: %r not in %s' % (key, value, allowed))
+    if key == 'look':
+        import look
+        p = look.normal(value)
+        if p['style'] == 'bank' and m not in SHIPPED:
+            raise ValueError('look: map %d has no shipped bank' % m)
+        return {k: v for k, v in p.items() if v != look.DEFAULT[k]}
+    if key == 'orientations' and (not value or any(r not in (0, 1, 2, 3) for r in value)):
+        raise ValueError('orientations: a non-empty list of 0..3')
+    if key == 'crop' and value is not None and (len(value) != 2 or value[0] < 1):
+        raise ValueError('crop: [rows, offset] or null')
+    if key == 'props_dropped':
+        g = geometry(m)
+        for t in value:
+            if not (0 <= t[0] < g['nx'] and 0 <= t[1] < g['nz']):
+                raise ValueError('props_dropped: tile %s outside the %dx%d map' % (t, g['nx'], g['nz']))
+    return value
+
+
+def _snapshot(d):
+    return {k: d.get(k) for k in ('value', 'state', 'author', 'at', 'note')}
+
+
+def decide(m, key, value, author='user', state=None, note='', _history=True):
+    """A change of decision. Claude's land as 'proposed'; the user's as 'approved' unless
+    they lock it. A locked decision is never changed by a proposal. Every change is pushed on
+    the record's undo stack (`undo` / `redo`)."""
+    value = _valid(m, key, value)
     with _lock:
         rec = record(m)
         cur = rec['decisions'].get(key, {})
         if cur.get('state') == 'locked' and author != 'user':
             raise ValueError('%s is locked by the user' % key)
         state = state or ('proposed' if author != 'user' else 'approved')
-        prev = {k: cur.get(k) for k in ('value', 'state', 'author', 'at', 'applied', 'note')}
+        prev = _snapshot(cur)
         rec['decisions'][key] = dict(value=value, state=state, author=author, at=now(), note=note,
-                                     applied=value == seed(m)['decisions'][key]['value'],
                                      previous=prev)
+        if _history:
+            rec.setdefault('undo', []).append(dict(key=key, before=prev, after=_snapshot(rec['decisions'][key])))
+            rec['undo'] = rec['undo'][-50:]
+            rec['redo'] = []
         save(rec)
     event('decision', map=m, key=key, value=value, state=state, author=author)
-    return rec['decisions'][key]
+    return record(m)['decisions'][key]
 
 
 def set_state(m, key, state, author='user'):
     with _lock:
         rec = record(m)
         d = rec['decisions'][key]
+        before = _snapshot(d)
         if state == 'rejected':
             prev = d.get('previous') or {}
             rec['decisions'][key] = dict(value=prev.get('value'), state=prev.get('state') or 'approved',
                                          author=prev.get('author'), at=prev.get('at') or now(),
-                                         note=prev.get('note') or '', applied=prev.get('applied', False))
+                                         note=prev.get('note') or '')
         else:
             d['state'] = state
             d['at'] = now()
+        rec.setdefault('undo', []).append(dict(key=key, before=before, after=_snapshot(rec['decisions'][key])))
+        rec['redo'] = []
         save(rec)
     event('decision-state', map=m, key=key, state=state, author=author)
+
+
+def _restore(m, step, which, author):
+    with _lock:
+        rec = record(m)
+        snap = step[which]
+        d = dict(snap, previous=_snapshot(rec['decisions'][step['key']]))
+        rec['decisions'][step['key']] = d
+        (rec.setdefault('redo', []) if which == 'before' else rec.setdefault('undo', [])).append(step)
+        save(rec)
+    event('undo' if which == 'before' else 'redo', map=m, key=step['key'], value=snap.get('value'),
+          author=author)
+    return step
+
+
+def undo(m, author='user'):
+    """The last decision change on this map undone (its value, state and author restored)."""
+    with _lock:
+        rec = record(m)
+        if not rec.get('undo'):
+            raise ValueError('nothing to undo on map %d' % m)
+        step = rec['undo'].pop()
+        save(rec)
+    return _restore(m, step, 'before', author)
+
+
+def redo(m, author='user'):
+    with _lock:
+        rec = record(m)
+        if not rec.get('redo'):
+            raise ValueError('nothing to redo on map %d' % m)
+        step = rec['redo'].pop()
+        save(rec)
+    return _restore(m, step, 'after', author)
 
 
 def set_units(m, units, author='user'):
@@ -684,7 +1126,8 @@ def verdict(m):
     """The traffic light and the problems behind it, each with what can be done.
     green: fits with room; orange: fits with a risk, a concession or a doubt; red: does not fit."""
     rec = record(m)
-    views = [shipped_view(m, r) for r in range(4)]
+    shipped = m in SHIPPED
+    views = [shipped_view(m, r) if shipped else ti_view(m, r) for r in range(4)]
     gold = golden()
     probs = []
 
@@ -693,6 +1136,22 @@ def verdict(m):
 
     depths = [v['depth'] for v in views]
     worst = max(range(4), key=lambda r: depths[r])
+    # walls almost solid black: turned from the source's light (Mandalia's +x walls 76-86 %;
+    # Gariland's worst, approved, 63 %)
+    if not shipped:
+        import look
+        worst_wall = (0.0, 0, '')
+        for r, v in enumerate(views):
+            t, n = look.window(m)
+            face = np.fliplr(look.base(m, r)['face'])[t:t + n]
+            for k, side in ((1, '+x'), (2, '-x'), (3, '+z'), (4, '-z')):
+                sel = (face >= 0) & (face % 5 == k)
+                if sel.sum() > 400:
+                    worst_wall = max(worst_wall, (float((v['grey'][sel] == 3).mean()), r, side))
+        if worst_wall[0] > .7:
+            add('orange', 'shadows-dark', 'Vue %d : les murs %s sont noirs à %d %%, tournés vers l\'ombre. '
+                'Look → Ombres + éclaircit les murs seuls.' % (worst_wall[1], worst_wall[2],
+                                                               round(100 * worst_wall[0])))
     spare = DEPTH_MAX - depths[worst]
     if spare < 0:
         add('red', 'depth-over', 'Vue %d : profondeur %d octets, %d de trop pour la RAM (plafond %d).'
@@ -717,9 +1176,14 @@ def verdict(m):
             % ('Avec' if alt == 'keep' else 'Sans', ms_['worst'], ms_['spare'], spare, ms_['at'][:10]),
             [dict(label='Choisir underside = %s' % alt, do='decide', key='underside', value=alt)]
             if ms_['spare'] >= 0 else [])
+    if not shipped:
+        add('info', 'preview', 'Pas encore rippée : l\'image TI et la profondeur sont l\'aperçu des décisions '
+            '(recette C2 de Gariland, studio/look.py). `fft-studio apply %d` construit les banques.' % m)
     for r, v in enumerate(views):
         if v['rows'] > SC_HMAX:
             add('red', 'rows-over', 'Vue %d : %d lignes de scène, plus que SC_HMAX %d.' % (r, v['rows'], SC_HMAX))
+        if not shipped:
+            continue
         g = gold.get(v['path'])
         if g is None:
             add('orange', 'golden-missing', 'Vue %d : %s absent du golden.' % (r, v['path']))
@@ -729,7 +1193,7 @@ def verdict(m):
                 [dict(label='Lancer make from-iso', do='note')], view=r)
     d = rec['decisions']
     water = water_tiles(m)
-    if water and d.get('water', {}).get('value') in (None, 'none'):
+    if water and d.get('water', {}).get('value') is None:
         add('orange', 'water-open', '%d cases d\'eau sans verdict (eau calme, cascade, rien).' % water,
             [dict(label='Eau calme', do='decide', key='water', value='still'),
              dict(label='Cascade', do='decide', key='water', value='falls')])
@@ -738,17 +1202,34 @@ def verdict(m):
             add('orange', 'proposed', 'Décision « %s » proposée par %s : %s.' % (key, dd.get('author'), dd.get('value')),
                 [dict(label='Approuver', do='state', key=key, state='approved'),
                  dict(label='Rejeter', do='state', key=key, state='rejected')], key=key)
-        elif not dd.get('applied', True):
-            add('orange', 'not-applied', 'Décision « %s » = %s approuvée mais pas encore appliquée par '
-                'l\'extracteur (v0 : le Studio enregistre, l\'export ne la lit pas encore).' % (key, dd.get('value')), key=key)
-    for text in SHIPPED[m].get('concessions', []):
+        elif shipped and not dd.get('applied', True):
+            how = ('construite par apply le %s (x/studio/build), pas encore livrée : la livraison passe par '
+                   'le make de la carte et le guard' % rec['built']['at'][:10]) if dd.get('built') else \
+                ('`fft-studio apply %d` la construit' % m)
+            add('orange', 'not-applied', 'Décision « %s » = %s approuvée, pas encore dans la banque livrée : %s.'
+                % (key, json.dumps(dd.get('value'), ensure_ascii=False), how), key=key)
+    w = d.get('weather', {}).get('value')
+    if w == 'snow':
+        add('orange', 'weather-missing', 'Neige : pas encore codée (weather.md : à proposer en 2-3 versions '
+            'sur le modèle de rain.inc).')
+    elif w in ('storm', 'strong-storm'):
+        add('info', 'weather-partial', 'Orage : dessiné comme la pluie, sans éclair pour l\'instant (weather.md).')
+    if d.get('night', {}).get('value'):
+        add('orange', 'night-missing', 'Combat de nuit : l\'éclairage de nuit n\'est pas codé (autre état GNS, '
+            'autres palettes ; weather.md).')
+    for text in SHIPPED.get(m, {}).get('concessions', []):
         add('orange', 'concession', 'Concession : ' + text)
     if d['underside']['value'] == 'drop':
         add('orange', 'concession', 'Concession : sans underside, le terrain flotte sur le fond blanc.')
     if d['props_dropped']['value']:
-        add('orange', 'concession', 'Concession : décor retiré sur %s.' % d['props_dropped']['value'])
+        tiles = d['props_dropped']['value']
+        add('orange', 'concession', 'Concession : décor retiré sur %s %s, pour tenir dans la profondeur '
+            '(extract.PROPS_DROPPED).' % ('la case' if len(tiles) == 1 else 'les cases',
+                                         ', '.join('(%d, %d)' % tuple(t) for t in tiles)))
     if d['crop']['value']:
-        add('orange', 'concession', 'Concession : recadrée à %d lignes (décalage %d).' % tuple(d['crop']['value']))
+        cost = extract.MAP_CROP_COST.get(m) if d['crop']['value'] == list(extract.MAP_CROP.get(m, ())) else None
+        add('orange', 'concession', 'Concession : recadrée à %d lignes (décalage %d), pour tenir dans la '
+            'profondeur (extract.MAP_CROP)%s.' % (*d['crop']['value'], ' : ' + cost if cost else ''))
     opened = [a for a in rec['annotations'] if a['state'] == 'open']
     if opened:
         add('orange', 'notes-open', '%d note(s) en attente de Claude : %s.'
@@ -758,12 +1239,16 @@ def verdict(m):
         add('info', 'notes-answered', '%d réponse(s) de Claude à lire : %s.'
             % (len(answered), ', '.join('#%d' % a['id'] for a in answered)))
     level = max([LIGHTS.index(p['level']) for p in probs if p['level'] in LIGHTS] + [0])
+    built = rec.get('built') or {}
+    bytes_ = [v['bytes'] for v in views] if shipped else built.get('bytes')
     return dict(map=m, name=rec['name'], light=LIGHTS[level], problems=probs,
-                result=result(LIGHTS[level], probs, spare),
+                result=result(LIGHTS[level], probs, spare), shipped=shipped,
                 depth=depths, depth_max=DEPTH_MAX, spare=spare, worst_view=worst,
-                rows=[v['rows'] for v in views], bytes=[v['bytes'] for v in views],
-                archive=sum(v['bytes'] for v in views), water_tiles=water,
-                width=views[0]['width'])
+                rows=[v['rows'] for v in views], bytes=bytes_,
+                archive=sum(bytes_) if bytes_ else None, water_tiles=water,
+                width=views[0]['width'], shift=[centre_shift(m, r) for r in range(4)],
+                undo=len(rec.get('undo', [])), redo=len(rec.get('redo', [])),
+                built=built or None)
 
 
 def result(light, probs, spare):
@@ -850,16 +1335,22 @@ def inventory():
     return dict(maps=rows, count=count)
 
 
+def opened():
+    """The maps the Studio has views for: the shipped ones and every map with a record."""
+    have = {int(p.stem) for p in RECORDS.glob('[0-9][0-9][0-9].json')}
+    return sorted(set(SHIPPED) | have)
+
+
 def maps():
     out = []
-    for m in SHIPPED:
+    for m in opened():
         try:
             v = verdict(m)
             out.append(dict(map=m, name=v['name'], light=v['light'], spare=v['spare'],
                             problems=sum(p['level'] in LIGHTS for p in v['problems']),
                             open_notes=sum(a['state'] == 'open' for a in record(m)['annotations'])))
         except Exception as e:                      # a missing bank is a red, not a crash
-            out.append(dict(map=m, name=SHIPPED[m]['name'], light='red', error=str(e)))
+            out.append(dict(map=m, name=info(m)['name'], light='red', error=str(e)))
     return out
 
 
@@ -869,18 +1360,27 @@ def check(m, threshold=.99):
     """What must hold before the Studio's pictures are trusted: the record agrees with the
     extractor's constants, each view's source coverage matches the shipped bank's depth
     masks (handedness and window), every bank equals the golden."""
-    rec = record(m)
-    seeded = seed(m)['decisions']
+    import look
     errors = []
-    for key in ('underside', 'crop', 'props_dropped'):
-        if rec['decisions'][key].get('applied') and rec['decisions'][key]['value'] != seeded[key]['value']:
-            errors.append('%s: record %r, extract.py %r' % (key, rec['decisions'][key]['value'], seeded[key]['value']))
+    for key in GEOMETRY:
+        mine, theirs, old = decision(m, key), extract.decision(m, key), extract.legacy(m, key)
+        if json.dumps(mine) != json.dumps(theirs):
+            errors.append('%s: the Studio says %r, extract.decision %r' % (key, mine, theirs))
+        if json.dumps(theirs) != json.dumps(old):
+            errors.append('%s: the extractor now reads %r, the shipped bank was built with %r: '
+                          'rebuild and ship (apply, then the map\'s make and the guard)' % (key, theirs, old))
     gold = golden()
     lines = []
     for rot in range(4):
         v = shipped_view(m, rot)
         src = source_view(m, rot)
         cov = src['cover'][window(m, rot, v['rows'])][:, :v['width']]
+        p = look.normal(decision(m, 'look'))
+        if p['style'] != 'bank' and p == look.normal(seeded(m)['decisions']['look']['value']):
+            same = int((look.view(m, rot, p)['grey'] != v['grey']).sum())
+            lines.append('view %d: look %s reproduces the bank: %d pixels differ' % (rot, p['style'], same))
+            if same:
+                errors.append('view %d: the look engine differs from the bank on %d pixels' % (rot, same))
         match = float((cov == v['cover']).mean())
         g = gold.get(v['path'], {})
         lines.append('view %d: %s %d rows, depth %d, coverage match %.4f, golden %s'
@@ -891,3 +1391,15 @@ def check(m, threshold=.99):
         if g.get('sha256') != v['sha256']:
             errors.append('view %d: %s differs from golden' % (rot, v['path']))
     return lines, errors
+
+
+def open_map(m, author='user'):
+    """Give a catalogue map its record, so it opens in the Studio's views (seeded from the
+    disc: legacy decisions, the C2 look, its first battle's weather and roster)."""
+    if record_path(m).exists():
+        return record(m)
+    rec = record(m)
+    with _lock:
+        save(rec)
+    event('open', map=m, author=author, name=rec['name'])
+    return rec

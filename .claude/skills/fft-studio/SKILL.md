@@ -1,19 +1,27 @@
 ---
 name: fft-studio
-description: Drive the FFT map Studio (games/fft/studio, tools/bin/fft-studio) - read the user's notes on a map, answer them, propose decisions (underside, orientations, water...), measure a variant's depth, render the PS1 reference and the TI view with units. Use when the user says they annotated a map in the Studio, asks what the Studio says about a map, asks for its traffic light, or when a map decision has to be proposed or measured.
+description: Drive the FFT map Studio (games/fft/studio, tools/bin/fft-studio) - read the user's notes on a map (web or 3DS), answer them, propose decisions (look, underside, orientations, water, weather...), tune and auto-rank the TI look, build a map's banks from its record, measure unit visibility, push a map to the 3DS Studio and sync it, render the PS1 reference and the TI view with units. Use when the user says they annotated a map in the Studio or on the 3DS, asks what the Studio says about a map, asks for its traffic light, or when a map decision has to be proposed, measured or built.
 ---
 
-# fft-studio (maps, v0)
+# fft-studio (maps, v1)
 
 The Studio is how the user and Claude review an FFT map together
-(`games/fft/STUDIO_PLAN.md` sections 4-6, phase P2). One server, two clients:
+(`games/fft/STUDIO_PLAN.md` sections 4-6, phase P2). One server, three clients that
+are interchangeable (what one does, the others see):
 
-- **the user**: the web client, `fft-studio serve` (port 8091, on the LAN). Each
-  orientation shows the PS1 reference next to the shipped TI view, with the preview
-  units. They click a view to pin a note, approve or reject a proposal, change a
-  decision and launch a measure.
+- **the user on the PC**: the web client, `fft-studio serve` (port 8091, on the LAN):
+  Preact + htm loaded from jsDelivr (pinned versions, no build step; the browser needs the
+  internet on first load), three themes (Nuit, Ivoire, Contraste). Per orientation the PS1
+  reference and the TI view side by side or under a wipe, with the preview units; the Look
+  tab (style, contrast and brightness sliders previewed live, variants, Auto), Decisions,
+  Notes; Build, undo/redo, unit visibility, "📱 3DS"; "Ensemble" shows the four PS1 views
+  above the four TI ones. A click on a view pins a note, a stroke around something
+  outlines a zone, "✎ Note générale" is about the whole map (typed or dictated: the mic
+  needs https or localhost).
+- **the user on the 3DS**: ti3ds's "Studio cartes" mode, PS1 on the top screen and TI on
+  the bottom one (`tools/ti3ds/src/studio_3ds.inc`; below).
 - **Claude**: `tools/bin/fft-studio`, on the same records and functions
-  (`games/fft/studio/mapstudio.py`). Nothing exists only in the web client.
+  (`games/fft/studio/mapstudio.py`). Nothing exists only in a client.
 
 Both write `games/fft/manifest/maps/NNN.json` (`FFT_STUDIO_MAP_1`) and log every
 change to `games/fft/x/studio/events.jsonl`. The client polls that log, so a reply
@@ -44,6 +52,103 @@ user reads the answers on the page, not in the chat.
 **Claude proposes, the user decides.** A decision Claude writes is `proposed`
 until the user clicks Approve. A `locked` decision refuses Claude's proposals.
 Never edit a record by hand to approve one.
+
+## The record drives the rip (P1.1)
+
+`extract.decision(m, key)` is what the extractor reads for `underside`, `crop` and
+`props_dropped`: `extract.OVERRIDE` > the record's decision when approved or locked (a
+proposal leaves the value before it in force) > the legacy constants.
+`underside_census.py` sets `USE_RECORDS = False` (a census of the constants).
+
+```sh
+fft-studio open 74                   # a catalogue map gets its record: it opens in the views
+fft-studio look 22 --contrast .8 --offset 3:+1     # propose a TI look (previewed at once)
+fft-studio look 22                   # no option: print the look in force, write nothing
+fft-studio look 74 --rim 3           # the rim around the terrain, in TI px (0 = none)
+fft-studio variants 22 --out v.png   # every style x contrast x brightness, scored, as a sheet
+fft-studio auto 22                   # propose the best-scored look; read the sheet before trusting it
+fft-studio apply 22                  # the 4 banks from the decisions -> x/studio/build/022/
+fft-studio visibility 22 --png DIR   # per tile and view: unit hidden share, heads cut, floors
+fft-studio undo 22 | redo 22         # the decision history (50 steps)
+```
+
+- `look.py`: Gariland's C2 recipe as knobs (style `c2`, `c2-light`, `flat`, `bank` for a
+  shipped bank kept as is: Orbonne), percentiles, contrast, brightness, a grey offset per
+  material (palette), `rim` (a black outline of 0-4 TI pixels on the background around
+  the terrain alone -- trees, cacti and towers get none; unset, 2 px on a map without
+  its underside and none otherwise, `--rim 0` removes it: no depth byte, no terrain
+  pixel). The default
+  look reproduces Gariland's banks pixel for pixel. `look.step(m, 'contrast+')` is one
+  button press (the 3DS Look page and d-pad).
+- Notes have three shapes: a point (x, y), a zone (`region`, its context lists the
+  materials by share, the tiles and the units inside) and the whole map (x = y = None).
+- A note of kind `darker` / `lighter` moves its material one grey step at once (an
+  approved look decision, undoable) and the Studio answers it: the material under the
+  point, the zone's biggest one, or the whole map's brightness for a general note. A 3DS note's words choose
+  its kind (`note_kind`: "trop blanc" darkens), the web client's popover too.
+- `apply` never writes a shipped bank. Gariland built from its record equals its shipped
+  banks byte for byte (less view 0's contour tail): a difference is a decision, not the
+  builder. Shipping stays the map's make and the battle guard.
+- QA without touching the real records: `FFT_STUDIO_SANDBOX=DIR` puts records, progress
+  and events under DIR (copied on first use); the catalogue and thumbnails stay real.
+
+## The 3DS client
+
+```sh
+fft-studio serve --3ds [--host IP:8089]   # web client + the two-way 3DS sync thread
+fft-studio sync [--once] [--map N]        # the sync alone
+fft-studio push-3ds N | pull-3ds          # one push (pulls first) | one pull
+fft-studio 3ds state|open|rot to=1|zoom z=1..4|pan dy=|tap x= y=|stroke pts=x,y;x,y;...|note text=...|side side=ps1|page p=0..5|ask map=N|decide key= state=|shot --shot DIR
+```
+
+The Studio is for the maps fought on (catalogue kinds story/random/both/optional,
+`catalog.COMBAT`); scene-only maps wait for a Scene Studio (STUDIO_PLAN.md P5) and stay
+out of the console's list and the web client's default filter.
+
+The console's Studio opens on the map list unless the map left open is "en cours". Picking
+a map asks the PC, which serves it at its next sync round (a spinner shows every request
+the PC has not answered yet: a map, a look step, a decision, a rip state; after 45 s
+without an answer it stops and says the PC is silent; quitting the Studio drops every
+waiting request but the notes). Look taps are grouped: the taps of a second go as one
+request (`look.step` takes 'contrast+,contrast+,brightness-': one decision, one undo).
+The list marks a map validée/livrée with ✓ and en cours/rippée with ✎ (the catalogue's
+progress, kept on the PC). Keys (the
+Studio screen pauses the calculator): circle pad scrolls (x1, whenever either picture is
+taller than its screen) or pans (zoomed), with a magnetic stop on the middle of the map; C-stick up/down zooms x1 to
+x4 around the middle of the view (Y cycles); L/R turn the view (L forward, R back); ZL/ZR ask for the
+previous/next map of the catalogue; X swaps the screens (the bottom picture is the side a
+note is about); SELECT shows the whole map (four PS1 views on top, four TI below, a touch
+opens one; X swaps them, C-stick/Y zoom all eight on one centre, the circle pad pans
+them together, START recentres); START recentres; A opens the Look page (contrast,
+brightness, wall shadows, colours, materials, style, Contour = the decor's white silhouette, Défaut =
+every knob back, undo/redo; each tap redraws the four TI views on the console at once, from
+the views' look kits, then goes to the PC); the d-pad on the picture steps brightness (left/right) and contrast (up/down);
+B goes back, clears the point or zone, then asks before quitting. Touch: a tap pins a
+point, a stroke outlines a zone (kept open as drawn; the PC reads what it surrounds
+plus the stroke itself), ✎ / 🎤 without either write a note on the whole map.
+Pages: 0 picture, 1 Décis. (map sheet on the top screen: story, chapter, enemies, the
+light and every concession, rip state, depth; proposals and rip state below), 2 Cartes
+(the whole catalogue in campaign order), 3 Ensemble, 4 Notes (every note of the map with
+its state), 5 Look.
+
+- A push writes the eight pictures (RGB565 "T3TH", ~1 MB a map) and five text files to
+  the SD through `PUT /fs/studio/...`, `sent.json` last of all records what the console
+  holds, then `POST /studio?act=open`. The sync re-sends only what changed: a note
+  re-sends `notes.txt` (bytes), a look change the four TI pictures. The open map reloads
+  in place (view, zoom and centre kept); the Studio screen never opens by itself unless a
+  map was asked for (web "📱 3DS", the console's Décis. > Cartes page).
+- The console writes one JSON file per note (point, zone or whole map), decision, look
+  step, undo/redo, rip state or map request in `studio/out/`; a pull applies them as the
+  user's and deletes them. Notes go at once (no batch): a darker/lighter note changes the
+  pictures while the user looks; the Notes page is the stack of what was sent and answered.
+- The sync loop keeps a map asked for during a round (the real console takes seconds a
+  round; Azahar hid the race).
+- Voice: the console dictates through its paired gateway (`/v1/transcriptions`); the web
+  client posts to `/api/transcribe`, which converts with ffmpeg and calls the gateway at
+  `FFT_STUDIO_GATEWAY` (default `http://127.0.0.1:8790`).
+- QA in Azahar: point Azahar's `ti3ds.cfg` `gateway=` at a test gateway
+  (`gateway.py --port 8791 --dir TMP`), never the user's real one, and restore it after;
+  run the server with `FFT_STUDIO_SANDBOX` and `FFT_STUDIO_GATEWAY=http://127.0.0.1:8791`.
 
 ## The rip catalogue
 
@@ -85,7 +190,7 @@ where the user judges a texture.
   - depth margin under 512 bytes (Orbonne 32, Gariland 216: re-measure before
     touching the crop, the props or the underside);
   - a bank that differs from the golden;
-  - water without a verdict;
+  - water without a verdict (rare: every wet map starts as still water, below);
   - a proposal waiting for the user;
   - an approved decision the extractor does not apply yet;
   - an open note;
@@ -102,9 +207,11 @@ where the user judges a texture.
 - **PS1**: the disc's own colours through `extract.render`
   (`cosmetic_prop_review.colour_view`). It is an unlit **reconstruction**, not a
   capture. Say so whenever you show one.
-- **TI**: the shipped bank itself (`campaign/data/ffgv*`, `opening/data/ffov*`),
-  decoded from its LZSA1 bands. This is what the calculator reads, so the depth on
-  the page is the real gate.
+- **TI**: the four greys of the decisions in force (`look.view`), or of a look being
+  previewed (`?look=` on the picture). For a shipped map the "Livrée" switch shows the
+  shipped bank itself (`campaign/data/ffgv*`, `opening/data/ffov*`), decoded from its
+  LZSA1 bands: what the calculator reads, so its depth is the real gate. Any other map's
+  depth is the preview's until `apply` builds it.
 - **Units**: the record's roster. Orbonne comes from `manifest/opening-units.json`,
   Gariland from `battle.h`. On the PS1 side they are the original's sprites in colour: the
   sheet from the actor table and the palette from the ENTD record (`ps1_look`). On the TI
@@ -119,26 +226,110 @@ three things the pictures rely on:
 - every bank equals the golden;
 - the record's legacy decisions equal `extract.py`'s constants.
 
-`make -C games/fft studio-test` (0.4 s, in the campaign `test` suite) covers the
-record rules.
+`make -C games/fft studio-test` (0.8 s, in the campaign `test` suite) covers the
+record rules, P1.1's precedence, undo/redo, look validation, darker/lighter notes and the
+3DS bridge against a console held in memory (what a push writes, what a second one leaves
+out, what a pull applies and deletes, a map asked for, zones and general notes, look steps
+and undo, a map asked for during a sync round).
 
-## v0 limits
+## Limits
 
-- Only the shipped maps (56 Orbonne, 22 Gariland) open in the Studio's views. The other
-  maps are in the catalogue only (census numbers, thumbnail, notes) until they are ripped
-  (P4).
 - Orbonne ships the opening's own pre-C2 quantiser (`opening_assets.battle_greys`, middle
-  greys only), so it looks flat next to Gariland. STUDIO_PLAN P2 "The TI look" gives the
-  numbers; its fix is a C2 rip.
-- Decisions are recorded, but the extractor still reads `extract.py`'s constants.
-  A new decision shows "not applied yet" until P1.1 moves them into the record.
+  greys only), so it looks flat next to Gariland; its look is `bank`. A C2 look on it
+  re-rips it (`apply` refuses `bank`).
+- Weather and night are recorded and flagged (snow and night are not coded on the TI).
 - The PS1 side is static. Water, falls and windmill animation come in the next step.
 - There is no try-in-game yet (the 6v6 battle on the map with its cycles, RAM and
   depth), the step after that.
 - Water and weather decisions choose among looks already coded or approved (the shipped
   rain, glints, ropes): `fft-map-extraction`'s `references/weather.md`. Never invent a new
   look in the Studio without proposing it to the user first.
-- There are no voice notes yet. The plan is SamWhispers through the 3DS gateway's
-  `transcribe()`. A note also carries only its tile so far; the full text context
-  planned for each note (material, height, grey, units) is not there yet. Both are in
-  STUDIO_PLAN P2.
+- **The look is computed where it is shown** (user 2026-12-09). `look.kit(m, rot)` holds
+  every per-pixel input of a look (exact float luminance and saturation, background, wall,
+  water, ledge, decor-outline flags, palette, rim distance, the map's thresholds; a shipped
+  map's bank on the window); `look.render` / `render_bank` turn it into greys, and so do
+  `web/lookkit.js` (the page: a slider redraws in ~20 ms, `GET /api/maps/N/kit/R.bin`)
+  and `tools/ti3ds/src/lookkit.h` (the console: `studio/lk-R.bin` pushed with the map,
+  ~80 KB a view, re-sent only when the geometry or the units change; `map.txt` carries the
+  look in force and the map's starting one as `look.wire` lines). Same arithmetic in the
+  same order, float64 throughout: `make -C games/fft lookkit-test` (~8 s warm, gcc + node)
+  checks the browser and the console against `ms.picture` on ~135 looks, pixel for pixel.
+  Only a look with other percentiles than 25/55/82 still needs the PC. On the console,
+  `fft-studio 3ds lookcheck` computes each of a set of looks THERE (`act=lookhash`:
+  nothing sent, its pictures restored) and compares the four TI views' hashes with the PC's:
+  QA without a screenshot. Any change to `look.render` goes to all three.
+- Look's **outline** knob (`--outline`; 3DS « Contour », web « Contour décor »
+  Auto / Oui / Non): the C2 direction's 1 px white silhouette around the decor cards --
+  upright textured polygons with transparent texels (`extract.card_polygons`: Gariland's two
+  bushes, Zeklaus's cacti, Sweegy's and the plains' foliage; none in a mine), painted only
+  over what lies behind the card (`look.outline_mask`), after the ledges. Auto = on for a
+  map not shipped, off for Gariland and Orbonne, whose banks were approved without it.
+- Look's **colour** knob (`--colour`, -2..2; 3DS « Couleurs », web slider) folds the source's
+  saturation into the grey before quantising: + darkens vivid colours and lightens pale
+  ones (a quarter of the 25-82 spread a step), so two materials of one brightness split
+  (Dorter's brown wood from its plaster: +1 moves ~24 % of the terrain pixels). Where
+  saturation follows brightness it acts like contrast. The walls' `--shadow` knob is
+  separate (walls only).
+- Look's **matter** knob (`--matter`, 0..1 by quarters, default 0; 3DS « Matières », web
+  slider): FFT paints doors, windows, timber frames, drapes and roof tiles INTO each tile's
+  texture (on the walls too: the vertical content the playable-surface data never names),
+  and a 16-colour palette holds its materials as ramps of one hue. So a texel's material is
+  its palette and hue group (`look.ramps`: greys apart, eight hue sectors), a TI pixel's the
+  one most of its samples show (`base()['mat']`; 12-25 a map). Grouping by polygon or by
+  texture rectangle does not work: every tile has its own patch (Gariland: 307 groups).
+  `look.materials(m)` pushes apart, map-wide (the four views agree), the mean luminances of
+  materials that touch until they lie half the 25-82 spread apart; the knob moves each
+  pixel `M + (1 - s/2)(v - M) + s(T - M)` before the colour fold: the grain calmed, the
+  mean moved to its target. Measured 2026-12-09: Dorter's timber splits from its paving,
+  Sweegy's trees from the grass, Gariland's roofs go solid dark and its doors stand out
+  (its west grass turns black at 0.5); a cliff of one material (Nelveska) barely moves.
+  In the kit (v2: u16 materials in the header, mean/target tables and a u8 material plane).
+- Four more PS1-side transforms, off by default, computed locally like the rest (kit v3:
+  each pixel's commonest sample in the pair table, a u8 marks plane; 3DS Look page « Plus »):
+  `--crisp` 0..1 (towards the commonest of a pixel's 16 samples: flat texture areas kept),
+  `--light` -2..2 (a side light by the wall's screen side, `look._wall_side`; our PS1 render
+  has none; untextured skirts excluded), `--seams on` (the darker side of material borders
+  one grey darker; noisy on busy textures: Nelveska, Sweegy), `--features off|contour|fill|dark|light|contrast` (every wall element; contour keeps the
+  rip with a black edge inside and a white ring outside, as the sprites' outline; fill
+  paints a door black, a window dark grey in a white frame, timber black on light plaster;
+  dark / light one grey darker / lighter; contrast its greys to white or black) and
+  `--element P3=fill` or `--element C=off` (one element's, or a whole kind's, own
+  treatment; `auto` drops it; the look's `elements` {name: treatment}, an element's own
+  over its kind's over the features knob).
+  Detection, `look._wall_features` on the K x K supersampled render: a facade is a run of
+  wall turned one way, its ground the lightest colour covering a sixth of it; a region 48
+  RGB apart from it (not the material: Gariland's plaster and door wood share one ramp)
+  splits into timber (what a 1.5-pixel opening removes, one element per facade) and masses:
+  a door column by column where the mass rises from the facade's foot and stops in the
+  plaster, a window where the facade surrounds it. `look.elements(m)` names them once for
+  the four views (same kind + a shared polygon = the same element): P1.. doors, F1..
+  windows, C1.. timber; `fft-studio elements N` lists them. The kit (v4) carries each
+  view's element plane, edge mark and ring, so the web client and the 3DS apply the
+  treatments locally. The names show only in Look's sub-menu (web: Éléments ▸ Un par un,
+  labels and edges over the PS1 view; 3DS: Look ▸ Plus ▸ Éléments, the PS1 view on top):
+  a target -- every element, all P / F / C, or the elements picked (touched on the PS1
+  view or in the list, several at once) -- then a treatment: advanced, per map
+  (user 2026-12-09).
+  Measured 2026-12-09: Gariland 60 elements (18 P, 7 F, 35 C), its gable doors and side
+  windows found. A census of 20 maps (towns, castles, churches, interiors, nature): doors
+  and windows read on the towns and churches; the timber (C) is noise on stone masonry
+  (castles, St. Murond, the book storage: joints) and on cliffs and rocks (Zeklaus,
+  Mandalia), so `C=off` or a pick of real elements is the answer there. Global contrast, brightness or
+  saturation on the PS1 picture would add nothing: four greys are three thresholds, and
+  moving the image or the thresholds is the same (the existing knobs).
+  `fft-studio look N` reads the look; any change to `look.render` goes to all three.
+- Every view opens **centred** (user 2026-12-09): the game anchors maps to the canvas's
+  right edge (Nelveska: 80 white px on the left), so the web client slides each picture by
+  `verdict.shift[rot]` (`mapstudio.centre_shift`, a CSS translate: clicks, zones and pins
+  keep the picture's own coordinates) and the 3DS by `st_ox[rot]` (from the PS1 picture's
+  drawn columns, the console's state `shift`).
+- Water starts as **still** (the battle's slow glints) on every map with a wet tile:
+  `extract.STILL_WATER` (waterway, river, lake, sea, swamp, marsh, poisoned marsh, water
+  plant; Gariland has only waterways, so its tile table is unchanged), waterfalls noted for
+  a falls choice (user 2026-12-09: FFT's water is nearly always still). The disc's cycled
+  palettes count as water only when half their view-0 pixels lie on wet tiles
+  (`water_palettes`: torches and the Chapel's glass stay dry); on a map not shipped the look
+  keeps them at the plain greys. An untouched seed follows the detection; a user's choice stays.
+- Visibility uses the Studio's per-pixel tile diagonal, not the engine's two-depth cover.
+- 3DS dictation needs the console's `gateway=` on the PC's current address
+  (`ti-3ds config gateway=http://<PC IP>:8790`): a DHCP change silently breaks it.

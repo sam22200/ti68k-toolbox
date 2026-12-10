@@ -18,10 +18,10 @@ from pathlib import Path
 
 import mapstudio as ms
 
-CATALOG = ms.RECORDS / 'catalog.json'
-NOTES = ms.RECORDS / 'notes.json'
-PROGRESS = ms.RECORDS / 'progress.json'
-THUMBS = ms.WORK / 'thumbs'
+CATALOG = ms.FFT / 'manifest/maps/catalog.json'      # built from the disc: never sandboxed
+NOTES = ms.FFT / 'manifest/maps/notes.json'
+PROGRESS = ms.RECORDS / 'progress.json'                # FFT_STUDIO_SANDBOX moves it
+THUMBS = ms.FFT / 'x/studio/thumbs'
 CENSUS = ms.FFT / 'campaign/census'
 
 # The eight TI packs by story progress (campaign_pack_report.py, BUDGET_LEDGER.md): the first
@@ -244,13 +244,8 @@ def make_thumb(m, rot=None):
     if rot is None:
         rot = notes().get(str(m), {}).get('thumb_rot', 0)
     g = ms.geometry(m)
-    with ms._render:
-        saved = ms.extract.SOURCE_CAMERA
-        try:
-            ms.extract.SOURCE_CAMERA = True
-            rgb, _, visible = cpr.colour_view(g['polys'], g['tex'], g['pal'], rot, g['nx'], g['nz'], g['sc_h'])
-        finally:
-            ms.extract.SOURCE_CAMERA = saved
+    with ms.canvas(g, source_camera=True):
+        rgb, _, visible = cpr.colour_view(g['polys'], g['tex'], g['pal'], rot, g['nx'], g['nz'], g['sc_h'])
     drawn = (rgb < 250).any(2)
     rows, cols = drawn.any(1).nonzero()[0], drawn.any(0).nonzero()[0]
     if len(rows):
@@ -342,7 +337,12 @@ def effort(e, items):
     return dict(level='long' if pts >= 3 else 'medium' if pts else 'short', points=pts, why=why)
 
 
-CAMPAIGN = ('story', 'random', 'both', 'scene')
+# The ripper is for the maps fought on (user 2026-12-09). A map only the story's scenes use
+# (kind 'scene', and 'other': unused or tutorial) belongs to a later Scene Studio with other
+# constraints -- one orientation, the source's surroundings trimmed, the real scene played
+# to judge it (STUDIO_PLAN.md, "Scene maps"). CAMPAIGN is what the progress counts.
+COMBAT = ('story', 'random', 'both', 'optional')
+CAMPAIGN = ('story', 'random', 'both')
 
 
 def catalog():
@@ -350,6 +350,7 @@ def catalog():
     inventory light and effort; the progress per pack; the next map to rip."""
     cat, hand, prog = built(), notes(), progress()
     inv = {r['map']: r for r in ms.inventory().get('maps', [])}
+    studio = set(ms.opened())
     rows = []
     for e in cat['maps']:
         h = hand.get(str(e['map']), {})
@@ -358,8 +359,9 @@ def catalog():
         p = prog.get(str(e['map']), dict(state='todo'))
         i = inv.get(e['map'], dict(light='green', items=[]))
         e.update(state=p['state'], state_at=p.get('at'), light=i['light'], items=i['items'],
-                 in_studio=e['map'] in ms.SHIPPED, thumb=thumb_path(e['map']).exists())
+                 in_studio=e['map'] in studio, thumb=thumb_path(e['map']).exists())
         e['effort'] = effort(e, i['items'])
+        e['ripper'] = e['kind'] in COMBAT
         rows.append(e)
     order = {p: k for k, (p, _) in enumerate(PACKS)}
     camp = [r for r in rows if r['kind'] in CAMPAIGN and r['pack']]

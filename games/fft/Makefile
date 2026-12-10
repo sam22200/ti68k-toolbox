@@ -34,9 +34,12 @@ from-iso:
 # fft-studio (STUDIO_PLAN.md P2, studio/): its record and verdict rules on scratch records
 # (0.4 s, no render), and its pictures against the shipped banks: coverage = handedness and
 # window, banks = golden, records = extract.py's decisions (~20 s cold, then cached).
-.PHONY: studio-test studio-check
+.PHONY: studio-test studio-check lookkit-test
 studio-test:
 	$(PY) studio/test_mapstudio.py
+# the look computed by the web page and the 3DS = the PC's, pixel for pixel (~7 s warm, node + gcc)
+lookkit-test:
+	$(PY) studio/test_lookkit.py
 studio-check:
 	$(TI)/tools/bin/fft-studio check
 map.h: tools/extract.py

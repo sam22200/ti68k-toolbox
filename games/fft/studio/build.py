@@ -1,0 +1,111 @@
+"""`fft-studio apply N`: a map's four chapter banks built from its record's decisions, the
+same format the calculator reads (RA: LZSA1 colour bands of 16 rows, LZSA1 ragged depth),
+into x/studio/build/NNN/ -- never over a shipped bank. Shipping one stays the map's make and
+the battle guard, with the user's OK.
+
+What it proves on the way: Gariland built from its record is byte for byte its shipped
+banks (view 0 less the archived contour tail contour_assets.py attaches), so a build
+that differs differs because a decision changed, not the builder.
+
+The build is the 'built' mark the verdict reads: each decision whose value equals the
+build's is `built`; a shipped map's decision whose value is not the bank's is orange until
+it ships.
+"""
+import hashlib
+import json
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
+
+import look
+import mapstudio as ms
+extract = ms.extract
+OUT = ms.WORK / 'build'
+REV = np.array([int('{:08b}'.format(i)[::-1], 2) for i in range(256)], np.uint8)
+
+
+def planes(m, rot, params):
+    """The six planes of view rot on its window, source-handed: two colour planes from the
+    look, then the two frontmost depths and their masks of each 8-pixel byte (extract.views)
+    mirrored as campaign_scenery.chapter_planes mirrors Gariland's."""
+    v = look.view(m, rot, params)
+    d = look.base(m, rot)['diag']                    # unmirrored, as extract.views packs it
+    h = d.shape[0]
+    bits = 0x80 >> (np.arange(extract.SC_W) & 7)
+
+    def pack(a):
+        return np.bitwise_or.reduceat(np.where(a, bits, 0), np.arange(0, extract.SC_W, 8), axis=1).astype(np.uint8)
+    layers = []
+    for _ in range(2):
+        thr = d.reshape(h, extract.SC_W // 8, 8).max(2)
+        front = (d == np.repeat(thr, 8, 1)) & (d >= 0)
+        layers += [np.maximum(thr, 0).astype(np.uint8), pack(front)]
+        d = np.where(front, -1, d)
+    depth = np.stack(layers)[:, :, ::-1].copy()      # mirrored bytes ...
+    depth[1] = REV[depth[1]]                          # ... and the masks' bits
+    depth[3] = REV[depth[3]]
+    top, rows = v['top'], v['rows']
+    g = v['grey']
+    colour = np.stack([np.packbits(g & 1, axis=1), np.packbits(g >> 1, axis=1)])
+    return np.concatenate([colour, depth[:, top:top + rows]]).astype(np.uint8), v
+
+
+def bank(m, rot, params):
+    import band_views
+    raw, v = planes(m, rot, params)
+    r4 = extract.pack_view(raw.tobytes())
+    return band_views.band_view(r4, 'lzsa1', 16), v
+
+
+def strip_tail(data):
+    if data[-10:-6] in (b'FC01', b'FC02'):
+        return data[:int.from_bytes(data[-6:-4], 'big')]
+    return data
+
+
+def apply(m, author='claude'):
+    """Build the four banks from the decisions in force; record what was built."""
+    rec = ms.record(m)
+    params = look.normal(ms.decision(m, 'look'))
+    if params['style'] == 'bank':
+        raise ValueError('map %d: its look is the shipped bank (opening_assets); choose a C2 look to '
+                         're-rip it (fft-studio decide %d look \'{"style": "c2"}\')' % (m, m))
+    keep = ms.decision(m, 'orientations')
+    out = OUT / ('%03d' % m)
+    out.mkdir(parents=True, exist_ok=True)
+    with ThreadPoolExecutor(4) as ex:
+        built = list(ex.map(lambda r: bank(m, r, params), range(4)))
+    views = []
+    for rot, (data, v) in enumerate(built):
+        (out / ('v%d.bin' % rot)).write_bytes(data)
+        same = None
+        if m in ms.SHIPPED:
+            same = strip_tail(ms.bank_path(m, rot).read_bytes()) == data
+        views.append(dict(view=rot, bytes=len(data), depth=v['depth'], rows=v['rows'],
+                          sha256=hashlib.sha256(data).hexdigest(), same_as_shipped=same,
+                          kept=rot in keep))
+    decided = {k: ms.decision(m, k) for k in ms.DECISIONS}
+    # the chapter's scene window in the game's frame (fft.h SC_OY = HU * MAXH + 4 - SC_TOP,
+    # MAXH 10: canvas row 64 is tile (0, 0) at h 0); the Studio's canvas may start higher
+    # for a tall map (ms.geometry oy), so its window top is moved back into that frame
+    top, rows = look.window(m)
+    scene = dict(sc_top=top - (ms.geometry(m)['oy'] - ms.extract.SC_OY), sc_h=rows)
+    info = dict(at=ms.now(), author=author, scene=scene, decisions=decided, dir=str(out.relative_to(ms.ROOT)) if out.is_relative_to(ms.ROOT) else str(out),
+                depth=[x['depth'] for x in views], bytes=[x['bytes'] for x in views],
+                worst=max(x['depth'] for x in views if x['kept']),
+                spare=ms.DEPTH_MAX - max(x['depth'] for x in views if x['kept']),
+                archive=sum(x['bytes'] for x in views if x['kept']),
+                same_as_shipped=[x['same_as_shipped'] for x in views], views=views)
+    (out / 'build.json').write_text(json.dumps(info, indent=1, ensure_ascii=False) + '\n')
+    with ms._lock:
+        rec = ms.record(m)
+        rec['built'] = {k: v for k, v in info.items() if k != 'views'}
+        ms.save(rec)
+    ms.event('apply', map=m, author=author, depth=info['depth'], archive=info['archive'],
+             same_as_shipped=info['same_as_shipped'])
+    return info
+
+
+def decode(m, rot):
+    """A built view decoded (grey, cover, depth), the same decoder as the shipped banks."""
+    return ms.decode_bank((OUT / ('%03d' % m) / ('v%d.bin' % rot)).read_bytes())

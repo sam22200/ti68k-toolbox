@@ -9,8 +9,9 @@ NOTO = '/usr/share/fonts/truetype/noto/NotoSans-%s.ttf'
 DEJAVU = '/usr/share/fonts/truetype/dejavu/DejaVuSans%s.ttf'
 TEXT = [chr(c) for c in range(32, 127)] + list('éèêëàâäçôöùûüîïÉÈÊÀÂÇÔÙÛÎ°·’…«»θ÷−—')
 SYMBOLS = list('←→↑↓●▲▼◀◆✓×■▶⏺↶↷✎✕')
+FROM_DEJAVU = '−'   # in TEXT, but Noto Sans has no U+2212 (fc-list ':charset=2212')
 FONTS = [  # name, Noto weight, size, symbols too
-    ('small', 'Regular', 9, False), ('body', 'Regular', 12, True), ('bold', 'Bold', 12, True),
+    ('small', 'Regular', 9, True), ('body', 'Regular', 12, True), ('bold', 'Bold', 12, True),
     ('title', 'Bold', 15, True), ('huge', 'Bold', 30, False),
 ]
 
@@ -21,7 +22,7 @@ def glyphs(weight, size, symbols):
     asc = text.getmetrics()[0]
     out = []
     for ch in TEXT + (SYMBOLS if symbols else []):
-        f = sym if ch in SYMBOLS else text
+        f = sym if ch in SYMBOLS or ch in FROM_DEJAVU else text
         bbox = f.getbbox(ch, anchor='ls')                  # relative to the baseline
         adv = int(round(f.getlength(ch)))
         if bbox[2] <= bbox[0] or bbox[3] <= bbox[1]:

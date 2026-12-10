@@ -337,7 +337,12 @@ that kind of task.
   `fft-studio` CLI (`notes`, `reply`, `decide` = proposed, `measure`, `render`, `check`).
   It opens on the rip catalogue: all 109 maps by TI pack, with thumbnail, story, enemies,
   tags, effort and rip state (`catalog`, `next`, `progress N STATE`, `history N`).
-  Records in `games/fft/manifest/maps/`; Orbonne and Gariland open in the Studio's views.
+  Records in `games/fft/manifest/maps/`; any catalogue map opens (`open N`), and the
+  extractor reads its decisions (P1.1). The TI look is tuned live and auto-ranked
+  (`look`, `variants`, `auto`), `apply N` builds its banks from the record, `visibility`
+  measures hidden units, `undo`/`redo`. The 3DS is a second client (`serve --3ds`,
+  `sync`, `push-3ds`, `fft-studio 3ds ACT`): PS1 top, TI bottom, notes either side,
+  synced both ways with the web client.
 - `fft-combat-checks`: what to run, and in what order, to be sure a battle's actions still
   work -- and above all that an **effect really fires**: the pool check offline
   (`make effect-pool-test`, every bank must fit the smallest map's blocks), the PC suite,

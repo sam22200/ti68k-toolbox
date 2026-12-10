@@ -1,0 +1,191 @@
+// The TI look computed in the browser (STUDIO_PLAN P2 "The TI look", computed where it is
+// shown): a view's kit (look.kit_bytes, GET /api/maps/N/kit/R.bin) holds every per-pixel
+// input of a look, and render() repeats look.render / look.render_bank step for step, in
+// the same order and the same float64 arithmetic, so a knob moves the picture at once and
+// the picture is the PC's pixel for pixel (test_lookkit.py checks it under node).
+// No DOM here: the page and the node test share this file.
+
+export const GREYS = [255, 170, 85, 0];
+export const TREATMENTS = ['off', 'contour', 'fill', 'dark', 'light', 'contrast'];   // look.TREATMENTS
+
+// parse(buffer, inflate): inflate(Uint8Array) -> Uint8Array (zlib), sync or async
+export async function parse(buf, inflate) {
+  const dv = new DataView(buf);
+  const magic = String.fromCharCode(...new Uint8Array(buf, 0, 4));
+  if (magic !== 'T3LK') throw new Error('kit: bad magic ' + magic);
+  const k = {version: dv.getUint16(4, true), W: dv.getUint16(6, true), H: dv.getUint16(8, true),
+             top: dv.getUint16(10, true), rows: dv.getUint16(12, true)};
+  const flags = dv.getUint8(14);
+  k.hasBank = !!(flags & 1);
+  k.outlineDefault = !!(flags & 4);
+  k.rim = dv.getUint8(15);
+  const pairs = dv.getUint32(16, true);
+  k.q = [dv.getFloat64(20, true), dv.getFloat64(28, true), dv.getFloat64(36, true)];
+  k.med = dv.getFloat64(44, true);
+  const zlen = dv.getUint32(52, true);
+  const nmat = k.version >= 2 ? dv.getUint16(56, true) : 0, start = k.version >= 2 ? 60 : 56;
+  const nel = k.version >= 4 ? dv.getUint16(58, true) : 0;
+  const body = await inflate(new Uint8Array(buf, start, zlen));
+  const b = body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength);
+  const n = k.W * k.H;
+  let o = 0;
+  const lum = new Float64Array(b, o, pairs); o += 8 * pairs;
+  const sat = new Float64Array(b, o, pairs); o += 8 * pairs;
+  const mode = k.version >= 3 ? new Float64Array(b, o, pairs) : lum; if (k.version >= 3) o += 8 * pairs;
+  const idx = flags & 2 ? new Uint32Array(b.slice(o, o + 4 * n)) : new Uint16Array(b.slice(o, o + 2 * n));
+  o += (flags & 2 ? 4 : 2) * n;
+  k.small = new Float64Array(n); k.sat = new Float64Array(n); k.mode = new Float64Array(n);
+  for (let i = 0; i < n; i++) { k.small[i] = lum[idx[i]]; k.sat[i] = sat[idx[i]]; k.mode[i] = mode[idx[i]]; }
+  const u8 = new Uint8Array(b);
+  k.bits = u8.slice(o, o + n); o += n;
+  k.pal = new Int8Array(b.slice(o, o + n)); o += n;
+  k.rimd = u8.slice(o, o + n); o += n;
+  k.extra = u8.slice(o, o + n); o += n;
+  // the materials (look.materials): each pixel's mean and target, NaN where none
+  k.matM = new Float64Array(n).fill(NaN); k.matT = new Float64Array(n).fill(NaN);
+  if (nmat) {
+    const M = new Float64Array(b.slice(o, o + 8 * nmat)); o += 8 * nmat;
+    const T = new Float64Array(b.slice(o, o + 8 * nmat)); o += 8 * nmat;
+    for (let i = 0; i < n; i++) { const j = u8[o + i]; if (j) { k.matM[i] = M[j - 1]; k.matT[i] = T[j - 1]; } }
+    o += n;
+  }
+  // the marks (1 wall facing left, 2 right, 4 seam, 8 an element's edge)
+  k.marks = k.version >= 3 ? u8.slice(o, o + n) : new Uint8Array(n);
+  if (k.version >= 3) o += n;
+  // the wall elements (look.elements): kind (0 door P, 1 window F, 2 timber C), number,
+  // each pixel's element and the element whose ring it is (0 none, else 1 + index)
+  k.elkinds = u8.slice(o, o + nel); o += nel;
+  const nums = new DataView(b, o, 2 * nel); o += 2 * nel;
+  k.elnames = Array.from({length: nel}, (_, i) => 'PFC'[k.elkinds[i]] + nums.getUint16(2 * i, true));
+  k.elem = nel ? u8.slice(o, o + n) : new Uint8Array(n); if (nel) o += n;
+  k.ring = nel ? u8.slice(o, o + n) : new Uint8Array(n);
+  return k;
+}
+
+// numpy.percentile, method 'linear' (numpy 2: virtual index (n-1)*q, _lerp)
+export function percentile(sorted, pct) {
+  const n = sorted.length, vi = (n - 1) * (pct / 100);
+  if (vi >= n - 1) return sorted[n - 1];
+  const i = Math.floor(vi), a = sorted[i], b = sorted[i + 1], t = vi - i, d = b - a;
+  return t >= 0.5 ? b - d * (1 - t) : a + d * t;
+}
+
+const quant = (s, q0, q1, q2) => s > q2 ? 0 : s > q1 ? 1 : s > q0 ? 2 : 3;
+
+// look: {style, contrast, brightness, shadow, colour, matter, crisp, light, seams, features, elements, offsets, rim,
+// outline, percentiles}; the
+// window's greys 0..3 (rows x W), or null when the kit cannot compute it (other percentiles)
+export function render(k, look) {
+  const W = k.W, top = k.top, rows = k.rows;
+  const p = {contrast: 0.65, brightness: 0, shadow: 0, colour: 0, matter: 0, crisp: 0, light: 0, seams: 0, features: 0, elements: {}, style: 'c2', offsets: {}, rim: null, outline: null, ...look};
+  if (p.percentiles && String(p.percentiles.map(Number)) !== '25,55,82') return null;
+  const rim = p.rim === null || p.rim === undefined ? k.rim : p.rim;
+  const outline = p.outline === null || p.outline === undefined ? k.outlineDefault : !!p.outline;
+  const out = new Uint8Array(rows * W);
+  const offs = Object.entries(p.offsets || {}).map(([a, s]) => [Number(a), Number(s)]).filter(x => x[1]);
+  if (p.style === 'bank') {
+    if (!k.hasBank) return null;
+    for (let y = 0; y < rows; y++) for (let x = 0; x < W; x++) {
+      const i = (top + y) * W + x;
+      let g = k.extra[i] & 3;
+      if (k.bits[i] & 16) for (const [pl, s] of offs) if (k.pal[i] === pl) g = Math.min(3, Math.max(0, g + s));
+      if (outline && k.bits[i] & 32) g = 0;
+      const rb = k.rimd[i] >> 4;
+      if (rim && rb > 0 && rb <= rim) g = 3;
+      out[y * W + x] = g;
+    }
+    return out;
+  }
+  const [q0, q1, q2] = k.q, n = W * k.H;
+  const c = Number(p.contrast), br = Number(p.brightness), col = Number(p.colour), sh = Number(p.shadow), mt = Number(p.matter);
+  const cr = Number(p.crisp), li = Number(p.light), seams = !!Number(p.seams);
+  // each element's treatment (look.treatments): its own, else its kind's, else the features knob's
+  const own = p.elements || {};
+  const treat = Uint8Array.from([0, ...k.elnames.map(nm => nm in own ? TREATMENTS.indexOf(own[nm])
+    : nm[0] in own ? TREATMENTS.indexOf(own[nm[0]]) : Number(p.features))]);
+  const anyt = treat.some(t => t);
+  const bshift = (br * (q2 - q0)) / 4;
+  const st = [q1 + (q0 - q1) * c - bshift, q1 + (q1 - q1) * c - bshift, q1 + (q2 - q1) * c - bshift];
+  // the luminance the greys are cut from: the colour knob folds the saturation in
+  let small = k.small;
+  // towards each pixel's commonest source sample (the texture's flat areas)
+  if (cr) {
+    small = new Float64Array(n);
+    for (let i = 0; i < n; i++) small[i] = k.small[i] + cr * (k.mode[i] - k.small[i]);
+  }
+  // the materials pulled apart: each one's grain calmed, its mean moved to its target
+  if (mt) {
+    small = new Float64Array(small);
+    for (let i = 0; i < n; i++) {
+      const M = k.matM[i];
+      if (M === M) small[i] = M + (1 - mt / 2) * (small[i] - M) + mt * (k.matT[i] - M);
+    }
+  }
+  // a light from one side: + lights the walls facing left, darkens those facing right
+  if (li) {
+    if (small === k.small) small = new Float64Array(k.small);
+    for (let i = 0; i < n; i++) {
+      const sd = k.marks[i] & 1 ? -1 : k.marks[i] & 2 ? 1 : 0;
+      if (sd) small[i] = small[i] - ((li * sd) * (q2 - q0)) / 4;
+    }
+  }
+  if (col) {
+    const from = small;
+    small = new Float64Array(n);
+    for (let i = 0; i < n; i++) small[i] = from[i] - ((col * (k.sat[i] - k.med)) * (q2 - q0)) / 2;
+  }
+  // the walls' own black threshold (the shadow knob), from all the canvas's walls
+  let shade = null;
+  if (sh) {
+    let cnt = 0, nw = 0;
+    for (let i = 0; i < n; i++) if (k.bits[i] & 2) { nw++; if (small[i] <= st[0]) cnt++; }
+    if (nw) {
+      const wv = new Float64Array(nw);
+      for (let i = 0, j = 0; i < n; i++) if (k.bits[i] & 2) wv[j++] = small[i];
+      wv.sort();
+      const share = (cnt / nw) * 100;
+      const v = percentile(wv, Math.min(100, Math.max(0, share - 15 * sh)));
+      shade = [Math.min(v, st[1] - 1e-6), st[1], st[2]];
+    }
+  }
+  const ledges = p.style === 'c2' || p.style === 'c2-light', lt = p.style === 'c2-light' ? 1 : 2;
+  for (let y = 0; y < rows; y++) for (let x = 0; x < W; x++) {
+    const i = (top + y) * W + x, bits = k.bits[i];
+    let g;
+    if (shade && bits & 2) g = quant(small[i], shade[0], shade[1], shade[2]);
+    else g = quant(small[i], st[0], st[1], st[2]);
+    if (bits & 1) g = 0;
+    if (bits & 4) g = quant(k.small[i], q0, q1, q2);
+    if (!(bits & 1)) for (const [pl, s] of offs) if (k.pal[i] === pl) g = Math.min(3, Math.max(0, g + s));
+    const mk = k.marks[i];
+    if (seams && mk & 4) g = Math.min(g + 1, 3);       // a seam: one grey darker
+    if (anyt && k.elem[i]) {                           // a wall element: fill, or contour (its edge black)
+      const t = treat[k.elem[i]], kd = k.elkinds[k.elem[i] - 1];
+      if (t === 2) g = kd === 0 ? 3 : kd === 1 ? 2 : g <= 1 ? 3 : g;
+      if (t === 1 && mk & 8) g = 3;
+      if (t === 3) g = Math.min(g + 1, 3);             // one grey darker
+      if (t === 4) g = Math.max(g - 1, 0);             // one grey lighter
+      if (t === 5) g = g <= 1 ? 0 : 3;                 // contrast: to white or black
+    } else if (anyt && k.ring[i]) {                    // its ring white: contour, a filled window's frame
+      const t = treat[k.ring[i]], kd = k.elkinds[k.ring[i] - 1];
+      if (t === 1 || (t === 2 && kd === 1)) g = 0;
+    }
+    if (ledges && bits & 8) g = g >= lt ? 0 : 3;
+    if (outline && bits & 32) g = 0;                 // the decor's white silhouette
+    const rd = k.rimd[i] & 15;
+    if (rim && rd > 0 && rd <= rim) g = 3;
+    out[y * W + x] = g;
+  }
+  return out;
+}
+
+// the greys with the preview units over them, as RGBA for an ImageData
+export function rgba(k, greys) {
+  const W = k.W, rows = k.rows, px = new Uint8ClampedArray(rows * W * 4);
+  for (let y = 0; y < rows; y++) for (let x = 0; x < W; x++) {
+    const j = y * W + x, u = k.extra[(k.top + y) * W + x] >> 4;
+    const v = GREYS[u ? u - 1 : greys[j]];
+    px[4 * j] = px[4 * j + 1] = px[4 * j + 2] = v; px[4 * j + 3] = 255;
+  }
+  return px;
+}

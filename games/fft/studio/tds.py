@@ -1,0 +1,456 @@
+"""The Studio's 3DS client, PC side (STUDIO_PLAN P2 "A 3DS client"), and the voice notes.
+
+push(N): the map's eight pictures (PS1 and TI, four views, with the preview units), its
+light, its notes and its waiting proposals, written to the console's SD through the ti3ds
+API (`PUT /fs/studio/...`), then `POST /studio?act=open` shows them: PS1 on the top screen,
+TI on the bottom one (tools/ti3ds/src/studio_3ds.inc). RGB565 raw, about 130 KB a picture,
+1 MB a map: two seconds at the console's 545 KB/s, far under the 20 MB a push may take. Each
+view's look kit (lk-R.bin, ~80 KB, re-sent only when the geometry or the units change) lets
+the console compute a Look tap itself.
+
+pull(): what the user gave on the console (notes pinned with the stylus, typed or dictated;
+approve / reject; the rip state), one JSON file each in studio/out/, applied to the records
+as the user's own and deleted. A push pulls first, so nothing written on the console is lost
+under a new map.
+
+transcribe(): a voice note from the web client, through the ti3ds gateway's SamWhispers
+(`POST /v1/transcriptions`, WAV 16-bit; other formats are converted with ffmpeg).
+
+The console: TI3DS_HOST / TI3DS_TOKEN, else ~/.config/ti3ds/pairing.json (`ti-3ds pair`);
+Azahar answers on 127.0.0.1:8089.
+"""
+import hashlib
+import json
+import os
+import struct
+import subprocess
+import time
+import urllib.error
+import urllib.request
+
+import numpy as np
+
+import mapstudio as ms
+
+PAIRING = os.path.expanduser('~/.config/ti3ds/pairing.json')
+
+
+def _pairing():
+    try:
+        with open(PAIRING) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def target(host=None):
+    p = _pairing()
+    return (host or os.environ.get('TI3DS_HOST') or p.get('host') or '127.0.0.1:8089',
+            os.environ.get('TI3DS_TOKEN', p.get('token', '')))
+
+
+def req(host, token, method, path, body=None, timeout=60):
+    r = urllib.request.Request('http://%s%s' % (host, path), data=body, method=method)
+    if token:
+        r.add_header('X-TI3DS-Token', token)
+    try:
+        with urllib.request.urlopen(r, timeout=timeout) as f:
+            return f.status, f.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+    except OSError as e:
+        raise RuntimeError('3DS %s unreachable (%s): TI3DS_HOST=<IP>:8089, Azahar 127.0.0.1:8089' % (host, e))
+
+
+def t3th(rgb):
+    """"T3TH", u16 w, h, then RGB565 little-endian rows (the console's thumb format)."""
+    rgb = rgb.astype(np.uint16)
+    c = (rgb[:, :, 0] >> 3) << 11 | (rgb[:, :, 1] >> 2) << 5 | rgb[:, :, 2] >> 3
+    h, w = c.shape
+    return b'T3TH' + struct.pack('<HH', w, h) + c.astype('<u2').tobytes()
+
+
+def _flat(text):
+    return ' '.join(str(text or '').replace('\t', ' ').split())
+
+
+def _sha(b):
+    return hashlib.sha1(b).hexdigest()
+
+
+def signature(m):
+    """What the console shows of map m, in two parts: the pictures (decisions and units) and
+    the text (light, notes, proposals). A sync re-pushes only the part that changed."""
+    rec = ms.record(m)
+    pics = json.dumps([{k: d['value'] for k, d in rec['decisions'].items()}, rec['units']], sort_keys=True, default=str)
+    import catalog as cat                    # the rip state too: Validée / À revoir on the console
+    text = json.dumps([rec['annotations'], rec['decisions'], cat.progress().get(str(m))],
+                      sort_keys=True, default=str)
+    return _sha(pics.encode()), _sha(text.encode())
+
+
+def maps_list(shown=None, v=None):
+    """studio/maps.txt: every map of the catalogue the console can ask for, in campaign order
+    (map TAB light TAB name TAB rip state TAB pack); the light is the Studio's verdict for the
+    maps it has open (and the one being sent, `shown` with its verdict `v`), else the
+    inventory's."""
+    import catalog as cat
+    c = cat.catalog()
+    light = {x['map']: x['light'] for x in ms.maps()}
+    if shown is not None:
+        light[shown] = v['light']
+    order = {p: k for k, (p, _) in enumerate(cat.PACKS)}
+    rows = sorted([r for r in c['maps'] if r['ripper']],         # the scene maps: another studio
+                  key=lambda r: (r['kind'] not in cat.CAMPAIGN or not r['pack'],
+                                            order.get(r['pack'], 99), r['order'] or 0, r['map']))
+    if shown is not None and all(r['map'] != shown for r in rows):
+        rows.append(dict(map=shown, name=v['name'], light=v['light'], state='todo', pack=''))
+    return ''.join('%d\t%s\t%s\t%s\t%s\n' % (r['map'], light.get(r['map'], r['light']), _flat(r['name'])[:40],
+                                              cat.STATE_FR.get(r['state'], r['state']), r.get('pack') or '-')
+                   for r in rows[:ST_MAPS]).encode()
+
+
+ST_MAPS = 128         # the console's list (studio_3ds.inc ST_MAPS)
+LIGHT_MEANS = dict(green='VERT : la carte tient dans la TI, rien à signaler',
+                   orange='ORANGE : ça tient, avec des risques ou des concessions',
+                   red='ROUGE : ça ne tient pas, à corriger avant de livrer')
+
+
+def info(m, v=None, rec=None):
+    """studio/info.txt: the map's sheet for the console's top screen, one line each (what it
+    cannot edit: where it is in the story, the light and why, every concession, the rip state,
+    the depth of each view)."""
+    import catalog as cat
+    v = v or ms.verdict(m)
+    rec = rec or ms.record(m)
+    row = next((r for r in cat.catalog()['maps'] if r['map'] == m), {})
+    out = ['# %03d %s' % (m, v['name'])]
+    if row.get('nick'):
+        out.append(row['nick'])
+    where = []
+    if row.get('chapter'):
+        where.append('Chapitre %s' % row['chapter'])
+    if row.get('pack'):
+        where.append('lot %s' % row['pack'])
+    if row.get('kind'):
+        where.append(dict(story='histoire', random='combat aléatoire', both='histoire et aléatoire', scene='scène',
+                          optional='optionnelle', other='autre').get(row['kind'], row['kind']))
+    if where:
+        out.append(' · '.join(where))
+    if row.get('story'):
+        out.append(row['story'])
+    foes = []
+    for b in row.get('battles', []):
+        foes += ['%s x%d' % (n, k) for n, k in b.get('enemies', [])]
+    if foes:
+        out.append('Ennemis : ' + ', '.join(foes[:8]))
+    out.append('')
+    out.append('! ' + LIGHT_MEANS.get(v['light'], v['light']))
+    out.append(v['result']['headline'])
+    out += ['- ' + i for i in v['result']['items']]
+    out.append('')
+    out.append('État du rip : %s' % cat.STATE_FR.get(row.get('state', 'todo'), row.get('state', '')))
+    out.append('Profondeur : %s / %d o (marge %d)' % (' '.join(str(d) for d in v['depth']), v['depth_max'], v['spare']))
+    opened = sum(a['state'] == 'open' for a in rec['annotations'])
+    out.append('Notes : %d ouverte(s), %d en tout' % (opened, len(rec['annotations'])))
+    return ''.join(_flat(x)[:200] + '\n' for x in out).encode()
+
+
+def _region(pts):
+    """An outline for notes.txt: at most 32 points 'x,y;x,y' (the console's pin holds 32)."""
+    if not pts:
+        return ''
+    step = max(1, (len(pts) + 31) // 32)
+    return ';'.join('%d,%d' % (p[0], p[1]) for p in pts[::step][:32])
+
+
+def look_kit(m, rot):
+    """View rot's look kit (look.kit_bytes): every Look tap redraws the TI views on the
+    console (tools/ti3ds/src/lookkit.h), the PC's pixels before the PC has answered."""
+    import look
+    return look.kit_bytes(m, rot)
+
+
+def payload(m, pictures=True):
+    """The files of one map's push, {SD path under studio/: bytes}."""
+    v = ms.verdict(m)
+    rec = ms.record(m)
+    files = {}
+    if pictures:
+        for rot in range(4):
+            for kind in ('ps1', 'ti'):
+                img = ms.picture(m, kind, rot)
+                if img.ndim == 2:
+                    img = np.repeat(img[:, :, None], 3, 2)
+                files['%s-%d.bin' % (kind, rot)] = t3th(img)
+            files['lk-%d.bin' % rot] = look_kit(m, rot)     # the console computes the looks itself
+    head = v['result']['headline'] + (' ' + ' '.join(v['result']['items'][:2]) if v['result']['items'] else '')
+    files['notes.txt'] = ''.join('%d\t%s\t%d\t%d\t%s\t%s\t%s\n' % (a['id'], a['view'], -1 if a['x'] is None else a['x'],
+                                                             -1 if a['y'] is None else a['y'], a['state'],
+                                                             _flat(a['text'])[:110], _region(a.get('region')))
+                                 for a in rec['annotations'] if a['view'].split(':')[0] in ('ps1', 'ti')).encode()
+    files['props.txt'] = ''.join('%s\t%s\t%s\t%s\n' % (k, _flat(json.dumps(d['value'], ensure_ascii=False))[:60],
+                                                       _flat(d.get('author')), _flat(d.get('note'))[:110])
+                                 for k, d in rec['decisions'].items() if d.get('state') == 'proposed').encode()
+    files['maps.txt'] = maps_list(m, v)
+    files['info.txt'] = info(m, v, rec)
+    import look
+    files['map.txt'] = ('map=%d\nname=%s\nlight=%s\nhead=%s\nlook=%s\nlookp=%s\nlookseed=%s\n' % (   # last: the console reads it first
+        m, _flat(rec['name']), ms.LIGHT_FR[v['light']], _flat(head)[:190],
+        _flat(look.describe(ms.decision(m, 'look'), m))[:120], look.wire(ms.decision(m, 'look')),
+        look.wire(ms.seeded(m)['decisions']['look']['value']))).encode()
+    return files
+
+
+SENT = {}            # host -> {map, pics, text, files: {name: sha}}: what the console holds
+
+
+def push(m, host=None, open_=True, pull_first=True, force=True):
+    """The map on the console's Studio screen. Only the files that differ from what this
+    process last sent are written (a note re-sends two small text files, not 1 MB of
+    pictures); force=True sends everything (a console restarted, an SD swapped)."""
+    host, token = target(host)
+    pulled = pull(host) if pull_first else None
+    t0 = time.time()
+    held = SENT.setdefault(host, {})
+    if force or held.get('map') != m:
+        held.clear()
+    pics, text = signature(m)
+    files = payload(m, pictures=held.get('pics') != pics)
+    sent, names = 0, []
+    for name, data in files.items():
+        if held.get('files', {}).get(name) == _sha(data) and name != 'map.txt':
+            continue
+        st, body = req(host, token, 'PUT', '/fs/studio/' + name, data)
+        if st != 200:
+            held.clear()
+            raise RuntimeError('PUT studio/%s: HTTP %d %s' % (name, st, body[:200]))
+        held.setdefault('files', {})[name] = _sha(data)
+        sent += len(data)
+        names.append(name)
+    held.update(map=m, pics=pics, text=text)
+    # what the console holds, on the console: another PC process (the CLI, a restarted
+    # server) picks up from it instead of sending the whole map again
+    req(host, token, 'PUT', '/fs/studio/sent.json', json.dumps(held).encode())
+    state = None
+    if open_:
+        st, body = req(host, token, 'POST', '/studio?act=open', b'')
+        state = json.loads(body or b'{}')
+        if st != 200:
+            raise RuntimeError('studio open: HTTP %d %s' % (st, state.get('error')))
+    ms.event('push-3ds', map=m, host=host, bytes=sent, files=names, seconds=round(time.time() - t0, 1))
+    return dict(map=m, host=host, files=names, bytes=sent, seconds=round(time.time() - t0, 1),
+                pulled=pulled, state=state)
+
+
+def pull(host=None):
+    """Apply and delete every file the console wrote in studio/out/."""
+    import catalog
+    host, token = target(host)
+    st, body = req(host, token, 'GET', '/fs/studio/out')
+    if st != 200:                                      # no studio/out/ yet: nothing written
+        return dict(applied=0, done=[], errors=[], want=None)
+    done, errors, want = [], [], None
+    for e in sorted(json.loads(body).get('entries', []), key=lambda e: e['name']):
+        if e.get('dir'):
+            continue
+        st, raw = req(host, token, 'GET', '/fs/studio/out/' + e['name'])
+        try:
+            o = json.loads(raw)
+            m = int(o['map'])
+            if o['type'] == 'note':
+                kind = o.get('kind') or 'fix'
+                if kind == 'fix':                      # "trop blanc" said on the console darkens at once
+                    kind = ms.note_kind(o['text'])
+                x, y = int(o.get('x', -1)), int(o.get('y', -1))   # -1: a note on the whole map
+                a = ms.annotate(m, o['view'], x if x >= 0 else None, y if y >= 0 else None, o['text'], kind, 'user',
+                                region=o.get('region'))
+                done.append('note #%d on %03d (%s)' % (a['id'], m, kind))
+            elif o['type'] == 'open':
+                want = int(o['want'])
+                done.append('map %03d asked for' % want)
+            elif o['type'] == 'decision':
+                ms.set_state(m, o['key'], o['state'], 'user')
+                done.append('%s %s on %03d' % (o['key'], o['state'], m))
+            elif o['type'] == 'look':                   # the Look page and the d-pad: one knob step
+                import look
+                look.step(m, o['what'], 'user')
+                done.append('look %s on %03d' % (o['what'], m))
+            elif o['type'] in ('undo', 'redo'):
+                getattr(ms, o['type'])(m, 'user')
+                done.append('%s on %03d' % (o['type'], m))
+            elif o['type'] == 'progress':
+                catalog.set_progress(m, o['state'], 'user', 'depuis la 3DS')
+                done.append('state %s on %03d' % (o['state'], m))
+            else:
+                raise ValueError('unknown type %r' % o['type'])
+        except Exception as x:                         # kept on the console, said here
+            errors.append('%s: %s' % (e['name'], x))
+            continue
+        req(host, token, 'DELETE', '/fs/studio/out/' + e['name'])
+    if done:
+        ms.event('pull-3ds', host=host, applied=done)
+    return dict(applied=len(done), done=done, errors=errors, want=want)
+
+
+def sync_once(host=None, follow=None):
+    """One round of the two-way sync: the console's notes, decisions, rip states and map
+    requests into the records, then the console brought up to date with the records (the
+    web client's and Claude's changes, and the console's own, numbered). The map shown is
+    the one asked for last: on the console's map list, by the web client (follow), or the
+    one already open."""
+    host, token = target(host)
+    p = pull(host)
+    st = state(host)
+    shown = st.get('map') if st.get('open') and st.get('map', -1) >= 0 else None
+    if host not in SENT:
+        code, raw = req(host, token, 'GET', '/fs/studio/sent.json')
+        try:
+            SENT[host] = json.loads(raw) if code == 200 else {}
+        except ValueError:
+            SENT[host] = {}
+    held = SENT.get(host, {})
+    asked = p['want'] if p['want'] is not None else follow
+    m = asked if asked is not None else shown if shown is not None else held.get('map')
+    if m is None:
+        return dict(pulled=p, pushed=None)
+    if asked is None and m == held.get('map') and signature(m) == (held.get('pics'), held.get('text')):
+        return dict(pulled=p, pushed=None)
+    # the Studio screen opens by itself only when asked for; else it is refreshed if open
+    return dict(pulled=p, pushed=push(m, host, open_=asked is not None or shown is not None,
+                                      pull_first=False, force=False))
+
+
+FOLLOW = {}          # host -> the map the web client last showed on the console
+
+
+def sync(host=None, interval=2.0, log=print):
+    """The sync loop (`fft-studio sync`, `serve --3ds`): a console away or asleep is waited
+    for, never an error."""
+    host, _ = target(host)
+    down = False
+    while True:
+        try:
+            f = FOLLOW.get(host)
+            r = sync_once(host, f)
+            if FOLLOW.get(host) == f:                  # kept until a round succeeds, and a map
+                FOLLOW.pop(host, None)                 # asked for during the round is kept
+            if down:
+                log('3ds %s: back' % host)
+            down = False
+            if r['pulled']['applied'] or r['pushed']:
+                log('3ds %s: %s%s' % (host, ', '.join(r['pulled'].get('done', [])) or '-',
+                                      ' / pushed %03d: %s' % (r['pushed']['map'], ' '.join(r['pushed']['files']))
+                                      if r['pushed'] else ''))
+        except Exception as e:
+            if not down:
+                log('3ds %s: %s' % (host, e))
+            down = True
+            SENT.pop(host, None)                       # a console back from sleep gets everything
+            time.sleep(max(interval, 5.0))
+        time.sleep(interval)
+
+
+def state(host=None, timeout=5):
+    host, token = target(host)
+    st, body = req(host, token, 'GET', '/studio', timeout=timeout)
+    return json.loads(body or b'{}')
+
+
+def act(action, host=None, **params):
+    """One action of the console's Studio mode (/studio?act=...): Claude's QA."""
+    host, token = target(host)
+    q = '&'.join('%s=%s' % (k, urllib.request.quote(str(v), safe='')) for k, v in params.items())
+    st, body = req(host, token, 'POST', '/studio?act=%s%s' % (action, '&' + q if q else ''), b'')
+    return json.loads(body or b'{}')
+
+
+def fnv(img):
+    """FNV-1a of a picture's RGB565 little-endian bytes, as the console hashes its TI views
+    (studio_3ds.inc st_hash)."""
+    b = t3th(np.repeat(img[:, :, None], 3, 2) if img.ndim == 2 else img)[8:]
+    a = np.frombuffer(b, np.uint8)
+    h = 2166136261
+    for x in a.tolist():
+        h = ((h ^ x) * 16777619) & 0xFFFFFFFF
+    return h
+
+
+LOOK_CHECKS = [{}, dict(contrast=.35), dict(brightness=-2), dict(shadow=1), dict(colour=1, shadow=-1),
+               dict(style='c2-light'), dict(style='flat', offsets={'1': 1}), dict(rim=3, colour=-1),
+               dict(matter=.5), dict(matter=1, colour=1), dict(crisp=1, light=2), dict(seams=1, features=1, light=-1),
+               dict(features=2, elements={'P3': 'contour', 'F1': 'off', 'C2': 'fill'})]
+
+
+def look_check(host=None, looks=None):
+    """Claude's QA of the console's own looks, without a screenshot: the map it shows, each
+    look computed THERE (act=lookhash: nothing sent, its pictures restored) against the
+    PC's picture of the same look (ms.picture), hash for hash, its four TI views."""
+    import look
+    st = state(host)
+    m = st.get('map', -1)
+    if not st.get('open') or m < 0:
+        raise RuntimeError('the console shows no map (fft-studio push-3ds N)')
+    if st.get('kits') != 4:
+        raise RuntimeError('the console holds %s look kits of 4: push the map again' % st.get('kits'))
+    out = []
+    base = [fnv(ms.picture(m, 'ti', r)) for r in range(4)]
+    out.append(dict(look='en vigueur (poussée)', same=st['tihash'] == base, console=st['tihash'], pc=base))
+    for p in looks or LOOK_CHECKS:
+        p = dict(p, style='bank') if look.normal(ms.decision(m, 'look'))['style'] == 'bank' and 'style' not in p else p
+        if not look.local(p):
+            continue
+        r = act('lookhash', host, lp=look.wire(p))
+        pc = [fnv(ms.picture(m, 'ti', k, params=p)) for k in range(4)]
+        out.append(dict(look=look.describe(p), same=r.get('tihash') == pc and r.get('ok'), console=r.get('tihash'),
+                        pc=pc, error=r.get('error')))
+    return dict(map=m, checked=len(out), same=sum(bool(x['same']) for x in out), looks=out)
+
+
+def shot(out_dir, host=None):
+    """Both console screens as PNGs (act=shot writes them on the SD; fetched here)."""
+    host, token = target(host)
+    r = act('shot', host)
+    os.makedirs(out_dir, exist_ok=True)
+    paths = []
+    for name in ('shot-top.png', 'shot-bottom.png'):
+        st, data = req(host, token, 'GET', '/fs/studio/' + name)
+        if st == 200:
+            p = os.path.join(out_dir, name)
+            with open(p, 'wb') as f:
+                f.write(data)
+            paths.append(p)
+    return dict(state=r, files=paths)
+
+
+def gateway():
+    p = _pairing()
+    return os.environ.get('FFT_STUDIO_GATEWAY', 'http://127.0.0.1:8790'), p.get('token', '')
+
+
+def transcribe(audio, ctype=''):
+    """A voice note -> text, French (SamWhispers through the gateway)."""
+    if not audio:
+        raise ValueError('empty audio')
+    if audio[:4] != b'RIFF':
+        r = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', 'pipe:0', '-ac', '1', '-ar', '16000',
+                            '-sample_fmt', 's16', '-f', 'wav', 'pipe:1'], input=audio, capture_output=True)
+        if r.returncode or not r.stdout:
+            raise ValueError('audio conversion failed: %s' % r.stderr.decode(errors='replace')[:200])
+        audio = bytearray(r.stdout)                    # piped, ffmpeg leaves the sizes unknown
+        i = audio.find(b'data')
+        audio[4:8] = struct.pack('<I', len(audio) - 8)
+        audio[i + 4:i + 8] = struct.pack('<I', len(audio) - i - 8)
+        audio = bytes(audio)
+    url, token = gateway()
+    rq = urllib.request.Request(url + '/v1/transcriptions?language=fr', data=audio, method='POST')
+    rq.add_header('Content-Type', 'audio/wav')
+    if token:
+        rq.add_header('X-TI3DS-Token', token)
+    try:
+        with urllib.request.urlopen(rq, timeout=60) as f:
+            return json.loads(f.read())
+    except urllib.error.HTTPError as e:
+        raise ValueError('gateway: HTTP %d %s' % (e.code, e.read()[:200]))
+    except OSError as e:
+        raise ValueError('gateway %s unreachable (%s): tools/ti3ds/gateway.py runs it' % (url, e))
