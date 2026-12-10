@@ -1,0 +1,530 @@
+"""`fft-studio trial N`: a validated map ripped for real and played on the calculator, in
+an isolated trial package -- never a shipped bank, never the chapter packages.
+
+The route a chapter plays a battle from is seven variables, ff{p}v0..3 ff{p}a ff{p}i ff{p}d
+(tools/chapter_packages.py). The trial makes them for map N under the prefix 'z':
+
+- the four views from the record's decisions (build.apply: RA, LZSA1 bands and depth);
+- the actors, Gariland's (ffga): the trial's roster is Gariland's units;
+- the interface, Gariland's (ffgi) with map N's tile table appended: corners, walk and
+  stand height from the disc's terrain, each side's grey the mean of the look's pixels;
+- the descriptor, Gariland's (ffgd) re-pointed at map N (size, scene window, tiles, the
+  disc's surface and Move-Find identity) with SIX AGAINST SIX: Gariland's eleven units
+  plus a twelfth enemy, the players at one end of the walkable tiles, the enemies at the
+  other. A diagnostic roster, as campaign/check_zeklaus.py's: not the map's own encounter.
+
+Then a one-battle chapter (id 1, 'trial' in its title) packed against the installed core
+(chapter_packages.py --reuse-core, the core of `make -C campaign packages`), installed and
+played headless on ti3ds-pc, the real AMS (tools/ti3ds_ram.py's walk and play):
+
+- the battle starts (no "Not enough RAM"), its heap at the first frame;
+- twelve units in State, six a side;
+- the four orientations: [F5] turns the camera (after the opening banner), State's rot must follow it, every view
+  decoded without an AMS error;
+- the AI on both sides for SECONDS emulated: turns pass (rounds), no stalled turn, the
+  lowest heap block, fps and dropped frames, AMS errors.
+
+And the sizes: what the map costs in the archive against what PACK1_INVENTORY.md estimated
+for it (section 2's four R4 views, scaled by section 9's measured RA ratio; section 7's
+per-map data).
+
+The result is the record's `trial`; a pass moves a map still 'todo'/'wip' to 'ripped'."""
+import json
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+import numpy as np
+
+import build
+import look
+import mapstudio as ms
+
+FFT = ms.FFT
+CAMPAIGN = FFT / 'campaign'
+OUT = ms.WORK / 'trial'
+CORE = CAMPAIGN / 'x/build-packages/fft-core.89g'
+INVENTORY = CAMPAIGN / 'PACK1_INVENTORY.md'
+PREFIX = 'z'                     # free in the core and every chapter's data ('t' is ffti's)
+SECONDS = 20                     # the AI's play, emulated (ti3ds_ram's default)
+FLOOR = 128                      # ti3ds_ram.FLOOR: the largest free block a battle may reach
+DISC = ms.DISC
+LOCK = threading.Lock()          # one trial at a time: the route's variables and ti3ds-pc are shared
+
+
+def _tools():
+    if str(FFT / 'tools') not in sys.path:
+        sys.path.insert(0, str(FFT / 'tools'))
+
+
+# ---------------------------------------------------------------- the route's files
+
+def terrain(m):
+    """(the disc's 4096 terrain bytes, width, height) of map m (surface_data.terrain)."""
+    _tools()
+    import surface_data
+    disc, files = ms._disc_files()
+    raw, meta, _ = surface_data.terrain(disc, files, m)
+    return raw, meta['width'], meta['height']
+
+
+def tiles(m, params, raw, nx, nz):
+    """Map m's Tile table (fft.h: c[4], look[5], walk, stand, water): the disc's corners and
+    heights, each side's grey the mean of the look's pixels over the four views."""
+    shades = [[[] for _ in range(5)] for _ in range(nx * nz)]
+    for rot in range(4):
+        v = look.view(m, rot, params)
+        face = np.fliplr(look.base(m, rot)['face'])[v['top']:v['top'] + v['rows']]
+        g = v['grey']
+        for f in np.unique(face[face >= 0]):
+            cell, side = divmod(int(f), 5)
+            if cell < nx * nz:
+                shades[cell][side].extend(g[face == f].tolist())
+    out = bytearray()
+    for cell in range(nx * nz):
+        b = raw[cell * 8:cell * 8 + 8]
+        corners = ms.extract.corners(b[2], b[3] & 31, b[4] if b[3] & 31 else 0)
+        grey = [int(round(sum(s) / len(s))) if s else 2 for s in shades[cell]]
+        walk = 0 if b[6] & 1 else 2 if b[6] & 2 else 1
+        water = int((b[0] & 63) in ms.extract.STILL_WATER)        # extract.py's still water
+        out.extend([*corners, *grey, walk, 2 * b[2] + ((b[3] & 31) if b[4] else 0), water])
+    return bytes(out)
+
+
+def ends(raw, nx, nz):
+    """Two groups of six walkable tiles, as far apart as the map allows: the players' end and
+    the enemies' (the free tiles sorted along the map's longer axis)."""
+    free = [(x, z) for z in range(nz) for x in range(nx) if not raw[8 * (z * nx + x) + 6] & 3]
+    if len(free) < 12:
+        raise ValueError('map has %d walkable tiles, twelve units need twelve' % len(free))
+    key = (lambda p: (p[0], p[1])) if nx >= nz else (lambda p: (p[1], p[0]))
+    free.sort(key=key)
+    return free[:6], free[-6:][::-1]
+
+
+DRY = struct.pack('>4H', 8, 8, 8, 8) + bytes(8)     # four views of four empty phases
+
+
+def engine_glints(data):
+    """The descriptor's WATER block computed by the engine itself (campaign/water_dump.c,
+    fft.c make_glints from the tiles' water byte): run on a copy of Gariland's data where
+    data's trial files stand in for ffgd, ffgi and ffgv0..3. Returns (block, glints per
+    view and phase)."""
+    exe = CAMPAIGN / 'x/water_dump'
+    if not exe.exists() or exe.stat().st_mtime < (CAMPAIGN / 'water_dump.c').stat().st_mtime:
+        subprocess.run(
+            ['cc', '-std=gnu99', '-O1', '-w', '-o', exe, CAMPAIGN / 'water_dump.c',
+             ms.ROOT / 'runtime/core/rt_core.c', ms.ROOT / 'runtime/platform-sw/rt_sw.c'], check=True)
+    with tempfile.TemporaryDirectory(prefix='glints-') as tmp:
+        tmp = Path(tmp)
+        for f in (CAMPAIGN / 'data').iterdir():
+            (tmp / f.name).symlink_to(f.resolve())
+        _tools()
+        import chapter_resources
+        _, tail = chapter_resources.contour_tail((CAMPAIGN / 'data/ffgv0.bin').read_bytes())
+        for g, z in [('ffgd', 'ff%sd' % PREFIX), ('ffgi', 'ff%si' % PREFIX)] + \
+                [('ffgv%d' % r, 'ff%sv%d' % (PREFIX, r)) for r in range(4)]:
+            (tmp / (g + '.bin')).unlink()
+            raw = (data / (z + '.bin')).read_bytes()
+            if g == 'ffgv0':          # the shared contour art the PC finds on view 0 (the core's ffcu on the TI)
+                at = (len(raw) + 1) & ~1
+                raw += bytes(at - len(raw)) + tail + b'FC02' + struct.pack('>3H', len(raw), at, len(tail))
+            (tmp / (g + '.bin')).write_bytes(raw)
+        (tmp / 'water.bin').unlink(missing_ok=True)
+        r = subprocess.run([str(exe)], cwd=tmp, capture_output=True, text=True)
+        if r.returncode:
+            raise ValueError('water_dump: exit %d %s' % (r.returncode, r.stdout + r.stderr))
+        block = (tmp / 'water.bin').read_bytes()
+    counts = []
+    for rot in range(4):
+        p, n = struct.unpack_from('>H', block, 2 * rot)[0], []
+        for _ in range(4):
+            n.append(struct.unpack_from('>H', block, p)[0])
+            p += 2 + 2 * n[-1]
+        counts.append(n)
+    return block, counts
+
+
+def weather_code(m):
+    """SOURCE_MAP's high byte (rain.inc RAIN_ON: 2 and up): the weather decision's code."""
+    w = ms.decision(m, 'weather') or 'none'
+    return {v: k for k, v in ms.WEATHER_OF.items()}.get(w, 0)
+
+
+def descriptor(raw, nx, nz, scene, tiles_at, water):
+    """Gariland's descriptor (campaign/data/ffgd.bin) re-pointed at the trial map, six
+    against six."""
+    _tools()
+    import chapter_desc
+    import surface_data
+    body, _ = surface_data.detach_descriptor((CAMPAIGN / 'data/ffgd.bin').read_bytes())
+    body = bytearray(body)
+    at = {n: 4 + 2 * i for i, n in enumerate(chapter_desc.FIELDS)}
+
+    def get(n):
+        return struct.unpack_from('>H', body, at[n])[0]
+
+    def put(n, v):
+        struct.pack_into('>H', body, at[n], v)
+    count, defs, rewards = get('UNIT_COUNT'), get('UNIT_DEFS'), get('UNIT_REWARDS')
+    units = [bytearray(body[defs + 28 * i:defs + 28 * i + 28]) for i in range(count)]
+    pay = [body[rewards + 2 * i:rewards + 2 * i + 2] for i in range(count)]
+    enemy = next(i for i, u in enumerate(units) if u[11] == 1)
+    units.append(bytearray(units[enemy]))                     # the sixth enemy
+    pay.append(pay[enemy])
+    players, enemies = ends(raw, nx, nz)
+    mine, theirs = iter(players), iter(enemies)
+    side = {0: mine, 2: mine, 1: theirs}
+    for u in units:
+        u[8], u[9] = next(side[u[11]])
+    if len(body) & 1:
+        body.append(0)
+    put('UNIT_DEFS', len(body))
+    for u in units:
+        body += u
+    put('UNIT_REWARDS', len(body))
+    for p in pay:
+        body += p
+    put('UNIT_COUNT', len(units))
+    put('WATER', len(body))                       # the map's own glints (glints())
+    body += water
+    for n, v in dict(MAP_W=nx, MAP_H=nz, SC_H=scene['sc_h'], SC_TOP=scene['sc_top'], TILES=tiles_at,
+                     START=0, PARTY=0, WON=0, LOCATION=0, MAP_SCRIPT=0, UNIT_RAW=0).items():
+        put(n, v)
+    return bytes(body), [dict(x=u[8], z=u[9], team=('P', 'E', 'G')[u[11]]) for u in units]
+
+
+def source_map(body, m):
+    """SOURCE_MAP: the map's own terrain/Move-Find identity (0..127), its weather above."""
+    _tools()
+    import chapter_desc
+    body = bytearray(body)
+    struct.pack_into('>H', body, 4 + 2 * chapter_desc.FIELDS.index('SOURCE_MAP'), m | weather_code(m) << 8)
+    return bytes(body)
+
+
+def to_89y(folder, name, data):
+    """name.bin and its archived name.89y (campaign/Makefile's data/%.89y rule)."""
+    (folder / (name + '.bin')).write_bytes(data)
+    subprocess.run([str(ms.ROOT / 'tools/gcc4ti-bin/bin/ttbin2oth'), '-89', 'dat', name + '.bin', name],
+                   cwd=folder, check=True, capture_output=True)
+    p = folder / (name + '.89y')
+    b = bytearray(p.read_bytes())
+    b[0x49] = 3
+    p.write_bytes(b)
+
+
+def route(m, out, author='claude'):
+    """The seven route files of map m in out/data, from its record's decisions."""
+    _tools()
+    import surface_data
+    if m > 127:
+        raise ValueError('map %d: SOURCE_MAP is 0..127' % m)
+    info = build.apply(m, author)
+    params = look.normal(ms.decision(m, 'look'))
+    raw, nx, nz = terrain(m)
+    data = out / 'data'
+    shutil.rmtree(data, ignore_errors=True)
+    data.mkdir(parents=True)
+    for rot in range(4):
+        to_89y(data, 'ff%sv%d' % (PREFIX, rot), (build.OUT / ('%03d' % m) / ('v%d.bin' % rot)).read_bytes())
+    to_89y(data, 'ff%sa' % PREFIX, (CAMPAIGN / 'data/ffga.bin').read_bytes())
+    interface = (CAMPAIGN / 'data/ffgi.bin').read_bytes()
+    interface += bytes(len(interface) & 1)
+    table = tiles(m, params, raw, nx, nz)
+    to_89y(data, 'ff%si' % PREFIX, interface + table)
+    surface = surface_data.encode(raw, nx, nz, True)
+    body, roster = descriptor(raw, nx, nz, info['scene'], len(interface), DRY)
+    to_89y(data, 'ff%sd' % PREFIX, surface_data.attach_descriptor(source_map(body, m), surface))
+    water, counts = engine_glints(data)                # the engine's glints over the trial's files
+    body, roster = descriptor(raw, nx, nz, info['scene'], len(interface), water)
+    body = surface_data.attach_descriptor(source_map(body, m), surface)
+    to_89y(data, 'ff%sd' % PREFIX, body)
+    return dict(build=info, nx=nx, nz=nz, roster=roster, glints=counts, weather=ms.decision(m, 'weather') or 'none',
+                bytes=dict(views=[len((data / ('ff%sv%d.bin' % (PREFIX, r))).read_bytes()) for r in range(4)],
+                           tiles=len(table), descriptor=len(body)))
+
+
+# ---------------------------------------------------------------- the package
+
+def spec(m):
+    return dict(schema='FFT_CHAPTER_SPEC_1', id=1, title='Studio trial: map %03d, six against six' % m,
+                complete=False, requires_flag=0, completion_flag=1, previous=65535, next=65535,
+                world_map=False, routes=[dict(band=1, prefix=PREFIX)],
+                steps=[dict(program='battle', argument=100)],
+                variables=['ffca', 'ffcb'] + ['ff%s%s' % (PREFIX, s) for s in ('v0', 'v1', 'v2', 'v3', 'a', 'i', 'd')]
+                + ['ffsv'], service_events=[])
+
+
+def package(m, out):
+    """The trial chapter against the installed core: out/pkg/chapter-01.89g."""
+    if not CORE.exists():
+        raise ValueError('no installed core (%s): make -C games/fft/campaign packages' % CORE)
+    (out / 'trial.json').write_text(json.dumps(spec(m), indent=1) + '\n')
+    pkg = out / 'pkg'
+    shutil.rmtree(pkg, ignore_errors=True)
+    r = subprocess.run([sys.executable, str(FFT / 'tools/chapter_packages.py'), '--reuse-core', str(CORE),
+                        '--data-dir', str(out / 'data'), '--data-dir', str(CAMPAIGN / 'data'),
+                        '--data-dir', str(FFT / 'opening/data'), '--chapter', str(out / 'trial.json'),
+                        '--out', str(pkg), '--budget', '2700000', '--reserve', '131072'],
+                       cwd=CAMPAIGN, capture_output=True, text=True)
+    if r.returncode:
+        raise ValueError('packaging: ' + (r.stderr or r.stdout).strip().splitlines()[-1])
+    report = json.loads((pkg / 'packages.json').read_text())['chapters'][0]
+    return pkg / 'chapter-01.89g', dict(chapter_bytes=report['bytes'],
+                                        installed_archive_bytes=report['installed_archive_bytes'],
+                                        headroom=report['budget_headroom_after_reserve'])
+
+
+# ---------------------------------------------------------------- the calculator
+
+def rotations(state, out):
+    """The battle's first frame: its units, then [F1] four times, rot read each time."""
+    _tools()
+    import ti3ds_fft as t3
+    emu = t3.Emu.start(state)
+    try:
+        if emu.find_state() is None:
+            out['error'] = 'no battle State'
+            return
+        st = emu.snapshot()
+        out['units'] = [dict(team=u['team'], x=u['x'], z=u['z']) for u in st['units']]
+        for _ in range(40):                       # the opening banner holds the camera: skip it
+            if not emu.read('banner'):
+                break
+            emu.keys('ENTER', gap=15)
+        def still():                              # rot settled (a turn, an AI unit's view too;
+            r = emu.read('rot')                   # the layout has no st.turn)
+            for _ in range(20):
+                emu.frames(30)
+                n = emu.read('rot')
+                if n == r:
+                    return r
+                r = n
+            return r
+        out['rot'] = [still()]
+        for _ in range(4):                        # [F5]: a quarter turn (fft.c, TURN_FRAMES)
+            r0 = out['rot'][-1]
+            for _ in range(3):                    # a press during an AI's turn is not taken
+                emu.keys('F5', gap=10)
+                r = still()
+                if r == (r0 + 1) & 3:
+                    break
+            out['rot'].append(r)
+        out['events'] = [e['text'] for e in emu.events()]
+    finally:
+        emu.stop()
+
+
+def play(chapter, spec_path, keep):
+    """ti3ds_ram's walk to the battle, then the AI's play and the orientations, in parallel."""
+    _tools()
+    import hashlib
+    import ti3ds_fft as t3
+    import ti3ds_ram
+    from ti3ds_check import scenario_auto
+    key = hashlib.sha1(CORE.read_bytes() + Path(chapter).read_bytes()).hexdigest()[:12]
+    installed = keep / ('installed-%s.t3s' % key)
+    if not installed.exists():
+        t3.install(str(CORE), str(chapter), installed)
+    expected = ti3ds_ram.battles(json.loads(Path(spec_path).read_text()))
+    starts, events, last = ti3ds_ram.walk(installed, expected, keep, key)
+    res = dict(walk_events=[e for e in events if e.startswith(('AMS ', 'hardware protection'))])
+    if not starts:
+        res['error'] = ('the battle never started ("Not enough RAM"?): %d bytes free, largest block %d'
+                        % (last['free'], last['max_block']))
+        return res
+    state, heap = starts[0]
+    res['start'] = dict(free=heap['free'], max_block=heap['max_block'])
+    res['state'] = str(state)
+    p, r = {}, {}
+    th = [threading.Thread(target=scenario_auto, args=(state, SECONDS, p)),
+          threading.Thread(target=rotations, args=(state, r))]
+    for t in th:
+        t.start()
+    for t in th:
+        t.join()
+    res['play'], res['rotations'] = p, r
+    return res
+
+
+def natives(m, made):
+    """The battle's native animations this map gets (fft.c draw_glints, rain.inc), read back
+    from the descriptor the package installs, and the Studio's that the battle cannot play
+    yet (user 2026-12-10: rapid water, the light tone and the falls ropes exist only in the
+    Studio's preview and, for the falls, the scene player)."""
+    water, tone, weather = ms.decision(m, 'water') or 'none', ms.decision(m, 'water_tone') or 'dark', made['weather']
+    glints = [sum(v) for v in made['glints']]
+    out = dict(water=water, tone=tone, weather=weather, glints=glints, rain=weather_code(m) >= 2,
+               has_water=ms.water_tiles(m) > 0)
+    out['missing'] = [x for x in (
+        'eau %s' % ('rapide' if water == 'rapid' else 'en cascade') if water in ('rapid', 'falls') else None,
+        'eau claire' if tone == 'light' and water not in ('none', 'static') else None,
+        'météo %s' % weather if weather in ('snow',) else None) if x]
+    out['fails'] = []
+    if out['has_water'] and water in ('still', 'rapid') and 0 in glints:
+        out['fails'].append('reflets : %s par vue, une vue sans reflet' % glints)
+    if weather in ('rain', 'storm', 'strong-storm') and not out['rain']:
+        out['fails'].append('pluie décidée mais absente du descripteur')
+    return out
+
+
+def verdict(res):
+    """The failures, in French (the user reads them on the console and the web)."""
+    fails = ['marche : %s' % e for e in res.get('walk_events', [])]
+    if 'error' in res:
+        return fails + ['la bataille ne démarre pas : ' + res['error']]
+    p, r = res['play'], res['rotations']
+    if 'error' in p:
+        fails.append('jeu : ' + p['error'])
+    if 'error' in r:
+        fails.append('orientations : ' + r['error'])
+    for e in p.get('events', []) + r.get('events', []):
+        if e.startswith(('AMS ', 'hardware protection')):
+            fails.append('erreur AMS : ' + e)
+    teams = [u['team'] for u in r.get('units', [])]
+    if len(teams) != 12 or teams.count('E') != 6:
+        fails.append('%d unités en jeu (%d ennemies), attendu 6 contre 6' % (len(teams), teams.count('E')))
+    rots = r.get('rot', [])
+    if len(rots) != 5 or len(set(rots[:4])) != 4 or rots[4] != rots[0]:
+        fails.append('orientations : rot %s, attendu les quatre puis le retour' % rots)
+    low = p.get('heap', {}).get('min_max_block')
+    if low is not None and low < FLOOR:
+        fails.append('tas : plus grand bloc libre %d octets en jeu, sous %d' % (low, FLOOR))
+    if p.get('stalled_turns'):
+        fails.append('%d tour(s) bloqué(s)' % p['stalled_turns'])
+    return fails
+
+
+# ---------------------------------------------------------------- the estimate
+
+def estimate(m):
+    """What PACK1_INVENTORY.md planned for map m: section 2's four R4 views (section 8's
+    re-measure when the map has one), section 9's measured RA/R4 ratio, section 7's per-map
+    data. None for a map outside Chapter I's inventory."""
+    text = INVENTORY.read_text()
+    r4 = None
+    for line in text.splitlines():
+        g = re.match(r'\|\s*0*%d\s*\|[^|]+\|\s*([\d,]+)\s*\|\s*\d+\s*\|$' % m, line)        # section 2
+        if g:
+            r4 = int(g[1].replace(',', ''))
+        g = re.match(r'\|\s*0*%d [^|]+\|(?:[^|]+\|){3}\s*[\d,]+\s*\|\s*([\d,]+)\s*\|\s*[+-][\d,]+\s*\|$' % m, line)
+        if g:                                                                              # section 8
+            r4 = int(g[1].replace(',', ''))
+    if r4 is None:
+        return None
+    g = re.search(r'four RA views \|\s*([\d,]+)\s*\|\s*\*\*Measured\*\*: ([\d,]+) as R4', text)
+    ratio = int(g[1].replace(',', '')) / int(g[2].replace(',', ''))
+    g = re.search(r'Per-map data, 12 x ([\d,]+)', text)
+    per_map = int(g[1].replace(',', ''))
+    return dict(r4_views=r4, ra_ratio=round(ratio, 4), views=round(r4 * ratio), map_data=per_map,
+                total=round(r4 * ratio) + per_map, source='games/fft/campaign/PACK1_INVENTORY.md')
+
+
+def sizes(m, made):
+    """The map's archive bytes, ripped, against the inventory's estimate."""
+    b = made['bytes']
+    real = dict(views=sum(b['views']), map_data=b['tiles'] + b['descriptor'])
+    real['total'] = real['views'] + real['map_data']
+    est = estimate(m)
+    out = dict(real=real, estimate=est)
+    if est:
+        out['delta'] = {k: real[k] - est[k] for k in ('views', 'map_data', 'total')}
+        out['delta_pct'] = round(100 * (real['total'] - est['total']) / est['total'], 1)
+    return out
+
+
+# ---------------------------------------------------------------- the whole trial
+
+def trial(m, author='claude', run=True):
+    """Rip map m into the trial route, pack it, play it on ti3ds-pc; record the result."""
+    t0 = time.time()
+    out = OUT / ('%03d' % m)
+    out.mkdir(parents=True, exist_ok=True)
+    ms.event('trial-start', map=m, author=author)
+    res = dict(at=ms.now(), author=author, dir=str(out.relative_to(ms.ROOT)) if out.is_relative_to(ms.ROOT) else str(out))
+    try:
+        made = route(m, out, author)
+        res.update(roster=made['roster'], tiles=[made['nx'], made['nz']], depth=made['build']['depth'],
+                   sizes=sizes(m, made), natives=natives(m, made))
+        chapter, packed = package(m, out)
+        res['package'] = packed
+        if run:
+            keep = out / 'ti3ds'
+            keep.mkdir(exist_ok=True)
+            res['ti3ds'] = play(chapter, out / 'trial.json', keep)
+            res['fails'] = verdict(res['ti3ds']) + res['natives']['fails']
+        else:
+            res['fails'] = None
+    except Exception as e:                                     # the record says what broke
+        res['fails'] = ['%s : %s' % (type(e).__name__, e)]
+    res['seconds'] = round(time.time() - t0)
+    res['passed'] = res['fails'] == []
+    res['lines'] = summary(res)                              # what the web and the console show
+    res['headline'] = headline(res)
+    (out / 'trial.json.result').write_text(json.dumps(res, indent=1, ensure_ascii=False) + '\n')
+    with ms._lock:
+        rec = ms.record(m)
+        rec['trial'] = res
+        ms.save(rec)
+    if res['passed']:
+        import catalog
+        if catalog.progress().get(str(m), {}).get('state', 'todo') in ('todo', 'wip'):
+            catalog.set_progress(m, 'ripped', author, 'essai TI 6 contre 6 passé')
+    ms.event('trial', map=m, author=author, passed=res['passed'], fails=res['fails'],
+             total=res.get('sizes', {}).get('real', {}).get('total'))
+    return res
+
+
+def headline(res):
+    """One line for the console's Décisions page (studio/trial.txt)."""
+    if res.get('fails'):
+        return '✗ ' + res['fails'][0][:100]
+    if not res.get('passed'):
+        return 'rippée, pas jouée'
+    s, rot = res.get('sizes', {}), (res.get('ti3ds') or {}).get('rotations', {}).get('rot') or []
+    e = s.get('estimate')
+    return '✓ %d s · %.1f Ko%s · %d orientations' % (
+        res['seconds'], s['real']['total'] / 1024, ' (%+.0f %%)' % s['delta_pct'] if e else '', len(set(rot)))
+
+
+def summary(res):
+    """A few French lines for the CLI, the web and the console."""
+    out = []
+    s = res.get('sizes')
+    if s:
+        r, e = s['real'], s['estimate']
+        out.append('taille : %d o (vues %d + données %d)' % (r['total'], r['views'], r['map_data'])
+                   + (' ; estimée %d o (vues %d + données %d), %+d o (%+.1f %%)'
+                      % (e['total'], e['views'], e['map_data'], s['delta']['total'], s['delta_pct']) if e
+                      else ' ; pas d\'estimation (hors inventaire du chapitre I)'))
+    t = res.get('ti3ds') or {}
+    if t.get('start'):
+        p = t.get('play', {})
+        ld = p.get('load', {})
+        out.append('tas : %d libres au départ (bloc %d), plus petit bloc en jeu %s'
+                   % (t['start']['free'], t['start']['max_block'], p.get('heap', {}).get('min_max_block')))
+        out.append('jeu : %s s, %s, %s fps, %s images perdues ; orientations %s'
+                   % (p.get('emulated_s'), p.get('end') or 'en cours', ld.get('fps'), ld.get('dropped'),
+                      t.get('rotations', {}).get('rot')))
+    n = res.get('natives')
+    if n:
+        out.append('animations natives : %s%s' % (
+            ', '.join(x for x in ('reflets %s (%s par vue)' % (n['water'], '/'.join(map(str, n['glints'])))
+                                  if n['has_water'] else None, 'pluie' if n['rain'] else None) if x) or 'aucune (carte sèche, sans pluie)',
+            ' ; pas encore jouées par le combat TI : ' + ', '.join(n['missing']) if n['missing'] else ''))
+    if res.get('fails'):
+        out += ['ÉCHEC ' + f for f in res['fails']]
+    elif res.get('passed'):
+        out.append('essai réussi en %d s' % res['seconds'])
+    return out
+
+
+if __name__ == '__main__':
+    print('\n'.join(summary(trial(int(sys.argv[1])))))

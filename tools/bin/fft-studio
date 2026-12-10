@@ -97,6 +97,7 @@ def main():
     p.add_argument('--kind', default='question')
     p = sub.add_parser('decide'); p.add_argument('map', type=int); p.add_argument('key')
     p.add_argument('value'); p.add_argument('--note', default='')
+    p.add_argument('--answers', default='', help='the note ids it answers (1,2): closed when the user approves it')
     p = sub.add_parser('measure'); p.add_argument('map', type=int)
     p.add_argument('--underside', choices=('keep', 'drop'), required=True)
     p = sub.add_parser('render'); p.add_argument('map', type=int)
@@ -134,6 +135,8 @@ def main():
     p.add_argument('what', nargs='?', choices=('start', 'clear', 'reveal'))
     p.add_argument('--no-witness', action='store_true')
     p = sub.add_parser('apply'); p.add_argument('map', type=int)
+    p = sub.add_parser('trial'); p.add_argument('map', type=int)
+    p.add_argument('--no-run', action='store_true')
     p = sub.add_parser('visibility'); p.add_argument('map', type=int); p.add_argument('--png')
     p = sub.add_parser('undo'); p.add_argument('map', type=int)
     p = sub.add_parser('redo'); p.add_argument('map', type=int)
@@ -248,7 +251,8 @@ def main():
         print(json.dumps(ms.annotate(a.map, a.view, a.x if a.x >= 0 else None, a.y if a.y >= 0 else None,
                                      a.text, a.kind, 'claude'), ensure_ascii=False))
     elif a.cmd == 'decide':
-        print(json.dumps(ms.decide(a.map, a.key, value(a.value), 'claude', note=a.note), ensure_ascii=False))
+        print(json.dumps(ms.decide(a.map, a.key, value(a.value), 'claude', note=a.note,
+                                   answers=[int(x) for x in a.answers.split(',') if x]), ensure_ascii=False))
     elif a.cmd == 'measure':
         d = ms.measure(a.map, a.underside, 'claude')
         print('underside=%s: depth %s, worst %d, margin %d' % (a.underside, d, max(d), ms.DEPTH_MAX - max(d)))
@@ -324,6 +328,11 @@ def main():
             look.propose(a.map, [] if a.clear else json.loads(Path(a.file).read_text()))
         for i, x in enumerate(ms.record(a.map).get('looks', [])):
             print('%d %s: %s%s' % (i, x['name'], look.describe(x['params'], a.map), ' -- ' + x['note'] if x['note'] else ''))
+    elif a.cmd == 'trial':
+        import trial
+        res = trial.trial(a.map, 'claude', run=not a.no_run)
+        print('\n'.join(trial.summary(res)))
+        sys.exit(0 if res['passed'] or (a.no_run and not res['fails']) else 1)
     elif a.cmd == 'duel':
         import duel
         if a.what == 'start':

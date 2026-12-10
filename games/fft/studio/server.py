@@ -27,6 +27,8 @@ stamp the client polls). JSON in and out, PNG for pictures, stdlib only, like ti
   POST /api/maps/N/apply|variants|auto|visibility  {rot?} -> {job}
   POST /api/maps/N/undo|redo           the last decision change undone / redone
   POST /api/maps/N/push-3ds            {host?} -> {job}: the map on the 3DS Studio screen
+  POST /api/maps/N/trial               -> {job}: rip into the trial route, 6 v 6 on ti3ds-pc with
+                                       rotation, recorded as rec['trial'] (one trial at a time)
   POST /api/3ds/pull                   {host?} -> {job}: the 3DS's notes into the records
   GET  /api/3ds                        the console: its Studio state, the sync's on/off
   POST /api/3ds/show                   {map}: show that map on the console (the sync follows
@@ -163,7 +165,7 @@ class Handler(BaseHTTPRequestHandler):
                 tds.FOLLOW[SYNC['host']] = int(b['map'])
                 return self.send(200, dict(state='queued', sync=True))
             return self.send(200, job(tds.push, int(b['map']), b.get('host')))
-        m = re.fullmatch(r'/api/maps/(\d+)/(open|apply|variants|auto|visibility|undo|redo|push-3ds)', p)
+        m = re.fullmatch(r'/api/maps/(\d+)/(open|apply|variants|auto|visibility|undo|redo|push-3ds|trial)', p)
         if m:
             n, what, who = int(m[1]), m[2], b.get('author', 'user')
             if what == 'open':
@@ -186,6 +188,18 @@ class Handler(BaseHTTPRequestHandler):
             if what == 'push-3ds':
                 import tds
                 return self.send(200, job(tds.push, n, b.get('host')))
+            if what == 'trial':
+                import trial
+                if not trial.LOCK.acquire(blocking=False):
+                    return self.send(409, dict(error='un essai tourne déjà'))
+
+                def run():
+                    try:
+                        res = trial.trial(n, who)
+                        return dict(passed=res['passed'], lines=res['lines'])
+                    finally:
+                        trial.LOCK.release()
+                return self.send(200, job(run))
         m = re.fullmatch(r'/api/maps/(\d+)/duel/(start|vote|undo|clear)', p)
         if m:
             import duel

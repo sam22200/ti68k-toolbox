@@ -82,9 +82,12 @@ def signature(m):
     """What the console shows of map m, in two parts: the pictures (decisions and units) and
     the text (light, notes, proposals, looks proposed, the duel). A sync re-pushes only the part that changed."""
     rec = ms.record(m)
-    pics = json.dumps([{k: d['value'] for k, d in rec['decisions'].items()}, rec['units']], sort_keys=True, default=str)
+    # the values IN FORCE: a proposal changes no picture, its approval does (2026-12-10: an
+    # approved look changed only a state, the pictures were never re-sent)
+    pics = json.dumps([{k: ms.decision(m, k) for k in rec['decisions']}, rec['units']], sort_keys=True, default=str)
     import catalog as cat                    # the rip state too: Validée / À revoir on the console
-    text = json.dumps([rec['annotations'], rec['decisions'], cat.progress().get(str(m)), rec.get('looks'), rec.get('duel')],
+    text = json.dumps([rec['annotations'], rec['decisions'], cat.progress().get(str(m)), rec.get('looks'), rec.get('duel'),
+                       rec.get('trial', {}).get('at')],
                       sort_keys=True, default=str)
     return _sha(pics.encode()), _sha(text.encode())
 
@@ -188,11 +191,13 @@ def payload(m, pictures=True):
     files['notes.txt'] = ''.join('%d\t%s\t%d\t%d\t%s\t%s\t%s\n' % (a['id'], a['view'], -1 if a['x'] is None else a['x'],
                                                              -1 if a['y'] is None else a['y'], a['state'],
                                                              _flat(a['text'])[:110], _region(a.get('region')))
-                                 for a in rec['annotations'] if a['view'].split(':')[0] in ('ps1', 'ti')).encode()
-    files['props.txt'] = ''.join('%s\t%s\t%s\t%s\n' % (k, _flat(json.dumps(d['value'], ensure_ascii=False))[:60],
-                                                       _flat(d.get('author')), _flat(d.get('note'))[:110])
-                                 for k, d in rec['decisions'].items() if d.get('state') == 'proposed').encode()
+                                 for a in rec['annotations'] if a['view'].split(':')[0] in ('ps1', 'ti')
+                                 and a['state'] != 'done').encode()         # a closed note's lasso goes
     import look
+    files['props.txt'] = ''.join('%s\t%s\t%s\t%s\t%s\n' % (k, _flat(json.dumps(d['value'], ensure_ascii=False))[:60],
+                                                           _flat(d.get('author')), _flat(d.get('note'))[:110],
+                                                           look.wire(d['value']) if k == 'look' and look.local(d['value']) else '')
+                                 for k, d in rec['decisions'].items() if d.get('state') == 'proposed').encode()   # a look's wire: avant | après
     files['looks.txt'] = ''.join('%s\t%s\t%s\n' % (_flat(x['name'])[:40], look.wire(x['params']), _flat(x.get('note', ''))[:110])
                                  for x in rec.get('looks', [])[:4]).encode()   # the looks proposed (look.propose)
     d = rec.get('duel')                        # the blind duel, played on the console (duel.py)
@@ -200,12 +205,15 @@ def payload(m, pictures=True):
                          ''.join('C\t%s\t%s\n' % (_flat(c['name'])[:40], look.wire(c['params'])) for c in d['cands'])
                          + ''.join('R\t%d\t%d\t%d\t%d\n' % (r['a'], r['b'], r['rot'], r['left']) for r in d['rounds'])
                          + 'V\t%s\n' % ''.join(d['votes']) + 'I\t%d\n' % d.get('id', 0)).encode()
+    tr = rec.get('trial', {})                 # Rip + test's last result: its line, then its date
+    files['trial.txt'] = ('%s\n%s\n' % (_flat(tr.get('headline', '')), _flat(tr.get('at', '')))).encode()
     files['maps.txt'] = maps_list(m, v)
     files['info.txt'] = info(m, v, rec)
     import look
-    files['map.txt'] = ('map=%d\nname=%s\nlight=%s\nhead=%s\nwater=%s\nwatertone=%s\nlook=%s\nlookp=%s\nlookseed=%s\n' % (   # last: the console reads it first
+    files['map.txt'] = ('map=%d\nname=%s\nlight=%s\nhead=%s\nwater=%s\nwatertone=%s\nwtiles=%d\nlook=%s\nlookp=%s\nlookseed=%s\n' % (   # last: the console reads it first
         m, _flat(rec['name']), ms.LIGHT_FR[v['light']], _flat(head)[:190],
         ms.decision(m, 'water') or 'none', ms.decision(m, 'water_tone') or 'dark',   # played over the TI view
+        ms.water_tiles(m),                     # the Look page's water setting shows only with water
         _flat(look.describe(ms.decision(m, 'look'), m))[:120], look.wire(ms.decision(m, 'look')),
         look.wire(ms.seeded(m)['decisions']['look']['value']))).encode()
     return files
@@ -300,6 +308,16 @@ def pull(host=None):
             elif o['type'] in ('undo', 'redo'):
                 getattr(ms, o['type'])(m, 'user')
                 done.append('%s on %03d' % (o['type'], m))
+            elif o['type'] == 'trial':                  # Rip + test: ~20 s, the console's spinner turns
+                import trial
+                with trial.LOCK:
+                    res = trial.trial(m, 'user')
+                done.append('trial on %03d: %s' % (m, res['headline']))
+            elif o['type'] == 'water':                  # the Look page's water setting: 'dark/rapid'
+                tone, w = o['value'].split('/')
+                ms.decide(m, 'water', w, 'user')
+                ms.decide(m, 'water_tone', tone, 'user')
+                done.append('water %s on %03d' % (o['value'], m))
             elif o['type'] == 'progress':
                 catalog.set_progress(m, o['state'], 'user', 'depuis la 3DS')
                 done.append('state %s on %03d' % (o['state'], m))

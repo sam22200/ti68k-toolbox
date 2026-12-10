@@ -4,6 +4,7 @@
      studio/ps1-R.bin, ti-R.bin     the four views: "T3TH" u16 w, h, RGB565 little-endian rows
      studio/notes.txt               pins already on the map: id TAB view TAB x TAB y TAB state TAB text
      studio/props.txt               proposals waiting: key TAB value TAB author TAB note
+     studio/trial.txt               Rip + test's last result, one line (trial.py headline)
      studio/looks.txt               looks proposed side by side (look.propose): name TAB wire TAB note
      studio/maps.txt                the maps it may ask for: map TAB light TAB name
      studio/lk-R.bin                each view's look kit (lookkit.h): a Look tap redraws the
@@ -38,10 +39,11 @@
 #define ST_INFO 24                           /* lines of the map sheet */
 typedef struct { int id, rot, x, y, rn; short rx[ST_REG], ry[ST_REG]; char kind[4], state[12], text[120]; } StPin;
 typedef struct { int map; char light[8], name[44], state[16], pack[8]; } StMap;
-typedef struct { char key[24], value[64], author[24], note[120]; } StProp;
+typedef struct { char key[24], value[64], author[24], note[120], wire[200]; } StProp;   /* wire: a look's, for avant | après */
 typedef struct { char name[44], note[112]; LookParams lp; int ok; } StAlt;   /* a look proposed */
 #define ST_ALTS 4
 static StAlt st_alts[ST_ALTS];
+static int st_prop_on = -1;                  /* a proposed look shown "après" on the Décisions page */
 static int st_nalts, st_alt_on = -1;         /* the looks proposed, the one previewed here (-1 none) */
 /* the blind duel (studio/duel.txt, games/fft/studio/duel.py): page 6, one look on each screen,
    never named; the votes go to the PC one by one, the last one adopts the winner there */
@@ -74,6 +76,9 @@ static int st_ninfo;
 static short st_lx[64], st_ly[64];           /* the outline being drawn, then the one a note will carry */
 static int st_ln, st_drag, st_rn, st_dx0, st_dy0;
 static int st_dirty_top = 1;
+static char st_trial[120];                  /* Rip + test's last result (studio/trial.txt) */
+static int st_trial_wait;                   /* a trial asked here: say its result when it comes */
+static char st_news[140];                   /* what the reload says instead of "Mis à jour" */
 static int st_busy, st_tick;                /* requests the PC has not answered yet; a frame count */
 static int st_busy_age, st_stale;           /* frames the count has not moved; the PC went silent */
 static char st_look_q[160];                 /* the Look taps of the last second, sent as one */
@@ -82,6 +87,7 @@ static int st_ez = 1;                       /* SELECT's eight views: zoom x1..x4
 static float st_ecx = .5f, st_ecy = .5f;    /* ... and their common centre (a share of each view) */
 static LookKit st_kit[4];                   /* the views' look kits (studio/lk-R.bin) */
 static const u16 st_c565[4] = { 0xFFFF, 0xAD55, 0x52AA, 0x0000 };   /* the TI's greys 255 170 85 0 */
+static int st_wtiles;                       /* map.txt wtiles=: the map's water tiles (the Look page's water row) */
 static int st_water, st_water_lit, st_water_key = -1;   /* map.txt water= (0 none 1 still 2 rapid 3 static
                                                4 falls) and watertone=: played over the TI picture */
 static LookParams st_lp_force;             /* the look in force, back after a proposed look's preview */
@@ -262,7 +268,7 @@ static const char *studio_load(void)
     st_name[0] = st_light[0] = st_head[0] = 0;
     st_map = -1;
     st_lp_ok = st_lp_seed_ok = 0;
-    st_water = st_water_lit = 0;
+    st_water = st_water_lit = st_wtiles = 0;
     if (!(f = fopen(ROOT "/studio/map.txt", "r"))) return "rien de poussé : sur le PC, fft-studio push-3ds N";
     while (fgets(line, sizeof line, f)) {
         char *v = strchr(line, '='), *e;
@@ -280,6 +286,7 @@ static const char *studio_load(void)
             for (st_water = 4; st_water > 0 && strcmp(v, modes[st_water]); st_water--) ;
         }
         else if (!strcmp(line, "watertone")) st_water_lit = !strcmp(v, "light");
+        else if (!strcmp(line, "wtiles")) st_wtiles = atoi(v);
         else if (!strcmp(line, "lookseed")) st_lp_seed_ok = st_parse_look(v, &st_lp_seed);
     }
     fclose(f);
@@ -352,9 +359,27 @@ static const char *studio_load(void)
             snprintf(q->value, sizeof q->value, "%s", st_field(&p));
             snprintf(q->author, sizeof q->author, "%s", st_field(&p));
             snprintf(q->note, sizeof q->note, "%s", st_field(&p));
+            snprintf(q->wire, sizeof q->wire, "%s", st_field(&p));
         }
         fclose(f);
     }
+    {                                           /* Rip + test's result: said once if asked here */
+        static char at[40];                     /* the trial's date: a new one is said */
+        char was[sizeof at], *e;
+        snprintf(was, sizeof was, "%s", at);
+        st_trial[0] = at[0] = 0;
+        if ((f = fopen(ROOT "/studio/trial.txt", "r"))) {
+            if (!fgets(st_trial, sizeof st_trial, f) || !fgets(at, sizeof at, f)) at[0] = 0;
+            fclose(f);
+        }
+        if ((e = strpbrk(st_trial, "\r\n"))) *e = 0;
+        if ((e = strpbrk(at, "\r\n"))) *e = 0;
+        if (st_trial_wait && st_trial[0] && strcmp(was, at)) {
+            snprintf(st_news, sizeof st_news, "Essai TI : %s", st_trial);   /* said by the reload */
+            st_trial_wait = 0;
+        }
+    }
+    st_prop_on = -1;
     st_nalts = 0;
     if ((f = fopen(ROOT "/studio/looks.txt", "r"))) {
         while (st_nalts < ST_ALTS && fgets(line, sizeof line, f)) {
@@ -853,13 +878,17 @@ static void studio_draw_decisions(void)
     for (i = 0; i < st_nprops && i < 4; i++) {
         int y = 32 + i * 38;
         round_border(4, y, 312, 34, 6, C_SURF, C_BORDER);
+        int cmp = st_props[i].wire[0] && st_lp_ok;     /* a look: avant | après on the picture */
         snprintf(t, sizeof t, "%s = %s", st_props[i].key, st_props[i].value);
-        text_wrap(&font_bold, 10, y + 2, 220, 1, t, C_TXT);
-        text_wrap(&font_small, 10, y + 18, 220, 1, st_props[i].note[0] ? st_props[i].note : st_props[i].author, C_MUTED);
+        text_wrap(&font_bold, 10, y + 2, cmp ? 162 : 220, 1, t, C_TXT);
+        text_wrap(&font_small, 10, y + 18, cmp ? 162 : 220, 1, st_props[i].note[0] ? st_props[i].note : st_props[i].author, C_MUTED);
+        if (cmp) button(176, y + 4, 54, 26, st_prop_on == i ? "Avant" : "Après", st_prop_on == i ? 1 : 0);
         button(234, y + 4, 38, 26, "✓", 3);
         button(276, y + 4, 38, 26, "✕", 2);
     }
-    text(&font_small, 8, 186, "État du rip :", C_MUTED);
+    snprintf(t, sizeof t, "Essai TI : %s", st_trial[0] ? st_trial : "pas encore lancé");
+    text_wrap(&font_small, 8, 186, 204, 1, t, C_MUTED);
+    button(216, 182, 100, 20, "Rip + test", 0);
     button(4, 204, 100, 28, "Rippée", 0);
     button(110, 204, 100, 28, "Validée ✓", 3);
     button(216, 204, 100, 28, "À revoir", 2);
@@ -1082,7 +1111,13 @@ static void studio_draw_look(void)
         text(&font_bold, 10, 161, "Volumes · plis", C_TXT);    /* look.VOLUMES: 3D lines where the greys fuse */
         button(150, 156, 100, 24, st_lp.volumes == 2 ? "+ plis" : st_lp.volumes ? "silhouettes" : "✕ non", 0);
         button(254, 156, 58, 24, st_lp.fold == 1 ? "1 gris" : st_lp.fold == 2 ? "2 gris" : "plein", 0);   /* look fold */
-        button(8, 184, 148, 24, "↶ Annuler", 0); button(164, 184, 148, 24, "↷ Rétablir", 0);
+        button(8, 184, 70, 24, "↶", 0); button(82, 184, 70, 24, "↷", 0);
+        if (st_wtiles) {                     /* the water's animation: claire / sombre x lente / rapide */
+            char w[48];
+            snprintf(w, sizeof w, "Eau : %s · %s", st_water_lit ? "claire" : "sombre",
+                     st_water == 2 ? "rapide" : st_water == 1 ? "lente" : st_water == 4 ? "cascade" : st_water == 3 ? "figée" : "aucune");
+            button(156, 184, 156, 24, w, 0);
+        }
         text_wrap(&font_small, 10, 212, 300, 1, st_look[0] ? st_look : "réglage en vigueur : renvoie la carte depuis le PC", C_MUTED);
         text_wrap(&font_small, 10, 225, 300, 1, "Transformations du PS1 avant les 4 gris : calculées ici.", C_MUTED);
         return;
@@ -1173,8 +1208,10 @@ static void studio_open(void)
     panel = P_STUDIO;
     if (was == st_map) {                     /* the PC refreshed the same map: the view stays */
         if (st_page == 2) st_page = 0;
-        st_say("Mis à jour depuis le PC");
+        st_say(st_news[0] ? st_news : "Mis à jour depuis le PC");
+        st_news[0] = 0;
     } else {
+        st_trial_wait = 0; st_news[0] = 0;
         st_page = 0; st_zoom = 1; st_sy = 0; st_pin_x = st_pin_y = -1; st_status[0] = 0; st_status_left = ST_STATUS_FRAMES;
         if (st_rot > 3 || !st_img[0][st_rot]) st_rot = 0;
         st_sy = st_sy_mid();                         /* opens on the middle of the map */
@@ -1294,11 +1331,32 @@ static void st_back_waiting(const char *pending, const char *done)
 
 static void st_decide(int i, const char *state)
 {
+    char key[24];
     if (i < 0 || i >= st_nprops) return;
+    snprintf(key, sizeof key, "%s", st_props[i].key);
+    if (st_prop_on >= 0) { st_lp = st_lp_force; st_prop_on = -1; st_local_look(); }
     st_out("decision", "key", st_props[i].key, "state", state, 0, NULL);
     memmove(&st_props[i], &st_props[i + 1], sizeof *st_props * (size_t)(st_nprops - i - 1));
     st_nprops--;
-    st_say(strcmp(state, "approved") ? "Proposition rejetée" : "Proposition approuvée");
+    if (strcmp(state, "approved")) { st_say("Proposition rejetée"); return; }
+    {                                           /* back to the picture: the PC applies it and */
+        char said[96], done[96];                /* pushes the new pictures (user 2026-12-10)  */
+        snprintf(said, sizeof said, "« %s » approuvé : le PC l'applique…", key);
+        snprintf(done, sizeof done, "✓ « %s » approuvé, image à jour", key);
+        st_back_waiting(said, done);
+    }
+}
+
+/* the Look page's water setting (user 2026-12-10): sombre lente -> sombre rapide -> claire
+   lente -> claire rapide; played here at once, the PC records it (decisions water, water_tone) */
+static void st_water_next(void)
+{
+    int i = st_water == 1 || st_water == 2 ? (st_water_lit * 2 + st_water - 1 + 1) & 3 : 0;
+    char v[16];
+    snprintf(v, sizeof v, "%s/%s", i >= 2 ? "light" : "dark", i & 1 ? "rapid" : "still");
+    if (st_out("water", "value", v, NULL, NULL, 0, NULL)) { st_say("écriture SD impossible"); return; }
+    st_water = (i & 1) + 1; st_water_lit = i >= 2; st_water_key = -1; st_dirty_top = 1;
+    st_say(i == 0 ? "Eau sombre, lente" : i == 1 ? "Eau sombre, rapide" : i == 2 ? "Eau claire, lente" : "Eau claire, rapide");
 }
 
 static void studio_touch(int x, int y, int down_edge)
@@ -1432,8 +1490,9 @@ static void studio_touch(int x, int y, int down_edge)
             else if (hit(x, y, 150, 156, 100, 24))         /* non -> silhouettes -> + plis -> non */
                 st_look_step(st_lp.volumes == 0 ? "volumes=sil" : st_lp.volumes == 1 ? "volumes=folds" : "volumes=off",
                              st_lp.volumes == 0 ? "Volumes : silhouettes" : st_lp.volumes == 1 ? "Volumes : silhouettes + plis" : "Sans traits de volumes");
-            else if (hit(x, y, 8, 184, 148, 24)) { if (!st_out("undo", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Annulé : le PC renvoie la carte"); }
-            else if (hit(x, y, 164, 184, 148, 24)) { if (!st_out("redo", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Rétabli : le PC renvoie la carte"); }
+            else if (hit(x, y, 8, 184, 70, 24)) { if (!st_out("undo", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Annulé : le PC renvoie la carte"); }
+            else if (hit(x, y, 82, 184, 70, 24)) { if (!st_out("redo", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Rétabli : le PC renvoie la carte"); }
+            else if (st_wtiles && hit(x, y, 156, 184, 156, 24)) st_water_next();
         }
         else if (hit(x, y, 150, 26, 78, 24)) st_look_step("contrast-", "Moins de contraste");
         else if (hit(x, y, 234, 26, 78, 24)) st_look_step("contrast+", "Plus de contraste");
@@ -1482,8 +1541,21 @@ static void studio_touch(int x, int y, int down_edge)
         }
         for (i = 0; i < st_nprops && i < 4; i++) {
             int yy = 32 + i * 38;
+            if (st_props[i].wire[0] && st_lp_ok && hit(x, y, 176, yy + 4, 54, 26)) {
+                LookParams lp;
+                if (st_prop_on == i) { st_lp = st_lp_force; st_prop_on = -1; st_local_look(); st_say("Avant : le look en vigueur"); }
+                else if (st_parse_look(st_props[i].wire, &lp)) {
+                    st_lp = lp; st_prop_on = i;
+                    st_say(st_local_look() ? "Après : le look proposé (pas encore approuvé)" : "Aperçu impossible ici");
+                }
+                bot_dirty = 1; break;
+            }
             if (hit(x, y, 234, yy + 4, 38, 26)) { st_decide(i, "approved"); break; }
             if (hit(x, y, 276, yy + 4, 38, 26)) { st_decide(i, "rejected"); break; }
+        }
+        if (hit(x, y, 216, 182, 100, 20) && !st_out("trial", NULL, NULL, NULL, NULL, 0, NULL)) {
+            st_trial_wait = 1;                       /* the line is said when trial.txt changes */
+            st_back_waiting("Rip + test : le PC rippe la carte et joue 6 contre 6 (~30 s)…", "");
         }
         if (hit(x, y, 4, 204, 100, 28) && !st_out("progress", "state", "ripped", NULL, NULL, 0, NULL))
             st_back_waiting("Carte rippée : le PC l'enregistre…", "✓ Carte rippée, enregistrée sur le PC");
@@ -1823,6 +1895,9 @@ static int studio_api(const char *act, const char *query, char *out, size_t n)
         for (i = 0; i < st_nprops && strcmp(st_props[i].key, v); i++) {}
         if (i == st_nprops) err = "no such proposal";
         else st_decide(i, v2);
+    } else if (!strcmp(act, "trial")) {
+        if (st_out("trial", NULL, NULL, NULL, NULL, 0, NULL)) err = "SD write failed";
+        else st_trial_wait = 1;
     } else if (!strcmp(act, "progress")) {
         query_get(query, "state", v, sizeof v);
         if (st_out("progress", "state", v, NULL, NULL, 0, NULL)) err = "SD write failed";
@@ -1848,7 +1923,7 @@ static int studio_api(const char *act, const char *query, char *out, size_t n)
         if (st_dirty_top) { studio_draw_top(); st_dirty_top = 0; }
         target(bot_img, BOT_W); draw_bottom(); bot_dirty = 0;
         if (studio_shot()) err = "PNG write failed";
-    } else if (strcmp(act, "state")) err = "act: state open close swap rot zoom pan tap stroke side note page ask decide progress lookhash shot";
+    } else if (strcmp(act, "state")) err = "act: state open close swap rot zoom pan tap stroke side note page ask decide progress trial lookhash shot";
     bot_dirty = 1;
     {
         char esc[300], name[80], head[260];
