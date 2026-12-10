@@ -139,17 +139,29 @@ fft-studio undo 22 | redo 22         # the decision history (50 steps)
   `rec['trial']` (`lines`, `headline`, sizes against `PACK1_INVENTORY.md`, the native
   animations played and the ones the battle cannot play yet) and moves a todo/wip map to
   ripped. One trial at a time (`trial.LOCK`). Natively the TI battle plays only the slow
-  white glints (`water=still`, dark tone) and the 24-drop rain; rapid water, the light tone
-  and falls are flagged as missing.
+  white glints (`water=still`) and the 24-drop rain; the surface's tone is baked into the
+  banks (`build.planes`), so only rapid water and falls are flagged as missing.
 - Answered notes: a proposal made with `answers` closes those notes ("Validé (look).") when
   the user approves or locks it; closed notes keep no lasso on either client. A proposed
   look shows "Avant | après" (web) / an Après-Avant button (console, from `props.txt`'s
-  5th column, the look's wire) before it is approved.
+  5th column, the look's wire) before it is approved. On the console's Décis. page a
+  proposal that changes the picture (a look, `water`, `water_tone`) puts the TI view on
+  the top screen (user 2026-12-10: see a decision before deciding), banner "Avant : en
+  vigueur" / "Après : KEY proposé", the water playing; leaving the page or deciding ends
+  the preview (`st_prop_show` / `st_prop_off`).
 - Water animation (Look page, both clients): claire/sombre x lente/rapide = the decisions
   `water` (still/rapid) and `water_tone` (light/dark), set together (console `type=water`,
-  `dark/rapid`; shown only when `map.txt` `wtiles=` > 0). Light = the water's surface one
-  grey lighter (never white), dark = the look's own; glints white on both. A new map
-  starts light and still (user 2026-12-10); the shipped maps keep their dark water.
+  `dark/rapid`; shown only when `map.txt` `wtiles=` > 0). **The surface is one flat grey
+  whatever the look gives the PS1 texture** (user 2026-12-10: "gris clair avec des vagues
+  blanches", a constant; Orbonne's look made it white, so the glints vanished): light =
+  light grey, dark = dark grey, `scales-light` / `scales-dark` (« Écailles claires /
+  foncées », user 2026-12-10 from Lenalia's water: the texture in two greys, its white the
+  base and every darker grey a scale: white with light-grey scales, light grey with
+  dark-grey scales), `texture` = the look's own greys (the shipped maps' seed); glints
+  white on every tone. Web: a tone row and a pace row; console: a tone button that
+  cycles and a lente/rapide button (`type=water` `TONE/PACE`). `look.water_surface`, baked into the TI banks by
+  `build.planes` (the battle only adds glints) and drawn by the three water functions. A
+  new map starts light and still.
 - Defaults (user 2026-12-10): `volumes` = + plis and the decor outline on, on every map
   (shipped ones too), and the seams `water-half` (« Eau + 50 % »): every lookset, every
   look Claude proposes and "C2 de base" carry them unless set.
@@ -492,7 +504,7 @@ the eye decides on side-by-side pictures at 1:1 and 3x, with the PS1 view next t
   keeps them at the plain greys. An untouched seed follows the detection; a user's choice stays.
 - **The water plays over the TI view** (user 2026-12-10), as the `water` and `water_tone`
   decisions say: `look.water_frame` (`draw_glints`' dashes, a phase every 8 TI frames,
-  rapid 4, static frozen; dark water white glints, lit water the light plane inverted;
+  rapid 4, static frozen; white glints over the flat surface of `water_surface`;
   falls adds WATERFALL.md's ropes on the falling faces, kit bit 64), the same arithmetic in
   `web/lookkit.js` `water` (a transparent canvas over the picture, "eau animée" under it)
   and `lookkit.h` `lookkit_water` (the console redraws the TI view's screen per phase,
