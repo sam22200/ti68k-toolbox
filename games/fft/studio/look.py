@@ -242,11 +242,19 @@ def propose(m, looks, author='claude'):
     "baguette magique"): [{name, params, note}] kept in the record's `looks`, shown in the
     web client's Look tab and on the console's Look ▸ Proposés page, each previewed there
     and taken whole by a pick (`step 'pick=N'`, the user's decision). An empty list
-    clears them. Returns the list kept."""
+    clears them. Returns the list kept.
+
+    The plain C2 is always the last choice (user 2026-12-10): at most three of Claude's
+    looks, then "C2 de base" unless one of them already is it (the console shows four)."""
     out = []
     for i, x in enumerate(looks):
         out.append(dict(name=str(x['name'])[:40], params={k: v for k, v in normal(x['params']).items() if v != DEFAULT[k]},
                         note=str(x.get('note', ''))[:110], author=author))
+    base = [x for x in out if normal(x['params']) == normal({})]
+    out = [x for x in out if x not in base][:4 - (1 if out else 0)] + base[:1]
+    if out and not base:
+        out.append(dict(name='C2 de base', params={k: v for k, v in normal({}).items() if v != DEFAULT[k]},
+                        note='le C2 par défaut, toujours proposé', author=author))
     with ms._lock:
         rec = ms.record(m)
         rec['looks'] = out

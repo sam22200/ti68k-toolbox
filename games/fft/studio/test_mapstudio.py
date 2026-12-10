@@ -204,7 +204,7 @@ def main():
         tds.req, tds.target = con, lambda host=None: ('console', '')
         ms.picture = lambda m, kind, rot, units=True, params=None: np.full((180, 320, 3), 128, np.uint8)
         r = tds.push(56)
-        assert len(r['files']) == 19 and r['files'][-1] == 'map.txt' and con.opens == 1
+        assert len(r['files']) == 20 and r['files'][-1] == 'map.txt' and con.opens == 1
         assert len(con.fs['studio/ti-0.bin']) == 8 + 320 * 180 * 2
         # the look kits and the look in force: the console computes a Look tap itself
         assert all(con.fs['studio/lk-%d.bin' % r_][:4] == b'T3LK' for r_ in range(4))
@@ -337,14 +337,18 @@ def main():
         assert con.fs['studio/looks.txt'].startswith('Matières\t0;'.encode()) and b'toits sombres' in con.fs['studio/looks.txt']
         cur = look.step(56, 'pick=0')
         assert cur['volumes'] == 2 and cur['fold'] == 1 and ms.record(56)['decisions']['look']['state'] == 'approved'
-        # the blind duel: the looks proposed and C2 by default, every pair as often, names
+        # the plain C2 is always the last choice: three of Claude's looks at most, then it
+        many = look.propose(56, [dict(name='L%d' % i, params=dict(contrast=1 + i / 10)) for i in range(1, 5)])
+        assert [x['name'] for x in many] == ['L1', 'L2', 'L3', 'C2 de base'] and look.normal(many[3]['params']) == look.normal({})
+        assert [x['name'] for x in look.propose(56, [dict(name='Base', params={}), dict(name='L1', params=dict(contrast=1.1))])] == ['L1', 'Base']
+        # the blind duel: the looks proposed (C2 de base among them), every pair as often, names
         # hidden from a round's view; a console vote for a stale round is dropped; the last
         # vote adopts the winner
         import duel
         look.propose(56, [dict(name='Matières', params=dict(style='c2', volumes=2, fold=1)),
                           dict(name='Plat', params=dict(style='flat'))])
         d = duel.start(56, seed=3)
-        assert [c['name'] for c in d['cands']] == ['Matières', 'Plat', 'C2 par défaut'] and len(d['rounds']) == 12
+        assert [c['name'] for c in d['cands']] == ['Matières', 'Plat', 'C2 de base'] and len(d['rounds']) == 12
         assert sorted({(r['a'], r['b']) for r in d['rounds']}) == [(0, 1), (0, 2), (1, 2)]
         assert all(sum((r['a'], r['b']) == p for r in d['rounds']) == 4 for p in [(0, 1), (0, 2), (1, 2)])
         v = duel.view(56)
@@ -364,6 +368,48 @@ def main():
         assert ms.decision(56, 'look')['fold'] == 1 and 'duel' in ms.record(56)['decisions']['look']['note']
         assert look.propose(56, []) == []
         duel.clear(56)
+        # a proposal answering notes: the console gets its look's wire (avant | après), the
+        # pictures move only on the approval, which closes the notes and drops their lassos
+        n1 = ms.annotate(56, 'ti:1', 100, 80, 'détourer', 'fix', 'user', region=[[90, 70], [110, 70], [110, 90]])
+        tds.push(56)
+        sig = tds.signature(56)[0]
+        ms.decide(56, 'look', dict(look.normal(ms.decision(56, 'look')), outline=1), 'claude', answers=[n1['id']])
+        assert tds.signature(56)[0] == sig, 'a proposal changes no picture'
+        tds.push(56)
+        prop = [l.split('\t') for l in con.fs['studio/props.txt'].decode().splitlines() if l.startswith('look\t')]
+        assert prop and prop[0][4] == look.wire(ms.record(56)['decisions']['look']['value'])
+        assert ('\n%d\t' % n1['id']).encode() in b'\n' + con.fs['studio/notes.txt']
+        ms.set_state(56, 'look', 'approved')
+        assert tds.signature(56)[0] != sig, 'the approval re-sends the pictures'
+        assert next(a for a in ms.record(56)['annotations'] if a['id'] == n1['id'])['state'] == 'done'
+        tds.push(56)
+        assert ('\n%d\t' % n1['id']).encode() not in b'\n' + con.fs['studio/notes.txt'], 'a closed note keeps no lasso'
+        # Rip + test asked on the console: the pull runs the trial (stubbed: the real one plays
+        # 20 s on ti3ds-pc) and its headline reaches the console's Décisions page
+        import trial
+        res = dict(at='t', author='user', fails=[], passed=True, seconds=16, ti3ds=dict(rotations=dict(rot=[0, 1, 2, 3, 0])),
+                   sizes=dict(real=dict(total=49386), estimate=dict(total=47409), delta_pct=4.2))
+        assert trial.headline(res) == '✓ 16 s · 48.2 Ko (+4 %) · 4 orientations'
+        assert trial.headline(dict(res, fails=['tas : 12 octets'], passed=False)) == '✗ tas : 12 octets'
+        real, trial.trial = trial.trial, lambda m, who: dict(headline='✓ essai', **{})
+        try:
+            sig = tds.signature(56)[1]
+            con.write('t1.json', dict(type='trial', map=56))
+            assert tds.pull()['done'] == ['trial on 056: ✓ essai']
+        finally:
+            trial.trial = real
+        with ms._lock:
+            rec = ms.record(56); rec['trial'] = dict(at='t', headline='✓ essai'); ms.save(rec)
+        assert tds.signature(56)[1] != sig, 'a new trial result is re-sent'
+        tds.push(56)
+        assert con.fs['studio/trial.txt'] == '✓ essai\nt\n'.encode()
+        # the Look page's water setting: one of four, both decisions at once
+        assert b'\nwtiles=%d\n' % ms.water_tiles(56) in con.fs['studio/map.txt'] and ms.water_tiles(56) > 0
+        con.write('w1.json', dict(type='water', map=56, value='light/rapid'))
+        tds.pull()
+        assert (ms.decision(56, 'water'), ms.decision(56, 'water_tone')) == ('rapid', 'light')
+        tds.push(56)
+        assert b'\nwater=rapid\nwatertone=light\n' in con.fs['studio/map.txt']
     print('studio-test: records, proposals, notes, the light, the rip catalogue, P1.1, undo, '
           'the look, the duel and the 3DS sync hold')
 

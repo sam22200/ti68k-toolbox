@@ -67,9 +67,11 @@ fft-studio look 22                   # no option: print the look in force, write
 fft-studio look 74 --rim 3           # the rim around the terrain, in TI px (0 = none)
 fft-studio variants 22 --out v.png   # every style x contrast x brightness, scored, as a sheet
 fft-studio auto 22                   # propose the best-scored look; read the sheet before trusting it
-fft-studio looks 56 top3.json        # up to 4 looks offered side by side ([{name, params, note}]); --clear
+fft-studio looks 56 top3.json        # Claude's top 3 offered side by side ([{name, params, note}]), "C2 de base" always added last; --clear
 fft-studio duel 56 start | reveal | clear   # the blind duel of those looks (+ C2 by default)
 fft-studio apply 22                  # the 4 banks from the decisions -> x/studio/build/022/
+fft-studio trial 56 [--no-run]       # Rip + test: the real rip, packed, 6 v 6 on ti3ds-pc (~20 s)
+fft-studio decide 22 look '{...}' --answers 1,2   # a proposal answering notes 1, 2 (closed on approval)
 fft-studio visibility 22 --png DIR   # per tile and view: unit hidden share, heads cut, floors
 fft-studio undo 22 | redo 22         # the decision history (50 steps)
 ```
@@ -90,7 +92,7 @@ fft-studio undo 22 | redo 22         # the decision history (50 steps)
   for other settings, and give the same settings one name everywhere.
 - **The blind duel** (`duel.py`, user 2026-12-10): how the user chooses among the
   proposed looks. `fft-studio duel N start` draws ~12 rounds: every pair of the proposed
-  looks plus C2 by default (the control), each pair on one or more kept views, same view
+  looks, "C2 de base" among them (user 2026-12-10: always the fourth choice, the control), each pair on one or more kept views, same view
   on both sides, side and order random, names hidden (`duel.view`). Web: Look ▸ "Duel à
   l'aveugle" (← → vote, ↓ tie, Backspace undo); console: Look ▸ Proposés ▸ Duel ▶ (one
   look per screen, d-pad up/down vote, right tie, left undo; `duel.txt`, votes back
@@ -98,6 +100,27 @@ fft-studio undo 22 | redo 22         # the decision history (50 steps)
   then proposal order; the last vote adopts the winner as the look decision. Read the
   ranking (`fft-studio duel N reveal`) to learn what the user prefers before the next
   auto proposals.
+- **Rip + test** (`trial.py`, user 2026-12-10), once the map is validated: web
+  Décisions ▸ "Essai TI" (`POST /api/maps/N/trial`, a job), console Décis. ▸ "Rip + test"
+  (`type=trial`, run by the pull; `trial.txt` = headline then date, said when it changes),
+  CLI `fft-studio trial N`. It builds the four views from the record, writes a chapter
+  descriptor (FCD5: 6 v 6 on the map's free tiles, its weather, the water block from the
+  engine's own `water_dump`) into the free route prefix `z` (`t` is ffti's), packs it
+  against the built core, then on ti3ds-pc: the battle starts, AI on both sides for 20 s,
+  four F5 quarter turns read back from `State__rot` (waits for rot to settle: the layout
+  has no turn field), heap floor 128, no stalled turn, no AMS error. It records
+  `rec['trial']` (`lines`, `headline`, sizes against `PACK1_INVENTORY.md`, the native
+  animations played and the ones the battle cannot play yet) and moves a todo/wip map to
+  ripped. One trial at a time (`trial.LOCK`). Natively the TI battle plays only the slow
+  white glints (`water=still`, dark tone) and the 24-drop rain; rapid water, the light tone
+  and falls are flagged as missing.
+- Answered notes: a proposal made with `answers` closes those notes ("Validé (look).") when
+  the user approves or locks it; closed notes keep no lasso on either client. A proposed
+  look shows "Avant | après" (web) / an Après-Avant button (console, from `props.txt`'s
+  5th column, the look's wire) before it is approved.
+- Water animation (Look page, both clients): claire/sombre x lente/rapide = the decisions
+  `water` (still/rapid) and `water_tone` (light/dark), set together (console `type=water`,
+  `dark/rapid`; shown only when `map.txt` `wtiles=` > 0).
 - Notes have three shapes: a point (x, y), a zone (`region`, its context lists the
   materials by share, the tiles and the units inside) and the whole map (x = y = None).
 - A note of kind `darker` / `lighter` moves its material one grey step at once (an

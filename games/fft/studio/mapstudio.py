@@ -1029,10 +1029,11 @@ def _snapshot(d):
     return {k: d.get(k) for k in ('value', 'state', 'author', 'at', 'note')}
 
 
-def decide(m, key, value, author='user', state=None, note='', _history=True):
+def decide(m, key, value, author='user', state=None, note='', _history=True, answers=None):
     """A change of decision. Claude's land as 'proposed'; the user's as 'approved' unless
     they lock it. A locked decision is never changed by a proposal. Every change is pushed on
-    the record's undo stack (`undo` / `redo`)."""
+    the record's undo stack (`undo` / `redo`). answers: the notes it answers, closed when
+    the user approves it (their lassos go, user 2026-12-10)."""
     value = _valid(m, key, value)
     with _lock:
         rec = record(m)
@@ -1042,7 +1043,7 @@ def decide(m, key, value, author='user', state=None, note='', _history=True):
         state = state or ('proposed' if author != 'user' else 'approved')
         prev = _snapshot(cur)
         rec['decisions'][key] = dict(value=value, state=state, author=author, at=now(), note=note,
-                                     previous=prev)
+                                     previous=prev, **(dict(answers=list(answers)) if answers else {}))
         if _history:
             rec.setdefault('undo', []).append(dict(key=key, before=prev, after=_snapshot(rec['decisions'][key])))
             rec['undo'] = rec['undo'][-50:]
@@ -1068,7 +1069,10 @@ def set_state(m, key, state, author='user'):
         rec.setdefault('undo', []).append(dict(key=key, before=before, after=_snapshot(rec['decisions'][key])))
         rec['redo'] = []
         save(rec)
+        closes = d.get('answers', []) if state in ('approved', 'locked') else []
     event('decision-state', map=m, key=key, state=state, author=author)
+    for n in closes:                      # the notes this decision answered: done, lassos gone
+        reply(m, n, 'Validé (%s).' % key, author, state='done')
 
 
 def _restore(m, step, which, author):

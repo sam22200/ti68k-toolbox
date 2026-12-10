@@ -197,6 +197,7 @@ select:focus, input:focus, textarea:focus { border-color: var(--accent); box-sha
 .tag.proposed { background: var(--orange-bg); color: var(--orange); border-color: transparent; }
 .tag.locked { background: var(--info-bg); color: var(--info); border-color: transparent; }
 .tag.approved { background: var(--green-bg); color: var(--green); border-color: transparent; }
+.tag.rejected { background: var(--red-bg); color: var(--red); border-color: transparent; }
 .note { padding: 10px 0; border-bottom: 1px solid var(--line); }
 .note .meta { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); }
 .note .meta b { color: var(--pin); font-size: 13px; }
@@ -724,9 +725,9 @@ function MapView({m, stamp, busy}) {
   const src = (kind, rr) => kind === 'ti' && localTI[rr] ? localTI[rr] : `/api/maps/${m}/img/${kind}/${rr}.png?units=${u}&k=${k}${kind === 'ti' ? lq : ''}`;
   const tiK = tiKind;
   const slide = rr => ({transform: `translateX(${100 * ((v.shift || [])[rr] || 0) / v.width}%)`});
-  const pinsOn = kind => r.annotations.filter(a => a.view === `${kind}:${rot}` && a.x != null).map(a =>
+  const pinsOn = kind => r.annotations.filter(a => a.view === `${kind}:${rot}` && a.x != null && a.state !== 'done').map(a =>
     html`<span key=${a.id} class="mark ${a.state}" style=${{left: 100 * a.x / v.width + '%', top: 100 * a.y / v.rows[rot] + '%'}}>${a.id}</span>`);
-  const regionsOn = kind => r.annotations.filter(a => a.view === `${kind}:${rot}` && a.region);
+  const regionsOn = kind => r.annotations.filter(a => a.view === `${kind}:${rot}` && a.region && a.state !== 'done');   // a closed note's lasso goes
   const pick = kind => p => setPop({...p, view: `${kind === 'heat' ? 'ti' : kind}:${rot}`});
   const clickAt = kind => e => {
     const b = e.currentTarget.getBoundingClientRect(), img = e.currentTarget;
@@ -793,7 +794,7 @@ function MapView({m, stamp, busy}) {
     ${v.built && html`<div class="muted" style="margin-bottom:10px">Construite ${v.built.at.slice(0, 16).replace('T', ' ')} · pire vue ${v.built.worst} o · marge ${v.built.spare}${v.built.same_as_shipped && v.built.same_as_shipped[0] !== null ? ' · = livrée : ' + v.built.same_as_shipped.map(x => x ? 'oui' : 'non').join('/') : ''}</div>`}
     <div class="seg">${[['look', 'Look'], ['dec', 'Décisions'], ['notes', `Notes${r.annotations.filter(a => a.state !== 'done').length ? ' · ' + r.annotations.filter(a => a.state !== 'done').length : ''}`]].map(([kk, l]) => html`<button class=${tab === kk ? 'on' : ''} onClick=${() => setTab(kk)}>${l}</button>`)}</div>
     ${tab === 'look' && html`<${LookPanel} m=${m} r=${r} v=${v} look=${look} setLook=${setLook} vars=${vars} setVars=${setVars} kit=${kitNow} rot=${rot} elOpen=${elOpen} setElOpen=${o => { setElOpen(o); if (o && layout !== 'side') setLayout('side'); }} elPick=${elPick} setElPick=${setElPick} togglePick=${togglePick} elGrp=${elGrp} setElGrp=${setElGrp} decide=${(key, val) => { setLook(null); return decide(key, val); }} after=${after} openDuel=${() => { setLook(null); setDuelOpen(true); after(); }}/>`}
-    ${tab === 'dec' && html`<${Decisions} m=${m} r=${r} decide=${decide} after=${after}/>`}
+    ${tab === 'dec' && html`<${Decisions} m=${m} r=${r} decide=${decide} after=${after} rot=${rot}/>`}
     ${tab === 'notes' && html`<${Notes} m=${m} r=${r} after=${after} busy=${busy}/>`}
   </aside>
   ${duelOpen && html`<${Duel} m=${m} k=${k} mode=${waterOn ? r.decisions.water?.value : 'none'} tone=${r.decisions.water_tone?.value || 'dark'} close=${() => { setDuelOpen(false); after(); }} after=${after}/>`}`;
@@ -860,7 +861,8 @@ function LookPanel({m, r, v, look, setLook, vars, setVars, decide, after, openDu
       <div class="seg sm" style="flex-wrap:wrap">${[...(elPick.length || elGrp ? ['auto'] : []), ...TREAT].map(t => html`<button class=${cur === t ? 'on' : ''} title=${t === 'auto' ? 'comme le groupe ou tous' : ''} onClick=${() => apply(t)}>${t === 'auto' ? 'auto' : TREAT_FR[t]}</button>`)}</div>
     </div>`; })()}
     <div class="field" title="Le liseré blanc de 1 px autour des arbustes, cactus et feuillages (cartes du décor), seulement sur ce qui est derrière eux. Auto : oui sur une carte pas encore livrée."><span>Contour décor</span><div class="seg sm">${[[null, 'Auto'], [1, 'Oui'], [0, 'Non']].map(([o, t]) => html`<button class=${l.outline === o ? 'on' : ''} onClick=${() => upd({outline: o})}>${t}</button>`)}</div></div>
-    <div class="muted">Matériaux : ${Object.keys(l.offsets).length ? Object.entries(l.offsets).map(([p, o]) => html`<button class="chip" title="retirer" onClick=${() => { const n = {...l.offsets}; delete n[p]; upd({offsets: n}); }}>pal ${p} ${o > 0 ? '+' : ''}${o} ✕</button> `) : 'aucun décalage (une note « assombrir / éclaircir » en pose un)'}</div>
+    ${v.water_tiles > 0 && html`<div class="field" title="L'animation de l'eau (les décisions Eau et Eau : ton, prises tout de suite) : reflets blancs sur l'eau sombre ou un gris plus clair sur l'eau claire, une phase toutes les 8 images (lente) ou 4 (rapide). Le combat TI ne joue nativement que « Sombre – lente » pour l'instant."><span>Animation eau</span><div class="seg sm" style="flex-wrap:wrap">${[['light', 'still', 'Claire – lente'], ['light', 'rapid', 'Claire – rapide'], ['dark', 'still', 'Sombre – lente'], ['dark', 'rapid', 'Sombre – rapide']].map(([tone, w, t]) => html`<button class=${r.decisions.water?.value === w && (r.decisions.water_tone?.value || 'dark') === tone ? 'on' : ''} onClick=${() => decide('water', w).then(() => decide('water_tone', tone))}>${t}</button>`)}</div></div>`}
+    <div class="muted">Matériaux :${Object.keys(l.offsets).length ? Object.entries(l.offsets).map(([p, o]) => html`<button class="chip" title="retirer" onClick=${() => { const n = {...l.offsets}; delete n[p]; upd({offsets: n}); }}>pal ${p} ${o > 0 ? '+' : ''}${o} ✕</button> `) : 'aucun décalage (une note « assombrir / éclaircir » en pose un)'}</div>
     <div class="h" style="margin-top:12px">
       ${look && html`<button class="btn primary" onClick=${() => decide('look', minimal(look))}>Proposer ce look</button><button class="btn ghost" onClick=${() => setLook(null)}>Annuler l'aperçu</button>`}
       <button class="btn" title="Contraste, luminosité, ombres, couleurs, style et matériaux à leurs valeurs de départ (aperçu, puis Proposer)" onClick=${() => setLook(v.shipped && inForce.style === 'bank' ? {...LOOK0, style: 'bank'} : {...LOOK0})}>↺ Tout par défaut</button>
@@ -880,7 +882,16 @@ function LookPanel({m, r, v, look, setLook, vars, setVars, decide, after, openDu
   </div>`;
 }
 
-function Decisions({m, r, decide, after}) {
+function Decisions({m, r, decide, after, rot}) {
+  const [cmp, setCmp] = useState(null);       // the proposed look shown avant | après, the view in front
+  const [trying, setTrying] = useState(false); // Rip + test under way (trial.py, ~30 s)
+  const tr = r.trial;
+  const rip = () => { setTrying(true); job(`/api/maps/${m}/trial`, {}, 'Rip + test').then(after).finally(() => setTrying(false)); };
+  const trialBox = html`<div class="dec"><div class="row"><b title="La carte rippée dans la route d'essai, empaquetée, jouée 6 contre 6 sur ti3ds-pc avec rotation">Essai TI</b>
+      ${tr && html`<span class="tag ${tr.passed ? 'approved' : 'rejected'}">${tr.passed ? 'réussi' : 'échec'}</span>`}<span class="grow"></span>
+      <button class="btn sm primary" disabled=${trying} onClick=${rip}>${trying ? 'Essai en cours…' : '▶ Rip + test'}</button></div>
+    ${tr ? html`<ul class="muted" style="margin:6px 0 0 16px">${(tr.lines || []).map(l => html`<li>${l}</li>`)}</ul><div class="muted">${tr.author} · ${tr.at}</div>`
+      : html`<div class="muted">Pas encore lancé : à faire une fois la carte validée.</div>`}</div>`;
   const control = (k, dd) => {
     if (OPTS[k]) return html`<select value=${String(dd.value)} onChange=${e => decide(k, k === 'night' ? e.target.value === 'true' : e.target.value)}>${OPTS[k].map(([o, l]) => html`<option value=${String(o)}>${l}</option>`)}</select>`;
     if (k === 'look') return html`<span class="muted">${lookText(dd.value)}</span>`;
@@ -889,12 +900,14 @@ function Decisions({m, r, decide, after}) {
     return html`<code>${JSON.stringify(dd.value)}</code>`;
   };
   const st = (k, s) => api(`/api/maps/${m}/decisions/${k}`, {state: s}).then(after);
-  return html`<div class="section">${Object.entries(r.decisions).map(([k, dd]) => html`<div class="dec" key=${k}>
+  return html`<div class="section">${trialBox}${Object.entries(r.decisions).map(([k, dd]) => html`<div class="dec" key=${k}>
     <div class="row"><b title=${DEC[k]?.[1] || ''}>${DEC[k]?.[0] || k}</b><span class="tag ${dd.state}">${STATE[dd.state] || dd.state}</span></div>
     <div class="row" style="margin-top:6px">${control(k, dd)}
       <span>${dd.state === 'proposed' ? html`<button class="btn sm ok" onClick=${() => st(k, 'approved')}>✓ Approuver</button> <button class="btn sm no" onClick=${() => st(k, 'rejected')}>✕</button>`
         : dd.state === 'locked' ? html`<button class="btn sm ghost" onClick=${() => st(k, 'approved')}>🔓</button>` : html`<button class="btn sm ghost" title="Verrouiller" onClick=${() => st(k, 'locked')}>🔒</button>`}</span></div>
-    <div class="muted">${dd.author || ''}${dd.applied === false ? ' · pas encore appliqué' : ''}${dd.note ? ' · ' + dd.note : ''}</div></div>`)}</div>`;
+    <div class="muted">${dd.author || ''}${dd.applied === false ? ' · pas encore appliqué' : ''}${dd.note ? ' · ' + dd.note : ''}</div>
+    ${k === 'look' && dd.state === 'proposed' && html`<div class="row" style="margin-top:6px"><button class="btn sm ${cmp === k ? 'primary' : ''}" onClick=${() => setCmp(cmp === k ? null : k)}>${cmp === k ? '▾' : '▸'} Avant | après</button></div>
+      ${cmp === k && html`<div class="vars" style="grid-template-columns:1fr 1fr">${[['Avant (en vigueur)', dd.previous?.value || {}], ['Après (proposé)', dd.value]].map(([lbl, p]) => html`<div class="var"><img src=${`/api/maps/${m}/img/ti/${rot || 0}.png?units=1&look=${encodeURIComponent(JSON.stringify(p))}`} alt="" style="image-rendering:pixelated"/><div><b>${lbl}</b> · vue ${rot || 0}</div></div>`)}</div>`}`}</div>`)}</div>`;
 }
 
 function Notes({m, r, after, busy}) {
