@@ -36,7 +36,10 @@ LOOKS = [{}, dict(contrast=.35), dict(brightness=-2), dict(brightness=3, contras
          dict(elements={'P2': 'contour', 'F1': 'fill', 'C1': 'contour'}),
          dict(features=3), dict(features=4, colour=1), dict(features=5, style='c2-light'),
          dict(features=1, elements={'C': 'off', 'P': 'dark', 'P3': 'contrast', 'F': 'light', 'F2': 'fill'}),
-         dict(matter=.5, crisp=.5, light=1, seams=1, features=2, colour=-1, offsets={'2': 1}, elements={'P4': 'contour'})]
+         dict(matter=.5, crisp=.5, light=1, seams=1, features=2, colour=-1, offsets={'2': 1}, elements={'P4': 'contour'}),
+         dict(volumes=1), dict(volumes=2), dict(volumes=2, style='c2-light', colour=1), dict(volumes=2, style='flat', rim=3),
+         dict(volumes=1, features=1, outline=1, seams=1, light=-1), dict(volumes=2, fold=1),
+         dict(volumes=2, fold=2, style='c2-light'), dict(volumes=2, fold=1, style='flat', colour=-1), dict(volumes=1, fold=1)]
 CASES = [(22, 0), (22, 1), (22, 2), (22, 3), (56, 0), (74, 0), (83, 1), (28, 2), (76, 0)]
 
 
@@ -44,11 +47,12 @@ def line(p):
     p = look.normal(p)
     offs = sorted(p['offsets'].items())
     els = list(p['elements'].items())
-    return 'L %d %r %r %r %r %d %d %r %r %r %d %d %d%s %d%s\n' % (
+    return 'L %d %r %r %r %r %d %d %r %r %r %d %d %d%s %d%s %d %d\n' % (
         STYLES.index(p['style']), p['contrast'], p['brightness'], p['shadow'], p['colour'],
         -1 if p['rim'] is None else p['rim'], -1 if p['outline'] is None else p['outline'], p['matter'],
         p['crisp'], p['light'], p['seams'], p['features'], len(offs),
-        ''.join(' %s %d' % kv for kv in offs), len(els), ''.join(' %s %d' % (n, look.TREATMENTS.index(t)) for n, t in els))
+        ''.join(' %s %d' % kv for kv in offs), len(els), ''.join(' %s %d' % (n, look.TREATMENTS.index(t)) for n, t in els),
+        p['volumes'], p['fold'])
 
 
 def main():

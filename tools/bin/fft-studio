@@ -109,6 +109,8 @@ def main():
     p.add_argument('--crisp', type=float, help='towards each pixel\'s commonest source sample, 0..1')
     p.add_argument('--light', type=float, help='a side light, -2..2 (+ = from the left)')
     p.add_argument('--seams', choices=('on', 'off'), help='a darker line on material borders')
+    p.add_argument('--volumes', choices=('off', 'sil', 'folds'), help='1 px lines where two surfaces apart in 3D took one grey: silhouettes, and folds')
+    p.add_argument('--fold', type=int, choices=(1, 2, 3), help='a fold\'s line: 1 or 2 greys from the fused grey, 3 full')
     p.add_argument('--features', choices=('off', 'contour', 'fill', 'dark', 'light', 'contrast', 'on'),
                    help='every wall element (doors, windows, timber): contour (on) keeps the rip with a black edge and a white ring, '
                         'fill paints it, dark / light one grey darker / lighter, contrast its greys to white or black')
@@ -271,7 +273,8 @@ def main():
         import look
         if not (a.reset or a.percentiles or a.offset
                 or any(getattr(a, k) is not None for k in ('style', 'contrast', 'brightness', 'rim', 'shadow', 'colour',
-                                                            'matter', 'crisp', 'light', 'seams', 'features', 'outline'))
+                                                            'matter', 'crisp', 'light', 'seams', 'features', 'outline',
+                                                            'volumes', 'fold'))
                 or a.element):
             print(look.describe(ms.decision(a.map, 'look'), a.map))    # no option: read only
             sys.exit(0)
@@ -281,6 +284,10 @@ def main():
                 cur[k] = getattr(a, k)
         if a.seams:
             cur['seams'] = int(a.seams == 'on')
+        if a.volumes:
+            cur['volumes'] = look.VOLUMES.index(a.volumes)
+        if a.fold:
+            cur['fold'] = a.fold
         if a.features:
             cur['features'] = 1 if a.features == 'on' else look.TREATMENTS.index(a.features)
         els = dict(cur.get('elements', {}))
@@ -313,8 +320,8 @@ def main():
             ranked = look.grid(a.map, a.rot)
         for i, r in enumerate(ranked):
             p = r['params']
-            print('%2d %-8s c%.2f b%+.0f %s %s' % (i + 1, p['style'], p['contrast'], p['brightness'],
-                                                  '*' if r['current'] else ' ', json.dumps(r['scores'])))
+            print('%2d %-8s c%.2f b%+.0f v%d %s %s' % (i + 1, p['style'], p['contrast'], p['brightness'], p['volumes'],
+                                                      '*' if r['current'] else ' ', json.dumps(r['scores'])))
         if a.out:
             look.sheet(a.map, a.rot, ranked).save(a.out)
             print(a.out)

@@ -52,6 +52,16 @@ depth byte for byte; the knobs then move away from it on purpose:
     3 dark and 4 light (one grey darker or lighter), 5 contrast (its greys pushed to white
     or black); the knob is every element's treatment, `elements` {name: treatment} one
     element's own (P3) or a whole kind's (P: every door) (user 2026-12-09);
+  - volumes: the scene's own 3D read where the greys lose it (0 off, 1 silhouettes, 2 and
+    folds): two neighbouring pixels whose surfaces are a tile or more apart in depth (a roof
+    before the street below), or at an angle (two walls' corner, a rock's facets), but took
+    one grey get a 1 px line on the farther one, black on light and white on dark as the
+    ledges; only there, so the picture is not a colouring book, and on every map with no
+    setting of its own (_breaks, _volumes; St. Murond, Mandalia, Gariland: +18 to +170
+    archive bytes a view, no depth byte; user 2026-12-10);
+  - fold: how far a fold's line moves from the grey it fused into (1 or 2 greys, 3 full:
+    black on light, white on dark, as a silhouette's); a map of many facets (Mandalia's
+    rocks) keeps its volume with softer folds (user 2026-12-10);
   - rim: a black rim of that many TI pixels around the terrain (0-4; props such as trees
     get none), on the background only; unset, RIM_NO_UNDERSIDE (2) on a map without its
     underside and none otherwise:
@@ -72,7 +82,7 @@ extract = ms.extract
 
 STYLES = ('c2', 'c2-light', 'flat', 'bank')
 DEFAULT = dict(style='c2', percentiles=[25, 55, 82], contrast=.65, brightness=0.0, offsets={}, rim=None, shadow=0.0, colour=0.0,
-               outline=None, matter=0.0, crisp=0.0, light=0.0, seams=0, features=0, elements={})
+               outline=None, matter=0.0, crisp=0.0, light=0.0, seams=0, features=0, elements={}, volumes=0, fold=3)
 RIM_NO_UNDERSIDE = extract.RIM_NO_UNDERSIDE   # 2 px around a map without its underside
 WATER = ms.WATER                        # every wet surface (extract.STILL_WATER + FALLS)
 _mem = {}
@@ -97,6 +107,12 @@ def normal(params):
     p['light'] = float(p['light'])
     p['seams'] = int(bool(p['seams']))
     p['features'] = int(p['features'])
+    p['volumes'] = int(p['volumes'])
+    if not 0 <= p['volumes'] < len(VOLUMES):
+        raise ValueError('look: volumes %r: 0 off, 1 silhouettes, 2 silhouettes and folds' % p['volumes'])
+    p['fold'] = int(p['fold'])
+    if not 1 <= p['fold'] <= 3:
+        raise ValueError('look: fold %r: 1 or 2 greys, 3 full' % p['fold'])
     if not 0 <= p['features'] < len(TREATMENTS):
         raise ValueError('look: features %r: an index of %s' % (p['features'], ', '.join(TREATMENTS)))
     import re
@@ -182,6 +198,12 @@ def step(m, what, author='user'):
             v = w.split('=')[-1]
             cur['features'] = 1 if v == 'on' else TREATMENTS.index(v)
             labels.append('éléments ' + TREAT_FR[cur['features']])
+        elif w.split('=')[0] == 'volumes' and w.split('=')[-1] in VOLUMES:
+            cur['volumes'] = VOLUMES.index(w.split('=')[-1])
+            labels.append('volumes ' + VOLUMES_FR[cur['volumes']])
+        elif w.split('=')[0] == 'fold' and w.split('=')[-1] in ('1', '2', '3'):
+            cur['fold'] = int(w.split('=')[-1])
+            labels.append('plis ' + FOLD_FR[cur['fold']])
         elif w.startswith('el:') and '=' in w:      # one element's treatment: el:P3=fill, el:P3=auto
             n, v = w[3:].split('=')
             el = dict(cur['elements'])
@@ -203,7 +225,7 @@ def step(m, what, author='user'):
                                           colour='couleurs', matter='matières', crisp='aplats',
                                           light='lumière')[k], w[-1]))
         else:
-            raise ValueError('look step %r: brightness+/-, contrast+/-, shadow+/-, colour+/-, matter+/-, crisp+/-, light+/-, seams=on|off, features=TREATMENT, el:P3|P=TREATMENT|auto, style=NAME, '
+            raise ValueError('look step %r: brightness+/-, contrast+/-, shadow+/-, colour+/-, matter+/-, crisp+/-, light+/-, seams=on|off, volumes=off|sil|folds, fold=1|2|3, features=TREATMENT, el:P3|P=TREATMENT|auto, style=NAME, '
                              'outline=on|off|auto, reset' % w)
         cur = normal(cur)
     ms.decide(m, 'look', cur, author, note='3DS : ' + ', '.join(labels))
@@ -222,6 +244,8 @@ def describe(p, m=None):
                                                         ''.join(t for t, on in ((' · aplats %g' % p['crisp'], p['crisp']),
                                                                                 (' · lumière %+g' % p['light'], p['light']),
                                                                                 (' · traits matières', p['seams']),
+                                                                                (' · volumes ' + VOLUMES_FR[p['volumes']], p['volumes']),
+                                                                                (' · plis ' + FOLD_FR[p['fold']], p['volumes'] == 2 and p['fold'] < 3),
                                                                                 (' · éléments ' + TREAT_FR[p['features']], p['features']),
                                                                                 (' · ' + ' '.join('%s %s' % (n, TREAT_FR[TREATMENTS.index(t)])
                                                                                                   for n, t in p['elements'].items()),
@@ -281,7 +305,7 @@ def base(m, rot):
                     mat=_pixel_material(cidx, ramps(g['pal']), h, K),
                     mode=_pixel_mode(lum, h, K),
                     **_wall_features(m, rot, lum, face, cidx, pid, h, K, g['pal']),
-                    zb=zb)
+                    pidc=pid[K // 2::K, K // 2::K], zb=zb)
     out = ms._cached('look-base|%d|%d|%s|%s' % (m, rot, k[2], _code()), make)
     with _mem_lock:
         _mem[k] = out
@@ -483,6 +507,13 @@ def _wall_features(m, rot, lum, face, cidx, pid, h, K, g_pal):
 
 KINDS = 'PFC'                           # porte, fenêtre, colombage: the elements' letters
 TREATMENTS = ('off', 'contour', 'fill', 'dark', 'light', 'contrast')
+VOLUMES = ('off', 'sil', 'folds')       # the volumes knob: 0, 1 silhouettes, 2 silhouettes and folds
+VOLUMES_FR = ('non', 'silhouettes', 'silhouettes + plis')
+FOLD_FR = ('', '1 gris', '2 gris', 'plein')   # the fold knob: a fold's line 1, 2 greys or full
+VOL_JUMP = 1.0          # a silhouette: the depths of two neighbours a tile or more apart
+VOL_FOLD = .8           # a fold: two faces whose normals' |cos| is below this (~37 degrees)
+VOL_BRIDGE = 2          # a line fused along most of its run drawn whole: gaps of up to 4 px bridged
+VOL_THIN = 4            # no line inside a thin piece against the background (a spire's ornament)
 TREAT_FR = ('rien', 'contour', 'aplat', 'plus sombre', 'plus clair', 'contraste')
 
 
@@ -664,7 +695,7 @@ def grey(m, rot, params=None):
 
 # ---------------------------------------------------------------- the kit
 
-KIT_VERSION = 4
+KIT_VERSION = 5
 
 
 def kit(m, rot):
@@ -711,6 +742,7 @@ def kit(m, rot):
                mat=kmat, matM=mats['M'], matT=mats['T'],
                mode=np.fliplr(b['mode']), side=kside,
                seam=_seams(kmat, mats['M'], kbg), **_kit_elements(m, rot, b, np.fliplr(wall & ~bg)),
+               brk=_breaks(m, b),
                top=top, rows=rows, rim=rim_px(m, DEFAULT))
     if m in ms.SHIPPED:
         s = ms.shipped_view(m, rot)
@@ -763,6 +795,85 @@ def _rim_distance(ground, bg, most=4):
     for n in range(most, 0, -1):
         d[rim(ground, bg, n)] = n
     return d
+
+
+def _breaks(m, b):
+    """Where the scene breaks in 3D between two neighbouring TI pixels, in the kit's
+    handedness (the volumes knob draws a line there when both took one grey): a byte a pixel,
+    bits 0-1 its pair with the pixel on its right (1 silhouette: their depths a tile or more
+    apart; 2 fold: two faces at an angle, both on the grid), bit 2 the line on that right pixel
+    (the farther one) rather than on this one; bits 3-5 the same with the pixel below. The
+    frontmost polygon and depth are the TI pixel's centre sample; the untextured skirt
+    breaks nothing, nor does a card of the decor (crossed billboards: a tree's middle, a cactus's
+    edges, user 2026-12-10; the outline knob draws their silhouette)."""
+    K = extract.K
+    p = np.fliplr(b['pidc'])
+    z = np.fliplr(b['zb'][K // 2::K, K // 2::K])
+    face = np.fliplr(b['face'])
+    polys = ms.geometry(m)['polys']
+    nrm = np.zeros((len(polys) + 1, 3))
+    tex = np.zeros(len(polys) + 1, bool)
+    card = np.zeros(len(polys) + 1, bool)           # a decor card (crossed billboards: trees, shrubs)
+    g = ms.geometry(m)
+    card[list(extract.card_polygons(polys, g['tex'], g['pal']))] = True
+    for i, (v, uv, *_) in enumerate(polys):
+        n = np.cross(v[1] - v[0], v[2] - v[0])
+        ln = np.linalg.norm(n)
+        nrm[i] = n / ln if ln else 0
+        tex[i] = uv is not None
+    out = np.zeros(p.shape, np.uint8)
+    for sh, a, c in ((0, np.s_[:, :-1], np.s_[:, 1:]), (3, np.s_[:-1, :], np.s_[1:, :])):
+        pa, pc, dz = p[a], p[c], z[a] - z[c]
+        ok = (pa >= 0) & (pc >= 0) & (pa != pc) & tex[pa] & tex[pc] & ~card[pa] & ~card[pc]
+        sil = ok & (np.abs(dz) > VOL_JUMP)
+        fold = ok & ~sil & (np.abs((nrm[pa] * nrm[pc]).sum(-1)) < VOL_FOLD) & (face[a] >= 0) & (face[c] >= 0)
+        kind = sil * 1 | fold * 2
+        out[a] |= ((kind | (kind > 0) * (dz > 0) * 4) << sh).astype(np.uint8)
+    return out
+
+
+def _volumes(g, k, level, ledge, fold=3):
+    """The volumes knob on the window (render's last step): where two neighbours break in 3D
+    (k['brk']: silhouettes, and at level 2 folds) but took one grey, the farther one becomes
+    a line -- black on a light grey, white on a dark one, as the ledges; a break fused along
+    most of its run is drawn whole (VOL_BRIDGE), a lone pixel is not a line; none inside a
+    piece thin against the background (VOL_THIN px of it on both sides on the row: a
+    spire's crossed ornament, user 2026-12-10). Pixels of the ledges drawn are left alone.
+    A silhouette's line is full; a fold's (a pixel no silhouette asked for) moves `fold`
+    greys the same way. In place on g."""
+    top, rows = k['top'], k['rows']
+    w, br, led = g[top:top + rows], k['brk'][top:top + rows], ledge[top:top + rows]
+    cand = np.zeros(w.shape, bool)
+    hit = np.zeros(w.shape, bool)
+    sil = np.zeros(w.shape, bool)       # a silhouette asked for this pixel: its line is full
+    for sh, a, c in ((0, np.s_[:, :-1], np.s_[:, 1:]), (3, np.s_[:-1, :], np.s_[1:, :])):
+        bits = br[a] >> sh
+        want = ((bits & 1) > 0) | (((bits & 2) > 0) & (level >= 2))
+        onc = (bits & 4) > 0
+        fused = want & (w[a] == w[c]) & ~led[a] & ~led[c]
+        cand[a] |= want & ~onc
+        cand[c] |= want & onc
+        sil[a] |= ((bits & 1) > 0) & ~onc
+        sil[c] |= ((bits & 1) > 0) & onc
+        hit[a] |= fused & ~onc
+        hit[c] |= fused & onc
+    bg = k['bg'][top:top + rows]
+    W = bg.shape[1]
+    pb = np.pad(bg, ((0, 0), (VOL_THIN, VOL_THIN)))
+    left = np.any([pb[:, VOL_THIN - d:VOL_THIN - d + W] for d in range(1, VOL_THIN + 1)], 0)
+    right = np.any([pb[:, VOL_THIN + d:VOL_THIN + d + W] for d in range(1, VOL_THIN + 1)], 0)
+    cand &= ~(left & right)
+    hit &= ~(left & right)
+
+    def around(m):                      # how many of the 8 neighbours are set
+        pm = np.pad(m, 1).astype(np.uint8)
+        H, W = m.shape
+        return sum(pm[1 + dy:1 + dy + H, 1 + dx:1 + dx + W] for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx)
+    for _ in range(VOL_BRIDGE):
+        hit = hit | (cand & (around(hit) > 0))
+    hit &= around(hit) > 0
+    step = np.where(sil[hit], 3, fold)
+    w[hit] = np.where(w[hit] >= 2, np.maximum(w[hit].astype(int) - step, 0), np.minimum(w[hit].astype(int) + step, 3))
 
 
 def _kit_elements(m, rot, b, wall):
@@ -861,6 +972,8 @@ def render(k, params, q=None):
     r = k['rim'] if p['rim'] is None else p['rim']
     if r:
         g[(k['rimd'] > 0) & (k['rimd'] <= r)] = 3
+    if p['volumes']:
+        _volumes(g, k, p['volumes'], mask, p['fold'])
     return g, mask
 
 
@@ -911,7 +1024,9 @@ def kit_bytes(m, rot, units=True):
         (0 none, else 1 + its index), u8 marks[H*W] (1 wall facing left, 2 right, 4 seam,
         8 an element's edge), u8 element kind[elements] (0 door P, 1 window F, 2 timber C),
         u16 element number[elements] (P3: kind 0, number 3), u8 element[H*W] (0 none, else
-        1 + its index), u8 ring[H*W] (the element whose ring this wall pixel is, same).
+        1 + its index), u8 ring[H*W] (the element whose ring this wall pixel is, same),
+        u8 breaks[H*W] (_breaks: bits 0-1 the right pair 1 silhouette 2 fold, 2 the line on the
+        right pixel; 3-5 the same below).
     Bank planes and the units live on the window's rows of the canvas."""
     import struct
     import zlib
@@ -943,7 +1058,8 @@ def kit_bytes(m, rot, units=True):
                      (k['mat'] + 1).astype(np.uint8).tobytes(), marks.tobytes(),
                      k['elkinds'].astype(np.uint8).tobytes(),
                      np.asarray([int(n[1:]) for n in k['elnames']], '<u2').tobytes(),
-                     k['elem'].astype(np.uint8).tobytes(), k['ring'].astype(np.uint8).tobytes()])
+                     k['elem'].astype(np.uint8).tobytes(), k['ring'].astype(np.uint8).tobytes(),
+                     k['brk'].tobytes()])
     assert len(k['matM']) < 256, 'look kit: more than 255 materials'
     z = zlib.compress(body, 6)
     head = b'T3LK' + struct.pack('<HHHHHBBI4dIHH', KIT_VERSION, W, H, top, rows, ('bank' in k) | 2 * wide | 4 * k['outline_default'],
@@ -957,15 +1073,16 @@ def wire(params):
     """A look on one line for the console (map.txt lookp= / lookseed=, studio_3ds.inc
     st_parse_look): style index;contrast;brightness;shadow;colour;rim (-1 default);outline
     (-1 default);matter;crisp;light;seams;features (0 off, 1 contour, 2 fill);1 when the kit
-    computes it;palette:step,...;element=treatment,... (P3=2: 0 off, 1 contour, 2 fill)
-    -- floats in repr, read back exactly."""
+    computes it;palette:step,...;element=treatment,... (P3=2: 0 off, 1 contour, 2 fill);volumes
+    (0 off, 1 silhouettes, 2 and folds);fold (a fold's line 1, 2 greys or 3 full) -- floats in
+    repr, read back exactly."""
     p = normal(params)
-    return '%d;%r;%r;%r;%r;%d;%d;%r;%r;%r;%d;%d;%d;%s;%s' % (
+    return '%d;%r;%r;%r;%r;%d;%d;%r;%r;%r;%d;%d;%d;%s;%s;%d;%d' % (
         STYLES.index(p['style']), p['contrast'], p['brightness'], p['shadow'], p['colour'],
         -1 if p['rim'] is None else p['rim'], -1 if p['outline'] is None else p['outline'], p['matter'],
         p['crisp'], p['light'], p['seams'], p['features'], local(p),
         ','.join('%s:%d' % kv for kv in sorted(p['offsets'].items())),
-        ','.join('%s=%d' % (n, TREATMENTS.index(t)) for n, t in p['elements'].items()))
+        ','.join('%s=%d' % (n, TREATMENTS.index(t)) for n, t in p['elements'].items()), p['volumes'], p['fold'])
 
 
 def local(params):
@@ -1140,20 +1257,23 @@ def scores(m, v, units=None):
                 specks=round(specks, 4), score=round(score, 3))
 
 
-def grid(m, rot=0, styles=None, contrasts=(.45, .65, .85), brightness=(-1, 0, 1), extra=None):
-    """The variants the auto mode compares: every style x contrast x brightness on view rot
-    (the record's offsets kept), each with its scores. Sorted best first."""
+def grid(m, rot=0, styles=None, contrasts=(.45, .65, .85), brightness=(-1, 0, 1), volumes=(0, 1, 2), extra=None):
+    """The variants the auto mode compares: every style x contrast x brightness x volumes on
+    view rot (the record's offsets kept; the bank style draws no volumes), each with its
+    scores. Sorted best first. The score ranks volumes 2 > 1 > 0 on every map tried (85, 22,
+    74, 28, 56: more edges, a stronger step), the user's own verdict on them."""
     current = normal(ms.decision(m, 'look'))
     out = []
     styles = styles or [s for s in STYLES if s != 'bank' or m in ms.SHIPPED]
     for s in styles:
         for c in (contrasts if s != 'bank' else (current['contrast'],)):
             for br in (brightness if s != 'bank' else (0,)):
-                p = dict(current, style=s, contrast=c, brightness=br)
-                v = view(m, rot, p)
-                v['rot'] = rot
-                out.append(dict(params=normal(p), key=key(p), scores=scores(m, v, ms.record(m)['units']),
-                                current=key(p) == key(current)))
+                for vol in (volumes if s != 'bank' else (current['volumes'],)):
+                    p = dict(current, style=s, contrast=c, brightness=br, volumes=vol)
+                    v = view(m, rot, p)
+                    v['rot'] = rot
+                    out.append(dict(params=normal(p), key=key(p), scores=scores(m, v, ms.record(m)['units']),
+                                    current=key(p) == key(current)))
     out.sort(key=lambda r: -r['scores']['score'])
     return out
 
@@ -1195,8 +1315,8 @@ def sheet(m, rot, ranked, n=6, scale=1):
         x, y = 8 + (i % cols) * (w + 8), 8 + (i // cols) * (h + 40)
         out.paste(img.convert('RGB'), (x, y + 32))
         p, s = r['params'], r['scores']
-        d.text((x, y), '#%d %s c%.2f b%+g%s  note %.3f' % (i + 1, p['style'], p['contrast'], p['brightness'],
-                                                         ' *' if r['current'] else '', s['score']),
+        d.text((x, y), '#%d %s c%.2f b%+g v%d%s  note %.3f' % (i + 1, p['style'], p['contrast'], p['brightness'],
+                                                             p['volumes'], ' *' if r['current'] else '', s['score']),
                fill='black', font=font)
         d.text((x, y + 15), 'gr %.2f ar %.2f mat %.2f rel %.2f un %.2f pts %.3f'
                % (s['balance'], s['edges'], s['materials'], s['relief'], s['units'], s['specks']),

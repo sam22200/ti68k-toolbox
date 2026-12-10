@@ -24,6 +24,8 @@ typedef struct {
     unsigned char *elkind;             /* each one's kind: 0 door P, 1 window F, 2 timber C */
     unsigned short *elnum;             /* and number: P3 is kind 0, number 3 */
     unsigned char *elem, *ring;        /* each pixel's element, the element whose ring it is: 0 none, else 1 + index */
+    unsigned char *brk;                /* the 3D breaks (look._breaks): bits 0-1 the right pair 1 silhouette
+                                          2 fold, 2 the line on the right pixel; 3-5 the same below */
     unsigned *idx;                     /* each canvas pixel's pair */
     unsigned char *bits, *rimd, *extra;
     signed char *pal;
@@ -39,13 +41,15 @@ typedef struct {
                                           3 dark 4 light 5 contrast (look.TREATMENTS) */
     int noff, offp[LK_OFFS], offs[LK_OFFS];
     int nel, elk[LK_ELS], eln[LK_ELS], elt[LK_ELS];   /* one element's own treatment (P3=2), number 0 a whole kind's (P=2) */
+    int volumes;                       /* 0 off, 1 silhouettes, 2 and folds (look.VOLUMES) */
+    int fold;                          /* a fold's line: 1 or 2 greys, 3 full (look fold) */
 } LookParams;
 
 static void lookkit_free(LookKit *k)
 {
     free(k->lum); free(k->sat); free(k->idx); free(k->bits); free(k->rimd); free(k->extra); free(k->pal);
     free(k->matM); free(k->matT); free(k->mat); free(k->mode); free(k->marks);
-    free(k->elkind); free(k->elnum); free(k->elem); free(k->ring);
+    free(k->elkind); free(k->elnum); free(k->elem); free(k->ring); free(k->brk);
     memset(k, 0, sizeof *k);
 }
 
@@ -68,7 +72,7 @@ static const char *lookkit_parse(const unsigned char *b, unsigned n, LookKit *k)
     uLongf len, want;
     unsigned char *body, *p;
     memset(k, 0, sizeof *k);
-    if (n < 56 || memcmp(b, "T3LK", 4) || (ver = lk_u16(b + 4)) < 1 || ver > 4) return "kit illisible";
+    if (n < 56 || memcmp(b, "T3LK", 4) || (ver = lk_u16(b + 4)) < 1 || ver > 5) return "kit illisible";
     start = ver >= 2 ? 60 : 56;
     nm = ver >= 2 && n >= 60 ? lk_u16(b + 56) : 0;
     ne = ver >= 4 && n >= 60 ? lk_u16(b + 58) : 0;
@@ -81,15 +85,15 @@ static const char *lookkit_parse(const unsigned char *b, unsigned n, LookKit *k)
     if (start + zlen > n || k->top + k->rows > k->H) return "kit tronqué";
     px = (unsigned)k->W * k->H;
     want = (ver >= 3 ? 24ul : 16ul) * np + (wide ? 4ul : 2ul) * px + 4ul * px + (nm ? 16ul * nm + px : 0)
-           + (ver >= 3 ? px : 0) + (ver >= 4 ? 3ul * ne + 2ul * px : 0);
+           + (ver >= 3 ? px : 0) + (ver >= 4 ? 3ul * ne + 2ul * px : 0) + (ver >= 5 ? px : 0);
     if (!(body = malloc(want))) return "mémoire";
     len = want;
     if (uncompress(body, &len, b + start, zlen) != Z_OK || len != want) { free(body); return "kit corrompu"; }
     k->npairs = np;
     k->lum = malloc(8u * np); k->sat = malloc(8u * np); k->mode = malloc(8u * np); k->idx = malloc(4u * px);
-    k->marks = calloc(px, 1);
+    k->marks = calloc(px, 1); k->brk = calloc(px, 1);
     k->bits = malloc(px); k->rimd = malloc(px); k->extra = malloc(px); k->pal = malloc(px);
-    if (!k->lum || !k->sat || !k->mode || !k->marks || !k->idx || !k->bits || !k->rimd || !k->extra || !k->pal) {
+    if (!k->lum || !k->sat || !k->mode || !k->marks || !k->brk || !k->idx || !k->bits || !k->rimd || !k->extra || !k->pal) {
         free(body); lookkit_free(k); return "mémoire";
     }
     p = body;
@@ -125,10 +129,11 @@ static const char *lookkit_parse(const unsigned char *b, unsigned n, LookKit *k)
         for (i = 0; i < ne; i++) k->elnum[i] = (unsigned short)lk_u16(p + 2 * i);
         p += 2 * ne;
         memcpy(k->elem, p, px); p += px;
-        memcpy(k->ring, p, px);
+        memcpy(k->ring, p, px); p += px;
         for (i = 0; i < px; i++)
             if (k->elem[i] > ne || k->ring[i] > ne) { free(body); lookkit_free(k); return "kit corrompu"; }
     }
+    if (ver >= 5) memcpy(k->brk, p, px);
     free(body);
     for (i = 0; i < px; i++) if (k->idx[i] >= np) { lookkit_free(k); return "kit corrompu"; }
     return 0;
@@ -153,6 +158,71 @@ static double lookkit_percentile(const double *v, unsigned n, double pct)
 }
 
 static int lk_quant(double s, const double *q) { return s > q[2] ? 0 : s > q[1] ? 1 : s > q[0] ? 2 : 3; }
+
+#define LK_VOL_BRIDGE 2                    /* look.VOL_BRIDGE */
+#define LK_VOL_THIN 4                      /* look.VOL_THIN */
+
+/* how many of the 8 neighbours of (x, y) are set in m (rows x W) */
+static int lk_around(const unsigned char *m, int W, int rows, int x, int y)
+{
+    int s = 0, u, v;
+    for (v = -1; v <= 1; v++)
+        for (u = -1; u <= 1; u++)
+            if ((u || v) && x + u >= 0 && x + u < W && y + v >= 0 && y + v < rows) s += m[(y + v) * W + x + u];
+    return s;
+}
+
+/* the volumes knob (look._volumes) on the window's greys, in place: where two neighbours
+   break in 3D but took one grey, the farther one becomes a line (black on light, white on
+   dark); a break fused along most of its run drawn whole, a lone pixel left out; a fold's
+   line (no silhouette asked for the pixel: cand bit 1) moves `fold` greys only. 0, or -1 */
+static int lk_volumes(const LookKit *k, unsigned char *out, int level, int ledges, int fold)
+{
+    int W = k->W, rows = k->rows, x, y, it, sh;
+    unsigned n = (unsigned)rows * W, j;
+    unsigned char *cand = calloc(n, 1), *hit = calloc(n, 1), *next = malloc(n);
+    const unsigned char *bits = k->bits + (unsigned)k->top * W, *brk = k->brk + (unsigned)k->top * W;
+    if (!cand || !hit || !next) { free(cand); free(hit); free(next); return -1; }
+    for (sh = 0; sh <= 3; sh += 3) {
+        int dx = sh ? 0 : 1, dy = sh ? 1 : 0;
+        for (y = 0; y < rows - dy; y++)
+            for (x = 0; x < W - dx; x++) {
+                unsigned a = (unsigned)y * W + x, c = a + dy * W + dx, t;
+                int b = brk[a] >> sh;
+                if (!(b & 1) && !((b & 2) && level >= 2)) continue;
+                t = b & 4 ? c : a;
+                cand[t] |= 1 | (b & 1) << 1;
+                if (out[a] == out[c] && !(ledges && (bits[a] & 8)) && !(ledges && (bits[c] & 8))) hit[t] = 1;
+            }
+    }
+    for (y = 0; y < rows; y++)                    /* none inside a piece thin against the background */
+        for (x = 0; x < W; x++) {
+            int l = 0, r = 0, d;
+            for (d = 1; d <= LK_VOL_THIN; d++) {
+                l |= x - d >= 0 && (bits[y * W + x - d] & 1);
+                r |= x + d < W && (bits[y * W + x + d] & 1);
+            }
+            if (l && r) cand[y * W + x] = hit[y * W + x] = 0;
+        }
+    for (it = 0; it < LK_VOL_BRIDGE; it++) {
+        memcpy(next, hit, n);
+        for (y = 0; y < rows; y++)
+            for (x = 0; x < W; x++)
+                if (cand[y * W + x] && !hit[y * W + x] && lk_around(hit, W, rows, x, y)) next[y * W + x] = 1;
+        memcpy(hit, next, n);
+    }
+    memcpy(next, hit, n);
+    for (y = 0; y < rows; y++)
+        for (x = 0; x < W; x++)
+            if (hit[y * W + x] && !lk_around(hit, W, rows, x, y)) next[y * W + x] = 0;
+    for (j = 0; j < n; j++)
+        if (next[j]) {
+            int step = cand[j] & 2 ? 3 : fold, g = out[j];
+            out[j] = (unsigned char)(g >= 2 ? (g - step < 0 ? 0 : g - step) : (g + step > 3 ? 3 : g + step));
+        }
+    free(cand); free(hit); free(next);
+    return 0;
+}
 
 static int lk_offset(const LookKit *k, const LookParams *p, unsigned i, int g)
 {
@@ -262,7 +332,7 @@ static int lookkit_render(const LookKit *k, const LookParams *p, unsigned char *
         }
 #undef LK_SMALL
     free(small);
-    return 0;
+    return p->volumes ? lk_volumes(k, out, p->volumes, ledges, p->fold >= 1 && p->fold <= 3 ? p->fold : 3) : 0;
 }
 
 /* the grey (0..3) a pixel shows: a preview unit's when one stands there */
