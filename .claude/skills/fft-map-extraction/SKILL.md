@@ -46,6 +46,18 @@ a rework:
   fixed row count, so only the ZX0 depth grows (4,077 bytes over nine Chapter I
   maps) -- and the grey percentiles never move, being measured on the full
   geometry. Re-run the census after changing a map's crop, its props or the cap.
+  A map drawn without it gets a 2-pixel black rim around its terrain instead
+  (`extract.RIM_NO_UNDERSIDE`, user 2026-12-09): `views()` draws it on the
+  background, around the terrain alone (`ground_polygons`: props get none), so it
+  costs no depth byte and no terrain pixel; the Studio's look draws the same one.
+- **The canvas is the whole map** (`extract.frame`, 2026-12-09). fft.h placed every
+  view with Gariland's SC_OY (MAXH 10), so 39 combat maps lost their top (up to 74
+  rows: high ground) and the low wide ones their front (Mandalia 26 rows). `views()`
+  now frames each map on its bounds, the underside included: OY grows by what the
+  top needs (the chapter's sc_top goes negative by as much: `s16`, only `scene_y`
+  reads it) and SC_H by the bottom. Gariland and Orbonne keep their canvas
+  (`FRAME_SHIPPED`: their banks are byte-identical). `MAP_CROP` offsets are on the
+  new canvas: the old windows were converted to keep the same pixels.
 
 Water is its own pass: [still water and falls](references/water-and-falls.md)
 says how to find them (the terrain does not mark side-face falls; the disc's
@@ -79,6 +91,11 @@ resource ownership rules are `games/fft/campaign/CORE_RESOURCES.md`.
 - Isolate protruding props using source mesh/material records. Add a1px external
   white silhouette at final output size, excluding hidden parts and nearer
   foreground geometry. Preserve opacity; white must not become transparent.
+  Shrubs, cacti and foliage are FFT's **decor cards**: upright textured polygons
+  with colour-0 (transparent) texels, found on any map by `extract.card_polygons`
+  (36 combat maps carry some; terrain textures are opaque). The Studio's look
+  draws their silhouette (`look.outline_mask`, the `outline` knob) -- Zeklaus's
+  64 cactus triangles are exactly the C2 control's palette-9 cards.
   Keep these static treatments offline in scenery colors, without a frame shader.
 - Show four comparable source-color references and four TI-scale views with
   existing actors. Keep camera/scale/positions fixed across alternatives.

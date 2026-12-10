@@ -22,6 +22,7 @@ Plan and decisions: [ROADMAP.md](ROADMAP.md).
 | `src/http.c`, `src/api.c` | the HTTP server (a network thread on the 3DS) and the control API |
 | `src/host_pc.c` | PC host: headless runs, state preparation, `--serve` |
 | `src/host_3ds.c` | 3DS host: screens, pad, touch, menus, bug and annotation panels |
+| `src/studio_3ds.inc` | the FFT map Studio's 3DS client ("Studio cartes"): PS1 view on top, TI below (X swaps), L/R turn, C-stick zooms x1-x4, circle pad scrolls, ZL/ZR change map, SELECT the four views at once; notes on a point, an outlined zone or the whole map (typed or dictated), the map sheet on the top screen, a Notes stack, a Look page (A; the d-pad steps contrast/brightness), approve/reject, rip state, the whole catalogue; files pushed by `fft-studio push-3ds`/`sync`, answers written to `studio/out/` (skill `fft-studio`, keys there) |
 | `gen-font.py` | the UI's anti-aliased fonts (Noto Sans, DejaVu Sans symbols), rasterised at build time |
 | `test/check_pc.py`, `test/check_replay.sh` | `make test` |
 | `azahar.sh` | the 3DS build in Azahar on Xvfb `:97` (install, start, stop, restart, shot, sd) |
@@ -66,7 +67,7 @@ ti-3ds push games/fft/campaign/x/packages/fft-core.89g games/fft/campaign/x/pack
 
 Files live in `sdmc:/ti89/`: the image, `ti3ds.cfg`, `states/`, `shots/`, `builds/<version>/`
 (each push: its files and `state.t3s`, loadable from the Files tab), `bug-reports/`, `verify/<id>/`
-(the bug-fix verification set).
+(the bug-fix verification set), `studio/` (the map Studio: pictures, notes, `out/` for the PC).
 
 ## Pairing
 
@@ -208,6 +209,7 @@ TiEmu's LCD, grey, high contrast), `bug_lang` (auto, fr, en),
 | GET | `/bug/status` | recording or not, frames recorded |
 | GET | `/verify` | the bug-fix verification set: id, title, desc, build, verdict, note, at, sent |
 | POST | `/verify/load?id=`, `/verify/verdict?id=&verdict=ok\|ko&note=`, `/verify/notify` | load a bug's fixed state; judge it (as the menu); after a push (the 3DS rescans and opens the menu) |
+| GET / POST | `/studio?act=` | 3DS only (404 on the PC host): the map Studio mode. GET: its state (map, view, zoom, pin, page, pins, proposals, pending answers). POST `act=` open (reloads in place when the same map), close, swap, rot&to=, zoom&z=1..4, pan&dx=&dy= (zoomed: the centre; x1: the scroll), tap&x=&y=, side&side=ps1\|ti, note&text=&kind=, page&p=0..5 (picture, Décis., Cartes, Ensemble, Notes, Look), ask&map=, decide&key=&state=, progress&state=, shot (both screens to `studio/shot-*.png`) |
 
 ## Speed
 

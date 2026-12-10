@@ -45,6 +45,7 @@ ti-3ds erase ffpack; ti-3ds hw3patch; ti-3ds send x.89z; ti-3ds image TI89Titani
 ti-3ds gateway --start-whisper                  # receive bug reports (keep it running)
 ti-3ds bugs; ti-3ds bugs report                 # list, Markdown with screenshots
 ti-3ds bugs verify-push ID...                   # fixed bugs' states to the Correctifs menu (OK / KO)
+fft-studio push-3ds 22; fft-studio 3ds state    # the FFT map Studio mode ("Studio cartes", skill fft-studio)
 ```
 
 ## Bug reports from the console

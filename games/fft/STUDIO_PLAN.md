@@ -335,7 +335,7 @@ Needs: P0.2 golden; the census (to know every file a chapter needs).
 
 | # | Work | Done when | Status |
 |---|---|---|---|
-| P1.1 | Manifest schema; existing decisions moved out of Python constants and Makefile arguments | output hashes unchanged | **started**: the two random rolls frozen (`manifest/flow-roster.json`, `manifest/opening-units.json`, outputs identical to the states'); the schema itself open |
+| P1.1 | Manifest schema; existing decisions moved out of Python constants and Makefile arguments | output hashes unchanged | **map geometry done** 2026-12-09: `extract.decision()` reads the Studio record for underside, crop and props (OVERRIDE > approved/locked record > constants; a proposal is not in force), `fft-studio check` proves record = extract = constants and Gariland's banks rebuilt from its record are byte-identical; the two random rolls frozen (`manifest/flow-roster.json`, `manifest/opening-units.json`); the rest of the schema open |
 | P1.2 | A make rule for every generated file | `make -n` from an empty tree lists every output | **done for the shipped set**: effect programs, monster reviews, the Academy bank, the cold-boot oracles, missing prerequisites; dev labs keep their own targets |
 | P1.3 | Disc-derived data out of the `.89z` into archived descriptors | the core holds no disc bytes; heap and cycles unchanged or charged | open (touches TI code) |
 | P1.4 | `fft-extract DISC OUT/`: disc hash check, pinned toolchain, one command | `make from-iso` in an empty clone matches `golden.json` | **done** 2026-12-04: `make from-iso` (games/fft), 9 min 39 s; two independent empty clones give 195/195 identical files and byte-identical packages; re-run on main 2026-12-06 after 15 merges: the extractor held, the record had gone stale on the battle's module images (code, now out of the record: 186 files) and one report; again on main 2026-12-09 after the 3DS lots: only `ffid` moved, by design (FID3, item effects) |
@@ -383,6 +383,20 @@ or locked by the user. `fft-studio check`: coverage = shipped depth masks on all
 views (>= 99.6 %, handedness and window), banks = golden, records = `extract.py`. Not yet:
 decisions applied by the extractor (P1.1), the other Pack I maps, the animated PS1 side,
 try-in-game.
+
+**v1, 2026-12-09 (the "ripper"):** any catalogue map opens in the Studio (`open`); the
+extractor reads the record (P1.1 above); the TI look is a decision with knobs and a live
+preview (`look.py`: style, percentiles, contrast, brightness, a grey offset per material;
+the default reproduces Gariland's banks pixel for pixel), an Auto mode ranks every
+variant by scores and proposes the best; `apply` builds a map's four banks from its
+record into `x/studio/build/` with a depth report (Gariland: byte-identical to shipped;
+Sweegy Woods: 16,272 worst, 41,309 archive); unit visibility per tile and view;
+undo/redo; weather and night decisions; notes carry their context (tile, material, greys,
+units) and darker/lighter notes act at once; voice notes through the gateway; the 3DS
+client (PS1 top, TI bottom, X swaps, notes on either side, approve/reject, rip state, a
+map list) synced both ways with the web client (`serve --3ds`, only changed files sent);
+a new web client (Preact, three themes, wipe comparator). Not yet: try-in-game, the
+animated PS1 side, smoke/lava/windmill identification.
 
 **v0.1, 2026-12-09, after the user's first look:**
 - The PS1 side draws the original's sprites in colour. The sheet comes from the actor
@@ -736,6 +750,20 @@ allows, labelled otherwise), the player and annotations, the correction package 
 apply/undo loop, the automaton and comparison of section 7, scenery round-trips through the
 map module, the versus shot (section 3: marked on the timeline, one renderer in the scene
 player, first used on Orbonne's two camps). Done when the Orbonne intro passes the anchor comparison and its reel is approved.
+
+**Scene maps: a Scene Studio, not the map ripper** (user 2026-12-09). The map ripper of P2
+is for the maps fought on (catalogue kinds story / random / both / optional: `catalog.COMBAT`).
+A map only the story's scenes use -- kind `scene`, and `other` (unused, tutorial): Igros
+Castle's office, Igros's fountain on the pier, the Chapel of Orbonne... -- is ripped later in
+a Scene Studio that reuses the ripper's knowledge (C2 look, rim, depth budget, notes) under
+other constraints:
+- **one orientation**, the scene's own camera, not four;
+- **the source's surroundings trimmed**: walls and extra pieces around the playable part
+  that the scene never shows (the monastery's walls along its main alley);
+- **a cinematic mode**: the real scene played (actors, camera, dialogue) on the map being
+  ripped, to judge what has to stay, rather than a still view.
+The ripper hides these maps by default (web filter "Combats", the 3DS list); they stay in
+the catalogue, labelled "studio de scènes".
 
 ### P6. Chapters II-IV
 
