@@ -375,6 +375,13 @@ rotation-covers-test: data/ffex.bin | fxdata
 	cd x/qa/fxdata && $(RUN_LOCK) ../rotation-covers
 test: rotation-covers-test
 
+.PHONY: kept-views-test
+# A map shipping only some of its views: the camera never turns to a missing one (Studio orientations).
+kept-views-test: data/ffex.bin | fxdata
+	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 $(SHIP_FX) -DFFT_BAND_SLOTS=2 -o x/qa/kept-views check_kept_views.c $(RT_CORE) $(RT_SW)
+	cd x/qa/fxdata && $(RUN_LOCK) ../kept-views
+test: kept-views-test
+
 .PHONY: glints-pan-test
 # The water glints keep shining while the cursor pans the camera (3DS bug 6651b142).
 glints-pan-test: data/ffex.bin | fxdata

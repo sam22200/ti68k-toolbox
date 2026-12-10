@@ -76,6 +76,7 @@ static void ai_camera(void)
     unit_place(a,st.ai_o);
     for (r = 0; r < 4; r++) {
         u8 q = (st.rot + r) & 3;
+        if (!views[q]) continue;                   // a view the map does not ship
         h = view_hides(q, st.act);
         if (o && o - 1 != st.act && (g = view_hides(q, o - 1)) > h) h = g;
         if (!r && h <= 2 * VIS_H) break;
