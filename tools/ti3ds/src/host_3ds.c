@@ -34,6 +34,7 @@
 
 extern void (*api_host_info)(char *out, size_t n);
 extern void (*api_host_verify)(int open);
+extern int (*api_host_studio)(const char *act, const char *query, char *out, size_t n);
 static u16 top_img[TOP_W * SCR_H], bot_img[BOT_W * SCR_H];   /* framebuffer layout (rotated) */
 static int top_dirty = 1, bot_dirty = 1;
 static char toast[80];
@@ -430,8 +431,12 @@ static void draw_keyboard(void)
 /* ================= tabs, panels ================= */
 static const char *tabs[] = { "Clavier", "Commandes", "Fichiers", "Options" };
 static int tab;
-enum { P_NONE, P_PAIR, P_LOG, P_BUG, P_ANNOT, P_VERIFY };
+enum { P_NONE, P_PAIR, P_LOG, P_BUG, P_ANNOT, P_VERIFY, P_STUDIO };
 static int panel;
+static void studio_draw_bottom(void);         /* the FFT map Studio (studio_3ds.inc) */
+static void studio_dictated(const char *t);
+static void studio_open(void);
+static void studio_open_menu(void);
 
 #define MAXF 64
 static char files[MAXF][96];
@@ -500,13 +505,13 @@ static const Cmd commands[] = {
     { "Sauver (rapide)", I_SAVE }, { "Charger (rapide)", I_LOAD }, { "Capture d'écran", I_CAMERA },
     { "Signaler un bug", I_BUG }, { "Correctifs", I_CHECK }, { "Pause / reprendre", I_PAUSE },
     { "Vitesse ×1 ×2 ×4", I_SPEED }, { "Reset calculatrice", I_RESET }, { "HOME + CLEAR", I_HOME }, { "Journal", I_LOG },
-    { "Quitter", I_POWER },
+    { "Quitter", I_POWER }, { "Studio cartes", I_FILE },
 };
-#define NCMDS 11
+#define NCMDS 12
 
 /* ================= bug reporter state ================= */
 static Bug bug;
-enum { REC_NONE, REC_NAME, REC_DESC, REC_NOTE };
+enum { REC_NONE, REC_NAME, REC_DESC, REC_NOTE, REC_STUDIO };
 static int recording, prev_speed = 1;
 static u8 *micbuf;
 static const u32 micbuf_size = 0x30000;
@@ -819,12 +824,14 @@ static void job_poll(void)
         threadJoin(j->th, U64_MAX);
         threadFree(j->th);
         if (k == JOB_TRANSCRIBE) {
-            int here = dict_field == REC_NOTE ? panel == P_VERIFY && vsel >= 0 && !strcmp(dict_bug, vitems[vsel].id)
+            int here = dict_field == REC_STUDIO ? panel == P_STUDIO
+                     : dict_field == REC_NOTE ? panel == P_VERIFY && vsel >= 0 && !strcmp(dict_bug, vitems[vsel].id)
                                               : (panel == P_BUG || panel == P_ANNOT) && !strcmp(dict_bug, bug.id);
             if (!here) session_log("bug dictation dropped: its report was closed");
             else if (j->status == 200) {
                 json_text(dict_text, t, sizeof t);
                 if (!t[0]) snprintf(bug_status, sizeof bug_status, "Rien de reconnu, réessaie");
+                else if (dict_field == REC_STUDIO) studio_dictated(t);
                 else {
                     char *f = dict_field == REC_NAME ? bug.title : dict_field == REC_NOTE ? vnote : bug.desc;
                     size_t cap = dict_field == REC_NAME ? sizeof bug.title : dict_field == REC_NOTE ? sizeof vnote : sizeof bug.desc;
@@ -1290,6 +1297,7 @@ static void draw_bottom(void)
     else if (panel == P_PAIR) draw_pair_panel();
     else if (panel == P_LOG) draw_log_panel();
     else if (panel == P_VERIFY) draw_verify_panel();
+    else if (panel == P_STUDIO) { studio_draw_bottom(); return; }
     else {
         draw_tabs();
         if (tab == 0) draw_keyboard();
@@ -1590,6 +1598,7 @@ static void command(int i)
     case 8: session_keys("HOME CLEAR CLEAR"); break;
     case 9: panel = P_LOG; bot_dirty = 1; break;
     case 10: quit = 1; break;
+    case 11: studio_open_menu(); break;
     }
 }
 
@@ -1684,9 +1693,12 @@ static void touch_verify(int x, int y)
     else if (hit(x, y, 284, 193, 32, 26)) verify_detail((vsel + 1) % nv);
 }
 
+#include "studio_3ds.inc"
+
 static void touch_panel(int x, int y, int down_edge)
 {
     if (panel == P_ANNOT) { touch_annot(x, y, down_edge); return; }
+    if (panel == P_STUDIO) { studio_touch(x, y, down_edge); return; }
     if (!down_edge) return;
     if (panel == P_VERIFY) touch_verify(x, y);
     else if (panel == P_BUG) {
@@ -1851,6 +1863,7 @@ int main(void)
     session_log("ti3ds %s started", TI3DS_GIT);
     api_host_info = host_info;
     api_host_verify = verify_changed;
+    api_host_studio = studio_api;
     boot_image();
     scan_files();
     verify_rescan();
@@ -1887,6 +1900,10 @@ int main(void)
         u16 *fb;
         hidScanInput();
         down = hidKeysDown(); held = hidKeysHeld();
+        if (panel == P_STUDIO) {                   /* the Studio owns the buttons, the circle pad too */
+            studio_keys(down, held);
+            down &= ~(u32)(KEY_CPAD_UP | KEY_CPAD_DOWN | KEY_CPAD_LEFT | KEY_CPAD_RIGHT);
+        }
         /* the calculator only for one-off actions: never wait for a frame on the plain path */
         locked = (down & (KEY_CPAD_UP | KEY_CPAD_DOWN | KEY_CPAD_LEFT | KEY_CPAD_RIGHT | KEY_TOUCH)) || panel
                  || session_rec_autostopped();
@@ -1942,11 +1959,14 @@ int main(void)
         if (top_dirty) { render_top(); top_dirty = 0; }
         if (toast_frames > 0 && --toast_frames == 0) bot_dirty = 1;
         if (panel == P_LOG && frames_in_sec % 30 == 0) bot_dirty = 1;
-        if ((panel == P_BUG || panel == P_VERIFY) && BUSY(JOB_TRANSCRIBE) && frames_in_sec % 30 == 0) bot_dirty = 1;
+        if ((panel == P_BUG || panel == P_VERIFY || panel == P_STUDIO) && BUSY(JOB_TRANSCRIBE) && frames_in_sec % 30 == 0) bot_dirty = 1;
         if (panel == P_BUG && send_phase && frames_in_sec % 4 == 0) bot_dirty = 1;   /* the spinner turns */
         if (bot_dirty) { target(bot_img, BOT_W); draw_bottom(); bot_dirty = 0; }
         fb = (u16 *)gfxGetFramebuffer(GFX_TOP, GFX_LEFT, NULL, NULL);
-        memcpy(fb, top_img, sizeof top_img);
+        if (panel == P_STUDIO) {
+            if (st_dirty_top) { studio_draw_top(); st_dirty_top = 0; }
+            memcpy(fb, studio_top, sizeof studio_top);
+        } else memcpy(fb, top_img, sizeof top_img);
         if (session_recording() && !session_rec_autostopped()) rec_badge(fb);
         else if (panel == P_BUG || panel == P_ANNOT) pause_banner(fb, "Pause · rapport de bug en cours (B : annuler)");
         else if (panel == P_VERIFY) pause_banner(fb, "Pause · vérification des correctifs (B : fermer)");

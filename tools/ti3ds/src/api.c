@@ -22,6 +22,7 @@
 #define TI3DS_VERSION "1.0"
 void (*api_host_info)(char *out, size_t n);   /* host extras for /status: fps, battery... */
 void (*api_host_verify)(int open);            /* the verification set changed (open: show the menu) */
+int (*api_host_studio)(const char *act, const char *query, char *out, size_t n);   /* the FFT map Studio (3DS) */
 
 int query_get(const char *query, const char *key, char *out, size_t n)
 {
@@ -540,6 +541,16 @@ void api_handle(const HttpReq *req, HttpResp *resp)
     } else if (!strcmp(p, "/verify/notify") && post) {    /* after a push: the 3DS rescans and opens it */
         if (api_host_verify) api_host_verify(1);
         OK("{\"ok\": true}");
+    } else if (!strcmp(p, "/studio")) {                 /* the FFT map Studio mode (studio_3ds.inc) */
+        char act[24], *out;
+        int st;
+        if (!api_host_studio) { FAIL(404, "the Studio mode is in the 3DS frontend only (Azahar or the console)"); return; }
+        if (!query_get(req->query, "act", act, sizeof act)) snprintf(act, sizeof act, "state");
+        if (strcmp(act, "state") && !post) { FAIL(405, "POST /studio?act=..."); return; }
+        out = malloc(3800);
+        st = api_host_studio(act, req->query, out, 3800);
+        text(resp, st ? 400 : 200, "%s", out);
+        free(out);
     } else if (!strcmp(p, "/config")) do_config(req, resp);
     else if (!strncmp(p, "/fs/", 4)) do_fs(req, resp);
     else FAIL(404, "unknown endpoint");

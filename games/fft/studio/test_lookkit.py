@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""The look computed on the device that shows it, checked against the PC's: each case's
+kit (look.kit_bytes) and the PC's TI picture with the record's units (ms.picture) for a
+dozen looks -- every knob, both C2 styles, the flat one, the bank, palette offsets, the rim
+-- then the browser's code (web/lookkit.js, under node) and the console's
+(tools/ti3ds/src/lookkit.h, compiled on the PC with zlib) must draw the same pixels.
+
+Cases: Gariland's four views (its bank style too, its bushes outlined), Orbonne's bank,
+Sweegy (74: water palettes, foliage cards), falls (83), a mine (28), Zeklaus's cacti (76):
+about 130 looks a language, a few seconds once the
+views' renders are in the Studio's cache.
+
+usage: test_lookkit.py        (make -C games/fft studio-test)
+"""
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(HERE))
+import look              # noqa: E402
+import mapstudio as ms   # noqa: E402
+
+STYLES = ('c2', 'c2-light', 'flat', 'bank')
+LOOKS = [{}, dict(contrast=.35), dict(brightness=-2), dict(brightness=3, contrast=1.2), dict(shadow=1),
+         dict(shadow=-2), dict(colour=1), dict(colour=-1.5, shadow=2), dict(style='c2-light'),
+         dict(style='flat', offsets={'1': 2, '3': -1}), dict(rim=4), dict(rim=0, colour=2, shadow=-1, brightness=-4,
+                                                                       contrast=.2),
+         dict(outline=1), dict(outline=0, style='c2-light'), dict(outline=1, offsets={'7': -1}),
+         dict(matter=.5), dict(matter=1, colour=1, shadow=1), dict(matter=.25, style='flat', brightness=-1),
+         dict(crisp=1), dict(light=2), dict(light=-1, shadow=1, crisp=.5), dict(seams=1), dict(features=1),
+         dict(features=2), dict(features=1, elements={'P1': 'fill', 'F1': 'off', 'C2': 'fill', 'P3': 'off'}),
+         dict(elements={'P2': 'contour', 'F1': 'fill', 'C1': 'contour'}),
+         dict(features=3), dict(features=4, colour=1), dict(features=5, style='c2-light'),
+         dict(features=1, elements={'C': 'off', 'P': 'dark', 'P3': 'contrast', 'F': 'light', 'F2': 'fill'}),
+         dict(matter=.5, crisp=.5, light=1, seams=1, features=2, colour=-1, offsets={'2': 1}, elements={'P4': 'contour'})]
+CASES = [(22, 0), (22, 1), (22, 2), (22, 3), (56, 0), (74, 0), (83, 1), (28, 2), (76, 0)]
+
+
+def line(p):
+    p = look.normal(p)
+    offs = sorted(p['offsets'].items())
+    els = list(p['elements'].items())
+    return 'L %d %r %r %r %r %d %d %r %r %r %d %d %d%s %d%s\n' % (
+        STYLES.index(p['style']), p['contrast'], p['brightness'], p['shadow'], p['colour'],
+        -1 if p['rim'] is None else p['rim'], -1 if p['outline'] is None else p['outline'], p['matter'],
+        p['crisp'], p['light'], p['seams'], p['features'], len(offs),
+        ''.join(' %s %d' % kv for kv in offs), len(els), ''.join(' %s %d' % (n, look.TREATMENTS.index(t)) for n, t in els))
+
+
+def main():
+    # the decor cards the white silhouette goes around: Gariland's two bushes, Zeklaus's
+    # cacti (the C2 control's 64 triangles), none in a mine
+    for m, n in ((22, 32), (76, 64), (28, 0)):
+        g = ms.geometry(m)
+        got = len(ms.extract.card_polygons(g['polys'], g['tex'], g['pal']))
+        assert got == n, 'map %d: %d decor cards, expected %d' % (m, got, n)
+    tmp = Path(tempfile.mkdtemp(prefix='lookkit-'))
+    try:
+        manifest = []
+        for m, rot in CASES:
+            # the bank style on Orbonne and on one of Gariland's views
+            looks = [dict(p, style='bank') for p in LOOKS] if m == 56 or (m, rot) == (22, 3) else LOOKS
+            kit = tmp / ('%03d-%d.kit' % (m, rot))
+            kit.write_bytes(look.kit_bytes(m, rot))
+            exp = tmp / ('%03d-%d.exp' % (m, rot))
+            exp.write_bytes(b''.join(ms.picture(m, 'ti', rot, params=p).tobytes() for p in looks))
+            manifest.append('K %s %s %d\n' % (kit, exp, len(looks)) + ''.join(line(p) for p in looks))
+        (tmp / 'cases.txt').write_text(''.join(manifest))
+        cbin = tmp / 'lookkit_test'
+        subprocess.run(['gcc', '-O2', '-Wall', '-o', str(cbin), str(ROOT / 'tools/ti3ds/test/lookkit_test.c'), '-lz',
+                        '-lm'], check=True)
+        bad = 0
+        for cmd in ([str(cbin), str(tmp / 'cases.txt')],
+                    ['node', str(HERE / 'web/test_lookkit.mjs'), str(tmp / 'cases.txt')]):
+            r = subprocess.run(cmd, capture_output=True, text=True)
+            print(r.stdout.strip())
+            if r.returncode:
+                print(r.stderr.strip())
+                bad += 1
+        if bad:
+            sys.exit('test_lookkit: the clients do not draw the PC\'s look')
+        print('test_lookkit: the browser and the console draw the PC\'s look pixel for pixel')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+if __name__ == '__main__':
+    main()

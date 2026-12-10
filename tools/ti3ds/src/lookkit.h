@@ -1,0 +1,274 @@
+/* The TI look computed on the console (games/fft/STUDIO_PLAN.md P2 "The TI look"): a view's
+   kit (games/fft/studio/look.py kit_bytes, studio/lk-R.bin) holds every per-pixel input of a
+   look; lookkit_render repeats look.render / look.render_bank step for step, in the same
+   order and the same double arithmetic, so a Look tap redraws the TI views at once and the
+   picture is the PC's pixel for pixel (games/fft/studio/test_lookkit.py compiles this file
+   on the PC and compares). Plain C and zlib: the studio and the host test include it. */
+#ifndef LOOKKIT_H
+#define LOOKKIT_H
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+#include <zlib.h>
+
+typedef struct {
+    int W, H, top, rows, bank, rim, outline;     /* outline: the decor's silhouette on by default */
+    double q[3], med;
+    unsigned npairs;
+    double *lum, *sat, *mode;          /* the distinct (luminance, saturation, commonest sample) triples */
+    unsigned nmat;
+    double *matM, *matT;               /* each material's mean luminance and target (look.materials) */
+    unsigned char *mat;                /* each canvas pixel's material, 0 none else 1 + index */
+    unsigned char *marks;              /* 1 wall facing left, 2 right, 4 seam, 8 an element's edge */
+    unsigned nel;                      /* the wall elements this view shows (look.elements) */
+    unsigned char *elkind;             /* each one's kind: 0 door P, 1 window F, 2 timber C */
+    unsigned short *elnum;             /* and number: P3 is kind 0, number 3 */
+    unsigned char *elem, *ring;        /* each pixel's element, the element whose ring it is: 0 none, else 1 + index */
+    unsigned *idx;                     /* each canvas pixel's pair */
+    unsigned char *bits, *rimd, *extra;
+    signed char *pal;
+} LookKit;
+
+enum { LK_C2, LK_C2_LIGHT, LK_FLAT, LK_BANK };
+#define LK_OFFS 16
+#define LK_ELS 64
+typedef struct {
+    int style, rim, outline;           /* rim, outline -1: the kit's default */
+    double contrast, brightness, shadow, colour, matter, crisp, light;
+    int seams, features;               /* features: every element's treatment, 0 off 1 contour 2 fill
+                                          3 dark 4 light 5 contrast (look.TREATMENTS) */
+    int noff, offp[LK_OFFS], offs[LK_OFFS];
+    int nel, elk[LK_ELS], eln[LK_ELS], elt[LK_ELS];   /* one element's own treatment (P3=2), number 0 a whole kind's (P=2) */
+} LookParams;
+
+static void lookkit_free(LookKit *k)
+{
+    free(k->lum); free(k->sat); free(k->idx); free(k->bits); free(k->rimd); free(k->extra); free(k->pal);
+    free(k->matM); free(k->matT); free(k->mat); free(k->mode); free(k->marks);
+    free(k->elkind); free(k->elnum); free(k->elem); free(k->ring);
+    memset(k, 0, sizeof *k);
+}
+
+static unsigned lk_u16(const unsigned char *b) { return b[0] | b[1] << 8; }
+static unsigned lk_u32(const unsigned char *b) { return b[0] | b[1] << 8 | b[2] << 16 | (unsigned)b[3] << 24; }
+static double lk_f64(const unsigned char *b)
+{
+    unsigned long long v = 0;
+    double d;
+    int i;
+    for (i = 7; i >= 0; i--) v = v << 8 | b[i];
+    memcpy(&d, &v, 8);
+    return d;
+}
+
+/* 0, or why not */
+static const char *lookkit_parse(const unsigned char *b, unsigned n, LookKit *k)
+{
+    unsigned np, zlen, px, wide, i, ver, start, nm, ne;
+    uLongf len, want;
+    unsigned char *body, *p;
+    memset(k, 0, sizeof *k);
+    if (n < 56 || memcmp(b, "T3LK", 4) || (ver = lk_u16(b + 4)) < 1 || ver > 4) return "kit illisible";
+    start = ver >= 2 ? 60 : 56;
+    nm = ver >= 2 && n >= 60 ? lk_u16(b + 56) : 0;
+    ne = ver >= 4 && n >= 60 ? lk_u16(b + 58) : 0;
+    k->W = lk_u16(b + 6); k->H = lk_u16(b + 8); k->top = lk_u16(b + 10); k->rows = lk_u16(b + 12);
+    k->bank = b[14] & 1; wide = b[14] & 2; k->outline = !!(b[14] & 4); k->rim = b[15];
+    np = lk_u32(b + 16);
+    for (i = 0; i < 3; i++) k->q[i] = lk_f64(b + 20 + 8 * i);
+    k->med = lk_f64(b + 44);
+    zlen = lk_u32(b + 52);
+    if (start + zlen > n || k->top + k->rows > k->H) return "kit tronqué";
+    px = (unsigned)k->W * k->H;
+    want = (ver >= 3 ? 24ul : 16ul) * np + (wide ? 4ul : 2ul) * px + 4ul * px + (nm ? 16ul * nm + px : 0)
+           + (ver >= 3 ? px : 0) + (ver >= 4 ? 3ul * ne + 2ul * px : 0);
+    if (!(body = malloc(want))) return "mémoire";
+    len = want;
+    if (uncompress(body, &len, b + start, zlen) != Z_OK || len != want) { free(body); return "kit corrompu"; }
+    k->npairs = np;
+    k->lum = malloc(8u * np); k->sat = malloc(8u * np); k->mode = malloc(8u * np); k->idx = malloc(4u * px);
+    k->marks = calloc(px, 1);
+    k->bits = malloc(px); k->rimd = malloc(px); k->extra = malloc(px); k->pal = malloc(px);
+    if (!k->lum || !k->sat || !k->mode || !k->marks || !k->idx || !k->bits || !k->rimd || !k->extra || !k->pal) {
+        free(body); lookkit_free(k); return "mémoire";
+    }
+    p = body;
+    for (i = 0; i < np; i++) k->lum[i] = lk_f64(p + 8 * i);
+    p += 8 * np;
+    for (i = 0; i < np; i++) k->sat[i] = lk_f64(p + 8 * i);
+    p += 8 * np;
+    for (i = 0; i < np; i++) k->mode[i] = ver >= 3 ? lk_f64(p + 8 * i) : k->lum[i];
+    if (ver >= 3) p += 8 * np;
+    for (i = 0; i < px; i++) k->idx[i] = wide ? lk_u32(p + 4 * i) : lk_u16(p + 2 * i);
+    p += (wide ? 4 : 2) * px;
+    memcpy(k->bits, p, px); p += px;
+    memcpy(k->pal, p, px); p += px;
+    memcpy(k->rimd, p, px); p += px;
+    memcpy(k->extra, p, px); p += px;
+    if ((k->nmat = nm)) {
+        k->matM = malloc(8u * nm); k->matT = malloc(8u * nm); k->mat = malloc(px);
+        if (!k->matM || !k->matT || !k->mat) { free(body); lookkit_free(k); return "mémoire"; }
+        for (i = 0; i < nm; i++) k->matM[i] = lk_f64(p + 8 * i);
+        p += 8 * nm;
+        for (i = 0; i < nm; i++) k->matT[i] = lk_f64(p + 8 * i);
+        p += 8 * nm;
+        memcpy(k->mat, p, px);
+        for (i = 0; i < px; i++) if (k->mat[i] > nm) { free(body); lookkit_free(k); return "kit corrompu"; }
+        p += px;
+    }
+    if (ver >= 3) { memcpy(k->marks, p, px); p += px; }
+    if (ver >= 4) {
+        k->nel = ne;
+        k->elkind = malloc(ne + 1); k->elnum = malloc(2u * ne + 2); k->elem = malloc(px); k->ring = malloc(px);
+        if (!k->elkind || !k->elnum || !k->elem || !k->ring) { free(body); lookkit_free(k); return "mémoire"; }
+        memcpy(k->elkind, p, ne); p += ne;
+        for (i = 0; i < ne; i++) k->elnum[i] = (unsigned short)lk_u16(p + 2 * i);
+        p += 2 * ne;
+        memcpy(k->elem, p, px); p += px;
+        memcpy(k->ring, p, px);
+        for (i = 0; i < px; i++)
+            if (k->elem[i] > ne || k->ring[i] > ne) { free(body); lookkit_free(k); return "kit corrompu"; }
+    }
+    free(body);
+    for (i = 0; i < px; i++) if (k->idx[i] >= np) { lookkit_free(k); return "kit corrompu"; }
+    return 0;
+}
+
+static int lk_cmp(const void *a, const void *b)
+{
+    double x = *(const double *)a, y = *(const double *)b;
+    return x < y ? -1 : x > y;
+}
+
+/* numpy.percentile, method 'linear' (numpy 2: virtual index (n-1)*q, _lerp) */
+__attribute__((optimize("fp-contract=off")))
+static double lookkit_percentile(const double *v, unsigned n, double pct)
+{
+    double vi = (double)(n - 1) * (pct / 100), a, b, t, d;
+    unsigned i;
+    if (vi >= (double)(n - 1)) return v[n - 1];
+    i = (unsigned)floor(vi);
+    a = v[i]; b = v[i + 1]; t = vi - i; d = b - a;
+    return t >= .5 ? b - d * (1 - t) : a + d * t;
+}
+
+static int lk_quant(double s, const double *q) { return s > q[2] ? 0 : s > q[1] ? 1 : s > q[0] ? 2 : 3; }
+
+static int lk_offset(const LookKit *k, const LookParams *p, unsigned i, int g)
+{
+    int j;
+    for (j = 0; j < p->noff; j++)
+        if (k->pal[i] == p->offp[j]) { g += p->offs[j]; g = g < 0 ? 0 : g > 3 ? 3 : g; }
+    return g;
+}
+
+/* the window's greys 0..3 (rows x W) into out; 0, or -1 (a bank asked of a map without) */
+__attribute__((optimize("fp-contract=off")))
+static int lookkit_render(const LookKit *k, const LookParams *p, unsigned char *out)
+{
+    int W = k->W, x, y, rim = p->rim < 0 ? k->rim : p->rim, outline = p->outline < 0 ? k->outline : p->outline;
+    unsigned n = (unsigned)W * k->H, i;
+    double st[3], shade[3], bshift, *small = NULL;
+    const double *q = k->q;
+    int shaded = 0, lt = p->style == LK_C2_LIGHT ? 1 : 2, ledges = p->style == LK_C2 || p->style == LK_C2_LIGHT;
+    unsigned char treat[256];          /* each element's treatment (look.treatments), [0] none */
+    int anyt = 0;
+    if (p->style == LK_BANK) {
+        if (!k->bank) return -1;
+        for (y = 0; y < k->rows; y++)
+            for (x = 0; x < W; x++) {
+                unsigned j = (unsigned)(k->top + y) * W + x;
+                int g = k->extra[j] & 3, rb = k->rimd[j] >> 4;
+                if (k->bits[j] & 16) g = lk_offset(k, p, j, g);
+                if (outline && (k->bits[j] & 32)) g = 0;
+                if (rim && rb > 0 && rb <= rim) g = 3;
+                out[y * W + x] = (unsigned char)g;
+            }
+        return 0;
+    }
+    treat[0] = 0;
+    for (i = 0; i < k->nel; i++) {
+        int j, own = -1, kind = -1, t;
+        for (j = 0; j < p->nel; j++)
+            if (p->elk[j] == k->elkind[i]) {
+                if (p->eln[j] == k->elnum[i]) own = p->elt[j];
+                else if (p->eln[j] == 0) kind = p->elt[j];
+            }
+        t = own >= 0 ? own : kind >= 0 ? kind : p->features;
+        treat[i + 1] = (unsigned char)t;
+        anyt |= t;
+    }
+    bshift = (p->brightness * (q[2] - q[0])) / 4;
+    for (i = 0; i < 3; i++) st[i] = q[1] + (q[i] - q[1]) * p->contrast - bshift;
+    /* the luminance the greys are cut from: the matter knob pulls the materials apart
+       (each one's grain calmed, its mean moved to its target), the colour knob folds the
+       saturation in */
+    if (p->colour != 0 || (p->matter != 0 && k->nmat) || p->crisp != 0 || p->light != 0) {
+        if (!(small = malloc(8u * n))) return -1;
+        for (i = 0; i < n; i++) {
+            double v = k->lum[k->idx[i]];
+            int sd = k->marks[i] & 1 ? -1 : k->marks[i] & 2 ? 1 : 0;
+            if (p->crisp != 0) v = v + p->crisp * (k->mode[k->idx[i]] - v);   /* the commonest sample */
+            if (p->matter != 0 && k->nmat && k->mat[i]) {
+                double M = k->matM[k->mat[i] - 1];
+                v = M + (1 - p->matter / 2) * (v - M) + p->matter * (k->matT[k->mat[i] - 1] - M);
+            }
+            if (p->light != 0 && sd) v = v - ((p->light * sd) * (q[2] - q[0])) / 4;   /* + : left walls lit */
+            if (p->colour != 0) v = v - ((p->colour * (k->sat[k->idx[i]] - k->med)) * (q[2] - q[0])) / 2;
+            small[i] = v;
+        }
+    }
+#define LK_SMALL(i) (small ? small[i] : k->lum[k->idx[i]])
+    /* the walls' own black threshold (the shadow knob), from all the canvas's walls */
+    if (p->shadow != 0) {
+        unsigned nw = 0, cnt = 0, j = 0;
+        for (i = 0; i < n; i++) if (k->bits[i] & 2) { nw++; if (LK_SMALL(i) <= st[0]) cnt++; }
+        if (nw) {
+            double *wv = malloc(8u * nw), share, v;
+            if (!wv) { free(small); return -1; }
+            for (i = 0; i < n; i++) if (k->bits[i] & 2) wv[j++] = LK_SMALL(i);
+            qsort(wv, nw, 8, lk_cmp);
+            share = ((double)cnt / nw) * 100;
+            v = lookkit_percentile(wv, nw, fmin(100.0, fmax(0.0, share - 15 * p->shadow)));
+            free(wv);
+            shade[0] = v < st[1] - 1e-6 ? v : st[1] - 1e-6; shade[1] = st[1]; shade[2] = st[2];
+            shaded = 1;
+        }
+    }
+    for (y = 0; y < k->rows; y++)
+        for (x = 0; x < W; x++) {
+            unsigned j = (unsigned)(k->top + y) * W + x;
+            int b = k->bits[j], g, rd = k->rimd[j] & 15;
+            g = lk_quant(LK_SMALL(j), shaded && (b & 2) ? shade : st);
+            if (b & 1) g = 0;
+            if (b & 4) g = lk_quant(k->lum[k->idx[j]], q);
+            if (!(b & 1)) g = lk_offset(k, p, j, g);
+            if (p->seams && (k->marks[j] & 4)) g = g + 1 > 3 ? 3 : g + 1;          /* a seam: one grey darker */
+            if (anyt && k->elem[j]) {           /* a wall element: fill, or contour (its edge black) */
+                int t = treat[k->elem[j]], kd = k->elkind[k->elem[j] - 1];
+                if (t == 2) g = kd == 0 ? 3 : kd == 1 ? 2 : g <= 1 ? 3 : g;
+                if (t == 1 && (k->marks[j] & 8)) g = 3;
+                if (t == 3) g = g + 1 > 3 ? 3 : g + 1;          /* one grey darker */
+                if (t == 4) g = g - 1 < 0 ? 0 : g - 1;          /* one grey lighter */
+                if (t == 5) g = g <= 1 ? 0 : 3;                 /* contrast: to white or black */
+            } else if (anyt && k->ring[j]) {    /* its ring white: contour, a filled window's frame */
+                int t = treat[k->ring[j]], kd = k->elkind[k->ring[j] - 1];
+                if (t == 1 || (t == 2 && kd == 1)) g = 0;
+            }
+            if (ledges && (b & 8)) g = g >= lt ? 0 : 3;
+            if (outline && (b & 32)) g = 0;           /* the decor's white silhouette */
+            if (rim && rd > 0 && rd <= rim) g = 3;
+            out[y * W + x] = (unsigned char)g;
+        }
+#undef LK_SMALL
+    free(small);
+    return 0;
+}
+
+/* the grey (0..3) a pixel shows: a preview unit's when one stands there */
+static int lookkit_pixel(const LookKit *k, const unsigned char *greys, int x, int y)
+{
+    int u = k->extra[(unsigned)(k->top + y) * k->W + x] >> 4;
+    return u ? u - 1 : greys[y * k->W + x];
+}
+#endif
