@@ -6,6 +6,7 @@
      studio/props.txt               proposals waiting: key TAB value TAB author TAB note
      studio/trial.txt               Rip + test's last result, one line (trial.py headline)
      studio/looks.txt               looks proposed side by side (look.propose): name TAB wire TAB note
+     studio/asks.txt                requests to the open Claude session still waiting (ms.ask): what TAB note id
      studio/maps.txt                the maps it may ask for: map TAB light TAB name
      studio/lk-R.bin                each view's look kit (lookkit.h): a Look tap redraws the
                                     TI views here, the PC's pixels, before the PC answers
@@ -37,8 +38,11 @@
 #define ST_MAPS 128
 #define ST_REG 32                            /* points kept of an outline */
 #define ST_INFO 24                           /* lines of the map sheet */
-typedef struct { int id, rot, x, y, rn; short rx[ST_REG], ry[ST_REG]; char kind[4], state[12], text[120]; } StPin;
-typedef struct { int map; char light[8], name[44], state[16], pack[8]; } StMap;
+typedef struct { int id, rot, x, y, rn, asked; short rx[ST_REG], ry[ST_REG]; char kind[4], state[12], text[120]; } StPin;
+static int st_ask_notes, st_ask_looks;          /* asks.txt: every note / looks asked of Claude, waiting */
+typedef struct { int map; char light[8], name[44], state[16], pack[8], pics[8]; } StMap;   /* pics: L P T X R (tds.maps_list) */
+#define ST_TR 14                              /* the trial's Résultat rows (trial.report) */
+typedef struct { char level, label[32], value[152]; } StRow;
 typedef struct { char key[24], value[64], author[24], note[120], wire[200]; } StProp;   /* wire: a look's, for avant | après */
 typedef struct { char name[44], note[112]; LookParams lp; int ok; } StAlt;   /* a look proposed */
 #define ST_ALTS 4
@@ -78,11 +82,20 @@ static int st_ln, st_drag, st_rn, st_dx0, st_dy0;
 static int st_dirty_top = 1;
 static char st_trial[120];                  /* Rip + test's last result (studio/trial.txt) */
 static int st_trial_wait;                   /* a trial asked here: say its result when it comes */
+static StRow st_tr[ST_TR];                  /* its Résultat page */
+static int st_ntr;
 static char st_news[140];                   /* what the reload says instead of "Mis à jour" */
 static int st_busy, st_tick;                /* requests the PC has not answered yet; a frame count */
 static int st_busy_age, st_stale;           /* frames the count has not moved; the PC went silent */
 static char st_look_q[160];                 /* the Look taps of the last second, sent as one */
 static int st_look_at, st_look_n;
+static int st_look_here = 1;                 /* every tap of the queue drawn here (no PC picture to wait for) */
+static time_t st_recv_t, st_send_t;          /* the last map received from the PC, the last request written */
+extern volatile unsigned api_studio_rx;     /* api.c: files the PC wrote into studio/ */
+static unsigned st_rx_seen;
+static int st_rx_until;                     /* the ▼ shown until this tick */
+static int st_saving;                        /* of the requests pending, those only saved by the PC: the
+                                                picture is the console's already (user 2026-12-10) */
 static int st_ez = 1;                       /* SELECT's eight views: zoom x1..x4 ... */
 static float st_ecx = .5f, st_ecy = .5f;    /* ... and their common centre (a share of each view) */
 static LookKit st_kit[4];                   /* the views' look kits (studio/lk-R.bin) */
@@ -93,6 +106,10 @@ static int st_water, st_water_lit, st_water_key = -1;   /* map.txt water= (0 non
 static LookParams st_lp_force;             /* the look in force, back after a proposed look's preview */
 static LookParams st_lp, st_lp_seed;        /* the look in force (map.txt lookp=), the map's starting one */
 static int st_lp_ok, st_lp_seed_ok;         /* the kits compute them (the default percentiles) */
+static LookParams st_lp_sent;               /* the look the PC holds, as last pushed or sent */
+static int st_lp_dirty, st_lp_dirty_at, st_lp_taps;   /* Look taps drawn here and not sent yet: the
+                                               state goes once a minute, when it changed (user 2026-12-10) */
+#define ST_SNAP_FRAMES 3600                  /* a minute at 60 frames a second */
 static int st_sy, st_status_left;            /* zoom 1: first image row on a short area; frames the status stays */
 #define ST_BAR 206                           /* the bottom screen's button bar */
 #define ST_STATUS_FRAMES 240                 /* 4 s, then the status strip leaves the picture */
@@ -100,6 +117,7 @@ static int st_sy, st_status_left;            /* zoom 1: first image row on a sho
 static void st_say(const char *m) { snprintf(st_status, sizeof st_status, "%s", m); st_status_left = ST_STATUS_FRAMES; bot_dirty = 1; }
 static void st_look_step(const char *what, const char *said);
 static void st_look_flush(void);
+static void st_look_snap(void);
 static int st_look_more;                     /* the Look page's sets (below) */
 static void st_el_overlay(int area_w, int area_h, int x0, int y0);
 static void st_quit(void);
@@ -157,6 +175,11 @@ static void st_swap_screens(void)
     st_dirty_top = 1;
 }
 
+/* what studio_load holds of each picture and kit: the file's writes when it was read
+   (api_fs_gen), and whether a local look has redrawn a TI picture since */
+static unsigned st_gimg[2][4], st_gkit[4];
+static int st_img_local[4];
+
 static void st_free(void)
 {
     int k, r;
@@ -172,6 +195,8 @@ static int st_parse_look(const char *v, LookParams *p)
     int local;
     memset(p, 0, sizeof *p);
     p->fold = 3;                          /* a fold's line full unless the wire says otherwise */
+    p->relight = .5;                      /* look.DEFAULT's */
+    p->relight_view = -1;                 /* by facing */
     p->style = (int)strtol(v, &e, 10); if (*e != ';') return 0; v = e + 1;
     p->contrast = strtod(v, &e); if (*e != ';') return 0; v = e + 1;
     p->brightness = strtod(v, &e); if (*e != ';') return 0; v = e + 1;
@@ -204,7 +229,13 @@ static int st_parse_look(const char *v, LookParams *p)
     if (*v == ';') p->volumes = atoi(++v);
     /* a fold's line: 1 or 2 greys, 3 full */
     while (*v && *v != '\n' && *v != ';') v++;
-    if (*v == ';') p->fold = atoi(v + 1);
+    if (*v == ';') p->fold = atoi(++v);
+    /* the relight: 0 the PS1's lighting .. 1 the wall facings equalised */
+    while (*v && *v != '\n' && *v != ';') v++;
+    if (*v == ';') p->relight = strtod(++v, NULL);
+    /* the master view: -1 by facing, 0-3 every view's walls lit as that view's */
+    while (*v && *v != '\n' && *v != ';') v++;
+    if (*v == ';') p->relight_view = atoi(++v);
     return local;
 }
 
@@ -221,6 +252,7 @@ static int st_local_look(void)
         if (!lookkit_render(k, &st_lp, g)) {
             for (y = 0; y < k->rows; y++)
                 for (x = 0; x < k->W; x++) st_img[1][r][y * k->W + x] = st_c565[lookkit_pixel(k, g, x, y)];
+            st_img_local[r] = 1;
             done++;
         }
         free(g);
@@ -230,6 +262,43 @@ static int st_local_look(void)
 }
 
 /* a look in one line for the Look page while the PC has not answered (look.describe) */
+/* two looks the same (user 2026-12-10: the proposed look in force marked and named); the
+   knobs' doubles compared to a hundredth, the PC rounds them so */
+static int st_lp_same(const LookParams *a, const LookParams *b)
+{
+    int i;
+#define ST_D(f) (fabs(a->f - b->f) > 0.005)
+    if (a->style != b->style || a->rim != b->rim || a->outline != b->outline || a->seams != b->seams
+        || a->features != b->features || a->volumes != b->volumes || a->fold != b->fold || a->relight_view != b->relight_view
+        || ST_D(contrast) || ST_D(brightness) || ST_D(shadow) || ST_D(colour) || ST_D(matter) || ST_D(crisp) || ST_D(light) || ST_D(relight)
+        || a->noff != b->noff || a->nel != b->nel) return 0;
+#undef ST_D
+    for (i = 0; i < a->noff; i++) if (a->offp[i] != b->offp[i] || a->offs[i] != b->offs[i]) return 0;
+    for (i = 0; i < a->nel; i++) if (a->elk[i] != b->elk[i] || a->eln[i] != b->eln[i] || a->elt[i] != b->elt[i]) return 0;
+    return 1;
+}
+
+/* the proposed look the look in force is (a preview aside: the look before it), -1 none */
+static int st_alt_now(void)
+{
+    const LookParams *in = st_alt_on >= 0 || st_prop_on >= 0 ? &st_lp_force : &st_lp;
+    int i;
+    for (i = 0; i < st_nalts; i++) if (st_alts[i].ok && st_lp_same(in, &st_alts[i].lp)) return i;
+    return -1;
+}
+
+/* the Look pages' reminder line: the proposed look in force by name, then its knobs */
+static const char *st_look_line(const char *none)
+{
+    static char t[200];
+    int a = st_alt_now();
+    if (!st_look[0]) return none;
+    if (a >= 0) snprintf(t, sizeof t, "En vigueur : « %s » · %s", st_alts[a].name, st_look);
+    else if (st_nalts) snprintf(t, sizeof t, "En vigueur : réglé à la main · %s", st_look);
+    else return st_look;
+    return t;
+}
+
 static void st_describe(void)
 {
     static const char *names[4] = { "c2", "c2-light", "flat", "bank" };
@@ -240,6 +309,8 @@ static void st_describe(void)
     if (st_lp.matter != 0 && n < (int)sizeof t) n += snprintf(t + n, sizeof t - n, " · matières %g", st_lp.matter);
     if (st_lp.crisp != 0 && n < (int)sizeof t) n += snprintf(t + n, sizeof t - n, " · aplats %g", st_lp.crisp);
     if (st_lp.light != 0 && n < (int)sizeof t) n += snprintf(t + n, sizeof t - n, " · lumière %+g", st_lp.light);
+    if (st_lp.relight != .5 && n < (int)sizeof t) n += snprintf(t + n, sizeof t - n, " · éclairage %d %%", (int)(st_lp.relight * 100 + .5));
+    if (st_lp.relight_view >= 0 && n < (int)sizeof t) n += snprintf(t + n, sizeof t - n, " · vue %d maîtresse", st_lp.relight_view);
     if (st_lp.seams && n < (int)sizeof t) n += snprintf(t + n, sizeof t - n, " · traits");
     if (st_lp.volumes && n < (int)sizeof t) n += snprintf(t + n, sizeof t - n, " · volumes %s", st_lp.volumes == 2 ? "+ plis" : "silh.");
     if (st_lp.volumes == 2 && st_lp.fold < 3 && n < (int)sizeof t) n += snprintf(t + n, sizeof t - n, " %d gris", st_lp.fold);
@@ -263,8 +334,9 @@ static const char *studio_load(void)
     static const char *kinds[2] = { "ps1", "ti" };
     char path[200], line[400];
     FILE *f;
-    int k, r;
-    st_free();
+    int k, r, held;
+    int keep = st_lp_dirty, prev_map = st_map, ok_was = st_lp_ok;   /* taps not sent yet: the PC's  */
+    LookParams lp_was = st_lp, force_was = st_lp_force;            /* lookp= does not undo them    */
     st_name[0] = st_light[0] = st_head[0] = 0;
     st_map = -1;
     st_lp_ok = st_lp_seed_ok = 0;
@@ -280,7 +352,7 @@ static const char *studio_load(void)
         else if (!strcmp(line, "light")) snprintf(st_light, sizeof st_light, "%s", v);
         else if (!strcmp(line, "head")) snprintf(st_head, sizeof st_head, "%s", v);
         else if (!strcmp(line, "look")) snprintf(st_look, sizeof st_look, "%s", v);
-        else if (!strcmp(line, "lookp")) { st_lp_ok = st_parse_look(v, &st_lp); st_lp_force = st_lp; st_alt_on = -1; }
+        else if (!strcmp(line, "lookp")) { st_lp_ok = st_parse_look(v, &st_lp); st_lp_force = st_lp_sent = st_lp; st_alt_on = -1; }
         else if (!strcmp(line, "water")) {
             static const char *modes[5] = { "none", "still", "rapid", "static", "falls" };
             for (st_water = 4; st_water > 0 && strcmp(v, modes[st_water]); st_water--) ;
@@ -290,13 +362,28 @@ static const char *studio_load(void)
         else if (!strcmp(line, "lookseed")) st_lp_seed_ok = st_parse_look(v, &st_lp_seed);
     }
     fclose(f);
+    held = keep && st_map == prev_map;
+    if (held) { st_lp = lp_was; st_lp_force = force_was; st_lp_ok = ok_was; st_describe(); }
+    else st_lp_dirty = st_lp_taps = 0;
+    /* only what the push changed is read again (user 2026-12-10: a reload froze the console
+       ~1 s for eight pictures and four kits; a note re-sends text only, a look the four TI
+       pictures): a picture or kit is kept while its file has had no write since it was read,
+       a TI picture also while no local look has redrawn it */
     for (k = 0; k < 2; k++)
         for (r = 0; r < 4; r++) {
             u32 n;
             u8 *b;
             int w, h;
+            unsigned gen;
+            snprintf(path, sizeof path, "studio/%s-%d.bin", kinds[k], r);
+            gen = api_fs_gen(path);
+            if (k == 1 && held && st_img[k][r] && st_img_local[r]) continue;   /* the taps' picture, drawn here */
+            if (st_img[k][r] && gen == st_gimg[k][r] && !(k == 1 && st_img_local[r])) continue;
+            free(st_img[k][r]); st_img[k][r] = NULL; st_w[k][r] = st_h[k][r] = 0;
+            if (k == 1) st_img_local[r] = 0;
             snprintf(path, sizeof path, ROOT "/studio/%s-%d.bin", kinds[k], r);
             if (!(b = slurp(path, &n))) continue;
+            st_gimg[k][r] = gen;
             w = b[4] | b[5] << 8; h = b[6] | b[7] << 8;
             if (n == 8u + (u32)w * h * 2 && !memcmp(b, "T3TH", 4) && w == 320 && h <= ST_MAXH
                 && (st_img[k][r] = malloc((size_t)w * h * 2))) {
@@ -319,6 +406,12 @@ static const char *studio_load(void)
         u32 n;
         u8 *b;
         const char *why;
+        unsigned gen;
+        snprintf(path, sizeof path, "studio/lk-%d.bin", r);
+        gen = api_fs_gen(path);
+        if (st_kit[r].W && gen == st_gkit[r]) continue;
+        lookkit_free(&st_kit[r]);
+        st_gkit[r] = gen;
         snprintf(path, sizeof path, ROOT "/studio/lk-%d.bin", r);
         if (!(b = slurp(path, &n))) continue;
         if ((why = lookkit_parse(b, n, &st_kit[r]))) session_log("studio: lk-%d.bin %s", r, why);
@@ -329,6 +422,7 @@ static const char *studio_load(void)
         while (st_npins < ST_PINS && fgets(line, sizeof line, f)) {
             char *p = line, *view;
             StPin *q = &st_pins[st_npins];
+            q->asked = 0;
             q->id = atoi(st_field(&p));
             view = st_field(&p);
             snprintf(q->kind, sizeof q->kind, "%.3s", view);
@@ -350,6 +444,17 @@ static const char *studio_load(void)
         }
         fclose(f);
     }
+    st_ask_notes = st_ask_looks = 0;
+    if ((f = fopen(ROOT "/studio/asks.txt", "r"))) {   /* "Claude": waiting on the open session */
+        while (fgets(line, sizeof line, f)) {
+            char *p = line, *what = st_field(&p);
+            int i, n = atoi(st_field(&p));
+            if (!strcmp(what, "notes")) st_ask_notes = 1;
+            else if (!strcmp(what, "looks")) st_ask_looks = 1;
+            else if (!strcmp(what, "note")) for (i = 0; i < st_npins; i++) if (st_pins[i].id == n) st_pins[i].asked = 1;
+        }
+        fclose(f);
+    }
     st_nprops = 0;
     if ((f = fopen(ROOT "/studio/props.txt", "r"))) {
         while (st_nprops < ST_PROPS && fgets(line, sizeof line, f)) {
@@ -368,8 +473,16 @@ static const char *studio_load(void)
         char was[sizeof at], *e;
         snprintf(was, sizeof was, "%s", at);
         st_trial[0] = at[0] = 0;
+        st_ntr = 0;
         if ((f = fopen(ROOT "/studio/trial.txt", "r"))) {
             if (!fgets(st_trial, sizeof st_trial, f) || !fgets(at, sizeof at, f)) at[0] = 0;
+            while (st_ntr < ST_TR && fgets(line, sizeof line, f)) {   /* level TAB label TAB value */
+                char *p = line;
+                StRow *q = &st_tr[st_ntr++];
+                q->level = st_field(&p)[0];
+                snprintf(q->label, sizeof q->label, "%s", st_field(&p));
+                snprintf(q->value, sizeof q->value, "%s", st_field(&p));
+            }
             fclose(f);
         }
         if ((e = strpbrk(st_trial, "\r\n"))) *e = 0;
@@ -423,6 +536,7 @@ static const char *studio_load(void)
             snprintf(q->name, sizeof q->name, "%s", st_field(&p));
             snprintf(q->state, sizeof q->state, "%s", st_field(&p));
             snprintf(q->pack, sizeof q->pack, "%s", st_field(&p));
+            snprintf(q->pics, sizeof q->pics, "%s", st_field(&p));
         }
         fclose(f);
     }
@@ -436,6 +550,7 @@ static const char *studio_load(void)
         fclose(f);
     }
     if (st_map < 0 || !st_img[0][0] || !st_img[1][0]) return "poussée incomplète : refais fft-studio push-3ds N";
+    st_recv_t = time(NULL);
     return NULL;
 }
 
@@ -456,6 +571,7 @@ static int st_out(const char *type, const char *k1, const char *v1, const char *
 {
     char path[200];
     FILE *f;
+    if (st_lp_dirty && strcmp(type, "lookset")) st_look_snap();   /* the look's state first: the requests keep their order */
     mkdir(ROOT "/studio", 0777); mkdir(ROOT "/studio/out", 0777);
     snprintf(path, sizeof path, ROOT "/studio/out/%03d-%llu-%d.json", st_map, (unsigned long long)osGetTime(), st_sent);
     if (!(f = fopen(path, "w"))) return -1;
@@ -473,6 +589,7 @@ static int st_out(const char *type, const char *k1, const char *v1, const char *
     fputs(", \"from\": \"3ds\"}\n", f);
     fclose(f);
     st_sent++;
+    st_send_t = time(NULL);
     session_log("studio: %s for map %d written", type, st_map);
     st_busy++; bot_dirty = 1;                    /* the spinner, at once */
     return 0;
@@ -485,7 +602,8 @@ static void st_cancel(void)
     DIR *d = opendir(ROOT "/studio/out");
     struct dirent *e;
     char path[300], head[64];
-    st_look_q[0] = 0; st_look_n = 0; st_want = -1; st_busy = 0; st_stale = 0;
+    st_look_q[0] = 0; st_look_n = 0; st_look_here = 1; st_want = -1; st_busy = 0; st_stale = 0; st_saving = 0;
+    st_lp_dirty = st_lp_taps = 0;
     if (!d) return;
     while ((e = readdir(d))) {
         FILE *f;
@@ -847,7 +965,7 @@ static void studio_draw_top(void)
     }
     if (st_page == 5) k = st_look_more == 2 ? 0 : 1;   /* the Look page: the TI view above its knobs,
                                                           the PS1 one with its elements named */
-    if (st_page == 1 || st_page == 2 || st_page == 4) {
+    if (st_page == 1 || st_page == 2 || st_page == 4 || st_page == 7) {
         st_sheet();
         target(bot_img, BOT_W);
         return;
@@ -859,9 +977,15 @@ static void studio_draw_top(void)
     text(&font_small, 10, 5, t, C_TXT);
     snprintf(t, sizeof t, "%03d %s", st_map, st_name);
     {
-        int w = text_w(&font_small, t);
+        int w = text_w(&font_small, t), al = st_alt_now();
         round_rect(TOP_W - w - 16, 4, w + 12, 16, 7, RGB(20, 20, 24));
         text(&font_small, TOP_W - w - 10, 5, t, C_TXT);
+        if (st_nalts) {                          /* the look in force, always in sight (user 2026-12-10) */
+            snprintf(t, sizeof t, al >= 0 ? "Look : « %s »" : "Look : %s", al >= 0 ? st_alts[al].name : "réglé à la main");
+            w = text_w(&font_small, t);
+            round_rect(TOP_W - w - 16, 22, w + 12, 16, 7, RGB(20, 20, 24));
+            text(&font_small, TOP_W - w - 10, 23, t, al >= 0 ? C_OK : C_MUTED);
+        }
     }
     target(bot_img, BOT_W);
 }
@@ -887,14 +1011,38 @@ static void studio_draw_decisions(void)
         button(276, y + 4, 38, 26, "✕", 2);
     }
     snprintf(t, sizeof t, "Essai TI : %s", st_trial[0] ? st_trial : "pas encore lancé");
-    text_wrap(&font_small, 8, 186, 204, 1, t, C_MUTED);
+    if (st_ntr) {                             /* a trial ran: its line opens the Résultat page */
+        round_border(4, 182, 208, 20, 5, C_SURF, C_BORDER);
+        text_wrap(&font_small, 10, 185, 184, 1, t, C_TXT);
+        text(&font_bold, 198, 183, "▶", C_ACCENT);
+    } else text_wrap(&font_small, 8, 186, 204, 1, t, C_MUTED);
     button(216, 182, 100, 20, "Rip + test", 0);
     button(4, 204, 100, 28, "Rippée", 0);
     button(110, 204, 100, 28, "Validée ✓", 3);
     button(216, 204, 100, 28, "À revoir", 2);
 }
 
-#define ST_MAP_ROWS 7                         /* rows of two maps on the Cartes page */
+/* Résultat: the last Rip + test, row by row (trial.report, user 2026-12-10: "un endroit où on
+   lise le résultat réel") -- a dot per row: green holds, orange to watch, red fails */
+static void studio_draw_result(void)
+{
+    int i, y = 30;
+    header("Résultat · essai TI", C_ACCENT);
+    button(262, 3, 54, 20, "Retour", 0);
+    if (!st_ntr) text_wrap(&font_body, 10, 36, 300, 2, "Pas encore d'essai : Décis. → Rip + test.", C_MUTED);
+    for (i = 0; i < st_ntr && y < 226; i++) {
+        const StRow *q = &st_tr[i];
+        u16 c = q->level == 'o' ? C_OK : q->level == 'w' ? C_WARN : q->level == 'b' ? C_DANGER : C_MUTED;
+        int n = text_w(&font_small, q->value) > 214 ? 2 : 1;
+        if (y + 13 * n > 238) break;
+        circle(9, y + 7, 3, c);
+        text_wrap(&font_bold, 16, y, 84, 1, q->label, C_TXT);
+        text_wrap(&font_small, 102, y + 1, 214, n, q->value, q->level == 'b' ? C_DANGER : C_TXT);
+        y += 13 * n + 2;
+    }
+}
+
+#define ST_MAP_ROWS 6                         /* rows of two maps on the Cartes page (the sync buttons below) */
 #define ST_NOTE_ROWS 4
 
 static void st_scroll_buttons(void)
@@ -904,36 +1052,75 @@ static void st_scroll_buttons(void)
     button(262, 3, 54, 20, "Retour", 0);
 }
 
+static void st_hhmm(char *t, size_t n, time_t w)
+{
+    struct tm *tm = w ? localtime(&w) : NULL;
+    if (tm) strftime(t, n, "%H:%M:%S", tm); else snprintf(t, n, "—");
+}
+
+/* the list's pictos (user 2026-12-10), the web's too: the rip state, the looks proposed
+   (filled: decisions waiting), the last Rip + test; drawn from the right, the name before them */
+static int st_map_pictos(const StMap *q, int right, int y)
+{
+    static const char *states[6][2] = { { "en cours", "✎" }, { "à revoir", "⚑" }, { "rippée", "⚒" },
+                                        { "validée", "✓" }, { "livrée", "★" }, { "à faire", "" } };
+    const u16 cols[6] = { C_WARN, C_DANGER, RGB(94, 168, 255), C_OK, RGB(255, 209, 102), C_MUTED };
+    int i, x = right;
+    if (strchr(q->pics, 'T') || strchr(q->pics, 'X')) {        /* the trial: TI on green or red */
+        int ok = strchr(q->pics, 'T') != NULL, w = text_w(&font_small, "TI") + 8;
+        x -= w;
+        round_rect(x, y + 1, w, 14, 6, ok ? C_OK : C_DANGER);
+        text(&font_small, x + 4, y + 1, "TI", RGB(255, 255, 255));
+        x -= 3;
+    }
+    if (strchr(q->pics, 'L') || strchr(q->pics, 'P')) {        /* the looks proposed, decisions waiting */
+        int wait = strchr(q->pics, 'P') != NULL;
+        x -= 14;
+        if (wait) round_rect(x - 1, y + 1, 15, 14, 6, C_ACCENT);
+        text(&font_bold, x + 1, y, "✦", wait ? RGB(255, 255, 255) : C_ACCENT);
+        x -= 2;
+    }
+    for (i = 0; i < 6 && strcmp(q->state, states[i][0]); i++) {}
+    if (i < 5) { x -= 13; text(&font_bold, x, y, states[i][1], cols[i]); }
+    return x;
+}
+
 static void studio_draw_maps(void)
 {
     char t[64];
     int i;
-    snprintf(t, sizeof t, "Cartes · %d", st_nmaps);
+    snprintf(t, sizeof t, "Cartes · %d-%d / %d", st_nmaps ? st_maps_top + 1 : 0,
+             st_maps_top + 2 * ST_MAP_ROWS < st_nmaps ? st_maps_top + 2 * ST_MAP_ROWS : st_nmaps, st_nmaps);
     header(t, C_ACCENT);
     st_scroll_buttons();
     if (!st_nmaps) text_wrap(&font_body, 10, 36, 300, 2, "Aucune liste : refais un envoi depuis le PC.", C_MUTED);
     for (i = st_maps_top; i < st_nmaps && i < st_maps_top + 2 * ST_MAP_ROWS; i++) {
-        int j = i - st_maps_top, x = 4 + (j & 1) * 158, y = 30 + (j >> 1) * 26;
+        int j = i - st_maps_top, x = 4 + (j & 1) * 158, y = 30 + (j >> 1) * 26, left;
         const StMap *q = &st_maps[i];
         u16 c = !strcmp(q->light, "green") ? C_OK : !strcmp(q->light, "red") ? C_DANGER : C_WARN;
         round_border(x, y, 154, 23, 5, q->map == st_map ? RGB(40, 52, 70) : C_SURF, q->map == st_want ? C_PEN : C_BORDER);
         circle(x + 10, y + 11, 4, c);
+        left = st_map_pictos(q, x + 151, y + 4);
         snprintf(t, sizeof t, "%03d %s", q->map, q->name);
-        {   /* the rip state at a glance (catalogue progress, kept on the PC): done or under way */
-            int done = !strcmp(q->state, "validée") || !strcmp(q->state, "livrée");
-            int wip = !strcmp(q->state, "en cours") || !strcmp(q->state, "rippée");
-            text_wrap(&font_small, x + 18, y + 4, done || wip ? 112 : 132, 1, t, !strcmp(q->state, "à faire") ? C_MUTED : C_TXT);
-            if (done) text(&font_bold, x + 136, y + 4, "✓", !strcmp(q->state, "livrée") ? C_ACCENT : C_OK);
-            else if (wip) text(&font_bold, x + 136, y + 4, "✎", C_WARN);
-        }
+        text_wrap(&font_small, x + 18, y + 4, left - x - 20, 1, t, !strcmp(q->state, "à faire") ? C_MUTED : C_TXT);
     }
-    snprintf(t, sizeof t, "%d-%d / %d · ZL/ZR : carte précédente/suivante", st_nmaps ? st_maps_top + 1 : 0,
-             st_maps_top + 2 * ST_MAP_ROWS < st_nmaps ? st_maps_top + 2 * ST_MAP_ROWS : st_nmaps, st_nmaps);
-    text(&font_small, 8, 216, st_want >= 0 ? "Demandée au PC : elle s'ouvre à la prochaine synchro" : t, C_MUTED);
+    {   /* the sync by hand (user 2026-12-10), with its times: what is waiting goes now, the map comes back whole */
+        char a[24], b[24];
+        st_hhmm(a, sizeof a, st_recv_t); st_hhmm(b, sizeof b, st_send_t);
+        button(4, 190, 102, 24, "▲ Envoyer au PC", st_pending() ? 1 : 0);
+        button(110, 190, 102, 24, "▼ Recevoir du PC", 0);
+        snprintf(t, sizeof t, "reçu %s", a); text(&font_small, 218, 189, t, C_MUTED);
+        snprintf(t, sizeof t, "envoyé %s", b); text(&font_small, 218, 201, t, C_MUTED);
+    }
+    text(&font_small, 8, 222, st_want >= 0 ? "Demandée au PC : elle s'ouvre à la prochaine synchro"
+         : "✎ en cours ⚑ à revoir ⚒ rippée ✓ validée ★ livrée ✦ looks TI essai", C_MUTED);
 }
 
+static int q_open(const StPin *q) { return q->id && !strcmp(q->state, "open"); }
+
 /* Notes: every note of this map, newest first, with its state (new = not yet answered by
-   the PC); a touch goes to its view */
+   the PC); a touch goes to its view; "Claude" asks the open session for one note, the
+   bottom button for every open note (ms.ask) */
 static void studio_draw_notes(void)
 {
     char t[160];
@@ -950,10 +1137,24 @@ static void studio_draw_notes(void)
         if (q->id) snprintf(t, sizeof t, "#%d · ", q->id); else t[0] = 0;
         snprintf(t + strlen(t), sizeof t - strlen(t), "%s vue %d · %s · %s", !strcmp(q->kind, "ti") ? "TI" : "PS1",
                  q->rot, q->x < 0 ? "toute la carte" : q->rn >= 3 ? "zone" : "point", st_state_fr(q->state));
-        text_wrap(&font_small, 24, y + 2, 286, 1, t, C_MUTED);
+        if (q_open(q)) {                               /* one note to the open Claude session */
+            if (q->asked || st_ask_notes) text(&font_small, 236, y + 2, "● à Claude", C_ACCENT);
+            else button(258, y + 2, 54, 18, "Claude", 0);
+        }
+        text_wrap(&font_small, 24, y + 2, q_open(q) ? 208 : 286, 1, t, C_MUTED);
         text_wrap(&font_small, 24, y + 16, 286, 2, q->text, C_TXT);
     }
-    text(&font_small, 8, 216, "Envoyées au PC à l'écriture · touche une note pour aller sur sa vue", C_MUTED);
+    {
+        int open = 0;
+        char b[48];
+        for (i = 0; i < st_npins; i++) open += q_open(&st_pins[i]);
+        if (st_ask_notes) text(&font_small, 8, 216, "● Toutes les notes demandées à Claude", C_ACCENT);
+        else if (open) {
+            snprintf(b, sizeof b, "Toutes à Claude (%d)", open);
+            button(4, 212, 150, 22, b, 0);
+            text(&font_small, 160, 216, "touche une note : sa vue", C_MUTED);
+        } else text(&font_small, 8, 216, "Envoyées au PC à l'écriture · touche une note pour aller sur sa vue", C_MUTED);
+    }
 }
 
 static void st_ask(int m)
@@ -1082,32 +1283,51 @@ static void studio_draw_look(void)
     if (st_look_more == 2) { studio_draw_elements(); return; }
     if (st_look_more == 3) {                 /* the looks proposed (look.propose): preview, then pick */
         int i;
-        if (!st_nalts) text_wrap(&font_body, 10, 36, 300, 2, "Aucun look proposé sur cette carte : demande-les à Claude.", C_MUTED);
+        if (!st_nalts) {
+            text_wrap(&font_body, 10, 36, 300, 2, "Aucun look proposé sur cette carte.", C_MUTED);
+            if (st_ask_looks) text_wrap(&font_body, 10, 80, 300, 2, "● Demandés à Claude : la session ouverte les calcule.", C_ACCENT);
+            else button(60, 80, 200, 30, "Demander à Claude", 1);
+        }
         for (i = 0; i < st_nalts; i++) {     /* four looks: a line of note each */
             int rh = st_nalts > 3 ? 38 : 51, y = 28 + i * rh, by = y + (rh - 30) / 2;
-            round_border(4, y, 312, rh - 4, 6, st_alt_on == i ? C_BORDER : C_SURF, C_BORDER);
-            text_wrap(&font_bold, 10, y + 3, 196, 1, st_alts[i].name, C_TXT);
+            int now = i == st_alt_now(), tw = now ? text_w(&font_small, "✓ en vigueur") + 10 : 0;
+            round_border(4, y, 312, rh - 4, 6, st_alt_on == i ? C_BORDER : C_SURF, now ? C_OK : C_BORDER);
+            text_wrap(&font_bold, 10, y + 3, 196 - tw, 1, st_alts[i].name, C_TXT);
+            if (now) {                       /* the look in force is this one (user 2026-12-10) */
+                round_rect(204 - tw, y + 4, tw, 14, 6, C_OK);
+                text(&font_small, 209 - tw, y + 4, "✓ en vigueur", RGB(255, 255, 255));
+            }
             text_wrap(&font_small, 10, y + 20, 196, st_nalts > 3 ? 1 : 2, st_alts[i].note, C_MUTED);
             button(208, by, 48, 26, "Voir", st_alt_on == i ? 1 : 0);
             button(260, by, 52, 26, "Choisir", 3);
         }
         button(8, 184, 98, 24, "En vigueur", 0); button(110, 184, 98, 24, "↶ Annuler", 0);
         button(212, 184, 100, 24, "Duel ▶", st_nalts ? 3 : 1);
-        text_wrap(&font_small, 10, 212, 300, 1, st_look[0] ? st_look : "réglage en vigueur", C_MUTED);
+        text_wrap(&font_small, 10, 212, 300, 1, st_look_line("réglage en vigueur"), C_MUTED);
         text_wrap(&font_small, 10, 225, 300, 1, "Voir : aperçu ici. Choisir : le look. Duel : à l'aveugle.", C_MUTED);
         return;
     }
-    if (st_look_more) {                      /* the PS1-side transforms (look.py: crisp, light, seams, features) */
+    if (st_look_more) {                      /* the PS1-side transforms (look.py: crisp, light, seams, features, relight) */
         text(&font_bold, 10, 31, "Aplats", C_TXT);
         button(150, 26, 78, 24, "− moins", 0); button(234, 26, 78, 24, "+ plus", 0);
         text(&font_bold, 10, 57, "Lumière", C_TXT);
         button(150, 52, 78, 24, "◀ gauche", 0); button(234, 52, 78, 24, "droite ▶", 0);
-        text(&font_bold, 10, 83, "Traits matières", C_TXT);
-        button(150, 78, 162, 24, st_lp.seams ? "✓ oui" : "✕ non", 0);
+        text(&font_bold, 10, 83, "Traits · contour", C_TXT);   /* seams, the decor's white silhouette */
+        button(150, 78, 78, 24, st_lp.seams ? "✓ traits" : "✕ traits", 0);
+        button(234, 78, 78, 24, st_outline_on() ? "✓ contour" : "✕ contour", 0);
         text(&font_bold, 10, 109, "Éléments", C_TXT);          /* doors, windows, timber: their own page */
         button(150, 104, 162, 24, "Régler ▶", 0);
-        text(&font_bold, 10, 135, "Contour décor", C_TXT);
-        button(150, 130, 162, 24, st_outline_on() ? "✓ oui" : "✕ non", 0);
+        {                                                      /* look relight: the wall facings evened out */
+            char t[32];
+            snprintf(t, sizeof t, "Éclairage %d %%", (int)(st_lp.relight * 100 + .5));
+            text(&font_bold, 10, 135, t, C_TXT);
+        }
+        button(150, 130, 50, 24, "− PS1", 0); button(204, 130, 50, 24, "+ égal", 0);
+        {                                                      /* the master view: none, 0-3 */
+            char t[16];
+            snprintf(t, sizeof t, st_lp.relight_view < 0 ? "vue —" : "vue %d", st_lp.relight_view);
+            button(258, 130, 54, 24, t, 0);
+        }
         text(&font_bold, 10, 161, "Volumes · plis", C_TXT);    /* look.VOLUMES: 3D lines where the greys fuse */
         button(150, 156, 100, 24, st_lp.volumes == 2 ? "+ plis" : st_lp.volumes ? "silhouettes" : "✕ non", 0);
         button(254, 156, 58, 24, st_lp.fold == 1 ? "1 gris" : st_lp.fold == 2 ? "2 gris" : "plein", 0);   /* look fold */
@@ -1118,7 +1338,7 @@ static void studio_draw_look(void)
                      st_water == 2 ? "rapide" : st_water == 1 ? "lente" : st_water == 4 ? "cascade" : st_water == 3 ? "figée" : "aucune");
             button(156, 184, 156, 24, w, 0);
         }
-        text_wrap(&font_small, 10, 212, 300, 1, st_look[0] ? st_look : "réglage en vigueur : renvoie la carte depuis le PC", C_MUTED);
+        text_wrap(&font_small, 10, 212, 300, 1, st_look_line("réglage en vigueur : renvoie la carte depuis le PC"), C_MUTED);
         text_wrap(&font_small, 10, 225, 300, 1, "Transformations du PS1 avant les 4 gris : calculées ici.", C_MUTED);
         return;
     }
@@ -1136,7 +1356,7 @@ static void studio_draw_look(void)
     button(84, 156, 74, 24, "C2", 0); button(162, 156, 74, 24, "C2 clair", 0); button(240, 156, 74, 24, "Plat", 0);
     button(8, 184, 98, 24, "↶ Annuler", 0); button(110, 184, 98, 24, "↷ Rétablir", 0);
     { char t[24]; snprintf(t, sizeof t, "Proposés (%d)", st_nalts); button(212, 184, 100, 24, t, st_nalts ? 1 : 0); }
-    text_wrap(&font_small, 10, 212, 300, 1, st_look[0] ? st_look : "réglage en vigueur : renvoie la carte depuis le PC", C_MUTED);
+    text_wrap(&font_small, 10, 212, 300, 1, st_look_line("réglage en vigueur : renvoie la carte depuis le PC"), C_MUTED);
     text_wrap(&font_small, 10, 225, 300, 1, "Chaque réglage redessine les vues TI ici, puis part au PC (annulable).", C_MUTED);
 }
 
@@ -1145,10 +1365,20 @@ static void studio_draw_look(void)
 static void st_spinner(void)
 {
     char t[64];
-    int i, w, x, y = ST_BAR - 22;
-    if (!st_busy || st_stale) return;
-    if (st_want >= 0) snprintf(t, sizeof t, "Le PC prépare la carte %03d…", st_want);
-    else snprintf(t, sizeof t, "Le PC applique (%d)…", st_busy);
+    int i, w, x, y = ST_BAR - 22, up = st_busy && !st_stale, down = st_tick < st_rx_until;
+    int long_ = st_busy_age > 60 * 3;           /* three seconds without an answer: then say what */
+    if (!up && !down) return;
+    t[0] = 0;
+    if (up && st_want >= 0) snprintf(t, sizeof t, "Le PC prépare la carte %03d…", st_want);   /* important */
+    else if (up && st_trial_wait) snprintf(t, sizeof t, "Rip + test en cours sur le PC…");
+    else if (up && long_) snprintf(t, sizeof t, st_busy <= st_saving ? "Sauvegarde sur le PC (%d)…" : "Le PC applique (%d)…", st_busy);
+    if (!t[0]) {                                /* the usual: an arrow, nothing to read (user 2026-12-10) */
+        w = (up && down ? 30 : 18); x = BOT_W - w - 4;
+        round_rect(x, y + 2, w, 16, 7, RGB(20, 20, 24));
+        if (up) text(&font_small, x + 5, y + 3, "▲", C_ACCENT);
+        if (down) text(&font_small, x + (up ? 17 : 5), y + 3, "▼", C_OK);
+        return;
+    }
     w = text_w(&font_small, t) + 34; x = BOT_W - w - 4;
     round_rect(x, y, w, 18, 8, RGB(20, 20, 24));
     for (i = 0; i < 8; i++) {
@@ -1170,6 +1400,7 @@ static void studio_draw_page(void)
     if (st_page == 4) { fill(0, 0, BOT_W, SCR_H, C_BG); studio_draw_notes(); return; }
     if (st_page == 5) { fill(0, 0, BOT_W, SCR_H, C_BG); studio_draw_look(); return; }
     if (st_page == 6) { studio_draw_duel(); return; }
+    if (st_page == 7) { fill(0, 0, BOT_W, SCR_H, C_BG); studio_draw_result(); return; }
     if (st_page == 3) {
         st_ensemble(st_swap ? 0 : 1, 0, 0, BOT_W, ST_BAR);
         fill(0, ST_BAR, BOT_W, SCR_H - ST_BAR, C_BG);
@@ -1208,7 +1439,7 @@ static void studio_open(void)
     panel = P_STUDIO;
     if (was == st_map) {                     /* the PC refreshed the same map: the view stays */
         if (st_page == 2) st_page = 0;
-        st_say(st_news[0] ? st_news : "Mis à jour depuis le PC");
+        if (st_news[0]) st_say(st_news);           /* else the ▼ said it (user 2026-12-10) */
         st_news[0] = 0;
     } else {
         st_trial_wait = 0; st_news[0] = 0;
@@ -1229,7 +1460,7 @@ static void studio_open_menu(void)
     studio_open();
     if (panel != P_STUDIO) return;
     for (i = 0; i < st_nmaps && st_maps[i].map != st_map; i++) {}
-    if (i == st_nmaps || strcmp(st_maps[i].state, "en cours")) { st_page = 2; st_status_left = 0; st_dirty_top = 1; bot_dirty = 1; }
+    if (i == st_nmaps || (strcmp(st_maps[i].state, "en cours") && strcmp(st_maps[i].state, "à revoir"))) { st_page = 2; st_status_left = 0; st_dirty_top = 1; bot_dirty = 1; }
 }
 
 static void studio_close(void)
@@ -1355,6 +1586,7 @@ static void st_water_next(void)
     char v[16];
     snprintf(v, sizeof v, "%s/%s", i >= 2 ? "light" : "dark", i & 1 ? "rapid" : "still");
     if (st_out("water", "value", v, NULL, NULL, 0, NULL)) { st_say("écriture SD impossible"); return; }
+    st_saving++;                                 /* the animation is the console's: the PC only saves it */
     st_water = (i & 1) + 1; st_water_lit = i >= 2; st_water_key = -1; st_dirty_top = 1;
     st_say(i == 0 ? "Eau sombre, lente" : i == 1 ? "Eau sombre, rapide" : i == 2 ? "Eau claire, lente" : "Eau claire, rapide");
 }
@@ -1391,6 +1623,16 @@ static void studio_touch(int x, int y, int down_edge)
             int j = i - st_maps_top;
             if (hit(x, y, 4 + (j & 1) * 158, 30 + (j >> 1) * 26, 154, 23)) { st_ask(st_maps[i].map); break; }
         }
+        if (hit(x, y, 4, 190, 102, 24)) {             /* Envoyer: the taps queued go now, the PC takes them in 2 s */
+            int n;
+            st_look_flush();
+            n = st_pending();
+            st_say(n ? "Envoyé : le PC relève les envois en attente (toutes les 2 s)" : "Rien en attente : tout est déjà sur le PC");
+        }
+        if (hit(x, y, 110, 190, 102, 24) && st_map >= 0) {   /* Recevoir: the PC sends the map again, whole */
+            st_look_flush();
+            if (!st_out("refresh", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Demandé au PC : la carte revient entière à la prochaine synchro");
+        }
         bot_dirty = 1;
         return;
     }
@@ -1403,6 +1645,10 @@ static void studio_touch(int x, int y, int down_edge)
         }
         else if (st_look_more == 3) {
             int i;
+            if (!st_nalts && !st_ask_looks && hit(x, y, 60, 80, 200, 30)) {   /* looks proposed, by Claude */
+                if (st_out("ask", "what", "looks", NULL, NULL, 0, NULL)) st_say("écriture SD impossible");
+                else { st_ask_looks = 1; st_say("Looks demandés à Claude"); }
+            }
             for (i = 0; i < st_nalts; i++) {
                 int rh = st_nalts > 3 ? 38 : 51, yy = 28 + i * rh + (rh - 30) / 2 - 10;
                 char said[96];
@@ -1478,12 +1724,20 @@ static void studio_touch(int x, int y, int down_edge)
             else if (hit(x, y, 234, 26, 78, 24)) st_look_step("crisp+", "Plus d'aplats (textures moins grises)");
             else if (hit(x, y, 150, 52, 78, 24)) st_look_step("light+", "Lumière vers la gauche");
             else if (hit(x, y, 234, 52, 78, 24)) st_look_step("light-", "Lumière vers la droite");
-            else if (hit(x, y, 150, 78, 162, 24))
+            else if (hit(x, y, 150, 78, 78, 24))
                 st_look_step(st_lp.seams ? "seams=off" : "seams=on", st_lp.seams ? "Sans traits de matières" : "Traits aux frontières des matières");
-            else if (hit(x, y, 150, 104, 162, 24)) { st_look_more = 2; st_dirty_top = 1; }
-            else if (hit(x, y, 150, 130, 162, 24))
+            else if (hit(x, y, 234, 78, 78, 24))
                 st_look_step(st_outline_on() ? "outline=off" : "outline=on",
                              st_outline_on() ? "Sans contour blanc du décor" : "Contour blanc du décor (arbustes, cactus)");
+            else if (hit(x, y, 150, 104, 162, 24)) { st_look_more = 2; st_dirty_top = 1; }
+            else if (hit(x, y, 150, 130, 50, 24)) st_look_step("relight-", "Éclairage plus proche du PS1");
+            else if (hit(x, y, 204, 130, 50, 24)) st_look_step("relight+", "Murs à l'ombre éclaircis (éclairage égalisé)");
+            else if (hit(x, y, 258, 130, 54, 24)) {        /* the master view: — -> 0 -> 1 -> 2 -> 3 -> — */
+                static const char *const mw[] = {"master=0", "master=1", "master=2", "master=3", "master=-1"};
+                static const char *const mmsg[] = {"Vue 0 maîtresse : les autres vues éclairées comme elle", "Vue 1 maîtresse",
+                                                 "Vue 2 maîtresse", "Vue 3 maîtresse", "Plus de vue maîtresse : éclairage par orientation"};
+                st_look_step(mw[st_lp.relight_view + 1], mmsg[st_lp.relight_view + 1]);
+            }
             else if (hit(x, y, 254, 156, 58, 24))          /* a fold's line: plein -> 2 gris -> 1 gris -> plein */
                 st_look_step(st_lp.fold == 3 ? "fold=2" : st_lp.fold == 2 ? "fold=1" : "fold=3",
                              st_lp.fold == 3 ? "Plis : 2 gris" : st_lp.fold == 2 ? "Plis : 1 gris" : "Plis : plein");
@@ -1513,15 +1767,36 @@ static void studio_touch(int x, int y, int down_edge)
         bot_dirty = 1;
         return;
     }
+    if (st_page == 7) {
+        if (hit(x, y, 262, 3, 54, 20)) { st_page = 1; bot_dirty = 1; }
+        return;
+    }
     if (st_page == 4) {
         int row;
         if (hit(x, y, 262, 3, 54, 20)) { st_page = 1; bot_dirty = 1; return; }
         if (hit(x, y, 170, 3, 40, 20) && st_notes_top > 0) st_notes_top -= ST_NOTE_ROWS;
         if (hit(x, y, 214, 3, 40, 20) && st_notes_top + ST_NOTE_ROWS < st_npins) st_notes_top += ST_NOTE_ROWS;
         if (st_notes_top < 0) st_notes_top = 0;
+        {
+            int i, open = 0;
+            for (i = 0; i < st_npins; i++) open += q_open(&st_pins[i]);
+            if (open && !st_ask_notes && hit(x, y, 4, 212, 150, 22)) {   /* every open note to Claude */
+                if (st_out("ask", "what", "notes", NULL, NULL, 0, NULL)) st_say("écriture SD impossible");
+                else { st_ask_notes = 1; st_say("Toutes les notes demandées à Claude"); }
+                bot_dirty = 1;
+                return;
+            }
+        }
         for (row = 0; row < ST_NOTE_ROWS; row++) {
             int i = st_npins - 1 - st_notes_top - row;
             if (i < 0) break;
+            if (q_open(&st_pins[i]) && !st_pins[i].asked && !st_ask_notes && hit(x, y, 258, 30 + row * 46 + 2, 54, 18)) {
+                char v[12];
+                snprintf(v, sizeof v, "%d", st_pins[i].id);
+                if (st_out("ask", "what", "note", "note", v, 0, NULL)) st_say("écriture SD impossible");
+                else { st_pins[i].asked = 1; st_say("Note demandée à Claude : la session ouverte y répond"); }
+                break;
+            }
             if (hit(x, y, 4, 30 + row * 46, 312, 43)) { st_set_rot(st_pins[i].rot); st_page = 0; break; }
         }
         bot_dirty = 1;
@@ -1553,6 +1828,7 @@ static void studio_touch(int x, int y, int down_edge)
             if (hit(x, y, 234, yy + 4, 38, 26)) { st_decide(i, "approved"); break; }
             if (hit(x, y, 276, yy + 4, 38, 26)) { st_decide(i, "rejected"); break; }
         }
+        if (st_ntr && hit(x, y, 4, 182, 208, 20)) { st_page = 7; bot_dirty = 1; return; }   /* the Résultat page */
         if (hit(x, y, 216, 182, 100, 20) && !st_out("trial", NULL, NULL, NULL, NULL, 0, NULL)) {
             st_trial_wait = 1;                       /* the line is said when trial.txt changes */
             st_back_waiting("Rip + test : le PC rippe la carte et joue 6 contre 6 (~30 s)…", "");
@@ -1561,7 +1837,7 @@ static void studio_touch(int x, int y, int down_edge)
             st_back_waiting("Carte rippée : le PC l'enregistre…", "✓ Carte rippée, enregistrée sur le PC");
         if (hit(x, y, 110, 204, 100, 28) && !st_out("progress", "state", "approved", NULL, NULL, 0, NULL))
             st_back_waiting("Carte validée : le PC l'enregistre…", "✓ Carte validée, enregistrée sur le PC");
-        if (hit(x, y, 216, 204, 100, 28) && !st_out("progress", "state", "wip", NULL, NULL, 0, NULL))
+        if (hit(x, y, 216, 204, 100, 28) && !st_out("progress", "state", "rejected", NULL, NULL, 0, NULL))
             st_back_waiting("Carte à revoir : le PC l'enregistre…", "✓ Carte à revoir, enregistrée sur le PC");
         bot_dirty = 1;
         return;
@@ -1602,6 +1878,7 @@ static int st_look_apply(const char *what)
     if (!strcmp(what, "outline=auto")) { st_lp.outline = -1; return 1; }
     if (!strcmp(what, "seams=on") || !strcmp(what, "seams=off")) { st_lp.seams = what[7] == 'n'; return 1; }
     if (!strncmp(what, "fold=", 5)) { st_lp.fold = atoi(what + 5); return 1; }
+    if (!strncmp(what, "master=", 7)) { st_lp.relight_view = atoi(what + 7); return 1; }   /* look relight_view */
     if (!strncmp(what, "volumes=", 8)) { st_lp.volumes = !strcmp(what + 8, "folds") ? 2 : !strcmp(what + 8, "sil"); return 1; }
     if (!strncmp(what, "features=", 9)) {
         const char *v = what + 9;
@@ -1635,6 +1912,7 @@ static int st_look_apply(const char *what)
     else if (!strncmp(what, "matter", 6)) { v = &st_lp.matter; d = .25; lo = 0; hi = 1; }
     else if (!strncmp(what, "crisp", 5)) { v = &st_lp.crisp; d = .25; lo = 0; hi = 1; }
     else if (!strncmp(what, "light", 5)) { v = &st_lp.light; d = 1; lo = -2; hi = 2; }
+    else if (!strncmp(what, "relight", 7)) { v = &st_lp.relight; d = .25; lo = 0; hi = 1; }
     if (!v) return 0;
     if (what[strlen(what) - 1] == '-') d = -d;
     *v += d;
@@ -1648,6 +1926,19 @@ static void st_look_step(const char *what, const char *said)
     char t[200], s[160];
     int here = st_lp_ok && st_look_apply(what) && st_local_look();
     if (here) st_describe();
+    if (here && !st_look_q[0] && strncmp(what, "pick=", 5)) {
+        /* drawn here: only the state is sent, once a minute (user 2026-12-10: "envoie une fois
+           par minute ... qu'un snapshot de ce qu'il y a actuellement, si ça a changé"); a
+           preview tapped becomes the look */
+        st_lp_force = st_lp; st_alt_on = st_prop_on = -1;
+        if (!st_lp_dirty) st_lp_dirty_at = st_tick;
+        st_lp_dirty = 1; st_lp_taps++;
+        snprintf(t, sizeof t, "%s (au PC dans la minute)", said);
+        st_say(t);
+        return;
+    }
+    st_look_snap();                              /* the state before the step the PC computes */
+    st_look_here &= here;
     snprintf(s, sizeof s, "%s%s", said, here ? "" : " : le PC renvoie les vues TI");
     said = s;
     if (!strcmp(what, "reset")) st_look_q[0] = 0, st_look_n = 0;   /* a reset drops the taps before it */
@@ -1659,11 +1950,29 @@ static void st_look_step(const char *what, const char *said)
     else st_say(said);
 }
 
+/* the look as it stands, to the PC when it differs from the PC's (look.snapshot): one
+   decision for a minute of taps */
+static void st_look_snap(void)
+{
+    char w[512], n[12];
+    const LookParams *cur = st_alt_on >= 0 || st_prop_on >= 0 ? &st_lp_force : &st_lp;   /* not a preview */
+    if (!st_lp_dirty) return;
+    st_lp_dirty = 0;
+    if (st_lp_same(cur, &st_lp_sent)) { st_lp_taps = 0; return; }   /* back where the PC is */
+    if (lookkit_wire(cur, w, sizeof w)) { st_say("look trop long pour l'envoi"); return; }
+    snprintf(n, sizeof n, "%d", st_lp_taps);
+    if (st_out("lookset", "value", w, "taps", n, 0, NULL)) { st_say("écriture SD impossible"); return; }
+    st_saving++;                                 /* the picture is the console's: the PC only saves it */
+    st_lp_sent = *cur; st_lp_taps = 0;
+}
+
 static void st_look_flush(void)
 {
+    st_look_snap();
     if (!st_look_q[0]) return;
     if (st_out("look", "what", st_look_q, NULL, NULL, 0, NULL)) st_say("écriture SD impossible");
-    st_look_q[0] = 0; st_look_n = 0;
+    else if (st_look_here) st_saving++;
+    st_look_q[0] = 0; st_look_n = 0; st_look_here = 1;
 }
 
 static void st_quit(void)
@@ -1687,9 +1996,11 @@ static void studio_keys(u32 down, u32 held)
     if (st_drag && !(held & KEY_TOUCH)) st_stroke_end();             /* the stylus lifted */
     if (st_status_left > 0 && --st_status_left == 0) bot_dirty = 1;   /* the strip leaves the picture */
     if (st_look_q[0] && st_tick - st_look_at > 60) st_look_flush();   /* a second without a tap */
+    if (st_lp_dirty && st_tick - st_lp_dirty_at > ST_SNAP_FRAMES) st_look_snap();   /* a minute after the first tap */
     if (++st_tick % 30 == 0) {                                       /* the spinner: twice a second */
         int b = st_pending() + (st_want >= 0);
         if (b != st_busy) { st_busy = b; st_busy_age = 0; st_stale = 0; bot_dirty = 1; }
+        if (st_saving > b) st_saving = b;
         if (!b && st_confirm[0]) { st_say(st_confirm); st_confirm[0] = 0; st_dirty_top = 1; }
         else if (b && !st_stale && (st_busy_age += 30) > 60 * 45) {  /* 45 s without an answer */
             st_stale = 1; bot_dirty = 1;
@@ -1697,6 +2008,8 @@ static void studio_keys(u32 down, u32 held)
         }
     }
     if (st_busy && !st_stale && st_tick % 4 == 0) bot_dirty = 1;
+    if (api_studio_rx != st_rx_seen) { st_rx_seen = api_studio_rx; st_rx_until = st_tick + 60; bot_dirty = 1; }   /* ▼ */
+    else if (st_tick == st_rx_until) bot_dirty = 1;
     if (st_water && st_kit[st_rot].W) {                               /* the water's next frame */
         int t = st_tick >> 1, key = st_water == 4 ? t >> 1 : st_water == 3 ? 0 : t >> (st_water == 2 ? 2 : 3);
         if (key != st_water_key) {                                     /* the screen the TI view is on */
@@ -1734,7 +2047,7 @@ static void studio_keys(u32 down, u32 held)
     if (down & KEY_SELECT) { st_page = st_page == 3 ? 0 : 3; st_dirty_top = 1; bot_dirty = 1; }
     if (down & KEY_A) { st_page = st_page == 5 ? 0 : 5; st_dirty_top = 1; bot_dirty = 1; }
     if (down & KEY_B) {
-        if (st_page == 4) st_page = 1;
+        if (st_page == 4 || st_page == 7) st_page = 1;
         else if (st_page == 6) st_page = 5;
         else if (st_page) st_page = 0;
         else if (st_pin_x >= 0) { st_say(st_rn ? "Zone effacée" : "Point retiré"); st_pin_x = st_pin_y = -1; st_rn = 0; }

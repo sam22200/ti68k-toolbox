@@ -44,23 +44,27 @@ LOOKS = [{}, dict(contrast=.35), dict(brightness=-2), dict(brightness=3, contras
          dict(matter=.5, crisp=.5, light=1, seams=1, features=2, colour=-1, offsets={'2': 1}, elements={'P4': 'contour'}),
          dict(volumes=1), dict(volumes=2), dict(volumes=2, style='c2-light', colour=1), dict(volumes=2, style='flat', rim=3),
          dict(volumes=1, features=1, outline=1, seams=1, light=-1), dict(volumes=2, fold=1),
-         dict(volumes=2, fold=2, style='c2-light'), dict(volumes=2, fold=1, style='flat', colour=-1), dict(volumes=1, fold=1)]
+         dict(volumes=2, fold=2, style='c2-light'), dict(volumes=2, fold=1, style='flat', colour=-1), dict(volumes=1, fold=1),
+         dict(relight=0), dict(relight=1), dict(relight=.25, light=1, colour=1, shadow=1),
+         dict(relight=.75, matter=.5, crisp=.5, style='c2-light'),
+         dict(relight_view=0), dict(relight_view=0, relight=1), dict(relight_view=3, relight=.25, light=-1, colour=1),
+         dict(relight_view=2, relight=1, shadow=-1, style='flat'), dict(relight_view=1, relight=0)]
 WATER_MODES = ('none', 'still', 'rapid', 'static', 'falls')
 WATERS = [('still', 'dark', 0), ('still', 'dark', 9), ('rapid', 'light', 4), ('static', 'dark', 37),
           ('falls', 'light', 51), ('falls', 'dark', 2), ('none', 'dark', 3)]   # mode, tone, frame
-CASES = [(22, 0), (22, 1), (22, 2), (22, 3), (56, 0), (56, 1), (74, 0), (83, 1), (28, 2), (76, 0)]
+CASES = [(22, 0), (22, 1), (22, 2), (22, 3), (56, 0), (56, 1), (74, 0), (83, 1), (28, 2), (76, 0), (50, 2)]
 
 
 def line(p):
     p = look.normal(p)
     offs = sorted(p['offsets'].items())
     els = list(p['elements'].items())
-    return 'L %d %r %r %r %r %d %d %r %r %r %d %d %d%s %d%s %d %d\n' % (
+    return 'L %d %r %r %r %r %d %d %r %r %r %d %d %d%s %d%s %d %d %r %d\n' % (
         STYLES.index(p['style']), p['contrast'], p['brightness'], p['shadow'], p['colour'],
         -1 if p['rim'] is None else p['rim'], -1 if p['outline'] is None else p['outline'], p['matter'],
         p['crisp'], p['light'], p['seams'], p['features'], len(offs),
         ''.join(' %s %d' % kv for kv in offs), len(els), ''.join(' %s %d' % (n, look.TREATMENTS.index(t)) for n, t in els),
-        p['volumes'], p['fold'])
+        p['volumes'], p['fold'], p['relight'], p['relight_view'])
 
 
 def main():
@@ -97,10 +101,18 @@ def main():
         subprocess.run(['gcc', '-O2', '-Wall', '-o', str(cbin), str(ROOT / 'tools/ti3ds/test/lookkit_test.c'), '-lz',
                         '-lm'], check=True)
         bad = 0
+        sent = [p for m, rot in CASES for p in ([dict(q, style='bank') for q in LOOKS] if (m, rot) in ((56, 0), (22, 3)) else LOOKS)]
         for cmd in ([str(cbin), str(tmp / 'cases.txt')],
                     ['node', str(HERE / 'web/test_lookkit.mjs'), str(tmp / 'cases.txt')]):
             r = subprocess.run(cmd, capture_output=True, text=True)
-            print(r.stdout.strip())
+            wires = [x.split(' ', 2) for x in r.stdout.splitlines() if x.startswith('WIRE ')]
+            for _, i, w in wires:                    # the console's snapshot: its look, read back by the PC
+                if look.from_wire(w) != look.normal(sent[int(i)]):
+                    print('C wire %s: %s is not %r' % (i, w, sent[int(i)]))
+                    bad += 1
+            if wires:
+                print('lookkit C wire: %d looks read back' % len(wires))
+            print('\n'.join(x for x in r.stdout.splitlines() if not x.startswith('WIRE ')))
             if r.returncode:
                 print(r.stderr.strip())
                 bad += 1

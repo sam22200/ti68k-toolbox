@@ -18,6 +18,7 @@ stamp the client polls). JSON in and out, PNG for pictures, stdlib only, like ti
   POST /api/maps/N/annotations         {view: 'ti:2', x, y, text, kind, region?} (x, y null: the whole
                                        map; region [[x, y], ...]: an outlined area)
   POST /api/maps/N/annotations/ID      {text?, state?}  (a reply, done / open)
+  POST /api/maps/N/ask                 {what: note|notes|looks, note?}: a request to Claude (ms.ask)
   POST /api/maps/N/decisions           {key, value, state?, note?}
   POST /api/maps/N/decisions/KEY       {state: approved|locked|rejected}
   POST /api/maps/N/units               {units: [...]}
@@ -132,7 +133,10 @@ class Handler(BaseHTTPRequestHandler):
             m = re.fullmatch(r'/api/maps/(\d+)', p)
             if m:
                 n = int(m[1])
-                return self.send(200, dict(record=ms.record(n), verdict=ms.verdict(n)))
+                import look, trial
+                rec = ms.record(n)                # + the trial's Résultat rows, the proposed look in force
+                return self.send(200, dict(record=rec, verdict=ms.verdict(n), look_name=look.current_name(n, rec),
+                                           trial_report=trial.report(rec['trial']) if rec.get('trial') else None))
             m = re.fullmatch(r'/api/maps/(\d+)/duel', p)
             if m:                                    # the blind duel: the round to judge, no names
                 import duel
@@ -200,6 +204,9 @@ class Handler(BaseHTTPRequestHandler):
                     finally:
                         trial.LOCK.release()
                 return self.send(200, job(run))
+        m = re.fullmatch(r'/api/maps/(\d+)/ask', p)
+        if m:                                 # a request to the open Claude session (ms.ask)
+            return self.send(200, ms.ask(int(m[1]), b['what'], b.get('note'), b.get('author', 'user')))
         m = re.fullmatch(r'/api/maps/(\d+)/duel/(start|vote|undo|clear)', p)
         if m:
             import duel

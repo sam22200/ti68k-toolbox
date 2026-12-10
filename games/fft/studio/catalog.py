@@ -30,9 +30,9 @@ PACKS = (('I', 0), ('II-A', 14), ('II-B', 25), ('III-A', 30), ('III-B', 35), ('I
          ('IV-B', 47), ('IV-C', 52))
 PACK_ENDS = {'I': 'Zeakden', 'II-A': 'Goug', 'II-B': 'Lionel', 'III-A': 'Orbonne',
              'III-B': 'Riovanes', 'IV-A': 'Bethla', 'IV-B': 'Igros', 'IV-C': 'la fin'}
-STATES = ('todo', 'wip', 'ripped', 'approved', 'shipped')
-STATE_FR = dict(todo='à faire', wip='en cours', ripped='rippée', approved='validée',
-                shipped='livrée')
+STATES = ('todo', 'wip', 'rejected', 'ripped', 'approved', 'shipped')
+STATE_FR = dict(todo='à faire', wip='en cours', rejected='à revoir', ripped='rippée', approved='validée',
+                shipped='livrée')     # rejected: the console's / web's "À revoir" (user 2026-12-10)
 KINDS = ('story', 'random', 'both', 'scene', 'optional', 'other')
 TAGS = ('ville', 'château', 'intérieur', 'forêt', 'plaine', 'désert', 'montagne', 'marais',
         'mine', 'ruines', 'église', 'cimetière', 'eau', 'cascade', 'neige', 'pont', 'toits',
@@ -345,6 +345,20 @@ COMBAT = ('story', 'random', 'both', 'optional')
 CAMPAIGN = ('story', 'random', 'both')
 
 
+def flags(m):
+    """What the map's record holds beyond its rip state, for the list's pictos (user
+    2026-12-10): the proposals waiting (looks proposed, decisions Claude proposed), the last
+    Rip + test (passed or not) and the proposed look in force by name."""
+    import look
+    rec = ms.record(m)
+    tr = rec.get('trial') or {}
+    return dict(looks=len(rec.get('looks', [])),
+                proposed=sum(d.get('state') == 'proposed' for d in rec['decisions'].values()),
+                trial=tr.get('passed') if tr else None, trial_at=tr.get('at'),
+                ripped=bool((tr.get('sizes') or {}).get('real')),
+                look_name=look.current_name(m, rec))
+
+
 def catalog():
     """Everything the selection page shows: every map merged with its notes, rip state,
     inventory light and effort; the progress per pack; the next map to rip."""
@@ -361,13 +375,14 @@ def catalog():
         e.update(state=p['state'], state_at=p.get('at'), light=i['light'], items=i['items'],
                  in_studio=e['map'] in studio, thumb=thumb_path(e['map']).exists())
         e['effort'] = effort(e, i['items'])
+        e['flags'] = flags(e['map']) if e['in_studio'] else {}
         e['ripper'] = e['kind'] in COMBAT
         rows.append(e)
     order = {p: k for k, (p, _) in enumerate(PACKS)}
     camp = [r for r in rows if r['kind'] in CAMPAIGN and r['pack']]
     camp.sort(key=lambda r: (order[r['pack']], r['order'] or 0, r['map']))
     done = lambda r: r['state'] in ('approved', 'shipped')
-    nxt = next((r for r in camp if r['state'] == 'wip'), None) or next((r for r in camp if not done(r)), None)
+    nxt = next((r for r in camp if r['state'] in ('wip', 'rejected')), None) or next((r for r in camp if not done(r)), None)
     packs = []
     for p, first in PACKS:
         mine = [r for r in camp if r['pack'] == p]

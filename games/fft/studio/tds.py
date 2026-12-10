@@ -87,14 +87,15 @@ def signature(m):
     pics = json.dumps([{k: ms.decision(m, k) for k in rec['decisions']}, rec['units']], sort_keys=True, default=str)
     import catalog as cat                    # the rip state too: Validée / À revoir on the console
     text = json.dumps([rec['annotations'], rec['decisions'], cat.progress().get(str(m)), rec.get('looks'), rec.get('duel'),
-                       rec.get('trial', {}).get('at')],
+                       rec.get('trial', {}).get('at'), rec.get('asks')],
                       sort_keys=True, default=str)
     return _sha(pics.encode()), _sha(text.encode())
 
 
 def maps_list(shown=None, v=None):
     """studio/maps.txt: every map of the catalogue the console can ask for, in campaign order
-    (map TAB light TAB name TAB rip state TAB pack); the light is the Studio's verdict for the
+    (map TAB light TAB name TAB rip state TAB pack TAB pictos); the pictos: L looks proposed,
+    P decisions proposed, T the last Rip + test passed / X failed, R really ripped; the light is the Studio's verdict for the
     maps it has open (and the one being sent, `shown` with its verdict `v`), else the
     inventory's."""
     import catalog as cat
@@ -108,8 +109,12 @@ def maps_list(shown=None, v=None):
                                             order.get(r['pack'], 99), r['order'] or 0, r['map']))
     if shown is not None and all(r['map'] != shown for r in rows):
         rows.append(dict(map=shown, name=v['name'], light=v['light'], state='todo', pack=''))
-    return ''.join('%d\t%s\t%s\t%s\t%s\n' % (r['map'], light.get(r['map'], r['light']), _flat(r['name'])[:40],
-                                              cat.STATE_FR.get(r['state'], r['state']), r.get('pack') or '-')
+    def pictos(f):
+        return ''.join(c for c, on in (('L', f.get('looks')), ('P', f.get('proposed')), ('T', f.get('trial') is True),
+                                       ('X', f.get('trial') is False), ('R', f.get('ripped'))) if on)
+    return ''.join('%d\t%s\t%s\t%s\t%s\t%s\n' % (r['map'], light.get(r['map'], r['light']), _flat(r['name'])[:40],
+                                                  cat.STATE_FR.get(r['state'], r['state']), r.get('pack') or '-',
+                                                  pictos(r.get('flags') or {}))
                    for r in rows[:ST_MAPS]).encode()
 
 
@@ -198,6 +203,8 @@ def payload(m, pictures=True):
                                                            _flat(d.get('author')), _flat(d.get('note'))[:110],
                                                            look.wire(d['value']) if k == 'look' and look.local(d['value']) else '')
                                  for k, d in rec['decisions'].items() if d.get('state') == 'proposed').encode()   # a look's wire: avant | après
+    files['asks.txt'] = ''.join('%s\t%s\n' % (x['what'], '' if x.get('note') is None else x['note'])
+                                for x in rec.get('asks', []) if x['state'] == 'pending').encode()   # waiting on Claude
     files['looks.txt'] = ''.join('%s\t%s\t%s\n' % (_flat(x['name'])[:40], look.wire(x['params']), _flat(x.get('note', ''))[:110])
                                  for x in rec.get('looks', [])[:4]).encode()   # the looks proposed (look.propose)
     d = rec.get('duel')                        # the blind duel, played on the console (duel.py)
@@ -205,8 +212,11 @@ def payload(m, pictures=True):
                          ''.join('C\t%s\t%s\n' % (_flat(c['name'])[:40], look.wire(c['params'])) for c in d['cands'])
                          + ''.join('R\t%d\t%d\t%d\t%d\n' % (r['a'], r['b'], r['rot'], r['left']) for r in d['rounds'])
                          + 'V\t%s\n' % ''.join(d['votes']) + 'I\t%d\n' % d.get('id', 0)).encode()
-    tr = rec.get('trial', {})                 # Rip + test's last result: its line, then its date
-    files['trial.txt'] = ('%s\n%s\n' % (_flat(tr.get('headline', '')), _flat(tr.get('at', '')))).encode()
+    tr = rec.get('trial', {})                 # Rip + test's last result: its line, its date, then the
+    import trial                              # Résultat page's rows (level TAB label TAB value)
+    files['trial.txt'] = ('%s\n%s\n' % (_flat(tr.get('headline', '')), _flat(tr.get('at', '')))
+                          + ''.join('%s\t%s\t%s\n' % (x['level'], _flat(x['label'])[:30], _flat(x['value'])[:150])
+                                    for x in (trial.report(tr) if tr else []))).encode()
     files['maps.txt'] = maps_list(m, v)
     files['info.txt'] = info(m, v, rec)
     import look
@@ -267,7 +277,7 @@ def pull(host=None):
     st, body = req(host, token, 'GET', '/fs/studio/out')
     if st != 200:                                      # no studio/out/ yet: nothing written
         return dict(applied=0, done=[], errors=[], want=None)
-    done, errors, want = [], [], None
+    done, errors, want, refresh = [], [], None, False
     for e in sorted(json.loads(body).get('entries', []), key=lambda e: e['name']):
         if e.get('dir'):
             continue
@@ -286,6 +296,9 @@ def pull(host=None):
             elif o['type'] == 'open':
                 want = int(o['want'])
                 done.append('map %03d asked for' % want)
+            elif o['type'] == 'refresh':               # the Cartes page's "Recevoir du PC": everything again
+                want, refresh = m, True
+                done.append('map %03d re-sent whole' % m)
             elif o['type'] == 'decision':
                 ms.set_state(m, o['key'], o['state'], 'user')
                 done.append('%s %s on %03d' % (o['key'], o['state'], m))
@@ -293,6 +306,10 @@ def pull(host=None):
                 import look
                 look.step(m, o['what'], 'user')
                 done.append('look %s on %03d' % (o['what'], m))
+            elif o['type'] == 'lookset':                # the Look page's state, once a minute when it changed
+                import look
+                done.append('look snapshot on %03d%s' % (m, '' if look.snapshot(m, o['value'], int(o.get('taps') or 0), 'user')
+                                                         else ' (unchanged)'))
             elif o['type'] == 'duel':                   # a blind duel's vote ('3:L': round 3, the top screen)
                 import duel
                 draw, _, v = o['vote'].rpartition('/')   # 'ID/3:L': the draw it was cast in
@@ -318,6 +335,9 @@ def pull(host=None):
                 ms.decide(m, 'water', w, 'user')
                 ms.decide(m, 'water_tone', tone, 'user')
                 done.append('water %s on %03d' % (o['value'], m))
+            elif o['type'] == 'ask':                    # "Claude ▶": a request to the open session
+                ms.ask(m, o['what'], o.get('note') or None, 'user')
+                done.append('ask %s on %03d' % (o['what'], m))
             elif o['type'] == 'progress':
                 catalog.set_progress(m, o['state'], 'user', 'depuis la 3DS')
                 done.append('state %s on %03d' % (o['state'], m))
@@ -329,7 +349,7 @@ def pull(host=None):
         req(host, token, 'DELETE', '/fs/studio/out/' + e['name'])
     if done:
         ms.event('pull-3ds', host=host, applied=done)
-    return dict(applied=len(done), done=done, errors=errors, want=want)
+    return dict(applied=len(done), done=done, errors=errors, want=want, refresh=refresh)
 
 
 def sync_once(host=None, follow=None):
@@ -341,6 +361,7 @@ def sync_once(host=None, follow=None):
     host, token = target(host)
     p = pull(host)
     st = state(host)
+    force = p.get('refresh', False)
     shown = st.get('map') if st.get('open') and st.get('map', -1) >= 0 else None
     if host not in SENT:
         code, raw = req(host, token, 'GET', '/fs/studio/sent.json')
@@ -357,7 +378,7 @@ def sync_once(host=None, follow=None):
         return dict(pulled=p, pushed=None)
     # the Studio screen opens by itself only when asked for; else it is refreshed if open
     return dict(pulled=p, pushed=push(m, host, open_=asked is not None or shown is not None,
-                                      pull_first=False, force=False))
+                                      pull_first=False, force=force))
 
 
 FOLLOW = {}          # host -> the map the web client last showed on the console

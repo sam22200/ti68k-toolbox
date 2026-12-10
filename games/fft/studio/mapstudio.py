@@ -708,7 +708,8 @@ def seed(m):
         'water': dict(value=s['water'], note=s['water_source'], **art) if s else
                  dict(zip(('value', 'note'), water_seed(m)), **art),
         'water_tone': dict(value='dark', note='the shipped water: texture split light/dark at its '
-                           'median, slow white glints (water-and-falls.md)', **art),
+                           'median, slow white glints (water-and-falls.md)', **art) if s else
+                      dict(value='light', note='lit water by default (user 2026-12-10: "clair et lente")', **art),
         'look': dict(value={'style': 'bank'} if m == 56 else {},
                      note='Orbonne ships the opening\'s own quantiser (opening_assets)' if m == 56 else
                      'C2, approved 2026-11-23: Gariland\'s recipe (studio/look.py)',
@@ -770,7 +771,7 @@ def record(m):
         if k not in rec['decisions']:            # a decision added after the record was made
             rec['decisions'][k] = fresh[k]
         d = rec['decisions'][k]
-        if k == 'water' and d.get('author') == 'approved art' and m not in SHIPPED:
+        if k in ('water', 'water_tone') and d.get('author') == 'approved art' and m not in SHIPPED:
             d.update(value=fresh[k]['value'], note=fresh[k]['note'])   # the seed follows the detection
         d['applied'] = m in SHIPPED and d.get('value') == fresh[k]['value']
         d['built'] = k in built and built[k] == d.get('value')
@@ -971,9 +972,69 @@ def annotate(m, view, x, y, text, kind='fix', author='user', region=None):
     return a
 
 
+ASKS = ('note', 'notes', 'looks')
+ASK_FR = dict(note='la note #%s', notes='toutes les notes ouvertes', looks='des looks proposés')
+
+
+def ask(m, what, note=None, author='user'):
+    """A button's request to Claude (user 2026-12-10, "session ouverte"): 'note' (one note,
+    its id), 'notes' (every open note of the map) or 'looks' (looks proposed for a map that has
+    none). Nothing runs here: the request waits in the record's `asks`, the open Claude Code
+    session watching `fft-studio asks --watch` takes it, on the user's plan. It closes itself
+    when Claude answers (reply: its note; the map's last open note: 'notes'; propose: 'looks')
+    or by `ask_done`. The same request twice while it waits is one."""
+    if what not in ASKS:
+        raise ValueError('ask %r: one of %s' % (what, ', '.join(ASKS)))
+    note = int(note) if what == 'note' else None
+    with _lock:
+        rec = record(m)
+        if note is not None and not any(a['id'] == note for a in rec['annotations']):
+            raise ValueError('no note #%d on map %d' % (note, m))
+        asks = rec.setdefault('asks', [])
+        same = next((x for x in asks if x['state'] == 'pending' and x['what'] == what and x.get('note') == note), None)
+        if same:
+            return same
+        x = dict(id=1 + max([y['id'] for y in asks] + [0]), what=what, note=note, author=author, at=now(),
+                 state='pending')
+        asks.append(x)
+        rec['asks'] = asks[-30:]
+        save(rec)
+    event('ask', map=m, id=x['id'], what=what, note=note, author=author)
+    return x
+
+
+def ask_done(m, what=None, note=None, ident=None, author='claude'):
+    """Close the waiting requests of map m: by id, or every one of `what` (and `note`).
+    Returns how many closed."""
+    with _lock:
+        rec = record(m)
+        n = 0
+        for x in rec.get('asks', []):
+            if x['state'] == 'pending' and (x['id'] == ident if ident is not None
+                                            else x['what'] == what and (note is None or x.get('note') == note)):
+                x.update(state='done', done_at=now(), done_by=author)
+                n += 1
+        if n:
+            save(rec)
+    if n:
+        event('ask-done', map=m, what=what, note=note, id=ident, author=author)
+    return n
+
+
+def asks(pending=True):
+    """Every request to Claude over the maps the Studio has: [(map, ask)], oldest first."""
+    out = []
+    for m in opened():
+        for x in record(m).get('asks', []):
+            if not pending or x['state'] == 'pending':
+                out.append((m, x))
+    return sorted(out, key=lambda r: r[1]['at'])
+
+
 def reply(m, n, text, author='claude', state=None):
     """A reply moves the note along: Claude's makes it 'answered' (the user's turn), the
-    user's re-opens it (Claude's turn); 'done' closes it either way."""
+    user's re-opens it (Claude's turn); 'done' closes it either way. Claude's closes the
+    requests about the note, and 'notes' once no note of the map is open."""
     if text and not state:
         state = 'answered' if author != 'user' else 'open'
     with _lock:
@@ -985,6 +1046,10 @@ def reply(m, n, text, author='claude', state=None):
             a['state'] = state
         save(rec)
     event('reply', map=m, id=n, author=author, state=state, text=text)
+    if author != 'user' or state == 'done':
+        ask_done(m, 'note', n, author=author)
+        if not any(x['state'] == 'open' for x in record(m)['annotations']):
+            ask_done(m, 'notes', author=author)
     return a
 
 

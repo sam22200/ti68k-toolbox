@@ -62,7 +62,14 @@ export async function parse(buf, inflate) {
   k.ring = k.version >= 4 ? u8.slice(o, o + n) : new Uint8Array(n); if (k.version >= 4) o += n;
   // the 3D breaks (look._breaks): bits 0-1 the right pair (1 silhouette, 2 fold), 2 the line
   // on the right pixel; 3-5 the same with the pixel below
-  k.brk = k.version >= 5 ? u8.slice(o, o + n) : new Uint8Array(n);
+  k.brk = k.version >= 5 ? u8.slice(o, o + n) : new Uint8Array(n); if (k.version >= 5) o += n;
+  // the lighting by facing (look.relight_tables): each wall pixel's facing (0 none), then the
+  // target's 101 percentiles and each facing's
+  k.facing = k.version >= 6 ? u8.slice(o, o + n) : new Uint8Array(n); if (k.version >= 6) o += n;
+  k.relight = k.version >= 6 ? new Float64Array(b.slice(o, o + 8 * 505)) : new Float64Array(505); if (k.version >= 6) o += 8 * 505;
+  // the master-view lighting (look.master_tables): this view's left and right walls'
+  // percentiles, then views 0-3's (-1: a side too small); the sides are marks 16 / 32
+  k.master = k.version >= 7 ? new Float64Array(b.slice(o, o + 8 * 1010)) : new Float64Array(1010).fill(-1);
   return k;
 }
 
@@ -74,6 +81,17 @@ export function percentile(sorted, pct) {
   return t >= 0.5 ? b - d * (1 - t) : a + d * t;
 }
 
+// look.relit: v through the table xp -> fp (101 values each at off), linearly between the
+// last entry at or below v and the next, clamped outside
+export function relit(v, t, xo, fo) {
+  if (v <= t[xo]) return t[fo];
+  if (v >= t[xo + 100]) return t[fo + 100];
+  let lo = 0, hi = 100;                        // t[xo+lo] <= v < t[xo+hi]
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (t[xo + mid] <= v) lo = mid; else hi = mid; }
+  const a = t[xo + lo], b = t[xo + lo + 1], r = (v - a) / (b - a);
+  return t[fo + lo] + r * (t[fo + lo + 1] - t[fo + lo]);
+}
+
 const quant = (s, q0, q1, q2) => s > q2 ? 0 : s > q1 ? 1 : s > q0 ? 2 : 3;
 
 // look: {style, contrast, brightness, shadow, colour, matter, crisp, light, seams, features, elements, offsets, rim,
@@ -81,7 +99,7 @@ const quant = (s, q0, q1, q2) => s > q2 ? 0 : s > q1 ? 1 : s > q0 ? 2 : 3;
 // window's greys 0..3 (rows x W), or null when the kit cannot compute it (other percentiles)
 export function render(k, look) {
   const W = k.W, top = k.top, rows = k.rows;
-  const p = {contrast: 0.65, brightness: 0, shadow: 0, colour: 0, matter: 0, crisp: 0, light: 0, seams: 0, features: 0, elements: {}, volumes: 0, fold: 3, style: 'c2', offsets: {}, rim: null, outline: null, ...look};
+  const p = {contrast: 0.65, brightness: 0, shadow: 0, colour: 0, matter: 0, crisp: 0, light: 0, relight: 0.5, relight_view: -1, seams: 0, features: 0, elements: {}, volumes: 2, fold: 3, style: 'c2', offsets: {}, rim: null, outline: null, ...look};
   if (p.percentiles && String(p.percentiles.map(Number)) !== '25,55,82') return null;
   const rim = p.rim === null || p.rim === undefined ? k.rim : p.rim;
   const outline = p.outline === null || p.outline === undefined ? k.outlineDefault : !!p.outline;
@@ -137,6 +155,24 @@ export function render(k, look) {
     const from = small;
     small = new Float64Array(n);
     for (let i = 0; i < n; i++) small[i] = from[i] - ((col * (k.sat[i] - k.med)) * (q2 - q0)) / 2;
+  }
+  // each wall facing moved towards the lit facings' luminance (look.relight_tables)
+  const rl = Number(p.relight), rv = Number(p.relight_view);
+  if (rl && rv >= 0) {
+    // every view's left and right walls lit as the master view's (look.master_tables)
+    if (small === k.small) small = new Float64Array(k.small);
+    for (let s = 0; s < 2; s++) {
+      const xo = 101 * s, fo = 101 * (2 * (1 + rv) + s), bit = s ? 32 : 16;
+      if (k.master[xo] < 0 || k.master[fo] < 0) continue;
+      for (let i = 0; i < n; i++)
+        if (k.marks[i] & bit) { const v = small[i]; small[i] = v + rl * (relit(v, k.master, xo, fo) - v); }
+    }
+  } else if (rl) {
+    if (small === k.small) small = new Float64Array(k.small);
+    for (let i = 0; i < n; i++) {
+      const f = k.facing[i];
+      if (f) { const v = small[i]; small[i] = v + rl * (relit(v, k.relight, 101 * f, 0) - v); }
+    }
   }
   // the walls' own black threshold (the shadow knob), from all the canvas's walls
   let shade = null;
@@ -254,9 +290,11 @@ export function water(k, greys, t, mode, tone) {
   const wet = (x, y) => (k.bits[at(x, y)] & 4) && !(k.extra[at(x, y)] >> 4) && !fall(x, y);
   for (let y = 0; y < rows; y++) {
     const cy = k.top + y;
+    if (tone === 'light') for (let x = 0; x < W; x++)   // lit water: the surface one grey lighter, never white
+      if (wet(x, y) && out[y * W + x] > 1) out[y * W + x]--;
     if (!(cy & 1)) for (let x = 0; x + 1 < W; x += 2) {
       if ((((x >> 1) + 3 * (cy >> 1)) & 3) !== ph || !wet(x, y) || !wet(x + 1, y)) continue;
-      for (const j of [y * W + x, y * W + x + 1]) out[j] = tone === 'dark' ? 0 : out[j] ^ 1;
+      out[y * W + x] = out[y * W + x + 1] = 0;
     }
     if (mode === 'falls') for (let x = 0; x < W; x++) if (fall(x, y)) {
       const i = cy - (t >> 1) + 5 * (x >> 3), u = md(x + WOB[md(i, 16)], 8);

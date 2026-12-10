@@ -238,6 +238,17 @@ select:focus, input:focus, textarea:focus { border-color: var(--accent); box-sha
 .st { display: inline-block; font-size: 10.5px; padding: 1px 8px; border-radius: 99px; margin: 5px 4px 0 0; font-weight: 600; }
 .st.todo { background: var(--line2); } .st.wip { background: #e0a526; color: #000; } .st.ripped { background: var(--info); color: #fff; } .st.approved { background: #7cc98a; color: #000; } .st.shipped { background: var(--green); color: #000; }
 .st.e { background: none; border: 1px solid var(--line2); color: var(--muted); font-weight: 500; }
+.st.rejected { background: var(--red); color: #fff; } .st-rejected { background: var(--red); }
+.pics { position: absolute; top: 6px; left: 6px; display: flex; gap: 4px; }
+.pic { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 99px; font-size: 12px; font-weight: 700;
+  background: rgba(20, 20, 24, .82); color: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
+.pic.todo { color: var(--muted); } .pic.wip { color: var(--orange); } .pic.rejected { color: var(--red); } .pic.ripped { color: var(--info); }
+.pic.approved { color: var(--green); } .pic.shipped { color: #ffd166; } .pic.looks { color: var(--accent); } .pic.looks.wait { background: var(--accent); color: #fff; }
+.pic.ok { color: var(--green); } .pic.ko { color: var(--red); }
+.legend .pic { position: static; margin-right: 4px; min-width: 20px; height: 20px; font-size: 11px; }
+.report { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin-top: 8px; font-size: 12.5px; }
+.report b { font-weight: 600; white-space: nowrap; } .report b::before { content: '●'; margin-right: 6px; font-size: 9px; vertical-align: 2px; }
+.report .ok::before { color: var(--green); } .report .warn::before { color: var(--orange); } .report .bad::before { color: var(--red); } .report .info::before { color: var(--line2); }
 
 /* ------------------------------------------------------------------ overlays */
 .scrim { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .45); backdrop-filter: blur(3px); animation: fadein .25s ease both; }
@@ -335,17 +346,31 @@ const OPTS = {
   weather: [['none', 'aucune'], ['rain', 'pluie'], ['storm', 'orage'], ['strong-storm', 'gros orage'], ['snow', 'neige']],
   night: [[false, 'jour'], [true, 'nuit']],
 };
-const LOOK0 = {style: 'c2', percentiles: [25, 55, 82], contrast: 0.65, brightness: 0, offsets: {}, shadow: 0, colour: 0, matter: 0, crisp: 0, light: 0, seams: 0, volumes: 0, fold: 3, features: 0, elements: {}, outline: null};
+const LOOK0 = {style: 'c2', percentiles: [25, 55, 82], contrast: 0.65, brightness: 0, offsets: {}, shadow: 0, colour: 0, matter: 0, crisp: 0, light: 0, relight: 0.5, relight_view: -1, seams: 0, volumes: 2, fold: 3, features: 0, elements: {}, outline: null};
 const TREAT = LK.TREATMENTS, TREAT_FR = {off: 'rien', contour: 'contour', fill: 'aplat', dark: 'plus sombre', light: 'plus clair', contrast: 'contraste'}, ELKIND = ['porte', 'fenêtre', 'colombage'];
 const KIND_ALL = {P: 'toutes les portes', F: 'toutes les fenêtres', C: 'tous les colombages'};
 const STYLE_FR = {c2: 'C2 (livré)', 'c2-light': 'C2 clair', flat: 'Aplat', bank: 'Banque livrée'};
 const full = v => ({...LOOK0, ...(v || {}), offsets: {...((v || {}).offsets || {})}, elements: {...((v || {}).elements || {})}});
-const lookText = v => { const l = full(v); return STYLE_FR[l.style] + (l.style === 'bank' ? '' : ` · contraste ${l.contrast} · lum. ${l.brightness > 0 ? '+' : ''}${l.brightness}` + (l.shadow ? ` · ombres ${l.shadow > 0 ? '+' : ''}${l.shadow}` : '') + (l.colour ? ` · couleurs ${l.colour > 0 ? '+' : ''}${l.colour}` : '') + (l.matter ? ` · matières ${l.matter}` : '') + (l.crisp ? ` · aplats ${l.crisp}` : '') + (l.light ? ` · lumière ${l.light > 0 ? '+' : ''}${l.light}` : '') + (l.seams ? ' · traits matières' : '') + (l.volumes ? ` · volumes ${['', 'silhouettes', 'silhouettes + plis'][l.volumes]}` : '') + (l.volumes === 2 && l.fold < 3 ? ` ${l.fold} gris` : '') + (l.features ? ` · éléments ${TREAT_FR[TREAT[l.features]]}` : '') + (Object.keys(l.elements).length ? ' · ' + Object.entries(l.elements).map(([n, t]) => `${n} ${TREAT_FR[t]}`).join(', ') : '') + (l.outline === null ? '' : l.outline ? ' · contour décor' : ' · sans contour décor'))
+const lookText = v => { const l = full(v); return STYLE_FR[l.style] + (l.style === 'bank' ? '' : ` · contraste ${l.contrast} · lum. ${l.brightness > 0 ? '+' : ''}${l.brightness}` + (l.shadow ? ` · ombres ${l.shadow > 0 ? '+' : ''}${l.shadow}` : '') + (l.colour ? ` · couleurs ${l.colour > 0 ? '+' : ''}${l.colour}` : '') + (l.matter ? ` · matières ${l.matter}` : '') + (l.crisp ? ` · aplats ${l.crisp}` : '') + (l.light ? ` · lumière ${l.light > 0 ? '+' : ''}${l.light}` : '') + (l.relight !== 0.5 ? ` · éclairage ${Math.round(l.relight * 100)} %` : '') + (l.relight_view >= 0 ? ` · vue ${l.relight_view} maîtresse` : '') + (l.seams ? ' · traits matières' : '') + (l.volumes ? ` · volumes ${['', 'silhouettes', 'silhouettes + plis'][l.volumes]}` : '') + (l.volumes === 2 && l.fold < 3 ? ` ${l.fold} gris` : '') + (l.features ? ` · éléments ${TREAT_FR[TREAT[l.features]]}` : '') + (Object.keys(l.elements).length ? ' · ' + Object.entries(l.elements).map(([n, t]) => `${n} ${TREAT_FR[t]}`).join(', ') : '') + (l.outline === null ? '' : l.outline ? ' · contour décor' : ' · sans contour décor'))
   + (Object.keys(l.offsets).length ? ' · ' + Object.entries(l.offsets).map(([p, o]) => `pal ${p} ${o > 0 ? '+' : ''}${o}`).join(', ') : ''); };
 const minimal = l => Object.fromEntries(Object.entries(full(l)).filter(([k, x]) => JSON.stringify(x) !== JSON.stringify(LOOK0[k])));
 const KINDS = [['combat', 'Combats'], ['story', 'Histoire'], ['random', 'Aléatoire'], ['both', 'Les deux'], ['extra', 'Optionnelles'], ['scene', 'Scènes · autre studio'], ['', 'Toutes']];
 const KIND_FR = {story: 'histoire', random: 'aléatoire', both: 'histoire + aléatoire', scene: 'scène · studio de scènes', optional: 'optionnelle', other: 'hors campagne · studio de scènes'};
 const EFF = {short: 'court', medium: 'moyen', long: 'long'};
+// the list's pictos (user 2026-12-10), the same glyphs as the console's Cartes page
+const STATE_PIC = {todo: '·', wip: '✎', rejected: '⚑', ripped: '⚒', approved: '✓', shipped: '★'};
+function Pictos({r, fr}) {
+  const f = r.flags || {};
+  return html`<span class="pics">${r.state !== 'todo' && html`<span class="pic ${r.state}" title=${fr[r.state]}>${STATE_PIC[r.state]}</span>`}
+    ${(f.looks > 0 || f.proposed > 0) && html`<span class="pic looks ${f.proposed ? 'wait' : ''}" title=${[f.looks && `${f.looks} looks proposés${f.look_name ? ', en vigueur : « ' + f.look_name + ' »' : ''}`, f.proposed && `${f.proposed} décision(s) proposée(s) à valider`].filter(Boolean).join(' · ')}>✦${f.proposed ? f.proposed : ''}</span>`}
+    ${f.trial != null && html`<span class="pic ${f.trial ? 'ok' : 'ko'}" title=${`Essai TI ${f.trial ? 'réussi' : 'en échec'} · ${(f.trial_at || '').slice(0, 16).replace('T', ' ')}`}>TI${f.trial ? '✓' : '✗'}</span>`}</span>`;
+}
+const PIC_LEGEND = html`<div class="legend"><span><span class="pic wip">✎</span>en cours</span><span><span class="pic rejected">⚑</span>à revoir</span><span><span class="pic ripped">⚒</span>rippée</span>
+  <span><span class="pic approved">✓</span>validée</span><span><span class="pic shipped">★</span>livrée</span><span><span class="pic looks">✦</span>looks proposés</span>
+  <span><span class="pic looks wait">✦2</span>décisions à valider</span><span><span class="pic ok">TI✓</span><span class="pic ko">TI✗</span>essai TI</span></div>`;
+function Report({rows, tr}) {
+  return html`<div class="report">${rows.map(x => html`<b class=${x.level}>${x.label}</b><span>${x.value}</span>`)}</div>`;
+}
 const WEATHER = {2: 'pluie', 3: 'orage', 4: 'gros orage'};
 const store = {get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } },
                set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }};
@@ -568,6 +593,7 @@ function Catalogue({stamp, open}) {
         <div class="h"><span class="big-num">${String(t.percent).replace('.', ',')} %</span><span class="muted">${t.done} / ${t.maps} cartes</span></div>
         <div style="margin-top:10px">${bar(t.states)}</div>
         <div class="legend">${v.states.map(k => html`<span><i class="st-${k}"></i>${v.state_fr[k]} ${t.states[k]}</span>`)}</div>
+        ${PIC_LEGEND}
         <div class="packs">${v.packs.map(p => html`<button class="pack ${F.pack === p.pack ? 'on' : ''}" onClick=${() => set('pack', F.pack === p.pack ? '' : p.pack)}>
           <b>Pack ${p.pack}</b> <span class="muted">${p.done}/${p.maps}</span><div class="muted">jusqu'à ${p.ends}</div><div style="margin-top:6px">${bar(p.states)}</div></button>`)}</div>
       </div>
@@ -596,7 +622,7 @@ function Catalogue({stamp, open}) {
       const pi = v.packs.find(p => p.pack === pk);
       return html`<div class="packhead"><h3>${pk ? 'Pack ' + pk : 'Hors des packs'}</h3>${pi && html`<span class="muted">jusqu'à ${pi.ends} · ${pi.done}/${pi.maps}</span>${bar(pi.states)}`}<span class="muted">${mine.length}</span></div>
         <div class="tiles">${mine.map((r, i) => html`<div key=${r.map} class="tile ${r.map === v.next ? 'next' : ''}" style=${{animationDelay: Math.min(i, 12) * 25 + 'ms'}} title=${r.story} onClick=${() => setDrawer(r.map)}>
-          <span class="light"><${Dot} light=${r.light}/></span>
+          <span class="light"><${Dot} light=${r.light}/></span><${Pictos} r=${r} fr=${v.state_fr}/>
           <div class="th">${r.thumb ? html`<img loading="lazy" src="/api/thumbs/${r.map}.png" alt=""/>` : html`<span class="muted">pas de vignette</span>`}</div>
           <div class="bd"><div class="nm">${pad(r.map)} ${r.nick || r.name}</div><div class="sub">${r.name}</div>
             <span class="st ${r.state}">${v.state_fr[r.state]}</span><span class="st e" title=${r.effort.why.join(', ')}>effort ${EFF[r.effort.level]}</span><span class="st e">${KIND_FR[r.kind]}</span>
@@ -612,7 +638,9 @@ function Drawer({v, m, close, open, reload}) {
   const r = v.maps.find(x => x.map === m);
   const [hist, setHist] = useState([]);
   const [opening, setOpening] = useState(false);
+  const [rep, setRep] = useState(null);
   useEffect(() => { api(`/api/catalog/${m}/history`).then(setHist); }, [m]);
+  useEffect(() => { setRep(null); const f = (v.maps.find(x => x.map === m) || {}).flags || {}; if (f.trial != null) api(`/api/maps/${m}`).then(d => setRep(d.trial_report)); }, [m]);
   useEffect(() => { const k = e => e.key === 'Escape' && close(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
   if (!r) return null;
   const go = async () => { if (!r.in_studio) { setOpening(true); await api(`/api/maps/${m}/open`, {}); } open(m); };
@@ -624,6 +652,8 @@ function Drawer({v, m, close, open, reload}) {
     <p>${r.story}</p>
     <div class="chips">${v.states.map(k => html`<button class="chip ${r.state === k ? 'on' : ''}" onClick=${async () => { await api(`/api/catalog/${m}/progress`, {state: k}); toast('État : ' + v.state_fr[k]); reload(); }}>${v.state_fr[k]}</button>`)}</div>
     <div style="margin:14px 0"><button class="btn primary" disabled=${opening} onClick=${go}>${opening ? 'Création de la fiche…' : r.in_studio ? 'Ouvrir dans le Studio' : 'Ouvrir dans le Studio (crée sa fiche)'}</button></div>
+    ${rep && html`<div class="card" style="margin:0 0 14px;padding:12px"><div class="h"><b>Résultat de l'essai TI</b><span class="pic ${r.flags.trial ? 'ok' : 'ko'}" style="position:static">TI${r.flags.trial ? '✓' : '✗'}</span></div><${Report} rows=${rep}/></div>`}
+    ${r.flags && r.flags.look_name !== undefined && r.flags.looks > 0 && html`<p class="muted" style="margin:0 0 10px">Look en vigueur : ${r.flags.look_name ? html`<b>« ${r.flags.look_name} »</b>` : 'réglé à la main (aucune des propositions)'}</p>`}
     <div class="result ${r.light}"><div class="big">${RES[r.light]}${r.depth != null ? ` · pire vue ${r.depth} o, marge ${r.spare} o, ${r.rows} lignes` : ''}</div>
       ${r.items.length > 0 && html`<ul>${r.items.map(i => html`<li>${i.text}</li>`)}</ul>`}</div>
     <div class="muted" style="margin-top:8px">effort ${EFF[r.effort.level]}${r.effort.why.length ? ' : ' + r.effort.why.join(', ') : ''} · ${r.tags.join(' · ')}</div>
@@ -718,7 +748,7 @@ function MapView({m, stamp, busy}) {
     if (tiKind === 'heat' && !(vis && vis.k === k)) job(`/api/maps/${m}/visibility`, {}, 'Visibilité des unités').then(x => setVis({...x, k})).catch(() => {});
   }, [tiKind, k]);
   if (!d) return html`<div class="card empty" style="grid-column: span 2">Chargement de ${pad(m)}…</div>`;
-  const {record: r, verdict: v} = d;
+  const {record: r, verdict: v, look_name: lookName, trial_report: report} = d;
   const kept = r.decisions.orientations?.value ?? [0, 1, 2, 3];
   const u = units ? 1 : 0;
   const lq = lookQ && tiKind === 'ti' ? '&look=' + encodeURIComponent(JSON.stringify(lookQ)) : '';
@@ -742,7 +772,9 @@ function MapView({m, stamp, busy}) {
   const elShow = elOpen && tab === 'look' && tiK === 'ti';
   return html`<main class="fade" style="min-width:0">
     <section class="card">
-      <div class="h"><h2>${pad(m)} ${r.name}</h2><span class="badge ${v.light}"><${Dot} light=${v.light}/>${BADGE[v.light]}</span><span class="muted">${r.role}</span></div>
+      <div class="h"><h2>${pad(m)} ${r.name}</h2><span class="badge ${v.light}"><${Dot} light=${v.light}/>${BADGE[v.light]}</span><span class="muted">${r.role}</span>
+        ${(r.looks || []).length > 0 && html`<span class="badge info" title="Le look en vigueur : une des propositions, ou réglé à la main">Look : ${lookName ? '« ' + lookName + ' »' : 'réglé à la main'}</span>`}
+        ${r.trial && html`<span class="pic ${r.trial.passed ? 'ok' : 'ko'}" style="position:static" title=${r.trial.headline}>TI${r.trial.passed ? '✓' : '✗'}</span>`}</div>
       <div class="stats">
         <div class="stat"><b>${v.depth[v.worst_view]}</b><span>pire vue (${v.worst_view}) / ${v.depth_max} o</span><${Meter} value=${v.depth[v.worst_view]} max=${v.depth_max}/></div>
         <div class="stat"><b style=${{color: v.spare < 0 ? 'var(--red)' : v.spare < 512 ? 'var(--orange)' : 'var(--green)'}}>${v.spare}</b><span>octets de marge</span></div>
@@ -793,8 +825,8 @@ function MapView({m, stamp, busy}) {
     </div>
     ${v.built && html`<div class="muted" style="margin-bottom:10px">Construite ${v.built.at.slice(0, 16).replace('T', ' ')} · pire vue ${v.built.worst} o · marge ${v.built.spare}${v.built.same_as_shipped && v.built.same_as_shipped[0] !== null ? ' · = livrée : ' + v.built.same_as_shipped.map(x => x ? 'oui' : 'non').join('/') : ''}</div>`}
     <div class="seg">${[['look', 'Look'], ['dec', 'Décisions'], ['notes', `Notes${r.annotations.filter(a => a.state !== 'done').length ? ' · ' + r.annotations.filter(a => a.state !== 'done').length : ''}`]].map(([kk, l]) => html`<button class=${tab === kk ? 'on' : ''} onClick=${() => setTab(kk)}>${l}</button>`)}</div>
-    ${tab === 'look' && html`<${LookPanel} m=${m} r=${r} v=${v} look=${look} setLook=${setLook} vars=${vars} setVars=${setVars} kit=${kitNow} rot=${rot} elOpen=${elOpen} setElOpen=${o => { setElOpen(o); if (o && layout !== 'side') setLayout('side'); }} elPick=${elPick} setElPick=${setElPick} togglePick=${togglePick} elGrp=${elGrp} setElGrp=${setElGrp} decide=${(key, val) => { setLook(null); return decide(key, val); }} after=${after} openDuel=${() => { setLook(null); setDuelOpen(true); after(); }}/>`}
-    ${tab === 'dec' && html`<${Decisions} m=${m} r=${r} decide=${decide} after=${after} rot=${rot}/>`}
+    ${tab === 'look' && html`<${LookPanel} m=${m} r=${r} v=${v} lookName=${lookName} look=${look} setLook=${setLook} vars=${vars} setVars=${setVars} kit=${kitNow} rot=${rot} elOpen=${elOpen} setElOpen=${o => { setElOpen(o); if (o && layout !== 'side') setLayout('side'); }} elPick=${elPick} setElPick=${setElPick} togglePick=${togglePick} elGrp=${elGrp} setElGrp=${setElGrp} decide=${(key, val) => { setLook(null); return decide(key, val); }} after=${after} openDuel=${() => { setLook(null); setDuelOpen(true); after(); }}/>`}
+    ${tab === 'dec' && html`<${Decisions} m=${m} r=${r} report=${report} decide=${decide} after=${after} rot=${rot}/>`}
     ${tab === 'notes' && html`<${Notes} m=${m} r=${r} after=${after} busy=${busy}/>`}
   </aside>
   ${duelOpen && html`<${Duel} m=${m} k=${k} mode=${waterOn ? r.decisions.water?.value : 'none'} tone=${r.decisions.water_tone?.value || 'dark'} close=${() => { setDuelOpen(false); after(); }} after=${after}/>`}`;
@@ -823,12 +855,12 @@ function Wipe({a, b, la, lb, onClickA, onClickB, slide}) {
   </div>`;
 }
 
-function LookPanel({m, r, v, look, setLook, vars, setVars, decide, after, openDuel, kit, rot, elOpen, setElOpen, elPick, setElPick, togglePick, elGrp, setElGrp}) {
+function LookPanel({m, r, v, lookName, look, setLook, vars, setVars, decide, after, openDuel, kit, rot, elOpen, setElOpen, elPick, setElPick, togglePick, elGrp, setElGrp}) {
   const inForce = full(r.decisions.look?.value), l = full(look || r.decisions.look?.value);
   const styles = ['c2', 'c2-light', 'flat', ...(v.shipped ? ['bank'] : [])];
   const upd = p => setLook({...l, ...p});
   return html`<div class="section">
-    <div class="muted">${look ? html`<span class="badge info">aperçu en direct</span> pas encore proposé` : html`En vigueur : ${lookText(inForce)} <span class="tag ${r.decisions.look?.state}">${STATE[r.decisions.look?.state] || ''}</span>`}</div>
+    <div class="muted">${look ? html`<span class="badge info">aperçu en direct</span> pas encore proposé` : html`En vigueur : ${lookName ? html`<b>« ${lookName} »</b> · ` : ''}${lookText(inForce)} <span class="tag ${r.decisions.look?.state}">${STATE[r.decisions.look?.state] || ''}</span>`}</div>
     <div class="chips" style="margin-top:12px">${styles.map(s => html`<button class="chip ${l.style === s ? 'on' : ''}" onClick=${() => upd({style: s})}>${STYLE_FR[s]}</button>`)}</div>
     <div class="field"><span>Contraste</span><input type="range" min="0.2" max="1.5" step="0.05" value=${l.contrast} disabled=${l.style === 'bank'} onInput=${e => upd({contrast: +e.target.value})}/><output>${l.contrast}</output></div>
     <div class="field"><span>Luminosité</span><input type="range" min="-4" max="4" step="0.25" value=${l.brightness} disabled=${l.style === 'bank'} onInput=${e => upd({brightness: +e.target.value})}/><output>${l.brightness}</output></div>
@@ -837,6 +869,8 @@ function LookPanel({m, r, v, look, setLook, vars, setVars, decide, after, openDu
     <div class="field" title="Sépare les matières peintes dans les textures (portes, fenêtres, colombages, toits, draps) : deux matières qui se touchent et prendraient le même gris sont écartées, le grain à l'intérieur d'une matière est calmé"><span>Matières</span><input type="range" min="0" max="1" step="0.25" value=${l.matter} disabled=${l.style === 'bank'} onInput=${e => upd({matter: +e.target.value})}/><output>${l.matter}</output></div>
     <div class="field" title="Chaque pixel TI pris vers la couleur la plus fréquente de ses échantillons PS1 plutôt que leur moyenne : les aplats des textures gardés, moins de bouillie de gris"><span>Aplats</span><input type="range" min="0" max="1" step="0.25" value=${l.crisp} disabled=${l.style === 'bank'} onInput=${e => upd({crisp: +e.target.value})}/><output>${l.crisp}</output></div>
     <div class="field" title="Une lumière de côté (le rendu PS1 n'en a pas) : + éclaire les murs tournés à gauche et assombrit ceux tournés à droite, − l'inverse"><span>Lumière</span><input type="range" min="-2" max="2" step="1" value=${l.light} disabled=${l.style === 'bank'} onInput=${e => upd({light: +e.target.value})}/><output>${l.light}</output></div>
+    <div class="field" title="Le PS1 éclaire tous les murs d'une même direction : dans les vues qui montrent les faces tournées vers l'ombre, les seuils de la vue 0 les passent au noir. 0 = l'éclairage du PS1, 100 % = chaque orientation de mur ramenée à la luminosité des deux plus éclairées (par défaut 50 %)"><span>Éclairage</span><input type="range" min="0" max="1" step="0.25" value=${l.relight} disabled=${l.style === 'bank'} onInput=${e => upd({relight: +e.target.value})}/><output>${Math.round(l.relight * 100)} %</output></div>
+    <div class="field" title="Vue maîtresse : les murs tournés vers la gauche et vers la droite de l'écran prennent, dans chaque vue, les gris de ceux de cette vue (Murond : la vue 0 gouverne les vues 1 à 3). L'éclairage suit alors la caméra. « Aucune » : l'égalisation par orientation de mur. Le curseur Éclairage en règle la force."><span>Vue maîtresse</span><select disabled=${l.style === 'bank'} onChange=${e => upd({relight_view: +e.target.value})}>${[-1, 0, 1, 2, 3].map(v => html`<option value=${v} selected=${l.relight_view === v}>${v < 0 ? 'aucune' : 'vue ' + v}</option>`)}</select></div>
     <div class="field" title="Un trait d'un gris plus sombre du côté sombre de chaque frontière entre deux matières"><span>Traits matières</span><div class="seg sm">${[[0, 'Non'], [1, 'Oui']].map(([o, t]) => html`<button class=${l.seams === o ? 'on' : ''} onClick=${() => upd({seams: o})}>${t}</button>`)}</div></div>
     <div class="field" title="Un trait d'un pixel là où deux surfaces séparées en 3D (un toit devant la rue en contrebas, l'angle de deux murs) ont pris le même gris : noir sur clair, blanc sur sombre"><span>Volumes</span><div class="seg sm">${[[0, 'Non'], [1, 'Silhouettes'], [2, '+ plis']].map(([o, t]) => html`<button class=${(l.volumes || 0) === o ? 'on' : ''} disabled=${l.style === 'bank'} onClick=${() => upd({volumes: o})}>${t}</button>`)}</div></div>
     <div class="field" title="Jusqu'où le trait d'un pli s'écarte du gris : 1 ou 2 gris pour une carte aux nombreuses facettes (les rochers de Mandalia), plein comme une silhouette"><span>Plis</span><div class="seg sm">${[[1, '1 gris'], [2, '2 gris'], [3, 'Plein']].map(([o, t]) => html`<button class=${(l.fold || 3) === o ? 'on' : ''} disabled=${l.style === 'bank' || l.volumes !== 2} onClick=${() => upd({fold: o})}>${t}</button>`)}</div></div>
@@ -860,19 +894,21 @@ function LookPanel({m, r, v, look, setLook, vars, setVars, decide, after, openDu
       <div class="muted" style="margin-top:6px">Cible : <b>${target}</b>${elPick.length ? html` <button class="btn sm ghost" onClick=${() => setElPick([])}>✕ vider</button>` : ''}</div>
       <div class="seg sm" style="flex-wrap:wrap">${[...(elPick.length || elGrp ? ['auto'] : []), ...TREAT].map(t => html`<button class=${cur === t ? 'on' : ''} title=${t === 'auto' ? 'comme le groupe ou tous' : ''} onClick=${() => apply(t)}>${t === 'auto' ? 'auto' : TREAT_FR[t]}</button>`)}</div>
     </div>`; })()}
-    <div class="field" title="Le liseré blanc de 1 px autour des arbustes, cactus et feuillages (cartes du décor), seulement sur ce qui est derrière eux. Auto : oui sur une carte pas encore livrée."><span>Contour décor</span><div class="seg sm">${[[null, 'Auto'], [1, 'Oui'], [0, 'Non']].map(([o, t]) => html`<button class=${l.outline === o ? 'on' : ''} onClick=${() => upd({outline: o})}>${t}</button>`)}</div></div>
-    ${v.water_tiles > 0 && html`<div class="field" title="L'animation de l'eau (les décisions Eau et Eau : ton, prises tout de suite) : reflets blancs sur l'eau sombre ou un gris plus clair sur l'eau claire, une phase toutes les 8 images (lente) ou 4 (rapide). Le combat TI ne joue nativement que « Sombre – lente » pour l'instant."><span>Animation eau</span><div class="seg sm" style="flex-wrap:wrap">${[['light', 'still', 'Claire – lente'], ['light', 'rapid', 'Claire – rapide'], ['dark', 'still', 'Sombre – lente'], ['dark', 'rapid', 'Sombre – rapide']].map(([tone, w, t]) => html`<button class=${r.decisions.water?.value === w && (r.decisions.water_tone?.value || 'dark') === tone ? 'on' : ''} onClick=${() => decide('water', w).then(() => decide('water_tone', tone))}>${t}</button>`)}</div></div>`}
+    <div class="field" title="Le liseré blanc de 1 px autour des arbustes, cactus et feuillages (cartes du décor), seulement sur ce qui est derrière eux. Auto : oui (par défaut sur toutes les cartes)."><span>Contour décor</span><div class="seg sm">${[[null, 'Auto'], [1, 'Oui'], [0, 'Non']].map(([o, t]) => html`<button class=${l.outline === o ? 'on' : ''} onClick=${() => upd({outline: o})}>${t}</button>`)}</div></div>
+    ${v.water_tiles > 0 && html`<div class="field" title="L'animation de l'eau (les décisions Eau et Eau : ton, prises tout de suite) : claire = la surface de l'eau un gris plus clair, sombre = celle du look ; des reflets blancs dans les deux cas, une phase toutes les 8 images (lente) ou 4 (rapide). Le combat TI ne joue nativement que « Sombre – lente » pour l'instant."><span>Animation eau</span><div class="seg sm" style="flex-wrap:wrap">${[['light', 'still', 'Claire – lente'], ['light', 'rapid', 'Claire – rapide'], ['dark', 'still', 'Sombre – lente'], ['dark', 'rapid', 'Sombre – rapide']].map(([tone, w, t]) => html`<button class=${r.decisions.water?.value === w && (r.decisions.water_tone?.value || 'dark') === tone ? 'on' : ''} onClick=${() => decide('water', w).then(() => decide('water_tone', tone))}>${t}</button>`)}</div></div>`}
     <div class="muted">Matériaux :${Object.keys(l.offsets).length ? Object.entries(l.offsets).map(([p, o]) => html`<button class="chip" title="retirer" onClick=${() => { const n = {...l.offsets}; delete n[p]; upd({offsets: n}); }}>pal ${p} ${o > 0 ? '+' : ''}${o} ✕</button> `) : 'aucun décalage (une note « assombrir / éclaircir » en pose un)'}</div>
     <div class="h" style="margin-top:12px">
       ${look && html`<button class="btn primary" onClick=${() => decide('look', minimal(look))}>Proposer ce look</button><button class="btn ghost" onClick=${() => setLook(null)}>Annuler l'aperçu</button>`}
       <button class="btn" title="Contraste, luminosité, ombres, couleurs, style et matériaux à leurs valeurs de départ (aperçu, puis Proposer)" onClick=${() => setLook(v.shipped && inForce.style === 'bank' ? {...LOOK0, style: 'bank'} : {...LOOK0})}>↺ Tout par défaut</button>
       <button class="btn" onClick=${() => job(`/api/maps/${m}/variants`, {rot: 0}, 'Variantes (vue 0)').then(list => setVars({m, list})).catch(() => {})}>Variantes</button>
       <button class="btn" title="Classe toutes les variantes et propose la meilleure" onClick=${() => job(`/api/maps/${m}/auto`, {rot: 0}, 'Mode auto').then(x => { toast(x.proposed ? `Auto : proposé ${lookText(x.best.params)}` : 'Auto : le look en vigueur est déjà le meilleur'); after(); }).catch(() => {})}>✨ Auto</button>
+      ${asked(r, 'looks') ? html`<span class="badge info">⏳ Looks demandés à Claude</span>`
+        : html`<button class="btn" title="Demande à la session Claude ouverte de calculer trois looks proposés pour cette carte (sur ton forfait)" onClick=${() => askClaude(m, 'looks', null, after)}>🤖 Looks par Claude</button>`}
     </div>
     ${(r.looks || []).length > 0 && html`<div class="h" style="margin-top:12px"><b>Looks proposés</b><span class="muted">un clic : l'aperçu, puis « Proposer ce look » pour le choisir</span></div>
-    <div class="vars">${r.looks.map((x, i) => html`<button class="var ${look && JSON.stringify(full(look)) === JSON.stringify(full(x.params)) ? 'on' : ''}" title=${lookText(x.params)} onClick=${() => setLook(full(x.params))}>
+    <div class="vars">${r.looks.map((x, i) => html`<button class="var ${x.name === lookName ? 'cur' : ''} ${look && JSON.stringify(full(look)) === JSON.stringify(full(x.params)) ? 'on' : ''}" title=${lookText(x.params)} onClick=${() => setLook(full(x.params))}>
       <img loading="lazy" src=${`/api/maps/${m}/img/ti/0.png?units=1&look=${encodeURIComponent(JSON.stringify(x.params))}`} alt=""/>
-      <div><b>${i + 1}. ${x.name}</b><div class="muted">${x.note}</div></div></button>`)}</div>`}
+      <div><b>${i + 1}. ${x.name}</b>${x.name === lookName && html` <span class="tag approved">✓ en vigueur</span>`}<div class="muted">${x.note}</div></div></button>`)}</div>`}
     ${(r.looks || []).length > 0 && html`<div class="h" style="margin-top:8px"><button class="btn primary" title="Les looks proposés et le C2 par défaut, deux par deux sans leur nom (~12 manches) : le gagnant devient le look de la carte"
       onClick=${() => (r.duel && !r.duel.done ? Promise.resolve() : api(`/api/maps/${m}/duel/start`, {})).then(openDuel)}>⚔ Duel à l'aveugle</button>
       <span class="muted">${r.duel ? (r.duel.done ? `dernier duel : « ${r.duel.done} » gagne` : `duel en cours : ${r.duel.votes.length} / ${r.duel.rounds.length}`) : ''}</span></div>`}
@@ -882,7 +918,7 @@ function LookPanel({m, r, v, look, setLook, vars, setVars, decide, after, openDu
   </div>`;
 }
 
-function Decisions({m, r, decide, after, rot}) {
+function Decisions({m, r, report, decide, after, rot}) {
   const [cmp, setCmp] = useState(null);       // the proposed look shown avant | après, the view in front
   const [trying, setTrying] = useState(false); // Rip + test under way (trial.py, ~30 s)
   const tr = r.trial;
@@ -890,7 +926,7 @@ function Decisions({m, r, decide, after, rot}) {
   const trialBox = html`<div class="dec"><div class="row"><b title="La carte rippée dans la route d'essai, empaquetée, jouée 6 contre 6 sur ti3ds-pc avec rotation">Essai TI</b>
       ${tr && html`<span class="tag ${tr.passed ? 'approved' : 'rejected'}">${tr.passed ? 'réussi' : 'échec'}</span>`}<span class="grow"></span>
       <button class="btn sm primary" disabled=${trying} onClick=${rip}>${trying ? 'Essai en cours…' : '▶ Rip + test'}</button></div>
-    ${tr ? html`<ul class="muted" style="margin:6px 0 0 16px">${(tr.lines || []).map(l => html`<li>${l}</li>`)}</ul><div class="muted">${tr.author} · ${tr.at}</div>`
+    ${tr ? html`<${Report} rows=${report || []}/>`
       : html`<div class="muted">Pas encore lancé : à faire une fois la carte validée.</div>`}</div>`;
   const control = (k, dd) => {
     if (OPTS[k]) return html`<select value=${String(dd.value)} onChange=${e => decide(k, k === 'night' ? e.target.value === 'true' : e.target.value)}>${OPTS[k].map(([o, l]) => html`<option value=${String(o)}>${l}</option>`)}</select>`;
@@ -910,13 +946,23 @@ function Decisions({m, r, decide, after, rot}) {
       ${cmp === k && html`<div class="vars" style="grid-template-columns:1fr 1fr">${[['Avant (en vigueur)', dd.previous?.value || {}], ['Après (proposé)', dd.value]].map(([lbl, p]) => html`<div class="var"><img src=${`/api/maps/${m}/img/ti/${rot || 0}.png?units=1&look=${encodeURIComponent(JSON.stringify(p))}`} alt="" style="image-rendering:pixelated"/><div><b>${lbl}</b> · vue ${rot || 0}</div></div>`)}</div>`}`}</div>`)}</div>`;
 }
 
+// a request to the open Claude session waiting (mapstudio.ask): what, and for a note its id
+const asked = (r, what, note) => (r.asks || []).find(x => x.state === 'pending' && x.what === what && (note == null || x.note === note));
+const askClaude = (m, what, note, after) => api(`/api/maps/${m}/ask`, {what, note}).then(() => { toast('Demandé à Claude : la session ouverte le traite et répond ici'); after(); });
+
 function Notes({m, r, after, busy}) {
   const list = r.annotations.slice().reverse();
   if (!list.length) return html`<div class="section muted">Aucune note. Clique sur une vue pour en poser une : sur le PC ou sur la 3DS, elles se retrouvent ici.</div>`;
   const post = (id, body) => api(`/api/maps/${m}/annotations/${id}`, body).then(after);
-  return html`<div class="section">${list.map(a => html`<div class="note ${a.state}" key=${a.id}>
+  const open = r.annotations.filter(a => a.state === 'open').length, all = asked(r, 'notes');
+  return html`<div class="section">${open > 0 && html`<div class="row" style="margin-bottom:8px">${all
+      ? html`<span class="badge info" title=${'demandé à ' + all.at.slice(11, 16)}>⏳ Toutes les notes demandées à Claude</span>`
+      : html`<button class="btn sm" title="Demande à la session Claude ouverte de traiter toutes les notes ouvertes de cette carte (sur ton forfait)" onClick=${() => askClaude(m, 'notes', null, after)}>🤖 Toutes les notes à Claude (${open})</button>`}</div>`}
+    ${list.map(a => html`<div class="note ${a.state}" key=${a.id}>
     <div class="meta"><b>#${a.id}</b>${a.view.replace('ps1', 'PS1').replace('ti', 'TI')}${a.x == null ? ' · toute la carte' : a.region ? ' · zone' : ''}${a.tile ? ` · case ${a.tile.x},${a.tile.z}` : ''} · ${KIND[a.kind] || a.kind} · ${a.author}
       <span class="tag ${a.state === 'answered' ? 'proposed' : a.state === 'done' ? 'approved' : ''}">${NOTE_STATE[a.state] || a.state}</span><span class="grow"></span>
+      ${a.state === 'open' && (asked(r, 'note', a.id) || asked(r, 'notes') ? html`<span class="badge info">⏳ demandée à Claude</span>`
+        : html`<button class="btn sm ghost" title="Demande à la session Claude ouverte de traiter cette note" onClick=${() => askClaude(m, 'note', a.id, after)}>🤖 Claude</button>`)}
       ${a.state !== 'done' ? html`<button class="btn sm ghost" onClick=${() => post(a.id, {state: 'done'})}>✓ Fait</button>` : html`<button class="btn sm ghost" onClick=${() => post(a.id, {state: 'open'})}>Rouvrir</button>`}</div>
     <div style="margin-top:4px">${a.text}</div>
     ${a.replies.map(x => html`<div class="reply"><span class="muted">${x.author} · ${x.at.slice(0, 16).replace('T', ' ')}</span><br/>${x.text}</div>`)}

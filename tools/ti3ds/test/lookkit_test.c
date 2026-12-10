@@ -1,7 +1,7 @@
 /* games/fft/studio/test_lookkit.py's C side: src/lookkit.h on the PC, every case of a
    manifest compared with the PC's own picture.
      K kit expect nlooks            a kit file and the pictures expected (GREYS bytes, window)
-     L style contrast brightness shadow colour rim outline matter crisp light seams features noff [pal step]... nel [name treatment]... volumes fold
+     L style contrast brightness shadow colour rim outline matter crisp light seams features noff [pal step]... nel [name treatment]... volumes fold relight relight_view
      W mode tone t expect           the water's frame t over the kit's first expected picture
    Prints the looks that differ; exit 1 when one does. */
 #include <stdio.h>
@@ -28,7 +28,7 @@ int main(int argc, char **argv)
     FILE *m = argc > 1 ? fopen(argv[1], "r") : NULL;
     LookKit k;
     unsigned char *exp = NULL, *out = NULL;
-    unsigned en = 0, kn, looks = 0, bad = 0, li = 0;
+    unsigned en = 0, kn, looks = 0, bad = 0, li = 0, nwire = 0;
     int have = 0;
     if (!m) { fprintf(stderr, "usage: lookkit_test MANIFEST\n"); return 2; }
     memset(&k, 0, sizeof k);
@@ -87,6 +87,12 @@ int main(int argc, char **argv)
             }
             p.volumes = (int)strtol(s, &e, 10); s = e;
             p.fold = (int)strtol(s, &e, 10); s = e;
+            p.relight = strtod(s, &e); s = e;
+            p.relight_view = (int)strtol(s, &e, 10); s = e;
+            {   /* the console's snapshot line (look.from_wire reads it back) */
+                char w[512];
+                printf("WIRE %u %s\n", nwire++, lookkit_wire(&p, w, sizeof w) ? "-" : w);
+            }
             looks++;
             if (lookkit_render(&k, &p, out) || !exp || en < (li + 1) * (unsigned)k.W * k.rows) diff = -1;
             else
