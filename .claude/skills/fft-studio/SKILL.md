@@ -49,6 +49,24 @@ A note's states:
 Answer every open note, even when the answer is "not possible, because...". The
 user reads the answers on the page, not in the chat.
 
+**The "Claude" buttons: requests to the open session** (user 2026-12-10: on the user's
+plan, never API credits, so no server-side `claude -p`). Web: « 🤖 Claude » on an open
+note, « 🤖 Toutes les notes à Claude » in the Notes tab, « 🤖 Looks par Claude » in the
+Look tab; 3DS: « Claude » on a note and « Toutes à Claude » on the Notes page, « Demander
+à Claude » on Look ▸ Proposés when none (outbox type `ask`). `ms.ask(m, what, note)`
+keeps the request in the record's `asks` (`note` / `notes` / `looks`; the same one twice
+while it waits is one); the clients show « ⏳ demandée à Claude » / « ● à Claude »
+(`asks.txt`). Nothing runs by itself: a Claude Code session the user left open watches
+
+```sh
+fft-studio asks --watch     # under Monitor (timeout max, re-armed): a line per new request
+fft-studio asks [--all]     # what waits; --done MAP ID closes one by hand
+```
+
+and does the work as usual: `reply` (closes that note's request, and `notes` once the
+map has no open note), `looks` (closes `looks`; take the top of `lightings`). A request
+the answer cannot close (a note turned into a decision) gets `asks --done`.
+
 **Claude proposes, the user decides.** A decision Claude writes is `proposed`
 until the user clicks Approve. A `locked` decision refuses Claude's proposals.
 Never edit a record by hand to approve one.
@@ -102,7 +120,9 @@ fft-studio undo 22 | redo 22         # the decision history (50 steps)
   auto proposals.
 - **Rip + test** (`trial.py`, user 2026-12-10), once the map is validated: web
   Décisions ▸ "Essai TI" (`POST /api/maps/N/trial`, a job), console Décis. ▸ "Rip + test"
-  (`type=trial`, run by the pull; `trial.txt` = headline then date, said when it changes),
+  (`type=trial`, run by the pull; `trial.txt` = headline, date, then `trial.report`'s rows
+  `level TAB label TAB value`, said when the date changes; its line opens the console's
+  Résultat page, the web shows the same rows in Décisions and in the catalogue's sheet),
   CLI `fft-studio trial N`. It builds the four views from the record, writes a chapter
   descriptor (FCD5: 6 v 6 on the map's free tiles, its weather, the water block from the
   engine's own `water_dump`) into the free route prefix `z` (`t` is ffti's), packs it
@@ -120,7 +140,18 @@ fft-studio undo 22 | redo 22         # the decision history (50 steps)
   5th column, the look's wire) before it is approved.
 - Water animation (Look page, both clients): claire/sombre x lente/rapide = the decisions
   `water` (still/rapid) and `water_tone` (light/dark), set together (console `type=water`,
-  `dark/rapid`; shown only when `map.txt` `wtiles=` > 0).
+  `dark/rapid`; shown only when `map.txt` `wtiles=` > 0). Light = the water's surface one
+  grey lighter (never white), dark = the look's own; glints white on both. A new map
+  starts light and still (user 2026-12-10); the shipped maps keep their dark water.
+- Defaults (user 2026-12-10): `volumes` = + plis and the decor outline on, on every map
+  (shipped ones too), so every proposal and "C2 de base" carry them unless set.
+- The map list's pictos (web tiles and the console's Cartes page, `catalog.flags`,
+  `maps.txt` 6th field L/P/T/X/R): ✎ en cours, ⚑ à revoir (`rejected`, the console's and
+  web's "À revoir"), ⚒ rippée, ✓ validée, ★ livrée, ✦ looks proposed (filled with a count:
+  decisions waiting), TI✓ / TI✗ the last Rip + test.
+- The proposed look in force (`look.current_name`): marked "✓ en vigueur" in Proposés,
+  named on the web map header and Look tab, the catalogue sheet, the console's top
+  screen ("Look : « … »") and its Look pages' last line; "réglé à la main" otherwise.
 - Notes have three shapes: a point (x, y), a zone (`region`, its context lists the
   materials by share, the tiles and the units inside) and the whole map (x = y = None).
 - A note of kind `darker` / `lighter` moves its material one grey step at once (an
@@ -150,10 +181,20 @@ The console's Studio opens on the map list unless the map left open is "en cours
 a map asks the PC, which serves it at its next sync round (a spinner shows every request
 the PC has not answered yet: a map, a look step, a decision, a rip state; after 45 s
 without an answer it stops and says the PC is silent; quitting the Studio drops every
-waiting request but the notes). Look taps are grouped: the taps of a second go as one
-request (`look.step` takes 'contrast+,contrast+,brightness-': one decision, one undo).
-The list marks a map validée/livrée with ✓ and en cours/rippée with ✎ (the catalogue's
-progress, kept on the PC). Keys (the
+waiting request but the notes, and the look taps not sent yet). A Look tap the console
+draws itself is not sent: the look's state goes once a minute after the first tap, and only
+when it differs from the PC's (`type=lookset`, `lookkit_wire` = `look.wire`, read back by
+`look.from_wire`; `look.snapshot` saves it as one decision, one undo). Any other request
+(undo, a map asked for, a note, "▲ Envoyer au PC"…) sends the pending state first, so the
+order holds, and a push from the PC meanwhile keeps the console's look and TI pictures.
+Taps the PC must compute (a non-default palette, a pick) are still grouped by the second
+(`look.step` takes 'contrast+,contrast+,brightness-': one decision, one undo).
+Every Look knob is computed on the console (and in the browser) from the views' kits;
+the PC only saves it: the bottom corner shows a ▲ while a request waits and a ▼ while the
+PC writes files, and says what only for an important wait (a map prepared, Rip + test) or
+one longer than 3 s. The Cartes page has "▲ Envoyer au PC" (the look's state and the queued taps go now) and
+"▼ Recevoir du PC" (`type=refresh`: the map re-sent whole) with the last times of each.
+Only undo/redo, Auto, Variantes and the duel need the PC. Keys (the
 Studio screen pauses the calculator): circle pad scrolls (x1, whenever either picture is
 taller than its screen) or pans (zoomed), with a magnetic stop on the middle of the map; C-stick up/down zooms x1 to
 x4 around the middle of the view (Y cycles); L/R turn the view (L forward, R back); ZL/ZR ask for the
@@ -324,8 +365,8 @@ the eye decides on side-by-side pictures at 1:1 and 3x, with the PS1 view next t
   Auto / Oui / Non): the C2 direction's 1 px white silhouette around the decor cards --
   upright textured polygons with transparent texels (`extract.card_polygons`: Gariland's two
   bushes, Zeklaus's cacti, Sweegy's and the plains' foliage; none in a mine), painted only
-  over what lies behind the card (`look.outline_mask`), after the ledges. Auto = on for a
-  map not shipped, off for Gariland and Orbonne, whose banks were approved without it.
+  over what lies behind the card (`look.outline_mask`), after the ledges. Auto = on, on
+  every map (user 2026-12-10).
 - Look's **colour** knob (`--colour`, -2..2; 3DS « Couleurs », web slider) folds the source's
   saturation into the grey before quantising: + darkens vivid colours and lightens pale
   ones (a quarter of the 25-82 spread a step), so two materials of one brightness split
@@ -346,6 +387,30 @@ the eye decides on side-by-side pictures at 1:1 and 3x, with the PS1 view next t
   Sweegy's trees from the grass, Gariland's roofs go solid dark and its doors stand out
   (its west grass turns black at 0.5); a cliff of one material (Nelveska) barely moves.
   In the kit (v2: u16 materials in the header, mean/target tables and a u8 material plane).
+- Look's **relight** knob (`--relight` 0..1, default .5; web « Éclairage », 3DS Look « Plus »
+  « Éclairage », steps of .25; kit v6): the PS1 lights every wall facing (`face % 5`, 1-4)
+  from one fixed direction, so in the views showing the facings turned from it view 0's
+  thresholds put the walls in black (Murond 50, views 1-2: 69/78 % of wall pixels black).
+  `look.relight_tables(m)`, over the four views' walls: each facing's 101 percentiles and the
+  two brightest facings' pooled ones (the target); a facing under `RELIGHT_MIN` pixels is left
+  alone. Each wall pixel moves `relight` of the way to its percentile's value in the target
+  (`look.relit`, after the colour fold, before the cut): at .5 Murond falls to 46/44 %, view 0
+  unchanged. The kit carries a u8 facing plane and the 5x101 f64 tables; the clients repeat
+  `relit` (binary search, the last entry at or below v) to the bit (`test_lookkit.py` 50/2).
+  It changes Gariland's C2 preview too (its shaded walls lighter), not its shipped banks.
+- The **master view** (`--relight-view -1|0..3`, default -1 = by facing; web « Vue
+  maîtresse », 3DS Look « Plus » button « vue — / vue N », step `master=N`; kit v7): every
+  view's walls facing the screen's left / right take that view's left / right walls' greys
+  (`look.master_tables(m)`: per view and side the 101 percentiles, -1 under `RELIGHT_MIN`;
+  marks bits 16 / 32 the side of every wall pixel), `relight` of the way. The lighting then
+  turns with the camera (a wall changes grey when the view turns). Murond, view 0 master at
+  100 %: 23/23/15/30 % black walls (by facing at 50 %: 23/46/44/40).
+- **Auto picks the lighting first**: `look.lightings(m)` (CLI `fft-studio lightings N`, ~13 s
+  cold) tries by facing 0/50/100 % and each master view at 50/100 % with the other knobs in
+  force, ranked by the mean share of black wall pixels over the four views (the user's rule
+  2026-12-10: fewest black walls wins; ties the gentler); `auto` then ranks the styles with
+  that lighting. Murond: view 0 at 100 %; Zeklaus: by facing at 100 %. **Looks Claude
+  proposes** (`fft-studio looks`) take the top of `lightings` too, unless the user asked otherwise.
 - Four more PS1-side transforms, off by default, computed locally like the rest (kit v3:
   each pixel's commonest sample in the pair table, a u8 marks plane; 3DS Look page « Plus »):
   `--crisp` 0..1 (towards the commonest of a pixel's 16 samples: flat texture areas kept),

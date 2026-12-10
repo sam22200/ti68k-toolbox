@@ -26,6 +26,10 @@ typedef struct {
     unsigned char *elem, *ring;        /* each pixel's element, the element whose ring it is: 0 none, else 1 + index */
     unsigned char *brk;                /* the 3D breaks (look._breaks): bits 0-1 the right pair 1 silhouette
                                           2 fold, 2 the line on the right pixel; 3-5 the same below */
+    unsigned char *facing;             /* each wall pixel's facing 1-4 the relight knob moves, 0 none */
+    double *relight;                   /* look.relight_tables: the target's 101 percentiles, then each facing's */
+    double *master;                    /* look.master_tables: this view's left/right walls' 101 percentiles,
+                                          then views 0-3's (-1 a side too small); sides: marks 16 / 32 */
     unsigned *idx;                     /* each canvas pixel's pair */
     unsigned char *bits, *rimd, *extra;
     signed char *pal;
@@ -43,13 +47,37 @@ typedef struct {
     int nel, elk[LK_ELS], eln[LK_ELS], elt[LK_ELS];   /* one element's own treatment (P3=2), number 0 a whole kind's (P=2) */
     int volumes;                       /* 0 off, 1 silhouettes, 2 and folds (look.VOLUMES) */
     int fold;                          /* a fold's line: 1 or 2 greys, 3 full (look fold) */
+    double relight;                    /* 0 the PS1's lighting .. 1 the wall facings equalised */
+    int relight_view;                  /* -1 by facing, 0-3 every view's walls lit as that view's */
 } LookParams;
+
+/* a look on one line, as look.wire writes it (look.from_wire reads it back): the console's
+   snapshot of its Look page, sent once a minute (user 2026-12-10). Always a local look: the
+   console holds no percentiles. 0, or -1 when it does not fit */
+static int lookkit_wire(const LookParams *p, char *out, size_t n)
+{
+    size_t o;
+    int i;
+#define LK_PUT(...) do { int w_ = snprintf(out + o, n - o, __VA_ARGS__); if (w_ < 0 || (size_t)w_ >= n - o) return -1; o += (size_t)w_; } while (0)
+    o = 0;
+    LK_PUT("%d;%.6g;%.6g;%.6g;%.6g;%d;%d;%.6g;%.6g;%.6g;%d;%d;1;", p->style, p->contrast, p->brightness, p->shadow,
+           p->colour, p->rim, p->outline, p->matter, p->crisp, p->light, p->seams, p->features);
+    for (i = 0; i < p->noff; i++) LK_PUT("%s%d:%d", i ? "," : "", p->offp[i], p->offs[i]);
+    LK_PUT(";");
+    for (i = 0; i < p->nel; i++) {
+        if (p->eln[i]) LK_PUT("%s%c%d=%d", i ? "," : "", "PFC"[p->elk[i]], p->eln[i], p->elt[i]);
+        else LK_PUT("%s%c=%d", i ? "," : "", "PFC"[p->elk[i]], p->elt[i]);
+    }
+    LK_PUT(";%d;%d;%.6g;%d", p->volumes, p->fold, p->relight, p->relight_view);
+#undef LK_PUT
+    return 0;
+}
 
 static void lookkit_free(LookKit *k)
 {
     free(k->lum); free(k->sat); free(k->idx); free(k->bits); free(k->rimd); free(k->extra); free(k->pal);
     free(k->matM); free(k->matT); free(k->mat); free(k->mode); free(k->marks);
-    free(k->elkind); free(k->elnum); free(k->elem); free(k->ring); free(k->brk);
+    free(k->elkind); free(k->elnum); free(k->elem); free(k->ring); free(k->brk); free(k->facing); free(k->relight); free(k->master);
     memset(k, 0, sizeof *k);
 }
 
@@ -72,7 +100,7 @@ static const char *lookkit_parse(const unsigned char *b, unsigned n, LookKit *k)
     uLongf len, want;
     unsigned char *body, *p;
     memset(k, 0, sizeof *k);
-    if (n < 56 || memcmp(b, "T3LK", 4) || (ver = lk_u16(b + 4)) < 1 || ver > 5) return "kit illisible";
+    if (n < 56 || memcmp(b, "T3LK", 4) || (ver = lk_u16(b + 4)) < 1 || ver > 7) return "kit illisible";
     start = ver >= 2 ? 60 : 56;
     nm = ver >= 2 && n >= 60 ? lk_u16(b + 56) : 0;
     ne = ver >= 4 && n >= 60 ? lk_u16(b + 58) : 0;
@@ -85,15 +113,16 @@ static const char *lookkit_parse(const unsigned char *b, unsigned n, LookKit *k)
     if (start + zlen > n || k->top + k->rows > k->H) return "kit tronqué";
     px = (unsigned)k->W * k->H;
     want = (ver >= 3 ? 24ul : 16ul) * np + (wide ? 4ul : 2ul) * px + 4ul * px + (nm ? 16ul * nm + px : 0)
-           + (ver >= 3 ? px : 0) + (ver >= 4 ? 3ul * ne + 2ul * px : 0) + (ver >= 5 ? px : 0);
+           + (ver >= 3 ? px : 0) + (ver >= 4 ? 3ul * ne + 2ul * px : 0) + (ver >= 5 ? px : 0)
+           + (ver >= 6 ? px + 8ul * 505 : 0) + (ver >= 7 ? 8ul * 1010 : 0);
     if (!(body = malloc(want))) return "mémoire";
     len = want;
     if (uncompress(body, &len, b + start, zlen) != Z_OK || len != want) { free(body); return "kit corrompu"; }
     k->npairs = np;
     k->lum = malloc(8u * np); k->sat = malloc(8u * np); k->mode = malloc(8u * np); k->idx = malloc(4u * px);
-    k->marks = calloc(px, 1); k->brk = calloc(px, 1);
+    k->marks = calloc(px, 1); k->brk = calloc(px, 1); k->facing = calloc(px, 1); k->relight = calloc(505, 8); k->master = malloc(1010 * 8);
     k->bits = malloc(px); k->rimd = malloc(px); k->extra = malloc(px); k->pal = malloc(px);
-    if (!k->lum || !k->sat || !k->mode || !k->marks || !k->brk || !k->idx || !k->bits || !k->rimd || !k->extra || !k->pal) {
+    if (!k->lum || !k->sat || !k->mode || !k->marks || !k->brk || !k->facing || !k->relight || !k->master || !k->idx || !k->bits || !k->rimd || !k->extra || !k->pal) {
         free(body); lookkit_free(k); return "mémoire";
     }
     p = body;
@@ -133,7 +162,14 @@ static const char *lookkit_parse(const unsigned char *b, unsigned n, LookKit *k)
         for (i = 0; i < px; i++)
             if (k->elem[i] > ne || k->ring[i] > ne) { free(body); lookkit_free(k); return "kit corrompu"; }
     }
-    if (ver >= 5) memcpy(k->brk, p, px);
+    if (ver >= 5) { memcpy(k->brk, p, px); p += px; }
+    if (ver >= 6) {
+        memcpy(k->facing, p, px); p += px;
+        for (i = 0; i < 505; i++) k->relight[i] = lk_f64(p + 8 * i);
+        p += 8 * 505;
+        for (i = 0; i < px; i++) if (k->facing[i] > 4) { free(body); lookkit_free(k); return "kit corrompu"; }
+    }
+    for (i = 0; i < 1010; i++) k->master[i] = ver >= 7 ? lk_f64(p + 8 * i) : -1;
     free(body);
     for (i = 0; i < px; i++) if (k->idx[i] >= np) { lookkit_free(k); return "kit corrompu"; }
     return 0;
@@ -155,6 +191,20 @@ static double lookkit_percentile(const double *v, unsigned n, double pct)
     i = (unsigned)floor(vi);
     a = v[i]; b = v[i + 1]; t = vi - i; d = b - a;
     return t >= .5 ? b - d * (1 - t) : a + d * t;
+}
+
+/* look.relit: v through the table xp -> fp (101 values each), linearly between the last
+   entry at or below v and the next, clamped outside */
+__attribute__((optimize("fp-contract=off")))
+static double lk_relit(double v, const double *xp, const double *fp)
+{
+    int lo = 0, hi = 100;
+    double a, b, r;
+    if (v <= xp[0]) return fp[0];
+    if (v >= xp[100]) return fp[100];
+    while (hi - lo > 1) { int mid = (lo + hi) >> 1; if (xp[mid] <= v) lo = mid; else hi = mid; }
+    a = xp[lo]; b = xp[lo + 1]; r = (v - a) / (b - a);
+    return fp[lo] + r * (fp[lo + 1] - fp[lo]);
 }
 
 static int lk_quant(double s, const double *q) { return s > q[2] ? 0 : s > q[1] ? 1 : s > q[0] ? 2 : 3; }
@@ -273,7 +323,7 @@ static int lookkit_render(const LookKit *k, const LookParams *p, unsigned char *
     /* the luminance the greys are cut from: the matter knob pulls the materials apart
        (each one's grain calmed, its mean moved to its target), the colour knob folds the
        saturation in */
-    if (p->colour != 0 || (p->matter != 0 && k->nmat) || p->crisp != 0 || p->light != 0) {
+    if (p->colour != 0 || (p->matter != 0 && k->nmat) || p->crisp != 0 || p->light != 0 || p->relight != 0) {
         if (!(small = malloc(8u * n))) return -1;
         for (i = 0; i < n; i++) {
             double v = k->lum[k->idx[i]];
@@ -285,6 +335,14 @@ static int lookkit_render(const LookKit *k, const LookParams *p, unsigned char *
             }
             if (p->light != 0 && sd) v = v - ((p->light * sd) * (q[2] - q[0])) / 4;   /* + : left walls lit */
             if (p->colour != 0) v = v - ((p->colour * (k->sat[k->idx[i]] - k->med)) * (q[2] - q[0])) / 2;
+            if (p->relight != 0 && p->relight_view >= 0) {   /* lit as the master view (look.master_tables) */
+                int s = k->marks[i] & 16 ? 0 : k->marks[i] & 32 ? 1 : -1;
+                if (s >= 0) {
+                    const double *src = k->master + 101 * s, *dst = k->master + 101 * (2 * (1 + p->relight_view) + s);
+                    if (src[0] >= 0 && dst[0] >= 0) v = v + p->relight * (lk_relit(v, src, dst) - v);
+                }
+            } else if (p->relight != 0 && k->facing[i])        /* towards the lit facings (look.relight_tables) */
+                v = v + p->relight * (lk_relit(v, k->relight + 101 * k->facing[i], k->relight) - v);
             small[i] = v;
         }
     }
@@ -363,9 +421,10 @@ static int lookkit_water(const LookKit *k, int g, int x, int y, int t, int mode,
         u = ((x + wob[((j % 16) + 16) % 16]) % 8 + 8) % 8;
         return u < 2 + (((j % 14) + 14) % 14 < 6) ? 0 : 1;
     }
+    if (tone && g > 1 && lookkit_wet(k, x, y, mode)) g--;   /* lit water: one grey lighter, never white */
     ph = mode == 3 ? 0 : (t >> (mode == 2 ? 2 : 3)) & 3;
     if ((cy & 1) || x0 + 1 >= k->W || (((x0 >> 1) + 3 * (cy >> 1)) & 3) != ph
         || !lookkit_wet(k, x0, y, mode) || !lookkit_wet(k, x0 + 1, y, mode)) return g;
-    return tone ? g ^ 1 : 0;
+    return 0;                                              /* a glint: white on both tones */
 }
 #endif

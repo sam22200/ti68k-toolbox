@@ -90,6 +90,11 @@ def main():
     p = sub.add_parser('history'); p.add_argument('map', type=int); p.add_argument('--tail', type=int, default=30)
     p = sub.add_parser('show'); p.add_argument('map', type=int); p.add_argument('--json', action='store_true')
     p = sub.add_parser('notes'); p.add_argument('map', type=int, nargs='?'); p.add_argument('--all', action='store_true')
+    p = sub.add_parser('asks')     # the buttons' requests to Claude: list, watch (a line each), close
+    p.add_argument('--all', action='store_true'); p.add_argument('--watch', action='store_true')
+    p.add_argument('--done', nargs=2, type=int, metavar=('MAP', 'ID'))
+    p = sub.add_parser('ask'); p.add_argument('map', type=int); p.add_argument('what', choices=ms.ASKS)
+    p.add_argument('note', type=int, nargs='?')
     p = sub.add_parser('reply'); p.add_argument('map', type=int); p.add_argument('id', type=int)
     p.add_argument('text'); p.add_argument('--done', action='store_true')
     p = sub.add_parser('note'); p.add_argument('map', type=int); p.add_argument('view')
@@ -114,6 +119,9 @@ def main():
     p.add_argument('--matter', type=float, help='materials pulled apart before quantising, 0..1 (quarters)')
     p.add_argument('--crisp', type=float, help='towards each pixel\'s commonest source sample, 0..1')
     p.add_argument('--light', type=float, help='a side light, -2..2 (+ = from the left)')
+    p.add_argument('--relight', type=float, help="the walls' lighting by facing, 0 (the PS1's) .. 1 (equalised); default .5")
+    p.add_argument('--relight-view', type=int, choices=(-1, 0, 1, 2, 3),
+                   help="the master view: every view's left/right walls lit as this view's (-1: by facing)")
     p.add_argument('--seams', choices=('on', 'off'), help='a darker line on material borders')
     p.add_argument('--volumes', choices=('off', 'sil', 'folds'), help='1 px lines where two surfaces apart in 3D took one grey: silhouettes, and folds')
     p.add_argument('--fold', type=int, choices=(1, 2, 3), help='a fold\'s line: 1 or 2 greys from the fused grey, 3 full')
@@ -129,6 +137,7 @@ def main():
     for name in ('variants', 'auto'):
         p = sub.add_parser(name); p.add_argument('map', type=int); p.add_argument('--rot', type=int, default=0)
         p.add_argument('--out')
+    p = sub.add_parser('lightings'); p.add_argument('map', type=int)   # the wall lightings, fewest black walls first
     p = sub.add_parser('looks'); p.add_argument('map', type=int); p.add_argument('file', nargs='?')
     p.add_argument('--clear', action='store_true')
     p = sub.add_parser('duel'); p.add_argument('map', type=int)
@@ -245,6 +254,34 @@ def main():
                         print('       (%s)' % ms.context_text(n['context']))
                     for r in n['replies']:
                         print('       %s: %s' % (r['author'], r['text']))
+    elif a.cmd in ('asks', 'ask'):
+        def said(m, x):
+            rec = ms.record(m)
+            if x['what'] == 'note':
+                n = next((y for y in rec['annotations'] if y['id'] == x['note']), None)
+                what = 'note #%d « %s »' % (x['note'], n['text'][:80] if n else '?')
+            elif x['what'] == 'notes':
+                what = 'toutes les notes (%d ouvertes)' % sum(y['state'] == 'open' for y in rec['annotations'])
+            else:
+                what = 'des looks proposés (%d en place)' % len(rec.get('looks', []))
+            return 'ASK %03d #%d %s [%s] %s : %s' % (m, x['id'], x['at'][11:16], x['state'], rec.get('name', ''), what)
+        if a.cmd == 'ask':
+            x = ms.ask(a.map, a.what, a.note, 'claude')
+            print(said(a.map, x))
+        elif a.done:
+            print('%d closed' % ms.ask_done(a.done[0], ident=a.done[1]))
+        elif a.watch:                  # for a Monitor: one line per new request, forever
+            import time
+            seen = set()
+            while True:
+                for m, x in ms.asks():
+                    if (m, x['id']) not in seen:
+                        seen.add((m, x['id']))
+                        print(said(m, x), flush=True)
+                time.sleep(2)
+        else:
+            for m, x in ms.asks(not a.all):
+                print(said(m, x))
     elif a.cmd == 'reply':
         ms.reply(a.map, a.id, a.text, 'claude', 'done' if a.done else None)
     elif a.cmd == 'note':
@@ -287,13 +324,13 @@ def main():
         import look
         if not (a.reset or a.percentiles or a.offset
                 or any(getattr(a, k) is not None for k in ('style', 'contrast', 'brightness', 'rim', 'shadow', 'colour',
-                                                            'matter', 'crisp', 'light', 'seams', 'features', 'outline',
+                                                            'matter', 'crisp', 'light', 'relight', 'relight_view', 'seams', 'features', 'outline',
                                                             'volumes', 'fold'))
                 or a.element):
             print(look.describe(ms.decision(a.map, 'look'), a.map))    # no option: read only
             sys.exit(0)
         cur = {} if a.reset else dict(look.normal(ms.decision(a.map, 'look')))
-        for k in ('style', 'contrast', 'brightness', 'rim', 'shadow', 'colour', 'matter', 'crisp', 'light'):
+        for k in ('style', 'contrast', 'brightness', 'rim', 'shadow', 'colour', 'matter', 'crisp', 'light', 'relight', 'relight_view'):
             if getattr(a, k) is not None:
                 cur[k] = getattr(a, k)
         if a.seams:
@@ -347,6 +384,11 @@ def main():
             for i in v.get('ranking', []):
                 c = v['cands'][i]
                 print('  %4.1f  %s' % (c['points'], c['name']))
+    elif a.cmd == 'lightings':
+        import look
+        for r in look.lightings(a.map):
+            print('%-16s %3d %%  black walls %s %%  mean %g' % (look.RELIGHT_VIEW_FR(r['relight_view']), round(100 * r['relight']),
+                                                              r['black'], r['mean']))
     elif a.cmd in ('variants', 'auto'):
         import look
         if a.cmd == 'auto':
@@ -355,6 +397,9 @@ def main():
             print('auto: %s' % ('proposed %s (score %.3f)' % (json.dumps(r['best']['params'], ensure_ascii=False),
                                                                r['best']['scores']['score'])
                                 if r['proposed'] else 'the look in force is already the best'))
+            li = r['lighting']
+            print('lighting: %s %d %%, black walls %s %% (mean %g)' % (look.RELIGHT_VIEW_FR(li['relight_view']),
+                                                                    round(100 * li['relight']), li['black'], li['mean']))
         else:
             ranked = look.grid(a.map, a.rot)
         for i, r in enumerate(ranked):

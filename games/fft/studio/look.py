@@ -82,7 +82,9 @@ extract = ms.extract
 
 STYLES = ('c2', 'c2-light', 'flat', 'bank')
 DEFAULT = dict(style='c2', percentiles=[25, 55, 82], contrast=.65, brightness=0.0, offsets={}, rim=None, shadow=0.0, colour=0.0,
-               outline=None, matter=0.0, crisp=0.0, light=0.0, seams=0, features=0, elements={}, volumes=0, fold=3)
+               outline=None, matter=0.0, crisp=0.0, light=0.0, seams=0, features=0, elements={}, volumes=2, fold=3,   # volumes: + plis by default (user 2026-12-10)
+               relight=.5,       # the walls' lighting equalised by facing, half way (user 2026-12-10, Murond)
+               relight_view=-1)  # -1 by facing; 0-3: every view's left/right walls lit as that view's (user 2026-12-10)
 RIM_NO_UNDERSIDE = extract.RIM_NO_UNDERSIDE   # 2 px around a map without its underside
 WATER = ms.WATER                        # every wet surface (extract.STILL_WATER + FALLS)
 _mem = {}
@@ -105,6 +107,12 @@ def normal(params):
     p['matter'] = float(p['matter'])
     p['crisp'] = float(p['crisp'])
     p['light'] = float(p['light'])
+    p['relight'] = float(p['relight'])
+    if not 0 <= p['relight'] <= 1:
+        raise ValueError('look: relight %g outside 0..1' % p['relight'])
+    p['relight_view'] = int(p['relight_view'])
+    if not -1 <= p['relight_view'] <= 3:
+        raise ValueError('look: relight_view %r: -1 by facing, or the master view 0-3' % p['relight_view'])
     p['seams'] = int(bool(p['seams']))
     p['features'] = int(p['features'])
     p['volumes'] = int(p['volumes'])
@@ -150,8 +158,9 @@ def normal(params):
 
 
 def outline_on(m, p):
-    """The decor's white silhouette in force: the look's own, else on for a map not shipped."""
-    return bool(p['outline']) if p['outline'] is not None else m not in ms.SHIPPED
+    """The decor's white silhouette in force: the look's own, else on (user 2026-12-10:
+    "contour décor, ce sera toujours oui", the shipped maps too)."""
+    return bool(p['outline']) if p['outline'] is not None else True
 
 
 def rim_px(m, p):
@@ -168,7 +177,8 @@ STEPS = {'brightness+': ('brightness', 1.0), 'brightness-': ('brightness', -1.0)
          'colour+': ('colour', 1.0), 'colour-': ('colour', -1.0),        # + colours split more
          'matter+': ('matter', .25), 'matter-': ('matter', -.25),        # + materials split more
          'crisp+': ('crisp', .25), 'crisp-': ('crisp', -.25),            # + flatter textures
-         'light+': ('light', 1.0), 'light-': ('light', -1.0)}            # + light from the left
+         'light+': ('light', 1.0), 'light-': ('light', -1.0),            # + light from the left
+         'relight+': ('relight', .25), 'relight-': ('relight', -.25)}    # + the walls' facings evened out
 
 
 def step(m, what, author='user'):
@@ -218,19 +228,22 @@ def step(m, what, author='user'):
                 el[n] = v
             cur['elements'] = el
             labels.append('%s %s' % (n, 'auto' if v == 'auto' else TREAT_FR[TREATMENTS.index(v)]))
+        elif w.split('=')[0] == 'master' and w.split('=')[-1] in ('-1', '0', '1', '2', '3'):
+            cur['relight_view'] = int(w.split('=')[-1])
+            labels.append('éclairage ' + RELIGHT_VIEW_FR(cur['relight_view']))
         elif w.startswith('style='):
             cur['style'] = w.split('=', 1)[1]
             labels.append('style ' + cur['style'])
         elif w in STEPS:
             k, d = STEPS[w]
             lo, hi = dict(brightness=(-4.0, 4.0), contrast=(.2, 1.5), shadow=(-2.0, 2.0), colour=(-2.0, 2.0),
-                          matter=(0.0, 1.0), crisp=(0.0, 1.0), light=(-2.0, 2.0))[k]
+                          matter=(0.0, 1.0), crisp=(0.0, 1.0), light=(-2.0, 2.0), relight=(0.0, 1.0))[k]
             cur[k] = round(max(lo, min(hi, cur[k] + d)), 2)
             labels.append('%s %s' % (dict(brightness='luminosité', contrast='contraste', shadow='ombres',
                                           colour='couleurs', matter='matières', crisp='aplats',
-                                          light='lumière')[k], w[-1]))
+                                          light='lumière', relight='éclairage')[k], w[-1]))
         else:
-            raise ValueError('look step %r: brightness+/-, contrast+/-, shadow+/-, colour+/-, matter+/-, crisp+/-, light+/-, seams=on|off, volumes=off|sil|folds, fold=1|2|3, features=TREATMENT, el:P3|P=TREATMENT|auto, style=NAME, '
+            raise ValueError('look step %r: brightness+/-, contrast+/-, shadow+/-, colour+/-, matter+/-, crisp+/-, light+/-, relight+/-, master=-1|0..3, seams=on|off, volumes=off|sil|folds, fold=1|2|3, features=TREATMENT, el:P3|P=TREATMENT|auto, style=NAME, '
                              'outline=on|off|auto, pick=N, reset' % w)
         cur = normal(cur)
     ms.decide(m, 'look', cur, author, note='3DS : ' + ', '.join(labels))
@@ -260,8 +273,18 @@ def propose(m, looks, author='claude'):
         rec['looks'] = out
         ms.save(rec)
     ms.event('looks', map=m, author=author, names=[x['name'] for x in out])
+    if out and author != 'user':
+        ms.ask_done(m, 'looks', author=author)
     return out
 
+
+def current_name(m, rec=None):
+    """The proposed look the map's look decision is, by name (user 2026-12-10: "rappeler
+    quelque part qu'on est en mode C2 + volumes, herbe foncée"): None when the look in force
+    is none of them (tuned by hand, or no looks proposed)."""
+    rec = rec or ms.record(m)
+    cur = key(rec['decisions'].get('look', {}).get('value') or {})
+    return next((x['name'] for x in rec.get('looks', []) if key(x['params']) == cur), None)
 
 def describe(p, m=None):
     """A look in one short line (the console's Look page); with the map, the rim in force."""
@@ -274,6 +297,8 @@ def describe(p, m=None):
                                                         ' · matières %g' % p['matter'] if p['matter'] else '',
                                                         ''.join(t for t, on in ((' · aplats %g' % p['crisp'], p['crisp']),
                                                                                 (' · lumière %+g' % p['light'], p['light']),
+                                                                                (' · éclairage %s' % RELIGHT_FR(p['relight']), p['relight'] != DEFAULT['relight']),
+                                                                                (' · éclairage ' + RELIGHT_VIEW_FR(p['relight_view']), p['relight_view'] >= 0),
                                                                                 (' · traits matières', p['seams']),
                                                                                 (' · volumes ' + VOLUMES_FR[p['volumes']], p['volumes']),
                                                                                 (' · plis ' + FOLD_FR[p['fold']], p['volumes'] == 2 and p['fold'] < 3),
@@ -729,9 +754,94 @@ def grey(m, rot, params=None):
     return render(kit(m, rot), p, thresholds(m, p['percentiles']))
 
 
+# ---------------------------------------------------------------- the lighting by facing
+
+RELIGHT_MIN = 200                       # a facing's wall pixels over the four views to be equalised
+
+
+def RELIGHT_FR(v):
+    return {0: 'PS1', .25: 'un peu égalisé', .5: 'égalisé', .75: 'très égalisé', 1: 'tout égalisé'}.get(v, '%g' % v)
+
+
+def RELIGHT_VIEW_FR(v):
+    return 'par orientation' if v < 0 else 'de la vue %d' % v
+
+
+def relight_tables(m):
+    """The map's wall lighting by facing (user 2026-12-10, Murond: views 1-3 "burned by the
+    shadow"): the PS1 lights every wall facing from one fixed direction, so in the views that
+    show the facings turned from it the walls fall under view 0's black threshold. Over the
+    four views' wall pixels, each facing's 101 percentiles (rows 1-4) and those of the two
+    brightest facings pooled (row 0, the target); a facing with fewer than RELIGHT_MIN pixels
+    keeps NaNs and is left alone. render() moves a wall pixel `relight` of the way to its
+    percentile's place in the target (relit)."""
+    k = ('relight', m, _polyset(m))
+    with _mem_lock:
+        if k in _mem:
+            return _mem[k]
+
+    def make():
+        pool = {f: [] for f in range(1, 5)}
+        for rot in range(4):
+            b = base(m, rot)
+            wall = (b['face'] >= 0) & (b['face'] % 5 != 0) & ~b['bg']
+            for f in pool:
+                pool[f].append(b['small'][wall & (b['face'] % 5 == f)])
+        pool = {f: np.concatenate(v) for f, v in pool.items()}
+        qs = np.linspace(0, 100, 101)
+        rq = np.full((5, 101), np.nan)
+        lit = [f for f in pool if len(pool[f]) >= RELIGHT_MIN]
+        if len(lit) >= 2:
+            for f in lit:
+                rq[f] = np.percentile(pool[f], qs)
+            lit.sort(key=lambda f: float(np.median(pool[f])))
+            rq[0] = np.percentile(np.concatenate([pool[f] for f in lit[-2:]]), qs)
+        return dict(rq=rq)
+    rq = ms._cached('look-relight|%d|%s|%s' % (m, k[2], _code()), make)['rq']
+    with _mem_lock:
+        _mem[k] = rq
+    return rq
+
+
+def master_tables(m):
+    """The master-view lighting (user 2026-12-10, Murond: "view 0 governs views 1-3"): per
+    view (axis 0) and screen side (axis 1: the walls facing the kit's left, then its right),
+    the 101 percentiles of that view's wall pixels; -1 where a side has fewer than
+    RELIGHT_MIN. With relight_view = M, render() moves each wall pixel of view rot `relight`
+    of the way from its place in rot's side to the same place in M's: the lighting turns with
+    the camera, every view's left and right walls read as M's."""
+    def make():
+        qs = np.linspace(0, 100, 101)
+        t = np.full((4, 2, 101), -1.0)
+        for rot in range(4):
+            b = base(m, rot)
+            wall = (b['face'] >= 0) & (b['face'] % 5 != 0) & ~b['bg']
+            side = _wall_side(b['face'], rot)
+            for i, s in enumerate((1, -1)):          # the kit's left is the source's right (fliplr)
+                v = b['small'][wall & (side == s)]
+                if len(v) >= RELIGHT_MIN:
+                    t[rot, i] = np.percentile(v, qs)
+        return dict(t=t)
+    return ms._cached('look-master|%d|%s|%s' % (m, _polyset(m), _code()), make)['t']
+
+
+def relit(v, xp, fp):
+    """v through the table xp -> fp (101 increasing values each, ties allowed), linearly
+    between the bracketing entries, clamped outside: the clients repeat it (lookkit.js relit,
+    lookkit.h lk_relit) -- the last entry at or below v, never a zero width."""
+    v = np.asarray(v, float)
+    i = np.clip(np.searchsorted(xp, v, side='right') - 1, 0, len(xp) - 2)
+    a, b = xp[i], xp[i + 1]
+    inside = (v > xp[0]) & (v < xp[-1])
+    with np.errstate(divide='ignore', invalid='ignore'):
+        t = (v - a) / (b - a)
+        r = fp[i] + t * (fp[i + 1] - fp[i])
+    return np.where(inside, r, np.where(v <= xp[0], fp[0], fp[-1]))
+
+
 # ---------------------------------------------------------------- the kit
 
-KIT_VERSION = 5
+KIT_VERSION = 7
 
 
 def kit(m, rot):
@@ -768,6 +878,11 @@ def kit(m, rot):
     mat[b['mat'] < 0] = -1
     kmat, kbg = np.fliplr(mat), np.fliplr(bg)
     kside = -np.fliplr(np.where(wall & (b['mat'] >= 0), _wall_side(b['face'], rot), 0)).astype(np.int8)
+    rq = relight_tables(m)
+    mt = master_tables(m)
+    wside = -np.fliplr(np.where(wall, _wall_side(b['face'], rot), 0)).astype(np.int8)
+    facing = np.where(wall, b['face'] % 5, 0)
+    facing[~np.isin(facing, [f for f in range(1, 5) if not np.isnan(rq[f, 0])])] = 0
     outline = ms._cached('look-outline|%d|%d|%s|%s' % (m, rot, _polyset(m), _code()),
                          lambda: dict(outline=outline_mask(m, rot)))['outline']
     out = dict(small=np.fliplr(b['small']), sat=np.fliplr(b['sat']), bg=np.fliplr(bg), wall=np.fliplr(wall),
@@ -779,7 +894,8 @@ def kit(m, rot):
                mat=kmat, matM=mats['M'], matT=mats['T'],
                mode=np.fliplr(b['mode']), side=kside,
                seam=_seams(kmat, mats['M'], kbg), **_kit_elements(m, rot, b, np.fliplr(wall & ~bg)),
-               brk=_breaks(m, b),
+               brk=_breaks(m, b), facing=np.fliplr(facing).astype(np.uint8), relight=np.nan_to_num(rq),
+               wside=wside, master=np.concatenate([mt[rot:rot + 1], mt]),
                top=top, rows=rows, rim=rim_px(m, DEFAULT))
     if m in ms.SHIPPED:
         s = ms.shipped_view(m, rot)
@@ -958,6 +1074,27 @@ def render(k, params, q=None):
         # the source's saturation, centred on the map's own median: + darkens the vivid
         # colours and lightens the pale ones (a quarter of the 25-82 spread a step at 0.5)
         small = small - p['colour'] * (k['sat'] - k['med']) * (q[2] - q[0]) / 2
+    if p['relight'] and p['relight_view'] >= 0:
+        # every view's left and right walls lit as the master view's (master_tables): row 0
+        # this view's sides, row 1 + M the master's
+        small = small.copy()
+        mt = k['master']
+        for i, s in enumerate((-1, 1)):
+            sel = k['wside'] == s
+            src, dst = mt[0, i], mt[1 + p['relight_view'], i]
+            if sel.any() and src[0] >= 0 and dst[0] >= 0:
+                v = small[sel]
+                small[sel] = v + p['relight'] * (relit(v, src, dst) - v)
+    elif p['relight'] and k['facing'].any():
+        # each wall facing's luminance moved towards the lit facings' (relight_tables): the
+        # PS1's fixed light burns the walls turned from it once view 0's thresholds cut them
+        small = small.copy()
+        rq = k['relight']
+        for f in range(1, 5):
+            sel = k['facing'] == f
+            if sel.any():
+                v = small[sel]
+                small[sel] = v + p['relight'] * (relit(v, rq[f], rq[0]) - v)
     g = quantise(small, strong)
     if p['shadow']:
         # the walls' black threshold alone, 15 points of their black share a step (+ =
@@ -1042,7 +1179,8 @@ def water_frame(bits, unit, top, g, t, mode='still', tone='dark'):
     lookkit_water: the same arithmetic). bits and unit are the kit's whole canvas (bits 4
     water top, 64 falling face; unit pixels are never touched). draw_glints: 2-px dashes
     on even rows at even columns, phase ((x/2)+3(y/2))&3, one every 8 frames (rapid 4,
-    static 0); dark water clears them white, lit water inverts the light plane. falls also
+    static 0), cleared white on both tones; lit water also takes its surface one grey lighter
+    (never white: that is the glints'), dark water keeps the look's. falls also
     pours the ropes of WATERFALL.md on the falling faces, one pixel down every 2 frames."""
     g = g.copy()
     if mode not in ('still', 'rapid', 'static', 'falls'):
@@ -1060,7 +1198,10 @@ def water_frame(bits, unit, top, g, t, mode='still', tone='dark'):
     start = wet & right & (y % 2 == 0) & (x % 2 == 0) & ((((x >> 1) + 3 * (y >> 1)) & 3) == ph)
     dash = start.copy()
     dash[:, 1:] |= start[:, :-1]
-    g[dash] = 0 if tone == 'dark' else g[dash] ^ 1
+    if tone == 'light':                 # lit water (user 2026-12-10): the surface one grey lighter, never white
+        lit = wet & (g > 1)
+        g[lit] -= 1
+    g[dash] = 0
     if fall.any():
         i = y - (t >> 1) + 5 * (x >> 3)
         u = (x + WOB[i % 16]) % 8
@@ -1097,11 +1238,14 @@ def kit_bytes(m, rot, units=True):
         high: the bank's), u8 extra[H*W] (bits 0-1 bank grey, 4-6 unit pixel 1 + grey),
         f64 material mean[materials], f64 material target[materials], u8 material[H*W]
         (0 none, else 1 + its index), u8 marks[H*W] (1 wall facing left, 2 right, 4 seam,
-        8 an element's edge), u8 element kind[elements] (0 door P, 1 window F, 2 timber C),
+        8 an element's edge, 16 / 32 any wall facing left / right: relight_view), u8 element kind[elements] (0 door P, 1 window F, 2 timber C),
         u16 element number[elements] (P3: kind 0, number 3), u8 element[H*W] (0 none, else
         1 + its index), u8 ring[H*W] (the element whose ring this wall pixel is, same),
         u8 breaks[H*W] (_breaks: bits 0-1 the right pair 1 silhouette 2 fold, 2 the line on the
-        right pixel; 3-5 the same below).
+        right pixel; 3-5 the same below), u8 facing[H*W] (0 none, else the wall facing 1-4
+        relight moves), f64 relight[5*101] (relight_tables: the target's percentiles, then
+        each facing's), f64 master[5*2*101] (master_tables: this view's left and right
+        walls' percentiles, then views 0-3's; -1 a side too small).
     Bank planes and the units live on the window's rows of the canvas."""
     import struct
     import zlib
@@ -1125,7 +1269,8 @@ def kit_bytes(m, rot, units=True):
         extra[top:top + rows] |= k['bank'].astype(np.uint8)
     if units:
         extra[top:top + rows] |= (overlay(m, rot) << 4).astype(np.uint8)
-    marks = ((k['side'] < 0) * 1 | (k['side'] > 0) * 2 | k['seam'] * 4 | k['edge'] * 8).astype(np.uint8)
+    marks = ((k['side'] < 0) * 1 | (k['side'] > 0) * 2 | k['seam'] * 4 | k['edge'] * 8
+             | (k['wside'] < 0) * 16 | (k['wside'] > 0) * 32).astype(np.uint8)
     body = b''.join([pairs[:, 0].astype('<f8').tobytes(), pairs[:, 1].astype('<f8').tobytes(),
                      pairs[:, 2].astype('<f8').tobytes(),
                      idx.reshape(-1).astype('<u4' if wide else '<u2').tobytes(), bits.tobytes(),
@@ -1135,7 +1280,8 @@ def kit_bytes(m, rot, units=True):
                      k['elkinds'].astype(np.uint8).tobytes(),
                      np.asarray([int(n[1:]) for n in k['elnames']], '<u2').tobytes(),
                      k['elem'].astype(np.uint8).tobytes(), k['ring'].astype(np.uint8).tobytes(),
-                     k['brk'].tobytes()])
+                     k['brk'].tobytes(), k['facing'].tobytes(), k['relight'].astype('<f8').tobytes(),
+                     k['master'].astype('<f8').tobytes()])
     assert len(k['matM']) < 256, 'look kit: more than 255 materials'
     z = zlib.compress(body, 6)
     head = b'T3LK' + struct.pack('<HHHHHBBI4dIHH', KIT_VERSION, W, H, top, rows, ('bank' in k) | 2 * wide | 4 * k['outline_default'],
@@ -1150,15 +1296,50 @@ def wire(params):
     st_parse_look): style index;contrast;brightness;shadow;colour;rim (-1 default);outline
     (-1 default);matter;crisp;light;seams;features (0 off, 1 contour, 2 fill);1 when the kit
     computes it;palette:step,...;element=treatment,... (P3=2: 0 off, 1 contour, 2 fill);volumes
-    (0 off, 1 silhouettes, 2 and folds);fold (a fold's line 1, 2 greys or 3 full) -- floats in
-    repr, read back exactly."""
+    (0 off, 1 silhouettes, 2 and folds);fold (a fold's line 1, 2 greys or 3 full);relight (0
+    the PS1's lighting .. 1 the wall facings equalised);relight_view (-1 by facing, 0-3 the
+    master view) -- floats in repr, read back exactly."""
     p = normal(params)
-    return '%d;%r;%r;%r;%r;%d;%d;%r;%r;%r;%d;%d;%d;%s;%s;%d;%d' % (
+    return '%d;%r;%r;%r;%r;%d;%d;%r;%r;%r;%d;%d;%d;%s;%s;%d;%d;%r;%d' % (
         STYLES.index(p['style']), p['contrast'], p['brightness'], p['shadow'], p['colour'],
         -1 if p['rim'] is None else p['rim'], -1 if p['outline'] is None else p['outline'], p['matter'],
         p['crisp'], p['light'], p['seams'], p['features'], local(p),
         ','.join('%s:%d' % kv for kv in sorted(p['offsets'].items())),
-        ','.join('%s=%d' % (n, TREATMENTS.index(t)) for n, t in p['elements'].items()), p['volumes'], p['fold'])
+        ','.join('%s=%d' % (n, TREATMENTS.index(t)) for n, t in p['elements'].items()), p['volumes'], p['fold'], p['relight'], p['relight_view'])
+
+
+def from_wire(line):
+    """`wire` read back: the full look a console sends as its snapshot (user 2026-12-10: the
+    Look taps of a minute sent as one state, not step by step). Only a local look travels so
+    (the kit computes it), so the percentiles are the default ones."""
+    f = line.strip().split(';')
+    if len(f) != 19:
+        raise ValueError('look wire: %d fields, 19 expected' % len(f))
+    if f[12] != '1':
+        raise ValueError('look wire: not a local look (its percentiles do not travel)')
+    num = lambda v: int(v) if int(v) >= 0 else None
+    return normal(dict(
+        style=STYLES[int(f[0])], contrast=float(f[1]), brightness=float(f[2]), shadow=float(f[3]),
+        colour=float(f[4]), rim=num(f[5]), outline=num(f[6]), matter=float(f[7]), crisp=float(f[8]),
+        light=float(f[9]), seams=int(f[10]), features=int(f[11]),
+        offsets={k: int(v) for k, v in (x.split(':') for x in f[13].split(',') if x)},
+        elements={n: TREATMENTS[int(t)] for n, t in (x.split('=') for x in f[14].split(',') if x)},
+        volumes=int(f[15]), fold=int(f[16]), relight=float(f[17]), relight_view=int(f[18])))
+
+
+def snapshot(m, line, taps=0, author='user'):
+    """A console's look as it stands (`from_wire`), saved as the map's look decision when it
+    differs from the one in force: one decision, one undo for a minute of taps. Returns the
+    look, None when nothing changed. The knobs are rounded to a hundredth as `step` does."""
+    new = from_wire(line)
+    for k in ('contrast', 'brightness', 'shadow', 'colour', 'matter', 'crisp', 'light', 'relight'):
+        new[k] = round(new[k], 2)
+    new['percentiles'] = normal(ms.decision(m, 'look'))['percentiles']
+    if new == normal(ms.decision(m, 'look')):
+        return None
+    ms.decide(m, 'look', {k: v for k, v in new.items() if v != DEFAULT[k]}, author,
+              note='3DS : %s' % ('%d réglages' % taps if taps > 1 else 'réglage'))
+    return new
 
 
 def local(params):
@@ -1333,11 +1514,38 @@ def scores(m, v, units=None):
                 specks=round(specks, 4), score=round(score, 3))
 
 
-def grid(m, rot=0, styles=None, contrasts=(.45, .65, .85), brightness=(-1, 0, 1), volumes=(0, 1, 2), extra=None):
+LIGHTINGS = [(-1, 0.0), (-1, .5), (-1, 1.0)] + [(v, s) for v in range(4) for s in (.5, 1.0)]   # (relight_view, relight)
+
+
+def lightings(m, p=None):
+    """The wall lightings the auto mode tries before the styles (user 2026-12-10: "the one
+    with the fewest black walls will be best"): by facing at 0, 50, 100 %, and each master
+    view at 50 and 100 %, with the look p's other knobs (the look in force by default); each
+    with its share of black wall pixels per view, ranked by their mean over the four views
+    (ties: the gentler, then by facing). Murond: view 0 master at 100 %, 23 % against the
+    PS1's 53 %; Zeklaus (22): by facing at 100 %."""
+    p = normal(ms.decision(m, 'look') if p is None else p)
+    if p['style'] == 'bank':
+        return [dict(relight_view=p['relight_view'], relight=p['relight'], black=[], mean=0.0)]
+    ks = [kit(m, r) for r in range(4)]
+    out = []
+    for rv, rl in LIGHTINGS:
+        black = []
+        for k in ks:
+            g, _ = render(k, dict(p, relight=rl, relight_view=rv))
+            black.append(round(100 * float((g[k['wall']] == 3).mean()), 1) if k['wall'].any() else 0.0)
+        out.append(dict(relight_view=rv, relight=rl, black=black, mean=round(float(np.mean(black)), 1)))
+    out.sort(key=lambda r: (r['mean'], r['relight'], r['relight_view'] >= 0))
+    return out
+
+
+def grid(m, rot=0, styles=None, contrasts=(.45, .65, .85), brightness=(-1, 0, 1), volumes=(0, 1, 2), extra=None,
+         light=None):
     """The variants the auto mode compares: every style x contrast x brightness x volumes on
     view rot (the record's offsets kept; the bank style draws no volumes), each with its
     scores. Sorted best first. The score ranks volumes 2 > 1 > 0 on every map tried (85, 22,
-    74, 28, 56: more edges, a stronger step), the user's own verdict on them."""
+    74, 28, 56: more edges, a stronger step), the user's own verdict on them. light: the
+    wall lighting every variant takes ({relight, relight_view}, lightings())."""
     current = normal(ms.decision(m, 'look'))
     out = []
     styles = styles or [s for s in STYLES if s != 'bank' or m in ms.SHIPPED]
@@ -1345,7 +1553,7 @@ def grid(m, rot=0, styles=None, contrasts=(.45, .65, .85), brightness=(-1, 0, 1)
         for c in (contrasts if s != 'bank' else (current['contrast'],)):
             for br in (brightness if s != 'bank' else (0,)):
                 for vol in (volumes if s != 'bank' else (current['volumes'],)):
-                    p = dict(current, style=s, contrast=c, brightness=br, volumes=vol)
+                    p = dict(current, style=s, contrast=c, brightness=br, volumes=vol, **(light or {}))
                     v = view(m, rot, p)
                     v['rot'] = rot
                     out.append(dict(params=normal(p), key=key(p), scores=scores(m, v, ms.record(m)['units']),
@@ -1356,17 +1564,26 @@ def grid(m, rot=0, styles=None, contrasts=(.45, .65, .85), brightness=(-1, 0, 1)
 
 def auto(m, rot=0, author='claude'):
     """The auto mode ("la baguette magique"): rank the variants and, when the best is not
-    the look in force, PROPOSE it (the user approves; a locked look refuses). Claude reads
-    the variant sheet before trusting the numbers: they find a candidate, the eye decides."""
-    g = grid(m, rot)
+    the look in force, PROPOSE it (the user approves; a locked look refuses). The wall
+    lighting first (lightings(): the fewest black walls over the four views), then the
+    styles on view rot with it. Claude reads the variant sheet before trusting the numbers:
+    they find a candidate, the eye decides."""
+    li = lightings(m)[0]
+    g = grid(m, rot, light=dict(relight=li['relight'], relight_view=li['relight_view']))
     best = g[0]
     cur = next((r for r in g if r['current']), None)
-    out = dict(best=best, current=cur, proposed=False, ranked=g)
+    if cur is None:                     # the look in force outside the grid (another lighting): scored alone
+        p = normal(ms.decision(m, 'look'))
+        v = view(m, rot, p)
+        v['rot'] = rot
+        cur = dict(params=p, key=key(p), scores=scores(m, v, ms.record(m)['units']), current=True)
+    out = dict(best=best, current=cur, proposed=False, ranked=g, lighting=li)
     if cur is None or best['key'] != cur['key']:
         params = {k: v for k, v in best['params'].items() if v != DEFAULT[k]}
-        why = 'auto, vue %d : note %.3f contre %.3f pour le look en vigueur (%s)' % (
+        why = 'auto, vue %d : note %.3f contre %.3f pour le look en vigueur (%s) ; éclairage %s %d %% : %s %% de murs noirs' % (
             rot, best['scores']['score'], cur['scores']['score'] if cur else float('nan'),
-            ', '.join('%s %s' % (SCORE_FR[k], v) for k, v in best['scores'].items() if k != 'score'))
+            ', '.join('%s %s' % (SCORE_FR[k], v) for k, v in best['scores'].items() if k != 'score'),
+            RELIGHT_VIEW_FR(li['relight_view']), round(100 * li['relight']), '/'.join('%g' % b for b in li['black']))
         ms.decide(m, 'look', params, author, note=why)
         out['proposed'] = True
     return out

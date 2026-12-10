@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFont
 NOTO = '/usr/share/fonts/truetype/noto/NotoSans-%s.ttf'
 DEJAVU = '/usr/share/fonts/truetype/dejavu/DejaVuSans%s.ttf'
 TEXT = [chr(c) for c in range(32, 127)] + list('éèêëàâäçôöùûüîïÉÈÊÀÂÇÔÙÛÎ°·’…«»θ÷−—')
-SYMBOLS = list('←→↑↓●▲▼◀◆✓×■▶⏺↶↷✎✕')
+SYMBOLS = list('←→↑↓●▲▼◀◆✓×■▶⏺↶↷✎✕⚑⚒★✦✗')   # ✗: trial.headline's failure, read from the PC
 FROM_DEJAVU = '−'   # in TEXT, but Noto Sans has no U+2212 (fc-list ':charset=2212')
 FONTS = [  # name, Noto weight, size, symbols too
     ('small', 'Regular', 9, True), ('body', 'Regular', 12, True), ('bold', 'Bold', 12, True),

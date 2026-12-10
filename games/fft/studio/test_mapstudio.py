@@ -102,6 +102,21 @@ def main():
         assert ms.reply(m, a['id'], 'vu', 'claude')['state'] == 'answered'
         assert ms.reply(m, a['id'], 'encore', 'user')['state'] == 'open'
         assert ms.reply(m, a['id'], '', 'user', 'done')['state'] == 'done'
+        # a button's request to the open Claude session (ms.ask): one per thing while it
+        # waits, closed by Claude's reply (its note; 'notes' once none is open)
+        b = ms.annotate(m, 'ti:0', 10, 10, 'arbre', 'fix', 'user')
+        x = ms.ask(m, 'note', b['id'])
+        assert ms.ask(m, 'note', b['id'])['id'] == x['id'], 'the same request twice is one'
+        ms.ask(m, 'notes')
+        assert sorted(y['what'] for mm, y in ms.asks() if mm == m) == ['note', 'notes']
+        ms.reply(m, b['id'], 'fait', 'claude')
+        assert not [y for mm, y in ms.asks() if mm == m], "Claude's reply closed both"
+        for bad in (('note', 999), ('tout', None)):
+            try:
+                ms.ask(m, *bad)
+                raise AssertionError('ask %r accepted' % (bad,))
+            except ValueError:
+                pass
 
         # a record written before a decision existed gets its seeded value; the result names
         # the concessions the map ships with
@@ -204,19 +219,30 @@ def main():
         tds.req, tds.target = con, lambda host=None: ('console', '')
         ms.picture = lambda m, kind, rot, units=True, params=None: np.full((180, 320, 3), 128, np.uint8)
         r = tds.push(56)
-        assert len(r['files']) == 20 and r['files'][-1] == 'map.txt' and con.opens == 1
+        assert len(r['files']) == 21 and r['files'][-1] == 'map.txt' and con.opens == 1
         assert len(con.fs['studio/ti-0.bin']) == 8 + 320 * 180 * 2
         # the look kits and the look in force: the console computes a Look tap itself
         assert all(con.fs['studio/lk-%d.bin' % r_][:4] == b'T3LK' for r_ in range(4))
         assert b'\nlookp=3;' in con.fs['studio/map.txt'] and b'\nlookseed=3;' in con.fs['studio/map.txt'], \
             'Orbonne: its bank style'
-        assert look.wire(dict(contrast=.55, offsets={'3': -1, '1': 2})) == '0;0.55;0.0;0.0;0.0;-1;-1;0.0;0.0;0.0;0;0;1;1:2,3:-1;;0;3'
+        assert look.wire(dict(contrast=.55, offsets={'3': -1, '1': 2})) == '0;0.55;0.0;0.0;0.0;-1;-1;0.0;0.0;0.0;0;0;1;1:2,3:-1;;2;3;0.5;-1'
         # the wall elements: a treatment each by name, in the wire as name=0|1|2, ordered P F C
-        assert look.wire(dict(features=1, elements={'C2': 'fill', 'P10': 'off', 'P3': 'contour'})).endswith(';1;1;;P3=1,P10=0,C2=2;0;3')
-        assert look.wire(dict(elements={'P': 'dark', 'C': 'off'})).endswith(';;P=3,C=0;0;3')
+        assert look.wire(dict(features=1, elements={'C2': 'fill', 'P10': 'off', 'P3': 'contour'})).endswith(';1;1;;P3=1,P10=0,C2=2;2;3;0.5;-1')
+        assert look.wire(dict(elements={'P': 'dark', 'C': 'off'})).endswith(';;P=3,C=0;2;3;0.5;-1')
         # the volumes and a fold's line: the wire's last fields, a value outside 0..2 / 1..3 refused
-        assert look.wire(dict(volumes=2)).endswith(';;2;3') and look.normal(dict(volumes=1))['volumes'] == 1
-        assert look.wire(dict(volumes=2, fold=1)).endswith(';2;1')
+        assert look.wire(dict(volumes=2)).endswith(';;2;3;0.5;-1') and look.normal(dict(volumes=1))['volumes'] == 1
+        assert look.wire(dict(volumes=2, fold=1)).endswith(';2;1;0.5;-1')
+        assert look.wire(dict(relight=0)).endswith(';2;3;0.0;-1') and look.normal(dict(relight=.75))['relight'] == .75
+        assert look.wire(dict(relight_view=2)).endswith(";0.5;2") and look.normal(dict(relight_view="0"))["relight_view"] == 0
+        # the console's snapshot (lookset): wire read back whole
+        for lp in (dict(contrast=.55, offsets={'3': -1, '1': 2}), dict(elements={'P': 'dark', 'C2': 'fill'}, features=1),
+                   dict(rim=0, outline=1, volumes=1, fold=2, relight=1, relight_view=3, style='flat', light=-1.5)):
+            assert look.from_wire(look.wire(lp)) == look.normal(lp), lp
+        try:
+            look.normal(dict(relight_view=4)); raise AssertionError("relight_view 4 accepted")
+        except ValueError:
+            pass
+        assert look.relit(np.array([-1., 1., 1.5, 2., 5.]), np.array([1., 1., 2.]), np.array([10., 20., 30.])).tolist() == [10., 10., 25., 30., 30.]
         for bad in (dict(features=6), dict(elements={'X1': 'fill'}), dict(elements={'P1': 'bold'}), dict(elements={'P0': 'dark'}), dict(volumes=3), dict(fold=0), dict(fold=4)):
             try:
                 look.normal(bad)
@@ -226,7 +252,7 @@ def main():
         assert tds.sync_once()['pushed'] is None, 'nothing changed: nothing re-sent'
         ml = tds.maps_list(99, dict(light='red', name='Sans record')).decode().splitlines()
         combat = [r['map'] for r in cat.catalog()['maps'] if r['ripper']]
-        assert '99\tred\tSans record\tà faire\t-' in ml and len(ml) == len(combat) + 1, \
+        assert '99\tred\tSans record\tà faire\t-\t' in ml and len(ml) == len(combat) + 1, \
             'every combat map, the one shown too'
         assert not [x for x in ml if x.split('\t')[0] in ('1', '62')], 'scene maps: another studio'
         assert ml[0].startswith('56\t') or ml[0].split('\t')[4] == 'I', 'campaign order first'
@@ -238,11 +264,20 @@ def main():
                                        text='manque de contraste partout', **{'from': '3ds'}))
         con.write('056-1-1.json', dict(type='progress', map=56, state='wip'))
         con.write('056-1-2.json', dict(type='open', map=56, want=22))
+        con.write('056-1-4.json', dict(type='ask', map=56, what='notes', **{'from': '3ds'}))
+        con.write('056-1-5.json', dict(type='lookset', map=56, value=look.wire(dict(ms.decision(56, 'look'), contrast=.45)),
+                                       taps='3', **{'from': '3ds'}))
+        con.write('056-1-6.json', dict(type='lookset', map=56, value=look.wire(dict(ms.decision(56, 'look'), contrast=.45)),
+                                       taps='1', **{'from': '3ds'}))
         r = tds.sync_once()
         notes = ms.record(56)['annotations']
         assert len(notes) == n0 + 2 and notes[-2]['kind'] == 'darker' and notes[-2]['author'] == 'user'
         assert notes[-1]['x'] is None and notes[-1]['context'] == {'general': True}, 'x = -1: the whole map'
         assert cat.progress()['56']['state'] == 'wip'
+        assert [y['what'] for mm, y in ms.asks() if mm == 56] == ['notes'] and \
+            tds.payload(56, pictures=False)['asks.txt'] == b'notes\t\n', "the console's ask, and asks.txt back"
+        assert look.normal(ms.decision(56, 'look'))['contrast'] == .45 and ms.record(56)['decisions']['look']['note'] == '3DS : 3 réglages', \
+            'a snapshot is one decision, the same state again none'
         assert not [k for k in con.fs if k.startswith('studio/out/')], 'applied files are deleted'
         assert r['pushed']['map'] == 22 and b'map=22' in con.fs['studio/map.txt'] and con.opens == 2
         # the canvas holds every view whole: Mandalia (low and wide) used to lose its front
@@ -332,7 +367,9 @@ def main():
         assert follows == [None, 74], follows
         # the looks proposed side by side: in the record, on the console (looks.txt, a look.wire
         # each), taken whole by a pick (the user's look decision)
+        ms.ask(56, 'looks')
         look.propose(56, [dict(name='Matières', params=dict(style='c2', volumes=2, fold=1), note='toits sombres')])
+        assert not [y for mm, y in ms.asks() if mm == 56 and y['what'] == 'looks'], "Claude's looks close the request"
         tds.push(56)
         assert con.fs['studio/looks.txt'].startswith('Matières\t0;'.encode()) and b'toits sombres' in con.fs['studio/looks.txt']
         cur = look.step(56, 'pick=0')
@@ -402,7 +439,32 @@ def main():
             rec = ms.record(56); rec['trial'] = dict(at='t', headline='✓ essai'); ms.save(rec)
         assert tds.signature(56)[1] != sig, 'a new trial result is re-sent'
         tds.push(56)
-        assert con.fs['studio/trial.txt'] == '✓ essai\nt\n'.encode()
+        assert con.fs['studio/trial.txt'] == '✓ essai\nt\ninfo\tVerdict\trippée, pas jouée\n'.encode()
+        # the Résultat page's rows, the list's pictos, the proposed look in force by name
+        rows = trial.report(dict(passed=True, fails=[], seconds=19, author='user', at='2026-12-10T10:29',
+                                 sizes=dict(real=dict(views=41620, map_data=7766, total=49386),
+                                            estimate=dict(views=39338, map_data=8071, total=47409),
+                                            delta=dict(total=1977), delta_pct=4.2)))
+        assert [(x['level'], x['label']) for x in rows][:3] == [('ok', 'Verdict'), ('info', 'Taille réelle'), ('ok', 'Estimation PACK1')]
+        assert rows[2]['value'] == '47 409 o, écart +1 977 o (+4,2 %)' and rows[-1]['value'] == '19 s · toi · 2026-12-10 10:29'
+        f = cat.flags(56)
+        assert f['trial'] is None and f['looks'] == len(ms.record(56).get('looks', []))
+        look.propose(56, [dict(name='Plus clair', params=dict(brightness=1))])
+        ms.decide(56, 'look', dict(brightness=1), 'user')
+        assert look.current_name(56) == 'Plus clair' and cat.flags(56)['look_name'] == 'Plus clair'
+        ms.decide(56, 'look', dict(brightness=2), 'user')
+        assert look.current_name(56) is None
+        assert 'L' in next(x for x in tds.maps_list().decode().splitlines() if x.startswith('56\t')).split('\t')[5], 'L: looks proposed'
+        con.write('r1.json', dict(type='progress', map=56, state='rejected'))
+        tds.pull()
+        assert cat.progress()['56']['state'] == 'rejected' and cat.STATE_FR['rejected'] == 'à revoir'
+        con.write('s1.json', dict(type='refresh', map=56))
+        assert tds.pull()['refresh'], 'Recevoir du PC: the map re-sent whole'
+        # lit water: its surface one grey lighter (never white), glints white on both tones
+        bits = np.full((4, 8), 4, np.uint8); unit = np.zeros((4, 8), np.uint8); g = np.full((4, 8), 3, np.uint8)
+        lit, dark = look.water_frame(bits, unit, 0, g, 0, 'still', 'light'), look.water_frame(bits, unit, 0, g, 0, 'still', 'dark')
+        assert set(np.unique(lit)) == {0, 2} and set(np.unique(dark)) == {0, 3}
+        assert look.DEFAULT['volumes'] == 2 and look.outline_on(22, look.normal({}))
         # the Look page's water setting: one of four, both decisions at once
         assert b'\nwtiles=%d\n' % ms.water_tiles(56) in con.fs['studio/map.txt'] and ms.water_tiles(56) > 0
         con.write('w1.json', dict(type='water', map=56, value='light/rapid'))

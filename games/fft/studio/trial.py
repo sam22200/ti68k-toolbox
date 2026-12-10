@@ -526,5 +526,77 @@ def summary(res):
     return out
 
 
+def _o(n):
+    """Bytes the French way: 49 386 o."""
+    return '{:,} o'.format(n).replace(',', ' ')
+
+
+WATER_FR = dict(still='lente', rapid='rapide', falls='cascade', static='figée', none='aucune')
+
+
+def report(res):
+    """The trial's result as rows [{level, label, value}] (level ok / warn / bad / info): the
+    web's and the console's Résultat page, one place for both (user 2026-12-10: "un endroit
+    où on lise le résultat réel")."""
+    rows = []
+    add = lambda level, label, value: rows.append(dict(level=level, label=label, value=value))
+    fails = res.get('fails')
+    if fails:
+        add('bad', 'Verdict', 'échec : ' + ' ; '.join(fails))
+    elif res.get('passed'):
+        add('ok', 'Verdict', 'réussi : 6 contre 6 joué, 4 orientations')
+    else:
+        add('info', 'Verdict', 'rippée, pas jouée')
+    s = res.get('sizes')
+    if s:
+        r, e = s['real'], s.get('estimate')
+        add('info', 'Taille réelle', '%s (vues %s + données %s)' % (_o(r['total']), _o(r['views']), _o(r['map_data'])))
+        if e:
+            add('warn' if s['delta_pct'] > 10 else 'ok', 'Estimation PACK1',
+                '%s, écart %s%s (%s %%)' % (_o(e['total']), '+' if s['delta']['total'] >= 0 else '−', _o(abs(s['delta']['total'])),
+                                            ('%+.1f' % s['delta_pct']).replace('.', ',')))
+        else:
+            add('info', 'Estimation PACK1', 'aucune (hors inventaire du chapitre I)')
+    d = res.get('depth')
+    if d:
+        add('warn' if ms.DEPTH_MAX - max(d) < ms.TIGHT else 'ok', 'Profondeur par vue',
+            '%s ; plafond %s' % (' · '.join(_o(x)[:-2] for x in d), _o(ms.DEPTH_MAX)))
+    t = res.get('ti3ds') or {}
+    if t.get('start'):
+        p = t.get('play', {})
+        low = p.get('heap', {}).get('min_max_block')
+        add('bad' if low is not None and low < FLOOR else 'ok', 'Mémoire (tas)',
+            '%s libres au départ, plus grand bloc en jeu %s (plancher %s)'
+            % (_o(t['start']['free']), _o(low) if low is not None else '?', _o(FLOOR)))
+        ld = p.get('load', {})
+        if ld.get('frames'):
+            add('info', 'Combat joué', ('%g s émulées, %.1f images/s, %d perdues%s'
+                % (p.get('emulated_s'), ld.get('fps') or 0, ld.get('dropped') or 0,
+                   ', fin : ' + p['end'] if p.get('end') else '')).replace('.', ','))
+        rot = t.get('rotations', {}).get('rot') or []
+        add('ok' if len(set(rot[:4])) == 4 else 'bad', 'Orientations',
+            ' → '.join(map(str, rot)) + ' (%d sur 4)' % len(set(rot[:4])) if rot else 'non lues')
+    n = res.get('natives')
+    if n:
+        played = []
+        if n['has_water']:
+            played.append('reflets %s (%s par vue)' % ('blancs, eau sombre' if n['tone'] == 'dark' else 'eau claire',
+                                                     '/'.join(map(str, n['glints']))))
+        if n['rain']:
+            played.append('pluie 24 gouttes')
+        add('ok', 'Animations natives', ', '.join(played) or 'aucune (carte sèche, sans pluie)')
+        if n['has_water']:
+            add('info', 'Eau décidée', '%s, %s' % ('sombre' if n['tone'] == 'dark' else 'claire', WATER_FR.get(n['water'], n['water'])))
+        if n['missing']:
+            add('warn', 'Pas jouées en combat', ', '.join(n['missing']))
+    k = res.get('package')
+    if k:
+        add('info', 'Paquet', 'chapitre %s ; archive installée %s, reste %s'
+            % (_o(k['chapter_bytes']), _o(k['installed_archive_bytes']), _o(k['headroom'])))
+    if res.get('seconds') is not None:
+        add('info', 'Essai', '%d s · %s · %s' % (res['seconds'], 'toi' if res.get('author') == 'user' else res.get('author', ''), (res.get('at') or '')[:16].replace('T', ' ')))
+    return rows
+
+
 if __name__ == '__main__':
     print('\n'.join(summary(trial(int(sys.argv[1])))))

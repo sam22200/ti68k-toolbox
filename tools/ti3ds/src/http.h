@@ -37,5 +37,7 @@ int http_request_ex(const char *method, const char *url, const char *token, cons
 
 /* api.c */
 void api_handle(const HttpReq *req, HttpResp *resp);
+void api_fs(const HttpReq *req, HttpResp *resp);      /* /fs/ alone: safe off the main thread */
+unsigned api_fs_gen(const char *rel);                 /* a file's writes so far (a hash slot) */
 int query_get(const char *query, const char *key, char *out, size_t n);
 #endif

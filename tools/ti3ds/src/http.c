@@ -271,6 +271,7 @@ static Thread net_thread;
 
 static void dispatch_main(const HttpReq *r, HttpResp *s)
 {
+    if (!strncmp(r->path, "/fs/", 4)) { api_fs(r, s); return; }   /* files: never wait on a frame */
     pending_resp = s;
     __sync_synchronize();
     pending_req = r;
