@@ -81,23 +81,25 @@ WEATHER = [
     ('39', 'Brume', 'Brume des hauteurs', 68836, 'area', False, 'voile tramé', 'terrain/39-brume-des-hauteurs.gif'),
     ('40', 'Brume', 'Brume de cimetière', 68836, 'area', False, 'voile tramé épais', 'terrain/40-brume-de-cimetiere.gif'),
     ('46', 'Brume', 'Brume stagnante', 63775, 'fixed', True, 'six nappes', 'terrain/46-brume-stagnante.gif'),
-    ('41', 'Lumière et chaleur', 'Lumière du matin', 96209, 'area', True, 'éclaircir en bandes', 'terrain/41-lumiere-du-matin.gif'),
-    ('42', 'Lumière et chaleur', 'Poussière dorée', 108209, 'area', False, 'lumière du matin + quarante points', 'terrain/42-poussiere-doree.gif'),
+    ('42', 'Lumière et chaleur', 'Poussière dorée', 108209, 'area', False, 'rafale toutes les 30 s à 1 min : rais de lumière + quarante points', 'terrain/42-poussiere-doree.gif'),
     ('43', 'Lumière et chaleur', 'Mirage doux', 63986, 'area', True, 'lignes décalées, une sur trois', 'terrain/43-mirage-doux.gif'),
     ('44', 'Lumière et chaleur', 'Mirage au loin', 31993, 'area', False, 'mirage doux sur le fond seul', 'terrain/44-mirage-au-loin.gif'),
-    ('45', 'Lumière et chaleur', 'Vent de sable', 95973, 'area', True, 'éclaircir en bandes', 'terrain/45-vent-de-sable.gif'),
+    ('45', 'Lumière et chaleur', 'Vent de sable', 95973, 'area', True, 'rafale toutes les 1 à 3 min : éclaircir en bandes', 'terrain/45-vent-de-sable.gif'),
     ('47', 'Vent et froid', 'Liserés de vent', 28350, 'fixed', True, 'cinq traînées', 'terrain/47-liseres-de-vent.gif'),
+    # user 2026-12-11: "une variante avec 2 fois moins de traînées et une autre ... trait simple"
+    ('47b', 'Vent et froid', 'Liserés de vent, moitié', 17394, 'fixed', True, 'trois traînées doublées', 'terrain/47b-liseres-de-vent-moitie.gif'),
+    ('47c', 'Vent et froid', 'Liserés de vent, trait simple', 13839, 'fixed', True, 'trois traînées, un seul trait', 'terrain/47c-liseres-de-vent-trait-simple.gif'),
     ('48', 'Vent et froid', 'Neige fine', 19292, 'fixed', True, 'quarante-cinq flocons', 'terrain/48-neige-fine.gif'),
     ('49', 'Vent et froid', 'Givre', 4230, 'fixed', True, 'six croix', 'terrain/49-givre.gif'),
-    ('52', 'Villes', 'Fumée des cheminées', 9359, 'spot', True, 'quatre bouffées par cheminée (coût par cheminée)', 'terrain/52-fumee-des-cheminees.gif'),
-    ('52b', 'Villes', 'Fumée fine et lente', 7923, 'spot', True, 'trois bouffées par cheminée (coût par cheminée)', 'terrain/52b-fumee-fine-et-lente.gif'),
-    # the windows the look finds on the walls (elements F); redrawn into the scene's copy only
-    # when one changes, so ~0 on average: the cost is the bound, all six every frame
-    ('53', 'Villes', 'Lumières aux fenêtres', 16144, 'fixed', True, 'de jour : peu visible à 160x100', 'terrain/53-lumieres-aux-fenetres.gif'),
-    ('53b', 'Villes', 'Fenêtres la nuit', 16144, 'fixed', True, 'vitres allumées + halo ; la scène sombre est le look de nuit', 'terrain/53b-fenetres-la-nuit.gif'),
+    ('52b', 'Villes', 'Fumée fine et lente', 7923, 'spot', True, 'trois bouffées en damier clair, rien en plein (user 2026-12-11 ; coût par cheminée)', 'terrain/52b-fumee-fine-et-lente.gif'),
+    # user 2026-12-11: 52 (big smoke), 53 and 53b (lit windows) removed: "garde que 52b"
 ]
+# user 2026-12-11: 41 (morning light) removed; 42 and 45 are too busy to stay on: a gust that
+# passes now and then (42 "une fois toutes les 30s / 1 min", 45 "une fois par min ou 3 min").
+# A gust costs its full price while it blows (the peak), and its share of the time on average.
+RARE = {'42': (30, 60, 4), '45': (60, 180, 5)}   # id: (every s at most often, at least often, lasts s)
 ZONES = ('all', 'low', 'high')         # a 'spot' effect takes tiles instead
-WHOLE = ('44', '48', '53', '53b')      # effects that are not placed: the far rows, snow, the windows
+WHOLE = ('44', '48')             # effects that are not placed: the far rows, snow
 ZONE_FR = dict(all='tout le sol', low='parties basses', high='hauteurs')
 FIELDS = ('id', 'family', 'name', 'cycles', 'kind', 'measured', 'what', 'gif')
 MENUS = dict(fx_water=WATER, fx_weather=WEATHER)
@@ -199,7 +201,7 @@ def cost(m, water, weather, animated=True):
         e = BY_ID['fx_water'][i]
         scale = s['water'] / REF['water'] if e['kind'] == 'area' else 1.0 if s['water'] else 0.0
         lines.append(dict(menu='fx_water', id=i, name=e['name'], cycles=round(e['cycles'] * scale),
-                          measured=e['measured'], scale=round(scale, 2), where='eau'))
+                          measured=e['measured'], scale=round(scale, 2), where='eau', share=1.0))
     for x in weather:
         e = BY_ID['fx_weather'][x['id']]
         if e['kind'] == 'spot':
@@ -208,11 +210,16 @@ def cost(m, water, weather, animated=True):
             area = 'ground' if x['zone'] == 'all' else x['zone']
             scale = s[area] / REF['ground'] if e['kind'] == 'area' else 1.0
             where = ZONE_FR[x['zone']]
+        r = RARE.get(e['id'])
+        if r:
+            where += ', une rafale de %d s toutes les %d s à %d min' % (r[2], r[0], r[1] // 60)
         lines.append(dict(menu='fx_weather', id=e['id'], name=e['name'], cycles=round(e['cycles'] * scale),
-                          measured=e['measured'], scale=round(scale, 2), where=where))
-    total = sum(x['cycles'] for x in lines)
-    level = 'over' if total > MEAN_FREE else 'warning' if total > PEAK_FREE else 'ok'
-    return dict(lines=lines, total=total, level=level, peak_free=PEAK_FREE, mean_free=MEAN_FREE,
+                          measured=e['measured'], scale=round(scale, 2), where=where,
+                          share=r[2] / r[0] if r else 1.0))
+    total = sum(x['cycles'] for x in lines)                  # while every gust blows: the peak
+    mean = round(sum(x['cycles'] * x['share'] for x in lines))
+    level = 'over' if mean > MEAN_FREE else 'warning' if total > PEAK_FREE else 'ok'
+    return dict(lines=lines, total=total, mean=mean, level=level, peak_free=PEAK_FREE, mean_free=MEAN_FREE,
                 limit=LIMIT, screen=s, ref=REF)
 
 
@@ -284,7 +291,7 @@ def auto(m, n=5):
     t = traits(m)
     roofs = chimneys(m) if 'town' in t else []
     sky = ['17'] if 'night' in t else ['15b']
-    place = ([dict(id='53b')] if roofs and 'night' in t else []) + ([dict(id='52b', tiles=roofs)] if roofs else []) + (
+    place = ([dict(id='52b', tiles=roofs)] if roofs else []) + (
         [dict(id='40', zone='low'), dict(id='47', zone='high')] if 'cemetery' in t else
         [dict(id='44', zone='all'), dict(id='47', zone='high')] if 'desert' in t else
         [dict(id='49', zone='high'), dict(id='48', zone='all')] if 'cold' in t else
