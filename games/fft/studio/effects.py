@@ -106,12 +106,23 @@ MENUS = dict(fx_water=WATER, fx_weather=WEATHER)
 BY_ID = {k: {i[0]: dict(zip(FIELDS, i)) for i in lst} for k, lst in MENUS.items()}
 MENU_FR = dict(fx_water='Eau', fx_weather='Météo')
 LIMIT = round(PEAK_FREE * 0.8)  # what a proposal may cost: the peak's margin less 20 % for the estimate
+# A surface effect needs the map's masks (water, shore, zone) per view. The battle has no RAM
+# for them (ram_baseline.json: 5,606 B free in Gariland, 6,406 in Orbonne), so they would ship as
+# archived pixel runs: measured on Gariland's four 320x202 views, water + shore 7.5 KB, a zone
+# 6-7.6 KB (all the ground 18 KB). Baked effects (0 cycles), the far rows and the particle
+# effects (positions listed offline, like the glints) need none.
+MASK_KB = '10–15'
+
+
+def needs_mask(e):
+    return e['kind'] == 'area' and e['cycles'] > 0 and e['id'] not in WHOLE
 
 
 def catalogue():
     """The two menus for a client, the zones and the budget."""
-    return dict(menus={k: [dict(zip(FIELDS, i)) for i in lst] for k, lst in MENUS.items()},
-                zones=ZONE_FR, peak_free=PEAK_FREE, mean_free=MEAN_FREE, limit=LIMIT)
+    return dict(menus={k: [dict(zip(FIELDS, i), mask=needs_mask(dict(zip(FIELDS, i)))) for i in lst]
+                       for k, lst in MENUS.items()},
+                zones=ZONE_FR, peak_free=PEAK_FREE, mean_free=MEAN_FREE, limit=LIMIT, mask_kb=MASK_KB)
 
 
 def valid(key, value, nx=None, nz=None):
