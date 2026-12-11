@@ -38,8 +38,10 @@ int main(int argc, char **argv)
             const char *why;
             int nl;
             if (have) { lookkit_free(&k); free(exp); free(out); }
-            if (sscanf(line, "K %255s %255s %d", kp, ep, &nl) != 3 || !(b = slurp(kp, &kn))) { fprintf(stderr, "bad %s", line); return 2; }
+            int rot = -1;
+            if (sscanf(line, "K %255s %255s %d %d", kp, ep, &nl, &rot) < 3 || !(b = slurp(kp, &kn))) { fprintf(stderr, "bad %s", line); return 2; }
             if ((why = lookkit_parse(b, kn, &k))) { fprintf(stderr, "%s: %s\n", kp, why); return 2; }
+            k.rot = rot;                          /* the view it draws: a look's per-view lighting */
             free(b);
             exp = slurp(ep, &en);
             out = malloc((size_t)k.W * k.rows);
@@ -89,6 +91,16 @@ int main(int argc, char **argv)
             p.fold = (int)strtol(s, &e, 10); s = e;
             p.relight = strtod(s, &e); s = e;
             p.relight_view = (int)strtol(s, &e, 10); s = e;
+            {                                     /* a view's own lighting: n, then r relight view */
+                int nv = (int)strtol(s, &e, 10), r;
+                s = e;
+                for (j = 0; j < nv; j++) {
+                    r = (int)strtol(s, &e, 10); s = e;
+                    p.vrelight[r] = strtod(s, &e); s = e;
+                    p.vview[r] = (int)strtol(s, &e, 10); s = e;
+                    p.vset[r] = 1;
+                }
+            }
             {   /* the console's snapshot line (look.from_wire reads it back) */
                 char w[512];
                 printf("WIRE %u %s\n", nwire++, lookkit_wire(&p, w, sizeof w) ? "-" : w);

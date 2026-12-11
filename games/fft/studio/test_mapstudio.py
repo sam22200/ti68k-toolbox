@@ -225,7 +225,14 @@ def main():
         assert all(con.fs['studio/lk-%d.bin' % r_][:4] == b'T3LK' for r_ in range(4))
         assert b'\nlookp=3;' in con.fs['studio/map.txt'] and b'\nlookseed=3;' in con.fs['studio/map.txt'], \
             'Orbonne: its bank style'
-        assert look.wire(dict(contrast=.55, offsets={'3': -1, '1': 2})) == '0;0.55;0.0;0.0;0.0;-1;-1;0.0;0.0;0.0;3;0;1;1:2,3:-1;;2;3;0.5;-1'
+        assert look.wire(dict(contrast=.55, offsets={'3': -1, '1': 2})) == '0;0.55;0.0;0.0;0.0;-1;-1;0.0;0.0;0.0;3;0;1;1:2,3:-1;;2;3;0.5;-1;'
+        # a view's own lighting (user 2026-12-11): only that view moves, the wire carries it,
+        # a step starts it from the look's, "common" gives it back
+        vw = look.normal(dict(views={'2': dict(relight=1, relight_view=3)}))
+        assert look.from_wire(look.wire(vw)) == vw and look.wire(vw).endswith(';2:1.0:3')
+        k0, k2 = look.kit(22, 0), look.kit(22, 2)
+        assert (look.render(k0, vw)[0] == look.render(k0, {})[0]).all()
+        assert (look.render(k2, vw)[0] == look.render(k2, dict(relight=1, relight_view=3))[0]).all()
         # the seams: the water and half the others by default (user 2026-12-10), everywhere, none; a step each
         assert look.normal({})['seams'] == 3 and look.normal(dict(seams=0))['seams'] == 0
         try:
@@ -233,13 +240,13 @@ def main():
         except ValueError:
             pass
         # the wall elements: a treatment each by name, in the wire as name=0|1|2, ordered P F C
-        assert look.wire(dict(features=1, elements={'C2': 'fill', 'P10': 'off', 'P3': 'contour'})).endswith(';1;1;;P3=1,P10=0,C2=2;2;3;0.5;-1')
-        assert look.wire(dict(elements={'P': 'dark', 'C': 'off'})).endswith(';;P=3,C=0;2;3;0.5;-1')
+        assert look.wire(dict(features=1, elements={'C2': 'fill', 'P10': 'off', 'P3': 'contour'})).endswith(';1;1;;P3=1,P10=0,C2=2;2;3;0.5;-1;')
+        assert look.wire(dict(elements={'P': 'dark', 'C': 'off'})).endswith(';;P=3,C=0;2;3;0.5;-1;')
         # the volumes and a fold's line: the wire's last fields, a value outside 0..2 / 1..3 refused
-        assert look.wire(dict(volumes=2)).endswith(';;2;3;0.5;-1') and look.normal(dict(volumes=1))['volumes'] == 1
-        assert look.wire(dict(volumes=2, fold=1)).endswith(';2;1;0.5;-1')
-        assert look.wire(dict(relight=0)).endswith(';2;3;0.0;-1') and look.normal(dict(relight=.75))['relight'] == .75
-        assert look.wire(dict(relight_view=2)).endswith(";0.5;2") and look.normal(dict(relight_view="0"))["relight_view"] == 0
+        assert look.wire(dict(volumes=2)).endswith(';;2;3;0.5;-1;') and look.normal(dict(volumes=1))['volumes'] == 1
+        assert look.wire(dict(volumes=2, fold=1)).endswith(';2;1;0.5;-1;')
+        assert look.wire(dict(relight=0)).endswith(';2;3;0.0;-1;') and look.normal(dict(relight=.75))['relight'] == .75
+        assert look.wire(dict(relight_view=2)).endswith(";0.5;2;") and look.normal(dict(relight_view="0"))["relight_view"] == 0
         # the console's snapshot (lookset): wire read back whole
         for lp in (dict(contrast=.55, offsets={'3': -1, '1': 2}), dict(elements={'P': 'dark', 'C2': 'fill'}, features=1),
                    dict(rim=0, outline=1, volumes=1, fold=2, relight=1, relight_view=3, style='flat', light=-1.5)):
@@ -256,6 +263,12 @@ def main():
             except ValueError:
                 pass
         assert tds.sync_once()['pushed'] is None, 'nothing changed: nothing re-sent'
+        # a view's own lighting as a step (after the sync above: it changes 56's look)
+        base = look.normal(ms.decision(56, 'look'))
+        got = look.step(56, 'relight@1+,master@1=2')
+        assert got['views']['1'] == dict(relight=min(1.0, base['relight'] + .25), relight_view=2), got['views']
+        assert (got['relight'], got['relight_view']) == (base['relight'], base['relight_view'])
+        assert '1' not in look.step(56, 'common@1')['views']
         ml = tds.maps_list(99, dict(light='red', name='Sans record')).decode().splitlines()
         combat = [r['map'] for r in cat.catalog()['maps'] if r['ripper']]
         assert '99\tred\tSans record\tà faire\t-\t' in ml and len(ml) == len(combat) + 1, \

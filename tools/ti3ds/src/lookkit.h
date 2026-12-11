@@ -33,6 +33,8 @@ typedef struct {
     unsigned *idx;                     /* each canvas pixel's pair */
     unsigned char *bits, *rimd, *extra;
     signed char *pal;
+    int rot;                           /* the view it draws, set by the caller (a look's per-view
+                                          lighting), -1 unknown: lookkit_parse's */
 } LookKit;
 
 enum { LK_C2, LK_C2_LIGHT, LK_FLAT, LK_BANK };
@@ -49,6 +51,8 @@ typedef struct {
     int fold;                          /* a fold's line: 1 or 2 greys, 3 full (look fold) */
     double relight;                    /* 0 the PS1's lighting .. 1 the wall facings equalised */
     int relight_view;                  /* -1 by facing, 0-3 every view's walls lit as that view's */
+    int vset[4], vview[4];             /* a view's own lighting (look views, user 2026-12-11): */
+    double vrelight[4];                /* vset[r] 1 = view r takes vrelight[r] / vview[r] */
 } LookParams;
 
 /* a look on one line, as look.wire writes it (look.from_wire reads it back): the console's
@@ -57,7 +61,7 @@ typedef struct {
 static int lookkit_wire(const LookParams *p, char *out, size_t n)
 {
     size_t o;
-    int i;
+    int i, o2;
 #define LK_PUT(...) do { int w_ = snprintf(out + o, n - o, __VA_ARGS__); if (w_ < 0 || (size_t)w_ >= n - o) return -1; o += (size_t)w_; } while (0)
     o = 0;
     LK_PUT("%d;%.6g;%.6g;%.6g;%.6g;%d;%d;%.6g;%.6g;%.6g;%d;%d;1;", p->style, p->contrast, p->brightness, p->shadow,
@@ -68,7 +72,8 @@ static int lookkit_wire(const LookParams *p, char *out, size_t n)
         if (p->eln[i]) LK_PUT("%s%c%d=%d", i ? "," : "", "PFC"[p->elk[i]], p->eln[i], p->elt[i]);
         else LK_PUT("%s%c=%d", i ? "," : "", "PFC"[p->elk[i]], p->elt[i]);
     }
-    LK_PUT(";%d;%d;%.6g;%d", p->volumes, p->fold, p->relight, p->relight_view);
+    LK_PUT(";%d;%d;%.6g;%d;", p->volumes, p->fold, p->relight, p->relight_view);
+    for (i = 0, o2 = 0; i < 4; i++) if (p->vset[i]) LK_PUT("%s%d:%.6g:%d", o2++ ? "," : "", i, p->vrelight[i], p->vview[i]);
 #undef LK_PUT
     return 0;
 }
@@ -100,6 +105,7 @@ static const char *lookkit_parse(const unsigned char *b, unsigned n, LookKit *k)
     uLongf len, want;
     unsigned char *body, *p;
     memset(k, 0, sizeof *k);
+    k->rot = -1;
     if (n < 56 || memcmp(b, "T3LK", 4) || (ver = lk_u16(b + 4)) < 1 || ver > 7) return "kit illisible";
     start = ver >= 2 ? 60 : 56;
     nm = ver >= 2 && n >= 60 ? lk_u16(b + 56) : 0;
@@ -286,6 +292,10 @@ static int lk_offset(const LookKit *k, const LookParams *p, unsigned i, int g)
 __attribute__((optimize("fp-contract=off")))
 static int lookkit_render(const LookKit *k, const LookParams *p, unsigned char *out)
 {
+    LookParams pv;
+    if (k->rot >= 0 && k->rot < 4 && p->vset[k->rot]) {   /* this view's own lighting (look.render) */
+        pv = *p; pv.relight = p->vrelight[k->rot]; pv.relight_view = p->vview[k->rot]; p = &pv;
+    }
     int W = k->W, x, y, rim = p->rim < 0 ? k->rim : p->rim, outline = p->outline < 0 ? k->outline : p->outline;
     unsigned n = (unsigned)W * k->H, i;
     double st[3], shade[3], bshift, *small = NULL;

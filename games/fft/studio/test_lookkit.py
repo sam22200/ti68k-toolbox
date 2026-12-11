@@ -50,7 +50,11 @@ LOOKS = [{}, dict(contrast=.35), dict(brightness=-2), dict(brightness=3, contras
          dict(relight_view=0), dict(relight_view=0, relight=1), dict(relight_view=3, relight=.25, light=-1, colour=1),
          dict(relight_view=2, relight=1, shadow=-1, style='flat'), dict(relight_view=1, relight=0),
          dict(seams=0), dict(seams=2, style='c2-light', colour=1), dict(seams=2, matter=.5, relight_view=3),
-         dict(seams=3), dict(seams=3, style='flat', crisp=.5)]
+         dict(seams=3), dict(seams=3, style='flat', crisp=.5),
+         # a view's own lighting (user 2026-12-11): each case's view takes its own, or the look's
+         dict(views={'0': dict(relight=1, relight_view=2), '1': dict(relight=0, relight_view=-1),
+                     '2': dict(relight=.25, relight_view=3), '3': dict(relight=.75, relight_view=0)}),
+         dict(relight=1, relight_view=1, views={'2': dict(relight=.5, relight_view=-1)})]
 WATER_MODES = ('none', 'still', 'rapid', 'static', 'falls')
 WATERS = [('still', 'dark', 0), ('still', 'texture', 9), ('rapid', 'light', 4), ('static', 'dark', 37),
           ('falls', 'light', 51), ('falls', 'texture', 2), ('none', 'dark', 3), ('still', 'scales-light', 17),
@@ -63,12 +67,14 @@ def line(p):
     p = look.normal(p)
     offs = sorted(p['offsets'].items())
     els = list(p['elements'].items())
-    return 'L %d %r %r %r %r %d %d %r %r %r %d %d %d%s %d%s %d %d %r %d\n' % (
+    vw = sorted(p['views'].items())
+    return 'L %d %r %r %r %r %d %d %r %r %r %d %d %d%s %d%s %d %d %r %d %d%s\n' % (
         STYLES.index(p['style']), p['contrast'], p['brightness'], p['shadow'], p['colour'],
         -1 if p['rim'] is None else p['rim'], -1 if p['outline'] is None else p['outline'], p['matter'],
         p['crisp'], p['light'], p['seams'], p['features'], len(offs),
         ''.join(' %s %d' % kv for kv in offs), len(els), ''.join(' %s %d' % (n, look.TREATMENTS.index(t)) for n, t in els),
-        p['volumes'], p['fold'], p['relight'], p['relight_view'])
+        p['volumes'], p['fold'], p['relight'], p['relight_view'], len(vw),
+        ''.join(' %s %r %d' % (r, v['relight'], v['relight_view']) for r, v in vw))
 
 
 def main():
@@ -88,7 +94,7 @@ def main():
             kit.write_bytes(look.kit_bytes(m, rot))
             exp = tmp / ('%03d-%d.exp' % (m, rot))
             exp.write_bytes(b''.join(ms.picture(m, 'ti', rot, params=p).tobytes() for p in looks))
-            manifest.append('K %s %s %d\n' % (kit, exp, len(looks)) + ''.join(line(p) for p in looks))
+            manifest.append('K %s %s %d %d\n' % (kit, exp, len(looks), rot) + ''.join(line(p) for p in looks))
             # the water's frames over the first look's picture (look.water_frame)
             k = look.kit(m, rot)
             top, rows = k['top'], k['rows']

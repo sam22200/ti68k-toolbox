@@ -76,6 +76,7 @@ polygon set, so turning a knob costs a quantisation and the ledges only.
 """
 import hashlib
 import json
+import re
 import threading
 
 import numpy as np
@@ -89,7 +90,8 @@ SEAMS_FR = ('sans', 'partout', 'eau uniquement', 'eau + autres 50 %')   # only, 
 DEFAULT = dict(style='c2', percentiles=[25, 55, 82], contrast=.65, brightness=0.0, offsets={}, rim=None, shadow=0.0, colour=0.0,
                outline=None, matter=0.0, crisp=0.0, light=0.0, seams=3, features=0, elements={}, volumes=2, fold=3,   # volumes: + plis by default (user 2026-12-10)
                relight=.5,       # the walls' lighting equalised by facing, half way (user 2026-12-10, Murond)
-               relight_view=-1)  # -1 by facing; 0-3: every view's left/right walls lit as that view's (user 2026-12-10)
+               relight_view=-1,  # -1 by facing; 0-3: every view's left/right walls lit as that view's (user 2026-12-10)
+               views={})         # per view, its own lighting: {'2': {relight, relight_view}} (user 2026-12-11)
 RIM_NO_UNDERSIDE = extract.RIM_NO_UNDERSIDE   # 2 px around a map without its underside
 WATER = ms.WATER                        # every wet surface (extract.STILL_WATER + FALLS)
 _mem = {}
@@ -98,7 +100,7 @@ _mem_lock = threading.Lock()
 
 def normal(params):
     """A full parameter set from a partial one (a decision may hold only what it changes)."""
-    p = dict(DEFAULT, offsets={}, elements={})
+    p = dict(DEFAULT, offsets={}, elements={}, views={})
     for k, v in (params or {}).items():
         if k not in DEFAULT:
             raise ValueError('look: unknown knob %r (one of %s)' % (k, ', '.join(DEFAULT)))
@@ -118,6 +120,15 @@ def normal(params):
     p['relight_view'] = int(p['relight_view'])
     if not -1 <= p['relight_view'] <= 3:
         raise ValueError('look: relight_view %r: -1 by facing, or the master view 0-3' % p['relight_view'])
+    vw = {}
+    for r, v in sorted((p['views'] or {}).items()):   # a view's own lighting, the others the look's
+        if str(r) not in ('0', '1', '2', '3') or not isinstance(v, dict) or set(v) - {'relight', 'relight_view'}:
+            raise ValueError('look: views %r: {"0".."3": {relight, relight_view}}' % (p['views'],))
+        o = dict(relight=float(v.get('relight', p['relight'])), relight_view=int(v.get('relight_view', p['relight_view'])))
+        if not 0 <= o['relight'] <= 1 or not -1 <= o['relight_view'] <= 3:
+            raise ValueError('look: views[%s] %r: relight 0..1, relight_view -1..3' % (r, v))
+        vw[str(r)] = o
+    p['views'] = vw
     p['seams'] = int(p['seams'])
     if not 0 <= p['seams'] < len(SEAMS):
         raise ValueError('look: seams %r: 0 off, 1 everywhere, 2 on the water, 3 the water and half the others' % p['seams'])
@@ -236,6 +247,22 @@ def step(m, what, author='user'):
                 el[n] = v
             cur['elements'] = el
             labels.append('%s %s' % (n, 'auto' if v == 'auto' else TREAT_FR[TREATMENTS.index(v)]))
+        elif re.fullmatch(r'(relight@[0-3][+-]|master@[0-3]=(-1|[0-3])|common@[0-3])', w):
+            r = w.split('@')[1][0]           # one view's own lighting (user 2026-12-11), from the look's
+            vw = dict(cur['views'])
+            o = dict(vw.get(r) or dict(relight=cur['relight'], relight_view=cur['relight_view']))
+            if w.startswith('common'):
+                vw.pop(r, None)
+                labels.append('vue %s : éclairage commun' % r)
+            else:
+                if w.startswith('master'):
+                    o['relight_view'] = int(w.split('=')[1])
+                    labels.append('vue %s : éclairage %s' % (r, RELIGHT_VIEW_FR(o['relight_view'])))
+                else:
+                    o['relight'] = round(max(0.0, min(1.0, o['relight'] + (.25 if w[-1] == '+' else -.25))), 2)
+                    labels.append('vue %s : éclairage %s' % (r, w[-1]))
+                vw[r] = o
+            cur['views'] = vw
         elif w.split('=')[0] == 'master' and w.split('=')[-1] in ('-1', '0', '1', '2', '3'):
             cur['relight_view'] = int(w.split('=')[-1])
             labels.append('éclairage ' + RELIGHT_VIEW_FR(cur['relight_view']))
@@ -251,7 +278,7 @@ def step(m, what, author='user'):
                                           colour='couleurs', matter='matières', crisp='aplats',
                                           light='lumière', relight='éclairage')[k], w[-1]))
         else:
-            raise ValueError('look step %r: brightness+/-, contrast+/-, shadow+/-, colour+/-, matter+/-, crisp+/-, light+/-, relight+/-, master=-1|0..3, seams=off|all|water|water-half, volumes=off|sil|folds, fold=1|2|3, features=TREATMENT, el:P3|P=TREATMENT|auto, style=NAME, '
+            raise ValueError('look step %r: brightness+/-, contrast+/-, shadow+/-, colour+/-, matter+/-, crisp+/-, light+/-, relight+/-, master=-1|0..3, relight@R+/-, master@R=-1|0..3, common@R, seams=off|all|water|water-half, volumes=off|sil|folds, fold=1|2|3, features=TREATMENT, el:P3|P=TREATMENT|auto, style=NAME, '
                              'outline=on|off|auto, pick=N, reset' % w)
         cur = normal(cur)
     ms.decide(m, 'look', cur, author, note='3DS : ' + ', '.join(labels))
@@ -307,6 +334,8 @@ def describe(p, m=None):
                                                                                 (' · lumière %+g' % p['light'], p['light']),
                                                                                 (' · éclairage %s' % RELIGHT_FR(p['relight']), p['relight'] != DEFAULT['relight']),
                                                                                 (' · éclairage ' + RELIGHT_VIEW_FR(p['relight_view']), p['relight_view'] >= 0),
+                                                                                (''.join(' · vue %s : éclairage %s, %s' % (r, RELIGHT_FR(v['relight']), RELIGHT_VIEW_FR(v['relight_view']))
+                                                                                         for r, v in p['views'].items()), p['views']),
                                                                                 (' · traits ' + SEAMS_FR[p['seams']], p['seams']),
                                                                                 (' · volumes ' + VOLUMES_FR[p['volumes']], p['volumes']),
                                                                                 (' · plis ' + FOLD_FR[p['fold']], p['volumes'] == 2 and p['fold'] < 3),
@@ -904,7 +933,7 @@ def kit(m, rot):
                seam=_seams(kmat, mats['M'], kbg), **_kit_elements(m, rot, b, np.fliplr(wall & ~bg)),
                brk=_breaks(m, b), facing=np.fliplr(facing).astype(np.uint8), relight=np.nan_to_num(rq),
                wside=wside, master=np.concatenate([mt[rot:rot + 1], mt]),
-               top=top, rows=rows, rim=rim_px(m, DEFAULT))
+               top=top, rows=rows, rim=rim_px(m, DEFAULT), rot=rot)
     if m in ms.SHIPPED:
         s = ms.shipped_view(m, rot)
         out['bank'] = s['grey']
@@ -1063,6 +1092,8 @@ def render(k, params, q=None):
     look's percentiles, the kit's own by default). The reference the web client and the
     3DS repeat step for step; the bank style has its own, render_bank()."""
     p = normal(params)
+    if str(k.get('rot')) in p['views']:      # this view's own lighting (user 2026-12-11)
+        p = dict(p, **p['views'][str(k['rot'])])
     q = k['q'] if q is None else q
     small, bg = k['small'], k['bg']
     strong = q[1] + (q - q[1]) * p['contrast'] - p['brightness'] * (q[2] - q[0]) / 4
@@ -1326,14 +1357,16 @@ def wire(params):
     computes it;palette:step,...;element=treatment,... (P3=2: 0 off, 1 contour, 2 fill);volumes
     (0 off, 1 silhouettes, 2 and folds);fold (a fold's line 1, 2 greys or 3 full);relight (0
     the PS1's lighting .. 1 the wall facings equalised);relight_view (-1 by facing, 0-3 the
-    master view) -- floats in repr, read back exactly."""
+    master view);a view's own lighting R:relight:relight_view,... -- floats in repr, read
+    back exactly."""
     p = normal(params)
-    return '%d;%r;%r;%r;%r;%d;%d;%r;%r;%r;%d;%d;%d;%s;%s;%d;%d;%r;%d' % (
+    return '%d;%r;%r;%r;%r;%d;%d;%r;%r;%r;%d;%d;%d;%s;%s;%d;%d;%r;%d;%s' % (
         STYLES.index(p['style']), p['contrast'], p['brightness'], p['shadow'], p['colour'],
         -1 if p['rim'] is None else p['rim'], -1 if p['outline'] is None else p['outline'], p['matter'],
         p['crisp'], p['light'], p['seams'], p['features'], local(p),
         ','.join('%s:%d' % kv for kv in sorted(p['offsets'].items())),
-        ','.join('%s=%d' % (n, TREATMENTS.index(t)) for n, t in p['elements'].items()), p['volumes'], p['fold'], p['relight'], p['relight_view'])
+        ','.join('%s=%d' % (n, TREATMENTS.index(t)) for n, t in p['elements'].items()), p['volumes'], p['fold'], p['relight'], p['relight_view'],
+        ','.join('%s:%r:%d' % (r, v['relight'], v['relight_view']) for r, v in p['views'].items()))
 
 
 def from_wire(line):
@@ -1341,8 +1374,8 @@ def from_wire(line):
     Look taps of a minute sent as one state, not step by step). Only a local look travels so
     (the kit computes it), so the percentiles are the default ones."""
     f = line.strip().split(';')
-    if len(f) != 19:
-        raise ValueError('look wire: %d fields, 19 expected' % len(f))
+    if len(f) not in (19, 20):
+        raise ValueError('look wire: %d fields, 20 expected' % len(f))
     if f[12] != '1':
         raise ValueError('look wire: not a local look (its percentiles do not travel)')
     num = lambda v: int(v) if int(v) >= 0 else None
@@ -1352,7 +1385,9 @@ def from_wire(line):
         light=float(f[9]), seams=int(f[10]), features=int(f[11]),
         offsets={k: int(v) for k, v in (x.split(':') for x in f[13].split(',') if x)},
         elements={n: TREATMENTS[int(t)] for n, t in (x.split('=') for x in f[14].split(',') if x)},
-        volumes=int(f[15]), fold=int(f[16]), relight=float(f[17]), relight_view=int(f[18])))
+        volumes=int(f[15]), fold=int(f[16]), relight=float(f[17]), relight_view=int(f[18]),
+        views={r: dict(relight=float(a), relight_view=int(b)) for r, a, b in
+               (x.split(':') for x in (f[19] if len(f) > 19 else '').split(',') if x)}))
 
 
 def snapshot(m, line, taps=0, author='user'):
@@ -1560,7 +1595,7 @@ def lightings(m, p=None):
     for rv, rl in LIGHTINGS:
         black = []
         for k in ks:
-            g, _ = render(k, dict(p, relight=rl, relight_view=rv))
+            g, _ = render(k, dict(p, relight=rl, relight_view=rv, views={}))
             black.append(round(100 * float((g[k['wall']] == 3).mean()), 1) if k['wall'].any() else 0.0)
         out.append(dict(relight_view=rv, relight=rl, black=black, mean=round(float(np.mean(black)), 1)))
     out.sort(key=lambda r: (r['mean'], r['relight'], r['relight_view'] >= 0))
