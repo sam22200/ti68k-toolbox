@@ -169,6 +169,17 @@ u8 rt_load(const char *name, void *data, u16 size)
     return 1;
 }
 
+const void *rt_save_view(const char *name, u16 size)
+{
+    char sym[12];
+    SYM_ENTRY *e = SymFindPtr(symstr(sym, name), 0);
+    const unsigned char *p;
+    if (!e || !e->flags.bits.archived) return RT_NULL;  // in place from Flash only
+    p = HeapDeref(e->handle);
+    if (*(const u16 *)p != size + SAV_EXTRA || p[2 + size + SAV_EXTRA - 1] != OTH_TAG) return RT_NULL;
+    return p + 2;
+}
+
 static const void *sv_data;
 static u16 sv_size;
 static char sv_name[10];
