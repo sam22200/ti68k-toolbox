@@ -288,6 +288,9 @@ def progress():
     """{map: {state, at, by, note}}; a map not listed is 'todo', a shipped Studio map 'shipped'."""
     rows = json.loads(PROGRESS.read_text())['maps'] if PROGRESS.exists() else {}
     out = {str(m): dict(state='shipped', at=None, by='seed', note='') for m in ms.SHIPPED}
+    import ship                              # the Studio's shipped routes (committed, packages/shipped.json)
+    out.update({str(e['map']): dict(state='shipped', at=e['at'], by=e['by'], note='porte %d' % (100 * e['band']))
+                for e in ship.shipped()})
     out.update(rows)
     return out
 

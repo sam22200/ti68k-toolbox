@@ -219,17 +219,17 @@ def main():
         tds.req, tds.target = con, lambda host=None: ('console', '')
         ms.picture = lambda m, kind, rot, units=True, params=None: np.full((180, 320, 3), 128, np.uint8)
         r = tds.push(56)
-        assert len(r['files']) == 21 and r['files'][-1] == 'map.txt' and con.opens == 1
+        assert len(r['files']) == 22 and r['files'][-1] == 'map.txt' and con.opens == 1
         assert len(con.fs['studio/ti-0.bin']) == 8 + 320 * 180 * 2
         # the look kits and the look in force: the console computes a Look tap itself
         assert all(con.fs['studio/lk-%d.bin' % r_][:4] == b'T3LK' for r_ in range(4))
         assert b'\nlookp=3;' in con.fs['studio/map.txt'] and b'\nlookseed=3;' in con.fs['studio/map.txt'], \
             'Orbonne: its bank style'
-        assert look.wire(dict(contrast=.55, offsets={'3': -1, '1': 2})) == '0;0.55;0.0;0.0;0.0;-1;-1;0.0;0.0;0.0;3;0;1;1:2,3:-1;;2;3;0.5;-1;'
+        assert look.wire(dict(contrast=.55, offsets={'3': -1, '1': 2})) == '0;0.55;0.0;0.0;0.0;-1;-1;0.0;0.0;0.0;3;0;1;1:2,3:-1;;2;3;0.5;-1;;3'
         # a view's own lighting (user 2026-12-11): only that view moves, the wire carries it,
         # a step starts it from the look's, "common" gives it back
         vw = look.normal(dict(views={'2': dict(relight=1, relight_view=3)}))
-        assert look.from_wire(look.wire(vw)) == vw and look.wire(vw).endswith(';2:1.0:3')
+        assert look.from_wire(look.wire(vw)) == vw and look.wire(vw).endswith(';2:1.0:3;3')
         k0, k2 = look.kit(22, 0), look.kit(22, 2)
         assert (look.render(k0, vw)[0] == look.render(k0, {})[0]).all()
         assert (look.render(k2, vw)[0] == look.render(k2, dict(relight=1, relight_view=3))[0]).all()
@@ -240,17 +240,24 @@ def main():
         except ValueError:
             pass
         # the wall elements: a treatment each by name, in the wire as name=0|1|2, ordered P F C
-        assert look.wire(dict(features=1, elements={'C2': 'fill', 'P10': 'off', 'P3': 'contour'})).endswith(';1;1;;P3=1,P10=0,C2=2;2;3;0.5;-1;')
-        assert look.wire(dict(elements={'P': 'dark', 'C': 'off'})).endswith(';;P=3,C=0;2;3;0.5;-1;')
+        assert look.wire(dict(features=1, elements={'C2': 'fill', 'P10': 'off', 'P3': 'contour'})).endswith(';1;1;;P3=1,P10=0,C2=2;2;3;0.5;-1;;3')
+        assert look.wire(dict(elements={'P': 'dark', 'C': 'off'})).endswith(';;P=3,C=0;2;3;0.5;-1;;3')
         # the volumes and a fold's line: the wire's last fields, a value outside 0..2 / 1..3 refused
-        assert look.wire(dict(volumes=2)).endswith(';;2;3;0.5;-1;') and look.normal(dict(volumes=1))['volumes'] == 1
-        assert look.wire(dict(volumes=2, fold=1)).endswith(';2;1;0.5;-1;')
-        assert look.wire(dict(relight=0)).endswith(';2;3;0.0;-1;') and look.normal(dict(relight=.75))['relight'] == .75
-        assert look.wire(dict(relight_view=2)).endswith(";0.5;2;") and look.normal(dict(relight_view="0"))["relight_view"] == 0
+        assert look.wire(dict(volumes=2)).endswith(';;2;3;0.5;-1;;3') and look.normal(dict(volumes=1))['volumes'] == 1
+        assert look.wire(dict(volumes=2, fold=1)).endswith(';2;1;0.5;-1;;3')
+        assert look.wire(dict(relight=0)).endswith(';2;3;0.0;-1;;3') and look.normal(dict(relight=.75))['relight'] == .75
+        assert look.wire(dict(relight_view=2)).endswith(";0.5;2;;3") and look.normal(dict(relight_view="0"))["relight_view"] == 0
         # the console's snapshot (lookset): wire read back whole
         for lp in (dict(contrast=.55, offsets={'3': -1, '1': 2}), dict(elements={'P': 'dark', 'C2': 'fill'}, features=1),
                    dict(rim=0, outline=1, volumes=1, fold=2, relight=1, relight_view=3, style='flat', light=-1.5)):
             assert look.from_wire(look.wire(lp)) == look.normal(lp), lp
+        # the underside's grey (user 2026-12-11: always black): the wire's 21st field, 20 still read
+        assert look.wire(dict(under=1)).endswith(';;1') and look.from_wire(look.wire(dict(under=0)))['under'] == 0
+        assert look.from_wire(look.wire({}).rsplit(';', 1)[0])['under'] == 3
+        k0 = look.kit(22, 0)                  # its underside dropped here: the walls stand in for one
+        su = k0['wall'] & ~k0['ledge'] & ~k0['outline']
+        ku = dict(k0, under=su)
+        assert su.sum() > 1000 and all((look.render(ku, dict(under=u, volumes=0))[0][su] == u).all() for u in (3, 1))
         try:
             look.normal(dict(relight_view=4)); raise AssertionError("relight_view 4 accepted")
         except ValueError:
@@ -496,10 +503,13 @@ def main():
         free = unit == 0
         assert set(np.unique(lit[free])) == {0, 1} and set(np.unique(dark[free])) == {0, 2}
         assert (tex[free & (tex != 0)] == g[free & (tex != 0)]).all() and lit[3, 7] == dark[3, 7] == g[3, 7]
-        # the scales (Lenalia's water): the texture's white the base, every darker grey a scale
+        # the scales: Lenalia's constant tile on every map (user 2026-12-11: Gariland's looked flat)
+        sc = look.water_scale(0, 4, 8)
+        assert sc.tolist() == [[(look.SCALES[y] >> x) & 1 == 1 for x in range(8)] for y in range(4)]
+        assert look.water_scale(12, 1, 24).tolist() == look.water_scale(0, 1, 24).tolist() and 0.25 < np.mean(look.water_scale(0, 12, 24)) < 0.4
         sl, sd = (look.water_frame(bits, unit, 0, g, 0, 'still', t) for t in ('scales-light', 'scales-dark'))
-        assert set(np.unique(sl[free])) == {0, 1} and set(np.unique(sd[free])) == {0, 1, 2}
-        assert (sl[free & (g > 0) & (sl != 0)] == 1).all() and (sd[free & (g == 0) & (sd != 0)] == 1).all()
+        assert (sl[free & sc & (sl != 0)] == 1).all() and (sl[free & ~sc] == 0).all()
+        assert (sd[free & sc & (sd != 0)] == 2).all() and set(np.unique(sd[free & ~sc])) <= {0, 1}
         assert look.DEFAULT['volumes'] == 2 and look.outline_on(22, look.normal({}))
         # the Look page's water setting: one of four, both decisions at once
         assert b'\nwtiles=%d\n' % ms.water_tiles(56) in con.fs['studio/map.txt'] and ms.water_tiles(56) > 0
@@ -508,6 +518,40 @@ def main():
         assert (ms.decision(56, 'water'), ms.decision(56, 'water_tone')) == ('rapid', 'light')
         tds.push(56)
         assert b'\nwater=rapid\nwatertone=light\n' in con.fs['studio/map.txt']
+
+        # Livrer (studio/ship.py): a route of its own, the spec edited and restored exactly, the
+        # make rule from the record, the field's doors, the console's state; on scratch files
+        import ship
+        real = ship.PACKAGES                     # Chapter I as hand-wired: Orbonne and Gariland
+        ship.PACKAGES, ship.DATA = Path(tmp) / 'packages', Path(tmp) / 'data'
+        ship.PACKAGES.mkdir(); ship.DATA.mkdir()
+        ship.SHIPPED, ship.MAKEFILE = ship.PACKAGES / 'shipped.json', Path(tmp) / 'shipped.mk'
+        (ship.PACKAGES / 'core.json').write_text((real / 'core.json').read_text())
+        spec = json.loads((real / 'chapter-01.json').read_text())
+        spec = dict(spec, routes=spec['routes'][:2], variables=[v for v in spec['variables']
+                    if not v.startswith('ff') or v[2] not in ship.PREFIXES])
+        ship.spec_path(1).write_text(json.dumps(spec, indent=2) + '\n')
+        ship._tools()
+        import shop_assets
+        shop_assets.SHIPPED = ship.SHIPPED
+        assert ship.allocate(77, 1) == (3, 'd'), 'the first free band and prefix'
+        e = dict(map=77, name='Lenalia', chapter=1, band=3, prefix='d', location=29, keep=[0, 2, 3], at='', by='user', before='ripped')
+        ship.write_shipped([e])
+        assert ship.allocate(77, 1) == (3, 'd') and ship.allocate(74, 1) == (4, 'h'), 'kept, then the next'
+        with_route = ship.edit_spec(spec, 'd', 3, [0, 2, 3])
+        assert with_route['routes'][-1] == dict(band=3, prefix='d') and with_route['variables'][-1] == 'ffsv'
+        assert 'ffdv1' not in with_route['variables'] and {'ffdv0', 'ffdd', 'ffda', 'ffdi'} <= set(with_route['variables'])
+        assert ship.edit_spec(with_route, 'd', 3, [0, 2, 3], add=False) == spec, 'unship restores the spec'
+        mk = ship.makefile_text([e])
+        assert 'SHIPPED_BANKS := ffdv0 ffdv2 ffdv3 ffda ffdi ffdd\n' in mk and 'data/ffdv1' not in mk
+        assert ' &: ../manifest/maps/077.json ' in mk and '\t$(PY) ../studio/ship.py banks 77\n' in mk
+        assert shop_assets.field_doors()[29] == (300, 300, 300) and shop_assets.field_doors()[24] == (0, 0, 0)
+        ship.write_shipped([e, dict(e, map=76, band=4, prefix='h')])
+        assert shop_assets.field_doors()[29] == (400, 300, 400), 'two maps of a field: in turn, by map number'
+        assert ship.ship(56, 'user')['state'] == 'failed', 'a hand-shipped map has no Studio route'
+        assert 'à la main' in ms.record(56)['ship']['headline'] and json.loads(ship.spec_path(1).read_text()) == spec
+        tds.push(56)
+        assert con.fs['studio/ship.txt'].startswith(b'failed\t\xe2\x9c\x97 '), 'Livrer\'s state on the console'
     print('studio-test: records, proposals, notes, the light, the rip catalogue, P1.1, undo, '
           'the look, the duel and the 3DS sync hold')
 

@@ -45,8 +45,10 @@ def planes(m, rot, params):
     depth[1] = REV[depth[1]]                          # ... and the masks' bits
     depth[3] = REV[depth[3]]
     top, rows = v['top'], v['rows']
-    wet = look.kit(m, rot)['water'][top:top + rows]   # the water's surface baked: the battle only adds glints
-    g = look.water_surface(v['grey'].copy(), wet, ms.decision(m, 'water_tone'))
+    k = look.kit(m, rot)
+    wet = k['water'][top:top + rows]                  # the water's surface baked: the battle only adds glints
+    g = look.water_surface(v['grey'].copy(), wet, ms.decision(m, 'water_tone'),
+                           look.water_scale(top, rows, wet.shape[1]))
     colour = np.stack([np.packbits(g & 1, axis=1), np.packbits(g >> 1, axis=1)])
     return np.concatenate([colour, depth[:, top:top + rows]]).astype(np.uint8), v
 
@@ -64,8 +66,9 @@ def strip_tail(data):
     return data
 
 
-def apply(m, author='claude'):
-    """Build the four banks from the decisions in force; record what was built."""
+def apply(m, author='claude', record=True):
+    """Build the four banks from the decisions in force; record what was built (record False:
+    the record untouched, a shipped map's banks rebuilt by make, studio/ship.py)."""
     rec = ms.record(m)
     params = look.normal(ms.decision(m, 'look'))
     if params['style'] == 'bank':
@@ -98,6 +101,8 @@ def apply(m, author='claude'):
                 archive=sum(x['bytes'] for x in views if x['kept']),
                 same_as_shipped=[x['same_as_shipped'] for x in views], views=views)
     (out / 'build.json').write_text(json.dumps(info, indent=1, ensure_ascii=False) + '\n')
+    if not record:
+        return info
     with ms._lock:
         rec = ms.record(m)
         rec['built'] = {k: v for k, v in info.items() if k != 'views'}

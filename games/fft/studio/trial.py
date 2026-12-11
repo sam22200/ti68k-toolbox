@@ -118,7 +118,7 @@ def kept(m):
     return sorted(ms.decision(m, 'orientations') or (0, 1, 2, 3))
 
 
-def engine_glints(data, keep=(0, 1, 2, 3)):
+def engine_glints(data, keep=(0, 1, 2, 3), prefix=PREFIX):
     """The descriptor's WATER block computed by the engine itself (campaign/water_dump.c,
     fft.c make_glints from the tiles' water byte): run on a copy of Gariland's data where
     data's trial files stand in for ffgd, ffgi and ffgv0..3. Returns (block, glints per
@@ -136,11 +136,11 @@ def engine_glints(data, keep=(0, 1, 2, 3)):
         _tools()
         import chapter_resources
         _, tail = chapter_resources.contour_tail((CAMPAIGN / 'data/ffgv0.bin').read_bytes())
-        for g, z in [('ffgd', 'ff%sd' % PREFIX), ('ffgi', 'ff%si' % PREFIX)] + \
-                [('ffgv%d' % r, 'ff%sv%d' % (PREFIX, r)) for r in range(4)]:
+        for g, z in [('ffgd', 'ff%sd' % prefix), ('ffgi', 'ff%si' % prefix)] + \
+                [('ffgv%d' % r, 'ff%sv%d' % (prefix, r)) for r in range(4)]:
             (tmp / (g + '.bin')).unlink()
             if g.startswith('ffgv') and int(g[-1]) not in keep:
-                z = 'ff%sv%d' % (PREFIX, keep[0])
+                z = 'ff%sv%d' % (prefix, keep[0])
             raw = (data / (z + '.bin')).read_bytes()
             if g == 'ffgv0':          # the shared contour art the PC finds on view 0 (the core's ffcu on the TI)
                 at = (len(raw) + 1) & ~1
@@ -230,35 +230,34 @@ def to_89y(folder, name, data):
     p.write_bytes(b)
 
 
-def route(m, out, author='claude'):
-    """The seven route files of map m in out/data, from its record's decisions."""
+def route(m, data, author='claude', prefix=PREFIX, record=True):
+    """The route files of map m in the folder data (ff{prefix}v.. a i d, .bin and .89y), from
+    its record's decisions: the trial's (prefix z, a folder of its own) and a shipped map's
+    (studio/ship.py: its own prefix, campaign/data; record False leaves the record alone)."""
     _tools()
     import surface_data
     if m > 127:
         raise ValueError('map %d: SOURCE_MAP is 0..127' % m)
-    info = build.apply(m, author)
+    info = build.apply(m, author, record)
     params = look.normal(ms.decision(m, 'look'))
     raw, nx, nz = terrain(m)
-    data = out / 'data'
-    shutil.rmtree(data, ignore_errors=True)
-    data.mkdir(parents=True)
     keep = kept(m)
     for rot in keep:                                   # a view not kept is not shipped
-        to_89y(data, 'ff%sv%d' % (PREFIX, rot), (build.OUT / ('%03d' % m) / ('v%d.bin' % rot)).read_bytes())
-    to_89y(data, 'ff%sa' % PREFIX, (CAMPAIGN / 'data/ffga.bin').read_bytes())
+        to_89y(data, 'ff%sv%d' % (prefix, rot), (build.OUT / ('%03d' % m) / ('v%d.bin' % rot)).read_bytes())
+    to_89y(data, 'ff%sa' % prefix, (CAMPAIGN / 'data/ffga.bin').read_bytes())
     interface = (CAMPAIGN / 'data/ffgi.bin').read_bytes()
     interface += bytes(len(interface) & 1)
     table = tiles(m, params, raw, nx, nz)
-    to_89y(data, 'ff%si' % PREFIX, interface + table)
+    to_89y(data, 'ff%si' % prefix, interface + table)
     surface = surface_data.encode(raw, nx, nz, True)
     body, roster = descriptor(raw, nx, nz, info['scene'], len(interface), DRY)
-    to_89y(data, 'ff%sd' % PREFIX, surface_data.attach_descriptor(source_map(body, m), surface))
-    water, counts = engine_glints(data, keep)          # the engine's glints over the trial's files
+    to_89y(data, 'ff%sd' % prefix, surface_data.attach_descriptor(source_map(body, m), surface))
+    water, counts = engine_glints(data, keep, prefix)  # the engine's glints over the route's files
     body, roster = descriptor(raw, nx, nz, info['scene'], len(interface), water)
     body = surface_data.attach_descriptor(source_map(body, m), surface)
-    to_89y(data, 'ff%sd' % PREFIX, body)
+    to_89y(data, 'ff%sd' % prefix, body)
     return dict(build=info, nx=nx, nz=nz, roster=roster, glints=counts, weather=ms.decision(m, 'weather') or 'none',
-                keep=keep, bytes=dict(views=[len((data / ('ff%sv%d.bin' % (PREFIX, r))).read_bytes()) for r in keep],
+                keep=keep, bytes=dict(views=[len((data / ('ff%sv%d.bin' % (prefix, r))).read_bytes()) for r in keep],
                            tiles=len(table), descriptor=len(body)))
 
 
@@ -467,7 +466,9 @@ def trial(m, author='claude', run=True):
     ms.event('trial-start', map=m, author=author)
     res = dict(at=ms.now(), author=author, dir=str(out.relative_to(ms.ROOT)) if out.is_relative_to(ms.ROOT) else str(out))
     try:
-        made = route(m, out, author)
+        shutil.rmtree(out / 'data', ignore_errors=True)
+        (out / 'data').mkdir(parents=True)
+        made = route(m, out / 'data', author)
         res.update(roster=made['roster'], tiles=[made['nx'], made['nz']], depth=made['build']['depth'],
                    sizes=sizes(m, made), natives=natives(m, made))
         res['keep'] = made['keep']

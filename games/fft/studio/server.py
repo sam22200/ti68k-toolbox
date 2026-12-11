@@ -30,6 +30,8 @@ stamp the client polls). JSON in and out, PNG for pictures, stdlib only, like ti
   POST /api/maps/N/push-3ds            {host?} -> {job}: the map on the 3DS Studio screen
   POST /api/maps/N/trial               -> {job}: rip into the trial route, 6 v 6 on ti3ds-pc with
                                        rotation, recorded as rec['trial'] (one trial at a time)
+  POST /api/maps/N/ship|unship         -> {job}: the map into its chapter's package as a route
+                                       (studio/ship.py), its state in rec['ship']
   POST /api/3ds/pull                   {host?} -> {job}: the 3DS's notes into the records
   GET  /api/3ds                        the console: its Studio state, the sync's on/off
   POST /api/3ds/show                   {map}: show that map on the console (the sync follows
@@ -133,10 +135,11 @@ class Handler(BaseHTTPRequestHandler):
             m = re.fullmatch(r'/api/maps/(\d+)', p)
             if m:
                 n = int(m[1])
-                import look, trial
+                import look, trial, ship
                 rec = ms.record(n)                # + the trial's Résultat rows, the proposed look in force
                 return self.send(200, dict(record=rec, verdict=ms.verdict(n), look_name=look.current_name(n, rec),
-                                           trial_report=trial.report(rec['trial']) if rec.get('trial') else None))
+                                           trial_report=trial.report(rec['trial']) if rec.get('trial') else None,
+                                           ship_report=ship.report(rec.get('ship'))))
             m = re.fullmatch(r'/api/maps/(\d+)/duel', p)
             if m:                                    # the blind duel: the round to judge, no names
                 import duel
@@ -169,7 +172,7 @@ class Handler(BaseHTTPRequestHandler):
                 tds.FOLLOW[SYNC['host']] = int(b['map'])
                 return self.send(200, dict(state='queued', sync=True))
             return self.send(200, job(tds.push, int(b['map']), b.get('host')))
-        m = re.fullmatch(r'/api/maps/(\d+)/(open|apply|variants|auto|visibility|undo|redo|push-3ds|trial)', p)
+        m = re.fullmatch(r'/api/maps/(\d+)/(open|apply|variants|auto|visibility|undo|redo|push-3ds|trial|ship|unship)', p)
         if m:
             n, what, who = int(m[1]), m[2], b.get('author', 'user')
             if what == 'open':
@@ -201,6 +204,17 @@ class Handler(BaseHTTPRequestHandler):
                     try:
                         res = trial.trial(n, who)
                         return dict(passed=res['passed'], lines=res['lines'])
+                    finally:
+                        trial.LOCK.release()
+                return self.send(200, job(run))
+            if what in ('ship', 'unship'):            # the packages and ti3ds-pc are the trial's too
+                import ship, trial
+                if not trial.LOCK.acquire(blocking=False):
+                    return self.send(409, dict(error='un essai ou une livraison tourne déjà'))
+
+                def run():
+                    try:
+                        return (ship.ship if what == 'ship' else ship.unship)(n, who)
                     finally:
                         trial.LOCK.release()
                 return self.send(200, job(run))

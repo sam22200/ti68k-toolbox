@@ -99,7 +99,7 @@ const quant = (s, q0, q1, q2) => s > q2 ? 0 : s > q1 ? 1 : s > q0 ? 2 : 3;
 // window's greys 0..3 (rows x W), or null when the kit cannot compute it (other percentiles)
 export function render(k, look) {
   const W = k.W, top = k.top, rows = k.rows;
-  const p = {contrast: 0.65, brightness: 0, shadow: 0, colour: 0, matter: 0, crisp: 0, light: 0, relight: 0.5, relight_view: -1, seams: 3, features: 0, elements: {}, volumes: 2, fold: 3, style: 'c2', offsets: {}, rim: null, outline: null, ...look};
+  const p = {contrast: 0.65, brightness: 0, shadow: 0, colour: 0, matter: 0, crisp: 0, light: 0, relight: 0.5, relight_view: -1, under: 3, seams: 3, features: 0, elements: {}, volumes: 2, fold: 3, style: 'c2', offsets: {}, rim: null, outline: null, ...look};
   const vo = (look.views || {})[String(k.rot)];   // this view's own lighting (look.render, user 2026-12-11)
   if (vo) Object.assign(p, {relight: vo.relight, relight_view: vo.relight_view});
   if (p.percentiles && String(p.percentiles.map(Number)) !== '25,55,82') return null;
@@ -190,7 +190,7 @@ export function render(k, look) {
       shade = [Math.min(v, st[1] - 1e-6), st[1], st[2]];
     }
   }
-  const ledges = p.style === 'c2' || p.style === 'c2-light', lt = p.style === 'c2-light' ? 1 : 2;
+  const ledges = p.style === 'c2' || p.style === 'c2-light', lt = p.style === 'c2-light' ? 1 : 2, under = Number(p.under);
   for (let y = 0; y < rows; y++) for (let x = 0; x < W; x++) {
     const i = (top + y) * W + x, bits = k.bits[i];
     let g;
@@ -212,6 +212,7 @@ export function render(k, look) {
       const t = treat[k.ring[i]], kd = k.elkinds[k.ring[i] - 1];
       if (t === 1 || (t === 2 && kd === 1)) g = 0;
     }
+    if (bits & 128) g = under;                       // the underside one grey, black by default
     if (ledges && bits & 8) g = g >= lt ? 0 : 3;
     if (outline && bits & 32) g = 0;                 // the decor's white silhouette
     const rd = k.rimd[i] & 15;
@@ -281,6 +282,7 @@ export function rgba(k, greys) {
 // every 8 frames, rapid 4, static none) in white over a flat surface (light 1, dark 2, or the
 // look's texture); falls also pours WATERFALL.md's ropes on the falling faces (kit bit 64)
 const WOB = [0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, -1, -1, -1, -1, -1];
+const SCALES = [8392243, 409730, 14731009, 15212289, 2051076, 131296, 14891008, 532580, 7347724, 15736449, 12599796, 917536];   // look.SCALES: Lenalia's tile, 12 rows x 24 columns
 const md = (a, n) => ((a % n) + n) % n;
 export function water(k, greys, t, mode, tone) {
   const out = Uint8Array.from(greys);
@@ -293,7 +295,7 @@ export function water(k, greys, t, mode, tone) {
     const cy = k.top + y;
     const flat = {light: 1, dark: 2}[tone], sc = {'scales-light': [0, 1], 'scales-dark': [1, 2]}[tone];
     if (flat !== undefined) for (let x = 0; x < W; x++) if (wet(x, y)) out[y * W + x] = flat;   // one flat grey
-    if (sc) for (let x = 0; x < W; x++) if (wet(x, y)) out[y * W + x] = sc[out[y * W + x] > 0 ? 1 : 0];   // the scales
+    if (sc) for (let x = 0; x < W; x++) if (wet(x, y)) out[y * W + x] = sc[(SCALES[cy % 12] >> (x % 24)) & 1];   // the scales
     if (!(cy & 1)) for (let x = 0; x + 1 < W; x += 2) {
       if ((((x >> 1) + 3 * (cy >> 1)) & 3) !== ph || !wet(x, y) || !wet(x + 1, y)) continue;
       out[y * W + x] = out[y * W + x + 1] = 0;
