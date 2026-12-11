@@ -88,6 +88,8 @@ fft-studio variants 22 --out v.png   # every style x contrast x brightness, scor
 fft-studio auto 22                   # propose the best-scored look; read the sheet before trusting it
 fft-studio looks 56 top3.json        # Claude's top 3 offered side by side ([{name, params, note}]), "C2 de base" always added last; --clear
 fft-studio duel 56 start | reveal | clear   # the blind duel of those looks (+ C2 by default)
+fft-studio effects 22                # the Eau / Météo effects priced on the map, the decisions, the proposals
+fft-studio effects 22 --auto         # propose effects.auto's five sets; FILE = [{name, water, weather, note}]; --clear
 fft-studio apply 22                  # the 4 banks from the decisions -> x/studio/build/022/
 fft-studio trial 56 [--no-run]       # Rip + test: the real rip, packed, 6 v 6 on ti3ds-pc (~20 s)
 fft-studio ship 77 | unship 77       # Livrer: the map into its chapter's package as a route (~1.5 min)
@@ -216,6 +218,28 @@ fft-studio undo 22 | redo 22         # the decision history (50 steps)
   builder. Shipping stays the map's make and the battle guard.
 - QA without touching the real records: `FFT_STUDIO_SANDBOX=DIR` puts records, progress
   and events under DIR (copied on first use); the catalogue and thumbnails stay real.
+
+## Water and weather effects (user 2026-12-11)
+
+The web client's **Effets** tab: two menus and a proposals menu, all in `studio/effects.py`.
+None of these effects is coded on the TI yet; they are the reviewed GIFs
+(`x/studio-review/water10`, `x/studio-review/terrain`, local) priced by the ti-cycles bench
+(`x/fxbench/RESULTS.md`).
+- **Eau** (`fx_water`, effect ids) and **Météo** (`fx_weather`, `{id, zone}` with zone
+  all / low / high, or `{id, tiles}` for chimney smoke): the terrain effects are weather,
+  and they are placed in a zone, not spread everywhere. The Météo menu also holds the
+  battle's `weather` decision (rain.inc).
+- The cost: an 'area' effect scales by the map's water (or zone ground) in the worst
+  160x100 window of its four views against the bench's reference screen; a 'fixed' one is
+  a particle count; a 'spot' one is per chimney. The shipped glints are not counted: the
+  measured battle (`COMBAT_FX.md`) already pays them.
+- The light: above 96.6k free at the peak, an orange **WARNING** with a button that removes
+  the dearest effect; above 160k (the mean's), red.
+- Proposals: `✨ 5 propositions` (`effects.auto`) or `🤖 Effets par Claude` (ask
+  `effects`; answer with `fft-studio effects N FILE`). Every proposal must cost at most
+  `LIMIT` (the peak's 96.6k less 20 % for the estimate): `effects.propose` refuses more.
+  Place the weather where it means something (mist in the hollows or on the heights, smoke
+  on roofs, lit windows at night in cities) and check the chimney tiles on the view.
 
 ## The 3DS client
 
