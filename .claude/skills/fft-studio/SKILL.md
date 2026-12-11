@@ -90,6 +90,7 @@ fft-studio looks 56 top3.json        # Claude's top 3 offered side by side ([{na
 fft-studio duel 56 start | reveal | clear   # the blind duel of those looks (+ C2 by default)
 fft-studio apply 22                  # the 4 banks from the decisions -> x/studio/build/022/
 fft-studio trial 56 [--no-run]       # Rip + test: the real rip, packed, 6 v 6 on ti3ds-pc (~20 s)
+fft-studio ship 77 | unship 77       # Livrer: the map into its chapter's package as a route (~1.5 min)
 fft-studio decide 22 look '{...}' --answers 1,2   # a proposal answering notes 1, 2 (closed on approval)
 fft-studio visibility 22 --png DIR   # per tile and view: unit hidden share, heads cut, floors
 fft-studio undo 22 | redo 22         # the decision history (50 steps)
@@ -141,6 +142,32 @@ fft-studio undo 22 | redo 22         # the decision history (50 steps)
   ripped. One trial at a time (`trial.LOCK`). Natively the TI battle plays only the slow
   white glints (`water=still`) and the 24-drop rain; the surface's tone is baked into the
   banks (`build.planes`), so only rapid water and falls are flagged as missing.
+- **Livrer** (`ship.py`, user 2026-12-11: "un bouton sur la 3DS qui intègre une carte au
+  paquet du chapitre"), once Rip + test passed and the map is ripped/approved: console
+  Décis. ▸ 4th button of the bottom row, pressed twice (its label is the state: Livrer ★ /
+  Confirmer ? / Livraison… / Livrée ★ / Relivrer ✕; `type=ship`, run in a thread by the
+  pull; `ship.txt` = `state TAB headline` then `ship.report`'s rows, shown first on the
+  Résultat page, said when it ends); web Décisions ▸ "Livraison" (`POST /api/maps/N/ship`
+  or `unship`, a job, behind `trial.LOCK`); CLI `fft-studio ship|unship N`. A shipped map
+  is a ROUTE of its chapter: the next band from 3 (1 Orbonne, 2 Gariland) and the first
+  prefix of `dhjklnquvxy` whose `ff{p}*` namespace is free, kept for good in
+  `campaign/packages/shipped.json`; its banks `ff{p}v0..3 a i d` in `campaign/data` by
+  `trial.route` (the trial's code, `record=False`: PROVISIONAL 6 v 6 on Gariland's actors,
+  the packer aliases `ff{p}a` to `ffga`); `campaign/shipped.mk` (generated, committed,
+  included by the Makefile) remakes them from the committed record (`ship.py banks N`, 10 s,
+  byte-identical), so `make from-iso` has them; the chapter spec gains the route and
+  variables; a map that is a field of its chapter (catalog fields, `shop_assets.FIELD_NAMES`)
+  becomes that field's random battle (`shop_assets.field_doors` reads shipped.json: the
+  three formation doors take its door, several maps in turn) -- live once the world map
+  shows the field (`world_assets.STORY`: Lenalia does not yet). Then `make packages`,
+  `manifest/golden.json` updated for the banks and `ffsh`, progress `shipped` (seeded from
+  shipped.json on a fresh clone). Any failure restores every file. Measured on 077
+  (2026-12-11): 83 s, chapter +45.7 KB, door 300 played on ti3ds-pc (`fftbat(300)`: 12
+  units, 20 s of AI, no stall, no AMS error, ~23 fps like Gariland); unship restored the
+  spec and golden.json exactly. `check_package_routing.py` checks the routing mechanism on
+  the hand-wired routes only (its cases remap to band 3). **Commit a ship** (records rule:
+  the map's record is committed at shipping) with `shipped.json`, `shipped.mk`, the spec and
+  `golden.json`, after a ti-card and the user's OK; the FFT guard applies (chapter data).
 - Answered notes: a proposal made with `answers` closes those notes ("Validé (look).") when
   the user approves or locks it; closed notes keep no lasso on either client. A proposed
   look shows "Avant | après" (web) / an Après-Avant button (console, from `props.txt`'s
@@ -155,13 +182,19 @@ fft-studio undo 22 | redo 22         # the decision history (50 steps)
   whatever the look gives the PS1 texture** (user 2026-12-10: "gris clair avec des vagues
   blanches", a constant; Orbonne's look made it white, so the glints vanished): light =
   light grey, dark = dark grey, `scales-light` / `scales-dark` (« Écailles claires /
-  foncées », user 2026-12-10 from Lenalia's water: the texture in two greys, its white the
-  base and every darker grey a scale: white with light-grey scales, light grey with
-  dark-grey scales), `texture` = the look's own greys (the shipped maps' seed); glints
-  white on every tone. Web: a tone row and a pace row; console: a tone button that
-  cycles and a lente/rapide button (`type=water` `TONE/PACE`). `look.water_surface`, baked into the TI banks by
-  `build.planes` (the battle only adds glints) and drawn by the three water functions. A
-  new map starts light and still.
+  foncées », user 2026-12-10 from Lenalia's water: white with light-grey scales, light
+  grey with dark-grey scales), `texture` = the look's own greys (the shipped maps' seed);
+  glints white on every tone. **The scales are one constant tile** (user 2026-12-11:
+  "exactly Lenalia's, a constant"): `look.SCALES`, 12 rows x 24 columns on canvas
+  coordinates, Lenalia's water in its approved look (view 1) folded on its lattice (6 rows,
+  12 columns) by majority, 31 % scales; the clients hold the same 12 integers
+  (lookkit.js `SCALES`, lookkit.h `lk_scales`). It replaced "every grey darker than white
+  is a scale": Gariland's look leaves its water 70 % light grey, so its scales covered
+  everything and read as flat light water. Web: a tone row and a pace row; console: a
+  tone button that cycles and a lente/rapide button (`type=water` `TONE/PACE`).
+  `look.water_surface`, baked into the TI banks by `build.planes` (the battle only adds
+  glints) and drawn by the three water functions. A new map starts scales-light and still
+  (the seed, followed by every « approved art » record; tds' fallback too).
 - Defaults (user 2026-12-10): `volumes` = + plis and the decor outline on, on every map
   (shipped ones too), and the seams `water-half` (« Eau + 50 % »): every lookset, every
   look Claude proposes and "C2 de base" carry them unless set.
@@ -407,6 +440,15 @@ the eye decides on side-by-side pictures at 1:1 and 3x, with the PS1 view next t
   Sweegy's trees from the grass, Gariland's roofs go solid dark and its doors stand out
   (its west grass turns black at 0.5); a cliff of one material (Nelveska) barely moves.
   In the kit (v2: u16 materials in the header, mean/target tables and a u8 material plane).
+- Look's **under** knob (user 2026-12-11: "the underside must be black"): the untextured
+  skirt under the terrain (`extract.shipped_polygons`' `q[1] is None`, kept by the map's
+  `underside` decision) painted one grey whatever its colours, 0 absent (the background's
+  white), 1 light, 2 dark, **3 black, the default on every map**; before the ledges, so
+  the C2's white ledge lines still part the terrain from it. Kit bit 128 (no version
+  change), the wire's 21st field (20 still read), step `under=N`; web « Dessous »
+  Absent / Gris clair / Gris foncé / Noir, 3DS Look « Plus » button « sous : noir » beside
+  « Régler ▶ » (cycles noir → foncé → clair → absent). Lenalia: 8,659 px of dark grey
+  turned black. The bank style keeps its shipped bank.
 - Look's **relight** knob (`--relight` 0..1, default .5; web « Éclairage », 3DS Look « Plus »
   « Éclairage », steps of .25; kit v6): the PS1 lights every wall facing (`face % 5`, 1-4)
   from one fixed direction, so in the views showing the facings turned from it view 0's
