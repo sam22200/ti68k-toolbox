@@ -147,6 +147,10 @@ const void *rt_file(const char *name, u16 *size);
 // then (a static copy). 1 = written or scheduled.
 u8 rt_load(const char *name, void *data, u16 size);
 u8 rt_save(const char *name, const void *data, u16 size);
+// The save NAME read in place, without a copy: TI, the archived variable's `size` bytes when
+// it exists archived with exactly that size (a RAM variable can move: RT_NULL); PC, always
+// RT_NULL (the caller copies it with rt_load). Valid until the program writes a save.
+const void *rt_save_view(const char *name, u16 size);
 
 // ---------------------------------------------------------------- utilities
 u16 rt_rand(void);                     // wyhash16, deterministic (rt_seed)

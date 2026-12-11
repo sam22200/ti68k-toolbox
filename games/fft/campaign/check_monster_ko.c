@@ -105,9 +105,9 @@ static void trials(void)
     // Reentry reacquires the borrowed archive pointer and keeps the same layout.
     chapter_now=0;game_scenario(261);CHECK(ko_gfx==bank,1);
 #ifdef __m68k__
-    CHECK(sizeof(Work)==29310,1);CHECK(sizeof(State)==2224,1);
+    CHECK(sizeof(Work)==32814,1);CHECK(sizeof(State)==2282,1);
 #else
-    CHECK(sizeof(Work)==29904,1);CHECK(sizeof(State)==2276,1);
+    CHECK(sizeof(Work)==33424,1);CHECK(sizeof(State)==2336,1);
 #endif
 }
 #ifndef __m68k__

@@ -71,7 +71,7 @@ static void body_cover_row(const BodyDepth *v,s16 y,s16 b0,u8 depth,u8 nb,u8 *ou
 static BodyShift *body_shift_slot(u8 i)
 {
     u8 k,me=(u8)(i+1);BodyShift *b=W->bshift;
-    for(k=0;k<MB_SHIFT_N;k++,b++){
+    for(k=0;k<W->bshift_n;k++,b++){
         if(b->owner==me)return b;
         if(!b->owner){b->owner=me;return b;}   // Work is zeroed, so its picture is null
     }

@@ -7,23 +7,51 @@
 // and abilities when it is another job, the reactions and supports it learned (Equip Change:
 // always), the support it fights with.
 #include "campaign/save.h"
-// rt_save retains its source until native teardown. The save tail therefore
-// belongs to the core's longer-lived battle allocation, never Work/scene/cache
-// memory released on victory or storage inside an evictable code overlay.
-#define save battle_save
+// The battle does not keep the save in its RAM: it reads the archived file in place
+// (battle_save.view, a heap copy only when the archive cannot be read) and keeps only what it
+// changes, in the State block's BattleBag (funds.inc). A victory loads the save again into its
+// own block (battle_save.victory): rt_save retains its source until native teardown, so that
+// block lives until the program exits (final_release), never in Work, scene or cache memory.
 
 #if MOD_PART(MOD_PARTY)
+#define save (*battle_save.view)
+// The save the battle reads, again (party_load too, as save_load did): in place, else a copy;
+// and the bag it changes, from it.
+static void save_view_load(void)
+{
+    BattleBag *b=&battle_save;
+#ifdef FFT_MODULE
+    const Save *v=b->view==b->copy?RT_NULL:b->view;   // the resident's lookup (save_view_find)
+#else
+    const Save *v=(const Save *)rt_save_view(SAVE_NAME,sizeof(Save));
+#endif
+    if(b->copy){free(b->copy);b->copy=RT_NULL;}
+    // the archive holds what a program wrote (rt_save): its size and magic are the check; an
+    // older format, a RAM variable or no save at all take a copy, as before
+    if(!v||memcmp(v->magic,SAVE_MAGIC,4)){
+        Save *c=malloc(sizeof(Save));
+        v=RT_NULL;
+        if(c){if(!save_load(c))save_init(c);b->copy=c;v=c;}
+    }
+    b->view=v;b->live=v!=RT_NULL;
+    if(!v){memset(b,0,(u16)((u8 *)&b->live-(u8 *)b));return;}
+    memcpy(b->inv,v->inv,256);memcpy(b->money,v->money,4);
+    memcpy(b->discovered,v->discovered,SAVE_DISCOVERY_BYTES);memcpy(b->poach,v->poach,256);
+}
 static void funds_load(void)
 {
-    if(!save_load(&save))save_init(&save);
+    save_view_load();
+    if(!battle_save.view)return;
 #ifdef FFT_CHAPTER
     st.scenery=(u8)((st.scenery&~SCENERY_CYCLE_LIVE)|(save.prefs&SAVE_PREF_CYCLE_LIVE?SCENERY_CYCLE_LIVE:0));
     {u8 s=(u8)((save.prefs&SAVE_PREF_MOVE)>>1);st.reach_contour=s==1 ? 0 : s==2 ? 1 : REACH_DOTS;}
 #endif
 }
+#undef save
 #endif
 
 #if MOD_PART(MOD_SAVE)
+#define save (*battle_save.victory)  // the victory's own block (save_campaign)
 #if !MOD_CORE
 #include "reward_value.h"
 #include "reaction_policy_runtime.inc"
@@ -204,10 +232,10 @@ static void save_party(void)
 static void save_campaign(void)
 {
     u8 w = (u8)CD(WON);
-    u8 already,inventory[512+SAVE_DISCOVERY_BYTES];
-    u32 funds=qlong(save.money);       // save_load refreshes roster/flags, not the live balance
-    memcpy(inventory,save.inv,256);memcpy(inventory+256,save.discovered,SAVE_DISCOVERY_BYTES);
-    memcpy(inventory+256+SAVE_DISCOVERY_BYTES,save.poach,256);
+    u8 already;
+    BattleBag *b=&battle_save;
+    if (!b->victory) b->victory=malloc(sizeof(Save));   // kept until exit (final_release)
+    if (!b->victory) return;           // no room: the save stays as it was
     if (!save_load(&save)) {
         save_init(&save);
     }
@@ -215,14 +243,21 @@ static void save_campaign(void)
     save.prefs=(u8)((save.prefs&~(SAVE_PREF_CYCLE_LIVE|SAVE_PREF_MOVE))|(st.scenery&SCENERY_CYCLE_LIVE?SAVE_PREF_CYCLE_LIVE:0)
         |(u8)(((st.reach_contour+1)%3)<<1));
 #endif
-    qput(save.money,funds);memcpy(save.inv,inventory,256);memcpy(save.discovered,inventory+256,SAVE_DISCOVERY_BYTES);
-    memcpy(save.poach,inventory+256+SAVE_DISCOVERY_BYTES,256);
+    if (b->live) {                     // the battle's live balance, bag and stock
+        memcpy(save.money,b->money,4);memcpy(save.inv,b->inv,256);
+        memcpy(save.discovered,b->discovered,SAVE_DISCOVERY_BYTES);memcpy(save.poach,b->poach,256);
+    }
     already=w?(u8)(save.flags[(w-1)>>3]>>((w-1)&7)&1):0;
     if (w--) save.flags[w >> 3] |= (u8)(1 << (w & 7));
     if (CD(LOCATION)) save.loc = (u8)CD(LOCATION);      // the battle's place on the world map
     guests_update();
     if (CD(PARTY) & 1 || st.party_in) save_party();
     if(flow_bank&&st.reward_ready&&!already&&(CD(PARTY)&1||st.party_in))save_rewards();
+    // the bag is what was written now, as when it was the save itself: a repeated exit
+    // starts from the rewards, finds and steals already counted
+    memcpy(b->money,save.money,4);memcpy(b->inv,save.inv,256);
+    memcpy(b->discovered,save.discovered,SAVE_DISCOVERY_BYTES);memcpy(b->poach,save.poach,256);
+    b->live=1;
     if(rt_save(SAVE_NAME, &save, sizeof save)){
         u8 k;
         // Commit the live receipt too: a repeated exit must neither add finds/
@@ -232,8 +267,10 @@ static void save_campaign(void)
     }
 }
 
+#undef save
 #endif
 #if MOD_PART(MOD_PARTY)
+#define save (*battle_save.view)
 // The player's units from the campaign save (descriptor PARTY bit 2; the test door 70): the
 // chapter's player units are the deployment slots, Ramza's for the save's Ramza, the others in
 // order for the rest of the party (FFT's roster order; a deployment choice is not modelled);
@@ -288,6 +325,7 @@ static void saved_unit_load(u8 i,const SaveUnit *s,u8 slot)
 static void guests_restore(void)
 {
     u8 i;
+    if(!battle_save.view)return;
     for(i=0;i<NUNIT;i++)if(W->guest_key[i]){
         u8 g=save_guest_find(&save,W->guest_key[i]);
         if(g<GUEST_MAX)saved_unit_load(i,&save.guest[g],(u8)(PARTY_MAX+g));
@@ -298,7 +336,8 @@ static void party_load(void)
 {
     u8 i, k, r, o;
     u8 deployed=0,used=0;
-    if (!save_load(&save) || !save.n) return;
+    save_view_load();
+    if (!battle_save.view || !save.n) return;
     if(flow_bank&&qword(save.deploy_battle)==200&&CD(LOCATION)==7&&save.deploy_n&&save.deploy_n<=5) {
         u16 mask=0;u8 valid=1,has_ramza=0;
         for(i=0;i<save.deploy_n;i++) {
@@ -335,6 +374,7 @@ static void party_load(void)
     for (k = 0; k < BAG_MAX; k++) st.bag[k] = save.inv[0xF0 + k];
     monster_refresh();
 }
+#undef save
 #endif
 #if !MOD_CORE && MOD_PART(MOD_PARTY)
 #include "loot.inc"

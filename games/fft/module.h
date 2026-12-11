@@ -10,7 +10,7 @@
 #include "fx_keep.h"                  // ...and the kept picture's shared state (FX248/249)
 #include "fx_baked.h"                 // ...and the wash's resolved entry (FX251-253)
 #define MOD_ABI 99U   // PARTY16 owns cold body validation; context/save sizes unchanged
-#define MOD_SIG ((u16)(sizeof(State) * 3 + sizeof(Work) + sizeof(ModCtx) + sizeof(Save) + 257U*MOD_ABI))
+#define MOD_SIG ((u16)(sizeof(State) * 3 + sizeof(Work) + sizeof(ModCtx) + sizeof(Save) + sizeof(BattleBag) + 257U*MOD_ABI))
 // Cold bootstrap allocates existing blocks and binds resident archive/cache pointers.
 typedef struct {
     const u8 **p_flow_bank,**p_flow_ui,**p_wgfx,**p_abank,**p_cgfx,**p_common,**p_charge_ticks,**p_job_sets;

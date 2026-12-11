@@ -41,7 +41,8 @@ packets freeze the amount before impact, and existing ownership prevents a
 second application. Both forecast and number paths reuse the existing
 "Steal" label and approved box/glyph renderer.
 
-The balance lives in the **existing Save tail of the battle allocation**;
+The balance lives in the **battle allocation's tail** (`BattleBag` since
+2026-12-11: the save itself is read in place, HANDOVER.md);
 there is no second money field, Unit/State/Work growth, new allocation or save
 format. PARTY11 loads the selected save's funds once at either ordinary or
 scripted battle initialization (default 2000, with existing FSV2 migration).

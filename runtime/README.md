@@ -74,6 +74,9 @@ void game_render(void);      // draw the whole frame
   once. TI: the OTH variable NAME ("sav"), written **when the program exits**, after the
   grayscale teardown, then archived (c-patterns §10: SymAdd and Flash writes may need AMS
   dialogs); keep `data` valid until then. Verified on the Titanium (FFA: save, quit, Continue).
+- `rt_save_view(name, size)`: the save read in place, no copy. TI: the archived variable's
+  bytes when it has exactly `size` (a RAM variable can move: `RT_NULL`); PC: always `RT_NULL`,
+  the caller copies it with `rt_load`. FFT's battle reads its campaign save this way.
 - Mono build: `-DRT_MONO` (sprites and tiles draw their dark plane in black).
 - State: set `rt_state`/`rt_state_size` to a POD struct in `game_init` for PC save/load.
 

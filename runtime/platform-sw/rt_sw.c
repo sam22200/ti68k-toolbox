@@ -185,6 +185,12 @@ u8 rt_load(const char *name, void *data, u16 size)
     return ok;
 }
 
+const void *rt_save_view(const char *name, u16 size)
+{
+    (void)name; (void)size;
+    return RT_NULL;                     // no archive: the caller copies the save (rt_load)
+}
+
 u8 rt_save(const char *name, const void *data, u16 size)
 {
     char path[32];

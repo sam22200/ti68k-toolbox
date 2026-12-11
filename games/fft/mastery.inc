@@ -9,7 +9,7 @@
 // learned there and no job changes.
 //
 // Here: [ENTER] on the Status sheet's Status tab (page 2) opens it for a blue-team unit with a
-// campaign record -- the party (battle_save.unit) or a guest (battle_save.guest, by its stable
+// campaign record -- the party (JM_SAVE->unit) or a guest (JM_SAVE->guest, by its stable
 // key) -- and never for an enemy or a monster. It REPLACES the sheet (CHOICE_MENU.md rule 11):
 // it draws into the sheet's own planes (W->status) and keeps only what redraws it, the sheet's
 // own fields: st.page 3 (the job table) or 4 (one job's abilities), st.status_row (the row),
@@ -30,6 +30,7 @@ static const u8 *jm_mg;                 // ffmg, read in place (the battle's sta
 #define JM_JOB(c) (jm_mg + RD16(jm_mg, 2) + (u16)(c) * 32)
 #include "job_mastery.h"
 #include "job_mastery.inc"
+#define JM_SAVE battle_save.view       // the campaign save, read in place (funds_load)
 enum { MASTERY_TOP = 52, MASTERY_ROWS = 5 };   // management's list under its floating plate
 
 // The unit's saved careers, with the battle's own JP for the one it fights in (what
@@ -44,11 +45,12 @@ static u8 mastery_unit(SaveUnit *out)
         if (jm_mg && memcmp(jm_mg, "FMG5", 4)) jm_mg = RT_NULL;
     }
     if (!jm_mg || unit_monster(u) || unit_home_team(u) == TEAM_ENEMY) return 0;
+    if (!battle_save.view) return 0;    // no campaign save: no record to show
     if (W->guest_key[st.sel]) {
-        if (g >= GUEST_MAX || (u16)(battle_save.guest_id[g][0] << 8 | battle_save.guest_id[g][1]) != W->guest_key[st.sel])
+        if (g >= GUEST_MAX || (u16)(JM_SAVE->guest_id[g][0] << 8 | JM_SAVE->guest_id[g][1]) != W->guest_key[st.sel])
             return 0;
-        r = &battle_save.guest[g];
-    } else if (st.party_in && u->slot < battle_save.n && u->slot < PARTY_MAX) r = &battle_save.unit[u->slot];
+        r = &JM_SAVE->guest[g];
+    } else if (st.party_in && u->slot < JM_SAVE->n && u->slot < PARTY_MAX) r = &JM_SAVE->unit[u->slot];
     else return 0;
     if (r->type == 3) return 0;
     memcpy(out, r, sizeof *out);
@@ -61,7 +63,7 @@ static u8 mastery_unit(SaveUnit *out)
 static u8 mastery_count(const SaveUnit *s)
 {
     u8 n = 0;
-    if (st.page == 3) while (jm_job_entry(s, n, battle_save.unit, battle_save.n) < JM_CAREERS) n++;
+    if (st.page == 3) while (jm_job_entry(s, n, JM_SAVE->unit, JM_SAVE->n) < JM_CAREERS) n++;
     else while (jm_entry(JM_JOB(jm_record(s, st.status_col & 31)), (u8)(st.status_col >> 5), n) < JM_NONE) n++;
     return n;
 }
@@ -78,9 +80,9 @@ static void mastery_jobs(const SaveUnit *s, u8 c)
 {
     u8 r = 0;
     st.page = 3; st.status_info = 0;
-    while (jm_job_entry(s, r, battle_save.unit, battle_save.n) < JM_CAREERS
-           && jm_job_entry(s, r, battle_save.unit, battle_save.n) != c) r++;
-    mastery_row(jm_job_entry(s, r, battle_save.unit, battle_save.n) == c ? r : 0);
+    while (jm_job_entry(s, r, JM_SAVE->unit, JM_SAVE->n) < JM_CAREERS
+           && jm_job_entry(s, r, JM_SAVE->unit, JM_SAVE->n) != c) r++;
+    mastery_row(jm_job_entry(s, r, JM_SAVE->unit, JM_SAVE->n) == c ? r : 0);
 }
 // Its keys (op 2); 1: they are used up. Asked by the resident on page 2's [ENTER] and on every
 // frame of pages 3 and 4; [MODE] is MOD_TURN's help_key, which toggles the detail.
@@ -115,7 +117,7 @@ static u8 mastery_keys(void)
         else { st.page = 2; st.status_row = st.status_col = st.status_info = 0; }
     } else if (input_pressed(K_A | K_ENTER)) {
         if (st.page == 3 && n) {
-            st.status_col = jm_job_entry(&s, st.status_row, battle_save.unit, battle_save.n);
+            st.status_col = jm_job_entry(&s, st.status_row, JM_SAVE->unit, JM_SAVE->n);
             st.page = 4; st.status_row = st.status_info = 0;
         } else if (st.page == 4) { st.page = 2; st.status_row = st.status_col = st.status_info = 0; }
     }
@@ -139,7 +141,7 @@ static void mastery_list(const SaveUnit *s)
         s16 y = (s16)(MASTERY_TOP + (i - top) * JM_LIST_H);
         if (st.page == 3) {
             JmJob r;
-            u8 k = jm_job_entry(s, i, battle_save.unit, battle_save.n);
+            u8 k = jm_job_entry(s, i, JM_SAVE->unit, JM_SAVE->n);
             r.name = mastery_job_name(s, k); r.lv = jm_level(s, k); r.jp = jm_jp(s, k);
             r.next = jm_next(s, k); r.master = jm_mastered(s, k);
 #ifdef MASTERY_JOB_HOOK
@@ -168,7 +170,7 @@ static void mastery_detail(const SaveUnit *s)
 {
     u8 c = (u8)(st.status_col & 31);
     if (st.page == 3) {
-        c = jm_job_entry(s, st.status_row, battle_save.unit, battle_save.n);
+        c = jm_job_entry(s, st.status_row, JM_SAVE->unit, JM_SAVE->n);
         if (c < JM_CAREERS)
             jm_text_panel(mastery_job_name(s, c), "Job", id_text((u16)(1024 + (c == 0 && s->type == 2 ? 0x01 : 0x4A + c))));
     } else {

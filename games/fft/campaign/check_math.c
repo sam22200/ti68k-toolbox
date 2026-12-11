@@ -66,10 +66,11 @@ static void ownership(void)
 
     for(i=0;i<8;i++){CHECK(abilities[414+i].kind,AB_MATH_SELECTOR);CHECK(can_use(U_RAMZA,414+i),0);}
     st.mode=M_STATUS;CHECK(known(U_RAMZA,255),8);st.mode=M_MENU;
-    st.unit[U_RAMZA].slot=0;battle_save.n=1;memset(battle_save.unit[0].learned,0,sizeof battle_save.unit[0].learned);
+    st.unit[U_RAMZA].slot=0;{static Save rec;battle_save.view=&rec;}
+    {Save *rec=(Save *)battle_save.view;rec->n=1;memset(rec->unit[0].learned,0,sizeof rec->unit[0].learned);
     CHECK(known(U_RAMZA,255),0);CHECK(can_use(U_RAMZA,20),0);
-    for(i=0;i<20;i++)memset(battle_save.unit[0].learned[i],255,sizeof battle_save.unit[0].learned[i]);
-    CHECK(known(U_RAMZA,255),45);CHECK(can_use(U_RAMZA,20),1);
+    for(i=0;i<20;i++)memset(rec->unit[0].learned[i],255,sizeof rec->unit[0].learned[i]);
+    CHECK(known(U_RAMZA,255),45);CHECK(can_use(U_RAMZA,20),1);}
     st.unit[U_RAMZA].learned=15;CHECK(known(U_RAMZA,255),0);st.unit[U_RAMZA].learned=240;CHECK(known(U_RAMZA,255),0);
     prepare_math();change(U_RAMZA,SID_SILENCE);CHECK(can_use(U_RAMZA,20),1);CHECK(skill_cost(U_RAMZA,20),0);
     before=st;seed=rng32;CHECK(cast_order(U_RAMZA,second,20,0),0);CHECK(memcmp(&before,&st,sizeof st)==0,1);CHECK(rng32==seed,1);

@@ -106,23 +106,23 @@ static void range_and_costs(void)
 }
 static void bonuses_and_save(void)
 {
- u8 n;Unit *u=&st.unit[U_RAMZA];u8 move,jump;
+ u8 n;Unit *u=&st.unit[U_RAMZA];u8 move,jump;static Save mv;
  prepare(0);memset(u->eq,255,sizeof u->eq);u->level=1;unit_stats(u);move=u->move;jump=u->jump;
  for(n=1;n<=6;n++){
   st.movement[U_RAMZA]=n;unit_stats(u);CHECK(u->move,move+(n<=3?n:0));CHECK(u->jump,jump+(n>3?n-3:0)>7?7:jump+(n>3?n-3:0));
   {u8 m=u->move,j=u->jump;unit_stats(u);CHECK(u->move,m);CHECK(u->jump,j);}
  }
  // Actual FSV3 party loader loads movement before deriving stats and retains the source ID.
- CHECK(chapter_load(1),1);game_scenario(61);memset(&battle_save,0,sizeof battle_save);battle_save.n=1;
- battle_save.unit[0].type=2;battle_save.unit[0].job=0x4a;battle_save.unit[0].level=1;battle_save.unit[0].movement[0]=1;battle_save.unit[0].movement[1]=232; //488 Move+3
- battle_save.unit[0].brave=battle_save.unit[0].faith=70;memcpy(battle_save.magic,SAVE_MAGIC,4);
- CHECK(rt_save("ffsave",&battle_save,sizeof battle_save),1);
+ CHECK(chapter_load(1),1);game_scenario(61);memset(&mv,0,sizeof mv);mv.n=1;
+ mv.unit[0].type=2;mv.unit[0].job=0x4a;mv.unit[0].level=1;mv.unit[0].movement[0]=1;mv.unit[0].movement[1]=232; //488 Move+3
+ mv.unit[0].brave=mv.unit[0].faith=70;memcpy(mv.magic,SAVE_MAGIC,4);
+ CHECK(rt_save("ffsave",&mv,sizeof mv),1);
 #ifdef __m68k__
  save_write();
 #endif
  party_load();CHECK(st.movement[U_RAMZA],3);
- CHECK(st.unit[U_RAMZA].move,jobs[0x4a].move+3);CHECK(battle_save.unit[0].movement[1],232);
- battle_save.unit[0].movement[1]=250;CHECK(rt_save("ffsave",&battle_save,sizeof battle_save),1);
+ CHECK(st.unit[U_RAMZA].move,jobs[0x4a].move+3);CHECK(battle_save.view->unit[0].movement[1],232);
+ mv.unit[0].movement[1]=250;CHECK(rt_save("ffsave",&mv,sizeof mv),1);
 #ifdef __m68k__
  save_write();
 #endif
