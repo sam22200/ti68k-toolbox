@@ -106,6 +106,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, dict(ms.inventory(), depth_max=ms.DEPTH_MAX))
             if p == '/api/catalog':
                 return self.send(200, cat.catalog())
+            if p == '/api/effects':                  # the Eau / Météo menus (effects.py)
+                import effects
+                return self.send(200, effects.catalogue())
+            m = re.fullmatch(r'/api/effects/gif/(\w+)', p)
+            if m:                                    # an effect's review GIF (x/, local only)
+                import effects
+                e = effects.BY_ID['fx_water'].get(m[1]) or effects.BY_ID['fx_weather'].get(m[1])
+                f = ms.FFT / 'x/studio-review' / e['gif'] if e else None
+                return self.send(200, f.read_bytes(), 'image/gif') if f and f.exists() else self.send(404, dict(error='no GIF'))
             m = re.fullmatch(r'/api/catalog/(\d+)/history', p)
             if m:
                 return self.send(200, cat.history(int(m[1])))
@@ -140,6 +149,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, dict(record=rec, verdict=ms.verdict(n), look_name=look.current_name(n, rec),
                                            trial_report=trial.report(rec['trial']) if rec.get('trial') else None,
                                            ship_report=ship.report(rec.get('ship'))))
+            m = re.fullmatch(r'/api/maps/(\d+)/effects', p)
+            if m:                                    # each effect priced on the map (effects.prices)
+                import effects
+                return self.send(200, effects.prices(int(m[1])))
             m = re.fullmatch(r'/api/maps/(\d+)/duel', p)
             if m:                                    # the blind duel: the round to judge, no names
                 import duel
@@ -218,6 +231,13 @@ class Handler(BaseHTTPRequestHandler):
                     finally:
                         trial.LOCK.release()
                 return self.send(200, job(run))
+        m = re.fullmatch(r'/api/maps/(\d+)/effects/(auto|pick|clear)', p)
+        if m:                                 # the effect proposals: five sets in the budget, one taken
+            import effects
+            n = int(m[1])
+            if m[2] == 'pick':
+                return self.send(200, effects.pick(n, int(b['i']), b.get('author', 'user')))
+            return self.send(200, effects.propose(n, effects.auto(n) if m[2] == 'auto' else [], 'auto'))
         m = re.fullmatch(r'/api/maps/(\d+)/ask', p)
         if m:                                 # a request to the open Claude session (ms.ask)
             return self.send(200, ms.ask(int(m[1]), b['what'], b.get('note'), b.get('author', 'user')))

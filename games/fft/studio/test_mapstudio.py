@@ -118,6 +118,54 @@ def main():
             except ValueError:
                 pass
 
+        # the Eau / Météo effects (effects.py): the menus' values, the cost on the map's
+        # screen (stubbed: no render), the WARNING, the five proposals within the budget
+        import effects as fx
+        g = 22                                   # Gariland: a town with water
+        fx.screen = lambda m: dict(water=fx.REF['water'], ground=fx.REF['ground'], low=5000, high=7559)
+        assert ms.decision(g, 'fx_water') == [] and ms.decision(g, 'fx_weather') == []
+        assert not ms.verdict(g)['fx'], 'no effect chosen: no cost computed'
+        assert fx.valid('fx_water', ['24d', '1', '1']) == ['1', '24d'], 'catalogue order, once each'
+        assert fx.valid('fx_weather', ['47']) == [dict(id='47', zone='all')], 'a zone defaults to all'
+        for key, bad in (('fx_water', ['99']), ('fx_weather', [dict(id='38', zone='sky')]),
+                         ('fx_weather', [dict(id='52')]), ('fx_weather', [dict(id='52', tiles=[[40, 0]])])):
+            try:
+                ms.decide(g, key, bad, 'user')
+                raise AssertionError('%s %r accepted' % (key, bad))
+            except ValueError:
+                pass
+        c = fx.cost(g, ['1'], [dict(id='38', zone='high'), dict(id='52', tiles=[[1, 13], [3, 2]])])
+        assert [x['cycles'] for x in c['lines']] == [28409, 34418, 18718], 'area scaled by the zone, smoke per chimney'
+        assert fx.cost(g, ['1'], [], animated=False)['total'] == 0, 'still water: water effects cost nothing'
+        ms.decide(g, 'fx_water', ['1', '24d'], 'user')
+        v = ms.verdict(g)
+        assert v['light'] != 'red' and any(p['code'] == 'fx-cost' for p in v['problems']) and v['fx']['level'] == 'ok'
+        ms.decide(g, 'fx_weather', [dict(id='41', zone='all'), dict(id='45', zone='all')], 'user')  # 34k + 192k: over the mean's
+        v = ms.verdict(g)
+        assert v['light'] == 'red' and v['fx']['level'] == 'over'
+        ms.decide(g, 'fx_weather', [dict(id='38', zone='low')], 'user')          # 105k + 23k: fits the mean, not the peak
+        ms.decide(g, 'fx_water', ['1', '24d', '5', '26'], 'user')
+        p = next(p for p in ms.verdict(g)['problems'] if p['code'] == 'fx-warning')
+        assert p['level'] == 'orange' and 'WARNING' in p['text']
+        assert p['actions'][0]['key'] == 'fx_water' and p['actions'][0]['value'] == ['1', '5', '24d'], 'the dearest one out'
+        assert not any(p['code'] == 'not-applied' and p['key'] in ms.FX for p in ms.verdict(g)['problems'])
+        sets = fx.auto(g)
+        assert len(sets) == 5 and len({json.dumps([s['water'], s['weather']]) for s in sets}) == 5
+        assert all((s['water'] or s['weather']) and s['cycles'] <= fx.LIMIT for s in sets), 'each fits ti-cycles'
+        assert any(x['id'] in ('52', '52b') for s in sets for x in s['weather']), 'a town gets chimney smoke'
+        assert all(x.get('zone') != 'all' or x['id'] in fx.WHOLE for s in sets for x in s['weather']), \
+            'weather placed in a zone, not everywhere'
+        ms.ask(g, 'effects')
+        fx.propose(g, sets)
+        assert not [y for mm, y in ms.asks() if mm == g], 'the proposals close the request'
+        try:
+            fx.propose(g, [dict(name='trop', water=['3', '34'])])
+            raise AssertionError('a proposal over the budget was kept')
+        except ValueError:
+            pass
+        fx.pick(g, 2)
+        assert ms.decision(g, 'fx_water') == sets[2]['water'] and ms.decision(g, 'fx_weather') == sets[2]['weather']
+
         # a record written before a decision existed gets its seeded value; the result names
         # the concessions the map ships with
         rec = ms.record(m)
