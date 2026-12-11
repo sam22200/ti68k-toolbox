@@ -20,15 +20,19 @@ static u8 discovery_find(u8 who,u8 map)
   item=row[((u16)(muls16((s16)rand15(),100)>>15)<100-u->brave)?2:3];
   battle_save.discovered[map>>1]|=bit;
   if(item&&item!=255&&unit_home_team(u)!=TEAM_ENEMY){
-   u16 count=save_owned_count(&battle_save,item);u8 j,k;
-   for(j=0;j<NUNIT;j++)if(st.unit[j].slot<battle_save.n){
-    for(k=0;k<5;k++){if(battle_save.unit[st.unit[j].slot].eq[k]==item)count--;if(st.unit[j].eq[k]==item)count++;}
-   }
-   for(j=0;j<NUNIT;j++)if(W->guest_key[j]){
-    u8 g=save_guest_find(&battle_save,W->guest_key[j]);
-    for(k=0;k<5;k++){
-     if(g<GUEST_MAX&&battle_save.guest[g].eq[k]==item)count--;
-     if(st.unit[j].eq[k]==item)count++;
+   // owned: the live bag, and what the saved party and guests wear, as the battle has it now
+   const Save *v=battle_save.view;u16 count=battle_save.inv[item];u8 j,k;
+   if(v){
+    count+=save_owned_count(v,item)-v->inv[item];
+    for(j=0;j<NUNIT;j++)if(st.unit[j].slot<v->n){
+     for(k=0;k<5;k++){if(v->unit[st.unit[j].slot].eq[k]==item)count--;if(st.unit[j].eq[k]==item)count++;}
+    }
+    for(j=0;j<NUNIT;j++)if(W->guest_key[j]){
+     u8 g=save_guest_find(v,W->guest_key[j]);
+     for(k=0;k<5;k++){
+      if(g<GUEST_MAX&&v->guest[g].eq[k]==item)count--;
+      if(st.unit[j].eq[k]==item)count++;
+     }
     }
    }
    if(count<99)battle_save.inv[item]++;

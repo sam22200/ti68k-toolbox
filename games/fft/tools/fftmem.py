@@ -11,7 +11,7 @@
 
 State/Unit offsets come from the TI compiler itself (state_layout.c compiled with tigcc -S,
 cached in campaign/x/state_layout.json and rebuilt when fft.h changes). The battle's State is
-the AMS heap block of sizeof(State)+sizeof(Save) bytes + malloc's handle word (battle_state).
+the AMS heap block of sizeof(State)+sizeof(BattleBag) bytes + malloc's handle word (battle_state).
 """
 import importlib.machinery, importlib.util, json, re, struct, subprocess, sys, time
 from pathlib import Path
@@ -57,7 +57,7 @@ class Battle:
     def __init__(self):
         self.tm, self.lay = timem(), layout()
         self.mem, self.base = None, None
-        self.size = self.lay['State'] + self.lay['Save']
+        self.size = self.lay['State'] + self.lay['BattleBag']
 
     def find(self, data):
         """TI address of the battle State, or None (no battle running)."""
@@ -77,8 +77,8 @@ class Battle:
         return None
 
     def plausible(self, d, s):
-        """Another block of the same size is possible: check State's shape (the Save tail
-        is scratch, not a save image)."""
+        """Another block of the same size is possible: check State's shape (the BattleBag tail
+        is the live bag and pointers, not a save image)."""
         L = self.lay
         if d[s + L['State__rot']] > 3 or d[s + L['State__mode']] >= len(MODES) or d[s + L['State__end']] > 2:
             return False

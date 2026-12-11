@@ -93,7 +93,7 @@ static void trials(void)
     {u8 item=items[0xd1].id;u32 funds;
      b.guest[0].eq[2]=item;b.inv[item]=98;persist(&b);
      game_scenario(261);CHECK(W!=RT_NULL,1);if(!W)return;
-     CHECK(save_owned_count(&battle_save,item),99);funds=qlong(b.money);
+     CHECK(battle_save.view&&save_owned_count(battle_save.view,item)==99,1);funds=qlong(b.money);
      st.stolen[st.nstolen++]=0xd1;save_campaign();flush();CHECK(save_load(&b),1);
      CHECK(b.inv[item],98);CHECK(save_owned_count(&b,item),99);
      CHECK(qlong(b.money),funds+(qword(qpart(flow_bank,Q_PRICES)+2*item)>>2));}

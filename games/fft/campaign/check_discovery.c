@@ -197,19 +197,20 @@ static void flush_private(void){
 }
 static void save_checks(void)
 {
- Save back,legacy;u8 i;
- nature_arena();memcpy(battle_save.magic,SAVE_MAGIC,4);battle_save.discovered[0]=128;battle_save.discovered[63]=1;
- CHECK(rt_save("dfsave",&battle_save,sizeof battle_save),1);flush_private();CHECK(save_load_from("dfsave",&back),1);CHECK(back.discovered[0],128);CHECK(back.discovered[63],1);
+ static Save back,legacy,mine;u8 i;
+ nature_arena();if(battle_save.view)mine=*battle_save.view;else memset(&mine,0,sizeof mine);memcpy(mine.magic,SAVE_MAGIC,4);mine.discovered[0]=128;mine.discovered[63]=1;
+ CHECK(rt_save("dfsave",&mine,sizeof mine),1);flush_private();CHECK(save_load_from("dfsave",&back),1);CHECK(back.discovered[0],128);CHECK(back.discovered[63],1);
  legacy=back;memcpy(legacy.magic,"FSV3",4);CHECK(rt_save("dfsave",&legacy,SAVE_V3_BYTES),1);flush_private();CHECK(save_load_from("dfsave",&back),1);CHECK(memcmp(back.unit,legacy.unit,sizeof back.unit)==0,1);for(i=0;i<64;i++)CHECK(back.discovered[i],0);
  memcpy(legacy.magic,"FSV2",4);CHECK(rt_save("dfsave",&legacy,SAVE_V2_BYTES),1);flush_private();CHECK(save_load_from("dfsave",&back),1);CHECK(qlong(back.money),2000);CHECK(back.discovered[0],0);
  // Victory recruitment keeps source monster identity, never a human career.
- nature_arena();st.party_in=1;memset(&battle_save,0,sizeof battle_save);memcpy(battle_save.magic,SAVE_MAGIC,4);st.support[U_RAMZA]=470;st.unit[10].job=94;st.unit[10].hp=21;st.unit[10].max_hp=100;st.unit[10].slot=255;st.unit[10].gfx=255;refresh();packet(1);impact();
+ nature_arena();st.party_in=1;memset(&battle_save,0,(u16)((u8 *)&battle_save.live-(u8 *)&battle_save));st.support[U_RAMZA]=470;st.unit[10].job=94;st.unit[10].hp=21;st.unit[10].max_hp=100;st.unit[10].slot=255;st.unit[10].gfx=255;refresh();packet(1);impact();
 #ifdef FFT_MODULES
  mod_call(MOD_SAVE,0,0);
 #else
  save_campaign();
 #endif
- CHECK(battle_save.n,1);CHECK(battle_save.unit[0].type,3);CHECK(battle_save.unit[0].job,94);
+ CHECK(battle_save.victory!=RT_NULL,1);if(!battle_save.victory)return;
+ CHECK(battle_save.victory->n,1);CHECK(battle_save.victory->unit[0].type,3);CHECK(battle_save.victory->unit[0].job,94);
 }
 static void discovery_trials(void)
 {

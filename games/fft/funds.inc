@@ -1,6 +1,7 @@
-// Live battle funds reuse the existing Save tail, loaded once by PARTY11.
+// Live battle funds and stock live in the State block's BattleBag tail, filled once by
+// PARTY11 (funds_load); the rest of the save is read in place (battle_save.view).
 // Queries never load a file or an image; only victory writes these bytes to disk.
-#define battle_save (*(Save *)((u8 *)&st+sizeof(State)))
+#define battle_save (*(BattleBag *)((u8 *)&st+sizeof(State)))
 static void steal_gil_commit(u8 a,u8 t,u16 n)
 {
     u32 funds=qlong(battle_save.money);

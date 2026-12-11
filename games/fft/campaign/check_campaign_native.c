@@ -88,7 +88,7 @@ static void save_trials(void)
     static const u8 expected[]={53,68,69,69,70,70,70,71,71,72,77};
     u8 i,slot;Unit *u;Save loaded;
     game_scenario(201);save_campaign();flush_save();party_load();
-    CHECK(st.party_in);u=&st.unit[U_RAMZA];slot=u->slot;CHECK(slot<battle_save.n);
+    CHECK(st.party_in);u=&st.unit[U_RAMZA];slot=u->slot;CHECK(battle_save.view&&slot<battle_save.view->n);
     for(i=0;i<sizeof changes;i++){
         W->permanent_base[U_RAMZA][0]=70;W->permanent_base[U_RAMZA][1]=30;
         u->brave=(u8)(70+changes[i]);u->faith=(u8)(30-changes[i]/2);u->raw[0]-=3;

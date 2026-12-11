@@ -55,7 +55,7 @@ strip the packed choice. Impact applies the prepared status and decrements
 stock once, without RNG or recomputing MA. No packet/Unit/State/Work/Save
 layout or allocation grows.
 
-Katana quantities live in the existing Save tail beside the live funds.
+Katana quantities live in the battle allocation's tail (`BattleBag`) beside the live funds.
 Failed save loading clears these ten quantities. Victory save refreshes roster
 and flags while retaining the live quantities; repeated saving cannot consume
 another katana. Retry/reload restores the persisted inventory. Tests use

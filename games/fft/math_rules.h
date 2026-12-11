@@ -19,8 +19,9 @@ static u8 math_available(u8 who,AbId ab)
     const Unit *u=&st.unit[who];u8 slot;
     if(ab>=60||!((u8)u->learned&15)||!((u8)u->learned&240))return 0;
     slot=MATH_DATA[256+ab];if(slot==255)return 0;
-    if(u->slot<battle_save.n&&u->slot<PARTY_MAX)
-        return (battle_save.unit[u->slot].learned[slot>>4][(slot&15)>>3]&(128>>(slot&7)))!=0;
+    {const Save *v=battle_save.view;     // the campaign save, read in place
+     if(v&&u->slot<v->n&&u->slot<PARTY_MAX)
+        return (v->unit[u->slot].learned[slot>>4][(slot&15)>>3]&(128>>(slot&7)))!=0;}
     // Native acquisition policy for actors without a campaign learned row.
     return AB_JP(&abilities[ab])<=(u16)(u->level*20U);
 }

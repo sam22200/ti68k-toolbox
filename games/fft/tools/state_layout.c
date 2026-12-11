@@ -4,7 +4,7 @@
 #include "../campaign/native_battle.c"
 #define S(n,v) const unsigned short layout_##n = (unsigned short)(v);
 #define F(t,f) S(t##__##f, offsetof(t,f))
-S(State, sizeof(State)) S(Unit, sizeof(Unit)) S(Save, sizeof(Save)) S(UNITS, UNIT_CAPACITY) S(ORDER, ORDER_N)
+S(State, sizeof(State)) S(Unit, sizeof(Unit)) S(Save, sizeof(Save)) S(BattleBag, sizeof(BattleBag)) S(UNITS, UNIT_CAPACITY) S(ORDER, ORDER_N)
 F(State,rot) F(State,cx) F(State,cz) F(State,mode) F(State,sel) F(State,tick) F(State,unit)
 F(State,act) F(State,turns) F(State,moved) F(State,acted) F(State,atk) F(State,tgt) F(State,hit)
 F(State,crit) F(State,dmg) F(State,abil) F(State,end) F(State,ai) F(State,ai_t) F(State,auto_units)

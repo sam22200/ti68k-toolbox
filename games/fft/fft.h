@@ -636,7 +636,20 @@ enum { BN_NONE, BN_START, BN_VICTORY, BN_DEFEAT };
 #define DBG_HEAP 4                     // one-shot native heap log on the next cached command window
 #ifdef FFT_CHAPTER
 #include "campaign/save_types.h"
-#define BATTLE_STORAGE_BYTES (sizeof(State)+sizeof(Save))
+// What a battle keeps of the campaign save (save.inc, funds.inc): the four fields it changes,
+// and the save itself read in place from the archive, or a copy when it cannot be (an old
+// format, a RAM variable). 4,684 bytes of Save no longer sit in the battle's RAM.
+typedef struct {
+    u8 inv[256];                       // items owned, live (bag, Throw, Catch, Find Item)
+    u8 money[4];                       // big-endian gil, live (Steal Gil, Gil Toss)
+    u8 discovered[SAVE_DISCOVERY_BYTES];  // Find Item's once-only locations, live
+    u8 poach[256];                     // the Fur Shop's stock, live
+    u8 live;                           // these came from a save: a victory writes them back
+    const Save *view;                  // the campaign save the battle reads (party, guests)
+    Save *copy;                        // this battle's copy when the archive cannot be read
+    Save *victory;                     // the save a victory writes, kept until the program exits
+} BattleBag;
+#define BATTLE_STORAGE_BYTES (sizeof(State)+sizeof(BattleBag))
 extern State *battle_state;
 #define st (*battle_state)
 #else

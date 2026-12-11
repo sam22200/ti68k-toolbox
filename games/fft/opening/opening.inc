@@ -95,7 +95,7 @@ static void opening_start(u16 n)
 #ifdef FFT_MODULES
     // RESOURCES returns before PARTY loads; the chapter's resolved prefix is not
     // retained in ModCtx's input union, which already holds chapter_ugfx.
-    mod_call(MOD_PARTY,12,(u8)mod_call(MOD_RESOURCES,11,(u8)(chapter_now-1)));
+    {u8 prefix=(u8)mod_call(MOD_RESOURCES,11,(u8)(chapter_now-1));save_view_find();mod_call(MOD_PARTY,12,prefix);}
 #else
     opening_setup((u8)chapter_route((u8)(chapter_now-1)));
 #endif

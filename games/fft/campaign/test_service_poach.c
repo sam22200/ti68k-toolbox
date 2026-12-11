@@ -4,7 +4,7 @@
 #include <stdio.h>
 int main(void)
 {
-    u8 item;u32 after;const u8 *poach;Save before,back;Unit *a,*t;u16 charge;
+    u8 item;u32 after;const u8 *poach;BattleBag before;Save back;Unit *a,*t;u16 charge;
     sw_init(200);assert(W&&common);a=&st.unit[U_RAMZA];t=&st.unit[10];
     poach=cj_section(common,CJ_BATTLE)+CJ_DISCOVERY;
     for(charge=0;charge<512;charge++)if(abilities[charge].flags&AF_CHARGE)break;

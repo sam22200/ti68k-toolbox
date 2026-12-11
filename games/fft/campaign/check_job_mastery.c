@@ -68,7 +68,7 @@ enum { RAMZA = 6, DELITA = 0, ENEMY = 1, KEITH = 7, GUEST_KEY = 0x0123 };
 
 int main(void)
 {
-    Save before;
+    static Save before, rec;
     Unit ramza;
     u8 i, chemist_row = 255, rows, any_learned = 0, any_unlearned = 0;
     int blocks;
@@ -78,20 +78,23 @@ int main(void)
     // The campaign records the battle would have taken from the save: Ramza's (his Squire
     // levelled, a Chemist career with two of its abilities learned), Keith's, and Delita's as
     // a guest found by its stable key.
-    memset(&battle_save, 0, sizeof battle_save);
+    memset(&rec, 0, sizeof rec);
+    battle_save.view = &rec;                       // what the battle reads in place
+    battle_save.victory = &rec;                    // save_new_unit writes the victory's save
     st.party_in = 1;
     for (i = 0; i < NUNIT; i++) st.unit[i].slot = 0xFF;
-    save_new_unit(&battle_save.unit[0], &st.unit[RAMZA], RAMZA, 0);
-    save_new_unit(&battle_save.unit[1], &st.unit[KEITH], KEITH, 1);
-    battle_save.n = 2;
-    put_be(battle_save.unit[0].jp[1], 150); put_be(battle_save.unit[0].tjp[1], 400);
-    battle_save.unit[0].learned[1][0] = 0xA0;      // the Chemist's entries 0 and 2
+    save_new_unit(&rec.unit[0], &st.unit[RAMZA], RAMZA, 0);
+    save_new_unit(&rec.unit[1], &st.unit[KEITH], KEITH, 1);
+    rec.n = 2;
+    put_be(rec.unit[0].jp[1], 150); put_be(rec.unit[0].tjp[1], 400);
+    rec.unit[0].learned[1][0] = 0xA0;      // the Chemist's entries 0 and 2
     st.unit[RAMZA].slot = 0; st.unit[KEITH].slot = 1;
     st.unit[RAMZA].jp = 120; st.unit[RAMZA].tjp = 300;   // the Squire's live JP: level 2
-    save_new_unit(&battle_save.guest[0], &st.unit[DELITA], DELITA, PARTY_MAX);
-    put_be(battle_save.guest_id[0], GUEST_KEY);
+    save_new_unit(&rec.guest[0], &st.unit[DELITA], DELITA, PARTY_MAX);
+    put_be(rec.guest_id[0], GUEST_KEY);
     W->guest_key[DELITA] = GUEST_KEY; st.unit[DELITA].slot = PARTY_MAX;
-    memcpy(&before, &battle_save, sizeof before);
+    battle_save.victory = RT_NULL;
+    memcpy(&before, &rec, sizeof before);
     ramza = st.unit[RAMZA];
     blocks = live_blocks;
 
@@ -106,7 +109,7 @@ int main(void)
           st.mode == M_STATUS && st.page == 3 && st.sel == RAMZA && W->status_page == 3 && W->status_n == 9);
     check("...the glove on his current job (the Squire, row 0)", st.status_row == 0 && job_seen[0].career == 0);
     for (i = 0, rows = 0; i < 20; i++) if (job_seen[i].seen) {
-        const SaveUnit *s = &battle_save.unit[0];
+        const SaveUnit *s = &rec.unit[0];
         u8 c = job_seen[i].career;
         u16 jp = c == 0 ? st.unit[RAMZA].jp : be(s->jp[c]), tjp = c == 0 ? st.unit[RAMZA].tjp : be(s->tjp[c]);
         u8 lv = level_of(tjp);
@@ -135,7 +138,7 @@ int main(void)
     check("[ENTER] on a job opens its abilities (Act.)", st.page == 4 && (st.status_col & 31) == 1 && (st.status_col >> 5) == 0
           && st.status_row == 0);
     for (i = 0; i < 22; i++) if (ability_seen[i].seen) {
-        const SaveUnit *s = &battle_save.unit[0];
+        const SaveUnit *s = &rec.unit[0];
         u8 k = ability_seen[i].entry;
         u8 bit = (s->learned[1][k >> 3] >> (7 - (k & 7))) & 1;
         check("an ability row: learned as the record says", ability_seen[i].learned == bit);
@@ -171,7 +174,7 @@ int main(void)
     check("[shift] again: the Status sheet, same unit, same tab, recomposed",
           st.mode == M_STATUS && st.sel == RAMZA && st.page == 2 && W->status_page == 2);
 
-    check("nothing changed the save", !memcmp(&before, &battle_save, sizeof before));
+    check("nothing changed the save", !memcmp(&before, &rec, sizeof before));
     check("...nor Ramza's JP or learned bits", st.unit[RAMZA].jp == ramza.jp && st.unit[RAMZA].tjp == ramza.tjp
           && st.unit[RAMZA].learned == ramza.learned && st.unit[RAMZA].sq_jp == ramza.sq_jp);
     check("...and no allocation is left", live_blocks == blocks);
@@ -193,7 +196,7 @@ int main(void)
     status_of(KEITH);
     press(K_ENTER); settle();
     check("a monster has none either", st.mode == M_MENU && st.page == 2);
-    check("the save still untouched", !memcmp(&before, &battle_save, sizeof before));
+    check("the save still untouched", !memcmp(&before, &rec, sizeof before));
 
     printf("job-mastery failures %u checks %u\n", failures, checks);
     return failures != 0;

@@ -1572,6 +1572,20 @@ taking four slots with the rest. Without room for the slots the battle starts
 with none, and a monster without a slot (a party monster) takes the ExtGraph
 path: slower, same pixels.
 
+**2026-12-11: the save left the battle's RAM.** The State block carried a whole
+`Save` (4,684 bytes) after it. It now carries a `BattleBag`: the four fields a
+battle changes (bag, gil, Find Item's places, the Fur Shop's stock) and three
+pointers. The rest is read in place from the archived `ffsave`
+(`rt_save_view`, looked up by the resident for the PARTY image, which cannot
+call it); an older format, a RAM variable or no save take a heap copy, as
+before. A victory loads the save again into a block of its own, after giving
+back the depth buffer nothing draws with any more, and keeps it until the
+program exits (`rt_save` retains it). ram-check: 6,406 bytes free at Orbonne
+(from 2,556), 5,606 at Gariland (from 1,756); story-check plays Gariland to the
+world map with the save written. The view's check is its size and magic:
+`save_world_valid` would have put 1.5 KB of validator into the PARTY image,
+which sizes the module zone.
+
 **The first key was wrong.** It was the picture and `x & 15`, on the assumption
 that most bodies have nothing in front of them -- drawn from the box probe
 running only 6 times in 90 frames. That inference was false: the probe is

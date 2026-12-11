@@ -4565,8 +4565,12 @@ static void map_start(u8 after)
 }
 static void save_campaign(void) { mod_call(MOD_SAVE, 0, 0); }
 static void prepare_rewards(void) { mod_call(MOD_RESOURCES,17,0); }
-static void party_load(void) { mod_call(MOD_PARTY, 1, 0);if(W->nature_units)mod_call(MOD_NATURE,1,0); }
-static void funds_load(void) { mod_call(MOD_PARTY, 11, 0); }
+// The campaign save read in place, looked up here: an image cannot call rt_save_view, and
+// save.inc's save_view_load (PARTY 1, 11, 12, 13) takes it from battle_save.view.
+#include "campaign/save_slots.h"
+static void save_view_find(void){battle_save.view=(const Save *)rt_save_view(SAVE_SESSION_NAME,sizeof(Save));}
+static void party_load(void) { save_view_find();mod_call(MOD_PARTY, 1, 0);if(W->nature_units)mod_call(MOD_NATURE,1,0); }
+static void funds_load(void) { save_view_find();mod_call(MOD_PARTY, 11, 0); }
 #ifndef FFT_PRODUCTION_CORE // resident test/tool adapter
 void battle_units(void) { mod_call(MOD_PARTY, 2, 0); }
 #endif
@@ -5719,7 +5723,11 @@ __attribute__((__stkparm__))
 final_release(void)
 {
     release();
-    if(battle_state)free(battle_state);
+    if(battle_state){
+        if(battle_save.copy)free(battle_save.copy);
+        if(battle_save.victory)free(battle_save.victory);
+        free(battle_state);
+    }
     battle_state=RT_NULL;rt_state=RT_NULL;rt_state_size=0;
 #ifdef FFT_MODULES
     if(mod_zone)free(mod_zone);
@@ -5738,7 +5746,11 @@ void game_init(void)
     render_poses=0;
 #endif
 #ifndef __m68k__
-    if(battle_state)free(battle_state);
+    if(battle_state){
+        if(battle_save.copy)free(battle_save.copy);
+        if(battle_save.victory)free(battle_save.victory);
+        free(battle_state);
+    }
 #endif
     battle_state=RT_NULL;rt_state=RT_NULL;rt_state_size=0;
     chapter_now = 0; encounter_units = 0; W = RT_NULL; igfx = RT_NULL;ko_gfx=RT_NULL;memset(body_gfx,0,sizeof body_gfx);
@@ -6138,7 +6150,7 @@ void game_scenario(u16 n)
     rand_seed(rt_seed);
 #ifdef FFT_CHAPTER
 #ifdef FFT_MODULES
-    manual=(u8)mod_call(MOD_PARTY,13,(u8)n);
+    save_view_find();manual=(u8)mod_call(MOD_PARTY,13,(u8)n);
     if(W->nature_units)mod_call(MOD_NATURE,1,0);
 #ifdef FFT_CONTOUR_DEFAULT
     st.reach_contour=1;
@@ -6930,6 +6942,11 @@ u8 game_update(void)
 #ifdef FFT_CHAPTER
     if (W && (st.end == END_VICTORY || st.open_handoff)) {
         st.open_handoff = 1;                    // the campaign goes on (fftbat returns it)
+#ifdef __m68k__
+        // the victory loads the save into a block of its own (save_campaign): the depth
+        // buffer, which nothing draws with any more, makes the room for it
+        if (vbuf) { free(vbuf); vbuf = RT_NULL; }
+#endif
         save_campaign();
 #ifdef __m68k__
         release(); W = RT_NULL;
