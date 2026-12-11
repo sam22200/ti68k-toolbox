@@ -433,14 +433,21 @@ the eye decides on side-by-side pictures at 1:1 and 3x, with the PS1 view next t
   (19 still read). Web: « Éclairage de » toutes / vue 0-3 (● = has its own, the shown view
   bold, « ↺ commun »), the Éclairage slider and Vue maîtresse then act on it. 3DS Look
   « Plus »: the lighting row's mode button « Toutes N % » / « Vue R ● N % » (the view on
-  screen), « ✕ » gives it back; − PS1 / + égal / master then step that view. `lightings` and
-  Auto still rank the common lighting only.
+  screen), « ✕ » gives it back; − PS1 / + égal / master then step that view. Auto and
+  `lightings` choose it too (below).
 - **Auto picks the lighting first**: `look.lightings(m)` (CLI `fft-studio lightings N`, ~13 s
   cold) tries by facing 0/50/100 % and each master view at 50/100 % with the other knobs in
   force, ranked by the mean share of black wall pixels over the four views (the user's rule
   2026-12-10: fewest black walls wins; ties the gentler); `auto` then ranks the styles with
-  that lighting. Murond: view 0 at 100 %; Zeklaus: by facing at 100 %. **Looks Claude
-  proposes** (`fft-studio looks`) take the top of `lightings` too, unless the user asked otherwise.
+  that lighting. Murond: view 0 at 100 %; Zeklaus: by facing at 100 %. **Per view**
+  (user 2026-12-11, `look.per_view`): each view's best of the same nine candidates is read off
+  the same table (a view draws with its own pair alone); a view that beats the common best by
+  `VIEW_GAIN` (2 points of black walls) or more keeps its own pair in `views`, and that
+  lighting heads the list (CLI: « … ; vue R : … »). Measured 2026-12-11 with the looks in
+  force: only Lenalia (77) gains (view 2, 28.6 -> 26.3 %); Murond, Zeklaus, 56 and 85 stay
+  common, a master view already evens their four views. **Looks Claude
+  proposes** (`fft-studio looks`) take the top of `lightings` too, `views` included, unless
+  the user asked otherwise.
 - Four more PS1-side transforms, off by default, computed locally like the rest (kit v3:
   each pixel's commonest sample in the pair table, a u8 marks plane; 3DS Look page « Plus »):
   `--crisp` 0..1 (towards the commonest of a pixel's 16 samples: flat texture areas kept),
