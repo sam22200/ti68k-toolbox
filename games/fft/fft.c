@@ -2174,25 +2174,34 @@ static void make_glints(u8 rot)
 #ifndef GLINTS_HOOK
 #define GLINTS_HOOK                     // (a PC check counts the frames that drew them)
 #endif
+// A glint's two pixels in one byte (two only when they straddle, x & 7 == 7), the mask from a
+// table and the row by shifts: ti-cycles on Lenalia's water (157 glints a phase), 71.0k -> 39.3k
+// a frame (41.3k with an odd camera x) -- the per-pixel loop shifted by a variable count twice.
+#if RT_PBYTES != 30
+#error draw_glints computes y * 30 with shifts
+#endif
+static const u8 GLINT_MASK[8] = { 0x3F, 0x9F, 0xCF, 0xE7, 0xF3, 0xF9, 0xFC, 0xFE };
 static void draw_glints(void)
 {
     u8 ph = (u8)((st.tick >> 3) & 3), n = W->glints[ph], i;
+    u8 *const l = (u8 *)rt_light, *const d = (u8 *)rt_dark;
     GLINTS_HOOK;
 #ifdef FFT_WATER_BANK
     const u8 *p=W->puddle[ph];
 #endif
     for (i = 0; i < n; i++) {
 #ifdef FFT_WATER_BANK
-        s16 x=(s16)(*p++<<1)-st.camx,y=(s16)*p++-st.camy,k;
+        s16 x=(s16)(*p++<<1)-st.camx,y=(s16)*p++-st.camy;
 #else
-        s16 x = W->glint[ph][i].x - st.camx, y = W->glint[ph][i].y - st.camy, k;
+        s16 x = W->glint[ph][i].x - st.camx, y = W->glint[ph][i].y - st.camy;
 #endif
-        if ((u16)y >= RT_H || x < 0 || x + 1 >= RT_W) continue;
-        for (k = x; k <= x + 1; k++) {
-            u16 o = (u16)(y * RT_PBYTES + (k >> 3));
-            u8 b = (u8)~(0x80 >> (k & 7));
-            ((u8 *)rt_light)[o] &= b; ((u8 *)rt_dark)[o] &= b;
-        }
+        u16 o;
+        u8 b;
+        if ((u16)y >= RT_H || (u16)x >= RT_W - 1) continue;
+        o = ((u16)y << 5) - ((u16)y << 1) + ((u16)x >> 3);
+        b = GLINT_MASK[x & 7];
+        l[o] &= b; d[o] &= b;
+        if ((x & 7) == 7) { l[o + 1] &= 0x7F; d[o + 1] &= 0x7F; }
     }
 }
 #ifdef FFT_CHAPTER
