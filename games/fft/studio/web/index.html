@@ -191,6 +191,18 @@ select:focus, input:focus, textarea:focus { border-color: var(--accent); box-sha
 .var img { display: block; width: 100%; image-rendering: pixelated; background: #fff; }
 .var div { padding: 4px 7px; font-size: 11.5px; }
 .dec { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.fxtop { padding: 4px 0 10px; border-bottom: 1px solid var(--line); }
+.fxbar { position: relative; height: 10px; border-radius: 99px; background: var(--line); margin: 6px 0; overflow: visible; }
+.fxbar .fill { height: 100%; border-radius: 99px; } .fxbar .fill.green { background: var(--green); } .fxbar .fill.orange { background: var(--orange); } .fxbar .fill.red { background: var(--red); }
+.fxbar .tick { position: absolute; top: -3px; width: 2px; height: 16px; background: var(--muted, #888); } .fxbar .tick.peak { background: var(--orange); } .fxbar .tick.mean { background: var(--red); }
+.fxhead { padding: 10px 0 6px; cursor: pointer; user-select: none; border-bottom: 1px solid var(--line); }
+.fxfam { padding: 6px 0 4px 8px; } .fxfam > .muted { margin-top: 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.fxrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 3px 0; } .fxrow label { flex: 1; min-width: 180px; cursor: pointer; } .fxrow.on label { font-weight: 600; }
+.fxid { display: inline-block; min-width: 2.4em; color: var(--accent); font-variant-numeric: tabular-nums; }
+.fxzone { flex-basis: 100%; margin-left: 2.4em; } .fxgif { flex-basis: 100%; max-width: min(100%, 480px); image-rendering: pixelated; border-radius: 6px; }
+.fxprop { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.fxtop .row, .fxprop .row, .fxfam .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .fxtop .grow, .fxprop .grow { flex: 1; }
+.fxzone.seg { display: inline-flex; width: auto; } .fxprop.cur b { color: var(--green); }
 .dec:last-child { border-bottom: 0; }
 .dec .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
 .tag { font-size: 11px; padding: 1px 8px; border-radius: 99px; background: var(--bg2); border: 1px solid var(--line); }
@@ -338,6 +350,8 @@ const DEC = {
   water_tone: ['Eau : ton', 'la surface sous les reflets blancs : gris clair ou foncé fixe, écailles claires ou foncées, ou la texture du look (eau livrée).'],
   weather: ['Météo', 'pluie et orages codés ; neige et éclairs pas encore.'],
   night: ['Nuit', 'combat de nuit (ATTACK.OUT) : pas encore codé sur la TI.'],
+  fx_water: ['Effets : eau', 'choisis dans l\'onglet Effets ▸ Eau.'],
+  fx_weather: ['Effets : météo', 'choisis dans l\'onglet Effets ▸ Météo, chacun dans une zone.'],
 };
 const OPTS = {
   underside: [['keep', 'garder'], ['drop', 'retirer']],
@@ -824,8 +838,9 @@ function MapView({m, stamp, busy}) {
       <button class="btn sm primary" title="Afficher cette carte sur la 3DS" onClick=${() => api('/api/3ds/show', {map: m}).then(j => j.sync ? toast('La 3DS affiche la carte à la prochaine synchro') : waitJob(j, 'Envoi sur la 3DS').then(x => toast(`3DS : ${x.files.length} fichier(s), ${Math.round(x.bytes / 1024)} Ko en ${x.seconds} s`))).catch(() => {})}>📱 3DS</button>
     </div>
     ${v.built && html`<div class="muted" style="margin-bottom:10px">Construite ${v.built.at.slice(0, 16).replace('T', ' ')} · pire vue ${v.built.worst} o · marge ${v.built.spare}${v.built.same_as_shipped && v.built.same_as_shipped[0] !== null ? ' · = livrée : ' + v.built.same_as_shipped.map(x => x ? 'oui' : 'non').join('/') : ''}</div>`}
-    <div class="seg">${[['look', 'Look'], ['dec', 'Décisions'], ['notes', `Notes${r.annotations.filter(a => a.state !== 'done').length ? ' · ' + r.annotations.filter(a => a.state !== 'done').length : ''}`]].map(([kk, l]) => html`<button class=${tab === kk ? 'on' : ''} onClick=${() => setTab(kk)}>${l}</button>`)}</div>
+    <div class="seg">${[['look', 'Look'], ['fx', `Effets${v.fx && v.fx.level !== 'ok' ? ' ⚠' : ''}`], ['dec', 'Décisions'], ['notes', `Notes${r.annotations.filter(a => a.state !== 'done').length ? ' · ' + r.annotations.filter(a => a.state !== 'done').length : ''}`]].map(([kk, l]) => html`<button class=${tab === kk ? 'on' : ''} onClick=${() => setTab(kk)}>${l}</button>`)}</div>
     ${tab === 'look' && html`<${LookPanel} m=${m} r=${r} v=${v} lookName=${lookName} look=${look} setLook=${setLook} vars=${vars} setVars=${setVars} kit=${kitNow} rot=${rot} elOpen=${elOpen} setElOpen=${o => { setElOpen(o); if (o && layout !== 'side') setLayout('side'); }} elPick=${elPick} setElPick=${setElPick} togglePick=${togglePick} elGrp=${elGrp} setElGrp=${setElGrp} decide=${(key, val) => { setLook(null); return decide(key, val); }} after=${after} openDuel=${() => { setLook(null); setDuelOpen(true); after(); }}/>`}
+    ${tab === 'fx' && html`<${Effects} m=${m} r=${r} v=${v} decide=${decide} after=${after}/>`}
     ${tab === 'dec' && html`<${Decisions} m=${m} r=${r} report=${report} shipReport=${shipReport} decide=${decide} after=${after} rot=${rot}/>`}
     ${tab === 'notes' && html`<${Notes} m=${m} r=${r} after=${after} busy=${busy}/>`}
   </aside>
@@ -926,6 +941,79 @@ function LookPanel({m, r, v, lookName, look, setLook, vars, setVars, decide, aft
   </div>`;
 }
 
+// the Eau / Météo effects (studio/effects.py, user 2026-12-11): two menus, the budget with its
+// WARNING, and the proposals (five sets within what ti-cycles measured)
+let FXCAT = null;
+const kc = c => Math.round(c / 1000) + 'k';
+const fxId = x => typeof x === 'string' ? x : x.id;
+function FxBar({total, peak, mean, limit}) {
+  const max = Math.max(mean * 1.1, total), pc = c => Math.min(100, 100 * c / max) + '%';
+  const lvl = total > mean ? 'red' : total > peak ? 'orange' : 'green';
+  return html`<div class="fxbar" title=${`~${kc(total)} cycles par image ; ${kc(limit)} pour une proposition, ${kc(peak)} libres au pic, ${kc(mean)} en moyenne`}>
+    <div class="fill ${lvl}" style=${{width: pc(total)}}></div>
+    <span class="tick" style=${{left: pc(limit)}} title="budget d'une proposition"></span>
+    <span class="tick peak" style=${{left: pc(peak)}} title="libre au pic"></span>
+    <span class="tick mean" style=${{left: pc(mean)}} title="libre en moyenne"></span></div>`;
+}
+function Effects({m, r, v, decide, after}) {
+  const [cat, setCat] = useState(FXCAT);
+  const [pr, setPr] = useState(null);
+  const [gif, setGif] = useState(null);
+  const [open, setOpen] = useState(() => store.get('studio-fx-open', {fx_water: true, fx_weather: false, props: true}));
+  useEffect(() => { if (!cat) api('/api/effects').then(c => { FXCAT = c; setCat(c); }); }, []);
+  useEffect(() => { setPr(null); api(`/api/maps/${m}/effects`).then(setPr).catch(() => {}); }, [m, r.decisions.water?.value, r.decisions.crop?.value, r.decisions.underside?.value]);
+  useEffect(() => store.set('studio-fx-open', open), [open]);
+  if (!cat || !pr) return html`<div class="section muted">Chargement des effets…</div>`;
+  const W = r.decisions.fx_water?.value || [], T = r.decisions.fx_weather?.value || [];
+  const fx = v.fx, total = fx ? fx.total : 0;
+  const toggleW = id => decide('fx_water', W.includes(id) ? W.filter(x => x !== id) : [...W, id]);
+  const curT = id => T.find(x => x.id === id);
+  const setT = (id, val) => decide('fx_weather', val ? [...T.filter(x => x.id !== id), val] : T.filter(x => x.id !== id));
+  const toggleT = e => setT(e.id, curT(e.id) ? null : e.kind === 'spot' ? {id: e.id, tiles: pr.chimneys} : {id: e.id, zone: e.kind === 'area' ? 'low' : 'all'});
+  const head = (k, title, extra) => html`<div class="fxhead" onClick=${() => setOpen({...open, [k]: !open[k]})}><b>${open[k] ? '▾' : '▸'} ${title}</b>${extra}</div>`;
+  const fam = list => [...new Set(list.map(e => e.family))].map(f => [f, list.filter(e => e.family === f)]);
+  const price = (menu, e) => { const x = pr.prices[menu][e.id]; return menu === 'fx_water' ? x : x.spot !== undefined ? x.spot : x[(curT(e.id) || {}).zone || (e.kind === 'area' ? 'low' : 'all')]; };
+  const row = (menu, e, on, extra) => html`<div class="fxrow ${on ? 'on' : ''}" key=${e.id}>
+    <label><input type="checkbox" checked=${on} onChange=${() => menu === 'fx_water' ? toggleW(e.id) : toggleT(e)}/>
+      <span class="fxid">${e.id}</span> ${e.name}</label>
+    <span class="muted" title=${e.what + (e.measured ? ' · mesuré sous ti-cycles' : ' · estimé depuis l\'effet mesuré voisin')}>${e.kind === 'spot' ? kc(price(menu, e)) + ' / cheminée' : kc(price(menu, e))}${e.measured ? '' : '*'}</span>
+    <button class="btn sm ghost" title="Aperçu GIF (revue)" onClick=${() => setGif(gif === e.id ? null : e.id)}>▶</button>
+    ${extra || ''}
+    ${gif === e.id && html`<img class="fxgif" src=${'/api/effects/gif/' + e.id} alt="pas de GIF pour cet effet"/>`}</div>`;
+  const zones = e => { const x = curT(e.id); if (!x) return '';
+    if (e.kind === 'spot') return html`<span class="muted fxzone" title="cases d'où monte la fumée (proposées sur les toits les plus hauts ; à corriger dans une note)">${x.tiles.map(t => `(${t[0]},${t[1]})`).join(' ')}</span>`;
+    return html`<div class="seg sm fxzone">${Object.entries(cat.zones).map(([z, l]) => html`<button class=${x.zone === z ? 'on' : ''} title=${kc(pr.prices.fx_weather[e.id][z])} onClick=${() => setT(e.id, {id: e.id, zone: z})}>${l}</button>`)}</div>`; };
+  const props = r.fx_proposals || [];
+  const same = x => JSON.stringify(x.water) === JSON.stringify(W) && JSON.stringify(x.weather) === JSON.stringify(T);
+  const wdec = r.decisions.weather;
+  return html`<div class="section">
+    <div class="fxtop">
+      <div class="row"><b>Budget effets</b><span class="grow"></span>
+        ${fx && fx.level !== 'ok' ? html`<span class="badge ${fx.level === 'over' ? 'red' : 'orange'}">⚠ WARNING ${fx.level === 'over' ? 'trop cher en moyenne' : 'au-delà du pic'}</span>` : html`<span class="badge green">ça tient</span>`}
+        <span class="muted">~${kc(total)} / ${kc(pr.peak_free)} libres au pic</span></div>
+      <${FxBar} total=${total} peak=${pr.peak_free} mean=${pr.mean_free} limit=${pr.limit}/>
+      <div class="muted">${fx ? fx.lines.map(x => `${x.name} ${kc(x.cycles)}${x.where ? ' (' + x.where + ')' : ''}`).join(' · ') : 'Aucun effet choisi.'} Pas encore codés sur la TI : coûts tirés des mesures ti-cycles, mis à l'échelle de l'eau et des zones de cette carte. * estimé.</div>
+    </div>
+    ${head('fx_water', `Eau (${W.length})`, !pr.animated ? html` <span class="muted">eau ${r.decisions.water?.value} : ne comptent pas</span>` : v.water_tiles ? '' : html` <span class="muted">pas d'eau sur cette carte</span>`)}
+    ${open.fx_water && fam(cat.menus.fx_water).map(([f, list]) => html`<div class="fxfam"><div class="muted">${f}</div>${list.map(e => row('fx_water', e, W.includes(e.id)))}</div>`)}
+    ${head('fx_weather', `Météo (${T.length + (wdec && wdec.value !== 'none' ? 1 : 0)})`, html` <span class="muted">placés dans une zone, pas partout</span>`)}
+    ${open.fx_weather && html`<div class="fxfam"><div class="row"><span>Météo du combat</span><select value=${String(wdec?.value)} onChange=${e => decide('weather', e.target.value)}>${OPTS.weather.map(([o, l]) => html`<option value=${o}>${l}</option>`)}</select><span class="muted">pluie et orages déjà codés (rain.inc)</span></div></div>
+      ${fam(cat.menus.fx_weather).map(([f, list]) => html`<div class="fxfam"><div class="muted">${f}${f === 'Villes' && !pr.town ? ' · cette carte n\'est pas reconnue comme une ville' : ''}</div>${list.map(e => row('fx_weather', e, !!curT(e.id), zones(e)))}</div>`)}`}
+    ${head('props', `Propositions d'effets (${props.length})`, '')}
+    ${open.props && html`<div class="fxfam">
+      <div class="h"><button class="btn" title="Cinq ensembles d'effets calculés ici, chacun sous ${kc(pr.limit)} cycles par image (les mesures ti-cycles mises à l'échelle de la carte)" onClick=${() => api(`/api/maps/${m}/effects/auto`, {}).then(after)}>✨ 5 propositions</button>
+        ${asked(r, 'effects') ? html`<span class="badge info">⏳ Effets demandés à Claude</span>`
+          : html`<button class="btn" title="Demande à la session Claude ouverte cinq ensembles d'effets pour cette carte, placés à la main (zones, cheminées)" onClick=${() => askClaude(m, 'effects', null, after)}>🤖 Effets par Claude</button>`}
+        ${props.length > 0 && html`<button class="btn ghost" onClick=${() => api(`/api/maps/${m}/effects/clear`, {}).then(after)}>Effacer</button>`}</div>
+      ${props.map((x, i) => html`<div class="fxprop ${same(x) ? 'cur' : ''}" key=${i}>
+        <div class="row"><b>${i + 1}. ${x.name}</b>${same(x) && html` <span class="tag approved">✓ en vigueur</span>`}<span class="grow"></span><span class="muted">~${kc(x.cycles)}</span>
+          <button class="btn sm primary" disabled=${same(x)} onClick=${() => api(`/api/maps/${m}/effects/pick`, {i}).then(after)}>Choisir</button></div>
+        <${FxBar} total=${x.cycles} peak=${pr.peak_free} mean=${pr.mean_free} limit=${pr.limit}/>
+        <div class="muted">${x.note}${x.author && x.author !== 'auto' ? ' · ' + x.author : ''}</div></div>`)}
+    </div>`}
+  </div>`;
+}
+
 function Decisions({m, r, report, shipReport, decide, after, rot}) {
   const [cmp, setCmp] = useState(null);       // the proposed look shown avant | après, the view in front
   const [trying, setTrying] = useState(false); // Rip + test under way (trial.py, ~30 s)
@@ -950,6 +1038,7 @@ function Decisions({m, r, report, shipReport, decide, after, rot}) {
     if (OPTS[k]) return html`<select value=${String(dd.value)} onChange=${e => decide(k, k === 'night' ? e.target.value === 'true' : e.target.value)}>${OPTS[k].map(([o, l]) => html`<option value=${String(o)}>${l}</option>`)}</select>`;
     if (k === 'look') return html`<span class="muted">${lookText(dd.value)}</span>`;
     if (k === 'crop' && dd.value == null) return html`<span class="muted">aucun</span>`;
+    if (k === 'fx_water' || k === 'fx_weather') return html`<span class="muted">${dd.value && dd.value.length ? dd.value.map(x => typeof x === 'string' ? x : x.id + (x.zone ? ' ' + x.zone : ' ×' + (x.tiles || []).length)).join(', ') : 'aucun'}</span>`;
     if (k === 'props_dropped') return html`<span class="muted">${dd.value && dd.value.length ? JSON.stringify(dd.value) : 'aucun'}</span>`;
     return html`<code>${JSON.stringify(dd.value)}</code>`;
   };
