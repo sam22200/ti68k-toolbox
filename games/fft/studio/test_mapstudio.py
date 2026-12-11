@@ -134,13 +134,15 @@ def main():
                 raise AssertionError('%s %r accepted' % (key, bad))
             except ValueError:
                 pass
-        c = fx.cost(g, ['1'], [dict(id='38', zone='high'), dict(id='52', tiles=[[1, 13], [3, 2]])])
-        assert [x['cycles'] for x in c['lines']] == [28409, 34418, 18718], 'area scaled by the zone, smoke per chimney'
+        c = fx.cost(g, ['1'], [dict(id='38', zone='high'), dict(id='52b', tiles=[[1, 13], [3, 2]])])
+        assert [x['cycles'] for x in c['lines']] == [28409, 34418, 15846], 'area scaled by the zone, smoke per chimney'
         assert fx.cost(g, ['1'], [], animated=False)['total'] == 0, 'still water: water effects cost nothing'
         ms.decide(g, 'fx_water', ['1', '24d'], 'user')
         v = ms.verdict(g)
         assert v['light'] != 'red' and any(p['code'] == 'fx-cost' for p in v['problems']) and v['fx']['level'] == 'ok'
-        ms.decide(g, 'fx_weather', [dict(id='41', zone='all'), dict(id='45', zone='all')], 'user')  # 34k + 192k: over the mean's
+        r = fx.cost(g, [], [dict(id='45', zone='all')])
+        assert r['mean'] < r['total'] / 10 and 'rafale' in r['lines'][0]['where'], 'a gust: its full price at the peak only'
+        ms.decide(g, 'fx_weather', [dict(id='38', zone='all'), dict(id='46')], 'user')  # 34k + 133k: over the mean's
         v = ms.verdict(g)
         assert v['light'] == 'red' and v['fx']['level'] == 'over'
         ms.decide(g, 'fx_weather', [dict(id='38', zone='low')], 'user')          # 105k + 23k: fits the mean, not the peak
@@ -152,7 +154,7 @@ def main():
         sets = fx.auto(g)
         assert len(sets) == 5 and len({json.dumps([s['water'], s['weather']]) for s in sets}) == 5
         assert all((s['water'] or s['weather']) and s['cycles'] <= fx.LIMIT for s in sets), 'each fits ti-cycles'
-        assert any(x['id'] in ('52', '52b') for s in sets for x in s['weather']), 'a town gets chimney smoke'
+        assert any(x['id'] == '52b' for s in sets for x in s['weather']), 'a town gets chimney smoke'
         assert all(x.get('zone') != 'all' or x['id'] in fx.WHOLE for s in sets for x in s['weather']), \
             'weather placed in a zone, not everywhere'
         ms.ask(g, 'effects')

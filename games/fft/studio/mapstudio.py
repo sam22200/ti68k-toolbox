@@ -1310,8 +1310,8 @@ def verdict(m):
         cut = [dict(label='Retirer %s (%s)' % (dear['name'], k(dear['cycles'])), do='decide', key=dear['menu'],
                     value=[x for x in decision(m, dear['menu']) if (x if isinstance(x, str) else x['id']) != dear['id']])]
         if fx['level'] == 'over':
-            add('red', 'fx-over', 'Effets eau + météo : ~%s cycles par image (%s), plus que les %s libres en '
-                'moyenne : tout le combat ralentirait.' % (k(fx['total']), what, k(fx['mean_free'])), cut)
+            add('red', 'fx-over', 'Effets eau + météo : ~%s cycles par image en moyenne (%s), plus que les %s libres '
+                'en moyenne : tout le combat ralentirait.' % (k(fx['mean']), what, k(fx['mean_free'])), cut)
         elif fx['level'] == 'warning':
             add('orange', 'fx-warning', '⚠ WARNING effets eau + météo : ~%s cycles par image (%s), au-delà des %s '
                 'libres au pic du combat : des images sautées pendant les actions.' % (k(fx['total']), what,
