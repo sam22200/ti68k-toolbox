@@ -140,6 +140,11 @@ def main():
     p = sub.add_parser('lightings'); p.add_argument('map', type=int)   # the wall lightings, fewest black walls first
     p = sub.add_parser('looks'); p.add_argument('map', type=int); p.add_argument('file', nargs='?')
     p.add_argument('--clear', action='store_true')
+    p = sub.add_parser('effects', help='the Eau / Météo effects: catalogue priced on the map, the proposals; '
+                       'FILE = [{name, water: [ids], weather: [{id, zone|tiles}], note}] proposes them')
+    p.add_argument('map', type=int); p.add_argument('file', nargs='?')
+    p.add_argument('--auto', action='store_true', help='propose effects.auto\'s five sets')
+    p.add_argument('--clear', action='store_true')
     p = sub.add_parser('duel'); p.add_argument('map', type=int)
     p.add_argument('what', nargs='?', choices=('start', 'clear', 'reveal'))
     p.add_argument('--no-witness', action='store_true')
@@ -264,6 +269,8 @@ def main():
                 what = 'note #%d « %s »' % (x['note'], n['text'][:80] if n else '?')
             elif x['what'] == 'notes':
                 what = 'toutes les notes (%d ouvertes)' % sum(y['state'] == 'open' for y in rec['annotations'])
+            elif x['what'] == 'effects':
+                what = 'des effets proposés (%d en place)' % len(rec.get('fx_proposals', []))
             else:
                 what = 'des looks proposés (%d en place)' % len(rec.get('looks', []))
             return 'ASK %03d #%d %s [%s] %s : %s' % (m, x['id'], x['at'][11:16], x['state'], rec.get('name', ''), what)
@@ -367,6 +374,19 @@ def main():
             look.propose(a.map, [] if a.clear else json.loads(Path(a.file).read_text()))
         for i, x in enumerate(ms.record(a.map).get('looks', [])):
             print('%d %s: %s%s' % (i, x['name'], look.describe(x['params'], a.map), ' -- ' + x['note'] if x['note'] else ''))
+    elif a.cmd == 'effects':
+        import effects
+        if a.file or a.clear or a.auto:
+            effects.propose(a.map, [] if a.clear else effects.auto(a.map) if a.auto
+                            else json.loads(Path(a.file).read_text()), 'claude')
+        else:
+            print('\n'.join(effects.describe(a.map)))
+        rec = ms.record(a.map)
+        for k in ('fx_water', 'fx_weather'):
+            print('%s = %s' % (k, json.dumps(rec['decisions'][k]['value'], ensure_ascii=False)))
+        for i, x in enumerate(rec.get('fx_proposals', [])):
+            print('%d %s: %s %s ~%dk -- %s' % (i, x['name'], x['water'], json.dumps(x['weather'], ensure_ascii=False),
+                                              round(x['cycles'] / 1000), x['note']))
     elif a.cmd == 'trial':
         import trial
         res = trial.trial(a.map, 'claude', run=not a.no_run)

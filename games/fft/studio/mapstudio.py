@@ -718,6 +718,8 @@ def seed(m):
                         note='ATTACK.OUT byte 3 of its first battle (weather.md)', **dict(legacy, author='disc')),
         'night': dict(value=bool(meta.get('time') == 1), note='ATTACK.OUT byte 4 of its first battle',
                       **dict(legacy, author='disc')),
+        'fx_water': dict(value=[], note='no effect: the Eau menu (studio/effects.py)', **art),
+        'fx_weather': dict(value=[], note='no effect: the Météo menu (studio/effects.py)', **art),
     }
     if m in SHIPPED:
         dec['weather']['value'] = 'rain' if m == 56 else 'none'
@@ -972,16 +974,19 @@ def annotate(m, view, x, y, text, kind='fix', author='user', region=None):
     return a
 
 
-ASKS = ('note', 'notes', 'looks')
-ASK_FR = dict(note='la note #%s', notes='toutes les notes ouvertes', looks='des looks proposés')
+ASKS = ('note', 'notes', 'looks', 'effects')
+ASK_FR = dict(note='la note #%s', notes='toutes les notes ouvertes', looks='des looks proposés',
+              effects='des effets proposés')
 
 
 def ask(m, what, note=None, author='user'):
     """A button's request to Claude (user 2026-12-10, "session ouverte"): 'note' (one note,
-    its id), 'notes' (every open note of the map) or 'looks' (looks proposed for the map, new
-    ones replacing those it has: the "↻" button, user 2026-12-10). Nothing runs here: the request waits in the record's `asks`, the open Claude Code
+    its id), 'notes' (every open note of the map), 'looks' (looks proposed for the map, new
+    ones replacing those it has: the "↻" button, user 2026-12-10) or 'effects' (five sets of
+    water and weather effects within the budget, effects.propose, user 2026-12-11). Nothing runs here: the request waits in the record's `asks`, the open Claude Code
     session watching `fft-studio asks --watch` takes it, on the user's plan. It closes itself
-    when Claude answers (reply: its note; the map's last open note: 'notes'; propose: 'looks')
+    when Claude answers (reply: its note; the map's last open note: 'notes'; propose: 'looks'
+    or 'effects')
     or by `ask_done`. The same request twice while it waits is one."""
     if what not in ASKS:
         raise ValueError('ask %r: one of %s' % (what, ', '.join(ASKS)))
@@ -1063,7 +1068,10 @@ DECISIONS = {
     'look': None,                  # studio/look.py knobs: style, percentiles, contrast, brightness, offsets
     'weather': WEATHERS,           # rain.inc's drops for rain and the storms; snow/lightning not coded yet
     'night': (False, True),
+    'fx_water': None,              # effects.py: the Eau menu, effect ids
+    'fx_weather': None,            # effects.py: the Météo menu, {id, zone | tiles}
 }
+FX = ('fx_water', 'fx_weather')    # not coded on the TI yet: never "not applied"
 GEOMETRY = ('underside', 'crop', 'props_dropped')    # what extract.decision() reads (P1.1)
 
 
@@ -1079,6 +1087,10 @@ def _valid(m, key, value):
         if p['style'] == 'bank' and m not in SHIPPED:
             raise ValueError('look: map %d has no shipped bank' % m)
         return {k: v for k, v in p.items() if v != look.DEFAULT[k]}
+    if key in FX:
+        import effects
+        g = geometry(m)
+        return effects.valid(key, value, g['nx'], g['nz'])
     if key == 'orientations' and (not value or any(r not in (0, 1, 2, 3) for r in value)):
         raise ValueError('orientations: a non-empty list of 0..3')
     if key == 'crop' and value is not None and (len(value) != 2 or value[0] < 1):
@@ -1272,7 +1284,7 @@ def verdict(m):
             add('orange', 'proposed', 'Décision « %s » proposée par %s : %s.' % (key, dd.get('author'), dd.get('value')),
                 [dict(label='Approuver', do='state', key=key, state='approved'),
                  dict(label='Rejeter', do='state', key=key, state='rejected')], key=key)
-        elif shipped and not dd.get('applied', True):
+        elif shipped and not dd.get('applied', True) and key not in FX:
             how = ('construite par apply le %s (x/studio/build), pas encore livrée : la livraison passe par '
                    'le make de la carte et le guard' % rec['built']['at'][:10]) if dd.get('built') else \
                 ('`fft-studio apply %d` la construit' % m)
@@ -1287,6 +1299,30 @@ def verdict(m):
     if d.get('night', {}).get('value'):
         add('orange', 'night-missing', 'Combat de nuit : l\'éclairage de nuit n\'est pas codé (autre état GNS, '
             'autres palettes ; weather.md).')
+    fx = None
+    if any(decision(m, k) for k in FX):
+        import effects
+        fx = effects.cost(m, decision(m, 'fx_water'), decision(m, 'fx_weather'),
+                          decision(m, 'water') in ('still', 'rapid', 'falls'))
+        k = lambda c: '%dk' % round(c / 1000)
+        what = ', '.join('%s %s' % (x['name'], k(x['cycles'])) for x in fx['lines'])
+        dear = max(fx['lines'], key=lambda x: x['cycles'])
+        cut = [dict(label='Retirer %s (%s)' % (dear['name'], k(dear['cycles'])), do='decide', key=dear['menu'],
+                    value=[x for x in decision(m, dear['menu']) if (x if isinstance(x, str) else x['id']) != dear['id']])]
+        if fx['level'] == 'over':
+            add('red', 'fx-over', 'Effets eau + météo : ~%s cycles par image (%s), plus que les %s libres en '
+                'moyenne : tout le combat ralentirait.' % (k(fx['total']), what, k(fx['mean_free'])), cut)
+        elif fx['level'] == 'warning':
+            add('orange', 'fx-warning', '⚠ WARNING effets eau + météo : ~%s cycles par image (%s), au-delà des %s '
+                'libres au pic du combat : des images sautées pendant les actions.' % (k(fx['total']), what,
+                                                                                    k(fx['peak_free'])), cut)
+        else:
+            add('info', 'fx-cost', 'Effets eau + météo : ~%s cycles par image sur %s libres au pic (%s).'
+                % (k(fx['total']), k(fx['peak_free']), what))
+        if decision(m, 'water') not in ('still', 'rapid', 'falls') and decision(m, 'fx_water'):
+            add('info', 'fx-still', 'Effets d\'eau choisis sur une eau %s : ils ne comptent pas.' % decision(m, 'water'))
+        add('info', 'fx-not-coded', 'Effets pas encore codés sur la TI : coûts estimés depuis les mesures '
+            'ti-cycles (x/fxbench), aperçus en GIF.')
     for text in SHIPPED.get(m, {}).get('concessions', []):
         add('orange', 'concession', 'Concession : ' + text)
     if d['underside']['value'] == 'drop':
@@ -1318,7 +1354,7 @@ def verdict(m):
                 archive=sum(bytes_) if bytes_ else None, water_tiles=water,
                 width=views[0]['width'], shift=[centre_shift(m, r) for r in range(4)],
                 undo=len(rec.get('undo', [])), redo=len(rec.get('redo', [])),
-                built=built or None)
+                built=built or None, fx=fx)
 
 
 def result(light, probs, spare):
