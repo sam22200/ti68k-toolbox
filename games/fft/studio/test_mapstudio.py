@@ -269,6 +269,12 @@ def main():
         assert got['views']['1'] == dict(relight=min(1.0, base['relight'] + .25), relight_view=2), got['views']
         assert (got['relight'], got['relight_view']) == (base['relight'], base['relight_view'])
         assert '1' not in look.step(56, 'common@1')['views']
+        # auto's lighting per view: a view keeps its own pair only when it gains VIEW_GAIN points
+        c = lambda rv, rl, b: dict(relight_view=rv, relight=rl, views={}, black=b, mean=round(sum(b) / 4, 1))
+        lv = look.per_view([c(-1, .5, [21, 30, 25, 40]), c(0, 1.0, [22, 20, 24, 41]), c(-1, 1.0, [21, 31, 26, 30])])
+        assert lv[0]['views'] == {'3': dict(relight=1.0, relight_view=-1)} and lv[0]['relight_view'] == 0, lv[0]
+        assert lv[0]['black'] == [22, 20, 24, 30] and lv[1]['views'] == {}, 'view 2 gains 1 point: not its own'
+        assert look.per_view([c(-1, .5, [20, 20, 20, 20])])[0]['views'] == {}
         ml = tds.maps_list(99, dict(light='red', name='Sans record')).decode().splitlines()
         combat = [r['map'] for r in cat.catalog()['maps'] if r['ripper']]
         assert '99\tred\tSans record\tà faire\t-\t' in ml and len(ml) == len(combat) + 1, \

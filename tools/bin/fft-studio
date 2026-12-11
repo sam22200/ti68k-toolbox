@@ -387,8 +387,7 @@ def main():
     elif a.cmd == 'lightings':
         import look
         for r in look.lightings(a.map):
-            print('%-16s %3d %%  black walls %s %%  mean %g' % (look.RELIGHT_VIEW_FR(r['relight_view']), round(100 * r['relight']),
-                                                              r['black'], r['mean']))
+            print('%-24s  black walls %s %%  mean %g' % (look.LIGHTING_FR(r), r['black'], r['mean']))
     elif a.cmd in ('variants', 'auto'):
         import look
         if a.cmd == 'auto':
@@ -398,8 +397,7 @@ def main():
                                                                r['best']['scores']['score'])
                                 if r['proposed'] else 'the look in force is already the best'))
             li = r['lighting']
-            print('lighting: %s %d %%, black walls %s %% (mean %g)' % (look.RELIGHT_VIEW_FR(li['relight_view']),
-                                                                    round(100 * li['relight']), li['black'], li['mean']))
+            print('lighting: %s, black walls %s %% (mean %g)' % (look.LIGHTING_FR(li), li['black'], li['mean']))
         else:
             ranked = look.grid(a.map, a.rot)
         for i, r in enumerate(ranked):
