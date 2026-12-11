@@ -394,6 +394,9 @@ need their `ff?st` data. Scene sets currently use `ffs0..ffs9`. Identical encoun
 banks may be single-hop FRF1 references to another declared bank. All referenced
 assets must be listed in the pack; generated scene pools are added automatically.
 Unregistered encounters fail to load.
+Bands 1 and 2 are Orbonne's and Gariland's, wired by hand; the FFT Studio's shipped maps
+(`studio/ship.py`, `packages/shipped.json`) take bands from 3 up, their banks generated from
+the committed map record by `shipped.mk`, and enter their field's random formations.
 The old `og` fallback exists only for historical headless fixtures with neither
 manifest; an installed core without `ffpack` never takes that fallback.
 

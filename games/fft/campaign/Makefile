@@ -26,6 +26,9 @@ BANKS += ffwb ffeg ffma ffmb ffmc ffmd ffsh ffsk ffid ffbr ffru ffpr ffpe ffpt f
 # an ability's effect does not belong to the chapter the battle is in -- and adding
 # one is a line in `ffex` plus its bank, here and in packages/core.json.
 BANKS += ffex $(FX_BANKS)
+# The maps the Studio shipped (games/fft/studio/ship.py): their banks and the rule that makes them.
+include shipped.mk
+BANKS += $(SHIPPED_BANKS)
 TI_FILES := $(addprefix data/,$(BANKS:=.89y))
 # Serial, except for the checks run by ../tools/run_checks.py (make test-j, guard-j,
 # test-guard-j): it builds every input serially first, then runs only the checks with
@@ -1062,7 +1065,7 @@ data/ffcj.bin ../opening/data/ffcj.bin &: ../tools/common_tables.py ../tools/bat
 data/ffwm.bin: ../tools/world_assets.py ../tools/management_data.py ../tools/units.py ../tools/interface.py
 	$(PY) ../tools/world_assets.py "$(DISC)" $@
 
-data/ffsh.bin: ../tools/shop_assets.py ../tools/world_assets.py ../tools/management_data.py
+data/ffsh.bin: ../tools/shop_assets.py ../tools/world_assets.py ../tools/management_data.py packages/shipped.json
 	$(PY) ../tools/shop_assets.py "$(DISC)" $@
 
 data/ffid.bin: ../tools/item_help.py ../tools/management_data.py

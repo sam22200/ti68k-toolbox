@@ -5,6 +5,7 @@
      studio/notes.txt               pins already on the map: id TAB view TAB x TAB y TAB state TAB text
      studio/props.txt               proposals waiting: key TAB value TAB author TAB note
      studio/trial.txt               Rip + test's last result, one line (trial.py headline)
+     studio/ship.txt                Livrer's state (studio/ship.py): state TAB line, then its rows
      studio/looks.txt               looks proposed side by side (look.propose): name TAB wire TAB note
      studio/asks.txt                requests to the open Claude session still waiting (ms.ask): what TAB note id
      studio/maps.txt                the maps it may ask for: map TAB light TAB name
@@ -88,6 +89,11 @@ static char st_trial[120];                  /* Rip + test's last result (studio/
 static int st_trial_wait;                   /* a trial asked here: say its result when it comes */
 static StRow st_tr[ST_TR];                  /* its Résultat page */
 static int st_ntr;
+#define ST_SR 6                               /* Livrer's rows (ship.report), under the trial's */
+static char st_ship[120], st_ship_state[12]; /* Livrer: the map into its chapter's package (ship.txt) */
+static int st_ship_wait, st_ship_arm;         /* asked here: say the end; the first press's frame */
+static StRow st_sr[ST_SR];
+static int st_nsr;
 static char st_news[140];                   /* what the reload says instead of "Mis à jour" */
 static int st_busy, st_tick;                /* requests the PC has not answered yet; a frame count */
 static int st_busy_age, st_stale;           /* frames the count has not moved; the PC went silent */
@@ -208,6 +214,7 @@ static int st_parse_look(const char *v, LookParams *p)
     p->fold = 3;                          /* a fold's line full unless the wire says otherwise */
     p->relight = .5;                      /* look.DEFAULT's */
     p->relight_view = -1;                 /* by facing */
+    p->under = 3;                         /* the underside black (look.DEFAULT, user 2026-12-11) */
     p->style = (int)strtol(v, &e, 10); if (*e != ';') return 0; v = e + 1;
     p->contrast = strtod(v, &e); if (*e != ';') return 0; v = e + 1;
     p->brightness = strtod(v, &e); if (*e != ';') return 0; v = e + 1;
@@ -261,6 +268,9 @@ static int st_parse_look(const char *v, LookParams *p)
             v = *e == ',' ? e + 1 : e;
         }
     }
+    /* the underside's grey: 0 absent .. 3 black */
+    while (*v && *v != '\n' && *v != ';') v++;
+    if (*v == ';') p->under = atoi(++v);
     return local;
 }
 
@@ -295,6 +305,7 @@ static int st_lp_same(const LookParams *a, const LookParams *b)
 #define ST_D(f) (fabs(a->f - b->f) > 0.005)
     if (a->style != b->style || a->rim != b->rim || a->outline != b->outline || a->seams != b->seams
         || a->features != b->features || a->volumes != b->volumes || a->fold != b->fold || a->relight_view != b->relight_view
+        || a->under != b->under
         || ST_D(contrast) || ST_D(brightness) || ST_D(shadow) || ST_D(colour) || ST_D(matter) || ST_D(crisp) || ST_D(light) || ST_D(relight)
         || a->noff != b->noff || a->nel != b->nel) return 0;
 #undef ST_D
@@ -524,6 +535,33 @@ static const char *studio_load(void)
         if (st_trial_wait && st_trial[0] && strcmp(was, at)) {
             snprintf(st_news, sizeof st_news, "Essai TI : %s", st_trial);   /* said by the reload */
             st_trial_wait = 0;
+        }
+    }
+    {                                           /* Livrer's state: its end said once if asked here */
+        char was[sizeof st_ship_state], *e;
+        snprintf(was, sizeof was, "%s", st_ship_state);
+        st_ship[0] = 0; snprintf(st_ship_state, sizeof st_ship_state, "none");
+        st_nsr = 0;
+        if ((f = fopen(ROOT "/studio/ship.txt", "r"))) {
+            if (fgets(line, sizeof line, f)) {
+                char *p = line;
+                snprintf(st_ship_state, sizeof st_ship_state, "%s", st_field(&p));
+                snprintf(st_ship, sizeof st_ship, "%s", st_field(&p));
+            }
+            while (st_nsr < ST_SR && fgets(line, sizeof line, f)) {
+                char *p = line;
+                StRow *q = &st_sr[st_nsr++];
+                q->level = st_field(&p)[0];
+                snprintf(q->label, sizeof q->label, "%s", st_field(&p));
+                snprintf(q->value, sizeof q->value, "%s", st_field(&p));
+            }
+            fclose(f);
+        }
+        if ((e = strpbrk(st_ship, "\r\n"))) *e = 0;
+        if ((e = strpbrk(st_ship_state, "\r\n"))) *e = 0;
+        if (st_ship_wait && strcmp(st_ship_state, "running") && strcmp(st_ship_state, was) && st_ship[0]) {
+            snprintf(st_news, sizeof st_news, "Livraison : %s", st_ship);
+            st_ship_wait = 0;
         }
     }
     st_prop_on = st_prop_wet = -1;
@@ -1071,9 +1109,15 @@ static void studio_draw_decisions(void)
         text(&font_bold, 198, 183, "▶", C_ACCENT);
     } else text_wrap(&font_small, 8, 186, 204, 1, t, C_MUTED);
     button(216, 182, 100, 20, "Rip + test", 0);
-    button(4, 204, 100, 28, "Rippée", 0);
-    button(110, 204, 100, 28, "Validée ✓", 3);
-    button(216, 204, 100, 28, "À revoir", 2);
+    button(4, 204, 76, 28, "Rippée", 0);
+    button(82, 204, 76, 28, "Validée ✓", 3);
+    button(160, 204, 76, 28, "À revoir", 2);
+    {                                         /* Livrer: its label is the ship's state (user 2026-12-11) */
+        int run = !strcmp(st_ship_state, "running") || st_ship_wait, ok = !strcmp(st_ship_state, "ok"),
+            bad = !strcmp(st_ship_state, "failed"), armed = st_ship_arm && st_tick - st_ship_arm < 60 * 4;
+        button(238, 204, 78, 28, armed ? "Confirmer ?" : run ? "Livraison…" : ok ? "Livrée ★" : bad ? "Relivrer ✕" : "Livrer ★",
+               armed ? 2 : ok ? 3 : bad ? 2 : 0);
+    }
 }
 
 /* Résultat: the last Rip + test, row by row (trial.report, user 2026-12-10: "un endroit où on
@@ -1083,9 +1127,9 @@ static void studio_draw_result(void)
     int i, y = 30;
     header("Résultat · essai TI", C_ACCENT);
     button(262, 3, 54, 20, "Retour", 0);
-    if (!st_ntr) text_wrap(&font_body, 10, 36, 300, 2, "Pas encore d'essai : Décis. → Rip + test.", C_MUTED);
-    for (i = 0; i < st_ntr && y < 226; i++) {
-        const StRow *q = &st_tr[i];
+    if (!st_ntr && !st_nsr) text_wrap(&font_body, 10, 36, 300, 2, "Pas encore d'essai : Décis. → Rip + test.", C_MUTED);
+    for (i = 0; i < st_nsr + st_ntr && y < 226; i++) {        /* Livrer's rows first, then the trial's */
+        const StRow *q = i < st_nsr ? &st_sr[i] : &st_tr[i - st_nsr];
         u16 c = q->level == 'o' ? C_OK : q->level == 'w' ? C_WARN : q->level == 'b' ? C_DANGER : C_MUTED;
         int n = text_w(&font_small, q->value) > 214 ? 2 : 1;
         if (y + 13 * n > 238) break;
@@ -1371,7 +1415,9 @@ static void studio_draw_look(void)
         button(150, 78, 78, 24, st_lp.seams == 1 ? "traits tout" : st_lp.seams == 2 ? "traits eau" : st_lp.seams == 3 ? "eau+50 %" : "sans traits", 0);
         button(234, 78, 78, 24, st_outline_on() ? "✓ contour" : "✕ contour", 0);
         text(&font_bold, 10, 109, "Éléments", C_TXT);          /* doors, windows, timber: their own page */
-        button(150, 104, 162, 24, "Régler ▶", 0);
+        button(150, 104, 78, 24, "Régler ▶", 0);
+        button(234, 104, 78, 24, st_lp.under == 3 ? "sous : noir" : st_lp.under == 2 ? "sous : foncé"   /* look under */
+                                 : st_lp.under == 1 ? "sous : clair" : "sous : —", 0);
         {                                                      /* look relight: the wall facings evened out, */
             char t[32];                                        /* for every view or the one shown (user 2026-12-11) */
             int own = st_lit_one && st_lp.vset[st_rot];
@@ -1498,7 +1544,7 @@ static void studio_open(void)
         if (st_news[0]) st_say(st_news);           /* else the ▼ said it (user 2026-12-10) */
         st_news[0] = 0;
     } else {
-        st_trial_wait = 0; st_news[0] = 0;
+        st_trial_wait = st_ship_wait = st_ship_arm = 0; st_news[0] = 0;
         st_page = 0; st_zoom = 1; st_sy = 0; st_pin_x = st_pin_y = -1; st_status[0] = 0; st_status_left = ST_STATUS_FRAMES;
         if (st_rot > 3 || !st_img[0][st_rot]) st_rot = 0;
         st_sy = st_sy_mid();                         /* opens on the middle of the map */
@@ -1842,7 +1888,14 @@ static void studio_touch(int x, int y, int down_edge)
             else if (hit(x, y, 234, 78, 78, 24))
                 st_look_step(st_outline_on() ? "outline=off" : "outline=on",
                              st_outline_on() ? "Sans contour blanc du décor" : "Contour blanc du décor (arbustes, cactus)");
-            else if (hit(x, y, 150, 104, 162, 24)) { st_look_more = 2; st_dirty_top = 1; }
+            else if (hit(x, y, 150, 104, 78, 24)) { st_look_more = 2; st_dirty_top = 1; }
+            else if (hit(x, y, 234, 104, 78, 24)) {         /* the underside's grey: noir -> foncé -> clair -> absent */
+                static const char *fr[4] = { "Dessous absent", "Dessous gris clair", "Dessous gris foncé", "Dessous noir" };
+                char w[12];
+                int nu = st_lp.under == 0 ? 3 : st_lp.under - 1;
+                snprintf(w, sizeof w, "under=%d", nu);
+                st_look_step(w, fr[nu]);
+            }
             else if (st_lit_one && st_lp.vset[st_rot] && hit(x, y, 108, 130, 38, 24)) {
                 char w[16], said[64];
                 snprintf(w, sizeof w, "common@%d", st_rot);
@@ -1977,17 +2030,31 @@ static void studio_touch(int x, int y, int down_edge)
             if (hit(x, y, 234, yy + 4, 38, 26)) { st_decide(i, "approved"); break; }
             if (hit(x, y, 276, yy + 4, 38, 26)) { st_decide(i, "rejected"); break; }
         }
-        if (st_ntr && hit(x, y, 4, 182, 208, 20)) { st_page = 7; bot_dirty = 1; return; }   /* the Résultat page */
+        if ((st_ntr || st_nsr) && hit(x, y, 4, 182, 208, 20)) { st_page = 7; bot_dirty = 1; return; }   /* the Résultat page */
         if (hit(x, y, 216, 182, 100, 20) && !st_out("trial", NULL, NULL, NULL, NULL, 0, NULL)) {
             st_trial_wait = 1;                       /* the line is said when trial.txt changes */
             st_back_waiting("Rip + test : le PC rippe la carte et joue 6 contre 6 (~30 s)…", "");
         }
-        if (hit(x, y, 4, 204, 100, 28) && !st_out("progress", "state", "ripped", NULL, NULL, 0, NULL))
+        if (hit(x, y, 4, 204, 76, 28) && !st_out("progress", "state", "ripped", NULL, NULL, 0, NULL))
             st_back_waiting("Carte rippée : le PC l'enregistre…", "✓ Carte rippée, enregistrée sur le PC");
-        if (hit(x, y, 110, 204, 100, 28) && !st_out("progress", "state", "approved", NULL, NULL, 0, NULL))
+        if (hit(x, y, 82, 204, 76, 28) && !st_out("progress", "state", "approved", NULL, NULL, 0, NULL))
             st_back_waiting("Carte validée : le PC l'enregistre…", "✓ Carte validée, enregistrée sur le PC");
-        if (hit(x, y, 216, 204, 100, 28) && !st_out("progress", "state", "rejected", NULL, NULL, 0, NULL))
+        if (hit(x, y, 160, 204, 76, 28) && !st_out("progress", "state", "rejected", NULL, NULL, 0, NULL))
             st_back_waiting("Carte à revoir : le PC l'enregistre…", "✓ Carte à revoir, enregistrée sur le PC");
+        if (hit(x, y, 238, 204, 78, 28)) {          /* Livrer: twice, it rebuilds the chapter's package */
+            if (!strcmp(st_ship_state, "running") || st_ship_wait) st_say("Livraison déjà en cours sur le PC…");
+            else if (!st_ship_arm || st_tick - st_ship_arm >= 60 * 4) {
+                st_ship_arm = st_tick;
+                st_say("Livrer : la carte entre dans le paquet du chapitre (quelques minutes). Appuie encore pour confirmer.");
+            } else {
+                st_ship_arm = 0;
+                if (st_out("ship", NULL, NULL, NULL, NULL, 0, NULL)) st_say("écriture SD impossible");
+                else {
+                    st_ship_wait = 1;              /* the line is said when ship.txt ends */
+                    st_say("Livraison lancée : le PC rippe, empaquette et vérifie…");
+                }
+            }
+        }
         bot_dirty = 1;
         return;
     }
@@ -2032,6 +2099,7 @@ static int st_look_apply(const char *what)
     }
     if (!strncmp(what, "fold=", 5)) { st_lp.fold = atoi(what + 5); return 1; }
     if (!strncmp(what, "master=", 7)) { st_lp.relight_view = atoi(what + 7); return 1; }   /* look relight_view */
+    if (!strncmp(what, "under=", 6)) { st_lp.under = atoi(what + 6); return 1; }   /* look under */
     if ((!strncmp(what, "relight@", 8) || !strncmp(what, "master@", 7) || !strncmp(what, "common@", 7))) {
         const char *at = strchr(what, '@');               /* one view's own lighting (look.step) */
         int r = at[1] - '0';
@@ -2377,6 +2445,9 @@ static int studio_api(const char *act, const char *query, char *out, size_t n)
     } else if (!strcmp(act, "trial")) {
         if (st_out("trial", NULL, NULL, NULL, NULL, 0, NULL)) err = "SD write failed";
         else st_trial_wait = 1;
+    } else if (!strcmp(act, "ship")) {          /* Livrer, without the confirmation (the PC's own call) */
+        if (st_out("ship", NULL, NULL, NULL, NULL, 0, NULL)) err = "SD write failed";
+        else st_ship_wait = 1;
     } else if (!strcmp(act, "progress")) {
         query_get(query, "state", v, sizeof v);
         if (st_out("progress", "state", v, NULL, NULL, 0, NULL)) err = "SD write failed";
@@ -2402,7 +2473,7 @@ static int studio_api(const char *act, const char *query, char *out, size_t n)
         if (st_dirty_top) { studio_draw_top(); st_dirty_top = 0; }
         target(bot_img, BOT_W); draw_bottom(); bot_dirty = 0;
         if (studio_shot()) err = "PNG write failed";
-    } else if (strcmp(act, "state")) err = "act: state open close swap rot zoom pan tap stroke side note page ask decide progress trial lookhash shot";
+    } else if (strcmp(act, "state")) err = "act: state open close swap rot zoom pan tap stroke side note page ask decide progress trial ship lookhash shot";
     bot_dirty = 1;
     {
         char esc[300], name[80], head[260];

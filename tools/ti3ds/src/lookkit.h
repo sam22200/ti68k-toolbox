@@ -53,6 +53,7 @@ typedef struct {
     int relight_view;                  /* -1 by facing, 0-3 every view's walls lit as that view's */
     int vset[4], vview[4];             /* a view's own lighting (look views, user 2026-12-11): */
     double vrelight[4];                /* vset[r] 1 = view r takes vrelight[r] / vview[r] */
+    int under;                         /* the underside's grey: 0 absent (white) .. 3 black (look under) */
 } LookParams;
 
 /* a look on one line, as look.wire writes it (look.from_wire reads it back): the console's
@@ -74,6 +75,7 @@ static int lookkit_wire(const LookParams *p, char *out, size_t n)
     }
     LK_PUT(";%d;%d;%.6g;%d;", p->volumes, p->fold, p->relight, p->relight_view);
     for (i = 0, o2 = 0; i < 4; i++) if (p->vset[i]) LK_PUT("%s%d:%.6g:%d", o2++ ? "," : "", i, p->vrelight[i], p->vview[i]);
+    LK_PUT(";%d", p->under);
 #undef LK_PUT
     return 0;
 }
@@ -99,6 +101,16 @@ static double lk_f64(const unsigned char *b)
 }
 
 /* 0, or why not */
+static int lk_cmp(const void *a, const void *b)
+{
+    double x = *(const double *)a, y = *(const double *)b;
+    return x < y ? -1 : x > y;
+}
+
+/* look.SCALES: the water's scales, Lenalia's tile -- bit x of row y a scale at canvas column
+   x % 24, row y % 12, the same on every map */
+static const unsigned long lk_scales[12] = { 8392243, 409730, 14731009, 15212289, 2051076, 131296, 14891008, 532580, 7347724, 15736449, 12599796, 917536 };
+
 static const char *lookkit_parse(const unsigned char *b, unsigned n, LookKit *k)
 {
     unsigned np, zlen, px, wide, i, ver, start, nm, ne;
@@ -179,12 +191,6 @@ static const char *lookkit_parse(const unsigned char *b, unsigned n, LookKit *k)
     free(body);
     for (i = 0; i < px; i++) if (k->idx[i] >= np) { lookkit_free(k); return "kit corrompu"; }
     return 0;
-}
-
-static int lk_cmp(const void *a, const void *b)
-{
-    double x = *(const double *)a, y = *(const double *)b;
-    return x < y ? -1 : x > y;
 }
 
 /* numpy.percentile, method 'linear' (numpy 2: virtual index (n-1)*q, _lerp) */
@@ -394,6 +400,7 @@ static int lookkit_render(const LookKit *k, const LookParams *p, unsigned char *
                 int t = treat[k->ring[j]], kd = k->elkind[k->ring[j] - 1];
                 if (t == 1 || (t == 2 && kd == 1)) g = 0;
             }
+            if (b & 128) g = p->under;          /* the underside one grey, black by default */
             if (ledges && (b & 8)) g = g >= lt ? 0 : 3;
             if (outline && (b & 32)) g = 0;           /* the decor's white silhouette */
             if (rim && rd > 0 && rd <= rim) g = 3;
@@ -414,8 +421,8 @@ static int lookkit_pixel(const LookKit *k, const unsigned char *greys, int x, in
 /* look.water_frame for one pixel: the grey g of the final picture at (x, y) on frame t (the
    TI's 30 fps) of the battle's water -- mode 0 none, 1 still, 2 rapid, 3 static, 4 falls;
    tone 0 texture (the look's greys, the shipped water), 1 light grey, 2 dark grey (the
-   surface one flat grey), 3 / 4 the scales: white / light grey, every darker grey of the
-   texture a light / dark grey scale (look.water_surface); white glints on every tone. draw_glints' 2-px dashes on
+   surface one flat grey), 3 / 4 the scales: white / light grey, Lenalia's constant tile
+   a light / dark grey scale (look.water_scale, lk_scales); white glints on every tone. draw_glints' 2-px dashes on
    even rows at even columns, phase ((x/2)+3(y/2))&3, one every 8 frames (rapid 4, static 0)
    on the water tops (kit bit 4); falls pours WATERFALL.md's ropes on the falling faces (64) */
 static int lookkit_wet(const LookKit *k, int x, int y, int mode)
@@ -435,7 +442,7 @@ static int lookkit_water(const LookKit *k, int g, int x, int y, int t, int mode,
         return u < 2 + (((j % 14) + 14) % 14 < 6) ? 0 : 1;
     }
     if (tone && lookkit_wet(k, x, y, mode))
-        g = tone < 3 ? tone : (tone - 3) + (g > 0);       /* flat light / dark grey, or the scales */
+        g = tone < 3 ? tone : (tone - 3) + (int)(lk_scales[cy % 12] >> (x % 24) & 1);   /* flat light / dark grey, or the scales */
     ph = mode == 3 ? 0 : (t >> (mode == 2 ? 2 : 3)) & 3;
     if ((cy & 1) || x0 + 1 >= k->W || (((x0 >> 1) + 3 * (cy >> 1)) & 3) != ph
         || !lookkit_wet(k, x0, y, mode) || !lookkit_wet(k, x0 + 1, y, mode)) return g;

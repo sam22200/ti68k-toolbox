@@ -101,6 +101,7 @@ int main(int argc, char **argv)
                     p.vset[r] = 1;
                 }
             }
+            p.under = (int)strtol(s, &e, 10); s = e;   /* the underside's grey */
             {   /* the console's snapshot line (look.from_wire reads it back) */
                 char w[512];
                 printf("WIRE %u %s\n", nwire++, lookkit_wire(&p, w, sizeof w) ? "-" : w);

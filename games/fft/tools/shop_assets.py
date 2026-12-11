@@ -41,6 +41,7 @@ AUTHORED, like world_assets.py STORY: the random formations a field location
 offers. Each is a battle program door (0: not ripped yet), so a field without
 an authored battle still answers "Not ripped yet" as it does today.
 """
+import json
 from pathlib import Path
 import struct
 import sys
@@ -73,6 +74,21 @@ ENCOUNTERS = {
     28: (0, 0, 0),                   # Zeklaus Desert
     29: (0, 0, 0),                   # Lenalia Plateau
 }
+FIELD_NAMES = {24: 'Mandalia Plains', 25: 'Fovoham Plains', 26: 'Sweegy Woods', 28: 'Zeklaus Desert',
+               29: 'Lenalia Plateau'}   # the catalog's field names (studio/ship.py field_of)
+SHIPPED = Path(__file__).resolve().parents[1] / 'campaign/packages/shipped.json'
+
+
+def field_doors():
+    """ENCOUNTERS with the maps the Studio shipped (studio/ship.py, packages/shipped.json):
+    a field's three formation doors enter its shipped maps in turn (door band * 100)."""
+    out = dict(ENCOUNTERS)
+    maps = json.loads(SHIPPED.read_text())['maps'] if SHIPPED.exists() else []
+    for loc in out:
+        doors = [100 * e['band'] for e in maps if e.get('location') == loc]
+        if doors:
+            out[loc] = tuple(doors[k % len(doors)] for k in range(ENCOUNTERS_MAX))
+    return out
 
 
 def build(cue):
@@ -111,7 +127,7 @@ def build(cue):
         office += bytes(0 if e == 0xFF else e for e in equipment[:5])
         office += struct.pack('>H', gil)
     encounters = bytearray(2 * ENCOUNTERS_MAX * 43)
-    for i, doors in ENCOUNTERS.items():
+    for i, doors in field_doors().items():
         for k, door in enumerate(doors[:ENCOUNTERS_MAX]):
             struct.pack_into('>H', encounters, 2 * (ENCOUNTERS_MAX * i + k), door)
     out = (b'FSH3' + bytes((ITEMS - 1, TOWNS)) + bytes(price) + bytes(tier)

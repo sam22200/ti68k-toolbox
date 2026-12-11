@@ -87,7 +87,7 @@ def signature(m):
     pics = json.dumps([{k: ms.decision(m, k) for k in rec['decisions']}, rec['units']], sort_keys=True, default=str)
     import catalog as cat                    # the rip state too: Validée / À revoir on the console
     text = json.dumps([rec['annotations'], rec['decisions'], cat.progress().get(str(m)), rec.get('looks'), rec.get('duel'),
-                       rec.get('trial', {}).get('at'), rec.get('asks')],
+                       rec.get('trial', {}).get('at'), rec.get('asks'), rec.get('ship')],
                       sort_keys=True, default=str)
     return _sha(pics.encode()), _sha(text.encode())
 
@@ -217,12 +217,17 @@ def payload(m, pictures=True):
     files['trial.txt'] = ('%s\n%s\n' % (_flat(tr.get('headline', '')), _flat(tr.get('at', '')))
                           + ''.join('%s\t%s\t%s\n' % (x['level'], _flat(x['label'])[:30], _flat(x['value'])[:150])
                                     for x in (trial.report(tr) if tr else []))).encode()
+    import ship                               # Livrer's state: state TAB its line, then its rows
+    s = rec.get('ship') or {}
+    files['ship.txt'] = ('%s\t%s\n' % (s.get('state', 'none'), _flat(s.get('headline', '')))
+                         + ''.join('%s\t%s\t%s\n' % (x['level'], _flat(x['label'])[:30], _flat(x['value'])[:150])
+                                   for x in ship.report(s))).encode()
     files['maps.txt'] = maps_list(m, v)
     files['info.txt'] = info(m, v, rec)
     import look
     files['map.txt'] = ('map=%d\nname=%s\nlight=%s\nhead=%s\nwater=%s\nwatertone=%s\nwtiles=%d\nkeep=%s\nlook=%s\nlookp=%s\nlookseed=%s\n' % (   # last: the console reads it first
         m, _flat(rec['name']), ms.LIGHT_FR[v['light']], _flat(head)[:190],
-        ms.decision(m, 'water') or 'none', ms.decision(m, 'water_tone') or 'light',   # played over the TI view
+        ms.decision(m, 'water') or 'none', ms.decision(m, 'water_tone') or 'scales-light',   # played over the TI view
         ms.water_tiles(m),                     # the Look page's water setting shows only with water
         ','.join(map(str, ms.decision(m, 'orientations') or (0, 1, 2, 3))),   # Décis.' kept views
         _flat(look.describe(ms.decision(m, 'look'), m))[:120], look.wire(ms.decision(m, 'look')),
@@ -331,6 +336,13 @@ def pull(host=None):
                 with trial.LOCK:
                     res = trial.trial(m, 'user')
                 done.append('trial on %03d: %s' % (m, res['headline']))
+            elif o['type'] in ('ship', 'unship'):       # Livrer: the map into its chapter's package, in
+                import ship, threading, trial           # the background (make packages: minutes); the
+                def run(m=m, what=o['type']):           # console follows rec['ship'] (ship.txt)
+                    with trial.LOCK:
+                        (ship.ship if what == 'ship' else ship.unship)(m, 'user')
+                threading.Thread(target=run, daemon=True).start()
+                done.append('%s on %03d started' % (o['type'], m))
             elif o['type'] == 'water':                  # the Look page's water setting: 'dark/rapid'
                 tone, w = o['value'].split('/')
                 ms.decide(m, 'water', w, 'user')

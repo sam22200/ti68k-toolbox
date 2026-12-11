@@ -346,12 +346,12 @@ const OPTS = {
   weather: [['none', 'aucune'], ['rain', 'pluie'], ['storm', 'orage'], ['strong-storm', 'gros orage'], ['snow', 'neige']],
   night: [[false, 'jour'], [true, 'nuit']],
 };
-const LOOK0 = {style: 'c2', percentiles: [25, 55, 82], contrast: 0.65, brightness: 0, offsets: {}, shadow: 0, colour: 0, matter: 0, crisp: 0, light: 0, relight: 0.5, relight_view: -1, views: {}, seams: 3, volumes: 2, fold: 3, features: 0, elements: {}, outline: null};
+const LOOK0 = {style: 'c2', percentiles: [25, 55, 82], contrast: 0.65, brightness: 0, offsets: {}, shadow: 0, colour: 0, matter: 0, crisp: 0, light: 0, relight: 0.5, relight_view: -1, views: {}, under: 3, seams: 3, volumes: 2, fold: 3, features: 0, elements: {}, outline: null};
 const TREAT = LK.TREATMENTS, TREAT_FR = {off: 'rien', contour: 'contour', fill: 'aplat', dark: 'plus sombre', light: 'plus clair', contrast: 'contraste'}, ELKIND = ['porte', 'fenêtre', 'colombage'];
 const KIND_ALL = {P: 'toutes les portes', F: 'toutes les fenêtres', C: 'tous les colombages'};
 const STYLE_FR = {c2: 'C2 (livré)', 'c2-light': 'C2 clair', flat: 'Aplat', bank: 'Banque livrée'};
 const full = v => ({...LOOK0, ...(v || {}), offsets: {...((v || {}).offsets || {})}, elements: {...((v || {}).elements || {})}, views: {...((v || {}).views || {})}});
-const lookText = v => { const l = full(v); return STYLE_FR[l.style] + (l.style === 'bank' ? '' : ` · contraste ${l.contrast} · lum. ${l.brightness > 0 ? '+' : ''}${l.brightness}` + (l.shadow ? ` · ombres ${l.shadow > 0 ? '+' : ''}${l.shadow}` : '') + (l.colour ? ` · couleurs ${l.colour > 0 ? '+' : ''}${l.colour}` : '') + (l.matter ? ` · matières ${l.matter}` : '') + (l.crisp ? ` · aplats ${l.crisp}` : '') + (l.light ? ` · lumière ${l.light > 0 ? '+' : ''}${l.light}` : '') + (l.relight !== 0.5 ? ` · éclairage ${Math.round(l.relight * 100)} %` : '') + (l.relight_view >= 0 ? ` · vue ${l.relight_view} maîtresse` : '') + Object.entries(l.views).map(([r, o]) => ` · vue ${r} : éclairage ${Math.round(o.relight * 100)} %${o.relight_view >= 0 ? ', vue ' + o.relight_view + ' maîtresse' : ''}`).join('') + (l.seams ? ` · traits ${['', 'partout', 'eau', 'eau + 50 %'][l.seams]}` : '') + (l.volumes ? ` · volumes ${['', 'silhouettes', 'silhouettes + plis'][l.volumes]}` : '') + (l.volumes === 2 && l.fold < 3 ? ` ${l.fold} gris` : '') + (l.features ? ` · éléments ${TREAT_FR[TREAT[l.features]]}` : '') + (Object.keys(l.elements).length ? ' · ' + Object.entries(l.elements).map(([n, t]) => `${n} ${TREAT_FR[t]}`).join(', ') : '') + (l.outline === null ? '' : l.outline ? ' · contour décor' : ' · sans contour décor'))
+const lookText = v => { const l = full(v); return STYLE_FR[l.style] + (l.style === 'bank' ? '' : ` · contraste ${l.contrast} · lum. ${l.brightness > 0 ? '+' : ''}${l.brightness}` + (l.shadow ? ` · ombres ${l.shadow > 0 ? '+' : ''}${l.shadow}` : '') + (l.colour ? ` · couleurs ${l.colour > 0 ? '+' : ''}${l.colour}` : '') + (l.matter ? ` · matières ${l.matter}` : '') + (l.crisp ? ` · aplats ${l.crisp}` : '') + (l.light ? ` · lumière ${l.light > 0 ? '+' : ''}${l.light}` : '') + (l.relight !== 0.5 ? ` · éclairage ${Math.round(l.relight * 100)} %` : '') + (l.relight_view >= 0 ? ` · vue ${l.relight_view} maîtresse` : '') + Object.entries(l.views).map(([r, o]) => ` · vue ${r} : éclairage ${Math.round(o.relight * 100)} %${o.relight_view >= 0 ? ', vue ' + o.relight_view + ' maîtresse' : ''}`).join('') + (l.seams ? ` · traits ${['', 'partout', 'eau', 'eau + 50 %'][l.seams]}` : '') + (l.volumes ? ` · volumes ${['', 'silhouettes', 'silhouettes + plis'][l.volumes]}` : '') + (l.volumes === 2 && l.fold < 3 ? ` ${l.fold} gris` : '') + (l.features ? ` · éléments ${TREAT_FR[TREAT[l.features]]}` : '') + (Object.keys(l.elements).length ? ' · ' + Object.entries(l.elements).map(([n, t]) => `${n} ${TREAT_FR[t]}`).join(', ') : '') + ((l.under ?? 3) !== 3 ? ` · dessous ${['absent', 'gris clair', 'gris foncé'][l.under]}` : '') + (l.outline === null ? '' : l.outline ? ' · contour décor' : ' · sans contour décor'))
   + (Object.keys(l.offsets).length ? ' · ' + Object.entries(l.offsets).map(([p, o]) => `pal ${p} ${o > 0 ? '+' : ''}${o}`).join(', ') : ''); };
 const minimal = l => Object.fromEntries(Object.entries(full(l)).filter(([k, x]) => JSON.stringify(x) !== JSON.stringify(LOOK0[k])));
 const KINDS = [['combat', 'Combats'], ['story', 'Histoire'], ['random', 'Aléatoire'], ['both', 'Les deux'], ['extra', 'Optionnelles'], ['scene', 'Scènes · autre studio'], ['', 'Toutes']];
@@ -748,7 +748,7 @@ function MapView({m, stamp, busy}) {
     if (tiKind === 'heat' && !(vis && vis.k === k)) job(`/api/maps/${m}/visibility`, {}, 'Visibilité des unités').then(x => setVis({...x, k})).catch(() => {});
   }, [tiKind, k]);
   if (!d) return html`<div class="card empty" style="grid-column: span 2">Chargement de ${pad(m)}…</div>`;
-  const {record: r, verdict: v, look_name: lookName, trial_report: report} = d;
+  const {record: r, verdict: v, look_name: lookName, trial_report: report, ship_report: shipReport} = d;
   const kept = r.decisions.orientations?.value ?? [0, 1, 2, 3];
   const u = units ? 1 : 0;
   const lq = lookQ && tiKind === 'ti' ? '&look=' + encodeURIComponent(JSON.stringify(lookQ)) : '';
@@ -826,7 +826,7 @@ function MapView({m, stamp, busy}) {
     ${v.built && html`<div class="muted" style="margin-bottom:10px">Construite ${v.built.at.slice(0, 16).replace('T', ' ')} · pire vue ${v.built.worst} o · marge ${v.built.spare}${v.built.same_as_shipped && v.built.same_as_shipped[0] !== null ? ' · = livrée : ' + v.built.same_as_shipped.map(x => x ? 'oui' : 'non').join('/') : ''}</div>`}
     <div class="seg">${[['look', 'Look'], ['dec', 'Décisions'], ['notes', `Notes${r.annotations.filter(a => a.state !== 'done').length ? ' · ' + r.annotations.filter(a => a.state !== 'done').length : ''}`]].map(([kk, l]) => html`<button class=${tab === kk ? 'on' : ''} onClick=${() => setTab(kk)}>${l}</button>`)}</div>
     ${tab === 'look' && html`<${LookPanel} m=${m} r=${r} v=${v} lookName=${lookName} look=${look} setLook=${setLook} vars=${vars} setVars=${setVars} kit=${kitNow} rot=${rot} elOpen=${elOpen} setElOpen=${o => { setElOpen(o); if (o && layout !== 'side') setLayout('side'); }} elPick=${elPick} setElPick=${setElPick} togglePick=${togglePick} elGrp=${elGrp} setElGrp=${setElGrp} decide=${(key, val) => { setLook(null); return decide(key, val); }} after=${after} openDuel=${() => { setLook(null); setDuelOpen(true); after(); }}/>`}
-    ${tab === 'dec' && html`<${Decisions} m=${m} r=${r} report=${report} decide=${decide} after=${after} rot=${rot}/>`}
+    ${tab === 'dec' && html`<${Decisions} m=${m} r=${r} report=${report} shipReport=${shipReport} decide=${decide} after=${after} rot=${rot}/>`}
     ${tab === 'notes' && html`<${Notes} m=${m} r=${r} after=${after} busy=${busy}/>`}
   </aside>
   ${duelOpen && html`<${Duel} m=${m} k=${k} mode=${waterOn ? r.decisions.water?.value : 'none'} tone=${r.decisions.water_tone?.value || 'light'} close=${() => { setDuelOpen(false); after(); }} after=${after}/>`}`;
@@ -880,6 +880,7 @@ function LookPanel({m, r, v, lookName, look, setLook, vars, setVars, decide, aft
     <div class="field" title="Vue maîtresse : les murs tournés vers la gauche et vers la droite de l'écran prennent les gris de ceux de cette vue (Murond : la vue 0 gouverne les vues 1 à 3). L'éclairage suit alors la caméra. « Aucune » : l'égalisation par orientation de mur. Le curseur Éclairage en règle la force."><span>Vue maîtresse${lv >= 0 ? ' (vue ' + lv + ')' : ''}</span><select disabled=${l.style === 'bank'} onChange=${e => setLit({relight_view: +e.target.value})}>${[-1, 0, 1, 2, 3].map(v => html`<option value=${v} selected=${lit.relight_view === v}>${v < 0 ? 'aucune' : 'vue ' + v}</option>`)}</select></div>
     <div class="field" title="Un trait d'un gris plus sombre du côté sombre de chaque frontière entre deux matières"><span>Traits matières</span><div class="seg sm">${[[0, 'Sans'], [2, 'Eau'], [3, 'Eau + 50 %'], [1, 'Partout']].map(([o, t]) => html`<button class=${l.seams === o ? 'on' : ''} onClick=${() => upd({seams: o})}>${t}</button>`)}</div></div>
     <div class="field" title="Un trait d'un pixel là où deux surfaces séparées en 3D (un toit devant la rue en contrebas, l'angle de deux murs) ont pris le même gris : noir sur clair, blanc sur sombre"><span>Volumes</span><div class="seg sm">${[[0, 'Non'], [1, 'Silhouettes'], [2, '+ plis']].map(([o, t]) => html`<button class=${(l.volumes || 0) === o ? 'on' : ''} disabled=${l.style === 'bank'} onClick=${() => upd({volumes: o})}>${t}</button>`)}</div></div>
+    <div class="field" title="Le socle sous le terrain (ses faces sans texture), d'un seul gris quelles que soient ses couleurs : noir par défaut"><span>Dessous</span><div class="seg sm">${[[0, 'Absent'], [1, 'Gris clair'], [2, 'Gris foncé'], [3, 'Noir']].map(([o, t]) => html`<button class=${(l.under ?? 3) === o ? 'on' : ''} disabled=${l.style === 'bank'} onClick=${() => upd({under: o})}>${t}</button>`)}</div></div>
     <div class="field" title="Jusqu'où le trait d'un pli s'écarte du gris : 1 ou 2 gris pour une carte aux nombreuses facettes (les rochers de Mandalia), plein comme une silhouette"><span>Plis</span><div class="seg sm">${[[1, '1 gris'], [2, '2 gris'], [3, 'Plein']].map(([o, t]) => html`<button class=${(l.fold || 3) === o ? 'on' : ''} disabled=${l.style === 'bank' || l.volumes !== 2} onClick=${() => upd({fold: o})}>${t}</button>`)}</div></div>
     <div class="field" title="Les portes, fenêtres et colombages repérés sur les murs (la partie verticale des textures). Contour : le rip gardé, un bord noir dedans et un liseré blanc autour. Aplat : porte noire, fenêtre gris foncé cadrée de blanc, colombage noir"><span>Éléments</span><div class="seg sm">${TREAT.slice(0, 3).map((t, o) => html`<button class=${l.features === o ? 'on' : ''} onClick=${() => upd({features: o})}>${TREAT_FR[t]}</button>`)}</div>
       <button class="btn sm ${elOpen ? 'primary' : ''}" title="Les éléments nommés sur la vue PS1 (P porte, F fenêtre, C colombage), un traitement chacun" onClick=${() => setElOpen(!elOpen)}>${elOpen ? '▾ Un par un' : 'Un par un ▸'}</button></div>
@@ -925,7 +926,7 @@ function LookPanel({m, r, v, lookName, look, setLook, vars, setVars, decide, aft
   </div>`;
 }
 
-function Decisions({m, r, report, decide, after, rot}) {
+function Decisions({m, r, report, shipReport, decide, after, rot}) {
   const [cmp, setCmp] = useState(null);       // the proposed look shown avant | après, the view in front
   const [trying, setTrying] = useState(false); // Rip + test under way (trial.py, ~30 s)
   const tr = r.trial;
@@ -935,6 +936,16 @@ function Decisions({m, r, report, decide, after, rot}) {
       <button class="btn sm primary" disabled=${trying} onClick=${rip}>${trying ? 'Essai en cours…' : '▶ Rip + test'}</button></div>
     ${tr ? html`<${Report} rows=${report || []}/>`
       : html`<div class="muted">Pas encore lancé : à faire une fois la carte validée.</div>`}</div>`;
+  // Livrer (studio/ship.py, user 2026-12-11): the map into its chapter's package as a route of its own
+  const [shipping, setShipping] = useState(false);
+  const sh = r.ship || {}, live = shipping || sh.state === 'running';
+  const doShip = what => { if (!confirm(what === 'ship' ? 'Livrer la carte dans le paquet du chapitre ? (route, banques, paquets reconstruits : quelques minutes)' : 'Retirer la carte du paquet du chapitre ?')) return;
+    setShipping(true); job(`/api/maps/${m}/${what}`, {}, what === 'ship' ? 'Livraison' : 'Retrait').then(after).finally(() => setShipping(false)); };
+  const shipBox = html`<div class="dec"><div class="row"><b title="La carte entre dans le paquet de son chapitre : une route à elle (porte bande × 100), ses banques faites depuis la fiche, et un combat aléatoire de son champ">Livraison</b>
+      ${sh.state === 'ok' && html`<span class="tag approved">livrée</span>`}${sh.state === 'failed' && html`<span class="tag rejected">échec</span>`}<span class="grow"></span>
+      ${sh.state === 'ok' && html`<button class="btn sm no" disabled=${live} onClick=${() => doShip('unship')}>Retirer</button> `}
+      <button class="btn sm primary" disabled=${live || !(tr && tr.passed)} title=${tr && tr.passed ? '' : 'Un essai TI réussi d\'abord'} onClick=${() => doShip('ship')}>${live ? 'Livraison en cours…' : sh.state === 'ok' ? '★ Relivrer' : '★ Livrer'}</button></div>
+    ${shipReport && shipReport.length ? html`<${Report} rows=${shipReport}/>` : html`<div class="muted">Pas encore livrée.</div>`}</div>`;
   const control = (k, dd) => {
     if (OPTS[k]) return html`<select value=${String(dd.value)} onChange=${e => decide(k, k === 'night' ? e.target.value === 'true' : e.target.value)}>${OPTS[k].map(([o, l]) => html`<option value=${String(o)}>${l}</option>`)}</select>`;
     if (k === 'look') return html`<span class="muted">${lookText(dd.value)}</span>`;
@@ -943,7 +954,7 @@ function Decisions({m, r, report, decide, after, rot}) {
     return html`<code>${JSON.stringify(dd.value)}</code>`;
   };
   const st = (k, s) => api(`/api/maps/${m}/decisions/${k}`, {state: s}).then(after);
-  return html`<div class="section">${trialBox}${Object.entries(r.decisions).map(([k, dd]) => html`<div class="dec" key=${k}>
+  return html`<div class="section">${trialBox}${shipBox}${Object.entries(r.decisions).map(([k, dd]) => html`<div class="dec" key=${k}>
     <div class="row"><b title=${DEC[k]?.[1] || ''}>${DEC[k]?.[0] || k}</b><span class="tag ${dd.state}">${STATE[dd.state] || dd.state}</span></div>
     <div class="row" style="margin-top:6px">${control(k, dd)}
       <span>${dd.state === 'proposed' ? html`<button class="btn sm ok" onClick=${() => st(k, 'approved')}>✓ Approuver</button> <button class="btn sm no" onClick=${() => st(k, 'rejected')}>✕</button>`

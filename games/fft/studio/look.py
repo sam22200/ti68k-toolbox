@@ -91,7 +91,9 @@ DEFAULT = dict(style='c2', percentiles=[25, 55, 82], contrast=.65, brightness=0.
                outline=None, matter=0.0, crisp=0.0, light=0.0, seams=3, features=0, elements={}, volumes=2, fold=3,   # volumes: + plis by default (user 2026-12-10)
                relight=.5,       # the walls' lighting equalised by facing, half way (user 2026-12-10, Murond)
                relight_view=-1,  # -1 by facing; 0-3: every view's left/right walls lit as that view's (user 2026-12-10)
-               views={})         # per view, its own lighting: {'2': {relight, relight_view}} (user 2026-12-11)
+               views={},         # per view, its own lighting: {'2': {relight, relight_view}} (user 2026-12-11)
+               under=3)          # the underside's grey, whatever its colours: 3 black (user 2026-12-11)
+UNDER_FR = ('absent', 'gris clair', 'gris foncé', 'noir')   # under: 0 the background's white .. 3 black
 RIM_NO_UNDERSIDE = extract.RIM_NO_UNDERSIDE   # 2 px around a map without its underside
 WATER = ms.WATER                        # every wet surface (extract.STILL_WATER + FALLS)
 _mem = {}
@@ -129,6 +131,9 @@ def normal(params):
             raise ValueError('look: views[%s] %r: relight 0..1, relight_view -1..3' % (r, v))
         vw[str(r)] = o
     p['views'] = vw
+    p['under'] = int(p['under'])
+    if not 0 <= p['under'] <= 3:
+        raise ValueError('look: under %r: the underside grey, 0 absent (white) .. 3 black' % p['under'])
     p['seams'] = int(p['seams'])
     if not 0 <= p['seams'] < len(SEAMS):
         raise ValueError('look: seams %r: 0 off, 1 everywhere, 2 on the water, 3 the water and half the others' % p['seams'])
@@ -247,6 +252,9 @@ def step(m, what, author='user'):
                 el[n] = v
             cur['elements'] = el
             labels.append('%s %s' % (n, 'auto' if v == 'auto' else TREAT_FR[TREATMENTS.index(v)]))
+        elif re.fullmatch(r'under=[0-3]', w):   # the underside's grey (user 2026-12-11: black)
+            cur['under'] = int(w[6])
+            labels.append('dessous ' + UNDER_FR[cur['under']])
         elif re.fullmatch(r'(relight@[0-3][+-]|master@[0-3]=(-1|[0-3])|common@[0-3])', w):
             r = w.split('@')[1][0]           # one view's own lighting (user 2026-12-11), from the look's
             vw = dict(cur['views'])
@@ -337,6 +345,7 @@ def describe(p, m=None):
                                                                                 (''.join(' · vue %s : éclairage %s, %s' % (r, RELIGHT_FR(v['relight']), RELIGHT_VIEW_FR(v['relight_view']))
                                                                                          for r, v in p['views'].items()), p['views']),
                                                                                 (' · traits ' + SEAMS_FR[p['seams']], p['seams']),
+                                                                                (' · dessous ' + UNDER_FR[p['under']], p['under'] != 3),
                                                                                 (' · volumes ' + VOLUMES_FR[p['volumes']], p['volumes']),
                                                                                 (' · plis ' + FOLD_FR[p['fold']], p['volumes'] == 2 and p['fold'] < 3),
                                                                                 (' · éléments ' + TREAT_FR[p['features']], p['features']),
@@ -922,6 +931,8 @@ def kit(m, rot):
     facing[~np.isin(facing, [f for f in range(1, 5) if not np.isnan(rq[f, 0])])] = 0
     outline = ms._cached('look-outline|%d|%d|%s|%s' % (m, rot, _polyset(m), _code()),
                          lambda: dict(outline=outline_mask(m, rot)))['outline']
+    untex = np.array([q[1] is None for q in gm['polys']] + [False])   # the untextured skirt under the terrain
+    under = untex[np.where(b['pidc'] >= 0, b['pidc'], -1)] & ~bg
     out = dict(small=np.fliplr(b['small']), sat=np.fliplr(b['sat']), bg=np.fliplr(bg), wall=np.fliplr(wall),
                water=np.fliplr(water), falls=np.fliplr(falls), ledge=np.fliplr(ledge), pal=np.fliplr(b['pal']),
                rimd=np.fliplr(_rim_distance(b['ground'], bg)),
@@ -933,7 +944,7 @@ def kit(m, rot):
                seam=_seams(kmat, mats['M'], kbg), **_kit_elements(m, rot, b, np.fliplr(wall & ~bg)),
                brk=_breaks(m, b), facing=np.fliplr(facing).astype(np.uint8), relight=np.nan_to_num(rq),
                wside=wside, master=np.concatenate([mt[rot:rot + 1], mt]),
-               top=top, rows=rows, rim=rim_px(m, DEFAULT), rot=rot)
+               under=np.fliplr(under), top=top, rows=rows, rim=rim_px(m, DEFAULT), rot=rot)
     if m in ms.SHIPPED:
         s = ms.shipped_view(m, rot)
         out['bank'] = s['grey']
@@ -1177,6 +1188,7 @@ def render(k, params, q=None):
         g[te == 5] = np.where(g[te == 5] <= 1, 0, 3)        # contrast: the greys pushed to white or black
         tr, kr = t[r], kd[r]
         g[(tr == 1) | ((tr == 2) & (kr == 1))] = 0
+    g[k['under']] = p['under']                # the underside one grey, black by default (user 2026-12-11)
     mask = np.zeros(g.shape, bool)
     if p['style'] in ('c2', 'c2-light'):
         # isometric_style.outline's colours on its visibility-tested ledges; a ledge pixel
@@ -1219,17 +1231,32 @@ TONE_GREY = {'light': 1, 'dark': 2}   # the water's surface (user 2026-12-10: a 
 TONE_SCALES = {'scales-light': (0, 1), 'scales-dark': (1, 2)}   # (base, scale): Lenalia's water (user 2026-12-10)
 
 
-def water_surface(g, wet, tone):
+SCALES = [8392243, 409730, 14731009, 15212289, 2051076, 131296, 14891008, 532580, 7347724, 15736449, 12599796, 917536]
+# the scales' tile (user 2026-12-11: "exactly Lenalia's, a constant, light and dark"): 12 rows
+# of 24 columns, bit x of row y a scale at canvas column x, row y (mod 12 / 24) -- Lenalia's
+# (77) water texture in its approved look, view 1, folded on its lattice (6 rows, 12 columns)
+# by majority: 31 % scales, 92 % of that view's water pixels agree
+
+
+def water_scale(top, rows, W):
+    """The scales on the canvas rows top..top+rows of a view W wide: the constant SCALES tile,
+    the same on every map (the clients repeat it: lookkit.js SCALES, lookkit.h lk_scales)."""
+    y = np.arange(top, top + rows) % 12
+    x = np.arange(W) % 24
+    return (np.asarray(SCALES)[y][:, None] >> x[None, :]) & 1 > 0
+
+
+def water_surface(g, wet, tone, scale=None):
     """The water's surface in one flat grey (user 2026-12-10: "light grey with white waves",
     whatever the look gives the PS1 texture): light 1, dark 2; 'texture' keeps the look's
-    greys (the shipped maps' water); the scales keep the texture in two greys, its white the
-    base and every darker grey a scale: scales-light white with light-grey scales, scales-dark
-    light grey with dark-grey scales. In place on g, which it returns."""
+    greys (the shipped maps' water); the scales two greys, a scale where `scale` (water_scale,
+    on g's rows: Lenalia's constant tile) is set and the base elsewhere: scales-light white with light-grey scales,
+    scales-dark light grey with dark-grey scales. In place on g, which it returns."""
     if tone in TONE_GREY:
         g[wet] = TONE_GREY[tone]
     elif tone in TONE_SCALES:
-        base, scale = TONE_SCALES[tone]
-        g[wet] = np.where(g[wet] > 0, scale, base)
+        base, sc = TONE_SCALES[tone]
+        g[wet] = np.where(scale[wet], sc, base)
     return g
 
 
@@ -1259,7 +1286,8 @@ def water_frame(bits, unit, top, g, t, mode='still', tone='light'):
     start = wet & right & (y % 2 == 0) & (x % 2 == 0) & ((((x >> 1) + 3 * (y >> 1)) & 3) == ph)
     dash = start.copy()
     dash[:, 1:] |= start[:, :-1]
-    water_surface(g, wet, tone)
+    scale = water_scale(top, rows, W) if tone in TONE_SCALES else None
+    water_surface(g, wet, tone, scale)
     g[dash] = 0
     if fall.any():
         i = y - (t >> 1) + 5 * (x >> 3)
@@ -1293,7 +1321,8 @@ def kit_bytes(m, rot, units=True):
         triple once),
         u16|u32 pair index[H*W], u8 bits[H*W] (1 background, 2 wall, 4 water, 8 ledge,
         16 covered by the bank, 32 the decor's white silhouette, 64 a falling face of a
-        waterfall tile: the clients animate the water from 4 and 64, water_frame), i8 palette[H*W], u8 rim[H*W] (low nibble: rim step,
+        waterfall tile: the clients animate the water from 4 and 64, water_frame; 128 the
+        untextured underside, painted the look's `under` grey), i8 palette[H*W], u8 rim[H*W] (low nibble: rim step,
         high: the bank's), u8 extra[H*W] (bits 0-1 bank grey, 4-6 unit pixel 1 + grey),
         f64 material mean[materials], f64 material target[materials], u8 material[H*W]
         (0 none, else 1 + its index), u8 marks[H*W] (1 wall facing left, 2 right, 4 seam,
@@ -1319,7 +1348,7 @@ def kit_bytes(m, rot, units=True):
     pairs, idx = np.unique(np.stack([k['small'], k['sat'], k['mode']], -1).reshape(-1, 3), axis=0, return_inverse=True)
     wide = len(pairs) > 0xFFFF
     bits = (k['bg'] * 1 | k['wall'] * 2 | k['water'] * 4 | k['ledge'] * 8 | k['outline'] * 32
-            | k['falls'] * 64).astype(np.uint8)
+            | k['falls'] * 64 | k['under'] * 128).astype(np.uint8)
     rimd = k['rimd'].astype(np.uint8).copy()
     extra = np.zeros((H, W), np.uint8)
     if 'bank' in k:
@@ -1357,16 +1386,16 @@ def wire(params):
     computes it;palette:step,...;element=treatment,... (P3=2: 0 off, 1 contour, 2 fill);volumes
     (0 off, 1 silhouettes, 2 and folds);fold (a fold's line 1, 2 greys or 3 full);relight (0
     the PS1's lighting .. 1 the wall facings equalised);relight_view (-1 by facing, 0-3 the
-    master view);a view's own lighting R:relight:relight_view,... -- floats in repr, read
-    back exactly."""
+    master view);a view's own lighting R:relight:relight_view,...;under (the underside's grey
+    0-3) -- floats in repr, read back exactly."""
     p = normal(params)
-    return '%d;%r;%r;%r;%r;%d;%d;%r;%r;%r;%d;%d;%d;%s;%s;%d;%d;%r;%d;%s' % (
+    return '%d;%r;%r;%r;%r;%d;%d;%r;%r;%r;%d;%d;%d;%s;%s;%d;%d;%r;%d;%s;%d' % (
         STYLES.index(p['style']), p['contrast'], p['brightness'], p['shadow'], p['colour'],
         -1 if p['rim'] is None else p['rim'], -1 if p['outline'] is None else p['outline'], p['matter'],
         p['crisp'], p['light'], p['seams'], p['features'], local(p),
         ','.join('%s:%d' % kv for kv in sorted(p['offsets'].items())),
         ','.join('%s=%d' % (n, TREATMENTS.index(t)) for n, t in p['elements'].items()), p['volumes'], p['fold'], p['relight'], p['relight_view'],
-        ','.join('%s:%r:%d' % (r, v['relight'], v['relight_view']) for r, v in p['views'].items()))
+        ','.join('%s:%r:%d' % (r, v['relight'], v['relight_view']) for r, v in p['views'].items()), p['under'])
 
 
 def from_wire(line):
@@ -1374,8 +1403,8 @@ def from_wire(line):
     Look taps of a minute sent as one state, not step by step). Only a local look travels so
     (the kit computes it), so the percentiles are the default ones."""
     f = line.strip().split(';')
-    if len(f) not in (19, 20):
-        raise ValueError('look wire: %d fields, 20 expected' % len(f))
+    if len(f) not in (19, 20, 21):
+        raise ValueError('look wire: %d fields, 21 expected' % len(f))
     if f[12] != '1':
         raise ValueError('look wire: not a local look (its percentiles do not travel)')
     num = lambda v: int(v) if int(v) >= 0 else None
@@ -1387,7 +1416,8 @@ def from_wire(line):
         elements={n: TREATMENTS[int(t)] for n, t in (x.split('=') for x in f[14].split(',') if x)},
         volumes=int(f[15]), fold=int(f[16]), relight=float(f[17]), relight_view=int(f[18]),
         views={r: dict(relight=float(a), relight_view=int(b)) for r, a, b in
-               (x.split(':') for x in (f[19] if len(f) > 19 else '').split(',') if x)}))
+               (x.split(':') for x in (f[19] if len(f) > 19 else '').split(',') if x)},
+        under=int(f[20]) if len(f) > 20 else DEFAULT['under']))
 
 
 def snapshot(m, line, taps=0, author='user'):

@@ -146,6 +146,8 @@ def main():
     p = sub.add_parser('apply'); p.add_argument('map', type=int)
     p = sub.add_parser('trial'); p.add_argument('map', type=int)
     p.add_argument('--no-run', action='store_true')
+    p = sub.add_parser('ship'); p.add_argument('map', type=int)      # into its chapter's package
+    p = sub.add_parser('unship'); p.add_argument('map', type=int)
     p = sub.add_parser('visibility'); p.add_argument('map', type=int); p.add_argument('--png')
     p = sub.add_parser('undo'); p.add_argument('map', type=int)
     p = sub.add_parser('redo'); p.add_argument('map', type=int)
@@ -370,6 +372,14 @@ def main():
         res = trial.trial(a.map, 'claude', run=not a.no_run)
         print('\n'.join(trial.summary(res)))
         sys.exit(0 if res['passed'] or (a.no_run and not res['fails']) else 1)
+    elif a.cmd in ('ship', 'unship'):
+        import ship
+        import trial
+        with trial.LOCK:
+            res = (ship.ship if a.cmd == 'ship' else ship.unship)(a.map, 'claude')
+        print('\n'.join([res.get('headline', 'retirée du paquet')] + res.get('lines', [])) if a.cmd == 'ship'
+              else 'carte %03d retirée (route %d, ff%s*)' % (a.map, res['band'], res['prefix']))
+        sys.exit(0 if a.cmd == 'unship' or res['state'] == 'ok' else 1)
     elif a.cmd == 'duel':
         import duel
         if a.what == 'start':
