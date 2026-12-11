@@ -36,7 +36,7 @@ def timem():
 
 def layout():
     sources = [HERE / 'state_layout.c', HERE.parent / 'fft.h', HERE.parent / 'campaign/save_types.h',
-               HERE.parent / 'campaign/native_battle.c']
+               HERE.parent / 'campaign/native_battle.c', HERE.parent / 'fft.c']   # Work is defined in fft.c
     if CACHE.exists() and CACHE.stat().st_mtime > max(p.stat().st_mtime for p in sources):
         return json.loads(CACHE.read_text())
     CACHE.parent.mkdir(parents=True, exist_ok=True)

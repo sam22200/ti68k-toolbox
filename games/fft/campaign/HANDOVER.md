@@ -1563,6 +1563,15 @@ to the first unit that claims it and is never released, so those eight hit
 every frame: thirteen bodies cycling through eight slots under any eviction
 policy would evict each one before its next use and hit nothing.
 
+**2026-12-11: the slots left `Work`.** They are now a tail of the scene block,
+one per monster the encounter's unit definitions place (at most eight,
+`monster_shift_slots`), taken before the band cache sizes itself. A battle
+without monsters (Orbonne, Gariland) holds none: ram-check went from 286 to
+2,556 bytes free at Orbonne and from 898 to 1,756 at Gariland, the band cache
+taking four slots with the rest. Without room for the slots the battle starts
+with none, and a monster without a slot (a party monster) takes the ExtGraph
+path: slower, same pixels.
+
 **The first key was wrong.** It was the picture and `x & 15`, on the assumption
 that most bodies have nothing in front of them -- drawn from the box probe
 running only 6 times in 90 frames. That inference was false: the probe is

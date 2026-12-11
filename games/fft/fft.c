@@ -288,9 +288,10 @@ static u16 vplane;                      // bytes of one plane of the unpacked ra
 #include "body_blit.h"
 // A body already shifted to its sub-word x is blitted on word boundaries instead of
 // shifted again every frame: 7,299 cycles against 15,189 for a 32x28 body
-// (ti68k-performance.md section 7). Eight slots, not one per unit: the whole roster
-// would cost 8,034 bytes of Work against the 15,958 still free under the AMS block
-// ceiling. A slot belongs to the first unit that claims it and keeps it, so those eight
+// (ti68k-performance.md section 7). Eight slots at most, not one per unit, and only as
+// many as the encounter places monsters: they sit past Work in the scene block
+// (scene_replace), so a battle without monsters keeps their 4,992 bytes. A slot belongs
+// to the first unit that claims it and keeps it, so those eight
 // hit every frame; thirteen units sharing eight slots under any eviction would evict
 // each one before its next use and hit nothing, and indexing the slots by unit number
 // instead measured 58,000 cycles a frame worse. The rest take the ExtGraph path.
@@ -327,7 +328,8 @@ typedef struct {
 #endif
     Cover cover[UNIT_CAPACITY];         // per unit, for its feet, its depth and the view
 #ifdef FFT_CHAPTER
-    BodyShift bshift[MB_SHIFT_N];       // the shifted bodies kept between frames
+    BodyShift *bshift;                  // the shifted bodies kept between frames: bshift_n
+    u8 bshift_n;                        // slots past Work, one per monster (scene_replace)
 #endif
     u32 wcover[WEAPON_SH];              // the blade's cover, kept while its anchor stands
     s16 wx, wy;
@@ -632,7 +634,7 @@ typedef struct {
 } Work;
 #if defined(__m68k__) && defined(FFT_CHAPTER) && MOD_CORE
 // malloc's hidden handle also belongs to the maximum AMS heap block.
-typedef char SceneWorkFitsAmsBlock[(SC_BUFFER_BYTES+sizeof(Work)+2UL<=65520UL)?1:-1];
+typedef char SceneWorkFitsAmsBlock[(SC_BUFFER_BYTES+sizeof(Work)+MB_SHIFT_N*sizeof(BodyShift)+2UL<=65520UL)?1:-1];
 #endif
 #ifdef FFT_CHAPTER
 // What nav_reserve(MAP_N, 2) takes for the map that is loaded: 16 + 4 bytes a node. It is
@@ -5670,6 +5672,7 @@ static s16 ease(s16 c, s16 t)
 static u8 *sbuf;
 #ifdef FFT_CHAPTER
 static u16 scene_capacity;
+static u8 scene_shifts;                   // wide monster body slots past Work (scene_replace)
 #ifndef FFT_MODULES
 #include "scene_buffer.inc"
 #endif
@@ -5701,7 +5704,7 @@ release(void)
     band_buf = RT_NULL; band_slots = 0; band_empty();
 #endif
 #ifdef FFT_CHAPTER
-    scene_capacity=0;
+    scene_capacity=0;scene_shifts=0;
 #endif
     scene_l = scene_d = RT_NULL;
 }
@@ -5747,7 +5750,7 @@ void game_init(void)
 #ifdef FFT_BANDED_VIEWS
     band_buf=RT_NULL;band_slots=0;
 #endif // reset before any allocation can fail
-    scene_capacity=0;
+    scene_capacity=0;scene_shifts=0;
 #endif
 #ifdef FFT_MODULES
     mod_zone=RT_NULL;comp_block=RT_NULL;
@@ -5775,7 +5778,7 @@ void game_init(void)
         if(!mod_ready()||!companion_reserve())return;   // the companion first: no play-time malloc
         mod_call(MOD_RESOURCES,255,0);mod_context(MOD_RESOURCES)->boot=&boot;
         if(!mod_call(MOD_RESOURCES,13,0))return;
-        scene_capacity=0; // RESOURCES10 reserves the first descriptor's exact size
+        scene_capacity=0;scene_shifts=0; // RESOURCES10 reserves the first descriptor's exact size
         mod_id=0;
     }
 #else
@@ -5811,7 +5814,7 @@ void game_init(void)
 #ifndef FFT_MODULES
     if (!sbuf) {                               // two blocks: AMS allocates at most ~64 KB; the
         vbuf = malloc(VIEW_BYTES);              // the core's depth envelope
-        sbuf = RT_NULL; scene_capacity=0;       // descriptor owns the first scene allocation
+        sbuf = RT_NULL; scene_capacity=0;scene_shifts=0;       // descriptor owns the first scene allocation
         acache = vbuf ? malloc(AC_N * (UNIT_FB + 4)) : RT_NULL;
         if (!acache) {                         // not enough memory: a message, ESC quits
             if (vbuf) free(vbuf);
@@ -5837,7 +5840,7 @@ static u8 chapter_load(u8 c)
 {
     u16 i;
     const u8 *surface;
-    SceneBuffer request;request.slot=&sbuf;request.capacity=&scene_capacity;
+    SceneBuffer request;request.slot=&sbuf;request.capacity=&scene_capacity;request.shifts=&scene_shifts;
     W = RT_NULL; igfx = RT_NULL; chapter_now = 0; encounter_units = 0; contour_gfx = RT_NULL;ko_gfx=RT_NULL;memset(body_gfx,0,sizeof body_gfx);
     scene_l=scene_d=RT_NULL;
     if (!vbuf || !acache || !cgfx) return 0;
@@ -5855,7 +5858,7 @@ static u8 chapter_load(u8 c)
     }
 #else
     {char letter=chapter_route(c);i=letter?chapter_files(letter):0;
-     if(i&&!scene_replace(&request,2U*SC_PLANE))i=0;}
+     if(i&&!scene_replace(&request,2U*SC_PLANE,monster_shift_slots()))i=0;}
 #endif
     if(!i){igfx=RT_NULL;return 0;}
     {u16 size;ko_gfx=resource_file("ffko",&size);
@@ -5894,7 +5897,8 @@ static u8 chapter_load(u8 c)
     sl_m = sl_l + SLOPE_ROWS; sc_l = sl_m + SLOPE_ROWS; sc_m = sc_l + SLOPE_ROWS;
 #endif
     W = (Work *)(sbuf + scene_capacity);
-    memset(W, 0, sizeof(Work));
+    memset(W, 0, sizeof(Work) + (u16)scene_shifts * sizeof(BodyShift));
+    W->bshift = (BodyShift *)(W + 1); W->bshift_n = scene_shifts;
     if(!nav_reserve(MAP_N,2)){W=RT_NULL;igfx=RT_NULL;encounter_units=0;return 0;}
     W->surface=surface+SURFACE_HEADER;
     W->surface_flags=surface[3]=='2'?SURFACE_TERRAIN:0;
@@ -8876,7 +8880,7 @@ u16 mod_entry(u8 op,u8 a)
     if(op==11)return (u8)chapter_route(a);
     if(op==10){const SceneBuffer *request=M.scene_request;char letter=chapter_route(a);
         u16 offset=letter?chapter_files(letter):0;
-        return offset&&scene_replace(request,2U*SC_PLANE)?offset:0;}
+        return offset&&scene_replace(request,2U*SC_PLANE,monster_shift_slots())?offset:0;}
     return 0;
 }
 #endif
