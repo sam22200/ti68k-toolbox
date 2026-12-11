@@ -235,6 +235,11 @@ None of these effects is coded on the TI yet; they are the reviewed GIFs
   measured battle (`COMBAT_FX.md`) already pays them.
 - The light: above 96.6k free at the peak, an orange **WARNING** with a button that removes
   the dearest effect; above 160k (the mean's), red.
+- Gusts (`RARE`: 42 golden dust every 30 s to 1 min, 45 sand wind every 1 to 3 min, user
+  2026-12-11): full price at the peak while they blow, their share of the time in the mean.
+  41 (morning light), 52 (big smoke) and the lit windows (53, 53b) were removed; 47b/47c
+  are the wind with three trails, doubled or single; 52b, the only town effect, is smoke all
+  in light checkerboard, nothing solid.
 - Proposals: `✨ 5 propositions` (`effects.auto`) or `🤖 Effets par Claude` (ask
   `effects`; answer with `fft-studio effects N FILE`). Every proposal must cost at most
   `LIMIT` (the peak's 96.6k less 20 % for the estimate): `effects.propose` refuses more.
