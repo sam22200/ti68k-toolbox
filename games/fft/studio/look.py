@@ -1578,6 +1578,7 @@ def scores(m, v, units=None):
 
 
 LIGHTINGS = [(-1, 0.0), (-1, .5), (-1, 1.0)] + [(v, s) for v in range(4) for s in (.5, 1.0)]   # (relight_view, relight)
+VIEW_GAIN = 2.0                         # points of black walls a view must gain to keep its own lighting
 
 
 def lightings(m, p=None):
@@ -1586,10 +1587,14 @@ def lightings(m, p=None):
     view at 50 and 100 %, with the look p's other knobs (the look in force by default); each
     with its share of black wall pixels per view, ranked by their mean over the four views
     (ties: the gentler, then by facing). Murond: view 0 master at 100 %, 23 % against the
-    PS1's 53 %; Zeklaus (22): by facing at 100 %."""
+    PS1's 53 %; Zeklaus (22): by facing at 100 %.
+    Then per view (user 2026-12-11): a view draws with its own pair alone, so each view's
+    best of the same candidates is read off the same table; a view whose best beats the
+    common one by VIEW_GAIN points or more gets it in `views`, and that lighting (the
+    common best plus those views) heads the list. Every entry carries `views`."""
     p = normal(ms.decision(m, 'look') if p is None else p)
     if p['style'] == 'bank':
-        return [dict(relight_view=p['relight_view'], relight=p['relight'], black=[], mean=0.0)]
+        return [dict(relight_view=p['relight_view'], relight=p['relight'], views={}, black=[], mean=0.0)]
     ks = [kit(m, r) for r in range(4)]
     out = []
     for rv, rl in LIGHTINGS:
@@ -1597,9 +1602,33 @@ def lightings(m, p=None):
         for k in ks:
             g, _ = render(k, dict(p, relight=rl, relight_view=rv, views={}))
             black.append(round(100 * float((g[k['wall']] == 3).mean()), 1) if k['wall'].any() else 0.0)
-        out.append(dict(relight_view=rv, relight=rl, black=black, mean=round(float(np.mean(black)), 1)))
-    out.sort(key=lambda r: (r['mean'], r['relight'], r['relight_view'] >= 0))
+        out.append(dict(relight_view=rv, relight=rl, views={}, black=black, mean=round(float(np.mean(black)), 1)))
+    return per_view(out)
+
+
+def per_view(out):
+    """lightings()' ranking: the common candidates by mean (ties the gentler, then by
+    facing), then, when a view's best beats the common best's by VIEW_GAIN, the common
+    best with those views' own pairs at the head."""
+    gentle = lambda r: (r['relight'], r['relight_view'] >= 0)
+    out = sorted(out, key=lambda r: (r['mean'], *gentle(r)))
+    top, views, black = out[0], {}, list(out[0]['black'])
+    for i in range(len(black)):
+        b = min(out, key=lambda r: (r['black'][i], *gentle(r)))
+        if b['black'][i] <= top['black'][i] - VIEW_GAIN:
+            views[str(i)] = dict(relight=b['relight'], relight_view=b['relight_view'])
+            black[i] = b['black'][i]
+    if views:
+        out.insert(0, dict(top, views=views, black=black, mean=round(float(np.mean(black)), 1)))
     return out
+
+
+def LIGHTING_FR(li):
+    """A lighting in words: the common pair, then each view's own."""
+    t = '%s %d %%' % (RELIGHT_VIEW_FR(li['relight_view']), round(100 * li['relight']))
+    for r, o in sorted(li.get('views', {}).items()):
+        t += ' ; vue %s : %s %d %%' % (r, RELIGHT_VIEW_FR(o['relight_view']), round(100 * o['relight']))
+    return t
 
 
 def grid(m, rot=0, styles=None, contrasts=(.45, .65, .85), brightness=(-1, 0, 1), volumes=(0, 1, 2), extra=None,
@@ -1628,11 +1657,11 @@ def grid(m, rot=0, styles=None, contrasts=(.45, .65, .85), brightness=(-1, 0, 1)
 def auto(m, rot=0, author='claude'):
     """The auto mode ("la baguette magique"): rank the variants and, when the best is not
     the look in force, PROPOSE it (the user approves; a locked look refuses). The wall
-    lighting first (lightings(): the fewest black walls over the four views), then the
+    lighting first (lightings(): the fewest black walls over the four views, each view its own where it gains), then the
     styles on view rot with it. Claude reads the variant sheet before trusting the numbers:
     they find a candidate, the eye decides."""
     li = lightings(m)[0]
-    g = grid(m, rot, light=dict(relight=li['relight'], relight_view=li['relight_view']))
+    g = grid(m, rot, light=dict(relight=li['relight'], relight_view=li['relight_view'], views=li['views']))
     best = g[0]
     cur = next((r for r in g if r['current']), None)
     if cur is None:                     # the look in force outside the grid (another lighting): scored alone
@@ -1643,10 +1672,10 @@ def auto(m, rot=0, author='claude'):
     out = dict(best=best, current=cur, proposed=False, ranked=g, lighting=li)
     if cur is None or best['key'] != cur['key']:
         params = {k: v for k, v in best['params'].items() if v != DEFAULT[k]}
-        why = 'auto, vue %d : note %.3f contre %.3f pour le look en vigueur (%s) ; éclairage %s %d %% : %s %% de murs noirs' % (
+        why = 'auto, vue %d : note %.3f contre %.3f pour le look en vigueur (%s) ; éclairage %s : %s %% de murs noirs' % (
             rot, best['scores']['score'], cur['scores']['score'] if cur else float('nan'),
             ', '.join('%s %s' % (SCORE_FR[k], v) for k, v in best['scores'].items() if k != 'score'),
-            RELIGHT_VIEW_FR(li['relight_view']), round(100 * li['relight']), '/'.join('%g' % b for b in li['black']))
+            LIGHTING_FR(li), '/'.join('%g' % b for b in li['black']))
         ms.decide(m, 'look', params, author, note=why)
         out['proposed'] = True
     return out
