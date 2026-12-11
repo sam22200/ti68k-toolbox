@@ -233,6 +233,12 @@ None of these effects is coded on the TI yet; they are the reviewed GIFs
   160x100 window of its four views against the bench's reference screen; a 'fixed' one is
   a particle count; a 'spot' one is per chimney. The shipped glints are not counted: the
   measured battle (`COMBAT_FX.md`) already pays them.
+- Masks (`effects.needs_mask`, user 2026-12-11): a surface effect ('area', not baked, not
+  `WHOLE`) needs the map's water/shore/zone masks, and the battle has no RAM for them (5,606 B
+  free in Gariland), so they would ship archived as pixel runs: **+10-15 KB of archive per
+  map** (Gariland measured). Those rows are framed in dashed orange with a `▦ masque` badge,
+  and the budget shows the line once any is chosen. Particle effects (positions listed
+  offline, like the shipped glints), baked ones and the far rows need none.
 - The light: above 96.6k free at the peak, an orange **WARNING** with a button that removes
   the dearest effect; above 160k (the mean's), red.
 - Gusts (`RARE`: 42 golden dust every 30 s to 1 min, 45 sand wind every 1 to 3 min, user
