@@ -425,6 +425,16 @@ the eye decides on side-by-side pictures at 1:1 and 3x, with the PS1 view next t
   marks bits 16 / 32 the side of every wall pixel), `relight` of the way. The lighting then
   turns with the camera (a wall changes grey when the view turns). Murond, view 0 master at
   100 %: 23/23/15/30 % black walls (by facing at 50 %: 23/46/44/40).
+- **A view's own lighting** (user 2026-12-11): knob `views={'R': {relight, relight_view}}`,
+  R = '0'..'3'; a view listed there draws with its pair, the others with the look's
+  (`render` reads the kit's `rot`: `look.kit` sets it, web `kitFor` and the 3DS `st_kit[r]`
+  too, -1 = none). Steps `relight@R+` / `-` (from the look's values on the first one),
+  `master@R=N`, `common@R` (back to the look's). Wire: a 20th field `R:relight:view,...`
+  (19 still read). Web: « Éclairage de » toutes / vue 0-3 (● = has its own, the shown view
+  bold, « ↺ commun »), the Éclairage slider and Vue maîtresse then act on it. 3DS Look
+  « Plus »: the lighting row's mode button « Toutes N % » / « Vue R ● N % » (the view on
+  screen), « ✕ » gives it back; − PS1 / + égal / master then step that view. `lightings` and
+  Auto still rank the common lighting only.
 - **Auto picks the lighting first**: `look.lightings(m)` (CLI `fft-studio lightings N`, ~13 s
   cold) tries by facing 0/50/100 % and each master view at 50/100 % with the other knobs in
   force, ranked by the mean share of black wall pixels over the four views (the user's rule

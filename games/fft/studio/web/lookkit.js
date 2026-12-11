@@ -100,6 +100,8 @@ const quant = (s, q0, q1, q2) => s > q2 ? 0 : s > q1 ? 1 : s > q0 ? 2 : 3;
 export function render(k, look) {
   const W = k.W, top = k.top, rows = k.rows;
   const p = {contrast: 0.65, brightness: 0, shadow: 0, colour: 0, matter: 0, crisp: 0, light: 0, relight: 0.5, relight_view: -1, seams: 3, features: 0, elements: {}, volumes: 2, fold: 3, style: 'c2', offsets: {}, rim: null, outline: null, ...look};
+  const vo = (look.views || {})[String(k.rot)];   // this view's own lighting (look.render, user 2026-12-11)
+  if (vo) Object.assign(p, {relight: vo.relight, relight_view: vo.relight_view});
   if (p.percentiles && String(p.percentiles.map(Number)) !== '25,55,82') return null;
   const rim = p.rim === null || p.rim === undefined ? k.rim : p.rim;
   const outline = p.outline === null || p.outline === undefined ? k.outlineDefault : !!p.outline;

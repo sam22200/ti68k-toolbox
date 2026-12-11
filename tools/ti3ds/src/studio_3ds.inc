@@ -49,6 +49,7 @@ typedef struct { char name[44], note[112]; LookParams lp; int ok; } StAlt;   /* 
 static StAlt st_alts[ST_ALTS];
 static int st_prop_on = -1;                  /* a proposal shown "après" on the Décisions page */
 static int st_prop_wet = -1, st_prop_tone;   /* a water proposal's preview: the water and tone it replaced */
+static int st_lit_one;                         /* Look Plus: the lighting of the view shown alone (user 2026-12-11) */
 static int st_prop_pic(int i);
 static int st_dec_top(void);
 static int st_nalts, st_alt_on = -1;         /* the looks proposed, the one previewed here (-1 none) */
@@ -246,6 +247,20 @@ static int st_parse_look(const char *v, LookParams *p)
     /* the master view: -1 by facing, 0-3 every view's walls lit as that view's */
     while (*v && *v != '\n' && *v != ';') v++;
     if (*v == ';') p->relight_view = atoi(++v);
+    /* a view's own lighting: R:relight:relight_view,... (look views) */
+    while (*v && *v != '\n' && *v != ';') v++;
+    if (*v == ';') {
+        v++;
+        while (*v >= '0' && *v <= '3') {
+            int r = *v - '0';
+            if (v[1] != ':') break;
+            p->vrelight[r] = strtod(v + 2, &e);
+            if (*e != ':') break;
+            p->vview[r] = (int)strtol(e + 1, &e, 10);
+            p->vset[r] = 1;
+            v = *e == ',' ? e + 1 : e;
+        }
+    }
     return local;
 }
 
@@ -285,6 +300,8 @@ static int st_lp_same(const LookParams *a, const LookParams *b)
 #undef ST_D
     for (i = 0; i < a->noff; i++) if (a->offp[i] != b->offp[i] || a->offs[i] != b->offs[i]) return 0;
     for (i = 0; i < a->nel; i++) if (a->elk[i] != b->elk[i] || a->eln[i] != b->eln[i] || a->elt[i] != b->elt[i]) return 0;
+    for (i = 0; i < 4; i++)
+        if (a->vset[i] != b->vset[i] || (a->vset[i] && (a->vview[i] != b->vview[i] || fabs(a->vrelight[i] - b->vrelight[i]) > 0.005))) return 0;
     return 1;
 }
 
@@ -431,6 +448,7 @@ static const char *studio_load(void)
         snprintf(path, sizeof path, ROOT "/studio/lk-%d.bin", r);
         if (!(b = slurp(path, &n))) continue;
         if ((why = lookkit_parse(b, n, &st_kit[r]))) session_log("studio: lk-%d.bin %s", r, why);
+        else st_kit[r].rot = r;                  /* a look's per-view lighting */
         free(b);
     }
     st_npins = 0;
@@ -1354,15 +1372,17 @@ static void studio_draw_look(void)
         button(234, 78, 78, 24, st_outline_on() ? "✓ contour" : "✕ contour", 0);
         text(&font_bold, 10, 109, "Éléments", C_TXT);          /* doors, windows, timber: their own page */
         button(150, 104, 162, 24, "Régler ▶", 0);
-        {                                                      /* look relight: the wall facings evened out */
-            char t[32];
-            snprintf(t, sizeof t, "Éclairage %d %%", (int)(st_lp.relight * 100 + .5));
-            text(&font_bold, 10, 135, t, C_TXT);
-        }
-        button(150, 130, 50, 24, "− PS1", 0); button(204, 130, 50, 24, "+ égal", 0);
-        {                                                      /* the master view: none, 0-3 */
-            char t[16];
-            snprintf(t, sizeof t, st_lp.relight_view < 0 ? "vue —" : "vue %d", st_lp.relight_view);
+        {                                                      /* look relight: the wall facings evened out, */
+            char t[32];                                        /* for every view or the one shown (user 2026-12-11) */
+            int own = st_lit_one && st_lp.vset[st_rot];
+            double rl = own ? st_lp.vrelight[st_rot] : st_lp.relight;
+            int rv = own ? st_lp.vview[st_rot] : st_lp.relight_view;
+            if (st_lit_one) snprintf(t, sizeof t, "Vue %d%s %d %%", st_rot, own ? " ●" : "", (int)(rl * 100 + .5));
+            else snprintf(t, sizeof t, "Toutes %d %%", (int)(rl * 100 + .5));
+            button(8, 130, own ? 96 : 138, 24, t, st_lit_one ? 3 : 0);
+            if (own) button(108, 130, 38, 24, "✕", 0);       /* back to the common lighting */
+            button(150, 130, 50, 24, "− PS1", 0); button(204, 130, 50, 24, "+ égal", 0);
+            snprintf(t, sizeof t, rv < 0 ? "vue —" : "vue %d", rv);   /* the master view: none, 0-3 */
             button(258, 130, 54, 24, t, 0);
         }
         text(&font_bold, 10, 161, "Volumes · plis", C_TXT);    /* look.VOLUMES: 3D lines where the greys fuse */
@@ -1823,13 +1843,37 @@ static void studio_touch(int x, int y, int down_edge)
                 st_look_step(st_outline_on() ? "outline=off" : "outline=on",
                              st_outline_on() ? "Sans contour blanc du décor" : "Contour blanc du décor (arbustes, cactus)");
             else if (hit(x, y, 150, 104, 162, 24)) { st_look_more = 2; st_dirty_top = 1; }
-            else if (hit(x, y, 150, 130, 50, 24)) st_look_step("relight-", "Éclairage plus proche du PS1");
-            else if (hit(x, y, 204, 130, 50, 24)) st_look_step("relight+", "Murs à l'ombre éclaircis (éclairage égalisé)");
+            else if (st_lit_one && st_lp.vset[st_rot] && hit(x, y, 108, 130, 38, 24)) {
+                char w[16], said[64];
+                snprintf(w, sizeof w, "common@%d", st_rot);
+                snprintf(said, sizeof said, "Vue %d : l'éclairage commun", st_rot);
+                st_look_step(w, said);
+            }
+            else if (hit(x, y, 8, 130, st_lit_one && st_lp.vset[st_rot] ? 96 : 138, 24)) {   /* every view <-> the one shown */
+                char said[80];
+                st_lit_one = !st_lit_one; bot_dirty = 1;
+                if (st_lit_one) snprintf(said, sizeof said, "Éclairage de la vue %d seule (L/R : une autre vue)", st_rot);
+                else snprintf(said, sizeof said, "Éclairage de toutes les vues");
+                st_say(said);
+            }
+            else if (hit(x, y, 150, 130, 50, 24) || hit(x, y, 204, 130, 50, 24)) {
+                int up = hit(x, y, 204, 130, 50, 24);
+                char w[16], said[64];
+                if (st_lit_one) snprintf(w, sizeof w, "relight@%d%c", st_rot, up ? '+' : '-');
+                else snprintf(w, sizeof w, up ? "relight+" : "relight-");
+                snprintf(said, sizeof said, "%s%s", st_lit_one ? "Cette vue : " : "",
+                         up ? "murs à l'ombre éclaircis (égalisé)" : "éclairage plus proche du PS1");
+                st_look_step(w, said);
+            }
             else if (hit(x, y, 258, 130, 54, 24)) {        /* the master view: — -> 0 -> 1 -> 2 -> 3 -> — */
-                static const char *const mw[] = {"master=0", "master=1", "master=2", "master=3", "master=-1"};
-                static const char *const mmsg[] = {"Vue 0 maîtresse : les autres vues éclairées comme elle", "Vue 1 maîtresse",
-                                                 "Vue 2 maîtresse", "Vue 3 maîtresse", "Plus de vue maîtresse : éclairage par orientation"};
-                st_look_step(mw[st_lp.relight_view + 1], mmsg[st_lp.relight_view + 1]);
+                int own = st_lit_one && st_lp.vset[st_rot], rv = own ? st_lp.vview[st_rot] : st_lp.relight_view;
+                char w[16], said[80];
+                int nv = rv == 3 ? -1 : rv + 1;
+                if (st_lit_one) snprintf(w, sizeof w, "master@%d=%d", st_rot, nv);
+                else snprintf(w, sizeof w, "master=%d", nv);
+                if (nv < 0) snprintf(said, sizeof said, "%sPlus de vue maîtresse : éclairage par orientation", st_lit_one ? "Cette vue : " : "");
+                else snprintf(said, sizeof said, "%sVue %d maîtresse", st_lit_one ? "Cette vue : " : "", nv);
+                st_look_step(w, said);
             }
             else if (hit(x, y, 254, 156, 58, 24))          /* a fold's line: plein -> 2 gris -> 1 gris -> plein */
                 st_look_step(st_lp.fold == 3 ? "fold=2" : st_lp.fold == 2 ? "fold=1" : "fold=3",
@@ -1988,6 +2032,19 @@ static int st_look_apply(const char *what)
     }
     if (!strncmp(what, "fold=", 5)) { st_lp.fold = atoi(what + 5); return 1; }
     if (!strncmp(what, "master=", 7)) { st_lp.relight_view = atoi(what + 7); return 1; }   /* look relight_view */
+    if ((!strncmp(what, "relight@", 8) || !strncmp(what, "master@", 7) || !strncmp(what, "common@", 7))) {
+        const char *at = strchr(what, '@');               /* one view's own lighting (look.step) */
+        int r = at[1] - '0';
+        if (r < 0 || r > 3) return 0;
+        if (what[0] == 'c') { st_lp.vset[r] = 0; return 1; }
+        if (!st_lp.vset[r]) { st_lp.vset[r] = 1; st_lp.vrelight[r] = st_lp.relight; st_lp.vview[r] = st_lp.relight_view; }
+        if (what[0] == 'm') st_lp.vview[r] = atoi(at + 3);
+        else {
+            double d = at[2] == '+' ? .25 : -.25, v = st_lp.vrelight[r] + d;
+            st_lp.vrelight[r] = round((v < 0 ? 0 : v > 1 ? 1 : v) * 100) / 100;
+        }
+        return 1;
+    }
     if (!strncmp(what, "volumes=", 8)) { st_lp.volumes = !strcmp(what + 8, "folds") ? 2 : !strcmp(what + 8, "sil"); return 1; }
     if (!strncmp(what, "features=", 9)) {
         const char *v = what + 9;

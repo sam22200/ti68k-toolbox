@@ -14,6 +14,7 @@ for (const line of readFileSync(process.argv[2], 'utf8').split('\n')) {
     kp = f[1];
     const b = readFileSync(f[1]);
     kit = await parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), u => new Uint8Array(inflateSync(u)));
+    kit.rot = Number(f[4]);                         // the view it draws: a look's per-view lighting
     exp = readFileSync(f[2]); li = 0;
   } else if (f[0] === 'W') {                       // the water over the first look's picture
     const size = kit.W * kit.rows, w = readFileSync(f[4]), base = new Uint8Array(size);
@@ -33,7 +34,12 @@ for (const line of readFileSync(process.argv[2], 'utf8').split('\n')) {
                   outline: Number(f[7]) < 0 ? null : Number(f[7]), matter: Number(f[8]), crisp: Number(f[9]), light: Number(f[10]),
                   seams: Number(f[11]), features: Number(f[12]), elements, offsets, volumes: Number(f[15 + 2 * n + 2 * ne]),
                   fold: Number(f[16 + 2 * n + 2 * ne]), relight: Number(f[17 + 2 * n + 2 * ne]),
-                  relight_view: Number(f[18 + 2 * n + 2 * ne])};
+                  relight_view: Number(f[18 + 2 * n + 2 * ne]), views: {}};
+    const nv = Number(f[19 + 2 * n + 2 * ne]);
+    for (let j = 0; j < nv; j++) {
+      const b = 20 + 2 * n + 2 * ne + 3 * j;
+      look.views[f[b]] = {relight: Number(f[b + 1]), relight_view: Number(f[b + 2])};
+    }
     const g = render(kit, look), px = g && rgba(kit, g), size = kit.W * kit.rows;
     let diff = g ? 0 : -1;
     if (g) for (let i = 0; i < size; i++) if (px[4 * i] !== exp[li * size + i]) diff++;
