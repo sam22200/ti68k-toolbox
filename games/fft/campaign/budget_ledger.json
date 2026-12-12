@@ -9,7 +9,7 @@
   "map_data": 8140,
   "formation": 1806,
   "room": 5219,
-  "effect": 1200,
+  "effect": 6000,
   "frame": 161,
   "pose": 322,
   "portrait": 348,
@@ -25,7 +25,7 @@
   "map_data": "geometry and descriptors: 97,680 / 12, PACK1 section 9",
   "formation": "upper bound, one ffgi per random formation, PACK1 section 9; 4 formations a field door (Chapter I: 20 over 5 doors, census)",
   "room": "narrative room, one direction, 320 px, ZX0: 46,968 / 9, PACK1 section 4",
-  "effect": "a recorded effect program, COMBAT_FX.md",
+  "effect": "a shipped magic effect: 5-7 KB (user, 2026-12-11), midpoint; the recorded program alone is ~1.2 KB (COMBAT_FX.md). Plan: 50-75 ripped effects",
   "frame": "one 208-byte actor frame as LZSA1 (mean 158.6 over 597 in ffca+ffcb, 2026-12-04) + its u16 offset",
   "pose": "one pose of one character: two drawn facings (the others are mirrored), 2 x frame",
   "portrait": "one 32x29 light/dark/mask portrait record, common_portraits.py",
@@ -68,6 +68,12 @@
      "source": "253,813 ZX0 x measured 1.137"
     },
     {
+     "name": "event poses: 601 EVTCHR frames + 26 sheet frames beyond native30",
+     "estimate": 100947,
+     "measured": null,
+     "source": "EVTCHR census 2026-12-11, 627 x frame (CHAPTER1_EVENT_POSES_FX.md)"
+    },
+    {
      "name": "9 narrative rooms, one direction",
      "estimate": 46968,
      "measured": 46968,
@@ -98,7 +104,13 @@
      "source": "PACK1 section 1: 134,000..242,000, upper bound kept"
     }
    ],
-   "earmarks": []
+   "earmarks": [
+    {
+     "name": "magic effects: 50 ripped (plan 50-75; 75 would be 450,000) x effect",
+     "bytes": 300000,
+     "date": "2026-12-11"
+    }
+   ]
   },
   {
    "id": "I (control)",

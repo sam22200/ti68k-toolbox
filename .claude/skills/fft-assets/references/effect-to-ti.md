@@ -35,8 +35,11 @@ And the contrast variant is often *bigger* than the normal one -- a tighter
 threshold drops fringe pixels but compresses slightly worse -- so **contrast is
 a legibility choice and never a budget one.**
 
-**AIM FOR UNDER 10 KB.** Seventy-five effects against roughly 400 KB of archive
-once Chapters II to IV are reserved for: anything much above ten kilobytes is
+**AIM FOR UNDER 10 KB.** The target is **50 to 75 ripped magic effects** (user,
+2026-12-11), not every ability: a shipped effect weighs **5-7 KB**, so that is
+250-525 KB of archive. Pack I has ~320 KB left once its event poses are counted
+(`campaign/CHAPTER1_EVENT_POSES_FX.md`): 75 at 7 KB do not fit, so every
+kilobyte saved on a bank is an effect more. Anything much above ten kilobytes is
 spending somebody else's budget. If a bank will not come down to that, the lever
 is the frame count (`--ram N`), not the scale -- see §11h.
 
@@ -1561,9 +1564,9 @@ and stops there -- never one in two when one in eight would do. Measured:
     13,642    23/24  13,567 o     20/32  13,253 o      8,793 o
     16,642    24/24  14,225 o     24/32  16,166 o      9,570 o
 
-That is 4.4 to 4.8 KB an effect, so fifty of them are 220-240 KB of archive
-against a 1.57 MB planning budget -- and the RAM cost is zero, because the pool
-is the same blocks every time.
+That is 4.4 to 4.8 KB an effect for these two; shipped effects run 5-7 KB
+(user, 2026-12-11), so the 50 to 75 planned are 250-525 KB of archive -- and the
+RAM cost is zero, because the pool is the same blocks every time.
 
 ### Plugging an effect in, and pulling it out
 
