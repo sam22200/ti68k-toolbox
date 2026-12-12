@@ -19,7 +19,7 @@ static const u8 *actor_frame(u16 logical, u8 slot)
         }
         if (W->actor_budget) W->actor_budget--;
         ZB(20);
-        // The least recently drawn entry: never one drawn this frame (48 > 13 actors).
+        // The least recently drawn entry: never one drawn this frame (AC_N > 13 actors).
         for (e = 0; e < ac_live; e++) {
             u16 unused = (u16)(W->ac_now - ac_age[e]);   // (not "idle": a TIGCC ROM call)
             if (ac_key[e] == 0xFFFF) { victim = e; break; }

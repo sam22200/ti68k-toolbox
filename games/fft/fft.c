@@ -697,6 +697,14 @@ typedef char RotScratchFitsBg[sizeof(RotScratch) <= sizeof(((Work *)0)->bg) ? 1 
 static Work *W;
 static u8 hl_seq;
 #ifdef FFT_ACTOR_BANK
+#ifndef ACTOR_VISITS
+#define ACTOR_VISITS 3                  // units actor_animate looks at a frame (beyond the acting ones)
+#endif
+#ifndef POSE_RECOMP
+#define POSE_RECOMP 1                   // new poses composed a frame for units not taking their turn
+#endif
+static u8 pose_recomp;
+#define POSE_NOW(i) ((i)==st.act||(st.mode==M_ACT&&((i)==st.atk||(i)==st.tgt)))   // never wait
 static u16 render_poses;               // only live between actor_animate and the last unit blit
 #endif
 #ifdef FFT_MODULES
@@ -5004,7 +5012,11 @@ static void actor_animate(const u8 *visible)
         actor_show(visible,st.atk);
         actor_show(visible,st.tgt);
     }
-    for(i=0;i<NUNIT && W->actor_budget;i++) {
+    // ...and at most ACTOR_VISITS of them a frame. The loop stops at the first decode,
+    // but a pose already in the cache costs no decode: with a cache bigger than one
+    // pose per actor it went round every unit on every frame, ~2.3k each, to find
+    // poses that change every few frames anyway.
+    for(i=0;i<NUNIT && i<ACTOR_VISITS && W->actor_budget;i++) {
         k=W->actor_next;
         if(++W->actor_next==NUNIT)W->actor_next=0;
         actor_show(visible,k);
@@ -5324,9 +5336,24 @@ static void draw_unit_covered(s16 sx, s16 sy, u8 rot, u8 i, const Cover *c)
     g = RT_NULL;
     if(!flash&&!DC_OBJ(st.unit[i].dc)) {
         u16 pkey=W->actor_key[i];u8 blit;   // not `key`: fft.c #defines it as W->key
+#ifndef FFT_POSE_WAIT_OFF
+        // A NEW POSE WAITS ITS TURN. Composing its rows costs ~10k (HUMAN_MISS_K); past
+        // POSE_RECOMP compositions in a frame, a unit standing where its composed rows
+        // still fit keeps showing its previous pose and takes the new one on a later
+        // frame. The units of the turn and of the action never wait (POSE_NOW), and a
+        // unit that moved always recomposes. Without this, the 32-entry pose cache cost
+        // frames: fewer poses waited on a decode, so several units changed pose on the
+        // same frame and each one recomposed (real-check 733 dropped against 557).
+        if(c&&!POSE_NOW(i)&&!pose_recomp&&!UNIT_BLIT_FRESH((const Cover *)c,sx-8,pkey,plain)
+           &&UNIT_BLIT_FRESH((const Cover *)c,sx-8,RD16(&((const Cover *)c)->bd,0),plain))
+            pkey=RD16(&((const Cover *)c)->bd,0);
+#endif
         if(!UNIT_BLIT_FRESH((const Cover *)c,sx-8,pkey,plain))g=unit_frame(rot,i);
         blit=unit_blit_covered(sx-8,sy-UNIT_FOOT,g,(Cover *)c,pkey,plain);
         if(blit!=1)W->left-=HUMAN_MISS_K;
+#ifndef FFT_POSE_WAIT_OFF
+        if(blit==2&&!POSE_NOW(i)&&pose_recomp)pose_recomp--;
+#endif
         if(blit){sy-=UNIT_FOOT;goto markers;}
     }
     if(!g)g=unit_frame(rot,i);          // the slow compositor below does read it
@@ -6996,6 +7023,9 @@ static u8 battle_update(void)
 #define ACTOR_BUDGET 1                     // new poses decoded per frame (255: all, the raw-bank look)
 #endif
     if(W){W->actor_budget=ACTOR_BUDGET;W->actor_misses=W->actor_mirror=0;W->ac_now++;}
+#ifndef FFT_POSE_WAIT_OFF
+    pose_recomp=POSE_RECOMP;
+#endif
 #endif
 #ifdef FFT_CHAPTER
     if (st.open_stage || st.open_fade || (st.end == END_VICTORY && !st.banner && story_after&&!st.story_done)) return map_update();
