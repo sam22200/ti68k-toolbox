@@ -2248,6 +2248,9 @@ static void draw_glints(void)
 #ifdef FFT_CHAPTER
 #include "rain.inc"
 #endif
+#if defined(FFT_SURFACE) && !defined(FFT_MODULES)
+#include "surface.inc"           // water and terrain effects (campaign/SURFACE_FX.md)
+#endif
 
 // the screen-aligned copy of the scene (W->bg) brought up to date on a box of the scene (pixels
 // x .. x + w - 1, rows y .. y + h - 1) that changed: it stays valid while rings come and go
@@ -4518,6 +4521,9 @@ static u8 companion_body(u8 op,s16 sx,s16 sy,u8 rot,u8 i,const Cover *c)
 }
 #endif
 static void companion_free(void){if(comp_block)free(comp_block);comp_block=RT_NULL;comp_ctx=RT_NULL;comp_id=0;}
+#ifdef FFT_SURFACE
+#include "surface_door.inc"      // ...and MOD_SURF's, in a block of its own (campaign/SURFACE_FX.md)
+#endif
 static u8 module_save_load(Save *out)
 {
     ModCtx *c;if(!comp_block||!out)return 0;
@@ -5144,6 +5150,9 @@ static const u8 *unit_frame(u8 rot, u8 i)
 #if !MOD_CORE && MOD_PART(MOD_BODY) && defined(FFT_CHAPTER)
 #include "monster_ko.inc"
 #endif
+#if !MOD_CORE && MOD_PART(MOD_SURF) && defined(FFT_SURFACE)
+#include "surface.inc"           // MOD_SURF's image: the surface effects (surface_door.inc)
+#endif
 #if (MOD_CORE || MOD_PART(MOD_BODY)) && defined(FFT_CHAPTER)
 #include "monster_body.inc"
 #endif
@@ -5769,6 +5778,9 @@ release(void)
     scene_capacity=0;scene_shifts=0;
 #endif
     scene_l = scene_d = RT_NULL;
+#ifdef FFT_SURFACE
+    surf_free();
+#endif
 }
 
 #ifdef FFT_CHAPTER
@@ -5813,6 +5825,9 @@ void game_init(void)
     battle_state=RT_NULL;rt_state=RT_NULL;rt_state_size=0;
     chapter_now = 0; encounter_units = 0; W = RT_NULL; igfx = RT_NULL;ko_gfx=RT_NULL;memset(body_gfx,0,sizeof body_gfx);
     sc_bytes=40;sc_plane=0;
+#ifdef FFT_SURFACE
+    SURF_RESET();                              // (a block of a previous run is gone)
+#endif
     flow_bank=flow_ui=RT_NULL;
 #ifdef __m68k__
     navbuf=RT_NULL;nav_capacity=0;
@@ -8619,6 +8634,14 @@ void game_render(void)
 #endif
     if (cached && !bg_usable()) W->left -= VIEW_K - BG_K;
     ZB(3); screen_scene();
+#ifdef FFT_SURFACE
+    // The map's water and terrain effects, over the scene and under the glints and the
+    // units; a kept picture holds them as it holds the glints (surface.inc).
+#ifdef FFT_FX_KEEP
+    if (!served)
+#endif
+        surf_frame();
+#endif
     // The glints go on whatever the camera does: the cursor pans it at every step, and with
     // them skipped while it moves (and until the kept copy was rebuilt) the water froze
     // as soon as the player moved the cursor (3DS bug 6651b142). They are written after the

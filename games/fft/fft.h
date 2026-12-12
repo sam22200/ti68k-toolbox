@@ -181,7 +181,9 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
                                            // the block is the larger of the two instead of their sum.
 #define MOD_MASTERY 31                     // the read-only job mastery from the Status sheet (mastery.inc,
                                            // the source's JOBSTTS overlay): cold, away from SCREENS
-#define MOD_COUNT 32
+#define MOD_SURF 32                        // the water and terrain surface effects (surface.inc): their
+                                           // own heap block, only when the map chose one (surface_door.inc)
+#define MOD_COUNT 33
 #define AI_BAD (-0x7FFF)
 #ifdef FFT_MODULE
 #define MOD_CORE 0
@@ -621,10 +623,14 @@ typedef struct {
                                        // live in SCREENS and the reach is the core's (config.inc)
     u16 morph_mask;                    // converted units awaiting their visible transformation
     u8 morph_t;                        // current lowest set bit's animation frame, 0..31
+    u8 dbg_surf;                       // DEBUG page: a surface effect forced (catalogue number + 1,
+                                       // 0 the map's own; surface.inc), in morph_t's alignment byte
 #ifdef FFT_CHAPTER
     CoreAction action;                // transient root/impact/response ownership; never saved
     u16 reaction[UNIT_CAPACITY];       // equipped source IDs; unsupported families stay inert
     u8 movement[UNIT_CAPACITY];         // source movement ID486..509 encoded1..24; zero:none
+    u8 dbg_zone;                       // ...and its zone (0 all, 1 low, 2 high), in the byte after
+                                       // movement[13]: State keeps its size (check_monster_ko)
     u16 support[UNIT_CAPACITY];        // equipped source IDs, separate from innate job traits
     u8 hand,effect_kind;               // low5: category; status/return/Oil flags above it
     ActionPacket primary;             // primary presentation packet while a response runs

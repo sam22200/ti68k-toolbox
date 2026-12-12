@@ -78,7 +78,7 @@ SAVE_IDS = ('DEFEND_ID', 'EQUIP_CHANGE_ID', 'EQUIP_CHANGE_POS')
 FIELDS = [f for f, _ in NUMBERS] + [f for f, _ in IGFX] + [f for f, _, _ in TABLES] + \
     ['WATER', 'MAP_SCRIPT', 'RAMZA', 'UNIT_K', 'GFX_PORTRAIT', 'GFX_CHEMIST', 'START',
      'PARTY', 'WON', 'LOCATION'] + list(SAVE_IDS) + ['DRAW_BASIC', 'UNIT_COUNT', 'UNIT_REWARDS', 'SOURCE_MAP',
-     'NODE_XZ']
+     'NODE_XZ', 'SURF_FX']
 NAMES = {'opening': 'ffod', 'campaign': 'ffgd'}
 
 
@@ -231,6 +231,18 @@ def build(chapter):
     fields['NODE_XZ'] = len(body)
     w, h = fields['MAP_W'], fields['MAP_H']
     body += bytes(i % w for i in range(w * h)) + bytes(i // w for i in range(w * h))
+    # SURF_FX: the map's water and terrain effects as the Studio's record chose them
+    # (tools/surface_fx.py, campaign/SURFACE_FX.md); 0: none, the battle reserves nothing.
+    import surface_fx
+    surface = surface_fx.block(SOURCE_MAP[chapter], w, h)
+    text = surface_fx.set_header(surface)
+    if not (folder / 'surface_set.h').exists() or (folder / 'surface_set.h').read_text() != text:
+        (folder / 'surface_set.h').write_text(text)
+    fields['SURF_FX'] = 0
+    if surface:
+        if len(body) & 1:
+            body.append(0)
+        fields['SURF_FX'] = len(body); body += surface
     fields['RAMZA'], fields['UNIT_K'] = RAMZA[chapter], UNIT_K[chapter]
     fields['START'] = START[chapter]
     fields['PARTY'], fields['WON'], fields['LOCATION'] = PARTY[chapter], WON[chapter], LOCATION[chapter]
@@ -409,6 +421,11 @@ def header():
     text = '\n'.join(lines) + '\n'
     if not path.exists() or path.read_text() != text:
         path.write_text(text)
+    import surface_fx                     # ...and the surface effects' numbers it refers to
+    for name, make in (('surface_ids.h', surface_fx.ids_header), ('surface_data.h', surface_fx.data_header)):
+        path, text = HERE / name, make()
+        if not path.exists() or path.read_text() != text:
+            path.write_text(text)
 
 
 def maxima():
