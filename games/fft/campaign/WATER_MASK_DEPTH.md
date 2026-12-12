@@ -9,16 +9,17 @@ rings in Work. That costs archive on every map with water, and a column crossing
 **Decision (user, 2026-12-11): the water mask is not stored. It is drawn from what the
 battle already holds, with the reach rings' own routine, kept for the window and refreshed
 on camera moves from a queue spread over frames at a 130k budget (about 2 frames).**
-The ground/zone masks of the weather effects are not covered: they keep the runs.
+**Decision (user, 2026-12-12): the zone (terrain) masks of the weather effects are not
+stored either**: rebuilt from the same depth once the camera stops (last section).
 **Decision (user, 2026-12-11): a zone (terrain) effect is frozen while the camera scrolls**:
-no ring upkeep on a crossing; its rings are decoded again once the camera stops (a full
-decode ~740k, spread over frames like the water queue). Revisit later if it shows.
+no upkeep on a crossing; its mask is rebuilt once the camera stops (from the depth,
+280-490k, spread over frames like the water queue). Revisit later if it shows.
 **Decision (user, 2026-12-11): water and terrain are frozen during a spell too**, so their
 ~7.5 KB of RAM can be lent to the effects for the length of a wash. Planned layout (not
 built): one block holding the module execution zone (`MOD_ZONE`) followed by the masks,
 so `MOD_FX` can run 2-3 of the original's generators (ring mesh, ring stack, polar: 86
 effects) from up to `MOD_ZONE` + ~7.5 KB without new RAM; after the wash the masks are
-rebuilt through the same spread queues (water ~4 frames at 130k, terrain ~740k).
+rebuilt through the same spread queues (water ~4 frames at 130k, terrain 3-4 frames).
 
 All the numbers below are `ti-cycles` (datasheet timings) on Gariland, map 022. Nothing is
 integrated in the game yet; the bench sources are scratch, not in git.
@@ -91,4 +92,60 @@ distance a frame, 17 frames):
 - Charge the queue from `W->left` (fixed `_K` estimates, as the other optional work).
 - A full window (orientation change, 521k) is a queue like any other: about 4 frames at
   130k.
-- Done: `studio/effects.py` prices water masks at 0 KB of archive and only zone masks as runs (`ZONE_KB`).
+- Done: `studio/effects.py` and the web client price water and zone masks at 0 KB of archive.
+
+## The terrain (zone) mask from the depth too (chosen, 2026-12-12)
+
+A zone effect (low or high ground, `studio/effects.py`) needs the mask of the ground pixels
+whose tile is low (height at most the 33rd percentile of the dry tiles) or high (at least
+the 67th). It was priced as archived runs, 6-7.6 KB per map. Since a zone effect is
+frozen while the camera scrolls (decision above), only a whole-window rebuild after the
+stop is needed: measured from the depth, then chosen (user, 2026-12-12).
+
+- **A pixel's tile is its diagonal plus its x.** The tiles of one diagonal `u + v` stand
+  side by side on screen, 24 pixels apart (centre x = X0 - 12 (u - v), the same X0 for
+  the whole view). So per diagonal, an image byte holds at most two tiles, split at a fixed
+  pixel per byte column and diagonal parity.
+- **Per window, per (byte column, diagonal), one zone byte**: the zone bits of the two
+  tiles, merged through that split. The table is 21 x 24 = 504 bytes on Gariland, built
+  in about 42k. A window byte is then `T[d1] & m1 | T[d2] & m2` from the depth's two pairs.
+- **The water tiles of the zone lose their top**: their sides are ground, their top is
+  water. Each one's top diamond is cleared where the pixel is that tile's (its diagonal in
+  the depth). Within the diamond no other tile of that diagonal can be nearest, so no x
+  test is needed.
+- The zone bit per tile comes from the tile heights. It needs the two thresholds, which
+  are two bytes per map or a sort at map load.
+
+Accuracy against the Studio's zone mask, whole views. Nearly all the wrong pixels are on a
+third diagonal the depth format drops (as for the water), the few others on diamond edges:
+
+| view | Gariland low | Gariland high | Fovoham low | Fovoham high |
+|---|---:|---:|---:|---:|
+| 0 | 85 / 6,639 | 57 / 16,440 | 24 / 900 | 15 / 6,875 |
+| 1 | 119 / 8,395 | 22 / 16,146 | 27 / 1,138 | 18 / 7,275 |
+| 2 | 86 / 10,520 | 44 / 14,940 | 12 / 8,443 | 54 / 8,747 |
+| 3 | 56 / 9,267 | 29 / 15,187 | 14 / 8,157 | 52 / 8,486 |
+
+Fovoham (map 72) is not a shipped map: the Studio also counts its disc water palettes as
+water there (1,044 / 1,152 more pixels on views 2 and 3), which the tile table does not.
+The table above leaves them out.
+
+`ti-cycles`, the zone's densest 160x100 window, C (`-Os`); the TI result equals the
+Python rebuild bit for bit on all 16 cases:
+
+| | table | byte fill | water tops | whole window |
+|---|---:|---:|---:|---:|
+| Gariland low (23-31 water tiles) | 40-42k | 244-259k | 155-186k | 449-487k |
+| Gariland high (no water tile) | 40-42k | 244-259k | 0 | 288-302k |
+| Fovoham low (12-15 water tiles) | 37-39k | 241-255k | 75-105k | 354-395k |
+| Fovoham high | 37-39k | 243-255k | 0 | 280-294k |
+
+- Against the runs: 0 bytes of archive instead of 6-7.6 KB per map, and 280-490k instead
+  of ~740k for a whole decode. Spread at 130k a frame, the zone is back 3-4 frames
+  (~0.1 s) after the camera stops.
+- RAM: the window mask (21 x 100 bytes, 2.1 KB) and the table (~0.5 KB), on top of the
+  depth the battle already holds.
+- The fill is ~120 cycles per byte in C (two indexed loads, three plane reads, the loop
+  test on an absolute address). In asm it could reach roughly half; not written (asm only
+  on request).
+- Bench sources are scratch, not in git (`genz.py`, `zbench.c`).

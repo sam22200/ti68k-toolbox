@@ -976,15 +976,13 @@ function Effects({m, r, v, decide, after}) {
   const head = (k, title, extra) => html`<div class="fxhead" onClick=${() => setOpen({...open, [k]: !open[k]})}><b>${open[k] ? '▾' : '▸'} ${title}</b>${extra}</div>`;
   const fam = list => [...new Set(list.map(e => e.family))].map(f => [f, list.filter(e => e.family === f)]);
   const price = (menu, e) => { const x = pr.prices[menu][e.id]; return menu === 'fx_water' ? x : x.spot !== undefined ? x.spot : x[(curT(e.id) || {}).zone || (e.kind === 'area' ? 'low' : 'all')]; };
-  const MASKT = {water: `Effet d'eau : le masque de l'eau et de sa berge est recalculé pendant le combat depuis la profondeur de la vue (~4,9 Ko de RAM, 0 Ko d'archive). Mis à jour pendant les déplacements de caméra, gelé pendant un sort.`,
-    zone: `Effet de zone : le masque de la zone (parties basses, hauteurs ou tout le sol) est rangé dans l'archive, +${cat.zone_kb} Ko pour cette carte. Gelé pendant les déplacements de caméra et pendant un sort.`};
-  const MASKL = {water: '▦ masque eau : 0 Ko', zone: `▦ masque zone +${cat.zone_kb} Ko`};
+  const MASKT = `Effet de zone : son masque (parties basses, hauteurs ou tout le sol) est recalculé depuis la profondeur de la vue, sans archive. Il reste figé pendant les déplacements de caméra et revient ~0,1 s après l'arrêt (figé aussi pendant un sort).`;
   const masked = [...cat.menus.fx_water.filter(e => e.mask && W.includes(e.id)), ...cat.menus.fx_weather.filter(e => e.mask && curT(e.id))];
   const zoned = masked.filter(e => e.mask === 'zone');
-  const row = (menu, e, on, extra) => html`<div class="fxrow ${on ? 'on' : ''} ${e.mask ? 'mask' : ''}" key=${e.id}>
+  const row = (menu, e, on, extra) => html`<div class="fxrow ${on ? 'on' : ''} ${e.mask === 'zone' ? 'mask' : ''}" key=${e.id}>
     <label><input type="checkbox" checked=${on} onChange=${() => menu === 'fx_water' ? toggleW(e.id) : toggleT(e)}/>
       <span class="fxid">${e.id}</span> ${e.name}</label>
-    ${e.mask && html`<span class="fxmask" title=${MASKT[e.mask]}>${MASKL[e.mask]}</span>`}
+    ${e.mask === 'zone' && html`<span class="fxmask" title=${MASKT}>❄ gelé au scroll</span>`}
     <span class="muted" title=${e.what + (e.measured ? ' · mesuré sous ti-cycles' : ' · estimé depuis l\'effet mesuré voisin')}>${e.kind === 'spot' ? kc(price(menu, e)) + ' / cheminée' : kc(price(menu, e))}${e.measured ? '' : '*'}</span>
     <button class="btn sm ghost" title="Aperçu GIF (revue)" onClick=${() => setGif(gif === e.id ? null : e.id)}>▶</button>
     ${extra || ''}
@@ -1002,7 +1000,7 @@ function Effects({m, r, v, decide, after}) {
         <span class="muted">~${kc(total)} / ${kc(pr.peak_free)} libres au pic</span></div>
       <${FxBar} total=${total} peak=${pr.peak_free} mean=${pr.mean_free} limit=${pr.limit}/>
       <div class="muted">${fx ? fx.lines.map(x => `${x.name} ${kc(x.cycles)}${x.where ? ' (' + x.where + ')' : ''}`).join(' · ') : 'Aucun effet choisi.'} Pas encore codés sur la TI : coûts tirés des mesures ti-cycles, mis à l'échelle de l'eau et des zones de cette carte. * estimé.</div>
-      ${zoned.length > 0 && html`<div class="fxmasknote" title=${MASKT.zone}>▦ <b>Masques de zone : +${cat.zone_kb} Ko d'archive pour cette carte</b> (${zoned.map(e => e.id).join(', ')} : gelés pendant les déplacements de caméra)</div>`}
+      ${zoned.length > 0 && html`<div class="fxmasknote" title=${MASKT}>❄ <b>Gelés pendant le scroll</b> : ${zoned.map(e => e.id).join(', ')} (reviennent ~0,1 s après l'arrêt de la caméra)</div>`}
     </div>
     ${head('fx_water', `Eau (${W.length})`, !pr.animated ? html` <span class="muted">eau ${r.decisions.water?.value} : ne comptent pas</span>` : v.water_tiles ? '' : html` <span class="muted">pas d'eau sur cette carte</span>`)}
     ${open.fx_water && fam(cat.menus.fx_water).map(([f, list]) => html`<div class="fxfam"><div class="muted">${f}</div>${list.map(e => row('fx_water', e, W.includes(e.id)))}</div>`)}

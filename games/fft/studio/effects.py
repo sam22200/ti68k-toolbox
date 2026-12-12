@@ -110,12 +110,12 @@ LIMIT = round(PEAK_FREE * 0.8)  # what a proposal may cost: the peak's margin le
 # - WATER (and its shore) is not stored: the battle draws it from the tile table and the view's
 #   depth with the reach rings' routine, ~4.9 KB of RAM for the window, refreshed on camera moves
 #   from a queue spread at 130k a frame. 0 bytes of archive.
-# - a ZONE (low ground, heights, all the ground) is still archived as pixel runs: measured on
-#   Gariland's four 320x202 views, 6-7.6 KB a zone; frozen while the camera scrolls, decoded again
-#   once it stops.
+# - a ZONE (low ground, heights, all the ground) is not stored either (user 2026-12-12): the
+#   battle rebuilds it once the camera stops from the same depth (a zone byte per window byte
+#   column and diagonal, the zone water tiles' tops taken out), 280-490k for a whole window,
+#   ~2.6 KB of RAM, 0 bytes of archive; frozen while the camera scrolls.
 # Both are frozen during a spell, their RAM lent to the effects module. Baked effects (0 cycles),
 # the far rows and the particle effects (positions listed offline, like the glints) need none.
-ZONE_KB = '6–7,6'
 
 
 def needs_mask(e, menu):
@@ -129,7 +129,7 @@ def catalogue():
     """The two menus for a client, the zones and the budget."""
     return dict(menus={k: [dict(zip(FIELDS, i), mask=needs_mask(dict(zip(FIELDS, i)), k)) for i in lst]
                        for k, lst in MENUS.items()},
-                zones=ZONE_FR, peak_free=PEAK_FREE, mean_free=MEAN_FREE, limit=LIMIT, zone_kb=ZONE_KB)
+                zones=ZONE_FR, peak_free=PEAK_FREE, mean_free=MEAN_FREE, limit=LIMIT)
 
 
 def valid(key, value, nx=None, nz=None):

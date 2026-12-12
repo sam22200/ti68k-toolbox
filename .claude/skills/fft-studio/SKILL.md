@@ -237,11 +237,13 @@ None of these effects is coded on the TI yet; they are the reviewed GIFs
   effect ('area', not baked, not `WHOLE`) reads a mask, `'water'` or `'zone'`. Water and its
   shore are drawn in battle from the tile table and the view's depth (~4.9 KB of RAM for the
   window, 0 KB of archive, refreshed on camera moves at 130k a frame). A zone (low ground,
-  heights, all the ground) still ships archived as pixel runs, **+6-7.6 KB of archive per map**
-  (`ZONE_KB`, Gariland measured), frozen while the camera scrolls. Both freeze during a spell.
-  Masked rows are framed in dashed orange with a `▦ masque eau : 0 Ko` or `▦ masque zone`
-  badge; the budget shows the zone line once one is chosen. Particle effects (positions listed
-  offline, like the shipped glints), baked ones and the far rows need none.
+  heights, all the ground) is rebuilt from the same depth once the camera stops (user
+  2026-12-12: 280-490k a window, ~2.6 KB of RAM, 0 KB of archive), frozen while it scrolls.
+  Both freeze during a spell. Neither costs archive, so the client warns only of the one
+  risk left (user 2026-12-12): zone rows are framed in dashed orange with a
+  `❄ gelé au scroll` badge, and the budget lists the chosen ones as frozen while scrolling;
+  water rows carry no badge. Particle effects (positions listed offline, like the shipped
+  glints), baked ones and the far rows need none.
 - The light: above 96.6k free at the peak, an orange **WARNING** with a button that removes
   the dearest effect; above 160k (the mean's), red.
 - Gusts (`RARE`: 42 golden dust every 30 s to 1 min, 45 sand wind every 1 to 3 min, user
