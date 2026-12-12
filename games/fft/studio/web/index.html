@@ -979,7 +979,7 @@ function Effects({m, r, v, decide, after}) {
   const MASKT = `Effet de zone : son masque (parties basses, hauteurs ou tout le sol) est recalculé depuis la profondeur de la vue, sans archive. Il disparaît pendant les déplacements de caméra et revient ~0,1 s après l'arrêt (et pendant un sort).`;
   const HOLDT = `Effet d'eau : il disparaît pendant les déplacements de caméra et revient ~0,1 s après l'arrêt (et pendant un sort). Mesuré sur la TI : une image de scroll coûte déjà ~300k cycles sans effet, et recouper l'eau seule en coûte 73k ; seuls les effets découpés par leurs cases d'eau (✓, ◐) tiennent dans les 360k pendant le scroll.`;
   const LIVET = `Particules légères découpées par leurs propres cases d'eau : elles restent animées en entier pendant le scroll (pire image de scroll à Gariland 325-352k mesurée sur la TI).`;
-  const LIGHTT = `Allégé pendant le scroll, découpé par ses cases d'eau : écailles et caustiques une ligne sur deux (348-352k), particules une sur deux à six (342-358k), mesuré sur la TI à Gariland ; entier quand la caméra s'arrête.`;
+  const LIGHTT = `Allégé pendant le scroll, découpé par ses cases d'eau : écailles et caustiques une ligne sur deux (348-352k), particules une sur deux à six (342-358k), vent et neige une rafale sur deux ou trois (335-351k), mesuré sur la TI à Gariland ; entier quand la caméra s'arrête.`;
   const held = [...cat.menus.fx_water.filter(e => e.held && W.includes(e.id)), ...cat.menus.fx_weather.filter(e => e.held && curT(e.id))];
   const row = (menu, e, on, extra) => html`<div class="fxrow ${on ? 'on' : ''} ${e.mask === 'zone' ? 'mask' : ''}" key=${e.id}>
     <label><input type="checkbox" checked=${on} onChange=${() => menu === 'fx_water' ? toggleW(e.id) : toggleT(e)}/>

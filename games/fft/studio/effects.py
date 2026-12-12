@@ -111,6 +111,7 @@ WEATHER = [
 RARE = {'42': (30, 60, 4), '45': (60, 180, 5)}   # id: (every s at most often, at least often, lasts s)
 ZONES = ('all', 'low', 'high')         # a 'spot' effect takes tiles instead
 WHOLE = ('44', '48')             # effects that are not placed: the far rows, snow
+ZONE_FIXED = ('46',)             # placed, yet drawn through its zone's plane (fx_stagnant)
 ZONE_FR = dict(all='tout le sol', low='parties basses', high='hauteurs')
 FIELDS = ('id', 'family', 'name', 'cycles', 'kind', 'measured', 'what', 'gif')
 MENUS = dict(fx_water=WATER, fx_weather=WEATHER)
@@ -131,6 +132,8 @@ LIMIT = round(PEAK_FREE * 0.8)  # what a proposal may cost: the peak's margin le
 
 def needs_mask(e, menu):
     """'water', 'zone' or False: which mask the effect reads."""
+    if e['id'] in ZONE_FIXED:
+        return 'zone'
     if e['kind'] != 'area' or e['cycles'] <= 0 or e['id'] in WHOLE:
         return False
     return 'water' if menu == 'fx_water' else 'zone'
@@ -143,6 +146,9 @@ def needs_mask(e, menu):
 # stands (the water cut alone is 73k, a pan frame ~300k without effects).
 PAN_LIVE = ('15', '15b', '19', '24d', '24e', '28c', '28d')
 PAN_LIGHT = ('1', '11', '5', '5b', '32', '9', '9b', '9c', '23', '25', '25b', '27b', '33', '36', '37')
+# Weather with no zone plane draws during a pan too: 44, 47c, 49, 52b whole (worst pan frame
+# 324-356k), 47, 47b and 48 lightened (WEATHER_LIGHT, surf_pan_mul).
+WEATHER_LIGHT = ('47', '47b', '48')
 
 
 def held_on_scroll(e, menu):
@@ -157,7 +163,7 @@ def catalogue():
     """The two menus for a client, the zones and the budget."""
     return dict(menus={k: [dict(zip(FIELDS, i), mask=needs_mask(dict(zip(FIELDS, i)), k),
                                 held=held_on_scroll(dict(zip(FIELDS, i)), k),
-                                pan_live=i[0] in PAN_LIVE, pan_light=i[0] in PAN_LIGHT) for i in lst]
+                                pan_live=i[0] in PAN_LIVE, pan_light=i[0] in PAN_LIGHT + WEATHER_LIGHT) for i in lst]
                        for k, lst in MENUS.items()},
                 zones=ZONE_FR, peak_free=PEAK_FREE, mean_free=MEAN_FREE, limit=LIMIT)
 

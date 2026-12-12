@@ -499,7 +499,7 @@ static void fx_stagnant(Surf *s, u8 z, u16 t)
 static void fx_wind(Surf *s, u8 z, u16 t, u8 every, u8 twin)
 {
     u8 k, j;
-    EACH_Z(z, k, every) {
+    EACH_Z(z, k, EV(every)) {
         s16 bx = (s16)(ZX(z, k) - 54), by = (s16)(ZY(z, k) + 8);
         for (j = 0; j < 16; j++) {
             u16 u = (u16)((t - j + k * 24) & 127);
@@ -516,7 +516,7 @@ static void fx_wind(Surf *s, u8 z, u16 t, u8 every, u8 twin)
 static void fx_snow(u16 t)
 {
     u16 j, dx = (u16)(t / 5), dy = (u16)(t * 2 / 5);
-    for (j = 0; j < 45; j++) {
+    for (j = 0; j < 45; j = (u16)(j + surf_pm)) {
         s16 x = (s16)((u16)(j * 97 + dx + st.camx + (u16)(SURF_SIN[(u8)(t + j * 7) & 63] >> 6) + 320) % RT_W);
         s16 y = (s16)((u16)(j * 61 + dy + st.camy + 200) % RT_H);
         surf_plot(x, y, 0, RT_NULL); surf_plot(x, (s16)(y - 1), 2, RT_NULL);

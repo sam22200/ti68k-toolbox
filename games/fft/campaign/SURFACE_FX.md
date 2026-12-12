@@ -117,7 +117,7 @@ cursor walks the camera). `-DSURF_PROF` adds zones 40-53 around each mask step.
   carrier: effects 1, 24d and 5 leave the same three frames over 360k as no effect
   at all (the battle's start). The Studio marks them "❄ coupé au scroll"
   (`effects.py` `held_on_scroll`). The weather effects that read no zone plane (47,
-  47b, 47c, 49, 44, 48, 52b) still draw during a pan.
+  47b, 47c, 49, 44, 48, 52b) still draw during a pan (worst pan frames below).
 - **Light particles stay live while scrolling** (user, 2026-12-12). 15b, 19, 24d, 24e,
   28c and 28d (`SN_TILE`) are cut by the tops of their own water tiles (`SurfTile.m`)
   instead of the window's plane: an anchored particle by its anchor's tile, the fish by
@@ -154,7 +154,14 @@ cursor walks the camera). `-DSURF_PROF` adds zones 40-53 around each mask step.
   draw, 189k and 238k, unchanged) and 37's last two frames of the cursor's walk after the
   pan (364k, against 418k before). The Studio marks them "◐ allégé au scroll"
   (`effects.py` `PAN_LIGHT`). Still held: water 3, 3b, 3c, 7, 10, 10b, 10c, 10e,
-  10f, 12, 17, 18, 19b, 26, 27, 29, 29b, 31, 34, 35, and the zone effects 38-45.
+  10f, 12, 17, 18, 19b, 26, 27, 29, 29b, 31, 34, 35, and the zone effects 38-46.
+- **Weather during a pan** (measured 2026-12-12, same carrier). 52b 324k, 47c 343k, 49 347k
+  and 44 356k draw whole. 47 (453k, 36 pan frames over 360k), 47b (376k) and 48 (374k) are
+  lightened like the water particles (`SN_PAN`, no tile cut): 47 one gust in three -> 351k,
+  47b one in two -> 335k, 48 one flake in two -> 342k. 46 (stagnant fog) is placed but
+  drawn through its zone's plane, so it holds like the zone effects; the Studio had it
+  "live" (`effects.py` `ZONE_FIXED`, now "❄"). 47's still frames stay at its full draw
+  (161k, up to 406k).
 - **Gating.** `SURF_HAS_EDGE/NEAR/ZONE/ZPTS` follow `SURF_USE`, so a chapter without
   terrain effects carries no zone code. Water effects add 0.4-1.4 KB each, the
   particle family ~2.9 KB once, a terrain effect 3.2-3.7 KB: a chapter with several
