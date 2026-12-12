@@ -158,7 +158,7 @@ def main():
         assert all(x.get('zone') != 'all' or x['id'] in fx.WHOLE for s in sets for x in s['weather']), \
             'weather placed in a zone, not everywhere'
         cm = {e['id']: e['mask'] for lst in fx.catalogue()['menus'].values() for e in lst}
-        assert [cm[i] for i in ('1', '7', '38', '45')] == [True] * 4, 'surface effects need masks'
+        assert [cm[i] for i in ('1', '7', '38', '45')] == ['water', 'water', 'zone', 'zone'], 'surface effects need masks'
         assert [cm[i] for i in ('2', '15', '24d', '44', '48', '52b')] == [False] * 6, 'baked, particles, rows: none'
         ms.ask(g, 'effects')
         fx.propose(g, sets)

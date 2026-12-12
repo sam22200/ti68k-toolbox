@@ -106,23 +106,30 @@ MENUS = dict(fx_water=WATER, fx_weather=WEATHER)
 BY_ID = {k: {i[0]: dict(zip(FIELDS, i)) for i in lst} for k, lst in MENUS.items()}
 MENU_FR = dict(fx_water='Eau', fx_weather='Météo')
 LIMIT = round(PEAK_FREE * 0.8)  # what a proposal may cost: the peak's margin less 20 % for the estimate
-# A surface effect needs the map's masks (water, shore, zone) per view. The battle has no RAM
-# for them (ram_baseline.json: 5,606 B free in Gariland, 6,406 in Orbonne), so they would ship as
-# archived pixel runs: measured on Gariland's four 320x202 views, water + shore 7.5 KB, a zone
-# 6-7.6 KB (all the ground 18 KB). Baked effects (0 cycles), the far rows and the particle
-# effects (positions listed offline, like the glints) need none.
-MASK_KB = '10–15'
+# A surface effect needs the map's masks per view (campaign/WATER_MASK_DEPTH.md):
+# - WATER (and its shore) is not stored: the battle draws it from the tile table and the view's
+#   depth with the reach rings' routine, ~4.9 KB of RAM for the window, refreshed on camera moves
+#   from a queue spread at 130k a frame. 0 bytes of archive.
+# - a ZONE (low ground, heights, all the ground) is still archived as pixel runs: measured on
+#   Gariland's four 320x202 views, 6-7.6 KB a zone; frozen while the camera scrolls, decoded again
+#   once it stops.
+# Both are frozen during a spell, their RAM lent to the effects module. Baked effects (0 cycles),
+# the far rows and the particle effects (positions listed offline, like the glints) need none.
+ZONE_KB = '6–7,6'
 
 
-def needs_mask(e):
-    return e['kind'] == 'area' and e['cycles'] > 0 and e['id'] not in WHOLE
+def needs_mask(e, menu):
+    """'water', 'zone' or False: which mask the effect reads."""
+    if e['kind'] != 'area' or e['cycles'] <= 0 or e['id'] in WHOLE:
+        return False
+    return 'water' if menu == 'fx_water' else 'zone'
 
 
 def catalogue():
     """The two menus for a client, the zones and the budget."""
-    return dict(menus={k: [dict(zip(FIELDS, i), mask=needs_mask(dict(zip(FIELDS, i)))) for i in lst]
+    return dict(menus={k: [dict(zip(FIELDS, i), mask=needs_mask(dict(zip(FIELDS, i)), k)) for i in lst]
                        for k, lst in MENUS.items()},
-                zones=ZONE_FR, peak_free=PEAK_FREE, mean_free=MEAN_FREE, limit=LIMIT, mask_kb=MASK_KB)
+                zones=ZONE_FR, peak_free=PEAK_FREE, mean_free=MEAN_FREE, limit=LIMIT, zone_kb=ZONE_KB)
 
 
 def valid(key, value, nx=None, nz=None):
