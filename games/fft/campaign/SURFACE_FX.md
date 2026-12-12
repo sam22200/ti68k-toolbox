@@ -103,9 +103,15 @@ cursor walks the camera). `-DSURF_PROF` adds zones 40-53 around each mask step.
   (effects 34/35 look different: review before shipping them).
 - **Peaks** (board): 0 361k, 38 385k, 7 403k (the frame of the cut + edge), 34 always
   over (its draw alone is 215k).
-- **Water effects stop while the camera scrolls** (user, 2026-12-12). A pan frame is
-  already 300-357k without them (the scene's shift); the cut alone is 73k and the
-  cheapest draw 23k, so every animated water effect put pans at 400-650k. A moving
+- **Water effects stop while the camera scrolls** (user, 2026-12-12). A pan frame was
+  300-357k without them (the scene's shift); the cut alone is 73k and the
+  cheapest draw 23k, so every animated water effect put pans at 400-650k.
+  The pan itself was then profiled (`TIC_ZLOG`, per-call zones) and cut in asm: the
+  units' composed rows slide to the new `x & 15` instead of being composed again
+  (127k -> 89k a pan frame), the view copy uses `swap` + `ror.l` from a shift of 10
+  (104k -> 89k at worst): pan frames 349k -> ~300k at worst, 312k -> ~270k on average.
+  Still, the water cut alone then took the worst pans to 370k before any draw, so the
+  hold stays. A moving
   camera now clears `wet_ok` and nothing is cut or drawn; the first still frame cuts,
   the next draws (the zones already waited for a still camera). Measured on the pan
   carrier: effects 1, 24d and 5 leave the same three frames over 360k as no effect
