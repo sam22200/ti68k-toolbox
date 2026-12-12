@@ -394,7 +394,8 @@ test: glints-pan-test
 
 .PHONY: surface-fx-test
 # The water and terrain surface effects (campaign/SURFACE_FX.md): all 60 of the catalogue
-# forced on Gariland's board draw and animate (a baked one draws nothing), then the masks
+# forced on Gariland's board draw and animate (a baked one draws nothing), the particles live
+# while scrolling (SN_TILE) cut by their tiles as the plane cuts them, then the masks
 # rebuilt from the depth against the Studio's truth in the four views (~3 s after the build).
 surface-fx-test: data/ffex.bin | fxdata
 	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 $(SHIP_FX) -o x/qa/surface-fx check_surface_fx.c $(RT_CORE) $(RT_SW)

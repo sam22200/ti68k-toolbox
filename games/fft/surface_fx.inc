@@ -115,18 +115,55 @@ static void k_rowshift(const u8 *mask, u8 y0, u8 y1, s16 amp, u16 phase)
 }
 
 // ---------------------------------------------------------------- particles
-// A compiled shape (surface_data.h) at screen (x, y), its rows cut by the mask when given and
-// by the screen's sides, three 16-bit words a row.
+// While the camera moves the window has no water plane: surf_frame sets surf_tc and a particle
+// is cut by the tops of the tiles surf_ct names instead, set before each shape: its anchor's
+// (SURF_CT1), or every tile under a shape that travels (surf_ct_under): the plane's pixels
+// (check_surface_fx.c compares both cuts in the four views).
+#define SURF_CTN 4
+static u8 surf_tc, surf_cn;
+static const SurfTile *surf_ct[SURF_CTN];
+#define SURF_CT1(k) (surf_ct[0] = &s->wt[k], surf_cn = 1)
+// tile t's top on screen pixel (x, y)
+static u8 surf_tb(const SurfTile *t, s16 x, s16 y)
+{
+    u16 r, d;
+    r = (u16)(y - (t->y - st.camy)); d = (u16)(x - (t->x - st.camx));
+    return (u8)(r < t->rows && d < 32 && (t->m[r] >> (31 - d) & 1));
+}
+// every water tile whose top's box meets shape id's at screen (x, y), SURF_CTN at most
+static void surf_ct_under(const Surf *s, u8 id, s16 x, s16 y)
+{
+    const SurfShape *p = &SURF_SHAPES[id];
+    s16 x0 = (s16)(x + p->lo + st.camx), x1 = (s16)(x + p->hi + st.camx);
+    s16 y0 = (s16)(y + p->y0 + st.camy), y1 = (s16)(y0 + p->h);
+    const SurfTile *t = s->wt, *e = t + s->nwt;
+    surf_cn = 0;
+    for (; t < e; t++)
+        if (t->x <= x1 && t->x + 32 > x0 && t->y < y1 && t->y + (s16)t->rows > y0) {
+            surf_ct[surf_cn++] = t;
+            if (surf_cn == SURF_CTN) return;
+        }
+}
+// A compiled shape (surface_data.h) at screen (x, y), its rows cut by the mask when given (by
+// surf_ct's tiles under surf_tc) and by the screen's sides, three 16-bit words a row.
 static void surf_spr(u8 id, s16 x, s16 y, const u8 *mask)
 {
     const SurfShape *s = &SURF_SHAPES[id];
     const u32 *d = SURF_ROWS + 3 * (u16)s->at;
     s16 xx = (s16)(x + s->lo), w0 = (s16)(xx >> 4), r = s->h;
     u16 sh = (u16)(xx & 15);
+    s16 td[SURF_CTN], ty[SURF_CTN];
     if (x + s->hi < 0 || xx >= RT_W) return;
     y = (s16)(y + s->y0);
     if (y < 0) { if (r <= -y) return; d += 3 * (u16)(-y); r = (s16)(r + y); y = 0; }
     if (y + r > RT_H) { if (y >= RT_H) return; r = (s16)(RT_H - y); }
+    if (surf_tc) {                       // the tiles' screen top, their left from word w0's
+        u8 c;
+        for (c = 0; c < surf_cn; c++) {
+            td[c] = (s16)(surf_ct[c]->x - st.camx - w0 * 16); ty[c] = (s16)(surf_ct[c]->y - st.camy);
+        }
+        mask = RT_NULL;
+    }
     for (; r > 0; r--, y++, d += 3) {
         u8 *ql = (u8 *)rt_light + SURF_SC_ROW(y), *qd = (u8 *)rt_dark + SURF_SC_ROW(y);
         const u8 *qm = mask ? mask + (u16)y * SURF_PB : RT_NULL;
@@ -136,6 +173,23 @@ static void surf_spr(u8 id, s16 x, s16 y, const u8 *mask)
         mw[0] = (u16)(M >> (16 + sh)); lw[0] = (u16)(Lv >> (16 + sh)); dw[0] = (u16)(Dv >> (16 + sh));
         mw[1] = (u16)(M >> sh); lw[1] = (u16)(Lv >> sh); dw[1] = (u16)(Dv >> sh);
         mw[2] = (u16)(M << (16 - sh)); lw[2] = (u16)(Lv << (16 - sh)); dw[2] = (u16)(Dv << (16 - sh));
+        if (surf_tc) {                   // the tiles' rows on words w0..w0+2: hi 0-1, lo 2
+            // (C: the same loop in inline asm cost 28c 7k more a frame and saved the fish 3.5k,
+            // ti-cycles on the Gariland pan, 2026-12-12)
+            u32 hi = 0, lo = 0;
+            u8 c;
+            for (c = 0; c < surf_cn; c++) {
+                u16 rr = (u16)(y - ty[c]);
+                s16 e = td[c];
+                u32 b;
+                if (rr >= surf_ct[c]->rows) continue;
+                b = surf_ct[c]->m[rr];
+                if (e > -32 && e < 32) hi |= e >= 0 ? b >> e : b << -e;
+                e = (s16)(e - 32);
+                if (e > -32) lo |= e >= 0 ? b >> e : b << -e;
+            }
+            mw[0] &= (u16)(hi >> 16); mw[1] &= (u16)hi; mw[2] &= (u16)(lo >> 16);
+        }
         for (k = 0; k < 3; k++) {
             s16 j = (s16)(w0 + k);
             u16 m = mw[k];
@@ -161,7 +215,8 @@ static void surf_plot(s16 x, s16 y, u8 v, const u8 *mask)
     u8 *l, *d, b;
     if ((u16)x >= RT_W || (u16)y >= RT_H) return;
     b = (u8)(0x80 >> (x & 7));
-    if (mask && !(mask[(u16)y * SURF_PB + (x >> 3)] & b)) return;
+    if (surf_tc) { if (!surf_tb(surf_ct[0], x, y)) return; }   // (an anchor's point: SURF_CT1)
+    else if (mask && !(mask[(u16)y * SURF_PB + (x >> 3)] & b)) return;
     l = (u8 *)rt_light + SURF_SC_ROW(y) + (x >> 3); d = (u8 *)rt_dark + SURF_SC_ROW(y) + (x >> 3);
     if (v & 1) *l |= b; else *l &= (u8)~b;
     if (v & 2) *d |= b; else *d &= (u8)~b;
@@ -282,7 +337,7 @@ static void fx_sparkle(Surf *s, u16 t, u8 every, u8 life, u8 cross)
         s16 x, y;
         if (h % every) continue;
         x = (s16)(WX(k) + (s16)(h % 9) - 4); y = (s16)(WY(k) + (s16)((h >> 3) % 5) - 2);
-        surf_plot(x, y, 0, s->wet);
+        SURF_CT1(k); surf_plot(x, y, 0, s->wet);
         if (t % life < cross) {
             surf_plot((s16)(x + 1), y, 0, s->wet); surf_plot((s16)(x - 1), y, 0, s->wet);
             surf_plot(x, (s16)(y + 1), 0, s->wet); surf_plot(x, (s16)(y - 1), 0, s->wet);
@@ -295,7 +350,7 @@ static void fx_stars(Surf *s, u16 t, u8 every)
     EACH_W(k, 1) {
         u16 u = (u16)(t + k * 8), slot = u / 24;
         if ((u16)(k + slot * 3) % every) continue;
-        surf_spr((u8)(SHP_STAR + (u % 24 < 10)), WX(k), WY(k), s->wet);
+        SURF_CT1(k); surf_spr((u8)(SHP_STAR + (u % 24 < 10)), WX(k), WY(k), s->wet);
     }
 }
 // the moon's column of dashes down the water, under the visible anchor nearest the middle
@@ -333,6 +388,7 @@ static void fx_fish(Surf *s, u16 t)
         if (f > 64) f = 64;
         x = (s16)(x0 + (s16)((s16)(x1 - x0) * (s16)f / 64));
         y = (s16)(y0 + (s16)((s16)(y1 - y0) * (s16)f / 64));
+        if (surf_tc) surf_ct_under(s, (u8)(SHP_FISH + (x1 < x0)), x, y);
         surf_spr((u8)(SHP_FISH + (x1 < x0)), x, y, s->wet);
     }
 }
@@ -355,7 +411,7 @@ static void fx_rain(Surf *s, u16 t, u8 every, u8 slow)
 static void fx_pads(Surf *s, u16 t)
 {
     u8 k;
-    EACH_W(k, 5) surf_spr(SHP_PAD, (s16)(WX(k) + (((t + k * 17) / 30) & 1)), WY(k), s->wet);
+    EACH_W(k, 5) SURF_CT1(k), surf_spr(SHP_PAD, (s16)(WX(k) + (((t + k * 17) / 30) & 1)), WY(k), s->wet);
 }
 static void fx_steam(Surf *s, u16 t)
 {
