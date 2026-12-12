@@ -4,7 +4,7 @@
 the linker's own dump of fftbat (ld-tigcc --dump: every symbol at its offset in the
 program image) turns the addresses into function names.
 
-    ti3ds_prof.py CORE.89g CHAPTER.89g DUMP [--keep DIR] [--walk KEYS] [--top 40] [--detail FN]
+    ti3ds_prof.py CORE.89g CHAPTER.89g DUMP [--keep DIR] [--walk KEYS | --auto SECONDS] [--top 40] [--detail FN]
 
 `make -C games/fft/campaign walk-prof` runs it on the packages it builds: the battle state
 at Orbonne's start is prepared once per build and cached (as real-check does, same cache),
@@ -12,7 +12,9 @@ DUMP is the fftbat link line run again with `--dump` (x/prof/fftbat.dump). The p
 found in RAM by its own bytes (it is unpacked at a heap address), so no base is guessed.
 Datasheet cycles are on: the counts are the real calculator's.
 
-What is profiled: Ramza's first Move, WALK from its first frame to its last. The busy-wait for the next frame shows up as its own function (time the
+What is profiled: Ramza's first Move, WALK from its first frame to its last; with --auto N,
+N emulated seconds of the AI playing both sides (real-check's pace scenario), which is where
+a change to the per-frame unit work shows (PROF_ARGS="--auto 60" on walk-prof). The busy-wait for the next frame shows up as its own function (time the
 calculator had to spare); everything else is the frame's work.
 """
 import argparse
@@ -187,11 +189,48 @@ def walk_profile(battle, keys):
         emu.stop()
 
 
+def auto_profile(battle, seconds):
+    """The AI playing both sides for `seconds` emulated seconds (real-check's auto scenario)."""
+    import struct
+    emu = t3.Emu.start(battle)
+    try:
+        emu.datasheet(True)
+        emu.find_state(); emu.watch_fft()
+        st = emu.snapshot()
+        bits = sum(1 << u['i'] for u in st['units'] if u['team'] == 'P')
+        emu.post(f'/mem?addr={emu.addr("auto_units")}', struct.pack('>H', bits))
+        ram = emu.mem(0, 0x40000)
+        jt = int.from_bytes(ram[0xC8:0xCC], 'big')
+        table = emu.mem(jt, 4 * 1558)
+        tick0, f0, frames = emu.read('tick'), emu.get('/status')['frames'], 0
+        emu.post(f'/load?addr={emu.addr("tick"):x}')
+        emu.post('/profile?on=1')
+        done = 0
+        while done < 60 * seconds and not emu.read('end'):
+            if emu.read('mode') == t3.mode('MENU') and emu.read('ai') == t3.ai('OFF'):
+                emu.post(f'/mem?addr={emu.addr("ai")}', bytes([t3.ai('THINK')]))
+                emu.post(f'/mem?addr={emu.addr("mode")}', bytes([t3.mode('BROWSE')]))
+            t = emu.read('tick'); emu.frames(60); done += 60
+            frames += (emu.read('tick') - t) & 0xFF
+        emu.post('/profile?on=0')
+        prof = emu.get('/profile')
+        prof['seconds'] = (emu.get('/status')['frames'] - f0) / 60
+        load = emu.load()
+        prof['ticks'] = load.get('period_ticks', [])
+        prof['load'] = {k: load.get(k) for k in ('frames', 'fps', 'busy_max', 'period_max', 'dropped', 'over_budget')}
+        emu.post('/profile?free=1')
+        ram = emu.mem(0, 0x40000)
+        return ram, prof, frames, table
+    finally:
+        emu.stop()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('core'); ap.add_argument('chapter'); ap.add_argument('dump')
     ap.add_argument('--keep', type=Path, default=Path('x/ti3ds-check'))
     ap.add_argument('--walk', default='', help='cursor keys to the tile; default: the longest of ti3ds_fft.WALK_CANDIDATES')
+    ap.add_argument('--auto', type=int, default=0, help='profile N seconds of the AI playing both sides instead of a walk')
     ap.add_argument('--top', type=int, default=40)
     ap.add_argument('--json', type=Path)
     ap.add_argument('--detail', action='append', default=[], help='a function: its hottest instructions, disassembled')
@@ -199,12 +238,15 @@ def main():
     syms, image, mask = parse_dump(a.dump)
     import ti3ds_check
     a.keep.mkdir(parents=True, exist_ok=True)
-    ram, prof, frames, table = walk_profile(ti3ds_check.prepare(a.core, a.chapter, a.keep), a.walk)
+    battle = ti3ds_check.prepare(a.core, a.chapter, a.keep)
+    ram, prof, frames, table = auto_profile(battle, a.auto) if a.auto else walk_profile(battle, a.walk)
     base = locate(ram, image, mask)
     by = symbolize(prof, base, syms, len(image), rom_symbols(table))
     total = prof['total']
     print(f'fftbat at {base:#07x}, {len(image)} bytes' if base is not None else 'fftbat NOT found in RAM')
-    print(f'walk: {prof["seconds"]:.2f} emulated s, {frames} game frames = {frames / prof["seconds"]:.1f} fps; '
+    if prof.get('load'):
+        print('load:', prof['load'])
+    print(f'{"auto" if a.auto else "walk"}: {prof["seconds"]:.2f} emulated s, {frames} game frames = {frames / prof["seconds"]:.1f} fps; '
           f'{total:,} cycles executed, {total / max(frames, 1):,.0f} per game frame')
     print('frame lengths in 256 Hz ticks (9 = 28.4 fps, 12 = 21.3 fps): '
           + ', '.join(f'{k}:{n}' for k, n in enumerate(prof['ticks']) if n))
