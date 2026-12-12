@@ -37,6 +37,14 @@ There is no allocator, eviction list, unbounded growth or per-character cache.
 The slots are replaced when another weapon/facing needs that swing phase and are
 invalidated during `game_init` before a reloaded bank can be consumed.
 
+**2026-12-11, native chapters:** the three slots share `ai_reflect` in the packed
+AI/Status union (`fft.c` Work, 1,296 of its 1,792 bytes) instead of Work of their
+own. Only AI weapon planning writes `ai_reflect` and only Status, equipment and map
+beats draw the panels, none of them during a swing, so `action_pose_start` empties
+the three keys and every swing (a reaction's too) decodes its blades again: at most
+three cold decodes, prepared one per wind-up frame as before. The keys stay outside
+the union.
+
 The compact camera review never draws these separate blades. Its cache fields and
 helpers are compiled out, so compact Work remains **22,762 bytes**, and its optional
 perspective geometry cache remains 20,284. The full tactical view+scene+Work total

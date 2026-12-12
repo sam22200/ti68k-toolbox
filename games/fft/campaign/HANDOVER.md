@@ -1586,6 +1586,18 @@ world map with the save written. The view's check is its size and magic:
 `save_world_valid` would have put 1.5 KB of validator into the PARTY image,
 which sizes the module zone.
 
+**2026-12-11: five Work tables out of the battle's RAM** (8,020 bytes). The band
+cache keeps two slots (`CORE_REACH_ARCHIVE.md`: the same cycles). The world-to-tile
+column table is read from the contour tail, now as wide as the core's axis, and rows
+through `grid_row` (`TILE_AT`); the tiles' x and z come from the descriptor's new
+`NODE_XZ` field (`chapter_desc.py`, 2 x MAP_N bytes, appended so no field moves).
+The rotation's spans, sort and grid live in `W->bg`, the kept screen copy a turn
+invalidates anyway (`RotScratch`, dropped with the effect's kept picture on every
+turn frame), and the blades share `ai_reflect` (`BLADE_CACHE.md`). ram-check:
+14,502 bytes free at Orbonne (from 6,406), 13,702 at Gariland (from 5,606). Not
+done: packing the window cache's two planes into one row, because a Turn-window row
+wider than `ORDER_WIDE` is clipped only at x = 160 and would write into the second plane.
+
 **The first key was wrong.** It was the picture and `x & 15`, on the assumption
 that most bodies have nothing in front of them -- drawn from the box probe
 running only 6 times in 90 frames. That inference was false: the probe is

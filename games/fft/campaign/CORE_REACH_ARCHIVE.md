@@ -50,7 +50,11 @@ rejected instead of decoded as noise. The conversion is idempotent and runs in
 across).
 
 Ship with `FFT_BAND_LZSA1`, `FFT_BAND_SHIFT 4` (16-row bands) and
-`FFT_BAND_SLOTS 4`. `FFT_RAW_VIEWS` keeps the raw R4 control, and the width-mask
+`FFT_BAND_SLOTS 2` (four until 2026-12-11: since the rings are drawn band by band,
+below, a pass reads at most two bands, and the reach run of `tools/profile_reach.py`
+-- scenario 61, 260 frames, ti-cycles -- measures 921,856 cycles opening the reach
+against 921,868 with four slots, 55.69 M against 55.70 M in all, same state hash;
+2,816 bytes back for the battle). `FFT_RAW_VIEWS` keeps the raw R4 control, and the width-mask
 review keeps it too, since the banded format carries no mask. A build flag that
 changes the format has to reach the module images as well (`FFT_MODULE_CFLAGS`):
 the cold chapter binding validates the views from inside a module, so a banded
