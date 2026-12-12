@@ -145,7 +145,11 @@ Python rebuild bit for bit on all 16 cases:
   (~0.1 s) after the camera stops.
 - RAM: the window mask (21 x 100 bytes, 2.1 KB) and the table (~0.5 KB), on top of the
   depth the battle already holds.
-- The fill is ~120 cycles per byte in C (two indexed loads, three plane reads, the loop
-  test on an absolute address). In asm it could reach roughly half; not written (asm only
-  on request).
-- Bench sources are scratch, not in git (`genz.py`, `zbench.c`).
+- The fill in C is ~120 cycles per byte (two indexed loads, three plane reads, the loop
+  test on an absolute address). **In asm (`zone_fill21_asm`, user's request 2026-12-12)**:
+  the four planes walked with `(An)+`, the table advanced by its stride, the second pair
+  skipped when its mask is empty, 21 byte columns unrolled: 72 / 88 cycles per byte, and
+  the fill falls from 241-259k to **161-170k** (-34 %), bit for bit the C on all 16 cases.
+  Whole window with it: Gariland low 366-398k, high 210-212k, Fovoham 204-308k. The loop
+  with a column counter (`dbra`) instead of the unrolling: 181-192k.
+- Bench sources are scratch, not in git (`genz.py`, `zbench.c`, `zfill21.s`).
