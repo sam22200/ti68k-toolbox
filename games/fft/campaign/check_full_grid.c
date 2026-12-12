@@ -117,9 +117,9 @@ static void cells(u8 floors)
     for(i=0;i<256;i++)key[i]=17;
     ZB(6);tile_order();ZE(6);
 #ifdef FFT_ARCHIVE_COLOURS
-    CHECK(W->count[17],0); // the final position256 wraps; all256 output IDs remain distinct
+    CHECK(ROTW->count[17],0); // the final position256 wraps; all256 output IDs remain distinct
 #else
-    CHECK(W->count[17],256);
+    CHECK(ROTW->count[17],256);
 #endif
     for(i=0;i<256;i++)CHECK(order[i],i);
     if(!floors) {

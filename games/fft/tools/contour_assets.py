@@ -94,7 +94,10 @@ def main():
     # Tables the engine used to compute into RAM at load (fft.c: dbl, tile_col/row, tile_x/z):
     # RAM is the chapters' scarcest resource. Maps are 10 tiles wide, up to 15 rows.
     table('dbl','u16',[256],[sum(0xC000>>(2*b) for b in range(8) if i&(0x80>>b)) for i in range(256)])
-    table('tile_col','u8',[10*28],[i//28 for i in range(10*28)])
+    # tile_col is world x or z -> the tile's column or row, i // 28, over the core's widest
+    # axis: chapters read rows through it too (fft.c TILE_AT), so Work holds no col/row.
+    axis=int(re.search(r'#define FFT_CORE_AXIS_MAX (\d+)',(HERE/'core_limits.h').read_text())[1])
+    table('tile_col','u8',[axis*28],[i//28 for i in range(axis*28)])
     table('tile_row','u8',[15*28],[i//28*10 for i in range(15*28)])
     table('tile_x','u8',[150],[i%10 for i in range(150)])
     table('tile_z','u8',[150],[i//10 for i in range(150)])

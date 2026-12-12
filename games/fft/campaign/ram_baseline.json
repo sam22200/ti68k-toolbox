@@ -2,17 +2,17 @@
  "seconds": 20,
  "maps": {
   "o (band 1)": {
-   "start_free": 6406,
-   "start_block": 6394,
-   "play_free": 6406,
-   "play_block": 6394,
+   "start_free": 14502,
+   "start_block": 14490,
+   "play_free": 14502,
+   "play_block": 14490,
    "end": ""
   },
   "g (band 2)": {
-   "start_free": 5606,
-   "start_block": 5594,
-   "play_free": 5606,
-   "play_block": 5594,
+   "start_free": 13702,
+   "start_block": 13690,
+   "play_free": 13702,
+   "play_block": 13690,
    "end": ""
   }
  }

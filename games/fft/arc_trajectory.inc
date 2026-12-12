@@ -9,7 +9,7 @@ static u8 arc_trace(const ArcFlight *f)
     core_arc_begin(&path,f->start,f->rise,f->curve);
     for(step=1;step<=64;step++){
         x+=f->dx;z+=f->dz;px=x>>6;pz=z>>6;py=core_arc_next(&path);
-        c=TILE_COL[px]+TILE_ROW[pz];
+        c=TILE_AT(px,pz);
         if(W->surface){
             if(surface_hit_layers(W->surface+((u16)c<<3),py,(W->surface_flags&SURFACE_HIT_UPPER)?2:1))return 255;
         }else{
