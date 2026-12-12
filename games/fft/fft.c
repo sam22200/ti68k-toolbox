@@ -241,8 +241,8 @@ static u16 vplane;                      // bytes of one plane of the unpacked ra
 #ifndef FFT_BAND_SHIFT
 #define FFT_BAND_SHIFT 4
 #endif
-#ifndef FFT_BAND_SLOTS
-#define FFT_BAND_SLOTS 4
+#ifndef FFT_BAND_SLOTS                 // 2 x 1,408 bytes: two slots freed for the map masks
+#define FFT_BAND_SLOTS 2               // (campaign/CORE_REACH_ARCHIVE.md, cost of 2 vs 4)
 #endif
 #define BAND_SHIFT FFT_BAND_SHIFT
 #define BAND_ROWS (1 << BAND_SHIFT)
@@ -316,6 +316,34 @@ typedef struct {                        // a unit's cover mask, and its covered 
 } Cover;
 typedef struct { s16 x, y; u8 depth; } Feet;   // a unit's feet (unit_feet)
 typedef struct { u8 *l, *d; s16 stride, ox, oy, x0, x1, y0, y1; } Dst;   // a drawing target
+#ifdef FFT_SHARED_ROTATION_WORK
+// The native rotation's scratch: polygon spans, the painter's sort, the projected grid.
+#ifdef FFT_TURN_LOWPOLY_NATIVE
+#define ROT_SPANS s16 span_l[RT_H + 8], span_r[RT_H + 8];
+#else
+#define ROT_SPANS s16 span_l[TH + 8], span_r[TH + 8];
+#endif
+#ifdef FFT_HALF_BUFFER
+#define ROT_HALF u8 half[2][TW / 8 * TH];
+#else
+#define ROT_HALF
+#endif
+#ifdef FFT_ARCHIVE_COLOURS
+#define ROT_SORT u8 count[256],key[MAP_NMAX];   // sort buckets/positions modulo256; all keys are clamped
+#else
+#define ROT_SORT u16 count[256];s16 key[MAP_NMAX];
+#endif
+#define ROT_FIELDS ROT_SPANS ROT_HALF ROT_SORT \
+    s16 gx[MAP_WMAX + 1][MAP_HMAX + 1], gy[MAP_WMAX + 1][MAP_HMAX + 1];
+// Shipping chapters keep it in W->bg, the kept copy of the screen (2,388 of its 4,000
+// bytes): a turn redraws every frame from the views, so the copy is invalid then anyway
+// and is remade once the view stands (render: bg_ok and the effect's kept picture dropped
+// when a turn is drawn). The textured and perspective turns use W->bg for their own points.
+#if defined(FFT_ARCHIVE_COLOURS) && !defined(FFT_TURN_TEXTURE) && !defined(FFT_EXPLORATION)
+#define FFT_ROT_IN_BG
+typedef struct { ROT_FIELDS } RotScratch;
+#endif
+#endif
 typedef struct {
 #ifdef FFT_ACTOR_BANK
     ACTOR_FIELDS
@@ -336,7 +364,9 @@ typedef struct {
     u8 wrot, wdepth;
 #ifndef FFT_COMPACT_UI
     u8 blade_k[3];                      // one unique frame + 1 per swing phase; zero invalid
+#ifndef FFT_PACKED_PANELS               // packed: with ai_reflect below, reset at each swing
     u32 blade[3][3][WEAPON_SH];         // three decoded blades, big-endian bytes on both hosts
+#endif
 #endif
     Feet feet[UNIT_CAPACITY];           // its feet (unit_feet) for its tile and the
     u16 feet_k[UNIT_CAPACITY];           // view (cell | rot << 8 | 0x8000; 0: none)
@@ -433,7 +463,7 @@ typedef struct {
     const CoreGrid *grid;               // NULL: current dense lower-floor descriptor
     const u8 *node_x,*node_z;           // map-owned coordinate planes; source indices stay separate
 #endif
-#if !defined(FFT_TABLES_ARCHIVED) || defined(FFT_CHAPTER)
+#if !defined(FFT_TABLES_ARCHIVED) && !defined(FFT_CHAPTER)   // chapters: the descriptor's NODE_XZ
     u8 tx[MAP_NMAX], tz[MAP_NMAX];
 #endif
     u8 hs[MAP_NMAX], hl[MAP_NMAX], hw[MAP_NMAX];
@@ -448,7 +478,7 @@ typedef struct {
 #else
     u8 top[MAP_N];              // a tile's column for a projectile (FFT: its height x 12);
 #endif
-#if !defined(FFT_TABLES_ARCHIVED) || defined(FFT_CHAPTER)
+#if !defined(FFT_TABLES_ARCHIVED)
     u8 col[MAP_WMAX * 28], row[MAP_HMAX * 28];    // world x, z -> the tile's column, z * MAP_W
 #endif
     // the AI (fft.c § the AI): per tile the sets (1: can stop there, 2: to act from), the danger,
@@ -477,7 +507,11 @@ typedef struct {
             u8 ai_er,ai_ar,ai_ranged,ai_weapon;u16 ai_use;s16 ai_base;
             s16 ai_panel_bonus[9][UNIT_CAPACITY];
             u16 ai_panel_left;u8 ai_panel_at,ai_reflect_hands;
-            u8 ai_reflect[MAP_NMAX][7];s16 ai_proc_gain[2][UNIT_CAPACITY];
+            // The blades of the swing being drawn (weapon_frame): only AI weapon planning
+            // writes ai_reflect and Status/equipment/beats the panels, none of them during
+            // a swing, and action_pose_start empties blade_k (1,296 bytes of Work).
+            union {u8 ai_reflect[MAP_NMAX][7];u32 blade[3][3][WEAPON_SH];};
+            s16 ai_proc_gain[2][UNIT_CAPACITY];
             u8 ab_j,ab_self,ab_walk;
         };
     };
@@ -583,22 +617,9 @@ typedef struct {
     union {
     u8 bk[BK_N][2][SC_BYTES_MAX] __attribute__((aligned(2)));
     #endif
-        struct {
-#ifdef FFT_TURN_LOWPOLY_NATIVE
-    s16 span_l[RT_H + 8], span_r[RT_H + 8];
-#else
-    s16 span_l[TH + 8], span_r[TH + 8];
-#endif
-#ifdef FFT_HALF_BUFFER
-    u8 half[2][TW / 8 * TH];
-#endif
-#ifdef FFT_ARCHIVE_COLOURS
-    u8 count[256],key[MAP_NMAX];      // sort buckets/positions modulo256; all keys are clamped
-#else
-    u16 count[256];s16 key[MAP_NMAX];
-#endif
-    s16 gx[MAP_WMAX + 1][MAP_HMAX + 1], gy[MAP_WMAX + 1][MAP_HMAX + 1];
-        };
+    #ifndef FFT_ROT_IN_BG
+        struct { ROT_FIELDS };
+    #endif
     #ifndef FFT_ARCHIVE_COLOURS
     };
     #endif
@@ -635,6 +656,9 @@ typedef struct {
 #if defined(__m68k__) && defined(FFT_CHAPTER) && MOD_CORE
 // malloc's hidden handle also belongs to the maximum AMS heap block.
 typedef char SceneWorkFitsAmsBlock[(SC_BUFFER_BYTES+sizeof(Work)+MB_SHIFT_N*sizeof(BodyShift)+2UL<=65520UL)?1:-1];
+#endif
+#ifdef FFT_ROT_IN_BG
+typedef char RotScratchFitsBg[sizeof(RotScratch) <= sizeof(((Work *)0)->bg) ? 1 : -1];
 #endif
 #ifdef FFT_CHAPTER
 // What nav_reserve(MAP_N, 2) takes for the map that is loaded: 16 + 4 bytes a node. It is
@@ -840,23 +864,30 @@ static u16 status_set_id(u8 i, u8 row)
                                         // 183,052 -- 51,134 the MOD_MOVEMENT call, 94,838
                                         // the spread, 37,080 the unit and tree exclusions
 #define FACE_K 50
-#define span_l (W->span_l)
-#define span_r (W->span_r)
+#ifdef FFT_ROT_IN_BG
+#define ROTW ((RotScratch *)(void *)W->bg)   // the rotation's scratch (RotScratch)
+#else
+#define ROTW W
+#endif
+#define span_l (ROTW->span_l)
+#define span_r (ROTW->span_r)
 #define bfs_from (W->from)
-#define half (W->half)
+#define half (ROTW->half)
 #ifdef FFT_TABLES_ARCHIVED                 // in the archive tail (tools/contour_assets.py)
 #define dbl CONTOUR_REF_dbl
-#ifdef FFT_CHAPTER
-#define TILE_COL (W->col)
-#define TILE_ROW (W->row)
-#else
 #define TILE_COL CONTOUR_REF_tile_col
+#ifdef FFT_CHAPTER                          // the row through the map's own z * MAP_W (1,008 B of Work)
+#define TILE_AT(px, pz) (TILE_COL[px] + W->grid_row[TILE_COL[pz]])
+#else
 #define TILE_ROW CONTOUR_REF_tile_row
 #endif
 #else
 #define dbl (W->dbl)
 #define TILE_COL (W->col)
 #define TILE_ROW (W->row)
+#endif
+#ifndef TILE_AT                             // world x, z -> the tile's index
+#define TILE_AT(px, pz) (TILE_COL[px] + TILE_ROW[pz])
 #endif
 #ifdef FFT_CHAPTER
 #define TILE_X (W->node_x)
@@ -866,26 +897,26 @@ static u16 status_set_id(u8 i, u8 row)
 #define TILE_Z (W->tz)
 #endif
 #define order (W->order)
-#define key (W->key)
+#define key (ROTW->key)
 // Stable counting sort. At <=256 nodes, byte starts/increments wrap only at
 // the end (or for a sole256-node bucket whose start is correctly zero).
 static void tile_order(void)
 {
     u16 i,total=0;
 #ifdef FFT_ARCHIVE_COLOURS
-    u8 *cnt=W->count;
+    u8 *cnt=ROTW->count;
 #else
-    u16 *cnt=W->count;
+    u16 *cnt=ROTW->count;
 #endif
-    memset(cnt,0,sizeof W->count);
+    memset(cnt,0,sizeof ROTW->count);
     for(i=0;i<MAP_N;i++)cnt[key[i]]++;
     for(i=0;i<256;i++){u16 n=cnt[i];cnt[i]=total;total+=n;}
     for(i=0;i<MAP_N;i++)order[cnt[key[i]]++]=(u8)i;
 }
 
 
-#define gx (W->gx)
-#define gy (W->gy)
+#define gx (ROTW->gx)
+#define gy (ROTW->gy)
 #define HUD_L ((u8 *)W->hud[0])
 #ifdef FFT_PACKED_PANELS
 #define HUD_D HUD_L
@@ -3555,7 +3586,7 @@ static void chapter_grid(void)
     if(CD(MAP_SCRIPT))for(i=0;i<cdesc[CD(MAP_SCRIPT)+1];i++)*M.chapter_story_after|=cdesc[CD(MAP_SCRIPT)+4+8*i]&1;
 #endif
     W->surface_flags=(W->surface_flags&SURFACE_TERRAIN)|surface_profile(W->surface,MAP_N);
-    W->node_x=W->tx;W->node_z=W->tz;
+    W->node_x=cdesc+CD(NODE_XZ);W->node_z=W->node_x+MAP_N;   // read in place (chapter_desc.py)
     grid_tables();
     for (i = 0; i < MAP_N; i++) {
         const Tile *t = &map_tiles[i];
@@ -8453,6 +8484,12 @@ void game_render(void)
         copy_view();                            // exploration fits one TI variable: retain the
                                                 // old view while the next one unpacks
 #else
+#ifdef FFT_ROT_IN_BG
+        W->bg_ok = W->bg_part = 0;              // draw_turn's scratch is W->bg (RotScratch)
+#ifdef FFT_FX_KEEP
+        fx_keep_on = 0;
+#endif
+#endif
         ZB(7); draw_turn(); ZE(7);
 #endif
         ZB(8); unpack_view((st.rot + st.turn) & 3); ZE(8);

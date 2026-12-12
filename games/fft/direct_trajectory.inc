@@ -72,7 +72,7 @@ static u8 FFT_DIRECT_NAME(u8 a, u8 t)
         x += dx; y += dy; z += dz;
         px = (s16)(x >> 16); pz = (s16)(z >> 16); py = (s16)(y >> 16);
         if (py <= 0 || (u16)px >= MAP_W * 28 || (u16)pz >= MAP_H * 28) continue;
-        c = (u8)(TILE_COL[px] + TILE_ROW[pz]);
+        c = (u8)TILE_AT(px, pz);
 #ifdef FFT_CHAPTER
         if(W->surface) {
             if(surface_hit_layers(W->surface+((u16)c<<3),py,(W->surface_flags&SURFACE_HIT_UPPER)?2:1))return FFT_DIRECT_BLOCKED;

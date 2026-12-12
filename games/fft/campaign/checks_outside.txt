@@ -25,7 +25,6 @@ campaign-prerequisites-check untriaged
 campaign-prerequisites-native-check untriaged
 campaign-traps-check untriaged
 campaign-traps-native-check untriaged
-chapter1-monster-battle-check untriaged
 charge-check untriaged
 charge-source-check untriaged
 common-check untriaged

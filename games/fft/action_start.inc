@@ -4,6 +4,9 @@ static void action_pose_start(u8 a,u8 t)
     Unit *ua=&st.unit[a],*ut=&st.unit[t];
     s16 dx=(s16)ut->x-ua->x,dz=(s16)ut->z-ua->z;
     st.atk=a;st.tgt=t;st.act_t=0;st.mode=M_ACT;
+#ifdef FFT_PACKED_PANELS
+    memset(W->blade_k,0,sizeof W->blade_k);    // the blades share ai_reflect (fft.c Work)
+#endif
     st.crit=st.push=0;st.dmg=st.self=0;st.gain=st.lvup=st.jpg=0;
 #ifdef FFT_CHAPTER
     st.hand=0;

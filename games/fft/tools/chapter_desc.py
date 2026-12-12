@@ -77,7 +77,8 @@ WON = {'opening': 1, 'campaign': 2}
 SAVE_IDS = ('DEFEND_ID', 'EQUIP_CHANGE_ID', 'EQUIP_CHANGE_POS')
 FIELDS = [f for f, _ in NUMBERS] + [f for f, _ in IGFX] + [f for f, _, _ in TABLES] + \
     ['WATER', 'MAP_SCRIPT', 'RAMZA', 'UNIT_K', 'GFX_PORTRAIT', 'GFX_CHEMIST', 'START',
-     'PARTY', 'WON', 'LOCATION'] + list(SAVE_IDS) + ['DRAW_BASIC', 'UNIT_COUNT', 'UNIT_REWARDS', 'SOURCE_MAP']
+     'PARTY', 'WON', 'LOCATION'] + list(SAVE_IDS) + ['DRAW_BASIC', 'UNIT_COUNT', 'UNIT_REWARDS', 'SOURCE_MAP',
+     'NODE_XZ']
 NAMES = {'opening': 'ffod', 'campaign': 'ffgd'}
 
 
@@ -223,6 +224,13 @@ def build(chapter):
         body += struct.pack('>H', len(SCRIPT[chapter]))
         for seq in SCRIPT[chapter]:
             body += struct.pack('>4B2h', *seq)
+    # NODE_XZ: every tile's x, then every tile's z (MAP_N bytes each), read in place as the
+    # battle's TILE_X/TILE_Z (fft.c chapter_grid): 512 bytes of Work the descriptor holds instead.
+    if len(body) & 1:
+        body.append(0)
+    fields['NODE_XZ'] = len(body)
+    w, h = fields['MAP_W'], fields['MAP_H']
+    body += bytes(i % w for i in range(w * h)) + bytes(i // w for i in range(w * h))
     fields['RAMZA'], fields['UNIT_K'] = RAMZA[chapter], UNIT_K[chapter]
     fields['START'] = START[chapter]
     fields['PARTY'], fields['WON'], fields['LOCATION'] = PARTY[chapter], WON[chapter], LOCATION[chapter]
