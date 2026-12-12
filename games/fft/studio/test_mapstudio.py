@@ -161,11 +161,11 @@ def main():
         assert [cm[i] for i in ('1', '7', '38', '45')] == ['water', 'water', 'zone', 'zone'], 'surface effects need masks'
         assert [cm[i] for i in ('2', '15', '24d', '44', '48', '52b')] == [False] * 6, 'baked, particles, rows: none'
         ch = {e['id']: e['held'] for lst in fx.catalogue()['menus'].values() for e in lst}
-        assert [ch[i] for i in ('1', '15', '36', '38')] == [True] * 4, 'water and zone effects stop on a scroll'
+        assert [ch[i] for i in ('3', '7', '12', '34', '38')] == [True] * 5, 'water and zone effects stop on a scroll'
         assert [ch[i] for i in ('2', '4', '8', '30', '52b')] == [False] * 5, 'baked water and chimneys keep going'
-        pl = {e['id']: e['pan_live'] for e in fx.catalogue()['menus']['fx_water']}
-        assert [ch[i] for i in fx.PAN_LIVE] == [False] * 6 and all(pl[i] for i in fx.PAN_LIVE), \
-            'the light particles go on (alone, surface.inc SN_TILE)'
+        wl = {e['id']: e for e in fx.catalogue()['menus']['fx_water']}
+        assert not any(ch[i] for i in fx.PAN_LIVE + fx.PAN_LIGHT) and all(wl[i]['pan_live'] for i in fx.PAN_LIVE) \
+            and all(wl[i]['pan_light'] for i in fx.PAN_LIGHT), 'the tile-cut effects go on, whole or lightened'
         ms.ask(g, 'effects')
         fx.propose(g, sets)
         assert not [y for mm, y in ms.asks() if mm == g], 'the proposals close the request'

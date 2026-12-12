@@ -134,6 +134,27 @@ cursor walks the camera). `-DSURF_PROF` adds zones 40-53 around each mask step.
   tiles (15-30 % of their pixels wrong by their anchor's tile) and stay held, like every
   area effect. The Studio marks the six "✓ vivant au scroll", and "❄" again when the
   map's list also holds a plane effect.
+- **Lightened while scrolling** (user, 2026-12-12: "not 100 % of the effect"). `SN_PAN`
+  effects stay live during a pan, degraded, and draw in full again once the camera stands:
+  - white textures 1, 11, 5, 5b, 32 are drawn straight through the visible tiles' rows,
+    with no plane at all (`surf_twhite`, asm: the tile row rotated by `ror`, the texture
+    pre-rotated per word parity in `surf_tx`; one row in two while moving). Added per pan
+    frame: effect 1 47k (C 68k), 5 44k (C 80k), same TI checksum.
+  - particles 9, 9b, 23, 25, 25b, 27b keep one in three while moving, 9c and 37 one in two,
+    33 one in four, 36 one in six (`surf_pan_mul`), cut by their anchor's tile and the
+    neighbours their shape meets (`SurfTile.nb`, up to 8 within one tile; `surf_ct_near`).
+    Still frames read the plane as before (33 and 37 read no mask at all); the stop frame
+    holds once for the cut.
+  - while the camera moves, every `SN_TILE`/`SN_PAN` effect uses its tiles even when a
+    held plane effect shares the map, so mixing them no longer holds the light ones.
+  Worst pan frame on the carrier (no effect: 303k): 9c 317k, 9b/25/25b 341k, 9 345k,
+  5 348k, 5b/32 348k, 15 348k, 27b 349k, 1/11 349k, 23 350k, 33 353k, 36 357k, 37 358k.
+  Pixels: `surface-fx-test` draws the 20 tile-cut effects both ways (tiles at full count
+  vs the plane): 0 pixels differ. Left over 360k: 33 and 36's still frames (their full
+  draw, 189k and 238k, unchanged) and 37's last two frames of the cursor's walk after the
+  pan (364k, against 418k before). The Studio marks them "◐ allégé au scroll"
+  (`effects.py` `PAN_LIGHT`). Still held: water 3, 3b, 3c, 7, 10, 10b, 10c, 10e,
+  10f, 12, 17, 18, 19b, 26, 27, 29, 29b, 31, 34, 35, and the zone effects 38-45.
 - **Gating.** `SURF_HAS_EDGE/NEAR/ZONE/ZPTS` follow `SURF_USE`, so a chapter without
   terrain effects carries no zone code. Water effects add 0.4-1.4 KB each, the
   particle family ~2.9 KB once, a terrain effect 3.2-3.7 KB: a chapter with several

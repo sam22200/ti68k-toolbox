@@ -136,17 +136,20 @@ def needs_mask(e, menu):
     return 'water' if menu == 'fx_water' else 'zone'
 
 
-# Light particles cut by their own tiles with no water plane (surface.inc SN_TILE): they stay
-# live while the camera moves (worst Gariland pan frame 325-352k, ti-cycles 2026-12-12), unless
-# another chosen effect needs the plane (a held water effect, a zone effect): then they hold too.
-PAN_LIVE = ('15b', '19', '24d', '24e', '28c', '28d')
+# While the camera moves (surface.inc surf_frame, ti-cycles on the Gariland pan 2026-12-12):
+# PAN_LIVE draw whole, cut by their own tiles (SN_TILE: worst pan frame 325-352k);
+# PAN_LIGHT draw lightened (SN_PAN): scales and caustics one row in two (348-352k), the
+# particles one in two to six (342-358k). Every other water effect holds until the camera
+# stands (the water cut alone is 73k, a pan frame ~300k without effects).
+PAN_LIVE = ('15', '15b', '19', '24d', '24e', '28c', '28d')
+PAN_LIGHT = ('1', '11', '5', '5b', '32', '9', '9b', '9c', '23', '25', '25b', '27b', '33', '36', '37')
 
 
 def held_on_scroll(e, menu):
     """True when the battle hides the effect while the camera moves (surface.inc surf_frame):
-    every water effect but the baked ones and PAN_LIVE (a pan frame is already ~300k without
-    them, the water cut alone 73k: measured 2026-12-12), and every effect on a zone mask."""
-    return (menu == 'fx_water' and e['cycles'] > 0 and e['id'] not in PAN_LIVE) \
+    every water effect but the baked ones, PAN_LIVE and PAN_LIGHT, and every effect on a
+    zone mask."""
+    return (menu == 'fx_water' and e['cycles'] > 0 and e['id'] not in PAN_LIVE + PAN_LIGHT) \
         or needs_mask(e, menu) == 'zone'
 
 
@@ -154,7 +157,7 @@ def catalogue():
     """The two menus for a client, the zones and the budget."""
     return dict(menus={k: [dict(zip(FIELDS, i), mask=needs_mask(dict(zip(FIELDS, i)), k),
                                 held=held_on_scroll(dict(zip(FIELDS, i)), k),
-                                pan_live=i[0] in PAN_LIVE) for i in lst]
+                                pan_live=i[0] in PAN_LIVE, pan_light=i[0] in PAN_LIGHT) for i in lst]
                        for k, lst in MENUS.items()},
                 zones=ZONE_FR, peak_free=PEAK_FREE, mean_free=MEAN_FREE, limit=LIMIT)
 

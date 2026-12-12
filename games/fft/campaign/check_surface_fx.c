@@ -77,19 +77,21 @@ static void turn_view(void)
     for (; n; n--) { sw_step(K_F5); for (f = 0; f < 90; f++) sw_step(0); }
 }
 
-// A particle effect cut by its own tiles (SN_TILE: no plane) draws the plane's pixels: drawn
-// both ways over the same screen in the four views, cameras around the board's and a clock
-// run long enough for every fish's trip, the plane lent for the test; the pixels that differ.
+// An effect cut by its own tiles (SN_TILE: no plane; SN_PAN: while the camera moves, here at
+// full count and every row) draws the plane's pixels: drawn both ways over the same screen in
+// the four views, cameras around the board's and a clock run long enough for every fish's
+// trip, the plane lent for the test when the effect has none; the pixels that differ.
 static unsigned tile_cut(unsigned id)
 {
     static u8 l0[RT_DRAW_BYTES], d0[RT_DRAW_BYTES], l1[RT_DRAW_BYTES], d1[RT_DRAW_BYTES];
     static u8 plane[SURF_PLANE];
     unsigned r, f, bad = 0, i;
+    u8 lent = 0;
     s16 cx = st.camx, cy = st.camy, dx, dy;
     for (r = 0; r < 4; r++) {
         if (r) { sw_step(K_F5); for (f = 0; f < 90; f++) sw_step(0); cx = st.camx; cy = st.camy; }
-        if (!surf || !surf->npts || surf->wet) return 1000000;
-        surf->wet = plane;
+        if (!surf || !surf->npts) return 1000000;
+        if (!surf->wet) { surf->wet = plane; lent = 1; }
         memcpy(l0, rt_light, RT_DRAW_BYTES); memcpy(d0, rt_dark, RT_DRAW_BYTES);
         for (dy = -32; dy <= 32; dy = (s16)(dy + 16)) for (dx = -48; dx <= 48; dx = (s16)(dx + 12)) {
             u16 t;
@@ -110,7 +112,8 @@ static unsigned tile_cut(unsigned id)
         }
         st.camx = cx; st.camy = cy;
         memcpy(rt_light, l0, RT_DRAW_BYTES); memcpy(rt_dark, d0, RT_DRAW_BYTES);
-        surf->wet_ok = 0; surf->wet = RT_NULL;
+        surf->wet_ok = 0;
+        if (lent) surf->wet = RT_NULL;
     }
     return bad;
 }
@@ -154,7 +157,8 @@ int main(int argc, char **argv)
                lab, st.camx, st.camy, st.rot, surf ? surf->nwt : 0, surf ? surf->npts : 0,
                surf ? surf->nzpts[0] + surf->nzpts[1] + surf->nzpts[2] : 0, wet, edge, nearp, zone,
                surf ? surf->bytes : 0, drawn, changed);
-        if (surf && (surf_needs((u8)id) & SN_TILE)) {
+        if (surf && ((surf_needs((u8)id) & SN_TILE)
+                     || (surf_needs((u8)id) & (SN_PAN | SN_WET)) == (SN_PAN | SN_WET))) {
             unsigned bad = tile_cut(id);
             printf("%-4s cut by its tiles while panning: %u pixels differ from the plane's\n", lab, bad);
             if (bad) { printf("FAIL %s: its tiles do not cut it as the plane does\n", lab); failures++; }
