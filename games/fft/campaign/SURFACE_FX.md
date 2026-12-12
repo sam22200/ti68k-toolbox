@@ -96,15 +96,22 @@ cursor walks the camera). `-DSURF_PROF` adds zones 40-53 around each mask step.
   8.7k -> 4.7k, the zone table 110k (now two 55k halves). Tiles cost ~17k each.
 - **Budget.** One mask step per frame, after the effects' own draw cost (`draw_k`,
   the sum of `SURF_COSTS`) is reserved out of `W->left`; near water is four steps
-  (sideways, then vertical passes 1, 2, 4), the zone table two. The cut after a camera
-  move always runs, or the effect would draw on the old place.
+  (sideways, then vertical passes 1, 2, 4), the zone table two. The water cut waits
+  for the camera to stand (below), then runs whatever the budget, alone in its frame.
 - **Near water fixed**: the vertical passes cascaded downward and covered everything
   under the water; they are now a symmetric dilation limited to the water's rows +-7
   (effects 34/35 look different: review before shipping them).
 - **Peaks** (board): 0 361k, 38 385k, 7 403k (the frame of the cut + edge), 34 always
-  over (its draw alone is 215k). **A pan with water effect 1 is 400-495k** (the base
-  Move pan is already 300-357k, the cut adds ~73k and the draw ~50k): open question,
-  slow down or hold the effect still while the camera moves.
+  over (its draw alone is 215k).
+- **Water effects stop while the camera scrolls** (user, 2026-12-12). A pan frame is
+  already 300-357k without them (the scene's shift); the cut alone is 73k and the
+  cheapest draw 23k, so every animated water effect put pans at 400-650k. A moving
+  camera now clears `wet_ok` and nothing is cut or drawn; the first still frame cuts,
+  the next draws (the zones already waited for a still camera). Measured on the pan
+  carrier: effects 1, 24d and 5 leave the same three frames over 360k as no effect
+  at all (the battle's start). The Studio marks them "❄ coupé au scroll"
+  (`effects.py` `held_on_scroll`). The weather effects that read no zone plane (47,
+  47b, 47c, 49, 44, 48, 52b) still draw during a pan.
 - **Gating.** `SURF_HAS_EDGE/NEAR/ZONE/ZPTS` follow `SURF_USE`, so a chapter without
   terrain effects carries no zone code. Water effects add 0.4-1.4 KB each, the
   particle family ~2.9 KB once, a terrain effect 3.2-3.7 KB: a chapter with several
