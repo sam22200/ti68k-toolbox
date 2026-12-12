@@ -26,7 +26,7 @@ static u8 window_label(char *s)
 static void make_window(void)
 {
 
-    u16 *l = W->win[0], *d = W->win[1];
+    u16 *l = WIN_PLANE(0), *d = WIN_PLANE(1);
     const Unit *u = &st.unit[W->win_k[2]];
     u8 r, i, k = W->win_n++, m = W->win_k[0], c = C_BLACK;
     char s[28];

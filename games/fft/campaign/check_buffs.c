@@ -135,12 +135,12 @@ static void reflected_status(void)
 static u32 window_hash(void)
 {
     u32 h=17;u8 p,y,x;for(p=0;p<2;p++)for(y=0;y<WIN_ROWS;y++)for(x=0;x<8;x++)
-        h=(h<<1|h>>31)^((u8 *)W->win[p])[y*RT_PBYTES+x];return h;
+        h=(h<<1|h>>31)^((u8 *)WIN_PLANE(p))[y*RT_PBYTES+x];return h;
 }
 static void window_seed(void)
 {
     u8 p,y,x;for(p=0;p<2;p++)for(y=0;y<WIN_ROWS;y++)for(x=0;x<8;x++)
-        ((u8 *)W->win[p])[y*RT_PBYTES+x]=x+17*y+31*p;
+        ((u8 *)WIN_PLANE(p))[y*RT_PBYTES+x]=x+17*y+31*p;
 }
 static void same_windows(void)
 {

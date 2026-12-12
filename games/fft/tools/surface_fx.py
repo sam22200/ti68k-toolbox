@@ -47,8 +47,11 @@ def ids_header():
 
 
 def cost_k(fid):
-    """What effect fid costs a frame, in thousands of cycles (the catalogue's price on the
-    bench's reference screen; a rare gust costs its whole price while it blows)."""
+    """What effect fid costs a frame, in thousands of cycles: measured on the TI in Gariland's
+    battle (effects.TI_K), else the catalogue's price on the bench's reference screen; a rare
+    gust costs its whole price while it blows."""
+    if fid in effects.TI_K:
+        return effects.TI_K[fid]
     for menu in (effects.WATER, effects.WEATHER):
         for e in menu:
             if e[0] == fid:

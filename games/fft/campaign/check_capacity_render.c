@@ -96,6 +96,9 @@ void game_scenario(u16 scenario)
     ko_board=0;
     capacity_source_scenario(61);
     if(!W)return;
+#ifdef CAP_SURF
+    st.dbg_surf=CAP_SURF;      // --surf: a surface effect forced, the DEBUG page's way
+#endif
 #ifdef CAP_FX_LIVE
     st.ai=AI_OFF;st.open_stage=st.open_fade=st.banner=0;st.turn=0;
 #endif

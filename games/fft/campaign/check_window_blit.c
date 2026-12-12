@@ -8,16 +8,17 @@
 #endif
 #include "../../../runtime/core/rt.h"
 #include "../base.inc"
-static u16 cache[2][RT_PSIZE/2],planes[2][RT_PSIZE/2],expected[2][RT_PSIZE/2];
+static u16 cache[RT_PSIZE/2],planes[2][RT_PSIZE/2],expected[2][RT_PSIZE/2];
 void *rt_light=planes[0],*rt_dark=planes[1];
-static struct {u16 *win[2];u8 win_h,win_w;} work,*W=&work;
+static struct {u16 *win;u8 win_h,win_w;} work,*W=&work;
+#define WIN_PLANE(p) ((u16 *)((u8 *)W->win + 16 * (p)))   // fft.c's packing: both planes in one row
 #include "../window_blit.inc"
 static u16 failures,checks;static u32 digest=17;
 static void trials(void)
 {
     // A window ends on a word: as many words as it covers, against the right edge.
     static const u8 widths[]={64,52,34,17,1,65,88,112};
-    u8 k,p,r,x,end;u16 at;W->win[0]=cache[0];W->win[1]=cache[1];W->win_h=41;
+    u8 k,p,r,x,end;u16 at;W->win=cache;W->win_h=41;
     for(k=0;k<sizeof widths;k++) {
         W->win_w=widths[k];memset(cache,0,sizeof cache);
         end=(u8)((W->win_w+15)&~15);
@@ -30,7 +31,7 @@ static void trials(void)
             for(p=0;p<2;p++) {
                 u8 color=(u8)(r==0||r==W->win_h-1||((r+x+p)&3)==0);
                 at=(u16)r*RT_PBYTES+(x>>3);
-                if(color)((u8 *)cache[p])[at]|=bit;
+                if(color)((u8 *)WIN_PLANE(p))[at]|=bit;
                 at=(u16)(r+51)*RT_PBYTES+20-(end>>3)+(x>>3);
                 ((u8 *)expected[p])[at]&=(u8)~bit;
                 if(color)((u8 *)expected[p])[at]|=bit;

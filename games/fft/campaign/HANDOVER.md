@@ -1597,6 +1597,13 @@ turn frame), and the blades share `ai_reflect` (`BLADE_CACHE.md`). ram-check:
 14,502 bytes free at Orbonne (from 6,406), 13,702 at Gariland (from 5,606). Not
 done: packing the window cache's two planes into one row, because a Turn-window row
 wider than `ORDER_WIDE` is clipped only at x = 160 and would write into the second plane.
+**Done 2026-12-12** (1,410 bytes of Work): light in bytes 0-13 of a row, dark in
+16-29 (`WIN_PLANE(p)`, `fft.c`); the window layouts' default text limit is
+`ORDER_WIDE` instead of 160 (a window ends by x = 112, so nothing reaches the other
+plane), a Turn row stops at the frame's inner edge (10 px), an enemy's before its
+diamond (14 px) as before, and the cache is cleared by one `memset`. A long action
+name in the Turn list now stops at the frame instead of running past it.
+`MOD_RESULTS` is 9,648 bytes, `MOD_ZONE` 9,702 -> 9,654 (`zone_baseline.json`).
 
 **The first key was wrong.** It was the picture and `x & 15`, on the assumption
 that most bodies have nothing in front of them -- drawn from the box probe

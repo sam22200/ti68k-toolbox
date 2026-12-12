@@ -102,7 +102,7 @@ static void trials(void)
             u8 plane,row,column;
             for(plane=0;plane<2;plane++)for(row=0;row<W->win_h;row++)
                 for(column=0;column<8;column++)
-                    digest=(digest<<1|digest>>31)^((const u8 *)W->win[plane])[row*RT_PBYTES+column];
+                    digest=(digest<<1|digest>>31)^((const u8 *)WIN_PLANE(plane))[row*RT_PBYTES+column];
         }
         CHECK(known(U_RAMZA,st.skill),0x196+st.skill);
         rt_prev=0;rt_keys=k<7?K_DOWN:k>7&&k<15?K_UP:0;

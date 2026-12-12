@@ -53,11 +53,12 @@ def main():
     ap.add_argument('--fx-baked',action='store_true',help="and with FFT_FX_BAKED: the decoder's own baked frames instead of the procedural primitive (games/fft/fx_baked.inc)")
     ap.add_argument('--fx-banks',action='store_true',help="and with FFT_FX_BANKS: the ability's decoded bank out of the archive, blitted frame by frame, instead of a recorded program -- what every ripped effect ships as (games/fft/fx_baked.inc)")
     ap.add_argument('--fx-cutaway',action='store_true',help='and with FFT_FX_CUTAWAY_ALWAYS: the map is a flat field and only the two units the action concerns are drawn, for the whole wash')
+    ap.add_argument('--surf',type=int,metavar='N',help='with FFT_SURFACE and surface effect N (surface_ids.h) forced; the module banks (--module-dir) must carry it')
     ap.add_argument('--report-only',action='store_true',help='print the peak instead of asserting it: for measuring a change before deciding what the budget should be')
     ap.add_argument('--fx-image',action='store_true',help='build the NATIVE carrier with FFT_FX_IMAGE, so the shapes run from MOD_FX in the execution zone while the PC keeps them in the program: the checksum comparison is then a check of the zone call itself')
     ap.add_argument('--fx-keep',action='store_true',help='and with FFT_FX_KEEP, which keeps the finished picture across an effect instead of rebuilding it every frame (games/fft/fx_keep.inc)')
     ap.add_argument('--profile-zones',action='store_true',help='enable renderer component zones in the private carrier; instrumented timings are diagnostic')
-    ap.add_argument('--case',action='append',choices=('board','rotations','status-last','equipment-last','monster-ko','monster-ko-morph','monster-ko-transition','monster-body','battle-menu','battle-act','battle-fx'),
+    ap.add_argument('--case',action='append',choices=('board','rotations','status-last','equipment-last','monster-ko','monster-ko-morph','monster-ko-transition','monster-body','battle-menu','battle-act','battle-fx','pan'),
                     help='select affected cases; default is the original four-case certification')
     ap.add_argument('--ko-bank',type=Path,help='private FKO1 bank for the monster-ko case')
     ap.add_argument('--body-bank',type=Path,help='FMB1 bank for the monster-body case; the synthetic creatures of check_monster_body.py by default (games/fft/tools/monster_body_assets.py builds a real one)')
@@ -86,6 +87,7 @@ def main():
         ap.error('Static menu carriers must be selected separately from gameplay/Status cases')
     groups=[]
     if wanted&{'battle-menu','battle-act','battle-fx'}:groups.append('-DCAP_MENU')
+    if args.surf is not None:groups+=['-DFFT_SURFACE','-DCAP_SURF=%d'%(args.surf+1)]
     if args.fx_stasis:groups.append('-DCAP_FX_STASIS')
     if args.fx_abil:groups.append('-DCAP_FX_ABIL=%d'%int(args.fx_abil,0))
     if wanted&{'status-last','equipment-last'}:groups.append('-DCAP_STATUS')
@@ -134,12 +136,13 @@ def main():
             files['ffmb']=data/'ffmb.89y'
         empty=out/'none.keys';empty.write_text('0\n')
         rotations=out/'rotate.keys';rotations.write_text('12 F5\n13\n50 F1\n51\n')
+        pan=out/'pan.keys';pan.write_text('4 A\n5\n12 RIGHT\n45\n50 DOWN\n85\n')   # Move, then the cursor walked: the camera follows
         for label,scenario,frames,keys in (('board',0,90,empty),('rotations',0,100,rotations),
                                          ('status-last',1,100,empty),('equipment-last',2,100,empty),
                                          ('monster-ko',3,60,empty),('monster-ko-morph',4,60,empty),
-                                         ('monster-ko-transition',5,60,empty),('monster-body',1000+args.body_job if args.body_job else 5+args.bodies,90,empty),('battle-menu',0,90,empty),('battle-act',1,90,empty),('battle-fx',2,90,empty)):
+                                         ('monster-ko-transition',5,60,empty),('monster-body',1000+args.body_job if args.body_job else 5+args.bodies,90,empty),('battle-menu',0,90,empty),('battle-act',1,90,empty),('battle-fx',2,90,empty),('pan',0,90,pan)):
             if args.case and label not in args.case:continue
-            if label.startswith('monster-')and not args.case:continue
+            if(label.startswith('monster-')or label=='pan')and not args.case:continue
             pc=run([out/'render',scenario,frames,keys,out/(label+'-pc.png')],data)
             command=[ROOT/'tools/bin/ti-cycles','--arg',scenario,'--frames',frames,'--max',3000,
                      '--keys',keys,'--png',out/(label+'-native.png')]

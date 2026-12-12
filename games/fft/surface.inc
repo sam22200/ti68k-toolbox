@@ -17,6 +17,14 @@
 // The kernels are x/fxbench/opt2.inc's, measured under ti-cycles (RESULTS.md), on the
 // game's planes: a mask plane of 20-byte rows (RT_W / 8) against the screen's 30-byte ones.
 #include "surface_ids.h"
+#ifdef SURF_PROF                         // a measurement build only: zones 40-47 under ti-cycles
+#include "../../tools/m68kbench/bench.h"
+#define SZB(n) BENCH_BEGIN(n)
+#define SZE(n) BENCH_END(n)
+#else
+#define SZB(n)
+#define SZE(n)
+#endif
 #include "surface_data.h"
 
 #define SURF_MAX 8                       // effects on one battle
@@ -24,21 +32,38 @@
 #define SURF_PLANE (SURF_PB * RT_H)
 #define SURF_COLS 21                     // the zone's window byte columns (168 px: 160 + a shift)
 #define SURF_PTS 64                      // particle anchors kept (water tiles', zone tiles')
-#define SURF_TILE_K 16                   // a water tile's visible top made (k cycles)
-#define SURF_CUT_K 30                    // the water plane cut for a new window
-#define SURF_ZROWS 25                    // zone rows made in one go
-#define SURF_ZONE_K 55                   // ...and what they cost
+// What the mask work costs, in k cycles, measured under ti-cycles on Gariland (38 water tiles in
+// view, check_capacity_render.py --surf N, 2026-12-12); W->left is charged these.
+#define SURF_BEGIN_K 56                  // the block made (the height thirds)
+#define SURF_TILE_K 17                   // a water tile's visible top made (its cover test)
+#define SURF_CUT_K 75                    // the water plane cut for a new window
+#define SURF_EDGE_K 96                   // ...and its shore
+#define SURF_NEAR_K 90                   // a step of the near-water plane (surf_near)
+#define SURF_TAB_K 55                    // half a zone's table for the window (surf_ztab)
+#define SURF_ZROWS 10                    // zone rows made in one go
+#define SURF_ZONE_K 47                   // ...and what they cost
+#define SURF_ZTAB ((SURF_COLS * (u16)(MAP_W + MAP_H) + 1) & ~1)   // the table, even
+#define SURF_ZBUF 24                     // a zone row: 21 bytes + the shift's reads (six longs)
 
 // The effects a build carries: MOD_SURF's image only the chapter map's (campaign/data/
 // surface_set.h, tools/chapter_desc.py: two u32 masks over the catalogue numbers), so its RAM
 // grows with what the Studio chose; every other build the whole catalogue.
-#if defined(FFT_MODULE)
+#if defined(SURF_SET0)                   // a bench's own set (FFT_MODULE_CFLAGS)
+#elif defined(FFT_MODULE)
 #include "campaign/data/surface_set.h"
 #else
 #define SURF_SET0 0xFFFFFFFFUL
 #define SURF_SET1 0xFFFFFFFFUL
 #endif
 #define SURF_USE(id) ((id) < 32 ? (SURF_SET0 >> (id)) & 1 : (SURF_SET1 >> ((id) - 32)) & 1)
+// The masks only the set's effects read: an image without them leaves their code out (most maps
+// pick water effects only, a terrain one rarely).
+#define SURF_HAS_EDGE (SURF_USE(SURF_7) || SURF_USE(SURF_31))
+#define SURF_HAS_NEAR (SURF_USE(SURF_34) || SURF_USE(SURF_35))
+#define SURF_HAS_ZONE (SURF_USE(SURF_38) || SURF_USE(SURF_39) || SURF_USE(SURF_40) || SURF_USE(SURF_42) \
+                       || SURF_USE(SURF_43) || SURF_USE(SURF_45) || SURF_USE(SURF_46))
+#define SURF_HAS_ZPTS (SURF_HAS_ZONE || SURF_USE(SURF_47) || SURF_USE(SURF_47B) || SURF_USE(SURF_47C) \
+                       || SURF_USE(SURF_49))
 
 // what each effect reads
 #define SN_WET 1                         // the water plane
@@ -62,7 +87,8 @@ typedef struct {
     u8 rot, zrot;                        // orientation of the water tiles, of the zones (0xFF: none)
     u8 lo, hi;                           // forced zones: the dry tiles' height thirds
     u8 wet_ok, near_ok, zone_ok;         // planes cut for (camx, camy) / (zx, zy)
-    u8 zone_i, zrow;                     // zone being made, its next row
+    u8 zone_i, zrow, ztab_i, ztab_h;     // zone being made, its next row; the zone the table is for, its next half
+    u16 draw_k;                          // the effects' draws a frame (k cycles: kept free of mask work)
     u8 wy0, wy1;                         // the water plane's rows holding bits
     u16 nwt, cap, wi;                    // water tiles kept, room, next node to look at
     u16 t;                               // the effects' clock (frames drawn)
@@ -155,7 +181,7 @@ static u8 surf_begin(void)
     if (surf_force) {
         if (!SURF_USE(surf_force - 1)) return 0;   // not in this build (MOD_SURF: the map's own)
         s.n = 1; s.fx[0] = (u8)(surf_force - 1); s.zone[0] = surf_force_zone;
-        if (s.fx[0] == SURF_52B) { s.zone[0] = 3; s.cells[0] = surf_chimneys(); }
+        if (SURF_USE(SURF_52B) && s.fx[0] == SURF_52B) { s.zone[0] = 3; s.cells[0] = surf_chimneys(); }
     } else {
         if (!CD(SURF_FX)) return 0;
         b = cdesc + CD(SURF_FX);
@@ -175,11 +201,13 @@ static u8 surf_begin(void)
         if (s.zone[i] == 3) z = 3;
         else z = s.zone[i] && (s.zbits[s.zone[i]] || surf_force) ? s.zone[i] : 0;
         s.zone[i] = z;
-        if (z < 3 && (k & SN_ZONE)) s.zneed |= (u8)(1 << z);
-        if (z < 3 && (k & SN_ZPTS)) s.zpneed |= (u8)(1 << z);
+        if (SURF_HAS_ZONE && z < 3 && (k & SN_ZONE)) s.zneed |= (u8)(1 << z);
+        if (SURF_HAS_ZPTS && z < 3 && (k & SN_ZPTS)) s.zpneed |= (u8)(1 << z);
         need |= k;
     }
     if (!s.n) return 0;
+    if (!SURF_HAS_EDGE) need &= (u8)~SN_EDGE;
+    if (!SURF_HAS_NEAR) need &= (u8)~SN_NEAR;
     for (i = 0; i < MAP_N; i++) nw += map_tiles[i].water != 0;
     if (s.zneed && nw) need |= SN_WET;   // the zones lose the water tops
     if (!nw) need &= (u8)~(SN_WET | SN_EDGE | SN_NEAR | SN_WPTS);
@@ -189,7 +217,7 @@ static u8 surf_begin(void)
     nplanes += (need & SN_NEAR) != 0;
     if (!(need & SN_WET)) nw = 0;
     bytes = (u16)(sizeof(Surf) + (u16)nw * sizeof(SurfTile) + (u16)nplanes * SURF_PLANE
-                  + (s.zneed ? SURF_COLS * (u16)(MAP_W + MAP_H) + SURF_COLS + 1 : 0));
+                  + (s.zneed ? SURF_ZTAB + SURF_ZBUF : 0));
     surf = (Surf *)malloc(bytes);
     if (!surf) return 0;
     {
@@ -202,21 +230,23 @@ static u8 surf_begin(void)
         if (need & SN_EDGE) { surf->edge = p; p += SURF_PLANE; }
         if (need & SN_NEAR) { surf->near = p; p += SURF_PLANE; }
         for (z = 0; z < 3; z++) if ((s.zneed >> z) & 1) { surf->zp[z] = p; p += SURF_PLANE; }
-        if (s.zneed) { surf->ztab = p; p += SURF_COLS * (u16)(MAP_W + MAP_H); surf->zbuf = p; }
+        if (s.zneed) { surf->ztab = p; p += SURF_ZTAB; surf->zbuf = p; }
         surf->camx = surf->zx = surf->lx = 0x7FFF;
+        for (i = 0; i < s.n; i++) surf->draw_k = (u16)(surf->draw_k + surf_costs[s.fx[i]]);
     }
-    surf_heights();
+    if (SURF_HAS_ZPTS) surf_heights();
     return 1;
 }
 
 // The forced zones' thresholds: the thirds of the dry tiles' heights (as effects.heights).
 static void surf_heights(void)
 {
-    u16 i, n = 0, k = 0;
+    u16 i, n = 0, k = 0, hist[256];       // one pass (a pass per height cost 240k cycles)
     u8 h, lo = 0xFF, hi = 0xFF;
-    for (i = 0; i < MAP_N; i++) n += !map_tiles[i].water;
+    memset(hist, 0, sizeof hist);
+    for (i = 0; i < MAP_N; i++) if (!map_tiles[i].water) { n++; hist[map_tiles[i].stand]++; }
     for (h = 0; h < 255 && hi == 0xFF; h++) {   // the first heights a third, two thirds reach
-        for (i = 0; i < MAP_N; i++) k += !map_tiles[i].water && map_tiles[i].stand == h;
+        k += hist[h];
         if (lo == 0xFF && k * 3 >= n) lo = h;
         if (k * 3 >= 2 * n) hi = h;
     }
@@ -270,83 +300,346 @@ static u8 surf_tiles(u8 rot, s16 budget)
     return 1;
 }
 
-// The rows a plane holds bits on, for the kernels to skip the rest.
-static void surf_rows(const u8 *p, u8 *y0, u8 *y1)
+// The planes hold big-endian words (bit 31 of a long the leftmost pixel): native on the TI,
+// bytes in that order on the PC. A mask and the screen compare as they are; a pattern, a
+// shift or a shape is worked in the big-endian value and stored back through SURF_NAT.
+#ifdef __m68k__
+#define SURF_NAT(w) (w)
+#else
+static u32 SURF_NAT(u32 w) { return w >> 24 | (w >> 8 & 0xFF00UL) | (w << 8 & 0xFF0000UL) | w << 24; }
+#endif
+
+// The masks' three hot loops in 68000 (the PC runs the C beside them). Verified by the capacity
+// carrier with a forced effect: the TI binary's screen equals the PC's (check_capacity_render.py
+// --surf N), and surface-fx-test checks the C against the Studio.
+#ifdef __m68k__
+// rows tile rows ORed in, a long per row (q even), or a byte and a long (q odd)
+static void __attribute__((noinline)) surf_or_rows(const u32 *m, u8 *q, u16 rows, u16 sh)
 {
-    u8 y, a = RT_H, z = 0;
-    for (y = 0; y < RT_H; y++, p += SURF_PB) {
-        const PlaneWord *q = (const PlaneWord *)p;
-        if (q[0] | q[1] | q[2] | q[3] | q[4]) { if (a == RT_H) a = y; z = (u8)(y + 1); }
-    }
-    *y0 = a; *y1 = z;
+    register const u32 *a0 asm("%a0") = m;
+    register u8 *a1 asm("%a1") = q;
+    register u16 d0 asm("%d0") = (u16)(rows - 1);
+    register u16 d2 asm("%d2") = sh;
+    if ((u16)(u32)q & 1)
+        asm volatile(
+            "1:\tmove.l\t(%%a0)+,%%d1\n"
+            "\tlsr.l\t%%d2,%%d1\n"
+            "\trol.l\t#8,%%d1\n"                       /* the top byte, alone, at the odd byte */
+            "\tor.b\t%%d1,(%%a1)\n"
+            "\tclr.b\t%%d1\n"
+            "\tor.l\t%%d1,1(%%a1)\n"
+            "\tlea\t20(%%a1),%%a1\n"
+            "\tdbra\t%%d0,1b\n"
+            : "+a"(a0), "+a"(a1), "+d"(d0) : "d"(d2) : "d1", "memory", "cc");
+    else
+        asm volatile(
+            "1:\tmove.l\t(%%a0)+,%%d1\n"
+            "\tlsr.l\t%%d2,%%d1\n"
+            "\tor.l\t%%d1,(%%a1)\n"
+            "\tlea\t20(%%a1),%%a1\n"
+            "\tdbra\t%%d0,1b\n"
+            : "+a"(a0), "+a"(a1), "+d"(d0) : "d"(d2) : "d1", "memory", "cc");
+}
+
+// n columns of a zone row: per column, each depth pair's mask through its diagonal's table byte
+// (a diagonal >= nd: none), the table a column (nd bytes) on
+static void __attribute__((noinline)) surf_zcols(const u8 *e, const u8 *tab, u8 *q, u16 n,
+                                                 u16 s1, u16 s2, u16 s3, u16 nd)
+{
+    register const u8 *a0 asm("%a0") = e;
+    register const u8 *a1 asm("%a1") = tab;
+    register u8 *a2 asm("%a2") = q;
+    register u16 d0 asm("%d0") = (u16)(n - 1);
+    register u32 d1 asm("%d1") = s1;
+    register u32 d2 asm("%d2") = s2;
+    register u32 d3 asm("%d3") = s3;
+    register u16 d6 asm("%d6") = nd;
+    asm volatile(
+        "\tmoveq\t#0,%%d5\n"                           /* the diagonal: its high bytes stay 0 */
+        "1:\tmoveq\t#0,%%d7\n"
+        "\tmove.b\t(%%a0,%%d1.l),%%d4\n"
+        "\tjbeq\t2f\n"
+        "\tmove.b\t(%%a0),%%d5\n"
+        "\tcmp.w\t%%d6,%%d5\n"
+        "\tjbcc\t2f\n"
+        "\tand.b\t(%%a1,%%d5.w),%%d4\n"
+        "\tmove.b\t%%d4,%%d7\n"
+        "2:\tmove.b\t(%%a0,%%d3.l),%%d4\n"
+        "\tjbeq\t3f\n"
+        "\tmove.b\t(%%a0,%%d2.l),%%d5\n"
+        "\tcmp.w\t%%d6,%%d5\n"
+        "\tjbcc\t3f\n"
+        "\tand.b\t(%%a1,%%d5.w),%%d4\n"
+        "\tor.b\t%%d4,%%d7\n"
+        "3:\tmove.b\t%%d7,(%%a2)+\n"
+        "\taddq.l\t#1,%%a0\n"
+        "\tadda.w\t%%d6,%%a1\n"
+        "\tdbra\t%%d0,1b\n"
+        : "+a"(a0), "+a"(a1), "+a"(a2), "+d"(d0)
+        : "d"(d1), "d"(d2), "d"(d3), "d"(d6)
+        : "d4", "d5", "d7", "memory", "cc");
+}
+
+// A shore row: o = c & ~(c with its four neighbours), five longs, the left and right bits carried
+// across the longs by addx / roxr; up and dn the rows above and below (all ones at the screen's
+// edges: no constraint there). o was cleared: a long of no water is skipped.
+static const u32 surf_ones[5] = { 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL };
+static void __attribute__((noinline)) surf_edge_row(const u32 *c, const u32 *up, const u32 *dn, u32 *o)
+{
+    register const u32 *a0 asm("%a0") = c;
+    register const u32 *a1 asm("%a1") = up;
+    register const u32 *a2 asm("%a2") = dn;
+    register u32 *a3 asm("%a3") = o;
+    asm volatile(
+        "\tmoveq\t#0,%%d0\n"                           /* the long before */
+        "\tmove.l\t(%%a0)+,%%d1\n"                     /* this one */
+        "\tmoveq\t#4,%%d7\n"
+        "1:\tmoveq\t#0,%%d2\n"                         /* the long after (none after the fifth) */
+        "\ttst.w\t%%d7\n"
+        "\tjbeq\t2f\n"
+        "\tmove.l\t(%%a0)+,%%d2\n"
+        "2:\ttst.l\t%%d1\n"
+        "\tjbeq\t3f\n"
+        "\tmove.l\t%%d1,%%d3\n"
+        "\tmove.l\t%%d2,%%d4\n"
+        "\tadd.l\t%%d4,%%d4\n"                         /* X: the next long's first pixel */
+        "\taddx.l\t%%d3,%%d3\n"                        /* the right neighbours */
+        "\tmove.l\t%%d0,%%d4\n"
+        "\tlsr.l\t#1,%%d4\n"                           /* X: the long before's last pixel */
+        "\tmove.l\t%%d1,%%d5\n"
+        "\troxr.l\t#1,%%d5\n"                          /* the left neighbours */
+        "\tand.l\t%%d5,%%d3\n"
+        "\tand.l\t%%d1,%%d3\n"
+        "\tand.l\t(%%a1),%%d3\n"
+        "\tand.l\t(%%a2),%%d3\n"
+        "\tnot.l\t%%d3\n"
+        "\tand.l\t%%d1,%%d3\n"
+        "\tmove.l\t%%d3,(%%a3)\n"
+        "3:\taddq.l\t#4,%%a1\n"
+        "\taddq.l\t#4,%%a2\n"
+        "\taddq.l\t#4,%%a3\n"
+        "\tmove.l\t%%d1,%%d0\n"
+        "\tmove.l\t%%d2,%%d1\n"
+        "\tdbra\t%%d7,1b\n"
+        : "+a"(a0), "+a"(a1), "+a"(a2), "+a"(a3)
+        :
+        : "d0", "d1", "d2", "d3", "d4", "d5", "d7", "memory", "cc");
+}
+
+// A near row: each byte ORed with its two neighbours, five longs
+static void __attribute__((noinline)) surf_near_row(const u32 *c, u32 *o)
+{
+    register const u32 *a0 asm("%a0") = c;
+    register u32 *a1 asm("%a1") = o;
+    asm volatile(
+        "\tmoveq\t#0,%%d0\n"
+        "\tmove.l\t(%%a0)+,%%d1\n"
+        "\tmoveq\t#4,%%d7\n"
+        "1:\tmoveq\t#0,%%d2\n"
+        "\ttst.w\t%%d7\n"
+        "\tjbeq\t2f\n"
+        "\tmove.l\t(%%a0)+,%%d2\n"
+        "2:\tmove.l\t%%d1,%%d3\n"
+        "\tmove.l\t%%d1,%%d4\n"
+        "\tlsr.l\t#8,%%d4\n"
+        "\tor.l\t%%d4,%%d3\n"
+        "\tmove.l\t%%d1,%%d4\n"
+        "\tlsl.l\t#8,%%d4\n"
+        "\tor.l\t%%d4,%%d3\n"
+        "\tmoveq\t#0,%%d4\n"
+        "\tmove.b\t%%d0,%%d4\n"
+        "\tror.l\t#8,%%d4\n"                           /* the long before's last byte, first */
+        "\tor.l\t%%d4,%%d3\n"
+        "\tmove.l\t%%d2,%%d4\n"
+        "\trol.l\t#8,%%d4\n"
+        "\tand.l\t#255,%%d4\n"                         /* the long after's first byte, last */
+        "\tor.l\t%%d4,%%d3\n"
+        "\tmove.l\t%%d3,(%%a1)+\n"
+        "\tmove.l\t%%d1,%%d0\n"
+        "\tmove.l\t%%d2,%%d1\n"
+        "\tdbra\t%%d7,1b\n"
+        : "+a"(a0), "+a"(a1)
+        :
+        : "d0", "d1", "d2", "d3", "d4", "d7", "memory", "cc");
+}
+
+// rows rows of a plane ORed with the rows d below (up: ascending, from a) or above (down:
+// descending, a the end of the rows written): five longs a row
+#define SN_OR5(m) m m m m m
+static void __attribute__((noinline)) surf_or_sweep(PlaneWord *a, const PlaneWord *b, u16 rows, u8 down)
+{
+    register PlaneWord *a0 asm("%a0") = a;
+    register const PlaneWord *a1 asm("%a1") = b;
+    register u16 d1 asm("%d1") = (u16)(rows - 1);
+    if (down)
+        asm volatile("1:\n" SN_OR5("\tmove.l\t-(%%a1),%%d0\n\tor.l\t%%d0,-(%%a0)\n") "\tdbra\t%%d1,1b\n"
+                     : "+a"(a0), "+a"(a1), "+d"(d1) : : "d0", "memory", "cc");
+    else
+        asm volatile("1:\n" SN_OR5("\tmove.l\t(%%a1)+,%%d0\n\tor.l\t%%d0,(%%a0)+\n") "\tdbra\t%%d1,1b\n"
+                     : "+a"(a0), "+a"(a1), "+d"(d1) : : "d0", "memory", "cc");
+}
+#undef SN_OR5
+
+// A zone row to the screen: zb (24 bytes, even) shifted left by sh, the water w taken out, into
+// o -- five longs, each the long rotated by sh merged with the next under -1 << sh (cv_rows)
+static const u32 surf_dry[5];
+#define SZ_LONG "\tmove.l\t(%%a0)+,%%d7\n\trol.l\t%%d2,%%d7\n\teor.l\t%%d7,%%d6\n\tand.l\t%%d5,%%d6\n" \
+    "\teor.l\t%%d7,%%d6\n\tmove.l\t(%%a2)+,%%d4\n\tnot.l\t%%d4\n\tand.l\t%%d4,%%d6\n" \
+    "\tmove.l\t%%d6,(%%a1)+\n\tmove.l\t%%d7,%%d6\n"
+static void __attribute__((noinline)) surf_zrow(const u8 *zb, u8 *o, const u8 *w, u16 sh)
+{
+    register const u8 *a0 asm("%a0") = zb;
+    register u8 *a1 asm("%a1") = o;
+    register const u8 *a2 asm("%a2") = w;
+    register u16 d2 asm("%d2") = sh;
+    register u32 d5 asm("%d5") = 0xFFFFFFFFUL << sh;
+    asm volatile(
+        "\tmove.l\t(%%a0)+,%%d6\n"
+        "\trol.l\t%%d2,%%d6\n"
+        SZ_LONG SZ_LONG SZ_LONG SZ_LONG SZ_LONG
+        : "+a"(a0), "+a"(a1), "+a"(a2)
+        : "d"(d2), "d"(d5)
+        : "d4", "d6", "d7", "memory", "cc");
+}
+#undef SZ_LONG
+#endif
+
+// The rows of [a, z) a plane holds bits on, for the kernels to skip the rest.
+static void surf_rows(const u8 *p, u8 a, u8 z, u8 *y0, u8 *y1)
+{
+    const PlaneWord *q;
+    for (q = (const PlaneWord *)(p + (u16)a * SURF_PB); a < z && !(q[0] | q[1] | q[2] | q[3] | q[4]);
+         a++, q = (const PlaneWord *)((const u8 *)q + SURF_PB)) ;
+    for (q = (const PlaneWord *)(p + (u16)(z - 1) * SURF_PB); z > a && !(q[0] | q[1] | q[2] | q[3] | q[4]);
+         z--, q = (const PlaneWord *)((const u8 *)q - SURF_PB)) ;
+    *y0 = a < z ? a : RT_H; *y1 = a < z ? z : 0;
 }
 
 // The water plane for the window at (cx, cy): every kept tile's rows ORed in at their
-// screen place (~1.2k a tile), then its shore when an effect reads it.
-static void surf_cut(s16 cx, s16 cy)
+// screen place, then its shore when an effect reads it. A diamond's row is 23 px at most and
+// its low byte always empty (SURF_DIAMOND): a long per row (a byte and a long at an odd byte),
+// unclipped away from the sides.
+static void __attribute__((noinline)) surf_cut(s16 cx, s16 cy)
 {
     Surf *s = surf;
     u8 *p = s->wet;
     u16 i;
-    memset(p, 0, SURF_PLANE);
+    s16 y0 = RT_H, y1 = 0;
+    SZB(48); memset(p, 0, SURF_PLANE); SZE(48);
+    SZB(49);
     for (i = 0; i < s->nwt; i++) {
         const SurfTile *w = &s->wt[i];
-        s16 x = (s16)(w->x - cx), y = (s16)(w->y - cy), r, j0 = (s16)(x >> 3), sh = (s16)(x & 7);
+        s16 x = (s16)(w->x - cx), y = (s16)(w->y - cy), r = 0, re = w->rows, j0 = (s16)(x >> 3);
+        u8 sh = (u8)(x & 7), *q;
+        const u32 *m;
         if (x <= -32 || x >= RT_W || y <= -12 || y >= RT_H) continue;
-        for (r = 0; r < w->rows; r++, y++) {
-            u32 m = w->m[r];
-            u8 *q, b[5];
-            s16 j;
-            if ((u16)y >= RT_H || !m) continue;
-            b[0] = (u8)(m >> (24 + sh)); b[1] = (u8)(m >> (16 + sh)); b[2] = (u8)(m >> (8 + sh));
-            b[3] = (u8)(m >> sh); b[4] = (u8)(sh ? m << (8 - sh) : 0);
-            q = p + (u16)y * SURF_PB;
-            for (j = 0; j < 5; j++)
-                if ((u16)(j0 + j) < SURF_PB) q[j0 + j] |= b[j];
-        }
-    }
-    surf_rows(p, &s->wy0, &s->wy1);
-    if (s->edge) {                       // the shore: water with a 4-neighbour that is not
-        u8 *e = s->edge, y;
-        memset(e, 0, SURF_PLANE);
-        for (y = s->wy0; y < s->wy1; y++) {
-            const u8 *c = p + (u16)y * SURF_PB;
-            u8 *o = e + (u16)y * SURF_PB, j;
-            for (j = 0; j < SURF_PB; j++) {
-                u8 v = c[j], in;
-                if (!v) continue;
-                in = (u8)(v & (u8)(v << 1 | (j + 1 < SURF_PB ? c[j + 1] >> 7 : 0))
-                           & (u8)(v >> 1 | (j ? c[j - 1] << 7 : 0)));
-                if (y) in &= c[j - SURF_PB];
-                if (y + 1 < RT_H) in &= c[j + SURF_PB];
-                o[j] = (u8)(v & ~in);
+        if (y < 0) r = (s16)-y;
+        if (y + re > RT_H) re = (s16)(RT_H - y);
+        if (y + r < y0) y0 = (s16)(y + r);
+        if (y + re > y1) y1 = (s16)(y + re);
+        m = w->m + r;
+        q = p + (u16)(y + r) * SURF_PB + j0;
+        if (r >= re) continue;
+        if (j0 >= 0 && j0 <= SURF_PB - 4 - (j0 & 1)) {           // unclipped
+#ifdef __m68k__
+            surf_or_rows(m, q, (u16)(re - r), sh);
+#else
+            if (!(j0 & 1))                                       // even: one long (the plane's even)
+                for (; r < re; r++, m++, q += SURF_PB) *(PlaneWord *)q |= SURF_NAT(*m >> sh);
+            else                                                 // odd: a byte, then a long
+                for (; r < re; r++, m++, q += SURF_PB) {
+                    u32 h = *m >> sh;
+                    q[0] |= (u8)(h >> 24); *(PlaneWord *)(q + 1) |= SURF_NAT(h << 8);
+                }
+#endif
+        } else {
+            for (; r < re; r++, m++, q += SURF_PB) {
+                u32 h = *m >> sh;
+                s16 j;
+                for (j = 0; j < 4; j++, h <<= 8)
+                    if ((u16)(j0 + j) < SURF_PB) q[j] |= (u8)(h >> 24);
             }
         }
     }
+    SZE(49);
+    surf_rows(p, (u8)y0, (u8)(y1 > y0 ? y1 : y0), &s->wy0, &s->wy1);
+    SZB(50);
+    if (SURF_HAS_EDGE && s->edge) {      // the shore: water with a 4-neighbour that is not
+        PlaneWord *e = (PlaneWord *)s->edge;
+        const PlaneWord *c = (const PlaneWord *)p;
+        u8 y, k;
+        memset(e, 0, SURF_PLANE);
+        for (y = s->wy0; y < s->wy1; y++) {
+            const PlaneWord *row = c + (u16)y * (SURF_PB / 4);
+            PlaneWord *o = e + (u16)y * (SURF_PB / 4);
+#ifdef __m68k__
+            surf_edge_row(row, y ? row - SURF_PB / 4 : surf_ones, y + 1 < RT_H ? row + SURF_PB / 4 : surf_ones, o);
+            (void)k;
+#else
+            u32 pv = 0, v = SURF_NAT(row[0]);  // a long a step (big-endian values), its neighbours'
+            for (k = 0; k < SURF_PB / 4; k++) {    // edge bits carried across
+                u32 nx = k + 1 < SURF_PB / 4 ? SURF_NAT(row[k + 1]) : 0, in;
+                if (v) {
+                    in = SURF_NAT((v << 1 | nx >> 31) & (v >> 1 | pv << 31)) & row[k];
+                    if (y) in &= row[k - SURF_PB / 4];
+                    if (y + 1 < RT_H) in &= row[k + SURF_PB / 4];
+                    o[k] = row[k] & ~in;
+                }
+                pv = v; v = nx;
+            }
+#endif
+        }
+    }
+    SZE(50);
     s->camx = cx; s->camy = cy; s->wet_ok = 1; s->near_ok = 0;
 }
 
-// Within 8 px of the water (mist and mirage over the water and its banks): the plane spread
-// 8 px sideways then 8 rows up and down. Made once the camera stops.
+// Within 8 px of the water (mist and mirage over the water and its banks): the plane spread a
+// byte sideways, then 1, 2 and 4 rows up and down (7 in all). Made once the camera stops, a
+// step a frame (near_ok: the steps done, SURF_NEAR_DONE all): ~90k sideways, ~50k a pass.
+#define SURF_NEAR_DONE 4
 static void surf_near(void)
 {
     Surf *s = surf;
-    u8 *n = s->near, y, j, k;
-    const u8 *w = s->wet;
-    memset(n, 0, SURF_PLANE);
-    for (y = 0; y < RT_H; y++) {          // sideways: a byte and its neighbours, 8 px
-        const u8 *c = w + (u16)y * SURF_PB;
-        u8 *o = n + (u16)y * SURF_PB;
-        for (j = 0; j < SURF_PB; j++) o[j] = (u8)(c[j] | (j ? c[j - 1] : 0) | (j + 1 < SURF_PB ? c[j + 1] : 0));
-    }
-    for (k = 0; k < 3; k++) {            // up and down: 1, 2 then 4 rows (8 in all)
-        u8 d = (u8)(1 << k);
-        for (y = 0; y + d < RT_H; y++) {
-            u8 *a = n + (u16)y * SURF_PB, *b = a + (u16)d * SURF_PB;
-            for (j = 0; j < SURF_PB; j++) { u8 v = (u8)(a[j] | b[j]); a[j] = v; b[j] |= v; }
+    PlaneWord *n = (PlaneWord *)s->near;
+    u8 y, d, lo, hi;
+    if (!s->near_ok) {
+        const PlaneWord *w = (const PlaneWord *)s->wet;
+        memset(n, 0, SURF_PLANE);
+        s->near_ok = s->wy0 < s->wy1 ? 1 : SURF_NEAR_DONE;
+        for (y = s->wy0; y < s->wy1; y++) {   // sideways: a byte and its neighbours, 8 px
+            const PlaneWord *c = w + (u16)y * (SURF_PB / 4);
+            PlaneWord *o = n + (u16)y * (SURF_PB / 4);
+#ifdef __m68k__
+            surf_near_row(c, o);
+#else
+            u8 k;
+            u32 pv = 0, v = SURF_NAT(c[0]);
+            for (k = 0; k < SURF_PB / 4; k++) {
+                u32 nx = k + 1 < SURF_PB / 4 ? SURF_NAT(c[k + 1]) : 0;
+                o[k] = SURF_NAT(v | v >> 8 | pv << 24 | v << 8 | nx >> 24);
+                pv = v; v = nx;
+            }
+#endif
         }
+        return;
     }
-    s->near_ok = 1;
+    lo = (u8)(s->wy0 > 7 ? s->wy0 - 7 : 0);   // the rows the spread can reach
+    hi = (u8)(s->wy1 + 7 < RT_H ? s->wy1 + 7 : RT_H);
+    d = (u8)(1 << (s->near_ok - 1));          // up then down by d rows: a dilation, not a smear
+    s->near_ok++;
+    if (hi - lo > d) {
+        u16 dw = (u16)d * (SURF_PB / 4), e = (u16)(hi - lo - d) * (SURF_PB / 4);
+        PlaneWord *a = n + (u16)lo * (SURF_PB / 4);
+#ifdef __m68k__
+        surf_or_sweep(a, a + dw, (u16)(hi - lo - d), 0);
+        surf_or_sweep(a + e + dw, a + e, (u16)(hi - lo - d), 1);
+#else
+        u16 i;
+        for (i = 0; i < e; i++) a[i] |= a[i + dw];
+        for (i = e; i; ) { i--; a[i + dw] |= a[i]; }
+#endif
+    }
 }
 
 // ---------------------------------------------------------------- the zones
@@ -363,69 +656,86 @@ static u8 surf_in_zone(u8 zone, s16 x, s16 z)
     return (u8)((surf->zbits[zone][c >> 3] >> (7 - (c & 7))) & 1);
 }
 
-// Which tile of diagonal d holds scene pixel x: its view (u, v), 0 when none.
-static u8 surf_tile_at(u8 rot, s16 d, s16 x, s16 *u)
-{
-    s16 x0 = scene_x(rot, 0, d), a = (s16)(scene_x(rot, 1, (s16)(d - 1)) - x0), q;
-    if (a > 0) q = (s16)(x - x0 + HW);   // the tiles of a diagonal 2 HW apart, centred on x0 + a u
-    else q = (s16)(x0 - x + HW - 1);
-    if (q < 0) return 0;
-    *u = (s16)(q / (2 * HW));
-    return *u < (rot & 1 ? MAP_H : MAP_W) && d - *u >= 0 && d - *u < (rot & 1 ? MAP_W : MAP_H);   // (view_w, view_h)
-}
-
-static u8 surf_zone_bit(u8 rot, u8 zone, s16 d, s16 x)
-{
-    s16 u, tx, tz;
-    if (!surf_tile_at(rot, d, x, &u)) return 0;
-    world_of(rot, u, (s16)(d - u), &tx, &tz);
-    return surf_in_zone(zone, tx, tz);
-}
-
 // The window's table: per byte column c (scene byte b0 + c) and diagonal d, the byte whose
 // pixels are the zone's when that diagonal's tile there is (two tiles at most in a byte).
-static void surf_ztab(u8 rot, u8 zone, s16 b0)
+// Each tile of a diagonal owns 2 HW pixels (surf_tile_at's q / (2 HW)): its span is set at
+// once, a tile of the zone at a time (per pixel and diagonal it cost 1.2M cycles a window).
+// In two halves (the diagonals' first then second half), a frame each.
+static void surf_ztab(u8 rot, u8 zone, s16 b0, u8 second)
 {
-    u8 *t = surf->ztab, nd = (u8)(MAP_W + MAP_H), c;
-    s16 d;
-    for (c = 0; c < SURF_COLS; c++, t += nd)
-        for (d = 0; d < nd; d++) {
-            s16 x = (s16)((b0 + c) << 3), k;
-            u8 a = surf_zone_bit(rot, zone, d, x), z = surf_zone_bit(rot, zone, d, (s16)(x + 7)), v = 0;
-            if (a == z) v = a ? 0xFF : 0;
-            else for (k = 0; k < 8; k++) v = (u8)(v << 1 | surf_zone_bit(rot, zone, d, (s16)(x + k)));
-            t[d] = v;
+    u8 nd = (u8)(MAP_W + MAP_H), vw = (u8)(rot & 1 ? MAP_H : MAP_W), vh = (u8)(rot & 1 ? MAP_W : MAP_H);
+    s16 d = second ? nd / 2 : 0, de = second ? nd : nd / 2, xw = (s16)(b0 << 3);
+    if (!second) memset(surf->ztab, 0, (u16)SURF_COLS * nd);
+    for (; d < de; d++) {
+        s16 x0 = scene_x(rot, 0, d), a = (s16)(scene_x(rot, 1, (s16)(d - 1)) - x0), u, ue, lo;
+        u = (s16)(d - vh + 1); if (u < 0) u = 0;
+        ue = d < vw - 1 ? d : (s16)(vw - 1);
+        lo = a > 0 ? (s16)(x0 - HW + 2 * HW * u - xw) : (s16)(x0 + HW - 2 * HW - 2 * HW * u - xw);
+        for (; u <= ue; u++, lo = (s16)(a > 0 ? lo + 2 * HW : lo - 2 * HW)) {
+            s16 p = lo, e = (s16)(lo + 2 * HW - 1), tx, tz;
+            u8 c, ce, *t;
+            if (e < 0 || p >= SURF_COLS * 8) continue;
+            world_of(rot, u, (s16)(d - u), &tx, &tz);
+            if (!surf_in_zone(zone, tx, tz)) continue;
+            if (p < 0) p = 0;
+            if (e > SURF_COLS * 8 - 1) e = SURF_COLS * 8 - 1;
+            c = (u8)(p >> 3); ce = (u8)(e >> 3);
+            t = surf->ztab + (u16)c * nd + d;
+            if (c == ce) { *t |= (u8)((0xFF >> (p & 7)) & (0xFF << (7 - (e & 7)))); continue; }
+            *t |= (u8)(0xFF >> (p & 7));
+            for (c++, t += nd; c < ce; c++, t += nd) *t = 0xFF;
+            *t |= (u8)(0xFF << (7 - (e & 7)));
         }
+    }
 }
 
 // Rows [r, r + n) of zone plane z for the window at (cx, cy): the depth's two pairs through
-// the table, shifted to the screen, the water tops taken out.
-static void surf_zfill(u8 z, s16 cx, s16 cy, u8 r, u8 n)
+// the table, shifted to the screen, the water tops taken out. Only the columns the depth row
+// holds are read; the table walked a column (nd bytes) at a time.
+static void __attribute__((noinline)) surf_zfill(u8 z, s16 cx, s16 cy, u8 r, u8 n)
 {
     Surf *s = surf;
     u8 nd = (u8)(MAP_W + MAP_H), sh = (u8)(cx & 7);
-    s16 b0 = cx >> 3;
-    for (; n; n--, r++) {
-        u8 *o = s->zp[z] + (u16)r * SURF_PB, *zb = s->zbuf, c;
-        s16 y = (s16)(cy + r);
+    s16 b0 = cx >> 3, y = (s16)(cy + r);
+    u16 s1 = DEPTH_STRIDE, s2 = (u16)(s1 + s1), s3 = (u16)(s2 + s1);
+    u8 *o = s->zp[z] + (u16)r * SURF_PB, *zb = s->zbuf;
+    const u8 *w2 = s->wet ? s->wet + (u16)r * SURF_PB : RT_NULL;
+    for (; n; n--, y++, o += SURF_PB) {
         const u8 *t;
-        u16 x0 = 0, w = 0, st_ = DEPTH_STRIDE;
-        memset(zb, 0, SURF_COLS + 1);
+        u16 x0 = 0, w = 0;
+        s16 c, c1;
+        SZB(51); memset(zb, 0, SURF_ZBUF); SZE(51);
+        SZB(52);
         if ((u16)y < SC_H) {
             DEPTH_ROW(y, t, x0, w);
-            for (c = 0; c < SURF_COLS; c++) {
-                u16 b = (u16)(b0 + c);
-                const u8 *e, *tab = s->ztab + (u16)c * nd;
-                u8 v = 0;
-                if ((u16)(b - x0) >= w) continue;
-                e = t + b;
-                if (e[st_] && e[0] < nd) v = (u8)(tab[e[0]] & e[st_]);
-                if (e[3 * st_] && e[2 * st_] < nd) v |= (u8)(tab[e[2 * st_]] & e[3 * st_]);
-                zb[c] = v;
+            c = (s16)(x0 - b0); if (c < 0) c = 0;
+            c1 = (s16)(x0 + w - b0); if (c1 > SURF_COLS) c1 = SURF_COLS;
+            if (c < c1) {
+                const u8 *e = t + b0 + c, *tab = s->ztab + (u16)c * nd;
+                u8 *q = zb + c;
+                u16 k = (u16)(c1 - c);
+#ifdef __m68k__
+                surf_zcols(e, tab, q, k, s1, s2, s3, nd);
+#else
+                do {
+                    u8 v = 0, m, d;
+                    if ((m = e[s1]) && (d = *e) < nd) v = (u8)(tab[d] & m);
+                    if ((m = e[s3]) && (d = e[s2]) < nd) v |= (u8)(tab[d] & m);
+                    *q++ = v; e++; tab += nd;
+                } while (--k);
+#endif
             }
         }
-        for (c = 0; c < SURF_PB; c++) o[c] = (u8)(zb[c] << sh | (sh ? zb[c + 1] >> (8 - sh) : 0));
-        if (s->wet) { const u8 *w2 = s->wet + (u16)r * SURF_PB; for (c = 0; c < SURF_PB; c++) o[c] &= (u8)~w2[c]; }
+        SZE(52); SZB(53);
+#ifdef __m68k__
+        surf_zrow(zb, o, w2 ? w2 : (const u8 *)surf_dry, sh);
+        if (w2) w2 += SURF_PB;
+#else
+        if (sh) { u8 rs = (u8)(8 - sh); for (c = 0; c < SURF_PB; c++) o[c] = (u8)(zb[c] << sh | zb[c + 1] >> rs); }
+        else memcpy(o, zb, SURF_PB);
+        if (w2) { for (c = 0; c < SURF_PB; c++) o[c] &= (u8)~w2[c]; w2 += SURF_PB; }
+#endif
+        SZE(53);
     }
 }
 
@@ -441,7 +751,8 @@ static void surf_zpts(u8 rot, u8 z)
     for (i = 0, n = 0; i < MAP_N && s->nzpts[z] < SURF_PTS; i++) {
         s16 u, v;
         if (map_tiles[i].water || !surf_in_zone(z, TILE_X[i], TILE_Z[i])) continue;
-        if (n++ % step) continue;
+        if (n) { n--; continue; }
+        n = (u16)(step - 1);
         view_of(rot, TILE_X[i], TILE_Z[i], &u, &v);
         s->zpts[z][s->nzpts[z]][0] = scene_x(rot, u, v);
         s->zpts[z][s->nzpts[z]][1] = (s16)(scene_y(u, v) - map_tiles[i].stand * (HU / 2) + 6);
@@ -457,8 +768,8 @@ static void surf_zpts(u8 rot, u8 z)
 static void surf_frame(void)
 {
     Surf *s;
-    u8 i, rot = st.rot, still;
-    if (surf_w != W || !W || surf_key != (u16)(surf_force | surf_force_zone << 8)) { if (!surf_begin()) return; }
+    u8 i, rot = st.rot, still, busy = 0;   // busy: a mask step ran this frame (one a frame)
+    if (surf_w != W || !W || surf_key != (u16)(surf_force | surf_force_zone << 8)) { u8 ok; SZB(40); ok = surf_begin(); SZE(40); if (!ok) return; W->left -= SURF_BEGIN_K; }
     s = surf;
     if (!s) return;
 #ifdef FFT_COMBAT_FX
@@ -468,43 +779,55 @@ static void surf_frame(void)
     s->lx = st.camx; s->ly = st.camy;
     if (s->wet) {
         if (s->rot != rot || s->wi < MAP_N) {
-            if (vbuf_rot != rot || !surf_tiles(rot, W->left > SURF_TILE_K ? W->left : SURF_TILE_K)) return;
+            u8 ok;
+            if (vbuf_rot != rot) return;
+            SZB(41); ok = surf_tiles(rot, W->left > SURF_TILE_K ? W->left : SURF_TILE_K); SZE(41);
             s->wet_ok = 0;
+            return;                      // the last tiles took this frame: the cut is the next one's
         }
         if (!s->wet_ok || s->camx != st.camx || s->camy != st.camy) {
-            surf_cut(st.camx, st.camy); W->left -= SURF_CUT_K;
+            SZB(42); surf_cut(st.camx, st.camy); SZE(42); W->left -= s->edge ? SURF_CUT_K + SURF_EDGE_K : SURF_CUT_K; busy = 1;
             s->zx = 0x7FFF;              // the zones take the water tops out of the new window
         }
-        if (s->near && !s->near_ok && still) { surf_near(); W->left -= SURF_CUT_K; }
+        if (SURF_HAS_NEAR && s->near && s->near_ok < SURF_NEAR_DONE && still && !busy) { SZB(43); surf_near(); SZE(43); W->left -= SURF_NEAR_K; busy = 1; }
     }
-    if (s->zrot != rot) {
-        s->zrot = rot; s->zx = 0x7FFF;
-        for (i = 0; i < 3; i++) if ((s->zpneed >> i) & 1) surf_zpts(rot, i);
+    if (SURF_HAS_ZPTS && s->zrot != rot && !busy) {
+        s->zrot = rot; s->zx = 0x7FFF; busy = (u8)(s->zpneed != 0);
+        SZB(44); for (i = 0; i < 3; i++) if ((s->zpneed >> i) & 1) surf_zpts(rot, i); SZE(44);
     }
-    if (s->zneed) {
+    if (SURF_HAS_ZONE && s->zneed) {
         if (s->zx != st.camx || s->zy != st.camy) {
-            s->zone_ok = 0; s->zone_i = 0; s->zrow = 0; s->zx = st.camx; s->zy = st.camy;
-        } else if (!s->zone_ok && still && vbuf_rot == rot) {
-            s16 budget = W->left > SURF_ZONE_K ? W->left : SURF_ZONE_K;
+            s->zone_ok = 0; s->zone_i = 0; s->zrow = 0; s->ztab_i = 0xFF; s->ztab_h = 0; s->zx = st.camx; s->zy = st.camy;
+        } else if (!s->zone_ok && still && vbuf_rot == rot && !busy && s->zrot == rot) {
+            s16 budget = (s16)(W->left - (s16)s->draw_k);   // the draws below kept their room;
+            if (budget < 1) budget = 1;                      // ...a step a frame all the same
+            SZB(45);
             while (!s->zone_ok && budget > 0) {
                 while (s->zone_i < 3 && !((s->zneed >> s->zone_i) & 1)) s->zone_i++;
                 if (s->zone_i >= 3) { s->zone_ok = 1; break; }
-                if (!s->zrow) { surf_ztab(rot, s->zone_i, st.camx >> 3); budget -= 40; W->left -= 40; }
+                if (s->ztab_i != s->zone_i) {    // the table: two steps of their own
+                    SZB(47); surf_ztab(rot, s->zone_i, st.camx >> 3, s->ztab_h); SZE(47);
+                    if (s->ztab_h) { s->ztab_h = 0; s->ztab_i = s->zone_i; } else s->ztab_h = 1;
+                    budget -= SURF_TAB_K; W->left -= SURF_TAB_K;
+                    continue;
+                }
                 surf_zfill(s->zone_i, st.camx, st.camy, s->zrow,
                            (u8)(RT_H - s->zrow < SURF_ZROWS ? RT_H - s->zrow : SURF_ZROWS));
                 budget -= SURF_ZONE_K; W->left -= SURF_ZONE_K;
                 s->zrow = (u8)(s->zrow + SURF_ZROWS);
                 if (s->zrow >= RT_H) { s->zrow = 0; s->zone_i++; }
             }
+            SZE(45);
         }
     }
     for (i = 0; i < s->n; i++) {
         u8 fx = s->fx[i], k = surf_needs(fx), z = s->zone[i];
         if ((k & SN_WET) && !(s->wet && s->wet_ok)) continue;
         if ((k & SN_WPTS) && !s->npts) continue;
-        if ((k & SN_NEAR) && !(s->near_ok && still)) continue;
+        if (SURF_HAS_ZPTS && (k & SN_ZPTS) && s->zrot != rot) continue;   // its anchors wait for a free frame
+        if ((k & SN_NEAR) && !(s->near_ok == SURF_NEAR_DONE && still)) continue;
         if ((k & SN_ZONE) && !(s->zone_ok && still && s->zp[z])) continue;
-        surf_draw(fx, z, i);
+        SZB(46); surf_draw(fx, z, i); SZE(46);
         W->left -= surf_costs[fx];
     }
     s->t++;

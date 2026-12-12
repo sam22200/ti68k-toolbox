@@ -274,6 +274,10 @@ static u16 vplane;                      // bytes of one plane of the unpacked ra
 #define PANEL_GAUGE_W 40                // MP + gap + 999/999 in the existing small font
 #define TARGET_STATS_X (61 - PANEL_GAUGE_W - 2) // rounded gauge ends against the target portrait
 #define WIN_ROWS 47                     // bottom-right menu / preview: tab plus six lines
+// The window cache's two planes share each 30-byte row (a window is ORDER_WIDE = 112 px at
+// most, 14 bytes): light in bytes 0-13, dark in 16-29. Whatever is drawn into it stays inside
+// the window (make_window's limits), or one plane would spill into the other.
+#define WIN_PLANE(p) ((u16 *)((u8 *)W->win + 16 * (p)))
 #define SKILL_ROWS ((WIN_ROWS - 15) / 6) // framed action lists fit five rows, then scroll
 #define SKILL_TOP (st.skill < SKILL_ROWS ? 0 : st.skill - SKILL_ROWS + 1)
 #ifdef FFT_CHAPTER
@@ -401,14 +405,14 @@ typedef struct {
     // No backing tactical panels in the bounded camera renderer. Its full-UI render
     // entry point is excluded below; legacy panel helpers are never called.
     u16 (*hud)[HUD_ROWS * RT_PBYTES / 2];
-    u16 (*win)[WIN_ROWS * RT_PBYTES / 2];
+    u16 *win;
 #else
 #ifdef FFT_PACKED_PANELS
     u16 hud[1][HUD_ROWS * RT_PBYTES / 2]; // black text scratch needs one plane
 #else
     u16 hud[2][HUD_ROWS * RT_PBYTES / 2];   // outlined panel text (0-6) / action numbers (7-13)
 #endif
-    u16 win[2][WIN_ROWS * RT_PBYTES / 2];   // bottom-right menu / preview cache
+    u16 win[WIN_ROWS * RT_PBYTES / 2];   // bottom-right menu / preview cache, both planes (WIN_PLANE)
 #endif
     u16 win_k[3]; u8 win_w, win_h, win_n, win_m;   // win_w: pixel width; mode, moved | acted << 1 (M_ACTS: no ability
                                         // known; M_ACT: the ability), unit;
@@ -2194,7 +2198,8 @@ static void make_glints(u8 rot)
         s16 u, v, x, y, r, px;
         if (!map_tiles[i].water) continue;
         view_of(rot, TILE_X[i], TILE_Z[i], &u, &v);
-        x = scene_x(rot, u, v) - HW; y = scene_y(u, v) - map_tiles[i].stand * (HU / 2);
+        x = scene_x(rot, u, v) - HW;    // the surface: `stand` is the wading floor (surface.inc)
+        y = scene_y(u, v) - map_tiles[i].stand * (HU / 2) - map_tiles[i].water * HU;
         for (r = 1; r < 11; r++) {
             s16 py = y + r, k = r < 6 ? r : 11 - r;
             if ((py & 1) || (u16)py >= SC_H) continue;
