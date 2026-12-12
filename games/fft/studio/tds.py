@@ -13,6 +13,9 @@ approve / reject; the rip state), one JSON file each in studio/out/, applied to 
 as the user's own and deleted. A push pulls first, so nothing written on the console is lost
 under a new map.
 
+The Effets page (fx.txt, the effects' animations in studio/fx/ once for every map, the
+console's choice back as type fx / fxpick): fx_text, push_fx, fx_apply.
+
 transcribe(): a voice note from the web client, through the ti3ds gateway's SamWhispers
 (`POST /v1/transcriptions`, WAV 16-bit; other formats are converted with ffmpeg).
 
@@ -87,7 +90,7 @@ def signature(m):
     pics = json.dumps([{k: ms.decision(m, k) for k in rec['decisions']}, rec['units']], sort_keys=True, default=str)
     import catalog as cat                    # the rip state too: Validée / À revoir on the console
     text = json.dumps([rec['annotations'], rec['decisions'], cat.progress().get(str(m)), rec.get('looks'), rec.get('duel'),
-                       rec.get('trial', {}).get('at'), rec.get('asks'), rec.get('ship')],
+                       rec.get('trial', {}).get('at'), rec.get('asks'), rec.get('ship'), rec.get('fx_proposals')],
                       sort_keys=True, default=str)
     return _sha(pics.encode()), _sha(text.encode())
 
@@ -222,6 +225,7 @@ def payload(m, pictures=True):
     files['ship.txt'] = ('%s\t%s\n' % (s.get('state', 'none'), _flat(s.get('headline', '')))
                          + ''.join('%s\t%s\t%s\n' % (x['level'], _flat(x['label'])[:30], _flat(x['value'])[:150])
                                    for x in ship.report(s))).encode()
+    files['fx.txt'] = fx_text(m, rec)
     files['maps.txt'] = maps_list(m, v)
     files['info.txt'] = info(m, v, rec)
     import look
@@ -233,6 +237,102 @@ def payload(m, pictures=True):
         _flat(look.describe(ms.decision(m, 'look'), m))[:120], look.wire(ms.decision(m, 'look')),
         look.wire(ms.seeded(m)['decisions']['look']['value']))).encode()
     return files
+
+
+ZONE_N = dict(all=1, low=2, high=3)
+
+
+def fx_text(m, rec=None):
+    """studio/fx.txt, the Effets page (user 2026-12-12): the budget, then each catalogue effect
+    with its price on this map and its state, then Claude's sets. A selection is a digit an
+    effect: 0 off, 1 on (a weather effect: on the whole ground), 2 the low parts, 3 the heights.
+        B TAB limit TAB peak free TAB water animated (0/1)
+        E TAB w|t TAB id TAB name TAB scroll (H held, L lightened, V live, C baked)
+          TAB kind (a area, f fixed, s chimneys, w whole map) TAB cycles all TAB low TAB high
+          TAB what TAB in force (digit)
+        P TAB name TAB cycles TAB note TAB selection (a digit per E line)"""
+    import effects as fx
+    rec = rec or ms.record(m)
+    pr = fx.prices(m)
+    water, weather = ms.decision(m, 'fx_water') or [], ms.decision(m, 'fx_weather') or []
+    lines, order = ['B\t%d\t%d\t%d\n' % (fx.LIMIT, fx.PEAK_FREE, pr['animated'])], []
+    roofs = len(next((x['tiles'] for x in weather if 'tiles' in x), None) or pr['chimneys'] or [0])
+
+    def sel(menu, i, chosen):
+        if menu == 'fx_water':
+            return int(i in chosen)
+        x = next((x for x in chosen if x['id'] == i), None)
+        return 0 if x is None else ZONE_N.get(x.get('zone'), 1)
+    for menu, e in [(k, e) for k, lst in fx.catalogue()['menus'].items() for e in lst]:
+        c = pr['prices'][menu][e['id']]
+        if menu == 'fx_water':
+            c3 = (c, 0, 0)
+        elif e['kind'] == 'spot':
+            c3 = (c['spot'] * roofs, 0, 0)
+        else:
+            c3 = (c['all'], c['low'], c['high'])
+        scroll = 'C' if e['cycles'] <= 0 else 'H' if e['held'] else 'L' if e['pan_light'] else 'V'
+        kind = 's' if e['kind'] == 'spot' else 'w' if e['id'] in fx.WHOLE else e['kind'][0]
+        order.append((menu, e['id']))
+        lines.append('E\t%s\t%s\t%s\t%s\t%s\t%d\t%d\t%d\t%s\t%d\n' % (
+            'w' if menu == 'fx_water' else 't', e['id'], _flat(e['name'])[:42], scroll, kind, *c3,
+            _flat(e['what'])[:78], sel(menu, e['id'], water if menu == 'fx_water' else weather)))
+    for x in (rec.get('fx_proposals') or [])[:5]:
+        lines.append('P\t%s\t%d\t%s\t%s\n' % (_flat(x['name'])[:40], x['cycles'], _flat(x.get('note', ''))[:110],
+                                                 ''.join(str(sel(k, i, x['water'] if k == 'fx_water' else x['weather']))
+                                                         for k, i in order)))
+    return ''.join(lines).encode()
+
+
+def fx_apply(m, water, weather, author='user'):
+    """The Effets page's choice: 'water' '1,24d', 'weather' '38:low,47:high,52b' (a chimney
+    effect keeps its tiles, or the town's roofs). Only a menu that changed is decided."""
+    import effects as fx
+    w = [i for i in water.split(',') if i]
+    prev = {x['id']: x for x in ms.decision(m, 'fx_weather') or []}
+    t = []
+    for tok in filter(None, weather.split(',')):
+        i, _, z = tok.partition(':')
+        if fx.BY_ID['fx_weather'][i]['kind'] == 'spot':
+            t.append(dict(id=i, tiles=prev.get(i, {}).get('tiles') or fx.chimneys(m)))
+        else:
+            t.append(dict(id=i, zone=z or 'all'))
+    out = []
+    for key, v in (('fx_water', fx.valid('fx_water', w)), ('fx_weather', fx.valid('fx_weather', t))):
+        if v != (ms.decision(m, key) or []):
+            ms.decide(m, key, v, author, note='3DS : page Effets')
+            out.append(key)
+    return out
+
+
+FX_SENT = {}         # host -> the effects' animations index the console holds (once a process)
+
+
+def push_fx(host, token):
+    """The effects' animations (fxtiles: x/studio-review/fxa, Square-derived, never in git)
+    on the console's SD once, the same for every map: studio/fx/ID.fxa, then fx/index.txt
+    (id TAB sha) last. Only the files the console's index does not name with the same sha."""
+    import fxtiles
+    fxtiles.build()
+    files = sorted(fxtiles.OUT.glob('*.fxa')) if fxtiles.OUT.exists() else []
+    shas = {f.stem: _sha(f.read_bytes())[:16] for f in files}
+    idx = ''.join('%s\t%s\n' % kv for kv in sorted(shas.items())).encode()
+    if FX_SENT.get(host) == idx:
+        return 0
+    st, body = req(host, token, 'GET', '/fs/studio/fx/index.txt')
+    old = dict(l.split('\t', 1) for l in body.decode(errors='replace').splitlines() if '\t' in l) if st == 200 else {}
+    sent = 0
+    for f in files:
+        if old.get(f.stem) != shas[f.stem]:
+            data = f.read_bytes()
+            st, b = req(host, token, 'PUT', '/fs/studio/fx/%s' % f.name, data)
+            if st != 200:
+                raise RuntimeError('PUT studio/fx/%s: HTTP %d %s' % (f.name, st, b[:200]))
+            sent += len(data)
+    if sent or old != shas:
+        req(host, token, 'PUT', '/fs/studio/fx/index.txt', idx)
+    FX_SENT[host] = idx
+    return sent
 
 
 SENT = {}            # host -> {map, pics, text, files: {name: sha}}: what the console holds
@@ -248,6 +348,7 @@ def push(m, host=None, open_=True, pull_first=True, force=True):
     held = SENT.setdefault(host, {})
     if force or held.get('map') != m:
         held.clear()
+    fxsent = push_fx(host, token)
     pics, text = signature(m)
     files = payload(m, pictures=held.get('pics') != pics)
     sent, names = 0, []
@@ -261,6 +362,9 @@ def push(m, host=None, open_=True, pull_first=True, force=True):
         held.setdefault('files', {})[name] = _sha(data)
         sent += len(data)
         names.append(name)
+    if fxsent:
+        sent += fxsent
+        names.insert(0, 'fx/')
     held.update(map=m, pics=pics, text=text)
     # what the console holds, on the console: another PC process (the CLI, a restarted
     # server) picks up from it instead of sending the whole map again
@@ -351,6 +455,13 @@ def pull(host=None):
             elif o['type'] == 'ask':                    # "Claude ▶": a request to the open session
                 ms.ask(m, o['what'], o.get('note') or None, 'user')
                 done.append('ask %s on %03d' % (o['what'], m))
+            elif o['type'] == 'fx':                     # the Effets page's choice
+                keys = fx_apply(m, o.get('water', ''), o.get('weather', ''))
+                done.append('fx %s on %03d' % (','.join(keys) or 'unchanged', m))
+            elif o['type'] == 'fxpick':                 # one of Claude's sets, whole
+                import effects as fx
+                fx.pick(m, int(o['i']), 'user')
+                done.append('fx set %s on %03d' % (o['i'], m))
             elif o['type'] == 'views':                  # Décis.' kept views: '2,3' (user 2026-12-10)
                 keep = sorted({int(x) for x in o['value'].split(',')})
                 ms.decide(m, 'orientations', keep, 'user', note='3DS : vues gardées %s' % ', '.join(map(str, keep)))
