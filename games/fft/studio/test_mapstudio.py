@@ -135,21 +135,21 @@ def main():
             except ValueError:
                 pass
         c = fx.cost(g, ['1'], [dict(id='38', zone='high'), dict(id='52b', tiles=[[1, 13], [3, 2]])])
-        assert [x['cycles'] for x in c['lines']] == [28409, 34418, 15846], 'area scaled by the zone, smoke per chimney'
+        assert [x['cycles'] for x in c['lines']] == [92611, 55835, 24022], 'area scaled by the zone, smoke per chimney'
         assert fx.cost(g, ['1'], [], animated=False)['total'] == 0, 'still water: water effects cost nothing'
-        ms.decide(g, 'fx_water', ['1', '24d'], 'user')
+        ms.decide(g, 'fx_water', ['15', '24d'], 'user')                       # 31k + 23k (TI-measured)
         v = ms.verdict(g)
         assert v['light'] != 'red' and any(p['code'] == 'fx-cost' for p in v['problems']) and v['fx']['level'] == 'ok'
         r = fx.cost(g, [], [dict(id='45', zone='all')])
         assert r['mean'] < r['total'] / 10 and 'rafale' in r['lines'][0]['where'], 'a gust: its full price at the peak only'
-        ms.decide(g, 'fx_weather', [dict(id='38', zone='all'), dict(id='46')], 'user')  # 34k + 133k: over the mean's
+        ms.decide(g, 'fx_weather', [dict(id='38', zone='all'), dict(id='46')], 'user')  # 112k + 240k: over the mean's
         v = ms.verdict(g)
         assert v['light'] == 'red' and v['fx']['level'] == 'over'
-        ms.decide(g, 'fx_weather', [dict(id='38', zone='low')], 'user')          # 105k + 23k: fits the mean, not the peak
-        ms.decide(g, 'fx_water', ['1', '24d', '5', '26'], 'user')
+        ms.decide(g, 'fx_weather', [dict(id='38', zone='low')], 'user')          # 37k + 93k + 23k: fits the mean, not the peak
+        ms.decide(g, 'fx_water', ['1', '24d'], 'user')
         p = next(p for p in ms.verdict(g)['problems'] if p['code'] == 'fx-warning')
         assert p['level'] == 'orange' and 'WARNING' in p['text']
-        assert p['actions'][0]['key'] == 'fx_water' and p['actions'][0]['value'] == ['1', '5', '24d'], 'the dearest one out'
+        assert p['actions'][0]['key'] == 'fx_water' and p['actions'][0]['value'] == ['24d'], 'the dearest one out'
         assert not any(p['code'] == 'not-applied' and p['key'] in ms.FX for p in ms.verdict(g)['problems'])
         sets = fx.auto(g)
         assert len(sets) == 5 and len({json.dumps([s['water'], s['weather']]) for s in sets}) == 5

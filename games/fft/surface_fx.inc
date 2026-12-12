@@ -5,14 +5,7 @@
 // the camera in, a particle stands on a tile, so nothing slides when the camera pans.
 
 #define SURF_SC_ROW(y) ((u16)(y) * RT_PBYTES)
-// The planes hold big-endian words (bit 31 of a long the leftmost pixel): native on the TI,
-// bytes in that order on the PC. A mask and the screen compare as they are; a pattern, a
-// shift or a shape is worked in the big-endian value and stored back through SURF_NAT.
-#ifdef __m68k__
-#define SURF_NAT(w) (w)
-#else
-static u32 SURF_NAT(u32 w) { return w >> 24 | (w >> 8 & 0xFF00UL) | (w << 8 & 0xFF0000UL) | w << 24; }
-#endif
+// (SURF_NAT: surface.inc, where the water plane is cut)
 
 // ---------------------------------------------------------------- a mask's longs
 // For each long of the screen under a non-empty long of the mask: pl, pd the screen's
