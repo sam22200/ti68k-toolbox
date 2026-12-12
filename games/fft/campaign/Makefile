@@ -392,6 +392,15 @@ glints-pan-test: data/ffex.bin | fxdata
 	cd x/qa/fxdata && $(RUN_LOCK) ../glints-pan
 test: glints-pan-test
 
+.PHONY: surface-fx-test
+# The water and terrain surface effects (campaign/SURFACE_FX.md): all 60 of the catalogue
+# forced on Gariland's board draw and animate (a baked one draws nothing), then the masks
+# rebuilt from the depth against the Studio's truth in the four views (~3 s after the build).
+surface-fx-test: data/ffex.bin | fxdata
+	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 $(SHIP_FX) -o x/qa/surface-fx check_surface_fx.c $(RT_CORE) $(RT_SW)
+	cd x/qa/fxdata && $(RUN_LOCK) ../surface-fx
+	cd x/qa/fxdata && $(abspath $(PY)) $(CURDIR)/check_surface_masks.py ../surface-fx
+
 # The tactical engine's own suites (games/fft): the demo battle, the reach cache, Auto-battle
 # and the 68000 rows against their C versions. A campaign target fft-NAME runs games/fft's
 # NAME, one check each so the parallel run spreads them (run alone they went stale for three
@@ -490,7 +499,7 @@ tiemu-vs-ti3ds: test-states
 walk-prof: packages
 	$(MAKE) -C $(ROOT)/tools/ti3ds
 	@mkdir -p x/prof
-	$(ROOT)/tools/bin/ti-cc -o x/prof/fftbat $(FFT_DEBUG) -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS -DFFT_FX_IMAGE native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a --dump > x/prof/fftbat.dump
+	$(ROOT)/tools/bin/ti-cc -o x/prof/fftbat $(FFT_DEBUG) -DFFT_SURFACE -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS -DFFT_FX_IMAGE native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a --dump > x/prof/fftbat.dump
 	$(PY) ../tools/ti3ds_prof.py $(PACKAGE_OUTPUT)/fft-core.89g $(PACKAGE_OUTPUT)/chapter-01.89g x/prof/fftbat.dump --keep x/ti3ds-check $(PROF_ARGS)
 
 .PHONY: catalog-fx-test
@@ -712,7 +721,7 @@ packed: lzsa1-data $(TI_FILES)
 # reverted, `campaign/COMBAT_FX.md` says so. `check_capacity_render.py
 # --fx-image` is the gate that sees it; without the flag the carrier keeps both
 # halves and passes.
-	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore $(FFT_DEBUG) -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS -DFFT_FX_IMAGE native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
+	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore $(FFT_DEBUG) -DFFT_SURFACE -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS -DFFT_FX_IMAGE native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftscn -pack ffscore native_scene.c $(RT_CORE) $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftdep -pack ffpccore native_deploy.c $(RT_CORE) $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftmap -pack ffwmcore native_worldmap.c $(RT_CORE) $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
@@ -1049,7 +1058,7 @@ data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.
 	$(PY) ../tools/chapter_desc.py campaign
 
 data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin &: ../tools/module.py battle.c ../fft.c ../fft.h ../core_limits.h ../chapter.h ../module.h ../unit_card.h ../choice_menu.h ../action_effect.h ../status_rules.h ../status_policy.h ../status_unit.h ../status_lifetime.h ../status_control.h ../reflect_rules.h ../common.h $(wildcard ../*.inc ../*.h *.inc *.h) ../opening/opening.inc
-	$(PY) ../tools/module.py data/ffbm.bin battle.c 32 --second data/ffbn.bin --third data/ffbo.bin --fourth data/ffbp.bin --companion 27 --companion-peer 28,30
+	$(PY) ../tools/module.py data/ffbm.bin battle.c 33 --second data/ffbn.bin --third data/ffbo.bin --fourth data/ffbp.bin --companion 27 --companion-peer 28,30 --own 32
 	@touch data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin data/modules.h
 
 data/ffcp.bin ../opening/data/ffcp.bin &: ../tools/common_portraits.py ../tools/identity_assets.py ../tools/management_data.py
@@ -1216,7 +1225,7 @@ core-span-search-check: $(CORE_BANKS) data/ffgd.89y
 data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../surface_geometry.h
 data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../knockback_geometry.h
 data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../step_geometry.h
-data/ffgd.bin: ../tools/surface_data.py ../surface_geometry.h
+data/ffgd.bin: ../tools/surface_data.py ../surface_geometry.h ../tools/surface_fx.py ../studio/effects.py
 
 .PHONY: core-jump-actors-check
 core-jump-actors-check:

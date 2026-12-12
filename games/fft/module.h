@@ -9,7 +9,7 @@
 #include "fx_args.h"                  // what the effect image is handed (FX250)
 #include "fx_keep.h"                  // ...and the kept picture's shared state (FX248/249)
 #include "fx_baked.h"                 // ...and the wash's resolved entry (FX251-253)
-#define MOD_ABI 99U   // PARTY16 owns cold body validation; context/save sizes unchanged
+#define MOD_ABI 100U  // MOD_SURF (32): the surface effects; State keeps the DEBUG page's forcing
 #define MOD_SIG ((u16)(sizeof(State) * 3 + sizeof(Work) + sizeof(ModCtx) + sizeof(Save) + sizeof(BattleBag) + 257U*MOD_ABI))
 // Cold bootstrap allocates existing blocks and binds resident archive/cache pointers.
 typedef struct {
@@ -295,6 +295,9 @@ ModCtx M = { MOD_SIG };                 // in the image (tools/module.py: one se
 #define object_frame M.ctx_ko->object_frame
 #define morph_bits M.ctx_ko->morph_bits
 #define morph_first M.ctx_ko->morph_first
+#endif
+#if MOD_PART(MOD_SURF)
+#define cover_bytes M.ctx_ko->cover_bytes    // the water tiles' cover (surface.inc)
 #endif
 #define vbuf (M.ctx_vbuf)
 #define vplane (M.ctx_vplane)

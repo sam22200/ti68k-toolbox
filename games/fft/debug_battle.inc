@@ -88,7 +88,13 @@ static void debug_skip(void)
     st.config = 0; st.ai = AI_OFF; st.mode = M_CLOCK; W->hold = W->frz = 0;
 }
 
+#ifdef FFT_SURFACE                               // ...and Surface: a water or terrain effect forced
+#define DEBUG_ROWS 5                             // (surface.inc reads st.dbg_surf, st.dbg_zone)
+#include "surface_ids.h"
+#endif
+#ifndef DEBUG_ROWS
 #define DEBUG_ROWS 4                             // God mode, Fast AI, Cast action, Skip this fight
+#endif
 static u8 debug_config(void)
 {
     if (st.config == 4) return debug_cast_keys();
@@ -102,6 +108,12 @@ static u8 debug_config(void)
     if (input_pressed(K_DOWN)) st.config_row = st.config_row < DEBUG_ROWS - 1 ? st.config_row + 1 : 0;
     else if (input_pressed(K_UP)) st.config_row = st.config_row ? st.config_row - 1 : DEBUG_ROWS - 1;
     if (st.config_row < 2) { if (input_pressed(K_A | K_ENTER | K_LEFT | K_RIGHT)) st.dbg ^= (u8)(1 << st.config_row); }
+#ifdef FFT_SURFACE
+    else if (st.config_row == 4) {               // the effect, 0: the map's own
+        if (input_pressed(K_LEFT | K_RIGHT))
+            st.dbg_surf = (u8)((st.dbg_surf + (input_pressed(K_RIGHT) ? 1 : SURF_COUNT)) % (SURF_COUNT + 1));
+    }
+#endif
     else if (input_pressed(K_A | K_ENTER)) {
         if (st.config_row == 2) { st.config = 4; st.config_row = 0; st.dbg_act = st.act; st.dbg_row = 0; }
         else { st.config = 3; st.config_row = 0; }
@@ -116,11 +128,18 @@ static void debug_draw(void)
     draw_rect(0, 0, RT_W, RT_H, C_WHITE);
     draw_text(4, 1, "DEBUG", F_MEDIUM, C_BLACK);
     for (row = 0; row < DEBUG_ROWS; row++) {
-        y = (u8)(24 + 17 * row);
+        y = (u8)(DEBUG_ROWS > 4 ? 20 + 14 * row : 24 + 17 * row);
         if (row == (st.config == 3 ? 3 : st.config_row)) { draw_rect(3, y - 3, 154, 12, C_BLACK); draw_rect(4, y - 2, 152, 10, C_LGRAY); }
-        draw_text(8, y, row == 0 ? "God mode" : row == 1 ? "Fast AI" : row == 2 ? "Cast action" : "Skip this fight",
-                  F_SMALL, C_BLACK);
+        draw_text(8, y, row == 0 ? "God mode" : row == 1 ? "Fast AI" : row == 2 ? "Cast action" :
+                  row == 3 ? "Skip this fight" : "Surface", F_SMALL, C_BLACK);
         if (row < 2) draw_text(120, y, st.dbg & (1 << row) ? "On" : "Off", F_SMALL, C_BLACK);
+#ifdef FFT_SURFACE
+        if (row == 4) {                          // its order in the catalogue (SURF_LABELS); the zone
+            char n[4];                           // is fftmem.py's (st.dbg_zone)
+            n[put_n(n, 0, st.dbg_surf)] = 0;
+            draw_text(120, y, n, F_SMALL, C_BLACK);
+        }
+#endif
     }
     if (st.config == 3) {                        // the question, its hand on No or Yes
         draw_rect(30, 34, 100, 34, C_BLACK); draw_rect(31, 35, 98, 32, C_WHITE);
