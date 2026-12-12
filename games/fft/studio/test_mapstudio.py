@@ -280,8 +280,18 @@ def main():
         con = Console()
         tds.req, tds.target = con, lambda host=None: ('console', '')
         ms.picture = lambda m, kind, rot, units=True, params=None: np.full((180, 320, 3), 128, np.uint8)
+        import fxtiles                         # the effects' animations: once, before the map
+        fxd = Path(tmp) / "fxa"
+        fxd.mkdir()
+        (fxd / '1.fxa').write_bytes(b'FXA1one')
+        (fxd / '5.fxa').write_bytes(b'FXA1two')
+        fxtiles.OUT, fxtiles.build = fxd, lambda ids=None: []
         r = tds.push(56)
-        assert len(r['files']) == 22 and r['files'][-1] == 'map.txt' and con.opens == 1
+        assert len(r['files']) == 24 and r['files'][0] == 'fx/' and r['files'][-1] == 'map.txt' and con.opens == 1
+        assert con.fs['studio/fx/5.fxa'] == b'FXA1two' and con.fs['studio/fx/index.txt'].count(b'\n') == 2
+        tds.FX_SENT.clear()
+        n_puts = len(con.puts)
+        assert tds.push_fx('console', '') == 0 and len(con.puts) == n_puts, 'the console holds them: nothing again'
         assert len(con.fs['studio/ti-0.bin']) == 8 + 320 * 180 * 2
         # the look kits and the look in force: the console computes a Look tap itself
         assert all(con.fs['studio/lk-%d.bin' % r_][:4] == b'T3LK' for r_ in range(4))
@@ -376,6 +386,26 @@ def main():
         assert look.normal(ms.decision(56, 'look'))['contrast'] == .45 and ms.record(56)['decisions']['look']['note'] == '3DS : 3 réglages', \
             'a snapshot is one decision, the same state again none'
         assert not [k for k in con.fs if k.startswith('studio/out/')], 'applied files are deleted'
+        # the Effets page (user 2026-12-12): fx.txt prices every effect on the map with its
+        # scroll state; the console's choice and a set of Claude's come back as the user's
+        fxt = tds.fx_text(56).decode().splitlines()
+        E = [x.split('\t') for x in fxt if x[0] == 'E']
+        assert fxt[0].startswith('B\t') and len(E) == len(fx.WATER) + len(fx.WEATHER)
+        sc = {e[2]: e[4] for e in E}
+        assert [sc[i] for i in ('1', '3', '15', '2', '46', '47', '44')] == list('LHVCHLV'), 'scroll states'
+        con.write('056-2-0.json', dict(type='fx', map=56, water='1,24d', weather='38:low,52b,48', **{'from': '3ds'}))
+        tds.pull()
+        w = {x['id']: x for x in ms.decision(56, 'fx_weather')}
+        assert ms.decision(56, 'fx_water') == ['1', '24d'] and list(w) == ['38', '48', '52b'] \
+            and w['38']['zone'] == 'low' and w['48']['zone'] == 'all' and w['52b']['tiles'], 'the page\'s choice'
+        sel = {e[2]: e[10] for e in (x.split('\t') for x in tds.fx_text(56).decode().splitlines() if x[0] == 'E')}
+        assert [sel[i] for i in ('1', '24d', '38', '48', '52b', '3')] == list('112110'), 'and back in fx.txt'
+        fx.propose(56, [dict(name='Sobre', water=['15b'], weather=[])], 'claude')
+        P = [x.split('\t') for x in tds.fx_text(56).decode().splitlines() if x[0] == 'P']
+        assert P[0][1] == 'Sobre' and P[0][4][[e[2] for e in E].index('15b')] == '1' and P[0][4].count('1') == 1
+        con.write('056-2-1.json', dict(type='fxpick', map=56, i='0', **{'from': '3ds'}))
+        tds.pull()
+        assert ms.decision(56, 'fx_water') == ['15b'] and ms.decision(56, 'fx_weather') == [], 'a set, whole'
         assert r['pushed']['map'] == 22 and b'map=22' in con.fs['studio/map.txt'] and con.opens == 2
         # the canvas holds every view whole: Mandalia (low and wide) used to lose its front
         # corner below fft.h's SC_H; a shipped map keeps its framing (its bank's window)
