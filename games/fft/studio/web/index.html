@@ -977,12 +977,15 @@ function Effects({m, r, v, decide, after}) {
   const fam = list => [...new Set(list.map(e => e.family))].map(f => [f, list.filter(e => e.family === f)]);
   const price = (menu, e) => { const x = pr.prices[menu][e.id]; return menu === 'fx_water' ? x : x.spot !== undefined ? x.spot : x[(curT(e.id) || {}).zone || (e.kind === 'area' ? 'low' : 'all')]; };
   const MASKT = `Effet de zone : son masque (parties basses, hauteurs ou tout le sol) est recalculé depuis la profondeur de la vue, sans archive. Il disparaît pendant les déplacements de caméra et revient ~0,1 s après l'arrêt (et pendant un sort).`;
-  const HOLDT = `Effet d'eau : il disparaît pendant les déplacements de caméra et revient ~0,1 s après l'arrêt (et pendant un sort). Mesuré sur la TI : une image de scroll coûte déjà 300-357k cycles sans effet, et recouper l'eau seule en coûte 73k ; aucun effet d'eau animé ne tient dans les 360k pendant le scroll.`;
-  const held = [...cat.menus.fx_water.filter(e => e.held && W.includes(e.id)), ...cat.menus.fx_weather.filter(e => e.held && curT(e.id))];
+  const HOLDT = `Effet d'eau : il disparaît pendant les déplacements de caméra et revient ~0,1 s après l'arrêt (et pendant un sort). Mesuré sur la TI : une image de scroll coûte déjà ~300k cycles sans effet, et recouper l'eau seule en coûte 73k ; seules les particules légères (✓) tiennent dans les 360k pendant le scroll.`;
+  const LIVET = `Particules légères découpées par leurs propres cases d'eau, sans masque : elles restent animées pendant le scroll (pire image de scroll à Gariland 325-352k mesurée sur la TI). Si un effet ❄ d'eau ou un effet de zone est choisi aussi, le masque revient et elles sont coupées au scroll avec lui.`;
+  const plane = cat.menus.fx_water.some(e => e.held && W.includes(e.id)) || cat.menus.fx_weather.some(e => e.mask === 'zone' && curT(e.id));
+  const heldNow = (menu, e) => e.held || (menu === 'fx_water' && e.pan_live && plane);
+  const held = [...cat.menus.fx_water.filter(e => heldNow('fx_water', e) && W.includes(e.id)), ...cat.menus.fx_weather.filter(e => e.held && curT(e.id))];
   const row = (menu, e, on, extra) => html`<div class="fxrow ${on ? 'on' : ''} ${e.mask === 'zone' ? 'mask' : ''}" key=${e.id}>
     <label><input type="checkbox" checked=${on} onChange=${() => menu === 'fx_water' ? toggleW(e.id) : toggleT(e)}/>
       <span class="fxid">${e.id}</span> ${e.name}</label>
-    ${e.held && html`<span class="fxmask" title=${e.mask === 'zone' ? MASKT : HOLDT}>❄ coupé au scroll</span>`}
+    ${heldNow(menu, e) ? html`<span class="fxmask" title=${e.mask === 'zone' ? MASKT : e.pan_live ? LIVET : HOLDT}>❄ coupé au scroll</span>` : e.pan_live && html`<span class="muted" title=${LIVET}>✓ vivant au scroll</span>`}
     <span class="muted" title=${e.what + (e.measured ? ' · mesuré sous ti-cycles' : ' · estimé depuis l\'effet mesuré voisin')}>${e.kind === 'spot' ? kc(price(menu, e)) + ' / cheminée' : kc(price(menu, e))}${e.measured ? '' : '*'}</span>
     <button class="btn sm ghost" title="Aperçu GIF (revue)" onClick=${() => setGif(gif === e.id ? null : e.id)}>▶</button>
     ${extra || ''}
