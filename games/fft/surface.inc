@@ -72,13 +72,17 @@
 #define SN_ZONE 8                        // its zone's plane
 #define SN_WPTS 16                       // anchors on the water
 #define SN_ZPTS 32                       // anchors on its zone
-#define SN_TILE 64                       // its particles cut by their own tiles when no effect
-                                         // wants the plane: live while the camera moves
+#define SN_TILE 64                       // its particles cut by their own tiles while the camera
+                                         // moves, or when no effect wants the plane
+#define SN_PAN 128                       // drawn through the tiles while the camera moves,
+                                         // degraded (surf_pan: one row in two, fewer particles)
+#define SURF_NB 8                        // a tile's neighbours kept (SurfTile.nb)
 
 typedef struct {                         // a water tile's top, where the view shows it
     s16 x, y;                            // scene: its marker's left x, top y
     u8 rows, full;                       // full: the whole diamond shows (an anchor)
     u32 m[12];                           // row bits, bit 31 = pixel x
+    u8 nn, nb[SURF_NB];                  // the tiles a particle of its anchor can reach (wt indices)
 } SurfTile;
 
 typedef struct {
@@ -122,11 +126,20 @@ static u8 surf_needs(u8 fx)
     case SURF_34: case SURF_35: return SN_WET | SN_NEAR;
     // light enough for a pan (worst Gariland pan frame 325-352k, ti-cycles 2026-12-12) and
     // the plane's own pixels when cut by their tiles (check_surface_fx.c)
-    case SURF_15B: case SURF_19: case SURF_24D: case SURF_24E: case SURF_28C: case SURF_28D:
+    case SURF_15: case SURF_15B: case SURF_19: case SURF_24D: case SURF_24E: case SURF_28C:
+    case SURF_28D:
         return SN_TILE | SN_WPTS;
-    case SURF_12: case SURF_15: case SURF_17: case SURF_18: case SURF_19B: case SURF_9:
-    case SURF_9B: case SURF_9C: case SURF_23: case SURF_25: case SURF_25B: case SURF_27:
-    case SURF_27B: case SURF_33: case SURF_36: case SURF_37: case SURF_10F:
+    // white through the tiles (no plane), one row in two while the camera moves
+    case SURF_1: case SURF_11: case SURF_5: case SURF_5B: case SURF_32:
+        return SN_TILE | SN_PAN;
+    // particles: the plane when the camera stands, their tiles and fewer while it moves
+    // (surf_pan_mul); 33 and 37 read no mask, only anchors
+    case SURF_9: case SURF_9B: case SURF_9C: case SURF_23: case SURF_25: case SURF_25B:
+    case SURF_27B: case SURF_36:
+        return SN_WET | SN_WPTS | SN_PAN;
+    case SURF_33: case SURF_37:
+        return SN_WPTS | SN_PAN;
+    case SURF_12: case SURF_17: case SURF_18: case SURF_19B: case SURF_27: case SURF_10F:
         return SN_WET | SN_WPTS;
     case SURF_38: case SURF_39: case SURF_40: case SURF_42: case SURF_43: case SURF_45: case SURF_46:
         return SN_ZONE | SN_ZPTS;
@@ -220,7 +233,7 @@ static u8 surf_begin(void)
     nplanes += (need & SN_WET) != 0;
     nplanes += (need & SN_EDGE) != 0;
     nplanes += (need & SN_NEAR) != 0;
-    if (!(need & (SN_WET | SN_WPTS))) nw = 0;
+    if (!(need & (SN_WET | SN_WPTS | SN_TILE))) nw = 0;   // the tiles: the plane's, anchors, tops
     bytes = (u16)(sizeof(Surf) + (u16)nw * sizeof(SurfTile) + (u16)nplanes * SURF_PLANE
                   + (s.zneed ? SURF_ZTAB + SURF_ZBUF : 0));
     surf = (Surf *)malloc(bytes);
@@ -293,6 +306,17 @@ static u8 surf_tiles(u8 rot, s16 budget)
         if (map_tiles[i].water && s->nwt < s->cap) {
             if (budget <= 0) return 0;
             surf_tile(rot, i, &s->wt[s->nwt]);
+            {                            // neighbours both ways: tops within a particle's reach
+                SurfTile *a = &s->wt[s->nwt], *b = s->wt;
+                a->nn = 0;
+                for (; b < a; b++) {
+                    s16 dx = (s16)(b->x - a->x), dy = (s16)(b->y - a->y);
+                    if (dx > -27 && dx < 27 && dy > -16 && dy < 16 && s->nwt < 256) {
+                        if (a->nn < SURF_NB) a->nb[a->nn++] = (u8)(b - s->wt);
+                        if (b->nn < SURF_NB) b->nb[b->nn++] = (u8)s->nwt;
+                    }
+                }
+            }
             if (s->npts < SURF_PTS) {
                 s->pts[s->npts][0] = (s16)(s->wt[s->nwt].x + HW);
                 s->pts[s->npts][1] = (s16)(s->wt[s->nwt].y + 6);
@@ -765,6 +789,19 @@ static void surf_zpts(u8 rot, u8 z)
     }
 }
 
+// a SN_PAN particle effect's particles while the camera moves: one in so many (worst Gariland
+// pan frame 342-358k, ti-cycles 2026-12-12)
+static u8 surf_pan_mul(u8 fx)
+{
+    switch (fx) {
+    case SURF_9C: case SURF_37: return 2;
+    case SURF_33: return 4;
+    case SURF_36: return 6;
+    case SURF_9: case SURF_9B: case SURF_23: case SURF_25: case SURF_25B: case SURF_27B: return 3;
+    }
+    return 1;
+}
+
 #include "surface_fx.inc"                 // the kernels and the effects
 
 // ---------------------------------------------------------------- a frame
@@ -792,8 +829,8 @@ static void surf_frame(void)
         }
         // A scroll: the plane's water effects hold off until the camera stands. A pan frame is
         // ~300k without them (the scene's shift and the units, both already in asm) and the
-        // cut alone took the worst pans to 370k; particles cut by their tiles (SN_TILE) need
-        // no plane and go on.
+        // cut alone took the worst pans to 370k; effects cut by their tiles (SN_TILE, SN_PAN)
+        // need no plane and go on, the SN_PAN ones lightened (surf_pan, surf_pan_mul).
         if (!s->wet) ;
         else if (!still) s->wet_ok = 0;
         else if (!s->wet_ok || s->camx != st.camx || s->camy != st.camy) {
@@ -833,13 +870,17 @@ static void surf_frame(void)
     }
     for (i = 0; i < s->n; i++) {
         u8 fx = s->fx[i], k = surf_needs(fx), z = s->zone[i], tc = 0;
-        if (k & SN_TILE) { if (s->wet) k |= SN_WET; else tc = 1; }   // the plane, or its tiles
+        if ((k & (SN_TILE | SN_PAN)) && !still) { tc = 1; k &= (u8)~SN_WET; }   // a pan: its tiles
+        else if (k & SN_TILE) { if (s->wet) k |= SN_WET; else tc = 1; }   // the plane, or its tiles
         if ((k & SN_WET) && !(s->wet && s->wet_ok && !cut)) continue;   // the cut's frame: the draw is the next one's
         if ((k & SN_WPTS) && !s->npts) continue;
         if (SURF_HAS_ZPTS && (k & SN_ZPTS) && s->zrot != rot) continue;   // its anchors wait for a free frame
         if ((k & SN_NEAR) && !(s->near_ok == SURF_NEAR_DONE && still)) continue;
         if ((k & SN_ZONE) && !(s->zone_ok && still && s->zp[z])) continue;
-        surf_tc = tc; SZB(46); surf_draw(fx, z, i); SZE(46); surf_tc = 0;
+        surf_tc = tc; surf_pan = (u8)(tc && !still && (k & SN_PAN));   // ...degraded
+        surf_pm = surf_pan ? surf_pan_mul(fx) : 1;
+        SZB(46); surf_draw(fx, z, i); SZE(46);
+        surf_tc = surf_pan = 0; surf_pm = 1;
         W->left -= surf_costs[fx];
     }
     s->t++;
