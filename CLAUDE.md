@@ -5,6 +5,10 @@ We write programs for the TI-89 (Motorola 68000), mostly **in C with GCC4TI**, i
 **ASM: very rarely, only for heavy computation, and always ask me first.** Exception: common
 operations that already have a verified asm version (decompressors in `lib/`: table at the top of `ti68k-asm.md`): C code
 calls that version (linked `.s`, or an `asm()` block for a few instructions), not a C rewrite.
+**FFT (`games/fft`): asm by default for anything performance-critical** (user's order,
+2026-12-12): a hot loop, a per-frame or per-row path, a mask/blit/copy kernel goes to asm
+without asking (inline `asm volatile` with register bindings, C fallback under
+`#ifndef __m68k__`, PC = TI checksum, cycles measured before/after); cold code stays C.
 
 **Two hard constraints drive every choice: 1. performance (the strongest), 2. visibility.**
 

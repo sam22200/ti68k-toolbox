@@ -49,7 +49,8 @@ The plan above held, with these differences:
 - **One image, `MOD_SURF`** (id 32, `surface.inc` + `surface_fx.inc`), not one per
   family. It is built for the chapter with only the effects its maps chose
   (`campaign/data/surface_set.h`, two u32 masks written by `tools/chapter_desc.py`;
-  `SURF_USE(id)`), so its size follows the Studio's choices: 5,272 bytes with none.
+  `SURF_USE(id)`), so its size follows the Studio's choices: 3,124 bytes with none
+  (the mask passes nobody uses are compiled out too, below).
   Every other build (PC checks, the DEBUG page) carries the whole catalogue.
 - **The resident door** (`surface_door.inc`, +334 bytes of resident): the image is
   copied into its own heap block only when the map's descriptor has a `SURF_FX` block
@@ -78,6 +79,36 @@ The plan above held, with these differences:
   A forced effect on the real AMS needs the image (up to ~19 KB with the whole
   catalogue) plus its masks (1.3-7.5 KB) out of ~9 KB free at Gariland's start
   (`ram-check`): a map's choice must stay small, or a RAM chantier must free room.
+
+## Measured on the TI (2026-12-12)
+
+`check_capacity_render.py --case board|pan --surf N` runs the Gariland battle with
+effect N forced, under `ti-cycles`, PC checksum = TI checksum (`pan`: Move, then the
+cursor walks the camera). `-DSURF_PROF` adds zones 40-53 around each mask step.
+
+- **The catalogue was 1.2-8x too low** (it was measured on bench screens, not in the
+  battle). Steady TI cost per frame, Gariland window: 1 53k, 24d 23k, 5 59k, 7 61k,
+  10 80k, 19 35k, 38 112k, 47 161k, 3 173k, 34 215k, 12 224k, 42 225k, 36 238k,
+  46 240k; baked effects 1.6k. `studio/effects.py` `TI_K` holds them and the Studio
+  prices with them (`surface_data.h` `SURF_COSTS`, regenerated).
+- **Mask steps in asm** (inline `asm volatile`, C fallback for the PC): the water cut
+  189k -> 73k, the shore edge 176k -> 96k, near water 631k -> 236k, a zone row
+  8.7k -> 4.7k, the zone table 110k (now two 55k halves). Tiles cost ~17k each.
+- **Budget.** One mask step per frame, after the effects' own draw cost (`draw_k`,
+  the sum of `SURF_COSTS`) is reserved out of `W->left`; near water is four steps
+  (sideways, then vertical passes 1, 2, 4), the zone table two. The cut after a camera
+  move always runs, or the effect would draw on the old place.
+- **Near water fixed**: the vertical passes cascaded downward and covered everything
+  under the water; they are now a symmetric dilation limited to the water's rows +-7
+  (effects 34/35 look different: review before shipping them).
+- **Peaks** (board): 0 361k, 38 385k, 7 403k (the frame of the cut + edge), 34 always
+  over (its draw alone is 215k). **A pan with water effect 1 is 400-495k** (the base
+  Move pan is already 300-357k, the cut adds ~73k and the draw ~50k): open question,
+  slow down or hold the effect still while the camera moves.
+- **Gating.** `SURF_HAS_EDGE/NEAR/ZONE/ZPTS` follow `SURF_USE`, so a chapter without
+  terrain effects carries no zone code. Water effects add 0.4-1.4 KB each, the
+  particle family ~2.9 KB once, a terrain effect 3.2-3.7 KB: a chapter with several
+  water effects fits in 7-8 KB, under `MOD_ZONE`.
 
 ## Phases
 
