@@ -18,8 +18,42 @@ typedef char UnitBlitCapacity[(UNIT_SH==26&&sizeof(((Cover *)0)->bc)>=251)?1:-1]
 // be composed again, and resolving a pose costs 2,334 cycles against the 2,539
 // the whole cache-hit blit costs -- a hit used to pay nearly double for a
 // pointer it never read (campaign/RENDER_OPTIMIZATION.md).
+// At any x: a new x & 15 only slides the composed longs (unit_blit_slide), so a camera pan
+// no longer recomposes every unit on screen (~10k each a frame, +40-55k a pan frame).
 #define UNIT_BLIT_FRESH(c,x,pose_key,plain) \
-    ((c)&&(c)->bvalid==UNIT_BLIT_VALID(plain)&&(c)->bx==((x)&15)&&RD16(&(c)->bd,0)==(pose_key))
+    ((c)&&(c)->bvalid==UNIT_BLIT_VALID(plain)&&RD16(&(c)->bd,0)==(pose_key))
+// The composed rows moved to another x & 15: each row's light and dark longs hold a 16-bit
+// word shifted by 16 - (x & 15) (1..16), so the word stays whole within the long and the new
+// shift is the old one slid by d = old x & 15 - new x & 15, left or right. ~90 cycles a row
+// (25 rows: ~2.3k) against 9,972 for composing them again.
+static void __attribute__((noinline)) unit_blit_slide(u8 *row,u16 n,s16 d)
+{
+#ifdef __m68k__
+    register u8 *a0 asm("%a0")=row;
+    register u16 d0 asm("%d0")=(u16)(n-1);
+    register s16 d1 asm("%d1")=d;
+    asm volatile(
+        "\ttst.w\t%%d1\n"
+        "\tjbmi\t3f\n"
+        "1:\tmove.l\t(%%a0),%%d2\n\tlsl.l\t%%d1,%%d2\n\tmove.l\t%%d2,(%%a0)+\n"
+        "\tmove.l\t(%%a0),%%d2\n\tlsl.l\t%%d1,%%d2\n\tmove.l\t%%d2,(%%a0)+\n"
+        "\taddq.l\t#2,%%a0\n"                       /* the row's mask word stays */
+        "\tdbra\t%%d0,1b\n"
+        "\tjbra\t5f\n"
+        "3:\tneg.w\t%%d1\n"
+        "4:\tmove.l\t(%%a0),%%d2\n\tlsr.l\t%%d1,%%d2\n\tmove.l\t%%d2,(%%a0)+\n"
+        "\tmove.l\t(%%a0),%%d2\n\tlsr.l\t%%d1,%%d2\n\tmove.l\t%%d2,(%%a0)+\n"
+        "\taddq.l\t#2,%%a0\n"
+        "\tdbra\t%%d0,4b\n"
+        "5:\n"
+        : "+a"(a0), "+d"(d0), "+d"(d1) : : "d2", "memory", "cc");
+#else
+    for(;n;n--,row+=10){              // (WR32 reads its value twice off the 68000)
+        u32 l=RD32(row,0),k=RD32(row,2);
+        WR32(row,0,d>0?l<<d:l>>-d);WR32(row,2,d>0?k<<d:k>>-d);
+    }
+#endif
+}
 static u8 __attribute__((noinline)) unit_blit_covered(s16 x,s16 y,const u8 *g,Cover *c,u16 pose_key,u8 plain)
 {
     u16 r,first,last,shift=(u16)(16-(x&15));u8 *row,*dl,*dd,changed=0;
@@ -59,6 +93,9 @@ static u8 __attribute__((noinline)) unit_blit_covered(s16 x,s16 y,const u8 *g,Co
         c->bx=x&15;WR16(&c->bd,0,pose_key);
         c->b0=(u8)first;c->b1=(u8)last;c->bvalid=UNIT_BLIT_VALID(plain);
         changed=1;
+    } else if(c->bx!=(x&15)){
+        unit_blit_slide((u8 *)c->bc+1,(u16)(c->b1-c->b0),(s16)c->bx-(s16)(x&15));
+        c->bx=x&15;
     }
     first=c->b0;last=c->b1;
     if(y+(s16)first<0)first=(u16)-y;

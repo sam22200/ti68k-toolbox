@@ -785,8 +785,9 @@ static void surf_frame(void)
             s->wet_ok = 0;
             return;                      // the last tiles took this frame: the cut is the next one's
         }
-        // A scroll: the water effects hold off until the camera stands. A pan frame is already
-        // 300-357k without them (the scene's shift), and the cut alone is 73k: nothing fits.
+        // A scroll: the water effects hold off until the camera stands. A pan frame is ~300k
+        // without them (the scene's shift and the units, both already in asm), and the cut
+        // alone took the worst pans to 370k before any effect was drawn: nothing fits.
         if (!still) s->wet_ok = 0;
         else if (!s->wet_ok || s->camx != st.camx || s->camy != st.camy) {
             SZB(42); surf_cut(st.camx, st.camy); SZE(42); W->left -= s->edge ? SURF_CUT_K + SURF_EDGE_K : SURF_CUT_K; busy = cut = 1;
