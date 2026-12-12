@@ -132,6 +132,10 @@ static int st_sy, st_status_left;            /* zoom 1: first image row on a sho
 #define ST_STATUS_FRAMES 240                 /* 4 s, then the status strip leaves the picture */
 
 static void st_say(const char *m) { snprintf(st_status, sizeof st_status, "%s", m); st_status_left = ST_STATUS_FRAMES; bot_dirty = 1; }
+static int st_ask_fx;                        /* the Effets page (studio_fx.inc, page 8): Claude asked for sets */
+static void st_fx_load(void);
+static void studio_draw_fx(void);
+static void st_fx_top(void);
 static void st_look_step(const char *what, const char *said);
 static void st_look_flush(void);
 static void st_look_snap(void);
@@ -489,13 +493,14 @@ static const char *studio_load(void)
         }
         fclose(f);
     }
-    st_ask_notes = st_ask_looks = 0;
+    st_ask_notes = st_ask_looks = st_ask_fx = 0;
     if ((f = fopen(ROOT "/studio/asks.txt", "r"))) {   /* "Claude": waiting on the open session */
         while (fgets(line, sizeof line, f)) {
             char *p = line, *what = st_field(&p);
             int i, n = atoi(st_field(&p));
             if (!strcmp(what, "notes")) st_ask_notes = 1;
             else if (!strcmp(what, "looks")) st_ask_looks = 1;
+            else if (!strcmp(what, "effects")) st_ask_fx = 1;
             else if (!strcmp(what, "note")) for (i = 0; i < st_npins; i++) if (st_pins[i].id == n) st_pins[i].asked = 1;
         }
         fclose(f);
@@ -576,6 +581,7 @@ static const char *studio_load(void)
         }
         fclose(f);
     }
+    st_fx_load();                             /* the Effets page: prices, scroll states, Claude's sets */
     st_nd = st_ndr = 0; st_dv[0] = 0; st_dround = -1; st_did = 0;
     if ((f = fopen(ROOT "/studio/duel.txt", "r"))) {
         while (fgets(line, sizeof line, f)) {
@@ -1029,6 +1035,7 @@ static void studio_draw_top(void)
         target(bot_img, BOT_W);
         return;
     }
+    if (st_page == 8) { st_fx_top(); target(bot_img, BOT_W); return; }   /* Effets: the tile touched, at x2 */
     if (st_page == 6) {                       /* the duel: the round's other look */
         if (st_ndr && (int)strlen(st_dv) < st_ndr) st_duel_pic(0, 40, 0, 320, SCR_H);
         else text_c(&font_body, 0, SCR_H / 2 - 8, TOP_W, "Duel à l'aveugle", C_MUTED);
@@ -1503,6 +1510,7 @@ static void studio_draw_page(void)
     if (st_page == 5) { fill(0, 0, BOT_W, SCR_H, C_BG); studio_draw_look(); return; }
     if (st_page == 6) { studio_draw_duel(); return; }
     if (st_page == 7) { fill(0, 0, BOT_W, SCR_H, C_BG); studio_draw_result(); return; }
+    if (st_page == 8) { fill(0, 0, BOT_W, SCR_H, C_BG); studio_draw_fx(); return; }
     if (st_page == 3) {
         st_ensemble(st_swap ? 0 : 1, 0, 0, BOT_W, ST_BAR);
         fill(0, ST_BAR, BOT_W, SCR_H - ST_BAR, C_BG);
@@ -1518,12 +1526,13 @@ static void studio_draw_page(void)
         text_wrap(&font_small, 8, 4, BOT_W - 16, 1, s, recording == REC_STUDIO ? C_DANGER : C_TXT);
     }
     fill(0, ST_BAR, BOT_W, SCR_H - ST_BAR, C_BG);
-    button(2, ST_BAR + 4, 60, 30, "✎ Note", st_pin_x >= 0 ? 1 : 0);
-    button(66, ST_BAR + 4, 44, 30, "", recording == REC_STUDIO ? 2 : 0);
-    icon(I_MIC, 80, ST_BAR + 12, C_TXT, recording == REC_STUDIO ? C_DANGER : RGB(36, 39, 47));
-    button(114, ST_BAR + 4, 62, 30, "Look", 0);
-    button(180, ST_BAR + 4, 70, 30, st_nprops ? "Décis. !" : "Décis.", st_nprops ? 1 : 0);
-    button(254, ST_BAR + 4, 64, 30, "Fermer", 0);
+    button(2, ST_BAR + 4, 56, 30, "✎ Note", st_pin_x >= 0 ? 1 : 0);
+    button(61, ST_BAR + 4, 38, 30, "", recording == REC_STUDIO ? 2 : 0);
+    icon(I_MIC, 72, ST_BAR + 12, C_TXT, recording == REC_STUDIO ? C_DANGER : RGB(36, 39, 47));
+    button(102, ST_BAR + 4, 50, 30, "Look", 0);
+    button(155, ST_BAR + 4, 56, 30, "Effets", 0);
+    button(214, ST_BAR + 4, 56, 30, st_nprops ? "Décis. !" : "Décis.", st_nprops ? 1 : 0);
+    button(273, ST_BAR + 4, 45, 30, "Fermer", 0);
 }
 
 /* ---- opening, closing ---- */
@@ -1744,11 +1753,14 @@ static void st_water_set(int tone, int pace)
     st_say(said);
 }
 
+#include "studio_fx.inc"
+
 static void studio_touch(int x, int y, int down_edge)
 {
     const char *err;
     if (st_page == 0 && y < ST_BAR && recording != REC_STUDIO && (down_edge || st_drag)) { st_stroke(x, y, down_edge); return; }
     if (!down_edge) return;
+    if (st_page == 8) { studio_touch_fx(x, y); bot_dirty = 1; return; }
     if (st_page == 6) {
         int k = (int)strlen(st_dv);
         if (st_ndr && k < st_ndr) {
@@ -2060,15 +2072,16 @@ static void studio_touch(int x, int y, int down_edge)
     }
     if (recording == REC_STUDIO) { mic_stop(); bot_dirty = 1; return; }
     if (y < ST_BAR) { bot_dirty = 1; return; }
-    if (hit(x, y, 2, ST_BAR + 4, 60, 30)) {
+    if (hit(x, y, 2, ST_BAR + 4, 56, 30)) {
         edit_field(st_text, sizeof st_text, st_pin_x < 0 ? (st_side ? "Toute la carte, côté TI" : "Toute la carte, côté PS1")
                    : st_side ? "Ce qui ne va pas sur la TI" : "Ce qui ne va pas sur la PS1", 1);
         if (st_text[0]) { err = studio_note(st_text, "fix"); st_say(err ? err : "Note écrite, le PC la relève"); }
-    } else if (hit(x, y, 66, ST_BAR + 4, 44, 30)) {
+    } else if (hit(x, y, 61, ST_BAR + 4, 38, 30)) {
         mic_start(REC_STUDIO);
-    } else if (hit(x, y, 114, ST_BAR + 4, 62, 30)) { st_page = 5; st_dirty_top = 1; }
-    else if (hit(x, y, 180, ST_BAR + 4, 70, 30)) { st_page = 1; st_dirty_top = 1; }
-    else if (hit(x, y, 254, ST_BAR + 4, 64, 30)) st_quit();
+    } else if (hit(x, y, 102, ST_BAR + 4, 50, 30)) { st_page = 5; st_dirty_top = 1; }
+    else if (hit(x, y, 155, ST_BAR + 4, 56, 30)) { st_page = 8; st_dirty_top = 1; }
+    else if (hit(x, y, 214, ST_BAR + 4, 56, 30)) { st_page = 1; st_dirty_top = 1; }
+    else if (hit(x, y, 273, ST_BAR + 4, 45, 30)) st_quit();
     bot_dirty = 1;
 }
 
@@ -2257,6 +2270,7 @@ static void studio_keys(u32 down, u32 held)
         st_quit_ask = 0; st_say("On reste");
         return;
     }
+    if (st_page == 8 && (down & (KEY_SELECT | KEY_A | KEY_B | KEY_ZL | KEY_ZR))) st_fx_leave();   /* the choice goes */
     if (down & (KEY_ZL | KEY_ZR)) {                  /* the previous / next map of the catalogue */
         int i;
         for (i = 0; i < st_nmaps && st_maps[i].map != st_map; i++) {}
@@ -2294,6 +2308,7 @@ static void studio_keys(u32 down, u32 held)
         if (down & KEY_DRIGHT) st_duel_vote("=");
         if (down & KEY_DLEFT) st_duel_vote("undo");
     }
+    if (st_page == 8) studio_keys_fx(down);          /* Effets: the tiles play, the d-pad turns the pages */
     if (st_page == 0) {                              /* the d-pad on the picture: the look, one step */
         if (down & KEY_DLEFT) st_look_step("brightness-", "Plus sombre");
         if (down & KEY_DRIGHT) st_look_step("brightness+", "Plus clair");
@@ -2432,7 +2447,7 @@ static int studio_api(const char *act, const char *query, char *out, size_t n)
         err = studio_note(v, v2[0] ? v2 : "fix");
     } else if (!strcmp(act, "page")) {
         query_get(query, "p", v, sizeof v);
-        st_page = atoi(v) >= 0 && atoi(v) <= 6 ? atoi(v) : 0;
+        st_page = atoi(v) >= 0 && atoi(v) <= 8 ? atoi(v) : 0;
         st_dirty_top = 1;
     }
     else if (!strcmp(act, "ask")) { query_get(query, "map", v, sizeof v); st_ask(atoi(v)); }
