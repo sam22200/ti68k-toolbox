@@ -136,9 +136,17 @@ def needs_mask(e, menu):
     return 'water' if menu == 'fx_water' else 'zone'
 
 
+def held_on_scroll(e, menu):
+    """True when the battle hides the effect while the camera moves (surface.inc surf_frame):
+    every water effect but the baked ones (a pan frame is already 300-357k without them, the
+    water cut alone 73k: measured 2026-12-12), and every effect on a zone mask."""
+    return (menu == 'fx_water' and e['cycles'] > 0) or needs_mask(e, menu) == 'zone'
+
+
 def catalogue():
     """The two menus for a client, the zones and the budget."""
-    return dict(menus={k: [dict(zip(FIELDS, i), mask=needs_mask(dict(zip(FIELDS, i)), k)) for i in lst]
+    return dict(menus={k: [dict(zip(FIELDS, i), mask=needs_mask(dict(zip(FIELDS, i)), k),
+                                held=held_on_scroll(dict(zip(FIELDS, i)), k)) for i in lst]
                        for k, lst in MENUS.items()},
                 zones=ZONE_FR, peak_free=PEAK_FREE, mean_free=MEAN_FREE, limit=LIMIT)
 
