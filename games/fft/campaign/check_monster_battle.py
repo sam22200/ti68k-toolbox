@@ -67,6 +67,8 @@ def build_fixture(out, party_level, enemy_level):
     put('TILES', append(interface, tiles))
     put('MAP_W', width)
     put('MAP_H', height)
+    put('NODE_XZ', append(desc, bytes(i % width for i in range(width * height)) +
+                          bytes(i // width for i in range(width * height))))
     put('SOURCE_MAP',74)
     put('SC_TOP', 0)
     put('START', 0)
@@ -228,6 +230,9 @@ def main():
     ap.add_argument('--quick', action='store_true', help='development run without sanitizer compilation')
     ap.add_argument('--case', choices=('ordinary', 'ordinary-second-seed', 'outmatched'))
     ap.add_argument('--native', action='store_true', help='also run one selected native initialization/save check')
+    ap.add_argument('--baseline', type=Path, default=HERE/'monster_battle_baseline.json',
+                    help='each battle\'s state digest and final save; a difference fails the check')
+    ap.add_argument('--save-baseline', action='store_true', help='a deliberate behaviour change: rewrite it')
     args = ap.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -286,6 +291,21 @@ def main():
         results.append(result)
         print(json.dumps({k: v for k, v in result.items() if k != 'source'}), flush=True)
     (out/'results.json').write_text(json.dumps(results, indent=2)+'\n')
+    # The replays end without a failure even when the engine plays differently (a tile
+    # lookup reading zeros did, 2026-12-11): pin what each battle did, frame by frame.
+    pinned = {r['case']: dict(hash=r['hash'], frames=r['frames'], save_sha256=r['save_sha256'])
+              for r in results}
+    if args.save_baseline:
+        old = json.loads(args.baseline.read_text()) if args.baseline.exists() else {}
+        old.update(pinned)
+        args.baseline.write_text(json.dumps(old, indent=2, sort_keys=True)+'\n')
+        print(f'baseline written: {args.baseline}')
+    elif args.baseline.exists():
+        expected = json.loads(args.baseline.read_text())
+        bad = [f"{case}: {expected[case]} -> {got}" for case, got in pinned.items()
+               if case in expected and expected[case] != got]
+        assert not bad, 'Sweegy battles play differently from the baseline (deliberate? --save-baseline):\n' + '\n'.join(bad)
+        print(f'baseline: {len(pinned)} battles identical')
     if args.native:
         assert not args.case or args.case == 'ordinary', '--native needs the ordinary fixture'
         native_boot(out)

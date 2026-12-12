@@ -52,7 +52,7 @@ static void initial_checks(void)
     CHECK(MAP_W==11&&MAP_H==12&&NUNIT==13&&U_RAMZA==0);
     CHECK(CD(LOCATION)!=7&&CD(PARTY)==3&&CD(WON)==8);
     CHECK(st.party_in&&st.ai_all&&!st.end&&!story_after);
-    CHECK(rt_load(SAVE_NAME,&initial,sizeof initial));
+    CHECK(save_load(&initial));      // the fixture is FSV8: migrate it as the game does
     for(i=0;i<NUNIT;i++){
         const Unit *u=&st.unit[i];
         CHECK(u->hp&&u->x<MAP_W&&u->z<MAP_H);
@@ -105,7 +105,7 @@ static void replay(u32 seed)
     CHECK(!running&&rt_frame<limit);
     CHECK(st.end==END_VICTORY||st.end==END_DEFEAT);
     CHECK(actions>5&&monster_actions>0&&movements>0&&hp_changes>0);
-    CHECK(rt_load(SAVE_NAME,&settled,sizeof settled));
+    CHECK(save_load(&settled));       // a defeat leaves the FSV8 fixture as it was
     if(st.end==END_VICTORY){
         u32 funds=qlong(settled.money);u8 i,k,progress=0;
         CHECK(st.open_handoff&&st.reward_ready&&st.reward_page==3);
@@ -128,7 +128,7 @@ static void replay(u32 seed)
             CHECK(k<settled.n);
         }
         // A repeated receipt cannot pay the same encounter flag twice.
-        save_campaign();CHECK(rt_load(SAVE_NAME,&settled,sizeof settled));
+        save_campaign();CHECK(save_load(&settled));
         CHECK(qlong(settled.money)==funds);
     }else{
         CHECK(!st.open_handoff);
