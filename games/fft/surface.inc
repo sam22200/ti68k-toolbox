@@ -768,7 +768,7 @@ static void surf_zpts(u8 rot, u8 z)
 static void surf_frame(void)
 {
     Surf *s;
-    u8 i, rot = st.rot, still, busy = 0;   // busy: a mask step ran this frame (one a frame)
+    u8 i, rot = st.rot, still, busy = 0, cut = 0;   // busy: a mask step ran this frame (one a frame)
     if (surf_w != W || !W || surf_key != (u16)(surf_force | surf_force_zone << 8)) { u8 ok; SZB(40); ok = surf_begin(); SZE(40); if (!ok) return; W->left -= SURF_BEGIN_K; }
     s = surf;
     if (!s) return;
@@ -785,8 +785,11 @@ static void surf_frame(void)
             s->wet_ok = 0;
             return;                      // the last tiles took this frame: the cut is the next one's
         }
-        if (!s->wet_ok || s->camx != st.camx || s->camy != st.camy) {
-            SZB(42); surf_cut(st.camx, st.camy); SZE(42); W->left -= s->edge ? SURF_CUT_K + SURF_EDGE_K : SURF_CUT_K; busy = 1;
+        // A scroll: the water effects hold off until the camera stands. A pan frame is already
+        // 300-357k without them (the scene's shift), and the cut alone is 73k: nothing fits.
+        if (!still) s->wet_ok = 0;
+        else if (!s->wet_ok || s->camx != st.camx || s->camy != st.camy) {
+            SZB(42); surf_cut(st.camx, st.camy); SZE(42); W->left -= s->edge ? SURF_CUT_K + SURF_EDGE_K : SURF_CUT_K; busy = cut = 1;
             s->zx = 0x7FFF;              // the zones take the water tops out of the new window
         }
         if (SURF_HAS_NEAR && s->near && s->near_ok < SURF_NEAR_DONE && still && !busy) { SZB(43); surf_near(); SZE(43); W->left -= SURF_NEAR_K; busy = 1; }
@@ -822,7 +825,7 @@ static void surf_frame(void)
     }
     for (i = 0; i < s->n; i++) {
         u8 fx = s->fx[i], k = surf_needs(fx), z = s->zone[i];
-        if ((k & SN_WET) && !(s->wet && s->wet_ok)) continue;
+        if ((k & SN_WET) && !(s->wet && s->wet_ok && !cut)) continue;   // the cut's frame: the draw is the next one's
         if ((k & SN_WPTS) && !s->npts) continue;
         if (SURF_HAS_ZPTS && (k & SN_ZPTS) && s->zrot != rot) continue;   // its anchors wait for a free frame
         if ((k & SN_NEAR) && !(s->near_ok == SURF_NEAR_DONE && still)) continue;
