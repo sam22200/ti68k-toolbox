@@ -6,7 +6,7 @@
 static void window_blit(u8 y)
 {
     u8 i,r,n=(u8)((W->win_w+15)>>4);u16 pitch=RT_PBYTES/2,at=(u16)y*RT_PBYTES+20-2*n;
-    const u8 *s0=(const u8 *)W->win[0],*s1=(const u8 *)W->win[1];
+    const u8 *s0=(const u8 *)WIN_PLANE(0),*s1=(const u8 *)WIN_PLANE(1);
     u8 *d0=(u8 *)rt_light+at,*d1=(u8 *)rt_dark+at;
     for(i=0;i<n;i++,s0+=2,s1+=2,d0+=2,d1+=2) {
         const u8 *src0=s0,*src1=s1;

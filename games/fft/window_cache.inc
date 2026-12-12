@@ -40,7 +40,7 @@ static u8 win_lines(u8 m)
 static void make_window(void)
 {
 
-    u16 *l = W->win[0], *d = W->win[1];
+    u16 *l = WIN_PLANE(0), *d = WIN_PLANE(1);
     const Unit *u = &st.unit[W->win_k[2]];
     u8 r, i, k, m = W->win_k[0], c = C_BLACK, x0;
     char s[40];         // the longest label: a Turn row "NN " + a 14-letter ability + " [" + a 15-letter name + "]"
@@ -74,14 +74,13 @@ next_part:
         if(m==M_ORDER)pixels=W->win_w;
 #endif
         W->win_w = pixels; W->win_h = h; W->win_m = (u8)(win_lines(m) + 1); x0 = WIN_LEFT();
-        // Keep the existing strided cache and incremental one-row-per-part schedule; cleared as
-        // wide as the widest window, once per window.
-        for(r=0;r<WIN_ROWS;r++)for(i=0;i<ORDER_WIDE/16;i++) {
-            WR16((u8 *)l,r*(RT_PBYTES/2)+i,0);
-            WR16((u8 *)d,r*(RT_PBYTES/2)+i,0);
-        }
+        // Keep the existing strided cache and incremental one-row-per-part schedule; cleared
+        // whole (both planes share its rows), once per window.
+        memset(l,0,WIN_ROWS*RT_PBYTES);
         {
-            ChoiceLayout menu={0,0,64,0,3,CHOICE_TAB,3,1,0,6,10,6,160,-16,7};
+            // limit ORDER_WIDE: the cache's planes share a row (WIN_PLANE), and a window ends
+            // by x = 112, so nothing drawn past it can reach the other plane.
+            ChoiceLayout menu={0,0,64,0,3,CHOICE_TAB,3,1,0,6,10,6,ORDER_WIDE,-16,7};
             void *sl=rt_light,*sd=rt_dark;menu.height=h;menu.x=x0;menu.width=pixels;
             rt_light=l;rt_dark=d;choice_frame(&menu,title);rt_light=sl;rt_dark=sd;
         }
@@ -107,14 +106,16 @@ next_part:
     c = window_label(s);
     k--;
     {
-        ChoiceLayout menu={0,0,64,0,3,CHOICE_TAB,3,1,0,6,10,6,160,-16,7};
+        ChoiceLayout menu={0,0,64,0,3,CHOICE_TAB,3,1,0,6,10,6,ORDER_WIDE,-16,7};
         void *sl=rt_light,*sd=rt_dark;
         menu.x = x0 = WIN_LEFT();
         if(!(m==M_MENU||m==M_AUTO||m==M_ACTS||m==M_SKILLS||m==M_QUIT))menu.text_x=3;
         rt_light=l;rt_dark=d;
 #ifdef FFT_CHAPTER
-        // An enemy's row (dark grey) ends before the right column, where its diamond goes.
-        if(m==M_ORDER&&c!=C_BLACK)menu.limit=(u8)(x0+W->win_w-14);
+        // A Turn row ends at the frame's inner edge (a long action [name] was clipped only by
+        // the screen, past the window); an enemy's (dark grey) before the right column, where
+        // its diamond goes.
+        if(m==M_ORDER)menu.limit=(u8)(x0+W->win_w-(c!=C_BLACK?14:10));
 #endif
         choice_row(&menu,k,s,c);rt_light=sl;rt_dark=sd;
     }
