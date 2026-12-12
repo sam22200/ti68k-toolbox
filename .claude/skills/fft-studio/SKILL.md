@@ -233,11 +233,14 @@ None of these effects is coded on the TI yet; they are the reviewed GIFs
   160x100 window of its four views against the bench's reference screen; a 'fixed' one is
   a particle count; a 'spot' one is per chimney. The shipped glints are not counted: the
   measured battle (`COMBAT_FX.md`) already pays them.
-- Masks (`effects.needs_mask`, user 2026-12-11): a surface effect ('area', not baked, not
-  `WHOLE`) needs the map's water/shore/zone masks, and the battle has no RAM for them (5,606 B
-  free in Gariland then; 13,702 B since the 2026-12-11 Work cuts, decoding not wired), so they would ship archived as pixel runs: **+10-15 KB of archive per
-  map** (Gariland measured). Those rows are framed in dashed orange with a `▦ masque` badge,
-  and the budget shows the line once any is chosen. Particle effects (positions listed
+- Masks (`effects.needs_mask`, user 2026-12-11; `campaign/WATER_MASK_DEPTH.md`): a surface
+  effect ('area', not baked, not `WHOLE`) reads a mask, `'water'` or `'zone'`. Water and its
+  shore are drawn in battle from the tile table and the view's depth (~4.9 KB of RAM for the
+  window, 0 KB of archive, refreshed on camera moves at 130k a frame). A zone (low ground,
+  heights, all the ground) still ships archived as pixel runs, **+6-7.6 KB of archive per map**
+  (`ZONE_KB`, Gariland measured), frozen while the camera scrolls. Both freeze during a spell.
+  Masked rows are framed in dashed orange with a `▦ masque eau : 0 Ko` or `▦ masque zone`
+  badge; the budget shows the zone line once one is chosen. Particle effects (positions listed
   offline, like the shipped glints), baked ones and the far rows need none.
 - The light: above 96.6k free at the peak, an orange **WARNING** with a button that removes
   the dearest effect; above 160k (the mean's), red.

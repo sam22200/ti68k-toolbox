@@ -50,7 +50,17 @@ static u8 actor_banks(const u8 **b)
 // 336,544 at 13 against 337,636 at 26; Meteor 356,520 either way) because that
 // scenario does not churn poses -- README.md's AI-battle frame count is the
 // instrument that does, and it has not been re-measured here.
-#define AC_N 13
+//
+// 2026-12-11: 13 -> 32, once the battle's Work cuts had freed 8 KB (Gariland
+// 13,702 -> 9,674 bytes free). Measured on the battles the AI plays on both sides
+// (check_battle_live.c, shipping flags): their LENGTH no longer depends on this
+// cache, the original's walking pace sets it. Gariland's decodes per battle: 13 ->
+// 9,347; 24 -> 7,535; 32 -> 4,447; 40 -> 1,841; 48 -> 893. At 13 most pose changes
+// simply never showed: the cache thrashed and the unit kept its old pose. At 32
+// they show, and that is what cost frames until fft.c bounded it (ACTOR_VISITS,
+// POSE_RECOMP): real-check 733 dropped frames unbounded, 556 bounded, 557 at 13 --
+// the same pace with 27 % more of the animation shown and 62 % fewer decodes.
+#define AC_N 32
 #endif
 static u16 (*acache)[UNIT_FB / 2];      // AC_N frames, then ac_key and ac_age
 // HOW MANY OF THEM ARE LIVE. Normally AC_N; while an effect borrows the tail of
