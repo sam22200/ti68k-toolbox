@@ -100,6 +100,7 @@ static void wr16(uint32_t a, unsigned v) { wr8(a, v >> 8); wr8(a + 1, v); }
 static void wr32(uint32_t a, uint32_t v) { wr16(a, v >> 16); wr16(a + 2, v); }
 
 static void write_png(uint32_t base);
+static FILE *zlog;                    /* TIC_ZLOG: a file, one line a zone end */
 
 static void io_write(uint32_t a, uint32_t v, int size)
 {
@@ -110,7 +111,8 @@ static void io_write(uint32_t a, uint32_t v, int size)
     case 0x02: if (v < 64 && zone[v].open) {                                    /* END */
                    unsigned long long d = now() - zone[v].begin;
                    if (zone[v].calls && d > zone[v].max) { zone[v].max = d; zone[v].at = zone[v].calls; }
-                   zone[v].sum += d; zone[v].calls++; zone[v].open = 0; }
+                   zone[v].sum += d; zone[v].calls++; zone[v].open = 0;
+                   if (zlog) fprintf(zlog, "%u %llu\n", (unsigned)v, d); }   /* TIC_ZLOG=F: every zone's cost in order */
                break;
     case 0x04: printf("value: %ld (0x%lx)\n", (long)(int32_t)v, (unsigned long)v); break;
     case 0x08: pending_name_id = v; break;
@@ -504,6 +506,7 @@ int main(int argc, char **argv)
     const char *prog = NULL, *files[NVAR];
     int i, nfiles = 0;
     uint32_t entry, sp;
+    if (getenv("TIC_ZLOG")) zlog = fopen(getenv("TIC_ZLOG"), "w");
     for (i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--arg") && i + 1 < argc) bench_arg = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--png") && i + 1 < argc) png_pattern = argv[++i];

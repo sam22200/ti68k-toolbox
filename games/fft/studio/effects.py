@@ -136,17 +136,25 @@ def needs_mask(e, menu):
     return 'water' if menu == 'fx_water' else 'zone'
 
 
+# Light particles cut by their own tiles with no water plane (surface.inc SN_TILE): they stay
+# live while the camera moves (worst Gariland pan frame 325-352k, ti-cycles 2026-12-12), unless
+# another chosen effect needs the plane (a held water effect, a zone effect): then they hold too.
+PAN_LIVE = ('15b', '19', '24d', '24e', '28c', '28d')
+
+
 def held_on_scroll(e, menu):
     """True when the battle hides the effect while the camera moves (surface.inc surf_frame):
-    every water effect but the baked ones (a pan frame is already 300-357k without them, the
-    water cut alone 73k: measured 2026-12-12), and every effect on a zone mask."""
-    return (menu == 'fx_water' and e['cycles'] > 0) or needs_mask(e, menu) == 'zone'
+    every water effect but the baked ones and PAN_LIVE (a pan frame is already ~300k without
+    them, the water cut alone 73k: measured 2026-12-12), and every effect on a zone mask."""
+    return (menu == 'fx_water' and e['cycles'] > 0 and e['id'] not in PAN_LIVE) \
+        or needs_mask(e, menu) == 'zone'
 
 
 def catalogue():
     """The two menus for a client, the zones and the budget."""
     return dict(menus={k: [dict(zip(FIELDS, i), mask=needs_mask(dict(zip(FIELDS, i)), k),
-                                held=held_on_scroll(dict(zip(FIELDS, i)), k)) for i in lst]
+                                held=held_on_scroll(dict(zip(FIELDS, i)), k),
+                                pan_live=i[0] in PAN_LIVE) for i in lst]
                        for k, lst in MENUS.items()},
                 zones=ZONE_FR, peak_free=PEAK_FREE, mean_free=MEAN_FREE, limit=LIMIT)
 

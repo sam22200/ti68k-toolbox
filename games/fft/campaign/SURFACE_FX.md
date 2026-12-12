@@ -103,15 +103,37 @@ cursor walks the camera). `-DSURF_PROF` adds zones 40-53 around each mask step.
   (effects 34/35 look different: review before shipping them).
 - **Peaks** (board): 0 361k, 38 385k, 7 403k (the frame of the cut + edge), 34 always
   over (its draw alone is 215k).
-- **Water effects stop while the camera scrolls** (user, 2026-12-12). A pan frame is
-  already 300-357k without them (the scene's shift); the cut alone is 73k and the
-  cheapest draw 23k, so every animated water effect put pans at 400-650k. A moving
+- **Water effects stop while the camera scrolls** (user, 2026-12-12). A pan frame was
+  300-357k without them (the scene's shift); the cut alone is 73k and the
+  cheapest draw 23k, so every animated water effect put pans at 400-650k.
+  The pan itself was then profiled (`TIC_ZLOG`, per-call zones) and cut in asm: the
+  units' composed rows slide to the new `x & 15` instead of being composed again
+  (127k -> 89k a pan frame), the view copy uses `swap` + `ror.l` from a shift of 10
+  (104k -> 89k at worst): pan frames 349k -> ~300k at worst, 312k -> ~270k on average.
+  Still, the water cut alone then took the worst pans to 370k before any draw, so the
+  hold stays. A moving
   camera now clears `wet_ok` and nothing is cut or drawn; the first still frame cuts,
   the next draws (the zones already waited for a still camera). Measured on the pan
   carrier: effects 1, 24d and 5 leave the same three frames over 360k as no effect
   at all (the battle's start). The Studio marks them "❄ coupé au scroll"
   (`effects.py` `held_on_scroll`). The weather effects that read no zone plane (47,
   47b, 47c, 49, 44, 48, 52b) still draw during a pan.
+- **Light particles stay live while scrolling** (user, 2026-12-12). 15b, 19, 24d, 24e,
+  28c and 28d (`SN_TILE`) are cut by the tops of their own water tiles (`SurfTile.m`)
+  instead of the window's plane: an anchored particle by its anchor's tile, the fish by
+  every tile under its shape (`surf_ct_under`, it swims between anchors that are not
+  neighbours). When no other chosen effect needs the plane (a held water effect, a zone
+  effect), the battle allocates no plane and never cuts: block 5392 -> 3392 bytes on
+  Gariland, no 73k cut on the first still frame, and the effect draws on every frame.
+  Pixels: `surface-fx-test` draws each both ways in the four views, 45 cameras and 80
+  clock steps: 0 pixels differ. Worst frame over the whole pan carrier (pans included):
+  15b 325k, 19 338k, 28c/28d 340k, 24d/24e 352k (no effect: 303k). The tiles' row
+  combine stays C: the same loop in inline asm cost 28c 7k more a frame and saved the
+  fish 3.5k. Rejected: sliding the plane (24-46k, 24d 361k), a scene-wide plane (+4-6 KB),
+  half-row variants (stripes); ripples, bubbles, leaves and rain cross into neighbouring
+  tiles (15-30 % of their pixels wrong by their anchor's tile) and stay held, like every
+  area effect. The Studio marks the six "✓ vivant au scroll", and "❄" again when the
+  map's list also holds a plane effect.
 - **Gating.** `SURF_HAS_EDGE/NEAR/ZONE/ZPTS` follow `SURF_USE`, so a chapter without
   terrain effects carries no zone code. Water effects add 0.4-1.4 KB each, the
   particle family ~2.9 KB once, a terrain effect 3.2-3.7 KB: a chapter with several

@@ -74,6 +74,10 @@ static void trials(void)
     // A monster overwrites this same scratch with its own owner tag.
     memset(c.bc,0xa5,sizeof c.bc);c.bvalid=2;trial(&c,223,0,9,1);
     fixture(0,0);trial(&c,32,0,10,1);
+    // A camera pan: the same pose at every x & 15 in both directions, its composed rows
+    // slid to the new shift instead of composed again (unit_blit_slide).
+    fixture(25,3);c.bvalid=0;trial(&c,40,10,77,1);
+    for(n=0;n<48;n++)trial(&c,(s16)(40+((n*7)&31)),(s16)(n&15),77,1);
 }
 #ifdef __m68k__
 void _main(void){trials();BENCH_VALUE(checks);BENCH_VALUE(failures);BENCH_VALUE(digest);}
