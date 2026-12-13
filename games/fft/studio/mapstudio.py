@@ -1324,8 +1324,15 @@ def verdict(m):
                 % (k(fx['total']), k(fx['peak_free']), what))
         if decision(m, 'water') not in ('still', 'rapid', 'falls') and decision(m, 'fx_water'):
             add('info', 'fx-still', 'Effets d\'eau choisis sur une eau %s : ils ne comptent pas.' % decision(m, 'water'))
-        add('info', 'fx-not-coded', 'Effets pas encore codés sur la TI : coûts estimés depuis les mesures '
-            'ti-cycles (x/fxbench), aperçus en GIF.')
+        import fxpick
+        held = fxpick.parts()
+        if held:                         # what the battle copies in (SURFACE_FX.md "Base and parts")
+            ids = [x if isinstance(x, str) else x['id'] for k2 in FX for x in decision(m, k2) or []]
+            own = {held['fx'][i][0]: held['fx'][i][1] for i in ids if i in held['fx']}
+            add('info', 'fx-ti', 'Sur la TI : socle %d o + greffons %d o (%s) copiés au début du combat, '
+                'masques en plus ; un effet sans place en RAM est laissé de côté.'
+                % (held['base'], sum(own.values()),
+                   ', '.join('%s %d o' % (i, held['fx'][i][1]) if i in held['fx'] else '%s cuit' % i for i in ids)))
     for text in SHIPPED.get(m, {}).get('concessions', []):
         add('orange', 'concession', 'Concession : ' + text)
     if d['underside']['value'] == 'drop':
