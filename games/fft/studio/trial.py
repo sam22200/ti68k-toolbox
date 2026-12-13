@@ -204,7 +204,9 @@ def descriptor(raw, nx, nz, scene, tiles_at, water):
     put('UNIT_COUNT', len(units))
     put('WATER', len(body))                       # the map's own glints (glints())
     body += water
-    for n, v in dict(MAP_W=nx, MAP_H=nz, SC_H=scene['sc_h'], SC_TOP=scene['sc_top'], TILES=tiles_at,
+    # SC_TOP is negative on a tall map (Zirekile 83: -24, its window starts above the
+    # engine's frame): stored as a u16, read back as s16 (chapter_files.inc)
+    for n, v in dict(MAP_W=nx, MAP_H=nz, SC_H=scene['sc_h'], SC_TOP=scene['sc_top'] & 0xFFFF, TILES=tiles_at,
                      START=0, PARTY=0, WON=0, LOCATION=0, MAP_SCRIPT=0, UNIT_RAW=0).items():
         put(n, v)
     return bytes(body), [dict(x=u[8], z=u[9], team=('P', 'E', 'G')[u[11]]) for u in units]
@@ -310,12 +312,12 @@ def rotations(state, out, keep=(0, 1, 2, 3)):
             if not emu.read('banner'):
                 break
             emu.keys('ENTER', gap=15)
-        def still():                              # rot settled (a turn, an AI unit's view too;
-            r = emu.read('rot')                   # the layout has no st.turn)
-            for _ in range(20):
+        def still():                              # rot settled: no turn running (State.turn; the
+            r = emu.read('rot')                   # player's or an AI unit's view; a heavy map's
+            for _ in range(20):                   # turn outlasts 30 frames: Zirekile 75-135)
                 emu.frames(30)
                 n = emu.read('rot')
-                if n == r:
+                if n == r and not emu.read('turn'):
                     return r
                 r = n
             return r

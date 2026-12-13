@@ -236,9 +236,10 @@ cursor walks the camera). `-DSURF_PROF` adds zones 40-53 around each mask step.
   - PC = TI on Zirekile's board, pan and rotations (`x/surf-bench/zfx.sh`, the arena built
     by `x/surf-bench/zirekile.py`). That arena is over 360k without any effect (board 361k,
     rotations 439k, pan 727k: a tall map), so its peaks measure the arena, not the falls.
-    The PC churn needs `SURF_NAT` on its random longs (3 pixels differed). Building a
-    trial on 83 needs its negative `SC_TOP` (-24, stored as u16) and a shared contour tail
-    on `ffgv0`: the bench patches both; the real trial route does not yet.
+    The PC churn needs `SURF_NAT` on its random longs (3 pixels differed). The Studio's
+    route builds 83 as it is (`studio/trial.py`: its negative `SC_TOP`, -24, stored as a
+    u16); `--arena-dir` adds Gariland's contour tail to a route's `ffgv0` for the PC and
+    takes its twelve units. The whole Studio trial passes on ti3ds-pc (four views, heap).
 - **Sets the TI cannot run** (`effects.COMBO_MEASURED`, never offered): 54 + 56, 55 + 56,
   56 + 56e and 68b + 40 make a `MOD_SURF` image of 9,798-11,782 bytes, over `MOD_ZONE`;
   60 + 46 never draws its fog (239k alone). Every other set is "scroll dégradé": a pan frame

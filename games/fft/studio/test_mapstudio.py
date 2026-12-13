@@ -11,6 +11,7 @@ usage: test_mapstudio.py        (make -C games/fft studio-test)
 """
 import json
 import sys
+import struct
 import tempfile
 from pathlib import Path
 
@@ -597,6 +598,11 @@ def main():
                    sizes=dict(real=dict(total=49386), estimate=dict(total=47409), delta_pct=4.2))
         assert trial.headline(res) == '✓ 16 s · 48.2 Ko (+4 %) · 4 orientations'
         assert trial.headline(dict(res, fails=['tas : 12 octets'], passed=False)) == '✗ tas : 12 octets'
+        # a tall map's window starts above the engine's frame (Zirekile 83: SC_TOP -24): the
+        # descriptor stores it as a u16 the engine reads back as s16 (chapter_files.inc)
+        import chapter_desc
+        body, _ = trial.descriptor(bytes(8 * 16), 4, 4, dict(sc_top=-24, sc_h=120), 0, b'')
+        assert struct.unpack_from('>h', body, 4 + 2 * chapter_desc.FIELDS.index('SC_TOP'))[0] == -24
         real, trial.trial = trial.trial, lambda m, who: dict(headline='✓ essai', **{})
         try:
             sig = tds.signature(56)[1]

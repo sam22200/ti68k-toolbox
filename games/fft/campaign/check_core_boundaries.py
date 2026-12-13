@@ -17,8 +17,7 @@ def descriptor13(descriptor=None,interface=None,actors=13):
     unit_field,count_field=17,50
     original=struct.unpack_from('>H',data,2*unit_field)[0]
     count=struct.unpack_from('>H',data,2*count_field)[0]
-    assert count==11
-    assert 11<=actors<=13
+    assert 11<=count<=actors<=13        # Gariland's 11, a Studio trial's 12 (six against six)
     definitions=bytearray(data[original:original+count*28])
     occupied={(definitions[i*28+8],definitions[i*28+9])for i in range(count)}
     if interface is None:interface=(HERE/'data/ffgi.bin').read_bytes()

@@ -119,8 +119,15 @@ def main():
     with tempfile.TemporaryDirectory(prefix='fft-render13-')as name:
         data=Path(name);data_links(data)
         if args.arena_dir:
+            # a Studio route's view 0 (studio/trial.py route) has no FC02 contour tail: the TI
+            # takes that art from the core's ffcu, the PC from Gariland's view 0, so it is added
+            from chapter_resources import contour_tail
+            import band_views
+            shared=contour_tail((HERE/'data/ffgv0.bin').read_bytes())[1]
             for src in args.arena_dir.resolve().glob('*.bin'):
-                target=data/src.name;target.unlink(missing_ok=True);target.write_bytes(src.read_bytes())
+                raw=src.read_bytes()
+                if src.name=='ffgv0.bin' and not contour_tail(raw)[1]:raw=band_views.with_tail(raw,shared)
+                target=data/src.name;target.unlink(missing_ok=True);target.write_bytes(raw)
                 run([ROOT/'tools/gcc4ti-bin/bin/ttbin2oth','-89','dat',target.name,target.stem],data)
                 files[target.stem]=target.with_suffix('.89y')
         dense=descriptor13((data/'ffgd.bin').read_bytes(),(data/'ffgi.bin').read_bytes(),args.actors)
