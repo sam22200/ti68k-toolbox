@@ -17,7 +17,7 @@ static void save_init(Save *s)
 static u8 save_world_valid(const Save *s)
 {
     const WorldParty *w=&s->world;u8 i;
-    if(!save_guests_valid(s)||w->reserved||(s->prefs&~SAVE_PREF_MASK)||w->era>99||!w->month||w->month>12||
+    if(!save_guests_valid(s)||!WORLD_FX_OPT_VALID(w->fx_opt)||(s->prefs&~SAVE_PREF_MASK)||w->era>99||!w->month||w->month>12||
        !w->day||w->day>world_month_days[w->month-1]||
        !(s->world_rng[0]|s->world_rng[1]|s->world_rng[2]|s->world_rng[3]))return 0;
     for(i=0;i<WB_SLOTS;i++){

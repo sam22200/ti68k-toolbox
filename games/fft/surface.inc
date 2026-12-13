@@ -126,13 +126,16 @@ typedef struct {
     u8 *zbuf;                            // a row of the window's zone bytes
     u16 bytes;                           // the block's size
     struct SurfFalls_ *falls;            // 59c / 59e: the falls' window lists (surface_falls.inc)
+    u8 rain, sky;                        // the draw: rain.inc on, its weather (0xFF none, surface_pick.inc)
 } Surf;
 
 static Surf *surf;
 #define surf_force st.dbg_surf            // DEBUG: catalogue number + 1 forced on the battle
 #define surf_force_zone st.dbg_zone      // ...and its zone (0 all, 1 low, 2 high)
 static const Work *surf_w;               // the battle the block was made for
-static u16 surf_key;                     // ...and the forcing it was made with
+static u32 surf_key;                     // ...and the forcing and the Settings' draw it was made with
+#define SURF_KEY() ((u32)surf_force | (u32)surf_force_zone << 8 | (u32)st.fx_opt << 16 \
+                    | (u32)(st.scenery & SCENERY_DESIGN) << 24)
 
 static const u8 surf_costs[SURF_COUNT] = SURF_COSTS;
 
@@ -224,6 +227,9 @@ static const u8 *surf_chimneys(void)
     return surf_cells;
 }
 
+#define SURF_CARRIED(fx) SURF_USE(fx)    // the draw takes only what this image holds
+#include "surface_pick.inc"                // the battle-start draw (the Settings' three options)
+
 #if SURF_HAS_FALLS                       // (surface_falls.inc)
 struct SurfFalls_;
 static const u8 *surf_falls_src(void);
@@ -236,13 +242,14 @@ static void surf_heights(void);
 static u8 surf_begin(void)
 {
     const u8 *b = RT_NULL, *ffsrc = RT_NULL;
-    u8 n, i, need = 0, z, nplanes = 0;
-    u16 nw = 0, bytes, fbytes = 0, fcap[4];
+    u8 n, i, need, z, nplanes;
+    u16 nw0 = 0, nw, bytes, fbytes = 0, fcap[4];
     u8 fsheet = 0, frope = 0;
     Surf s;
     surf_free();
-    surf_w = W; surf_key = (u16)(surf_force | surf_force_zone << 8);
+    surf_w = W; surf_key = SURF_KEY();
     memset(&s, 0, sizeof s);
+    s.sky = 0xFF;
     if (surf_force) {
         if (!SURF_USE(surf_force - 1)) return 0;   // not in this build (MOD_SURF: the map's own)
         s.n = 1; s.fx[0] = (u8)(surf_force - 1); s.zone[0] = surf_force_zone;
@@ -254,53 +261,79 @@ static u8 surf_begin(void)
         for (i = 0; i < s.n; i++) if (SURF_FALLS(s.fx[i])) { s.zone[i] = 4; s.cells[i] = surf_falls_src(); }   // the map's own
 #endif
     } else {
+        u8 design = (u8)((st.scenery & SCENERY_DESIGN) >> SCENERY_DESIGN_SHIFT);
         if (!CD(SURF_FX)) return 0;
         b = cdesc + CD(SURF_FX);
-        n = b[0] > SURF_MAX ? SURF_MAX : b[0];
         if (RD16(b, 1)) s.zbits[1] = b + RD16(b, 1);
         if (RD16(b, 2)) s.zbits[2] = b + RD16(b, 2);
-        for (i = 0; i < n; i++) {
-            const u8 *e = b + 6 + 4 * i;
-            if (e[0] >= SURF_COUNT || !SURF_USE(e[0])) continue;
-            s.fx[s.n] = e[0]; s.zone[s.n] = e[1];
-            if (e[1] >= 3 && RD16(e, 1)) s.cells[s.n] = b + RD16(e, 1);   // tile cells, the falls block
-            s.n++;
+        if ((b[1] & 0x80) && design != 1) {
+            // The battle-start draw (surface_pick.inc): a fixed design is the Studio's same
+            // seed for this map (fxpick.seed_of), else the battle's entropy, the calculator's
+            // clock through rt_seed, read and not advanced (the rules' draws stay the same).
+            SurfPick o;
+            u16 m = (u16)(CD(SOURCE_MAP) & 0xFF), seed;
+            seed = design >= 2 ? (u16)(design * 40503U ^ m * 2654U) : (u16)rt_seed;
+            surf_pick(b, FX_OPT_WEATHER(st.fx_opt), FX_OPT_SCROLL(st.fx_opt), seed ? seed : 1,
+                      (u8)(CD(SOURCE_MAP) >> 8), &o);
+            for (i = 0; i < o.n; i++) {
+                s.fx[i] = o.fx[i]; s.zone[i] = o.zone[i];
+                if (o.at[i]) s.cells[i] = b + o.at[i];
+            }
+            s.n = o.n; s.rain = o.rain; s.sky = o.w;
+            // the scenario's rain falls anyway (fft.c), unless the Settings force a weather:
+            // no block kept for it
+            if (s.rain && (u8)(CD(SOURCE_MAP) >> 8) >= 2 && !FX_OPT_WEATHER(st.fx_opt)) s.rain = 0;
+        } else {                         // the map's own set, as the Studio chose it (maybe none)
+            n = b[0] > SURF_MAX ? SURF_MAX : b[0];
+            for (i = 0; i < n; i++) {
+                const u8 *e = b + 6 + 4 * i;
+                if (e[0] >= SURF_COUNT || !SURF_USE(e[0])) continue;
+                s.fx[s.n] = e[0]; s.zone[s.n] = e[1];
+                if (e[1] >= 3 && RD16(e, 1)) s.cells[s.n] = b + RD16(e, 1);   // tile cells, the falls block
+                s.n++;
+            }
         }
     }
-    for (i = 0; i < s.n; i++) {
-        u8 k = surf_needs(s.fx[i]);
-        if (s.zone[i] >= 3) z = s.zone[i];
-        else z = s.zone[i] && (s.zbits[s.zone[i]] || surf_force) ? s.zone[i] : 0;
-        s.zone[i] = z;
-        if (SURF_HAS_ZONE && z < 3 && (k & SN_ZONE)) s.zneed |= (u8)(1 << z);
-        if (SURF_HAS_ZPTS && z < 3 && (k & SN_ZPTS)) s.zpneed |= (u8)(1 << z);
-        need |= k;
-    }
-    if (!s.n) return 0;
-    if (!SURF_HAS_EDGE) need &= (u8)~SN_EDGE;
-    if (!SURF_HAS_NEAR) need &= (u8)~SN_NEAR;
-    for (i = 0; i < MAP_N; i++) nw += map_tiles[i].water != 0;
-    if (s.zneed && nw) need |= SN_WET;   // the zones lose the water tops
-    if (!nw) need &= (u8)~(SN_WET | SN_EDGE | SN_NEAR | SN_WPTS);
-    for (z = 0; z < 3; z++) nplanes += (s.zneed >> z) & 1;
-    nplanes += (need & SN_WET) != 0;
-    nplanes += (need & SN_EDGE) != 0;
-    nplanes += (need & SN_NEAR) != 0;
-    if (!(need & (SN_WET | SN_WPTS | SN_TILE))) nw = 0;   // the tiles: the plane's, anchors, tops
-    bytes = (u16)(sizeof(Surf) + (u16)nw * sizeof(SurfTile) + (u16)nplanes * SURF_PLANE
-                  + (s.zneed ? SURF_ZTAB + SURF_ZBUF : 0));
+    for (i = 0; i < MAP_N; i++) nw0 += map_tiles[i].water != 0;
+    for (;;) {                           // a set the RAM cannot hold loses its last effect
+        need = 0; nplanes = 0; nw = nw0; s.zneed = s.zpneed = 0;
+        for (i = 0; i < s.n; i++) {
+            u8 k = surf_needs(s.fx[i]);
+            if (s.zone[i] >= 3) z = s.zone[i];
+            else z = s.zone[i] && (s.zbits[s.zone[i]] || surf_force) ? s.zone[i] : 0;
+            s.zone[i] = z;
+            if (SURF_HAS_ZONE && z < 3 && (k & SN_ZONE)) s.zneed |= (u8)(1 << z);
+            if (SURF_HAS_ZPTS && z < 3 && (k & SN_ZPTS)) s.zpneed |= (u8)(1 << z);
+            need |= k;
+        }
+        if (!s.n && !s.rain) return 0;
+        if (!SURF_HAS_EDGE) need &= (u8)~SN_EDGE;
+        if (!SURF_HAS_NEAR) need &= (u8)~SN_NEAR;
+        if (s.zneed && nw) need |= SN_WET;   // the zones lose the water tops
+        if (!nw) need &= (u8)~(SN_WET | SN_EDGE | SN_NEAR | SN_WPTS);
+        for (z = 0; z < 3; z++) nplanes += (s.zneed >> z) & 1;
+        nplanes += (need & SN_WET) != 0;
+        nplanes += (need & SN_EDGE) != 0;
+        nplanes += (need & SN_NEAR) != 0;
+        if (!(need & (SN_WET | SN_WPTS | SN_TILE))) nw = 0;   // the tiles: the plane's, anchors, tops
+        bytes = (u16)(sizeof(Surf) + (u16)nw * sizeof(SurfTile) + (u16)nplanes * SURF_PLANE
+                      + (s.zneed ? SURF_ZTAB + SURF_ZBUF : 0));
+        fbytes = 0; ffsrc = RT_NULL;
 #if SURF_HAS_FALLS
-    {                                    // the falls' lists for the worst window of any view
-        const u8 *fsrc = RT_NULL;
-        u8 sheet = 0, rope = 0;
-        for (i = 0; i < s.n; i++) if (SURF_FALLS(s.fx[i]) && s.cells[i]) {
-            fsrc = s.cells[i]; sheet |= s.fx[i] == SURF_59C; rope |= s.fx[i] == SURF_59E;
+        {                                // the falls' lists for the worst window of any view
+            const u8 *fsrc = RT_NULL;
+            u8 sheet = 0, rope = 0;
+            for (i = 0; i < s.n; i++) if (SURF_FALLS(s.fx[i]) && s.cells[i]) {
+                fsrc = s.cells[i]; sheet |= s.fx[i] == SURF_59C; rope |= s.fx[i] == SURF_59E;
+            }
+            if (fsrc) { fbytes = surf_falls_bytes(fsrc, sheet, rope, fcap); ffsrc = fsrc; fsheet = sheet; frope = rope; }
         }
-        if (fsrc) { fbytes = surf_falls_bytes(fsrc, sheet, rope, fcap); ffsrc = fsrc; fsheet = sheet; frope = rope; }
-    }
 #endif
-    surf = (Surf *)malloc((u16)(bytes + fbytes));
-    if (!surf) return 0;
+        surf = (Surf *)malloc((u16)(bytes + fbytes));
+        if (surf) break;
+        if (!s.n) return 0;
+        s.n--;
+    }
     {
         u8 *p = (u8 *)(surf + 1);
         memcpy(surf, &s, sizeof s);     // (not `*surf = s`: an image cannot name memcpy)
@@ -318,7 +351,7 @@ static u8 surf_begin(void)
         if (ffsrc) { surf->falls = (struct SurfFalls_ *)((u8 *)surf + bytes); surf_falls_init(surf->falls, ffsrc, fcap, fsheet, frope); }
 #endif
     }
-    if (SURF_HAS_ZPTS) surf_heights();
+    if (SURF_HAS_ZPTS && s.n) surf_heights();
     return 1;
 }
 
@@ -901,7 +934,7 @@ static void surf_frame(void)
 {
     Surf *s;
     u8 i, rot = st.rot, still, busy = 0, cut = 0, drawn = 0;   // busy: a mask step ran this frame (one a frame)
-    if (surf_w != W || !W || surf_key != (u16)(surf_force | surf_force_zone << 8)) { u8 ok; SZB(40); ok = surf_begin(); SZE(40); if (!ok) return; W->left -= SURF_BEGIN_K; }
+    if (surf_w != W || !W || surf_key != SURF_KEY()) { u8 ok; SZB(40); ok = surf_begin(); SZE(40); if (!ok) return; W->left -= SURF_BEGIN_K; }
     s = surf;
     if (!s) return;
 #ifdef FFT_COMBAT_FX
@@ -1000,14 +1033,16 @@ static void surf_frame(void)
     s->t++;
 }
 #define SURF_RESET() (surf = RT_NULL, surf_w = RT_NULL)
+#define SURF_RAINING() (surf && surf->rain)   // the draw makes it rain (rain.inc, fft.c)
 
 #if !MOD_CORE
 // MOD_SURF's door (surface_door.inc): op 1 this frame's layer, 2 the block given back; it
-// answers whether a block stands, so the resident gives the image back when none could be made.
+// answers whether a block stands, so the resident gives the image back when none could be made,
+// and (bit 1) whether the draw makes it rain.
 u16 mod_entry(u8 op, u8 a)
 {
     (void)a;
     if (op == 1) surf_frame(); else surf_free();
-    return surf != RT_NULL;
+    return surf ? (u16)(1 | surf->rain << 1) : 0;   // bit 1: rain.inc falls (the draw's rain)
 }
 #endif
