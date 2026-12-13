@@ -96,6 +96,10 @@ Build: `ti-cc -o name main.c m7row.s` (tigcc assembles `.s` itself).
 - **`(d8,pc,Xn)` reaches only -128..127 bytes and GNU as truncates a farther offset without an
   error** (**verified**: a table moved after its routine gave wrong masks): keep such tables
   just before the code that indexes them.
+- **The same for a short branch: `beq.s` to a label more than 127 bytes away assembles without
+  an error into a wrong target** (**verified** under `ti-cycles`, 2026-12-12: FFT's surf skipped
+  an empty row over five unrolled kernels and landed inside the first; only the PC = TI checksum
+  caught it). Write `.w` (or `jbeq`, which gas sizes itself) for any branch over unrolled code.
 - **tigcc returns a pointer in `a0`, not in `d0`** (**verified**, 2026-12-01):
   a routine declared to return `unsigned char *` that only sets `d0` hands back
   garbage, while the decode it just did is perfectly correct -- so the bug shows

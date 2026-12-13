@@ -51,6 +51,10 @@ frame beside each, the way rain (E2) and the falls (E5) were chosen.
 - The formulas, the masks, the pace table and the **lit still water kept for later** (white
   and light grey, the glints XOR the light plane): `games/fft/WATERFALL.md`.
 - How to find falls and still water on a map: [water-and-falls.md](water-and-falls.md).
+- In battle, the surface layer draws them from the map's own fall faces: 59c (the falling
+  sheet) and 59e (these ropes), each with the basin's foam, churn and rings, +49-51k a frame,
+  held while the camera moves (`campaign/SURFACE_FX.md`, Falls). Reuse them for any map
+  whose fall tiles `look.falls_tiles` finds.
 
 ## Pieces of the combat-effect layer that cost no archive
 
@@ -120,9 +124,23 @@ mapped to the polygons that use it.
 As for water, each is proposed in two or three looks with their cycles before anything is
 coded. A 2D loop drawn over the view (sails turning, smoke puffs) costs no depth.
 
+## The Studio's surface catalogue: our own effects, not the disc's
+
+`MOD_SURF` (`games/fft/surface*.inc`, `campaign/SURFACE_FX.md`) draws the Studio's Eau and
+Météo menus (`studio/effects.py`): water textures and life, mist, smoke, snow (48, 49), wind,
+and since 2026-12-12 the creatures and sky of ids 54-74 (water bugs, frog, reeds, marsh, sun on
+the water, drifting branch, fireflies, birds and their shadows, cloud shadow, ripples or dust
+under the steps, the slanted storm and its own whole-screen flash, light shafts, crows,
+torches, banners, dead leaves, bats, the surf and its boat, rain splashes). **None of them is
+in the original game**: they were drawn for the TI (GIFs reviewed in `x/studio-review`, local),
+so an extractor has nothing to look for on the disc and must not attribute them to a map's
+data. A map gets them only through its Studio decision (`fx_water`, `fx_weather`), with no
+night or darkened variant (one ripped version per map, user 2026-12-12).
+
 ## Not done yet
 
-- Snow, the storms' lightning and night. They should follow rain's pattern:
+- Night (the user ruled out a darkened variant: one ripped version per map). Rain's pattern
+  still holds for any new weather:
   - stateless, each particle a function of its index and the clock;
   - in 68000 asm, with a C reference and a `rain-test`-style check;
   - a fixed cost per frame, measured with `ti-cycles` against the 360k frame;

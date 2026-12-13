@@ -155,6 +155,16 @@ def main():
         assert len(sets) == 5 and len({json.dumps([s['water'], s['weather']]) for s in sets}) == 5
         assert all((s['water'] or s['weather']) and s['cycles'] <= fx.LIMIT for s in sets), 'each fits ti-cycles'
         assert any(x['id'] == '52b' for s in sets for x in s['weather']), 'a town gets chimney smoke'
+        duos = [sorted(ids) for _, ids, _ in fx.WATER_SETS]
+        assert any(sorted(s['water']) in duos for s in sets), 'a duo or trio of water effects, whole'
+        assert all(len(s['water']) < 2 or sorted(s['water']) in duos + [['2', '24d']] for s in sets), 'never split'
+        # the effects' categories (user 2026-12-12: "reste assez permissif"): a hint, never a filter
+        assert fx.indoor_guess('Hall of St. Murond Temple') and fx.indoor_guess('Pub') and not fx.indoor_guess('Public Cemetery')
+        assert ms.decision(3, 'indoor') and '48' in fx.advice(3)['fx_weather'] and '17' in fx.advice(g)['fx_water'], \
+            'no sky indoors, no moon by day'
+        assert not fx.unsuited(g) & {i for s in sets for i in s['water'] + [x['id'] for x in s['weather']]}, \
+            'the proposals suit the map'
+        assert fx.conditions(88)['flow'] and '28d' not in fx.unsuited(88), 'a river: its current, lily pads only marked'
         assert all(x.get('zone') != 'all' or x['id'] in fx.WHOLE for s in sets for x in s['weather']), \
             'weather placed in a zone, not everywhere'
         cm = {e['id']: e['mask'] for lst in fx.catalogue()['menus'].values() for e in lst}
@@ -393,6 +403,14 @@ def main():
         assert fxt[0].startswith('B\t') and len(E) == len(fx.WATER) + len(fx.WEATHER)
         sc = {e[2]: e[4] for e in E}
         assert [sc[i] for i in ('1', '3', '15', '2', '46', '47', '44')] == list('LHVCHLV'), 'scroll states'
+        why = {e[2]: e[11] for e in E}
+        assert why['17'] == fx.advice(56)['fx_water']['17'] and why['2'] == '', 'why an effect does not suit the map'
+        C = [x.split('\t') for x in fxt if x[0] == 'C']
+        assert [c[1] for c in C] == [x['name'] for x in fx.combos()], 'a tile per duo or trio, water and weather'
+        etang = C[[x['name'] for x in fx.combos()].index('Étang')]
+        assert etang[3:5] == ['L', '28d-24d'] and len(etang[5]) == len(E), 'one of two drawn on a scroll, its animation'
+        assert [E[k][2] for k, d in enumerate(etang[5]) if d == '1'] == ['24d', '28d'] \
+            and etang[5].count('x') == len(fx.WEATHER), 'its water set, the weather left alone'
         con.write('056-2-0.json', dict(type='fx', map=56, water='1,24d', weather='38:low,52b,48', **{'from': '3ds'}))
         tds.pull()
         w = {x['id']: x for x in ms.decision(56, 'fx_weather')}
@@ -406,6 +424,30 @@ def main():
         con.write('056-2-1.json', dict(type='fxpick', map=56, i='0', **{'from': '3ds'}))
         tds.pull()
         assert ms.decision(56, 'fx_water') == ['15b'] and ms.decision(56, 'fx_weather') == [], 'a set, whole'
+        sky = C[[x['name'] for x in fx.combos()].index('Ciel de beau temps')]
+        assert sky[5].count('x') == len(fx.WATER) and [E[k][2] for k, d in enumerate(sky[5]) if d == '1'] == ['62b', '63'], \
+            'a weather set leaves the water alone'
+        # the categories and the random draws (user 2026-12-12): every effect categorised, a
+        # pool by weather and place, draws that change the weather or the design, scroll only
+        assert set(fx.CAT) == {i for lst in fx.MENUS.values() for i, *_ in lst}, 'every effect has its categories'
+        assert all(set(c[0]) <= set(fx.ENVS) and (c[1] == ('any',) or set(c[1]) <= set(fx.WEATHERS)) for c in fx.CAT.values())
+        names = [x['name'] for x in fx.combos()]      # the sets the TI cannot run are never offered
+        assert 'Nuit de marais' not in names and 'Cimetière aux corbeaux' not in names and 'Port sous la pluie' in names
+        assert all(x['scroll'] in ('baked', 'live', 'light', 'held') for x in fx.combos())
+        assert '66b' in fx.pool(56, 'storm')['fx_weather'] and '66b' not in fx.pool(56, 'sun')['fx_weather']
+        assert '67' not in fx.pool(56)['fx_weather'] and '48' not in fx.pool(3)['fx_weather'], 'by place: a window indoors, no snow under a roof'
+        ok = fx.draw(56, 5, None, 1, 'ok')
+        assert ok and all(x['scroll'] in ('live', 'baked') and x['cycles'] <= fx.LIMIT for x in ok), 'scroll OK only'
+        assert all(fx.scroll_level(fx.BY_ID[k][i], k) != 'held' for k, ids in fx.pool(56, None, 'degraded').items() for i in ids)
+        con.write('056-2-2.json', dict(type='fxdraw', map=56, what='weather', scroll='', **{'from': '3ds'}))
+        tds.pull()
+        d1 = ms.record(56)['fx_draw']
+        r2 = fx.redraw(56, 'weather')
+        assert d1['weather'] in fx.WEATHERS and r2['weather'] != d1['weather'] and r2['seed'] == d1['seed'] + 1, 'another weather'
+        assert all(any(r2['weather'] in fx.CAT[i][1] for i in x['water'] + [y['id'] for y in x['weather']]) for x in r2['sets'])
+        assert [x['name'] for x in ms.record(56)['fx_proposals']] == [x['name'] for x in r2['sets']], 'proposed'
+        D = [x.split('\t') for x in tds.fx_text(56).decode().splitlines() if x[0] == 'D']
+        assert D and D[0][1] == fx.WEATHER_FR[r2['weather']], 'the draw\'s weather on the 3DS'
         assert r['pushed']['map'] == 22 and b'map=22' in con.fs['studio/map.txt'] and con.opens == 2
         # the canvas holds every view whole: Mandalia (low and wide) used to lose its front
         # corner below fft.h's SC_H; a shipped map keeps its framing (its bank's window)

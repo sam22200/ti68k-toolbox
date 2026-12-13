@@ -22,6 +22,7 @@ of its four views, against the reference's. A 'fixed' effect (a number of partic
 the same anywhere. The shipped glints are not counted: the measured battle already pays them.
 """
 import json
+import re
 
 import numpy as np
 
@@ -33,7 +34,7 @@ MEAN_FREE = 160_000         # free on average: above it, the whole battle slows 
 REF = dict(water=2883, ground=15118)    # Lenalia 77 view 2; Zeklaus 76 view 0
 
 # the TI's cycles a frame on Gariland (map 22, 38 water tiles in view), each effect alone
-TI_K = {'1': 53, '3': 173, '3b': 173, '3c': 173, '5': 59, '5b': 58, '7': 61, '11': 53, '12': 224, '31': 113, '32': 58, '10': 80, '10b': 133, '10c': 80, '10e': 67, '10f': 215, '15': 31, '15b': 24, '17': 156, '18': 72, '19': 36, '19b': 86, '29': 30, '29b': 21, '9': 55, '9b': 53, '9c': 29, '23': 75, '24d': 23, '24e': 23, '25': 57, '25b': 57, '26': 83, '27': 131, '27b': 63, '28c': 45, '28d': 45, '33': 189, '34': 216, '35': 92, '36': 238, '37': 116, '38': 112, '39': 112, '40': 112, '46': 241, '42': 225, '43': 92, '44': 59, '45': 130, '47': 161, '47b': 76, '47c': 50, '48': 68, '49': 40, '52b': 37}
+TI_K = {'1': 53, '3': 173, '3b': 173, '3c': 173, '5': 59, '5b': 58, '7': 61, '11': 53, '12': 224, '31': 113, '32': 58, '10': 80, '10b': 133, '10c': 80, '10e': 67, '10f': 215, '15': 31, '15b': 24, '17': 156, '18': 72, '19': 36, '19b': 86, '29': 30, '29b': 21, '9': 55, '9b': 31, '9c': 29, '23': 75, '24d': 23, '24e': 48, '25': 57, '25b': 57, '26': 83, '27': 87, '27b': 63, '28c': 45, '28d': 45, '33': 189, '34': 216, '35': 92, '36': 238, '37': 116, '38': 112, '39': 112, '40': 112, '46': 241, '42': 225, '43': 92, '44': 59, '45': 130, '47': 161, '47b': 76, '47c': 50, '48': 68, '49': 40, '52b': 37, '54': 33, '55': 3, '55b': 46, '56': 51, '56e': 10, '57': 44, '58': 3, '33b': 55, '36b': 43, '59c': 49, '59e': 51, '60': 25, '60b': 18, '62': 15, '62b': 17, '63': 57, '66b': 58, '67': 149, '69': 64, '70': 43, '71': 31, '72': 35, '74': 57, '65': 4, '65b': 3, '68b': 37, '73': 66}
 
 # (id, family, name, cycles a frame, kind, measured, what it draws, GIF under x/studio-review)
 WATER = [
@@ -66,15 +67,15 @@ WATER = [
     ('29', 'Lumière et ciel', 'Miroir de la rive', 52756, 'area', True, 'lignes décalées', 'water10/lenalia-v2/29-miroir-de-la-rive.gif'),
     ('29b', 'Lumière et ciel', 'Miroir discret', 35787, 'area', False, 'lignes décalées', 'water10/lenalia-v3/29b-miroir-discret.gif'),
     ('9', 'Vie et météo', 'Ronds dans l\'eau', 54680, 'fixed', True, 'points', 'water10/lenalia-v2/09-ronds-dans-leau.gif'),
-    ('9b', 'Vie et météo', 'Ronds lents', 52870, 'fixed', False, 'points', 'water10/lenalia-v3/09b-ronds-lents.gif'),
+    ('9b', 'Vie et météo', 'Ronds lents', 31000, 'fixed', True, 'points', 'water10/lenalia-v3/09b-ronds-lents.gif'),
     ('9c', 'Vie et météo', 'Ronds lents et rares', 28010, 'fixed', False, 'moitié moins de points', 'water10/lenalia-v3/09c-ronds-lents-et-rares.gif'),
     ('23', 'Vie et météo', 'Bulles', 74813, 'fixed', True, 'points', 'water10/lenalia-v2/23-bulles.gif'),
     ('24d', 'Vie et météo', 'Poissons qui errent', 22950, 'fixed', True, 'points', 'water10/lenalia-v4/24d-poissons-qui-errent.gif'),
-    ('24e', 'Vie et météo', 'Poissons, eau claire', 22950, 'fixed', False, 'points', 'water10/lenalia-v4/24e-poissons-qui-errent,-eau-claire.gif'),
+    ('24e', 'Vie et météo', 'Poissons, eau claire', 48000, 'fixed', True, 'points', 'water10/lenalia-v4/24e-poissons-qui-errent,-eau-claire.gif'),
     ('25', 'Vie et météo', 'Feuilles qui dérivent', 56909, 'fixed', True, 'points', 'water10/lenalia-v2/25-feuilles-qui-derivent.gif'),
     ('25b', 'Vie et météo', 'Feuilles, eau claire', 56909, 'fixed', False, 'points', 'water10/lenalia-v3/25b-feuilles,-eau-claire.gif'),
     ('26', 'Vie et météo', 'Courant (rivières)', 145187, 'area', True, 'tuile à deux niveaux', 'water10/lenalia-v2/26-courant.gif'),
-    ('27', 'Vie et météo', 'Pluie fine', 130536, 'fixed', True, 'vingt gouttes', 'water10/lenalia-v2/27-pluie-fine.gif'),
+    ('27', 'Vie et météo', 'Pluie fine', 87000, 'fixed', True, 'vingt gouttes', 'water10/lenalia-v2/27-pluie-fine.gif'),
     ('27b', 'Vie et météo', 'Pluie rare et lente', 62327, 'fixed', False, 'dix gouttes', 'water10/lenalia-v3/27b-pluie-rare-et-lente.gif'),
     ('28c', 'Vie et météo', 'Nénuphars ×4, eau claire', 44650, 'fixed', False, 'points', 'water10/lenalia-v4/28c-nenuphars,-eau-claire,-moins.gif'),
     ('28d', 'Vie et météo', 'Nénuphars ×4', 44650, 'fixed', False, 'points', 'water10/lenalia-v4/28d-nenuphars,-moins.gif'),
@@ -83,6 +84,20 @@ WATER = [
     ('35', 'Chaleur', 'Nappe de brume', 161044, 'area', True, 'voile tramé', 'water10/lenalia-v4/35-nappe-de-brume.gif'),
     ('36', 'Chaleur', 'Source chaude', 237903, 'fixed', True, 'points éclaircis', 'water10/lenalia-v4/36-source-chaude.gif'),
     ('37', 'Chaleur', 'Bouffées de fumée', 115096, 'fixed', True, 'sept disques voilés', 'water10/lenalia-v4/37-bouffees-de-fumee.gif'),
+    # the second wave (rounds 5-6, user 2026-12-12 "Wow tout est incroyable"): surface_life.inc
+    ('54', 'Vie et météo', 'Punaises d\'eau', 33000, 'fixed', True, 'une punaise pour dix cases, qui pivote et tressaille', 'water10/lenalia-v6/54-punaises-d-eau-v2.gif'),
+    ('55', 'Vie et météo', 'Grenouille', 3000, 'fixed', True, 'sur son nénuphar, plonge, nage en arc, remonte', 'water10/lenalia-v6/55-grenouille-v2.gif'),
+    ('55b', 'Vie et météo', 'Roseaux des berges', 46000, 'fixed', True, 'touffes sur les cases du bord, qui ondulent', 'water10/lenalia-v5/55b-roseaux.gif'),
+    ('56', 'Vie et météo', 'Marais (roseaux, souche)', 51000, 'fixed', True, 'roseaux partout au bord, une touffe sur cinq ondule, une souche', 'water10/lenalia-v6/56-marais.gif'),
+    ('56e', 'Vie et météo', 'Libellules', 10000, 'fixed', True, 'deux libellules : vol stationnaire, élan, touchent l\'eau', 'water10/lenalia-v6/56e-marais-et-libellules.gif'),
+    ('57', 'Lumière et ciel', 'Soleil sur l\'eau', 44000, 'fixed', True, 'disque d\'éblouissement clair, bord blanc qui ondule', 'water10/lenalia-v6/57-soleil-et-galets.gif'),
+    ('58', 'Vie et météo', 'Branche qui dérive', 3000, 'fixed', True, 'deux branches suivent l\'eau d\'un bout à l\'autre', 'water10/lenalia-v6/58-branche-qui-derive.gif'),
+    ('33b', 'Chaleur', 'Vapeur légère', 55000, 'fixed', True, 'quatre volutes blanches lentes', 'water10/lenalia-v6/33b-vapeur-legere.gif'),
+    ('36b', 'Chaleur', 'Source chaude légère', 43000, 'fixed', True, 'deux points qui bouillonnent et leurs volutes', 'water10/lenalia-v6/36b-source-chaude-legere.gif'),
+    # the falls (user 2026-12-13 "Oui, zirekile"): a map's own fall faces, read from its bank
+    # (surface_fx.falls_block, surface_falls.inc); only on a map with falls (SUITS falls)
+    ('59c', 'Chutes', 'Nappe et écume en contrebas', 49000, 'fixed', True, 'la nappe qui tombe en colonnes, l\'écume qui bout dans le bassin, quatre ronds', 'water10/lenalia-v6/59c-ecume-en-contrebas-seule.gif'),
+    ('59e', 'Chutes', 'Cordes et écume en contrebas', 51000, 'fixed', True, 'les cordes blanches qui ondulent sur la chute, l\'écume du bassin', 'water10/lenalia-v6/59e-cascade-livree-et-ecume.gif'),
 ]
 # the Weather menu: the terrain effects (user 2026-12-11: "mets ça dans les effets météo"),
 # each placed in a zone of the map rather than everywhere ("ne pas généraliser les effets
@@ -104,13 +119,31 @@ WEATHER = [
     ('49', 'Vent et froid', 'Givre', 39465, 'fixed', True, 'six croix', 'terrain/49-givre.gif'),
     ('52b', 'Villes', 'Fumée fine et lente', 12011, 'spot', True, 'trois bouffées en damier clair, rien en plein (user 2026-12-11 ; coût par cheminée)', 'terrain/52b-fumee-fine-et-lente.gif'),
     # user 2026-12-11: 52 (big smoke), 53 and 53b (lit windows) removed: "garde que 52b"
+    # the second wave's ground and sky (rounds 7-9, user 2026-12-12 "je les valide tous", "70 à
+    # 74 ok"): surface_sky.inc. One version of each map: nothing darkens or relights it.
+    ('60', 'Vie', 'Lucioles', 25000, 'fixed', True, 'des lucioles qui s\'allument lentement, cerclées de sombre', 'terrain/v7b/60-lucioles.gif'),
+    ('60b', 'Vie', 'Lucioles sur des cases', 6000, 'spot', True, 'deux lucioles par case choisie (coût par case)', 'terrain/v7b/60b-lucioles-sur-cases.gif'),
+    ('62', 'Ciel', 'Vol d\'oiseaux', 15000, 'fixed', True, 'un V de quatre oiseaux traverse le haut de l\'écran', 'terrain/v7b/62-vol-doiseaux.gif'),
+    ('62b', 'Ciel', 'Vol d\'oiseaux et ombres', 17000, 'fixed', True, 'le V et son ombre au sol', 'terrain/v7b/62b-vol-doiseaux-et-ombres.gif'),
+    ('63', 'Ciel', 'Ombre de nuage', 57000, 'fixed', True, 'une ombre douce traverse la carte en 30 s', 'terrain/v7b/63-ombre-de-nuage.gif'),
+    ('66b', 'Pluie et orage', 'Orage, pluie en biais', 58000, 'fixed', True, 'la pluie en biais de 74 et un éclair toutes les 30 s', 'terrain/v9/66b-orage-pluie-en-biais.gif'),
+    ('67', 'Lumière et chaleur', 'Rais de lumière (intérieur)', 49666, 'spot', True, 'deux rais obliques et leurs poussières (coût par fenêtre)', 'terrain/v8/67-rais-de-lumiere-en-interieur.gif'),
+    ('69', 'Lumière et chaleur', 'Torches', 21333, 'spot', True, 'flamme et halo qui palpitent, cartes sombres (coût par torche)', 'terrain/v8/69-torches-et-braseros.gif'),
+    ('70', 'Villes', 'Étendards au vent', 14333, 'spot', True, 'un étendard qui ondule, liseré blanc (coût par étendard)', 'terrain/v9/70-etendards-au-vent.gif'),
+    ('71', 'Vie', 'Feuilles mortes', 31000, 'fixed', True, 'seize feuilles tombent, se posent, s\'effacent', 'terrain/v9/71-feuilles-mortes.gif'),
+    ('72', 'Vie', 'Chauves-souris', 11666, 'spot', True, 'quatre chauves-souris autour d\'un perchoir', 'terrain/v9/72-chauves-souris.gif'),
+    ('74', 'Pluie et orage', 'Éclaboussures de pluie', 57000, 'fixed', True, 'pluie en biais et couronnes au sol', 'terrain/v9/74-eclaboussures-de-pluie.gif'),
+    ('65', 'Vie', 'Ondes sous les pas', 4000, 'fixed', True, 'un rond part des jambes à chaque pas de l\'unité qui marche dans l\'eau', 'terrain/v8/65-ondes-sous-les-pas.gif'),
+    ('65b', 'Vie', 'Poussière sous les pas', 3000, 'fixed', True, 'deux bouffées claires à chaque pas de l\'unité qui marche sur le sol sec', 'terrain/v8/65b-poussiere-sous-les-pas.gif'),
+    ('68b', 'Vie', 'Corbeaux', 12333, 'spot', True, 'un corbeau par case, perché sur un point haut ; il s\'envole quand une unité approche et revient (coût par corbeau)', 'terrain/v8/68b-corbeaux-v2.gif'),
+    ('73', 'Eau et ports', 'Ressac au port', 66000, 'spot', True, 'deux vagues montent contre le quai et se retirent ; une barque amarrée tangue sur la case choisie', 'terrain/v9/73-ressac-au-port.gif'),
 ]
 # user 2026-12-11: 41 (morning light) removed; 42 and 45 are too busy to stay on: a gust that
 # passes now and then (42 "une fois toutes les 30s / 1 min", 45 "une fois par min ou 3 min").
 # A gust costs its full price while it blows (the peak), and its share of the time on average.
 RARE = {'42': (30, 60, 4), '45': (60, 180, 5)}   # id: (every s at most often, at least often, lasts s)
 ZONES = ('all', 'low', 'high')         # a 'spot' effect takes tiles instead
-WHOLE = ('44', '48')             # effects that are not placed: the far rows, snow
+WHOLE = ('44', '48', '62', '62b', '63')   # effects that are not placed: the far rows, snow, the sky's
 ZONE_FIXED = ('46',)             # placed, yet drawn through its zone's plane (fx_stagnant)
 ZONE_FR = dict(all='tout le sol', low='parties basses', high='hauteurs')
 FIELDS = ('id', 'family', 'name', 'cycles', 'kind', 'measured', 'what', 'gif')
@@ -144,11 +177,13 @@ def needs_mask(e, menu):
 # PAN_LIGHT draw lightened (SN_PAN): scales and caustics one row in two (348-352k), the
 # particles one in two to six (342-358k). Every other water effect holds until the camera
 # stands (the water cut alone is 73k, a pan frame ~300k without effects).
-PAN_LIVE = ('15', '15b', '19', '24d', '24e', '28c', '28d')
-PAN_LIGHT = ('1', '11', '5', '5b', '32', '9', '9b', '9c', '23', '25', '25b', '27b', '33', '36', '37')
+PAN_LIVE = ('15', '15b', '19', '24d', '24e', '28c', '28d', '54', '55', '55b', '56', '56e', '58')
+PAN_LIGHT = ('1', '11', '5', '5b', '32', '9', '9b', '9c', '23', '25', '25b', '27b', '33', '36', '37', '33b', '36b')
 # Weather with no zone plane draws during a pan too: 44, 47c, 49, 52b whole (worst pan frame
 # 324-356k), 47, 47b and 48 lightened (WEATHER_LIGHT, surf_pan_mul).
-WEATHER_LIGHT = ('47', '47b', '48')
+WEATHER_LIGHT = ('47', '47b', '48', '74', '66b')
+# Menu effects on the water plane: they hold while the camera moves (73's surf reads the shore)
+PAN_HELD = ('73', '59c', '59e')
 
 
 def held_on_scroll(e, menu):
@@ -156,16 +191,32 @@ def held_on_scroll(e, menu):
     every water effect but the baked ones, PAN_LIVE and PAN_LIGHT, and every effect on a
     zone mask."""
     return (menu == 'fx_water' and e['cycles'] > 0 and e['id'] not in PAN_LIVE + PAN_LIGHT) \
-        or needs_mask(e, menu) == 'zone'
+        or needs_mask(e, menu) == 'zone' or e['id'] in PAN_HELD
+
+
+def scroll_level(e, menu):
+    """'baked' (draws nothing), 'live' (scroll OK: whole while the camera moves), 'light'
+    (scroll dégradé: fewer particles or a row in two, never frozen) or 'held' (frozen until the
+    camera stands): what surface.inc surf_frame does with it."""
+    if e['cycles'] <= 0:
+        return 'baked'
+    if held_on_scroll(e, menu):
+        return 'held'
+    return 'light' if e['id'] in PAN_LIGHT + WEATHER_LIGHT else 'live'
 
 
 def catalogue():
-    """The two menus for a client, the zones and the budget."""
-    return dict(menus={k: [dict(zip(FIELDS, i), mask=needs_mask(dict(zip(FIELDS, i)), k),
-                                held=held_on_scroll(dict(zip(FIELDS, i)), k),
-                                pan_live=i[0] in PAN_LIVE, pan_light=i[0] in PAN_LIGHT + WEATHER_LIGHT) for i in lst]
-                       for k, lst in MENUS.items()},
-                zones=ZONE_FR, peak_free=PEAK_FREE, mean_free=MEAN_FREE, limit=LIMIT)
+    """The two menus for a client, the zones and the budget; each effect with its categories
+    (CAT) and its scroll level."""
+    def one(i, k):
+        e = dict(zip(FIELDS, i))
+        env, weather, light, slot = CAT[e['id']]
+        return dict(e, mask=needs_mask(e, k), held=held_on_scroll(e, k), scroll=scroll_level(e, k),
+                    pan_live=i[0] in PAN_LIVE, pan_light=i[0] in PAN_LIGHT + WEATHER_LIGHT,
+                    env=list(env), weather=list(weather), light=list(light), slot=slot)
+    return dict(menus={k: [one(i, k) for i in lst] for k, lst in MENUS.items()},
+                zones=ZONE_FR, peak_free=PEAK_FREE, mean_free=MEAN_FREE, limit=LIMIT,
+                weathers=WEATHER_FR, combos=combos())
 
 
 def valid(key, value, nx=None, nz=None):
@@ -302,7 +353,182 @@ TOWN = ('city', 'town', 'gate', 'castle', 'church', 'cathedral', 'monastery', 'g
         'orbonne', 'lionel', 'fort', 'slums', 'inn', 'quarter', 'roof')
 TRAITS = dict(cemetery=('cemetery', 'graveyard', 'tomb'), desert=('desert', 'sand', 'zeklaus', 'wasteland'),
               cold=('snow', 'ice', 'frost', 'peak', 'mount '), hills=('hill', 'plain', 'highland', 'mountain', 'field'),
-              town=TOWN)
+              town=TOWN, forest=('wood', 'forest', 'grove'), marsh=('swamp', 'marsh', 'bog', 'mire', 'fen'),
+              warm=('spring', 'volcan', 'lava'))
+
+# Water in twos and threes (user 2026-12-12: "propose des duos / trios si ça passe"): the engine
+# draws a map's effects in catalogue order (surface_fx.inc surf_draw), so one baked bottom
+# (2, 4, 8, 30: 0 cycles) or one surface (29b...) takes the water, then point effects draw
+# over it as sprites. Mocked up on Sweegy Woods (x/studio-review/water10/combos.py); a set is
+# proposed whole or not at all. A set is a composition, never new code: the map's descriptor
+# lists its ids. While the camera moves the engine draws one effect of it, the first in
+# catalogue order that goes on, and the second or third when it stands only if the frame's
+# estimate has their room (surf_frame): the eleven sets' worst Gariland pan frame went from
+# 337-400k (seven over 360k) to 327-353k (ti-cycles 2026-12-12).
+WATER_SETS = [
+    ('Étang', ['28d', '24d'], 'nénuphars et poissons, les poissons seuls en scroll'),
+    ('Miroir habité', ['29b', '24d', '15b'], 'la rive qui tremble, poissons, scintillement'),
+    ('Fond clair et vif', ['2', '24d', '15b'], 'galets au fond, poissons, scintillement'),
+    ('Mare profonde', ['30', '28d', '9c'], 'profondeur et galets, nénuphars, ronds'),
+    ('Miroir et ronds', ['29b', '9c'], 'la rive qui tremble, quelques ronds'),
+    ('Sous-bois', ['2', '25'], 'galets au fond, feuilles qui dérivent'),
+    ('Plein soleil', ['2', '19', '24d'], 'galets au fond, éclats de soleil, poissons'),
+    ('Miroir au soleil', ['29b', '19'], 'la rive qui tremble sous les éclats de soleil'),
+    ('Eau vivante', ['15b', '9c', '24d'], 'scintillement, quelques ronds, poissons'),
+    ('Nénuphars au soleil', ['2', '15b', '28d'], 'galets au fond, scintillement, nénuphars'),
+    ('Averse', ['30', '27b'], 'profondeur et galets, pluie rare et lente'),
+    # the second wave's duos (rounds 5-6, x/studio-review/water10/lenalia-v6: 56b-d, 57b-c,
+    # 33c, 36c, 29r, 29s, 7r), composed from the catalogue's own effects
+    ('Marais et punaises', ['54', '56'], 'roseaux, souche, punaises qui patinent'),
+    ('Marais et grenouille', ['55', '56'], 'roseaux, souche, la grenouille sur sa feuille'),
+    ('Marais et pluie', ['27b', '56'], 'roseaux, souche, pluie rare et lente'),
+    ('Marais et libellules', ['56', '56e'], 'roseaux, souche, deux libellules'),
+    ('Soleil et galets', ['2', '57'], 'galets au fond, l\'éblouissement du soleil'),
+    ('Soleil et profondeur', ['8', '57'], 'profondeur tramée, l\'éblouissement du soleil'),
+    ('Soleil et poissons', ['24d', '57'], 'poissons, l\'éblouissement du soleil'),
+    ('Vapeur légère et ronds', ['9', '33b'], 'volutes lentes, ronds dans l\'eau'),
+    ('Source légère et galets', ['2', '36b'], 'galets au fond, bouillons et volutes'),
+    ('Miroir et poissons', ['29', '24d'], 'la rive qui tremble, poissons'),
+    ('Miroir et ronds vifs', ['29', '9'], 'la rive qui tremble, ronds dans l\'eau'),
+    ('Écume et poissons', ['7', '24d'], 'écume des berges, poissons'),
+    ('Étang vivant', ['55b', '54'], 'roseaux des berges, punaises'),
+]
+# Weather in twos (64 "ciel de beau temps", round 7: the birds and their shadow under a cloud's)
+SKY_SETS = [
+    ('Ciel de beau temps', ['62b', '63'], 'vol d\'oiseaux et leur ombre, une ombre de nuage'),
+    ('Ville au vent', ['52b', '70'], 'fumée des cheminées, étendards'),
+    ('Automne', ['47c', '71'], 'feuilles mortes, liserés de vent'),
+    ('Nuit de marais', ['60', '46'], 'lucioles, brume stagnante'),
+    ('Cimetière aux corbeaux', ['68b', '40'], 'corbeaux sur les tombes, brume de cimetière'),
+    ('Château aux torches', ['69', '72'], 'torches aux murs, chauves-souris'),
+    ('Marche au vent', ['65b', '47c'], 'poussière sous les pas, liserés de vent'),
+    ('Port sous la pluie', ['73', '74'], 'ressac au quai, pluie en biais'),
+]
+# Alone over the budget, so in no set: the sunset 18 (71k on Gariland, 79-138k elsewhere), the
+# fine rain 27 (131k), the waving weeds 12 (302k) and the heat effects 33-37 (115-379k).
+
+# ---------------------------------------------------------------- categories (user 2026-12-12)
+# "Catégorise chaque effet ... pour sélectionner un pool d'effets selon la météo et
+# l'environnement de la map". Each effect: where it belongs (env), under which weather, in
+# which light, and the place it takes on screen (slot: a set holds one 'bottom' or 'surface'
+# and points over it). The scroll level comes from the engine (scroll_level).
+#   env: 'water' any water, 'still', 'flow', 'marsh', 'warm' (hot springs), or the ground's
+#        'ground' anywhere, 'town', 'forest', 'desert', 'cold', 'cemetery', 'hills', 'indoor'
+#   weather: 'clear', 'sun', 'cloud', 'rain', 'storm', 'fog', 'wind', 'snow' ('any': all)
+#   light: 'day', 'night' (a night battle), 'dark' (a map ripped dark: no relighting, user
+#          2026-12-12), 'any'
+# The sets measured on the TI (2026-12-12, Gariland's board and pan carrier under ti-cycles,
+# campaign/SURFACE_FX.md): a pan frame is ~300k before any effect, so no set keeps two effects
+# whole while the camera moves: the later ones draw only with SURF_PAN_ROOM to spare. 'none':
+# impossible -- the MOD_SURF image passes MOD_ZONE (9,654 bytes: 9,798-11,782) or an effect
+# never fits beside the other (46's stagnant fog, 239k). Keyed by fxtiles.set_id.
+COMBO_MEASURED = {'54-56': 'none', '55-56': 'none', '56-56e': 'none', '68b-40': 'none', '60-46': 'none'}
+
+
+def combo_scroll(water, weather):
+    """A set's scroll level (surface.inc surf_frame): while the camera moves the first effect
+    that goes on always draws, the others only when the frame's estimate has their room plus
+    SURF_PAN_ROOM, which a pan frame never has for two whole effects -- so a set of two drawn
+    effects or more is 'light' (scroll dégradé) when one of them draws while moving, 'held'
+    when none does, 'live' when it draws one effect only and that one live; COMBO_MEASURED's
+    verdicts first ('none': impossible)."""
+    key = '-'.join(list(water) + list(weather))
+    if key in COMBO_MEASURED:
+        return COMBO_MEASURED[key]
+    es = [(BY_ID['fx_water'][i], 'fx_water') for i in water] + [(BY_ID['fx_weather'][i], 'fx_weather') for i in weather]
+    drawn = [(e, k) for e, k in es if e['cycles'] > 0]
+    on = [(e, k) for e, k in drawn if not held_on_scroll(e, k)]
+    if not drawn:
+        return 'baked'
+    if not on:
+        return 'held'
+    return scroll_level(*on[0]) if len(drawn) == 1 else 'light'
+
+
+def combos():
+    """Every set (WATER_SETS, SKY_SETS) with its categories: the places all its effects
+    share (or their union when none is shared), the weather they share, its scroll level."""
+    out = []
+    for kind, lst in (('fx_water', WATER_SETS), ('fx_weather', SKY_SETS)):
+        for name, ids, what in lst:
+            cats = [CAT[i] for i in ids]
+            env = set.intersection(*[set(c[0]) for c in cats]) or set.union(*[set(c[0]) for c in cats])
+            ws = [set(c[1]) for c in cats if c[1] != _A]
+            weather = sorted(set.intersection(*ws)) if ws else ['any']
+            water, weath = (ids, []) if kind == 'fx_water' else ([], ids)
+            if combo_scroll(water, weath) == 'none':
+                continue                           # impossible on the TI (COMBO_MEASURED)
+            out.append(dict(name=name, menu=kind, ids=list(ids), what=what, env=sorted(env),
+                            weather=weather or ['any'], scroll=combo_scroll(water, weath)))
+    return out
+
+
+ENVS = ('water', 'still', 'flow', 'marsh', 'warm', 'ground', 'town', 'forest', 'desert', 'cold',
+        'cemetery', 'hills', 'indoor')
+WEATHERS = ('clear', 'sun', 'cloud', 'rain', 'storm', 'fog', 'wind', 'snow')
+WEATHER_FR = dict(clear='beau temps', sun='plein soleil', cloud='nuageux', rain='pluie', storm='orage',
+                  fog='brume', wind='vent', snow='neige')
+_A = ('any',)
+CAT = {   # id: (env, weather, light, slot)
+    '1': (('still', 'water'), ('clear', 'sun', 'wind'), _A, 'surface'),
+    '2': (('water',), _A, _A, 'bottom'), '4': (('still', 'town'), _A, _A, 'bottom'),
+    '8': (('water',), _A, _A, 'bottom'), '30': (('water',), _A, _A, 'bottom'),
+    '3': (('still',), ('clear', 'sun'), _A, 'surface'), '3b': (('still', 'town'), ('clear', 'sun'), _A, 'surface'),
+    '3c': (('still',), ('clear', 'sun'), _A, 'surface'),
+    '5': (('water',), ('sun',), ('day',), 'surface'), '5b': (('water',), ('sun',), ('day',), 'surface'),
+    '32': (('water',), ('sun',), ('day',), 'surface'),
+    '7': (('flow', 'water'), ('wind', 'rain', 'storm', 'cloud'), _A, 'surface'),
+    '11': (('still', 'water'), ('clear', 'sun', 'wind'), _A, 'surface'),
+    '12': (('still', 'marsh'), _A, _A, 'surface'), '31': (('flow', 'water'), ('wind',), _A, 'surface'),
+    '10': (('still',), ('cloud',), ('day',), 'surface'), '10b': (('still',), ('cloud', 'wind'), ('day',), 'surface'),
+    '10c': (('still',), ('cloud',), ('day',), 'surface'), '10e': (('water',), ('cloud',), ('day',), 'surface'),
+    '10f': (('still',), ('cloud',), ('night',), 'surface'),
+    '15': (('water',), ('sun', 'clear'), ('day',), 'point'), '15b': (('water',), ('sun', 'clear'), ('day',), 'point'),
+    '17': (('still',), ('clear',), ('night',), 'surface'), '18': (('water',), ('sun', 'clear'), ('day',), 'surface'),
+    '19': (('water',), ('sun',), ('day',), 'point'), '19b': (('flow',), ('sun',), ('day',), 'surface'),
+    '29': (('still',), ('clear', 'sun', 'cloud'), _A, 'surface'), '29b': (('still',), ('clear', 'sun', 'cloud'), _A, 'surface'),
+    '9': (('still', 'water'), ('rain', 'clear', 'cloud'), _A, 'point'), '9b': (('still', 'water'), ('clear', 'cloud'), _A, 'point'),
+    '9c': (('still', 'water'), ('clear', 'cloud', 'sun'), _A, 'point'),
+    '23': (('still', 'marsh', 'warm'), _A, _A, 'point'),
+    '24d': (('still', 'flow', 'water'), ('clear', 'sun', 'cloud'), _A, 'point'),
+    '24e': (('still', 'water'), ('clear', 'sun'), ('day',), 'point'),
+    '25': (('forest', 'water'), ('wind', 'clear', 'cloud'), _A, 'point'), '25b': (('forest', 'water'), ('wind', 'clear'), _A, 'point'),
+    '26': (('flow',), _A, _A, 'surface'), '27': (('water',), ('rain',), _A, 'point'),
+    '27b': (('water',), ('rain', 'cloud'), _A, 'point'),
+    '28c': (('still', 'marsh'), ('clear', 'sun', 'cloud'), _A, 'point'), '28d': (('still', 'marsh'), ('clear', 'sun', 'cloud'), _A, 'point'),
+    '33': (('warm', 'cold'), ('clear', 'cloud', 'snow', 'fog'), _A, 'point'), '34': (('desert', 'water'), ('sun',), ('day',), 'surface'),
+    '35': (('water', 'marsh', 'cold'), ('fog',), _A, 'surface'), '36': (('warm',), _A, _A, 'point'),
+    '37': (('warm',), _A, _A, 'point'),
+    '54': (('still', 'marsh'), ('clear', 'sun'), ('day',), 'point'), '55': (('still', 'marsh'), ('clear', 'sun', 'cloud', 'rain'), _A, 'point'),
+    '55b': (('still', 'marsh', 'water'), _A, _A, 'point'), '56': (('marsh',), _A, _A, 'point'),
+    '56e': (('marsh', 'still'), ('clear', 'sun'), ('day',), 'point'), '57': (('water',), ('sun',), ('day',), 'surface'),
+    '58': (('flow', 'forest'), _A, _A, 'point'), '33b': (('warm', 'cold'), ('clear', 'cloud', 'snow', 'fog'), _A, 'point'),
+    '36b': (('warm',), _A, _A, 'point'),
+    '59c': (('flow',), _A, _A, 'surface'), '59e': (('flow',), _A, _A, 'surface'),
+    '38': (('ground', 'marsh', 'forest'), ('fog', 'cloud'), _A, 'ground'), '39': (('hills', 'cold'), ('fog', 'cloud'), _A, 'ground'),
+    '40': (('cemetery', 'marsh'), ('fog',), ('night', 'dark', 'any'), 'ground'), '46': (('marsh', 'cemetery'), ('fog',), _A, 'ground'),
+    '42': (('ground', 'indoor', 'desert'), ('sun',), ('day',), 'ground'), '43': (('desert',), ('sun',), ('day',), 'ground'),
+    '44': (('desert',), ('sun',), ('day',), 'sky'), '45': (('desert',), ('wind',), _A, 'ground'),
+    '47': (('hills', 'cold', 'desert', 'ground'), ('wind',), _A, 'ground'), '47b': (('hills', 'cold', 'desert', 'ground'), ('wind',), _A, 'ground'),
+    '47c': (('hills', 'cold', 'desert', 'ground'), ('wind',), _A, 'ground'), '48': (('cold',), ('snow',), _A, 'sky'),
+    '49': (('cold',), ('snow', 'clear'), _A, 'ground'), '52b': (('town',), _A, _A, 'wall'),
+    '60': (('forest', 'marsh', 'ground'), ('clear', 'fog'), ('dark', 'night'), 'ground'),
+    '60b': (('forest', 'marsh', 'ground'), ('clear',), ('dark', 'night'), 'ground'),
+    '62': (('ground', 'hills', 'water', 'town'), ('clear', 'sun'), ('day',), 'sky'),
+    '62b': (('ground', 'hills', 'water', 'town'), ('clear', 'sun'), ('day',), 'sky'),
+    '63': (('ground', 'hills', 'town', 'desert'), ('cloud', 'sun'), ('day',), 'sky'),
+    '66b': (('ground', 'town', 'hills', 'forest', 'water'), ('storm',), _A, 'sky'),
+    '67': (('indoor',), ('sun',), ('day',), 'wall'), '69': (('indoor', 'town', 'cemetery'), _A, ('dark',), 'wall'),
+    '70': (('town',), ('wind', 'clear', 'sun'), _A, 'wall'), '71': (('forest',), ('wind', 'cloud'), _A, 'ground'),
+    '72': (('indoor', 'cemetery', 'town'), _A, ('dark', 'night'), 'wall'),
+    '74': (('ground', 'town', 'hills', 'forest'), ('rain',), _A, 'sky'),
+    '65': (('water', 'still', 'marsh'), _A, _A, 'point'),
+    '73': (('water', 'town'), ('clear', 'cloud', 'wind', 'rain'), _A, 'surface'),
+    '68b': (('cemetery', 'town', 'ground', 'hills'), ('clear', 'cloud', 'fog', 'wind'), _A, 'wall'),
+    '65b': (('desert', 'ground', 'hills'), ('sun', 'clear', 'wind'), _A, 'ground'),
+}
+SLOT_FR = dict(bottom='fond', surface='surface', point='points', ground='sol', sky='ciel', wall='murs et toits')
+SCROLL_FR = dict(baked='cuit (rien à l\'image)', live='scroll OK', light='scroll dégradé', held='coupé au scroll')
 
 
 def traits(m):
@@ -312,6 +538,75 @@ def traits(m):
     if ms.decision(m, 'night'):
         t.add('night')
     return t
+
+
+# What each effect suits (user 2026-12-12: "catégoriser les effets ... mais reste assez permissif
+# pour ne pas ne plus voir certains effets"): a hint, never a filter. Every effect stays in the
+# menus; one that does not suit the map is marked with why (advice), and the automatic proposals
+# leave it out only when it contradicts the map (HARD): a sky under a roof, the moon by day, the
+# sun by night, a current on a pond. Lily pads or a mirror on a river are only marked (a river
+# has calm reaches). A watercourse is the water's rapid or falls animation, or its name.
+SUITS = dict(
+    sky=('10', '10b', '10c', '10e', '10f', '17', '18', '19', '19b', '27', '27b',
+         '42', '45', '47', '47b', '47c', '48', '52b'),
+    day=('10', '10b', '10c', '10e', '18', '19', '19b', '42'),
+    night=('17', '10f'),
+    still=('28c', '28d', '29', '29b'),
+    flow=('26',),
+    trees=('25', '25b'),
+    town=('52b',),
+    falls=('59c', '59e'),
+)
+HARD = ('sky', 'day', 'night', 'flow', 'falls')
+WHY = dict(sky='carte en intérieur, pas de ciel', day='combat de nuit', night='combat de jour',
+           still='eau courante', flow='eau calme, sans courant', trees='pas de forêt reconnue',
+           town='pas reconnue comme une ville', falls='pas de chute d\'eau sur la carte')
+# An indoor map, guessed from its name (a whole word); the Studio's `indoor` decision corrects it.
+INDOOR = ('inside', 'hall of', 'office', 'underground', 'cellar', 'chapel', 'storage', 'colliery',
+          'auditorium', 'granary', 'room', 'pub', 'house', 'shed')
+FLOW = ('river', 'falls', 'sluice', 'canal', 'stream')
+
+
+def _words(name, words):
+    return any(re.search(r'\b%s\b' % re.escape(w), (name or '').lower()) for w in words)
+
+
+def indoor_guess(name):
+    return _words(name, INDOOR)
+
+
+def conditions(m):
+    """The map's side of SUITS: {condition: holds}."""
+    import mapstudio as ms
+    t, water = traits(m), ms.decision(m, 'water')
+    flow = water in ('rapid', 'falls') or _words(ms.record(m).get('name'), FLOW)
+    return dict(sky=not ms.decision(m, 'indoor'), day='night' not in t, night='night' in t,
+                still=not flow, flow=flow,
+                trees='forest' in t, town='town' in t, falls=has_falls(m))
+
+
+def has_falls(m):
+    """A waterfall tile on the map (the terrain's 0x2D faces, the falls 59c/59e animate)."""
+    import look
+    return bool(len(look.falls_tiles(m)))
+
+
+def advice(m):
+    """{menu: {id: why}}: the effects that do not suit map m, and why (still selectable)."""
+    c = conditions(m)
+    out = dict(fx_water={}, fx_weather={})
+    for menu, d in out.items():
+        for i in BY_ID[menu]:
+            why = [WHY[k] for k, ids in SUITS.items() if i in ids and not c[k]]
+            if why:
+                d[i] = ' ; '.join(why)
+    return out
+
+
+def unsuited(m):
+    """The effect ids the automatic proposals leave out on map m: a HARD contradiction."""
+    c = conditions(m)
+    return {i for k in HARD if not c[k] for i in SUITS[k]}
 
 
 def _fit(m, water, weather, animated):
@@ -329,17 +624,22 @@ def _fit(m, water, weather, animated):
 
 def _where(weather):
     return ', '.join('%s (%s)' % (BY_ID['fx_weather'][x['id']]['name'].lower(),
-                                  '%d cheminée%s' % (len(x['tiles']), 's' if len(x['tiles']) > 1 else '')
-                                  if 'tiles' in x else ZONE_FR[x['zone']]) for x in weather)
+                                  '%d case%s' % (len(x['tiles']), 's' if len(x['tiles']) > 1 else '')
+                                  if 'tiles' in x else 'toute la carte' if x['id'] in WHOLE else ZONE_FR[x['zone']])
+                     for x in weather)
 
 
-def auto(m, n=5):
+def auto(m, n=5, weather=None, seed=None, scroll=None):
     """n sets of effects for map m (user 2026-12-11: "fais-en 5"), each costing at most LIMIT
     a frame: the ti-cycles measures scaled to the map's water and zones on screen. From the
     plainest to the richest, the weather effects placed where they belong (mist in the
-    hollows or on the heights, smoke on the roofs) instead of everywhere. Candidates are
-    tried in order; a set that the budget trims to one already kept, or to nothing, is skipped."""
+    hollows or on the heights, smoke on the roofs) instead of everywhere, the water in the
+    duos and trios of WATER_SETS (leaves first in a wood). Candidates are tried in order; a
+    set that the budget trims to one already kept, or to nothing, is skipped, and so is a
+    water set the budget would split."""
     import mapstudio as ms
+    if weather or seed is not None or scroll:
+        return draw(m, n, weather, seed or 0, scroll)   # the random draws, with their options
     anim = ms.decision(m, 'water') in ('still', 'rapid', 'falls')
     wet = anim and screen(m)['water'] > 0
     t = traits(m)
@@ -355,26 +655,38 @@ def auto(m, n=5):
     cheap = min(place, key=lambda x: cost(m, [], [x], anim)['total']) if place else None
     if roofs:
         cheap = dict(id='52b', tiles=roofs[:1])
+    env = map_envs(m)
+    fits = {x['name'] for x in combos() if set(x['env']) & env}
+    sets = [x for x in WATER_SETS if x[0] in fits]       # the duos of its kind of water first
+    sets = sorted(sets, key=lambda x: (x[0] != 'Sous-bois' if 'forest' in t else 0, -len(set(CAT[x[1][-1]][0]) & env)))
+    duo = [(name, ids, [], note, True) for name, ids, note in sets]
     cands = [
-        ('Sobre', W(sky), [cheap] if cheap and not wet else [], 'le moins cher qui se voit'),
-        ('Eau vivante', W(['1', '24d']), [], 'l\'eau seule, vivante'),
-        ('Ambiance du lieu', W(sky), place[:1], 'l\'effet du lieu, placé où il a un sens'),
-        ('Eau + ambiance', W(['5b']), place[:1], 'l\'eau et le lieu'),
-        ('Riche', W(['1', '24d', '19']), place, 'tout ce qui tient, dans l\'ordre'),
-        ('Eau calme', W(['29b', '9c']), place[1:2], 'l\'eau au repos'),
-        ('Courant', W(['26']), [], 'l\'eau qui file (rivières)'),
-        ('Hauteurs', [], [dict(id='47', zone='high'), dict(id='49', zone='high')], 'vent et givre sur les sommets seuls'),
-        ('Brume des creux', [], [dict(id='38', zone='low')], 'une brume basse, les creux seulement'),
-        ('Brume des hauteurs', [], [dict(id='39', zone='high')], 'des nuages accrochés aux sommets'),
-        ('Neige fine', [], [dict(id='48', zone='all')], 'des flocons sur toute la carte'),
+        ('Sobre', W(sky), [cheap] if cheap and not wet else [], 'le moins cher qui se voit', False),
+        duo[0],
+        ('Ambiance du lieu', W(sky), place[:1], 'l\'effet du lieu, placé où il a un sens', False),
+        ('Eau + ambiance', ['2', '24d'], place[:1], 'galets et poissons, et le lieu', True),
+    ] + duo[1:] + [
+        ('Riche', ['2', '24d', '15b'], place, 'tout ce qui tient, dans l\'ordre', True),
+        # the second wave (user 2026-12-12: the whole new panel in the proposals)
+        ('Ciel de beau temps', [], [dict(id='62b', zone='all'), dict(id='63', zone='all')], 'oiseaux, leur ombre, une ombre de nuage', False),
+        ('Feuilles mortes', [], [dict(id='71', zone='all')], 'feuilles qui tombent et se posent', False),
+        ('Étendards', [], [dict(id='70', tiles=chimneys(m, 2))] if roofs else [], 'étendards au vent sur les hauts', False),
+        ('Pluie en biais', W(['27b']), [dict(id='74', zone='all')], 'pluie en biais et ses couronnes', False),
+        ('Orage', [], [dict(id='66b', zone='all')], 'la pluie en biais et un éclair toutes les 30 s', False),
+        ('Courant', ['26'], [], 'l\'eau qui file (rivières)', True),
+        ('Hauteurs', [], [dict(id='47', zone='high'), dict(id='49', zone='high')], 'vent et givre sur les sommets seuls', False),
+        ('Brume des creux', [], [dict(id='38', zone='low')], 'une brume basse, les creux seulement', False),
+        ('Brume des hauteurs', [], [dict(id='39', zone='high')], 'des nuages accrochés aux sommets', False),
+        ('Neige fine', [], [dict(id='48', zone='all')], 'des flocons sur toute la carte', False),
     ]
-    out, seen = [], set()
-    for name, water, weather, note in cands:
-        if name.startswith(('Eau', 'Courant')) and not wet:
-            continue                                   # a set about the water, on a map without
-        water, weather, c, dropped = _fit(m, valid('fx_water', water), valid('fx_weather', weather), anim)
+    out, seen, bad = [], set(), unsuited(m)
+    for name, ask, weather, note, whole in cands:
+        if whole and (not wet or bad & set(ask)):
+            continue                                   # a set about the water, on a map without, or one that does not suit it
+        ask, weather = [i for i in ask if i not in bad], [x for x in weather if x['id'] not in bad]
+        water, weather, c, dropped = _fit(m, valid('fx_water', ask), valid('fx_weather', weather), anim)
         sig = json.dumps([water, weather])
-        if (not water and not weather) or sig in seen:
+        if (not water and not weather) or sig in seen or (whole and len(water) < len(set(ask))):
             continue
         seen.add(sig)
         what = ', '.join([BY_ID['fx_water'][i]['name'].lower() for i in water] + ([_where(weather)] if weather else []))
@@ -385,6 +697,137 @@ def auto(m, n=5):
         if len(out) == n:
             break
     return out
+
+
+# ---------------------------------------------------------------- pools and draws
+def map_envs(m):
+    """Map m's places, CAT's env words: 'ground' always, its traits, 'indoor' without a sky,
+    and its water's kind when it has animated water on screen."""
+    import mapstudio as ms
+    t, c = traits(m), conditions(m)
+    env = {'ground'} | (t & {'town', 'forest', 'desert', 'cold', 'cemetery', 'hills'})
+    if not c['sky']:
+        env.add('indoor')
+    if ms.decision(m, 'water') in ('still', 'rapid', 'falls') and screen(m)['water'] > 0:
+        env |= {'water', 'flow' if c['flow'] else 'still'} | (t & {'marsh', 'warm'})
+    return env
+
+
+def _light_ok(light, night):
+    """An effect's light words against the battle's (one ripped version: a night battle is
+    the only dark one, user 2026-12-12)."""
+    return 'any' in light or (('night' in light or 'dark' in light) if night else 'day' in light)
+
+
+SCROLLS = {None: ('baked', 'live', 'light', 'held'), 'ok': ('baked', 'live'), 'degraded': ('baked', 'live', 'light')}
+
+
+def pool(m, weather=None, scroll=None):
+    """{menu: [ids]}: the effects that suit map m (its places, its light, no HARD
+    contradiction) under `weather` (None: any) and drawn at least at `scroll` ('ok': whole
+    while the camera moves, 'degraded': whole or lightened, never frozen)."""
+    env, night, bad = map_envs(m), 'night' in traits(m), unsuited(m)
+    return {menu: [i for i, e in d.items() if i not in bad and set(CAT[i][0]) & env
+                   and (weather is None or 'any' in CAT[i][1] or weather in CAT[i][1])
+                   and _light_ok(CAT[i][2], night) and scroll_level(e, menu) in SCROLLS[scroll]]
+            for menu, d in BY_ID.items()}
+
+
+def weathers(m, scroll=None):
+    """The weathers map m has an effect of its own for (not only 'any' ones)."""
+    return [w for w in WEATHERS
+            if any(w in CAT[i][1] for ids in pool(m, w, scroll).values() for i in ids)]
+
+
+ZONE_OF = {'38': 'low', '40': 'low', '46': 'low', '39': 'high', '47': 'high', '47b': 'high', '47c': 'high', '49': 'high'}
+
+
+def _placed(m, i):
+    """A weather effect where it belongs: its zone, or tile cells for a spot one."""
+    if BY_ID['fx_weather'][i]['kind'] == 'spot':
+        tiles = chimneys(m, 1 if i in ('67', '72', '73') else 3 if i in ('52b', '68b') else 2)
+        return dict(id=i, tiles=tiles) if tiles else None
+    return dict(id=i, zone=ZONE_OF.get(i, 'all'))
+
+
+def draw(m, n=5, weather=None, seed=0, scroll=None):
+    """n sets drawn at random from map m's pool (user 2026-12-12: the generator's random
+    options): `weather` one of WEATHERS, 'random' (one the map has effects for, by the seed)
+    or None (any); `seed` another design; `scroll` 'ok' / 'degraded' keeps the sets whose
+    scroll level is at least that (combo_scroll). Each set: at most a bottom or surface and
+    two point effects for the water, two weather effects of different slots, or one of the
+    COMBOS that fits; each within LIMIT (_fit), no two alike."""
+    import mapstudio as ms
+    import random
+    rnd = random.Random(int(seed) * 7919 + int(m))
+    if weather == 'random':
+        ws = weathers(m, scroll)
+        weather = rnd.choice(ws) if ws else None
+    anim = ms.decision(m, 'water') in ('still', 'rapid', 'falls')
+    p = pool(m, weather, scroll)
+    base = [i for i in p['fx_water'] if CAT[i][3] in ('bottom', 'surface')]
+    pts = [i for i in p['fx_water'] if CAT[i][3] == 'point']
+    sky = p['fx_weather']
+    sets = [x for x in combos() if all(i in p[x['menu']] for i in x['ids'])]
+    out, seen = [], set()
+    for _ in range(n * 12):
+        kind = rnd.choice(['combo'] * bool(sets) + ['water'] * bool(base or pts) + ['weather'] * bool(sky)
+                          + ['mix'] * bool((base or pts) and sky))
+        water, wthr, name = [], [], ''
+        if kind == 'combo':
+            x = rnd.choice(sets)
+            water, wthr, name = (x['ids'], [], x['name']) if x['menu'] == 'fx_water' else ([], x['ids'], x['name'])
+        if kind in ('water', 'mix'):
+            if base and rnd.random() < 0.6:
+                water.append(rnd.choice(base))
+            water += rnd.sample(pts, min(len(pts), rnd.choice((1, 1, 2))))
+        if kind in ('weather', 'mix'):
+            for i in rnd.sample(sky, min(len(sky), rnd.choice((1, 2)))):
+                if all(CAT[j][3] != CAT[i][3] for j in wthr):
+                    wthr.append(i)
+        placed = [x for x in (_placed(m, i) for i in wthr) if x]
+        try:
+            water, placed, c, dropped = _fit(m, valid('fx_water', water), valid('fx_weather', placed), anim)
+        except ValueError:
+            continue
+        sc = combo_scroll(water, [x['id'] for x in placed])
+        sig = json.dumps([water, placed])
+        if (not water and not placed) or sig in seen or sc not in SCROLLS[scroll]:
+            continue
+        if weather and not any(weather in CAT[i][1] for i in water + [x['id'] for x in placed]):
+            continue                                   # the weather asked shows in the set itself
+        seen.add(sig)
+        what = ', '.join([BY_ID['fx_water'][i]['name'].lower() for i in water] + ([_where(placed)] if placed else []))
+        out.append(dict(name=(name or 'Tirage %d' % (len(out) + 1))[:40], water=water, weather=placed, cycles=c['total'],
+                        scroll=sc, weather_kind=weather,
+                        note='%s%s ; %s ; ~%dk cycles par image (budget %dk)' % (
+                            WEATHER_FR[weather] + ' : ' if weather else '', what, SCROLL_FR[sc],
+                            round(c['total'] / 1000), round(LIMIT / 1000))))
+        if len(out) == n:
+            break
+    return out
+
+
+def redraw(m, what='design', scroll=None, weather=None):
+    """The Studio's random proposals (web and 3DS buttons): 'weather' changes the weather to
+    the next one the map has effects for, 'design' draws other sets under the same weather;
+    `scroll` None, 'ok' or 'degraded' (the scroll-only option); `weather` forces one. The
+    state (weather, seed, scroll) is kept in the record's fx_draw; the sets are proposed."""
+    import mapstudio as ms
+    st = dict(ms.record(m).get('fx_draw') or {})
+    seed, cur = int(st.get('seed', 0)) + 1, st.get('weather')
+    ws = weathers(m, scroll)
+    if weather:
+        cur = weather
+    elif what == 'weather' or cur not in ws:
+        cur = ws[(ws.index(cur) + 1) % len(ws)] if cur in ws else ws[0] if ws else None
+    sets = draw(m, 5, cur, seed, scroll)
+    with ms._lock:
+        rec = ms.record(m)
+        rec['fx_draw'] = dict(weather=cur, seed=seed, scroll=scroll)
+        ms.save(rec)
+    propose(m, sets, 'auto')
+    return dict(weather=cur, weather_fr=WEATHER_FR.get(cur, 'tout temps'), seed=seed, scroll=scroll, sets=sets)
 
 
 def propose(m, sets, author='claude'):
@@ -439,7 +882,7 @@ def prices(m):
         else:
             out['fx_weather'][e['id']] = {z: cost(m, [], [dict(id=e['id'], zone=z)])['total'] for z in ZONES}
     return dict(prices=out, screen=screen(m), animated=anim, chimneys=chimneys(m),
-                town='town' in traits(m), limit=LIMIT, peak_free=PEAK_FREE, mean_free=MEAN_FREE)
+                town='town' in traits(m), advice=advice(m), conditions=conditions(m), limit=LIMIT, peak_free=PEAK_FREE, mean_free=MEAN_FREE)
 
 
 def describe(m):

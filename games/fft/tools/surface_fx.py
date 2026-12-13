@@ -12,8 +12,9 @@ The block (big-endian, at the descriptor's SURF_FX offset; absent: the map has n
                           bit 7 of byte 0 = tile 0 (the battle's cell order, z * w + x)
   n x { u8 fx, u8 zone, u16 tiles }
                           fx: the catalogue number (surface_ids.h); zone 0 all the ground,
-                          1 low, 2 high, 3 chimney tiles; tiles: offset of u8 count then
-                          u16 cells (zone 3 only, else 0)
+                          1 low, 2 high, 3 chimney tiles, 4 the falls; tiles: offset of u8
+                          count then u16 cells (zone 3), of the falls block (zone 4:
+                          falls_block, shared by 59c and 59e), else 0
 """
 from pathlib import Path
 import struct
@@ -134,82 +135,476 @@ FISHB = [(-1, -1), (-1, 0), (-1, 1), (-1, 2), (0, -3), (0, -2), (0, -1), (0, 0),
 
 
 def _shapes():
-    """The particle shapes, in the order surface.inc's SHP_ numbers name them."""
-    out = []
-    for r in range(7):                        # SHP_RING + 2r + v: the rings (9), white then grey
+    """The first wave's particle shapes as gated groups (name, users, shapes), like the second
+    wave's: surface_data.h compiles a group only when an effect of the map's set draws it."""
+    g = [('RING', ('9', '9b', '9c', '54', '55', '56e', '36b', '65'), []), ('RAIN', ('27', '27b'), []),
+         ('FISH', ('24d', '24e'), []), ('LEAF', ('25', '25b'), []), ('PAD', ('28c', '28d'), []),
+         ('BUBBLE', ('23',), []), ('HOT', ('36',), []), ('STAR', ('19', '19b'), [])]
+    out = {n: l for n, _, l in g}
+    for r in range(7):                        # SHP_RING + 2r + v: the rings, white then grey
         for v in range(2):
-            out.append(_Shape().ring(r, 4, 2 if v else 0).done())
-    for a in range(10):                       # SHP_RAIN + age (27)
+            out['RING'].append(_Shape().ring(r, 4, 2 if v else 0).done())
+    for a in range(10):                       # SHP_RAIN + age
         s = _Shape()
         if a < 2:
             s.plot(0, 0, 0)
         else:
             s.ring(a // 3, 4, 2, 0 if a < 6 else 2, 32)
-        out.append(s.done())
-    for v in range(2):                        # SHP_FISH + (going left) (24)
+        out['RAIN'].append(s.done())
+    for v in range(2):                        # SHP_FISH + (going left)
         d = -1 if v else 1
         s = _Shape()
         for k, (fy, fx) in enumerate(FISHB):
             s.plot(d * fx, fy, 3 if k < 16 else 2)
-        out.append(s.done())
-    s = _Shape()                              # SHP_LEAF (25)
+        out['FISH'].append(s.done())
+    s = _Shape()                              # SHP_LEAF
     for k in range(12):
         s.plot(k % 5 - 2, k // 5 - 1, 2 if k & 1 else 3)
-    out.append(s.done())
-    s = _Shape()                              # SHP_PAD (28)
+    out['LEAF'].append(s.done())
+    s = _Shape()                              # SHP_PAD
     for k in range(40):
         s.plot(k % 8 - 4, k // 8 - 2, 3 if k < 8 or k > 31 else 2)
-    out.append(s.done())
-    s = _Shape()                              # SHP_BUBBLE (23)
+    out['PAD'].append(s.done())
+    s = _Shape()                              # SHP_BUBBLE
     for dx, dy, v in ((0, -1, 0), (1, -1, 0), (-1, 0, 0), (2, 0, 0), (0, 1, 0), (1, 1, 0),
                       (0, 0, 1), (1, 0, 1), (0, 2, 2), (1, 2, 2)):
         s.plot(dx, dy, v)
-    out.append(s.done())
-    for r in range(3):                        # SHP_HOT + 2r + v (36)
+    out['BUBBLE'].append(s.done())
+    for r in range(3):                        # SHP_HOT + 2r + v
         for v in range(2):
-            out.append(_Shape().ring(r, 6, v).done())
-    for v in range(2):                        # SHP_STAR + armed (19)
+            out['HOT'].append(_Shape().ring(r, 6, v).done())
+    for v in range(2):                        # SHP_STAR + armed
         s = _Shape().plot(0, 0, 0)
         if v:
             for k in range(1, 5):
                 for dx, dy in ((k, 0), (-k, 0), (0, (k + 1) // 2), (0, -((k + 1) // 2))):
                     s.plot(dx, dy, 0)
-        out.append(s.done())
+        out['STAR'].append(s.done())
+    return g
+
+
+# ---------------------------------------------------------------- the second wave (2026-12-12)
+# The effects reviewed as mock-ups in rounds 5 to 9 (x/studio-review/water10/new5.py, new6.py,
+# terrain/life_*.py, crows_v2.py), their sprites compiled like the first ones. surface_data.h
+# names each group's first shape (SHP_<NAME>), in this order after SHP_STAR's two.
+def _outlined(s, pix):
+    """pix [(dx, dy, v)]: a main sprite with its one-pixel white outline (CLAUDE.md visibility)"""
+    body = {(a, b) for a, b, _ in pix}
+    for a, b, _ in pix:
+        for da, db in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            if (a + da, b + db) not in body:
+                s.plot(a + da, b + db, 0)
+    for a, b, v in pix:
+        s.plot(a, b, v)
+    return s
+
+
+def _rows(rows, flip=False, puff=False):
+    """new6.py sprite(): a text sprite centred like the mock-up, '.' clear, digits the grey"""
+    w, h, out = len(rows[0]), len(rows), []
+    for j, row in enumerate(rows):
+        for i, c in enumerate(row):
+            if c != '.':
+                v = 1 if puff and j == 2 and 3 <= i <= 5 else int(c)
+                out.append(((w // 2 - i) if flip else (i - w // 2), j - h // 2, v))
     return out
 
 
+FROG = ["..3...3..", ".303.303.", ".3222223.", "322212223", "3.32223.3", "33.....33"]
+SWIM = (["3.......", ".3..3.3.", "..32222.", "..322223", ".3.3333.", "3......."],
+        ["........", "....3.3.", "..32222.", "33322223", "...3333.", "........"])
+
+
+def _life_shapes():
+    import math
+    import random
+    r = lambda v: int(math.floor(v + 0.5))
+    groups = []
+    g = []                                    # STRIDER + o: 54, eight headings (new6.py striders)
+    for o in range(8):
+        th = o * math.pi / 4
+        d = (math.cos(th), math.sin(th) * 0.5)
+        nn = (-d[1] * 2, d[0] / 2)
+        s = _Shape()
+        for root, fwd, side, dimple in ((0.8, 2.0, 1.3, False), (0.2, 0.8, 3.3, True), (-0.6, -2.4, 3.7, True)):
+            for sgn in (-1, 1):
+                ex, ey = d[0] * fwd + nn[0] * sgn * side, d[1] * fwd + nn[1] * sgn * side
+                rx, ry = d[0] * root, d[1] * root
+                for f in (0.3, 0.5333, 0.7667, 1.0):
+                    s.plot(r(rx + (ex - rx) * f), r(ry + (ey - ry) * f), 3)
+                if dimple:
+                    tx, ty = r(ex), r(ey)
+                    s.plot(tx, ty, 0)
+                    s.plot(tx + (1 if sgn * nn[0] >= 0 else -1), ty, 0)
+        for k in (-1, 0, 1):
+            s.plot(r(d[0] * k), r(d[1] * k), 3)
+        g.append(s.done())
+    groups.append(('STRIDER', ('54',), g))
+    g = []                                    # REED + 3 c + sway+1: 55b/56, four clumps (new5.py reeds)
+    rs = random.Random(9)
+    for c in range(4):
+        stems = [(rs.randint(-3, 3), rs.randint(5, 9), rs.randint(-1, 1), rs.random() < 0.35)
+                 for _ in range(3 + rs.randint(0, 2))]
+        for sway in (-1, 0, 1):
+            s = _Shape()
+            for sx, h, by, cat in stems:
+                for k in range(h):
+                    s.plot(sx + r(sway * k / h), by - k, 3 if k > 1 else 2)
+                if cat:
+                    for k in (h - 3, h - 2, h - 1):
+                        s.plot(sx + sway + 1, by - k, 3)
+                s.plot(sx - 1, by + 1, 0)
+                s.plot(sx + 1, by + 1, 0)
+            g.append(s.done())
+    groups.append(('REED', ('55b', '56'), g))
+    g = [_outlined(_Shape(), _rows(FROG)).done(), _outlined(_Shape(), _rows(FROG, puff=True)).done()]
+    for flip in (False, True):                # FROG: sit, sit (throat), swim 0/1, swim flipped 0/1
+        for k in range(2):
+            g.append(_outlined(_Shape(), _rows(SWIM[k], flip)).done())
+    groups.append(('FROG', ('55',), g))
+    g = []                                    # LPAD + (fill == 1): the frog's pad (new6.py draw_pad)
+    for fill in (2, 1):
+        s = _Shape()
+        for dy in range(-3, 4):
+            for dx in range(-7, 8):
+                rr = math.hypot(dy, dx / 2.0)
+                if rr < 3.6 and not (dx > 2 and abs(dy) < 1):
+                    s.plot(dx, dy, 3 if rr >= 2.8 else fill)
+        g.append(s.done())
+    groups.append(('LPAD', ('55',), g))
+    pix = []                                  # STUMP: 56's stump (new6.py marsh)
+    for dy in range(-2, 3):
+        for dx in range(-4, 5):
+            rr = math.hypot(dy, dx / 2.0)
+            if rr < 2.4:
+                pix.append((dx, dy, 3 if rr >= 1.7 else (2 if abs(rr - 1.0) < 0.35 else 1)))
+    for dy in (2, 3):
+        for dx in range(-4, 5):
+            pix.append((dx, dy, 3))
+    groups.append(('STUMP', ('56',), [_outlined(_Shape(), pix).done()]))
+    g = []                                    # DRAGON + 2 (going left) + flick: 56e (new6.py dragonflies)
+    for f in (1, -1):
+        for flick in (0, 1):
+            s = _Shape()
+            body = [(f * k, 0, 3) for k in range(-4, 3)] + [(f * 2, -1, 3), (f * 3, -1, 3), (f * 3, 0, 3)]
+            _outlined(s, body)
+            for dy, dx, up in ((-1, -1, 1), (-2, -2, 1), (-2, -3, 1), (-1, 1, 1), (-2, 2, 1), (-2, 3, 1),
+                               (1, -1, 0), (2, -2, 0), (2, -3, 0), (1, 1, 0), (2, 2, 0), (2, 3, 0)):
+                s.plot(f * dx, dy, 0 if up == flick else 1)
+            g.append(s.done())
+    groups.append(('DRAGON', ('56e',), g))
+    g = []                                    # BRANCH + o: 58, sixteen turns (new6.py branch_pix)
+    for o in range(16):
+        th = o * math.pi / 8
+        d = (math.sin(th) * 0.5, math.cos(th))
+        pts = set()
+        for k in range(23):
+            sv = -5.5 + k * 0.5
+            Y, X = r(d[0] * sv), r(d[1] * sv)
+            pts.add((Y, X))
+            pts.add((Y + 1, X) if abs(d[1]) > abs(d[0]) * 2 else (Y, X + 1))
+        for t2, ln in ((th + 0.8, 4.0), (th - 0.7, 2.5)):
+            d2 = (math.sin(t2) * 0.5, math.cos(t2))
+            for k in range(9):
+                sv = ln * k / 8
+                pts.add((r(d[0] * 2.5 + d2[0] * sv), r(d[1] * 2.5 + d2[1] * sv)))
+        g.append(_outlined(_Shape(), [(b, a, 3) for a, b in pts]).done())
+    groups.append(('BRANCH', ('58',), g))
+    # ---- the ground and the sky (rounds 7-9: terrain/life_sky.py, life_v8.py, life_v9.py)
+    groups.append(('BIRD', ('62', '62b', '68b'), [_outlined(_Shape(), _rows(r)).done() for r in BIRD7]))
+    leaves = [_outlined(_Shape(), _rows(r)).done() for r in LEAF]
+    leaves.append(_outlined(_Shape(), _rows(['3223'])).done())       # on the ground
+    leaves.append(_Shape().plot(-2, 0, 2).plot(-1, 0, 2).plot(0, 0, 2).plot(1, 0, 2).done())   # fading
+    groups.append(('FLEAF', ('71',), leaves))
+    groups.append(('BAT', ('72',), [_outlined(_Shape(), _rows(r)).done() for r in BAT]))
+    g = []                                    # FLAME + f: 69, the bracket and a flame outlined dark
+    for fl in FLAME:
+        s = _Shape()
+        for j in range(4):
+            s.plot(0, 1 + j, 3); s.plot(1, 1 + j, 3)
+        for dx in (-1, 0, 1, 2):
+            s.plot(dx, 1, 3)
+        body = {(i - 1, j - 6) for j, row in enumerate(fl) for i, c in enumerate(row) if c != '.'}
+        for a, b in body:
+            for da, db in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                if (a + da, b + db) not in body:
+                    s.plot(a + da, b + db, 3)
+        for j, row in enumerate(fl):
+            for i, c in enumerate(row):
+                if c != '.':
+                    s.plot(i - 1, j - 6, int(c))
+        g.append(s.done())
+    groups.append(('FLAME', ('69',), g))
+    g = []                                    # FIREFLY + lit: 60, a spark or a lit cross (life_sky.py)
+    for pts in (((0, 0), (1, 0)), ((0, 0), (1, 0), (0, -1), (0, 1), (-1, 0))):
+        s = _Shape()
+        for x, y in pts:
+            for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                if (x + a, y + b) not in pts:
+                    s.plot(x + a, y + b, 3)
+        if len(pts) > 2:
+            for a, b in ((0, -2), (0, 2), (-2, 0), (2, 0), (-1, -1), (1, -1), (-1, 1), (1, 1)):
+                s.plot(a, b, 1)
+        for x, y in pts:
+            s.plot(x, y, 0)
+        g.append(s.done())
+    groups.append(('FIREFLY', ('60', '60b'), g))
+    g = []                                    # DUST + age 0..3: 65b, a puff rising and thinning (life_v8.py t_dust)
+    for k in range(4):
+        s = _Shape()
+        rx, ry = ((1, 0), (2, 1), (3, 1), (3, 2))[k]
+        for dy in range(-ry, ry + 1):
+            for dx in range(-rx, rx + 1):
+                if dx * dx * (ry + 1) ** 2 + dy * dy * (rx + 1) ** 2 <= (rx + 1) ** 2 * (ry + 1) ** 2 and \
+                        (k == 0 or (dx + dy) % 2 == 0) and (k < 3 or (dx * 3 + dy) % 4 == 0):
+                    s.plot(dx, dy, 0 if k < 2 else 1)
+        g.append(s.done())
+    groups.append(('DUST', ('65b',), g))
+    groups.append(('CROW', ('68b',), [_outlined(_Shape(), _rows(CROW)).done(),
+                                      _outlined(_Shape(), _rows([r[::-1] for r in CROW])).done()]))
+    groups.append(('BOAT', ('73',), [_outlined(_Shape(), _rows(BOAT)).done()]))
+    return groups
+
+
+BIRD7 = [["3.....3", ".3...3.", "..333.."], ["3333333", "..333.."], ["..333..", ".3...3.", "3.....3"]]
+LEAF = [["3223", ".33."], [".33", "323", "33."], ["3", "2", "3"]]
+BAT = [["3.......3", "33.3.3.33", ".3333333.", "...333..."], ["...3.3...", ".3333333.", "33.333.33", "3.......3"]]
+FLAME = [[".1.", ".0.", "000", "000", "101", ".1."], ["1..", ".0.", "00.", "000", "101", ".1."],
+         ["..1", ".0.", ".00", "000", "101", ".1."]]
+CROW = ["....33.", "...3333", "333333.", "33.33..", "...3.3."]
+BOAT = ["3...........3", "33.........33", "3222222222223", ".33333333333."]
+
+
 def data_header():
-    """surface_data.h: the tiles, the compiled shapes and the tables the effects read."""
+    """surface_data.h: the tiles, the compiled shapes and the tables the effects read. The second
+    wave's sprite groups are compiled only when an effect of the set draws them (SURF_USE: the
+    MOD_SURF image carries the map's own), each group's rows placed after the groups present."""
     import random
     L = ['// Generated by tools/surface_fx.py: the surface effects\' tiles and shapes (procedural,',
-         '// campaign/SURFACE_FX.md). Not Square data.']
+         '// campaign/SURFACE_FX.md). Not Square data. Included after SURF_USE (surface.inc).']
     L.append('static const s8 SURF_SIN[64] = {%s};' % ','.join(map(str, SIN64)))
     for name, w in _tiles():
         L.append('static const u32 SURF_%s[32] = {%s};' % (name, ','.join('0x%08XUL' % v for v in w)))
-    shapes = _shapes()
-    words, heads = [], []
-    for s in shapes:
-        heads.append('{%d,%d,%d,%d,%d,%d}' % (s['lo'], s['hi'], s['y0'], s['h'], s['wide'], len(words) // 3))
-        words += s['words']
-    L.append('typedef struct { s8 lo, hi, y0; u8 h, wide; u8 at; } SurfShape;   // at: first row')
-    L.append('static const SurfShape SURF_SHAPES[%d] = {%s};' % (len(heads), ','.join(heads)))
-    L.append('static const u32 SURF_ROWS[%d] = {%s};' % (len(words), ','.join('0x%08XUL' % v for v in words)))
-    assert len(words) // 3 < 256
+    words, heads, rows = [], [], []
+    prev_at, prev_shp = '0', '0'
+    cat = catalogue()
+    for name, users, group in _shapes() + _life_shapes():
+        users = [u for u in users if u in cat]   # a group drawn by effects not in the menus yet: none
+        if not users:
+            continue
+        L.append('#define SURF_G_%s (%s)' % (name, ' || '.join('SURF_USE(%s)' % c_name(u) for u in users)))
+        L.append('#define SURF_AT_%s (%s)' % (name, prev_at))
+        L.append('#define SHP_%s (%s)' % (name, prev_shp))
+        gw, gh = [], []
+        for s in group:
+            gh.append('{%d,%d,%d,%d,%d,SURF_AT_%s+%d}' % (s['lo'], s['hi'], s['y0'], s['h'], s['wide'], name, len(gw) // 3))
+            gw += s['words']
+        rows.append('#if SURF_G_%s\n%s,\n#endif' % (name, ','.join('0x%08XUL' % v for v in gw)))
+        heads.append('#if SURF_G_%s\n%s,\n#endif' % (name, ','.join(gh)))
+        prev_at = 'SURF_AT_%s + (SURF_G_%s) * %d' % (name, name, len(gw) // 3)
+        prev_shp = 'SHP_%s + (SURF_G_%s) * %d' % (name, name, len(group))
+        words += gw
+    assert len(words) // 3 < 65536
+    L.append('typedef struct { s8 lo, hi, y0; u8 h, wide; u16 at; } SurfShape;   // at: first row')
+    L.append('static const SurfShape SURF_SHAPES[] = {\n%s\n{0,0,0,0,0,0}};' % '\n'.join(heads))
+    L.append('static const u32 SURF_ROWS[] = {\n%s\n0};' % '\n'.join(rows))
     rs = random.Random(7)
     L.append('static const u32 SURF_NOISE[32] = {%s};   // the moon\'s dashes'
              % ','.join('0x%08XUL' % rs.getrandbits(32) for _ in range(32)))
+    import numpy as np                        # 66b's bolt (life_v8.py bolt): its points, then a branch
+    rb, bx, by, pts = np.random.RandomState(9), 105, 0, [(105, 0)]
+    while by < 30:
+        by += 3 + rb.randint(3)
+        bx += rb.randint(-4, 5)
+        pts.append((bx, by))
+    br = [pts[4], (pts[4][0] + 7, pts[4][1] + 6), (pts[4][0] + 9, pts[4][1] + 11)]
+    L.append('#define SURF_BOLT_MAIN %d' % len(pts))
+    L.append('#define SURF_BOLT_PTS {%s}' % ','.join('{%d,%d}' % (int(a), int(b)) for a, b in pts + br))
+    if '59c' in cat:                          # 59c's falling sheet (new6.py falls_base): per row
+        sb = []                               # phase, plane and start pixel q of its 24 px period,
+        for ph in range(10):                  # the byte of pixels q..q+7 (bit 7 = pixel q)
+            for pl in range(2):
+                for q in range(24):
+                    byte = 0
+                    for i in range(8):
+                        xx = q + i
+                        c2, v = (xx // 2) % 3, (ph + 5 * ((xx // 2) % 4)) % 10
+                        s = 2 if c2 == 2 else 1
+                        s = 0 if c2 == 0 and v < 4 else 1 if c2 == 2 and v < 3 else 2 if c2 == 1 and v >= 7 else s
+                        byte |= ((s >> pl) & 1) << (7 - i)
+                    sb.append(byte)
+        L.append('#if SURF_USE(SURF_59C)\nstatic const u8 SURF_SHEET_B[10][2][24] = {%s};\n#endif'
+                 % ','.join(map(str, sb)))
+    if '59e' in cat:                          # 59e's ropes (WATERFALL.md C): the light plane of
+        wob = [0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, -1, -1, -1, -1, -1]   # phase ph = y + 5 * column
+        rope = [sum(1 << (7 - i) for i in range(8)                     # (white elsewhere), as the
+                    if not (i + wob[ph % 16]) % 8 < 2 + ((ph % 14) < 6)) for ph in range(112)]
+        L.append('#if SURF_USE(SURF_59E)\nstatic const u8 SURF_ROPE_G[112] = {%s};   // ROPE[5n mod 112]: '
+                 'a row\'s columns, one after the other\n#endif' % ','.join(str(rope[5 * n % 112]) for n in range(112)))
     L.append('#define SURF_COSTS %s   // k cycles a frame, catalogue order'
              % ('{' + ','.join(str(cost_k(f)) for f in catalogue()) + '}'))
     return '\n'.join(L) + '\n'
 
 
+# ---------------------------------------------------------------- the falls (59c, 59e)
+FALLS = ('59c', '59e')                   # the effects that read a map's falls block (zone 4)
+FOAM_D = 12                              # how far the foam spreads below a fall (ground px)
+
+
+def falls_view(m, rot):
+    """View rot's falls in scene coordinates (the bank's window: x the scene column, y the row
+    below its top), as x/studio-review/water10/new6.py drew 59c on Zirekile: the falling
+    sheet (palette water on a waterfall tile's side faces), the churn right under it, the
+    2x2 foam blocks in the basin below (each its phase, its two parities' rolls and its
+    pixels) and four rings. None when the view has no fall."""
+    import heapq
+    import numpy as np
+    from scipy import ndimage
+    import look
+    k = look.kit(m, rot)
+    top, rows = k['top'], k['rows']
+    wet = k['water'][top:top + rows].astype(bool)
+    fall = wet & k['falls'][top:top + rows].astype(bool)
+    if not fall.any():
+        return None
+    H, W = wet.shape
+    pool = wet & ~fall
+    foot = np.zeros_like(wet)
+    foot[1:] = fall[:-1] & pool[1:]                    # the first pool pixel under a fall ...
+    for j, i in zip(*np.nonzero(foot)):                # ... of a real drop: 8 px of fall above it
+        if not fall[max(0, j - 8):j, i].all():
+            foot[j, i] = False
+    near = ndimage.distance_transform_edt(~foot)
+    d = np.full(wet.shape, 1e9)                        # the distance down through the pools
+    pq = []
+    for j, i in zip(*np.nonzero(foot)):                # a taller fall throws its foam farther
+        hgt = 0
+        while j - 1 - hgt >= 0 and fall[j - 1 - hgt, i]:
+            hgt += 1
+        d[j, i] = -min(16.0, max(0, hgt - 8) * 1.0)
+        heapq.heappush(pq, (d[j, i], j, i))
+    while pq:
+        dd, j, i = heapq.heappop(pq)
+        if dd > d[j, i] or dd > FOAM_D:
+            continue
+        for dj, di in ((0, 1), (0, -1), (1, 0), (1, 1), (1, -1)):
+            q = (j + dj, i + di)
+            if 0 <= q[0] < H and 0 <= q[1] < W and pool[q]:
+                nd = dd + np.hypot(dj, di / 2.0)
+                if nd < d[q]:
+                    d[q] = nd
+                    heapq.heappush(pq, (nd, q[0], q[1]))
+    zone = d <= FOAM_D
+    churn = zone & (d <= 2.5) & (foot | (near <= 2.5))
+
+    def runs(mask):
+        out = []
+        for y in range(H):
+            row = np.concatenate([[0], mask[y].astype(np.int8), [0]])
+            e = np.flatnonzero(np.diff(row))
+            out += [(y, int(a), int(b - a)) for a, b in zip(e[::2], e[1::2])]
+        return out
+    blocks = []
+    for by in range(0, H - 1, 2):
+        for bx in range(0, W - 1, 2):
+            z = zone[by:by + 2, bx:bx + 2] & ~churn[by:by + 2, bx:bx + 2]
+            if not z.any():
+                continue
+            h0 = ((bx // 2 * 73856093) ^ (by // 2 * 19349663)) & 0xFFFF
+            p = min(1.0, max(0.0, 1.0 - max(d[by:by + 2, bx:bx + 2][z].min(), 0) / FOAM_D)) * 0.95
+            on = sum(1 << c for c in range(2)
+                     if (((h0 * 2654435761 + c * 40503) >> 7) & 0xFFFF) % 1000 / 1000.0 < p)
+            quad = int(z[0, 0]) << 3 | int(z[0, 1]) << 2 | int(z[1, 0]) << 1 | int(z[1, 1])
+            if on:
+                blocks.append((bx, by, h0 % 24 | on << 5, quad))
+    ey, ex = np.nonzero(zone & (d > FOAM_D * 0.5))
+    rings = []
+    if len(ey):
+        rs = np.random.RandomState(6)
+        rings = [(int(ex[i]), int(ey[i])) for i in rs.choice(len(ey), min(4, len(ey)), replace=False)]
+    worst = _worst_window(fall, churn, blocks, W, H)
+    return dict(fall=runs(fall), churn=runs(churn), foam=blocks, rings=rings,
+                fall_px=int(fall.sum()), churn_px=int(churn.sum()), worst=worst)
+
+
+def _worst_window(fall, churn, blocks, W, H):
+    """What the battle's buffer must hold for the worst 160x100 window the camera can frame
+    (any column, any row, a margin past both ends): the sheet's screen longs and rows, the
+    churn's longs, the foam's entries (a block once per parity it rolled)."""
+    import numpy as np
+    pad = 40
+    def longs(mask):
+        best = rowsbest = 0
+        big = np.zeros((H + 2 * pad, W + 2 * pad + 160), bool)
+        big[pad:pad + H, pad:pad + W] = mask
+        for cx in range(0, W + 2 * pad - 120):
+            win = big[:, cx:cx + 160].reshape(-1, 5, 32).any(2).sum(1)
+            rws = (win > 0).astype(int)
+            c = np.convolve(win, np.ones(100, int), 'valid')
+            r = np.convolve(rws, np.ones(100, int), 'valid')
+            best, rowsbest = max(best, int(c.max())), max(rowsbest, int(r.max()))
+        return best, rowsbest
+    fl, fr = longs(fall)
+    cl, _ = longs(churn)
+    g = np.zeros((H + 2 * pad, W + 2 * pad), int)
+    for bx, by, ph, q in blocks:
+        g[by + pad, bx + pad] += bin(ph >> 5).count('1')
+    s = g.cumsum(0).cumsum(1)
+    s = np.pad(s, ((1, 0), (1, 0)))
+    box = s[100:, 160:] - s[:-100, 160:] - s[100:, :-160] + s[:-100, :-160]
+    return dict(fall_longs=fl, fall_rows=fr, churn_longs=cl, foam=int(box.max()))
+
+
+def falls_block(m, keep):
+    """The falls block (zone 4's offset, big-endian):
+      u16 rot[4]              each view's data from the block (0: the view has no fall, or is
+                              not kept)
+    a view's data (scene coordinates: x the bank's column, y the row below its window's top):
+      u16 nfall, nchurn, nfoam, nring
+      u16 fall_longs, fall_rows, churn_longs, foam_entries   the worst window's (the buffer)
+      nfall x {u8 y, u8 n, u16 x}       the falling sheet's runs, by row
+      nchurn x {u8 y, u8 n, u16 x}      the churn's
+      nfoam x {u16 x | pixels << 12, u8 y, u8 phase | rolls << 5}
+                                        2x2 foam blocks by row (x, y even; pixels: bit 3 top
+                                        left, 2 top right, 1 bottom left, 0 bottom right;
+                                        rolls: bit c drawn on the cycles of parity c)
+      nring x {u16 x, u16 y}            the rings' centres
+    b'' when no kept view has a fall."""
+    views = [falls_view(m, r) if r in keep else None for r in range(4)]
+    if not any(views):
+        return b''
+    out = bytearray(8)
+    for r, v in enumerate(views):
+        if not v:
+            continue
+        struct.pack_into('>H', out, 2 * r, len(out))
+        w = v['worst']
+        cut = [[(y, min(255, n - k), x + k) for y, x, n in rs for k in range(0, n, 255)]   # a byte's width
+               for rs in (v['fall'], v['churn'])]
+        out += struct.pack('>8H', len(cut[0]), len(cut[1]), len(v['foam']), len(v['rings']),
+                           w['fall_longs'], w['fall_rows'], w['churn_longs'], w['foam'])
+        for y, n, x in cut[0] + cut[1]:
+            assert y < 256
+            out += struct.pack('>BBH', y, n, x)
+        for x, y, ph, q in sorted(v['foam'], key=lambda b: (b[1], b[0])):
+            assert x < 4096 and y < 256
+            out += struct.pack('>HBB', x | q << 12, y, ph)
+        for x, y in v['rings']:
+            out += struct.pack('>HH', x, y)
+    return bytes(out)
+
+
 def block(m, w, h):
     """Map m's SURF_FX block for a w x h battle grid, or b'' when it has no effect."""
     import mapstudio as ms
-    water = ms.decision(m, 'fx_water') or []
-    weather = ms.decision(m, 'fx_weather') or []
+    return effects_block(m, ms.decision(m, 'fx_water') or [], ms.decision(m, 'fx_weather') or [], w, h)
+
+
+def effects_block(m, water, weather, w, h):
+    """The SURF_FX block of these water ids and weather picks on map m (block())."""
+    import mapstudio as ms
     ids = catalogue()
-    picks = [(ids.index(str(i)), 0, None) for i in water]
+    picks = [(ids.index(str(i)), 4 if str(i) in FALLS else 0, None) for i in water]
     for e in weather:
         if 'tiles' in e:
             picks.append((ids.index(str(e['id'])), 3, [z * w + x for x, z in e['tiles']]))
@@ -240,23 +635,33 @@ def block(m, w, h):
             if len(tail) & 1:
                 tail.append(0)
     struct.pack_into('>HH', head, 2, at.get(1, 0), at.get(2, 0))
+    falls_at = None
     for k, (fx, zone, cells) in enumerate(picks):
         off = 0
         if cells is not None:
             off = len(head) + len(tail)
             tail += bytes([len(cells), 0]) + struct.pack('>%dH' % len(cells), *cells)
+        elif zone == 4:                   # the falls: one block for every falls effect
+            if falls_at is None:
+                fb = falls_block(m, ms.decision(m, 'orientations') or [0, 1, 2, 3])
+                if len(tail) & 1:
+                    tail.append(0)
+                falls_at = len(head) + len(tail) if fb else 0
+                tail += fb
+            off = falls_at
         struct.pack_into('>BBH', head, 6 + 4 * k, fx, zone, off)
     return bytes(head + tail)
 
 
 def set_header(blk):
     """The effects a chapter's MOD_SURF image carries (surface_fx.inc SURF_USE): those its
-    map's block names, as two masks over the catalogue numbers."""
+    map's block names, as four masks over the catalogue numbers."""
     used = {blk[6 + 4 * k] for k in range(blk[0])} if blk else set()
-    masks = [sum(1 << (i - 32 * h) for i in used if 32 * h <= i < 32 * h + 32) for h in (0, 1)]
+    assert all(i < 128 for i in used)
+    masks = [sum(1 << (i - 32 * h) for i in used if 32 * h <= i < 32 * h + 32) for h in range(4)]
     return ('// Generated by tools/chapter_desc.py (surface_fx.py): the surface effects the\n'
             '// chapter map chose, the only ones MOD_SURF\'s image compiles (surface_fx.inc).\n'
-            '#define SURF_SET0 0x%08XUL\n#define SURF_SET1 0x%08XUL\n' % tuple(masks))
+            ''.join('#define SURF_SET%d 0x%08XUL\n' % (h, m) for h, m in enumerate(masks)))
 
 
 if __name__ == '__main__':

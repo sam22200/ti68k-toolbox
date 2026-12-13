@@ -53,7 +53,8 @@ def main():
     ap.add_argument('--fx-baked',action='store_true',help="and with FFT_FX_BAKED: the decoder's own baked frames instead of the procedural primitive (games/fft/fx_baked.inc)")
     ap.add_argument('--fx-banks',action='store_true',help="and with FFT_FX_BANKS: the ability's decoded bank out of the archive, blitted frame by frame, instead of a recorded program -- what every ripped effect ships as (games/fft/fx_baked.inc)")
     ap.add_argument('--fx-cutaway',action='store_true',help='and with FFT_FX_CUTAWAY_ALWAYS: the map is a flat field and only the two units the action concerns are drawn, for the whole wash')
-    ap.add_argument('--surf',type=int,metavar='N',help='with FFT_SURFACE and surface effect N (surface_ids.h) forced; the module banks (--module-dir) must carry it')
+    ap.add_argument('--surf',type=lambda v:[int(x)for x in v.split(',')],metavar='N[,M...]',help='with FFT_SURFACE and surface effect N (surface_ids.h) forced, and M... with it (a duo or trio: surface.inc SURF_FORCE_MORE); the module banks (--module-dir) must carry them')
+    ap.add_argument('--film',action='store_true',help='the PC run writes every frame (LABEL-pc-NNN.png): the Studio\'s effect tiles drawn by the game\'s own code')
     ap.add_argument('--report-only',action='store_true',help='print the peak instead of asserting it: for measuring a change before deciding what the budget should be')
     ap.add_argument('--fx-image',action='store_true',help='build the NATIVE carrier with FFT_FX_IMAGE, so the shapes run from MOD_FX in the execution zone while the PC keeps them in the program: the checksum comparison is then a check of the zone call itself')
     ap.add_argument('--fx-keep',action='store_true',help='and with FFT_FX_KEEP, which keeps the finished picture across an effect instead of rebuilding it every frame (games/fft/fx_keep.inc)')
@@ -87,7 +88,9 @@ def main():
         ap.error('Static menu carriers must be selected separately from gameplay/Status cases')
     groups=[]
     if wanted&{'battle-menu','battle-act','battle-fx'}:groups.append('-DCAP_MENU')
-    if args.surf is not None:groups+=['-DFFT_SURFACE','-DCAP_SURF=%d'%(args.surf+1)]
+    if args.surf is not None:
+        groups+=['-DFFT_SURFACE','-DCAP_SURF=%d'%(args.surf[0]+1)]
+        if args.surf[1:]:groups.append('-DSURF_FORCE_MORE='+','.join(map(str,args.surf[1:])))
     if args.fx_stasis:groups.append('-DCAP_FX_STASIS')
     if args.fx_abil:groups.append('-DCAP_FX_ABIL=%d'%int(args.fx_abil,0))
     if wanted&{'status-last','equipment-last'}:groups.append('-DCAP_STATUS')
@@ -143,7 +146,11 @@ def main():
                                          ('monster-ko-transition',5,60,empty),('monster-body',1000+args.body_job if args.body_job else 5+args.bodies,90,empty),('battle-menu',0,90,empty),('battle-act',1,90,empty),('battle-fx',2,90,empty),('pan',0,90,pan)):
             if args.case and label not in args.case:continue
             if(label.startswith('monster-')or label=='pan')and not args.case:continue
-            pc=run([out/'render',scenario,frames,keys,out/(label+'-pc.png')],data)
+            if args.film:   # straight: check.run stages every .png argument, the %03d with it
+                import subprocess
+                pc=subprocess.run([str(a) for a in (out/'render',scenario,frames,keys,out/(label+'-pc-%03d.png'))],
+                                  cwd=data,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,check=True).stdout
+            else:pc=run([out/'render',scenario,frames,keys,out/(label+'-pc.png')],data)
             command=[ROOT/'tools/bin/ti-cycles','--arg',scenario,'--frames',frames,'--max',3000,
                      '--keys',keys,'--png',out/(label+'-native.png')]
             for p in files.values():command+=['--file',p]

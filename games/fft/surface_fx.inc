@@ -168,15 +168,21 @@ static void surf_ct_near(const Surf *s, u8 k, u8 id, s16 x, s16 y)
 }
 // A compiled shape (surface_data.h) at screen (x, y), its rows cut by the mask when given (by
 // surf_ct's tiles under surf_tc) and by the screen's sides, three 16-bit words a row.
+static void surf_spr_rows(const u32 *d, s16 xx, s16 y, s16 r, const u8 *mask);
 static void surf_spr(u8 id, s16 x, s16 y, const u8 *mask)
 {
     const SurfShape *s = &SURF_SHAPES[id];
-    const u32 *d = SURF_ROWS + 3 * (u16)s->at;
-    s16 xx = (s16)(x + s->lo), w0 = (s16)(xx >> 4), r = s->h;
+    if (x + s->hi < 0 || x + s->lo >= RT_W) return;
+    surf_spr_rows(SURF_ROWS + 3 * (u16)s->at, (s16)(x + s->lo), (s16)(y + s->y0), s->h, mask);
+}
+// r rows of three words (mask, light, dark; bit 31 the pixel xx) from screen row y: the
+// compiled shapes, and the sprites composed each frame (banners)
+static void surf_spr_rows(const u32 *d, s16 xx, s16 y, s16 r, const u8 *mask)
+{
+    s16 w0 = (s16)(xx >> 4);
     u16 sh = (u16)(xx & 15);
     s16 td[SURF_CTN], ty[SURF_CTN];
-    if (x + s->hi < 0 || xx >= RT_W) return;
-    y = (s16)(y + s->y0);
+    if (xx >= RT_W || xx < -32) return;
     if (y < 0) { if (r <= -y) return; d += 3 * (u16)(-y); r = (s16)(r + y); y = 0; }
     if (y + r > RT_H) { if (y >= RT_H) return; r = (s16)(RT_H - y); }
     if (surf_tc) {                       // the tiles' screen top, their left from word w0's
@@ -186,6 +192,35 @@ static void surf_spr(u8 id, s16 x, s16 y, const u8 *mask)
         }
         mask = RT_NULL;
     }
+#ifdef __m68k__
+    else if (w0 >= 0 && w0 <= RT_W / 16 - 3 && r > 0) {   // the three words on screen: asm
+        // (~140 cycles less a row than the C below, which the PC runs: same bits)
+        u8 *ql = (u8 *)rt_light + SURF_SC_ROW(y) + 2 * w0, *qd = (u8 *)rt_dark + SURF_SC_ROW(y) + 2 * w0;
+        const u8 *qm = mask ? mask + (u16)y * SURF_PB + 2 * w0 : RT_NULL;
+        u16 n = (u16)(r - 1), sl = (u16)(16 - sh);
+#define SURF_SPR_PLANE(Q) \
+        "\tmove.l\t(%0)+,%%d1\n\tmove.w\t%%d1,%%d2\n\tlsl.w\t%5,%%d2\n\tlsr.l\t%4,%%d1\n" \
+        "\tmove.l\t(" Q "),%%d6\n\teor.l\t%%d1,%%d6\n\tand.l\t%%d0,%%d6\n\teor.l\t%%d6,(" Q ")\n" \
+        "\tmove.w\t4(" Q "),%%d6\n\teor.w\t%%d2,%%d6\n\tand.w\t%%d5,%%d6\n\teor.w\t%%d6,4(" Q ")\n"
+        if (qm) asm volatile(
+            "1:\tmove.l\t(%0)+,%%d0\n\tmove.w\t%%d0,%%d5\n\tlsl.w\t%5,%%d5\n\tlsr.l\t%4,%%d0\n"
+            "\tand.l\t(%3),%%d0\n\tand.w\t4(%3),%%d5\n"
+            SURF_SPR_PLANE("%1") SURF_SPR_PLANE("%2")
+            "\tlea\t30(%1),%1\n\tlea\t30(%2),%2\n\tlea\t20(%3),%3\n\tdbra\t%6,1b\n"
+            : "+a"(d), "+a"(ql), "+a"(qd), "+a"(qm), "+d"(sh), "+d"(sl), "+d"(n)
+            :
+            : "d0", "d1", "d2", "d5", "d6", "memory", "cc");
+        else asm volatile(
+            "1:\tmove.l\t(%0)+,%%d0\n\tmove.w\t%%d0,%%d5\n\tlsl.w\t%5,%%d5\n\tlsr.l\t%4,%%d0\n"
+            SURF_SPR_PLANE("%1") SURF_SPR_PLANE("%2")
+            "\tlea\t30(%1),%1\n\tlea\t30(%2),%2\n\tdbra\t%6,1b\n"
+            : "+a"(d), "+a"(ql), "+a"(qd), "+a"(qm), "+d"(sh), "+d"(sl), "+d"(n)
+            :
+            : "d0", "d1", "d2", "d5", "d6", "memory", "cc");
+#undef SURF_SPR_PLANE
+        return;
+    }
+#endif
     for (; r > 0; r--, y++, d += 3) {
         u8 *ql = (u8 *)rt_light + SURF_SC_ROW(y), *qd = (u8 *)rt_dark + SURF_SC_ROW(y);
         const u8 *qm = mask ? mask + (u16)y * SURF_PB : RT_NULL;
@@ -222,14 +257,8 @@ static void surf_spr(u8 id, s16 x, s16 y, const u8 *mask)
         }
     }
 }
-#define SHP_RING 0                        // + 2 r + grey (r 0..6)
-#define SHP_RAIN 14                       // + age (0..9)
-#define SHP_FISH 24                       // + going left
-#define SHP_LEAF 26
-#define SHP_PAD 27
-#define SHP_BUBBLE 28
-#define SHP_HOT 29                        // + 2 r + v (r 0..2)
-#define SHP_STAR 35                       // + armed
+// SHP_RING (+ 2 r + grey, r 0..6), SHP_RAIN (+ age 0..9), SHP_FISH (+ going left), SHP_LEAF,
+// SHP_PAD, SHP_BUBBLE, SHP_HOT (+ 2 r + v, r 0..2), SHP_STAR (+ armed): surface_data.h
 
 // a pixel of colour v (0 white .. 3 black) at screen (x, y), on the mask's pixels only
 static void surf_plot(s16 x, s16 y, u8 v, const u8 *mask)
@@ -692,6 +721,12 @@ static void surf_twhite(Surf *s, const u32 *tile, u16 vy, u16 sx, u32 kw)
 #endif
 }
 
+#include "surface_life.inc"                // the second wave: the water's life
+#include "surface_sky.inc"                 // ...its ground and sky
+#if SURF_HAS_FALLS
+#include "surface_falls.inc"               // ...and the falls
+#endif
+
 // effect fx (its zone z, its index i in the battle's list) drawn this frame
 static void surf_draw(u8 fx, u8 z, u8 i)
 {
@@ -761,5 +796,83 @@ static void surf_draw(u8 fx, u8 z, u8 i)
     case SURF_48: if (SURF_USE(SURF_48)) { fx_snow(t);} break;
     case SURF_49: if (SURF_USE(SURF_49)) { fx_frost(s, z, t);} break;
     case SURF_52B: if (SURF_USE(SURF_52B)) { fx_chimneys(s->cells[i], t);} break;
+#if SURF_USE(SURF_54)
+    case SURF_54: fx_striders(s, t, 10); break;
+#endif
+#if SURF_USE(SURF_55)
+    case SURF_55: fx_frog(s, t); break;
+#endif
+#if SURF_USE(SURF_55B)
+    case SURF_55B: fx_reeds(s, t, 1, 0, 8); break;
+#endif
+#if SURF_USE(SURF_56)
+    case SURF_56: fx_marsh(s, t); break;
+#endif
+#if SURF_USE(SURF_56E)
+    case SURF_56E: fx_dragons(s, t); break;
+#endif
+#if SURF_USE(SURF_57)
+    case SURF_57: fx_sun(s, t); break;
+#endif
+#if SURF_USE(SURF_58)
+    case SURF_58: fx_branch(s, t); break;
+#endif
+#if SURF_USE(SURF_33B)
+    case SURF_33B: fx_wisps(s, t, 5, 100, 0); break;
+#endif
+#if SURF_USE(SURF_36B)
+    case SURF_36B: fx_wisps(s, t, 10, 70, 1); break;
+#endif
+#if SURF_USE(SURF_60)
+    case SURF_60: fx_fireflies(s, z, t); break;
+#endif
+#if SURF_USE(SURF_60B)
+    case SURF_60B: fx_fireflies_cells(s->cells[i], t); break;
+#endif
+#if SURF_USE(SURF_62)
+    case SURF_62: fx_birds(t, 0); break;
+#endif
+#if SURF_USE(SURF_62B)
+    case SURF_62B: fx_birds(t, 1); break;
+#endif
+#if SURF_USE(SURF_63)
+    case SURF_63: fx_cloud(t); break;
+#endif
+#if SURF_USE(SURF_66B)
+    case SURF_66B: fx_storm(s, z, t); break;
+#endif
+#if SURF_USE(SURF_67)
+    case SURF_67: fx_shafts(s->cells[i], t); break;
+#endif
+#if SURF_USE(SURF_69)
+    case SURF_69: fx_torches(s->cells[i], t); break;
+#endif
+#if SURF_USE(SURF_70)
+    case SURF_70: fx_banners(s->cells[i], t); break;
+#endif
+#if SURF_USE(SURF_71)
+    case SURF_71: fx_fall_leaves(s, z, t); break;
+#endif
+#if SURF_USE(SURF_72)
+    case SURF_72: fx_bats(s->cells[i], t); break;
+#endif
+#if SURF_USE(SURF_74)
+    case SURF_74: fx_splash(s, z, t); break;
+#endif
+#if SURF_USE(SURF_65)
+    case SURF_65: fx_steps(s, t, 0); break;
+#endif
+#if SURF_USE(SURF_65B)
+    case SURF_65B: fx_steps(s, t, 1); break;
+#endif
+#if SURF_USE(SURF_68B)
+    case SURF_68B: fx_crows(s->cells[i], t); break;
+#endif
+#if SURF_HAS_FALLS
+    case SURF_59C: case SURF_59E: fx_falls(s, fx, t); break;
+#endif
+#if SURF_USE(SURF_73)
+    case SURF_73: fx_surf(s, s->cells[i], t); break;
+#endif
     }
 }

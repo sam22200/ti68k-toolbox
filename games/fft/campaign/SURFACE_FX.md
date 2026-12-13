@@ -162,6 +162,87 @@ cursor walks the camera). `-DSURF_PROF` adds zones 40-53 around each mask step.
   drawn through its zone's plane, so it holds like the zone effects; the Studio had it
   "live" (`effects.py` `ZONE_FIXED`, now "❄"). 47's still frames stay at its full draw
   (161k, up to 406k).
+- **Duos and trios** (measured 2026-12-12, same carrier, `effects.py` `WATER_SETS`). A set
+  is a composition: the descriptor lists its ids (4 bytes each), each effect's code is in
+  `MOD_SURF` once. The pan carrier forces one with `check_capacity_render.py --surf A,B[,C]`
+  (`SURF_FORCE_MORE`, which the module image must be built with too, or the TI draws the
+  first effect alone and its checksum differs from the PC's). Each effect alone stays under
+  360k, but they add up: the eleven sets' worst pan frames were 337-400k, seven over 360k
+  (Étang 28d + 24d 394k, Eau vivante 15b + 9c + 24d 400k), and 4 still frames of the
+  cursor's walk reached 364-377k. `surf_frame` draws the first effect of a set that goes
+  on (catalogue order) always; the others draw only if `W->left` still has their
+  `surf_costs` room, plus `SURF_PAN_ROOM` (40k) while the camera moves -- the estimate ran
+  ~40k short on pans (relaxing the old "the others hold while it moves" without it took 16
+  of 32 sets to 360-397k). A mask step's frame counts as a first effect: the cut, the shore
+  (now a frame of its own after the cut's, `surf_shore`: the two together were 403-440k)
+  and the zones' anchors for a new orientation (`SURF_ZPTS_K`, 149k on Gariland: 74 + 73
+  drawn beside it made 474k). Measured 2026-12-12 on the 27 sets the TI can run (below):
+  no pan frame over 360k except 60 + 46's one at 362k; PC = TI.
+- **Creatures, sky and light, ids 54-74** (user 2026-12-12; reviews `x/studio-review`
+  water10/lenalia-v6, terrain v7b/v8/v9; none of them comes from the disc). Each built alone
+  into `MOD_SURF` and measured on Gariland (`x/surf-bench/fx.sh`, `fxsum.py`: steady frames
+  over the board without effects, worst pan frame; spot effects on three cells), PC = TI
+  for all, at most three optimisation passes each:
+
+  | id | effect | steady | worst pan | image | verdict |
+  |---|---|---|---|---|---|
+  | 54 | water bugs | +33k | 321k | 7,304 | OK |
+  | 55 / 55b | frog / bank reeds | +2k / +45k | 313k / 338k | 9,546 / 7,142 | OK |
+  | 56 / 56e | marsh / dragonflies | +51k / +10k | 350k / 313k | 7,780 / 7,856 | OK |
+  | 57 | sun on the water | +43k | 336k | 4,930 | OK, held at scroll |
+  | 58 | drifting branch | +2k | 305k | 7,880 | OK |
+  | 60 / 60b | fireflies / on cells | +25k / +17k | 322k / 321k | 6,286 / 6,054 | OK |
+  | 62 / 62b | birds / and shadows | +14k / +17k | 317k / 320k | 5,338 / 5,474 | OK |
+  | 63 | cloud shadow | +56k | 358k | 4,808 | OK |
+  | 65 / 65b | ripples / dust under the steps | +3k / +3k | 306k / 305k | 6,852 / 5,704 | OK |
+  | 66b | slanted storm, its flash | +57k | 331k | 5,988 | OK, rain one in two at scroll |
+  | 67 | light shafts | +50k a window | 462k (three) | 5,836 | degraded: two shafts 36 rows (was three of 48, 112k a window), one window |
+  | 68b | crows | +36k | 338k | 7,070 | OK |
+  | 69 | torches | +21k a torch | 354k | 7,152 | OK |
+  | 70 | banners | +14k a banner | 335k | 7,484 | OK |
+  | 71 | dead leaves | +31k | 326k | 6,772 | OK |
+  | 72 | bats | +35k | 320k | 6,202 | OK |
+  | 73 | surf and boat | +65k | 353k | 7,246 | OK, held at scroll |
+  | 74 | rain splashes | +56k | 330k | 5,500 | OK, one in two at scroll |
+
+  61 (living trees) is impossible: a whole tree redrawn swaying is a full sprite pass per
+  tree over the scenery, which has no layer to put back. 59c and 59e (falls) are built, below;
+  59d was not picked. 75 and 76 were dropped
+  by the user. The asm kernels they share: `surf_span` (one row's span, four ops), `surf_lt2`
+  (two lightens in one long: shafts, torch halos), `surf_full` (the whole screen, 66b's
+  flash), `surf_surf_rows` (73: the shore's longs only, both waves in one pass; 213k -> 65k)
+  and the Bayer table `SURF_BAY`. Its `beq` over five unrolled kernels had to be `.w`: gas
+  truncates a `.s` branch past 127 bytes without a word (`ti68k-asm.md`).
+- **Falls, ids 55-56** (59c the sheet, 59e the ropes; reviews `x/studio-review/water10/
+  lenalia-v6`, user 2026-12-13: "zirekile"). The map's own fall faces, not a mask: the
+  descriptor's `SURF_FX` block carries a **falls block** (zone 4, `tools/surface_fx.py
+  falls_block`, the Studio's `look.falls_tiles` over each view window): per view, the
+  sheet's and the churn's runs `{u8 y, u8 n, u16 x}`, the foam's 2x2 blocks (sorted by
+  row) and four ring centres, in scene coordinates, with the worst window's counts so the
+  lists are reserved once. Zirekile (83): 8,992 bytes for four views; the lists take
+  7.6 KB of RAM at worst (view 3: 243 sheet longs, 805 foam entries). Only a map with fall
+  tiles is offered them (`effects.has_falls`).
+  - **Cut** (`surf_falls_cut`, `surface_falls.inc`) when the camera stands, over three cut
+    frames: the sheet's first rows, the rest, then churn, foam groups (by parity and phase,
+    so each age draws as one run), rings and the 59c/59e pattern rows. `surf_fspans` is asm
+    (a long's mask from a 33-entry table, no variable shift); the rope stream is shifted to
+    the window in asm. Zirekile's board: one 210k cut frame -> three of 44k at most (C
+    spans 120k, `%` in the pattern loops 113k/79k -> 10k/11.5k).
+  - **Draw**: `surf_fsheet` (pattern row per screen row, both planes), `surf_fchurn`,
+    `surf_ffoam` (three ages: white, thinning, fading), rings in C. +49k (59c) / +50.5k
+    (59e) on every frame of Zirekile's board (was 89k/78k in the catalogue); a frame carries
+    the draw or a cut step, never both. Held while the camera moves (`PAN_HELD`); it
+    reappears three frames after it stops. `MOD_SURF` 7,884 / 7,562 bytes.
+  - PC = TI on Zirekile's board, pan and rotations (`x/surf-bench/zfx.sh`, the arena built
+    by `x/surf-bench/zirekile.py`). That arena is over 360k without any effect (board 361k,
+    rotations 439k, pan 727k: a tall map), so its peaks measure the arena, not the falls.
+    The PC churn needs `SURF_NAT` on its random longs (3 pixels differed). Building a
+    trial on 83 needs its negative `SC_TOP` (-24, stored as u16) and a shared contour tail
+    on `ffgv0`: the bench patches both; the real trial route does not yet.
+- **Sets the TI cannot run** (`effects.COMBO_MEASURED`, never offered): 54 + 56, 55 + 56,
+  56 + 56e and 68b + 40 make a `MOD_SURF` image of 9,798-11,782 bytes, over `MOD_ZONE`;
+  60 + 46 never draws its fog (239k alone). Every other set is "scroll dégradé": a pan frame
+  is ~300k before any effect, so no two whole effects fit while the camera moves.
 - **Gating.** `SURF_HAS_EDGE/NEAR/ZONE/ZPTS` follow `SURF_USE`, so a chapter without
   terrain effects carries no zone code. Water effects add 0.4-1.4 KB each, the
   particle family ~2.9 KB once, a terrain effect 3.2-3.7 KB: a chapter with several

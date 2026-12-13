@@ -116,19 +116,29 @@ def decode(data):
     return out, (int(x), int(y))
 
 
+def set_id(ids):
+    """A duo or trio's animation: its effects' ids joined ('28d-24d')."""
+    return '-'.join(ids)
+
+
 def build(ids=None):
-    """Every effect's file under x/studio-review/fxa (only those whose GIF is newer)."""
+    """Every effect's file under x/studio-review/fxa (only those whose GIF is newer), each
+    water duo or trio's (effects.WATER_SETS, drawn by x/studio-review/water10/combos.py) and
+    each weather set's (effects.SKY_SETS: the game's own frames on Gariland, filmed by
+    check_capacity_render.py --film, x/studio-review/terrain/combos/film.sh)."""
     OUT.mkdir(parents=True, exist_ok=True)
     made = []
-    for key, lst in fx.MENUS.items():
-        for e in lst:
-            if ids and e[0] not in ids:
-                continue
-            gif, f = FFT / 'x/studio-review' / e[7], OUT / ('%s.fxa' % e[0])
-            if not gif.exists() or (f.exists() and f.stat().st_mtime >= gif.stat().st_mtime):
-                continue
-            f.write_bytes(encode(frames(gif)))
-            made.append(e[0])
+    every = [(e[0], e[7]) for lst in fx.MENUS.values() for e in lst] + \
+        [(set_id(w), 'water10/combos/%s.gif' % set_id(w)) for _, w, _ in fx.WATER_SETS] + \
+        [(set_id(w), 'terrain/combos/%s.gif' % set_id(w)) for _, w, _ in fx.SKY_SETS]
+    for key, path in every:
+        if ids and key not in ids:
+            continue
+        gif, f = FFT / 'x/studio-review' / path, OUT / ('%s.fxa' % key)
+        if not gif.exists() or (f.exists() and f.stat().st_mtime >= gif.stat().st_mtime):
+            continue
+        f.write_bytes(encode(frames(gif)))
+        made.append(key)
     return made
 
 
