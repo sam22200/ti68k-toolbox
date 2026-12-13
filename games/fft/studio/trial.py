@@ -204,6 +204,12 @@ def descriptor(raw, nx, nz, scene, tiles_at, water):
     put('UNIT_COUNT', len(units))
     put('WATER', len(body))                       # the map's own glints (glints())
     body += water
+    # NODE_XZ: every tile's x, then its z (chapter_desc.py), the battle's TILE_X/TILE_Z.
+    # Gariland's (10 wide) left in place put every other map's cursor and units on the
+    # wrong tiles: Fovoham's (9 wide) AI cursor glided round a loop forever.
+    body += bytes(len(body) & 1)
+    put('NODE_XZ', len(body))
+    body += bytes(i % nx for i in range(nx * nz)) + bytes(i // nx for i in range(nx * nz))
     # SC_TOP is negative on a tall map (Zirekile 83: -24, its window starts above the
     # engine's frame): stored as a u16, read back as s16 (chapter_files.inc)
     for n, v in dict(MAP_W=nx, MAP_H=nz, SC_H=scene['sc_h'], SC_TOP=scene['sc_top'] & 0xFFFF, TILES=tiles_at,

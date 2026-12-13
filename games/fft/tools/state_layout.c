@@ -12,7 +12,7 @@ F(State,rounds) F(State,banner) F(State,open_handoff) F(State,open_stage) F(Stat
 /* the opening beat and its clock: a scripted run tells a pre-battle dialogue
    from a hung battle without a screenshot (ti89-emulator) */
 F(State,open_beat) F(State,open_clock)
-F(State,camx) F(State,camy) F(State,menu) F(State,dbg) F(State,banner_t) F(State,turn)
+F(State,camx) F(State,camy) F(State,menu) F(State,dbg) F(State,banner_t) F(State,turn) F(State,ai_o)
 /* the hidden DEBUG page and its cast, so a scripted run drives it by RAM, not by eye */
 F(State,config) F(State,config_row) F(State,dbg_act) F(State,dbg_row) F(State,dbg_abil)
 F(Unit,x) F(Unit,z) F(Unit,gfx) F(Unit,team) F(Unit,face) F(Unit,job) F(Unit,level) F(Unit,name)

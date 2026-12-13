@@ -397,6 +397,7 @@ test: glints-pan-test
 # forced on Gariland's board draw and animate (a baked one draws nothing), the effects live
 # while scrolling (SN_TILE, SN_PAN) cut by their tiles as the plane cuts them, then the masks
 # rebuilt from the depth against the Studio's truth in the four views (~3 s after the build).
+test: surface-fx-test                   # every surface effect draws, masks = the Studio's (~20 s)
 surface-fx-test: data/ffex.bin | fxdata
 	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 $(SHIP_FX) -o x/qa/surface-fx check_surface_fx.c $(RT_CORE) $(RT_SW)
 	cd x/qa/fxdata && $(RUN_LOCK) ../surface-fx

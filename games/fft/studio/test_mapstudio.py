@@ -603,6 +603,10 @@ def main():
         import chapter_desc
         body, _ = trial.descriptor(bytes(8 * 16), 4, 4, dict(sc_top=-24, sc_h=120), 0, b'')
         assert struct.unpack_from('>h', body, 4 + 2 * chapter_desc.FIELDS.index('SC_TOP'))[0] == -24
+        # ...and its own tiles' coordinates, not Gariland's (a 9-wide map's cursor looped)
+        body, _ = trial.descriptor(bytes(8 * 27), 3, 9, dict(sc_top=0, sc_h=120), 0, b'')
+        at = struct.unpack_from('>H', body, 4 + 2 * chapter_desc.FIELDS.index('NODE_XZ'))[0]
+        assert body[at:at + 54] == bytes(i % 3 for i in range(27)) + bytes(i // 3 for i in range(27))
         real, trial.trial = trial.trial, lambda m, who: dict(headline='✓ essai', **{})
         try:
             sig = tds.signature(56)[1]
