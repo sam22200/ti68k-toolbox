@@ -201,6 +201,7 @@ select:focus, input:focus, textarea:focus { border-color: var(--accent); box-sha
 .fxid { display: inline-block; min-width: 2.4em; color: var(--accent); font-variant-numeric: tabular-nums; }
 .fxrow.mask { border: 1.5px dashed var(--orange); border-radius: 6px; padding: 3px 6px; margin: 3px 0; background: var(--orange-bg); }
 .fxmask { font-size: 11.5px; font-weight: 600; color: var(--orange); white-space: nowrap; cursor: help; }
+  .fxrow.unsuited > label { opacity: .55; } .fxwhy { font-size: 11.5px; color: var(--orange); white-space: nowrap; cursor: help; }
 .fxmasknote { margin-top: 6px; padding: 4px 8px; border: 1.5px dashed var(--orange); border-radius: 6px; color: var(--orange); background: var(--orange-bg); font-size: 12.5px; }
 .fxzone { flex-basis: 100%; margin-left: 2.4em; } .fxgif { flex-basis: 100%; max-width: min(100%, 480px); image-rendering: pixelated; border-radius: 6px; }
 .fxprop { padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -353,6 +354,7 @@ const DEC = {
   water_tone: ['Eau : ton', 'la surface sous les reflets blancs : gris clair ou foncé fixe, écailles claires ou foncées, ou la texture du look (eau livrée).'],
   weather: ['Météo', 'pluie et orages codés ; neige et éclairs pas encore.'],
   night: ['Nuit', 'combat de nuit (ATTACK.OUT) : pas encore codé sur la TI.'],
+  indoor: ['Intérieur', 'carte sous un toit : les effets de ciel (nuages, pluie, oiseaux, soleil, lune) y sont déconseillés. Deviné depuis le nom.'],
   fx_water: ['Effets : eau', 'choisis dans l\'onglet Effets ▸ Eau.'],
   fx_weather: ['Effets : météo', 'choisis dans l\'onglet Effets ▸ Météo, chacun dans une zone.'],
 };
@@ -362,6 +364,7 @@ const OPTS = {
   water_tone: [['light', 'gris clair'], ['dark', 'gris foncé'], ['scales-light', 'écailles claires'], ['scales-dark', 'écailles foncées'], ['texture', 'texturée (livrée)']],
   weather: [['none', 'aucune'], ['rain', 'pluie'], ['storm', 'orage'], ['strong-storm', 'gros orage'], ['snow', 'neige']],
   night: [[false, 'jour'], [true, 'nuit']],
+  indoor: [[false, 'plein air'], [true, 'intérieur']],
 };
 const LOOK0 = {style: 'c2', percentiles: [25, 55, 82], contrast: 0.65, brightness: 0, offsets: {}, shadow: 0, colour: 0, matter: 0, crisp: 0, light: 0, relight: 0.5, relight_view: -1, views: {}, under: 3, seams: 3, volumes: 2, fold: 3, features: 0, elements: {}, outline: null};
 const TREAT = LK.TREATMENTS, TREAT_FR = {off: 'rien', contour: 'contour', fill: 'aplat', dark: 'plus sombre', light: 'plus clair', contrast: 'contraste'}, ELKIND = ['porte', 'fenêtre', 'colombage'];
@@ -981,11 +984,15 @@ function Effects({m, r, v, decide, after}) {
   const LIVET = `Particules légères découpées par leurs propres cases d'eau : elles restent animées en entier pendant le scroll (pire image de scroll à Gariland 325-352k mesurée sur la TI).`;
   const LIGHTT = `Allégé pendant le scroll, découpé par ses cases d'eau : écailles et caustiques une ligne sur deux (348-352k), particules une sur deux à six (342-358k), vent et neige une rafale sur deux ou trois (335-351k), mesuré sur la TI à Gariland ; entier quand la caméra s'arrête.`;
   const held = [...cat.menus.fx_water.filter(e => e.held && W.includes(e.id)), ...cat.menus.fx_weather.filter(e => e.held && curT(e.id))];
-  const row = (menu, e, on, extra) => html`<div class="fxrow ${on ? 'on' : ''} ${e.mask === 'zone' ? 'mask' : ''}" key=${e.id}>
+  const WHYT = `Déconseillé sur cette carte (catégories d'effets : ciel ouvert, jour ou nuit, eau calme ou courante, arbres, ville), mais toujours possible : coche-le si tu le veux. Les propositions automatiques l'écartent seulement s'il contredit la carte (ciel sous un toit, lune de jour, soleil de nuit, courant sur une mare).`;
+  const why = (menu, e) => ((pr.advice || {})[menu] || {})[e.id];
+  const row = (menu, e, on, extra) => html`<div class="fxrow ${on ? 'on' : ''} ${e.mask === 'zone' ? 'mask' : ''} ${why(menu, e) ? 'unsuited' : ''}" key=${e.id}>
     <label><input type="checkbox" checked=${on} onChange=${() => menu === 'fx_water' ? toggleW(e.id) : toggleT(e)}/>
       <span class="fxid">${e.id}</span> ${e.name}</label>
     ${e.held ? html`<span class="fxmask" title=${e.mask === 'zone' ? MASKT : HOLDT}>❄ coupé au scroll</span>` : e.pan_live ? html`<span class="muted" title=${LIVET}>✓ vivant au scroll</span>` : e.pan_light && html`<span class="muted" title=${LIGHTT}>◐ allégé au scroll</span>`}
-    <span class="muted" title=${e.what + (e.measured ? ' · mesuré sous ti-cycles' : ' · estimé depuis l\'effet mesuré voisin')}>${e.kind === 'spot' ? kc(price(menu, e)) + ' / cheminée' : kc(price(menu, e))}${e.measured ? '' : '*'}</span>
+    <span class="muted" title=${e.what + (e.measured ? ' · mesuré sous ti-cycles' : ' · estimé depuis l\'effet mesuré voisin')}>${e.kind === 'spot' ? kc(price(menu, e)) + ' / case' : kc(price(menu, e))}${e.measured ? '' : '*'}</span>
+    ${e.slot && html`<span class="muted fxcat" title=${'lieux : ' + e.env.join(', ') + ' · météo : ' + e.weather.map(w => (cat.weathers || {})[w] || 'toute').join(', ') + ' · lumière : ' + e.light.join(', ')}>${e.slot} · ${e.weather.map(w => (cat.weathers || {})[w] || 'toute').join('/')}</span>`}
+    ${why(menu, e) && html`<span class="fxwhy" title=${WHYT}>≠ ${why(menu, e)}</span>`}
     <button class="btn sm ghost" title="Aperçu GIF (revue)" onClick=${() => setGif(gif === e.id ? null : e.id)}>▶</button>
     ${extra || ''}
     ${gif === e.id && html`<img class="fxgif" src=${'/api/effects/gif/' + e.id} alt="pas de GIF pour cet effet"/>`}</div>`;
@@ -993,6 +1000,7 @@ function Effects({m, r, v, decide, after}) {
     if (e.kind === 'spot') return html`<span class="muted fxzone" title="cases d'où monte la fumée (proposées sur les toits les plus hauts ; à corriger dans une note)">${x.tiles.map(t => `(${t[0]},${t[1]})`).join(' ')}</span>`;
     return html`<div class="seg sm fxzone">${Object.entries(cat.zones).map(([z, l]) => html`<button class=${x.zone === z ? 'on' : ''} title=${kc(pr.prices.fx_weather[e.id][z])} onClick=${() => setT(e.id, {id: e.id, zone: z})}>${l}</button>`)}</div>`; };
   const props = r.fx_proposals || [];
+  const dr = r.fx_draw || {};
   const same = x => JSON.stringify(x.water) === JSON.stringify(W) && JSON.stringify(x.weather) === JSON.stringify(T);
   const wdec = r.decisions.weather;
   return html`<div class="section">
@@ -1004,6 +1012,8 @@ function Effects({m, r, v, decide, after}) {
       <div class="muted">${fx ? fx.lines.map(x => `${x.name} ${kc(x.cycles)}${x.where ? ' (' + x.where + ')' : ''}`).join(' · ') : 'Aucun effet choisi.'} Coûts mesurés sur la TI dans la bataille de Gariland, mis à l'échelle de l'eau et des zones de cette carte. * estimé. Les effets ❄ disparaissent pendant le scroll.</div>
       ${held.length > 0 && html`<div class="fxmasknote" title=${HOLDT}>❄ <b>WARNING : coupés pendant le scroll</b> : ${held.map(e => e.id).join(', ')} (disparaissent quand la caméra bouge, reviennent ~0,1 s après l'arrêt)</div>`}
     </div>
+    ${pr.conditions && html`<div class="row muted" title=${WHYT}>Cette carte : ${[pr.conditions.sky ? 'plein air' : 'intérieur', pr.conditions.night ? 'nuit' : 'jour', pr.conditions.flow ? 'eau courante' : 'eau calme', pr.conditions.trees && 'arbres', pr.conditions.town && 'ville'].filter(Boolean).join(' · ')}
+      <select value=${String(!!r.decisions.indoor?.value)} onChange=${e => decide('indoor', e.target.value === 'true')}>${OPTS.indoor.map(([o, l]) => html`<option value=${String(o)}>${l}</option>`)}</select></div>`}
     ${head('fx_water', `Eau (${W.length})`, !pr.animated ? html` <span class="muted">eau ${r.decisions.water?.value} : ne comptent pas</span>` : v.water_tiles ? '' : html` <span class="muted">pas d'eau sur cette carte</span>`)}
     ${open.fx_water && fam(cat.menus.fx_water).map(([f, list]) => html`<div class="fxfam"><div class="muted">${f}</div>${list.map(e => row('fx_water', e, W.includes(e.id)))}</div>`)}
     ${head('fx_weather', `Météo (${T.length + (wdec && wdec.value !== 'none' ? 1 : 0)})`, html` <span class="muted">placés dans une zone, pas partout</span>`)}
@@ -1012,6 +1022,11 @@ function Effects({m, r, v, decide, after}) {
     ${head('props', `Propositions d'effets (${props.length})`, '')}
     ${open.props && html`<div class="fxfam">
       <div class="h"><button class="btn" title="Cinq ensembles d'effets calculés ici, chacun sous ${kc(pr.limit)} cycles par image (les mesures ti-cycles mises à l'échelle de la carte)" onClick=${() => api(`/api/maps/${m}/effects/auto`, {}).then(after)}>✨ 5 propositions</button>
+        <button class="btn" title="Cinq tirages au hasard dans les effets qui vont à cette carte, sous la météo suivante" onClick=${() => api(`/api/maps/${m}/effects/draw`, {what: 'weather', scroll: dr.scroll || ''}).then(after)}>🌦 Changer la météo</button>
+        <button class="btn" title="Cinq autres tirages sous la même météo" onClick=${() => api(`/api/maps/${m}/effects/draw`, {what: 'design', scroll: dr.scroll || ''}).then(after)}>🎲 Changer le design</button>
+        <select title="Seulement les ensembles qui restent dessinés pendant le scroll" value=${dr.scroll || ''} onChange=${e => api(`/api/maps/${m}/effects/draw`, {what: 'design', scroll: e.target.value}).then(after)}>
+          <option value="">tout (même coupé au scroll)</option><option value="ok">scroll OK seulement</option><option value="degraded">scroll OK ou dégradé</option></select>
+        ${dr.weather !== undefined && html`<span class="muted">tirage : ${(cat.weathers || {})[dr.weather] || 'tout temps'}, design ${dr.seed}</span>`}
         ${asked(r, 'effects') ? html`<span class="badge info">⏳ Effets demandés à Claude</span>`
           : html`<button class="btn" title="Demande à la session Claude ouverte cinq ensembles d'effets pour cette carte, placés à la main (zones, cheminées)" onClick=${() => askClaude(m, 'effects', null, after)}>🤖 Effets par Claude</button>`}
         ${props.length > 0 && html`<button class="btn ghost" onClick=${() => api(`/api/maps/${m}/effects/clear`, {}).then(after)}>Effacer</button>`}</div>
@@ -1045,7 +1060,7 @@ function Decisions({m, r, report, shipReport, decide, after, rot}) {
       <button class="btn sm primary" disabled=${live || !(tr && tr.passed)} title=${tr && tr.passed ? '' : 'Un essai TI réussi d\'abord'} onClick=${() => doShip('ship')}>${live ? 'Livraison en cours…' : sh.state === 'ok' ? '★ Relivrer' : '★ Livrer'}</button></div>
     ${shipReport && shipReport.length ? html`<${Report} rows=${shipReport}/>` : html`<div class="muted">Pas encore livrée.</div>`}</div>`;
   const control = (k, dd) => {
-    if (OPTS[k]) return html`<select value=${String(dd.value)} onChange=${e => decide(k, k === 'night' ? e.target.value === 'true' : e.target.value)}>${OPTS[k].map(([o, l]) => html`<option value=${String(o)}>${l}</option>`)}</select>`;
+    if (OPTS[k]) return html`<select value=${String(dd.value)} onChange=${e => decide(k, k === 'night' || k === 'indoor' ? e.target.value === 'true' : e.target.value)}>${OPTS[k].map(([o, l]) => html`<option value=${String(o)}>${l}</option>`)}</select>`;
     if (k === 'look') return html`<span class="muted">${lookText(dd.value)}</span>`;
     if (k === 'crop' && dd.value == null) return html`<span class="muted">aucun</span>`;
     if (k === 'fx_water' || k === 'fx_weather') return html`<span class="muted">${dd.value && dd.value.length ? dd.value.map(x => typeof x === 'string' ? x : x.id + (x.zone ? ' ' + x.zone : ' ×' + (x.tiles || []).length)).join(', ') : 'aucun'}</span>`;

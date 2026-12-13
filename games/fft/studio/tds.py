@@ -249,9 +249,15 @@ def fx_text(m, rec=None):
         B TAB limit TAB peak free TAB water animated (0/1)
         E TAB w|t TAB id TAB name TAB scroll (H held, L lightened, V live, C baked)
           TAB kind (a area, f fixed, s chimneys, w whole map) TAB cycles all TAB low TAB high
-          TAB what TAB in force (digit)
-        P TAB name TAB cycles TAB note TAB selection (a digit per E line)"""
+          TAB what TAB in force (digit) TAB why it does not suit the map (effects.advice; empty: it does)
+        P TAB name TAB cycles TAB note TAB selection (a digit per E line)
+        C TAB name TAB cycles TAB scroll (the one effect a scroll keeps) TAB animation TAB selection TAB what: a duo or
+          trio (effects.combos: WATER_SETS, SKY_SETS) as one tile, its selection a digit per E
+          line of its menu and 'x' per line of the other (left as it is); its animation
+          studio/fx/ANIMATION.fxa
+        D TAB weather TAB design seed TAB scroll option: the random draws' state (effects.redraw)"""
     import effects as fx
+    import fxtiles
     rec = rec or ms.record(m)
     pr = fx.prices(m)
     water, weather = ms.decision(m, 'fx_water') or [], ms.decision(m, 'fx_weather') or []
@@ -274,9 +280,25 @@ def fx_text(m, rec=None):
         scroll = 'C' if e['cycles'] <= 0 else 'H' if e['held'] else 'L' if e['pan_light'] else 'V'
         kind = 's' if e['kind'] == 'spot' else 'w' if e['id'] in fx.WHOLE else e['kind'][0]
         order.append((menu, e['id']))
-        lines.append('E\t%s\t%s\t%s\t%s\t%s\t%d\t%d\t%d\t%s\t%d\n' % (
+        lines.append('E\t%s\t%s\t%s\t%s\t%s\t%d\t%d\t%d\t%s\t%d\t%s\n' % (
             'w' if menu == 'fx_water' else 't', e['id'], _flat(e['name'])[:42], scroll, kind, *c3,
-            _flat(e['what'])[:78], sel(menu, e['id'], water if menu == 'fx_water' else weather)))
+            _flat(e['what'])[:78], sel(menu, e['id'], water if menu == 'fx_water' else weather),
+            _flat(pr['advice'][menu].get(e['id'], ''))[:46]))
+    for x in fx.combos():
+        # a scroll draws one effect of a set (surface.inc surf_frame, effects.combo_scroll): the
+        # first in catalogue order that goes on while the camera moves; the others hold until
+        # it stands. A water set leaves the weather as it is ('x'), a weather set the water.
+        ids, menu = x['ids'], x['menu']
+        cost = sum(pr['prices']['fx_water'][i] if menu == 'fx_water' else
+                   pr['prices']['fx_weather'][i]['spot'] * roofs if 'spot' in pr['prices']['fx_weather'][i]
+                   else pr['prices']['fx_weather'][i]['all'] for i in ids)
+        lines.append('C\t%s\t%d\t%s\t%s\t%s\t%s\n' % (
+            _flat(x['name'])[:40], cost, dict(baked='C', held='H', light='L', live='V')[x['scroll']], fxtiles.set_id(ids),
+            ''.join(str(int(i in ids)) if k == menu else 'x' for k, i in order), _flat(x['what'])[:78]))
+    dr = rec.get('fx_draw')
+    if dr:                                   # the random draws' state (effects.redraw)
+        lines.append('D\t%s\t%d\t%s\n' % (_flat(fx.WEATHER_FR.get(dr.get('weather'), 'tout temps')), dr.get('seed', 0),
+                                            dr.get('scroll') or ''))
     for x in (rec.get('fx_proposals') or [])[:5]:
         lines.append('P\t%s\t%d\t%s\t%s\n' % (_flat(x['name'])[:40], x['cycles'], _flat(x.get('note', ''))[:110],
                                                  ''.join(str(sel(k, i, x['water'] if k == 'fx_water' else x['weather']))
@@ -462,6 +484,10 @@ def pull(host=None):
                 import effects as fx
                 fx.pick(m, int(o['i']), 'user')
                 done.append('fx set %s on %03d' % (o['i'], m))
+            elif o['type'] == 'fxdraw':                 # the random draws: what weather|design, scroll ''|ok|degraded
+                import effects as fx
+                r = fx.redraw(m, o.get('what', 'design'), o.get('scroll') or None)
+                done.append('fx draw %s (%s) on %03d' % (o.get('what'), r['weather'], m))
             elif o['type'] == 'views':                  # Décis.' kept views: '2,3' (user 2026-12-10)
                 keep = sorted({int(x) for x in o['value'].split(',')})
                 ms.decide(m, 'orientations', keep, 'user', note='3DS : vues gardées %s' % ', '.join(map(str, keep)))

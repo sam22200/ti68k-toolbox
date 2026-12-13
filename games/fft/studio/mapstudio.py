@@ -718,6 +718,8 @@ def seed(m):
                         note='ATTACK.OUT byte 3 of its first battle (weather.md)', **dict(legacy, author='disc')),
         'night': dict(value=bool(meta.get('time') == 1), note='ATTACK.OUT byte 4 of its first battle',
                       **dict(legacy, author='disc')),
+        'indoor': dict(value=__import__('effects').indoor_guess(meta['name']),
+                       note='guessed from its name (effects.INDOOR)', **art),
         'fx_water': dict(value=[], note='no effect: the Eau menu (studio/effects.py)', **art),
         'fx_weather': dict(value=[], note='no effect: the Météo menu (studio/effects.py)', **art),
     }
@@ -1068,6 +1070,7 @@ DECISIONS = {
     'look': None,                  # studio/look.py knobs: style, percentiles, contrast, brightness, offsets
     'weather': WEATHERS,           # rain.inc's drops for rain and the storms; snow/lightning not coded yet
     'night': (False, True),
+    'indoor': (False, True),       # effects.py: an indoor map has no sky (clouds, rain, birds...)
     'fx_water': None,              # effects.py: the Eau menu, effect ids
     'fx_weather': None,            # effects.py: the Météo menu, {id, zone | tiles}
 }
@@ -1284,7 +1287,7 @@ def verdict(m):
             add('orange', 'proposed', 'Décision « %s » proposée par %s : %s.' % (key, dd.get('author'), dd.get('value')),
                 [dict(label='Approuver', do='state', key=key, state='approved'),
                  dict(label='Rejeter', do='state', key=key, state='rejected')], key=key)
-        elif shipped and not dd.get('applied', True) and key not in FX:
+        elif shipped and not dd.get('applied', True) and key not in FX + ('indoor',):
             how = ('construite par apply le %s (x/studio/build), pas encore livrée : la livraison passe par '
                    'le make de la carte et le guard' % rec['built']['at'][:10]) if dd.get('built') else \
                 ('`fft-studio apply %d` la construit' % m)

@@ -144,6 +144,9 @@ def main():
                        'FILE = [{name, water: [ids], weather: [{id, zone|tiles}], note}] proposes them')
     p.add_argument('map', type=int); p.add_argument('file', nargs='?')
     p.add_argument('--auto', action='store_true', help='propose effects.auto\'s five sets')
+    p.add_argument('--draw', choices=('weather', 'design'), help='random sets (effects.redraw): another weather or another design')
+    p.add_argument('--weather', choices=('clear', 'sun', 'cloud', 'rain', 'storm', 'fog', 'wind', 'snow'), help='with --draw: this weather')
+    p.add_argument('--scroll', choices=('ok', 'degraded'), help='with --draw: only sets drawn while the camera scrolls (degraded: lightened too)')
     p.add_argument('--clear', action='store_true')
     p = sub.add_parser('duel'); p.add_argument('map', type=int)
     p.add_argument('what', nargs='?', choices=('start', 'clear', 'reveal'))
@@ -376,7 +379,10 @@ def main():
             print('%d %s: %s%s' % (i, x['name'], look.describe(x['params'], a.map), ' -- ' + x['note'] if x['note'] else ''))
     elif a.cmd == 'effects':
         import effects
-        if a.file or a.clear or a.auto:
+        if a.draw:
+            r = effects.redraw(a.map, a.draw, a.scroll, a.weather)
+            print('tirage : %s, design %d%s' % (r['weather_fr'], r['seed'], ', scroll ' + a.scroll if a.scroll else ''))
+        elif a.file or a.clear or a.auto:
             effects.propose(a.map, [] if a.clear else effects.auto(a.map) if a.auto
                             else json.loads(Path(a.file).read_text()), 'claude')
         else:
