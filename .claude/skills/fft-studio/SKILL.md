@@ -225,6 +225,11 @@ The web client's **Effets** tab: two menus and a proposals menu, all in `studio/
 They are the reviewed GIFs (`x/studio-review/water10`, `x/studio-review/terrain`, local), all
 drawn on the TI by `MOD_SURF` (`campaign/SURFACE_FX.md`) and priced by its measures on
 Gariland (`TI_K`, steady frames, `x/surf-bench`; `measured` True). None comes from the disc.
+On the calculator `MOD_SURF` is a base and each effect's code a part copied in at battle
+start (`SURFACE_FX.md` "Base and parts"): the light `fx-ti` gives the base's and the chosen
+effects' parts' RAM (`fxpick.parts()`, read from the last build), and the RAM decides at
+battle start which of the draw's effects come in (`check_fx_limits.py --each` measures each
+one at the limits).
 - **Eau** (`fx_water`, effect ids) and **Météo** (`fx_weather`, `{id, zone}` with zone
   all / low / high, or `{id, tiles}` for chimney smoke): the terrain effects are weather,
   and they are placed in a zone, not spread everywhere. The Météo menu also holds the
