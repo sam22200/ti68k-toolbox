@@ -295,12 +295,29 @@ rules read, stays the scenario's: the draw is the picture only.
   (masks, particles, creatures, falls) called through a table (user's pick, ~50 KB of
   archive).
 - **At the limits** (`make fx-limits-check`, in the guard, ~30 s): the catalogue's heaviest
-  map with water, Finath River (088: view 1 at 18,352 of 18,520 depth bytes, 52 water
-  tiles, the scenario's storm), as a Studio trial route on the shipped core, on ti3ds-pc:
-  the scenario's storm 25.2 fps, Weather forced to cloud (63 at 57k with a water bottom)
-  22.4 fps; MOD_SURF installed in both, 1,826 bytes the lowest free block. A Studio trial
-  (`studio/trial.py`) now gives the map its own SURF_FX block: Gariland's, left in place,
+  map with water, Finath River (088: view 1 at 18,464 of 18,520 depth bytes, the most water
+  tiles of all, 52, the scenario's storm), as a Studio trial route on the shipped core with
+  the engine's whole unit table (`FFT_CORE_UNIT_MAX`, 13: six players against seven), played
+  by the AI on both sides on ti3ds-pc: the scenario's storm, and Weather forced to cloud with
+  Design "fixed 2" (bottom 8 + clouds 63, 57k: the heaviest set MOD_SURF carries there; "fixed
+  1" draws 63 alone). MOD_SURF must be in the heap exactly when the draw keeps a set. A Studio
+  trial (`studio/trial.py`) gives the map its own SURF_FX block: Gariland's, left in place,
   drew Gariland's cells and zones on another map.
+- **Benchmark** (`make fx-limits-bench`, ~35 s, 30 s of AI per option; 2026-12-13):
+
+  | options | set drawn | fps | dropped | longest frame | free at end |
+  |---|---|---|---|---|---|
+  | clear, the map's own (none) | no layer | 25.8 | 71 | 983k | 10,410 |
+  | storm, the map's own (none) | rain.inc alone | 25.5 | 74 | 989k | 10,410 |
+  | storm, fixed 2 | 30 + rain | 25.5 | 79 | 989k | 1,838 |
+  | clear, fixed 2 | 30 (baked) | 25.8 | 75 | 983k | 1,838 |
+  | cloud, fixed 2 (any Scroll) | 8 + 63 | 22.4 | 250 | 1,124k | 1,838 |
+  | auto, a new draw | | 25.4 | 78 | 980k | 1,838 |
+
+  The layer holds 8,572 bytes on this map (image 7,382 + its masks), whatever it draws; a
+  baked bottom and the original rain cost the pace nothing, the cloud shadows 3.4 fps. The
+  Scroll option changes nothing here yet: every carried effect passes all three levels.
+  The lowest free block stays 1,826 in every option.
 - `data/ffbm.bin` now depends on `data/surface_set.h`: `chapter_desc.py` writes it
   after the images were built, and a package shipped the previous set.
 
