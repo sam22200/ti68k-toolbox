@@ -2,8 +2,9 @@
 #define FFT_WORLD_TYPES_H
 // Serialized bytes shared by every Save consumer, with no bank/file dependency.
 #define WB_SLOTS (PARTY_MAX+GUEST_MAX)
+#define WORLD_FX_OPT_VALID(o) (((o)&15)<=8&&((o)>>4)<=2)
 typedef struct {
-    u8 month,day,era,reserved;
+    u8 month,day,era,fx_opt;   // fx_opt: the battle Settings' Weather and Scroll (fft.h FX_OPT_*; was a zero pad)
     u8 egg[WB_SLOTS];
     u8 birthday[WB_SLOTS][2];
     u8 egg_color[(WB_SLOTS+3)/4];

@@ -422,7 +422,8 @@ def header():
     if not path.exists() or path.read_text() != text:
         path.write_text(text)
     import surface_fx                     # ...and the surface effects' numbers it refers to
-    for name, make in (('surface_ids.h', surface_fx.ids_header), ('surface_data.h', surface_fx.data_header)):
+    for name, make in (('surface_ids.h', surface_fx.ids_header), ('surface_data.h', surface_fx.data_header),
+                       ('surface_pick.h', surface_fx.pick_header)):
         path, text = HERE / name, make()
         if not path.exists() or path.read_text() != text:
             path.write_text(text)

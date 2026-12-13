@@ -1,0 +1,263 @@
+"""The surface effects drawn ON THE CALCULATOR when a battle starts (user 2026-12-13: "il faut
+que ça tourne sur TI, surtout dans le moteur"), and the same draw in Python for the Studio.
+
+Offline, `pool(m)` lists what suits map m -- its places, its light, no HARD contradiction
+(effects.pool), each priced on the map and placed where it belongs -- and the chapter
+descriptor carries it in the map's SURF_FX block (tools/surface_fx.py). At battle start the
+engine (surface.inc surf_pick) draws from it with `pick`'s rules, under the Settings' three
+options: the weather (0 auto, else WEATHERS[w - 1]), the scroll (0 all, 1 scroll OK, 2 OK or
+degraded) and the design (0 a new draw at every battle entry, 1 the map's own set as the
+Studio fixed it, none when it fixed none, 2.. a fixed draw). A campaign battle whose original weather is rain or a
+storm keeps it (rain.inc draws it): only the effects that go with it are drawn.
+
+`pick` is written the way the C is (surface.inc surf_pick): the same 16-bit generator, the same
+order of draws, integer weights, so that a seed gives the same set on both (make fxpick-test).
+The weather drawn is the picture's only: State.weather, which the rules read, stays the
+original's.
+"""
+import math
+
+import effects as fx
+
+SLOTS = ('bottom', 'surface', 'point', 'ground', 'sky', 'wall')
+LEVELS = ('baked', 'live', 'light', 'held')
+# effects that show only now and then or under a walking unit: never a set's only drawn effect
+SUBTLE = ('55', '58', '65', '65b', '56e')
+SLOT_MAX = (1, 1, 2, 1, 1, 1)            # bottom and surface share one (SLOT_WATER)
+LIMIT_K = fx.LIMIT // 1000               # what a set may cost a frame, k cycles (77)
+RAIN_K = 6                               # rain.inc's drops, k cycles (make rain-test: ~6k in asm)
+# effects that bring their own falling rain: without one, a rain or storm draw turns rain.inc on;
+# under the scenario's own rain (rain.inc already falls) they are left out
+OWN_RAIN = ('74', '66b')
+RAIN, STORM = fx.WEATHERS.index('rain'), fx.WEATHERS.index('storm')
+# zone codes of a pool entry (the block's picks use 0-4 already): 5 a shore tile, 6 low tiles
+Z_ALL, Z_LOW, Z_HIGH, Z_CELLS, Z_FALLS = 0, 1, 2, 3, 4
+# how many tiles a spot effect takes (effects._placed): where it goes, from `cells`
+SPOT_N = {'52b': 3, '68b': 3, '70': 2, '60b': 2, '67': 1, '69': 1, '72': 1, '73': 1}
+
+
+def catalogue():
+    import surface_fx
+    return surface_fx.catalogue()
+
+
+def menu_of(i):
+    return 'fx_water' if i in fx.BY_ID['fx_water'] else 'fx_weather'
+
+
+def group(i):
+    """Variants of one effect share a group (24d / 24e, 47 / 47b / 47c): one per set."""
+    import re
+    return i if i in ('55b', '56e', '65b', '33b', '36b') else re.match(r'\d+', i)[0]
+
+
+def table():
+    """Per catalogue number: (explicit weather mask, slot | level << 3 | subtle << 5, group):
+    the engine's SURF_PICK_W / _F / _G (surface_data.h)."""
+    cat = catalogue()
+    groups = []
+    out = []
+    for i in cat:
+        env, weather, light, slot = fx.CAT[i]
+        wm = 0 if weather == ('any',) else sum(1 << fx.WEATHERS.index(w) for w in weather)
+        lvl = fx.scroll_level(fx.BY_ID[menu_of(i)][i], menu_of(i))
+        g = group(i)
+        if g not in groups:
+            groups.append(g)
+        out.append((wm, SLOTS.index(slot) | LEVELS.index(lvl) << 3 | (i in SUBTLE) << 5, groups.index(g)))
+    return out
+
+
+def forbidden():
+    """The pairs the TI cannot run (effects.COMBO_MEASURED 'none'), as catalogue numbers."""
+    cat = catalogue()
+    return [tuple(cat.index(x) for x in k.split('-')) for k, v in fx.COMBO_MEASURED.items() if v == 'none']
+
+
+def cells(m):
+    """Where the spot effects go: the high dry tiles (roofs, perches), a dry tile on the bank
+    (73's quay), low dry tiles (60b's fireflies); [[x, z], ...] each."""
+    import mapstudio as ms
+    g = ms.geometry(m)
+    h, wet, lo, hi = fx.heights(m)
+    nx, nz = g['nx'], g['nz']
+    shore, low = [], []
+    for c in range(nx * nz):
+        x, z = c % nx, c // nx
+        if wet[c]:
+            continue
+        near = any(0 <= x + dx < nx and 0 <= z + dz < nz and wet[(z + dz) * nx + x + dx]
+                   for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+        if near:
+            shore.append((h[c], x, z))
+        if h[c] <= lo:
+            low.append((x, z))
+    shore = [[x, z] for _, x, z in sorted(shore, key=lambda t: (-t[0], t[2], t[1]))[:1]]
+    spread = []
+    for x, z in low:
+        if all(abs(x - a) + abs(z - b) >= 4 for a, b in spread):
+            spread.append([x, z])
+        if len(spread) == 2:
+            break
+    return dict(high=fx.chimneys(m, 3), shore=shore, low=spread)
+
+
+def placed(m, i, where=None):
+    """Weather effect i placed on map m: {id, zone} or {id, tiles}, or None when it has no room."""
+    e = fx.BY_ID['fx_weather'][i]
+    if e['kind'] != 'spot':
+        return dict(id=i, zone=fx.ZONE_OF.get(i, 'all'))
+    where = where or cells(m)
+    lst = where['shore'] if i == '73' else where['low'] if i == '60b' else where['high']
+    lst = lst[:SPOT_N.get(i, 1)]
+    return dict(id=i, tiles=lst) if lst else None
+
+
+def pool(m):
+    """Map m's candidates for the engine's draw: [{id, fx (catalogue number), cost (k cycles,
+    rounded up), weight, place (a weather pick, or None for water)}], catalogue order. Water
+    effects only on animated water the window shows (they draw nothing elsewhere), a zone only
+    where it has ground, a spot only where it has tiles, nothing over LIMIT alone."""
+    import mapstudio as ms
+    cat = catalogue()
+    anim = ms.decision(m, 'water') in ('still', 'rapid', 'falls')
+    s = fx.screen(m)
+    env = fx.map_envs(m)
+    where = cells(m)
+    p = fx.pool(m)
+    out = []
+    for i in cat:
+        menu = menu_of(i)
+        if i not in p[menu]:
+            continue
+        if menu == 'fx_water':
+            if not (anim and s['water'] > 0):
+                continue
+            c, place = fx.cost(m, [i], [], True)['total'], None
+        else:
+            place = placed(m, i, where)
+            if place is None or ('zone' in place and place['zone'] != 'all' and not s[place['zone']]):
+                continue
+            c = fx.cost(m, [], [place], anim)['total']
+        k = math.ceil(c / 1000)
+        if k > LIMIT_K:
+            continue
+        specific = set(fx.CAT[i][0]) & env - {'ground', 'water'}
+        out.append(dict(id=i, fx=cat.index(i), cost=k, weight=1 + 2 * bool(specific), place=place))
+    return out
+
+
+def seed_of(design, m, entropy=0):
+    """The draw's seed: design 2.. a fixed one per map (the Studio shows the same), else the
+    battle's entropy (the calculator's clock through rt_seed); never 0 (xorshift)."""
+    s = (design * 40503 ^ m * 2654) if design >= 2 else entropy
+    return (s & 0xFFFF) or 1
+
+
+class Rng:
+    """xorshift16 (7, 9, 8): no multiply on the 68000, period 65,535 (surf_rnd)."""
+    def __init__(self, seed):
+        self.x = (seed & 0xFFFF) or 1
+        for _ in range(2):
+            self.step()
+
+    def step(self):
+        x = self.x
+        x ^= x << 7 & 0xFFFF
+        x ^= x >> 9
+        x ^= x << 8 & 0xFFFF
+        self.x = x
+
+    def next(self, n):
+        """0 .. n-1 (n > 0)."""
+        self.step()
+        return self.x % n
+
+
+def level_ok(level, scroll):
+    """An effect's scroll level against the option (effects.SCROLLS): 1 'scroll OK' keeps the
+    baked and live ones, 2 'OK or degraded' everything but the held ones."""
+    return scroll == 0 or level < 2 or (scroll == 2 and level == 2)
+
+
+def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), carried=None):
+    """The engine's draw (surface.inc surf_pick), on a pool's entries (each with fx, cost,
+    weight). `weather` the option (0 auto, else 1 + a WEATHERS index), `scroll` the option,
+    `seed` the draw, `original` the scenario's weather byte (2 rain, 3-4 storm: kept).
+    `own` the catalogue numbers of OWN_RAIN, `carried` those the build holds (None: all). Returns (the weather index or None, [entries],
+    rain.inc on)."""
+    rng = Rng(seed)
+    if carried is not None:              # the build holds only these (surface_pick.inc SURF_CARRIED)
+        entries = [e for e in entries if e['fx'] in carried]
+
+    def flags(e):
+        f = tab[e['fx']][1]
+        return f & 7, f >> 3 & 3, f >> 5 & 1
+
+    # the weather: forced, the scenario's rain, or one the pool has an effect of its own for
+    if weather:
+        w = weather - 1
+    elif original >= 2:
+        w = RAIN if original == 2 else STORM
+    else:
+        have = [b for b in range(len(fx.WEATHERS))
+                if any(tab[e['fx']][0] >> b & 1 and level_ok(flags(e)[1], scroll) for e in entries)]
+        w = have[rng.next(len(have))] if have else None
+    wbit = 1 << w if w is not None else 0
+    wet = w in (RAIN, STORM)                 # rain.inc may fall: its room kept out of the budget
+    limit = LIMIT_K - RAIN_K if wet else LIMIT_K
+    cands = [e for e in entries if (tab[e['fx']][0] == 0 or tab[e['fx']][0] & wbit) and level_ok(flags(e)[1], scroll)
+             and not (original >= 2 and e['fx'] in own)]
+    n = 1 + rng.next(4)
+    picks, used, total = [], [0] * len(SLOTS), 0
+
+    def fits(e):
+        slot, level, _ = flags(e)
+        s = 0 if slot < 2 else slot          # bottom and surface: one water layer
+        if any(tab[p['fx']][2] == tab[e['fx']][2] for p in picks):
+            return False
+        if used[s] >= SLOT_MAX[s] or total + e['cost'] > limit:
+            return False
+        if any((p['fx'], e['fx']) in bad or (e['fx'], p['fx']) in bad for p in picks):
+            return False
+        # scroll OK: one drawn effect at most, the others baked (effects.combo_scroll)
+        if scroll == 1 and e['cost'] and any(p['cost'] for p in picks):
+            return False
+        return True
+
+    def choose(lst):
+        ws = [1 if flags(e)[2] else e['weight'] * (3 if tab[e['fx']][0] & wbit else 1) for e in lst]   # subtle: 1
+        r = rng.next(sum(ws))
+        for e, x in zip(lst, ws):
+            if r < x:
+                return e
+            r -= x
+        raise AssertionError
+
+    for k in range(n):
+        ok = [e for e in cands if fits(e)]
+        if k == 0 and wbit:                  # the weather shows in the set itself
+            ok = [e for e in ok if tab[e['fx']][0] & wbit] or ok
+        if not ok:
+            break
+        e = choose(ok)
+        slot = flags(e)[0]
+        used[0 if slot < 2 else slot] += 1
+        total += e['cost']
+        picks.append(e)
+    if picks and all(flags(p)[2] or not p['cost'] for p in picks):   # only subtle ones: one more
+        ok = [e for e in cands if fits(e) and not flags(e)[2] and e['cost']]
+        if ok:
+            picks.append(choose(ok))
+    rain = wet and (original >= 2 or not any(p['fx'] in own for p in picks))
+    return w, sorted(picks, key=lambda e: e['fx']), rain
+
+
+def draw(m, weather=0, scroll=0, seed=0, original=0, entries=None):
+    """map m's draw as the engine makes it: (weather index or None, water ids, weather picks,
+    rain.inc on)."""
+    entries = pool(m) if entries is None else entries
+    cat = catalogue()
+    w, picks, rain = pick(entries, table(), set(forbidden()), weather, scroll, seed, original,
+                          {cat.index(i) for i in OWN_RAIN})
+    return w, [e['id'] for e in picks if e['place'] is None], [e['place'] for e in picks if e['place'] is not None], rain

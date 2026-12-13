@@ -63,7 +63,12 @@ static u8 board(void)
         if (!battle && st.open_stage == 0 && W && st.mode == M_MENU && !st.ai) battle = f + 1;
         if (!battle) keys = f % 8 == 0 ? K_ENTER : 0;
         else if (st.mode == M_MENU) keys = (f - battle) % 4 == 0 ? K_B : 0;
-        else if (st.mode == M_BROWSE && f - battle > 40) return 1;
+        else if (st.mode == M_BROWSE && f - battle > 40) {
+            // Design "the map's own" (Settings): Gariland's, which the Studio left empty, so
+            // the plain board draws no effect; not the battle-start draw (check_fxpick.py)
+            st.scenery = (u8)((st.scenery & ~SCENERY_DESIGN) | 1 << SCENERY_DESIGN_SHIFT);
+            return 1;
+        }
         if (!sw_step(keys)) return 0;
     }
     return 0;
@@ -193,6 +198,43 @@ int main(int argc, char **argv)
         for (f = 0; f < 8; f++) sw_step(0);
         if (st.dbg_surf || surf) { printf("FAIL the Surface row back on \"map\" keeps a block (%u)\n", st.dbg_surf); failures++; }
         else printf("DEBUG page: Surface forces an effect and gives it back\n");
+    }
+    if (!only) {                         // the battle-start draw (surface_pick.inc), in the engine
+        // Each fixed Design gives the Studio's set for this map (check_fxpick.py --engine reads
+        // surface-draw.txt), drawn again at once when the Settings change (SURF_KEY); the
+        // Weather row by its real keys; a forced weather's rain turns rain.inc on.
+        static const u8 opts[][2] = { { 0, 0 }, { 0, 1 }, { 0, 2 }, { 4, 0 }, { 8, 0 } };
+        FILE *log = fopen("surface-draw.txt", "w");
+        unsigned d, o, f, i, n = 0;
+        board();
+        for (o = 0; o < sizeof opts / sizeof *opts; o++)
+            for (d = 2; d < 8; d++) {
+                st.fx_opt = (u8)(opts[o][0] | opts[o][1] << 4);
+                st.scenery = (u8)((st.scenery & ~SCENERY_DESIGN) | d << SCENERY_DESIGN_SHIFT);
+                for (f = 0; f < 4; f++) sw_step(0);
+                fprintf(log, "map %u original %u weather %u scroll %u design %u drew %u rain %u fx",
+                        (unsigned)(CD(SOURCE_MAP) & 0xFF), (unsigned)(CD(SOURCE_MAP) >> 8), opts[o][0], opts[o][1], d,
+                        surf ? surf->sky : 255, surf ? surf->rain : 0);
+                if (surf) for (i = 0; i < surf->n; i++) fprintf(log, " %u", surf->fx[i]);
+                fputc('\n', log);
+                n++;
+            }
+        fclose(log);
+        st.fx_opt = 0;
+        st.scenery = (u8)((st.scenery & ~SCENERY_DESIGN) | 2 << SCENERY_DESIGN_SHIFT);
+        for (f = 0; f < 4; f++) sw_step(0);
+        sw_step(K_CATALOG); sw_step(0);
+        for (f = 0; f < CONFIG_WEATHER; f++) { sw_step(K_DOWN); sw_step(0); }
+        for (f = 0; f < 4; f++) { sw_step(K_RIGHT); sw_step(0); }   // auto, clear, sun, cloud, rain
+        sw_step(K_ESC); sw_step(0);
+        for (f = 0; f < 4; f++) sw_step(0);
+        for (i = 0, d = 0; surf && i < surf->n; i++) d |= SURF_OWN_RAIN(surf->fx[i]);   // (its own drops)
+        if (st.config || FX_OPT_WEATHER(st.fx_opt) != 4 || !surf || surf->sky != SURF_RAIN || !(SURF_RAINING() || d)) {
+            printf("FAIL the Settings' Weather row does not force the rain (option %u, drawn %u, rain %u)\n",
+                   FX_OPT_WEATHER(st.fx_opt), surf ? surf->sky : 255, surf ? surf->rain : 0);
+            failures++;
+        } else printf("battle-start draw: %u sets written, the Settings' Weather row forces the rain\n", n);
+        st.fx_opt = 0;
     }
     surf_force = 0;
     return failures != 0;

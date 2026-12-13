@@ -8766,7 +8766,13 @@ void game_render(void)
 #endif
     ZE(4); ZB(5);
 #ifdef FFT_CHAPTER
-    if (RAIN_ON()) rain_draw(st.tick);           // the scenario's rain: over the units, under the menus
+#ifndef SURF_RAINING
+#define SURF_RAINING() 0
+#endif
+    // the scenario's rain, unless the Settings force another weather, or the surface effects'
+    // draw's (surface_pick.inc): over the units, under the menus. The picture only: State.weather
+    // stays the scenario's for the rules
+    if ((RAIN_ON() && !FX_OPT_WEATHER(st.fx_opt)) || SURF_RAINING()) rain_draw(st.tick);
     if(st.mode==M_END&&flow_bank&&st.end==END_VICTORY&&st.reward_ready&&st.story_done) {
         draw_end();ZE(5);FRAME_END();return;
     }

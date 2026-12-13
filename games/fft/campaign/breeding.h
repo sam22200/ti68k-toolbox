@@ -61,7 +61,7 @@ static const SaveUnit *wb_read_unit(const Save *s,u8 i)
 static u8 world_party_valid(const WorldParty *w,const Save *s,const u8 *rules)
 {
     u8 i;
-    if(memcmp(s->magic,SAVE_MAGIC,4)||!save_guests_valid(s)||w->reserved||w->era>99||
+    if(memcmp(s->magic,SAVE_MAGIC,4)||!save_guests_valid(s)||!WORLD_FX_OPT_VALID(w->fx_opt)||w->era>99||
        !w->month||w->month>12||!w->day||w->day>rules[7+w->month])return 0;
     for(i=0;i<WB_SLOTS;i++){
         u8 egg=w->egg[i],total=egg>>4,left=egg&15;u16 born=wb_word(w->birthday[i]);

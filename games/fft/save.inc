@@ -45,6 +45,9 @@ static void funds_load(void)
 #ifdef FFT_CHAPTER
     st.scenery=(u8)((st.scenery&~SCENERY_CYCLE_LIVE)|(save.prefs&SAVE_PREF_CYCLE_LIVE?SCENERY_CYCLE_LIVE:0));
     {u8 s=(u8)((save.prefs&SAVE_PREF_MOVE)>>1);st.reach_contour=s==1 ? 0 : s==2 ? 1 : REACH_DOTS;}
+    // the surface effects' draw (surface.inc surf_begin, Settings): Weather, Scroll, Design
+    st.fx_opt=WORLD_FX_OPT_VALID(save.world.fx_opt) ? save.world.fx_opt : 0;
+    st.scenery=(u8)((st.scenery&~SCENERY_DESIGN)|(save.prefs&SAVE_PREF_DESIGN)<<2);
 #endif
 }
 #undef save
@@ -240,7 +243,9 @@ static void save_campaign(void)
         save_init(&save);
     }
 #ifdef FFT_CHAPTER
-    save.prefs=(u8)((save.prefs&~(SAVE_PREF_CYCLE_LIVE|SAVE_PREF_MOVE))|(st.scenery&SCENERY_CYCLE_LIVE?SAVE_PREF_CYCLE_LIVE:0)
+    save.world.fx_opt=st.fx_opt;
+    save.prefs=(u8)((save.prefs&~(SAVE_PREF_CYCLE_LIVE|SAVE_PREF_MOVE|SAVE_PREF_DESIGN))|(st.scenery&SCENERY_CYCLE_LIVE?SAVE_PREF_CYCLE_LIVE:0)
+        |(u8)((st.scenery&SCENERY_DESIGN)>>2)
         |(u8)(((st.reach_contour+1)%3)<<1));
 #endif
     if (b->live) {                     // the battle's live balance, bag and stock

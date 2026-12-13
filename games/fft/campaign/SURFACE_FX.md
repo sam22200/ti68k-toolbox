@@ -249,6 +249,61 @@ cursor walks the camera). `-DSURF_PROF` adds zones 40-53 around each mask step.
   particle family ~2.9 KB once, a terrain effect 3.2-3.7 KB: a chapter with several
   water effects fits in 7-8 KB, under `MOD_ZONE`.
 
+## Drawn on the TI (2026-12-13)
+
+**User, 2026-12-13: the random draw runs in the engine, at every battle entry.** A
+campaign battle whose scenario rains (ATTACK.OUT byte 3: 2 rain, 3-4 storm, in
+`SOURCE_MAP`'s high byte) keeps its rain (`rain.inc`) and draws only effects that go
+with it; any other battle draws a weather and its effects. `State.weather`, which the
+rules read, stays the scenario's: the draw is the picture only.
+
+- **The map's block carries candidates** (`tools/surface_fx.py effects_block`, bit 7
+  of byte 1): after the Studio's own picks, `count` entries of `fx, zone, at, cost_k,
+  weight` -- each effect already placed on that map (zone, chimney or shore tiles, low
+  tiles, the falls block), priced there in k cycles a frame, weighted 1 + 2 when the
+  map's places suit it specifically (`studio/fxpick.py pool`). ~330 bytes a map.
+- **The draw** (`surface_pick.inc surf_pick`, cold, once per battle): xorshift16 seeded
+  by the calculator's clock (`rt_seed`, read and not advanced: the rules' rolls are
+  unchanged) or by a fixed design; the weather (the option, the scenario's rain, else
+  one the candidates have an explicit effect for), then one to four effects: the first
+  shows the weather, one water layer, two water points, one ground / sky / wall effect,
+  one per variant group, no pair the TI cannot run, the total under 77k (71k when it
+  may rain: `rain.inc`'s 6k), the scroll option's levels; a set of subtle effects only
+  gets one more that shows. Rain or storm drawn without an effect bringing its own drops
+  (74, 66b) turns `rain.inc` on (`mod_entry` returns it, `SURF_RAINING()`); under the
+  scenario's rain no block is kept for it. Tables: `surface_pick.h` (generated).
+- **The same draw in Python** (`studio/fxpick.py pick`): same generator, same order of
+  draws, integer weights, so a seed gives the same set on the Studio and the calculator.
+  `check_fxpick.py` compares the compiled C with it (17,496 cases on 9 maps, Finath and
+  Dorter's slums included, ~14 s, `make fxpick-test`, in the guard's `test` suite); `make surface-fx-test` adds the engine's own draws on Gariland
+  (30 sets: options x designs) against it, and the Settings' Weather row by its keys.
+- **Settings** (CATALOG / MODE, `config.inc`): Weather (auto, or one of eight), Design
+  (a new draw each battle, the map's own set as the Studio fixed it -- none when it
+  fixed none --, or fixed 1-6: the same set per map as the Studio's seed), Scroll (all
+  effects, smooth only, smooth or light). A change draws again at once (`SURF_KEY`); a
+  forced weather overrides the scenario's rain on screen. A won battle's save keeps them
+  (`world.fx_opt`, the former zero pad, and `prefs` bits 3-5).
+- **What the image carries** (`surface_fx.py CARRIED`, step 1): the baked water bottoms
+  (2, 4, 8, 30) and cloud shadows (63: cloud and sun), on every map (the core's image
+  serves random battles and Studio trials too): `MOD_SURF` 7,382 bytes against 4,134
+  empty, the sky's shared code ~2 KB of it; fine snow (48) would add 430. `ram-check`
+  (baseline rebased, user's OK): the layer takes 7,858 bytes at both Chapter I battles,
+  leaving 2.4 KB (Orbonne) and 1.6 KB (Gariland) at their lowest. The Settings' three rows
+  grew SCREENS, the zone's largest image, by 246 bytes (`zone_baseline.json` 9,654 ->
+  9,900). The whole
+  catalogue waits for step 2: a base image and plugins, the shared infrastructure
+  (masks, particles, creatures, falls) called through a table (user's pick, ~50 KB of
+  archive).
+- **At the limits** (`make fx-limits-check`, in the guard, ~30 s): the catalogue's heaviest
+  map with water, Finath River (088: view 1 at 18,352 of 18,520 depth bytes, 52 water
+  tiles, the scenario's storm), as a Studio trial route on the shipped core, on ti3ds-pc:
+  the scenario's storm 25.2 fps, Weather forced to cloud (63 at 57k with a water bottom)
+  22.4 fps; MOD_SURF installed in both, 1,826 bytes the lowest free block. A Studio trial
+  (`studio/trial.py`) now gives the map its own SURF_FX block: Gariland's, left in place,
+  drew Gariland's cells and zones on another map.
+- `data/ffbm.bin` now depends on `data/surface_set.h`: `chapter_desc.py` writes it
+  after the images were built, and a package shipped the previous set.
+
 ## Phases
 
 | | phase | done when |

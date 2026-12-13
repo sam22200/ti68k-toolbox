@@ -751,57 +751,47 @@ def _placed(m, i):
 
 
 def draw(m, n=5, weather=None, seed=0, scroll=None):
-    """n sets drawn at random from map m's pool (user 2026-12-12: the generator's random
-    options): `weather` one of WEATHERS, 'random' (one the map has effects for, by the seed)
-    or None (any); `seed` another design; `scroll` 'ok' / 'degraded' keeps the sets whose
-    scroll level is at least that (combo_scroll). Each set: at most a bottom or surface and
-    two point effects for the water, two weather effects of different slots, or one of the
-    COMBOS that fits; each within LIMIT (_fit), no two alike."""
+    """n sets drawn for map m as the CALCULATOR draws them at battle entry (user 2026-12-13:
+    fxpick.pick, the same generator and rules as surface_pick.inc): `weather` one of
+    WEATHERS, 'random' (one the map has effects for, by the seed) or None (the draw picks
+    one); `seed` the page: set k of page s is design 2 + s * n + k, so page 0 shows the
+    Settings' fixed designs 1-5 exactly as the TI draws them on this map; `scroll` 'ok' /
+    'degraded' the Settings' Scroll option. A set that does not show the weather asked, an
+    empty one or one already shown is skipped."""
     import mapstudio as ms
     import random
-    rnd = random.Random(int(seed) * 7919 + int(m))
+    import fxpick as P
     if weather == 'random':
         ws = weathers(m, scroll)
-        weather = rnd.choice(ws) if ws else None
+        weather = random.Random(int(seed) * 7919 + int(m)).choice(ws) if ws else None
     anim = ms.decision(m, 'water') in ('still', 'rapid', 'falls')
-    p = pool(m, weather, scroll)
-    base = [i for i in p['fx_water'] if CAT[i][3] in ('bottom', 'surface')]
-    pts = [i for i in p['fx_water'] if CAT[i][3] == 'point']
-    sky = p['fx_weather']
-    sets = [x for x in combos() if all(i in p[x['menu']] for i in x['ids'])]
+    entries, tab, bad, cat = P.pool(m), P.table(), set(P.forbidden()), P.catalogue()
+    own = {cat.index(i) for i in P.OWN_RAIN}
+    wopt = WEATHERS.index(weather) + 1 if weather else 0
+    sopt = {None: 0, 'ok': 1, 'degraded': 2}[scroll]
     out, seen = [], set()
-    for _ in range(n * 12):
-        kind = rnd.choice(['combo'] * bool(sets) + ['water'] * bool(base or pts) + ['weather'] * bool(sky)
-                          + ['mix'] * bool((base or pts) and sky))
-        water, wthr, name = [], [], ''
-        if kind == 'combo':
-            x = rnd.choice(sets)
-            water, wthr, name = (x['ids'], [], x['name']) if x['menu'] == 'fx_water' else ([], x['ids'], x['name'])
-        if kind in ('water', 'mix'):
-            if base and rnd.random() < 0.6:
-                water.append(rnd.choice(base))
-            water += rnd.sample(pts, min(len(pts), rnd.choice((1, 1, 2))))
-        if kind in ('weather', 'mix'):
-            for i in rnd.sample(sky, min(len(sky), rnd.choice((1, 2)))):
-                if all(CAT[j][3] != CAT[i][3] for j in wthr):
-                    wthr.append(i)
-        placed = [x for x in (_placed(m, i) for i in wthr) if x]
-        try:
-            water, placed, c, dropped = _fit(m, valid('fx_water', water), valid('fx_weather', placed), anim)
-        except ValueError:
-            continue
-        sc = combo_scroll(water, [x['id'] for x in placed])
+    for k in range(n * 4):
+        d = 2 + int(seed) * n + k
+        w, picks, rain = P.pick(entries, tab, bad, wopt, sopt, P.seed_of(d, m), 0, own)
+        water = [e['id'] for e in picks if e['place'] is None]
+        placed = [e['place'] for e in picks if e['place'] is not None]
         sig = json.dumps([water, placed])
-        if (not water and not placed) or sig in seen or sc not in SCROLLS[scroll]:
+        if not picks or sig in seen:
             continue
         if weather and not any(weather in CAT[i][1] for i in water + [x['id'] for x in placed]):
             continue                                   # the weather asked shows in the set itself
+        c = cost(m, water, placed, anim)
+        if c['total'] > LIMIT:                         # (the TI's own budget is in whole k a frame)
+            continue
         seen.add(sig)
+        sc = combo_scroll(water, [x['id'] for x in placed])
+        wk = WEATHERS[w] if w is not None else None
         what = ', '.join([BY_ID['fx_water'][i]['name'].lower() for i in water] + ([_where(placed)] if placed else []))
-        out.append(dict(name=(name or 'Tirage %d' % (len(out) + 1))[:40], water=water, weather=placed, cycles=c['total'],
-                        scroll=sc, weather_kind=weather,
-                        note='%s%s ; %s ; ~%dk cycles par image (budget %dk)' % (
-                            WEATHER_FR[weather] + ' : ' if weather else '', what, SCROLL_FR[sc],
+        name = 'Design fixe %d (TI)' % (d - 1) if d <= 7 else 'Tirage %d' % (d - 1)
+        out.append(dict(name=name[:40], water=water, weather=placed, cycles=c['total'], scroll=sc, weather_kind=wk,
+                        rain=rain,
+                        note='%s%s%s ; %s ; ~%dk cycles par image (budget %dk)' % (
+                            WEATHER_FR[wk] + ' : ' if wk else '', what, ' + pluie' if rain else '', SCROLL_FR[sc],
                             round(c['total'] / 1000), round(LIMIT / 1000))))
         if len(out) == n:
             break

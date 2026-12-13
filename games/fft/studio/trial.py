@@ -167,8 +167,8 @@ def weather_code(m):
     return {v: k for k, v in ms.WEATHER_OF.items()}.get(w, 0)
 
 
-def descriptor(raw, nx, nz, scene, tiles_at, water):
-    """Gariland's descriptor (campaign/data/ffgd.bin) re-pointed at the trial map, six
+def descriptor(raw, nx, nz, scene, tiles_at, water, m=None):
+    """Gariland's descriptor (campaign/data/ffgd.bin) re-pointed at the trial map m, six
     against six."""
     _tools()
     import chapter_desc
@@ -210,6 +210,16 @@ def descriptor(raw, nx, nz, scene, tiles_at, water):
     body += bytes(len(body) & 1)
     put('NODE_XZ', len(body))
     body += bytes(i % nx for i in range(nx * nz)) + bytes(i // nx for i in range(nx * nz))
+    # SURF_FX: the map's own surface block -- its Studio set and the battle-start draw's
+    # candidates, placed on ITS tiles (tools/surface_fx.py); Gariland's left in place drew
+    # Gariland's cells and zones on another map
+    import surface_fx
+    surf = surface_fx.block(m, nx, nz) if m is not None else b''   # (a test's made-up map: none)
+    put('SURF_FX', 0)
+    if surf:
+        body += bytes(len(body) & 1)
+        put('SURF_FX', len(body))
+        body += surf
     # SC_TOP is negative on a tall map (Zirekile 83: -24, its window starts above the
     # engine's frame): stored as a u16, read back as s16 (chapter_files.inc)
     for n, v in dict(MAP_W=nx, MAP_H=nz, SC_H=scene['sc_h'], SC_TOP=scene['sc_top'] & 0xFFFF, TILES=tiles_at,
@@ -258,10 +268,10 @@ def route(m, data, author='claude', prefix=PREFIX, record=True):
     table = tiles(m, params, raw, nx, nz)
     to_89y(data, 'ff%si' % prefix, interface + table)
     surface = surface_data.encode(raw, nx, nz, True)
-    body, roster = descriptor(raw, nx, nz, info['scene'], len(interface), DRY)
+    body, roster = descriptor(raw, nx, nz, info['scene'], len(interface), DRY, m)
     to_89y(data, 'ff%sd' % prefix, surface_data.attach_descriptor(source_map(body, m), surface))
     water, counts = engine_glints(data, keep, prefix)  # the engine's glints over the route's files
-    body, roster = descriptor(raw, nx, nz, info['scene'], len(interface), water)
+    body, roster = descriptor(raw, nx, nz, info['scene'], len(interface), water, m)
     body = surface_data.attach_descriptor(source_map(body, m), surface)
     to_89y(data, 'ff%sd' % prefix, body)
     return dict(build=info, nx=nx, nz=nz, roster=roster, glints=counts, weather=ms.decision(m, 'weather') or 'none',

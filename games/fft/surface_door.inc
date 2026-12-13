@@ -10,7 +10,9 @@
 // Included by fft.c with FFT_SURFACE and FFT_MODULES, after the companion's loader.
 static u8 *surf_img;                     // the image's copy, 0: none
 static const Work *surf_tried;           // ...the battle and forcing last refused
-static u16 surf_tkey;
+static u32 surf_tkey;
+static u8 surf_rain_on;                  // the draw makes it rain (rain.inc, fft.c)
+#define SURF_RAINING() (surf_img && surf_rain_on)
 #define SURF_RESET() (surf_img = RT_NULL, surf_tried = RT_NULL)
 
 static u16 surf_call(u8 op)
@@ -29,7 +31,9 @@ static void surf_free(void)
 static void surf_frame(void)
 {
     const u8 *m = mod_images[MOD_SURF];
-    u16 want = (u16)(st.dbg_surf | st.dbg_zone << 8);
+    u32 want = (u32)st.dbg_surf | (u32)st.dbg_zone << 8 | (u32)st.fx_opt << 16
+               | (u32)(st.scenery & SCENERY_DESIGN) << 24;   // (surface.inc SURF_KEY)
+    u16 r;
     if (!m) return;
     if (surf_img && ((ModCtx *)(surf_img + RD16(m, 4)))->w != W) surf_free();
     if (!surf_img) {
@@ -39,8 +43,9 @@ static void surf_frame(void)
         if (!(surf_img = malloc(RD16(m, 3)))) return;
         mod_install(MOD_SURF, surf_img);
     }
-    if (!surf_call(1)) {                 // nothing this build carries, or no room for the masks
+    if (!(r = surf_call(1))) {           // nothing this build carries, or no room for the masks
         free(surf_img); surf_img = RT_NULL;
         surf_tried = W; surf_tkey = want;
     }
+    surf_rain_on = (u8)(r >> 1 & 1);
 }

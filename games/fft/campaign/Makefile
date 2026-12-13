@@ -402,6 +402,15 @@ surface-fx-test: data/ffex.bin | fxdata
 	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 $(SHIP_FX) -o x/qa/surface-fx check_surface_fx.c $(RT_CORE) $(RT_SW)
 	cd x/qa/fxdata && $(RUN_LOCK) ../surface-fx
 	cd x/qa/fxdata && $(abspath $(PY)) $(CURDIR)/check_surface_masks.py ../surface-fx
+	$(PY) check_fxpick.py --engine x/qa/fxdata/surface-draw.txt
+
+.PHONY: fxpick-test
+# The battle-start draw (surface_pick.inc) compiled for the PC against studio/fxpick.py's pick:
+# 17,496 cases on 9 maps (options, scenario rain, a carried subset; Finath and Dorter's slums,
+# the heaviest) and the rules each set keeps (campaign/SURFACE_FX.md, "Drawn on the TI"). ~14 s.
+test: fxpick-test
+fxpick-test:
+	$(PY) check_fxpick.py
 
 # The tactical engine's own suites (games/fft): the demo battle, the reach cache, Auto-battle
 # and the 68000 rows against their C versions. A campaign target fft-NAME runs games/fft's
@@ -440,7 +449,7 @@ test: town-service-test
 # with and without sanitizers.
 guard: effect-pool-test fx-navbuf-test fx-twice-test fx-parade-test debug-cast-test \
        battle-keys-test turn-actions-test units-drawn-test battle-live-test rotation-covers-test glints-pan-test combat-fx-test catalog-fx-test real-check \
-       ram-check packages-routing-check chapter1-monster-battle-check
+       ram-check fx-limits-check packages-routing-check chapter1-monster-battle-check
 	@echo "guard: every battle rule holds"
 
 .PHONY: real-check
@@ -469,6 +478,16 @@ ti3ds-pc:
 # its first frame and its lowest block in play, against ram_baseline.json (a drop of over
 # 512 bytes fails), no block under 128, no AMS error. ~12 s after packages.
 # A new map is covered by its chapter's steps, with nothing to add here.
+.PHONY: fx-limits-check
+# THE SURFACE EFFECTS AT THE LIMITS (user 2026-12-13): the catalogue's heaviest map with water,
+# Finath River (088: 18,352 of 18,520 depth bytes, 52 water tiles, the scenario's storm),
+# ripped as a Studio trial route (no record written) on the shipped core, played on ti3ds-pc
+# twice at once: the scenario's storm, and the Settings' Weather forced to cloud (the heaviest
+# set the core's MOD_SURF carries). Each: MOD_SURF's image installed, 20 s of AI, no stall, no
+# AMS error, a free block over 128 bytes, 18 fps or more. ~30 s after packages.
+fx-limits-check: packages ti3ds-pc
+	$(PY) check_fx_limits.py
+
 .PHONY: story-check
 # Chapter 1's story on the shipped packages, by RAM (ti3ds-pc): Orbonne's first turn (B6, B3,
 # E1), the Academy's save prompt and no slot before it (D3), the deployment, Gariland, the
@@ -1059,7 +1078,7 @@ effects-check: $(FX_MANIFEST)
 data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin | x/ffgv0-tail
 	$(PY) ../tools/chapter_desc.py campaign
 
-data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin &: ../tools/module.py battle.c ../fft.c ../fft.h ../core_limits.h ../chapter.h ../module.h ../unit_card.h ../choice_menu.h ../action_effect.h ../status_rules.h ../status_policy.h ../status_unit.h ../status_lifetime.h ../status_control.h ../reflect_rules.h ../common.h $(wildcard ../*.inc ../*.h *.inc *.h) ../opening/opening.inc
+data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin &: data/surface_set.h ../tools/module.py battle.c ../fft.c ../fft.h ../core_limits.h ../chapter.h ../module.h ../unit_card.h ../choice_menu.h ../action_effect.h ../status_rules.h ../status_policy.h ../status_unit.h ../status_lifetime.h ../status_control.h ../reflect_rules.h ../common.h $(wildcard ../*.inc ../*.h *.inc *.h) ../opening/opening.inc
 	$(PY) ../tools/module.py data/ffbm.bin battle.c 33 --second data/ffbn.bin --third data/ffbo.bin --fourth data/ffbp.bin --companion 27 --companion-peer 28,30 --own 32
 	@touch data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin data/modules.h
 
@@ -1227,7 +1246,9 @@ core-span-search-check: $(CORE_BANKS) data/ffgd.89y
 data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../surface_geometry.h
 data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../knockback_geometry.h
 data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../step_geometry.h
-data/ffgd.bin: ../tools/surface_data.py ../surface_geometry.h ../tools/surface_fx.py ../studio/effects.py
+data/ffgd.bin: ../tools/surface_data.py ../surface_geometry.h ../tools/surface_fx.py ../studio/effects.py ../studio/fxpick.py
+# MOD_SURF's image compiles the effects chapter_desc.py names there (surface_fx.py CARRIED)
+data/surface_set.h: data/ffgd.bin
 
 .PHONY: core-jump-actors-check
 core-jump-actors-check:
