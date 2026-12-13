@@ -222,9 +222,9 @@ fft-studio undo 22 | redo 22         # the decision history (50 steps)
 ## Water and weather effects (user 2026-12-11)
 
 The web client's **Effets** tab: two menus and a proposals menu, all in `studio/effects.py`.
-None of these effects is coded on the TI yet; they are the reviewed GIFs
-(`x/studio-review/water10`, `x/studio-review/terrain`, local) priced by the ti-cycles bench
-(`x/fxbench/RESULTS.md`).
+They are the reviewed GIFs (`x/studio-review/water10`, `x/studio-review/terrain`, local), all
+drawn on the TI by `MOD_SURF` (`campaign/SURFACE_FX.md`) and priced by its measures on
+Gariland (`TI_K`, steady frames, `x/surf-bench`; `measured` True). None comes from the disc.
 - **Eau** (`fx_water`, effect ids) and **Météo** (`fx_weather`, `{id, zone}` with zone
   all / low / high, or `{id, tiles}` for chimney smoke): the terrain effects are weather,
   and they are placed in a zone, not spread everywhere. The Météo menu also holds the
@@ -256,6 +256,30 @@ None of these effects is coded on the TI yet; they are the reviewed GIFs
   `LIMIT` (the peak's 96.6k less 20 % for the estimate): `effects.propose` refuses more.
   Place the weather where it means something (mist in the hollows or on the heights, smoke
   on roofs, lit windows at night in cities) and check the chimney tiles on the view.
+  Propose water in twos and threes whenever they fit (user 2026-12-12): the engine draws
+  in catalogue order, so one baked bottom (2, 4, 8, 30, free) or one surface, then point
+  sprites (24d, 28d, 9c, 15b, 25). `effects.WATER_SETS` holds the reviewed sets (Étang,
+  Miroir habité, Fond clair et vif, Mare profonde, Miroir et ronds, Sous-bois, leaves first
+  on a wood); `auto` proposes a set whole or not at all. A new set gets a mock-up first:
+  `x/studio-review/water10/combos.py MAP ROT X0 Y0 OUT` (local, like water10.py).
+- Categories (user 2026-12-12): `effects.CAT` gives every effect its places (water, still,
+  marsh, town, cemetery, indoor...), weathers, light and slot (bottom / surface / point /
+  sky / wall); `effects.pool(m, weather, scroll)` is a map's pool. `SKY_SETS` are the
+  weather sets (Ciel de beau temps, Ville au vent, Automne, Château aux torches, Marche au
+  vent, Port sous la pluie); `effects.combos()` lists both kinds with their categories and
+  scroll level, without the sets the TI cannot run (`COMBO_MEASURED` 'none': the image over
+  `MOD_ZONE`, or an effect that never fits beside the other).
+- Falls (59c sheet, 59e ropes, both with the basin's foam): offered only on a map with fall
+  tiles (`look.falls_tiles`, the hard condition `falls`), drawn from the map's own fall
+  faces (a falls block in its descriptor, 9 KB on Zirekile), held while the camera moves
+  (`PAN_HELD`), measured on Zirekile (`campaign/SURFACE_FX.md`).
+- Random proposals (`effects.draw` / `redraw`, the web's and 3DS's buttons): change the
+  weather (the next one the map has effects for), change the design (another seed, same
+  weather), and "scroll" only (`ok`: baked or live; `degraded`: also lightened, never
+  frozen). The state is the record's `fx_draw`. Every set the TI runs is "scroll dégradé"
+  at best: a pan frame (~300k) leaves no room for two whole effects.
+- The engine's own costs (`surface_data.h` `SURF_COSTS`) come from `TI_K`: change a price
+  there, then `tools/surface_fx.py data surface_data.h`.
 
 ## The 3DS client
 
@@ -308,7 +332,7 @@ its state), 5 Look, 6 Duel, 7 Résultat, 8 Effets.
 
 - **Effets** (page 8, `studio_fx.inc`, user 2026-12-12; the page-0 bar's « Effets »): the
   catalogue as live tiles, 3x3 a page (d-pad left/right or the bottom row's ◀ ▶), tabs
-  Eau / Météo / Claude (d-pad up/down). A tile plays the effect's own animation, its price
+  Eau / Duos / Météo / Claude (d-pad up/down). A tile plays the effect's own animation, its price
   on this map (top right), its scroll state (❄ held, ◐ lightened, ✓ live, · baked) and
   name; a tap chooses it (weather: sol, bas, haut, off) and shows it at x2 on the top
   screen beside a standing budget bar (white mark: a proposal's limit, red: the peak's
@@ -316,11 +340,18 @@ its state), 5 Look, 6 Duel, 7 Résultat, 8 Effets.
   `weather` '38:low,52b'; `tds.fx_apply`, a chimney effect gets the town's roofs). The
   Claude tab lists `fx_proposals` (Voir: chosen on the page; Choisir: outbox `fxpick`,
   `effects.pick`) and asks `effects` (« Demander à Claude » / « Refaire »): answer with
-  five sets, `fft-studio effects N FILE`.
+  five sets, `fft-studio effects N FILE`. The Duos tab shows `effects.combos()` as tiles
+  of their own (the water and weather sets the TI can run, 27; fx.txt `C` lines, their price
+  summed on this map): a tap sets the water (or the weather) to that set, the other menu left
+  alone; tapped again when on, that menu off.
 - The animations: `studio/fxtiles.py` turns each review GIF (x/studio-review, local) into
   `x/studio-review/fxa/ID.fxa` (160x100 in four greys, every frame XOR'd with the last and
-  run-length coded: 853 KB for all 60), pushed once to `studio/fx/` (`tds.push_fx`, an
-  `index.txt` of shas; the same for every map). `fx.txt` (`tds.fx_text`) carries the prices,
+  run-length coded: 853 KB for all 60, 12-17 KB a duo), pushed once to `studio/fx/` (`tds.push_fx`, an
+  `index.txt` of shas; the same for every map). A duo's file is its ids joined
+  (`fxtiles.set_id`: `28d-24d.fxa`), drawn on Lenalia's view 2 like the single effects by
+  `x/studio-review/water10/combos.py 77 2 147 68 x/studio-review/water10/combos`. A
+  weather set's file is filmed from the game itself on Gariland
+  (`check_capacity_render.py --film`, `x/studio-review/terrain/combos/film.sh`). `fx.txt` (`tds.fx_text`) carries the prices,
   states and sets per map.
 
 - A push writes the eight pictures (RGB565 "T3TH", ~1 MB a map) and five text files to
