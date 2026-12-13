@@ -147,6 +147,33 @@ def pool(m):
     return out
 
 
+def parts():
+    """What the calculator holds of each effect (campaign/SURFACE_FX.md "Base and parts"):
+    {'base': MOD_SURF's base bytes, 'fx': {id: (part number, RAM bytes)}} -- a baked effect
+    has none --, read from the last build (campaign/data: surface_parts.h, ffsurf1/ffsurf2.bin,
+    surface_layout.json); None before a build."""
+    import json
+    import re
+    import struct
+    from pathlib import Path
+    data = Path(__file__).resolve().parent.parent / 'campaign/data'
+    try:
+        text = (data / 'surface_parts.h').read_text()
+        base = json.loads((data / 'surface_layout.json').read_text())['image']
+        ram = {}
+        for name in ('ffsurf1', 'ffsurf2'):
+            b = (data / (name + '.bin')).read_bytes()
+            first, count = struct.unpack_from('>2H', b, 4)
+            for j in range(count):
+                at = struct.unpack_from('>H', b, 10 + 2 * j)[0]
+                ram[first + j] = struct.unpack_from('>H', b, at + 2)[0]
+    except (OSError, ValueError, KeyError):
+        return None
+    fx_part = [int(v) for v in re.search(r'SURF_FX_PART\[\d+\] = \{([^}]*)\}', text)[1].split(',')]
+    cat = catalogue()
+    return dict(base=base, fx={cat[i]: (k, ram[k]) for i, k in enumerate(fx_part) if k and i < len(cat)})
+
+
 def seed_of(design, m, entropy=0):
     """The draw's seed: design 2.. a fixed one per map (the Studio shows the same), else the
     battle's entropy (the calculator's clock through rt_seed); never 0 (xorshift)."""

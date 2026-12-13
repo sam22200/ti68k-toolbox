@@ -179,7 +179,14 @@ typedef struct {
 // The archive builder reads this symbol and entry even without C callers.
 const u16 mod_context_size __attribute__((used))=sizeof(ModCtx);
 u16 mod_entry(u8 op,u8 a) __attribute__((externally_visible));
+#if defined(SURF_PART) && SURF_PART > 0
+// A surface part (surface.inc, campaign/SURFACE_FX.md "Base and parts"): an image run beside
+// MOD_SURF's base, on the base's context -- no copy of its own (~450 bytes of RAM a part).
+ModCtx *mod_mp __attribute__((externally_visible));
+#define M (*mod_mp)
+#else
 ModCtx M = { MOD_SIG };                 // in the image (tools/module.py: one section)
+#endif
 #define map_w (M.map_w)
 #define map_h (M.map_h)
 #define map_n (M.map_n)

@@ -135,7 +135,10 @@ torches, banners, dead leaves, bats, the surf and its boat, rain splashes). **No
 in the original game**: they were drawn for the TI (GIFs reviewed in `x/studio-review`, local),
 so an extractor has nothing to look for on the disc and must not attribute them to a map's
 data. A map gets them only through its Studio decision (`fx_water`, `fx_weather`), with no
-night or darkened variant (one ripped version per map, user 2026-12-12).
+night or darkened variant (one ripped version per map, user 2026-12-12). Since 2026-12-13
+the calculator carries the whole catalogue as parts copied in when a battle draws them
+(`SURFACE_FX.md` "Base and parts"): a new effect is a case in `surface_fx.inc` and gets its
+part from `tools/surface_parts.py`, nothing to add to an extractor.
 
 ## Not done yet
 

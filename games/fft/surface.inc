@@ -27,6 +27,10 @@
 #endif
 
 #define SURF_MAX 8                       // effects on one battle
+#define SURF_WANT (SURF_MAX + 6)         // parts a battle installs at most: an effect's each, five masks
+#ifdef SURF_DOOR_WANT                    // (the door writes surf_box: surface_door.inc)
+typedef char surf_door_want[SURF_DOOR_WANT == SURF_WANT ? 1 : -1];
+#endif
 #define SURF_PB (RT_W / 8)               // a mask plane's row
 #define SURF_PLANE (SURF_PB * RT_H)
 #define SURF_COLS 21                     // the zone's window byte columns (168 px: 160 + a shift)
@@ -68,18 +72,56 @@
                        | (SURF_SET2 * ((id) >> 5 == 2)) | (SURF_SET3 * ((id) >> 5 == 3))) >> ((id) & 31)) & 1)
 // The masks only the set's effects read: an image without them leaves their code out (most maps
 // pick water effects only, a terrain one rarely).
+#ifndef SURF_HAS_EDGE
 #define SURF_HAS_EDGE (SURF_USE(SURF_7) || SURF_USE(SURF_31) || SURF_USE(SURF_73))
+#endif
+#ifndef SURF_HAS_NEAR
 #define SURF_HAS_NEAR (SURF_USE(SURF_34) || SURF_USE(SURF_35))
+#endif
+#ifndef SURF_HAS_ZONE
 #define SURF_HAS_ZONE (SURF_USE(SURF_38) || SURF_USE(SURF_39) || SURF_USE(SURF_40) || SURF_USE(SURF_42) \
                        || SURF_USE(SURF_43) || SURF_USE(SURF_45) || SURF_USE(SURF_46))
+#endif
+#ifndef SURF_HAS_ZPTS
 #define SURF_HAS_ZPTS (SURF_HAS_ZONE || SURF_USE(SURF_47) || SURF_USE(SURF_47B) || SURF_USE(SURF_47C) \
                        || SURF_USE(SURF_49) || SURF_USE(SURF_60) || SURF_USE(SURF_71) || SURF_USE(SURF_74) \
                        || SURF_USE(SURF_66B))
+#endif
+#ifndef SURF_HAS_SPOT
 #define SURF_HAS_SPOT (SURF_USE(SURF_68B) || SURF_USE(SURF_73) || SURF_USE(SURF_52B) || SURF_USE(SURF_60B) || SURF_USE(SURF_67) || SURF_USE(SURF_69) \
                        || SURF_USE(SURF_70) || SURF_USE(SURF_72))   // placed on tile cells
+#endif
+#ifndef SURF_HAS_SHORE
 #define SURF_HAS_SHORE (SURF_USE(SURF_55) || SURF_USE(SURF_55B) || SURF_USE(SURF_56))   // the anchors' bank bits
+#endif
+#ifndef SURF_HAS_FALLS
 #define SURF_HAS_FALLS (SURF_USE(SURF_59C) || SURF_USE(SURF_59E))   // the map's falls block (zone 4)
+#endif
 #define SURF_FALLS(fx) ((fx) == SURF_59C || (fx) == SURF_59E)
+// BASE AND PARTS (campaign/SURFACE_FX.md "Base and parts", 2026-12-13). A parted build splits the
+// layer in images: MOD_SURF's is the base (SURF_PART 0: the block, the draw, the water tiles and
+// their cut, the frame), every effect and every other mask a part (SURF_PART k > 0) in the
+// archived bank ffsurf1 (tools/surface_parts.py), copied in by the resident's door only when the
+// battle's draw needs it. The base reaches a part through what the part registers in the block
+// (SurfHk); a part reaches the battle through the base's context (module.h: M a pointer there)
+// and the block. Unparted builds (the PC, the checks, a bench's own set) compile all in one.
+// In the base, SURF_HAS_* say what a part can bring (tools/surface_parts.py sets them) and
+// SURF_USE nothing: its effects' code is the parts'.
+#ifdef SURF_PART
+#define SURF_BASE (SURF_PART == 0)
+#else
+#define SURF_BASE 0
+#endif
+#if SURF_BASE || defined(SURF_PICK_PART)   // (the draw's part: SURF_CARRIED)
+#include "campaign/data/surface_parts.h"  // which part holds each effect and mask (surface_parts.py)
+#define SURF_CARRIED(fx) (SURF_FX_PART[fx] != 0xFF)   // an effect a part (or nothing: baked) holds
+#endif
+#if SURF_BASE
+#define SURF_CALL(f) (surf->hk.f)       // a mask a part brings (checked non-null before the call)
+#else
+#define SURF_CALL(f) surf_##f
+#endif
+#define SURF_HAVE(f) (!SURF_BASE || SURF_CALL(f))   // (the base: that part was installed)
 #include "surface_data.h"                 // (after SURF_USE: a sprite group only if an effect draws it)
 
 // what each effect reads
@@ -102,6 +144,19 @@ typedef struct {                         // a water tile's top, where the view s
     u8 nn, nb[SURF_NB];                  // the tiles a particle of its anchor can reach (wt indices)
 } SurfTile;
 
+#ifdef SURF_PART
+struct SurfFalls_;
+typedef struct {                         // what the parts registered (surf_link): 0, none
+    void (*shore)(void);
+    void (*near)(void);
+    void (*zpts)(u8 rot, u8 z);
+    void (*heights)(void);
+    void (*ztab)(u8 rot, u8 zone, s16 b0, u8 second);
+    void (*zfill)(u8 z, s16 cx, s16 cy, u8 r, u8 n);
+    u8 (*falls_cut)(struct SurfFalls_ *f, u8 rot, s16 cx, s16 cy);
+    void (*draw[SURF_MAX])(u8 fx, u8 z, u8 i);   // each effect's, by its index
+} SurfHk;
+#endif
 typedef struct {
     u8 n, fx[SURF_MAX], zone[SURF_MAX];  // effects: catalogue number, zone 0 all 1 low 2 high 3 tiles
     const u8 *cells[SURF_MAX];           // zone 3: count, pad, u16 cells (descriptor, in place)
@@ -127,9 +182,21 @@ typedef struct {
     u16 bytes;                           // the block's size
     struct SurfFalls_ *falls;            // 59c / 59e: the falls' window lists (surface_falls.inc)
     u8 rain, sky;                        // the draw: rain.inc on, its weather (0xFF none, surface_pick.inc)
+#ifdef SURF_PART
+    SurfHk hk;
+    u8 tc, pan, pm, erow_ok;             // the frame's state for a draw (statics when unparted)
+    u8 linked, forced;                   // the parts are bound (surf_link); the DEBUG page's set
+    u8 nwant, want[SURF_WANT];           // the parts it needs (surface_parts.h numbers, from 1)
+#endif
 } Surf;
 
 static Surf *surf;
+#ifdef SURF_PART                         // the frame's state, read by the parts' draws
+#define surf_tc (surf->tc)
+#define surf_pan (surf->pan)
+#define surf_pm (surf->pm)
+#define surf_erow_ok (surf->erow_ok)
+#endif
 #define surf_force st.dbg_surf            // DEBUG: catalogue number + 1 forced on the battle
 #define surf_force_zone st.dbg_zone      // ...and its zone (0 all, 1 low, 2 high)
 static const Work *surf_w;               // the battle the block was made for
@@ -140,7 +207,7 @@ static u32 surf_key;                     // ...and the forcing and the Settings'
 static const u8 surf_costs[SURF_COUNT] = SURF_COSTS;
 
 // ---------------------------------------------------------------- what each effect needs
-static u8 surf_needs(u8 fx)
+static u8 __attribute__((noinline)) surf_needs(u8 fx)
 {
     switch (fx) {
     case SURF_2: case SURF_4: case SURF_8: case SURF_30: return 0;          // baked in the view
@@ -190,8 +257,27 @@ static u8 surf_needs(u8 fx)
 }
 
 // ---------------------------------------------------------------- the block
+#if SURF_BASE                            // the parts the door copied in (surface_door.inc, op 5)
+typedef u16 (*SurfPartFn)(u8 op, Surf *s, ModCtx *m);
+static struct { u8 *blk[SURF_WANT]; SurfPartFn ent[SURF_WANT]; } surf_box;   // as Surf.want
+static void __attribute__((noinline)) surf_want(Surf *s, u8 k)
+{
+    u8 j;
+    if (!k) return;
+    for (j = 0; j < s->nwant; j++) if (s->want[j] == k) return;
+    if (s->nwant < SURF_WANT) s->want[s->nwant++] = k;
+}
+#endif
 static void surf_free(void)
 {
+#if SURF_BASE                            // each part lets go of what it made; the door frees them
+    u8 k;
+    if (surf && surf->linked) for (k = 0; k < SURF_WANT; k++) if (surf_box.ent[k]) surf_box.ent[k](1, surf, &M);
+    for (k = 0; k < SURF_WANT; k++) {
+        if (surf_box.blk[k]) free(surf_box.blk[k]);
+        surf_box.blk[k] = RT_NULL; surf_box.ent[k] = RT_NULL;
+    }
+#endif
     if (surf) free(surf);
     surf = RT_NULL; surf_w = RT_NULL;
 }
@@ -227,10 +313,21 @@ static const u8 *surf_chimneys(void)
     return surf_cells;
 }
 
+#ifndef SURF_CARRIED
 #define SURF_CARRIED(fx) SURF_USE(fx)    // the draw takes only what this image holds
+#endif
 #include "surface_pick.inc"                // the battle-start draw (the Settings' three options)
+#if SURF_BASE || defined(SURF_PICK_PART)
+// The base draws through a part of its own (SURF_PART_PICK), copied in for the draw and given
+// back before the block is made (op 6, surface_door.inc): 2 KB of cold code out of the RAM.
+typedef struct { const u8 *b; u16 seed; u8 wopt, scroll, original; SurfPick o; } SurfPickJob;
+#endif
+#if SURF_BASE
+static SurfPickJob surf_job;             // the draw asked (pk 1) and made (pk 2) for surf_begin
+static u8 surf_pk;
+#endif
 
-#if SURF_HAS_FALLS                       // (surface_falls.inc)
+#if SURF_HAS_FALLS && !SURF_BASE         // (surface_falls.inc)
 struct SurfFalls_;
 static const u8 *surf_falls_src(void);
 static u16 surf_falls_bytes(const u8 *src, u8 sheet, u8 rope, u16 *cap);
@@ -251,13 +348,18 @@ static u8 surf_begin(void)
     memset(&s, 0, sizeof s);
     s.sky = 0xFF;
     if (surf_force) {
-        if (!SURF_USE(surf_force - 1)) return 0;   // not in this build (MOD_SURF: the map's own)
+        if (!SURF_CARRIED(surf_force - 1)) return 0;   // not in this build (MOD_SURF: the map's own)
         s.n = 1; s.fx[0] = (u8)(surf_force - 1); s.zone[0] = surf_force_zone;
 #ifdef SURF_FORCE_MORE                   // a check carrier only: a duo or trio forced (check_capacity_render --surf A,B)
         { static const u8 more[] = { SURF_FORCE_MORE }; u8 j; for (j = 0; j < sizeof more; j++) { s.fx[s.n] = more[j]; s.zone[s.n++] = 0; } }
 #endif
+#if SURF_BASE                            // (the spot and falls parts give their cells: surf_link)
+        for (i = 0; i < s.n; i++) if (SURF_SPOT(s.fx[i])) s.zone[i] = 3; else if (SURF_FALLS(s.fx[i])) s.zone[i] = 4;
+        s.forced = 1;
+#else
         if (SURF_HAS_SPOT) for (i = 0; i < s.n; i++) if (SURF_SPOT(s.fx[i])) { s.zone[i] = 3; s.cells[i] = surf_chimneys(); }
-#if SURF_HAS_FALLS
+#endif
+#if SURF_HAS_FALLS && !SURF_BASE
         for (i = 0; i < s.n; i++) if (SURF_FALLS(s.fx[i])) { s.zone[i] = 4; s.cells[i] = surf_falls_src(); }   // the map's own
 #endif
     } else {
@@ -273,8 +375,18 @@ static u8 surf_begin(void)
             SurfPick o;
             u16 m = (u16)(CD(SOURCE_MAP) & 0xFF), seed;
             seed = design >= 2 ? (u16)(design * 40503U ^ m * 2654U) : (u16)rt_seed;
+#if SURF_BASE                            // the draw's part makes it (op 6), then this again
+            if (surf_pk != 2) {
+                surf_job.b = b; surf_job.seed = seed ? seed : 1; surf_job.original = (u8)(CD(SOURCE_MAP) >> 8);
+                surf_job.wopt = FX_OPT_WEATHER(st.fx_opt); surf_job.scroll = FX_OPT_SCROLL(st.fx_opt);
+                surf_job.o.n = 0; surf_pk = 1; surf_w = RT_NULL;
+                return 0;
+            }
+            surf_pk = 0; memcpy(&o, &surf_job.o, sizeof o);
+#else
             surf_pick(b, FX_OPT_WEATHER(st.fx_opt), FX_OPT_SCROLL(st.fx_opt), seed ? seed : 1,
                       (u8)(CD(SOURCE_MAP) >> 8), &o);
+#endif
             for (i = 0; i < o.n; i++) {
                 s.fx[i] = o.fx[i]; s.zone[i] = o.zone[i];
                 if (o.at[i]) s.cells[i] = b + o.at[i];
@@ -287,7 +399,7 @@ static u8 surf_begin(void)
             n = b[0] > SURF_MAX ? SURF_MAX : b[0];
             for (i = 0; i < n; i++) {
                 const u8 *e = b + 6 + 4 * i;
-                if (e[0] >= SURF_COUNT || !SURF_USE(e[0])) continue;
+                if (e[0] >= SURF_COUNT || !SURF_CARRIED(e[0])) continue;
                 s.fx[s.n] = e[0]; s.zone[s.n] = e[1];
                 if (e[1] >= 3 && RD16(e, 1)) s.cells[s.n] = b + RD16(e, 1);   // tile cells, the falls block
                 s.n++;
@@ -319,7 +431,7 @@ static u8 surf_begin(void)
         bytes = (u16)(sizeof(Surf) + (u16)nw * sizeof(SurfTile) + (u16)nplanes * SURF_PLANE
                       + (s.zneed ? SURF_ZTAB + SURF_ZBUF : 0));
         fbytes = 0; ffsrc = RT_NULL;
-#if SURF_HAS_FALLS
+#if SURF_HAS_FALLS && !SURF_BASE         // (the base: the falls part makes its lists, surf_link)
         {                                // the falls' lists for the worst window of any view
             const u8 *fsrc = RT_NULL;
             u8 sheet = 0, rope = 0;
@@ -347,11 +459,21 @@ static u8 surf_begin(void)
         if (s.zneed) { surf->ztab = p; p += SURF_ZTAB; surf->zbuf = p; }
         surf->camx = surf->zx = surf->lx = 0x7FFF;
         for (i = 0; i < s.n; i++) surf->draw_k = (u16)(surf->draw_k + surf_costs[s.fx[i]]);
-#if SURF_HAS_FALLS
+#if SURF_HAS_FALLS && !SURF_BASE
         if (ffsrc) { surf->falls = (struct SurfFalls_ *)((u8 *)surf + bytes); surf_falls_init(surf->falls, ffsrc, fcap, fsheet, frope); }
 #endif
     }
+#if SURF_BASE                            // the parts the set needs (surface_parts.h)
+    for (i = 0; i < s.n; i++) surf_want(surf, SURF_FX_PART[s.fx[i]]);
+    if (need & SN_EDGE) surf_want(surf, SURF_PART_EDGE);
+    if (need & SN_NEAR) surf_want(surf, SURF_PART_NEAR);
+    if (surf->zpneed) surf_want(surf, SURF_PART_ZPTS);
+    if (surf->zneed) surf_want(surf, SURF_PART_ZONE);
+    if (s.forced) for (i = 0; i < s.n; i++) if (SURF_SPOT(s.fx[i])) surf_want(surf, SURF_PART_SPOT);
+    surf->pm = 1;
+#else
     if (SURF_HAS_ZPTS && s.n) surf_heights();
+#endif
     return 1;
 }
 
@@ -655,7 +777,10 @@ static void surf_rows(const u8 *p, u8 a, u8 z, u8 *y0, u8 *y1)
 // its low byte always empty (SURF_DIAMOND): a long per row (a byte and a long at an odd byte),
 // unclipped away from the sides.
 #if SURF_USE(SURF_73)
-static u8 surf_erow[RT_H], surf_erow_ok;   // 73: per row, a bit per edge long holding bits there or a row below
+static u8 surf_erow[RT_H];               // 73: per row, a bit per edge long holding bits there or a row below
+#endif
+#if SURF_USE(SURF_73) && !defined(SURF_PART)
+static u8 surf_erow_ok;
 #endif
 static void __attribute__((noinline)) surf_cut(s16 cx, s16 cy)
 {
@@ -740,7 +865,7 @@ static void __attribute__((noinline)) surf_shore(void)
     }
     SZE(50);
     s->edge_ok = 1;
-#if SURF_USE(SURF_73)
+#if SURF_USE(SURF_73) || defined(SURF_PART)
     surf_erow_ok = 0;                    // 73 marks its longs on its next draw (not this frame)
 #endif
 }
@@ -937,6 +1062,9 @@ static void surf_frame(void)
     if (surf_w != W || !W || surf_key != SURF_KEY()) { u8 ok; SZB(40); ok = surf_begin(); SZE(40); if (!ok) return; W->left -= SURF_BEGIN_K; }
     s = surf;
     if (!s) return;
+#if SURF_BASE
+    if (!s->linked) return;              // its parts come in first (the door, surf_link)
+#endif
 #ifdef FFT_COMBAT_FX
     if (W->fx_sel) return;               // a spell: the plain view holds for the wash
 #endif
@@ -959,15 +1087,15 @@ static void surf_frame(void)
         else if (!s->wet_ok || s->camx != st.camx || s->camy != st.camy) {
             SZB(42); surf_cut(st.camx, st.camy); SZE(42); W->left -= SURF_CUT_K; busy = cut = 1;
             s->zx = 0x7FFF;              // the zones take the water tops out of the new window
-        } else if (SURF_HAS_EDGE && s->edge && !s->edge_ok) { surf_shore(); W->left -= SURF_EDGE_K; busy = cut = 1; }   // the next frame
-        if (SURF_HAS_NEAR && s->near && s->near_ok < SURF_NEAR_DONE && still && !busy) { SZB(43); surf_near(); SZE(43); W->left -= SURF_NEAR_K; busy = 1; }
+        } else if (SURF_HAS_EDGE && s->edge && !s->edge_ok && SURF_HAVE(shore)) { SURF_CALL(shore)(); W->left -= SURF_EDGE_K; busy = cut = 1; }   // the next frame
+        if (SURF_HAS_NEAR && s->near && s->near_ok < SURF_NEAR_DONE && still && !busy && SURF_HAVE(near)) { SZB(43); SURF_CALL(near)(); SZE(43); W->left -= SURF_NEAR_K; busy = 1; }
     }
-    if (SURF_HAS_ZPTS && s->zrot != rot && !busy) {
+    if (SURF_HAS_ZPTS && s->zrot != rot && !busy && SURF_HAVE(zpts)) {
         s->zrot = rot; s->zx = 0x7FFF; busy = cut = (u8)(s->zpneed != 0);   // a cut's frame for the draws below
-        SZB(44); for (i = 0; i < 3; i++) if ((s->zpneed >> i) & 1) surf_zpts(rot, i); SZE(44);
+        SZB(44); for (i = 0; i < 3; i++) if ((s->zpneed >> i) & 1) SURF_CALL(zpts)(rot, i); SZE(44);
         if (busy) W->left -= SURF_ZPTS_K;
     }
-    if (SURF_HAS_ZONE && s->zneed) {
+    if (SURF_HAS_ZONE && s->zneed && SURF_HAVE(ztab)) {
         if (s->zx != st.camx || s->zy != st.camy) {
             s->zone_ok = 0; s->zone_i = 0; s->zrow = 0; s->ztab_i = 0xFF; s->ztab_h = 0; s->zx = st.camx; s->zy = st.camy;
         } else if (!s->zone_ok && still && vbuf_rot == rot && !busy && s->zrot == rot) {
@@ -978,12 +1106,12 @@ static void surf_frame(void)
                 while (s->zone_i < 3 && !((s->zneed >> s->zone_i) & 1)) s->zone_i++;
                 if (s->zone_i >= 3) { s->zone_ok = 1; break; }
                 if (s->ztab_i != s->zone_i) {    // the table: two steps of their own
-                    SZB(47); surf_ztab(rot, s->zone_i, st.camx >> 3, s->ztab_h); SZE(47);
+                    SZB(47); SURF_CALL(ztab)(rot, s->zone_i, st.camx >> 3, s->ztab_h); SZE(47);
                     if (s->ztab_h) { s->ztab_h = 0; s->ztab_i = s->zone_i; } else s->ztab_h = 1;
                     budget -= SURF_TAB_K; W->left -= SURF_TAB_K;
                     continue;
                 }
-                surf_zfill(s->zone_i, st.camx, st.camy, s->zrow,
+                SURF_CALL(zfill)(s->zone_i, st.camx, st.camy, s->zrow,
                            (u8)(RT_H - s->zrow < SURF_ZROWS ? RT_H - s->zrow : SURF_ZROWS));
                 budget -= SURF_ZONE_K; W->left -= SURF_ZONE_K;
                 s->zrow = (u8)(s->zrow + SURF_ZROWS);
@@ -993,12 +1121,12 @@ static void surf_frame(void)
         }
     }
 #if SURF_HAS_FALLS
-    if (s->falls) {                      // the falls: their window's lists once the camera stands
-        SurfFalls *f = s->falls;
+    if (s->falls && SURF_HAVE(falls_cut)) {   // the falls: their window's lists once the camera stands
+        struct SurfFalls_ *f = s->falls;
         f->fresh = 0;
         if (!still) f->ok = 0;
         else if ((!f->ok || f->rot != rot || f->cx != st.camx || f->cy != st.camy) && !busy && vbuf_rot == rot) {
-            if (surf_falls_cut(f, rot, st.camx, st.camy)) f->fresh = 1; W->left -= SURF_FALLS_K; busy = cut = 1;
+            if (SURF_CALL(falls_cut)(f, rot, st.camx, st.camy)) f->fresh = 1; W->left -= SURF_FALLS_K; busy = cut = 1;
         }
     }
 #endif
@@ -1026,7 +1154,12 @@ static void surf_frame(void)
         }
         surf_tc = tc; surf_pan = pan;    // ...lightened
         surf_pm = pan ? surf_pan_mul(fx) : 1;
+#if SURF_BASE
+        if (!s->hk.draw[i]) continue;    // (surf_link keeps only the effects a part draws)
+        SZB(46); s->hk.draw[i](fx, z, i); SZE(46);
+#else
         SZB(46); surf_draw(fx, z, i); SZE(46);
+#endif
         surf_tc = surf_pan = 0; surf_pm = 1;
         W->left -= surf_costs[fx];
     }
@@ -1035,7 +1168,151 @@ static void surf_frame(void)
 #define SURF_RESET() (surf = RT_NULL, surf_w = RT_NULL)
 #define SURF_RAINING() (surf && surf->rain)   // the draw makes it rain (rain.inc, fft.c)
 
-#if !MOD_CORE
+#if !MOD_CORE && SURF_BASE
+// THE BASE OF A PARTED BUILD. The door (surface_door.inc) copies in the parts the draw asked
+// for (op 3: the a-th one's number), writes each block and entry in surf_box at the same index
+// (op 5: where it is, from M),
+// then op 4 binds them: each registers its masks and draws (surf_part), the effects whose part
+// or mask did not come in (no RAM, no bank) are left out, and what a mask part makes at the
+// start (the zones' height thirds, a forced spot's cells) is made.
+
+static void surf_link(void)
+{
+    Surf *s = surf;
+    u8 k, i, j;
+    for (k = 0; k < SURF_WANT; k++)
+        if (surf_box.ent[k] && !surf_box.ent[k](0, s, &M)) surf_box.ent[k] = RT_NULL;   // (its own RAM: none)
+    for (i = j = 0; i < s->n; i++) {     // an effect whose code or masks did not come stays out
+        u8 fx = s->fx[i], k2 = surf_needs(fx), ok = !SURF_FX_PART[fx] || s->hk.draw[i];
+        if ((k2 & SN_EDGE) && !s->hk.shore) ok = 0;
+        if ((k2 & SN_NEAR) && !s->hk.near) ok = 0;
+        if ((k2 & SN_ZPTS) && !s->hk.zpts) ok = 0;
+        if ((k2 & SN_ZONE) && !s->hk.ztab) ok = 0;
+        if (SURF_FALLS(fx) && !s->falls) ok = 0;
+        if (s->forced && SURF_SPOT(fx) && !s->cells[i]) ok = 0;
+        if (!ok) continue;
+        s->fx[j] = fx; s->zone[j] = s->zone[i]; s->cells[j] = s->cells[i]; s->hk.draw[j] = s->hk.draw[i]; j++;
+    }
+    s->n = j;
+    s->linked = 1;
+    // a part only the left-out effects needed gives its RAM back (and its hooks: op 1); a
+    // layer left with nothing to draw gives everything back (the door frees the image)
+    for (k = 0; k < SURF_WANT; k++) if (surf_box.blk[k]) {
+        u8 p = s->want[k], used = 0;
+        for (i = 0; i < j; i++) {
+            u8 fx = s->fx[i], k2 = surf_needs(fx);
+            if (SURF_FX_PART[fx] == p || (p == SURF_PART_EDGE && (k2 & SN_EDGE))
+                || (p == SURF_PART_NEAR && (k2 & SN_NEAR)) || (p == SURF_PART_ZPTS && (k2 & SN_ZPTS))
+                || (p == SURF_PART_ZONE && (k2 & SN_ZONE)) || (p == SURF_PART_SPOT && s->forced && SURF_SPOT(fx)))
+                used = 1;
+        }
+        if (used) continue;
+        if (surf_box.ent[k]) surf_box.ent[k](1, s, &M);
+        free(surf_box.blk[k]);
+        surf_box.blk[k] = RT_NULL; surf_box.ent[k] = RT_NULL;
+    }
+    if (!j && !s->rain) { surf_free(); return; }
+    s->draw_k = 0;
+    for (i = 0; i < j; i++) s->draw_k = (u16)(s->draw_k + surf_costs[s->fx[i]]);
+    if (s->hk.heights) s->hk.heights();
+}
+
+u16 mod_entry(u8 op, u8 a)
+{
+    switch (op) {
+    case 1: surf_frame(); break;
+    case 2: surf_free(); return 0;
+    case 3: return surf && !surf->linked && a < surf->nwant ? surf->want[a] : 0;   // the a-th part wanted
+    case 4: if (surf && !surf->linked) surf_link(); break;
+    case 5:                              // (the layout the checks read in RAM: module.py)
+        asm volatile("| SURF_LAYOUT n %0 fx %1 linked %2 nwant %3 want %4 slots %5" ::
+                     "i"(__builtin_offsetof(Surf, n)), "i"(__builtin_offsetof(Surf, fx)),
+                     "i"(__builtin_offsetof(Surf, linked)), "i"(__builtin_offsetof(Surf, nwant)),
+                     "i"(__builtin_offsetof(Surf, want)), "i"(SURF_WANT));
+        return (u16)((u8 *)&surf_box - (u8 *)&M);
+    case 6:                              // the draw, by the part in surf_box.ent[0] (none: nothing)
+        if (surf_pk == 1) { if (surf_box.ent[0]) surf_box.ent[0](0, (Surf *)&surf_job, &M); surf_pk = 2; }
+        if (surf_box.blk[0]) free(surf_box.blk[0]);   // (given back before the block is made)
+        surf_box.blk[0] = RT_NULL; surf_box.ent[0] = RT_NULL;
+        return 0;
+    }
+    if (surf_pk == 1) return 8;          // bit 3: the draw's part wanted (op 6), then op 1 again
+    return surf ? (u16)(1 | surf->rain << 1 | (!surf->linked) << 2) : 0;   // bit 2: parts wanted
+}
+#elif !MOD_CORE && defined(SURF_PICK_PART)
+// THE DRAW'S PART: surface_pick.inc alone, on the job the base hands it (op 6).
+u16 surf_part(u8 op, Surf *s, ModCtx *m) __attribute__((externally_visible));
+u16 surf_part(u8 op, Surf *s, ModCtx *m)
+{
+    SurfPickJob *j = (SurfPickJob *)s;
+    mod_mp = m;
+    if (!op) surf_pick(j->b, j->wopt, j->scroll, j->seed, j->original, &j->o);
+    return 1;
+}
+#elif !MOD_CORE && defined(SURF_PART)
+// A PART: op 0 binds it to the battle (the base's context, the block) and registers its masks
+// and the draws of the battle's effects it holds; op 1 gives back what it made.
+u16 surf_part(u8 op, Surf *s, ModCtx *m) __attribute__((externally_visible));
+u16 surf_part(u8 op, Surf *s, ModCtx *m)
+{
+    u8 i;
+    if (op == 1) {                       // let go: what it made, the hooks it gave
+#if SURF_HAS_FALLS
+        if (s->falls) { free(s->falls); s->falls = RT_NULL; }
+        s->hk.falls_cut = RT_NULL;
+#endif
+#if SURF_HAS_EDGE
+        s->hk.shore = RT_NULL;
+#endif
+#if SURF_HAS_NEAR
+        s->hk.near = RT_NULL;
+#endif
+#if SURF_HAS_ZPTS
+        s->hk.zpts = RT_NULL; s->hk.heights = RT_NULL;
+#endif
+#if SURF_HAS_ZONE
+        s->hk.ztab = RT_NULL; s->hk.zfill = RT_NULL;
+#endif
+        return 0;
+    }
+    mod_mp = m; surf = s;
+#if SURF_DAT_EXT                          // the tables, archived after the parts (surface_parts.py)
+    if (!(surf_dat = rt_file("ffsurf1", RT_NULL))) return 0;
+    surf_dat += RD16(surf_dat, 4);
+#endif
+#if SURF_HAS_EDGE
+    s->hk.shore = surf_shore;
+#endif
+#if SURF_HAS_NEAR
+    s->hk.near = surf_near;
+#endif
+#if SURF_HAS_ZPTS
+    s->hk.zpts = surf_zpts; s->hk.heights = surf_heights;
+#endif
+#if SURF_HAS_ZONE
+    s->hk.ztab = surf_ztab; s->hk.zfill = surf_zfill;
+#endif
+#if SURF_HAS_SPOT
+    if (s->forced) for (i = 0; i < s->n; i++) if (SURF_SPOT(s->fx[i])) s->cells[i] = surf_chimneys();
+#endif
+#if SURF_HAS_FALLS                       // the falls' lists for the worst window of any view
+    {
+        const u8 *src = RT_NULL;
+        u8 sheet = 0, rope = 0;
+        u16 cap[4], n;
+        for (i = 0; i < s->n; i++) if (SURF_FALLS(s->fx[i])) {
+            if (s->forced) s->cells[i] = surf_falls_src();
+            if (s->cells[i]) { src = s->cells[i]; sheet |= s->fx[i] == SURF_59C; rope |= s->fx[i] == SURF_59E; }
+        }
+        if (src && (n = surf_falls_bytes(src, sheet, rope, cap)) && (s->falls = malloc(n)))
+            surf_falls_init(s->falls, src, cap, sheet, rope);
+        if (s->falls) s->hk.falls_cut = surf_falls_cut;
+    }
+#endif
+    for (i = 0; i < s->n; i++) if (SURF_USE(s->fx[i])) s->hk.draw[i] = surf_draw;
+    return 1;
+}
+#elif !MOD_CORE
 // MOD_SURF's door (surface_door.inc): op 1 this frame's layer, 2 the block given back; it
 // answers whether a block stands, so the resident gives the image back when none could be made,
 // and (bit 1) whether the draw makes it rain.

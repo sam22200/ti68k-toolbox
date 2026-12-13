@@ -30,6 +30,8 @@ F(Work,pan_fk) F(Work,pan_ok) F(State,cursor_cell)
 F(Work,ring_style) F(Work,ring_y0) F(Work,ring_y1)
 /* the surface effects' draw options (Settings): a scripted run forces them (check_fx_limits.py) */
 F(State,fx_opt) F(State,scenery)
+/* ...and the DEBUG page's forced surface effect: a part copied in (check_fx_limits.py) */
+F(State,dbg_surf)
 /* a unit's deferred action (Charge, a spell's charge): a state made by RAM, B3's note */
 F(State,pending) S(Pending, sizeof st.pending[0])
 /* its command-state nibble (Charging 8): the charge star above the head, KCK_04 */

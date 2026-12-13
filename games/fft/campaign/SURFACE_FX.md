@@ -283,24 +283,21 @@ rules read, stays the scenario's: the draw is the picture only.
   effects, smooth only, smooth or light). A change draws again at once (`SURF_KEY`); a
   forced weather overrides the scenario's rain on screen. A won battle's save keeps them
   (`world.fx_opt`, the former zero pad, and `prefs` bits 3-5).
-- **What the image carries** (`surface_fx.py CARRIED`, step 1): the baked water bottoms
-  (2, 4, 8, 30) and cloud shadows (63: cloud and sun), on every map (the core's image
-  serves random battles and Studio trials too): `MOD_SURF` 7,382 bytes against 4,134
-  empty, the sky's shared code ~2 KB of it; fine snow (48) would add 430. `ram-check`
-  (baseline rebased, user's OK): the layer takes 7,858 bytes at both Chapter I battles,
-  leaving 2.4 KB (Orbonne) and 1.6 KB (Gariland) at their lowest. The Settings' three rows
-  grew SCREENS, the zone's largest image, by 246 bytes (`zone_baseline.json` 9,654 ->
-  9,900). The whole
-  catalogue waits for step 2: a base image and plugins, the shared infrastructure
-  (masks, particles, creatures, falls) called through a table (user's pick, ~50 KB of
-  archive).
+- **What the image carries** (step 1, superseded by "Base and parts" below): the baked
+  water bottoms and the cloud shadows only, `MOD_SURF` 7,382 bytes. The Settings' three
+  rows grew SCREENS, the zone's largest image, by 246 bytes (`zone_baseline.json` 9,654 ->
+  9,900).
 - **At the limits** (`make fx-limits-check`, in the guard, ~30 s): the catalogue's heaviest
   map with water, Finath River (088: view 1 at 18,464 of 18,520 depth bytes, the most water
   tiles of all, 52, the scenario's storm), as a Studio trial route on the shipped core with
   the engine's whole unit table (`FFT_CORE_UNIT_MAX`, 13: six players against seven), played
-  by the AI on both sides on ti3ds-pc: the scenario's storm, and Weather forced to cloud with
-  Design "fixed 2" (bottom 8 + clouds 63, 57k: the heaviest set MOD_SURF carries there; "fixed
-  1" draws 63 alone). MOD_SURF must be in the heap exactly when the draw keeps a set. A Studio
+  by the AI on both sides on ti3ds-pc: the scenario's storm and Weather forced to cloud, both
+  with Design "fixed 2" (draws from the whole catalogue since "Base and parts": 30 + 55b + 58
+  and 30 + 9 + 65, of which the RAM keeps the baked bottom 30), and the DEBUG page forcing the
+  cloud shadows 63 (a part copied in). MOD_SURF must be in the heap exactly when the draw
+  keeps a set; read in the base's RAM (`data/surface_layout.json`, written by `module.py`),
+  the kept effects are the draw's first ones, linked, each with its part in the heap and no
+  part held for nothing. A Studio
   trial (`studio/trial.py`) gives the map its own SURF_FX block: Gariland's, left in place,
   drew Gariland's cells and zones on another map.
 - **Benchmark** (`make fx-limits-bench`, ~35 s, 30 s of AI per option; 2026-12-13):
@@ -320,6 +317,48 @@ rules read, stays the scenario's: the draw is the picture only.
   The lowest free block stays 1,826 in every option.
 - `data/ffbm.bin` now depends on `data/surface_set.h`: `chapter_desc.py` writes it
   after the images were built, and a package shipped the previous set.
+
+## Base and parts (2026-12-13)
+
+The whole catalogue on the calculator (user: "intègre tous les effets", the shared code
+factored, flag it past 100 KB). `MOD_SURF` is the layer's **base**; every effect's code,
+every mask but the water's and the battle-start draw are **parts** in two archived banks,
+copied in by the resident's door only when the battle's draw keeps them.
+
+- **The base** (`surface.inc` with `SURF_PART 0`, `tools/module.py SURF_BASE_FLAGS`): the
+  block, the water tiles and their cut, the frame, the link. **6,748 bytes** in RAM (step 1's
+  image held five effects in 7,382; the whole catalogue in one image would be 50,976).
+- **A part** (`tools/surface_parts.py`): `battle.c` built again as an image of its own
+  (`SURF_PART k`, its effects' `SURF_SET`, its `SURF_HAS_*` masks), run on the base's
+  context through a pointer (`module.h`: `M` is `*mod_mp`), so it costs the RAM of its
+  code and statics alone. Its entry `surf_part(op, Surf *, ModCtx *)`: op 0 registers its
+  masks and draws in the block (`SurfHk`), op 1 lets go (its lists, its hooks).
+  - Effects whose cases call the same routines share a part (9 / 9B / 9C, the row shifts of
+    3, 29, 34, 43, 44, the veils 7, 10E, 35, 38-40...): 53 effect parts, 5 mask parts
+    (edge, near, zone points, zones, chimney spots), 1 draw part. RAM 322 - 3,698 bytes.
+  - The sprite rows, shapes, noise and the falls' sheet and ropes are **one archived copy**
+    (`surface_fx.data_blob`, 9,252 bytes after the parts in `ffsurf1`) every part reads in
+    place (`surface_data.h` under `SURF_DAT_EXT`, `surf_dat`): it was copied into each part
+    that used it (113 KB of parts before, 91 KB after, the grouping included).
+- **Banks** `ffsurf1` (the tables, then parts 1-n) and `ffsurf2` (the rest), core package:
+  `'FSP1'`, first part, count, the tables' offset, an offset a part; a part: entry, RAM
+  size, stored size, its bytes (the trailing zeros, its statics, left out). **93,662 bytes**
+  of archive (64,784 + 28,878): under the 100 KB the user set, close to it.
+- **The door** (`surface_door.inc`): op 1 answers bit 3 when the draw is wanted -- the door
+  copies part 6 (`surface_pick.inc`, 2,342 bytes) in, op 6 draws, the part is freed before
+  the block is made -- then bit 2 when parts are wanted: op 3 lists them, each is copied
+  into a block of its own (`malloc`, leaving `SURF_DOOR_KEEP` 256 bytes free) and written in
+  the base's `surf_box` (op 5), op 4 links. The link leaves out an effect whose part or
+  mask did not come, gives back a part only left-out effects needed, and the whole layer
+  when nothing is left to draw. The base frees the parts' blocks.
+- **The draw takes the whole catalogue** (`SURF_CARRIED`: every effect has a part or is
+  baked); the RAM decides at battle start: `surf_begin` drops the draw's last effect
+  until its block fits, the door drops an effect whose part does not.
+- **Every effect forced alone at the limits** (`check_fx_limits.py --each`, 87 servers,
+  8 at a time, ~45 s; Finath, 13 units, the heaviest case): 15 run -- the four baked
+  bottoms, 44, 47 / 47b / 47c, 48, 49, 52b, 62 / 62b, 63, 74 -- at 19.4-23.7 fps, 47 at
+  16.8; the 72 others are refused cleanly (no RAM for their planes, tiles or part: the
+  layer gives everything back, 10,040 bytes free). Lighter battles keep more.
 
 ## Phases
 
