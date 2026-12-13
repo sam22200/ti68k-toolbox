@@ -481,12 +481,21 @@ ti3ds-pc:
 .PHONY: fx-limits-check
 # THE SURFACE EFFECTS AT THE LIMITS (user 2026-12-13): the catalogue's heaviest map with water,
 # Finath River (088: 18,352 of 18,520 depth bytes, 52 water tiles, the scenario's storm),
-# ripped as a Studio trial route (no record written) on the shipped core, played on ti3ds-pc
-# twice at once: the scenario's storm, and the Settings' Weather forced to cloud (the heaviest
-# set the core's MOD_SURF carries). Each: MOD_SURF's image installed, 20 s of AI, no stall, no
-# AMS error, a free block over 128 bytes, 18 fps or more. ~30 s after packages.
+# ripped as a Studio trial route (no record written) with the engine's whole unit table
+# (FFT_CORE_UNIT_MAX, 13), on the shipped core, played on ti3ds-pc twice at once: the scenario's
+# storm, and the Settings' Weather forced to cloud with Design "fixed 2" (bottom 8 + clouds 63,
+# the heaviest set the core's MOD_SURF carries). Each: MOD_SURF's image in the heap exactly when
+# the draw keeps a set, 20 s of AI, no stall, no AMS error, a free block over 128 bytes, 18 fps
+# or more. ~30 s after packages.
 fx-limits-check: packages ti3ds-pc
 	$(PY) check_fx_limits.py
+
+.PHONY: fx-limits-bench
+# The same battle under every surface option (no layer, the original rain alone, a baked bottom,
+# the heaviest set, the Scroll settings, a new draw): fps, dropped frames, longest frame, RAM,
+# a table in x/fx-limits/bench.md (campaign/SURFACE_FX.md "At the limits"). ~35 s after packages.
+fx-limits-bench: packages ti3ds-pc
+	$(PY) check_fx_limits.py --bench --seconds 30
 
 .PHONY: story-check
 # Chapter 1's story on the shipped packages, by RAM (ti3ds-pc): Orbonne's first turn (B6, B3,

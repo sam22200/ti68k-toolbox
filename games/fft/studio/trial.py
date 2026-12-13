@@ -99,15 +99,15 @@ def tiles(m, params, raw, nx, nz):
     return bytes(out)
 
 
-def ends(raw, nx, nz):
-    """Two groups of six walkable tiles, as far apart as the map allows: the players' end and
-    the enemies' (the free tiles sorted along the map's longer axis)."""
+def ends(raw, nx, nz, enemies=6):
+    """Six walkable tiles for the players and `enemies` for the enemies, as far apart as the
+    map allows (the free tiles sorted along the map's longer axis)."""
     free = [(x, z) for z in range(nz) for x in range(nx) if not raw[8 * (z * nx + x) + 6] & 3]
-    if len(free) < 12:
-        raise ValueError('map has %d walkable tiles, twelve units need twelve' % len(free))
+    if len(free) < 6 + enemies:
+        raise ValueError('map has %d walkable tiles, %d units need as many' % (len(free), 6 + enemies))
     key = (lambda p: (p[0], p[1])) if nx >= nz else (lambda p: (p[1], p[0]))
     free.sort(key=key)
-    return free[:6], free[-6:][::-1]
+    return free[:6], free[-enemies:][::-1]
 
 
 DRY = struct.pack('>4H', 8, 8, 8, 8) + bytes(8)     # four views of four empty phases
@@ -167,9 +167,9 @@ def weather_code(m):
     return {v: k for k, v in ms.WEATHER_OF.items()}.get(w, 0)
 
 
-def descriptor(raw, nx, nz, scene, tiles_at, water, m=None):
+def descriptor(raw, nx, nz, scene, tiles_at, water, m=None, units=12):
     """Gariland's descriptor (campaign/data/ffgd.bin) re-pointed at the trial map m, six
-    against six."""
+    against six (`units` 13: a seventh enemy, the engine's FFT_CORE_UNIT_MAX)."""
     _tools()
     import chapter_desc
     import surface_data
@@ -182,13 +182,15 @@ def descriptor(raw, nx, nz, scene, tiles_at, water, m=None):
 
     def put(n, v):
         struct.pack_into('>H', body, at[n], v)
+    n = units
     count, defs, rewards = get('UNIT_COUNT'), get('UNIT_DEFS'), get('UNIT_REWARDS')
     units = [bytearray(body[defs + 28 * i:defs + 28 * i + 28]) for i in range(count)]
     pay = [body[rewards + 2 * i:rewards + 2 * i + 2] for i in range(count)]
     enemy = next(i for i, u in enumerate(units) if u[11] == 1)
-    units.append(bytearray(units[enemy]))                     # the sixth enemy
-    pay.append(pay[enemy])
-    players, enemies = ends(raw, nx, nz)
+    while len(units) < n:                                     # the sixth enemy (and seventh)
+        units.append(bytearray(units[enemy]))
+        pay.append(pay[enemy])
+    players, enemies = ends(raw, nx, nz, n - 6)
     mine, theirs = iter(players), iter(enemies)
     side = {0: mine, 2: mine, 1: theirs}
     for u in units:
@@ -248,10 +250,11 @@ def to_89y(folder, name, data):
     p.write_bytes(b)
 
 
-def route(m, data, author='claude', prefix=PREFIX, record=True):
+def route(m, data, author='claude', prefix=PREFIX, record=True, units=12):
     """The route files of map m in the folder data (ff{prefix}v.. a i d, .bin and .89y), from
     its record's decisions: the trial's (prefix z, a folder of its own) and a shipped map's
-    (studio/ship.py: its own prefix, campaign/data; record False leaves the record alone)."""
+    (studio/ship.py: its own prefix, campaign/data; record False leaves the record alone).
+    `units` 13 fills the engine's unit table (check_fx_limits.py)."""
     _tools()
     import surface_data
     if m > 127:
@@ -268,10 +271,10 @@ def route(m, data, author='claude', prefix=PREFIX, record=True):
     table = tiles(m, params, raw, nx, nz)
     to_89y(data, 'ff%si' % prefix, interface + table)
     surface = surface_data.encode(raw, nx, nz, True)
-    body, roster = descriptor(raw, nx, nz, info['scene'], len(interface), DRY, m)
+    body, roster = descriptor(raw, nx, nz, info['scene'], len(interface), DRY, m, units)
     to_89y(data, 'ff%sd' % prefix, surface_data.attach_descriptor(source_map(body, m), surface))
     water, counts = engine_glints(data, keep, prefix)  # the engine's glints over the route's files
-    body, roster = descriptor(raw, nx, nz, info['scene'], len(interface), water, m)
+    body, roster = descriptor(raw, nx, nz, info['scene'], len(interface), water, m, units)
     body = surface_data.attach_descriptor(source_map(body, m), surface)
     to_89y(data, 'ff%sd' % prefix, body)
     return dict(build=info, nx=nx, nz=nz, roster=roster, glints=counts, weather=ms.decision(m, 'weather') or 'none',

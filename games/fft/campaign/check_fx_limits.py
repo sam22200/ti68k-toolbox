@@ -1,19 +1,25 @@
 #!/usr/bin/env python3
-"""The surface effects at the limits, on the real AMS (user 2026-12-13: "il faut tester aux
-limites tout ça"): the catalogue's heaviest map with water, Finath River (088: view 1 at
-18,352 of 18,520 depth bytes, 52 water tiles, the scenario's storm), ripped as a Studio trial
-route (studio/trial.py: its own SURF_FX block, Gariland's units six against six, no record
-written) and played on ti3ds-pc against the shipped core, in two servers at once:
+"""The battle at the limits, on the real AMS (user 2026-12-13: "il faut tester aux limites
+tout ça", then "sélectionne une map qui va pousser le truc aux limites ... la RAM, les combats,
+les effets"): the catalogue's heaviest map with water, Finath River (088: view 1 at 18,464 of
+18,520 depth bytes, the most water tiles of all, 52, the scenario's storm), ripped as a Studio
+trial route (studio/trial.py: its own SURF_FX block, no record written) with the engine's
+whole unit table, FFT_CORE_UNIT_MAX 13 (Gariland's units, six players against seven), played
+by the AI on both sides on ti3ds-pc against the shipped core, every scenario in its own server:
 
-  storm    as the scenario has it: rain.inc's drops and the draw's storm candidates
-  cloud    the Settings' Weather forced to cloud and a fixed Design: the heaviest set the
-           core's MOD_SURF carries (cloud shadows, 57k a frame here, with a water bottom)
+  storm    the scenario's storm and a fixed Design: rain.inc's drops over a drawn water bottom
+  cloud    Weather forced to cloud, Design "fixed 2": the heaviest set the core's MOD_SURF
+           carries on this map (water bottom 8 + cloud shadows 63, 57k a frame)
 
-Each: the battle starts, MOD_SURF's image is in the heap (the layer installed, not refused
-for want of RAM), SECONDS of AI on both sides with no stalled turn and no AMS error, the
-largest free block never under FLOOR, the pace no slower than MIN_FPS. ~1 min after packages.
+--bench adds the rest of the options (no layer at all, the original rain alone, a baked
+bottom, the two lighter Scroll settings, a new draw) and writes a table, x/fx-limits/bench.md.
 
-    check_fx_limits.py [--map N] [--seconds S] [--keep DIR]
+Each: the battle starts, MOD_SURF's image is in the heap exactly when the draw keeps a set
+(installed, not refused for want of RAM), SECONDS of AI with no stalled turn and no AMS
+error, the largest free block never under FLOOR, the pace no slower than MIN_FPS.
+~1 min after packages.
+
+    check_fx_limits.py [--map N] [--seconds S] [--bench] [--keep DIR]
 """
 import argparse
 import hashlib
@@ -35,8 +41,23 @@ MAP = 88
 SECONDS = 20
 FLOOR = 128                  # ti3ds_ram.FLOOR
 MIN_FPS = 18.0               # the trial ran 25.1 on Finath (2026-12-13); Orbonne's AI battle 22.8
-CLOUD = 3                    # fx_opt: Weather = 1 + WEATHERS.index('cloud')
-DESIGN = 2                   # st.scenery bits 5-7: "fixed 1"
+UNITS = int(re.search(r'^#define FFT_CORE_UNIT_MAX (\d+)', (FFT / 'core_limits.h').read_text(), re.M)[1])   # 13
+# name: (fx_opt = Weather | Scroll << 4, Design = st.scenery bits 5-7, what it shows)
+# Weather 0 auto, else 1 + WEATHERS.index; Design 0 a new draw, 1 the map's own set, 2.. fixed 1..
+GUARD = {
+    'storm': (0, 3, 'the scenario\'s storm, fixed 2'),
+    'cloud': (3, 3, 'Weather cloud, fixed 2'),
+}
+BENCH = {
+    'bare': (1, 1, 'Weather clear, the map\'s own (none): no layer'),
+    'rain': (0, 1, 'the scenario\'s storm, the map\'s own (none): rain.inc alone'),
+    'storm': GUARD['storm'],
+    'clear': (1, 3, 'Weather clear, fixed 2'),
+    'cloud': GUARD['cloud'],
+    'smooth': (3 | 1 << 4, 3, 'cloud, Scroll "smooth only"'),
+    'light': (3 | 2 << 4, 3, 'cloud, Scroll "smooth, light"'),
+    'new': (0, 0, 'auto, a new draw (rt_seed)'),
+}
 
 
 def surf_image_bytes():
@@ -60,7 +81,27 @@ def heap_blocks(host):
     return [(int(m[1]), m[2] == 'L') for m in re.finditer(r'^\s*\d+\s+[0-9A-F]{6}\s+(\d+)\s*(L?)', out, re.M)]
 
 
-def scenario(state, name, seconds, image, out):
+def expected(m, opt, design):
+    """What the battle-start draw keeps (studio/fxpick.py = surface_pick.inc, fxpick-test):
+    (weather, [effects], rain.inc on), or None for a new draw (rt_seed is the calculator's)."""
+    if design == 0:
+        return None
+    import fxpick as P
+    import mapstudio as ms
+    import surface_fx
+    cat = P.catalogue()
+    orig = {'rain': 2, 'storm': 3}.get(ms.decision(m, 'weather') or 'none', 0)
+    if design == 1:                      # the map's own Studio set
+        own = (ms.decision(m, 'fx_water') or []) + (ms.decision(m, 'fx_weather') or [])
+        w = (opt & 15) - 1 if opt & 15 else None
+        rain = orig >= 2 and not opt & 15 or w in (P.RAIN, P.STORM)
+        return (P.fx.WEATHERS[w] if w is not None else None), [str(i) for i in own], rain
+    w, picks, rain = P.pick(P.pool(m), P.table(), set(P.forbidden()), opt & 15, opt >> 4, P.seed_of(design, m),
+                            orig, {cat.index(i) for i in P.OWN_RAIN}, {cat.index(i) for i in surface_fx.CARRIED})
+    return (None if w is None else P.fx.WEATHERS[w]), [cat[e['fx']] for e in picks], rain
+
+
+def scenario(state, opt, design, seconds, image, out):
     import ti3ds_fft as t3
     emu = t3.Emu.start(state)
     try:
@@ -68,10 +109,10 @@ def scenario(state, name, seconds, image, out):
         if emu.find_state() is None:
             out['error'] = 'no battle State'
             return
-        if name == 'cloud':                  # the Settings' rows, by RAM (config.inc writes the same)
-            emu.post('/mem?addr=%d' % emu.addr('fx_opt'), bytes([CLOUD]))
-            sc = emu.read('scenery')
-            emu.post('/mem?addr=%d' % emu.addr('scenery'), bytes([(sc & 0x1F) | DESIGN << 5]))
+        # the Settings' rows, by RAM (config.inc writes the same), before the battle's draw
+        emu.post('/mem?addr=%d' % emu.addr('fx_opt'), bytes([opt]))
+        sc = emu.read('scenery')
+        emu.post('/mem?addr=%d' % emu.addr('scenery'), bytes([(sc & 0x1F) | design << 5]))
         emu.watch_fft()
         emu.post('/heap?every=30&low=1024&reset=1')
         st = emu.snapshot()
@@ -95,6 +136,7 @@ def scenario(state, name, seconds, image, out):
                 break
         out['surf_block_end'] = any(image <= s <= image + 4 for s, _ in heap_blocks(emu.host))
         out['fx_opt'], out['design'] = emu.read('fx_opt'), emu.read('scenery') >> 5
+        out['units'] = len(emu.snapshot()['units'])
         out['load'] = {k: emu.load()[k] for k in ('frames', 'fps', 'busy_max', 'dropped')}
         out['heap'] = emu.heap()
         out['stalled_turns'] = stall
@@ -107,6 +149,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--map', type=int, default=MAP)
     ap.add_argument('--seconds', type=int, default=SECONDS)
+    ap.add_argument('--bench', action='store_true', help='every option, a table in KEEP/bench.md')
     ap.add_argument('--keep', type=Path, default=HERE / 'x/fx-limits')
     a = ap.parse_args()
     import trial
@@ -116,7 +159,7 @@ def main():
     (out / 'data').mkdir(parents=True, exist_ok=True)
     for f in (out / 'data').iterdir():
         f.unlink()
-    made = trial.route(a.map, out / 'data', 'check', record=False)
+    made = trial.route(a.map, out / 'data', 'check', record=False, units=UNITS)
     chapter, _ = trial.package(a.map, out, made['keep'])
     key = hashlib.sha1(trial.CORE.read_bytes() + chapter.read_bytes()).hexdigest()[:12]
     installed = out / ('installed-%s.t3s' % key)
@@ -129,23 +172,37 @@ def main():
         return 1
     state, heap = starts[0]
     image = surf_image_bytes()
-    res = {n: {} for n in ('storm', 'cloud')}
-    th = [threading.Thread(target=scenario, args=(state, n, a.seconds, image, res[n])) for n in res]
+    plan = BENCH if a.bench else GUARD
+    res = {n: {} for n in plan}
+    th = [threading.Thread(target=scenario, args=(state, plan[n][0], plan[n][1], a.seconds, image, res[n])) for n in res]
     for t in th:
         t.start()
     for t in th:
         t.join()
+    rows = []
     for n, r in res.items():
+        opt, design, what = plan[n]
+        want = expected(a.map, opt, design)
+        r['expected'] = want
         if 'error' in r:
             fails.append('%s: %s' % (n, r['error']))
             continue
         h, ld = r['heap'], r['load']
-        print('%-5s map %d  start %5d free  play min %5d / %5d  MOD_SURF %d B %s  %.1f fps  busy max %d  options %d/%d'
-              % (n, a.map, heap['free'], h['min_free'], h['min_max_block'], image,
-                 'installed' if r['surf_block'] and r['surf_block_end'] else 'MISSING', ld['fps'], ld['busy_max'],
-                 r['fx_opt'], r['design']))
-        if not (r['surf_block'] and r['surf_block_end']):
-            fails.append('%s: MOD_SURF\'s image (%d bytes) not in the heap: the layer refused for want of RAM?' % (n, image))
+        layer = r['surf_block'] and r['surf_block_end']
+        drawn = '?' if want is None else ('+'.join(want[1]) or '-') + (' +rain' if want[2] else '')
+        print('%-6s map %d  %2d units  free at end %5d / %5d  min block %5d  MOD_SURF %-3s  %.1f fps  %4d dropped  %4dk max  set %s'
+              % (n, a.map, r['units'], h['free'], h['max_block'], h['min_max_block'],
+                 'in' if layer else 'out', ld['fps'], ld['dropped'], ld['busy_max'] // 1000, drawn))
+        rows.append((n, what, drawn, layer, r['units'], ld['fps'], ld['dropped'], ld['busy_max'] // 1000,
+                     h['free'], h['max_block'], h['min_max_block']))
+        if r['units'] != UNITS:
+            fails.append('%s: %d units in State, %d expected' % (n, r['units'], UNITS))
+        if want is not None and layer != bool(want[1]):
+            fails.append('%s: MOD_SURF\'s image (%d bytes) %s the heap, the draw keeps %s%s' % (
+                n, image, 'in' if layer else 'not in', drawn,
+                '' if layer else ': the layer refused for want of RAM?'))
+        if want is None and not (r['surf_block'] == r['surf_block_end']):
+            fails.append('%s: MOD_SURF\'s image came or went during the battle' % n)
         if h['min_max_block'] < FLOOR:
             fails.append('%s: largest free block %d bytes in play, under %d' % (n, h['min_max_block'], FLOOR))
         if ld['fps'] < MIN_FPS:
@@ -153,10 +210,22 @@ def main():
         if r['stalled_turns']:
             fails.append('%s: %d stalled turn(s)' % (n, r['stalled_turns']))
         fails += ['%s: %s' % (n, e) for e in r['events']]
-    (out / 'result.json').write_text(json.dumps(dict(map=a.map, start=heap, image=image, scenarios=res), indent=1) + '\n')
+    (out / 'result.json').write_text(json.dumps(dict(map=a.map, units=UNITS, start=heap, image=image, scenarios=res), indent=1) + '\n')
+    if a.bench:
+        md = ['# Battle at the limits: map %03d, %d units, %d s of AI each (ti3ds-pc, datasheet cycles)' % (a.map, UNITS, a.seconds),
+              '', 'Battle start: %d bytes free, largest block %d. MOD_SURF image %d bytes.' % (heap['free'], heap['max_block'], image), '',
+              'The start state carries a draw (the scenario\'s Design), so a scenario that drops the layer',
+              'frees it after a frame: read its RAM in the "end" columns; "min block" covers the whole run.', '',
+              '| scenario | options | set drawn | MOD_SURF | units | fps | dropped | longest frame (k cycles) '
+              '| free at end | largest block at end | min block |',
+              '|---|---|---|---|---|---|---|---|---|---|---|']
+        md += ['| %s | %s | %s | %s | %d | %.1f | %d | %d | %d | %d | %d |' % (n, w, d, 'in' if l else 'out', u, f, dr, lk, fe, be, mb)
+               for n, w, d, l, u, f, dr, lk, fe, be, mb in rows]
+        (out / 'bench.md').write_text('\n'.join(md) + '\n')
+        print('bench: %s' % (out / 'bench.md'))
     for f in fails:
         print('FAIL', f)
-    print('fx-limits: map %d, %s' % (a.map, 'every rule holds' if not fails else '%d failure(s)' % len(fails)))
+    print('fx-limits: map %d, %d units, %s' % (a.map, UNITS, 'every rule holds' if not fails else '%d failure(s)' % len(fails)))
     return 1 if fails else 0
 
 

@@ -614,6 +614,12 @@ def main():
         at = struct.unpack_from('>H', body, 4 + 2 * chapter_desc.FIELDS.index('SURF_FX'))[0]
         blk = surface_fx.block(88, nx, nz)
         assert at and body[at:at + len(blk)] == blk and blk[1] & 0x80, 'the trial map\'s own SURF_FX'
+        # ...and the engine's whole unit table on demand (check_fx_limits.py: seven enemies)
+        body, roster = trial.descriptor(raw, nx, nz, dict(sc_top=0, sc_h=120), 0, b'', 88, 13)
+        n = struct.unpack_from('>H', body, 4 + 2 * chapter_desc.FIELDS.index('UNIT_COUNT'))[0]
+        at = struct.unpack_from('>H', body, 4 + 2 * chapter_desc.FIELDS.index('UNIT_DEFS'))[0]
+        tiles = {tuple(body[at + 28 * i + 8:at + 28 * i + 10]) for i in range(n)}
+        assert n == 13 and len(tiles) == 13, (n, len(tiles))
         real, trial.trial = trial.trial, lambda m, who: dict(headline='✓ essai', **{})
         try:
             sig = tds.signature(56)[1]
