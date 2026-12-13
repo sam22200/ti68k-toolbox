@@ -25,7 +25,6 @@
 #define SZB(n)
 #define SZE(n)
 #endif
-#include "surface_data.h"
 
 #define SURF_MAX 8                       // effects on one battle
 #define SURF_PB (RT_W / 8)               // a mask plane's row
@@ -38,6 +37,8 @@
 #define SURF_TILE_K 17                   // a water tile's visible top made (its cover test)
 #define SURF_CUT_K 75                    // the water plane cut for a new window
 #define SURF_EDGE_K 96                   // ...and its shore
+#define SURF_ZPTS_K 150                  // the zones' anchors for a new orientation (Gariland 149k)
+#define SURF_PAN_ROOM 40                 // a set's later effects while the camera moves: the estimate's error
 #define SURF_NEAR_K 90                   // a step of the near-water plane (surf_near)
 #define SURF_TAB_K 55                    // half a zone's table for the window (surf_ztab)
 #define SURF_ZROWS 10                    // zone rows made in one go
@@ -46,7 +47,7 @@
 #define SURF_ZBUF 24                     // a zone row: 21 bytes + the shift's reads (six longs)
 
 // The effects a build carries: MOD_SURF's image only the chapter map's (campaign/data/
-// surface_set.h, tools/chapter_desc.py: two u32 masks over the catalogue numbers), so its RAM
+// surface_set.h, tools/chapter_desc.py: four u32 masks over the catalogue numbers), so its RAM
 // grows with what the Studio chose; every other build the whole catalogue.
 #if defined(SURF_SET0)                   // a bench's own set (FFT_MODULE_CFLAGS)
 #elif defined(FFT_MODULE)
@@ -54,16 +55,32 @@
 #else
 #define SURF_SET0 0xFFFFFFFFUL
 #define SURF_SET1 0xFFFFFFFFUL
+#define SURF_SET2 0xFFFFFFFFUL
+#define SURF_SET3 0xFFFFFFFFUL
 #endif
-#define SURF_USE(id) ((id) < 32 ? (SURF_SET0 >> (id)) & 1 : (SURF_SET1 >> ((id) - 32)) & 1)
+#ifndef SURF_SET2                        // an older two-mask set: nothing past 63
+#define SURF_SET2 0UL
+#define SURF_SET3 0UL
+#endif
+// (no nested ?: -- tigcc's GCC 4.1 preprocessor evaluates `a ? b : c ? d : e` wrong in #if:
+// SURF_USE(46) came out 0 and the image left the effect out, 2026-12-12)
+#define SURF_USE(id) ((((SURF_SET0 * ((id) >> 5 == 0)) | (SURF_SET1 * ((id) >> 5 == 1)) \
+                       | (SURF_SET2 * ((id) >> 5 == 2)) | (SURF_SET3 * ((id) >> 5 == 3))) >> ((id) & 31)) & 1)
 // The masks only the set's effects read: an image without them leaves their code out (most maps
 // pick water effects only, a terrain one rarely).
-#define SURF_HAS_EDGE (SURF_USE(SURF_7) || SURF_USE(SURF_31))
+#define SURF_HAS_EDGE (SURF_USE(SURF_7) || SURF_USE(SURF_31) || SURF_USE(SURF_73))
 #define SURF_HAS_NEAR (SURF_USE(SURF_34) || SURF_USE(SURF_35))
 #define SURF_HAS_ZONE (SURF_USE(SURF_38) || SURF_USE(SURF_39) || SURF_USE(SURF_40) || SURF_USE(SURF_42) \
                        || SURF_USE(SURF_43) || SURF_USE(SURF_45) || SURF_USE(SURF_46))
 #define SURF_HAS_ZPTS (SURF_HAS_ZONE || SURF_USE(SURF_47) || SURF_USE(SURF_47B) || SURF_USE(SURF_47C) \
-                       || SURF_USE(SURF_49))
+                       || SURF_USE(SURF_49) || SURF_USE(SURF_60) || SURF_USE(SURF_71) || SURF_USE(SURF_74) \
+                       || SURF_USE(SURF_66B))
+#define SURF_HAS_SPOT (SURF_USE(SURF_68B) || SURF_USE(SURF_73) || SURF_USE(SURF_52B) || SURF_USE(SURF_60B) || SURF_USE(SURF_67) || SURF_USE(SURF_69) \
+                       || SURF_USE(SURF_70) || SURF_USE(SURF_72))   // placed on tile cells
+#define SURF_HAS_SHORE (SURF_USE(SURF_55) || SURF_USE(SURF_55B) || SURF_USE(SURF_56))   // the anchors' bank bits
+#define SURF_HAS_FALLS (SURF_USE(SURF_59C) || SURF_USE(SURF_59E))   // the map's falls block (zone 4)
+#define SURF_FALLS(fx) ((fx) == SURF_59C || (fx) == SURF_59E)
+#include "surface_data.h"                 // (after SURF_USE: a sprite group only if an effect draws it)
 
 // what each effect reads
 #define SN_WET 1                         // the water plane
@@ -92,7 +109,7 @@ typedef struct {
     u8 need, zneed, zpneed;              // SN_ bits; zones (bit z) whose plane / anchors are wanted
     u8 rot, zrot;                        // orientation of the water tiles, of the zones (0xFF: none)
     u8 lo, hi;                           // forced zones: the dry tiles' height thirds
-    u8 wet_ok, near_ok, zone_ok;         // planes cut for (camx, camy) / (zx, zy)
+    u8 wet_ok, near_ok, zone_ok, edge_ok; // planes cut for (camx, camy) / (zx, zy); the shore made from it
     u8 zone_i, zrow, ztab_i, ztab_h;     // zone being made, its next row; the zone the table is for, its next half
     u16 draw_k;                          // the effects' draws a frame (k cycles: kept free of mask work)
     u8 wy0, wy1;                         // the water plane's rows holding bits
@@ -100,6 +117,7 @@ typedef struct {
     u16 t;                               // the effects' clock (frames drawn)
     s16 camx, camy, zx, zy, lx, ly;      // planes' windows; last frame's camera
     u8 npts, nzpts[3];
+    u32 shore[SURF_PTS / 32];            // water anchors on a tile at the bank (a dry or no neighbour)
     s16 pts[SURF_PTS][2];                // water anchors: the tiles' top centres (scene x, y)
     s16 zpts[3][SURF_PTS][2];            // zone anchors, spread over the zone
     SurfTile *wt;
@@ -107,6 +125,7 @@ typedef struct {
     u8 *ztab;                            // the zone's (column, diagonal) bytes while it is made
     u8 *zbuf;                            // a row of the window's zone bytes
     u16 bytes;                           // the block's size
+    struct SurfFalls_ *falls;            // 59c / 59e: the falls' window lists (surface_falls.inc)
 } Surf;
 
 static Surf *surf;
@@ -122,7 +141,7 @@ static u8 surf_needs(u8 fx)
 {
     switch (fx) {
     case SURF_2: case SURF_4: case SURF_8: case SURF_30: return 0;          // baked in the view
-    case SURF_7: case SURF_31: return SN_WET | SN_EDGE;
+    case SURF_7: case SURF_31: case SURF_73: return SN_WET | SN_EDGE;
     case SURF_34: case SURF_35: return SN_WET | SN_NEAR;
     // light enough for a pan (worst Gariland pan frame 325-352k, ti-cycles 2026-12-12) and
     // the plane's own pixels when cut by their tiles (check_surface_fx.c)
@@ -147,6 +166,22 @@ static u8 surf_needs(u8 fx)
     case SURF_47C: case SURF_49: return SN_ZPTS;
     case SURF_48: return SN_PAN;
     case SURF_44: case SURF_52B: return 0;
+    // the second wave's water life (surface_life.inc): sprites on the anchors, cut by their
+    // tiles while the camera moves; the sun reads the plane; the wisps no mask
+    case SURF_54: case SURF_55: case SURF_55B: case SURF_56: case SURF_56E: case SURF_58:
+    case SURF_65:
+        return SN_TILE | SN_WPTS;
+    case SURF_57: return SN_WET | SN_WPTS;
+    case SURF_33B: return SN_WPTS | SN_PAN;
+    case SURF_36B: return SN_WET | SN_WPTS | SN_PAN;
+    // the second wave's ground and sky (surface_sky.inc): no mask; the zone's anchors, or the
+    // screen, or tile cells (zone 3: banners, torches, windows, the roost)
+    case SURF_60: case SURF_71: return SN_ZPTS;
+    case SURF_74: case SURF_66B: return SN_ZPTS | SN_PAN;
+    case SURF_60B: case SURF_62: case SURF_62B: case SURF_63: case SURF_67: case SURF_69:
+    case SURF_70: case SURF_72: case SURF_65B: case SURF_68B:
+    case SURF_59C: case SURF_59E:        // the falls: their own lists (surface_falls.inc)
+        return 0;
     }
     return SN_WET;                       // the other water effects: the plane alone
 }
@@ -158,6 +193,9 @@ static void surf_free(void)
     surf = RT_NULL; surf_w = RT_NULL;
 }
 
+// placed on tile cells (zone 3): the DEBUG page and the bench put them on surf_chimneys'
+#define SURF_SPOT(fx) ((fx) == SURF_52B || (fx) == SURF_60B || (fx) == SURF_67 || (fx) == SURF_69 \
+                       || (fx) == SURF_70 || (fx) == SURF_72 || (fx) == SURF_68B || (fx) == SURF_73)
 // The DEBUG page's chimneys: the three highest dry tiles on screen (count, pad, u16 cells).
 static u8 surf_cells[8];
 static const u8 *surf_chimneys(void)
@@ -186,14 +224,21 @@ static const u8 *surf_chimneys(void)
     return surf_cells;
 }
 
+#if SURF_HAS_FALLS                       // (surface_falls.inc)
+struct SurfFalls_;
+static const u8 *surf_falls_src(void);
+static u16 surf_falls_bytes(const u8 *src, u8 sheet, u8 rope, u16 *cap);
+static void surf_falls_init(struct SurfFalls_ *f, const u8 *src, const u16 *cap, u8 sheet, u8 rope);
+#endif
 // The battle's effects: the descriptor's block, or the DEBUG page's; the block allocated
 // only when there is one (planes for what they read). 0: none, or no RAM (they stay off).
 static void surf_heights(void);
 static u8 surf_begin(void)
 {
-    const u8 *b = RT_NULL;
+    const u8 *b = RT_NULL, *ffsrc = RT_NULL;
     u8 n, i, need = 0, z, nplanes = 0;
-    u16 nw = 0, bytes;
+    u16 nw = 0, bytes, fbytes = 0, fcap[4];
+    u8 fsheet = 0, frope = 0;
     Surf s;
     surf_free();
     surf_w = W; surf_key = (u16)(surf_force | surf_force_zone << 8);
@@ -201,7 +246,13 @@ static u8 surf_begin(void)
     if (surf_force) {
         if (!SURF_USE(surf_force - 1)) return 0;   // not in this build (MOD_SURF: the map's own)
         s.n = 1; s.fx[0] = (u8)(surf_force - 1); s.zone[0] = surf_force_zone;
-        if (SURF_USE(SURF_52B) && s.fx[0] == SURF_52B) { s.zone[0] = 3; s.cells[0] = surf_chimneys(); }
+#ifdef SURF_FORCE_MORE                   // a check carrier only: a duo or trio forced (check_capacity_render --surf A,B)
+        { static const u8 more[] = { SURF_FORCE_MORE }; u8 j; for (j = 0; j < sizeof more; j++) { s.fx[s.n] = more[j]; s.zone[s.n++] = 0; } }
+#endif
+        if (SURF_HAS_SPOT) for (i = 0; i < s.n; i++) if (SURF_SPOT(s.fx[i])) { s.zone[i] = 3; s.cells[i] = surf_chimneys(); }
+#if SURF_HAS_FALLS
+        for (i = 0; i < s.n; i++) if (SURF_FALLS(s.fx[i])) { s.zone[i] = 4; s.cells[i] = surf_falls_src(); }   // the map's own
+#endif
     } else {
         if (!CD(SURF_FX)) return 0;
         b = cdesc + CD(SURF_FX);
@@ -212,13 +263,13 @@ static u8 surf_begin(void)
             const u8 *e = b + 6 + 4 * i;
             if (e[0] >= SURF_COUNT || !SURF_USE(e[0])) continue;
             s.fx[s.n] = e[0]; s.zone[s.n] = e[1];
-            if (e[1] == 3 && RD16(e, 1)) s.cells[s.n] = b + RD16(e, 1);
+            if (e[1] >= 3 && RD16(e, 1)) s.cells[s.n] = b + RD16(e, 1);   // tile cells, the falls block
             s.n++;
         }
     }
     for (i = 0; i < s.n; i++) {
         u8 k = surf_needs(s.fx[i]);
-        if (s.zone[i] == 3) z = 3;
+        if (s.zone[i] >= 3) z = s.zone[i];
         else z = s.zone[i] && (s.zbits[s.zone[i]] || surf_force) ? s.zone[i] : 0;
         s.zone[i] = z;
         if (SURF_HAS_ZONE && z < 3 && (k & SN_ZONE)) s.zneed |= (u8)(1 << z);
@@ -238,7 +289,17 @@ static u8 surf_begin(void)
     if (!(need & (SN_WET | SN_WPTS | SN_TILE))) nw = 0;   // the tiles: the plane's, anchors, tops
     bytes = (u16)(sizeof(Surf) + (u16)nw * sizeof(SurfTile) + (u16)nplanes * SURF_PLANE
                   + (s.zneed ? SURF_ZTAB + SURF_ZBUF : 0));
-    surf = (Surf *)malloc(bytes);
+#if SURF_HAS_FALLS
+    {                                    // the falls' lists for the worst window of any view
+        const u8 *fsrc = RT_NULL;
+        u8 sheet = 0, rope = 0;
+        for (i = 0; i < s.n; i++) if (SURF_FALLS(s.fx[i]) && s.cells[i]) {
+            fsrc = s.cells[i]; sheet |= s.fx[i] == SURF_59C; rope |= s.fx[i] == SURF_59E;
+        }
+        if (fsrc) { fbytes = surf_falls_bytes(fsrc, sheet, rope, fcap); ffsrc = fsrc; fsheet = sheet; frope = rope; }
+    }
+#endif
+    surf = (Surf *)malloc((u16)(bytes + fbytes));
     if (!surf) return 0;
     {
         u8 *p = (u8 *)(surf + 1);
@@ -253,6 +314,9 @@ static u8 surf_begin(void)
         if (s.zneed) { surf->ztab = p; p += SURF_ZTAB; surf->zbuf = p; }
         surf->camx = surf->zx = surf->lx = 0x7FFF;
         for (i = 0; i < s.n; i++) surf->draw_k = (u16)(surf->draw_k + surf_costs[s.fx[i]]);
+#if SURF_HAS_FALLS
+        if (ffsrc) { surf->falls = (struct SurfFalls_ *)((u8 *)surf + bytes); surf_falls_init(surf->falls, ffsrc, fcap, fsheet, frope); }
+#endif
     }
     if (SURF_HAS_ZPTS) surf_heights();
     return 1;
@@ -320,8 +384,15 @@ static u8 surf_tiles(u8 rot, s16 budget)
                 }
             }
             if (s->npts < SURF_PTS) {
+                u8 d, bank = 0;
                 s->pts[s->npts][0] = (s16)(s->wt[s->nwt].x + HW);
                 s->pts[s->npts][1] = (s16)(s->wt[s->nwt].y + 6);
+                if (SURF_HAS_SHORE) for (d = 0; d < 4; d++) {   // the bank: a neighbour dry or off the map
+                    u16 q = node_at((s16)(TILE_X[i] + (d == 0) - (d == 1)), (s16)(TILE_Z[i] + (d == 2) - (d == 3)), 0);
+                    bank |= q >= MAP_N || !map_tiles[q].water;
+                }
+                if (bank) s->shore[s->npts >> 5] |= 1UL << (s->npts & 31);
+                else s->shore[s->npts >> 5] &= ~(1UL << (s->npts & 31));
                 s->npts++;
             }
             s->nwt++; budget -= SURF_TILE_K; W->left -= SURF_TILE_K;
@@ -550,6 +621,9 @@ static void surf_rows(const u8 *p, u8 a, u8 z, u8 *y0, u8 *y1)
 // screen place, then its shore when an effect reads it. A diamond's row is 23 px at most and
 // its low byte always empty (SURF_DIAMOND): a long per row (a byte and a long at an odd byte),
 // unclipped away from the sides.
+#if SURF_USE(SURF_73)
+static u8 surf_erow[RT_H], surf_erow_ok;   // 73: per row, a bit per edge long holding bits there or a row below
+#endif
 static void __attribute__((noinline)) surf_cut(s16 cx, s16 cy)
 {
     Surf *s = surf;
@@ -594,10 +668,18 @@ static void __attribute__((noinline)) surf_cut(s16 cx, s16 cy)
     }
     SZE(49);
     surf_rows(p, (u8)y0, (u8)(y1 > y0 ? y1 : y0), &s->wy0, &s->wy1);
+    s->camx = cx; s->camy = cy; s->wet_ok = 1; s->near_ok = 0; s->edge_ok = 0;
+}
+
+// The shore: water with a 4-neighbour that is not, from the plane just cut. A frame of its own
+// after the cut's (the two together took the stop frame to 403-440k, 2026-12-12).
+static void __attribute__((noinline)) surf_shore(void)
+{
+    Surf *s = surf;
     SZB(50);
-    if (SURF_HAS_EDGE && s->edge) {      // the shore: water with a 4-neighbour that is not
+    if (SURF_HAS_EDGE && s->edge) {
         PlaneWord *e = (PlaneWord *)s->edge;
-        const PlaneWord *c = (const PlaneWord *)p;
+        const PlaneWord *c = (const PlaneWord *)s->wet;
         u8 y, k;
         memset(e, 0, SURF_PLANE);
         for (y = s->wy0; y < s->wy1; y++) {
@@ -605,7 +687,6 @@ static void __attribute__((noinline)) surf_cut(s16 cx, s16 cy)
             PlaneWord *o = e + (u16)y * (SURF_PB / 4);
 #ifdef __m68k__
             surf_edge_row(row, y ? row - SURF_PB / 4 : surf_ones, y + 1 < RT_H ? row + SURF_PB / 4 : surf_ones, o);
-            (void)k;
 #else
             u32 pv = 0, v = SURF_NAT(row[0]);  // a long a step (big-endian values), its neighbours'
             for (k = 0; k < SURF_PB / 4; k++) {    // edge bits carried across
@@ -619,10 +700,16 @@ static void __attribute__((noinline)) surf_cut(s16 cx, s16 cy)
                 pv = v; v = nx;
             }
 #endif
+#ifdef __m68k__
+            (void)k;
+#endif
         }
     }
     SZE(50);
-    s->camx = cx; s->camy = cy; s->wet_ok = 1; s->near_ok = 0;
+    s->edge_ok = 1;
+#if SURF_USE(SURF_73)
+    surf_erow_ok = 0;                    // 73 marks its longs on its next draw (not this frame)
+#endif
 }
 
 // Within 8 px of the water (mist and mirage over the water and its banks): the plane spread a
@@ -796,7 +883,7 @@ static void surf_zpts(u8 rot, u8 z)
 static u8 surf_pan_mul(u8 fx)
 {
     switch (fx) {
-    case SURF_9C: case SURF_37: case SURF_47B: case SURF_48: return 2;
+    case SURF_9C: case SURF_37: case SURF_47B: case SURF_48: case SURF_74: case SURF_66B: case SURF_36B: return 2;
     case SURF_47: return 3;
     case SURF_33: return 4;
     case SURF_36: return 6;
@@ -813,7 +900,7 @@ static u8 surf_pan_mul(u8 fx)
 static void surf_frame(void)
 {
     Surf *s;
-    u8 i, rot = st.rot, still, busy = 0, cut = 0;   // busy: a mask step ran this frame (one a frame)
+    u8 i, rot = st.rot, still, busy = 0, cut = 0, drawn = 0;   // busy: a mask step ran this frame (one a frame)
     if (surf_w != W || !W || surf_key != (u16)(surf_force | surf_force_zone << 8)) { u8 ok; SZB(40); ok = surf_begin(); SZE(40); if (!ok) return; W->left -= SURF_BEGIN_K; }
     s = surf;
     if (!s) return;
@@ -837,14 +924,15 @@ static void surf_frame(void)
         if (!s->wet) ;
         else if (!still) s->wet_ok = 0;
         else if (!s->wet_ok || s->camx != st.camx || s->camy != st.camy) {
-            SZB(42); surf_cut(st.camx, st.camy); SZE(42); W->left -= s->edge ? SURF_CUT_K + SURF_EDGE_K : SURF_CUT_K; busy = cut = 1;
+            SZB(42); surf_cut(st.camx, st.camy); SZE(42); W->left -= SURF_CUT_K; busy = cut = 1;
             s->zx = 0x7FFF;              // the zones take the water tops out of the new window
-        }
+        } else if (SURF_HAS_EDGE && s->edge && !s->edge_ok) { surf_shore(); W->left -= SURF_EDGE_K; busy = cut = 1; }   // the next frame
         if (SURF_HAS_NEAR && s->near && s->near_ok < SURF_NEAR_DONE && still && !busy) { SZB(43); surf_near(); SZE(43); W->left -= SURF_NEAR_K; busy = 1; }
     }
     if (SURF_HAS_ZPTS && s->zrot != rot && !busy) {
-        s->zrot = rot; s->zx = 0x7FFF; busy = (u8)(s->zpneed != 0);
+        s->zrot = rot; s->zx = 0x7FFF; busy = cut = (u8)(s->zpneed != 0);   // a cut's frame for the draws below
         SZB(44); for (i = 0; i < 3; i++) if ((s->zpneed >> i) & 1) surf_zpts(rot, i); SZE(44);
+        if (busy) W->left -= SURF_ZPTS_K;
     }
     if (SURF_HAS_ZONE && s->zneed) {
         if (s->zx != st.camx || s->zy != st.camy) {
@@ -871,8 +959,21 @@ static void surf_frame(void)
             SZE(45);
         }
     }
+#if SURF_HAS_FALLS
+    if (s->falls) {                      // the falls: their window's lists once the camera stands
+        SurfFalls *f = s->falls;
+        f->fresh = 0;
+        if (!still) f->ok = 0;
+        else if ((!f->ok || f->rot != rot || f->cx != st.camx || f->cy != st.camy) && !busy && vbuf_rot == rot) {
+            if (surf_falls_cut(f, rot, st.camx, st.camy)) f->fresh = 1; W->left -= SURF_FALLS_K; busy = cut = 1;
+        }
+    }
+#endif
     for (i = 0; i < s->n; i++) {
         u8 fx = s->fx[i], k = surf_needs(fx), z = s->zone[i], tc = 0, pan = (u8)(!still && (k & SN_PAN));
+#if SURF_HAS_FALLS
+        if (SURF_FALLS(fx) && !(s->falls && s->falls->ok && !s->falls->fresh)) continue;   // held while it moves
+#endif
         if (!still && ((k & SN_TILE) || (pan && (k & SN_WPTS)))) { tc = 1; k &= (u8)~SN_WET; }   // a pan: its tiles
         else if (k & SN_TILE) { if (s->wet) k |= SN_WET; else tc = 1; }   // the plane, or its tiles
         if ((k & SN_WET) && !(s->wet && s->wet_ok && !cut)) continue;   // the cut's frame: the draw is the next one's
@@ -880,6 +981,16 @@ static void surf_frame(void)
         if (SURF_HAS_ZPTS && (k & SN_ZPTS) && s->zrot != rot) continue;   // its anchors wait for a free frame
         if ((k & SN_NEAR) && !(s->near_ok == SURF_NEAR_DONE && still)) continue;
         if ((k & SN_ZONE) && !(s->zone_ok && still && s->zp[z])) continue;
+        // A duo or trio: the first effect that goes on (catalogue order) always draws; each
+        // alone stays under 360k (worst Gariland pan 352k, 24d). The others draw only if the
+        // frame's estimate still has their room, plus SURF_PAN_ROOM while the camera moves (the
+        // estimate ran ~40k short on pans: 16 of 32 sets went to 360-397k); the cut's frame
+        // counts as a first effect (a weather effect beside it took the frame to 412-484k).
+        // Baked ones (0k) draw nothing. ti-cycles 2026-12-12, campaign/SURFACE_FX.md.
+        if (surf_costs[fx]) {
+            if ((drawn || cut) && W->left < (s16)(surf_costs[fx] + (still ? 0 : SURF_PAN_ROOM))) continue;
+            drawn = 1;
+        }
         surf_tc = tc; surf_pan = pan;    // ...lightened
         surf_pm = pan ? surf_pan_mul(fx) : 1;
         SZB(46); surf_draw(fx, z, i); SZE(46);
