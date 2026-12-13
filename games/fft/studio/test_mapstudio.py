@@ -607,6 +607,13 @@ def main():
         body, _ = trial.descriptor(bytes(8 * 27), 3, 9, dict(sc_top=0, sc_h=120), 0, b'')
         at = struct.unpack_from('>H', body, 4 + 2 * chapter_desc.FIELDS.index('NODE_XZ'))[0]
         assert body[at:at + 54] == bytes(i % 3 for i in range(27)) + bytes(i // 3 for i in range(27))
+        # ...and its own surface block (the draw's candidates on ITS tiles), not Gariland's
+        import surface_fx
+        raw, nx, nz = trial.terrain(88)
+        body, _ = trial.descriptor(raw, nx, nz, dict(sc_top=0, sc_h=120), 0, b'', 88)
+        at = struct.unpack_from('>H', body, 4 + 2 * chapter_desc.FIELDS.index('SURF_FX'))[0]
+        blk = surface_fx.block(88, nx, nz)
+        assert at and body[at:at + len(blk)] == blk and blk[1] & 0x80, 'the trial map\'s own SURF_FX'
         real, trial.trial = trial.trial, lambda m, who: dict(headline='✓ essai', **{})
         try:
             sig = tds.signature(56)[1]
