@@ -83,7 +83,13 @@ PER_MODULE = {MOD_FX: ['-DFFT_COMBAT_FX', '-DFFT_FX_KEEP', '-DFFT_FX_BAKED', '-D
 _FFT_H = (Path(__file__).resolve().parents[1] / 'fft.h').read_text()
 MOD_SURF = int(re.search(r'#define MOD_SURF (\d+)', _FFT_H)[1])
 MOD_SCREENS = int(re.search(r'#define MOD_SCREENS (\d+)', _FFT_H)[1])
-PER_MODULE[MOD_SURF] = ['-DFFT_SURFACE', '-DFFT_COMBAT_FX']   # (W->fx_sel: a spell holds the layer)
+SURFACE_FLAGS = ['-DFFT_SURFACE', '-DFFT_COMBAT_FX']   # (W->fx_sel: a spell holds the layer)
+# MOD_SURF is the BASE of a parted layer (tools/surface_parts.py, surface.inc "Base and parts"):
+# no effect of its own, every effect and mask past the water cut a part in ffsurf1. A bench that
+# names its own set (SURF_SET in FFT_MODULE_CFLAGS) builds the old one-image layer instead.
+SURF_BASE_FLAGS = (['-DSURF_PART=0'] + ['-DSURF_SET%d=0UL' % h for h in range(4)]
+                   + ['-DSURF_HAS_%s=1' % h for h in ('EDGE', 'NEAR', 'ZPTS', 'ZONE', 'SPOT', 'SHORE', 'FALLS')])
+PER_MODULE[MOD_SURF] = SURFACE_FLAGS + ([] if 'SURF_SET' in os.environ.get('FFT_MODULE_CFLAGS', '') else SURF_BASE_FLAGS)
 PER_MODULE[MOD_SCREENS] = ['-DFFT_SURFACE']
 
 
@@ -113,6 +119,15 @@ def module(source, k, d):
     if len(image) & 1:
         image += b'\0'
     context_bytes=struct.unpack_from('>H',image,addr['mod_context_size'])[0]
+    lay=re.search(r'\| SURF_LAYOUT (.*)',asm.read_text())
+    if lay:     # MOD_SURF's base: where check_fx_limits.py reads its block and parts in RAM
+        import json
+        f=dict(re.findall(r'(\w+) #(\d+)',lay[1]))
+        out={'image':len(image),'surf':addr['surf'],'surf_box':addr['surf_box'],'surf_pk':addr['surf_pk']}
+        out.update({k:int(v) for k,v in f.items()})
+        text=json.dumps(out,indent=1)+'\n'
+        q=src.parent/'data/surface_layout.json'
+        if not q.exists() or q.read_text()!=text: q.write_text(text)
     return compact_record(image,addr['mod_entry'],addr['M'],context_bytes)
 
 

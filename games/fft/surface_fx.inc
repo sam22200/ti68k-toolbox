@@ -122,7 +122,11 @@ static void k_rowshift(const u8 *mask, u8 y0, u8 y1, s16 amp, u16 phase)
 // both cuts in the four views). surf_pan: the camera moves, a SN_PAN effect is degraded (one
 // row in two, surf_pm times fewer particles).
 #define SURF_CTN 6
+#ifdef SURF_PART                         // (the frame's state is the block's: surface.inc)
+static u8 surf_cn;
+#else
 static u8 surf_tc, surf_cn, surf_pan, surf_pm = 1;
+#endif
 static const SurfTile *surf_ct[SURF_CTN];
 #define SURF_CT1(k) (surf_ct[0] = &s->wt[k], surf_cn = 1)
 #define SURF_CTN8(k, id, x, y) do { if (surf_tc) surf_ct_near(s, (u8)(k), (u8)(id), (s16)(x), (s16)(y)); } while (0)

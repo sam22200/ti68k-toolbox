@@ -26,6 +26,9 @@ BANKS += ffwb ffeg ffma ffmb ffmc ffmd ffsh ffsk ffid ffbr ffru ffpr ffpe ffpt f
 # an ability's effect does not belong to the chapter the battle is in -- and adding
 # one is a line in `ffex` plus its bank, here and in packages/core.json.
 BANKS += ffex $(FX_BANKS)
+# The surface effects' parts (SURFACE_FX.md "Base and parts"): every effect's code, the masks
+# but the water's and the battle-start draw, copied in by the door when a battle draws them.
+BANKS += ffsurf1 ffsurf2
 # The maps the Studio shipped (games/fft/studio/ship.py): their banks and the rule that makes them.
 include shipped.mk
 BANKS += $(SHIPPED_BANKS)
@@ -1087,9 +1090,13 @@ effects-check: $(FX_MANIFEST)
 data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin | x/ffgv0-tail
 	$(PY) ../tools/chapter_desc.py campaign
 
-data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin &: data/surface_set.h ../tools/module.py battle.c ../fft.c ../fft.h ../core_limits.h ../chapter.h ../module.h ../unit_card.h ../choice_menu.h ../action_effect.h ../status_rules.h ../status_policy.h ../status_unit.h ../status_lifetime.h ../status_control.h ../reflect_rules.h ../common.h $(wildcard ../*.inc ../*.h *.inc *.h) ../opening/opening.inc
+data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin &: data/surface_set.h data/surface_parts.h ../tools/module.py battle.c ../fft.c ../fft.h ../core_limits.h ../chapter.h ../module.h ../unit_card.h ../choice_menu.h ../action_effect.h ../status_rules.h ../status_policy.h ../status_unit.h ../status_lifetime.h ../status_control.h ../reflect_rules.h ../common.h $(wildcard ../*.inc ../*.h *.inc *.h) ../opening/opening.inc
 	$(PY) ../tools/module.py data/ffbm.bin battle.c 33 --second data/ffbn.bin --third data/ffbo.bin --fourth data/ffbp.bin --companion 27 --companion-peer 28,30 --own 32
 	@touch data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin data/modules.h
+# MOD_SURF's parts, from the same sources (the base, in ffbm, reads surface_parts.h)
+data/ffsurf1.bin data/ffsurf2.bin data/surface_parts.h &: ../tools/surface_parts.py ../tools/surface_fx.py ../tools/module.py ../surface_ids.h battle.c ../fft.c ../fft.h ../core_limits.h ../module.h $(wildcard ../*.inc ../*.h *.inc *.h)
+	$(PY) ../tools/surface_parts.py
+	@touch data/ffsurf1.bin data/ffsurf2.bin data/surface_parts.h
 
 data/ffcp.bin ../opening/data/ffcp.bin &: ../tools/common_portraits.py ../tools/identity_assets.py ../tools/management_data.py
 	$(PY) ../tools/common_portraits.py "$(DISC)"
