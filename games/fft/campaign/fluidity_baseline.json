@@ -1,0 +1,179 @@
+{
+ "unit": 6,
+ "browse_mode": "BROWSE",
+ "plates": [
+  [
+   1,
+   4
+  ],
+  [
+   5,
+   4
+  ],
+  [
+   4,
+   6
+  ],
+  [
+   2,
+   4
+  ]
+ ],
+ "turns": [
+  {
+   "frames": 74,
+   "game_frames": 4
+  },
+  {
+   "frames": 72,
+   "game_frames": 4
+  }
+ ],
+ "cursor_after_turn": [
+  4,
+  4
+ ],
+ "cursor_end": [
+  2,
+  3
+ ],
+ "menu_frames": 3,
+ "back_on_ramza": true,
+ "ring_frames": 8,
+ "dest": [
+  2,
+  13
+ ],
+ "move_to": [
+  2,
+  13
+ ],
+ "reach_tiles": 47,
+ "ramza_at": [
+  2,
+  13
+ ],
+ "walk_game_frames": 33,
+ "menu_after_walk_frames": 0,
+ "wait_face": true,
+ "load_player": {
+  "frames": 265,
+  "fps": 21.23,
+  "dropped": 14,
+  "busy_max": 7167760
+ },
+ "unit_change": 35,
+ "attack_start": [
+  6
+ ],
+ "ai_order": [
+  2,
+  3
+ ],
+ "ai_phases": [
+  {
+   "unit": 2,
+   "mode": "BROWSE",
+   "ai": "THINK",
+   "frames": 62,
+   "game_frames": 32
+  },
+  {
+   "unit": 2,
+   "mode": "BROWSE",
+   "ai": "GO",
+   "frames": 26,
+   "game_frames": 14
+  },
+  {
+   "unit": 2,
+   "mode": "TARGET",
+   "ai": "MOVE",
+   "frames": 69,
+   "game_frames": 28
+  },
+  {
+   "unit": 2,
+   "mode": "WALK",
+   "ai": "MOVE",
+   "frames": 68,
+   "game_frames": 36
+  },
+  {
+   "unit": 2,
+   "mode": "FACE",
+   "ai": "FACE",
+   "frames": 15,
+   "game_frames": 8
+  },
+  {
+   "unit": 3,
+   "mode": "BROWSE",
+   "ai": "THINK",
+   "frames": 74,
+   "game_frames": 38
+  },
+  {
+   "unit": 3,
+   "mode": "BROWSE",
+   "ai": "GO",
+   "frames": 21,
+   "game_frames": 10
+  },
+  {
+   "unit": 3,
+   "mode": "TARGET",
+   "ai": "MOVE",
+   "frames": 71,
+   "game_frames": 28
+  },
+  {
+   "unit": 3,
+   "mode": "WALK",
+   "ai": "MOVE",
+   "frames": 61,
+   "game_frames": 32
+  },
+  {
+   "unit": 3,
+   "mode": "AIM",
+   "ai": "AIM",
+   "frames": 98,
+   "game_frames": 35
+  },
+  {
+   "unit": 3,
+   "mode": "ACT",
+   "ai": "AIM",
+   "frames": 192,
+   "game_frames": 70
+  },
+  {
+   "unit": 3,
+   "mode": "FACE",
+   "ai": "FACE",
+   "frames": 17,
+   "game_frames": 8
+  }
+ ],
+ "think_frames": [
+  62,
+  74
+ ],
+ "load": {
+  "frames": 604,
+  "fps": 23.76,
+  "dropped": 26,
+  "busy_max": 7167760
+ },
+ "layer": null,
+ "events": [],
+ "frames": 1522,
+ "walk_to": [
+  2,
+  13
+ ],
+ "hold": 6,
+ "map": 22,
+ "core": "a1337e580676"
+}

@@ -26,6 +26,9 @@ F(Cover,bx) F(Cover,bd) F(Cover,b0) F(Cover,b1) F(Cover,bvalid) F(Cover,bc)
 F(Work,cover) F(Work,actor_key) F(Work,actor_ent) F(Work,feet) S(Feet, sizeof(Feet)) S(COVER_H, COVER_H)
 /* the HUD plates: the unit each side shows (pan_fk[side][0], 1-based) once whole (pan_ok) */
 F(Work,pan_fk) F(Work,pan_ok) F(State,cursor_cell)
+/* every panel and menu due this frame drawn; the bottom-right menu's key (mode first) and parts
+   (win_n == win_m: whole): check_fluidity.py times the menus and plates the player waits on */
+F(Work,hud_ok) F(Work,win_k) F(Work,win_n) F(Work,win_m)
 /* the reach rings: a completed pass's style once patched to the screen, on rows y0..y1 */
 F(Work,ring_style) F(Work,ring_y0) F(Work,ring_y1)
 /* the surface effects' draw options (Settings): a scripted run forces them (check_fx_limits.py) */

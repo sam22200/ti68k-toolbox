@@ -125,7 +125,10 @@ def engine_glints(data, keep=(0, 1, 2, 3), prefix=PREFIX):
     view and phase). A view not kept is stood in for by the first kept one (water_dump
     reads four; the engine never shows the stand-in's glints)."""
     exe = CAMPAIGN / 'x/water_dump'
-    if not exe.exists() or exe.stat().st_mtime < (CAMPAIGN / 'water_dump.c').stat().st_mtime:
+    # the engine's sources too: a stale binary built against another contour.h finds no
+    # Work (CONTOUR_BYTES) and exits 1 without a word (2026-12-14)
+    deps = [CAMPAIGN / 'water_dump.c', CAMPAIGN.parent / 'fft.c', CAMPAIGN.parent / 'contour.h']
+    if not exe.exists() or exe.stat().st_mtime < max(d.stat().st_mtime for d in deps):
         subprocess.run(
             ['cc', '-std=gnu99', '-O1', '-w', '-o', exe, CAMPAIGN / 'water_dump.c',
              ms.ROOT / 'runtime/core/rt_core.c', ms.ROOT / 'runtime/platform-sw/rt_sw.c'], check=True)
