@@ -193,7 +193,15 @@ static u8 config_update(void)
                 st.scenery^=1;scene_rot=vbuf_rot=255;W->bg_ok=0;hl_seq++;
             }else
 #endif
-            if(st.config_row==CONFIG_OVER){st.over^=1;hl_seq++;}
+            // the tiles the scenery hides: the Move's dots inverted (the default), whole, or every
+            // marker over the scenery (st.over); RIGHT/ENTER forward, LEFT back
+            if(st.config_row==CONFIG_OVER){
+                u8 v=st.over ? 2 : st.scenery&SCENERY_HIDDEN_WHOLE ? 1 : 0;
+                v=input_pressed(K_LEFT) ? (u8)(v ? v-1 : 2) : (u8)(v<2 ? v+1 : 0);
+                st.over=(u8)(v==2);
+                st.scenery=(u8)((st.scenery&~SCENERY_HIDDEN_WHOLE)|(v==1 ? SCENERY_HIDDEN_WHOLE : 0));
+                hl_seq++;
+            }
 #ifdef FFT_STATUS_PICTO
             if(st.config_row==CONFIG_PICTO){st.scenery^=SCENERY_NO_PICTO;hl_seq++;}
 #endif
@@ -273,8 +281,8 @@ static void config_draw(void)
 #if defined(__m68k__) && defined(FFT_REACH_CONTOUR)
 #define chapter_ui CONTOUR_REF_chapter_ui
 #else
-    static const char chapter_ui[39][24]={"SETTINGS","Move: full tiles","Move: contour","ENTER:toggle  ESC:back",
-        "Edges: 1px","Edges: 2px","Edges: unavailable","Tiles: covered","Tiles: over scenery",
+    static const char chapter_ui[40][24]={"SETTINGS","Move: full tiles","Move: contour","ENTER:toggle  ESC:back",
+        "Edges: 1px","Edges: 2px","Edges: unavailable","Hidden tiles: inverted","Tiles: over scenery",
         "Status icons: shown","Status icons: hidden","Effects: decoded","Effects: plain",
         "F2/F4: every unit","F2/F4: living units","Move: dots",
         "Weather: auto","Weather: clear","Weather: sun","Weather: cloud","Weather: rain",
@@ -282,7 +290,7 @@ static void config_draw(void)
         "Design: new each battle","Design: the map's own","Design: fixed 1","Design: fixed 2",
         "Design: fixed 3","Design: fixed 4","Design: fixed 5","Design: fixed 6",
         "Scroll: all effects","Scroll: smooth only","Scroll: smooth, light",
-        "Moment: auto","Moment: day","Moment: night"};
+        "Moment: auto","Moment: day","Moment: night","Hidden tiles: whole"};
 #endif
     draw_rect(0,0,RT_W,RT_H,C_WHITE);
     draw_text(4,1,chapter_ui[0],F_MEDIUM,C_BLACK);
@@ -294,7 +302,7 @@ static void config_draw(void)
 #ifdef FFT_EDGE_WIDTH_REVIEW
             if(row==CONFIG_EDGE)label=(st.scenery&2) ? 4+(st.scenery&1) : 6;
 #endif
-            if(row==CONFIG_OVER)label=7+st.over;
+            if(row==CONFIG_OVER)label=st.over ? 8 : st.scenery&SCENERY_HIDDEN_WHOLE ? 39 : 7;
 #ifdef FFT_STATUS_PICTO
             if(row==CONFIG_PICTO)label=(st.scenery&SCENERY_NO_PICTO) ? 10 : 9;
 #endif

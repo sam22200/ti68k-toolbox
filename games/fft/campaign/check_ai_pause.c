@@ -93,16 +93,17 @@ static u32 planes_hash(void)
     for(i=0;i<RT_PSIZE;i++)h=(h<<5|h>>27)^((u8 *)rt_light)[i]^((u32)((u8 *)rt_dark)[i]<<8);
     return h;
 }
-// The units stay animated while an AI thinks: one picture in four is drawn (the others keep
-// the last one, the frames left to thinking), and the animation clock runs.
+// The units stay animated while an AI thinks: every picture is drawn (user 2026-12-14, the
+// game first: its steps are spread, AI_THINK_STEPS a frame), and the animation clock runs.
 static void thinking_cadence(void)
 {
-    u16 i;u32 before;u16 tick;
+    u16 i,f;u32 before;u16 tick;
     ready(100);
-    for(i=0;i<RT_PSIZE;i++){((u8 *)rt_light)[i]=(u8)i;((u8 *)rt_dark)[i]=(u8)~i;}
-    before=planes_hash();
-    rt_frame=1;game_render();CHECK(planes_hash()==before,1);
-    rt_frame=4;game_render();CHECK(planes_hash()!=before,1);
+    for(f=1;f<=4;f++){
+        for(i=0;i<RT_PSIZE;i++){((u8 *)rt_light)[i]=(u8)i;((u8 *)rt_dark)[i]=(u8)~i;}
+        before=planes_hash();
+        rt_frame=f;game_render();CHECK(planes_hash()!=before,1);
+    }
     CHECK(st.ai,AI_THINK);
     tick=st.tick;rt_keys=rt_prev=0;update(0);CHECK(st.tick!=tick,1);
 }

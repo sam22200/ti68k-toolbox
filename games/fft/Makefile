@@ -122,7 +122,7 @@ ring-asm-test:
 	@mkdir -p x/rings
 	cd x/rings && $(abspath $(TI))/tools/bin/ti-cc -o ringasm ../../test_ring_asm.c
 	$(TI)/tools/bin/ti-cycles --max 6000 x/rings/ringasm.89z | tee x/rings/ringasm.txt
-	@awk '/^value/ {n++; if (n == 2 && $$2 != 0) bad = 1} END {exit bad || n != 2}' x/rings/ringasm.txt
+	@awk '/^value/ {n++; if (n >= 2 && $$2 != 0) bad = 1} END {exit bad || n != 3}' x/rings/ringasm.txt
 # rain.inc's 68000 drops against its C version, under ti-cycles (every frame of its clock)
 .PHONY: rain-test
 rain-test:
@@ -135,7 +135,7 @@ rain-test:
 scene-asm-test:
 	@mkdir -p x/rings
 	cd x/rings && $(abspath $(TI))/tools/bin/ti-cc -o sceneasm ../../test_scene_asm.c
-	$(TI)/tools/bin/ti-cycles --max 6000 x/rings/sceneasm.89z | tee x/rings/sceneasm.txt
+	$(TI)/tools/bin/ti-cycles --max 9000 x/rings/sceneasm.89z | tee x/rings/sceneasm.txt
 	@awk '/^value/ {n++; if (n == 2 && $$2 != 0) bad = 1} END {exit bad || n != 2}' x/rings/sceneasm.txt
 rings-variant-test:
 	$(PY) tools/contour_assets.py --attach opening/data/ffov0.bin campaign/data/ffgv0.bin

@@ -25,7 +25,7 @@ static void __attribute__((noinline)) RING_C_FN(const Marker *mk)
     s16 r, k, w0 = mk->x >> 4, sh = mk->x & 15, yy = mk->y;
     u16 dd = (u16)(0x7F7F - (mk->depth | mk->depth << 8));
     u16 hp = (u16)~(hide_pat[yy & 1] * 0x0101), o = (u16)(yy * SC_BYTES + 2 * w0);
-    u32 inv = AIMING(st.mode) ? 0xFFFFFFFFUL : 0;   // black and white: one plane for both
+    u32 inv = ((AIMING(st.mode) ? 1 : 0) ^ ring_inv) ? 0xFFFFFFFFUL : 0;   // black and white: one plane for both
     // Everything below is fixed for the whole marker and was read again on
     // every row or every word: `scene_l`, `sc_plane`, `st.over` and the three
     // `vplane` multiples the four depth planes are reached through. Which of
@@ -34,7 +34,7 @@ static void __attribute__((noinline)) RING_C_FN(const Marker *mk)
     const u16 wmax = (u16)(SC_BYTES / 2);
     const u16 km0 = (u16)w0 < wmax ? 0xFFFFu : 0, km1 = (u16)(w0 + 1) < wmax ? 0xFFFFu : 0,
               km2 = (u16)(w0 + 2) < wmax ? 0xFFFFu : 0;
-    const u8 over = st.over;
+    const u8 over = (u8)(st.over | ring_whole);
     const u32 vs1 = (u32)DEPTH_STRIDE, vs2 = 2UL * DEPTH_STRIDE, vs3 = 3UL * DEPTH_STRIDE;
     u8 *const sl = scene_l; const u16 splane = (u16)SC_PLANE;
 #ifdef FFT_REACH_CONTOUR
@@ -124,11 +124,11 @@ static void __attribute__((noinline)) ring_into_scene(const Marker *mk)
     j.edge = RT_NULL;
 #endif
     j.sl = scene_l; j.vbuf = vbuf;
-    j.inv = AIMING(st.mode) ? 0xFFFFFFFFUL : 0;
+    j.inv = ((AIMING(st.mode) ? 1 : 0) ^ ring_inv) ? 0xFFFFFFFFUL : 0;
     j.vs1 = (u32)DEPTH_STRIDE; j.splane = (u16)SC_PLANE;
     j.sch = (u16)SC_H; j.scb = (u16)SC_BYTES;
     j.hp = (u16)~(hide_pat[mk->y & 1] * 0x0101);
-    j.ovm = st.over ? 0 : 0xFF;
+    j.ovm = (st.over | ring_whole) ? 0 : 0xFF;
     {   // (bound only here: GCC uses a0/a1 for the C above and would not reload them)
     register const Marker *k asm("%a0") = mk;
     register RingJob *jp asm("%a1") = &j;
@@ -344,4 +344,171 @@ static void __attribute__((noinline)) ring_into_scene(const Marker *mk)
         : "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "a2", "a3", "a4", "a5", "memory", "cc");
     }
 }
+#endif
+
+#ifdef FFT_REACH_CONTOUR
+// Whether the scenery hides most of a marker's pixels (a Move dot more than half hidden is
+// drawn inverted: fft.c ring_inv): the rows' own depth rule, counted instead of drawn. The C
+// version is the reference and what every other build runs; the calculator's chapter build
+// runs the 68000 one below (the C, inlined in ensure_scene with its bits16 calls, cost ~1.3x
+// the dots' own drawing in an AI battle under ti3ds-pc's profiler, 2026-12-14).
+static const u8 nib_bits[16] = { 0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4 };
+static u8 bits16(u16 v) { return (u8)(nib_bits[v & 15] + nib_bits[v >> 4 & 15] + nib_bits[v >> 8 & 15] + nib_bits[v >> 12]); }
+#ifdef RING_ASM
+#define RING_HID_C ring_most_hidden_c
+#else
+#define RING_HID_C ring_most_hidden
+#endif
+#if !defined(RING_ASM) || defined(RING_TEST)
+static u8 RING_HID_C(const Marker *mk)
+{
+    s16 r, k, w0 = mk->x >> 4, sh = mk->x & 15, yy = mk->y;
+    u16 dd = (u16)(0x7F7F - (mk->depth | mk->depth << 8)), hid = 0, tot = 0;
+    const u16 wmax = (u16)(SC_BYTES / 2);
+    for (r = 0; r < mk->rows; r++, yy++) {
+        u32 m = mk->m[r], a;
+        u16 m3[3];
+        const u8 *dt, *t; u16 x0, dw, bx;
+        if ((u16)yy >= (u16)SC_H || !m) continue;
+        a = m >> sh; m3[0] = (u16)(a >> 16); m3[1] = (u16)a; m3[2] = (u16)(m << (16 - sh));
+        DEPTH_ROW(yy, dt, x0, dw);
+        t = dt + (u16)(2 * w0); bx = (u16)((u16)(2 * w0) - x0);
+        for (k = 0; k < 3; k++, t += 2, bx += 2) {
+            u16 mw = (u16)(w0 + k) < wmax ? m3[k] : 0, g1, g2;
+            if (!mw) continue;
+            tot += bits16(mw);
+            if (bx >= dw) continue;
+            g1 = (u16)(RD16(t, 0) + dd) & 0x8080; g1 = (u16)((g1 << 1) - (g1 >> 7));
+            g2 = (u16)(RD16(t + 2UL * DEPTH_STRIDE, 0) + dd) & 0x8080; g2 = (u16)((g2 << 1) - (g2 >> 7));
+            hid += bits16((u16)(((g1 & RD16(t + (u32)DEPTH_STRIDE, 0)) | (g2 & RD16(t + 3UL * DEPTH_STRIDE, 0))) & mw));
+        }
+    }
+    return (u8)(2 * hid > tot);
+}
+#endif
+
+#ifdef RING_ASM
+// The 68000 version counts only the hidden pixels, a bit at a time (Kernighan: nothing to do
+// for a dot nothing stands in front of). Its total is known from the shape: the rows' pixels
+// within the scene, the words of a row being a partition of its bits, counted once per shape
+// and kept while the marker is whole on the scene (the battle's dot rows are constant; the
+// test, which rewrites its rows in place, forgets it with ring_tot_m = 0).
+static const PlaneWord *ring_tot_m;
+static s16 ring_tot_rows;
+static u16 ring_tot;
+typedef struct {
+    const u8 *drow, *tb;        //  0: the first row's DepthRow, 4: vbuf + 2 w0
+    u32 vs1, mm;                //  8: the depth planes' stride, 12: m without the words off the scene
+    u16 dd, w2, dw, sh;         // 16, 18: 2 w0, 20: the row's span (asm), 22
+    u16 word2, g1, hid;         // 24, 26 (asm), 28: the pixels hidden (asm)
+} RingHid;
+typedef char ring_hid_layout[(sizeof(RingHid) == 30 && __builtin_offsetof(RingHid, hid) == 28) ? 1 : -1];
+static u8 __attribute__((noinline)) ring_most_hidden(const Marker *mk)
+{
+    RingHid j;
+    s16 yy = mk->y, rows = mk->rows, w0 = mk->x >> 4, sh = mk->x & 15, r;
+    const PlaneWord *m = mk->m;
+    const u16 wmax = (u16)(SC_BYTES / 2);
+    u16 tot;
+    if (yy < 0) { m -= yy; rows += yy; yy = 0; }
+    if (rows > (s16)SC_H - yy) rows = (s16)SC_H - yy;
+    if (rows <= 0) return 0;
+    j.mm = 0xFFFFFFFFUL;                // the same masks as ring_into_scene's
+    if ((u16)(w0 + 2) >= wmax) j.mm &= 0xFFFFFFFFUL << sh;
+    if ((u16)(w0 + 1) >= wmax) j.mm &= ~(0xFFFFUL << sh);
+    if ((u16)w0 >= wmax) j.mm &= ~(0xFFFFFFFFUL << (16 + sh));
+    if (m == ring_tot_m && rows == ring_tot_rows && j.mm == 0xFFFFFFFFUL) tot = ring_tot;
+    else {
+        for (tot = 0, r = 0; r < rows; r++) tot += bits16((u16)((m[r] & j.mm) >> 16)) + bits16((u16)(m[r] & j.mm));
+        if (m == mk->m && rows == mk->rows && j.mm == 0xFFFFFFFFUL) { ring_tot_m = m; ring_tot_rows = rows; ring_tot = tot; }
+    }
+    j.drow = vbuf + 4 * (u16)yy;
+    j.tb = vbuf + 2 * w0;
+    j.vs1 = (u32)DEPTH_STRIDE;
+    j.dd = (u16)(0x7F7F - (mk->depth | mk->depth << 8));
+    j.w2 = (u16)(2 * w0); j.sh = (u16)sh;
+    {
+    register const PlaneWord *k asm("%a0") = m;
+    register RingHid *jp asm("%a1") = &j;
+    register s16 n asm("%d0") = rows;
+    asm volatile(
+	"	move.l	%%a6,-(%%sp)\n"		/* GCC does not save a6 for us */
+	"	move.l	(%%a1),%%a2\n"		/* the first row's DepthRow */
+	"	move.l	4(%%a1),%%a3\n"		/* vbuf + 2 w0 */
+	"	move.l	8(%%a1),%%a5\n"		/* the depth planes' stride */
+	"	move.w	16(%%a1),%%d3\n"		/* dd */
+	"	moveq	#0,%%d4\n"		/* the pixels hidden */
+	"	subq.w	#1,%%d0\n"
+	"1:	move.l	(%%a0)+,%%d5\n"		/* a row */
+	"	and.l	12(%%a1),%%d5\n"		/* without the words off the scene */
+	"	jbeq	9f\n"
+	"	moveq	#0,%%d7\n"
+	"	move.w	(%%a2),%%d7\n"		/* off */
+	"	lea	0(%%a3,%%d7.l),%%a4\n"		/* t = vbuf + off + 2 w0 */
+	"	moveq	#0,%%d7\n"
+	"	move.b	3(%%a2),%%d7\n"
+	"	move.w	%%d7,20(%%a1)\n"		/* dw */
+	"	move.b	2(%%a2),%%d7\n"		/* x0 */
+	"	move.w	18(%%a1),%%d1\n"
+	"	sub.w	%%d7,%%d1\n"		/* bx = 2 w0 - x0 */
+	"	move.w	22(%%a1),%%d7\n"		/* sh */
+	"	moveq	#16,%%d6\n"
+	"	sub.w	%%d7,%%d6\n"
+	"	move.l	%%d5,%%d2\n"
+	"	lsl.l	%%d6,%%d2\n"
+	"	move.w	%%d2,24(%%a1)\n"		/* word 2 = m << (16 - sh) */
+	"	lsr.l	%%d7,%%d5\n"		/* words 0 and 1 */
+	"	swap	%%d5\n"
+	"	move.w	%%d5,%%d6\n"
+	"	jbsr	5f\n"
+	"	swap	%%d5\n"
+	"	move.w	%%d5,%%d6\n"
+	"	jbsr	5f\n"
+	"	move.w	24(%%a1),%%d6\n"
+	"	jbsr	5f\n"
+	"9:	addq.l	#4,%%a2\n"		/* the next row's DepthRow */
+	"	dbra	%%d0,1b\n"
+	"	move.w	%%d4,28(%%a1)\n"
+	"	jbra	0f\n"
+	"5:	tst.w	%%d6\n"		/* a word d6: the pixels the scenery hides */
+	"	jbeq	8f\n"
+	"	cmp.w	20(%%a1),%%d1\n"		/* bx < dw (unsigned): something may stand in front */
+	"	jbcc	8f\n"
+	"	move.w	(%%a4),%%d7\n"		/* the first depth pair: each set top bit -> its byte */
+	"	add.w	%%d3,%%d7\n"
+	"	and.w	#0x8080,%%d7\n"
+	"	move.w	%%d7,%%d2\n"
+	"	lsr.w	#7,%%d2\n"
+	"	add.w	%%d7,%%d7\n"
+	"	sub.w	%%d2,%%d7\n"
+	"	and.w	0(%%a4,%%a5.l),%%d7\n"		/* its mask */
+	"	move.w	%%d7,26(%%a1)\n"
+	"	lea	0(%%a4,%%a5.l),%%a6\n"
+	"	adda.l	%%a5,%%a6\n"		/* the second pair */
+	"	move.w	(%%a6),%%d2\n"
+	"	add.w	%%d3,%%d2\n"
+	"	and.w	#0x8080,%%d2\n"
+	"	move.w	%%d2,%%d7\n"
+	"	lsr.w	#7,%%d7\n"
+	"	add.w	%%d2,%%d2\n"
+	"	sub.w	%%d7,%%d2\n"
+	"	and.w	0(%%a6,%%a5.l),%%d2\n"		/* its mask */
+	"	or.w	26(%%a1),%%d2\n"
+	"	and.w	%%d6,%%d2\n"		/* the marker's pixels hidden */
+	"	jbeq	8f\n"
+	"6:	addq.w	#1,%%d4\n"		/* one a bit */
+	"	move.w	%%d2,%%d7\n"
+	"	subq.w	#1,%%d7\n"
+	"	and.w	%%d7,%%d2\n"
+	"	jbne	6b\n"
+	"8:	addq.l	#2,%%a4\n"		/* the next word */
+	"	addq.w	#2,%%d1\n"
+	"	rts\n"
+	"0:	move.l	(%%sp)+,%%a6\n"
+        : "+a"(k), "+a"(jp), "+d"(n) :
+        : "d1", "d2", "d3", "d4", "d5", "d6", "d7", "a2", "a3", "a4", "a5", "memory", "cc");
+    }
+    return (u8)(2 * j.hid > tot);
+}
+#endif
 #endif
