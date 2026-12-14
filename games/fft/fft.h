@@ -156,7 +156,7 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
 #define MOD_TARGETS 12                        // pure ordinary-radial footprint query
 #define MOD_AREA_AI 13                        // cached area candidates, separate from scalar AI
 #define MOD_AREA_UI 14                        // approved manual area inspection/confirmation
-#define MOD_NUMBERS 15                       // shared scalar/area numbers and cold glyph preparation
+#define MOD_NUMBERS 34                       // shared scalar/area numbers and cold glyph preparation
 #define MOD_ORDER 8                          // cold AT forecast; ABI89 balances the archive ranges
 #define MOD_PERFORMANCE 17                  // recurring performance commands and mixed effects
 #define MOD_MOVEMENT 18                     // cold movement geometry and special destination maps
@@ -183,7 +183,14 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
                                            // the source's JOBSTTS overlay): cold, away from SCREENS
 #define MOD_SURF 32                        // the water and terrain surface effects (surface.inc): their
                                            // own heap block, only when the map chose one (surface_door.inc)
-#define MOD_COUNT 33
+#define MOD_CONFIG 33                      // the settings and the hidden DEBUG page (config.inc,
+                                           // debug_battle.inc): out of SCREENS, which then holds the
+                                           // Status sheet's plate and tab bar instead of the resident
+#define MOD_SCENARIO 15                    // a battle's cold load: chapter_load and the party/objective
+                                           // binding (scenario_load.inc), run from the view buffer,
+                                           // which is decoded again afterwards (2026-12-14); id 15,
+                                           // NUMBERS moved to 34: the four banks are contiguous ranges
+#define MOD_COUNT 35
 #define AI_BAD (-0x7FFF)
 #ifdef FFT_MODULE
 #define MOD_CORE 0

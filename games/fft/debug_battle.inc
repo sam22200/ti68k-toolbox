@@ -1,4 +1,4 @@
-// Hidden debug aids (SCREENS on the TI; direct in builds without modules). st.dbg holds them
+// Hidden debug aids (MOD_CONFIG on the TI; direct in builds without modules). st.dbg holds them
 // for the current battle; tools/fftmem.py set writes the same byte from the PC (live RAM).
 // In Settings (MODE/CATALOG), [alpha] opens the DEBUG page: God mode, Fast AI, Cast action,
 // Skip this fight ("Skip this fight?" No/Yes). Skipping takes every enemy out: the next turn
@@ -13,21 +13,9 @@
 // `debug_cast_begin` does the turn and the `aim` (module images have no relocations, and
 // SCREENS cannot call MOD_MOVEMENT itself).
 
-// The entry the page is standing on, and how many there are. The list itself is the core's
-// (config.inc `debug_action`): its tail is the effect index, and `ffex` is read with
-// `resource_file`, which this module does not have. The core publishes both in this module's
-// context before the input and before the drawing, so a module build reads them from there.
-#if MOD_CORE
+// The entry the page is standing on, and how many there are (config.inc `debug_action`, in
+// this image since 2026-12-14: the effect index comes through ModCtx's `fx_index`).
 #define DBG_ACTION(who, k, cnt) debug_action((who), (k), (cnt))
-#else
-static u16 debug_published(u8 who, u8 k, u8 *count)
-{
-    (void)who; (void)k;
-    *count = M.cast_ref ? M.cast_ref : 1;
-    return M.cast_ability;
-}
-#define DBG_ACTION(who, k, cnt) debug_published((who), (k), (cnt))
-#endif
 
 // The next unit of the board with a body, in either direction: every team, KO included, since
 // a KO unit is exactly what a death or a crystal has to be filmed on.

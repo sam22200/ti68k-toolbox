@@ -34,12 +34,26 @@ typedef struct {
     u8 (*morph_first)(void);
     u8 *ac_live;                        // the pose cache's live entries (surface.inc lends the rest)
 } KoCtx;
+// A BATTLE'S COLD LOAD (MOD_SCENARIO, 2026-12-14): chapter_load and the party/objective binding
+// write the resident's own names, so the image gets their addresses behind one transient
+// pointer (the union below: no ModCtx grows). It runs from vbuf, never the zone, since it calls
+// RESOURCES, PARTY and NATURE there (scenario_load.inc).
+typedef struct {
+    Work **w; u8 **sbuf; u16 *scene_capacity; u8 *scene_shifts; u8 **vbuf; u16 (**acache)[UNIT_FB/2];
+    const u8 **cgfx,**igfx,**ugfx,**cdesc,**contour_gfx,**ko_gfx,**body_gfx,*const *abank;
+    u8 *chapter_now,*encounter_units,*mod_id,*story_after,*map_w,*map_h;
+    u16 *map_n,*sc_bytes,*sc_plane; s16 *sc_h,*sc_top;
+    const UnitDef **unit_defs; const Tile **map_tiles; u8 **scene_l,**scene_d;
+    u16 (*mod_call)(u8 id,u8 op,u8 a); void *(*mod_context)(u8 id);
+    const u8 *(*resource_file)(const char *name,u16 *size); u8 **navbuf; u16 *nav_capacity;
+} ScenRefs;
 typedef struct {
     u16 sig;                            // MOD_SIG, from the module's own build
     union {                             // transient input, never gameplay/save state
         struct {u16 cast_ability;u8 cast_actor,cast_ref;};
         u8 *chapter_story_after;         // RESOURCES20 cold script flags
         const CoreBoot *boot;          // RESOURCES13: cold pointer bindings, no gameplay state
+        const ScenRefs *scen_refs;     // SCENARIO1/2: the resident names a cold load writes
         const SceneBuffer *scene_request; // RESOURCES10: validated cold map/scene replacement
         struct {u16 art_size;const u8 *art_bank;}; // PARTY16: cold FMB1 validation
         Unit *stats_unit;                // resident -> PARTY9 only
@@ -110,7 +124,7 @@ typedef struct {
     const char *(*unit_name)(u8 i);
     void (*text_into)(u16 *l, u16 *d, s16 x, s16 y, const char *s, u8 color);
     void (*unit_card_battle)(u8 i,u8 layout,u8 part,u8 context);
-    void (*status_header)(u8 i,u8 tab,u8 slots);  // the shared plate, tabs and pictograms
+    const u8 *(*fx_index)(u16 *count);    // the effect index (fx_bank.h): the DEBUG page's list
     u8 (*area_paint)(u8 who);             // pure card-cache preparation/blits, never an image load
     void (*draw_hand)(s16 x, s16 y);
     void (*copy_box)(const u16 *l, const u16 *d, u8 x, u8 y, u8 words, u8 rows);
@@ -270,7 +284,6 @@ ModCtx M = { MOD_SIG };                 // in the image (tools/module.py: one se
 #define unit_name M.unit_name
 #define text_into M.text_into
 #define unit_card_battle M.unit_card_battle
-#define status_header M.status_header
 #define area_paint M.area_paint
 #define draw_hand M.draw_hand
 #define copy_box M.copy_box
@@ -315,6 +328,7 @@ ModCtx M = { MOD_SIG };                 // in the image (tools/module.py: one se
 #define rt_save M.rt_save
 #define rt_file M.rt_file
 #define job_sets cj_section(common,CJ_JOB_SETS) // one cold PARTY lookup, no duplicate binding
+#define job_names ((const char *)cj_section(common,CJ_JOB_NAMES))   // the Status plate (status_header.inc)
 #define jobs (M.jobs)
 #define unit_defs (M.unit_defs)
 #define common (M.common)
