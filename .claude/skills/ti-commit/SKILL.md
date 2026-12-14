@@ -69,6 +69,9 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    its heap margin (`campaign/ram_baseline.json`, a deliberate change: `ti3ds_ram.py ... --save-baseline`)
    (each check compiles the game, ~15 s: the parallel run is the one to use). A
    deliberate pace change rewrites the baseline: `ti3ds_check.py ... --save-baseline`. A failure blocks the commit: fix it, or tell the user which rule fails and why.
+   A change to the surface layer or to a battle frame's cost also runs
+   `make -C games/fft/campaign fluidity-check` (~3-5 min, opt-in): the battle must answer as
+   fast as the build before the effects (`fluidity_baseline.json`).
    A bug found by hand that no rule caught gets a new rule there (skill `fft-combat-checks`).
 
 3. **Branch: one per task** (a task = what the user asked for: a feature, a fix, a port step, a

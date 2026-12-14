@@ -1,5 +1,18 @@
 # Exterior-only movement reach: native comparison
 
+2026-12-14: **the dots are drawn whole where the scenery hides them** (the user: behind
+the house below Ramza at Gariland, every dot was a few dashes). A dot more than half hidden
+(`ring_most_hidden`, the rings' own depth rule counted over its mask) is drawn inverted,
+white around black, so it reads as "behind"; Settings' third row (`Hidden tiles: inverted`
+/ `Hidden tiles: whole` / `Tiles: over scenery`, save `prefs` 0x40 = `SCENERY_HIDDEN_WHOLE`) can draw them
+whole in the normal look instead. Aims and the cursor keep the dashes. A water tile's marker
+sits on the water's surface, not on the wading floor (fft.c `marker`): 12 of the canal's 14
+dots were "hidden" in the first view by the water drawn over them. Gariland's Move, mostly
+hidden dots per view: 7, 18, 19, 20 (`x/reach-behind/final-G-C.png`, inverted | whole).
+The test runs in 68000 asm in the chapter build (ring_scene.inc `ring_most_hidden`, checked
+against the C by `make ring-asm-test`): 3,367 cycles a dot against the C's 5,912; in C the
+player's Move showed its dots 3 frames later and an AI's facing lasted 3 frames longer.
+
 2026-12-06: a third style, **Move: dots**, is the default (QA E1). Each reach tile gets an
 8 x 4 white diamond outlined in black at its centre, composed by the rings' own routine
 (`ring_into_scene`: the same depth rule and hidden dashes) on four rows instead of the

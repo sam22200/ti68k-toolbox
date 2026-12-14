@@ -551,9 +551,9 @@ and never committed: without the disc the game does not build. `art.h` is ours a
   the focus (the nearest enemy; the nearest healer or crystal for a Critical unit retreating or a
   guest under 45/128 HP); Throw Stone and thrown items need a clear line (FFT's projectile, every
   2 units through the terrain's columns and the units' boxes); Attack tried from every tile, the
-  others once per target from the safest tile. Spread over frames: the picture stands still
-  first (the animation clock stops; once two frames in a row have the same checksum the frame is
-  no longer drawn), then a step a frame within ~270k cycles (the setup's halves, 90 tiles of the
+  others once per target from the safest tile. Spread over frames, every picture drawn (the
+  units keep breathing, 2026-12-14; the picture used to stand still while it thought), up to
+  four steps a frame (`AI_THINK_STEPS`), each within ~270k cycles (the setup's halves, 90 tiles of the
   spread from the focus, ~50 candidates): 5 frames a turn on average, 6 at most; then a new
   turn's unit is shown 48 frames (1.5 s, the user's pick), the animations running. Shown at FFT's
   pace slowed twice: the cursor glides a tile every 3 frames to where the unit goes and to its
