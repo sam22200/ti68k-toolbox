@@ -486,7 +486,6 @@ static u8 __attribute__((noinline)) surf_begin(void)
         if (!s.n && !s.rain) return 0;
         if (!SURF_HAS_EDGE) need &= (u8)~SN_EDGE;
         if (!SURF_HAS_NEAR) need &= (u8)~SN_NEAR;
-        if (s.zneed && nw) need |= SN_WET;   // the zones lose the water tops
         if (!nw) need &= (u8)~(SN_WET | SN_EDGE | SN_NEAR | SN_WPTS);
         for (z = 0; z < 3; z++) nplanes += (s.zneed >> z) & 1;
         nplanes += (need & SN_WET) != 0;
@@ -585,7 +584,9 @@ static const u32 SURF_DIAMOND[12] = { 0x00180000UL, 0x007E0000UL, 0x01FF8000UL, 
 // A tile under SURF_TILE_MIN of its 144 top pixels shown is left out (user 2026-12-13: 10 %):
 // at Gariland 7-15 of the 38 show nothing and a few a sliver, 0.2-0.8 % of the water seen;
 // the tiles a view keeps are 22-28, the pose cache lends 9 entries at most instead of 12.
+#ifndef SURF_TILE_MIN                  // (a bench may set it: FFT_MODULE_CFLAGS)
 #define SURF_TILE_MIN 15
+#endif
 static u8 surf_tile(u8 rot, u16 i, SurfTile *w)   // its top pixels shown, counted to SURF_TILE_MIN
 {
     s16 u, v, r, b0, sh;
@@ -1052,6 +1053,10 @@ static void surf_ztab(u8 rot, u8 zone, s16 b0, u8 second)
             if (e < 0 || p >= SURF_COLS * 8) continue;
             world_of(rot, u, (s16)(d - u), &tx, &tz);
             if (!surf_in_zone(zone, tx, tz)) continue;
+            {                            // the water tops stay clear of a zone (2026-12-14: was the
+                const Tile *wt = tile_at(tx, tz);   // wet plane's job, 2,000 bytes and the tiles)
+                if (!wt || wt->water) continue;
+            }
             if (p < 0) p = 0;
             if (e > SURF_COLS * 8 - 1) e = SURF_COLS * 8 - 1;
             c = (u8)(p >> 3); ce = (u8)(e >> 3);
@@ -1065,7 +1070,7 @@ static void surf_ztab(u8 rot, u8 zone, s16 b0, u8 second)
 }
 
 // Rows [r, r + n) of zone plane z for the window at (cx, cy): the depth's two pairs through
-// the table, shifted to the screen, the water tops taken out. Only the columns the depth row
+// the table (no water tile in it), shifted to the screen. Only the columns the depth row
 // holds are read; the table walked a column (nd bytes) at a time.
 static void __attribute__((noinline)) surf_zfill(u8 z, s16 cx, s16 cy, u8 r, u8 n)
 {

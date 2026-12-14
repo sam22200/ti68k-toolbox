@@ -85,9 +85,7 @@ def ram_need(fxs, k, lay, parts, m):
     need = 0
     for i in fxs:
         need |= k[i]
-    zone = bool(need & SN['ZONE'])
-    if zone and nw:
-        need |= SN['WET']
+    zone = bool(need & SN['ZONE'])     # (its table leaves the water tiles out: no wet plane, 2026-12-14)
     planes = sum(bool(need & SN[f]) for f in ('WET', 'EDGE', 'NEAR')) + zone
     tiles = nw if need & (SN['WET'] | SN['WPTS'] | SN['TILE']) else 0
     ztab = ((21 * (g['nx'] + g['nz']) + 1) & ~1) + lay['zbuf'] if zone else 0

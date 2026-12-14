@@ -449,6 +449,36 @@ real AMS (ti3ds-pc, `ram-check`, `check_fx_limits.py` and its `--each` on Garila
 - **Archive**: `ffsurf1` 64,530 + `ffsurf2` 6,644 = **71,174 bytes** (93,662 before): the
   sprite rows no longer repeated in 35 parts.
 
+## RAM: a lighter resident, zones without the wet plane (2026-12-14)
+
+- **The resident gave back 1,711 packed bytes** (RESIDENT_BUDGET.md item 2): the Status
+  plate in `MOD_SCREENS`, the settings in `MOD_CONFIG`, a battle's cold load in
+  `MOD_SCENARIO`. Free at Gariland's start 10,410 -> 13,112 bytes (Orbonne 11,210 ->
+  14,112), so 74 effects run alone there (69 before).
+- **A zone needs no wet plane** (user's OK 2026-12-14): `surf_ztab` leaves the water tiles
+  out of the zone's table, where the 2,000-byte wet plane (and the water tiles it needed)
+  used to clear the water tops pixel by pixel. The table knows tiles, not faces, so a water
+  tile's walls lose the zone too: only the "all" zone shows it (42, 43, 45: 6-752 pixels a
+  view, mostly the map's skirt under the canals); the height thirds (38-40, 46) are the
+  same pixels. Block -4,432 bytes. `check_surface_masks.py` takes the wet plane from a
+  water effect (12) now.
+- **Result at Gariland** (`check_fx_limits.py --each`, 11 units): **81 of 87 run alone**.
+  The seven terrain effects all come in, forced alone (25.9 fps with no effect): 45
+  23.8 fps, 42 23.1, 43 22.7, 38-40 22.1, 46 19.2 (230 dropped frames). Out: the four baked
+  bottoms (2, 4, 8, 30: in the map's picture, no part) and the falls 59c, 59e (they read
+  the map's falls block; Gariland has no falls -- not a RAM matter, which the report's RAM
+  model does not see). The other effects' fps moved by up to +-0.8 both ways: the AI runs'
+  own spread, mean -0.3.
+- **Sets** (`tools/surface_report.py`): 29 of 32 fit Gariland's RAM (28): "Nuit de marais"
+  (60+46) now does, "Cimetière aux corbeaux" (68b+40) is 1,434 bytes short (3,400). The
+  verdicts did not move: 18 degraded, 14 impossible, all 14 for CPU (sum over 77k); the
+  closest are 55b+54 79k, 52b+70 80k, 47c+71 81k, 54+56 and 7+24d 84k, 29+9 85k.
+- **The 10 % tile cut** (`SURF_TILE_MIN`, now overridable for a bench): not a RAM gain --
+  the block is sized before the view is known. Without it the same 74 effects ran, with
+  0.13 fps less on average and 1.2 fps less at worst, so it stays. Sizing the block from a
+  per-map offline maximum of the tiles kept would turn it into ~640 bytes at Gariland.
+- **Archive**: `ffsurf1` 64,570 + `ffsurf2` 6,644 = 71,214 bytes.
+
 ## Phases
 
 | | phase | done when |

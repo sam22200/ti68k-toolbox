@@ -13,7 +13,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'studio'))
 import look, effects as fx        # noqa: E402
 
-MAP, EFFECT = 22, '38'            # Gariland; a zone effect, so both masks are kept
+MAP, EFFECT, WET = 22, '38', '12'  # Gariland; a zone effect, and a water one for the water plane (a zone
+                                  # no longer keeps it, 2026-12-14: its table leaves the water tiles out)
 CASES = [(0, 1), (1, 1), (2, 1), (3, 1), (0, 2)]   # (view, forced zone)
 
 
@@ -30,6 +31,8 @@ def main(exe):
     for rot, zone in CASES:
         with tempfile.TemporaryDirectory() as d:
             env = dict(os.environ, SURF_ROT=str(rot), SURF_ZONE=str(zone))
+            if zone == 1:
+                subprocess.run([exe, WET, d], env=env, capture_output=True, text=True)
             out = subprocess.run([exe, EFFECT, d], env=env, capture_output=True, text=True).stdout
             m = re.search(r'cam (-?\d+),(-?\d+) rot (\d)', out)
             if not m or int(m[3]) != rot:

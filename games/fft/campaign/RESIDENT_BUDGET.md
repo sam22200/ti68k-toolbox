@@ -175,8 +175,22 @@ In increasing order of what they cost and what they buy:
 
 1. ~~Patch pucrunch's start address.~~ **Done**: 582 bytes, both features ship,
    476 free.
-2. **Move `game_scenario` to the companion block.** About 2500 bytes, room for
-   several features and for the monsters still missing. One ABI bump, about 25
-   exports, and a day that goes well or not at all. This is the next lever, and
-   after it there is no third: 65535 is the platform's wall for one image.
+2. ~~Move `game_scenario` to the companion block.~~ **Done 2026-12-14**, not
+   the way planned: a battle's cold load (chapter_load and the door's party,
+   monsters and objective) is an image of its own, `MOD_SCENARIO` 15
+   (`scenario_load.inc`), run from the view buffer since it calls RESOURCES,
+   PARTY and NATURE there. It reaches the core's names through one table
+   (`ScenRefs`, `module.h`) instead of ABI exports; the core's door
+   (`scen_call`, `fft.c`) recomposes the view afterwards. Same day, the Status
+   plate left the core for `MOD_SCREENS` (`status_header.inc`, UNIT_SHEET.md)
+   and the settings and DEBUG page for `MOD_CONFIG` 33. Real AMS (ti3ds-pc):
+
+   | | before | after |
+   |---|---|---|
+   | resident, packed | 45,816 | 44,105 |
+   | free at Orbonne's start | 11,210 | 14,112 |
+   | free at Gariland's start | 10,410 | 13,112 |
+
+   65535 is still the platform's wall for one image; the next room comes from
+   moving more cold code into images the same way.
 3. Anything that adds resident drawing code from here eats into the 476.

@@ -20,7 +20,8 @@
 // ways, Brave drives the physical reactions. CT closes the reach column, and only a battle
 // fills it. Experience was dropped for the room, with the user on 2026-11-22: it is the one
 // number here that no screen acts on.
-static const char *const us_label[US_N] = { "Lv", "HP", "MP",
+// no pointers: an image (SCREENS, MASTERY) has no relocations
+static const char us_label[US_N][4] = { "Lv", "HP", "MP",
     "PA", "MA", "AT", "Br", "Fa",
     "Mv", "Jp", "Sp", "JLv", "CT",
     "CE", "SE", "AE", "WE", "ME" };

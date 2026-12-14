@@ -34,10 +34,10 @@ static const u8 *contour_gfx;            // masks appended to the existing first
 #include "base.inc"
 #ifdef FFT_CHAPTER
 #include "identity_pool.h"
-#if MOD_CORE || MOD_PART(MOD_BODY)
+#if MOD_CORE || MOD_PART(MOD_BODY) || MOD_PART(MOD_SCENARIO)
 #include "monster_ko.h"                 // MOD_BODY draws the KO poses (companion.inc)
 #endif
-#if MOD_CORE || MOD_PART(MOD_BODY) || MOD_PART(MOD_PARTY)
+#if MOD_CORE || MOD_PART(MOD_BODY) || MOD_PART(MOD_PARTY) || MOD_PART(MOD_SCENARIO)
 #include "monster_body.h"               // MOD_BODY draws the wide bodies (companion.inc)
 #endif
 #endif
@@ -721,21 +721,7 @@ static u16 mod_call(u8 id,u8 op,u8 a);
 #define NAV_SINGLE_BYTES(n) ((u16)(((u16)(n)<<5)+((u16)(n)<<2)))
 static u8 *navbuf;
 static u16 nav_capacity;
-static u8 nav_reserve(u16 count,u8 upper)
-{
-    // Bit1 selects the live builder's proven8/16-link maximum. Diagnostic
-    // graph injection retains its wider16/32-link reserve with flags0/1.
-    u8 shift=(upper&1)?6:5;if(upper&2)shift--;u16 bytes=(u16)((count<<shift)+(count<<2));
-    if(bytes<NAV_FLOOR)bytes=NAV_FLOOR;     // the effect pool's block 1, above
-    if(bytes>nav_capacity) {
-        u8 *next=malloc(bytes);
-        if(!next)return 0;
-        if(navbuf)free(navbuf);
-        navbuf=next;nav_capacity=bytes;
-    }
-    W->eg=navbuf;W->via=(u8 (*)[4])(navbuf+(count<<shift));W->edge_shift=shift;
-    return 1;
-}
+#include "nav_reserve.inc"
 #ifdef FFT_MODULES
 static void grid_tables(void)
 {
@@ -3459,7 +3445,7 @@ static void attack_step(void)
 #ifdef FFT_MODULES
         u8 area,id=MOD_ACTION,op=0;
 #ifdef FFT_REACH_CONTOUR
-        if(st.dbg&DBG_GOD)mod_call(MOD_SCREENS,14,0);   // debug_battle.inc
+        if(st.dbg&DBG_GOD)mod_call(MOD_CONFIG,14,0);   // debug_battle.inc
 #endif
         area=W->cast.phase==CAST_BATCH_READY;
         if(st.abil==NO_ABIL||(st.abil<512&&(abilities[st.abil].flags&AF_CHARGE))){id=MOD_WEAPON;op=1;}
@@ -4372,8 +4358,6 @@ static void draw_hand(s16 x, s16 y);
 static void copy_box(const u16 *l, const u16 *d, u8 x, u8 y, u8 words, u8 rows);
 static void gauge(s16 x, s16 y, u16 v, u16 max, u8 color, u8 width);
 static void unit_card_battle(u8 i,u8 layout,u8 part,u8 context);
-static void status_header(u8 i,u8 tab,u8 slots);  // the plate and the sheet's tab bar
-                                                 // (unit_sheet.inc), in MOD_CORE
 static u8 area_paint(u8 who);
 
 static u16 special(u8 a,u8 t,AbId ab,u8 query);
@@ -4388,6 +4372,9 @@ static u16 morph_bits(u8 r);
 static u8 morph_first(void);
 static const KoCtx ko_ctx={&ko_gfx,&acache,&ac_key,&ac_age,cover_bytes,object_frame,morph_bits,morph_first,&ac_live};
 #endif
+#endif
+#if defined(FFT_CHAPTER) && defined(FFT_FX_BAKED)
+static const u8 *fx_index(u16 *count);   // fx_bank.h, below: MOD_CONFIG's DEBUG list
 #endif
 #include "module_defaults.inc"
 // Copies image id into dst (the zone, or the companion's block) and binds its context.
@@ -5922,10 +5909,36 @@ void game_init(void)
 }
 
 // chapter c's banks, sizes and tables (1: ready); its work memory starts afresh
-#ifndef FFT_MODULES
+#ifdef FFT_MODULES
+// THE COLD LOAD IS MOD_SCENARIO'S (scenario_load.inc, 2026-12-14): copied into the view buffer
+// and run there -- it calls RESOURCES, PARTY and NATURE in the zone -- with the resident names
+// it writes behind one table. The view and the scene are composed again afterwards.
+static const ScenRefs scen_refs={&W,&sbuf,&scene_capacity,&scene_shifts,&vbuf,&acache,
+    &cgfx,&igfx,&ugfx,&cdesc,&contour_gfx,&ko_gfx,body_gfx,
+#ifdef FFT_ACTOR_BANK
+    abank,
+#else
+    RT_NULL,
+#endif
+    &chapter_now,&encounter_units,&mod_id,&story_after,&map_w,&map_h,
+    &map_n,&sc_bytes,&sc_plane,&sc_h,&sc_top,&unit_defs,&map_tiles,&scene_l,&scene_d,
+    mod_call,(void *(*)(u8))mod_context,resource_file,&navbuf,&nav_capacity};
+// op 1: chapter_load(a); 2: the party, monsters and objective of door a (0xFF: no); 3: the objective
+static u8 scen_call(u8 op,u8 a)
+{
+    const u8 *m=mod_images[MOD_SCENARIO];u8 r;
+    if(!vbuf)return op==1?0:0xFF;
+    mod_install(MOD_SCENARIO,vbuf);
+    ((ModCtx *)(vbuf+RD16(m,4)))->scen_refs=&scen_refs;
+    r=(u8)((u16 (*)(u8,u8))(vbuf+RD16(m,2)))(op,a);
+    vbuf_rot=scene_rot=0xFF;                   // the image overwrote the view
+    return r;
+}
+#define chapter_load(c) scen_call(1,(c))
+#define objective_bind() scen_call(3,0)       // opening.inc
+#else
 #include "chapter_validate.h"
 #include "chapter_files.inc"
-#endif
 static u8 chapter_load(u8 c)
 {
     u16 i;
@@ -5934,22 +5947,8 @@ static u8 chapter_load(u8 c)
     W = RT_NULL; igfx = RT_NULL; chapter_now = 0; encounter_units = 0; contour_gfx = RT_NULL;ko_gfx=RT_NULL;memset(body_gfx,0,sizeof body_gfx);
     scene_l=scene_d=RT_NULL;
     if (!vbuf || !acache || !cgfx) return 0;
-#ifdef FFT_MODULES
-    // A cold load resets transient inputs; the image adopts the reset names above.
-    mod_id=0; // cdesc/igfx change; never reuse the previous chapter's binding
-    mod_call(MOD_RESOURCES,255,0);mod_context(MOD_RESOURCES)->scene_request=&request;
-    i=mod_call(MOD_RESOURCES,10,c);
-    {
-        const ModCtx *m=mod_context(MOD_RESOURCES);
-        contour_gfx=m->contour_gfx; ugfx=m->chapter_ugfx; cdesc=m->cdesc; igfx=m->igfx;
-        encounter_units=m->unit_count; map_w=m->map_w; map_h=m->map_h; map_n=m->map_n;
-        sc_h=m->sc_h; sc_top=m->sc_top; sc_bytes=m->sc_bytes;sc_plane=m->sc_plane;
-        unit_defs=m->unit_defs; map_tiles=m->map_tiles;
-    }
-#else
     {char letter=chapter_route(c);i=letter?chapter_files(letter):0;
      if(i&&!scene_replace(&request,2U*SC_PLANE,monster_shift_slots()))i=0;}
-#endif
     if(!i){igfx=RT_NULL;return 0;}
     {u16 size;ko_gfx=resource_file("ffko",&size);
      if(ko_gfx&&!monster_ko_valid(ko_gfx,size)){ko_gfx=RT_NULL;igfx=RT_NULL;return 0;}
@@ -5959,13 +5958,7 @@ static u8 chapter_load(u8 c)
           name[3]=(char)('b'+b);
           body_gfx[b]=resource_file(name,&size);
           if(body_gfx[b]){
-#ifdef FFT_MODULES
-              ModCtx *ctx;mod_call(MOD_PARTY,255,0);ctx=mod_context(MOD_PARTY);
-              ctx->art_bank=body_gfx[b];ctx->art_size=size;
-              if(mod_call(MOD_PARTY,16,0))continue;
-#else
               if(monster_body_valid(body_gfx[b],size))continue;
-#endif
               memset(body_gfx,0,sizeof body_gfx);ko_gfx=RT_NULL;igfx=RT_NULL;return 0;}}}}
 #ifdef FFT_ACTOR_BANK
     if(ko_gfx){u16 k;u32 total=0;
@@ -5973,7 +5966,6 @@ static u8 chapter_load(u8 c)
         if(total>=32768U-256){ko_gfx=RT_NULL;igfx=RT_NULL;return 0;}}
 #endif
     surface=cdesc+i;
-#ifndef FFT_MODULES
     story_after = 0;
     if(flow_bank&&CD(LOCATION)==7)story_after=1;
     if (CD(MAP_SCRIPT))
@@ -5985,29 +5977,21 @@ static u8 chapter_load(u8 c)
     sl_l = slope_pc;
 #endif
     sl_m = sl_l + SLOPE_ROWS; sc_l = sl_m + SLOPE_ROWS; sc_m = sc_l + SLOPE_ROWS;
-#endif
     W = (Work *)(sbuf + scene_capacity);
     memset(W, 0, sizeof(Work) + (u16)scene_shifts * sizeof(BodyShift));
     W->bshift = (BodyShift *)(W + 1); W->bshift_n = scene_shifts;
     if(!nav_reserve(MAP_N,2)){W=RT_NULL;igfx=RT_NULL;encounter_units=0;return 0;}
     W->surface=surface+SURFACE_HEADER;
     W->surface_flags=surface[3]=='2'?SURFACE_TERRAIN:0;
-#ifdef FFT_MODULES
-    mod_id=0;mod_call(MOD_RESOURCES,255,0);mod_context(MOD_RESOURCES)->chapter_story_after=&story_after;
-    mod_call(MOD_RESOURCES,20,0);         // rebinds to this chapter's Work/map first
-#else
     chapter_grid();
-#endif
     movement_profile();
     edges(3);                                  // Gariland's units all have Jump 3
     scene_l = sbuf; scene_d = sbuf + SC_PLANE;
     scene_rot = vbuf_rot = 0xFF;
-#ifdef FFT_MODULES
-    mod_id = 0;                                // the modules' context: this chapter's
-#endif
     chapter_now = (u8)(c + 1);
     return 1;
 }
+#endif
 #else
 void game_init(void)
 {
@@ -6163,22 +6147,14 @@ static u8 aim(AbId ab)
 #include "aim_menu.inc"
 #endif
 
-#ifdef FFT_CHAPTER
-#ifndef FFT_MODULES
+#if defined(FFT_CHAPTER) && !defined(FFT_MODULES)   // (modules: MOD_SCENARIO's scen_party)
 #include "objective_load.inc"
 #include "guest_load.inc"
-#endif
 static u8 objective_bind(void)
 {
-#ifdef FFT_MODULES
-    u8 ok=(u8)mod_call(MOD_RESOURCES,16,(u8)(chapter_now-1));
-    if(ok&2)mod_call(MOD_PARTY,15,0);
-    if(ok)ok=(u8)mod_call(MOD_RESOURCES,15,(u8)(chapter_now-1));
-#else
     u8 ok=guest_load((u8)(chapter_now-1));
     if(ok&2)guests_restore();
     if(ok)ok=objective_load((u8)(chapter_now-1));
-#endif
     if(!ok){W=RT_NULL;igfx=RT_NULL;return 0;}
     return 1;
 }
@@ -6228,8 +6204,8 @@ void game_scenario(u16 n)
     rand_seed(rt_seed);
 #ifdef FFT_CHAPTER
 #ifdef FFT_MODULES
-    save_view_find();manual=(u8)mod_call(MOD_PARTY,13,(u8)n);
-    if(W->nature_units)mod_call(MOD_NATURE,1,0);
+    save_view_find();manual=scen_call(2,(u8)n);   // the party, monsters and objective
+    if(manual==0xFF)return;
 #ifdef FFT_CONTOUR_DEFAULT
     st.reach_contour=1;
 #endif
@@ -6241,7 +6217,9 @@ void game_scenario(u16 n)
     for (bag_i = 0; bag_i < NBAG; bag_i++) st.bag[BAG_SLOT(bag_i)] = bag_init[bag_i];
 #endif
 #ifdef FFT_CHAPTER
+#ifndef FFT_MODULES
     if(!objective_bind())return;
+#endif
     if(manual){cam_target(&st.camx,&st.camy);map_start(0);return;}
 #endif
 #ifndef FFT_CHAPTER
@@ -7382,6 +7360,9 @@ static void battle_card_text(s16 x,s16 y,const char *s,u8 color,s16 limit,u8 con
 #define US_PAGES
 #endif
 #include "unit_sheet.inc"
+#if !defined(FFT_MODULES) && !defined(FFT_MODULE)
+#include "status_header.inc"            // with modules: SCREENS' and MASTERY's own copies
+#endif
 
 
 static void unit_card_battle(u8 i,u8 layout,u8 part,u8 context)
@@ -7417,73 +7398,6 @@ static void unit_card_battle(u8 i,u8 layout,u8 part,u8 context)
     }
 }
 
-// The battle fills the campaign's own unit plate (../unit_sheet.inc), so a unit reads the
-// same here as in the management sheet, in Formation and on the deployment screen. What the
-// battle has and a saved roster has not -- live HP and MP against their maxima, and CT --
-// the snapshot carries too; what it lacks it simply leaves blank.
-static u8 status_item_evade(const Unit *u, u8 slot)
-{ return u->eq[slot] == 255 ? 0 : items[u->eq[slot]].sev; }
-static u8 status_magic_evade(const Unit *u)
-{
-#ifdef FFT_CHAPTER
-    u8 k, m = 0;                      // the magic evade a chapter packs into the item's tag
-    for (k = 0; k < EQ_N; k++) if (u->eq[k] != 255)
-        m = (u8)(m + ((items[u->eq[k]].pad >> ITEM_MAGIC_SHIFT) & ITEM_MAGIC_MASK));
-    return m;
-#else
-    (void)u; return 0;                // the tech demo's item table carries none
-#endif
-}
-// The sheet's own three tabs, in the order a battle wants them: what it carries first.
-// The core draws the plate and the bar; the page body under them belongs to the screens
-// module, beside draw_status -- both of its pages are the management sheet's own renderers.
-static const char *const status_tabs[3] = { "Eqp.", "Abil.", "Status" };
-// The plate and the tab bar are built on separate frames (draw_status): together with
-// the sheet's own first render they came to 476,894 cycles, over the 360k budget, and
-// the plate is 196,704 of that. status_header keeps both for the module table.
-static void status_plate(u8 i)
-{
-    const Unit *u = &st.unit[i];
-    UnitSheet sheet, *d = &sheet;
-    u8 gfx = u->gfx;
-#ifdef FFT_CHAPTER
-    gfx = GFX_PORTRAIT(gfx); d->job = JOB_NAME(u->job);
-    d->portrait = identity_portrait(pgfx, pgfx[UI_PORTRAITS + gfx]);
-#else
-    d->job = GFX_CHEMIST(gfx) ? "Chemist" : "Squire";
-    d->portrait = igfx + UI_PORTRAITS + (u16)gfx * 348;
-#endif
-    d->name = unit_name(i);
-    d->shown = US_ALL;
-    d->max_hp = u->max_hp; d->max_mp = u->max_mp;
-    d->v[US_LV] = u->level;  d->v[US_HP] = u->hp;     d->v[US_MP] = u->mp;
-    d->v[US_PA] = u->pa;     d->v[US_MA] = u->ma;
-    d->v[US_AT] = u->eq[EQ_WEAPON] == 255 ? 0 : items[u->eq[EQ_WEAPON]].wp;
-    d->v[US_BRAVE] = u->brave; d->v[US_FAITH] = u->faith;
-    d->v[US_MOVE] = u->move; d->v[US_JUMP] = u->jump; d->v[US_SPEED] = u->sp;
-    d->v[US_JLV] = job_level(u); d->v[US_CT] = u->ct;
-    d->v[US_CEV] = jobs[u->job].cev;
-    d->v[US_SEV] = status_item_evade(u, EQ_SHIELD);
-    d->v[US_AEV] = status_item_evade(u, EQ_ACC);
-    d->v[US_WEV] = status_item_evade(u, EQ_WEAPON);
-    d->v[US_MEV] = status_magic_evade(u);
-    unit_sheet_plate(d, 0, 0);
-}
-static void status_bar(u8 tab, u8 slots)
-{
-    unit_sheet_tabs(US_PLATE_H, status_tabs, 3, tab, 0);
-    // The keys live at the bar's free right end, which frees the whole body for the page.
-    ui_text(108, US_PLATE_H + 1, slots ? "2nd ESC" : "ESC back", C_LGRAY, 158);
-}
-// draw_status calls this twice, and W->status_n says which piece is due: the tab bar on
-// the sheet's first chunk (status_n 1), the plate on its third (status_n 3). Splitting it
-// here rather than at the call keeps one symbol in the module table -- draw_status is
-// compiled into the SCREENS image and reaches the core only through it.
-static void status_header(u8 i, u8 tab, u8 slots)
-{
-    if (W->status_n > 2) { status_plate(i); return; }
-    status_bar(tab, slots);
-}
 
 
 #if defined(__m68k__) && defined(FFT_REACH_CONTOUR)
@@ -7881,7 +7795,11 @@ static const char *const equip_labels[5] = { "Head", "Body", "Accessory", "Weapo
 #include "campaign/data/slot_icons.h"   // the source's own slot pictograms
 #define US_PAGES
 #endif
+#include "portrait32.inc"
+#define US_PORTRAIT(p,x,y) portrait32(p,x,y)
+#define US_WIDTH(t) ui_width(t)
 #include "unit_sheet.inc"
+#include "status_header.inc"            // the plate and the tab bar (out of the resident)
 #endif
 #if !MOD_CORE && defined(__m68k__) && defined(FFT_REACH_CONTOUR)
 #define st_names CONTOUR_REF_st_names
@@ -8149,10 +8067,6 @@ static void draw_status(void)
     } else status_hand_live = 0;
 }
 #if !MOD_CORE
-#if defined(FFT_CHAPTER) && defined(FFT_REACH_CONTOUR)
-#include "config.inc"
-#endif
-
 #include "menu_input.inc"
 u16 mod_entry(u8 op,u8 a)
 {
@@ -8163,13 +8077,33 @@ u16 mod_entry(u8 op,u8 a)
     if(op==8){move_cursor((s8)M.cast_actor,(s8)M.cast_ref);return 0;}
     if(op==9)return face_of((s8)M.cast_actor,(s8)M.cast_ref);
 #if defined(FFT_CHAPTER) && defined(FFT_REACH_CONTOUR)
-    if(op==2)return config_update();
-    if(op==3){config_draw();return 0;}
     if(op==4){status_keys();return 0;}
-    if(op==14){debug_hit();return 0;}
 #endif
     draw_status();return 0;
 }
+#endif
+#endif
+// The settings and the DEBUG page (MOD_CONFIG, 2026-12-14): their own image, so SCREENS can
+// carry the Status sheet's plate and tab bar instead of the resident (campaign/SURFACE_FX.md)
+#if !MOD_CORE && MOD_PART(MOD_CONFIG)
+#if defined(FFT_CHAPTER) && defined(FFT_REACH_CONTOUR)
+#include "config.inc"
+u16 mod_entry(u8 op, u8 a)
+{
+    (void)a;
+    if (op == 2) return config_update();
+    if (op == 3) { config_draw(); return 0; }
+    debug_hit(); return 0;                       // 14
+}
+#else
+u16 mod_entry(u8 op, u8 a) { (void)op; (void)a; return 0; }
+#endif
+#endif
+#if !MOD_CORE && MOD_PART(MOD_SCENARIO)        // a battle's cold load (scenario_load.inc)
+#ifdef FFT_CHAPTER
+#include "scenario_load.inc"
+#else
+u16 mod_entry(u8 op, u8 a) { (void)op; (void)a; return 0; }
 #endif
 #endif
 #if !MOD_CORE && MOD_PART(MOD_MASTERY)         // the job mastery's image (mastery.inc)

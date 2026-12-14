@@ -45,23 +45,31 @@ static u8 config_fx(u8 k)
 
 // The hidden DEBUG page's "Cast action" (debug_battle.inc): the page names the unit and the
 // entry, and answers DEBUG_CAST; the turn and the reach are done HERE, because `aim` belongs to
-// the core (MOD_MOVEMENT) and SCREENS cannot call it. A unit of any team may be handed the turn:
+// the core (MOD_MOVEMENT) and MOD_CONFIG cannot call it. A unit of any team may be handed the turn:
 // the clock then ends on it, as it would have on its own turn.
 #define DEBUG_CAST 2
-#if defined(FFT_CHAPTER) && MOD_CORE
+#ifdef FFT_CHAPTER
+#if !defined(FFT_MODULES)     // one piece, or MOD_CONFIG's image (2026-12-14: out of the resident)
+#ifndef FXI_ENTRY
+#define FXI_ENTRY 12                    // fx_bank.h: an index entry's bytes
+#endif
 // Entry k of a unit's debug action list: Attack, its command's abilities, its Secondary's,
 // and then EVERY ability the effect index names. That tail is what makes the page useful for
 // the effects: Orbonne's eleven units know ONE Sword Art between them, so the other ten banks
 // could not be put on screen at all. An ability nobody learned casts all the same -- the page
 // skips `can_use` on purpose, and `skill_range` reads the ability table, not what the unit
-// learned. The list is the CORE's because `ffex` is (fx_bank.h) and SCREENS has no
-// `resource_file`; an ability that is both learned and indexed simply appears twice.
+// learned. `ffex` is the core's (fx_bank.h): MOD_CONFIG reads it through `fx_index` (ModCtx);
+// an ability that is both learned and indexed simply appears twice.
 static u16 debug_action(u8 who, u8 k, u8 *count)
 {
     u8 n1 = (u8)known(who, 255), n2 = (u8)known2(who, 255), n3 = 0;
-#ifdef FFT_FX_BAKED
+#if defined(FFT_FX_BAKED) || defined(FFT_MODULE)
     u16 nfx = 0;
+#ifdef FFT_MODULE
+    const u8 *e = M.fx_index ? M.fx_index(&nfx) : RT_NULL;
+#else
     const u8 *e = fx_index(&nfx);
+#endif
     n3 = (u8)nfx;
 #endif
     *count = (u8)(1 + n1 + n2 + n3);
@@ -70,25 +78,15 @@ static u16 debug_action(u8 who, u8 k, u8 *count)
     if (k < n1) return known(who, k);
     k = (u8)(k - n1);
     if (k < n2) return known2(who, k);
-#ifdef FFT_FX_BAKED
+#if defined(FFT_FX_BAKED) || defined(FFT_MODULE)
     k = (u8)(k - n2);
     if (e && k < n3) { const u8 *r = e + (u16)FXI_ENTRY * k; return (u16)((u16)r[0] << 8 | r[1]); }
 #endif
     return NO_ABIL;
 }
 
-#ifdef FFT_MODULES
-// SCREENS draws the entry and stores it on ENTER, so the core hands it over in the module's
-// own context -- before the input AND before the drawing, since the row moves in between.
-// Only while the cast page is up: this loads the image, and an ordinary frame must not.
-static void debug_publish(void)
-{
-    ModCtx *c; u8 n; u16 ab = debug_action(st.dbg_act, st.dbg_row, &n);
-    mod_call(MOD_SCREENS, 255, 0); c = mod_context(MOD_SCREENS);
-    c->cast_ability = ab; c->cast_ref = n;
-}
 #endif
-
+#if MOD_CORE
 static void debug_cast_begin(void)
 {
     Unit *u = &st.unit[st.dbg_act];
@@ -102,6 +100,7 @@ static void debug_cast_begin(void)
     hl_seq++;
 }
 #endif
+#endif   // FFT_CHAPTER
 
 
 #ifdef FFT_MODULES
@@ -123,10 +122,7 @@ static u8 config_update(void)
         && !input_released(K_C)                      // ... until it is let go
 #endif
         ) return 0;
-#ifdef FFT_CHAPTER
-    if (st.config == 4) debug_publish();         // the entry the page is standing on
-#endif
-    r = (u8)mod_call(MOD_SCREENS,2,0);
+    r = (u8)mod_call(MOD_CONFIG,2,0);
 #ifdef FFT_CHAPTER
     if (r == DEBUG_CAST) { debug_cast_begin(); return 1; }
 #endif
@@ -134,10 +130,7 @@ static u8 config_update(void)
 }
 static void config_draw(void)
 {
-#ifdef FFT_CHAPTER
-    if (st.config == 4) debug_publish();         // ...again: the input above may have moved it
-#endif
-    mod_call(MOD_SCREENS,3,0);
+    mod_call(MOD_CONFIG,3,0);
 }
 #else
 #ifdef FFT_CHAPTER

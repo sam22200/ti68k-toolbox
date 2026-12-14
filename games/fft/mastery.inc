@@ -24,7 +24,10 @@
 // (the source's ABILITY_LIST_ENTRY_DISABLED).
 #define US_TEXT(x,y,t,c,l) ui_text(x,y,t,c,l)
 #define US_WIDTH(t) ui_width(t)
+#include "portrait32.inc"
+#define US_PORTRAIT(p,x,y) portrait32(p,x,y)
 #include "unit_sheet.inc"
+#include "status_header.inc"            // the plate and the tab bar, this image's own copy
 #include "item_help.inc"
 static const u8 *jm_mg;                 // ffmg, read in place (the battle's status_icon does too)
 #define JM_JOB(c) (jm_mg + RD16(jm_mg, 2) + (u16)(c) * 32)
@@ -183,7 +186,7 @@ static void mastery_detail(const SaveUnit *s)
     }
 }
 // Its picture (op 1): composed once into the sheet's planes, a part a frame -- the tab bar,
-// the list, the plate (the resident's status_header), [MODE]'s detail -- then only shown, with
+// the list, the plate (status_header.inc), [MODE]'s detail -- then only shown, with
 // the glove on its row.
 static void mastery_draw(void)
 {
