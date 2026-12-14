@@ -32,6 +32,7 @@ typedef struct {
     const u8 *(*object_frame)(u8 i);
     u16 (*morph_bits)(u8 r);
     u8 (*morph_first)(void);
+    u8 *ac_live;                        // the pose cache's live entries (surface.inc lends the rest)
 } KoCtx;
 typedef struct {
     u16 sig;                            // MOD_SIG, from the module's own build
@@ -298,6 +299,7 @@ ModCtx M = { MOD_SIG };                 // in the image (tools/module.py: one se
 #define acache (*M.ctx_ko->acache)
 #define ac_key (*M.ctx_ko->ac_key)
 #define ac_age (*M.ctx_ko->ac_age)
+#define ac_live (*M.ctx_ko->ac_live)
 #define cover_bytes M.ctx_ko->cover_bytes
 #define object_frame M.ctx_ko->object_frame
 #define morph_bits M.ctx_ko->morph_bits

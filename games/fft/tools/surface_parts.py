@@ -15,11 +15,14 @@ statics alone. The resident's door copies in the parts the battle's draw needs
                     tables every part reads in place (surface_fx.data_blob). Each within the
                     bank budget. (Not ffsp: the scene pools' name, chapter_resources.py.)
   data/surface_parts.h  SURF_PARTS, SURF_FX_PART (each effect's part, 0: baked, no code),
-                  SURF_PART_EDGE/NEAR/ZPTS/ZONE/SPOT (the mask parts)
+                  SURF_FX_SPR (its part calls the sprite part), SURF_PART_EDGE/NEAR/ZPTS/ZONE/
+                  SPOT/SPR (the mask parts)
 
-Part 6 is the battle-start draw (surface_pick.inc), copied in for the draw only. A part is the effects sharing one case of surface_fx.inc's surf_draw (they share their code),
+Part 7 is the battle-start draw (surface_pick.inc), copied in for the draw only. A part is the effects sharing one case of surface_fx.inc's surf_draw (they share their code),
 the falls (59c, 59e with their lists), or one mask. Their kernels are compiled into each part
-that uses them (the base exports none): a battle's few parts are small.
+that uses them (the base exports none): a battle's few parts are small -- but the sprite rows'
+blitter (surf_spr_rows, ~1 KB that most effects' parts carried each) is part 6 of its own
+(2026-12-14), installed once for every effect whose part calls it.
 
     surface_parts.py [--header-only] [--report]
 """
@@ -38,9 +41,10 @@ sys.path.insert(0, str(HERE))
 import module as M  # noqa: E402
 import surface_fx  # noqa: E402
 
-MASKS = ('EDGE', 'NEAR', 'ZPTS', 'ZONE', 'SPOT')            # parts 1..5, in this order
+MASKS = ('EDGE', 'NEAR', 'ZPTS', 'ZONE', 'SPOT', 'SPR')     # parts 1..6, in this order (SPR: the
+                                                            # sprite rows' blitter, surface_fx.inc)
 BANKS = ('ffsurf1', 'ffsurf2')                              # surface_door.inc's names
-PICK = len(MASKS) + 1                                       # the battle-start draw: part 6
+PICK = len(MASKS) + 1                                       # the battle-start draw: part 7
 ALL_HAS = MASKS + ('SHORE', 'FALLS')
 
 
@@ -82,7 +86,8 @@ def plan():
     return parts
 
 
-def header(parts, num):
+def header(parts, num, spr=()):
+    """spr: the parts whose code calls the sprite part (their asm names SURF_USES_SPR)."""
     count = max(num.values()) + 1
     fx_part = [0] * count                                   # baked: no code, nothing to install
     for k, (_, fx, _) in enumerate(parts, 1):
@@ -93,6 +98,8 @@ def header(parts, num):
              '#define SURF_PARTS %d' % len(parts)]
     lines += ['#define SURF_PART_%s %d' % (m, k) for k, m in enumerate(MASKS + ('PICK',), 1)]
     lines.append('static const u8 SURF_FX_PART[%d] = { %s };' % (count, ', '.join(map(str, fx_part))))
+    lines.append('static const u8 SURF_FX_SPR[%d] = { %s };   // 1: its part calls the sprite part'
+                 % (count, ', '.join('1' if k in spr else '0' for k in fx_part)))
     return '\n'.join(lines) + '\n'
 
 
@@ -131,7 +138,7 @@ def build(k, flags, d):
         image += b'\0'
     stored = image.rstrip(b'\0')
     stored += bytes(len(stored) & 1)
-    return addr['surf_part'], len(image), stored
+    return addr['surf_part'], len(image), stored, 'SURF_USES_SPR' in asm.read_text()
 
 
 def banks(records, blob):
@@ -180,6 +187,9 @@ def main():
             return build(k, part_flags(k, fx, masks, num), d)
         with ThreadPoolExecutor(8) as ex:
             records = list(ex.map(one, enumerate(parts, 1)))
+    spr = {k for k, r in enumerate(records, 1) if r[3]}
+    write_changed(CAMPAIGN / 'data/surface_parts.h', header(parts, num, spr).encode())
+    records = [r[:3] for r in records]
     if a.report:
         for k, ((name, _, _), (_, size, stored)) in enumerate(zip(parts, records), 1):
             print('%3d %-24s %5d RAM %5d archived' % (k, name, size, len(stored)))

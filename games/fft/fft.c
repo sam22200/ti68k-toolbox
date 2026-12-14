@@ -4386,7 +4386,7 @@ static u32 cover_bytes(s16 y, s16 b0, u8 depth, u8 n, u8 *tail);
 static const u8 *object_frame(u8 i);
 static u16 morph_bits(u8 r);
 static u8 morph_first(void);
-static const KoCtx ko_ctx={&ko_gfx,&acache,&ac_key,&ac_age,cover_bytes,object_frame,morph_bits,morph_first};
+static const KoCtx ko_ctx={&ko_gfx,&acache,&ac_key,&ac_age,cover_bytes,object_frame,morph_bits,morph_first,&ac_live};
 #endif
 #endif
 #include "module_defaults.inc"

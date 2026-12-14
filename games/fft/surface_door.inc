@@ -8,19 +8,23 @@
 // for the masks (surface.inc surf_begin). A map whose image or masks do not fit plays without
 // them: the block is given back at once and not asked for again until the forcing changes.
 // Included by fft.c with FFT_SURFACE and FFT_MODULES, after the companion's loader.
-static u8 *surf_img;                     // the image's copy, 0: none
+static u8 *surf_img;                     // the image's heap copy, 0: none
+static u8 *surf_run;                     // where it runs: the zone while it sets up, then surf_img
+static u32 surf_ikey;                    // the forcing it was set up with (a change sets it up again)
 static const Work *surf_tried;           // ...the battle and forcing last refused
 static u32 surf_tkey;
 static u8 surf_rain_on;                  // the draw makes it rain (rain.inc, fft.c)
 #define SURF_RAINING() (surf_img && surf_rain_on)
-#define SURF_RESET() (surf_img = RT_NULL, surf_tried = RT_NULL)
+static u8 surf_lend;                     // op 1's argument: the water tiles may go into the pose
+                                         // cache's tail (surface.inc surf_begin, which gives it back)
+#define SURF_RESET() (surf_img = surf_run = RT_NULL, surf_tried = RT_NULL, ac_live = AC_N)
 
 static u16 surf_call2(u8 op, u8 a)
 {
     const u8 *m = mod_images[MOD_SURF];
-    ModCtx *x = (ModCtx *)(surf_img + RD16(m, 4));
+    ModCtx *x = (ModCtx *)(surf_run + RD16(m, 4));
     x->ctx_vbuf = vbuf; x->ctx_vplane = vplane;   // (the depth the masks read)
-    return ((u16 (*)(u8, u8))(surf_img + RD16(m, 2)))(op, a);
+    return ((u16 (*)(u8, u8))(surf_run + RD16(m, 2)))(op, a);
 }
 #define surf_call(op) surf_call2(op, 0)
 
@@ -30,14 +34,14 @@ static u16 surf_call2(u8 op, u8 a)
 // tables' offset, then an offset per part; a part: entry, RAM size, stored size, its bytes).
 // Part k is copied into a block of its own, its statics cleared, and written in the base's
 // surf_box at index a (op 5: where, from its context); the base gives the blocks back.
-#define SURF_DOOR_WANT 14                // surface.inc SURF_WANT (checked there)
-#define SURF_DOOR_PICK 6                 // surface_parts.h SURF_PART_PICK
+#define SURF_DOOR_WANT 15                // surface.inc SURF_WANT (checked there)
+#define SURF_DOOR_PICK 7                 // surface_parts.h SURF_PART_PICK
 #define SURF_DOOR_KEEP 256               // free RAM a part must leave (check_fx_limits FLOOR 128)
 static void surf_part_in(u8 k, u8 a)
 {
     static const char bank[2][8] = { "ffsurf1", "ffsurf2" };
     const u8 *m = mod_images[MOD_SURF];
-    u8 **box = (u8 **)(surf_img + RD16(m, 4) + surf_call(5)), b;
+    u8 **box = (u8 **)(surf_run + RD16(m, 4) + surf_call(5)), b;
     for (b = 0; b < 2; b++) {
         const u8 *f = rt_file(bank[b], RT_NULL), *r;
         u16 size, stored;
@@ -45,9 +49,14 @@ static void surf_part_in(u8 k, u8 a)
         if (!f || k < RD16(f, 2) || k >= RD16(f, 2) + RD16(f, 3)) continue;
         r = f + RD16(f, 5 + k - RD16(f, 2));
         size = RD16(r, 1); stored = RD16(r, 2);
-        if (!(blk = malloc(size + SURF_DOOR_KEEP))) return;   // (no RAM: the base leaves its effects out,
-        free(blk);                                           // and the battle keeps some air)
-        if (!(blk = malloc(size))) return;
+        if ((blk = malloc(size + SURF_DOOR_KEEP)) != RT_NULL) {   // (and the battle keeps some air)
+            free(blk);
+            if (!(blk = malloc(size))) return;
+        } else {                         // no RAM: on the second try the pose cache's tail, if the
+            u8 e = (u8)surf_call2(8, (u8)((size + 15) >> 4));   // tiles left it (op 8: 16-byte units)
+            if (!e) return;              // (the base leaves its effects out)
+            blk = (u8 *)acache[e];
+        }
         fcopy(blk, r + 6, stored);
         memset(blk + stored, 0, size - stored);
         box[a] = blk; box[SURF_DOOR_WANT + a] = blk + RD16(r, 0);
@@ -57,7 +66,23 @@ static void surf_part_in(u8 k, u8 a)
 
 static void surf_free(void)
 {
-    if (surf_img) { surf_call(2); free(surf_img); surf_img = RT_NULL; }
+    if (surf_img) { surf_call(2); free(surf_img); surf_img = surf_run = RT_NULL; }
+}
+
+static u16 surf_load(void)              // op 1, the battle-start draw and the parts: the base's word
+{                                        // (bit 1: the setup code is there, the image in the zone)
+    u16 r = surf_call2(1, surf_lend | 2);
+    if (r & 8) {                         // the battle-start draw: its part for the draw only
+        surf_part_in(SURF_DOOR_PICK, 0);
+        surf_call(6);
+        r = surf_call2(1, surf_lend | 2);
+    }
+    if (r & 4) {                         // the parts the draw needs, then the base binds them
+        u8 a, k;
+        for (a = 0; (k = (u8)surf_call2(3, a)) != 0; a++) surf_part_in(k, a);
+        r = surf_call(4);
+    }
+    return r;
 }
 
 static void surf_frame(void)
@@ -67,27 +92,36 @@ static void surf_frame(void)
                | (u32)(st.scenery & SCENERY_DESIGN) << 24;   // (surface.inc SURF_KEY)
     u16 r;
     if (!m) return;
-    if (surf_img && ((ModCtx *)(surf_img + RD16(m, 4)))->w != W) surf_free();
+    if (surf_img && (((ModCtx *)(surf_img + RD16(m, 4)))->w != W || surf_ikey != want)) surf_free();
     if (!surf_img) {
+        // SET UP IN THE ZONE (2026-12-13, campaign/SURFACE_FX.md "RAM"): the image runs its setup
+        // from the module zone, free while a battle starts (the next mod_call installs its own
+        // again: mod_id 0), then only what the frames run, up to `surf_cold` (op 10, tools/module.py),
+        // goes into its heap block, taken first: the setup code (~2.6 KB) costs the heap nothing.
+        u16 cut;
         if (surf_tried == W && surf_tkey == want) return;
         surf_tried = W; surf_tkey = want;
         if (!st.dbg_surf && !CD(SURF_FX)) return;
-        if (!(surf_img = malloc(RD16(m, 3)))) return;
-        mod_install(MOD_SURF, surf_img);
-    }
-    r = surf_call(1);
-    if (r & 8) {                         // the battle-start draw: its part for the draw only
-        surf_part_in(SURF_DOOR_PICK, 0);
-        surf_call(6);
-        r = surf_call(1);
-    }
-    if (r & 4) {                         // the parts the draw needs, then the base binds them
-        u8 a, k;
-        for (a = 0; (k = (u8)surf_call2(3, a)) != 0; a++) surf_part_in(k, a);
-        r = surf_call(4);
-    }
+        for (surf_lend = 0;; surf_lend = 1) {   // the set; again with the tiles lent when the
+            u16 got;                     // RAM left effects out (op 7: named, kept)
+            mod_id = 0; surf_run = (u8 *)mod_zone;
+            mod_install(MOD_SURF, surf_run);
+            cut = (u16)(RD16(m, 4) + surf_call(10));
+            if (!(surf_img = malloc(cut))) return;
+            r = surf_load();
+            if (surf_lend) break;
+            got = r ? surf_call(7) : 0;
+            if (r && (u8)got == (u8)(got >> 8)) break;
+            surf_free();
+        }
+        if (r) {                         // the frames' part moves; the parts learn its context
+            memcpy(surf_img, surf_run, cut);
+            surf_run = surf_img; surf_ikey = want;
+            surf_call(9);
+        }
+    } else r = surf_call2(1, 0);
     if (!r) {                            // nothing this build carries, or no room for the masks
-        free(surf_img); surf_img = RT_NULL;
+        surf_free();
         surf_tried = W; surf_tkey = want;
     }
     surf_rain_on = (u8)(r >> 1 & 1);

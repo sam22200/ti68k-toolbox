@@ -121,13 +121,10 @@ static void k_rowshift(const u8 *mask, u8 y0, u8 y1, s16 amp, u16 phase)
 // under a shape that travels (surf_ct_under): the plane's pixels (check_surface_fx.c compares
 // both cuts in the four views). surf_pan: the camera moves, a SN_PAN effect is degraded (one
 // row in two, surf_pm times fewer particles).
-#define SURF_CTN 6
-#ifdef SURF_PART                         // (the frame's state is the block's: surface.inc)
-static u8 surf_cn;
-#else
-static u8 surf_tc, surf_cn, surf_pan, surf_pm = 1;
-#endif
+#ifndef SURF_PART                        // (parted: the frame's state and the cut's tiles are the
+static u8 surf_tc, surf_cn, surf_pan, surf_pm = 1;   // block's, surface.inc: the sprite part reads them)
 static const SurfTile *surf_ct[SURF_CTN];
+#endif
 #define SURF_CT1(k) (surf_ct[0] = &s->wt[k], surf_cn = 1)
 #define SURF_CTN8(k, id, x, y) do { if (surf_tc) surf_ct_near(s, (u8)(k), (u8)(id), (s16)(x), (s16)(y)); } while (0)
 #define EV(e) ((u8)((e) * surf_pm))
@@ -172,7 +169,12 @@ static void surf_ct_near(const Surf *s, u8 k, u8 id, s16 x, s16 y)
 }
 // A compiled shape (surface_data.h) at screen (x, y), its rows cut by the mask when given (by
 // surf_ct's tiles under surf_tc) and by the screen's sides, three 16-bit words a row.
+#if defined(SURF_PART) && !SURF_HAS_SPR   // an effect's part: the sprite part's blitter (surf_link
+#define surf_spr_rows(d, xx, y, r, mask) \
+    ({ asm volatile("| SURF_USES_SPR"); surf->hk.spr_rows(d, xx, y, r, mask); })   // made sure it came)
+#else
 static void surf_spr_rows(const u32 *d, s16 xx, s16 y, s16 r, const u8 *mask);
+#endif
 static void surf_spr(u8 id, s16 x, s16 y, const u8 *mask)
 {
     const SurfShape *s = &SURF_SHAPES[id];
@@ -181,6 +183,105 @@ static void surf_spr(u8 id, s16 x, s16 y, const u8 *mask)
 }
 // r rows of three words (mask, light, dark; bit 31 the pixel xx) from screen row y: the
 // compiled shapes, and the sprites composed each frame (banners)
+#if !defined(SURF_PART) || SURF_HAS_SPR
+#ifdef __m68k__
+// THE SPRITE PART IN 68000 (2026-12-14): one setup in C, two loops -- the three words on screen
+// and no tile cut (a plane mask, or a row of ones read with no step), or the general one: the
+// words off screen masked out (col), and while the camera moves the tiles' rows under the shape
+// (surf_ct) worked per row by the subroutine at 5: the C below it, which the PC runs, makes the
+// same bits. A word off screen is read and written back unchanged (its mask 0).
+typedef struct { s16 td, ty; const u32 *m; u16 rows; } SurfSprTile;   // a tile: left from word w0, top
+typedef struct { u16 col[3]; s16 y; u16 tc, cn; u32 qs; SurfSprTile t[SURF_CTN]; } SurfSprJob;
+static const u16 surf_spr_ones[3] = { 0xFFFF, 0xFFFF, 0xFFFF };
+static void surf_spr_rows(const u32 *d, s16 xx, s16 y, s16 r, const u8 *mask)
+{
+    SurfSprJob k;
+    s16 w0 = (s16)(xx >> 4);
+    u16 sh = (u16)(xx & 15), sl, n, c;
+    u8 *ql, *qd;
+    const u8 *qm;
+    u32 qs;
+    if (xx >= RT_W || xx < -32 || r <= 0) return;
+    if (y < 0) { if (r <= -y) return; d += 3 * (u16)(-y); r = (s16)(r + y); y = 0; }
+    if (y + r > RT_H) { if (y >= RT_H) return; r = (s16)(RT_H - y); }
+    k.tc = surf_tc; k.cn = 0;
+    if (surf_tc) {
+        for (c = 0; c < surf_cn; c++) {
+            const SurfTile *t = surf_ct[c];
+            k.t[c].td = (s16)(t->x - st.camx - w0 * 16); k.t[c].ty = (s16)(t->y - st.camy);
+            k.t[c].m = t->m; k.t[c].rows = t->rows;
+        }
+        k.cn = surf_cn; mask = RT_NULL;
+    }
+    for (c = 0; c < 3; c++) k.col[c] = (u16)(w0 + c) < RT_W / 16 ? 0xFFFF : 0;
+    k.y = y;
+    n = (u16)(r - 1); sl = (u16)(16 - sh);
+    ql = (u8 *)rt_light + SURF_SC_ROW(y) + 2 * w0; qd = (u8 *)rt_dark + SURF_SC_ROW(y) + 2 * w0;
+    if (mask) { qm = mask + (u16)y * SURF_PB + 2 * w0; qs = SURF_PB; }
+    else { qm = (const u8 *)surf_spr_ones; qs = 0; }
+    k.qs = qs;
+#define SURF_SPR_PLANE(Q) \
+    "\tmove.l\t(%0)+,%%d1\n\tmove.w\t%%d1,%%d2\n\tlsl.w\t%5,%%d2\n\tlsr.l\t%4,%%d1\n" \
+    "\tmove.l\t(" Q "),%%d6\n\teor.l\t%%d1,%%d6\n\tand.l\t%%d0,%%d6\n\teor.l\t%%d6,(" Q ")\n" \
+    "\tmove.w\t4(" Q "),%%d6\n\teor.w\t%%d2,%%d6\n\tand.w\t%%d5,%%d6\n\teor.w\t%%d6,4(" Q ")\n"
+#define SURF_SPR_MASK(STEP) \
+    "\tmove.l\t(%0)+,%%d0\n\tmove.w\t%%d0,%%d5\n\tlsl.w\t%5,%%d5\n\tlsr.l\t%4,%%d0\n" \
+    "\tand.l\t(%3),%%d0\n\tand.w\t4(%3),%%d5\n\tadda.l\t" STEP ",%3\n"
+    {
+        register const u32 *a0 asm("%a0") = d;
+        register u8 *a1 asm("%a1") = ql;
+        register u8 *a2 asm("%a2") = qd;
+        register const u8 *a3 asm("%a3") = qm;
+        register SurfSprJob *a5 asm("%a5") = &k;
+        if (!surf_tc && w0 >= 0 && w0 <= RT_W / 16 - 3)
+            asm volatile(
+                "1:\n" SURF_SPR_MASK("%7") SURF_SPR_PLANE("%1") SURF_SPR_PLANE("%2")
+                "\tlea\t30(%1),%1\n\tlea\t30(%2),%2\n\tdbra\t%6,1b\n"
+                : "+a"(a0), "+a"(a1), "+a"(a2), "+a"(a3), "+d"(sh), "+d"(sl), "+d"(n)
+                : "a"(qs)
+                : "d0", "d1", "d2", "d5", "d6", "memory", "cc");
+        else
+            asm volatile(
+                "2:\n" SURF_SPR_MASK("%c13(%7)")
+                "\tand.l\t(%7),%%d0\n\tand.w\t4(%7),%%d5\n"          /* the words on screen */
+                "\ttst.w\t%c8(%7)\n\tjbeq\t3f\n"
+                "\tbsr\t5f\n"                                          /* the tiles' rows */
+                "3:\n" SURF_SPR_PLANE("%1") SURF_SPR_PLANE("%2")
+                "\tlea\t30(%1),%1\n\tlea\t30(%2),%2\n\taddq.w\t#1,%c9(%7)\n\tdbra\t%6,2b\n"
+                "\tjbra\t9f\n"
+                /* d0 &= hi, d5 &= lo >> 16: the tiles' rows at row y, shifted to word w0 */
+                "5:\tmovem.l\t%%d3-%%d4/%%d7/%%a0-%%a1,-(%%sp)\n"
+                "\tmoveq\t#0,%%d1\n\tmoveq\t#0,%%d2\n"
+                "\tmove.w\t%c10(%7),%%d7\n\tjbeq\t8f\n\tsubq.w\t#1,%%d7\n"
+                "\tlea\t%c11(%7),%%a0\n"
+                "4:\tmove.w\t%c9(%7),%%d6\n\tsub.w\t2(%%a0),%%d6\n"   /* rr = y - ty */
+                "\tcmp.w\t8(%%a0),%%d6\n\tjbcc\t7f\n"                  /* (unsigned) past its rows */
+                "\tadd.w\t%%d6,%%d6\n\tadd.w\t%%d6,%%d6\n"
+                "\tmove.l\t4(%%a0),%%a1\n\tmove.l\t(%%a1,%%d6.w),%%d6\n"   /* b */
+                "\tmove.w\t(%%a0),%%d3\n"                               /* e */
+                "\tjbmi\t6f\n"
+                "\tcmp.w\t#32,%%d3\n\tjbcc\t10f\n"
+                "\tmove.l\t%%d6,%%d4\n\tlsr.l\t%%d3,%%d4\n\tor.l\t%%d4,%%d1\n"   /* hi |= b >> e */
+                "10:\tmove.w\t%%d3,%%d4\n\tsub.w\t#32,%%d4\n\tjbmi\t11f\n"
+                "\tlsr.l\t%%d4,%%d6\n\tor.l\t%%d6,%%d2\n\tjbra\t7f\n"   /* lo |= b >> (e - 32) */
+                "11:\tneg.w\t%%d4\n\tcmp.w\t#32,%%d4\n\tjbcc\t7f\n"
+                "\tlsl.l\t%%d4,%%d6\n\tor.l\t%%d6,%%d2\n\tjbra\t7f\n"   /* lo |= b << (32 - e) */
+                "6:\tneg.w\t%%d3\n\tcmp.w\t#32,%%d3\n\tjbcc\t7f\n"
+                "\tlsl.l\t%%d3,%%d6\n\tor.l\t%%d6,%%d1\n"              /* hi |= b << -e */
+                "7:\tlea\t%c12(%%a0),%%a0\n\tdbra\t%%d7,4b\n"
+                "8:\tand.l\t%%d1,%%d0\n\tswap\t%%d2\n\tand.w\t%%d2,%%d5\n"
+                "\tmovem.l\t(%%sp)+,%%d3-%%d4/%%d7/%%a0-%%a1\n\trts\n"
+                "9:\n"
+                : "+a"(a0), "+a"(a1), "+a"(a2), "+a"(a3), "+d"(sh), "+d"(sl), "+d"(n)
+                : "a"(a5), "i"(__builtin_offsetof(SurfSprJob, tc)), "i"(__builtin_offsetof(SurfSprJob, y)),
+                  "i"(__builtin_offsetof(SurfSprJob, cn)), "i"(__builtin_offsetof(SurfSprJob, t)), "i"(sizeof(SurfSprTile)),
+                  "i"(__builtin_offsetof(SurfSprJob, qs))
+                : "d0", "d1", "d2", "d5", "d6", "memory", "cc");
+    }
+#undef SURF_SPR_MASK
+#undef SURF_SPR_PLANE
+}
+#else
 static void surf_spr_rows(const u32 *d, s16 xx, s16 y, s16 r, const u8 *mask)
 {
     s16 w0 = (s16)(xx >> 4);
@@ -196,35 +297,6 @@ static void surf_spr_rows(const u32 *d, s16 xx, s16 y, s16 r, const u8 *mask)
         }
         mask = RT_NULL;
     }
-#ifdef __m68k__
-    else if (w0 >= 0 && w0 <= RT_W / 16 - 3 && r > 0) {   // the three words on screen: asm
-        // (~140 cycles less a row than the C below, which the PC runs: same bits)
-        u8 *ql = (u8 *)rt_light + SURF_SC_ROW(y) + 2 * w0, *qd = (u8 *)rt_dark + SURF_SC_ROW(y) + 2 * w0;
-        const u8 *qm = mask ? mask + (u16)y * SURF_PB + 2 * w0 : RT_NULL;
-        u16 n = (u16)(r - 1), sl = (u16)(16 - sh);
-#define SURF_SPR_PLANE(Q) \
-        "\tmove.l\t(%0)+,%%d1\n\tmove.w\t%%d1,%%d2\n\tlsl.w\t%5,%%d2\n\tlsr.l\t%4,%%d1\n" \
-        "\tmove.l\t(" Q "),%%d6\n\teor.l\t%%d1,%%d6\n\tand.l\t%%d0,%%d6\n\teor.l\t%%d6,(" Q ")\n" \
-        "\tmove.w\t4(" Q "),%%d6\n\teor.w\t%%d2,%%d6\n\tand.w\t%%d5,%%d6\n\teor.w\t%%d6,4(" Q ")\n"
-        if (qm) asm volatile(
-            "1:\tmove.l\t(%0)+,%%d0\n\tmove.w\t%%d0,%%d5\n\tlsl.w\t%5,%%d5\n\tlsr.l\t%4,%%d0\n"
-            "\tand.l\t(%3),%%d0\n\tand.w\t4(%3),%%d5\n"
-            SURF_SPR_PLANE("%1") SURF_SPR_PLANE("%2")
-            "\tlea\t30(%1),%1\n\tlea\t30(%2),%2\n\tlea\t20(%3),%3\n\tdbra\t%6,1b\n"
-            : "+a"(d), "+a"(ql), "+a"(qd), "+a"(qm), "+d"(sh), "+d"(sl), "+d"(n)
-            :
-            : "d0", "d1", "d2", "d5", "d6", "memory", "cc");
-        else asm volatile(
-            "1:\tmove.l\t(%0)+,%%d0\n\tmove.w\t%%d0,%%d5\n\tlsl.w\t%5,%%d5\n\tlsr.l\t%4,%%d0\n"
-            SURF_SPR_PLANE("%1") SURF_SPR_PLANE("%2")
-            "\tlea\t30(%1),%1\n\tlea\t30(%2),%2\n\tdbra\t%6,1b\n"
-            : "+a"(d), "+a"(ql), "+a"(qd), "+a"(qm), "+d"(sh), "+d"(sl), "+d"(n)
-            :
-            : "d0", "d1", "d2", "d5", "d6", "memory", "cc");
-#undef SURF_SPR_PLANE
-        return;
-    }
-#endif
     for (; r > 0; r--, y++, d += 3) {
         u8 *ql = (u8 *)rt_light + SURF_SC_ROW(y), *qd = (u8 *)rt_dark + SURF_SC_ROW(y);
         const u8 *qm = mask ? mask + (u16)y * SURF_PB : RT_NULL;
@@ -261,6 +333,8 @@ static void surf_spr_rows(const u32 *d, s16 xx, s16 y, s16 r, const u8 *mask)
         }
     }
 }
+#endif
+#endif
 // SHP_RING (+ 2 r + grey, r 0..6), SHP_RAIN (+ age 0..9), SHP_FISH (+ going left), SHP_LEAF,
 // SHP_PAD, SHP_BUBBLE, SHP_HOT (+ 2 r + v, r 0..2), SHP_STAR (+ armed): surface_data.h
 

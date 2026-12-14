@@ -18,8 +18,8 @@ static u8 monster_ko_active(u8 i)
 static u8 ko_cache_claim(u16 frame_key)
 {
     u8 e,victim=0;u16 best=0;
-    for(e=0;e<AC_N;e++)if(ac_key[e]==frame_key)goto found;
-    for(e=0;e<AC_N;e++){
+    for(e=0;e<ac_live;e++)if(ac_key[e]==frame_key)goto found;   // (the tail may be lent: surface.inc surf_take)
+    for(e=0;e<ac_live;e++){
         u16 age=(u16)(W->ac_now-ac_age[e]);
         if(ac_key[e]==65535U){victim=e;break;}
         if(age>=best){best=age;victim=e;}
@@ -53,7 +53,7 @@ static u8 __attribute__((noinline)) draw_monster_ko(s16 sx,s16 sy,u8 rot,u8 i,u8
         Cover *c=&W->cover[i];u16 a=c->cm[0],b=c->cm[1],frame_key=(u16)(KO_CACHE_BASE+2*i);
         if(c->r0==(u8)(128|unit_direction(rot,i))&&c->r1==st.unit[i].job&&
            c->x==sx+st.camx&&c->y==sy+st.camy&&c->depth==depth&&c->rot==rot&&c->wet==wet&&
-           a<AC_N&&b<AC_N&&ac_key[a]==frame_key&&ac_key[b]==frame_key+1){
+           a<ac_live&&b<ac_live&&ac_key[a]==frame_key&&ac_key[b]==frame_key+1){
             ko_cache_draw((u8)a,(u8)b,sx-16,sy-ay,(u8)c->cm[2]);return 1;
         }
     }
