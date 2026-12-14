@@ -760,7 +760,7 @@ packed: lzsa1-data $(TI_FILES)
 	$(ROOT)/tools/bin/ti-cc -o fftmap -pack ffwmcore native_worldmap.c $(RT_CORE) $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftmng -pack ffmgcore native_manage.c $(RT_CORE) $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o ffttitle -pack ffttcore native_title.c $(RT_CORE) $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
-	$(ROOT)/tools/bin/ti-cc -o fftstory launcher.c
+	$(ROOT)/tools/bin/ti-cc -o fftstory $(STORY_LOG) launcher.c
 	python3 -c "from pathlib import Path; files=[Path(n) for n in 'ffbcore.89y ffscore.89y ffpccore.89y ffwmcore.89y ffmgcore.89y ffttcore.89y fftdep.89z fftscn.89z fftbat.89z fftmng.89z fftmap.89z ffttitle.89z'.split()]; [(lambda p,b: (b.__setitem__(0x49,3),p.write_bytes(b)))(p,bytearray(p.read_bytes())) for p in files]"
 bundle: PACKAGE_COMBINED = $(BUNDLE_OUTPUT)
 bundle: packages

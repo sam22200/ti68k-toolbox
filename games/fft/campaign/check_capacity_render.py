@@ -55,6 +55,7 @@ def main():
     ap.add_argument('--fx-cutaway',action='store_true',help='and with FFT_FX_CUTAWAY_ALWAYS: the map is a flat field and only the two units the action concerns are drawn, for the whole wash')
     ap.add_argument('--surf',type=lambda v:[int(x)for x in v.split(',')],metavar='N[,M...]',help='with FFT_SURFACE and surface effect N (surface_ids.h) forced, and M... with it (a duo or trio: surface.inc SURF_FORCE_MORE); the module banks (--module-dir) must carry them')
     ap.add_argument('--film',action='store_true',help='the PC run writes every frame (LABEL-pc-NNN.png): the Studio\'s effect tiles drawn by the game\'s own code')
+    ap.add_argument('--cflag',action='append',default=[],help='an extra -D for both carriers (a variant measured against the default)')
     ap.add_argument('--report-only',action='store_true',help='print the peak instead of asserting it: for measuring a change before deciding what the budget should be')
     ap.add_argument('--fx-image',action='store_true',help='build the NATIVE carrier with FFT_FX_IMAGE, so the shapes run from MOD_FX in the execution zone while the PC keeps them in the program: the checksum comparison is then a check of the zone call itself')
     ap.add_argument('--fx-keep',action='store_true',help='and with FFT_FX_KEEP, which keeps the finished picture across an effect instead of rebuilding it every frame (games/fft/fx_keep.inc)')
@@ -74,7 +75,7 @@ def main():
     if args.case and 'monster-body'in args.case:
         body=None if args.body_chapter else \
             args.body_bank.read_bytes()if args.body_bank else synthetic_body_bank(out,args.body_scale)
-    common=['-DRT_DRAW_ROWS=100',*(['-DFFT_COMBAT_FX'] if args.combat_fx else []),
+    common=[*args.cflag,'-DRT_DRAW_ROWS=100',*(['-DFFT_COMBAT_FX'] if args.combat_fx else []),
             *(['-DFFT_FX_KEEP'] if args.fx_keep else []),
             *(['-DFFT_FX_CUTAWAY_ALWAYS'] if args.fx_cutaway else []),
             *(['-DFFT_FX_BAKED'] if args.fx_baked else []),

@@ -419,6 +419,7 @@ ti-emu save fftcore                         # again whenever the core changes
 ti-mem mkvar x/packages/tilog.89y           # optional: the supervisor's event log
 TI_STATE=fftcore ti-emu restart x/packages/chapter-01.89g x/packages/tilog.89y
 ti-key 'fftstory()' ENTER; ti-mem log       # story start/call/back lines with free RAM
+                                            # (packages built with STORY_LOG=-DFFT_STORY_LOG)
 ```
 
 **Two traps, both costing an hour the first time** (2026-11-26, both now in the

@@ -17,7 +17,6 @@ DEFINE_INT_HANDLER(tick_handler) { ticks++; }
 #define R 8
 #define NF 6
 
-u8 *lz4_asm(const u8 *s asm("%a0"), u16 slen asm("%d0"), u8 *d asm("%a1")) __attribute__((__regparm__(3)));
 u8 *zx0_asm(const u8 *s asm("%a0"), u8 *d asm("%a1")) __attribute__((__regparm__(2)));
 
 static u8 *unpack(u16 f, const u8 *s, u16 n, u8 *d)
@@ -25,7 +24,7 @@ static u8 *unpack(u16 f, const u8 *s, u16 n, u8 *d)
     switch (f) {
     case 0:  return rle_unpack(s, n, d);
     case 1:  return lz4_unpack(s, n, d);
-    case 2:  return lz4_asm(s, n, d);
+    case 2:  return lz4_unpack(s, n, d);   // (lz4_asm left lib/ 2026-12-14: unused)
     case 3:  return zx0_unpack(s, d);
     case 4:  return zx0_asm(s, d);
     default: return UnpackBuffer(s, d) ? d : d + ttunpack_size(s);

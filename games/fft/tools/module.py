@@ -66,6 +66,42 @@ def one_section(asm):
     return '\n'.join(out) + '\n'
 
 
+# MOD_SURF'S SETUP CODE AFTER ITS DATA (2026-12-13, campaign/SURFACE_FX.md "RAM"). The base's
+# image runs its setup (op 1 with bit 1, then the parts and op 4) from the module zone, then the
+# door copies it into its own heap block only up to `surf_cold`: the functions below, moved past
+# the statics, cost the battle no heap. No frame path may reach them: a resident line naming a
+# label they define fails the build, but the two guarded calls (surface.inc SURF_COLD: the copy
+# never re-begins; op 4 is the door's during setup only).
+SURF_COLD = ('surf_needs', 'surf_want', 'surf_begin', 'surf_link', 'SURF_FX_PART', 'SURF_FX_SPR')
+SURF_COLD_CALLS = {('surf_frame', 'surf_begin'), ('mod_entry', 'surf_begin'), ('mod_entry', 'surf_link')}   # (surf_frame inlined)
+
+
+def surf_cold(asm):
+    lines = asm.splitlines()
+    starts = [i for i, l in enumerate(lines) if re.match(r'[A-Za-z_]\w*:$', l)]
+    if not all(n in {lines[i][:-1] for i in starts} for n in SURF_COLD):
+        sys.exit('MOD_SURF: a setup function is missing (inlined?): %s' % ', '.join(SURF_COLD))
+    blocks, head = [], starts[0] - (lines[starts[0] - 1].strip() == '.even')
+    for j, i in enumerate(starts):
+        b0 = i - (lines[i - 1].strip() == '.even')
+        e = starts[j + 1] if j + 1 < len(starts) else len(lines)
+        e -= e < len(lines) and lines[e - 1].strip() == '.even'
+        blocks.append((lines[i][:-1], lines[b0:e]))
+    cold = [b for b in blocks if b[0] in SURF_COLD]
+    hot = [b for b in blocks if b[0] not in SURF_COLD]
+    defs = {m for _, bl in cold for l in bl for m in re.findall(r'^([.\w]+):', l)}
+    word = re.compile(r'[.\w]+')
+    for name, bl in hot:
+        for l in bl:
+            code = l.split('|')[0]
+            for t in word.findall(code):
+                if t in defs and (name, t) not in SURF_COLD_CALLS:
+                    sys.exit('MOD_SURF: %s reaches the setup code (%s): %s' % (name, t, l.strip()))
+    out = lines[:head] + [l for _, bl in hot for l in bl]
+    out += ['\t.even', 'surf_cold:'] + [l for _, bl in cold for l in bl]
+    return '\n'.join(out) + '\n'
+
+
 # THE EFFECT IMAGE IS THE ONE BUILT WITH THE LAYER'S FLAGS. Every other image is
 # built without them, exactly as before, so no other image changes. They add
 # nothing to State, Work, ModCtx or Save, so MOD_SIG is the same on both sides
@@ -104,6 +140,8 @@ def module(source, k, d):
     run('tigcc','-S',*CFLAGS,*extra,'-DFFT_MODULE=%d'%(k+1),
         '-DFFT_MODULE_ARITH_MASK=%d'%mask,'-o',asm,src,cwd=src.parent)
     asm.write_text(one_section(asm.read_text()))
+    if k == MOD_SURF and extra is PER_MODULE[MOD_SURF] and '-DSURF_PART=0' in extra:
+        asm.write_text(surf_cold(asm.read_text()))
     run('tigcc', '-c', '-o', obj, asm)
     heads = run('m68k-coff-tigcc-objdump', '-h', '-r', obj)
     sizes = {n: int(v, 16) for n, v in re.findall(r'^\s*\d+\s+(\S+)\s+([0-9a-f]+)', heads, re.M)}
@@ -120,10 +158,11 @@ def module(source, k, d):
         image += b'\0'
     context_bytes=struct.unpack_from('>H',image,addr['mod_context_size'])[0]
     lay=re.search(r'\| SURF_LAYOUT (.*)',asm.read_text())
-    if lay:     # MOD_SURF's base: where check_fx_limits.py reads its block and parts in RAM
+    if lay:     # MOD_SURF's base: where check_fx_limits.py reads its block and parts in RAM;
+                # 'heap': its heap copy's bytes, up to surf_cold (surface_door.inc)
         import json
         f=dict(re.findall(r'(\w+) #(\d+)',lay[1]))
-        out={'image':len(image),'surf':addr['surf'],'surf_box':addr['surf_box'],'surf_pk':addr['surf_pk']}
+        out={'image':len(image),'heap':addr.get('surf_cold',len(image)),'surf':addr['surf'],'surf_box':addr['surf_box'],'surf_pk':addr['surf_pk']}
         out.update({k:int(v) for k,v in f.items()})
         text=json.dumps(out,indent=1)+'\n'
         q=src.parent/'data/surface_layout.json'

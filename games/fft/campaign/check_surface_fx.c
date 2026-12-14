@@ -236,6 +236,83 @@ int main(int argc, char **argv)
         } else printf("battle-start draw: %u sets written, the Settings' Weather row forces the rain\n", n);
         st.fx_opt = 0;
     }
+    if (!only) {                         // the water tiles lent the pose cache's tail (surface.inc surf_begin)
+        // What the door asks on its second try: room for effect 9's 38 tiles (2,356 bytes) in
+        // the last 12 entries, out of `ac_live`; once a view's tiles are made (those under 10 %
+        // shown left out, SURF_TILE_MIN) the entries they leave go back. Their keys free and
+        // left alone while the battle animates (an AI turn on both sides); all given back.
+        unsigned f, e, bad = 0, ok, r, views = 0;
+        u8 want = (u8)((38u * sizeof(SurfTile) + UNIT_FB - 1) / UNIT_FB), rot0;
+        u16 bytes0;
+        board(); surf_force = SURF_9 + 1; surf_free();
+        for (f = 0; f < 8; f++) sw_step(0);
+        bytes0 = surf ? surf->bytes : 0;
+        surf_lend = 1; surf_free();
+        ok = 1; rot0 = st.rot;
+        for (r = 0; r < 4 && ok; r++) {      // each view: its tiles kept, the entries they need
+            u8 need;
+            st.rot = (u8)((rot0 + r) & 3);
+            for (f = 0; f < 120 && (f < 8 || (surf && surf->wi < MAP_N)); f++) sw_step(0);   // (spread over frames)
+            need = surf ? (u8)((surf->nwt * sizeof(SurfTile) + UNIT_FB - 1) / UNIT_FB) : 0;
+            ok = surf && surf->lmax == want && surf->nwt > 0 && surf->nwt < 38 && surf->lent == need
+                 && ac_live == AC_N - need && surf->wt == (SurfTile *)acache[AC_N - need]
+                 && (r || surf->bytes == bytes0 - 38u * sizeof(SurfTile));
+            if (ok) printf("  view %u: %u of 38 tiles shown, %u entries lent\n", st.rot, surf->nwt, need);
+            else if (surf) printf("  view %u: nwt %u lent %u lmax %u live %u need %u wt %d bytes %u/%u rot %u\n", st.rot, surf->nwt,
+                   surf->lent, surf->lmax, ac_live, need, (int)((u8 *)surf->wt - (u8 *)acache[0]) / UNIT_FB, surf->bytes, bytes0, surf->rot);
+            else printf("  view %u: no layer\n", st.rot);
+            views += ok;
+        }
+        st.rot = rot0;
+        st.auto_units = 0xFFFF;              // the AI plays: poses change, the cache works
+        for (f = 0; f < 600; f++) {
+            sw_step(0);
+            for (e = ac_live; e < AC_N; e++) bad += ac_key[e] != 0xFFFF;
+        }
+        ok = ok && surf->nwt > 0 && surf->t > 300;
+        st.auto_units = 0;
+        surf_force = 0; surf_free();
+        if (!ok || bad || ac_live != AC_N) {
+            printf("FAIL the tiles lent the pose cache's tail (%u views right, lent %u of %u, live %u, %u keys written past it)\n",
+                   views, surf ? surf->lent : 0, want, ac_live, bad);
+            failures++;
+        } else printf("pose cache: up to %u entries lent to the water tiles, the hidden ones' given back in 4 views, untouched over 600 AI frames, given back\n", want);
+        surf_lend = 0;
+    }
+    if (!only) {                         // a spell freezes the layer (user 2026-12-13): held, still shown
+        // Effect 9 forced, then an action fired (the CAP_FX_LIVE way): while its effect plays
+        // (W->fx_sel) the layer's clock stands and its block stays; the pixels it drew the
+        // frame before stay on screen (the kept picture), not the plain scene's.
+        static u8 pl[RT_DRAW_BYTES], pd[RT_DRAW_BYTES], rl[RT_DRAW_BYTES], rd[RT_DRAW_BYTES];
+        unsigned f, i, b, sel = 0, moved = 0, worst = 0, n = 0;
+        u16 t0 = 0;
+        board(); surf_force = 0; surf_free();
+        for (f = 0; f < 60; f++) sw_step(0);
+        memcpy(pl, rt_light, RT_DRAW_BYTES); memcpy(pd, rt_dark, RT_DRAW_BYTES);
+        surf_force = SURF_9 + 1; surf_free();
+        for (f = 0; f < 120; f++) sw_step(0);
+        st.ai = AI_OFF; act_start(8, 10); st.abil = 0x09b; st.effect_kind = AB_DAMAGE; st.hit = 1; st.dmg = 48;
+        for (f = 0; f < 400 && st.mode == M_ACT; f++) {
+            u8 was = W->fx_sel;
+            if (!was) { memcpy(rl, rt_light, RT_DRAW_BYTES); memcpy(rd, rt_dark, RT_DRAW_BYTES); }
+            t0 = surf ? surf->t : 0;
+            sw_step(0);
+            if (!was || !W->fx_sel) continue;   // (a frame between two of the action's effects draws it)
+            sel++;
+            if (!surf || surf->t != t0) moved++;
+            for (i = n = 0, b = 0; i < RT_DRAW_BYTES; i++) {
+                u8 layer = (u8)((pl[i] ^ rl[i]) | (pd[i] ^ rd[i]));
+                u8 gone = (u8)(layer & ~((pl[i] ^ ((u8 *)rt_light)[i]) | (pd[i] ^ ((u8 *)rt_dark)[i])));
+                for (; layer; layer >>= 1) n += layer & 1;
+                for (; gone; gone >>= 1) b += gone & 1;
+            }
+            if (n && b * 100 / n > worst) worst = b * 100 / n;
+        }
+        if (!sel || moved || worst >= 50) {
+            printf("FAIL a spell does not freeze the layer (%u wash frames, %u with its clock moving, %u %% of its pixels gone)\n", sel, moved, worst);
+            failures++;
+        } else printf("spell: the layer frozen and shown over %u wash frames (at worst %u %% of its pixels covered)\n", sel, worst);
+    }
     surf_force = 0;
     return failures != 0;
 }
