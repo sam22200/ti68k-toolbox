@@ -11,10 +11,14 @@
 // It is studio/fxpick.py's pick, step for step and draw for draw (xorshift16), so a seed gives
 // the same set on the Studio and the calculator (make fxpick-test). Cold: once per battle.
 // SURF_CARRIED(fx): the effects this build holds (MOD_SURF: SURF_USE); the others are ignored.
+// The moment comes first (user 2026-12-14: night drawn from the pool, the maps ripped by day):
+// the Settings' option (0 auto, 1 day, 2 night), a night battle's (bit 6 of the block's zones
+// byte), never a forced sun, else one battle in SURF_NIGHT_IN by night; the effects of the other
+// light (SURF_PICK_F bits 6-7) leave the candidates, and no sun is drawn by night.
 #include "surface_pick.h"
 
 typedef struct {
-    u8 n, w, rain;                       // effects drawn; the weather (0xFF none); rain.inc on
+    u8 n, w, rain, night;                // effects drawn; the weather (0xFF none); rain.inc on; by night
     u8 fx[SURF_MAX], zone[SURF_MAX];
     u16 at[SURF_MAX];                    // tiles / falls block offset in the block (0: none)
 } SurfPick;
@@ -77,24 +81,32 @@ static u8 surf_choose(const u8 *b, const u8 *cand, u8 nc, const u8 *pk, u8 np, c
     return ok[j];
 }
 
-static void surf_pick(const u8 *b, u8 wopt, u8 scroll, u16 seed, u8 original, SurfPick *o)
+static void surf_pick(const u8 *b, u8 wopt, u8 scroll, u16 seed, u8 original, u8 mopt, SurfPick *o)
 {
-    u8 ne = SP_N(b), i, k, w = 0xFF, wbit, limit, n, total = 0, np = 0, used[6], sub;
+    u8 ne = SP_N(b), i, k, w = 0xFF, wbit, limit, n, total = 0, np = 0, used[6], sub, night, leaves;
     u8 cand[64], nc = 0, pk[SURF_MAX];
     memset(used, 0, sizeof used);
     if (ne > 64) ne = 64;
     surf_rx = seed ? seed : 1;
     surf_rnd(0); surf_rnd(0);            // (fxpick.Rng: two steps in)
+    if (mopt) night = mopt == 2;
+    else if (b[1] & 0x40) night = 1;     // a night battle
+    else if (wopt && wopt - 1 == SURF_SUN) night = 0;
+    else night = !surf_rnd(SURF_NIGHT_IN);
+    leaves = night ? 1 : 2;              // the light that leaves: day ones by night (SURF_PICK_F >> 6)
+#define SP_LIT(fx) (SURF_PICK_F[fx] >> 6 != leaves)
     if (wopt) w = (u8)(wopt - 1);
     else if (original >= 2) w = original == 2 ? SURF_RAIN : SURF_STORM;
     else {
         u8 have[SURF_NWEATHER], nh = 0, bt;
-        for (bt = 0; bt < SURF_NWEATHER; bt++)
+        for (bt = 0; bt < SURF_NWEATHER; bt++) {
+            if (night && bt == SURF_SUN) continue;
             for (k = 0; k < ne; k++) {
                 const u8 *e = SP_E(b, k);
-                if (e[0] < SURF_COUNT && SURF_CARRIED(e[0]) && (SURF_PICK_W[e[0]] >> bt & 1)
+                if (e[0] < SURF_COUNT && SURF_CARRIED(e[0]) && SP_LIT(e[0]) && (SURF_PICK_W[e[0]] >> bt & 1)
                     && surf_lvl_ok(SURF_PICK_F[e[0]], scroll)) { have[nh++] = bt; break; }
             }
+        }
         if (nh) w = have[surf_rnd(nh)];
     }
     wbit = w < SURF_NWEATHER ? (u8)(1 << w) : 0;
@@ -102,7 +114,7 @@ static void surf_pick(const u8 *b, u8 wopt, u8 scroll, u16 seed, u8 original, Su
     for (k = 0; k < ne; k++) {
         const u8 *e = SP_E(b, k);
         u8 fx = e[0];
-        if (fx >= SURF_COUNT || !SURF_CARRIED(fx)) continue;
+        if (fx >= SURF_COUNT || !SURF_CARRIED(fx) || !SP_LIT(fx)) continue;
         if (SURF_PICK_W[fx] && !(SURF_PICK_W[fx] & wbit)) continue;
         if (!surf_lvl_ok(SURF_PICK_F[fx], scroll)) continue;
         if (original >= 2 && SURF_OWN_RAIN(fx)) continue;   // rain.inc already falls
@@ -127,7 +139,7 @@ static void surf_pick(const u8 *b, u8 wopt, u8 scroll, u16 seed, u8 original, Su
     }
     // catalogue order (the candidates are), the engine draws them so
     for (i = 1; i < np; i++) for (k = i; k && pk[k - 1] > pk[k]; k--) { u8 t = pk[k]; pk[k] = pk[k - 1]; pk[k - 1] = t; }
-    o->n = np; o->w = w; o->rain = 0;
+    o->n = np; o->w = w; o->rain = 0; o->night = night;
     if (w == SURF_RAIN || w == SURF_STORM) {
         o->rain = 1;
         if (original < 2) for (i = 0; i < np; i++) if (SURF_OWN_RAIN(SP_E(b, pk[i])[0])) o->rain = 0;

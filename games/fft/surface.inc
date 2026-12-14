@@ -187,7 +187,7 @@ typedef struct {
     u8 *zbuf;                            // a row of the window's zone bytes
     u16 bytes;                           // the block's size
     struct SurfFalls_ *falls;            // 59c / 59e: the falls' window lists (surface_falls.inc)
-    u8 rain, sky;                        // the draw: rain.inc on, its weather (0xFF none, surface_pick.inc)
+    u8 rain, sky, night;                 // the draw: rain.inc on, its weather (0xFF none), by night (surface_pick.inc)
     u8 lent, lmax;                       // pose cache entries holding the water tiles now, at most (surf_begin)
 #ifdef SURF_PART
     SurfHk hk;
@@ -382,7 +382,7 @@ static const u8 *surf_chimneys(void)
 #if SURF_BASE || defined(SURF_PICK_PART)
 // The base draws through a part of its own (SURF_PART_PICK), copied in for the draw and given
 // back before the block is made (op 6, surface_door.inc): 2 KB of cold code out of the RAM.
-typedef struct { const u8 *b; u16 seed; u8 wopt, scroll, original; SurfPick o; } SurfPickJob;
+typedef struct { const u8 *b; u16 seed; u8 wopt, scroll, original, mopt; SurfPick o; } SurfPickJob;
 #endif
 #if SURF_BASE
 static SurfPickJob surf_job;             // the draw asked (pk 1) and made (pk 2) for surf_begin
@@ -441,19 +441,20 @@ static u8 __attribute__((noinline)) surf_begin(void)
             if (surf_pk != 2) {
                 surf_job.b = b; surf_job.seed = seed ? seed : 1; surf_job.original = (u8)(CD(SOURCE_MAP) >> 8);
                 surf_job.wopt = FX_OPT_WEATHER(st.fx_opt); surf_job.scroll = FX_OPT_SCROLL(st.fx_opt);
+                surf_job.mopt = FX_OPT_MOMENT(st.fx_opt);
                 surf_job.o.n = 0; surf_pk = 1; surf_w = RT_NULL;
                 return 0;
             }
             surf_pk = 0; memcpy(&o, &surf_job.o, sizeof o);
 #else
             surf_pick(b, FX_OPT_WEATHER(st.fx_opt), FX_OPT_SCROLL(st.fx_opt), seed ? seed : 1,
-                      (u8)(CD(SOURCE_MAP) >> 8), &o);
+                      (u8)(CD(SOURCE_MAP) >> 8), FX_OPT_MOMENT(st.fx_opt), &o);
 #endif
             for (i = 0; i < o.n; i++) {
                 s.fx[i] = o.fx[i]; s.zone[i] = o.zone[i];
                 if (o.at[i]) s.cells[i] = b + o.at[i];
             }
-            s.n = o.n; s.rain = o.rain; s.sky = o.w;
+            s.n = o.n; s.rain = o.rain; s.sky = o.w; s.night = o.night;
             // the scenario's rain falls anyway (fft.c), unless the Settings force a weather:
             // no block kept for it
             if (s.rain && (u8)(CD(SOURCE_MAP) >> 8) >= 2 && !FX_OPT_WEATHER(st.fx_opt)) s.rain = 0;
@@ -1275,6 +1276,16 @@ static void surf_frame(void)
 }
 #define SURF_RESET() (surf = RT_NULL, surf_w = RT_NULL)
 #define SURF_RAINING() (surf && surf->rain)   // the draw makes it rain (rain.inc, fft.c)
+// a night water effect paints the water dark grey (k_dark): the map's white glints would litter
+// it and hide the moon (user 2026-12-14), so the frame leaves them out (fft.c)
+static u8 surf_dark(const Surf *s) __attribute__((unused));
+static u8 surf_dark(const Surf *s)
+{
+    u8 i;
+    for (i = 0; i < s->n; i++) if (s->fx[i] == SURF_10F || s->fx[i] == SURF_17) return 1;
+    return 0;
+}
+#define SURF_DARK_WATER() (surf && surf_dark(surf))
 
 #if !MOD_CORE && SURF_BASE
 // THE BASE OF A PARTED BUILD. The door (surface_door.inc) copies in the parts the draw asked
@@ -1362,7 +1373,7 @@ u16 mod_entry(u8 op, u8 a)
     }
     }
     if (surf_pk == 1) return 8;          // bit 3: the draw's part wanted (op 6), then op 1 again
-    return surf ? (u16)(1 | surf->rain << 1 | (!surf->linked) << 2) : 0;   // bit 2: parts wanted
+    return surf ? (u16)(1 | surf->rain << 1 | (!surf->linked) << 2 | surf_dark(surf) << 4) : 0;   // bit 2: parts wanted, 4: no glints
 }
 #elif !MOD_CORE && defined(SURF_PICK_PART)
 // THE DRAW'S PART: surface_pick.inc alone, on the job the base hands it (op 6).
@@ -1371,7 +1382,7 @@ u16 surf_part(u8 op, Surf *s, ModCtx *m)
 {
     SurfPickJob *j = (SurfPickJob *)s;
     mod_mp = m;
-    if (!op) surf_pick(j->b, j->wopt, j->scroll, j->seed, j->original, &j->o);
+    if (!op) surf_pick(j->b, j->wopt, j->scroll, j->seed, j->original, j->mopt, &j->o);
     return 1;
 }
 #elif !MOD_CORE && defined(SURF_PART)
@@ -1452,6 +1463,6 @@ u16 mod_entry(u8 op, u8 a)
 {
     (void)a;
     if (op == 1) surf_frame(); else surf_free();
-    return surf ? (u16)(1 | surf->rain << 1) : 0;   // bit 1: rain.inc falls (the draw's rain)
+    return surf ? (u16)(1 | surf->rain << 1 | surf_dark(surf) << 4) : 0;   // bit 1: rain.inc falls (the draw's rain), 4: no glints
 }
 #endif

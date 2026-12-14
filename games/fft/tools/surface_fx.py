@@ -75,11 +75,12 @@ def pick_header():
          '// battle start (surface_pick.inc, campaign/SURFACE_FX.md). Weathers: %s.' % ' '.join(effects.WEATHERS),
          '#define SURF_PICK_LIMIT %d   // k cycles a set may cost a frame (effects.LIMIT)' % fxpick.LIMIT_K,
          '#define SURF_RAIN_K %d       // rain.inc\'s drops' % fxpick.RAIN_K,
-         '#define SURF_RAIN %d\n#define SURF_STORM %d   // WEATHERS indexes' % (fxpick.RAIN, fxpick.STORM),
+         '#define SURF_RAIN %d\n#define SURF_STORM %d\n#define SURF_SUN %d   // WEATHERS indexes' % (fxpick.RAIN, fxpick.STORM, fxpick.SUN),
+         '#define SURF_NIGHT_IN %d   // auto: one battle in this many by night (fxpick.NIGHT_IN)' % fxpick.NIGHT_IN,
          '#define SURF_NWEATHER %d' % len(effects.WEATHERS),
          '#define SURF_OWN_RAIN(fx) (%s)   // a falling rain of its own' % ' || '.join('(fx) == %d' % cat.index(i) for i in fxpick.OWN_RAIN),
          'static const u8 SURF_PICK_W[%d] = {%s};   // explicit weathers (bit = WEATHERS index), 0: any' % (len(cat), ','.join(str(t[0]) for t in tab)),
-         'static const u8 SURF_PICK_F[%d] = {%s};   // slot | level << 3 | subtle << 5' % (len(cat), ','.join(str(t[1]) for t in tab)),
+         'static const u8 SURF_PICK_F[%d] = {%s};   // slot | level << 3 | subtle << 5 | light << 6 (1 day only, 2 night only)' % (len(cat), ','.join(str(t[1]) for t in tab)),
          'static const u8 SURF_PICK_G[%d] = {%s};   // variant group' % (len(cat), ','.join(str(t[2]) for t in tab)),
          '#define SURF_PICK_NBAD %d' % len(bad),
          'static const u8 SURF_PICK_BAD[%d][2] = {%s};   // pairs the TI cannot run (effects.COMBO_MEASURED)'
@@ -413,7 +414,9 @@ def _data_parts():
         if users:
             groups.append((name, users, group))
     rs = random.Random(7)
-    noise = [rs.getrandbits(32) for _ in range(32)]
+    # the moon's dashes, each word bit-reversed: fx_moon (surface_fx.inc) then builds a row's long
+    # with one rotate, the same pixels as the per-pixel test it replaced (bit (x+y)&31 of the draw)
+    noise = [int('{:032b}'.format(rs.getrandbits(32))[::-1], 2) for _ in range(32)]
     sheet = []
     if '59c' in cat:                          # 59c's falling sheet (new6.py falls_base): per row
         for ph in range(10):                  # phase, plane and start pixel q of its 24 px period,
@@ -743,6 +746,8 @@ def effects_block(m, water, weather, w, h, pool=()):
         struct.pack_into('>BBH', head, 6 + 4 * k, fx, zone, offset(zone, cells))
     if ents:
         head[1] |= 0x80
+        if ms.decision(m, 'night'):        # a night battle: always night on auto (fxpick.pick)
+            head[1] |= 0x40
         at0 = 6 + 4 * len(picks)
         head[at0] = len(ents)
         for k, (fx, zone, cells, cost, weight) in enumerate(ents):

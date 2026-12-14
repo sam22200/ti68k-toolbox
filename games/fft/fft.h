@@ -613,9 +613,10 @@ typedef struct {
 #define SCENERY_CYCLE_LIVE 16         // Settings: [F2]/[F4] skip KO units (the save's prefs, save.inc)
     u8 weather;                       // effective source weather0..7; adds2 native State bytes with alignment
     u8 fx_opt;                        // Settings, the surface effects' draw (surface_pick.inc), in
-                                      // weather's alignment byte: FX_OPT_WEATHER, FX_OPT_SCROLL
+                                      // weather's alignment byte: FX_OPT_WEATHER, FX_OPT_SCROLL, FX_OPT_MOMENT
 #define FX_OPT_WEATHER(o) ((u8)((o) & 15))      // 0 auto, else 1 + a WEATHERS index (surface_pick.h)
 #define FX_OPT_SCROLL(o) ((u8)((o) >> 4 & 3))   // 0 every effect, 1 scroll OK, 2 OK or degraded
+#define FX_OPT_MOMENT(o) ((u8)((o) >> 6 & 3))   // 0 auto (1 in 4 by night), 1 day, 2 night
 #define SCENERY_DESIGN 0xE0           // st.scenery bits 5-7, the draw's design: 0 a new one at every
 #define SCENERY_DESIGN_SHIFT 5        // battle entry, 1 the map's own set, 2-7 a fixed one
     u16 golem[2];                     // source g_battle_team_golem: allies, enemies (battle-only)

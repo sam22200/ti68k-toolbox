@@ -130,6 +130,10 @@ int main(int argc, char **argv)
     unsigned id, failures = 0;
     static const char labels[] = SURF_LABELS;
     const char *lab = labels;
+    // a save keeps every Settings value: Weather 0-8, Scroll 0-2, Moment 0-2, nothing else
+    for (id = 0; id < 256; id++)
+        if (!WORLD_FX_OPT_VALID(id) != (FX_OPT_WEATHER(id) > 8 || FX_OPT_SCROLL(id) > 2 || FX_OPT_MOMENT(id) > 2)) {
+            printf("FAIL fx_opt 0x%02X: the save's validation disagrees with the Settings\n", id); failures++; }
     for (id = 0; id < SURF_COUNT; id++, lab += strlen(lab) + 1) {
         unsigned f, changed = 0, drawn = 0, wet = 0, edge = 0, nearp = 0, zone = 0;
         static u32 plain[FRAMES];
@@ -203,18 +207,19 @@ int main(int argc, char **argv)
         // Each fixed Design gives the Studio's set for this map (check_fxpick.py --engine reads
         // surface-draw.txt), drawn again at once when the Settings change (SURF_KEY); the
         // Weather row by its real keys; a forced weather's rain turns rain.inc on.
-        static const u8 opts[][2] = { { 0, 0 }, { 0, 1 }, { 0, 2 }, { 4, 0 }, { 8, 0 } };
+        static const u8 opts[][3] = { { 0, 0, 0 }, { 0, 1, 0 }, { 0, 2, 0 }, { 4, 0, 0 }, { 8, 0, 0 },
+                                      { 0, 0, 1 }, { 0, 0, 2 }, { 2, 0, 0 }, { 2, 0, 2 } };   // weather, scroll, moment
         FILE *log = fopen("surface-draw.txt", "w");
         unsigned d, o, f, i, n = 0;
         board();
         for (o = 0; o < sizeof opts / sizeof *opts; o++)
             for (d = 2; d < 8; d++) {
-                st.fx_opt = (u8)(opts[o][0] | opts[o][1] << 4);
+                st.fx_opt = (u8)(opts[o][0] | opts[o][1] << 4 | opts[o][2] << 6);
                 st.scenery = (u8)((st.scenery & ~SCENERY_DESIGN) | d << SCENERY_DESIGN_SHIFT);
                 for (f = 0; f < 4; f++) sw_step(0);
-                fprintf(log, "map %u original %u weather %u scroll %u design %u drew %u rain %u fx",
-                        (unsigned)(CD(SOURCE_MAP) & 0xFF), (unsigned)(CD(SOURCE_MAP) >> 8), opts[o][0], opts[o][1], d,
-                        surf ? surf->sky : 255, surf ? surf->rain : 0);
+                fprintf(log, "map %u original %u weather %u scroll %u moment %u design %u drew %u rain %u night %u fx",
+                        (unsigned)(CD(SOURCE_MAP) & 0xFF), (unsigned)(CD(SOURCE_MAP) >> 8), opts[o][0], opts[o][1], opts[o][2], d,
+                        surf ? surf->sky : 255, surf ? surf->rain : 0, surf ? surf->night : 0);
                 if (surf) for (i = 0; i < surf->n; i++) fprintf(log, " %u", surf->fx[i]);
                 fputc('\n', log);
                 n++;

@@ -34,7 +34,7 @@ MEAN_FREE = 160_000         # free on average: above it, the whole battle slows 
 REF = dict(water=2883, ground=15118)    # Lenalia 77 view 2; Zeklaus 76 view 0
 
 # the TI's cycles a frame on Gariland (map 22, 38 water tiles in view), each effect alone
-TI_K = {'1': 53, '3': 173, '3b': 173, '3c': 173, '5': 59, '5b': 58, '7': 61, '11': 53, '12': 224, '31': 113, '32': 58, '10': 80, '10b': 133, '10c': 80, '10e': 67, '10f': 215, '15': 31, '15b': 24, '17': 156, '18': 72, '19': 36, '19b': 86, '29': 30, '29b': 21, '9': 55, '9b': 31, '9c': 29, '23': 75, '24d': 23, '24e': 48, '25': 57, '25b': 57, '26': 83, '27': 87, '27b': 63, '28c': 45, '28d': 45, '33': 189, '34': 216, '35': 92, '36': 238, '37': 116, '38': 112, '39': 112, '40': 112, '46': 241, '42': 225, '43': 92, '44': 59, '45': 130, '47': 161, '47b': 76, '47c': 50, '48': 68, '49': 40, '52b': 37, '54': 33, '55': 3, '55b': 46, '56': 51, '56e': 10, '57': 44, '58': 3, '33b': 55, '36b': 43, '59c': 49, '59e': 51, '60': 25, '60b': 18, '62': 15, '62b': 17, '63': 57, '66b': 58, '67': 149, '69': 64, '70': 43, '71': 31, '72': 35, '74': 57, '65': 4, '65b': 3, '68b': 37, '73': 66}
+TI_K = {'1': 53, '3': 173, '3b': 173, '3c': 173, '5': 59, '5b': 58, '7': 61, '11': 53, '12': 224, '31': 113, '32': 58, '10': 80, '10b': 133, '10c': 80, '10e': 67, '10f': 56, '15': 31, '15b': 24, '17': 41, '18': 72, '19': 36, '19b': 86, '29': 30, '29b': 21, '9': 55, '9b': 31, '9c': 29, '23': 75, '24d': 23, '24e': 48, '25': 57, '25b': 57, '26': 83, '27': 87, '27b': 63, '28c': 45, '28d': 45, '33': 189, '34': 216, '35': 92, '36': 238, '37': 116, '38': 112, '39': 112, '40': 112, '46': 241, '42': 225, '43': 92, '44': 59, '45': 130, '47': 161, '47b': 76, '47c': 50, '48': 68, '49': 40, '52b': 37, '54': 33, '55': 3, '55b': 46, '56': 51, '56e': 10, '57': 44, '58': 3, '33b': 55, '36b': 43, '59c': 49, '59e': 51, '60': 25, '60b': 18, '62': 15, '62b': 17, '63': 57, '66b': 58, '67': 149, '69': 64, '70': 43, '71': 31, '72': 35, '74': 57, '65': 4, '65b': 3, '68b': 37, '73': 66}
 
 # (id, family, name, cycles a frame, kind, measured, what it draws, GIF under x/studio-review)
 WATER = [
@@ -57,10 +57,10 @@ WATER = [
     ('10b', 'Lumière et ciel', 'Nuages sur écailles', 232635, 'area', False, 'tuile à deux niveaux', 'water10/lenalia-v2/10b-nuages-sur-ecailles.gif'),
     ('10c', 'Lumière et ciel', 'Nuages sur galets', 139998, 'area', False, 'tuile à deux niveaux', 'water10/lenalia-v2/10c-nuages-sur-galets.gif'),
     ('10e', 'Lumière et ciel', 'Ombres de nuages', 116985, 'area', False, 'tuile à deux niveaux', 'water10/lenalia-v2/10e-ombres-de-nuages.gif'),
-    ('10f', 'Lumière et ciel', 'Nuages de nuit', 377117, 'area', False, 'tuile à deux niveaux', 'water10/lenalia-v2/10f-nuages-de-nuit.gif'),
+    ('10f', 'Lumière et ciel', 'Nuages de nuit', 98624, 'area', True, 'eau gris foncé, nuages et lune seuls', 'water10/lenalia-v2/10f-nuages-de-nuit.gif'),
     ('15', 'Lumière et ciel', 'Scintillement rare', 30501, 'fixed', True, 'points', 'water10/lenalia-v3/15-scintillement.gif'),
     ('15b', 'Lumière et ciel', 'Scintillement rare et lent', 23168, 'fixed', False, 'points', 'water10/lenalia-v3/15b-scintillement-lent.gif'),
-    ('17', 'Lumière et ciel', 'Lune et étoiles', 273254, 'area', True, 'colonnes + points', 'water10/lenalia-v2/17-lune-et-etoiles.gif'),
+    ('17', 'Lumière et ciel', 'Lune et étoiles', 72207, 'area', True, 'eau gris foncé, colonne de lune seule', 'water10/lenalia-v2/17-lune-et-etoiles.gif'),
     ('18', 'Lumière et ciel', 'Soleil couchant', 125752, 'area', True, 'lignes décalées + points', 'water10/lenalia-v2/18-soleil-couchant.gif'),
     ('19', 'Lumière et ciel', 'Éclats en étoile', 35008, 'fixed', True, 'trois croix', 'water10/lenalia-v2/19-eclats-en-etoile.gif'),
     ('19b', 'Lumière et ciel', 'Éclats sur eau qui glisse', 150881, 'area', False, 'croix + écailles', 'water10/lenalia-v3/19b-eclats-sur-eau-qui-glisse.gif'),
@@ -603,10 +603,12 @@ def advice(m):
     return out
 
 
-def unsuited(m):
-    """The effect ids the automatic proposals leave out on map m: a HARD contradiction."""
+def unsuited(m, both=False):
+    """The effect ids the automatic proposals leave out on map m: a HARD contradiction.
+    `both`: day and night are drawn at battle start (fxpick, the moment), so neither
+    contradicts the map."""
     c = conditions(m)
-    return {i for k in HARD if not c[k] for i in SUITS[k]}
+    return {i for k in HARD if not c[k] and not (both and k in ('day', 'night')) for i in SUITS[k]}
 
 
 def _fit(m, water, weather, animated):
@@ -722,21 +724,24 @@ def _light_ok(light, night):
 SCROLLS = {None: ('baked', 'live', 'light', 'held'), 'ok': ('baked', 'live'), 'degraded': ('baked', 'live', 'light')}
 
 
-def pool(m, weather=None, scroll=None):
+def pool(m, weather=None, scroll=None, light=None):
     """{menu: [ids]}: the effects that suit map m (its places, its light, no HARD
     contradiction) under `weather` (None: any) and drawn at least at `scroll` ('ok': whole
-    while the camera moves, 'degraded': whole or lightened, never frozen)."""
-    env, night, bad = map_envs(m), 'night' in traits(m), unsuited(m)
+    while the camera moves, 'degraded': whole or lightened, never frozen). `light` None the
+    map's own (a night battle or a day one), 'day' / 'night' one moment, 'both' the two (the
+    battle-start draw picks the moment: fxpick)."""
+    env, bad = map_envs(m), unsuited(m, light is not None)
+    night = 'night' in traits(m) if light is None else light == 'night'
     return {menu: [i for i, e in d.items() if i not in bad and set(CAT[i][0]) & env
                    and (weather is None or 'any' in CAT[i][1] or weather in CAT[i][1])
-                   and _light_ok(CAT[i][2], night) and scroll_level(e, menu) in SCROLLS[scroll]]
+                   and (light == 'both' or _light_ok(CAT[i][2], night)) and scroll_level(e, menu) in SCROLLS[scroll]]
             for menu, d in BY_ID.items()}
 
 
-def weathers(m, scroll=None):
+def weathers(m, scroll=None, light=None):
     """The weathers map m has an effect of its own for (not only 'any' ones)."""
-    return [w for w in WEATHERS
-            if any(w in CAT[i][1] for ids in pool(m, w, scroll).values() for i in ids)]
+    return [w for w in WEATHERS if not (light == 'night' and w == 'sun')
+            and any(w in CAT[i][1] for ids in pool(m, w, scroll, light).values() for i in ids)]
 
 
 ZONE_OF = {'38': 'low', '40': 'low', '46': 'low', '39': 'high', '47': 'high', '47b': 'high', '47c': 'high', '49': 'high'}
@@ -750,29 +755,35 @@ def _placed(m, i):
     return dict(id=i, zone=ZONE_OF.get(i, 'all'))
 
 
-def draw(m, n=5, weather=None, seed=0, scroll=None):
+MOMENTS = (None, 'day', 'night')        # the Settings' Moment option: auto, day, night (fxpick)
+MOMENT_FR = dict(day='jour', night='nuit')
+
+
+def draw(m, n=5, weather=None, seed=0, scroll=None, moment=None):
     """n sets drawn for map m as the CALCULATOR draws them at battle entry (user 2026-12-13:
     fxpick.pick, the same generator and rules as surface_pick.inc): `weather` one of
     WEATHERS, 'random' (one the map has effects for, by the seed) or None (the draw picks
     one); `seed` the page: set k of page s is design 2 + s * n + k, so page 0 shows the
     Settings' fixed designs 1-5 exactly as the TI draws them on this map; `scroll` 'ok' /
-    'degraded' the Settings' Scroll option. A set that does not show the weather asked, an
-    empty one or one already shown is skipped."""
+    'degraded' the Settings' Scroll option; `moment` None (auto: one battle in four by night),
+    'day' or 'night' the Settings' Moment option. A set that does not show the weather asked,
+    an empty one or one already shown is skipped."""
     import mapstudio as ms
     import random
     import fxpick as P
     if weather == 'random':
-        ws = weathers(m, scroll)
+        ws = weathers(m, scroll, moment or 'both')
         weather = random.Random(int(seed) * 7919 + int(m)).choice(ws) if ws else None
     anim = ms.decision(m, 'water') in ('still', 'rapid', 'falls')
     entries, tab, bad, cat = P.pool(m), P.table(), set(P.forbidden()), P.catalogue()
     own = {cat.index(i) for i in P.OWN_RAIN}
     wopt = WEATHERS.index(weather) + 1 if weather else 0
     sopt = {None: 0, 'ok': 1, 'degraded': 2}[scroll]
+    mopt, nmap = MOMENTS.index(moment), P.night_map(m)
     out, seen = [], set()
     for k in range(n * 4):
         d = 2 + int(seed) * n + k
-        w, picks, rain = P.pick(entries, tab, bad, wopt, sopt, P.seed_of(d, m), 0, own)
+        w, picks, rain, night = P.pick(entries, tab, bad, wopt, sopt, P.seed_of(d, m), 0, own, None, mopt, nmap)
         water = [e['id'] for e in picks if e['place'] is None]
         placed = [e['place'] for e in picks if e['place'] is not None]
         sig = json.dumps([water, placed])
@@ -789,35 +800,38 @@ def draw(m, n=5, weather=None, seed=0, scroll=None):
         what = ', '.join([BY_ID['fx_water'][i]['name'].lower() for i in water] + ([_where(placed)] if placed else []))
         name = 'Design fixe %d (TI)' % (d - 1) if d <= 7 else 'Tirage %d' % (d - 1)
         out.append(dict(name=name[:40], water=water, weather=placed, cycles=c['total'], scroll=sc, weather_kind=wk,
-                        rain=rain,
-                        note='%s%s%s ; %s ; ~%dk cycles par image (budget %dk)' % (
-                            WEATHER_FR[wk] + ' : ' if wk else '', what, ' + pluie' if rain else '', SCROLL_FR[sc],
+                        rain=rain, night=night,
+                        note='%s%s%s%s ; %s ; ~%dk cycles par image (budget %dk)' % (
+                            'nuit, ' if night else '', WEATHER_FR[wk] + ' : ' if wk else '', what,
+                            ' + pluie' if rain else '', SCROLL_FR[sc],
                             round(c['total'] / 1000), round(LIMIT / 1000))))
         if len(out) == n:
             break
     return out
 
 
-def redraw(m, what='design', scroll=None, weather=None):
+def redraw(m, what='design', scroll=None, weather=None, moment=None):
     """The Studio's random proposals (web and 3DS buttons): 'weather' changes the weather to
     the next one the map has effects for, 'design' draws other sets under the same weather;
-    `scroll` None, 'ok' or 'degraded' (the scroll-only option); `weather` forces one. The
-    state (weather, seed, scroll) is kept in the record's fx_draw; the sets are proposed."""
+    `scroll` None, 'ok' or 'degraded' (the scroll-only option); `weather` forces one;
+    `moment` None (auto), 'day' or 'night'. The state (weather, seed, scroll, moment) is kept
+    in the record's fx_draw; the sets are proposed."""
     import mapstudio as ms
     st = dict(ms.record(m).get('fx_draw') or {})
     seed, cur = int(st.get('seed', 0)) + 1, st.get('weather')
-    ws = weathers(m, scroll)
+    ws = weathers(m, scroll, moment or 'both')
     if weather:
         cur = weather
     elif what == 'weather' or cur not in ws:
         cur = ws[(ws.index(cur) + 1) % len(ws)] if cur in ws else ws[0] if ws else None
-    sets = draw(m, 5, cur, seed, scroll)
+    sets = draw(m, 5, cur, seed, scroll, moment)
     with ms._lock:
         rec = ms.record(m)
-        rec['fx_draw'] = dict(weather=cur, seed=seed, scroll=scroll)
+        rec['fx_draw'] = dict(weather=cur, seed=seed, scroll=scroll, moment=moment)
         ms.save(rec)
     propose(m, sets, 'auto')
-    return dict(weather=cur, weather_fr=WEATHER_FR.get(cur, 'tout temps'), seed=seed, scroll=scroll, sets=sets)
+    return dict(weather=cur, weather_fr=WEATHER_FR.get(cur, 'tout temps'), seed=seed, scroll=scroll, moment=moment,
+                sets=sets)
 
 
 def propose(m, sets, author='claude'):

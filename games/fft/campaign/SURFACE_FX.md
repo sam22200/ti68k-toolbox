@@ -479,6 +479,70 @@ real AMS (ti3ds-pc, `ram-check`, `check_fx_limits.py` and its `--each` on Garila
   per-map offline maximum of the tiles kept would turn it into ~640 bytes at Gariland.
 - **Archive**: `ffsurf1` 64,570 + `ffsurf2` 6,644 = 71,214 bytes.
 
+## Night water: dark grey, the moon and clouds only (2026-12-14)
+
+The maps stay as ripped (day); night is an effect. The water's colour is the effect's
+(user 2026-12-14), so 17 (moon) and 10f (night clouds) paint their water dark grey first
+and show nothing else on it: the moon's path for 17, the clouds and the moon for 10f.
+No stars, and the map's own white glints are left out while either is in the set
+(`surf_dark` in `surface.inc`, bit 4 of MOD_SURF's answer, `SURF_DARK_WATER()` in
+`fft.c`): the drifting white points hid the effect (user's OK on the GIFs). A new night
+water effect joins `surf_dark`.
+
+Cost per frame on Gariland, `check_capacity_render.py --case board --surf N` on the
+current banks, steady frames against the board without effect, PC checksum = TI checksum
+and the same pixels at every pass:
+
+| pass | 17 | 10f |
+|---|---|---|
+| as it was (per-pixel moon; 10f: `k_dark` then `k_two`) | 161k | 215k |
+| 1. the moon a long at a time (`SURF_NOISE` stored bit-reversed: one rotate a row) | 64k | 121k |
+| 2. 10f's darkening and clouds in one pass (`k_dtwo`) | 64k | 80k |
+| 3. `k_dark` / `k_dtwo` in 68000 (inline asm, C on the PC) | **41k** | **56k** |
+
+Both now fit the 77k a set may spend (`studio/effects.py` `TI_K`, `surface_data.h`
+`SURF_COSTS`). The board's single 365k frame is the water cut (frame 6), the same for every
+water effect, not the effect's draw.
+
+**Bench trap.** The per-effect image bench (`x/surf-bench/fx.sh`: a private MOD_SURF base
+built with `SURF_SET` masks) no longer measures anything since the base and parts split:
+its base finds no matching part in `data/ffsurf*.89y`, so the TI draws no effect while the
+PC does, and the checksum assert fails. Measure on the shipped banks instead: rebuild
+`data/ffbm..ffbp.89y` and `data/ffsurf1/2.89y` (`make`), then `--surf N` without
+`--module-dir`.
+
+## Night drawn from the pool (2026-12-14)
+
+The maps are ripped once, by day, and none is a night battle; night is drawn like the
+weather (user's OK 2026-12-14). The draw takes the moment first (`studio/fxpick.py`
+`pick`, `surface_pick.inc` `surf_pick`, step for step):
+
+- the Settings' **Moment** row (`fx_opt` bits 6-7, `FX_OPT_MOMENT`): auto, day, night;
+- auto: a map the Studio marks as a night battle (bit 6 of the SURF_FX block's zones byte)
+  is always night; a forced sun is always day; else one battle in `SURF_NIGHT_IN` (4) is
+  night -- 25.8 % of the auto cases of `make fxpick-test`;
+- by night the day-only effects leave the candidates and the night ones (night or dark:
+  10f, 17, 40's night word aside, 60, 60b, 69, 72) come in (`SURF_PICK_F` bits 6-7,
+  `fxpick.light_class`); no sun is drawn by night; the rest of the draw is unchanged.
+
+So the pool a map carries holds both lights (`effects.pool(m, light='both')`, the HARD
+day / night contradictions left to the draw): Gariland's grew from 47 to 53 candidates
+(the engine reads 64 at most).
+`Surf.night` keeps the moment drawn (the engine's report, `check_surface_fx.c`). The
+scenery stays as ripped; a night water effect paints its own water (above).
+
+The Studio draws the same: its random proposals take a Moment option (web page select,
+`effects.redraw(..., moment)`), and a night set's note starts with "nuit".
+`make fxpick-test` checks C = Python on 32,400 cases (9 maps and Gariland's block marked
+night, the four options), that no day effect is drawn by night nor a night one by day,
+that night sets do draw night effects (2,111) and day sets day ones (4,229), and the auto
+share stays between 18 and 32 %; `surface-fx-test` checks the engine's own 54 draws.
+
+**17 and 10f in the pools.** The Studio priced them from the bench's reference screen
+(`WATER` cycles); recalibrated so the Gariland figure is the TI's new measure (17: 72,207
+on the reference, 41k at Gariland; 10f: 98,624, 56k). They now enter the pools where they
+fit: Gariland and map 56 both, maps 77 and 32 only 17 (10f 101-103k there).
+
 ## Phases
 
 | | phase | done when |

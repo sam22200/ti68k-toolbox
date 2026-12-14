@@ -486,7 +486,7 @@ def pull(host=None):
                 done.append('fx set %s on %03d' % (o['i'], m))
             elif o['type'] == 'fxdraw':                 # the random draws: what weather|design, scroll ''|ok|degraded
                 import effects as fx
-                r = fx.redraw(m, o.get('what', 'design'), o.get('scroll') or None)
+                r = fx.redraw(m, o.get('what', 'design'), o.get('scroll') or None, None, o.get('moment') or None)
                 done.append('fx draw %s (%s) on %03d' % (o.get('what'), r['weather'], m))
             elif o['type'] == 'views':                  # Décis.' kept views: '2,3' (user 2026-12-10)
                 keep = sorted({int(x) for x in o['value'].split(',')})
