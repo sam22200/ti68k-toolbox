@@ -64,14 +64,19 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    hit) that end with no stalled turn at the original's walking pace; then `real-check`
    builds the packages and runs them on the real AMS headless (ti3ds-pc): no AMS error, the
    Move rings and the cursor's unit plate (portrait included) on screen in the first frames
-   (`RING_MAX`, `PLATE_MAX`), the pace no slower than `campaign/ti3ds_baseline.json`
+   (`RING_MAX`, `PLATE_MAX`), the pace no slower than `campaign/ti3ds_baseline.json` (5 % fewer fps, 10 % more
+   dropped frames at most; the build of 22fa453)
    and `ram-check` walks every battle of the chapter and plays it: each must start and keep
    its heap margin (`campaign/ram_baseline.json`, a deliberate change: `ti3ds_ram.py ... --save-baseline`)
    (each check compiles the game, ~15 s: the parallel run is the one to use). A
    deliberate pace change rewrites the baseline: `ti3ds_check.py ... --save-baseline`. A failure blocks the commit: fix it, or tell the user which rule fails and why.
-   A change to the surface layer or to a battle frame's cost also runs
-   `make -C games/fft/campaign fluidity-check` (~3-5 min, opt-in): the battle must answer as
-   fast as the build before the effects (`fluidity_baseline.json`).
+   Then, on the packages the guard built, the speed guard: `make -C games/fft/campaign
+   fluidity-check` (~3 min) must end with `no more than 10 % slower than the target build`.
+   It plays Gariland on ti3ds-pc without a surface layer and with the costliest one, held
+   to `fluidity_baseline.json`: the speed of the build of 22fa453 (the user, 2026-12-14:
+   that speed is the guard, "pas une baisse de plus de 5 ou 10 %"). A deliberate change of
+   pace, approved by the user, rewrites it: `check_fluidity.py ... --save-baseline
+   fluidity_baseline.json`. A failure blocks the commit like the guard's.
    A bug found by hand that no rule caught gets a new rule there (skill `fft-combat-checks`).
 
 3. **Branch: one per task** (a task = what the user asked for: a feature, a fix, a port step, a

@@ -177,4 +177,4 @@ turn-direction-check untriaged
 visual-check untriaged
 world-storage-check untriaged
 zeklaus-check untriaged
-fluidity-check opt-in: Gariland played on ti3ds-pc against the build before the effects (fluidity_baseline.json), ~3-5 min after packages; run after a change to the surface layer or a battle frame's cost (ti-commit)
+fluidity-check required: Gariland played on ti3ds-pc, at most 10 % slower than the build of 22fa453 (fluidity_baseline.json), ~3 min after packages; run before every FFT commit, after the guard (ti-commit)

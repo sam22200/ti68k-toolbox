@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""The game before the effects (user 2026-12-14): with the heaviest surface set the draw
-keeps on Gariland, the battle must answer as fast as the build BEFORE the effects did --
-not a regression check against the previous commit, a target. What the player does over
+"""The battle's speed, held (user 2026-12-14): with the heaviest surface set the draw keeps
+on Gariland, and without one, the battle must answer no more than 10 % slower than the
+committed build it was measured on. What the player does over
 and over must answer at once: the cursor over the tiles, a unit's plate (portrait and all),
 the turn menu, the reach tiles, a walk, a turn, the AI's next unit. Only an effect's own
 animation may lose frames. Read from RAM only, no picture.
 
-The target is fluidity_baseline.json: the same scenario played by the build before the
-surface effects (6a2b431, the parent of c10c113), written once with --save-baseline and
-that tree's decoder:
+The target is fluidity_baseline.json: both variants as the build of 22fa453 played them
+(the first target was the build before the surface effects, 6a2b431, the parent of c10c113:
+the battle then matched it or beat it everywhere, and the user made that speed the guard).
+A deliberate change of pace writes it again from the build that makes it:
 
-    TI3DS_FFT_DECODER=OLD/games/fft/tools check_fluidity.py OLD_CORE OLD_CHAPTER SPEC \
-        --save-baseline fluidity_baseline.json
+    check_fluidity.py CORE CHAPTER SPEC --save-baseline fluidity_baseline.json
 
 On the shipped packages on ti3ds-pc (real AMS, datasheet cycles), from Gariland's first
 frame (ram-check's state), one common moment (Ramza's first menu, no layer), then two
@@ -38,14 +38,14 @@ Work is found in RAM by its signature, checked on that side's pan state (pan_ok 
 window count, w >= 0x5000): a looser match once took a block of AMS's low RAM, and the old
 build's menu and rings read None.
 
-Fails on a limit above, and when a variant is slower than the target: another cursor path
-(no common moment to compare), a later plate, menu, reach, cursor after a turn, next unit
-or attack start (over SLACK frames), more walk game frames, an AI phase 5 % longer (by
-kind, the longest of each, when the rolls before Ramza's turn give another unit order;
-the quarter turn's own length is not held: the user does not mind a slow turn), or, over the
-player's part (before the AI: the AI's thinking now draws every picture, which the old
-build skipped, so the whole run's rate is not comparable), over MAX_FPS_DROP fewer frames
-a second or over MAX_DROPPED_MORE more dropped frames. ~3 min after packages.
+Fails on a limit above, and when a variant is slower than its target: another cursor path
+(no common moment to compare), a later plate, menu, reach, cursor after a turn, next unit,
+attack start or AI phase (more than SLOWER, 10 %, and at least a frame: the frames are
+whole numbers, and a rebuild moves the AI's timing by one; an AI phase by kind, the longest
+of each, when the rolls before Ramza's turn give another unit order; the quarter turn's own
+length is not held: the user does not mind a slow turn), more walk game frames, or, over the
+player's part, a rate more than FPS_LOWER (5 %) under the target's or over MAX_DROPPED_MORE
+more dropped frames. ~3 min after packages.
 
     check_fluidity.py CORE.89g CHAPTER.89g SPEC.json [--baseline F | --save-baseline F]
                       [--ram-cache DIR] [--keep DIR] [--shots]
@@ -72,10 +72,11 @@ RING_MAX = 16                # [ENTER] on Move to the reach tiles (ti3ds_check.R
 THINK_MAX = 60               # emulated frames of an AI unit's THINK, its camera glide included:
                              # 68-76 at one step a frame (2026-12-14), 49-56 at AI_THINK_STEPS 4.
                              # Every picture drawn meanwhile: check_ai_pause.c (thinking_cadence)
-MAX_FPS_DROP = 1.0           # the player's part, frames a second under the target
+FPS_LOWER = 0.95             # the player's part: its rate at least 95 % of the target's
 MAX_DROPPED_MORE = 3         # the player's part, dropped frames over the target
-SLACK = 2                    # emulated frames a latency may lose to the target
-AI_SLACK = 1.05              # a quarter turn or an AI phase may last 5 % longer (or SLACK frames)
+SLOWER = 1.10                # a latency or an AI phase: at most 10 % over the target, and at
+                             # least a frame (the user, 2026-12-14: "pas une baisse de plus de 5
+                             # ou 10 %")
 ARROWS = ('UP', 'RIGHT', 'DOWN', 'LEFT')
 
 
@@ -434,19 +435,19 @@ def errors(r):
 def against(n, v, t):
     """Variant n against the target t (the build before the effects): no slower."""
     f = []
+    slow = lambda a, b: a > max(b * SLOWER, b + 1)
     if list(v['ramza_at']) != list(t['ramza_at']) or list(v['cursor_end']) != list(t['cursor_end']):
         f.append('%s: the cursor ended on %s / Ramza on %s, the target %s / %s: a key press was lost?'
                  % (n, v['cursor_end'], v['ramza_at'], t['cursor_end'], t['ramza_at']))
     for (who, a), (_, b) in zip(v['plates'], t['plates']):
-        if a is not None and b is not None and a > b + SLACK:
+        if a is not None and b is not None and slow(a, b):
             f.append('%s: unit %d\'s plate whole %d frames after the cursor, the target %d' % (n, who, a, b))
     for k in ('menu_frames', 'ring_frames', 'menu_after_walk_frames'):
-        if v[k] is None or t[k] is None or v[k] > t[k] + SLACK:
+        if v[k] is None or t[k] is None or slow(v[k], t[k]):
             f.append('%s: %s %s, the target %s' % (n, k, v[k], t[k]))
     if list(v['ramza_at']) == list(t['ramza_at']) and (v['walk_game_frames'] is None
                                            or v['walk_game_frames'] > (t['walk_game_frames'] or 0) + 1):   # read a frame apart
         f.append('%s: the walk took %s game frames, the target %s' % (n, v['walk_game_frames'], t['walk_game_frames']))
-    slow = lambda a, b: a > max(b * AI_SLACK, b + SLACK)
     # A quarter turn's own length is not held (the user, 2026-12-14: the 3D turn may take what
     # its algorithm takes); the cursor answering right after it is (cursor_after_turn).
     if v['ai_order'] == t['ai_order'] and [(p['unit'], p['mode'], p['ai']) for p in v['ai_phases']] == \
@@ -467,20 +468,20 @@ def against(n, v, t):
     for k, what in (('cursor_after_turn', 'the cursor moved %s frames after a quarter turn, the target %s'),
                     ('attack_start', 'an attack drew its second frame %s frames after it began, the target %s')):
         for a, b in zip(v.get(k) or [], t.get(k) or []):
-            if a is None or (b is not None and a > b + SLACK):
+            if a is None or (b is not None and slow(a, b)):
                 f.append(n + ': ' + what % (a, b))
-    if t.get('unit_change') is not None and (v['unit_change'] is None or v['unit_change'] > t['unit_change'] + SLACK):
+    if t.get('unit_change') is not None and (v['unit_change'] is None or slow(v['unit_change'], t['unit_change'])):
         f.append('%s: the next unit\'s plate %s frames after Wait, the target %s' % (n, v['unit_change'], t['unit_change']))
     lv, lt = v['load_player'], t['load_player']
-    if lt['fps'] - lv['fps'] > MAX_FPS_DROP:
-        f.append('%s: the player\'s part at %.1f fps, the target %.1f (%.1f at most lost)' % (n, lv['fps'], lt['fps'], MAX_FPS_DROP))
+    if lv['fps'] < lt['fps'] * FPS_LOWER:
+        f.append('%s: the player\'s part at %.1f fps, the target %.1f (%d %% at most lost)' % (n, lv['fps'], lt['fps'], round(100 * (1 - FPS_LOWER))))
     if lv['dropped'] - lt['dropped'] > MAX_DROPPED_MORE:
         f.append('%s: %d dropped frames in the player\'s part, the target %d (%d more at most)'
                  % (n, lv['dropped'], lt['dropped'], MAX_DROPPED_MORE))
     return f
 
 
-def rules(r, combo, target):
+def rules(r, combo, target, against_target=True):
     f = errors(r)
     if f:
         return f
@@ -492,7 +493,9 @@ def rules(r, combo, target):
     if kept != combo[2]:
         f.append('combo: the layer keeps %s, the draw is %s: the check measures another set'
                  % ('+'.join(kept) or 'nothing', '+'.join(combo[2])))
-    return f + against('sans', s, target) + against('combo', c, target)
+    if not against_target:
+        return f
+    return f + against('sans', s, target['variants']['sans']) + against('combo', c, target['variants']['combo'])
 
 
 def summary(n, v):
@@ -517,7 +520,7 @@ def main():
     ap.add_argument('--keep', type=Path, default=HERE / 'x/fluidity')
     ap.add_argument('--shots', action='store_true', help='a picture every 2 emulated frames in KEEP/<variant>/ (GIFs)')
     ap.add_argument('--baseline', type=Path, default=HERE / 'fluidity_baseline.json', help='the target')
-    ap.add_argument('--save-baseline', type=Path, help='play the scenario once (a build before the effects) and write the target')
+    ap.add_argument('--save-baseline', type=Path, help='play the scenario on this build and write its speed as the target')
     a = ap.parse_args()
     import ti3ds_fft as t3
     import ti3ds_ram
@@ -536,15 +539,12 @@ def main():
             print('FAIL Gariland never started (%d bytes free, largest block %d)' % (last['free'], last['max_block']))
             return 1
     base = a.keep / 'menu-base.t3s'
-    if a.save_baseline:                       # the build before the effects: no layer, no options
-        dest = base_state(str(state), base, key[:8], (None, None))
-        plan, combo, image, target = {'before': (None, None)}, None, None, None
-    else:
-        target = json.loads(a.baseline.read_text())
-        combo = heaviest(MAP)
-        dest = base_state(str(state), base, key[:8], (1 | 1 << 6, 1), target['walk_to'])
-        image = L.surf_image_bytes()
-        plan = {'sans': (1 | 1 << 6, 1), 'combo': combo[:2]}
+    # the walk's tile stays the one the target was played with (another walk is another run)
+    target = json.loads(a.baseline.read_text()) if a.baseline.exists() else {}
+    combo = heaviest(MAP)
+    dest = base_state(str(state), base, key[:8], (1 | 1 << 6, 1), target.get('walk_to'))
+    image = L.surf_image_bytes()
+    plan = {'sans': (1 | 1 << 6, 1), 'combo': combo[:2]}
     res = {n: {} for n in plan}
     shots = {}
     for n in plan:
@@ -561,13 +561,14 @@ def main():
         t.join()
     for n, v in res.items():
         print(summary(n, v))
-    if a.save_baseline:
-        fails = errors(res) or limits('before', res['before'], think=False)
+    if a.save_baseline:                       # this build's speed becomes the target
+        fails = errors(res) or rules(res, combo, None, against_target=False)
         for f in fails:
             print('FAIL', f)
         if fails:
             return 1
-        a.save_baseline.write_text(json.dumps(dict(res['before'], walk_to=dest, hold=HOLD, map=MAP, core=key), indent=1) + '\n')
+        a.save_baseline.write_text(json.dumps(dict(variants=res, walk_to=dest, hold=HOLD, map=MAP, core=key,
+                                                   effects=combo[2]), indent=1) + '\n')
         print('fluidity: target written to %s' % a.save_baseline)
         return 0
     if target.get('hold') != HOLD or target.get('map') != MAP:
@@ -579,7 +580,7 @@ def main():
     for f in fails:
         print('FAIL', f)
     print('fluidity: Gariland with %s (%dk of %dk): %s' % ('+'.join(combo[2]), combo[3], __import__('fxpick').LIMIT_K,
-          'as fast as the build before the effects' if not fails else '%d failure(s)' % len(fails)))
+          'no more than 10 % slower than the target build' if not fails else '%d failure(s)' % len(fails)))
     return 1 if fails else 0
 
 
