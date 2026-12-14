@@ -241,7 +241,7 @@ def main():
             # battle is the build's, not chance's
             if pace['fps'] < b['fps'] * 0.95:
                 fails.append(f"auto: {pace['fps']:.2f} fps, baseline {b['fps']:.2f}")
-            if pace['dropped'] > b['dropped'] * 1.15 + 10:
+            if pace['dropped'] > b['dropped'] * 1.10 + 10:      # (the user: no more than 5-10 % slower)
                 fails.append(f"auto: {pace['dropped']} frames dropped, baseline {b['dropped']}")
             if pace['heap_min_block'] is not None and pace['heap_min_block'] < min(256, b['heap_min_block']):
                 fails.append(f"auto: largest free heap block {pace['heap_min_block']} bytes")

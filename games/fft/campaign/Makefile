@@ -494,16 +494,15 @@ fx-limits-check: packages ti3ds-pc
 	$(PY) check_fx_limits.py
 
 .PHONY: fluidity-check
-# THE GAME BEFORE THE EFFECTS (user 2026-12-14): Gariland on the shipped packages (ti3ds-pc,
+# THE BATTLE'S SPEED, HELD (user 2026-12-14): Gariland on the shipped packages (ti3ds-pc,
 # ram-check's first-frame state), without a surface layer and with the costliest day draw within
-# fxpick.LIMIT_K (2+9c+28d+65b, 77k of 77k on 2026-12-14), each held to fluidity_baseline.json:
-# the same scenario played by the build before the surface effects (6a2b431). A target, not a
-# regression check. Read from RAM: the cursor over four enemies (each plate within PLATE_MAX), two
+# fxpick.LIMIT_K (2+9c+28d+65b, 77k of 77k on 2026-12-14), each held to its own numbers in
+# fluidity_baseline.json (the build of 22fa453): at most 10 % slower, 5 % fewer fps. Read from RAM: the cursor over four enemies (each plate within PLATE_MAX), two
 # quarter turns, [SHIFT] to the turn menu, Move (reach tiles), the walk, Wait, then two AI turns;
 # a lost key press, a later plate, menu or reach, a slower walk, turn or AI phase, or a slower
-# player's part fail. Recommended (not in guard) for a change to the surface layer or a battle
-# frame's cost. ~3-5 min after packages; the target is rewritten with check_fluidity.py's
-# --save-baseline on an older build (its docstring).
+# player's part fail. Required before an FFT commit, after the guard (ti-commit). ~3 min after
+# packages; a deliberate change of pace rewrites the target with check_fluidity.py's
+# --save-baseline (its docstring).
 fluidity-check: packages ti3ds-pc
 	$(PY) check_fluidity.py $(PACKAGE_OUTPUT)/fft-core.89g $(PACKAGE_OUTPUT)/chapter-01.89g packages/chapter-01.json
 
