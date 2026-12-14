@@ -1,0 +1,144 @@
+# Combat effects to rip, by priority (plan V3, 2026-12-14)
+
+**30 nominal effects first, then 20 secondary, then 20 optional if the archive
+allows** (user, 2026-12-14). This replaces the flat "75 effects" of the user's
+plan V2 (*Plan de ripping : 75 effets de combat*, 2026-11-30, a PDF kept
+outside git). V2's rules still hold: no Geomancer, no summons, and spectacle
+over minimal variants. V3 changes two things:
+
+- **Monsters move up.** In Chapter I's random battles, 151 of the 156 units are
+  monsters (97 %, `tools/chapter_audit.py` on the disc, first-tier formations of
+  the five routes). Their techniques are what the player sees most often, while
+  V2 gave them 9 of its 75 slots, mostly late bosses.
+- **Draw Out leaves the plan** (Murasame, Kikuichimoji). Chapter I's only Sword
+  Spirit user is one story unit, so Sword Spirit falls to the optional tier.
+
+A tier counts **assets to rip**, not abilities. One asset serves every ability
+that the factoring table below maps onto it. The 16 effects already shipped
+(`effects.json`) are tier 0 and are not counted in any tier.
+
+## Budget
+
+The rate is 6 KB an effect (5-7 KB, `BUDGET_LEDGER.md`). Chapter I's measured
+margin is 198,882 bytes after the event poses (ledger, core 902,105).
+
+| Tier | Assets | At 6 KB | Fits Chapter I |
+|---|---:|---:|---|
+| nominal | 30 | 180,000 | yes, with about 19 KB to spare |
+| secondary | 20 | 120,000 | only if the ledger's 242,000-byte pending line lands near its 134,000 low end |
+| optional | 20 | 120,000 | no room is known yet |
+
+Many monster techniques are short hits (claw, bite, beak), and they should come
+in under the 6 KB rate. Measure each one when it is ripped (`effect-to-ti.md`
+§0a) and carry the measured size here.
+
+## Tier 0: shipped (16)
+
+Holy Sword ×5 (Stasis Sword, Split Punch, Crush Punch, Lightning Stab, Holy
+Explosion), Mighty Sword ×4 (Shellbust Stab, Blastar Punch, Hellcry Punch,
+Icewolf Bite), Dark Sword, Night Sword, Fire 2 (also plays Fire), Flare, Haste
+(also plays Haste 2), Holy, Meteor.
+
+## Tier 1: nominal (30)
+
+The "Ch I units" column counts how many Chapter I units carry the technique
+(story battles + random battles, from the disc). It counts carriers, not
+measured casts.
+
+| # | Asset (effect file) | Also plays | Ch I units | Why |
+|---:|---|---|---:|---|
+| 1 | Choco Attack (E316) | | 40 | chocobos, the commonest monster |
+| 2 | Choco Ball (E317) | | 17 | black chocobos |
+| 3 | Choco Meteor (E318) | | 17 | red chocobos |
+| 4 | Tackle (E321) | | 34 | goblins |
+| 5 | Goblin Punch (E322) | Turn Punch | 34 | goblins |
+| 6 | Eye Gouge (E324) | | 17 | goblins |
+| 7 | Scratch (E331) | Cat Kick | 20 | red panthers |
+| 8 | Poison Nail (E334) | | 20 | red panthers |
+| 9 | Bite (E326) | | 13 | bombs |
+| 10 | Small Bomb (E327) | Small Bomb E237 (grenade) | 13 | bombs |
+| 11 | Self Destruct (E328) | Flame Attack | 13 | bombs |
+| 12 | Tentacle (E336) | | 16 | squids |
+| 13 | Black Ink (E337) | | 16 | squids |
+| 14 | Knife Hand (E341) | | 14 | skeletons |
+| 15 | Thunder Soul (E342) | Aqua Soul, Ice Soul (recoloured) | 14 | skeletons |
+| 16 | Scratch Up (E356) | Beak, Beaking | 13 | birds |
+| 17 | Feather Bomb (E359) | | 11 | birds |
+| 18 | Look of Fright (E353) | Look of Devil | 8 | floating eyes |
+| 19 | Potion (E260) | every consumable except Phoenix Down | 5 | Chemists, the player's first healer |
+| 20 | Raise (E5) | Raise 2, Phoenix Down, Revive, Reraise | 12 | KO recovery, every battle |
+| 21 | Cure 2 (E2) | Cure, Cure 3-4, Regen, Heal, Wish, Choco Cure | 98 | Heal/Wish (Guts, Basic Skill) and chocobos |
+| 22 | Esuna (E14) | Remedy, Choco Esuna | 31 | statuses |
+| 23 | Ice 2 (E25) | Ice | 7 | Black Mages, chapters I-II |
+| 24 | Bolt 2 (E21) | Bolt | 7 | Black Mages, chapters I-II |
+| 25 | Protect (E9) | Protect 2, Wall with Shell | 2 | standard buff |
+| 26 | Shell (E11) | Shell 2, Wall with Protect | 2 | standard buff |
+| 27 | Accumulate (procedural) | Yell, Cheer Up, Scream, Gather Power | 57 | Squire/Guts sets; Accumulate has no effect file on the disc, so the plan uses Yell's (E157) |
+| 28 | Dash (E154) | Wing Attack (same file) | 61 | Squire/Guts sets and floating eyes |
+| 29 | Steal (E103-E110) | every Steal and Gil Taking | 9 | Thieves |
+| 30 | Chakra (E101) | | 5 | Monks, a player favourite |
+
+## Tier 2: secondary (20)
+
+| # | Asset | Also plays | Why |
+|---:|---|---|---|
+| 1 | Wave Fist (E97) | | Monk |
+| 2 | Earth Slash (E98) | | Monk, played once over the map |
+| 3 | Repeating Fist (E96) | | Monk |
+| 4 | Fire 4 (E19) | Fire 3 | level 3-4 elementals, V2 |
+| 5 | Ice 4 (E27) | Ice 3 | played once over the map, unlike Fire 4/Bolt 4 (effect-to-ti.md §11i) |
+| 6 | Bolt 4 (E23) | Bolt 3 | |
+| 7 | Slow (E34) | Slow 2 | Time Mage |
+| 8 | Stop (E36) | Don't Move | Time Mage |
+| 9 | Demi (E45) | Demi 2 | Time Mage |
+| 10 | Poison (E28) | | Black Mage, Chapter I |
+| 11 | Death (E30) | | Black Mage, Chapter I |
+| 12 | Magic Ruin (E204) | Speed, Power, Mind Ruin | Chapter I story |
+| 13 | Mbarrier (E222) | | Chapter I story |
+| 14 | Deathspell 2 (E175) | | Chapter I story |
+| 15 | Odd Soundwave (E338) | Mind Blast | squids (6 random units) |
+| 16 | Shake Off (E371) | | 5 random units |
+| 17 | Fire Breath | | dragons, later chapters (V2) |
+| 18 | Ice Breath | | dragons (V2) |
+| 19 | Thunder Breath | | dragons (V2) |
+| 20 | Sleep | the Yin-Yang statuses, recoloured | Oracles, chapters II+ |
+
+## Tier 3: optional (20)
+
+Spin Fist, Quick, Reflect, Blood Suck, Bio (Bio 1-3), Quake, Allure, Petrify,
+Paralyze, Life Drain, Silence Song, Confusion Song, Blind, Tail Swing (and the
+dragon's Dash), Death Sentence, Sword Spirit (Asura and its family, one asset),
+Ultima, Dark Holy, Galaxy Stop, Shock!.
+
+## Out of the plan
+
+- **Draw Out** (Murasame, Kikuichimoji): removed (user, 2026-12-14).
+- **Geomancer, summons**: excluded, as in V2.
+- **Procedural, no asset**:
+  - Jump, Throw, Charge and Float (translations, projectiles);
+  - Battle Skill's breaks (no effect file on the disc);
+  - Throw Stone (no effect file).
+- **Factored into another asset** (V2's table, kept):
+
+  | Ability | Played by |
+  |---|---|
+  | Ether | Potion |
+  | Revive, Reraise | Raise |
+  | Wish, Choco Cure | Cure 2 |
+  | Yell, Scream | Accumulate |
+  | Wall | Protect + Shell |
+  | Haste 2 | Haste |
+
+  These groupings are rendering choices, not graphics shared in the original.
+  Check each one on the PS1 film before relying on it.
+
+## How to keep it current
+
+When an effect ships:
+
+1. Move its row to tier 0.
+2. Record its measured bytes.
+3. Update the earmark in `budget_ledger.json` (the nominal tier is earmarked).
+
+The Chapter I counts come from `tools/chapter_audit.py` with the effect file
+read from `g_battle_effect_ability_ids` (`tools/effect_names.py`).

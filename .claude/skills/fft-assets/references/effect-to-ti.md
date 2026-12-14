@@ -35,11 +35,13 @@ And the contrast variant is often *bigger* than the normal one -- a tighter
 threshold drops fringe pixels but compresses slightly worse -- so **contrast is
 a legibility choice and never a budget one.**
 
-**AIM FOR UNDER 10 KB.** The target is **50 to 75 ripped magic effects** (user,
-2026-12-11), not every ability: a shipped effect weighs **5-7 KB**, so that is
-250-525 KB of archive. Pack I has ~320 KB left once its event poses are counted
-(`campaign/CHAPTER1_EVENT_POSES_FX.md`): 75 at 7 KB do not fit, so every
-kilobyte saved on a bank is an effect more. Anything much above ten kilobytes is
+**AIM FOR UNDER 10 KB.** The target is **30 nominal, then 20 secondary, then
+20 optional ripped effects** (user, 2026-12-14; the list and its factoring are
+`campaign/EFFECT_PLAN.md`; rip in that order), not every ability: a shipped
+effect weighs **5-7 KB**. Pack I has ~199 KB left once its event poses and the
+surface effects are counted (`campaign/BUDGET_LEDGER.md`): the 30 nominal fit,
+the secondary tier does not yet, so every kilobyte saved on a bank is an
+effect more. Anything much above ten kilobytes is
 spending somebody else's budget. If a bank will not come down to that, the lever
 is the frame count (`--ram N`), not the scale -- see §11h.
 
