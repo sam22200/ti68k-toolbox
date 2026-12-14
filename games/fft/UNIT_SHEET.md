@@ -37,7 +37,7 @@ no state: the owner fills the snapshot from whatever it has.
 | Management, Formation's foot | `SaveUnit` + `Stats` | **done**, replaced the old `UC_FORMATION` card |
 | Deployment's head | `SaveUnit` + `Stats` | **done** (`deploy.c`, `plate_unit`); a unit already placed has its portrait one step darker, computed in place (`deploy_dim_portrait`, user's pick 2026-12-06) |
 | Deployment's [diamond] | `SaveUnit` | **done** (`deploy.c`): the management sheet's Status / Eqp. / Abil. pages, read only, in their own 6 KB so closing keeps the grid's picture (3DS KCK_06, 2026-12-06) |
-| Battle's Status screen | `Unit` (tactical) | **done** (`fft.c`, `status_header`) |
+| Battle's Status screen | `Unit` (tactical) | **done** (`status_header.inc`) |
 | The sheet's tab bar | -- | **done** (`unit_sheet_tabs`), shared by management and the battle |
 | The Eqp. page | `SaveUnit` / `Unit` | **done** (`unit_sheet_equip`), management and the battle |
 | The Abil. page | `SaveUnit` / `Unit` | **done** (`unit_sheet_sets`), management and the battle |
@@ -164,10 +164,13 @@ Nothing in the battle's rules moved, so its existing replays stay the reference.
 that may carry no relocation, and the Status screen is one of them (`MOD_SCREENS`). The
 split follows what each half needs:
 
-- **the plate and the tab bar stay in the core**, because they need the portrait bank the
-  core owns. `status_header` is a core function, entered in the module ABI table
-  (`module.h`, `module_defaults.inc`) and reached from the screens module as
-  `M.status_header` -- the way the unit card already was. `MOD_ABI` stays 94.
+- **the plate and the tab bar are the screens module's too** (2026-12-14, before: a core
+  function reached as `M.status_header`). `status_header.inc` holds them; `MOD_SCREENS` and
+  `MOD_MASTERY` include it with `portrait32.inc` (the portrait read in place), and only the
+  one-piece build includes it in the core. An image carries no relocation, so the plate's
+  labels are a `char[][4]` table and the tab names a pointer array built at run time. The
+  settings and the DEBUG page left `MOD_SCREENS` for an image of their own (`MOD_CONFIG`) to
+  make room. 1,031 bytes out of the packed resident.
 - **the two list pages went to the screens module**, beside `draw_status`, which is where
   they belong anyway: everything they need (`ui_text`, `draw_sprite`, `rt_file`, `items`,
   `st`) is already in the ABI. In one piece (no `FFT_MODULES`) that block is skipped, so
