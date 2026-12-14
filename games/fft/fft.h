@@ -611,6 +611,7 @@ typedef struct {
 #define SCENERY_NO_FX 8               // CATALOG: no decoded effects, the plain action instead
 #define REACH_DOTS 2                  // st.reach_contour: a dot per tile (the default, save prefs)
 #define SCENERY_CYCLE_LIVE 16         // Settings: [F2]/[F4] skip KO units (the save's prefs, save.inc)
+#define SCENERY_HIDDEN_WHOLE 2        // Settings: the Move's hidden dots whole, not inverted (save prefs)
     u8 weather;                       // effective source weather0..7; adds2 native State bytes with alignment
     u8 fx_opt;                        // Settings, the surface effects' draw (surface_pick.inc), in
                                       // weather's alignment byte: FX_OPT_WEATHER, FX_OPT_SCROLL, FX_OPT_MOMENT

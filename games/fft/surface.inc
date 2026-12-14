@@ -1164,6 +1164,7 @@ static void surf_frame(void)
 {
     Surf *s;
     u8 i, rot = st.rot, still, busy = 0, cut = 0, drawn = 0;   // busy: a mask step ran this frame (one a frame)
+    u8 soft;
     if (surf_w != W || !W || surf_key != SURF_KEY()) { u8 ok; if (!SURF_COLD) return; SZB(40); ok = surf_begin(); SZE(40); if (!ok) return; W->left -= SURF_BEGIN_K; }
     s = surf;
     if (!s) return;
@@ -1173,6 +1174,18 @@ static void surf_frame(void)
 #ifdef FFT_COMBAT_FX
     if (W->fx_sel) return;               // a spell: the plain view holds for the wash
 #endif
+    // THE GAME FIRST, THE EFFECTS WHENEVER THEY FIT (user 2026-12-14). Held -- no draw, no mask
+    // step, the clock stopped -- only while a plate or menu is still being made or the view
+    // turns. Through a key held (the cursor, a menu), an AI turn, a walk, the tile or target
+    // choice and an action, the layer draws only what the frame's estimate still has room
+    // for, the first effect included: it animates when the frame has the room and skips
+    // otherwise (holding off through all of those cost the effects their animation; drawing
+    // the first effect regardless cost the cursor over four enemies 19 dropped frames, the
+    // AI's reach and glide 9 frames, the menu after a walk 5 frames, check_fluidity.py).
+    soft = (u8)(rt_keys || st.ai || st.mode == M_WALK || st.mode == M_TARGET
+                || st.mode == M_AIM || st.mode == M_ACT);
+    if (st.turn || !W->hud_ok) return;
+    if (soft && W->left < (s16)s->draw_k) return;
     still = st.camx == s->lx && st.camy == s->ly;
     s->lx = st.camx; s->ly = st.camy;
     if (s->cap) {                        // the water tiles
@@ -1258,7 +1271,7 @@ static void surf_frame(void)
         // counts as a first effect (a weather effect beside it took the frame to 412-484k).
         // Baked ones (0k) draw nothing. ti-cycles 2026-12-12, campaign/SURFACE_FX.md.
         if (surf_costs[fx]) {
-            if ((drawn || cut) && W->left < (s16)(surf_costs[fx] + (still ? 0 : SURF_PAN_ROOM))) continue;
+            if ((drawn || cut || soft) && W->left < (s16)(surf_costs[fx] + (still ? 0 : SURF_PAN_ROOM))) continue;
             drawn = 1;
         }
         surf_tc = tc; surf_pan = pan;    // ...lightened

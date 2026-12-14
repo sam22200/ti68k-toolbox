@@ -1,11 +1,16 @@
-// Three small 68000 routines of the battle's scene, each beside its C reference (the PC and the
-// other builds run the C). Included by fft.c; test_scene_asm.c checks them under ti-cycles
-// (`make scene-asm-test`).
+// Small 68000 routines of the battle's scene and HUD, each beside its C reference (the PC and
+// the other builds run the C). Included by fft.c; test_scene_asm.c checks them under ti-cycles
+// (`make scene-asm-test`), with text.inc's ui_text.
 //
 // fcopy: memcpy for big even blocks (the modules installed, the scene rows backed up): eleven
 // registers a movem, ~5 cycles a byte; AMS's memcpy took 109k in the frame Move opens.
 // bg_rows: bg_patch's rows, the scene shifted by sh pixels into the screen's copy, both planes.
 // cv_rows: copy_view's rows, the camera's window of one scene plane on the screen.
+// glint_rows: draw_glints' loop, a phase's water glints (x / 2, y byte pairs) put white on both
+// planes as 2-pixel dashes where they fall on the screen.
+// fzero: memset to 0 for even blocks (make_panel's 870 bytes).
+// panel_rows: draw_panel's rows, a packed plate through its mask (every frame a plate shows).
+// outline_rows: outlined_text's rows, the plate's black text with its one-pixel white outline.
 
 #if defined(__m68k__) && !defined(FFT_SCENE_C)
 #define SCENE_ASM 1
@@ -35,6 +40,197 @@ static void cv_rows_c(const u8 *s, u8 *d, s16 rows, u16 sh, u16 stride)
         for (k = 0; k < 5; k++)
             WR32(d, 2 * k, RD32(s, 2 * k) << sh | (u16)(RD16(s, 2 * k + 2) >> (16 - sh)));
 }
+#endif
+
+static const u8 GLINT_MASK[8] = { 0x3F, 0x9F, 0xCF, 0xE7, 0xF3, 0xF9, 0xFC, 0xFE };
+#if !defined(SCENE_ASM) || defined(SCENE_TEST)
+static void glint_rows_c(const u8 *p, u16 n, s16 camx, s16 camy, u8 *l, u8 *d)
+{
+    for (; n; n--, p += 2) {
+        s16 x = (s16)(p[0] << 1) - camx, y = (s16)p[1] - camy;
+        u16 o;
+        u8 b;
+        if ((u16)y >= RT_H || (u16)x >= RT_W - 1) continue;
+        o = (u16)y * RT_PBYTES + ((u16)x >> 3);
+        b = GLINT_MASK[x & 7];
+        l[o] &= b; d[o] &= b;
+        if ((x & 7) == 7) { l[o + 1] &= 0x7F; d[o + 1] &= 0x7F; }
+    }
+}
+#endif
+
+#ifdef SCENE_ASM
+#if RT_PBYTES != 30
+#error glint_rows computes y * 30 with shifts
+#endif
+// A glint off the screen's rows costs 52 cycles (the C's ~108: it reloaded W and the camera for
+// each one), one drawn ~200 (~260): Gariland's 181 glints a phase, ~50 drawn, ~25k -> ~15k a
+// frame, every frame of a map with water (2026-12-14, ti3ds_prof.py).
+static void __attribute__((noinline)) glint_rows(const u8 *p, u16 n, s16 camx, s16 camy, u8 *l, u8 *d)
+{
+    if (!n) return;
+    {   // (bound only here, as cv_rows)
+    register const u8 *a0 asm("%a0") = p;
+    register u8 *a1 asm("%a1") = l;
+    register u8 *a2 asm("%a2") = d;
+    register const u8 *a3 asm("%a3") = GLINT_MASK;
+    register u16 d0 asm("%d0") = (u16)(n - 1);
+    register s16 d2 asm("%d2") = camx;
+    register s16 d3 asm("%d3") = camy;
+    register u16 d6 asm("%d6") = RT_H;
+    register u16 d7 asm("%d7") = RT_W - 1;
+    asm volatile(
+        "1:\tmoveq\t#0,%%d1\n"
+        "\tmove.b\t1(%%a0),%%d1\n"                  /* y on the screen */
+        "\tsub.w\t%%d3,%%d1\n"
+        "\tcmp.w\t%%d6,%%d1\n"
+        "\tjbcc\t9f\n"
+        "\tmoveq\t#0,%%d4\n"
+        "\tmove.b\t(%%a0),%%d4\n"                   /* x */
+        "\tadd.w\t%%d4,%%d4\n"
+        "\tsub.w\t%%d2,%%d4\n"
+        "\tcmp.w\t%%d7,%%d4\n"
+        "\tjbcc\t9f\n"
+        "\tmove.w\t%%d1,%%d5\n"                     /* y * 30 + x / 8 */
+        "\tlsl.w\t#5,%%d5\n"
+        "\tadd.w\t%%d1,%%d1\n"
+        "\tsub.w\t%%d1,%%d5\n"
+        "\tmove.w\t%%d4,%%d1\n"
+        "\tlsr.w\t#3,%%d1\n"
+        "\tadd.w\t%%d1,%%d5\n"
+        "\tand.w\t#7,%%d4\n"
+        "\tmove.b\t0(%%a3,%%d4.w),%%d1\n"
+        "\tand.b\t%%d1,0(%%a1,%%d5.w)\n"
+        "\tand.b\t%%d1,0(%%a2,%%d5.w)\n"
+        "\tsubq.w\t#7,%%d4\n"                       /* the dash's second pixel in the next byte */
+        "\tjbne\t9f\n"
+        "\tand.b\t#127,1(%%a1,%%d5.w)\n"
+        "\tand.b\t#127,1(%%a2,%%d5.w)\n"
+        "9:\taddq.l\t#2,%%a0\n"
+        "\tdbra\t%%d0,1b\n"
+        : "+a"(a0), "+d"(d0)
+        : "a"(a1), "a"(a2), "a"(a3), "d"(d2), "d"(d3), "d"(d6), "d"(d7)
+        : "d1", "d4", "d5", "memory", "cc");
+    }
+}
+#else
+#define glint_rows glint_rows_c
+#endif
+
+#if !defined(SCENE_ASM) || defined(SCENE_TEST)
+// draw_panel's rows: a packed panel row (light bytes 0-9, dark 10-19, mask 20-29) put over
+// the screen's ten bytes at p (light) and q (dark) through its mask
+static void panel_rows_c(const u8 *s, u8 *p, u8 *q, u16 rows)
+{
+    for (; rows; rows--, s += RT_PBYTES, p += RT_PBYTES, q += RT_PBYTES) {
+        u32 a = ~RD32(s, 10), b = ~RD32(s, 12);
+        u16 c = (u16)~RD16(s, 14);
+        WR32(p, 0, (RD32(p, 0) & a) | RD32(s, 0)); WR32(q, 0, (RD32(q, 0) & a) | RD32(s, 5));
+        WR32(p, 2, (RD32(p, 2) & b) | RD32(s, 2)); WR32(q, 2, (RD32(q, 2) & b) | RD32(s, 7));
+        WR16(p, 4, (u16)((RD16(p, 4) & c) | RD16(s, 4))); WR16(q, 4, (u16)((RD16(q, 4) & c) | RD16(s, 9)));
+    }
+}
+#endif
+
+#ifdef SCENE_ASM
+// Each mask long read and inverted once for both planes, the panel's three fields at fixed
+// offsets of one pointer: ~350 cycles a row against the C's ~455 (29 rows, every frame a
+// plate shows, twice with the target's).
+#define PANEL_FIELD(mo, lo, dof) \
+    "\tmove.l\t" #mo "(%%a0),%%d0\n\tnot.l\t%%d0\n" \
+    "\tmove.l\t(%%a1),%%d1\n\tand.l\t%%d0,%%d1\n\tor.l\t" #lo "(%%a0),%%d1\n\tmove.l\t%%d1,(%%a1)+\n" \
+    "\tmove.l\t(%%a2),%%d1\n\tand.l\t%%d0,%%d1\n\tor.l\t" #dof "(%%a0),%%d1\n\tmove.l\t%%d1,(%%a2)+\n"
+static void __attribute__((noinline)) panel_rows(const u8 *s, u8 *p, u8 *q, u16 rows)
+{
+    if (!rows) return;
+    {
+    register const u8 *a0 asm("%a0") = s;
+    register u8 *a1 asm("%a1") = p;
+    register u8 *a2 asm("%a2") = q;
+    register u16 d2 asm("%d2") = (u16)(rows - 1);
+    asm volatile(
+        "1:\n"
+        PANEL_FIELD(20, 0, 10)
+        PANEL_FIELD(24, 4, 14)
+        "\tmove.w\t28(%%a0),%%d0\n\tnot.w\t%%d0\n"
+        "\tmove.w\t(%%a1),%%d1\n\tand.w\t%%d0,%%d1\n\tor.w\t8(%%a0),%%d1\n\tmove.w\t%%d1,(%%a1)\n"
+        "\tmove.w\t(%%a2),%%d1\n\tand.w\t%%d0,%%d1\n\tor.w\t18(%%a0),%%d1\n\tmove.w\t%%d1,(%%a2)\n"
+        "\tlea\t30(%%a0),%%a0\n\tlea\t22(%%a1),%%a1\n\tlea\t22(%%a2),%%a2\n"
+        "\tdbra\t%%d2,1b\n"
+        : "+a"(a0), "+a"(a1), "+a"(a2), "+d"(d2) :
+        : "d0", "d1", "memory", "cc");
+    }
+}
+#undef PANEL_FIELD
+#else
+#define panel_rows panel_rows_c
+#endif
+
+#if !defined(SCENE_ASM) || defined(SCENE_TEST)
+// outlined_text's rows: seven scratch rows of black ink p (80 pixels, rows 0 and 6 empty) put
+// on the panel's planes l and d with a one-pixel outline, the outline added to its mask
+static void outline_rows_c(const u8 *p, u8 *l, u8 *d, u8 *mask)
+{
+    u8 r;
+    for (r = 0; r < 7; r++, p += RT_PBYTES, l += RT_PBYTES, d += RT_PBYTES, mask += RT_PBYTES) {
+        u32 a = RD32(p, 0), b = RD32(p, 2), oa, ob;
+        u16 c = RD16(p, 4), oc;
+        if (r) { a |= RD32(p - RT_PBYTES, 0); b |= RD32(p - RT_PBYTES, 2); c |= RD16(p - RT_PBYTES, 4); }
+        if (r < 6) { a |= RD32(p + RT_PBYTES, 0); b |= RD32(p + RT_PBYTES, 2); c |= RD16(p + RT_PBYTES, 4); }
+        oa = a | a << 1 | a >> 1 | b >> 31;
+        ob = b | b << 1 | b >> 1 | a << 31 | c >> 15;
+        oc = (u16)(c | c << 1 | c >> 1 | b << 15);
+        WR32(l, 0, (RD32(l, 0) & ~oa) | RD32(p, 0));
+        WR32(d, 0, (RD32(d, 0) & ~oa) | RD32(p, 0));
+        WR32(l, 2, (RD32(l, 2) & ~ob) | RD32(p, 2));
+        WR32(d, 2, (RD32(d, 2) & ~ob) | RD32(p, 2));
+        WR16(l, 4, (u16)((RD16(l, 4) & ~oc) | RD16(p, 4)));
+        WR16(d, 4, (u16)((RD16(d, 4) & ~oc) | RD16(p, 4)));
+        WR32(mask, 0, RD32(mask, 0) | oa);
+        WR32(mask, 2, RD32(mask, 2) | ob);
+        WR16(mask, 4, RD16(mask, 4) | oc);
+    }
+}
+#endif
+
+#ifdef SCENE_ASM
+// The 80-pixel row dilated as one 80-bit value: shifted left with add/addx and right with
+// lsr/roxr, three registers each, instead of the C's six 32-bit shifts and carries.
+#define OUTLINE_PLANE(an) \
+    "\tmove.l\t(" an "),%%d0\n\tand.l\t%%d3,%%d0\n\tor.l\t%%d6,%%d0\n\tmove.l\t%%d0,(" an ")+\n" \
+    "\tmove.l\t(" an "),%%d0\n\tand.l\t%%d4,%%d0\n\tor.l\t%%d7,%%d0\n\tmove.l\t%%d0,(" an ")+\n" \
+    "\tmove.w\t(" an "),%%d0\n\tand.w\t%%d5,%%d0\n\tor.w\t%%d2,%%d0\n\tmove.w\t%%d0,(" an ")\n"
+static void __attribute__((noinline)) outline_rows(const u8 *p, u8 *l, u8 *d, u8 *mask)
+{
+    register const u8 *a0 asm("%a0") = p;
+    register u8 *a1 asm("%a1") = l;
+    register u8 *a2 asm("%a2") = d;
+    register u8 *a3 asm("%a3") = mask;
+    asm volatile(
+        "\tmovea.w\t#6,%%a4\n"                      /* rows left after this one */
+        "1:\tmove.l\t(%%a0),%%d0\n\tmove.l\t4(%%a0),%%d1\n\tmove.w\t8(%%a0),%%d2\n"
+        "\tcmpa.w\t#6,%%a4\n\tjbeq\t2f\n"
+        "\tor.l\t-30(%%a0),%%d0\n\tor.l\t-26(%%a0),%%d1\n\tor.w\t-22(%%a0),%%d2\n"
+        "2:\tcmpa.w\t#0,%%a4\n\tjbeq\t3f\n"
+        "\tor.l\t30(%%a0),%%d0\n\tor.l\t34(%%a0),%%d1\n\tor.w\t38(%%a0),%%d2\n"
+        "3:\tmove.w\t%%d2,%%d5\n\tadd.w\t%%d5,%%d5\n"  /* << 1 */
+        "\tmove.l\t%%d1,%%d4\n\taddx.l\t%%d4,%%d4\n"
+        "\tmove.l\t%%d0,%%d3\n\taddx.l\t%%d3,%%d3\n"
+        "\tor.l\t%%d0,%%d3\n\tor.l\t%%d1,%%d4\n\tor.w\t%%d2,%%d5\n"
+        "\tlsr.l\t#1,%%d0\n\troxr.l\t#1,%%d1\n\troxr.w\t#1,%%d2\n"  /* >> 1 */
+        "\tor.l\t%%d0,%%d3\n\tor.l\t%%d1,%%d4\n\tor.w\t%%d2,%%d5\n"
+        "\tor.l\t%%d3,(%%a3)+\n\tor.l\t%%d4,(%%a3)+\n\tor.w\t%%d5,(%%a3)\n"
+        "\tnot.l\t%%d3\n\tnot.l\t%%d4\n\tnot.w\t%%d5\n"
+        "\tmove.l\t(%%a0)+,%%d6\n\tmove.l\t(%%a0)+,%%d7\n\tmove.w\t(%%a0),%%d2\n"
+        OUTLINE_PLANE("%%a1") OUTLINE_PLANE("%%a2")
+        "\tlea\t22(%%a0),%%a0\n\tlea\t22(%%a1),%%a1\n\tlea\t22(%%a2),%%a2\n\tlea\t22(%%a3),%%a3\n"
+        "\tsubq.w\t#1,%%a4\n\tcmpa.w\t#-1,%%a4\n\tjbne\t1b\n"
+        : "+a"(a0), "+a"(a1), "+a"(a2), "+a"(a3) :
+        : "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "a4", "memory", "cc");
+}
+#undef OUTLINE_PLANE
+#else
+#define outline_rows outline_rows_c
 #endif
 
 #ifdef SCENE_ASM
@@ -127,6 +323,38 @@ static void __attribute__((noinline)) fcopy(void *d, const void *s, u16 n)
     }
 }
 
+// n zero bytes at d; d even, else AMS's memset (n may be odd). AMS's memset charged ~18-25k to
+// a plate's first frames (outlined_text's seven rows a string, make_panel's 870 bytes).
+static void __attribute__((noinline)) fzero(void *d, u16 n)
+{
+    if ((u16)(u32)d & 1) { memset(d, 0, n); return; }
+    {
+    register u8 *a asm("%a1") = d;
+    register u16 c asm("%d0") = n;
+    asm volatile(
+        "\tmoveq\t#0,%%d1\n\tmoveq\t#0,%%d2\n\tmoveq\t#0,%%d3\n\tmoveq\t#0,%%d4\n"
+        "\tmove.l\t%%d1,%%a0\n"
+        "\tsub.w\t#20,%%d0\n"
+        "\tjbcs\t2f\n"
+        "1:\tmovem.l\t%%d1-%%d4/%%a0,(%%a1)\n"          /* 20 bytes a turn */
+        "\tlea\t20(%%a1),%%a1\n"
+        "\tsub.w\t#20,%%d0\n"
+        "\tjbcc\t1b\n"
+        "2:\tadd.w\t#20,%%d0\n"                         /* 0 .. 19 left */
+        "\tmove.w\t%%d0,%%d1\n"
+        "\tlsr.w\t#1,%%d0\n"
+        "\tjbra\t4f\n"
+        "3:\tclr.w\t(%%a1)+\n"
+        "4:\tdbra\t%%d0,3b\n"
+        "\tbtst\t#0,%%d1\n"
+        "\tjbeq\t5f\n"
+        "\tclr.b\t(%%a1)\n"
+        "5:\n"
+        : "+a"(a), "+d"(c) :
+        : "d1", "d2", "d3", "d4", "a0", "memory", "cc");
+    }
+}
+
 // The rows a word at a time, each word read once: d7/d3 hold the light/dark long word of the
 // two scene words under the screen word, slid along the row with a swap and the next word.
 static void __attribute__((noinline)) bg_rows(const u8 *sl, u8 *bl, s16 rows, s16 words, u16 sh, u16 sb, u16 splane, u16 boff)
@@ -172,6 +400,7 @@ static void __attribute__((noinline)) bg_rows(const u8 *sl, u8 *bl, s16 rows, s1
 }
 #else
 #define fcopy memcpy
+#define fzero(d, n) memset(d, 0, n)
 #define bg_rows bg_rows_c
 #define cv_rows cv_rows_c
 #endif

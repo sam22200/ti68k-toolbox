@@ -2,7 +2,8 @@
 // random markers (every shift, rows off the scene, words past its right edge, contour
 // edges, aiming, over the scenery) on random scenes and depth spans; both planes compared
 // after every call. `make ring-asm-test` builds it and fails unless it prints 0 diffs.
-//   value 1: trials, value 2: bytes that differ (must be 0), zones 1/2: C / asm per call
+//   value 1: trials, value 2: bytes that differ (must be 0), zones 1/2: C / asm per call;
+//   value 3: hidden-majority answers that differ (must be 0), zones 3/4: C / asm per Move dot
 #define USE_TI89
 #define USE_TI92PLUS
 #define USE_V200
@@ -30,6 +31,7 @@ typedef struct {                        // fft.c's (ring_scene.inc checks the of
 typedef struct { u16 off; u8 x0, w; } DepthRow;
 
 static struct { u8 mode, over; } st;
+static u8 ring_whole, ring_inv;         // fft.c: the Move's dots drawn whole behind the scenery, inverted
 #define AIMING(m) ((m) == 1)
 static const u8 hide_pat[2] = { 0xCC, 0x33 };
 static u16 sc_bytes, sc_h, sc_plane, vplane;
@@ -65,11 +67,12 @@ static void fill(u8 *p, u16 n) { while (n--) *p++ = (u8)rnd(); }
 void _main(void)
 {
     static const u8 sizes[2][2] = { { 32, 48 }, { 30, 40 } };
-    u32 trials = 0, diffs = 0;
+    u32 trials = 0, diffs = 0, hdiffs = 0;
+    u8 hc, ha;
     u16 c, n, i;
     Marker mk;
     contour_gfx = edges;
-    BENCH_NAME(1, "ring C"); BENCH_NAME(2, "ring asm");
+    BENCH_NAME(1, "ring C"); BENCH_NAME(2, "ring asm"); BENCH_NAME(3, "dot hidden? C"); BENCH_NAME(4, "dot hidden? asm");
     for (c = 0; c < 2; c++) {
         sc_bytes = sizes[c][0]; sc_h = sizes[c][1]; sc_plane = sc_bytes * sc_h;
         vplane = sc_plane + 64;
@@ -99,15 +102,29 @@ void _main(void)
             mk.edges = rnd() % 3 ? 0 : (u8)(rnd() & 15);
             mk.shape = (u8)(rnd() & 3);
             st.mode = (u8)(rnd() & 1);
-            st.over = rnd() % 5 == 0;
+            st.over = rnd() % 5 == 0; ring_whole = rnd() % 5 == 0; ring_inv = rnd() % 4 == 0;
             scene_l = scene_a;
             BENCH_BEGIN(1); ring_scene_c(&mk); BENCH_END(1);
             scene_l = scene_b;
             BENCH_BEGIN(2); ring_into_scene(&mk); BENCH_END(2);
             for (i = 0; i < 2 * sc_plane; i++) diffs += scene_a[i] != scene_b[i];
+            {   // the hidden-pixel majority: random markers, then a Move dot on the scene
+                static const PlaneWord dm[4] = { 0x3C000000UL, 0xFF000000UL, 0xFF000000UL, 0x3C000000UL };
+                Marker dk = mk;
+                const PlaneWord *km = ring_tot_m; s16 kr = ring_tot_rows; u16 kt = ring_tot;
+                ring_tot_m = RT_NULL;           // (its rows were rewritten in place)
+                hdiffs += ring_most_hidden_c(&mk) != ring_most_hidden(&mk);
+                ring_tot_m = km; ring_tot_rows = kr; ring_tot = kt;   // the dot's, as in the battle
+                dk.m = dm; dk.rows = 4;
+                dk.x = (s16)(rnd() % (sc_bytes * 8 - 16)); dk.y = (s16)(rnd() % (sc_h - 4));
+                BENCH_BEGIN(3); hc = ring_most_hidden_c(&dk); BENCH_END(3);
+                BENCH_BEGIN(4); ha = ring_most_hidden(&dk); BENCH_END(4);
+                hdiffs += hc != ha;
+            }
             trials++;
         }
     }
     BENCH_VALUE(trials);
     BENCH_VALUE(diffs);
+    BENCH_VALUE(hdiffs);
 }

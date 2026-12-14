@@ -560,6 +560,39 @@ tools/bin/ti-table sqrt > sqrt.h              # isqrt(0..255)
   The checksum: the 160 x 100 visible rows only (not the 240 x 128 plane), two sums (Fletcher),
   ~25k; `h = rol(h, 1) ^ l ^ d * 3` over the whole plane was 163k (GCC made the rotation a
   31-bit `ror.l`, 70 cycles, and the `* 3` a `__mulsi3` call).
+  **Superseded for FFT's AI (2026-12-14, ti3ds-pc, datasheet cycles):** the user wants the units
+  to keep breathing while an AI thinks. Every picture is drawn now, up to four steps a frame:
+  Gariland's THINK takes 49-56 emulated frames instead of 63-76, inside the same 1.5 s pause, at
+  ~20 pictures a second instead of ~7. The cost is the game-frame count: a two-minute AI battle
+  runs 20.96 game frames a second against 23.0 (the skipped frames were cheap), 21.4 with one
+  step a frame -- the drawing, not the steps, is what costs. With the three items below, 22.95.
+- **Answer the press, spend the idle frames** (FFT, 2026-12-14, ti3ds-pc, datasheet cycles):
+  what the player triggers over and over must show at once; the work behind it goes into the
+  frames where nothing is pressed. FFT's Move reach was computed whole in [ENTER]'s frame
+  (then ~180k of rings): it is now computed after 8 idle frames of the turn menu, keyed by
+  the unit and the highlight sequence (`hl_seq`, cleared at each map bind: a cache that
+  survives from one PC test battle to the next walked units with a stale reach), and
+  [ENTER] only composes the rings: 8 -> 5-6 emulated frames. The next unit's plate after
+  Wait: 35 -> 14 frames.
+- **Sort the draw order from the previous frame's** (same game): the units' depth order barely
+  changes from one frame to the next, so an insertion sort started from last frame's order is
+  one pass (n compares) instead of rebuilding it; ties broken by index so the order is stable.
+- **Small per-frame loops in asm pay even when short**: FFT's water glints (a few hundred
+  points tested against the screen, a mask OR'd in two planes) went to asm with the C loop
+  kept as the PC fallback and diffed against it (`test_scene_asm.c`, 120 trials, 0 diffs).
+- **Module images thrash at transitions** (measured, not fixed): installing a 7 KB module image
+  costs ~40k (fcopy); an action's first frame installed several in turn (94k at its start, an
+  area module and the weapon module swapping during it, 145k at an aim's start). Over the whole
+  fluidity scenario the copies are 1.2 % of the work (1.6M of 139M cycles): spikes, not a rate.
+  A second 10 KB zone would end them, but the battle's free RAM (~10 KB at start) is what the
+  scenery band cache lives in, so it was not taken.
+- **The HUD's text in asm** (FFT, 2026-12-14, `ti-cycles` against the C, then ti3ds-pc): the
+  shared proportional font (`ui_text`, colour chosen once, four loop bodies) 9.3k -> 5.0k a call;
+  the plate's outlined text dilated as one 80-bit row with `add/addx` and `lsr/roxr` 8.8k -> 4.5k;
+  the masked plate (`panel_rows`, one pointer over the packed light/dark/mask row) -19 %;
+  AMS's `memset` replaced by a `movem` clear. A plate shows 1-2 frames sooner (3-4 frames); the
+  rate does not move: a pan frame is cv_rows (~95k, the floor of a per-pixel camera), the units'
+  blits and the fixed present, all already asm or ExtGraph.
 - **Keep the scene aligned to the screen while the camera stands still** (measured with
   `ti-cycles`, `games/fft` milestone 21): a scrolling view copied at any pixel costs ~107k a
   frame (a 32-bit shift per long); keep that copy (4 KB, the visible rows), patch the boxes of

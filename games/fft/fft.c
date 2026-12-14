@@ -447,6 +447,9 @@ typedef struct {
     u8 ring_patch;                      // the union is composed and waits for its own frame
     u8 reach_wait;                      // whose Move reach is still spreading (+ 1; 0: none)
     u8 reach_go;                        // 0: not started yet, 1: spreading, 2: done, rings next
+    u8 reach_pre, pre_idle, pre_seq;    // whose Move reach st.reach holds (+ 1) and hl_seq then
+                                        // (any other reach bumps it), made while the turn menu
+                                        // waited; that menu's idle frames (reach_prepare)
     u8 ring_bits[(MAP_NMAX + 7) / 8], ring_style; // last completed visual reach, not its costs
     u32 cur_m[24];                      // the cursor's mask, dashed where the view is in front
     u16 cur_k;                          // of it, for this tile | rot << 8 | 0x8000 (0: none)
@@ -562,10 +565,10 @@ typedef struct {
     u16 ai_use;                         // the units the ability is worth using on (bits)
     s16 ai_base;                        // the fallback tile's score: to beat
 #endif
-    u8 frz, frz_n, hold;                // a unit thinking: the picture stands still (no longer
+    u8 frz, frz_n, hold;                // a unit thinking: the camera has settled (it thinks
     u8 help;                            // ([MODE]'s menu help, CHOICE_MENU.md rule 10: the padding
                                         // byte before frz_h, so sizeof(Work) does not move)
-    u32 frz_h;                          // drawn), its frames so far, one more frame not drawn,
+    u32 frz_h;                          // then), its frames so far, one more frame not drawn,
     u32 bg[2][RT_H * RT_W / 32];        // the scene as the screen shows it (copy_view's), from
     s16 bg_x, bg_y;                     // this camera and scene version (bg_ok): copied to the
     u16 bg_ver;                         // screen without shifts while the camera stands still;
@@ -578,6 +581,12 @@ typedef struct {
 #endif
     u8 drop_wait, hud_wait, bg_wait;    // frames the rings going, a HUD part, the copy, the cursor's
     u8 cur_wait;                        // dashes waited for room
+    u16 fh_k, fhh_k; s16 fhh_r; u8 fh_r; // fx_baked_has's and fxb_headroom's last ability + 1 and
+                                        // answer: each a VAT search of the effect index
+    AbId ak_ab; u16 ak_f; u8 ak_t, ak_r; // aim_ok's last answer (ability, frame, target + 1): the
+                                        // HUD asks it every frame of an aim, and MOD_TURN, its
+                                        // module, then evicted MOD_SCREENS (the AI's pace) and back
+    u8 ord[UNIT_CAPACITY], ord_n;       // game_render's draw order of the last frame and its count
     s16 left, upd_k;                    // the frame's budget left for optional work, the update's
                                         // heavy work this frame (k cycles)
                                         // the last one's checksum
@@ -1802,6 +1811,9 @@ static void fill_poly(const s16 *px, const s16 *py, u8 n, const u16 *pl, const u
 
 #define DENY_FRAMES 16                  // the cursor's blinks when [2nd] cannot pick its tile
 #define AI_FAST 3                       // AI turn steps a frame while [2nd] is held
+#ifndef AI_THINK_STEPS
+#define AI_THINK_STEPS 4                // thinking steps a frame, every picture drawn: the
+#endif                                  // units keep breathing (user 2026-12-14: the game first)
 #define FAST_K 10
 // The modes that show st.reach. A function like aiming() below: its six uses paid for the rain.
 static u8 rings(u8 m)
@@ -1865,7 +1877,10 @@ static void marker(u8 rot, u8 i, u8 cur, Marker *k)
             return;
         }
     k->l = cur ? cur_l : hi_l; k->d = cur ? cur_d : hi_d; k->m = cur ? cur_m : hi_m;
-    k->rows = 12; k->y = scene_y(u, v) - map_tiles[i].stand * (HU / 2);
+    // On water the tile is drawn at the surface, not on the wading floor (`stand`): there it
+    // lay under the surface of the tile in front, so the depth rule hid it (Gariland's canal,
+    // 12 of the 14 Move dots hidden in the first view; FFT draws its panels on the surface).
+    k->rows = 12; k->y = scene_y(u, v) - map_tiles[i].stand * (HU / 2) - map_tiles[i].water * HU;
 }
 
 // A reach tile (its marker) drawn into the scene on a tile of view diagonal depth, but where
@@ -1950,6 +1965,17 @@ static u8 *band_get(u8 rot, s16 b, u16 *nrows)
     *nrows = band_rows_of(b);
     return band_buf + k * BAND_BYTES;
 }
+#endif
+// The Move's dots are drawn whole where the scenery hides them: dashed, a dot behind a house
+// kept a few pixels of its 8 x 4 on a textured roof and the player could not see where the
+// unit may go (user 2026-12-14). A dot mostly hidden is drawn inverted, white around black
+// (ring_inv, ring_most_hidden), unless Settings asks them whole (SCENERY_HIDDEN_WHOLE).
+// Aims and the cursor keep the dashed rule.
+static u8 ring_whole, ring_inv;
+#ifdef SCENERY_HIDDEN_WHOLE              // the State's scenery bits (chapter builds)
+#define HIDDEN_WHOLE() (st.scenery & SCENERY_HIDDEN_WHOLE)
+#else
+#define HIDDEN_WHOLE() 0
 #endif
 #include "ring_scene.inc"
 
@@ -2212,21 +2238,17 @@ static void make_glints(u8 rot)
 #if RT_PBYTES != 30
 #error draw_glints computes y * 30 with shifts
 #endif
-static const u8 GLINT_MASK[8] = { 0x3F, 0x9F, 0xCF, 0xE7, 0xF3, 0xF9, 0xFC, 0xFE };
 static void draw_glints(void)
 {
-    u8 ph = (u8)((st.tick >> 3) & 3), n = W->glints[ph], i;
+    u8 ph = (u8)((st.tick >> 3) & 3), n = W->glints[ph];
     u8 *const l = (u8 *)rt_light, *const d = (u8 *)rt_dark;
     GLINTS_HOOK;
-#ifdef FFT_WATER_BANK
-    const u8 *p=W->puddle[ph];
-#endif
-    for (i = 0; i < n; i++) {
-#ifdef FFT_WATER_BANK
-        s16 x=(s16)(*p++<<1)-st.camx,y=(s16)*p++-st.camy;
+#ifdef FFT_WATER_BANK                   // scene_asm.inc: the loop in 68000 asm on the TI
+    glint_rows(W->puddle[ph], n, st.camx, st.camy, l, d);
 #else
+    u8 i;
+    for (i = 0; i < n; i++) {
         s16 x = W->glint[ph][i].x - st.camx, y = W->glint[ph][i].y - st.camy;
-#endif
         u16 o;
         u8 b;
         if ((u16)y >= RT_H || (u16)x >= RT_W - 1) continue;
@@ -2235,6 +2257,7 @@ static void draw_glints(void)
         l[o] &= b; d[o] &= b;
         if ((x & 7) == 7) { l[o + 1] &= 0x7F; d[o + 1] &= 0x7F; }
     }
+#endif
 }
 #ifdef FFT_CHAPTER
 #include "rain.inc"
@@ -2320,6 +2343,7 @@ static u8 move_style(void) { return AIMING(st.mode) ? 0 : st.reach_contour; }
 static u8 ring_style(void)
 {
     return RINGS(st.mode) ? (u8)(1 | (AIMING(st.mode) ? 2 : 0) | (st.over ? 4 : 0)
+        | (HIDDEN_WHOLE() ? 32 : 0)
 #ifdef FFT_REACH_CONTOUR
         | (move_style()==REACH_DOTS ? 16 : move_style() && contour_gfx ? 8 : 0)
 #endif
@@ -2381,7 +2405,7 @@ static const u8 reflected[16]={0,8,4,12,2,10,6,14,1,9,5,13,3,11,7,15};
 // tiles by band, once to draw them in that order.
 #ifdef FFT_REACH_CONTOUR
 // The Move's default style: an 8 x 4 white diamond outlined in black at the tile's centre,
-// composed by the rings' own routine (its depth rule, dashed where the scenery hides it) on
+// composed by the rings' own routine (whole where the scenery hides it: ring_whole) on
 // four rows instead of the tile's twelve: opening Gariland's 45-tile Move costs about half.
 // Its mask is dot[0..3], its black dot[3..6].
 static const PlaneWord dot[7]={0x003C0000UL,0x00FF0000UL,0x00FF0000UL,0x003C0000UL,0x00C30000UL,0x00C30000UL,0x003C0000UL};
@@ -2480,6 +2504,10 @@ rings:
     // it: the markers are drawn straight in map order, without the sort, the
     // second marker() per reach tile and the per-band scan the band order cost
     // (campaign/CORE_REACH_ARCHIVE.md).
+#ifdef FFT_REACH_CONTOUR
+    ring_whole = (u8)(move_style() == REACH_DOTS);
+#endif
+    ring_inv = 0;
     for (i = W->ring_i, drawn = 0; i < MAP_N; i++) {
         if (st.reach[i] == 0xFF) continue;
         W->ring_bits[i>>3]|=(u8)(1U<<(i&7));
@@ -2493,6 +2521,9 @@ rings:
         if (spread && drawn >= (W->ring_i ? RING_MIN : 1) && W->left < RING_K) { W->ring_i = i; ZE(10); return; }
         drawn++;
         if (!ring_marker(rot, (u8)i, &mk)) continue;
+#ifdef FFT_REACH_CONTOUR
+        ring_inv = (u8)(ring_whole && !st.over && !HIDDEN_WHOLE() && ring_most_hidden(&mk));
+#endif
         W->left -= RING_K * mk.rows / 12;
         if (mk.y < W->ring_y0) W->ring_y0 = mk.y < 0 ? 0 : mk.y;     // (first: the backup never
         if (mk.y + mk.rows > W->ring_y1) W->ring_y1 = mk.y + mk.rows > SC_H ? SC_H : mk.y + mk.rows;
@@ -2500,6 +2531,7 @@ rings:
         { s16 y; for (y = W->ring_y0 > mk.y ? W->ring_y0 : mk.y; y < mk.y + mk.rows && y < SC_H; y++) if (!bk_save(y)) W->bk_over = 1; }
 #endif
         ring_into_scene(&mk);
+        ring_inv = 0;
         if(mk.x<W->ring_x0)W->ring_x0=mk.x;
         if(mk.x+24>W->ring_x1)W->ring_x1=mk.x+24;
     }
@@ -2609,7 +2641,7 @@ u8 battle_bind_grid(const CoreGrid *grid,const Tile *tiles,const u8 *x,const u8 
         W->hw[i]=(u8)((tiles[i].walk!=0)|(tiles[i].water<<1));
         W->top[i]=(u16)(tile_h(&tiles[i])*12);
     }
-    W->ej=255;W->edge_sig=0;W->from_who=0;W->cur_k=0;
+    W->ej=255;W->edge_sig=0;W->from_who=0;W->cur_k=0;W->reach_pre=0;
     memset(W->feet_k,0,sizeof W->feet_k);
     W->bg_ok=W->bg_part=0;
     return 1;
@@ -2704,8 +2736,37 @@ static void reach_force(void)
     if (!who) return;
     W->reach_wait = 0;
     if (W->reach_go == 2) return;                 // the spread finished, the rings are next
+    if (W->reach_pre == who && W->pre_seq == hl_seq) {   // made while the menu waited:
+        W->pre_seq = ++hl_seq;                    // the rings only
+        return;
+    }
     if (!W->reach_go && compute_reach_begin((u8)(who - 1))) return;
     while (!compute_reach_step((u8)(who - 1), 255)) {}
+    W->reach_pre = who; W->pre_seq = hl_seq;      // ...and kept for a Move opened again
+}
+
+// The player's Move reach made while the turn menu waits (the user, 2026-12-14: the reach tiles
+// at once after [ENTER] on Move): once the menu has stood whole PRE_IDLE frames with no key, the
+// camera still, the whole reach in that one frame (the module, the spread: ~190k). [ENTER] then
+// only composes the rings: the frame that opens Move loses the spread. st.reach stays valid while
+// the battle stays in the menu or the tile choice; anything else (an aim's range, a walk, the AI)
+// drops it. The hl_seq the spread bumps is put back: the scene keeps its picture (no rings in
+// the menu), and reach_force bumps it when the rings are due.
+#define PRE_IDLE 8
+static void reach_prepare(void)
+{
+    u8 who = st.act, seq;
+    if (W->reach_pre == who + 1 && W->pre_seq == hl_seq) return;
+    if (st.ai || st.moved || !W->hud_ok || rt_keys || !bg_usable()) { W->pre_idle = 0; return; }
+    if (++W->pre_idle < PRE_IDLE) return;
+#ifdef FFT_CHAPTER
+    if (!unit_can_move(&st.unit[who])) return;
+#endif
+    seq = hl_seq;
+    compute_reach(who);
+    hl_seq = seq;
+    W->reach_pre = (u8)(who + 1); W->pre_seq = seq;
+    W->left = 0;                                  // this frame's optional work waits
 }
 
 // the path to (tx, tz) from the steps of who's reach (made again unless compute_reach made them:
@@ -6128,7 +6189,18 @@ void game_init(void)
 // gives a crystal or a chest)
 #ifdef FFT_MODULES
 static u16 pick_query(u8 op,u8 cell,u8 aiming);
-static u8 aim_ok(u8 t){return (u8)pick_query(4,t,0);}
+// Asked again on every frame of an aim (the HUD's target mark), where the AI's pace calls
+// MOD_SCREENS: two module installs a frame, ~75k (ti3ds-pc, 2026-12-14). The answer holds
+// while the same ability points at the same unit on consecutive frames.
+static u8 aim_ok(u8 t)
+{
+    if (!W) return (u8)pick_query(4,t,0);
+    if (W->ak_t != t + 1 || W->ak_ab != st.abil || (u16)(rt_frame - W->ak_f) > 1) {
+        W->ak_t = (u8)(t + 1); W->ak_ab = st.abil; W->ak_r = (u8)pick_query(4,t,0);
+    }
+    W->ak_f = rt_frame;
+    return W->ak_r;
+}
 #else
 static u8 aim_ok(u8 t);
 #endif
@@ -6654,9 +6726,11 @@ static void ai_step(void)
 {
     if (st.ai == AI_THINK) {                    // once the picture stands still (game_render)
         if (!st.ai_t) { ai_hold_start=rt_ticks(); st.ai_t=1; }
-        if (W->frz || ++W->frz_n > 40) {        // (40 frames at most: the picture no longer
-            u8 done;                            // drawn anyway)
-            ZB(9); done = ai_think(); ZE(9);
+        if (W->frz || ++W->frz_n > 40) {        // (40 frames at most for the camera)
+            u8 done = 0, n = 0;                 // a few steps a frame: a step is small (Gariland,
+            ZB(9);                              // Delita: 41 steps in 1.4 s, the CPU half idle)
+            while (n++ < AI_THINK_STEPS && !(done = ai_think())) ;
+            ZE(9);
             if (done) st.ai = AI_GO;            // (this frame keeps the picture)
         }
     } else if (st.ai == AI_GO) {                // thinking counts toward the turn's pause
@@ -7295,29 +7369,11 @@ static void outlined_text(u8 *l, u8 *d, u8 *mask, s16 x, s16 y, const char *s, s
     void *sl = rt_light, *sd = rt_dark;
     u8 r;
     l += (y - 1) * RT_PBYTES; d += (y - 1) * RT_PBYTES; mask += (y - 1) * RT_PBYTES;
-    for (r = 0; r < 7; r++) memset(HUD_L + r * RT_PBYTES, 0, 10);
+    for (r = 0; r < 7; r++) { u8 *q = HUD_L + r * RT_PBYTES; WR32(q, 0, 0); WR32(q, 2, 0); WR16(q, 4, 0); }
     rt_light = HUD_L; rt_dark = HUD_D;
     ui_text(x, 1, s, C_BLACK, limit);
     rt_light = sl; rt_dark = sd;
-    for (r = 0; r < 7; r++, l += RT_PBYTES, d += RT_PBYTES, mask += RT_PBYTES) {
-        const u8 *p = HUD_L + r * RT_PBYTES;
-        u32 a = RD32(p, 0), b = RD32(p, 2), oa, ob;
-        u16 c = RD16(p, 4), oc;
-        if (r) { a |= RD32(p - RT_PBYTES, 0); b |= RD32(p - RT_PBYTES, 2); c |= RD16(p - RT_PBYTES, 4); }
-        if (r < 6) { a |= RD32(p + RT_PBYTES, 0); b |= RD32(p + RT_PBYTES, 2); c |= RD16(p + RT_PBYTES, 4); }
-        oa = a | a << 1 | a >> 1 | b >> 31;
-        ob = b | b << 1 | b >> 1 | a << 31 | c >> 15;
-        oc = (u16)(c | c << 1 | c >> 1 | b << 15);
-        WR32(l, 0, (RD32(l, 0) & ~oa) | RD32(p, 0));
-        WR32(d, 0, (RD32(d, 0) & ~oa) | RD32(p, 0));
-        WR32(l, 2, (RD32(l, 2) & ~ob) | RD32(p, 2));
-        WR32(d, 2, (RD32(d, 2) & ~ob) | RD32(p, 2));
-        WR16(l, 4, (u16)((RD16(l, 4) & ~oc) | RD16(p, 4)));
-        WR16(d, 4, (u16)((RD16(d, 4) & ~oc) | RD16(p, 4)));
-        WR32(mask, 0, RD32(mask, 0) | oa);
-        WR32(mask, 2, RD32(mask, 2) | ob);
-        WR16(mask, 4, RD16(mask, 4) | oc);
-    }
+    outline_rows(HUD_L, l, d, mask);            // scene_asm.inc
 }
 
 #ifdef FFT_PACKED_PANELS
@@ -7435,7 +7491,7 @@ static void make_panel(u8 side, u8 i)
     void *sl = rt_light, *sd = rt_dark;
     u8 k = W->pan_n[side]++;
     rt_light = PAN_MAKE(side,0); rt_dark = PAN_MAKE(side,1);
-    if(!k)memset(PAN_MAKE(side,0),0,sizeof W->pan[side][0]);
+    if(!k)fzero(PAN_MAKE(side,0),sizeof W->pan[side][0]);
     unit_card_battle(i,side?UC_BATTLE_RIGHT:UC_BATTLE_LEFT,k,side);
     if(k==UC_LEVEL) {
         W->pan_f[side] ^= 1; W->pan_ok[side] = 1;  // made: shown from now on
@@ -7463,6 +7519,10 @@ static void draw_panel(u8 side)
     const u8 *m = (const u8 *)PAN_CACHE(side,W->pan_f[side],2);
     u8 *p = (u8 *)rt_light + PANEL_Y * RT_PBYTES + (side ? 10 : 0);
     u8 *q = (u8 *)rt_dark + PANEL_Y * RT_PBYTES + (side ? 10 : 0), r;
+#ifdef FFT_PACKED_PANELS                        // scene_asm.inc: light, dark, mask in one row
+    (void)d; (void)m; (void)r;
+    panel_rows(l, p, q, PANEL_ROWS);
+#else
     for (r = 0; r < PANEL_ROWS; r++, l += RT_PBYTES, d += RT_PBYTES, m += RT_PBYTES, p += RT_PBYTES, q += RT_PBYTES) {
         u32 a = ~RD32(m, 0), b = ~RD32(m, 2);
         u16 c = (u16)~RD16(m, 4);
@@ -7470,6 +7530,7 @@ static void draw_panel(u8 side)
         WR32(p, 2, (RD32(p, 2) & b) | RD32(l, 2)); WR32(q, 2, (RD32(q, 2) & b) | RD32(d, 2));
         WR16(p, 4, (u16)((RD16(p, 4) & c) | RD16(l, 4))); WR16(q, 4, (u16)((RD16(q, 4) & c) | RD16(d, 4)));
     }
+#endif
 }
 
 // Bottom-right command menu and submenus, ability name, turn order or Quit.
@@ -8425,9 +8486,9 @@ void game_render(void)
 #ifdef FFT_CINEMA
         !st.cphase &&
 #endif
-        (!st.morph_mask && (W->hold || (!st.banner && st.ai == AI_THINK && W->frz && (rt_frame & 3))))) {   // an AI
-        W->hold = 0;                                // thinking: one picture in four, the units' animation
-        FRAME_END(); return;                        // kept (its pause, AI_GO, draws every frame)
+        (!st.morph_mask && W->hold)) {              // the frame an AI's plan starts keeps the
+        W->hold = 0;                                // picture; thinking draws every frame (its
+        FRAME_END(); return;                        // steps are spread, AI_THINK_STEPS)
     }
 #ifdef FFT_EXPLORATION
 #ifdef FFT_CINEMA
@@ -8493,8 +8554,6 @@ void game_render(void)
             u8 step = t < 6 ? 2 : t < 10 ? 1 : 0;
             f[i].x += dx[dir] * step; f[i].y += dy[dir] * (step != 0);
         }
-        for (j = i; j > 0 && f[ord[j - 1]].depth > f[i].depth; j--) ord[j] = ord[j - 1];
-        ord[j] = i;
 #ifdef FFT_CHAPTER
         if(ko_gfx&&!st.unit[i].hp)span=32;
 #endif
@@ -8523,6 +8582,23 @@ void game_render(void)
             }
             if (c->x != f[i].x || c->y != f[i].y || c->depth != f[i].depth || c->rot != st.rot) n += COVER_K;
         }
+    }
+    {   // back to front by depth, then index: an insertion sort from the last frame's order,
+        // which rarely changes, makes one pass (from the index order every frame it was ~15k a
+        // frame, 2026-12-14); the order is total, so the drawing is the same whatever the start
+        u8 a, k;
+        if (W->ord_n != NUNIT) { for (k = 0; k < NUNIT; k++) W->ord[k] = k; W->ord_n = (u8)NUNIT; }
+        for (i = 0; i < NUNIT; i++) {
+            u8 d;
+            a = W->ord[i]; d = f[a].depth;
+            for (j = i; j > 0; j--) {
+                k = W->ord[j - 1];
+                if (f[k].depth < d || (f[k].depth == d && k < a)) break;
+                W->ord[j] = k;
+            }
+            W->ord[j] = a;
+        }
+        for (i = 0; i < NUNIT; i++) ord[i] = W->ord[i];
     }
     if (AIMING(st.mode) && st.tick & 8 && (tg = unit_at_cell(CURSOR_CELL)) && vis[tg - 1]) n += UNIT_K;
     else tg = 0;
@@ -8556,7 +8632,8 @@ void game_render(void)
     if (W->reach_wait) {
         if (st.mode != M_TARGET) W->reach_wait = 0;
         else reach_force();
-    }
+    } else if (st.mode == M_MENU) reach_prepare();
+    if (st.mode != M_MENU && st.mode != M_TARGET) W->reach_pre = W->pre_idle = 0;
     ZB(6);
     ensure_scene(st.rot);
     ZE(6);

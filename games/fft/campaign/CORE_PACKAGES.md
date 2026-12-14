@@ -497,7 +497,8 @@ own Turn window is, and the six rows scroll through it with the usual continuati
 an enemy's row keeps its dark grey and carries the map's diamond. [F2] and [F4] step the
 cursor from unit to unit with no list at all, the source's START button: one cyclic list,
 the player's units then the enemy's. While an AI thinks, the units keep their
-idle animation: one picture in four is drawn (every one during its final hold).
+idle animation: every picture is drawn, the thinking spread at up to four steps a frame
+(`AI_THINK_STEPS`, 2026-12-14; it used to draw one picture in four).
 
 **Reading the game without screenshots.** `python3 games/fft/tools/fftmem.py battle | watch |
 set god|fast on|off` reads/writes the live battle State in TiEmu's RAM (offsets from the TI

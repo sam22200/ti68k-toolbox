@@ -2117,7 +2117,14 @@ static const u8 fx_table[FX_KINDS][4] = {   // gather, travel, impact, settle
 // image the battle is actually using. It is 98 bytes (measured by stubbing).
 static u8 fx_baked_has(u16 abil)
 {
-    return (u8)(fx_index_find(abil) != RT_NULL);
+    // ...and asked ~8 times a frame while an action plays: each a VAT search for the index
+    // (resource_file, SymCmp), ~55k a frame (ti3ds-pc, 2026-12-14). The index does not change
+    // during a battle and W is cleared for each one: the last answer is kept.
+    u8 r;
+    if (W && W->fh_k == (u16)(abil + 1)) return W->fh_r;
+    r = (u8)(fx_index_find(abil) != RT_NULL);
+    if (W) { W->fh_k = (u16)(abil + 1); W->fh_r = r; }
+    return r;
 }
 
 #if FX_DRAW_HALF

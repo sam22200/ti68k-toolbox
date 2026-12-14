@@ -125,14 +125,24 @@ static const u8 *fx_index_find(u16 abil)
 }
 
 // How far the effect reaches above the victim's feet, 0 when it has no bank.
+// The camera asks it on every frame of an action: kept per battle in the resident (W is
+// cleared for each battle, the index does not change during one; ti3ds-pc 2026-12-14).
 static s16 fxb_headroom(u16 abil)
 {
     const u8 *e;
+    s16 h;
 #ifdef FFT_CHAPTER
     if (st.scenery & SCENERY_NO_FX) return 0;
 #endif
+#if MOD_CORE
+    if (W && W->fhh_k == (u16)(abil + 1)) return W->fhh_r;
+#endif
     e = fx_index_find(abil);
-    return e ? (s16)e[2] : 0;
+    h = e ? (s16)e[2] : 0;
+#if MOD_CORE
+    if (W) { W->fhh_k = (u16)(abil + 1); W->fhh_r = h; }
+#endif
+    return h;
 }
 #define FXB_CAM_PAD 14     // rows of sky kept above the effect's own top
 #endif

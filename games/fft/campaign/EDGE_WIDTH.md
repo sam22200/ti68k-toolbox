@@ -22,7 +22,8 @@ CT and RNG pause while this menu is open. The selected width survives menu
 changes and rotations during that battle; a fresh battle starts at1px.
 
 The menu also retains **Move: full tiles / contour**. The former MODE direct
-highlight switch is now the explicit **Tiles: covered / over scenery** row.
+highlight switch is now the explicit **Hidden tiles: inverted / Hidden tiles: whole /
+Tiles: over scenery** row (2026-12-14; the Move's hidden dots, REACH_CONTOUR.md).
 APPS still opens the turn list. Settings remain blocked during AI actions,
 attacks, rotation and results, as before.
 

@@ -543,6 +543,54 @@ share stays between 18 and 32 %; `surface-fx-test` checks the engine's own 54 dr
 on the reference, 41k at Gariland; 10f: 98,624, 56k). They now enter the pools where they
 fit: Gariland and map 56 both, maps 77 and 32 only 17 (10f 101-103k there).
 
+## The game first (2026-12-14)
+
+The user's rule: the walk, the scrolling, the cursor, the plates, the menus and the next
+action (the player's pointer or the AI's) answer at once; the water and the other effects
+may lose frames, and they animate whenever the frame has room (user, same day: the walks and
+the blows animated too, a quarter turn and a spell's own effect need not). `surf_frame`
+(surface.inc) holds off entirely -- no draw, no mask step, its clock stopped, the water
+keeping its scenery as on a pan -- only while a plate or menu is still being made
+(`!W->hud_ok`) or the view turns; a spell already holds it (`W->fx_sel`). Through a key held
+(the cursor gliding), an AI turn, a walk, the tile or target choice and an action it draws
+only what the frame's estimate (`W->left`) still has room for, the first effect included.
+Gariland on the PC, an auto-battle with a 53k water effect: the water moves on 72 % of the
+walk frames and 69 % of the action frames (0 % when it held off through them); a 173k
+effect never fits those frames and animates at the menus only.
+
+`make -C games/fft/campaign fluidity-check` holds it (`check_fluidity.py`): Gariland on the
+shipped packages (ti3ds-pc), without a layer and with the costliest day draw (2+9c+28d+65b,
+77k of 77k), each against `fluidity_baseline.json`, the same scenario played by the build
+before the surface effects (6a2b431). A target, not a regression check. The scenario: the
+cursor over four enemies with two quarter turns, [SHIFT] to the turn menu, Move, the longest
+walk, Wait, then two AI turns, all read from RAM.
+
+| | before the effects | sans | combo |
+|---|---|---|---|
+| plates (frames after the cursor lands) | 4 4 6 4 | 4 3 3 4 | 4 3 4 4 |
+| cursor after a quarter turn (frames) | 4 4 | 3 4 | 4 3 |
+| turn menu, reach tiles (frames) | 3, 8 | 1, 8 | 1, 7 |
+| walk (game frames) | 33 | 33 | 33 |
+| next unit's plate after Wait (frames) | 35 (64 on another run) | 11 | 13 |
+| attack start (frames) | 6 | 5 | 6 |
+| AI THINK, Delita then the Squire (frames) | 62 74 | 57 52 | 60 53 |
+| the player's part: fps, dropped | 21.2, 14 | 23.1, 13 | 22.3, 15 |
+| the whole run, AI included: fps, dropped | -- | 25.4, 26 | 24.7, 30 |
+
+The reach tiles take 8 frames again since the Move's hidden dots are drawn whole (2026-12-14,
+REACH_CONTOUR.md): the test that inverts a mostly hidden dot cost 3 more frames in C and
+runs in 68000 asm (ring_scene.inc `ring_most_hidden`, 3,367 cycles a dot against 5,912).
+Without that test they took 6, because the Move reach is computed in the turn menu's idle
+frames (fft.c `reach_prepare`, keyed by the unit and `hl_seq`); the glints are drawn by an
+asm loop (scene_asm.inc `glint_rows`) and the units' draw order is sorted from the previous
+frame's; the plates' text, outline and mask are asm too (scene_asm.inc, text.inc). The same scenario side by side, the three builds at the same emulated time:
+`x/fluidity/avant-apres.gif` (check_fluidity.py `--shots`, a picture every 2 frames).
+
+Before the key freeze, the combo dropped 19 frames over the cursor's part (5 over the
+target); before the game-phase freeze, the AI's reach and glide lasted 9 frames longer and the
+menu after a walk came 5 frames later. The AI's thinking now draws every picture (fft.c
+`AI_THINK_STEPS`, check_ai_pause.c): the old build drew one in four while it thought.
+
 ## Phases
 
 | | phase | done when |
