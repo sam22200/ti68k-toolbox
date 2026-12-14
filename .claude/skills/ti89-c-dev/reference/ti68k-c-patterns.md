@@ -975,8 +975,8 @@ Unarchive first and archive after if needed, as above.
      for word/long data.
   3. Build: `ti-cc -o name main.c ../../lib/unpack68k.s`.
   Pitfall: never name a struct field `off` (or another ROM-call name): tigcclib defines it as a
-  macro. For data unpacked during play, LZ4 (`lz4_asm`) is ~3× faster to unpack but packs worse
-  (game-techniques §13). Older route: `ttpack` (`tools/gcc4ti-bin/bin`) + ExtGraph's `UnpackBuffer`
+  macro. For data unpacked during play, LZSA1 (`lzsa1_asm`) is ~2× faster to unpack at a few
+  points more size (`unpack68k.h`; LZ4 left `lib/` 2026-12-14). Older route: `ttpack` (`tools/gcc4ti-bin/bin`) + ExtGraph's `UnpackBuffer`
   (`extgraph.h`, ttunpack), 2× slower than `zx0_asm` and 20 % bigger. For data dominated by one
   byte value, a 15-instruction RLE (literal bytes + `count, ESC` for runs of that value, ESC chosen
   to never appear) saved >10 % in TICT S1P6.

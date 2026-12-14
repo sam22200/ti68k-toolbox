@@ -326,7 +326,8 @@ every mask but the water's and the battle-start draw are **parts** in two archiv
 copied in by the resident's door only when the battle's draw keeps them.
 
 - **The base** (`surface.inc` with `SURF_PART 0`, `tools/module.py SURF_BASE_FLAGS`): the
-  block, the water tiles and their cut, the frame, the link. **6,748 bytes** in RAM (step 1's
+  block, the water tiles and their cut, the frame, the link. **6,748 bytes** in RAM (4,562 since
+  its setup runs in the zone, 2026-12-14 below; step 1's
   image held five effects in 7,382; the whole catalogue in one image would be 50,976).
 - **A part** (`tools/surface_parts.py`): `battle.c` built again as an image of its own
   (`SURF_PART k`, its effects' `SURF_SET`, its `SURF_HAS_*` masks), run on the base's
@@ -335,7 +336,7 @@ copied in by the resident's door only when the battle's draw keeps them.
   masks and draws in the block (`SurfHk`), op 1 lets go (its lists, its hooks).
   - Effects whose cases call the same routines share a part (9 / 9B / 9C, the row shifts of
     3, 29, 34, 43, 44, the veils 7, 10E, 35, 38-40...): 53 effect parts, 5 mask parts
-    (edge, near, zone points, zones, chimney spots), 1 draw part. RAM 322 - 3,698 bytes.
+    (edge, near, zone points, zones, chimney spots), the sprite part (below), 1 draw part.
   - The sprite rows, shapes, noise and the falls' sheet and ropes are **one archived copy**
     (`surface_fx.data_blob`, 9,252 bytes after the parts in `ffsurf1`) every part reads in
     place (`surface_data.h` under `SURF_DAT_EXT`, `surf_dat`): it was copied into each part
@@ -343,9 +344,10 @@ copied in by the resident's door only when the battle's draw keeps them.
 - **Banks** `ffsurf1` (the tables, then parts 1-n) and `ffsurf2` (the rest), core package:
   `'FSP1'`, first part, count, the tables' offset, an offset a part; a part: entry, RAM
   size, stored size, its bytes (the trailing zeros, its statics, left out). **93,662 bytes**
-  of archive (64,784 + 28,878): under the 100 KB the user set, close to it.
+  of archive (64,784 + 28,878): under the 100 KB the user set, close to it (71,174 since the
+  sprite part, 2026-12-14 below).
 - **The door** (`surface_door.inc`): op 1 answers bit 3 when the draw is wanted -- the door
-  copies part 6 (`surface_pick.inc`, 2,342 bytes) in, op 6 draws, the part is freed before
+  copies part 7 (`surface_pick.inc`, 2,342 bytes) in, op 6 draws, the part is freed before
   the block is made -- then bit 2 when parts are wanted: op 3 lists them, each is copied
   into a block of its own (`malloc`, leaving `SURF_DOOR_KEEP` 256 bytes free) and written in
   the base's `surf_box` (op 5), op 4 links. The link leaves out an effect whose part or
@@ -359,6 +361,93 @@ copied in by the resident's door only when the battle's draw keeps them.
   bottoms, 44, 47 / 47b / 47c, 48, 49, 52b, 62 / 62b, 63, 74 -- at 19.4-23.7 fps, 47 at
   16.8; the 72 others are refused cleanly (no RAM for their planes, tiles or part: the
   layer gives everything back, 10,040 bytes free). Lighter battles keep more.
+
+## RAM: the water on a shipped battle (2026-12-13)
+
+Gariland (11 units, the chapter's wettest battle: 38 water tiles) leaves one free block of
+~9.7 KB; at the first try no water effect fit (base + block with 64 bytes a tile + part:
+300-6,800 bytes short). What was done, measured with `check_fx_limits.py --each --state`
+on ram-check's Gariland state and `tools/surface_report.py` (need per effect and set):
+
+- **Smaller block**: a zone's anchors (`zpts`, 256 bytes each) only for the zones that
+  want them; `SurfTile` 64 -> 62 bytes (its `full` flag was unused).
+- **The pose cache's tail** (`surface.inc surf_take`): the cache holds 32 entries for 13
+  actors. When the first try leaves effects out (op 7: named, kept), the door tries again
+  with op 1's argument set: the water tiles go into the cache's last entries (at most
+  `SURF_AC_LEND` 12, 2,356 bytes at Gariland) instead of the block, or, for an effect
+  without tiles, its part (op 8). Those entries leave `ac_live`, which every scan stops at
+  (actors.inc, fft.c, monster_ko.inc), their keys free; the base gives them back with the
+  block (`surf_free`, `surf_give`). No heap call: cutting the cache with `HeapRealloc`
+  (tried first) left a hole between locked blocks, far from the free one, and let no water
+  effect in. Each entry lent shows ~1.5 % fewer pose changes at Gariland (~2.2 % at
+  Orbonne) on whole AI battles; the frame count does not move.
+- **Baked sets give everything back**: a set left with baked effects alone (0k, already in
+  the view) frees the base, block and parts (`surf_link`): Gariland's battle-start draw kept
+  9.5 KB for effect 4.
+- **The block keeps air** like the parts (`SURF_KEEP` 256): a transient at 12 bytes free.
+- **Result at Gariland**: 30 effects run alone (10 before) -- water 1, 11, 15, 15b, 19,
+  28c, 28d, 33, 37, 55b at 18.9-24 fps; weather 44, 47 / 47b / 47c, 48, 49, 52b, 60 / 60b,
+  62 / 62b, 63, 65b, 66b, 67, 68b, 69, 71, 72, 74. Cost: the resident +136 bytes (ram-check
+  start -500 against its baseline), the base 7,206 bytes. 24d, 24e and 54 fit at a base
+  162 bytes smaller and miss by ~130 now; the water effects with a plane (2,000 bytes more)
+  do not fit at Gariland.
+- **Rejected**: the particles without a plane (cut by their tiles): the same pixels and
+  2,000 bytes fewer, but +65-83k a still frame for 9, 23, 25, 27b.
+- **Hidden tiles left out** (user, 2026-12-13: 10 %): a tile with fewer than
+  `SURF_TILE_MIN` 15 of its 144 top pixels shown is not kept (`surf_tile` counts them, up to
+  15, while it cuts the tile by the depth). Gariland keeps 28 / 24 / 28 / 22 of its 38 tiles
+  per view; the water lost is 0.2-0.8 % of the pixels seen. Lent tiles take 12 entries while
+  a view is built, then give back what they leave (7-9 kept, the tiles moved to the cache's
+  end; a turn takes the 12 again). The same 30 effects start (the room is taken before the
+  view is known); the water effects gain 0.4-1.9 fps (33: 18.9 -> 20.8). A per-map maximum
+  over the four views, written offline, would take 9 entries from the start.
+- **What was still short at Gariland** (2026-12-13, `tools/surface_report.py`, 256 bytes
+  of air included): 2.4 KB for every effect alone but 7 and 73, 3.5 KB for every Studio set
+  but two; the next section's work closed most of it.
+- **A spell freezes the layer** (user, 2026-12-13): while a combat effect plays
+  (`W->fx_sel`) the layer is not drawn and its clock stands; the kept picture shows it as
+  it was. `surface-fx-test` checks it on Gariland (and the lending above).
+
+
+## RAM: the base set up in the zone, one sprite part (2026-12-14)
+
+The user: "go mod_Surf opti et go asm", then "go asm sur les parts aussi". Measured on the
+real AMS (ti3ds-pc, `ram-check`, `check_fx_limits.py` and its `--each` on Gariland).
+
+- **The base sets up in the module zone** (`tools/module.py surf_cold`): the setup code
+  (`surf_needs`, `surf_want`, `surf_begin`, `surf_link`, the part and sprite tables) is
+  moved after the statics, behind the label `surf_cold`, and the build fails if the frame's
+  code reaches it (but `surf_frame`/`mod_entry` -> `surf_begin`, `mod_entry` -> `surf_link`).
+  The door installs `MOD_SURF` in the zone, runs op 1 there (its argument's bit 1: the cold
+  code is present) and the parts' copy-in, then copies only the image up to `surf_cold`
+  (`surface_layout.json` `heap`, op 10) into the heap and rebinds the parts (op 9: each
+  part's op 2 sets its `mod_mp`). The frame reads each effect's needs from `s->nd`, filled
+  by the link. A changed draw key frees and reinstalls the layer. Heap copy 7,206 -> 4,562
+  bytes; the resident +106 bytes (the door).
+- **One sprite part** (`SURF_PART_SPR` 6, the draw part is 7): `surf_spr_rows`, the blitter
+  of the compiled shapes and banners, was compiled into every effect part that drew a
+  sprite. It is now a part of its own, called through `surf->hk.spr_rows`; the effect's
+  call carries an asm marker (`| SURF_USES_SPR`) that `tools/surface_parts.py` reads to
+  write `SURF_FX_SPR[]`, so the base wants the part for those effects and the link drops
+  one whose sprite part did not come. The tile cut's state (`surf_ct`, `surf_cn`) moved into
+  the Surf block. 35 effects use it; their parts shrank 800-1,064 bytes each.
+- **The sprite part in 68000** (`surface_fx.inc`, C kept for the PC): the setup in C (the
+  clip, the words on screen as masks, the cut tiles' records), then two loops -- the three
+  words on screen with no cut (a plane mask, or a row of ones read with a zero step), or the
+  general one, which masks the words off screen and works the tiles' rows by a subroutine.
+  1,110 -> 862 bytes. Same pixels: `check_capacity_render.py --case pan --surf 24|32` (TI
+  checksum = PC's while the camera moves, i.e. through the tile cut); same cost: the 69
+  effects kept at Gariland have the same longest frame and 0.11 fps more on average.
+- **Free resident room**: LZ4/LZ4W left `lib/unpack68k.s` (unused, 222 bytes), and
+  `tilog` in the launcher only under `STORY_LOG=-DFFT_STORY_LOG` (586 bytes).
+- **Result at Gariland** (`check_fx_limits.py --each`, 11 units): 69 effects run alone
+  (30 on 2026-12-13) plus the four baked bottoms; out for RAM: 7, 31, 34, 35, 38-40, 42, 43,
+  45, 46, 59c, 59e, 73. `tools/surface_report.py`: 26 of the 32 Studio sets fit (15 before);
+  short are "Miroir habité" (304 bytes) and "Eau vivante" (220) of the water sets, and four
+  weather sets not meant for Gariland (2.7-6.1 KB). `ram-check` play margin +248 bytes on
+  both battles. Finath at 13 units keeps every effect of the storm and cloud draws.
+- **Archive**: `ffsurf1` 64,530 + `ffsurf2` 6,644 = **71,174 bytes** (93,662 before): the
+  sprite rows no longer repeated in 35 parts.
 
 ## Phases
 
