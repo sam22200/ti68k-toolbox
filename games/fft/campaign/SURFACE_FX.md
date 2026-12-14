@@ -560,8 +560,10 @@ effect never fits those frames and animates at the menus only.
 
 `make -C games/fft/campaign fluidity-check` holds it (`check_fluidity.py`): Gariland on the
 shipped packages (ti3ds-pc), without a layer and with the costliest day draw (2+9c+28d+65b,
-77k of 77k), each against `fluidity_baseline.json`, the same scenario played by the build
-before the surface effects (6a2b431). A target, not a regression check. The scenario: the
+77k of 77k), each against its own numbers in `fluidity_baseline.json`. The first target was
+the build before the surface effects (6a2b431); once the battle matched or beat it, the user
+made the speed of 22fa453 the guard: at most 10 % slower (a frame at least), 5 % fewer frames
+a second, checked before every commit (ti-commit). The table below is against 6a2b431. The scenario: the
 cursor over four enemies with two quarter turns, [SHIFT] to the turn menu, Move, the longest
 walk, Wait, then two AI turns, all read from RAM.
 
@@ -584,7 +586,8 @@ Without that test they took 6, because the Move reach is computed in the turn me
 frames (fft.c `reach_prepare`, keyed by the unit and `hl_seq`); the glints are drawn by an
 asm loop (scene_asm.inc `glint_rows`) and the units' draw order is sorted from the previous
 frame's; the plates' text, outline and mask are asm too (scene_asm.inc, text.inc). The same scenario side by side, the three builds at the same emulated time:
-`x/fluidity/avant-apres.gif` (check_fluidity.py `--shots`, a picture every 2 frames).
+`x/fluidity/avant-apres.gif` (check_fluidity.py `--shots`, a picture every 2 frames); the
+speed held since 22fa453, without a layer and with the combo: `x/fluidity/vitesse-garde.gif`.
 
 Before the key freeze, the combo dropped 19 frames over the cursor's part (5 over the
 target); before the game-phase freeze, the AI's reach and glide lasted 9 frames longer and the
