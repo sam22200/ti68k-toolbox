@@ -1022,10 +1022,12 @@ function Effects({m, r, v, decide, after}) {
     ${head('props', `Propositions d'effets (${props.length})`, '')}
     ${open.props && html`<div class="fxfam">
       <div class="h"><button class="btn" title="Cinq ensembles d'effets calculés ici, chacun sous ${kc(pr.limit)} cycles par image (les mesures ti-cycles mises à l'échelle de la carte)" onClick=${() => api(`/api/maps/${m}/effects/auto`, {}).then(after)}>✨ 5 propositions</button>
-        <button class="btn" title="Cinq tirages au hasard dans les effets qui vont à cette carte, sous la météo suivante" onClick=${() => api(`/api/maps/${m}/effects/draw`, {what: 'weather', scroll: dr.scroll || ''}).then(after)}>🌦 Changer la météo</button>
-        <button class="btn" title="Cinq autres tirages sous la même météo" onClick=${() => api(`/api/maps/${m}/effects/draw`, {what: 'design', scroll: dr.scroll || ''}).then(after)}>🎲 Changer le design</button>
-        <select title="Seulement les ensembles qui restent dessinés pendant le scroll" value=${dr.scroll || ''} onChange=${e => api(`/api/maps/${m}/effects/draw`, {what: 'design', scroll: e.target.value}).then(after)}>
+        <button class="btn" title="Cinq tirages au hasard dans les effets qui vont à cette carte, sous la météo suivante" onClick=${() => api(`/api/maps/${m}/effects/draw`, {what: 'weather', scroll: dr.scroll || '', moment: dr.moment || ''}).then(after)}>🌦 Changer la météo</button>
+        <button class="btn" title="Cinq autres tirages sous la même météo" onClick=${() => api(`/api/maps/${m}/effects/draw`, {what: 'design', scroll: dr.scroll || '', moment: dr.moment || ''}).then(after)}>🎲 Changer le design</button>
+        <select title="Seulement les ensembles qui restent dessinés pendant le scroll" value=${dr.scroll || ''} onChange=${e => api(`/api/maps/${m}/effects/draw`, {what: 'design', scroll: e.target.value, moment: dr.moment || ''}).then(after)}>
           <option value="">tout (même coupé au scroll)</option><option value="ok">scroll OK seulement</option><option value="degraded">scroll OK ou dégradé</option></select>
+        <select title="Le moment du tirage, comme l'option Moment des Settings de la TI : auto tire une bataille sur quatre de nuit (jamais sous le soleil) ; la nuit retire les effets de jour et ajoute ceux de nuit, la carte reste celle ripée" value=${dr.moment || ''} onChange=${e => api(`/api/maps/${m}/effects/draw`, {what: 'design', scroll: dr.scroll || '', moment: e.target.value}).then(after)}>
+          <option value="">moment : auto (1 sur 4 de nuit)</option><option value="day">moment : jour</option><option value="night">moment : nuit</option></select>
         ${dr.weather !== undefined && html`<span class="muted">tirage : ${(cat.weathers || {})[dr.weather] || 'tout temps'}, design ${dr.seed}</span>`}
         ${asked(r, 'effects') ? html`<span class="badge info">⏳ Effets demandés à Claude</span>`
           : html`<button class="btn" title="Demande à la session Claude ouverte cinq ensembles d'effets pour cette carte, placés à la main (zones, cheminées)" onClick=${() => askClaude(m, 'effects', null, after)}>🤖 Effets par Claude</button>`}

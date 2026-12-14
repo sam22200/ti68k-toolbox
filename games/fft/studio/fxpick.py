@@ -10,6 +10,12 @@ degraded) and the design (0 a new draw at every battle entry, 1 the map's own se
 Studio fixed it, none when it fixed none, 2.. a fixed draw). A campaign battle whose original weather is rain or a
 storm keeps it (rain.inc draws it): only the effects that go with it are drawn.
 
+The moment (user 2026-12-14: "la nuit doit pouvoir être tirée du pool"): the maps are ripped
+once, by day, and night is a draw like the weather -- the Settings' fourth option (0 auto,
+1 day, 2 night); auto draws one battle in four by night, never under a forced sun, and a map
+the Studio marks as a night battle is always night. By night the day effects leave the draw
+and the night ones come in (effects.CAT light); the pool carries both (pool(m)).
+
 `pick` is written the way the C is (surface.inc surf_pick): the same 16-bit generator, the same
 order of draws, integer weights, so that a seed gives the same set on both (make fxpick-test).
 The weather drawn is the picture's only: State.weather, which the rules read, stays the
@@ -30,6 +36,8 @@ RAIN_K = 6                               # rain.inc's drops, k cycles (make rain
 # under the scenario's own rain (rain.inc already falls) they are left out
 OWN_RAIN = ('74', '66b')
 RAIN, STORM = fx.WEATHERS.index('rain'), fx.WEATHERS.index('storm')
+SUN = fx.WEATHERS.index('sun')
+NIGHT_IN = 4                             # auto: one battle in NIGHT_IN by night
 # zone codes of a pool entry (the block's picks use 0-4 already): 5 a shore tile, 6 low tiles
 Z_ALL, Z_LOW, Z_HIGH, Z_CELLS, Z_FALLS = 0, 1, 2, 3, 4
 # how many tiles a spot effect takes (effects._placed): where it goes, from `cells`
@@ -52,8 +60,8 @@ def group(i):
 
 
 def table():
-    """Per catalogue number: (explicit weather mask, slot | level << 3 | subtle << 5, group):
-    the engine's SURF_PICK_W / _F / _G (surface_data.h)."""
+    """Per catalogue number: (explicit weather mask, slot | level << 3 | subtle << 5 | day only
+    << 6 | night only << 7, group): the engine's SURF_PICK_W / _F / _G (surface_data.h)."""
     cat = catalogue()
     groups = []
     out = []
@@ -64,8 +72,18 @@ def table():
         g = group(i)
         if g not in groups:
             groups.append(g)
-        out.append((wm, SLOTS.index(slot) | LEVELS.index(lvl) << 3 | (i in SUBTLE) << 5, groups.index(g)))
+        out.append((wm, SLOTS.index(slot) | LEVELS.index(lvl) << 3 | (i in SUBTLE) << 5
+                    | light_class(light) << 6, groups.index(g)))
     return out
+
+
+def light_class(light):
+    """An effect's light words as the draw reads them (effects._light_ok): 1 day only, 2 night
+    only (night or dark), 0 any time."""
+    if 'any' in light:
+        return 0
+    night = 'night' in light or 'dark' in light
+    return 0 if night and 'day' in light else 2 if night else 1 if 'day' in light else 0
 
 
 def forbidden():
@@ -124,7 +142,7 @@ def pool(m):
     s = fx.screen(m)
     env = fx.map_envs(m)
     where = cells(m)
-    p = fx.pool(m)
+    p = fx.pool(m, light='both')          # day and night both: the draw takes the moment's
     out = []
     for i in cat:
         menu = menu_of(i)
@@ -216,12 +234,14 @@ def level_ok(level, scroll):
     return scroll == 0 or level < 2 or (scroll == 2 and level == 2)
 
 
-def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), carried=None):
+def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), carried=None, moment=0,
+         night_map=False):
     """The engine's draw (surface.inc surf_pick), on a pool's entries (each with fx, cost,
     weight). `weather` the option (0 auto, else 1 + a WEATHERS index), `scroll` the option,
-    `seed` the draw, `original` the scenario's weather byte (2 rain, 3-4 storm: kept).
-    `own` the catalogue numbers of OWN_RAIN, `carried` those the build holds (None: all). Returns (the weather index or None, [entries],
-    rain.inc on)."""
+    `seed` the draw, `original` the scenario's weather byte (2 rain, 3-4 storm: kept), `moment`
+    the option (0 auto, 1 day, 2 night), `night_map` a night battle (always night on auto).
+    `own` the catalogue numbers of OWN_RAIN, `carried` those the build holds (None: all). Returns
+    (the weather index or None, [entries], rain.inc on, by night)."""
     rng = Rng(seed)
     if carried is not None:              # the build holds only these (surface_pick.inc SURF_CARRIED)
         entries = [e for e in entries if e['fx'] in carried]
@@ -230,14 +250,26 @@ def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), car
         f = tab[e['fx']][1]
         return f & 7, f >> 3 & 3, f >> 5 & 1
 
+    # the moment first: forced, a night battle's, never under a forced sun, else one in NIGHT_IN
+    if moment:
+        night = moment == 2
+    elif night_map:
+        night = True
+    elif weather and weather - 1 == SUN:
+        night = False
+    else:
+        night = rng.next(NIGHT_IN) == 0
+    leaves = 1 if night else 2           # the light class that leaves: day ones by night (light_class)
+    entries = [e for e in entries if tab[e['fx']][1] >> 6 != leaves]
     # the weather: forced, the scenario's rain, or one the pool has an effect of its own for
+    # (no sun by night)
     if weather:
         w = weather - 1
     elif original >= 2:
         w = RAIN if original == 2 else STORM
     else:
-        have = [b for b in range(len(fx.WEATHERS))
-                if any(tab[e['fx']][0] >> b & 1 and level_ok(flags(e)[1], scroll) for e in entries)]
+        have = [b for b in range(len(fx.WEATHERS)) if not (night and b == SUN)
+                and any(tab[e['fx']][0] >> b & 1 and level_ok(flags(e)[1], scroll) for e in entries)]
         w = have[rng.next(len(have))] if have else None
     wbit = 1 << w if w is not None else 0
     wet = w in (RAIN, STORM)                 # rain.inc may fall: its room kept out of the budget
@@ -286,14 +318,21 @@ def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), car
         if ok:
             picks.append(choose(ok))
     rain = wet and (original >= 2 or not any(p['fx'] in own for p in picks))
-    return w, sorted(picks, key=lambda e: e['fx']), rain
+    return w, sorted(picks, key=lambda e: e['fx']), rain, night
 
 
-def draw(m, weather=0, scroll=0, seed=0, original=0, entries=None):
+def night_map(m):
+    """The Studio marks map m as a night battle (ATTACK.OUT's byte 4, mapstudio 'night')."""
+    import mapstudio as ms
+    return bool(ms.decision(m, 'night'))
+
+
+def draw(m, weather=0, scroll=0, seed=0, original=0, entries=None, moment=0):
     """map m's draw as the engine makes it: (weather index or None, water ids, weather picks,
-    rain.inc on)."""
+    rain.inc on, by night)."""
     entries = pool(m) if entries is None else entries
     cat = catalogue()
-    w, picks, rain = pick(entries, table(), set(forbidden()), weather, scroll, seed, original,
-                          {cat.index(i) for i in OWN_RAIN})
-    return w, [e['id'] for e in picks if e['place'] is None], [e['place'] for e in picks if e['place'] is not None], rain
+    w, picks, rain, night = pick(entries, table(), set(forbidden()), weather, scroll, seed, original,
+                                 {cat.index(i) for i in OWN_RAIN}, None, moment, night_map(m))
+    return (w, [e['id'] for e in picks if e['place'] is None], [e['place'] for e in picks if e['place'] is not None],
+            rain, night)

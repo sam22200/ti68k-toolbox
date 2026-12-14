@@ -3,11 +3,13 @@
 #define SURF_PICK_LIMIT 77   // k cycles a set may cost a frame (effects.LIMIT)
 #define SURF_RAIN_K 6       // rain.inc's drops
 #define SURF_RAIN 3
-#define SURF_STORM 4   // WEATHERS indexes
+#define SURF_STORM 4
+#define SURF_SUN 1   // WEATHERS indexes
+#define SURF_NIGHT_IN 4   // auto: one battle in this many by night (fxpick.NIGHT_IN)
 #define SURF_NWEATHER 8
 #define SURF_OWN_RAIN(fx) ((fx) == 82 || (fx) == 76)   // a falling rain of its own
 static const u8 SURF_PICK_W[87] = {67,0,3,3,3,0,2,2,92,0,67,0,0,64,2,4,68,4,4,4,3,3,1,3,2,2,7,7,13,5,7,0,7,3,69,65,0,8,12,7,7,165,2,32,0,0,3,15,0,0,3,2,0,165,0,0,0,36,36,32,32,2,2,2,64,64,64,64,128,129,0,33,1,3,3,6,16,2,0,67,68,0,8,0,67,101,77};   // explicit weathers (bit = WEATHERS index), 0: any
-static const u8 SURF_PICK_F[87] = {17,0,25,25,25,0,17,17,25,0,17,25,0,25,17,25,25,25,25,25,10,10,25,25,10,25,25,25,18,18,18,18,10,10,18,18,25,26,18,10,10,18,25,25,18,18,10,42,10,10,42,25,42,18,18,25,25,27,27,27,27,27,27,12,27,19,19,11,20,11,13,11,11,12,12,12,20,13,13,13,11,13,20,42,43,13,25};   // slot | level << 3 | subtle << 5
+static const u8 SURF_PICK_F[87] = {17,0,25,25,25,0,81,81,25,0,17,25,0,25,81,89,89,89,89,153,74,74,153,89,74,89,25,25,18,18,18,18,10,74,18,18,25,26,18,10,10,18,89,25,18,18,74,42,10,10,106,89,42,18,18,25,25,27,27,27,27,91,91,76,27,19,19,11,20,11,13,139,139,76,76,76,20,77,141,13,11,141,20,42,43,13,25};   // slot | level << 3 | subtle << 5 | light << 6 (1 day only, 2 night only)
 static const u8 SURF_PICK_G[87] = {0,1,2,2,2,3,4,4,5,6,7,8,9,10,11,12,12,12,12,12,13,13,14,15,16,16,17,17,18,18,18,19,20,20,21,21,22,23,23,24,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,39,40,41,42,43,44,45,46,47,48,48,48,49,50,51,52,52,53,53,54,55,56,57,58,59,60,61,62,63,64,65};   // variant group
 #define SURF_PICK_NBAD 5
 static const u8 SURF_PICK_BAD[5][2] = {{46,49},{47,49},{49,50},{85,59},{71,60}};   // pairs the TI cannot run (effects.COMBO_MEASURED)

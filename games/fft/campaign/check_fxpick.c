@@ -1,6 +1,6 @@
 // THE BATTLE-START DRAW, C AGAINST PYTHON (campaign/check_fxpick.py): surface_pick.inc on the
-// real maps' SURF_FX blocks, one line per case "weather scroll seed original" read from stdin,
-// printed as "w rain fx:zone:at ...", compared with studio/fxpick.py's pick by the script.
+// real maps' SURF_FX blocks, one line per case "weather scroll seed original moment" read from
+// stdin, printed as "w rain night fx:zone:at ...", compared with studio/fxpick.py's pick by the script.
 // argv[1]: the block; argv[2]: the carried catalogue numbers, comma-separated ("" all).
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,14 +13,14 @@ static u8 carried[SURF_COUNT], all = 1;
 #include "../surface_pick.inc"
 int main(int argc, char **argv)
 {
-    static u8 b[65536]; FILE *f = fopen(argv[1], "rb"); unsigned w, sc, seed, orig;
+    static u8 b[65536]; FILE *f = fopen(argv[1], "rb"); unsigned w, sc, seed, orig, mo;
     if (!fread(b, 1, sizeof b, f)) return 1;
     fclose(f);
     if (argc > 2 && argv[2][0]) { char *p = argv[2]; all = 0; while (*p) { carried[strtoul(p, &p, 10)] = 1; if (*p) p++; } }
-    while (scanf("%u %u %u %u", &w, &sc, &seed, &orig) == 4) {
+    while (scanf("%u %u %u %u %u", &w, &sc, &seed, &orig, &mo) == 5) {
         SurfPick o; u8 i;
-        surf_pick(b, (u8)w, (u8)sc, (u16)seed, (u8)orig, &o);
-        printf("%u %u", o.w, o.rain);
+        surf_pick(b, (u8)w, (u8)sc, (u16)seed, (u8)orig, (u8)mo, &o);
+        printf("%u %u %u", o.w, o.rain, o.night);
         for (i = 0; i < o.n; i++) printf(" %u:%u:%u", o.fx[i], o.zone[i], o.at[i]);
         printf("\n");
     }

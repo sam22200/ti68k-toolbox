@@ -236,7 +236,8 @@ class Handler(BaseHTTPRequestHandler):
             import effects
             n = int(m[1])
             if m[2] == 'draw':                # the random draws: another weather, another design
-                return self.send(200, effects.redraw(n, b.get('what', 'design'), b.get('scroll') or None, b.get('weather') or None))
+                return self.send(200, effects.redraw(n, b.get('what', 'design'), b.get('scroll') or None, b.get('weather') or None,
+                                                    b.get('moment') or None))
             if m[2] == 'pick':
                 return self.send(200, effects.pick(n, int(b['i']), b.get('author', 'user')))
             return self.send(200, effects.propose(n, effects.auto(n) if m[2] == 'auto' else [], 'auto'))

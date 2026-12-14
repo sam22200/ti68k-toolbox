@@ -75,7 +75,7 @@ recruit/remove, normal append/rebuild, egg dismissal and permanent-death battle
 compaction. Four BE RNG bytes and one zero pad make Save3992 (+74). FSV2..6
 migrate without changing old party/guest offsets or recovering unknown travel.
 The fourth header byte, once a zero pad, holds the battle Settings' surface-effect
-Weather and Scroll (`fx_opt`, 2026-12-13, `SURFACE_FX.md`); a value out of range fails
+Weather, Scroll and Moment (`fx_opt`, 2026-12-13/14, `SURFACE_FX.md`); a value out of range fails
 validation as the pad's nonzero did.
 
 Rules must pass cold `world_rules_valid` before any daily call. State validation

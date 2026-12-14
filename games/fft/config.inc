@@ -23,7 +23,7 @@ enum {
 #endif
     CONFIG_CYCLE,
     // the surface effects drawn at battle entry (surface_pick.inc): forced from here
-    CONFIG_WEATHER, CONFIG_DESIGN, CONFIG_SCROLL,
+    CONFIG_WEATHER, CONFIG_DESIGN, CONFIG_SCROLL, CONFIG_MOMENT,
 #endif
 #ifdef FFT_CONFIG
     CONFIG_ZOOM, CONFIG_MESH,
@@ -31,11 +31,14 @@ enum {
     CONFIG_ROWS
 };
 #ifdef FFT_CHAPTER
-// The surface effects' three rows (CONFIG_WEATHER + k): Weather in fx_opt bits 0-3 (9 values),
-// Design in scenery bits 5-7 (8), Scroll in fx_opt bits 4-5 (3); their labels from 16, 25, 33.
-// One table, not three cases: the zone holds this module (make zone-check).
-static const u8 config_fx_sh[3] = { 0, SCENERY_DESIGN_SHIFT, 4 }, config_fx_m[3] = { 15, 7, 3 },
-    config_fx_n[3] = { 9, 8, 3 }, config_fx_lab[3] = { 16, 25, 33 };
+// The surface effects' four rows (CONFIG_WEATHER + k): Weather in fx_opt bits 0-3 (9 values),
+// Design in scenery bits 5-7 (8), Scroll in fx_opt bits 4-5 (3), Moment in fx_opt bits 6-7 (3:
+// auto, day, night; surface_pick.inc); their labels from 16, 25, 33, 36.
+// One table, not four cases: the zone holds this module (make zone-check).
+#define CONFIG_FX_ROWS 4
+static const u8 config_fx_sh[CONFIG_FX_ROWS] = { 0, SCENERY_DESIGN_SHIFT, 4, 6 },
+    config_fx_m[CONFIG_FX_ROWS] = { 15, 7, 3, 3 }, config_fx_n[CONFIG_FX_ROWS] = { 9, 8, 3, 3 },
+    config_fx_lab[CONFIG_FX_ROWS] = { 16, 25, 33, 36 };
 #define CONFIG_FX_P(k) ((k) == 1 ? &st.scenery : &st.fx_opt)
 static u8 config_fx(u8 k)
 {
@@ -202,11 +205,12 @@ static u8 config_update(void)
 #endif
             if(st.config_row==CONFIG_CYCLE)st.scenery^=SCENERY_CYCLE_LIVE;   // kept by a won battle's save
             // Weather (auto, or one of fxpick WEATHERS), Design (a new draw, the map's own, a
-            // fixed one), Scroll (all, scroll OK, OK or degraded): RIGHT/ENTER forward, LEFT back;
-            // the battle draws again at once (SURF_KEY), a won battle's save keeps them
+            // fixed one), Scroll (all, scroll OK, OK or degraded), Moment (auto, day, night):
+            // RIGHT/ENTER forward, LEFT back; the battle draws again at once (SURF_KEY), a won
+            // battle's save keeps them
             {
                 u8 k=(u8)(st.config_row-CONFIG_WEATHER),v,n;
-                if(k<3){
+                if(k<CONFIG_FX_ROWS){
                     u8 *p=CONFIG_FX_P(k);
                     v=config_fx(k);n=config_fx_n[k];
                     v=input_pressed(K_LEFT) ? (u8)(v ? v-1 : n-1) : (u8)(v+1<n ? v+1 : 0);
@@ -269,7 +273,7 @@ static void config_draw(void)
 #if defined(__m68k__) && defined(FFT_REACH_CONTOUR)
 #define chapter_ui CONTOUR_REF_chapter_ui
 #else
-    static const char chapter_ui[36][24]={"SETTINGS","Move: full tiles","Move: contour","ENTER:toggle  ESC:back",
+    static const char chapter_ui[39][24]={"SETTINGS","Move: full tiles","Move: contour","ENTER:toggle  ESC:back",
         "Edges: 1px","Edges: 2px","Edges: unavailable","Tiles: covered","Tiles: over scenery",
         "Status icons: shown","Status icons: hidden","Effects: decoded","Effects: plain",
         "F2/F4: every unit","F2/F4: living units","Move: dots",
@@ -277,14 +281,16 @@ static void config_draw(void)
         "Weather: storm","Weather: fog","Weather: wind","Weather: snow",
         "Design: new each battle","Design: the map's own","Design: fixed 1","Design: fixed 2",
         "Design: fixed 3","Design: fixed 4","Design: fixed 5","Design: fixed 6",
-        "Scroll: all effects","Scroll: smooth only","Scroll: smooth, light"};
+        "Scroll: all effects","Scroll: smooth only","Scroll: smooth, light",
+        "Moment: auto","Moment: day","Moment: night"};
 #endif
     draw_rect(0,0,RT_W,RT_H,C_WHITE);
     draw_text(4,1,chapter_ui[0],F_MEDIUM,C_BLACK);
     {
         u8 row;
         for(row=0;row<CONFIG_ROWS;row++) {
-            u8 label=st.reach_contour==REACH_DOTS ? 15 : st.reach_contour ? 2 : 1,y=CONFIG_ROWS>5 ? 13+10*row : 28+(CONFIG_ROWS>4?14:18)*row;   // eight rows fit above the footer
+            u8 label=st.reach_contour==REACH_DOTS ? 15 : st.reach_contour ? 2 : 1,
+               y=CONFIG_ROWS>8 ? 12+9*row : CONFIG_ROWS>5 ? 13+10*row : 28+(CONFIG_ROWS>4?14:18)*row;   // nine rows fit above the footer at 9 pixels
 #ifdef FFT_EDGE_WIDTH_REVIEW
             if(row==CONFIG_EDGE)label=(st.scenery&2) ? 4+(st.scenery&1) : 6;
 #endif
@@ -296,7 +302,7 @@ static void config_draw(void)
             if(row==CONFIG_FX)label=(st.scenery&SCENERY_NO_FX) ? 12 : 11;
 #endif
             if(row==CONFIG_CYCLE)label=(st.scenery&SCENERY_CYCLE_LIVE) ? 14 : 13;
-            if((u8)(row-CONFIG_WEATHER)<3)label=(u8)(config_fx_lab[row-CONFIG_WEATHER]+config_fx((u8)(row-CONFIG_WEATHER)));
+            if((u8)(row-CONFIG_WEATHER)<CONFIG_FX_ROWS)label=(u8)(config_fx_lab[row-CONFIG_WEATHER]+config_fx((u8)(row-CONFIG_WEATHER)));
             if(row==st.config_row){draw_rect(3,y-3,154,12,C_BLACK);draw_rect(4,y-2,152,10,C_LGRAY);}
             draw_text(8,y,chapter_ui[label],F_SMALL,C_BLACK);
         }

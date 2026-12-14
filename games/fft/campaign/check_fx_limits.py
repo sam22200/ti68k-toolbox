@@ -126,8 +126,8 @@ def expected(m, opt, design, force=None):
         w = (opt & 15) - 1 if opt & 15 else None
         rain = orig >= 2 and not opt & 15 or w in (P.RAIN, P.STORM)
         return (P.fx.WEATHERS[w] if w is not None else None), [str(i) for i in own], rain
-    w, picks, rain = P.pick(P.pool(m), P.table(), set(P.forbidden()), opt & 15, opt >> 4, P.seed_of(design, m),
-                            orig, {cat.index(i) for i in P.OWN_RAIN})
+    w, picks, rain, _ = P.pick(P.pool(m), P.table(), set(P.forbidden()), opt & 15, opt >> 4 & 3, P.seed_of(design, m),
+                               orig, {cat.index(i) for i in P.OWN_RAIN}, None, opt >> 6, P.night_map(m))
     return (None if w is None else P.fx.WEATHERS[w]), [cat[e['fx']] for e in picks], rain
 
 
