@@ -98,7 +98,11 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    - `SKILL.md` files under `.claude/skills/` (`ti89-c-dev`, `ti89-emulator`, this one);
    - the knowledge base `.claude/skills/ti89-c-dev/reference/*.md`: a new **verified** platform fact
      (bug, cost, pitfall) goes to `ti68k-c-patterns.md` or `ti68k-performance.md`, marked
-     **verified** only if it ran in the emulator.
+     **verified** only if it ran in the emulator;
+   - FFT: `games/fft/CLAUDE.md`, the index of every FFT document and skill. When a `.md` under
+     `games/fft` or an `fft-*` skill is added, removed, renamed or retitled, run
+     `games/fft/tools/doc_index.py` and commit `games/fft/CLAUDE.md` with it. Before every FFT
+     commit, `games/fft/tools/doc_index.py --check` must print `is current` (0.2 s).
    Typical triggers: new directory or game, new/changed `make` target or tool option, new runtime
    API, changed build command or size, a measured cost, a platform bug found.
    Doc edits are their own `docs:` commit, last, unless a one-liner belongs with its change.
