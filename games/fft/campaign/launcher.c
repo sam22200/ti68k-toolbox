@@ -3,7 +3,11 @@
 #define MIN_AMS 200
 #define RETURN_VALUE
 #include <tigcclib.h>
-#include "../../../lib/tilog.h"
+#ifdef FFT_STORY_LOG                    // the supervisor's event log: a debug build only, since
+#include "../../../lib/tilog.h"         // it stays in RAM for the whole battle (586 bytes, 2026-12-13)
+#else
+#define tilog(...) ((void)0)
+#endif
 #define SAVE_OFFSETS_ONLY
 #include "save.h"
 #include "pack_story.h"
