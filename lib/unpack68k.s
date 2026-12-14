@@ -1,7 +1,8 @@
-| unpack68k.s — LZ4 block and ZX0 v2 decoders in 68000 asm, same formats and results as the C
-| decoders of experiments/compress/unpack.c (measured there). C prototypes: unpack68k.h; packer on
-| the PC: lib/zx0pack.py (ZX0), experiments/compress/tools/pack.py (LZ4).
-| Both return the end of the output (in a0 and d0). They save d3-d4/a2-a3.
+| unpack68k.s — ZX0 v2, LZSA2 and LZSA1 decoders in 68000 asm (ZX0: same format and results as
+| the C decoder of experiments/compress/unpack.c, measured there). C prototypes: unpack68k.h;
+| packers on the PC: lib/zx0pack.py (ZX0), Emmanuel Marty's `lzsa` (LZSA1/LZSA2). The LZ4 and
+| LZ4W decoders were removed 2026-12-14 (unused: LZSA1 beats LZ4 on both speed and size).
+| They return the end of the output (in a0 and d0).
 
 | Forward copy of \n bytes (n >= 1) from \s to \d; \t is a scratch data register.
 | Long moves when the run is >= 8 bytes and s and d have the same parity (a long access at an
@@ -43,68 +44,6 @@
 .endm
 
 	.text
-	.even
-	.globl	lz4_asm
-| token = literal length (4 bits) | match length - 4 (4 bits), 15 = more length bytes follow
-| (255 = keep going); literals; 16-bit little-endian offset; the last sequence has no match.
-lz4_asm:
-	movem.l	%d3-%d4/%a2-%a3,-(%sp)
-	and.l	#0xFFFF,%d0
-	lea	(%a0,%d0.l),%a3		| end of the packed data
-.Llz_seq:
-	moveq	#0,%d1
-	move.b	(%a0)+,%d1		| token
-	move.w	%d1,%d2
-	lsr.w	#4,%d2			| literal length
-	beq.s	.Llz_match
-	cmp.w	#15,%d2
-	bne.s	.Llz_lit
-.Llz_litx:
-	moveq	#0,%d3
-	move.b	(%a0)+,%d3
-	add.w	%d3,%d2
-	addq.b	#1,%d3			| 255 + 1 = 0: another length byte follows
-	beq.s	.Llz_litx
-.Llz_lit:
-	COPY	%a0, %a1, %d2, %d4
-.Llz_match:
-	cmp.l	%a3,%a0
-	bcc.s	.Llz_done
-	moveq	#0,%d2
-	move.b	1(%a0),%d2		| offset, little-endian
-	lsl.w	#8,%d2
-	move.b	(%a0),%d2
-	addq.l	#2,%a0
-	move.l	%a1,%a2
-	sub.l	%d2,%a2			| match source
-	moveq	#15,%d3
-	and.w	%d1,%d3			| match length - 4
-	cmp.w	#15,%d3
-	bne.s	.Llz_mlen
-.Llz_mx:
-	moveq	#0,%d0
-	move.b	(%a0)+,%d0
-	add.w	%d0,%d3
-	addq.b	#1,%d0
-	beq.s	.Llz_mx
-.Llz_mlen:
-	addq.w	#4,%d3
-	cmp.w	#4,%d2
-	bcs.s	.Llz_short
-	COPY	%a2, %a1, %d3, %d4
-	bra.w	.Llz_seq
-.Llz_short:				| offset 1..3: a short-period repeat, bytes only
-	subq.w	#1,%d3
-.Llz_sb:
-	move.b	(%a2)+,(%a1)+
-	dbra	%d3,.Llz_sb
-	bra.w	.Llz_seq
-.Llz_done:
-	move.l	%a1,%a0
-	move.l	%a1,%d0
-	movem.l	(%sp)+,%d3-%d4/%a2-%a3
-	rts
-
 	.even
 	.globl	zx0_asm
 | Registers: a0 packed data, a1 output, d0 length, d1 bit buffer, d2 last offset (a positive
@@ -190,79 +129,6 @@ zx0_asm:
 	move.b	(%a2)+,(%a1)+
 	dbra	%d0,.Lzx_sb
 	rts
-
-| lz4w68k.s — LZ4W decoder in 68000 asm. Format: Stephane Dallongeville's LZ4W
-| (SGDK, MIT), documented in its `bin/lz4w.txt`; packer on the PC: lib/lz4wpack.py.
-| This is an independent implementation from that format description, not a port
-| of SGDK's own code, and it reads the subset lz4wpack.py writes: matches always
-| come from the output, and the stream ends on a zero token.
-|
-| WHY IT IS FASTER THAN LZ4. Everything is counted in words, so the inner loops
-| are `move.w (a?)+,(a1)+` driven by `dbra` -- no byte tail, no odd-offset
-| fix-up, no shifting of a length nibble into a byte count. One token word feeds
-| three `dbra` counters.
-|
-| unsigned char *lz4w_asm(const unsigned char *src /* a0 */, unsigned char *dst /* a1 */);
-| Returns the end of the output. a2 holds the match source and is CALLEE-SAVED
-| under GCC4TI: clobbering it costs a corrupted return address and an address
-| error at pc 0, not a wrong result -- the decode itself finishes correctly
-| first, so the bug looks like anything but a register convention. d2 is scratch
-| here (tigcc -S -mregparm=5 saves d3-d5 and passes argument three in d2) and is
-| saved anyway, ~20 cycles against 271,000, so the routine survives other flags.
-
-| Its own section: ld-tigcc strips an unreferenced `.section .text.<name>`
-| whole, so the ~150 programs that link this file and never call LZ4W pay
-| nothing (verified 2026-12-01: 921 bytes unreferenced, 1925 referenced).
-	.section	.text.lz4w_asm
-	.even
-	.globl	lz4w_asm
-
-lz4w_asm:
-    movem.l %d2/%a2,-(%sp)
-.Lblock:
-    move.w  (%a0)+,%d0          | token: LLLL MMMM OOOOOOOO
-    beq.s   .Ldone              | 0 = end of stream
-    move.w  %d0,%d1
-    and.w   #255,%d0            | d0 = OOOOOOOO
-    lsr.w   #8,%d1
-    move.w  %d1,%d2
-    and.w   #15,%d1             | d1 = MMMM
-    lsr.w   #4,%d2              | d2 = LLLL
-    subq.w  #1,%d2              | dbra counts LLLL words
-    bmi.s   .Lnolit
-.Llit:
-    move.w  (%a0)+,(%a1)+
-    dbra    %d2,.Llit
-.Lnolit:
-    tst.w   %d1
-    beq.s   .Llong              | MMMM == 0: long match, or none at all
-    addq.w  #1,%d0              | offset in words
-    add.w   %d0,%d0             | ...in bytes
-    move.l  %a1,%a2
-    suba.w  %d0,%a2
-.Lmatch:                        | MMMM = length - 1, which is the dbra count
-    move.w  (%a2)+,(%a1)+
-    dbra    %d1,.Lmatch
-    bra.s   .Lblock
-.Llong:
-    tst.w   %d0
-    beq.s   .Lblock             | literals only
-    addq.w  #1,%d0              | length = OOOOOOOO + 2, dbra wants one less
-    move.w  (%a0)+,%d2          | offset - 1, top bit clear
-    and.w   #0x7FFF,%d2
-    addq.w  #1,%d2
-    add.w   %d2,%d2
-    move.l  %a1,%a2
-    suba.w  %d2,%a2
-.Lmatch2:
-    move.w  (%a2)+,(%a1)+
-    dbra    %d0,.Lmatch2
-    bra.s   .Lblock
-.Ldone:
-    move.l  %a1,%a0             | tigcc returns a POINTER in a0, not in d0
-    move.l  %a1,%d0             | (lz4_asm above does the same; d0 alone gives garbage)
-    movem.l (%sp)+,%d2/%a2
-    rts
 
 | lzsa2_68k.s -- LZSA2 raw-block decoder in 68000 asm.
 | Format: Emmanuel Marty's LZSA2 (BlockFormat_LZSA2.md, zlib/CC0), packed by
