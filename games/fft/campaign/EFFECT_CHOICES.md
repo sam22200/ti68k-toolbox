@@ -13,9 +13,10 @@ size and frame rate, filmed on Gariland's real board. A human picks one. The
 chosen line goes into the `Makefile`, the row goes here, and the review GIF's
 `ti-view --decision` marker is cleared.
 
-**Target: under 10 KB a bank.** The plan is seventy-five effects against roughly
-400 KB of archive once Chapters II to IV are reserved for, so anything much
-above ten is spending somebody else's budget.
+**Target: under 10 KB a bank.** The plan is 30 nominal, 20 secondary and 20
+optional effects (`EFFECT_PLAN.md`, 2026-12-14), and only the nominal tier is
+sure to fit Chapter I, so anything much above ten is spending somebody else's
+budget.
 
 ## Decided
 

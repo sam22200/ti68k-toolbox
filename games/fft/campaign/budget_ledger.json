@@ -25,7 +25,7 @@
   "map_data": "geometry and descriptors: 97,680 / 12, PACK1 section 9",
   "formation": "upper bound, one ffgi per random formation, PACK1 section 9; 4 formations a field door (Chapter I: 20 over 5 doors, census)",
   "room": "narrative room, one direction, 320 px, ZX0: 46,968 / 9, PACK1 section 4",
-  "effect": "a shipped magic effect: 5-7 KB (user, 2026-12-11), midpoint; the recorded program alone is ~1.2 KB (COMBAT_FX.md). Plan: 50-75 ripped effects",
+  "effect": "a shipped magic effect: 5-7 KB (user, 2026-12-11), midpoint; the recorded program alone is ~1.2 KB (COMBAT_FX.md). Plan: 30 nominal + 20 secondary + 20 optional, EFFECT_PLAN.md",
   "frame": "one 208-byte actor frame as LZSA1 (mean 158.6 over 597 in ffca+ffcb, 2026-12-04) + its u16 offset",
   "pose": "one pose of one character: two drawn facings (the others are mirrored), 2 x frame",
   "portrait": "one 32x29 light/dark/mask portrait record, common_portraits.py",
@@ -106,9 +106,9 @@
    ],
    "earmarks": [
     {
-     "name": "magic effects: 50 ripped (plan 50-75; 75 would be 450,000) x effect",
-     "bytes": 300000,
-     "date": "2026-12-11"
+     "name": "magic effects: the 30 nominal of EFFECT_PLAN.md x effect (secondary 20 = 120,000 more, optional 20 = 120,000 more)",
+     "bytes": 180000,
+     "date": "2026-12-14"
     }
    ]
   },
