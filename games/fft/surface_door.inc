@@ -15,6 +15,8 @@ static const Work *surf_tried;           // ...the battle and forcing last refus
 static u32 surf_tkey;
 static u8 surf_rain_on;                  // the draw makes it rain (rain.inc, fft.c)
 #define SURF_RAINING() (surf_img && surf_rain_on)
+static u8 surf_dark_on;                  // a night water effect: the map's glints stay off (fft.c)
+#define SURF_DARK_WATER() (surf_img && surf_dark_on)
 static u8 surf_lend;                     // op 1's argument: the water tiles may go into the pose
                                          // cache's tail (surface.inc surf_begin, which gives it back)
 #define SURF_RESET() (surf_img = surf_run = RT_NULL, surf_tried = RT_NULL, ac_live = AC_N)
@@ -125,4 +127,5 @@ static void surf_frame(void)
         surf_tried = W; surf_tkey = want;
     }
     surf_rain_on = (u8)(r >> 1 & 1);
+    surf_dark_on = (u8)(r >> 4 & 1);
 }

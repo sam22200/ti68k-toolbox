@@ -479,6 +479,38 @@ real AMS (ti3ds-pc, `ram-check`, `check_fx_limits.py` and its `--each` on Garila
   per-map offline maximum of the tiles kept would turn it into ~640 bytes at Gariland.
 - **Archive**: `ffsurf1` 64,570 + `ffsurf2` 6,644 = 71,214 bytes.
 
+## Night water: dark grey, the moon and clouds only (2026-12-14)
+
+The maps stay as ripped (day); night is an effect. The water's colour is the effect's
+(user 2026-12-14), so 17 (moon) and 10f (night clouds) paint their water dark grey first
+and show nothing else on it: the moon's path for 17, the clouds and the moon for 10f.
+No stars, and the map's own white glints are left out while either is in the set
+(`surf_dark` in `surface.inc`, bit 4 of MOD_SURF's answer, `SURF_DARK_WATER()` in
+`fft.c`): the drifting white points hid the effect (user's OK on the GIFs). A new night
+water effect joins `surf_dark`.
+
+Cost per frame on Gariland, `check_capacity_render.py --case board --surf N` on the
+current banks, steady frames against the board without effect, PC checksum = TI checksum
+and the same pixels at every pass:
+
+| pass | 17 | 10f |
+|---|---|---|
+| as it was (per-pixel moon; 10f: `k_dark` then `k_two`) | 161k | 215k |
+| 1. the moon a long at a time (`SURF_NOISE` stored bit-reversed: one rotate a row) | 64k | 121k |
+| 2. 10f's darkening and clouds in one pass (`k_dtwo`) | 64k | 80k |
+| 3. `k_dark` / `k_dtwo` in 68000 (inline asm, C on the PC) | **41k** | **56k** |
+
+Both now fit the 77k a set may spend (`studio/effects.py` `TI_K`, `surface_data.h`
+`SURF_COSTS`). The board's single 365k frame is the water cut (frame 6), the same for every
+water effect, not the effect's draw.
+
+**Bench trap.** The per-effect image bench (`x/surf-bench/fx.sh`: a private MOD_SURF base
+built with `SURF_SET` masks) no longer measures anything since the base and parts split:
+its base finds no matching part in `data/ffsurf*.89y`, so the TI draws no effect while the
+PC does, and the checksum assert fails. Measure on the shipped banks instead: rebuild
+`data/ffbm..ffbp.89y` and `data/ffsurf1/2.89y` (`make`), then `--surf N` without
+`--module-dir`.
+
 ## Phases
 
 | | phase | done when |

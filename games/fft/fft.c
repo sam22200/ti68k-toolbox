@@ -8585,11 +8585,15 @@ void game_render(void)
     // them skipped while it moves (and until the kept copy was rebuilt) the water froze
     // as soon as the player moved the cursor (3DS bug 6651b142). They are written after the
     // scene, a few pixels each, within BASE_K.
+#ifndef SURF_DARK_WATER
+#define SURF_DARK_WATER() 0
+#endif
 #ifdef FFT_FX_KEEP
     if (!served)              // the glints are IN the kept picture, and stay where they were:
                               // a wash lasts a second or two and the water holding still for it
                               // is what "the picture does not change" means
 #endif
+    if (!SURF_DARK_WATER())   // a night water effect's dark water carries only its moon/clouds
         draw_glints();
     if (st.banner && !st.morph_mask) bn_shade();                 // (the scenery only: the units stay bright)
     ZE(3);

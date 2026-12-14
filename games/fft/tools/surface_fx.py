@@ -413,7 +413,9 @@ def _data_parts():
         if users:
             groups.append((name, users, group))
     rs = random.Random(7)
-    noise = [rs.getrandbits(32) for _ in range(32)]
+    # the moon's dashes, each word bit-reversed: fx_moon (surface_fx.inc) then builds a row's long
+    # with one rotate, the same pixels as the per-pixel test it replaced (bit (x+y)&31 of the draw)
+    noise = [int('{:032b}'.format(rs.getrandbits(32))[::-1], 2) for _ in range(32)]
     sheet = []
     if '59c' in cat:                          # 59c's falling sheet (new6.py falls_base): per row
         for ph in range(10):                  # phase, plane and start pixel q of its 24 px period,

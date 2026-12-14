@@ -1275,6 +1275,16 @@ static void surf_frame(void)
 }
 #define SURF_RESET() (surf = RT_NULL, surf_w = RT_NULL)
 #define SURF_RAINING() (surf && surf->rain)   // the draw makes it rain (rain.inc, fft.c)
+// a night water effect paints the water dark grey (k_dark): the map's white glints would litter
+// it and hide the moon (user 2026-12-14), so the frame leaves them out (fft.c)
+static u8 surf_dark(const Surf *s) __attribute__((unused));
+static u8 surf_dark(const Surf *s)
+{
+    u8 i;
+    for (i = 0; i < s->n; i++) if (s->fx[i] == SURF_10F || s->fx[i] == SURF_17) return 1;
+    return 0;
+}
+#define SURF_DARK_WATER() (surf && surf_dark(surf))
 
 #if !MOD_CORE && SURF_BASE
 // THE BASE OF A PARTED BUILD. The door (surface_door.inc) copies in the parts the draw asked
@@ -1362,7 +1372,7 @@ u16 mod_entry(u8 op, u8 a)
     }
     }
     if (surf_pk == 1) return 8;          // bit 3: the draw's part wanted (op 6), then op 1 again
-    return surf ? (u16)(1 | surf->rain << 1 | (!surf->linked) << 2) : 0;   // bit 2: parts wanted
+    return surf ? (u16)(1 | surf->rain << 1 | (!surf->linked) << 2 | surf_dark(surf) << 4) : 0;   // bit 2: parts wanted, 4: no glints
 }
 #elif !MOD_CORE && defined(SURF_PICK_PART)
 // THE DRAW'S PART: surface_pick.inc alone, on the job the base hands it (op 6).
@@ -1452,6 +1462,6 @@ u16 mod_entry(u8 op, u8 a)
 {
     (void)a;
     if (op == 1) surf_frame(); else surf_free();
-    return surf ? (u16)(1 | surf->rain << 1) : 0;   // bit 1: rain.inc falls (the draw's rain)
+    return surf ? (u16)(1 | surf->rain << 1 | surf_dark(surf) << 4) : 0;   // bit 1: rain.inc falls (the draw's rain), 4: no glints
 }
 #endif
