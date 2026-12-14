@@ -149,8 +149,9 @@ def pool(m):
 
 def parts():
     """What the calculator holds of each effect (campaign/SURFACE_FX.md "Base and parts"):
-    {'base': MOD_SURF's base bytes, 'fx': {id: (part number, RAM bytes)}} -- a baked effect
-    has none --, read from the last build (campaign/data: surface_parts.h, ffsurf1/ffsurf2.bin,
+    {'base': MOD_SURF's base bytes, 'fx': {id: (part number, RAM bytes with the sprite part)},
+    'own': {id: its own part's block}, 'spr': the ids using the sprite part, 'spr_ram'} -- a
+    baked effect has none --, read from the last build (campaign/data: surface_parts.h, ffsurf1/ffsurf2.bin,
     surface_layout.json); None before a build."""
     import json
     import re
@@ -159,7 +160,7 @@ def parts():
     data = Path(__file__).resolve().parent.parent / 'campaign/data'
     try:
         text = (data / 'surface_parts.h').read_text()
-        base = json.loads((data / 'surface_layout.json').read_text())['image']
+        base = json.loads((data / 'surface_layout.json').read_text())['heap']   # (its heap copy)
         ram = {}
         for name in ('ffsurf1', 'ffsurf2'):
             b = (data / (name + '.bin')).read_bytes()
@@ -170,8 +171,16 @@ def parts():
     except (OSError, ValueError, KeyError):
         return None
     fx_part = [int(v) for v in re.search(r'SURF_FX_PART\[\d+\] = \{([^}]*)\}', text)[1].split(',')]
+    m = re.search(r'SURF_FX_SPR\[\d+\] = \{([^}]*)\}', text)   # the sprite part, shared (2026-12-14)
+    fx_spr = [int(v) for v in m[1].split(',')] if m else [0] * len(fx_part)
+    sp = re.search(r'#define SURF_PART_SPR (\d+)', text)
+    sp = int(sp[1]) if sp else 0
     cat = catalogue()
-    return dict(base=base, fx={cat[i]: (k, ram[k]) for i, k in enumerate(fx_part) if k and i < len(cat)})
+    return dict(base=base, spr_part=sp, spr={cat[i] for i, f in enumerate(fx_spr) if f and i < len(cat)},
+                spr_ram=ram[sp] if sp in ram else 0,
+                own={cat[i]: ram[k] for i, k in enumerate(fx_part) if k and i < len(cat)},   # (its block)
+                fx={cat[i]: (k, ram[k] + (ram[sp] if fx_spr[i] else 0))   # (alone: its part and the sprites')
+                    for i, k in enumerate(fx_part) if k and i < len(cat)})
 
 
 def seed_of(design, m, entropy=0):

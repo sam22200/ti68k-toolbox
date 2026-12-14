@@ -65,24 +65,18 @@ BENCH = {
 
 
 def surf_image_bytes():
-    """MOD_SURF's image size, read from the module bank that carries it (tools/module.py)."""
-    text = (FFT / 'fft.h').read_text()
-    k = int(re.search(r'#define MOD_SURF (\d+)', text)[1])
-    for name in ('ffbm', 'ffbn', 'ffbo', 'ffbp'):
-        b = (HERE / 'data' / (name + '.bin')).read_bytes()
-        first, count = struct.unpack_from('>2H', b, 4)
-        if first <= k < first + count:
-            at = struct.unpack_from('>H', b, 14 + 2 * (k - first))[0]
-            assert b[at:at + 4] == b'FMD2', name
-            return struct.unpack_from('>H', b, at + 6)[0]
-    raise SystemExit('MOD_SURF %d in no module bank' % k)
+    """MOD_SURF's heap block: its image up to surf_cold, the setup code left in the zone
+    (data/surface_layout.json 'heap', tools/module.py; surface_door.inc)."""
+    import json
+    return json.loads((HERE / 'data/surface_layout.json').read_text())['heap']
 
 
 def part_bytes():
-    """{effect id: its part's RAM bytes} (studio/fxpick.parts: the last build's banks); a baked
-    effect has none."""
+    """({effect id: its own part's RAM bytes}, the ids that also need the sprite part, its bytes)
+    (studio/fxpick.parts: the last build's banks); a baked effect has none."""
     import fxpick
-    return {i: ram for i, (_, ram) in fxpick.parts()['fx'].items()}
+    p = fxpick.parts()
+    return p['own'], p['spr'], p['spr_ram']
 
 
 def heap_blocks(host, where=False):
@@ -105,13 +99,15 @@ def layer_state(emu, image):
     rd = lambda a, n: emu.mem(a, n)
     surf = struct.unpack('>I', rd(at[0] + lay['surf'], 4))[0]
     box = struct.unpack('>%dI' % (2 * lay['slots']), rd(at[0] + lay['surf_box'], 8 * lay['slots']))
+    starts = {a for _, a in heap_blocks(emu.host, True)}
+    lent = sum(1 for x in box[:lay['slots']] if x and x not in starts)   # a part in the pose cache's tail
     if not surf:
-        return dict(kept=[], linked=0, nwant=0, blocks=0, entries=0)
+        return dict(kept=[], linked=0, nwant=0, blocks=0, entries=0, lent=lent)
     s = rd(surf, lay['want'] + lay['slots'])
     cat = surface_fx.catalogue()
     return dict(kept=[cat[i] for i in s[lay['fx']:lay['fx'] + s[lay['n']]]], linked=s[lay['linked']],
                 nwant=s[lay['nwant']], blocks=sum(1 for x in box[:lay['slots']] if x),
-                entries=sum(1 for x in box[lay['slots']:] if x))
+                entries=sum(1 for x in box[lay['slots']:] if x), lent=lent)
 
 
 def expected(m, opt, design, force=None):
@@ -194,6 +190,8 @@ def main():
                     'a table in KEEP/each.md: does its part come in at the limits, at what pace')
     ap.add_argument('--jobs', type=int, default=8, help='emulators at once')
     ap.add_argument('--units', type=int, default=UNITS, help='units in the battle (default the whole table)')
+    ap.add_argument('--state', type=Path, help='a battle state of the shipped packages instead of the trial '
+                    '(ram-check\'s x/ram-check/ram-KEY-1.t3s: Gariland, --map 22, --units 11)')
     ap.add_argument('--keep', type=Path, default=HERE / 'x/fx-limits')
     a = ap.parse_args()
     import trial
@@ -203,20 +201,23 @@ def main():
     (out / 'data').mkdir(parents=True, exist_ok=True)
     for f in (out / 'data').iterdir():
         f.unlink()
-    made = trial.route(a.map, out / 'data', 'check', record=False, units=a.units)
-    chapter, _ = trial.package(a.map, out, made['keep'])
-    key = hashlib.sha1(trial.CORE.read_bytes() + chapter.read_bytes()).hexdigest()[:12]
-    installed = out / ('installed-%s.t3s' % key)
-    if not installed.exists():
-        t3.install(str(trial.CORE), str(chapter), installed)
-    starts, events, last = ti3ds_ram.walk(installed, ti3ds_ram.battles(json.loads((out / 'trial.json').read_text())), out, key)
-    fails = ['walk: ' + e for e in events if e.startswith(('AMS ', 'hardware protection'))]
-    if not starts:
-        print('FAIL map %d: the battle never started (%d bytes free, largest block %d)' % (a.map, last['free'], last['max_block']))
-        return 1
-    state, heap = starts[0]
+    if a.state:                          # a shipped battle: its own descriptor, units and heap
+        fails, state, heap = [], str(a.state), dict(free=0, max_block=0)
+    else:
+        made = trial.route(a.map, out / 'data', 'check', record=False, units=a.units)
+        chapter, _ = trial.package(a.map, out, made['keep'])
+        key = hashlib.sha1(trial.CORE.read_bytes() + chapter.read_bytes()).hexdigest()[:12]
+        installed = out / ('installed-%s.t3s' % key)
+        if not installed.exists():
+            t3.install(str(trial.CORE), str(chapter), installed)
+        starts, events, last = ti3ds_ram.walk(installed, ti3ds_ram.battles(json.loads((out / 'trial.json').read_text())), out, key)
+        fails = ['walk: ' + e for e in events if e.startswith(('AMS ', 'hardware protection'))]
+        if not starts:
+            print('FAIL map %d: the battle never started (%d bytes free, largest block %d)' % (a.map, last['free'], last['max_block']))
+            return 1
+        state, heap = starts[0]
     image = surf_image_bytes()
-    parts = part_bytes()
+    parts, spr_fx, spr_ram = part_bytes()
     if a.each:
         import surface_fx
         plan = {i: (0, 1, 'DEBUG forced %s' % i, i) for i in surface_fx.catalogue()}
@@ -253,7 +254,12 @@ def main():
                      h['free'], h['max_block'], h['min_max_block']))
         if r['units'] != a.units:
             fails.append('%s: %d units in State, %d expected' % (n, r['units'], a.units))
-        if want is not None and layer != bool(want[1]):
+        # A set of baked effects alone draws nothing: the base gives it all back (surf_link,
+        # 2026-12-13). So the image stands only for a set with code, and a draw whose effects
+        # with code all stay out for want of RAM leaves none (at 13 units on Finath the storm
+        # and cloud draws keep no part: a finding, printed above); a forced effect must come in.
+        drawn_code = any(e in parts for e in want[1]) if want is not None else None
+        if want is not None and (layer and not drawn_code or not layer and drawn_code and force):
             fails.append('%s: MOD_SURF\'s image (%d bytes) %s the heap, the draw keeps %s%s' % (
                 n, image, 'in' if layer else 'not in', drawn,
                 '' if layer else ': the layer refused for want of RAM?'))
@@ -268,9 +274,14 @@ def main():
                 fails.append('%s: the base never linked its parts' % n)
             if ls['blocks'] != ls['entries'] or ls['blocks'] > ls['nwant'] or (ls['blocks'] and not kept):
                 fails.append('%s: %d parts wanted, %d held, %d entries, kept %s' % (n, ls['nwant'], ls['blocks'], ls['entries'], kept))
+            if ls.get('lent', 0) > 1:
+                fails.append('%s: %d parts in the pose cache, one at most' % (n, ls['lent']))
             for e in kept:
-                if e in parts and not any(parts[e] <= s <= parts[e] + 4 for s in r['blocks']):
+                if e in parts and not any(parts[e] <= s <= parts[e] + 4 for s in r['blocks']) and not ls.get('lent'):
                     fails.append('%s: effect %s kept, its part (%d bytes) not in the heap' % (n, e, parts[e]))
+            if any(e in spr_fx for e in kept) and not ls.get('lent') \
+                    and not any(spr_ram <= s <= spr_ram + 4 for s in r['blocks']):
+                fails.append('%s: the sprite part (%d bytes) not in the heap for %s' % (n, spr_ram, '+'.join(kept)))
         if want is None and not (r['surf_block'] == r['surf_block_end']):
             fails.append('%s: MOD_SURF\'s image came or went during the battle' % n)
         if h['min_max_block'] < FLOOR:
