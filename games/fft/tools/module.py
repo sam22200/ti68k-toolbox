@@ -220,9 +220,7 @@ def quad_banks(mods):
     for first,end in ((0,x),(x,y),(y,z),(z,n)):
         part=mods[first:end]
         if size(part)>BANK_BUDGET:
-            raise ValueError("module shard exceeds65000 bytes; banks %s; logical images %s" %
-                             ([size(mods[:x]),size(mods[x:y]),size(mods[y:z]),size(mods[z:])],
-                              [struct.unpack_from('>H',m,6)[0] for m in mods]))
+            raise BankOverflow(cuts,[size(mods[:x]),size(mods[x:y]),size(mods[y:z]),size(mods[z:])])
         bank=bytearray(b'FMB3')+struct.pack('>3HI',first,len(part),n,token)+bytes(2*len(part))
         for i,m in enumerate(part):struct.pack_into('>H',bank,14+2*i,len(bank));bank+=m
         banks.append(bytes(bank))
@@ -237,9 +235,7 @@ def triple_banks(mods):
     for first,end in ((0,x),(x,y),(y,n)):
         part=mods[first:end]
         if size(part)>BANK_BUDGET:
-            raise ValueError("module shard exceeds65000 bytes; banks %s; logical images %s" %
-                             ([size(mods[:x]),size(mods[x:y]),size(mods[y:])],
-                              [struct.unpack_from('>H',m,6)[0] for m in mods]))
+            raise BankOverflow((x,y),[size(mods[:x]),size(mods[x:y]),size(mods[y:])])
         bank=bytearray(b'FMB3')+struct.pack('>3HI',first,len(part),n,token)+bytes(2*len(part))
         for i,m in enumerate(part):struct.pack_into('>H',bank,14+2*i,len(bank));bank+=m
         banks.append(bytes(bank))
@@ -249,48 +245,99 @@ def write_changed(path,data):
     if not path.exists() or path.read_bytes()!=data:path.write_bytes(data)
 
 
+def mod_names():
+    """{id: 'MOD_X'}, from fft.h's defines (the ids the images are built with)."""
+    skip={'MOD_COUNT','MOD_CORE','MOD_PART'}
+    return {int(v):n for n,v in re.findall(r'^#define (MOD_[A-Z_0-9]+) (\d+)\b',_FFT_H,re.M) if n not in skip}
+
+
+def mod_id(text):
+    """An image id given as a number or as its fft.h name (MOD_SURF): the Makefile names them,
+    so renumbering an image (tools/placement.py) changes fft.h alone."""
+    if text.isdigit():return int(text)
+    ids={n:k for k,n in mod_names().items()}
+    if text not in ids:sys.exit('module.py: %s is not a module id of fft.h' % text)
+    return ids[text]
+
+
+def write_layout(head,mods,banks,cuts,block,own,zone):
+    """data/modules.json: every image's archived record and bank, read by tools/resident_report.py
+    and tools/placement.py. Written even when the banks do not fit, so the placement tool can
+    propose the renumbering that makes them fit."""
+    import json
+    names=mod_names()
+    edges=[0]+list(cuts)+[len(mods)]
+    out={'budget':BANK_BUDGET,'zone':zone,'block':block,'own':own,
+         'images':[{'id':k,'name':names.get(k,'?'),'record':len(m),'size':struct.unpack_from('>H',m,6)[0]}
+                   for k,m in enumerate(mods)],
+         'banks':[{'first':a,'end':b,'bytes':n} for a,b,n in zip(edges,edges[1:],banks)]}
+    text=json.dumps(out,indent=1)+'\n'
+    path=head.parent/'modules.json'
+    if not path.exists() or path.read_text()!=text:path.write_text(text)
+
+
+class BankOverflow(ValueError):
+    """A shard over BANK_BUDGET: its cuts and sizes, for the message and modules.json."""
+    def __init__(self,cuts,sizes):
+        ValueError.__init__(self,'module shard exceeds65000 bytes; banks %s' % sizes)
+        self.cuts,self.sizes=cuts,sizes
+
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('out',type=Path);ap.add_argument('source');ap.add_argument('count',type=int)
     ap.add_argument('--second',type=Path,help='active FMB3 pair; omit only for historical FMB2 controls')
     ap.add_argument('--third',type=Path,help='third matching FMB3 archive shard')
     ap.add_argument('--fourth',type=Path,help='fourth matching FMB3 archive shard')
-    ap.add_argument('--companion',type=int,help='image id kept out of the zone (its own heap block)')
+    ap.add_argument('--companion',type=mod_id,help='image id or fft.h name kept out of the zone (its own heap block)')
     # Peers share the companion's block, one at a time: the cold Save reader and,
     # since 2026-12-02, the wide monster bodies' renderer (companion.inc).
-    ap.add_argument('--companion-peer',help='comma-separated image ids sharing the companion block')
+    ap.add_argument('--companion-peer',help='comma-separated image ids or names sharing the companion block')
     # An image run from a block of its own (MOD_SURF): out of the zone's size, but held to it,
     # since the banks' check lets only the companion past it -- and a battle cannot spare more.
-    ap.add_argument('--own',help='comma-separated image ids run from their own block, no larger than the zone')
+    ap.add_argument('--own',help='comma-separated image ids or names run from their own block, no larger than the zone')
     args=ap.parse_args();out,source,count=args.out,args.source,args.count
     with tempfile.TemporaryDirectory() as d:
         mods = [module(source, k, Path(d)) for k in range(count)]
-    if args.fourth:
-        if not args.third:ap.error('--fourth requires --third')
-        splits,banks=quad_banks(mods)
-        for path,bank in zip((out,args.second,args.third,args.fourth),banks):write_changed(path,bank)
-        extra=('#define MOD_BANK0_COUNT %d\n#define MOD_BANK1_END %d\n'
-               '#define MOD_BANK2_END %d\n')%splits
-    elif args.third:
-        if not args.second:ap.error('--third requires --second')
-        splits,banks=triple_banks(mods)
-        for path,bank in zip((out,args.second,args.third),banks):write_changed(path,bank)
-        extra='#define MOD_BANK0_COUNT %d\n#define MOD_BANK1_END %d\n'%splits
-    elif args.second:
-        split,banks=pair_banks(mods)
-        for path,bank in zip((out,args.second),banks):write_changed(path,bank)
-        extra='#define MOD_BANK0_COUNT %d\n'%split
-    else:
-        # Historical control only. Active runtime rejects FMB2.
-        bank=bytearray(b'FMB2')+struct.pack('>H',len(mods))+bytes(2*len(mods))
-        for i,m in enumerate(mods):struct.pack_into('>H',bank,6+2*i,len(bank));bank+=m
-        write_changed(out,bytes(bank));banks=[bank];extra=''
-    peers = [int(x) for x in args.companion_peer.split(',')] if args.companion_peer else []
+    peers = [mod_id(x) for x in args.companion_peer.split(',')] if args.companion_peer else []
     block = ([args.companion] if args.companion is not None else []) + peers
-    own = [int(x) for x in args.own.split(',')] if args.own else []
+    own = [mod_id(x) for x in args.own.split(',')] if args.own else []
     # the core's zone (fft.c): the largest image that runs from it -- never one of
     # the block's, which have their own and may be bigger than the zone.
     zone = max(struct.unpack_from('>H',m,6)[0] for k,m in enumerate(mods) if k not in block + own)
+    head = out.parent / 'modules.h'
+    try:
+        if args.fourth:
+            if not args.third:ap.error('--fourth requires --third')
+            splits,banks=quad_banks(mods)
+            extra=('#define MOD_BANK0_COUNT %d\n#define MOD_BANK1_END %d\n'
+                   '#define MOD_BANK2_END %d\n')%splits
+        elif args.third:
+            if not args.second:ap.error('--third requires --second')
+            splits,banks=triple_banks(mods)
+            extra='#define MOD_BANK0_COUNT %d\n#define MOD_BANK1_END %d\n'%splits
+        elif args.second:
+            split,banks=pair_banks(mods);splits=(split,)
+            extra='#define MOD_BANK0_COUNT %d\n'%split
+        else:
+            # Historical control only. Active runtime rejects FMB2.
+            bank=bytearray(b'FMB2')+struct.pack('>H',len(mods))+bytes(2*len(mods))
+            for i,m in enumerate(mods):struct.pack_into('>H',bank,6+2*i,len(bank));bank+=m
+            banks=[bytes(bank)];splits=();extra=''
+    except BankOverflow as e:
+        # FAIL FAST, AND SAY WHAT TO DO (2026-12-15: 65,284 for 65,000 was fixed by swapping two
+        # ids by hand). The banks are contiguous id ranges, so a renumbering is the cure.
+        write_layout(head,mods,e.sizes,e.cuts,block,own,zone)
+        names=mod_names();edges=[0]+list(e.cuts)+[len(mods)]
+        lines=['module banks do not fit (%d bytes each, tools/module.py BANK_BUDGET):'%BANK_BUDGET]
+        for i,(a,b,n) in enumerate(zip(edges,edges[1:],e.sizes)):
+            lines.append('  bank %d  ids %2d-%-2d  %6d bytes  %s'%(i,a,b-1,n,
+                         'OVER by %d'%(n-BANK_BUDGET) if n>BANK_BUDGET else 'margin %d'%(BANK_BUDGET-n)))
+        lines.append('the banks are contiguous id ranges: renumber two images (fft.h), as proposed by')
+        lines.append('  %s banks %s   (--apply writes fft.h)'%(Path(__file__).parent/'placement.py',head.parent/'modules.json'))
+        sys.exit('\n'.join(lines))
+    for path,bank in zip((out,args.second,args.third,args.fourth),banks):write_changed(path,bank)
+    write_layout(head,mods,[len(b) for b in banks],splits,block,own,zone)
     for k in own:
         size = struct.unpack_from('>H', mods[k], 6)[0]
         if size > zone and not os.environ.get('FFT_OWN_ANY'):   # (a bench's measure only)
