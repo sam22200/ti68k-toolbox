@@ -692,9 +692,10 @@ abilities-test: probe-gar
 	$(MAKE) -C .. oracle.h
 # What campaign_assets.py (and the chapter_desc/common_* steps it runs) reads, as an
 # empty tree showed (2026-12-04): headers it compiles, banks it pools, the scene oracle.
+# chapter_desc's water dump links rt_sw.c, which includes the local AMS fonts (2026-12-15).
 assets: data/ffcj.bin data/ffcp.bin data/slot_icons.h ../creature_art.h ../contour.h ../fftmesh.bin \
         ../ffti.bin ../fftu.bin ../fftw.bin ../battle.h ../fftiso.bin ../x/opening/choreography/scene-06.json \
-        ../opening/data/ffoa.bin
+        ../opening/data/ffoa.bin $(RT)platform-sw/amsfont.h
 	$(PY) ../tools/campaign_assets.py "$(DISC)"
 # The Academy bank alone, which the opening's scene sets read: the opening is built
 # between it and the rest of the campaign (common_actors.py pools both chapters' frames)
@@ -1158,7 +1159,7 @@ effects-check: $(FX_MANIFEST)
 	$(PY) ../tools/effect_manifest.py check
 
 
-data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin | x/ffgv0-tail
+data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin $(RT)platform-sw/amsfont.h | x/ffgv0-tail
 	$(PY) ../tools/chapter_desc.py campaign
 
 data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin &: data/surface_set.h data/surface_parts.h ../tools/module.py battle.c ../fft.c ../fft.h ../core_limits.h ../chapter.h ../module.h ../unit_card.h ../choice_menu.h ../action_effect.h ../status_rules.h ../status_policy.h ../status_unit.h ../status_lifetime.h ../status_control.h ../reflect_rules.h ../common.h $(wildcard ../*.inc ../*.h *.inc *.h) ../opening/opening.inc
