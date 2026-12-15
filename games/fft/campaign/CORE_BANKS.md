@@ -1,5 +1,10 @@
 # Split executable archive banks
 
+Current (2026-12-15): four banks, `module.py` writes every image's record and bank to
+`data/modules.json`, fails on a bank over 65,000 with the sizes and the cure, and
+`tools/placement.py banks` proposes the id swaps that balance them
+([RESIDENT_BUDGET.md](RESIDENT_BUDGET.md) "The report and the placement tool").
+
 Monster KO follow-up (2026-11-13): [resident rendering](MONSTER_KO.md) leaves
 all28 images byte-identical to the trap lot, including all three raw shards,
 ABI89/ModCtx352/signatureF3CB and zone8698. FKO1 is chapter artwork, not another

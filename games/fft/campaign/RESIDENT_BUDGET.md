@@ -12,6 +12,74 @@ next thing that needs room.
 for no reason, and both features fit once that was corrected. See *Raising the
 ceiling* below and `tools/gcc4ti-patches/`.
 
+## The report and the placement tool (2026-12-15)
+
+The limits were seen too late: the resident's only by `make packages` failing ("Program
+size of N bytes exceeds maximum"), a module bank's only by `module.py` raising, and the
+cures -- `game_scenario` moved into `MOD_SCENARIO` by hand, two module ids swapped by hand
+when a bank reached 65,284 bytes for 65,000 -- were found by reading the numbers. Now:
+
+- **Every package build prints the room** (`tools/resident_report.py`): the fftbat link runs
+  under it with ld-tigcc's statistics and its last two dumps kept in
+  `x/resident/fftbat.log`, and it prints the program variable against its ceiling, each
+  module bank (`data/modules.json`, written by `module.py`) against 65,000, `MOD_ZONE`
+  against its baseline, and the largest C functions with their calls per game frame. A
+  crossed limit fails the build with that report -- ld-tigcc writes its dumps before its
+  size check, so a program that does not fit still names its functions. The guard says the
+  same (`resident-check`).
+- **The ceiling is 65,517, not 65,535.** The statistics' "Program Variable Size" is what
+  ttpack reads (its `-v`: last byte - 600 + 1), and ld-tigcc refuses the program when that
+  size minus its size word and tag passes `MAX_TIOS_FILE_SIZE` (0xFFEA): 65,517, tighter
+  than the patched ttpack's 65,535 below. Margins here are against 65,517.
+- **`module.py` fails with the banks and the cure**: the bank sizes, which is over, and the
+  `placement.py banks` line to run. The Makefile names its special images (`--companion
+  MOD_COMPANION`, `--own MOD_SURF,MOD_SCENARIO`), so an image's id lives in `fft.h` alone.
+- **`tools/placement.py banks`** proposes the id swaps (one, or two) that give the largest
+  smallest bank margin: the banks are contiguous id ranges, cut by `module.py` to balance
+  the largest, so ids decide banks. `--apply` writes the first proposal into `fft.h`;
+  then rebuild the packages and run the guard.
+- **`tools/placement.py functions`** lists the resident's C functions no profile saw called
+  (`make resident-prof`: a walk, 60 s of AI turns and a camera scroll on ti3ds-pc, whose
+  profiler now counts each RAM instruction's executions: a function's first instruction
+  counts its calls), each with the cold callees only it reaches, the bytes that would
+  leave, an estimate of what the move costs back (a context entry per resident name it
+  uses, a module call per call site) and the zone images with the room for it (under
+  `MOD_ZONE`, in a bank with the margin). Code reaching `mod_call` is marked: it cannot run
+  from the zone, only from a block of its own as `MOD_SCENARIO` does. Proposals only:
+  moving a function is a source change, checked like any other (PC = TI, the guard).
+
+Measured on the current build (a908d6f):
+
+| | bytes | margin |
+|---|---|---|
+| program variable `fftbat` | 64,741 of 65,517 | 776 |
+| bank 0 (ids 0-7) | 61,408 | 3,592 |
+| bank 1 (ids 8-16) | 64,886 | **114** |
+| bank 2 (ids 17-24) | 59,058 | 5,942 |
+| bank 3 (ids 25-34) | 64,604 | 396 |
+| `MOD_ZONE` | 9,648 (baseline 9,900) | |
+
+`placement.py banks` on it: the best single swap (`MOD_AI` 0 with `MOD_ORDER` 8) lifts the
+smallest margin to 396; two swaps (`MOD_ORDER` 8 with `MOD_WEAPON` 22, `MOD_EQUIPMENT` 19
+with `MOD_CONFIG` 33) to 1,982, every bank between 61,408 and 63,018. Not applied: the
+banks fit, and a renumbering is the user's call.
+
+`placement.py functions` on the profiles (Orbonne: 1,339 frames of AI, a scroll, a walk;
+57,610 bytes of C in 230 functions, 27 cold groups, about 3,900 bytes net in all, estimates):
+
+| group | bytes | net | where |
+|---|---|---|---|
+| `game_init` (+`final_release`, `module_bank_part_valid`) | 1,282 | 1,218 | reaches `mod_call`: `MOD_SCENARIO`, whose bank has 114 bytes left |
+| `game_scenario` (+`actor_reset`, `rt_save_view`, `save_view_find`) | 626 | 550 | the same |
+| `draw_unit_water` | 376 | 332 | a zone image -- but Orbonne has no water: hot on Gariland |
+| `area_control` | 272 | 224 | reaches `mod_call` |
+| `math_available` | 246 | 202 | a zone image (`MOD_BEATS` has 2,916 under the zone) |
+
+The once-a-battle start (`game_init`, what is left of `game_scenario`) is the next ~1.8 KB,
+and the bank margin is what stops it: the two-swap renumbering above comes first. A function
+never run in these profiles can still be another map's hot path (water, monster bodies),
+which the list says; it is a short-list to read, not a plan to apply.
+
 ## The numbers
 
 | | bytes |

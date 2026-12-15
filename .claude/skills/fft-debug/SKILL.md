@@ -164,6 +164,10 @@ one round what three stills had not: the user saw the rotation bug was gone.
   pose changes shown against wanted, read from Work's covers: how the animation is rationed
   (2026-12-15, the rings of `actor_animate`). `--json F` keeps the per-function numbers to
   diff two builds; a function inlined into `game_render` shows only with `noinline`.
+  The profiler also counts each RAM instruction's executions, so the list shows each
+  function's calls per frame (2026-12-15); `make resident-prof` keeps three such profiles
+  (walk, AI, scroll) for `tools/resident_report.py` and `tools/placement.py functions`:
+  which resident code is never called, and where it could go (`RESIDENT_BUDGET.md`).
 - **The calculator's clock decides the AI** (2026-12-04): FFT seeds its random numbers from
   it, and ti3ds-pc started the clock at the PC's time, so Gafgarion acted differently on
   every run and "the same" keys then found another reach. `ti3ds_fft` sets `TI3DS_CLOCK`
