@@ -30,7 +30,7 @@ int main(int argc,char **argv)
         for(i=9;i<16;i++)save.unit[i]=save.unit[1];save.n=16;
         save.unit[15].type=3;save.unit[15].job=94;save.world.egg[15]=0x32;
         mg.unit=15;mg.top=2;dirty=1;game_render();key(K_ENTER);assert(mg.screen==S_FORM&&mg.top==2);
-        mg.unit=14;dirty=1;key(K_ENTER);assert(mg.screen==S_STATUS);key(K_F5);assert(mg.unit==0);
+        mg.unit=14;dirty=1;key(K_ENTER);assert(mg.screen==S_EQUIP);key(K_F5);assert(mg.unit==0); // the unit sheet opens on Eqp.
         key(K_B);save=before;dirty=1;
         assert(save_world_valid(&save));fail_store=1;assert(leave()&&cache&&mg.changed);
         assert(save_load(&persisted)&&memcmp(&persisted,&baseline,sizeof baseline)==0);

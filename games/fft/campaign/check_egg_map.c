@@ -17,7 +17,7 @@ int main(int argc,char **argv)
     Save before;u8 timer;
     if(argc!=2)return 2;sw_init(0);assert(bank&&mgb&&breed_rules);
     if(!strcmp(argv[1],"review")){
-        save.world.month=3;save.world.day=21;game_render();assert(sw_checksum()==0xeaaa);
+        save.world.month=3;save.world.day=21;game_render();assert(sw_checksum()==0x1921); // EAAA before the War Funds plate
         assert(!sw_write_png("map.png",1));release_map();puts("map approved calendar pixels pass");return 0;
     }
     before=save;assert(sw_step(0));assert(sw_step(K_D));assert(sw_step(0));assert(sw_step(K_B));assert(sw_step(0));

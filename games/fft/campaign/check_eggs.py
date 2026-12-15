@@ -38,7 +38,7 @@ def main():
             (out/f'{name}-{mode}-build.log').write_text(run(cmd))
         lines=[run([executables['save']])]
         with tempfile.TemporaryDirectory(prefix='fft-eggs-') as folder:
-            data=Path(folder);data_links(data,HERE/'x/guests/shipping')
+            data=Path(folder);data_links(data,HERE/'data')   # the shipped banks
             for name,raw in [('ffwb',rules),('ffeg',art)]:
                 path=data/(name+'.bin');path.unlink(missing_ok=True);path.write_bytes(raw)
             (data/'ffsave.sav').write_bytes(initial)
