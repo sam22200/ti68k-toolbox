@@ -56,7 +56,7 @@ def index():
             if ref != skill:
                 lines.append('  - ' + link(ref))
     docs = live_docs()
-    history = [p for p in tracked('games/fft/history/**/*.md')]
+    history = [p for p in tracked('games/fft/history/*.md')]
     groups = {}
     for p in docs:
         folder = p.parent.relative_to(FFT).as_posix()
