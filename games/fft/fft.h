@@ -159,7 +159,7 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
                                               // swaps it with AI_SETUP to balance the archive ranges
 #define MOD_NUMBERS 34                       // shared scalar/area numbers and cold glyph preparation
 #define MOD_ORDER 8                          // cold AT forecast; ABI89 balances the archive ranges
-#define MOD_PERFORMANCE 17                  // recurring performance commands and mixed effects
+#define MOD_PERFORMANCE 27                  // recurring performance commands and mixed effects
 #define MOD_MOVEMENT 18                     // cold movement geometry and special destination maps
 #define MOD_EQUIPMENT 19                    // cold inventory, derived-stat rebuild and move rewards
 #define MOD_COMBAT 20                       // cold command effects and combat responses
@@ -169,7 +169,7 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
 #define MOD_STATUS 23                      // bitmap commits and explicit status requests
 #define MOD_PLANNER 24                     // weapon geometry, recipients, previews and continuation
 #define MOD_AI_PREP 25                     // bounded victim/Math/collateral cache preparation
-#define MOD_COMPANION 27                   // non-canonical jobs', monsters' and bosses' rules: its own
+#define MOD_COMPANION 17                   // non-canonical jobs', monsters' and bosses' rules: its own
                                            // heap block, resident while loaded (HW3Patch), never the zone
 #define MOD_SAVE_READER 28                 // shares the companion block only during cold Save reads
 #define MOD_FX 29                          // the combat effects' shapes and program player: the

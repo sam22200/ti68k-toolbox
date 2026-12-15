@@ -93,7 +93,8 @@ static void bindings(void)
     for(pass=0;pass<2;pass++){
         if(pass){map_w=1;map_h=1;map_n=1;encounter_units=13;sc_h=200;sc_top=1;}
         expected_context();
-        for(id=0;id<MOD_COMPANION;id++){   // zone images; the companion has its own block
+        for(id=0;id<MOD_SAVE_READER;id++){   // zone images; the companion has its own block
+            if(id==MOD_COMPANION)continue;
             ModCtx *c;ZB(61);mod_call(id,255,0);ZE(61);c=mod_context(id);
             CHECK(mod_id,id+1);
             CHECK(memcmp(c,&expected,sizeof expected)==0,1);

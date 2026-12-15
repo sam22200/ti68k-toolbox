@@ -178,7 +178,7 @@ def native_boot(out):
     data.mkdir(exist_ok=True)
     run([ROOT/'tools/pyenv/bin/python', HERE.parent/'tools/module.py', data/'ffbm.bin',
          HERE/'battle.c', 28, '--second', data/'ffbn.bin', '--third', data/'ffbo.bin',
-         '--companion', 27], HERE, out/'native-modules.log')
+         '--companion', 'MOD_COMPANION'], HERE, out/'native-modules.log')
     assert (data/'modules.h').read_bytes() == (HERE/'data/modules.h').read_bytes(), 'Native header changed; rebind the checker before running'
     source = [HERE/'check_monster_boot.c', ROOT/'runtime/core/rt_core.c']
     run(['cc', '-std=gnu99', '-O1', '-w', '-o', out/'boot', *source,
