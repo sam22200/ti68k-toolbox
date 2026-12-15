@@ -1287,7 +1287,8 @@ u8 game_update(void)
         mg.unit = at;
         if (at / 5 < mg.top) mg.top = at / 5;
         if (at / 5 > mg.top + 1) mg.top = at / 5 - 1;
-        if ((key & (K_ENTER | K_A))&&!save_egg(&save,mg.unit)) { mg.screen = prop_away(&save.missions.dispatches,mg.unit)?S_STATUS:S_EQUIP; mg.row = mg.top = 0; }
+        if ((key & (K_ENTER | K_A))&&!save_egg(&save,mg.unit)) {   // an adult monster has Status only
+            mg.screen = prop_away(&save.missions.dispatches,mg.unit)||unit(mg.unit)->type==3?S_STATUS:S_EQUIP; mg.row = mg.top = 0; }
         if (key & (K_C | K_D)) { mg.screen = S_MENU; mg.row = 0;mg.slide=0; }
         return 1;
     case S_MENU:
