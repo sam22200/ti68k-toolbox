@@ -6,10 +6,12 @@ and over must answer at once: the cursor over the tiles, a unit's plate (portrai
 the turn menu, the reach tiles, a walk, a turn, the AI's next unit. Only an effect's own
 animation may lose frames. Read from RAM only, no picture.
 
-The target is fluidity_baseline.json: both variants as the build of 22fa453 played them
-(the first target was the build before the surface effects, 6a2b431, the parent of c10c113:
-the battle then matched it or beat it everywhere, and the user made that speed the guard).
-A deliberate change of pace writes it again from the build that makes it:
+The target is fluidity_baseline.json: both variants as the committed code played them
+(2026-12-15, fix/fft-fluidity-check; the first target was the build before the surface
+effects, 6a2b431, the parent of c10c113: the battle then matched it or beat it everywhere,
+and the user made that speed the guard; the second, 22fa453's, was played on a worktree's
+uncommitted changes, and no committed build reproduced it). A deliberate change of pace
+writes it again from the build that makes it, built on committed code only:
 
     check_fluidity.py CORE CHAPTER SPEC --save-baseline fluidity_baseline.json
 
