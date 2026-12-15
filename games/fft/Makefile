@@ -123,6 +123,14 @@ ring-asm-test:
 	cd x/rings && $(abspath $(TI))/tools/bin/ti-cc -o ringasm ../../test_ring_asm.c
 	$(TI)/tools/bin/ti-cycles --max 6000 x/rings/ringasm.89z | tee x/rings/ringasm.txt
 	@awk '/^value/ {n++; if (n >= 2 && $$2 != 0) bad = 1} END {exit bad || n != 3}' x/rings/ringasm.txt
+# dots_blit.inc's 68000 (the Move's dots drawn again over the units) against its C version,
+# on the TI binary under ti-cycles
+.PHONY: dots-asm-test
+dots-asm-test:
+	@mkdir -p x/rings
+	cd x/rings && $(abspath $(TI))/tools/bin/ti-cc -o dotsasm ../../test_dots_asm.c
+	$(TI)/tools/bin/ti-cycles --max 6000 x/rings/dotsasm.89z | tee x/rings/dotsasm.txt
+	@awk '/^value/ {n++; if (n >= 2 && $$2 != 0) bad = 1} END {exit bad || n != 2}' x/rings/dotsasm.txt
 # rain.inc's 68000 drops against its C version, under ti-cycles (every frame of its clock)
 .PHONY: rain-test
 rain-test:

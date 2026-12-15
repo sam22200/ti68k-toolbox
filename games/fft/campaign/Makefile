@@ -428,7 +428,7 @@ fxpick-test:
 # and the 68000 rows against their C versions. A campaign target fft-NAME runs games/fft's
 # NAME, one check each so the parallel run spreads them (run alone they went stale for three
 # days, 2026-12-03..06: a field moved under FFT_CHAPTER and nothing compiled them).
-FFT_SUITES := fft-test auto-battle-test rings-test ring-asm-test rain-test scene-asm-test studio-test
+FFT_SUITES := fft-test auto-battle-test rings-test ring-asm-test dots-asm-test rain-test scene-asm-test studio-test
 .PHONY: $(addprefix fft-,$(FFT_SUITES))
 fft-fft-test:
 	$(MAKE) -C .. fft_test
@@ -506,7 +506,7 @@ fx-limits-check: packages ti3ds-pc
 # THE BATTLE'S SPEED, HELD (user 2026-12-14): Gariland on the shipped packages (ti3ds-pc,
 # ram-check's first-frame state), without a surface layer and with the costliest day draw within
 # fxpick.LIMIT_K (2+9c+28d+65b, 77k of 77k on 2026-12-14), each held to its own numbers in
-# fluidity_baseline.json (the build of 22fa453): at most 10 % slower, 5 % fewer fps. Read from RAM: the cursor over four enemies (each plate within PLATE_MAX), two
+# fluidity_baseline.json (the committed code, 2026-12-15): at most 10 % slower, 5 % fewer fps. Read from RAM: the cursor over four enemies (each plate within PLATE_MAX), two
 # quarter turns, [SHIFT] to the turn menu, Move (reach tiles), the walk, Wait, then two AI turns;
 # a lost key press, a later plate, menu or reach, a slower walk, turn or AI phase, or a slower
 # player's part fail. Required before an FFT commit, after the guard (ti-commit). ~3 min after
