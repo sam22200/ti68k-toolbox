@@ -45,7 +45,11 @@ when a bank reached 65,284 bytes for 65,000 -- were found by reading the numbers
   leave, an estimate of what the move costs back (a context entry per resident name it
   uses, a module call per call site) and the zone images with the room for it (under
   `MOD_ZONE`, in a bank with the margin). Code reaching `mod_call` is marked: it cannot run
-  from the zone, only from a block of its own as `MOD_SCENARIO` does. Proposals only:
+  from the zone, only from a block of its own as `MOD_SCENARIO` does -- and that image runs
+  from the view buffer, so it overwrites the view (a host for a cold load only) and cannot
+  take `game_init`/`final_release` (run while that buffer does not exist: `MOD_RESOURCES`,
+  which `game_init` calls, allocates it) nor code reaching `scen_call` (it would copy
+  `MOD_SCENARIO` over itself): those stay resident. Proposals only:
   moving a function is a source change, checked like any other (PC = TI, the guard).
 
 Measured on the current build (a908d6f):
@@ -69,21 +73,24 @@ Applied (2026-12-15), on the build after the battle launch moved into `MOD_SCENA
 63,498 / 60,828 / 62,986, smallest margin **1,502**, the zone unchanged; the scripts and
 `check_banks.c` name the companion instead of assuming its id.
 
-`placement.py functions` on the profiles (Orbonne: 1,339 frames of AI, a scroll, a walk;
-57,610 bytes of C in 230 functions, 27 cold groups, about 3,900 bytes net in all, estimates):
+`placement.py functions` on the profiles after the swap (Orbonne: 1,339 frames of AI, a scroll,
+a walk; 24 groups that may move, about 2,050 bytes net in all, estimates):
 
 | group | bytes | net | where |
 |---|---|---|---|
-| `game_init` (+`final_release`, `module_bank_part_valid`) | 1,282 | 1,218 | reaches `mod_call`: `MOD_SCENARIO`, whose bank had 114 bytes left (1,502 after the swap) |
-| `game_scenario` (+`actor_reset`, `rt_save_view`, `save_view_find`) | 626 | 550 | the same |
+| `game_init` (+`final_release`, `module_bank_part_valid`) | 1,286 | 1,222 | stays resident: reaches `mod_call` and runs before the view buffer exists |
 | `draw_unit_water` | 376 | 332 | a zone image -- but Orbonne has no water: hot on Gariland |
-| `area_control` | 272 | 224 | reaches `mod_call` |
-| `math_available` | 246 | 202 | a zone image (`MOD_BEATS` has 2,916 under the zone) |
+| `area_control` | 272 | 224 | `MOD_SCENARIO` only, which overwrites the view: not for area targeting, run every frame |
+| `math_available` | 246 | 202 | a zone image |
+| `draw_text` (+`text_plane`) | 214 | 178 | a zone image |
 
-The once-a-battle start (`game_init`, what is left of `game_scenario`) is the next ~1.8 KB,
-and the bank margin is what stops it (1,502 bytes in `MOD_SCENARIO`'s bank after the swap). A function
-never run in these profiles can still be another map's hot path (water, monster bodies),
-which the list says; it is a short-list to read, not a plan to apply.
+An earlier version proposed `game_init` for `MOD_SCENARIO` and counted a callee larger than
+its caller twice (3,900 bytes "net" instead of about 2,050). Of `game_init`, only the resets
+of the resident's statics are left in it (the loads and allocations already run in
+`MOD_RESOURCES` op 13): moving them into that image is the realistic part, a few hundred
+bytes, not measured. A function never run in these profiles can still be another map's hot
+path (water, monster bodies, area targeting), which the list says; it is a short-list to
+read, not a plan to apply.
 
 ## The numbers
 
