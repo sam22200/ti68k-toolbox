@@ -114,7 +114,7 @@ Campaign (`make -C games/fft/campaign ...`):
 | target | what |
 |---|---|
 | `test`, `test-j` | all unit/PC suites (`test-j` parallel, ~1 min) |
-| `guard`, `guard-j`, `test-guard-j` | the battle guard (includes `real-check`, `ram-check`, `chapter1-monster-battle-check`) |
+| `guard`, `guard-j`, `test-guard-j` | the battle guard (includes `real-check`, `ram-check`, `chapter1-monster-battle-check`, `core-banks-check`) |
 | `fluidity-check` | speed against `fluidity_baseline.json` (required before an FFT commit) |
 | `real-check` | shipped packages on ti3ds-pc vs `ti3ds_baseline.json` |
 | `ram-check` | every chapter battle starts/plays in RAM vs `ram_baseline.json` |
