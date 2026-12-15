@@ -150,7 +150,12 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    (`git diff -U0 origin/main HEAD -- '*.c' '*.h' '*.inc' '*.s'` shows only comment lines), a
    doc pointer inside a Python string or a JSON note. Instead run `doc_index.py --check`,
    `python3 -m py_compile` on each touched `.py` and `python3 -m json.tool` on each touched
-   `.json`; say in the card's `--risk` that the gate was skipped as docs-only. There is
+   `.json`; say in the card's `--risk` that the gate was skipped as docs-only.
+   The same skip holds for a **test-flow-only merge** (the user's rule, 2026-12-15): besides
+   docs, it changes only checks and their wiring (`check_*.c`/`.py`, a test target or a
+   comment in a Makefile), nothing the shipped packages build from (game C/asm, banks,
+   build flags, extractors). Run the docs-only checks plus each changed or newly wired
+   check on its own; say in `--risk` that the gate was skipped as test-flow-only. There is
    no CI: this run is the only thing that keeps `main` green.
    When the merge changes an extractor input (the generators' Python, the manifests, the C
    they read), the gate also runs `golden-refresh` beside the checks: `make from-iso` in an
