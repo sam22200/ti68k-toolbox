@@ -1581,9 +1581,13 @@ Data the two chapters share is stored once in the campaign group:
   `actors.h`) and back to 32 on 2026-12-11. The battle's length no longer depends on it (the
   original's walking pace sets it); what it buys is decoding and animation: Gariland's AI
   battle decodes 9,347 poses at 13 and 4,447 at 32, and at 13 most pose changes never showed.
-  Showing them costs frames, so `actor_animate` looks at `ACTOR_VISITS` (3) units a frame and
-  at most `POSE_RECOMP` (1) unit outside the action recomposes its rows a frame: real-check
-  588 dropped frames against 557 at 13 and 733 unbounded.
+  Showing them costs frames, so at most one unit outside the action recomposes its rows a
+  frame (real-check 588 dropped frames against 557 at 13 and 733 unbounded), and since
+  2026-12-15 `actor_animate` looks at each unit by its ring around the action: the turn's and
+  the action's units every frame, the cursor's and the nearest one every 2nd frame with their
+  rows composed when the frame has room, then every 2nd, 4th and 16th frame further out and
+  cropped, off screen never
+  ([RENDER_OPTIMIZATION.md](RENDER_OPTIMIZATION.md), the last section).
 - **Scenery views** (`ffov0..3`, `ffgv0..3`) store each occlusion-mask row XORed with the
   row above before ZX0 (`tools/extract.py:rowxor_masks`). `fft.c:unxor_masks` undoes it after
   each decode, one long at a time: Orbonne −3,031 bytes, Gariland −2,940. A view decode

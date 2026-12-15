@@ -318,3 +318,73 @@ bands, which needs RAM, not cycles -- and f45.
 `key` expands into `u16 (W->key) = ...` and the compiler points at the macro's
 line, not yours. Check the short, obvious names against the file's defines
 before using one.
+
+# The animation goes where the player looks (measured, 2026-12-15)
+
+The user, at Orbonne: scrolling down to the enemies, the whole army's idle animation
+seemed to slow down, and Fukes (the bottom-left Chemist) moved in jerks. The frame rate was
+not the cause -- the scroll keeps 31 fps on ti3ds-pc -- the animation itself was rationed.
+A new pose costs a lookup (~2.3k), maybe a decode (`ACTOR_BUDGET`, one a frame) and the
+composition of its rows (~8.3k, one a frame outside the action: the former `POSE_RECOMP`). Three
+units a frame were looked at in turn, and the one composition went to the first unit
+*drawn*: the back-to-front order gave it to the farthest, so the frontmost unit lost it on
+most frames. PC probe on the scroll (door 101, cursor down/right): Fukes 69 of his 202
+frames behind his pose, Viggs 57, Lezales 25.
+
+`actor_animate` now gives each unit on screen a ring around the action -- the walker, the
+attacker, else the middle of the view (`fft.c`, the comment above `pose_rings`). The rings
+are reckoned every 2nd frame; the unit of the turn, the walker, the attacker and the target
+are looked at every frame:
+
+| ring | who | looked at | composition |
+|---|---|---|---|
+| 0 | the unit of the turn, of the action, on the cursor, the nearest | every 2nd frame | whenever its pose changes, if the frame has room |
+| 1 | within `POSE_RING` (40) scene pixels | every 2nd frame | the frame's one, nearest ring first |
+| 2 | the rest of the screen | every 4th frame | |
+| 3 | cropped by the screen's edge | every 16th frame | |
+| - | off screen | never | |
+
+Two rules keep the HUD and the frame first. While a plate or a menu is being made
+(`hud_busy`, set by `draw_hud`), and on the pass after the cursor moved, the unit on the
+cursor and the nearest are not ring 0. Their rows are composed outside the frame's one
+composition only when `W->left` (the optional work's room) holds two compositions;
+otherwise they queue for it with ring 1. Freezing a cropped or off-screen unit is safe:
+its composed rows stay valid and slide with the camera (`unit_blit_slide`); a unit that
+moved recomposes from its current pose as before.
+
+Measured on the shipped packages, ti3ds-pc with datasheet cycles, the same 12 s scroll over
+the army (`ti3ds_prof.py --scroll`, keys below):
+
+| | main (02d3a0a) | rings |
+|---|---:|---:|
+| fps | 31.2 | 31.1 |
+| work a frame (busy wait excluded) | 233.5k | 233.6k |
+| Lezales: pose changes shown / wanted | 65 / 72 | 70 / 74 |
+| Fukes | 69 / 76 | 71 / 74 |
+| Gafgarion | 1 / 4 | 6 / 4 |
+
+PC probe, the cursor held right for 300 frames until the five enemies are on screen:
+Viggs shows 68 of his 74 pose changes against 0 on main, Fukes 67 of 71 against 2, Lezales
+69 of 74 against 5; the run decodes 23 poses against 105. The allies cropped at the left
+edge move every 16th frame, as asked.
+
+**The first version cost every frame 5k.** It reckoned the rings every frame and composed
+ring 0 freely: on 40 s of AI-played Orbonne (`ti3ds_prof.py --auto 40`) the work a frame
+rose from 422.1k to 427k, pushing frames from 9 to 12 ticks (380 -> 450 of them), 22.4 ->
+21.9 fps, and `check_fluidity.py`'s AI glide lasted 72 frames against 61. Reckoned every
+2nd frame, with ring 0's free compositions taken from `W->left`, the same 40 s cost
+422.1k a frame against main's 422.1k: `pose_rings` 1.5k, `actor_animate` 1.1k,
+`pose_pick` 0.9k and 3.4k more lookups, paid by 7.3k fewer decodes (`SpriteX8_MIRROR_H_R`,
+`lzsa1_asm`). real-check: 22.53 fps against main's 22.41.
+
+The rings are 68000 asm (`pose_rings`: classify, one pass, masks out; `pose_pick`: the
+composition, a pass that stops with the last unit of rings 1-3). Against the same code in
+C: `pose_rings` 4,010 -> 2,454 cycles a pass, `pose_pick` 2,194 -> 845.
+
+**Size.** The battle program is at its wall (RESIDENT_BUDGET.md): the rings cost 598 bytes
+of image (64,756 -> 65,354, ld-tigcc's dump), which leaves the next feature little room. A
+version 66 bytes larger, built and run, never reached the battle: AMS answered *Variable or
+Flash application in use* when the scenes launched it. Lists became masks for that reason.
+
+    ti3ds_prof.py CORE CHAPTER DUMP --scroll 'DOWN:40 RIGHT:40 DOWN:40 RIGHT:40 DOWN:40
+      RIGHT:40 DOWN:40 RIGHT:40 DOWN:40 RIGHT:40 DOWN:40 RIGHT:40 WAIT:240'

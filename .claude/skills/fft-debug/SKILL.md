@@ -122,7 +122,8 @@ slower pace than the baseline. ~25 s after the packages; the morning build of
 
 **Before/after on the same moment: `ti3ds_film.py OUT.gif STATE=avant STATE=après`** films
 Ramza's longest walk that every given build can take, then a quarter turn, side by side at
-the calculator's pace (labels carry each walk's seconds); `ti-card --film` uses it with the
+the calculator's pace (labels carry each walk's seconds), or with `--scroll KEYS` the same
+camera travel as `ti3ds_prof.py --scroll`; `ti-card --film` uses it with the
 battle states the commit cards keep. **Show the user a GIF, not a still** (2026-12-04, B18): load the cached `battle-*.t3s` of
 `x/ti3ds-check`, `datasheet(True)`, drive keys over the API and save `/screen.png?scale=1`
 every 2 frames -- 300 frames of the shipped build in 12 s, real-TI pace at 30 fps. Assemble
@@ -158,6 +159,11 @@ one round what three stills had not: the user saw the rotation bug was gone.
   function's hottest instructions from RAM. A run takes ~7 s after the build. Profile
   between two tick changes (one game frame) to see WHICH frames are slow: the average hid
   that a walk's frames are fine except those where the camera follows (`copy_view`, ~100k).
+  `--scroll 'DOWN:40 RIGHT:40 WAIT:240'` profiles the cursor and camera travelling over the
+  army instead (keys held in turn after [ESC]) and prints, per unit fully on screen, its idle
+  pose changes shown against wanted, read from Work's covers: how the animation is rationed
+  (2026-12-15, the rings of `actor_animate`). `--json F` keeps the per-function numbers to
+  diff two builds; a function inlined into `game_render` shows only with `noinline`.
 - **The calculator's clock decides the AI** (2026-12-04): FFT seeds its random numbers from
   it, and ti3ds-pc started the clock at the PC's time, so Gafgarion acted differently on
   every run and "the same" keys then found another reach. `ti3ds_fft` sets `TI3DS_CLOCK`
