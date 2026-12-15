@@ -523,10 +523,12 @@ test: town-service-test
 # area cast ends, every unit on screen is drawn, the keys do what the README says, whole
 # battles end at the original's walking pace; three whole Sweegy battles (monsters, the
 # trajectories' tile lookup on an 11x12 map, the save after a victory or a defeat) replayed
-# with and without sanitizers.
+# with and without sanitizers; the module banks every battle loads (their parser, each
+# image's bound context, corrupt banks refused before anything runs).
 guard: effect-pool-test fx-navbuf-test fx-twice-test fx-parade-test debug-cast-test \
        battle-keys-test turn-actions-test units-drawn-test battle-live-test rotation-covers-test move-dots-test glints-pan-test combat-fx-test catalog-fx-test real-check \
-       ram-check fx-limits-check packages-routing-check chapter1-monster-battle-check resident-check
+       ram-check fx-limits-check packages-routing-check chapter1-monster-battle-check resident-check \
+       core-banks-check
 	@echo "guard: every battle rule holds"
 
 .PHONY: real-check

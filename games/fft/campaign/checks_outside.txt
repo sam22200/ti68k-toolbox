@@ -42,7 +42,6 @@ core-area-forecast-check untriaged
 core-area-impact-check untriaged
 core-area-ui-check untriaged
 core-audit-test untriaged
-core-banks-check untriaged
 core-batch-check untriaged
 core-boundaries-check untriaged
 core-brave-faith-reactions-check untriaged
