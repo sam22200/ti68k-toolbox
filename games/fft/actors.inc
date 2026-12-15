@@ -70,5 +70,5 @@ static void actor_reset(void)
 {
     memset(W->actor_key, 255, sizeof W->actor_key);
     memset(ac_key, 255, AC_N * 2);
-    W->actor_budget = 255; W->actor_misses = W->actor_next = W->actor_mirror = 0;
+    W->actor_budget = 255; W->actor_misses = W->actor_mirror = 0;
 }

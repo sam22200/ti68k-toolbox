@@ -4,7 +4,7 @@
 // pose), ACTOR_KEY(logical) (its frame key: bank frame, bit 15 mirrored), and a W pointer
 // whose struct holds ACTOR_FIELDS; actors.inc holds the functions.
 #define ACTOR_FIELDS \
-    u8 actor_budget, actor_misses, actor_next, actor_mirror; \
+    u8 actor_budget, actor_misses, actor_mirror; \
     u16 actor_key[ACTOR_SLOTS], ac_now;  /* each slot's pose; frames drawn so far */ \
     u8 actor_ent[ACTOR_SLOTS];           /* its acache entry */
 // The chapter's actor frames (tools/common_actors.py): ffca, ffcb (both required), then ffcc..
@@ -57,8 +57,8 @@ static u8 actor_banks(const u8 **b)
 // cache, the original's walking pace sets it. Gariland's decodes per battle: 13 ->
 // 9,347; 24 -> 7,535; 32 -> 4,447; 40 -> 1,841; 48 -> 893. At 13 most pose changes
 // simply never showed: the cache thrashed and the unit kept its old pose. At 32
-// they show, and that is what cost frames until fft.c bounded it (ACTOR_VISITS,
-// POSE_RECOMP): real-check 733 dropped frames unbounded, 556 bounded, 557 at 13 --
+// they show, and that is what cost frames until fft.c bounded it (one composition a
+// frame outside the action, the units looked at a frame): real-check 733 dropped frames unbounded, 556 bounded, 557 at 13 --
 // the same pace with 27 % more of the animation shown and 62 % fewer decodes.
 #define AC_N 32
 #endif
