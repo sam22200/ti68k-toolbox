@@ -382,7 +382,10 @@ static const u8 *surf_chimneys(void)
 #if SURF_BASE || defined(SURF_PICK_PART)
 // The base draws through a part of its own (SURF_PART_PICK), copied in for the draw and given
 // back before the block is made (op 6, surface_door.inc): 2 KB of cold code out of the RAM.
-typedef struct { const u8 *b; u16 seed; u8 wopt, scroll, original, mopt; SurfPick o; } SurfPickJob;
+typedef struct {
+    const u8 *b; u16 seed; u8 wopt, scroll, original, mopt; SurfPick o;
+    u16 avail, nw, ztab; u8 lend;        // the RAM the set must install in (surface_pick.inc SurfPickRam)
+} SurfPickJob;
 #endif
 #if SURF_BASE
 static SurfPickJob surf_job;             // the draw asked (pk 1) and made (pk 2) for surf_begin
@@ -445,13 +448,27 @@ static u8 __attribute__((noinline)) surf_begin(void)
                 surf_job.b = b; surf_job.seed = seed ? seed : 1; surf_job.original = (u8)(CD(SOURCE_MAP) >> 8);
                 surf_job.wopt = FX_OPT_WEATHER(st.fx_opt); surf_job.scroll = FX_OPT_SCROLL(st.fx_opt);
                 surf_job.mopt = FX_OPT_MOMENT(st.fx_opt);
+                // the RAM the drawn set must install in: the free block now, before the draw's
+                // part is copied in (given back before the block is made); the water tiles, and
+                // whether they may go into the pose cache's tail (the door's second try)
+                surf_job.avail = 0;
+#if defined(__m68k__) && !defined(RT_CYCLES)
+#ifndef HeapMax                          // (AMS's, alloc.h: a module image has no other way in)
+#define HeapMax _rom_call(unsigned long,(void),9C)
+#endif
+                { unsigned long mx = HeapMax(); surf_job.avail = mx > 0xFFFFUL ? 0xFFFF : (u16)mx; }
+#endif
+                surf_job.nw = 0;
+                for (i = 0; i < MAP_N; i++) surf_job.nw += map_tiles[i].water != 0;
+                surf_job.ztab = (u16)(SURF_ZTAB + SURF_ZBUF);
+                surf_job.lend = SURF_AC_LEND && SURF_AL == AC_N;
                 surf_job.o.n = 0; surf_pk = 1; surf_w = RT_NULL;
                 return 0;
             }
             surf_pk = 0; memcpy(&o, &surf_job.o, sizeof o);
 #else
             surf_pick(b, FX_OPT_WEATHER(st.fx_opt), FX_OPT_SCROLL(st.fx_opt), seed ? seed : 1,
-                      (u8)(CD(SOURCE_MAP) >> 8), FX_OPT_MOMENT(st.fx_opt), &o);
+                      (u8)(CD(SOURCE_MAP) >> 8), FX_OPT_MOMENT(st.fx_opt), &o, RT_NULL);   // (the PC: no RAM rule)
 #endif
             for (i = 0; i < o.n; i++) {
                 s.fx[i] = o.fx[i]; s.zone[i] = o.zone[i];
@@ -1376,11 +1393,12 @@ u16 mod_entry(u8 op, u8 a)
         a = (u8)(((u16)a * 16 + UNIT_FB - 1) / UNIT_FB);
         return surf_lend && SURF_AL == AC_N && a <= SURF_AC_LEND ? surf_take(a) : 0;
     case 5:                              // (the layout the checks read in RAM: module.py)
-        asm volatile("| SURF_LAYOUT n %0 fx %1 linked %2 nwant %3 want %4 slots %5 surf_size %6 tile_size %7 plane %8 zbuf %9 zpts %10" ::
+        asm volatile("| SURF_LAYOUT n %0 fx %1 linked %2 nwant %3 want %4 slots %5 surf_size %6 tile_size %7 plane %8 zbuf %9 zpts %10 job_avail %11" ::
                      "i"(__builtin_offsetof(Surf, n)), "i"(__builtin_offsetof(Surf, fx)),
                      "i"(__builtin_offsetof(Surf, linked)), "i"(__builtin_offsetof(Surf, nwant)),
                      "i"(__builtin_offsetof(Surf, want)), "i"(SURF_WANT), "i"(sizeof(Surf)),
-                     "i"(sizeof(SurfTile)), "i"(SURF_PLANE), "i"(SURF_ZBUF), "i"(SURF_PTS * 4));
+                     "i"(sizeof(SurfTile)), "i"(SURF_PLANE), "i"(SURF_ZBUF), "i"(SURF_PTS * 4),
+                     "i"(__builtin_offsetof(SurfPickJob, avail)));
         return (u16)((u8 *)&surf_box - (u8 *)&M);
     case 6:                              // the draw, by the part in surf_box.ent[0] (none: nothing)
         if (surf_pk == 1) { if (surf_box.ent[0]) surf_box.ent[0](0, (Surf *)&surf_job, &M); surf_pk = 2; }
@@ -1405,7 +1423,29 @@ u16 surf_part(u8 op, Surf *s, ModCtx *m)
 {
     SurfPickJob *j = (SurfPickJob *)s;
     mod_mp = m;
-    if (!op) surf_pick(j->b, j->wopt, j->scroll, j->seed, j->original, j->mopt, &j->o);
+    if (!op) {
+        // the RAM rule's model (surface_pick.inc SurfPickRam): each effect's needs, its parts,
+        // their sizes read from the banks' headers (surface_door.inc surf_part_in reads them so)
+        static u8 needs[SURF_COUNT];
+        static u16 psize[SURF_PARTS + 1];
+        static const char bank[2][8] = { "ffsurf1", "ffsurf2" };
+        SurfPickRam r;
+        u8 k, f;
+        for (k = 0; k < SURF_COUNT; k++) needs[k] = surf_needs(k);
+        for (f = 0; f < 2; f++) {
+            const u8 *h = rt_file(bank[f], RT_NULL);
+            if (h) for (k = 0; k < RD16(h, 3); k++) {
+                u16 n = (u16)(RD16(h, 2) + k);
+                if (n <= SURF_PARTS) psize[n] = RD16(h + RD16(h, 5 + k), 1);
+            }
+        }
+        r.avail = j->avail; r.nw = j->nw; r.surf = sizeof(Surf); r.tile = sizeof(SurfTile);
+        r.plane = SURF_PLANE; r.ztab = j->ztab; r.zpts = SURF_PTS * 4; r.lend = j->lend;
+        r.p_spr = SURF_PART_SPR; r.p_edge = SURF_PART_EDGE; r.p_near = SURF_PART_NEAR;
+        r.p_zpts = SURF_PART_ZPTS; r.p_zone = SURF_PART_ZONE;
+        r.needs = needs; r.part = SURF_FX_PART; r.spr = SURF_FX_SPR; r.psize = psize;
+        surf_pick(j->b, j->wopt, j->scroll, j->seed, j->original, j->mopt, &j->o, &r);
+    }
     return 1;
 }
 #elif !MOD_CORE && defined(SURF_PART)

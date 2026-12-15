@@ -2,7 +2,8 @@
 """The battle-start draw on the calculator is the Studio's (user 2026-12-13): surface_pick.inc
 compiled for the PC (check_fxpick.c) and studio/fxpick.py's pick give the same set for every
 case -- maps with water, without, with falls, towns; the four options; the scenario's rain;
-the build's carried subset; a night battle's block -- and every set keeps the rules (budget,
+the build's carried subset; a night battle's block; the RAM rule at three heap sizes -- and every
+set keeps the rules (under the RAM rule: it installs whole, fxpick.ram_fits) (budget,
 slots, groups, scroll, the moment's light: no day effect by night nor night one by day, no sun
 by night, about one auto draw in four by night)."""
 import random
@@ -59,7 +60,7 @@ def main():
     tab, bad, cat = P.table(), set(P.forbidden()), P.catalogue()
     own = {cat.index(i) for i in P.OWN_RAIN}
     rnd = random.Random(5)
-    cases = fails = nights = autos = night_fx = day_fx = 0
+    cases = fails = nights = autos = night_fx = day_fx = ram_cases = 0
     for m in MAPS + ('night',):
         nmap = m == 'night'              # Gariland's block marked as a night battle's
         if nmap:
@@ -109,10 +110,31 @@ def main():
                     fails += 1
                     if fails < 6:
                         print('FAIL map %d case %s carried=%s\n  C  %s\n  Py %s' % (m, (w, sc, seed, orig), arg[:40], got, want))
+        # the RAM rule (user 2026-12-15): the same draw from the same model, every set fitting
+        zb = (True, bool(blk[2] | blk[3]), bool(blk[4] | blk[5]))
+        for av in (2500, 6000, 9500):
+            ram = P.ram_model(m, av)
+            if ram is None:                  # (before a build: no banks to read the parts from)
+                continue
+            (out / 'ram.txt').write_text(P.ram_text(ram))
+            lines = [(w, sc, rnd.randrange(65536), orig, mo) for w in range(9) for sc in range(3) for orig in (0, 2)
+                     for mo in range(3) for _ in range(2)]
+            res = subprocess.run([exe, out / 'b.bin', '', out / 'ram.txt'], input=''.join('%d %d %d %d %d\n' % x for x in lines),
+                                 capture_output=True, text=True, check=True).stdout.splitlines()
+            for (w, sc, seed, orig, mo), got in zip(lines, res):
+                wi, picks, rain, night = P.pick(ents, tab, bad, w, sc, seed, orig, own, None, mo, bool(blk[1] & 0x40),
+                                                None, ram, zb)
+                want = '%d %d %d' % (255 if wi is None else wi, rain, night) + ''.join(' %d:%d:%d' % (e['fx'], e['zone'], e['at']) for e in picks)
+                cases += 1; ram_cases += 1
+                ok = got == want and (not picks or P.ram_fits(picks, ram, zb))
+                if not ok:
+                    fails += 1
+                    if fails < 6:
+                        print('FAIL RAM map %d avail %d case %s\n  C  %s\n  Py %s' % (m, av, (w, sc, seed, orig, mo), got, want))
     share = nights / max(1, autos)
-    print('fxpick: %d cases on %d maps + a night battle, %d failures; auto by night %.1f %% (%d of %d); '
+    print('fxpick: %d cases on %d maps + a night battle (%d under the RAM rule), %d failures; auto by night %.1f %% (%d of %d); '
           'sets with a night effect by night %d, with a day effect by day %d'
-          % (cases, len(MAPS), fails, 100 * share, nights, autos, night_fx, day_fx))
+          % (cases, len(MAPS), ram_cases, fails, 100 * share, nights, autos, night_fx, day_fx))
     return fails != 0 or not 0.18 < share < 0.32 or not night_fx or not day_fx
 
 
