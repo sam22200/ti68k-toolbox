@@ -362,8 +362,8 @@ static void fx_bats(const u8 *cells, u16 t)
 }
 #endif
 
-#if SURF_USE(SURF_74) || SURF_USE(SURF_66B)
-// 74: rain falling slightly slanted (four-pixel streaks, a pixel left every two rows, grey by
+#if SURF_USE(SURF_66B)
+// 66b's rain (74 alone was removed 2026-12-15): rain falling slightly slanted (four-pixel streaks, a pixel left every two rows, grey by
 // the ground's shade) that splashes in crowns on the ground's anchors: a dot, a crown, wider,
 // white drops over a dark foot
 static void fx_splash(Surf *s, u8 z, u16 t)

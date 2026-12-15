@@ -1887,3 +1887,27 @@ breakpoint on the byte the game writes once per frame gives each frame's period.
   hooks called only when they can act) took 100 s of emulated battle from 6.9 to 5.3 s of CPU
   with identical RAM, LCD and cycles; `-O3 -flto -march=native` adds ~5 %.
 
+
+## Put the whole loop in asm, not the primitive inside it (ti-cycles, FFT, 2026-12-15)
+
+FFT's wind effect plots a few points around each water anchor, a frame. Measured on
+Gariland's battle (datasheet cycles, steady frames):
+
+| version | cost a frame |
+|---|---|
+| C loop calling the C plot | 186k |
+| C loop gathering points, then one asm batch-plot loop (`surf_plots`) | 163k |
+| C loop with an inline asm plot bound to registers (`register ... asm("%aN")`) | 179k |
+| the anchor loop itself in asm, plot inlined | **59k** |
+
+The inline primitive made the C loop around it SLOWER: the registers the asm pins are lost
+to GCC 4.1's allocator, which then spills the loop's own variables to the stack. The gain is
+in the loop's control (counters, address steps, early outs in registers), not in the few
+instructions of the plot. Rule: when a loop is hot, move the loop to asm. Avoid an
+asm-bound helper inside a C loop. The same pass kept all 87 effects pixel-identical (TI
+checksums), with the C left as the PC fallback under `#ifndef __m68k__`.
+
+Divisions by a per-effect constant in a per-frame loop (`t % period`, `k * 7 % 9`) became
+counters carried from one call to the next. That is exact, unlike a reciprocal, which
+holds only over a bounded range. Two reciprocals were checked exhaustively over their
+range: `b / 5 == (b * 205) >> 10` for `b < 60`, `x / 10 == (x * 205) >> 11` for `x < 1029`.

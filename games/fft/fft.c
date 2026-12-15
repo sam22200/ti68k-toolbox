@@ -6300,6 +6300,9 @@ static u8 objective_bind(void)
 }
 static u8 scenario_prepare(u8 n);
 #endif
+#ifndef SURF_SEED
+#define SURF_SEED() ((void)0)               // (no MOD_SURF door: rt_seed draws)
+#endif
 void game_scenario(u16 n)
 {
     u8 bag_i;
@@ -6338,6 +6341,7 @@ void game_scenario(u16 n)
     actor_reset();                                // every actor decoded again, at once
 #endif
     rt_seed = n ? n : rt_ticks();                 // a new draw each battle; the tests: fixed
+    SURF_SEED();                                  // the surface effects' own (surface_door.inc)
 #ifdef FFT_EXPLORATION
     if (n >= 61 && n <= 68) rt_seed = 61;         // identical actors/equipment for all cameras
 #endif
@@ -8858,10 +8862,14 @@ void game_render(void)
 #ifndef SURF_RAINING
 #define SURF_RAINING() 0
 #endif
-    // the scenario's rain, unless the Settings force another weather, or the surface effects'
-    // draw's (surface_pick.inc): over the units, under the menus. The picture only: State.weather
-    // stays the scenario's for the rules
-    if ((RAIN_ON() && !FX_OPT_WEATHER(st.fx_opt)) || SURF_RAINING()) rain_draw(st.tick);
+#ifndef SURF_ACTIVE
+#define SURF_ACTIVE() 0
+#endif
+    // the surface effects' draw decides (surface_pick.inc: the scenario's rain is its forced
+    // weather, rain.inc only without a falling effect of its own); without the layer, the
+    // scenario's rain unless the Settings force another weather. Over the units, under the
+    // menus. The picture only: State.weather stays the scenario's for the rules
+    if (SURF_ACTIVE() ? SURF_RAINING() : RAIN_ON() && !FX_OPT_WEATHER(st.fx_opt)) rain_draw(st.tick);
     if(st.mode==M_END&&flow_bank&&st.end==END_VICTORY&&st.reward_ready&&st.story_done) {
         draw_end();ZE(5);FRAME_END();return;
     }

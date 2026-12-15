@@ -54,6 +54,17 @@ static u32 screen_sum(void)
     return h;
 }
 
+// The catalogue's and the DEBUG row's board carries no effect of its own: Gariland's set is
+// the Studio's (manifest/maps/022.json, which the user edits), so its SURF_FX block is hidden
+// for them -- the descriptor's offset zeroed in the loaded file, given back for the draws.
+static u8 bare_board;
+static u16 own_surf = 0xFFFF;
+static void board_set(void)
+{
+    u8 *d = (u8 *)cdesc;
+    if (own_surf == 0xFFFF) own_surf = CD(SURF_FX);
+    d[2 * CD_SURF_FX] = bare_board ? 0 : (u8)(own_surf >> 8); d[2 * CD_SURF_FX + 1] = bare_board ? 0 : (u8)own_surf;
+}
 static u8 board(void)
 {
     unsigned f, battle = 0;
@@ -64,9 +75,10 @@ static u8 board(void)
         if (!battle) keys = f % 8 == 0 ? K_ENTER : 0;
         else if (st.mode == M_MENU) keys = (f - battle) % 4 == 0 ? K_B : 0;
         else if (st.mode == M_BROWSE && f - battle > 40) {
-            // Design "the map's own" (Settings): Gariland's, which the Studio left empty, so
-            // the plain board draws no effect; not the battle-start draw (check_fxpick.py)
+            // Design "the map's own" (Settings): Gariland's, hidden on the bare board (above),
+            // so the plain board draws no effect; not the battle-start draw (check_fxpick.py)
             st.scenery = (u8)((st.scenery & ~SCENERY_DESIGN) | 1 << SCENERY_DESIGN_SHIFT);
+            board_set(); surf_free();
             return 1;
         }
         if (!sw_step(keys)) return 0;
@@ -134,6 +146,7 @@ int main(int argc, char **argv)
     for (id = 0; id < 256; id++)
         if (!WORLD_FX_OPT_VALID(id) != (FX_OPT_WEATHER(id) > 8 || FX_OPT_SCROLL(id) > 2 || FX_OPT_MOMENT(id) > 2)) {
             printf("FAIL fx_opt 0x%02X: the save's validation disagrees with the Settings\n", id); failures++; }
+    bare_board = 1;
     for (id = 0; id < SURF_COUNT; id++, lab += strlen(lab) + 1) {
         unsigned f, changed = 0, drawn = 0, wet = 0, edge = 0, nearp = 0, zone = 0;
         static u32 plain[FRAMES];
@@ -180,8 +193,13 @@ int main(int argc, char **argv)
         // checked by check_capacity_render.py --surf on its arena, campaign/SURFACE_FX.md)
         quiet = id == SURF_55 || id == SURF_56E || id == SURF_58 || id == SURF_63 || id == SURF_65 || id == SURF_65B
                 || id == SURF_59C || id == SURF_59E;
-        if (!surf || drawn < FRAMES / 2 || (!baked && !quiet && changed < 4) || (baked && changed)) {
-            printf("FAIL %s: %s\n", lab, !surf ? "no block" : drawn < FRAMES / 2 ? "not drawn" : baked ? "a baked effect drew" : "the screen does not change");
+        // a baked bottom draws nothing of its own, but as a water layer it takes the map's
+        // glints away (SURF_LAYER, surf_dark): the screen changes by them alone
+        if (!surf || drawn < FRAMES / 2 || (!baked && !quiet && changed < 4) || (baked && !SURF_DARK_WATER())
+            || SURF_LAYER(id) != !!SURF_DARK_WATER()) {
+            printf("FAIL %s: %s\n", lab, !surf ? "no block" : drawn < FRAMES / 2 ? "not drawn"
+                   : SURF_LAYER(id) && !SURF_DARK_WATER() ? "a water layer left the glints"
+                   : !SURF_LAYER(id) && SURF_DARK_WATER() ? "a point took the glints away" : "the screen does not change");
             failures++;
         }
     }
@@ -203,6 +221,7 @@ int main(int argc, char **argv)
         if (st.dbg_surf || surf) { printf("FAIL the Surface row back on \"map\" keeps a block (%u)\n", st.dbg_surf); failures++; }
         else printf("DEBUG page: Surface forces an effect and gives it back\n");
     }
+    bare_board = 0;                      // the draws read Gariland's whole block
     if (!only) {                         // the battle-start draw (surface_pick.inc), in the engine
         // Each fixed Design gives the Studio's set for this map (check_fxpick.py --engine reads
         // surface-draw.txt), drawn again at once when the Settings change (SURF_KEY); the

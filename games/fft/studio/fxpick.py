@@ -7,8 +7,11 @@ descriptor carries it in the map's SURF_FX block (tools/surface_fx.py). At battl
 engine (surface.inc surf_pick) draws from it with `pick`'s rules, under the Settings' three
 options: the weather (0 auto, else WEATHERS[w - 1]), the scroll (0 all, 1 scroll OK, 2 OK or
 degraded) and the design (0 a new draw at every battle entry, 1 the map's own set as the
-Studio fixed it, none when it fixed none, 2.. a fixed draw). A campaign battle whose original weather is rain or a
-storm keeps it (rain.inc draws it): only the effects that go with it are drawn.
+Studio fixed it, none when it fixed none, 2.. a fixed draw). A campaign battle whose original
+weather is rain or a storm keeps it, as if the Settings forced it (user 2026-12-14: "orage
+devrait runner l'effet storm"): the set's first effect is that weather's own falling one --
+66b for a storm, the straight rain for rain, 48 for snow -- and
+rain.inc falls when none of them made it in.
 
 The moment (user 2026-12-14: "la nuit doit pouvoir être tirée du pool"): the maps are ripped
 once, by day, and night is a draw like the weather -- the Settings' fourth option (0 auto,
@@ -32,11 +35,16 @@ SUBTLE = ('55', '58', '65', '65b', '56e')
 SLOT_MAX = (1, 1, 2, 1, 1, 1)            # bottom and surface share one (SLOT_WATER)
 LIMIT_K = fx.LIMIT // 1000               # what a set may cost a frame, k cycles (77)
 RAIN_K = 6                               # rain.inc's drops, k cycles (make rain-test: ~6k in asm)
-# effects that bring their own falling rain: without one, a rain or storm draw turns rain.inc on;
-# under the scenario's own rain (rain.inc already falls) they are left out
-OWN_RAIN = ('74', '66b')
+# effects that bring their own falling rain: without one, a rain or storm draw turns rain.inc on
+OWN_RAIN = ('66b',)
+# rain.inc as a catalogue effect (user 2026-12-14): drawn by the core, not by MOD_SURF; the
+# draw takes it out of the set and turns rain.inc on (its cost is RAIN_K, already kept out)
+STRAIGHT_RAIN = '77'
 RAIN, STORM = fx.WEATHERS.index('rain'), fx.WEATHERS.index('storm')
 SUN = fx.WEATHERS.index('sun')
+SUN_WEIGHT = 3                           # auto: the sun drawn 3 times as often as another dry weather
+WET_ONLY = (RAIN, STORM, fx.WEATHERS.index('snow'))   # auto never draws them: the scenario's flag, the Settings
+FALLING = sum(1 << b for b in WET_ONLY)   # their own effect falls from the sky: the sky slot first
 NIGHT_IN = 4                             # auto: one battle in NIGHT_IN by night
 # zone codes of a pool entry (the block's picks use 0-4 already): 5 a shore tile, 6 low tiles
 Z_ALL, Z_LOW, Z_HIGH, Z_CELLS, Z_FALLS = 0, 1, 2, 3, 4
@@ -56,6 +64,8 @@ def menu_of(i):
 def group(i):
     """Variants of one effect share a group (24d / 24e, 47 / 47b / 47c): one per set."""
     import re
+    if i in OWN_RAIN + (STRAIGHT_RAIN,):  # one falling rain a set
+        return 'rain'
     return i if i in ('55b', '56e', '65b', '33b', '36b') else re.match(r'\d+', i)[0]
 
 
@@ -143,10 +153,16 @@ def pool(m):
     env = fx.map_envs(m)
     where = cells(m)
     p = fx.pool(m, light='both')          # day and night both: the draw takes the moment's
+    # a weather's own sky the map's places would not call for (snow off the cold maps, the
+    # desert's sun elsewhere): weight 0, drawn only when the Settings force that weather
+    # (user 2026-12-14: "snow active des fumées de cheminées")
+    forced = set() if 'indoor' in env else {i for i, c in fx.CAT.items() if c[3] == 'sky'
+                                            and i in fx.BY_ID['fx_weather'] and i not in p['fx_weather']
+                                            and i not in fx.unsuited(m, True)}
     out = []
     for i in cat:
         menu = menu_of(i)
-        if i not in p[menu]:
+        if i not in p[menu] and i not in forced:
             continue
         if menu == 'fx_water':
             if not (anim and s['water'] > 0):
@@ -157,11 +173,12 @@ def pool(m):
             if place is None or ('zone' in place and place['zone'] != 'all' and not s[place['zone']]):
                 continue
             c = fx.cost(m, [], [place], anim)['total']
-        k = math.ceil(c / 1000)
+        k = 0 if i == STRAIGHT_RAIN else math.ceil(c / 1000)   # (RAIN_K, kept out of the limit)
         if k > LIMIT_K:
             continue
         specific = set(fx.CAT[i][0]) & env - {'ground', 'water'}
-        out.append(dict(id=i, fx=cat.index(i), cost=k, weight=1 + 2 * bool(specific), place=place))
+        out.append(dict(id=i, fx=cat.index(i), cost=k, weight=0 if i in forced else 1 + 2 * bool(specific),
+                        place=place))
     return out
 
 
@@ -235,7 +252,7 @@ def level_ok(level, scroll):
 
 
 def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), carried=None, moment=0,
-         night_map=False):
+         night_map=False, straight=None):
     """The engine's draw (surface.inc surf_pick), on a pool's entries (each with fx, cost,
     weight). `weather` the option (0 auto, else 1 + a WEATHERS index), `scroll` the option,
     `seed` the draw, `original` the scenario's weather byte (2 rain, 3-4 storm: kept), `moment`
@@ -243,6 +260,12 @@ def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), car
     `own` the catalogue numbers of OWN_RAIN, `carried` those the build holds (None: all). Returns
     (the weather index or None, [entries], rain.inc on, by night)."""
     rng = Rng(seed)
+    if straight is None:
+        straight = catalogue().index(STRAIGHT_RAIN)
+    if weather:                          # a forced weather replaces the scenario's (user 2026-12-14:
+        original = 0                     # Storm on Orbonne kept its rain and left 66b out)
+    elif original >= 2:                  # the scenario's weather is a forced one (user 2026-12-14)
+        weather = 1 + (RAIN if original == 2 else STORM)
     if carried is not None:              # the build holds only these (surface_pick.inc SURF_CARRIED)
         entries = [e for e in entries if e['fx'] in carried]
 
@@ -263,19 +286,23 @@ def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), car
     entries = [e for e in entries if tab[e['fx']][1] >> 6 != leaves]
     # the weather: forced, the scenario's rain, or one the pool has an effect of its own for
     # (no sun by night)
+    if not weather:                      # weight 0: a forced weather's only (pool)
+        entries = [e for e in entries if e['weight']]
     if weather:
         w = weather - 1
     elif original >= 2:
         w = RAIN if original == 2 else STORM
     else:
-        have = [b for b in range(len(fx.WEATHERS)) if not (night and b == SUN)
-                and any(tab[e['fx']][0] >> b & 1 and level_ok(flags(e)[1], scroll) for e in entries)]
+        # a map with no weather of its own draws a dry one (user 2026-12-14: rain, storm and snow
+        # only from the scenario's flag or the Settings), the sun SUN_WEIGHT times as likely
+        have = [b for b in range(len(fx.WEATHERS)) if not (night and b == SUN) and b not in WET_ONLY
+                and any(tab[e['fx']][0] >> b & 1 and level_ok(flags(e)[1], scroll) for e in entries)
+                for _ in range(SUN_WEIGHT if b == SUN else 1)]
         w = have[rng.next(len(have))] if have else None
     wbit = 1 << w if w is not None else 0
     wet = w in (RAIN, STORM)                 # rain.inc may fall: its room kept out of the budget
     limit = LIMIT_K - RAIN_K if wet else LIMIT_K
-    cands = [e for e in entries if (tab[e['fx']][0] == 0 or tab[e['fx']][0] & wbit) and level_ok(flags(e)[1], scroll)
-             and not (original >= 2 and e['fx'] in own)]
+    cands = [e for e in entries if (tab[e['fx']][0] == 0 or tab[e['fx']][0] & wbit) and level_ok(flags(e)[1], scroll)]
     n = 1 + rng.next(4)
     picks, used, total = [], [0] * len(SLOTS), 0
 
@@ -294,7 +321,7 @@ def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), car
         return True
 
     def choose(lst):
-        ws = [1 if flags(e)[2] else e['weight'] * (3 if tab[e['fx']][0] & wbit else 1) for e in lst]   # subtle: 1
+        ws = [1 if flags(e)[2] else (e['weight'] or 1) * (3 if tab[e['fx']][0] & wbit else 1) for e in lst]   # subtle: 1
         r = rng.next(sum(ws))
         for e, x in zip(lst, ws):
             if r < x:
@@ -304,8 +331,16 @@ def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), car
 
     for k in range(n):
         ok = [e for e in cands if fits(e)]
-        if k == 0 and wbit:                  # the weather shows in the set itself
-            ok = [e for e in ok if tab[e['fx']][0] & wbit] or ok
+        if k == 0 and wbit:                  # the weather shows in the set itself: by an effect
+            # of its own in the ground, sky or wall slot first (66b for a storm, 63 the clouds),
+            # a water one that bears it only without (user 2026-12-14: Storm drew water)
+            # a falling weather's own sky first (66b, the straight rain, 48's snow: user 2026-12-14)
+            mine = [e for e in ok if tab[e['fx']][0] & wbit]
+            ok = ((wbit & FALLING and [e for e in mine if flags(e)[0] == 4]) or [e for e in mine if flags(e)[0] >= 3]
+                  or mine or ok)
+            # rain's own is the straight rain (the scenario's, 6k; user 2026-12-14 "la pluie de
+            # base devrait être un effet")
+            ok = [e for e in ok if e['fx'] == straight] or ok
         if not ok:
             break
         e = choose(ok)
@@ -317,7 +352,8 @@ def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), car
         ok = [e for e in cands if fits(e) and not flags(e)[2] and e['cost']]
         if ok:
             picks.append(choose(ok))
-    rain = wet and (original >= 2 or not any(p['fx'] in own for p in picks))
+    rain = wet and not any(p['fx'] in own for p in picks)
+    picks = [p for p in picks if p['fx'] != straight]   # (rain.inc draws it: rain is on)
     return w, sorted(picks, key=lambda e: e['fx']), rain, night
 
 

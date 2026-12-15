@@ -34,66 +34,66 @@ MEAN_FREE = 160_000         # free on average: above it, the whole battle slows 
 REF = dict(water=2883, ground=15118)    # Lenalia 77 view 2; Zeklaus 76 view 0
 
 # the TI's cycles a frame on Gariland (map 22, 38 water tiles in view), each effect alone
-TI_K = {'1': 53, '3': 173, '3b': 173, '3c': 173, '5': 59, '5b': 58, '7': 61, '11': 53, '12': 224, '31': 113, '32': 58, '10': 80, '10b': 133, '10c': 80, '10e': 67, '10f': 56, '15': 31, '15b': 24, '17': 41, '18': 72, '19': 36, '19b': 86, '29': 30, '29b': 21, '9': 55, '9b': 31, '9c': 29, '23': 75, '24d': 23, '24e': 48, '25': 57, '25b': 57, '26': 83, '27': 87, '27b': 63, '28c': 45, '28d': 45, '33': 189, '34': 216, '35': 92, '36': 238, '37': 116, '38': 112, '39': 112, '40': 112, '46': 241, '42': 225, '43': 92, '44': 59, '45': 130, '47': 161, '47b': 76, '47c': 50, '48': 68, '49': 40, '52b': 37, '54': 33, '55': 3, '55b': 46, '56': 51, '56e': 10, '57': 44, '58': 3, '33b': 55, '36b': 43, '59c': 49, '59e': 51, '60': 25, '60b': 18, '62': 15, '62b': 17, '63': 57, '66b': 58, '67': 149, '69': 64, '70': 43, '71': 31, '72': 35, '74': 57, '65': 4, '65b': 3, '68b': 37, '73': 66}
+TI_K = {'1': 35, '3': 43, '3b': 43, '3c': 43, '5': 29, '5b': 31, '7': 16, '11': 35, '12': 66, '31': 44, '32': 31, '10': 24, '10b': 53, '10c': 24, '10e': 17, '10f': 53, '15': 31, '15b': 23, '17': 41, '18': 23, '19': 36, '19b': 18, '29': 1, '29b': 1, '9': 55, '9b': 32, '9c': 15, '23': 33, '24d': 31, '24e': 31, '25': 29, '25b': 29, '26': 23, '27': 61, '27b': 31, '28c': 25, '28d': 25, '33': 63, '34': 55, '35': 18, '36': 66, '37': 57, '38': 46, '39': 46, '40': 46, '46': 71, '42': 69, '43': 33, '44': 17, '45': 51, '47': 60, '47b': 31, '47c': 28, '48': 46, '49': 38, '52b': 28, '54': 16, '55': 3, '55b': 36, '56': 53, '56e': 10, '57': 42, '58': 3, '33b': 38, '36b': 21, '59c': 49, '59e': 51, '60': 29, '60b': 21, '62': 19, '62b': 21, '63': 57, '66b': 59, '67': 149, '69': 68, '70': 47, '71': 34, '72': 25, '77': 9, '65': 4, '65b': 3, '68b': 39, '73': 65}
 
 # (id, family, name, cycles a frame, kind, measured, what it draws, GIF under x/studio-review)
 WATER = [
-    ('1', 'Surface et fond', 'Écailles vivantes', 92611, 'area', True, 'motif d\'écailles qui ondule', 'water10/lenalia-v2/01-ecailles-vivantes.gif'),
+    ('1', 'Surface et fond', 'Écailles vivantes', 61158, 'area', True, 'motif d\'écailles qui ondule', 'water10/lenalia-v2/01-ecailles-vivantes.gif'),
     ('2', 'Surface et fond', 'Galets au fond', 0, 'area', True, 'cuit dans la vue : rien à l\'image', 'water10/lenalia-v2/02-galets-au-fond.gif'),
-    ('3', 'Surface et fond', 'Galets + réfraction', 304306, 'area', True, 'lignes décalées d\'un pixel', 'water10/lenalia-v2/03-galets-et-refraction.gif'),
-    ('3b', 'Surface et fond', 'Dalles + réfraction', 304306, 'area', False, 'lignes décalées d\'un pixel', 'water10/lenalia-v2/03b-dalles-et-refraction.gif'),
-    ('3c', 'Surface et fond', 'Sable ridé + réfraction (réserve)', 304306, 'area', False, 'lignes décalées ; pas d\'eau sableuse dans FFT', 'water10/lenalia-v2/03c-sable-ride-et-refraction.gif'),
+    ('3', 'Surface et fond', 'Galets + réfraction', 75637, 'area', True, 'lignes décalées d\'un pixel', 'water10/lenalia-v2/03-galets-et-refraction.gif'),
+    ('3b', 'Surface et fond', 'Dalles + réfraction', 75637, 'area', False, 'lignes décalées d\'un pixel', 'water10/lenalia-v2/03b-dalles-et-refraction.gif'),
+    ('3c', 'Surface et fond', 'Sable ridé + réfraction (réserve)', 75637, 'area', False, 'lignes décalées ; pas d\'eau sableuse dans FFT', 'water10/lenalia-v2/03c-sable-ride-et-refraction.gif'),
     ('4', 'Surface et fond', 'Dalles englouties', 0, 'area', True, 'cuit dans la vue', 'water10/lenalia-v3/04-dalles-englouties.gif'),
-    ('5', 'Surface et fond', 'Caustiques', 103204, 'area', True, 'tuile qui glisse', 'water10/lenalia-v2/05-caustiques.gif'),
-    ('5b', 'Surface et fond', 'Caustiques fines', 101975, 'area', True, 'tuile qui glisse', 'water10/lenalia-v2/05b-caustiques-fines.gif'),
-    ('7', 'Surface et fond', 'Écume des berges', 107070, 'area', True, 'tuile sur le bord', 'water10/lenalia-v2/07-ecume-des-berges.gif'),
+    ('5', 'Surface et fond', 'Caustiques', 50727, 'area', True, 'tuile qui glisse', 'water10/lenalia-v2/05-caustiques.gif'),
+    ('5b', 'Surface et fond', 'Caustiques fines', 54504, 'area', True, 'tuile qui glisse', 'water10/lenalia-v2/05b-caustiques-fines.gif'),
+    ('7', 'Surface et fond', 'Écume des berges', 28084, 'area', True, 'tuile sur le bord', 'water10/lenalia-v2/07-ecume-des-berges.gif'),
     ('8', 'Surface et fond', 'Profondeur tramée', 0, 'area', True, 'cuit dans la vue', 'water10/lenalia-v2/08-profondeur-tramee.gif'),
-    ('11', 'Surface et fond', 'Écailles + galets', 92985, 'area', False, 'écailles sur galets cuits', 'water10/lenalia-v2/11-ecailles-et-galets.gif'),
-    ('12', 'Surface et fond', 'Herbes ondulantes', 393974, 'area', True, 'points', 'water10/lenalia-v2/12-herbes-ondulantes.gif'),
+    ('11', 'Surface et fond', 'Écailles + galets', 61405, 'area', False, 'écailles sur galets cuits', 'water10/lenalia-v2/11-ecailles-et-galets.gif'),
+    ('12', 'Surface et fond', 'Herbes ondulantes', 116082, 'area', True, 'points', 'water10/lenalia-v2/12-herbes-ondulantes.gif'),
     ('30', 'Surface et fond', 'Profondeur + galets', 0, 'area', True, 'cuit dans la vue', 'water10/lenalia-v2/30-profondeur-et-galets.gif'),
-    ('31', 'Surface et fond', 'Écailles + écume', 197859, 'area', True, 'motif + tuile', 'water10/lenalia-v2/31-ecailles-et-ecume.gif'),
-    ('32', 'Surface et fond', 'Galets + caustiques', 102006, 'area', True, 'tuile qui glisse', 'water10/lenalia-v2/32-galets-et-caustiques.gif'),
-    ('10', 'Lumière et ciel', 'Reflet de nuages', 139952, 'area', True, 'tuile à deux niveaux', 'water10/lenalia-v2/10-reflet-de-nuages.gif'),
-    ('10b', 'Lumière et ciel', 'Nuages sur écailles', 232635, 'area', False, 'tuile à deux niveaux', 'water10/lenalia-v2/10b-nuages-sur-ecailles.gif'),
-    ('10c', 'Lumière et ciel', 'Nuages sur galets', 139998, 'area', False, 'tuile à deux niveaux', 'water10/lenalia-v2/10c-nuages-sur-galets.gif'),
-    ('10e', 'Lumière et ciel', 'Ombres de nuages', 116985, 'area', False, 'tuile à deux niveaux', 'water10/lenalia-v2/10e-ombres-de-nuages.gif'),
-    ('10f', 'Lumière et ciel', 'Nuages de nuit', 98624, 'area', True, 'eau gris foncé, nuages et lune seuls', 'water10/lenalia-v2/10f-nuages-de-nuit.gif'),
+    ('31', 'Surface et fond', 'Écailles + écume', 77042, 'area', True, 'motif + tuile', 'water10/lenalia-v2/31-ecailles-et-ecume.gif'),
+    ('32', 'Surface et fond', 'Galets + caustiques', 54520, 'area', True, 'tuile qui glisse', 'water10/lenalia-v2/32-galets-et-caustiques.gif'),
+    ('10', 'Lumière et ciel', 'Reflet de nuages', 41986, 'area', True, 'tuile à deux niveaux', 'water10/lenalia-v2/10-reflet-de-nuages.gif'),
+    ('10b', 'Lumière et ciel', 'Nuages sur écailles', 92704, 'area', False, 'tuile à deux niveaux', 'water10/lenalia-v2/10b-nuages-sur-ecailles.gif'),
+    ('10c', 'Lumière et ciel', 'Nuages sur galets', 41999, 'area', False, 'tuile à deux niveaux', 'water10/lenalia-v2/10c-nuages-sur-galets.gif'),
+    ('10e', 'Lumière et ciel', 'Ombres de nuages', 29683, 'area', False, 'tuile à deux niveaux', 'water10/lenalia-v2/10e-ombres-de-nuages.gif'),
+    ('10f', 'Lumière et ciel', 'Nuages de nuit', 93341, 'area', True, 'eau gris foncé, nuages et lune seuls', 'water10/lenalia-v2/10f-nuages-de-nuit.gif'),
     ('15', 'Lumière et ciel', 'Scintillement rare', 30501, 'fixed', True, 'points', 'water10/lenalia-v3/15-scintillement.gif'),
-    ('15b', 'Lumière et ciel', 'Scintillement rare et lent', 23168, 'fixed', False, 'points', 'water10/lenalia-v3/15b-scintillement-lent.gif'),
+    ('15b', 'Lumière et ciel', 'Scintillement rare et lent', 22203, 'fixed', False, 'points', 'water10/lenalia-v3/15b-scintillement-lent.gif'),
     ('17', 'Lumière et ciel', 'Lune et étoiles', 72207, 'area', True, 'eau gris foncé, colonne de lune seule', 'water10/lenalia-v2/17-lune-et-etoiles.gif'),
-    ('18', 'Lumière et ciel', 'Soleil couchant', 125752, 'area', True, 'lignes décalées + points', 'water10/lenalia-v2/18-soleil-couchant.gif'),
+    ('18', 'Lumière et ciel', 'Soleil couchant', 40171, 'area', True, 'lignes décalées + points', 'water10/lenalia-v2/18-soleil-couchant.gif'),
     ('19', 'Lumière et ciel', 'Éclats en étoile', 35008, 'fixed', True, 'trois croix', 'water10/lenalia-v2/19-eclats-en-etoile.gif'),
-    ('19b', 'Lumière et ciel', 'Éclats sur eau qui glisse', 150881, 'area', False, 'croix + écailles', 'water10/lenalia-v3/19b-eclats-sur-eau-qui-glisse.gif'),
-    ('29', 'Lumière et ciel', 'Miroir de la rive', 52756, 'area', True, 'lignes décalées', 'water10/lenalia-v2/29-miroir-de-la-rive.gif'),
-    ('29b', 'Lumière et ciel', 'Miroir discret', 35787, 'area', False, 'lignes décalées', 'water10/lenalia-v3/29b-miroir-discret.gif'),
+    ('19b', 'Lumière et ciel', 'Éclats sur eau qui glisse', 31579, 'area', False, 'croix + écailles', 'water10/lenalia-v3/19b-eclats-sur-eau-qui-glisse.gif'),
+    ('29', 'Lumière et ciel', 'Miroir de la rive', 1759, 'area', True, 'lignes décalées', 'water10/lenalia-v2/29-miroir-de-la-rive.gif'),
+    ('29b', 'Lumière et ciel', 'Miroir discret', 1704, 'area', False, 'lignes décalées', 'water10/lenalia-v3/29b-miroir-discret.gif'),
     ('9', 'Vie et météo', 'Ronds dans l\'eau', 54680, 'fixed', True, 'points', 'water10/lenalia-v2/09-ronds-dans-leau.gif'),
-    ('9b', 'Vie et météo', 'Ronds lents', 31000, 'fixed', True, 'points', 'water10/lenalia-v3/09b-ronds-lents.gif'),
-    ('9c', 'Vie et météo', 'Ronds lents et rares', 28010, 'fixed', False, 'moitié moins de points', 'water10/lenalia-v3/09c-ronds-lents-et-rares.gif'),
-    ('23', 'Vie et météo', 'Bulles', 74813, 'fixed', True, 'points', 'water10/lenalia-v2/23-bulles.gif'),
-    ('24d', 'Vie et météo', 'Poissons qui errent', 22950, 'fixed', True, 'points', 'water10/lenalia-v4/24d-poissons-qui-errent.gif'),
-    ('24e', 'Vie et météo', 'Poissons, eau claire', 48000, 'fixed', True, 'points', 'water10/lenalia-v4/24e-poissons-qui-errent,-eau-claire.gif'),
-    ('25', 'Vie et météo', 'Feuilles qui dérivent', 56909, 'fixed', True, 'points', 'water10/lenalia-v2/25-feuilles-qui-derivent.gif'),
-    ('25b', 'Vie et météo', 'Feuilles, eau claire', 56909, 'fixed', False, 'points', 'water10/lenalia-v3/25b-feuilles,-eau-claire.gif'),
-    ('26', 'Vie et météo', 'Courant (rivières)', 145187, 'area', True, 'tuile à deux niveaux', 'water10/lenalia-v2/26-courant.gif'),
-    ('27', 'Vie et météo', 'Pluie fine', 87000, 'fixed', True, 'vingt gouttes', 'water10/lenalia-v2/27-pluie-fine.gif'),
-    ('27b', 'Vie et météo', 'Pluie rare et lente', 62327, 'fixed', False, 'dix gouttes', 'water10/lenalia-v3/27b-pluie-rare-et-lente.gif'),
-    ('28c', 'Vie et météo', 'Nénuphars ×4, eau claire', 44650, 'fixed', False, 'points', 'water10/lenalia-v4/28c-nenuphars,-eau-claire,-moins.gif'),
-    ('28d', 'Vie et météo', 'Nénuphars ×4', 44650, 'fixed', False, 'points', 'water10/lenalia-v4/28d-nenuphars,-moins.gif'),
-    ('33', 'Chaleur', 'Vapeur', 188053, 'fixed', True, 'points éclaircis', 'water10/lenalia-v4/33-vapeur.gif'),
-    ('34', 'Chaleur', 'Mirage de chaleur', 379078, 'area', True, 'lignes décalées', 'water10/lenalia-v4/34-mirage-de-chaleur.gif'),
-    ('35', 'Chaleur', 'Nappe de brume', 161044, 'area', True, 'voile tramé', 'water10/lenalia-v4/35-nappe-de-brume.gif'),
-    ('36', 'Chaleur', 'Source chaude', 237903, 'fixed', True, 'points éclaircis', 'water10/lenalia-v4/36-source-chaude.gif'),
-    ('37', 'Chaleur', 'Bouffées de fumée', 115096, 'fixed', True, 'sept disques voilés', 'water10/lenalia-v4/37-bouffees-de-fumee.gif'),
+    ('9b', 'Vie et météo', 'Ronds lents', 32000, 'fixed', True, 'points', 'water10/lenalia-v3/09b-ronds-lents.gif'),
+    ('9c', 'Vie et météo', 'Ronds lents et rares', 14488, 'fixed', False, 'moitié moins de points', 'water10/lenalia-v3/09c-ronds-lents-et-rares.gif'),
+    ('23', 'Vie et météo', 'Bulles', 32918, 'fixed', True, 'points', 'water10/lenalia-v2/23-bulles.gif'),
+    ('24d', 'Vie et météo', 'Poissons qui errent', 30933, 'fixed', True, 'points', 'water10/lenalia-v4/24d-poissons-qui-errent.gif'),
+    ('24e', 'Vie et météo', 'Poissons, eau claire', 31000, 'fixed', True, 'points', 'water10/lenalia-v4/24e-poissons-qui-errent,-eau-claire.gif'),
+    ('25', 'Vie et météo', 'Feuilles qui dérivent', 28954, 'fixed', True, 'points', 'water10/lenalia-v2/25-feuilles-qui-derivent.gif'),
+    ('25b', 'Vie et météo', 'Feuilles, eau claire', 28954, 'fixed', False, 'points', 'water10/lenalia-v3/25b-feuilles,-eau-claire.gif'),
+    ('26', 'Vie et météo', 'Courant (rivières)', 40233, 'area', True, 'tuile à deux niveaux', 'water10/lenalia-v2/26-courant.gif'),
+    ('27', 'Vie et météo', 'Pluie fine', 61000, 'fixed', True, 'vingt gouttes', 'water10/lenalia-v2/27-pluie-fine.gif'),
+    ('27b', 'Vie et météo', 'Pluie rare et lente', 30669, 'fixed', False, 'dix gouttes', 'water10/lenalia-v3/27b-pluie-rare-et-lente.gif'),
+    ('28c', 'Vie et météo', 'Nénuphars ×4, eau claire', 24806, 'fixed', False, 'points', 'water10/lenalia-v4/28c-nenuphars,-eau-claire,-moins.gif'),
+    ('28d', 'Vie et météo', 'Nénuphars ×4', 24806, 'fixed', False, 'points', 'water10/lenalia-v4/28d-nenuphars,-moins.gif'),
+    ('33', 'Chaleur', 'Vapeur', 62684, 'fixed', True, 'points éclaircis', 'water10/lenalia-v4/33-vapeur.gif'),
+    ('34', 'Chaleur', 'Mirage de chaleur', 96524, 'area', True, 'lignes décalées', 'water10/lenalia-v4/34-mirage-de-chaleur.gif'),
+    ('35', 'Chaleur', 'Nappe de brume', 31509, 'area', True, 'voile tramé', 'water10/lenalia-v4/35-nappe-de-brume.gif'),
+    ('36', 'Chaleur', 'Source chaude', 65973, 'fixed', True, 'points éclaircis', 'water10/lenalia-v4/36-source-chaude.gif'),
+    ('37', 'Chaleur', 'Bouffées de fumée', 56556, 'fixed', True, 'sept disques voilés', 'water10/lenalia-v4/37-bouffees-de-fumee.gif'),
     # the second wave (rounds 5-6, user 2026-12-12 "Wow tout est incroyable"): surface_life.inc
     ('54', 'Vie et météo', 'Punaises d\'eau', 33000, 'fixed', True, 'une punaise pour dix cases, qui pivote et tressaille', 'water10/lenalia-v6/54-punaises-d-eau-v2.gif'),
     ('55', 'Vie et météo', 'Grenouille', 3000, 'fixed', True, 'sur son nénuphar, plonge, nage en arc, remonte', 'water10/lenalia-v6/55-grenouille-v2.gif'),
-    ('55b', 'Vie et météo', 'Roseaux des berges', 46000, 'fixed', True, 'touffes sur les cases du bord, qui ondulent', 'water10/lenalia-v5/55b-roseaux.gif'),
-    ('56', 'Vie et météo', 'Marais (roseaux, souche)', 51000, 'fixed', True, 'roseaux partout au bord, une touffe sur cinq ondule, une souche', 'water10/lenalia-v6/56-marais.gif'),
+    ('55b', 'Vie et météo', 'Roseaux des berges', 36000, 'fixed', True, 'touffes sur les cases du bord, qui ondulent', 'water10/lenalia-v5/55b-roseaux.gif'),
+    ('56', 'Vie et météo', 'Marais (roseaux, souche)', 53000, 'fixed', True, 'roseaux partout au bord, une touffe sur cinq ondule, une souche', 'water10/lenalia-v6/56-marais.gif'),
     ('56e', 'Vie et météo', 'Libellules', 10000, 'fixed', True, 'deux libellules : vol stationnaire, élan, touchent l\'eau', 'water10/lenalia-v6/56e-marais-et-libellules.gif'),
     ('57', 'Lumière et ciel', 'Soleil sur l\'eau', 44000, 'fixed', True, 'disque d\'éblouissement clair, bord blanc qui ondule', 'water10/lenalia-v6/57-soleil-et-galets.gif'),
     ('58', 'Vie et météo', 'Branche qui dérive', 3000, 'fixed', True, 'deux branches suivent l\'eau d\'un bout à l\'autre', 'water10/lenalia-v6/58-branche-qui-derive.gif'),
-    ('33b', 'Chaleur', 'Vapeur légère', 55000, 'fixed', True, 'quatre volutes blanches lentes', 'water10/lenalia-v6/33b-vapeur-legere.gif'),
-    ('36b', 'Chaleur', 'Source chaude légère', 43000, 'fixed', True, 'deux points qui bouillonnent et leurs volutes', 'water10/lenalia-v6/36b-source-chaude-legere.gif'),
+    ('33b', 'Chaleur', 'Vapeur légère', 38000, 'fixed', True, 'quatre volutes blanches lentes', 'water10/lenalia-v6/33b-vapeur-legere.gif'),
+    ('36b', 'Chaleur', 'Source chaude légère', 21000, 'fixed', True, 'deux points qui bouillonnent et leurs volutes', 'water10/lenalia-v6/36b-source-chaude-legere.gif'),
     # the falls (user 2026-12-13 "Oui, zirekile"): a map's own fall faces, read from its bank
     # (surface_fx.falls_block, surface_falls.inc); only on a map with falls (SUITS falls)
     ('59c', 'Chutes', 'Nappe et écume en contrebas', 49000, 'fixed', True, 'la nappe qui tombe en colonnes, l\'écume qui bout dans le bassin, quatre ronds', 'water10/lenalia-v6/59c-ecume-en-contrebas-seule.gif'),
@@ -103,47 +103,51 @@ WATER = [
 # each placed in a zone of the map rather than everywhere ("ne pas généraliser les effets
 # terrain partout"): the low third, the high third, all the ground, or tiles (chimneys)
 WEATHER = [
-    ('38', 'Brume', 'Brume des creux', 111670, 'area', True, 'voile tramé', 'terrain/38-brume-des-creux.gif'),
-    ('39', 'Brume', 'Brume des hauteurs', 111662, 'area', False, 'voile tramé', 'terrain/39-brume-des-hauteurs.gif'),
-    ('40', 'Brume', 'Brume de cimetière', 111650, 'area', False, 'voile tramé épais', 'terrain/40-brume-de-cimetiere.gif'),
-    ('46', 'Brume', 'Brume stagnante', 240109, 'fixed', True, 'six nappes', 'terrain/46-brume-stagnante.gif'),
-    ('42', 'Lumière et chaleur', 'Poussière dorée', 225047, 'area', False, 'rafale toutes les 30 s à 1 min : rais de lumière + quarante points', 'terrain/42-poussiere-doree.gif'),
-    ('43', 'Lumière et chaleur', 'Mirage doux', 91855, 'area', True, 'lignes décalées, une sur trois', 'terrain/43-mirage-doux.gif'),
-    ('44', 'Lumière et chaleur', 'Mirage au loin', 58618, 'area', False, 'mirage doux sur le fond seul', 'terrain/44-mirage-au-loin.gif'),
-    ('45', 'Lumière et chaleur', 'Vent de sable', 129743, 'area', True, 'rafale toutes les 1 à 3 min : éclaircir en bandes', 'terrain/45-vent-de-sable.gif'),
-    ('47', 'Vent et froid', 'Liserés de vent', 160632, 'fixed', True, 'cinq traînées', 'terrain/47-liseres-de-vent.gif'),
+    ('38', 'Brume', 'Brume des creux', 45864, 'area', True, 'voile tramé', 'terrain/38-brume-des-creux.gif'),
+    ('39', 'Brume', 'Brume des hauteurs', 45861, 'area', False, 'voile tramé', 'terrain/39-brume-des-hauteurs.gif'),
+    ('40', 'Brume', 'Brume de cimetière', 45856, 'area', False, 'voile tramé épais', 'terrain/40-brume-de-cimetiere.gif'),
+    ('46', 'Brume', 'Brume stagnante', 70738, 'fixed', True, 'six nappes', 'terrain/46-brume-stagnante.gif'),
+    ('42', 'Lumière et chaleur', 'Poussière dorée', 69014, 'area', False, 'rafale toutes les 30 s à 1 min : rais de lumière + quarante points', 'terrain/42-poussiere-doree.gif'),
+    ('43', 'Lumière et chaleur', 'Mirage doux', 32948, 'area', True, 'lignes décalées, une sur trois', 'terrain/43-mirage-doux.gif'),
+    ('44', 'Lumière et chaleur', 'Mirage au loin', 16890, 'area', False, 'mirage doux sur le fond seul', 'terrain/44-mirage-au-loin.gif'),
+    ('45', 'Lumière et chaleur', 'Vent de sable', 50899, 'area', True, 'rafale toutes les 1 à 3 min : éclaircir en bandes', 'terrain/45-vent-de-sable.gif'),
+    ('47', 'Vent et froid', 'Liserés de vent', 59863, 'fixed', True, 'cinq traînées', 'terrain/47-liseres-de-vent.gif'),
     # user 2026-12-11: "une variante avec 2 fois moins de traînées et une autre ... trait simple"
-    ('47b', 'Vent et froid', 'Liserés de vent, moitié', 75919, 'fixed', True, 'trois traînées doublées', 'terrain/47b-liseres-de-vent-moitie.gif'),
-    ('47c', 'Vent et froid', 'Liserés de vent, trait simple', 49569, 'fixed', True, 'trois traînées, un seul trait', 'terrain/47c-liseres-de-vent-trait-simple.gif'),
-    ('48', 'Vent et froid', 'Neige fine', 67214, 'fixed', True, 'quarante-cinq flocons', 'terrain/48-neige-fine.gif'),
-    ('49', 'Vent et froid', 'Givre', 39465, 'fixed', True, 'six croix', 'terrain/49-givre.gif'),
-    ('52b', 'Villes', 'Fumée fine et lente', 12011, 'spot', True, 'trois bouffées en damier clair, rien en plein (user 2026-12-11 ; coût par cheminée)', 'terrain/52b-fumee-fine-et-lente.gif'),
+    ('47b', 'Vent et froid', 'Liserés de vent, moitié', 30967, 'fixed', True, 'trois traînées doublées', 'terrain/47b-liseres-de-vent-moitie.gif'),
+    ('47c', 'Vent et froid', 'Liserés de vent, trait simple', 27759, 'fixed', True, 'trois traînées, un seul trait', 'terrain/47c-liseres-de-vent-trait-simple.gif'),
+    ('48', 'Vent et froid', 'Neige fine', 45468, 'fixed', True, 'quarante-cinq flocons', 'terrain/48-neige-fine.gif'),
+    ('49', 'Vent et froid', 'Givre', 37492, 'fixed', True, 'six croix', 'terrain/49-givre.gif'),
+    ('52b', 'Villes', 'Fumée fine et lente', 9089, 'spot', True, 'trois bouffées en damier clair, rien en plein (user 2026-12-11 ; coût par cheminée)', 'terrain/52b-fumee-fine-et-lente.gif'),
     # user 2026-12-11: 52 (big smoke), 53 and 53b (lit windows) removed: "garde que 52b"
     # the second wave's ground and sky (rounds 7-9, user 2026-12-12 "je les valide tous", "70 à
     # 74 ok"): surface_sky.inc. One version of each map: nothing darkens or relights it.
-    ('60', 'Vie', 'Lucioles', 25000, 'fixed', True, 'des lucioles qui s\'allument lentement, cerclées de sombre', 'terrain/v7b/60-lucioles.gif'),
-    ('60b', 'Vie', 'Lucioles sur des cases', 6000, 'spot', True, 'deux lucioles par case choisie (coût par case)', 'terrain/v7b/60b-lucioles-sur-cases.gif'),
+    ('60', 'Vie', 'Lucioles', 29000, 'fixed', True, 'des lucioles qui s\'allument lentement, cerclées de sombre', 'terrain/v7b/60-lucioles.gif'),
+    ('60b', 'Vie', 'Lucioles sur des cases', 7000, 'spot', True, 'deux lucioles par case choisie (coût par case)', 'terrain/v7b/60b-lucioles-sur-cases.gif'),
     ('62', 'Ciel', 'Vol d\'oiseaux', 15000, 'fixed', True, 'un V de quatre oiseaux traverse le haut de l\'écran', 'terrain/v7b/62-vol-doiseaux.gif'),
     ('62b', 'Ciel', 'Vol d\'oiseaux et ombres', 17000, 'fixed', True, 'le V et son ombre au sol', 'terrain/v7b/62b-vol-doiseaux-et-ombres.gif'),
     ('63', 'Ciel', 'Ombre de nuage', 57000, 'fixed', True, 'une ombre douce traverse la carte en 30 s', 'terrain/v7b/63-ombre-de-nuage.gif'),
-    ('66b', 'Pluie et orage', 'Orage, pluie en biais', 58000, 'fixed', True, 'la pluie en biais de 74 et un éclair toutes les 30 s', 'terrain/v9/66b-orage-pluie-en-biais.gif'),
+    ('66b', 'Pluie et orage', 'Orage, pluie en biais', 59000, 'fixed', True, 'pluie en biais, couronnes au sol et un éclair toutes les 30 s', 'terrain/v9/66b-orage-pluie-en-biais.gif'),
     ('67', 'Lumière et chaleur', 'Rais de lumière (intérieur)', 49666, 'spot', True, 'deux rais obliques et leurs poussières (coût par fenêtre)', 'terrain/v8/67-rais-de-lumiere-en-interieur.gif'),
-    ('69', 'Lumière et chaleur', 'Torches', 21333, 'spot', True, 'flamme et halo qui palpitent, cartes sombres (coût par torche)', 'terrain/v8/69-torches-et-braseros.gif'),
-    ('70', 'Villes', 'Étendards au vent', 14333, 'spot', True, 'un étendard qui ondule, liseré blanc (coût par étendard)', 'terrain/v9/70-etendards-au-vent.gif'),
-    ('71', 'Vie', 'Feuilles mortes', 31000, 'fixed', True, 'seize feuilles tombent, se posent, s\'effacent', 'terrain/v9/71-feuilles-mortes.gif'),
-    ('72', 'Vie', 'Chauves-souris', 11666, 'spot', True, 'quatre chauves-souris autour d\'un perchoir', 'terrain/v9/72-chauves-souris.gif'),
-    ('74', 'Pluie et orage', 'Éclaboussures de pluie', 57000, 'fixed', True, 'pluie en biais et couronnes au sol', 'terrain/v9/74-eclaboussures-de-pluie.gif'),
+    ('69', 'Lumière et chaleur', 'Torches', 22666, 'spot', True, 'flamme et halo qui palpitent, cartes sombres (coût par torche)', 'terrain/v8/69-torches-et-braseros.gif'),
+    ('70', 'Villes', 'Étendards au vent', 15666, 'spot', True, 'un étendard qui ondule, liseré blanc (coût par étendard)', 'terrain/v9/70-etendards-au-vent.gif'),
+    ('71', 'Vie', 'Feuilles mortes', 34000, 'fixed', True, 'seize feuilles tombent, se posent, s\'effacent', 'terrain/v9/71-feuilles-mortes.gif'),
+    ('72', 'Vie', 'Chauves-souris', 8333, 'spot', True, 'quatre chauves-souris autour d\'un perchoir', 'terrain/v9/72-chauves-souris.gif'),
+    # user 2026-12-15: 74 (slanted rain and crowns) removed, "les éclaboussures c'est nul"; its rain
+    # and crowns stay as 66b's (fx_splash)
     ('65', 'Vie', 'Ondes sous les pas', 4000, 'fixed', True, 'un rond part des jambes à chaque pas de l\'unité qui marche dans l\'eau', 'terrain/v8/65-ondes-sous-les-pas.gif'),
     ('65b', 'Vie', 'Poussière sous les pas', 3000, 'fixed', True, 'deux bouffées claires à chaque pas de l\'unité qui marche sur le sol sec', 'terrain/v8/65b-poussiere-sous-les-pas.gif'),
-    ('68b', 'Vie', 'Corbeaux', 12333, 'spot', True, 'un corbeau par case, perché sur un point haut ; il s\'envole quand une unité approche et revient (coût par corbeau)', 'terrain/v8/68b-corbeaux-v2.gif'),
-    ('73', 'Eau et ports', 'Ressac au port', 66000, 'spot', True, 'deux vagues montent contre le quai et se retirent ; une barque amarrée tangue sur la case choisie', 'terrain/v9/73-ressac-au-port.gif'),
+    ('68b', 'Vie', 'Corbeaux', 13000, 'spot', True, 'un corbeau par case, perché sur un point haut ; il s\'envole quand une unité approche et revient (coût par corbeau)', 'terrain/v8/68b-corbeaux-v2.gif'),
+    ('73', 'Eau et ports', 'Ressac au port', 65000, 'spot', True, 'deux vagues montent contre le quai et se retirent ; une barque amarrée tangue sur la case choisie', 'terrain/v9/73-ressac-au-port.gif'),
+    # user 2026-12-14: "la pluie de base (24 gouttes toutes droites) devrait être un effet": rain.inc, the
+    # scenario's rain (the E2 pick), drawn by the core (6k in asm), no MOD_SURF part
+    ('77', 'Pluie et orage', 'Pluie droite', 9000, 'fixed', True, 'vingt-quatre gouttes noires tombent tout droit (la pluie du scénario)', 'terrain/v10/77-pluie-droite.gif'),
 ]
 # user 2026-12-11: 41 (morning light) removed; 42 and 45 are too busy to stay on: a gust that
 # passes now and then (42 "une fois toutes les 30s / 1 min", 45 "une fois par min ou 3 min").
 # A gust costs its full price while it blows (the peak), and its share of the time on average.
 RARE = {'42': (30, 60, 4), '45': (60, 180, 5)}   # id: (every s at most often, at least often, lasts s)
 ZONES = ('all', 'low', 'high')         # a 'spot' effect takes tiles instead
-WHOLE = ('44', '48', '62', '62b', '63')   # effects that are not placed: the far rows, snow, the sky's
+WHOLE = ('44', '48', '62', '62b', '63', '77')   # effects that are not placed: the far rows, snow, the sky's
 ZONE_FIXED = ('46',)             # placed, yet drawn through its zone's plane (fx_stagnant)
 ZONE_FR = dict(all='tout le sol', low='parties basses', high='hauteurs')
 FIELDS = ('id', 'family', 'name', 'cycles', 'kind', 'measured', 'what', 'gif')
@@ -181,7 +185,7 @@ PAN_LIVE = ('15', '15b', '19', '24d', '24e', '28c', '28d', '54', '55', '55b', '5
 PAN_LIGHT = ('1', '11', '5', '5b', '32', '9', '9b', '9c', '23', '25', '25b', '27b', '33', '36', '37', '33b', '36b')
 # Weather with no zone plane draws during a pan too: 44, 47c, 49, 52b whole (worst pan frame
 # 324-356k), 47, 47b and 48 lightened (WEATHER_LIGHT, surf_pan_mul).
-WEATHER_LIGHT = ('47', '47b', '48', '74', '66b')
+WEATHER_LIGHT = ('47', '47b', '48', '66b')
 # Menu effects on the water plane: they hold while the camera moves (73's surf reads the shore)
 PAN_HELD = ('73', '59c', '59e')
 
@@ -214,9 +218,10 @@ def catalogue():
         return dict(e, mask=needs_mask(e, k), held=held_on_scroll(e, k), scroll=scroll_level(e, k),
                     pan_live=i[0] in PAN_LIVE, pan_light=i[0] in PAN_LIGHT + WEATHER_LIGHT,
                     env=list(env), weather=list(weather), light=list(light), slot=slot)
-    return dict(menus={k: [one(i, k) for i in lst] for k, lst in MENUS.items()},
+    return dict(menus={k: ranked(k, [dict(one(i, k), rank=RANKS[rank(k, i[0])[0]]) for i in lst], lambda e: e['id'])
+                       for k, lst in MENUS.items()},
                 zones=ZONE_FR, peak_free=PEAK_FREE, mean_free=MEAN_FREE, limit=LIMIT,
-                weathers=WEATHER_FR, combos=combos())
+                weathers=WEATHER_FR, combos=ranked('sets', combos(), lambda x: x['name']))
 
 
 def valid(key, value, nx=None, nz=None):
@@ -402,7 +407,7 @@ SKY_SETS = [
     ('Cimetière aux corbeaux', ['68b', '40'], 'corbeaux sur les tombes, brume de cimetière'),
     ('Château aux torches', ['69', '72'], 'torches aux murs, chauves-souris'),
     ('Marche au vent', ['65b', '47c'], 'poussière sous les pas, liserés de vent'),
-    ('Port sous la pluie', ['73', '74'], 'ressac au quai, pluie en biais'),
+    ('Port sous la pluie', ['73', '77'], 'ressac au quai, pluie droite'),
 ]
 # Alone over the budget, so in no set: the sunset 18 (71k on Gariland, 79-138k elsewhere), the
 # fine rain 27 (131k), the waving weeds 12 (302k) and the heat effects 33-37 (115-379k).
@@ -463,6 +468,33 @@ def combos():
     return out
 
 
+# The user's ratings (2026-12-14, a review on Gariland under the 77k budget: "refaire les
+# listes ... du mieux noté au moins bien noté", the useless last): the lists the clients show
+# (catalogue, tds.fx_text) go top, medium, not rated (over 77k there, or not seen), poor, useless;
+# in each the order of the review, then the catalogue's. The draw (fxpick) ignores it.
+RANKS = ('top', 'moyen', '', 'bof', 'inutile')
+RATED = dict(
+    fx_water=(('1', '2', '5', '5b', '8', '11', '30', '32', '10e', '18', '29', '29b', '9b', '9c', '24d',
+               '25', '25b', '27b', '28c', '28d', '54', '55', '55b', '56e', '57'),
+              ('7', '15b', '19', '9', '23', '24e'), (), ('4',), ('31',)),
+    fx_weather=(('62', '62b', '63', '66b', '77', '70', '65', '65b', '68b'), ('47b', '47c', '38', '52b'), (), (), ()),
+    sets=(('Étang', 'Miroir habité', 'Fond clair et vif', 'Mare profonde', 'Miroir et ronds', 'Sous-bois',
+           'Plein soleil', 'Miroir au soleil', 'Averse'), ('Eau vivante', 'Nénuphars au soleil'), (), (), ()))
+
+
+def rank(menu, key):
+    """(tier, place in the review): `key` an effect id, or a set's name with menu 'sets'."""
+    for t, ids in enumerate(RATED[menu]):
+        if key in ids:
+            return t, ids.index(key)
+    return RANKS.index(''), 0
+
+
+def ranked(menu, items, key):
+    """`items` in the user's rating order (a stable sort: the catalogue's within a tier)."""
+    return sorted(items, key=lambda x: rank(menu, key(x)))
+
+
 ENVS = ('water', 'still', 'flow', 'marsh', 'warm', 'ground', 'town', 'forest', 'desert', 'cold',
         'cemetery', 'hills', 'indoor')
 WEATHERS = ('clear', 'sun', 'cloud', 'rain', 'storm', 'fog', 'wind', 'snow')
@@ -502,7 +534,7 @@ CAT = {   # id: (env, weather, light, slot)
     '54': (('still', 'marsh'), ('clear', 'sun'), ('day',), 'point'), '55': (('still', 'marsh'), ('clear', 'sun', 'cloud', 'rain'), _A, 'point'),
     '55b': (('still', 'marsh', 'water'), _A, _A, 'point'), '56': (('marsh',), _A, _A, 'point'),
     '56e': (('marsh', 'still'), ('clear', 'sun'), ('day',), 'point'), '57': (('water',), ('sun',), ('day',), 'surface'),
-    '58': (('flow', 'forest'), _A, _A, 'point'), '33b': (('warm', 'cold'), ('clear', 'cloud', 'snow', 'fog'), _A, 'point'),
+    '58': (('water',), _A, _A, 'point'), '33b': (('warm', 'cold'), ('clear', 'cloud', 'snow', 'fog'), _A, 'point'),
     '36b': (('warm',), _A, _A, 'point'),
     '59c': (('flow',), _A, _A, 'surface'), '59e': (('flow',), _A, _A, 'surface'),
     '38': (('ground', 'marsh', 'forest'), ('fog', 'cloud'), _A, 'ground'), '39': (('hills', 'cold'), ('fog', 'cloud'), _A, 'ground'),
@@ -521,7 +553,7 @@ CAT = {   # id: (env, weather, light, slot)
     '67': (('indoor',), ('sun',), ('day',), 'wall'), '69': (('indoor', 'town', 'cemetery'), _A, ('dark',), 'wall'),
     '70': (('town',), ('wind', 'clear', 'sun'), _A, 'wall'), '71': (('forest',), ('wind', 'cloud'), _A, 'ground'),
     '72': (('indoor', 'cemetery', 'town'), _A, ('dark', 'night'), 'wall'),
-    '74': (('ground', 'town', 'hills', 'forest'), ('rain',), _A, 'sky'),
+    '77': (('ground', 'town', 'hills', 'forest', 'water', 'marsh', 'desert', 'cold', 'cemetery'), ('rain',), _A, 'sky'),
     '65': (('water', 'still', 'marsh'), _A, _A, 'point'),
     '73': (('water', 'town'), ('clear', 'cloud', 'wind', 'rain'), _A, 'surface'),
     '68b': (('cemetery', 'town', 'ground', 'hills'), ('clear', 'cloud', 'fog', 'wind'), _A, 'wall'),
@@ -548,7 +580,7 @@ def traits(m):
 # has calm reaches). A watercourse is the water's rapid or falls animation, or its name.
 SUITS = dict(
     sky=('10', '10b', '10c', '10e', '10f', '17', '18', '19', '19b', '27', '27b',
-         '42', '45', '47', '47b', '47c', '48', '52b'),
+         '42', '45', '47', '47b', '47c', '48', '52b', '66b', '77'),
     day=('10', '10b', '10c', '10e', '18', '19', '19b', '42'),
     night=('17', '10f'),
     still=('28c', '28d', '29', '29b'),
@@ -556,11 +588,13 @@ SUITS = dict(
     trees=('25', '25b'),
     town=('52b',),
     falls=('59c', '59e'),
+    drift=('58',),
 )
-HARD = ('sky', 'day', 'night', 'flow', 'falls')
+HARD = ('sky', 'day', 'night', 'flow', 'falls', 'drift')
 WHY = dict(sky='carte en intérieur, pas de ciel', day='combat de nuit', night='combat de jour',
            still='eau courante', flow='eau calme, sans courant', trees='pas de forêt reconnue',
-           town='pas reconnue comme une ville', falls='pas de chute d\'eau sur la carte')
+           town='pas reconnue comme une ville', falls='pas de chute d\'eau sur la carte',
+           drift='ni eau courante en forêt, ni eau au bord de la carte')
 # An indoor map, guessed from its name (a whole word); the Studio's `indoor` decision corrects it.
 INDOOR = ('inside', 'hall of', 'office', 'underground', 'cellar', 'chapel', 'storage', 'colliery',
           'auditorium', 'granary', 'room', 'pub', 'house', 'shed')
@@ -582,7 +616,19 @@ def conditions(m):
     flow = water in ('rapid', 'falls') or _words(ms.record(m).get('name'), FLOW)
     return dict(sky=not ms.decision(m, 'indoor'), day='night' not in t, night='night' in t,
                 still=not flow, flow=flow,
-                trees='forest' in t, town='town' in t, falls=has_falls(m))
+                trees='forest' in t, town='town' in t, falls=has_falls(m),
+                drift=('forest' in t and flow) or edge_water(m))
+
+
+def edge_water(m):
+    """Water on a tile of the map's border: a drifting branch (58) comes in from off the map
+    and goes out (user 2026-12-15: "forêt avec une eau qui descend ou des cases d'eau qui sont
+    collées au bord de la map")."""
+    import mapstudio as ms
+    g = ms.geometry(m)
+    nx, nz = g['nx'], g['nz']
+    wet = heights(m)[1]
+    return any(wet[c] for c in range(nx * nz) if c % nx in (0, nx - 1) or c // nx in (0, nz - 1))
 
 
 def has_falls(m):
@@ -673,7 +719,7 @@ def auto(m, n=5, weather=None, seed=None, scroll=None):
         ('Ciel de beau temps', [], [dict(id='62b', zone='all'), dict(id='63', zone='all')], 'oiseaux, leur ombre, une ombre de nuage', False),
         ('Feuilles mortes', [], [dict(id='71', zone='all')], 'feuilles qui tombent et se posent', False),
         ('Étendards', [], [dict(id='70', tiles=chimneys(m, 2))] if roofs else [], 'étendards au vent sur les hauts', False),
-        ('Pluie en biais', W(['27b']), [dict(id='74', zone='all')], 'pluie en biais et ses couronnes', False),
+        ('Pluie droite', W(['27b']), [dict(id='77', zone='all')], 'la pluie droite du scénario', False),
         ('Orage', [], [dict(id='66b', zone='all')], 'la pluie en biais et un éclair toutes les 30 s', False),
         ('Courant', ['26'], [], 'l\'eau qui file (rivières)', True),
         ('Hauteurs', [], [dict(id='47', zone='high'), dict(id='49', zone='high')], 'vent et givre sur les sommets seuls', False),
@@ -747,10 +793,17 @@ def weathers(m, scroll=None, light=None):
 ZONE_OF = {'38': 'low', '40': 'low', '46': 'low', '39': 'high', '47': 'high', '47b': 'high', '47c': 'high', '49': 'high'}
 
 
+def spot_tiles(m, i):
+    """The cells a spot effect is put on by default on map m: one window, perch or quay (67, 72,
+    73), three roofs (smoke, crows), else two -- what its price counts (user 2026-12-14: the
+    console multiplied 73 and 67 by every roof, 196k and 149k for one cell)."""
+    return chimneys(m, 1 if i in ('67', '72', '73') else 3 if i in ('52b', '68b') else 2)
+
+
 def _placed(m, i):
     """A weather effect where it belongs: its zone, or tile cells for a spot one."""
     if BY_ID['fx_weather'][i]['kind'] == 'spot':
-        tiles = chimneys(m, 1 if i in ('67', '72', '73') else 3 if i in ('52b', '68b') else 2)
+        tiles = spot_tiles(m, i)
         return dict(id=i, tiles=tiles) if tiles else None
     return dict(id=i, zone=ZONE_OF.get(i, 'all'))
 
@@ -886,7 +939,8 @@ def prices(m):
         else:
             out['fx_weather'][e['id']] = {z: cost(m, [], [dict(id=e['id'], zone=z)])['total'] for z in ZONES}
     return dict(prices=out, screen=screen(m), animated=anim, chimneys=chimneys(m),
-                town='town' in traits(m), advice=advice(m), conditions=conditions(m), limit=LIMIT, peak_free=PEAK_FREE, mean_free=MEAN_FREE)
+                town='town' in traits(m), advice=advice(m), conditions=conditions(m), limit=LIMIT, peak_free=PEAK_FREE, mean_free=MEAN_FREE,
+                coherent=sorted({i for ids in pool(m).values() for i in ids}))   # listed first (tds.fx_text: the same)
 
 
 def describe(m):

@@ -10,8 +10,11 @@ frame beside each, the way rain (E2) and the falls (E5) were chosen.
 - **The look**: 24 black streaks, 1 x 2 px, falling straight down, drawn **over the
   battlefield and its units, under the menus**. The user chose 24 drops, not the
   original's 32 pairs.
-- **Code**: `games/fft/rain.inc`, included by `fft.c` and called once a frame
-  (`if (RAIN_ON()) rain_draw(st.tick)`).
+- **Code**: `games/fft/rain.inc`, included by `fft.c` and called once a frame.
+  - Since 2026-12-14 it is also the Studio's effect **77 "Pluie droite"**, rain's own effect
+    (`SURFACE_FX.md`, "The straight rain is an effect").
+  - While the surface layer runs, the battle-start draw decides whether it falls.
+  - A scenario storm draws 66b (slanted rain and lightning) instead; snow draws 48.
   - It keeps no state: each drop is a function of its index and the frame clock.
   - Drop i stands in column 3 + 67 i (mod 160) and falls 5 + (i & 3) rows a frame, from row
     37 i, over a 128-row cycle with 14 rows above the screen.
