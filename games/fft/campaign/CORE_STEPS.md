@@ -138,19 +138,16 @@ peak/stack/fragmentation measurement. `package.json` deliberately does not copy
 old native measurements into a new report. The existing ffca planning alert
 remains; it is not introduced by this rule-only patch.
 
-`check_step_views.py --verify-accepted` checks the two affected PC/native views
-against the accepted pixels. It preserves the before/after proof, archives the
-old Gariland pair once, and promotes only that accepted reference pair. Orbonne
-and unrelated image dates stay unchanged. This does not grant visual approval
-to future changed pixels. Standard group and live TiEmu remain untouched.
+The one-shot `check_step_views.py` promoted the accepted Gariland PC/native
+pair once; it was retired 2026-12-15 (its CHECK_GAR build had drifted, PC no
+longer equal to the 68000). This does not grant visual approval to future
+changed pixels.
 
 Reproduce only the affected modules:
 
 ```sh
 make -C games/fft/campaign core-step-check
 make -C games/fft/campaign core-step-cache-check
-# Matching current module banks, only two affected pictures:
-tools/pyenv/bin/python games/fft/campaign/check_step_views.py --verify-accepted
 ```
 
 Next: [CORE_LONG_JUMPS.md](CORE_LONG_JUMPS.md). Its full-spread geometry prototype

@@ -204,8 +204,8 @@ actions / 16 monster actions, victory; second seed 15,257 / 43 / 15 victory; out
 Fixed then: `fixed_units` seeds statuses (Bomb's innate Float); rewards settle at every
 persistent-party battle, not only Gariland. `shared-font-check`: 6,602 assertions, 37
 screens, `EBD63473` PC = 68000. Town-portrait acceptance: `accept_town_portraits.py`
-(38 screens); Bar reader A: `check_bar_a.py` (33 screens; the 2,549-byte War article =
-68 lines, 10 pages).
+(38 screens); Bar reader A: 33 screens reviewed (the 2,549-byte War article =
+68 lines, 10 pages; its one-shot proof `check_bar_a.py` retired 2026-12-15).
 
 ## Open problems and next
 
