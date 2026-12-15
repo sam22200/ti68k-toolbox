@@ -23,6 +23,10 @@ code on 2026-12-15 (`save_types.h`, `worldmap.c`, `deploy.c`, `manage.c`, `unit_
 - **A full-screen view replaces the screen it opens from** (rule 11): keep only the
   bytes that redraw the old one, recompose it on return; only boxes that leave most of
   the screen visible (choice window, detail panel, help strip, note) are drawn over.
+  Known breach (read 2026-12-15, awaiting the user's decision): deployment's sheet
+  mallocs its own page (`sheet_buf`, 7,680 B, `deploy.c:75`) while the grid's `cache`
+  (7,680 B, `manage.c:1125`) stays allocated and is copied back on close; `deploy.c:28`
+  calls it an exception that rule 11 does not state.
 - **Portraits beside dialogue**: a known speaker always has portrait + name beside the
   box, in every dialogue path (scenes, towns, battle); anonymous speakers may be name-only.
   One box: `dialogue_box.inc` (detached portrait frame, name box, black box white text).
@@ -120,8 +124,7 @@ four traps + Degenerator ([TRAPS.md](../campaign/TRAPS.md)); calendar, breeding,
 ([MONSTER_FORMATION.md](../campaign/MONSTER_FORMATION.md)), battle bodies FMB1
 ([MONSTER_BODY.md](../campaign/MONSTER_BODY.md)), KO poses FKO1
 ([MONSTER_KO.md](../campaign/MONSTER_KO.md)). The type-3 deployment veto is lifted
-(2026-11-15): the "gate remains open" lines in MONSTER_FORMATION/BREEDING and
-MONSTER_BODY's "Next" are stale.
+(2026-11-19, commit 751f1a5).
 
 **Shared white font** (from SHARED_FONT, history): FQF2 glyph bank is the default
 (`lib/bitmap_font.c`, DejaVu Serif Bold at 8/9/10/11/12/15, kerning, shadow, grey->white

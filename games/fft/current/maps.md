@@ -102,6 +102,8 @@ Reference: [../REACH_CONTOUR.md](../REACH_CONTOUR.md) (styles, dots, hidden tile
   while `bg_usable()`. The player's Move spread itself is sliced (`REACH_START_K` 60,
   ~2,580 cycles a tile; readers force completion on input). Cost-only changes keep the
   composed rings (`ring_bits`, `ring_style`).
+- Rule (GAME_DESIGN, user's decision 2026-12-15): opening a range may take a few frames;
+  the reach appears at once, never more than six frames after the key.
 - Measured: reach opening worst frame 2,479,248 -> **336,300** cycles (2026-12-02, Gariland
   scenario 61, no frame over 360k); opening Gariland's 45-tile Move: full tiles 1,456,336,
   contour 1,212,252, dots 925,874 cycles (2026-12-06).
@@ -153,7 +155,6 @@ exist only in review builds.
 
 - Maps beyond Gariland/Orbonne: extraction, depth arbitration and Studio review per map
   (`fft-map-extraction`, `fft-studio`); Sweegy/Fovoham depth adaptation.
-- The reach can take several frames to appear (spread); see Contradictions in the report.
 - Remaining over-budget frames on the reach scenario: f130 (ring drop re-decoding bands,
   needs RAM) and f45 (cursor move, unit recomposition).
 - Battle program at its size wall ([../campaign/RESIDENT_BUDGET.md](../campaign/RESIDENT_BUDGET.md));

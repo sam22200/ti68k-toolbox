@@ -2,7 +2,8 @@
 
 Campaign storage plan (2026-11-24): [complete measured pack report](CAMPAIGN_PACK_REPORT.md).
 Eight main packs are accepted; full combat sprites remain after the part study.
-Optional Ramza/Delita wardrobes fit the measured50KB envelope. Scene/text,
+Optional Ramza/Delita wardrobes fit the measured50KB envelope; the user then
+dropped them: one canonical body per person (CAMPAIGN_PACK_REPORT.md, Decisions). Scene/text,
 character lifetimes, detailed map lists, budgets and remaining gates are included.
 No full campaign or new wardrobe banks are installed by this planning study.
 
@@ -15,7 +16,12 @@ returns to the map instead of quitting. `make handoff-check` drives the real
 `fp_story` over Chapter I and the Chapter II skeleton; rules and the skeleton's
 limits are in [CORE_PACKAGES.md](CORE_PACKAGES.md).
 
-Current reviewed core checkpoint (2026-11-25): ABI99, key
+Superseded: the code is at `MOD_ABI` 101, 35 images, actor cache `AC_N` 32, zone
+9,900, companion 9,512; 14,112 / 13,112 bytes free at Orbonne's / Gariland's battle
+start since 2026-12-14 ([RESIDENT_BUDGET.md](RESIDENT_BUDGET.md)); the frozen contract
+is stale until refrozen ([CORE_PACKAGES.md](CORE_PACKAGES.md)). Kept as the
+2026-11-25 record.
+Reviewed core checkpoint (2026-11-25): ABI99, key
 `0a050e5dc87fea8619c2fbb12b2efca3`, groups `x/core-abi99-1125/packages/`,
 core706936 + pilot295209 transport bytes. It moves the2026-11-24 checkpoint
 forward over three accepted changes -- the shared archive tail now carries the
@@ -1270,6 +1276,8 @@ queries also feed a99-check PC/sanitized/68000 prototype. Runtime still has
 one-gap links: bounded longer links, actor-record production and wet costs
 remain next. Standard group and live TiEmu are unchanged.
 
+Superseded: the Edges (1px/2px) row exists only in the `FFT_EDGE_WIDTH_REVIEW` build
+(`config.inc`, set by no Makefile) and `edge-width-check` is gone; kept as the 2026-10-23 record.
 **Latest test build —2026-10-23:** Gariland now offers1px/2px scenery edges in
 MODE (CATALOG remains available): select Edges and press ENTER/2nd. Default1px,
 both retained for actual user testing. Orbonne has no2px candidate. Perspective
@@ -1517,7 +1525,9 @@ returns from one packed program before opening another: their frame buffers and
 archive pointers never have to coexist. Jobs, items, templates, abilities and
 skill sets are read from archive; birthday and JP fields use explicit big-endian
 reads on both targets. Non-shipping research injection scenarios are omitted
-from the Gariland executable to respect TTPack's 64,936-byte input limit; the
+from the Gariland executable to respect TTPack's input limit (64,936 bytes then,
+65,535 since the 2026-11-24 pucrunch patch, RESIDENT_BUDGET.md; `tools/headroom.sh`
+still prints its headroom against 64,936); the
 battle, direct Ramza (61) and full-AI (16) doors remain.
 
 ## Memory and validation
@@ -1620,7 +1630,7 @@ campaign through. From a state carrying the core and the chapter
 | `fftscn()` | the opening: "Orbonne Monastery" lettering, then Ovelia in the chapel |
 | `fftbat(100)` / `fftbat(200)` | the Orbonne gate / the Gariland battle |
 | `fftmap()` | the world map, its date, War Funds and travelling hand |
-| `fftdep()` | deployment on the next battle's grid: [alpha] starts, [diamond] opens the plate's unit's sheet (Status / Eqp. / Abil., read only, 3DS KCK_06) |
+| `fftdep()` | deployment on the next battle's grid: [diamond] picks the unit on the cursor's tile, [MODE]/[APPS] open its sheet (Status / Eqp. / Abil., read only, 3DS KCK_06), [alpha] opens Start Battle / Return |
 | `fftmng()` | Formation, the roster and the unit sheet |
 | the map's town ENTER | Shop / Soldier Office / Bar |
 

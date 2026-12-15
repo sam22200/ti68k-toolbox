@@ -73,9 +73,9 @@ options above/below. Cached triangles now occupy the unused top/bottom margins;
 they do not add a row or grow a buffer. On user feedback, the white backing
 rectangles are removed and the bottom triangle is raised one pixel, leaving
 one intact interior row above the bottom border. Their before/after review is
-`x/charge/scroll-indicators-review.png`; **indicator approval is pending**.
-Do not optimize, ship or build further presentation on the indicators until
-approved. At the user's request, `x/fftcampaign.89g` was rebuilt before this addition
+`x/charge/scroll-indicators-review.png`; the indicators were changed as asked,
+approval not recorded. Every list's continuation mark now follows
+[CHOICE_MENU.md](CHOICE_MENU.md) rule 6. At the user's request, `x/fftcampaign.89g` was rebuilt before this addition
 for manual TiEmu review: 33 variables, 430,593 bytes, with all variable blocks
 and archive flags checked against the singles. It contains matching FCJ4
 programs and banks. The user's live TiEmu runs that preceding review package;

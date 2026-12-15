@@ -19,8 +19,11 @@ in [campaign/PORT_LIMITS.md](campaign/PORT_LIMITS.md); do not inherit the source
   substitute update count for elapsed time. A replan after acting gets no fresh
   turn pause. This exception does not relax player-menu/input feedback below.
 - **Input feedback is mandatory work on the first rendered frame.** Moving a
-  selector, opening/cancelling a range, removing an overlay and confirming a
-  choice must update the visible picture immediately. Do not queue cleanup
+  selector, cancelling a range, removing an overlay and confirming a choice must
+  update the visible picture immediately. Opening a range is the one exception
+  (the user's decision, 2026-12-15, on the shipped behaviour since 2026-12-02):
+  the reach is composed over a few frames and appears at once, never more than
+  six frames after the key (`fft.c` `PATCH_K`). Do not queue cleanup
   behind optional background work. Cache static geometry/stats; measure native
   warm input frames and cold transitions separately. PC speed is not evidence
   of calculator responsiveness.

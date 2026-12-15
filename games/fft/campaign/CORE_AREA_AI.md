@@ -84,6 +84,10 @@ victims plus the moved actor), rather than one full forecast per candidate.
 
 ## Performance gate remains open
 
+Superseded: the user accepted the frozen setup peak inside the AI pause
+([CORE_AI_PACING.md](CORE_AI_PACING.md)); it is no longer the next priority. Kept as
+the 2026-10-28 record.
+
 The new area stage is bounded to64 scanned positions and at most six footprints
 per quantum. Initial candidate filtering and cached effects have separate stages.
 Native timings below are backend quanta, not full rendered-frame certification.

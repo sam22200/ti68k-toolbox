@@ -245,6 +245,6 @@ first heading is its entry here, so make it say what the file is for.
 
 ## history/
 
-- 38 dated reports, journals and superseded plans, not listed here: the current/ doc of their domain points to each.
+- 68 dated reports, journals and superseded plans, not listed here: the current/ doc of their domain points to each.
 
 <!-- doc-index:end -->

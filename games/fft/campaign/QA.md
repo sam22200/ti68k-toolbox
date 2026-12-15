@@ -10,6 +10,8 @@ renderer accepted by the user, with expanded two-chapter input/geometry checks
 and no new LCD timing claim. The sections below are chronological history,
 including superseded "not implemented" and "not packaged" statements.
 
+Superseded: the Edges (1px/2px) row exists only in the `FFT_EDGE_WIDTH_REVIEW` build
+(`config.inc`, set by no Makefile) and `edge-width-check` is gone; kept as the 2026-10-23 record.
 **Latest scope —2026-10-23:** perspective is retired to experiments. Both
 Gariland scenery widths are now selectable in MODE for the user's actual
 test; Orbonne retains its current scenery. See [history/campaign/EDGE_WIDTH.md](../history/campaign/EDGE_WIDTH.md)

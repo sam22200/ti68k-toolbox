@@ -129,6 +129,8 @@ camera movements. It does not establish a fix for the separate B06/B07 ghosts.
 
 ## Formats and storage
 
+- Current format: FSV9, 4,684 bytes (`save_types.h`; tigcc `sizeof(Save)`, 2026-12-15);
+  FSV2..8 migrate on load. The FSV3 entry below is its introduction's record.
 - `FSV3`: 3,138 bytes, `SaveUnit` still176 bytes. The old 3,110-byte prefix is
   unchanged except for the magic. The 28-byte tail contains big-endian gil,
   flow phase, encounter ID and up to five roster/world-coordinate/facing records.

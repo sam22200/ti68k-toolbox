@@ -165,8 +165,3 @@ the card before commit; `make from-iso` against golden.
   parallel (Track E).
 - **Pending user decisions**: margin policy beyond the 180,000 earmarked in Pack I;
   extractor distribution; scene format (after the benchmark).
-- **Known stale text** (not fixed here): the skill's "Limits" still says there is no
-  try-in-game (Rip + test exists) and that snow is not coded (effect 48 draws forced snow,
-  `campaign/SURFACE_FX.md`); STUDIO_PLAN section 9's "first state" table (core 780,500,
-  Pack I margin 421,434) is superseded by `BUDGET_LEDGER.md`; `PIPELINE.md` places
-  `psxrun.py` in `tools/`, it is `.claude/skills/ti-port-ps1/scripts/psxrun.py`.

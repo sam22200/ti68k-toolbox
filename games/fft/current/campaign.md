@@ -97,7 +97,7 @@ Measured allocation rules that stay:
 
 ## Module banks and ABI (code is the truth)
 
-- `MOD_ABI` 100 (`module.h`), `MOD_COUNT` 35 image ids (`fft.h`), signature `MOD_SIG` from
+- `MOD_ABI` 101 (`module.h`, 2026-12-15), `MOD_COUNT` 35 image ids (`fft.h`), signature `MOD_SIG` from
   the State/Work/ModCtx/Save/BattleBag sizes; any layout change bumps the ABI and every image
   rebuilds. Actor cache `AC_N` 32 (`actors.h`), `ACTOR_BANKS` 6 (`ffca..ffcf`).
 - Banks: FMB3 shards `ffbm`, `ffbn`, `ffbo`, `ffbp` (`tools/module.py`, `--second..--fourth`)
@@ -199,12 +199,9 @@ until AMS return (flush before inspecting bytes).
 
 ## Stale statements in live docs
 
-CORE_PACKAGES.md "Current ABI99 contract", the README's 2026-11-25 checkpoint and
-`core_limits.h`'s comment quote ABI99, actor cache 42 and installed free RAM 2,420 / 1,420 /
-436 bytes: superseded by the code and RESIDENT_BUDGET.md. CORE_PACKAGES.md "What is
-installed" sizes are old; the ledger has the current core. FLOW.md and TITLE.md still say
-FSV3. CORE_RESOURCES.md's opening still allows 50 KB of wardrobes; the pack report's
-one-body decision supersedes it.
+The ABI99 records (CORE_PACKAGES.md, campaign/README.md, ENGINE.md, `core_limits.h`) now
+carry a "Superseded" line pointing at the code and RESIDENT_BUDGET.md (2026-12-15). Still
+open: the frozen contract itself (above) until it is refrozen.
 
 ## Live docs
 

@@ -277,7 +277,7 @@ the report's section 6.2.
 (`make packages` still prints a 2,700,000 *planning* budget; the ledger uses the measured one.)
 
 **Unit rates** (Chapter I, production codecs, 2026-12-04): battle map four RA views 35,399;
-per-map data 8,140; random formation 1,806 (upper bound); narrative room 5,219; effect ~1,200;
+per-map data 8,140; random formation 1,806 (upper bound); narrative room 5,219; effect ~1,200 (the ledger now plans 6,000 per shipped effect, `campaign/BUDGET_LEDGER.md`);
 actor frame 161 (mean LZSA1 stream 158.6 over 597 frames + its offset); **pose 322** (two drawn
 facings, the others mirrored); portrait 348; archive header 23; LZSA1/ZX0 actor ratio 1.137.
 
@@ -289,6 +289,10 @@ generic jobs, stable humans, active named NPCs, one body each) x 1.137; each non
 form one sprite sheet (6,563) on the pack whose battles first use it.
 
 **First state (2026-12-04)**
+
+Superseded: core 902,105, 1,522,649 bytes of content per pack, Pack I margin 198,882
+(180,000 earmarked, 18,882 free) ([campaign/BUDGET_LEDGER.md](campaign/BUDGET_LEDGER.md), generated);
+kept as the 2026-12-04 record.
 
 | Pack | Counted | Margin | Main lines |
 |---|---:|---:|---|

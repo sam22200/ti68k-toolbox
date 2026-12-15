@@ -5908,6 +5908,7 @@ static void __attribute__((noinline)) turn_expand(void)
 
 // Drawn at half resolution (80 x 50, every size halved, a level = 3 px) then doubled onto the
 // screen: the rows are what costs (ti-cycles: ~9k per polygon at full size)
+// (the battle defines FFT_TURN_LOWPOLY_NATIVE in fft.h: native 160 x 100 there)
 #ifdef FFT_TURN_LOWPOLY_NATIVE
 #define TURN_W RT_W
 #define TURN_H RT_H

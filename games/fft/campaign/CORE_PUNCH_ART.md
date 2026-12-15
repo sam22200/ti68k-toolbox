@@ -8,8 +8,8 @@ not certify the Monk's passives, innate combinations or full reaction set.
 
 Current follow-up: CORE_SECRET_FIST.md enables Secret Fist (formula50).
 Its source calls physical evasion, but flags4=0 bypasses evasion and its RNG.
-Earth Slash still requires line targeting; older gating statements below are
-historical.
+Earth Slash then still required line targeting (since enabled, CORE_LINE.md); older
+gating statements below are historical.
 
 2026-10-30. The first job family after CORE_PROTECT, in two batches. Support:
 Stigma Magic (105), Chakra (106) and Revive (107) through the shared owned area
