@@ -1,5 +1,28 @@
 # Exterior-only movement reach: native comparison
 
+2026-12-14 (later): **the dots read on the finished screen** (the user on the 3DS, Orbonne,
+Ramza's Move). Two things drawn over a dot lost it. The dots are now composed in depth order,
+farthest first (`ring_rev`: the map backwards when depth falls with z), because two dots
+overlap only in one screen column, where the tiles differ by z: a hidden tile below a terrace
+lands exactly on the terrace tile in front, and in map order its inverted dot covered the
+visible one (the terrace beside Gafgarion read "hidden"). And the units, drawn after the
+scene, covered the dots behind them (no mark at all behind Agrias, or under Gafgarion's
+head): the ring pass lists the dots a unit's drawn box (outline, and the diamond above an
+enemy) overlaps from behind, those the scenery hides in front of one (the unit's cover keeps
+a visible dot in front, not a hidden one: Gariland), and those on the same pixels as a listed
+one (`dot_under_units`, from the standing feet `W->feet`: `dov`, at most `DOV_N` 32 of 4
+bytes, 20 at most in the eight views). `dots_over_units` draws them again over the units,
+farthest first, whole: inverted where the scene has them inverted or where the dot lies
+behind a unit with its centre inside the 16 x 26 body box (`dov_inv`). Decided once per
+pass, so a breathing unit cannot make one blink. A frame draws each listed dot as a byte pair
+a row and plane (~1k, half of `blit24`), counted in the frame budget once the pass is
+done (`n += dov_n`); a dot across a screen edge is not drawn again. About 800 bytes of
+program and 133 of Work; `real-check` 22.41 fps, 292 frames dropped (HEAD 22.55, 287). Those
+~930 heap bytes cost Gariland's heaviest surface draw (`fluidity-check`'s combo) its 65b part
+(950 bytes): the layer keeps 2+9c+28d. The earlier versions read the screen on
+every frame: up to 1166 bytes and 504 frames dropped. `make move-dots-test` reads every dot of the eight views
+of Orbonne and Gariland (the code before failed 39 of its checks, these three cases among them).
+
 2026-12-14: **the dots are drawn whole where the scenery hides them** (the user: behind
 the house below Ramza at Gariland, every dot was a few dashes). A dot more than half hidden
 (`ring_most_hidden`, the rings' own depth rule counted over its mask) is drawn inverted,
