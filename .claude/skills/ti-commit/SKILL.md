@@ -73,10 +73,13 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    Then, on the packages the guard built, the speed guard: `make -C games/fft/campaign
    fluidity-check` (~3 min) must end with `no more than 10 % slower than the target build`.
    It plays Gariland on ti3ds-pc without a surface layer and with the costliest one, held
-   to `fluidity_baseline.json`: the speed of the build of 22fa453 (the user, 2026-12-14:
-   that speed is the guard, "pas une baisse de plus de 5 ou 10 %"). A deliberate change of
-   pace, approved by the user, rewrites it: `check_fluidity.py ... --save-baseline
-   fluidity_baseline.json`. A failure blocks the commit like the guard's.
+   to `fluidity_baseline.json`: the speed of the committed code (the user, 2026-12-14:
+   that speed is the guard, "pas une baisse de plus de 5 ou 10 %"; saved again 2026-12-15 on
+   fix/fft-fluidity-check). A deliberate change of pace, approved by the user, rewrites it:
+   `check_fluidity.py ... --save-baseline fluidity_baseline.json`, **from packages built on
+   committed code only**: 22fa453's target was played on a worktree's uncommitted changes, and
+   no committed build reproduced its plates, menu and rings (2 frames early). A failure blocks
+   the commit like the guard's.
    A bug found by hand that no rule caught gets a new rule there (skill `fft-combat-checks`).
 
 3. **Branch: one per task** (a task = what the user asked for: a feature, a fix, a port step, a
