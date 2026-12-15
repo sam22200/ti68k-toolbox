@@ -194,3 +194,9 @@ In increasing order of what they cost and what they buy:
    65535 is still the platform's wall for one image; the next room comes from
    moving more cold code into images the same way.
 3. Anything that adds resident drawing code from here eats into the 476.
+4. **2026-12-15:** the opening's launch (`opening_start`, `opening_battle`) went to
+   `MOD_SCENARIO` as ops 4 and 5 (`opening/opening_launch.inc`), with seven resident
+   functions added to `ScenRefs` (no ABI change). It paid for the pose rings
+   (RENDER_OPTIMIZATION.md): 64,640 bytes of image against 64,636 before them. The
+   margin that matters now is the heap, not the wall: Gariland's heaviest surface set
+   keeps 65b with about 284 bytes left after its part, and 65b needs 256.

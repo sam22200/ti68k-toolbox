@@ -377,14 +377,21 @@ rose from 422.1k to 427k, pushing frames from 9 to 12 ticks (380 -> 450 of them)
 `pose_pick` 0.9k and 3.4k more lookups, paid by 7.3k fewer decodes (`SpriteX8_MIRROR_H_R`,
 `lzsa1_asm`). real-check: 22.53 fps against main's 22.41.
 
-The rings are 68000 asm (`pose_rings`: classify, one pass, masks out; `pose_pick`: the
-composition, a pass that stops with the last unit of rings 1-3). Against the same code in
-C: `pose_rings` 4,010 -> 2,454 cycles a pass, `pose_pick` 2,194 -> 845.
+On the TI the whole of it is one 68000 routine, `actor_animate` (`fft.c`): the focus, the
+rings, the units looked at, the room rule and the composition, 518 bytes where the C is 734;
+the C stays under `#else` for the PC. Its offsets and strides are checked at compile time.
+On the shipped packages it costs 3.0k a frame over the scroll (3.3k with the C) and 2.8k on
+40 s of AI-played Orbonne (3.6k); the work a frame there is 420.1k against main's 422.1k,
+real-check 22.6 fps / 307 dropped against main's 22.34 / 310.
 
-**Size.** The battle program is at its wall (RESIDENT_BUDGET.md): the rings cost 598 bytes
-of image (64,756 -> 65,354, ld-tigcc's dump), which leaves the next feature little room. A
-version 66 bytes larger, built and run, never reached the battle: AMS answered *Variable or
-Flash application in use* when the scenes launched it. Lists became masks for that reason.
+**Size.** The battle program is at its wall (RESIDENT_BUDGET.md). A version 66 bytes over
+it, built and run, never reached the battle: AMS answered *Variable or Flash application in
+use* when the scenes launched it. Below the wall, every byte of program is a byte of heap:
+the rings in C cost 606 bytes of image, and Gariland's heaviest surface set lost 65b (main
+left 288 bytes after its part, it needs 256). The routine in asm took back 216; the
+opening's launch (`opening_start`, `opening_battle`, once a battle) moved to `MOD_SCENARIO`
+(ops 4, 5, `opening/opening_launch.inc`) for the rest: the image is 64,640 bytes against
+main's 64,636, and `check_fluidity.py` keeps 2+9c+28d+65b.
 
     ti3ds_prof.py CORE CHAPTER DUMP --scroll 'DOWN:40 RIGHT:40 DOWN:40 RIGHT:40 DOWN:40
       RIGHT:40 DOWN:40 RIGHT:40 DOWN:40 RIGHT:40 DOWN:40 RIGHT:40 WAIT:240'
