@@ -5,7 +5,9 @@
 typedef char OpeningDiskLayout[(sizeof(UnitDef)==28 && sizeof(Item)==30 && sizeof(Job)==14 && sizeof(Ability)==12)?1:-1];
 #if MOD_CORE
 static const u8 *opening_story, *pgfx;   // pgfx: the speakers' portraits (ffcp)
+#ifndef FFT_MODULES
 static void opening_battle(u8 direct);
+#endif
 static void opening_setup(u8 letter);
 #endif
 #if MOD_PART(MOD_BEATS)                   // with modules: the beats module (fft.h)
@@ -70,45 +72,9 @@ static u8 map_update(void)
 }
 #endif
 
-static void opening_battle(u8 direct)
-{
-    u8 i;
-    st.open_stage=0;st.mode=M_BROWSE;st.end=0;st.banner=0;st.ai=0;
-    scene_rot=vbuf_rot=0xFF;W->bg_ok=W->frz=W->hold=0;
-    for(i=0;i<NUNIT;i++){W->cover[i].rot=0xFF;W->feet_k[i]=0;}
-    turn_start();
-    if(direct){
-        while(st.act!=U_RAMZA)turn_end(0,0);
-        st.ai=AI_OFF;st.mode=M_MENU;
-    }else bn_start(BN_START);
-    {u8 saved=W->actor_budget;W->actor_budget=255;for(i=0;i<NUNIT;i++)unit_frame(st.rot,i);W->actor_budget=saved;}
-    cam_target(&st.camx,&st.camy);hl_seq++;
-}
-
-static void opening_start(u16 n)
-{
-#if defined(FFT_MEASURE) && defined(RT_CYCLES)
-    frame_stall=1; // restart/scene-bank preparation, not an ordinary animation frame
+#ifndef FFT_MODULES
+#include "opening_launch.inc"
 #endif
-    memset(&st,0,sizeof st);if(!W)return;
-    rt_seed=97;rand_seed(97);
-#ifdef FFT_MODULES
-    // RESOURCES returns before PARTY loads; the chapter's resolved prefix is not
-    // retained in ModCtx's input union, which already holds chapter_ugfx.
-    {u8 prefix=(u8)mod_call(MOD_RESOURCES,11,(u8)(chapter_now-1));save_view_find();mod_call(MOD_PARTY,12,prefix);}
-#else
-    opening_setup((u8)chapter_route((u8)(chapter_now-1)));
-#endif
-    if(!objective_bind())return;
-    actor_reset();
-    cam_target(&st.camx,&st.camy);
-    if(n==5){st.open_stage=OPEN_DONE;return;} // AMS chapter-loader injection door: over at once
-    if(n==1||n==2||n==3){
-        opening_battle(n==1);
-        if(n==2)st.ai_all=1;
-        if(n==3)map_start(1);
-    }else map_start(0);                              // in the scene player's fade
-}
 
 
 #endif

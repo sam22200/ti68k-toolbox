@@ -46,6 +46,9 @@ typedef struct {
     const UnitDef **unit_defs; const Tile **map_tiles; u8 **scene_l,**scene_d;
     u16 (*mod_call)(u8 id,u8 op,u8 a); void *(*mod_context)(u8 id);
     const u8 *(*resource_file)(const char *name,u16 *size); u8 **navbuf; u16 *nav_capacity;
+    void (*turn_start)(void); void (*turn_end)(u8 moved,u8 acted);  // the opening's launch (ops 4, 5)
+    const u8 *(*unit_frame)(u8 rot,u8 i); void (*cam_target)(s16 *tx,s16 *ty);
+    void (*actor_reset)(void); void (*save_view_find)(void); void (*rand_seed)(u16 s);
 } ScenRefs;
 typedef struct {
     u16 sig;                            // MOD_SIG, from the module's own build
