@@ -764,6 +764,11 @@ cases d'eau qui sont collées au bord de la map".
 - Running water in a forest.
 - Water on a tile of the map's border, so the branch comes in from off the map and goes out.
 
+Its cost is 36k (`TI_K`, ti3ds-pc, 2026-12-15), not the 3k first measured: that was a
+Gariland where it drew nothing (a chain of one anchor). Since `br_pick` takes the longest
+drift it draws two branches, the sprite part's rows included. Its path interpolation runs
+in 16 bits (`fx_branch`, no `__mulsi3` a frame, identical output).
+
 It is the HARD condition `drift` (`effects.edge_water`), so the draw never takes it
 elsewhere. It used to be any map that was a forest or had running water, which drew it on
 dry woods where it has nothing to float on. Among the ripped maps it now suits Gariland,
