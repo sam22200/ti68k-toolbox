@@ -1,6 +1,10 @@
 // Returning from Status must preserve each displayed panel plane. Use the
 // cache accessor: native/PC chapter panels pack three ten-byte slots per row.
+#ifdef FFT_PROBE                        // the Gariland battle compiled once (../tools/probe_build.py)
+#include FFT_PROBE
+#else
 #include "gariland.c"
+#endif
 #include "../../../runtime/platform-sw/rt_sw.h"
 #include <assert.h>
 #include <stdio.h>
