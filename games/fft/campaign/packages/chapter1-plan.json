@@ -1,7 +1,7 @@
 {
   "schema": "FFT_CHAPTER1_ARCHIVE_PLAN_1",
   "evidence_date": "2026-11-10",
-  "source": "CHAPTER1_READINESS.md section 2, historical R2 estimates; cached map census for cropped depth/width",
+  "source": "history/campaign/CHAPTER1_READINESS.md section 2, historical R2 estimates; cached map census for cropped depth/width",
   "cached_census_sha256": "86b185702308fef0cf7b84c1480072229e5dbb2de2614cfb8ddd0e813169a4f6",
   "baseline_view_format": "R2",
   "target_view_format": "R4",

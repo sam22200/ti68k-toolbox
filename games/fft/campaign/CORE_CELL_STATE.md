@@ -5,7 +5,7 @@ actual13-actor/256-node tactical count migration, separate topology ownership
 and faster AI origin ordering. Earlier sizes and remaining count work below
 are historical; source floor/render and combined residency gates remain open.
 
-2026-10-24, workstream4, following [CORE_GEOMETRY.md](CORE_GEOMETRY.md).
+2026-10-24, workstream4, following [history/campaign/CORE_GEOMETRY.md](../history/campaign/CORE_GEOMETRY.md).
 The actual battle now carries compact cell identity through unit placement,
 cursor, paths, movement undo, Charge, knockback and AI. Two cells with the same
 x/z on different floors no longer alias in these paths. This is a tactical
@@ -145,7 +145,7 @@ the unchanged466045-byte standard group. `package.json`, `native-budget.json`,
 - Save persistence is still FSV3/3138 bytes. Deployment descriptors currently
   provide lower-floor positions; this is not a new layered save/data format.
 - B06/B07 native LCD ghost reports, action/status families, persistent guests,
-  formats/editors and the production gate in [CORE_AUDIT.md](CORE_AUDIT.md) remain
+  formats/editors and the production gate in [history/campaign/CORE_AUDIT.md](../history/campaign/CORE_AUDIT.md) remain
   open. The user-owned live TiEmu and standard bundles are untouched.
 
 ## Reproduce

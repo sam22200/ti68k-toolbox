@@ -24,7 +24,7 @@ With fixed-address color copy presentation (`RT_GRAY_COPY_PRESENT`),
 text clipping honor that bound; stride and physical LCD geometry remain unchanged.
 Games must also bound their direct plane accesses, clears and copies. Other builds
 keep128 rows and GrayDBuf. FFT
-[covers the compact path](../games/fft/campaign/CORE_RAM_MARGIN.md) with guarded
+[covers the compact path](../games/fft/history/campaign/CORE_RAM_MARGIN.md) with guarded
 PC/sanitizer/native tests and a private Titanium run. `RT_TILOG` optionally logs
 ready-state free/contiguous heap after scenario initialization.
 

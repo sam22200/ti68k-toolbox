@@ -1,6 +1,6 @@
 # FFT job actions: requested rules and implementation boundary
 
-Storage update2026-11-07: campaign/CORE_FACTORIZATION.md, ABI78/348 and shared
+Storage update2026-11-07: history/campaign/CORE_FACTORIZATION.md, ABI78/348 and shared
 FCP2/FMG3/FCD4 identity data. No combat family reopened. Keep direct archived
 pointers,48 actor frames, Work37460/FSV4 and resident input64913/headroom23.
 Module arithmetic wrappers follow compiler-discovered calls. Package611132,

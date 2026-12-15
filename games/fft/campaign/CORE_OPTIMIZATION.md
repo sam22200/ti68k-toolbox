@@ -34,7 +34,7 @@ One warning for anyone repeating this: **bench zone ids 18-21 are already used b
 where there were 20,768, because it was counting both.
 
 Installed-width follow-up (2026-11-24): ABI99 is promoted; see
-[INSTALLED_RAM_ABI99.md](INSTALLED_RAM_ABI99.md). Bootstrap must not allocate a
+[history/campaign/INSTALLED_RAM_ABI99.md](../history/campaign/INSTALLED_RAM_ABI99.md). Bootstrap must not allocate a
 narrow scene before pinning actors: actual AMS left58376 total free but only
 53948 allocatable, refusing a54334-byte wide scene/Work block. Keep the first
 scene allocation descriptor-sized in RESOURCES10, after depth/actor setup.

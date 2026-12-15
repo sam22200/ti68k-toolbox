@@ -54,12 +54,12 @@ per-map stride/plane, old R4(40 bytes) and R5(44 bytes), and a separate16544-byt
 two-color-plane cap. All four views must agree;352x202 is invalid. Cold
 RESOURCES10 resizes the scene/Work block and supports shrink/failure/retry.
 State/Save/Work and actor42/depth18488 remain; ModCtx is400. No private width
-override is needed now. See `campaign/WIDE_SCENES.md`,
+override is needed now. See `history/campaign/WIDE_SCENES.md`,
 `campaign/RENDER_OPTIMIZATION.md` and `campaign/x/wide-opt/`.
 
 The corrected ABI99 core is promoted (2026-11-24), key
 `10965478d3a2c348c22d2dea8e6ac51d`, groups
-`campaign/x/core-abi99-release/packages/`. See `campaign/INSTALLED_RAM_ABI99.md`.
+`campaign/x/core-abi99-release/packages/`. See `history/campaign/INSTALLED_RAM_ABI99.md`.
 Actual installed Zeklaus13 has436 free/430 contiguous bytes including logging,
 passes both rotation directions and releases all battle allocations. Bootstrap
 must defer scene/Work allocation until the first descriptor: a speculative
@@ -114,7 +114,7 @@ Work placement and cleanup must stay coherent across map reentry and failure.
 
 The optional `adamrt/fft-software-renderer` is a second PC reference for mesh,
 palettes, lights and camera. It is not an exact PS1 oracle; its own lighting and
-painter-sorting caveats are documented in `campaign/ZEKLAUS_REVIEW.md`.
+painter-sorting caveats are documented in `history/campaign/ZEKLAUS_REVIEW.md`.
 
 ## Depth budget: deciding whether a map fits, and what to give up
 
@@ -577,7 +577,7 @@ and which cost the top of a sprite, never a unit's position.
 **North Wall of Bethla is the only one that loses ground**, two rows -- and it is
 also the map that is over by only **32 bytes**. Raising `FFT_CORE_DEPTH_MAX` by
 32 removes the crop entirely and still leaves 404 bytes on the Zeklaus 13-unit
-diagnostic (INSTALLED_RAM_ABI99.md). That is the one place where the RAM lever is
+diagnostic (games/fft/history/campaign/INSTALLED_RAM_ABI99.md). That is the one place where the RAM lever is
 worth pulling; at +408 for Dorter it would leave 28 bytes and is not.
 
 **Approved and applied, 2026-11-25.** The six crops are

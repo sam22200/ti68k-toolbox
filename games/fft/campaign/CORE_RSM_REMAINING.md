@@ -1,6 +1,6 @@
 # Generic R/S/M inventory and remaining integration
 
-Updated2026-11-05 after physical weapon formulas: [CORE_WEAPON_FORMULAS.md](CORE_WEAPON_FORMULAS.md).
+Updated2026-11-05 after physical weapon formulas: [history/campaign/CORE_WEAPON_FORMULAS.md](../history/campaign/CORE_WEAPON_FORMULAS.md).
 All four user-requested delivery blocks are implemented. No new generic R/S/M
 producer remains in this inventory; the final generic-core integration checkpoint
 remains open.

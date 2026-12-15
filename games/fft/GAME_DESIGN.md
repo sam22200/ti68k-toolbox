@@ -150,7 +150,7 @@ in [campaign/PORT_LIMITS.md](campaign/PORT_LIMITS.md); do not inherit the source
   storing a new bitmap per heading. Title A/B remains a separate choice.
 
 Current defects, reproducers and validation limits are tracked in
-`campaign/QA_STATUS.md`. A passing logic test alone does not close a reported
+`history/campaign/QA_STATUS.md`. A passing logic test alone does not close a reported
 native latency or presentation defect.
 
 ## Magical prediction and target validity
@@ -205,7 +205,7 @@ native latency or presentation defect.
 ## Campaign prerequisites requested2026-11-12
 
 Before installed-route automation, resolve the user's list in
-[campaign/CAMPAIGN_PREREQUISITES.md](campaign/CAMPAIGN_PREREQUISITES.md).
+[history/campaign/CAMPAIGN_PREREQUISITES.md](history/campaign/CAMPAIGN_PREREQUISITES.md).
 ESC during a scenario scene must offer a safe confirmation; it must not silently
 quit to the title. A skip passes to the normal next stage. Any actual quit path
 needs No/Yes confirmation too. Keep the common choice renderer and both confirm

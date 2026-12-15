@@ -119,7 +119,7 @@ Both apply to every agent working in this repository.
   Legacy og routing is for fixtures with neither manifest only. Preserve old
   proof/save bytes/dates and the live emulator. No new combat-family queue.
 
-- **FFT factorization (2026-11-07):** Read `games/fft/campaign/CORE_FACTORIZATION.md`
+- **FFT factorization (2026-11-07):** Read `games/fft/history/campaign/CORE_FACTORIZATION.md`
   before changing banks. ABI78/348, FCP2/FMG3/FCD4 share46 unique portraits and510
   names. All portrait/name readers use archive pointers; do not restore per-chapter
   or management copies. Cold identity validation checks bounds/alignment before
@@ -237,7 +237,7 @@ Both apply to every agent working in this repository.
   explicit in CORE_WEAPONS.md.
 
 
-- **FFT physical weapon formulas(2026-11-05):** Read campaign/CORE_WEAPON_FORMULAS.md.
+- **FFT physical weapon formulas(2026-11-05):** Read history/campaign/CORE_WEAPON_FORMULAS.md.
   Shared PA/Speed/Brave/MA/variable/mixed bases and ordinary guns71..73 now feed
   all existing strike owners; previews use16384 without RNG. Base draws precede
   critical draws. ABI71 replaces ModCtx.attack_roll with pure weapon_amount in
@@ -618,7 +618,7 @@ Both apply to every agent working in this repository.
   Preserve standard group/live TiEmu/saves/gallery bytes AND dates.
 - **FFT family-batch direction/checkpoint (2026-10-29):** user explicitly
   requires effects to be implemented in batches, not per named ability or tiny
-  gated slice. CORE_OFFENSIVE_MAGIC.md enables14 actual retail formula08 casts:
+  gated slice. games/fft/history/campaign/CORE_OFFENSIVE_MAGIC.md enables14 actual retail formula08 casts:
   Fire4/Bolt4/Ice4/Meteor and10 offensive summons. One offline classifier, no
   runtime dispatcher/ABI/RAM change; only ffcj changes, private518827 (+0).
   1290 PC/sanitizer/native checks08E75784 cover all14 production records, real
@@ -748,7 +748,7 @@ Both apply to every agent working in this repository.
   unchanged. Scoped forecast/CT/magic/actions/bindings/pilot saves/12 frames/layout
   pass; no broad geometry/Jump census. Core/C07-L4 remain open; Jump deferred.
   Preserve standard playtest466045 bytes/live TiEmu/gallery bytes AND dates.
-- **FFT resident checkpoint (2026-10-28):** `CORE_HEADROOM.md`: pure FCD3/FGS1
+- **FFT resident checkpoint (2026-10-28):** `games/fft/history/campaign/CORE_HEADROOM.md`: pure FCD3/FGS1
   checks shared by PC and native SAVE4. Invalidate the old module binding before
   preload, then write descriptor/interface lengths into the existing input union;
   stale descriptor/Work pointers must not survive a same-chapter retry. ABI30/
@@ -782,7 +782,7 @@ Both apply to every agent working in this repository.
   AI and reviewed multi-target/empty presentation; retail AF_CAST remains disabled.
   Resident growth and C07/L4 frame/residency remain open; Jump deferred. Preserve
   live TiEmu, standard group and old gallery bytes/dates.
-- **FFT archive-bank checkpoint (2026-10-27):** `CORE_BANKS.md` replaces active
+- **FFT archive-bank checkpoint (2026-10-27):** `games/fft/history/campaign/CORE_BANKS.md` replaces active
   FMB2 with required FMB3 ffbm/ffbn33772/31234. All13 code images differ only by
   ABI28 signature62790; ModCtx364, execution zone6204. Validate matching export
   token/ranges/all spans before any code load; no single-bank fallback. Loader
@@ -1097,7 +1097,7 @@ Both apply to every agent working in this repository.
   Retain long-span prototypes as deferred evidence; do not make exact Jump
   fidelity a prerequisite for all other core work. One-gap gameplay remains
   until later supported content actually requires more.
-- **FFT current roadmap (2026-10-25):** read `games/fft/campaign/CORE_ROADMAP.md`
+- **FFT current roadmap (2026-10-25):** read `games/fft/history/campaign/CORE_ROADMAP.md`
   first. L1 is advanced, not complete; L2 action/status/scheduler and L3 families/
   campaign remain substantial work, and L4 formats/editors/memory gates stay open.
   Dated checkpoint notes are history, not a full-core certificate. New targeted
@@ -1105,16 +1105,16 @@ Both apply to every agent working in this repository.
   can cost6; update link encoding/evaluation before hookup, not a storm/map-specific
   exception. Unit/weather producer and reverse AI cost policy are still separate.
 - **FFT workstream4 (2026-10-24):** latest UI reviews are accepted. Audit original
-  limits before map production; use `games/fft/campaign/CORE_AUDIT.md` and the
+  limits before map production; use `games/fft/history/campaign/CORE_AUDIT.md` and the
   twenty-case fixture registry. **Subsequent user-selected scope:**13 battle
   actors; omit the eleven-Monk encounter. Use256 compact8-bit tile IDs across
   both floors,16-bit counts and separate validity/coordinates. Read
   `games/fft/campaign/PORT_LIMITS.md`; original21-slot/512-source-cell research
   does not require a21-actor or512-node TI implementation. Keep16 Formation+4
   guest persistence separate from the thirteen-actor battle limit.
-  The first implementation is recorded in `games/fft/campaign/CORE_CAPACITY.md`:
+  The first implementation is recorded in `games/fft/history/campaign/CORE_CAPACITY.md`:
   descriptor-driven13-capacity actors pass native fixtures;256-node/two-floor
-  identity/search passes `CORE_GEOMETRY.md`; canonical unit/cursor/path/Charge/AI
+  identity/search passes `games/fft/history/campaign/CORE_GEOMETRY.md`; canonical unit/cursor/path/Charge/AI
   cells and FMB2 modules pass `CORE_CELL_STATE.md`. The actual13-actor/256-node
   adapters and separate topology cache pass `CORE_FULL_GRID.md`. Source solid
   spans/ordinary endpoint headroom now pass `CORE_SURFACES.md` with ABI4, required
@@ -1144,7 +1144,7 @@ Both apply to every agent working in this repository.
   links and all-intermediate actors; never evict an executing AI overlay to
   run another overlay. Ordinary private package470444 bytes (+37); no long
   jumps are active. ABI/layouts,28 data hashes and accepted images are intact.
-  Current follow-up `CORE_RESIDENT.md` resolves the initial packer failure:
+  Current follow-up `games/fft/history/campaign/CORE_RESIDENT.md` resolves the initial packer failure:
   ABI6/nine images split PARTY from SAVE; Status keys use SCREENS. Zone5734
   (down340), wide search now linked, Work/State/FSV3 unchanged. Private group
   471882 bytes (+1438); packed input64831 leaves105 bytes. Reports now distinguish
@@ -1202,49 +1202,49 @@ Both apply to every agent working in this repository.
   For camera changes, report complete transition/attack durations and cold preparation,
   as well as warmed animation FPS. List native TI feature gaps explicitly: PC textured
   GIFs do not validate TI travelling textures or usable camera latency. The native audit
-  and feature matrix are in `games/fft/CAMERA_AUDIT.md`.
+  and feature matrix are in `games/fft/history/CAMERA_AUDIT.md`.
   The user subsequently rejected animated perspective travelling and automatic attack
   shots: fixed close/wide inspection now uses direct cuts by default; motion requires
   explicit `FFT_CAMERA_MOTION` research builds. For future rendering work, native cold
   and consecutive moving frames must be measured before promising animation speed.
-  GIF export cadence is never measured FPS. See `games/fft/CAMERA_CUTS.md` for the
+  GIF export cadence is never measured FPS. See `games/fft/history/CAMERA_CUTS.md` for the
   PC/native implementation mismatch, cache-invalidation failure and prevention rules.
   F1/F5 isometric rotations must remain animated: the no-transition decision applies
   only to close/wide perspective entry, zoom and return. Use the native low-poly turn
   fallback when moving textures are unavailable/too expensive; do not substitute a
-  hold/switch. Current implementation and measurements: `games/fft/ROTATION_LOWPOLY.md`.
+  hold/switch. Current implementation and measurements: `games/fft/history/ROTATION_LOWPOLY.md`.
   An opt-in native affine-textured turn mapper now exists (`FFT_TURN_TEXTURE`), initially
   measured at 3.312-3.535 s per turn in Titanium TiEmu. Its surface/visibility follow-up
   retains 80x50 textures and three angles, measured at 2.281-2.480 s; see
-  `games/fft/SURFACE_TURNS.md`. It maps runtime UVs, not cached angle
+  `games/fft/history/SURFACE_TURNS.md`. It maps runtime UVs, not cached angle
   pictures. It does not restore perspective travelling or make the PC filtered mapper
   portable. Keep low-poly as default pending the user's review; details and same-mesh
-  texture-off control: `games/fft/NATIVE_TEXTURED_TURNS.md`.
+  texture-off control: `games/fft/history/NATIVE_TEXTURED_TURNS.md`.
   The user has now selected **80x25** as the preferred textured moving-view resolution;
   use it for future textured previews. Preserve the other variants as controls. Their
   requested low-poly 160x100 comparison is genuinely native resolution, not an enlarged
-  80x50 render; see `games/fft/TURN_COMPARISON.md`. Do not infer an original-TI-89
+  80x50 render; see `games/fft/history/TURN_COMPARISON.md`. Do not infer an original-TI-89
   full-game packaging result from these bounded review executables.
   **Rotation capture correction:** the original comparison GIF presents low-poly
   steps as 2,1,3 despite correct angular math and PC/TI memory checksums. Native
   numbered-frame checks reproduce it; extra swap waits do not cure it. The local
   fixed-address plane-copy presentation control restores order. See the direction
-  audit in `games/fft/TURN_COMPARISON.md`; verify actual captured steps, and do not
+  audit in `games/fft/history/TURN_COMPARISON.md`; verify actual captured steps, and do not
   silently reorder footage or reuse old timings for a changed presenter.
   The CATALOG configuration build now exposes three unchecked defaults: low-poly
   rotation, wide perspective and textured scenery. Checked values are80x25 textured
   rotation, close perspective and filled untextured mesh (the user's "filled wireframe"). CATALOG is handled before
-  its legacy APPS alias; APPS retains the turn list. See `games/fft/CONFIGURATION.md`.
+  its legacy APPS alias; APPS retains the turn list. See `games/fft/history/CONFIGURATION.md`.
   Its selected forward inspection view now has an optional20,284-byte cooperative
   geometry cache prepared during menu idle time. Completed geometry survives ISO return;
   actors/masks remain live. Distinguish background preparation, prepared entry and fully
-  warmed animation. Native CPU/latency evidence and limits: `games/fft/PREFETCH.md`.
+  warmed animation. Native CPU/latency evidence and limits: `games/fft/history/PREFETCH.md`.
   **Current storage decision (2026-10-17):** textured rotations are retired from
   the active configuration/native package, including their atlases, UV and surface
   banks. F1/F5 keep native160x100 low-poly animation. CATALOG now exposes only the
   two perspective options. Disabled attack fixture banks are also retired. Earlier
   textured-turn scripts/captures are historical controls, not shipping assets.
-  Current formats, savings and measured costs: `games/fft/STORAGE_CLEANUP.md`.
+  Current formats, savings and measured costs: `games/fft/history/STORAGE_CLEANUP.md`.
 
 - **Every TI run is a clean restart**: `ti-run prog.89z [data.89y]` (or `ti-emu restart
   file...` to send without running). Never quit a running game to HOME to resend a build,

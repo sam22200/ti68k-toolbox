@@ -33,7 +33,7 @@ producers, remaining magic/status/RSM/campaign/formats/tools/full budgets remain
 open; core is incomplete. Next healing/resurrection batch8; Jump deferred.
 Preserve live TiEmu/standard group/saves and gallery bytes AND dates.
 
-**Previous family-batch checkpoint —2026-10-29:** [CORE_OFFENSIVE_MAGIC.md](CORE_OFFENSIVE_MAGIC.md).
+**Previous family-batch checkpoint —2026-10-29:** [history/campaign/CORE_OFFENSIVE_MAGIC.md](../history/campaign/CORE_OFFENSIVE_MAGIC.md).
 Retail casts are now enabled: Fire4/Bolt4/Ice4, Meteor and ten offensive summons,
 through one source-field classifier and the existing approved area pipeline.
 1290 PC/sanitizer/68000 checks08E75784 exercise all14 production records, real
@@ -53,7 +53,7 @@ Current lifecycle follow-up: [CORE_AREA_CT.md](CORE_AREA_CT.md) connects support
 formula08 areas to command/CT/automatic impact with one60-byte Work owner, ABI29.
 It does not enable retail AF_CAST records or area forecast/AI/presentation.
 
-Current packaging follow-up: [CORE_BANKS.md](CORE_BANKS.md), FMB3/ABI28, two required
+Current packaging follow-up: [history/campaign/CORE_BANKS.md](../history/campaign/CORE_BANKS.md), FMB3/ABI28, two required
 executable archive ranges and one unchanged execution zone. All thirteen images
 retain their code except ABI signature. No ability enablement or save change.
 
@@ -190,7 +190,7 @@ their original measurements; they are not new package/heap/presentation results.
 Follow-up in the current working tree: [CHARGE.md](CHARGE.md) extends all eight
 Charge powers, corrects two source-checked calculations and adds bounded menu
 scrolling. Five rows are approved; the requested continuation arrows await
-review. See [CORE_STATUS.md](CORE_STATUS.md) for the remaining mechanics and
+review. See [history/campaign/CORE_STATUS.md](../history/campaign/CORE_STATUS.md) for the remaining mechanics and
 capacity work. The common bank becomes FCJ4 to reject
 the old CT-index assumption. The FCJ3 sizes/package/emulator result below describe
 the preceding validated source-ID checkpoint, not a rebuilt shipping package.

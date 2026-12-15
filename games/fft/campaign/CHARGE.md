@@ -138,4 +138,4 @@ ordering and data-derived counts; do not silently drop an actor to fit.
 read: squad 257, MAP085, limit four (record `a05700000601001204550101`). Eight
 populated ENTD records plus four player slots gives a declared maximum of twelve;
 conditional active actors still require an actual Mandalia observation. Full
-remaining core work and priorities: [CORE_STATUS.md](CORE_STATUS.md).
+remaining core work and priorities: [history/campaign/CORE_STATUS.md](../history/campaign/CORE_STATUS.md).

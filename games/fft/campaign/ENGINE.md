@@ -4,7 +4,7 @@ Named-objective update (2026-11-13): [OBJECTIVES.md](OBJECTIVES.md) describes
 optional chapter-wide FGO1. RESOURCES26/op15 validates/binds explicit slot/name
 goals after PARTY setup and returns before ORDER8 checks outcomes. Direct
 archive title strips reuse the approved Lato renderer; ABI90/F4D0/Work29314,
-FCD5/FSV5 and zone8698 remain. Current packages/evidence: HANDOVER.md.
+FCD5/FSV5 and zone8698 remain. Current packages/evidence: history/campaign/HANDOVER.md.
 
 Latest encounter/persistence formats (2026-11-13): [four traps](TRAPS.md).
 FCD5/header106 adds SOURCE_MAP at word52, independent of world-map location.
@@ -29,7 +29,7 @@ NATURE10/11 without changing ModCtx348, gameplay/save layouts or the8690-byte
 execution zone. Existing rules stay complete. See the linked build/reuse,
 ownership, compatibility, save-preservation and fixed-envelope contracts.
 
-Previous storage checkpoint (2026-11-07): [Shared identities and module factorization](CORE_FACTORIZATION.md).
+Previous storage checkpoint (2026-11-07): [Shared identities and module factorization](../history/campaign/CORE_FACTORIZATION.md).
 ABI78/348, FCP2/FMG3/FCD4;46 shared portraits and510 shared names preserve every
 reviewed use. The packed package is611132 bytes/44 variables; controlled rebuilt
 baseline622372, net-11240. Module shards55616/61352/55200, zone8690; Unit112,
@@ -72,10 +72,10 @@ five allocations remain. Actual input64897 leaves39 bytes;25 images in three
 shards.626 focused PC/sanitizer/68000 checks and22 unique regression suites
 pass.201 generic actions/78 RSM remain complete; wider interactions and the
 subsequent TI stabilization/release delivery stay open. See the linked scope
-and HANDOVER.md before continuing; preserve live TiEmu, standard groups and
+and history/campaign/HANDOVER.md before continuing; preserve live TiEmu, standard groups and
 protected save/proof bytes AND dates.
 
-**Current integration — physical weapon formulas, 2026-11-05:** [CORE_WEAPON_FORMULAS.md](CORE_WEAPON_FORMULAS.md).
+**Current integration — physical weapon formulas, 2026-11-05:** [history/campaign/CORE_WEAPON_FORMULAS.md](../history/campaign/CORE_WEAPON_FORMULAS.md).
 Source PA/Speed, Brave, MA, variable and mixed-stat weapon bases now feed
 Attack/Charge, previews/AI and responses. Ordinary guns71..73 use WP squared,
 with guards before their evade bypass. Variable power precedes critical RNG;
@@ -703,7 +703,7 @@ producers, remaining magic/status/RSM/campaign/formats/tools/full budgets remain
 open; core is incomplete. Next healing/resurrection batch8; Jump deferred.
 Preserve live TiEmu/standard group/saves and gallery bytes AND dates.
 
-**Previous family-batch checkpoint —2026-10-29:** [CORE_OFFENSIVE_MAGIC.md](CORE_OFFENSIVE_MAGIC.md).
+**Previous family-batch checkpoint —2026-10-29:** [history/campaign/CORE_OFFENSIVE_MAGIC.md](../history/campaign/CORE_OFFENSIVE_MAGIC.md).
 Retail casts are now enabled: Fire4/Bolt4/Ice4, Meteor and ten offensive summons,
 through one source-field classifier and the existing approved area pipeline.
 1290 PC/sanitizer/68000 checks08E75784 exercise all14 production records, real
@@ -841,7 +841,7 @@ and reviewed per-target/empty presentation, with a resident budget first. Broade
 families and C07/L4 frame/residency remain open. Jump deferred; standard group/
 live TiEmu/gallery bytes and dates untouched.
 
-**Historical archive-bank checkpoint —2026-10-27:** [CORE_BANKS.md](CORE_BANKS.md).
+**Historical archive-bank checkpoint —2026-10-27:** [history/campaign/CORE_BANKS.md](../history/campaign/CORE_BANKS.md).
 FMB3 splits the same13 images into33772/31234 archived bytes; one6204-byte execution
 zone remains. All image code is unchanged except ABI28 signature62790/ModCtx364.
 Startup validates both ranges/export token before execution; six bad/missing/mixed
@@ -955,7 +955,7 @@ Private490371 (+1570), packed input64845/headroom91;28 non-code banks unchanged.
 Pure math stays resident; cold pickup moves to PARTY6. Broader targeting,
 weapon procs/elements, action/status families and combined residency remain
 open. Jump stays deferred; standard group/live TiEmu untouched. Earlier dated
-checkpoints below are historical; see CORE_ROADMAP.md for current priorities.
+checkpoints below are historical; see history/campaign/CORE_ROADMAP.md for current priorities.
 
 **Historical hands checkpoint —2026-10-26:** [CORE_HANDS.md](CORE_HANDS.md).
 Ordinary supported Two Swords and dual Counter now use independent hands;
@@ -1064,11 +1064,11 @@ banks, accepted Status/range views preserved; packed input64825/headroom111.
 advance L2 actions/statuses; defer Jump refinements.** Full L1 and production
 readiness remain open; standard group/live TiEmu are unchanged.
 
-**Current consolidated roadmap:** [CORE_ROADMAP.md](CORE_ROADMAP.md). L1 is
+**Current consolidated roadmap:** [history/campaign/CORE_ROADMAP.md](../history/campaign/CORE_ROADMAP.md). L1 is
 advanced but incomplete; L2/L3 still require major rules work, and L4 production
 gates remain open. Dated checkpoint notes below retain their historical scope.
 
-**Resident capacity / actor-column checkpoint —2026-10-25:** [CORE_RESIDENT.md](CORE_RESIDENT.md).
+**Resident capacity / actor-column checkpoint —2026-10-25:** [history/campaign/CORE_RESIDENT.md](../history/campaign/CORE_RESIDENT.md).
 SAVE is split from encounter/party initialization (new PARTY image); unchanged
 Status keys now run in SCREENS. ABI6/nine FMB2 images reduce the reserved zone
 6074→5734. Wider-cost search is now linked by default, with unchanged Work/State/
@@ -1114,7 +1114,7 @@ Current playtest fixes/design candidates: [QA.md](QA.md), with FCJ5 item names,
 native160x100 campaign turns and restored Gariland scenery styling. The user's
 live package remains FCJ4; see the explicit review/packaging boundary there.
 
-Current completion checklist: [CORE_STATUS.md](CORE_STATUS.md), including enabled
+Current completion checklist: [history/campaign/CORE_STATUS.md](../history/campaign/CORE_STATUS.md), including enabled
 job-action coverage, deferred/status/passive mechanisms and Mandalia capacity.
 The five-row scroll is user-approved; its requested continuation arrows await
 review in [CHARGE.md](CHARGE.md). The FCJ4 review package was launched at the

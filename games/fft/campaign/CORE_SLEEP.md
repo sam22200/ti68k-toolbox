@@ -91,7 +91,7 @@ The standard466045-byte bundle and live TiEmu remain untouched. Private SHA256:
 Make action/reaction contexts explicit and bounded before implementing reaction
 families or multiple strikes. Then cover further incapacitation/team/KO effects
 and their producers with source fixtures. Remaining timing/residency, general
-scene/campaign contracts and versioned map/scene tools stay in CORE_ROADMAP.md.
+scene/campaign contracts and versioned map/scene tools stay in history/campaign/CORE_ROADMAP.md.
 Jump refinements remain deferred by user decision.
 
 ```sh

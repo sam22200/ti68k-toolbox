@@ -4,7 +4,7 @@ Current runtime follow-up: [CORE_AREA_CT.md](CORE_AREA_CT.md) owns a packet in W
 and routes automatic impact for cast_order/due casts. Isolated caller packets
 still require their explicit commit; retail spells/presentation remain gated.
 
-Current follow-up: [CORE_BANKS.md](CORE_BANKS.md) splits the executable archive
+Current follow-up: [history/campaign/CORE_BANKS.md](../history/campaign/CORE_BANKS.md) splits the executable archive
 without changing effects/save state. Numbers below describe the prior batch build.
 
 2026-10-27. Follow-up to [CORE_TARGETS.md](CORE_TARGETS.md). The gated effect-stage

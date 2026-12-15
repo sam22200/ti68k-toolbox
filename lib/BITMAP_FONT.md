@@ -55,7 +55,7 @@ including per-face fallbacks/spaces. Its strings add326 bytes. This is not the
 compiled engine or total package cost. Dynamic per-letter hinting differs from
 the old whole-line images; the user accepted the comparison on2026-10-24.
 FFT now uses the glyph bank, with `FFT_LEGACY_SERIF` for historical controls. See
-`games/fft/campaign/SHARED_FONT.md` for exact data accounting and integration limits.
+`games/fft/history/campaign/SHARED_FONT.md` for exact data accounting and integration limits.
 
 The separate `svgfont.py` remains the offline vector-outline converter used by
 legacy FFT banners. It is not called by this bitmap engine.

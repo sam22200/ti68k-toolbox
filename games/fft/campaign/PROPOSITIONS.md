@@ -25,7 +25,7 @@ and the shared zodiac/calendar. Missing progress never invents later content.
 PC writes are atomic whole-session replacements with rollback. Native saves
 commit after teardown; supervisor reentry reloads before displaying a result.
 
-Current evidence, package keys and RAM limits are in [HANDOVER.md](HANDOVER.md),
+Current evidence, package keys and RAM limits are in [history/campaign/HANDOVER.md](../history/campaign/HANDOVER.md),
 `x/town-complete/playable-results.json` and `native-check/results.json` there.
 The historical private-backend/review notes below preserve their original
 metrics and do not describe remaining implementation work. Prior proofs and
@@ -210,5 +210,5 @@ proposal generator or repeat the source catalogue/reward census. Bind the
 actual Chapter II event075 when that content is authored; retain the Chapter I
 lock. Full chapter content, route automation, assembled archive budgets and
 release-time installed RAM/hardware checks remain, as listed in
-[CHAPTER1_READINESS.md](CHAPTER1_READINESS.md). The16KiB target is not certified;
+[history/campaign/CHAPTER1_READINESS.md](../history/campaign/CHAPTER1_READINESS.md). The16KiB target is not certified;
 measured caches remain intact.

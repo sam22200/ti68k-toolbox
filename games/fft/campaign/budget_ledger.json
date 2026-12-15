@@ -170,7 +170,7 @@
    "id": "II-A",
    "title": "Chapter II pack, ends after Goug",
    "status": "cold estimate (census + accepted boundaries)",
-   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
+   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (history/campaign/HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
    "pack": {
     "census": "census/chapter-02.json",
     "progress": [
@@ -210,7 +210,7 @@
    "id": "II-B",
    "title": "Chapter II pack, ends after Lionel",
    "status": "cold estimate (census + accepted boundaries)",
-   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
+   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (history/campaign/HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
    "pack": {
     "census": "census/chapter-02.json",
     "progress": [
@@ -242,7 +242,7 @@
    "id": "III-A",
    "title": "Chapter III pack, ends after Orbonne",
    "status": "cold estimate (census + accepted boundaries)",
-   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
+   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (history/campaign/HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
    "pack": {
     "census": "census/chapter-03.json",
     "progress": [
@@ -274,7 +274,7 @@
    "id": "III-B",
    "title": "Chapter III pack, ends after Riovanes",
    "status": "cold estimate (census + accepted boundaries)",
-   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
+   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (history/campaign/HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
    "pack": {
     "census": "census/chapter-03.json",
     "progress": [
@@ -309,7 +309,7 @@
    "id": "IV-A",
    "title": "Chapter IV pack, ends after Bethla",
    "status": "cold estimate (census + accepted boundaries)",
-   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
+   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (history/campaign/HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
    "pack": {
     "census": "census/chapter-04.json",
     "progress": [
@@ -347,7 +347,7 @@
    "id": "IV-B",
    "title": "Chapter IV pack, ends after Igros",
    "status": "cold estimate (census + accepted boundaries)",
-   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
+   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (history/campaign/HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
    "pack": {
     "census": "census/chapter-04.json",
     "progress": [
@@ -383,7 +383,7 @@
    "id": "IV-C",
    "title": "Chapter IV pack, through the ending (Doguola dropped, PACK_REPORT refinement)",
    "status": "cold estimate (census + accepted boundaries)",
-   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
+   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (history/campaign/HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
    "pack": {
     "census": "census/chapter-04.json",
     "progress": [

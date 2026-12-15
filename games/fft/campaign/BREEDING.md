@@ -1,6 +1,6 @@
 # World calendar and breeding backend (2026-11-14)
 
-The user approved both [egg and calendar pictures](EGG_REVIEW.md). The calendar,
+The user approved both [egg and calendar pictures](../history/campaign/EGG_REVIEW.md). The calendar,
 fixed offspring, hatch, egg card/menu/dismissal and durable FSV7 state are now
 integrated. Save/Continue and real map/management/title child flows pass on PC
 and sanitizers. Selected native migration, actual SAVE/compaction, archive

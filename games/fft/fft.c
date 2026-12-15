@@ -4455,7 +4455,7 @@ u8 ai_frozen(void) { return W->frz; }
 // Two validated FMB3 archive ranges, one execution zone. Cache record pointers
 // once at startup so warm/cold calls need no shard selection or file lookup.
 // The zone is a heap block (mod_ready), not part of the program: HW3Patch is required
-// (campaign/CHAPTER1_READINESS.md § 4), an unpatched Titanium freezes running it.
+// (history/campaign/CHAPTER1_READINESS.md § 4), an unpatched Titanium freezes running it.
 #include "module_bank.h"
 #ifndef FFT_MODULE_HEADER
 #define FFT_MODULE_HEADER "campaign/data/modules.h"

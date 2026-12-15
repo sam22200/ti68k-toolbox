@@ -47,7 +47,7 @@ Native actual SAVE/guest/egg compaction passes114/B00EEFA2. See BREEDING.md.
 2026-11-10, ABI 85. User decision: the techniques of non-canonical jobs (Holy Sword, Dark
 Sword, Wiegraf's and Zalbag's sets...), of monsters and of bosses recur across the four
 chapters, so they belong to the core, in one **companion** image, not in chapter packs.
-Chapter-pack code (`HW3PATCH_USES.md` § 1) stays an option for the rare one-off.
+Chapter-pack code (`history/campaign/HW3PATCH_USES.md` § 1) stays an option for the rare one-off.
 
 ## Scope
 

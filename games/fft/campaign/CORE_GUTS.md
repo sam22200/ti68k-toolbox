@@ -72,7 +72,7 @@ stat), so the source's base/effective split near the caps is not compared
 Resident +70 bytes (records, speech/guts formula tests, the commit and three
 labels). The FORMULA image grew to 8392 bytes, the module zone with it: the
 production core no longer fit (the "headroom about 83" first noted came from a
-stale `data/modules.h`). The module rebalance (CORE_ROADMAP.md, 2026-11-01)
+stale `data/modules.h`). The module rebalance (history/campaign/CORE_ROADMAP.md, 2026-11-01)
 restored it: zone 8094, headroom 235. No State or save change.
 
 ## Evidence

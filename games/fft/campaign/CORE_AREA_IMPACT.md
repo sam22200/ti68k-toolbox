@@ -62,7 +62,7 @@ and the13-victim/tile boundary. Evidence: x/core-area-impact/verification.json.
 The accepted PC candidate is reconstructed using frozen source dependencies;
 416 candidate captures match actual staged rendering byte for byte with the
 same scenario/cache history. Its immutable historical record remains
-CORE_AREA_IMPACT_REVIEW.md / x/core-area-impact-review/approval.json.
+history/campaign/CORE_AREA_IMPACT_REVIEW.md / x/core-area-impact-review/approval.json.
 
 The full-render check covers eight fixtures: empty/occupied centre, real magical
 evasion, friendly fire, absorption, no victims, KO/Oil, final victory and allied
