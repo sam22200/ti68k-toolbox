@@ -144,7 +144,13 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    **The merge gate: `make -C games/fft/campaign ship-gate` on the merge result, just before
    the push** (~11 min: `doc_index.py --check`, `test-guard-j`, `fluidity-check`; it ends with
    `ship-gate: main may take it`), for every merge that touches `games/fft` or the code it
-   builds on (`runtime/`, `lib/`, `tools/`); skip it only for docs of another game. There is
+   builds on (`runtime/`, `lib/`, `tools/`); skip it only for docs of another game, or for a
+   **docs-only merge** (the user's rule, 2026-12-15): every changed file is Markdown (docs,
+   skills), and anything else changes only text nothing runs: comment lines in C/asm
+   (`git diff -U0 origin/main HEAD -- '*.c' '*.h' '*.inc' '*.s'` shows only comment lines), a
+   doc pointer inside a Python string or a JSON note. Instead run `doc_index.py --check`,
+   `python3 -m py_compile` on each touched `.py` and `python3 -m json.tool` on each touched
+   `.json`; say in the card's `--risk` that the gate was skipped as docs-only. There is
    no CI: this run is the only thing that keeps `main` green.
    When the merge changes an extractor input (the generators' Python, the manifests, the C
    they read), the gate also runs `golden-refresh` beside the checks: `make from-iso` in an
