@@ -381,6 +381,15 @@ rotation-covers-test: data/ffex.bin | fxdata
 	cd x/qa/fxdata && $(RUN_LOCK) ../rotation-covers
 test: rotation-covers-test
 
+.PHONY: move-dots-test
+# The Move's dots read on the finished screen in every view of Orbonne and Gariland: a mark on
+# every pixel a dot owns, inverted where the scenery hides it, plain in sight (user 2026-12-14:
+# dots lost under Agrias's and Gafgarion's heads, a terrace's dots inverted by hidden ones).
+move-dots-test: data/ffex.bin | fxdata
+	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 $(SHIP_FX) -o x/qa/move-dots check_move_dots.c $(RT_CORE) $(RT_SW)
+	cd x/qa/fxdata && $(RUN_LOCK) ../move-dots
+test: move-dots-test
+
 .PHONY: kept-views-test
 # A map shipping only some of its views: the camera never turns to a missing one (Studio orientations).
 kept-views-test: data/ffex.bin | fxdata
@@ -451,7 +460,7 @@ test: town-service-test
 # trajectories' tile lookup on an 11x12 map, the save after a victory or a defeat) replayed
 # with and without sanitizers.
 guard: effect-pool-test fx-navbuf-test fx-twice-test fx-parade-test debug-cast-test \
-       battle-keys-test turn-actions-test units-drawn-test battle-live-test rotation-covers-test glints-pan-test combat-fx-test catalog-fx-test real-check \
+       battle-keys-test turn-actions-test units-drawn-test battle-live-test rotation-covers-test move-dots-test glints-pan-test combat-fx-test catalog-fx-test real-check \
        ram-check fx-limits-check packages-routing-check chapter1-monster-battle-check
 	@echo "guard: every battle rule holds"
 

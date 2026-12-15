@@ -266,6 +266,9 @@ static u16 vplane;                      // bytes of one plane of the unpacked ra
 #define TW (RT_W / 2)                   // the rotation frames: half resolution
 #define TH (RT_H / 2)
 #define COVER_H UNIT_SH                // the shadow lies inside the sprite's box
+#ifndef DOV_N
+#define DOV_N 32                       // the Move's dots drawn again over the units, at most (dov_inv's bits)
+#endif
 #define GLINTS 250                      // glints per phase at most (chapters: FFT_WATER_BANK)
 #define HUD_ROWS 14                     // scratch rows for outlined action numbers (8-13)
 #define PANEL_ROWS 29                   // portrait sets the height; level overlays its lower corner
@@ -451,6 +454,13 @@ typedef struct {
                                         // (any other reach bumps it), made while the turn menu
                                         // waited; that menu's idle frames (reach_prepare)
     u8 ring_bits[(MAP_NMAX + 7) / 8], ring_style; // last completed visual reach, not its costs
+#ifdef FFT_REACH_CONTOUR
+    // The Move's dots a unit's box overlaps, farthest first, drawn again over the units
+    // (dots_over_units): scene x, y; bit k of dov_inv when the k-th is inverted
+    struct { s16 x, y; } dov[DOV_N];
+    u32 dov_inv;
+    u8 dov_n;
+#endif
     u32 cur_m[24];                      // the cursor's mask, dashed where the view is in front
     u16 cur_k;                          // of it, for this tile | rot << 8 | 0x8000 (0: none)
     u32 num[3][2][7];                   // an attack's number (or Miss), the EXP and the JP its user
@@ -1972,6 +1982,13 @@ static u8 *band_get(u8 rot, s16 b, u16 *nrows)
 // (ring_inv, ring_most_hidden), unless Settings asks them whole (SCENERY_HIDDEN_WHOLE).
 // Aims and the cursor keep the dashed rule.
 static u8 ring_whole, ring_inv;
+// The dots are drawn in depth order, farthest first (ring_rev: the map backwards), so a dot
+// drawn whole on the same pixels as a farther one covers it: in the same screen column a
+// hidden tile below a terrace lands exactly on the terrace tile in front, and in map order
+// its inverted dot painted over the visible one (Orbonne, Ramza's Move: user 2026-12-14).
+// Two dots overlap only in one screen column, where the tiles differ by z, so z order is depth order.
+static u8 ring_rev;
+#define RING_TILE(j) (ring_rev ? (u16)(MAP_N - 1 - (j)) : (j))
 #ifdef SCENERY_HIDDEN_WHOLE              // the State's scenery bits (chapter builds)
 #define HIDDEN_WHOLE() (st.scenery & SCENERY_HIDDEN_WHOLE)
 #else
@@ -2427,9 +2444,42 @@ static u8 ring_marker(u8 rot, u8 i, Marker *k)
     return 1;
 }
 
+#ifdef FFT_REACH_CONTOUR
+// The Move's dots behind a unit. The units are drawn after the scene, so a dot under a unit's
+// head showed nothing at all (Orbonne, Ramza's Move: the tiles behind Agrias and Gafgarion,
+// user 2026-12-14). The ring pass lists, farthest first, the dots a unit's drawn box (outline,
+// diamond) overlaps from behind, those the scenery hides in front of one (its cover keeps a
+// visible one, not a hidden one) and those on the same pixels as a listed one; they are drawn
+// again over the units, whole, by the scenery's own rule: inverted when the scenery hides the
+// dot, or when it lies behind a unit with its centre in the body box. Decided once per pass,
+// from the standing units' feet (W->feet), so a breathing unit cannot make one blink.
+static __attribute__((noinline)) void dot_under_units(const Marker *mk, u8 i)
+{
+    const Unit *u = st.unit;
+    const Feet *f = W->feet;
+    s16 mx = mk->x, my = mk->y;
+    u8 k = W->dov_n, fl = 0, n = ring_inv;
+    typeof(W->dov[0]) *d = W->dov, *e = d + k;
+    if (k >= DOV_N || unit_at_cell(i)) return;
+    for (; u < st.unit + NUNIT; u++, f++) {     // the dot's 8 x 4 against the unit's boxes
+        s16 x = mx + 8 - f->x, y = my - f->y;
+        u8 top = u->team == TEAM_ENEMY ? UNIT_FOOT + FOE_H + 4 : UNIT_FOOT + 4;
+        if (u->x >= MAP_W || (u16)(x + 16) > 24 || (u16)(y + top) > UNIT_SH - UNIT_FOOT + top) continue;
+        if (mk->depth >= f->depth) { fl |= n; continue; }   // in front: the unit's cover keeps
+        fl = 1;                                 // it, unless the scenery hides it
+        if ((u16)(x + 12) < 16 && (u16)(y + 2 + UNIT_FOOT) < UNIT_SH)
+            n = 1;                              // behind, its centre in the body: half hidden
+    }
+    for (; !fl && d < e; d++)                   // or a dot drawn again over it (same column)
+        fl = d->x == mx && (u16)(d->y - my + 3) < 7;
+    if (!fl) return;
+    if (n) W->dov_inv |= 1UL << k;
+    e->x = mx; e->y = my; W->dov_n = k + 1;
+}
+#endif
 static void ensure_scene(u8 rot)
 {
-    u16 i, drawn;
+    u16 i, j, drawn;
     u8 spread = 0;                      // the composition may stop on the budget
     Marker mk;
 #if defined(FFT_MEASURE) && defined(RT_CYCLES)
@@ -2498,6 +2548,9 @@ rings:
     spread = bg_usable() && (st.ai || st.mode != M_TARGET);
     if (W->ring_i == 0) {               // the pass starts: the union and the bits are fresh
         memset(W->ring_bits,0,sizeof W->ring_bits);
+#ifdef FFT_REACH_CONTOUR
+        W->dov_n = 0; W->dov_inv = 0;
+#endif
         W->ring_x0 = SC_W; W->ring_x1 = 0;
     }
     // The ring pass no longer reads the view, so the band cache is untouched by
@@ -2506,9 +2559,11 @@ rings:
     // (campaign/CORE_REACH_ARCHIVE.md).
 #ifdef FFT_REACH_CONTOUR
     ring_whole = (u8)(move_style() == REACH_DOTS);
+    ring_rev = (u8)(ring_whole && ((rot + 1) & 2));    // core_grid_view: depth u + v falls with z in views 1, 2
 #endif
     ring_inv = 0;
-    for (i = W->ring_i, drawn = 0; i < MAP_N; i++) {
+    for (j = W->ring_i, drawn = 0; j < MAP_N; j++) {
+        i = RING_TILE(j);
         if (st.reach[i] == 0xFF) continue;
         W->ring_bits[i>>3]|=(u8)(1U<<(i&7));
         // The scene is off screen until the patch below, so the composition can
@@ -2518,11 +2573,12 @@ rings:
         // marker, not the floor the frames after it get.
         // Stop while a marker can still be paid for, not once the budget is already spent:
         // the test is made before composing, so `< 0` overshoots by a whole marker.
-        if (spread && drawn >= (W->ring_i ? RING_MIN : 1) && W->left < RING_K) { W->ring_i = i; ZE(10); return; }
+        if (spread && drawn >= (W->ring_i ? RING_MIN : 1) && W->left < RING_K) { W->ring_i = j; ZE(10); return; }
         drawn++;
         if (!ring_marker(rot, (u8)i, &mk)) continue;
 #ifdef FFT_REACH_CONTOUR
         ring_inv = (u8)(ring_whole && !st.over && !HIDDEN_WHOLE() && ring_most_hidden(&mk));
+        if (ring_whole) dot_under_units(&mk, (u8)i);
 #endif
         W->left -= RING_K * mk.rows / 12;
         if (mk.y < W->ring_y0) W->ring_y0 = mk.y < 0 ? 0 : mk.y;     // (first: the backup never
@@ -2547,6 +2603,29 @@ patch:
     W->ring_style=ring_style();
     ZE(10);
 }
+
+#ifdef FFT_REACH_CONTOUR
+// (dot_under_units, above ensure_scene, lists them.)
+static __attribute__((noinline)) void dots_over_units(void)
+{   // dot[] as bytes: its mask, then its black plain and inverted (both planes alike)
+    static const u8 m8[4] = { 0x3C, 0xFF, 0xFF, 0x3C }, c8[2][4] = { { 0x3C, 0xC3, 0xC3, 0x3C }, { 0, 0x3C, 0x3C, 0 } };
+    u8 k, r;
+    u32 b = W->dov_inv;
+    if (!W->dov_n || W->ring_i < MAP_N || W->ring_patch || !RINGS(st.mode)) return;
+    for (k = 0; k < W->dov_n; k++, b >>= 1) {   // a byte pair a row and plane, ~2x cheaper than blit24
+        s16 x = W->dov[k].x + 8 - st.camx, y = W->dov[k].y - st.camy;
+        u8 sh = (u8)(x & 7), *pl, *pd;
+        const u8 *c = c8[b & 1];
+        if ((u16)x > RT_W - 8 || (u16)y > RT_H - 4) continue;   // (one across an edge: not again)
+        pl = (u8 *)rt_light + y * RT_PBYTES + (x >> 3); pd = pl - (u8 *)rt_light + (u8 *)rt_dark;
+        for (r = 0; r < 4; r++, pl += RT_PBYTES, pd += RT_PBYTES) {
+            u16 m = (u16)~((u16)(m8[r] << 8) >> sh), v = (u16)(c[r] << 8) >> sh;
+            pl[0] = (u8)((pl[0] & (m >> 8)) | (v >> 8)); pd[0] = (u8)((pd[0] & (m >> 8)) | (v >> 8));
+            pl[1] = (u8)((pl[1] & m) | v); pd[1] = (u8)((pd[1] & m) | v);
+        }
+    }
+}
+#endif
 
 #ifndef FFT_PRODUCTION_CORE   // test/tool entry, absent from fftbat
 u16 scene_checksum(void)
@@ -8619,6 +8698,10 @@ void game_render(void)
     if (st.morph_mask) n += 20;
     if (st.banner) n += BN_K + DK_K - HUD_K;   // the banner and its shade instead of the HUD
     n += W->upd_k;
+#ifdef FFT_REACH_CONTOUR
+    if (W->ring_i >= MAP_N && !W->ring_patch) n += W->dov_n;  // the dots drawn again over
+                                           // the units (dots_over_units), ~1k each
+#endif
     cached = bg_usable()
 #ifdef FFT_FX_KEEP
         || served == 2                     // the copy is a memmove away from being current
@@ -8797,6 +8880,9 @@ void game_render(void)
 #endif
     // the cursor, above everything (blinking), dashed behind the scenery
     dst_screen(st.camx, st.camy);
+#ifdef FFT_REACH_CONTOUR
+    dots_over_units();                  // the Move's dots a unit stands in front of
+#endif
     view_of(st.rot, st.cx, st.cz, &u, &v);
 #ifdef FFT_CHAPTER
     if(area_impact_root()&&W->area_impact.centre<MAP_N&&
