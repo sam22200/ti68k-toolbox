@@ -1086,7 +1086,7 @@ do not imply identical PNG files, dimensions or literal RGB bytes. Compare
 the same160x100 viewport at(0,0), map the KNOWN palettes to fixed shade IDs,
 and retain plane/state checksum checks. Do not dynamically renumber only the
 shades present: an all-black image and an all-white image must remain different.
-See `games/fft/campaign/check_step_views.py`.
+(First applied by `games/fft/campaign/check_step_views.py`, retired 2026-12-15: git history.)
 
 ### Portable checksums and native word order (FFT,2026-10-28)
 

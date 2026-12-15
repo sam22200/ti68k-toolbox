@@ -221,13 +221,8 @@ extern u16 sc_bytes, sc_plane;
 #include "chapter.h"
 #undef ACTOR_ARMED
 #undef ACTOR_OBJECTS
-#ifdef FFT_CAPACITY_CONTROL11                 // explicit test control; never a package default
-#define UNIT_CAPACITY 11
-#define NUNIT 11
-#else
 #define UNIT_CAPACITY FFT_CORE_UNIT_MAX        // bounded storage; encounter may contain fewer
 #define NUNIT encounter_units                 // FCD3 validated count, shared by core/modules
-#endif
 #define BAG_MAX 14                            // Potion..Phoenix Down, source order
 #define CD(f) RD16(cdesc, CD_##f)
 #define NABIL CJ_EXECUTABLES
