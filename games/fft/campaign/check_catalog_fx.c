@@ -2,7 +2,11 @@
 #include <stdio.h>
 #include <string.h>
 #include "../../../runtime/platform-sw/rt_sw.h"
+#ifdef FFT_PROBE                        // the Gariland battle compiled once (../tools/probe_build.py)
+#include FFT_PROBE
+#else
 #include "gariland.c"
+#endif
 static unsigned checks, failures;
 static void check(const char *w,int ok){checks++;if(!ok){failures++;printf("FAIL %s\n",w);}}
 int main(void)

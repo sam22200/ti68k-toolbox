@@ -6,7 +6,11 @@
 // set and, from the career that owns it, the abilities learned in it; the turn menu grows
 // one row and names it; its list is the second set's, not the first's; and a unit without
 // one is left exactly as it was.
+#ifdef FFT_PROBE                        // the Gariland battle compiled once (../tools/probe_build.py)
+#include FFT_PROBE
+#else
 #include "gariland.c"
+#endif
 #include <stdio.h>
 
 static unsigned failures;
