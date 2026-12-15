@@ -104,7 +104,10 @@ screen without waiting for the AI. Saves, skips, the page: `games/fft/campaign/C
 **FFT from the disc alone:** `make -C games/fft from-iso` rebuilds every FFT data file and
 both packages in an empty clone (~10 min: checks the disc hash, fetches the pinned
 decompilation, builds the pinned PS1 core, ends with `tools/golden.py check` against
-`games/fft/manifest/golden.json`). Random rolls live in `games/fft/manifest/*.json`.
+`games/fft/manifest/golden.json`). `make -C games/fft golden-refresh` runs it on the
+committed HEAD in a throwaway empty worktree (local tools linked from the main checkout) and
+re-records `golden.json` here: a generator changed on purpose moves the golden with it.
+Random rolls live in `games/fft/manifest/*.json`.
 
 **FFT campaign packaging:** `make -C games/fft/campaign packages` builds separate core and
 chapter groups. `make chapter-package` in that directory reuses an existing core without

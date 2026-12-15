@@ -514,7 +514,7 @@ def main():
         assert len(ms.record(22).get('undo', [])) == n_undo + 1, 'grouped taps: one decision, one undo'
         assert 'luminosité' in con.fs['studio/map.txt'].decode() or tds.sync_once()['pushed']
         ms.reply(22, 1, '', 'user', 'done')          # the web client closes a note: its pin turns green
-        r = tds.sync_once()                          # maps.txt too: the lights moved (74 opened since)
+        r = tds.sync_once()
         assert r['pushed'] and set(r['pushed']['files']) <= {'notes.txt', 'info.txt', 'map.txt', 'maps.txt'} \
             and 'notes.txt' in r['pushed']['files'], r['pushed']['files']        # texts only, no picture
         cat.set_progress(22, 'approved', 'user', 'depuis la 3DS')      # Validée on the console:

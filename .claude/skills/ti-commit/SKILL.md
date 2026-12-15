@@ -54,8 +54,11 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
 2. **FFT: the battle guard before any commit that changes what the calculator runs in
    `games/fft`** (C, asm, generated banks, build flags; skip it, and the card's test-states
    and tiemu-vs-ti3ds, for docs, plans and PC-only tools) —
-   `make -C games/fft/campaign test-guard-j` (both suites, 47 checks, ~2 min after a code
-   change: inputs serially ~70 s, then every check at once ~45 s; `guard-j` alone, or the serial `guard`, ~4 min) must end with
+   `make -C games/fft/campaign test-guard-j` (both suites, 52 checks, after a code change:
+   inputs serially ~2 min, then every check at once ~2-4 min on a machine loaded by other
+   sessions, the longest being `chapter1-monster-battle-check` and `fft-studio-test`; the
+   battle checks link the battle compiled once per flag set, skill `fft-combat-checks`;
+   `guard-j` alone, or the serial `guard`, ~4 min) must end with
    `run_checks: checks in N s, all passed` (`guard`: `guard: every battle rule holds`). It replays
    the rules a player notices on the SHIPPING effect flags: every effect fits the pool and
    draws on every cast, the Move reach is right after any effect, an area cast ends, every
@@ -68,7 +71,7 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    dropped frames at most; the build of 22fa453)
    and `ram-check` walks every battle of the chapter and plays it: each must start and keep
    its heap margin (`campaign/ram_baseline.json`, a deliberate change: `ti3ds_ram.py ... --save-baseline`)
-   (each check compiles the game, ~15 s: the parallel run is the one to use). A
+   (the parallel run is the one to use). A
    deliberate pace change rewrites the baseline: `ti3ds_check.py ... --save-baseline`. A failure blocks the commit: fix it, or tell the user which rule fails and why.
    Then, on the packages the guard built, the speed guard: `make -C games/fft/campaign
    fluidity-check` (~3 min) must end with `no more than 10 % slower than the target build`.

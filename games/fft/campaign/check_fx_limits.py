@@ -8,8 +8,12 @@ whole unit table, FFT_CORE_UNIT_MAX 13 (Gariland's units, six players against se
 by the AI on both sides on ti3ds-pc against the shipped core, every scenario in its own server:
 
   storm    the scenario's storm and a fixed Design: rain.inc's drops over a drawn water bottom
-  cloud    Weather forced to cloud, Design "fixed 2": the heaviest set the core's MOD_SURF
-           carries on this map (water bottom 8 + cloud shadows 63, 57k a frame)
+  cloud    Weather forced to cloud, Design "fixed 2": a heavy set the core's MOD_SURF
+           carries on this map (24d+58+68b under the RAM rule, 2026-12-15)
+
+The draw keeps to the RAM (surface_pick.inc SurfPickRam): the expected set is fxpick.pick's
+with the free block the engine read (surf_job.avail, data/surface_layout.json), the battle's
+water tiles and its block's zones -- the engine's draw held to the model's.
 
 --bench adds the rest of the options (no layer at all, the original rain alone, a baked
 bottom, the two lighter Scroll settings, a new draw) and writes a table, x/fx-limits/bench.md.
@@ -101,18 +105,21 @@ def layer_state(emu, image):
     box = struct.unpack('>%dI' % (2 * lay['slots']), rd(at[0] + lay['surf_box'], 8 * lay['slots']))
     starts = {a for _, a in heap_blocks(emu.host, True)}
     lent = sum(1 for x in box[:lay['slots']] if x and x not in starts)   # a part in the pose cache's tail
+    # the free block the draw's RAM rule saw (surface.inc surf_job.avail, HeapMax once the base is in)
+    avail = struct.unpack('>H', rd(at[0] + lay['surf_job'] + lay['job_avail'], 2))[0] if 'job_avail' in lay else None
     if not surf:
-        return dict(kept=[], linked=0, nwant=0, blocks=0, entries=0, lent=lent)
+        return dict(kept=[], linked=0, nwant=0, blocks=0, entries=0, lent=lent, avail=avail)
     s = rd(surf, lay['want'] + lay['slots'])
     cat = surface_fx.catalogue()
     return dict(kept=[cat[i] for i in s[lay['fx']:lay['fx'] + s[lay['n']]]], linked=s[lay['linked']],
                 nwant=s[lay['nwant']], blocks=sum(1 for x in box[:lay['slots']] if x),
-                entries=sum(1 for x in box[lay['slots']:] if x), lent=lent)
+                entries=sum(1 for x in box[lay['slots']:] if x), lent=lent, avail=avail)
 
 
-def expected(m, opt, design, force=None):
+def expected(m, opt, design, force=None, ram=None, zbits=(True, True, True)):
     """What the battle-start draw keeps (studio/fxpick.py = surface_pick.inc, fxpick-test):
-    (weather, [effects], rain.inc on), or None for a new draw (rt_seed is the calculator's)."""
+    (weather, [effects], rain.inc on), or None for a new draw (rt_seed is the calculator's).
+    ram: the draw's RAM rule (fxpick.ram_model on the battle's hole, fx_worst.avail)."""
     if force:
         return None, [force], False
     if design == 0:
@@ -127,7 +134,8 @@ def expected(m, opt, design, force=None):
         rain = orig >= 2 and not opt & 15 or w in (P.RAIN, P.STORM)
         return (P.fx.WEATHERS[w] if w is not None else None), [str(i) for i in own], rain
     w, picks, rain, _ = P.pick(P.pool(m), P.table(), set(P.forbidden()), opt & 15, opt >> 4 & 3, P.seed_of(design, m),
-                               orig, {cat.index(i) for i in P.OWN_RAIN}, None, opt >> 6, P.night_map(m))
+                               orig, {cat.index(i) for i in P.OWN_RAIN}, None, opt >> 6, P.night_map(m),
+                               None, ram, zbits)
     return (None if w is None else P.fx.WEATHERS[w]), [cat[e['fx']] for e in picks], rain
 
 
@@ -235,9 +243,16 @@ def main():
     for t in th:
         t.join()
     rows = []
+    import fx_worst
+    b = None if a.state else fx_worst.battle(out / 'data' / ('ff%sd.bin' % trial.PREFIX))
     for n, r in res.items():
         opt, design, what, force = (plan[n] + (None,))[:4]
-        want = expected(a.map, opt, design, force)
+        ram, zb = None, (True, True, True)
+        if b is not None and (r.get('layer') or {}).get('avail'):   # the draw keeps to what fits
+            import fxpick as P                                       # the RAM it read
+            ram = P.ram_model(a.map, r['layer']['avail'], nw=b['nw'])
+            zb = (True, bool(b['block'][2] | b['block'][3]), bool(b['block'][4] | b['block'][5]))
+        want = expected(a.map, opt, design, force, ram, zb)
         r['expected'] = want
         if 'error' in r:
             fails.append('%s: %s' % (n, r['error']))

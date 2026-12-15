@@ -20,8 +20,13 @@ frame (ram-check's state), one common moment (Ramza's first menu, no layer), the
 variants, each in its own server, each held to the target:
 
   sans     Weather clear and Design "the map's own" (Gariland has none): no layer
-  combo    the day draw that costs the most within fxpick.LIMIT_K over every Weather and
-           fixed Design: the one that "just passes"
+  combo    the catalogue's costliest draw on Gariland (fx_worst.py: every set the engine can
+           draw, the Settings that make it), among those a fixed Design makes and that install
+           whole in the battle's heap hole: the one that "just passes"
+
+The target is keyed by the catalogue (fx_worst.key: the chapter's SURF_FX blocks and the pick
+tables) and the combo's set: after a change of either, the check says the target is STALE and
+exits 3 without comparing the combo's pace (sans, which draws nothing, is still held).
 
 The scenario, keys held HOLD frames (a human press):
   1. [ESC] out of the menu, the cursor up over the tiles
@@ -82,20 +87,12 @@ SLOWER = 1.10                # a latency or an AI phase: at most 10 % over the t
 ARROWS = ('UP', 'RIGHT', 'DOWN', 'LEFT')
 
 
-def heaviest(m):
-    """(fx_opt, design, [effects], cost k) of the costliest day draw within LIMIT_K on map m."""
-    import fxpick as P
-    cat, tab, pool, bad = P.catalogue(), P.table(), P.pool(m), set(P.forbidden())
-    own = {cat.index(i) for i in P.OWN_RAIN}
-    best = None
-    for weather in range(len(P.fx.WEATHERS) + 1):
-        opt = weather | 1 << 6
-        for design in range(2, 8):
-            _, picks, _, _ = P.pick(pool, tab, bad, weather, 0, P.seed_of(design, m), 0, own, None, 1, P.night_map(m))
-            cost = sum(e['cost'] for e in picks)
-            if cost <= P.LIMIT_K and (best is None or cost > best[3]):
-                best = (opt, design, [cat[e['fx']] for e in picks], cost)
-    return best
+def heaviest(spec, hole):
+    """(fx_opt, design, [effects], cost k, fx_worst.forced): the costliest draw a fixed Design
+    makes on Gariland, among those that install whole in the battle's hole (fx_worst.py)."""
+    import fx_worst
+    f = fx_worst.forced(spec, 'g', 'cost', hole)
+    return f['fx_opt'], f['design'], f['ids'], f['cost_k'], f
 
 
 def options(emu, opt, design):
@@ -543,7 +540,13 @@ def main():
     base = a.keep / 'menu-base.t3s'
     # the walk's tile stays the one the target was played with (another walk is another run)
     target = json.loads(a.baseline.read_text()) if a.baseline.exists() else {}
-    combo = heaviest(MAP)
+    probe = t3.Emu.start(str(state))         # the heap hole the layer is installed in
+    try:
+        probe.find_state()
+        hole = __import__('fx_worst').hole(probe)
+    finally:
+        probe.stop()
+    combo = heaviest(a.spec, hole)
     dest = base_state(str(state), base, key[:8], (1 | 1 << 6, 1), target.get('walk_to'))
     image = L.surf_image_bytes()
     plan = {'sans': (1 | 1 << 6, 1), 'combo': combo[:2]}
@@ -570,19 +573,29 @@ def main():
         if fails:
             return 1
         a.save_baseline.write_text(json.dumps(dict(variants=res, walk_to=dest, hold=HOLD, map=MAP, core=key,
-                                                   effects=combo[2]), indent=1) + '\n')
+                                                   catalogue=combo[4]['key'], effects=combo[2], cost_k=combo[3],
+                                                   settable=combo[4]['settable'], hole=hole), indent=1) + '\n')
         print('fluidity: target written to %s' % a.save_baseline)
         return 0
     if target.get('hold') != HOLD or target.get('map') != MAP:
         print('FAIL the target was played with another scenario (hold %s, map %s): save it again' % (target.get('hold'), target.get('map')))
         return 1
-    fails = rules(res, combo, target)
+    import fx_worst
+    old = fx_worst.stale(target, combo[4], 'fluidity target')
+    fails = rules(res, combo, target, against_target=not old)
+    if old:                                   # the combo measured another draw: sans alone is held
+        fails += against('sans', res['sans'], target['variants']['sans'])
     (a.keep / 'result.json').write_text(json.dumps(dict(map=MAP, walk_to=dest, hold=HOLD, combo=dict(
-        fx_opt=combo[0], design=combo[1], effects=combo[2], cost_k=combo[3]), target=target, variants=res), indent=1) + '\n')
+        fx_opt=combo[0], design=combo[1], effects=combo[2], cost_k=combo[3], catalogue=combo[4]['key'],
+        worst=combo[4]['worst'], hole=hole), target=target, variants=res), indent=1) + '\n')
     for f in fails:
         print('FAIL', f)
-    print('fluidity: Gariland with %s (%dk of %dk): %s' % ('+'.join(combo[2]), combo[3], __import__('fxpick').LIMIT_K,
-          'no more than 10 % slower than the target build' if not fails else '%d failure(s)' % len(fails)))
+    print('fluidity: Gariland with %s (%dk of %dk; every draw\'s costliest %s, %dk): %s'
+          % ('+'.join(combo[2]), combo[3], __import__('fxpick').LIMIT_K, '+'.join(combo[4]['worst']['ids']),
+             combo[4]['worst']['cost_k'], 'no more than 10 % slower than the target build' if not fails else '%d failure(s)' % len(fails)))
+    if old:
+        print('STALE', old)
+        return 1 if fails else 3
     return 1 if fails else 0
 
 
