@@ -33,9 +33,13 @@ active camera data399,328 ->158,468 bytes.
 Textured rotations and disabled attack images are removed; canonical text, compact
 names, shared blade frames and compressed inspection fixtures retain the same art.
 
+Camera research builds (this paragraph and the next), not the campaign: the shipped
+battle has no perspective, fixed inspection, cinematic camera or textured turn (`fft.h`
+refuses `FFT_EXPLORATION` in a chapter build); its F1/F5 turns animate in native low poly,
+then show the destination's baked C2 view ([current/maps.md](current/maps.md)).
 [CATALOG camera configuration](history/CONFIGURATION.md): `make camera-config` adds a paused
 menu with two perspective choices: close/wide and textured/filled untextured mesh.
-Defaults are wide and textured. F1/F5 always animate in native160x100 low poly,
+That build's defaults are wide and textured. F1/F5 always animate in native160x100 low poly,
 with [live height contours](TURN_EDGES.md) for readable relief;
 textured rotations and their banks are retired. PC F4 opens the menu; APPS retains
 the turn list. The native interactive review and484-picture PC/TI check are under
@@ -442,8 +446,8 @@ and never committed: without the disc the game does not build. `art.h` is ours a
   birthday and zodiac, the random items among those of the unit's level), then the stats
   computed from the raw ones, the job's multipliers and the equipment, in 32-bit integers
   (once per battle). Checked against the original: `RE_NOTES.md` § The battle's units.
-- **Rotation.** Three frames between two views, drawn at half resolution (80 x 50, doubled)
-  as polygons projected at 22.5, 45 and 67.5 degrees around the cursor tile, sorted by
+- **Rotation.** Three frames between two views, drawn at native 160 x 100 in the battle
+  (`FFT_TURN_LOWPOLY_NATIVE`, `fft.h`; other builds draw 80 x 50, doubled) as polygons projected at 22.5, 45 and 67.5 degrees around the cursor tile, sorted by
   depth (counting sort), only the faces towards the camera, units on top; the cursor tile stays
   where it was on screen and the camera eases back afterwards. The 45-degree entries of the
   sine table equal the cardinal projection exactly (6 x 256), so the last frame meets the

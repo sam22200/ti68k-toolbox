@@ -26,7 +26,9 @@
 // with no slack, which is the same footing as Orbonne's 8 bytes. The cost is 32 bytes of
 // the battle's RAM, measured live against the worst case: the Zeklaus 13-unit diagnostic
 // has 436 free (history/campaign/INSTALLED_RAM_ABI99.md), so 404 remain. Slums in Dorter, over by
-// 408, was refused the same trade: it would have left 28.
+// 408, was refused the same trade: it would have left 28. (Those are ABI99 figures; since
+// 2026-12-14 a battle starts with 14,112 / 13,112 free at Orbonne / Gariland,
+// campaign/RESIDENT_BUDGET.md; Zeklaus not re-measured.)
 #define FFT_CORE_DEPTH_MAX 18520U
 // The companion image's block (campaign/COMPANION.md), reserved at battle start whatever its
 // current size: tools/module.py refuses a bigger image, fft.c a bigger loaded one. Raise it

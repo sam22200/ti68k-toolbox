@@ -37,7 +37,7 @@ sprite bank, runtime resizing or handwritten assembly.
 `save_slots.h` names `ffsave1`, `ffsave2`, `ffsave3`. A six-byte `ffslot` selector
 contains `FSL1`, slot1..3 and a reserved zero. Without a valid selector, existing
 callers retain `ffsave`. `save.h` routes battle, scenes, management and world map
-through this same selector; payloads remain FSV3,3138bytes. The supervisor reads
+through this same selector; payloads were FSV3,3138bytes then, FSV9 4,684 bytes today (`save_types.h`). The supervisor reads
 the matching metadata before choosing its resume point.
 
 The title treats a readable legacy `ffsave` as Data1 only when no supported slot1 record exists.

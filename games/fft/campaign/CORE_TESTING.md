@@ -1339,6 +1339,11 @@ as a regression of whatever touched the core, and confirm by rebuilding HEAD.
 
 ## `auto-battle-test` does not terminate -- 2026-11-26
 
+Superseded 2026-11-27: the cause was the demo's AI never trying an Attack (`bc90234`,
+`6ba08ca`); with it back the auto-battle ends after 14,439 frames, under the original
+24,000-frame cap (`6e6212c`, `test_autobattle.c`; the 120,000 cap of `5e3dcfd` was
+reverted the same day). Not re-run here. Kept as the 2026-11-26 record.
+
 `make -C games/fft test` begins with `auto-battle-test`, and
 `x/auto-battle/test x/auto-battle/menu.png` spins at 100% CPU without ending:
 observed at 23 minutes, then reproduced on a **baseline** build (`map.h`, `art.h`

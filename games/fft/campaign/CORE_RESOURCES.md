@@ -5,10 +5,9 @@ supersedes the unmeasured part proposal below. Complete sprites remain the
 combat default: fixed-row two/three parts enlarge the native30 corpus and
 increase native preparation13..15%. No generic-body/head replacement has a
 visual verdict or counted saving. Actual scene-pose pruning remains authoring.
-The user allows optional wardrobes only below50KB total. Ramza+Delita measure
-45808 body bytes /47232 with portrait/reference allowances in the extended
-control; budget50000 and recheck final required poses. Other costumes remain
-canonical; all six outfit candidates exceed the cap. No installed bank changes.
+The user then dropped optional wardrobes: one canonical body per person, Ramza
+and Delita included (CAMPAIGN_PACK_REPORT.md, Decisions); their measured45808
+body bytes /47232 are free budget, not an allowance. No installed bank changes.
 
 Accepted pack/scene policy (user2026-11-24): retain eight main packs (I whole,
 II split after Goug, III after Orbonne, IV after Bethla and after Igros).

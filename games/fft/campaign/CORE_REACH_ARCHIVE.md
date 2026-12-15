@@ -4,7 +4,9 @@ A follow-up to the R4 decision below: the colour planes are **cut into bands and
 compressed**, and the engine decodes the band it needs into a small cache instead
 of reading raw bytes in place. Measured on the four Gariland and the four Orbonne
 views: **89,713 -> 54,405** and **86,478 -> 52,036 bytes, 69,750 saved**, for
-5,120 bytes of RAM and a frame cost measured below. `make check` passes its 62
+a band cache of 2,816 bytes of RAM (two slots of 1,408 bytes, 16 rows of 44,
+`fft.c` `FFT_BAND_SLOTS`; four slots, 5,120 bytes, until 2026-12-11, below) and a
+frame cost measured below. `make check` passes its 62
 replays with the same checksums and state hashes; `make packages` ships the core
 at 726,128 and chapter 1 at 225,394 transport bytes (the core grows 814 bytes for
 the cache).
@@ -109,7 +111,7 @@ A decode costs **38,800 cycles** (1,280 bytes at 30.3 c/o). Measured on the
 
 | slots | cache RAM | decodes | cycles | fits? |
 |---:|---:|---:|---:|---|
-| 4 | 5,120 | 28 | 1,149,614 | yes (shipping) |
+| 4 | 5,120 | 28 | 1,149,614 | yes (shipping until 2026-12-11; now 2 x 1,408) |
 | 6 | 7,680 | 15 | 610,872 | 1,926 bytes of margin left |
 | 8 | 10,240 | 7 | 281,674 | no, over the 9,600 block |
 | 13 | 16,640 | 0 | 0 | no |

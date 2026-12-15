@@ -93,6 +93,8 @@ FGS1/SGE1/FCD3, FSV3 and State/Work fields are unchanged. Modules are rebuilt
 because the shared C translation unit changed. The native fixture exercises
 the rebuilt bank and actual hit/reward callbacks.
 
+Superseded: Unit 116, State 2,282, FSV9 Save 4,684 today (tigcc `sizeof`, 2026-12-15);
+the paragraph below is the 2026-10-25 record.
 The unchanged layout's previous native figures (Work45514, Unit80, State1586,
 Save3138, five Gariland blocks116094) are referenced from CORE_MAP_PROFILE,
 not presented as freshly measured heap high-water. Code/stack residency can

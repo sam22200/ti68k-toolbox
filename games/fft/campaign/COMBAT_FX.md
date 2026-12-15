@@ -1425,6 +1425,9 @@ step takes that as its ceiling now, not 360,000.
 
 ## IT STARTS. The layer runs in a real battle (2026-12-01)
 
+Superseded: `AC_N` is 32 (`actors.h`, commit 6a2b431, 2026-12-12) and `MOD_ZONE` 9,900
+(`campaign/zone_baseline.json`, 2026-12-13); kept as the 2026-12-01 record.
+
 Measured in TiEmu on a Titanium with HW3Patch, Gariland entered by
 `fftbat(261)` from a core installed on the clean `hw3` state. The menu is up,
 every block is allocated, 68 blocks and 237,568 bytes:
@@ -1444,6 +1447,9 @@ Three things got it there, and the order is the finding:
    with "need 97 KB, free 96 KB", 26 with "need 99, free 96", 13 started.
 
 ## IT STARTS AGAIN, with the wash in the image (2026-12-02)
+
+Superseded: `MOD_ZONE` is 9,900 (`campaign/zone_baseline.json`, 2026-12-13) and `AC_N` 32
+(`actors.h`); kept as the 2026-12-02 record.
 
 The resident grew ~2,500 bytes over the `perf(fft)` run that followed the entry
 above, and the campaign battle stopped starting -- on `main`, with or without

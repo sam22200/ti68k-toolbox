@@ -349,7 +349,7 @@ copied in by the resident's door only when the battle's draw keeps them.
   `'FSP1'`, first part, count, the tables' offset, an offset a part; a part: entry, RAM
   size, stored size, its bytes (the trailing zeros, its statics, left out). **93,662 bytes**
   of archive (64,784 + 28,878): under the 100 KB the user set, close to it (71,174 since the
-  sprite part, 2026-12-14 below).
+  sprite part, 2026-12-14 below; 85,868 in the core now, [SURFACE_FX_REPORT.md](SURFACE_FX_REPORT.md)).
 - **The door** (`surface_door.inc`): op 1 answers bit 3 when the draw is wanted -- the door
   copies part 7 (`surface_pick.inc`, 2,342 bytes) in, op 6 draws, the part is freed before
   the block is made -- then bit 2 when parts are wanted: op 3 lists them, each is copied
@@ -481,7 +481,9 @@ real AMS (ti3ds-pc, `ram-check`, `check_fx_limits.py` and its `--each` on Garila
   the block is sized before the view is known. Without it the same 74 effects ran, with
   0.13 fps less on average and 1.2 fps less at worst, so it stays. Sizing the block from a
   per-map offline maximum of the tiles kept would turn it into ~640 bytes at Gariland.
-- **Archive**: `ffsurf1` 64,570 + `ffsurf2` 6,644 = 71,214 bytes.
+- **Archive**: `ffsurf1` 64,570 + `ffsurf2` 6,644 = 71,214 bytes. Superseded: 85,868 bytes in
+  the core (`ffsurf1` 64,676 + `ffsurf2` 13,310 + base image 7,882,
+  [SURFACE_FX_REPORT.md](SURFACE_FX_REPORT.md)); kept as the 2026-12-14 record.
 
 ## Night water: dark grey, the moon and clouds only (2026-12-14)
 

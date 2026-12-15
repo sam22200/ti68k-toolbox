@@ -138,7 +138,8 @@ There is no extra graphics bank, allocation, persistent state or overlay ABI
 change. Shared headers are build dependencies of the affected core and modules.
 
 Deployment now has two explicit choices: Start Battle and Return, opened by [alpha]
-([diamond] opens the unit's sheet since 2026-12-06, 3DS KCK_06). UP/DOWN wrap
+([MODE]/[APPS] open the unit's sheet, [diamond] picks the unit on the cursor's tile:
+`deploy.c`, 2026-12-09, 3DS KCK_06). UP/DOWN wrap
 between them; ENTER/2nd confirms the selected choice, SHIFT/ESC returns without
 saving. A note ("Tile occupied"...) sits over the plate, never over the grid, and the
 [2nd]/[ENTER]/[shift]/[ESC] that closes it does nothing else (3DS KCK_05). The existing

@@ -29,18 +29,19 @@ RAM, archive and resident-program budgets belong to the campaign domain ([campai
   `campaign/zone_baseline.json`). Images reach the core through the `ModCtx` table (`module.h`).
   A module never calls another module: the core dispatches. PC builds link everything, so PC = TI
   replays check the modules.
-- `MOD_ABI` **100** (`module.h`); `MOD_SIG` hashes the State/Work/ModCtx/Save/BattleBag sizes, and
+- `MOD_ABI` **101** (`module.h`, 2026-12-15); `MOD_SIG` hashes the State/Work/ModCtx/Save/BattleBag sizes, and
   a bank built for another ABI is refused before it runs. Changing any of those sizes bumps the ABI.
 - 34 module ids (`fft.h`, `MOD_COUNT` 35): TURN 1, SCREENS 2, BEATS 3, SAVE 4, FORMULA 5,
-  AI_SETUP 6, RESULTS 7, ORDER 8, ACTION 9, COMMAND 10, RESPONSE 11, TARGETS 12, AREA_AI 13,
-  AREA_UI 14, SCENARIO 15, PARTY 16, PERFORMANCE 17, MOVEMENT 18, EQUIPMENT 19, COMBAT 20,
+  AREA_UI 6, RESULTS 7, ORDER 8, ACTION 9, COMMAND 10, RESPONSE 11, TARGETS 12, AREA_AI 13,
+  AI_SETUP 14, SCENARIO 15, PARTY 16, PERFORMANCE 17, MOVEMENT 18, EQUIPMENT 19, COMBAT 20,
   NATURE 21, WEAPON 22, STATUS 23, PLANNER 24, AI_PREP 25, RESOURCES 26, COMPANION 27,
   SAVE_READER 28, FX 29, BODY 30, MASTERY 31, SURF 32, CONFIG 33, NUMBERS 34. COMPANION, BODY
   and SAVE_READER share the companion block (`FFT_CORE_COMPANION_MAX` 9,512 B), not the zone.
 - Layout frozen in `campaign/packages/core-contract.json` (ABI99, 2026-11-25): Unit 116, State
   2,278, Work 37,790, ModCtx 400, Save 4,684 (FSV9), 42 actor frames, 6 actor banks.
-  The code has moved on: `module.h` is at ABI100 (MOD_SURF, State keeps the DEBUG page's
-  forcing) and the actor cache is back to 32 frames (`AC_N`, `actors.h`, 2026-12-11), so the
+  The code has moved on: `module.h` is at ABI101 (ABI100: MOD_SURF, State keeps the DEBUG
+  page's forcing; ABI101: AREA_UI and AI_SETUP swap ids), State is 2,282 (tigcc `sizeof`)
+  and the actor cache is back to 32 frames (`AC_N`, `actors.h`, 2026-12-11), so the
   contract is stale until refrozen: check `sizeof` before quoting a size.
 - Job, item and ability tables are shared archived banks (FCJ catalogue `ffcj`, reference:
   [../campaign/ABILITIES.md](../campaign/ABILITIES.md)): 512 primary ability IDs, 16-bit `AbId`.

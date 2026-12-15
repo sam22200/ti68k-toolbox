@@ -191,8 +191,7 @@ Scene poses (Teta's greeting, Alma kneeling...) are EVTCHR frames (`EVENT/EVTCHR
 distinct EVTCHR frames (26 banks) + 26 battle frames beyond the 30 poses: **100,947 bytes**
 at 161 a frame, now a ledger line. Upper variant (77 frames wider than 27 px doubled)
 113,344; directional stands of 28 bodies not counted (140 frames, 22,540 bytes). Not
-ripped yet. Details per body: CHAPTER1_EVENT_POSES_FX.md §1. Its §2-3 (effect rate 1,200,
-margins 421,434 / 176,487) are superseded by EFFECT_PLAN and BUDGET_LEDGER.
+ripped yet. Details per body: CHAPTER1_EVENT_POSES_FX.md §1 (its §2-3 are marked superseded).
 
 ## History
 

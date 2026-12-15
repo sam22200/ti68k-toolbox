@@ -1,5 +1,11 @@
 # One engine for every chapter
 
+Superseded figures: today `MOD_ABI` 101 (`module.h`, 2026-12-15), 35 image ids
+(`MOD_COUNT`, `fft.h`), zone 9,900 (`zone_baseline.json`), actor cache 32 frames
+(`AC_N`, `actors.h`, 2026-12-11), FSV9 Save 4,684 (`save_types.h`); current state in
+[../current/battle-core.md](../current/battle-core.md). The dated entries below are
+kept as their records.
+
 Named-objective update (2026-11-13): [OBJECTIVES.md](OBJECTIVES.md) describes
 optional chapter-wide FGO1. RESOURCES26/op15 validates/binds explicit slot/name
 goals after PARTY setup and returns before ORDER8 checks outcomes. Direct

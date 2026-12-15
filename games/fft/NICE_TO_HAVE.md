@@ -11,7 +11,9 @@ we have it. **What the audit found already implemented is listed at the bottom**
 so a question asked once is not asked again.
 
 The two hard constraints decide everything below: the battle is short of RAM
-(436 free bytes on the Zeklaus 13-unit diagnostic, `history/campaign/INSTALLED_RAM_ABI99.md`)
+(436 free bytes on the Zeklaus 13-unit diagnostic, `history/campaign/INSTALLED_RAM_ABI99.md`,
+ABI99; since 2026-12-14 a battle starts with 14,112 / 13,112 free at Orbonne / Gariland,
+`campaign/RESIDENT_BUDGET.md`, Zeklaus not re-measured)
 and short of program bytes. A feature that needs a new `State` field moves the
 ABI and needs a rebuilt core.
 
@@ -142,7 +144,9 @@ original keeps had disappeared. With the extension reverted it agrees again on
 
 **So the cost is real after all**: more link slots per node, which is
 `NAV_ENVELOPE` and therefore RAM, against the 404 bytes the Zeklaus 13-unit
-diagnostic leaves. The formula and the geometry are done and cross-checked
+diagnostic was projected to leave once North Wall of Bethla's +32 depth bytes were
+admitted (436 free / 430 contiguous measured on ABI99, `history/campaign/INSTALLED_RAM_ABI99.md`;
+not re-measured since the 2026-12-14 gains above). The formula and the geometry are done and cross-checked
 (`core-long-jump-check`); what is missing is room no one has.
 
 ---
