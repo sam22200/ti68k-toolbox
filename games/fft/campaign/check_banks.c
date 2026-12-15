@@ -34,68 +34,30 @@ static void check(u16 got,u16 want,u16 line)
 static ModCtx expected;
 static void expected_context(void)
 {
-    ModCtx *c=&expected;memset(c,0,sizeof *c);c->sig=MOD_SIG;
-        c->map_w = map_w; c->map_h = map_h; c->map_n = map_n; c->unit_count = encounter_units;
-        c->sc_h = sc_h; c->sc_top = sc_top;
-        c->sc_bytes=sc_bytes;c->sc_plane=sc_plane;
-        c->state = &st; c->w = W; c->abilities = abilities; c->map_tiles = map_tiles;
-        c->contour_gfx = contour_gfx; c->cdesc = cdesc;
-        c->views=views;c->highlight_seq=&hl_seq;
-#ifdef FFT_CHAPTER
-        c->ctx_body_gfx=body_gfx;          // vbuf/vplane: only the companion, per call
-        c->ctx_unit_flash=unit_flash;c->ctx_unit_in_water=unit_in_water;c->ctx_unit_pose=unit_pose;
-#endif
-        c->rand15 = rand15; c->known = known; c->spread_start = spread_start; c->spread_go = spread_go;
-        // module_defaults.inc binds these three as well; the check had not
-        // followed, so every context compared unequal on them.
-        c->known2=known2;c->known_cmd=known_cmd;c->status_header=status_header;
-        c->bfs = bfs;
-        c->charge_query=charge_query;c->skill_cost=skill_cost;
-        c->magic_amount=magic_amount;
-        c->magic_heal=magic_heal;
-        c->skill_kind=skill_kind;
-        c->magic_hit=magic_hit;c->special=special;c->target_query=target_query;
-        c->weapon_amount=weapon_amount;c->knockback=knockback;
-        c->zodiac_xa = zodiac_xa; c->tile_at = tile_at;
-        c->node_at=node_at;c->unit_place=unit_place;c->unit_at_cell=unit_at_cell;c->cursor_place=cursor_place;
-        c->D=&D;c->rt_light = &rt_light; c->rt_dark = &rt_dark; c->world_of=world_of;c->view_of = view_of;
-        c->scene_x = scene_x; c->scene_y = scene_y;c->draw_unit_covered=draw_unit_covered;
-        c->ui_width=ui_width;c->scene_l = &scene_l; c->items = items; c->ui_text = ui_text; c->put_s = put_s; c->put_n = put_n;
-        c->unit_name = unit_name; c->text_into = text_into;
-        c->unit_card_battle=unit_card_battle;c->area_paint=area_paint;
-        c->draw_hand = draw_hand; c->copy_box = copy_box; c->draw_rect = draw_rect;
-        c->draw_text = draw_text; c->job_level = job_level;
-        c->hand_weapon = hand_weapon; c->restore_ability = restore_ability;   // shared resident helpers (ABI 46)
-#ifdef FFT_CHAPTER
-        c->opening_story = &opening_story; c->pgfx = &pgfx;
-        c->can_use=can_use; // pure resident eligibility, replacing the unused opening_after slot
-#endif
-#ifdef FFT_ACTOR_BANK
-        c->actor_frame = actor_frame;
-#endif
-        c->cover = cover; c->ensure_scene = ensure_scene; c->copy_view = copy_view;
-        c->unit_feet = unit_feet; c->unit_direction = unit_direction; c->draw_sprite = draw_sprite;
-        c->rt_keys = &rt_keys; c->rt_prev = &rt_prev; c->scene_rot = &scene_rot; c->vbuf_rot = &vbuf_rot;
-        c->cgfx = cgfx;
-        c->ranged_reach = ranged_reach; c->rt_load = rt_load; c->rt_save = rt_save; c->rt_file = rt_file;
-        c->jobs = jobs; c->unit_defs = unit_defs; c->common = common; c->charge_ticks = charge_ticks;
-        c->igfx = igfx; c->flow_bank=flow_bank;c->flow_ui=flow_ui;c->rt_seed = &rt_seed;
-        c->load_save = module_save_load;
-        c->divsi3 = __divsi3; c->mulsi3 = __mulsi3;
-        c->udivsi3=__udivsi3;
+    // The contract is module_defaults.inc (the resident callbacks) plus the map, State
+    // and asset pointers mod_install refreshes. A hand copy of the template here fell
+    // behind it (status_header, the attack/punch callbacks) and stopped compiling.
+    ModCtx *c=&expected;memcpy(c,&mod_defaults,sizeof *c);
+    c->map_w=map_w;c->map_h=map_h;c->map_n=map_n;c->unit_count=encounter_units;
+    c->sc_h=sc_h;c->sc_top=sc_top;c->sc_bytes=sc_bytes;c->sc_plane=sc_plane;
+    c->state=&st;c->w=W;c->abilities=abilities;c->map_tiles=map_tiles;
+    c->contour_gfx=contour_gfx;c->cdesc=cdesc;c->items=items;c->cgfx=cgfx;
+    c->jobs=jobs;c->unit_defs=unit_defs;c->common=common;c->charge_ticks=charge_ticks;
+    c->igfx=igfx;c->flow_bank=flow_bank;c->flow_ui=flow_ui;
 }
 static void bindings(void)
 {
     u8 id,pass;u32 seed=rng32;u16 size;const u8 *bank;
     u8 actual_w=map_w,actual_h=map_h,actual_units=encounter_units;
     u16 actual_n=map_n;s16 actual_sc_h=sc_h,actual_sc_top=sc_top;
-    CHECK(sizeof mod_images,4*MOD_COUNT);CHECK(sizeof expected,400);  // ModCtx grew from 384
+    CHECK(sizeof mod_images,4*MOD_COUNT);CHECK(sizeof expected,434);  // ModCtx grew from 384, then 400
     for(pass=0;pass<2;pass++){
         if(pass){map_w=1;map_h=1;map_n=1;encounter_units=13;sc_h=200;sc_top=1;}
         expected_context();
         for(id=0;id<MOD_SAVE_READER;id++){   // zone images; the companion has its own block
+            ModCtx *c;
             if(id==MOD_COMPANION)continue;
-            ModCtx *c;ZB(61);mod_call(id,255,0);ZE(61);c=mod_context(id);
+            ZB(61);mod_call(id,255,0);ZE(61);c=mod_context(id);
             CHECK(mod_id,id+1);
             CHECK(memcmp(c,&expected,sizeof expected)==0,1);
             CHECK(rng32==seed,1);
