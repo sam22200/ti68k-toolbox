@@ -110,7 +110,8 @@ boundaries (**2B7ED894**) and actual PC/sanitizer title Save/Continue, map/
 management child reentry, hatch without reroll, full16-party rejection, a two-
 leg original-route/reverse fixture, held input, dismissal/default No and failed-
 write retry. Integrated egg/menu/confirmation/date pixels remain9C07/AA1B/
-E3DF/EAAA. Three real consecutive-fight Save/decline/defeat/Continue flows and
+E3DF/1921 (the map date was EAAA before the War Funds plate; re-approved
+2026-12-15). Three real consecutive-fight Save/decline/defeat/Continue flows and
 the251-check story-choice regression still pass with current title children.
 
 Ten bounded PC/Unicorn2.1.4 cases execute the hash-verified original MIPS daily

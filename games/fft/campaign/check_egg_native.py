@@ -9,12 +9,12 @@ from check_flow import HERE,ROOT,data_links,fixture,run
 
 def main():
     out=HERE/'x/eggs/native-render';out.mkdir(parents=True,exist_ok=True)
-    source=HERE/'x/eggs/shipping';rows=[]
+    source=HERE/'data';rows=[]   # the shipped banks (x/eggs/shipping is no longer built)
     initial=bytearray(fixture()[:3918])   # the shared prefix; this check writes its own world tail
     initial[4]|=2;initial[36]=8;initial[37]=7
     parent=bytearray(initial[470:646]);parent[0:5]=bytes((95,255,3,250,42));initial[294+7*176:294+8*176]=parent
     initial=b'FSV8'+bytes(initial[4:])+bytes((1,1,0,0))+bytes(65)+bytes((0,0,0,1,0))+bytes(32)
-    for label,flags,cases in [('manage',[],[(0,0x9c07),(1,0xaa1b),(2,0xe3df)]),('map',['-DEGG_MAP'],[(0,0xeaaa),(1,None)])]:
+    for label,flags,cases in [('manage',[],[(0,0x9c07),(1,0xaa1b),(2,0xe3df)]),('map',['-DEGG_MAP'],[(0,0x1921),(1,None)])]:
         common=[*flags,HERE/'check_egg_render.c',ROOT/'runtime/core/rt_core.c']
         (out/(label+'-build.log')).write_text(run([ROOT/'tools/bin/ti-cc','-DRT_CYCLES','-o',out/label,*common,
             ROOT/'lib/unpack68k.s',ROOT/'tools/extgraph/lib/tilemap.a']))
