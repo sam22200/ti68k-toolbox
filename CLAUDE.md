@@ -89,6 +89,7 @@ ti-card HEAD --metrics R --film # the card of a commit/merge: numbers before/aft
 ti-push [NAME]                  # "pousse le build à tester": TiEmu restarted on a test state made on ti3ds-pc
                                 # (no NAME: the list; FFT's set: make -C games/fft/campaign test-states)
 make -C games/fft/campaign tiemu-vs-ti3ds  # same actions on TiEmu (Xvfb :99) and ti3ds-pc: same battle? (~2.5 min)
+make -C games/fft/campaign ship-gate       # the merge result before any push to main: red = no push (ti-commit step 10, ~11 min)
 ti-view --purge --dry-run       # captures older than 7 days in scratchpads and games' x/ (the server: --auto-purge 7)
 ti-cycles [--arg N] [--png F] name.89z   # the program on the PC: datasheet cycles per zone (average, max), screen as PNG
 make xcheck                     # runtime game: TI binary under ti-cycles = PC headless, per scenario
