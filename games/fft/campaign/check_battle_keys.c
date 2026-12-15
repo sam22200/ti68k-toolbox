@@ -5,7 +5,11 @@
 #include "../../../runtime/platform-sw/rt_sw.h"
 #define FFT_CAMPAIGN_FLOW
 #define FFT_PRODUCTION_CORE
+#ifdef FFT_PROBE                        // the battle compiled once (../tools/probe_build.py)
+#include FFT_PROBE
+#else
 #include "battle.c"
+#endif
 
 static unsigned checks, failures;
 static void check(const char *w, int ok) { checks++; if (!ok) { failures++; printf("FAIL %s\n", w); } }

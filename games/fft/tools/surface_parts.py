@@ -185,10 +185,19 @@ def main():
             d = Path(tmp) / str(k)
             d.mkdir()
             return build(k, part_flags(k, fx, masks, num), d)
+        # the draw's part reads the final header (SURF_FX_SPR: which parts call the sprite
+        # part, known once they are built), so it is built last (2026-12-15: built with the
+        # first header, its RAM rule counted no sprite part and let sets past it)
+        pick = [k for k, (_, _, masks) in enumerate(parts, 1) if 'PICK' in masks]
         with ThreadPoolExecutor(8) as ex:
-            records = list(ex.map(one, enumerate(parts, 1)))
-    spr = {k for k, r in enumerate(records, 1) if r[3]}
-    write_changed(CAMPAIGN / 'data/surface_parts.h', header(parts, num, spr).encode())
+            records = dict(zip([k for k in range(1, len(parts) + 1) if k not in pick],
+                               ex.map(one, [kp for kp in enumerate(parts, 1) if kp[0] not in pick])))
+        spr = {k for k, r in records.items() if r[3]}
+        write_changed(CAMPAIGN / 'data/surface_parts.h', header(parts, num, spr).encode())
+        for k in pick:
+            records[k] = one((k, parts[k - 1]))
+            assert not records[k][3], 'the draw\'s part calls the sprite part'
+        records = [records[k] for k in range(1, len(parts) + 1)]
     records = [r[:3] for r in records]
     if a.report:
         for k, ((name, _, _), (_, size, stored)) in enumerate(zip(parts, records), 1):

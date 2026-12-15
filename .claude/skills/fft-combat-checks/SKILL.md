@@ -170,14 +170,25 @@ last confirmation — once the action has started it is too late, and
 | 4f3 | The water glints shine on every frame the cursor pans the camera (Gariland, 3DS bug 6651b142) | `make glints-pan-test` |
 | 4f4 | **The Move's dots read on the finished screen** (the user, 2026-12-14, Orbonne): in every view of Orbonne and Gariland, every pixel a reach dot owns (the nearest dot of a screen column) shows the dot, plain or inverted, outside the plate, the cursor and the active pointer; inverted where the scenery hides it (`ring_most_hidden`), plain in sight with no unit over it. Caught: dots lost under Agrias's and Gafgarion's heads (units drawn after the scene: redrawn over them), a terrace's dots inverted by hidden tiles in the same column (map order). Rain and glints off | `make move-dots-test` |
 | 4f5 | **The redrawn dots' 68000 = their C** (2026-12-15): `dots_blit.inc`'s asm, which draws the Move's dots again over the units on the TI, against the C the PC (and `move-dots-test`) runs: 500 random lists, every shift, plain and inverted, across every screen edge, both planes compared, under ti-cycles. ~2 s | `make -C games/fft dots-asm-test` |
-| 4g | The SHIPPED packages on the real AMS (ti3ds-pc, datasheet cycles): Orbonne as reported, a walk at real time (≥ 29 game updates per emulated second, B17), two minutes of AI battle against `ti3ds_baseline.json`, no AMS error, no stalled turn | `make real-check` |
+| 4g | The SHIPPED packages on the real AMS (ti3ds-pc, datasheet cycles): Orbonne as reported, a walk at real time (≥ 29 game updates per emulated second, B17), two minutes of AI battle under the costliest surface draw a fixed Design makes on Orbonne (forced from RAM, `campaign/fx_worst.py`) against `ti3ds_baseline.json`, no AMS error, no stalled turn | `make real-check` |
 | 4h | **The HUD answers at once** (the user, 2026-12-04: "dès les premières frames"): the Move rings on screen ≤ `RING_MAX` 16 emulated frames after ENTER (10-14; 26-36 when they waited for the scene), and the plate of the unit under the cursor whole, portrait and all, ≤ `PLATE_MAX` 8 frames after the cursor lands on it (3-5; ~40 when it was a part a frame). Both are read from RAM, never the LCD: the rings from Work's `ring_style`/`ring_y0`/`ring_y1` (set once the pass is patched to the screen), the plate from `pan_ok`/`pan_fk`. The cursor is set by RAM (`cx`/`cz`/`cursor_cell`), since the emulated keyboard drops a first arrow at times; a dropped ENTER is pressed again | `make real-check` (`ti3ds_check.py`: `ring_frames`, `plate_frames`) |
-| 4i | **Every battle map starts and plays in the calculator's RAM** (3DS report e0365ca8: the margin is the map's -- Orbonne starts with ~290 bytes of AMS heap free, Gariland ~900 -- so a change that fits one map stops another at "Not enough RAM"). The shipped packages walk the story through every battle the chapter's steps list (scenes skipped with [shift], deployment confirmed, each victory set in State), then each battle plays 20 emulated seconds AI against AI in its own server: heap at the first frame and lowest block in play against `campaign/ram_baseline.json` (over 512 bytes lost fails), no block under 128, no AMS error. RAM only: no screen, no log. **A new map needs nothing**: listed in its chapter's steps, it is walked. A deliberate RAM change rewrites the baseline (`--save-baseline`). Proved: 900 bytes taken from the heap and Gariland never starts | `make ram-check` (`ti3ds_ram.py`, ~12 s after packages) |
-| 4h2 | **No slower than the committed speed** (the user, 2026-12-14: first "la même réactivité que le build avant tous les effets", then that speed as the guard, "pas une baisse de plus de 5 ou 10 %"): Gariland on the shipped packages without a surface layer and with the costliest day set, each against its own numbers in `campaign/fluidity_baseline.json` (the committed code, saved 2026-12-15; 6a2b431 then 22fa453 before it, the latter played on uncommitted changes), at most 10 % slower (a frame at least) and 5 % fewer frames a second: the cursor over four enemies (plates), two quarter turns and the cursor right after each, the turn menu, the reach tiles, the walk, the next unit's plate after Wait, two AI turns and each action's start, the player's frames a second and dropped frames. Read from RAM. ~3 min, required before an FFT commit (ti-commit) | `make -C games/fft/campaign fluidity-check` |
+| 4i | **Every battle map starts and plays in the calculator's RAM** (3DS report e0365ca8: the margin is the map's -- Orbonne starts with ~290 bytes of AMS heap free, Gariland ~900 -- so a change that fits one map stops another at "Not enough RAM"). The shipped packages walk the story through every battle the chapter's steps list (scenes skipped with [shift], deployment confirmed, each victory set in State), then each battle plays 20 emulated seconds AI against AI in its own server: heap at the first frame and lowest block in play against `campaign/ram_baseline.json` (over 512 bytes lost fails), no block under 128, no AMS error. RAM only: no screen, no log. **A new map needs nothing**: listed in its chapter's steps, it is walked. Each battle plays under the biggest surface draw in RAM that a fixed Design makes, forced from RAM; its layer must keep that set whole. A deliberate RAM change rewrites the baseline (`--save-baseline`). Proved: 900 bytes taken from the heap and Gariland never starts | `make ram-check` (`ti3ds_ram.py`, ~2 min after packages) |
+| 4i2 | **Every surface draw installs whole** (2026-12-15: Gariland drew 11+58+68b, and 68b's part never came in, 1,394 bytes free for 1,314 + 256; no check saw it). `campaign/fx_worst.py` enumerates every set the engine can draw on each chapter battle: `surface_pick.inc` compiled for the PC, every option and seed. Each set must fit the battle's measured hole, the RAM counted as the draw counts it (`fxpick.ram_bytes`). The draw keeps to what fits (`SurfPickRam`), so a failure here means the engine and the Studio no longer share a model: the water tiles, a part's size, the block's layout. The PC model is not the engine: the draw's part once saw an older `surface_parts.h` (no sprite part counted) and C = Python still held, so `fx-limits-check` holds the calculator's own draw to fxpick's with the free block the engine read (`surf_job.avail`) | `make ram-check` (rule `install`); `make fxpick-test` (C = Python under the RAM rule); `make fx-limits-check` (engine = model on ti3ds-pc) |
+| 4h2 | **No slower than the committed speed** (the user, 2026-12-14: first "la même réactivité que le build avant tous les effets", then that speed as the guard, "pas une baisse de plus de 5 ou 10 %"): Gariland on the shipped packages without a surface layer and with the catalogue's costliest draw a fixed Design makes (`campaign/fx_worst.py`, forced from RAM), each against its own numbers in `campaign/fluidity_baseline.json` (the committed code, saved 2026-12-15; 6a2b431 then 22fa453 before it, the latter played on uncommitted changes), at most 10 % slower (a frame at least) and 5 % fewer frames a second: the cursor over four enemies (plates), two quarter turns and the cursor right after each, the turn menu, the reach tiles, the walk, the next unit's plate after Wait, two AI turns and each action's start, the player's frames a second and dropped frames. Read from RAM. ~3 min, required before an FFT commit (ti-commit) | `make -C games/fft/campaign fluidity-check` |
 | 4j | **Three whole Sweegy battles play exactly as before** (2026-12-11: a tile lookup left reading zeros in the PC builds sent every arc and direct shot through tile 0, and every check still passed -- the battles ended, just differently). Real MAP074 terrain (11x12, not Gariland's width), ENTD180 monsters, a victory and a defeat, with and without sanitizers; each battle's state digest, frame count and final save against `campaign/monster_battle_baseline.json`. The check had been stopping before the battle since FSV9 (its raw load wanted the new save size): it loads the FSV8 fixture through `save_load` now. Proved: the zero lookup restored, the baseline fails. A deliberate behaviour change rewrites it (`--save-baseline`) | `make chapter1-monster-battle-check` (`check_monster_battle.py`, ~80 s) |
-| ALL | **Before every commit that changes what the calculator runs** (C, asm, generated banks, build flags). Not run when no TI code changed: docs, plans, ledgers, PC-only tools (the user, 2026-12-04) | `make test-guard-j` (test + guard, 47 checks, each once, in parallel: ~2 min after a code change) or `make guard` (serial, ~4 min; includes real-check and ram-check) |
+| ALL | **Before every commit that changes what the calculator runs** (C, asm, generated banks, build flags). Not run when no TI code changed: docs, plans, ledgers, PC-only tools (the user, 2026-12-04) | `make test-guard-j` (test + guard, 52 checks, each once, in parallel: ~4-6 min after a code change on a loaded machine, inputs ~2 min then checks ~2-4 min) or `make guard` (serial, ~4 min; includes real-check and ram-check) |
 | 5 | The picture is really drawn, per ability | the film, step 3 |
 | 6 | The battle still allocates and draws on hardware | step 4 |
+
+## When the surface catalogue changes
+
+`fluidity-check`, `real-check` and `ram-check` force the catalogue's worst case (`campaign/fx_worst.py`).
+They save their targets under its key: a hash of the chapter's SURF_FX blocks and the pick tables,
+plus the forced set. A change of the catalogue (an effect added or repriced, a pool or a block)
+makes them say **STALE** (exit 3) instead of failing on pace or heap: the old target was
+measured on another draw. After review, regenerate each target with `--save-baseline`
+(`check_fluidity.py`, `ti3ds_check.py --worst`, `ti3ds_ram.py`), and show the before and after
+in the ti-card. `make fx-worst` prints what each battle is forced to.
 
 ## Running the suites in parallel
 
@@ -189,12 +200,39 @@ make's own database, builds the inputs SERIALLY, then runs only the checks with
 checks' binaries run one at a time under `$(RUN_LOCK)` (`flock`: they share
 `data/ffsave.sav`); the battle checks' data links are the shared `fxdata` target. In that
 mode the checks compile at `-O0` (with section garbage collection): 6 s instead of 15 s each,
-same verdicts, line for line (checked 2026-12-04). Measured: inputs ~21 s, checks ~28 s.
+same verdicts, line for line (checked 2026-12-04).
+
+**The battle is compiled once per flag set** (2026-12-15, `../tools/probe_build.py`): the
+seventeen checks that `#include` battle.c or gariland.c with the same flags and no hook of
+their own share one build of it, `x/probe/SET/` (PROBES in the Makefile: `ship` = SHIP_FX,
+`ship2` = SHIP_FX + `FFT_BAND_SLOTS=2`, `keep` = no `FFT_FX_BANKS`, `garfx` and `gar` for
+gariland.c). Each `probe-SET` builds `battle.a` (the game at those flags, every file-scope
+static made global by objcopy) and `battle.h` (the same translation unit as declarations: no
+bodies, no initializers, the macros after it); the check compiles against the header with the
+same flags and links the archive, ~0.2 s instead of ~6. Same code: the seventeen outputs were
+compared byte for byte, checksums included, with the old builds. The probes are built in the
+parallel phase (`PARALLEL_INPUTS`), after every input whose headers they read, and only when
+the battle's preprocessed text or the flags changed. A check whose `#define`s change the battle
+before its include (`GLINTS_HOOK`, `malloc`, `FFT_SURFACE`, `STATUS_BLIT`) keeps its own build.
+Measured on 17 checks, same load: 140 s of CPU -> 41 s (probes rebuilt), ~10 s -> ~8 s of wall
+time; the whole `test-guard-j` after a change to fft.c, 1,210 -> 1,034 s of CPU (load 12-35
+from other sessions). The parallel phase's wall time is no longer the compiles': it is
+`chapter1-monster-battle-check` (two ASan builds at `-O1`, 110-225 s, its 180 s compile timeout
+reached under load 35) and `fft-studio-test` (115-265 s).
+
+The inputs stay serial: the core banks' rule is grouped (`&:`), but `lzsa1-data` and
+`contour-assets` rewrite banks in place behind make's back and several inputs run sub-makes in
+`../opening` and `..` that would race. After a change to fft.c they take ~2 min (module.py and
+the opening banks the longest); the monster reviews, which rewrite their files only when they
+change, are touched after their recipe (they ran on every guard, ~60 s).
 
 **Every new check (test, guard or check target) is written to run in parallel** (the user,
 2026-12-04):
 - its inputs are its prerequisites (banks, headers, `| fxdata`), so the serial phase builds
   them; it never generates or rewrites a shared file in its recipe;
+- a battle check on a probe set's flags links that set (`probe-SET` as a prerequisite,
+  `$(call probe_cc,SET,x/qa/<name>,check_<name>.c)`, the `#ifdef FFT_PROBE` include of
+  check_fx_twice.c) rather than compiling the battle again;
 - its outputs are its own: a binary name and files no other check writes (`x/qa/<name>`);
 - its binary runs as `$(RUN_LOCK) ./x/qa/<name>` or `cd DIR && $(RUN_LOCK) ../x` when it
   reads or writes a shared directory (`data/`, `x/qa/fxdata`, saves);
