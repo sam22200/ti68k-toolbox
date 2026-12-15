@@ -123,6 +123,15 @@ def symbolize(prof, base, syms, size, roms=()):
     return out
 
 
+def entries(prof, base, syms):
+    """{function: executions of its first instruction} = its calls (ti3ds-pc's "hits", none from
+    an older server). resident_report.py reads them to tell a cold function from a hot one."""
+    if base is None or 'hits' not in prof:
+        return {}
+    at = {base + o: n for o, n in syms}
+    return {at[a]: h for a, h in prof['hits'] if a in at}
+
+
 def detail(fn, prof, ram, base, syms, frames, top=25):
     """The function's hottest instructions, with the relocated code disassembled from RAM."""
     import subprocess, tempfile
@@ -319,6 +328,7 @@ def main():
                                 if a.scroll else walk_profile(battle, a.walk))
     base = locate(ram, image, mask)
     by = symbolize(prof, base, syms, len(image), rom_symbols(table))
+    calls = entries(prof, base, syms)
     total = prof['total']
     print(f'fftbat at {base:#07x}, {len(image)} bytes' if base is not None else 'fftbat NOT found in RAM')
     if prof.get('load'):
@@ -333,7 +343,8 @@ def main():
     print('frame lengths in 256 Hz ticks (9 = 28.4 fps, 12 = 21.3 fps): '
           + ', '.join(f'{k}:{n}' for k, n in enumerate(prof['ticks']) if n))
     for name, cyc in sorted(by.items(), key=lambda kv: -kv[1])[:a.top]:
-        print(f'{cyc / total * 100:5.1f} %  {cyc / max(frames, 1):9,.0f}/frame  {name}')
+        n = f'  {calls[name] / max(frames, 1):7.2f} calls/frame' if name in calls else ''
+        print(f'{cyc / total * 100:5.1f} %  {cyc / max(frames, 1):9,.0f}/frame  {name}{n}')
     sites = defaultdict(int)                                 # who sends the CPU into the ROM
     offs = [o for o, _ in syms]
     for addr, cyc in prof.get('sites', []):
@@ -348,7 +359,9 @@ def main():
     for fn in a.detail:
         detail(fn, prof, ram, base, syms, frames)
     if a.json:
-        a.json.write_text(json.dumps({'base': base, 'frames': frames, 'total': total, 'by': by}, indent=1))
+        a.json.write_text(json.dumps({'base': base, 'frames': frames, 'total': total, 'by': by,
+                                      'mode': 'auto' if a.auto else 'scroll' if a.scroll else 'walk',
+                                      'seconds': prof['seconds'], 'calls': calls}, indent=1))
     return 0
 
 
