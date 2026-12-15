@@ -2,6 +2,7 @@
 """The same Orbonne moment filmed on one or several shipped builds, side by side, as a GIF.
 
     ti3ds_film.py OUT.gif STATE[=LABEL] [STATE[=LABEL] ...] [--keys "UP UP"] [--no-turn]
+    ti3ds_film.py OUT.gif STATE[=LABEL] ... --scroll "DOWN:40 RIGHT:40 WAIT:120"
 
 Each STATE is a battle state at Orbonne's start (real-check caches one per build under
 x/ti3ds-check, `result.json` names it). On each: Ramza's first turn, Move, the longest walk
@@ -9,6 +10,8 @@ every build can take (the same tile on all), then a quarter turn
 (F5). ti3ds-pc with datasheet cycles and a fixed clock, a picture every 2 emulated frames:
 the GIF plays at the calculator's real pace, and the slower build ends later. Prints one
 JSON line: each film's walk duration in seconds and its frame count.
+With --scroll, no walk: [ESC] out of Ramza's first menu, then each KEY:FRAMES held in turn
+(WAIT: nothing held), the camera travelling over the army (ti3ds_prof.py --scroll's keys).
 """
 import argparse
 import json
@@ -92,6 +95,35 @@ def film(state, keys, turn, out_dir):
         emu.stop()
 
 
+def film_scroll(state, keys, out_dir):
+    emu = t3.Emu.start(state)
+    shots = []
+    try:
+        emu.datasheet(True)
+        if emu.find_state() is None:
+            sys.exit(f'{state}: no battle State')
+        emu.watch_fft()
+        emu.until('banner', 'eq', 0, max=900)
+        emu.until('act', 'eq', 0, max=8000)
+        emu.until('mode', 'eq', t3.mode('MENU'), max=900)
+        emu.frames(30)
+        emu.post('/hold?key=ESC&down=1'); emu.frames(4); emu.post('/hold?key=ESC&down=0'); emu.frames(20)
+        for item in keys.split():
+            key, hold = item.split(':')
+            if key != 'WAIT':
+                emu.post(f'/hold?key={key}&down=1')
+            for _ in range(int(hold) // 2):
+                emu.frames(2)
+                p = out_dir / f'{len(shots):04d}.png'
+                p.write_bytes(emu.get_raw('/screen.png?scale=1'))
+                shots.append(p)
+            if key != 'WAIT':
+                emu.post(f'/hold?key={key}&down=0')
+        return shots
+    finally:
+        emu.stop()
+
+
 def _font():
     for f in ('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', '/System/Library/Fonts/Helvetica.ttc'):
         if os.path.exists(f):
@@ -115,11 +147,14 @@ def main():
     ap.add_argument('states', nargs='+', help='STATE.t3s[=LABEL]')
     ap.add_argument('--keys', default='', help='cursor keys to the tile (default: the longest walk every build can take)')
     ap.add_argument('--no-turn', action='store_true')
+    ap.add_argument('--scroll', default='', help="no walk: keys held in turn after [ESC], e.g. 'DOWN:40 RIGHT:40 WAIT:120'")
     a = ap.parse_args()
     tmp = Path(tempfile.mkdtemp(prefix='ti3ds-film-'))
     films, info, keys = [], [], a.keys
     specs = [s.partition('=')[::2] for s in a.states]
-    if not keys:                                              # the longest walk EVERY build can take
+    if a.scroll:
+        keys = a.scroll
+    elif not keys:                                            # the longest walk EVERY build can take
         sets = [reachable(st) for st, _ in specs]
         common = [k for k in t3.WALK_CANDIDATES if all(k in s for s in sets)]
         if not common:
@@ -127,7 +162,10 @@ def main():
         keys = max(common, key=lambda k: sets[0][k])
     for i, (state, name) in enumerate(specs):
         d = tmp / str(i); d.mkdir()
-        shots, walk_s, used = film(state, keys, not a.no_turn, d)
+        if a.scroll:
+            shots, walk_s, used = film_scroll(state, keys, d), None, keys
+        else:
+            shots, walk_s, used = film(state, keys, not a.no_turn, d)
         films.append((name or Path(state).stem, shots, walk_s))
         info.append({'label': name, 'walk_s': round(walk_s, 2) if walk_s else None, 'frames': len(shots), 'keys': used})
     n = max(len(s) for _, s, _ in films)

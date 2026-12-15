@@ -224,6 +224,81 @@ def auto_profile(battle, seconds):
     finally:
         emu.stop()
 
+IDLE_SEQ = (2, 2, 2, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 3, 3, 3, 3)
+
+
+def scroll_profile(battle, keys):
+    """Ramza's first menu, [ESC], then each `KEY:FRAMES` of `keys` held in turn (the cursor
+    and the camera travel over the map): the cycles, and per unit on screen how many of its
+    idle pose changes showed (Work.cover's composed pose key, read every emulated frame)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'campaign'))
+    from check_fluidity import find_work
+    emu = t3.Emu.start(battle)
+    try:
+        emu.datasheet(True)
+        emu.find_state(); emu.watch_fft()
+        emu.until('banner', 'eq', 0, max=900)
+        emu.until('act', 'eq', 0, max=8000)
+        emu.until('mode', 'eq', t3.mode('MENU'), max=900)
+        emu.frames(30)
+        L = emu.L
+        work = find_work(emu)
+        if work is None:
+            sys.exit('Work not found in RAM')
+        emu.post('/hold?key=ESC&down=1'); emu.frames(4); emu.post('/hold?key=ESC&down=0'); emu.frames(20)
+        n = len(emu.snapshot()['units'])
+        cover = work + L['Work__cover']
+        ram = emu.mem(0, 0x40000)
+        jt = int.from_bytes(ram[0xC8:0xCC], 'big')
+        table = emu.mem(jt, 4 * 1558)
+        f0 = emu.get('/status')['frames']
+        emu.post(f'/load?addr={emu.addr("tick"):x}')
+        emu.post('/profile?on=1')
+        stats = {i: [0, 0, 0] for i in range(n)}            # wanted, shown, game frames in view
+        last, frames = None, 0
+        for item in keys.split():
+            key, hold = item.split(':')
+            if key != 'WAIT':                                 # WAIT:N: nothing held, N frames
+                emu.post(f'/hold?key={key}&down=1')
+            for _ in range(int(hold)):
+                emu.frames(1)
+                tick = emu.read('tick')
+                if last and tick == last[0]:
+                    continue
+                frames += ((tick - last[0]) & 0xFF) if last else 0
+                cov = emu.mem(cover, n * L['Cover'])
+                camx = int.from_bytes(emu.mem(emu.addr('camx'), 2), 'big', signed=True)
+                camy = int.from_bytes(emu.mem(emu.addr('camy'), 2), 'big', signed=True)
+                now = {}
+                for i in range(n):
+                    c = cov[i * L['Cover']:(i + 1) * L['Cover']]
+                    x = int.from_bytes(c[L['Cover__x']:L['Cover__x'] + 2], 'big', signed=True) - camx
+                    y = int.from_bytes(c[L['Cover__y']:L['Cover__y'] + 2], 'big', signed=True) - camy
+                    now[i] = (c[L['Cover__bd']:L['Cover__bd'] + 2], 8 <= x <= 152 and 21 <= y <= 95
+                              and c[L['Cover__bvalid']] in (3, 5))
+                if last:
+                    for i in range(n):
+                        if not (now[i][1] and last[1][i][1]):
+                            continue
+                        for t in range(last[0] + 1, last[0] + 1 + ((tick - last[0]) & 0xFF)):
+                            stats[i][0] += IDLE_SEQ[(t + 11 * i) & 31] != IDLE_SEQ[(t - 1 + 11 * i) & 31]
+                        stats[i][1] += now[i][0] != last[1][i][0]
+                        stats[i][2] += 1
+                last = (tick, now)
+            if key != 'WAIT':
+                emu.post(f'/hold?key={key}&down=0')
+        emu.post('/profile?on=0')
+        prof = emu.get('/profile')
+        prof['seconds'] = (emu.get('/status')['frames'] - f0) / 60
+        load = emu.load()
+        prof['ticks'] = load.get('period_ticks', [])
+        prof['load'] = {k: load.get(k) for k in ('frames', 'fps', 'busy_max', 'period_max', 'dropped', 'over_budget')}
+        prof['poses'] = stats
+        emu.post('/profile?free=1')
+        return ram, prof, frames, table
+    finally:
+        emu.stop()
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -231,6 +306,7 @@ def main():
     ap.add_argument('--keep', type=Path, default=Path('x/ti3ds-check'))
     ap.add_argument('--walk', default='', help='cursor keys to the tile; default: the longest of ti3ds_fft.WALK_CANDIDATES')
     ap.add_argument('--auto', type=int, default=0, help='profile N seconds of the AI playing both sides instead of a walk')
+    ap.add_argument('--scroll', default='', help="keys held in turn after [ESC], e.g. 'DOWN:40 RIGHT:40 WAIT:60': the camera's travel")
     ap.add_argument('--top', type=int, default=40)
     ap.add_argument('--json', type=Path)
     ap.add_argument('--detail', action='append', default=[], help='a function: its hottest instructions, disassembled')
@@ -239,14 +315,20 @@ def main():
     import ti3ds_check
     a.keep.mkdir(parents=True, exist_ok=True)
     battle = ti3ds_check.prepare(a.core, a.chapter, a.keep)
-    ram, prof, frames, table = auto_profile(battle, a.auto) if a.auto else walk_profile(battle, a.walk)
+    ram, prof, frames, table = (auto_profile(battle, a.auto) if a.auto else scroll_profile(battle, a.scroll)
+                                if a.scroll else walk_profile(battle, a.walk))
     base = locate(ram, image, mask)
     by = symbolize(prof, base, syms, len(image), rom_symbols(table))
     total = prof['total']
     print(f'fftbat at {base:#07x}, {len(image)} bytes' if base is not None else 'fftbat NOT found in RAM')
     if prof.get('load'):
         print('load:', prof['load'])
-    print(f'{"auto" if a.auto else "walk"}: {prof["seconds"]:.2f} emulated s, {frames} game frames = {frames / prof["seconds"]:.1f} fps; '
+    if prof.get('poses'):
+        print('idle pose changes shown / wanted, game frames on screen, per unit:')
+        for i, (w, sh, n) in prof['poses'].items():
+            if n:
+                print(f'  unit {i:2}: {sh:3} / {w:3}  ({n} frames)')
+    print(f'{"auto" if a.auto else "scroll" if a.scroll else "walk"}: {prof["seconds"]:.2f} emulated s, {frames} game frames = {frames / prof["seconds"]:.1f} fps; '
           f'{total:,} cycles executed, {total / max(frames, 1):,.0f} per game frame')
     print('frame lengths in 256 Hz ticks (9 = 28.4 fps, 12 = 21.3 fps): '
           + ', '.join(f'{k}:{n}' for k, n in enumerate(prof['ticks']) if n))
