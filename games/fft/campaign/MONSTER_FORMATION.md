@@ -24,7 +24,8 @@ flows before starting Bar/Fur Shop or campaign extraction.
 
 Formation shows whole silhouettes, portraits, individual names and species/job
 labels. Status hides human Job Lv/Total JP. Eggs retain their approved card and
-default-No dismissal; they cannot open fighter Status. F1/F5 browses adults in
+default-No dismissal; they cannot open fighter Status. [ENTER] opens an adult's Status
+(restored 2026-12-15 after the shared unit sheet sent it to Eqp.). F1/F5 browses adults in
 Status and skips them in human equipment/ability/learn/job pages. This prevents
 a human page from reaching a monster through a lateral browse despite the
 command-menu veto. Human equipment navigation remains available. Browsing,
@@ -67,7 +68,8 @@ rtk proxy tools/pyenv/bin/python games/fft/campaign/build_monster_formation_rele
 PC and ASan/UBSan agree on ten accepted pictures and two real input flows,
 including malformed archive boundaries,48 family references, distinct job
 labels, full16-party browsing, Status/egg exclusions and human-page guards.
-Two selected native frames retain21E4/86E9 and55 reference/render checks each;
+Two selected native frames retain3126/220E (21E4/86E9 before the shared unit sheet
+and the War Funds plate; the ten pages re-approved 2026-12-15) and55 reference/render checks each;
 their unchanged drawing/archive path is reused after the PC-only input-guard
 follow-up. The egg menu/dismissal/atomic-save retry regression passes on PC and
 sanitizers with the actual installed data. Packages pass42 host/867 C checks

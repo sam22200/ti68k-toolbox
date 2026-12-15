@@ -103,12 +103,15 @@ int main(int argc,char **argv)
         CHECK(deploy_place()&&!dp.note&&dp.placed[free_cell]==1);dp=placed;
         dp.unit=7;CHECK(!deploy_place()&&dp.note==6);dp=placed;
 #else
-        // Real input must open adult Status, retain job IDs, skip eggs and lock
-        // human equipment/job changes. Rendering and denied actions never save.
+        // Real input: an adult opens Status only and F1/F5 browse adults there; since the
+        // veto was lifted (2026-11-19) its command menu is an ordinary member's (Remove Unit
+        // asks, Order opens); eggs keep default-No dismissal; a human opens the sheet on Eqp.
+        // and its browse skips adults. Rendering and denied actions never save.
 #define KEY(k) do{CHECK(sw_step(k));CHECK(sw_step(0));}while(0)
         mg.unit=3;dirty=1;KEY(K_ENTER);CHECK(mg.screen==S_STATUS&&unit(mg.unit)->job==133);
-        KEY(K_F5);CHECK(mg.screen==S_STATUS&&unit(mg.unit)->job==140);KEY(K_B);
-        KEY(K_C);KEY(K_ENTER);CHECK(mg.note==NOTE_LOCKED&&!mg.changed);KEY(K_B);KEY(K_B);
+        KEY(K_F5);CHECK(mg.screen==S_STATUS&&unit(mg.unit)->job==140);KEY(K_B);CHECK(mg.screen==S_FORM);
+        KEY(K_C);KEY(K_ENTER);CHECK(mg.remove==1&&!mg.changed);KEY(K_B);CHECK(!mg.remove&&mg.screen==S_MENU);
+        KEY(K_DOWN);KEY(K_ENTER);CHECK(mg.screen==S_ORDER);KEY(K_B);KEY(K_B);CHECK(mg.screen==S_FORM);
         mg.unit=7;dirty=1;KEY(K_ENTER);CHECK(mg.screen==S_FORM);KEY(K_C);KEY(K_ENTER);
         CHECK(mg.confirm==1);KEY(K_ENTER);CHECK(!mg.confirm);KEY(K_B);
         CHECK(!memcmp(&before,&save,sizeof save));
@@ -116,10 +119,10 @@ int main(int argc,char **argv)
         KEY(K_ENTER);CHECK(mg.screen==S_STATUS&&unit(15)->job==95);KEY(K_F5);CHECK(mg.unit==0);
         save=before;
         mg.unit=mg.top=mg.slide=0;mg.screen=S_FORM;dirty=1;
-        KEY(K_C);KEY(K_ENTER);CHECK(mg.screen==S_EQUIP);
+        KEY(K_ENTER);CHECK(mg.screen==S_EQUIP);
         KEY(K_F5);CHECK(mg.unit==8&&mg.screen==S_EQUIP);KEY(K_F1);CHECK(mg.unit==0&&mg.screen==S_EQUIP);
         KEY(K_ENTER);CHECK(mg.screen==S_PICK);
-        KEY(K_B);KEY(K_B);KEY(K_B);CHECK(mg.screen==S_FORM&&!mg.changed);
+        KEY(K_B);KEY(K_B);CHECK(mg.screen==S_FORM&&!mg.changed);
 #undef KEY
 #endif
         CHECK(!memcmp(&before,&save,sizeof save));
