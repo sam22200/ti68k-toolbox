@@ -200,3 +200,9 @@ In increasing order of what they cost and what they buy:
    (RENDER_OPTIMIZATION.md): 64,640 bytes of image against 64,636 before them. The
    margin that matters now is the heap, not the wall: Gariland's heaviest surface set
    keeps 65b with about 284 bytes left after its part, and 65b needs 256.
+5. **2026-12-15:** the battle's launch itself (`game_scenario`'s chapter-and-door path)
+   went to `MOD_SCENARIO` as op 6 (`scen_launch`, `scenario_load.inc`); the resident keeps
+   only the door `scen_call(6)` and the door number (`scen_n`, `rt_ticks` added to
+   `ScenRefs`, `MOD_ABI` 101). About 380 bytes left the resident, and so the heap, which
+   Gariland's heaviest surface set needed. The image is 64,632 bytes after the camera
+   hold that followed (36 under the wall's margin).

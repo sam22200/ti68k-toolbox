@@ -599,6 +599,16 @@ tools/bin/ti-table sqrt > sqrt.h              # isqrt(0..255)
   the scene that change into it, and put it back with plain long moves (~25k). Make it half the
   rows a frame once the camera has stopped. Check it in the PC tests: every frame drawn from the
   copy compared with a real copy of the view (4,600 frames of a battle, none different).
+- **What the player just pointed at gets a still frame** (FFT, 2026-12-15, ti3ds-pc
+  datasheet profile): a frame that puts the cursor on a unit makes its plate (~105k) on top
+  of a camera glide (~296k with the ~91k view copy), and runs past the next gray-plane
+  switch. While the player's cursor moves the camera, the view is copied into the kept copy
+  (`cv_rows` with a 20-byte row pitch) and put back with `FastCopyScreen160to240_R` (~25k
+  more a pan frame); the frame that lands on a unit holds the camera once
+  (`cam_plate_hold`) and draws from the still copy. Plate latency over 54 tries: 4.00 ->
+  3.74 emulated frames without surface layer, 4.35 -> 4.26 (noise) with the heaviest set;
+  player fps 22.9 -> 21.9. The AI's glides are left alone. The floor is the wait for the
+  next key read plus one game frame.
 - **A frame budget for the optional work** (same game): reckon before drawing what the frame
   costs without it (units on screen x their measured cost, the copy or the kept copy, the
   update's known heavy calls), then let the optional work (rings drawn into the scene, a HUD

@@ -147,7 +147,7 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
 #define MOD_BEATS 3                           // the beats on the battle map (mapbeats.inc)
 #define MOD_SAVE 4                            // the campaign save, after a victory (save.inc)
 #define MOD_FORMULA 5                          // formula evaluation, also compiled into the AI
-#define MOD_AI_SETUP 6                        // candidate preparation/facing, separate from evaluation
+#define MOD_AI_SETUP 14                       // candidate preparation/facing, separate from evaluation
 #define MOD_RESULTS 7                         // result pages, separate to bound the resident overlay zone
 #define MOD_PARTY 16                          // encounter/party initialization, no save writes
 #define MOD_ACTION 9                           // primary commit and bounded secondary execution
@@ -155,7 +155,8 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
 #define MOD_RESPONSE 11                        // cold response packet/stock preparation
 #define MOD_TARGETS 12                        // pure ordinary-radial footprint query
 #define MOD_AREA_AI 13                        // cached area candidates, separate from scalar AI
-#define MOD_AREA_UI 14                        // approved manual area inspection/confirmation
+#define MOD_AREA_UI 6                         // approved manual area inspection/confirmation; ABI101
+                                              // swaps it with AI_SETUP to balance the archive ranges
 #define MOD_NUMBERS 34                       // shared scalar/area numbers and cold glyph preparation
 #define MOD_ORDER 8                          // cold AT forecast; ABI89 balances the archive ranges
 #define MOD_PERFORMANCE 17                  // recurring performance commands and mixed effects

@@ -34,7 +34,9 @@ MEAN_FREE = 160_000         # free on average: above it, the whole battle slows 
 REF = dict(water=2883, ground=15118)    # Lenalia 77 view 2; Zeklaus 76 view 0
 
 # the TI's cycles a frame on Gariland (map 22, 38 water tiles in view), each effect alone
-TI_K = {'1': 35, '3': 43, '3b': 43, '3c': 43, '5': 29, '5b': 31, '7': 16, '11': 35, '12': 66, '31': 44, '32': 31, '10': 24, '10b': 53, '10c': 24, '10e': 17, '10f': 53, '15': 31, '15b': 23, '17': 41, '18': 23, '19': 36, '19b': 18, '29': 1, '29b': 1, '9': 55, '9b': 32, '9c': 15, '23': 33, '24d': 31, '24e': 31, '25': 29, '25b': 29, '26': 23, '27': 61, '27b': 31, '28c': 25, '28d': 25, '33': 63, '34': 55, '35': 18, '36': 66, '37': 57, '38': 46, '39': 46, '40': 46, '46': 71, '42': 69, '43': 33, '44': 17, '45': 51, '47': 60, '47b': 31, '47c': 28, '48': 46, '49': 38, '52b': 28, '54': 16, '55': 3, '55b': 36, '56': 53, '56e': 10, '57': 42, '58': 3, '33b': 38, '36b': 21, '59c': 49, '59e': 51, '60': 29, '60b': 21, '62': 19, '62b': 21, '63': 57, '66b': 59, '67': 149, '69': 68, '70': 47, '71': 34, '72': 25, '77': 9, '65': 4, '65b': 3, '68b': 39, '73': 65}
+# (58 again 2026-12-15, ti3ds-pc: 3 was a Gariland where it drew nothing, a chain of one anchor;
+# since br_pick takes the longest drift, two branches, the sprite part's rows included, 36)
+TI_K = {'1': 35, '3': 43, '3b': 43, '3c': 43, '5': 29, '5b': 31, '7': 16, '11': 35, '12': 66, '31': 44, '32': 31, '10': 24, '10b': 53, '10c': 24, '10e': 17, '10f': 53, '15': 31, '15b': 23, '17': 41, '18': 23, '19': 36, '19b': 18, '29': 1, '29b': 1, '9': 55, '9b': 32, '9c': 15, '23': 33, '24d': 31, '24e': 31, '25': 29, '25b': 29, '26': 23, '27': 61, '27b': 31, '28c': 25, '28d': 25, '33': 63, '34': 55, '35': 18, '36': 66, '37': 57, '38': 46, '39': 46, '40': 46, '46': 71, '42': 69, '43': 33, '44': 17, '45': 51, '47': 60, '47b': 31, '47c': 28, '48': 46, '49': 38, '52b': 28, '54': 16, '55': 3, '55b': 36, '56': 53, '56e': 10, '57': 42, '58': 36, '33b': 38, '36b': 21, '59c': 49, '59e': 51, '60': 29, '60b': 21, '62': 19, '62b': 21, '63': 57, '66b': 59, '67': 149, '69': 68, '70': 47, '71': 34, '72': 25, '77': 9, '65': 4, '65b': 3, '68b': 39, '73': 65}
 
 # (id, family, name, cycles a frame, kind, measured, what it draws, GIF under x/studio-review)
 WATER = [
@@ -91,7 +93,7 @@ WATER = [
     ('56', 'Vie et météo', 'Marais (roseaux, souche)', 53000, 'fixed', True, 'roseaux partout au bord, une touffe sur cinq ondule, une souche', 'water10/lenalia-v6/56-marais.gif'),
     ('56e', 'Vie et météo', 'Libellules', 10000, 'fixed', True, 'deux libellules : vol stationnaire, élan, touchent l\'eau', 'water10/lenalia-v6/56e-marais-et-libellules.gif'),
     ('57', 'Lumière et ciel', 'Soleil sur l\'eau', 44000, 'fixed', True, 'disque d\'éblouissement clair, bord blanc qui ondule', 'water10/lenalia-v6/57-soleil-et-galets.gif'),
-    ('58', 'Vie et météo', 'Branche qui dérive', 3000, 'fixed', True, 'deux branches suivent l\'eau d\'un bout à l\'autre', 'water10/lenalia-v6/58-branche-qui-derive.gif'),
+    ('58', 'Vie et météo', 'Branche qui dérive', 36000, 'fixed', True, 'deux branches suivent l\'eau d\'un bout à l\'autre', 'water10/lenalia-v6/58-branche-qui-derive.gif'),
     ('33b', 'Chaleur', 'Vapeur légère', 38000, 'fixed', True, 'quatre volutes blanches lentes', 'water10/lenalia-v6/33b-vapeur-legere.gif'),
     ('36b', 'Chaleur', 'Source chaude légère', 21000, 'fixed', True, 'deux points qui bouillonnent et leurs volutes', 'water10/lenalia-v6/36b-source-chaude-legere.gif'),
     # the falls (user 2026-12-13 "Oui, zirekile"): a map's own fall faces, read from its bank

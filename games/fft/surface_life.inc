@@ -333,9 +333,9 @@ static void fx_branch(Surf *s, u16 t)
         u8 p, q, o;
         s16 x, y;
         if (u >= 320) continue;          // gone past the end: the next one comes
-        pos = (u16)((u32)u * (br_n - 1) * 256 / 320); seg = pos >> 8; f = pos & 255;
-        p = br_path[seg]; q = br_path[seg + 1 < br_n ? seg + 1 : seg];
-        x = (s16)(WX(p) + (s16)((s32)(WX(q) - WX(p)) * f >> 8)); y = (s16)(WY(p) + (s16)((s32)(WY(q) - WY(p)) * f >> 8));
+        pos = (u16)((u16)(u * (br_n - 1)) * 4u / 5u); seg = pos >> 8; f = pos & 255;   // (* 256 / 320: 16 bits,
+        p = br_path[seg]; q = br_path[seg + 1 < br_n ? seg + 1 : seg];                  // no __mulsi3 a frame)
+        x = (s16)(WX(p) + (s16)(muls16((s16)(WX(q) - WX(p)), (s16)f) >> 8)); y = (s16)(WY(p) + (s16)(muls16((s16)(WY(q) - WY(p)), (s16)f) >> 8));
         o = (u8)(surf_dir16((s16)(WX(q) - WX(p)), (s16)((WY(q) - WY(p)) * 2)) + 2 + (SURF_SIN[(u8)(u * 8 / 25 + b * 10) & 63] * 3 >> 7));
         surf_mspr(s, (u8)(SHP_BRANCH + (o & 15)), x, y);
     }
