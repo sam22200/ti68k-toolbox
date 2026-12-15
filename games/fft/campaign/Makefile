@@ -461,7 +461,7 @@ test: town-service-test
 # with and without sanitizers.
 guard: effect-pool-test fx-navbuf-test fx-twice-test fx-parade-test debug-cast-test \
        battle-keys-test turn-actions-test units-drawn-test battle-live-test rotation-covers-test move-dots-test glints-pan-test combat-fx-test catalog-fx-test real-check \
-       ram-check fx-limits-check packages-routing-check chapter1-monster-battle-check
+       ram-check fx-limits-check packages-routing-check chapter1-monster-battle-check resident-check
 	@echo "guard: every battle rule holds"
 
 .PHONY: real-check
@@ -547,6 +547,26 @@ test-states: packages
 # game sees it must match; the screens side by side in x/tiemu-vs-ti3ds. Stops a running TiEmu.
 tiemu-vs-ti3ds: test-states
 	$(PY) ../tools/tiemu_vs_ti3ds.py
+
+.PHONY: resident-check resident-prof placement-test
+# THE RESIDENT AND THE MODULE BANKS UNDER THEIR LIMITS, said in the guard's output: the program
+# variable against ld-tigcc's 65,514 bytes, each bank against 65,000, the largest functions with
+# their calls a frame (resident_report.py; the build prints the same). A crossed limit fails.
+resident-check: packages
+	$(PY) ../tools/resident_report.py report
+# The report's and the placement tool's own tests, offline (<1 s).
+placement-test:
+	$(PY) ../tools/test_placement.py
+test: placement-test
+# The calls a game frame that resident_report.py and placement.py read: three profiles of the
+# shipped packages on ti3ds-pc (a walk, 60 s of AI turns, a camera scroll), the program located
+# by the dumps the build kept. Not in the guard (~1.5 min after packages); then
+# `placement.py functions` lists the cold code and where it could go.
+resident-prof: packages ti3ds-pc
+	$(PY) ../tools/ti3ds_prof.py $(PACKAGE_OUTPUT)/fft-core.89g $(PACKAGE_OUTPUT)/chapter-01.89g x/resident/fftbat.log --keep x/ti3ds-check --top 0 --json x/resident/prof-walk.json
+	$(PY) ../tools/ti3ds_prof.py $(PACKAGE_OUTPUT)/fft-core.89g $(PACKAGE_OUTPUT)/chapter-01.89g x/resident/fftbat.log --keep x/ti3ds-check --top 0 --auto 60 --json x/resident/prof-auto.json
+	$(PY) ../tools/ti3ds_prof.py $(PACKAGE_OUTPUT)/fft-core.89g $(PACKAGE_OUTPUT)/chapter-01.89g x/resident/fftbat.log --keep x/ti3ds-check --top 0 --scroll 'DOWN:40 RIGHT:40 WAIT:240' --json x/resident/prof-scroll.json
+	$(PY) ../tools/resident_report.py report
 
 .PHONY: walk-prof
 # Where a walk's frame goes, per function, on the shipped packages and datasheet cycles:
@@ -776,7 +796,13 @@ packed: lzsa1-data $(TI_FILES)
 # reverted, `campaign/COMBAT_FX.md` says so. `check_capacity_render.py
 # --fx-image` is the gate that sees it; without the flag the carrier keeps both
 # halves and passes.
-	$(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore $(FFT_DEBUG) -DFFT_SURFACE -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS -DFFT_FX_IMAGE native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
+#
+# THE RESIDENT'S ROOM IS PRINTED BY EVERY BUILD (2026-12-15, RESIDENT_BUDGET.md "The report"):
+# the link runs under resident_report.py, which keeps ld-tigcc's statistics and last dumps in
+# x/resident/fftbat.log and prints the program's margin, the module banks' and the largest
+# functions -- and, when ld-tigcc refuses the program, which functions to look at.
+	$(PY) ../tools/resident_report.py link --log x/resident/fftbat.log -- \
+	  $(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore $(FFT_DEBUG) -DFFT_SURFACE -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS -DFFT_FX_IMAGE native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftscn -pack ffscore native_scene.c $(RT_CORE) $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftdep -pack ffpccore native_deploy.c $(RT_CORE) $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftmap -pack ffwmcore native_worldmap.c $(RT_CORE) $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
@@ -1113,7 +1139,7 @@ data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.
 	$(PY) ../tools/chapter_desc.py campaign
 
 data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin &: data/surface_set.h data/surface_parts.h ../tools/module.py battle.c ../fft.c ../fft.h ../core_limits.h ../chapter.h ../module.h ../unit_card.h ../choice_menu.h ../action_effect.h ../status_rules.h ../status_policy.h ../status_unit.h ../status_lifetime.h ../status_control.h ../reflect_rules.h ../common.h $(wildcard ../*.inc ../*.h *.inc *.h) ../opening/opening.inc
-	$(PY) ../tools/module.py data/ffbm.bin battle.c 35 --second data/ffbn.bin --third data/ffbo.bin --fourth data/ffbp.bin --companion 27 --companion-peer 28,30 --own 32,15
+	$(PY) ../tools/module.py data/ffbm.bin battle.c 35 --second data/ffbn.bin --third data/ffbo.bin --fourth data/ffbp.bin --companion MOD_COMPANION --companion-peer MOD_SAVE_READER,MOD_BODY --own MOD_SURF,MOD_SCENARIO
 	@touch data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin data/modules.h
 # MOD_SURF's parts, from the same sources (the base, in ffbm, reads surface_parts.h)
 data/ffsurf1.bin data/ffsurf2.bin data/surface_parts.h &: ../tools/surface_parts.py ../tools/surface_fx.py ../tools/module.py ../surface_ids.h battle.c ../fft.c ../fft.h ../core_limits.h ../module.h $(wildcard ../*.inc ../*.h *.inc *.h)
