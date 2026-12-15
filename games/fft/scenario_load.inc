@@ -165,10 +165,48 @@ static void map_start(u8 after)                 // the resident's, with the laun
 }
 #include "opening/opening_launch.inc"
 
+// THE BATTLE'S LAUNCH (game_scenario, fft.c: its chapter-and-modules path, moved 2026-12-15):
+// n = chapter * 100 + door, read from the resident (an entry takes a byte)
+static void scen_launch(u16 n)
+{
+    u8 manual;
+    u8 c = (u8)(n < 100 ? FFT_DEFAULT_CHAPTER : n / 100 - 1);   // the chapter, then its door
+    if(W){memset(&W->mime,0,sizeof W->mime);W->move_post=W->move_owner=W->trap_message=0;}
+    n %= 100;
+    if (chapter_now != c + 1 && !scen_chapter(c)) return;
+    if (CD(START)) {                            // a story start: beats before the battle
+        opening_start(n);
+#ifdef FFT_CONTOUR_DEFAULT
+        st.reach_contour=1; // isolated benchmark control, ordinary battles default to full tiles
+#endif
+        return;
+    }
+    if (!W) return;
+#ifdef FFT_ACTOR_BANK
+    actor_reset();                              // every actor decoded again, at once
+#endif
+    rt_seed = n ? n : SR->rt_ticks();           // a new draw each battle; the tests: fixed
+    rand_seed(rt_seed);
+    save_view_find();manual=scen_party((u8)n);  // the party, monsters and objective
+    if(manual==0xFF)return;
+#ifdef FFT_CONTOUR_DEFAULT
+    st.reach_contour=1;
+#endif
+    if(manual){cam_target(&st.camx,&st.camy);map_start(0);return;}
+    turn_start();
+    while (n && n != 16 && !st.end && st.act != U_RAMZA) turn_end(0, 0); // terminal doors cannot wait for Ramza
+    if(st.end)return;                           // do not overwrite the terminal mode with a test door
+    mod_call(MOD_PARTY,14,(u8)n);
+    if (!n) bn_start(BN_START);                 // a battle: its objective first
+    cam_target(&st.camx, &st.camy);
+    hl_seq++;
+}
+
 // 1: chapter_load(a); 2: door a's party, monsters and objective (0xFF: no); 3: objective_bind;
-// 4: opening_start(a); 5: opening_battle(a)
+// 4: opening_start(a); 5: opening_battle(a); 6: game_scenario(*scen_n)
 u16 mod_entry(u8 op, u8 a)
 {
+    if (op == 6) { scen_launch(*SR->scen_n); return 0; }
     if (op == 4) { opening_start(a); return 0; }
     if (op == 5) { opening_battle(a); return 0; }
     return op == 1 ? scen_chapter(a) : op == 2 ? scen_party(a) : scen_objective();
