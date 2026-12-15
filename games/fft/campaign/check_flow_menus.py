@@ -20,11 +20,11 @@ def main():
                 'F5','LEFT','ENTER','F5','F5','LEFT','ENTER'):
         events.append((frame,key));frame+=2
     def keys(name,tail):return check.keys(target/name,events+tail)
-    picked=keys('picked.keys',[]);confirm=keys('confirm.keys',[(frame,'C')])
-    commit=keys('commit.keys',[(frame,'C'),(frame+2,'ENTER')])
-    return_selected=keys('return-selected.keys',[(frame,'C'),(frame+2,'DOWN')])
-    return_back=keys('return.keys',[(frame,'C'),(frame+2,'DOWN'),(frame+4,'ENTER')])
-    escape=keys('cancel.keys',[(frame,'C'),(frame+2,'ESC')])
+    picked=keys('picked.keys',[]);confirm=keys('confirm.keys',[(frame,'D')])
+    commit=keys('commit.keys',[(frame,'D'),(frame+2,'ENTER')])
+    return_selected=keys('return-selected.keys',[(frame,'D'),(frame+2,'DOWN')])
+    return_back=keys('return.keys',[(frame,'D'),(frame+2,'DOWN'),(frame+4,'ENTER')])
+    escape=keys('cancel.keys',[(frame,'D'),(frame+2,'ESC')])
     invalid=check.keys(target/'invalid.keys',[(2,'RIGHT'),(4,'ENTER')])
     initial=bytearray(fixture());initial[3114:3138]=bytes(24);initial[3114]=1
     prep=inputs/'before.sav';prep.write_bytes(initial)

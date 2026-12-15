@@ -278,6 +278,15 @@ fx-parade-test: data/ffex.bin | fxdata
 	cd x/qa/fxdata && $(RUN_LOCK) ../fx-parade
 test: fx-parade-test
 
+.PHONY: view-format-test
+# The raw R4/R5 view header's boundaries (rows, colours, mask, depth, truncation) against
+# core_limits.h: bytes only, no data file (view_format.h).
+view-format-test:
+	@mkdir -p x/view-format
+	$(CC) -std=gnu99 -O1 -w -o x/view-format/check check_view_format.c
+	x/view-format/check
+test: view-format-test
+
 .PHONY: debug-cast-test
 # The hidden DEBUG page's cast: an enemy handed the turn and one of its own actions, through
 # the real keys (debug_battle.inc). It is how an effect is filmed on demand.
@@ -545,6 +554,7 @@ test-states: packages
 .PHONY: tiemu-vs-ti3ds
 # The same actions on TiEmu (Xvfb :99) and ti3ds-pc from the test states: the battle as the
 # game sees it must match; the screens side by side in x/tiemu-vs-ti3ds. Stops a running TiEmu.
+# Optional, not a shipping step since 2026-12-15 (always SAME): for a hardware-path doubt only.
 tiemu-vs-ti3ds: test-states
 	$(PY) ../tools/tiemu_vs_ti3ds.py
 
