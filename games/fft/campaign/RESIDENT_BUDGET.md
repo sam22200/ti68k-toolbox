@@ -73,6 +73,14 @@ Applied (2026-12-15), on the build after the battle launch moved into `MOD_SCENA
 63,498 / 60,828 / 62,986, smallest margin **1,502**, the zone unchanged; the scripts and
 `check_banks.c` name the companion instead of assuming its id.
 
+Reverted the same day (the ids are 17 and 27 again): with the swap, `fluidity-check` failed on
+main (combo: an AI unit thought 61 frames, over 60; the cursor moved 5 frames after a quarter
+turn, the target 3); with the old ids it matches its target exactly. The code run is the same
+(every module image starts even in both layouts, so `fcopy` never falls back to `memcpy`),
+and the variant without a layer was a frame faster with the swap: a shift of the frame phase
+against a target one frame under `THINK_MAX`, not a slower path. Bank 3 is back to a
+**244**-byte margin; the scripts and `check_banks.c` still name the companion.
+
 `placement.py functions` on the profiles after the swap (Orbonne: 1,339 frames of AI, a scroll,
 a walk; 24 groups that may move, about 2,050 bytes net in all, estimates):
 
