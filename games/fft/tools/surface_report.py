@@ -73,13 +73,15 @@ def banks():
     return parts, sizes, tables
 
 
-def ram_need(fxs, k, lay, parts, m):
-    """Bytes a battle on map m must have free for the set fxs (catalogue numbers)."""
+def ram_need(fxs, k, lay, parts, m, nw=None):
+    """Bytes a battle on map m must have free for the set fxs (catalogue numbers); nw its water
+    tiles (None: the Studio's wet tiles; campaign/fx_worst.py reads the battle's own)."""
     import effects
     import mapstudio as ms
     import fxpick
     g = ms.geometry(m)
-    nw = sum(1 for w in effects.heights(m)[1] if w)
+    if nw is None:
+        nw = sum(1 for w in effects.heights(m)[1] if w)
     held = fxpick.parts()['fx']
     cat = fxpick.catalogue()
     need = 0
