@@ -65,6 +65,7 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
 | Pack I counted / margin / earmarked effects / free | 1,323,767 / 198,882 / 180,000 / 18,882 | ledger, 2026-12-14 (half measured) |
 | Battle image `fftbat` before packing | 64,640 | 2026-12-15, [RESIDENT_BUDGET.md](../campaign/RESIDENT_BUDGET.md) |
 | TTPack input ceiling (patched pucrunch) | 65,535 | was 64,936; `tools/gcc4ti-patches/` |
+| Program size ld-tigcc accepts (its `-v` size) | 65,517 | 0xFFEA + size word + tag: tighter than TTPack; 2026-12-15 |
 | One contiguous heap block / executable image | 65,518 | measured, `experiments/heapbig/` |
 | Resident, packed | 44,105 | 2026-12-14, real AMS (ti3ds-pc) |
 | Free RAM at Orbonne / Gariland battle start | 14,112 / 13,112 | 2026-12-14, real AMS |
@@ -116,6 +117,12 @@ Measured allocation rules that stay:
 - Keep ~250 bytes of resident headroom: some 68000 test binaries are larger than production.
   `tools/headroom.sh` prints the TTPack input, headroom and zone; `tools/resident_sizes.sh`
   before/after shows which resident functions grew.
+- Every `make packages` and the guard (`resident-check`) print the resident's margin, each
+  bank's margin and the biggest resident functions with their calls/frame
+  (`tools/resident_report.py`, profiles from `make resident-prof`); a crossed limit fails
+  the build with that report. `tools/placement.py banks` proposes id swaps that widen the
+  smallest bank margin, `placement.py functions` the never-run code that could leave the
+  resident ([RESIDENT_BUDGET.md](../campaign/RESIDENT_BUDGET.md), 2026-12-15).
 - **The frozen contract is stale.** `packages/core-contract.json` (2026-11-25) still freezes
   ABI99, 29 images, `AC_N` 42, companion 4,132, zone 9,142 and key `0a050e5d...`, and
   `make core-contract-check` checks the old `x/core-abi99-1125` groups. Refreezing on the

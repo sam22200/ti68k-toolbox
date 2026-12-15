@@ -6,7 +6,9 @@
  * or the instruction an interrupt cut), so a hot memcpy has callers. The buffers are
  * allocated when profiling starts and freed when it is reset, so a server that never
  * profiles pays one test per instruction. Reading it back gives every non-zero counter;
- * the client maps addresses to functions (games/fft/tools/ti3ds_prof.py). */
+ * the client maps addresses to functions (games/fft/tools/ti3ds_prof.py). RAM instructions
+ * are also counted ("hits"): the hits of a function's first instruction are its calls, which
+ * is how games/fft/tools/resident_report.py tells a cold function from a hot one. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,12 +22,13 @@
 #define ROM_SLOTS  ((ROM_END - ROM_BASE) >> ROM_SHIFT)
 
 static uint64_t *ram, *rom, *site, other, total;
+static uint32_t *hits;
 static unsigned last_pc, entry;
 
 static void hit(unsigned pc, unsigned cycles)
 {
     total += cycles;
-    if (pc < 0x40000) ram[pc >> 1] += cycles;
+    if (pc < 0x40000) { ram[pc >> 1] += cycles; hits[pc >> 1]++; }
     else {
         if (last_pc < 0x40000) entry = last_pc;          /* the RAM instruction that left RAM */
         site[entry >> 1] += cycles;
@@ -40,10 +43,12 @@ int profile_start(void)
     if (!ram) ram = calloc(RAM_WORDS, sizeof *ram);
     if (!rom) rom = calloc(ROM_SLOTS, sizeof *rom);
     if (!site) site = calloc(RAM_WORDS, sizeof *site);
-    if (!ram || !rom || !site) { profile_reset(); return -1; }
+    if (!hits) hits = calloc(RAM_WORDS, sizeof *hits);
+    if (!ram || !rom || !site || !hits) { profile_reset(); return -1; }
     memset(ram, 0, RAM_WORDS * sizeof *ram);
     memset(rom, 0, ROM_SLOTS * sizeof *rom);
     memset(site, 0, RAM_WORDS * sizeof *site);
+    memset(hits, 0, RAM_WORDS * sizeof *hits);
     other = total = 0; last_pc = entry = 0;
     ti3ds_profile_hook = hit;
     return 0;
@@ -54,12 +59,13 @@ void profile_stop(void) { ti3ds_profile_hook = 0; }
 void profile_reset(void)
 {
     profile_stop();
-    free(ram); free(rom); free(site); ram = rom = site = 0;
+    free(ram); free(rom); free(site); free(hits); ram = rom = site = 0; hits = 0;
 }
 
 int profile_on(void) { return ti3ds_profile_hook == hit; }
 
-/* {"total":N,"other":N,"ram":[[addr,cycles],...],"rom":[...],"sites":[[ram addr,ROM cycles],...]}: every non-zero
+/* {"total":N,"other":N,"ram":[[addr,cycles],...],"rom":[...],"sites":[[ram addr,ROM cycles],...],
+ * "hits":[[ram addr,executions],...]}: every non-zero
  * counter. Returns a malloc'ed string (its length in *len), or NULL. */
 char *profile_json(size_t *len)
 {
@@ -79,6 +85,9 @@ char *profile_json(size_t *len)
     PUT("], \"sites\": [");
     for (first = 1, i = 0; site && i < RAM_WORDS; i++)
         if (site[i]) { PUT("%s[%zu,%llu]", first ? "" : ",", i << 1, (unsigned long long)site[i]); first = 0; }
+    PUT("], \"hits\": [");
+    for (first = 1, i = 0; hits && i < RAM_WORDS; i++)
+        if (hits[i]) { PUT("%s[%zu,%lu]", first ? "" : ",", i << 1, (unsigned long)hits[i]); first = 0; }
     PUT("]}");
 #undef PUT
     *len = n;
