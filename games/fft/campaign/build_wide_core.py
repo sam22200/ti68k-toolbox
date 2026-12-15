@@ -36,7 +36,7 @@ def main():
     mods.mkdir(exist_ok=True);native.mkdir(exist_ok=True)
     run([sys.executable,HERE.parent/'tools/module.py',mods/'ffbm.bin',HERE/'battle.c',29,
          '--second',mods/'ffbn.bin','--third',mods/'ffbo.bin','--fourth',mods/'ffbp.bin',
-         '--companion',27,'--companion-peer',28],ROOT,out/'modules-build.log')
+         '--companion','MOD_COMPANION','--companion-peer','MOD_SAVE_READER'],ROOT,out/'modules-build.log')
     wrapper=native/'bridge.c'
     wrapper.write_text('#include "'+str(HERE/'native_battle.c')+'"\n')
     run([ROOT/'tools/bin/ti-cc','-DFFT_MODULE_HEADER="'+str(mods/'modules.h')+'"',

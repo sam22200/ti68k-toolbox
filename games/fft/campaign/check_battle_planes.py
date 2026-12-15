@@ -39,7 +39,7 @@ def main():
         native=out/'native-data';native.mkdir(exist_ok=True)
         run([ROOT/'tools/pyenv/bin/python',HERE.parent/'tools/module.py',native/'ffbm.bin',
              HERE/'battle.c',28,'--second',native/'ffbn.bin','--third',native/'ffbo.bin',
-             '--companion',27])
+             '--companion','MOD_COMPANION'])
         assert (native/'modules.h').read_bytes()==(HERE/'data/modules.h').read_bytes()
         files={p.stem:p for folder in (HERE.parent/'opening/data',HERE/'data')for p in folder.glob('*.89y')}
         for bank in ('ffbm','ffbn','ffbo','ffbp'):
