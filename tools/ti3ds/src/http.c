@@ -351,7 +351,10 @@ int http_serve_pc(int port, int realtime)
     clock_gettime(CLOCK_MONOTONIC, &next);
     for (;;) {
         http_poll();
-        session_frame();
+        /* paused (speed 0): only a transfer runs here. The input queue moves with the frames
+           /frames, /until and /wait emulate, never on this loop's wall-clock ticks: a tick
+           between /keys and /wait ate a press's held frames, as many as the host was slow */
+        if (session_speed() || link_busy()) session_frame();
         next.tv_nsec += 1000000000L / 60;
         if (next.tv_nsec >= 1000000000L) { next.tv_nsec -= 1000000000L; next.tv_sec++; }
         clock_gettime(CLOCK_MONOTONIC, &now);
