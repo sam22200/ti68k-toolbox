@@ -778,7 +778,8 @@ spending earmarked margin is the user's call, one decision per effect.
 
 ### Continuous gates
 
-Every ship: `make guard`, `make test-states`, `make tiemu-vs-ti3ds`, the card before commit.
+Every ship: `make guard`, `make test-states`, the card before commit (`make tiemu-vs-ti3ds`
+retired 2026-12-15: it never differed; optional for a hardware-path doubt).
 From P1 on, `make from-iso` against `golden.json`; from P5 on, the scene automaton on every
 approved scene; `tools/budget_ledger.py --check`.
 
