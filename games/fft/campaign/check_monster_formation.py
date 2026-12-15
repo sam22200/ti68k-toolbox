@@ -13,6 +13,13 @@ import monster_formation_bank as bank
 from review_files import publish_images,save_image,write_changed
 
 
+# The pages as approved on 2026-12-15 (the review's results.json no longer keeps them;
+# Formation was 21E4 and Status 86E9 before the shared unit sheet and the War Funds plate).
+APPROVED=dict(before='BC94',formation='3126',status='220E',**{'status-chocobo':'DC44','status-hydra':'C6FE',
+              'selected-chocobo':'C2EC','selected-black-chocobo':'238B','selected-morbol':'C34B',
+              'deploy-before':'B187','deploy':'27F2'})
+
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--native',action='store_true');args=ap.parse_args()
     out=HERE/'x/monster-formation';out.mkdir(parents=True,exist_ok=True)
@@ -28,7 +35,8 @@ def main():
     for mode,flags in [('pc',[]),('san',['-fsanitize=address,undefined','-fno-sanitize=shift','-fno-pie','-no-pie'])]:
         rows={}
         with tempfile.TemporaryDirectory(prefix='fft-monster-formation-')as folder:
-            data=Path(folder);data_links(data,HERE/'x/eggs/shipping');(data/'ffma.bin').symlink_to(out/'ffma.bin')
+            data=Path(folder);data_links(data,HERE/'data')   # the shipped banks
+            (data/'ffma.bin').unlink(missing_ok=True);(data/'ffma.bin').symlink_to(out/'ffma.bin')
             initial=fixture();(data/'ffsave.sav').write_bytes(initial)
             for kind,defines,shots in cases:
                 exe=out/(kind+'-'+mode)
@@ -37,8 +45,7 @@ def main():
                     # Actual input and reserve guards run with the installed art.
                     log=run(['env','ASAN_OPTIONS=detect_leaks=0','UBSAN_OPTIONS=halt_on_error=1',exe,scenario,data/(label+'.png')],data)
                     match=re.search(r'monster-formation (\w+) checks(\d+) failures0',log);assert match,log
-                    if scenario!='flow':
-                        old=re.search(r'review (\w+)',approved['snapshots'][label])[1];assert match[1]==old,(label,log,old)
+                    if scenario!='flow':assert match[1]==APPROVED[label],(label,log,APPROVED[label])
                     rows[label]=dict(checksum=match[1],checks=int(match[2]));print(mode,label,rows[label],flush=True)
                 assert (data/'ffsave.sav').read_bytes()==initial
             if mode=='pc':publish_images(data,out)
@@ -57,7 +64,7 @@ def main():
             for name,kind in [('ffma','dat'),('ffsave','sav')]:run([ROOT/'tools/gcc4ti-bin/bin/ttbin2oth','-89',kind,name+('.bin'if kind=='dat'else'.sav'),name],data)
             for label,scenario in [('formation',1),('status',12)]:
                 cmd=[ROOT/'tools/bin/ti-cycles','--arg',scenario,'--frames',1,'--max',5000]
-                for name in ('ffmg','ffcj','ffcp','ffeg'):cmd+=['--file',HERE/'x/eggs/shipping'/(name+'.89y')]
+                for name in ('ffmg','ffcj','ffcp','ffeg'):cmd+=['--file',HERE/'data'/(name+'.89y')]
                 log=run([*cmd,'--file',data/'ffma.89y','--file',data/'ffsave.89y',out/'mform.89z'])
                 (out/(label+'-native.log')).write_text(log)
                 checksum=re.search(r'checksum (\w+)',log)[1].upper();assert checksum==reports['pc'][label]['checksum'],log
