@@ -42,7 +42,11 @@ def frames(gif):
 def crop(fr):
     """The TILE_W x TILE_H window where the effect moves most (pixels changed over the loop),
     on even x so a byte boundary is kept for the console's blit."""
-    ch = sum((a != b).astype(np.int32) for a, b in zip(fr, fr[1:] + fr[:1]))
+    return crop_weights(sum((a != b).astype(np.int32) for a, b in zip(fr, fr[1:] + fr[:1])))
+
+
+def crop_weights(ch):
+    """The TILE_W x TILE_H window of the largest sum of `ch` (160x100), x even."""
     c = np.pad(ch.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
     s = c[TILE_H:, TILE_W:] - c[:-TILE_H, TILE_W:] - c[TILE_H:, :-TILE_W] + c[:-TILE_H, :-TILE_W]
     s = s[:, ::2]
@@ -90,8 +94,8 @@ def unrle(b):
     return bytes(out)
 
 
-def encode(fr, ms_frame=70):
-    x, y = crop(fr)
+def encode(fr, ms_frame=70, at=None):
+    x, y = at or crop(fr)
     head = b'FXA1' + np.array([W, H, len(fr), ms_frame, x, y, TILE_W, TILE_H], '<u2').tobytes()
     body, prev = bytearray(), bytes(W * H // 4)
     for a in fr:

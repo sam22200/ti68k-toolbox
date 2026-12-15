@@ -30,9 +30,12 @@ typedef struct {
     char id[6], name[44], what[80], why[48];  /* why: it does not suit the map (empty: it does) */
     int c[3];                                 /* cycles a frame: the whole ground (water: on), low, high */
     signed char pc;                           /* the PC's choice (0 off, 1, 2, 3) */
+    char ok, dz;                              /* coherent with the map (its categorised pool); a tap's first zone */
+    char lay;                                 /* water: 1 a layer (bottom, surface), 2 the map's glints ('base') */
+    char rank;                                /* the user's rating (effects.RANKS): 0 top .. 2 not rated .. 4 useless */
 } StFx;
 typedef struct { char name[44], note[112], sel[FX_MAX + 1]; int cycles; } StFxSet;
-typedef struct { char name[44], what[80], file[16], sel[FX_MAX + 1], scroll; int cycles; } StFxCombo;
+typedef struct { char name[44], what[80], file[16], sel[FX_MAX + 1], scroll, ok, rank; int cycles; } StFxCombo;
 typedef struct { char id[16]; unsigned gen; int n, ms, cx, cy, tw, th, used, missing; u8 *fr; } StFxAnim;
 
 static StFx st_fx[FX_MAX];
@@ -51,6 +54,18 @@ static const char *const ST_FX_ZONE[4] = { "", "sol", "bas", "haut" };
 static char st_fx_dw[24];                     /* the random draws: the weather (fx.txt D), the scroll option */
 static int st_fx_dopt;                        /* 0 all, 1 scroll OK, 2 OK or degraded */
 static const char *const ST_FX_DOPT[3] = { "", "ok", "degraded" }, *const ST_FX_DOPTL[3] = { "Tout", "Scroll OK", "Dégradé" };
+/* the lists (user 2026-12-14): the effects coherent with the map first, alone (0) or then every
+   other (1); a chosen one always shows, so it can be taken off */
+static int st_fx_all;
+/* the choice stacked on the real map, drawn by the engine on the PC (studio/fxprev.py):
+   studio/fxprev.fxa, named by studio/fxprev.txt with the key it was asked with */
+static StFxAnim st_fxp;
+static char st_fxp_key[400], st_fxp_asked[400];
+static unsigned long long st_fxp_due;        /* when to ask (a burst of taps asks once) */
+static int st_fxp_x, st_fxp_y;               /* the film's place in the view (the engine's camera) */
+static unsigned long long st_fx_main_due;    /* the main page: when to ask the film of the view shown */
+
+static int st_fx_decode(StFxAnim *a, const u8 *b, u32 n);
 
 /* studio/fx.txt, at each load; the page's own choice is kept while it is not sent */
 static void st_fx_load(void)
@@ -78,6 +93,10 @@ static void st_fx_load(void)
             e->pc = (signed char)atoi(st_field(&p));
             snprintf(e->why, sizeof e->why, "%s", st_field(&p));
             { char *r = strpbrk(e->why, "\r\n"); if (r) *r = 0; }
+            { const char *o = st_field(&p), *z = st_field(&p), *l = st_field(&p);
+              e->ok = o[0] ? o[0] == '1' : !e->why[0]; e->dz = (char)(z[0] >= '1' && z[0] <= '3' ? z[0] - '0' : 1);
+              e->lay = (char)(l[0] >= '0' && l[0] <= '2' ? l[0] - '0' : 0); }
+            { const char *r = st_field(&p); e->rank = (char)(r[0] >= '0' && r[0] <= '4' ? r[0] - '0' : 2); }
         } else if (line[0] == 'P' && line[1] == '\t' && st_nfxs < FX_SETS) {
             StFxSet *s = &st_fxs[st_nfxs++];
             char *e;
@@ -101,6 +120,8 @@ static void st_fx_load(void)
             snprintf(c->sel, sizeof c->sel, "%s", st_field(&p));
             snprintf(c->what, sizeof c->what, "%s", st_field(&p));
             if ((e = strpbrk(c->what, "\r\n"))) *e = 0;
+            { const char *o = st_field(&p); c->ok = (char)(!o[0] || o[0] == '1'); }
+            { const char *r = st_field(&p); c->rank = (char)(r[0] >= '0' && r[0] <= '4' ? r[0] - '0' : 2); }
         }
     }
     fclose(f);
@@ -118,14 +139,33 @@ static int st_fx_combo_on(const StFxCombo *c)
     return 1;
 }
 
-/* the effects of a menu: the i-th one's index in st_fx */
-static int st_fx_count(char menu) { int i, n = 0; for (i = 0; i < st_nfx; i++) n += st_fx[i].menu == menu; return n; }
+/* the effects of a menu as the page lists them: the coherent ones first, the others after them
+   with "Tout" (a chosen one always); the i-th one's index in st_fx */
 static int st_fx_nth(char menu, int k)
 {
-    int i;
-    for (i = 0; i < st_nfx; i++) if (st_fx[i].menu == menu && !k--) return i;
+    int i, pass;
+    for (pass = 0; pass < 2; pass++)
+        for (i = 0; i < st_nfx; i++) {
+            if (st_fx[i].menu != menu || (pass == 0) != (st_fx[i].ok != 0)) continue;
+            if (!st_fx_all && !st_fx[i].ok && st_fx_sel[i] <= 0) continue;
+            if (!k--) return i;
+        }
     return -1;
 }
+static int st_fx_count(char menu) { int n = 0; while (st_fx_nth(menu, n) >= 0) n++; return n; }
+static int st_fx_combo_on(const StFxCombo *c);
+static int st_fxc_nth(int k)                 /* the duos, the same way */
+{
+    int i, pass;
+    for (pass = 0; pass < 2; pass++)
+        for (i = 0; i < st_nfxc; i++) {
+            if ((pass == 0) != (st_fxc[i].ok != 0)) continue;
+            if (!st_fx_all && !st_fxc[i].ok && !st_fx_combo_on(&st_fxc[i])) continue;
+            if (!k--) return i;
+        }
+    return -1;
+}
+static int st_fxc_count(void) { int n = 0; while (st_fxc_nth(n) >= 0) n++; return n; }
 
 /* a choice's cycles a frame: what the PC's effects.cost sums (water costs nothing when the
    map's water does not move) */
@@ -140,6 +180,46 @@ static int st_fx_cost(const signed char *sel)
     }
     return t;
 }
+static int st_fx_over(int i, signed char v);
+/* a tap's next state (user 2026-12-14: one tap on, the next off; a zone effect goes through
+   its three zones, its own first, then off, skipping a zone the budget left cannot pay: "ne
+   lister que les variantes dans notre budget restant"; off with none: its own, refused) */
+static signed char st_fx_next(int i)
+{
+    int z = st_fx_sel[i], n = z, k;
+    if (st_fx[i].menu == 'w' || st_fx[i].kind == 's' || st_fx[i].kind == 'w') return (signed char)(z <= 0);
+    for (k = 0; k < 3; k++) {
+        n = z <= 0 && !k ? st_fx[i].dz : n % 3 + 1;
+        if (z > 0 && n == st_fx[i].dz) return 0;
+        if (!st_fx_over(i, (signed char)n)) return (signed char)n;
+    }
+    return (signed char)(z <= 0 ? st_fx[i].dz : 0);
+}
+/* the map's glints ('base') show exactly when no water layer is on: a layer replaces them
+   (surface.inc surf_dark, user 2026-12-14) */
+static void st_fx_base_fix(signed char *sel)
+{
+    int i, layer = 0;
+    for (i = 0; i < st_nfx; i++) layer |= st_fx[i].lay == 1 && sel[i] > 0;
+    for (i = 0; i < st_nfx; i++) if (st_fx[i].lay == 2) sel[i] = (signed char)!layer;
+}
+/* the choice with effect i at state v: over the budget? */
+static int st_fx_over(int i, signed char v)
+{
+    signed char sel[FX_MAX];
+    memcpy(sel, st_fx_sel, sizeof sel);
+    sel[i] = v;
+    return v > 0 && st_fx_cost(sel) > st_fx_limit;
+}
+static int st_fx_combo_cost(int k)           /* the choice once duo k is on */
+{
+    signed char sel[FX_MAX];
+    int i;
+    memcpy(sel, st_fx_sel, sizeof sel);
+    for (i = 0; i < st_nfx; i++)
+        if (st_fxc[k].sel[i] == '0' || st_fxc[k].sel[i] == '1') sel[i] = (signed char)(st_fxc[k].sel[i] == '1');
+    return st_fx_cost(sel);
+}
 static int st_fx_differs(void)
 {
     int i;
@@ -147,21 +227,70 @@ static int st_fx_differs(void)
     return 0;
 }
 
-/* the page's choice to the PC: water '1,24d', weather '38:low,52b' */
-static void st_fx_send(void)
+/* a choice as the PC reads it: water '1,24d', weather '38:low,52b' */
+static void st_fx_strings(const signed char *sel, char *w, int ws, char *t, int ts)
 {
     static const char *const zone[4] = { "", "all", "low", "high" };
-    char w[300], t[300];
     int i, nw = 0, nt = 0;
     w[0] = t[0] = 0;
-    if (!st_fx_dirty || !st_fx_differs()) { st_fx_dirty = 0; return; }
     for (i = 0; i < st_nfx; i++) {
-        if (st_fx_sel[i] <= 0) continue;
-        if (st_fx[i].menu == 'w') nw += snprintf(w + nw, sizeof w - nw, "%s%s", nw ? "," : "", st_fx[i].id);
-        else if (st_fx[i].kind == 's' || st_fx[i].kind == 'w') nt += snprintf(t + nt, sizeof t - nt, "%s%s", nt ? "," : "", st_fx[i].id);
-        else nt += snprintf(t + nt, sizeof t - nt, "%s%s:%s", nt ? "," : "", st_fx[i].id, zone[st_fx_sel[i]]);
-        if (nw >= (int)sizeof w || nt >= (int)sizeof t) break;
+        if (sel[i] <= 0) continue;
+        if (st_fx[i].menu == 'w') nw += snprintf(w + nw, ws - nw, "%s%s", nw ? "," : "", st_fx[i].id);
+        else if (st_fx[i].kind == 's' || st_fx[i].kind == 'w') nt += snprintf(t + nt, ts - nt, "%s%s", nt ? "," : "", st_fx[i].id);
+        else nt += snprintf(t + nt, ts - nt, "%s%s:%s", nt ? "," : "", st_fx[i].id, zone[sel[i]]);
+        if (nw >= ws || nt >= ts) break;
     }
+}
+/* the preview's key for a choice on the view shown (tds.fxprev_ask writes the same) */
+static void st_fxp_key_of(const signed char *sel, char *k, int n)
+{
+    char w[300], t[300];
+    st_fx_strings(sel, w, sizeof w, t, sizeof t);
+    snprintf(k, n, "%03d:%d:%s:%s", st_map, st_rot, w, t);
+}
+/* ask the PC for the choice drawn on the real map, once per choice */
+static void st_fxp_ask(const signed char *sel)
+{
+    char k[400], w[300], t[300], r[8];
+    st_fxp_key_of(sel, k, sizeof k);
+    if (!strcmp(k, st_fxp_asked) || !strcmp(k, st_fxp_key)) return;
+    st_fx_strings(sel, w, sizeof w, t, sizeof t);
+    snprintf(r, sizeof r, "%d", st_rot);
+    if (!st_out("fxprev", "water", w, "weather", t, 0, r)) snprintf(st_fxp_asked, sizeof st_fxp_asked, "%s", k);
+}
+/* studio/fxprev.fxa when it is new; 1 when it is the film of this choice */
+static int st_fxp_ready(const signed char *sel)
+{
+    static unsigned gen = ~0u;
+    unsigned g = api_fs_gen("studio/fxprev.txt");
+    char k[400];
+    if (g != gen) {
+        FILE *f = fopen(ROOT "/studio/fxprev.txt", "r");
+        u32 n;
+        u8 *b;
+        gen = g;
+        st_fxp_key[0] = 0;
+        free(st_fxp.fr); memset(&st_fxp, 0, sizeof st_fxp);
+        if (f) {
+            char c[32];
+            if (fgets(st_fxp_key, sizeof st_fxp_key, f)) { char *e = strpbrk(st_fxp_key, "\r\n"); if (e) *e = 0; }
+            st_fxp_x = st_fxp_y = 0;
+            if (fgets(c, sizeof c, f)) sscanf(c, "%d %d", &st_fxp_x, &st_fxp_y);
+            fclose(f);
+        }
+        if ((b = slurp(ROOT "/studio/fxprev.fxa", &n))) { if (!st_fx_decode(&st_fxp, b, n)) st_fxp_key[0] = 0; free(b); }
+    }
+    st_fxp_key_of(sel, k, sizeof k);
+    return st_fxp.fr && !strcmp(k, st_fxp_key);
+}
+
+/* the page's choice to the PC */
+static void st_fx_send(void)
+{
+    char w[300], t[300];
+    int i;
+    if (!st_fx_dirty || !st_fx_differs()) { st_fx_dirty = 0; return; }
+    st_fx_strings(st_fx_sel, w, sizeof w, t, sizeof t);
     if (!st_out("fx", "water", w, "weather", t, 0, NULL)) {
         for (i = 0; i < st_nfx; i++) st_fx[i].pc = st_fx_sel[i];
         st_fx_dirty = 0;
@@ -282,6 +411,60 @@ static void st_fx_bar(int x, int y, int w, int h, int cost, int vertical)
     }
 }
 
+/* the footer of the Eau, Duos and Météo tabs: the pages, the lists (Cohérents / Tout), Vider,
+   the budget */
+static void st_fx_footer(int pg, int pages)
+{
+    char t[60];
+    int cost = st_fx_cost(st_fx_sel), i, any = 0;
+    for (i = 0; i < st_nfx; i++) any |= st_fx_sel[i] > 0 && st_fx[i].lay != 2;   /* (the glints are no effect to empty) */
+    fill(0, 225, BOT_W, 15, C_BG);
+    text(&font_small, 4, 227, pages > 1 ? "◀" : "", C_TXT);
+    snprintf(t, sizeof t, "%d/%d", pg + 1, pages ? pages : 1);
+    text(&font_small, 16, 227, t, C_MUTED);
+    button(46, 225, 62, 15, st_fx_all ? "Tout" : "Cohérents", st_fx_all ? 0 : 1);
+    button(111, 225, 44, 15, "Vider", any ? 3 : 0);
+    st_fx_bar(160, 231, 70, 6, cost, 0);
+    st_fx_k(t, sizeof t, cost);
+    snprintf(t + strlen(t), sizeof t - strlen(t), "/%dk%s", (st_fx_limit + 500) / 1000, st_fx_dirty && st_fx_differs() ? "●" : "");
+    text(&font_small, 234, 227, t, cost <= st_fx_limit ? C_TXT : C_WARN);
+    text_r(&font_small, BOT_W - 4, 227, pages > 1 ? "▶" : "", C_TXT);
+}
+/* a tap on the footer: 1 when it took it; *pg turned in pages */
+static int st_fx_footer_touch(int x, int y, int *pg, int pages)
+{
+    int i;
+    if (y < 225) return 0;
+    if (hit(x, y, 46, 225, 62, 15)) { st_fx_all ^= 1; st_fx_pg[0] = st_fx_pg[1] = st_fx_cpg = 0; return 1; }
+    if (hit(x, y, 111, 225, 44, 15)) {        /* everything off at once */
+        for (i = 0; i < st_nfx; i++) st_fx_sel[i] = 0;
+        st_fx_base_fix(st_fx_sel);          /* no layer left: the glints come back */
+        st_fx_dirty = 1; st_dirty_top = 1;
+        st_fxp_due = osGetTime() + 600;
+        st_say("Tous les effets retirés");
+        return 1;
+    }
+    if (pages > 1 && (x < 46 || x >= 296)) *pg = (*pg + (x < 46 ? pages - 1 : 1)) % pages;
+    return 1;
+}
+/* the user's rating on a tile (effects.RANKS; not rated: nothing) */
+static void st_fx_rank(int x, int y, int r)
+{
+    static const char *const label[5] = { "top", "moyen", "", "bof", "inutile" };
+    int w = text_w(&font_small, label[r]) + 8;
+    round_rect(x, y, w, 13, 5, r == 0 ? C_OK : r == 1 ? RGB(90, 110, 150) : C_WARN);
+    text(&font_small, x + 4, y, label[r], RGB(20, 20, 24));
+}
+/* a tile greyed: choosing it would go over the budget */
+static void st_fx_grey(int x0, int y0)
+{
+    int x, y;
+    for (y = y0 + 2; y < y0 + FX_CELL_H - 18; y++)
+        for (x = x0 + 2 + (y & 1); x < x0 + FX_CELL_W - 4; x += 2) pset(x, y, RGB(70, 72, 80));
+    round_rect(x0 + 24, y0 + 22, 56, 14, 5, RGB(20, 20, 24));
+    text_c(&font_small, x0 + 24, y0 + 22, 56, "budget", C_WARN);
+}
+
 /* ---- the bottom screen ---- */
 static void studio_draw_fx(void)
 {
@@ -325,15 +508,15 @@ static void studio_draw_fx(void)
         return;
     }
     if (st_fx_tab == 3) {                    /* the water duos and trios: a tile each */
-        int cost = st_fx_cost(st_fx_sel), pages = (st_nfxc + 8) / 9;
+        int nc = st_fxc_count(), pages = (nc + 8) / 9;
         if (st_fx_cpg >= pages) st_fx_cpg = pages ? pages - 1 : 0;
-        if (!st_nfxc) text_wrap(&font_body, 10, 40, 300, 3, "Pas de duos d'effets envoyés par le PC.", C_MUTED);
-        for (i = 0; i < 9 && st_fx_cpg * 9 + i < st_nfxc; i++) {
-            int ci = st_fx_cpg * 9 + i;
+        if (!nc) text_wrap(&font_body, 10, 40, 300, 3, st_nfxc ? "Aucun duo cohérent avec cette carte : touche « Tout »." : "Pas de duos d'effets envoyés par le PC.", C_MUTED);
+        for (i = 0; i < 9 && st_fx_cpg * 9 + i < nc; i++) {
+            int ci = st_fxc_nth(st_fx_cpg * 9 + i);
             const StFxCombo *c = &st_fxc[ci];
             int x0 = 1 + (i % 3) * FX_CELL_W, y0 = FX_GRID_Y + (i / 3) * FX_CELL_H, on = st_fx_combo_on(c), w;
             StFxAnim *a;
-            fill(x0, y0, FX_CELL_W - 2, FX_CELL_H - 2, on ? C_OK : ci == st_fx_cfoc ? C_ACCENT : C_BORDER);
+            fill(x0, y0, FX_CELL_W - 2, FX_CELL_H - 2, on ? C_OK : C_BORDER);
             fill(x0 + 2, y0 + 2, FX_CELL_W - 6, FX_CELL_H - 6, RGB(255, 255, 255));
             if ((a = st_fx_anim_of(c->file)))
                 st_fx_blit(a, st_fx_frame(a), a->cx, a->cy, FX_CELL_W - 6, FX_CELL_H - 6 < a->th ? FX_CELL_H - 6 : a->th, x0 + 2, y0 + 2, 1);
@@ -343,23 +526,18 @@ static void studio_draw_fx(void)
             w = text_w(&font_small, t) + 8;
             round_rect(x0 + FX_CELL_W - 6 - w, y0 + 3, w, 13, 5, RGB(20, 20, 24));
             text(&font_small, x0 + FX_CELL_W - 2 - w, y0 + 3, t, c->cycles <= st_fx_limit ? C_TXT : C_WARN);
+            if (!on && st_fx_combo_cost(ci) > st_fx_limit) st_fx_grey(x0, y0);
             fill(x0 + 2, y0 + FX_CELL_H - 17, FX_CELL_W - 6, 13, RGB(20, 20, 24));
-            text_wrap(&font_small, x0 + 4, y0 + FX_CELL_H - 18, FX_CELL_W - 10, 1, c->name, C_TXT);
+            text_wrap(&font_small, x0 + 4, y0 + FX_CELL_H - 18, FX_CELL_W - 10, 1, c->name, c->ok ? C_TXT : C_WARN);
+            if (c->rank != 2) st_fx_rank(x0 + 3, y0 + FX_CELL_H - 32, c->rank);
         }
-        fill(0, 226, BOT_W, 14, C_BG);
-        text(&font_small, 6, 227, pages > 1 ? "◀" : "", C_TXT);
-        text_r(&font_small, BOT_W - 6, 227, pages > 1 ? "▶" : "", C_TXT);
-        snprintf(t, sizeof t, "%d/%d", st_fx_cpg + 1, pages ? pages : 1);
-        text(&font_small, 24, 227, t, C_MUTED);
-        st_fx_bar(64, 231, 170, 6, cost, 0);
-        st_fx_k(t, sizeof t, cost);
-        snprintf(t + strlen(t), sizeof t - strlen(t), " / %dk%s", (st_fx_limit + 500) / 1000, st_fx_dirty && st_fx_differs() ? " ●" : "");
-        text(&font_small, 240, 227, t, cost <= st_fx_limit ? C_TXT : C_WARN);
+        st_fx_footer(st_fx_cpg, pages);
         return;
     }
     {
         char menu = st_fx_tab ? 't' : 'w';
-        int n = st_fx_count(menu), pages = (n + 8) / 9, pg = st_fx_pg[st_fx_tab], cost = st_fx_cost(st_fx_sel);
+        int n = st_fx_count(menu), pages = (n + 8) / 9, pg = st_fx_pg[st_fx_tab];
+        if (!n) text_wrap(&font_body, 10, 40, 300, 3, "Aucun effet cohérent avec cette carte ici : touche « Tout ».", C_MUTED);
         if (pg >= pages) pg = st_fx_pg[st_fx_tab] = pages ? pages - 1 : 0;
         for (i = 0; i < 9; i++) {
             int e = st_fx_nth(menu, pg * 9 + i), x0 = 1 + (i % 3) * FX_CELL_W, y0 = FX_GRID_Y + (i / 3) * FX_CELL_H;
@@ -368,55 +546,63 @@ static void studio_draw_fx(void)
             int z;
             if (e < 0) break;
             q = &st_fx[e]; z = st_fx_sel[e];
-            fill(x0, y0, FX_CELL_W - 2, FX_CELL_H - 2, z > 0 ? C_OK : e == st_fx_focus ? C_ACCENT : C_BORDER);
+            fill(x0, y0, FX_CELL_W - 2, FX_CELL_H - 2, z > 0 ? C_OK : C_BORDER);
             fill(x0 + 2, y0 + 2, FX_CELL_W - 6, FX_CELL_H - 6, RGB(255, 255, 255));
             if ((a = st_fx_anim_of(q->id)))
                 st_fx_blit(a, st_fx_frame(a), a->cx, a->cy, FX_CELL_W - 6, FX_CELL_H - 6 < a->th ? FX_CELL_H - 6 : a->th, x0 + 2, y0 + 2, 1);
             else text_c(&font_small, x0, y0 + 20, FX_CELL_W - 2, "pas d'aperçu", C_MUTED);
             st_fx_badge(x0 + 3, y0 + 3, q->scroll);
-            st_fx_k(t, sizeof t, q->menu == 'w' && !st_fx_anim ? 0 : q->c[q->kind == 's' || q->kind == 'w' || z <= 0 ? 0 : z - 1]);
+            /* a zone effect off: the price of the zone a tap gives it (st_fx_next, the budget's) */
+            st_fx_k(t, sizeof t, q->menu == 'w' && !st_fx_anim ? 0 : q->c[q->menu == 'w' || q->kind == 's' || q->kind == 'w' ? 0 : (z > 0 ? z : st_fx_next(e)) - 1]);
             {
                 int w = text_w(&font_small, t) + 8;
                 round_rect(x0 + FX_CELL_W - 6 - w, y0 + 3, w, 13, 5, RGB(20, 20, 24));
                 text(&font_small, x0 + FX_CELL_W - 2 - w, y0 + 3, t, C_TXT);
             }
+            if (z <= 0 && st_fx_over(e, st_fx_next(e))) st_fx_grey(x0, y0);
             fill(x0 + 2, y0 + FX_CELL_H - 17, FX_CELL_W - 6, 13, RGB(20, 20, 24));
-            text_wrap(&font_small, x0 + 4, y0 + FX_CELL_H - 18, FX_CELL_W - 10 - (z > 0 && q->menu == 't' ? 24 : 0), 1, q->name, q->why[0] ? C_WARN : C_TXT);
-            if (z > 0 && q->menu == 't' && q->kind != 's' && q->kind != 'w')
-                text_r(&font_small, x0 + FX_CELL_W - 6, y0 + FX_CELL_H - 18, ST_FX_ZONE[z], C_OK);
+            {   /* a zone effect: its zone, or the one a tap gives (muted) */
+                int zn = q->menu == 't' && q->kind != 's' && q->kind != 'w' ? (z > 0 ? z : q->kind == 'a' ? st_fx_next(e) : 0) : 0;
+                text_wrap(&font_small, x0 + 4, y0 + FX_CELL_H - 18, FX_CELL_W - 10 - (zn ? 24 : 0), 1, q->name, q->ok ? C_TXT : C_WARN);
+                if (zn) text_r(&font_small, x0 + FX_CELL_W - 6, y0 + FX_CELL_H - 18, ST_FX_ZONE[zn], z > 0 ? C_OK : C_MUTED);
+            }
+            if (q->rank != 2) st_fx_rank(x0 + 3, y0 + FX_CELL_H - 32, q->rank);
         }
-        fill(0, 226, BOT_W, 14, C_BG);
-        text(&font_small, 6, 227, pages > 1 ? "◀" : "", C_TXT);
-        text_r(&font_small, BOT_W - 6, 227, pages > 1 ? "▶" : "", C_TXT);
-        snprintf(t, sizeof t, "%d/%d", pg + 1, pages ? pages : 1);
-        text(&font_small, 24, 227, t, C_MUTED);
-        st_fx_bar(64, 231, 170, 6, cost, 0);
-        st_fx_k(t, sizeof t, cost);
-        snprintf(t + strlen(t), sizeof t - strlen(t), " / %dk%s", (st_fx_limit + 500) / 1000, st_fx_dirty && st_fx_differs() ? " ●" : "");
-        text(&font_small, 240, 227, t, cost <= st_fx_limit ? C_TXT : C_WARN);
+        st_fx_footer(pg, pages);
     }
 }
 
-/* ---- the top screen: the effect touched last, at x2, and the budget standing up ---- */
+/* ---- the top screen: the whole TI view with the choice drawn by the engine on it, the effect
+   touched last named, the budget standing up (user 2026-12-14: "la version dézoomée pour qu'on
+   voie tout", L / R turning it at once: the view's picture until its film comes, no tile) ---- */
 static void st_fx_top(void)
 {
     char t[160];
     int cost = st_fx_cost(st_fx_sel);
     const StFxCombo *cb = st_fx_tab == 3 && st_fx_cfoc >= 0 ? &st_fxc[st_fx_cfoc] : NULL;
     const StFx *q = !cb && st_fx_focus >= 0 ? &st_fx[st_fx_focus] : NULL;
-    StFxAnim *a = cb ? st_fx_anim_of(cb->file) : q ? st_fx_anim_of(q->id) : NULL;
+    int map = st_fxp_ready(st_fx_sel), any = 0, i, y, z = st_zoom, sy = st_sy;
     fill(0, 0, TOP_W, SCR_H, C_BG);
+    for (i = 0; i < st_nfx; i++) any |= st_fx_sel[i] > 0 && st_fx[i].lay != 2;
+    st_zoom = 1; st_sy = st_sy_mid();         /* the whole view, whatever the main page's zoom */
+    fill(0, 0, 320, 202, RGB(255, 255, 255));
+    st_picture(1, 0, 0, 320, 202);            /* st_fx_live lays the film of this page's choice on it */
+    st_zoom = z; st_sy = sy;
     if (cb) {
-        if (a) st_fx_blit(a, st_fx_frame(a), 0, 0, FX_W, FX_H, 0, 0, 2);
-        else text_wrap(&font_body, 20, 80, 280, 3, "Pas d'aperçu pour ce duo.", C_MUTED);
         st_fx_k(t, sizeof t, st_fx_anim ? cb->cycles : 0);
         snprintf(t + strlen(t), sizeof t - strlen(t), " · %s%s", st_fx_scroll_fr(cb->scroll), !st_fx_anim ? " · eau immobile ici" : "");
         text_wrap(&font_bold, 6, 203, 230, 1, cb->name, C_TXT);
         text_r(&font_small, 318, 205, t, cb->scroll == 'H' ? RGB(120, 170, 255) : cb->scroll == 'L' ? C_WARN : C_OK);
         text_wrap(&font_small, 6, 222, 312, 1, cb->what, C_MUTED);
     }
-    else if (a) st_fx_blit(a, st_fx_frame(a), 0, 0, FX_W, FX_H, 0, 0, 2);
-    else text_wrap(&font_body, 20, 80, 280, 3, q ? "Pas d'aperçu pour cet effet." : "Touche une tuile : son effet s'anime ici en grand, et le choisit.", C_MUTED);
+    {                                          /* what the picture is */
+        const char *b = map ? (any ? "Rendu du moteur sur cette vue" : "Rendu du moteur · sans effet")
+                            : "Image de la vue · le rendu du moteur se calcule…";
+        int w = text_w(&font_small, b);
+        round_rect(4, 4, w + 12, 16, 7, map ? RGB(20, 90, 50) : RGB(20, 20, 24));
+        text(&font_small, 10, 5, b, C_TXT);
+    }
+    fill(0, 202, 320, SCR_H - 202, C_BG);
     if (q) {
         int z = st_fx_sel[st_fx_focus];
         st_fx_k(t, sizeof t, q->menu == 'w' && !st_fx_anim ? 0 : q->c[q->kind == 's' || q->kind == 'w' || z <= 0 ? 0 : z - 1]);
@@ -431,17 +617,64 @@ static void st_fx_top(void)
     }
     /* the budget: the bar grows with the choice; the white mark is a proposal's limit, the red one the peak */
     text_c(&font_small, 324, 2, 76, "Budget", C_TXT);
-    st_fx_bar(350, 20, 24, 168, cost, 1);
+    st_fx_bar(350, 18, 24, 64, cost, 1);
     st_fx_k(t, sizeof t, cost);
-    text_c(&font_bold, 324, 192, 76, t, cost <= st_fx_limit ? C_OK : cost <= st_fx_peak ? C_WARN : C_DANGER);
-    snprintf(t, sizeof t, "limite %dk", (st_fx_limit + 500) / 1000);
-    text_c(&font_small, 324, 210, 76, t, C_MUTED);
-    snprintf(t, sizeof t, "pic %dk", (st_fx_peak + 500) / 1000);
-    text_c(&font_small, 324, 224, 76, t, C_DANGER);
+    snprintf(t + strlen(t), sizeof t - strlen(t), "/%dk", (st_fx_limit + 500) / 1000);
+    text_c(&font_small, 322, 84, 80, t, cost <= st_fx_limit ? C_OK : cost <= st_fx_peak ? C_WARN : C_DANGER);
+    /* every effect on (user 2026-12-14: "voir à un endroit tous les effets activés") */
+    for (i = 0, y = 0; i < st_nfx; i++) y += st_fx_sel[i] > 0;
+    snprintf(t, sizeof t, "Actifs : %d", y);
+    fill(324, 101, 76, 1, C_BORDER);
+    text_c(&font_small, 324, 103, 76, t, C_TXT);
+    for (i = 0, y = 118; i < st_nfx && y <= 226; i++) {
+        char n[48];
+        if (st_fx_sel[i] <= 0) continue;
+        if (st_fx[i].menu == 't' && st_fx[i].kind != 's' && st_fx[i].kind != 'w')
+            snprintf(n, sizeof n, "%s (%s)", st_fx[i].name, ST_FX_ZONE[st_fx_sel[i]]);
+        else snprintf(n, sizeof n, "%s", st_fx[i].name);
+        text_wrap(&font_small, 326, y, 72, 1, n, st_fx[i].menu == 'w' ? RGB(140, 190, 255) : C_OK);
+        y += 13;
+    }
+    if (!any) text_c(&font_small, 324, 120, 76, "aucun", C_MUTED);
+}
+
+/* the main page after the Effets page (user 2026-12-14: back on the map's main screen "avec
+   les effets sélectionnés qui run", no screen of its own): the TI picture carries the engine's
+   film of the choice in force where its window stands (fxprev.overlay: the picture's pixels
+   but where the effects draw). st_fx_live: the frame to draw of the film of the PC's choice on
+   this view, -1 while it has not come. */
+static int st_fx_live(void)
+{
+    signed char pc[FX_MAX];
+    int i;
+    if (!st_nfx) return -1;
+    if (st_page == 8) return st_fxp_ready(st_fx_sel) ? st_fx_frame(&st_fxp) : -1;   /* the page's own choice */
+    for (i = 0; i < st_nfx; i++) pc[i] = st_fx[i].pc;
+    return st_fxp_ready(pc) ? st_fx_frame(&st_fxp) : -1;
+}
+/* the film's pixel at view pixel (ix, iy), or -1 outside its window */
+static int st_fx_live_px(int ix, int iy, int f)
+{
+    int u = ix - st_fxp_x, v = iy - st_fxp_y;
+    if (u < 0 || v < 0 || u >= FX_W || v >= FX_H) return -1;
+    return st_c565[st_fxp.fr[(size_t)f * FX_FRAME + v * (FX_W / 4) + (u >> 2)] >> (6 - 2 * (u & 3)) & 3];
+}
+/* the main page asks the film of the view shown (L / R turn it), once the choice settles */
+static void st_fx_main_keys(void)
+{
+    signed char pc[FX_MAX];
+    char k[400];
+    int i;
+    if (!st_nfx) return;
+    for (i = 0; i < st_nfx; i++) pc[i] = st_fx[i].pc;
+    st_fxp_key_of(pc, k, sizeof k);
+    if (!strcmp(k, st_fxp_asked) || !strcmp(k, st_fxp_key)) { st_fx_main_due = 0; return; }
+    if (!st_fx_main_due) st_fx_main_due = osGetTime() + 600;
+    else if (osGetTime() >= st_fx_main_due) { st_fx_main_due = 0; st_fxp_ask(pc); }
 }
 
 /* ---- touch, keys ---- */
-static void st_fx_leave(void) { st_fx_send(); }
+static void st_fx_leave(void) { st_fx_send(); st_fxp_ask(st_fx_sel); }   /* the main page plays it (st_fx_live) */
 
 static void studio_touch_fx(int x, int y)
 {
@@ -449,20 +682,21 @@ static void studio_touch_fx(int x, int y)
     for (i = 0; i < 4; i++)
         if (hit(x, y, ST_FX_TABS[i].x, 3, ST_FX_TABS[i].w, 20)) { st_fx_tab = ST_FX_TABS[i].tab; st_dirty_top = 1; return; }
     if (hit(x, y, 264, 3, 52, 20)) { st_fx_leave(); st_page = 0; st_dirty_top = 1; return; }
-    if (st_fx_tab == 3) {                    /* a duo: the water set to it; tapped again when on, the water off */
+    if (st_fx_tab == 3) {                    /* a duo: one tap sets the water to it, the next takes it off */
+        int nc = st_fxc_count();
+        if (st_fx_footer_touch(x, y, &st_fx_cpg, (nc + 8) / 9)) return;
         if (y >= FX_GRID_Y && y < FX_GRID_Y + 3 * FX_CELL_H && x < 3 * FX_CELL_W) {
-            int c = (x - 1) / FX_CELL_W, r = (y - FX_GRID_Y) / FX_CELL_H, k = st_fx_cpg * 9 + r * 3 + c, on;
-            if (k >= st_nfxc) return;
+            int c = (x - 1) / FX_CELL_W, r = (y - FX_GRID_Y) / FX_CELL_H, k = st_fxc_nth(st_fx_cpg * 9 + r * 3 + c), on;
+            if (k < 0) return;
             on = st_fx_combo_on(&st_fxc[k]);
-            if (k != st_fx_cfoc && on) { st_fx_cfoc = k; st_dirty_top = 1; return; }   /* the one on: shown first */
+            if (!on && st_fx_combo_cost(k) > st_fx_limit) { st_say("Budget dépassé : retire un effet d'abord"); return; }
             st_fx_cfoc = k;
             for (i = 0; i < st_nfx; i++)
                 if (st_fxc[k].sel[i] == '0' || st_fxc[k].sel[i] == '1') st_fx_sel[i] = (signed char)(!on && st_fxc[k].sel[i] == '1');
+            st_fx_base_fix(st_fx_sel);
             st_fx_dirty = 1;
             st_dirty_top = 1;
-        } else if (y >= 226 && st_nfxc > 9) {   /* the pages: ◀ left half, ▶ right half */
-            int pages = (st_nfxc + 8) / 9;
-            st_fx_cpg = (st_fx_cpg + (x < BOT_W / 2 ? pages - 1 : 1)) % pages;
+            st_fxp_due = osGetTime() + 600;
         }
         return;
     }
@@ -487,6 +721,7 @@ static void studio_touch_fx(int x, int y)
             int y0 = 29 + i * 34, k;
             if (hit(x, y, 208, y0 + 2, 48, 26) || hit(x, y, 260, y0 + 2, 52, 26)) {
                 for (k = 0; k < st_nfx; k++) st_fx_sel[k] = (signed char)(st_fxs[i].sel[k] ? st_fxs[i].sel[k] - '0' : 0);
+                st_fx_base_fix(st_fx_sel);
                 for (k = 0; k < st_nfx && st_fx_sel[k] <= 0; k++) {}
                 st_fx_focus = k < st_nfx ? k : -1;
                 st_dirty_top = 1;
@@ -499,27 +734,34 @@ static void studio_touch_fx(int x, int y)
                         snprintf(st_confirm, sizeof st_confirm, "Effets « %s » en vigueur", st_fxs[i].name);
                     }
                 } else st_fx_dirty = 1;
+                st_fxp_due = osGetTime() + 600;
                 return;
             }
         }
         return;
     }
-    if (y >= 226) {                          /* the pages: ◀ left half, ▶ right half */
-        char menu = st_fx_tab ? 't' : 'w';
-        int pages = (st_fx_count(menu) + 8) / 9;
-        if (pages > 1) st_fx_pg[st_fx_tab] = (st_fx_pg[st_fx_tab] + (x < BOT_W / 2 ? pages - 1 : 1)) % pages;
-        return;
-    }
+    if (st_fx_footer_touch(x, y, &st_fx_pg[st_fx_tab], (st_fx_count(st_fx_tab ? 't' : 'w') + 8) / 9)) return;
     if (y >= FX_GRID_Y && y < FX_GRID_Y + 3 * FX_CELL_H && x < 3 * FX_CELL_W) {
         int c = (x - 1) / FX_CELL_W, r = (y - FX_GRID_Y) / FX_CELL_H;
         int e = st_fx_nth(st_fx_tab ? 't' : 'w', st_fx_pg[st_fx_tab] * 9 + r * 3 + c);
+        signed char v;
         if (e < 0) return;
-        if (e != st_fx_focus && st_fx_sel[e] > 0) { st_fx_focus = e; st_dirty_top = 1; return; }   /* a chosen one: shown first */
+        if (st_fx[e].lay == 2) {              /* the glints: on takes the layers off; off is a layer's doing */
+            if (st_fx_sel[e] > 0) { st_say("Les reflets partent quand une couche (fond ou surface) les remplace"); return; }
+            for (i = 0; i < st_nfx; i++) if (st_fx[i].lay == 1) st_fx_sel[i] = 0;
+            st_fx_base_fix(st_fx_sel);
+            st_fx_focus = e; st_fx_dirty = 1; st_dirty_top = 1; st_fxp_due = osGetTime() + 600;
+            return;
+        }
+        v = st_fx_next(e);                    /* one tap on, the next off; a zone effect: its zones, then off */
+        if (st_fx_sel[e] <= 0 && st_fx_over(e, v)) { st_say("Budget dépassé : retire un effet d'abord"); return; }
+        if (v > 0 && st_fx_over(e, v)) v = 0; /* a dearer zone than the budget allows: off */
         st_fx_focus = e;
-        if (st_fx[e].menu == 'w' || st_fx[e].kind == 's' || st_fx[e].kind == 'w') st_fx_sel[e] = (signed char)!st_fx_sel[e];
-        else st_fx_sel[e] = (signed char)((st_fx_sel[e] + 1) % 4);   /* the ground, the low parts, the heights, off */
+        st_fx_sel[e] = v;
+        st_fx_base_fix(st_fx_sel);
         st_fx_dirty = 1;
         st_dirty_top = 1;
+        st_fxp_due = osGetTime() + 600;
     }
 }
 
@@ -529,10 +771,16 @@ static void studio_keys_fx(u32 down)
     if ((int)(k & 0x7FFFFFFF) != st_fx_key) {   /* the tiles' next frame (the GIFs' 70 ms) */
         st_fx_key = (int)(k & 0x7FFFFFFF);
         if (st_fx_tab != 2) bot_dirty = 1;
-        if (st_fx_focus >= 0 || (st_fx_tab == 3 && st_fx_cfoc >= 0)) st_dirty_top = 1;
+        st_dirty_top = 1;                     /* the top's film: the tile's, or the map's */
     }
-    if (st_fx_tab == 3 && st_nfxc > 9 && (down & (KEY_DLEFT | KEY_DRIGHT))) {
-        int pages = (st_nfxc + 8) / 9;
+    if (st_fxp_due && osGetTime() >= st_fxp_due) { st_fxp_due = 0; st_fxp_ask(st_fx_sel); }
+    else if (!st_fxp_due && st_nfx) {        /* another view (L / R) or a choice from elsewhere: ask again */
+        char k[400];
+        st_fxp_key_of(st_fx_sel, k, sizeof k);
+        if (strcmp(k, st_fxp_asked) && strcmp(k, st_fxp_key)) st_fxp_due = osGetTime() + 600;
+    }
+    if (st_fx_tab == 3 && st_fxc_count() > 9 && (down & (KEY_DLEFT | KEY_DRIGHT))) {
+        int pages = (st_fxc_count() + 8) / 9;
         st_fx_cpg = (st_fx_cpg + (down & KEY_DLEFT ? pages - 1 : 1)) % pages;
         bot_dirty = 1;
     }
