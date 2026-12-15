@@ -938,7 +938,10 @@ def prices(m):
             out['fx_weather'][e['id']] = dict(spot=e['cycles'])
         else:
             out['fx_weather'][e['id']] = {z: cost(m, [], [dict(id=e['id'], zone=z)])['total'] for z in ZONES}
+    # glints: the map's own white glints show (still or rapid water) until a water layer, a
+    # bottom or a surface, replaces them (fft.c; the Studio's « Reflets de base », tds.BASE_FX)
     return dict(prices=out, screen=screen(m), animated=anim, chimneys=chimneys(m),
+                glints=ms.decision(m, 'water') in ('still', 'rapid'),
                 town='town' in traits(m), advice=advice(m), conditions=conditions(m), limit=LIMIT, peak_free=PEAK_FREE, mean_free=MEAN_FREE,
                 coherent=sorted({i for ids in pool(m).values() for i in ids}))   # listed first (tds.fx_text: the same)
 

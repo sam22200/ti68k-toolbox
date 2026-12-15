@@ -280,29 +280,38 @@ static s16 surf_proj(Surf *s, u8 k, u8 ax)
 }
 static void br_pick(Surf *s)
 {
-    u8 ax, k, best = 0, cur;
-    s16 spread = -1;
+    u8 ax, k, best = 0, start, tmp[BR_MAX], n;
+    s16 spread = -1, far = -1;
     for (ax = 0; ax < 4; ax++) {         // the axis the water spreads most along
         s16 lo = 0x7FFF, hi = -0x7FFF;
         for (k = 0; k < WN; k++) { s16 p = surf_proj(s, k, ax); if (p < lo) lo = p; if (p > hi) hi = p; }
         if (hi - lo > spread) { spread = (s16)(hi - lo); best = ax; }
     }
-    for (cur = 0, k = 1; k < WN; k++) if (surf_proj(s, k, best) < surf_proj(s, cur, best)) cur = k;
+    // the longest drift down the axis from any anchor (2026-12-15: Gariland's first anchor
+    // along it was a lone one, a chain of 1 and no branch); once a view, cold
     br_n = 0;
-    while (br_n < BR_MAX && cur < s->nwt) {   // greedy: the neighbour farthest down the axis
-        const SurfTile *a = &s->wt[cur];
-        u8 nx = 0xFF;
-        s16 gain = 0;
-        br_path[br_n++] = cur;
-        for (k = 0; k < a->nn; k++) {
-            u8 q = a->nb[k];
-            s16 g;
-            if (q >= WN) continue;
-            g = (s16)(surf_proj(s, q, best) - surf_proj(s, cur, best));
-            if (g > gain) { gain = g; nx = q; }
+    for (start = 0; start < WN && start < s->nwt; start++) {
+        u8 cur = start;
+        n = 0;
+        while (n < BR_MAX && cur < s->nwt) {   // greedy: the neighbour farthest down the axis
+            const SurfTile *a = &s->wt[cur];
+            u8 nx = 0xFF;
+            s16 gain = 0;
+            tmp[n++] = cur;
+            for (k = 0; k < a->nn; k++) {
+                u8 q = a->nb[k];
+                s16 g;
+                if (q >= WN) continue;
+                g = (s16)(surf_proj(s, q, best) - surf_proj(s, cur, best));
+                if (g > gain) { gain = g; nx = q; }
+            }
+            if (nx == 0xFF) break;
+            cur = nx;
         }
-        if (nx == 0xFF) break;
-        cur = nx;
+        if (n >= 2) {
+            s16 d = (s16)(surf_proj(s, tmp[n - 1], best) - surf_proj(s, tmp[0], best));
+            if (d > far) { far = d; br_n = n; memcpy(br_path, tmp, n); }
+        }
     }
 }
 // the direction of (dx, dy) on the ground (y doubled), in sixteenths of a turn

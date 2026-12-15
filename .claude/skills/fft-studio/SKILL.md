@@ -360,7 +360,12 @@ its state), 5 Look, 6 Duel, 7 Résultat, 8 Effets.
   (`studio/fxprev.py`: outbox `fxprev` with `water`, `weather` and the view as `text`, 0.6 s
   after the last tap or a view turn; `tds.fxprev_ask` films it in a thread, the newest ask
   wins, and puts `studio/fxprev.fxa` then `fxprev.txt` = `MMM:rot:water:weather` and the
-  window's place `x y`; `fxprev.overlay`: the picture's pixels but where the effects draw;
+  place `0 0`; `fxprev.overlay` films the engine's camera at every window covering the view
+  (`fxprev.windows`: cursor tiles chosen once per view, cached in `x/fxprev/NNN/winR.json`,
+  5-6 windows) and lays each film's pixels, where they differ from that window's bare
+  battle, on the whole picture, so the film is picture-sized (the console takes up to
+  400x256, `FX_PREV_W`/`FX_PREV_H`; the tile films stay 160x100); 65 / 65b draw only under
+  a walking unit, so a still preview never shows them;
   the console lays it only for that key, the view's plain picture meanwhile, L / R turning
   it at once; a map's first film builds its route, ~14 s, then ~1 s). Leaving the page
   sends the choice (outbox `fx`: `water` '1,24d',

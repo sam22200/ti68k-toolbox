@@ -55,8 +55,8 @@ def crop_weights(ch):
 
 
 def pack(a):
-    """160x100 of 0..3 -> 4000 bytes, four pixels a byte, first in the top bits."""
-    q = a.reshape(H, W // 4, 4).astype(np.uint8)
+    """h x w of 0..3 (160x100: 4000 bytes) -> four pixels a byte, first in the top bits."""
+    q = a.reshape(a.shape[0], a.shape[1] // 4, 4).astype(np.uint8)
     return (q[..., 0] << 6 | q[..., 1] << 4 | q[..., 2] << 2 | q[..., 3]).tobytes()
 
 
@@ -95,9 +95,10 @@ def unrle(b):
 
 
 def encode(fr, ms_frame=70, at=None):
+    h, w = fr[0].shape                   # 160x100, or a preview's whole view (fxprev.film)
     x, y = at or crop(fr)
-    head = b'FXA1' + np.array([W, H, len(fr), ms_frame, x, y, TILE_W, TILE_H], '<u2').tobytes()
-    body, prev = bytearray(), bytes(W * H // 4)
+    head = b'FXA1' + np.array([w, h, len(fr), ms_frame, x, y, min(TILE_W, w), min(TILE_H, h)], '<u2').tobytes()
+    body, prev = bytearray(), bytes(w * h // 4)
     for a in fr:
         cur = pack(a)
         d = rle(bytes(p ^ q for p, q in zip(cur, prev)))

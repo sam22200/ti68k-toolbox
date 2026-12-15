@@ -647,9 +647,17 @@ exactly when no layer is chosen; tapping them takes the layers off.
 
 **On the main screen** the Studio's TI picture plays the choice in force: the film is laid
 on the picture's pixels but where the effects change the battle (`fxprev.overlay`, against
-the same battle under the baked bottom 8, which draws nothing and drops the glints), at the
-engine's camera (`fx_preview.c` prints it; equal to the picture's pixels: 84,52 on Gariland
-view 3), so no plate, cursor or breathing unit shows and the notes stay in place. The
+the same battle under the baked bottom 8, which draws nothing and drops the glints), so no
+plate, cursor or breathing unit shows and the notes stay in place. The engine's camera is
+160x100, so the view is filmed through 5-6 windows (`fxprev.windows`: the cursor tile whose
+camera lands nearest each corner and edge window, gaps filled; `fx_preview.c` prints the
+camera) and every window's changed pixels are laid on the whole picture: 86-100 % of a
+view's drawn pixels, the rest out of the engine's camera range. The web map page's Effets
+section shows the map's « Reflets de base » the same way (on exactly when no layer is
+chosen; ticking it takes the layers off). Every catalogue effect changes pixels on
+Gariland's preview except 65 / 65b, which draw under a walking unit only. 58 (the moving
+branch) drew nothing there until `br_pick` tried every start anchor: it now keeps the
+longest projected chain (1,802 px on Gariland, 2,549 on Orbonne). The
 Effets page's top screen shows the same whole view for the page's own choice; L / R turn
 it at once (the view's picture until its film comes).
 The ten duos no review GIF drew are filmed this way on map 77
