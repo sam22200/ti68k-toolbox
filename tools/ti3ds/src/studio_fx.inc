@@ -20,7 +20,9 @@
 #define FX_CACHE 12
 #define FX_W 160
 #define FX_H 100
-#define FX_FRAME (FX_W * FX_H / 4)
+#define FX_PREV_W 400                       /* the preview's film: the whole TI picture of a view */
+#define FX_PREV_H 256
+#define FX_FS(a) ((size_t)(a)->w * (a)->h / 4)
 #define FX_CELL_W 106
 #define FX_CELL_H 66
 #define FX_GRID_Y 27
@@ -36,7 +38,7 @@ typedef struct {
 } StFx;
 typedef struct { char name[44], note[112], sel[FX_MAX + 1]; int cycles; } StFxSet;
 typedef struct { char name[44], what[80], file[16], sel[FX_MAX + 1], scroll, ok, rank; int cycles; } StFxCombo;
-typedef struct { char id[16]; unsigned gen; int n, ms, cx, cy, tw, th, used, missing; u8 *fr; } StFxAnim;
+typedef struct { char id[16]; unsigned gen; int n, ms, cx, cy, tw, th, used, missing, w, h; u8 *fr; } StFxAnim;
 
 static StFx st_fx[FX_MAX];
 static int st_nfx, st_fx_limit = 77280, st_fx_peak = 96600, st_fx_anim = 1;
@@ -65,7 +67,7 @@ static unsigned long long st_fxp_due;        /* when to ask (a burst of taps ask
 static int st_fxp_x, st_fxp_y;               /* the film's place in the view (the engine's camera) */
 static unsigned long long st_fx_main_due;    /* the main page: when to ask the film of the view shown */
 
-static int st_fx_decode(StFxAnim *a, const u8 *b, u32 n);
+static int st_fx_decode(StFxAnim *a, const u8 *b, u32 n, int big);
 
 /* studio/fx.txt, at each load; the page's own choice is kept while it is not sent */
 static void st_fx_load(void)
@@ -278,7 +280,7 @@ static int st_fxp_ready(const signed char *sel)
             if (fgets(c, sizeof c, f)) sscanf(c, "%d %d", &st_fxp_x, &st_fxp_y);
             fclose(f);
         }
-        if ((b = slurp(ROOT "/studio/fxprev.fxa", &n))) { if (!st_fx_decode(&st_fxp, b, n)) st_fxp_key[0] = 0; free(b); }
+        if ((b = slurp(ROOT "/studio/fxprev.fxa", &n))) { if (!st_fx_decode(&st_fxp, b, n, 1)) st_fxp_key[0] = 0; free(b); }
     }
     st_fxp_key_of(sel, k, sizeof k);
     return st_fxp.fr && !strcmp(k, st_fxp_key);
@@ -299,31 +301,35 @@ static void st_fx_send(void)
 }
 
 /* ---- the animations: studio/fx/ID.fxa, decoded whole, the last FX_CACHE kept ---- */
-static int st_fx_decode(StFxAnim *a, const u8 *b, u32 n)
+/* big: the preview's film (fxprev.py), any size up to FX_PREV_W x FX_PREV_H; else a tile, 160x100 */
+static int st_fx_decode(StFxAnim *a, const u8 *b, u32 n, int big)
 {
     u32 i = 20;
     int k, w, h, fr;
+    u32 fs;
     if (n < 20 || memcmp(b, "FXA1", 4)) return 0;
     w = b[4] | b[5] << 8; h = b[6] | b[7] << 8; fr = b[8] | b[9] << 8;
     a->ms = b[10] | b[11] << 8; a->cx = b[12] | b[13] << 8; a->cy = b[14] | b[15] << 8;
     a->tw = b[16] | b[17] << 8; a->th = b[18] | b[19] << 8;
-    if (w != FX_W || h != FX_H || fr <= 0 || fr > 240 || a->ms < 20 || a->cx + a->tw > FX_W || a->cy + a->th > FX_H) return 0;
-    if (!(a->fr = malloc((size_t)fr * FX_FRAME))) return 0;
+    if (big ? w <= 0 || w > FX_PREV_W || w & 3 || h <= 0 || h > FX_PREV_H : w != FX_W || h != FX_H) return 0;
+    if (fr <= 0 || fr > 240 || a->ms < 20 || a->cx + a->tw > w || a->cy + a->th > h) return 0;
+    a->w = w; a->h = h; fs = (u32)w * h / 4;
+    if (!(a->fr = malloc((size_t)fr * fs))) return 0;
     for (k = 0; k < fr; k++) {
-        u8 *d = a->fr + (size_t)k * FX_FRAME;
+        u8 *d = a->fr + (size_t)k * fs;
         u32 len, o = 0, j, end;
         if (i + 4 > n) goto bad;
         len = b[i] | b[i + 1] << 8 | b[i + 2] << 16 | (u32)b[i + 3] << 24;
         i += 4; end = i + len;
         if (end > n) goto bad;
-        for (j = i; j < end && o < FX_FRAME;) {
+        for (j = i; j < end && o < fs;) {
             u32 c = b[j++], m;
-            if (c < 128) { m = c + 1; if (j + m > end || o + m > FX_FRAME) goto bad; memcpy(d + o, b + j, m); j += m; }
-            else { m = c - 126; if (o + m > FX_FRAME) goto bad; memset(d + o, 0, m); }
+            if (c < 128) { m = c + 1; if (j + m > end || o + m > fs) goto bad; memcpy(d + o, b + j, m); j += m; }
+            else { m = c - 126; if (o + m > fs) goto bad; memset(d + o, 0, m); }
             o += m;
         }
-        if (o != FX_FRAME) goto bad;
-        if (k) for (o = 0; o < FX_FRAME; o++) d[o] ^= d[(int)o - FX_FRAME];
+        if (o != fs) goto bad;
+        if (k) for (o = 0; o < fs; o++) d[o] ^= d[(int)o - (int)fs];
         i = end;
     }
     a->n = fr;
@@ -357,7 +363,7 @@ static StFxAnim *st_fx_anim_of(const char *id)
         u8 *b;
         snprintf(path, sizeof path, ROOT "/%s", rel);
         b = slurp(path, &n);
-        if (!b || !st_fx_decode(a, b, n)) a->missing = 1;
+        if (!b || !st_fx_decode(a, b, n, 0)) a->missing = 1;
         free(b);
     }
     return a->fr ? a : NULL;
@@ -366,10 +372,10 @@ static StFxAnim *st_fx_anim_of(const char *id)
 /* frame f of an animation, from (sx, sy) w x h, at (x, y) scaled by s */
 static void st_fx_blit(const StFxAnim *a, int f, int sx, int sy, int w, int h, int x, int y, int s)
 {
-    const u8 *fr = a->fr + (size_t)(f % a->n) * FX_FRAME;
+    const u8 *fr = a->fr + (size_t)(f % a->n) * FX_FS(a);
     int i, j, u, v;
     for (j = 0; j < h; j++) {
-        const u8 *row = fr + (sy + j) * (FX_W / 4);
+        const u8 *row = fr + (sy + j) * (a->w / 4);
         for (i = 0; i < w; i++) {
             int px = sx + i;
             u16 c = st_c565[row[px >> 2] >> (6 - 2 * (px & 3)) & 3];
@@ -656,8 +662,8 @@ static int st_fx_live(void)
 static int st_fx_live_px(int ix, int iy, int f)
 {
     int u = ix - st_fxp_x, v = iy - st_fxp_y;
-    if (u < 0 || v < 0 || u >= FX_W || v >= FX_H) return -1;
-    return st_c565[st_fxp.fr[(size_t)f * FX_FRAME + v * (FX_W / 4) + (u >> 2)] >> (6 - 2 * (u & 3)) & 3];
+    if (u < 0 || v < 0 || u >= st_fxp.w || v >= st_fxp.h) return -1;
+    return st_c565[st_fxp.fr[(size_t)f * FX_FS(&st_fxp) + v * (st_fxp.w / 4) + (u >> 2)] >> (6 - 2 * (u & 3)) & 3];
 }
 /* the main page asks the film of the view shown (L / R turn it), once the choice settles */
 static void st_fx_main_keys(void)

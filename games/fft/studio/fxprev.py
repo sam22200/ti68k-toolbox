@@ -32,8 +32,8 @@ TURN = 40                        # frames a quarter turn takes, with room
 
 
 def _exe():
-    deps = [CAMPAIGN / 'fx_preview.c', FFT / 'fft.c', FFT / 'surface.inc', FFT / 'surface_fx.inc',
-            FFT / 'surface_sky.inc', FFT / 'surface_pick.inc', CAMPAIGN / 'gariland.c', FFT / 'contour.h']
+    deps = [CAMPAIGN / 'fx_preview.c', FFT / 'fft.c', CAMPAIGN / 'gariland.c', FFT / 'contour.h',
+            *FFT.glob('surface*.inc'), *FFT.glob('surface*.h')]
     if not EXE.exists() or EXE.stat().st_mtime < max(d.stat().st_mtime for d in deps if d.exists()):
         CACHE.mkdir(parents=True, exist_ok=True)
         subprocess.run(['cc', '-std=gnu99', '-O1', '-w', '-DRT_DRAW_ROWS=100', '-DFFT_SURFACE', '-o', EXE,
@@ -175,43 +175,105 @@ def frames(m, rot, water, weather, cursor=None):
 TURN_STEP = 1                    # F5: +1 view a press (measured 2026-12-14 on maps 22 and 56)
 
 
-BARE = {}                        # (map, route key, view) -> the battle with no effect and no glints
+BARE = {}                        # (map, route key, view, cursor) -> the battle with no effect and no glints
 
 
-def bare(m, rot):
+def bare(m, rot, cursor=None):
     """The same battle with nothing drawn on the water: 8, a baked bottom, draws nothing and
-    takes the glints away (surface.inc surf_dark). Kept per route."""
-    k = (m, _key(m), rot)
+    takes the glints away (surface.inc surf_dark). Kept per route, view and cursor."""
+    k = (m, _key(m), rot, cursor)
     if k not in BARE:
-        BARE[k] = frames(m, rot, ['8'], [])
+        BARE[k] = frames(m, rot, ['8'], [], cursor)
     return BARE[k]
+
+
+def _quantised(m, rot):
+    """The Studio's TI picture of the view, as 0..3 (0 white)."""
+    img = ms.picture(m, 'ti', rot)
+    g = (img if img.ndim == 2 else img[..., 0]).astype(np.int16)
+    return np.abs(g[..., None] - np.array([255, 170, 85, 0])).argmin(-1).astype(np.uint8)
+
+
+def windows(m, rot):
+    """The cursor tiles whose 160x100 camera windows cover the view's picture (user
+    2026-12-15: the preview covered only the water's middle): the camera follows the cursor
+    and stops at the view's edges, so the corners' windows are asked for -- the tile whose
+    projection lies nearest each window's middle -- and each one's camera is measured on the
+    bare battle (0.2 s a film). Then a tile for any band left uncovered. Kept per route."""
+    f = CACHE / ('%03d' % m) / ('win%d.json' % rot)
+    key = _key(m)
+    if f.exists():
+        d = json.loads(f.read_text())
+        if d['key'] == key:
+            return [(tuple(c), tuple(w)) for c, w in d['win']]
+    h, w = ms.picture(m, 'ti', rot).shape[:2]
+    g = ms.geometry(m)
+    tiles = [(x, z) for z in range(g['nz']) for x in range(g['nx'])]
+    proj = {t: ms.project(m, rot, t[0] + .5, t[1] + .5, ms.tile(m, *t)['h']) for t in tiles}
+
+    def nearest(px, py):
+        return min(tiles, key=lambda t: (proj[t][0] - px) ** 2 + (proj[t][1] - py) ** 2)
+    out, cover = [], np.zeros((h, w), bool)
+
+    def take(t):
+        if any(c == t for c, _ in out):
+            return
+        cam = bare(m, rot, t).cam
+        if any(c2 == cam for _, c2 in out):
+            return
+        out.append((t, cam))
+        cover[max(cam[1], 0):max(cam[1] + 100, 0), max(cam[0], 0):max(cam[0] + 160, 0)] = True
+    xs = sorted({0, max(w - 160, 0)} | set(range(160, w - 160, 160)))
+    ys = sorted({0, max(h - 100, 0)} | set(range(100, h - 100, 100)))
+    for y in ys:
+        for x in xs:
+            take(nearest(x + 80, y + 56))
+    for _ in range(4):                   # what the corners left: aim at its middle
+        miss = np.argwhere(~cover)
+        if not len(miss):
+            break
+        cy, cx = miss.mean(0)
+        take(nearest(cx, cy + 6))
+    f.write_text(json.dumps(dict(key=key, win=out)))
+    return out
 
 
 def overlay(m, rot, water, weather):
     """The choice as it shows on the Studio's TI picture (user 2026-12-14: back on the main
-    screen, "les effets sélectionnés qui run"): the engine's pixels only where the effects
-    (and glints) change the battle, the picture's own elsewhere -- no plate, no cursor, no
-    breathing units -- and the window's place in the view (the camera: the picture's pixels,
-    measured equal on Gariland view 3, 84,52)."""
-    fr, b = frames(m, rot, water, weather), bare(m, rot)
-    img = ms.picture(m, 'ti', rot)
-    g = (img if img.ndim == 2 else img[..., 0]).astype(np.int16)
-    q = np.abs(g[..., None] - np.array([255, 170, 85, 0])).argmin(-1).astype(np.uint8)
-    cx, cy = fr.cam
-    win = np.zeros((100, 160), np.uint8)
-    part = q[max(cy, 0):cy + 100, max(cx, 0):cx + 160]
-    win[max(-cy, 0):max(-cy, 0) + part.shape[0], max(-cx, 0):max(-cx, 0) + part.shape[1]] = part
-    out = Frames(np.where(a != c, a, win) for a, c in zip(fr, b))
-    out.cam = fr.cam
+    screen, "les effets sélectionnés qui run"), over the whole view (2026-12-15): each window
+    the engine films (windows) gives its pixels where the effects (and glints) change its own
+    bare battle -- no plate, no cursor, no breathing units --, the picture's own elsewhere.
+    The frames are the picture's size; `cam` (0, 0)."""
+    from concurrent.futures import ThreadPoolExecutor
+    pic = _quantised(m, rot)
+    wins = windows(m, rot)
+    with ThreadPoolExecutor(len(wins)) as ex:
+        films = list(ex.map(lambda wc: frames(m, rot, water, weather, wc[0]), wins))
+    out = Frames(pic.copy() for _ in range(FRAMES))
+    h, w = pic.shape
+    for (cur, cam), fr in zip(wins, films):
+        b = bare(m, rot, cur)
+        cx, cy = fr.cam
+        x0, y0 = max(cx, 0), max(cy, 0)
+        x1, y1 = min(cx + 160, w), min(cy + 100, h)
+        if x0 >= x1 or y0 >= y1:
+            continue
+        for o, a, c in zip(out, fr, b):
+            sa, sc = a[y0 - cy:y1 - cy, x0 - cx:x1 - cx], c[y0 - cy:y1 - cy, x0 - cx:x1 - cx]
+            reg = o[y0:y1, x0:x1]
+            reg[sa != sc] = sa[sa != sc]
+    out.cam = (0, 0)
     return out
 
 
 def film(m, rot, water, weather):
-    """The FXA1 animation of this choice on map m's view rot (fxtiles.encode), laid on the
-    Studio's picture (overlay), and its place in the view (x, y)."""
+    """The FXA1 animation of this choice on map m's whole view rot (fxtiles.encode), laid on
+    the Studio's picture (overlay), and its place in the view (0, 0)."""
     import fxtiles
     fr = overlay(m, rot, water, weather)
-    return fxtiles.encode(fr), fr.cam
+    w = fr[0].shape[1] & ~3              # (four pixels a byte)
+    fr2 = Frames(a[:, :w] for a in fr)
+    return fxtiles.encode(fr2, 70, (0, 0)), fr.cam
 
 
 def key_of(m, rot, water, weather):
