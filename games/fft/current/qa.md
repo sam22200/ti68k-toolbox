@@ -81,7 +81,8 @@ fixed and judged OK on the console; latest report 2026-12-06.
    flags): `make -C games/fft/campaign test-guard-j` (or `guard`), then
    `fluidity-check` (required, ~3 min, <= 10 % slower, <= 5 % fewer fps than
    `fluidity_baseline.json`, saved 2026-12-15). Not for docs/PC-only tools.
-   Every FFT ship also runs `tiemu-vs-ti3ds`.
+   `tiemu-vs-ti3ds` left the ship steps 2026-12-15 (always SAME): optional, for a
+   hardware-path doubt.
 3. **A fixed failure leaves** the smallest check that catches it (proved by
    breaking the fix) and a row in the fft-combat-checks checklist, plus its
    B-row in QA.md.
@@ -122,7 +123,7 @@ Campaign (`make -C games/fft/campaign ...`):
 | `packages-check`, `handoff-check`, `pilot-e2e-check`, `save-transfer-check` | package/save flows (see CORE_TESTING.md top) |
 | `rotation-check`, `qa-check`, `world-storage-check`, `range-cancel-check`, `shared-font-check`, `package-probe` | older QA checks, outside the suites |
 | `walk-prof` | per-address profile of a walk on ti3ds-pc |
-| `tiemu-vs-ti3ds`, `test-states` | TiEmu vs ti3ds equality; the FFT test states |
+| `tiemu-vs-ti3ds`, `test-states` | TiEmu vs ti3ds equality (optional); the FFT test states |
 
 `closure.py` (campaign, no make target) runs the 76 `core-*-check` family suites
 cached by recorded inputs; `--all` adds 26 older ones. Per-lot check commands

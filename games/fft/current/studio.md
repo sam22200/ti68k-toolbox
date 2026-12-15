@@ -144,7 +144,7 @@ fft-studio trial N                # Rip + test; fft-studio ship N to put it in i
 tools/budget_ledger.py --check    # the ledger is current
 ```
 
-Continuous gates on every ship: `make guard`, `make test-states`, `make tiemu-vs-ti3ds`,
+Continuous gates on every ship: `make guard`, `make test-states`,
 the card before commit; `make from-iso` against golden.
 
 ## Open problems and what comes next
