@@ -61,22 +61,27 @@ Measured on the current build (a908d6f):
 
 `placement.py banks` on it: the best single swap (`MOD_AI` 0 with `MOD_ORDER` 8) lifts the
 smallest margin to 396; two swaps (`MOD_ORDER` 8 with `MOD_WEAPON` 22, `MOD_EQUIPMENT` 19
-with `MOD_CONFIG` 33) to 1,982, every bank between 61,408 and 63,018. Not applied: the
-banks fit, and a renumbering is the user's call.
+with `MOD_CONFIG` 33) to 1,982, every bank between 61,408 and 63,018.
+
+Applied (2026-12-15), on the build after the battle launch moved into `MOD_SCENARIO`
+(bank margins 1,806 / 1,502 / 5,942 / **244**): the tool's best was then one swap,
+`MOD_PERFORMANCE` 17 with `MOD_COMPANION` 27 (two swaps did no better). Banks now 63,194 /
+63,498 / 60,828 / 62,986, smallest margin **1,502**, the zone unchanged; the scripts and
+`check_banks.c` name the companion instead of assuming its id.
 
 `placement.py functions` on the profiles (Orbonne: 1,339 frames of AI, a scroll, a walk;
 57,610 bytes of C in 230 functions, 27 cold groups, about 3,900 bytes net in all, estimates):
 
 | group | bytes | net | where |
 |---|---|---|---|
-| `game_init` (+`final_release`, `module_bank_part_valid`) | 1,282 | 1,218 | reaches `mod_call`: `MOD_SCENARIO`, whose bank has 114 bytes left |
+| `game_init` (+`final_release`, `module_bank_part_valid`) | 1,282 | 1,218 | reaches `mod_call`: `MOD_SCENARIO`, whose bank had 114 bytes left (1,502 after the swap) |
 | `game_scenario` (+`actor_reset`, `rt_save_view`, `save_view_find`) | 626 | 550 | the same |
 | `draw_unit_water` | 376 | 332 | a zone image -- but Orbonne has no water: hot on Gariland |
 | `area_control` | 272 | 224 | reaches `mod_call` |
 | `math_available` | 246 | 202 | a zone image (`MOD_BEATS` has 2,916 under the zone) |
 
 The once-a-battle start (`game_init`, what is left of `game_scenario`) is the next ~1.8 KB,
-and the bank margin is what stops it: the two-swap renumbering above comes first. A function
+and the bank margin is what stops it (1,502 bytes in `MOD_SCENARIO`'s bank after the swap). A function
 never run in these profiles can still be another map's hot path (water, monster bodies),
 which the list says; it is a short-list to read, not a plan to apply.
 
