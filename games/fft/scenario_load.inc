@@ -146,5 +146,30 @@ static u8 scen_party(u8 n)
     return scen_objective()?manual:0xFF;
 }
 
-// 1: chapter_load(a); 2: door a's party, monsters and objective (0xFF: no); 3: objective_bind
-u16 mod_entry(u8 op, u8 a) { return op == 1 ? scen_chapter(a) : op == 2 ? scen_party(a) : scen_objective(); }
+// THE OPENING'S LAUNCH (opening/opening_launch.inc): the resident's names it calls, through the
+// table; the banner and the beats are modules of the zone, called as the resident does.
+#define turn_start() SR->turn_start()
+#define turn_end(m, a) SR->turn_end((m), (a))
+#define unit_frame(r, i) SR->unit_frame((r), (i))
+#define cam_target(x, y) SR->cam_target((x), (y))
+#define actor_reset() SR->actor_reset()
+#define save_view_find() SR->save_view_find()
+#define rand_seed(v) SR->rand_seed(v)
+#define objective_bind() scen_objective()
+#define bn_start(k) mod_call(MOD_PARTY, 7, (k))
+static void opening_battle(u8 direct);
+static void map_start(u8 after)                 // the resident's, with the launch called here: a
+{                                               // scen_call from inside this image would copy it
+    mod_call(MOD_BEATS, 2, after);              // over itself
+    if (st.open_stage == OPEN_BEGIN) opening_battle(0);
+}
+#include "opening/opening_launch.inc"
+
+// 1: chapter_load(a); 2: door a's party, monsters and objective (0xFF: no); 3: objective_bind;
+// 4: opening_start(a); 5: opening_battle(a)
+u16 mod_entry(u8 op, u8 a)
+{
+    if (op == 4) { opening_start(a); return 0; }
+    if (op == 5) { opening_battle(a); return 0; }
+    return op == 1 ? scen_chapter(a) : op == 2 ? scen_party(a) : scen_objective();
+}

@@ -101,7 +101,7 @@ static void trials(void)
     CHECK(monster_body_frame(bank,142,MB_IDLE,0,0)==RT_NULL,1);
     CHECK(monster_body_frame(bank,95,MB_IDLE,0,0)==RT_NULL,1);   // job without a family
     memcpy(keys,ac_key,sizeof keys);misses=W->actor_misses;W->actor_budget=255;
-    {u8 vis[NUNIT];memset(vis,0,sizeof vis);vis[0]=1;actor_animate(vis);}
+    {u8 vis[NUNIT];Feet ft[UNIT_CAPACITY];memset(vis,0,sizeof vis);memset(ft,0,sizeof ft);vis[0]=1;actor_animate(vis,ft);}
     u->job=94;face(0);draw();
     CHECK(memcmp(keys,ac_key,sizeof keys),0);CHECK(W->actor_misses,misses);
     // Idle loop: frame 1 after one wait (synthetic wait 6), back to frame 0 after two.
