@@ -128,7 +128,7 @@ static void battle(u16 door, const char *map)
         // The dots redrawn over the units (fft.c dot_under_units): a full list dropped the nearest
         if (W->dov_n >= DOV_N) { printf("FAIL %s view %u: %u dots under units, the list is full\n", map, st.rot, W->dov_n); failures++; }
 #ifdef DOTS_LIST
-        { u8 q; printf("%s view %u: dov_n %u\n", map, st.rot, W->dov_n); for (q = 0; q < W->dov_n; q++) printf("  %d,%d f%x\n", W->dov[q].x + 8 - st.camx, W->dov[q].y - st.camy, (unsigned)(W->dov_inv >> q & 1)); }
+        { u8 q; printf("%s view %u: dov_n %u\n", map, st.rot, W->dov_n); for (q = 0; q < W->dov_n; q++) printf("  %d,%d f%x\n", (W->dov[q].x & ~1) + 8 - st.camx, W->dov[q].y - st.camy, (unsigned)(W->dov[q].x & 1)); }
 #endif
         view(map);
     }

@@ -267,7 +267,8 @@ static u16 vplane;                      // bytes of one plane of the unpacked ra
 #define TH (RT_H / 2)
 #define COVER_H UNIT_SH                // the shadow lies inside the sprite's box
 #ifndef DOV_N
-#define DOV_N 32                       // the Move's dots drawn again over the units, at most (dov_inv's bits)
+#define DOV_N 22                       // the Move's dots drawn again over the units, at most (20 on
+                                       // Orbonne and Gariland; move-dots-test fails on a full list)
 #endif
 #define GLINTS 250                      // glints per phase at most (chapters: FFT_WATER_BANK)
 #define HUD_ROWS 14                     // scratch rows for outlined action numbers (8-13)
@@ -456,9 +457,9 @@ typedef struct {
     u8 ring_bits[(MAP_NMAX + 7) / 8], ring_style; // last completed visual reach, not its costs
 #ifdef FFT_REACH_CONTOUR
     // The Move's dots a unit's box overlaps, farthest first, drawn again over the units
-    // (dots_over_units): scene x, y; bit k of dov_inv when the k-th is inverted
+    // (dots_over_units): scene x | 1 when inverted (a dot's x is even: scene_x's multiples of
+    // HW, less HW), y
     struct { s16 x, y; } dov[DOV_N];
-    u32 dov_inv;
     u8 dov_n;
 #endif
     u32 cur_m[24];                      // the cursor's mask, dashed where the view is in front
@@ -2457,10 +2458,10 @@ static __attribute__((noinline)) void dot_under_units(const Marker *mk, u8 i)
     const Unit *u = st.unit;
     const Feet *f = W->feet;
     s16 mx = mk->x, my = mk->y;
-    u8 k = W->dov_n, fl = 0, n = ring_inv;
+    u8 k = W->dov_n, fl = 0, n = ring_inv, c = NUNIT;
     typeof(W->dov[0]) *d = W->dov, *e = d + k;
     if (k >= DOV_N || unit_at_cell(i)) return;
-    for (; u < st.unit + NUNIT; u++, f++) {     // the dot's 8 x 4 against the unit's boxes
+    for (; c; c--, u++, f++) {                  // the dot's 8 x 4 against the unit's boxes
         s16 x = mx + 8 - f->x, y = my - f->y;
         u8 top = u->team == TEAM_ENEMY ? UNIT_FOOT + FOE_H + 4 : UNIT_FOOT + 4;
         if (u->x >= MAP_W || (u16)(x + 16) > 24 || (u16)(y + top) > UNIT_SH - UNIT_FOOT + top) continue;
@@ -2469,11 +2470,12 @@ static __attribute__((noinline)) void dot_under_units(const Marker *mk, u8 i)
         if ((u16)(x + 12) < 16 && (u16)(y + 2 + UNIT_FOOT) < UNIT_SH)
             n = 1;                              // behind, its centre in the body: half hidden
     }
-    for (; !fl && d < e; d++)                   // or a dot drawn again over it (same column)
-        fl = d->x == mx && (u16)(d->y - my + 3) < 7;
-    if (!fl) return;
-    if (n) W->dov_inv |= 1UL << k;
-    e->x = mx; e->y = my; W->dov_n = k + 1;
+    if (!fl) {                                  // or a dot drawn again over it (same column)
+        for (; d < e; d++) if ((u16)(d->x - mx) < 2 && (u16)(d->y - my + 3) < 7) goto add;
+        return;
+    }
+add:
+    e->x = mx | n; e->y = my; W->dov_n = k + 1;
 }
 #endif
 static void ensure_scene(u8 rot)
@@ -2548,7 +2550,7 @@ rings:
     if (W->ring_i == 0) {               // the pass starts: the union and the bits are fresh
         memset(W->ring_bits,0,sizeof W->ring_bits);
 #ifdef FFT_REACH_CONTOUR
-        W->dov_n = 0; W->dov_inv = 0;
+        W->dov_n = 0;
 #endif
         W->ring_x0 = SC_W; W->ring_x1 = 0;
     }
@@ -2604,25 +2606,12 @@ patch:
 }
 
 #ifdef FFT_REACH_CONTOUR
-// (dot_under_units, above ensure_scene, lists them.)
+// (dot_under_units, above ensure_scene, lists them; dots_blit.inc draws them.)
+#include "dots_blit.inc"
 static __attribute__((noinline)) void dots_over_units(void)
-{   // dot[] as bytes: its mask, then its black plain and inverted (both planes alike)
-    static const u8 m8[4] = { 0x3C, 0xFF, 0xFF, 0x3C }, c8[2][4] = { { 0x3C, 0xC3, 0xC3, 0x3C }, { 0, 0x3C, 0x3C, 0 } };
-    u8 k, r;
-    u32 b = W->dov_inv;
+{
     if (!W->dov_n || W->ring_i < MAP_N || W->ring_patch || !RINGS(st.mode)) return;
-    for (k = 0; k < W->dov_n; k++, b >>= 1) {   // a byte pair a row and plane, ~2x cheaper than blit24
-        s16 x = W->dov[k].x + 8 - st.camx, y = W->dov[k].y - st.camy;
-        u8 sh = (u8)(x & 7), *pl, *pd;
-        const u8 *c = c8[b & 1];
-        if ((u16)x > RT_W - 8 || (u16)y > RT_H - 4) continue;   // (one across an edge: not again)
-        pl = (u8 *)rt_light + y * RT_PBYTES + (x >> 3); pd = pl - (u8 *)rt_light + (u8 *)rt_dark;
-        for (r = 0; r < 4; r++, pl += RT_PBYTES, pd += RT_PBYTES) {
-            u16 m = (u16)~((u16)(m8[r] << 8) >> sh), v = (u16)(c[r] << 8) >> sh;
-            pl[0] = (u8)((pl[0] & (m >> 8)) | (v >> 8)); pd[0] = (u8)((pd[0] & (m >> 8)) | (v >> 8));
-            pl[1] = (u8)((pl[1] & m) | v); pd[1] = (u8)((pd[1] & m) | v);
-        }
-    }
+    dots_blit(&W->dov[0].x, W->dov_n, (s16)(st.camx - 8), st.camy, (u8 *)rt_light, (u8 *)rt_dark);
 }
 #endif
 
@@ -7988,8 +7977,10 @@ static void draw_hud(void)
     if(k[0]==M_SKILLS&&(st.sub&128))W->hud_wait=0; // mandatory first-frame Math feedback
 #endif
     // The player's cursor on a unit: its plate whole in this frame, portrait and all, whatever
-    // the budget (a part a frame showed it five frames or more later); the AI keeps the schedule.
-    if (!st.ai && pk[1]) {
+    // the budget (a part a frame showed it five frames or more later); the AI keeps the schedule
+    // but for a new acting unit's own plate (the next turn, AI or player: a part a frame showed
+    // it ~5 frames after the turn began, fluidity-check's next unit).
+    if ((!st.ai && pk[1]) || (pk[0] && W->pan_fk[0][0] != pk[0])) {
         if (W->tag_ok != 1) make_tags();
         while (panel_part(pk)) W->left -= HUD_K;
     }
@@ -8889,7 +8880,7 @@ void game_render(void)
     if (st.banner) n += BN_K + DK_K - HUD_K;   // the banner and its shade instead of the HUD
     n += W->upd_k;
 #ifdef FFT_REACH_CONTOUR
-    if (W->ring_i >= MAP_N && !W->ring_patch) n += W->dov_n;  // the dots drawn again over
+    if (W->ring_i >= MAP_N) n += W->dov_n;     // the dots drawn again over
                                            // the units (dots_over_units), ~1k each
 #endif
     cached = bg_usable()

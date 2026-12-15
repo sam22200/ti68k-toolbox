@@ -10,18 +10,23 @@ scene, covered the dots behind them (no mark at all behind Agrias, or under Gafg
 head): the ring pass lists the dots a unit's drawn box (outline, and the diamond above an
 enemy) overlaps from behind, those the scenery hides in front of one (the unit's cover keeps
 a visible dot in front, not a hidden one: Gariland), and those on the same pixels as a listed
-one (`dot_under_units`, from the standing feet `W->feet`: `dov`, at most `DOV_N` 32 of 4
+one (`dot_under_units`, from the standing feet `W->feet`: `dov`, at most `DOV_N` 22 of 4
 bytes, 20 at most in the eight views). `dots_over_units` draws them again over the units,
 farthest first, whole: inverted where the scene has them inverted or where the dot lies
-behind a unit with its centre inside the 16 x 26 body box (`dov_inv`). Decided once per
-pass, so a breathing unit cannot make one blink. A frame draws each listed dot as a byte pair
-a row and plane (~1k, half of `blit24`), counted in the frame budget once the pass is
-done (`n += dov_n`); a dot across a screen edge is not drawn again. About 800 bytes of
-program and 133 of Work; `real-check` 22.41 fps, 292 frames dropped (HEAD 22.55, 287). Those
-~930 heap bytes cost Gariland's heaviest surface draw (`fluidity-check`'s combo) its 65b part
-(950 bytes): the layer keeps 2+9c+28d. The earlier versions read the screen on
-every frame: up to 1166 bytes and 504 frames dropped. `make move-dots-test` reads every dot of the eight views
-of Orbonne and Gariland (the code before failed 39 of its checks, these three cases among them).
+behind a unit with its centre inside the 16 x 26 body box (bit 0 of the listed x: a dot's x
+is even). Decided once per pass, so a breathing unit cannot make one blink. A frame draws
+each listed dot as a byte pair a row and plane (`dots_blit.inc`: 68000 on the TI, ~1.05k a
+dot, the C beside it; `make dots-asm-test` compares them under ti-cycles), counted in the
+frame budget once the pass is done (`n += dov_n`); a dot across a screen edge is not drawn
+again. `make move-dots-test` reads every dot of the eight views of Orbonne and Gariland (the
+code before failed 39 of its checks, these three cases among them).
+
+The heap is the price: the battle's program is unpacked in RAM, and Gariland's heaviest surface
+draw (`fluidity-check`'s combo, 2+9c+28d+65b) copies 65b's part (950 bytes) only with 256 bytes
+left after it. The first version (~800 bytes of program, 133 of Work) left 1,078 free there
+and lost 65b; the asm kernel, the inverted bit in x, `DOV_N` 32 -> 22 and tighter loops gave
+back ~180 bytes: 65b is in again with ~290 bytes free after it. The earlier versions read the
+screen on every frame: up to 1166 bytes and 504 frames dropped.
 
 2026-12-14: **the dots are drawn whole where the scenery hides them** (the user: behind
 the house below Ramza at Gariland, every dot was a few dashes). A dot more than half hidden
