@@ -12,9 +12,13 @@ installs -- modules, packed programs, the real AMS heap, VAT and archive -- on t
             on offer: its game updates per emulated second (real time, B17)
   auto      Orbonne played by the AI on both sides for SECONDS: frames per second, the
             longest frame, frames the calculator could not keep at 30 fps, the AMS heap's
-            lowest free block, AMS errors, turns that never end
+            lowest free block, AMS errors, turns that never end. With --worst SPEC, under the
+            catalogue's costliest draw on Orbonne that a fixed Design makes and that installs
+            whole (campaign/fx_worst.py), forced from RAM: the baseline is keyed by the
+            catalogue and that set, and another one makes it STALE (exit 3, no pace compared)
 
-    ti3ds_check.py CORE.89g CHAPTER.89g [--seconds 120] [--keep DIR] [--baseline F [--save-baseline]]
+    ti3ds_check.py CORE.89g CHAPTER.89g [--seconds 120] [--keep DIR] [--worst SPEC]
+                   [--baseline F [--save-baseline]]
 
 Exit status 1 when a rule fails: an AMS error or protection fault, Ramza not drawn, a
 stalled turn, rings or a plate later than the first frames, a reach of fewer than
@@ -150,12 +154,25 @@ def scenario_orbonne(battle, out):
         emu.stop()
 
 
-def scenario_auto(battle, seconds, out):
+def fx_worst():
+    """campaign/fx_worst.py (the surface effects' worst case per battle)."""
+    here = Path(__file__).resolve().parent
+    for d in (here.parent / 'campaign', here.parent / 'studio'):
+        if str(d) not in sys.path:
+            sys.path.insert(0, str(d))
+    import fx_worst as w
+    return w
+
+
+def scenario_auto(battle, seconds, out, force=None):
+    """force: a draw (fx_worst.forced) set up in place of the Settings' (None: the battle's)."""
     emu = t3.Emu.start(battle)
     try:
         emu.datasheet(True)
         if emu.find_state() is None:
             out['error'] = 'no battle State'; return
+        if force:
+            fx_worst().force(emu, force)
         emu.watch_fft()
         emu.post('/heap?every=30&low=1024&reset=1')
         st = emu.snapshot()
@@ -180,6 +197,9 @@ def scenario_auto(battle, seconds, out):
         out['emulated_s'] = done / 60
         out['load'] = {k: emu.load()[k] for k in ('frames', 'fps', 'busy_max', 'period_max', 'dropped', 'over_budget')}
         out['heap'] = emu.heap()
+        if force:                                            # the set really drawn and kept
+            import check_fx_limits as L
+            out['layer'] = L.layer_state(emu, L.surf_image_bytes())
         out['stalled_turns'] = stall
         out['events'] = [e['text'] for e in emu.events() if not e['text'].startswith(('mode ', 'act ', 'abil ', 'ai ', 'banner ', 'end '))]
     finally:
@@ -197,6 +217,7 @@ def main():
     ap.add_argument('--save-baseline', action='store_true')
     ap.add_argument('--keep', type=Path)
     ap.add_argument('--json', type=Path, help='the run as JSON (commit, sizes, numbers, battle state): `ti-card` reads it')
+    ap.add_argument('--worst', type=Path, help='the chapter spec: auto under its costliest settable draw (fx_worst.py)')
     ap.add_argument('--decoder', help="an older build's games/fft/tools (its State layout)")
     a = ap.parse_args()
     if a.decoder:                                            # before ti3ds_fft imports fftmem
@@ -205,9 +226,19 @@ def main():
     cache = a.keep or Path(tempfile.mkdtemp(prefix='ti3ds-check-'))
     cache.mkdir(parents=True, exist_ok=True)
     battle = prepare(a.core, a.chapter, cache)
+    force = None
+    if a.worst:                                              # the heap hole, then the draw
+        probe = t3.Emu.start(battle)
+        try:
+            probe.find_state()
+            hole = fx_worst().hole(probe)
+        finally:
+            probe.stop()
+        force = fx_worst().forced(a.worst, 'o', 'cost', hole)
+        force['hole'] = hole
     res = {'orbonne': {}, 'auto': {}}
     th = [threading.Thread(target=scenario_orbonne, args=(battle, res['orbonne'])),
-          threading.Thread(target=scenario_auto, args=(battle, a.seconds, res['auto']))]
+          threading.Thread(target=scenario_auto, args=(battle, a.seconds, res['auto'], force))]
     for t in th: t.start()
     for t in th: t.join()
     print(json.dumps(res, indent=1))
@@ -231,12 +262,26 @@ def main():
         fails.append(f"orbonne: a walk runs {w['updates_per_s']} updates/s, under {a.min_walk_rate} (B17)")
     pace = {'fps': u.get('load', {}).get('fps'), 'dropped': u.get('load', {}).get('dropped'),
             'heap_min_block': u.get('heap', {}).get('min_max_block'), 'seconds': a.seconds}
+    old = None
+    if force:
+        kept = (u.get('layer') or {}).get('kept', [])
+        if kept != force['ids']:
+            fails.append('auto: the layer keeps %s, the forced draw is %s: the pace is another set\'s'
+                         % ('+'.join(kept) or 'nothing', '+'.join(force['ids']) or 'no layer'))
+        pace.update(catalogue=force['key'], effects=force['ids'], cost_k=force['cost_k'],
+                    settable=force['settable'], hole=force['hole'])
+        print('auto: Orbonne under %s (%dk; every draw\'s costliest %s, %dk), hole %d bytes'
+              % ('+'.join(force['ids']) or 'no layer', force['cost_k'], '+'.join(force['worst']['ids']),
+                 force['worst']['cost_k'], force['hole']))
     if a.baseline and a.save_baseline:
         a.baseline.write_text(json.dumps(pace, indent=1) + '\n')
         print(f'baseline written: {a.baseline}')
     elif a.baseline and a.baseline.exists():
         b = json.loads(a.baseline.read_text())
-        if b.get('seconds') == a.seconds and pace['fps'] is not None:
+        old = fx_worst().stale(b, force, 'real-check baseline') if force else None
+        if old:
+            pass                                             # another draw: no pace to compare
+        elif b.get('seconds') == a.seconds and pace['fps'] is not None:
             # the AI's choices are the same run to run (same state, no input): a slower
             # battle is the build's, not chance's
             if pace['fps'] < b['fps'] * 0.95:
@@ -261,6 +306,9 @@ def main():
             'ring_frames': res['orbonne'].get('ring_frames'), 'plate_frames': res['orbonne'].get('plate_frames'),
             'stalled_turns': res['auto'].get('stalled_turns'), 'fails': fails}, indent=1) + '\n')
     print('ti3ds-check: ' + ('; '.join(fails) if fails else 'every rule holds on the shipped build'))
+    if old:
+        print('STALE', old)
+        return 1 if fails else 3
     return 1 if fails else 0
 
 

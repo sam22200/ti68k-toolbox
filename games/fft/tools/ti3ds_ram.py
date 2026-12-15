@@ -14,12 +14,24 @@ screen, no log:
   play     each battle in its own server, in parallel: the AI on both sides for SECONDS (20 emulated: the first turns),
            the heap's lowest free total and largest free block, AMS errors
 
+  install  every set the engine can draw on each battle (campaign/fx_worst.py: every weather,
+           scroll and moment option, every seed, Design "the map's own") against the heap hole
+           at that battle's first frame, before the layer: each part must leave KEEP bytes
+           (surface_door.inc), the RAM as the engine's draw counts it (studio/fxpick.py
+           ram_bytes = surface_pick.inc surf_ram_fits; 8,496 bytes predicted = measured for
+           Gariland's 11+65b+68b): the draw keeps to what fits, so a set over it is a model
+           the engine and the Studio no longer share
+  worst    each battle plays under the biggest set in RAM that a fixed Design draws and that
+           installs whole, forced from RAM; its layer must keep that set
+
     ti3ds_ram.py CORE.89g CHAPTER.89g SPEC.json [--seconds 20] [--keep DIR]
-                 [--baseline F [--save-baseline]]
+                 [--baseline F [--save-baseline]] [--incomplete fail|report]
 
 Exit status 1 when a battle the steps list is never reached, an AMS error or protection
-fault, a largest free block under FLOOR bytes, or -- against --baseline -- a map that lost
-more than DROP bytes of its free heap at the start or of its lowest block during play.
+fault, a largest free block under FLOOR bytes, a forced set the layer did not keep whole, a
+draw that does not install whole (--incomplete report: listed only), or -- against --baseline -- a map that lost more than DROP bytes of its free
+heap at the start or of its lowest block during play. A map whose baseline was saved on another
+catalogue or another forced set is STALE: exit 3, its heap not compared, regenerate it.
 """
 import argparse
 import hashlib
@@ -31,7 +43,7 @@ import time
 from pathlib import Path
 
 import ti3ds_fft as t3
-from ti3ds_check import scenario_auto
+from ti3ds_check import fx_worst, scenario_auto
 
 FLOOR = 128          # the largest free block a battle may reach: below, the next allocation
                      # (a band slot, an effect's bank) has nothing to take
@@ -59,7 +71,9 @@ def walk(installed, expected, cache, key):
                 if ended and emu.read('open_stage') == 0 and emu.read('banner'):
                     state = cache / f'ram-{key}-{len(out)}.t3s'
                     emu.save(state)
-                    out.append((state, emu.heap()))
+                    heap = emu.heap()
+                    heap['hole'] = fx_worst().hole(emu, False)   # (no layer yet: its free block; None if in)
+                    out.append((state, heap))
                     if len(out) == len(expected):
                         break
                     emu.post(f'/mem?addr={emu.addr("end")}', bytes([1]))     # won: go on
@@ -81,6 +95,8 @@ def main():
     ap.add_argument('--keep', type=Path)
     ap.add_argument('--baseline', type=Path)
     ap.add_argument('--save-baseline', action='store_true')
+    ap.add_argument('--incomplete', choices=('report', 'fail'), default='fail',
+                    help='a draw that does not install whole: fails (the user, 2026-12-15), or is only listed (report)')
     a = ap.parse_args()
     t0 = time.time()
     cache = a.keep or Path(tempfile.mkdtemp(prefix='ti3ds-ram-'))
@@ -91,10 +107,18 @@ def main():
         t3.install(a.core, a.chapter, installed)
     expected = battles(json.loads(a.spec.read_text()))
     starts, events, last = walk(installed, expected, cache, key)
-    res = [{'map': f'{p} (band {b})'} for b, p in expected]
+    res = [{'map': f'{p} (band {b})', 'prefix': p} for b, p in expected]
+    W = fx_worst()
     for r, (state, heap) in zip(res, starts):
         r['start'] = {'free': heap['free'], 'max_block': heap['max_block']}
-    th = [threading.Thread(target=scenario_auto, args=(state, a.seconds, r.setdefault('play', {})))
+        if heap['hole'] is None:
+            raise SystemExit(f"ti3ds_ram: {r['map']}: the surface layer is in the heap at the first frame, no hole to read")
+        b = W.of(a.spec, r['prefix'], heap['hole'])
+        r['incomplete'] = [d for d in b['draws'] if not W.fits(d, heap['hole'])]
+        r['draws'] = len(b['draws'])
+        r['force'] = W.forced(a.spec, r['prefix'], 'ram', heap['hole'])
+        r['hole'] = heap['hole']
+    th = [threading.Thread(target=scenario_auto, args=(state, a.seconds, r.setdefault('play', {}), r['force']))
           for r, (state, _) in zip(res, starts)]
     for t in th: t.start()
     for t in th: t.join()
@@ -112,30 +136,59 @@ def main():
         r['play_min'] = {'free': p.get('heap', {}).get('min_free'), 'max_block': low}
         if low is not None and low < FLOOR:
             fails.append(f'{m}: largest free heap block {low} bytes in play, under {FLOOR}')
+        kept, want = (p.get('layer') or {}).get('kept', []), r['force']['ids']
+        if 'error' not in p and kept != want:
+            fails.append(f'{m}: the layer keeps {"+".join(kept) or "nothing"}, the forced draw is '
+                         f'{"+".join(want) or "no layer"} ({r["force"]["ram"]["need"]} bytes): the model said it fits')
     table = {r['map']: {'start_free': r.get('start', {}).get('free'),
                         'start_block': r.get('start', {}).get('max_block'),
                         'play_free': r.get('play_min', {}).get('free'),
                         'play_block': r.get('play_min', {}).get('max_block'),
-                        'end': r.get('play', {}).get('end')} for r in res}
-    for m, v in table.items():
+                        'end': r.get('play', {}).get('end'),
+                        'catalogue': r['force']['key'] if 'force' in r else None,
+                        'effects': r['force']['ids'] if 'force' in r else None,
+                        'need': r['force']['ram']['need'] if 'force' in r else None,
+                        'hole': r.get('hole'),
+                        'incomplete': len(r['incomplete']) if 'incomplete' in r else None} for r in res}
+    for r in res:
+        m, v = r['map'], table[r['map']]
         print(f'{m:14s} start {v["start_free"]} free / {v["start_block"]} block   '
               f'play min {v["play_free"]} / {v["play_block"]}   {v["end"] or ""}')
+        if 'force' in r:
+            f = r['force']
+            print(f'{"":14s} under {"+".join(f["ids"]) or "no layer"} ({f["ram"]["need"]} bytes, the biggest a fixed '
+                  f'Design draws that fits; every draw\'s biggest {"+".join(f["worst"]["ids"])}, {f["worst"]["ram"]["need"]}); '
+                  f'hole {r["hole"]}: {len(r["incomplete"])} of {r["draws"]} draws do not install whole')
+            for d in sorted(r['incomplete'], key=lambda d: -d['ram']['need'])[:5]:
+                print(f'{"":16s}{W.name(d)}: {d["ram"]["need"]} bytes + {W.KEEP} > {r["hole"]}  {"Design %d weather %d scroll %d moment %d" % tuple(d["settable"]) if d["settable"] else "a new draw"}')
     if a.baseline and a.save_baseline:
         a.baseline.write_text(json.dumps({'seconds': a.seconds, 'maps': table}, indent=1) + '\n')
         print(f'baseline written: {a.baseline}')
-    elif a.baseline and a.baseline.exists():
+    stale = []
+    if a.baseline and not a.save_baseline and a.baseline.exists():
         b = json.loads(a.baseline.read_text())
-        for m, v in table.items():
+        for r in res:
+            m, v = r['map'], table[r['map']]
             was = b['maps'].get(m)
-            if not was or b.get('seconds') != a.seconds:
+            if not was or b.get('seconds') != a.seconds or 'force' not in r:
                 continue
+            old = W.stale(was, r['force'], f'{m}: baseline')
+            if old:
+                stale.append(old); continue
             for f in ('start_free', 'play_block'):
                 if v[f] is not None and was[f] is not None and v[f] < was[f] - DROP:
                     fails.append(f'{m}: {f} {v[f]} bytes, baseline {was[f]} (-{was[f] - v[f]})')
+    if a.incomplete == 'fail':
+        for r in res:
+            if r.get('incomplete'):
+                fails.append(f'{r["map"]}: {len(r["incomplete"])} of {r["draws"]} draws do not install whole in '
+                             f'{r["hole"]} bytes (the biggest {W.name(max(r["incomplete"], key=lambda d: d["ram"]["need"]))})')
     print(f'ram-check: {len(starts)}/{len(expected)} battles in {time.time() - t0:.0f} s')
     for f in fails:
         print('FAIL', f)
-    return 1 if fails else 0
+    for f in stale:
+        print('STALE', f)
+    return 1 if fails else 3 if stale else 0
 
 
 if __name__ == '__main__':

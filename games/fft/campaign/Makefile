@@ -416,6 +416,14 @@ surface-fx-test: data/ffex.bin | fxdata
 	cd x/qa/fxdata && $(abspath $(PY)) $(CURDIR)/check_surface_masks.py ../surface-fx
 	$(PY) check_fxpick.py --engine x/qa/fxdata/surface-draw.txt
 
+.PHONY: fx-worst
+# The surface effects' worst case per chapter battle (fx_worst.py): every set the engine can
+# draw (surface_pick.inc on the shipped SURF_FX blocks, every option and seed), its cost and its
+# RAM, the costliest and biggest overall and among the fixed Designs, the catalogue key the
+# checks' targets are saved under. ~7 s, cached by key. Not a check: what the checks force.
+fx-worst: packages
+	$(PY) fx_worst.py packages/chapter-01.json
+
 .PHONY: fxpick-test
 # The battle-start draw (surface_pick.inc) compiled for the PC against studio/fxpick.py's pick:
 # 17,496 cases on 9 maps (options, scenario rain, a carried subset; Finath and Dorter's slums,
@@ -470,9 +478,12 @@ guard: effect-pool-test fx-navbuf-test fx-twice-test fx-parade-test debug-cast-t
 # Orbonne as the user reported it (Ramza drawn on Gafgarion's turn, his reach after the
 # effect) and two minutes of AI-played battle against ti3ds_baseline.json (frames per
 # second, dropped frames, heap margin), no AMS error, no stalled turn. ~25 s after packages.
+# The battle plays under the catalogue's costliest draw on Orbonne that a fixed Design makes
+# and that installs whole (fx_worst.py), forced from RAM; the baseline is keyed by the catalogue
+# and that set: after a catalogue change it is STALE (exit 3), regenerated with --save-baseline.
 real-check: packages ti3ds-pc
 	$(PY) ../tools/ti3ds_check.py $(PACKAGE_OUTPUT)/fft-core.89g $(PACKAGE_OUTPUT)/chapter-01.89g \
-	  --baseline ti3ds_baseline.json --keep x/ti3ds-check --json x/ti3ds-check/result.json
+	  --worst packages/chapter-01.json --baseline ti3ds_baseline.json --keep x/ti3ds-check --json x/ti3ds-check/result.json
 
 # ti3ds-pc, built once for every check that runs it (an input of the parallel suites: two
 # checks each making it raced on build/gen/cpuemu.c).
@@ -488,7 +499,12 @@ ti3ds-pc:
 # packages on ti3ds-pc walk the story through every battle its steps list (victory set in
 # State), then each battle plays 20 emulated seconds AI against AI in its own server: the heap at
 # its first frame and its lowest block in play, against ram_baseline.json (a drop of over
-# 512 bytes fails), no block under 128, no AMS error. ~12 s after packages.
+# 512 bytes fails), no block under 128, no AMS error. ~2 min after packages (fx_worst.py enumerates every draw, ~15 s cold).
+# Each battle plays under the biggest draw in RAM a fixed Design makes that installs whole,
+# forced from RAM (fx_worst.py), and every draw the engine can make (every option and seed,
+# under its RAM rule) must install whole in the battle's heap hole, each part leaving 256
+# bytes (user 2026-12-15: the draw keeps to what fits, surface_pick.inc); the baseline is
+# keyed by the catalogue and the forced set (STALE, exit 3, after a catalogue change).
 # A new map is covered by its chapter's steps, with nothing to add here.
 .PHONY: fx-limits-check
 # THE SURFACE EFFECTS AT THE LIMITS (user 2026-12-13): the catalogue's heaviest map with water,
@@ -504,14 +520,15 @@ fx-limits-check: packages ti3ds-pc
 
 .PHONY: fluidity-check
 # THE BATTLE'S SPEED, HELD (user 2026-12-14): Gariland on the shipped packages (ti3ds-pc,
-# ram-check's first-frame state), without a surface layer and with the costliest day draw within
-# fxpick.LIMIT_K (2+9c+28d+65b, 77k of 77k on 2026-12-14), each held to its own numbers in
+# ram-check's first-frame state), without a surface layer and with the catalogue's costliest
+# draw a fixed Design makes that installs whole (fx_worst.py), each held to its own numbers in
 # fluidity_baseline.json (the committed code, 2026-12-15): at most 10 % slower, 5 % fewer fps. Read from RAM: the cursor over four enemies (each plate within PLATE_MAX), two
 # quarter turns, [SHIFT] to the turn menu, Move (reach tiles), the walk, Wait, then two AI turns;
 # a lost key press, a later plate, menu or reach, a slower walk, turn or AI phase, or a slower
 # player's part fail. Required before an FFT commit, after the guard (ti-commit). ~3 min after
 # packages; a deliberate change of pace rewrites the target with check_fluidity.py's
-# --save-baseline (its docstring).
+# --save-baseline (its docstring). The target is keyed by the catalogue: after a change of the
+# surface effects' catalogue the check says STALE (exit 3) instead of failing on pace.
 fluidity-check: packages ti3ds-pc
 	$(PY) check_fluidity.py $(PACKAGE_OUTPUT)/fft-core.89g $(PACKAGE_OUTPUT)/chapter-01.89g packages/chapter-01.json
 
