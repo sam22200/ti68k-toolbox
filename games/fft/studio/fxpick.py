@@ -178,8 +178,19 @@ def pool(m):
             continue
         specific = set(fx.CAT[i][0]) & env - {'ground', 'water'}
         out.append(dict(id=i, fx=cat.index(i), cost=k, weight=0 if i in forced else 1 + 2 * bool(specific),
-                        place=place))
+                        place=place, zone=zone_code(i, place)))
     return out
+
+
+def zone_code(i, place):
+    """The block's zone byte of effect i placed so (tools/surface_fx.py effects_block): 0 all,
+    1 low, 2 high, 3 tile cells, 4 the falls."""
+    import surface_fx
+    if place is None:
+        return 4 if str(i) in surface_fx.FALLS else 0
+    if 'tiles' in place:
+        return 3
+    return surface_fx.ZONE[place.get('zone', 'all')]
 
 
 def parts():
@@ -251,14 +262,107 @@ def level_ok(level, scroll):
     return scroll == 0 or level < 2 or (scroll == 2 and level == 2)
 
 
+RAM_HEAP = 4                             # an AMS heap block's header (surface_pick.inc SURF_RAM_HEAP)
+RAM_KEEP = 256                           # what a part must leave (SURF_RAM_KEEP, surface_door.inc)
+
+
+def ram_model(m, avail, lend=True, nw=None):
+    """The RAM rule's model for map m (surface_pick.inc SurfPickRam): `avail` the free block the
+    Surf block and the parts go in, `lend` the water tiles may go into the pose cache's tail;
+    each effect's needs (surface.inc surf_needs), parts and their RAM bytes (the last build's
+    banks, campaign/data); nw the battle's water tiles (fx_worst.battle; None: the Studio's wet
+    tiles, which a battle may not have). None before a build."""
+    import json
+    import re
+    from pathlib import Path
+    import effects as fx_
+    import mapstudio as ms
+    import surface_report as R
+    data = Path(__file__).resolve().parent.parent / 'campaign/data'
+    try:
+        lay = json.loads((data / 'surface_layout.json').read_text())
+        text = (data / 'surface_parts.h').read_text()
+        banks = R.banks()[0]
+    except (OSError, ValueError):
+        return None
+    g = ms.geometry(m)
+    k = R.needs()
+    cat = catalogue()
+    arr = lambda n: [int(v) for v in re.search(r'%s\[\d+\] = \{([^}]*)\}' % n, text)[1].split(',')]
+    num = lambda n: int(re.search(r'#define SURF_PART_%s (\d+)' % n, text)[1])
+    part, spr = arr('SURF_FX_PART'), arr('SURF_FX_SPR')
+    npart = int(re.search(r'#define SURF_PARTS (\d+)', text)[1])
+    return dict(avail=avail, nw=sum(1 for w in fx_.heights(m)[1] if w) if nw is None else nw, surf=lay['surf_size'],
+                tile=lay['tile_size'], plane=lay['plane'],
+                ztab=((21 * (g['nx'] + g['nz']) + 1) & ~1) + lay['zbuf'], zpts=lay['zpts'], lend=int(bool(lend)),
+                p_spr=num('SPR'), p_edge=num('EDGE'), p_near=num('NEAR'), p_zpts=num('ZPTS'), p_zone=num('ZONE'),
+                needs=[k[i] for i in range(len(cat))], part=part + [0] * (len(cat) - len(part)),
+                spr=spr + [0] * (len(cat) - len(spr)),
+                psize=[banks.get(n, (0, 0))[0] for n in range(npart + 1)])
+
+
+def ram_text(r):
+    """The model as check_fxpick.c / check_fxworst.c read it: five lines of numbers."""
+    head = [r[f] for f in ('avail', 'nw', 'surf', 'tile', 'plane', 'ztab', 'zpts', 'lend',
+                           'p_spr', 'p_edge', 'p_near', 'p_zpts', 'p_zone')]
+    return '\n'.join(' '.join(map(str, x)) for x in (head, r['needs'], r['part'], r['spr'],
+                                                      [len(r['psize'])] + r['psize'])) + '\n'
+
+
+def ram_fits(set_, r, zbits=(True, True, True)):
+    """The set (entries with fx and zone) installs whole in r['avail'] (surface_pick.inc
+    surf_ram_fits): ram_bytes, the last block leaving RAM_KEEP bytes."""
+    return ram_bytes(set_, r, zbits) + RAM_KEEP <= r['avail']
+
+
+def ram_bytes(set_, r, zbits=(True, True, True)):
+    """What the set (entries with fx and zone) takes once the base is in: the Surf block
+    surf_begin makes and each part the door copies, each block with its header (surface_pick.inc
+    surf_ram_fits). zbits[z]: the block has zone z's bits."""
+    need = zneed = zpneed = 0
+    parts = []
+    for e in set_:
+        k, zn = r['needs'][e['fx']], e['zone']
+        if zn < 3:
+            zn = zn if zn and zbits[zn] else 0
+            if k & 8:
+                zneed |= 1 << zn
+            if k & 32:
+                zpneed |= 1 << zn
+        need |= k
+        if r['part'][e['fx']]:
+            parts.append(r['part'][e['fx']])
+        if r['spr'][e['fx']]:
+            parts.append(r['p_spr'])
+    nw = r['nw']
+    if not nw:
+        need &= ~(1 | 2 | 4 | 16)
+    nplanes = bool(need & 1) + bool(need & 2) + bool(need & 4) + bin(zneed).count('1')
+    if not need & (1 | 16 | 64):
+        nw = 0
+    b = r['surf'] + (0 if r['lend'] else nw * r['tile']) + nplanes * r['plane'] + (r['ztab'] if zneed else 0)
+    b += r['zpts'] * bin(zpneed).count('1')
+    if need & 2:
+        parts.append(r['p_edge'])
+    if need & 4:
+        parts.append(r['p_near'])
+    if zpneed:
+        parts.append(r['p_zpts'])
+    if zneed:
+        parts.append(r['p_zone'])
+    return b + RAM_HEAP + sum(r['psize'][p] + RAM_HEAP for p in set(parts))
+
+
 def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), carried=None, moment=0,
-         night_map=False, straight=None):
+         night_map=False, straight=None, ram=None, zbits=(True, True, True)):
     """The engine's draw (surface.inc surf_pick), on a pool's entries (each with fx, cost,
     weight). `weather` the option (0 auto, else 1 + a WEATHERS index), `scroll` the option,
     `seed` the draw, `original` the scenario's weather byte (2 rain, 3-4 storm: kept), `moment`
     the option (0 auto, 1 day, 2 night), `night_map` a night battle (always night on auto).
-    `own` the catalogue numbers of OWN_RAIN, `carried` those the build holds (None: all). Returns
-    (the weather index or None, [entries], rain.inc on, by night)."""
+    `own` the catalogue numbers of OWN_RAIN, `carried` those the build holds (None: all), `ram`
+    the RAM rule's model (ram_model; None or avail 0: no rule; the entries then need their zone),
+    `zbits` which zones the block has bits for. Returns (the weather index or None, [entries],
+    rain.inc on, by night)."""
     rng = Rng(seed)
     if straight is None:
         straight = catalogue().index(STRAIGHT_RAIN)
@@ -317,6 +421,9 @@ def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), car
             return False
         # scroll OK: one drawn effect at most, the others baked (effects.combo_scroll)
         if scroll == 1 and e['cost'] and any(p['cost'] for p in picks):
+            return False
+        # the set with it installs whole in the battle's RAM (user 2026-12-15)
+        if ram and ram['avail'] and not ram_fits(picks + [e], ram, zbits):
             return False
         return True
 

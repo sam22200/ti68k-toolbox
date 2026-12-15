@@ -1,7 +1,7 @@
 # Single-facing portraits and bounded blade cache — 2026-10-17
 
 Active native camera data is now **158,468 bytes**, down from 174,860 after the first
-[storage cleanup](STORAGE_CLEANUP.md), and from 399,328 in the original inventory.
+[storage cleanup](history/STORAGE_CLEANUP.md), and from 399,328 in the original inventory.
 This follow-up saves **16,392 additional bytes**: 2,088 from portraits and 14,304 from
 blade compression. These are raw bank payloads, excluding variable/archive headers.
 

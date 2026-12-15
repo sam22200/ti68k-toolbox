@@ -72,7 +72,7 @@ def main():
     assert [s.lower() for s in actual]==expected and '_main returned' in log
     assert f'(0x7601{len(expected):04x})' in log
     result=dict(scope='Interactive native camera/config review with compact ISO UI; full tactical UI remains a PC build.',
-                matched_pc_ti_frames=len(expected),idle_geometry_cache='20,284-byte optional heap; cooperative selected front view, immutable geometry, live actor masks; see PREFETCH.md.',defaults='low poly 160x100, wide, textured perspective',
+                matched_pc_ti_frames=len(expected),idle_geometry_cache='20,284-byte optional heap; cooperative selected front view, immutable geometry, live actor masks; see history/PREFETCH.md.',defaults='low poly 160x100, wide, textured perspective',
                 controls='CATALOG/F4, up/down, ENTER/2nd/left/right toggle, ESC/SHIFT/CATALOG close; APPS retains turn list.',
                 rotations='Native160x100 low poly only; textured option and its atlases/UVs/surfaces removed.',
                 perspective='Textured (unchecked) versus filled untextured mesh with visible edges (checked). Depth/actors retained in both. Filtered native fixture backgrounds only at matching solid camera descriptors.',

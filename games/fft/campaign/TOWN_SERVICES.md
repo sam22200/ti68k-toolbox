@@ -14,7 +14,7 @@ The Chapter I pilot intentionally binds neither later service event.
 FSV9/4684 migrates FSV2..8, preserving previous offsets and slots. Core owns
 ffpr/FPR1, ffpe/FPE1, ffpt/FPT1; chapter owns8-byte ffsv/FSV1 event bindings.
 Current proofs/private matching groups are under `x/town-complete/`, detailed
-in [HANDOVER.md](HANDOVER.md). Installed groups are preserved; no current
+in [history/campaign/HANDOVER.md](../history/campaign/HANDOVER.md). Installed groups are preserved; no current
 installed-RAM or16KiB claim. The2026-11-22/20 notes below are historical.
 
 Current follow-up2026-11-22: [playable pilot Bar](BAR_SERVICE.md).
@@ -84,6 +84,12 @@ gil, 100 less for a woman. We have not found that price on the disc.
 
 ## What the runtime does
 
+Superseded for the screens: the store is Buy / Sell / Fitting room / Leave store with six
+category tabs (F1/F5), and the office is Male fighter / Female fighter / Change name, then
+Hire / Quit / Check status ([SHOP_SCENE.md](SHOP_SCENE.md), `worldmap.c`); the stock rule,
+buying by quantity, selling at half and the hired unit's generation below still hold; kept
+as the 2026-11-20 record.
+
 A town's ENTER opens **Shop / Soldier Office / Leave**.
 
 **Shop.** One page, seven rows, LEFT/RIGHT switching buy and sell. An item is
@@ -119,6 +125,10 @@ The roll, the table and the door return are in place; what is missing is the
 battles themselves in the chapter package.
 
 ## Cost
+
+Superseded for the Shop: the steady shop frame is 77,682 cycles since the screen is
+composed once into an off-screen page ([SHOP_SCENE.md](SHOP_SCENE.md)); kept as the
+2026-11-20 record.
 
 Measured with `ti-cycles` on the TI binary, steady frames, 360k budget:
 

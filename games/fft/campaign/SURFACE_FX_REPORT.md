@@ -65,7 +65,7 @@ Price: the cheapest frame cost over the ripped maps the effect suits (Gariland's
 | 36 | Source chaude | water | — | 66k | scroll degraded | degraded | 27.1 fps / 24.4 fps | 2138 | scroll degraded; no ripped map suits it |
 | 37 | Bouffées de fumée | water | — | 57k | scroll degraded | degraded | 25.1 fps / 23.6 fps | 800 | scroll degraded; no ripped map suits it |
 | 56 | Marais (roseaux, souche) | water | — | 53k | scroll OK | OK | 26.0 fps / 24.0 fps | 1894 | no ripped map suits it |
-| 58 | Branche qui dérive | water | — | 3k | scroll OK | OK | 27.1 fps / 23.8 fps | 2230 |  |
+| 58 | Branche qui dérive | water | — | 36k | scroll OK | OK | 27.1 fps / 23.8 fps | 2230 |  |
 | 33b | Vapeur légère | water | — | 38k | scroll degraded | degraded | 26.1 fps / 24.0 fps | 2102 | scroll degraded; no ripped map suits it |
 | 36b | Source chaude légère | water | — | 21k | scroll degraded | degraded | 25.9 fps / 23.9 fps | 2102 | scroll degraded; no ripped map suits it |
 | 59c | Nappe et écume en contrebas | water | — | 49k | frozen while scrolling | degraded | 27.3 fps (refused) / 24.1 fps (refused) | 3712 | frozen while scrolling; no ripped map suits it |

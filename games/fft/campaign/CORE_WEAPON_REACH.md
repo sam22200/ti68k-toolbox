@@ -1,7 +1,7 @@
 # Resident headroom and source weapon reach
 
 Historical capacity/ABI checkpoint. The shared range behavior remains current;
-[CORE_WEAPON_FORMULAS.md](CORE_WEAPON_FORMULAS.md) supersedes the capacity,
+[history/campaign/CORE_WEAPON_FORMULAS.md](../history/campaign/CORE_WEAPON_FORMULAS.md) supersedes the capacity,
 callback and physical-damage limits below.
 
 The turn-clock loop and deferred-slot selection now live together in ORDER16,

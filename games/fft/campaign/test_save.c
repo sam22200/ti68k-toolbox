@@ -1,5 +1,9 @@
 // The campaign save (save.inc): a chest's item joins the inventory, the party keeps what it drew.
+#ifdef FFT_PROBE                        // the Gariland battle compiled once (../tools/probe_build.py)
+#include FFT_PROBE
+#else
 #include "gariland.c"
+#endif
 #include "../../../runtime/platform-sw/rt_sw.h"
 #include <assert.h>
 #include <stdio.h>

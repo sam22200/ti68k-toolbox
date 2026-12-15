@@ -3,9 +3,13 @@
 The approved16 family appearances now render through the actual management and
 deployment programs. All48 jobs retain their real names and identities. FMA1
 stores one32x26 body and32x29 portrait per family, plus255 source monster names.
-The pictures match the accepted [review](MONSTER_FORMATION_REVIEW.md) exactly;
+The pictures match the accepted [review](../history/campaign/MONSTER_FORMATION_REVIEW.md) exactly;
 there is no new palette vote. Human palette-only variants remain excluded by
 the user's [resource policy](CORE_RESOURCES.md).
+
+Superseded: the veto was lifted 2026-11-19 (commit 751f1a5: an adult monster is an ordinary
+party member, `deploy.c` draws it with `monster_actor`, eggs stay excluded); kept as the
+2026-11-14 record.
 
 **The combat/deployment gate remains open.** The deployment renderer can draw
 these bodies, but real placement and the battle party loader still reject

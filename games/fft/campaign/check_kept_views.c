@@ -13,7 +13,11 @@
 #include "../../../runtime/platform-sw/rt_sw.h"
 #define FFT_CAMPAIGN_FLOW
 #define FFT_PRODUCTION_CORE
+#ifdef FFT_PROBE                        // the battle compiled once (../tools/probe_build.py)
+#include FFT_PROBE
+#else
 #include "battle.c"
+#endif
 static unsigned failures, turns_ai, frames, cam_ai;
 static const u8 *all[4];
 static void fail(const char *k, const char *m) { failures++; printf("kept views %s: %s (rot %d, frame %u)\n", k, m, st.rot, frames); }

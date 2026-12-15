@@ -18,8 +18,10 @@ VIEWS := fftv0 fftv1 fftv2 fftv3
 # THE EXTRACTOR (STUDIO_PLAN.md P1): every FFT data file and the two shipped packages
 # from the disc alone, in an empty clone. Fetches the pinned decompilation (symbols for
 # the MIPS run under Unicorn) and builds the pinned PS1 core (cold-boot replays).
-# It checks the disc first and ends by comparing the tree with manifest/golden.json.
-.PHONY: from-iso
+# It checks the disc first and ends by comparing the tree with manifest/golden.json
+# (GOLDEN=write re-records it instead: golden-refresh, in its own empty worktree).
+.PHONY: from-iso golden-refresh
+GOLDEN ?= check
 from-iso:
 	@test -f $(DISC) || { echo "missing the disc: roms/ps1/Final Fantasy Tactics (USA)/*.cue"; exit 1; }
 	$(PY) tools/golden.py disc
@@ -30,7 +32,10 @@ from-iso:
 	$(MAKE) -C opening assets
 	$(MAKE) -C campaign assets
 	$(MAKE) -C campaign packages
-	$(PY) tools/golden.py check
+	$(PY) tools/golden.py $(GOLDEN)
+# from-iso on the committed HEAD in an empty worktree, golden.json re-recorded here (~11 min)
+golden-refresh:
+	sh tools/golden_refresh.sh
 # fft-studio (STUDIO_PLAN.md P2, studio/): its record and verdict rules on scratch records
 # (0.4 s, no render), and its pictures against the shipped banks: coverage = handedness and
 # window, banks = golden, records = extract.py's decisions (~20 s cold, then cached).

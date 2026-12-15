@@ -21,7 +21,11 @@
 #include "../../../runtime/platform-sw/rt_sw.h"
 #define FFT_CAMPAIGN_FLOW
 #define FFT_PRODUCTION_CORE
+#ifdef FFT_PROBE                        // the battle compiled once (../tools/probe_build.py)
+#include FFT_PROBE
+#else
 #include "battle.c"
+#endif
 
 static unsigned checks, dots, failures;
 static void step(u32 k) { rt_prev = rt_keys; rt_keys = k; game_update(); game_render(); rt_frame++; }

@@ -59,6 +59,11 @@ def main():
         ms.WORK = Path(tmp) / 'work'
         ms.EVENTS = ms.WORK / 'events.jsonl'
         ms.extract.RECORDS = str(ms.RECORDS)
+        # nothing read from the tree's local state: the depth census (campaign/x/depth-budget,
+        # not in git) gives the lights of the maps not open, the rip states are progress.json's;
+        # with them a worktree and the main checkout pushed different maps.txt
+        ms._census = lambda: {}
+        cat.PROGRESS = Path(tmp) / 'progress.json'
         # a note's context needs the map rendered (seconds): its checks are fft-studio check's
         ms.context = lambda m, view, x, y: dict(palette=3, tile=(4, 5), grey=1)
         m = 56
@@ -211,7 +216,6 @@ def main():
 
         # the rip catalogue: every map has Claude's note with known tags, the packs follow the
         # story, a state change is kept and logged for that map only, Pack I comes first
-        cat.PROGRESS = Path(tmp) / 'progress.json'
         built, notes = cat.built(), cat.notes()
         assert len(built['maps']) >= 100 and all(str(e['map']) in notes for e in built['maps'])
         assert all(t in cat.TAGS for n in notes.values() for t in n['tags'])
@@ -511,7 +515,7 @@ def main():
         assert 'luminosité' in con.fs['studio/map.txt'].decode() or tds.sync_once()['pushed']
         ms.reply(22, 1, '', 'user', 'done')          # the web client closes a note: its pin turns green
         r = tds.sync_once()
-        assert r['pushed'] and set(r['pushed']['files']) <= {'notes.txt', 'info.txt', 'map.txt'} \
+        assert r['pushed'] and set(r['pushed']['files']) <= {'notes.txt', 'info.txt', 'map.txt', 'maps.txt'} \
             and 'notes.txt' in r['pushed']['files'], r['pushed']['files']        # texts only, no picture
         cat.set_progress(22, 'approved', 'user', 'depuis la 3DS')      # Validée on the console:
         r = tds.sync_once()                                           # the sheet comes back updated

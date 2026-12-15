@@ -9,7 +9,7 @@ Subsequent source-span/headroom checkpoint: [CORE_SURFACES.md](CORE_SURFACES.md)
 to this document's earlier checkpoint. Full source upper-floor gameplay remains open.
 
 2026-10-24 user decision. This supersedes the21-slot/512-node **target** proposed
-in `CORE_AUDIT.md`; the original-data census remains valid as research evidence.
+in `history/campaign/CORE_AUDIT.md`; the original-data census remains valid as research evidence.
 
 ## Limits and rationale
 
@@ -25,9 +25,9 @@ in `CORE_AUDIT.md`; the original-data census remains valid as research evidence.
 
 `../core_limits.h` declares these target types/constants. The battle core now
 supports13 actors with descriptor-driven counts; existing encounters retain11.
-See [CORE_CAPACITY.md](CORE_CAPACITY.md) for native tests and the private package.
+See [history/campaign/CORE_CAPACITY.md](../history/campaign/CORE_CAPACITY.md) for native tests and the private package.
 The compact identity/search kernel now passes256-node/two-floor native fixtures
-([CORE_GEOMETRY.md](CORE_GEOMETRY.md)). Actual unit/cursor/path/Charge/AI cell transitions also pass native fixtures
+([history/campaign/CORE_GEOMETRY.md](../history/campaign/CORE_GEOMETRY.md)). Actual unit/cursor/path/Charge/AI cell transitions also pass native fixtures
 ([CORE_CELL_STATE.md](CORE_CELL_STATE.md)). The actual13-actor/256-node tactical adapters now pass native fixtures
 ([CORE_FULL_GRID.md](CORE_FULL_GRID.md)). **Source upper-floor movement/LoS/cover
 and full scene/memory integration remain a target.**

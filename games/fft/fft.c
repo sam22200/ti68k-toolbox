@@ -4455,7 +4455,7 @@ u8 ai_frozen(void) { return W->frz; }
 // Two validated FMB3 archive ranges, one execution zone. Cache record pointers
 // once at startup so warm/cold calls need no shard selection or file lookup.
 // The zone is a heap block (mod_ready), not part of the program: HW3Patch is required
-// (campaign/CHAPTER1_READINESS.md § 4), an unpatched Titanium freezes running it.
+// (history/campaign/CHAPTER1_READINESS.md § 4), an unpatched Titanium freezes running it.
 #include "module_bank.h"
 #ifndef FFT_MODULE_HEADER
 #define FFT_MODULE_HEADER "campaign/data/modules.h"
@@ -5908,6 +5908,7 @@ static void __attribute__((noinline)) turn_expand(void)
 
 // Drawn at half resolution (80 x 50, every size halved, a level = 3 px) then doubled onto the
 // screen: the rows are what costs (ti-cycles: ~9k per polygon at full size)
+// (the battle defines FFT_TURN_LOWPOLY_NATIVE in fft.h: native 160 x 100 there)
 #ifdef FFT_TURN_LOWPOLY_NATIVE
 #define TURN_W RT_W
 #define TURN_H RT_H
@@ -6329,6 +6330,7 @@ void game_init(void)
 // THE COLD LOAD IS MOD_SCENARIO'S (scenario_load.inc, 2026-12-14): copied into the view buffer
 // and run there -- it calls RESOURCES, PARTY and NATURE in the zone -- with the resident names
 // it writes behind one table. The view and the scene are composed again afterwards.
+static u16 scen_n;                             // game_scenario's n, for op 6
 static const ScenRefs scen_refs={&W,&sbuf,&scene_capacity,&scene_shifts,&vbuf,&acache,
     &cgfx,&igfx,&ugfx,&cdesc,&contour_gfx,&ko_gfx,body_gfx,
 #ifdef FFT_ACTOR_BANK
@@ -6339,9 +6341,9 @@ static const ScenRefs scen_refs={&W,&sbuf,&scene_capacity,&scene_shifts,&vbuf,&a
     &chapter_now,&encounter_units,&mod_id,&story_after,&map_w,&map_h,
     &map_n,&sc_bytes,&sc_plane,&sc_h,&sc_top,&unit_defs,&map_tiles,&scene_l,&scene_d,
     mod_call,(void *(*)(u8))mod_context,resource_file,&navbuf,&nav_capacity,
-    turn_start,turn_end,unit_frame,cam_target,actor_reset,save_view_find,rand_seed};
+    turn_start,turn_end,unit_frame,cam_target,actor_reset,save_view_find,rand_seed,rt_ticks,&scen_n};
 // op 1: chapter_load(a); 2: the party, monsters and objective of door a (0xFF: no); 3: the objective;
-// 4: opening_start(a); 5: opening_battle(a)
+// 4: opening_start(a); 5: opening_battle(a); 6: game_scenario(scen_n)
 static u8 scen_call(u8 op,u8 a)
 {
     const u8 *m=mod_images[MOD_SCENARIO];u8 r;
@@ -6592,6 +6594,19 @@ static u8 scenario_prepare(u8 n);
 #ifndef SURF_SEED
 #define SURF_SEED() ((void)0)               // (no MOD_SURF door: rt_seed draws)
 #endif
+#if defined(FFT_CHAPTER) && defined(FFT_MODULES)
+// A BATTLE'S LAUNCH IS MOD_SCENARIO'S (op 6, scenario_load.inc scen_launch, 2026-12-15): once a
+// battle, run from the view buffer like the cold load it starts; ~380 bytes the resident, and
+// so the heap, no longer carry (the surface effects' parts need them: RESIDENT_BUDGET.md).
+void game_scenario(u16 n)
+{
+    SURF_SEED();                                  // the surface effects' own (surface_door.inc)
+    scen_n=n;(void)scen_call(6,0);
+#if defined(FFT_MEASURE) && defined(RT_CYCLES)
+    if(chapter_now&&CD(START))frame_stall=1;     // (as the opening's launch did)
+#endif
+}
+#else
 void game_scenario(u16 n)
 {
     u8 bag_i;
@@ -6818,6 +6833,7 @@ void game_scenario(u16 n)
     cam_target(&st.camx, &st.camy);
     hl_seq++;
 }
+#endif
 
 #ifdef FFT_MODULES
 static u8 view_input(u8 op,s16 du,s16 dv)
@@ -7174,6 +7190,21 @@ static s8 view_turn(u8 q)
 }
 
 // a frame's update (fast: an extra step of a held [2nd], the keys already read)
+static u8 panel_shown(u8 side, u8 who);
+// The player's cursor just put on a unit whose plate is not shown: the camera holds one frame,
+// the frame that makes the plate whole (render), and glides on from the next. Standing, that
+// frame copies the kept scene (~25k) instead of the view (~90k), and the plate fits a 9-tick
+// frame instead of a 12-tick one: it shows a frame sooner (fluidity-check's plates,
+// 2026-12-15). Never two frames running, nor without a kept copy to gain from.
+static u8 cam_held;
+static u8 cam_plate_hold(void)
+{
+    u8 o;
+    if (st.ai || cam_held || !bg_usable() || (st.mode != M_BROWSE && st.mode != M_TARGET)) return cam_held = 0;
+    o = unit_at_cell(CURSOR_CELL);
+    if (!o || o - 1 == st.act || panel_shown(1, o)) return 0;
+    return cam_held = 1;
+}
 static u8 update(u8 fast)
 {
     if (W) W->upd_k = 0;
@@ -7403,8 +7434,7 @@ static u8 update(u8 fast)
     }
     if (!st.turn) {
         cam_target(&tx, &ty);
-        st.camx = ease(st.camx, tx);
-        st.camy = ease(st.camy, ty);
+        if (!cam_plate_hold()) { st.camx = ease(st.camx, tx); st.camy = ease(st.camy, ty); }
     }
     if (RINGS(st.mode) != RINGS(mode0) || AIMING(st.mode) != AIMING(mode0)) hl_seq++;   // the reach rings
     return 1;
@@ -7516,6 +7546,8 @@ static u8 battle_update(void)
     return r;
 }
 
+// screen_scene's request: the copy into W->bg (20-byte rows), not the screen
+static u8 cv_keep;
 // the camera's window of the scene: 100 rows of 160 px from any pixel position, 32 bits at a
 // time (a 32-bit word and the next 16 bits shifted)
 static void __attribute__((noinline)) copy_view(void)   // its own registers (inlined: spilled)
@@ -7525,7 +7557,8 @@ static void __attribute__((noinline)) copy_view(void)   // its own registers (in
     s16 source_y = st.camy < 0 ? 0 : st.camy;
     const u8 *sl = scene_l + source_y * stride + ((st.camx >> 4) << 1);
     const u8 *sd = scene_d + source_y * stride + ((st.camx >> 4) << 1);
-    u8 *dl = rt_light, *dd = rt_dark;
+    u8 *dl = cv_keep ? (u8 *)W->bg[0] : rt_light, *dd = cv_keep ? (u8 *)W->bg[1] : rt_dark;
+    const u16 dp = cv_keep ? RT_W / 8 : RT_PBYTES;   // (kept: from the top, camy >= 0)
     if (y) {
         u16 bytes = (u16)y * RT_PBYTES;
         memset(dl, 0, bytes); memset(dd, 0, bytes);
@@ -7533,10 +7566,10 @@ static void __attribute__((noinline)) copy_view(void)   // its own registers (in
     }
 #ifdef SCENE_ASM                                // scene_asm.inc: ~70 cycles a long against ~90
     (void)rs;
-    cv_rows(sl, dl, (s16)(RT_H - y), (u16)sh, (u16)stride);
-    cv_rows(sd, dd, (s16)(RT_H - y), (u16)sh, (u16)stride);
+    cv_rows(sl, dl, (s16)(RT_H - y), (u16)sh, (u16)stride, dp);
+    cv_rows(sd, dd, (s16)(RT_H - y), (u16)sh, (u16)stride, dp);
 #elif defined(__m68k__)                         // a row: 5 longs, each a long and the next word
-    for (; y < RT_H; y++, sl += stride, sd += stride, dl += RT_PBYTES, dd += RT_PBYTES) {
+    for (; y < RT_H; y++, sl += stride, sd += stride, dl += dp, dd += dp) {
         const u16 *a = (const u16 *)sl, *b = (const u16 *)sd;
         PlaneWord *p = (PlaneWord *)dl, *q = (PlaneWord *)dd;
         if (!sh) {
@@ -7552,7 +7585,7 @@ static void __attribute__((noinline)) copy_view(void)   // its own registers (in
     }
 #else
     s16 i;
-    for (; y < RT_H; y++, sl += stride, sd += stride, dl += RT_PBYTES, dd += RT_PBYTES) {
+    for (; y < RT_H; y++, sl += stride, sd += stride, dl += dp, dd += dp) {
         if (!sh) {
             for (i = 0; i < RT_W / 16; i += 2) { WR32(dl, i, RD32(sl, i)); WR32(dd, i, RD32(sd, i)); }
         } else {
@@ -7590,7 +7623,24 @@ static void screen_scene(void)
         return;
     }
 #endif
-    if (W->bg_drawn) {
+    // The player's cursor one step from a unit and the camera moving: the view copied into
+    // W->bg, then W->bg to the screen below (~25k more), so the copy is current at once -- the
+    // frame that puts the cursor on the unit holds the camera (update, cam_plate_hold) and
+    // makes its plate over a still copy. Not for the AI (its glides keep their pace), nor
+    // over an effect's picture, nor away from the units (a glide over empty tiles keeps its pace).
+    cv_keep = !W->bg_drawn && !st.ai && (st.mode == M_BROWSE || st.mode == M_TARGET) && st.camy >= 0
+#ifdef FFT_FX_KEEP
+        && !fx_keep_on && !fx_keep_slice
+#endif
+        ;
+    if (cv_keep) {
+        copy_view();
+        cv_keep = 0;
+        W->bg_wait = W->bg_part = 0; W->bg_ok = 1;
+        W->bg_x = st.camx; W->bg_y = st.camy; W->bg_ver = scene_ver;
+        W->left -= BG_K;                       // (the frame reckoned the copy, not both)
+    }
+    if (bg_usable()) {
 #if defined(__m68k__) && RT_W == 160
         // ExtGraph's movem copy of 20-byte rows into the 30-byte planes: 40k -> ~24k a
         // frame on the datasheet (ti3ds_prof.py, a walk at Orbonne), the C loop below

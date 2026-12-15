@@ -100,7 +100,9 @@ Final family evidence:9556 source-rule assertions (9E393AA0),288 runtime
 assertions (D31EBB7C),113 UI assertions (58EFA3C4) and32 pictures agree on PC,
 sanitizers and actual68000 images:9957 assertions total. Real-map cold reach
 peaks at3243404 cycles and warm reach at316986 in these fixtures; geometry and
-archive loads account for the cold path. The UI assertion does not certify a
+archive loads account for the cold path (superseded by the 2026-12-02 section below:
+that cost was a cache-key miss rebuilding an identical graph; keyed on the graph, a
+Move+3 reach opening's update-zone peak is 357,218 cycles). The UI assertion does not certify a
 whole rendered frame at30fps.
 
 Native layouts are Unit112/State2224/Work45582, SaveUnit176/Save3138;

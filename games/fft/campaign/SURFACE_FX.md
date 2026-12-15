@@ -12,7 +12,7 @@ The current state of every effect and combo, with its measures, is in
 
 ## What is decided
 
-- Masks are never stored (`WATER_MASK_DEPTH.md`): water and terrain zones are rebuilt
+- Masks are never stored (`history/campaign/WATER_MASK_DEPTH.md`): water and terrain zones are rebuilt
   from the view's depth and the tile table. Zone effects freeze while the camera
   scrolls; water and terrain freeze during a spell and lend their RAM to `MOD_FX`.
 - The effects draw after the scene's copy (`screen_scene`, `fft.c`), before the units,
@@ -349,7 +349,7 @@ copied in by the resident's door only when the battle's draw keeps them.
   `'FSP1'`, first part, count, the tables' offset, an offset a part; a part: entry, RAM
   size, stored size, its bytes (the trailing zeros, its statics, left out). **93,662 bytes**
   of archive (64,784 + 28,878): under the 100 KB the user set, close to it (71,174 since the
-  sprite part, 2026-12-14 below).
+  sprite part, 2026-12-14 below; 85,868 in the core now, [SURFACE_FX_REPORT.md](SURFACE_FX_REPORT.md)).
 - **The door** (`surface_door.inc`): op 1 answers bit 3 when the draw is wanted -- the door
   copies part 7 (`surface_pick.inc`, 2,342 bytes) in, op 6 draws, the part is freed before
   the block is made -- then bit 2 when parts are wanted: op 3 lists them, each is copied
@@ -481,7 +481,9 @@ real AMS (ti3ds-pc, `ram-check`, `check_fx_limits.py` and its `--each` on Garila
   the block is sized before the view is known. Without it the same 74 effects ran, with
   0.13 fps less on average and 1.2 fps less at worst, so it stays. Sizing the block from a
   per-map offline maximum of the tiles kept would turn it into ~640 bytes at Gariland.
-- **Archive**: `ffsurf1` 64,570 + `ffsurf2` 6,644 = 71,214 bytes.
+- **Archive**: `ffsurf1` 64,570 + `ffsurf2` 6,644 = 71,214 bytes. Superseded: 85,868 bytes in
+  the core (`ffsurf1` 64,676 + `ffsurf2` 13,310 + base image 7,882,
+  [SURFACE_FX_REPORT.md](SURFACE_FX_REPORT.md)); kept as the 2026-12-14 record.
 
 ## Night water: dark grey, the moon and clouds only (2026-12-14)
 
@@ -563,8 +565,9 @@ walk frames and 69 % of the action frames (0 % when it held off through them); a
 effect never fits those frames and animates at the menus only.
 
 `make -C games/fft/campaign fluidity-check` holds it (`check_fluidity.py`): Gariland on the
-shipped packages (ti3ds-pc), without a layer and with the costliest day draw (2+9c+28d+65b,
-77k of 77k), each against its own numbers in `fluidity_baseline.json`. The first target was
+shipped packages (ti3ds-pc), without a layer and with the catalogue's costliest draw a fixed
+Design makes that installs whole (`fx_worst.py`, forced from RAM: 24e+52b+62+65b, 77k of 77k,
+on the 2026-12-15 catalogue), each against its own numbers in `fluidity_baseline.json`. The first target was
 the build before the surface effects (6a2b431); once the battle matched or beat it, the user
 made the speed of 22fa453 the guard: at most 10 % slower (a frame at least), 5 % fewer frames
 a second, checked before every commit (ti-commit). The table below is against 6a2b431. The scenario: the
@@ -764,6 +767,11 @@ cases d'eau qui sont collées au bord de la map".
 - Running water in a forest.
 - Water on a tile of the map's border, so the branch comes in from off the map and goes out.
 
+Its cost is 36k (`TI_K`, ti3ds-pc, 2026-12-15), not the 3k first measured: that was a
+Gariland where it drew nothing (a chain of one anchor). Since `br_pick` takes the longest
+drift it draws two branches, the sprite part's rows included. Its path interpolation runs
+in 16 bits (`fx_branch`, no `__mulsi3` a frame, identical output).
+
 It is the HARD condition `drift` (`effects.edge_water`), so the draw never takes it
 elsewhere. It used to be any map that was a forest or had running water, which drew it on
 dry woods where it has nothing to float on. Among the ripped maps it now suits Gariland,
@@ -806,6 +814,58 @@ catalogue price was scaled by its effect's new/old `TI_K`.
 Cheaper effects let more of them into a map's pool (Gariland: 69). `surface_pick.inc`'s
 candidate arrays were 64 long and cut the pool, so the C draw parted from fxpick's. They now
 hold the whole catalogue (`sizeof SURF_PICK_W`).
+
+## A draw that installs, and checks on the worst case (2026-12-15)
+
+**What went wrong.** The battle-start draw ignored the RAM: `surf_begin` and the door then
+dropped what did not fit, last effects first. Gariland drew 11+58+68b and never installed
+68b: 1,394 bytes free, and its part needs 1,314 + 256. The checks measured whatever set the
+battle drew. Once the effects went to asm (e1b0fb4), the heaviest draw changed under
+`fluidity-check`: three pace targets failed that were not regressions, and the lost part went
+unseen.
+
+**Every draw, enumerated** (`campaign/fx_worst.py`, `make fx-worst`, ~7 s, cached): the engine's
+`surf_pick` compiled for the PC (`check_fxworst.c`) on each chapter battle's shipped SURF_FX
+block, over every weather, scroll and moment option and every seed (5.3 M cases a battle), plus
+Design "the map's own". Each distinct set comes with the Settings that make it when a fixed
+Design does, its cost and its RAM. Before the rule: about 18 % of Gariland's distinct sets and
+10 % of Orbonne's did not install whole; the worst, 29b+55+38+68b, wanted 21.9 KB of a 10 KB
+hole.
+
+**The draw keeps to what fits** (user's choice, 2026-12-15). With its RAM model
+(`SurfPickRam`), `surface_pick.inc` draws an effect only when the set with it installs whole.
+The model counts the Surf block as `surf_begin` makes it (planes, zone table, anchors, the water
+tiles in the pose cache's tail when it can lend them), then each part the set needs, once. Part
+sizes are read from the banks' headers. Every heap block has its 4-byte header, and the last
+leaves 256 bytes. The draw stays random among the sets that fit, fixed Designs included.
+- `surf_begin` fills the job with the free block: `HeapMax()` once MOD_SURF's base copy is in,
+  before the draw's part is copied (it is given back before the block is made). It also counts
+  the water tiles and records whether the cache can lend. The draw's part fills the rest: each
+  effect's `surf_needs`, its parts, their sizes. This is cold code, run once per battle.
+- `studio/fxpick.py` has the same rule: `ram_model`, `ram_bytes`, `ram_fits`, and `pick(...,
+  ram=...)`. `make fxpick-test` holds C = Python under the rule at three heap sizes, and checks
+  that every set fits.
+- The water tiles come from the battle's own tiles (`map_tiles`, the `ff<p>i` bank), not the
+  Studio's wet tiles. Orbonne has 20 in the Studio and none in the battle; with the Studio's
+  count the model drew a set the engine did not.
+- The draw's part is built last (`tools/surface_parts.py`), on the final `surface_parts.h`.
+  Built with the first header, its `SURF_FX_SPR` was all zeros: it counted no sprite part, and
+  on Finath at 13 units it drew sets the model refused (30+24d+68b for 24d+58+68b).
+  `fx-limits-check` reads the free block the engine used (`surf_job.avail`, in
+  `surface_layout.json`) and holds the engine's draw to fxpick's with that RAM.
+- Measured on ti3ds-pc: at Orbonne (hole 11,528) and Gariland (10,528), the biggest set a fixed
+  Design draws (1+47c+65, 11,252 bytes; 30+58+47, 10,210) is kept whole, and every one of the
+  13,608 and 6,825 distinct draws fits. The lowest free block in play is 276 and 312 bytes.
+
+**The checks force the worst case.** Each forces its set from RAM (`fx_opt`, the Design bits) and
+saves its target under the catalogue key (`fx_worst.key`: the chapter's blocks and the pick
+tables) and that set. After a catalogue change the check says the target is STALE (exit 3), and
+compares no pace or heap measured on another draw. A deliberate change regenerates the target
+with `--save-baseline`, the before and after shown in the ti-card.
+- `fluidity-check`: Gariland under the costliest set a fixed Design draws.
+- `real-check` (`ti3ds_check.py --worst`): Orbonne's AI battle under its costliest set.
+- `ram-check` (`ti3ds_ram.py`): each battle under its biggest set in RAM. Every draw must install
+  whole in the battle's measured hole, and the forced set must be kept whole.
 
 ## Phases
 

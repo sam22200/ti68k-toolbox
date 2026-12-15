@@ -1,9 +1,9 @@
 # Owned area casts through commands, CT and impact
 
-Current follow-up: [CORE_HEADROOM.md](CORE_HEADROOM.md) recovers634 resident
+Current follow-up: [history/campaign/CORE_HEADROOM.md](../history/campaign/CORE_HEADROOM.md) recovers634 resident
 bytes without gameplay/layout changes. Numbers below are the owned-area checkpoint.
 
-2026-10-27. Follow-up to [CORE_BANKS.md](CORE_BANKS.md). Supported formula08 area
+2026-10-27. Follow-up to [history/campaign/CORE_BANKS.md](../history/campaign/CORE_BANKS.md). Supported formula08 area
 carriers now use cast_order, ordinary CT dispatch, attack_step impact and the
 existing response/reward drain. Retail AF_CAST records remain disabled. No area
 AI/forecast or reviewed multi-target spell presentation is enabled by this slice.

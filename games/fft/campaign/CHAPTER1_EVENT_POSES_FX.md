@@ -49,6 +49,10 @@ measured" line. Pack I's margin falls from 421,434 to 176,487 bytes.**
 
 ## 2. Combat effects not shipped: 144,000 bytes
 
+Superseded: the ledger's `effect` rate is 6,000 bytes and the plan is 30 nominal + 20
+secondary + 20 optional effects (`BUDGET_LEDGER.md`, `EFFECT_PLAN.md`); kept as the
+2026-12-11 record.
+
 - Chapter I's ability sets, counted whole (`chapter_audit.json`: 42 sets, 155 actions):
   137 have an effect file (`g_battle_effect_ability_ids`, `BATTLE.BIN` `0x801b63f0`);
   16 ship today (`effects.json`).
@@ -57,7 +61,7 @@ measured" line. Pack I's margin falls from 421,434 to 176,487 bytes.**
   Holy Magic 2, monsters 42.
 - 120 x 1,200 (ledger rate `effect`) = **144,000 bytes**. At the measured mean of today's
   12 recorded programs (961 bytes + 12 bytes of index): 116,760 bytes.
-- The archive plan (`CHAPTER1_ARCHIVE_PLAN.md`) carried 75 programs / 90,000 bytes: 45
+- The archive plan (`history/campaign/CHAPTER1_ARCHIVE_PLAN.md`) carried 75 programs / 90,000 bytes: 45
   programs and 54,000 bytes short. No list of those 75 was found.
 - **The rate is too low (user, 2026-12-11): an effect weighs 5-7 KB, not 1,200 bytes.**
   The ledger's `effect` rate and the 961-byte mean cover the recorded program alone. At
@@ -73,6 +77,10 @@ measured" line. Pack I's margin falls from 421,434 to 176,487 bytes.**
   first-tier formations only.
 
 ## 3. The ledger
+
+Superseded: the event poses are a ledger line (100,947), and Pack I's measured margin is
+198,882 bytes, 180,000 earmarked for the 30 nominal effects, 18,882 free
+(`BUDGET_LEDGER.md`, `EFFECT_PLAN.md`); kept as the 2026-12-11 record.
 
 - The two lines together: 244,947 bytes, **101.2 %** of the 242,000-byte pending line. That
   line must still hold the choreography scripts, encounters/objectives/deployment, the cold

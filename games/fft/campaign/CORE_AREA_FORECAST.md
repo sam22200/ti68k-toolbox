@@ -3,7 +3,7 @@
 Follow-up: [CORE_AREA_AI.md](CORE_AREA_AI.md) now connects cached immediate area
 planning to actual AI. The query contract below is unchanged.
 
-2026-10-28. Follow-up to [CORE_HEADROOM.md](CORE_HEADROOM.md).
+2026-10-28. Follow-up to [history/campaign/CORE_HEADROOM.md](../history/campaign/CORE_HEADROOM.md).
 `cast_forecast(&packet)` now predicts the current supported area footprint and
 per-victim accuracy, signed quantity and typed outcome without changing State,
 MP, battle RNG, HP, statuses, rewards, pending casts or the live Work packet.

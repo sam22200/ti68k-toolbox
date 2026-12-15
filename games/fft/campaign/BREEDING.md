@@ -1,6 +1,6 @@
 # World calendar and breeding backend (2026-11-14)
 
-The user approved both [egg and calendar pictures](EGG_REVIEW.md). The calendar,
+The user approved both [egg and calendar pictures](../history/campaign/EGG_REVIEW.md). The calendar,
 fixed offspring, hatch, egg card/menu/dismissal and durable FSV7 state are now
 integrated. Save/Continue and real map/management/title child flows pass on PC
 and sanitizers. Selected native migration, actual SAVE/compaction, archive
@@ -138,6 +138,7 @@ installed free-RAM or stack/fragmentation certification. Battle TTPack input
 slots remain. Universal core FWB1 is285 bytes; pooled FEG2 is640 with four
 physical sprites behind eight logical frames (all reviewed pixels exact).
 
-**Next:** grown-monster formation/deployment/art support, then Bar/rumors/
-Propositions and full Fur Shop. Full Chapter I event content/time jumps remain
+**Next:** Bar/rumors/
+Propositions and full Fur Shop (grown-monster formation/deployment/art support
+shipped 2026-11-19, commit 751f1a5). Full Chapter I event content/time jumps remain
 separate. The installed16KiB/peak gate is unpassed; hard RAM recovery is deferred.

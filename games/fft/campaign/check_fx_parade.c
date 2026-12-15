@@ -13,7 +13,11 @@
 #include <stdio.h>
 #include <string.h>
 #include "../../../runtime/platform-sw/rt_sw.h"
+#ifdef FFT_PROBE                        // the Gariland battle compiled once (../tools/probe_build.py)
+#include FFT_PROBE
+#else
 #include "gariland.c"
+#endif
 
 static u16 checks, failures;
 static void check(const char *what, int ok)

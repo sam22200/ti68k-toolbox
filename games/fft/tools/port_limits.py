@@ -117,7 +117,7 @@ def build(disc,folder=None):
                                   'This is not a complete played Zirekile trace.'),
                 runtime_status='Descriptor-driven13-actor capacity is implemented; existing encounters use11. '
                                'The compact256-node/two-floor identity/search kernel passes native fixtures '
-                               '(CORE_GEOMETRY.md); battle unit/cursor/render adapters still use one floor.')
+                               '(history/campaign/CORE_GEOMETRY.md); battle unit/cursor/render adapters still use one floor.')
 
 
 def main():

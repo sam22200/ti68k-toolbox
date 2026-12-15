@@ -64,7 +64,7 @@ que ce soit sur le comportement de l'original.
 ### 3. OBSERVER -- l'étage qu'on saute, et celui qui coûte
 
     tools/effect_film_ps1.py SET INDEX OUT     l'original JOUANT la capacité
-    tools/psxrun.py                            le disque sous pcsx_rearmed
+    .claude/skills/ti-port-ps1/scripts/psxrun.py   le disque sous pcsx_rearmed
 
 **Un asset décodé sur fond noir ne dit pas à quoi il ressemble dans le jeu.**
 Il ne porte ni échelle, ni fond, ni cadrage, ni contraste -- et ces quatre-là

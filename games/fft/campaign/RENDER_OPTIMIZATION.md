@@ -1,6 +1,6 @@
 # Human rendering and bounded HUD work
 
-Latest follow-up (2026-11-24): [INSTALLED_RAM_ABI99.md](INSTALLED_RAM_ABI99.md)
+Latest follow-up (2026-11-24): [history/campaign/INSTALLED_RAM_ABI99.md](../history/campaign/INSTALLED_RAM_ABI99.md)
 records installed RAM and promotion of key10965478d3a2c348c22d2dea8e6ac51d.
 Cold bootstrap now waits for the first descriptor before allocating scene/Work;
 only RESOURCES26 changes among the images. Native13-unit CPU numbers below
@@ -39,7 +39,9 @@ Cold Zeklaus loads/turns still reach about2.17M/4.31M cycles.
 
 Humans skip optional monster-bank dispatch. `unit_blit.inc` borrows each human's
 otherwise unused256-byte monster-cover scratch (`Cover.bc`), retaining the
-same Work37790 bytes,42 decoded actor entries and18488-byte depth allocation.
+same Work37790 bytes, decoded actor entries (42 then; `AC_N` 32 since 2026-12-12,
+`actors.h`) and depth allocation (18488 then; `FFT_CORE_DEPTH_MAX` 18,520 since
+2026-11-25, `core_limits.h`).
 It stores up to25 composed rows: shifted light/dark longs and an unshifted
 opaque mask,10 bytes/row. A transparent endpoint lets a26-row source fit;
 full-height poses, side clipping, flashes, water and loot use the ordinary

@@ -52,10 +52,13 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    does not, run `git config user.email coz.samuel@gmail.com` before committing.
 
 2. **FFT: the battle guard before any commit that changes what the calculator runs in
-   `games/fft`** (C, asm, generated banks, build flags; skip it, and the card's test-states
-   and tiemu-vs-ti3ds, for docs, plans and PC-only tools) —
-   `make -C games/fft/campaign test-guard-j` (both suites, 47 checks, ~2 min after a code
-   change: inputs serially ~70 s, then every check at once ~45 s; `guard-j` alone, or the serial `guard`, ~4 min) must end with
+   `games/fft`** (C, asm, generated banks, build flags; skip it, and the card's test-states,
+   for docs, plans and PC-only tools) —
+   `make -C games/fft/campaign test-guard-j` (both suites, 52 checks, after a code change:
+   inputs serially ~2 min, then every check at once ~2-4 min on a machine loaded by other
+   sessions, the longest being `chapter1-monster-battle-check` and `fft-studio-test`; the
+   battle checks link the battle compiled once per flag set, skill `fft-combat-checks`;
+   `guard-j` alone, or the serial `guard`, ~4 min) must end with
    `run_checks: checks in N s, all passed` (`guard`: `guard: every battle rule holds`). It replays
    the rules a player notices on the SHIPPING effect flags: every effect fits the pool and
    draws on every cast, the Move reach is right after any effect, an area cast ends, every
@@ -68,7 +71,7 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    dropped frames at most; the build of 22fa453)
    and `ram-check` walks every battle of the chapter and plays it: each must start and keep
    its heap margin (`campaign/ram_baseline.json`, a deliberate change: `ti3ds_ram.py ... --save-baseline`)
-   (each check compiles the game, ~15 s: the parallel run is the one to use). A
+   (the parallel run is the one to use). A
    deliberate pace change rewrites the baseline: `ti3ds_check.py ... --save-baseline`. A failure blocks the commit: fix it, or tell the user which rule fails and why.
    Then, on the packages the guard built, the speed guard: `make -C games/fft/campaign
    fluidity-check` (~3 min) must end with `no more than 10 % slower than the target build`.
@@ -138,12 +141,41 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    hard limit. It fails with `Program size of N bytes exceeds maximum by M`; the answer is to
    move cold code into a module image, not to shrink the feature. Otherwise leave the branch
    pushed and say it is not merged yet.
+   **The merge gate: `make -C games/fft/campaign ship-gate` on the merge result, just before
+   the push** (~11 min: `doc_index.py --check`, `test-guard-j`, `fluidity-check`; it ends with
+   `ship-gate: main may take it`), for every merge that touches `games/fft` or the code it
+   builds on (`runtime/`, `lib/`, `tools/`); skip it only for docs of another game, or for a
+   **docs-only merge** (the user's rule, 2026-12-15): every changed file is Markdown (docs,
+   skills), and anything else changes only text nothing runs: comment lines in C/asm
+   (`git diff -U0 origin/main HEAD -- '*.c' '*.h' '*.inc' '*.s'` shows only comment lines), a
+   doc pointer inside a Python string or a JSON note. Instead run `doc_index.py --check`,
+   `python3 -m py_compile` on each touched `.py` and `python3 -m json.tool` on each touched
+   `.json`; say in the card's `--risk` that the gate was skipped as docs-only.
+   The same skip holds for a **test-flow-only merge** (the user's rule, 2026-12-15): besides
+   docs, it changes only checks and their wiring (`check_*.c`/`.py`, a test target or a
+   comment in a Makefile), nothing the shipped packages build from (game C/asm, banks,
+   build flags, extractors). Run the docs-only checks plus each changed or newly wired
+   check on its own; say in `--risk` that the gate was skipped as test-flow-only. There is
+   no CI: this run is the only thing that keeps `main` green.
+   When the merge changes an extractor input (the generators' Python, the manifests, the C
+   they read), the gate also runs `golden-refresh` beside the checks: `make from-iso` in an
+   empty worktree (~12 min, in parallel), red if it fails. If it re-records
+   `games/fft/manifest/golden.json`, commit it on the merge before the push
+   (`git commit -m "chore(fft): golden.json after <branch>" games/fft/manifest/golden.json`)
+   and put the moved files (`games/fft/x/golden-refresh/changes.txt`) in the card's `--risk`.
+   An asset rule changed in a Makefile only: `GOLDEN_REFRESH=1 make ... ship-gate`.
    ```sh
-   git switch main && git pull --ff-only
+   git switch main && git pull --ff-only       # in a worktree: git fetch origin && git switch --detach origin/main
    git merge --no-ff <branch> -m "merge: <branch>"     # keeps the task's commits grouped
-   git push origin main
+   make -C games/fft/campaign ship-gate                # red: no push
+   git push origin HEAD:main
    git branch -d <branch> && git push origin --delete <branch>
    ```
+   **Red refuses the push**, whatever turned it red: fix it on the branch, merge again, run the
+   gate again. Never push with a red check called "already broken on main" (2026-12-15: two
+   merges did, studio-test stayed red): if `origin/main` itself is red, say so to the user and
+   fix main first on its own branch, through this same gate. A push rejected because `main`
+   moved: fetch, merge again and rerun the gate on the new result.
    A merge conflict: `git merge --abort`, stop and report. Never merge a branch whose tests fail.
 
 11. **The card: the person's review step** (after the merge, or after the last commit when
@@ -166,11 +198,6 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
     - FFT: `make -C games/fft/campaign test-states` too, so the person can ask "pousse le
       build à tester" and get TiEmu on the right moment at once (`ti-push NAME`); name the
       states worth trying in `--check` (e.g. "ti-push ramza-move : marche jusqu'au toit").
-    - FFT: `make -C games/fft/campaign tiemu-vs-ti3ds` (the person asked for it on every
-      ship until it never differs, then TiEmu goes): the same actions on TiEmu and ti3ds-pc
-      from the test states. All SAME goes in `--win` ("TiEmu = ti3ds-pc sur 4 scénarios");
-      a DIFF goes in `--risk` with the fields that differ, and its side-by-side PNG in
-      `--media` (x/tiemu-vs-ti3ds/NAME.png).
     Give the person the card's link in the report.
 
 12. **Report** the branch, each commit (short hash, subject, files), whether it was merged into

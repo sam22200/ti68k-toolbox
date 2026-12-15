@@ -1,0 +1,229 @@
+# Campaign: the current state
+
+Scope: the shared core and the replaceable chapter packages, their archive / resident /
+RAM budgets, the module banks and ABI, saves, the title and the step chain, the Chapter I
+plan and what is left before it ships, and what HW3Patch is used for. Read this first;
+it points into the live docs for detail. Checked against the code on 2026-12-15.
+
+## What ships today
+
+- **One core group + one chapter group.** `fft-core.89g` (supervisor `fftstory`, packed
+  programs `fftbat` battle, `fftscn` scenes, `ffttitle`, `fftmap`, `fftmng`, `fftdep`, their
+  archived cores, the module banks, shared catalogues/art/identity banks; list in
+  `campaign/packages/core.json`) and `chapter-01.89g`, the **Chapter I pilot**: Orbonne,
+  the Academy bridge and Gariland, then the world map. It is not the whole chapter
+  (`"complete": false` in `packages/chapter-01.json`).
+- Pilot chain (`chapter-01.json` steps, `launcher.c`): `fftscn(0)` Orbonne title/chapel,
+  `fftbat(100)`, `fftscn(1)` Academy then the **Save screen** (`save_prompt`, source event
+  0x008), `fftdep(200)` deployment (Gariland only, 8 legal cells, up to 5 units, Ramza
+  required), `fftscn(2)`, `fftbat(200)`, then `fp_story`'s world-map loop. Details:
+  [FLOW.md](../campaign/FLOW.md).
+- The world map keeps towns (Shop, Soldier Office, Bar, Propositions, Fur Shop), hiring,
+  Formation and fields after the story steps; every Chapter I field door is still 0 and
+  answers "Not ripped yet". `packages/shipped.json` has no Studio map yet (Studio maps
+  take encounter bands from 3 up).
+- Service gates stay source-exact: Propositions locked until Chapter II (event 075), Fur
+  Shop until Chapter III (event 0CB; Dorter, Warjilis, Zarghidas, plus an equipped/innate
+  Secret Hunt 471). A chapter binds them through `service_events`; **the pilot binds
+  neither** (test flags 33/34 are private injection bindings).
+- A finished chapter ends nothing: the save is marked, the map shows a plate, [F1] reopens
+  the handover panel naming the next `chapter-NN.89g`
+  ([CORE_PACKAGES.md](../campaign/CORE_PACKAGES.md), "Finishing a chapter").
+
+## Package rules (in force)
+
+- Chapters are **data only**: `chapter_packages.py` rejects executable members, save or
+  configuration variables, overlaps with core names, missing banks, encounters outside the
+  envelope. A chapter binds to one core by a 128-bit key; change the core, rebuild chapters.
+- Envelope (`core_limits.h`, `packages/core.json`): 13 actors, 256 tactical nodes, 18 cells
+  per axis, 2 layers, 202 scene rows, scene width 320 or 352 (never 352x202, colour cap
+  16,544 bytes), depth `FFT_CORE_DEPTH_MAX` 18,520 (raised from 18,488 on 2026-11-25 for
+  North Wall of Bethla; no slack). Only two story battles need 13 units (user); 12 is the
+  common population.
+- Encounter bands 1..254, door `band*100 + door`; band -> bank prefix (lowercase letter or
+  digit, `c` reserved for `ffca`). Every encounter needs `ff?v0..3`, `ff?a`, `ff?i`, `ff?d`.
+- Install the core once and exactly one chapter group; switch chapters from HOME by deleting
+  only the old chapter's generated variable list; never delete core members, `ffsave`,
+  `ffsave1..3`, `ffslot`, `ffcfg`. Supervisor verification of the whole install costs
+  26.3M datasheet cycles (~2.2 s) at entry only.
+- Resource ownership and pooling across every arena/scene/intro of a chapter:
+  [CORE_RESOURCES.md](../campaign/CORE_RESOURCES.md). Pack plan: **eight main packs**
+  (I whole; II after Goug; III after Orbonne; IV after Bethla and after Igros), optional
+  quest and Deep Dungeon packs apart; one canonical body per person (costumes dropped);
+  native30 is the pose profile; complete sprites in combat; one orientation per scripted
+  scene by default ([CAMPAIGN_PACK_REPORT.md](../campaign/CAMPAIGN_PACK_REPORT.md)).
+
+## Budgets (newest measurement wins)
+
+| Budget | Value | Source |
+|---|---:|---|
+| Archivable Flash, empty Titanium (`EM_survey`) | 2,555,826 | measured 2026-11-24, `experiments/archfree/` (TI's 2.7 MB is `allExceptBaseCode` 2,686,976, not archivable) |
+| Reserve kept | 131,072 | |
+| Archive header per archived variable | 23 | measured 22.39/22.34 |
+| Core, last `make packages` (key 8c733934f823) | 902,105 | [BUDGET_LEDGER.md](../campaign/BUDGET_LEDGER.md) |
+| Content room per pack | 1,522,649 | ledger |
+| Pack I counted / margin / earmarked effects / free | 1,323,767 / 198,882 / 180,000 / 18,882 | ledger, 2026-12-14 (half measured) |
+| Battle image `fftbat` before packing | 64,640 | 2026-12-15, [RESIDENT_BUDGET.md](../campaign/RESIDENT_BUDGET.md) |
+| TTPack input ceiling (patched pucrunch) | 65,535 | was 64,936; `tools/gcc4ti-patches/` |
+| Program size ld-tigcc accepts (its `-v` size) | 65,517 | 0xFFEA + size word + tag: tighter than TTPack; 2026-12-15 |
+| One contiguous heap block / executable image | 65,518 | measured, `experiments/heapbig/` |
+| Resident, packed | 44,105 | 2026-12-14, real AMS (ti3ds-pc) |
+| Free RAM at Orbonne / Gariland battle start | 14,112 / 13,112 | 2026-12-14, real AMS |
+| Gariland's heaviest surface set: left after its part | ~284 (65b needs 256) | 2026-12-15 |
+| 16 KiB free target | not met; recovery deferred by the user | target, not a hard gate |
+
+The ledger is generated (`tools/budget_ledger.py` from `campaign/budget_ledger.json`; edit
+the JSON). Its unit rates and the Chapter I measured lines come from
+[PACK1_INVENTORY.md](../campaign/PACK1_INVENTORY.md) (12 four-view maps incl. Zeklaus and
+Fovoham Plains 072, 9 one-direction rooms). Other installed software comes off the same
+Flash ceiling: run `experiments/archfree/` on the target calculator before fixing a boundary.
+
+Where the RAM goes and what was tried: RESIDENT_BUDGET.md (resident map, `MOD_SCENARIO` 15,
+`MOD_CONFIG` 33, status plate in `MOD_SCREENS`) and
+[CORE_OPTIMIZATION.md](../campaign/CORE_OPTIMIZATION.md) (rules: remembered cache entry
+validated by key, descriptor-sized scene allocation, per-frame queries stay resident).
+Measured allocation rules that stay:
+- Bootstrap allocates State, depth and the actor cache first and **no speculative scene**;
+  RESOURCES allocates the first descriptor's exact scene/Work block (a narrow scene pinned
+  beside the actors left 58,376 free but only 53,948 contiguous, refusing a 54,334 wide
+  block; measured 2026-11-24).
+- `MOD_ZONE` (generated `campaign/data/modules.h`, = largest zone image) is a `malloc`: it
+  costs RAM, not program bytes. The companion block (`FFT_CORE_COMPANION_MAX` 9,512) is
+  shared one owner at a time by `MOD_COMPANION`, `MOD_BODY`, `MOD_SAVE_READER` and is pool
+  block 0 for recorded effect programs (ceiling 9,510); reserve the larger, never the sum.
+- Battle draws into a 100-row hidden target (`RT_DRAW_ROWS=100`, copy-present): 6,000 bytes
+  instead of 7,688 (2026-11-12).
+- Ragged depth per row, a nav envelope reserved once for 256 nodes, "Not enough RAM / need N
+  KB, free M KB" when short; the supervisor deletes each child's RAM copy (`SymDelTwin`).
+
+## Module banks and ABI (code is the truth)
+
+- `MOD_ABI` 101 (`module.h`, 2026-12-15), `MOD_COUNT` 35 image ids (`fft.h`), signature `MOD_SIG` from
+  the State/Work/ModCtx/Save/BattleBag sizes; any layout change bumps the ABI and every image
+  rebuilds. Actor cache `AC_N` 32 (`actors.h`), `ACTOR_BANKS` 6 (`ffca..ffcf`).
+- Banks: FMB3 shards `ffbm`, `ffbn`, `ffbo`, `ffbp` (`tools/module.py`, `--second..--fourth`)
+  plus the surface banks `ffsurf1/2`. FMB3: magic, first id/count/total (u16), a u32 export
+  token (CRC32 over the ordered FMD1 records), u16 directory, FMD1 records (entry, length,
+  context offset, position-independent image). Images are cut into **contiguous** shards by
+  id, minimising the largest; a raw shard may hold 65,000 bytes. All shards are required and
+  validated before any image runs; no single-bank fallback; startup caches record pointers.
+- Module rules: one image runs in the zone at a time and must return before another loads;
+  an image cannot call another (share code by compiling it into both, keeping it resident,
+  or passing results through `ModCtx`/`st`); no `memcpy` (no array initialisers) and no
+  32-bit division in images; the builder compiles twice to add only the needed libcall
+  wrappers; a per-frame module call costs ~49k cycles twice (its install plus the evicted
+  image's reinstall), so per-frame queries stay resident. Images that call `mod_call`
+  (the cold battle load) run outside the zone (`MOD_SCENARIO` runs from the view buffer).
+- Keep ~250 bytes of resident headroom: some 68000 test binaries are larger than production.
+  `tools/headroom.sh` prints the TTPack input, headroom and zone; `tools/resident_sizes.sh`
+  before/after shows which resident functions grew.
+- Every `make packages` and the guard (`resident-check`) print the resident's margin, each
+  bank's margin and the biggest resident functions with their calls/frame
+  (`tools/resident_report.py`, profiles from `make resident-prof`); a crossed limit fails
+  the build with that report. `tools/placement.py banks` proposes id swaps that widen the
+  smallest bank margin, `placement.py functions` the never-run code that could leave the
+  resident ([RESIDENT_BUDGET.md](../campaign/RESIDENT_BUDGET.md), 2026-12-15).
+- **The frozen contract is stale.** `packages/core-contract.json` (2026-11-25) still freezes
+  ABI99, 29 images, `AC_N` 42, companion 4,132, zone 9,142 and key `0a050e5d...`, and
+  `make core-contract-check` checks the old `x/core-abi99-1125` groups. Refreezing on the
+  current core is open work.
+
+## Saves, title, chains
+
+- Format **FSV9** (`campaign/save_types.h`), 4,684 bytes as of 2026-11-25; FSV2..8 migrate
+  on load. Tail after FSV8: 402 bytes of Proposition missions, 256 of poach stock (cap 255,
+  never the bag), a 2-byte generic-identity bitmap. Every program reads/writes the session
+  `ffsave`; the player slots `ffsave1..3` are written only by the title's Save; `ffslot`
+  (`FSL1`, slot, 0) remembers the last slot. New Game picks no slot; Continue copies a slot
+  into the session. A lost or quit battle returns to the title. Title rules:
+  [TITLE.md](../campaign/TITLE.md).
+- Writes: `RT_SAVE_ATOMIC` (opt-in for campaign frontends) fills the new handle before
+  touching the old; AMS 3.10 archives with both archived and locked flags (0x0208). A native
+  child returns 2/3 on a failed save so the supervisor reloads the committed save.
+- Brave/Faith keep `base + trunc((current-base)/4)` at settlement, idempotent. Skip scene?
+  (ESC, No by default) skips to the normal battle/aftermath handoff, never to the title.
+- Chains: consecutive battle steps with optional intermediate Save; a battle step's
+  `skip_flag` must equal its descriptor's `WON` ([CHAINS.md](../campaign/CHAINS.md)).
+  A pack cannot declare zero persistent guests (`guest_bank.validate`).
+- PC <-> TI save exchange: [SAVE_TRANSFER.md](../campaign/SAVE_TRANSFER.md). Raw PC
+  `.state` dumps are platform-specific and refused.
+
+## HW3Patch
+
+Required on the Titanium (user, 2026-11-10); the TI-89 HW2 is dropped. `launcher.c` stops
+with "HW3Patch required" when unpatched. Used for: the module zone, the companion block and
+`MOD_SCENARIO` running code from heap blocks. Parked until a need is measured: several
+images resident at once, code generated at run time, splitting the resident, TSRs, running
+from Flash (unverified). The chapter "formula extension" study (code in chapter packs) was
+not adopted: Chapter I's formulas went into the core's companion image.
+
+## Chapter I: what is next
+
+1. Rip/author the remaining story maps and scenes with pooled resources and explicit
+   event/rumor/choice/guest bindings; field formations for the five doors; then assemble and
+   replay the whole chapter on PC (saves, retries), selected native checks last.
+2. Depth census over every non-optional map: `over_limit: []` against 18,520 (Sweegy 16,272,
+   Fovoham 16,384 after drops/crops; underside kept on nine Chapter I maps, +4,077 bytes).
+   Two maps need shorter scenes: Sweegy 202->165 rows, Slums in Dorter 202->172.
+   Finath River and Book Storage 5 still need envelope work.
+3. The native cold text reader (4 KiB ZX0 chunks; Chapter I text 30,995 -> 18,432) is not
+   implemented. Scene-only actors need only their scripted poses.
+4. Measure the user's calculator Flash; build the eight data-only packs; refreeze the contract.
+
+## Checks
+
+| Command (`make -C games/fft/campaign ...`) | What |
+|---|---|
+| `packages`, `chapter-package PACKAGE_CORE=... PACKAGE_CHAPTERS=...` | build both groups / a chapter against an existing core, no compile |
+| `packages-check`, `core-packages-check`, `packages-routing-check` | metadata, keys, routes, resume boundaries |
+| `pilot-route-check` / `pilot-e2e-check` (`PILOT_E2E_FLAGS=--native`) | real supervisor and children; DEBUG-skip route / ordinary fights (one 68000 Gariland fight) |
+| `handoff-check` after `chapter2-packages` | chapter handover over the Chapter II skeleton |
+| `campaign-chains-check`, `save-transfer-check`, `debug-cast-test` | chains, save exchange, DEBUG Cast page |
+| `core-contract-check` | the (stale) frozen contract |
+
+pilot-e2e oracle (2026-11-23): Gariland 2,000 -> 4,500 gil after the battle; Orbonne 5,025
+and Gariland 8,592 controller updates; the native fight saves the same 4,684 bytes as PC.
+Installed-core TiEmu loop and its traps (`DelVar heaplow`, short paths):
+CORE_PACKAGES.md, "Native test loop". `fftmem.py set heap on` arms `DBG_HEAP`, logged the
+next time a command window is **rebuilt** (one F5 rotation), not merely redrawn.
+
+Harness traps (2026-11-15): give 68000 check runs the same bank list as the PC (`ffeg`,
+`ffma`, `ffwb` were missing and both CPUs "agreed" on a dead screen); scene replays need a
+package-shaped `ffcu` with the contour tail (`check.py shared_contour_banks`), otherwise
+they compare two "Missing scene set" screens; never link `opening/data` into campaign runs.
+
+## Adding a combat family (recipe)
+
+Source rules (`sources/fft_decomp/src/battle/`) -> exact `*_record()` in
+`tools/common_tables.py` (rebuild `ffcj.89y` here and in `opening/`) -> engine (`command.inc`,
+`formula.inc`, `action_resolve.inc`, `numbers.inc`, `forecast_text.inc`; `ai_score` rejects
+unscored kinds) -> oracle `tools/<family>_oracle.py` (copy `steal_equip_oracle.py`) ->
+`check_<family>.c/.py`, `core-<family>-check`, suite in `closure.py` -> room (`headroom.sh`,
+`resident_sizes.sh`) -> PC = sanitizers = 68000, callers via CORE_TESTING.md ->
+`CORE_<FAMILY>.md`. Family pitfalls live in each CORE_* doc. Traps: tigcc cuts `-o` at the
+first dot of the path; `ti-cycles` has no AMS `strcmp`; native `rt_save` defers the VAT write
+until AMS return (flush before inspecting bytes).
+
+## Stale statements in live docs
+
+The ABI99 records (CORE_PACKAGES.md, campaign/README.md, ENGINE.md, `core_limits.h`) now
+carry a "Superseded" line pointing at the code and RESIDENT_BUDGET.md (2026-12-15). Still
+open: the frozen contract itself (above) until it is refrozen.
+
+## Live docs
+
+| Doc | Subject |
+|---|---|
+| [../campaign/README.md](../campaign/README.md) | the shipped campaign, build, controls, screens by entry point |
+| [../campaign/CORE_PACKAGES.md](../campaign/CORE_PACKAGES.md) | packages, install, load/resume contract, saves, DEBUG page, native loop |
+| [../campaign/BUDGET_LEDGER.md](../campaign/BUDGET_LEDGER.md), [../campaign/CAMPAIGN_PACK_REPORT.md](../campaign/CAMPAIGN_PACK_REPORT.md), [../campaign/PACK1_INVENTORY.md](../campaign/PACK1_INVENTORY.md) | archive budget (generated), eight-pack plan, Chapter I measured inventory |
+| [../campaign/RESIDENT_BUDGET.md](../campaign/RESIDENT_BUDGET.md), [../campaign/CORE_OPTIMIZATION.md](../campaign/CORE_OPTIMIZATION.md), [../campaign/CORE_RESOURCES.md](../campaign/CORE_RESOURCES.md) | resident/RAM budget, measured gains to keep, resource ownership |
+| [../campaign/FLOW.md](../campaign/FLOW.md), [../campaign/TITLE.md](../campaign/TITLE.md), [../campaign/CHAINS.md](../campaign/CHAINS.md), [../campaign/SAVE_TRANSFER.md](../campaign/SAVE_TRANSFER.md) | pilot sequence/deployment/results, title and slots, battle chains, save exchange |
+
+## History (moved, content kept)
+
+- [../history/campaign/HANDOVER.md](../history/campaign/HANDOVER.md): session journal to 2026-11-24. [../history/campaign/HW3PATCH_USES.md](../history/campaign/HW3PATCH_USES.md): the HW3Patch study.
+- [../history/campaign/CHAPTER1_READINESS.md](../history/campaign/CHAPTER1_READINESS.md), [../history/campaign/CHAPTER1_ARCHIVE_PLAN.md](../history/campaign/CHAPTER1_ARCHIVE_PLAN.md): Chapter I checkpoints of 2026-11-24 (map census, platform decision, old projections).
+- [../history/campaign/CAMPAIGN_PREREQUISITES.md](../history/campaign/CAMPAIGN_PREREQUISITES.md), [../history/campaign/CAMPAIGN_SIDE_SYSTEMS.md](../history/campaign/CAMPAIGN_SIDE_SYSTEMS.md), [../history/campaign/SCENE_SAVE_FIXES.md](../history/campaign/SCENE_SAVE_FIXES.md): delivered prerequisite queues.
+- [../history/campaign/INSTALLED_RAM_ABI99.md](../history/campaign/INSTALLED_RAM_ABI99.md), [../history/campaign/CORE_RAM_MARGIN.md](../history/campaign/CORE_RAM_MARGIN.md): older installed RAM measurements.
+- [../history/campaign/CORE_BANKS.md](../history/campaign/CORE_BANKS.md), [../history/campaign/CORE_CAPACITY.md](../history/campaign/CORE_CAPACITY.md), [../history/campaign/CORE_HEADROOM.md](../history/campaign/CORE_HEADROOM.md), [../history/campaign/CORE_RESIDENT.md](../history/campaign/CORE_RESIDENT.md), [../history/campaign/CORE_FACTORIZATION.md](../history/campaign/CORE_FACTORIZATION.md): October-November core checkpoints.

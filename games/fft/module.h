@@ -9,7 +9,8 @@
 #include "fx_args.h"                  // what the effect image is handed (FX250)
 #include "fx_keep.h"                  // ...and the kept picture's shared state (FX248/249)
 #include "fx_baked.h"                 // ...and the wash's resolved entry (FX251-253)
-#define MOD_ABI 100U  // MOD_SURF (32): the surface effects; State keeps the DEBUG page's forcing
+#define MOD_ABI 101U  // 101: AREA_UI and AI_SETUP swap numbers (fft.h); 100: MOD_SURF (32), the
+              // surface effects; State keeps the DEBUG page's forcing
 #define MOD_SIG ((u16)(sizeof(State) * 3 + sizeof(Work) + sizeof(ModCtx) + sizeof(Save) + sizeof(BattleBag) + 257U*MOD_ABI))
 // Cold bootstrap allocates existing blocks and binds resident archive/cache pointers.
 typedef struct {
@@ -49,6 +50,7 @@ typedef struct {
     void (*turn_start)(void); void (*turn_end)(u8 moved,u8 acted);  // the opening's launch (ops 4, 5)
     const u8 *(*unit_frame)(u8 rot,u8 i); void (*cam_target)(s16 *tx,s16 *ty);
     void (*actor_reset)(void); void (*save_view_find)(void); void (*rand_seed)(u16 s);
+    u16 (*rt_ticks)(void); const u16 *scen_n;   // the battle's launch (op 6)
 } ScenRefs;
 typedef struct {
     u16 sig;                            // MOD_SIG, from the module's own build

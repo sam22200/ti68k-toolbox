@@ -16,7 +16,36 @@
 // the Settings' option (0 auto, 1 day, 2 night), a night battle's (bit 6 of the block's zones
 // byte), never a forced sun, else one battle in SURF_NIGHT_IN by night; the effects of the other
 // light (SURF_PICK_F bits 6-7) leave the candidates, and no sun is drawn by night.
+// The RAM (user 2026-12-15, campaign/SURFACE_FX.md "A draw that installs"): with `ram` given, an
+// effect is drawn only when the set with it installs whole in the RAM the battle has -- the
+// Surf block for what the set reads (surface.inc surf_begin) and each part it needs, read from
+// the banks, every heap block with its header and the last leaving SURF_RAM_KEEP bytes
+// (surface_door.inc): the draw stays at random among the sets that fit, a fixed Design too,
+// and the engine never drops an effect it drew (fx_worst.py, ram-check). Before, about one draw
+// in six on Gariland lost effects at installation, the costliest ones first.
 #include "surface_pick.h"
+
+#ifndef SN_WET                           // (surface.inc's, for the PC checks that include this alone)
+#define SN_WET 1
+#define SN_EDGE 2
+#define SN_NEAR 4
+#define SN_ZONE 8
+#define SN_WPTS 16
+#define SN_ZPTS 32
+#define SN_TILE 64
+#endif
+#define SURF_RAM_HEAP 4                  // an AMS heap block's header (tools/surface_report.py)
+#define SURF_RAM_KEEP 256                // what a part must leave (surface_door.inc SURF_DOOR_KEEP)
+typedef struct {
+    u16 avail;                           // the free block the block and the parts go in (0: no rule)
+    u16 nw;                              // the map's water tiles
+    u16 surf, tile, plane, ztab, zpts;   // sizeof(Surf), sizeof(SurfTile), SURF_PLANE, SURF_ZTAB +
+                                         // SURF_ZBUF, SURF_PTS * 4 (surface.inc surf_begin)
+    u8 lend;                             // the tiles may go into the pose cache's tail (surf_begin)
+    u8 p_spr, p_edge, p_near, p_zpts, p_zone;   // surface_parts.h's mask and sprite parts
+    const u8 *needs, *part, *spr;        // per catalogue number: surf_needs, SURF_FX_PART, SURF_FX_SPR
+    const u16 *psize;                    // per part number: its RAM bytes (the banks' headers)
+} SurfPickRam;
 
 typedef struct {
     u8 n, w, rain, night;                // effects drawn; the weather (0xFF none); rain.inc on; by night
@@ -44,10 +73,46 @@ static u8 surf_lvl_ok(u8 f, u8 scroll)   // the scroll option against an effect'
 #define SP_E(b, k) ((b) + 6 + 4 * (b)[0] + 2 + 6 * (k))
 #define SP_N(b) ((b)[1] & 0x80 ? (b)[6 + 4 * (b)[0]] : 0)
 
+// The set pk[0..np) and candidate c installs whole in r->avail (fxpick.ram_fits): the Surf block
+// as surf_begin makes it, then each part as the door copies it, each block with its header, the
+// last one leaving SURF_RAM_KEEP bytes.
+static u8 surf_ram_fits(const u8 *b, const u8 *pk, u8 np, u8 c, const SurfPickRam *r)
+{
+    u8 need = 0, zneed = 0, zpneed = 0, nplanes, i, q, n = 0, parts[2 * SURF_MAX + 6];
+    u16 nw = r->nw, bytes, z;
+    unsigned long total;
+    for (i = 0; i <= np; i++) {
+        const u8 *e = SP_E(b, i < np ? pk[i] : c);
+        u8 k = r->needs[e[0]], zn = e[1];
+        if (zn < 3) zn = zn && (b[2 * zn] | b[2 * zn + 1]) ? zn : 0;   // (surf_begin: a zone its block has)
+        if (zn < 3 && (k & SN_ZONE)) zneed |= (u8)(1 << zn);
+        if (zn < 3 && (k & SN_ZPTS)) zpneed |= (u8)(1 << zn);
+        need |= k;
+        if (r->part[e[0]]) parts[n++] = r->part[e[0]];
+        if (r->spr[e[0]]) parts[n++] = r->p_spr;
+    }
+    if (!nw) need &= (u8)~(SN_WET | SN_EDGE | SN_NEAR | SN_WPTS);
+    nplanes = (u8)((need & SN_WET) != 0) + ((need & SN_EDGE) != 0) + ((need & SN_NEAR) != 0);
+    for (z = 0; z < 3; z++) nplanes += (zneed >> z) & 1;
+    if (!(need & (SN_WET | SN_WPTS | SN_TILE))) nw = 0;
+    bytes = (u16)(r->surf + (r->lend ? 0 : nw * r->tile) + nplanes * r->plane + (zneed ? r->ztab : 0));
+    for (z = 0; z < 3; z++) if ((zpneed >> z) & 1) bytes = (u16)(bytes + r->zpts);
+    if (need & SN_EDGE) parts[n++] = r->p_edge;
+    if (need & SN_NEAR) parts[n++] = r->p_near;
+    if (zpneed) parts[n++] = r->p_zpts;
+    if (zneed) parts[n++] = r->p_zone;
+    total = (unsigned long)bytes + SURF_RAM_HEAP + SURF_RAM_KEEP;
+    for (i = 0; i < n; i++) {            // each part once
+        for (q = 0; q < i && parts[q] != parts[i]; q++) ;
+        if (q == i) total += (unsigned long)r->psize[parts[i]] + SURF_RAM_HEAP;
+    }
+    return total <= r->avail;
+}
+
 // one effect drawn among the candidates that fit beside the picks (fxpick.pick's fits and
 // choose); mode 1 the first (the weather's own first), 2 the extra one (no subtle, no baked)
 static u8 surf_choose(const u8 *b, const u8 *cand, u8 nc, const u8 *pk, u8 np, const u8 *used,
-                      u8 total, u8 limit, u8 scroll, u8 wbit, u8 mode)
+                      u8 total, u8 limit, u8 scroll, u8 wbit, u8 mode, const SurfPickRam *ram)
 {
     u8 ok[sizeof SURF_PICK_W], no = 0, j, q, t;   // (a pool holds each catalogue effect once at most)
     u16 sum = 0, r, x;
@@ -64,6 +129,7 @@ static u8 surf_choose(const u8 *b, const u8 *cand, u8 nc, const u8 *pk, u8 np, c
             if (scroll == 1 && e[4] && p[4]) fits = 0;   // scroll OK: one drawn effect
         }
         if (!fits || (mode == 2 && ((f >> 5 & 1) || !e[4]))) continue;
+        if (ram && ram->avail && !surf_ram_fits(b, pk, np, cand[j], ram)) continue;
         ok[no++] = cand[j];
     }
     if (mode == 1 && wbit) {             // the weather shows in the set itself: by an effect of
@@ -91,7 +157,8 @@ static u8 surf_choose(const u8 *b, const u8 *cand, u8 nc, const u8 *pk, u8 np, c
     return ok[j];
 }
 
-static void surf_pick(const u8 *b, u8 wopt, u8 scroll, u16 seed, u8 original, u8 mopt, SurfPick *o)
+static void surf_pick(const u8 *b, u8 wopt, u8 scroll, u16 seed, u8 original, u8 mopt, SurfPick *o,
+                      const SurfPickRam *ram)
 {
     u8 ne = SP_N(b), i, k, w = 0xFF, wbit, limit, n, total = 0, np = 0, used[6], sub, night, leaves;
     u8 cand[sizeof SURF_PICK_W], nc = 0, pk[SURF_MAX];
@@ -145,7 +212,7 @@ static void surf_pick(const u8 *b, u8 wopt, u8 scroll, u16 seed, u8 original, u8
             for (k = 0; k < np; k++) { const u8 *e = SP_E(b, pk[k]); if (!(SURF_PICK_F[e[0]] >> 5 & 1) && e[4]) sub = 0; }
             if (!sub) break;
         }
-        c = surf_choose(b, cand, nc, pk, np, used, total, limit, scroll, wbit, i == n ? 2 : i == 0 ? 1 : 0);
+        c = surf_choose(b, cand, nc, pk, np, used, total, limit, scroll, wbit, i == n ? 2 : i == 0 ? 1 : 0, ram);
         if (c == 0xFF) {
             if (i == n) break;
             i = (u8)(n - 1);             // nothing fits: straight to the extra one's question

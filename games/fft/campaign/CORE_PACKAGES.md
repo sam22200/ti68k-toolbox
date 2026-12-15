@@ -1,6 +1,14 @@
 # Shared core and replaceable chapter packages
 
-## Current ABI99 contract (2026-11-25)
+## ABI99 contract (2026-11-25)
+
+Superseded: the code is at `MOD_ABI` 101 (`module.h`, 2026-12-15), 35 image ids
+(`MOD_COUNT`, `fft.h`), `AC_N` 32 (`actors.h`, 2026-12-11), companion 9,512
+(`FFT_CORE_COMPANION_MAX`, `core_limits.h`), zone 9,900 (`zone_baseline.json`),
+State 2,282 / Unit 116 / FSV9 Save 4,684 (tigcc `sizeof`, 2026-12-15).
+`packages/core-contract.json` and `make core-contract-check` still check the ABI99
+groups below, so the contract is stale until it is refrozen on the current core
+(open work). Kept as the 2026-11-25 record.
 
 The user requested the freeze after the demo was repaired on a rebuilt core.
 Current reviewed groups: `x/core-abi99-1125/packages/fft-core.89g`706936 and
@@ -76,9 +84,12 @@ Run `make core-contract-check` with its new default groups. Pilot checks also
 use these groups; new builds go to `x/build-packages` and chapter-only builds
 reuse the promoted core by default. Override `PACKAGE_CORE` for another
 explicitly reviewed release. Preserve old `x/packages`/`x/chapter1-ready`
-proofs. See [INSTALLED_RAM_ABI99.md](INSTALLED_RAM_ABI99.md) for the cold
+proofs. See [history/campaign/INSTALLED_RAM_ABI99.md](../history/campaign/INSTALLED_RAM_ABI99.md) for the cold
 fragmentation fix, source/package evidence and promotion scope.
 
+Superseded: 14,112 / 13,112 bytes free at Orbonne's / Gariland's battle start
+since 2026-12-14 ([RESIDENT_BUDGET.md](RESIDENT_BUDGET.md), real AMS; Zeklaus not
+re-measured); the figures below are the ABI99 record.
 Actual private Titanium free/max: Orbonne2420/2414, Gariland1420/1414 and
 Zeklaus13 diagnostic436/430 bytes, including logging storage. These are
 settled snapshots;16KiB and all-action/future-map minima are not certified.
@@ -262,7 +273,7 @@ rejected through the declared encounter format and package key. Pilot transport
 bytes410040+291735; this is not full Chapter I or Flash/RAM peak certification.
 
 2026-11-07. This is the active distribution checkpoint after
-[combat closure](CORE_FINAL_COMBAT.md) and [factorization](CORE_FACTORIZATION.md).
+[combat closure](CORE_FINAL_COMBAT.md) and [factorization](../history/campaign/CORE_FACTORIZATION.md).
 The combat inventory stays complete: 201 actions and 78 R/S/M consumers.
 The change concerns loading, distribution and content ownership. Current
 shipping normalization and ABI80 supersede the original ABI79 loader below;
@@ -270,7 +281,11 @@ see [shared resources and authoring rules](CORE_RESOURCES.md).
 
 ## What is installed
 
-| Package | Ownership | Current transport bytes |
+Superseded sizes: the current core takes 902,105 archive bytes (stored variables plus
+headers, last `make packages`, generated [BUDGET_LEDGER.md](BUDGET_LEDGER.md)); the
+table is the 2026-11-07 record.
+
+| Package | Ownership | Transport bytes (2026-11-07) |
 | --- | --- | ---: |
 | `fft-core.89g` | Supervisor, packed engine/scene/menu programs, executable overlays, shared catalogue, identity pool, management/title/interface/weapon resources | 393,134 |
 | `chapter-01.89g` | Active chapter manifest, encounter descriptors, maps/views/depth, scripts/dialogue, world-map progression, actor frames and pose tables | 213,249 |
@@ -408,7 +423,7 @@ those runtime capacities.
 ## Native test loop (2026-11-08)
 
 Install the core once into a named TiEmu state, then send only the chapter under test.
-The core needs HW3Patch (`CHAPTER1_READINESS.md` § 4): build the core state on the `hw3`
+The core needs HW3Patch (`history/campaign/CHAPTER1_READINESS.md` § 4): build the core state on the `hw3`
 state (once: `ti-emu restart tools/patches/hw3patch/hw3patch.89z`, `ti-key 'hw3patch()' ENTER`,
 `ti-emu save hw3`):
 
@@ -422,8 +437,9 @@ ti-key 'fftstory()' ENTER; ti-mem log       # story start/call/back lines with f
                                             # (packages built with STORY_LOG=-DFFT_STORY_LOG)
 ```
 
-**Two traps, both costing an hour the first time** (2026-11-26, both now in the
-`ti89-emulator` skill):
+**Two traps, both costing an hour the first time** (2026-11-26; the short path is
+in the `ti89-emulator` skill's `references/transfers.md`, `heaplow` in
+[CORE_TESTING.md](CORE_TESTING.md)):
 
 - **`delvar heaplow` or the battle never initialises.** The shared `hw3` state
   used to carry that diagnostic program, holding 886 bytes; `fftbat(200)` then
@@ -441,7 +457,7 @@ allocation fails. Measured on Titanium AMS 3.10 with the 1 KB log: 187,152 bytes
 every child call through Orbonne, Academy, deployment and Gariland; the battle reserves
 182,950 bytes (program 65,014, scene buffers 32,322 + 53,622, actor cache 10,178, State 5,428,
 grayscale 15,378, its stub 1,008), leaving only a few KB. Since 2026-11-10 (ragged depth,
-[CHAPTER1_READINESS.md](CHAPTER1_READINESS.md)): 187,554 free before `fftbat`, the battle
+[history/campaign/CHAPTER1_READINESS.md](../history/campaign/CHAPTER1_READINESS.md)): 187,554 free before `fftbat`, the battle
 reserves 176,158 (program 64,934, depth 20,482, scene and Work 53,622, actor cache 10,178,
 map envelope 5,122, State 5,428, grayscale 15,384, stub 1,008): ~11.4 KB stay free, on every
 map. When the RAM is short the battle says "Not enough RAM / need N KB, free M KB" (free: AMS's
@@ -470,7 +486,7 @@ Commands and verification: [SAVE_TRANSFER.md](SAVE_TRANSFER.md).
 ESC asks "Skip scene?" with No selected. No, ESC or SHIFT resumes; Yes via
 ENTER/2nd passes to the normal battle/aftermath handoff, without returning to
 the title. Scene timers/fades pause during the shared confirmation.
-See [scene/save delivery](SCENE_SAVE_FIXES.md). In battle, Settings (MODE/CATALOG) then [alpha] opens the hidden DEBUG page: God
+See [scene/save delivery](../history/campaign/SCENE_SAVE_FIXES.md). In battle, Settings (MODE/CATALOG) then [alpha] opens the hidden DEBUG page: God
 mode (allied blows kill, damage on allies misses; single blows and area batches, not the
 deferred weapon panel/line victims), Fast AI (AI turns as with [2nd] held, no 1.5 s hold),
 **Cast action** and "Skip this fight?" (No/Yes: every enemy at 0 HP, the ordinary victory,

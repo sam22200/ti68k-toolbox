@@ -286,5 +286,6 @@ moved, and the slot waits and family boxes are new). `Work` grew by 208
 bytes, so `MOD_SIG` changed: the module banks and the shipping core package
 must be rebuilt and the chapter packages matched again.
 
-Next: the type-3 deployment/party veto, then lift the type-3 deployment/party veto (`deployment.inc`, `save.inc`) and the
-real deploy/Save/Continue/battle/results flows.
+The type-3 deployment/party veto was lifted 2026-11-19 (commit 751f1a5: the four gates in
+`save.inc` and `deployment.inc` are gone, eggs stay excluded; `deploy.c` draws a monster
+with `monster_actor`).

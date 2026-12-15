@@ -487,6 +487,10 @@ if __name__=='__main__':
     main()
     import subprocess
     subprocess.run([sys.executable,HERE/'tools/contour_assets.py','--attach',OUT/'ffov0.bin'],check=True)
+    # ...then LZSA1 bands, as view_split.py (make banks) does: chapter_desc's surface pool
+    # reads the views in their shipped form (an empty tree failed here, 2026-12-15).
+    for v in range(4):
+        subprocess.run([sys.executable,HERE/'tools/band_views.py','lzsa1','--rows','16',OUT/f'ffov{v}.bin',OUT/f'ffov{v}.bin'],check=True)
     subprocess.run([sys.executable,HERE/'tools/common_ui.py','opening'],check=True)  # ffcu, shared with the other chapter
     subprocess.run([sys.executable,HERE/'tools/common_actors.py'],check=True)  # ffca/ffcb/ffcw, shared
     subprocess.run([sys.executable,HERE/'tools/chapter_desc.py','opening'],check=True)  # its descriptor

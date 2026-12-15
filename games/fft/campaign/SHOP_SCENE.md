@@ -24,7 +24,7 @@ Fur Shop's room, and the office now uses `BK_FITR`. **Correction2026-11-22:
 the Bar does have a stored picture**, in `WORLD/WLDBK.BIN`, outside these nine
 MENU TIMs. Set0 is a256x240 raw BGR555 picture with its people already drawn;
 the source selects sets22/23 for other town styles. See the pending
-[town-service proposals](TOWN_SERVICES_REVIEW.md).
+[town-service proposals](../history/campaign/TOWN_SERVICES_REVIEW.md).
 
 So there is nothing to place on top: the room is one picture, the way a battle
 map is one view, and no sprite rip, no isometric renderer and no second
@@ -183,7 +183,7 @@ FSK4 bank is updated with the three existing rooms' selected faces. The Bar's
 selected face is ready in the prototype/shared reader. Every approved room
 payload remains byte-identical; size8368 and offsets are unchanged. Historical
 controls are preserved in the review directories. Full package replacement is
-left to the next release; see [acceptance](TOWN_SERVICES_REVIEW.md).
+left to the next release; see [acceptance](../history/campaign/TOWN_SERVICES_REVIEW.md).
 
 ## The Buy and Sell lists
 

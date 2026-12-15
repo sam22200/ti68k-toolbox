@@ -47,7 +47,7 @@ Native actual SAVE/guest/egg compaction passes114/B00EEFA2. See BREEDING.md.
 2026-11-10, ABI 85. User decision: the techniques of non-canonical jobs (Holy Sword, Dark
 Sword, Wiegraf's and Zalbag's sets...), of monsters and of bosses recur across the four
 chapters, so they belong to the core, in one **companion** image, not in chapter packs.
-Chapter-pack code (`HW3PATCH_USES.md` § 1) stays an option for the rare one-off.
+Chapter-pack code (`history/campaign/HW3PATCH_USES.md` § 1) stays an option for the rare one-off.
 
 ## Scope
 
@@ -110,7 +110,8 @@ direct 0x4E original-function oracle is not yet written. Chapter I: 129 of 155 e
 ## Next
 
 1. Done: preloaded at battle start, before the battle's buffers (`companion_reserve`), into
-   a block of the `FFT_CORE_COMPANION_MAX` envelope (3,072 bytes, `core_limits.h`; module.py
+   a block of the `FFT_CORE_COMPANION_MAX` envelope (3,072 bytes then; 9,512 since 2026-12-02, the table above and
+   `core_limits.h`; module.py
    refuses a bigger image), counted in `BATTLE_RAM_BYTES` and the RAM message (held bit 8);
    no allocation during play. Native (TiEmu, Orbonne): the 3,074-byte block sits beside the
    zone (8,670). Cost: ~3 KB less free battle RAM. First call (rebind to the battle's
@@ -122,6 +123,7 @@ direct 0x4E original-function oracle is not yet written. Chapter I: 129 of 155 e
    Gouge, Poison Nail, Beak (0x50 with evasion), Turn Punch, Mind Blast and Death Sentence
    (0x3D), Odd Soundwave, Beaking, Goblin Punch, Self Destruct
    (`MONSTER_STATUS_STRIKES.md`): 152 of 155; Black Ink, Look of Devil, Look of Fright
-   (direct targeting): 155 of 155. The companion image is still empty: every Chapter I
-   technique was a variant of a core family.
+   (direct targeting): 155 of 155. No technique needed its own companion code: every Chapter I
+   technique was a variant of a core family (the image holds the maths and `window_blit`,
+   9,412 bytes, the table above).
 4. Families already in the core for humans (0x50, 0x38, Turn Punch), the rest.

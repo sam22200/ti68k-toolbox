@@ -187,7 +187,7 @@ TiEmu's LCD, grey, high contrast), `bug_lang` (auto, fr, en),
 | POST | `/send?archive=keep\|yes\|no&mode=fast\|accurate[&file=builds/...]` | a TI file in the body (or on the SD) through the link |
 | POST | `/state/save?name=`, `/state/load?name=\|file=` (or a body) | T3S1 states |
 | POST | `/state/import-tiemu` | PC host: a TiEmu `.sav` in the body |
-| POST | `/keys`, `/type`, `/script`, `/run?prog=&args=`, `/hold?key=&down=`, `/wait` | input (key names tap, other words type; ti-play scripts frame by frame) |
+| POST | `/keys`, `/type`, `/script`, `/run?prog=&args=`, `/hold?key=&down=`, `/wait` | input (key names tap, other words type; ti-play scripts frame by frame). Paused (`--serve` without `--realtime`, or `/pause` on the PC host), the queue moves only with the frames `/frames`, `/until` and `/wait` emulate: a press lasts the same emulated frames whatever the host's load |
 | POST | `/pause`, `/resume`, `/speed?x=`, `/frames?n=`, `/reset`, `/shot` | machine control, a PNG into `shots/` |
 | GET / PUT | `/config` | `key=value` lines in, JSON out |
 | GET / PUT / DELETE | `/fs/<path>` | the data folder (a directory GET lists it; `?hash=1`: size and FNV-1a, a T3SD's base) |

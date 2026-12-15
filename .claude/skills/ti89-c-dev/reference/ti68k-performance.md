@@ -9,7 +9,7 @@ before native-resolution actors, reaches 1.890 s mean (26.31% total reduction),
 with coarser vertical scenery/cover edges and unchanged settled views. No bulk RAM
 increase. Simply making the triangle routine `noinline` was 2.6% slower and was
 rejected. These are compiler/scene-specific results, not general speed guarantees.
-Reproduction and scope: `games/fft/NATIVE_TEXTURED_TURNS.md`,
+Reproduction and scope: `games/fft/history/NATIVE_TEXTURED_TURNS.md`,
 `make -C games/fft turn-texture-opt-bench`.
 
 FFT planar/visibility follow-up (**verified in Titanium TiEmu**, 2026-10-17):
@@ -27,7 +27,7 @@ changes up to 499/16,000 moving pixels, settled views identical. The raster zone
 falls from 7.99M to 5.71M cycles per intermediate frame. A trial gradient cache
 was slower and removed. These are bounded MAP022 results, not hardware FPS or
 general speed guarantees. Reproduction: `make -C games/fft turn-surface-bench`,
-details `games/fft/SURFACE_TURNS.md`.
+details `games/fft/history/SURFACE_TURNS.md`.
 
 **Anisotropic sampling is not automatically faster** (**verified in Titanium TiEmu**,
 FFT, 2026-10-17): 40x100 and 80x50 both draw 4,000 scenery pixels. Keeping identical
@@ -40,7 +40,7 @@ Reuses the 500-byte color planes and 4,000-byte depth; 100-row edge scratch fits
 the background tail after projected vertices. The horizontal expand LUT was checked
 against all 32,000 plane bits PC/TI; 576 camera pictures and 512 sequential frames
 match. Reproduce `make -C games/fft turn-horizontal-bench`, see
-`games/fft/HORIZONTAL_TURNS.md`. These are MAP022-specific observations, not FPS
+`games/fft/history/HORIZONTAL_TURNS.md`. These are MAP022-specific observations, not FPS
 predictions from pixel count alone.
 
 FFT low-poly full-resolution control (**verified in Titanium TiEmu**, 2026-10-17):
@@ -52,7 +52,7 @@ scratch. No extra frame/Z buffer or asset bank. Mean datasheet CPU is1.083 s per
 three-angle/full-endpoint turn; internal 256 Hz TiEmu timing is1.273-1.355 s versus
 selected 80x25 textured1.847-1.964 s. Terrain representation and moving actor cover
 differ, so this is not an identical-mesh texture-off comparison. Both pass32 turn,
-576 camera and512 sequential PC/TI pictures. See `games/fft/TURN_COMPARISON.md`.
+576 camera and512 sequential PC/TI pictures. See `games/fft/history/TURN_COMPARISON.md`.
 
 **Presentation audit correction (verified in Titanium TiEmu, 2026-10-17):** matching
 native framebuffer checksums and correct endpoints did not guarantee correct visible
@@ -439,7 +439,7 @@ tools/bin/ti-table sqrt > sqrt.h              # isqrt(0..255)
   capacity was 36.4–40.9 FPS. Two faster views displayed 32.0 FPS. Therefore
   `min(frame_cap, CPU_capacity)` is only a ceiling: measure the complete loop, including
   synchronization waits and input. Flat/textured cached backgrounds had identical raw
-  rates and datasheet cycle counts with the same actors. Evidence: `games/fft/SCENERY_FPS.md`.
+  rates and datasheet cycle counts with the same actors. Evidence: `games/fft/history/SCENERY_FPS.md`.
 - **Cached attack shots do not make camera travel cheap** (FFT, verified with `ti-cycles`,
   not TiEmu, 2026-10-16): cached attack frames average 271–305k cycles, but rebuilding each
   half-resolution camera sample costs ~16.7M. A target-centered rectangle transition can
@@ -449,7 +449,7 @@ tools/bin/ti-table sqrt > sqrt.h              # isqrt(0..255)
   ISO UI restoration, so its return timing cannot establish full-game cadence.
   The rectangle alternative was later rejected for the FFT visual review; the user chose
   geometric low-poly movement again. Its cost still needs addressing before release.
-  Evidence: `games/fft/ATTACK_CAMERA.md`.
+  Evidence: `games/fft/history/ATTACK_CAMERA.md`.
 - **Scrolling tile worlds: ExtGraph's TileMap engine** (J. Richard-Foy, `tools/extgraph/lib/tilemap.h`
   + `tilemap.a`, docs `tools/extgraph/DOCS/Tilemap/English/`; **verified** HW2 and HW3,
   `experiments/tilemap/tmdemo.c`: a 512×320 grey map scrolling diagonally plus 6 sprites at 81 fps,
@@ -599,6 +599,16 @@ tools/bin/ti-table sqrt > sqrt.h              # isqrt(0..255)
   the scene that change into it, and put it back with plain long moves (~25k). Make it half the
   rows a frame once the camera has stopped. Check it in the PC tests: every frame drawn from the
   copy compared with a real copy of the view (4,600 frames of a battle, none different).
+- **What the player just pointed at gets a still frame** (FFT, 2026-12-15, ti3ds-pc
+  datasheet profile): a frame that puts the cursor on a unit makes its plate (~105k) on top
+  of a camera glide (~296k with the ~91k view copy), and runs past the next gray-plane
+  switch. While the player's cursor moves the camera, the view is copied into the kept copy
+  (`cv_rows` with a 20-byte row pitch) and put back with `FastCopyScreen160to240_R` (~25k
+  more a pan frame); the frame that lands on a unit holds the camera once
+  (`cam_plate_hold`) and draws from the still copy. Plate latency over 54 tries: 4.00 ->
+  3.74 emulated frames without surface layer, 4.35 -> 4.26 (noise) with the heaviest set;
+  player fps 22.9 -> 21.9. The AI's glides are left alone. The floor is the wait for the
+  next key read plus one game frame.
 - **A frame budget for the optional work** (same game): reckon before drawing what the frame
   costs without it (units on screen x their measured cost, the copy or the kept copy, the
   update's known heavy calls), then let the optional work (rings drawn into the scene, a HUD
@@ -613,7 +623,7 @@ tools/bin/ti-table sqrt > sqrt.h              # isqrt(0..255)
   ranges cost about0.18ms extra. Cache bookkeeping needs20 additional RAM bytes,
   no asset bank. Incomplete removal must not qualify as an unchanged scene;
   compare against clean reconstruction across slopes, rotations and interrupted
-  cancellation. See `games/fft/REACH_CACHE.md`; no new TiEmu timing is claimed.
+  cancellation. See `games/fft/history/REACH_CACHE.md`; no new TiEmu timing is claimed.
 - **Exterior-only reach** (FFT, actual68000 headless,2026-10-19): reuse the
   existing cursor's sloped outline with offline edge-selection masks; do not
   fill interior tiles or internal shared edges. Identical reach in four views
@@ -878,7 +888,7 @@ then stays under 360k. Final ordinary scene/replay peaks are 318,842/357,096 cyc
 same work-array simplification plus a 208-byte KO/object dissolve scratch reduces Work
 by 154 bytes; queue State adds 4. Archived seven extra crystal phases cost 1,456 bytes,
 with no per-frame scaling. These are datasheet-cycle checks, not a TiEmu verification.
-Reproduction, 101 PC/TI images and full replays: `games/fft/EVENTS.md`.
+Reproduction, 101 PC/TI images and full replays: `games/fft/history/EVENTS.md`.
 
 ## FFT isometric contours baked into scenery (headless 68000, 2026-10-16)
 
@@ -905,7 +915,7 @@ Measured with `ti-cycles` and existing `lib/unpack68k.s`: mean view decode is 2,
 cycles for contrast, 2,189,089.5 with contours (+20,216.5 cycles, 1.685 ms at 12 MHz).
 Original mean is 2,187,966.5 cycles, so the combined style is +1,123 cycles over original.
 All twelve view/style output lengths and checksums match. These are datasheet CPU-only
-load counts, not TiEmu/hardware FPS. Reproduce via `games/fft/ISOMETRIC_STYLE.md`.
+load counts, not TiEmu/hardware FPS. Reproduce via `games/fft/history/ISOMETRIC_STYLE.md`.
 
 Reuse guidance: `ti68k-c-patterns.md` §3, "Offline scenery contrast and height contours",
 records threshold tightening, material-specific water handling, top/wall edge selection,
@@ -932,7 +942,7 @@ rebuilds depth, occlusion masks and scaled sprites. PC texture-reference GIF pla
 not a calculator frame rate. Budget cold preparation and entry/action/return separately.
 The matching headless audit checks 468 frames and agrees that the current geometry path
 is too slow. These are emulator results, not physical-hardware measurements; details,
-feature gaps and reproduction: `games/fft/CAMERA_AUDIT.md`.
+feature gaps and reproduction: `games/fft/history/CAMERA_AUDIT.md`.
 
 **Preview versus target validation rule (FFT postmortem):** a PC GIF exported with
 50 ms per frame only specifies playback. It measures neither host rendering nor native
@@ -948,7 +958,7 @@ In FFT, the general PC double/UV sampler and textured intermediate rotations wer
 on TI; warmed 28-32 FPS did not validate cold 1.6-second frames or 28-second entries.
 The user rejected animated travelling and automatic attack shots: direct fixed inspection
 is now the default, motion an explicit `FFT_CAMERA_MOTION` research flag. Full cause,
-current policy and reproducible checks: `games/fft/CAMERA_CUTS.md`.
+current policy and reproducible checks: `games/fft/history/CAMERA_CUTS.md`.
 
 ### Cooperative fixed-camera preparation (FFT, verified in Titanium TiEmu,2026-10-17)
 
@@ -976,7 +986,7 @@ close1,804 ->453 ms; wide1,871 ->207 ms. Idle preparation8.97/10.75 seconds, max
 menu frame42/39 ms; warmed re-entry457/199 ms. The larger interactive binary is checked
 separately through its real DIAMOND input and unaccelerated LCD capture. These are bounded
 camera-review results, not a full tactical native release or physical-hardware timings.
-Source, reproduction, memory guards and evidence: `games/fft/PREFETCH.md`.
+Source, reproduction, memory guards and evidence: `games/fft/history/PREFETCH.md`.
 
 ### Coarse transition proxy (verified in TiEmu, FFT, 2026-10-16)
 
@@ -995,7 +1005,7 @@ Cold detailed endpoint construction remains 1.582/1.605 s: simplifying travel al
 cannot deliver a 0.5-second total entry. All 468 game-state/RNG hashes and 343 settled
 framebuffers match the baseline; each variant also matches its TI/PC rendering on
 468 frames. Physical hardware was not measured. Protocol, limits and evidence:
-`games/fft/ULTRA_TRANSITION.md`.
+`games/fft/history/ULTRA_TRANSITION.md`.
 
 ### Separate ISO turn policy from perspective travelling (verified in TiEmu, FFT)
 
@@ -1012,7 +1022,7 @@ Fixed builds regain 2,748 B of heap work buffers, with no additional art bank or
 Terrain is deliberately coarse and actors have no exact scenery occlusion during the
 turn; detailed scenery/occlusion return at the endpoint. Keep the policies independent:
 direct close/wide inspection does not imply removing isometric rotation. Physical
-hardware was not measured. See `games/fft/ROTATION_LOWPOLY.md` and `make turn-audit`.
+hardware was not measured. See `games/fft/history/ROTATION_LOWPOLY.md` and `make turn-audit`.
 
 ### Native affine rotation textures (verified in TiEmu, FFT, 2026-10-17)
 
@@ -1037,11 +1047,11 @@ or float helpers; this does not make the entire detailed renderer cheap.
 Actual Titanium TiEmu with grayscale/swaps/32 FPS cap measures 3.312-3.535 s per textured
 turn, worst frame 1.191-1.308 s, including destination decode/render. Physical hardware
 and native flat-control elapsed time were not measured. The mapper is optional; coarse
-low-poly stays default. Protocol, limits and artifacts: `games/fft/NATIVE_TEXTURED_TURNS.md`.
+low-poly stays default. Protocol, limits and artifacts: `games/fft/history/NATIVE_TEXTURED_TURNS.md`.
 
 ### Compact archive data versus expansion RAM (FFT, headless 68000, 2026-10-17)
 
-`games/fft/STORAGE_AUDIT.md` and `make -C games/fft storage-audit` separate shared
+`games/fft/history/STORAGE_AUDIT.md` and `make -C games/fft storage-audit` separate shared
 read-in-place banks, native ABI work sizes and alternative compression layouts.
 The existing ZX0 asm decoder takes 592,620 datasheet cycles for an 8,192-byte texture
 page (49.39 CPU ms at 12 MHz), 689,182 for a 9,152-byte actor class (57.43 ms), and
@@ -1057,7 +1067,7 @@ which can share offsets without bulk RAM expansion. Every actor frame is distinc
 ordinary equality deduplication does not replace symmetry-aware storage. No proposed
 format has been integrated into the game by this audit.
 
-The subsequent applied cleanup (`games/fft/STORAGE_CLEANUP.md`) replaces the30,400-byte
+The subsequent applied cleanup (`games/fft/history/STORAGE_CLEANUP.md`) replaces the30,400-byte
 font table with475 canonical bytes plus alignment, shifts only when building cached
 UI parts, and adds no font heap. The crowded defeat replay peak increases by about
 2,200 cycles (~0.18 ms at12 MHz) and remains below360k. Compact string offset tables
@@ -1079,7 +1089,7 @@ replays, source-art equality and covered/water paths before shipping a sprite ca
 ### Scripted-scene caches sharing tactical memory (FFT opening, 2026-10-18)
 
 Verified with the actual 68000 binary under `ti-cycles` (not a hardware launch):
-`games/fft/opening/BENCHMARK.md`. One scripted 160x100 room can reuse the tactical
+`games/fft/history/opening/BENCHMARK.md`. One scripted 160x100 room can reuse the tactical
 view buffer; dialogue/Status pixels can alias idle portrait-panel storage if
 panel-valid flags are reset on return. Together with a dry-map glint-list
 specialization and removal of provably empty scene rows, Orbonne's allocated
@@ -1113,7 +1123,7 @@ Four views/four phases need1,948 archived bytes and no RAM point arrays. Combine
 with offline height contours, archive growth is4,421 bytes, Work +2 bytes to
 35,520. Correct animation/water add actual rendering work versus the broken
 version; current timings and occasional budget overruns are recorded in
-`games/fft/opening/BENCHMARK.md`. No perspective idle cache is compiled into that
+`games/fft/history/opening/BENCHMARK.md`. No perspective idle cache is compiled into that
 variant, so removing one cannot improve its HUD latency.
 
 
@@ -1590,7 +1600,7 @@ Two practical consequences. A C array at file scope must use the bound, not the
 count: a variable bound compiles to a variably modified type and GCC4TI refuses
 it at file scope. And a table indexed by the bound is still bounded by the count
 at run time, so a 13th actor cannot read past an 11-row table that predates it.
-`games/fft/campaign/CORE_CAPACITY.md`.
+`games/fft/history/campaign/CORE_CAPACITY.md`.
 
 ### Reserve capacity in bytes, not in records (FFT, 2026-10-25)
 

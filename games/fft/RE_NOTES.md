@@ -286,7 +286,7 @@ matches68 PC/sanitized/native checks. Source/weather producer was not executed:
 the raw384-byte tables and severe-weather→3 mapping are static source evidence.
 The current1..5 link/evaluator needs extension before runtime hookup. No game
 behavior or assets changed. See [campaign/CORE_JUMP_COSTS.md](campaign/CORE_JUMP_COSTS.md).
-The consolidated overall scope is [campaign/CORE_ROADMAP.md](campaign/CORE_ROADMAP.md).
+The consolidated overall scope is [history/campaign/CORE_ROADMAP.md](history/campaign/CORE_ROADMAP.md).
 
 
 ## Resident capacity and actor-column query —2026-10-25
@@ -304,7 +304,7 @@ blocked occupants, mountable flags, strict endpoints, standing+3 and one shared
 lowest-span reduction are checked.99 PC/sanitized/native checks agree with the
 pure prototype, which is not linked to runtime actor generation. One synthetic
 lowest-span pair is a byte-contract test, not a played placement. Details:
-[campaign/CORE_RESIDENT.md](campaign/CORE_RESIDENT.md).
+[history/campaign/CORE_RESIDENT.md](history/campaign/CORE_RESIDENT.md).
 
 
 ## Wider-cost search prerequisite —2026-10-25
@@ -411,7 +411,7 @@ The3138-byte FSV3 buffer now lives after State in a4632-byte core allocation,
 surviving victory's Work release and overlay eviction. Native flow verifies
 ownership and saved bytes after handoff; no serialized-save migration. Work is
 44434 bytes; four battle allocations request107722 bytes, excluding combined
-residency/stack/allocator overhead. Details: [campaign/CORE_GEOMETRY.md](campaign/CORE_GEOMETRY.md).
+residency/stack/allocator overhead. Details: [history/campaign/CORE_GEOMETRY.md](history/campaign/CORE_GEOMETRY.md).
 
 ## Native thirteen-actor milestone —2026-10-24
 
@@ -425,7 +425,7 @@ State now lives in a1494-byte heap allocation so the expanded native program
 fits the packer; its lifetime includes the supervisor handoff. Private candidate
 467425 bytes, +1380; four requested battle heap blocks total102936 bytes, excluding
 combined program/module/grayscale residency, stack and allocator overhead.
-Details, limits and reproducer: [campaign/CORE_CAPACITY.md](campaign/CORE_CAPACITY.md).
+Details, limits and reproducer: [history/campaign/CORE_CAPACITY.md](history/campaign/CORE_CAPACITY.md).
 No live TiEmu input, standard-bundle replacement or new handwritten ASM.
 
 ## Reduced port envelope —2026-10-24
@@ -457,7 +457,7 @@ table is not silently used as the source collision oracle.
 MAP125 is16x16; observed axes reach18.47 map IDs have unblocked upper-layer
 cells. Terrain layers use a fixed256-cell stride, not the grid's populated
 area. Source status policy has40 entries and five-byte masks. Full evidence,
-scope and commands: [campaign/CORE_AUDIT.md](campaign/CORE_AUDIT.md).
+scope and commands: [history/campaign/CORE_AUDIT.md](history/campaign/CORE_AUDIT.md).
 
 **STATIC CODE OBSERVATION:** pinned decompilation reserves21 battle records:
 16 ENTD plus five normal deployed records. Persistent party storage is16
@@ -1623,7 +1623,7 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
   sequence in each camera; tactical-state/RNG conservation, full orbit, bounded lateral
   motion, cache rebuild equality and return to Move pass. Standard FFT tests and the
   existing 60 cross-check doors pass. Timing methodology, limitations and results are
-  in PERSPECTIVE.md and PERSPECTIVE_BENCHMARK.csv.
+  in history/PERSPECTIVE.md and PERSPECTIVE_BENCHMARK.csv.
 - CHECKED: a conservative block-depth rejection experiment preserved those 936 images
   but reduced measured performance, so it was discarded. The fixed shoulder camera is
   currently the practical choice; continuous original-mesh orbit needs geometry reduction.
@@ -1644,7 +1644,7 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
   including cold frames, and 32 FPS warmed (limiter), at 12 MHz with 9% grayscale reserve.
   First forward/reverse frames take 1.43/1.14 s. These are datasheet-emulator estimates.
   The 24 KB pose pool peaks at 23,730 bytes, with no reset; actor masks use 1,582 bytes.
-  No extra heap allocation. Details: FIXED_SHOULDER.md and FIXED_BENCHMARK.csv.
+  No extra heap allocation. Details: history/FIXED_SHOULDER.md and FIXED_BENCHMARK.csv.
 
 ### Fixed perspective water / zoom / placement audit
 
@@ -1661,7 +1661,7 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
   inspection; four-phase white canal glints are precomputed from final water visibility
   and drawn behind actors. No additional heap allocation. 512 PC/TI demo frames agree;
   four warmed views reach the estimated 32 FPS limiter, with cold zoom reconstruction
-  1.3–1.9 s. Full measurements and sprite reuse discussion: `PERSPECTIVE_WATER.md`.
+  1.3–1.9 s. Full measurements and sprite reuse discussion: `history/PERSPECTIVE_WATER.md`.
 
 ### Elevated wide inspection and camera cutaway
 
@@ -1677,7 +1677,7 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
   pitch/toggle/conservation/cache/water/Move tests and sanitizers pass. Four warmed views
   meet the estimated 32 FPS limiter at 12 MHz with 9% grayscale reserve. The 512-frame
   demo including cold construction averages 18.83 FPS. No additional heap allocation or
-  new assembly. Before/after GIFs and detailed limits: `PERSPECTIVE_CAMERA.md`.
+  new assembly. Before/after GIFs and detailed limits: `history/PERSPECTIVE_CAMERA.md`.
 - CHECKED (normal-build preparation): the initial normal TiEmu launch showed insufficient
   RAM despite passing the headless runner. Omitting fixed-view-inactive isometric rotation
   scratch saves 2,748 bytes of Work; the two game allocations are now 110,358 bytes. The
@@ -1695,7 +1695,7 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
   tactical/cache/water tests and 768 PC/TI frames pass, as do both sanitizer suites.
   Warmed views still meet the estimated 32 FPS limiter; the 512-frame demo including cold
   construction averages 18.65 FPS. No new asset or heap allocation. Details and GIFs:
-  `PERSPECTIVE_DASHED.md`.
+  `history/PERSPECTIVE_DASHED.md`.
 
 ### Conservative visible-pixel cutaway (PC review, TI pending)
 
@@ -1708,7 +1708,7 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
   samples, localized near clipping and depth-tested dotted edges pass, as do the existing
   fixed-camera/cache/water/state tests and both sanitizer suites. Across 384 captured
   frames, Auto equals Solid outside the HUD in close/front and wide/back, and differs
-  in wide/front. Reviewed GIFs and reproduction: `PERSPECTIVE_REVIEW.md`.
+  in wide/front. Reviewed GIFs and reproduction: `history/PERSPECTIVE_REVIEW.md`.
 - TARGET / UNMEASURED ON TI: temporary 16 KB ownership reuses the pose-pool scratch;
   Auto may require a second cold geometry pass. No added heap allocation or asset change.
   At the user's request this iteration stays PC-only until visual approval and an explicit
@@ -1722,7 +1722,7 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
 - TARGET / CHECKED ON PC: an offline source-sprite compositor uses actual C-exported poses,
   feet anchors, actor ordering and scenery depth. Compare the current sprites, direct four
   greys and original palette colours across four views. One-screen-pixel white outlines
-  remain; the reduced bank's synthetic shadows are omitted. Details: `PERSPECTIVE_SPRITES.md`.
+  remain; the reduced bank's synthetic shadows are omitted. Details: `history/PERSPECTIVE_SPRITES.md`.
 - LIMIT: this is a visual experiment, not a new calculator rendering path. Source art and
   captures stay local; production code/banks are unchanged. No TI build or validation, and
   10 FPS GIF playback is not a measured execution speed.
@@ -1741,7 +1741,7 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
 - LIMIT: source transparency retains the flat underlying surface (41/32 filtered pixels
   in forward close/wide views). This is a PC-only visual prototype. The diagnostic is
   rejected for 68000 builds; no TI build or testing and no new performance claims.
-  Visuals, reproduction and limitations: `PERSPECTIVE_TEXTURES.md`.
+  Visuals, reproduction and limitations: `history/PERSPECTIVE_TEXTURES.md`.
 
 ### Low-cost texture contrast (PC review)
 
@@ -1754,7 +1754,7 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
 - INTERPRETATION: offline conversion adds no runtime contrast pass when one chosen variant
   replaces the existing data. This is independent of the still-unimplemented TI texture
   mapping path; there are no new TI measurements or tests. The 65% variant preserves more
-  roof detail than 35%. GIFs and reproduction: `PERSPECTIVE_TEXTURES.md`.
+  roof detail than 35%. GIFs and reproduction: `history/PERSPECTIVE_TEXTURES.md`.
 
 ### Grey canal, real low-poly entry/exit, sprite benchmark preparation
 
@@ -1771,7 +1771,7 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
   common; only billboard draws differ. This is cached replay, not a TI texture mapper.
 - LIMIT: animation GIFs run at an illustrative cadence. No new TI build or FPS measurement;
   headless timing authorization has been requested under the user's PC-only restriction.
-  Reproduction and limits: `PERSPECTIVE_MOTION.md`.
+  Reproduction and limits: `history/PERSPECTIVE_MOTION.md`.
 
 ### Intermediate canal, remembered/direct wide entry, smooth zoom
 
@@ -1789,7 +1789,7 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
   characters kept in both. Eight such cases and 1024 PC checksum frames are prepared.
   Warm replay uses the same background copy and actor pipeline; actual texture mapping
   is still offline. No new TI FPS measurement or real-time texture-mapping claim.
-  Controls, visual evidence and reproducible targets: `PERSPECTIVE_MOTION.md`.
+  Controls, visual evidence and reproducible targets: `history/PERSPECTIVE_MOTION.md`.
 
 ### Authorized TiEmu FPS comparison: flat/textured scenery, actors in both
 
@@ -1806,7 +1806,7 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
   background adds 36268 cold cycles. A CPU-only capped estimate omits actual display-sync
   waits and therefore cannot replace the displayed TiEmu cadence.
 - LIMIT: emulation results, not hardware FPS. Reproduction, binaries, timers, screenshot,
-  hashes and CSVs: `SCENERY_FPS.md`. Private emulator/display stopped; user session untouched.
+  hashes and CSVs: `history/SCENERY_FPS.md`. Private emulator/display stopped; user session untouched.
 ## Playable wide perspective (2026-10-16)
 
 - **OBSERVED (native C / headless 68000):** `FFT_PLAY` routes wide-perspective input through
@@ -1817,7 +1817,7 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
   key replays. Neither sprite motion nor menus rebuild the cached scenery/depth image.
   Mean walking costs are 464k cycles near Ramza's start and 341k farther away; Attack costs
   300k. Move's first range-overlay frame still peaks at 3.24M cycles. These are datasheet
-  cycle counts, not TiEmu or physical-device FPS. Full report: `WIDE_PLAY.md`.
+  cycle counts, not TiEmu or physical-device FPS. Full report: `history/WIDE_PLAY.md`.
 - **OBSERVED:** the textured bank represents four specific camera samples. Re-entry at a
   different anchor/facing or a changed cutaway style must use the actual flat geometry.
   Dynamic actor masks need the current direction's depth image, so a cached opposite
@@ -1843,7 +1843,7 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
 - **LIMIT:** the complete TI game exceeds one variable (73,108 bytes). The complete PC flow
   is ready for review; the headless TI binary measures the real camera/logic, not a complete
   playable calculator package. Initial preparation and full ISO restoration remain material
-  timing concerns. See `ATTACK_CAMERA.md` for reproduction, GIF timing and fixture placement.
+  timing concerns. See `history/ATTACK_CAMERA.md` for reproduction, GIF timing and fixture placement.
 
 ## Attack-camera visual revision (2026-10-16, latest user steering)
 
@@ -1858,7 +1858,7 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
   flat. This is a review asset bank, not general real-time texture mapping.
 - **LIMIT:** earlier TI timings and the 73,108-byte package blocker belong to older revisions;
   the current textured/close geometric flow is PC-reviewed only. Existing measured geometric
-  travelling costs remain unresolved. No new TiEmu run. See `ATTACK_CAMERA.md`.
+  travelling costs remain unresolved. No new TiEmu run. See `history/ATTACK_CAMERA.md`.
 
 
 ## Reward pace, direct attack zoom and textured turns (2026-10-16)
@@ -1878,11 +1878,11 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
   textured intermediate mesh views. Four clockwise turns and four reverse turns restore
   the starting orientation; units, RNG and tactical mode remain unchanged. Original UVs,
   grey canal textures and outlined TI actor pixels survive. No rotation-image bank is
-  incorporated into the game. See `ROTATION_TEXTURES.md` for limitations.
+  incorporated into the game. See `history/ROTATION_TEXTURES.md` for limitations.
 - **LIMIT:** headless attack-camera geometry still costs roughly 15M cycles per travelling
   sample. These measurements do not establish smooth calculator playback. Offline F1/F5
   texturing demonstrates appearance only; runtime affine mapping and its TI cost remain
-  separate work. Current diagnostic numbers are in `ATTACK_CAMERA.md`.
+  separate work. Current diagnostic numbers are in `history/ATTACK_CAMERA.md`.
 
 
 ## Short cinematic attacks (2026-10-16)
@@ -1926,7 +1926,7 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
 - **LIMIT:** the new reference sampler uses doubles and filtered per-pixel sampling on PC;
   a compile-time guard rejects TI inclusion. Its appearance is ready for visual review,
   but a fast fixed-point TI texture mapper and a complete TI package remain outstanding.
-  No TiEmu run. Reproduction and scope: `ATTACK_CAMERA.md`.
+  No TiEmu run. Reproduction and scope: `history/ATTACK_CAMERA.md`.
 
 
 ## Half-second cinematic motion and ISO height contours (2026-10-16)
@@ -1950,7 +1950,7 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
   planes before packing and retain the original view count, raw size and all depth data.
   The 139,528-byte two-style comparison bank is PC-only and leaves original files intact.
 - **LIMIT:** visual trial, no TiEmu run, no newly claimed TI style performance. See
-  `ISOMETRIC_STYLE.md` and `ATTACK_CAMERA.md` for reproduction and scope.
+  `history/ISOMETRIC_STYLE.md` and `history/ATTACK_CAMERA.md` for reproduction and scope.
 
 - **VALIDATION:** the ordinary game suite, twelve texture-enabled cinematic attacks and
   the 560-frame portable PC/TI diagnostic pass. ASan/UBSan additionally exercise the ISO
@@ -1979,7 +1979,7 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
 - **INTERPRETATION:** baking selected contours into the four existing colour images needs
   no additional production render-buffer RAM and no contour computation each frame. The
   larger PC multi-style comparison bank is separate review scaffolding. No TiEmu/hardware
-  timing claim; full data and reproduction in `ISOMETRIC_STYLE.md`.
+  timing claim; full data and reproduction in `history/ISOMETRIC_STYLE.md`.
 # Native camera audit (2026-10-16)
 
 **OBSERVED — actual TiEmu Titanium timer, scenario 65/66:** F1/F5 hold/decode/switch
@@ -1995,7 +1995,7 @@ no intermediate rotation. The full PC texture sampler has not been ported to TI.
 **RECOMMENDATION:** retain ISO contrast/contours and cheap view switches; keep the current
 smooth perspective travel and automatic cinematics off for a production TI build.
 Fixed-view animation FPS does not establish usable camera latency. The audit leaves the
-experimental defaults unchanged. Details/evidence: `CAMERA_AUDIT.md`, `x/camera-audit/`.
+experimental defaults unchanged. Details/evidence: `history/CAMERA_AUDIT.md`, `x/camera-audit/`.
 
 ## Auto-battle controls — 2026-10-18
 
@@ -2017,7 +2017,7 @@ percentiles after mild offline filtering reduce this to 4.0%. Black cutaway
 sides and sky do not calibrate the thresholds. All four depth/mask layers,
 terrain/collision and actor banks remain unchanged. Ten replay states and
 ordinary average cycle counts match the previous build; packed view storage
-changes by only +3 bytes. Details: `opening/README.md` and `opening/BENCHMARK.md`.
+changes by only +3 bytes. Details: `opening/README.md` and `history/opening/BENCHMARK.md`.
 
 **VERIFIED, PC / HEADLESS 68000 (presentation follow-up)** — Gariland's same
 `ledges`/`outline` pass is baked into the four Orbonne views. Depths/masks remain
@@ -2075,7 +2075,7 @@ full original fidelity. The Academy/campaign handoff remains future work.
 
 **VERIFIED, HEADLESS 68000** — The full adapted encounter reaches victory without
 forcing HP or outcome, then the original ending dialogue sequence. Ten PC/TI
-pixel/state checkpoints agree. `opening/BENCHMARK.md` separates actual native
+pixel/state checkpoints agree. `history/opening/BENCHMARK.md` separates actual native
 CPU costs, decode/turn stalls, and illustrative PC GIF playback. The preceding
 softened-map packed build was cold-launched in Titanium TiEmu and handed back
 at Ramza's turn; these later corrections have not replaced that live session.
@@ -2109,7 +2109,7 @@ original event visibility changes; tactical terrain occlusion is unchanged.
 
 **OBSERVED IN THE NATIVE ADAPTATION:** a private Titanium AMS3.10 reproduces the plain-title campaign group stopping with Missing data or memory after Orbonne chapel. The matching packed-child candidate reaches Agrias dialogue with the same normal New Game/Data2 inputs; a second Continue/Data2 invocation resumes Orbonne. The title writes both slot and selector through AMS after teardown. This is a bounded startup/save check, not a complete campaign or hardware FPS measurement.
 
-**TARGET IMPLEMENTATION:** title A reuses existing logo/map with a brighter centre; B uses the existing serif face on black, title then rule then68k, any-key skip consumed before enabling choices. Shared bare choices/file selection; no extra actor sprites. Chapter/results reuse one left-to-right strip reveal. Source-order result drawing is gated until aftermath completes; Academy pan clamps to target; shortcut99 retains deployment/Gariland dialogue/map. Scenery1px/2px and title A/B remain visual decisions. Campaign close/wide perspective and B06/B07 ghosts remain open. Details: `campaign/QA_TITLE_FOLLOWUP.md`.
+**TARGET IMPLEMENTATION:** title A reuses existing logo/map with a brighter centre; B uses the existing serif face on black, title then rule then68k, any-key skip consumed before enabling choices. Shared bare choices/file selection; no extra actor sprites. Chapter/results reuse one left-to-right strip reveal. Source-order result drawing is gated until aftermath completes; Academy pan clamps to target; shortcut99 retains deployment/Gariland dialogue/map. Scenery1px/2px and title A/B remain visual decisions. Campaign close/wide perspective and B06/B07 ghosts remain open. Details: `history/campaign/QA_TITLE_FOLLOWUP.md`.
 
 
 ## Canonical native battle cells,2026-10-24
@@ -2547,7 +2547,7 @@ Wait for APPLIED instead of a speculative scalar glyph. Root effects are suppres
 during secondary reactions; ordinary EXP/JP and terminal settlement remain.
 Before/after use one common fixture camera. This is a proposed TI presentation,
 not original spell art or a native implementation. Eight PC/sanitizer scenarios
-and exact metrics are in campaign/CORE_AREA_IMPACT_REVIEW.md / its local report.
+and exact metrics are in history/campaign/CORE_AREA_IMPACT_REVIEW.md / its local report.
 No active catalogue/module/package/image date or live TiEmu change. Native scratch,
 resident/camera/layer/frame budgets follow visual approval. Full core remains
 open; Jump is deferred.
@@ -2830,7 +2830,7 @@ hit/base/critical sequence through weapon_roll.inc, without loading another
 image. The facing-axis refactor retains1024 previous classifications. FCJH
 changes only27 low hand bits, including the unarmed marker;26 real compatible
 weapons gain native Two Swords. No renderer/art or gameplay/save layout changes.
-See campaign/CORE_WEAPON_FORMULAS.md and its private verification manifest.
+See history/campaign/CORE_WEAPON_FORMULAS.md and its private verification manifest.
 
 ## The `EFFECT/` directory: first survey (2026-11-27)
 

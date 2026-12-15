@@ -1,6 +1,6 @@
 # Final Fantasy Tactics: Magic City Gariland (tech demo)
 
-Active campaign controls: [scene/save fixes](campaign/SCENE_SAVE_FIXES.md).
+Active campaign controls: [scene/save fixes](history/campaign/SCENE_SAVE_FIXES.md).
 ESC during a scenario scene confirms skipping (No first), without abandoning
 the campaign. Battle God mode: MODE/CATALOG, then ALPHA, then ENTER/2nd.
 [Four traps and persistent Degenerator stats](campaign/TRAPS.md) are delivered
@@ -11,7 +11,7 @@ Formation/Status](campaign/MONSTER_FORMATION.md) now shares16 selected appearanc
 across48 jobs; compatible battle poses/animations and deployment remain next.
 Humans and monsters use one readable palette per distinct model/family rather
 than shipping color swaps.
-Other requested campaign prerequisites remain in [the audit](campaign/CAMPAIGN_PREREQUISITES.md).
+Other requested campaign prerequisites remain in [the audit](history/campaign/CAMPAIGN_PREREQUISITES.md).
 
 [Shared scenery/cache experiment](scenery/README.md): one material-piece bank for
 Gariland/Orbonne, exact-source controls and native one/four-orientation benchmarks.
@@ -28,95 +28,99 @@ does not yet modify campaign equipment or JP.
 the existing AI. Shift/ESC stops automation safely; the current walk/blow finishes.
 `make test auto-battle-check` checks turn ownership, cancellation and a full native replay.
 
-[Applied storage cleanup](STORAGE_CLEANUP.md) and [bounded blade cache](BLADE_CACHE.md):
+[Applied storage cleanup](history/STORAGE_CLEANUP.md) and [bounded blade cache](BLADE_CACHE.md):
 active camera data399,328 ->158,468 bytes.
 Textured rotations and disabled attack images are removed; canonical text, compact
 names, shared blade frames and compressed inspection fixtures retain the same art.
 
-[CATALOG camera configuration](CONFIGURATION.md): `make camera-config` adds a paused
+Camera research builds (this paragraph and the next), not the campaign: the shipped
+battle has no perspective, fixed inspection, cinematic camera or textured turn (`fft.h`
+refuses `FFT_EXPLORATION` in a chapter build); its F1/F5 turns animate in native low poly,
+then show the destination's baked C2 view ([current/maps.md](current/maps.md)).
+[CATALOG camera configuration](history/CONFIGURATION.md): `make camera-config` adds a paused
 menu with two perspective choices: close/wide and textured/filled untextured mesh.
-Defaults are wide and textured. F1/F5 always animate in native160x100 low poly,
+That build's defaults are wide and textured. F1/F5 always animate in native160x100 low poly,
 with [live height contours](TURN_EDGES.md) for readable relief;
 textured rotations and their banks are retired. PC F4 opens the menu; APPS retains
 the turn list. The native interactive review and484-picture PC/TI check are under
 `x/config/`; the full tactical TI packaging limit
-is documented in that note. [Idle perspective preparation](PREFETCH.md) caches the
+is documented in that note. [Idle perspective preparation](history/PREFETCH.md) caches the
 selected front geometry cooperatively, preserves ISO buffers and reuses matching work
 on entry; `make camera-prefetch-check` measures the native CPU cost.
 
 **Current fixed-camera decision (2026-10-16):** keep close/wide inspection with direct
 entry, zoom switch and return. Automatic attack shots are disabled; combat stays ISO.
 Animated perspective travelling is retained only under `FFT_CAMERA_MOTION` for research.
-[F1/F5 rotation stays animated](ROTATION_LOWPOLY.md) using native low-poly intermediate
+[F1/F5 rotation stays animated](history/ROTATION_LOWPOLY.md) using native low-poly intermediate
 frames, then the textured destination; the direct-cut policy applies to perspective only.
-[Native textured F1/F5 experiment](NATIVE_TEXTURED_TURNS.md): `make turn-texture-bench`
+[Native textured F1/F5 experiment](history/NATIVE_TEXTURED_TURNS.md): `make turn-texture-bench`
 builds an integer affine mapper and compares the same angles against a flat detailed-mesh
 control. This is now a historical control, excluded from the active configuration package.
 `make turn-texture-opt-bench` checks a lossless pointer optimization and an optional
 80x25 moving-scenery concession: 4.93% / 26.31% less datasheet CPU respectively;
 these follow-up variants have no new TiEmu elapsed-time measurements.
-[Surface/visibility optimization](SURFACE_TURNS.md): `make turn-surface-bench`
+[Surface/visibility optimization](history/SURFACE_TURNS.md): `make turn-surface-bench`
 keeps the three textured angles at 80x50, merges compatible planar pairs and skips
 conservatively invisible faces. The native benchmark and optional 80x25 control
 include broad camera parity checks; measured emulator results are in that note.
-[40x100 moving scenery experiment](HORIZONTAL_TURNS.md): `make turn-horizontal-bench`
+[40x100 moving scenery experiment](history/HORIZONTAL_TURNS.md): `make turn-horizontal-bench`
 preserves vertical detail and native actors while stretching scenery columns fourfold;
 compares against the same optimized 80x50 geometry and textures.
-[80x25 textures versus native 160x100 low poly](TURN_COMPARISON.md):
+[80x25 textures versus native 160x100 low poly](history/TURN_COMPARISON.md):
 `make turn-comparison-bench`; the real TiEmu GIF preserves each side's playback
 speed, with the faster destination held until both finish.
-[Direct camera policy and PC/TI discrepancy](CAMERA_CUTS.md) explains the cause, native
+[Direct camera policy and PC/TI discrepancy](history/CAMERA_CUTS.md) explains the cause, native
 feature limits and reproducible checks (`make camera-cuts-demo`). Historical preview
 descriptions below do not override this decision or establish TI animation speed.
 
-[Target-centered attack camera](ATTACK_CAMERA.md): `make attack-camera-review`,
+[Target-centered attack camera](history/ATTACK_CAMERA.md): `make attack-camera-review`,
 `make attack-camera`, then `./fftcam_pc --scenario 65` (melee) or `--scenario 66` (Throw Stone).
 The historical PC exploration textures camera motion and settled views. Cinematic entry/return
 last 0.5 seconds each at the 20 FPS preview cadence; attack/damage stays accelerated.
 `[7]` toggles shots only in the explicit motion research build. Calculator packaging and texture performance remain outstanding.
-Previous [free perspective gameplay](WIDE_PLAY.md) was rejected; inspection remains paused.
+Previous [free perspective gameplay](history/WIDE_PLAY.md) was rejected; inspection remains paused.
 
-[Isometric contrast and height contours](ISOMETRIC_STYLE.md): `make isometric-style-review`
+[Isometric contrast and height contours](history/ISOMETRIC_STYLE.md): `make isometric-style-review`
 compares original scenery, perspective-style contrast and adaptive black/white ledge outlines
 in the actual PC game. Contrast + contours is the selected default. `[8]` cycles styles in the ordinary ISO menu/browse view. Original
 character art, canal tones and depth masks are retained. Contours are generated offline
 from visible geometric height boundaries; no per-frame edge processing or TiEmu test.
 
-Refined [close shoulder view](FIXED_SHOULDER.md): `make fixed`, then `fftfix(62)`.
+Refined [close shoulder view](history/FIXED_SHOULDER.md): `make fixed`, then `fftfix(62)`.
 Native 160×100 geometry, clearer materials/roof edges, closer Ramza and F5 for the opposite
-view. The latest [PC-only visibility proposal](PERSPECTIVE_REVIEW.md) selects dotted
+view. The latest [PC-only visibility proposal](history/PERSPECTIVE_REVIEW.md) selects dotted
 structures from their actual visible pixels and depth, preserving peripheral buildings.
 ALPHA (PC: V) cycles Auto / Solid / Dotted. Run `make fixed-review` for the animated
 comparison; visual approval is pending and this revision has no TI build or measurements.
-The previous [elevated wide camera](PERSPECTIVE_CAMERA.md) and
-[bounding-box cutaway](PERSPECTIVE_DASHED.md) results describe older revisions.
-[Animated water and MODE close/wide zoom](PERSPECTIVE_WATER.md) also include a fresh
+The previous [elevated wide camera](history/PERSPECTIVE_CAMERA.md) and
+[bounding-box cutaway](history/PERSPECTIVE_DASHED.md) results describe older revisions.
+[Animated water and MODE close/wide zoom](history/PERSPECTIVE_WATER.md) also include a fresh
 original-game enemy-placement audit and four-view GIFs. That revision's animation reaches the estimated
 32 FPS limiter once its visibility/pose caches are populated;
 the first view construction still stalls. GIFs, cycle measurements and limitations are
 documented in that note.
 
-[Original-resolution sprite review](PERSPECTIVE_SPRITES.md): `make fixed-original-sprites`
+[Original-resolution sprite review](history/PERSPECTIVE_SPRITES.md): `make fixed-original-sprites`
 compares the reduced isometric bank with direct source sampling, in four greys and original
 colours. This is a PC-only visual compositor using the renderer's actual poses and depth;
 it does not change the production sprite bank or provide new TI performance measurements.
 
-[Scenery texture review](PERSPECTIVE_TEXTURES.md): `make fixed-scenery-textures` maps the
+[Scenery texture review](history/PERSPECTIVE_TEXTURES.md): `make fixed-scenery-textures` maps the
 same ground/wall/roof artwork as the isometric view onto the perspective geometry, keeping
 the current TI character sprites and cutaway. PC-only flat/textured and filtering comparisons;
 calculator-side texturing and its performance remain unimplemented and unmeasured.
 `make fixed-texture-contrast` compares three offline contrast conversions in the same
 four cameras, with identical background sizes and no added runtime contrast pass.
-[Textured grey canal and smooth camera modes](PERSPECTIVE_MOTION.md): `make fixed-modes-review`
+[Textured grey canal and smooth camera modes](history/PERSPECTIVE_MOTION.md): `make fixed-modes-review`
 demonstrates direct close/wide entry, remembered zoom, entry/exit and smooth zoom changes
 on PC. `make fixed-scenery-bench-prepare` compares flat/textured scenery with characters
 in both. `make fixed-scenery-ti-benchmark` builds the TiEmu timer benchmark and validates
 the matching TI binary against those PC frames; cached replay is distinct from texturing.
-[Actual TiEmu FPS comparison](SCENERY_FPS.md): flat/textured cached scenery with actors
+[Actual TiEmu FPS comparison](history/SCENERY_FPS.md): flat/textured cached scenery with actors
 in both runs measures 32 FPS in two cameras and about 28.3–28.5 FPS in the others. Initial
 construction takes 1.7–4.4 seconds; texture projection itself remains offline.
 
-Optional exploration: [Ramza shoulder cameras](PERSPECTIVE.md), built with `make perspective`.
+Optional exploration: [Ramza shoulder cameras](history/PERSPECTIVE.md), built with `make perspective`.
 `fftp()` starts directly on Ramza; DIAMOND opens fixed, lateral or 360-degree inspection,
 with the battle paused and actors animated. `fft(61)` also starts directly on Ramza in the
 standard build. Measurements and reproducible GIFs are documented separately.
@@ -442,8 +446,8 @@ and never committed: without the disc the game does not build. `art.h` is ours a
   birthday and zodiac, the random items among those of the unit's level), then the stats
   computed from the raw ones, the job's multipliers and the equipment, in 32-bit integers
   (once per battle). Checked against the original: `RE_NOTES.md` § The battle's units.
-- **Rotation.** Three frames between two views, drawn at half resolution (80 x 50, doubled)
-  as polygons projected at 22.5, 45 and 67.5 degrees around the cursor tile, sorted by
+- **Rotation.** Three frames between two views, drawn at native 160 x 100 in the battle
+  (`FFT_TURN_LOWPOLY_NATIVE`, `fft.h`; other builds draw 80 x 50, doubled) as polygons projected at 22.5, 45 and 67.5 degrees around the cursor tile, sorted by
   depth (counting sort), only the faces towards the camera, units on top; the cursor tile stays
   where it was on screen and the camera eases back afterwards. The 45-degree entries of the
   sine table equal the cardinal projection exactly (6 x 256), so the last frame meets the
@@ -655,7 +659,7 @@ TI-89 by `-pack` later, as decided at milestone 13), plus `fftu` (55.3 KB), `fft
 unpacked view 52,320 bytes plus scene/work allocation 60,248 bytes (~113 KB of game buffers;
 full-screen Status and transparent character caches add ~15 KB to milestone 25, the second
 panel buffers and the tags 6.5 KB). Both blocks remain below the AMS 64 KB allocation limit. Earlier builds were checked in TiEmu (Titanium, `ti-run`, the four views archived
-at the transfer: attribute byte 3, see the `ti89-emulator` skill): the views, F5, a
+at the transfer: attribute byte 3, see the `ti89-emulator` skill's `references/transfers.md`): the views, F5, a
 selection with its rings (`x/emu_real.png`; packed views: `x/emu_zx0.png`, S, W, N and a
 selection, local; milestone 21's build: a Chemist's turn with its rings, `x/emu_m21.png`). The first version drew
 its own scenery on the calculator (24 KB program, 4 x 17 KB of RAM): start 1.6 s, walking
@@ -703,7 +707,7 @@ The historical motion-enabled attack-camera PC exploration uses original scenery
 cinematics, manual perspective entry/exit, close/wide zoom and F1/F5 turns. Build with
 `make attack-camera`, launch `./fftcam_pc --scenario 61`, and generate the GIFs with
 `make attack-camera-review`. This PC texture reference is not a TI mapper; details and
-headless TI scope are in `ATTACK_CAMERA.md`.
+headless TI scope are in `history/ATTACK_CAMERA.md`.
 
 Cinematic research transitions use ten samples in each direction (0.5 seconds each at the
 20 FPS preview cadence), while the attack stays accelerated. A rewarded shot lasts 55
@@ -714,31 +718,31 @@ path; `make attack-camera-check` checks the portable fixed-point path under head
 Current PC F1/F5 motion is twice as long (six intermediate angles); cinematic EXP/JP notices
 follow the attacker. ISO contours add 2,397 packed bytes over contrast alone across all four
 views, with no added production render-buffer RAM or per-frame contour work. Headless ZX0
-load timing adds 1.685 ms/view on average at 12 MHz; full measurements: `ISOMETRIC_STYLE.md`.
+load timing adds 1.685 ms/view on average at 12 MHz; full measurements: `history/ISOMETRIC_STYLE.md`.
 
 `make tiemu-camera-demo` prepares a bounded real-TI demonstration with automatic wide/close
 inspection and an enabled melee cinematic. It retains native actor/combat rendering,
 uses a compact ISO UI, and passes 470 PC/TI frame comparisons. Fixed inspection/attack
 backgrounds are textured offline; moving camera frames remain flat geometry on TI.
-Build/capture details: `TIEMU_CAMERA_DEMO.md`.
+Build/capture details: `history/TIEMU_CAMERA_DEMO.md`.
 
 Native camera audit: `make camera-audit` prepares a 13-case TiEmu timer program and checks
-468 timed PC/TI frames first. `CAMERA_AUDIT.md` distinguishes the PC-only moving textures,
+468 timed PC/TI frames first. `history/CAMERA_AUDIT.md` distinguishes the PC-only moving textures,
 the historical TI hold/switch, slow flat travelling geometry and cached fixed-view
 animation. These experimental camera effects are not a validated calculator release.
 The accepted fixed build now has animated low-poly F1/F5, direct close/wide inspection
-and ISO combat (`make turn-audit`, `make camera-cuts-demo`); see `ROTATION_LOWPOLY.md`.
+and ISO combat (`make turn-audit`, `make camera-cuts-demo`); see `history/ROTATION_LOWPOLY.md`.
 
 The banner/loot presentation follow-up is complete: text reveals twice as fast, shade
 wipes half as fast, `VICTORY!` displays in full, KO units visibly dissolve into loot,
 and crystals animate through eight source images. The existing depth/cover path is
 retained. `make events-check` compares 101 PC/native screens and replay budgets;
 `make events-review` creates PC preview GIFs. Rebuild/resend fftu and ffti with the
-program; costs, injection doors, native sizes and validation scope: [EVENTS.md](EVENTS.md).
+program; costs, injection doors, native sizes and validation scope: [history/EVENTS.md](history/EVENTS.md).
 
 The original data inventory, native ABI RAM breakdown, verified compression costs and
-lossless storage candidates are in [STORAGE_AUDIT.md](STORAGE_AUDIT.md); applied formats
-and current totals are in [STORAGE_CLEANUP.md](STORAGE_CLEANUP.md).
+lossless storage candidates are in [history/STORAGE_AUDIT.md](history/STORAGE_AUDIT.md); applied formats
+and current totals are in [history/STORAGE_CLEANUP.md](history/STORAGE_CLEANUP.md).
 `make storage-audit` reproduces the read-only audit without launching TiEmu or changing
 game asset formats; local disc-derived banks and the selected camera-review banks are required.
 
@@ -768,11 +772,11 @@ ids), from which `fftstory()` resumes; `fftstory(1)` starts a new game.
 Reach highlighting already persists in the scene cache. A follow-up skips
 visually unchanged ranges and batches overlapping background patches, reducing
 the measured large-range entry frames by 8.6–9.6% for 20 extra RAM bytes;
-warm-frame cost is unchanged. See [REACH_CACHE.md](REACH_CACHE.md).
+warm-frame cost is unchanged. See [history/REACH_CACHE.md](history/REACH_CACHE.md).
 The [exterior contour](REACH_CONTOUR.md) is selectable in CATALOG on Orbonne
 and campaign Gariland: **Move: dots** (default since 2026-12-06: a small outlined diamond
 at each tile's centre, the Move opening in 0.93M cycles against 1.46M) / **Move: full tiles**
 / **Move: contour**; the choice is kept in the save.
 It improves reach-entry CPU time while preserving exact movement rules.
-[Map workload profiles](MAP_COSTS.md) explain the animation cost difference and
+[Map workload profiles](history/MAP_COSTS.md) explain the animation cost difference and
 the corrected source tactical facing for Ramza at Orbonne.

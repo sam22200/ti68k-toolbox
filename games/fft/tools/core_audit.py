@@ -312,7 +312,7 @@ def build(disc_path, group, state=None, deployment_state=None):
                 port_envelope=dict(units=13,compact_tile_ids=256,tile_index_bits=8,
                                    count_bits=16,reserved_invalid_tile=None,
                                    policy='User-selected scope; see PORT_LIMITS.md and port_limits.py'),
-                blockers=['conditional encounter activation/lifecycle not fully traced; descriptor-driven13-unit storage is implemented (CORE_CAPACITY.md)',
+                blockers=['conditional encounter activation/lifecycle not fully traced; descriptor-driven13-unit storage is implemented (history/campaign/CORE_CAPACITY.md)',
                           '13-actor/256-node tactical adapters and original-MIPS solid/ceiling/headroom queries pass; full source upper-floor paths, ballistic/player targeting and raster cover/extrema remain pending (CORE_SURFACES.md)',
                           'four-status approximation; absent cast/Jump/performance/reaction mechanisms',
                           'persistent guests/dual weapons/monsters/conditional campaign events incomplete',

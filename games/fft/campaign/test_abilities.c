@@ -1,5 +1,9 @@
 // Shared source IDs and sixteen action bits, exercised through the real battle.
+#ifdef FFT_PROBE                        // the Gariland battle compiled once (../tools/probe_build.py)
+#include FFT_PROBE
+#else
 #include "gariland.c"
+#endif
 #include "../oracle.h"
 #include "../../../runtime/platform-sw/rt_sw.h"
 #include <assert.h>

@@ -33,10 +33,11 @@ static void bg_rows_c(const u8 *sl, u8 *bl, s16 rows, s16 words, u16 sh, u16 sb,
 
 #if !defined(SCENE_ASM) || defined(SCENE_TEST)
 // copy_view's rows: the camera's 160 pixels of one plane, from sh pixels into the source row
-static void cv_rows_c(const u8 *s, u8 *d, s16 rows, u16 sh, u16 stride)
+// (rows of d dpitch bytes apart: the screen's RT_PBYTES, or W->bg's 20 when it is kept)
+static void cv_rows_c(const u8 *s, u8 *d, s16 rows, u16 sh, u16 stride, u16 dpitch)
 {
     s16 k;
-    for (; rows > 0; rows--, s += stride, d += RT_PBYTES)
+    for (; rows > 0; rows--, s += stride, d += dpitch)
         for (k = 0; k < 5; k++)
             WR32(d, 2 * k, RD32(s, 2 * k) << sh | (u16)(RD16(s, 2 * k + 2) >> (16 - sh)));
 }
@@ -242,12 +243,13 @@ static void __attribute__((noinline)) outline_rows(const u8 *p, u8 *l, u8 *d, u8
 #define CV_MERGE "\teor.l\t%%d7,%%d6\n\tand.l\t%%d5,%%d6\n\teor.l\t%%d7,%%d6\n\tmove.l\t%%d6,(%%a1)+\n"
 #define CV_LONG "\tmove.l\t(%%a0)+,%%d7\n\trol.l\t%%d2,%%d7\n" CV_MERGE "\tmove.l\t%%d7,%%d6\n"
 #define CV_LONG_SW "\tmove.l\t(%%a0)+,%%d7\n\tswap\t%%d7\n\tror.l\t%%d4,%%d7\n" CV_MERGE "\tmove.l\t%%d7,%%d6\n"
-static void __attribute__((noinline)) cv_rows(const u8 *s, u8 *d, s16 rows, u16 sh, u16 stride)
+static void __attribute__((noinline)) cv_rows(const u8 *s, u8 *d, s16 rows, u16 sh, u16 stride, u16 dpitch)
 {
     if (rows <= 0) return;
     {   // (bound only here, as bg_rows)
     register const u8 *a0 asm("%a0") = s;
     register u8 *a1 asm("%a1") = d;
+    register u16 d1 asm("%d1") = (u16)(dpitch - 20);    // the screen row's rest (0: W->bg)
     register s16 d0 asm("%d0") = rows;
     register u16 d2 asm("%d2") = sh;
     register u16 d3 asm("%d3") = (u16)(stride - 20);    // the source row's rest
@@ -263,11 +265,11 @@ static void __attribute__((noinline)) cv_rows(const u8 *s, u8 *d, s16 rows, u16 
         "\tror.l\t%%d4,%%d7\n"
         CV_MERGE
         "\tadda.w\t%%d3,%%a0\n"
-        "\tlea\t10(%%a1),%%a1\n"
+        "\tadda.w\t%%d1,%%a1\n"
         "\tsubq.w\t#1,%%d0\n"
         "\tjbne\t1b\n"
         : "+a"(a0), "+a"(a1), "+d"(d0)
-        : "d"(d4), "d"(d3), "d"(d5)
+        : "d"(d4), "d"(d3), "d"(d5), "d"(d1)
         : "d6", "d7", "memory", "cc");
     return;
     }
@@ -280,11 +282,11 @@ static void __attribute__((noinline)) cv_rows(const u8 *s, u8 *d, s16 rows, u16 
         "\trol.l\t%%d2,%%d7\n"
         CV_MERGE
         "\tadda.w\t%%d3,%%a0\n"
-        "\tlea\t10(%%a1),%%a1\n"
+        "\tadda.w\t%%d1,%%a1\n"
         "\tsubq.w\t#1,%%d0\n"
         "\tjbne\t1b\n"
         : "+a"(a0), "+a"(a1), "+d"(d0)
-        : "d"(d2), "d"(d3), "d"(d5)
+        : "d"(d2), "d"(d3), "d"(d5), "d"(d1)
         : "d6", "d7", "memory", "cc");
     }
 }

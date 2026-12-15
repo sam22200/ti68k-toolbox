@@ -19,8 +19,11 @@ in [campaign/PORT_LIMITS.md](campaign/PORT_LIMITS.md); do not inherit the source
   substitute update count for elapsed time. A replan after acting gets no fresh
   turn pause. This exception does not relax player-menu/input feedback below.
 - **Input feedback is mandatory work on the first rendered frame.** Moving a
-  selector, opening/cancelling a range, removing an overlay and confirming a
-  choice must update the visible picture immediately. Do not queue cleanup
+  selector, cancelling a range, removing an overlay and confirming a choice must
+  update the visible picture immediately. Opening a range is the one exception
+  (the user's decision, 2026-12-15, on the shipped behaviour since 2026-12-02):
+  the reach is composed over a few frames and appears at once, never more than
+  six frames after the key (`fft.c` `PATCH_K`). Do not queue cleanup
   behind optional background work. Cache static geometry/stats; measure native
   warm input frames and cold transitions separately. PC speed is not evidence
   of calculator responsiveness.
@@ -150,7 +153,7 @@ in [campaign/PORT_LIMITS.md](campaign/PORT_LIMITS.md); do not inherit the source
   storing a new bitmap per heading. Title A/B remains a separate choice.
 
 Current defects, reproducers and validation limits are tracked in
-`campaign/QA_STATUS.md`. A passing logic test alone does not close a reported
+`history/campaign/QA_STATUS.md`. A passing logic test alone does not close a reported
 native latency or presentation defect.
 
 ## Magical prediction and target validity
@@ -205,7 +208,7 @@ native latency or presentation defect.
 ## Campaign prerequisites requested2026-11-12
 
 Before installed-route automation, resolve the user's list in
-[campaign/CAMPAIGN_PREREQUISITES.md](campaign/CAMPAIGN_PREREQUISITES.md).
+[history/campaign/CAMPAIGN_PREREQUISITES.md](history/campaign/CAMPAIGN_PREREQUISITES.md).
 ESC during a scenario scene must offer a safe confirmation; it must not silently
 quit to the title. A skip passes to the normal next stage. Any actual quit path
 needs No/Yes confirmation too. Keep the common choice renderer and both confirm

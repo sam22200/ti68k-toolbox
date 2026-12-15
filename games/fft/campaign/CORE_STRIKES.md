@@ -118,7 +118,7 @@ no new assembler was authored.
 
 The standard playtest bundle remains separate. Next: independent weapon hands
 and shared preview/AI before enabling Two Swords, further reaction families,
-then the remaining action/status/scheduler contracts in CORE_ROADMAP.md.
+then the remaining action/status/scheduler contracts in history/campaign/CORE_ROADMAP.md.
 Jump refinements stay deferred. This slice does not close L2/L3/content gates.
 
 ```sh

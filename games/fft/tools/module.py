@@ -164,7 +164,7 @@ def module(source, k, d):
                 # 'heap': its heap copy's bytes, up to surf_cold (surface_door.inc)
         import json
         f=dict(re.findall(r'(\w+) #(\d+)',lay[1]))
-        out={'image':len(image),'heap':addr.get('surf_cold',len(image)),'surf':addr['surf'],'surf_box':addr['surf_box'],'surf_pk':addr['surf_pk']}
+        out={'image':len(image),'heap':addr.get('surf_cold',len(image)),'surf':addr['surf'],'surf_box':addr['surf_box'],'surf_pk':addr['surf_pk'],'surf_job':addr['surf_job']}
         out.update({k:int(v) for k,v in f.items()})
         text=json.dumps(out,indent=1)+'\n'
         q=src.parent/'data/surface_layout.json'

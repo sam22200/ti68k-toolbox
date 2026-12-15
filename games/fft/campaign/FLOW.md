@@ -8,7 +8,7 @@
 candidates, not a replacement of the live FCJ4 group. Visual approval, complete
 native packaging/heap checks and hardware presentation remain separate gates.
 
-**Latest shared UI/placement follow-up:** [UNIT_CARD.md](UNIT_CARD.md). One
+**Latest shared UI/placement follow-up:** [history/campaign/UNIT_CARD.md](../history/campaign/UNIT_CARD.md). One
 configurable renderer serves deployment/management and battle HUD/Status,
 preserving existing cache schedules.29 campaign +18 opening/scene native replays
 retain every reference picture byte-for-byte. The overlay context signature now
@@ -129,6 +129,8 @@ camera movements. It does not establish a fix for the separate B06/B07 ghosts.
 
 ## Formats and storage
 
+- Current format: FSV9, 4,684 bytes (`save_types.h`; tigcc `sizeof(Save)`, 2026-12-15);
+  FSV2..8 migrate on load. The FSV3 entry below is its introduction's record.
 - `FSV3`: 3,138 bytes, `SaveUnit` still176 bytes. The old 3,110-byte prefix is
   unchanged except for the magic. The 28-byte tail contains big-endian gil,
   flow phase, encounter ID and up to five roster/world-coordinate/facing records.

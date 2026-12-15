@@ -1,7 +1,7 @@
 // scene_asm.inc's 68000 routines against their C versions, on the TI binary under ti-cycles:
 // fcopy against memcpy (every size up to 600, every alignment, the bytes around untouched) and
 // bg_rows against bg_rows_c (random shifts, rows, widths, strides), cv_rows against cv_rows_c
-// (every shift, both scene widths), glint_rows against glint_rows_c (random glints and cameras,
+// (every shift, both scene widths, both row pitches), glint_rows against glint_rows_c (random glints and cameras,
 // on and off the screen), fzero against memset (every size up to 300, the bytes around
 // untouched), panel_rows against panel_rows_c (random panels and rows), ui_text against
 // ui_text_c (random strings, fonts, colours, positions and limits), outline_rows against
@@ -81,8 +81,8 @@ void _main(void)
         u16 sb = (n & 1) ? 44 : 40, sh = n % 16, rows = 1 + rnd() % 40, w0 = rnd() % (sb / 2 - 10 - (sh != 0));
         fill(scene, sizeof scene); fill(ba, sizeof ba);
         for (i = 0; i < sizeof ba; i++) bb[i] = ba[i];
-        BENCH_BEGIN(5); cv_rows_c(scene + 2 * w0, ba + 2, (s16)rows, sh, sb); BENCH_END(5);
-        BENCH_BEGIN(6); cv_rows(scene + 2 * w0, bb + 2, (s16)rows, sh, sb); BENCH_END(6);
+        BENCH_BEGIN(5); cv_rows_c(scene + 2 * w0, ba + 2, (s16)rows, sh, sb, n & 2 ? 20 : 30); BENCH_END(5);
+        BENCH_BEGIN(6); cv_rows(scene + 2 * w0, bb + 2, (s16)rows, sh, sb, n & 2 ? 20 : 30); BENCH_END(6);
         for (i = 0; i < sizeof ba; i++) diffs += ba[i] != bb[i];
         trials++;
     }
