@@ -28,7 +28,7 @@ in shape and must simply be rebuilt against the new key.
 measurements are quoted throughout these documents and were taken on that core,
 so the24 extra zone bytes are not reflected in them. The full pilot route and
 `--combat auto` pass on the new groups, PC and sanitizers.
-[Installed RAM and promotion](INSTALLED_RAM_ABI99.md) records the cold
+[Installed RAM and promotion](../history/campaign/INSTALLED_RAM_ABI99.md) records the cold
 fragmentation fix and actual Titanium free/max measurements.
 `make core-contract-check` uses this release; new package builds default to
 `x/build-packages`, preserving old proof groups. The pilot is not full Chapter I;
@@ -42,7 +42,7 @@ PC and sanitizers, with one complete matching68000 Gariland fight. Matching
 ABI97 groups use a shared graphics/Save-reader block; real private Titanium
 launch/return and archived Save/Continue pass. The measured1504-byte Gariland
 free RAM is not the deferred16KiB target or future-map certification. See
-[HANDOVER.md](HANDOVER.md) for current packages and remaining content gates.
+[history/campaign/HANDOVER.md](../history/campaign/HANDOVER.md) for current packages and remaining content gates.
 [PC/TI save exchange](SAVE_TRANSFER.md) preserves all4684 FSV9 bytes in both
 directions; raw PC `.state` snapshots remain platform-specific. These checks
 use logs/state dumps and preserve the user's live emulator.
@@ -54,14 +54,14 @@ frozen reports/one-shot collection; separate cap255 stock, actual battle exit
 persistence and common half-price Fur Buy/Sell. FSV9/4684 migrates FSV2..8.
 The pilot retains original II/III locks. Matching private ABI96 release groups,
 PC/sanitizer flows, selected native evidence and current RAM limitations are
-in [HANDOVER.md](HANDOVER.md), `x/town-complete/`. Nothing was installed in the
+in [history/campaign/HANDOVER.md](../history/campaign/HANDOVER.md), `x/town-complete/`. Nothing was installed in the
 live emulator. The older dated delivery notes below are historical; follow
-[CHAPTER1_READINESS.md](CHAPTER1_READINESS.md) for the remaining chapter route,
+[history/campaign/CHAPTER1_READINESS.md](../history/campaign/CHAPTER1_READINESS.md) for the remaining chapter route,
 content and release work. The16KiB target remains unpassed.
 
 Current step (2026-11-22): [the playable pilot Bar](BAR_SERVICE.md).
 The actual adult-monster placement/Save/battle/results flow is delivered
-([HANDOVER.md](HANDOVER.md)); the older type3-veto queue is obsolete.
+([history/campaign/HANDOVER.md](../history/campaign/HANDOVER.md)); the older type3-veto queue is obsolete.
 The user accepted portrait contrasts C/D/C/D: Shopkeeper114, Guildmaster115,
 Fur Merchant116 and Bar owner117. The active FSK4 bank now has the first three;
 the playable Bar uses the fourth, selected reader A (black text on grey), and the same campaign continuation cue,
@@ -77,7 +77,7 @@ verifies all six Chapter I rumor lifetimes against original events, with actual
 four-stage input/scroll/reentry and one selected native long-title case; the
 shipping pilot's pictures and three topics stay exact. Later scene flag bindings
 belong to campaign authoring. Next are Propositions and Fur stock/migration
-before extraction, as [Chapter I readiness](CHAPTER1_READINESS.md) requires.
+before extraction, as [Chapter I readiness](../history/campaign/CHAPTER1_READINESS.md) requires.
 
 Latest delivery (2026-11-20): [a town's services and a field's encounters](TOWN_SERVICES.md).
 The world map's towns and castles open a Shop and a Soldier Office; a field rolls
@@ -154,7 +154,7 @@ chapter FGO1 strips use the production renderer. Repeated result saves retain
 new bag loot and consume collected receipts once. ABI90/Work29314, FSV5/FCD5
 unchanged; PC/sanitizers and selected native action/binding/budget checks pass.
 Input61317/headroom3619, matching pilot705830 transport bytes. Current frame/
-RAM measurements and private groups: HANDOVER.md / `x/objectives/`.
+RAM measurements and private groups: history/campaign/HANDOVER.md / `x/objectives/`.
 Authored guests, chains with Save, choices and the breeding/Bar/Fur Shop queue
 remain before campaign extraction. The16KiB RAM/installed-peak gate remains open.
 
@@ -173,14 +173,14 @@ unchanged Sweegy trace/save semantics and13-actor frame budgets. Monster KO
 poses, objectives and authored guest/chain/choice content remain ahead of route
 automation. Install matching groups; old88 measurements below are historical.
 
-Previous scene/save delivery (2026-11-13): [safe scene skipping and permanent stats](SCENE_SAVE_FIXES.md).
+Previous scene/save delivery (2026-11-13): [safe scene skipping and permanent stats](../history/campaign/SCENE_SAVE_FIXES.md).
 ESC confirms Skip scene? in both scene implementations; the common box is
 user-approved. Brave/Faith keep one quarter of net battle changes. ABI88,
 Work29308, input57275/headroom7661, zone8698; matching private pilot groups total
-697815 transport bytes. [Other requested prerequisites](CAMPAIGN_PREREQUISITES.md)
+697815 transport bytes. [Other requested prerequisites](../history/campaign/CAMPAIGN_PREREQUISITES.md)
 remain ahead of installed-route automation.
 
-Current planning checkpoint (2026-11-12): [Chapter I archive budget](CHAPTER1_ARCHIVE_PLAN.md).
+Current planning checkpoint (2026-11-12): [Chapter I archive budget](../history/campaign/CHAPTER1_ARCHIVE_PLAN.md).
 Host-only projection1869336 bytes against2163895 allowance,294559 planning
 margin. Full content is not assembled. Per the user, difficult RAM recovery is
 deferred;16KiB remains unverified. The user campaign prerequisites now precede
@@ -193,11 +193,11 @@ approved the two-pixel old range-overflow correction. Installed diagnostic free
 14058 bytes still leaves the16KiB gate open. Private pilot groups total696764
 transport bytes; full Chapter I content/peak certification remain separate.
 
-Previous RAM follow-up (2026-11-12): [bounded grayscale target](CORE_RAM_MARGIN.md).
+Previous RAM follow-up (2026-11-12): [bounded grayscale target](../history/campaign/CORE_RAM_MARGIN.md).
 Net production saving1692 bytes, identical visible output, true TTPack input57731/
 headroom7205. Private instrumented Titanium free9606;16KiB readiness remains open.
 
-Current monster integration (2026-11-12): [Sweegy combat/save replays](CHAPTER1_MONSTER_BATTLE.md).
+Current monster integration (2026-11-12): [Sweegy combat/save replays](../history/campaign/CHAPTER1_MONSTER_BATTLE.md).
 Three complete PC/sanitizer fights exercise13 actors on the original terrain;
 fixed-unit innate Float and rewards outside Gariland are repaired. One selected
 68000 initialization/save check passes; no full TI sweep or emulator run.
@@ -219,7 +219,7 @@ replay averages; scene picture buffers save7200/12000 RAM bytes. Follow the note
 cache, allocation, packed-panel testing and budget rules. Rebuild an ABI79
 core once; later content-only packages keep the matching core byte-identical.
 
-Previous storage checkpoint (2026-11-07): [Shared identities and module factorization](CORE_FACTORIZATION.md).
+Previous storage checkpoint (2026-11-07): [Shared identities and module factorization](../history/campaign/CORE_FACTORIZATION.md).
 ABI78/348, FCP2/FMG3/FCD4;46 shared portraits and510 shared names preserve every
 reviewed use. The packed package is611132 bytes/44 variables; controlled rebuilt
 baseline622372, net-11240. Module shards55616/61352/55200, zone8690; Unit112,
@@ -262,10 +262,10 @@ five allocations remain. Actual input64897 leaves39 bytes;25 images in three
 shards.626 focused PC/sanitizer/68000 checks and22 unique regression suites
 pass.201 generic actions/78 RSM remain complete; wider interactions and the
 subsequent TI stabilization/release delivery stay open. See the linked scope
-and HANDOVER.md before continuing; preserve live TiEmu, standard groups and
+and history/campaign/HANDOVER.md before continuing; preserve live TiEmu, standard groups and
 protected save/proof bytes AND dates.
 
-**Current integration — physical weapon formulas, 2026-11-05:** [CORE_WEAPON_FORMULAS.md](CORE_WEAPON_FORMULAS.md).
+**Current integration — physical weapon formulas, 2026-11-05:** [history/campaign/CORE_WEAPON_FORMULAS.md](../history/campaign/CORE_WEAPON_FORMULAS.md).
 Source PA/Speed, Brave, MA, variable and mixed-stat weapon bases now feed
 Attack/Charge, previews/AI and responses. Ordinary guns71..73 use WP squared,
 with guards before their evade bypass. Variable power precedes critical RNG;
@@ -893,7 +893,7 @@ producers, remaining magic/status/RSM/campaign/formats/tools/full budgets remain
 open; core is incomplete. Next healing/resurrection batch8; Jump deferred.
 Preserve live TiEmu/standard group/saves and gallery bytes AND dates.
 
-**Previous family-batch checkpoint —2026-10-29:** [CORE_OFFENSIVE_MAGIC.md](CORE_OFFENSIVE_MAGIC.md).
+**Previous family-batch checkpoint —2026-10-29:** [history/campaign/CORE_OFFENSIVE_MAGIC.md](../history/campaign/CORE_OFFENSIVE_MAGIC.md).
 Retail casts are now enabled: Fire4/Bolt4/Ice4, Meteor and ten offensive summons,
 through one source-field classifier and the existing approved area pipeline.
 1290 PC/sanitizer/68000 checks08E75784 exercise all14 production records, real
@@ -1031,7 +1031,7 @@ and reviewed per-target/empty presentation, with a resident budget first. Broade
 families and C07/L4 frame/residency remain open. Jump deferred; standard group/
 live TiEmu/gallery bytes and dates untouched.
 
-**Historical archive-bank checkpoint —2026-10-27:** [CORE_BANKS.md](CORE_BANKS.md).
+**Historical archive-bank checkpoint —2026-10-27:** [history/campaign/CORE_BANKS.md](../history/campaign/CORE_BANKS.md).
 FMB3 splits the same13 images into33772/31234 archived bytes; one6204-byte execution
 zone remains. All image code is unchanged except ABI28 signature62790/ModCtx364.
 Startup validates both ranges/export token before execution; six bad/missing/mixed
@@ -1145,7 +1145,7 @@ Private490371 (+1570), packed input64845/headroom91;28 non-code banks unchanged.
 Pure math stays resident; cold pickup moves to PARTY6. Broader targeting,
 weapon procs/elements, action/status families and combined residency remain
 open. Jump stays deferred; standard group/live TiEmu untouched. Earlier dated
-checkpoints below are historical; see CORE_ROADMAP.md for current priorities.
+checkpoints below are historical; see history/campaign/CORE_ROADMAP.md for current priorities.
 
 **Historical hands checkpoint —2026-10-26:** [CORE_HANDS.md](CORE_HANDS.md).
 Ordinary supported Two Swords and dual Counter now use independent hands;
@@ -1254,11 +1254,11 @@ banks, accepted Status/range views preserved; packed input64825/headroom111.
 advance L2 actions/statuses; defer Jump refinements.** Full L1 and production
 readiness remain open; standard group/live TiEmu are unchanged.
 
-**Current consolidated roadmap:** [CORE_ROADMAP.md](CORE_ROADMAP.md). L1 is
+**Current consolidated roadmap:** [history/campaign/CORE_ROADMAP.md](../history/campaign/CORE_ROADMAP.md). L1 is
 advanced but incomplete; L2/L3 still require major rules work, and L4 production
 gates remain open. Dated checkpoint notes below retain their historical scope.
 
-**Resident capacity / actor-column checkpoint —2026-10-25:** [CORE_RESIDENT.md](CORE_RESIDENT.md).
+**Resident capacity / actor-column checkpoint —2026-10-25:** [history/campaign/CORE_RESIDENT.md](../history/campaign/CORE_RESIDENT.md).
 SAVE is split from encounter/party initialization (new PARTY image); unchanged
 Status keys now run in SCREENS. ABI6/nine FMB2 images reduce the reserved zone
 6074→5734. Wider-cost search is now linked by default, with unchanged Work/State/
@@ -1273,15 +1273,15 @@ remain next. Standard group and live TiEmu are unchanged.
 **Latest test build —2026-10-23:** Gariland now offers1px/2px scenery edges in
 MODE (CATALOG remains available): select Edges and press ENTER/2nd. Default1px,
 both retained for actual user testing. Orbonne has no2px candidate. Perspective
-is explicitly outside the game under experiments. See [EDGE_WIDTH.md](EDGE_WIDTH.md).
+is explicitly outside the game under experiments. See [history/campaign/EDGE_WIDTH.md](../history/campaign/EDGE_WIDTH.md).
 
-**Title A/B and QA follow-up —2026-10-23:** [QA_TITLE_FOLLOWUP.md](QA_TITLE_FOLLOWUP.md) records the normal-start memory failure reproduced on private Titanium and the corrected packed path reaching Agrias, plus native Continue/Data2. Academy pan clamping, shortcut99 joining the full Gariland/map route, and the first-frame premature-victory fix are implemented. Serif title/result reveals and1px/2px scenery are marked review candidates. A/B remain isolated; campaign perspective is explicitly still absent and B06/B07 remain open.29 campaign +18 opening/chapel native replays,18 current/A and29 B title cases and split native flow checks pass.
+**Title A/B and QA follow-up —2026-10-23:** [history/campaign/QA_TITLE_FOLLOWUP.md](../history/campaign/QA_TITLE_FOLLOWUP.md) records the normal-start memory failure reproduced on private Titanium and the corrected packed path reaching Agrias, plus native Continue/Data2. Academy pan clamping, shortcut99 joining the full Gariland/map route, and the first-frame premature-victory fix are implemented. Serif title/result reveals and1px/2px scenery are marked review candidates. A/B remain isolated; campaign perspective is explicitly still absent and B06/B07 remain open.29 campaign +18 opening/chapel native replays,18 current/A and29 B title cases and split native flow checks pass.
 
-**Package memory check —2026-10-23:** [PACKAGE_CHECK.md](PACKAGE_CHECK.md) records an isolated Titanium run. Plain archived map/management retained36550bytes under the supervisor; packed stubs reduce that pair to2020bytes. Deployment → battle → map/management twice → battle passes, with repeated returns stable at186980bytes free and the second battle visibly playable. The pre-title candidate group is452879bytes. Title-enabled full packaging/presentation and B06/B07 remain open; no live session or real save was changed.
+**Package memory check —2026-10-23:** [history/campaign/PACKAGE_CHECK.md](../history/campaign/PACKAGE_CHECK.md) records an isolated Titanium run. Plain archived map/management retained36550bytes under the supervisor; packed stubs reduce that pair to2020bytes. Deployment → battle → map/management twice → battle passes, with repeated returns stable at186980bytes free and the second battle visibly playable. The pre-title candidate group is452879bytes. Title-enabled full packaging/presentation and B06/B07 remain open; no live session or real save was changed.
 
 **Title/three-save candidate —2026-10-23:** see [TITLE.md](TITLE.md). Source PS1 title art, New Game/Continue, shared animated hand and three isolated slots are implemented. Legacy saves are preserved/imported explicitly; overwrite defaults to Return.18 title PC/68000 cases and the88-assertion battle flow on slot2 pass.29 campaign +18 opening/scene replays retain all139 reference PNGs. Requested work order is2(package),1(QA/title),4(core mechanisms). Review images are under `x/qa/title/review-1`; final title packaging/presentation awaits the visual verdict.
 
-Shared portrait/stat presentation: [UNIT_CARD.md](UNIT_CARD.md). Formation,
+Shared portrait/stat presentation: [history/campaign/UNIT_CARD.md](../history/campaign/UNIT_CARD.md). Formation,
 deployment, management headers, battle HUD and battle Status now use configurable
 layouts of one renderer, retaining the existing caches and pictures. The new
 Status callback changes the module-context ABI: rebuild core and `ffbm` together.
@@ -1304,7 +1304,7 @@ replaced in the user's live TiEmu. Do not mix new individual banks into it.
 
 Previous review: [all eight Charges and long action lists](CHARGE.md),
 FCJ4 banks. Five-row scrolling is approved; its requested above/below indicators
-await review. Remaining core work is listed in [CORE_STATUS.md](CORE_STATUS.md).
+await review. Remaining core work is listed in [history/campaign/CORE_STATUS.md](../history/campaign/CORE_STATUS.md).
 At the user's request,
 `x/fftcampaign.89g` is now a matching FCJ4 review package (33 variables,
 430,593 bytes) for manual TiEmu testing; the FCJ3 measurements below describe
@@ -1395,7 +1395,7 @@ restrictions preserved. F1/F5 changes units, SHIFT goes back, ESC saves/exits.
 The clarified Change Job screen has no diamond or gray floor bars; Formation uses a thicker floor
 diamond and no gray floor lines. Its refined picture still needs review. `ffmg` remains FMG2,41,231bytes; its41 sprites use neutralSHP11. Ability
 names/lists/costs still come from FCJ5 `ffcj`. All other rule families remain listed
-in CORE_STATUS.md; showing a learned passive does not implement its battle effect.
+in history/campaign/CORE_STATUS.md; showing a learned passive does not implement its battle effect.
 
 **The unit sheet** (`manage.c`, redesigned with the user on 2026-11-22 against the
 original's own screens, captured with `tools/psxrun.py` and a player's memory card).
@@ -1640,4 +1640,4 @@ TI_STATE=fftcore ti-emu restart <short path>/ffsave.89y   # 0.0 s, it is 3,300 b
 NOT the same failure: both answer `"OTH"` to `getType` when they are installed.
 Read that message as "no save" only after checking the banks are there.
 
-Cutting the takes together: `ti89-emulator` § Cutting several captures into one reel.
+Cutting the takes together: `ti89-emulator` skill, `references/capture.md` § Cutting several captures into one reel.

@@ -155,7 +155,7 @@ MENUS = dict(fx_water=WATER, fx_weather=WEATHER)
 BY_ID = {k: {i[0]: dict(zip(FIELDS, i)) for i in lst} for k, lst in MENUS.items()}
 MENU_FR = dict(fx_water='Eau', fx_weather='Météo')
 LIMIT = round(PEAK_FREE * 0.8)  # what a proposal may cost: the peak's margin less 20 % for the estimate
-# A surface effect needs the map's masks per view (campaign/WATER_MASK_DEPTH.md):
+# A surface effect needs the map's masks per view (history/campaign/WATER_MASK_DEPTH.md):
 # - WATER (and its shore) is not stored: the battle draws it from the tile table and the view's
 #   depth with the reach rings' routine, ~4.9 KB of RAM for the window, refreshed on camera moves
 #   from a queue spread at 130k a frame. 0 bytes of archive.

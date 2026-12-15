@@ -12,7 +12,7 @@ This document supplies both. Nothing here implements an effect; it prices one.
 
 **300 KB does not fit, and the catalogue does not need it.**
 
-[CHAPTER1_ARCHIVE_PLAN.md](CHAPTER1_ARCHIVE_PLAN.md) leaves a planning margin of
+[history/campaign/CHAPTER1_ARCHIVE_PLAN.md](../history/campaign/CHAPTER1_ARCHIVE_PLAN.md) leaves a planning margin of
 **294,559 bytes** (2,700,000 allowance, less the 131,072 reserve, less the
 405,033 current core). Spending 307,200 on effects puts Chapter I **12,641 bytes
 over**; even reading the ceiling as 300,000 bytes it is 5,441 over.
@@ -45,9 +45,9 @@ already allows it.
 
 | Budget | Available | Estimated need | Source |
 |---|---:|---:|---|
-| Archive | 294,559 B | ~12,600 B | `CHAPTER1_ARCHIVE_PLAN.md` |
+| Archive | 294,559 B | ~12,600 B | `history/campaign/CHAPTER1_ARCHIVE_PLAN.md` |
 | Module execution zone (code) | 9,510 B | ~6,000 B | `campaign/data/modules.h` |
-| Free installed RAM, 13 units | **436 B** | ~224 B | `INSTALLED_RAM_ABI99.md` |
+| Free installed RAM, 13 units | **436 B** | ~224 B | `history/campaign/INSTALLED_RAM_ABI99.md` |
 | Frame budget during an action | 96,576 cy | ~11,660 cy | measured below |
 
 Three consequences the spec could not know:
@@ -66,7 +66,7 @@ on the following frames, since that copy is reused while the camera stands still
 
 **The spec's plane size is wrong for this build.** It assumes 3,840 bytes a plane
 and 7,680 for two. This build uses `RT_DRAW_ROWS=100`: **3,000 a plane, 6,000 for
-two** ([CORE_RAM_MARGIN.md](CORE_RAM_MARGIN.md)). That is exactly the check the
+two** ([history/campaign/CORE_RAM_MARGIN.md](../history/campaign/CORE_RAM_MARGIN.md)). That is exactly the check the
 spec asks the reader to make.
 
 ## The focus layer, measured

@@ -27,7 +27,7 @@ the host, a shared archive bank and ordinary strings. Retain vector outlines
 only when arbitrary heights justify a bounded rasterization step. Reveal the
 composed cached line with a moving horizontal clip/brightness edge; do not
 rasterize vector paths every animation frame. FFT's proposal and size scope
-are documented in `games/fft/campaign/UI_SIZE_STUDY.md`.
+are documented in `games/fft/history/campaign/UI_SIZE_STUDY.md`.
 
 The portable bitmap implementation now lives in `bitmap_font.c/.h`, with its
 offline builder in `bitmap_font.py`; see `BITMAP_FONT.md`. FFT's shared glyph

@@ -12,7 +12,7 @@ The current state of every effect and combo, with its measures, is in
 
 ## What is decided
 
-- Masks are never stored (`WATER_MASK_DEPTH.md`): water and terrain zones are rebuilt
+- Masks are never stored (`history/campaign/WATER_MASK_DEPTH.md`): water and terrain zones are rebuilt
   from the view's depth and the tile table. Zone effects freeze while the camera
   scrolls; water and terrain freeze during a spell and lend their RAM to `MOD_FX`.
 - The effects draw after the scene's copy (`screen_scene`, `fft.c`), before the units,

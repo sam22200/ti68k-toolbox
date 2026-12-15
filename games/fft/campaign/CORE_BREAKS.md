@@ -54,4 +54,4 @@ assertions, AE26B19D.
 ## Budget
 
 Resident +~120 bytes, zone 8246 (+14, the evaluator copies). Production
-headroom 185 after the chapter-loading relocation (CORE_ROADMAP.md).
+headroom 185 after the chapter-loading relocation (history/campaign/CORE_ROADMAP.md).

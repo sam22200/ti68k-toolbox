@@ -107,7 +107,7 @@ pointer/layout/binding contract and banner rasterization/budget. PC uses the
 full `game_update` exit; the native receipt carrier retains Work deliberately
 for the repeated-save assertion. No broad combat sweep or TiEmu session.
 Final measured layouts, frame costs, package key and evidence are recorded in
-HANDOVER.md and `x/objectives/verification.json`. The16KiB RAM/installed-peak
+history/campaign/HANDOVER.md and `x/objectives/verification.json`. The16KiB RAM/installed-peak
 gate remains open; difficult recovery is still deferred.
 
 ```sh
@@ -125,4 +125,4 @@ ones. Approval is recorded and only its Decision marker was cleared.
 
 Next: authored guest/chain-with-Save integration, story choices, then the full
 remaining prerequisite queue. [Breeding, Bars/rumors/Propositions and the Fur
-Shop](CAMPAIGN_SIDE_SYSTEMS.md) remain required before campaign extraction.
+Shop](../history/campaign/CAMPAIGN_SIDE_SYSTEMS.md) remain required before campaign extraction.

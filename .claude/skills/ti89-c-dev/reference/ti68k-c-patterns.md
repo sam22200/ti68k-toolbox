@@ -19,7 +19,7 @@ plane after the plane-switch wait; the ordinary GrayDBuf path is unchanged.
 FFT's runtime opt-in `RT_DRAW_ROWS=100` saves1688 allocated bytes; guarded PC/
 sanitizer/68000 output agrees and one isolated Titanium run checks grayscale,
 keyboard rotation and heap cleanup. Full-plane PC diagnostic reads also need
-the bounded size. Scope and remaining RAM gate: `games/fft/campaign/CORE_RAM_MARGIN.md`.
+the bounded size. Scope and remaining RAM gate: `games/fft/history/campaign/CORE_RAM_MARGIN.md`.
 
 **TTPack size reporting (packed-header checked):** its input includes the
 two-byte variable length word. A raw `.89z` varsize57729 produces packed input
@@ -42,7 +42,7 @@ two retain their length and one shrinks6 bytes. Controlled preprocessed rebuilds
 with only that declaration removed reproduce all three previous images exactly.
 Source logic/sizeof equality does not prove binary identity. Compare actual
 affected image bytes and validate their callers; do not describe a size-only
-comparison as unchanged code. See `games/fft/campaign/CORE_HEADROOM.md`.
+comparison as unchanged code. See `games/fft/history/campaign/CORE_HEADROOM.md`.
 
 **Runtime data length (verified headlessly and in TiEmu, FFT affine textures):**
 `rt_file(name, &size)` on TI reports the AMS variable's payload length including the
@@ -350,7 +350,7 @@ This changes asset colours, not the calculator's LCD contrast register.
    1/50/96 percentiles excluding sky/black cutaway sides, after mild offline texture
    filtering, leave 4.0% white there. Most scenery uses the middle greys; actors keep
    their contrast. Four packed views cost only +3 B, with unchanged depths/masks,
-   RAM and ordinary average cycle counts. See `games/fft/opening/BENCHMARK.md`.
+   RAM and ordinary average cycle counts. See `games/fft/history/opening/BENCHMARK.md`.
    The subsequent Orbonne contour/water/animation fix costs +4,421 archive bytes
    and +2 RAM bytes. Do not reuse the colour-only timing/size result for it.
 2. **Treat materials separately.** Applying the dry-surface contrast to FFT's canal made
@@ -410,9 +410,9 @@ pixels stay inside the geometry mask. Compare at 160x100 and check water, crowde
 dark roofs, sprite outlines and occluded ledges. Pack/decode the complete production
 asset, not just its colour preview, to measure real storage/load overhead.
 
-Source recipe: [FFT style notes](../../../../games/fft/ISOMETRIC_STYLE.md),
+Source recipe: [FFT style notes](../../../../games/fft/history/ISOMETRIC_STYLE.md),
 [`isometric_style.py`](../../../../games/fft/tools/isometric_style.py) (`ledges`, `outline`,
-`prepare_iso`), [bounded TiEmu capture](../../../../games/fft/TIEMU_CAMERA_DEMO.md).
+`prepare_iso`), [bounded TiEmu capture](../../../../games/fft/history/TIEMU_CAMERA_DEMO.md).
 
 ### Double buffering with GrayDBuf (preferred for grayscale games)
 
@@ -844,7 +844,7 @@ while (running) {
   free/max430 bytes, returning every battle allocation. Host malloc and the
   cycle runner did not reproduce this AMS fragmentation. Validate both total
   and largest free block; do not infer successful cold replacement from totals.
-  Evidence: `games/fft/campaign/INSTALLED_RAM_ABI99.md` and `x/wide-ram/`.
+  Evidence: `games/fft/history/campaign/INSTALLED_RAM_ABI99.md` and `x/wide-ram/`.
 - **Cleanup that always runs**: wrap the game in `TRY … FINALLY … ENDFINAL` (`error.h`, with `#define ENABLE_ERROR_RETURN`) so
   `GrayOff()`, vector and timer restores run even when a ROM call throws (memory error…).
   **Verified** (`experiments/errors/tryfin.c`, HW3): an AMS error thrown while grayscale is on runs
@@ -1125,7 +1125,7 @@ mixing. Keep stat calculations resident and do not evict an executing overlay.
 TTPack's first two bytes are a little-endian input length, then TP magic (checked
 with a known100-byte pack). FFT's new report records64831 input bytes/105 margin
 separately from compressed code size; its raw TI payload is64829 bytes because
-the packed input includes the length word. Scope: `games/fft/campaign/CORE_RESIDENT.md`.
+the packed input includes the length word. Scope: `games/fft/history/campaign/CORE_RESIDENT.md`.
 
 ### GCC4TI packed output paths (2026-11-04)
 
@@ -1168,7 +1168,7 @@ input and cold cycles: in this build private package-27 bytes, resident input+62
 Work/save/five allocations. Native130 parser cases,112 exact old-context byte
 checks/26 cold+26 warm preloads and6 failure-before-execution startups pass;
 13 image bodies differ only by ABI. Not a TiEmu or hardware peak-memory claim.
-Details and reproduction: games/fft/campaign/CORE_BANKS.md.
+Details and reproduction: games/fft/history/campaign/CORE_BANKS.md.
 
 
 ### TTPack output paths (host verified, 2026-11-05)
@@ -1224,7 +1224,7 @@ Exact portrait/name pooling can use direct archived pointers and tiny ID
 indexes. Current FCP2 uses46 unique portraits for61 reviewed uses and510 names;
 all bytes agree with the original records. Native validators must reject odd
 word-directory offsets before any native word read. No expansion heap is needed.
-Details and measured limits: `games/fft/campaign/CORE_FACTORIZATION.md`.
+Details and measured limits: `games/fft/history/campaign/CORE_FACTORIZATION.md`.
 
 ### Immutable archive colours instead of row backups (FFT, 2026-11-12)
 

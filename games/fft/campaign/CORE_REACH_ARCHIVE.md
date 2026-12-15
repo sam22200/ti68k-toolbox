@@ -16,7 +16,7 @@ The planes are raw precisely because three consumers reach into them at random:
 rows, and `ring_into_scene` reads three words of one row. A single compressed
 stream serves none of the last two without a pristine 2*SC_PLANE copy in RAM --
 16,160 bytes wanted against 9,606 free and a 9,600-byte largest block
-([CORE_RAM_MARGIN.md](CORE_RAM_MARGIN.md)), so it does not fit. A band is an
+([history/campaign/CORE_RAM_MARGIN.md](../history/campaign/CORE_RAM_MARGIN.md)), so it does not fit. A band is an
 independent stream: a row costs one band decode, and the measured cost is a cache
 question, not a throughput one.
 
@@ -156,7 +156,7 @@ build, so nothing the checks cover moved; `make packages` ships the core at
 cycles, no behaviour change, but only 1,926 bytes of free RAM left. Not taken --
 the ordering gives more for 256 bytes. Eight slots never fitted anyway: 10,240
 bytes is over the 9,600-byte largest block
-([CORE_RAM_MARGIN.md](CORE_RAM_MARGIN.md)), and with the markers sorted the
+([history/campaign/CORE_RAM_MARGIN.md](../history/campaign/CORE_RAM_MARGIN.md)), and with the markers sorted the
 cache is no longer what limits the frame.
 
 ## Clipping the rings to the 160x100 window (measured, 2026-12-02)
@@ -544,7 +544,7 @@ unchanged to within the noise. The screen checksum is identical at every step:
 
 # Reach colours in the archive (2026-11-12)
 
-This follows [bounded grayscale](CORE_RAM_MARGIN.md). The production battle now
+This follows [bounded grayscale](../history/campaign/CORE_RAM_MARGIN.md). The production battle now
 restores reach rows directly from immutable archive colours. Native Work drops
 8,182 bytes and resident input drops456: **8,638 bytes saved together**.
 The16KiB free-RAM gate remains open. Evidence lives in
@@ -670,7 +670,7 @@ entry/leak or worst-flow peak certification is claimed by this one run.
 
 Follow-up user decision (2026-11-12): a bounded audit selected no simple extra
 roughly2KiB saving; defer further difficult RAM refactoring and proceed.
-[Archive planning](CHAPTER1_ARCHIVE_PLAN.md) now provides a reproducible host-only
+[Archive planning](../history/campaign/CHAPTER1_ARCHIVE_PLAN.md) now provides a reproducible host-only
 projection. The16KiB target and production installed peak/contiguous/reentry
 certification remain open. Next is the installed chapter route, PC-first.
 Preserve actor/cache/scene allocation gains; do not reopen a generic combat queue.

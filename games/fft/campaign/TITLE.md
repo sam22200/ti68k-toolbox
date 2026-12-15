@@ -1,6 +1,6 @@
 # Title and three save files
 
-Latest A/B sizes, shared choices and native startup/save findings: [QA_TITLE_FOLLOWUP.md](QA_TITLE_FOLLOWUP.md).
+Latest A/B sizes, shared choices and native startup/save findings: [history/campaign/QA_TITLE_FOLLOWUP.md](../history/campaign/QA_TITLE_FOLLOWUP.md).
 
 2026-10-23. User order: complete package (workstream2), remaining battle QA
 (workstream1), then core mechanisms (workstream4). The requested front end adds
@@ -86,7 +86,7 @@ final bundle or a new whole-package heap/FPS result. The user's live emulator
 and real save files are not part of these fixtures.
 
 The package-memory follow-up packs map/management into small entry stubs and
-checks repeated visits on an isolated Titanium; see [PACKAGE_CHECK.md](PACKAGE_CHECK.md).
+checks repeated visits on an isolated Titanium; see [history/campaign/PACKAGE_CHECK.md](../history/campaign/PACKAGE_CHECK.md).
 The title recipe likewise uses a packed entry so its full code copy will not
 remain resident through the story. Its final bundle/hardware check still awaits
 the title visual verdict.

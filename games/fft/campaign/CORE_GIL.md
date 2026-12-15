@@ -42,7 +42,7 @@ second application. Both forecast and number paths reuse the existing
 "Steal" label and approved box/glyph renderer.
 
 The balance lives in the **battle allocation's tail** (`BattleBag` since
-2026-12-11: the save itself is read in place, HANDOVER.md);
+2026-12-11: the save itself is read in place, history/campaign/HANDOVER.md);
 there is no second money field, Unit/State/Work growth, new allocation or save
 format. PARTY11 loads the selected save's funds once at either ordinary or
 scripted battle initialization (default 2000, with existing FSV2 migration).
@@ -95,7 +95,7 @@ The original full AI's economic choices and Gilgame Heart reaction are not
 implemented. Monster Talk/Finger Guard remain outside the supported human
 producer scope. Charm/Invitation need effective allegiance and recruitment;
 they must not be enabled just because their status bits or Talk dispatcher
-exist. Other pending families remain listed in HANDOVER.md. Full core,
+exist. Other pending families remain listed in history/campaign/HANDOVER.md. Full core,
 campaign/tooling and worst-case budgets are still open; Jump stays deferred.
 The live TiEmu, standard bundle, user saves and historical proof artifacts
 are not deployment targets of this work.

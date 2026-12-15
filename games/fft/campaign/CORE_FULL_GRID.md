@@ -150,7 +150,7 @@ The16-node walking-animation path remains bounded: oversized ordinary paths
 fail explicitly. Streamed paths or special movement need their own verified
 contract. Source action/status families, persistent guests, maximum combined
 residency/stack/fragmentation, full scene extrema, map/scene v1 validators/editors
-and the production gate in [CORE_AUDIT.md](CORE_AUDIT.md) remain open. B06/B07 LCD
+and the production gate in [history/campaign/CORE_AUDIT.md](../history/campaign/CORE_AUDIT.md) remain open. B06/B07 LCD
 reports still need hardware investigation. The user's live TiEmu and standard
 bundles are untouched.
 

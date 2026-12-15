@@ -14,7 +14,7 @@ The Chapter I pilot intentionally binds neither later service event.
 FSV9/4684 migrates FSV2..8, preserving previous offsets and slots. Core owns
 ffpr/FPR1, ffpe/FPE1, ffpt/FPT1; chapter owns8-byte ffsv/FSV1 event bindings.
 Current proofs/private matching groups are under `x/town-complete/`, detailed
-in [HANDOVER.md](HANDOVER.md). Installed groups are preserved; no current
+in [history/campaign/HANDOVER.md](../history/campaign/HANDOVER.md). Installed groups are preserved; no current
 installed-RAM or16KiB claim. The2026-11-22/20 notes below are historical.
 
 Current follow-up2026-11-22: [playable pilot Bar](BAR_SERVICE.md).

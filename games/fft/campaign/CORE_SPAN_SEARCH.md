@@ -1,6 +1,6 @@
 # Long-jump prerequisite: bounded wider-cost search
 
-Subsequent checkpoint: [CORE_RESIDENT.md](CORE_RESIDENT.md) resolves the resident
+Subsequent checkpoint: [history/campaign/CORE_RESIDENT.md](../history/campaign/CORE_RESIDENT.md) resolves the resident
 packer ceiling through a ninth PARTY module and Status input relocation. The
 wider-cost routine is now included in the current engine; long links and actor
 record generation are still pending. Optional-only packaging statements below

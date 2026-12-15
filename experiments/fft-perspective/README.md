@@ -23,6 +23,6 @@ make -C experiments/fft-perspective review
 ```
 
 `review` builds the PC inspection renderer; neither target starts TiEmu or
-modifies the user's calculator session. See `games/fft/CAMERA_AUDIT.md`,
-`STORAGE_CLEANUP.md` and `campaign/UI_SIZE_STUDY.md` for the native feature
+modifies the user's calculator session. See `games/fft/history/CAMERA_AUDIT.md`,
+`games/fft/history/STORAGE_CLEANUP.md` and `history/campaign/UI_SIZE_STUDY.md` for the native feature
 limits, code/data/RAM distinction and historical measurements.

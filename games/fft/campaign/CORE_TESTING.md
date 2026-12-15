@@ -16,7 +16,7 @@ menu input and exact4684-byte settlement comparison, not a native sweep.
 Use `PILOT_E2E_OUTPUT` to keep accepted proofs intact; current evidence is
 `x/pilot-e2e/final/`. Reuse existing hardware evidence unless a hardware path
 changes. Full scope, runner export fix and remaining RAM/content gates:
-[HANDOVER.md](HANDOVER.md).
+[history/campaign/HANDOVER.md](../history/campaign/HANDOVER.md).
 
 
 Monster Formation/Status (2026-11-14): `make campaign-monster-formation-check`
@@ -106,7 +106,7 @@ map-scene controls, standalone scenes and persistent stats/KO/inventory. Its
 carrier; `check_campaign_native.py --data-dir DIR` accepts normalized shipping
 banks. `check_scene_skip.py --data-dir DIR` selects just three standalone
 prompt/resume/skip replays. `check_capacity_render.py --case ...` can now select
-individual native frame cases. [Evidence and bounds](SCENE_SAVE_FIXES.md).
+individual native frame cases. [Evidence and bounds](../history/campaign/SCENE_SAVE_FIXES.md).
 
 Traps: `make campaign-traps-check` runs a small original-MIPS fixture,
 PC/sanitizer trap/save tests and current-raw management checks. It does not
@@ -121,7 +121,7 @@ frame-budget cases and final package checks pass; no whole sweep or TiEmu.
 `make chapter1-archive-budget PACKAGE_OUTPUT=...` is host-only planning: real
 group hashes/current core key plus dated estimates. It never builds or runs TI.
 Allowances/depth overflow and duplicate maps are checked; full chapter/Flash
-certification remains separate. See [Archive plan](CHAPTER1_ARCHIVE_PLAN.md).
+certification remains separate. See [Archive plan](../history/campaign/CHAPTER1_ARCHIVE_PLAN.md).
 
 `make archive-reach-check` defaults to PC/full-row reference/ASan/UBSan,
 comparing per-phase full-scene and LCD hashes; `check_archive_reach.py --native`
@@ -134,12 +134,12 @@ installed supervisor RAM limits: [Archive reach colours](CORE_REACH_ARCHIVE.md).
 `make battle-ram-check` compares guarded100-row targets with the128-row reference
 on PC/ASan/UBSan. `check_battle_planes.py --native` adds only primitive/Gariland
 backend checks. Scope, one hardware session and remaining16KiB gate:
-[Battle RAM](CORE_RAM_MARGIN.md).
+[Battle RAM](../history/campaign/CORE_RAM_MARGIN.md).
 
 `make chapter1-monster-battle-check` defaults to three complete Sweegy rules/save
 replays on PC plus sanitizers. `check_monster_battle.py --native` adds one
 selected PARTY/SAVE initialization/receipt carrier, not full native fights.
-Source inputs, bounds and evidence: [Monster battle](CHAPTER1_MONSTER_BATTLE.md).
+Source inputs, bounds and evidence: [Monster battle](../history/campaign/CHAPTER1_MONSTER_BATTLE.md).
 
 Current optimization checks (2026-11-07): [Final pass](CORE_OPTIMIZATION.md).
 `make test` includes58 actor-cache boundary checks and scene allocation/reentry
@@ -172,7 +172,7 @@ pilot pixel/rule/FSV4 flows pass under ABI79. This is targeted validation of
 the changed cold loader; the prior100-suite combat result is historical and
 is not presented as a new full closure run.
 
-Previous storage checkpoint (2026-11-07): [Shared identities and module factorization](CORE_FACTORIZATION.md).
+Previous storage checkpoint (2026-11-07): [Shared identities and module factorization](../history/campaign/CORE_FACTORIZATION.md).
 ABI78/348, FCP2/FMG3/FCD4;46 shared portraits and510 shared names preserve every
 reviewed use. The packed package is611132 bytes/44 variables; controlled rebuilt
 baseline622372, net-11240. Module shards55616/61352/55200, zone8690; Unit112,
@@ -240,7 +240,7 @@ stay fixed;27 source hand bits change (26 weapons plus the bare marker).
 Actual production TTPack64929/64936 leaves7 bytes. Source/query and constructor
 zones are bounded measurements, not whole-frame/stack/residency certification.
 Weapon effects/procs and their later original RNG remain explicit next work.
-See CORE_WEAPON_FORMULAS.md and x/core-weapon-formulas/verification.json.
+See history/campaign/CORE_WEAPON_FORMULAS.md and x/core-weapon-formulas/verification.json.
 
 Historical source weapon reach integration(2026-11-05):55703 assertions(88CBF461)
 agree PC, ASan/UBSan and actual68000.160 retail footprint profiles supply54080
@@ -873,7 +873,7 @@ hashes and fresh layouts; do not rerun the geography/Jump census. The old60K tas
 heuristic is not a full-frame certificate (warm query max86504). Native AI must
 not call an evicting resident forecast wrapper from an executing image.
 
-Historical resident split closure: CORE_HEADROOM.md / `core-headroom-check` runs
+Historical resident split closure: history/campaign/CORE_HEADROOM.md / `core-headroom-check` runs
 loader spans/rejection, all13 bindings, three poisoned-context same-chapter
 retries and both pilot/13-actor initialization boundaries. ABI30 has unchanged
 layouts: rebuild images, reject29, compare native/host sizes, owned-area lifecycle,
@@ -892,7 +892,7 @@ changes Work/ABI29, not catalogue data/scalars/geometry: do not rerun their swee
 Orbonne retry is a separate process to respect the software16-file cache limit.
 No retail area spell, new visual approval or full source dispatcher trace implied.
 
-Historical archive-bank closure: CORE_BANKS.md / `core-banks-check` checks the new
+Historical archive-bank closure: history/campaign/CORE_BANKS.md / `core-banks-check` checks the new
 FMB3 envelope before executing images:3 offline partition/token/capacity tests,
 130 PC/sanitizer/native span/parser checks,112 native full ModCtx byte comparisons
 against the prior initializer, all13 images/two chapter-size sets/warm input, and
@@ -1364,7 +1364,7 @@ stack was taken. The first thing to try is a counter on `sw_step` in
 RAM" panel, 456 bytes short (a temporary `ram_message()` probe printing
 `BATTLE_RAM_BYTES - have` measured it). **The cause is the leftover `heaplow`
 program in that state**, which holds 886 bytes:
-[INSTALLED_RAM_ABI99.md](INSTALLED_RAM_ABI99.md) § Reproducing the Zeklaus 13
+[history/campaign/INSTALLED_RAM_ABI99.md](../history/campaign/INSTALLED_RAM_ABI99.md) § Reproducing the Zeklaus 13
 figure already says so -- "with it, `story start` reports 184,676 instead of
 185,562, and the battle never initialises" -- and this is the second time that
 hour has been spent.

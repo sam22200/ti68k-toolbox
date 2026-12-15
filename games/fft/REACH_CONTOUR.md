@@ -54,7 +54,7 @@ written) measured 0.74M but costs ~220 more bytes than the battle program has; t
 
 2026-10-23: MODE/CATALOG now opens a three-row chapter settings menu. Move style
 retains its behavior; scenery width and highlight cover are separate choices.
-See [EDGE_WIDTH.md](campaign/EDGE_WIDTH.md) for the current controls and native
+See [history/campaign/EDGE_WIDTH.md](history/campaign/EDGE_WIDTH.md) for the current controls and native
 checks. The following notes retain the original contour measurements.
 
 2026-10-19. Orbonne and campaign Gariland expose the contour in CATALOG:

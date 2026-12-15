@@ -107,4 +107,4 @@ Commands: `make campaign-traps-check` is PC/source-MIPS/sanitizers only.
 `check_traps.py --review` captures the box; `--native-numbers` explicitly opts
 into the independent numeric check. `check_traps_native.py --data-dir DIR`
 opts into the single actual-overlay carrier on normalized .bin/.89y data.
-See [the remaining user requests](CAMPAIGN_PREREQUISITES.md) before route automation.
+See [the remaining user requests](../history/campaign/CAMPAIGN_PREREQUISITES.md) before route automation.

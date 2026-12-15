@@ -76,7 +76,7 @@ Run `make core-contract-check` with its new default groups. Pilot checks also
 use these groups; new builds go to `x/build-packages` and chapter-only builds
 reuse the promoted core by default. Override `PACKAGE_CORE` for another
 explicitly reviewed release. Preserve old `x/packages`/`x/chapter1-ready`
-proofs. See [INSTALLED_RAM_ABI99.md](INSTALLED_RAM_ABI99.md) for the cold
+proofs. See [history/campaign/INSTALLED_RAM_ABI99.md](../history/campaign/INSTALLED_RAM_ABI99.md) for the cold
 fragmentation fix, source/package evidence and promotion scope.
 
 Actual private Titanium free/max: Orbonne2420/2414, Gariland1420/1414 and
@@ -262,7 +262,7 @@ rejected through the declared encounter format and package key. Pilot transport
 bytes410040+291735; this is not full Chapter I or Flash/RAM peak certification.
 
 2026-11-07. This is the active distribution checkpoint after
-[combat closure](CORE_FINAL_COMBAT.md) and [factorization](CORE_FACTORIZATION.md).
+[combat closure](CORE_FINAL_COMBAT.md) and [factorization](../history/campaign/CORE_FACTORIZATION.md).
 The combat inventory stays complete: 201 actions and 78 R/S/M consumers.
 The change concerns loading, distribution and content ownership. Current
 shipping normalization and ABI80 supersede the original ABI79 loader below;
@@ -408,7 +408,7 @@ those runtime capacities.
 ## Native test loop (2026-11-08)
 
 Install the core once into a named TiEmu state, then send only the chapter under test.
-The core needs HW3Patch (`CHAPTER1_READINESS.md` § 4): build the core state on the `hw3`
+The core needs HW3Patch (`history/campaign/CHAPTER1_READINESS.md` § 4): build the core state on the `hw3`
 state (once: `ti-emu restart tools/patches/hw3patch/hw3patch.89z`, `ti-key 'hw3patch()' ENTER`,
 `ti-emu save hw3`):
 
@@ -441,7 +441,7 @@ allocation fails. Measured on Titanium AMS 3.10 with the 1 KB log: 187,152 bytes
 every child call through Orbonne, Academy, deployment and Gariland; the battle reserves
 182,950 bytes (program 65,014, scene buffers 32,322 + 53,622, actor cache 10,178, State 5,428,
 grayscale 15,378, its stub 1,008), leaving only a few KB. Since 2026-11-10 (ragged depth,
-[CHAPTER1_READINESS.md](CHAPTER1_READINESS.md)): 187,554 free before `fftbat`, the battle
+[history/campaign/CHAPTER1_READINESS.md](../history/campaign/CHAPTER1_READINESS.md)): 187,554 free before `fftbat`, the battle
 reserves 176,158 (program 64,934, depth 20,482, scene and Work 53,622, actor cache 10,178,
 map envelope 5,122, State 5,428, grayscale 15,384, stub 1,008): ~11.4 KB stay free, on every
 map. When the RAM is short the battle says "Not enough RAM / need N KB, free M KB" (free: AMS's
@@ -470,7 +470,7 @@ Commands and verification: [SAVE_TRANSFER.md](SAVE_TRANSFER.md).
 ESC asks "Skip scene?" with No selected. No, ESC or SHIFT resumes; Yes via
 ENTER/2nd passes to the normal battle/aftermath handoff, without returning to
 the title. Scene timers/fades pause during the shared confirmation.
-See [scene/save delivery](SCENE_SAVE_FIXES.md). In battle, Settings (MODE/CATALOG) then [alpha] opens the hidden DEBUG page: God
+See [scene/save delivery](../history/campaign/SCENE_SAVE_FIXES.md). In battle, Settings (MODE/CATALOG) then [alpha] opens the hidden DEBUG page: God
 mode (allied blows kill, damage on allies misses; single blows and area batches, not the
 deferred weapon panel/line victims), Fast AI (AI turns as with [2nd] held, no 1.5 s hold),
 **Cast action** and "Skip this fight?" (No/Yes: every enemy at 0 HP, the ordinary victory,

@@ -78,7 +78,7 @@ Same census method as II-IV, applied to Chapter I.
 
 ## Chapter II-A: Chapter II pack, ends after Goug
 
-Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.
+Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (history/campaign/HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.
 
 | Line | Estimate | Measured | Deviation | Source |
 |---|---:|---:|---:|---|
@@ -94,7 +94,7 @@ Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-2
 
 ## Chapter II-B: Chapter II pack, ends after Lionel
 
-Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.
+Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (history/campaign/HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.
 
 | Line | Estimate | Measured | Deviation | Source |
 |---|---:|---:|---:|---|
@@ -110,7 +110,7 @@ Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-2
 
 ## Chapter III-A: Chapter III pack, ends after Orbonne
 
-Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.
+Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (history/campaign/HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.
 
 | Line | Estimate | Measured | Deviation | Source |
 |---|---:|---:|---:|---|
@@ -126,7 +126,7 @@ Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-2
 
 ## Chapter III-B: Chapter III pack, ends after Riovanes
 
-Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.
+Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (history/campaign/HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.
 
 | Line | Estimate | Measured | Deviation | Source |
 |---|---:|---:|---:|---|
@@ -142,7 +142,7 @@ Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-2
 
 ## Chapter IV-A: Chapter IV pack, ends after Bethla
 
-Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.
+Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (history/campaign/HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.
 
 | Line | Estimate | Measured | Deviation | Source |
 |---|---:|---:|---:|---|
@@ -158,7 +158,7 @@ Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-2
 
 ## Chapter IV-B: Chapter IV pack, ends after Igros
 
-Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.
+Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (history/campaign/HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.
 
 | Line | Estimate | Measured | Deviation | Source |
 |---|---:|---:|---:|---|
@@ -174,7 +174,7 @@ Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-2
 
 ## Chapter IV-C: Chapter IV pack, through the ending (Doguola dropped, PACK_REPORT refinement)
 
-Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.
+Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (history/campaign/HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.
 
 | Line | Estimate | Measured | Deviation | Source |
 |---|---:|---:|---:|---|

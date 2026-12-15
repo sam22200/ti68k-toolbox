@@ -57,7 +57,7 @@ measured" line. Pack I's margin falls from 421,434 to 176,487 bytes.**
   Holy Magic 2, monsters 42.
 - 120 x 1,200 (ledger rate `effect`) = **144,000 bytes**. At the measured mean of today's
   12 recorded programs (961 bytes + 12 bytes of index): 116,760 bytes.
-- The archive plan (`CHAPTER1_ARCHIVE_PLAN.md`) carried 75 programs / 90,000 bytes: 45
+- The archive plan (`history/campaign/CHAPTER1_ARCHIVE_PLAN.md`) carried 75 programs / 90,000 bytes: 45
   programs and 54,000 bytes short. No list of those 75 was found.
 - **The rate is too low (user, 2026-12-11): an effect weighs 5-7 KB, not 1,200 bytes.**
   The ledger's `effect` rate and the 961-byte mean cover the recorded program alone. At

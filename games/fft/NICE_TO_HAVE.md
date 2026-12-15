@@ -11,7 +11,7 @@ we have it. **What the audit found already implemented is listed at the bottom**
 so a question asked once is not asked again.
 
 The two hard constraints decide everything below: the battle is short of RAM
-(436 free bytes on the Zeklaus 13-unit diagnostic, `campaign/INSTALLED_RAM_ABI99.md`)
+(436 free bytes on the Zeklaus 13-unit diagnostic, `history/campaign/INSTALLED_RAM_ABI99.md`)
 and short of program bytes. A feature that needs a new `State` field moves the
 ABI and needs a rebuilt core.
 

@@ -1,6 +1,6 @@
 # Long-span costs: source propagation and the six-point boundary
 
-2026-10-25, L1 prerequisite. See CORE_ROADMAP.md for the overall core work.
+2026-10-25, L1 prerequisite. See history/campaign/CORE_ROADMAP.md for the overall core work.
 **Status: a source-checked cost primitive; not connected to playable movement.**
 The game package, current paths/images and live TiEmu are unchanged.
 
@@ -59,4 +59,4 @@ make -C games/fft/campaign core-jump-cost-check
 Next: fold the destination-cost contract into the bounded adjacency/search
 representation, verify actual unit/weather and reverse AI policies, then connect
 actor records and long spans. Do not add a map-ID or storm-only special case.
-L1 remains incomplete; later L2/L3/L4 work is listed in CORE_ROADMAP.md.
+L1 remains incomplete; later L2/L3/L4 work is listed in history/campaign/CORE_ROADMAP.md.

@@ -8,7 +8,7 @@
 candidates, not a replacement of the live FCJ4 group. Visual approval, complete
 native packaging/heap checks and hardware presentation remain separate gates.
 
-**Latest shared UI/placement follow-up:** [UNIT_CARD.md](UNIT_CARD.md). One
+**Latest shared UI/placement follow-up:** [history/campaign/UNIT_CARD.md](../history/campaign/UNIT_CARD.md). One
 configurable renderer serves deployment/management and battle HUD/Status,
 preserving existing cache schedules.29 campaign +18 opening/scene native replays
 retain every reference picture byte-for-byte. The overlay context signature now

@@ -5,7 +5,7 @@
 // any of them on any battle. They are drawn on the screen planes right after the scene's
 // copy (screen_scene) and before the glints and the units, every frame, and charged to the
 // frame's budget. Nothing is stored for them: the masks they draw through are rebuilt from
-// the view's depth and the tile table (campaign/WATER_MASK_DEPTH.md):
+// the view's depth and the tile table (history/campaign/WATER_MASK_DEPTH.md):
 //   water  each water tile's top diamond where the depth shows it, kept per tile for the
 //          orientation (made a few tiles a frame), cut into the window's plane when the
 //          camera moves;

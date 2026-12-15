@@ -1,6 +1,6 @@
 # Human rendering and bounded HUD work
 
-Latest follow-up (2026-11-24): [INSTALLED_RAM_ABI99.md](INSTALLED_RAM_ABI99.md)
+Latest follow-up (2026-11-24): [history/campaign/INSTALLED_RAM_ABI99.md](../history/campaign/INSTALLED_RAM_ABI99.md)
 records installed RAM and promotion of key10965478d3a2c348c22d2dea8e6ac51d.
 Cold bootstrap now waits for the first descriptor before allocating scene/Work;
 only RESOURCES26 changes among the images. Native13-unit CPU numbers below

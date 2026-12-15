@@ -434,7 +434,7 @@ Engine, any time:
 - FFT's second camera elevation;
 
 
-Presentation follow-up (completed 2026-10-17; [details and checks](EVENTS.md)):
+Presentation follow-up (completed 2026-10-17; [details and checks](history/EVENTS.md)):
 
 - [x] Reveal banner letters twice as fast (12 instead of 6 pixels/tick).
 - [x] Slow the darkening animation to half speed (8 instead of 16 pixels/tick).
@@ -442,7 +442,7 @@ Presentation follow-up (completed 2026-10-17; [details and checks](EVENTS.md)):
 - [x] Animate KO-to-crystal/chest conversions, framing and queuing each event.
 - [x] Animate crystals using the eight original source images.
 
-Storage follow-up (completed 2026-10-17; [details and checks](STORAGE_CLEANUP.md)):
+Storage follow-up (completed 2026-10-17; [details and checks](history/STORAGE_CLEANUP.md)):
 
 - [x] Retire textured rotations, their configuration option and169,278 bytes of banks.
 - [x] Remove disabled attack-fixture dependencies and12,028 bytes of images.
@@ -513,7 +513,7 @@ only the current menu session; campaign management is not connected yet.
 - [x] Academy bridge and an integrated campaign handoff into Gariland (see review below).
 
 Build, controls, local assets and scope: `opening/README.md`.
-Measured tradeoffs and remaining stalls: `opening/BENCHMARK.md`.
+Measured tradeoffs and remaining stalls: `history/opening/BENCHMARK.md`.
 
 
 ### Opening review corrections and chapter handoff (2026-10-18)

@@ -175,7 +175,7 @@ the TiEmu state `hw3` has it):
 Costs: the user must run the patch (an AMS reinstall removes it), so detect it and refuse
 cleanly (GCC4TI's test, patterns § interrupts; FFT `campaign/launcher.c`), and say so in the
 install notes. HW2 has its own +0x40000 mirror bypass; projects that need HW3Patch may drop
-HW2. FFT's options and decisions: `games/fft/campaign/HW3PATCH_USES.md`.
+HW2. FFT's options and decisions: `games/fft/history/campaign/HW3PATCH_USES.md`.
 
 Program size (**verified**, patterns §1): AMS 2.xx refuses programs above **24,576 bytes**
 ("ASAP or Exec string too long"); the Titanium (AMS 3.10) has no such limit, only 64 KB per variable.

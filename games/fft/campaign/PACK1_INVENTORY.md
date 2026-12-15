@@ -187,7 +187,7 @@ spans and runs add a test to the per-actor-row cover path in `seen()` and the sp
 blend, against a measured 13-unit Zeklaus peak of 356,832 cycles on a 360,000 budget.
 Spending 3,168 cycles of margin to gain 162 bytes on one map of two is a bad trade.
 
-Raising the cap is also closed: `INSTALLED_RAM_ABI99.md` measures 436 free bytes on
+Raising the cap is also closed: `history/campaign/INSTALLED_RAM_ABI99.md` measures 436 free bytes on
 that same 13-unit case, against the 3,152 Sweegy would need.
 
 ## 4. Narrative rooms
