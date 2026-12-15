@@ -673,6 +673,12 @@ deploy-test: data/ffflow.bin data/ffmg.bin data/ffcj.bin
 	@mkdir -p x/qa
 	$(CC) $(PC_CFLAGS) -o x/qa/deploy-test test_deploy.c $(RT_CORE) $(RT_SW)
 	$(RUN_LOCK) ./x/qa/deploy-test
+.PHONY: flow-menus-test
+# Deployment and the scene player replayed with real keys on the PC and the 68000: the
+# committed party, its save and the screens must match (check_flow_menus.py, ~21 s).
+flow-menus-test: $(TI_FILES)
+	$(PY) check_flow_menus.py
+test: flow-menus-test
 .PHONY: water-scene-test
 water-scene-test: data/ffs3.bin data/ffs1.bin
 	@mkdir -p x/qa
