@@ -36,12 +36,19 @@ TI_FILES := $(addprefix data/,$(BANKS:=.89y))
 # Serial, except for the checks run by ../tools/run_checks.py (make test-j, guard-j,
 # test-guard-j): it builds every input serially first, then runs only the checks with
 # CHECKS_PARALLEL=1 and each input marked "do not remake" (make -o).
+# The battle checks' flags (below, "THE BATTLE COMPILED ONCE"): the parallel run's, serial or not.
+PROBE_CFLAGS := $(filter-out -O1 -g,$(PC_CFLAGS)) -O0 -ffunction-sections -Wl,--gc-sections
 ifndef CHECKS_PARALLEL
 .NOTPARALLEL:
 else
-# The parallel run's checks compile the whole game each (~15 s at -O1 -g, ~6 s at -O0) and
-# run it for a second or three: unoptimised, the suites take half the time, same verdicts
-# (the sections are collected because -O0 keeps unused static functions and their calls).
+# The parallel run's checks compile the whole game each (~15 s at -O1 -g, ~6 s at -O0; the
+# battle checks link it compiled once, probe-*) and run it for a second or three: unoptimised,
+# the suites take half the time, same verdicts (the sections are collected because -O0 keeps
+# unused static functions and their calls).
+# The inputs stay serial although the core banks' rule is grouped (&:): lzsa1-data and
+# contour-assets rewrite banks in place behind make's back (ffgv0.bin --attach), and several
+# inputs run sub-makes in ../opening and .. that would race (measured 2026-12-15: ~2 min after
+# a change to fft.c, module.py and the opening banks the longest).
 PC_CFLAGS := $(filter-out -O1 -g,$(PC_CFLAGS)) -O0 -ffunction-sections -Wl,--gc-sections
 endif
 # The checks' binaries share data/ffsave.sav and x/qa/fxdata: they run one at a time.
@@ -58,6 +65,39 @@ test-guard-j:                           # both suites, each check once
 fxdata:
 	@mkdir -p x/qa/fxdata
 	@ln -sf $(CURDIR)/data/*.bin $(CURDIR)/../opening/data/*.bin x/qa/fxdata/
+# THE BATTLE COMPILED ONCE PER FLAG SET. A check that `#include`d battle.c compiled the whole
+# game (~6 s at -O0) for its own 200 lines; on a set below it reads x/probe/SET/battle.h
+# instead (the battle's types, macros, variables and functions, declarations only) and links
+# x/probe/SET/battle.a (the game at those flags, its statics made global), ~0.2 s
+# (../tools/probe_build.py). SAME CODE: the set's flags are the check's, the check compiles
+# with them too, and a check whose own #defines change the battle (GLINTS_HOOK, malloc, FFT_SURFACE,
+# STATUS_BLIT...) keeps its own build. A probe-SET target runs every time and rebuilds only
+# when the battle's preprocessed text or the flags changed. A new check on a set: its rule as
+# fx-twice-test's, `#ifdef FFT_PROBE` around its include as check_fx_twice.c's.
+PROBES := probe-ship probe-ship2 probe-keep probe-garfx probe-gar
+# Built by run_checks.py's parallel phase, after every serial input (they read its headers).
+PARALLEL_INPUTS := $(PROBES)
+PROBE_SRC_ship = battle.c
+PROBE_FLAGS_ship = -w -DRT_DRAW_ROWS=100 $(SHIP_FX)
+PROBE_SRC_ship2 = battle.c
+PROBE_FLAGS_ship2 = -w -DRT_DRAW_ROWS=100 $(SHIP_FX) -DFFT_BAND_SLOTS=2
+PROBE_SRC_keep = battle.c
+PROBE_FLAGS_keep = -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED
+PROBE_SRC_garfx = gariland.c
+PROBE_FLAGS_garfx = -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED
+PROBE_SRC_gar = gariland.c
+PROBE_FLAGS_gar =
+# battle.c's checks #define these two before it; gariland.c's nothing
+PROBE_DEFS = $(if $(filter battle.c,$(PROBE_SRC_$*)),--define FFT_CAMPAIGN_FLOW --define FFT_PRODUCTION_CORE)
+.PHONY: $(PROBES)
+probe-ship probe-ship2 probe-garfx: data/ffex.bin
+probe-gar: data/ffcj.bin data/ffgd.bin ../oracle.h
+$(PROBES): probe-%:
+	@$(PY) ../tools/probe_build.py --src $(PROBE_SRC_$*) --out x/probe/$* $(PROBE_DEFS) -- \
+	  $(CC) $(PROBE_CFLAGS) $(PROBE_FLAGS_$*)
+# $(call probe_cc,SET,BINARY,SOURCE): a check compiled on SET's flags, linked to its battle
+probe_cc = $(CC) $(PROBE_CFLAGS) $(PROBE_FLAGS_$1) -DFFT_PROBE='"x/probe/$1/battle.h"' \
+	  -o $2 $3 x/probe/$1/battle.a
 .PHONY: campaign-breeding-check
 campaign-breeding-check:
 	$(PY) -m unittest discover -s ../tools -p test_breeding_rules.py
@@ -272,18 +312,16 @@ combat-fx-test: data/ffex.bin | fxdata
 # The parade is PRESENTATION ONLY: the batch commits once and the scalar state
 # the drawing reads is re-armed from it per victim. If that slips, an area cast
 # deals its damage twice, so the check walks one and asserts no HP moved.
-fx-parade-test: data/ffex.bin | fxdata
-	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED \
-	  -o x/qa/fx-parade check_fx_parade.c $(RT_CORE) $(RT_SW)
+fx-parade-test: probe-garfx | fxdata
+	$(call probe_cc,garfx,x/qa/fx-parade,check_fx_parade.c)
 	cd x/qa/fxdata && $(RUN_LOCK) ../fx-parade
 test: fx-parade-test
 
 .PHONY: debug-cast-test
 # The hidden DEBUG page's cast: an enemy handed the turn and one of its own actions, through
 # the real keys (debug_battle.inc). It is how an effect is filmed on demand.
-debug-cast-test: | fxdata
-	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED \
-	  -o x/qa/debug-cast check_debug_cast.c $(RT_CORE) $(RT_SW)
+debug-cast-test: probe-garfx | fxdata
+	$(call probe_cc,garfx,x/qa/debug-cast,check_debug_cast.c)
 	cd x/qa/fxdata && $(RUN_LOCK) ../debug-cast
 test: debug-cast-test
 
@@ -308,17 +346,15 @@ test: effect-pool-test
 # `W->eg`/`W->via`; the graph must be forgotten when it is overwritten, or every
 # reach after the wash spreads over the effect's bytes (QA.md B11). The only PC
 # build WITH banks, so block 1 is the live buffer as on the calculator.
-fx-navbuf-test: data/ffex.bin | fxdata
-	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS \
-	  -o x/qa/fx-navbuf check_fx_navbuf.c $(RT_CORE) $(RT_SW)
+fx-navbuf-test: probe-ship | fxdata
+	$(call probe_cc,ship,x/qa/fx-navbuf,check_fx_navbuf.c)
 	cd x/qa/fxdata && $(RUN_LOCK) ../fx-navbuf
 test: fx-navbuf-test
 
 .PHONY: battle-keys-test
 # The battle's keys as README.md's Controls table states them (QA.md B12).
-battle-keys-test: | fxdata
-	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED \
-	  -o x/qa/battle-keys check_battle_keys.c $(RT_CORE) $(RT_SW)
+battle-keys-test: probe-keep | fxdata
+	$(call probe_cc,keep,x/qa/battle-keys,check_battle_keys.c)
 	cd x/qa/fxdata && $(RUN_LOCK) ../battle-keys
 test: battle-keys-test
 
@@ -326,9 +362,8 @@ test: battle-keys-test
 # The Turn window's deferred actions (3DS KCK_19): a charged Fire's row, [diamond] held on it,
 # its row gone when cancelled or resolved, [right]/[left]'s preview from an ability list (none on Act).
 # SHOT_KCK19=<dir> writes the review PNGs there.
-turn-actions-test: | fxdata
-	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED \
-	  -o x/qa/turn-actions check_turn_actions.c $(RT_CORE) $(RT_SW)
+turn-actions-test: probe-keep | fxdata
+	$(call probe_cc,keep,x/qa/turn-actions,check_turn_actions.c)
 	cd x/qa/fxdata && $(RUN_LOCK) ../turn-actions
 test: turn-actions-test
 
@@ -344,40 +379,38 @@ test: job-mastery-test
 
 .PHONY: rain-check-test
 # The scenario's rain is on at Orbonne (ATTACK.OUT weather 2) and off at Gariland (rain.inc).
-rain-check-test: | fxdata
-	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS \
-	  -o x/qa/rain-check check_rain.c $(RT_CORE) $(RT_SW)
+rain-check-test: probe-ship | fxdata
+	$(call probe_cc,ship,x/qa/rain-check,check_rain.c)
 	cd x/qa/fxdata && $(RUN_LOCK) ../rain-check
 test: rain-check-test
 
 .PHONY: units-drawn-test
 # EVERY UNIT ON SCREEN IS DRAWN, ON EVERY FRAME, with the SHIPPING effect flags
 # (QA.md B16: FFT_FX_KEEP left the last attacker and target out between actions).
-units-drawn-test: data/ffex.bin | fxdata
-	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS \
-	  -o x/qa/units-drawn check_units_drawn.c $(RT_CORE) $(RT_SW)
+units-drawn-test: probe-ship | fxdata
+	$(call probe_cc,ship,x/qa/units-drawn,check_units_drawn.c)
 	cd x/qa/fxdata && $(RUN_LOCK) ../units-drawn
 test: units-drawn-test
 
 SHIP_FX := -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS
 .PHONY: fx-twice-test battle-live-test guard
 # EVERY EFFECT DRAWS EVERY TIME IT IS CAST, not only the first (QA.md B13).
-fx-twice-test: data/ffex.bin | fxdata
-	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 $(SHIP_FX) -o x/qa/fx-twice check_fx_twice.c $(RT_CORE) $(RT_SW)
+fx-twice-test: probe-ship | fxdata
+	$(call probe_cc,ship,x/qa/fx-twice,check_fx_twice.c)
 	cd x/qa/fxdata && $(RUN_LOCK) ../fx-twice
 test: fx-twice-test
 # WHOLE BATTLES PLAYED BY THE AI ON BOTH SIDES stay sound: every turn's Move reach is a
 # fresh graph's (B11), no turn stalls and the battle ends (B14), every walk step lasts
 # WALK_FRAMES/CLIMB_FRAMES (the original's pace).
-battle-live-test: data/ffex.bin | fxdata
-	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 $(SHIP_FX) -o x/qa/battle-live check_battle_live.c $(RT_CORE) $(RT_SW)
+battle-live-test: probe-ship | fxdata
+	$(call probe_cc,ship,x/qa/battle-live,check_battle_live.c)
 	cd x/qa/fxdata && $(RUN_LOCK) ../battle-live
 test: battle-live-test
 
 .PHONY: rotation-covers-test
 # After every camera turn the units' covers are the new view's from the first frame (B18).
-rotation-covers-test: data/ffex.bin | fxdata
-	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 $(SHIP_FX) -DFFT_BAND_SLOTS=2 -o x/qa/rotation-covers check_rotation_covers.c $(RT_CORE) $(RT_SW)
+rotation-covers-test: probe-ship2 | fxdata
+	$(call probe_cc,ship2,x/qa/rotation-covers,check_rotation_covers.c)
 	cd x/qa/fxdata && $(RUN_LOCK) ../rotation-covers
 test: rotation-covers-test
 
@@ -385,15 +418,15 @@ test: rotation-covers-test
 # The Move's dots read on the finished screen in every view of Orbonne and Gariland: a mark on
 # every pixel a dot owns, inverted where the scenery hides it, plain in sight (user 2026-12-14:
 # dots lost under Agrias's and Gafgarion's heads, a terrace's dots inverted by hidden ones).
-move-dots-test: data/ffex.bin | fxdata
-	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 $(SHIP_FX) -o x/qa/move-dots check_move_dots.c $(RT_CORE) $(RT_SW)
+move-dots-test: probe-ship | fxdata
+	$(call probe_cc,ship,x/qa/move-dots,check_move_dots.c)
 	cd x/qa/fxdata && $(RUN_LOCK) ../move-dots
 test: move-dots-test
 
 .PHONY: kept-views-test
 # A map shipping only some of its views: the camera never turns to a missing one (Studio orientations).
-kept-views-test: data/ffex.bin | fxdata
-	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 $(SHIP_FX) -DFFT_BAND_SLOTS=2 -o x/qa/kept-views check_kept_views.c $(RT_CORE) $(RT_SW)
+kept-views-test: probe-ship2 | fxdata
+	$(call probe_cc,ship2,x/qa/kept-views,check_kept_views.c)
 	cd x/qa/fxdata && $(RUN_LOCK) ../kept-views
 test: kept-views-test
 
@@ -577,9 +610,8 @@ walk-prof: packages
 .PHONY: catalog-fx-test
 # CATALOG's own switch: with the effects off the battle must play exactly what a
 # build with no `ffex` plays -- the one bit, read where it decides (fx_play.inc).
-catalog-fx-test: data/ffex.bin | fxdata
-	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED \
-	  -o x/qa/catalog-fx check_catalog_fx.c $(RT_CORE) $(RT_SW)
+catalog-fx-test: probe-garfx | fxdata
+	$(call probe_cc,garfx,x/qa/catalog-fx,check_catalog_fx.c)
 	cd x/qa/fxdata && $(RUN_LOCK) ../catalog-fx
 .PHONY: unit-blit-test
 unit-blit-test:
@@ -587,8 +619,8 @@ unit-blit-test:
 	$(CC) $(PC_CFLAGS) -DRT_DRAW_ROWS=100 -o x/qa/unit-blit-test check_unit_blit.c
 	$(RUN_LOCK) ./x/qa/unit-blit-test
 .PHONY: secondary-test
-secondary-test: data/ffcj.bin data/ffgd.bin
-	$(CC) $(PC_CFLAGS) -w -o x/qa/secondary-test check_secondary.c $(RT_CORE) $(RT_SW)
+secondary-test: probe-gar
+	$(call probe_cc,gar,x/qa/secondary-test,check_secondary.c) -w
 	cd data && $(RUN_LOCK) ../x/qa/secondary-test
 test: secondary-test
 .PHONY: status-frames-test
@@ -645,16 +677,16 @@ manage-test: data/ffmg.bin data/ffcj.bin data/ffeg.bin data/ffid.bin data/slot_i
 fftmng_pc: manage.c pc_manage_entry.c ../common.h data/slot_icons.h
 	$(CC) $(PC_CFLAGS) $(SDL_CFLAGS) -o $@ manage.c $(RT_CORE) $(RT_SW) pc_manage_entry.c $(SDL_LIBS)
 .PHONY: save-test
-save-test: data/ffcj.bin data/ffgd.bin
-	$(CC) $(PC_CFLAGS) -o fftgar_save_test test_save.c $(RT_CORE) $(RT_SW)
+save-test: probe-gar
+	$(call probe_cc,gar,fftgar_save_test,test_save.c)
 	$(RUN_LOCK) ./fftgar_save_test
 .PHONY: status-test
-status-test: data/ffcj.bin data/ffgd.bin
-	$(CC) $(PC_CFLAGS) -o fftgar_status_test test_status.c $(RT_CORE) $(RT_SW)
+status-test: probe-gar
+	$(call probe_cc,gar,fftgar_status_test,test_status.c)
 	$(RUN_LOCK) ./fftgar_status_test
 .PHONY: abilities-test
-abilities-test: data/ffcj.bin data/ffgd.bin ../oracle.h
-	$(CC) $(PC_CFLAGS) -o fftgar_abilities_test test_abilities.c $(RT_CORE) $(RT_SW)
+abilities-test: probe-gar
+	$(call probe_cc,gar,fftgar_abilities_test,test_abilities.c)
 	$(RUN_LOCK) ./fftgar_abilities_test
 ../oracle.h:
 	$(MAKE) -C .. oracle.h
@@ -843,7 +875,7 @@ fftgar_pc fftintro_pc fftbatflow_pc: ../creature_art.h ../status_art.h
 pc test cycles ti packed regression-check visual-check: | lzsa1-data contour-assets ../creature_art.h
 fftgar_pc: ../config.inc ../contour.h ../contour_art.inc
 
-../contour.h ../contour_art.inc: ../tools/contour_assets.py ../art.h ../setup_glyphs.inc ../fft.c ../config.inc ../creature_art.h
+../contour.h ../contour_art.inc &: ../tools/contour_assets.py ../art.h ../setup_glyphs.inc ../fft.c ../config.inc ../creature_art.h
 	$(PY) ../tools/contour_assets.py
 	@touch ../contour.h ../contour_art.inc
 
@@ -1209,10 +1241,14 @@ data/ffma.bin: ../tools/monster_formation_bank.py ../tools/monster_appearance.py
 # The selected-family bank and rows, and the private animation review the bodies are
 # gated on: both from the disc (the review runs retail MIPS under Unicorn, symbols from
 # sources/fft_decomp, tools/fetch-decomp.sh), no human input (STUDIO_PLAN.md P1).
+# Both reviews rewrite their files only when they change: touched after, or a script newer
+# than their output ran them on every guard (~60 s under load, 2026-12-15).
 x/monster-family-review/ffmr.bin x/monster-family-review/results.json &: ../tools/monster_formation_review.py ../tools/monster_appearance.py
 	$(PY) ../tools/monster_formation_review.py "$(DISC)" x/monster-family-review
+	@touch x/monster-family-review/ffmr.bin x/monster-family-review/results.json
 x/monster-combat-review/results.json: ../tools/monster_combat_review.py x/monster-family-review/results.json
 	$(PY) ../tools/monster_combat_review.py
+	@touch $@
 # The wide battle bodies (MONSTER_BODY.md). All sixteen appearances, not just the ten
 # the chapter's own encounters place: the player may breed any family and deploy it.
 # They pass one archive variable, so the loader reads ffmb, ffmc then ffmd.

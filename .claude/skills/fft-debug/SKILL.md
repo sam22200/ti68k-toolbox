@@ -40,6 +40,15 @@ static void step(u32 k){ rt_prev=rt_keys; rt_keys=k; game_update(); game_render(
 int main(void){ sw_init(100); /* ...st.*, W->*, sw_write_png(path, scale)... */ }
 ```
 
+The battle need not be compiled again for each probe: `make probe-ship` (campaign) builds it
+once at the shipping flags into `x/probe/ship/` (`../tools/probe_build.py`; `probe-keep`
+without `FFT_FX_BANKS`, `probe-garfx` for gariland.c, the list in the Makefile's PROBES). Put
+`#ifdef FFT_PROBE / #include FFT_PROBE / #else / #include "battle.c" / #endif` in place of the
+include and build with the set's flags (at `-O0`, the parallel run's) plus `-DFFT_PROBE='"x/probe/ship/battle.h"'`, linking
+`x/probe/ship/battle.a` instead of the runtime's sources: 0.2 s instead of 6, every static of
+the battle reachable as before. A probe whose `#define`s change the battle (a hook, `malloc`)
+compiles it itself.
+
 Run it from `x/qa/fxdata` (`make debug-cast-test` links every data file there; the scene
 title also needs `campaign/data/ffflow.bin`). Doors: `100` = the story start (opening beats,
 then the battle with Gafgarion first — ENTER every 8 frames skips the beats), `101` =

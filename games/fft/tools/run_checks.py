@@ -11,13 +11,17 @@ run here in two phases:
               so it cannot regenerate a bank. (`make -q` cannot stand in: several rules
               run on purpose and rewrite their file only when it changes, .fxpool and
               title_assets.py among them, so -q always calls them stale.)
-  2. checks   the checks themselves (each compiles its own binary from the game's
-              sources, ~15 s, then runs it) by `make -j CHECKS_PARALLEL=1`: the
+  2. checks   the checks themselves (each compiles its own binary, then runs it; a
+              battle check links the battle compiled once per flag set, probe-*, ~0.2 s
+              instead of ~6 s) by `make -j CHECKS_PARALLEL=1`: the
               Makefile drops .NOTPARALLEL and runs the binaries one at a time under
               a lock (they share data/ffsave.sav and x/qa/fxdata; ~4 s in all).
 
 The checks and their inputs are read from make's own database (`make -qp`), so a check
-added to `test:` or `guard:` is picked up without a second list.
+added to `test:` or `guard:` is picked up without a second list. An input named in the
+Makefile's PARALLEL_INPUTS (the battle compiled once per flag set, probe-*) is built in
+phase 2 instead, after every serial input (it reads their headers), its own prerequisites
+in phase 1: it writes only its own directory, and five 6 s compiles run side by side.
 
     run_checks.py GOAL... [--jobs N]        (Makefile: make test-j, guard-j, test-guard-j)
 
@@ -35,10 +39,14 @@ RULE = re.compile(r'^([^#\s][^=]*?):(?![=:])\s*(.*)$')
 
 
 def database(make, goals):
-    """{target: (prerequisites, order-only, has recipe)} and the phony set, from make -qp."""
+    """{target: (prerequisites, order-only, has recipe)}, the phony set and PARALLEL_INPUTS,
+    from make -qp."""
     out = subprocess.run(make + ['-qp'] + goals, capture_output=True, text=True).stdout
-    rules, phony, cur = {}, set(), None
+    rules, phony, cur, late = {}, set(), None, set()
     for line in out.splitlines():
+        if line.startswith('PARALLEL_INPUTS := '):
+            late.update(line.split(':=', 1)[1].split())
+            continue
         if line.startswith('\t') and cur:
             rules[cur][2] = True
             continue
@@ -59,12 +67,21 @@ def database(make, goals):
             r = rules.setdefault(n, [[], [], False])
             r[0] += normal.split(); r[1] += order.split()
         cur = names[0] if len(names) == 1 else None
-    return rules, phony
+    return rules, phony, late
 
 
-def plan(rules, phony, goals):
-    """The checks (the recipes under the aggregate goals) and their inputs."""
+def plan(rules, phony, goals, late=()):
+    """The checks (the recipes under the aggregate goals) and their inputs; a late input
+    (PARALLEL_INPUTS) is left to the parallel phase and its prerequisites become inputs."""
     checks, inputs, seen = [], [], set()
+
+    def need(d):
+        if d in late:
+            normal, order, _ = rules.get(d, ([], [], False))
+            for p in normal + order:
+                need(p)
+        elif d not in inputs:
+            inputs.append(d)
 
     def walk(t):
         if t in seen:
@@ -77,13 +94,11 @@ def plan(rules, phony, goals):
             for d in normal:
                 walk(d)
             for d in order:
-                if d not in inputs:
-                    inputs.append(d)
+                need(d)
             return
         checks.append(t)
         for d in normal + order:
-            if d not in inputs:
-                inputs.append(d)
+            need(d)
 
     for g in goals:
         walk(g)
@@ -97,8 +112,8 @@ def main():
     ap.add_argument('--jobs', type=int, default=os.cpu_count() or 4)
     a = ap.parse_args()
     make = [os.environ.get('MAKE', 'make')]
-    rules, phony = database(make, a.goals)
-    checks, inputs = plan(rules, phony, a.goals)
+    rules, phony, late = database(make, a.goals)
+    checks, inputs = plan(rules, phony, a.goals, late)
     if not checks:
         sys.exit('run_checks: no check under %s' % ' '.join(a.goals))
     t0 = time.time()

@@ -5,7 +5,11 @@
 // LEFT/RIGHT lists.
 #include <stdio.h>
 #include "../../../runtime/platform-sw/rt_sw.h"
+#ifdef FFT_PROBE                        // the Gariland battle compiled once (../tools/probe_build.py)
+#include FFT_PROBE
+#else
 #include "gariland.c"
+#endif
 static unsigned checks, failures;
 static void check(const char *w, int ok) { checks++; if (!ok) { failures++; printf("FAIL %s\n", w); } }
 static void tick(u32 keys) { rt_prev = rt_keys; rt_keys = keys; game_update(); rt_frame++; }

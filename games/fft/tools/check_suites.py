@@ -29,11 +29,11 @@ def targets(rules):
 def main():
     make = [os.environ.get('MAKE', 'make')]
     os.chdir(CAMPAIGN)
-    rules, phony = database(make, ['test', 'guard'])
+    rules, phony, _ = database(make, ['test', 'guard'])
     checks, _ = plan(rules, phony, ['test', 'guard'])
     # an alias (core-packages-check: packages-check) or aggregate under a suite is in it too
     run = set(checks) | {t for t in rules if any(d in checks for d in rules[t][0]) and not rules[t][2]}
-    fft_rules, _ = database(make + ['-C', '..'], ['test'])
+    fft_rules, _, _ = database(make + ['-C', '..'], ['test'])
     mine = targets(rules)
     fft = {t for t in targets(fft_rules) if 'fft-' + t not in mine}
     run |= {t[4:] for t in checks if t.startswith('fft-')}
