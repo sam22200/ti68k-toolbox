@@ -99,7 +99,8 @@ def main():
                       and all(slots.count(s) <= 1 for s in (3, 4, 5))
                       and all(P.level_ok(tab[e['fx']][1] >> 3 & 3, sc) for e in picks)
                       and (sc != 1 or sum(1 for e in picks if e['cost']) <= 1)
-                      and not (orig >= 2 and any(e['fx'] in own for e in picks))
+                      and P.catalogue().index(P.STRAIGHT_RAIN) not in [e['fx'] for e in picks]   # rain.inc's
+                      and (not rain or wi in (P.RAIN, P.STORM))
                       and night == (mo == 2 if mo else nmap or P.night_map(m) or (w != 2 and night))
                       and not (night and wi == P.SUN and w != 2)
                       and all(tab[e['fx']][1] >> 6 != (1 if night else 2) for e in picks)

@@ -91,7 +91,7 @@ static void opening_start(u16 n)
     frame_stall=1; // restart/scene-bank preparation, not an ordinary animation frame
 #endif
     memset(&st,0,sizeof st);if(!W)return;
-    rt_seed=97;rand_seed(97);
+    rt_seed=97;rand_seed(97);SURF_SEED(); // (the surface effects' own draw, surface_door.inc)
 #ifdef FFT_MODULES
     // RESOURCES returns before PARTY loads; the chapter's resolved prefix is not
     // retained in ModCtx's input union, which already holds chapter_ugfx.

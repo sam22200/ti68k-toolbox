@@ -1275,7 +1275,7 @@ core-span-search-check: $(CORE_BANKS) data/ffgd.89y
 data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../surface_geometry.h
 data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../knockback_geometry.h
 data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../step_geometry.h
-data/ffgd.bin: ../tools/surface_data.py ../surface_geometry.h ../tools/surface_fx.py ../studio/effects.py ../studio/fxpick.py
+data/ffgd.bin: ../tools/surface_data.py ../surface_geometry.h ../tools/surface_fx.py ../studio/effects.py ../studio/fxpick.py ../manifest/maps/022.json
 # MOD_SURF's image compiles the effects chapter_desc.py names there (surface_fx.py CARRIED)
 data/surface_set.h: data/ffgd.bin
 

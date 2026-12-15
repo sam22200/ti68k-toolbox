@@ -15,11 +15,25 @@ static const Work *surf_tried;           // ...the battle and forcing last refus
 static u32 surf_tkey;
 static u8 surf_rain_on;                  // the draw makes it rain (rain.inc, fft.c)
 #define SURF_RAINING() (surf_img && surf_rain_on)
-static u8 surf_dark_on;                  // a night water effect: the map's glints stay off (fft.c)
+#define SURF_ACTIVE() (surf_img != RT_NULL)   // the layer runs: its draw decides the rain
+static u8 surf_dark_on;                  // a night water effect or a water layer: the map's glints stay off (fft.c)
 #define SURF_DARK_WATER() (surf_img && surf_dark_on)
 static u8 surf_lend;                     // op 1's argument: the water tiles may go into the pose
                                          // cache's tail (surface.inc surf_begin, which gives it back)
 #define SURF_RESET() (surf_img = surf_run = RT_NULL, surf_tried = RT_NULL, ac_live = AC_N)
+// The Design "a new draw" seed (user 2026-12-14: "ça me met toujours la même animation"): the
+// rules' rt_seed is fixed per battle (the scenario's number; Orbonne's 97), so it drew the same
+// set at every entry. The 256 Hz clock when the battle's effects are first set up instead (not
+// at the scenario's start: Orbonne's runs before the title, always the same ticks after the
+// launch), kept for the battle (the Settings redraw the same set); the rules never see it.
+// SURF_SEED() at a battle's start asks for a new one. 0: rt_seed (a check carrier, the PC).
+static u16 surf_seed;
+#define SURF_SEED() (surf_seed = 0)
+#if defined(__m68k__) && !defined(RT_CYCLES)
+#define SURF_SEED_TAKE() do { if (!surf_seed) surf_seed = (u16)rt_ticks() | 1; } while (0)
+#else
+#define SURF_SEED_TAKE() ((void)0)
+#endif
 
 static u16 surf_call2(u8 op, u8 a)
 {
@@ -73,12 +87,15 @@ static void surf_free(void)
 
 static u16 surf_load(void)              // op 1, the battle-start draw and the parts: the base's word
 {                                        // (bit 1: the setup code is there, the image in the zone)
-    u16 r = surf_call2(1, surf_lend | 2);
+    u16 keep = rt_seed, r;
+    if (surf_seed) rt_seed = surf_seed;  // the draw reads it (surface.inc surf_begin), never advances it
+    r = surf_call2(1, surf_lend | 2);
     if (r & 8) {                         // the battle-start draw: its part for the draw only
         surf_part_in(SURF_DOOR_PICK, 0);
         surf_call(6);
         r = surf_call2(1, surf_lend | 2);
     }
+    rt_seed = keep;
     if (r & 4) {                         // the parts the draw needs, then the base binds them
         u8 a, k;
         for (a = 0; (k = (u8)surf_call2(3, a)) != 0; a++) surf_part_in(k, a);
@@ -104,6 +121,7 @@ static void surf_frame(void)
         if (surf_tried == W && surf_tkey == want) return;
         surf_tried = W; surf_tkey = want;
         if (!st.dbg_surf && !CD(SURF_FX)) return;
+        SURF_SEED_TAKE();
         for (surf_lend = 0;; surf_lend = 1) {   // the set; again with the tiles lent when the
             u16 got;                     // RAM left effects out (op 7: named, kept)
             mod_id = 0; surf_run = (u8 *)mod_zone;

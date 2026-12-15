@@ -85,7 +85,7 @@ typedef char surf_door_want[SURF_DOOR_WANT == SURF_WANT ? 1 : -1];
 #endif
 #ifndef SURF_HAS_ZPTS
 #define SURF_HAS_ZPTS (SURF_HAS_ZONE || SURF_USE(SURF_47) || SURF_USE(SURF_47B) || SURF_USE(SURF_47C) \
-                       || SURF_USE(SURF_49) || SURF_USE(SURF_60) || SURF_USE(SURF_71) || SURF_USE(SURF_74) \
+                       || SURF_USE(SURF_49) || SURF_USE(SURF_60) || SURF_USE(SURF_71) \
                        || SURF_USE(SURF_66B))
 #endif
 #ifndef SURF_HAS_SPOT
@@ -262,7 +262,7 @@ static u8 __attribute__((noinline)) surf_needs(u8 fx)
     // the second wave's ground and sky (surface_sky.inc): no mask; the zone's anchors, or the
     // screen, or tile cells (zone 3: banners, torches, windows, the roost)
     case SURF_60: case SURF_71: return SN_ZPTS;
-    case SURF_74: case SURF_66B: return SN_ZPTS | SN_PAN;
+    case SURF_66B: return SN_ZPTS | SN_PAN;
     case SURF_60B: case SURF_62: case SURF_62B: case SURF_63: case SURF_67: case SURF_69:
     case SURF_70: case SURF_72: case SURF_65B: case SURF_68B:
     case SURF_59C: case SURF_59E:        // the falls: their own lists (surface_falls.inc)
@@ -410,6 +410,8 @@ static u8 __attribute__((noinline)) surf_begin(void)
     memset(&s, 0, sizeof s);
     s.sky = 0xFF;
     if (surf_force) {
+        if (surf_force - 1 == SURF_STRAIGHT_RAIN) s.rain = 1;   // rain.inc's: the core draws it
+        else {
         if (!SURF_CARRIED(surf_force - 1)) return 0;   // not in this build (MOD_SURF: the map's own)
         s.n = 1; s.fx[0] = (u8)(surf_force - 1); s.zone[0] = surf_force_zone;
 #ifdef SURF_FORCE_MORE                   // a check carrier only: a duo or trio forced (check_capacity_render --surf A,B)
@@ -424,6 +426,7 @@ static u8 __attribute__((noinline)) surf_begin(void)
 #if SURF_HAS_FALLS && !SURF_BASE
         for (i = 0; i < s.n; i++) if (SURF_FALLS(s.fx[i])) { s.zone[i] = 4; s.cells[i] = surf_falls_src(); }   // the map's own
 #endif
+        }
     } else {
         u8 design = (u8)((st.scenery & SCENERY_DESIGN) >> SCENERY_DESIGN_SHIFT);
         if (!CD(SURF_FX)) return 0;
@@ -455,18 +458,22 @@ static u8 __attribute__((noinline)) surf_begin(void)
                 if (o.at[i]) s.cells[i] = b + o.at[i];
             }
             s.n = o.n; s.rain = o.rain; s.sky = o.w; s.night = o.night;
-            // the scenario's rain falls anyway (fft.c), unless the Settings force a weather:
-            // no block kept for it
-            if (s.rain && (u8)(CD(SOURCE_MAP) >> 8) >= 2 && !FX_OPT_WEATHER(st.fx_opt)) s.rain = 0;
+            // (the scenario's rain is the draw's now: its weather forced, rain.inc only when
+            // no falling effect of its own came in, user 2026-12-14)
         } else {                         // the map's own set, as the Studio chose it (maybe none)
+            u8 own = 0;
             n = b[0] > SURF_MAX ? SURF_MAX : b[0];
             for (i = 0; i < n; i++) {
                 const u8 *e = b + 6 + 4 * i;
+                if (e[0] == SURF_STRAIGHT_RAIN) { s.rain = 1; continue; }   // rain.inc's (the core draws it)
+                if (SURF_OWN_RAIN(e[0])) own = 1;
                 if (e[0] >= SURF_COUNT || !SURF_CARRIED(e[0])) continue;
                 s.fx[s.n] = e[0]; s.zone[s.n] = e[1];
                 if (e[1] >= 3 && RD16(e, 1)) s.cells[s.n] = b + RD16(e, 1);   // tile cells, the falls block
                 s.n++;
             }
+            // the scenario's rain, unless a falling effect of the set's own replaces it
+            if ((u8)(CD(SOURCE_MAP) >> 8) >= 2 && !FX_OPT_WEATHER(st.fx_opt) && !own) s.rain = 1;
         }
     }
 #if SURF_BASE
@@ -1146,7 +1153,7 @@ static void surf_zpts(u8 rot, u8 z)
 static u8 surf_pan_mul(u8 fx)
 {
     switch (fx) {
-    case SURF_9C: case SURF_37: case SURF_47B: case SURF_48: case SURF_74: case SURF_66B: case SURF_36B: return 2;
+    case SURF_9C: case SURF_37: case SURF_47B: case SURF_48: case SURF_66B: case SURF_36B: return 2;
     case SURF_47: return 3;
     case SURF_33: return 4;
     case SURF_36: return 6;
@@ -1289,13 +1296,16 @@ static void surf_frame(void)
 }
 #define SURF_RESET() (surf = RT_NULL, surf_w = RT_NULL)
 #define SURF_RAINING() (surf && surf->rain)   // the draw makes it rain (rain.inc, fft.c)
-// a night water effect paints the water dark grey (k_dark): the map's white glints would litter
-// it and hide the moon (user 2026-12-14), so the frame leaves them out (fft.c)
+#define SURF_ACTIVE() (surf != RT_NULL)   // the layer runs: its draw decides the rain
+// The map's white glints are left out of the frame (fft.c) when the set paints the water
+// itself: a night water effect's dark grey (k_dark: the glints would litter it and hide the
+// moon), or any water layer, a bottom or a surface (SURF_LAYER, user 2026-12-14: "un fond ou
+// une surface remplace les reflets"; ~39k a frame given back). Points keep them.
 static u8 surf_dark(const Surf *s) __attribute__((unused));
 static u8 surf_dark(const Surf *s)
 {
     u8 i;
-    for (i = 0; i < s->n; i++) if (s->fx[i] == SURF_10F || s->fx[i] == SURF_17) return 1;
+    for (i = 0; i < s->n; i++) if (SURF_LAYER(s->fx[i])) return 1;   // (10f and 17 are surfaces)
     return 0;
 }
 #define SURF_DARK_WATER() (surf && surf_dark(surf))
