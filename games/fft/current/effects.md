@@ -1,0 +1,201 @@
+# Effects: the current state
+
+Combat (ability) effects, surface effects (water and weather), the companion image,
+Igros's waterfalls and Chapter I's event poses. Read this first; open the live docs
+below only at the section named. As of 2026-12-15.
+
+## Live docs
+
+| doc | what it is the reference for |
+|---|---|
+| [../campaign/COMBAT_FX.md](../campaign/COMBAT_FX.md) | combat-effect layer, dated journal (2,100 lines): read by section, never whole |
+| [../campaign/EFFECT_CHOICES.md](../campaign/EFFECT_CHOICES.md) | the human verdict per effect (trim, variant, why); "Decided" table |
+| [../campaign/EFFECT_PLAN.md](../campaign/EFFECT_PLAN.md) | plan V3: what to rip next, by tier, with the factoring table |
+| [../campaign/effects.json](../campaign/effects.json) | THE manifest: one entry per shipped effect, its command and SHA-256 |
+| [../campaign/COMPANION.md](../campaign/COMPANION.md) | companion block (MOD_COMPANION / MOD_BODY / MOD_SAVE_READER) and its rules |
+| [../campaign/SURFACE_FX.md](../campaign/SURFACE_FX.md) | surface layer, dated sections (819 lines): read by section |
+| [../campaign/SURFACE_FX_REPORT.md](../campaign/SURFACE_FX_REPORT.md) | generated (`surface_report.py`): every surface effect, combo, price, fps, storage |
+| [../WATERFALL.md](../WATERFALL.md) | Igros falls and still water (scene set `ffs3`), formulas, pace |
+| [../campaign/CHAPTER1_EVENT_POSES_FX.md](../campaign/CHAPTER1_EVENT_POSES_FX.md) | EVTCHR event-pose format and census (its effects part is superseded, below) |
+
+Skill references (not FFT docs, do not duplicate them): `.claude/skills/fft-assets/references/`
+`effect-to-ti.md` (the end-to-end recipe: §0 budget, §0a verdict gate, §0b bake or draw,
+§10 pool/FFZ5, §11k primitives, §11m manifest and "adding the fifty-first effect"),
+`effect-catalog.md` (PICTURE vs GENERATOR for all 512 files), `effects.md` and
+`effects-on-ti.md` (reading and rebuilding an effect); `.claude/skills/fft-map-extraction/references/weather.md`
+(weather/water effects already coded) and `water-and-falls.md` (water and falls masks);
+skill `fft-combat-checks` (proving an effect fires); `fft-studio` `references/effects.md`.
+
+## Combat effects: what ships
+
+The battle program `fftbat` is built with `-DFFT_SURFACE -DFFT_COMBAT_FX -DFFT_FX_KEEP
+-DFFT_FX_BAKED -DFFT_FX_BANKS -DFFT_FX_IMAGE` (campaign Makefile): the layer is on and the
+battle starts with it on. 16 abilities have an effect (`effects.json`, measured bytes):
+
+| ability | kind | bytes | images kept | ticks |
+|---|---|---:|---|---:|
+| 0x00f Holy | native program `ffpz_holy` | 1,629 | -- | 77 |
+| 0x02c Meteor | native program `ffpz_meteor` | 1,301 | -- | 150 |
+| 0x09f Holy Explosion | native program `ffpz_ring` (ring stack) | 241 | -- | 41 |
+| 0x011 Fire 2 (also Fire) | bank ffe017, gain pool | 2,666 | 17/38 | 42 |
+| 0x01f Flare | bank ffe031, gain pool | 1,612 | 6/36 | 72 |
+| 0x020 Haste (also Haste 2) | bank ffe032 | 4,857 | 28/28 | 56 |
+| 0x09b Stasis Sword | ffe163 | 4,736 | 22/26 | 52 |
+| 0x09c Split Punch | ffe164 | 5,189 | 21/32 | 64 |
+| 0x09d Crush Punch | ffe165 | 3,988 | 21/21 | 42 |
+| 0x09e Lightning Stab | ffe166 | 2,084 | 13/13 | 26 |
+| 0x0a0 Shellbust Stab | ffe168 | 4,135 | 11/11 | 22 |
+| 0x0a1 Blastar Punch | ffe169 | 4,421 | 15/15 | 30 |
+| 0x0a2 Hellcry Punch | ffe170 | 4,723 | 15/15 | 30 |
+| 0x0a3 Icewolf Bite | ffe171 | 1,756 | 9/9 | 18 |
+| 0x0a4 Dark Sword | ffe172 | 3,008 | 22/22 | 44 |
+| 0x0a5 Night Sword | ffe173 | 4,032 | 18/32 | 64 |
+
+Total 50,378 bytes: 13 banks 47,207 (3.6 KB mean), 3 recorded programs 3,171. All are core
+resources (`FX_BANKS`, `packages/core.json`, index `ffex`), not chapter data.
+
+**How it works** (code: `fx_focus.inc`, `fx_play.inc`, `fx_baked.inc`, `fx_keep.h`, `fxdark.s`):
+- An effect is either a **bank** (FFZ5, decoded images of the original, a PICTURE) or a
+  **recorded program** (a list of shape calls per tick in `ffex`, for GENERATORS that fail
+  the bake tests: Holy, Meteor, Holy Explosion). A picture always ships as a bank
+  (`effect-to-ti.md` §0b).
+- The shapes, the program player, the kept picture's blits, the dimming and the wash
+  preparation run from **MOD_FX**, a module image installed once per wash into the
+  execution zone (`MOD_ZONE` 9,900 today, `zone_baseline.json`), reached by
+  `fx_zone_image`, not `mod_call`. Built `-mpcrel`: +16 % cycles against the same code
+  resident (COMBAT_FX, "The +16 % is NOT the install").
+- Scratch pool for a bank's parts: block 0 = the companion block (9,512), block 1 = the
+  nav buffer (floored at 3,000 by `NAV_FLOOR` when banks are compiled in). Contract:
+  `FX_POOL := 9512,3000`, `FX_GAIN_POOL := 4756,1500`; the list length is the engine's block
+  count. A bank unpacked into the nav buffer invalidates the terrain graph, rebuilt in
+  `movement_poll` slices of ~38k (whole graph at Orbonne 2,661,048 cycles; QA.md B11).
+- Staging is a fact per ability (`fx_staged`/`fx_known` bitmaps, 128 bytes): it cannot be
+  derived from effect kind or flags. One focus dim (one level; **the sky stays white**:
+  `d' = d|l, l' = d`), `fx_dark_asm` 42,010 cycles vs 46,638 in C. The focus state is
+  ONE byte of `Work` (a bigger `Work` changes `MOD_SIG` and refuses every module image).
+- A staged action lasts its wash (`fx_act_end`); the victim's pain starts at mid-wash; an
+  effect taller than `FX_TALL` (28) or a cut-away action drops the kept picture; Meteor's
+  cut-away covers the whole wash; the index entry outlives the bank (no procedural tail).
+- Presentation never touches battle state (single impact at `ACT_HIT`, checked).
+
+## Combat effects: budgets and measures
+
+- **Frame**: 360,000 cycles for every frame, **except** frames drawing an effect, accepted
+  up to **418,810** (Meteor, user 2026-12-01; ~26 fps for 1-2 s). A NEW effect is authored
+  against **~310,000** (`effect-to-ti.md` §0). Gate: `check_capacity_render.py --fx-image
+  --fx-abil <id> --report-only` (13 actors); without `--fx-image` it asserts 360,000.
+- Peaks, 13 actors, shipped configuration: Flare **489,024** (over, open), Night Sword
+  421,516, Fire 2 404,764, Haste 394,342 (2026-12-02); Icewolf Bite 419,534 (accepted
+  2026-12-03, 724 over), Shellbust 418,086, Hellcry 406,084, Blastar 404,648, Lightning Stab
+  329,264, Stasis Sword 322,626 (2026-12-03, `--fx-abil`). Natives with the full cut-away:
+  Meteor 300,034, Holy 316,624, Holy Explosion 334,914 (2026-12-01). Older figures in
+  COMBAT_FX used other configurations: do not compare across them.
+- **Archive rate for planning: 6 KB an effect** (5-7 KB, user 2026-12-11; ledger rate
+  `effect`). The "~1.2 KB" figure is a recorded program alone, not a ripped effect.
+- Resident: the battle program must stay under AMS's 65,514 bytes AND leave the heap room
+  to start; a byte of heap costs exactly a byte of program (COMBAT_FX, "The ceiling moves
+  with the RAM, 1:1"). Code motion into the zone is exhausted for this layer.
+- Target per bank: under 10 KB (EFFECT_CHOICES intro).
+
+## Combat effects: plan, workflow, checks
+
+- **Plan V3** (EFFECT_PLAN.md, user 2026-12-14): the 16 shipped are tier 0; then 30
+  nominal (monster techniques first: 151 of Chapter I's 156 random-battle units are
+  monsters), 20 secondary, 20 optional. No Geomancer, no summons, no Draw Out. Ledger
+  earmark 180,000 bytes for the nominal tier; Chapter I margin 198,882, free 18,882
+  (`BUDGET_LEDGER.md`, core 902,105). When an effect ships: move its row to tier 0, record
+  its bytes, update the earmark in `budget_ledger.json`.
+- **Adding one**: `effect-to-ti.md` §11m "Adding the fifty-first effect" (catalogue kind,
+  `effect_anim.py --ti-roles`, `effect_review.py` sheet + `swordart_gif.py` reel, human
+  verdict at x1, `effects.json` entry, `FX_BANKS` + `core.json`, `effect_manifest.py
+  record`, gate, EFFECT_CHOICES row). `effect_manifest.py check` rebuilds every bank from
+  the ISO and compares hashes (deterministic export).
+- **Checks** (`make -C games/fft/campaign`): `combat-fx-test`, `catalog-fx-test`,
+  `fx-parade-test`, `debug-cast-test`, `effect-pool-test` (every bank part fits its block),
+  `fx-navbuf-test`, `fx-twice-test`, `effects-check`, `gen-cast-keys` (cast key scripts for
+  `ti-cycles` films). The DEBUG page's Cast action forces any unit's action.
+- **Open**: Flare over the ceiling (7,623 px wide at its largest); composing frames at the
+  focus transitions (`act_t` 16 and 46) collide with peaks; effects draw over the scenery
+  (no depth test that survives the water bank); the thinner cuts of Stasis, Split Punch,
+  Night Sword, Fire 2, Flare after the 2-block pool await a verdict (EFFECT_CHOICES,
+  as of 2026-12-02, unverified since).
+
+## Companion image
+
+One heap block, `FFT_CORE_COMPANION_MAX` 9,512 (`core_limits.h`), preloaded at battle start
+and shared one image at a time: `MOD_COMPANION` 27 (damage maths, knockback, `window_blit`,
+9,412), `MOD_BODY` 30 (wide monster bodies and their KO pose, op 252, 3,808),
+`MOD_SAVE_READER` 28 (cold Save reads, 3,576). 9,512 not 9,412 because the block is also
+combat-effect pool block 0. Calls: first 5,682 cycles, then 962 (`check_banks.c`); native
+first call 7,424, next 1,078. Rules: compute and return, never load a zone image (an image
+may not load an image), never duplicate a core formula (variants go into the core: 0x4E is
+formula 0x08 without Faith). Chapter I: 155 of 155 abilities executable. Open: a direct
+original-function oracle for 0x4E and its area/line shapes.
+
+## Surface effects (water and weather)
+
+- **Shape**: `MOD_SURF` (32) base + parts. The base (4,562 bytes in the heap; its setup
+  runs in the zone) and per-effect parts in archived banks `ffsurf1` 64,676 + `ffsurf2`
+  13,310 (core); base image 7,882; core total **85,868 bytes** (user ceiling 100 KB). One
+  shared sprite part (`SURF_PART_SPR` 6) and one shared data blob. The resident door
+  (`surface_door.inc`) copies parts in only for the effects the draw keeps.
+- **Per map**: a `SURF_FX` block in the chapter descriptor (110-502 bytes): the Studio's
+  picks plus weighted candidates (`tools/surface_fx.py`, `studio/fxpick.py pool`).
+- **The draw**, at every battle entry (`surface_pick.inc` = `studio/fxpick.py pick`, same
+  generator): seeded by the 256 Hz clock (`SURF_SEED_TAKE`; PC and checks keep `rt_seed`);
+  weather auto draws a dry one (sun x3 `SUN_WEIGHT`), rain/storm only from the scenario or
+  Settings; night one battle in 4 (`SURF_NIGHT_IN`) or forced; 1-4 effects, set total
+  **<= 77k cycles a frame** (71k when it rains). Settings: Weather, Design, Scroll, Moment.
+  The DEBUG page's Surface row forces any effect.
+- **Budgets**: every effect is 68000 asm and <= 70k (85k max); dearest is 46 at 71k. Drawn
+  as optional work from `W->left`; held while a plate/menu is being made or the view
+  turns, during a spell (`W->fx_sel`, no RAM lending), and, for area water and zone
+  effects, while the camera scrolls (six tile-cut particles stay live). "The game first":
+  walk, cursor, menus never wait for an effect.
+- **Masks are never stored**: water = each water tile's top diamond where the depth says
+  the pixel is that tile's (`ring_into_scene`-style); zones = a per (byte column,
+  diagonal) table merged with the depth's two pairs (`zone_fill21_asm`), no wet plane.
+  Accuracy vs the Studio: water <= 16 wrong pixels in 826-1,271, zones <= 44 in
+  2,042-2,738 (`check_surface_masks.py`). Tiles with < 15/144 top pixels shown are
+  dropped (`SURF_TILE_MIN`). Water tiles can borrow up to 12 pose-cache entries
+  (`SURF_AC_LEND`).
+- **State today** (SURFACE_FX_REPORT, 2026-12-15): 87 effects, 35 whole, 52 degraded, 0
+  over budget; 27 combos, all degraded while scrolling, 5 impossible pairs; stress fps
+  ~24-27 Gariland / ~23-26 Finath. RAM at Gariland: 81 of 87 run alone (2026-12-14; out:
+  the 4 baked bottoms and the falls 59c/59e on a map without falls); free at start 13,112
+  (Orbonne 14,112).
+- A water layer replaces the map's glints (`SURF_LAYER`, ~39k a frame given back); night
+  water (17, 10f) paints dark grey with moon/clouds only; 77 "straight rain" is the core's
+  `rain.inc` (24 drops, 6k asm); 74 was removed (2026-12-15).
+- **Checks**: `surface-fx-test` (~20 s), `fxpick-test` (C = Python, 32,400 cases),
+  `fx-limits-check` (Finath, 13 units), `fx-limits-bench`, `ram-check`, `fluidity-check`
+  (at most 10 % slower than 22fa453, run before every commit), then regenerate the report
+  (`check_fx_limits.py --each` + `surface_report.py`). Measure on the shipped banks: the
+  old per-effect image bench (`x/surf-bench/fx.sh`) no longer measures anything.
+- **Open**: 14 Studio sets impossible for CPU (sum > 77k); a per-map offline tile maximum
+  would save ~640 bytes at Gariland; effects suiting no ripped map yet.
+
+## Waterfalls and still water (Igros, scene set `ffs3`)
+
+Milestone 1 built (WATERFALL.md): falls as swaying white ropes (C), tops with the shipped
+glints (A), scenery C2. Under `ti-cycles` (`fftscn(3)`, 300 frames): ropes 18.8k on moving
+frames (9.6k mean), glints 17.5k, frame peak 121k; PC = TI at frame 300. Pace is a per-record
+speed (ropes 1 px / 2 frames, glints a phase / 16 frames at Igros). Falls mask from palette
+animation finds 927 of 980 hand-circled pixels. Next: actors and dialogue (event 0x1D),
+then its place in the campaign. Checks: `water-scene-test`.
+
+## Chapter I event poses (census 2026-12-11)
+
+Scene poses (Teta's greeting, Alma kneeling...) are EVTCHR frames (`EVENT/EVTCHR.BIN`,
+0x7800-byte banks, ids 500+), not battle-sheet frames. Chapter I's 90 events show 601
+distinct EVTCHR frames (26 banks) + 26 battle frames beyond the 30 poses: **100,947 bytes**
+at 161 a frame, now a ledger line. Upper variant (77 frames wider than 27 px doubled)
+113,344; directional stands of 28 bodies not counted (140 frames, 22,540 bytes). Not
+ripped yet. Details per body: CHAPTER1_EVENT_POSES_FX.md §1. Its §2-3 (effect rate 1,200,
+margins 421,434 / 176,487) are superseded by EFFECT_PLAN and BUDGET_LEDGER.
+
+## History
+
+- [../history/campaign/WATER_MASK_DEPTH.md](../history/campaign/WATER_MASK_DEPTH.md):
+  the 2026-12-11 study that chose depth-derived masks (bench figures, the dropped
+  RAM-lending plan); its method and accuracy are above, its decisions in SURFACE_FX.
