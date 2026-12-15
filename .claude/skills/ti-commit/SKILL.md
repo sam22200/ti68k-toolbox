@@ -52,8 +52,8 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    does not, run `git config user.email coz.samuel@gmail.com` before committing.
 
 2. **FFT: the battle guard before any commit that changes what the calculator runs in
-   `games/fft`** (C, asm, generated banks, build flags; skip it, and the card's test-states
-   and tiemu-vs-ti3ds, for docs, plans and PC-only tools) —
+   `games/fft`** (C, asm, generated banks, build flags; skip it, and the card's test-states,
+   for docs, plans and PC-only tools) —
    `make -C games/fft/campaign test-guard-j` (both suites, 52 checks, after a code change:
    inputs serially ~2 min, then every check at once ~2-4 min on a machine loaded by other
    sessions, the longest being `chapter1-monster-battle-check` and `fft-studio-test`; the
@@ -193,11 +193,6 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
     - FFT: `make -C games/fft/campaign test-states` too, so the person can ask "pousse le
       build à tester" and get TiEmu on the right moment at once (`ti-push NAME`); name the
       states worth trying in `--check` (e.g. "ti-push ramza-move : marche jusqu'au toit").
-    - FFT: `make -C games/fft/campaign tiemu-vs-ti3ds` (the person asked for it on every
-      ship until it never differs, then TiEmu goes): the same actions on TiEmu and ti3ds-pc
-      from the test states. All SAME goes in `--win` ("TiEmu = ti3ds-pc sur 4 scénarios");
-      a DIFF goes in `--risk` with the fields that differ, and its side-by-side PNG in
-      `--media` (x/tiemu-vs-ti3ds/NAME.png).
     Give the person the card's link in the report.
 
 12. **Report** the branch, each commit (short hash, subject, files), whether it was merged into

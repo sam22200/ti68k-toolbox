@@ -14,7 +14,7 @@ int main(void)
     word(p+2,17776);assert(!core_view_rows(p,32000,202)); // invalid product of maxima
     word(p+2,16544);word(p+4,8272);assert(core_view_rows(p,32000,202)==188);
     word(p+4,8271);assert(!core_view_rows(p,32000,202));word(p+4,0);
-    word(p+6,18492);assert(!core_view_rows(p,32000,202));word(p+6,17281);
+    word(p+6,FFT_CORE_DEPTH_MAX+4);assert(!core_view_rows(p,32000,202));word(p+6,17281);
     assert(!core_view_rows(p,32000,202));word(p+6,748);assert(!core_view_rows(p,32000,202));
     word(p+6,17280);p[1]='3';assert(!core_view_rows(p,32000,202));
     puts("R4/R5 row/color/depth/truncation boundaries pass");return 0;
