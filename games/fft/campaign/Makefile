@@ -49,11 +49,20 @@ endif
 # never generated in its recipe; its own output names; $(RUN_LOCK) before its binary when
 # it touches a shared directory (skill fft-combat-checks, "Running the suites in parallel").
 RUN_LOCK = $(if $(CHECKS_PARALLEL),flock $(CURDIR)/x/qa/.run.lock)
-.PHONY: test-j guard-j test-guard-j fxdata
+.PHONY: test-j guard-j test-guard-j fxdata ship-gate
 test-j guard-j:
 	$(PY) ../tools/run_checks.py $(@:-j=)
 test-guard-j:                           # both suites, each check once
 	$(PY) ../tools/run_checks.py test guard
+# THE MERGE GATE (skill ti-commit, step 10): run on the merge result just before it is pushed
+# to main; any red stops the push. main went red unseen on 2026-12-15 (studio-test), two
+# merges calling it "already broken". The doc index, both suites, then the speed on the
+# packages the guard built. ~11 min (guard ~6, fluidity ~5).
+ship-gate:
+	$(PY) ../tools/doc_index.py --check
+	$(PY) ../tools/run_checks.py test guard
+	$(MAKE) fluidity-check
+	@echo "ship-gate: main may take it"
 # Every data file linked where the battle checks run (theirs and the opening's).
 fxdata:
 	@mkdir -p x/qa/fxdata
@@ -617,12 +626,19 @@ actor-cache-test:
 dialogue-test:
 	$(CC) $(PC_CFLAGS) -o fftscn_dialogue_test test_dialogue.c $(RT_CORE) $(RT_SW)
 	$(RUN_LOCK) ./fftscn_dialogue_test
+# The party a Gariland victory saves (check.py's "won" case, PC and 68000 alike): map-test,
+# manage-test and town-service-test start from it. Made once when missing, never remade by the
+# suites (`make check` remakes it): undeclared, those checks passed only in a tree where
+# `make check` had run once, and failed in every fresh worktree (2026-12-15). ~25 s.
+WON_SAVE := x/check/ffsave_won.sav
+$(WON_SAVE): | $(TI_FILES)
+	$(PY) check.py --won-only
 .PHONY: map-test
-map-test: data/ffwm.bin data/ffmg.bin data/ffwb.bin data/ffsh.bin data/ffsk.bin data/ffid.bin
+map-test: data/ffwm.bin data/ffmg.bin data/ffwb.bin data/ffsh.bin data/ffsk.bin data/ffid.bin $(WON_SAVE)
 	$(CC) $(PC_CFLAGS) -o fftmap_test test_worldmap.c $(RT_CORE) $(RT_SW)
 	$(RUN_LOCK) ./fftmap_test
 .PHONY: manage-test
-manage-test: data/ffmg.bin data/ffcj.bin data/ffeg.bin data/ffid.bin data/slot_icons.h
+manage-test: data/ffmg.bin data/ffcj.bin data/ffeg.bin data/ffid.bin data/slot_icons.h $(WON_SAVE)
 	$(CC) $(PC_CFLAGS) -o fftmng_test test_manage.c $(RT_CORE) $(RT_SW)
 	$(RUN_LOCK) ./fftmng_test
 fftmng_pc: manage.c pc_manage_entry.c ../common.h data/slot_icons.h
@@ -1168,7 +1184,7 @@ proposition-rewards-test:
 	$(PY) check_proposition_rewards.py
 
 .PHONY: town-service-test town-service-native-test
-town-service-test:
+town-service-test: $(WON_SAVE)
 	$(PY) check_town_complete.py
 
 # Explicit opt-in: changed layout/pointers/supervisor/compositor, no emulator.

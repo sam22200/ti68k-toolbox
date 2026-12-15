@@ -81,6 +81,9 @@ def main():
             cases=[c for c in cases if c[0].startswith('status')]
             if not cases:continue
         if '--academy-only' in sys.argv and name!='scene':continue
+        if '--won-only' in sys.argv:       # the fixture alone (Makefile x/check/ffsave_won.sav)
+            cases=[c for c in cases if c[0]=='won']
+            if not cases:continue
         # The scene player reads its contour art from ffcu alone, as a package
         # stores it; the battle path still falls back to this chapter's ffgv0.
         bank_dir=shared_contour_banks(OUT/'banks') if name=='scene' else HERE/'data'
@@ -122,6 +125,8 @@ def main():
                 sav.rename(OUT/'ffsave_won.sav');(OUT/'ffsave.89y').rename(OUT/'ffsave_won.89y')   # the menus' party
             if case in ('party','wide'):sav.unlink(missing_ok=True)
             results.append(row);print(json.dumps(row),flush=True)
+    if '--won-only' in sys.argv:
+        print('Campaign: the won save written, PC and 68000 alike');return
     if '--status-only' not in sys.argv and '--academy-only' not in sys.argv:
         results+=manage(OUT/'ffsave_won.sav',OUT/'ffsave_won.89y')
         results+=worldmap(OUT/'ffsave_won.sav',OUT/'ffsave_won.89y')
