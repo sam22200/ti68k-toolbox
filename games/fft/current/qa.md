@@ -178,7 +178,7 @@ water points 1,948 bytes; cold enemy panel 5-12 frames (was 45); reach cache
 
 Approved review records (2026-11-14; integrated work lives in BREEDING.md,
 MONSTER_FORMATION.md, MONSTER_BODY.md): egg previews `9C07`/`AA1B`/`E3DF`, map
-date `EAAA`; FEG2 640 bytes (4 physical sprites, 8 logical frames); calendar pilot
+date `1921` (`EAAA` before the War Funds plate, re-approved 2026-12-15); FEG2 640 bytes (4 physical sprites, 8 logical frames); calendar pilot
 baseline Jan 1, era 0 (observed era variable 670). Monster families: 16 chosen
 appearances for 48 real jobs, scale 0.6 (Behemoth 0.547, Chocobo 0.533) in 32x26
 cells, 32x29 portraits, names SMALL.OUT entries 768..1022. Monster bodies: 44
