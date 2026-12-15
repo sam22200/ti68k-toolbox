@@ -41,6 +41,14 @@ CONDUCTOR = 'mod_call'  # a module running in the zone may not reach it (RESIDEN
 # The images that never run from the zone, so may call mod_call: MOD_SCENARIO runs from the view
 # buffer. (MOD_SURF has a block of its own too, but sets itself up in the zone first.)
 CONDUCTOR_HOSTS = ('MOD_SCENARIO',)
+# MOD_SCENARIO runs from the view buffer, so it overwrites the view: a host only for a cold load
+# (the view is decoded again after it), never for code another battle frame runs. And it cannot
+# hold code that runs without that buffer: game_init (MOD_RESOURCES, which it calls, allocates
+# it) and final_release (frees it); nor code reaching scen_call, which copies MOD_SCENARIO over
+# the view buffer and would overwrite its own caller -- or, from the zone, the zone (its
+# image calls mod_call), so that code stays resident.
+VIEW_LOADER = 'scen_call'
+VIEWLESS = ('game_init', 'final_release')
 
 
 # ---- banks ------------------------------------------------------------------------------
@@ -211,10 +219,11 @@ def closure(root, fns, code_callers, cold):
     return group
 
 
-def placements(modules, size, conductor):
+def placements(modules, size, conductor, view=True):
     """[(image name, room)] that can take `size` more bytes: a zone image staying under
-    MOD_ZONE, or (for code reaching mod_call) an image run from a block of its own."""
-    if not modules:
+    MOD_ZONE, or (for code reaching mod_call) an image run from a block of its own; none
+    for code reaching mod_call that cannot run from the view buffer (view False)."""
+    if not modules or (conductor and not view):
         return []
     budget, zone = modules['budget'], modules['zone']
     margin = {}
@@ -249,22 +258,22 @@ def propose_functions(syms, profs, modules, rare=RARE):
     # never proposed: what data points at (ModCtx's table, handlers) or other objects call
     pinned = {n for n in cold if any(c not in code or syms[c].obj != R.OBJ for c in every.get(n, {}))}
     pinned |= {n for n in cold if not every.get(n)}     # (the entry: nothing in the image calls it)
-    out, covered = [], set()
-    roots = sorted(cold - pinned, key=lambda n: -fns[n].size)
-    for root in roots:
-        if root in covered:
-            continue
-        group = closure(root, fns, code_callers, cold - pinned)
-        covered |= group
+    out = []
+    groups = {r: closure(r, fns, code_callers, cold - pinned) for r in cold - pinned}
+    inner = {g for r, gs in groups.items() for g in gs if g != r}
+    for root in sorted(set(groups) - inner, key=lambda n: -fns[n].size):   # each function once
+        group = groups[root]
         size = sum(fns[g].size for g in group)
         sites = sum(k for g in group for c, k in every.get(g, {}).items() if c not in group)
         names = {r for g in group for r in fns[g].refs if r not in group}
-        conductor = any(reaches(graph, g, CONDUCTOR) for g in group)
+        loader = any(reaches(graph, g, VIEW_LOADER) for g in group)
+        conductor = loader or any(reaches(graph, g, CONDUCTOR) for g in group)
+        view = not loader and not group & set(VIEWLESS)
         cost = REF_COST * len(names) + CALL_COST * sites + OP_COST
         out.append(dict(root=root, group=sorted(group - {root}), bytes=size, sites=sites,
-                        refs=len(names), cost=cost, net=size - cost, conductor=conductor,
+                        refs=len(names), cost=cost, net=size - cost, conductor=conductor, view=view,
                         callers=sorted(c for g in group for c in every.get(g, {}) if c not in group),
-                        into=placements(modules, size, conductor)))
+                        into=placements(modules, size, conductor, view)))
     out.sort(key=lambda p: -p['net'])
     return out
 
@@ -289,12 +298,16 @@ def functions_main(a):
         where = (', '.join('%s (room %d)' % x for x in p['into'][:3])
                  or 'no image has the room (a bank margin? placement.py banks)')
         kind = 'reaches mod_call: an own-block image' if p['conductor'] else 'zone image'
+        if p['conductor'] and not p['view']:
+            kind, where = 'stays resident', 'reaches mod_call and cannot run from the view buffer'
+        elif p['conductor'] and p['into']:
+            where += ' -- it overwrites the view: only if this runs during a load'
         print('  %5d net  %5d bytes  -%4d  %s%s' % (p['net'], p['bytes'], p['cost'], p['root'],
               ' (+%s)' % ', '.join(p['group']) if p['group'] else ''))
         print('             called from %s; %s: %s' % (', '.join(sorted(set(p['callers']))) or '-', kind, where))
-    total = sum(p['net'] for p in props)
-    print('%d groups, %d bytes net in all (estimates; a module image builds -mpcrel, a little larger)'
-          % (len(props), total))
+    movable = [p for p in props if p['view'] or not p['conductor']]
+    print('%d groups, %d bytes net in all that may move (estimates; a module image builds -mpcrel,'
+          ' a little larger)' % (len(movable), sum(p['net'] for p in movable)))
     return 0
 
 

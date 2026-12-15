@@ -55,10 +55,23 @@ PROGRAM = [  # name, offset, bytes, references, static, data
 ]
 
 
-def program_text():
+# The view buffer's rules: game_init runs before MOD_RESOURCES allocates it; launch reaches
+# scen_call, which copies MOD_SCENARIO over it; small alone calls big, a larger callee.
+VIEW_PROGRAM = [
+    ('battle_main', 0x000, 0x40, ('game_init', 'launch', 'small'), False, False),
+    ('game_init', 0x040, 0x200, ('mod_call',), False, False),
+    ('launch', 0x240, 0x100, ('scen_call',), True, False),
+    ('scen_call', 0x340, 0x40, (), True, False),
+    ('mod_call', 0x380, 0x40, (), True, False),
+    ('small', 0x3C0, 0x20, ('big',), True, False),
+    ('big', 0x3E0, 0x90, (), True, False),
+]
+
+
+def program_text(program=PROGRAM):
     out = []
     for n in (7, 8):
-        out.append(dump(n, ''.join(fn(a, o, b, r, s, n, d) for a, o, b, r, s, d in PROGRAM)))
+        out.append(dump(n, ''.join(fn(a, o, b, r, s, n, d) for a, o, b, r, s, d in program)))
     return 'header\nProgram Variable Size:                    64640 Bytes\n' + '\n'.join(out)
 
 
@@ -186,6 +199,20 @@ class Functions(unittest.TestCase):
         props = {p['root']: p for p in P.propose_functions(syms, profs, mods)}
         self.assertEqual([x[0] for x in props['loader']['into']], ['MOD_SCENARIO'])
         self.assertNotIn('MOD_SURF', [x[0] for x in props['cold']['into']])
+
+    def test_view_buffer(self):
+        syms = R.symbols(program_text(VIEW_PROGRAM))
+        profs = [('walk', 100, {'battle_main': 1}, {'battle_main': 900})]
+        mods = layout([3000, 3000, 3000, 3000, 3000, 9000],
+                      names=['MOD_A', 'MOD_B', 'MOD_SCENARIO', 'MOD_D', 'MOD_SURF', 'MOD_F'])
+        mods['own'] = [2, 4]
+        props = {p['root']: p for p in P.propose_functions(syms, profs, mods)}
+        self.assertTrue(props['game_init']['conductor'])
+        self.assertEqual(props['game_init']['into'], [])           # no view buffer yet
+        self.assertTrue(props['launch']['conductor'])               # scen_call runs mod_call
+        self.assertEqual(props['launch']['into'], [])               # would overwrite itself
+        self.assertEqual(props['small']['group'], ['big'])          # each function once
+        self.assertNotIn('big', props)
 
 
 if __name__ == '__main__':
