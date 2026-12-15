@@ -224,6 +224,15 @@ def main():
         api(port, 'POST', '/state/load?name=t')
         r2 = api(port, 'GET', '/mem?addr=0&len=262144', raw=True)
         check('keys change the screen, state load restores the RAM', h1 != h2 and r1 == r2, f'{h1} {h2}')
+        # paused, the input queue moves with emulated frames only: the host taking its time
+        # between /keys and /wait (a loaded PC) must not shorten or drop the press
+        api(port, 'POST', '/keys', b'1'); api(port, 'POST', '/wait')
+        k1 = api(port, 'GET', '/mem?addr=0&len=262144', raw=True)
+        api(port, 'POST', '/state/load?name=t')
+        api(port, 'POST', '/keys', b'1'); time.sleep(0.3); api(port, 'POST', '/wait')
+        k2 = api(port, 'GET', '/mem?addr=0&len=262144', raw=True)
+        api(port, 'POST', '/state/load?name=t')
+        check('paused: a key press does not depend on host time', k1 == k2 and k1 != r1)
         # in-emulator measurement (src/monitor.c): a watched value's change is an event, /until
         # stops on it, AMS errors are caught at ER_throwVar, the heap is walked
         api(port, 'POST', '/watch?name=probe&addr=4c10&len=1')
