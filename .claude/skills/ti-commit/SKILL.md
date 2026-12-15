@@ -141,12 +141,30 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    hard limit. It fails with `Program size of N bytes exceeds maximum by M`; the answer is to
    move cold code into a module image, not to shrink the feature. Otherwise leave the branch
    pushed and say it is not merged yet.
+   **The merge gate: `make -C games/fft/campaign ship-gate` on the merge result, just before
+   the push** (~11 min: `doc_index.py --check`, `test-guard-j`, `fluidity-check`; it ends with
+   `ship-gate: main may take it`), for every merge that touches `games/fft` or the code it
+   builds on (`runtime/`, `lib/`, `tools/`); skip it only for docs of another game. There is
+   no CI: this run is the only thing that keeps `main` green.
+   When the merge changes an extractor input (the generators' Python, the manifests, the C
+   they read), the gate also runs `golden-refresh` beside the checks: `make from-iso` in an
+   empty worktree (~12 min, in parallel), red if it fails. If it re-records
+   `games/fft/manifest/golden.json`, commit it on the merge before the push
+   (`git commit -m "chore(fft): golden.json after <branch>" games/fft/manifest/golden.json`)
+   and put the moved files (`games/fft/x/golden-refresh/changes.txt`) in the card's `--risk`.
+   An asset rule changed in a Makefile only: `GOLDEN_REFRESH=1 make ... ship-gate`.
    ```sh
-   git switch main && git pull --ff-only
+   git switch main && git pull --ff-only       # in a worktree: git fetch origin && git switch --detach origin/main
    git merge --no-ff <branch> -m "merge: <branch>"     # keeps the task's commits grouped
-   git push origin main
+   make -C games/fft/campaign ship-gate                # red: no push
+   git push origin HEAD:main
    git branch -d <branch> && git push origin --delete <branch>
    ```
+   **Red refuses the push**, whatever turned it red: fix it on the branch, merge again, run the
+   gate again. Never push with a red check called "already broken on main" (2026-12-15: two
+   merges did, studio-test stayed red): if `origin/main` itself is red, say so to the user and
+   fix main first on its own branch, through this same gate. A push rejected because `main`
+   moved: fetch, merge again and rerun the gate on the new result.
    A merge conflict: `git merge --abort`, stop and report. Never merge a branch whose tests fail.
 
 11. **The card: the person's review step** (after the merge, or after the last commit when
