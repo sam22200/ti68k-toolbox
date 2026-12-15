@@ -24,6 +24,9 @@ static void opening_start(u16 n)
 #endif
     memset(&st,0,sizeof st);if(!W)return;
     rt_seed=97;rand_seed(97);
+#ifndef FFT_MODULE
+    SURF_SEED(); // (the surface effects' own draw, surface_door.inc; MOD_SCENARIO: its door)
+#endif
 #if defined(FFT_MODULES) || defined(FFT_MODULE)   // (FFT_MODULE: this image is MOD_SCENARIO)
     // RESOURCES returns before PARTY loads; the chapter's resolved prefix is not
     // retained in ModCtx's input union, which already holds chapter_ugfx.

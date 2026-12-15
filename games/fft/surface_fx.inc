@@ -47,6 +47,66 @@ static const u32 *surf_rot(SurfRot *c, const u32 *tile, u16 sx)
 #define OP_VEIL 1
 #define OP_LIGHTEN 2
 #define OP_DARKEN 3
+// k_tile and k_two in 68000 on the TI (2026-12-15, the >70k effects' pass 1: the C beside
+// them on the PC, the capacity carrier's TI checksum unchanged): the row loop and the five
+// longs in registers, the tile row a table index (k_dtwo's), an empty mask long skipped.
+#if defined(__m68k__) && RT_PBYTES - SURF_PB == 10
+// a mask long: d0 = m & w (the tile's row in d4), the screen's light long at (a1), dark at (a2)
+#define KT_LONG(OPS) "\tmove.l\t(%%a0)+,%%d0\n\tand.l\t%%d4,%%d0\n\tbeq.s\t3f\n" OPS "3:\taddq.l\t#4,%%a1\n\taddq.l\t#4,%%a2\n"
+#define KT_WHITE KT_LONG("\tnot.l\t%%d0\n\tand.l\t%%d0,(%%a1)\n\tand.l\t%%d0,(%%a2)\n")
+// veil: l |= a & ~(l & d); d &= l | ~a
+#define KT_VEIL KT_LONG("\tmove.l\t(%%a1),%%d1\n\tmove.l\t%%d1,%%d5\n\tand.l\t(%%a2),%%d5\n\tnot.l\t%%d5\n" \
+                        "\tand.l\t%%d0,%%d5\n\tor.l\t%%d5,(%%a1)\n\tnot.l\t%%d0\n\tor.l\t%%d1,%%d0\n\tand.l\t%%d0,(%%a2)\n")
+// lighten: l = (l & ~a) | (d & ~l & a); d &= l | ~a
+#define KT_LIGHTEN KT_LONG("\tmove.l\t(%%a1),%%d1\n\tmove.l\t%%d1,%%d5\n\tnot.l\t%%d5\n\tand.l\t(%%a2),%%d5\n" \
+                           "\tand.l\t%%d0,%%d5\n\tnot.l\t%%d0\n\tmove.l\t%%d0,%%d6\n\tand.l\t%%d1,%%d6\n\tor.l\t%%d5,%%d6\n" \
+                           "\tmove.l\t%%d6,(%%a1)\n\tor.l\t%%d1,%%d0\n\tand.l\t%%d0,(%%a2)\n")
+// darken: l ^= a & ~(l & d); d |= a & l
+#define KT_DARKEN KT_LONG("\tmove.l\t(%%a1),%%d1\n\tmove.l\t%%d1,%%d5\n\tand.l\t(%%a2),%%d5\n\tnot.l\t%%d5\n" \
+                          "\tand.l\t%%d0,%%d5\n\teor.l\t%%d5,(%%a1)\n\tand.l\t%%d1,%%d0\n\tor.l\t%%d0,(%%a2)\n")
+#define KT_ROWS(L) "1:\tmove.l\t0(%%a3,%%d3.w),%%d4\n\taddq.w\t#4,%%d3\n\tand.w\t#124,%%d3\n\ttst.l\t%%d4\n\tbeq\t2f\n" \
+                   L L L L L "\tlea\t10(%%a1),%%a1\n\tlea\t10(%%a2),%%a2\n\tdbra\t%%d2,1b\n\tbra\t4f\n" \
+                   "2:\tlea\t20(%%a0),%%a0\n\tlea\t30(%%a1),%%a1\n\tlea\t30(%%a2),%%a2\n\tdbra\t%%d2,1b\n4:\n"
+#define KT_RUN(L) asm volatile(KT_ROWS(L) : "+a"(a0), "+a"(a1), "+a"(a2), "+d"(d2), "+d"(d3) : "a"(a3) \
+                               : "d0", "d1", "d4", "d5", "d6", "memory", "cc")
+static void __attribute__((noinline)) k_tile(const u8 *mask, u8 y0, u8 y1, const u32 *tile, u16 vy, u16 sx, u8 op)
+{
+    register const u32 *a3 asm("%a3") = surf_rot(&surf_ra, tile, (u16)(sx + st.camx));
+    register const u8 *a0 asm("%a0") = mask + (u16)y0 * SURF_PB;
+    register u8 *a1 asm("%a1") = (u8 *)rt_light + SURF_SC_ROW(y0);
+    register u8 *a2 asm("%a2") = (u8 *)rt_dark + SURF_SC_ROW(y0);
+    register u16 d2 asm("%d2") = (u16)(y1 - y0 - 1);
+    register u16 d3 asm("%d3") = (u16)(((u16)(y0 + vy + st.camy) & 31) << 2);
+    if (y0 >= y1) return;
+    switch (op) {
+    case OP_WHITE: KT_RUN(KT_WHITE); break;
+    case OP_VEIL: KT_RUN(KT_VEIL); break;
+    case OP_LIGHTEN: KT_RUN(KT_LIGHTEN); break;
+    default: KT_RUN(KT_DARKEN);
+    }
+}
+// k_two: mw = m & w, mg = m & g (g = the grey row & ~w): l = (l & ~mw) | mg, d &= ~(mw | mg)
+#define KW_LONG "\tmove.l\t(%%a0)+,%%d0\n\tand.l\t%%d7,%%d0\n\tbeq.s\t3f\n\tmove.l\t%%d0,%%d1\n\tand.l\t%%d4,%%d0\n\tand.l\t%%d5,%%d1\n" \
+                "\tmove.l\t%%d0,%%d6\n\tor.l\t%%d1,%%d6\n\tnot.l\t%%d6\n\tand.l\t%%d6,(%%a2)\n" \
+                "\tnot.l\t%%d0\n\tand.l\t%%d0,(%%a1)\n\tor.l\t%%d1,(%%a1)\n3:\taddq.l\t#4,%%a1\n\taddq.l\t#4,%%a2\n"
+static void __attribute__((noinline)) k_two(const u8 *mask, u8 y0, u8 y1, const u32 *tw, const u32 *tg, u16 vy, u16 sx)
+{
+    register const u32 *a4 asm("%a4") = surf_rot(&surf_rb, tg, (u16)(sx + st.camx));
+    register const u32 *a3 asm("%a3") = surf_rot(&surf_ra, tw, (u16)(sx + st.camx));   // (every caller has a white tile)
+    register const u8 *a0 asm("%a0") = mask + (u16)y0 * SURF_PB;
+    register u8 *a1 asm("%a1") = (u8 *)rt_light + SURF_SC_ROW(y0);
+    register u8 *a2 asm("%a2") = (u8 *)rt_dark + SURF_SC_ROW(y0);
+    register u16 d2 asm("%d2") = (u16)(y1 - y0 - 1);
+    register u16 d3 asm("%d3") = (u16)(((u16)(y0 + vy + st.camy) & 31) << 2);
+    if (y0 >= y1) return;
+    asm volatile("1:\tmove.l\t0(%%a3,%%d3.w),%%d4\n\tmove.l\t0(%%a4,%%d3.w),%%d5\n\tmove.l\t%%d4,%%d0\n\tnot.l\t%%d0\n"
+                 "\tand.l\t%%d0,%%d5\n\taddq.w\t#4,%%d3\n\tand.w\t#124,%%d3\n\tmove.l\t%%d4,%%d7\n\tor.l\t%%d5,%%d7\n"
+                 KW_LONG KW_LONG KW_LONG KW_LONG KW_LONG
+                 "\tlea\t10(%%a1),%%a1\n\tlea\t10(%%a2),%%a2\n\tdbra\t%%d2,1b\n"
+                 : "+a"(a0), "+a"(a1), "+a"(a2), "+d"(d2), "+d"(d3) : "a"(a3), "a"(a4)
+                 : "d0", "d1", "d4", "d5", "d6", "d7", "memory", "cc");
+}
+#else
 static void k_tile(const u8 *mask, u8 y0, u8 y1, const u32 *tile, u16 vy, u16 sx, u8 op)
 {
     const u32 *rt = surf_rot(&surf_ra, tile, (u16)(sx + st.camx));
@@ -78,6 +138,7 @@ static void k_two(const u8 *mask, u8 y0, u8 y1, const u32 *tw, const u32 *tg, u1
     SURF_SPAN(mask, y0, y1, { w = rw ? rw[(y + ty) & 31] : 0; g = rg[(y + ty) & 31] & ~w; },
               { u32 mw = m & w, mg = m & g; *pl = (*pl & ~mw) | mg; *pd &= ~(mw | mg); });
 }
+#endif
 // The night water (user 2026-12-14: the water's colour is the effect's, not the map's): k_dark
 // paints it dark grey (the dark plane alone) before 17's moon; k_dtwo is k_dark then k_two's
 // grey (no white) in one pass, light grey under the tile (10f's clouds). In 68000 on the TI
@@ -133,14 +194,76 @@ static void k_dtwo(const u8 *mask, u8 y0, u8 y1, const u32 *tg, u16 vy, u16 sx)
               { u32 mg = m & g; *pl = (*pl & ~m) | mg; *pd = (*pd & ~m) | (m ^ mg); });
 }
 #endif
-// a fixed pattern (the scales), white under it
-static void k_pat(const u8 *mask, u8 y0, u8 y1, u32 w)
+// a fixed pattern (the scales), white under it; `two`: every other world row only (19b,
+// 2026-12-15: 82k on its river maps, the target 70k)
+#if defined(__m68k__) && RT_PBYTES - SURF_PB == 10
+static void __attribute__((noinline)) k_pat(const u8 *mask, u8 y0, u8 y1, u32 w, u8 two)
 {
-    SURF_SPAN(mask, y0, y1, (void)0, { u32 a = ~(m & w); *pl &= a; *pd &= a; });
+    register const u8 *a0 asm("%a0");
+    register u8 *a1 asm("%a1");
+    register u8 *a2 asm("%a2");
+    register u16 d2 asm("%d2");
+    register u32 d4 asm("%d4") = w;
+    register u16 d3 asm("%d3") = two ? SURF_PB : 0;
+    register u16 d5 asm("%d5") = two ? 10 + RT_PBYTES : 10;
+    if (two && ((y0 + st.camy) & 1)) y0++;
+    if (y0 >= y1) return;
+    a0 = mask + (u16)y0 * SURF_PB; a1 = (u8 *)rt_light + SURF_SC_ROW(y0); a2 = (u8 *)rt_dark + SURF_SC_ROW(y0);
+    d2 = (u16)(two ? (y1 - y0 + 1) / 2 - 1 : y1 - y0 - 1);
+    asm volatile("1:\n" KT_WHITE KT_WHITE KT_WHITE KT_WHITE KT_WHITE
+                 "\tadda.w\t%%d3,%%a0\n\tadda.w\t%%d5,%%a1\n\tadda.w\t%%d5,%%a2\n\tdbra\t%%d2,1b\n"
+                 : "+a"(a0), "+a"(a1), "+a"(a2), "+d"(d2) : "d"(d4), "d"(d3), "d"(d5) : "d0", "memory", "cc");
 }
+#else
+static void k_pat(const u8 *mask, u8 y0, u8 y1, u32 w, u8 two)
+{
+    if (!two) {
+        SURF_SPAN(mask, y0, y1, (void)0, { u32 a = ~(m & w); *pl &= a; *pd &= a; });
+        return;
+    }
+    if ((y0 + st.camy) & 1) y0++;
+    for (; y0 < y1; y0 += 2)
+        SURF_SPAN(mask, y0, y0 + 1, (void)0, { u32 a = ~(m & w); *pl &= a; *pd &= a; });
+}
+#endif
 
 // Rows shifted a pixel left or right from what the copy put there (refraction, mirage, the
 // bank's mirror): the row's longs read before any is written. mask 0: the whole width.
+#ifdef __m68k__
+// In 68000 (2026-12-15, pass 3: the row loop too): a row's 160 pixels shifted through X, long
+// by long (lsr then roxr rightwards, lsl then roxl leftwards; the masked write's and/eor leave
+// X alone), each long read before it is written; the row's sine, its threshold and its empty
+// mask tested in registers, the row pointers stepped.
+#define RS_M(I, OP, P) "\tmove.l\t" #I "(" P "),%%d2\n\tmove.l\t%%d2,%%d0\n\t" OP "\t#1,%%d0\n\tmove.l\t" #I "(%0),%%d1\n" \
+                       "\tbeq.s\t5f\n\teor.l\t%%d2,%%d0\n\tand.l\t%%d1,%%d0\n\teor.l\t%%d0," #I "(" P ")\n5:\n"
+#define RS_U(I, OP, P) "\tmove.l\t" #I "(" P "),%%d0\n\t" OP "\t#1,%%d0\n\tmove.l\t%%d0," #I "(" P ")\n"
+#define RS_RIGHT(X, P) X(0, "lsr.l", P) X(4, "roxr.l", P) X(8, "roxr.l", P) X(12, "roxr.l", P) X(16, "roxr.l", P)
+#define RS_LEFT(X, P) X(16, "lsl.l", P) X(12, "roxl.l", P) X(8, "roxl.l", P) X(4, "roxl.l", P) X(0, "roxl.l", P)
+static void __attribute__((noinline)) k_rowshift(const u8 *mask, u8 y0, u8 y1, s16 amp, u16 phase)
+{
+    register const u8 *a0 asm("%a0") = mask ? mask + (u16)y0 * SURF_PB : RT_NULL;
+    register u8 *a1 asm("%a1") = (u8 *)rt_light + SURF_SC_ROW(y0);
+    register u8 *a2 asm("%a2") = (u8 *)rt_dark + SURF_SC_ROW(y0);
+    register const s8 *a3 asm("%a3") = SURF_SIN;
+    register u16 d7 asm("%d7") = (u16)(y1 - y0 - 1);
+    register s16 d5 asm("%d5") = amp;
+    register u16 d6 asm("%d6") = (u16)(((u16)(y0 + st.camy) * 4 + phase) & 63);
+    if (y0 >= y1) return;
+    asm volatile(
+        "1:\tmove.b\t0(%3,%6.w),%%d3\n\text.w\t%%d3\n\taddq.w\t#4,%6\n\tand.w\t#63,%6\n"
+        "\tcmp.w\t%5,%%d3\n\tbge.s\t2f\n\tmove.w\t%%d3,%%d4\n\tneg.w\t%%d4\n\tcmp.w\t%5,%%d4\n\tblt\t8f\n"
+        "2:\tcmpa.w\t#0,%0\n\tbeq\t20f\n"
+        "\tmove.l\t(%0),%%d1\n\tor.l\t4(%0),%%d1\n\tor.l\t8(%0),%%d1\n\tor.l\t12(%0),%%d1\n\tor.l\t16(%0),%%d1\n\tbeq\t8f\n"
+        "\ttst.w\t%%d3\n\tble\t3f\n" RS_RIGHT(RS_M, "%1") RS_RIGHT(RS_M, "%2") "\tbra\t8f\n"
+        "3:\n" RS_LEFT(RS_M, "%1") RS_LEFT(RS_M, "%2") "\tbra\t8f\n"
+        "20:\ttst.w\t%%d3\n\tble\t21f\n" RS_RIGHT(RS_U, "%1") RS_RIGHT(RS_U, "%2") "\tbra\t8f\n"
+        "21:\n" RS_LEFT(RS_U, "%1") RS_LEFT(RS_U, "%2")
+        "8:\tlea\t%c8(%1),%1\n\tlea\t%c8(%2),%2\n\tcmpa.w\t#0,%0\n\tbeq.s\t9f\n\tlea\t%c9(%0),%0\n"
+        "9:\tdbra\t%4,1b\n"
+        : "+a"(a0), "+a"(a1), "+a"(a2), "+a"(a3), "+d"(d7), "+d"(d5), "+d"(d6) : "i"(0), "i"(RT_PBYTES), "i"(SURF_PB)
+        : "d0", "d1", "d2", "d3", "d4", "memory", "cc");
+}
+#else
 static void k_rowshift(const u8 *mask, u8 y0, u8 y1, s16 amp, u16 phase)
 {
     u8 y;
@@ -168,6 +291,7 @@ static void k_rowshift(const u8 *mask, u8 y0, u8 y1, s16 amp, u16 phase)
         }
     }
 }
+#endif
 
 // ---------------------------------------------------------------- particles
 // While the camera moves the window has no water plane: surf_frame sets surf_tc and a particle
@@ -394,7 +518,7 @@ static void surf_spr_rows(const u32 *d, s16 xx, s16 y, s16 r, const u8 *mask)
 // SHP_PAD, SHP_BUBBLE, SHP_HOT (+ 2 r + v, r 0..2), SHP_STAR (+ armed): surface_data.h
 
 // a pixel of colour v (0 white .. 3 black) at screen (x, y), on the mask's pixels only
-static void surf_plot(s16 x, s16 y, u8 v, const u8 *mask)
+static void __attribute__((noinline)) surf_plot(s16 x, s16 y, u8 v, const u8 *mask)
 {
     u8 *l, *d, b;
     if ((u16)x >= RT_W || (u16)y >= RT_H) return;
@@ -405,7 +529,73 @@ static void surf_plot(s16 x, s16 y, u8 v, const u8 *mask)
     if (v & 1) *l |= b; else *l &= (u8)~b;
     if (v & 2) *d |= b; else *d &= (u8)~b;
 }
+// THE POINTS IN A BATCH (2026-12-15): an effect of many pixels lists them (SURF_PT, in order:
+// a later one over an earlier one) and one 68000 loop draws them -- a call and the C's
+// registers per pixel were most of the wind's and the gold's cost. While the tiles cut the
+// shapes (surf_tc), surf_plot draws them one by one, as before.
+typedef struct { s16 x, y; u16 v; } SurfPt;
+#define SURF_PTB 48
+#ifdef __m68k__
+static void __attribute__((noinline)) surf_plots(const SurfPt *p, u16 n, const u8 *mask)
+{
+    if (!n) return;
+    if (surf_tc) { for (; n; n--, p++) surf_plot(p->x, p->y, (u8)p->v, mask); return; }
+    {
+        register const SurfPt *a3 asm("%a3") = p;
+        register const u8 *a0 asm("%a0") = mask;
+        register u8 *a1 asm("%a1") = (u8 *)rt_light;
+        register u8 *a2 asm("%a2") = (u8 *)rt_dark;
+        register u16 d6 asm("%d6") = (u16)(n - 1);
+        asm volatile("8:\tmove.w\t(%0)+,%%d0\n\tmove.w\t(%0)+,%%d1\n\tmove.w\t(%0)+,%%d3\n"
+                     "\tcmp.w\t%5,%%d0\n\tbcc.s\t9f\n\tcmp.w\t%6,%%d1\n\tbcc.s\t9f\n"   /* (unsigned) off the screen */
+                     "\tmove.w\t%%d0,%%d2\n\tlsr.w\t#3,%%d2\n\tnot.w\t%%d0\n"          /* d2 = x >> 3, d0 the bit */
+                     "\tmove.w\t%%d1,%%d4\n\tlsl.w\t#4,%%d4\n\tsub.w\t%%d1,%%d4\n\tadd.w\t%%d4,%%d4\n\tadd.w\t%%d2,%%d4\n"   /* 30 y + x >> 3 */
+                     "\tcmpa.w\t#0,%1\n\tbeq.s\t5f\n"
+                     "\tmove.w\t%%d1,%%d5\n\tlsl.w\t#2,%%d5\n\tadd.w\t%%d1,%%d5\n\tlsl.w\t#2,%%d5\n\tadd.w\t%%d2,%%d5\n"   /* 20 y + x >> 3 */
+                     "\tbtst\t%%d0,0(%1,%%d5.w)\n\tbeq.s\t9f\n"
+                     "5:\tbtst\t#0,%%d3\n\tbeq.s\t2f\n\tbset\t%%d0,0(%2,%%d4.w)\n\tbra.s\t3f\n2:\tbclr\t%%d0,0(%2,%%d4.w)\n"
+                     "3:\tbtst\t#1,%%d3\n\tbeq.s\t4f\n\tbset\t%%d0,0(%3,%%d4.w)\n\tbra.s\t9f\n4:\tbclr\t%%d0,0(%3,%%d4.w)\n"
+                     "9:\tdbra\t%4,8b\n"
+                     : "+a"(a3), "+a"(a0), "+a"(a1), "+a"(a2), "+d"(d6) : "i"(RT_W), "i"(RT_H)
+                     : "d0", "d1", "d2", "d3", "d4", "d5", "memory", "cc");
+    }
+}
+#else
+static void surf_plots(const SurfPt *p, u16 n, const u8 *mask)
+{
+    for (; n; n--, p++) surf_plot(p->x, p->y, (u8)p->v, mask);
+}
+#endif
+#define SURF_PT_BEGIN SurfPt pb_[SURF_PTB]; u16 pn_ = 0
+#define SURF_PT(X, Y, V, MASK) do { pb_[pn_].x = (s16)(X); pb_[pn_].y = (s16)(Y); pb_[pn_].v = (V); \
+        if (++pn_ == SURF_PTB) { surf_plots(pb_, pn_, MASK); pn_ = 0; } } while (0)
+#define SURF_PT_END(MASK) surf_plots(pb_, pn_, MASK)
 // a column h high ending on row y, one or two pixels wide, a level lighter (steam)
+#ifdef __m68k__
+// In 68000 (2026-12-15): a column's pixels down the rows, a level lighter -- black to dark grey
+// (bchg of the light bit, which was set), dark to light grey (bchg, which was clear, then bclr
+// of the dark bit), light grey to white (bclr)
+static void __attribute__((noinline)) surf_col_light(s16 x, s16 y, s16 h, u8 two)
+{
+    s16 top = (s16)(y - h + 1), k;
+    if (top < 0) top = 0;
+    if (y >= RT_H) y = RT_H - 1;
+    if (top > y) return;
+    for (k = 0; k <= two; k++) {
+        s16 xx = (s16)(x + k);
+        if ((u16)xx >= RT_W) continue;
+        {
+            register u8 *a1 asm("%a1") = (u8 *)rt_light + SURF_SC_ROW(top) + (xx >> 3);
+            register u8 *a2 asm("%a2") = (u8 *)rt_dark + SURF_SC_ROW(top) + (xx >> 3);
+            register u16 d0 asm("%d0") = (u16)~xx;
+            register u16 d1 asm("%d1") = (u16)(y - top);
+            asm volatile("1:\tbtst\t%2,(%1)\n\tbeq.s\t2f\n\tbchg\t%2,(%0)\n\tbne.s\t3f\n\tbclr\t%2,(%1)\n\tbra.s\t3f\n"
+                         "2:\tbclr\t%2,(%0)\n3:\tlea\t%c4(%0),%0\n\tlea\t%c4(%1),%1\n\tdbra\t%3,1b\n"
+                         : "+a"(a1), "+a"(a2), "+d"(d0), "+d"(d1) : "i"(RT_PBYTES) : "memory", "cc");
+        }
+    }
+}
+#else
 static void surf_col_light(s16 x, s16 y, s16 h, u8 two)
 {
     s16 top = (s16)(y - h + 1), k;
@@ -422,8 +612,54 @@ static void surf_col_light(s16 x, s16 y, s16 h, u8 two)
             else *l &= (u8)~b;
         }
 }
+#endif
 // a veiled ellipse (puffs, stagnant mist), every other row's pixels on alternate columns,
 // cut by the region's mask when given
+#ifdef __m68k__
+// THE DISC IN 68000 (2026-12-15): the half-widths in a table (one division a pair of rows),
+// then every row in one loop -- clipped to the screen, its longs' bits, odd rows' every other
+// pixel, the region's, veiled -- the row pointers stepped, no multiply
+static void __attribute__((noinline)) surf_disc(const u8 *region, s16 cx, s16 cy, s16 rx, s16 ry)
+{
+    s16 dy, hwt[16], y0, y1;
+    u16 rr = (u16)(ry * ry);
+    if (rx < 1 || ry < 1) return;
+    if (ry > 15) ry = 15;                // (puffs <= 6, the stagnant mist 6)
+    for (dy = 0; dy <= ry; dy++) hwt[dy] = (s16)((u16)(rx * (u16)(rr - (u16)(dy * dy))) / rr);
+    y0 = (s16)(cy - ry); y1 = (s16)(cy + ry);
+    if (y0 < 0) y0 = 0;
+    if (y1 > RT_H - 1) y1 = RT_H - 1;
+    if (y0 > y1) return;
+    {
+        register const u8 *a0 asm("%a0") = region ? region + (u16)y0 * SURF_PB : RT_NULL;
+        register u8 *a1 asm("%a1") = (u8 *)rt_light + SURF_SC_ROW(y0);
+        register u8 *a2 asm("%a2") = (u8 *)rt_dark + SURF_SC_ROW(y0);
+        register const s16 *a3 asm("%a3") = hwt;
+        register s32 a4 asm("%a4") = cx;
+        register s32 a5 asm("%a5") = y1 - y0;
+        register s16 d7 asm("%d7") = (s16)(y0 - cy);
+        asm volatile(
+            "10:\tmove.w\t%6,%%d0\n\tbpl.s\t1f\n\tneg.w\t%%d0\n1:\tadd.w\t%%d0,%%d0\n\tmove.w\t0(%3,%%d0.w),%%d0\n"
+            "\tmove.w\t%4,%%d1\n\tsub.w\t%%d0,%%d1\n\tbpl.s\t2f\n\tmoveq\t#0,%%d1\n"
+            "2:\tmove.w\t%4,%%d2\n\tadd.w\t%%d0,%%d2\n\tcmp.w\t%7,%%d2\n\tble.s\t3f\n\tmove.w\t%7,%%d2\n"
+            "3:\tcmp.w\t%%d1,%%d2\n\tblt\t20f\n"
+            "\tmove.w\t%%d1,%%d3\n\tlsr.w\t#5,%%d3\n\tmove.w\t%%d2,%%d5\n\tlsr.w\t#5,%%d5\n\tsub.w\t%%d3,%%d5\n\tlsl.w\t#2,%%d3\n"
+            "\tmove.w\t%%d1,%%d4\n\tand.w\t#-32,%%d4\n\tsub.w\t%%d4,%%d2\n\tand.w\t#31,%%d1\n"   /* x0 - a, x1 - a */
+            "11:\tmoveq\t#-1,%%d0\n\ttst.w\t%%d1\n\tble.s\t4f\n\tlsr.l\t%%d1,%%d0\n"
+            "4:\tcmp.w\t#31,%%d2\n\tbge.s\t5f\n\tmove.w\t%%d2,%%d4\n\taddq.w\t#1,%%d4\n\tmoveq\t#-1,%%d6\n\tlsr.l\t%%d4,%%d6\n\tnot.l\t%%d6\n\tand.l\t%%d6,%%d0\n"
+            "5:\tbtst\t#0,%6\n\tbeq.s\t6f\n\tand.l\t#0xAAAAAAAA,%%d0\n"
+            "6:\tcmpa.w\t#0,%0\n\tbeq.s\t7f\n\tand.l\t0(%0,%%d3.w),%%d0\n"
+            "7:\tmove.l\t0(%1,%%d3.w),%%d4\n\tmove.l\t%%d4,%%d6\n\tand.l\t0(%2,%%d3.w),%%d6\n\tnot.l\t%%d6\n\tand.l\t%%d0,%%d6\n"
+            "\tor.l\t%%d6,0(%1,%%d3.w)\n\tnot.l\t%%d0\n\tor.l\t%%d4,%%d0\n\tand.l\t%%d0,0(%2,%%d3.w)\n"
+            "\taddq.w\t#4,%%d3\n\tsub.w\t#32,%%d1\n\tsub.w\t#32,%%d2\n\tdbra\t%%d5,11b\n"
+            "20:\tlea\t%c8(%1),%1\n\tlea\t%c8(%2),%2\n\tcmpa.w\t#0,%0\n\tbeq.s\t8f\n\tlea\t%c9(%0),%0\n"
+            "8:\taddq.w\t#1,%6\n\tsubq.l\t#1,%5\n\tmove.l\t%5,%%d0\n\tbpl\t10b\n"
+            : "+a"(a0), "+a"(a1), "+a"(a2), "+a"(a3), "+a"(a4), "+a"(a5), "+d"(d7)
+            : "i"(RT_W - 1), "i"(RT_PBYTES), "i"(SURF_PB)
+            : "d0", "d1", "d2", "d3", "d4", "d5", "d6", "memory", "cc");
+    }
+}
+#else
 static void surf_disc(const u8 *region, s16 cx, s16 cy, s16 rx, s16 ry)
 {
     s16 dy;
@@ -452,6 +688,7 @@ static void surf_disc(const u8 *region, s16 cx, s16 cy, s16 rx, s16 ry)
         }
     }
 }
+#endif
 // a puff of chimney smoke <= 15 px wide, its rows as 16-bit words (opt2 k_puff16)
 static const u16 SURF_P16[52] = { 0x0080, 0x02A0, 0x03E0, 0x02A0, 0x0080, 0x0080, 0x03E0, 0x02A0, 0x07F0, 0x02A0, 0x03E0, 0x0080, 0x0080, 0x07F0, 0x0AA8, 0x0FF8, 0x0AA8, 0x07F0, 0x0080, 0x0080, 0x02A0, 0x0FF8, 0x0AA8, 0x1FFC, 0x0AA8, 0x0FF8, 0x02A0, 0x0080, 0x0080, 0x0FF8, 0x0AA8, 0x1FFC, 0x2AAA, 0x3FFE, 0x2AAA, 0x1FFC, 0x0AA8, 0x0FF8, 0x0080, 0x0080, 0x0AA8, 0x1FFC, 0x2AAA, 0x7FFF, 0x2AAA, 0x7FFF, 0x2AAA, 0x7FFF, 0x2AAA, 0x1FFC, 0x0AA8, 0x0080 };
 static const u8 SURF_P16_AT[6] = { 0, 5, 12, 19, 28, 39 }, SURF_P16_N[6] = { 5, 7, 7, 9, 11, 13 };
@@ -466,6 +703,22 @@ static void surf_puff(s16 cx, s16 cy, u16 r)
     s = SURF_P16 + SURF_P16_AT[r - 2]; n = SURF_P16_N[r - 2];
     y = (s16)(cy - (s16)(n >> 1));
     sh = (u16)(x & 15);
+#ifdef __m68k__
+    if (y < 0) { if (n <= (u16)-y) return; s += -y; n = (u16)(n + y); y = 0; }   // (2026-12-15) the rows on screen,
+    if (y + (s16)n > RT_H) { if (y >= RT_H) return; n = (u16)(RT_H - y); }        // then veiled in 68000
+    {
+        register const u16 *a0 asm("%a0") = s;
+        register u8 *a1 asm("%a1") = (u8 *)rt_light + SURF_SC_ROW(y) + ((x >> 4) << 1);
+        register u8 *a2 asm("%a2") = (u8 *)rt_dark + SURF_SC_ROW(y) + ((x >> 4) << 1);
+        register u16 d1 asm("%d1") = sh;
+        register u16 d2 asm("%d2") = (u16)(n - 1);
+        asm volatile("1:\tmoveq\t#0,%%d0\n\tmove.w\t(%0)+,%%d0\n\tswap\t%%d0\n\tlsr.l\t%3,%%d0\n"
+                     "\tmove.l\t(%1),%%d5\n\tmove.l\t%%d5,%%d6\n\tand.l\t(%2),%%d6\n\tnot.l\t%%d6\n\tand.l\t%%d0,%%d6\n"
+                     "\tor.l\t%%d6,(%1)\n\tnot.l\t%%d0\n\tor.l\t%%d5,%%d0\n\tand.l\t%%d0,(%2)\n"
+                     "\tlea\t%c5(%1),%1\n\tlea\t%c5(%2),%2\n\tdbra\t%4,1b\n"
+                     : "+a"(a0), "+a"(a1), "+a"(a2), "+d"(d1), "+d"(d2) : "i"(RT_PBYTES) : "d0", "d5", "d6", "memory", "cc");
+    }
+#else
     for (; n; n--, s++, y++) {
         PlaneWord *pl, *pd;
         u32 m, l, d;
@@ -475,6 +728,7 @@ static void surf_puff(s16 cx, s16 cy, u16 r)
         m = SURF_NAT(((u32)*s << 16) >> sh); l = *pl; d = *pd;
         *pl = l | (m & ~(l & d)); *pd = d & (l | ~m);
     }
+#endif
 }
 
 // ---------------------------------------------------------------- the effects
@@ -495,10 +749,10 @@ static const u32 SCALE_A = 0xC3C3C3C3UL, SCALE_B = 0x87878787UL;
 #define EACH_W(k, every) for (k = 0; k < WN; k = (u8)(k + (every))) if (NEAR_SCREEN(WX(k), WY(k)))
 #define EACH_Z(z, k, every) for (k = 0; k < ZN(z); k = (u8)(k + (every))) if (NEAR_SCREEN(ZX(z, k), ZY(z, k)))
 
-static void fx_scales(Surf *s, u16 t, u16 slide)
+static void fx_scales(Surf *s, u16 t, u16 slide, u8 two)
 {
     u32 w = ((t / 12) & 1) ? SCALE_A : SCALE_B;
-    k_pat(s->wet, s->wy0, s->wy1, SURF_NAT(surf_rol(w, (u16)(st.camx + slide))));
+    k_pat(s->wet, s->wy0, s->wy1, SURF_NAT(surf_rol(w, (u16)(st.camx + slide))), two);
 }
 static void fx_rings(Surf *s, u16 t, u8 every, u8 spacing, u8 period, u8 life, u8 slow)
 {
@@ -555,6 +809,45 @@ static void fx_moon(Surf *s, u16 t)
         if (d < 0) d = (s16)-d;
         if (d < best) { best = d; c0 = WX(k); }
     }
+#ifdef __m68k__
+    {   // THE COLUMN IN 68000 (2026-12-15): a row's centre, half-width, span and noise word in
+        // registers, its one or two longs whitened on the water; rows two apart, pointers stepped
+        struct { s16 c0, t, wy0, nc, end; } q;
+        s16 ys = (s16)(s->wy0 & ~1), ye = (s16)(s->wy1 < RT_H ? s->wy1 : RT_H);
+        if (ys >= ye) return;
+        q.c0 = c0; q.t = (s16)t; q.wy0 = s->wy0; q.nc = (s16)(st.camy + t4); q.end = ye;
+        {
+            register const u8 *a0 asm("%a0") = s->wet + (u16)ys * SURF_PB;
+            register u8 *a1 asm("%a1") = (u8 *)rt_light + SURF_SC_ROW(ys);
+            register u8 *a2 asm("%a2") = (u8 *)rt_dark + SURF_SC_ROW(ys);
+            register const s8 *a3 asm("%a3") = SURF_SIN;
+            register const u32 *a4 asm("%a4") = SURF_NOISE;
+            register void *a5 asm("%a5") = &q;
+            register s16 d7 asm("%d7") = ys;
+            asm volatile(
+                "1:\tmove.w\t%6,%%d0\n\tadd.w\t%%d0,%%d0\n\tadd.w\t%%d0,%%d0\n\tadd.w\t2(%5),%%d0\n\tand.w\t#63,%%d0\n"
+                "\tmove.b\t0(%3,%%d0.w),%%d0\n\text.w\t%%d0\n\tasr.w\t#6,%%d0\n\tadd.w\t(%5),%%d0\n"   /* c */
+                "\tmove.w\t%6,%%d1\n\tsub.w\t4(%5),%%d1\n\tbpl.s\t2f\n\tmoveq\t#0,%%d1\n"
+                "2:\tasr.w\t#3,%%d1\n\taddq.w\t#2,%%d1\n"                                       /* hw */
+                "\tmove.w\t%%d0,%%d2\n\tsub.w\t%%d1,%%d2\n\tbpl.s\t3f\n\tmoveq\t#0,%%d2\n"    /* x0 */
+                "3:\tmove.w\t%%d0,%%d3\n\tadd.w\t%%d1,%%d3\n\tcmp.w\t#159,%%d3\n\tble.s\t4f\n\tmove.w\t#159,%%d3\n"   /* x1 */
+                "4:\tcmp.w\t%%d2,%%d3\n\tblt\t9f\n"
+                "\tmove.w\t%6,%%d4\n\tadd.w\t6(%5),%%d4\n\tand.w\t#31,%%d4\n\tadd.w\t%%d4,%%d4\n\tadd.w\t%%d4,%%d4\n"
+                "\tmove.l\t0(%4,%%d4.w),%%d4\n\tmove.w\t%6,%%d5\n\tand.w\t#31,%%d5\n\trol.l\t%%d5,%%d4\n"   /* bits */
+                "\tmove.w\t%%d2,%%d5\n\tlsr.w\t#5,%%d5\n\tmove.w\t%%d3,%%d1\n\tlsr.w\t#5,%%d1\n\tsub.w\t%%d5,%%d1\n"   /* j0, j1 - j0 */
+                "\tadd.w\t%%d5,%%d5\n\tadd.w\t%%d5,%%d5\n"
+                "\tand.w\t#31,%%d2\n\tmoveq\t#-1,%%d0\n\tlsr.l\t%%d2,%%d0\n"                    /* m0 */
+                "\tand.w\t#31,%%d3\n\tneg.w\t%%d3\n\tadd.w\t#31,%%d3\n\tmoveq\t#-1,%%d2\n\tlsl.l\t%%d3,%%d2\n"   /* m1 */
+                "\ttst.w\t%%d1\n\tbne.s\t5f\n\tand.l\t%%d2,%%d0\n\tbra.s\t6f\n"
+                "5:\tand.l\t%%d4,%%d2\n\tand.l\t4(%0,%%d5.w),%%d2\n\tnot.l\t%%d2\n\tand.l\t%%d2,4(%1,%%d5.w)\n\tand.l\t%%d2,4(%2,%%d5.w)\n"
+                "6:\tand.l\t%%d4,%%d0\n\tand.l\t0(%0,%%d5.w),%%d0\n\tnot.l\t%%d0\n\tand.l\t%%d0,0(%1,%%d5.w)\n\tand.l\t%%d0,0(%2,%%d5.w)\n"
+                "9:\tlea\t%c8(%1),%1\n\tlea\t%c8(%2),%2\n\tlea\t%c9(%0),%0\n\taddq.w\t#2,%6\n\tcmp.w\t8(%5),%6\n\tblt\t1b\n"
+                : "+a"(a0), "+a"(a1), "+a"(a2), "+a"(a3), "+a"(a4), "+a"(a5), "+d"(d7) : "i"(0), "i"(2 * RT_PBYTES), "i"(2 * SURF_PB)
+                : "d0", "d1", "d2", "d3", "d4", "d5", "memory", "cc");
+        }
+        return;
+    }
+#endif
     for (y = (s16)(s->wy0 & ~1); y < s->wy1 && y < RT_H; y += 2) {
         s16 c = (s16)(c0 + (SURF_SIN[(u8)(y * 4 + t) & 63] >> 6)), hw = (s16)(2 + (y - s->wy0) / 8);
         s16 x0 = (s16)(c - hw), x1 = (s16)(c + hw);
@@ -582,11 +875,18 @@ static void fx_moon(Surf *s, u16 t)
 }
 static void fx_bubbles(Surf *s, u16 t)
 {
-    u8 k;
-    EACH_W(k, EV(2)) {
-        s16 x = (s16)(WX(k) + (s16)(k * 5 % 11) - 5), y = (s16)(WY(k) + 4 - (s16)(((t + k * 5) % 60) / 5));
-        SURF_CTN8(k, SHP_BUBBLE, x, y);
-        surf_spr(SHP_BUBBLE, x, y, s->wet);
+    // k 5 % 11 and (t + 5 k) % 60 carried from anchor to anchor, b / 5 as (b 205) >> 10 (exact
+    // under 60): no division (2026-12-15)
+    u8 k, e = EV(2);
+    u16 a = 0, b = (u16)(t % 60), da = (u16)(5 * e % 11), db = (u16)(5 * e % 60);
+    for (k = 0; k < WN; k = (u8)(k + e)) {
+        if (NEAR_SCREEN(WX(k), WY(k))) {
+            s16 x = (s16)(WX(k) + (s16)a - 5), y = (s16)(WY(k) + 4 - (s16)((u16)(b * 205) >> 10));
+            SURF_CTN8(k, SHP_BUBBLE, x, y);
+            surf_spr(SHP_BUBBLE, x, y, s->wet);
+        }
+        a = (u16)(a + da); if (a >= 11) a = (u16)(a - 11);
+        b = (u16)(b + db); if (b >= 60) b = (u16)(b - 60);
     }
 }
 // a fish per seven anchors, swimming to the next anchors and back: 64 frames, 32 resting
@@ -615,8 +915,25 @@ static void fx_leaves(Surf *s, u16 t)
 }
 static void fx_rain(Surf *s, u16 t, u8 every, u8 slow)
 {
-    u8 k;
+    u8 k, e = EV(every);
     if (slow) t >>= 1;
+    if ((u32)t + 3 * (u32)WN <= 0xFFFFUL) {   // (no wrap of t + 3 k: the carried form, exact)
+        // age = u % 10 and n = u / 10 of u = t + 3 k, (7 n + k) % 17 and (3 n + k) % 7 carried
+        // from anchor to anchor: no division a drop (2026-12-15)
+        u16 age = (u16)(t % 10), n = (u16)(t / 10), ax = (u16)(n * 7 % 17), ay = (u16)(n * 3 % 7);
+        for (k = 0; k < WN; k = (u8)(k + e)) {
+            if (NEAR_SCREEN(WX(k), WY(k))) {
+                s16 x = (s16)(WX(k) + (s16)ax - 8), y = (s16)(WY(k) + (s16)ay - 3);
+                SURF_CTN8(k, SHP_RAIN + age, x, y);
+                surf_spr((u8)(SHP_RAIN + age), x, y, s->wet);
+            }
+            for (age = (u16)(age + 3 * e), ax = (u16)(ax + e), ay = (u16)(ay + e); age >= 10; age = (u16)(age - 10))
+                ax = (u16)(ax + 7), ay = (u16)(ay + 3);
+            while (ax >= 17) ax = (u16)(ax - 17);
+            while (ay >= 7) ay = (u16)(ay - 7);
+        }
+        return;
+    }
     EACH_W(k, EV(every)) {
         u16 u = (u16)(t + k * 3), age = u % 10, n = u / 10;
         s16 x = (s16)(WX(k) + (s16)((n * 7 + k) % 17) - 8), y = (s16)(WY(k) + (s16)((n * 3 + k) % 7) - 3);
@@ -629,14 +946,26 @@ static void fx_pads(Surf *s, u16 t)
     u8 k;
     EACH_W(k, 5) SURF_CT1(k), surf_spr(SHP_PAD, (s16)(WX(k) + (((t + k * 17) / 30) & 1)), WY(k), s->wet);
 }
-static void fx_steam(Surf *s, u16 t)
+static void fx_steam(Surf *s, u16 t, u8 every)
 {
-    u8 k, j;
-    EACH_W(k, EV(1)) for (j = 0; j < 2; j++) {
-        u16 n = (u16)(k * 2 + j), age = (u16)((t + n * 9) % 56);
-        if (j && (k & 1)) continue;       // 1.5 columns an anchor
-        surf_col_light((s16)(WX(k) + (s16)(n * 7 % 13) - 6 + (SURF_SIN[(u8)(age * 2 + n * 7) & 63] >> 6)),
-                       (s16)(WY(k) + 3 - (s16)(age * 3 / 10)), (s16)(4 + age / 8), age < 37);
+    // column n = 2 k + j: n 7 % 13 and age (t + 9 n) % 56 carried from anchor to anchor (k steps
+    // by e), age 3 / 10 as (age 3 205) >> 11 (exact under 1029): no division (2026-12-15)
+    u8 k, j, e = EV(every);
+    u16 a7 = 0, ag = (u16)(t % 56), d7 = (u16)(14 * e % 13), d9 = (u16)(18 * e % 56);
+    for (k = 0; k < WN; k = (u8)(k + e)) {
+        if (NEAR_SCREEN(WX(k), WY(k))) {
+            u16 b7 = a7, age = ag;
+            for (j = 0; j < 2; j++) {
+                u16 n = (u16)(k * 2 + j);
+                if (j && (k & 1)) break;      // 1.5 columns an anchor
+                surf_col_light((s16)(WX(k) + (s16)b7 - 6 + (SURF_SIN[(u8)(age * 2 + n * 7) & 63] >> 6)),
+                               (s16)(WY(k) + 3 - (s16)((u16)(age * 3 * 205) >> 11)), (s16)(4 + (age >> 3)), age < 37);
+                b7 = (u16)(b7 + 7); if (b7 >= 13) b7 = (u16)(b7 - 13);
+                age = (u16)(age + 9); if (age >= 56) age = (u16)(age - 56);
+            }
+        }
+        a7 = (u16)(a7 + d7); if (a7 >= 13) a7 = (u16)(a7 - 13);
+        ag = (u16)(ag + d9); if (ag >= 56) ag = (u16)(ag - 56);
     }
 }
 static void fx_hot(Surf *s, u16 t)
@@ -648,7 +977,7 @@ static void fx_hot(Surf *s, u16 t)
         SURF_CTN8(k, id, WX(k), WY(k));
         surf_spr(id, WX(k), WY(k), s->wet);
     }
-    fx_steam(s, t);
+    fx_steam(s, t, 2);                 // (one anchor in two: 167k -> under 70k, 2026-12-15)
 }
 static void fx_puffs(Surf *s, u16 t)
 {
@@ -659,30 +988,110 @@ static void fx_puffs(Surf *s, u16 t)
                   (s16)(3 + age / 5), (s16)(2 + age / 12));
     }
 }
+// a blade of grass: six pixels up from (x0, y), row k2 bent by SIN(ph + 3 k2) * k2 >> 9 (-2..1),
+// black, its top two dark grey; on the mask's pixels (surf_plot's, pixel for pixel, user
+// 2026-12-14 "mega gourmand": 224k on Gariland). The rows walk up by a stride: no multiply.
+static void surf_blade(s16 x0, s16 y, u8 ph, const u8 *mask)
+{
+    const u8 *mr;
+    u8 *lr, *dr, k2;
+    s16 s5;
+    if (surf_tc || !mask || (u16)(x0 - 2) >= RT_W - 3 || (u16)(y - 5) >= RT_H - 5) {   // moving, at an edge
+        for (k2 = 0; k2 < 6; k2++)
+            surf_plot((s16)(x0 + (SURF_SIN[(u8)(ph + k2 * 3) & 63] * (s16)k2 >> 9)), (s16)(y - k2), (u8)(k2 < 4 ? 3 : 2), mask);
+        return;
+    }
+    // whole on the screen. The bend SIN * K >> 9 is, SIN being -127..127: 0 on row 0, SIN >> 7
+    // (0 or -1) on rows 1-4 (4 * 127 < 512), (SIN + 4 SIN) >> 9 on row 5 -- the same pixels.
+    mr = mask + (u16)y * SURF_PB; lr = (u8 *)rt_light + (u16)y * RT_PBYTES; dr = (u8 *)rt_dark + (u16)y * RT_PBYTES;
+    s5 = SURF_SIN[(u8)(ph + 15) & 63];
+#ifdef __m68k__
+    // a pixel: bit 7 - (x & 7) = ~x mod 8 of byte x >> 3 (btst/bset take a byte's bit mod 8)
+#define SURF_BLADE_OP_1 "bset"           // black: light and dark set
+#define SURF_BLADE_OP_0 "bclr"           // dark grey: light clear, dark set
+#define SURF_BLADE_PX(X, BLACK) asm volatile(                                                   \
+        "move.w %0,%%d0\n\tmove.w %%d0,%%d1\n\tasr.w #3,%%d1\n\tnot.w %%d0\n\t"                 \
+        "btst %%d0,0(%1,%%d1.w)\n\tbeq.s 1f\n\t"                                                \
+        SURF_BLADE_OP_##BLACK " %%d0,0(%2,%%d1.w)\n\t"                                          \
+        "bset %%d0,0(%3,%%d1.w)\n1:"                                                            \
+        : : "d"((s16)(X)), "a"(mr), "a"(lr), "a"(dr) : "d0", "d1", "cc", "memory")
+#else
+#define SURF_BLADE_PX(X, BLACK) do { s16 x_ = (s16)(X); u8 b_ = (u8)(0x80 >> (x_ & 7)), c_ = (u8)(x_ >> 3); \
+        if (mr[c_] & b_) { if (BLACK) lr[c_] |= b_; else lr[c_] &= (u8)~b_; dr[c_] |= b_; } } while (0)
+#endif
+#define SURF_BLADE_UP() (mr -= SURF_PB, lr -= RT_PBYTES, dr -= RT_PBYTES)
+    SURF_BLADE_PX(x0, 1); SURF_BLADE_UP();
+    SURF_BLADE_PX(x0 + (SURF_SIN[(u8)(ph + 3) & 63] >> 7), 1); SURF_BLADE_UP();
+    SURF_BLADE_PX(x0 + (SURF_SIN[(u8)(ph + 6) & 63] >> 7), 1); SURF_BLADE_UP();
+    SURF_BLADE_PX(x0 + (SURF_SIN[(u8)(ph + 9) & 63] >> 7), 1); SURF_BLADE_UP();
+    SURF_BLADE_PX(x0 + (SURF_SIN[(u8)(ph + 12) & 63] >> 7), 0); SURF_BLADE_UP();
+    SURF_BLADE_PX(x0 + ((s16)(s5 + (s5 << 2)) >> 9), 0);
+#undef SURF_BLADE_PX
+#undef SURF_BLADE_UP
+}
 static void fx_algae(Surf *s, u16 t)
 {
-    u16 h = (u16)(t / 2), k2;
-    u8 k, j;
-    EACH_W(k, 1) for (j = 0; j < 2; j++) {
-        u16 n = (u16)(k * 2 + j);
-        s16 x0 = (s16)(WX(k) + (s16)(n * 7 % 13) - 6), y = (s16)(WY(k) + (s16)(n * 3 % 5));
-        for (k2 = 0; k2 < 6; k2++)
-            surf_plot((s16)(x0 + (SURF_SIN[(u8)(h + n * 5 + k2 * 3) & 63] * (s16)k2 >> 9)), (s16)(y - (s16)k2), (u8)(k2 < 4 ? 3 : 2), s->wet);
-    }
+    u8 h = (u8)(t / 2), k, a7 = 0, b3 = 0, j;   // n = 2 k + j: n * 7 % 13, n * 3 % 5, h + n * 5
+    for (k = 0; k < WN; k++)
+        for (j = 0; j < 2; j++) {
+            if (NEAR_SCREEN(WX(k), WY(k)))
+                surf_blade((s16)(WX(k) + a7 - 6), (s16)(WY(k) + b3), h, s->wet);
+            a7 = (u8)(a7 + 7); if (a7 >= 13) a7 = (u8)(a7 - 13);
+            b3 = (u8)(b3 + 3); if (b3 >= 5) b3 = (u8)(b3 - 5);
+            h = (u8)(h + 5);
+        }
 }
 // zone effects
 static u8 fx_gust(u16 t, u16 every, u16 lasts) { return (u16)(t % every) < lasts; }
 static void fx_stagnant(Surf *s, u8 z, u16 t)
 {
-    u8 k;
-    EACH_Z(z, k, 3)
+    u8 k;                                // (lightened 2026-12-15, user "70k max": one anchor in
+    EACH_Z(z, k, 6)                      // six, not three, discs 4 px narrower and 2 rows lower:
         surf_disc(s->zp[z], (s16)(ZX(z, k) + (SURF_SIN[(u8)(t / 2 + k * 11) & 63] >> 6)), ZY(z, k),
-                  (s16)(14 + (k & 3) * 2), 6);
+                  (s16)(10 + (k & 3) * 2), 5);   // 235k -> under 70k)
 }
 // trails of wind blowing across the zone, one from an anchor in four
 static void fx_wind(Surf *s, u8 z, u16 t, u8 every, u8 twin)
 {
     u8 k, j;
+    SURF_PT_BEGIN;
+#ifdef __m68k__
+    // IN 68000 (2026-12-15): a trail's sixteen points worked and drawn dark grey (light bit
+    // cleared, dark set) in registers, its twin three rows lower on the first twelve
+    if (!surf_tc) {
+        EACH_Z(z, k, EV(every)) {
+            register u8 *a1 asm("%a1") = (u8 *)rt_light;
+            register u8 *a2 asm("%a2") = (u8 *)rt_dark;
+            register const s8 *a3 asm("%a3") = SURF_SIN;
+            register s32 a4 asm("%a4") = ZX(z, k) - 54;   // bx
+            register s32 a5 asm("%a5") = ZY(z, k) + 8;    // by
+            register u16 d7 asm("%d7") = (u16)(t + k * 24);
+            register u16 d5 asm("%d5") = twin ? 12 : 0;   // the twin's points
+            asm volatile(
+                "\tmoveq\t#0,%%d6\n"
+                "1:\tmove.w\t%5,%%d0\n\tsub.w\t%%d6,%%d0\n\tand.w\t#127,%%d0\n"          /* u */
+                "\tmove.w\t%%d0,%%d1\n\tsub.w\t#45,%%d1\n\tcmp.w\t#30,%%d1\n\tbcc.s\t2f\n"
+                "\tadd.w\t%%d1,%%d1\n\tmove.w\t%%d1,%%d2\n\tand.w\t#63,%%d1\n\tmove.b\t0(%2,%%d1.w),%%d1\n\text.w\t%%d1\n"
+                "\tasr.w\t#5,%%d1\n\tadd.w\t%3,%%d1\n\tadd.w\t#54,%%d1\n"              /* x = bx + 54 + SIN >> 5 */
+                "\tadd.w\t#16,%%d2\n\tand.w\t#63,%%d2\n\tmove.b\t0(%2,%%d2.w),%%d2\n\text.w\t%%d2\n"
+                "\tasr.w\t#5,%%d2\n\tadd.w\t%4,%%d2\n\tsub.w\t#15,%%d2\n\tbra.s\t3f\n"  /* y = by - 15 + SIN >> 5 */
+                "2:\tmove.w\t%3,%%d1\n\tadd.w\t%%d0,%%d1\n\tlsr.w\t#2,%%d0\n\tmove.w\t%4,%%d2\n\tsub.w\t%%d0,%%d2\n"
+                "3:\tcmp.w\t%7,%%d1\n\tbcc.s\t9f\n"                                      /* x off the screen: both */
+                "\tmove.w\t%%d1,%%d3\n\tlsr.w\t#3,%%d3\n\tnot.w\t%%d1\n"
+                "\tcmp.w\t%8,%%d2\n\tbcc.s\t4f\n"
+                "\tmove.w\t%%d2,%%d4\n\tlsl.w\t#4,%%d4\n\tsub.w\t%%d2,%%d4\n\tadd.w\t%%d4,%%d4\n\tadd.w\t%%d3,%%d4\n"
+                "\tbclr\t%%d1,0(%0,%%d4.w)\n\tbset\t%%d1,0(%1,%%d4.w)\n"
+                "4:\tcmp.w\t%%d5,%%d6\n\tbcc.s\t9f\n\taddq.w\t#3,%%d2\n\tcmp.w\t%8,%%d2\n\tbcc.s\t9f\n"
+                "\tmove.w\t%%d2,%%d4\n\tlsl.w\t#4,%%d4\n\tsub.w\t%%d2,%%d4\n\tadd.w\t%%d4,%%d4\n\tadd.w\t%%d3,%%d4\n"
+                "\tbclr\t%%d1,0(%0,%%d4.w)\n\tbset\t%%d1,0(%1,%%d4.w)\n"
+                "9:\taddq.w\t#1,%%d6\n\tcmp.w\t#16,%%d6\n\tbcs\t1b\n"
+                : "+a"(a1), "+a"(a2), "+a"(a3), "+a"(a4), "+a"(a5), "+d"(d7), "+d"(d5)
+                : "i"(RT_W), "i"(RT_H)
+                : "d0", "d1", "d2", "d3", "d4", "d6", "memory", "cc");
+        }
+        return;
+    }
+#endif
     EACH_Z(z, k, EV(every)) {
         s16 bx = (s16)(ZX(z, k) - 54), by = (s16)(ZY(z, k) + 8);
         for (j = 0; j < 16; j++) {
@@ -692,43 +1101,110 @@ static void fx_wind(Surf *s, u8 z, u16 t, u8 every, u8 twin)
                 x = (s16)(bx + 54 + (SURF_SIN[(u8)((u - 45) * 2) & 63] >> 5));
                 y = (s16)(by - 15 + (SURF_SIN[(u8)((u - 45) * 2 + 16) & 63] >> 5));
             }
-            surf_plot(x, y, 2, RT_NULL);
-            if (twin && j < 12) surf_plot(x, (s16)(y + 3), 2, RT_NULL);
+            SURF_PT(x, y, 2, RT_NULL);
+            if (twin && j < 12) SURF_PT(x, y + 3, 2, RT_NULL);
         }
     }
+    SURF_PT_END(RT_NULL);
 }
 static void fx_snow(u16 t)
 {
     u16 j, dx = (u16)(t / 5), dy = (u16)(t * 2 / 5);
+    s32 bx = (s32)dx + st.camx + 320, by = (s32)dy + st.camy + 200;
+    SURF_PT_BEGIN;
+    if (bx >= 2 && bx + 45 * 97 < 0xFFF0L && by >= 0 && by + 45 * 61 < 0xFFF0L) {
+        // (j 97 + bx) % 160 and (j 61 + by) % 100 carried from flake to flake (exact: no wrap
+        // of the sums), the sine's -2..1 folded back in: no division a flake (2026-12-15)
+        u16 rx = (u16)((u16)bx % RT_W), ry = (u16)((u16)by % RT_H), sx = (u16)(97 * surf_pm % RT_W), sy = (u16)(61 * surf_pm % RT_H);
+        for (j = 0; j < 45; j = (u16)(j + surf_pm)) {
+            s16 x = (s16)(rx + (SURF_SIN[(u8)(t + j * 7) & 63] >> 6));
+            if (x < 0) x = (s16)(x + RT_W); else if (x >= RT_W) x = (s16)(x - RT_W);
+            SURF_PT(x, ry, 0, RT_NULL); SURF_PT(x, ry - 1, 2, RT_NULL);
+            rx = (u16)(rx + sx); if (rx >= RT_W) rx = (u16)(rx - RT_W);
+            ry = (u16)(ry + sy); if (ry >= RT_H) ry = (u16)(ry - RT_H);
+        }
+        SURF_PT_END(RT_NULL);
+        return;
+    }
     for (j = 0; j < 45; j = (u16)(j + surf_pm)) {
         s16 x = (s16)((u16)(j * 97 + dx + st.camx + (u16)(SURF_SIN[(u8)(t + j * 7) & 63] >> 6) + 320) % RT_W);
         s16 y = (s16)((u16)(j * 61 + dy + st.camy + 200) % RT_H);
-        surf_plot(x, y, 0, RT_NULL); surf_plot(x, (s16)(y - 1), 2, RT_NULL);
+        SURF_PT(x, y, 0, RT_NULL); SURF_PT(x, y - 1, 2, RT_NULL);
     }
+    SURF_PT_END(RT_NULL);
 }
 static void fx_frost(Surf *s, u8 z, u16 t)
 {
     u8 k;
+    SURF_PT_BEGIN;
     EACH_Z(z, k, 1) {
         u16 h = (u16)(k * 5 + t / 8);
         s16 x, y;
         if (h % 4) continue;
         x = (s16)(ZX(z, k) + (s16)(h % 13) - 6); y = (s16)(ZY(z, k) + (s16)(h % 5) - 2);
-        surf_plot(x, y, 0, RT_NULL);
+        SURF_PT(x, y, 0, RT_NULL);
         if ((t & 7) < 4) {
-            surf_plot((s16)(x + 1), y, 0, RT_NULL); surf_plot((s16)(x - 1), y, 0, RT_NULL);
-            surf_plot(x, (s16)(y + 1), 0, RT_NULL); surf_plot(x, (s16)(y - 1), 0, RT_NULL);
+            SURF_PT(x + 1, y, 0, RT_NULL); SURF_PT(x - 1, y, 0, RT_NULL);
+            SURF_PT(x, y + 1, 0, RT_NULL); SURF_PT(x, y - 1, 0, RT_NULL);
         }
     }
+    SURF_PT_END(RT_NULL);
 }
 static void fx_gold(Surf *s, u8 z, u16 t)
 {
     u8 k, j;
-    k_tile(s->zp[z], 0, RT_H, SURF_SHAFT, 0, (u16)(t >> 2), OP_LIGHTEN);
-    EACH_Z(z, k, 1) for (j = 0; j < 2; j++) {
-        u16 n = (u16)(k * 2 + j);
-        surf_plot((s16)(ZX(z, k) + (s16)((n * 13 + t / 3) % 24) - 12), (s16)(ZY(z, k) - (s16)((n * 7 + t / 4) % 20)), 1, s->zp[z]);
+    u16 a = (u16)(t / 3 % 24), b = (u16)(t / 4 % 20);
+    SURF_PT_BEGIN;   // (n 13 + t / 3) % 24, (n 7 + t / 4) % 20 for
+    k_tile(s->zp[z], 0, RT_H, SURF_SHAFT, 0, (u16)(t >> 2), OP_LIGHTEN);   // n = 2 k + j, carried
+#ifdef __m68k__
+    // IN 68000 (2026-12-15): every anchor's two motes, a and b carried in d5's two words, drawn
+    // light grey (light set, dark cleared) on the zone's pixels
+    if (!surf_tc && s->zp[z] && ZN(z)) {
+        register const u8 *a0 asm("%a0") = s->zp[z];
+        register u8 *a1 asm("%a1") = (u8 *)rt_light;
+        register u8 *a2 asm("%a2") = (u8 *)rt_dark;
+        register const s16 *a3 asm("%a3") = &s->zpts[z][0][0];
+        register s32 a4 asm("%a4") = st.camx;
+        register s32 a5 asm("%a5") = st.camy;
+        register u32 d5 asm("%d5") = (u32)b << 16 | a;
+        register u16 d7 asm("%d7") = (u16)(ZN(z) - 1);
+#define GOLD_CNT(L1, L2) "\tadd.w\t#13,%%d5\n\tcmp.w\t#24,%%d5\n\tbcs.s\t" #L1 "f\n\tsub.w\t#24,%%d5\n" \
+        #L1 ":\tswap\t%%d5\n\taddq.w\t#7,%%d5\n\tcmp.w\t#20,%%d5\n\tbcs.s\t" #L2 "f\n\tsub.w\t#20,%%d5\n" #L2 ":\tswap\t%%d5\n"
+        asm volatile(
+            "1:\tmove.w\t(%3)+,%%d3\n\tsub.w\t%4,%%d3\n\tmove.w\t(%3)+,%%d4\n\tsub.w\t%5,%%d4\n"
+            "\tmove.w\t%%d3,%%d0\n\tadd.w\t#40,%%d0\n\tcmp.w\t#240,%%d0\n\tbcc\t7f\n"   /* NEAR_SCREEN, else */
+            "\tmove.w\t%%d4,%%d0\n\tadd.w\t#40,%%d0\n\tcmp.w\t#180,%%d0\n\tbcc\t7f\n"   /* the counters only */
+            "\tmoveq\t#1,%%d1\n"                                                      /* j: two motes */
+            "2:\tmove.w\t%%d1,-(%%sp)\n\tbeq\t6f\n"                              /* the first mote only (70k max) */
+            "\tmove.w\t%%d3,%%d0\n\tadd.w\t%%d5,%%d0\n\tsub.w\t#12,%%d0\n"           /* x + a - 12 */
+            "\tmove.l\t%%d5,%%d6\n\tswap\t%%d6\n\tmove.w\t%%d4,%%d1\n\tsub.w\t%%d6,%%d1\n"   /* y - b */
+            "\tcmp.w\t%8,%%d0\n\tbcc.s\t6f\n\tcmp.w\t%9,%%d1\n\tbcc.s\t6f\n"
+            "\tmove.w\t%%d0,%%d2\n\tlsr.w\t#3,%%d2\n\tnot.w\t%%d0\n"
+            "\tmove.w\t%%d1,%%d6\n\tlsl.w\t#2,%%d6\n\tadd.w\t%%d1,%%d6\n\tlsl.w\t#2,%%d6\n\tadd.w\t%%d2,%%d6\n"
+            "\tbtst\t%%d0,0(%0,%%d6.w)\n\tbeq.s\t6f\n"
+            "\tmove.w\t%%d1,%%d6\n\tlsl.w\t#4,%%d6\n\tsub.w\t%%d1,%%d6\n\tadd.w\t%%d6,%%d6\n\tadd.w\t%%d2,%%d6\n"
+            "\tbset\t%%d0,0(%1,%%d6.w)\n\tbclr\t%%d0,0(%2,%%d6.w)\n"
+            "6:\n" GOLD_CNT(3, 4)
+            "\tmove.w\t(%%sp)+,%%d1\n\tdbra\t%%d1,2b\n\tbra.s\t8f\n"
+            "7:\n" GOLD_CNT(3, 4) GOLD_CNT(3, 4)
+            "8:\tdbra\t%7,1b\n"
+            : "+a"(a0), "+a"(a1), "+a"(a2), "+a"(a3), "+a"(a4), "+a"(a5), "+d"(d5), "+d"(d7)
+            : "i"(RT_W), "i"(RT_H)
+            : "d0", "d1", "d2", "d3", "d4", "d6", "memory", "cc");
+#undef GOLD_CNT
+        return;
     }
+#endif
+    for (k = 0; k < ZN(z); k++) {        // (2026-12-15: two divisions a particle were most of 42)
+        s16 x = ZX(z, k), y = ZY(z, k);
+        u8 on = NEAR_SCREEN(x, y);
+        for (j = 0; j < 2; j++) {
+            if (on && !j) SURF_PT(x + (s16)a - 12, y - (s16)b, 1, s->zp[z]);   // (one mote of two: 70k max)
+            a = (u16)(a + 13); if (a >= 24) a = (u16)(a - 24);
+            b = (u16)(b + 7); if (b >= 20) b = (u16)(b - 20);
+        }
+    }
+    SURF_PT_END(s->zp[z]);
 }
 // the chimneys of a 52b: three veiled puffs each, rising slowly from the tile's top
 static void fx_chimneys(const u8 *cells, u16 t)
@@ -891,7 +1367,7 @@ static void surf_draw(u8 fx, u8 z, u8 i)
     switch (fx) {
     case SURF_1: case SURF_11: if (SURF_USE(SURF_1) || SURF_USE(SURF_11)) {
         if (surf_tc) surf_twhite(s, RT_NULL, 0, 0, SURF_NAT(surf_rol(((t / 12) & 1) ? SCALE_A : SCALE_B, (u16)st.camx)));
-        else fx_scales(s, t, 0);} break;
+        else fx_scales(s, t, 0, 0);} break;
     case SURF_3: case SURF_3B: case SURF_3C: if (SURF_USE(SURF_3) || SURF_USE(SURF_3B) || SURF_USE(SURF_3C)) { k_rowshift(s->wet, s->wy0, s->wy1, 40, (u16)(t >> 2));} break;
     case SURF_5: if (SURF_USE(SURF_5)) {
         if (surf_tc) surf_twhite(s, SURF_CAUSTIC, (u16)(t >> 4), (u16)(t >> 4), 0);
@@ -901,11 +1377,11 @@ static void surf_draw(u8 fx, u8 z, u8 i)
         else k_tile(s->wet, s->wy0, s->wy1, SURF_CAUSTIC_S, (u16)(t >> 4), (u16)(t >> 4), OP_WHITE);} break;
     case SURF_7: if (SURF_USE(SURF_7)) { k_tile(s->edge, s->wy0, s->wy1, SURF_CAUSTIC, (u16)(t >> 3), (u16)(t >> 1), OP_WHITE);} break;
     case SURF_31: if (SURF_USE(SURF_31)) {
-        fx_scales(s, t, 0);
+        fx_scales(s, t, 0, 0);
         k_tile(s->edge, s->wy0, s->wy1, SURF_CAUSTIC, (u16)(t >> 3), (u16)(t >> 1), OP_WHITE);} break;
     case SURF_12: if (SURF_USE(SURF_12)) { fx_algae(s, t);} break;
     case SURF_10: case SURF_10C: if (SURF_USE(SURF_10) || SURF_USE(SURF_10C)) { k_two(s->wet, s->wy0, s->wy1, SURF_CLOUD_W, SURF_CLOUD_G, 0, (u16)(t / 6));} break;
-    case SURF_10B: if (SURF_USE(SURF_10B)) { fx_scales(s, t, 0); k_two(s->wet, s->wy0, s->wy1, SURF_CLOUD_W, SURF_CLOUD_G, 0, (u16)(t / 6));} break;
+    case SURF_10B: if (SURF_USE(SURF_10B)) { fx_scales(s, t, 0, 0); k_two(s->wet, s->wy0, s->wy1, SURF_CLOUD_W, SURF_CLOUD_G, 0, (u16)(t / 6));} break;
     case SURF_10E: if (SURF_USE(SURF_10E)) { k_tile(s->wet, s->wy0, s->wy1, SURF_CLOUD_W, 0, (u16)(t / 6), OP_DARKEN);} break;
     case SURF_10F: if (SURF_USE(SURF_10F)) { k_dtwo(s->wet, s->wy0, s->wy1, SURF_CLOUD_W, 0, (u16)(t / 6)); fx_moon(s, t);} break;
     case SURF_15: if (SURF_USE(SURF_15)) { fx_sparkle(s, t, 2, 8, 2);} break;
@@ -915,7 +1391,7 @@ static void surf_draw(u8 fx, u8 z, u8 i)
         k_rowshift(s->wet, s->wy0, (u8)(s->wy0 + 26 < s->wy1 ? s->wy0 + 26 : s->wy1), 30, (u16)(t >> 1));
         fx_sparkle(s, t, 2, 8, 2);} break;
     case SURF_19: if (SURF_USE(SURF_19)) { fx_stars(s, t, 7);} break;
-    case SURF_19B: if (SURF_USE(SURF_19B)) { fx_scales(s, 0, (u16)(t >> 3)); fx_stars(s, t, 7);} break;
+    case SURF_19B: if (SURF_USE(SURF_19B)) { fx_scales(s, 0, (u16)(t >> 3), 1); fx_stars(s, t, 7);} break;
     case SURF_29: if (SURF_USE(SURF_29)) { k_rowshift(s->wet, s->wy0, (u8)(s->wy0 + 22 < s->wy1 ? s->wy0 + 22 : s->wy1), 60, (u16)(t >> 2));} break;
     case SURF_29B: if (SURF_USE(SURF_29B)) { k_rowshift(s->wet, s->wy0, (u8)(s->wy0 + 22 < s->wy1 ? s->wy0 + 22 : s->wy1), 100, (u16)(t >> 2));} break;
     case SURF_9: if (SURF_USE(SURF_9)) { fx_rings(s, t, 2, 6, 64, 30, 0);} break;
@@ -928,7 +1404,7 @@ static void surf_draw(u8 fx, u8 z, u8 i)
     case SURF_27: if (SURF_USE(SURF_27)) { fx_rain(s, t, 1, 0);} break;
     case SURF_27B: if (SURF_USE(SURF_27B)) { fx_rain(s, t, 2, 1);} break;
     case SURF_28C: case SURF_28D: if (SURF_USE(SURF_28C) || SURF_USE(SURF_28D)) { fx_pads(s, t);} break;
-    case SURF_33: if (SURF_USE(SURF_33)) { fx_steam(s, t);} break;
+    case SURF_33: if (SURF_USE(SURF_33)) { fx_steam(s, t, 1);} break;
     case SURF_34: if (SURF_USE(SURF_34)) { k_rowshift(s->near, 0, RT_H, 60, (u16)(t >> 1));} break;
     case SURF_35: if (SURF_USE(SURF_35)) { k_tile(s->near, 0, RT_H, SURF_FOG, 0, (u16)(t >> 2), OP_VEIL);} break;
     case SURF_36: if (SURF_USE(SURF_36)) { fx_hot(s, t);} break;
@@ -1010,9 +1486,6 @@ static void surf_draw(u8 fx, u8 z, u8 i)
 #endif
 #if SURF_USE(SURF_72)
     case SURF_72: fx_bats(s->cells[i], t); break;
-#endif
-#if SURF_USE(SURF_74)
-    case SURF_74: fx_splash(s, z, t); break;
 #endif
 #if SURF_USE(SURF_65)
     case SURF_65: fx_steps(s, t, 0); break;

@@ -233,7 +233,10 @@ one at the limits).
 - **Eau** (`fx_water`, effect ids) and **Météo** (`fx_weather`, `{id, zone}` with zone
   all / low / high, or `{id, tiles}` for chimney smoke): the terrain effects are weather,
   and they are placed in a zone, not spread everywhere. The Météo menu also holds the
-  battle's `weather` decision (rain.inc).
+  battle's `weather` decision, and 77 "Pluie droite", which is rain.inc as an effect.
+  - A forced rain (the scenario's or the Settings') draws 77 first.
+  - A storm draws 66b first, and snow draws 48 first.
+  - 66b and 77 never go together. 74 (slanted splashes) was removed on 2026-12-15.
 - The cost: an 'area' effect scales by the map's water (or zone ground) in the worst
   160x100 window of its four views against the bench's reference screen; a 'fixed' one is
   a particle count; a 'spot' one is per chimney. The shipped glints are not counted: the
@@ -339,10 +342,36 @@ its state), 5 Look, 6 Duel, 7 Résultat, 8 Effets.
   catalogue as live tiles, 3x3 a page (d-pad left/right or the bottom row's ◀ ▶), tabs
   Eau / Duos / Météo / Claude (d-pad up/down). A tile plays the effect's own animation, its price
   on this map (top right), its scroll state (❄ held, ◐ lightened, ✓ live, · baked) and
-  name; a tap chooses it (weather: sol, bas, haut, off) and shows it at x2 on the top
-  screen beside a standing budget bar (white mark: a proposal's limit, red: the peak's
-  free cycles). The choice goes when the page is left (outbox `fx`: `water` '1,24d',
-  `weather` '38:low,52b'; `tds.fx_apply`, a chimney effect gets the town's roofs). The
+  name. **Cohérents first** (user 2026-12-14: "torches + braseros" on Gariland): each list
+  shows the effects and duos the map's categories suit (fx.txt `E` lines' `ok` column:
+  `effects.pool` with the map's own light; `C` lines: all ids suit), the bottom row's
+  « Cohérents / Tout » button adds the rest, named in the warning colour. **In the user's
+  rating order** (`effects.RATED`, E column 16 / C column 9): top, moyen, not rated, bof,
+  inutile, each tile tagged but the not-rated ones; the web follows `catalogue()`'s order.
+  **One tap on, one off** (no focus step): a zone effect starts on its default zone (`dz`:
+  the weather's own, else sol), then bas, haut, off, skipping the zones the budget left cannot
+  pay; an unchosen tile shows the price and the zone a tap gives. A green border marks the
+  chosen ones. A tile with no zone within the budget is greyed (« budget ») and refused.
+  « Vider » turns everything off. « Reflets de base » (id `base`, `tds.BASE_FX`, E column 15
+  = 2; layers 1) are the map's glints: on exactly when no water layer is chosen (a layer
+  replaces them in the engine, `SURF_LAYER`); tapping them takes the layers off. The top
+  screen shows **the whole TI view** (zoom 1, no notes) with the active effects listed
+  beside a short budget bar, and lays on it **the stack drawn by the engine on this map**
+  (`studio/fxprev.py`: outbox `fxprev` with `water`, `weather` and the view as `text`, 0.6 s
+  after the last tap or a view turn; `tds.fxprev_ask` films it in a thread, the newest ask
+  wins, and puts `studio/fxprev.fxa` then `fxprev.txt` = `MMM:rot:water:weather` and the
+  place `0 0`; `fxprev.overlay` films the engine's camera at every window covering the view
+  (`fxprev.windows`: cursor tiles chosen once per view, cached in `x/fxprev/NNN/winR.json`,
+  5-6 windows) and lays each film's pixels, where they differ from that window's bare
+  battle, on the whole picture, so the film is picture-sized (the console takes up to
+  400x256, `FX_PREV_W`/`FX_PREV_H`; the tile films stay 160x100); 65 / 65b draw only under
+  a walking unit, so a still preview never shows them;
+  the console lays it only for that key, the view's plain picture meanwhile, L / R turning
+  it at once; a map's first film builds its route, ~14 s, then ~1 s). Leaving the page
+  sends the choice (outbox `fx`: `water` '1,24d',
+  `weather` '38:low,52b'; `tds.fx_apply`, a chimney effect gets the town's roofs) and
+  goes back to the main page, whose TI picture then plays the choice in force (the same
+  film, asked again for each view). The
   Claude tab lists `fx_proposals` (Voir: chosen on the page; Choisir: outbox `fxpick`,
   `effects.pick`) and asks `effects` (« Demander à Claude » / « Refaire »): answer with
   five sets, `fft-studio effects N FILE`. The Duos tab shows `effects.combos()` as tiles
@@ -356,7 +385,10 @@ its state), 5 Look, 6 Duel, 7 Résultat, 8 Effets.
   (`fxtiles.set_id`: `28d-24d.fxa`), drawn on Lenalia's view 2 like the single effects by
   `x/studio-review/water10/combos.py 77 2 147 68 x/studio-review/water10/combos`. A
   weather set's file is filmed from the game itself on Gariland
-  (`check_capacity_render.py --film`, `x/studio-review/terrain/combos/film.sh`). `fx.txt` (`tds.fx_text`) carries the prices,
+  (`check_capacity_render.py --film`, `x/studio-review/terrain/combos/film.sh`). The duos no
+  GIF drew are filmed by the engine on map 77 (`fxprev.py --duos`, cropped where the film
+  differs from the same battle without effects); a baked effect (2, 4, 8, 30) draws nothing
+  there, as in the game. The GIF tiles show no zone: the engine's preview does. `fx.txt` (`tds.fx_text`) carries the prices,
   states and sets per map.
 
 - A push writes the eight pictures (RGB565 "T3TH", ~1 MB a map) and five text files to

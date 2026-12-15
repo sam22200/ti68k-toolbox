@@ -6,6 +6,10 @@ overlays measured under `ti-cycles` (`x/fxbench/`, scratch, Square-derived scree
 masks' RAM is reserved only on a map whose decision picks a masked effect; warn if the
 effects' archive passes 50-75 KB in all.
 
+The current state of every effect and combo, with its measures, is in
+[SURFACE_FX_REPORT.md](SURFACE_FX_REPORT.md). `surface_report.py` regenerates it after a
+`check_fx_limits.py --each` on Gariland and Finath.
+
 ## What is decided
 
 - Masks are never stored (`WATER_MASK_DEPTH.md`): water and terrain zones are rebuilt
@@ -593,6 +597,215 @@ Before the key freeze, the combo dropped 19 frames over the cursor's part (5 ove
 target); before the game-phase freeze, the AI's reach and glide lasted 9 frames longer and the
 menu after a walk came 5 frames later. The AI's thinking now draws every picture (fft.c
 `AI_THINK_STEPS`, check_ai_pause.c): the old build drew one in four while it thought.
+
+## The Settings on a raining scenario, the Studio's preview (2026-12-14)
+
+User, on Orbonne: Storm gave the same rain as Rain, Snow lit chimney smoke, and Design
+"fixed 1-6" always showed the basic animated water. Three causes, all fixed and checked on
+the shipped packages (ti3ds-pc, Orbonne's battle state, `fx_opt` and the design bits
+written in RAM, the layer read back by `check_fx_limits.layer_state`):
+
+- **Orbonne's descriptor shipped a day-old pool**: `opening/data/ffod.bin` depended on
+  neither `tools/surface_fx.py`, `studio/effects.py`, `studio/fxpick.py` nor the map's
+  record. It does now (`opening/Makefile`); Gariland's `data/ffgd.bin` also depends on
+  `manifest/maps/022.json`, so a Studio choice reaches the shipped map.
+- **A forced weather replaces the scenario's** (`surface_pick.inc`, `fxpick.py pick`:
+  `original = 0` when the option is set): Storm kept Orbonne's rain and excluded the
+  effects bringing their own drops (74, 66b). Now Rain draws 4 + 55 + 74 + 65, Storm
+  30 + 66b + 72, Snow 8 + 48 + 65, Fog 8 + 60 + 65 + 68b, Cloud 29 + 65 + 68b. On "auto"
+  the scenario's rain stays, as in the original.
+- **The weather shows in the set** (rule A, first draw with a weather): the weather's own
+  candidates in the ground / sky / wall slots first, then its other candidates, then all.
+- **Weight 0 = forced only**: a non-indoor map's pool also carries the sky effects of every
+  weather it has none for (`fxpick.py pool`, Orbonne: 44, 48), drawn only when the
+  Settings force that weather; an automatic draw skips them.
+
+`check_fxpick.py` (32,400 cases, 0 failures) holds the rule; `check_surface_fx.c` hides
+Gariland's own set on its catalogue board (the descriptor's `SURF_FX` offset zeroed in the
+loaded file), since that set is now the Studio's choice and no longer empty.
+
+**The Studio's preview is the engine's** (`studio/fxprev.py`, `campaign/fx_preview.c`):
+the chapter battle compiled for the PC on the map's Studio route (`trial.route`, kept in
+`x/fxprev/NNN` while the decisions other than the effects stay the same, ~14 s), its
+descriptor's surface block replaced by the chosen stack as the map's own set (Design 1),
+turned to the console's view (F5 = +1 view, measured on 22 and 56), the cursor on the
+water's middle when the stack holds water, 60 frames -> one FXA1 film (~1 s). The 3DS asks
+for it (`fxprev` in its outbox), the PC puts `studio/fxprev.fxa` and its key, and the top
+screen plays it, or the tile's film until it has come. What it shows is what ships:
+- the zone changes the picture (38 "low" mists the hollows only, "high" greys the walls:
+  58,604 pixels differ over the film on Gariland); the review GIF tiles are one film per
+  effect and show no zone;
+- the baked effects (2, 4, 8, 30) draw nothing on screen: their look is in the map's views.
+
+**A water layer replaces the glints** (user 2026-12-14: the basic water animation was always
+there): a bottom or a surface in the set (`SURF_LAYER`, generated in `surface_ids.h` from
+`effects.CAT`: 31 of the 57 water effects) leaves the map's glints out of the frame
+(`surface.inc surf_dark`, the night water's existing path), ~39k a frame given back; the
+points (fish, rings, leaves...) keep them. The Studio lists the glints as an Eau choice of
+their own, « Reflets de base » (`tds.BASE_FX`, id `base`, never a catalogue number): on
+exactly when no layer is chosen; tapping them takes the layers off.
+
+**On the main screen** the Studio's TI picture plays the choice in force: the film is laid
+on the picture's pixels but where the effects change the battle (`fxprev.overlay`, against
+the same battle under the baked bottom 8, which draws nothing and drops the glints), so no
+plate, cursor or breathing unit shows and the notes stay in place. The engine's camera is
+160x100, so the view is filmed through 5-6 windows (`fxprev.windows`: the cursor tile whose
+camera lands nearest each corner and edge window, gaps filled; `fx_preview.c` prints the
+camera) and every window's changed pixels are laid on the whole picture: 86-100 % of a
+view's drawn pixels, the rest out of the engine's camera range. The web map page's Effets
+section shows the map's « Reflets de base » the same way (on exactly when no layer is
+chosen; ticking it takes the layers off). Every catalogue effect changes pixels on
+Gariland's preview except 65 / 65b, which draw under a walking unit only. 58 (the moving
+branch) drew nothing there until `br_pick` tried every start anchor: it now keeps the
+longest projected chain (1,802 px on Gariland, 2,549 on Orbonne). The
+Effets page's top screen shows the same whole view for the page's own choice; L / R turn
+it at once (the view's picture until its film comes).
+The ten duos no review GIF drew are filmed this way on map 77
+(`fxprev.py --duos`), cropped where they differ from the same battle without effects (the
+breathing units would win `fxtiles.crop`).
+
+## A new draw at every battle, a dry weather by default, the lists rated (2026-12-14)
+
+**The seed.** The user saw the same set at every entry ("ça me met toujours l'animation de
+base"). The Design "a new draw" read `rt_seed`, and that seed is fixed for each battle: it is
+the scenario's number, and Orbonne's opening sets 97. The door (`surface_door.inc`) now takes
+the 256 Hz clock when the battle's effects are first set up (`SURF_SEED_TAKE`), and uses it in
+place of `rt_seed` while the draw runs. The rules never see it. The seed is not taken in
+`opening_start`: that runs before the title, always the same number of ticks after the launch.
+- Measured on ti3ds-pc with the shipped packages: three Orbonne entries, with different time
+  spent in the opening's beats, drew three different sets (free heap 2,800 / 12,362 / 4,428).
+- The seed stays the same for the whole battle: going to Design fixed 2 and back to 0 redraws
+  the same set.
+- PC builds and check carriers keep `rt_seed`, so the checks still replay.
+
+The 12,362 entry kept no effect at all. That is Orbonne's RAM, not the draw: `fxpick` never
+draws an empty set on map 56 (2,000 seeds), but `surf_begin` drops a set's last effects while
+the masks do not fit.
+
+**The weather on auto.** A map with no weather of its own now draws a dry one: clear, sun,
+cloud, fog or wind. The sun is drawn `SUN_WEIGHT` (3) times as often as each of the others.
+- Rain, storm and snow come only from the scenario's flag (`original`), or from the Settings,
+  which still force any weather, on any map.
+- Gariland, 2,000 seeds: sun 33 %, fog, clear, cloud and wind 16 % each (night leaves the sun
+  out one battle in four).
+- `make fxpick-test`: C equals Python on 32,400 cases.
+
+**The lists in the user's rating order.** The order comes from a review on Gariland, under the
+77k budget. `effects.RATED` holds the tiers: top, medium, not rated (over the budget there, or
+not seen), poor, useless (Écailles + écume).
+- `catalogue()` and `tds.fx_text` list the effects, and the duos and trios, in that order.
+- An E line gains a 16th field and a C line a 9th: the tier.
+- The console marks each tile "top", "moyen", "bof" or "inutile".
+- The draw ignores the ratings.
+
+**Zones within the budget (console).** A tap on a zone effect skips the zones the budget left
+cannot pay, and the tile shows the price and name of the zone the tap gives. It is greyed only
+when no zone fits.
+
+**Herbes ondulantes (12), three passes** (user 2026-12-14: "mega gourmand"). Measured with
+`check_capacity_render.py --case board --surf 11`: the median of the last 40 frames, against
+the same board with the baked bottom 2. The checksum stays D864 at every pass, so the pixels
+are the same and the PC equals the TI.
+
+| pass | steady over the board | ffsurf1 |
+|---|---|---|
+| as it was (`surf_plot` a pixel: two multiplies, a `% 13` and a `% 5` a blade) | +142k | 64,218 |
+| 1. a blade a call (`surf_blade`): the rows walk up by a stride, the modulos become counters | +101k | 64,218 |
+| 2. its six rows unrolled, no bounds check when the blade is whole on the screen | +85k | 64,784 |
+| 3. the pixel in asm: `btst`/`bset`/`bclr` on bit `~x`; the bend is `SIN >> 7` on rows 1-4 and `5 SIN >> 9` on row 5 | **+64k** | 64,480 |
+
+`TI_K` and the catalogue price follow: 224k becomes 64k on Gariland.
+
+**Ressac (73) and light shafts (67) were priced wrong, not slow.** Both already had their
+three passes (the table above: 73 213k -> 65k in asm, 67 degraded to two shafts). The console
+multiplied a spot effect's price by every chimney of the map, 3 on Gariland. That gave 73
+196k and 67 149k, while the default placement puts each on one cell. 73's waves even run once
+over the whole shore, whatever the number of cells. `effects.spot_tiles` now gives an
+effect's default cells, and both the price and the console's choice use it: 66k and 50k.
+
+## The straight rain is an effect, a forced weather shows its own (2026-12-14)
+
+The user: "la pluie de base (24 gouttes toute droite) devrait être un effet", and "orage
+devrait runner l'effet storm et snow l'effet snow". Orbonne kept rain.inc's drops whatever
+the draw, and a scenario storm left 66b out.
+- **77 "Pluie droite"** (Météo menu, sky, rain only) is rain.inc's 24 drops. MOD_SURF has no
+  part for it: the core draws it (6k in asm).
+  - The draw takes it out of the set and turns the rain on.
+  - In a map's own set, or forced from the DEBUG page, it does the same.
+  - Its pool cost is 0, because `RAIN_K` is already kept out of a wet weather's limit.
+- **The scenario's weather is a forced one.** Rain (2) or storm (3-4) is drawn as if the
+  Settings forced it: weight-0 entries come in, and 74 and 66b are no longer left out.
+- **The first effect is the weather's own falling one.** A falling weather (rain, storm,
+  snow: `FALLING`) takes its own sky-slot effect first.
+  - For rain, that is the straight rain. 74 (slanted rain and crowns, rated poor, 57k) was then
+    removed from the catalogue (user 2026-12-15: "les éclaboussures c'est nul"). Its rain and
+    crowns (`fx_splash`) stay as part of 66b.
+  - 9 maps x 300 seeds: a scenario storm draws 66b 300 times out of 300, a scenario rain the
+    straight rain 300 out of 300, forced snow 48 300 out of 300.
+- **One falling rain a set.** 66b and 77 share one variant group.
+- **Who draws rain.inc.** While the layer runs (`SURF_ACTIVE`), the draw's rain flag decides.
+  Without it (no surface block, or no RAM for it), the scenario's rain falls as before.
+- **Sky effects leave indoor maps.** 66b and 77 join `SUITS['sky']`, so no rain falls
+  indoors.
+- **Checks.**
+  - `make fxpick-test`: C equals Python on 32,400 cases. Its rule now checks that 77 never
+    reaches the engine's set, and that rain falls only in rain or a storm.
+  - Real-check: the 2-minute AI battle at Orbonne runs at 23.02 fps, against a baseline of
+    22.93.
+  - With 74 as rain's first effect, the same check ran at 21.58 fps (-5.9 %, a failure). This
+    is why the straight rain comes first.
+
+## The drifting branch's places (2026-12-15)
+
+58 (a branch carried from one end of the water to the other) needs animated water on
+screen, then one of two places. The user's rule: "forêt avec une eau qui descend ou des
+cases d'eau qui sont collées au bord de la map".
+
+- Running water in a forest.
+- Water on a tile of the map's border, so the branch comes in from off the map and goes out.
+
+It is the HARD condition `drift` (`effects.edge_water`), so the draw never takes it
+elsewhere. It used to be any map that was a forest or had running water, which drew it on
+dry woods where it has nothing to float on. Among the ripped maps it now suits Gariland,
+Dorter's slums, Orbonne, the Fovoham plains, Sweegy Woods, the Lenalia plateau and Finath.
+
+## Every effect in 68000, 70k a frame at most (2026-12-15)
+
+The user: "passe tous les effets en asm", and "viser 70k max par effet ou 85k maxmax", with
+leave to degrade, lessen or slow an effect to get there. Before this pass 21 effects were
+over the 77k budget and the draw never took them. Now none is: the dearest is 46 at 71k
+(SURFACE_FX_REPORT.md).
+
+**In asm, same pixels.** Each effect was built alone in Gariland's board (`check_capacity_render.py
+--case board --surf N`). Its TI checksum stayed the same for all 87 effects.
+- The kernels: `k_tile` skips an empty mask long, and a row whose tile row is 0. `k_two`
+  tests `m & (w | g)` first. `k_pat` and `k_rowshift` are whole asm loops: a row's sine, its
+  threshold and its empty mask are tested in registers.
+- The batch plot `surf_plots` (`SURF_PT_BEGIN / SURF_PT / SURF_PT_END`) draws up to
+  `SURF_PTB` points in one asm loop. `surf_col_light`, `surf_disc` and the veil loop of
+  `surf_puff` are asm too.
+- Whole effect loops in asm: wind, golden motes, the moon's column.
+- Divisions became counters carried from frame to frame: steam, bubbles, rain, snow.
+- **The whole loop in asm wins, an asm primitive inside C loses.** The wind went 186k ->
+  163k with asm plots, then 179k with an inline register-bound plot (register pressure in
+  the C loop), and 59k with the anchor loop itself in asm.
+
+**Degraded** (before/after GIFs: `x/studio-review/opt70/*-avant-apres.gif`):
+- 36 steam: one anchor in two.
+- 46 stagnant mist: fewer and smaller sheets.
+- 42 golden dust: one mote in two, its shafts one row in two.
+- 35, 38, 39 and 40 mist: one row in two (`tools/surface_fx.py` FOG, FOG_THICK and SHAFT).
+- 19b sliding glints: its scales one world row in two (`k_pat`'s `two`). It went 31k -> 18k
+  on Gariland, and 83k -> about 48k on the river maps it suits.
+
+**The prices.** `TI_K` is every effect drawn on Gariland today against the board without
+MOD_SURF (197,854 cycles). Effects that draw nothing there keep their old price: 9, 19, 55,
+56e, 58, 59c, 59e, 65 and 65b. 67 keeps its price too; its spot cells price it. Each
+catalogue price was scaled by its effect's new/old `TI_K`.
+
+Cheaper effects let more of them into a map's pool (Gariland: 69). `surface_pick.inc`'s
+candidate arrays were 64 long and cut the pool, so the C draw parted from fxpick's. They now
+hold the whole catalogue (`sizeof SURF_PICK_W`).
 
 ## Phases
 

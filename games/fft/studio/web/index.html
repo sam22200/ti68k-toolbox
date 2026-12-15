@@ -966,6 +966,7 @@ function Effects({m, r, v, decide, after}) {
   const [pr, setPr] = useState(null);
   const [gif, setGif] = useState(null);
   const [open, setOpen] = useState(() => store.get('studio-fx-open', {fx_water: true, fx_weather: false, props: true}));
+  const [all, setAll] = useState(false);     // « Cohérents » first, « Tout » adds the rest (user 2026-12-14)
   useEffect(() => { if (!cat) api('/api/effects').then(c => { FXCAT = c; setCat(c); }); }, []);
   useEffect(() => { setPr(null); api(`/api/maps/${m}/effects`).then(setPr).catch(() => {}); }, [m, r.decisions.water?.value, r.decisions.crop?.value, r.decisions.underside?.value]);
   useEffect(() => store.set('studio-fx-open', open), [open]);
@@ -977,13 +978,21 @@ function Effects({m, r, v, decide, after}) {
   const setT = (id, val) => decide('fx_weather', val ? [...T.filter(x => x.id !== id), val] : T.filter(x => x.id !== id));
   const toggleT = e => setT(e.id, curT(e.id) ? null : e.kind === 'spot' ? {id: e.id, tiles: pr.chimneys} : {id: e.id, zone: e.kind === 'area' ? 'low' : 'all'});
   const head = (k, title, extra) => html`<div class="fxhead" onClick=${() => setOpen({...open, [k]: !open[k]})}><b>${open[k] ? '▾' : '▸'} ${title}</b>${extra}</div>`;
-  const fam = list => [...new Set(list.map(e => e.family))].map(f => [f, list.filter(e => e.family === f)]);
+  const coh = new Set(pr.coherent || []);
+  const keep = (list, on) => all ? [...list.filter(e => coh.has(e.id)), ...list.filter(e => !coh.has(e.id))] : list.filter(e => coh.has(e.id) || on(e));
+  const fam = (list, on) => { const l = keep(list, on || (() => false)); return [...new Set(l.map(e => e.family))].map(f => [f, l.filter(e => e.family === f)]); };
+  const allBtn = html` <button class="btn sm ${all ? '' : 'ghost'}" title="Cohérents : les effets que les catégories de la carte gardent (lieux, lumière, eau). Tout : les autres en plus, marqués ≠." onClick=${ev => { ev.stopPropagation(); setAll(!all); }}>${all ? 'Tout' : 'Cohérents'}</button>`;
   const price = (menu, e) => { const x = pr.prices[menu][e.id]; return menu === 'fx_water' ? x : x.spot !== undefined ? x.spot : x[(curT(e.id) || {}).zone || (e.kind === 'area' ? 'low' : 'all')]; };
   const MASKT = `Effet de zone : son masque (parties basses, hauteurs ou tout le sol) est recalculé depuis la profondeur de la vue, sans archive. Il disparaît pendant les déplacements de caméra et revient ~0,1 s après l'arrêt (et pendant un sort).`;
   const HOLDT = `Effet d'eau : il disparaît pendant les déplacements de caméra et revient ~0,1 s après l'arrêt (et pendant un sort). Mesuré sur la TI : une image de scroll coûte déjà ~300k cycles sans effet, et recouper l'eau seule en coûte 73k ; seuls les effets découpés par leurs cases d'eau (✓, ◐) tiennent dans les 360k pendant le scroll.`;
   const LIVET = `Particules légères découpées par leurs propres cases d'eau : elles restent animées en entier pendant le scroll (pire image de scroll à Gariland 325-352k mesurée sur la TI).`;
   const LIGHTT = `Allégé pendant le scroll, découpé par ses cases d'eau : écailles et caustiques une ligne sur deux (348-352k), particules une sur deux à six (342-358k), vent et neige une rafale sur deux ou trois (335-351k), mesuré sur la TI à Gariland ; entier quand la caméra s'arrête.`;
   const held = [...cat.menus.fx_water.filter(e => e.held && W.includes(e.id)), ...cat.menus.fx_weather.filter(e => e.held && curT(e.id))];
+  // the map's glints as a choice of their own (user 2026-12-14, as on the 3DS: « Reflets de base »):
+  // on while no water layer is chosen; ticking them takes the layers off, a layer replaces them
+  const isLayer = id => { const e = cat.menus.fx_water.find(x => x.id === id); return !!e && (e.slot === 'bottom' || e.slot === 'surface'); };
+  const baseOn = !!pr.glints && !W.some(isLayer);
+  const BASET = `Les reflets blancs de l'eau de la carte, déjà payés par le combat (0k). Un fond ou une surface (écailles, caustiques, galets, nuages…) les remplace ; les petits effets (poissons, ronds, feuilles) les gardent. Les cocher retire les couches choisies.`;
   const WHYT = `Déconseillé sur cette carte (catégories d'effets : ciel ouvert, jour ou nuit, eau calme ou courante, arbres, ville), mais toujours possible : coche-le si tu le veux. Les propositions automatiques l'écartent seulement s'il contredit la carte (ciel sous un toit, lune de jour, soleil de nuit, courant sur une mare).`;
   const why = (menu, e) => ((pr.advice || {})[menu] || {})[e.id];
   const row = (menu, e, on, extra) => html`<div class="fxrow ${on ? 'on' : ''} ${e.mask === 'zone' ? 'mask' : ''} ${why(menu, e) ? 'unsuited' : ''}" key=${e.id}>
@@ -1014,11 +1023,14 @@ function Effects({m, r, v, decide, after}) {
     </div>
     ${pr.conditions && html`<div class="row muted" title=${WHYT}>Cette carte : ${[pr.conditions.sky ? 'plein air' : 'intérieur', pr.conditions.night ? 'nuit' : 'jour', pr.conditions.flow ? 'eau courante' : 'eau calme', pr.conditions.trees && 'arbres', pr.conditions.town && 'ville'].filter(Boolean).join(' · ')}
       <select value=${String(!!r.decisions.indoor?.value)} onChange=${e => decide('indoor', e.target.value === 'true')}>${OPTS.indoor.map(([o, l]) => html`<option value=${String(o)}>${l}</option>`)}</select></div>`}
+    <div class="row">${allBtn}<span class="muted">${all ? 'tous les effets, les cohérents d\'abord' : `les effets cohérents avec cette carte (${coh.size}) et ceux choisis`}</span></div>
     ${head('fx_water', `Eau (${W.length})`, !pr.animated ? html` <span class="muted">eau ${r.decisions.water?.value} : ne comptent pas</span>` : v.water_tiles ? '' : html` <span class="muted">pas d'eau sur cette carte</span>`)}
-    ${open.fx_water && fam(cat.menus.fx_water).map(([f, list]) => html`<div class="fxfam"><div class="muted">${f}</div>${list.map(e => row('fx_water', e, W.includes(e.id)))}</div>`)}
+    ${open.fx_water && pr.glints && html`<div class="fxrow ${baseOn ? 'on' : ''}" title=${BASET}><label><input type="checkbox" checked=${baseOn} disabled=${baseOn} onChange=${() => decide('fx_water', W.filter(x => !isLayer(x)))}/>
+      <span class="fxid">—</span> Reflets de base</label><span class="muted">0k · ${baseOn ? 'actifs : une couche les remplace' : 'remplacés par ' + W.filter(isLayer).join(', ')}</span></div>`}
+    ${open.fx_water && fam(cat.menus.fx_water, e => W.includes(e.id)).map(([f, list]) => html`<div class="fxfam"><div class="muted">${f}</div>${list.map(e => row('fx_water', e, W.includes(e.id)))}</div>`)}
     ${head('fx_weather', `Météo (${T.length + (wdec && wdec.value !== 'none' ? 1 : 0)})`, html` <span class="muted">placés dans une zone, pas partout</span>`)}
     ${open.fx_weather && html`<div class="fxfam"><div class="row"><span>Météo du combat</span><select value=${String(wdec?.value)} onChange=${e => decide('weather', e.target.value)}>${OPTS.weather.map(([o, l]) => html`<option value=${o}>${l}</option>`)}</select><span class="muted">pluie et orages déjà codés (rain.inc)</span></div></div>
-      ${fam(cat.menus.fx_weather).map(([f, list]) => html`<div class="fxfam"><div class="muted">${f}${f === 'Villes' && !pr.town ? ' · cette carte n\'est pas reconnue comme une ville' : ''}</div>${list.map(e => row('fx_weather', e, !!curT(e.id), zones(e)))}</div>`)}`}
+      ${fam(cat.menus.fx_weather, e => !!curT(e.id)).map(([f, list]) => html`<div class="fxfam"><div class="muted">${f}${f === 'Villes' && !pr.town ? ' · cette carte n\'est pas reconnue comme une ville' : ''}</div>${list.map(e => row('fx_weather', e, !!curT(e.id), zones(e)))}</div>`)}`}
     ${head('props', `Propositions d'effets (${props.length})`, '')}
     ${open.props && html`<div class="fxfam">
       <div class="h"><button class="btn" title="Cinq ensembles d'effets calculés ici, chacun sous ${kc(pr.limit)} cycles par image (les mesures ti-cycles mises à l'échelle de la carte)" onClick=${() => api(`/api/maps/${m}/effects/auto`, {}).then(after)}>✨ 5 propositions</button>

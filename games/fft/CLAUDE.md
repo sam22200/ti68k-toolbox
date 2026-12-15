@@ -153,6 +153,7 @@ first heading is its entry here, so make it say what the file is for.
 - [SHOP_SCENE.md](campaign/SHOP_SCENE.md) -- The town's screens: the source's own arrangement
 - [STORY_CHOICES.md](campaign/STORY_CHOICES.md) -- Story choices, branches and persistent effects
 - [SURFACE_FX.md](campaign/SURFACE_FX.md) -- Surface effects in the battle: water and terrain (plan, 2026-12-12)
+- [SURFACE_FX_REPORT.md](campaign/SURFACE_FX_REPORT.md) -- Surface effects: the report
 - [TITLE.md](campaign/TITLE.md) -- Title and three save files
 - [TOWN_SERVICES.md](campaign/TOWN_SERVICES.md) -- A town's services and a field's encounters
 - [TOWN_SERVICES_REVIEW.md](campaign/TOWN_SERVICES_REVIEW.md) -- Town services: source portraits and Bar proposals

@@ -48,6 +48,12 @@ def ids_header():
     lines += ['#define %s %d' % (c_name(f), k) for k, f in enumerate(ids)]
     lines.append('#define SURF_LABELS %s   // the ids, NUL-separated (the DEBUG page)'
                  % ' '.join('"%s\\0"' % f for f in ids))
+    # a water layer (a bottom or a surface: effects.CAT slot) replaces the map's glints (user
+    # 2026-12-14: "un fond ou une surface remplace les reflets", fft.c draw_glints)
+    layer = [k for k, f in enumerate(ids[:len(effects.WATER)]) if effects.CAT.get(f, (0, 0, 0, ''))[3] in ('bottom', 'surface')]
+    words = [sum(1 << (k - 32 * w) for k in layer if k // 32 == w) for w in range((len(ids) + 31) // 32)]
+    lines.append('#define SURF_LAYER(fx) ((%s) >> ((fx) & 31) & 1)   // a bottom or surface: no glints'
+                 % ' : '.join(['(fx) < %d ? 0x%08XUL' % (32 * (w + 1), v) for w, v in enumerate(words[:-1])] + ['0x%08XUL' % words[-1]]))
     return '\n'.join(lines) + '\n'
 
 
@@ -76,9 +82,13 @@ def pick_header():
          '#define SURF_PICK_LIMIT %d   // k cycles a set may cost a frame (effects.LIMIT)' % fxpick.LIMIT_K,
          '#define SURF_RAIN_K %d       // rain.inc\'s drops' % fxpick.RAIN_K,
          '#define SURF_RAIN %d\n#define SURF_STORM %d\n#define SURF_SUN %d   // WEATHERS indexes' % (fxpick.RAIN, fxpick.STORM, fxpick.SUN),
+         '#define SURF_SNOW %d\n#define SURF_SUN_WEIGHT %d   // auto: the sun this many times as likely (fxpick.SUN_WEIGHT)'
+         % (effects.WEATHERS.index('snow'), fxpick.SUN_WEIGHT),
          '#define SURF_NIGHT_IN %d   // auto: one battle in this many by night (fxpick.NIGHT_IN)' % fxpick.NIGHT_IN,
          '#define SURF_NWEATHER %d' % len(effects.WEATHERS),
          '#define SURF_OWN_RAIN(fx) (%s)   // a falling rain of its own' % ' || '.join('(fx) == %d' % cat.index(i) for i in fxpick.OWN_RAIN),
+         '#define SURF_STRAIGHT_RAIN %d   // rain.inc as an effect: out of the set, rain on (fxpick.STRAIGHT_RAIN)' % cat.index(fxpick.STRAIGHT_RAIN),
+         '#define SURF_FALLING %d   // the weathers whose own effect falls from the sky (fxpick.FALLING)' % fxpick.FALLING,
          'static const u8 SURF_PICK_W[%d] = {%s};   // explicit weathers (bit = WEATHERS index), 0: any' % (len(cat), ','.join(str(t[0]) for t in tab)),
          'static const u8 SURF_PICK_F[%d] = {%s};   // slot | level << 3 | subtle << 5 | light << 6 (1 day only, 2 night only)' % (len(cat), ','.join(str(t[1]) for t in tab)),
          'static const u8 SURF_PICK_G[%d] = {%s};   // variant group' % (len(cat), ','.join(str(t[2]) for t in tab)),
@@ -118,9 +128,11 @@ def _tiles():
             ('CAUSTIC_S', words(caustic(32, 22, 0.9, 9))),
             ('CLOUD_W', words((cl > 0.72) | ((cl > 0.62) & (b4 < 2)))),
             ('CLOUD_G', words((cl < 0.35) & (b4 < 1))),
-            ('FOG', words(((cl > 0.5) & (b4 < 1)) | ((cl > 0.6) & (b4 < 2)) | (cl > 0.68))),
-            ('FOG_THICK', words(((cl > 0.4) & (b4 < 2)) | (cl > 0.55))),
-            ('SHAFT', words((u < 8) & (b4 < 3))),
+            # the veils on every other row (user 2026-12-15 "70k max": an empty row costs the
+            # kernel nothing, 109k -> ~45k): the mist and the shafts read as fine lines
+            ('FOG', words((((cl > 0.5) & (b4 < 1)) | ((cl > 0.6) & (b4 < 2)) | (cl > 0.68)) & (yy % 2 == 0))),
+            ('FOG_THICK', words((((cl > 0.4) & (b4 < 2)) | (cl > 0.55)) & (yy % 2 == 0))),
+            ('SHAFT', words((u < 8) & (b4 < 3) & (yy % 2 == 0))),
             ('CURRENT_W', words((yy % 2 == 0) & (cu < 5))),
             ('CURRENT_G', words((cu >= 8) & (cu < 10) & (b4 < 2)))]
 

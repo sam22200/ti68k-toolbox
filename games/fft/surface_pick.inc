@@ -3,9 +3,10 @@
 //
 // The map's SURF_FX block lists its candidates (bit 7 of its zones byte: tools/surface_fx.py
 // effects_block, studio/fxpick.py pool): each already placed, priced on this map (k cycles a
-// frame) and weighted. The draw takes the weather (the Settings' option, the scenario's rain or
-// storm, or one the candidates have an effect of their own for), then one to four effects:
-// the first shows the weather, each in a free slot (one water layer, two water points, one
+// frame) and weighted. The draw takes the weather (the Settings' option, else the scenario's
+// rain or storm as if forced, else a dry one the candidates have an effect of their own for),
+// then one to four effects: the first shows the weather (a falling one's own sky first: 66b for a
+// storm, the straight rain for rain, 48 for snow), each in a free slot (one water layer, two water points, one
 // ground, sky and wall effect), one per variant group, no pair the TI cannot run, the whole
 // within SURF_PICK_LIMIT (less rain.inc's drops when it may rain), the scroll option's levels.
 // It is studio/fxpick.py's pick, step for step and draw for draw (xorshift16), so a seed gives
@@ -38,7 +39,8 @@ static u8 surf_lvl_ok(u8 f, u8 scroll)   // the scroll option against an effect'
     return !scroll || l < 2 || (scroll == 2 && l == 2);
 }
 
-// the candidates: fx, zone, at (u16), cost, weight; 6 bytes each after a count and a pad
+// the candidates: fx, zone, at (u16), cost, weight (0: drawn only under a forced weather);
+// 6 bytes each after a count and a pad
 #define SP_E(b, k) ((b) + 6 + 4 * (b)[0] + 2 + 6 * (k))
 #define SP_N(b) ((b)[1] & 0x80 ? (b)[6 + 4 * (b)[0]] : 0)
 
@@ -47,7 +49,7 @@ static u8 surf_lvl_ok(u8 f, u8 scroll)   // the scroll option against an effect'
 static u8 surf_choose(const u8 *b, const u8 *cand, u8 nc, const u8 *pk, u8 np, const u8 *used,
                       u8 total, u8 limit, u8 scroll, u8 wbit, u8 mode)
 {
-    u8 ok[64], no = 0, j, q, t;
+    u8 ok[sizeof SURF_PICK_W], no = 0, j, q, t;   // (a pool holds each catalogue effect once at most)
     u16 sum = 0, r, x;
     for (j = 0; j < nc; j++) {
         const u8 *e = SP_E(b, cand[j]);
@@ -64,13 +66,21 @@ static u8 surf_choose(const u8 *b, const u8 *cand, u8 nc, const u8 *pk, u8 np, c
         if (!fits || (mode == 2 && ((f >> 5 & 1) || !e[4]))) continue;
         ok[no++] = cand[j];
     }
-    if (mode == 1 && wbit) {             // the weather shows in the set itself
-        u8 m = 0;
-        for (j = 0; j < no; j++) if (SURF_PICK_W[SP_E(b, ok[j])[0]] & wbit) ok[m++] = ok[j];
-        if (m) no = m;
+    if (mode == 1 && wbit) {             // the weather shows in the set itself: by an effect of
+        u8 m = 0, g = 0, sky = 0;        // its own, a falling weather's sky first, then the
+        for (j = 0; j < no; j++) if (SURF_PICK_W[SP_E(b, ok[j])[0]] & wbit) ok[m++] = ok[j];   // ground,
+        if (wbit & SURF_FALLING)         // sky or wall slot (fxpick)
+            for (j = 0; j < m; j++) if ((SURF_PICK_F[SP_E(b, ok[j])[0]] & 7) == 4) sky++;
+        for (j = 0; j < m; j++) {
+            u8 sl = (u8)(SURF_PICK_F[SP_E(b, ok[j])[0]] & 7);
+            if (sky ? sl == 4 : sl >= 3) ok[g++] = ok[j];
+        }
+        if (g) no = g; else if (m) no = m;
+        for (j = 0; j < no; j++)         // rain's own: the straight rain (rain.inc, 6k; fxpick)
+            if (SP_E(b, ok[j])[0] == SURF_STRAIGHT_RAIN) { ok[0] = ok[j]; no = 1; break; }
     }
     if (!no) return 0xFF;
-#define SP_WEIGHT(e) ((SURF_PICK_F[(e)[0]] >> 5 & 1) ? 1 : (u16)((e)[5] * ((SURF_PICK_W[(e)[0]] & wbit) ? 3 : 1)))
+#define SP_WEIGHT(e) ((SURF_PICK_F[(e)[0]] >> 5 & 1) ? 1 : (u16)(((e)[5] ? (e)[5] : 1) * ((SURF_PICK_W[(e)[0]] & wbit) ? 3 : 1)))
     for (j = 0; j < no; j++) sum = (u16)(sum + SP_WEIGHT(SP_E(b, ok[j])));
     r = surf_rnd(sum);
     for (j = 0; j + 1 < no; j++) {
@@ -84,9 +94,11 @@ static u8 surf_choose(const u8 *b, const u8 *cand, u8 nc, const u8 *pk, u8 np, c
 static void surf_pick(const u8 *b, u8 wopt, u8 scroll, u16 seed, u8 original, u8 mopt, SurfPick *o)
 {
     u8 ne = SP_N(b), i, k, w = 0xFF, wbit, limit, n, total = 0, np = 0, used[6], sub, night, leaves;
-    u8 cand[64], nc = 0, pk[SURF_MAX];
+    u8 cand[sizeof SURF_PICK_W], nc = 0, pk[SURF_MAX];
     memset(used, 0, sizeof used);
-    if (ne > 64) ne = 64;
+    if (wopt) original = 0;              // a forced weather replaces the scenario's (rain.inc, 66b)
+    else if (original >= 2) wopt = (u8)(1 + (original == 2 ? SURF_RAIN : SURF_STORM));   // ...which is one
+    if (ne > sizeof SURF_PICK_W) ne = sizeof SURF_PICK_W;
     surf_rx = seed ? seed : 1;
     surf_rnd(0); surf_rnd(0);            // (fxpick.Rng: two steps in)
     if (mopt) night = mopt == 2;
@@ -98,13 +110,18 @@ static void surf_pick(const u8 *b, u8 wopt, u8 scroll, u16 seed, u8 original, u8
     if (wopt) w = (u8)(wopt - 1);
     else if (original >= 2) w = original == 2 ? SURF_RAIN : SURF_STORM;
     else {
-        u8 have[SURF_NWEATHER], nh = 0, bt;
+        // a map with no weather of its own draws a dry one (user 2026-12-14: rain, storm and snow
+        // only from the scenario's flag or the Settings), the sun SURF_SUN_WEIGHT times as likely
+        u8 have[SURF_NWEATHER + SURF_SUN_WEIGHT], nh = 0, bt, j;
         for (bt = 0; bt < SURF_NWEATHER; bt++) {
-            if (night && bt == SURF_SUN) continue;
+            if ((night && bt == SURF_SUN) || bt == SURF_RAIN || bt == SURF_STORM || bt == SURF_SNOW) continue;
             for (k = 0; k < ne; k++) {
                 const u8 *e = SP_E(b, k);
-                if (e[0] < SURF_COUNT && SURF_CARRIED(e[0]) && SP_LIT(e[0]) && (SURF_PICK_W[e[0]] >> bt & 1)
-                    && surf_lvl_ok(SURF_PICK_F[e[0]], scroll)) { have[nh++] = bt; break; }
+                if (e[0] < SURF_COUNT && e[5] && SURF_CARRIED(e[0]) && SP_LIT(e[0]) && (SURF_PICK_W[e[0]] >> bt & 1)
+                    && surf_lvl_ok(SURF_PICK_F[e[0]], scroll)) {
+                    for (j = bt == SURF_SUN ? SURF_SUN_WEIGHT : 1; j; j--) have[nh++] = bt;
+                    break;
+                }
             }
         }
         if (nh) w = have[surf_rnd(nh)];
@@ -115,9 +132,9 @@ static void surf_pick(const u8 *b, u8 wopt, u8 scroll, u16 seed, u8 original, u8
         const u8 *e = SP_E(b, k);
         u8 fx = e[0];
         if (fx >= SURF_COUNT || !SURF_CARRIED(fx) || !SP_LIT(fx)) continue;
+        if (!e[5] && !wopt) continue;    // weight 0: a forced weather's only (fxpick.pool)
         if (SURF_PICK_W[fx] && !(SURF_PICK_W[fx] & wbit)) continue;
         if (!surf_lvl_ok(SURF_PICK_F[fx], scroll)) continue;
-        if (original >= 2 && SURF_OWN_RAIN(fx)) continue;   // rain.inc already falls
         cand[nc++] = k;
     }
     n = (u8)(1 + surf_rnd(4));
@@ -139,13 +156,15 @@ static void surf_pick(const u8 *b, u8 wopt, u8 scroll, u16 seed, u8 original, u8
     }
     // catalogue order (the candidates are), the engine draws them so
     for (i = 1; i < np; i++) for (k = i; k && pk[k - 1] > pk[k]; k--) { u8 t = pk[k]; pk[k] = pk[k - 1]; pk[k - 1] = t; }
-    o->n = np; o->w = w; o->rain = 0; o->night = night;
+    o->w = w; o->rain = 0; o->night = night;
     if (w == SURF_RAIN || w == SURF_STORM) {
         o->rain = 1;
-        if (original < 2) for (i = 0; i < np; i++) if (SURF_OWN_RAIN(SP_E(b, pk[i])[0])) o->rain = 0;
+        for (i = 0; i < np; i++) if (SURF_OWN_RAIN(SP_E(b, pk[i])[0])) o->rain = 0;
     }
-    for (i = 0; i < np; i++) {
+    for (i = k = 0; i < np; i++) {       // the straight rain is rain.inc's: out of the set, rain on
         const u8 *e = SP_E(b, pk[i]);
-        o->fx[i] = e[0]; o->zone[i] = e[1]; o->at[i] = (u16)(e[2] << 8 | e[3]);
+        if (e[0] == SURF_STRAIGHT_RAIN) continue;
+        o->fx[k] = e[0]; o->zone[k] = e[1]; o->at[k] = (u16)(e[2] << 8 | e[3]); k++;
     }
+    o->n = k;
 }

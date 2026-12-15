@@ -250,8 +250,15 @@ def fx_text(m, rec=None):
         E TAB w|t TAB id TAB name TAB scroll (H held, L lightened, V live, C baked)
           TAB kind (a area, f fixed, s chimneys, w whole map) TAB cycles all TAB low TAB high
           TAB what TAB in force (digit) TAB why it does not suit the map (effects.advice; empty: it does)
+          TAB coherent with the map (1: in its categorised pool, effects.pool, its own light; 0 not)
+          TAB the zone a tap gives it (digit, effects.ZONE_OF: 1 the ground, 2 low, 3 high)
+          TAB the water's layer (1 a bottom or surface, 2 the map's glints: id 'base', first
+          line, BASE_FX; the two exclude each other: a layer replaces the glints, fft.c)
+          TAB the user's rating (effects.RANKS index: 0 top, 1 medium, 2 not rated, 3 poor,
+          4 useless; the lines come in that order)
         P TAB name TAB cycles TAB note TAB selection (a digit per E line)
-        C TAB name TAB cycles TAB scroll (the one effect a scroll keeps) TAB animation TAB selection TAB what: a duo or
+        C TAB name TAB cycles TAB scroll (the one effect a scroll keeps) TAB animation TAB selection TAB what
+          TAB coherent (1: every effect of it is) TAB its rating (as E): a duo or
           trio (effects.combos: WATER_SETS, SKY_SETS) as one tile, its selection a digit per E
           line of its menu and 'x' per line of the other (left as it is); its animation
           studio/fx/ANIMATION.fxa
@@ -260,63 +267,102 @@ def fx_text(m, rec=None):
     import fxtiles
     rec = rec or ms.record(m)
     pr = fx.prices(m)
+    cat = fx.catalogue()                     # the lists in the user's rating order (effects.RANKS)
     water, weather = ms.decision(m, 'fx_water') or [], ms.decision(m, 'fx_weather') or []
     lines, order = ['B\t%d\t%d\t%d\n' % (fx.LIMIT, fx.PEAK_FREE, pr['animated'])], []
-    roofs = len(next((x['tiles'] for x in weather if 'tiles' in x), None) or pr['chimneys'] or [0])
+    # coherent: what the categorisation keeps for this map, in its own light (user 2026-12-14:
+    # "mettre en premier les effets cohérents avec la map", no torches on Gariland by day)
+    ok = {i for ids in fx.pool(m).values() for i in ids}
+    def cells(i):                            # a spot effect's cells: its own choice, else its default
+        return max(1, len(next((x['tiles'] for x in weather if x['id'] == i and 'tiles' in x), None)
+                          or fx.spot_tiles(m, i)))
 
     def sel(menu, i, chosen):
         if menu == 'fx_water':
             return int(i in chosen)
         x = next((x for x in chosen if x['id'] == i), None)
         return 0 if x is None else ZONE_N.get(x.get('zone'), 1)
-    for menu, e in [(k, e) for k, lst in fx.catalogue()['menus'].items() for e in lst]:
+    glints = base_shown(m)
+    if glints:                               # the map's glints as a choice of their own (BASE_FX)
+        order.append(('fx_water', 'base'))
+        lines.append('E\tw\tbase\t%s\tV\tf\t0\t0\t0\t%s\t%d\t\t1\t1\t2\t2\n' % (
+            BASE_FX[0], BASE_FX[1], base_on(m, water)))
+    for menu, e in [(k, e) for k, lst in cat['menus'].items() for e in lst]:
         c = pr['prices'][menu][e['id']]
         if menu == 'fx_water':
             c3 = (c, 0, 0)
         elif e['kind'] == 'spot':
-            c3 = (c['spot'] * roofs, 0, 0)
+            c3 = (c['spot'] * cells(e['id']), 0, 0)
         else:
             c3 = (c['all'], c['low'], c['high'])
         scroll = 'C' if e['cycles'] <= 0 else 'H' if e['held'] else 'L' if e['pan_light'] else 'V'
         kind = 's' if e['kind'] == 'spot' else 'w' if e['id'] in fx.WHOLE else e['kind'][0]
         order.append((menu, e['id']))
-        lines.append('E\t%s\t%s\t%s\t%s\t%s\t%d\t%d\t%d\t%s\t%d\t%s\n' % (
+        lines.append('E\t%s\t%s\t%s\t%s\t%s\t%d\t%d\t%d\t%s\t%d\t%s\t%d\t%d\t%d\t%d\n' % (
             'w' if menu == 'fx_water' else 't', e['id'], _flat(e['name'])[:42], scroll, kind, *c3,
             _flat(e['what'])[:78], sel(menu, e['id'], water if menu == 'fx_water' else weather),
-            _flat(pr['advice'][menu].get(e['id'], ''))[:46]))
-    for x in fx.combos():
+            _flat(pr['advice'][menu].get(e['id'], ''))[:46], e['id'] in ok,
+            ZONE_N.get(fx.ZONE_OF.get(e['id'], 'all'), 1) if menu == 'fx_weather' and kind == 'a' else 1,
+            int(menu == 'fx_water' and is_layer(e['id'])), fx.rank(menu, e['id'])[0]))
+    for x in cat['combos']:
         # a scroll draws one effect of a set (surface.inc surf_frame, effects.combo_scroll): the
         # first in catalogue order that goes on while the camera moves; the others hold until
         # it stands. A water set leaves the weather as it is ('x'), a weather set the water.
         ids, menu = x['ids'], x['menu']
         cost = sum(pr['prices']['fx_water'][i] if menu == 'fx_water' else
-                   pr['prices']['fx_weather'][i]['spot'] * roofs if 'spot' in pr['prices']['fx_weather'][i]
+                   pr['prices']['fx_weather'][i]['spot'] * cells(i) if 'spot' in pr['prices']['fx_weather'][i]
                    else pr['prices']['fx_weather'][i]['all'] for i in ids)
-        lines.append('C\t%s\t%d\t%s\t%s\t%s\t%s\n' % (
+        lines.append('C\t%s\t%d\t%s\t%s\t%s\t%s\t%d\t%d\n' % (
             _flat(x['name'])[:40], cost, dict(baked='C', held='H', light='L', live='V')[x['scroll']], fxtiles.set_id(ids),
-            ''.join(str(int(i in ids)) if k == menu else 'x' for k, i in order), _flat(x['what'])[:78]))
+            ''.join(('0' if any(map(is_layer, ids)) else 'x') if i == 'base' and k == menu
+                    else str(int(i in ids)) if k == menu else 'x' for k, i in order), _flat(x['what'])[:78],
+            all(i in ok for i in ids), fx.rank('sets', x['name'])[0]))
     dr = rec.get('fx_draw')
     if dr:                                   # the random draws' state (effects.redraw)
         lines.append('D\t%s\t%d\t%s\n' % (_flat(fx.WEATHER_FR.get(dr.get('weather'), 'tout temps')), dr.get('seed', 0),
                                             dr.get('scroll') or ''))
     for x in (rec.get('fx_proposals') or [])[:5]:
         lines.append('P\t%s\t%d\t%s\t%s\n' % (_flat(x['name'])[:40], x['cycles'], _flat(x.get('note', ''))[:110],
-                                                 ''.join(str(sel(k, i, x['water'] if k == 'fx_water' else x['weather']))
+                                                 ''.join(str(base_on(m, x['water'])) if i == 'base' else
+                                                         str(sel(k, i, x['water'] if k == 'fx_water' else x['weather']))
                                                          for k, i in order)))
     return ''.join(lines).encode()
 
 
-def fx_apply(m, water, weather, author='user'):
-    """The Effets page's choice: 'water' '1,24d', 'weather' '38:low,47:high,52b' (a chimney
-    effect keeps its tiles, or the town's roofs). Only a menu that changed is decided."""
+# The map's glints (fft.c draw_glints, its 'water' decision still / rapid) as an Eau choice
+# (user 2026-12-14: "il faudrait rajouter cet effet basique aux choix des effets"): on exactly
+# when no water layer is chosen, since a layer replaces them (surface.inc surf_dark). Choosing
+# them takes the layers off; they go when a layer comes (or with the Look's frozen water).
+BASE_FX = ('Reflets de base', "Les reflets blancs de l'eau de la carte, sans coût d'effet ; une couche (fond ou surface) les remplace.")
+GLINT_WATER = ('still', 'rapid')
+
+
+def is_layer(i):
     import effects as fx
-    w = [i for i in water.split(',') if i]
+    return fx.CAT.get(i, (0, 0, 0, ''))[3] in ('bottom', 'surface')
+
+
+def base_shown(m):
+    return ms.decision(m, 'water') in GLINT_WATER
+
+
+def base_on(m, water):
+    """1 when map m shows its glints under this water choice."""
+    return int(ms.decision(m, 'water') in ('still', 'rapid') and not any(map(is_layer, water)))
+
+
+def fx_apply(m, water, weather, author='user'):
+    """The Effets page's choice: 'water' '1,24d' ('base': the map's glints), 'weather'
+    '38:low,47:high,52b' (a chimney effect keeps its tiles, or its default cells, effects.spot_tiles). Only a menu
+    that changed is decided; 'base' needs nothing kept: no layer means the glints."""
+    import effects as fx
+    w = [i for i in water.split(',') if i and i != 'base']
     prev = {x['id']: x for x in ms.decision(m, 'fx_weather') or []}
     t = []
     for tok in filter(None, weather.split(',')):
         i, _, z = tok.partition(':')
         if fx.BY_ID['fx_weather'][i]['kind'] == 'spot':
-            t.append(dict(id=i, tiles=prev.get(i, {}).get('tiles') or fx.chimneys(m)))
+            t.append(dict(id=i, tiles=prev.get(i, {}).get('tiles') or fx.spot_tiles(m, i) or fx.chimneys(m)))
         else:
             t.append(dict(id=i, zone=z or 'all'))
     out = []
@@ -325,6 +371,58 @@ def fx_apply(m, water, weather, author='user'):
             ms.decide(m, key, v, author, note='3DS : page Effets')
             out.append(key)
     return out
+
+
+FXPREV = {}          # host -> the latest preview asked (the thread renders the last one only)
+
+
+def fxprev_ask(host, token, m, rot, water, weather):
+    """The Effets page's choice drawn by the engine on map m's view rot (fxprev.film), in the
+    background: studio/fxprev.fxa, then studio/fxprev.txt naming it with the console's own key
+    (map:rot:water:weather as it sent them), so a film for an older choice is never shown, and
+    the window's place in the view on its second line (x y: fxprev.overlay)."""
+    import threading
+    key = '%03d:%d:%s:%s' % (m, rot, water, weather)
+    busy = host in FXPREV and FXPREV[host].get('busy')
+    FXPREV.setdefault(host, {}).update(want=(m, rot, water, weather, key))
+    if busy:
+        return
+
+    def run():
+        import fxprev
+        st = FXPREV[host]
+        try:
+            while st.get('want'):
+                m_, rot_, w_, t_, key_ = st.pop('want')
+                ws = [i for i in w_.split(',') if i]
+                ts = []
+                for tok in filter(None, t_.split(',')):
+                    i, _, z = tok.partition(':')
+                    ts.append(dict(id=i, tiles=fx_tiles(m_, i)) if fx_kind(i) == 'spot' else dict(id=i, zone=z or 'all'))
+                try:
+                    data, cam = fxprev.film(m_, rot_, ws, ts)
+                except Exception as x:               # said on the PC; the console keeps the tile's
+                    ms.event('fxprev-error', map=m_, error=str(x)[:300])
+                    continue
+                if st.get('want'):                   # already stale: the next one
+                    continue
+                req(host, token, 'PUT', '/fs/studio/fxprev.fxa', data)
+                req(host, token, 'PUT', '/fs/studio/fxprev.txt', ('%s\n%d %d\n' % (key_, *cam)).encode())   # the film's place in the view
+        finally:
+            st['busy'] = False
+    FXPREV[host]['busy'] = True              # before the thread: a second ask only updates `want`
+    threading.Thread(target=run, daemon=True).start()
+
+
+def fx_kind(i):
+    import effects as fx
+    return fx.BY_ID['fx_weather'][i]['kind']
+
+
+def fx_tiles(m, i):
+    import effects as fx
+    prev = {x['id']: x for x in ms.decision(m, 'fx_weather') or []}
+    return prev.get(i, {}).get('tiles') or (fx._placed(m, i) or {}).get('tiles') or fx.chimneys(m)
 
 
 FX_SENT = {}         # host -> the effects' animations index the console holds (once a process)
@@ -488,6 +586,9 @@ def pull(host=None):
                 import effects as fx
                 r = fx.redraw(m, o.get('what', 'design'), o.get('scroll') or None, None, o.get('moment') or None)
                 done.append('fx draw %s (%s) on %03d' % (o.get('what'), r['weather'], m))
+            elif o['type'] == 'fxprev':                 # the choice stacked on the real map (fxprev.py)
+                fxprev_ask(host, token, m, int(o.get('rot') or o.get('text') or 0), o.get('water', ''), o.get('weather', ''))   # (st_out: rot as its text)
+                done.append('fx preview asked on %03d' % m)
             elif o['type'] == 'views':                  # Décis.' kept views: '2,3' (user 2026-12-10)
                 keep = sorted({int(x) for x in o['value'].split(',')})
                 ms.decide(m, 'orientations', keep, 'user', note='3DS : vues gardées %s' % ', '.join(map(str, keep)))

@@ -135,6 +135,10 @@ static void st_say(const char *m) { snprintf(st_status, sizeof st_status, "%s", 
 static int st_ask_fx;                        /* the Effets page (studio_fx.inc, page 8): Claude asked for sets */
 static void st_fx_load(void);
 static void studio_draw_fx(void);
+static int st_fx_live(void);             /* studio_fx.inc: the frame of the engine's film of the choice in force, -1 */
+static int st_fx_live_px(int ix, int iy, int f);
+static void st_fx_main_keys(void);
+static int st_live_f = -1;               /* st_picture: the film's frame drawn on the TI picture, -1 none */
 static void st_fx_top(void);
 static void st_look_step(const char *what, const char *said);
 static void st_look_flush(void);
@@ -906,7 +910,12 @@ static u16 st_wpx(const u16 *px, int w, int ix, int iy)
     for (g = 0; g < 3 && st_c565[g] != c; g++) ;
     return st_c565[lookkit_water(st_wkit, g, ix, iy, st_tick >> 1, st_water, st_water_tone)];
 }
-#define ST_PX(px, w, ix, iy) (st_wkit ? st_wpx(px, w, ix, iy) : (px)[(iy) * (w) + (ix)])
+static u16 st_px_live(const u16 *px, int w, int ix, int iy)
+{
+    int c = st_fx_live_px(ix, iy, st_live_f);
+    return c >= 0 ? (u16)c : st_wkit ? st_wpx(px, w, ix, iy) : px[iy * w + ix];
+}
+#define ST_PX(px, w, ix, iy) (st_live_f >= 0 ? st_px_live(px, w, ix, iy) : st_wkit ? st_wpx(px, w, ix, iy) : (px)[(iy) * (w) + (ix)])
 
 static void st_picture(int k, int x0, int y0, int area_w, int area_h)
 {
@@ -914,6 +923,10 @@ static void st_picture(int k, int x0, int y0, int area_w, int area_h)
     int w = st_w[k][st_rot], h = st_h[k][st_rot], x, y, i;
     const LookKit *wk = &st_kit[st_rot];
     st_wkit = k == 1 && st_water && wk->W == w && wk->rows == h ? wk : NULL;
+    /* the main page: the effects in force, drawn by the engine (user 2026-12-14), in place of the
+       Studio's own water animation, the film's window laid where the engine's camera stood */
+    st_live_f = -1;
+    if (k == 1 && (st_page == 0 || st_page == 8) && (st_live_f = st_fx_live()) >= 0) st_wkit = NULL;
     if (!px) { text_c(&font_body, x0, y0 + area_h / 2 - 8, area_w, "pas d'image pour cette vue", C_MUTED); return; }
     if (st_zoom == 1) {
         int r0 = st_row0(area_h, h);
@@ -933,6 +946,7 @@ static void st_picture(int k, int x0, int y0, int area_w, int area_h)
                 pset(x0 + x, y0 + y, ix >= 0 && ix < w && iy >= 0 && iy < h ? ST_PX(px, w, ix, iy) : RGB(255, 255, 255));
             }
     }
+    if (st_page == 8) return;                    /* the Effets page: the effects alone, no notes */
     if (st_page == 5) {                          /* the Look page: the picture alone, no notes */
         if (st_look_more == 2 && k == 0) st_el_overlay(area_w, area_h, x0, y0 + (st_zoom == 1 ? st_row0(area_h, h) : 0));
         return;
@@ -2309,6 +2323,12 @@ static void studio_keys(u32 down, u32 held)
         if (down & KEY_DLEFT) st_duel_vote("undo");
     }
     if (st_page == 8) studio_keys_fx(down);          /* Effets: the tiles play, the d-pad turns the pages */
+    if (st_page == 0) {                              /* the effects in force play on the TI picture */
+        static int last = -1;
+        int f = st_fx_live();
+        st_fx_main_keys();
+        if (f != last) { last = f; st_dirty_top = 1; bot_dirty = 1; }
+    }
     if (st_page == 0) {                              /* the d-pad on the picture: the look, one step */
         if (down & KEY_DLEFT) st_look_step("brightness-", "Plus sombre");
         if (down & KEY_DRIGHT) st_look_step("brightness+", "Plus clair");

@@ -136,17 +136,17 @@ def main():
             except ValueError:
                 pass
         c = fx.cost(g, ['1'], [dict(id='38', zone='high'), dict(id='52b', tiles=[[1, 13], [3, 2]])])
-        assert [x['cycles'] for x in c['lines']] == [92611, 55835, 24022], 'area scaled by the zone, smoke per chimney'
+        assert [x['cycles'] for x in c['lines']] == [61158, 22932, 18178], 'area scaled by the zone, smoke per chimney'
         assert fx.cost(g, ['1'], [], animated=False)['total'] == 0, 'still water: water effects cost nothing'
-        ms.decide(g, 'fx_water', ['15', '24d'], 'user')                       # 31k + 23k (TI-measured)
+        ms.decide(g, 'fx_water', ['15', '24d'], 'user')                       # 30k + 31k (TI-measured)
         v = ms.verdict(g)
         assert v['light'] != 'red' and any(p['code'] == 'fx-cost' for p in v['problems']) and v['fx']['level'] == 'ok'
         r = fx.cost(g, [], [dict(id='45', zone='all')])
         assert r['mean'] < r['total'] / 10 and 'rafale' in r['lines'][0]['where'], 'a gust: its full price at the peak only'
-        ms.decide(g, 'fx_weather', [dict(id='38', zone='all'), dict(id='46')], 'user')  # 112k + 240k: over the mean's
+        ms.decide(g, 'fx_weather', [dict(id='38', zone='all'), dict(id='46')], 'user')  # 46k + 71k + the water's 61k: over the mean's
         v = ms.verdict(g)
         assert v['light'] == 'red' and v['fx']['level'] == 'over'
-        ms.decide(g, 'fx_weather', [dict(id='38', zone='low')], 'user')          # 37k + 93k + 23k: fits the mean, not the peak
+        ms.decide(g, 'fx_weather', [dict(id='38', zone='low')], 'user')          # 15k + 61k + 31k: fits the mean, not the peak
         ms.decide(g, 'fx_water', ['1', '24d'], 'user')
         p = next(p for p in ms.verdict(g)['problems'] if p['code'] == 'fx-warning')
         assert p['level'] == 'orange' and 'WARNING' in p['text']
@@ -401,17 +401,22 @@ def main():
         # scroll state; the console's choice and a set of Claude's come back as the user's
         fxt = tds.fx_text(56).decode().splitlines()
         E = [x.split('\t') for x in fxt if x[0] == 'E']
-        assert fxt[0].startswith('B\t') and len(E) == len(fx.WATER) + len(fx.WEATHER)
+        base = tds.base_shown(56)           # the map's glints, a choice of their own (BASE_FX)
+        assert fxt[0].startswith('B\t') and len(E) == len(fx.WATER) + len(fx.WEATHER) + base
+        if base:
+            assert E[0][2] == 'base' and E[0][14] == '2' and E[0][10] == str(tds.base_on(56, tds.ms.decision(56, 'fx_water') or [])), \
+                'the glints first, on exactly when no water layer is chosen'
+        assert {e[2]: e[14] for e in E}['5b'] == '1' and {e[2]: e[14] for e in E}['24d'] == '0', 'a layer, a point'
         sc = {e[2]: e[4] for e in E}
         assert [sc[i] for i in ('1', '3', '15', '2', '46', '47', '44')] == list('LHVCHLV'), 'scroll states'
         why = {e[2]: e[11] for e in E}
         assert why['17'] == fx.advice(56)['fx_water']['17'] and why['2'] == '', 'why an effect does not suit the map'
         C = [x.split('\t') for x in fxt if x[0] == 'C']
-        assert [c[1] for c in C] == [x['name'] for x in fx.combos()], 'a tile per duo or trio, water and weather'
+        assert [c[1] for c in C] == [x['name'] for x in fx.catalogue()['combos']], 'a tile per duo or trio, water and weather'
         etang = C[[x['name'] for x in fx.combos()].index('Étang')]
         assert etang[3:5] == ['L', '28d-24d'] and len(etang[5]) == len(E), 'one of two drawn on a scroll, its animation'
         assert [E[k][2] for k, d in enumerate(etang[5]) if d == '1'] == ['24d', '28d'] \
-            and etang[5].count('x') == len(fx.WEATHER), 'its water set, the weather left alone'
+            and etang[5].count('x') == len(fx.WEATHER) + base, 'its water set, the weather (and the glints) left alone'
         con.write('056-2-0.json', dict(type='fx', map=56, water='1,24d', weather='38:low,52b,48', **{'from': '3ds'}))
         tds.pull()
         w = {x['id']: x for x in ms.decision(56, 'fx_weather')}
@@ -421,12 +426,12 @@ def main():
         assert [sel[i] for i in ('1', '24d', '38', '48', '52b', '3')] == list('112110'), 'and back in fx.txt'
         fx.propose(56, [dict(name='Sobre', water=['15b'], weather=[])], 'claude')
         P = [x.split('\t') for x in tds.fx_text(56).decode().splitlines() if x[0] == 'P']
-        assert P[0][1] == 'Sobre' and P[0][4][[e[2] for e in E].index('15b')] == '1' and P[0][4].count('1') == 1
+        assert P[0][1] == 'Sobre' and P[0][4][[e[2] for e in E].index('15b')] == '1' and P[0][4].count('1') == 1 + base   # (a point: the glints stay)
         con.write('056-2-1.json', dict(type='fxpick', map=56, i='0', **{'from': '3ds'}))
         tds.pull()
         assert ms.decision(56, 'fx_water') == ['15b'] and ms.decision(56, 'fx_weather') == [], 'a set, whole'
         sky = C[[x['name'] for x in fx.combos()].index('Ciel de beau temps')]
-        assert sky[5].count('x') == len(fx.WATER) and [E[k][2] for k, d in enumerate(sky[5]) if d == '1'] == ['62b', '63'], \
+        assert sky[5].count('x') == len(fx.WATER) + base and [E[k][2] for k, d in enumerate(sky[5]) if d == '1'] == ['62b', '63'], \
             'a weather set leaves the water alone'
         # the categories and the random draws (user 2026-12-12): every effect categorised, a
         # pool by weather and place, draws that change the weather or the design, scroll only

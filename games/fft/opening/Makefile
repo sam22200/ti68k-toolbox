@@ -107,6 +107,9 @@ data/ffcj.bin: ../tools/common_tables.py ../tools/battle.py ../tools/management_
 	$(MAKE) -C ../campaign ../opening/data/ffcj.bin
 
 data/ffod.bin: ../tools/surface_data.py ../surface_geometry.h
+# the map's surface effects and the draw's pool (tools/surface_fx.py block): a Studio choice or a
+# pool change reaches Orbonne's descriptor (2026-12-14: it shipped a day-old pool)
+data/ffod.bin: ../tools/surface_fx.py ../studio/effects.py ../studio/fxpick.py ../manifest/maps/056.json
 $(MODULES) $(NAME)_pc $(NAME)_test fftopen_regression_test fftopen_visual_test: ../surface_geometry.h
 $(MODULES) $(NAME)_pc $(NAME)_test fftopen_regression_test fftopen_visual_test: ../knockback_geometry.h
 $(MODULES) $(NAME)_pc $(NAME)_test fftopen_regression_test fftopen_visual_test: ../step_geometry.h
