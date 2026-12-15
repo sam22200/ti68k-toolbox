@@ -57,12 +57,18 @@ test-guard-j:                           # both suites, each check once
 # THE MERGE GATE (skill ti-commit, step 10): run on the merge result just before it is pushed
 # to main; any red stops the push. main went red unseen on 2026-12-15 (studio-test), two
 # merges calling it "already broken". The doc index, both suites, then the speed on the
-# packages the guard built. ~11 min (guard ~6, fluidity ~5).
+# packages the guard built. ~11 min (guard ~6, fluidity ~5). Beside them, when the merge
+# changes an extractor input against origin/main, golden-refresh (../tools/golden_refresh.sh:
+# from-iso in an empty worktree, ~12 min, golden.json re-recorded here; GOLDEN_REFRESH=1|0
+# forces or skips it). The pace is counted in emulated frames: the parallel run moves no number.
 ship-gate:
 	$(PY) ../tools/doc_index.py --check
-	$(PY) ../tools/run_checks.py test guard
-	$(MAKE) fluidity-check
-	@echo "ship-gate: main may take it"
+	@mkdir -p x/golden-refresh; \
+	sh ../tools/golden_refresh.sh --if-needed origin/main >x/golden-refresh/gate.log 2>&1 & g=$$!; \
+	red=0; { $(PY) ../tools/run_checks.py test guard && $(MAKE) fluidity-check; } || red=1; \
+	wait $$g || red=1; cat x/golden-refresh/gate.log; exit $$red
+	@if git diff --quiet -- ../manifest/golden.json; then echo "ship-gate: main may take it"; \
+	else echo "ship-gate: main may take it, once golden.json is committed on the merge"; fi
 # Every data file linked where the battle checks run (theirs and the opening's).
 fxdata:
 	@mkdir -p x/qa/fxdata

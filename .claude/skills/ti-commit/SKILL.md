@@ -143,6 +143,13 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    `ship-gate: main may take it`), for every merge that touches `games/fft` or the code it
    builds on (`runtime/`, `lib/`, `tools/`); skip it only for docs of another game. There is
    no CI: this run is the only thing that keeps `main` green.
+   When the merge changes an extractor input (the generators' Python, the manifests, the C
+   they read), the gate also runs `golden-refresh` beside the checks: `make from-iso` in an
+   empty worktree (~12 min, in parallel), red if it fails. If it re-records
+   `games/fft/manifest/golden.json`, commit it on the merge before the push
+   (`git commit -m "chore(fft): golden.json after <branch>" games/fft/manifest/golden.json`)
+   and put the moved files (`games/fft/x/golden-refresh/changes.txt`) in the card's `--risk`.
+   An asset rule changed in a Makefile only: `GOLDEN_REFRESH=1 make ... ship-gate`.
    ```sh
    git switch main && git pull --ff-only       # in a worktree: git fetch origin && git switch --detach origin/main
    git merge --no-ff <branch> -m "merge: <branch>"     # keeps the task's commits grouped
