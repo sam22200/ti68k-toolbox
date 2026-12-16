@@ -14,6 +14,7 @@
 #include "emu.h"
 #include "link.h"
 #include "monitor.h"
+#include "flash.h"
 
 int hw_m68k_run(int n, unsigned maxcycles);
 static uint64_t total;          /* emulated cycles since boot */
@@ -201,9 +202,16 @@ int emu_read(uint32_t addr, uint8_t *out, uint32_t len)
 
 int emu_write_ram(uint32_t addr, const uint8_t *in, uint32_t len)
 {
-    if (addr + len > tihw.ram_size) return -1;
-    memcpy(tihw.ram + addr, in, len);
-    return 0;
+    if (addr + len <= tihw.ram_size) { memcpy(tihw.ram + addr, in, len); return 0; }
+    /* Flash too, straight into its image (no program/erase cycle): an archived variable
+       patched in place, e.g. the Studio's preview rewriting a descriptor's effects block */
+    if (addr >= tihw.rom_base && addr - tihw.rom_base + len <= tihw.rom_size) {
+        uint32_t o = addr - tihw.rom_base, b;
+        memcpy(tihw.rom + o, in, len);
+        for (b = o >> 16; len && b <= (o + len - 1) >> 16; b++) wsm.changed[b] = 1;   /* states keep the block */
+        return 0;
+    }
+    return -1;
 }
 
 const char *emu_calc_name(void)
