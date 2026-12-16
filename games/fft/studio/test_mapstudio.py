@@ -160,7 +160,8 @@ def main():
         sets = fx.auto(g)
         assert len(sets) == 5 and len({json.dumps([s['water'], s['weather']]) for s in sets}) == 5
         assert all((s['water'] or s['weather']) and s['cycles'] <= fx.LIMIT for s in sets), 'each fits ti-cycles'
-        assert any(x['id'] == '52b' for s in sets for x in s['weather']), 'a town gets chimney smoke'
+        assert not any(x['id'] in fx.DRAW_OFF for s in sets for x in s['weather']) and '52b' in fx.DRAW_OFF, \
+            'no chimney smoke in a town\'s proposals (user 2026-12-16: out of the draw)'
         duos = [sorted(ids) for _, ids, _ in fx.WATER_SETS]
         assert any(sorted(s['water']) in duos for s in sets), 'a duo or trio of water effects, whole'
         assert all(len(s['water']) < 2 or sorted(s['water']) in duos + [['2', '24d']] for s in sets), 'never split'
