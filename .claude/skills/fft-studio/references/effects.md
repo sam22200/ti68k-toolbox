@@ -26,6 +26,13 @@ one at the limits).
   160x100 window of its four views against the bench's reference screen; a 'fixed' one is
   a particle count; a 'spot' one is per chimney. The shipped glints are not counted: the
   measured battle (`COMBAT_FX.md`) already pays them.
+- The glints (`base`, « Reflets de base ») are a choice too: a water layer replaces them,
+  and without one they can be taken off (decision `fx_base` False, user 2026-12-16: Vider
+  takes them with the rest); `trial.route` then ships the DRY water block, `fx.txt` and
+  the web follow `tds.base_on`.
+- The preview of a choice is the engine's own film (`studio/fxprev.py`, `tools/ti3ds/src/
+  fxfilm.c`): the console films it in its emulator from a ready state and a plan pushed
+  once per map, the PC through ti3ds-pc (`3ds-client.md`, the Effets page).
 - Masks (`effects.needs_mask`, user 2026-12-11; `history/campaign/WATER_MASK_DEPTH.md`): a surface
   effect ('area', not baked, not `WHOLE`) reads a mask, `'water'` or `'zone'`. Water and its
   shore are drawn in battle from the tile table and the view's depth (~4.9 KB of RAM for the

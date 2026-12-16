@@ -65,7 +65,10 @@ and the CLI `tools/bin/fft-studio` for Claude. All share `studio/mapstudio.py`, 
   `campaign/shipped.mk`, so `make from-iso` rebuilds them.
 - **Effets** tab (`studio/effects.py`, `fxpick.py`, `fxprev.py`, `fxtiles.py`): water and
   weather effects drawn by `MOD_SURF` (`campaign/SURFACE_FX.md`), priced per map, proposed
-  in sets; the 3DS shows the engine's own film of the stack over the whole view.
+  in sets; the 3DS shows the engine's own film of the stack over the whole view, filmed
+  by its own emulator (`tools/ti3ds/src/fxfilm.c`, 1.3-2.2 s a view in Azahar on Lenalia),
+  and the main page's TI picture names the effects in force; the glints can be taken off
+  (`fx_base`).
 - Claude's requests from the clients go through `fft-studio asks --watch` in an open
   Claude Code session (never a server-side API call).
 
