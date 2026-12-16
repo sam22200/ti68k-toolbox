@@ -160,7 +160,9 @@ static u8 surf_choose(const u8 *b, const u8 *cand, u8 nc, const u8 *pk, u8 np, c
             if (SP_E(b, ok[j])[0] == SURF_STRAIGHT_RAIN) { ok[0] = ok[j]; no = 1; break; }
     }
     if (!no) return 0xFF;
-#define SP_WEIGHT(e) ((SURF_PICK_F[(e)[0]] >> 5 & 1) ? 1 : (u16)(((e)[5] ? (e)[5] : 1) * ((SURF_PICK_W[(e)[0]] & wbit) ? 3 : 1)))
+// the entry's weight (fxpick.pool: places x rating x the user's pick), x3 when it bears the weather
+// drawn -- not a subtle one's (fxpick.pick choose)
+#define SP_WEIGHT(e) ((u16)(((e)[5] ? (e)[5] : 1) * ((!(SURF_PICK_F[(e)[0]] >> 5 & 1) && (SURF_PICK_W[(e)[0]] & wbit)) ? 3 : 1)))
     for (j = 0; j < no; j++) sum = (u16)(sum + SP_WEIGHT(SP_E(b, ok[j])));
     r = surf_rnd(sum);
     for (j = 0; j + 1 < no; j++) {

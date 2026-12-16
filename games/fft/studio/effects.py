@@ -494,7 +494,8 @@ def combos():
 # The user's ratings (2026-12-14, a review on Gariland under the 77k budget: "refaire les
 # listes ... du mieux noté au moins bien noté", the useless last): the lists the clients show
 # (catalogue, tds.fx_text) go top, medium, not rated (over 77k there, or not seen), poor, useless;
-# in each the order of the review, then the catalogue's. The draw (fxpick) ignores it.
+# in each the order of the review, then the catalogue's. The draw weighs it (user 2026-12-16,
+# fxpick.RATE_W: top twice a medium or unrated one, poor half); a useless one is out of it (DRAW_OFF).
 RANKS = ('top', 'moyen', '', 'bof', 'inutile')
 RATED = dict(
     fx_water=(('1', '2', '5', '5b', '8', '11', '30', '32', '10e', '18', '29', '29b', '9b', '9c', '24d',
@@ -694,8 +695,10 @@ MAP_OFF = {22: ('70',)}                  # Gariland: no banners on its roofs (us
 # Effects left out of every map's draw and proposals: 15, the fast sparkle (user 2026-12-16:
 # "vire les étincelles", the fluidity check's combo then under its anchor; 15b, the slow one,
 # stays), 52b, the chimney smoke (user 2026-12-16: "rétrograde ... en nul, ne le prend plus
-# dans tes pools d'effets"; rated useless). Still selectable by hand.
-DRAW_OFF = ('15', '52b')
+# dans tes pools d'effets"; rated useless), and with it every effect rated useless (user
+# 2026-12-16: the ratings weigh in the draw, a useless one stays out of it). Still selectable
+# by hand.
+DRAW_OFF = ('15',) + tuple(i for menu in ('fx_water', 'fx_weather') for i in RATED[menu][RANKS.index('inutile')])
 
 
 def unsuited(m, both=False):
