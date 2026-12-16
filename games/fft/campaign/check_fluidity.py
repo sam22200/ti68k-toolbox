@@ -76,8 +76,10 @@ HOLD = 6                     # emulated frames a key is held (100 ms; ti3ds's ta
 PLATE_MAX = 8                # emulated frames, as real-check (ti3ds_check.PLATE_MAX)
 MENU_MAX = 12                # [SHIFT] from the map to the turn menu whole
 RING_MAX = 16                # [ENTER] on Move to the reach tiles (ti3ds_check.RING_MAX)
-THINK_MAX = 60               # emulated frames of an AI unit's THINK, its camera glide included:
-                             # 68-76 at one step a frame (2026-12-14), 49-56 at AI_THINK_STEPS 4.
+THINK_MAX = 66               # emulated frames of an AI unit's THINK, its camera glide included:
+                             # 68-76 at one step a frame (2026-12-14), 49-56 at AI_THINK_STEPS 4;
+                             # 60 -> 66 (user 2026-12-16, "jamais caché"): the glide is a pan, which
+                             # draws its first effect whatever the estimate (65 under the costliest set).
                              # Every picture drawn meanwhile: check_ai_pause.c (thinking_cadence)
 FPS_LOWER = 0.95             # the player's part: its rate at least 95 % of the target's
 MAX_DROPPED_MORE = 3         # the player's part, dropped frames over the target

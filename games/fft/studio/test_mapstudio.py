@@ -414,7 +414,7 @@ def main():
         sc = {e[2]: e[4] for e in E}
         assert [sc[i] for i in ('1', '3', '15', '2', '46', '47', '44')] == list('LHVCHLV'), 'scroll states'
         why = {e[2]: e[11] for e in E}
-        assert why['17'] == fx.advice(56)['fx_water']['17'] and why['2'] == '', 'why an effect does not suit the map'
+        assert why['17'] == fx.advice(56)['fx_water']['17'] and why['5'] == '', 'why an effect does not suit the map'
         C = [x.split('\t') for x in fxt if x[0] == 'C']
         assert [c[1] for c in C] == [x['name'] for x in fx.catalogue()['combos']], 'a tile per duo or trio, water and weather'
         etang = C[[x['name'] for x in fx.combos()].index('Étang')]

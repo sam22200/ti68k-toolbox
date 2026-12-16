@@ -130,6 +130,7 @@ def main():
             fails.append(f'{m}: the battle never started ("Not enough RAM"?): the walk ended with '
                          f'{last["free"]} bytes free, largest block {last["max_block"]}'); continue
         if 'error' in p: fails.append(f'{m}: {p["error"]}')
+        if p.get('frozen'): fails.append(f'{m}: the battle froze after {p["frozen"]} s (no game frame for 5 s)')
         for e in p.get('events', []):
             if e.startswith(('AMS ', 'hardware protection')): fails.append(f'{m}: {e}')
         low = p.get('heap', {}).get('min_max_block')

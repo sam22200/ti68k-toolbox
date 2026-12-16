@@ -65,11 +65,16 @@ static void surf_part_in(u8 k, u8 a)
         if (!f || k < RD16(f, 2) || k >= RD16(f, 2) + RD16(f, 3)) continue;
         r = f + RD16(f, 5 + k - RD16(f, 2));
         size = RD16(r, 1); stored = RD16(r, 2);
-        if ((blk = malloc(size + SURF_DOOR_KEEP)) != RT_NULL) {   // (and the battle keeps some air)
+        // (and the battle keeps some air; not for the draw's part, given back within the same
+        // frame by op 6: at Gariland its 4,766 bytes missed the air by 14, 2026-12-16)
+        if ((blk = malloc(size + (k == SURF_DOOR_PICK ? 0 : SURF_DOOR_KEEP))) != RT_NULL) {
             free(blk);
             if (!(blk = malloc(size))) return;
         } else {                         // no RAM: on the second try the pose cache's tail, if the
-            u8 e = (u8)surf_call2(8, (u8)((size + 15) >> 4));   // tiles left it (op 8: 16-byte units)
+            // tiles left it (op 8: 16-byte units, counted in a byte: a part over 4,080 bytes never
+            // goes there -- its count wrapped, the tail was too short and the copy ran over the
+            // pose cache's end into vbuf: an Address Error at Gariland, 2026-12-16)
+            u8 e = size > 255U * 16 ? 0 : (u8)surf_call2(8, (u8)((size + 15) >> 4));
             if (!e) return;              // (the base leaves its effects out)
             blk = (u8 *)acache[e];
         }

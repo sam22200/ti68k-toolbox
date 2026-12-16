@@ -355,6 +355,27 @@ def chimneys(m, n=3):
     return out
 
 
+def perches(m, n=3):
+    """Where crows sit: the highest dry tile, and the next highest within six tiles of it, two
+    apart -- a flock one screen shows (user 2026-12-15: chimneys() spread them over the map's
+    corners and only one crow was ever seen)."""
+    import mapstudio as ms
+    g = ms.geometry(m)
+    h, wet, lo, hi = heights(m)
+    order = [int(i) for i in np.argsort(-h, kind='stable') if not wet[i] and h[i] >= hi]
+    if not order:
+        return []
+    x0, z0 = order[0] % g['nx'], order[0] // g['nx']
+    out = [[x0, z0]]
+    for i in order[1:]:
+        x, z = i % g['nx'], i // g['nx']
+        if abs(x - x0) + abs(z - z0) <= 6 and all(abs(x - a) + abs(z - b) >= 2 for a, b in out):
+            out.append([x, z])
+        if len(out) == n:
+            break
+    return out
+
+
 TOWN = ('city', 'town', 'gate', 'castle', 'church', 'cathedral', 'monastery', 'gariland', 'dorter', 'igros',
         'lesalia', 'zaland', 'goug', 'warjilis', 'bervenia', 'yardrow', 'riovanes', 'zeltennia', 'limberry',
         'orbonne', 'lionel', 'fort', 'slums', 'inn', 'quarter', 'roof')
@@ -591,12 +612,14 @@ SUITS = dict(
     town=('52b',),
     falls=('59c', '59e'),
     drift=('58',),
+    wide=('1', '2', '3', '3b', '3c', '4', '8', '11', '30'),
 )
-HARD = ('sky', 'day', 'night', 'flow', 'falls', 'drift')
+HARD = ('sky', 'day', 'night', 'flow', 'falls', 'drift', 'wide')
 WHY = dict(sky='carte en intérieur, pas de ciel', day='combat de nuit', night='combat de jour',
            still='eau courante', flow='eau calme, sans courant', trees='pas de forêt reconnue',
            town='pas reconnue comme une ville', falls='pas de chute d\'eau sur la carte',
-           drift='ni eau courante en forêt, ni eau au bord de la carte')
+           drift='ni eau courante en forêt, ni eau au bord de la carte',
+           wide='eau étroite : un fond ou un motif a besoin d\'une étendue')
 # An indoor map, guessed from its name (a whole word); the Studio's `indoor` decision corrects it.
 INDOOR = ('inside', 'hall of', 'office', 'underground', 'cellar', 'chapel', 'storage', 'colliery',
           'auditorium', 'granary', 'room', 'pub', 'house', 'shed')
@@ -619,7 +642,21 @@ def conditions(m):
     return dict(sky=not ms.decision(m, 'indoor'), day='night' not in t, night='night' in t,
                 still=not flow, flow=flow,
                 trees='forest' in t, town='town' in t, falls=has_falls(m),
-                drift=('forest' in t and flow) or edge_water(m))
+                drift=('forest' in t and flow) or edge_water(m), wide=wide_water(m))
+
+
+def wide_water(m):
+    """Water wide enough for a bottom or a pattern (SUITS wide): at least four water tiles whose
+    four neighbours are all water, a sixth of the water at least. Canals one or two tiles across
+    have none (Gariland 0 of 38; user 2026-12-15: scales, pebbles and dithered depth looked bad
+    there)."""
+    import mapstudio as ms
+    g = ms.geometry(m)
+    wet = heights(m)[1].reshape(g['nz'], g['nx'])
+    nz, nx = wet.shape
+    inner = sum(1 for z in range(1, nz - 1) for x in range(1, nx - 1)
+                if wet[z, x] and wet[z - 1, x] and wet[z + 1, x] and wet[z, x - 1] and wet[z, x + 1])
+    return inner >= 4 and inner * 6 >= int(wet.sum())
 
 
 def edge_water(m):
@@ -651,12 +688,18 @@ def advice(m):
     return out
 
 
+# Effects a map's places would call for but its look does not have (the user's review):
+# left out of its proposals and of its battle-start draw, as a HARD contradiction is.
+MAP_OFF = {22: ('70',)}                  # Gariland: no banners on its roofs (user 2026-12-15)
+
+
 def unsuited(m, both=False):
-    """The effect ids the automatic proposals leave out on map m: a HARD contradiction.
-    `both`: day and night are drawn at battle start (fxpick, the moment), so neither
+    """The effect ids the automatic proposals leave out on map m: a HARD contradiction, or
+    MAP_OFF. `both`: day and night are drawn at battle start (fxpick, the moment), so neither
     contradicts the map."""
     c = conditions(m)
-    return {i for k in HARD if not c[k] and not (both and k in ('day', 'night')) for i in SUITS[k]}
+    return ({i for k in HARD if not c[k] and not (both and k in ('day', 'night')) for i in SUITS[k]}
+            | set(MAP_OFF.get(m, ())))
 
 
 def _fit(m, water, weather, animated):
@@ -799,7 +842,9 @@ def spot_tiles(m, i):
     """The cells a spot effect is put on by default on map m: one window, perch or quay (67, 72,
     73), three roofs (smoke, crows), else two -- what its price counts (user 2026-12-14: the
     console multiplied 73 and 67 by every roof, 196k and 149k for one cell)."""
-    return chimneys(m, 1 if i in ('67', '72', '73') else 3 if i in ('52b', '68b') else 2)
+    if i == '68b':
+        return perches(m, 3)
+    return chimneys(m, 1 if i in ('67', '72', '73') else 3 if i == '52b' else 2)
 
 
 def _placed(m, i):

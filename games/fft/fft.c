@@ -696,11 +696,12 @@ typedef char RotScratchFitsBg[sizeof(RotScratch) <= sizeof(((Work *)0)->bg) ? 1 
 // ran empty, so the map darkened and nothing was ever drawn on it. Gariland's
 // 150 nodes give exactly the 3,000 the banks were exported against, which is
 // why the same build played the same effect there (campaign/QA.md B10).
-#ifdef FFT_FX_BANKS
+// UNCONDITIONAL, NOT UNDER FFT_FX_BANKS: nav_reserve() runs in MOD_SCENARIO since
+// the cold load left the resident, and that image is built without the effect
+// flags (tools/module.py PER_MODULE), so the floor was 0 there and B10 came back
+// on Orbonne: Stasis Sword's wash with no ice (QA.md B10b). The check refuses a
+// conditional definition (tools/effect_pool_check.py).
 #define NAV_FLOOR 3000U
-#else
-#define NAV_FLOOR 0U
-#endif
 #define NAV_ENVELOPE ((u32)MAP_N * 20U < NAV_FLOOR ? (u32)NAV_FLOOR : (u32)MAP_N * 20U)
 // The banded colour cache shrinks to fit (band_reserve), so the guard counts the
 // one slot it never goes below. It used to count nothing at all, which is how a

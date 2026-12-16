@@ -149,9 +149,11 @@ original-function oracle for 0x4E and its area/line shapes.
   The DEBUG page's Surface row forces any effect.
 - **Budgets**: every effect is 68000 asm and <= 70k (85k max); dearest is 46 at 71k. Drawn
   as optional work from `W->left`; held while a plate/menu is being made or the view
-  turns, during a spell (`W->fx_sel`, no RAM lending), and, for area water and zone
-  effects, while the camera scrolls (six tile-cut particles stay live). "The game first":
-  walk, cursor, menus never wait for an effect.
+  turns, during a spell (`W->fx_sel`, no RAM lending), and, for zone effects, while the
+  camera scrolls. Water effects keep drawing on pans (the wet plane slides with the scene,
+  `surf_slide`, ~46k), and a pan draws the first effect whatever the estimate: never hidden
+  while scrolling (2026-12-15, SURFACE_FX.md; pan 24.5 -> 22.1 fps under the moon).
+  "The game first": walk, cursor, menus never wait for an effect.
 - **Masks are never stored**: water = each water tile's top diamond where the depth says
   the pixel is that tile's (`ring_into_scene`-style); zones = a per (byte column,
   diagonal) table merged with the depth's two pairs (`zone_fill21_asm`), no wet plane.

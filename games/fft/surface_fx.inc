@@ -794,21 +794,28 @@ static void fx_stars(Surf *s, u16 t, u8 every)
         SURF_CT1(k); surf_spr((u8)(SHP_STAR + (u % 24 < 10)), WX(k), WY(k), s->wet);
     }
 }
-// the moon's column of dashes down the water, under the visible anchor nearest the middle.
+// the moon's column of dashes down the water, under the anchor nearest the middle of ALL the
+// water's anchors: a place in the world, not on the screen (user 2026-12-15: under the visible
+// anchor nearest the screen's middle, the column followed the cursor as the camera moved).
 // A row is written a long at a time (2026-12-14: 161k -> see SURFACE_FX.md): pixel x of row y
 // is white where bit (x + y) & 31 of the row's noise word is set, on the water; the table holds
 // each word bit-reversed (tools/surface_fx.py), so a long of the row is that word rotated left
 // by y, whatever the long. (Drawn only on a still camera with the plane: SN_WET, no SN_PAN.)
 static void fx_moon(Surf *s, u16 t)
 {
-    s16 y, c0 = RT_W / 2, best = 0x7FFF;
+    s16 y, c0 = RT_W / 2, best = 0x7FFF, mx;
     u16 t4 = (u16)(t / 4);
+    s32 sum = 0;
     u8 k;
-    EACH_W(k, 1) {
-        s16 d = (s16)(WX(k) - RT_W / 2);
+    if (!WN) return;
+    for (k = 0; k < WN; k++) sum += s->pts[k][0];
+    mx = (s16)(sum / WN);                // (once a frame, WN anchors: no division in a loop)
+    for (k = 0; k < WN; k++) {
+        s16 d = (s16)(s->pts[k][0] - mx);
         if (d < 0) d = (s16)-d;
         if (d < best) { best = d; c0 = WX(k); }
     }
+    if (c0 < -16 || c0 >= RT_W + 16) return;   // the column is off screen
 #ifdef __m68k__
     {   // THE COLUMN IN 68000 (2026-12-15): a row's centre, half-width, span and noise word in
         // registers, its one or two longs whitened on the water; rows two apart, pointers stepped
@@ -873,20 +880,32 @@ static void fx_moon(Surf *s, u16 t)
         }
     }
 }
+// A particle's anchor and place, drawn afresh at each of its cycles (user 2026-12-15: the drops
+// and the bubbles came back to the same places): a hash of (cycle, slot), one 16 x 16 multiply;
+// the anchor from its high byte (k = hi * WN / 256), the offsets from its low bits.
+static u16 __attribute__((unused)) surf_mix(u16 a)
+{
+    a = (u16)(a * 40503u);
+    return (u16)(a ^ (a >> 7));
+}
+#define SURF_MIX_K(h) ((u8)((u16)(((h) >> 8) * (u16)WN) >> 8))
 static void fx_bubbles(Surf *s, u16 t)
 {
-    // k 5 % 11 and (t + 5 k) % 60 carried from anchor to anchor, b / 5 as (b 205) >> 10 (exact
-    // under 60): no division (2026-12-15)
-    u8 k, e = EV(2);
-    u16 a = 0, b = (u16)(t % 60), da = (u16)(5 * e % 11), db = (u16)(5 * e % 60);
-    for (k = 0; k < WN; k = (u8)(k + e)) {
+    // a bubble per two anchors, each on its own clock (slots 23 frames apart: b and the cycle
+    // n carried from slot to slot), rising 12 px over 60 frames from a place drawn afresh each
+    // cycle; b / 5 as (b 205) >> 10 (exact under 60): no division a bubble
+    u8 j, e = EV(2), nd = (u8)((WN + e - 1) / e);
+    u16 b = (u16)(t % 60), n = (u16)(t / 60);
+    for (j = 0; j < nd; j++) {
+        u16 h = surf_mix((u16)(n * 61u + j));
+        u8 k = SURF_MIX_K(h);
         if (NEAR_SCREEN(WX(k), WY(k))) {
-            s16 x = (s16)(WX(k) + (s16)a - 5), y = (s16)(WY(k) + 4 - (s16)((u16)(b * 205) >> 10));
+            s16 x = (s16)(WX(k) + (s16)(h & 7) + (s16)(h >> 3 & 3) - 5);
+            s16 y = (s16)(WY(k) + 2 + (s16)(h >> 5 & 3) - (s16)((u16)(b * 205) >> 10));
             SURF_CTN8(k, SHP_BUBBLE, x, y);
             surf_spr(SHP_BUBBLE, x, y, s->wet);
         }
-        a = (u16)(a + da); if (a >= 11) a = (u16)(a - 11);
-        b = (u16)(b + db); if (b >= 60) b = (u16)(b - 60);
+        b = (u16)(b + 23); if (b >= 60) { b = (u16)(b - 60); n++; }
     }
 }
 // a fish per seven anchors, swimming to the next anchors and back: 64 frames, 32 resting
@@ -906,39 +925,41 @@ static void fx_fish(Surf *s, u16 t)
 }
 static void fx_leaves(Surf *s, u16 t)
 {
-    u8 k;
-    EACH_W(k, EV(2)) {
-        s16 x = (s16)(WX(k) + (s16)(((t / 8) + k * 7) & 15) - 8), y = (s16)(WY(k) + (s16)(((t / 16) + k * 3) & 7) - 4);
+    // a leaf per four anchors (user 2026-12-15: too many to the square metre, and the old ones
+    // jumped back every 16 px), each on its own 256-frame clock (slots 89 apart): it lies on a
+    // place drawn afresh, drifts a pixel every 32 frames sideways and every 64 down the water,
+    // swaying, and sinks for its last 32 frames to come back elsewhere
+    u8 j, e = EV(4), nd = (u8)((WN + e - 1) / e);
+    for (j = 0; j < nd; j++) {
+        u16 u = (u16)(t + j * 89u), f = (u16)(u & 255), h = surf_mix((u16)((u >> 8) * 61u + j));
+        u8 k = SURF_MIX_K(h);
+        s16 x, y, d = (s16)(f >> 5);
+        if (f >= 224 || !NEAR_SCREEN(WX(k), WY(k))) continue;
+        x = (s16)(WX(k) + (s16)(h & 15) - 8 + ((h & 16) ? d : (s16)-d));
+        y = (s16)(WY(k) + (s16)(h >> 5 & 7) - 4 + (s16)(f >> 6) + (SURF_SIN[(u8)((f >> 1) + j * 9) & 63] >> 6));
         SURF_CTN8(k, SHP_LEAF, x, y);
         surf_spr(SHP_LEAF, x, y, s->wet);
     }
 }
 static void fx_rain(Surf *s, u16 t, u8 every, u8 slow)
 {
-    u8 k, e = EV(every);
+    // a drop per `every` anchors, each on its own clock (slots 37 frames apart: age and the
+    // fall n carried from slot to slot), falling 10 frames on the water of an anchor drawn
+    // afresh each fall, anywhere on its tile (user 2026-12-15: "toujours les memes" places)
+    u8 j, e = EV(every), nd = (u8)((WN + e - 1) / e);
+    u16 age, n;
     if (slow) t >>= 1;
-    if ((u32)t + 3 * (u32)WN <= 0xFFFFUL) {   // (no wrap of t + 3 k: the carried form, exact)
-        // age = u % 10 and n = u / 10 of u = t + 3 k, (7 n + k) % 17 and (3 n + k) % 7 carried
-        // from anchor to anchor: no division a drop (2026-12-15)
-        u16 age = (u16)(t % 10), n = (u16)(t / 10), ax = (u16)(n * 7 % 17), ay = (u16)(n * 3 % 7);
-        for (k = 0; k < WN; k = (u8)(k + e)) {
-            if (NEAR_SCREEN(WX(k), WY(k))) {
-                s16 x = (s16)(WX(k) + (s16)ax - 8), y = (s16)(WY(k) + (s16)ay - 3);
-                SURF_CTN8(k, SHP_RAIN + age, x, y);
-                surf_spr((u8)(SHP_RAIN + age), x, y, s->wet);
-            }
-            for (age = (u16)(age + 3 * e), ax = (u16)(ax + e), ay = (u16)(ay + e); age >= 10; age = (u16)(age - 10))
-                ax = (u16)(ax + 7), ay = (u16)(ay + 3);
-            while (ax >= 17) ax = (u16)(ax - 17);
-            while (ay >= 7) ay = (u16)(ay - 7);
+    age = (u16)(t % 10); n = (u16)(t / 10);
+    for (j = 0; j < nd; j++) {
+        u16 h = surf_mix((u16)(n * 61u + j));
+        u8 k = SURF_MIX_K(h);
+        if (NEAR_SCREEN(WX(k), WY(k))) {
+            s16 x = (s16)(WX(k) + (s16)(h & 15) - 8), y = (s16)(WY(k) + (s16)(h >> 4 & 7) - 4);
+            SURF_CTN8(k, SHP_RAIN + age, x, y);
+            surf_spr((u8)(SHP_RAIN + age), x, y, s->wet);
         }
-        return;
-    }
-    EACH_W(k, EV(every)) {
-        u16 u = (u16)(t + k * 3), age = u % 10, n = u / 10;
-        s16 x = (s16)(WX(k) + (s16)((n * 7 + k) % 17) - 8), y = (s16)(WY(k) + (s16)((n * 3 + k) % 7) - 3);
-        SURF_CTN8(k, SHP_RAIN + age, x, y);
-        surf_spr((u8)(SHP_RAIN + age), x, y, s->wet);
+        age = (u16)(age + 7); n = (u16)(n + 3);
+        if (age >= 10) { age = (u16)(age - 10); n++; }
     }
 }
 static void fx_pads(Surf *s, u16 t)
@@ -1112,10 +1133,13 @@ static void fx_snow(u16 t)
     u16 j, dx = (u16)(t / 5), dy = (u16)(t * 2 / 5);
     s32 bx = (s32)dx + st.camx + 320, by = (s32)dy + st.camy + 200;
     SURF_PT_BEGIN;
-    if (bx >= 2 && bx + 45 * 97 < 0xFFF0L && by >= 0 && by + 45 * 61 < 0xFFF0L) {
-        // (j 97 + bx) % 160 and (j 61 + by) % 100 carried from flake to flake (exact: no wrap
+    // THE LATTICE j (157, 82) mod (160, 100): the 45 flakes spread over the whole screen, the
+    // nearest two 18 pixels apart. (97, 61) put them on one diagonal band 7 pixels apart that
+    // crossed the screen and came back (user 2026-12-15); the step was searched for the widest gap.
+    if (bx >= 2 && bx + 45 * 157 < 0xFFF0L && by >= 0 && by + 45 * 82 < 0xFFF0L) {
+        // (j 157 + bx) % 160 and (j 82 + by) % 100 carried from flake to flake (exact: no wrap
         // of the sums), the sine's -2..1 folded back in: no division a flake (2026-12-15)
-        u16 rx = (u16)((u16)bx % RT_W), ry = (u16)((u16)by % RT_H), sx = (u16)(97 * surf_pm % RT_W), sy = (u16)(61 * surf_pm % RT_H);
+        u16 rx = (u16)((u16)bx % RT_W), ry = (u16)((u16)by % RT_H), sx = (u16)(157 * surf_pm % RT_W), sy = (u16)(82 * surf_pm % RT_H);
         for (j = 0; j < 45; j = (u16)(j + surf_pm)) {
             s16 x = (s16)(rx + (SURF_SIN[(u8)(t + j * 7) & 63] >> 6));
             if (x < 0) x = (s16)(x + RT_W); else if (x >= RT_W) x = (s16)(x - RT_W);
@@ -1127,8 +1151,8 @@ static void fx_snow(u16 t)
         return;
     }
     for (j = 0; j < 45; j = (u16)(j + surf_pm)) {
-        s16 x = (s16)((u16)(j * 97 + dx + st.camx + (u16)(SURF_SIN[(u8)(t + j * 7) & 63] >> 6) + 320) % RT_W);
-        s16 y = (s16)((u16)(j * 61 + dy + st.camy + 200) % RT_H);
+        s16 x = (s16)((u16)(j * 157 + dx + st.camx + (u16)(SURF_SIN[(u8)(t + j * 7) & 63] >> 6) + 320) % RT_W);
+        s16 y = (s16)((u16)(j * 82 + dy + st.camy + 200) % RT_H);
         SURF_PT(x, y, 0, RT_NULL); SURF_PT(x, y - 1, 2, RT_NULL);
     }
     SURF_PT_END(RT_NULL);
@@ -1358,6 +1382,26 @@ static void surf_twhite(Surf *s, const u32 *tile, u16 vy, u16 sx, u32 kw)
 #include "surface_falls.inc"               // ...and the falls
 #endif
 
+// The caustics drift along world +X whatever the view (user 2026-12-15: in the Studio their
+// direction turned with the camera): world +X's screen signs in this view, an iso axis (2:1),
+// as offsets of the tile (k_tile shows texture x + sx, y + vy: the picture moves by -(sx, vy))
+#if SURF_USE(SURF_5) || SURF_USE(SURF_5B) || SURF_USE(SURF_32)
+static u8 surf_drot = 0xFF;
+static s8 surf_ddx, surf_ddy;
+static void surf_drift(u16 t, u16 *sx, u16 *vy)
+{
+    if (surf_drot != st.rot) {
+        s16 u0, v0, u1, v1;
+        surf_drot = st.rot;
+        view_of(st.rot, 0, 0, &u0, &v0); view_of(st.rot, 1, 0, &u1, &v1);
+        surf_ddx = scene_x(st.rot, u1, v1) < scene_x(st.rot, u0, v0) ? -1 : 1;
+        surf_ddy = scene_y(u1, v1) < scene_y(u0, v0) ? -1 : 1;
+    }
+    *sx = surf_ddx < 0 ? (u16)-(t >> 4) : (u16)(t >> 4);
+    *vy = surf_ddy < 0 ? (u16)-(t >> 5) : (u16)(t >> 5);
+}
+#endif
+
 // effect fx (its zone z, its index i in the battle's list) drawn this frame
 static void surf_draw(u8 fx, u8 z, u8 i)
 {
@@ -1369,12 +1413,12 @@ static void surf_draw(u8 fx, u8 z, u8 i)
         if (surf_tc) surf_twhite(s, RT_NULL, 0, 0, SURF_NAT(surf_rol(((t / 12) & 1) ? SCALE_A : SCALE_B, (u16)st.camx)));
         else fx_scales(s, t, 0, 0);} break;
     case SURF_3: case SURF_3B: case SURF_3C: if (SURF_USE(SURF_3) || SURF_USE(SURF_3B) || SURF_USE(SURF_3C)) { k_rowshift(s->wet, s->wy0, s->wy1, 40, (u16)(t >> 2));} break;
-    case SURF_5: if (SURF_USE(SURF_5)) {
-        if (surf_tc) surf_twhite(s, SURF_CAUSTIC, (u16)(t >> 4), (u16)(t >> 4), 0);
-        else k_tile(s->wet, s->wy0, s->wy1, SURF_CAUSTIC, (u16)(t >> 4), (u16)(t >> 4), OP_WHITE);} break;
-    case SURF_5B: case SURF_32: if (SURF_USE(SURF_5B) || SURF_USE(SURF_32)) {
-        if (surf_tc) surf_twhite(s, SURF_CAUSTIC_S, (u16)(t >> 4), (u16)(t >> 4), 0);
-        else k_tile(s->wet, s->wy0, s->wy1, SURF_CAUSTIC_S, (u16)(t >> 4), (u16)(t >> 4), OP_WHITE);} break;
+    case SURF_5: if (SURF_USE(SURF_5)) { u16 sx, vy; surf_drift(t, &sx, &vy);
+        if (surf_tc) surf_twhite(s, SURF_CAUSTIC, vy, sx, 0);
+        else k_tile(s->wet, s->wy0, s->wy1, SURF_CAUSTIC, vy, sx, OP_WHITE);} break;
+    case SURF_5B: case SURF_32: if (SURF_USE(SURF_5B) || SURF_USE(SURF_32)) { u16 sx, vy; surf_drift(t, &sx, &vy);
+        if (surf_tc) surf_twhite(s, SURF_CAUSTIC_S, vy, sx, 0);
+        else k_tile(s->wet, s->wy0, s->wy1, SURF_CAUSTIC_S, vy, sx, OP_WHITE);} break;
     case SURF_7: if (SURF_USE(SURF_7)) { k_tile(s->edge, s->wy0, s->wy1, SURF_CAUSTIC, (u16)(t >> 3), (u16)(t >> 1), OP_WHITE);} break;
     case SURF_31: if (SURF_USE(SURF_31)) {
         fx_scales(s, t, 0, 0);

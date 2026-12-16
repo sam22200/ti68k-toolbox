@@ -185,7 +185,11 @@ def scenario_auto(battle, seconds, out, force=None):
                 # a player's turn menu already open: hand it to the AI as Auto-battle does
                 emu.post(f'/mem?addr={emu.addr("ai")}', bytes([t3.ai('THINK')]))
                 emu.post(f'/mem?addr={emu.addr("mode")}', bytes([t3.mode('BROWSE')]))
+            tick = emu.read('tick')
             emu.frames(300); done += 300
+            if emu.read('tick') == tick:                     # no game frame in 5 s: the program
+                out['frozen'] = round(done / 60)             # stopped (an Address Error at Gariland
+                break                                        # passed as a quiet battle, 2026-12-16)
             act, end = emu.read('act'), emu.read('end')
             since = since + 300 if act == last_act else 0
             last_act = act
@@ -193,6 +197,7 @@ def scenario_auto(battle, seconds, out, force=None):
                 stall += 1; since = 0
             if end:
                 break
+        end = emu.read('end')
         out['end'] = ['', 'victory', 'defeat'][end] if end < 3 else end
         out['emulated_s'] = done / 60
         out['load'] = {k: emu.load()[k] for k in ('frames', 'fps', 'busy_max', 'period_max', 'dropped', 'over_budget')}
@@ -256,6 +261,7 @@ def main():
                      f"after the cursor landed on it, over {PLATE_MAX}")
     if o.get('ramza_reach', 99) < a.min_reach: fails.append(f'orbonne: Ramza reaches {o.get("ramza_reach")} tiles')
     if u.get('stalled_turns'): fails.append(f'auto: {u["stalled_turns"]} stalled turns')
+    if u.get('frozen'): fails.append(f'auto: the battle froze after {u["frozen"]} s (no game frame for 5 s)')
     w = o.get('walk')
     if not w: fails.append('orbonne: no walk measured (no tile reachable)')
     elif w['updates_per_s'] < a.min_walk_rate:

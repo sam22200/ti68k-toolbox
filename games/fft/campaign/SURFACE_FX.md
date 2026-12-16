@@ -107,7 +107,8 @@ cursor walks the camera). `-DSURF_PROF` adds zones 40-53 around each mask step.
   (effects 34/35 look different: review before shipping them).
 - **Peaks** (board): 0 361k, 38 385k, 7 403k (the frame of the cut + edge), 34 always
   over (its draw alone is 215k).
-- **Water effects stop while the camera scrolls** (user, 2026-12-12). A pan frame was
+- **Water effects stop while the camera scrolls** (user, 2026-12-12; superseded 2026-12-15 by
+  the slid plane, "Never hidden while scrolling" below). A pan frame was
   300-357k without them (the scene's shift); the cut alone is 73k and the
   cheapest draw 23k, so every animated water effect put pans at 400-650k.
   The pan itself was then profiled (`TIC_ZLOG`, per-call zones) and cut in asm: the
@@ -273,7 +274,12 @@ rules read, stays the scenario's: the draw is the picture only.
   shows the weather, one water layer, two water points, one ground / sky / wall effect,
   one per variant group, no pair the TI cannot run, the total under 77k (71k when it
   may rain: `rain.inc`'s 6k), the scroll option's levels; a set of subtle effects only
-  gets one more that shows. Rain or storm drawn without an effect bringing its own drops
+  gets one more that shows. **The water keeps moving** (2026-12-15: Design fixed 1, 2 and
+  6 froze Gariland's water -- the rippling shore 29b alone, or no water effect): right
+  after the weather's own pick (first when there is none) comes a water effect that moves
+  (`fxpick.moving`: the water menu's, not subtle, at least 5k; `SURF_PICK_MV`), and a set
+  still without one (one pick under a weather) takes it last, when one fits. A map can
+  refuse an effect its places would call for (`effects.MAP_OFF`: Gariland's banners, 70). Rain or storm drawn without an effect bringing its own drops
   (74, 66b) turns `rain.inc` on (`mod_entry` returns it, `SURF_RAINING()`); under the
   scenario's rain no block is kept for it. Tables: `surface_pick.h` (generated).
 - **The same draw in Python** (`studio/fxpick.py pick`): same generator, same order of
@@ -866,6 +872,59 @@ with `--save-baseline`, the before and after shown in the ti-card.
 - `real-check` (`ti3ds_check.py --worst`): Orbonne's AI battle under its costliest set.
 - `ram-check` (`ti3ds_ram.py`): each battle under its biggest set in RAM. Every draw must install
   whole in the battle's measured hole, and the forced set must be kept whole.
+
+## Never hidden while scrolling, and the remarked effects (2026-12-15)
+
+The user's review of Gariland: an effect that vanishes while the camera scrolls and comes back
+after reads as a bug (the moon 17, the leaves 25b); frozen beats hidden. Random effects need
+varied places and sparse timing.
+
+- **The water plane slides with the scene** (`surf_slide`, asm): a pan shifts the wet plane by
+  the camera's step (per row through `surf_srow`, `rol`/`eor`/`and`) and ORs only the tiles
+  that reach the uncovered strips, ~46k a pan frame on Gariland (`SURF_SLIDE_K` 55) against
+  the cut's 73k. `check_surface_fx.c` compares it with a cut in 19,848 steps over the four
+  views (steps of every size, chains of small steps).
+- **A pan draws the first effect whatever the estimate** (`surf_frame`): a pan redraws the
+  whole scene, so a skipped effect vanished. The soft gate (a key held, an AI turn) now holds
+  only still frames; the effects after the first still wait for their room. ti3ds-pc,
+  Gariland's cursor over four pans, effect drawn on pan frames: 15-21 of ~80 before, 73-78
+  after (17, 25b, 27b, 23); pan pace 24.5 -> 22.1 fps (moon). The AI's camera glide is a pan
+  too: under the costliest set an AI unit thinks 65 frames instead of 60, accepted (user
+  2026-12-16, "jamais caché": `check_fluidity.THINK_MAX` 66). The layer's `shown` counts the
+  draws (wrapping) for such checks.
+- **Random places**: the rain drops (27b), bubbles (23) and leaves (25b) draw their anchor and
+  offsets from a hash of their cycle (`surf_mix`), so each fall lands elsewhere; the leaves are
+  four slots, one leaf in eight frames idle, no jump back while drifting.
+- **The branch (58)**: one at a time, along a channel (a chain of neighbouring anchors down a
+  random diagonal axis, the longest of four draws, A to B), then 30 s of nothing
+  (`BR_GAP` 840 frames); the first ~2 s after the view. `check_surface_fx.c`: three
+  branches in 3,000 frames, gap 841.
+- **The crows (68b)** perch on the three highest dry tiles near the top (`effects.perches`).
+- **Caustics (5, 5b, 32)** drift along world +X in every view (`surf_drift`: the screen signs
+  of that axis, 2:1), no longer the same screen diagonal that turned with the camera.
+- **Reeds (55b, 56)**: clumps chosen by a hash of the anchor and the view (no longer one bank
+  in `step`, which read as a row); each clump's four frames are a sway cycle in which every
+  stem has its own phase (`surface_fx.py REED`), each clump on its own phase.
+- **Fog shows its own**: a forced weather's first pick takes the most specific of its effects
+  (the fewest weathers allowed): Fog drew the crows (4 weathers, weight 3) over the hollows'
+  mist (38, 2) 60 % of the time; now 38 or 35 in every draw (`surface_pick.inc`,
+  `fxpick.pick`; `check_surface_fx.c` draws weather 6 too).
+- **Narrow water** (HARD `wide`, `effects.wide_water`: at least 4 interior water tiles and a
+  sixth of the water): the bottoms and patterns 1, 2, 3, 3b, 3c, 4, 8, 11 and 30 need an
+  expanse; every ripped map with water (22, 32, 56, 72, 74, 77, 88) is narrow.
+- **The Studio's units stay in front** of the engine's film (`fxprev.overlay`).
+- **The draw's part ran over the pose cache (fixed 2026-12-16)**: when its 4,766 bytes plus
+  the 256 bytes of air did not fit (Gariland: 14 short, after the pick grew), the door lent it
+  the pose cache's tail, but op 8 counts 16-byte units in a byte: 298 wrapped to 42, four
+  entries were taken, and the copy ran ~3.9 KB past the cache into `vbuf`'s header and depth
+  rows -- an Address Error in `ring_most_hidden` at the first AI Move. A part over 4,080
+  bytes never lends now, and the draw's part, given back by op 6 in the same frame, takes no
+  air. `scenario_auto` (real-check, ram-check) fails a battle whose frame counter stops for
+  5 s: ram-check had passed it as a quiet battle.
+- **A water effect needs water tiles**: without them the shore part is never wanted and
+  `surf_link` drops the effect, so the draw no longer picks one (`surf_ram_fits`,
+  `fxpick.ram_bytes`): Orbonne's Studio record has water, its battle has none, and its forced
+  set 7+9c+68b kept 9c+68b only.
 
 ## Phases
 

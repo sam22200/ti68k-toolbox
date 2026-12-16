@@ -187,9 +187,9 @@ def bare(m, rot, cursor=None):
     return BARE[k]
 
 
-def _quantised(m, rot):
+def _quantised(m, rot, units=True):
     """The Studio's TI picture of the view, as 0..3 (0 white)."""
-    img = ms.picture(m, 'ti', rot)
+    img = ms.picture(m, 'ti', rot, units)
     g = (img if img.ndim == 2 else img[..., 0]).astype(np.int16)
     return np.abs(g[..., None] - np.array([255, 170, 85, 0])).argmin(-1).astype(np.uint8)
 
@@ -242,11 +242,13 @@ def overlay(m, rot, water, weather):
     """The choice as it shows on the Studio's TI picture (user 2026-12-14: back on the main
     screen, "les effets sélectionnés qui run"), over the whole view (2026-12-15): each window
     the engine films (windows) gives its pixels where the effects (and glints) change its own
-    bare battle -- no plate, no cursor, no breathing units --, the picture's own elsewhere.
+    bare battle -- no plate, no cursor, no breathing units --, the picture's own elsewhere and
+    on the picture's units.
     The frames are the picture's size; `cam` (0, 0)."""
     from concurrent.futures import ThreadPoolExecutor
     pic = _quantised(m, rot)
-    wins = windows(m, rot)
+    keep = pic != _quantised(m, rot, False)  # the Studio's own units stay in front (user 2026-12-15:
+    wins = windows(m, rot)                   # the effects drawn round the engine's units covered them)
     with ThreadPoolExecutor(len(wins)) as ex:
         films = list(ex.map(lambda wc: frames(m, rot, water, weather, wc[0]), wins))
     out = Frames(pic.copy() for _ in range(FRAMES))
@@ -260,8 +262,8 @@ def overlay(m, rot, water, weather):
             continue
         for o, a, c in zip(out, fr, b):
             sa, sc = a[y0 - cy:y1 - cy, x0 - cx:x1 - cx], c[y0 - cy:y1 - cy, x0 - cx:x1 - cx]
-            reg = o[y0:y1, x0:x1]
-            reg[sa != sc] = sa[sa != sc]
+            reg, d = o[y0:y1, x0:x1], (sa != sc) & ~keep[y0:y1, x0:x1]
+            reg[d] = sa[d]
     out.cam = (0, 0)
     return out
 
