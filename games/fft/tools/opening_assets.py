@@ -167,7 +167,9 @@ def map_assets(disc,files,number,prefix,chapel=False):
         # Surface 0x11 is also water. Its depth-four border cells cannot be
         # entered by this human party; the depth-one canal shader is unrelated.
         if 14<=(b[0]&63)<=17 and b[3]>>5>=4:walk=0
-        tiles.append((*c,*shade[i],walk,2*h+(st if sl else 0),int((b[0]&63)==14)))
+        # Its water is the shared rule's (extract.stand_water): the pools are water at their
+        # surface, for the surface layer (user 2026-12-16), never walked.
+        tiles.append((*c,*shade[i],walk,*extract.stand_water(b,walk)))
     if chapel:
         # Single camera. Retain the same depth layers used by the tactical renderer.
         w,h,x,y=224,100,-24,48
@@ -176,7 +178,7 @@ def map_assets(disc,files,number,prefix,chapel=False):
         planes=np.pad(planes,((0,0),(0,0),(3,0)))
         (OUT/'ffoch.bin').write_bytes(extract.zx0pack.pack(planes.tobytes()))
         return tiles,(x,y,nx,nz)
-    assert not any(t[11] for t in tiles),'Orbonne omits the depth-one immersion shader'
+    assert not any(t[11] and t[9] for t in tiles),'Orbonne: its water is never walked (no immersion, no wading)'
     (OUT/'tiles.bin').write_bytes(bytes(v for t in tiles for v in t))
     (OUT/'map.h').write_text('// Local disc-generated; never committed.\n#define MAP_W %d\n#define MAP_H %d\n'%(nx,nz))
     from concurrent.futures import ThreadPoolExecutor

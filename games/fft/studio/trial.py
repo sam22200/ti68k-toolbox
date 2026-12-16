@@ -94,8 +94,7 @@ def tiles(m, params, raw, nx, nz):
         corners = ms.extract.corners(b[2], b[3] & 31, b[4] if b[3] & 31 else 0)
         grey = [int(round(sum(s) / len(s))) if s else 2 for s in shades[cell]]
         walk = 0 if b[6] & 1 else 2 if b[6] & 2 else 1
-        water = int((b[0] & 63) in ms.extract.STILL_WATER)        # extract.py's still water
-        out.extend([*corners, *grey, walk, 2 * b[2] + ((b[3] & 31) if b[4] else 0), water])
+        out.extend([*corners, *grey, walk, *ms.extract.stand_water(b, walk)])   # extract.py's water
     return bytes(out)
 
 
