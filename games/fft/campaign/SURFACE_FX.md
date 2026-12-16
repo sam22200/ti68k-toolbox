@@ -564,8 +564,12 @@ the blows animated too, a quarter turn and a spell's own effect need not). `surf
 (surface.inc) holds off entirely -- no draw, no mask step, its clock stopped, the water
 keeping its scenery as on a pan -- only while a plate or menu is still being made
 (`!W->hud_ok`) or the view turns; a spell already holds it (`W->fx_sel`). Through a key held
-(the cursor gliding), an AI turn, a walk, the tile or target choice and an action it draws
-only what the frame's estimate (`W->left`) still has room for, the first effect included.
+(the cursor gliding), a walk, the tile or target choice and an action it draws only what the
+frame's estimate (`W->left`) still has room for, the first effect included. **An AI turn is
+not one of them** (user 2026-12-16: "c'est la même chose" as the cursor's scroll): its first
+effect draws on every frame, still or panning, as when nobody plays. Gariland on ti3ds-pc,
+both sides AI, 1,231 AI frames: the layer skipped no frame for its estimate; it held only for
+the battle-start banner, a spell and a plate being made, as on the player's turn.
 Gariland on the PC, an auto-battle with a 53k water effect: the water moves on 72 % of the
 walk frames and 69 % of the action frames (0 % when it held off through them); a 173k
 effect never fits those frames and animates at the menus only.
@@ -852,8 +856,8 @@ leaves 256 bytes. The draw stays random among the sets that fit, fixed Designs i
   ram=...)`. `make fxpick-test` holds C = Python under the rule at three heap sizes, and checks
   that every set fits.
 - The water tiles come from the battle's own tiles (`map_tiles`, the `ff<p>i` bank), not the
-  Studio's wet tiles. Orbonne has 20 in the Studio and none in the battle; with the Studio's
-  count the model drew a set the engine did not.
+  Studio's wet tiles. Orbonne had 20 in the Studio and none in the battle (its pools are
+  water since 2026-12-16); with the Studio's count the model drew a set the engine did not.
 - The draw's part is built last (`tools/surface_parts.py`), on the final `surface_parts.h`.
   Built with the first header, its `SURF_FX_SPR` was all zeros: it counted no sprite part, and
   on Finath at 13 units it drew sets the model refused (30+24d+68b for 24d+58+68b).
@@ -923,8 +927,15 @@ varied places and sparse timing.
   5 s: ram-check had passed it as a quiet battle.
 - **A water effect needs water tiles**: without them the shore part is never wanted and
   `surf_link` drops the effect, so the draw no longer picks one (`surf_ram_fits`,
-  `fxpick.ram_bytes`): Orbonne's Studio record has water, its battle has none, and its forced
+  `fxpick.ram_bytes`): Orbonne's Studio record had water, its battle none, and its forced
   set 7+9c+68b kept 9c+68b only.
+- **Orbonne's pools are water** (user 2026-12-16: "on veut des effets d'eau pour ce genre de
+  cases"): its three depth-four 0x11 pools, never walked, now carry the water byte like
+  every still-water surface (`extract.stand_water`, shared by Gariland's, Orbonne's and the
+  Studio's tables), their stand raised to the surface (floor + depth - 1, so stand + water
+  is where the water shows): 20 water tiles, 10-18 kept per view. Its draw went from 1,794
+  draws without water effects to 600 with them (`fx_worst.py` keys its cache on each
+  battle's water tiles now: the old key reused the dry draw).
 
 ## Phases
 

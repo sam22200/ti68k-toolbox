@@ -89,6 +89,13 @@ Detection is a proposal. The user's eye decides, as it does for props and crops 
   `games/fft/WATERFALL.md` ("Pace") has the four versions compared.
 - **Kept for later: lit still water.** White and light grey, the glints XOR the light plane.
   Use it where the stone is darker than the water.
+- **The Tile water byte** (`tools/extract.py stand_water`, shared by Gariland's, Orbonne's
+  and the Studio's tables): 1 on every `STILL_WATER` surface. Walked water keeps its floor as
+  `stand` (the rules wade there). Water nobody enters (walk 0, Orbonne's depth-four 0x11
+  pools) gets `stand` = floor + depth - 1, so stand + water, where the surface layer and the
+  glints anchor, is the visible surface; the floor alone put them three units under it.
+  Walked water deeper than one unit still anchors one unit over its floor: the per-map water
+  categorization (with the user) decides those.
 - **For a real river** such as Zirekile (map 83), the C3b seams were the pick on the tops.
   They need a flow direction per region and per view.
 
