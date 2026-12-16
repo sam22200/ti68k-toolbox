@@ -702,6 +702,23 @@ def unsuited(m, both=False):
             | set(MAP_OFF.get(m, ())))
 
 
+def excluded(m):
+    """{menu: {id: why}}: the effects map m leaves out of its battle-start draw and of its
+    proposals (unsuited, the moment drawn: a day or night effect is not one), and why -- marked
+    as such in the Studio's selector (user 2026-12-16: "marque les bien par carte", Gariland's
+    scales and pebbles). Still selectable by hand."""
+    c, off = conditions(m), set(MAP_OFF.get(m, ()))
+    out = dict(fx_water={}, fx_weather={})
+    for menu, d in out.items():
+        for i in BY_ID[menu]:
+            why = [WHY[k] for k in HARD if k not in ('day', 'night') and not c[k] and i in SUITS[k]]
+            if i in off:
+                why.append('écarté à la revue de cette carte')
+            if why:
+                d[i] = ' ; '.join(why)
+    return out
+
+
 def _fit(m, water, weather, animated):
     """Take the effects in order (water first), each one only if the set still costs no
     more than LIMIT: what was asked first is kept first. Returns (water, weather, cost, dropped)."""
@@ -989,7 +1006,7 @@ def prices(m):
     # bottom or a surface, replaces them (fft.c; the Studio's « Reflets de base », tds.BASE_FX)
     return dict(prices=out, screen=screen(m), animated=anim, chimneys=chimneys(m),
                 glints=ms.decision(m, 'water') in ('still', 'rapid'),
-                town='town' in traits(m), advice=advice(m), conditions=conditions(m), limit=LIMIT, peak_free=PEAK_FREE, mean_free=MEAN_FREE,
+                town='town' in traits(m), advice=advice(m), excluded=excluded(m), conditions=conditions(m), limit=LIMIT, peak_free=PEAK_FREE, mean_free=MEAN_FREE,
                 coherent=sorted({i for ids in pool(m).values() for i in ids}))   # listed first (tds.fx_text: the same)
 
 
