@@ -30,6 +30,7 @@ Read this first; open the live docs below only at the section named. As of 2026-
 | B08 scenery black/white edges | restored; 1px edges selected, 2px streams and the MODE width row removed |
 | B09 Orbonne "Protected memory" at first AI turn | fixed 2026-12-03 (band cache counted in `BATTLE_RAM_BYTES`, `band_get` returns NULL) |
 | B10 effects drew nothing at Orbonne | fixed 2026-12-03 (`NAV_FLOOR` 3,000 bytes); guard `effect-pool-test` |
+| B10b Stasis Sword: wash, no ice, at Orbonne | fixed 2026-12-15: `NAV_FLOOR` was 0 in MOD_SCENARIO (built without `FFT_FX_BANKS`), now unconditional; `effect-pool-test` refuses a conditional floor |
 | B11 wrong reach after an effect | fixed 2026-12-03 (graph forgotten on borrow, rebuilt in slices); guard `fx-navbuf-test` |
 | B12 [F2]/[F4], [CATALOG]/[MODE] keys | fixed 2026-12-03; guard `battle-keys-test` |
 | B13 Night Sword drawn once only | fixed 2026-12-03; guard `fx-twice-test` |
@@ -39,6 +40,7 @@ Read this first; open the live docs below only at the section named. As of 2026-
 | B17 walking slower | fixed 2026-12-04 (`rt_catch_up` in `M_WALK`); guard `real-check` (>= 29 updates/s) |
 | B18 rotation projection/cover | fixed, user-confirmed 2026-12-04; accepted minor point: units not silhouetted during the low-poly turn itself; guard `rotation-covers-test` |
 | B19 Stasis Sword drawn on caster | fixed 2026-12-04 (`fx_victim()`) |
+| B20 Gariland frozen at the first AI Move (Address Error) | fixed 2026-12-16: the surface draw's part, lent the pose cache's tail with a byte-wrapped size, overran into `vbuf` (`campaign/SURFACE_FX.md`); guard: `scenario_auto` fails a frozen battle (ram-check, real-check) |
 | V01/V02 victory screens, aftermath staging | implemented and checked; no result sequence after Orbonne |
 | S01/S02 cinematic order, deployment | implemented; Gariland deploys five of seven source recruits |
 | W01-W05 world map | implemented (67% zoom, source texture, circles, magnetic glove radius 20 px). **W04: Brave Story, Tutorial, Option still report unavailable** (`worldmap.c`) |
