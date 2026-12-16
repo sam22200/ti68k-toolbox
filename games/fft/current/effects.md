@@ -140,7 +140,9 @@ original-function oracle for 0x4E and its area/line shapes.
   shared sprite part (`SURF_PART_SPR` 6) and one shared data blob. The resident door
   (`surface_door.inc`) copies parts in only for the effects the draw keeps.
 - **Per map**: a `SURF_FX` block in the chapter descriptor (110-502 bytes): the Studio's
-  picks plus weighted candidates (`tools/surface_fx.py`, `studio/fxpick.py pool`).
+  picks plus weighted candidates (`tools/surface_fx.py`, `studio/fxpick.py pool`): the
+  places' weight times the user's rating (top 4, medium 2, poor 1; useless out) times 4 for
+  an effect the user put on that map in the Studio (2026-12-16).
 - **The draw**, at every battle entry (`surface_pick.inc` = `studio/fxpick.py pick`, same
   generator): seeded by the 256 Hz clock (`SURF_SEED_TAKE`; PC and checks keep `rt_seed`);
   weather auto draws a dry one (sun x3 `SUN_WEIGHT`), rain/storm only from the scenario or

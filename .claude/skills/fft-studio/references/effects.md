@@ -65,7 +65,9 @@ one at the limits).
 - Excluded effects (user 2026-12-16, "marque les bien par carte"): `effects.excluded(m)`
   is exactly what the TI's battle-start draw and the proposals leave out on map m (a HARD
   contradiction -- narrow water, no falls, a current on still water, no sky --, `MAP_OFF`,
-  or `DRAW_OFF`: on every map, 15 and 52b since 2026-12-16), with why. The web selector strikes them out with a red `⛔ exclu ici : ...`
+  or `DRAW_OFF`: on every map, 15 and the effects rated useless since 2026-12-16), with why.
+  The draw weighs the ratings (top 4, medium or unrated 2, poor 1) and the map's own Effets
+  picks (x4, where the user put them): `fxpick.RATE_W`, `PICKED_W`. The web selector strikes them out with a red `⛔ exclu ici : ...`
   and lists them at the top of their menu; the 3DS Effets page reads `EXCLU : ...` in its
   why field. Still selectable by hand. The orange `≠` stays for advice only.
 - Falls (59c sheet, 59e ropes, both with the basin's foam): offered only on a map with fall
