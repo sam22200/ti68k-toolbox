@@ -65,7 +65,7 @@ def battle(path):
     """A descriptor's source map, scenario weather byte, SURF_FX block (b'' when none) and the
     water tiles the battle has: its tiles' water bytes (the route's ff<prefix>i, map_tiles =
     igfx + TILES, the Tile's last byte), what surf_begin counts -- not the Studio's wet tiles
-    (Orbonne: 20 in the Studio, none in the battle)."""
+    (Orbonne's had none before its pools became water, 2026-12-16)."""
     import chapter_desc
     import surface_data
     body, _ = surface_data.detach_descriptor(Path(path).read_bytes())
@@ -78,12 +78,13 @@ def battle(path):
 
 
 def key(spec=SPEC):
-    """The catalogue as the chapter's draws see it: 12 hex digits."""
+    """The catalogue as the chapter's draws see it, their battles' water tiles: 12 hex digits."""
     import surface_fx
     h = hashlib.sha1(surface_fx.pick_header().encode())
     for band, prefix, path in battles(spec):
         b = battle(path)
-        h.update(b'%d %s %d %d ' % (band, prefix.encode(), b['map'], b['original']) + b['block'])
+        # (the water tiles too: the RAM rule counts them; Orbonne's went 0 -> 20, 2026-12-16)
+        h.update(b'%d %s %d %d %d ' % (band, prefix.encode(), b['map'], b['original'], b['nw']) + b['block'])
     return h.hexdigest()[:12]
 
 

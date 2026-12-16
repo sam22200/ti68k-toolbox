@@ -887,6 +887,20 @@ STILL_WATER = (0x09, 0x0A, 0x0B, 0x0E, 0x0F, 0x10, 0x11, 0x24)
 FALLS = (0x2D,)
 
 
+def stand_water(b, walk):
+    """(stand, water) of a terrain tile's 8 bytes `b` (Tile: the standing height in half units,
+    1 on still water). Water nobody enters (walk 0: Orbonne's depth-four pools) has no wading
+    floor: its stand is put depth - 1 units over the floor, so that stand + water, where the
+    surface layer and the glints anchor (fft.c lower(), surface.inc), is its surface -- the
+    floor alone left them three units under the visible water (user 2026-12-16: "on veut des
+    effets d'eau pour ce genre de cases"). Walked water keeps its floor: the rules wade there."""
+    h, st, sl = b[2], b[3] & 0x1F, b[4]
+    wet = int((b[0] & 0x3F) in STILL_WATER)
+    if wet and not walk:
+        return 2 * (h + max(b[3] >> 5, 1) - 1), wet
+    return 2 * h + (st if sl else 0), wet
+
+
 def main():
     disc, files = disc_files(sys.argv[1])
     mesh = mesh_blob(disc, files)
@@ -900,7 +914,7 @@ def main():
         # FFT's blocked bit (none at Gariland: its canals and chimneys are stood on, measured on the
         # original); an untargetable tile (its trees) is crossed, not stopped on: 2
         walk_ok = 0 if flags & 0x01 else 2 if flags & 0x02 else 1
-        tiles.append((c, walk_ok, 2 * h + (st if sl else 0), int(surf in STILL_WATER)))
+        tiles.append((c, walk_ok, *stand_water(b, walk_ok)))
     maxh = max(max(c) for c, *_ in tiles)
     raw, shade = views(disc, files, nx, nz, maxh, sys.argv[2] if len(sys.argv) > 2 else None)
     f = open('map.h', 'w')

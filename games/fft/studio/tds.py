@@ -249,7 +249,8 @@ def fx_text(m, rec=None):
         B TAB limit TAB peak free TAB water animated (0/1)
         E TAB w|t TAB id TAB name TAB scroll (H held, L lightened, V live, C baked)
           TAB kind (a area, f fixed, s chimneys, w whole map) TAB cycles all TAB low TAB high
-          TAB what TAB in force (digit) TAB why it does not suit the map (effects.advice; empty: it does)
+          TAB what TAB in force (digit) TAB why it does not suit the map (effects.advice; empty: it does;
+          'EXCLU : ' first when the battle-start draw leaves it out, effects.excluded)
           TAB coherent with the map (1: in its categorised pool, effects.pool, its own light; 0 not)
           TAB the zone a tap gives it (digit, effects.ZONE_OF: 1 the ground, 2 low, 3 high)
           TAB the water's layer (1 a bottom or surface, 2 the map's glints: id 'base', first
@@ -301,7 +302,8 @@ def fx_text(m, rec=None):
         lines.append('E\t%s\t%s\t%s\t%s\t%s\t%d\t%d\t%d\t%s\t%d\t%s\t%d\t%d\t%d\t%d\n' % (
             'w' if menu == 'fx_water' else 't', e['id'], _flat(e['name'])[:42], scroll, kind, *c3,
             _flat(e['what'])[:78], sel(menu, e['id'], water if menu == 'fx_water' else weather),
-            _flat(pr['advice'][menu].get(e['id'], ''))[:46], e['id'] in ok,
+            _flat(('EXCLU : ' + pr['excluded'][menu][e['id']]) if e['id'] in pr['excluded'][menu]
+                  else pr['advice'][menu].get(e['id'], ''))[:46], e['id'] in ok,
             ZONE_N.get(fx.ZONE_OF.get(e['id'], 'all'), 1) if menu == 'fx_weather' and kind == 'a' else 1,
             int(menu == 'fx_water' and is_layer(e['id'])), fx.rank(menu, e['id'])[0]))
     for x in cat['combos']:

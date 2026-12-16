@@ -202,6 +202,8 @@ select:focus, input:focus, textarea:focus { border-color: var(--accent); box-sha
 .fxrow.mask { border: 1.5px dashed var(--orange); border-radius: 6px; padding: 3px 6px; margin: 3px 0; background: var(--orange-bg); }
 .fxmask { font-size: 11.5px; font-weight: 600; color: var(--orange); white-space: nowrap; cursor: help; }
   .fxrow.unsuited > label { opacity: .55; } .fxwhy { font-size: 11.5px; color: var(--orange); white-space: nowrap; cursor: help; }
+  .fxrow.excluded > label { opacity: .4; text-decoration: line-through; } .fxexcl { font-size: 11.5px; font-weight: 600; color: var(--red); white-space: nowrap; cursor: help; }
+  .fxexnote { margin: 4px 0; font-size: 12.5px; color: var(--red); }
 .fxmasknote { margin-top: 6px; padding: 4px 8px; border: 1.5px dashed var(--orange); border-radius: 6px; color: var(--orange); background: var(--orange-bg); font-size: 12.5px; }
 .fxzone { flex-basis: 100%; margin-left: 2.4em; } .fxgif { flex-basis: 100%; max-width: min(100%, 480px); image-rendering: pixelated; border-radius: 6px; }
 .fxprop { padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -995,13 +997,17 @@ function Effects({m, r, v, decide, after}) {
   const BASET = `Les reflets blancs de l'eau de la carte, déjà payés par le combat (0k). Un fond ou une surface (écailles, caustiques, galets, nuages…) les remplace ; les petits effets (poissons, ronds, feuilles) les gardent. Les cocher retire les couches choisies.`;
   const WHYT = `Déconseillé sur cette carte (catégories d'effets : ciel ouvert, jour ou nuit, eau calme ou courante, arbres, ville), mais toujours possible : coche-le si tu le veux. Les propositions automatiques l'écartent seulement s'il contredit la carte (ciel sous un toit, lune de jour, soleil de nuit, courant sur une mare).`;
   const why = (menu, e) => ((pr.advice || {})[menu] || {})[e.id];
-  const row = (menu, e, on, extra) => html`<div class="fxrow ${on ? 'on' : ''} ${e.mask === 'zone' ? 'mask' : ''} ${why(menu, e) ? 'unsuited' : ''}" key=${e.id}>
+  // excluded on this map (user 2026-12-16): the battle-start draw and the proposals never take them
+  const EXCLT = `Exclu de cette carte : le tirage du début de combat sur la TI et les propositions automatiques ne le prennent jamais (contradiction avec la carte, ou écarté à sa revue). Toujours possible à la main : coche-le si tu le veux.`;
+  const excl = (menu, e) => ((pr.excluded || {})[menu] || {})[e.id];
+  const exList = menu => cat.menus[menu].filter(e => excl(menu, e));
+  const row = (menu, e, on, extra) => html`<div class="fxrow ${on ? 'on' : ''} ${e.mask === 'zone' ? 'mask' : ''} ${excl(menu, e) ? 'excluded' : why(menu, e) ? 'unsuited' : ''}" key=${e.id}>
     <label><input type="checkbox" checked=${on} onChange=${() => menu === 'fx_water' ? toggleW(e.id) : toggleT(e)}/>
       <span class="fxid">${e.id}</span> ${e.name}</label>
     ${e.held ? html`<span class="fxmask" title=${e.mask === 'zone' ? MASKT : HOLDT}>❄ coupé au scroll</span>` : e.pan_live ? html`<span class="muted" title=${LIVET}>✓ vivant au scroll</span>` : e.pan_light && html`<span class="muted" title=${LIGHTT}>◐ allégé au scroll</span>`}
     <span class="muted" title=${e.what + (e.measured ? ' · mesuré sous ti-cycles' : ' · estimé depuis l\'effet mesuré voisin')}>${e.kind === 'spot' ? kc(price(menu, e)) + ' / case' : kc(price(menu, e))}${e.measured ? '' : '*'}</span>
     ${e.slot && html`<span class="muted fxcat" title=${'lieux : ' + e.env.join(', ') + ' · météo : ' + e.weather.map(w => (cat.weathers || {})[w] || 'toute').join(', ') + ' · lumière : ' + e.light.join(', ')}>${e.slot} · ${e.weather.map(w => (cat.weathers || {})[w] || 'toute').join('/')}</span>`}
-    ${why(menu, e) && html`<span class="fxwhy" title=${WHYT}>≠ ${why(menu, e)}</span>`}
+    ${excl(menu, e) ? html`<span class="fxexcl" title=${EXCLT}>⛔ exclu ici : ${excl(menu, e)}</span>` : why(menu, e) && html`<span class="fxwhy" title=${WHYT}>≠ ${why(menu, e)}</span>`}
     <button class="btn sm ghost" title="Aperçu GIF (revue)" onClick=${() => setGif(gif === e.id ? null : e.id)}>▶</button>
     ${extra || ''}
     ${gif === e.id && html`<img class="fxgif" src=${'/api/effects/gif/' + e.id} alt="pas de GIF pour cet effet"/>`}</div>`;
@@ -1021,14 +1027,16 @@ function Effects({m, r, v, decide, after}) {
       <div class="muted">${fx ? fx.lines.map(x => `${x.name} ${kc(x.cycles)}${x.where ? ' (' + x.where + ')' : ''}`).join(' · ') : 'Aucun effet choisi.'} Coûts mesurés sur la TI dans la bataille de Gariland, mis à l'échelle de l'eau et des zones de cette carte. * estimé. Les effets ❄ disparaissent pendant le scroll.</div>
       ${held.length > 0 && html`<div class="fxmasknote" title=${HOLDT}>❄ <b>WARNING : coupés pendant le scroll</b> : ${held.map(e => e.id).join(', ')} (disparaissent quand la caméra bouge, reviennent ~0,1 s après l'arrêt)</div>`}
     </div>
-    ${pr.conditions && html`<div class="row muted" title=${WHYT}>Cette carte : ${[pr.conditions.sky ? 'plein air' : 'intérieur', pr.conditions.night ? 'nuit' : 'jour', pr.conditions.flow ? 'eau courante' : 'eau calme', pr.conditions.trees && 'arbres', pr.conditions.town && 'ville'].filter(Boolean).join(' · ')}
+    ${pr.conditions && html`<div class="row muted" title=${WHYT}>Cette carte : ${[pr.conditions.sky ? 'plein air' : 'intérieur', pr.conditions.night ? 'nuit' : 'jour', pr.conditions.flow ? 'eau courante' : 'eau calme', v.water_tiles ? (pr.conditions.wide ? 'eau large' : 'eau étroite') : '', pr.conditions.falls && 'chutes', pr.conditions.trees && 'arbres', pr.conditions.town && 'ville'].filter(Boolean).join(' · ')}
       <select value=${String(!!r.decisions.indoor?.value)} onChange=${e => decide('indoor', e.target.value === 'true')}>${OPTS.indoor.map(([o, l]) => html`<option value=${String(o)}>${l}</option>`)}</select></div>`}
     <div class="row">${allBtn}<span class="muted">${all ? 'tous les effets, les cohérents d\'abord' : `les effets cohérents avec cette carte (${coh.size}) et ceux choisis`}</span></div>
     ${head('fx_water', `Eau (${W.length})`, !pr.animated ? html` <span class="muted">eau ${r.decisions.water?.value} : ne comptent pas</span>` : v.water_tiles ? '' : html` <span class="muted">pas d'eau sur cette carte</span>`)}
     ${open.fx_water && pr.glints && html`<div class="fxrow ${baseOn ? 'on' : ''}" title=${BASET}><label><input type="checkbox" checked=${baseOn} disabled=${baseOn} onChange=${() => decide('fx_water', W.filter(x => !isLayer(x)))}/>
       <span class="fxid">—</span> Reflets de base</label><span class="muted">0k · ${baseOn ? 'actifs : une couche les remplace' : 'remplacés par ' + W.filter(isLayer).join(', ')}</span></div>`}
+    ${open.fx_water && exList('fx_water').length > 0 && html`<div class="fxexnote" title=${EXCLT}>⛔ <b>Exclus de cette carte (${exList('fx_water').length})</b> : ${exList('fx_water').map(e => e.id + ' ' + e.name.toLowerCase()).join(', ')}</div>`}
     ${open.fx_water && fam(cat.menus.fx_water, e => W.includes(e.id)).map(([f, list]) => html`<div class="fxfam"><div class="muted">${f}</div>${list.map(e => row('fx_water', e, W.includes(e.id)))}</div>`)}
     ${head('fx_weather', `Météo (${T.length + (wdec && wdec.value !== 'none' ? 1 : 0)})`, html` <span class="muted">placés dans une zone, pas partout</span>`)}
+    ${open.fx_weather && exList('fx_weather').length > 0 && html`<div class="fxexnote" title=${EXCLT}>⛔ <b>Exclus de cette carte (${exList('fx_weather').length})</b> : ${exList('fx_weather').map(e => e.id + ' ' + e.name.toLowerCase()).join(', ')}</div>`}
     ${open.fx_weather && html`<div class="fxfam"><div class="row"><span>Météo du combat</span><select value=${String(wdec?.value)} onChange=${e => decide('weather', e.target.value)}>${OPTS.weather.map(([o, l]) => html`<option value=${o}>${l}</option>`)}</select><span class="muted">pluie et orages déjà codés (rain.inc)</span></div></div>
       ${fam(cat.menus.fx_weather, e => !!curT(e.id)).map(([f, list]) => html`<div class="fxfam"><div class="muted">${f}${f === 'Villes' && !pr.town ? ' · cette carte n\'est pas reconnue comme une ville' : ''}</div>${list.map(e => row('fx_weather', e, !!curT(e.id), zones(e)))}</div>`)}`}
     ${head('props', `Propositions d'effets (${props.length})`, '')}

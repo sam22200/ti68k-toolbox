@@ -415,6 +415,10 @@ def main():
         assert [sc[i] for i in ('1', '3', '15', '2', '46', '47', '44')] == list('LHVCHLV'), 'scroll states'
         why = {e[2]: e[11] for e in E}
         assert why['17'] == fx.advice(56)['fx_water']['17'] and why['5'] == '', 'why an effect does not suit the map'
+        assert why['3'].startswith('EXCLU : ') and why['3'][8:] == fx.excluded(56)['fx_water']['3'][:38], 'an excluded effect says so'
+        assert {i for d in fx.excluded(22).values() for i in d} == fx.unsuited(22, True) \
+            and {'3', '4', '70'} <= {i for d in fx.excluded(22).values() for i in d}, \
+            'the selector marks exactly what the draw leaves out (Gariland: scales, pebbles, banners)'
         C = [x.split('\t') for x in fxt if x[0] == 'C']
         assert [c[1] for c in C] == [x['name'] for x in fx.catalogue()['combos']], 'a tile per duo or trio, water and weather'
         etang = C[[x['name'] for x in fx.combos()].index('Étang')]

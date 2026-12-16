@@ -1295,8 +1295,10 @@ static void surf_frame(void)
     // otherwise (holding off through all of those cost the effects their animation; drawing
     // the first effect regardless cost the cursor over four enemies 19 dropped frames, the
     // AI's reach and glide 9 frames, the menu after a walk 5 frames, check_fluidity.py).
-    soft = (u8)(rt_keys || st.ai || st.mode == M_WALK || st.mode == M_TARGET
-                || st.mode == M_AIM || st.mode == M_ACT);
+    // An AI turn is not one of them (user 2026-12-16: "c'est la même chose" as the cursor's
+    // scroll): its effects draw on every frame, still or not, as when nobody plays.
+    soft = (u8)(!st.ai && (rt_keys || st.mode == M_WALK || st.mode == M_TARGET
+                || st.mode == M_AIM || st.mode == M_ACT));
     if (st.turn || !W->hud_ok) return;
     still = st.camx == s->lx && st.camy == s->ly;
     // A pan redraws the whole scene: a skipped effect vanishes until the camera stands (user
