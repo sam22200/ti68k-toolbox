@@ -6,11 +6,183 @@
    "plates": [
     [
      1,
+     5
+    ],
+    [
+     5,
+     4
+    ],
+    [
+     4,
+     3
+    ],
+    [
+     2,
+     5
+    ]
+   ],
+   "turns": [
+    {
+     "frames": 75,
+     "game_frames": 4
+    },
+    {
+     "frames": 72,
+     "game_frames": 4
+    }
+   ],
+   "cursor_after_turn": [
+    4,
+    4
+   ],
+   "cursor_end": [
+    2,
+    3
+   ],
+   "menu_frames": 3,
+   "back_on_ramza": true,
+   "ring_frames": 9,
+   "dest": [
+    2,
+    13
+   ],
+   "move_to": [
+    2,
+    13
+   ],
+   "reach_tiles": 47,
+   "ramza_at": [
+    2,
+    13
+   ],
+   "walk_game_frames": 33,
+   "menu_after_walk_frames": 0,
+   "wait_face": true,
+   "load_player": {
+    "frames": 277,
+    "fps": 22.14,
+    "dropped": 11,
+    "busy_max": 7161914
+   },
+   "unit_change": 8,
+   "attack_start": [
+    6
+   ],
+   "ai_order": [
+    0,
+    2
+   ],
+   "ai_phases": [
+    {
+     "unit": 0,
+     "mode": "BROWSE",
+     "ai": "THINK",
+     "frames": 60,
+     "game_frames": 22
+    },
+    {
+     "unit": 0,
+     "mode": "BROWSE",
+     "ai": "GO",
+     "frames": 28,
+     "game_frames": 16
+    },
+    {
+     "unit": 0,
+     "mode": "TARGET",
+     "ai": "MOVE",
+     "frames": 66,
+     "game_frames": 28
+    },
+    {
+     "unit": 0,
+     "mode": "WALK",
+     "ai": "MOVE",
+     "frames": 39,
+     "game_frames": 20
+    },
+    {
+     "unit": 0,
+     "mode": "AIM",
+     "ai": "AIM",
+     "frames": 81,
+     "game_frames": 37
+    },
+    {
+     "unit": 0,
+     "mode": "ACT",
+     "ai": "AIM",
+     "frames": 152,
+     "game_frames": 70
+    },
+    {
+     "unit": 0,
+     "mode": "FACE",
+     "ai": "FACE",
+     "frames": 16,
+     "game_frames": 8
+    },
+    {
+     "unit": 2,
+     "mode": "BROWSE",
+     "ai": "THINK",
+     "frames": 52,
+     "game_frames": 19
+    },
+    {
+     "unit": 2,
+     "mode": "BROWSE",
+     "ai": "GO",
+     "frames": 42,
+     "game_frames": 23
+    },
+    {
+     "unit": 2,
+     "mode": "TARGET",
+     "ai": "MOVE",
+     "frames": 64,
+     "game_frames": 28
+    },
+    {
+     "unit": 2,
+     "mode": "WALK",
+     "ai": "MOVE",
+     "frames": 68,
+     "game_frames": 36
+    },
+    {
+     "unit": 2,
+     "mode": "FACE",
+     "ai": "FACE",
+     "frames": 15,
+     "game_frames": 8
+    }
+   ],
+   "think_frames": [
+    60,
+    52
+   ],
+   "load": {
+    "frames": 592,
+    "fps": 24.75,
+    "dropped": 25,
+    "busy_max": 7161914
+   },
+   "layer": null,
+   "events": [],
+   "frames": 1433
+  },
+  "combo": {
+   "unit": 6,
+   "browse_mode": "BROWSE",
+   "plates": [
+    [
+     1,
      4
     ],
     [
      5,
-     3
+     5
     ],
     [
      4,
@@ -23,16 +195,16 @@
    ],
    "turns": [
     {
-     "frames": 74,
+     "frames": 75,
      "game_frames": 4
     },
     {
-     "frames": 74,
+     "frames": 75,
      "game_frames": 4
     }
    ],
    "cursor_after_turn": [
-    3,
+    5,
     4
    ],
    "cursor_end": [
@@ -55,14 +227,14 @@
     2,
     13
    ],
-   "walk_game_frames": 33,
+   "walk_game_frames": 32,
    "menu_after_walk_frames": 0,
    "wait_face": true,
    "load_player": {
-    "frames": 280,
-    "fps": 22.33,
-    "dropped": 11,
-    "busy_max": 7161994
+    "frames": 264,
+    "fps": 20.93,
+    "dropped": 15,
+    "busy_max": 7308296
    },
    "unit_change": 8,
    "attack_start": [
@@ -77,21 +249,21 @@
      "unit": 0,
      "mode": "BROWSE",
      "ai": "THINK",
-     "frames": 57,
+     "frames": 60,
      "game_frames": 22
     },
     {
      "unit": 0,
      "mode": "BROWSE",
      "ai": "GO",
-     "frames": 32,
-     "game_frames": 17
+     "frames": 29,
+     "game_frames": 13
     },
     {
      "unit": 0,
      "mode": "TARGET",
      "ai": "MOVE",
-     "frames": 66,
+     "frames": 72,
      "game_frames": 28
     },
     {
@@ -105,186 +277,14 @@
      "unit": 0,
      "mode": "AIM",
      "ai": "AIM",
-     "frames": 79,
-     "game_frames": 36
+     "frames": 90,
+     "game_frames": 37
     },
     {
      "unit": 0,
      "mode": "ACT",
      "ai": "AIM",
-     "frames": 152,
-     "game_frames": 70
-    },
-    {
-     "unit": 0,
-     "mode": "FACE",
-     "ai": "FACE",
-     "frames": 15,
-     "game_frames": 8
-    },
-    {
-     "unit": 2,
-     "mode": "BROWSE",
-     "ai": "THINK",
-     "frames": 52,
-     "game_frames": 19
-    },
-    {
-     "unit": 2,
-     "mode": "BROWSE",
-     "ai": "GO",
-     "frames": 42,
-     "game_frames": 23
-    },
-    {
-     "unit": 2,
-     "mode": "TARGET",
-     "ai": "MOVE",
-     "frames": 62,
-     "game_frames": 28
-    },
-    {
-     "unit": 2,
-     "mode": "WALK",
-     "ai": "MOVE",
-     "frames": 68,
-     "game_frames": 36
-    },
-    {
-     "unit": 2,
-     "mode": "FACE",
-     "ai": "FACE",
-     "frames": 16,
-     "game_frames": 8
-    }
-   ],
-   "think_frames": [
-    57,
-    52
-   ],
-   "load": {
-    "frames": 595,
-    "fps": 24.87,
-    "dropped": 24,
-    "busy_max": 7161994
-   },
-   "layer": null,
-   "events": [],
-   "frames": 1432
-  },
-  "combo": {
-   "unit": 6,
-   "browse_mode": "BROWSE",
-   "plates": [
-    [
-     1,
-     6
-    ],
-    [
-     5,
-     6
-    ],
-    [
-     4,
-     6
-    ],
-    [
-     2,
-     7
-    ]
-   ],
-   "turns": [
-    {
-     "frames": 76,
-     "game_frames": 4
-    },
-    {
-     "frames": 70,
-     "game_frames": 4
-    }
-   ],
-   "cursor_after_turn": [
-    5,
-    4
-   ],
-   "cursor_end": [
-    2,
-    3
-   ],
-   "menu_frames": 2,
-   "back_on_ramza": true,
-   "ring_frames": 10,
-   "dest": [
-    2,
-    13
-   ],
-   "move_to": [
-    2,
-    13
-   ],
-   "reach_tiles": 47,
-   "ramza_at": [
-    2,
-    13
-   ],
-   "walk_game_frames": 33,
-   "menu_after_walk_frames": 0,
-   "wait_face": true,
-   "load_player": {
-    "frames": 248,
-    "fps": 19.81,
-    "dropped": 19,
-    "busy_max": 7033002
-   },
-   "unit_change": 8,
-   "attack_start": [
-    6
-   ],
-   "ai_order": [
-    0,
-    2
-   ],
-   "ai_phases": [
-    {
-     "unit": 0,
-     "mode": "BROWSE",
-     "ai": "THINK",
-     "frames": 64,
-     "game_frames": 22
-    },
-    {
-     "unit": 0,
-     "mode": "BROWSE",
-     "ai": "GO",
-     "frames": 26,
-     "game_frames": 12
-    },
-    {
-     "unit": 0,
-     "mode": "TARGET",
-     "ai": "MOVE",
-     "frames": 76,
-     "game_frames": 28
-    },
-    {
-     "unit": 0,
-     "mode": "WALK",
-     "ai": "MOVE",
-     "frames": 39,
-     "game_frames": 20
-    },
-    {
-     "unit": 0,
-     "mode": "AIM",
-     "ai": "AIM",
-     "frames": 92,
-     "game_frames": 38
-    },
-    {
-     "unit": 0,
-     "mode": "ACT",
-     "ai": "AIM",
-     "frames": 164,
+     "frames": 157,
      "game_frames": 70
     },
     {
@@ -298,63 +298,64 @@
      "unit": 2,
      "mode": "BROWSE",
      "ai": "THINK",
-     "frames": 57,
+     "frames": 54,
      "game_frames": 19
     },
     {
      "unit": 2,
      "mode": "BROWSE",
      "ai": "GO",
-     "frames": 37,
-     "game_frames": 18
+     "frames": 40,
+     "game_frames": 19
     },
     {
      "unit": 2,
      "mode": "TARGET",
      "ai": "MOVE",
-     "frames": 75,
+     "frames": 64,
      "game_frames": 28
     },
     {
      "unit": 2,
      "mode": "WALK",
      "ai": "MOVE",
-     "frames": 68,
+     "frames": 69,
      "game_frames": 36
     },
     {
      "unit": 2,
      "mode": "FACE",
      "ai": "FACE",
-     "frames": 17,
+     "frames": 18,
      "game_frames": 8
     }
    ],
    "think_frames": [
-    64,
-    57
+    60,
+    54
    ],
    "load": {
-    "frames": 555,
-    "fps": 22.41,
-    "dropped": 38,
-    "busy_max": 7033002
+    "frames": 572,
+    "fps": 23.38,
+    "dropped": 34,
+    "busy_max": 7308296
    },
    "layer": {
     "kept": [
-     "15",
-     "24d",
-     "62"
+     "15b",
+     "55b",
+     "62",
+     "65b"
     ],
     "linked": 1,
-    "nwant": 4,
-    "blocks": 4,
-    "entries": 4,
+    "nwant": 5,
+    "blocks": 5,
+    "entries": 5,
     "lent": 0,
     "avail": 4992
    },
    "events": [],
-   "frames": 1484
+   "frames": 1465
   }
  },
  "walk_to": [
@@ -363,19 +364,20 @@
  ],
  "hold": 6,
  "map": 22,
- "core": "c252422652d3",
- "catalogue": "04cb79223a4e",
+ "core": "962dd08c8707",
+ "catalogue": "bbabe0f3454b",
  "effects": [
-  "15",
-  "24d",
-  "62"
+  "15b",
+  "55b",
+  "62",
+  "65b"
  ],
  "cost_k": 77,
  "settable": [
-  2,
-  1,
+  6,
   0,
-  0
+  0,
+  1
  ],
  "hole": 10618
 }
