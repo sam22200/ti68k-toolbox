@@ -84,6 +84,7 @@ static u8 surf_ram_fits(const u8 *b, const u8 *pk, u8 np, u8 c, const SurfPickRa
     for (i = 0; i <= np; i++) {
         const u8 *e = SP_E(b, i < np ? pk[i] : c);
         u8 k = r->needs[e[0]], zn = e[1];
+        if (!nw && (k & (SN_EDGE | SN_NEAR))) return 0;   // no water tiles: no shore part (surf_link drops it)
         if (zn < 3) zn = zn && (b[2 * zn] | b[2 * zn + 1]) ? zn : 0;   // (surf_begin: a zone its block has)
         if (zn < 3 && (k & SN_ZONE)) zneed |= (u8)(1 << zn);
         if (zn < 3 && (k & SN_ZPTS)) zpneed |= (u8)(1 << zn);
@@ -110,7 +111,8 @@ static u8 surf_ram_fits(const u8 *b, const u8 *pk, u8 np, u8 c, const SurfPickRa
 }
 
 // one effect drawn among the candidates that fit beside the picks (fxpick.pick's fits and
-// choose); mode 1 the first (the weather's own first), 2 the extra one (no subtle, no baked)
+// choose); mode 1 the first (the weather's own first), 2 the extra one (no subtle, no baked),
+// 3 the water's mover (SURF_PICK_MOVES)
 static u8 surf_choose(const u8 *b, const u8 *cand, u8 nc, const u8 *pk, u8 np, const u8 *used,
                       u8 total, u8 limit, u8 scroll, u8 wbit, u8 mode, const SurfPickRam *ram)
 {
@@ -128,7 +130,7 @@ static u8 surf_choose(const u8 *b, const u8 *cand, u8 nc, const u8 *pk, u8 np, c
                     || (SURF_PICK_BAD[t][1] == p[0] && SURF_PICK_BAD[t][0] == fx)) fits = 0;
             if (scroll == 1 && e[4] && p[4]) fits = 0;   // scroll OK: one drawn effect
         }
-        if (!fits || (mode == 2 && ((f >> 5 & 1) || !e[4]))) continue;
+        if (!fits || (mode == 2 && ((f >> 5 & 1) || !e[4])) || (mode == 3 && !SURF_PICK_MOVES(fx))) continue;
         if (ram && ram->avail && !surf_ram_fits(b, pk, np, cand[j], ram)) continue;
         ok[no++] = cand[j];
     }
@@ -142,6 +144,18 @@ static u8 surf_choose(const u8 *b, const u8 *cand, u8 nc, const u8 *pk, u8 np, c
             if (sky ? sl == 4 : sl >= 3) ok[g++] = ok[j];
         }
         if (g) no = g; else if (m) no = m;
+        if (g || m) {                    // the most specific first: the fewest weathers allowed
+            u8 lo = 8, c, w;             // (user 2026-12-15: Fog drew the crows, 4 weathers, over
+            for (j = 0; j < no; j++) {   // the hollows' mist, 2)
+                for (w = SURF_PICK_W[SP_E(b, ok[j])[0]], c = 0; w; w &= (u8)(w - 1)) c++;
+                if (c < lo) lo = c;
+            }
+            for (j = 0, g = 0; j < no; j++) {
+                for (w = SURF_PICK_W[SP_E(b, ok[j])[0]], c = 0; w; w &= (u8)(w - 1)) c++;
+                if (c == lo) ok[g++] = ok[j];
+            }
+            no = g;
+        }
         for (j = 0; j < no; j++)         // rain's own: the straight rain (rain.inc, 6k; fxpick)
             if (SP_E(b, ok[j])[0] == SURF_STRAIGHT_RAIN) { ok[0] = ok[j]; no = 1; break; }
     }
@@ -212,7 +226,12 @@ static void surf_pick(const u8 *b, u8 wopt, u8 scroll, u16 seed, u8 original, u8
             for (k = 0; k < np; k++) { const u8 *e = SP_E(b, pk[k]); if (!(SURF_PICK_F[e[0]] >> 5 & 1) && e[4]) sub = 0; }
             if (!sub) break;
         }
-        c = surf_choose(b, cand, nc, pk, np, used, total, limit, scroll, wbit, i == n ? 2 : i == 0 ? 1 : 0, ram);
+        c = 0xFF;
+        if (i == (u8)(wbit ? 1 : 0) && i < n) {   // the water keeps moving (user 2026-12-15): a mover
+            for (k = 0; k < np && !SURF_PICK_MOVES(SP_E(b, pk[k])[0]); k++) ;   // right after the
+            if (k == np) c = surf_choose(b, cand, nc, pk, np, used, total, limit, scroll, wbit, 3, ram);   // weather's own
+        }
+        if (c == 0xFF) c = surf_choose(b, cand, nc, pk, np, used, total, limit, scroll, wbit, i == n ? 2 : i == 0 ? 1 : 0, ram);
         if (c == 0xFF) {
             if (i == n) break;
             i = (u8)(n - 1);             // nothing fits: straight to the extra one's question
@@ -220,6 +239,13 @@ static void surf_pick(const u8 *b, u8 wopt, u8 scroll, u16 seed, u8 original, u8
         }
         f = SURF_PICK_F[SP_E(b, c)[0]]; s = (u8)(f & 7) < 2 ? 0 : (u8)(f & 7);
         used[s]++; total = (u8)(total + SP_E(b, c)[4]); pk[np++] = c;
+    }
+    // the water keeps moving (user 2026-12-15: fixed 1, 2 and 6 froze it): a set still with no
+    // water effect that moves (n was 1 under a weather) takes one more, if one fits (fxpick.moving)
+    for (i = 0; i < np && !SURF_PICK_MOVES(SP_E(b, pk[i])[0]); i++) ;
+    if (i == np && np < SURF_MAX) {
+        u8 c = surf_choose(b, cand, nc, pk, np, used, total, limit, scroll, wbit, 3, ram);
+        if (c != 0xFF) { total = (u8)(total + SP_E(b, c)[4]); pk[np++] = c; }
     }
     // catalogue order (the candidates are), the engine draws them so
     for (i = 1; i < np; i++) for (k = i; k && pk[k - 1] > pk[k]; k--) { u8 t = pk[k]; pk[k] = pk[k - 1]; pk[k - 1] = t; }

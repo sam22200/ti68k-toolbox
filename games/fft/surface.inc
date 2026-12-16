@@ -41,6 +41,8 @@ typedef char surf_door_want[SURF_DOOR_WANT == SURF_WANT ? 1 : -1];
 #define SURF_BEGIN_K 56                  // the block made (the height thirds)
 #define SURF_TILE_K 17                   // a water tile's visible top made (its cover test)
 #define SURF_CUT_K 75                    // the water plane cut for a new window
+#define SURF_SLIDE_K 55                  // ...slid by a pan's step instead (surf_slide: Gariland's
+                                         // pan, ti3ds-pc 2026-12-15, its rows ~46k)
 #define SURF_EDGE_K 96                   // ...and its shore
 #define SURF_ZPTS_K 150                  // the zones' anchors for a new orientation (Gariland 149k)
 #define SURF_PAN_ROOM 40                 // a set's later effects while the camera moves: the estimate's error
@@ -188,6 +190,7 @@ typedef struct {
     u16 bytes;                           // the block's size
     struct SurfFalls_ *falls;            // 59c / 59e: the falls' window lists (surface_falls.inc)
     u8 rain, sky, night;                 // the draw: rain.inc on, its weather (0xFF none), by night (surface_pick.inc)
+    u8 shown;                            // effect draws so far, wrapping (the checks read its steps: a pan keeps them)
     u8 lent, lmax;                       // pose cache entries holding the water tiles now, at most (surf_begin)
 #ifdef SURF_PART
     SurfHk hk;
@@ -907,24 +910,24 @@ static u8 surf_erow[RT_H];               // 73: per row, a bit per edge long hol
 #if SURF_USE(SURF_73) && !defined(SURF_PART)
 static u8 surf_erow_ok;
 #endif
-static void __attribute__((noinline)) surf_cut(s16 cx, s16 cy)
+// The tiles of the window at (cx, cy) that reach the columns [ax, az) or the rows [ay, az2)
+// ORed in whole (a whole window: ax 0, az RT_W); *y0, *y1 widened to the rows written.
+static void surf_or_tiles(s16 cx, s16 cy, s16 ax, s16 az, s16 ay, s16 az2, s16 *y0, s16 *y1)
 {
     Surf *s = surf;
     u8 *p = s->wet;
     u16 i;
-    s16 y0 = RT_H, y1 = 0;
-    SZB(48); memset(p, 0, SURF_PLANE); SZE(48);
-    SZB(49);
     for (i = 0; i < s->nwt; i++) {
         const SurfTile *w = &s->wt[i];
         s16 x = (s16)(w->x - cx), y = (s16)(w->y - cy), r = 0, re = w->rows, j0 = (s16)(x >> 3);
         u8 sh = (u8)(x & 7), *q;
         const u32 *m;
         if (x <= -32 || x >= RT_W || y <= -12 || y >= RT_H) continue;
+        if (!((x + 32 > ax && x < az) || (y + re > ay && y < az2))) continue;
         if (y < 0) r = (s16)-y;
         if (y + re > RT_H) re = (s16)(RT_H - y);
-        if (y + r < y0) y0 = (s16)(y + r);
-        if (y + re > y1) y1 = (s16)(y + re);
+        if (y + r < *y0) *y0 = (s16)(y + r);
+        if (y + re > *y1) *y1 = (s16)(y + re);
         m = w->m + r;
         q = p + (u16)(y + r) * SURF_PB + j0;
         if (r >= re) continue;
@@ -949,8 +952,94 @@ static void __attribute__((noinline)) surf_cut(s16 cx, s16 cy)
             }
         }
     }
-    SZE(49);
-    surf_rows(p, (u8)y0, (u8)(y1 > y0 ? y1 : y0), &s->wy0, &s->wy1);
+}
+static void __attribute__((noinline)) surf_cut(s16 cx, s16 cy)
+{
+    Surf *s = surf;
+    s16 y0 = RT_H, y1 = 0;
+    SZB(48); memset(s->wet, 0, SURF_PLANE); SZE(48);
+    SZB(49); surf_or_tiles(cx, cy, 0, RT_W, 0, 0, &y0, &y1); SZE(49);
+    surf_rows(s->wet, (u8)y0, (u8)(y1 > y0 ? y1 : y0), &s->wy0, &s->wy1);
+    s->camx = cx; s->camy = cy; s->wet_ok = 1; s->near_ok = 0; s->edge_ok = 0;
+}
+
+// The plane slid by the camera's step (user 2026-12-15: an effect that vanishes while the
+// camera scrolls is worse than a frozen one): the plane moves with the scene instead of being
+// cut again (SURF_CUT_K), so the water effects draw on a pan frame. Each row is taken from
+// its source row (dy) through a row with zeros either side, shifted by dx bits; the strips the
+// step uncovers then get the tiles that reach them, ORed in whole (ORing a tile already there
+// changes nothing). Only the source rows holding water are shifted, the others cleared. A step
+// past the window is a cut. The shore and the near-water plane are made again once the camera
+// stands (edge_ok, near_ok); their effects hold meanwhile.
+static u16 surf_srow[(SURF_PB * 3 + 4) / 2];   // zeros, a row, zeros (u16: word aligned)
+// n rows from src to d, each through surf_srow shifted by dx bits, both pointers then moved by
+// `step` bytes (+-SURF_PB: the order that reads a source before its row is written)
+static void __attribute__((noinline)) surf_slide_rows(u8 *d, const u8 *src, u16 n, s16 step, s16 dx)
+{
+    u8 *row = (u8 *)surf_srow + SURF_PB;
+#ifdef __m68k__
+    // per row: the source's five longs into surf_srow, then five longs out, each the long
+    // rotated by sh merged with the next under -1 << sh (surf_zrow): ~550 cycles a row
+    register u8 *a1 asm("%a1") = d;
+    register const u8 *a2 asm("%a2") = src;
+    register u8 *a3 asm("%a3") = row;
+    register s16 d0 asm("%d0") = (s16)(2 * (dx >> 4));
+    register u16 d1 asm("%d1") = (u16)(n - 1);
+    register u16 d2 asm("%d2") = (u16)(dx & 15);
+    register s16 d3 asm("%d3") = (s16)(step - SURF_PB);
+    register u32 d5 asm("%d5") = 0xFFFFFFFFUL << (dx & 15);
+#define SL_COPY "\tmove.l\t(%%a2)+,(%%a4)+\n"
+#define SL_LONG "\tmove.l\t(%%a0)+,%%d7\n\trol.l\t%%d2,%%d7\n\teor.l\t%%d7,%%d6\n\tand.l\t%%d5,%%d6\n" \
+    "\teor.l\t%%d7,%%d6\n\tmove.l\t%%d6,(%%a1)+\n\tmove.l\t%%d7,%%d6\n"
+    asm volatile("1:\tmove.l\t%%a3,%%a4\n" SL_COPY SL_COPY SL_COPY SL_COPY SL_COPY
+                 "\tlea\t0(%%a3,%%d0.w),%%a0\n"
+                 "\tmove.l\t(%%a0)+,%%d6\n\trol.l\t%%d2,%%d6\n" SL_LONG SL_LONG SL_LONG SL_LONG SL_LONG
+                 "\tadda.w\t%%d3,%%a1\n\tadda.w\t%%d3,%%a2\n\tdbra\t%%d1,1b\n"
+                 : "+a"(a1), "+a"(a2), "+d"(d1)
+                 : "a"(a3), "d"(d0), "d"(d2), "d"(d3), "d"(d5)
+                 : "a0", "a4", "d6", "d7", "memory", "cc");
+#undef SL_COPY
+#undef SL_LONG
+#else
+    const u8 *b = row + 2 * (dx >> 4);   // even; then dx & 15 bits
+    u16 sh = (u16)(dx & 15), j;
+    for (; n; n--, d += step, src += step) {
+        memcpy(row, src, SURF_PB);
+        for (j = 0; j < SURF_PB; j++) {
+            u32 w = (u32)b[j] << 16 | (u32)b[j + 1] << 8 | b[j + 2];
+            d[j] = (u8)(w >> (16 - sh));
+        }
+    }
+#endif
+}
+static void surf_clear_rows(u8 *d, u16 n)
+{
+    PlaneWord *q = (PlaneWord *)d;
+    for (n = (u16)(n * (SURF_PB / 4)); n; n--) *q++ = 0;
+}
+static void __attribute__((noinline)) surf_slide(s16 cx, s16 cy)
+{
+    Surf *s = surf;
+    u8 *p = s->wet;
+    s16 dx = (s16)(cx - s->camx), dy = (s16)(cy - s->camy), a, z, y0, y1;
+    if (dx <= -RT_W || dx >= RT_W || dy <= -RT_H || dy >= RT_H) { surf_cut(cx, cy); return; }
+    // the rows [a, z) take the source rows holding water, the others are cleared; ascending
+    // when the sources lie below, else descending: a source is read before its row is written
+    a = (s16)(s->wy0 - dy); z = (s16)(s->wy1 - dy);
+    if (s->wy0 >= s->wy1) a = z = 0;
+    if (a < 0) a = 0;
+    if (z > RT_H) z = RT_H;
+    if (a >= z) a = z = 0;
+    if (a < z) {
+        if (dy > 0) surf_slide_rows(p + (u16)a * SURF_PB, p + (u16)(a + dy) * SURF_PB, (u16)(z - a), SURF_PB, dx);
+        else surf_slide_rows(p + (u16)(z - 1) * SURF_PB, p + (u16)(z - 1 + dy) * SURF_PB, (u16)(z - a), -SURF_PB, dx);
+    }
+    surf_clear_rows(p, (u16)a);          // (after: the rows cleared were sources)
+    surf_clear_rows(p + (u16)z * SURF_PB, (u16)(RT_H - z));
+    y0 = a < z ? a : RT_H; y1 = a < z ? z : 0;
+    surf_or_tiles(cx, cy, dx > 0 ? (s16)(RT_W - dx) : 0, dx < 0 ? (s16)-dx : dx > 0 ? RT_W : 0,
+                  dy > 0 ? (s16)(RT_H - dy) : 0, dy < 0 ? (s16)-dy : dy > 0 ? RT_H : 0, &y0, &y1);
+    surf_rows(p, (u8)(y0 < y1 ? y0 : 0), (u8)(y0 < y1 ? y1 : 0), &s->wy0, &s->wy1);
     s->camx = cx; s->camy = cy; s->wet_ok = 1; s->near_ok = 0; s->edge_ok = 0;
 }
 
@@ -1209,8 +1298,11 @@ static void surf_frame(void)
     soft = (u8)(rt_keys || st.ai || st.mode == M_WALK || st.mode == M_TARGET
                 || st.mode == M_AIM || st.mode == M_ACT);
     if (st.turn || !W->hud_ok) return;
-    if (soft && W->left < (s16)s->draw_k) return;
     still = st.camx == s->lx && st.camy == s->ly;
+    // A pan redraws the whole scene: a skipped effect vanishes until the camera stands (user
+    // 2026-12-15: never hidden while scrolling, frozen beats hidden). So on a pan the first
+    // effect draws whatever the estimate; the others still wait for their room.
+    if (soft && still && W->left < (s16)s->draw_k) return;
     s->lx = st.camx; s->ly = st.camy;
     if (s->cap) {                        // the water tiles
         if (s->rot != rot || s->wi < MAP_N) {
@@ -1220,12 +1312,17 @@ static void surf_frame(void)
             s->wet_ok = 0;
             return;                      // the last tiles took this frame: the cut is the next one's
         }
-        // A scroll: the plane's water effects hold off until the camera stands. A pan frame is
-        // ~300k without them (the scene's shift and the units, both already in asm) and the
-        // cut alone took the worst pans to 370k; effects cut by their tiles (SN_TILE, SN_PAN)
-        // need no plane and go on, the SN_PAN ones lightened (surf_pan, surf_pan_mul).
+        // A scroll: a pan frame is ~300k without effects (the scene's shift and the units, both
+        // in asm) and a cut took the worst pans to 370k, so the plane is not cut while the
+        // camera moves but slid with the scene (surf_slide): the plane's water effects keep
+        // drawing. A plane never cut (wet_ok 0) waits for the camera to stand. Effects cut by
+        // their tiles (SN_TILE, SN_PAN) need no plane, the SN_PAN ones lightened (surf_pan).
         if (!s->wet) ;
-        else if (!still) s->wet_ok = 0;
+        else if (!still) {               // a pan: the plane slides with the scene (surf_slide)
+            if (s->wet_ok && (s->camx != st.camx || s->camy != st.camy)) {
+                SZB(42); surf_slide(st.camx, st.camy); SZE(42); W->left -= SURF_SLIDE_K;
+            }
+        }
         else if (!s->wet_ok || s->camx != st.camx || s->camy != st.camy) {
             SZB(42); surf_cut(st.camx, st.camy); SZE(42); W->left -= SURF_CUT_K; busy = cut = 1;
             s->zx = 0x7FFF;              // the zones take the water tops out of the new window
@@ -1284,6 +1381,7 @@ static void surf_frame(void)
         if (!still && ((k & SN_TILE) || (pan && (k & SN_WPTS)))) { tc = 1; k &= (u8)~SN_WET; }   // a pan: its tiles
         else if (k & SN_TILE) { if (s->wet) k |= SN_WET; else tc = 1; }   // the plane, or its tiles
         if ((k & SN_WET) && !(s->wet && s->wet_ok && !cut)) continue;   // the cut's frame: the draw is the next one's
+        if ((k & SN_EDGE) && !s->edge_ok) continue;   // a slid plane's shore waits for the camera to stand
         if ((k & SN_WPTS) && !s->npts) continue;
         if (SURF_HAS_ZPTS && (k & SN_ZPTS) && s->zrot != rot) continue;   // its anchors wait for a free frame
         if ((k & SN_NEAR) && !(s->near_ok == SURF_NEAR_DONE && still)) continue;
@@ -1295,7 +1393,7 @@ static void surf_frame(void)
         // counts as a first effect (a weather effect beside it took the frame to 412-484k).
         // Baked ones (0k) draw nothing. ti-cycles 2026-12-12, campaign/SURFACE_FX.md.
         if (surf_costs[fx]) {
-            if ((drawn || cut || soft) && W->left < (s16)(surf_costs[fx] + (still ? 0 : SURF_PAN_ROOM))) continue;
+            if ((drawn || cut || (soft && still)) && W->left < (s16)(surf_costs[fx] + (still ? 0 : SURF_PAN_ROOM))) continue;
             drawn = 1;
         }
         surf_tc = tc; surf_pan = pan;    // ...lightened
@@ -1307,6 +1405,7 @@ static void surf_frame(void)
         SZB(46); surf_draw(fx, z, i); SZE(46);
 #endif
         surf_tc = surf_pan = 0; surf_pm = 1;
+        s->shown++;
         W->left -= surf_costs[fx];
     }
     s->t++;
@@ -1393,12 +1492,16 @@ u16 mod_entry(u8 op, u8 a)
         a = (u8)(((u16)a * 16 + UNIT_FB - 1) / UNIT_FB);
         return surf_lend && SURF_AL == AC_N && a <= SURF_AC_LEND ? surf_take(a) : 0;
     case 5:                              // (the layout the checks read in RAM: module.py)
-        asm volatile("| SURF_LAYOUT n %0 fx %1 linked %2 nwant %3 want %4 slots %5 surf_size %6 tile_size %7 plane %8 zbuf %9 zpts %10 job_avail %11" ::
+        asm volatile("| SURF_LAYOUT n %0 fx %1 linked %2 nwant %3 want %4 slots %5 surf_size %6 tile_size %7 plane %8 zbuf %9 zpts %10 job_avail %11 wet %12 wet_ok %13 wy0 %14 camx %15 wt %16 nwt %17 t %18 shown %19" ::
                      "i"(__builtin_offsetof(Surf, n)), "i"(__builtin_offsetof(Surf, fx)),
                      "i"(__builtin_offsetof(Surf, linked)), "i"(__builtin_offsetof(Surf, nwant)),
                      "i"(__builtin_offsetof(Surf, want)), "i"(SURF_WANT), "i"(sizeof(Surf)),
                      "i"(sizeof(SurfTile)), "i"(SURF_PLANE), "i"(SURF_ZBUF), "i"(SURF_PTS * 4),
-                     "i"(__builtin_offsetof(SurfPickJob, avail)));
+                     "i"(__builtin_offsetof(SurfPickJob, avail)), "i"(__builtin_offsetof(Surf, wet)),
+                     "i"(__builtin_offsetof(Surf, wet_ok)), "i"(__builtin_offsetof(Surf, wy0)),
+                     "i"(__builtin_offsetof(Surf, camx)), "i"(__builtin_offsetof(Surf, wt)),
+                     "i"(__builtin_offsetof(Surf, nwt)), "i"(__builtin_offsetof(Surf, t)),
+                     "i"(__builtin_offsetof(Surf, shown)));
         return (u16)((u8 *)&surf_box - (u8 *)&M);
     case 6:                              // the draw, by the part in surf_box.ent[0] (none: nothing)
         if (surf_pk == 1) { if (surf_box.ent[0]) surf_box.ent[0](0, (Surf *)&surf_job, &M); surf_pk = 2; }

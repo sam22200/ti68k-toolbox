@@ -50,6 +50,22 @@ NIGHT_IN = 4                             # auto: one battle in NIGHT_IN by night
 Z_ALL, Z_LOW, Z_HIGH, Z_CELLS, Z_FALLS = 0, 1, 2, 3, 4
 # how many tiles a spot effect takes (effects._placed): where it goes, from `cells`
 SPOT_N = {'52b': 3, '68b': 3, '70': 2, '60b': 2, '67': 1, '69': 1, '72': 1, '73': 1}
+# a water effect that moves (user 2026-12-15: Design fixed 1, 2 and 6 froze Gariland's water --
+# the rippling shore 29b alone, or no water effect at all): the water menu's, not subtle, at
+# least MOVING_K k cycles (a baked bottom is 0). A set with none takes one more that moves.
+MOVING_K = 5
+_MOVING = None
+
+
+def moving():
+    """The catalogue numbers of the water effects that move (surface_pick.h SURF_PICK_MV)."""
+    global _MOVING
+    if _MOVING is None:
+        import surface_fx
+        water = {e[0] for e in fx.WATER}
+        _MOVING = {k for k, i in enumerate(catalogue())
+                   if i in water and i not in SUBTLE and surface_fx.cost_k(i) >= MOVING_K}
+    return _MOVING
 
 
 def catalogue():
@@ -127,7 +143,7 @@ def cells(m):
             spread.append([x, z])
         if len(spread) == 2:
             break
-    return dict(high=fx.chimneys(m, 3), shore=shore, low=spread)
+    return dict(high=fx.chimneys(m, 3), perch=fx.perches(m, 3), shore=shore, low=spread)
 
 
 def placed(m, i, where=None):
@@ -136,7 +152,7 @@ def placed(m, i, where=None):
     if e['kind'] != 'spot':
         return dict(id=i, zone=fx.ZONE_OF.get(i, 'all'))
     where = where or cells(m)
-    lst = where['shore'] if i == '73' else where['low'] if i == '60b' else where['high']
+    lst = where['shore'] if i == '73' else where['low'] if i == '60b' else where.get('perch', where['high']) if i == '68b' else where['high']
     lst = lst[:SPOT_N.get(i, 1)]
     return dict(id=i, tiles=lst) if lst else None
 
@@ -323,6 +339,8 @@ def ram_bytes(set_, r, zbits=(True, True, True)):
     parts = []
     for e in set_:
         k, zn = r['needs'][e['fx']], e['zone']
+        if not r['nw'] and k & (2 | 4):
+            return 1 << 30                # no water tiles: no shore part (surface.inc surf_link drops it)
         if zn < 3:
             zn = zn if zn and zbits[zn] else 0
             if k & 8:
@@ -436,15 +454,24 @@ def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), car
             r -= x
         raise AssertionError
 
+    mv = moving()
     for k in range(n):
         ok = [e for e in cands if fits(e)]
-        if k == 0 and wbit:                  # the weather shows in the set itself: by an effect
+        if k == (1 if wbit else 0) and not any(p['fx'] in mv for p in picks):
+            # the water keeps moving (user 2026-12-15): a mover right after the weather's own,
+            # before the budget is gone (surface_pick.inc mode 3)
+            ok = [e for e in ok if e['fx'] in mv] or ok
+        elif k == 0 and wbit:                  # the weather shows in the set itself: by an effect
             # of its own in the ground, sky or wall slot first (66b for a storm, 63 the clouds),
             # a water one that bears it only without (user 2026-12-14: Storm drew water)
             # a falling weather's own sky first (66b, the straight rain, 48's snow: user 2026-12-14)
             mine = [e for e in ok if tab[e['fx']][0] & wbit]
-            ok = ((wbit & FALLING and [e for e in mine if flags(e)[0] == 4]) or [e for e in mine if flags(e)[0] >= 3]
-                  or mine or ok)
+            sel = ((wbit & FALLING and [e for e in mine if flags(e)[0] == 4]) or [e for e in mine if flags(e)[0] >= 3]
+                   or mine)
+            if sel:                            # the most specific first: the fewest weathers allowed
+                bits = lambda e: bin(tab[e['fx']][0]).count('1')   # (user 2026-12-15: Fog drew the
+                lo = min(bits(e) for e in sel)                      # crows, 4 weathers, over the
+                ok = [e for e in sel if bits(e) == lo]              # hollows' mist, 2)
             # rain's own is the straight rain (the scenario's, 6k; user 2026-12-14 "la pluie de
             # base devrait être un effet")
             ok = [e for e in ok if e['fx'] == straight] or ok
@@ -458,6 +485,14 @@ def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), car
     if picks and all(flags(p)[2] or not p['cost'] for p in picks):   # only subtle ones: one more
         ok = [e for e in cands if fits(e) and not flags(e)[2] and e['cost']]
         if ok:
+            e = choose(ok)               # (counted, as surface_pick.inc does: the mover below fits after it)
+            slot = flags(e)[0]
+            used[0 if slot < 2 else slot] += 1
+            total += e['cost']
+            picks.append(e)
+    if not any(p['fx'] in mv for p in picks):
+        ok = [e for e in cands if fits(e) and e['fx'] in mv]
+        if ok:                           # (n was 1 under a weather: the mover comes last)
             picks.append(choose(ok))
     rain = wet and not any(p['fx'] in own for p in picks)
     picks = [p for p in picks if p['fx'] != straight]   # (rain.inc draws it: rain is on)

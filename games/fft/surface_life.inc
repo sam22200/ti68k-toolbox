@@ -61,30 +61,32 @@ static void fx_striders(Surf *s, u16 t, u8 every)
 #if SURF_USE(SURF_55B) || SURF_USE(SURF_56)
 // 55b / 56: clumps of reeds on the anchors at the banks; `live` one clump in so many sways
 // (1: all), `two` two clumps an anchor (the marsh) -- new5.py reeds, new6.py marsh
-// At most `most` banks of the scene get a clump: one shore anchor in `step` (fixed for the
-// view, so they stay put while the camera pans), drawn whole like new5.py's (they rise above
+// At most `most` banks of the scene get a clump, drawn by a hash of the anchor and the view
+// (fixed for the view, so they stay put while the camera pans; spaced irregularly, user
+// 2026-12-15: one bank in `step` read as a row), drawn whole like new5.py's (they rise above
 // the water; uncut, the asm rows) -- every bank anchor, cut by its tiles, was 557k a frame on
-// Gariland, whose canals are all bank
+// Gariland, whose canals are all bank. Each clump's four frames are a sway cycle in which every
+// stem has its own phase (surface_fx.py REED), each clump on its own phase too.
 static void fx_reeds(Surf *s, u16 t, u8 live, u8 two, u8 most)
 {
-    u8 k, j, nb = 0, step, skip = 0, tc = surf_tc;
-    u8 ts = (u8)(t * 16 / 15);
+    u8 k, j, nb = 0, drawn = 0, tc = surf_tc, p;
+    u16 ts = (u16)(t / 15);
     for (k = 0; k < WN; k++) nb = (u8)(nb + SURF_SHORE(k));
-    step = (u8)(nb / most);
+    p = (u8)(nb <= most ? 255 : (u16)most * 255 / nb);
     surf_tc = 0;
-    for (k = 0; k < WN; k++) {
+    for (k = 0; k < WN && drawn < most; k++) {
+        u16 h;
         if (!SURF_SHORE(k)) continue;
-        if (skip) { skip--; continue; }
-        skip = step;
+        h = surf_mix((u16)(k * 61u + s->rot * 17u + 5));
+        if ((u8)h > p) continue;
+        drawn++;
         if (!NEAR_SCREEN(WX(k), WY(k))) continue;
         for (j = 0; j <= two; j++) {
-            u8 n = (u8)(k * 2 + j), sway = 1;
+            u16 hj = j ? surf_mix(h) : h;
+            u8 n = (u8)(hj >> 8), f = 0;
             s16 x = (s16)(WX(k) + (s16)(n * 5 % 13) - 6), y = (s16)(WY(k) + (s16)(n * 3 % 5) - 2);
-            if (n % live == 0) {
-                s8 v = SURF_SIN[(u8)(ts + n * 23) & 63];
-                sway = (u8)(v > 64 ? 2 : v < -64 ? 0 : 1);
-            }
-            surf_spr((u8)(SHP_REED + 3 * (n & 3) + sway), x, y, RT_NULL);
+            if (n % live == 0) f = (u8)((ts + (hj >> 4)) & 3);
+            surf_spr((u8)(SHP_REED + 4 * (n & 3) + f), x, y, RT_NULL);
         }
     }
     surf_tc = tc;
@@ -269,50 +271,60 @@ static void fx_sun(Surf *s, u16 t)
 #endif
 
 #if SURF_USE(SURF_58)
-// 58: a branch drifts down the water from one end to the other, turning slowly, two at a time
-// half a cycle apart (360 frames); the anchors' chain is the water's longest axis -- new6.py
-#define BR_MAX 16
+// 58: ONE branch at a time drifts along a channel from one end of the water to the other,
+// turning slowly; then nothing for 30 s, and the next one takes a channel drawn afresh (user
+// 2026-12-15: two at once on the same straight path, barely seen, came back too often). A
+// channel: from a random anchor, the chain of neighbours down a random grid axis to the water's
+// end (B), started back up that axis at its other end (A); the longest of four draws. Drawn
+// once an appearance (a few hundred neighbour looks), not a frame.
+#define BR_MAX 24
+#define BR_SEG 48                        // frames a segment (~0.5 px a frame)
+#define BR_GAP 840                       // frames between two branches (30 s at 28 fps)
 static u8 br_path[BR_MAX], br_n, br_rot = 0xFF, br_np;
+static u16 br_t0, br_len;                // the appearance's start (effect clock), its frames
 static s16 surf_proj(Surf *s, u8 k, u8 ax)
 {
     s16 x = s->pts[k][0], y = (s16)(s->pts[k][1] * 2);
     return ax == 0 ? x : ax == 1 ? y : ax == 2 ? (s16)(x + y) : (s16)(x - y);
 }
-static void br_pick(Surf *s)
+// from anchor k, the neighbours that go furthest along axis ax (sign sg) one after the other;
+// n anchors written to out, the last at the water's end that way
+static u8 br_chain(Surf *s, u8 k, u8 ax, s8 sg, u8 *out, u8 max)
 {
-    u8 ax, k, best = 0, start, tmp[BR_MAX], n;
-    s16 spread = -1, far = -1;
-    for (ax = 0; ax < 4; ax++) {         // the axis the water spreads most along
-        s16 lo = 0x7FFF, hi = -0x7FFF;
-        for (k = 0; k < WN; k++) { s16 p = surf_proj(s, k, ax); if (p < lo) lo = p; if (p > hi) hi = p; }
-        if (hi - lo > spread) { spread = (s16)(hi - lo); best = ax; }
+    u8 n = 0, j;
+    while (n < max && k < s->nwt) {
+        const SurfTile *a = &s->wt[k];
+        u8 nx = 0xFF;
+        s16 gain = 0;
+        out[n++] = k;
+        for (j = 0; j < a->nn; j++) {
+            u8 q = a->nb[j];
+            s16 g;
+            if (q >= WN) continue;
+            g = (s16)(surf_proj(s, q, ax) - surf_proj(s, k, ax));
+            if (sg < 0) g = (s16)-g;
+            if (g > gain) { gain = g; nx = q; }
+        }
+        if (nx == 0xFF) break;
+        k = nx;
     }
-    // the longest drift down the axis from any anchor (2026-12-15: Gariland's first anchor
-    // along it was a lone one, a chain of 1 and no branch); once a view, cold
+    return n;
+}
+static void br_pick(Surf *s, u16 seed)
+{
+    u8 try_, tmp[BR_MAX], n;
     br_n = 0;
-    for (start = 0; start < WN && start < s->nwt; start++) {
-        u8 cur = start;
-        n = 0;
-        while (n < BR_MAX && cur < s->nwt) {   // greedy: the neighbour farthest down the axis
-            const SurfTile *a = &s->wt[cur];
-            u8 nx = 0xFF;
-            s16 gain = 0;
-            tmp[n++] = cur;
-            for (k = 0; k < a->nn; k++) {
-                u8 q = a->nb[k];
-                s16 g;
-                if (q >= WN) continue;
-                g = (s16)(surf_proj(s, q, best) - surf_proj(s, cur, best));
-                if (g > gain) { gain = g; nx = q; }
-            }
-            if (nx == 0xFF) break;
-            cur = nx;
-        }
-        if (n >= 2) {
-            s16 d = (s16)(surf_proj(s, tmp[n - 1], best) - surf_proj(s, tmp[0], best));
-            if (d > far) { far = d; br_n = n; memcpy(br_path, tmp, n); }
-        }
+    for (try_ = 0; try_ < 4; try_++) {
+        u16 h = surf_mix((u16)(seed * 61u + try_));
+        u8 ax = (u8)(2 + (h & 1)), k = SURF_MIX_K(h), a;
+        s8 sg = (h & 2) ? 1 : -1;
+        n = br_chain(s, k, ax, (s8)-sg, tmp, BR_MAX);   // back up to A
+        if (!n) continue;
+        a = tmp[n - 1];
+        n = br_chain(s, a, ax, sg, tmp, BR_MAX);        // then A down to B
+        if (n > br_n) { br_n = n; memcpy(br_path, tmp, n); }
     }
+    br_len = (u16)(br_n > 1 ? (br_n - 1) * BR_SEG : 0);
 }
 // the direction of (dx, dy) on the ground (y doubled), in sixteenths of a turn
 static u8 surf_dir16(s16 dx, s16 dy)
@@ -325,20 +337,22 @@ static u8 surf_dir16(s16 dx, s16 dy)
 }
 static void fx_branch(Surf *s, u16 t)
 {
-    u8 b;
-    if (br_rot != s->rot || br_np != s->npts) { br_rot = s->rot; br_np = s->npts; br_pick(s); }
-    if (br_n < 2) return;
-    for (b = 0; b < 2; b++) {
-        u16 u = (u16)((t + b * 180) % 360), pos, seg, f;
-        u8 p, q, o;
-        s16 x, y;
-        if (u >= 320) continue;          // gone past the end: the next one comes
-        pos = (u16)((u16)(u * (br_n - 1)) * 4u / 5u); seg = pos >> 8; f = pos & 255;   // (* 256 / 320: 16 bits,
-        p = br_path[seg]; q = br_path[seg + 1 < br_n ? seg + 1 : seg];                  // no __mulsi3 a frame)
-        x = (s16)(WX(p) + (s16)(muls16((s16)(WX(q) - WX(p)), (s16)f) >> 8)); y = (s16)(WY(p) + (s16)(muls16((s16)(WY(q) - WY(p)), (s16)f) >> 8));
-        o = (u8)(surf_dir16((s16)(WX(q) - WX(p)), (s16)((WY(q) - WY(p)) * 2)) + 2 + (SURF_SIN[(u8)(u * 8 / 25 + b * 10) & 63] * 3 >> 7));
-        surf_mspr(s, (u8)(SHP_BRANCH + (o & 15)), x, y);
+    u16 u, pos, seg, f;
+    u8 p, q, o;
+    s16 x, y;
+    if (br_rot != s->rot || br_np != s->npts) {   // a new view: its anchors; the first one soon
+        br_rot = s->rot; br_np = s->npts; br_pick(s, t); br_t0 = (u16)(t - br_len - BR_GAP + 60);
     }
+    u = (u16)(t - br_t0);
+    if (u >= (u16)(br_len + BR_GAP)) { br_pick(s, t); br_t0 = t; u = 0; }   // the next one
+    if (br_n < 2 || u >= br_len) return;      // between two: nothing
+    seg = (u16)(u / BR_SEG); f = (u16)(u - seg * BR_SEG);
+    pos = (u16)(f * 16 / 3);                  // (f / 48 in 256ths)
+    p = br_path[seg]; q = br_path[seg + 1];
+    x = (s16)(WX(p) + (s16)(muls16((s16)(WX(q) - WX(p)), (s16)pos) >> 8));
+    y = (s16)(WY(p) + (s16)(muls16((s16)(WY(q) - WY(p)), (s16)pos) >> 8));
+    o = (u8)(surf_dir16((s16)(WX(q) - WX(p)), (s16)((WY(q) - WY(p)) * 2)) + 2 + (SURF_SIN[(u8)(u * 8 / 25) & 63] * 3 >> 7));
+    surf_mspr(s, (u8)(SHP_BRANCH + (o & 15)), x, y);
 }
 #endif
 

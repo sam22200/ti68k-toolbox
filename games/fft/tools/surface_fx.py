@@ -92,6 +92,10 @@ def pick_header():
          'static const u8 SURF_PICK_W[%d] = {%s};   // explicit weathers (bit = WEATHERS index), 0: any' % (len(cat), ','.join(str(t[0]) for t in tab)),
          'static const u8 SURF_PICK_F[%d] = {%s};   // slot | level << 3 | subtle << 5 | light << 6 (1 day only, 2 night only)' % (len(cat), ','.join(str(t[1]) for t in tab)),
          'static const u8 SURF_PICK_G[%d] = {%s};   // variant group' % (len(cat), ','.join(str(t[2]) for t in tab)),
+         'static const u8 SURF_PICK_MV[%d] = {%s};   // the water effects that move (fxpick.moving), a bit each'
+         % ((len(cat) + 7) // 8, ','.join(str(sum(1 << b for b in range(8) if 8 * q + b in fxpick.moving()))
+                                         for q in range((len(cat) + 7) // 8))),
+         '#define SURF_PICK_MOVES(fx) (SURF_PICK_MV[(fx) >> 3] >> ((fx) & 7) & 1)',
          '#define SURF_PICK_NBAD %d' % len(bad),
          'static const u8 SURF_PICK_BAD[%d][2] = {%s};   // pairs the TI cannot run (effects.COMBO_MEASURED)'
          % (max(1, len(bad)), ','.join('{%d,%d}' % p for p in bad) or '{255,255}')]
@@ -280,14 +284,15 @@ def _life_shapes():
             s.plot(r(d[0] * k), r(d[1] * k), 3)
         g.append(s.done())
     groups.append(('STRIDER', ('54',), g))
-    g = []                                    # REED + 3 c + sway+1: 55b/56, four clumps (new5.py reeds)
-    rs = random.Random(9)
-    for c in range(4):
-        stems = [(rs.randint(-3, 3), rs.randint(5, 9), rs.randint(-1, 1), rs.random() < 0.35)
+    g = []                                    # REED + 4 c + phase: 55b/56, four clumps (new5.py reeds)
+    rs = random.Random(9)                     # each stem sways on its own phase (new5.py: a clump
+    for c in range(4):                        # swaying as one piece looked mechanical, 2026-12-15)
+        stems = [(rs.randint(-3, 3), rs.randint(5, 9), rs.randint(-1, 1), rs.random() < 0.35, rs.random())
                  for _ in range(3 + rs.randint(0, 2))]
-        for sway in (-1, 0, 1):
+        for f in range(4):
             s = _Shape()
-            for sx, h, by, cat in stems:
+            for sx, h, by, cat, ph in stems:
+                sway = r(math.sin(2 * math.pi * (f / 4.0 + ph)))
                 for k in range(h):
                     s.plot(sx + r(sway * k / h), by - k, 3 if k > 1 else 2)
                 if cat:

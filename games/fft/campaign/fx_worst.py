@@ -40,6 +40,11 @@ SPEC = HERE / 'packages/chapter-01.json'
 OUT = HERE / 'x/fx-worst'
 KEEP = 256                       # surface_door.inc SURF_DOOR_KEEP: the air a part must leave
 KEEP_HEAP = 4                    # MOD_SURF's base copy's heap header
+# What the base copy takes from the hole as surf_begin's HeapMax() sees it: its header AND the
+# 6 bytes HeapMax() leaves below the block size ti-mem reads (measured 2026-12-15 on ti3ds-pc:
+# hole - avail = heap + 10 on Orbonne, 11432 -> 6696, and Gariland, 10632 -> 5896). With 4 the
+# model saw 6 bytes the engine had not, and forced Orbonne a set (25b+47c+72+65) it then trimmed.
+AVAIL_LOSS = 10
 
 
 def battles(spec=SPEC):
@@ -101,7 +106,7 @@ def avail(hole):
     """What the draw's RAM rule sees in a battle whose free block is `hole` before the layer:
     the block once MOD_SURF's base copy is in it (surface.inc surf_begin reads HeapMax then)."""
     lay = json.loads((HERE / 'data/surface_layout.json').read_text())
-    return max(0, hole - lay['heap'] - 4)
+    return max(0, hole - lay['heap'] - AVAIL_LOSS)
 
 
 def draws(b, hole=None):
@@ -205,6 +210,7 @@ def worst(spec=SPEC, holes=None):
     holes = holes or {}
     k = key(spec)
     tag = '-'.join('%s%d' % (p, holes[p]) for p in sorted(holes))
+    tag = tag and tag + '-l%d' % AVAIL_LOSS   # (the hole's draws depend on it: the cache too)
     cache = OUT / ('worst-%s-%s%s.json' % (k, _parts_tag(), '-' + tag if tag else ''))
     if cache.exists():
         return json.loads(cache.read_text())

@@ -221,13 +221,92 @@ int main(int argc, char **argv)
         if (st.dbg_surf || surf) { printf("FAIL the Surface row back on \"map\" keeps a block (%u)\n", st.dbg_surf); failures++; }
         else printf("DEBUG page: Surface forces an effect and gives it back\n");
     }
+    if (!only) {                         // a pan slides the water plane (surface.inc surf_slide):
+        // the slid plane and its rows equal a cut for the new window, from cameras around the
+        // board's, steps of every size and parity up to past the window, in the four views
+        static u8 slid[SURF_PLANE];
+        unsigned r, f, steps = 0, bad = 0;
+        s16 cx, cy, ox, oy, dx, dy;
+        board(); surf_force = SURF_17 + 1; surf_force_zone = 0; surf_free();
+        for (f = 0; f < 8; f++) sw_step(0);
+        for (r = 0; r < 4 && surf && surf->wet; r++) {
+            if (r) { sw_step(K_F5); for (f = 0; f < 90; f++) sw_step(0); }
+            cx = st.camx; cy = st.camy;
+            for (oy = -24; oy <= 24; oy = (s16)(oy + 24)) for (ox = -40; ox <= 40; ox = (s16)(ox + 40))
+                for (dy = -103; dy <= 103; dy = (s16)(dy + (dy > -9 && dy < 9 ? 1 : 17)))
+                    for (dx = -163; dx <= 163; dx = (s16)(dx + (dx > -18 && dx < 18 ? 1 : 29))) {
+                        u8 a0, a1;
+                        surf_cut((s16)(cx + ox), (s16)(cy + oy));
+                        surf_slide((s16)(cx + ox + dx), (s16)(cy + oy + dy));
+                        memcpy(slid, surf->wet, SURF_PLANE); a0 = surf->wy0; a1 = surf->wy1;
+                        surf_cut((s16)(cx + ox + dx), (s16)(cy + oy + dy));
+                        steps++;
+                        if (memcmp(slid, surf->wet, SURF_PLANE) || a0 != surf->wy0 || a1 != surf->wy1) {
+                            if (!bad) printf("  first: view %u camera %d,%d step %d,%d rows %u-%u / %u-%u\n",
+                                             r, cx + ox, cy + oy, dx, dy, a0, a1, surf->wy0, surf->wy1);
+                            bad++;
+                        }
+                    }
+            // chains of small steps, as a pan makes them: each window compared with its cut
+            for (f = 0; f < 40; f++) {
+                unsigned k;
+                s16 x = (s16)(cx - 40 + (s16)(f * 37 % 80)), y = (s16)(cy - 30 + (s16)(f * 23 % 60));
+                surf_cut(x, y);
+                for (k = 0; k < 30; k++) {
+                    u8 a0, a1;
+                    x = (s16)(x + (s16)((f * 7 + k * 13) % 9) - 4); y = (s16)(y + (s16)((f * 5 + k * 11) % 7) - 3);
+                    surf_slide(x, y);
+                    memcpy(slid, surf->wet, SURF_PLANE); a0 = surf->wy0; a1 = surf->wy1;
+                    surf_cut(x, y);
+                    steps++;
+                    if (memcmp(slid, surf->wet, SURF_PLANE) || a0 != surf->wy0 || a1 != surf->wy1) {
+                        if (!bad) printf("  first: view %u chain %u step %u camera %d,%d\n", r, f, k, x, y);
+                        bad++;
+                    }
+                    memcpy(surf->wet, slid, SURF_PLANE); surf->wy0 = a0; surf->wy1 = a1;   // the chain goes on from the slid one
+                }
+            }
+            surf->wet_ok = 0;
+        }
+        if (!surf || !surf->wet || bad) { printf("FAIL the slid water plane differs from a cut in %u of %u steps\n", bad, steps); failures++; }
+        else printf("pan: the slid water plane equals a cut in %u steps over the four views\n", steps);
+        surf_force = 0; surf_free();
+    }
+    if (!only) {                         // 58: one branch at a time, A to B along a channel, then 30 s
+        // of nothing (user 2026-12-15), read from its state: the first one within ~2 s of the
+        // view, at least three anchors long, its ends apart, each later one after the gap
+        unsigned f, on = 0, shows = 0, first = 0, gap = 0, run = 0, minrun = 0xFFFF, bad = 0, n0 = 0;
+        u8 was = 0, a = 0, b = 0;
+        board(); surf_force = SURF_58 + 1; surf_force_zone = 0; surf_free(); turn_view(); sw_step(0);
+        for (f = 0; f < 3000 && surf; f++) {
+            u8 now;
+            sw_step(0);
+            now = br_rot == surf->rot && br_np == surf->npts && br_n >= 2 && (u16)(surf->t - br_t0) < br_len;   // (until it runs: the last view's)
+            if (now && !was) {
+                shows++; if (shows == 1) first = f;
+                if (shows > 1 && run < minrun) minrun = run;
+                if (br_n < 3 || br_path[0] == br_path[br_n - 1]) bad++;
+                if (shows == 1) { a = br_path[0]; b = br_path[br_n - 1]; n0 = br_n; }
+                run = 0;
+            }
+            if (!now) run++;
+            on += now; was = now;
+        }
+        gap = minrun == 0xFFFF ? 0 : minrun;
+        if (!surf || !shows || first > 70 || bad || (shows > 1 && gap < BR_GAP - 2) || shows > 3) {
+            printf("FAIL 58: %u branches in 3000 frames, the first at frame %u, %u too short, shortest gap %u\n",
+                   shows, first, bad, gap); failures++;
+        } else printf("58: %u branches in 3000 frames, the first at frame %u (%u anchors, %u to %u), "
+                      "%u frames shown, gap %u\n", shows, first, n0, a, b, on, gap);
+        surf_force = 0; surf_free();
+    }
     bare_board = 0;                      // the draws read Gariland's whole block
     if (!only) {                         // the battle-start draw (surface_pick.inc), in the engine
         // Each fixed Design gives the Studio's set for this map (check_fxpick.py --engine reads
         // surface-draw.txt), drawn again at once when the Settings change (SURF_KEY); the
         // Weather row by its real keys; a forced weather's rain turns rain.inc on.
         static const u8 opts[][3] = { { 0, 0, 0 }, { 0, 1, 0 }, { 0, 2, 0 }, { 4, 0, 0 }, { 8, 0, 0 },
-                                      { 0, 0, 1 }, { 0, 0, 2 }, { 2, 0, 0 }, { 2, 0, 2 } };   // weather, scroll, moment
+                                      { 0, 0, 1 }, { 0, 0, 2 }, { 2, 0, 0 }, { 2, 0, 2 }, { 6, 0, 0 } };   // weather, scroll, moment (6: fog)
         FILE *log = fopen("surface-draw.txt", "w");
         unsigned d, o, f, i, n = 0;
         board();
