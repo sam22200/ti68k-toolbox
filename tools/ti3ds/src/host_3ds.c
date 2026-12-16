@@ -23,6 +23,7 @@
 #include "bug.h"
 #include "verify.h"
 #include "uifont.h"
+#include "fxfilm.h"
 
 #define ROOT "sdmc:/ti89"
 #define TOP_W 400
@@ -1693,6 +1694,77 @@ static void touch_verify(int x, int y)
     else if (hit(x, y, 284, 193, 32, 26)) verify_detail((vsel + 1) % nv);
 }
 
+/* the Studio's effect film (fxfilm.c, user 2026-12-16: "via l'émulateur qu'on a déjà codé sur
+   3DS"): the Effets page asks it (studio_fx.inc st_fxl_ask, under emu_lock), the emulation thread
+   makes it in place of the calculator -- saved first, put back after -- as fast as the core goes */
+enum { FL_IDLE, FL_ASKED, FL_RUN, FL_DONE, FL_FAILED };
+static struct {
+    int state, rot, frames, pct, cancel;
+    char plan[96], key[400], water[300], weather[300], err[96];
+    FxFilm *film;
+    u64 t0, ms, emulated;
+} fl;
+static FxPlan *fl_plan;
+static FxJob *fl_job;
+static u8 *fl_user, *fl_ready;                        /* the user's machine while filming; the map's battle */
+static size_t fl_user_n;
+static u32 fl_ready_n;
+static char fl_ready_path[200];
+
+static void fl_end(int state, const char *why)
+{
+    char err[96];
+    if (fl_job) { fxfilm_abort(fl_job); fl_job = NULL; }
+    if (fl_plan) { fxfilm_plan_free(fl_plan); fl_plan = NULL; }
+    if (fl_user) {                                   /* the user's calculator back */
+        if (t3s_load(fl_user, fl_user_n, err, sizeof err)) session_log("fxfilm: the calculator not restored: %s", err);
+        free(fl_user); fl_user = NULL;
+        session_note_jump("the Studio's effect film");
+    }
+    if (why) snprintf(fl.err, sizeof fl.err, "%s", why);
+    fl.ms = osGetTime() - fl.t0;
+    fl.state = state;
+}
+
+/* the emulation thread, emu_lock held: 1 while a film takes the calculator */
+static int fl_service(void)
+{
+    char err[96], path[200];
+    if (fl.state == FL_ASKED) {
+        fl.t0 = osGetTime(); fl.err[0] = 0; fl.pct = 0;
+        if (!emu_booted()) { fl_end(FL_FAILED, "no calculator"); return 0; }
+        snprintf(path, sizeof path, ROOT "/%s", fl.plan);
+        if (!(fl_plan = fxfilm_plan_load(path, err, sizeof err))) { fl_end(FL_FAILED, err); return 0; }
+        snprintf(path, sizeof path, ROOT "/%s", fxfilm_plan_state(fl_plan));
+        if (strcmp(path, fl_ready_path)) {               /* the map's battle, kept for its next choice */
+            free(fl_ready); fl_ready_path[0] = 0;
+            if (!(fl_ready = slurp(path, &fl_ready_n))) { fl_end(FL_FAILED, "no battle state"); return 0; }
+            snprintf(fl_ready_path, sizeof fl_ready_path, "%s", path);
+        }
+        if (!(fl_user_n = t3s_save(&fl_user))) { fl_end(FL_FAILED, "the calculator not saved"); return 0; }
+        if (t3s_load(fl_ready, fl_ready_n, err, sizeof err)) { fl_end(FL_FAILED, err); return 1; }
+        if (!(fl_job = fxfilm_start(fl_plan, fl.rot, fl.water, fl.weather, fl.frames, err, sizeof err))) {
+            fl_end(FL_FAILED, err); return 1;
+        }
+        fl.state = FL_RUN;
+        return 1;
+    }
+    if (fl.state != FL_RUN) return 0;
+    if (fl.cancel) { fl.cancel = 0; fl_end(FL_FAILED, "cancelled"); return 1; }
+    {
+        int r = fxfilm_step(fl_job, 2);
+        fl.pct = fxfilm_progress(fl_job);
+        if (!r) return 1;
+        if (r < 0) { fl_end(FL_FAILED, fxfilm_error(fl_job)); return 1; }
+        fl.emulated = fxfilm_emulated(fl_job);
+        fl.film = fxfilm_take(fl_job); fl_job = NULL;
+        fl_end(FL_DONE, NULL);
+        session_log("fxfilm: %s in %llu ms, %llu emulated frames", fl.key, (unsigned long long)fl.ms,
+                    (unsigned long long)fl.emulated);
+    }
+    return 1;
+}
+
 #include "studio_3ds.inc"
 
 static void touch_panel(int x, int y, int down_edge)
@@ -1811,6 +1883,13 @@ static void emu_main(void *arg)
         int ran = 0;
         if (due > done + 12 || due + 1 < done) { t0 = now; done = 0; due = 0; }   /* a stall: no spiral */
         LightLock_Lock(&emu_lock);
+        if (fl.state == FL_ASKED || fl.state == FL_RUN) {   /* a film: unpaced, the keys and the LCD left */
+            fl_service();
+            LightLock_Unlock(&emu_lock);
+            svcSleepThread(200000);                     /* 0.2 ms: the main loop gets the lock */
+            t0 = osGetTime(); done = 0;
+            continue;
+        }
         if (emu_booted())
             for (i = 0; i < 128; i++)
                 if (held_shared[i] != applied[i]) { applied[i] = held_shared[i]; session_hold(i, applied[i]); }

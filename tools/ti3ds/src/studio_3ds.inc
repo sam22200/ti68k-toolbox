@@ -134,6 +134,7 @@ static int st_sy, st_status_left;            /* zoom 1: first image row on a sho
 static void st_say(const char *m) { snprintf(st_status, sizeof st_status, "%s", m); st_status_left = ST_STATUS_FRAMES; bot_dirty = 1; }
 static int st_ask_fx;                        /* the Effets page (studio_fx.inc, page 8): Claude asked for sets */
 static void st_fx_load(void);
+static void st_fx_reminder(int x, int y, int w);
 static void studio_draw_fx(void);
 static int st_fx_live(void);             /* studio_fx.inc: the frame of the engine's film of the choice in force, -1 */
 static int st_fx_live_px(int ix, int iy, int f);
@@ -1077,6 +1078,7 @@ static void studio_draw_top(void)
     }
     if (st_zoom == 1) st_picture(k, 40, 0, 320, SCR_H);
     else st_picture(k, 0, 0, TOP_W, SCR_H);
+    if (k == 1 && st_page == 0) st_fx_reminder(44, SCR_H - 18, 312);   /* X swapped: the TI on top */
     snprintf(t, sizeof t, "%s · vue %d%s", k ? "TI" : "PS1", st_rot, st_zoom > 1 ? (st_zoom == 2 ? " · x2" : st_zoom == 3 ? " · x3" : " · x4") : "");
     round_rect(4, 4, text_w(&font_small, t) + 12, 16, 7, RGB(20, 20, 24));
     text(&font_small, 10, 5, t, C_TXT);
@@ -1533,6 +1535,7 @@ static void studio_draw_page(void)
         return;
     }
     st_picture(k, 0, 0, BOT_W, ST_BAR);
+    if (k == 1) st_fx_reminder(2, ST_BAR - 17, BOT_W - 4);   /* the effects in force (the TI side) */
     if ((st_status[0] && st_status_left > 0) || recording == REC_STUDIO || BUSY(JOB_TRANSCRIBE)) {
         const char *s = recording == REC_STUDIO ? "Enregistrement… touche le micro pour arrêter"
                       : BUSY(JOB_TRANSCRIBE) ? "Transcription sur le PC…" : st_status;
