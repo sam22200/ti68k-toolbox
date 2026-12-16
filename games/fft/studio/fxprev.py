@@ -2,20 +2,33 @@
 les effets il faudrait voir l'effet final empilé sur la vraie carte du jeu", and on leaving
 the Effets page "il faut avoir le rendu final aussi").
 
-film(m, rot, water, weather): the chapter battle compiled for the PC (campaign/fx_preview.c)
-on map m's Studio route (trial.route: its views, tiles and descriptor where Gariland's stand),
-the descriptor's surface block replaced by this choice as the map's own set (Design 1), turned
-to view `rot`, the turn menu closed, FRAMES frames -> an FXA1 animation (fxtiles.encode) the
-3DS plays on its top screen (studio/fxprev.fxa, its key in fxprev.txt).
+The REAL calculator draws it (user 2026-12-16: the PC build's preview "marche très rarement",
+its wet plane was never cut on Gariland or Orbonne), and on the 3DS the console's own emulator
+films it ("via l'émulateur qu'on a déjà codé sur 3DS", no PC round trip per choice):
 
-The route is made once per map and kept while the map's decisions other than its effects stay
-the same (x/fxprev/NNN, ~14 s); a film then takes ~1 s. Square-derived frames: x/ only.
+- Once per map (route(), ~45 s cold, kept while the map's decisions other than its effects
+  and the core stay the same): its Studio route (trial.route: views, tiles, descriptor, prefix
+  z) packed as a one-battle chapter against the built core, installed and walked on ti3ds-pc
+  to the player's first menu; the menu closed, every unit put off the map (vis: x >= MAP_W),
+  Design "the map's own set" -- x/fxprev/NNN/ti/ready.t3s. Then the plan: per kept view the
+  160x100 windows covering its picture, each one's camera measured, the battle's idle loop.
+- A film (tools/ti3ds/src/fxfilm.c, the same code on the PC host and the console): the choice
+  written as the descriptor's SURF_FX block straight into the archive (PAD bytes kept for it),
+  State.dbg_zone flipped so the layer is set up again from it, the battle frozen on its
+  KO-to-loot pause (State.morph_mask: no HUD, no cursor, the camera on unit 0, hidden), the
+  windows the choice can draw in filmed one after the other (FRAMES pictures each, one a game
+  frame), laid where they stand in the view; elsewhere and on the Studio's own units, its
+  picture. The PC asks ti3ds-pc (/fxfilm, the web client and the tests); the console films
+  itself from studio/fxprev/NNN/ (plan.txt, ready.t3s: push()).
+
+Square-derived frames and states: x/ only.
 """
 import hashlib
 import json
 import struct
-import subprocess
-import tempfile
+import threading
+import time
+import urllib.request
 from pathlib import Path
 
 import numpy as np
@@ -25,166 +38,174 @@ import mapstudio as ms
 FFT = Path(__file__).resolve().parent.parent
 CAMPAIGN = FFT / 'campaign'
 CACHE = FFT / 'x/fxprev'
-EXE = CACHE / 'fx_preview'
-FRAMES = 60                      # the film (70 ms a frame on the console: ~4 s loop)
-SETTLE = 24                      # frames after the last turn before filming
-TURN = 40                        # frames a quarter turn takes, with room
+FRAMES = 60                      # pictures a window: one a game frame (~70 ms on the console: ~4 s loop)
+SETTLE = (4, 10)                 # game frames a window waits (the layer set up again), the first one
+                                 # more: a turned view composes its scene over ~8 (measured on 77)
+PAD = 12288                      # the descriptor's room for SURF_FX (a falls block: 9 KB on Zirekile)
+MARGIN = 12                      # a tile counts in a window this far outside it (an effect stands up)
+GAP = 1000                       # a band left uncovered gets a window of its own from this many pixels
+                                 # (a seam a few pixels wide shows the picture: not worth 64 game frames)
+LOCK = threading.Lock()          # one route made at a time
+PLAN_VERSION = 3                 # bump when meta.json's plan changes shape
 
 
-def _exe():
-    deps = [CAMPAIGN / 'fx_preview.c', FFT / 'fft.c', CAMPAIGN / 'gariland.c', FFT / 'contour.h',
-            *FFT.glob('surface*.inc'), *FFT.glob('surface*.h')]
-    if not EXE.exists() or EXE.stat().st_mtime < max(d.stat().st_mtime for d in deps if d.exists()):
-        CACHE.mkdir(parents=True, exist_ok=True)
-        subprocess.run(['cc', '-std=gnu99', '-O1', '-w', '-DRT_DRAW_ROWS=100', '-DFFT_SURFACE', '-o', EXE,
-                        CAMPAIGN / 'fx_preview.c', ms.ROOT / 'runtime/core/rt_core.c',
-                        ms.ROOT / 'runtime/platform-sw/rt_sw.c'], check=True, cwd=CAMPAIGN)
-    return EXE
+def _tools():
+    import sys
+    for d in (FFT / 'tools', CAMPAIGN):
+        if str(d) not in sys.path:
+            sys.path.insert(0, str(d))
 
 
 def _key(m):
-    """What the route depends on: every decision in force but the effects, and the units."""
+    """What the route depends on: every decision in force but the effects, the units, and the
+    core the battle runs (a rebuilt engine films again)."""
+    import trial
     rec = ms.record(m)
-    d = {k: ms.decision(m, k) for k in rec['decisions'] if k not in ('fx_water', 'fx_weather')}
-    return hashlib.sha1(json.dumps([d, rec.get('units')], sort_keys=True, default=str).encode()).hexdigest()[:12]
+    d = {k: ms.decision(m, k) for k in rec['decisions'] if k not in ('fx_water', 'fx_weather', 'fx_base')}
+    core = hashlib.sha1(trial.CORE.read_bytes()).hexdigest() if trial.CORE.exists() else ''
+    return hashlib.sha1(json.dumps([d, rec.get('units'), core, PLAN_VERSION], sort_keys=True,
+                                   default=str).encode()).hexdigest()[:12]
+
+
+def _pad(data):
+    """The route's descriptor with SURF_FX pointing at PAD empty bytes (no effect: n 0), the
+    room a film's block is written into."""
+    import trial
+    _tools()
+    import chapter_desc
+    import surface_data
+    body, surface = surface_data.detach_descriptor((data / 'ffzd.bin').read_bytes())
+    body = bytearray(body)
+    at = 4 + 2 * chapter_desc.FIELDS.index('SURF_FX')
+    old = struct.unpack_from('>H', body, at)[0]
+    if old:
+        del body[old:]                   # the block is the descriptor body's last part (trial.descriptor)
+    body += bytes(len(body) & 1)
+    struct.pack_into('>H', body, at, len(body))
+    body += bytes(PAD)
+    trial.to_89y(data, 'ffzd', surface_data.attach_descriptor(bytes(body), surface))
+    return bytes(body[:16])              # its head: found in the archive by these bytes
+
+
+def folder(m):
+    return CACHE / ('%03d' % m) / 'ti'
 
 
 def route(m):
-    """x/fxprev/NNN/route: the map's route files, named as Gariland's (ffgv0.. ffga ffgi ffgd)."""
+    """x/fxprev/NNN/ti: map m's battle on ti3ds-pc ready to film (ready.t3s) and meta.json: the
+    descriptor's Flash address, SURF_FX's offset, State's fields, the views and their windows,
+    the idle loop."""
     import trial
-    out = CACHE / ('%03d' % m)
-    r, key = out / 'route', _key(m)
-    if (out / 'key').exists() and (out / 'key').read_text() == key:
-        return r
-    r.mkdir(parents=True, exist_ok=True)
-    for f in r.iterdir():
-        f.unlink()
-    with trial.LOCK:
-        trial.route(m, r, 'claude', prefix='g', record=False)
-    (out / 'key').write_text(key)
-    return r
+    out = folder(m)
+    key = _key(m)
+    with LOCK:
+        meta = out / 'meta.json'
+        if meta.exists():
+            d = json.loads(meta.read_text())
+            if d['key'] == key and (out / 'ready.t3s').exists():
+                return d
+        out.mkdir(parents=True, exist_ok=True)
+        for f in out.rglob('*'):
+            if f.is_file():
+                f.unlink()
+        data = out / 'data'
+        data.mkdir(exist_ok=True)
+        with trial.LOCK:
+            trial.route(m, data, 'claude', prefix=trial.PREFIX, record=False)
+        head = _pad(data)
+        keep = trial.kept(m)
+        chapter, _ = trial.package(m, out, keep)
+        d = _battle(m, out, chapter, head, keep)
+        d['key'] = key
+        meta.write_text(json.dumps(d))
+        return d
 
 
-def _data(m, tmp, water, weather):
-    """The battle's data folder: the chapter's files, the route's over Gariland's, the
-    descriptor's surface block this choice (no pool: the map's own set is drawn)."""
-    import sys
-    sys.path[:0] = [str(FFT / 'tools'), str(CAMPAIGN)]
-    import surface_data
-    import surface_fx
+def _battle(m, out, chapter, head, keep):
+    """Installed, walked to the battle, then to the player's first menu, closed; the units off
+    the map, Design 1 (the map's own set): ready.t3s; then the plan measured on it."""
+    import trial
+    _tools()
     import chapter_desc
-    from chapter_resources import contour_tail
-    import band_views
-    for origin in (FFT / 'opening/data', CAMPAIGN / 'data'):
-        for src in origin.glob('*.bin'):
-            p = tmp / src.name
-            if p.exists() or p.is_symlink():
-                p.unlink()
-            p.symlink_to(src.resolve())
-    r = route(m)
-    for src in r.glob('*.bin'):
-        p = tmp / src.name
-        if p.exists() or p.is_symlink():
-            p.unlink()
-        raw = src.read_bytes()
-        if src.name == 'ffgv0.bin' and not contour_tail(raw)[1]:
-            raw = band_views.with_tail(raw, contour_tail((CAMPAIGN / 'data/ffgv0.bin').read_bytes())[1])
-        if src.name == 'ffgd.bin':
-            body, surface = surface_data.detach_descriptor(raw)
-            body = bytearray(body)
-            at = 4 + 2 * chapter_desc.FIELDS.index('SURF_FX')
-            nx, nz = (struct.unpack_from('>H', body, 4 + 2 * chapter_desc.FIELDS.index(k))[0] for k in ('MAP_W', 'MAP_H'))
-            old = struct.unpack_from('>H', body, at)[0]
-            if old:
-                del body[old:]               # the block is the descriptor body's last part (trial.descriptor)
-            blk = surface_fx.effects_block(m, water, weather, nx, nz, [])
-            struct.pack_into('>H', body, at, 0)
-            if blk:
-                body += bytes(len(body) & 1)
-                struct.pack_into('>H', body, at, len(body))
-                body += blk
-            raw = surface_data.attach_descriptor(bytes(body), surface)
-        p.write_bytes(raw)
+    import ti3ds_fft as t3
+    import ti3ds_ram
+    installed = out / 'installed.t3s'
+    t3.install(str(trial.CORE), str(chapter), installed)
+    starts, events, last = ti3ds_ram.walk(installed, ti3ds_ram.battles(json.loads((out / 'trial.json').read_text())),
+                                          out, 'fxprev')
+    if not starts:
+        raise RuntimeError('map %d: the battle never started (%d bytes free, largest block %d) %s'
+                           % (m, last['free'], last['max_block'], events[-3:]))
+    emu = t3.Emu.start(str(starts[0][0]))
+    try:
+        flash = emu.mem(0x800000, 0x400000)
+        i = flash.find(head)
+        if i < 0 or flash.find(head, i + 1) >= 0:
+            raise RuntimeError('map %d: the descriptor is not once in the archive' % m)
+        surf = struct.unpack_from('>H', flash, i + 4 + 2 * chapter_desc.FIELDS.index('SURF_FX'))[0]
+        if emu.find_state() is None:
+            raise RuntimeError('map %d: no battle State' % m)
+        emu.watch_fft()
+        emu.until('banner', 'eq', 0, max=900)
+        for _ in range(1200):            # the first menu the PLAYER drives (the AI's turns first)
+            if emu.read('mode') == t3.mode('MENU') and emu.read('ai') == t3.ai('OFF'):
+                break
+            emu.frames(10)
+        else:
+            raise RuntimeError('map %d: no player menu' % m)
+        sc = emu.read('scenery')
+        emu.post('/mem?addr=%d' % emu.addr('scenery'), bytes([(sc & 0x1F) | 1 << 5]))   # Design: the map's own
+        emu.post('/mem?addr=%d' % emu.addr('fx_opt'), bytes([0]))
+        emu.keys('ESC', gap=10)          # the menu closed (M_BROWSE)
+        L = emu.L
+        for u in range(L['UNITS']):      # off the map: never drawn (fft.c vis), the Studio's own stay
+            emu.post('/mem?addr=%d' % (emu.addr('unit') + u * L['Unit'] + L['Unit__x']), b'\xff')
+        emu.frames(20)
+        emu.save(out / 'ready.t3s')
+        d = dict(desc=0x800000 + i, surf=surf, pad=PAD, keep=keep, fields=_fields(emu),
+                 idle=_idle(emu), views={})
+        for rot in keep:
+            d['views'][str(rot)] = _windows(m, rot, emu, d['fields'])
+    finally:
+        emu.stop()
+    for f in [installed] + [s for s, _ in starts]:
+        Path(f).unlink(missing_ok=True)
+    return d
 
 
-def _run(tmp, keys, frames, first, at=None):
-    (tmp / 'p.keys').write_text(keys)
-    out = subprocess.run([str(_exe()), 'p.keys', str(frames), str(first), str(tmp / 'f%03d.png')]
-                         + (['%d,%d' % at] if at else []), cwd=tmp, capture_output=True, text=True)
-    if out.returncode:
-        raise RuntimeError('fx_preview: exit %d %s' % (out.returncode, out.stdout + out.stderr))
-    return out.stdout
+def _fields(emu):
+    """State's address, the fields a film touches, the unit table."""
+    L = emu.L
+    st = emu.addr('tick') - L['State__tick']
+    f = {k: L['State__' + k] for k in ('tick', 'camx', 'rot', 'dbg_zone', 'morph_mask', 'morph_t', 'unit')}
+    return dict(state=st, f=f, units=[L['UNITS'], L['Unit'], L['Unit__x'], L['Unit__z'], L['Unit__status_flags']])
 
 
-def start_rot(m):
-    """The view the battle opens on (the descriptor's), read once per route."""
-    f = CACHE / ('%03d' % m) / 'rot'
-    route(m)
-    if f.exists() and f.stat().st_mtime >= (CACHE / ('%03d' % m) / 'key').stat().st_mtime:
-        return int(f.read_text())
-    with tempfile.TemporaryDirectory(prefix='fxprev-') as t:
-        t = Path(t)
-        _data(m, t, [], [])
-        rot = int(_run(t, '0\n', 2, 99).split()[2])
-    f.write_text(str(rot))
-    return rot
+def _freeze(emu, F, rot, ax, az):
+    """The KO-to-loot pause on unit 0 at tile (ax, az), hidden (airborne), view rot."""
+    st, f = F['state'], F['f']
+    u = st + f['unit']
+    put = lambda a, b: emu.post('/mem?addr=%d' % a, bytes(b))
+    put(st + f['rot'], [rot])
+    put(u + F['units'][2], [ax]); put(u + F['units'][3], [az])
+    fl = emu.mem(u + F['units'][4], 1)[0]
+    put(u + F['units'][4], [fl | 128])
+    put(st + f['morph_mask'], [0, 1]); put(st + f['morph_t'], [0])
 
 
-def water_middle(m):
-    """The water tile nearest the middle of the map's water (x, z), or None."""
-    import effects as fx
-    g = ms.geometry(m)
-    _, wet, _, _ = fx.heights(m)
-    cells = [(c % g['nx'], c // g['nx']) for c in range(g['nx'] * g['nz']) if wet[c]]
-    if not cells:
-        return None
-    mx, mz = sum(x for x, _ in cells) / len(cells), sum(z for _, z in cells) / len(cells)
-    return min(cells, key=lambda c: (c[0] - mx) ** 2 + (c[1] - mz) ** 2)
-
-
-class Frames(list):
-    """The frames, and `cam`: where the 160x100 window stands in the view (st.camx, camy)."""
-    cam = (0, 0)
-
-
-def frames(m, rot, water, weather, cursor=None):
-    """FRAMES 160x100 arrays of 0..3 (0 white): the battle on view rot with this choice, the
-    cursor (the camera) on the map's water middle, or on `cursor` (False: left where the
-    battle puts it). 'base' (the map's glints, tds.BASE_FX) needs nothing: the engine draws
-    them when no water layer replaces them."""
-    from PIL import Image
-    water = [i for i in water if i != 'base']
-    turns = (rot - start_rot(m)) % 4         # F5 turns one way: measured below (TURN_STEP)
-    turns = (turns * TURN_STEP) % 4
-    keys = ['6 ESC', '7'] + ['%d F5\n%d' % (12 + TURN * k, 13 + TURN * k) for k in range(turns)]
-    first = 12 + TURN * turns + SETTLE
-    with tempfile.TemporaryDirectory(prefix='fxprev-') as t:
-        t = Path(t)
-        _data(m, t, water, weather)
-        # one framing per map and view, whatever the choice: the water's middle when it has water
-        said = _run(t, '\n'.join(keys) + '\n', first + FRAMES, first, cursor if cursor is not None else water_middle(m))
-        out = Frames()
-        out.cam = tuple(int(v) for v in said.split()[-2:])   # the camera: the film's place in the view
-        for k in range(FRAMES):
-            a = np.asarray(Image.open(t / ('f%03d.png' % k)).convert('L'), dtype=np.int16)[:100, :160]
-            lv = np.array([216, 152, 88, 24])             # the PC's greys, white first
-            out.append(np.abs(a[..., None] - lv).argmin(-1).astype(np.uint8))
-    return out
-
-
-TURN_STEP = 1                    # F5: +1 view a press (measured 2026-12-14 on maps 22 and 56)
-
-
-BARE = {}                        # (map, route key, view, cursor) -> the battle with no effect and no glints
-
-
-def bare(m, rot, cursor=None):
-    """The same battle with nothing drawn on the water: 8, a baked bottom, draws nothing and
-    takes the glints away (surface.inc surf_dark). Kept per route, view and cursor."""
-    k = (m, _key(m), rot, cursor)
-    if k not in BARE:
-        BARE[k] = frames(m, rot, ['8'], [], cursor)
-    return BARE[k]
+def _camera(emu, F, rot, ax, az):
+    """Where the camera settles with the pause's unit on tile (ax, az) of view rot."""
+    _freeze(emu, F, rot, ax, az)
+    at = F['state'] + F['f']['camx']
+    c0 = None
+    for _ in range(40):
+        emu.frames(4)
+        emu.post('/mem?addr=%d' % (F['state'] + F['f']['morph_t']), b'\x00')
+        c = struct.unpack('>hh', emu.mem(at, 4))
+        if c == c0:
+            return c
+        c0 = c
+    raise RuntimeError('the camera never settles (tile %d,%d view %d)' % (ax, az, rot))
 
 
 def _quantised(m, rot, units=True):
@@ -194,123 +215,316 @@ def _quantised(m, rot, units=True):
     return np.abs(g[..., None] - np.array([255, 170, 85, 0])).argmin(-1).astype(np.uint8)
 
 
-def windows(m, rot):
-    """The cursor tiles whose 160x100 camera windows cover the view's picture (user
-    2026-12-15: the preview covered only the water's middle): the camera follows the cursor
-    and stops at the view's edges, so the corners' windows are asked for -- the tile whose
-    projection lies nearest each window's middle -- and each one's camera is measured on the
-    bare battle (0.2 s a film). Then a tile for any band left uncovered. Kept per route."""
-    f = CACHE / ('%03d' % m) / ('win%d.json' % rot)
-    key = _key(m)
-    if f.exists():
-        d = json.loads(f.read_text())
-        if d['key'] == key:
-            return [(tuple(c), tuple(w)) for c, w in d['win']]
-    h, w = ms.picture(m, 'ti', rot).shape[:2]
+def _tiles(m):
     g = ms.geometry(m)
-    tiles = [(x, z) for z in range(g['nz']) for x in range(g['nx'])]
+    return g['nx'], g['nz'], [(x, z) for z in range(g['nz']) for x in range(g['nx'])]
+
+
+def _windows(m, rot, emu, F):
+    """The 160x100 windows covering view rot's picture: the camera follows the pause's unit and
+    stops at the view's edges, so a grid over the picture's drawn part is asked for -- the tile
+    whose projection lies nearest each window's middle -- and each one's camera measured. Then
+    a tile for any band left uncovered. Per window the tiles it shows (MARGIN): a film skips
+    the windows its choice cannot draw in."""
+    pic = _quantised(m, rot)
+    h, w = pic.shape
+    ys, xs = np.nonzero(pic)
+    bx0, bx1, by0, by1 = (xs.min(), xs.max() + 1, ys.min(), ys.max() + 1) if len(xs) else (0, w, 0, h)
+    nx, nz, tiles = _tiles(m)
     proj = {t: ms.project(m, rot, t[0] + .5, t[1] + .5, ms.tile(m, *t)['h']) for t in tiles}
 
-    def nearest(px, py):
-        return min(tiles, key=lambda t: (proj[t][0] - px) ** 2 + (proj[t][1] - py) ** 2)
+    def spread(a0, a1, size, total):
+        k = max(1, -(-(a1 - a0) // size))
+        hi = min(max(a1 - size, a0), total - size)
+        return sorted({int(round(a0 + (hi - a0) * i / max(k - 1, 1))) for i in range(k)})
     out, cover = [], np.zeros((h, w), bool)
 
-    def take(t):
-        if any(c == t for c, _ in out):
+    def take(px, py):
+        best = None
+        for t in sorted(tiles, key=lambda t: (proj[t][0] - px) ** 2 + (proj[t][1] - py) ** 2)[:3]:
+            cam = _camera(emu, F, rot, *t)
+            d = (cam[0] + 80 - px) ** 2 + (cam[1] + 50 - py) ** 2
+            if best is None or d < best[0]:
+                best = (d, t, cam)
+        _, t, cam = best
+        if any(c == list(cam) for _, c in out):
             return
-        cam = bare(m, rot, t).cam
-        if any(c2 == cam for _, c2 in out):
-            return
-        out.append((t, cam))
+        out.append((list(t), list(cam)))
         cover[max(cam[1], 0):max(cam[1] + 100, 0), max(cam[0], 0):max(cam[0] + 160, 0)] = True
-    xs = sorted({0, max(w - 160, 0)} | set(range(160, w - 160, 160)))
-    ys = sorted({0, max(h - 100, 0)} | set(range(100, h - 100, 100)))
-    for y in ys:
-        for x in xs:
-            take(nearest(x + 80, y + 56))
-    for _ in range(4):                   # what the corners left: aim at its middle
-        miss = np.argwhere(~cover)
-        if not len(miss):
+    for y in spread(by0, by1, 100, h):
+        for x in spread(bx0, bx1, 160, w):
+            take(x + 80, y + 50)
+    # what the grid left that a camera can reach (it stops short of the view's edges): aim at
+    # its middle, while that uncovers something
+    cams = np.array([c for _, c in out])
+    rx0, ry0 = max(bx0, cams[:, 0].min()), max(by0, cams[:, 1].min())
+    rx1, ry1 = min(bx1, cams[:, 0].max() + 160), min(by1, cams[:, 1].max() + 100)
+    for _ in range(4):
+        miss = np.argwhere(~cover[ry0:ry1, rx0:rx1])
+        if len(miss) < GAP:
             break
         cy, cx = miss.mean(0)
-        take(nearest(cx, cy + 6))
-    f.write_text(json.dumps(dict(key=key, win=out)))
-    return out
+        n = len(out)
+        before = cover.sum()
+        take(cx + rx0, cy + ry0)
+        if len(out) == n or cover.sum() - before < GAP:
+            if len(out) > n and cover.sum() - before < GAP:
+                out.pop()
+            break
+    wins = []
+    for t, cam in out:
+        sees = [c for c, (x, z) in enumerate(tiles)
+                if cam[0] - MARGIN <= proj[(x, z)][0] < cam[0] + 160 + MARGIN
+                and cam[1] - MARGIN <= proj[(x, z)][1] < cam[1] + 100 + MARGIN]
+        wins.append(dict(anchor=t, cam=cam, tiles=_bits(sees, nx * nz)))
+    keep = pic != _quantised(m, rot, False)  # the Studio's own units stay in front (user 2026-12-15)
+    runs = []
+    for y in range(h):
+        row = np.flatnonzero(keep[y])
+        if len(row):
+            starts = np.flatnonzero(np.diff(np.r_[-2, row]) > 1)
+            ends = np.r_[starts[1:], len(row)]
+            runs += [[y, int(row[a]), int(row[b - 1] - row[a] + 1)] for a, b in zip(starts, ends)]
+    return dict(w=w, h=h, windows=wins, units=runs)
 
 
-def overlay(m, rot, water, weather):
-    """The choice as it shows on the Studio's TI picture (user 2026-12-14: back on the main
-    screen, "les effets sélectionnés qui run"), over the whole view (2026-12-15): each window
-    the engine films (windows) gives its pixels where the effects (and glints) change its own
-    bare battle -- no plate, no cursor, no breathing units --, the picture's own elsewhere and
-    on the picture's units.
-    The frames are the picture's size; `cam` (0, 0)."""
-    from concurrent.futures import ThreadPoolExecutor
+def _bits(cells, n):
+    out = bytearray((n + 7) // 8)
+    for c in cells:
+        out[c >> 3] |= 0x80 >> (c & 7)
+    return out.hex()
+
+
+def _idle(emu):
+    """The battle's idle loop (GrayWaitNSwitches: a counter the grey interrupt bumps, polled):
+    the hottest RAM address in a frozen second, inside a short loop closed by a backward Bcc.s.
+    [lo, hi, its code] or None."""
+    emu.post('/mem?addr=%d' % emu.addr('morph_mask'), b'\x00\x01')
+    emu.post('/profile?on=1'); emu.frames(60); emu.post('/profile?on=0')
+    d = json.loads(emu.get_raw('/profile'))
+    emu.post('/profile?free=1')
+    ram = sorted(d['ram'], key=lambda a: -a[1])
+    if not ram or ram[0][1] < d['total'] // 20:
+        return None
+    a = ram[0][0]
+    code = emu.mem(a - 16, 48)
+    for o in range(16, 32, 2):           # Bcc.s with a negative byte displacement back to <= a
+        op, disp = code[o], code[o + 1]
+        if op & 0xF0 == 0x60 and op != 0x61 and disp >= 0x80 and disp != 0xFF:
+            target = a - 16 + o + 2 - (256 - disp)
+            if a - 12 <= target <= a:
+                lo, hi = target, a - 16 + o
+                return [lo, hi, code[lo - (a - 16):hi + 2 - (a - 16)].hex()]
+    return None
+
+
+def _cat():
+    """The catalogue: id, number, a water layer (replaces the glints), a falls effect."""
+    _tools()
+    import surface_fx
+    import tds
+    import effects as fx
+    water = {i[0] for i in fx.WATER}
+    return [(i, k, int(i in water and tds.is_layer(i)), int(i in surface_fx.FALLS))
+            for k, i in enumerate(surface_fx.catalogue())]
+
+
+def effect_lines(m, spots=None, keep=None):
+    """The plan's lines that make the effects block (fxfilm.c fxfilm_block, the same bytes as
+    surface_fx.effects_block): the catalogue, the zones' and the water's tile bits, the spot
+    effects' cells (`spots` {id: [cell...]}, default: where the Studio places each), the falls."""
+    import effects as fx
+    _tools()
+    import surface_fx
+    nx, nz, tiles = _tiles(m)
+    hs, wet, lo, hi = fx.heights(m)
+    L = ['grid %d %d' % (nx, nz)] + ['cat %s %d %d %d' % c for c in _cat()]
+    L += ['zone 1 ' + _bits([c for c in range(nx * nz) if hs[c] <= lo], nx * nz),
+          'zone 2 ' + _bits([c for c in range(nx * nz) if hs[c] >= hi], nx * nz),
+          'wet ' + _bits([c for c in range(nx * nz) if wet[c]], nx * nz)]
+    if spots is None:
+        spots = {}
+        for i, e in fx.BY_ID['fx_weather'].items():
+            if e['kind'] == 'spot':
+                p = fx._placed(m, i)
+                if p:
+                    spots[i] = [z * nx + x for x, z in p['tiles']]
+    L += ['spot %s %s' % (i, ' '.join(map(str, c))) for i, c in spots.items() if c]
+    fb = surface_fx.falls_block(m, keep or ms.decision(m, 'orientations') or [0, 1, 2, 3])
+    if fb:
+        L.append('falls ' + fb.hex())
+    return L
+
+
+def plan(m, spots=None):
+    """fxfilm.c's plan text for map m (route() made): `spots` {id: [cell...]} for the spot
+    effects (default: each one's tiles as the Studio places it)."""
+    d = route(m)
+    F = d['fields']
+    L = ['FXP1', 'key %s' % d['key'], 'state studio/fxprev/%03d/ready.t3s' % m,
+         'desc %d %d %d' % (d['desc'], d['surf'], d['pad']), 'field state %d' % F['state']]
+    L += ['field %s %d' % kv for kv in F['f'].items()]
+    L += ['units %d %d %d %d %d' % tuple(F['units']), 'settle %d %d' % SETTLE]
+    L += effect_lines(m, spots, d['keep'])
+    if d['idle']:
+        L.append('idle %d %d %s' % tuple(d['idle']))
+    for rot in d['keep']:
+        v = d['views'][str(rot)]
+        L.append('view %d %d %d' % (rot, v['w'], v['h']))
+        for x in v['windows']:
+            L.append('win %d %d %d %d %d %d %d %s' % (rot, *x['anchor'], *x['cam'], *x['cam'], x['tiles']))
+        L += ['unit %d %d %d %d' % (rot, *r) for r in v['units']]
+    return '\n'.join(L) + '\n'
+
+
+_FNV = {}
+
+
+def _fnv(path):
+    """FNV-1a of a file (the console's ?hash=1), kept per path and mtime (~2 s for a state)."""
+    k = (str(path), path.stat().st_mtime_ns)
+    if k not in _FNV:
+        h = 0x811C9DC5
+        for c in path.read_bytes():
+            h = (h ^ c) * 0x01000193 & 0xFFFFFFFF
+        _FNV[k] = h
+    return _FNV[k]
+
+
+def push(m, host, token):
+    """The console films map m's choices itself from now on: its battle (ready.t3s) and plan
+    (plan.txt, last) in studio/fxprev/NNN/, each sent only when the console's differs. Bytes
+    sent."""
+    import tds
+    d = route(m)
+    text = plan(m).encode()
+    base = '/fs/studio/fxprev/%03d/' % m
+    st, body = tds.req(host, token, 'GET', base + 'plan.txt')
+    if st == 200 and body == text:
+        return 0
+    sent = 0
+    f = folder(m) / 'ready.t3s'
+    st, body = tds.req(host, token, 'GET', base + 'ready.t3s?hash=1')
+    have = json.loads(body) if st == 200 else {}
+    if have.get('size') != f.stat().st_size or int(have.get('fnv', '0'), 16) != _fnv(f):
+        state = f.read_bytes()
+        st, body = tds.req(host, token, 'PUT', base + 'ready.t3s', state, timeout=300)
+        if st != 200:
+            raise RuntimeError('PUT %sready.t3s: HTTP %d %s' % (base, st, body[:200]))
+        sent += len(state)
+    st, body = tds.req(host, token, 'PUT', base + 'plan.txt', text)
+    if st != 200:
+        raise RuntimeError('PUT %splan.txt: HTTP %d %s' % (base, st, body[:200]))
+    return sent + len(text)
+
+
+def choice(water, weather):
+    """The film's query strings of a choice: water ids ('base': the glints wanted) and weather
+    picks ({id, zone} or {id, tiles}: a spot one, its tiles the plan's)."""
+    ws = ','.join(str(i) for i in water)
+    ts = ','.join(str(e['id']) + (':' + e['zone'] if e.get('zone') and e['zone'] != 'all' else '') for e in weather)
+    return ws, ts
+
+
+class Film:
+    """A whole-view film: frames (n x h x w of 0..3, 0 white), cov (h x w, True where the engine
+    drew), and what it cost (emulated frames, idle cycles skipped, seconds)."""
+
+
+def view(m, rot, water, weather, frames=FRAMES, idle=True):
+    """Map m's view rot with this choice, filmed by fxfilm.c on ti3ds-pc."""
+    _tools()
+    import ti3ds_fft as t3
+    d = route(m)
+    if rot not in d['keep']:
+        raise ValueError('map %d: view %d is not kept' % (m, rot))
+    text = plan(m, {e['id']: [z * ms.geometry(m)['nx'] + x for x, z in e['tiles']]
+                    for e in weather if 'tiles' in e} or None)
+    if not idle:
+        text = '\n'.join(l for l in text.split('\n') if not l.startswith('idle ')) + '\n'
+    ws, ts = choice(water, weather)
+    emu = t3.Emu.start(str(folder(m) / 'ready.t3s'))
+    try:
+        emu.datasheet(False)             # the console's timings (TiEmu's): the same frames
+        t = time.time()
+        q = '/fxfilm?rot=%d&frames=%d&water=%s&weather=%s' % (rot, frames, urllib.request.quote(ws), urllib.request.quote(ts))
+        r = urllib.request.urlopen(urllib.request.Request('http://%s%s' % (emu.host, q), data=text.encode(), method='POST'),
+                                   timeout=600)
+        raw = r.read()
+        took = time.time() - t
+    finally:
+        emu.stop()
+    return decode(raw, took)
+
+
+def decode(raw, took=0):
+    if raw[:4] != b'FXF1':
+        raise RuntimeError('fxfilm: %s' % raw[:200])
+    w, h, n = struct.unpack_from('<3H', raw, 4)
+    fs, cs = n * w * h // 4, (w * h + 7) // 8
+    q = np.frombuffer(raw, np.uint8, fs, 10).reshape(n, h, w // 4)
+    f = Film()
+    f.frames = np.stack([q >> 6, q >> 4 & 3, q >> 2 & 3, q & 3], -1).reshape(n, h, w)
+    f.cov = np.unpackbits(np.frombuffer(raw, np.uint8, cs, 10 + fs))[:w * h].reshape(h, w).astype(bool)
+    f.emulated, f.idle_mcycles = struct.unpack_from('<2I', raw, 10 + fs + cs + 4)
+    f.seconds = took
+    return f
+
+
+def overlay(m, rot, water, weather, frames=FRAMES):
+    """The choice as it shows on the Studio's TI picture: the engine's pixels where a window
+    was filmed (no plate, no cursor, no units of its own), the picture's elsewhere and on its
+    units. The frames are the picture's size (four-pixel aligned)."""
+    f = view(m, rot, water, weather, frames)
     pic = _quantised(m, rot)
-    keep = pic != _quantised(m, rot, False)  # the Studio's own units stay in front (user 2026-12-15:
-    wins = windows(m, rot)                   # the effects drawn round the engine's units covered them)
-    with ThreadPoolExecutor(len(wins)) as ex:
-        films = list(ex.map(lambda wc: frames(m, rot, water, weather, wc[0]), wins))
-    out = Frames(pic.copy() for _ in range(FRAMES))
-    h, w = pic.shape
-    for (cur, cam), fr in zip(wins, films):
-        b = bare(m, rot, cur)
-        cx, cy = fr.cam
-        x0, y0 = max(cx, 0), max(cy, 0)
-        x1, y1 = min(cx + 160, w), min(cy + 100, h)
-        if x0 >= x1 or y0 >= y1:
-            continue
-        for o, a, c in zip(out, fr, b):
-            sa, sc = a[y0 - cy:y1 - cy, x0 - cx:x1 - cx], c[y0 - cy:y1 - cy, x0 - cx:x1 - cx]
-            reg, d = o[y0:y1, x0:x1], (sa != sc) & ~keep[y0:y1, x0:x1]
-            reg[d] = sa[d]
-    out.cam = (0, 0)
-    return out
+    h, w = f.frames.shape[1:]
+    out = np.repeat(pic[None, :h, :w], len(f.frames), 0)
+    out[:, f.cov] = f.frames[:, f.cov]
+    return out, f
 
 
 def film(m, rot, water, weather):
-    """The FXA1 animation of this choice on map m's whole view rot (fxtiles.encode), laid on
-    the Studio's picture (overlay), and its place in the view (0, 0)."""
+    """The FXA1 animation of this choice on map m's whole view rot (fxtiles.encode), and its
+    place in the view (0, 0)."""
     import fxtiles
-    fr = overlay(m, rot, water, weather)
-    w = fr[0].shape[1] & ~3              # (four pixels a byte)
-    fr2 = Frames(a[:, :w] for a in fr)
-    return fxtiles.encode(fr2, 70, (0, 0)), fr.cam
+    fr, _ = overlay(m, rot, water, weather)
+    return fxtiles.encode(list(fr), 70, (0, 0)), (0, 0)
 
 
 def key_of(m, rot, water, weather):
     """The preview's key: the console shows a film only for the choice it asked."""
-    return '%03d:%d:%s:%s' % (m, rot, ','.join(water), ','.join(
-        x['id'] + (':' + x['zone'] if x.get('zone') and x['zone'] != 'all' else '') for x in weather))
+    return '%03d:%d:%s:%s' % (m, rot, *choice(water, weather))
+
+
+# ---- the duos' and the glints' tiles (fxtiles.OUT), filmed on DUO_MAP's water ----
+
+DUO_MAP, DUO_ROT = 77, 2          # where the water tiles were drawn (fft-studio: combos.py 77 2)
 
 
 def _framed(m, rot, water, weather):
-    """The frames and the tile's crop where they differ from the same battle without effects
-    (the units breathe: the most-changing window would be theirs, fxtiles.crop)."""
+    """The frames of a 160x100 tile and its crop: the view cropped where the choice differs
+    from the same battle with nothing on the water (8, a baked bottom, takes the glints)."""
     import fxtiles
-    at = False if m == DUO_MAP else None     # the board's own camera: the single tiles' framing
-    fr = frames(m, rot, water, weather, at)
-    base = frames(m, rot, [], [], at)
-    d = sum((a != b).astype(np.int32) for a, b in zip(fr, base))
-    if not d.any():                  # baked effects draw nothing: the first one's single tile crop
-        for i in water + [x['id'] for x in weather]:
-            f = fxtiles.OUT / ('%s.fxa' % i)
-            if f.exists():
-                return fr, 70, tuple(struct.unpack_from('<2H', f.read_bytes(), 12))
-        return fr, 70, None
-    return fr, 70, fxtiles.crop_weights(d)
+    fr = view(m, rot, water, weather).frames
+    base = view(m, rot, ['8'], []).frames
+    d = (fr != base).sum(0)
+    h, w = d.shape
+    if not d.any():
+        y, x = (h - 100) // 2, (w - 160) // 2
+    else:                                # the 160x100 window of the most change
+        c = np.pad(d.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+        s = c[100:, 160:] - c[:-100, 160:] - c[100:, :-160] + c[:-100, :-160]
+        y, x = np.unravel_index(int(s.argmax()), s.shape)
+    x &= ~3
+    tile = [a[y:y + 100, x:x + 160] for a in fr]
+    dt = (np.array(tile) != base[:, y:y + 100, x:x + 160]).sum(0)
+    return tile, 70, fxtiles.crop_weights(dt) if dt.any() else None
 
 
 def base_tile():
-    """fxtiles.OUT/base.fxa: the map's glints alone (tds.BASE_FX), on DUO_MAP, cropped where
-    they are: against the same battle under a baked bottom (8 draws nothing, the glints go)."""
+    """fxtiles.OUT/base.fxa: the map's glints alone (tds.BASE_FX), on DUO_MAP."""
     import fxtiles
-    fr = frames(DUO_MAP, DUO_ROT, [], [], False)
-    d = sum((a != b).astype(np.int32) for a, b in zip(fr, frames(DUO_MAP, DUO_ROT, ['8'], [], False)))
-    (fxtiles.OUT / 'base.fxa').write_bytes(fxtiles.encode(fr, 70, fxtiles.crop_weights(d) if d.any() else None))
-
-
-DUO_MAP, DUO_ROT = 77, 2          # where the water tiles were drawn (fft-studio: combos.py 77 2)
+    (fxtiles.OUT / 'base.fxa').write_bytes(fxtiles.encode(*_framed(DUO_MAP, DUO_ROT, ['base'], [])))
 
 
 def duo_tiles(force=False, only=None):
@@ -326,8 +540,7 @@ def duo_tiles(force=False, only=None):
         if (f.exists() and not force) or (only and sid not in only):
             continue
         water = x['ids'] if x['menu'] == 'fx_water' else []
-        weather = [] if water else [dict(id=i, zone=fx.ZONE_OF.get(i, 'all')) if fx.BY_ID['fx_weather'][i]['kind'] != 'spot'
-                                    else dict(id=i, tiles=(fx._placed(DUO_MAP, i) or {}).get('tiles') or []) for i in x['ids']]
+        weather = [] if water else [fx._placed(DUO_MAP, i) or dict(id=i, zone='all') for i in x['ids']]
         fxtiles.OUT.mkdir(parents=True, exist_ok=True)
         f.write_bytes(fxtiles.encode(*_framed(DUO_MAP, DUO_ROT, water, weather)))
         made.append(sid)
@@ -342,11 +555,17 @@ if __name__ == '__main__':
         sys.exit(0)
     m, rot = int(sys.argv[1]), int(sys.argv[2])
     w = [i for i in (sys.argv[3] if len(sys.argv) > 3 else '').split(',') if i]
-    t = [dict(id=i.partition(':')[0], zone=i.partition(':')[2] or 'all') for i in (sys.argv[4] if len(sys.argv) > 4 else '').split(',') if i]
-    fr = frames(m, rot, w, t)
+    t = []
+    for i in filter(None, (sys.argv[4] if len(sys.argv) > 4 else '').split(',')):
+        import effects as fx
+        i, _, z = i.partition(':')
+        t.append(fx._placed(m, i) if fx.BY_ID['fx_weather'][i]['kind'] == 'spot' else dict(id=i, zone=z or 'all'))
+    fr, f = overlay(m, rot, w, t)
+    print('%d frames %dx%d, %d emulated frames, %d M idle cycles skipped, %.2f s on the PC'
+          % (len(fr), fr.shape[2], fr.shape[1], f.emulated, f.idle_mcycles, f.seconds))
     from PIL import Image
     g = np.array([255, 170, 85, 0], np.uint8)
-    imgs = [Image.fromarray(g[a]).resize((480, 300), Image.NEAREST) for a in fr]
+    imgs = [Image.fromarray(g[a]).resize((a.shape[1] * 3, a.shape[0] * 3), Image.NEAREST) for a in fr]
     out = Path(sys.argv[5] if len(sys.argv) > 5 else CACHE / 'preview.gif')
     imgs[0].save(out, save_all=True, append_images=imgs[1:], duration=70, loop=0, optimize=False)
-    print(out, 'start view', start_rot(m))
+    print(out)

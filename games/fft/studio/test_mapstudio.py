@@ -433,6 +433,17 @@ def main():
             and w['38']['zone'] == 'low' and w['48']['zone'] == 'all' and w['52b']['tiles'], 'the page\'s choice'
         sel = {e[2]: e[10] for e in (x.split('\t') for x in tds.fx_text(56).decode().splitlines() if x[0] == 'E')}
         assert [sel[i] for i in ('1', '24d', '38', '48', '52b', '3')] == list('112110'), 'and back in fx.txt'
+        if base:   # Vider takes the glints off too (user 2026-12-16): fx_base, and back
+            con.write('056-2-9.json', dict(type='fx', map=56, water='', weather='', **{'from': '3ds'}))
+            tds.pull()
+            assert ms.decision(56, 'fx_base') is False and tds.base_on(56, []) == 0, 'Vider: no glints'
+            E9 = {e[2]: e[10] for e in (x.split('\t') for x in tds.fx_text(56).decode().splitlines() if x[0] == 'E')}
+            assert E9['base'] == '0', 'and fx.txt says so'
+            con.write('056-2-10.json', dict(type='fx', map=56, water='base', weather='', **{'from': '3ds'}))
+            tds.pull()
+            assert ms.decision(56, 'fx_base') is True and tds.base_on(56, []) == 1, 'the glints back'
+            con.write('056-2-11.json', dict(type='fx', map=56, water='1,24d', weather='38:low,52b,48', **{'from': '3ds'}))
+            tds.pull()
         fx.propose(56, [dict(name='Sobre', water=['15b'], weather=[])], 'claude')
         P = [x.split('\t') for x in tds.fx_text(56).decode().splitlines() if x[0] == 'P']
         assert P[0][1] == 'Sobre' and P[0][4][[e[2] for e in E].index('15b')] == '1' and P[0][4].count('1') == 1 + base   # (a point: the glints stay)

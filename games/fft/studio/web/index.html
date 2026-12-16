@@ -991,10 +991,11 @@ function Effects({m, r, v, decide, after}) {
   const LIGHTT = `Allégé pendant le scroll, découpé par ses cases d'eau : écailles et caustiques une ligne sur deux (348-352k), particules une sur deux à six (342-358k), vent et neige une rafale sur deux ou trois (335-351k), mesuré sur la TI à Gariland ; entier quand la caméra s'arrête.`;
   const held = [...cat.menus.fx_water.filter(e => e.held && W.includes(e.id)), ...cat.menus.fx_weather.filter(e => e.held && curT(e.id))];
   // the map's glints as a choice of their own (user 2026-12-14, as on the 3DS: « Reflets de base »):
-  // on while no water layer is chosen; ticking them takes the layers off, a layer replaces them
+  // a layer replaces them, ticking them takes the layers off; without a layer they can be taken
+  // off too (decision fx_base, user 2026-12-16: the map ships without glints)
   const isLayer = id => { const e = cat.menus.fx_water.find(x => x.id === id); return !!e && (e.slot === 'bottom' || e.slot === 'surface'); };
-  const baseOn = !!pr.glints && !W.some(isLayer);
-  const BASET = `Les reflets blancs de l'eau de la carte, déjà payés par le combat (0k). Un fond ou une surface (écailles, caustiques, galets, nuages…) les remplace ; les petits effets (poissons, ronds, feuilles) les gardent. Les cocher retire les couches choisies.`;
+  const baseOn = !!pr.glints && !W.some(isLayer) && r.decisions.fx_base?.value !== false;
+  const BASET = `Les reflets blancs de l'eau de la carte, déjà payés par le combat (0k). Un fond ou une surface (écailles, caustiques, galets, nuages…) les remplace ; les petits effets (poissons, ronds, feuilles) les gardent. Les cocher retire les couches choisies ; les décocher sans couche fait partir la carte sans reflets.`;
   const WHYT = `Déconseillé sur cette carte (catégories d'effets : ciel ouvert, jour ou nuit, eau calme ou courante, arbres, ville), mais toujours possible : coche-le si tu le veux. Les propositions automatiques l'écartent seulement s'il contredit la carte (ciel sous un toit, lune de jour, soleil de nuit, courant sur une mare).`;
   const why = (menu, e) => ((pr.advice || {})[menu] || {})[e.id];
   // excluded on this map (user 2026-12-16): the battle-start draw and the proposals never take them
@@ -1031,8 +1032,9 @@ function Effects({m, r, v, decide, after}) {
       <select value=${String(!!r.decisions.indoor?.value)} onChange=${e => decide('indoor', e.target.value === 'true')}>${OPTS.indoor.map(([o, l]) => html`<option value=${String(o)}>${l}</option>`)}</select></div>`}
     <div class="row">${allBtn}<span class="muted">${all ? 'tous les effets, les cohérents d\'abord' : `les effets cohérents avec cette carte (${coh.size}) et ceux choisis`}</span></div>
     ${head('fx_water', `Eau (${W.length})`, !pr.animated ? html` <span class="muted">eau ${r.decisions.water?.value} : ne comptent pas</span>` : v.water_tiles ? '' : html` <span class="muted">pas d'eau sur cette carte</span>`)}
-    ${open.fx_water && pr.glints && html`<div class="fxrow ${baseOn ? 'on' : ''}" title=${BASET}><label><input type="checkbox" checked=${baseOn} disabled=${baseOn} onChange=${() => decide('fx_water', W.filter(x => !isLayer(x)))}/>
-      <span class="fxid">—</span> Reflets de base</label><span class="muted">0k · ${baseOn ? 'actifs : une couche les remplace' : 'remplacés par ' + W.filter(isLayer).join(', ')}</span></div>`}
+    ${open.fx_water && pr.glints && html`<div class="fxrow ${baseOn ? 'on' : ''}" title=${BASET}><label><input type="checkbox" checked=${baseOn} onChange=${() => baseOn ? decide('fx_base', false)
+        : decide('fx_water', W.filter(x => !isLayer(x))).then(() => decide('fx_base', true))}/>
+      <span class="fxid">—</span> Reflets de base</label><span class="muted">0k · ${baseOn ? 'actifs : une couche les remplace' : W.some(isLayer) ? 'remplacés par ' + W.filter(isLayer).join(', ') : 'retirés : la carte part sans reflets'}</span></div>`}
     ${open.fx_water && exList('fx_water').length > 0 && html`<div class="fxexnote" title=${EXCLT}>⛔ <b>Exclus de cette carte (${exList('fx_water').length})</b> : ${exList('fx_water').map(e => e.id + ' ' + e.name.toLowerCase()).join(', ')}</div>`}
     ${open.fx_water && fam(cat.menus.fx_water, e => W.includes(e.id)).map(([f, list]) => html`<div class="fxfam"><div class="muted">${f}</div>${list.map(e => row('fx_water', e, W.includes(e.id)))}</div>`)}
     ${head('fx_weather', `Météo (${T.length + (wdec && wdec.value !== 'none' ? 1 : 0)})`, html` <span class="muted">placés dans une zone, pas partout</span>`)}

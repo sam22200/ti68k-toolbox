@@ -722,6 +722,8 @@ def seed(m):
                        note='guessed from its name (effects.INDOOR)', **art),
         'fx_water': dict(value=[], note='no effect: the Eau menu (studio/effects.py)', **art),
         'fx_weather': dict(value=[], note='no effect: the Météo menu (studio/effects.py)', **art),
+        'fx_base': dict(value=True, note="the map's glints (fft.c draw_glints) when no water layer replaces them",
+                        **art),
     }
     if m in SHIPPED:
         dec['weather']['value'] = 'rain' if m == 56 else 'none'
@@ -1073,6 +1075,8 @@ DECISIONS = {
     'indoor': (False, True),       # effects.py: an indoor map has no sky (clouds, rain, birds...)
     'fx_water': None,              # effects.py: the Eau menu, effect ids
     'fx_weather': None,            # effects.py: the Météo menu, {id, zone | tiles}
+    'fx_base': (False, True),      # the Eau menu's 'base' (tds.BASE_FX): False ships the map without
+                                   # its glints (trial.route: a dry WATER block; user 2026-12-16, Vider)
 }
 FX = ('fx_water', 'fx_weather')    # not coded on the TI yet: never "not applied"
 GEOMETRY = ('underside', 'crop', 'props_dropped')    # what extract.decision() reads (P1.1)
@@ -1287,7 +1291,7 @@ def verdict(m):
             add('orange', 'proposed', 'Décision « %s » proposée par %s : %s.' % (key, dd.get('author'), dd.get('value')),
                 [dict(label='Approuver', do='state', key=key, state='approved'),
                  dict(label='Rejeter', do='state', key=key, state='rejected')], key=key)
-        elif shipped and not dd.get('applied', True) and key not in FX + ('indoor',):
+        elif shipped and not dd.get('applied', True) and key not in FX + ('indoor', 'fx_base'):
             how = ('construite par apply le %s (x/studio/build), pas encore livrée : la livraison passe par '
                    'le make de la carte et le guard' % rec['built']['at'][:10]) if dd.get('built') else \
                 ('`fft-studio apply %d` la construit' % m)

@@ -33,8 +33,12 @@ F(Work,hud_ok) F(Work,win_k) F(Work,win_n) F(Work,win_m)
 F(Work,ring_style) F(Work,ring_y0) F(Work,ring_y1)
 /* the surface effects' draw options (Settings): a scripted run forces them (check_fx_limits.py) */
 F(State,fx_opt) F(State,scenery)
-/* ...and the DEBUG page's forced surface effect: a part copied in (check_fx_limits.py) */
-F(State,dbg_surf)
+/* ...and the DEBUG page's forced surface effect and its zone: a part copied in (check_fx_limits.py);
+   the zone also re-keys the layer after the Studio preview patches the descriptor (studio/fxprev.py) */
+F(State,dbg_surf) F(State,dbg_zone)
+/* the KO-to-loot freeze: the battle waits, no HUD nor cursor, the camera on that unit -- the
+   Studio's effect film (tools/ti3ds/src/fxfilm.c) holds it to frame a window */
+F(State,morph_mask) F(State,morph_t)
 /* a unit's deferred action (Charge, a spell's charge): a state made by RAM, B3's note */
 F(State,pending) S(Pending, sizeof st.pending[0])
 /* its command-state nibble (Charging 8): the charge star above the head, KCK_04 */
