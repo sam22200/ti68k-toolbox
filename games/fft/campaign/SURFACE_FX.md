@@ -279,7 +279,9 @@ rules read, stays the scenario's: the draw is the picture only.
   after the weather's own pick (first when there is none) comes a water effect that moves
   (`fxpick.moving`: the water menu's, not subtle, at least 5k; `SURF_PICK_MV`), and a set
   still without one (one pick under a weather) takes it last, when one fits. A map can
-  refuse an effect its places would call for (`effects.MAP_OFF`: Gariland's banners, 70). Rain or storm drawn without an effect bringing its own drops
+  refuse an effect its places would call for (`effects.MAP_OFF`: Gariland's banners, 70), and
+  `effects.DRAW_OFF` takes one out of every map's draw (15, the fast sparkle, and 52b, the
+  chimney smoke rated useless, 2026-12-16). Rain or storm drawn without an effect bringing its own drops
   (74, 66b) turns `rain.inc` on (`mod_entry` returns it, `SURF_RAINING()`); under the
   scenario's rain no block is kept for it. Tables: `surface_pick.h` (generated).
 - **The same draw in Python** (`studio/fxpick.py pick`): same generator, same order of
@@ -576,8 +578,8 @@ effect never fits those frames and animates at the menus only.
 
 `make -C games/fft/campaign fluidity-check` holds it (`check_fluidity.py`): Gariland on the
 shipped packages (ti3ds-pc), without a layer and with the catalogue's costliest draw a fixed
-Design makes that installs whole (`fx_worst.py`, forced from RAM: 24e+52b+62+65b, 77k of 77k,
-on the 2026-12-15 catalogue), each against its own numbers in `fluidity_baseline.json`. The first target was
+Design makes that installs whole (`fx_worst.py`, forced from RAM: 15b+55b+62+65b, 77k of 77k,
+on the 2026-12-16 catalogue, 15 and 52b out of the draw), each against its own numbers in `fluidity_baseline.json`. The first target was
 the build before the surface effects (6a2b431); once the battle matched or beat it, the user
 made the speed of 22fa453 the guard: at most 10 % slower (a frame at least), 5 % fewer frames
 a second, checked before every commit (ti-commit). The table below is against 6a2b431. The scenario: the
@@ -936,6 +938,46 @@ varied places and sparse timing.
   is where the water shows): 20 water tiles, 10-18 kept per view. Its draw went from 1,794
   draws without water effects to 600 with them (`fx_worst.py` keys its cache on each
   battle's water tiles now: the old key reused the dry draw).
+
+## The sparkle's walk in 68000 (2026-12-16)
+
+The user: "gagner des images sur le fluidity avec effet". Since 5d5e6f5 the fluidity combo is
+15+24d+62, and 15 (`fx_sparkle`) took most of the layer's cost in the player part, profiled per
+function on ti3ds-pc (datasheet cycles, 255-261 frames):
+
+| fx_sparkle | its cycles | combo: player fps, dropped |
+|---|---|---|
+| four divisions an anchor, a `surf_plot` call a pixel | 6.9M + 2.1M | 19.8, 18 |
+| the remainders carried along the drawing anchors (proved exhaustively: 44M anchors, 0 differ) | 3.1M + 2.1M | 20.6, 18 |
+| the walk and the pixels one 68000 loop (`surface_sparks.inc`) | 2.45M | 20.7, 17 |
+| not drawn at all (an experiment, not shipped) | 0 | 21.3, 17 |
+
+The pixels stay the same: PC frames of 15, 15b and 18 in the four views are identical before
+and after, and `surf-sparks-test` (in `make test`, ~2 s) gives the same planes on the PC and
+the TI binary under `ti-cycles` for 300 random walks (every 2 and 5, h wrapping, tile cut, mask
+and none). Sans layer the same build makes 22.1. The anchor of the drift guard (7af9610,
+22.3) measured another combo (2+9c+28d+65b); even with no sparkle at all this one stays under
+it on the ring (9 frames, 8 allowed). So 15 left the draw on every map (user: "vire les
+étincelles alors et essayons de ne pas dériver", `effects.DRAW_OFF`; still selectable by hand
+in the Studio); 15b, the slow one, and 18 keep the walk. The chimney smoke (52b) followed it,
+rated useless (user: "rétrograde l'effet fumée en nul, ne le prend plus dans tes pools").
+
+**Why the combo drifts, whatever its set** (Gariland, the player part, the same day):
+
+| build | costliest draw | player fps | ring frames |
+|---|---|---|---|
+| 77k, without 15 | 15b+55b+62+65b | 20.8 | 9 |
+| a 50k budget (`effects.LIMIT`, tried, not kept) | 28d+56e+62 | 20.6 | 9 |
+| 50k, the first effect waiting for its room on pans too (an experiment) | 28d+56e+62 | 21.0 | 10 |
+| no layer | -- | 22.1-22.2 | 8-9 |
+
+The layer spends about the same (~6.5M over the part) at 50k as at 77k: it draws what the
+frame's estimate leaves it, so a lighter set frees little. Drawing the first effect on every
+pan ("jamais caché", 2026-12-15) costs ~0.4 fps; the rest is the layer's own fixed work (the
+water tiles' cover made again on a quarter turn: `cover_bytes` +1M). The anchor (2026-12-14)
+predates both that rule and the check's costliest draw (3874a60), and the ring and menu
+latencies move 1-2 frames between runs of one build. The user kept 77k and accepted the drift
+(`--accept-drift`, baseline_history.jsonl): the new target is the anchor.
 
 ## Phases
 
