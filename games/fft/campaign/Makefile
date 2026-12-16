@@ -295,10 +295,16 @@ charge-review: data/ffcj.bin data/ffgd.bin | contour-assets
 	$(CC) $(PC_CFLAGS) -o x/charge/preview preview_charge.c $(RT_CORE) $(RT_SW)
 	cd data && $(RUN_LOCK) ../x/charge/preview ../x/charge
 	$(PY) -c "from PIL import Image,ImageDraw; from pathlib import Path; p=Path('x/charge'); b=Image.new('RGB',(1464,324),'white'); d=ImageDraw.Draw(b); [(b.paste(Image.open(p/n).resize((480,300),Image.Resampling.NEAREST),(492*i,24)),d.text((492*i+6,5),t,fill='black')) for i,(n,t) in enumerate([('first.png','First: more below'),('middle.png','Middle: more above and below'),('last.png','Last: more above')])]; b.save(p/'menu-review.png')"
+.PHONY: baseline-history-test
+# The targets' history (baseline_history.py): a drifting re-record refused, an accepted one the
+# anchor, a run logged once per packages; the committed log anchored at 7af9610. <1 s.
+baseline-history-test:
+	$(PY) test_baseline_history.py
 .PHONY: common-check
 common-check: data/ffcj.89y
 	$(PY) check_common.py
 test: status-test
+test: baseline-history-test
 test: save-test
 test: abilities-test
 test: manage-test
@@ -588,6 +594,8 @@ fx-limits-check: packages ti3ds-pc
 # packages; a deliberate change of pace rewrites the target with check_fluidity.py's
 # --save-baseline (its docstring). The target is keyed by the catalogue: after a change of the
 # surface effects' catalogue the check says STALE (exit 3) instead of failing on pace.
+# fluidity-check, real-check and ram-check log each run and re-record in baseline_history.jsonl,
+# and refuse a re-record that drifts from the anchor without --accept-drift (baseline-history-test).
 fluidity-check: packages ti3ds-pc
 	$(PY) check_fluidity.py $(PACKAGE_OUTPUT)/fft-core.89g $(PACKAGE_OUTPUT)/chapter-01.89g packages/chapter-01.json
 

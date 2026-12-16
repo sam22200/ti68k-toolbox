@@ -25,13 +25,15 @@ screen, no log:
            installs whole, forced from RAM; its layer must keep that set
 
     ti3ds_ram.py CORE.89g CHAPTER.89g SPEC.json [--seconds 20] [--keep DIR]
-                 [--baseline F [--save-baseline]] [--incomplete fail|report]
+                 [--baseline F [--save-baseline [--accept-drift R]]] [--incomplete fail|report]
 
 Exit status 1 when a battle the steps list is never reached, an AMS error or protection
 fault, a largest free block under FLOOR bytes, a forced set the layer did not keep whole, a
 draw that does not install whole (--incomplete report: listed only), or -- against --baseline -- a map that lost more than DROP bytes of its free
 heap at the start or of its lowest block during play. A map whose baseline was saved on another
 catalogue or another forced set is STALE: exit 3, its heap not compared, regenerate it.
+Each run and each --save-baseline is logged in campaign/baseline_history.jsonl; a new baseline
+more than DROP bytes under the anchor's is refused without --accept-drift "the user's reason".
 """
 import argparse
 import hashlib
@@ -43,7 +45,7 @@ import time
 from pathlib import Path
 
 import ti3ds_fft as t3
-from ti3ds_check import fx_worst, scenario_auto
+from ti3ds_check import fx_worst, history, scenario_auto
 
 FLOOR = 128          # the largest free block a battle may reach: below, the next allocation
                      # (a band slot, an effect's bank) has nothing to take
@@ -95,6 +97,8 @@ def main():
     ap.add_argument('--keep', type=Path)
     ap.add_argument('--baseline', type=Path)
     ap.add_argument('--save-baseline', action='store_true')
+    ap.add_argument('--accept-drift', metavar='REASON', help='with --save-baseline: the user accepts heap that '
+                    'drifts from the anchor (campaign/baseline_history.py), in their words')
     ap.add_argument('--incomplete', choices=('report', 'fail'), default='fail',
                     help='a draw that does not install whole: fails (the user, 2026-12-15), or is only listed (report)')
     a = ap.parse_args()
@@ -162,9 +166,14 @@ def main():
                   f'hole {r["hole"]}: {len(r["incomplete"])} of {r["draws"]} draws do not install whole')
             for d in sorted(r['incomplete'], key=lambda d: -d['ram']['need'])[:5]:
                 print(f'{"":16s}{W.name(d)}: {d["ram"]["need"]} bytes + {W.KEEP} > {r["hole"]}  {"Design %d weather %d scroll %d moment %d" % tuple(d["settable"]) if d["settable"] else "a new draw"}')
+    new, tol = {'seconds': a.seconds, 'maps': table}, dict(bytes=DROP)
     if a.baseline and a.save_baseline:
-        a.baseline.write_text(json.dumps({'seconds': a.seconds, 'maps': table}, indent=1) + '\n')
-        print(f'baseline written: {a.baseline}')
+        was = json.loads(a.baseline.read_text()) if a.baseline.exists() else None
+        if history().record('ram', new, was, key, tol, a.accept_drift):
+            a.baseline.write_text(json.dumps(new, indent=1) + '\n')
+            print(f'baseline written: {a.baseline}')
+        else:
+            fails.append('the new baseline drifts from the anchor (refused, above)')
     stale = []
     if a.baseline and not a.save_baseline and a.baseline.exists():
         b = json.loads(a.baseline.read_text())
@@ -184,6 +193,8 @@ def main():
             if r.get('incomplete'):
                 fails.append(f'{r["map"]}: {len(r["incomplete"])} of {r["draws"]} draws do not install whole in '
                              f'{r["hole"]} bytes (the biggest {W.name(max(r["incomplete"], key=lambda d: d["ram"]["need"]))})')
+    if a.baseline and not a.save_baseline:
+        history().log_check('ram', new, key, 'fail' if fails else 'stale' if stale else 'ok', tol)
     print(f'ram-check: {len(starts)}/{len(expected)} battles in {time.time() - t0:.0f} s')
     for f in fails:
         print('FAIL', f)

@@ -13,7 +13,10 @@ and the user made that speed the guard; the second, 22fa453's, was played on a w
 uncommitted changes, and no committed build reproduced it). A deliberate change of pace
 writes it again from the build that makes it, built on committed code only:
 
-    check_fluidity.py CORE CHAPTER SPEC --save-baseline fluidity_baseline.json
+    check_fluidity.py CORE CHAPTER SPEC --save-baseline fluidity_baseline.json [--accept-drift R]
+
+refused when its numbers drift from the anchor beyond the tolerances below, unless the user
+accepts it in words (R); every run and re-record is logged (baseline_history.py).
 
 On the shipped packages on ti3ds-pc (real AMS, datasheet cycles), from Gariland's first
 frame (ram-check's state), one common moment (Ramza's first menu, no layer), then two
@@ -55,7 +58,7 @@ player's part, a rate more than FPS_LOWER (5 %) under the target's or over MAX_D
 more dropped frames. ~3 min after packages.
 
     check_fluidity.py CORE.89g CHAPTER.89g SPEC.json [--baseline F | --save-baseline F]
-                      [--ram-cache DIR] [--keep DIR] [--shots]
+                      [--accept-drift R] [--ram-cache DIR] [--keep DIR] [--shots]
 """
 import argparse
 import hashlib
@@ -69,6 +72,7 @@ HERE = Path(__file__).resolve().parent
 FFT = HERE.parent
 sys.path[:0] = [str(FFT / 'studio'), str(FFT / 'tools')]
 import check_fx_limits as L
+import baseline_history as H
 
 MAP = 22                     # Gariland, the chapter's second battle
 HOLD = 6                     # emulated frames a key is held (100 ms; ti3ds's tap is 3, and a
@@ -86,6 +90,7 @@ MAX_DROPPED_MORE = 3         # the player's part, dropped frames over the target
 SLOWER = 1.10                # a latency or an AI phase: at most 10 % over the target, and at
                              # least a frame (the user, 2026-12-14: "pas une baisse de plus de 5
                              # ou 10 %")
+TOL = dict(fps=FPS_LOWER, frames=SLOWER, dropped=(1.0, MAX_DROPPED_MORE))   # the drift from the anchor
 ARROWS = ('UP', 'RIGHT', 'DOWN', 'LEFT')
 
 
@@ -522,6 +527,8 @@ def main():
     ap.add_argument('--shots', action='store_true', help='a picture every 2 emulated frames in KEEP/<variant>/ (GIFs)')
     ap.add_argument('--baseline', type=Path, default=HERE / 'fluidity_baseline.json', help='the target')
     ap.add_argument('--save-baseline', type=Path, help='play the scenario on this build and write its speed as the target')
+    ap.add_argument('--accept-drift', metavar='REASON', help='with --save-baseline: the user accepts a target that '
+                    'drifts from the anchor (baseline_history.py), in their words')
     a = ap.parse_args()
     import ti3ds_fft as t3
     import ti3ds_ram
@@ -574,9 +581,11 @@ def main():
             print('FAIL', f)
         if fails:
             return 1
-        a.save_baseline.write_text(json.dumps(dict(variants=res, walk_to=dest, hold=HOLD, map=MAP, core=key,
-                                                   catalogue=combo[4]['key'], effects=combo[2], cost_k=combo[3],
-                                                   settable=combo[4]['settable'], hole=hole), indent=1) + '\n')
+        new = dict(variants=res, walk_to=dest, hold=HOLD, map=MAP, core=key, catalogue=combo[4]['key'],
+                   effects=combo[2], cost_k=combo[3], settable=combo[4]['settable'], hole=hole)
+        if not H.record('fluidity', new, target, key, TOL, a.accept_drift):
+            return 1
+        a.save_baseline.write_text(json.dumps(new, indent=1) + '\n')
         print('fluidity: target written to %s' % a.save_baseline)
         return 0
     if target.get('hold') != HOLD or target.get('map') != MAP:
@@ -595,6 +604,7 @@ def main():
     print('fluidity: Gariland with %s (%dk of %dk; every draw\'s costliest %s, %dk): %s'
           % ('+'.join(combo[2]), combo[3], __import__('fxpick').LIMIT_K, '+'.join(combo[4]['worst']['ids']),
              combo[4]['worst']['cost_k'], 'no more than 10 % slower than the target build' if not fails else '%d failure(s)' % len(fails)))
+    H.log_check('fluidity', dict(variants=res), key, 'fail' if fails else 'stale' if old else 'ok', TOL)
     if old:
         print('STALE', old)
         return 1 if fails else 3
