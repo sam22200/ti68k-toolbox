@@ -178,15 +178,15 @@
    "plates": [
     [
      1,
-     4
+     6
     ],
     [
      5,
-     5
+     4
     ],
     [
      4,
-     5
+     6
     ],
     [
      2,
@@ -199,7 +199,7 @@
      "game_frames": 4
     },
     {
-     "frames": 75,
+     "frames": 70,
      "game_frames": 4
     }
    ],
@@ -227,18 +227,18 @@
     2,
     13
    ],
-   "walk_game_frames": 32,
+   "walk_game_frames": 34,
    "menu_after_walk_frames": 0,
    "wait_face": true,
    "load_player": {
-    "frames": 264,
-    "fps": 20.93,
-    "dropped": 15,
-    "busy_max": 7308296
+    "frames": 255,
+    "fps": 20.37,
+    "dropped": 14,
+    "busy_max": 7027138
    },
    "unit_change": 8,
    "attack_start": [
-    6
+    5
    ],
    "ai_order": [
     0,
@@ -249,21 +249,21 @@
      "unit": 0,
      "mode": "BROWSE",
      "ai": "THINK",
-     "frames": 60,
+     "frames": 62,
      "game_frames": 22
     },
     {
      "unit": 0,
      "mode": "BROWSE",
      "ai": "GO",
-     "frames": 29,
-     "game_frames": 13
+     "frames": 26,
+     "game_frames": 12
     },
     {
      "unit": 0,
      "mode": "TARGET",
      "ai": "MOVE",
-     "frames": 72,
+     "frames": 74,
      "game_frames": 28
     },
     {
@@ -277,21 +277,21 @@
      "unit": 0,
      "mode": "AIM",
      "ai": "AIM",
-     "frames": 90,
-     "game_frames": 37
+     "frames": 83,
+     "game_frames": 36
     },
     {
      "unit": 0,
      "mode": "ACT",
      "ai": "AIM",
-     "frames": 157,
+     "frames": 154,
      "game_frames": 70
     },
     {
      "unit": 0,
      "mode": "FACE",
      "ai": "FACE",
-     "frames": 18,
+     "frames": 17,
      "game_frames": 8
     },
     {
@@ -312,14 +312,14 @@
      "unit": 2,
      "mode": "TARGET",
      "ai": "MOVE",
-     "frames": 64,
+     "frames": 76,
      "game_frames": 28
     },
     {
      "unit": 2,
      "mode": "WALK",
      "ai": "MOVE",
-     "frames": 69,
+     "frames": 68,
      "game_frames": 36
     },
     {
@@ -331,19 +331,19 @@
     }
    ],
    "think_frames": [
-    60,
+    62,
     54
    ],
    "load": {
-    "frames": 572,
-    "fps": 23.38,
-    "dropped": 34,
-    "busy_max": 7308296
+    "frames": 561,
+    "fps": 22.98,
+    "dropped": 32,
+    "busy_max": 7027138
    },
    "layer": {
     "kept": [
-     "15b",
-     "55b",
+     "28d",
+     "54",
      "62",
      "65b"
     ],
@@ -355,7 +355,7 @@
     "avail": 4992
    },
    "events": [],
-   "frames": 1465
+   "frames": 1462
   }
  },
  "walk_to": [
@@ -364,18 +364,18 @@
  ],
  "hold": 6,
  "map": 22,
- "core": "962dd08c8707",
- "catalogue": "bbabe0f3454b",
+ "core": "70dd92de97c0",
+ "catalogue": "a7f807321066",
  "effects": [
-  "15b",
-  "55b",
+  "28d",
+  "54",
   "62",
   "65b"
  ],
- "cost_k": 77,
+ "cost_k": 76,
  "settable": [
   6,
-  0,
+  1,
   0,
   1
  ],
