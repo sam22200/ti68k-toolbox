@@ -54,6 +54,13 @@ def main():
             constant(FFT / 'fft.c', 'NAV_FLOOR')]
     quoted = fx_pool(FFT / 'campaign/Makefile')
     bad = 0
+    # ONE DEFINITION, UNDER NO FLAG. nav_reserve() is compiled in MOD_SCENARIO, an
+    # image built without the effect flags: a floor defined under FFT_FX_BANKS was
+    # 0 there, Orbonne reserved 2,800 and Stasis Sword stood down (QA.md B10b).
+    floors = re.findall(r'^\s*#\s*define\s+NAV_FLOOR\b', (FFT / 'fft.c').read_text(), re.M)
+    if len(floors) != 1:
+        print('FAIL fft.c defines NAV_FLOOR %u times: one definition, under no flag' % len(floors))
+        bad += 1
     if quoted != pool:
         print('FAIL FX_POOL %s but the battle guarantees %s' % (quoted, pool))
         bad += 1
