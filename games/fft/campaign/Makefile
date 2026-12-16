@@ -479,6 +479,22 @@ surface-fx-test: data/ffex.bin | fxdata
 	cd x/qa/fxdata && $(abspath $(PY)) $(CURDIR)/check_surface_masks.py ../surface-fx
 	$(PY) check_fxpick.py --engine x/qa/fxdata/surface-draw.txt
 
+.PHONY: surf-sparks-test
+# surface_sparks.inc's 68000 (the sparkle effects' anchor walk and pixels) against its C version:
+# 300 random walks (every 2 and 5, h wrapping, tile cut, mask, none) give the same planes on the PC and
+# the TI binary under ti-cycles (`ti-cc` writes into the current directory, hence the cd). ~2 s.
+test: surf-sparks-test
+surf-sparks-test:
+	@mkdir -p x/qa
+	$(CC) $(PC_CFLAGS) -w -o x/qa/surf-sparks check_surf_sparks.c
+	./x/qa/surf-sparks | tee x/qa/surf-sparks.txt
+	cd x/qa && $(abspath $(ROOT))/tools/bin/ti-cc -o surfspk $(CURDIR)/check_surf_sparks.c
+	$(ROOT)/tools/bin/ti-cycles x/qa/surfspk.89z | tee -a x/qa/surf-sparks.txt
+	@awk '/^sparks:/ {p = $$2; c = tolower($$5)} /^value/ {v[++n] = $$2} /^value/ && n == 2 {h = $$3} \
+	  END {gsub(/[()]|0x/, "", h); while (length(h) < 8) h = "0" h; \
+	       if (n != 2 || v[1] != p || h != c) {print "surf-sparks-test: TI differs from the PC"; exit 1} \
+	       print "surf-sparks-test: PC = TI, " p " anchors"}' x/qa/surf-sparks.txt
+
 .PHONY: fx-worst
 # The surface effects' worst case per chapter battle (fx_worst.py): every set the engine can
 # draw (surface_pick.inc on the shipped SURF_FX blocks, every option and seed), its cost and its
