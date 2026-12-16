@@ -9,8 +9,8 @@ Plan and decisions: [ROADMAP.md](ROADMAP.md).
 
 | Path | What |
 |---|---|
-| `fetch-core.sh` | fetches Ubuntu 22.04's `tiemu 3.04~git20110801` source (the PC's TiEmu) into `upstream/` (local, GPL-2) and applies `patches/` |
-| `patches/` | speed patches, same emulated timeline (checked: equal cycles and RAM hashes): a stopped CPU jumps to the next hardware tick; Titanium RAM/Flash reads skip the memory dispatch (0002) and, since 0006, Titanium RAM is read and written straight from the dispatch, `hwp_fetch` and the grayscale hook are only called when they can act. Two make TiEmu's hidden statics (hardware tick phase, keyboard) visible to states, for exact replays. 0005 counts the cycles the CPU sleeps and optionally takes MOVEM and register shifts from the MC68000 datasheet (`src/cycles.c`); 0007 hands each instruction's address and cycles to the profiler when it is on |
+| `fetch-core.sh` | fetches Ubuntu 22.04's `tiemu 3.04~git20110801` source (the PC's TiEmu) into `upstream/` (local, GPL-2) and applies `patches/`; run again, it adds the patches a core fetched earlier lacks |
+| `patches/` | speed patches, same emulated timeline (checked: equal cycles and RAM hashes): a stopped CPU jumps to the next hardware tick; Titanium RAM/Flash reads skip the memory dispatch (0002) and, since 0006, Titanium RAM is read and written straight from the dispatch, `hwp_fetch` and the grayscale hook are only called when they can act. Two make TiEmu's hidden statics (hardware tick phase, keyboard) visible to states, for exact replays. 0005 counts the cycles the CPU sleeps and optionally takes MOVEM and register shifts from the MC68000 datasheet (`src/cycles.c`); 0007 hands each instruction's address and cycles to the profiler when it is on; 0008 jumps a program's idle loop (a backward branch range set by `ti3ds_idle_lo/hi`, no pending interrupt) to the next hardware update like a STOP: off except while `fxfilm.c` films, which checks the loop's code bytes first (the game's frames stay the same, the emulated tick phase may shift) |
 | `src/monitor.c` | measurement inside the emulator: load per game frame (a write breakpoint on the frame byte), AMS errors (breakpoints on ER_throwVar / ERD_dialog), the AMS heap's free bytes and largest block, watched values whose changes are events, run-until conditions |
 | `shim/` | the GLib and TiLP pieces the core names (no GLib on the 3DS); the core's clock reads become the emulated time |
 | `src/emu.c` | drives the core like TiEmu's GUI: cycle budget, 50 ms LCD hook, grey planes blended as `screen.c` |
@@ -23,6 +23,7 @@ Plan and decisions: [ROADMAP.md](ROADMAP.md).
 | `src/host_pc.c` | PC host: headless runs, state preparation, `--serve` |
 | `src/host_3ds.c` | 3DS host: screens, pad, touch, menus, bug and annotation panels |
 | `src/studio_3ds.inc` | the FFT map Studio's 3DS client ("Studio cartes"): PS1 view on top, TI below (X swaps), L/R turn, C-stick zooms x1-x4, circle pad scrolls, ZL/ZR change map, SELECT the four views at once; notes on a point, an outlined zone or the whole map (typed or dictated), the map sheet on the top screen, a Notes stack, a Look page (A; the d-pad steps contrast/brightness), approve/reject, rip state, the whole catalogue; files pushed by `fft-studio push-3ds`/`sync`, answers written to `studio/out/` (skill `fft-studio`, keys there) |
+| `src/fxfilm.c` | the Studio's effect preview filmed by the TI engine itself: a plan (`studio/fxprev.py plan`), FFT's ready battle state, the effects block written into the archived descriptor, the camera on each window, frames stitched into the view's picture; `POST /fxfilm` on the PC host, a background job on the 3DS (`host_3ds.c fl_service`); the idle loop skipped while it films (patch 0008) |
 | `gen-font.py` | the UI's anti-aliased fonts (Noto Sans, DejaVu Sans symbols), rasterised at build time |
 | `test/check_pc.py`, `test/check_replay.sh` | `make test` |
 | `azahar.sh` | the 3DS build in Azahar on Xvfb `:97` (install, start, stop, restart, shot, sd) |
@@ -182,7 +183,7 @@ TiEmu's LCD, grey, high contrast), `bug_lang` (auto, fr, en),
 | Verb | Path | Does |
 |---|---|---|
 | GET | `/status` | calculator, frames, emulated seconds, speed, LCD hash, grey levels, state, link progress; 3DS: fps, speed %, IP, battery |
-| GET / POST | `/mem?addr=&len=` | read RAM or Flash / write RAM (`ti-mem`, `fftmem.py` with `TI_TARGET=3ds`) |
+| GET / POST | `/mem?addr=&len=` | read RAM or Flash / write RAM or Flash in place, no erase cycle (`ti-mem`, `fftmem.py` with `TI_TARGET=3ds`; the Studio's effect preview patches an archived descriptor) |
 | GET | `/screen.png?scale=N`, `/screen.raw` | the LCD in greys; raw = level count + 160x100 levels |
 | POST | `/send?archive=keep\|yes\|no&mode=fast\|accurate[&file=builds/...]` | a TI file in the body (or on the SD) through the link |
 | POST | `/state/save?name=`, `/state/load?name=\|file=` (or a body) | T3S1 states |
@@ -209,6 +210,7 @@ TiEmu's LCD, grey, high contrast), `bug_lang` (auto, fr, en),
 | GET | `/bug/status` | recording or not, frames recorded |
 | GET | `/verify` | the bug-fix verification set: id, title, desc, build, verdict, note, at, sent |
 | POST | `/verify/load?id=`, `/verify/verdict?id=&verdict=ok\|ko&note=`, `/verify/notify` | load a bug's fixed state; judge it (as the menu); after a push (the 3DS rescans and opens the menu) |
+| POST | `/fxfilm?rot=&water=&weather=&frames=[&block=1]` | the plan in the body (`studio/fxprev.py`), the state loaded first: "FXF1", u16 w, h, n, the frames (2 bits a pixel), the bitmap of filmed pixels, then "emu\0", u32 emulated frames, u32 idle Mcycles skipped; `block=1`: only the effects block |
 | GET / POST | `/studio?act=` | 3DS only (404 on the PC host): the map Studio mode. GET: its state (map, view, zoom, pin, page, pins, proposals, pending answers). POST `act=` open (reloads in place when the same map), close, swap, rot&to=, zoom&z=1..4, pan&dx=&dy= (zoomed: the centre; x1: the scroll), tap&x=&y=, side&side=ps1\|ti, note&text=&kind=, page&p=0..5 (picture, Décis., Cartes, Ensemble, Notes, Look), ask&map=, decide&key=&state=, progress&state=, shot (both screens to `studio/shot-*.png`) |
 
 ## Speed
