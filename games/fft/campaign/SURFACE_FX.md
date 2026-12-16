@@ -265,8 +265,13 @@ rules read, stays the scenario's: the draw is the picture only.
 - **The map's block carries candidates** (`tools/surface_fx.py effects_block`, bit 7
   of byte 1): after the Studio's own picks, `count` entries of `fx, zone, at, cost_k,
   weight` -- each effect already placed on that map (zone, chimney or shore tiles, low
-  tiles, the falls block), priced there in k cycles a frame, weighted 1 + 2 when the
-  map's places suit it specifically (`studio/fxpick.py pool`). ~330 bytes a map.
+  tiles, the falls block), priced there in k cycles a frame, weighted (`studio/fxpick.py
+  pool`): 1 + 2 when the map's places suit it specifically (1 for a subtle one), times the
+  user's rating (`RATE_W`: top 4, medium or unrated 2, poor 1), times 4 (`PICKED_W`) when the
+  user put it on this map in the Studio's Effets pages, drawn where they put it (user
+  2026-12-16: "fais peser mes choix du studio dans le tirage"; before, those picks only made
+  the Settings' Design "the map's own"). The engine multiplies by 3 an effect that bears the
+  weather drawn, never a subtle one. ~330 bytes a map.
 - **The draw** (`surface_pick.inc surf_pick`, cold, once per battle): xorshift16 seeded
   by the calculator's clock (`rt_seed`, read and not advanced: the rules' rolls are
   unchanged) or by a fixed design; the weather (the option, the scenario's rain, else
@@ -280,8 +285,8 @@ rules read, stays the scenario's: the draw is the picture only.
   (`fxpick.moving`: the water menu's, not subtle, at least 5k; `SURF_PICK_MV`), and a set
   still without one (one pick under a weather) takes it last, when one fits. A map can
   refuse an effect its places would call for (`effects.MAP_OFF`: Gariland's banners, 70), and
-  `effects.DRAW_OFF` takes one out of every map's draw (15, the fast sparkle, and 52b, the
-  chimney smoke rated useless, 2026-12-16). Rain or storm drawn without an effect bringing its own drops
+  `effects.DRAW_OFF` takes one out of every map's draw (15, the fast sparkle, and every effect
+  rated useless: 52b, the chimney smoke, and 31, 2026-12-16). Rain or storm drawn without an effect bringing its own drops
   (74, 66b) turns `rain.inc` on (`mod_entry` returns it, `SURF_RAINING()`); under the
   scenario's rain no block is kept for it. Tables: `surface_pick.h` (generated).
 - **The same draw in Python** (`studio/fxpick.py pick`): same generator, same order of
@@ -711,7 +716,7 @@ not seen), poor, useless (Écailles + écume).
 - `catalogue()` and `tds.fx_text` list the effects, and the duos and trios, in that order.
 - An E line gains a 16th field and a C line a 9th: the tier.
 - The console marks each tile "top", "moyen", "bof" or "inutile".
-- The draw ignores the ratings.
+- The draw weighs them (2026-12-16, `fxpick.RATE_W`: top 4, medium or unrated 2, poor 1); a useless one is out of it (`DRAW_OFF`).
 
 **Zones within the budget (console).** A tap on a zone effect skips the zones the budget left
 cannot pay, and the tile shows the price and name of the zone the tap gives. It is greyed only

@@ -32,6 +32,12 @@ SLOTS = ('bottom', 'surface', 'point', 'ground', 'sky', 'wall')
 LEVELS = ('baked', 'live', 'light', 'held')
 # effects that show only now and then or under a walking unit: never a set's only drawn effect
 SUBTLE = ('55', '58', '65', '65b', '56e')
+# The user's Studio choices weigh in the draw (user 2026-12-16: "fais peser mes choix du studio
+# dans le tirage"): an entry's weight is its places' (1, 3 when they suit it specifically; 1 for
+# a subtle one) times its rating's (effects.RATED: top, medium or unrated, poor), times PICKED_W
+# when the user put it on this map in the Studio (its Effets pages), drawn where they put it.
+RATE_W = (4, 2, 2, 1, 0)                 # by effects.RANKS: top, moyen, '', bof, inutile (DRAW_OFF)
+PICKED_W = 4
 SLOT_MAX = (1, 1, 2, 1, 1, 1)            # bottom and surface share one (SLOT_WATER)
 LIMIT_K = fx.LIMIT // 1000               # what a set may cost a frame, k cycles (77)
 RAIN_K = 6                               # rain.inc's drops, k cycles (make rain-test: ~6k in asm)
@@ -165,6 +171,8 @@ def pool(m):
     import mapstudio as ms
     cat = catalogue()
     anim = ms.decision(m, 'water') in ('still', 'rapid', 'falls')
+    mine = {str(i): None for i in ms.decision(m, 'fx_water') or []}      # the user's picks on m
+    mine.update({str(e['id']): e for e in ms.decision(m, 'fx_weather') or []})
     s = fx.screen(m)
     env = fx.map_envs(m)
     where = cells(m)
@@ -175,17 +183,18 @@ def pool(m):
     forced = set() if 'indoor' in env else {i for i, c in fx.CAT.items() if c[3] == 'sky'
                                             and i in fx.BY_ID['fx_weather'] and i not in p['fx_weather']
                                             and i not in fx.unsuited(m, True)}
+    bad = fx.unsuited(m, True)
     out = []
     for i in cat:
         menu = menu_of(i)
-        if i not in p[menu] and i not in forced:
+        if i not in p[menu] and i not in forced and (i not in mine or i in bad):
             continue
         if menu == 'fx_water':
             if not (anim and s['water'] > 0):
                 continue
             c, place = fx.cost(m, [i], [], True)['total'], None
         else:
-            place = placed(m, i, where)
+            place = mine.get(i) or placed(m, i, where)
             if place is None or ('zone' in place and place['zone'] != 'all' and not s[place['zone']]):
                 continue
             c = fx.cost(m, [], [place], anim)['total']
@@ -193,7 +202,8 @@ def pool(m):
         if k > LIMIT_K:
             continue
         specific = set(fx.CAT[i][0]) & env - {'ground', 'water'}
-        out.append(dict(id=i, fx=cat.index(i), cost=k, weight=0 if i in forced else 1 + 2 * bool(specific),
+        w = (1 if i in SUBTLE else 1 + 2 * bool(specific)) * RATE_W[fx.rank(menu, i)[0]] * (PICKED_W if i in mine else 1)
+        out.append(dict(id=i, fx=cat.index(i), cost=k, weight=0 if i in forced else w,
                         place=place, zone=zone_code(i, place)))
     return out
 
@@ -446,7 +456,8 @@ def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), car
         return True
 
     def choose(lst):
-        ws = [1 if flags(e)[2] else (e['weight'] or 1) * (3 if tab[e['fx']][0] & wbit else 1) for e in lst]   # subtle: 1
+        ws = [(e['weight'] or 1) * (3 if tab[e['fx']][0] & wbit and not flags(e)[2] else 1)   # subtle: its
+              for e in lst]        # own weight only (pool), never the weather's x3
         r = rng.next(sum(ws))
         for e, x in zip(lst, ws):
             if r < x:
