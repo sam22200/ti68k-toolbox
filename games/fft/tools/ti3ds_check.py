@@ -18,7 +18,7 @@ installs -- modules, packed programs, the real AMS heap, VAT and archive -- on t
             catalogue and that set, and another one makes it STALE (exit 3, no pace compared)
 
     ti3ds_check.py CORE.89g CHAPTER.89g [--seconds 120] [--keep DIR] [--worst SPEC]
-                   [--baseline F [--save-baseline]]
+                   [--baseline F [--save-baseline [--accept-drift R]]]
 
 Exit status 1 when a rule fails: an AMS error or protection fault, Ramza not drawn, a
 stalled turn, rings or a plate later than the first frames, a reach of fewer than
@@ -42,6 +42,9 @@ RING_MAX = 16     # ENTER on Move to the rings on screen: 10-14 since the rings 
                   # menu's close, 26-36 before (the scene composed first, then the rings)
 PLATE_MAX = 8     # the cursor on a unit to that unit's plate whole, portrait and all: 3-5
                   # since the plate is made whole in its frame, ~40 when it was a part a frame
+FPS_LOWER = 0.95          # the AI battle's rate against the baseline's: 95 % at least, and its
+DROPPED_MORE = (1.10, 10) # dropped frames 10 % + 10 over it at most (the user: no more than
+                          # 5-10 % slower); the same against the anchor (campaign/baseline_history.py)
 
 
 def prepare(core, chapter, cache):
@@ -164,6 +167,13 @@ def fx_worst():
     return w
 
 
+def history():
+    """campaign/baseline_history.py (the targets' history and the drift from the anchor)."""
+    fx_worst()
+    import baseline_history as h
+    return h
+
+
 def scenario_auto(battle, seconds, out, force=None):
     """force: a draw (fx_worst.forced) set up in place of the Settings' (None: the battle's)."""
     emu = t3.Emu.start(battle)
@@ -220,6 +230,8 @@ def main():
                     help="a walk's game updates per emulated second (32 asked; 25 before rt_catch_up)")
     ap.add_argument('--baseline', type=Path, help='the pace to hold (fps, dropped frames, heap); --save-baseline writes it')
     ap.add_argument('--save-baseline', action='store_true')
+    ap.add_argument('--accept-drift', metavar='REASON', help='with --save-baseline: the user accepts a pace that '
+                    'drifts from the anchor (campaign/baseline_history.py), in their words')
     ap.add_argument('--keep', type=Path)
     ap.add_argument('--json', type=Path, help='the run as JSON (commit, sizes, numbers, battle state): `ti-card` reads it')
     ap.add_argument('--worst', type=Path, help='the chapter spec: auto under its costliest settable draw (fx_worst.py)')
@@ -279,9 +291,14 @@ def main():
         print('auto: Orbonne under %s (%dk; every draw\'s costliest %s, %dk), hole %d bytes'
               % ('+'.join(force['ids']) or 'no layer', force['cost_k'], '+'.join(force['worst']['ids']),
                  force['worst']['cost_k'], force['hole']))
+    tol = dict(fps=FPS_LOWER, dropped=DROPPED_MORE)
     if a.baseline and a.save_baseline:
-        a.baseline.write_text(json.dumps(pace, indent=1) + '\n')
-        print(f'baseline written: {a.baseline}')
+        was = json.loads(a.baseline.read_text()) if a.baseline.exists() else None
+        if history().record('real', pace, was, history().package_key(a.core, a.chapter), tol, a.accept_drift):
+            a.baseline.write_text(json.dumps(pace, indent=1) + '\n')
+            print(f'baseline written: {a.baseline}')
+        else:
+            fails.append('auto: the new baseline drifts from the anchor (refused, above)')
     elif a.baseline and a.baseline.exists():
         b = json.loads(a.baseline.read_text())
         old = fx_worst().stale(b, force, 'real-check baseline') if force else None
@@ -290,9 +307,9 @@ def main():
         elif b.get('seconds') == a.seconds and pace['fps'] is not None:
             # the AI's choices are the same run to run (same state, no input): a slower
             # battle is the build's, not chance's
-            if pace['fps'] < b['fps'] * 0.95:
+            if pace['fps'] < b['fps'] * FPS_LOWER:
                 fails.append(f"auto: {pace['fps']:.2f} fps, baseline {b['fps']:.2f}")
-            if pace['dropped'] > b['dropped'] * 1.10 + 10:      # (the user: no more than 5-10 % slower)
+            if pace['dropped'] > b['dropped'] * DROPPED_MORE[0] + DROPPED_MORE[1]:
                 fails.append(f"auto: {pace['dropped']} frames dropped, baseline {b['dropped']}")
             if pace['heap_min_block'] is not None and pace['heap_min_block'] < min(256, b['heap_min_block']):
                 fails.append(f"auto: largest free heap block {pace['heap_min_block']} bytes")
@@ -311,6 +328,9 @@ def main():
             'walk': res['orbonne'].get('walk'), 'reach': res['orbonne'].get('ramza_reach'),
             'ring_frames': res['orbonne'].get('ring_frames'), 'plate_frames': res['orbonne'].get('plate_frames'),
             'stalled_turns': res['auto'].get('stalled_turns'), 'fails': fails}, indent=1) + '\n')
+    if a.baseline and not a.save_baseline and pace['fps'] is not None:
+        history().log_check('real', pace, history().package_key(a.core, a.chapter),
+                            'fail' if fails else 'stale' if old else 'ok', tol)
     print('ti3ds-check: ' + ('; '.join(fails) if fails else 'every rule holds on the shipped build'))
     if old:
         print('STALE', old)

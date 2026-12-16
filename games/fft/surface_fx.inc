@@ -768,22 +768,27 @@ static void fx_rings(Surf *s, u16 t, u8 every, u8 spacing, u8 period, u8 life, u
         surf_spr(id, WX(k), WY(k), s->wet);
     }
 }
-// a white point that flashes a cross on its first frames, one anchor in `every` at a time
+#include "surface_sparks.inc"           // surf_sparkle_walk: the sparkles' walk and pixels
+// a white point that flashes a cross on its first frames, one anchor in `every` (<= 5) at a
+// time. Anchor k's point: h = k * 7 + b * 13 (u16), drawn when h % every is 0, at h % 9 - 4
+// and (h >> 3) % 5 - 2 from it. Four divisions an anchor were 28k a frame on Gariland's canals
+// (2026-12-16, the fluidity check's player part with 15 in the set: 6.9M of the layer's
+// 10.6M): 7 and every (2, 5) share no factor, so the drawing anchors are every `every`-th,
+// h walks by 7 * every and its remainders with it, divided again only where h wraps. Same
+// points as the divisions for every t (checked exhaustively on the PC, 2026-12-16: 44M
+// drawing anchors, 0 differ); an anchor whose cross is off the screen is skipped. The walk
+// and the pixels are one 68000 loop (surface_sparks.inc).
 static void fx_sparkle(Surf *s, u16 t, u8 every, u8 life, u8 cross)
 {
-    u8 k;
-    u16 b = (u16)(t / life);
-    EACH_W(k, 1) {
-        u16 h = (u16)(k * 7 + b * 13);
-        s16 x, y;
-        if (h % every) continue;
-        x = (s16)(WX(k) + (s16)(h % 9) - 4); y = (s16)(WY(k) + (s16)((h >> 3) % 5) - 2);
-        SURF_CT1(k); surf_plot(x, y, 0, s->wet);
-        if (t % life < cross) {
-            surf_plot((s16)(x + 1), y, 0, s->wet); surf_plot((s16)(x - 1), y, 0, s->wet);
-            surf_plot(x, (s16)(y + 1), 0, s->wet); surf_plot(x, (s16)(y - 1), 0, s->wet);
-        }
-    }
+    u16 b = (u16)(t / life), h = (u16)(b * 13), d = (u16)(7 * every), k = 0;
+    SurfSpkFr fr;
+    while (h % every) { h = (u16)(h + 7); k++; }
+    fr.end = &s->pts[WN]; fr.pstep = (u16)(every * 4); fr.d = d;
+    fr.tstep1 = surf_tc ? (u16)sizeof (SurfTile) : 0; fr.tstep = (u16)(every * fr.tstep1);
+    fr.dm9 = (u16)(d % 9); fr.dq = (u16)(d >> 3); fr.dr = (u16)(d & 7);
+    fr.star = (u16)(t % life < cross); fr.every = every; fr.pad = 0;
+    surf_sparkle_walk((const s16 (*)[2])&s->pts[k], surf_tc ? &s->wt[k] : RT_NULL, &fr, h, (u16)(h % 9),
+                      (u16)((h >> 3) % 5), (u16)(h & 7), st.camx, st.camy, s->wet);
 }
 static void fx_stars(Surf *s, u16 t, u8 every)
 {

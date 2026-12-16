@@ -82,7 +82,11 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    `check_fluidity.py ... --save-baseline fluidity_baseline.json`, **from packages built on
    committed code only**: 22fa453's target was played on a worktree's uncommitted changes, and
    no committed build reproduced its plates, menu and rings (2 frames early). A failure blocks
-   the commit like the guard's.
+   the commit like the guard's. A re-record of any of the three targets that drifts from the
+   anchor (`campaign/baseline_history.py`, 7af9610) beyond the check's tolerance is refused
+   unless the user accepts it: `--accept-drift "their words"`. Commit the new lines of
+   `campaign/baseline_history.jsonl` (runs and re-records) with the change, the ship-gate's
+   with the merge's chore commit.
    A bug found by hand that no rule caught gets a new rule there (skill `fft-combat-checks`).
 
 3. **Branch: one per task** (a task = what the user asked for: a feature, a fix, a port step, a

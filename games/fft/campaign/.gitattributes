@@ -1,0 +1,2 @@
+# an append-only log: both sides of a merge keep their lines
+baseline_history.jsonl merge=union

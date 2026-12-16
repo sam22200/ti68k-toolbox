@@ -190,6 +190,15 @@ measured on another draw. After review, regenerate each target with `--save-base
 (`check_fluidity.py`, `ti3ds_check.py --worst`, `ti3ds_ram.py`), and show the before and after
 in the ti-card. `make fx-worst` prints what each battle is forced to.
 
+The three targets also have a history, `campaign/baseline_history.jsonl` (the user, 2026-12-16: no
+accumulated drift): every run logs its numbers once per packages, every `--save-baseline` its before
+and after. A new target more than its check's tolerance away from the **anchor** (7af9610's numbers,
+22fa453's speed) is refused, whatever the draw, unless the user accepts it in words:
+`--accept-drift "their reason"`, logged, which makes those numbers the anchor. On 2026-12-16 the
+combo's player rate is 11 % under the anchor's: the next fluidity re-record needs that speed back or
+the user's acceptance. `baseline_history.py` prints the anchor, each record and its drift; commit the
+log's new lines with the change that made them (a merge keeps both sides' lines: `merge=union`).
+
 ## Running the suites in parallel
 
 `make test-j`, `make guard-j`, `make test-guard-j` (campaign Makefile, `../tools/run_checks.py`)

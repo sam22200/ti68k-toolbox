@@ -500,7 +500,7 @@ RATED = dict(
     fx_water=(('1', '2', '5', '5b', '8', '11', '30', '32', '10e', '18', '29', '29b', '9b', '9c', '24d',
                '25', '25b', '27b', '28c', '28d', '54', '55', '55b', '56e', '57'),
               ('7', '15b', '19', '9', '23', '24e'), (), ('4',), ('31',)),
-    fx_weather=(('62', '62b', '63', '66b', '77', '70', '65', '65b', '68b'), ('47b', '47c', '38', '52b'), (), (), ()),
+    fx_weather=(('62', '62b', '63', '66b', '77', '70', '65', '65b', '68b'), ('47b', '47c', '38'), (), (), ('52b',)),
     sets=(('Étang', 'Miroir habité', 'Fond clair et vif', 'Mare profonde', 'Miroir et ronds', 'Sous-bois',
            'Plein soleil', 'Miroir au soleil', 'Averse'), ('Eau vivante', 'Nénuphars au soleil'), (), (), ()))
 
@@ -691,15 +691,20 @@ def advice(m):
 # Effects a map's places would call for but its look does not have (the user's review):
 # left out of its proposals and of its battle-start draw, as a HARD contradiction is.
 MAP_OFF = {22: ('70',)}                  # Gariland: no banners on its roofs (user 2026-12-15)
+# Effects left out of every map's draw and proposals: 15, the fast sparkle (user 2026-12-16:
+# "vire les étincelles", the fluidity check's combo then under its anchor; 15b, the slow one,
+# stays), 52b, the chimney smoke (user 2026-12-16: "rétrograde ... en nul, ne le prend plus
+# dans tes pools d'effets"; rated useless). Still selectable by hand.
+DRAW_OFF = ('15', '52b')
 
 
 def unsuited(m, both=False):
-    """The effect ids the automatic proposals leave out on map m: a HARD contradiction, or
-    MAP_OFF. `both`: day and night are drawn at battle start (fxpick, the moment), so neither
-    contradicts the map."""
+    """The effect ids the automatic proposals leave out on map m: a HARD contradiction,
+    MAP_OFF or DRAW_OFF. `both`: day and night are drawn at battle start (fxpick, the moment),
+    so neither contradicts the map."""
     c = conditions(m)
     return ({i for k in HARD if not c[k] and not (both and k in ('day', 'night')) for i in SUITS[k]}
-            | set(MAP_OFF.get(m, ())))
+            | set(MAP_OFF.get(m, ())) | set(DRAW_OFF))
 
 
 def excluded(m):
@@ -714,6 +719,8 @@ def excluded(m):
             why = [WHY[k] for k in HARD if k not in ('day', 'night') and not c[k] and i in SUITS[k]]
             if i in off:
                 why.append('écarté à la revue de cette carte')
+            if i in DRAW_OFF:
+                why.append('retiré du tirage (toutes les cartes)')
             if why:
                 d[i] = ' ; '.join(why)
     return out
@@ -755,7 +762,8 @@ def auto(m, n=5, weather=None, seed=None, scroll=None):
     t = traits(m)
     roofs = chimneys(m) if 'town' in t else []
     sky = ['17'] if 'night' in t else ['15b']
-    place = ([dict(id='52b', tiles=roofs)] if roofs else []) + (
+    smoke = bool(roofs) and '52b' not in DRAW_OFF
+    place = ([dict(id='52b', tiles=roofs)] if smoke else []) + (
         [dict(id='40', zone='low'), dict(id='47', zone='high')] if 'cemetery' in t else
         [dict(id='44', zone='all'), dict(id='47', zone='high')] if 'desert' in t else
         [dict(id='49', zone='high'), dict(id='48', zone='all')] if 'cold' in t else
@@ -763,7 +771,7 @@ def auto(m, n=5, weather=None, seed=None, scroll=None):
         [] if roofs else [dict(id='38', zone='low'), dict(id='47', zone='high')])
     W = lambda ids: ids if wet else []
     cheap = min(place, key=lambda x: cost(m, [], [x], anim)['total']) if place else None
-    if roofs:
+    if smoke:
         cheap = dict(id='52b', tiles=roofs[:1])
     env = map_envs(m)
     fits = {x['name'] for x in combos() if set(x['env']) & env}

@@ -83,6 +83,9 @@ fixed and judged OK on the console; latest report 2026-12-06.
    flags): `make -C games/fft/campaign test-guard-j` (or `guard`), then
    `fluidity-check` (required, ~3 min, <= 10 % slower, <= 5 % fewer fps than
    `fluidity_baseline.json`, saved 2026-12-15). Not for docs/PC-only tools.
+   Every run and re-record of the three targets is logged in
+   `campaign/baseline_history.jsonl`; a re-record beyond the tolerance from the
+   anchor (7af9610) needs the user's `--accept-drift "reason"` (fft-combat-checks).
    `tiemu-vs-ti3ds` left the ship steps 2026-12-15 (always SAME): optional, for a
    hardware-path doubt.
 3. **A fixed failure leaves** the smallest check that catches it (proved by
