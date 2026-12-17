@@ -27,8 +27,8 @@ from-iso:
 	$(PY) tools/golden.py disc
 	sh $(TI)/tools/fetch-decomp.sh
 	sh $(TI)/tools/build-pcsx.sh
-	$(MAKE) map.h units.h weapons.h interface.h battle.h fftmesh.bin fftiso.bin
-	$(MAKE) -C campaign data/ffac.bin
+	$(MAKE) map.h units.h weapons.h interface.h battle.h oracle.h fftmesh.bin fftiso.bin
+	$(MAKE) -C campaign data/ffac.bin data/ffs3.bin
 	$(MAKE) -C opening assets
 	$(MAKE) -C campaign assets
 	$(MAKE) -C campaign packages

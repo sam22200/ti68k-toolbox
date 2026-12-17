@@ -42,6 +42,9 @@ def database(make, goals):
     """{target: (prerequisites, order-only, has recipe)}, the phony set and PARALLEL_INPUTS,
     from make -qp."""
     out = subprocess.run(make + ['-qp'] + goals, capture_output=True, text=True).stdout
+    # -q still runs a recipe calling $(MAKE) (a missing ../oracle.h in a fresh clone): the
+    # child prints its own database first, so only the last one is this Makefile's.
+    out = out[max(0, out.rfind('# Make data base, printed on')):]
     rules, phony, cur, late = {}, set(), None, set()
     for line in out.splitlines():
         if line.startswith('PARALLEL_INPUTS := '):
