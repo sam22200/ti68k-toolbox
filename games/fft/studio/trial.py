@@ -252,6 +252,33 @@ def to_89y(folder, name, data):
     p.write_bytes(b)
 
 
+def stale():
+    """The bytes of Gariland's descriptor that descriptor() leaves behind unused: its unit
+    table and rewards, glints, NODE_XZ and surface block, replaced by the map's own appended
+    after them (pointers moved, the old blocks kept). A shipped map carries none of them."""
+    _tools()
+    import chapter_desc
+    import surface_data
+    body, _ = surface_data.detach_descriptor((CAMPAIGN / 'data/ffgd.bin').read_bytes())
+    head = 4 + 2 * len(chapter_desc.FIELDS)
+    get = {n: struct.unpack_from('>H', body, 4 + 2 * i)[0] for i, n in enumerate(chapter_desc.FIELDS)}
+    count = get['UNIT_COUNT']
+    starts = sorted({v for v in get.values() if head <= v < len(body)} | {len(body)})
+    end = lambda v: next(e for e in starts if e > v)
+    out = 28 * count + 2 * count + 2 * get['MAP_W'] * get['MAP_H']   # units, rewards, NODE_XZ
+    if get['WATER']:                     # the glints: four views of four lists (count, u16 each)
+        at, w = get['WATER'], 8
+        for rot in range(4):
+            q = struct.unpack_from('>H', body, at + 2 * rot)[0]
+            for _ in range(4):
+                q += 2 + 2 * struct.unpack_from('>H', body, at + q)[0]
+            w = max(w, q)
+        out += w
+    if get['SURF_FX']:
+        out += end(get['SURF_FX']) - get['SURF_FX']
+    return out
+
+
 def route(m, data, author='claude', prefix=PREFIX, record=True, units=12):
     """The route files of map m in the folder data (ff{prefix}v.. a i d, .bin and .89y), from
     its record's decisions: the trial's (prefix z, a folder of its own) and a shipped map's
@@ -281,7 +308,7 @@ def route(m, data, author='claude', prefix=PREFIX, record=True, units=12):
     to_89y(data, 'ff%sd' % prefix, body)
     return dict(build=info, nx=nx, nz=nz, roster=roster, glints=counts, weather=ms.decision(m, 'weather') or 'none',
                 keep=keep, bytes=dict(views=[len((data / ('ff%sv%d.bin' % (prefix, r))).read_bytes()) for r in keep],
-                           tiles=len(table), descriptor=len(body)))
+                           tiles=len(table), descriptor=len(body), stale=stale()))
 
 
 # ---------------------------------------------------------------- the package
@@ -468,6 +495,12 @@ def sizes(m, made):
     b = made['bytes']
     real = dict(views=sum(b['views']), map_data=b['tiles'] + b['descriptor'], kept=len(made['keep']))
     real['total'] = real['views'] + real['map_data']
+    # on the TI (user 2026-12-16 "combien de place la map prendra sur la TI à la fin"): what a
+    # shipped map adds to its chapter's archive -- its views, its tile table and its descriptor,
+    # without the trial's leftovers (Gariland's replaced blocks, stale()); the interface tiles
+    # and the animation file the trial copies from Gariland are the chapter's, shared
+    real['ti'] = real['views'] + b['tiles'] + b['descriptor'] - b.get('stale', 0)
+    real['ti_descriptor'] = b['descriptor'] - b.get('stale', 0)
     est = estimate(m)
     if est and len(made['keep']) < 4:
         est = dict(est, views=round(est['views'] * len(made['keep']) / 4), kept=len(made['keep']))
@@ -532,8 +565,12 @@ def headline(res):
         return 'rippée, pas jouée'
     s, rot = res.get('sizes', {}), (res.get('ti3ds') or {}).get('rotations', {}).get('rot') or []
     e = s.get('estimate')
-    return '✓ %d s · %.1f Ko%s · %d orientations' % (
-        res['seconds'], s['real']['total'] / 1024, ' (%+.0f %%)' % s['delta_pct'] if e else '', len(set(rot)))
+    ti = s['real'].get('ti')
+    if ti is None:                       # (a result from before the TI figure)
+        return '✓ %d s · %.1f Ko%s · %d orientations' % (
+            res['seconds'], s['real']['total'] / 1024, ' (%+.0f %%)' % s['delta_pct'] if e else '', len(set(rot)))
+    return '✓ %d s · %.1f Ko sur la TI%s · %d orientations' % (
+        res['seconds'], ti / 1024, ' (%+.0f %% / PACK1)' % (100 * (ti - e['total']) / e['total']) if e else '', len(set(rot)))
 
 
 def summary(res):
@@ -542,7 +579,10 @@ def summary(res):
     s = res.get('sizes')
     if s:
         r, e = s['real'], s['estimate']
-        out.append('taille : %d o (vues %d + données %d)' % (r['total'], r['views'], r['map_data'])
+        if 'ti' in r:
+            out.append('sur la TI : %d o (vues %d + tuiles %d + descripteur %d), ce que la carte livrée ajoute au chapitre'
+                       % (r['ti'], r['views'], r['ti'] - r['views'] - r['ti_descriptor'], r['ti_descriptor']))
+        out.append('taille de l\'essai : %d o (vues %d + données %d)' % (r['total'], r['views'], r['map_data'])
                    + (' ; estimée %d o (vues %d + données %d), %+d o (%+.1f %%)'
                       % (e['total'], e['views'], e['map_data'], s['delta']['total'], s['delta_pct']) if e
                       else ' ; pas d\'estimation (hors inventaire du chapitre I)'))
@@ -594,7 +634,12 @@ def report(res):
     s = res.get('sizes')
     if s:
         r, e = s['real'], s.get('estimate')
-        add('info', 'Taille réelle', '%s (vues %s + données %s)' % (_o(r['total']), _o(r['views']), _o(r['map_data'])))
+        if 'ti' in r:
+            add('info', 'Sur la TI', '%s : vues %s + tuiles %s + descripteur %s (ce que la carte livrée ajoute au chapitre)'
+                % (_o(r['ti']), _o(r['views']), _o(r['ti'] - r['views'] - r['ti_descriptor']), _o(r['ti_descriptor'])))
+            add('info', 'Taille de l\'essai', '%s (vues %s + données %s, restes de Gariland compris)' % (_o(r['total']), _o(r['views']), _o(r['map_data'])))
+        else:                            # (a result from before the TI figure)
+            add('info', 'Taille réelle', '%s (vues %s + données %s)' % (_o(r['total']), _o(r['views']), _o(r['map_data'])))
         if e:
             add('warn' if s['delta_pct'] > 10 else 'ok', 'Estimation PACK1',
                 '%s, écart %s%s (%s %%)' % (_o(e['total']), '+' if s['delta']['total'] >= 0 else '−', _o(abs(s['delta']['total'])),
