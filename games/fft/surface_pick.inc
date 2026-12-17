@@ -197,21 +197,24 @@ static void surf_pick(const u8 *b, u8 wopt, u8 scroll, u16 seed, u8 original, u8
     if (wopt) w = (u8)(wopt - 1);
     else if (original >= 2) w = original == 2 ? SURF_RAIN : SURF_STORM;
     else {
-        // a map with no weather of its own draws a dry one (user 2026-12-14: rain, storm and snow
-        // only from the scenario's flag or the Settings), the sun SURF_SUN_WEIGHT times as likely
-        u8 have[SURF_NWEATHER + SURF_SUN_WEIGHT], nh = 0, bt, j;
+        // a map with no weather of its own draws a dry one, the sun SURF_SUN_WEIGHT times as
+        // likely; one battle in SURF_WET_IN rain, storm or snow, among those the pool has an
+        // effect for (user 2026-12-17, fxpick.WET_IN)
+        u8 have[SURF_NWEATHER + SURF_SUN_WEIGHT], wets[3], nh = 0, nw = 0, bt, j;
         for (bt = 0; bt < SURF_NWEATHER; bt++) {
-            if ((night && bt == SURF_SUN) || bt == SURF_RAIN || bt == SURF_STORM || bt == SURF_SNOW) continue;
+            if (night && bt == SURF_SUN) continue;
             for (k = 0; k < ne; k++) {
                 const u8 *e = SP_E(b, k);
                 if (e[0] < SURF_COUNT && e[5] && SURF_CARRIED(e[0]) && SP_LIT(e[0]) && (SURF_PICK_W[e[0]] >> bt & 1)
                     && surf_lvl_ok(SURF_PICK_F[e[0]], scroll)) {
-                    for (j = bt == SURF_SUN ? SURF_SUN_WEIGHT : 1; j; j--) have[nh++] = bt;
+                    if (bt == SURF_RAIN || bt == SURF_STORM || bt == SURF_SNOW) wets[nw++] = bt;
+                    else for (j = bt == SURF_SUN ? SURF_SUN_WEIGHT : 1; j; j--) have[nh++] = bt;
                     break;
                 }
             }
         }
-        if (nh) w = have[surf_rnd(nh)];
+        if (nw && !surf_rnd(SURF_WET_IN)) w = wets[surf_rnd(nw)];
+        else if (nh) w = have[surf_rnd(nh)];
     }
     wbit = w < SURF_NWEATHER ? (u8)(1 << w) : 0;
     limit = (u8)(w == SURF_RAIN || w == SURF_STORM ? SURF_PICK_LIMIT - SURF_RAIN_K : SURF_PICK_LIMIT);

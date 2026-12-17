@@ -145,8 +145,9 @@ original-function oracle for 0x4E and its area/line shapes.
   an effect the user put on that map in the Studio (2026-12-16).
 - **The draw**, at every battle entry (`surface_pick.inc` = `studio/fxpick.py pick`, same
   generator): seeded by the 256 Hz clock (`SURF_SEED_TAKE`; PC and checks keep `rt_seed`);
-  weather auto draws a dry one (sun x3 `SUN_WEIGHT`), rain/storm only from the scenario or
-  Settings; night one battle in 4 (`SURF_NIGHT_IN`) or forced; 1-4 effects, set total
+  weather auto draws a dry one (sun x3 `SUN_WEIGHT`), and one battle in 8 (`WET_IN`, user
+  2026-12-17) rain, storm or snow among those the pool has (snow on cold maps only): rain and
+  storm ~6 % each on Gariland; the scenario's rain and the Settings still force theirs; night one battle in 4 (`SURF_NIGHT_IN`) or forced; 1-4 effects, set total
   **<= 96k cycles a frame** (90k when it rains; 77k until the prices were measured in the
   battle, 2026-12-16, `fx-costs-check`). Settings: Weather, Design, Scroll, Moment.
   The DEBUG page's Surface row forces any effect.
