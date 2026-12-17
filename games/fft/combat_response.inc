@@ -15,5 +15,5 @@ static void combat_response_launch(void)
      for(i=0;i<NUNIT;i++)if(mask&((u16)1<<i)){
         b->victim[i].amount=n;b->victim[i].effect=AB_HEAL;b->victim[i].hit=magic_target(i)==MAGIC_VALID;
      }
-     b->phase=CAST_BATCH_READY;W->area_impact.centre=b->ref;W->area_impact.ready=0;W->area_impact.next=0;W->area_impact.oil_ready=0;}
+     b->phase=CAST_BATCH_READY;W->area_impact.centre=b->ref;W->area_impact.ready=0;W->area_impact.next=0;W->area_impact.oil_ready=0;W->area_impact.dead=0;}
 }

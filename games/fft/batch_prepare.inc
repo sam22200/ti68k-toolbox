@@ -1,4 +1,17 @@
 #include "cast_return.inc"
+// THE DEAD ARE NOT SHOWN (3DS bug 4e10bc4e, 2026-12-17). A KO body stays in the source
+// footprint and is prepared as the source does (a miss, its draws kept: the rules and the RNG
+// are untouched), but no area action but a revival presents it: no wash, no "Miss" over a
+// corpse (Agrias' Stasis Sword hit the archer and also played over a dead knight beside it).
+// A victim the impact itself KOs keeps its hit, so it still shows. Presentation only; the
+// resident reads the result from W->area_impact.dead (it has no bytes to compute it).
+static u16 area_dead(const CastBatch *b)
+{
+    u16 m=0,bit;u8 i;
+    if(b->ability<NABIL&&abilities[b->ability].kind==AB_REVIVE)return 0;
+    for(i=0,bit=1;i<NUNIT;i++,bit<<=1)if((b->mask&bit)&&!b->victim[i].hit&&!st.unit[i].hp)m|=bit;
+    return m;
+}
 // Effect-stage entry only. Initial command range/binding/CT dispatch is separate.
 static u8 batch_prepare(CastBatch *b,u8 ordered)
 {
@@ -57,7 +70,7 @@ static u8 batch_prepare(CastBatch *b,u8 ordered)
     if(b==&W->cast){
         AreaImpact *q=&W->area_impact;
         q->centre=b->follow==MATH_BIND?UNIT_CELL(&st.unit[a]):area_resolution_cell(b->follow,b->ref);
-        q->ready=0;q->next=0;q->oil_ready=0;q->parade=0;
+        q->ready=0;q->next=0;q->oil_ready=0;q->parade=0;q->dead=area_dead(b);
     }
     return 1;
 }

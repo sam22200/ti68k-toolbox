@@ -10,7 +10,7 @@ static void impact_bounds_trials(void)
     fixture(0,1);st.ai=AI_OFF;st.support[0]=SUPPORT_NON_CHARGE;
     CHECK(cast_order(0,255,18,0),1);CHECK(MAP_N,256);
     CHECK(W->area_impact.centre,255);CHECK(W->cast.mask,8191);
-    CHECK(sizeof(AreaImpact),412);CHECK(W->area_impact.ready,0);
+    CHECK(sizeof(AreaImpact),414);CHECK(W->area_impact.ready,0);
     W->cast.victim[1].hit=0;W->cast.victim[1].effect=AB_NULL;W->cast.victim[1].amount=0;
     W->cast.victim[2].effect=AB_HEAL;W->cast.victim[2].amount=10;
     W->cast.victim[3].effect=AB_DAMAGE;W->cast.victim[3].amount=(u16)-10;

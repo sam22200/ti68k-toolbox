@@ -16,6 +16,9 @@ typedef struct {
     // and the core refuse every image.
     u8 parade;
     u16 ready;
+    // KO BODIES IN THE BATCH, NEVER PRESENTED (3DS bug 4e10bc4e): set once by batch_prepare
+    // (area_dead), read by the resident's presentation, which has no bytes to compute it.
+    u16 dead;
 } AreaImpact;
 typedef char AreaImpactFitsGainScratch[(sizeof(AreaImpact)<=512)?1:-1];
 #endif

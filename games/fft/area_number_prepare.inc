@@ -1,11 +1,12 @@
 // One cache miss per wind-up update. Actor/target state and battle RNG are read only.
 static u8 area_number_prepare(void)
 {
-    AreaImpact *q=&W->area_impact;u8 i,r;char s[8];
+    AreaImpact *q=&W->area_impact;u8 i,r;char s[8];u16 shown;
     if(!area_impact_root()||(W->cast.phase!=CAST_BATCH_READY&&W->cast.phase!=CAST_BATCH_APPLIED))return 0;
+    shown=W->cast.mask&~q->dead;               // no "Miss" over the dead (batch_prepare.inc)
     while(q->next<NUNIT){
         const CastVictim *v;u8 n=0,kind,heal;u16 amount;
-        i=q->next++;if(!(W->cast.mask&((u16)1<<i))||(q->ready&((u16)1<<i)))continue;
+        i=q->next++;if(!(shown&((u16)1<<i))||(q->ready&((u16)1<<i)))continue;
         v=&W->cast.victim[i];kind=v->effect&EFFECT_KIND_MASK;
         if(!v->hit||kind==AB_NULL)n=put_s(s,0,"Miss");
         else if(kind==AB_STEAL_GIL)n=put_s(s,0,"Steal");

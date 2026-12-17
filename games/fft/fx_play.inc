@@ -2031,7 +2031,7 @@ static u8 fx_parade_next(void)
         W->area_impact.parade = 0; return 0;
     }
     for (i = (u8)(fx_parade_i + 1); i < NUNIT; i++) {
-        if (!(W->cast.mask & ((u16)1 << i)) || i == fx_parade_home) continue;
+        if (!((W->cast.mask & ~W->area_impact.dead) & ((u16)1 << i)) || i == fx_parade_home) continue;
         break;
     }
     if (i >= NUNIT) { W->area_impact.parade = 0; return 0; }
