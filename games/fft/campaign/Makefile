@@ -522,6 +522,13 @@ fft-fft-test:
 	cd .. && ./fft_test
 $(addprefix fft-,$(filter-out fft-test,$(FFT_SUITES))): fft-%:
 	$(MAKE) -C .. $*
+# games/fft's generated headers (art.h...) built once, in run_checks' serial phase: built by
+# fft-fft-test alongside the others, a fresh clone's art.h was rewritten while rings-test
+# compiled fft.c (SLOPE_ROWS undeclared, 2026-12-17)
+.PHONY: fft-suite-inputs
+fft-suite-inputs:
+	$(MAKE) -C .. fft_test
+$(addprefix fft-,$(FFT_SUITES)): | fft-suite-inputs
 test: $(addprefix fft-,$(FFT_SUITES))
 
 .PHONY: suites-check zone-check

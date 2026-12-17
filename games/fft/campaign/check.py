@@ -76,7 +76,7 @@ def main():
     for name,flags,banks,cases in (
         ('scene',['-DCHECK_SCENE'],['ffs1','ffflow','ffcp','ffcu','ffca','ffcb'],[('narration',1,30,empty),('chapter',1,120,advance),('academy-complete',1,1000,advance)]),
         ('gariland',['-DCHECK_GAR'],['ffbm','ffbn','ffbo','ffbp','ffgv0','ffgv1','ffgv2','ffgv3','ffga','ffgi','ffgd','ffcp','ffcu','ffcw','ffca','ffcb','ffcj','ffid'],
-         [('manual',61,90,empty),('rotations',61,100,rotate),('ai',16,9500,fast),('status',61,90,status),('status-equip',61,70,equip),('reach',61,260,reach),('reach-settings',61,200,settings),('reach-contour',61,70,settings),('reach-menu',61,44,settings),('won',16,20000,won),('party',70,90,empty),('wide',70,90,wide)])):
+         [('manual',261,90,empty),('rotations',261,100,rotate),('ai',216,9500,fast),('status',261,90,status),('status-equip',261,70,equip),('reach',261,260,reach),('reach-settings',261,200,settings),('reach-contour',261,70,settings),('reach-menu',261,44,settings),('won',216,20000,won),('party',270,90,empty),('wide',270,90,wide)])):
         if '--status-only' in sys.argv:
             cases=[c for c in cases if c[0].startswith('status')]
             if not cases:continue
@@ -90,6 +90,8 @@ def main():
         common=[HERE/'check_native.c',ROOT/'runtime/core/rt_core.c']
         run(['cc','-std=gnu99','-O1',*flags,'-o',OUT/name,*common,ROOT/'runtime/platform-sw/rt_sw.c'])
         run([ROOT/'tools/bin/ti-cc','-o',OUT/(name+'c'),'-DRT_CYCLES',*flags,*common,ROOT/'lib/unpack68k.s',ROOT/'tools/extgraph/lib/tilemap.a'])
+        # Doors carry their chapter (2xx = Gariland): the 68000 build's scenario module has no
+        # FFT_DEFAULT_CHAPTER of its own and reads a bare door as Orbonne's (fft.h default 0).
         for case,scenario,frames,keys in cases:
             sav=bank_dir/'ffsave.sav';sav.unlink(missing_ok=True);(OUT/'ffsave.89y').unlink(missing_ok=True)
             if case in ('party','wide'):sav.write_bytes((OUT/'ffsave_won.sav').read_bytes())
