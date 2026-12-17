@@ -237,6 +237,7 @@ int main(int argc, char **argv)
                     for (dx = -163; dx <= 163; dx = (s16)(dx + (dx > -18 && dx < 18 ? 1 : 29))) {
                         u8 a0, a1;
                         surf_cut((s16)(cx + ox), (s16)(cy + oy));
+                        surf->nvis = 255;    // the slide itself, not the cut it may pick
                         surf_slide((s16)(cx + ox + dx), (s16)(cy + oy + dy));
                         memcpy(slid, surf->wet, SURF_PLANE); a0 = surf->wy0; a1 = surf->wy1;
                         surf_cut((s16)(cx + ox + dx), (s16)(cy + oy + dy));
@@ -255,6 +256,7 @@ int main(int argc, char **argv)
                 for (k = 0; k < 30; k++) {
                     u8 a0, a1;
                     x = (s16)(x + (s16)((f * 7 + k * 13) % 9) - 4); y = (s16)(y + (s16)((f * 5 + k * 11) % 7) - 3);
+                    surf->nvis = 255;
                     surf_slide(x, y);
                     memcpy(slid, surf->wet, SURF_PLANE); a0 = surf->wy0; a1 = surf->wy1;
                     surf_cut(x, y);
