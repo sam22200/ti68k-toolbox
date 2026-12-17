@@ -938,6 +938,16 @@ varied places and sparse timing.
   ~47k for the rows alone. ti3ds-pc, the diagonal glide (`check_fx_costs.py`, a pan frame over
   the 352k base): 27 160 -> 133k, 3 125 -> 96k, 12 102 -> 73k, 18 93 -> 71k, 29 84 -> 63k. A
   wide sea keeps sliding. `SURF_SLIDE_K` stays 95: it charges whichever runs, at most the old slide.
+- **The plane slides only for a draw that reads it** (`Surf.pwet`, `SN_PWET`, 2026-12-17): a pan
+  draws the lightened effects (`PAN_LIGHT` with anchors) and the `SN_TILE` ones by their own
+  tiles, so a set made only of them left the plane where it was (~63k a pan frame on Gariland)
+  and cuts it once the camera stands: one frame without them after a stop or a pause of the
+  glide. 27 is lightened too (one drop in three while panning, `PAN_K` 72 -> 50, user's pick on
+  side-by-side GIFs: one in two saved nothing, a drop cut by its tiles costs about two drawn on
+  the plane). ti3ds-pc, the glide over the 352k base: 27 133 -> 49k, 9 90 -> 28k, 23 89 -> 31k,
+  25/25b 77 -> 20k, 27b 86 -> 24k; 3, 12, 17, 18, 29 still slide. `surf_pan_mul`'s one-in-three
+  set became a bit mask (the switch's extra case cost 34 bytes): MOD_SURF 9,572 -> 9,622 bytes,
+  its heap block 5,678 -> 5,670.
 - **A pan draws the first effect whatever the estimate** (`surf_frame`): a pan redraws the
   whole scene, so a skipped effect vanished. The soft gate (a key held, an AI turn) now holds
   only still frames; the effects after the first still wait for their room. ti3ds-pc,
