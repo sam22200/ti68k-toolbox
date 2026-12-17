@@ -4,16 +4,16 @@
   "o (band 1)": {
    "start_free": 11430,
    "start_block": 11418,
-   "play_free": 476,
-   "play_block": 464,
+   "play_free": 302,
+   "play_block": 290,
    "end": "",
-   "catalogue": "13e0d954fa94",
+   "catalogue": "d493b8ce32bf",
    "effects": [
+    "9c",
     "28d",
-    "55",
-    "62"
+    "60b"
    ],
-   "need": 10954,
+   "need": 11128,
    "hole": 11418,
    "incomplete": 0
   },
@@ -23,7 +23,7 @@
    "play_free": 378,
    "play_block": 366,
    "end": "",
-   "catalogue": "13e0d954fa94",
+   "catalogue": "d493b8ce32bf",
    "effects": [
     "48",
     "72",
