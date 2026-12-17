@@ -62,7 +62,7 @@
     "frames": 277,
     "fps": 22.12,
     "dropped": 11,
-    "busy_max": 7314108
+    "busy_max": 7314080
    },
    "unit_change": 8,
    "attack_start": [
@@ -166,7 +166,7 @@
     "frames": 592,
     "fps": 24.75,
     "dropped": 25,
-    "busy_max": 7314108
+    "busy_max": 7314080
    },
    "layer": null,
    "events": [],
@@ -234,7 +234,7 @@
     "frames": 261,
     "fps": 20.71,
     "dropped": 17,
-    "busy_max": 7305988
+    "busy_max": 7306016
    },
    "unit_change": 8,
    "attack_start": [
@@ -338,7 +338,7 @@
     "frames": 574,
     "fps": 23.65,
     "dropped": 32,
-    "busy_max": 7305988
+    "busy_max": 7306016
    },
    "layer": {
     "kept": [
@@ -352,7 +352,7 @@
     "blocks": 5,
     "entries": 5,
     "lent": 0,
-    "avail": 4976
+    "avail": 4938
    },
    "events": [],
    "frames": 1453
@@ -364,8 +364,8 @@
  ],
  "hold": 6,
  "map": 22,
- "core": "245a5592b1dd",
- "catalogue": "d493b8ce32bf",
+ "core": "2fc81158bfe7",
+ "catalogue": "102d40f4d40b",
  "effects": [
   "28d",
   "54",
