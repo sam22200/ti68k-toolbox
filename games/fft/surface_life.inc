@@ -217,61 +217,6 @@ static void fx_dragons(Surf *s, u16 t)
 }
 #endif
 
-#if SURF_USE(SURF_57)
-// 57: the sun low over the water, its glare a light disc (what it hides of the bottom) with a
-// rippling white edge, under the visible anchor nearest the screen's top middle -- new6.py sun
-// Row y's pixels x0..x1 (clipped) under the pattern p and the mask plane set to grey v, a long
-// at a time (the disc was ~760 surf_plot a frame: 317k on Gariland, ti-cycles 2026-12-12)
-static void surf_mset(s16 y, s16 x0, s16 x1, u32 p, const u8 *mask, u8 v)
-{
-    u32 *PL, *PD;
-    const u32 *PM;
-    s16 a, b, w;
-    if ((u16)y >= RT_H) return;
-    if (x0 < 0) x0 = 0;
-    if (x1 >= RT_W) x1 = RT_W - 1;
-    if (x0 > x1) return;
-    a = (s16)(x0 >> 5); b = (s16)(x1 >> 5);
-    PL = (u32 *)((u8 *)rt_light + SURF_SC_ROW(y)); PD = (u32 *)((u8 *)rt_dark + SURF_SC_ROW(y));
-    PM = (const u32 *)(mask + (u16)y * SURF_PB);
-    for (w = a; w <= b; w++) {
-        u32 m = p;
-        if (w == a) m &= 0xFFFFFFFFUL >> (x0 & 31);
-        if (w == b) m &= 0xFFFFFFFFUL << (31 - (x1 & 31));
-        m = SURF_NAT(m) & PM[w];
-        if (!m) continue;
-        PL[w] = v & 1 ? PL[w] | m : PL[w] & ~m;
-        PD[w] = v & 2 ? PD[w] | m : PD[w] & ~m;
-    }
-}
-static void fx_sun(Surf *s, u16 t)
-{
-    u8 k, best = 0xFF;
-    s16 bd = 0x7FFF, cx, cy, r;
-    for (k = 0; k < WNC; k++) {          // the wide water's (user 2026-12-16), the most surrounded
-        s16 x = WX(k), y = WY(k), d;     // first (the largest stretch: studio/effects.py CORE_MIN)
-        if ((u16)x >= RT_W || (u16)y >= RT_H) continue;
-        d = (s16)(ABS16(x - RT_W / 2) / 2 + y - 16 * s->wt[k].nn);
-        if (d < bd) { bd = d; best = k; }
-    }
-    if (best == 0xFF) return;
-    cx = WX(best); cy = WY(best);
-    for (r = -9; r <= 9; r++) {          // the disc: half-width 2.2 sqrt(81 - r^2), each row wobbling
-        static const u8 HALF[10] = { 20, 20, 19, 19, 18, 17, 15, 13, 10, 5 };
-        s16 y = (s16)(cy + r), off = (s16)(SURF_SIN[(u8)((r * 8 - (s16)(t * 2 / 5)) & 63)] * 3 >> 8), h = HALF[r < 0 ? -r : r], x;
-        s16 xa = (s16)(cx - h + off), xb = (s16)(cx + h + off);
-        u8 e = (u8)((xa + y + (t >> 2)) & 1);   // the edges' white: (x + y + t/4) odd
-        if ((u16)y >= RT_H) continue;
-        surf_mset(y, xa, xb, 0xFFFFFFFFUL, s->wet, 1);
-        surf_plot((s16)(xa + !e), y, 0, s->wet);   // the rippling edge: a pixel of two each side
-        surf_plot((s16)(xb - ((xb - xa + 1 + e) & 1)), y, 0, s->wet);   // (was two spans: 2026-12-12 pass 2)
-        if ((r & 3) == 1)                // a glint in seven, one row in four (was every other)
-            for (x = (s16)(xa + 2 + (7 - (xa + 2 + 2 * y + (t >> 3)) % 7) % 7); x <= xb - 2; x = (s16)(x + 7))
-                surf_plot(x, y, 0, s->wet);
-    }
-}
-#endif
-
 #if SURF_USE(SURF_58)
 // 58: ONE branch at a time drifts along a channel from one end of the water to the other,
 // turning slowly; then nothing for 30 s, and the next one takes a channel drawn afresh (user

@@ -227,7 +227,7 @@ int main(int argc, char **argv)
         static u8 slid[SURF_PLANE];
         unsigned r, f, steps = 0, bad = 0;
         s16 cx, cy, ox, oy, dx, dy;
-        board(); surf_force = SURF_10F + 1; surf_force_zone = 0; surf_free();
+        board(); surf_force = SURF_29 + 1; surf_force_zone = 0; surf_free();
         for (f = 0; f < 8; f++) sw_step(0);
         for (r = 0; r < 4 && surf && surf->wet; r++) {
             if (r) { sw_step(K_F5); for (f = 0; f < 90; f++) sw_step(0); }

@@ -141,15 +141,12 @@ def _tiles():
     cu = (xx + (yy // 3) * 11) % 32
     return [('CAUSTIC', words(caustic(32, 7, 1.2, 5))),
             ('CAUSTIC_S', words(caustic(32, 22, 0.9, 9))),
-            ('CLOUD_W', words((cl > 0.72) | ((cl > 0.62) & (b4 < 2)))),
-            ('CLOUD_G', words((cl < 0.35) & (b4 < 1))),
             # the veils on every other row (user 2026-12-15 "70k max": an empty row costs the
             # kernel nothing, 109k -> ~45k): the mist and the shafts read as fine lines
             ('FOG', words((((cl > 0.5) & (b4 < 1)) | ((cl > 0.6) & (b4 < 2)) | (cl > 0.68)) & (yy % 2 == 0))),
             ('FOG_THICK', words((((cl > 0.4) & (b4 < 2)) | (cl > 0.55)) & (yy % 2 == 0))),
             ('SHAFT', words((u < 8) & (b4 < 3) & (yy % 2 == 0))),
-            ('CURRENT_W', words((yy % 2 == 0) & (cu < 5))),
-            ('CURRENT_G', words((cu >= 8) & (cu < 10) & (b4 < 2)))]
+            ('CURRENT_W', words((yy % 2 == 0) & (cu < 5)))]
 
 
 class _Shape:
@@ -194,7 +191,7 @@ def _shapes():
     wave's: surface_data.h compiles a group only when an effect of the map's set draws it."""
     g = [('RING', ('9', '9b', '9c', '55', '56e', '36b', '65'), []), ('RAIN', ('27', '27b'), []),
          ('FISH', ('24d', '24e'), []), ('LEAF', ('25', '25b'), []),
-         ('BUBBLE', ('23',), []), ('HOT', ('36',), []), ('STAR', ('19', '19b'), [])]
+         ('BUBBLE', ('23',), []), ('HOT', ('36',), []), ('STAR', ('19',), [])]
     out = {n: l for n, _, l in g}
     for r in range(7):                        # SHP_RING + 2r + v: the rings, white then grey
         for v in range(2):
@@ -394,7 +391,6 @@ def _life_shapes():
     groups.append(('DUST', ('65b',), g))
     groups.append(('CROW', ('68b',), [_outlined(_Shape(), _rows(CROW)).done(),
                                       _outlined(_Shape(), _rows([r[::-1] for r in CROW])).done()]))
-    groups.append(('BOAT', ('73',), [_outlined(_Shape(), _rows(BOAT)).done()]))
     return groups
 
 
@@ -404,23 +400,17 @@ BAT = [["3.......3", "33.3.3.33", ".3333333.", "...333..."], ["...3.3...", ".333
 FLAME = [[".1.", ".0.", "000", "000", "101", ".1."], ["1..", ".0.", "00.", "000", "101", ".1."],
          ["..1", ".0.", ".00", "000", "101", ".1."]]
 CROW = ["....33.", "...3333", "333333.", "33.33..", "...3.3."]
-BOAT = ["3...........3", "33.........33", "3222222222223", ".33333333333."]
 
 
 def _data_parts():
     """The sprite groups and tables the effects read, in the full layout (every group): [(name,
-    users, shapes words, heads)], the noise, the bolt, the falls' sheet and ropes."""
-    import random
+    users, shapes words, heads)], the falls' sheet and ropes."""
     cat = catalogue()
     groups = []
     for name, users, group in _shapes() + _life_shapes():
         users = [u for u in users if u in cat]   # a group drawn by effects not in the menus yet: none
         if users:
             groups.append((name, users, group))
-    rs = random.Random(7)
-    # the moon's dashes, each word bit-reversed: fx_moon (surface_fx.inc) then builds a row's long
-    # with one rotate, the same pixels as the per-pixel test it replaced (bit (x+y)&31 of the draw)
-    noise = [int('{:032b}'.format(rs.getrandbits(32))[::-1], 2) for _ in range(32)]
     sheet = []
     if '59c' in cat:                          # 59c's falling sheet (new6.py falls_base): per row
         for ph in range(10):                  # phase, plane and start pixel q of its 24 px period,
@@ -440,7 +430,7 @@ def _data_parts():
         ropes = [sum(1 << (7 - i) for i in range(8)                    # (white elsewhere), as the
                      if not (i + wob[ph % 16]) % 8 < 2 + ((ph % 14) < 6)) for ph in range(112)]
         rope = [ropes[5 * n % 112] for n in range(112)]
-    return groups, noise, sheet, rope
+    return groups, sheet, rope
 
 
 def data_blob():
@@ -448,7 +438,7 @@ def data_blob():
     ffsurf1; campaign/SURFACE_FX.md "Base and parts"): (bytes, {table: offset}). The layout is the
     full one -- every group present -- as surface_data.h's offsets say under SURF_DAT_EXT."""
     import struct
-    groups, noise, sheet, rope = _data_parts()
+    groups, sheet, rope = _data_parts()
     heads, words = bytearray(), []
     for _, _, group in groups:
         for s in group:
@@ -457,7 +447,7 @@ def data_blob():
     heads += bytes(8)
     out, off = bytearray(), {}
     for name, data in (('SHAPES', bytes(heads)), ('ROWS', struct.pack('>%dI' % (len(words) + 1), *words, 0)),
-                       ('NOISE', struct.pack('>32I', *noise)), ('SHEET', bytes(sheet)), ('ROPE', bytes(rope))):
+                       ('SHEET', bytes(sheet)), ('ROPE', bytes(rope))):
         off[name] = len(out)
         out += data
         out += bytes(len(out) & 1)
@@ -478,7 +468,7 @@ def data_header():
     L.append('static const s8 SURF_SIN[64] = {%s};' % ','.join(map(str, SIN64)))
     for name, w in _tiles():
         L.append('static const u32 SURF_%s[32] = {%s};' % (name, ','.join('0x%08XUL' % v for v in w)))
-    groups, noise, sheet, rope = _data_parts()
+    groups, sheet, rope = _data_parts()
     words, heads, rows = [], [], []
     prev_at, prev_shp = '0', '0'
     for name, users, group in groups:
@@ -502,14 +492,11 @@ def data_header():
     L.append('static const u8 *surf_dat;           // the tables in the archive (surf_part sets it)')
     L.append('#define SURF_SHAPES ((const SurfShape *)(surf_dat + %d))' % off['SHAPES'])
     L.append('#define SURF_ROWS ((const u32 *)(surf_dat + %d))' % off['ROWS'])
-    L.append('#define SURF_NOISE ((const u32 *)(surf_dat + %d))' % off['NOISE'])
     L.append('#define SURF_SHEET_B (*(const u8 (*)[10][2][24])(surf_dat + %d))' % off['SHEET'])
     L.append('#define SURF_ROPE_G ((const u8 *)(surf_dat + %d))' % off['ROPE'])
     L.append('#else')
     L.append('static const SurfShape SURF_SHAPES[] = {\n%s\n{0,0,0,0,0,0}};' % '\n'.join(heads))
     L.append('static const u32 SURF_ROWS[] = {\n%s\n0};' % '\n'.join(rows))
-    L.append('static const u32 SURF_NOISE[32] = {%s};   // the moon\'s dashes'
-             % ','.join('0x%08XUL' % v for v in noise))
     if sheet:
         L.append('#if SURF_USE(SURF_59C)\nstatic const u8 SURF_SHEET_B[10][2][24] = {%s};\n#endif'
                  % ','.join(map(str, sheet)))

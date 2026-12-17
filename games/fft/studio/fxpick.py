@@ -56,7 +56,7 @@ NIGHT_IN = 4                             # auto: one battle in NIGHT_IN by night
 # zone codes of a pool entry (the block's picks use 0-4 already): 5 a shore tile, 6 low tiles
 Z_ALL, Z_LOW, Z_HIGH, Z_CELLS, Z_FALLS = 0, 1, 2, 3, 4
 # how many tiles a spot effect takes (effects._placed): where it goes, from `cells`
-SPOT_N = {'52b': 3, '68b': 3, '70': 2, '60b': 2, '67': 1, '69': 1, '72': 1, '73': 1}
+SPOT_N = {'52b': 3, '68b': 3, '70': 2, '60b': 2, '67': 1, '69': 1, '72': 1}
 # a water effect that moves (user 2026-12-15: Design fixed 1, 2 and 6 froze Gariland's water --
 # the rippling shore 29b alone, or no water effect at all): the water menu's, not subtle, at
 # least MOVING_K k cycles (a baked bottom is 0). A set with none takes one more that moves.
@@ -126,31 +126,24 @@ def forbidden():
 
 
 def cells(m):
-    """Where the spot effects go: the high dry tiles (roofs, perches), a dry tile on the bank
-    (73's quay), low dry tiles (60b's fireflies); [[x, z], ...] each."""
+    """Where the spot effects go: the high dry tiles (roofs, perches), low dry tiles (60b's
+    fireflies); [[x, z], ...] each."""
     import mapstudio as ms
     g = ms.geometry(m)
     h, wet, lo, hi = fx.heights(m)
     nx, nz = g['nx'], g['nz']
-    shore, low = [], []
+    low = []
     for c in range(nx * nz):
         x, z = c % nx, c // nx
-        if wet[c]:
-            continue
-        near = any(0 <= x + dx < nx and 0 <= z + dz < nz and wet[(z + dz) * nx + x + dx]
-                   for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-        if near:
-            shore.append((h[c], x, z))
-        if h[c] <= lo:
+        if not wet[c] and h[c] <= lo:
             low.append((x, z))
-    shore = [[x, z] for _, x, z in sorted(shore, key=lambda t: (-t[0], t[2], t[1]))[:1]]
     spread = []
     for x, z in low:
         if all(abs(x - a) + abs(z - b) >= 4 for a, b in spread):
             spread.append([x, z])
         if len(spread) == 2:
             break
-    return dict(high=fx.chimneys(m, 3), perch=fx.perches(m, 3), shore=shore, low=spread)
+    return dict(high=fx.chimneys(m, 3), perch=fx.perches(m, 3), low=spread)
 
 
 def placed(m, i, where=None):
@@ -159,7 +152,7 @@ def placed(m, i, where=None):
     if e['kind'] != 'spot':
         return dict(id=i, zone=fx.ZONE_OF.get(i, 'all'))
     where = where or cells(m)
-    lst = where['shore'] if i == '73' else where['low'] if i == '60b' else where.get('perch', where['high']) if i == '68b' else where['high']
+    lst = where['low'] if i == '60b' else where.get('perch', where['high']) if i == '68b' else where['high']
     lst = lst[:SPOT_N.get(i, 1)]
     return dict(id=i, tiles=lst) if lst else None
 
