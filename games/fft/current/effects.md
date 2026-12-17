@@ -150,6 +150,10 @@ original-function oracle for 0x4E and its area/line shapes.
   **<= 96k cycles a frame** (90k when it rains; 77k until the prices were measured in the
   battle, 2026-12-16, `fx-costs-check`). Settings: Weather, Design, Scroll, Moment.
   The DEBUG page's Surface row forces any effect.
+  **Cores** (2026-12-16): the effects needing open water (moon column, sun, frog, fish,
+  hot springs...) draw on wide tiles only (inside a 2x2 of water). A map carries 1 core
+  per stretch of 4 wide tiles, 2 from 16, 3 from 36; the sun needs 9. A map without a 2x2
+  draws no core-only effect (SURFACE_FX.md "Wide water: the cores").
 - **Budgets**: every effect is 68000 asm; measured in the battle (2026-12-16) most cost 5-88k
   on Gariland, 67 201k (its spot cells price it). Drawn
   as optional work from `W->left`; held while a plate/menu is being made or the view
