@@ -931,6 +931,13 @@ varied places and sparse timing.
   strips' tiles of a diagonal glide (`SURF_SLIDE_K` 95, `check_fx_costs.py` 2026-12-16), against
   the cut's 73k. `check_surface_fx.c` compares it with a cut in 19,848 steps over the four
   views (steps of every size, chains of small steps).
+- **A pan cuts the plane instead when the cut costs less** (`surf_slide`, 2026-12-17): a slid
+  row ~550 cycles, a cut ~1,300 a visible tile plus ~6k for the clear, so `Surf.nvis` (the
+  tiles the last cut ORed in) against the plane's rows (`wy0..wy1`) picks the cheaper. Gariland's
+  canal is 28 water tiles, 18 visible, 1 in a step's strips, over 86 rows: the slide was paying
+  ~47k for the rows alone. ti3ds-pc, the diagonal glide (`check_fx_costs.py`, a pan frame over
+  the 352k base): 27 160 -> 133k, 3 125 -> 96k, 12 102 -> 73k, 18 93 -> 71k, 29 84 -> 63k. A
+  wide sea keeps sliding. `SURF_SLIDE_K` stays 95: it charges whichever runs, at most the old slide.
 - **A pan draws the first effect whatever the estimate** (`surf_frame`): a pan redraws the
   whole scene, so a skipped effect vanished. The soft gate (a key held, an AI turn) now holds
   only still frames; the effects after the first still wait for their room. ti3ds-pc,

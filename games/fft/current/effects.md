@@ -159,7 +159,7 @@ original-function oracle for 0x4E and its area/line shapes.
   as optional work from `W->left`; held while a plate/menu is being made or the view
   turns, during a spell (`W->fx_sel`, no RAM lending), and, for zone effects, while the
   camera scrolls. Water effects keep drawing on pans (the wet plane slides with the scene,
-  `surf_slide`, ~46k), and a pan draws the first effect whatever the estimate: never hidden
+  `surf_slide`, or is cut again when that costs less: Gariland's canal ~25k cheaper), and a pan draws the first effect whatever the estimate: never hidden
   while scrolling (2026-12-15, SURFACE_FX.md; pan 24.5 -> 22.1 fps under the moon).
   "The game first": walk, cursor, menus never wait for an effect.
 - **Masks are never stored**: water = each water tile's top diamond where the depth says

@@ -43,7 +43,8 @@ typedef char surf_door_want[SURF_DOOR_WANT == SURF_WANT ? 1 : -1];
 #define SURF_CUT_K 75                    // the water plane cut for a new window
 #define SURF_SLIDE_K 95                  // ...slid by a pan's step instead (surf_slide): Gariland's
                                          // diagonal glide, ti3ds-pc 2026-12-16 (check_fx_costs.py:
-                                         // the rows and the two new strips' tiles; the rows ~46k)
+                                         // the rows and the two new strips' tiles; the rows ~46k);
+                                         // a cut when cheaper (Surf.nvis): ~25k less there
 #define SURF_EDGE_K 96                   // ...and its shore
 #define SURF_ZPTS_K 150                  // the zones' anchors for a new orientation (Gariland 149k)
 #define SURF_PAN_ROOM 40                 // a set's later effects while the camera moves: the estimate's error
@@ -181,6 +182,7 @@ typedef struct {
     u16 t;                               // the effects' clock (frames drawn)
     s16 camx, camy, zx, zy, lx, ly;      // planes' windows; last frame's camera
     u8 npts, nwide, core, pass, nzpts[3]; // water anchors (the wide ones first: nwide; a core in the set; surf_tiles' pass), zone anchors
+    u8 nvis;                             // water tiles the last cut ORed in (surf_slide: a cut or a slide)
     u32 shore[SURF_PTS / 32];            // water anchors on a tile at the bank (a dry or no neighbour)
     u8 wide[32];                         // map tiles held by a 2x2 of water, a bit each (surf_wides)
     s16 pts[SURF_PTS][2];                // water anchors: the tiles' top centres (scene x, y)
@@ -946,11 +948,12 @@ static u8 surf_erow_ok;
 #endif
 // The tiles of the window at (cx, cy) that reach the columns [ax, az) or the rows [ay, az2)
 // ORed in whole (a whole window: ax 0, az RT_W); *y0, *y1 widened to the rows written.
-static void surf_or_tiles(s16 cx, s16 cy, s16 ax, s16 az, s16 ay, s16 az2, s16 *y0, s16 *y1)
+// Returns the tiles ORed in.
+static u16 surf_or_tiles(s16 cx, s16 cy, s16 ax, s16 az, s16 ay, s16 az2, s16 *y0, s16 *y1)
 {
     Surf *s = surf;
     u8 *p = s->wet;
-    u16 i;
+    u16 i, n = 0;
     for (i = 0; i < s->nwt; i++) {
         const SurfTile *w = &s->wt[i];
         s16 x = (s16)(w->x - cx), y = (s16)(w->y - cy), r = 0, re = w->rows, j0 = (s16)(x >> 3);
@@ -965,6 +968,7 @@ static void surf_or_tiles(s16 cx, s16 cy, s16 ax, s16 az, s16 ay, s16 az2, s16 *
         m = w->m + r;
         q = p + (u16)(y + r) * SURF_PB + j0;
         if (r >= re) continue;
+        n++;
         if (j0 >= 0 && j0 <= SURF_PB - 4 - (j0 & 1)) {           // unclipped
 #ifdef __m68k__
             surf_or_rows(m, q, (u16)(re - r), sh);
@@ -986,13 +990,14 @@ static void surf_or_tiles(s16 cx, s16 cy, s16 ax, s16 az, s16 ay, s16 az2, s16 *
             }
         }
     }
+    return n;
 }
 static void __attribute__((noinline)) surf_cut(s16 cx, s16 cy)
 {
     Surf *s = surf;
     s16 y0 = RT_H, y1 = 0;
     SZB(48); memset(s->wet, 0, SURF_PLANE); SZE(48);
-    SZB(49); surf_or_tiles(cx, cy, 0, RT_W, 0, 0, &y0, &y1); SZE(49);
+    SZB(49); s->nvis = (u8)surf_or_tiles(cx, cy, 0, RT_W, 0, 0, &y0, &y1); SZE(49);
     surf_rows(s->wet, (u8)y0, (u8)(y1 > y0 ? y1 : y0), &s->wy0, &s->wy1);
     s->camx = cx; s->camy = cy; s->wet_ok = 1; s->near_ok = 0; s->edge_ok = 0;
 }
@@ -1056,7 +1061,11 @@ static void __attribute__((noinline)) surf_slide(s16 cx, s16 cy)
     Surf *s = surf;
     u8 *p = s->wet;
     s16 dx = (s16)(cx - s->camx), dy = (s16)(cy - s->camy), a, z, y0, y1;
-    if (dx <= -RT_W || dx >= RT_W || dy <= -RT_H || dy >= RT_H) { surf_cut(cx, cy); return; }
+    // A step past the window is a cut; so is one where the cut costs less: a slid row ~550
+    // cycles, a cut ~1,300 a visible tile (its ~12 rows ORed in, surf_or_rows) and ~6k more
+    // (the plane cleared): Gariland's canal, 18 tiles over 86 rows, pans ~23k cheaper by cuts
+    if (dx <= -RT_W || dx >= RT_W || dy <= -RT_H || dy >= RT_H
+        || s->nvis * 12 + 56 < (s->wy1 - s->wy0) * 5) { surf_cut(cx, cy); return; }
     // the rows [a, z) take the source rows holding water, the others are cleared; ascending
     // when the sources lie below, else descending: a source is read before its row is written
     a = (s16)(s->wy0 - dy); z = (s16)(s->wy1 - dy);
