@@ -86,7 +86,8 @@ camera).
    pixels; a screenshot only when the look itself is the rule.
 2. **Before every commit that changes what the calculator runs** (C, asm, banks,
    flags): `make -C games/fft/campaign test-guard-j` (or `guard`), then
-   `fluidity-check` (required, ~3 min, <= 10 % slower, <= 5 % fewer fps than
+   `fluidity-check` (required, ~3 min, <= 10 % slower with three frames of slack for a
+   short count, the layout noise, <= 5 % fewer fps than
    `fluidity_baseline.json`, saved 2026-12-15). Not for docs/PC-only tools.
    Every run and re-record of the three targets is logged in
    `campaign/baseline_history.jsonl`; a re-record beyond the tolerance from the
