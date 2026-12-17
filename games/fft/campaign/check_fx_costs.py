@@ -22,7 +22,7 @@ grayscale driver; the 360k budget already leaves them out), divided by the game 
 is its work over the base run's, per draw (Surf.shown). Water layers give the map's glints
 back (surface.inc surf_dark), so their figure is net of them, as the frame is.
 
-Fails when the model is too cheap: measured above model x TOL and by more than MIN_K
+Fails when no effect drew (nothing measured), and when the model is too cheap: measured above model x TOL and by more than MIN_K
 (PAN_MIN_K panning), still (per draw, against TI_K) or panning (per game frame, against SURF_SLIDE_K for a slid plane
 plus PAN_K per draw). A model too dear is listed, not failed: a rare or rhythmic effect
 (15, 58...) is priced at its full frame, which a 2-second window averages away. Effects that
@@ -56,6 +56,7 @@ GLIDE = (9, 39)              # the game frames profiled of Gariland's glide (LEF
                              # the plane is cut), sometimes 39, then creeps a pixel a frame
 TOL, MIN_K = 1.10, 3         # too cheap: over the model by 10 % and 3k (piste 8, 2026-12-16)
 PAN_MIN_K = 6                # ...panning, 6k: 30 game frames, the ends' noise 4k (sd between builds)
+PAUSES = 2                   # still game frames the glide may take in GLIDE (it varies by run)
 JOBS = 8                     # ti3ds-pc servers at once
 SLIDE_K = int(re.search(r'#define SURF_SLIDE_K (\d+)', (FFT / 'surface.inc').read_text())[1])
 
@@ -131,8 +132,9 @@ def glide_frames(base):
         seen = glide(emu, GLIDE[1] + 1)
     finally:
         emu.stop()
-    assert all(seen[n] != seen[n - 1] for n in range(GLIDE[0], GLIDE[1] + 1)), \
-        'the glide changed: game frames %d-%d no longer all move the camera (%s)' % (GLIDE + (seen,))
+    still = [n for n in range(GLIDE[0], GLIDE[1] + 1) if seen[n] == seen[n - 1]]
+    assert len(still) <= PAUSES, 'the glide changed: game frames %s of %d-%d keep the camera still (%s)' % (
+        still, GLIDE[0], GLIDE[1], seen)    # a pause or two is the camera's (frame 39 sometimes)
     return GLIDE
 
 
@@ -242,6 +244,8 @@ def main():
     else:
         raw = json.loads(cache.read_text())
     rows, fails, notes = compare(raw)
+    if not rows:                              # a run that drew nothing proves nothing
+        fails.append('no effect measured on Gariland: the forced effects drew nothing')
     out = ['| effect | model k | still k/draw | panning k/frame | pan model k | pan draws | wet plane |',
            '|---|---|---|---|---|---|---|']
     for r in sorted(rows, key=lambda r: r['still'] - r['model'], reverse=True):
