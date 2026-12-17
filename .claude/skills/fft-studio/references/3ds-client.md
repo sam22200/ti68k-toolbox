@@ -86,7 +86,9 @@ its state), 5 Look, 6 Duel, 7 Résultat, 8 Effets.
   emulator's idle loop is skipped while filming (patch 0008, ~25 %). Without a plan
   (`st_fxl_off`) the console falls back on the PC's film: `studio/fxprev.fxa` then
   `fxprev.txt` = `MMM:rot:water:weather`, filmed by the same `fxfilm.c` on ti3ds-pc
-  (`POST /fxfilm`). The film is the view's size, the picture where the camera never goes;
+  (`POST /fxfilm`, its `rch` trailer and `fxprev.txt`'s second line carry the camera's
+  reach). The film is the view's size; the bands the battle's camera never reaches
+  (`fxprev.reach`, `/studio`'s `fxreach`) are greyed;
   65 / 65b draw only under a walking unit, so a still preview never shows them; the
   console lays it only for that key, the view's plain picture meanwhile, L / R turning it
   at once). Leaving the page
