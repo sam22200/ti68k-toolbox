@@ -102,6 +102,10 @@ def pick_header():
          % ((len(cat) + 7) // 8, ','.join(str(sum(1 << b for b in range(8) if 8 * q + b in fxpick.moving()))
                                          for q in range((len(cat) + 7) // 8))),
          '#define SURF_PICK_MOVES(fx) (SURF_PICK_MV[(fx) >> 3] >> ((fx) & 7) & 1)',
+         'static const u8 SURF_PICK_CR[%d] = {%s};   // the core effects (effects.CORE), a bit each'
+         % ((len(cat) + 7) // 8, ','.join(str(sum(1 << b for b in range(8) if 8 * q + b < len(cat) and cat[8 * q + b] in effects.CORE))
+                                         for q in range((len(cat) + 7) // 8))),
+         '#define SURF_PICK_CORE(fx) (SURF_PICK_CR[(fx) >> 3] >> ((fx) & 7) & 1)',
          '#define SURF_PICK_NBAD %d' % len(bad),
          'static const u8 SURF_PICK_BAD[%d][2] = {%s};   // pairs the TI cannot run (effects.COMBO_MEASURED)'
          % (max(1, len(bad)), ','.join('{%d,%d}' % p for p in bad) or '{255,255}')]
@@ -775,6 +779,7 @@ def effects_block(m, water, weather, w, h, pool=()):
             head[1] |= 0x40
         at0 = 6 + 4 * len(picks)
         head[at0] = len(ents)
+        head[at0 + 1] = min(255, effects.cores(m))   # the cores its wide water carries (surface_pick.inc)
         for k, (fx, zone, cells, cost, weight) in enumerate(ents):
             struct.pack_into('>BBHBB', head, at0 + 2 + 6 * k, fx, zone, offset(zone, cells), cost, weight)
     return bytes(head + tail)

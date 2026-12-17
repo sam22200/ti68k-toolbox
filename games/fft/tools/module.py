@@ -73,7 +73,8 @@ def one_section(asm):
 # label they define fails the build, but the two guarded calls (surface.inc SURF_COLD: the copy
 # never re-begins; op 4 is the door's during setup only).
 SURF_COLD = ('surf_needs', 'surf_want', 'surf_begin', 'surf_link', 'SURF_FX_PART', 'SURF_FX_SPR', 'surf_costs',
-             'surf_pcosts')
+             'surf_pcosts',
+             'surf_wides', 'SURF_PICK_CR')
 SURF_COLD_CALLS = {('surf_frame', 'surf_begin'), ('mod_entry', 'surf_begin'), ('mod_entry', 'surf_link')}   # (surf_frame inlined)
 
 

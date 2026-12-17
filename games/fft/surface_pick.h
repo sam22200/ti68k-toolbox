@@ -17,5 +17,7 @@ static const u8 SURF_PICK_F[87] = {17,0,25,25,25,0,81,81,25,0,17,25,0,25,81,89,8
 static const u8 SURF_PICK_G[87] = {0,1,2,2,2,3,4,4,5,6,7,8,9,10,11,12,12,12,12,12,13,13,14,15,16,16,17,17,18,18,18,19,20,20,21,21,22,23,23,24,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,39,40,41,42,43,44,45,46,47,48,48,48,49,50,51,52,52,53,53,54,55,56,57,58,59,60,61,62,63,64,55};   // variant group
 static const u8 SURF_PICK_MV[11] = {221,237,255,243,255,127,235,1,0,0,0};   // the water effects that move (fxpick.moving), a bit each
 #define SURF_PICK_MOVES(fx) (SURF_PICK_MV[(fx) >> 3] >> ((fx) & 7) & 1)
+static const u8 SURF_PICK_CR[11] = {0,8,200,0,131,145,72,0,0,0,0};   // the core effects (effects.CORE), a bit each
+#define SURF_PICK_CORE(fx) (SURF_PICK_CR[(fx) >> 3] >> ((fx) & 7) & 1)
 #define SURF_PICK_NBAD 5
 static const u8 SURF_PICK_BAD[5][2] = {{46,49},{47,49},{49,50},{84,59},{71,60}};   // pairs the TI cannot run (effects.COMBO_MEASURED)

@@ -519,28 +519,34 @@ static void fx_steps(Surf *s, u16 t, u8 dust)
 // and then, turning their heads; a unit within 28 px (the ground 2:1) and each crow near it
 // takes off after its own short delay, flying off to its side out of the view; back once
 // every unit has stayed past 40 px for 40 frames, a long glide, wings up the last frames --
-// crows_v2.py. The units' feet once a frame, then a few compares a crow.
+// crows_v2.py. The units' feet one frame in four, then a few compares a crow.
 #define CROW_MAX 6
 static u8 crow_st[CROW_MAX], crow_calm[CROW_MAX];   // 0 perched, 1 waiting, 2 off, 3 away, 4 in
 static u16 crow_t[CROW_MAX];
+static s16 crow_d[CROW_MAX];            // each crow's nearest unit, measured one frame in four
+static u8 crow_tick;
 static void fx_crows(const u8 *cells, u16 t)
 {
     s16 ux[UNIT_CAPACITY], uy[UNIT_CAPACITY], x, y;
-    u8 c, i, nu = 0;
-    for (i = 0; i < UNIT_CAPACITY; i++) {
-        Feet f;
-        if (st.unit[i].x >= MAP_W || st.unit[i].z >= MAP_H) continue;
-        f = unit_feet(st.rot, i);
-        ux[nu] = (s16)(f.x - st.camx); uy[nu] = (s16)(f.y - st.camy); nu++;
-    }
+    u8 c, i, nu = 0, fresh = !(crow_tick++ & 3);   // (the feet and the distances were ~10k a
+    if (fresh)                                      // frame on Orbonne, 2026-12-16)
+        for (i = 0; i < UNIT_CAPACITY; i++) {
+            Feet f;
+            if (st.unit[i].x >= MAP_W || st.unit[i].z >= MAP_H) continue;
+            f = unit_feet(st.rot, i);
+            ux[nu] = (s16)(f.x - st.camx); uy[nu] = (s16)(f.y - st.camy); nu++;
+        }
     EACH_CELL(cells, c, x, y) {
         u8 *cs = &crow_st[c], k;
         s16 d = 0x7FFF, age, side = x < RT_W / 2 ? -1 : 1;
         if (c >= CROW_MAX) break;
-        for (k = 0; k < nu; k++) {       // the nearest unit, |dy| + |dx| / 2 at most 1.5 x hypot
-            s16 a = ABS16(uy[k] - y), b = (s16)(ABS16(ux[k] - x) >> 1), e = a > b ? (s16)(a + (b >> 1)) : (s16)(b + (a >> 1));
-            if (e < d) d = e;
-        }
+        if (fresh) {
+            for (k = 0; k < nu; k++) {   // the nearest unit, |dy| + |dx| / 2 at most 1.5 x hypot
+                s16 a = ABS16(uy[k] - y), b = (s16)(ABS16(ux[k] - x) >> 1), e = a > b ? (s16)(a + (b >> 1)) : (s16)(b + (a >> 1));
+                if (e < d) d = e;
+            }
+            crow_d[c] = d;
+        } else d = crow_d[c];
         if (*cs == 0 && d < 28) { *cs = 1; crow_t[c] = (u16)(t + 2 + 3 * c); }
         if (*cs == 1 && (s16)(t - crow_t[c]) >= 0) { *cs = 2; crow_t[c] = t; }
         age = (s16)(t - crow_t[c]);
