@@ -127,6 +127,14 @@ static LookParams st_lp_sent;               /* the look the PC holds, as last pu
 static int st_lp_dirty, st_lp_dirty_at, st_lp_taps;   /* Look taps drawn here and not sent yet: the
                                                state goes once a minute, when it changed (user 2026-12-10) */
 #define ST_SNAP_FRAMES 3600                  /* a minute at 60 frames a second */
+/* a state sent and not yet in a push: a push that still carries the PC's previous look (a
+   request answered before the PC read the state) keeps the console's look and pictures, until
+   a push brings the look sent, a request whose answer is the PC's look (a step the PC computes,
+   undo, redo, a decision, Recevoir), another map or 45 s (user 2026-12-16: back from Look,
+   the previous look came back for a few seconds) */
+static LookParams st_lp_flight;
+static int st_lp_flying, st_lp_flying_at;
+#define ST_FLIGHT_FRAMES (45 * 60)
 static int st_sy, st_status_left;            /* zoom 1: first image row on a short area; frames the status stays */
 #define ST_BAR 206                           /* the bottom screen's button bar */
 #define ST_STATUS_FRAMES 240                 /* 4 s, then the status strip leaves the picture */
@@ -144,6 +152,7 @@ static void st_look_step(const char *what, const char *said);
 static void st_look_flush(void);
 static void st_look_snap(void);
 static int st_look_more;                     /* the Look page's sets (below) */
+static int st_look_ps1;                      /* the Look page: Y held shows the PS1 views (user 2026-12-16) */
 static void st_el_overlay(int area_w, int area_h, int x0, int y0);
 static void st_quit(void);
 
@@ -381,8 +390,9 @@ static const char *studio_load(void)
     char path[200], line[400];
     FILE *f;
     int k, r, held;
-    int keep = st_lp_dirty, prev_map = st_map, ok_was = st_lp_ok;   /* taps not sent yet: the PC's  */
-    LookParams lp_was = st_lp, force_was = st_lp_force;            /* lookp= does not undo them    */
+    int keep = st_lp_dirty, prev_map = st_map, ok_was = st_lp_ok;   /* taps not sent yet (or sent and */
+    LookParams lp_was = st_lp, force_was = st_lp_force;            /* not pushed back): the PC's     */
+                                                                   /* lookp= does not undo them      */
     st_name[0] = st_light[0] = st_head[0] = 0;
     st_map = -1;
     st_lp_ok = st_lp_seed_ok = 0;
@@ -414,8 +424,11 @@ static const char *studio_load(void)
         else if (!strcmp(line, "lookseed")) st_lp_seed_ok = st_parse_look(v, &st_lp_seed);
     }
     fclose(f);
-    held = keep && st_map == prev_map;
+    if (st_map != prev_map) st_lp_flying = 0;
+    else if (st_lp_flying && st_lp_ok && st_lp_same(&st_lp, &st_lp_flight)) st_lp_flying = 0;   /* the PC has it */
+    held = (keep || st_lp_flying) && st_map == prev_map;
     if (held) { st_lp = lp_was; st_lp_force = force_was; st_lp_ok = ok_was; st_describe(); }
+    if (held && st_lp_flying) st_lp_sent = st_lp_flight;    /* (lookp= set it to the PC's previous look) */
     else st_lp_dirty = st_lp_taps = 0;
     /* only what the push changed is read again (user 2026-12-10: a reload froze the console
        ~1 s for eight pictures and four kits; a note re-sends text only, a look the four TI
@@ -654,6 +667,8 @@ static int st_out(const char *type, const char *k1, const char *v1, const char *
     char path[200];
     FILE *f;
     if (st_lp_dirty && strcmp(type, "lookset")) st_look_snap();   /* the look's state first: the requests keep their order */
+    if (!strcmp(type, "look") || !strcmp(type, "undo") || !strcmp(type, "redo") || !strcmp(type, "decision")
+        || !strcmp(type, "refresh") || !strcmp(type, "duel")) st_lp_flying = 0;   /* its answer: the PC's look */
     mkdir(ROOT "/studio", 0777); mkdir(ROOT "/studio/out", 0777);
     snprintf(path, sizeof path, ROOT "/studio/out/%03d-%llu-%d.json", st_map, (unsigned long long)osGetTime(), st_sent);
     if (!(f = fopen(path, "w"))) return -1;
@@ -685,7 +700,7 @@ static void st_cancel(void)
     struct dirent *e;
     char path[300], head[64];
     st_look_q[0] = 0; st_look_n = 0; st_look_here = 1; st_want = -1; st_busy = 0; st_stale = 0; st_saving = 0;
-    st_lp_dirty = st_lp_taps = 0;
+    st_lp_dirty = st_lp_taps = 0; st_lp_flying = 0;
     if (!d) return;
     while ((e = readdir(d))) {
         FILE *f;
@@ -1056,7 +1071,7 @@ static void studio_draw_top(void)
         target(bot_img, BOT_W);
         return;
     }
-    if (st_page == 5) k = st_look_more == 2 ? 0 : 1;   /* the Look page: the TI view above its knobs,
+    if (st_page == 5) k = st_look_more == 2 || st_look_ps1 ? 0 : 1;   /* the Look page: the TI view above its knobs (Y held: the PS1's),
                                                           the PS1 one with its elements named */
     if (st_page == 1 && st_dec_top()) {       /* a proposal changes the picture: the TI view, avant | après */
         const char *on = st_prop_on >= 0 ? st_props[st_prop_on].key : NULL;
@@ -1075,21 +1090,29 @@ static void studio_draw_top(void)
         target(bot_img, BOT_W);
         return;
     }
-    if (st_zoom == 1) st_picture(k, 40, 0, 320, SCR_H);
+    if (st_page == 5 && st_zoom == 1) {      /* Look: the view in force large, the three others in
+                                                the right column (user 2026-12-16) */
+        int r, i = 0, ez = st_ez;
+        st_picture(k, 0, 0, 320, SCR_H);
+        st_ez = 1;
+        for (r = 0; r < 4; r++) if (r != st_rot) st_thumb(k, r, 320, 80 * i++, 80, 80);
+        st_ez = ez;
+        fill(320, 0, 1, SCR_H, RGB(20, 20, 24));
+    } else if (st_zoom == 1) st_picture(k, 40, 0, 320, SCR_H);
     else st_picture(k, 0, 0, TOP_W, SCR_H);
     snprintf(t, sizeof t, "%s · vue %d%s", k ? "TI" : "PS1", st_rot, st_zoom > 1 ? (st_zoom == 2 ? " · x2" : st_zoom == 3 ? " · x3" : " · x4") : "");
     round_rect(4, 4, text_w(&font_small, t) + 12, 16, 7, RGB(20, 20, 24));
     text(&font_small, 10, 5, t, C_TXT);
     snprintf(t, sizeof t, "%03d %s", st_map, st_name);
     {
-        int w = text_w(&font_small, t), al = st_alt_now();
-        round_rect(TOP_W - w - 16, 4, w + 12, 16, 7, RGB(20, 20, 24));
-        text(&font_small, TOP_W - w - 10, 5, t, C_TXT);
+        int w = text_w(&font_small, t), al = st_alt_now(), rx = st_page == 5 && st_zoom == 1 ? 320 : TOP_W;
+        round_rect(rx - w - 16, 4, w + 12, 16, 7, RGB(20, 20, 24));
+        text(&font_small, rx - w - 10, 5, t, C_TXT);
         if (st_nalts) {                          /* the look in force, always in sight (user 2026-12-10) */
             snprintf(t, sizeof t, al >= 0 ? "Look : « %s »" : "Look : %s", al >= 0 ? st_alts[al].name : "réglé à la main");
             w = text_w(&font_small, t);
-            round_rect(TOP_W - w - 16, 22, w + 12, 16, 7, RGB(20, 20, 24));
-            text(&font_small, TOP_W - w - 10, 23, t, al >= 0 ? C_OK : C_MUTED);
+            round_rect(rx - w - 16, 22, w + 12, 16, 7, RGB(20, 20, 24));
+            text(&font_small, rx - w - 10, 23, t, al >= 0 ? C_OK : C_MUTED);
         }
     }
     target(bot_img, BOT_W);
@@ -2224,7 +2247,8 @@ static void st_look_snap(void)
     snprintf(n, sizeof n, "%d", st_lp_taps);
     if (st_out("lookset", "value", w, "taps", n, 0, NULL)) { st_say("écriture SD impossible"); return; }
     st_saving++;                                 /* the picture is the console's: the PC only saves it */
-    st_lp_sent = *cur; st_lp_taps = 0;
+    st_lp_sent = st_lp_flight = *cur; st_lp_taps = 0;
+    st_lp_flying = 1; st_lp_flying_at = st_tick;
 }
 
 static void st_look_flush(void)
@@ -2258,6 +2282,7 @@ static void studio_keys(u32 down, u32 held)
     if (st_status_left > 0 && --st_status_left == 0) bot_dirty = 1;   /* the strip leaves the picture */
     if (st_look_q[0] && st_tick - st_look_at > 60) st_look_flush();   /* a second without a tap */
     if (st_lp_dirty && st_tick - st_lp_dirty_at > ST_SNAP_FRAMES) st_look_snap();   /* a minute after the first tap */
+    if (st_lp_flying && st_tick - st_lp_flying_at > ST_FLIGHT_FRAMES) st_lp_flying = 0;
     if (++st_tick % 30 == 0) {                                       /* the spinner: twice a second */
         int b = st_pending() + (st_want >= 0);
         if (b != st_busy) { st_busy = b; st_busy_age = 0; st_stale = 0; bot_dirty = 1; }
@@ -2300,7 +2325,10 @@ static void studio_keys(u32 down, u32 held)
     } else {
         if (down & KEY_CSTICK_UP) st_set_zoom(st_zoom + 1);
         if (down & KEY_CSTICK_DOWN) st_set_zoom(st_zoom - 1);
-        if (down & KEY_Y) st_set_zoom(st_zoom == ST_ZMAX ? 1 : st_zoom + 1);
+        if (st_page == 5) {                          /* Look: Y held = the PS1 views, to compare */
+            int y = (held & KEY_Y) != 0;
+            if (y != st_look_ps1) { st_look_ps1 = y; st_dirty_top = 1; }
+        } else if (down & KEY_Y) st_set_zoom(st_zoom == ST_ZMAX ? 1 : st_zoom + 1);
         if (down & KEY_START) { st_set_zoom(1); st_sy = st_sy_mid(); st_say("Vue recentrée"); st_dirty_top = 1; bot_dirty = 1; }
     }
     if (down & KEY_X) { st_swap_screens(); st_dirty_top = 1; bot_dirty = 1; }
@@ -2352,7 +2380,7 @@ static void studio_keys(u32 down, u32 held)
         st_ecx = st_ecx < 0 ? 0 : st_ecx > 1 ? 1 : st_ecx;
         st_ecy = st_ecy < 0 ? 0 : st_ecy > 1 ? 1 : st_ecy;
         st_dirty_top = 1; bot_dirty = 1;
-    } else if (st_page == 0 && pad) {
+    } else if ((st_page == 0 || st_page == 5) && pad) {   /* (and the Look page, user 2026-12-16) */
         if (!repeat || ++repeat > 4) {
             int stop = 0, h = st_bot_h(), w = st_w[st_swap ? 0 : 1][st_rot];
             if (st_zoom > 1) {
