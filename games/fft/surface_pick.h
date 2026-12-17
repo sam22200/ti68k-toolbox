@@ -8,6 +8,7 @@
 #define SURF_SNOW 7
 #define SURF_SUN_WEIGHT 3   // auto: the sun this many times as likely (fxpick.SUN_WEIGHT)
 #define SURF_NIGHT_IN 4   // auto: one battle in this many by night (fxpick.NIGHT_IN)
+#define SURF_WET_IN 8   // auto: one battle in this many rain, storm or snow (fxpick.WET_IN)
 #define SURF_NWEATHER 8
 #define SURF_OWN_RAIN(fx) ((fx) == 70)   // a falling rain of its own
 #define SURF_STRAIGHT_RAIN 80   // rain.inc as an effect: out of the set, rain on (fxpick.STRAIGHT_RAIN)

@@ -91,6 +91,7 @@ def pick_header():
          '#define SURF_SNOW %d\n#define SURF_SUN_WEIGHT %d   // auto: the sun this many times as likely (fxpick.SUN_WEIGHT)'
          % (effects.WEATHERS.index('snow'), fxpick.SUN_WEIGHT),
          '#define SURF_NIGHT_IN %d   // auto: one battle in this many by night (fxpick.NIGHT_IN)' % fxpick.NIGHT_IN,
+         '#define SURF_WET_IN %d   // auto: one battle in this many rain, storm or snow (fxpick.WET_IN)' % fxpick.WET_IN,
          '#define SURF_NWEATHER %d' % len(effects.WEATHERS),
          '#define SURF_OWN_RAIN(fx) (%s)   // a falling rain of its own' % ' || '.join('(fx) == %d' % cat.index(i) for i in fxpick.OWN_RAIN),
          '#define SURF_STRAIGHT_RAIN %d   // rain.inc as an effect: out of the set, rain on (fxpick.STRAIGHT_RAIN)' % cat.index(fxpick.STRAIGHT_RAIN),

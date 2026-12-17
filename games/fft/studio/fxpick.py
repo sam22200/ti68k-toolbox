@@ -49,7 +49,8 @@ STRAIGHT_RAIN = '77'
 RAIN, STORM = fx.WEATHERS.index('rain'), fx.WEATHERS.index('storm')
 SUN = fx.WEATHERS.index('sun')
 SUN_WEIGHT = 3                           # auto: the sun drawn 3 times as often as another dry weather
-WET_ONLY = (RAIN, STORM, fx.WEATHERS.index('snow'))   # auto never draws them: the scenario's flag, the Settings
+WET_ONLY = (RAIN, STORM, fx.WEATHERS.index('snow'))   # auto draws them rarely (WET_IN); the scenario's flag, the Settings
+WET_IN = 8                               # auto: one battle in WET_IN rain, storm or snow, when the pool has one (user 2026-12-17)
 FALLING = sum(1 << b for b in WET_ONLY)   # their own effect falls from the sky: the sky slot first
 NIGHT_IN = 4                             # auto: one battle in NIGHT_IN by night
 # zone codes of a pool entry (the block's picks use 0-4 already): 5 a shore tile, 6 low tiles
@@ -427,12 +428,17 @@ def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), car
     elif original >= 2:
         w = RAIN if original == 2 else STORM
     else:
-        # a map with no weather of its own draws a dry one (user 2026-12-14: rain, storm and snow
-        # only from the scenario's flag or the Settings), the sun SUN_WEIGHT times as likely
-        have = [b for b in range(len(fx.WEATHERS)) if not (night and b == SUN) and b not in WET_ONLY
-                and any(tab[e['fx']][0] >> b & 1 and level_ok(flags(e)[1], scroll) for e in entries)
-                for _ in range(SUN_WEIGHT if b == SUN else 1)]
-        w = have[rng.next(len(have))] if have else None
+        # a map with no weather of its own draws a dry one, the sun SUN_WEIGHT times as likely; one
+        # battle in WET_IN rain, storm or snow, among those the pool has an effect for (user
+        # 2026-12-17: "juste peu souvent"; snow's sky has weight 0 off the cold maps)
+        ok = [b for b in range(len(fx.WEATHERS)) if not (night and b == SUN)
+              and any(tab[e['fx']][0] >> b & 1 and level_ok(flags(e)[1], scroll) for e in entries)]
+        wets = [b for b in ok if b in WET_ONLY]
+        have = [b for b in ok if b not in WET_ONLY for _ in range(SUN_WEIGHT if b == SUN else 1)]
+        if wets and rng.next(WET_IN) == 0:
+            w = wets[rng.next(len(wets))]
+        else:
+            w = have[rng.next(len(have))] if have else None
     wbit = 1 << w if w is not None else 0
     wet = w in (RAIN, STORM)                 # rain.inc may fall: its room kept out of the budget
     limit = LIMIT_K - RAIN_K if wet else LIMIT_K
