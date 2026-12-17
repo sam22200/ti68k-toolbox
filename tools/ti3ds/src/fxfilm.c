@@ -13,6 +13,7 @@
        settle N FIRST            game frames a window waits before its first picture; the first
                                  window FIRST (a turned view composes its scene over a few frames)
        view ROT W H              a kept view: the Studio picture's size
+       reach ROT X0 Y0 X1 Y1     what the battle's camera reaches of it (cam_target follows a tile)
        wet HEX                   the water's tile bits (glints, water effects)
        win ROT AX AZ CX CY PX PY HEX  a window: the hidden unit's tile (the camera's anchor), the
                                  camera it settles on (State.camx/camy), its place in the picture,
@@ -50,7 +51,7 @@ struct FxPlan {
     uint8_t *zone[3], *wet;
     FxSpot spot[FX_SPOT]; int nspot;
     uint8_t *falls; int nfalls;
-    int vw[4], vh[4];
+    int vw[4], vh[4], reach[4][4];
     FxWin win[FX_WIN]; int nwin;
     FxRun *run; int nrun;
     uint32_t idle_lo, idle_hi; uint8_t *idle_code; int nidle;
@@ -133,6 +134,9 @@ FxPlan *fxfilm_plan_parse(const char *text, size_t len, char *err, size_t n)
         } else if (!strcmp(w, "falls")) { free(p->falls); p->nfalls = hexbytes(line + 6, &p->falls); }
         else if (!strcmp(w, "view") && sscanf(line, "view %d %d %d", &v[0], &v[1], &v[2]) == 3 && v[0] >= 0 && v[0] < 4) {
             p->vw[v[0]] = (v[1] + 3) & ~3; p->vh[v[0]] = v[2];
+        } else if (!strcmp(w, "reach") && sscanf(line, "reach %d %d %d %d %d", &v[0], &v[1], &v[2], &v[3], &v[4]) == 5
+                   && v[0] >= 0 && v[0] < 4) {
+            memcpy(p->reach[v[0]], v + 1, sizeof p->reach[0]);
         } else if (!strcmp(w, "wet")) { free(p->wet); hexbytes(line + 4, &p->wet); }
         else if (!strcmp(w, "win") && p->nwin < FX_WIN
                    && sscanf(line, "win %d %d %d %d %d %d %d %n", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &i) == 7) {
@@ -357,6 +361,11 @@ FxJob *fxfilm_start(const FxPlan *p, int rot, const char *water, const char *wea
     }
     j->f = calloc(1, sizeof *j->f);
     j->f->w = w; j->f->h = h; j->f->n = j->frames;
+    j->f->rx0 = 0; j->f->ry0 = 0; j->f->rx1 = w; j->f->ry1 = h;      /* no reach line: all of it */
+    if (p->reach[rot][2] > p->reach[rot][0]) {
+        j->f->rx0 = p->reach[rot][0]; j->f->ry0 = p->reach[rot][1];
+        j->f->rx1 = p->reach[rot][2]; j->f->ry1 = p->reach[rot][3];
+    }
     j->f->fr = calloc((size_t)j->frames, (size_t)w * h / 4);
     j->f->cov = calloc(1, ((size_t)w * h + 7) / 8);
     if (!j->f->fr || !j->f->cov) {

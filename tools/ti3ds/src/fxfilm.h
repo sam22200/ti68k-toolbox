@@ -16,6 +16,7 @@ typedef struct {
     int w, h, n;              /* the view's size (w a multiple of 4), its frames */
     uint8_t *fr;              /* n frames of w * h / 4 bytes: 2 bits a pixel, MSB first, 0 white */
     uint8_t *cov;             /* w * h bits, MSB first: 1 the engine's pixel (a window, no Studio unit) */
+    int rx0, ry0, rx1, ry1;   /* what the battle's camera reaches of the view (the rest: greyed) */
 } FxFilm;
 
 FxPlan *fxfilm_plan_load(const char *path, char *err, size_t n);

@@ -63,7 +63,8 @@ static void text(HttpResp *r, int status, const char *fmt, ...)
 
 /* POST /fxfilm?rot=&water=&weather=&frames= with a plan (fxfilm.c) as the body, the machine
    holding its state (block=1: the effects block alone): the film, "FXF1" u16 w, h, n (little-endian), the frames, the coverage
-   (fxfilm.h), then "emu" u32 emulated frames, idle cycles skipped (millions) */
+   (fxfilm.h), then "emu" u32 emulated frames, idle cycles skipped (millions), then "rch"
+   i16 x0, y0, x1, y1: what the battle's camera reaches of the view */
 static void do_fxfilm(const HttpReq *req, HttpResp *resp)
 {
     extern unsigned long long ti3ds_idle_cycles;
@@ -95,7 +96,7 @@ static void do_fxfilm(const HttpReq *req, HttpResp *resp)
     em = fxfilm_emulated(j);
     f = fxfilm_take(j);
     fs = (size_t)f->n * f->w * f->h / 4; cs = ((size_t)f->w * f->h + 7) / 8;
-    resp->body = malloc(10 + fs + cs + 12);
+    resp->body = malloc(10 + fs + cs + 24);
     memcpy(resp->body, "FXF1", 4);
     resp->body[4] = (uint8_t)f->w; resp->body[5] = (uint8_t)(f->w >> 8);
     resp->body[6] = (uint8_t)f->h; resp->body[7] = (uint8_t)(f->h >> 8);
@@ -106,8 +107,12 @@ static void do_fxfilm(const HttpReq *req, HttpResp *resp)
         uint8_t *t = resp->body + 10 + fs + cs;
         memcpy(t, "emu", 4);
         memcpy(t + 4, &e, 4); memcpy(t + 8, &idle, 4);
+        {
+            int16_t r[4] = { (int16_t)f->rx0, (int16_t)f->ry0, (int16_t)f->rx1, (int16_t)f->ry1 };
+            memcpy(t + 12, "rch", 4); memcpy(t + 16, r, 8);
+        }
     }
-    resp->len = 10 + fs + cs + 12; resp->owned = 1; resp->type = "application/octet-stream";
+    resp->len = 10 + fs + cs + 24; resp->owned = 1; resp->type = "application/octet-stream";
     fxfilm_free(f); fxfilm_plan_free(p);
 }
 

@@ -66,6 +66,8 @@ static StFxAnim st_fxp;
 static char st_fxp_key[400], st_fxp_asked[400];
 static unsigned long long st_fxp_due;        /* when to ask (a burst of taps asks once) */
 static int st_fxp_x, st_fxp_y;               /* the film's place in the view (the engine's camera) */
+static int st_fxp_r[4] = { 0, 0, 9999, 9999 }; /* what the battle's camera reaches: outside, greyed
+                                                 (user 2026-12-16: never on the calculator's screen) */
 static unsigned long long st_fx_main_due;    /* the main page: when to ask the film of the view shown */
 static int st_fxl_off;                        /* the console's own film failed: the PC's from now on */
 static void st_fxp_ask(const signed char *sel);
@@ -299,6 +301,7 @@ static void st_fxl_poll(void)
         free(st_fxp.fr); free(st_fxp.cov); memset(&st_fxp, 0, sizeof st_fxp);
         st_fxp.fr = f->fr; st_fxp.cov = f->cov; st_fxp.w = f->w; st_fxp.h = f->h; st_fxp.n = f->n;
         st_fxp.ms = 70; st_fxp.tw = f->w < FX_W ? f->w : FX_W; st_fxp.th = f->h < FX_H ? f->h : FX_H;
+        st_fxp_r[0] = f->rx0; st_fxp_r[1] = f->ry0; st_fxp_r[2] = f->rx1; st_fxp_r[3] = f->ry1;
         f->fr = f->cov = NULL; fxfilm_free(f); fl.film = NULL;
         snprintf(st_fxp_key, sizeof st_fxp_key, "%s", fl.key);
         st_fxp_x = st_fxp_y = 0;
@@ -347,7 +350,9 @@ static int st_fxp_ready(const signed char *sel)
             char c[32];
             if (fgets(st_fxp_key, sizeof st_fxp_key, f)) { char *e = strpbrk(st_fxp_key, "\r\n"); if (e) *e = 0; }
             st_fxp_x = st_fxp_y = 0;
-            if (fgets(c, sizeof c, f)) sscanf(c, "%d %d", &st_fxp_x, &st_fxp_y);
+            st_fxp_r[0] = st_fxp_r[1] = 0; st_fxp_r[2] = st_fxp_r[3] = 9999;
+            if (fgets(c, sizeof c, f)) sscanf(c, "%d %d %d %d %d %d", &st_fxp_x, &st_fxp_y,
+                                               &st_fxp_r[0], &st_fxp_r[1], &st_fxp_r[2], &st_fxp_r[3]);
             fclose(f);
         }
         if ((b = slurp(ROOT "/studio/fxprev.fxa", &n))) { if (!st_fx_decode(&st_fxp, b, n, 1)) st_fxp_key[0] = 0; free(b); }
@@ -749,6 +754,11 @@ static int st_fx_live(void)
     if (st_page == 8) return st_fxp_ready(st_fx_sel) ? st_fx_frame(&st_fxp) : -1;   /* the page's own choice */
     for (i = 0; i < st_nfx; i++) pc[i] = st_fx[i].pc;
     return st_fxp_ready(pc) ? st_fx_frame(&st_fxp) : -1;
+}
+/* outside what the battle's camera reaches (the film shown): the picture's pixel greyed */
+static int st_fx_unseen(int ix, int iy)
+{
+    return ix < st_fxp_r[0] || iy < st_fxp_r[1] || ix >= st_fxp_r[2] || iy >= st_fxp_r[3];
 }
 /* the film's pixel at view pixel (ix, iy), or -1 outside its window */
 static int st_fx_live_px(int ix, int iy, int f)
