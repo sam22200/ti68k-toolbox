@@ -49,8 +49,10 @@ Read this first; open the live docs below only at the section named. As of 2026-
 **3DS reports** (`~/workspace/ti-bugs/REPORT.md`): 36 reports fixed and judged OK on the
 console up to 2026-12-06. Session LDA (2026-12-17), five new: e5dd976b fixed (a Move onto a
 unit's tile slid to the tile drawn under it, `twin()`: now refused), b4c9d6a4 fixed (the
-Settings' "Effects shown" row and list); **3 open** (Night Sword on a dead unit, Ramza's Guts
-without Yell, the attack camera).
+Settings' "Effects shown" row and list), 4e10bc4e fixed (an area action played its hit and a
+"Miss" over a KO body in its footprint: the body is still prepared as the source does, but
+never presented, `W->area_impact.dead`); **2 open** (Ramza's Guts without Yell, the attack
+camera).
 
 ## Open items
 
