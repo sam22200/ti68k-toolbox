@@ -141,7 +141,7 @@ def main():
             except ValueError:
                 pass
         c = fx.cost(g, ['1'], [dict(id='38', zone='high'), dict(id='52b', tiles=[[1, 13], [3, 2]])])
-        assert [x['cycles'] for x in c['lines']] == [61158, 22932, 18178], 'area scaled by the zone, smoke per chimney'
+        assert [x['cycles'] for x in c['lines']] == [66400, 22932, 22074], 'area scaled by the zone, smoke per chimney'
         assert fx.cost(g, ['1'], [], animated=False)['total'] == 0, 'still water: water effects cost nothing'
         ms.decide(g, 'fx_water', ['15', '24d'], 'user')                       # 30k + 31k (TI-measured)
         v = ms.verdict(g)

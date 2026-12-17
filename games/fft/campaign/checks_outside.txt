@@ -177,3 +177,4 @@ visual-check untriaged
 world-storage-check untriaged
 zeklaus-check untriaged
 fluidity-check required: Gariland played on ti3ds-pc, at most 10 % slower than the build of 22fa453 (fluidity_baseline.json), ~3 min after packages; run before every FFT commit, after the guard (ti-commit)
+fx-costs-check proposed: every surface effect's cost model (TI_K, PAN_K, SURF_SLIDE_K) against the engine on ti3ds-pc, ~1.5 min after packages (cached per build); run when a surface effect or its price changes, until the user places it (piste 8, 2026-12-16)

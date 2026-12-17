@@ -70,6 +70,12 @@ def cost_k(fid):
     raise KeyError(fid)
 
 
+def pan_cost_k(fid):
+    """What effect fid costs a frame while the camera pans, the plane's slide left out
+    (effects.PAN_K, measured on Gariland), else its still cost."""
+    return effects.PAN_K.get(fid, cost_k(fid))
+
+
 def pick_header():
     """surface_pick.h: what the engine's draw reads of each effect (surface_pick.inc, the
     Studio's studio/fxpick.py): its explicit weathers, its slot / scroll level / subtle flag,
@@ -541,6 +547,8 @@ def data_header():
     L.append('#define SURF_BOLT_PTS {%s}' % ','.join('{%d,%d}' % (int(a), int(b)) for a, b in pts + br))
     L.append('#define SURF_COSTS %s   // k cycles a frame, catalogue order'
              % ('{' + ','.join(str(cost_k(f)) for f in catalogue()) + '}'))
+    L.append('#define SURF_PAN_COSTS %s   // ...while the camera pans, the slide left out'
+             % ('{' + ','.join(str(pan_cost_k(f)) for f in catalogue()) + '}'))
     return '\n'.join(L) + '\n'
 
 
