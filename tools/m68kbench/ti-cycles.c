@@ -320,6 +320,8 @@ static long rom_call(int n)
     case 0x96: case 0x99:                                                      /* HeapDeref, HLock */
         r = arg16(0); m68k_set_reg(M68K_REG_A0, r < (uint32_t)nhandles ? handles[r] : 0); return 100;
     case 0x9a: m68k_set_reg(M68K_REG_D0, arg16(0)); return 100;               /* HeapLock */
+    case 0x8f: case 0x9c:                                                      /* HeapAvail, HeapMax: what is left */
+        m68k_set_reg(M68K_REG_D0, HEAP_END - heap_ptr); return 2000;
     case 0x97: case 0x9f: case 0xa3: return 200;                               /* HeapFree, HeapUnlock, free */
     case 0x2a8: case 0x2aa: {                                                  /* _ds32s32, _du32u32: d1 /= d0 */
         if (!d0) return -1;
