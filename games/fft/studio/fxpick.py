@@ -39,7 +39,7 @@ SUBTLE = ('55', '58', '65', '65b', '56e')
 RATE_W = (4, 2, 2, 1, 0)                 # by effects.RANKS: top, moyen, '', bof, inutile (DRAW_OFF)
 PICKED_W = 4
 SLOT_MAX = (1, 1, 2, 1, 1, 1)            # bottom and surface share one (SLOT_WATER)
-LIMIT_K = fx.LIMIT // 1000               # what a set may cost a frame, k cycles (77)
+LIMIT_K = fx.LIMIT // 1000               # what a set may cost a frame, k cycles (96)
 RAIN_K = 6                               # rain.inc's drops, k cycles (make rain-test: ~6k in asm)
 # effects that bring their own falling rain: without one, a rain or storm draw turns rain.inc on
 OWN_RAIN = ('66b',)

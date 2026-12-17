@@ -36,66 +36,78 @@ REF = dict(water=2883, ground=15118)    # Lenalia 77 view 2; Zeklaus 76 view 0
 # the TI's cycles a frame on Gariland (map 22, 38 water tiles in view), each effect alone
 # (58 again 2026-12-15, ti3ds-pc: 3 was a Gariland where it drew nothing, a chain of one anchor;
 # since br_pick takes the longest drift, two branches, the sprite part's rows included, 36)
-TI_K = {'1': 35, '3': 43, '3b': 43, '3c': 43, '5': 29, '5b': 31, '7': 16, '11': 35, '12': 66, '31': 44, '32': 31, '10': 24, '10b': 53, '10c': 24, '10e': 17, '10f': 53, '15': 31, '15b': 23, '17': 41, '18': 23, '19': 36, '19b': 18, '29': 1, '29b': 1, '9': 55, '9b': 32, '9c': 15, '23': 33, '24d': 31, '24e': 31, '25': 29, '25b': 29, '26': 23, '27': 61, '27b': 31, '28c': 25, '28d': 25, '33': 63, '34': 55, '35': 18, '36': 66, '37': 57, '38': 46, '39': 46, '40': 46, '46': 71, '42': 69, '43': 33, '44': 17, '45': 51, '47': 60, '47b': 31, '47c': 28, '48': 46, '49': 38, '52b': 28, '54': 16, '55': 3, '55b': 36, '56': 53, '56e': 10, '57': 42, '58': 36, '33b': 38, '36b': 21, '59c': 49, '59e': 51, '60': 29, '60b': 21, '62': 19, '62b': 21, '63': 57, '66b': 59, '67': 149, '69': 68, '70': 47, '71': 34, '72': 25, '77': 9, '65': 4, '65b': 3, '68b': 39, '73': 65}
+# 2026-12-16 (campaign/check_fx_costs.py, piste 8): each effect alone in Gariland's real battle
+# on ti3ds-pc (shipped packages, the interrupts and the idle loop left out, per draw), the most
+# of three builds' measures (sd 1.6k between them): the water effects cost up to 10 % more than
+# these figures, 12 and the weather and creature effects up to 37 % (the old prices came from a
+# ti-cycles board): each raised to the measure. A figure above the measure is kept: a rare or
+# rhythmic effect (9, 15, 58...) is priced at its full frame, which the window averages away.
+TI_K = {'1': 38, '3': 49, '3b': 49, '3c': 49, '5': 32, '5b': 34, '7': 16, '11': 38, '12': 88, '31': 44, '32': 34, '10': 27, '10b': 56, '10c': 27, '10e': 17, '10f': 60, '15': 31, '15b': 23, '17': 43, '18': 23, '19': 36, '19b': 20, '29': 1, '29b': 1, '9': 55, '9b': 36, '9c': 20, '23': 50, '24d': 36, '24e': 36, '25': 29, '25b': 29, '26': 24, '27': 83, '27b': 45, '28c': 30, '28d': 30, '33': 80, '34': 55, '35': 18, '36': 84, '37': 69, '38': 46, '39': 46, '40': 46, '46': 71, '42': 69, '43': 33, '44': 20, '45': 51, '47': 82, '47b': 42, '47c': 36, '48': 58, '49': 48, '52b': 34, '54': 20, '55': 5, '55b': 47, '56': 71, '56e': 10, '57': 51, '58': 36, '33b': 53, '36b': 27, '59c': 49, '59e': 51, '60': 42, '60b': 27, '62': 23, '62b': 25, '63': 78, '66b': 82, '67': 201, '69': 86, '70': 61, '71': 42, '72': 32, '77': 9, '65': 5, '65b': 5, '68b': 47, '73': 65}
+# What an effect costs a frame while the camera pans (surface.inc surf_pcosts: the same measure
+# over 30 game frames of a LEFT glide from Ramza's menu, the most of two builds', the plane's
+# slide, SURF_SLIDE_K, left out). A tile-cut or lightened draw differs from its still frame both
+# ways (55: 5k still, 56k panning; 47: 82k, 33k). An effect the window could not price whole
+# keeps its TI_K as a floor; one not drawn on Gariland pans at its TI_K.
+PAN_K = {'1': 24, '3': 36, '3b': 36, '3c': 36, '5': 28, '5b': 29, '11': 24, '12': 131, '32': 29, '10': 29, '10b': 56, '10c': 29, '10e': 12, '10f': 57, '15': 31, '15b': 23, '17': 43, '18': 23, '19': 36, '19b': 19, '29': 1, '29b': 1, '9': 55, '9b': 29, '9c': 28, '23': 27, '24d': 38, '24e': 38, '25': 29, '25b': 29, '26': 23, '27': 72, '27b': 27, '28c': 33, '28d': 33, '33': 29, '36': 30, '37': 43, '44': 21, '47': 33, '47b': 28, '47c': 38, '48': 35, '49': 49, '52b': 21, '54': 35, '55': 56, '55b': 57, '56': 74, '56e': 36, '57': 49, '58': 36, '33b': 64, '36b': 41, '60': 42, '60b': 21, '62': 25, '62b': 27, '63': 67, '66b': 47, '67': 75, '69': 80, '70': 48, '71': 39, '72': 21, '65': 14, '65b': 6, '68b': 38}
 
 # (id, family, name, cycles a frame, kind, measured, what it draws, GIF under x/studio-review)
 WATER = [
-    ('1', 'Surface et fond', 'Écailles vivantes', 61158, 'area', True, 'motif d\'écailles qui ondule', 'water10/lenalia-v2/01-ecailles-vivantes.gif'),
+    ('1', 'Surface et fond', 'Écailles vivantes', 66400, 'area', True, 'motif d\'écailles qui ondule', 'water10/lenalia-v2/01-ecailles-vivantes.gif'),
     ('2', 'Surface et fond', 'Galets au fond', 0, 'area', True, 'cuit dans la vue : rien à l\'image', 'water10/lenalia-v2/02-galets-au-fond.gif'),
-    ('3', 'Surface et fond', 'Galets + réfraction', 75637, 'area', True, 'lignes décalées d\'un pixel', 'water10/lenalia-v2/03-galets-et-refraction.gif'),
-    ('3b', 'Surface et fond', 'Dalles + réfraction', 75637, 'area', False, 'lignes décalées d\'un pixel', 'water10/lenalia-v2/03b-dalles-et-refraction.gif'),
-    ('3c', 'Surface et fond', 'Sable ridé + réfraction (réserve)', 75637, 'area', False, 'lignes décalées ; pas d\'eau sableuse dans FFT', 'water10/lenalia-v2/03c-sable-ride-et-refraction.gif'),
+    ('3', 'Surface et fond', 'Galets + réfraction', 86191, 'area', True, 'lignes décalées d\'un pixel', 'water10/lenalia-v2/03-galets-et-refraction.gif'),
+    ('3b', 'Surface et fond', 'Dalles + réfraction', 86191, 'area', False, 'lignes décalées d\'un pixel', 'water10/lenalia-v2/03b-dalles-et-refraction.gif'),
+    ('3c', 'Surface et fond', 'Sable ridé + réfraction (réserve)', 86191, 'area', False, 'lignes décalées ; pas d\'eau sableuse dans FFT', 'water10/lenalia-v2/03c-sable-ride-et-refraction.gif'),
     ('4', 'Surface et fond', 'Dalles englouties', 0, 'area', True, 'cuit dans la vue', 'water10/lenalia-v3/04-dalles-englouties.gif'),
-    ('5', 'Surface et fond', 'Caustiques', 50727, 'area', True, 'tuile qui glisse', 'water10/lenalia-v2/05-caustiques.gif'),
-    ('5b', 'Surface et fond', 'Caustiques fines', 54504, 'area', True, 'tuile qui glisse', 'water10/lenalia-v2/05b-caustiques-fines.gif'),
+    ('5', 'Surface et fond', 'Caustiques', 55975, 'area', True, 'tuile qui glisse', 'water10/lenalia-v2/05-caustiques.gif'),
+    ('5b', 'Surface et fond', 'Caustiques fines', 59779, 'area', True, 'tuile qui glisse', 'water10/lenalia-v2/05b-caustiques-fines.gif'),
     ('7', 'Surface et fond', 'Écume des berges', 28084, 'area', True, 'tuile sur le bord', 'water10/lenalia-v2/07-ecume-des-berges.gif'),
     ('8', 'Surface et fond', 'Profondeur tramée', 0, 'area', True, 'cuit dans la vue', 'water10/lenalia-v2/08-profondeur-tramee.gif'),
-    ('11', 'Surface et fond', 'Écailles + galets', 61405, 'area', False, 'écailles sur galets cuits', 'water10/lenalia-v2/11-ecailles-et-galets.gif'),
-    ('12', 'Surface et fond', 'Herbes ondulantes', 116082, 'area', True, 'points', 'water10/lenalia-v2/12-herbes-ondulantes.gif'),
+    ('11', 'Surface et fond', 'Écailles + galets', 66668, 'area', False, 'écailles sur galets cuits', 'water10/lenalia-v2/11-ecailles-et-galets.gif'),
+    ('12', 'Surface et fond', 'Herbes ondulantes', 154776, 'area', True, 'points', 'water10/lenalia-v2/12-herbes-ondulantes.gif'),
     ('30', 'Surface et fond', 'Profondeur + galets', 0, 'area', True, 'cuit dans la vue', 'water10/lenalia-v2/30-profondeur-et-galets.gif'),
     ('31', 'Surface et fond', 'Écailles + écume', 77042, 'area', True, 'motif + tuile', 'water10/lenalia-v2/31-ecailles-et-ecume.gif'),
-    ('32', 'Surface et fond', 'Galets + caustiques', 54520, 'area', True, 'tuile qui glisse', 'water10/lenalia-v2/32-galets-et-caustiques.gif'),
-    ('10', 'Lumière et ciel', 'Reflet de nuages', 41986, 'area', True, 'tuile à deux niveaux', 'water10/lenalia-v2/10-reflet-de-nuages.gif'),
-    ('10b', 'Lumière et ciel', 'Nuages sur écailles', 92704, 'area', False, 'tuile à deux niveaux', 'water10/lenalia-v2/10b-nuages-sur-ecailles.gif'),
-    ('10c', 'Lumière et ciel', 'Nuages sur galets', 41999, 'area', False, 'tuile à deux niveaux', 'water10/lenalia-v2/10c-nuages-sur-galets.gif'),
+    ('32', 'Surface et fond', 'Galets + caustiques', 59796, 'area', True, 'tuile qui glisse', 'water10/lenalia-v2/32-galets-et-caustiques.gif'),
+    ('10', 'Lumière et ciel', 'Reflet de nuages', 47234, 'area', True, 'tuile à deux niveaux', 'water10/lenalia-v2/10-reflet-de-nuages.gif'),
+    ('10b', 'Lumière et ciel', 'Nuages sur écailles', 97951, 'area', False, 'tuile à deux niveaux', 'water10/lenalia-v2/10b-nuages-sur-ecailles.gif'),
+    ('10c', 'Lumière et ciel', 'Nuages sur galets', 47249, 'area', False, 'tuile à deux niveaux', 'water10/lenalia-v2/10c-nuages-sur-galets.gif'),
     ('10e', 'Lumière et ciel', 'Ombres de nuages', 29683, 'area', False, 'tuile à deux niveaux', 'water10/lenalia-v2/10e-ombres-de-nuages.gif'),
-    ('10f', 'Lumière et ciel', 'Nuages de nuit', 93341, 'area', True, 'eau gris foncé, nuages et lune seuls', 'water10/lenalia-v2/10f-nuages-de-nuit.gif'),
+    ('10f', 'Lumière et ciel', 'Nuages de nuit', 105669, 'area', True, 'eau gris foncé, nuages et lune seuls', 'water10/lenalia-v2/10f-nuages-de-nuit.gif'),
     ('15', 'Lumière et ciel', 'Scintillement rare', 30501, 'fixed', True, 'points', 'water10/lenalia-v3/15-scintillement.gif'),
     ('15b', 'Lumière et ciel', 'Scintillement rare et lent', 22203, 'fixed', False, 'points', 'water10/lenalia-v3/15b-scintillement-lent.gif'),
-    ('17', 'Lumière et ciel', 'Lune et étoiles', 72207, 'area', True, 'eau gris foncé, colonne de lune seule', 'water10/lenalia-v2/17-lune-et-etoiles.gif'),
+    ('17', 'Lumière et ciel', 'Lune et étoiles', 75729, 'area', True, 'eau gris foncé, colonne de lune seule', 'water10/lenalia-v2/17-lune-et-etoiles.gif'),
     ('18', 'Lumière et ciel', 'Soleil couchant', 40171, 'area', True, 'lignes décalées + points', 'water10/lenalia-v2/18-soleil-couchant.gif'),
     ('19', 'Lumière et ciel', 'Éclats en étoile', 35008, 'fixed', True, 'trois croix', 'water10/lenalia-v2/19-eclats-en-etoile.gif'),
-    ('19b', 'Lumière et ciel', 'Éclats sur eau qui glisse', 31579, 'area', False, 'croix + écailles', 'water10/lenalia-v3/19b-eclats-sur-eau-qui-glisse.gif'),
+    ('19b', 'Lumière et ciel', 'Éclats sur eau qui glisse', 35088, 'area', False, 'croix + écailles', 'water10/lenalia-v3/19b-eclats-sur-eau-qui-glisse.gif'),
     ('29', 'Lumière et ciel', 'Miroir de la rive', 1759, 'area', True, 'lignes décalées', 'water10/lenalia-v2/29-miroir-de-la-rive.gif'),
     ('29b', 'Lumière et ciel', 'Miroir discret', 1704, 'area', False, 'lignes décalées', 'water10/lenalia-v3/29b-miroir-discret.gif'),
     ('9', 'Vie et météo', 'Ronds dans l\'eau', 54680, 'fixed', True, 'points', 'water10/lenalia-v2/09-ronds-dans-leau.gif'),
-    ('9b', 'Vie et météo', 'Ronds lents', 32000, 'fixed', True, 'points', 'water10/lenalia-v3/09b-ronds-lents.gif'),
-    ('9c', 'Vie et météo', 'Ronds lents et rares', 14488, 'fixed', False, 'moitié moins de points', 'water10/lenalia-v3/09c-ronds-lents-et-rares.gif'),
-    ('23', 'Vie et météo', 'Bulles', 32918, 'fixed', True, 'points', 'water10/lenalia-v2/23-bulles.gif'),
-    ('24d', 'Vie et météo', 'Poissons qui errent', 30933, 'fixed', True, 'points', 'water10/lenalia-v4/24d-poissons-qui-errent.gif'),
-    ('24e', 'Vie et météo', 'Poissons, eau claire', 31000, 'fixed', True, 'points', 'water10/lenalia-v4/24e-poissons-qui-errent,-eau-claire.gif'),
+    ('9b', 'Vie et météo', 'Ronds lents', 36000, 'fixed', True, 'points', 'water10/lenalia-v3/09b-ronds-lents.gif'),
+    ('9c', 'Vie et météo', 'Ronds lents et rares', 19317, 'fixed', False, 'moitié moins de points', 'water10/lenalia-v3/09c-ronds-lents-et-rares.gif'),
+    ('23', 'Vie et météo', 'Bulles', 49876, 'fixed', True, 'points', 'water10/lenalia-v2/23-bulles.gif'),
+    ('24d', 'Vie et météo', 'Poissons qui errent', 35922, 'fixed', True, 'points', 'water10/lenalia-v4/24d-poissons-qui-errent.gif'),
+    ('24e', 'Vie et météo', 'Poissons, eau claire', 36000, 'fixed', True, 'points', 'water10/lenalia-v4/24e-poissons-qui-errent,-eau-claire.gif'),
     ('25', 'Vie et météo', 'Feuilles qui dérivent', 28954, 'fixed', True, 'points', 'water10/lenalia-v2/25-feuilles-qui-derivent.gif'),
     ('25b', 'Vie et météo', 'Feuilles, eau claire', 28954, 'fixed', False, 'points', 'water10/lenalia-v3/25b-feuilles,-eau-claire.gif'),
-    ('26', 'Vie et météo', 'Courant (rivières)', 40233, 'area', True, 'tuile à deux niveaux', 'water10/lenalia-v2/26-courant.gif'),
-    ('27', 'Vie et météo', 'Pluie fine', 61000, 'fixed', True, 'vingt gouttes', 'water10/lenalia-v2/27-pluie-fine.gif'),
-    ('27b', 'Vie et météo', 'Pluie rare et lente', 30669, 'fixed', False, 'dix gouttes', 'water10/lenalia-v3/27b-pluie-rare-et-lente.gif'),
-    ('28c', 'Vie et météo', 'Nénuphars ×4, eau claire', 24806, 'fixed', False, 'points', 'water10/lenalia-v4/28c-nenuphars,-eau-claire,-moins.gif'),
-    ('28d', 'Vie et météo', 'Nénuphars ×4', 24806, 'fixed', False, 'points', 'water10/lenalia-v4/28d-nenuphars,-moins.gif'),
-    ('33', 'Chaleur', 'Vapeur', 62684, 'fixed', True, 'points éclaircis', 'water10/lenalia-v4/33-vapeur.gif'),
+    ('26', 'Vie et météo', 'Courant (rivières)', 41982, 'area', True, 'tuile à deux niveaux', 'water10/lenalia-v2/26-courant.gif'),
+    ('27', 'Vie et météo', 'Pluie fine', 83000, 'fixed', True, 'vingt gouttes', 'water10/lenalia-v2/27-pluie-fine.gif'),
+    ('27b', 'Vie et météo', 'Pluie rare et lente', 44520, 'fixed', False, 'dix gouttes', 'water10/lenalia-v3/27b-pluie-rare-et-lente.gif'),
+    ('28c', 'Vie et météo', 'Nénuphars ×4, eau claire', 29767, 'fixed', False, 'points', 'water10/lenalia-v4/28c-nenuphars,-eau-claire,-moins.gif'),
+    ('28d', 'Vie et météo', 'Nénuphars ×4', 29767, 'fixed', False, 'points', 'water10/lenalia-v4/28d-nenuphars,-moins.gif'),
+    ('33', 'Chaleur', 'Vapeur', 79599, 'fixed', True, 'points éclaircis', 'water10/lenalia-v4/33-vapeur.gif'),
     ('34', 'Chaleur', 'Mirage de chaleur', 96524, 'area', True, 'lignes décalées', 'water10/lenalia-v4/34-mirage-de-chaleur.gif'),
     ('35', 'Chaleur', 'Nappe de brume', 31509, 'area', True, 'voile tramé', 'water10/lenalia-v4/35-nappe-de-brume.gif'),
-    ('36', 'Chaleur', 'Source chaude', 65973, 'fixed', True, 'points éclaircis', 'water10/lenalia-v4/36-source-chaude.gif'),
-    ('37', 'Chaleur', 'Bouffées de fumée', 56556, 'fixed', True, 'sept disques voilés', 'water10/lenalia-v4/37-bouffees-de-fumee.gif'),
+    ('36', 'Chaleur', 'Source chaude', 83966, 'fixed', True, 'points éclaircis', 'water10/lenalia-v4/36-source-chaude.gif'),
+    ('37', 'Chaleur', 'Bouffées de fumée', 68463, 'fixed', True, 'sept disques voilés', 'water10/lenalia-v4/37-bouffees-de-fumee.gif'),
     # the second wave (rounds 5-6, user 2026-12-12 "Wow tout est incroyable"): surface_life.inc
-    ('54', 'Vie et météo', 'Punaises d\'eau', 33000, 'fixed', True, 'une punaise pour dix cases, qui pivote et tressaille', 'water10/lenalia-v6/54-punaises-d-eau-v2.gif'),
-    ('55', 'Vie et météo', 'Grenouille', 3000, 'fixed', True, 'sur son nénuphar, plonge, nage en arc, remonte', 'water10/lenalia-v6/55-grenouille-v2.gif'),
-    ('55b', 'Vie et météo', 'Roseaux des berges', 36000, 'fixed', True, 'touffes sur les cases du bord, qui ondulent', 'water10/lenalia-v5/55b-roseaux.gif'),
-    ('56', 'Vie et météo', 'Marais (roseaux, souche)', 53000, 'fixed', True, 'roseaux partout au bord, une touffe sur cinq ondule, une souche', 'water10/lenalia-v6/56-marais.gif'),
+    ('54', 'Vie et météo', 'Punaises d\'eau', 41250, 'fixed', True, 'une punaise pour dix cases, qui pivote et tressaille', 'water10/lenalia-v6/54-punaises-d-eau-v2.gif'),
+    ('55', 'Vie et météo', 'Grenouille', 5000, 'fixed', True, 'sur son nénuphar, plonge, nage en arc, remonte', 'water10/lenalia-v6/55-grenouille-v2.gif'),
+    ('55b', 'Vie et météo', 'Roseaux des berges', 47000, 'fixed', True, 'touffes sur les cases du bord, qui ondulent', 'water10/lenalia-v5/55b-roseaux.gif'),
+    ('56', 'Vie et météo', 'Marais (roseaux, souche)', 71000, 'fixed', True, 'roseaux partout au bord, une touffe sur cinq ondule, une souche', 'water10/lenalia-v6/56-marais.gif'),
     ('56e', 'Vie et météo', 'Libellules', 10000, 'fixed', True, 'deux libellules : vol stationnaire, élan, touchent l\'eau', 'water10/lenalia-v6/56e-marais-et-libellules.gif'),
-    ('57', 'Lumière et ciel', 'Soleil sur l\'eau', 44000, 'fixed', True, 'disque d\'éblouissement clair, bord blanc qui ondule', 'water10/lenalia-v6/57-soleil-et-galets.gif'),
+    ('57', 'Lumière et ciel', 'Soleil sur l\'eau', 53429, 'fixed', True, 'disque d\'éblouissement clair, bord blanc qui ondule', 'water10/lenalia-v6/57-soleil-et-galets.gif'),
     ('58', 'Vie et météo', 'Branche qui dérive', 36000, 'fixed', True, 'deux branches suivent l\'eau d\'un bout à l\'autre', 'water10/lenalia-v6/58-branche-qui-derive.gif'),
-    ('33b', 'Chaleur', 'Vapeur légère', 38000, 'fixed', True, 'quatre volutes blanches lentes', 'water10/lenalia-v6/33b-vapeur-legere.gif'),
-    ('36b', 'Chaleur', 'Source chaude légère', 21000, 'fixed', True, 'deux points qui bouillonnent et leurs volutes', 'water10/lenalia-v6/36b-source-chaude-legere.gif'),
+    ('33b', 'Chaleur', 'Vapeur légère', 53000, 'fixed', True, 'quatre volutes blanches lentes', 'water10/lenalia-v6/33b-vapeur-legere.gif'),
+    ('36b', 'Chaleur', 'Source chaude légère', 27000, 'fixed', True, 'deux points qui bouillonnent et leurs volutes', 'water10/lenalia-v6/36b-source-chaude-legere.gif'),
     # the falls (user 2026-12-13 "Oui, zirekile"): a map's own fall faces, read from its bank
     # (surface_fx.falls_block, surface_falls.inc); only on a map with falls (SUITS falls)
     ('59c', 'Chutes', 'Nappe et écume en contrebas', 49000, 'fixed', True, 'la nappe qui tombe en colonnes, l\'écume qui bout dans le bassin, quatre ronds', 'water10/lenalia-v6/59c-ecume-en-contrebas-seule.gif'),
@@ -111,34 +123,34 @@ WEATHER = [
     ('46', 'Brume', 'Brume stagnante', 70738, 'fixed', True, 'six nappes', 'terrain/46-brume-stagnante.gif'),
     ('42', 'Lumière et chaleur', 'Poussière dorée', 69014, 'area', False, 'rafale toutes les 30 s à 1 min : rais de lumière + quarante points', 'terrain/42-poussiere-doree.gif'),
     ('43', 'Lumière et chaleur', 'Mirage doux', 32948, 'area', True, 'lignes décalées, une sur trois', 'terrain/43-mirage-doux.gif'),
-    ('44', 'Lumière et chaleur', 'Mirage au loin', 16890, 'area', False, 'mirage doux sur le fond seul', 'terrain/44-mirage-au-loin.gif'),
+    ('44', 'Lumière et chaleur', 'Mirage au loin', 19871, 'area', False, 'mirage doux sur le fond seul', 'terrain/44-mirage-au-loin.gif'),
     ('45', 'Lumière et chaleur', 'Vent de sable', 50899, 'area', True, 'rafale toutes les 1 à 3 min : éclaircir en bandes', 'terrain/45-vent-de-sable.gif'),
-    ('47', 'Vent et froid', 'Liserés de vent', 59863, 'fixed', True, 'cinq traînées', 'terrain/47-liseres-de-vent.gif'),
+    ('47', 'Vent et froid', 'Liserés de vent', 81813, 'fixed', True, 'cinq traînées', 'terrain/47-liseres-de-vent.gif'),
     # user 2026-12-11: "une variante avec 2 fois moins de traînées et une autre ... trait simple"
-    ('47b', 'Vent et froid', 'Liserés de vent, moitié', 30967, 'fixed', True, 'trois traînées doublées', 'terrain/47b-liseres-de-vent-moitie.gif'),
-    ('47c', 'Vent et froid', 'Liserés de vent, trait simple', 27759, 'fixed', True, 'trois traînées, un seul trait', 'terrain/47c-liseres-de-vent-trait-simple.gif'),
-    ('48', 'Vent et froid', 'Neige fine', 45468, 'fixed', True, 'quarante-cinq flocons', 'terrain/48-neige-fine.gif'),
-    ('49', 'Vent et froid', 'Givre', 37492, 'fixed', True, 'six croix', 'terrain/49-givre.gif'),
-    ('52b', 'Villes', 'Fumée fine et lente', 9089, 'spot', True, 'trois bouffées en damier clair, rien en plein (user 2026-12-11 ; coût par cheminée)', 'terrain/52b-fumee-fine-et-lente.gif'),
+    ('47b', 'Vent et froid', 'Liserés de vent, moitié', 41955, 'fixed', True, 'trois traînées doublées', 'terrain/47b-liseres-de-vent-moitie.gif'),
+    ('47c', 'Vent et froid', 'Liserés de vent, trait simple', 35690, 'fixed', True, 'trois traînées, un seul trait', 'terrain/47c-liseres-de-vent-trait-simple.gif'),
+    ('48', 'Vent et froid', 'Neige fine', 57329, 'fixed', True, 'quarante-cinq flocons', 'terrain/48-neige-fine.gif'),
+    ('49', 'Vent et froid', 'Givre', 47358, 'fixed', True, 'six croix', 'terrain/49-givre.gif'),
+    ('52b', 'Villes', 'Fumée fine et lente', 11037, 'spot', True, 'trois bouffées en damier clair, rien en plein (user 2026-12-11 ; coût par cheminée)', 'terrain/52b-fumee-fine-et-lente.gif'),
     # user 2026-12-11: 52 (big smoke), 53 and 53b (lit windows) removed: "garde que 52b"
     # the second wave's ground and sky (rounds 7-9, user 2026-12-12 "je les valide tous", "70 à
     # 74 ok"): surface_sky.inc. One version of each map: nothing darkens or relights it.
-    ('60', 'Vie', 'Lucioles', 29000, 'fixed', True, 'des lucioles qui s\'allument lentement, cerclées de sombre', 'terrain/v7b/60-lucioles.gif'),
-    ('60b', 'Vie', 'Lucioles sur des cases', 7000, 'spot', True, 'deux lucioles par case choisie (coût par case)', 'terrain/v7b/60b-lucioles-sur-cases.gif'),
-    ('62', 'Ciel', 'Vol d\'oiseaux', 15000, 'fixed', True, 'un V de quatre oiseaux traverse le haut de l\'écran', 'terrain/v7b/62-vol-doiseaux.gif'),
-    ('62b', 'Ciel', 'Vol d\'oiseaux et ombres', 17000, 'fixed', True, 'le V et son ombre au sol', 'terrain/v7b/62b-vol-doiseaux-et-ombres.gif'),
-    ('63', 'Ciel', 'Ombre de nuage', 57000, 'fixed', True, 'une ombre douce traverse la carte en 30 s', 'terrain/v7b/63-ombre-de-nuage.gif'),
-    ('66b', 'Pluie et orage', 'Orage, pluie en biais', 59000, 'fixed', True, 'pluie en biais, couronnes au sol et un éclair toutes les 30 s', 'terrain/v9/66b-orage-pluie-en-biais.gif'),
-    ('67', 'Lumière et chaleur', 'Rais de lumière (intérieur)', 49666, 'spot', True, 'deux rais obliques et leurs poussières (coût par fenêtre)', 'terrain/v8/67-rais-de-lumiere-en-interieur.gif'),
-    ('69', 'Lumière et chaleur', 'Torches', 22666, 'spot', True, 'flamme et halo qui palpitent, cartes sombres (coût par torche)', 'terrain/v8/69-torches-et-braseros.gif'),
-    ('70', 'Villes', 'Étendards au vent', 15666, 'spot', True, 'un étendard qui ondule, liseré blanc (coût par étendard)', 'terrain/v9/70-etendards-au-vent.gif'),
-    ('71', 'Vie', 'Feuilles mortes', 34000, 'fixed', True, 'seize feuilles tombent, se posent, s\'effacent', 'terrain/v9/71-feuilles-mortes.gif'),
-    ('72', 'Vie', 'Chauves-souris', 8333, 'spot', True, 'quatre chauves-souris autour d\'un perchoir', 'terrain/v9/72-chauves-souris.gif'),
+    ('60', 'Vie', 'Lucioles', 42000, 'fixed', True, 'des lucioles qui s\'allument lentement, cerclées de sombre', 'terrain/v7b/60-lucioles.gif'),
+    ('60b', 'Vie', 'Lucioles sur des cases', 9000, 'spot', True, 'deux lucioles par case choisie (coût par case)', 'terrain/v7b/60b-lucioles-sur-cases.gif'),
+    ('62', 'Ciel', 'Vol d\'oiseaux', 18158, 'fixed', True, 'un V de quatre oiseaux traverse le haut de l\'écran', 'terrain/v7b/62-vol-doiseaux.gif'),
+    ('62b', 'Ciel', 'Vol d\'oiseaux et ombres', 20238, 'fixed', True, 'le V et son ombre au sol', 'terrain/v7b/62b-vol-doiseaux-et-ombres.gif'),
+    ('63', 'Ciel', 'Ombre de nuage', 78000, 'fixed', True, 'une ombre douce traverse la carte en 30 s', 'terrain/v7b/63-ombre-de-nuage.gif'),
+    ('66b', 'Pluie et orage', 'Orage, pluie en biais', 82000, 'fixed', True, 'pluie en biais, couronnes au sol et un éclair toutes les 30 s', 'terrain/v9/66b-orage-pluie-en-biais.gif'),
+    ('67', 'Lumière et chaleur', 'Rais de lumière (intérieur)', 66999, 'spot', True, 'deux rais obliques et leurs poussières (coût par fenêtre)', 'terrain/v8/67-rais-de-lumiere-en-interieur.gif'),
+    ('69', 'Lumière et chaleur', 'Torches', 28666, 'spot', True, 'flamme et halo qui palpitent, cartes sombres (coût par torche)', 'terrain/v8/69-torches-et-braseros.gif'),
+    ('70', 'Villes', 'Étendards au vent', 20332, 'spot', True, 'un étendard qui ondule, liseré blanc (coût par étendard)', 'terrain/v9/70-etendards-au-vent.gif'),
+    ('71', 'Vie', 'Feuilles mortes', 42000, 'fixed', True, 'seize feuilles tombent, se posent, s\'effacent', 'terrain/v9/71-feuilles-mortes.gif'),
+    ('72', 'Vie', 'Chauves-souris', 10666, 'spot', True, 'quatre chauves-souris autour d\'un perchoir', 'terrain/v9/72-chauves-souris.gif'),
     # user 2026-12-15: 74 (slanted rain and crowns) removed, "les éclaboussures c'est nul"; its rain
     # and crowns stay as 66b's (fx_splash)
-    ('65', 'Vie', 'Ondes sous les pas', 4000, 'fixed', True, 'un rond part des jambes à chaque pas de l\'unité qui marche dans l\'eau', 'terrain/v8/65-ondes-sous-les-pas.gif'),
-    ('65b', 'Vie', 'Poussière sous les pas', 3000, 'fixed', True, 'deux bouffées claires à chaque pas de l\'unité qui marche sur le sol sec', 'terrain/v8/65b-poussiere-sous-les-pas.gif'),
-    ('68b', 'Vie', 'Corbeaux', 13000, 'spot', True, 'un corbeau par case, perché sur un point haut ; il s\'envole quand une unité approche et revient (coût par corbeau)', 'terrain/v8/68b-corbeaux-v2.gif'),
+    ('65', 'Vie', 'Ondes sous les pas', 5000, 'fixed', True, 'un rond part des jambes à chaque pas de l\'unité qui marche dans l\'eau', 'terrain/v8/65-ondes-sous-les-pas.gif'),
+    ('65b', 'Vie', 'Poussière sous les pas', 5000, 'fixed', True, 'deux bouffées claires à chaque pas de l\'unité qui marche sur le sol sec', 'terrain/v8/65b-poussiere-sous-les-pas.gif'),
+    ('68b', 'Vie', 'Corbeaux', 15667, 'spot', True, 'un corbeau par case, perché sur un point haut ; il s\'envole quand une unité approche et revient (coût par corbeau)', 'terrain/v8/68b-corbeaux-v2.gif'),
     ('73', 'Eau et ports', 'Ressac au port', 65000, 'spot', True, 'deux vagues montent contre le quai et se retirent ; une barque amarrée tangue sur la case choisie', 'terrain/v9/73-ressac-au-port.gif'),
     # user 2026-12-14: "la pluie de base (24 gouttes toutes droites) devrait être un effet": rain.inc, the
     # scenario's rain (the E2 pick), drawn by the core (6k in asm), no MOD_SURF part
@@ -156,7 +168,8 @@ FIELDS = ('id', 'family', 'name', 'cycles', 'kind', 'measured', 'what', 'gif')
 MENUS = dict(fx_water=WATER, fx_weather=WEATHER)
 BY_ID = {k: {i[0]: dict(zip(FIELDS, i)) for i in lst} for k, lst in MENUS.items()}
 MENU_FR = dict(fx_water='Eau', fx_weather='Météo')
-LIMIT = round(PEAK_FREE * 0.8)  # what a proposal may cost: the peak's margin less 20 % for the estimate
+LIMIT = PEAK_FREE              # what a proposal may cost: the peak's margin (less 20 % for the estimate until
+                               # the prices were measured in the battle, check_fx_costs.py; user 2026-12-16)
 # A surface effect needs the map's masks per view (history/campaign/WATER_MASK_DEPTH.md):
 # - WATER (and its shore) is not stored: the battle draws it from the tile table and the view's
 #   depth with the reach rings' routine, ~4.9 KB of RAM for the window, refreshed on camera moves

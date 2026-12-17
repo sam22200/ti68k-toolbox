@@ -41,8 +41,9 @@ typedef char surf_door_want[SURF_DOOR_WANT == SURF_WANT ? 1 : -1];
 #define SURF_BEGIN_K 56                  // the block made (the height thirds)
 #define SURF_TILE_K 17                   // a water tile's visible top made (its cover test)
 #define SURF_CUT_K 75                    // the water plane cut for a new window
-#define SURF_SLIDE_K 55                  // ...slid by a pan's step instead (surf_slide: Gariland's
-                                         // pan, ti3ds-pc 2026-12-15, its rows ~46k)
+#define SURF_SLIDE_K 95                  // ...slid by a pan's step instead (surf_slide): Gariland's
+                                         // diagonal glide, ti3ds-pc 2026-12-16 (check_fx_costs.py:
+                                         // the rows and the two new strips' tiles; the rows ~46k)
 #define SURF_EDGE_K 96                   // ...and its shore
 #define SURF_ZPTS_K 150                  // the zones' anchors for a new orientation (Gariland 149k)
 #define SURF_PAN_ROOM 40                 // a set's later effects while the camera moves: the estimate's error
@@ -199,6 +200,7 @@ typedef struct {
     u8 asked;                            // effects the set named, before the RAM left some out (op 7)
     u8 nwant, want[SURF_WANT];           // the parts it needs (surface_parts.h numbers, from 1)
     u8 nd[SURF_MAX];                     // each kept effect's surf_needs (surf_link: the frame reads them)
+    u8 kc[SURF_MAX], kp[SURF_MAX];       // ...its cost standing and panning (the tables stay cold)
     const SurfTile *ct[SURF_CTN];        // the tiles a particle is cut by, set by its part's draw,
     u8 cn;                               // read by the sprite part's (surface_fx.inc surf_ct)
 #endif
@@ -221,6 +223,8 @@ static u32 surf_key;                     // ...and the forcing and the Settings'
                     | (u32)(st.scenery & SCENERY_DESIGN) << 24)
 
 static const u8 surf_costs[SURF_COUNT] = SURF_COSTS;
+static const u8 surf_pcosts[SURF_COUNT] = SURF_PAN_COSTS;   // while the camera pans (check_fx_costs.py)
+// (MOD_SURF: both past surf_cold, tools/module.py; surf_link copies the kept effects' to kc, kp)
 
 // ---------------------------------------------------------------- what each effect needs
 static u8 __attribute__((noinline)) surf_needs(u8 fx)
@@ -1373,9 +1377,9 @@ static void surf_frame(void)
 #endif
     for (i = 0; i < s->n; i++) {
 #if SURF_BASE
-        u8 fx = s->fx[i], k = s->nd[i], z = s->zone[i], tc = 0, pan = (u8)(!still && (k & SN_PAN));
+        u8 fx = s->fx[i], k = s->nd[i], z = s->zone[i], tc = 0, ks = s->kc[i], kc = still ? ks : s->kp[i], pan = (u8)(!still && (k & SN_PAN));
 #else
-        u8 fx = s->fx[i], k = surf_needs(fx), z = s->zone[i], tc = 0, pan = (u8)(!still && (k & SN_PAN));
+        u8 fx = s->fx[i], k = surf_needs(fx), z = s->zone[i], tc = 0, ks = surf_costs[fx], kc = still ? ks : surf_pcosts[fx], pan = (u8)(!still && (k & SN_PAN));
 #endif
 #if SURF_HAS_FALLS
         if (SURF_FALLS(fx) && !(s->falls && s->falls->ok && !s->falls->fresh)) continue;   // held while it moves
@@ -1394,8 +1398,8 @@ static void surf_frame(void)
         // estimate ran ~40k short on pans: 16 of 32 sets went to 360-397k); the cut's frame
         // counts as a first effect (a weather effect beside it took the frame to 412-484k).
         // Baked ones (0k) draw nothing. ti-cycles 2026-12-12, campaign/SURFACE_FX.md.
-        if (surf_costs[fx]) {
-            if ((drawn || cut || (soft && still)) && W->left < (s16)(surf_costs[fx] + (still ? 0 : SURF_PAN_ROOM))) continue;
+        if (ks) {
+            if ((drawn || cut || (soft && still)) && W->left < (s16)(kc + (still ? 0 : SURF_PAN_ROOM))) continue;
             drawn = 1;
         }
         surf_tc = tc; surf_pan = pan;    // ...lightened
@@ -1408,7 +1412,7 @@ static void surf_frame(void)
 #endif
         surf_tc = surf_pan = 0; surf_pm = 1;
         s->shown++;
-        W->left -= surf_costs[fx];
+        W->left -= kc;
     }
     s->t++;
 }
@@ -1456,7 +1460,7 @@ static void __attribute__((noinline)) surf_link(void)
     }
     s->n = j;
     s->linked = 1;
-    for (i = 0; i < j; i++) s->nd[i] = surf_needs(s->fx[i]);
+    for (i = 0; i < j; i++) { s->nd[i] = surf_needs(s->fx[i]); s->kc[i] = surf_costs[s->fx[i]]; s->kp[i] = surf_pcosts[s->fx[i]]; }
     // a part only the left-out effects needed gives its RAM back (and its hooks: op 1); a
     // layer left with nothing to draw gives everything back (the door frees the image)
     for (k = 0; k < SURF_WANT; k++) if (surf_box.blk[k]) {
