@@ -124,7 +124,7 @@ static void battle(u16 door, const char *map)
     st.menu = MN_MOVE; press(K_ENTER);
     for (t = 0; t < 4; t++) {
         u8 g;
-        if (t) { press(K_F1); for (g = 0; g < 40; g++) step(0); }
+        if (t) { press(K_F5); for (g = 0; g < 40; g++) step(0); }
         for (g = 0; g < 20; g++) step(0);
         memset(W->glints, 0, sizeof W->glints);    // the canal's glints: 2-pixel dashes over the dots
         for (g = 0; g < 2; g++) step(0);

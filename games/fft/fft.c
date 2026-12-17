@@ -1646,6 +1646,9 @@ static u8 order_cell(u8 op,u8 a){return op==3?turn_page(a):unit_cycle(a);}
 static void end_battle(u8 e);
 static void bn_start(u8 kind);
 static void ai_next(void);
+#ifdef FFT_CHAPTER
+static u8 cam_want(u8 a);
+#endif
 
 // the next turn: the cursor and the camera go to its unit (its Defending ends); enemies and the
 // guest think (the AI), a player's unit opens its menu; the battle ends if Ramza just turned to
@@ -1687,7 +1690,11 @@ static void turn_start(void)
 #endif
         ;
     st.ai = me ? AI_OFF : AI_THINK; st.ai_t = 0;
+#ifdef FFT_CHAPTER
+    cam_want(st.act);                    // the player's view back, or the dynamic camera's turn
+#else
     if (me && st.prot != 0xFF) { st.want = st.prot; st.prot = 0xFF; }   // the player's view back
+#endif
 #ifndef FFT_MODULES
     if(W){W->ai_k=0;W->frz=W->frz_n=0;W->frz_h=0;}
     st.menu=MN_MOVE;st.moved=st.acted=0;
@@ -4445,6 +4452,9 @@ u16 mod_entry(u8 op,u8 a)
     if(op==2)return ai_facing(a);
     if(op==3){ai_camera();return 0;}
     if(op==4)return view_hides(a,M.cast_actor);
+#ifdef FFT_CHAPTER
+    if(op==6)return cam_want(a);
+#endif
     a=st.act;
     if(op==5){ai_choose(a);return 0;}
     if(!op){ai_setup(a,st.acted);W->ai_k=1;}
@@ -7026,6 +7036,9 @@ u8 view_hides(u8 rot,u8 i)
 }
 #endif
 static void ai_camera(void){mod_call(MOD_AI_SETUP,3,0);}
+#ifdef FFT_CHAPTER
+static u8 cam_want(u8 a){return (u8)mod_call(MOD_AI_SETUP,6,a);}
+#endif
 #else
 #include "ai_camera.inc"
 #endif
@@ -7262,8 +7275,9 @@ static u8 update(u8 fast)
             st.camx = scene_x(st.rot, u, v) - px; st.camy = scene_y(u, v) - py;
             cam_clamp(&st.camx, &st.camy);
         }
-    } else if (!fast && input_pressed(K_F5 | K_F1)) {   // the player's view from now on
-        st.turn = view_turn(view_next(input_pressed(K_F5) ? 1 : -1)); st.turn_t = 0;
+    } else if (!fast && input_pressed(K_F5 | K_F1)) {   // the player's view from now on: [F1]
+        // (the 3DS's L) +1, [F5] (R) -1, swapped on the user's word (2026-12-17)
+        st.turn = view_turn(view_next(input_pressed(K_F1) ? 1 : -1)); st.turn_t = 0;
         st.want = st.prot = 0xFF;
     } else if (st.want != 0xFF) {                  // turning to the view an AI unit wants
         if (st.want == st.rot) st.want = 0xFF;
@@ -7303,6 +7317,13 @@ static u8 update(u8 fast)
             }
         }
     } else if (st.mode == M_ACT) {
+#ifdef FFT_CHAPTER
+        // The dynamic camera (cam_want): a player's action, its actor or target hidden, turns
+        // first (st.want stays set until the turn ends) and starts once the view stands
+        // (act_t leaves 0 at the action's first step and never comes back: after the turn
+        // the view asked again stands)
+        if (!st.act_t && (st.want != 0xFF || cam_want(NUNIT))) return 1;
+#endif
         attack_step();
 #ifdef FFT_FX_BANKS
         // The pool is back and the action's tail (numbers, EXP, JP) runs no search:

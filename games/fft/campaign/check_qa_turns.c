@@ -53,7 +53,7 @@ static void trials(void)
         W->frz=W->hold=0;W->actor_budget=255;game_render();shot(c,0);
         memcpy(before,st.unit,sizeof before);random=rng32;
         for(f=0;f<3;f++) {
-            rt_prev=rt_keys;rt_keys=f?0:c&1?K_F1:K_F5;
+            rt_prev=rt_keys;rt_keys=f?0:c&1?K_F5:K_F1;
             check(game_update());check(st.turn==(c&1?-1:1)&&st.turn_t==f&&st.rot==source);
             W->actor_budget=255;game_render();shot(c,f+1);
         }

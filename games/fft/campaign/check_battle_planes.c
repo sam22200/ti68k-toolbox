@@ -88,7 +88,7 @@ static void play(u16 scenario,u16 frames)
     CHECK(W!=RT_NULL&&scene_l!=RT_NULL);
     for(i=0;i<frames;i++){
         rt_prev=rt_keys;rt_keys=0;
-        if(i==12)rt_keys=K_F5;if(i==55)rt_keys=K_F1;
+        if(i==12)rt_keys=K_F1;if(i==55)rt_keys=K_F5;
         if(i==100)rt_keys=K_ENTER;if(i==125)rt_keys=K_B;
         if(i==150){st.sel=st.act;st.mode=M_STATUS;st.page=0;W->status_i=0;}
         if(i==175){st.page=1;W->status_i=0;}

@@ -22,7 +22,7 @@ int main(void){
   int t, f, i, bad=0, n=0;
   sw_init(101); for(f=0;f<30;f++) step(0);
   for(t=0;t<8;t++){
-    u32 press = t<4 ? K_F5 : K_F1;
+    u32 press = t<4 ? K_F1 : K_F5;
     u32 first[UNIT_CAPACITY]; u8 vis_at[UNIT_CAPACITY];
     step(press); step(0);
     while(st.turn) step(0);

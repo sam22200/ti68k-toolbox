@@ -85,7 +85,7 @@ static void invalidation(void)
         CHECK(battle_status_apply(fixture_ui.enemy[1],&d,0)!=0,1);CHECK(W->area_ui.dirty,1);ui_tick(0);}
     unit_stats(&st.unit[fixture_ui.enemy[1]]);CHECK(W->area_ui.dirty,1);ui_tick(0);
     // Rotation never changes the tactical centre or the list's victim mask.
-    mask=W->area_ui.forecast.mask;ui_key(K_F5);settle_ui();
+    mask=W->area_ui.forecast.mask;ui_key(K_F1);settle_ui();
     CHECK(st.mode,M_AREA);CHECK(W->area_ui.forecast.mask,mask);
     CHECK(CURSOR_CELL,W->area_ui.centre);
 }

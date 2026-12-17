@@ -62,7 +62,7 @@ static void turns(void)
 {
     u8 i;st.rot=0;st.mode=M_BROWSE;cursor_place((u8)node_at(4,8,0));
     for(i=0;i<8;i++){
-        u8 old=st.rot;unsigned count=0;frame(i<4?K_F5:K_F1);VERIFY(st.turn!=0);
+        u8 old=st.rot;unsigned count=0;frame(i<4?K_F1:K_F5);VERIFY(st.turn!=0);
         while(st.turn&&count++<40)frame(0);
         VERIFY(!st.turn);VERIFY(st.rot==((old+(i<4?1:3))&3));
         VERIFY(st.cx==4&&st.cz==8);frame(0);

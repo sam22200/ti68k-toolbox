@@ -43,8 +43,8 @@ static void funds_load(void)
     save_view_load();
     if(!battle_save.view)return;
 #ifdef FFT_CHAPTER
-    st.scenery=(u8)((st.scenery&~(SCENERY_CYCLE_LIVE|SCENERY_HIDDEN_WHOLE))|(save.prefs&SAVE_PREF_CYCLE_LIVE?SCENERY_CYCLE_LIVE:0)
-        |(save.prefs&SAVE_PREF_HIDDEN?SCENERY_HIDDEN_WHOLE:0));
+    st.scenery=(u8)((st.scenery&~(SCENERY_CYCLE_LIVE|SCENERY_HIDDEN_WHOLE|SCENERY_CAM_STILL))|(save.prefs&SAVE_PREF_CYCLE_LIVE?SCENERY_CYCLE_LIVE:0)
+        |(save.prefs&SAVE_PREF_HIDDEN?SCENERY_HIDDEN_WHOLE:0)|(save.prefs&SAVE_PREF_CAM_STILL?SCENERY_CAM_STILL:0));
     {u8 s=(u8)((save.prefs&SAVE_PREF_MOVE)>>1);st.reach_contour=s==1 ? 0 : s==2 ? 1 : REACH_DOTS;}
     // the surface effects' draw (surface.inc surf_begin, Settings): Weather, Scroll, Design
     st.fx_opt=WORLD_FX_OPT_VALID(save.world.fx_opt) ? save.world.fx_opt : 0;
@@ -245,8 +245,8 @@ static void save_campaign(void)
     }
 #ifdef FFT_CHAPTER
     save.world.fx_opt=st.fx_opt;
-    save.prefs=(u8)((save.prefs&~(SAVE_PREF_CYCLE_LIVE|SAVE_PREF_MOVE|SAVE_PREF_DESIGN|SAVE_PREF_HIDDEN))|(st.scenery&SCENERY_CYCLE_LIVE?SAVE_PREF_CYCLE_LIVE:0)
-        |(st.scenery&SCENERY_HIDDEN_WHOLE?SAVE_PREF_HIDDEN:0)
+    save.prefs=(u8)((save.prefs&~(SAVE_PREF_CYCLE_LIVE|SAVE_PREF_MOVE|SAVE_PREF_DESIGN|SAVE_PREF_HIDDEN|SAVE_PREF_CAM_STILL))|(st.scenery&SCENERY_CYCLE_LIVE?SAVE_PREF_CYCLE_LIVE:0)
+        |(st.scenery&SCENERY_HIDDEN_WHOLE?SAVE_PREF_HIDDEN:0)|(st.scenery&SCENERY_CAM_STILL?SAVE_PREF_CAM_STILL:0)
         |(u8)((st.scenery&SCENERY_DESIGN)>>2)
         |(u8)(((st.reach_contour+1)%3)<<1));
 #endif

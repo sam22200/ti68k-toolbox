@@ -91,7 +91,7 @@ static void turn_view(void)
 {
     const char *e = getenv("SURF_ROT");
     unsigned n = e ? (unsigned)atoi(e) : 0, f;
-    for (; n; n--) { sw_step(K_F5); for (f = 0; f < 90; f++) sw_step(0); }
+    for (; n; n--) { sw_step(K_F1); for (f = 0; f < 90; f++) sw_step(0); }
 }
 
 // An effect cut by its own tiles (SN_TILE: no plane; SN_PAN: while the camera moves, here at
@@ -106,7 +106,7 @@ static unsigned tile_cut(unsigned id)
     u8 lent = 0;
     s16 cx = st.camx, cy = st.camy, dx, dy;
     for (r = 0; r < 4; r++) {
-        if (r) { sw_step(K_F5); for (f = 0; f < 90; f++) sw_step(0); cx = st.camx; cy = st.camy; }
+        if (r) { sw_step(K_F1); for (f = 0; f < 90; f++) sw_step(0); cx = st.camx; cy = st.camy; }
         if (!surf || !surf->npts) return 1000000;
         if (!surf->wet) { surf->wet = plane; lent = 1; }
         memcpy(l0, rt_light, RT_DRAW_BYTES); memcpy(d0, rt_dark, RT_DRAW_BYTES);
@@ -247,7 +247,7 @@ int main(int argc, char **argv)
         board(); surf_force = SURF_29 + 1; surf_force_zone = 0; surf_free();
         for (f = 0; f < 8; f++) sw_step(0);
         for (r = 0; r < 4 && surf && surf->wet; r++) {
-            if (r) { sw_step(K_F5); for (f = 0; f < 90; f++) sw_step(0); }
+            if (r) { sw_step(K_F1); for (f = 0; f < 90; f++) sw_step(0); }
             cx = st.camx; cy = st.camy;
             for (oy = -24; oy <= 24; oy = (s16)(oy + 24)) for (ox = -40; ox <= 40; ox = (s16)(ox + 40))
                 for (dy = -103; dy <= 103; dy = (s16)(dy + (dy > -9 && dy < 9 ? 1 : 17)))

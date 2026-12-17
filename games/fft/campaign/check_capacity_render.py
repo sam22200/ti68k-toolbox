@@ -146,7 +146,7 @@ def main():
             run([ROOT/'tools/gcc4ti-bin/bin/ttbin2oth','-89','dat','ffmb.bin','ffmb'],data)
             files['ffmb']=data/'ffmb.89y'
         empty=out/'none.keys';empty.write_text('0\n')
-        rotations=out/'rotate.keys';rotations.write_text('12 F5\n13\n50 F1\n51\n')
+        rotations=out/'rotate.keys';rotations.write_text('12 F1\n13\n50 F5\n51\n')
         pan=out/'pan.keys';pan.write_text('4 A\n5\n12 RIGHT\n45\n50 DOWN\n85\n')   # Move, then the cursor walked: the camera follows
         for label,scenario,frames,keys in (('board',0,90,empty),('rotations',0,100,rotations),
                                          ('status-last',1,100,empty),('equipment-last',2,100,empty),

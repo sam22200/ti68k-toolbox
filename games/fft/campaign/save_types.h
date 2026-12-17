@@ -15,6 +15,7 @@
 #define SAVE_PREF_MOVE 6                     // prefs: the Move's style, (style + 1) % 3: 0 = dots
 #define SAVE_PREF_DESIGN 0x38                // prefs: the surface effects' Design (fft.h SCENERY_DESIGN >> 2)
 #define SAVE_PREF_HIDDEN 0x40              // prefs: the Move's hidden dots whole (fft.h SCENERY_HIDDEN_WHOLE)
+#define SAVE_PREF_CAM_STILL 0x80           // prefs: the camera still, not dynamic (fft.h SCENERY_CAM_STILL)
 #define SAVE_PREF_MASK (SAVE_PREF_CYCLE_LIVE|SAVE_PREF_MOVE|SAVE_PREF_DESIGN|SAVE_PREF_HIDDEN)
 #define SAVE_FLAGS 4                    // byte offset of the story flags (fftstory reads them)
 #define FLAG_N 256                      // story flags: bit k of flags[k >> 3]

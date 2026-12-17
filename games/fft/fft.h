@@ -603,6 +603,9 @@ typedef struct {
                                       // view bank. A chapter build leaves those clear and keeps the
                                       // status pictograms' CATALOG switch here, rather than grow
                                       // State by four bytes and move MOD_SIG for one bit.
+#define SCENERY_CAM_STILL 1           // Settings: the camera still, not dynamic (camera_target.inc,
+                                      // ai_camera.inc cam_want; the save's prefs): bit0, the edge
+                                      // review's 2px flag when FFT_EDGE_WIDTH_REVIEW is defined
 #define SCENERY_NO_PICTO 4            // CATALOG: draw no status pictogram above a unit
 #define SCENERY_NO_FX 8               // CATALOG: no decoded effects, the plain action instead
 #define REACH_DOTS 2                  // st.reach_contour: a dot per tile (the default, save prefs)

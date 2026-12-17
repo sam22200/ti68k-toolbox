@@ -64,25 +64,54 @@ u8 view_hides_now(u8 i)
 }
 #endif
 
+// When unit a or unit b (NUNIT: none) is more than half hidden in the current view: the view
+// hiding the least of the worse of them; 0xFF: the current one (ties keep it)
+static u8 view_pick(u8 a, u8 b)
+{
+    u8 r, h, g, bh = 0xFF, best = 0xFF;
+    for (r = 0; r < 4; r++) {
+        u8 q = (st.rot + r) & 3;
+        if (!views[q]) continue;                   // a view the map does not ship
+        h = view_hides(q, a);
+        if (b < NUNIT && b != a && (g = view_hides(q, b)) > h) h = g;
+        if (!r && h <= 2 * VIS_H) break;
+        if (h < bh) { bh = h; best = q; }
+    }
+    return best == st.rot ? 0xFF : best;
+}
+
 // An AI unit's plan made (the frame not drawn): the view it will act in. When, from the tile it
 // acts from, it or its target is more than half hidden: the view hiding the least of the worse
 // of them (FFT turns the camera after the move; the player's view back on the player's turn)
 static void ai_camera(void)
 {
     Unit *a = &st.unit[st.act];
-    u8 o=unit_at_cell(st.ai_tgt),home=UNIT_CELL(a),r,h,g,bh=0xFF;
+    u8 o=unit_at_cell(st.ai_tgt),home=UNIT_CELL(a);
     st.ai_view = 0xFF;
     if (st.acted || st.ai_ab == AI_NONE || st.ai_ab == ABIL_DEFEND) return;
     unit_place(a,st.ai_o);
-    for (r = 0; r < 4; r++) {
-        u8 q = (st.rot + r) & 3;
-        if (!views[q]) continue;                   // a view the map does not ship
-        h = view_hides(q, st.act);
-        if (o && o - 1 != st.act && (g = view_hides(q, o - 1)) > h) h = g;
-        if (!r && h <= 2 * VIS_H) break;
-        if (h < bh) { bh = h; st.ai_view = q; }
-    }
+    st.ai_view = view_pick(st.act, o ? (u8)(o - 1) : NUNIT);
     unit_place(a,home);
-    if (st.ai_view == st.rot) st.ai_view = 0xFF;
 }
+
+#ifdef FFT_CHAPTER
+// The dynamic camera (Settings, the default; 3DS report LDA_04): the original turns a quarter
+// when the acting unit's tile is hidden from the camera, as a turn opens and as an action
+// starts (battle_camera_rotate_when_unit_tile_not_visible). Ours asks the TI view itself:
+// unit a (a turn opening), or NUNIT for the action under way, its actor and target. The view
+// stays turned (user 2026-12-17); the resident waits for st.want's turn. AI turns keep
+// ai_camera, and a player's turn opening after them first gets the player's view back; 1: a
+// turn asked
+static u8 cam_want(u8 a)
+{
+    u8 q;
+    if (st.ai) return 0;
+    if (a < NUNIT && st.prot != 0xFF) { st.want = st.prot; st.prot = 0xFF; return 0; }
+    if (st.scenery & SCENERY_CAM_STILL) return 0;
+    q = a < NUNIT ? view_pick(a, NUNIT) : view_pick(st.atk, st.tgt);
+    if (q == 0xFF) return 0;
+    st.want = q;
+    return 1;
+}
+#endif
 

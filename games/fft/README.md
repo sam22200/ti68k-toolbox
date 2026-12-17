@@ -189,7 +189,7 @@ shadow, with a light surface edge, including wading and wet blows (milestone 27,
 | Status: LEFT / RIGHT | move between stats, equipment and abilities |
 | Status: UP / DOWN, [2nd] | select an equipment slot or known ability, then inspect its details; [ESC] returns to the list |
 | Status tab: [2nd] / [ENTER] | campaign battles, a blue-team unit with a campaign record (the party, a guest such as Delita; never an enemy or a monster): its read-only job mastery, the source's JOBSTTS, in place of the sheet (`mastery.inc`) -- the job table (Lv, JP, Next or Master), [ENTER] a job's abilities (Learned, or their JP cost greyed), F2 / F4 or LEFT / RIGHT their four kinds, [MODE] the row's text, [shift] / [ESC] back a level to the same sheet; [ENTER] on an ability closes it, as the source's CIRCLE does; nothing can be learned there. Otherwise [ENTER] closes the sheet |
-| [F5] / [F1] | rotate the camera 90 degrees clockwise / counter-clockwise |
+| [F1] / [F5] | rotate the camera 90 degrees clockwise / counter-clockwise (the 3DS's L / R) |
 | [2nd] or [ENTER] | pick the menu's or the list's entry; on a reachable tile: walk there; on a unit in the weapon's or the ability's reach: use it (a tile that cannot be picked: the tile drawn on the same pixels, when that one can, else the cursor blinks); at Wait: end the turn; looking around: a unit's numbers, or back to the menu; held through an AI turn: up to three times as fast |
 | [shift] or [ESC] | back: from the targets to the list they came from, from a list a level up, from the reach or the facing to the menu; in the menu, undo the move (before acting) or look around; [ESC] while looking around asks "Quit?" (No first; [ESC] again: No) |
 | [APPS] | the turn order (PC: A): UP/DOWN scroll its 39 turns six at a time and send the cursor to each, any other key closes it. Charged and pending actions have their own row, "Ability [Caster]", at the tick they resolve; the window is as wide as its longest row over the whole list (`campaign/CHOICE_MENU.md` rule 2); [diamond] held on one shows its target and area, [MODE] its help. [right] or [left] over an ability list's entry opens the same list previewing where that ability would land (the Act list has no preview, as the source's) |
@@ -567,7 +567,8 @@ and never committed: without the disc the game does not build. `art.h` is ours a
   target is read from the map's corner heights at four columns of the sprite (the other views'
   depth is not unpacked; as the view's depth on 558 of 560 tiles and views); more than half of
   either hidden: the view turns to the one hiding the least before it aims, and back to the
-  player's view on the player's turn.
+  player's view on the player's turn. The player's own turns and actions turn the same way
+  with the dynamic camera (Settings, the default; `current/maps.md`).
 - **Reach tiles at once.** Old tiles go by putting back the scene rows they are on from the
   view (~0.5k a row, and into the screen's copy), as many rows a frame as the budget allows
   (8 frames at most); the new ones come after, all in one frame: a stall, as F1 / F5 (Ramza's

@@ -1,0 +1,121 @@
+// The dynamic camera (Settings, the default; 3DS report LDA_04): a player's action whose actor
+// is more than half hidden turns first to the view hiding it least, and the action waits for
+// the turn; every action is framed even when both units are on screen. "Camera: still" keeps
+// the former behaviour: no turn, no framing while both are seen.
+#include <stdio.h>
+#include <stdlib.h>
+#include "../../../runtime/platform-sw/rt_sw.h"
+#define FFT_CAMPAIGN_FLOW
+#define FFT_PRODUCTION_CORE
+#ifdef FFT_PROBE                        // the battle compiled once (../tools/probe_build.py)
+#include FFT_PROBE
+#else
+#include "battle.c"
+#endif
+
+static unsigned checks, failures;
+static void check(const char *w, int ok) { checks++; if (!ok) { failures++; printf("FAIL %s\n", w); } }
+static void step(u32 k) { rt_prev = rt_keys; rt_keys = k; game_update(); game_render(); rt_frame++; }
+static void press(u32 k) { step(k); step(0); step(0); step(0); }
+
+// A free standable cell where unit a is more than half hidden and another view shows it better,
+// with a free neighbour for its target; MAP_N: none
+static u16 hidden_cell(u8 a, u8 *view, u16 *beside)
+{
+    static const s8 dx[4] = { 1, -1, 0, 0 }, dz[4] = { 0, 0, 1, -1 };
+    u16 home = UNIT_CELL(&st.unit[a]), c;
+    for (c = 0; c < MAP_N; c++) {
+        u8 q, k;
+        if (!map_tiles[c].walk || unit_at_cell((u8)c)) continue;
+        unit_place(&st.unit[a], (u8)c);
+        q = view_pick(a, NUNIT);
+        unit_place(&st.unit[a], (u8)home);
+        if (q == 0xFF) continue;
+        for (k = 0; k < 4; k++) {
+            s16 x = (s16)TILE_X[c] + dx[k], z = (s16)TILE_Z[c] + dz[k];
+            u16 n;
+            if (x < 0 || z < 0 || x >= MAP_W || z >= MAP_H) continue;
+            n = (u16)(z * MAP_W + x);
+            if (map_tiles[n].walk && !unit_at_cell((u8)n)) { *view = q; *beside = n; return c; }
+        }
+    }
+    return MAP_N;
+}
+
+// Ramza acts on the first enemy, moved next to him; returns the frames until the action runs
+static u16 act_from(u16 cell, u16 beside, u8 still, u8 *rot_after)
+{
+    u8 a = st.act, t = 0, i;
+    u16 n = 0;
+    for (i = 0; i < NUNIT; i++) if (st.unit[i].team == TEAM_ENEMY && st.unit[i].hp) { t = i; break; }
+    unit_place(&st.unit[a], (u8)cell); unit_place(&st.unit[t], (u8)beside);
+    st.scenery = (u8)((st.scenery & ~SCENERY_CAM_STILL) | (still ? SCENERY_CAM_STILL : 0));
+    st.ai = AI_OFF; st.want = st.prot = 0xFF; st.turn = 0;
+    act_start(a, t);
+    while (st.mode == M_ACT && !st.act_t && n < 60) { step(0); n++; }
+    *rot_after = st.rot;
+    return n;
+}
+
+int main(void)
+{
+    u8 view = 0, rot0, rot;
+    u16 beside = 0, cell, waited;
+
+    sw_init(101);                                  // Orbonne, Ramza's turn menu
+    check("the battle starts on the turn menu", st.mode == M_MENU);
+    check("the camera is dynamic by default", !(st.scenery & SCENERY_CAM_STILL));
+    cell = hidden_cell(st.act, &view, &beside);
+    check("Orbonne has a tile where Ramza is more than half hidden", cell < MAP_N);
+    rot0 = st.rot;
+
+    waited = act_from(cell, beside, 0, &rot);
+    check("dynamic: the action waits for a turn", waited >= TURN_FRAMES);
+    check("...to the view hiding Ramza least", rot == view && rot != rot0);
+    check("...and the view stays turned", st.want == 0xFF && st.prot == 0xFF);
+
+    sw_init(101);
+    cell = hidden_cell(st.act, &view, &beside);
+    waited = act_from(cell, beside, 1, &rot);
+    check("still: no turn, the action starts at once", waited <= 1 && rot == rot0);
+
+    // framing: both units on screen, the camera off their midpoint
+    {
+        s16 tx, ty;
+        u8 a, t;
+        sw_init(101);
+        a = st.act; t = (u8)(a == 0 ? 1 : 0);
+        st.mode = M_ACT; st.atk = a; st.tgt = t; st.act_t = 0;
+        {
+            Feet fa = unit_feet(st.rot, a), ft = unit_feet(st.rot, t);
+            st.camx = (s16)(((fa.x + ft.x) >> 1) - RT_W / 2 + 6); st.camy = (s16)(((fa.y + ft.y) >> 1) - RT_H / 2);
+            cam_clamp(&st.camx, &st.camy);
+            if (cam_sees(fa.x, fa.y) && cam_sees(ft.x, ft.y)) {
+                st.scenery |= SCENERY_CAM_STILL; cam_target(&tx, &ty);
+                check("still: both seen, the camera stays", tx == st.camx && ty == st.camy);
+                st.scenery &= (u8)~SCENERY_CAM_STILL; cam_target(&tx, &ty);
+                check("dynamic: the action is framed anyway", tx != st.camx || ty != st.camy);
+            } else check("the framing fixture sees both units", 0);
+        }
+        st.mode = M_MENU;
+    }
+
+    // Settings: the Camera row toggles the bit and names it
+    sw_init(101);
+    press(K_CATALOG | K_APPS);
+    check("Settings open", st.config == 1);
+    {
+        u8 rows = 0;
+        while (st.config_row != CONFIG_CAMERA && rows++ < CONFIG_ROWS) press(K_DOWN);
+        check("Settings list the Camera row", st.config_row == CONFIG_CAMERA);
+        press(K_ENTER);
+        check("ENTER: the camera still", (st.scenery & SCENERY_CAM_STILL) != 0);
+        press(K_ENTER);
+        check("ENTER again: dynamic", !(st.scenery & SCENERY_CAM_STILL));
+        press(K_ENTER);
+        if (getenv("SHOT")) sw_write_png(getenv("SHOT"), 2);
+    }
+
+    printf("cam-dynamic failures %u checks %u\n", failures, checks);
+    return failures != 0;
+}
