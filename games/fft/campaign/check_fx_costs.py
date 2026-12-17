@@ -6,7 +6,8 @@ camera pans, against what the engine charges its frame budget for it.
 The model: studio/effects.py TI_K (surface_fx.cost_k, compiled into surface.inc's surf_costs:
 W->left is charged it for each effect drawn standing), PAN_K (surface_fx.pan_cost_k, its
 surf_pcosts: the same while the camera pans) and surface.inc SURF_SLIDE_K (charged on a pan
-frame for a water plane slid with the scene). The draw picks a duo or a trio from these
+frame for a water plane slid with the scene: only when an effect reads it panning, not one
+drawn by its tiles then, effects.PAN_LIVE / PAN_LIGHT). The draw picks a duo or a trio from these
 figures, so a model too cheap lets a frame go over 360k.
 
 Each run starts from Ramza's first menu with no layer (check_fluidity.base_state), forces one
@@ -179,7 +180,7 @@ def same_glide(a, b):
 
 def compare(raw):
     """(table rows, failures, notes)."""
-    import surface_fx
+    import surface_fx, effects
     still = [r for r in raw if not r['pan']]
     pan = [r for r in raw if r['pan']]
     hot = max(dict(map(tuple, still[0]['ram'])).items(), key=lambda ac: ac[1])[0]
@@ -199,7 +200,8 @@ def compare(raw):
         m = surface_fx.cost_k(f)
         k = (w - b_s) * r['frames'] / r['draws'] / 1000
         pk = (pw - b_p) / 1000
-        pm = SLIDE_K * bool(pr['wet']) + surface_fx.pan_cost_k(f) * pr['draws'] / max(pr['frames'], 1)
+        slid = bool(pr['wet']) and f not in effects.PAN_LIVE + effects.PAN_LIGHT   # surface.inc SN_PWET
+        pm = SLIDE_K * slid + surface_fx.pan_cost_k(f) * pr['draws'] / max(pr['frames'], 1)
         rows.append(dict(fx=f, model=m, still=round(k, 1), pan=round(pk, 1), pan_model=round(pm, 1),
                          pan_draws=pr['draws'], pan_frames=pr['frames'], wet=pr['wet'], fps=r['frames']))
         if k > m * TOL and k - m > MIN_K:
@@ -208,7 +210,7 @@ def compare(raw):
             notes.append('%s: another glide than the base\'s (the pan not compared)' % f)
         elif pk > pm * TOL and pk - pm > PAN_MIN_K:
             fails.append('%s panning: %.1fk a frame, the model %.1fk (%s%d/%d draws x %dk)' % (
-                f, pk, pm, 'slide %dk + ' % SLIDE_K if pr['wet'] else '', pr['draws'], pr['frames'], surface_fx.pan_cost_k(f)))
+                f, pk, pm, 'slide %dk + ' % SLIDE_K if slid else '', pr['draws'], pr['frames'], surface_fx.pan_cost_k(f)))
     notes.append('not drawn on Gariland (not measured): %s' % ' '.join(absent))
     notes.append('interrupts %.2fM a still run, %.2fM a glide (%d addresses); base work %.0fk still, %.0fk panning a frame'
                  % (irq_s / 1e6, irq_p / 1e6, len(irq), b_s / 1000, b_p / 1000))
