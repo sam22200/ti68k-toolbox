@@ -71,22 +71,33 @@ its state), 5 Look, 6 Duel, 7 Résultat, 8 Effets.
   the weather's own, else sol), then bas, haut, off, skipping the zones the budget left cannot
   pay; an unchosen tile shows the price and the zone a tap gives. A green border marks the
   chosen ones. A tile with no zone within the budget is greyed (« budget ») and refused.
-  « Vider » turns everything off. « Reflets de base » (id `base`, `tds.BASE_FX`, E column 15
-  = 2; layers 1) are the map's glints: on exactly when no water layer is chosen (a layer
-  replaces them in the engine, `SURF_LAYER`); tapping them takes the layers off. The top
+  « Vider » turns everything off, the glints too. « Reflets de base » (id `base`,
+  `tds.BASE_FX`, E column 15 = 2; layers 1) are the map's glints: a water layer replaces
+  them in the engine (`SURF_LAYER`), so a layer takes them off and tapping them on takes the
+  layers off; without a layer a tap takes them off too and the map ships without glints
+  (decision `fx_base` False, user 2026-12-16: `tds.fx_apply` reads `base` present or not,
+  `trial.route` then ships the DRY water block). The main page's TI picture carries a
+  reminder line of the effects in force and the glints' state (`st_fx_reminder`). The top
   screen shows **the whole TI view** (zoom 1, no notes) with the active effects listed
   beside a short budget bar, and lays on it **the stack drawn by the engine on this map**
-  (`studio/fxprev.py`: outbox `fxprev` with `water`, `weather` and the view as `text`, 0.6 s
-  after the last tap or a view turn; `tds.fxprev_ask` films it in a thread, the newest ask
-  wins, and puts `studio/fxprev.fxa` then `fxprev.txt` = `MMM:rot:water:weather` and the
-  place `0 0`; `fxprev.overlay` films the engine's camera at every window covering the view
-  (`fxprev.windows`: cursor tiles chosen once per view, cached in `x/fxprev/NNN/winR.json`,
-  5-6 windows) and lays each film's pixels, where they differ from that window's bare
-  battle, on the whole picture, so the film is picture-sized (the console takes up to
-  400x256, `FX_PREV_W`/`FX_PREV_H`; the tile films stay 160x100); 65 / 65b draw only under
-  a walking unit, so a still preview never shows them;
-  the console lays it only for that key, the view's plain picture meanwhile, L / R turning
-  it at once; a map's first film builds its route, ~14 s, then ~1 s). Leaving the page
+  **filmed by the console's own emulator** (user 2026-12-16: the real TI engine, no HTTP
+  stream): `fxfilm.c` loads the map's ready state (`studio/fxprev/NNN/ready.t3s`, the
+  battle frozen by the KO pause `morph_mask`: no HUD, cursor or units), writes the choice's
+  effects block into the archived descriptor, turns `State.rot`, puts the camera on each
+  window of `plan.txt` and films 60 game frames per window, tick-aligned so the windows
+  join without a seam; only the windows where the choice can draw are filmed (wet tiles,
+  zone bits, spot cells). Lenalia: 1.3-2.2 s a view in Azahar (380-620 emulated frames,
+  4 windows); the real console is not measured yet. `fxprev.push` (from `tds.fxprev_ask`)
+  sends the state and the plan once per route (`x/fxprev/NNN/ti/`, ~40 s to build), the
+  emulator's idle loop is skipped while filming (patch 0008, ~25 %). Without a plan
+  (`st_fxl_off`) the console falls back on the PC's film: `studio/fxprev.fxa` then
+  `fxprev.txt` = `MMM:rot:water:weather`, filmed by the same `fxfilm.c` on ti3ds-pc
+  (`POST /fxfilm`, its `rch` trailer and `fxprev.txt`'s second line carry the camera's
+  reach). The film is the view's size; the bands the battle's camera never reaches
+  (`fxprev.reach`, `/studio`'s `fxreach`) are greyed;
+  65 / 65b draw only under a walking unit, so a still preview never shows them; the
+  console lays it only for that key, the view's plain picture meanwhile, L / R turning it
+  at once). Leaving the page
   sends the choice (outbox `fx`: `water` '1,24d',
   `weather` '38:low,52b'; `tds.fx_apply`, a chimney effect gets the town's roofs) and
   goes back to the main page, whose TI picture then plays the choice in force (the same

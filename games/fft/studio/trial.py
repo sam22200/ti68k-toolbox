@@ -303,6 +303,8 @@ def route(m, data, author='claude', prefix=PREFIX, record=True, units=12):
     body, roster = descriptor(raw, nx, nz, info['scene'], len(interface), DRY, m, units)
     to_89y(data, 'ff%sd' % prefix, surface_data.attach_descriptor(source_map(body, m), surface))
     water, counts = engine_glints(data, keep, prefix)  # the engine's glints over the route's files
+    if ms.decision(m, 'fx_base') is False:             # the Eau menu's 'base' off: no glints at all
+        water, counts = DRY, [[0] * 4 for _ in range(4)]
     body, roster = descriptor(raw, nx, nz, info['scene'], len(interface), water, m, units)
     body = surface_data.attach_descriptor(source_map(body, m), surface)
     to_89y(data, 'ff%sd' % prefix, body)
@@ -429,7 +431,7 @@ def natives(m, made):
         'eau %s' % ('rapide' if water == 'rapid' else 'en cascade') if water in ('rapid', 'falls') else None,
         'météo %s' % weather if weather in ('snow',) else None) if x]
     out['fails'] = []
-    if out['has_water'] and water in ('still', 'rapid') and 0 in glints:
+    if out['has_water'] and water in ('still', 'rapid') and 0 in glints and ms.decision(m, 'fx_base') is not False:
         out['fails'].append('reflets : %s par vue gardée, une vue sans reflet' % glints)
     if weather in ('rain', 'storm', 'strong-storm') and not out['rain']:
         out['fails'].append('pluie décidée mais absente du descripteur')

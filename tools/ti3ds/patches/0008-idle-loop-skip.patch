@@ -1,0 +1,36 @@
+--- a/src/core/ti_hw/m68k.c
++++ b/src/core/ti_hw/m68k.c
+@@ -56,6 +56,11 @@
+ extern int ti3ds_datasheet;
+ extern unsigned ti3ds_cycles(unsigned opcode, unsigned next, const unsigned int *d);
+ extern void (*ti3ds_profile_hook)(unsigned pc, unsigned cycles); // ti3ds: src/profile.c
++// ti3ds: an idle loop's addresses (0 off): a program polling RAM that an interrupt changes
++// (GrayWaitNSwitches) jumps to the next hardware update as a stopped CPU does (patches/0001);
++// set by the host for a loop it checked (src/fxfilm.c), off otherwise: runs stay TiEmu's
++unsigned ti3ds_idle_lo, ti3ds_idle_hi;
++unsigned long long ti3ds_idle_cycles;
+ 
+ int hw_m68k_init(void)
+ {
+@@ -272,6 +277,21 @@
+ 			}
+ 		}
+ 
++		if (ti3ds_idle_hi && (unsigned)m68k_getpc() - ti3ds_idle_lo <= ti3ds_idle_hi - ti3ds_idle_lo
++		    && !pending_ints && cycle_instr > cycle_count)
++		{
++			unsigned skip = cycle_instr - cycle_count;
++			if (maxcycles && maxcycles - (cycles - cycles_at_start) < skip)
++				skip = maxcycles - (cycles - cycles_at_start);
++			skip = (skip + 3) & ~3u;
++			if (!skip) skip = 4;
++			cycles += skip;
++			ti3ds_idle_cycles += skip;
++			cycle_count += skip;
++			tihw.lcd_tick += skip;
++			continue;
++		}
++
+ 		// search for next opcode and execute it
+ 		uaecptr ti3ds_pc0 = m68k_getpc(); // ti3ds: the profiled address
+ 		opcode = get_iword_prefetch (0);

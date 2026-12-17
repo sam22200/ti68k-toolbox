@@ -341,7 +341,9 @@ int http_stop(void)                               /* 1: the network thread ended
 }
 #else
 #include <time.h>
+#include <poll.h>
 #include "session.h"
+#include "link.h"
 int http_serve_pc(int port, int realtime)
 {
     struct timespec next, now;
@@ -351,6 +353,15 @@ int http_serve_pc(int port, int realtime)
     clock_gettime(CLOCK_MONOTONIC, &next);
     for (;;) {
         http_poll();
+        /* paused and no transfer: nothing runs between requests, so wait for the next one
+           instead of a 1/60 s tick (a scripted client paid 16.7 ms a request: the Studio's
+           effect preview films one screen a game frame, 2026-12-16) */
+        if (!session_speed() && !link_busy()) {
+            struct pollfd w = { lsock, POLLIN, 0 };
+            poll(&w, 1, 1000 / 60);
+            clock_gettime(CLOCK_MONOTONIC, &next);
+            continue;
+        }
         /* paused (speed 0): only a transfer runs here. The input queue moves with the frames
            /frames, /until and /wait emulate, never on this loop's wall-clock ticks: a tick
            between /keys and /wait ate a press's held frames, as many as the host was slow */

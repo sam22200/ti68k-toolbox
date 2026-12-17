@@ -332,9 +332,10 @@ def fx_text(m, rec=None):
 
 
 # The map's glints (fft.c draw_glints, its 'water' decision still / rapid) as an Eau choice
-# (user 2026-12-14: "il faudrait rajouter cet effet basique aux choix des effets"): on exactly
-# when no water layer is chosen, since a layer replaces them (surface.inc surf_dark). Choosing
-# them takes the layers off; they go when a layer comes (or with the Look's frozen water).
+# (user 2026-12-14: "il faudrait rajouter cet effet basique aux choix des effets"): a layer
+# replaces them (surface.inc surf_dark), so choosing them takes the layers off and a layer
+# takes them off; without a layer they are on unless taken off (user 2026-12-16: Vider took
+# everything but them) -- the decision fx_base, False ships the map without glints.
 BASE_FX = ('Reflets de base', "Les reflets blancs de l'eau de la carte, sans coût d'effet ; une couche (fond ou surface) les remplace.")
 GLINT_WATER = ('still', 'rapid')
 
@@ -350,15 +351,18 @@ def base_shown(m):
 
 def base_on(m, water):
     """1 when map m shows its glints under this water choice."""
-    return int(ms.decision(m, 'water') in ('still', 'rapid') and not any(map(is_layer, water)))
+    return int(ms.decision(m, 'water') in GLINT_WATER and ms.decision(m, 'fx_base') is not False
+               and not any(map(is_layer, water)))
 
 
 def fx_apply(m, water, weather, author='user'):
     """The Effets page's choice: 'water' '1,24d' ('base': the map's glints), 'weather'
     '38:low,47:high,52b' (a chimney effect keeps its tiles, or its default cells, effects.spot_tiles). Only a menu
-    that changed is decided; 'base' needs nothing kept: no layer means the glints."""
+    that changed is decided; without a layer, 'base' present or not is fx_base (a layer
+    replaces the glints: fx_base stays as it is)."""
     import effects as fx
     w = [i for i in water.split(',') if i and i != 'base']
+    base = 'base' in water.split(',')
     prev = {x['id']: x for x in ms.decision(m, 'fx_weather') or []}
     t = []
     for tok in filter(None, weather.split(',')):
@@ -372,6 +376,9 @@ def fx_apply(m, water, weather, author='user'):
         if v != (ms.decision(m, key) or []):
             ms.decide(m, key, v, author, note='3DS : page Effets')
             out.append(key)
+    if base_shown(m) and not any(map(is_layer, w)) and base != (ms.decision(m, 'fx_base') is not False):
+        ms.decide(m, 'fx_base', base, author, note='3DS : page Effets')
+        out.append('fx_base')
     return out
 
 
@@ -382,7 +389,9 @@ def fxprev_ask(host, token, m, rot, water, weather):
     """The Effets page's choice drawn by the engine on map m's view rot (fxprev.film), in the
     background: studio/fxprev.fxa, then studio/fxprev.txt naming it with the console's own key
     (map:rot:water:weather as it sent them), so a film for an older choice is never shown, and
-    the window's place in the view on its second line (x y: fxprev.overlay)."""
+    the window's place in the view on its second line (x y: 0 0, the whole view), then what
+    the battle's camera reaches of it (x0 y0 x1 y1: the rest is greyed). Then the
+    map's battle and plan (fxprev.push): the console films its next choices itself."""
     import threading
     key = '%03d:%d:%s:%s' % (m, rot, water, weather)
     busy = host in FXPREV and FXPREV[host].get('busy')
@@ -409,7 +418,11 @@ def fxprev_ask(host, token, m, rot, water, weather):
                 if st.get('want'):                   # already stale: the next one
                     continue
                 req(host, token, 'PUT', '/fs/studio/fxprev.fxa', data)
-                req(host, token, 'PUT', '/fs/studio/fxprev.txt', ('%s\n%d %d\n' % (key_, *cam)).encode())   # the film's place in the view
+                req(host, token, 'PUT', '/fs/studio/fxprev.txt', ('%s\n%s\n' % (key_, ' '.join(map(str, cam)))).encode())   # the film's place, the camera's reach
+                try:                                 # the next choices: filmed by the console itself
+                    fxprev.push(m_, host, token)
+                except Exception as x:
+                    ms.event('fxprev-error', map=m_, error='push: %s' % str(x)[:300])
         finally:
             st['busy'] = False
     FXPREV[host]['busy'] = True              # before the thread: a second ask only updates `want`

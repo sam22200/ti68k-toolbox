@@ -38,7 +38,8 @@ typedef struct {
 } StFx;
 typedef struct { char name[44], note[112], sel[FX_MAX + 1]; int cycles; } StFxSet;
 typedef struct { char name[44], what[80], file[16], sel[FX_MAX + 1], scroll, ok, rank; int cycles; } StFxCombo;
-typedef struct { char id[16]; unsigned gen; int n, ms, cx, cy, tw, th, used, missing, w, h; u8 *fr; } StFxAnim;
+typedef struct { char id[16]; unsigned gen; int n, ms, cx, cy, tw, th, used, missing, w, h; u8 *fr, *cov; } StFxAnim;
+/* cov: the console's own film (fxfilm.c), one bit a pixel, 1 where the engine drew; NULL: all of it */
 
 static StFx st_fx[FX_MAX];
 static int st_nfx, st_fx_limit = 77280, st_fx_peak = 96600, st_fx_anim = 1;
@@ -65,7 +66,11 @@ static StFxAnim st_fxp;
 static char st_fxp_key[400], st_fxp_asked[400];
 static unsigned long long st_fxp_due;        /* when to ask (a burst of taps asks once) */
 static int st_fxp_x, st_fxp_y;               /* the film's place in the view (the engine's camera) */
+static int st_fxp_r[4] = { 0, 0, 9999, 9999 }; /* what the battle's camera reaches: outside, greyed
+                                                 (user 2026-12-16: never on the calculator's screen) */
 static unsigned long long st_fx_main_due;    /* the main page: when to ask the film of the view shown */
+static int st_fxl_off;                        /* the console's own film failed: the PC's from now on */
+static void st_fxp_ask(const signed char *sel);
 
 static int st_fx_decode(StFxAnim *a, const u8 *b, u32 n, int big);
 
@@ -197,13 +202,16 @@ static signed char st_fx_next(int i)
     }
     return (signed char)(z <= 0 ? st_fx[i].dz : 0);
 }
-/* the map's glints ('base') show exactly when no water layer is on: a layer replaces them
-   (surface.inc surf_dark, user 2026-12-14) */
-static void st_fx_base_fix(signed char *sel)
+/* the map's glints ('base'): a water layer replaces them (surface.inc surf_dark, user
+   2026-12-14), so a layer takes them off; without one they stay as chosen (user 2026-12-16:
+   Vider and a tap take them off too, tds.fx_apply: fx_base), back: they come back (the last
+   layer just went) */
+static void st_fx_base_fix(signed char *sel, int back)
 {
     int i, layer = 0;
     for (i = 0; i < st_nfx; i++) layer |= st_fx[i].lay == 1 && sel[i] > 0;
-    for (i = 0; i < st_nfx; i++) if (st_fx[i].lay == 2) sel[i] = (signed char)!layer;
+    for (i = 0; i < st_nfx; i++)
+        if (st_fx[i].lay == 2 && (layer || back)) sel[i] = (signed char)!layer;
 }
 /* the choice with effect i at state v: over the budget? */
 static int st_fx_over(int i, signed char v)
@@ -250,12 +258,76 @@ static void st_fxp_key_of(const signed char *sel, char *k, int n)
     st_fx_strings(sel, w, sizeof w, t, sizeof t);
     snprintf(k, n, "%03d:%d:%s:%s", st_map, st_rot, w, t);
 }
-/* ask the PC for the choice drawn on the real map, once per choice */
+/* the console films it itself (host_3ds.c fl_service, user 2026-12-16) when the PC has pushed
+   the map's battle and plan (fxprev.push: studio/fxprev/NNN/), and no timeline records (a film
+   swaps the calculator): 1 asked. A choice made while a film runs waits for it (st_fxl_want). */
+static signed char st_fxl_want[FX_MAX];
+static int st_fxl_wanted;
+static int st_fxl_ask(const signed char *sel, const char *k)
+{
+    char plan[64], path[120], w[300], t[300];
+    struct stat sb;
+    snprintf(plan, sizeof plan, "studio/fxprev/%03d/plan.txt", st_map);
+    snprintf(path, sizeof path, ROOT "/%s", plan);
+    if (stat(path, &sb) || session_recording()) return 0;
+    if (fl.state == FL_ASKED || fl.state == FL_RUN) {
+        memcpy(st_fxl_want, sel, sizeof st_fxl_want); st_fxl_wanted = 1;
+        if (strcmp(k, fl.key)) fl.cancel = 1;
+        snprintf(st_fxp_asked, sizeof st_fxp_asked, "%s", k);
+        return 1;
+    }
+    st_fx_strings(sel, w, sizeof w, t, sizeof t);
+    LightLock_Lock(&emu_lock);
+    fxfilm_free(fl.film); fl.film = NULL;
+    snprintf(fl.plan, sizeof fl.plan, "%s", plan);
+    snprintf(fl.key, sizeof fl.key, "%s", k);
+    snprintf(fl.water, sizeof fl.water, "%s", w);
+    snprintf(fl.weather, sizeof fl.weather, "%s", t);
+    fl.rot = st_rot; fl.frames = config_get_int("fxfilm_frames", 60); fl.cancel = 0;
+    fl.state = FL_ASKED;
+    LightLock_Unlock(&emu_lock);
+    snprintf(st_fxp_asked, sizeof st_fxp_asked, "%s", k);
+    st_dirty_top = 1;
+    return 1;
+}
+/* the console's film, when the emulation thread has made it: into st_fxp */
+static void st_fxl_poll(void)
+{
+    int st = fl.state;
+    if (st != FL_DONE && st != FL_FAILED) return;
+    LightLock_Lock(&emu_lock);
+    if (fl.state == FL_DONE && fl.film) {
+        FxFilm *f = fl.film;
+        free(st_fxp.fr); free(st_fxp.cov); memset(&st_fxp, 0, sizeof st_fxp);
+        st_fxp.fr = f->fr; st_fxp.cov = f->cov; st_fxp.w = f->w; st_fxp.h = f->h; st_fxp.n = f->n;
+        st_fxp.ms = 70; st_fxp.tw = f->w < FX_W ? f->w : FX_W; st_fxp.th = f->h < FX_H ? f->h : FX_H;
+        st_fxp_r[0] = f->rx0; st_fxp_r[1] = f->ry0; st_fxp_r[2] = f->rx1; st_fxp_r[3] = f->ry1;
+        f->fr = f->cov = NULL; fxfilm_free(f); fl.film = NULL;
+        snprintf(st_fxp_key, sizeof st_fxp_key, "%s", fl.key);
+        st_fxp_x = st_fxp_y = 0;
+        {
+            char m[64];
+            snprintf(m, sizeof m, "Effets filmés en %.1f s", fl.ms / 1000.0);
+            st_say(m);
+        }
+    } else if (fl.state == FL_FAILED && strcmp(fl.err, "cancelled")) {
+        session_log("fxfilm failed: %s", fl.err);
+        st_fxp_asked[0] = 0;                     /* the PC is asked next time (st_fxp_ask) */
+        st_fxl_off = 1;
+    }
+    fl.state = FL_IDLE;
+    LightLock_Unlock(&emu_lock);
+    st_dirty_top = 1;
+    if (st_fxl_wanted) { st_fxl_wanted = 0; st_fxp_ask(st_fxl_want); }
+}
+
+/* ask for the choice drawn on the real map, once per choice: the console's film, else the PC */
 static void st_fxp_ask(const signed char *sel)
 {
     char k[400], w[300], t[300], r[8];
     st_fxp_key_of(sel, k, sizeof k);
     if (!strcmp(k, st_fxp_asked) || !strcmp(k, st_fxp_key)) return;
+    if (!st_fxl_off && st_fxl_ask(sel, k)) return;
     st_fx_strings(sel, w, sizeof w, t, sizeof t);
     snprintf(r, sizeof r, "%d", st_rot);
     if (!st_out("fxprev", "water", w, "weather", t, 0, r)) snprintf(st_fxp_asked, sizeof st_fxp_asked, "%s", k);
@@ -266,18 +338,21 @@ static int st_fxp_ready(const signed char *sel)
     static unsigned gen = ~0u;
     unsigned g = api_fs_gen("studio/fxprev.txt");
     char k[400];
+    st_fxl_poll();
     if (g != gen) {
         FILE *f = fopen(ROOT "/studio/fxprev.txt", "r");
         u32 n;
         u8 *b;
         gen = g;
         st_fxp_key[0] = 0;
-        free(st_fxp.fr); memset(&st_fxp, 0, sizeof st_fxp);
+        free(st_fxp.fr); free(st_fxp.cov); memset(&st_fxp, 0, sizeof st_fxp);
         if (f) {
             char c[32];
             if (fgets(st_fxp_key, sizeof st_fxp_key, f)) { char *e = strpbrk(st_fxp_key, "\r\n"); if (e) *e = 0; }
             st_fxp_x = st_fxp_y = 0;
-            if (fgets(c, sizeof c, f)) sscanf(c, "%d %d", &st_fxp_x, &st_fxp_y);
+            st_fxp_r[0] = st_fxp_r[1] = 0; st_fxp_r[2] = st_fxp_r[3] = 9999;
+            if (fgets(c, sizeof c, f)) sscanf(c, "%d %d %d %d %d %d", &st_fxp_x, &st_fxp_y,
+                                               &st_fxp_r[0], &st_fxp_r[1], &st_fxp_r[2], &st_fxp_r[3]);
             fclose(f);
         }
         if ((b = slurp(ROOT "/studio/fxprev.fxa", &n))) { if (!st_fx_decode(&st_fxp, b, n, 1)) st_fxp_key[0] = 0; free(b); }
@@ -423,7 +498,7 @@ static void st_fx_footer(int pg, int pages)
 {
     char t[60];
     int cost = st_fx_cost(st_fx_sel), i, any = 0;
-    for (i = 0; i < st_nfx; i++) any |= st_fx_sel[i] > 0 && st_fx[i].lay != 2;   /* (the glints are no effect to empty) */
+    for (i = 0; i < st_nfx; i++) any |= st_fx_sel[i] > 0;   /* the glints too (user 2026-12-16) */
     fill(0, 225, BOT_W, 15, C_BG);
     text(&font_small, 4, 227, pages > 1 ? "◀" : "", C_TXT);
     snprintf(t, sizeof t, "%d/%d", pg + 1, pages ? pages : 1);
@@ -442,12 +517,11 @@ static int st_fx_footer_touch(int x, int y, int *pg, int pages)
     int i;
     if (y < 225) return 0;
     if (hit(x, y, 46, 225, 62, 15)) { st_fx_all ^= 1; st_fx_pg[0] = st_fx_pg[1] = st_fx_cpg = 0; return 1; }
-    if (hit(x, y, 111, 225, 44, 15)) {        /* everything off at once */
+    if (hit(x, y, 111, 225, 44, 15)) {        /* everything off at once, the glints too */
         for (i = 0; i < st_nfx; i++) st_fx_sel[i] = 0;
-        st_fx_base_fix(st_fx_sel);          /* no layer left: the glints come back */
         st_fx_dirty = 1; st_dirty_top = 1;
         st_fxp_due = osGetTime() + 600;
-        st_say("Tous les effets retirés");
+        st_say("Tous les effets retirés, reflets compris");
         return 1;
     }
     if (pages > 1 && (x < 46 || x >= 296)) *pg = (*pg + (x < 46 ? pages - 1 : 1)) % pages;
@@ -578,6 +652,24 @@ static void studio_draw_fx(void)
     }
 }
 
+/* the main page's reminder (user 2026-12-16): the effects in force on this map, in one line
+   over the TI picture's foot -- the glints too, or that they are off */
+static void st_fx_reminder(int x, int y, int w)
+{
+    char t[240];
+    int i, n = 0, glints = -1;
+    if (!st_nfx) return;
+    n = snprintf(t, sizeof t, "Effets : ");
+    for (i = 0; i < st_nfx && n < (int)sizeof t - 2; i++) {
+        if (st_fx[i].lay == 2) { glints = st_fx[i].pc > 0; continue; }
+        if (st_fx[i].pc > 0) n += snprintf(t + n, sizeof t - n, "%s%s", n > 9 ? ", " : "", st_fx[i].name);
+    }
+    if (n == 9) n += snprintf(t + n, sizeof t - n, "aucun");
+    if (glints >= 0 && n < (int)sizeof t - 2) snprintf(t + n, sizeof t - n, " · reflets %s", glints ? "oui" : "non");
+    round_rect(x, y, w, 15, 5, RGB(20, 20, 24));
+    text_wrap(&font_small, x + 5, y + 1, w - 10, 1, t, C_TXT);
+}
+
 /* ---- the top screen: the whole TI view with the choice drawn by the engine on it, the effect
    touched last named, the budget standing up (user 2026-12-14: "la version dézoomée pour qu'on
    voie tout", L / R turning it at once: the view's picture until its film comes, no tile) ---- */
@@ -594,6 +686,11 @@ static void st_fx_top(void)
     fill(0, 0, 320, 202, RGB(255, 255, 255));
     st_picture(1, 0, 0, 320, 202);            /* st_fx_live lays the film of this page's choice on it */
     st_zoom = z; st_sy = sy;
+    if (fl.state == FL_ASKED || fl.state == FL_RUN) {   /* the console films the choice */
+        snprintf(t, sizeof t, "Film %d %%", fl.pct);
+        round_rect(246, 186, 70, 14, 5, RGB(40, 40, 48));
+        text_c(&font_small, 246, 186, 70, t, RGB(255, 255, 255));
+    }
     if (cb) {
         st_fx_k(t, sizeof t, st_fx_anim ? cb->cycles : 0);
         snprintf(t + strlen(t), sizeof t - strlen(t), " · %s%s", st_fx_scroll_fr(cb->scroll), !st_fx_anim ? " · eau immobile ici" : "");
@@ -658,11 +755,17 @@ static int st_fx_live(void)
     for (i = 0; i < st_nfx; i++) pc[i] = st_fx[i].pc;
     return st_fxp_ready(pc) ? st_fx_frame(&st_fxp) : -1;
 }
+/* outside what the battle's camera reaches (the film shown): the picture's pixel greyed */
+static int st_fx_unseen(int ix, int iy)
+{
+    return ix < st_fxp_r[0] || iy < st_fxp_r[1] || ix >= st_fxp_r[2] || iy >= st_fxp_r[3];
+}
 /* the film's pixel at view pixel (ix, iy), or -1 outside its window */
 static int st_fx_live_px(int ix, int iy, int f)
 {
     int u = ix - st_fxp_x, v = iy - st_fxp_y;
     if (u < 0 || v < 0 || u >= st_fxp.w || v >= st_fxp.h) return -1;
+    if (st_fxp.cov && !(st_fxp.cov[(v * st_fxp.w + u) >> 3] & 0x80 >> ((v * st_fxp.w + u) & 7))) return -1;
     return st_c565[st_fxp.fr[(size_t)f * FX_FS(&st_fxp) + v * (st_fxp.w / 4) + (u >> 2)] >> (6 - 2 * (u & 3)) & 3];
 }
 /* the main page asks the film of the view shown (L / R turn it), once the choice settles */
@@ -684,7 +787,7 @@ static void st_fx_leave(void) { st_fx_send(); st_fxp_ask(st_fx_sel); }   /* the 
 
 static void studio_touch_fx(int x, int y)
 {
-    int i;
+    int i, back;
     for (i = 0; i < 4; i++)
         if (hit(x, y, ST_FX_TABS[i].x, 3, ST_FX_TABS[i].w, 20)) { st_fx_tab = ST_FX_TABS[i].tab; st_dirty_top = 1; return; }
     if (hit(x, y, 264, 3, 52, 20)) { st_fx_leave(); st_page = 0; st_dirty_top = 1; return; }
@@ -695,11 +798,12 @@ static void studio_touch_fx(int x, int y)
             int c = (x - 1) / FX_CELL_W, r = (y - FX_GRID_Y) / FX_CELL_H, k = st_fxc_nth(st_fx_cpg * 9 + r * 3 + c), on;
             if (k < 0) return;
             on = st_fx_combo_on(&st_fxc[k]);
+            for (i = 0, back = 0; i < st_nfx; i++) back |= on && st_fx[i].lay == 1 && st_fxc[k].sel[i] == '1';
             if (!on && st_fx_combo_cost(k) > st_fx_limit) { st_say("Budget dépassé : retire un effet d'abord"); return; }
             st_fx_cfoc = k;
             for (i = 0; i < st_nfx; i++)
                 if (st_fxc[k].sel[i] == '0' || st_fxc[k].sel[i] == '1') st_fx_sel[i] = (signed char)(!on && st_fxc[k].sel[i] == '1');
-            st_fx_base_fix(st_fx_sel);
+            st_fx_base_fix(st_fx_sel, back);     /* its layer gone: the glints back */
             st_fx_dirty = 1;
             st_dirty_top = 1;
             st_fxp_due = osGetTime() + 600;
@@ -727,7 +831,7 @@ static void studio_touch_fx(int x, int y)
             int y0 = 29 + i * 34, k;
             if (hit(x, y, 208, y0 + 2, 48, 26) || hit(x, y, 260, y0 + 2, 52, 26)) {
                 for (k = 0; k < st_nfx; k++) st_fx_sel[k] = (signed char)(st_fxs[i].sel[k] ? st_fxs[i].sel[k] - '0' : 0);
-                st_fx_base_fix(st_fx_sel);
+                st_fx_base_fix(st_fx_sel, 0);
                 for (k = 0; k < st_nfx && st_fx_sel[k] <= 0; k++) {}
                 st_fx_focus = k < st_nfx ? k : -1;
                 st_dirty_top = 1;
@@ -752,10 +856,12 @@ static void studio_touch_fx(int x, int y)
         int e = st_fx_nth(st_fx_tab ? 't' : 'w', st_fx_pg[st_fx_tab] * 9 + r * 3 + c);
         signed char v;
         if (e < 0) return;
-        if (st_fx[e].lay == 2) {              /* the glints: on takes the layers off; off is a layer's doing */
-            if (st_fx_sel[e] > 0) { st_say("Les reflets partent quand une couche (fond ou surface) les remplace"); return; }
-            for (i = 0; i < st_nfx; i++) if (st_fx[i].lay == 1) st_fx_sel[i] = 0;
-            st_fx_base_fix(st_fx_sel);
+        if (st_fx[e].lay == 2) {              /* the glints: on takes the layers off; off, the map ships without */
+            if (st_fx_sel[e] > 0) st_fx_sel[e] = 0;
+            else {
+                for (i = 0; i < st_nfx; i++) if (st_fx[i].lay == 1) st_fx_sel[i] = 0;
+                st_fx_base_fix(st_fx_sel, 1);
+            }
             st_fx_focus = e; st_fx_dirty = 1; st_dirty_top = 1; st_fxp_due = osGetTime() + 600;
             return;
         }
@@ -763,8 +869,9 @@ static void studio_touch_fx(int x, int y)
         if (st_fx_sel[e] <= 0 && st_fx_over(e, v)) { st_say("Budget dépassé : retire un effet d'abord"); return; }
         if (v > 0 && st_fx_over(e, v)) v = 0; /* a dearer zone than the budget allows: off */
         st_fx_focus = e;
+        back = st_fx[e].lay == 1 && st_fx_sel[e] > 0 && v <= 0;   /* a layer off: the glints back */
         st_fx_sel[e] = v;
-        st_fx_base_fix(st_fx_sel);
+        st_fx_base_fix(st_fx_sel, back);
         st_fx_dirty = 1;
         st_dirty_top = 1;
         st_fxp_due = osGetTime() + 600;

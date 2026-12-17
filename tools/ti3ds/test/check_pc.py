@@ -242,6 +242,15 @@ def main():
         ev = api(port, 'GET', '/events?since=0')['events']
         check('watch event and /until', u.get('met') and any(e['text'].endswith('-> 90') for e in ev),
               f"{u} {[e['text'] for e in ev][-2:]}")
+        # Flash patched in place (the Studio's effect preview rewrites an archived descriptor):
+        # the Titanium's last Flash bytes, written then restored
+        fl = 0x800000 + 0x3FFFF0
+        was = api(port, 'GET', f'/mem?addr={fl}&len=4', raw=True)
+        api(port, 'POST', f'/mem?addr={fl}', b'FX01')
+        now = api(port, 'GET', f'/mem?addr={fl}&len=4', raw=True)
+        api(port, 'POST', f'/mem?addr={fl}', was)
+        check('a Flash write lands in place', now == b'FX01' and api(port, 'GET', f'/mem?addr={fl}&len=4', raw=True) == was,
+              f'{was!r} -> {now!r}')
         api(port, 'POST', '/keys', b'HOME CLEAR "(" ENTER'); api(port, 'POST', '/wait'); api(port, 'POST', '/frames?n=60')
         ev = api(port, 'GET', '/events?since=0')['events']
         check('an AMS error becomes an event', any(e['text'].startswith('AMS error') for e in ev),

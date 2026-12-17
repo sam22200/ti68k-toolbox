@@ -18,6 +18,7 @@
 #include "http.h"
 #include "bug.h"
 #include "verify.h"
+#include "fxfilm.h"
 
 #define TI3DS_VERSION "1.0"
 void (*api_host_info)(char *out, size_t n);   /* host extras for /status: fps, battery... */
@@ -59,6 +60,61 @@ static void text(HttpResp *r, int status, const char *fmt, ...)
 }
 #define OK(...) text(resp, 200, __VA_ARGS__)
 #define FAIL(st, msg) text(resp, st, "{\"ok\": false, \"error\": \"%s\"}", msg)
+
+/* POST /fxfilm?rot=&water=&weather=&frames= with a plan (fxfilm.c) as the body, the machine
+   holding its state (block=1: the effects block alone): the film, "FXF1" u16 w, h, n (little-endian), the frames, the coverage
+   (fxfilm.h), then "emu" u32 emulated frames, idle cycles skipped (millions), then "rch"
+   i16 x0, y0, x1, y1: what the battle's camera reaches of the view */
+static void do_fxfilm(const HttpReq *req, HttpResp *resp)
+{
+    extern unsigned long long ti3ds_idle_cycles;
+    char v[64], water[512], weather[512], err[160];
+    FxPlan *p = fxfilm_plan_parse((const char *)req->body, req->body_len, err, sizeof err);
+    FxJob *j;
+    FxFilm *f;
+    uint64_t em;
+    unsigned long long idle0 = ti3ds_idle_cycles;
+    size_t fs, cs;
+    int r;
+    if (!p) { FAIL(400, err); return; }
+    query_get(req->query, "water", water, sizeof water);
+    query_get(req->query, "weather", weather, sizeof weather);
+    if (query_get(req->query, "block", v, sizeof v)) {       /* the block alone (a test) */
+        static uint8_t blk[16384];
+        size_t n = fxfilm_block(p, water, weather, blk, sizeof blk, err, sizeof err);
+        fxfilm_plan_free(p);
+        if (!n) { FAIL(400, err); return; }
+        resp->body = malloc(n); memcpy(resp->body, blk, n);
+        resp->len = n; resp->owned = 1; resp->type = "application/octet-stream";
+        return;
+    }
+    j = fxfilm_start(p, query_get(req->query, "rot", v, sizeof v) ? atoi(v) : 0, water, weather,
+                     query_get(req->query, "frames", v, sizeof v) ? atoi(v) : 60, err, sizeof err);
+    if (!j) { fxfilm_plan_free(p); FAIL(400, err); return; }
+    while (!(r = fxfilm_step(j, 1 << 20))) {}
+    if (r < 0) { snprintf(err, sizeof err, "%s", fxfilm_error(j)); fxfilm_abort(j); fxfilm_plan_free(p); FAIL(500, err); return; }
+    em = fxfilm_emulated(j);
+    f = fxfilm_take(j);
+    fs = (size_t)f->n * f->w * f->h / 4; cs = ((size_t)f->w * f->h + 7) / 8;
+    resp->body = malloc(10 + fs + cs + 24);
+    memcpy(resp->body, "FXF1", 4);
+    resp->body[4] = (uint8_t)f->w; resp->body[5] = (uint8_t)(f->w >> 8);
+    resp->body[6] = (uint8_t)f->h; resp->body[7] = (uint8_t)(f->h >> 8);
+    resp->body[8] = (uint8_t)f->n; resp->body[9] = (uint8_t)(f->n >> 8);
+    memcpy(resp->body + 10, f->fr, fs); memcpy(resp->body + 10 + fs, f->cov, cs);
+    {
+        uint32_t e = (uint32_t)em, idle = (uint32_t)((ti3ds_idle_cycles - idle0) / 1000000ull);
+        uint8_t *t = resp->body + 10 + fs + cs;
+        memcpy(t, "emu", 4);
+        memcpy(t + 4, &e, 4); memcpy(t + 8, &idle, 4);
+        {
+            int16_t r[4] = { (int16_t)f->rx0, (int16_t)f->ry0, (int16_t)f->rx1, (int16_t)f->ry1 };
+            memcpy(t + 12, "rch", 4); memcpy(t + 16, r, 8);
+        }
+    }
+    resp->len = 10 + fs + cs + 24; resp->owned = 1; resp->type = "application/octet-stream";
+    fxfilm_free(f); fxfilm_plan_free(p);
+}
 
 static void json_escape(char *out, size_t n, const char *s)
 {
@@ -496,7 +552,8 @@ void api_handle(const HttpReq *req, HttpResp *resp)
         query_get(req->query, "down", v, sizeof v);
         session_hold(k, atoi(v));
         OK("{\"ok\": true}");
-    } else if (!strcmp(p, "/frames") && post) {
+    } else if (!strcmp(p, "/fxfilm") && post) do_fxfilm(req, resp);
+    else if (!strcmp(p, "/frames") && post) {
         int n = query_get(req->query, "n", v, sizeof v) ? atoi(v) : 1, i;
         for (i = 0; i < n; i++) { int s = session_speed(); session_set_speed(1); session_frame(); session_set_speed(s); }
         OK("{\"ok\": true, \"frames\": %llu}", (unsigned long long)session_frames());

@@ -142,9 +142,12 @@ static int st_sy, st_status_left;            /* zoom 1: first image row on a sho
 static void st_say(const char *m) { snprintf(st_status, sizeof st_status, "%s", m); st_status_left = ST_STATUS_FRAMES; bot_dirty = 1; }
 static int st_ask_fx;                        /* the Effets page (studio_fx.inc, page 8): Claude asked for sets */
 static void st_fx_load(void);
+static void st_fx_reminder(int x, int y, int w);
 static void studio_draw_fx(void);
 static int st_fx_live(void);             /* studio_fx.inc: the frame of the engine's film of the choice in force, -1 */
 static int st_fx_live_px(int ix, int iy, int f);
+static int st_fx_unseen(int ix, int iy);
+static int st_fxp_r[4];
 static void st_fx_main_keys(void);
 static int st_live_f = -1;               /* st_picture: the film's frame drawn on the TI picture, -1 none */
 static void st_fx_top(void);
@@ -928,7 +931,9 @@ static u16 st_wpx(const u16 *px, int w, int ix, int iy)
 static u16 st_px_live(const u16 *px, int w, int ix, int iy)
 {
     int c = st_fx_live_px(ix, iy, st_live_f);
-    return c >= 0 ? (u16)c : st_wkit ? st_wpx(px, w, ix, iy) : px[iy * w + ix];
+    u16 p = c >= 0 ? (u16)c : st_wkit ? st_wpx(px, w, ix, iy) : px[iy * w + ix];
+    /* out of the battle camera's reach: halfway to mid grey (RGB565 halves per channel) */
+    return st_fx_unseen(ix, iy) ? (u16)(((p >> 1) & 0x7BEF) + 0x4208) : p;
 }
 #define ST_PX(px, w, ix, iy) (st_live_f >= 0 ? st_px_live(px, w, ix, iy) : st_wkit ? st_wpx(px, w, ix, iy) : (px)[(iy) * (w) + (ix)])
 
@@ -1100,6 +1105,7 @@ static void studio_draw_top(void)
         fill(320, 0, 1, SCR_H, RGB(20, 20, 24));
     } else if (st_zoom == 1) st_picture(k, 40, 0, 320, SCR_H);
     else st_picture(k, 0, 0, TOP_W, SCR_H);
+    if (k == 1 && st_page == 0) st_fx_reminder(44, SCR_H - 18, 312);   /* X swapped: the TI on top */
     snprintf(t, sizeof t, "%s · vue %d%s", k ? "TI" : "PS1", st_rot, st_zoom > 1 ? (st_zoom == 2 ? " · x2" : st_zoom == 3 ? " · x3" : " · x4") : "");
     round_rect(4, 4, text_w(&font_small, t) + 12, 16, 7, RGB(20, 20, 24));
     text(&font_small, 10, 5, t, C_TXT);
@@ -1556,6 +1562,7 @@ static void studio_draw_page(void)
         return;
     }
     st_picture(k, 0, 0, BOT_W, ST_BAR);
+    if (k == 1) st_fx_reminder(2, ST_BAR - 17, BOT_W - 4);   /* the effects in force (the TI side) */
     if ((st_status[0] && st_status_left > 0) || recording == REC_STUDIO || BUSY(JOB_TRANSCRIBE)) {
         const char *s = recording == REC_STUDIO ? "Enregistrement… touche le micro pour arrêter"
                       : BUSY(JOB_TRANSCRIBE) ? "Transcription sur le PC…" : st_status;
@@ -2550,7 +2557,7 @@ static int studio_api(const char *act, const char *query, char *out, size_t n)
         snprintf(out, n, "{\"ok\": %s%s%s%s, \"open\": %s, \"map\": %d, \"name\": \"%s\", \"light\": \"%s\", \"head\": \"%s\", "
                  "\"rot\": %d, \"top\": \"%s\", \"zoom\": %d, \"scroll\": %d, \"scroll_max\": %d, \"centre\": [%d, %d], \"pin\": [%d, %d], \"region\": %d, \"side\": \"%s\", "
                  "\"page\": %d, \"pins\": %d, \"proposals\": %d, \"maps\": %d, \"want\": %d, \"pending\": %d, \"recording\": %s, \"status\": \"%s\", "
-                 "\"loaded\": [[%d, %d, %d, %d], [%d, %d, %d, %d]], \"kits\": %d, \"lookp\": %d, \"tihash\": [%u, %u, %u, %u], \"shift\": [%d, %d, %d, %d]}",
+                 "\"loaded\": [[%d, %d, %d, %d], [%d, %d, %d, %d]], \"kits\": %d, \"lookp\": %d, \"tihash\": [%u, %u, %u, %u], \"shift\": [%d, %d, %d, %d], \"fxreach\": [%d, %d, %d, %d]}",
                  err ? "false" : "true", err ? ", \"error\": \"" : "", err ? err : "", err ? "\"" : "",
                  panel == P_STUDIO ? "true" : "false", st_map, name, st_light, head, st_rot, st_swap ? "ti" : "ps1",
                  st_zoom, st_sy, st_sy_max(), st_cx, st_cy, st_pin_x, st_pin_y, st_rn, st_side ? "ti" : "ps1", st_page, st_npins, st_nprops,
@@ -2558,7 +2565,8 @@ static int studio_api(const char *act, const char *query, char *out, size_t n)
                  st_h[0][0], st_h[0][1], st_h[0][2], st_h[0][3], st_h[1][0], st_h[1][1], st_h[1][2], st_h[1][3],
                  !!st_kit[0].W + !!st_kit[1].W + !!st_kit[2].W + !!st_kit[3].W, st_lp_ok,
                  hash[0] ? hash[0] : st_hash(0), hash[1] ? hash[1] : st_hash(1), hash[2] ? hash[2] : st_hash(2),
-                 hash[3] ? hash[3] : st_hash(3), st_ox[0], st_ox[1], st_ox[2], st_ox[3]);
+                 hash[3] ? hash[3] : st_hash(3), st_ox[0], st_ox[1], st_ox[2], st_ox[3],
+                 st_fxp_r[0], st_fxp_r[1], st_fxp_r[2], st_fxp_r[3]);
     }
     return err ? 1 : 0;
 }

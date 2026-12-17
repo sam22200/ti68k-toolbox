@@ -33,7 +33,7 @@ uint8_t *emu_rom(void);                 /* Flash */
 uint32_t emu_rom_size(void);
 uint32_t emu_rom_base(void);
 int emu_read(uint32_t addr, uint8_t *out, uint32_t len);   /* RAM or Flash by TI address */
-int emu_write_ram(uint32_t addr, const uint8_t *in, uint32_t len);
+int emu_write_ram(uint32_t addr, const uint8_t *in, uint32_t len);   /* RAM, or Flash in place */
 const char *emu_calc_name(void);
 size_t emu_cpu_json(char *out, size_t n);  /* registers, SR, the words at PC */
 #endif

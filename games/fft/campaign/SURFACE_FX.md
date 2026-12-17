@@ -644,14 +644,26 @@ written in RAM, the layer read back by `check_fx_limits.layer_state`):
 Gariland's own set on its catalogue board (the descriptor's `SURF_FX` offset zeroed in the
 loaded file), since that set is now the Studio's choice and no longer empty.
 
-**The Studio's preview is the engine's** (`studio/fxprev.py`, `campaign/fx_preview.c`):
-the chapter battle compiled for the PC on the map's Studio route (`trial.route`, kept in
-`x/fxprev/NNN` while the decisions other than the effects stay the same, ~14 s), its
-descriptor's surface block replaced by the chosen stack as the map's own set (Design 1),
-turned to the console's view (F5 = +1 view, measured on 22 and 56), the cursor on the
-water's middle when the stack holds water, 60 frames -> one FXA1 film (~1 s). The 3DS asks
-for it (`fxprev` in its outbox), the PC puts `studio/fxprev.fxa` and its key, and the top
-screen plays it, or the tile's film until it has come. What it shows is what ships:
+**The Studio's preview is the engine's** (`studio/fxprev.py`, `tools/ti3ds/src/fxfilm.c`,
+user 2026-12-16: filmed by the console's own emulator): `fxprev.route` builds the map's
+Studio route once (`trial.route`'s packages, installed and walked into the battle on
+ti3ds-pc, Design 1, then saved as `x/fxprev/NNN/ti/ready.t3s`, ~40 s while the decisions
+other than the effects stay the same) and `fxprev.plan` writes what `fxfilm.c` needs: the
+descriptor's `SURF_FX` offset, the State fields, the tiles' zone, water and spot bits, the
+falls block, the game's idle loop and the camera windows of each kept view. To film a
+choice, `fxfilm.c` loads that state, writes the choice's effects block into the archived
+descriptor in place, flips `dbg_zone` so the layer re-keys, turns `State.rot` and puts the
+camera on each window in turn. The battle is frozen by the KO pause (`morph_mask`: no
+plate, no cursor), unit 0 hides on the anchor tile, the others are off the map. Each window
+waits until the tick wraps, so every film starts at tick 0 and the windows join without a
+seam. Only the windows where the choice can draw are filmed (its wet tiles, zone bits or
+spot cells; all of them for a weather on every tile). The game's idle loop is skipped while
+it films (ti3ds patch 0008, ~25 % of the time). Lenalia, 4 windows a view: 0.29 s on the
+PC, 1.3-2.2 s in Azahar (380-620 emulated frames); the New 3DS itself is not measured yet.
+The 3DS films with its own emulator from `studio/fxprev/NNN/` (`fxprev.push`: the state
+and the plan, sent once per route); without them it plays the PC's film, made by the same
+`fxfilm.c` on ti3ds-pc (`POST /fxfilm`) and put as `studio/fxprev.fxa` with its key. What
+it shows is what ships:
 - the zone changes the picture (38 "low" mists the hollows only, "high" greys the walls:
   58,604 pixels differ over the film on Gariland); the review GIF tiles are one film per
   effect and show no zone;
@@ -662,24 +674,26 @@ there): a bottom or a surface in the set (`SURF_LAYER`, generated in `surface_id
 `effects.CAT`: 31 of the 57 water effects) leaves the map's glints out of the frame
 (`surface.inc surf_dark`, the night water's existing path), ~39k a frame given back; the
 points (fish, rings, leaves...) keep them. The Studio lists the glints as an Eau choice of
-their own, « Reflets de base » (`tds.BASE_FX`, id `base`, never a catalogue number): on
-exactly when no layer is chosen; tapping them takes the layers off.
+their own, « Reflets de base » (`tds.BASE_FX`, id `base`, never a catalogue number):
+choosing them takes the layers off, and a layer takes them off. Without a layer they can be
+taken off too (decision `fx_base` False, user 2026-12-16: « Vider » took everything but
+them): `trial.route` then ships the DRY water block, so the map has no glints at all.
 
-**On the main screen** the Studio's TI picture plays the choice in force: the film is laid
-on the picture's pixels but where the effects change the battle (`fxprev.overlay`, against
-the same battle under the baked bottom 8, which draws nothing and drops the glints), so no
-plate, cursor or breathing unit shows and the notes stay in place. The engine's camera is
-160x100, so the view is filmed through 5-6 windows (`fxprev.windows`: the cursor tile whose
-camera lands nearest each corner and edge window, gaps filled; `fx_preview.c` prints the
-camera) and every window's changed pixels are laid on the whole picture: 86-100 % of a
-view's drawn pixels, the rest out of the engine's camera range. The web map page's Effets
-section shows the map's « Reflets de base » the same way (on exactly when no layer is
-chosen; ticking it takes the layers off). Every catalogue effect changes pixels on
-Gariland's preview except 65 / 65b, which draw under a walking unit only. 58 (the moving
-branch) drew nothing there until `br_pick` tried every start anchor: it now keeps the
-longest projected chain (1,802 px on Gariland, 2,549 on Orbonne). The
-Effets page's top screen shows the same whole view for the page's own choice; L / R turn
-it at once (the view's picture until its film comes).
+**On the main screen** the Studio's TI picture plays the choice in force: the film's pixels
+where the engine drew (`fxprev.overlay`: the coverage bitmap `fxfilm.c` returns), the
+picture's elsewhere and on the Studio's own units, so no plate or cursor shows and the
+notes stay in place. A view's picture holds bands the battle's camera never reaches (the
+camera follows a tile): the plan's `reach ROT X0 Y0 X1 Y1` (`fxprev.reach`, from the
+windows' lowest to highest camera) bounds what it shows, and the 3DS greys the rest halfway
+to mid grey on the filmed picture (user 2026-12-16; Lenalia: 19 to 706 drawn pixels a
+view, `/studio`'s `fxreach` gives the box in force). A
+line on that picture names the effects in force and the glints' state (3DS
+`st_fx_reminder`). The web map page's Effets section shows « Reflets de base » the same
+way. Every catalogue effect changes pixels on Gariland's preview except 65 / 65b, which
+draw under a walking unit only. 58 (the moving branch) drew nothing there until `br_pick`
+tried every start anchor: it now keeps the longest projected chain (1,802 px on Gariland,
+2,549 on Orbonne). The Effets page's top screen shows the same whole view for the page's
+own choice; L / R turn it at once (the view's picture until its film comes).
 The ten duos no review GIF drew are filmed this way on map 77
 (`fxprev.py --duos`), cropped where they differ from the same battle without effects (the
 breathing units would win `fxtiles.crop`).
