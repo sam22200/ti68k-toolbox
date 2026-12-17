@@ -48,7 +48,7 @@ TI_K = {'1': 38, '3': 49, '3b': 49, '3c': 49, '5': 32, '5b': 34, '7': 16, '11': 
 # slide, SURF_SLIDE_K, left out). A tile-cut or lightened draw differs from its still frame both
 # ways (55: 5k still, 56k panning; 47: 82k, 33k). An effect the window could not price whole
 # keeps its TI_K as a floor; one not drawn on Gariland pans at its TI_K.
-PAN_K = {'1': 24, '3': 36, '3b': 36, '3c': 36, '5': 28, '5b': 29, '11': 24, '12': 131, '32': 29, '10': 29, '10b': 56, '10c': 29, '10e': 12, '10f': 57, '15': 31, '15b': 23, '17': 43, '18': 23, '19': 36, '19b': 19, '29': 1, '29b': 1, '9': 55, '9b': 29, '9c': 28, '23': 27, '24d': 38, '24e': 38, '25': 29, '25b': 29, '26': 23, '27': 72, '27b': 27, '28c': 33, '28d': 33, '33': 29, '36': 30, '37': 43, '44': 21, '47': 33, '47b': 28, '47c': 38, '48': 35, '49': 49, '52b': 21, '54': 35, '55': 56, '55b': 57, '56': 74, '56e': 36, '57': 49, '58': 36, '33b': 64, '36b': 41, '60': 42, '60b': 21, '62': 25, '62b': 27, '63': 67, '66b': 47, '67': 75, '69': 80, '70': 48, '71': 39, '72': 21, '65': 14, '65b': 6, '68b': 38}
+PAN_K = {'1': 24, '3': 36, '3b': 36, '3c': 36, '5': 28, '5b': 29, '11': 24, '12': 131, '32': 29, '10': 29, '10b': 56, '10c': 29, '10e': 12, '10f': 57, '15': 31, '15b': 23, '17': 43, '18': 23, '19': 36, '19b': 19, '29': 1, '29b': 1, '9': 55, '9b': 29, '9c': 28, '23': 27, '24d': 38, '24e': 38, '25': 29, '25b': 29, '26': 23, '27': 50, '27b': 27, '28c': 33, '28d': 33, '33': 29, '36': 30, '37': 43, '44': 21, '47': 33, '47b': 28, '47c': 38, '48': 35, '49': 49, '52b': 21, '54': 35, '55': 56, '55b': 57, '56': 74, '56e': 36, '57': 49, '58': 36, '33b': 64, '36b': 41, '60': 42, '60b': 21, '62': 25, '62b': 27, '63': 67, '66b': 47, '67': 75, '69': 80, '70': 48, '71': 39, '72': 21, '65': 14, '65b': 6, '68b': 38}
 
 # (id, family, name, cycles a frame, kind, measured, what it draws, GIF under x/studio-review)
 WATER = [
@@ -195,9 +195,10 @@ def needs_mask(e, menu):
 # PAN_LIVE draw whole, cut by their own tiles (SN_TILE: worst pan frame 325-352k);
 # PAN_LIGHT draw lightened (SN_PAN): scales and caustics one row in two (348-352k), the
 # particles one in two to six (342-358k). Every other water effect holds until the camera
-# stands (the water cut alone is 73k, a pan frame ~300k without effects).
+# stands (the water cut alone is 73k, a pan frame ~300k without effects). A set of PAN_LIVE and
+# PAN_LIGHT effects only leaves the water plane unslid (SN_PWET, 2026-12-17: 27 133 -> 49k).
 PAN_LIVE = ('15', '15b', '19', '24d', '24e', '28c', '28d', '54', '55', '55b', '56', '56e', '58')
-PAN_LIGHT = ('1', '11', '5', '5b', '32', '9', '9b', '9c', '23', '25', '25b', '27b', '33', '36', '37', '33b', '36b')
+PAN_LIGHT = ('1', '11', '5', '5b', '32', '9', '9b', '9c', '23', '25', '25b', '27', '27b', '33', '36', '37', '33b', '36b')
 # Weather with no zone plane draws during a pan too: 44, 47c, 49, 52b whole (worst pan frame
 # 324-356k), 47, 47b and 48 lightened (WEATHER_LIGHT, surf_pan_mul).
 WEATHER_LIGHT = ('47', '47b', '48', '66b')

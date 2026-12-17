@@ -44,7 +44,8 @@ typedef char surf_door_want[SURF_DOOR_WANT == SURF_WANT ? 1 : -1];
 #define SURF_SLIDE_K 95                  // ...slid by a pan's step instead (surf_slide): Gariland's
                                          // diagonal glide, ti3ds-pc 2026-12-16 (check_fx_costs.py:
                                          // the rows and the two new strips' tiles; the rows ~46k);
-                                         // a cut when cheaper (Surf.nvis): ~25k less there
+                                         // a cut when cheaper (Surf.nvis): ~25k less there;
+                                         // none when no draw reads it panning (SN_PWET)
 #define SURF_EDGE_K 96                   // ...and its shore
 #define SURF_ZPTS_K 150                  // the zones' anchors for a new orientation (Gariland 149k)
 #define SURF_PAN_ROOM 40                 // a set's later effects while the camera moves: the estimate's error
@@ -207,6 +208,7 @@ typedef struct {
     u8 kc[SURF_MAX], kp[SURF_MAX];       // ...its cost standing and panning (the tables stay cold)
     const SurfTile *ct[SURF_CTN];        // the tiles a particle is cut by, set by its part's draw,
     u8 cn;                               // read by the sprite part's (surface_fx.inc surf_ct)
+    u8 pwet;                             // a kept effect reads the plane while the camera moves (SN_PWET)
 #endif
 } Surf;
 
@@ -250,11 +252,11 @@ static u8 __attribute__((noinline)) surf_needs(u8 fx)
     // stands too: the same pixels and 2,000 bytes fewer, but +65-83k a still frame for 9, 23,
     // 25, 27b, +30k for 36b -- ti-cycles, capacity carrier, 2026-12-13, SURFACE_FX.md.)
     case SURF_9: case SURF_9B: case SURF_9C: case SURF_23: case SURF_25: case SURF_25B:
-    case SURF_27B: case SURF_36:
+    case SURF_27: case SURF_27B: case SURF_36:
         return SN_WET | SN_WPTS | SN_PAN;
     case SURF_33: case SURF_37:
         return SN_WPTS | SN_PAN;
-    case SURF_12: case SURF_17: case SURF_18: case SURF_19B: case SURF_27: case SURF_10F:
+    case SURF_12: case SURF_17: case SURF_18: case SURF_19B: case SURF_10F:
         return SN_WET | SN_WPTS;
     case SURF_38: case SURF_39: case SURF_40: case SURF_42: case SURF_43: case SURF_45: case SURF_46:
         return SN_ZONE | SN_ZPTS;
@@ -281,6 +283,21 @@ static u8 __attribute__((noinline)) surf_needs(u8 fx)
     }
     return SN_WET;                       // the other water effects: the plane alone
 }
+// A draw that reads the water plane while the camera moves: not one cut by its tiles then
+// (SN_TILE, or a lightened one with anchors: surf_frame). A set with none leaves the plane where
+// it is on a pan (no surf_slide, ~63k on Gariland) and cuts it once the camera stands.
+#define SN_PWET(k) ((u8)(((k) & SN_WET) && !((k) & SN_TILE) && ((k) & (SN_PAN | SN_WPTS)) != (SN_PAN | SN_WPTS)))
+#if SURF_BASE
+#define SURF_PWET(s) ((s)->pwet)         // (surf_link)
+#else
+static u8 surf_pwet(const Surf *s)
+{
+    u8 i, w = 0;
+    for (i = 0; i < s->n; i++) w |= SN_PWET(surf_needs(s->fx[i]));
+    return w;
+}
+#define SURF_PWET(s) surf_pwet(s)
+#endif
 
 // ---------------------------------------------------------------- the block
 #if SURF_BASE                            // the parts the door copied in (surface_door.inc, op 5)
@@ -1299,14 +1316,19 @@ static void surf_zpts(u8 rot, u8 z)
 
 // a SN_PAN particle effect's particles while the camera moves: one in so many (worst Gariland
 // pan frame 342-358k, ti-cycles 2026-12-12)
+#define SURF_PM3 (1u << (SURF_9 - SURF_9) | 1u << (SURF_9B - SURF_9) | 1u << (SURF_23 - SURF_9) \
+                  | 1u << (SURF_25 - SURF_9) | 1u << (SURF_25B - SURF_9) | 1u << (SURF_27 - SURF_9) \
+                  | 1u << (SURF_27B - SURF_9))   // one in three: 9 9b 23 25 25b 27 27b (a mask: the
+                                                 // switch's cases cost 34 bytes more, 2026-12-17)
 static u8 surf_pan_mul(u8 fx)
 {
+    u8 d = (u8)(fx - SURF_9);
+    if (d < 16 && ((SURF_PM3 >> d) & 1)) return 3;
     switch (fx) {
     case SURF_9C: case SURF_37: case SURF_47B: case SURF_48: case SURF_66B: case SURF_36B: return 2;
     case SURF_47: return 3;
     case SURF_33: return 4;
     case SURF_36: return 6;
-    case SURF_9: case SURF_9B: case SURF_23: case SURF_25: case SURF_25B: case SURF_27B: return 3;
     }
     return 1;
 }
@@ -1363,8 +1385,8 @@ static void surf_frame(void)
         // drawing. A plane never cut (wet_ok 0) waits for the camera to stand. Effects cut by
         // their tiles (SN_TILE, SN_PAN) need no plane, the SN_PAN ones lightened (surf_pan).
         if (!s->wet) ;
-        else if (!still) {               // a pan: the plane slides with the scene (surf_slide)
-            if (s->wet_ok && (s->camx != st.camx || s->camy != st.camy)) {
+        else if (!still) {               // a pan: the plane slides with the scene (surf_slide)...
+            if (s->wet_ok && SURF_PWET(s) && (s->camx != st.camx || s->camy != st.camy)) {
                 SZB(42); surf_slide(st.camx, st.camy); SZE(42); W->left -= SURF_SLIDE_K;
             }
         }
@@ -1500,7 +1522,8 @@ static void __attribute__((noinline)) surf_link(void)
     s->n = j;
     s->linked = 1;
     s->core = 0;
-    for (i = 0; i < j; i++) { s->nd[i] = surf_needs(s->fx[i]); s->kc[i] = surf_costs[s->fx[i]]; s->kp[i] = surf_pcosts[s->fx[i]]; s->core |= SURF_CORE(s->fx[i]); }
+    s->pwet = 0;
+    for (i = 0; i < j; i++) { s->nd[i] = surf_needs(s->fx[i]); s->kc[i] = surf_costs[s->fx[i]]; s->kp[i] = surf_pcosts[s->fx[i]]; s->core |= SURF_CORE(s->fx[i]); s->pwet |= SN_PWET(s->nd[i]); }
     // a part only the left-out effects needed gives its RAM back (and its hooks: op 1); a
     // layer left with nothing to draw gives everything back (the door frees the image)
     for (k = 0; k < SURF_WANT; k++) if (surf_box.blk[k]) {
