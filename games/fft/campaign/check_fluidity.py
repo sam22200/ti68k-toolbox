@@ -50,8 +50,9 @@ build's menu and rings read None.
 
 Fails on a limit above, and when a variant is slower than its target: another cursor path
 (no common moment to compare), a later plate, menu, reach, cursor after a turn, next unit,
-attack start or AI phase (more than SLOWER, 10 %, and at least a frame: the frames are
-whole numbers, and a rebuild moves the AI's timing by one; an AI phase by kind, the longest
+attack start or AI phase (more than SLOWER, 10 %, and at least JITTER, three frames: the
+frames are whole numbers, and moving the code's bytes alone moves a short count by up to
+three, see JITTER; an AI phase by kind, the longest
 of each, when the rolls before Ramza's turn give another unit order; the quarter turn's own
 length is not held: the user does not mind a slow turn), more walk game frames, or, over the
 player's part, a rate more than FPS_LOWER (5 %) under the target's or over MAX_DROPPED_MORE
@@ -88,8 +89,13 @@ THINK_MAX = 66               # emulated frames of an AI unit's THINK, its camera
 FPS_LOWER = 0.95             # the player's part: its rate at least 95 % of the target's
 MAX_DROPPED_MORE = 3         # the player's part, dropped frames over the target
 SLOWER = 1.10                # a latency or an AI phase: at most 10 % over the target, and at
-                             # least a frame (the user, 2026-12-14: "pas une baisse de plus de 5
-                             # ou 10 %")
+                             # least JITTER frames (the user, 2026-12-14: "pas une baisse de plus
+                             # de 5 ou 10 %")
+JITTER = 3                   # frames a short count moves when only the code's bytes move: nine
+                             # layouts of one build (bytes of padding in Work, one data file,
+                             # 2026-12-17) gave plates 3-6, menu 1-3, reach 8-10, a FACE 15-17,
+                             # while fps and dropped frames held; one frame of slack failed two
+                             # merges in a row on that noise. Over 30 frames, 10 % is the rule.
 TOL = dict(fps=FPS_LOWER, frames=SLOWER, dropped=(1.0, MAX_DROPPED_MORE))   # the drift from the anchor
 ARROWS = ('UP', 'RIGHT', 'DOWN', 'LEFT')
 
@@ -461,7 +467,7 @@ def errors(r):
 def against(n, v, t):
     """Variant n against the target t (the build before the effects): no slower."""
     f = []
-    slow = lambda a, b: a > max(b * SLOWER, b + 1)
+    slow = lambda a, b: a > max(b * SLOWER, b + JITTER)
     if list(v['ramza_at']) != list(t['ramza_at']) or list(v['cursor_end']) != list(t['cursor_end']):
         f.append('%s: the cursor ended on %s / Ramza on %s, the target %s / %s: a key press was lost?'
                  % (n, v['cursor_end'], v['ramza_at'], t['cursor_end'], t['ramza_at']))
