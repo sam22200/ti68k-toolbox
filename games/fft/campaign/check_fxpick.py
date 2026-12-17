@@ -36,7 +36,8 @@ def engine(path):
         if m not in pools:
             pools[m] = P.pool(m)
         wi, picks, rain, night = P.pick(pools[m], tab, bad, v['weather'], v['scroll'], P.seed_of(v['design'], m),
-                                        v['original'], own, None, v['moment'], P.night_map(m))
+                                        v['original'], own, None, v['moment'], P.night_map(m),
+                                        cores=P.fx.cores(m))
         want = [e['fx'] for e in picks]
         drew = 255 if wi is None else wi
         if not want and not rain:
@@ -77,6 +78,8 @@ def main():
         ents = [dict(fx=blk[at0 + 2 + 6 * k], zone=blk[at0 + 3 + 6 * k], at=struct.unpack_from('>H', blk, at0 + 4 + 6 * k)[0],
                      cost=blk[at0 + 6 + 6 * k], weight=blk[at0 + 7 + 6 * k]) for k in range(blk[at0])]
         assert [e['fx'] for e in ents] == [e['fx'] for e in pool]
+        cores = P.fx.cores(m)            # the wide water's cores, in the block's pad byte
+        assert blk[at0 + 1] == cores and all(P.fx.core_ok(m, cat[e['fx']]) for e in ents)
         for carried in (None, set(rnd.sample(range(len(cat)), 30))):
             lines = [(w, sc, rnd.randrange(65536), orig, mo) for w in range(9) for sc in range(3) for orig in (0, 2, 3)
                      for mo in range(3) for _ in range(4 if mo else 12)]
@@ -84,7 +87,8 @@ def main():
             res = subprocess.run([exe, out / 'b.bin', arg], input=''.join('%d %d %d %d %d\n' % x for x in lines),
                                  capture_output=True, text=True, check=True).stdout.splitlines()
             for (w, sc, seed, orig, mo), got in zip(lines, res):
-                wi, picks, rain, night = P.pick(ents, tab, bad, w, sc, seed, orig, own, carried, mo, bool(blk[1] & 0x40))
+                wi, picks, rain, night = P.pick(ents, tab, bad, w, sc, seed, orig, own, carried, mo, bool(blk[1] & 0x40),
+                                                cores=blk[at0 + 1])
                 want = '%d %d %d' % (255 if wi is None else wi, rain, night) + ''.join(' %d:%d:%d' % (e['fx'], e['zone'], e['at']) for e in picks)
                 cases += 1
                 if not mo and not nmap and w != 2 and not P.night_map(m):
@@ -105,7 +109,8 @@ def main():
                       and night == (mo == 2 if mo else nmap or P.night_map(m) or (w != 2 and night))
                       and not (night and wi == P.SUN and w != 2)
                       and all(tab[e['fx']][1] >> 6 != (1 if night else 2) for e in picks)
-                      and (carried is None or all(e['fx'] in carried for e in picks)))
+                      and (carried is None or all(e['fx'] in carried for e in picks))
+                      and (not cores or sum(cat[e['fx']] in P.fx.CORE for e in picks) <= cores))
                 if not ok:
                     fails += 1
                     if fails < 6:
@@ -123,7 +128,7 @@ def main():
                                  capture_output=True, text=True, check=True).stdout.splitlines()
             for (w, sc, seed, orig, mo), got in zip(lines, res):
                 wi, picks, rain, night = P.pick(ents, tab, bad, w, sc, seed, orig, own, None, mo, bool(blk[1] & 0x40),
-                                                None, ram, zb)
+                                                None, ram, zb, cores=blk[at0 + 1])
                 want = '%d %d %d' % (255 if wi is None else wi, rain, night) + ''.join(' %d:%d:%d' % (e['fx'], e['zone'], e['at']) for e in picks)
                 cases += 1; ram_cases += 1
                 ok = got == want and (not picks or P.ram_fits(picks, ram, zb))

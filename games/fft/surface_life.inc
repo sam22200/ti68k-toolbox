@@ -67,27 +67,43 @@ static void fx_striders(Surf *s, u16 t, u8 every)
 // the water; uncut, the asm rows) -- every bank anchor, cut by its tiles, was 557k a frame on
 // Gariland, whose canals are all bank. Each clump's four frames are a sway cycle in which every
 // stem has its own phase (surface_fx.py REED), each clump on its own phase too.
+// The clumps are chosen once a view (orientation, anchors kept so far, caller): the shore count,
+// the hashes and the divisions were ~6k a frame on Orbonne (2026-12-16), the same every frame.
+#define REED_MAX 10                      // most 10 (the callers' one clump an anchor)
+static struct { u8 k, id, ph; s8 dx, dy; } reed[REED_MAX];   // ph: 0xFF a still clump
+static u8 reed_n, reed_rot = 0xFF, reed_np, reed_key;
 static void fx_reeds(Surf *s, u16 t, u8 live, u8 two, u8 most)
 {
-    u8 k, j, nb = 0, drawn = 0, tc = surf_tc, p;
+    u8 k, j, tc = surf_tc, rk = (u8)(most | live << 4 | two << 7);
     u16 ts = (u16)(t / 15);
-    for (k = 0; k < WN; k++) nb = (u8)(nb + SURF_SHORE(k));
-    p = (u8)(nb <= most ? 255 : (u16)most * 255 / nb);
-    surf_tc = 0;
-    for (k = 0; k < WN && drawn < most; k++) {
-        u16 h;
-        if (!SURF_SHORE(k)) continue;
-        h = surf_mix((u16)(k * 61u + s->rot * 17u + 5));
-        if ((u8)h > p) continue;
-        drawn++;
-        if (!NEAR_SCREEN(WX(k), WY(k))) continue;
-        for (j = 0; j <= two; j++) {
-            u16 hj = j ? surf_mix(h) : h;
-            u8 n = (u8)(hj >> 8), f = 0;
-            s16 x = (s16)(WX(k) + (s16)(n * 5 % 13) - 6), y = (s16)(WY(k) + (s16)(n * 3 % 5) - 2);
-            if (n % live == 0) f = (u8)((ts + (hj >> 4)) & 3);
-            surf_spr((u8)(SHP_REED + 4 * (n & 3) + f), x, y, RT_NULL);
+    if (reed_rot != s->rot || reed_np != s->npts || reed_key != rk) {
+        u8 nb = 0, drawn = 0, p;
+        reed_rot = s->rot; reed_np = s->npts; reed_key = rk; reed_n = 0;
+        for (k = 0; k < WN; k++) nb = (u8)(nb + SURF_SHORE(k));
+        p = (u8)(nb <= most ? 255 : (u16)most * 255 / nb);
+        for (k = 0; k < WN && drawn < most; k++) {
+            u16 h;
+            if (!SURF_SHORE(k)) continue;
+            h = surf_mix((u16)(k * 61u + s->rot * 17u + 5));
+            if ((u8)h > p) continue;
+            drawn++;
+            for (j = 0; j <= two && reed_n < REED_MAX; j++) {
+                u16 hj = j ? surf_mix(h) : h;
+                u8 n = (u8)(hj >> 8);
+                reed[reed_n].k = k; reed[reed_n].id = (u8)(SHP_REED + 4 * (n & 3));
+                reed[reed_n].dx = (s8)(n * 5 % 13 - 6); reed[reed_n].dy = (s8)(n * 3 % 5 - 2);
+                reed[reed_n].ph = n % live == 0 ? (u8)((hj >> 4) & 3) : 0xFF;
+                reed_n++;
+            }
         }
+    }
+    surf_tc = 0;
+    for (j = 0; j < reed_n; j++) {
+        s16 x, y;
+        k = reed[j].k; x = WX(k); y = WY(k);
+        if (!NEAR_SCREEN(x, y)) continue;
+        surf_spr((u8)(reed[j].id + (reed[j].ph == 0xFF ? 0 : (u8)((ts + reed[j].ph) & 3))),
+                 (s16)(x + reed[j].dx), (s16)(y + reed[j].dy), RT_NULL);
     }
     surf_tc = tc;
 }
@@ -100,8 +116,8 @@ static u8 frog_a, frog_b, frog_rot = 0xFF, frog_n;   // its anchors, chosen once
 static void frog_pick(Surf *s)
 {
     u8 k, best = 0, bn = 0;
-    for (k = 0; k < WN && k < s->nwt; k++)   // the open-water anchor with the most neighbours
-        if (!SURF_SHORE(k) && s->wt[k].nn >= bn) { best = k; bn = s->wt[k].nn; }
+    for (k = 0; k < WNC && k < s->nwt; k++)   // the wide water's open anchor with the most neighbours
+        if ((u8)(s->wt[k].nn + (SURF_SHORE(k) ? 0 : 16)) >= bn) { best = k; bn = (u8)(s->wt[k].nn + (SURF_SHORE(k) ? 0 : 16)); }
     frog_a = best; frog_b = best;
     {
         const SurfTile *a = &s->wt[best];
@@ -109,7 +125,7 @@ static void frog_pick(Surf *s)
         for (k = 0; k < a->nn; k++) {        // b: its farthest neighbour, in open water if it can
             u8 q = a->nb[k];
             s16 d;
-            if (q >= WN) continue;
+            if (q >= WNC) continue;
             d = (s16)(ABS16(WX(q) - WX(best)) / 2 + ABS16(WY(q) - WY(best)) + (SURF_SHORE(q) ? 0 : 8));
             if (d > far) { far = d; frog_b = q; }
         }
@@ -120,6 +136,7 @@ static void fx_frog(Surf *s, u16 t)
     s16 ax, ay, bx, by, ex, ey, cx, cy, x, y, vx = 0, vy = 0;
     u8 i, marsh = 0, mode, id;
     t = (u16)(t % 120);
+    if (!WNC) return;
     if (frog_rot != s->rot || frog_n != s->npts) { frog_rot = s->rot; frog_n = s->npts; frog_pick(s); }
     if (!NEAR_SCREEN(WX(frog_a), WY(frog_a))) return;
     for (i = 0; i < s->n; i++) marsh |= s->fx[i] == SURF_56;
@@ -151,8 +168,12 @@ static void fx_frog(Surf *s, u16 t)
     }
     if (mode == 2) {                     // the wake: a V of dashes behind, the ground 2:1
         s16 hx = (s16)-vx, hy = (s16)(-vy * 2), n = (s16)(ABS16(hx) + ABS16(hy)), k;
-        if (n) {
-            SURF_CT1(frog_a);
+        if (n) {                         // cut by the tiles under the V (it crosses tile edges)
+            if (surf_tc) {
+                s16 ux = (s16)(hx * 14 / n), uy = (s16)(hy * 7 / n), r = 8;
+                surf_ct_box(s, (s16)(x + (ux < 0 ? ux : 0) - r + st.camx), (s16)(x + (ux > 0 ? ux : 0) + r + st.camx),
+                            (s16)(y + (uy < 0 ? uy : 0) - r + st.camy), (s16)(y + (uy > 0 ? uy : 0) + r + 1 + st.camy));
+            }
             for (k = 4; k < 15; k += 2) {
                 s16 px = (s16)(hx * k / n), py = (s16)(hy * k / n), qx = (s16)(-py * 12 / 25), qy = (s16)(px * 12 / 25);
                 u8 v = (u8)(k < 9 ? 0 : 1);
@@ -246,10 +267,10 @@ static void fx_sun(Surf *s, u16 t)
 {
     u8 k, best = 0xFF;
     s16 bd = 0x7FFF, cx, cy, r;
-    for (k = 0; k < WN; k++) {
-        s16 x = WX(k), y = WY(k), d;
+    for (k = 0; k < WNC; k++) {          // the wide water's (user 2026-12-16), the most surrounded
+        s16 x = WX(k), y = WY(k), d;     // first (the largest stretch: studio/effects.py CORE_MIN)
         if ((u16)x >= RT_W || (u16)y >= RT_H) continue;
-        d = (s16)(ABS16(x - RT_W / 2) / 2 + y);
+        d = (s16)(ABS16(x - RT_W / 2) / 2 + y - 16 * s->wt[k].nn);
         if (d < bd) { bd = d; best = k; }
     }
     if (best == 0xFF) return;
@@ -361,8 +382,8 @@ static void fx_branch(Surf *s, u16 t)
 // to nine, dithered in their last third; 36b's anchors also bubble -- new6.py wisps, hot_spots
 static void fx_wisps(Surf *s, u16 t, u8 every, u8 life, u8 spots)
 {
-    u8 k;
-    EACH_W(k, EV(every)) {
+    u8 k, n = spots ? WNC : WN;          // (36b a core: the wide water's anchors)
+    for (k = 0; k < n; k = (u8)(k + EV(every))) if (NEAR_SCREEN(WX(k), WY(k))) {
         u16 age = (u16)((t + k * 29) % life), ln = (u16)(3 + age / 6), j;
         s16 cx = (s16)(WX(k) + (s16)(k * 5 % 9) - 4), cy = (s16)(WY(k) + (s16)(k * 3 % 5) - 2);
         u8 sw = (u8)(k * 37);

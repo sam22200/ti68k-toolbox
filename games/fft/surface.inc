@@ -101,6 +101,7 @@ typedef char surf_door_want[SURF_DOOR_WANT == SURF_WANT ? 1 : -1];
 #ifndef SURF_HAS_SHORE
 #define SURF_HAS_SHORE (SURF_USE(SURF_55) || SURF_USE(SURF_55B) || SURF_USE(SURF_56))   // the anchors' bank bits
 #endif
+#define SURF_CORE(fx) SURF_PICK_CORE(fx)   // drawn on the wide water only (studio/effects.py CORE; surface_pick.h)
 #ifndef SURF_HAS_FALLS
 #define SURF_HAS_FALLS (SURF_USE(SURF_59C) || SURF_USE(SURF_59E))   // the map's falls block (zone 4)
 #endif
@@ -179,8 +180,9 @@ typedef struct {
     u16 nwt, cap, wi;                    // water tiles kept, room, next node to look at
     u16 t;                               // the effects' clock (frames drawn)
     s16 camx, camy, zx, zy, lx, ly;      // planes' windows; last frame's camera
-    u8 npts, nzpts[3];
+    u8 npts, nwide, core, pass, nzpts[3]; // water anchors (the wide ones first: nwide; a core in the set; surf_tiles' pass), zone anchors
     u32 shore[SURF_PTS / 32];            // water anchors on a tile at the bank (a dry or no neighbour)
+    u8 wide[32];                         // map tiles held by a 2x2 of water, a bit each (surf_wides)
     s16 pts[SURF_PTS][2];                // water anchors: the tiles' top centres (scene x, y)
     s16 (*zpts[3])[2];                   // zone anchors, spread over the zone: SURF_PTS each in the
                                          // block, only for the zones whose anchors are wanted (zpneed)
@@ -408,6 +410,25 @@ static void surf_falls_init(struct SurfFalls_ *f, const u8 *src, const u16 *cap,
 // The battle's effects: the descriptor's block, or the DEBUG page's; the block allocated
 // only when there is one (planes for what they read). 0: none, or no RAM (they stay off).
 static void surf_heights(void);
+// Wide water (user 2026-12-16, studio/effects.py wide): the map tiles held by a 2x2 of water,
+// a bit each, made once when the set has a core (cold: setup code, no heap; surf_tiles reads the
+// bits). Each 2x2 read from its corner tile, its four tiles marked when all are water. Made by
+// surf_begin only: surf_link's set is a subset, its cores fewer (s->core then says so).
+static void __attribute__((noinline)) surf_wides(Surf *s)
+{
+    u16 i, q[4];
+    u8 j;
+    if (!s->core) return;
+    for (i = 0; i < MAP_N; i++) {
+        q[0] = i;
+        q[1] = node_at((s16)(TILE_X[i] + 1), TILE_Z[i], 0);
+        q[2] = node_at(TILE_X[i], (s16)(TILE_Z[i] + 1), 0);
+        q[3] = node_at((s16)(TILE_X[i] + 1), (s16)(TILE_Z[i] + 1), 0);
+        for (j = 0; j < 4 && q[j] < MAP_N && map_tiles[q[j]].water; j++) ;
+        if (j == 4) for (j = 0; j < 4; j++) s->wide[q[j] >> 3] |= (u8)(1 << (q[j] & 7));
+    }
+}
+
 static u8 __attribute__((noinline)) surf_begin(void)
 {
     const u8 *b = RT_NULL, *ffsrc = RT_NULL;
@@ -556,6 +577,8 @@ static u8 __attribute__((noinline)) surf_begin(void)
         memcpy(surf, &s, sizeof s);     // (not `*surf = s`: an image cannot name memcpy)
         surf->need = need; surf->bytes = bytes;
         surf->rot = surf->zrot = 0xFF; surf->cap = nw;
+        for (i = 0; i < surf->n; i++) surf->core |= SURF_CORE(surf->fx[i]);   // (surf_link: again)
+        surf_wides(surf);
         if (lend) {
             surf->lent = surf->lmax = lend; surf->wt = (SurfTile *)SURF_AC[surf_take(lend)];
             if (nw > (u16)lend * UNIT_FB / sizeof(SurfTile)) surf->cap = (u16)lend * UNIT_FB / sizeof(SurfTile);
@@ -636,17 +659,22 @@ static u8 surf_tile(u8 rot, u16 i, SurfTile *w)   // its top pixels shown, count
     return n;
 }
 
-// Up to `budget` tiles of the orientation's water made; 1 once they all are.
+// Up to `budget` tiles of the orientation's water made; 1 once they all are. Two passes over
+// the map when the set has a core (surf_link): the wide tiles first (surf_wides' bits), so
+// anchors 0..nwide-1 are the wide water's and a core effect walks those only (surface_fx.inc
+// WNC); one pass otherwise.
 static u8 surf_tiles(u8 rot, s16 budget)
 {
     Surf *s = surf;
     if (s->rot != rot) {
-        s->rot = rot; s->wi = 0; s->nwt = 0; s->npts = 0; s->wet_ok = s->near_ok = 0;
+        s->rot = rot; s->wi = 0; s->pass = 0; s->nwt = 0; s->npts = 0; s->nwide = 0; s->wet_ok = s->near_ok = 0;
         if (s->lent < s->lmax) { s->wt = (SurfTile *)SURF_AC[surf_take(s->lmax)]; s->lent = s->lmax; }   // room for any view
     }
+    for (;; s->pass = 1, s->nwide = s->npts, s->wi = 0) {   // (the wide pass done: the others)
     while (s->wi < MAP_N) {
         u16 i = s->wi;
         if (map_tiles[i].water && s->nwt < s->cap) {
+            if (s->core && (s->wide[i >> 3] >> (i & 7) & 1) == s->pass) { s->wi++; continue; }   // not this pass's
             if (budget <= 0) return 0;
             if (surf_tile(rot, i, &s->wt[s->nwt]) < SURF_TILE_MIN) {   // hidden: out
                 budget -= SURF_TILE_K; W->left -= SURF_TILE_K; s->wi++; continue;
@@ -677,6 +705,8 @@ static u8 surf_tiles(u8 rot, s16 budget)
             s->nwt++; budget -= SURF_TILE_K; W->left -= SURF_TILE_K;
         }
         s->wi++;
+    }
+    if (s->pass || !s->core) break;
     }
     if (s->lent) {                       // the view's tiles made: the entries they leave go back
         u8 need = (u8)(((u16)s->nwt * sizeof(SurfTile) + UNIT_FB - 1) / UNIT_FB);
@@ -1460,7 +1490,8 @@ static void __attribute__((noinline)) surf_link(void)
     }
     s->n = j;
     s->linked = 1;
-    for (i = 0; i < j; i++) { s->nd[i] = surf_needs(s->fx[i]); s->kc[i] = surf_costs[s->fx[i]]; s->kp[i] = surf_pcosts[s->fx[i]]; }
+    s->core = 0;
+    for (i = 0; i < j; i++) { s->nd[i] = surf_needs(s->fx[i]); s->kc[i] = surf_costs[s->fx[i]]; s->kp[i] = surf_pcosts[s->fx[i]]; s->core |= SURF_CORE(s->fx[i]); }
     // a part only the left-out effects needed gives its RAM back (and its hooks: op 1); a
     // layer left with nothing to draw gives everything back (the door frees the image)
     for (k = 0; k < SURF_WANT; k++) if (surf_box.blk[k]) {

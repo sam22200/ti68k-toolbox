@@ -69,9 +69,11 @@ static u8 surf_lvl_ok(u8 f, u8 scroll)   // the scroll option against an effect'
 }
 
 // the candidates: fx, zone, at (u16), cost, weight (0: drawn only under a forced weather);
-// 6 bytes each after a count and a pad
+// 6 bytes each after a count and the cores the map's wide water carries (studio/effects.py
+// cores: 0 no rule, the pool then holds no core-only effect)
 #define SP_E(b, k) ((b) + 6 + 4 * (b)[0] + 2 + 6 * (k))
 #define SP_N(b) ((b)[1] & 0x80 ? (b)[6 + 4 * (b)[0]] : 0)
+#define SP_CORES(b) ((b)[6 + 4 * (b)[0] + 1])
 
 // The set pk[0..np) and candidate c installs whole in r->avail (fxpick.ram_fits): the Surf block
 // as surf_begin makes it, then each part as the door copies it, each block with its header, the
@@ -116,8 +118,9 @@ static u8 surf_ram_fits(const u8 *b, const u8 *pk, u8 np, u8 c, const SurfPickRa
 static u8 surf_choose(const u8 *b, const u8 *cand, u8 nc, const u8 *pk, u8 np, const u8 *used,
                       u8 total, u8 limit, u8 scroll, u8 wbit, u8 mode, const SurfPickRam *ram)
 {
-    u8 ok[sizeof SURF_PICK_W], no = 0, j, q, t;   // (a pool holds each catalogue effect once at most)
+    u8 ok[sizeof SURF_PICK_W], no = 0, j, q, t, nk = 0;   // (a pool holds each catalogue effect once at most)
     u16 sum = 0, r, x;
+    for (q = 0; q < np; q++) nk += SURF_PICK_CORE(SP_E(b, pk[q])[0]);   // the cores drawn
     for (j = 0; j < nc; j++) {
         const u8 *e = SP_E(b, cand[j]);
         u8 fx = e[0], f = SURF_PICK_F[fx], s = (u8)(f & 7) < 2 ? 0 : (u8)(f & 7), fits = 1;
@@ -130,6 +133,7 @@ static u8 surf_choose(const u8 *b, const u8 *cand, u8 nc, const u8 *pk, u8 np, c
                     || (SURF_PICK_BAD[t][1] == p[0] && SURF_PICK_BAD[t][0] == fx)) fits = 0;
             if (scroll == 1 && e[4] && p[4]) fits = 0;   // scroll OK: one drawn effect
         }
+        if (SP_CORES(b) && SURF_PICK_CORE(fx) && nk >= SP_CORES(b)) fits = 0;   // the wide water's cores
         if (!fits || (mode == 2 && ((f >> 5 & 1) || !e[4])) || (mode == 3 && !SURF_PICK_MOVES(fx))) continue;
         if (ram && ram->avail && !surf_ram_fits(b, pk, np, cand[j], ram)) continue;
         ok[no++] = cand[j];

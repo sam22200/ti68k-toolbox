@@ -15,6 +15,12 @@ start (`SURFACE_FX.md` "Base and parts"): the light `fx-ti` gives the base's and
 effects' parts' RAM (`fxpick.parts()`, read from the last build), and the RAM decides at
 battle start which of the draw's effects come in (`check_fx_limits.py --each` measures each
 one at the limits).
+- **Cores** (user 2026-12-16): `effects.CORE` need open water. `effects.wide(m)` finds the
+  wide tiles (inside a 2x2 of water) and their stretches, and `cores(m)` gives the map's
+  capacity: 1 per stretch from 4 tiles, 2 from 16, 3 from 36. `core_ok` drops a
+  `CORE_ONLY` effect from the pool on a map whose stretches are too small (the sun needs
+  9), and `fxpick.pick(cores=)` caps the cores of a set. Details: `SURFACE_FX.md`
+  "Wide water: the cores".
 - **Eau** (`fx_water`, effect ids) and **Météo** (`fx_weather`, `{id, zone}` with zone
   all / low / high, or `{id, tiles}` for chimney smoke): the terrain effects are weather,
   and they are placed in a zone, not spread everywhere. The Météo menu also holds the

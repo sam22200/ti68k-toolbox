@@ -190,7 +190,7 @@ def pool(m):
         if i not in p[menu] and i not in forced and (i not in mine or i in bad):
             continue
         if menu == 'fx_water':
-            if not (anim and s['water'] > 0):
+            if not (anim and s['water'] > 0) or not fx.core_ok(m, i):   # a core: its wide water
                 continue
             c, place = fx.cost(m, [i], [], True)['total'], None
         else:
@@ -382,15 +382,16 @@ def ram_bytes(set_, r, zbits=(True, True, True)):
 
 
 def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), carried=None, moment=0,
-         night_map=False, straight=None, ram=None, zbits=(True, True, True)):
+         night_map=False, straight=None, ram=None, zbits=(True, True, True), cores=0):
     """The engine's draw (surface.inc surf_pick), on a pool's entries (each with fx, cost,
     weight). `weather` the option (0 auto, else 1 + a WEATHERS index), `scroll` the option,
     `seed` the draw, `original` the scenario's weather byte (2 rain, 3-4 storm: kept), `moment`
     the option (0 auto, 1 day, 2 night), `night_map` a night battle (always night on auto).
     `own` the catalogue numbers of OWN_RAIN, `carried` those the build holds (None: all), `ram`
     the RAM rule's model (ram_model; None or avail 0: no rule; the entries then need their zone),
-    `zbits` which zones the block has bits for. Returns (the weather index or None, [entries],
-    rain.inc on, by night)."""
+    `zbits` which zones the block has bits for, `cores` the core effects the map's wide water
+    carries (effects.cores; 0: no rule, the pool holds no core-only effect then). Returns (the
+    weather index or None, [entries], rain.inc on, by night)."""
     rng = Rng(seed)
     if straight is None:
         straight = catalogue().index(STRAIGHT_RAIN)
@@ -398,6 +399,7 @@ def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), car
         original = 0                     # Storm on Orbonne kept its rain and left 66b out)
     elif original >= 2:                  # the scenario's weather is a forced one (user 2026-12-14)
         weather = 1 + (RAIN if original == 2 else STORM)
+    core = {catalogue().index(i) for i in fx.CORE}
     if carried is not None:              # the build holds only these (surface_pick.inc SURF_CARRIED)
         entries = [e for e in entries if e['fx'] in carried]
 
@@ -452,6 +454,9 @@ def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), car
             return False
         # the set with it installs whole in the battle's RAM (user 2026-12-15)
         if ram and ram['avail'] and not ram_fits(picks + [e], ram, zbits):
+            return False
+        # no more cores than the wide water carries (user 2026-12-16, effects.CORE)
+        if cores and e['fx'] in core and sum(p['fx'] in core for p in picks) >= cores:
             return False
         return True
 
@@ -522,6 +527,6 @@ def draw(m, weather=0, scroll=0, seed=0, original=0, entries=None, moment=0):
     entries = pool(m) if entries is None else entries
     cat = catalogue()
     w, picks, rain, night = pick(entries, table(), set(forbidden()), weather, scroll, seed, original,
-                                 {cat.index(i) for i in OWN_RAIN}, None, moment, night_map(m))
+                                 {cat.index(i) for i in OWN_RAIN}, None, moment, night_map(m), cores=fx.cores(m))
     return (w, [e['id'] for e in picks if e['place'] is None], [e['place'] for e in picks if e['place'] is not None],
             rain, night)

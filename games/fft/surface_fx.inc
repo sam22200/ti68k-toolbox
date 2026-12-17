@@ -314,12 +314,9 @@ static u8 surf_tb(const SurfTile *t, s16 x, s16 y)
     r = (u16)(y - (t->y - st.camy)); d = (u16)(x - (t->x - st.camx));
     return (u8)(r < t->rows && d < 32 && (t->m[r] >> (31 - d) & 1));
 }
-// every water tile whose top's box meets shape id's at screen (x, y), SURF_CTN at most
-static void surf_ct_under(const Surf *s, u8 id, s16 x, s16 y)
+// every water tile whose top's box meets the world box x0..x1, y0..y1-1, SURF_CTN at most
+static void surf_ct_box(const Surf *s, s16 x0, s16 x1, s16 y0, s16 y1)
 {
-    const SurfShape *p = &SURF_SHAPES[id];
-    s16 x0 = (s16)(x + p->lo + st.camx), x1 = (s16)(x + p->hi + st.camx);
-    s16 y0 = (s16)(y + p->y0 + st.camy), y1 = (s16)(y0 + p->h);
     const SurfTile *t = s->wt, *e = t + s->nwt;
     surf_cn = 0;
     for (; t < e; t++)
@@ -327,6 +324,13 @@ static void surf_ct_under(const Surf *s, u8 id, s16 x, s16 y)
             surf_ct[surf_cn++] = t;
             if (surf_cn == SURF_CTN) return;
         }
+}
+// ...the box of shape id at screen (x, y)
+static void surf_ct_under(const Surf *s, u8 id, s16 x, s16 y)
+{
+    const SurfShape *p = &SURF_SHAPES[id];
+    s16 y0 = (s16)(y + p->y0 + st.camy);
+    surf_ct_box(s, (s16)(x + p->lo + st.camx), (s16)(x + p->hi + st.camx), y0, (s16)(y0 + p->h));
 }
 // the tiles of anchor k's neighbourhood (SurfTile.nb) whose top's box meets shape id's at
 // screen (x, y), SURF_CTN at most
@@ -523,7 +527,7 @@ static void __attribute__((noinline)) surf_plot(s16 x, s16 y, u8 v, const u8 *ma
     u8 *l, *d, b;
     if ((u16)x >= RT_W || (u16)y >= RT_H) return;
     b = (u8)(0x80 >> (x & 7));
-    if (surf_tc) { if (!surf_tb(surf_ct[0], x, y)) return; }   // (an anchor's point: SURF_CT1)
+    if (surf_tc) { u8 i = 0; do if (i >= surf_cn) return; while (!surf_tb(surf_ct[i++], x, y)); }   // (surf_ct's tiles)
     else if (mask && !(mask[(u16)y * SURF_PB + (x >> 3)] & b)) return;
     l = (u8 *)rt_light + SURF_SC_ROW(y) + (x >> 3); d = (u8 *)rt_dark + SURF_SC_ROW(y) + (x >> 3);
     if (v & 1) *l |= b; else *l &= (u8)~b;
@@ -747,6 +751,10 @@ static const u32 SCALE_A = 0xC3C3C3C3UL, SCALE_B = 0x87878787UL;
 #define ZY(z, k) ((s16)(s->zpts[z][k][1] - st.camy))
 #define NEAR_SCREEN(x, y) ((u16)((x) + 40) < RT_W + 80 && (u16)((y) + 40) < RT_H + 80)
 #define EACH_W(k, every) for (k = 0; k < WN; k = (u8)(k + (every))) if (NEAR_SCREEN(WX(k), WY(k)))
+// a core effect (surface.inc SURF_CORE: the sun, the moon's column, herbs, pads...) walks the wide
+// water's anchors only, the first nwide (surf_tiles; user 2026-12-16: none on a one-tile canal)
+#define WNC (s->nwide)
+#define EACH_WC(k, every) for (k = 0; k < WNC; k = (u8)(k + (every))) if (NEAR_SCREEN(WX(k), WY(k)))
 #define EACH_Z(z, k, every) for (k = 0; k < ZN(z); k = (u8)(k + (every))) if (NEAR_SCREEN(ZX(z, k), ZY(z, k)))
 
 static void fx_scales(Surf *s, u16 t, u16 slide, u8 two)
@@ -778,12 +786,13 @@ static void fx_rings(Surf *s, u16 t, u8 every, u8 spacing, u8 period, u8 life, u
 // points as the divisions for every t (checked exhaustively on the PC, 2026-12-16: 44M
 // drawing anchors, 0 differ); an anchor whose cross is off the screen is skipped. The walk
 // and the pixels are one 68000 loop (surface_sparks.inc).
-static void fx_sparkle(Surf *s, u16 t, u8 every, u8 life, u8 cross)
+static void fx_sparkle(Surf *s, u16 t, u8 every, u8 life, u8 cross, u8 n)   // n: WN, or WNC (18's points)
 {
     u16 b = (u16)(t / life), h = (u16)(b * 13), d = (u16)(7 * every), k = 0;
     SurfSpkFr fr;
     while (h % every) { h = (u16)(h + 7); k++; }
-    fr.end = &s->pts[WN]; fr.pstep = (u16)(every * 4); fr.d = d;
+    if (k >= n) return;
+    fr.end = &s->pts[n]; fr.pstep = (u16)(every * 4); fr.d = d;
     fr.tstep1 = surf_tc ? (u16)sizeof (SurfTile) : 0; fr.tstep = (u16)(every * fr.tstep1);
     fr.dm9 = (u16)(d % 9); fr.dq = (u16)(d >> 3); fr.dr = (u16)(d & 7);
     fr.star = (u16)(t % life < cross); fr.every = every; fr.pad = 0;
@@ -808,26 +817,29 @@ static void fx_stars(Surf *s, u16 t, u8 every)
 // by y, whatever the long. (Drawn only on a still camera with the plane: SN_WET, no SN_PAN.)
 static void fx_moon(Surf *s, u16 t)
 {
-    s16 y, c0 = RT_W / 2, best = 0x7FFF, mx;
+    s16 y, c0 = RT_W / 2, best = 0x7FFF, mx, top = 0x7FFF, bot = -0x7FFF, wy0, wy1;
     u16 t4 = (u16)(t / 4);
     s32 sum = 0;
     u8 k;
-    if (!WN) return;
-    for (k = 0; k < WN; k++) sum += s->pts[k][0];
-    mx = (s16)(sum / WN);                // (once a frame, WN anchors: no division in a loop)
-    for (k = 0; k < WN; k++) {
+    if (!WNC) return;                    // the column on the wide water only (user 2026-12-16):
+    for (k = 0; k < WNC; k++) sum += s->pts[k][0];   // its anchors' middle, its rows' span
+    mx = (s16)(sum / WNC);               // (once a frame, WNC anchors: no division in a loop)
+    for (k = 0; k < WNC; k++) {
         s16 d = (s16)(s->pts[k][0] - mx);
         if (d < 0) d = (s16)-d;
         if (d < best) { best = d; c0 = WX(k); }
+        if (WY(k) - 6 < top) top = (s16)(WY(k) - 6);
+        if (WY(k) + 8 > bot) bot = (s16)(WY(k) + 8);
     }
     if (c0 < -16 || c0 >= RT_W + 16) return;   // the column is off screen
+    wy0 = top > s->wy0 ? top : s->wy0; wy1 = bot < s->wy1 ? bot : s->wy1;
 #ifdef __m68k__
     {   // THE COLUMN IN 68000 (2026-12-15): a row's centre, half-width, span and noise word in
         // registers, its one or two longs whitened on the water; rows two apart, pointers stepped
         struct { s16 c0, t, wy0, nc, end; } q;
-        s16 ys = (s16)(s->wy0 & ~1), ye = (s16)(s->wy1 < RT_H ? s->wy1 : RT_H);
+        s16 ys = (s16)(wy0 < 0 ? 0 : wy0 & ~1), ye = (s16)(wy1 < RT_H ? wy1 : RT_H);
         if (ys >= ye) return;
-        q.c0 = c0; q.t = (s16)t; q.wy0 = s->wy0; q.nc = (s16)(st.camy + t4); q.end = ye;
+        q.c0 = c0; q.t = (s16)t; q.wy0 = wy0; q.nc = (s16)(st.camy + t4); q.end = ye;
         {
             register const u8 *a0 asm("%a0") = s->wet + (u16)ys * SURF_PB;
             register u8 *a1 asm("%a1") = (u8 *)rt_light + SURF_SC_ROW(ys);
@@ -860,8 +872,8 @@ static void fx_moon(Surf *s, u16 t)
         return;
     }
 #endif
-    for (y = (s16)(s->wy0 & ~1); y < s->wy1 && y < RT_H; y += 2) {
-        s16 c = (s16)(c0 + (SURF_SIN[(u8)(y * 4 + t) & 63] >> 6)), hw = (s16)(2 + (y - s->wy0) / 8);
+    for (y = (s16)(wy0 & ~1); y < wy1 && y < RT_H; y += 2) {
+        s16 c = (s16)(c0 + (SURF_SIN[(u8)(y * 4 + t) & 63] >> 6)), hw = (s16)(2 + (y - wy0) / 8);
         s16 x0 = (s16)(c - hw), x1 = (s16)(c + hw);
         u32 bits;
         const PlaneWord *mk;
@@ -917,9 +929,9 @@ static void fx_bubbles(Surf *s, u16 t)
 static void fx_fish(Surf *s, u16 t)
 {
     u8 k;
-    EACH_W(k, 7) {
+    EACH_WC(k, 7) {
         u16 u = (u16)(t + k * 41), seg = (u16)(u / 96 % 4), f = u % 96;
-        u8 a = (u8)((k + (seg < 2 ? seg : 4 - seg)) % WN), b = (u8)((k + (seg < 2 ? seg + 1 : 3 - seg)) % WN);
+        u8 a = (u8)((k + (seg < 2 ? seg : 4 - seg)) % WNC), b = (u8)((k + (seg < 2 ? seg + 1 : 3 - seg)) % WNC);
         s16 x0 = WX(a), y0 = WY(a), x1 = WX(b), y1 = WY(b), x, y;
         if (f > 64) f = 64;
         x = (s16)(x0 + (s16)((s16)(x1 - x0) * (s16)f / 64));
@@ -970,15 +982,15 @@ static void fx_rain(Surf *s, u16 t, u8 every, u8 slow)
 static void fx_pads(Surf *s, u16 t)
 {
     u8 k;
-    EACH_W(k, 5) SURF_CT1(k), surf_spr(SHP_PAD, (s16)(WX(k) + (((t + k * 17) / 30) & 1)), WY(k), s->wet);
+    EACH_WC(k, 5) SURF_CT1(k), surf_spr(SHP_PAD, (s16)(WX(k) + (((t + k * 17) / 30) & 1)), WY(k), s->wet);
 }
-static void fx_steam(Surf *s, u16 t, u8 every)
+static void fx_steam(Surf *s, u16 t, u8 every, u8 n)   // n: WN, or WNC (36's)
 {
     // column n = 2 k + j: n 7 % 13 and age (t + 9 n) % 56 carried from anchor to anchor (k steps
     // by e), age 3 / 10 as (age 3 205) >> 11 (exact under 1029): no division (2026-12-15)
     u8 k, j, e = EV(every);
     u16 a7 = 0, ag = (u16)(t % 56), d7 = (u16)(14 * e % 13), d9 = (u16)(18 * e % 56);
-    for (k = 0; k < WN; k = (u8)(k + e)) {
+    for (k = 0; k < n; k = (u8)(k + e)) {
         if (NEAR_SCREEN(WX(k), WY(k))) {
             u16 b7 = a7, age = ag;
             for (j = 0; j < 2; j++) {
@@ -997,13 +1009,13 @@ static void fx_steam(Surf *s, u16 t, u8 every)
 static void fx_hot(Surf *s, u16 t)
 {
     u8 k;
-    EACH_W(k, EV(2)) {
+    EACH_WC(k, EV(2)) {
         u16 age = (u16)((t + k * 3) % 30);
         u8 id = (u8)(SHP_HOT + 2 * (age / 10) + (age >= 18));
         SURF_CTN8(k, id, WX(k), WY(k));
         surf_spr(id, WX(k), WY(k), s->wet);
     }
-    fx_steam(s, t, 2);                 // (one anchor in two: 167k -> under 70k, 2026-12-15)
+    fx_steam(s, t, 2, WNC);            // (one anchor in two: 167k -> under 70k, 2026-12-15)
 }
 static void fx_puffs(Surf *s, u16 t)
 {
@@ -1058,7 +1070,7 @@ static void surf_blade(s16 x0, s16 y, u8 ph, const u8 *mask)
 static void fx_algae(Surf *s, u16 t)
 {
     u8 h = (u8)(t / 2), k, a7 = 0, b3 = 0, j;   // n = 2 k + j: n * 7 % 13, n * 3 % 5, h + n * 5
-    for (k = 0; k < WN; k++)
+    for (k = 0; k < WNC; k++)          // (a core: the wide water's anchors)
         for (j = 0; j < 2; j++) {
             if (NEAR_SCREEN(WX(k), WY(k)))
                 surf_blade((s16)(WX(k) + a7 - 6), (s16)(WY(k) + b3), h, s->wet);
@@ -1433,12 +1445,12 @@ static void surf_draw(u8 fx, u8 z, u8 i)
     case SURF_10B: if (SURF_USE(SURF_10B)) { fx_scales(s, t, 0, 0); k_two(s->wet, s->wy0, s->wy1, SURF_CLOUD_W, SURF_CLOUD_G, 0, (u16)(t / 6));} break;
     case SURF_10E: if (SURF_USE(SURF_10E)) { k_tile(s->wet, s->wy0, s->wy1, SURF_CLOUD_W, 0, (u16)(t / 6), OP_DARKEN);} break;
     case SURF_10F: if (SURF_USE(SURF_10F)) { k_dtwo(s->wet, s->wy0, s->wy1, SURF_CLOUD_W, 0, (u16)(t / 6)); fx_moon(s, t);} break;
-    case SURF_15: if (SURF_USE(SURF_15)) { fx_sparkle(s, t, 2, 8, 2);} break;
-    case SURF_15B: if (SURF_USE(SURF_15B)) { fx_sparkle(s, t, 5, 16, 4);} break;
+    case SURF_15: if (SURF_USE(SURF_15)) { fx_sparkle(s, t, 2, 8, 2, WN);} break;
+    case SURF_15B: if (SURF_USE(SURF_15B)) { fx_sparkle(s, t, 5, 16, 4, WN);} break;
     case SURF_17: if (SURF_USE(SURF_17)) { k_dark(s->wet, s->wy0, s->wy1); fx_moon(s, t);} break;
     case SURF_18: if (SURF_USE(SURF_18)) {
         k_rowshift(s->wet, s->wy0, (u8)(s->wy0 + 26 < s->wy1 ? s->wy0 + 26 : s->wy1), 30, (u16)(t >> 1));
-        fx_sparkle(s, t, 2, 8, 2);} break;
+        fx_sparkle(s, t, 2, 8, 2, WNC);} break;
     case SURF_19: if (SURF_USE(SURF_19)) { fx_stars(s, t, 7);} break;
     case SURF_19B: if (SURF_USE(SURF_19B)) { fx_scales(s, 0, (u16)(t >> 3), 1); fx_stars(s, t, 7);} break;
     case SURF_29: if (SURF_USE(SURF_29)) { k_rowshift(s->wet, s->wy0, (u8)(s->wy0 + 22 < s->wy1 ? s->wy0 + 22 : s->wy1), 60, (u16)(t >> 2));} break;
@@ -1453,7 +1465,7 @@ static void surf_draw(u8 fx, u8 z, u8 i)
     case SURF_27: if (SURF_USE(SURF_27)) { fx_rain(s, t, 1, 0);} break;
     case SURF_27B: if (SURF_USE(SURF_27B)) { fx_rain(s, t, 2, 1);} break;
     case SURF_28C: case SURF_28D: if (SURF_USE(SURF_28C) || SURF_USE(SURF_28D)) { fx_pads(s, t);} break;
-    case SURF_33: if (SURF_USE(SURF_33)) { fx_steam(s, t, 1);} break;
+    case SURF_33: if (SURF_USE(SURF_33)) { fx_steam(s, t, 1, WN);} break;
     case SURF_34: if (SURF_USE(SURF_34)) { k_rowshift(s->near, 0, RT_H, 60, (u16)(t >> 1));} break;
     case SURF_35: if (SURF_USE(SURF_35)) { k_tile(s->near, 0, RT_H, SURF_FOG, 0, (u16)(t >> 2), OP_VEIL);} break;
     case SURF_36: if (SURF_USE(SURF_36)) { fx_hot(s, t);} break;

@@ -135,7 +135,7 @@ def expected(m, opt, design, force=None, ram=None, zbits=(True, True, True)):
         return (P.fx.WEATHERS[w] if w is not None else None), [str(i) for i in own], rain
     w, picks, rain, _ = P.pick(P.pool(m), P.table(), set(P.forbidden()), opt & 15, opt >> 4 & 3, P.seed_of(design, m),
                                orig, {cat.index(i) for i in P.OWN_RAIN}, None, opt >> 6, P.night_map(m),
-                               None, ram, zbits)
+                               None, ram, zbits, cores=P.fx.cores(m))
     return (None if w is None else P.fx.WEATHERS[w]), [cat[e['fx']] for e in picks], rain
 
 

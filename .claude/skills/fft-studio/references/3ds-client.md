@@ -25,6 +25,10 @@ when it differs from the PC's (`type=lookset`, `lookkit_wire` = `look.wire`, rea
 `look.from_wire`; `look.snapshot` saves it as one decision, one undo). Any other request
 (undo, a map asked for, a note, "▲ Envoyer au PC"…) sends the pending state first, so the
 order holds, and a push from the PC meanwhile keeps the console's look and TI pictures.
+That holds after the snapshot left too, until the PC answers with the same look (or 45 s,
+another map, or a request that changes the look on the PC): a push still on the old
+look no longer replaces what the user just set when they leave the Look page early
+(`st_lp_flying` in `studio_3ds.inc`, 2026-12-16).
 Taps the PC must compute (a non-default palette, a pick) are still grouped by the second
 (`look.step` takes 'contrast+,contrast+,brightness-': one decision, one undo).
 Every Look knob is computed on the console (and in the browser) from the views' kits;
@@ -42,7 +46,9 @@ opens one; X swaps them, C-stick/Y zoom all eight on one centre, the circle pad 
 them together, START recentres); START recentres; A opens the Look page (contrast,
 brightness, wall shadows, colours, materials, style, Contour = the decor's white silhouette, Défaut =
 every knob back, undo/redo; each tap redraws the four TI views on the console at once, from
-the views' look kits, then goes to the PC); the d-pad on the picture steps brightness (left/right) and contrast (up/down);
+the views' look kits, then goes to the PC; its top screen shows the view in force large and the
+three others small in the right column, Y held shows the PS1 views instead, the circle pad
+scrolls as on the picture, user 2026-12-16); the d-pad on the picture steps brightness (left/right) and contrast (up/down);
 B goes back, clears the point or zone, then asks before quitting. Touch: a tap pins a
 point, a stroke outlines a zone (kept open as drawn; the PC reads what it surrounds
 plus the stroke itself), ✎ / 🎤 without either write a note on the whole map.

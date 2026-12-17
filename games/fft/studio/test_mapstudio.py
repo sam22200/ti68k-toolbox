@@ -611,6 +611,8 @@ def main():
         res = dict(at='t', author='user', fails=[], passed=True, seconds=16, ti3ds=dict(rotations=dict(rot=[0, 1, 2, 3, 0])),
                    sizes=dict(real=dict(total=49386), estimate=dict(total=47409), delta_pct=4.2))
         assert trial.headline(res) == '✓ 16 s · 48.2 Ko (+4 %) · 4 orientations'
+        res2 = dict(res, sizes=dict(real=dict(total=60441, ti=55359), estimate=dict(total=43789), delta_pct=38.0))
+        assert trial.headline(res2) == '✓ 16 s · 54.1 Ko sur la TI (+26 % / PACK1) · 4 orientations', 'the map\'s own bytes'
         assert trial.headline(dict(res, fails=['tas : 12 octets'], passed=False)) == '✗ tas : 12 octets'
         # a tall map's window starts above the engine's frame (Zirekile 83: SC_TOP -24): the
         # descriptor stores it as a u16 the engine reads back as s16 (chapter_files.inc)

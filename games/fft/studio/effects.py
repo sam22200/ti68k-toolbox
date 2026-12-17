@@ -291,6 +291,59 @@ def heights(m):
     return h, wet, float(np.percentile(dry, 33)), float(np.percentile(dry, 67))
 
 
+# Wide water (user 2026-12-16: on a one-tile canal, Gariland's, only an effect's surface pattern;
+# its core, the sun, the moon's column, the herbs, the pads, the frog..., only where the water is
+# at least 2x2). A water tile is wide when a 2x2 of water holds it (the engine's anchor test,
+# surface.inc surf_wide); a stretch of wide tiles (4-neighbours) carries cores by its size: one
+# from 4 tiles (2x2, 3x3, 2x5), two from 16 (4x4, 5x5), three from 36 (6x6, 4x9); a canal one
+# tile wide (1x9) carries none. The sun's disc needs a stretch of 9 (3x3, 2x5).
+CORE = ('57', '17', '10f', '12', '28c', '28d', '55', '36', '36b', '24d', '24e', '18')
+CORE_ONLY = ('57', '12', '28c', '28d', '55', '36', '36b', '24d', '24e')   # nothing outside the core
+CORE_MIN = {'57': 9}                     # the stretch a core needs, tiles (else 4)
+CORE_STEPS = (4, 16, 36)                 # the cores a stretch carries: one per step reached
+
+
+def wide(m):
+    """Map m's wide water tiles (a flat mask, the battle's tile order) and the sizes of its wide
+    stretches, the largest first."""
+    import mapstudio as ms
+    g = ms.geometry(m)
+    nx, nz = g['nx'], g['nz']
+    w = np.array([(b[0] & 0x3F) in ms.WATER for b in g['cells'][:nx * nz]], bool).reshape(nz, nx)
+    q = w[:-1, :-1] & w[1:, :-1] & w[:-1, 1:] & w[1:, 1:]       # the 2x2 windows all water
+    wd = np.zeros_like(w)
+    for dz in (0, 1):
+        for dx in (0, 1):
+            wd[dz:dz + nz - 1, dx:dx + nx - 1] |= q
+    seen, sizes = np.zeros_like(wd), []
+    for z0, x0 in zip(*np.nonzero(wd)):
+        if seen[z0, x0]:
+            continue
+        seen[z0, x0], todo, n = True, [(z0, x0)], 0
+        while todo:
+            z, x = todo.pop()
+            n += 1
+            for z1, x1 in ((z + 1, x), (z - 1, x), (z, x + 1), (z, x - 1)):
+                if 0 <= z1 < nz and 0 <= x1 < nx and wd[z1, x1] and not seen[z1, x1]:
+                    seen[z1, x1] = True
+                    todo.append((z1, x1))
+        sizes.append(n)
+    return wd.ravel(), sorted(sizes, reverse=True)
+
+
+def cores(m):
+    """How many core effects map m's wide water carries at once (CORE_STEPS per stretch)."""
+    return sum(sum(n >= s for s in CORE_STEPS) for n in wide(m)[1])
+
+
+def core_ok(m, i):
+    """Effect i may be drawn on map m: no core, or a wide stretch big enough for it."""
+    if str(i) not in CORE_ONLY:
+        return True
+    sizes = wide(m)[1]
+    return bool(sizes) and sizes[0] >= CORE_MIN.get(str(i), CORE_STEPS[0])
+
+
 def screen(m):
     """Pixels in the worst 160x100 window of map m's four views (~1 s, kept per process):
     its water, its dry ground, and the ground of the low and high thirds."""
@@ -924,7 +977,8 @@ def draw(m, n=5, weather=None, seed=0, scroll=None, moment=None):
     out, seen = [], set()
     for k in range(n * 4):
         d = 2 + int(seed) * n + k
-        w, picks, rain, night = P.pick(entries, tab, bad, wopt, sopt, P.seed_of(d, m), 0, own, None, mopt, nmap)
+        w, picks, rain, night = P.pick(entries, tab, bad, wopt, sopt, P.seed_of(d, m), 0, own, None, mopt, nmap,
+                                       cores=cores(m))
         water = [e['id'] for e in picks if e['place'] is None]
         placed = [e['place'] for e in picks if e['place'] is not None]
         sig = json.dumps([water, placed])

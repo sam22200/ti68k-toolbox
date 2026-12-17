@@ -1006,6 +1006,38 @@ predates both that rule and the check's costliest draw (3874a60), and the ring a
 latencies move 1-2 frames between runs of one build. The user kept 77k and accepted the drift
 (`--accept-drift`, baseline_history.jsonl): the new target is the anchor.
 
+## Wide water: the cores (2026-12-16)
+
+The user: "un coeur peut tourner dans minimum un 2x2 ... 4x4 on peut monter a deux coeurs ...
+6*6 ca peut monter a trois coeurs ... (mais pas 1*9 car cest un canal)". A **core** is an
+effect that needs open water: 57, 17, 10f, 12, 28c, 28d, 55, 36, 36b, 24d, 24e, 18
+(`effects.CORE`). For 17, 10f and 18 only the moon's column and 18's points are the core:
+their dark water and offset lines stay on every water tile.
+
+- **Wide tile**: a water tile inside a 2x2 of water. The wide tiles group into stretches
+  (4-neighbour). A stretch carries one core from 4 tiles, two from 16, three from 36
+  (`effects.CORE_STEPS`). The sun (57) needs a stretch of 9 or more: 2x5 counts, a 1x9
+  canal does not.
+- **The draw**: a map with no 2x2 drops the core-only effects from its pool
+  (`effects.CORE_ONLY`, `core_ok`). The SURF_FX block's pad byte after the entry count
+  holds the map's core capacity (`surface_pick.inc` `SP_CORES`). The draw never takes more
+  cores than that (`SURF_PICK_CR`, mirrored by `fxpick.pick(cores=)`; `fxpick-test` compares
+  both). Today: Gariland 2, map 32 1, map 56 2, map 74 2, map 77 2, map 88 3; the other
+  ripped maps have none.
+- **The engine**: `surf_wides` marks the wide tiles once, in setup code (cold, no heap).
+  With a core in the set, `surf_tiles` makes two passes: wide tiles first, so anchors
+  `0..nwide-1` are the wide water's. A core walks those only (`WNC`, `EACH_WC`), so it costs
+  fewer anchors. The frog's wake is cut by the tiles under the V (`surf_ct_box`, and
+  `surf_plot` tests every tile `surf_ct` names): 0 pixels differ from the plane, against
+  23,622 when it was cut by its pad's tile alone.
+- **RAM**: the first version tested the 2x2 on every frame's tile pass, which grew MOD_SURF's
+  heap copy by 308 bytes. On Gariland the battle-start draw's part (4,908 bytes) then no
+  longer fitted beside the base (4,760 left), so the battle drew no effect at all.
+  ram-check saw it only as "keeps nothing". With the bits made in setup: heap +92 bytes
+  (5,540 -> 5,632), image 9,526 for the zone's 9,648, 4,976 bytes left for the part.
+  ram-check now names that case: "the draw's part (N bytes) does not fit what the base
+  leaves" (`fx_worst.pick_room`).
+
 ## Phases
 
 | | phase | done when |
