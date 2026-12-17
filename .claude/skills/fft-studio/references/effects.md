@@ -46,7 +46,8 @@ one at the limits).
   in light checkerboard, nothing solid.
 - Proposals: `✨ 5 propositions` (`effects.auto`) or `🤖 Effets par Claude` (web, or the
   3DS Effets page's Claude tab: ask `effects`; answer with five sets, `fft-studio effects N FILE`). Every proposal must cost at most
-  `LIMIT` (the peak's 96.6k less 20 % for the estimate): `effects.propose` refuses more.
+  `LIMIT` (the peak's 96.6k: the prices are measured in the battle, `fx-costs-check`):
+  `effects.propose` refuses more.
   Place the weather where it means something (mist in the hollows or on the heights, smoke
   on roofs, lit windows at night in cities) and check the chimney tiles on the view.
   Propose water in twos and threes whenever they fit (user 2026-12-12): the engine draws
@@ -79,5 +80,6 @@ one at the limits).
   weather), and "scroll" only (`ok`: baked or live; `degraded`: also lightened, never
   frozen). The state is the record's `fx_draw`. Every set the TI runs is "scroll dégradé"
   at best: a pan frame (~300k) leaves no room for two whole effects.
-- The engine's own costs (`surface_data.h` `SURF_COSTS`) come from `TI_K`: change a price
-  there, then `tools/surface_fx.py data surface_data.h`.
+- The engine's own costs (`surface_data.h` `SURF_COSTS`, and `SURF_PAN_COSTS` while the camera
+  pans) come from `TI_K` and `PAN_K`: change a price there, then `tools/surface_fx.py data
+  surface_data.h`; `make -C campaign fx-costs-check` measures them against the engine.

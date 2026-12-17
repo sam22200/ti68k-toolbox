@@ -147,9 +147,11 @@ original-function oracle for 0x4E and its area/line shapes.
   generator): seeded by the 256 Hz clock (`SURF_SEED_TAKE`; PC and checks keep `rt_seed`);
   weather auto draws a dry one (sun x3 `SUN_WEIGHT`), rain/storm only from the scenario or
   Settings; night one battle in 4 (`SURF_NIGHT_IN`) or forced; 1-4 effects, set total
-  **<= 77k cycles a frame** (71k when it rains). Settings: Weather, Design, Scroll, Moment.
+  **<= 96k cycles a frame** (90k when it rains; 77k until the prices were measured in the
+  battle, 2026-12-16, `fx-costs-check`). Settings: Weather, Design, Scroll, Moment.
   The DEBUG page's Surface row forces any effect.
-- **Budgets**: every effect is 68000 asm and <= 70k (85k max); dearest is 46 at 71k. Drawn
+- **Budgets**: every effect is 68000 asm; measured in the battle (2026-12-16) most cost 5-88k
+  on Gariland, 67 201k (its spot cells price it). Drawn
   as optional work from `W->left`; held while a plate/menu is being made or the view
   turns, during a spell (`W->fx_sel`, no RAM lending), and, for zone effects, while the
   camera scrolls. Water effects keep drawing on pans (the wet plane slides with the scene,
@@ -172,11 +174,14 @@ original-function oracle for 0x4E and its area/line shapes.
   water (17, 10f) paints dark grey with moon/clouds only; 77 "straight rain" is the core's
   `rain.inc` (24 drops, 6k asm); 74 was removed (2026-12-15).
 - **Checks**: `surface-fx-test` (~20 s), `fxpick-test` (C = Python, 32,400 cases),
-  `fx-limits-check` (Finath, 13 units), `fx-limits-bench`, `ram-check`, `fluidity-check`
+  `fx-limits-check` (Finath, 13 units), `fx-limits-bench`, `fx-costs-check` (every effect's
+  `TI_K`/`PAN_K` and `SURF_SLIDE_K` against the engine, ~1.5 min), `ram-check`, `fluidity-check`
   (at most 10 % slower than 22fa453, run before every commit), then regenerate the report
   (`check_fx_limits.py --each` + `surface_report.py`). Measure on the shipped banks: the
   old per-effect image bench (`x/surf-bench/fx.sh`) no longer measures anything.
-- **Open**: 14 Studio sets impossible for CPU (sum > 77k); a per-map offline tile maximum
+- **Open**: a pan frame with a water layer costs the scene's ~345k, the plane's slide ~95k and
+  the draw (`PAN_K`): 440-570k on Gariland's diagonal glide (check_fx_costs.py, 2026-12-16), the
+  first effect drawing whatever the estimate (never hidden); 14 Studio sets impossible for CPU (sum over the budget, 2026-12-15); a per-map offline tile maximum
   would save ~640 bytes at Gariland; effects suiting no ripped map yet.
 
 ## Waterfalls and still water (Igros, scene set `ffs3`)

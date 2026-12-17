@@ -176,7 +176,7 @@ cursor walks the camera). `-DSURF_PROF` adds zones 40-53 around each mask step.
   (Étang 28d + 24d 394k, Eau vivante 15b + 9c + 24d 400k), and 4 still frames of the
   cursor's walk reached 364-377k. `surf_frame` draws the first effect of a set that goes
   on (catalogue order) always; the others draw only if `W->left` still has their
-  `surf_costs` room, plus `SURF_PAN_ROOM` (40k) while the camera moves -- the estimate ran
+  `surf_costs` room (`surf_pcosts` while the camera moves, 2026-12-16), plus `SURF_PAN_ROOM` (40k) -- the estimate ran
   ~40k short on pans (relaxing the old "the others hold while it moves" without it took 16
   of 32 sets to 360-397k). A mask step's frame counts as a first effect: the cut, the shore
   (now a frame of its own after the cut's, `surf_shore`: the two together were 403-440k)
@@ -277,8 +277,8 @@ rules read, stays the scenario's: the draw is the picture only.
   unchanged) or by a fixed design; the weather (the option, the scenario's rain, else
   one the candidates have an explicit effect for), then one to four effects: the first
   shows the weather, one water layer, two water points, one ground / sky / wall effect,
-  one per variant group, no pair the TI cannot run, the total under 77k (71k when it
-  may rain: `rain.inc`'s 6k), the scroll option's levels; a set of subtle effects only
+  one per variant group, no pair the TI cannot run, the total under 96k (90k when it
+  may rain: `rain.inc`'s 6k; 77k until 2026-12-16, below), the scroll option's levels; a set of subtle effects only
   gets one more that shows. **The water keeps moving** (2026-12-15: Design fixed 1, 2 and
   6 froze Gariland's water -- the rippling shore 29b alone, or no water effect): right
   after the weather's own pick (first when there is none) comes a water effect that moves
@@ -828,6 +828,27 @@ MOD_SURF (197,854 cycles). Effects that draw nothing there keep their old price:
 56e, 58, 59c, 59e, 65 and 65b. 67 keeps its price too; its spot cells price it. Each
 catalogue price was scaled by its effect's new/old `TI_K`.
 
+**Checked against the engine (2026-12-16, piste 8, `make fx-costs-check`).** `check_fx_costs.py`
+forces each effect alone in Gariland's shipped battle on ti3ds-pc and profiles it standing (240
+emulated frames) and over game frames 9-39 of a camera glide (LEFT held from Ramza's menu: the
+camera takes the same position at each game frame whatever the pace, so every run profiles the
+same glide). A frame's work leaves out the idle loop and the interrupts (the addresses with the
+same cycles, within 2 %, in every still run: ~2.3M a 4-second window, the grayscale driver).
+Most water effects matched `TI_K` within 10 %; 12 and the weather and creature effects cost
+10-37 % more (67 201k for 149k, 47 82k for 60k): `TI_K` holds the most of three builds'
+measures now, never below its old figure (a rare or rhythmic effect, 9, 15, 58, keeps its full
+frame). Panning, the plane's slide costs ~95k on that diagonal glide (`SURF_SLIDE_K` 55 -> 95),
+and a draw differs from its still frame both ways (55 5k -> 56k, its tiles cut; 47 82k -> 33k,
+lightened): the engine charges `surf_pcosts` (`PAN_K`) while the camera moves. Both tables live
+past `surf_cold` (`tools/module.py`): `surf_link` copies the kept effects' into `Surf.kc`/`kp`,
+and MOD_SURF's heap block went 5,616 -> 5,540 bytes. The catalogue prices follow `TI_K`
+(each scaled by its new/old figure, as on 2026-12-12), so the Studio's draw prices with the
+measure; with them, the 77k a set might spend (`effects.LIMIT`, the peak's 96.6k less 20 % for
+the estimate) would have left 63, 47, 66b and 27 out of nearly every map, and the user lifted
+it to the peak's 96k now that the prices are measured: one map loses 12, 13 gain an effect. The noise between builds: 1.6k standing,
+4k panning (sd), hence the check's 6k margin panning. A pan frame with a water layer is the
+scene's ~345k, the slide's 95k and the draw: 440-570k on Gariland, the open cost (`current/effects.md`).
+
 Cheaper effects let more of them into a map's pool (Gariland: 69). `surface_pick.inc`'s
 candidate arrays were 64 long and cut the pool, so the C draw parted from fxpick's. They now
 hold the whole catalogue (`sizeof SURF_PICK_W`).
@@ -892,7 +913,8 @@ varied places and sparse timing.
 
 - **The water plane slides with the scene** (`surf_slide`, asm): a pan shifts the wet plane by
   the camera's step (per row through `surf_srow`, `rol`/`eor`/`and`) and ORs only the tiles
-  that reach the uncovered strips, ~46k a pan frame on Gariland (`SURF_SLIDE_K` 55) against
+  that reach the uncovered strips: the rows ~46k a pan frame on Gariland, ~95k with the two
+  strips' tiles of a diagonal glide (`SURF_SLIDE_K` 95, `check_fx_costs.py` 2026-12-16), against
   the cut's 73k. `check_surface_fx.c` compares it with a cut in 19,848 steps over the four
   views (steps of every size, chains of small steps).
 - **A pan draws the first effect whatever the estimate** (`surf_frame`): a pan redraws the
