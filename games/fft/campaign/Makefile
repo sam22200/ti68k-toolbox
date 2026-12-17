@@ -619,7 +619,8 @@ fx-costs-check: packages ti3ds-pc
 # THE BATTLE'S SPEED, HELD (user 2026-12-14): Gariland on the shipped packages (ti3ds-pc,
 # ram-check's first-frame state), without a surface layer and with the catalogue's costliest
 # draw a fixed Design makes that installs whole (fx_worst.py), each held to its own numbers in
-# fluidity_baseline.json (the committed code, 2026-12-15): at most 10 % slower, 5 % fewer fps. Read from RAM: the cursor over four enemies (each plate within PLATE_MAX), two
+# fluidity_baseline.json (the committed code, 2026-12-15): at most 10 % slower (a short count:
+# three frames, the layout noise, check_fluidity.py JITTER), 5 % fewer fps. Read from RAM: the cursor over four enemies (each plate within PLATE_MAX), two
 # quarter turns, [SHIFT] to the turn menu, Move (reach tiles), the walk, Wait, then two AI turns;
 # a lost key press, a later plate, menu or reach, a slower walk, turn or AI phase, or a slower
 # player's part fail. Required before an FFT commit, after the guard (ti-commit). ~3 min after
