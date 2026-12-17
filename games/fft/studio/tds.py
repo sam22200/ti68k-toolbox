@@ -389,7 +389,8 @@ def fxprev_ask(host, token, m, rot, water, weather):
     """The Effets page's choice drawn by the engine on map m's view rot (fxprev.film), in the
     background: studio/fxprev.fxa, then studio/fxprev.txt naming it with the console's own key
     (map:rot:water:weather as it sent them), so a film for an older choice is never shown, and
-    the window's place in the view on its second line (x y: 0 0, the whole view). Then the
+    the window's place in the view on its second line (x y: 0 0, the whole view), then what
+    the battle's camera reaches of it (x0 y0 x1 y1: the rest is greyed). Then the
     map's battle and plan (fxprev.push): the console films its next choices itself."""
     import threading
     key = '%03d:%d:%s:%s' % (m, rot, water, weather)
@@ -417,7 +418,7 @@ def fxprev_ask(host, token, m, rot, water, weather):
                 if st.get('want'):                   # already stale: the next one
                     continue
                 req(host, token, 'PUT', '/fs/studio/fxprev.fxa', data)
-                req(host, token, 'PUT', '/fs/studio/fxprev.txt', ('%s\n%d %d\n' % (key_, *cam)).encode())   # the film's place in the view
+                req(host, token, 'PUT', '/fs/studio/fxprev.txt', ('%s\n%s\n' % (key_, ' '.join(map(str, cam)))).encode())   # the film's place, the camera's reach
                 try:                                 # the next choices: filmed by the console itself
                     fxprev.push(m_, host, token)
                 except Exception as x:

@@ -288,6 +288,17 @@ def _windows(m, rot, emu, F):
     return dict(w=w, h=h, windows=wins, units=runs)
 
 
+def reach(m, rot):
+    """What the battle's camera can show of view rot (user 2026-12-16: the bands outside are
+    greyed in the preview, never filmed): the box from its windows' lowest to highest camera,
+    the camera following a tile (cam_target), so every camera the battle uses lies within it.
+    [x0, y0, x1, y1] in the view's picture."""
+    v = route(m)['views'][str(rot)]
+    cams = np.array([x['cam'] for x in v['windows']])
+    return [int(max(0, cams[:, 0].min())), int(max(0, cams[:, 1].min())),
+            int(min(v['w'], cams[:, 0].max() + 160)), int(min(v['h'], cams[:, 1].max() + 100))]
+
+
 def _bits(cells, n):
     out = bytearray((n + 7) // 8)
     for c in cells:
@@ -371,6 +382,7 @@ def plan(m, spots=None):
     for rot in d['keep']:
         v = d['views'][str(rot)]
         L.append('view %d %d %d' % (rot, v['w'], v['h']))
+        L.append('reach %d %d %d %d %d' % (rot, *reach(m, rot)))
         for x in v['windows']:
             L.append('win %d %d %d %d %d %d %d %s' % (rot, *x['anchor'], *x['cam'], *x['cam'], x['tiles']))
         L += ['unit %d %d %d %d' % (rot, *r) for r in v['units']]
@@ -467,6 +479,7 @@ def decode(raw, took=0):
     f.frames = np.stack([q >> 6, q >> 4 & 3, q >> 2 & 3, q & 3], -1).reshape(n, h, w)
     f.cov = np.unpackbits(np.frombuffer(raw, np.uint8, cs, 10 + fs))[:w * h].reshape(h, w).astype(bool)
     f.emulated, f.idle_mcycles = struct.unpack_from('<2I', raw, 10 + fs + cs + 4)
+    f.reach = list(struct.unpack_from('<4h', raw, 10 + fs + cs + 16)) if len(raw) >= 10 + fs + cs + 24 else None
     f.seconds = took
     return f
 
@@ -485,10 +498,10 @@ def overlay(m, rot, water, weather, frames=FRAMES):
 
 def film(m, rot, water, weather):
     """The FXA1 animation of this choice on map m's whole view rot (fxtiles.encode), and its
-    place in the view (0, 0)."""
+    place in the view: (0, 0) and the camera's reach (x0, y0, x1, y1)."""
     import fxtiles
     fr, _ = overlay(m, rot, water, weather)
-    return fxtiles.encode(list(fr), 70, (0, 0)), (0, 0)
+    return fxtiles.encode(list(fr), 70, (0, 0)), (0, 0, *reach(m, rot))
 
 
 def key_of(m, rot, water, weather):
