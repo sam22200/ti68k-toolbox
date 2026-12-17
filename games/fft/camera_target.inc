@@ -18,7 +18,7 @@ static u8 cam_sees(s16 x, s16 y)
 
 // Where the camera goes: the cursor centred; while walking or choosing a facing, it stays
 // until the unit nears the edge, then centres it; while a unit aims or acts, it stays when the unit and its
-// target are both on screen, else centres the point between them
+// target are both on screen (acting: only with the camera still), else centres the point between them
 static void cam_target(s16 *tx, s16 *ty)
 {
     s16 u, v, x, y;
@@ -74,7 +74,13 @@ static void cam_target(s16 *tx, s16 *ty)
 #endif
             {Feet t=unit_feet(st.rot,st.tgt);x=t.x;y=t.y;}
         }
-        if (st.mode!=M_CAST_RANGE&&st.mode!=M_AREA&&cam_sees(a.x, a.y) && cam_sees(x, y)) { *tx = st.camx; *ty = st.camy; return; }
+        // The dynamic camera (Settings, the default) frames every action, seen or not
+#ifdef FFT_CHAPTER
+        if ((st.mode == M_AIM || (st.mode == M_ACT && (st.scenery & SCENERY_CAM_STILL)))
+#else
+        if (st.mode!=M_CAST_RANGE&&st.mode!=M_AREA
+#endif
+            && cam_sees(a.x, a.y) && cam_sees(x, y)) { *tx = st.camx; *ty = st.camy; return; }
         target_y=y;
         x = (x + a.x) >> 1; y = (y + a.y) >> 1;
         *tx=x-RT_W/2;*ty=y-RT_H/2-6;

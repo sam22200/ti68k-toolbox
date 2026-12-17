@@ -34,7 +34,7 @@ exits 3 without comparing the combo's pace (sans, which draws nothing, is still 
 The scenario, keys held HOLD frames (a human press):
   1. [ESC] out of the menu, the cursor up over the tiles
   2. [F4] from unit to unit towards the enemies: each plate whole within PLATE_MAX frames
-  3. [F5] a quarter turn, then an arrow: the frames until the cursor moves (cursor after
+  3. [F1] a quarter turn, then an arrow: the frames until the cursor moves (cursor after
      turn; the turn itself may be slow, the cursor may not), [F4] a unit; again
   4. [F4] back to Ramza, [SHIFT] (fft.c: [ENTER] on a unit opens its Status): the turn menu
      whole within MENU_MAX frames
@@ -355,7 +355,7 @@ def play(state, name, opt, design, dest, image, m, shots, tag):
             if k in (2, 3):
                 rot = emu.read('rot')
                 t0, f0 = emu.read('tick'), r.n
-                r.press('F5', lambda: emu.read('rot') != rot and not emu.read('turn'), 180)
+                r.press('F1', lambda: emu.read('rot') != rot and not emu.read('turn'), 180)
                 m['turns'].append({'frames': r.n - f0, 'game_frames': (emu.read('tick') - t0) & 0xFF})
                 # the cursor answering at once once the view stands: an arrow pressed the frame
                 # the turn ends, the frames until the cursor is on another tile

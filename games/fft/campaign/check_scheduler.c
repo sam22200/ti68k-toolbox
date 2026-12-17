@@ -106,7 +106,7 @@ static void wait_input(void)
     rt_keys=K_ENTER;rt_prev=0;CHECK(update(0),1);CHECK(st.mode,M_CLOCK);CHECK(st.rounds,rounds);
     rt_keys=K_ESC;rt_prev=0;CHECK(update(0),1);CHECK(st.mode,M_QUIT);CHECK(st.quit,1);CHECK(st.back,M_CLOCK);
     rt_keys=K_ENTER;rt_prev=0;CHECK(update(0),1);CHECK(st.mode,M_CLOCK);
-    rt_keys=K_F1;rt_prev=0;CHECK(update(0),1);CHECK(st.turn!=0,1);
+    rt_keys=K_F5;rt_prev=0;CHECK(update(0),1);CHECK(st.turn!=0,1);
     rt_keys=0;for(i=0;i<TURN_FRAMES;i++)CHECK(update(0),1);
     CHECK(st.turn,0);CHECK(st.mode,M_CLOCK);CHECK(rng32==seed,1);CHECK(st.rounds,rounds);
     rt_keys=K_ESC;CHECK(update(0),1);rt_keys=K_UP;CHECK(update(0),1);

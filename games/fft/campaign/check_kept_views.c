@@ -36,7 +36,7 @@ static void presses(u8 mask, const char *k, u8 expect_turn)
     int t, f;
     for (t = 0; t < 8; t++) {
         u8 r0 = st.rot;
-        frame(t < 4 ? K_F5 : K_F1, mask, k); frame(0, mask, k);
+        frame(t < 4 ? K_F1 : K_F5, mask, k); frame(0, mask, k);
         for (f = 0; f < 20 && st.turn; f++) frame(0, mask, k);
         if (expect_turn && st.rot == r0) fail(k, "[F5]/[F1] did not turn");
         if (!expect_turn && st.rot != r0) fail(k, "a single view turned");

@@ -388,6 +388,13 @@ battle-keys-test: probe-keep | fxdata
 	cd x/qa/fxdata && $(RUN_LOCK) ../battle-keys
 test: battle-keys-test
 
+.PHONY: cam-dynamic-test
+# The dynamic camera (Settings, LDA_04): a hidden actor's action turns first, every action framed.
+cam-dynamic-test: probe-keep | fxdata
+	$(call probe_cc,keep,x/qa/cam-dynamic,check_cam_dynamic.c)
+	cd x/qa/fxdata && $(RUN_LOCK) ../cam-dynamic
+test: cam-dynamic-test
+
 .PHONY: turn-actions-test
 # The Turn window's deferred actions (3DS KCK_19): a charged Fire's row, [diamond] held on it,
 # its row gone when cancelled or resolved, [right]/[left]'s preview from an ability list (none on Act).

@@ -316,16 +316,16 @@ static void test_turn_keys(void)
     sw_step(0);
     scene0 = scene_checksum();
     cx = st.cx; cz = st.cz;
-    press(K_F5);
+    press(K_F1);
     CHECKV(st.turn, 1);
     steps(0, TURN_FRAMES);
     CHECKV(st.rot, 1); CHECKV(st.turn, 0);
     CHECK(st.cx == cx && st.cz == cz);                    // the cursor stays on its tile
     CHECK(scene_checksum() != scene0);
-    for (i = 0; i < 3; i++) { press(K_F5); steps(0, TURN_FRAMES); }
+    for (i = 0; i < 3; i++) { press(K_F1); steps(0, TURN_FRAMES); }
     CHECKV(st.rot, 0);
     CHECKV(scene_checksum(), scene0);                     // four turns: the same scene
-    press(K_F1); steps(0, TURN_FRAMES);
+    press(K_F5); steps(0, TURN_FRAMES);
     CHECKV(st.rot, 3);
     CHECK(st.unit[U_RAMZA].x == 4 && st.unit[U_RAMZA].z == 11);   // units never move with the view
     // every orientation: the units stand on their own tiles (same world tile under the feet)
@@ -350,7 +350,7 @@ static void test_reach_tiles(void)
     u16 s1;
     int w0, w1, w2;
     sw_init(10);
-    press(K_F5); steps(0, TURN_FRAMES + 2);
+    press(K_F1); steps(0, TURN_FRAMES + 2);
     w0 = scene_whites();
     press(K_A);
     CHECKV(st.mode, M_TARGET);
@@ -401,7 +401,7 @@ static void test_walk_keys(void)
     press(K_B);                                           // looking around
     CHECKV(st.mode, M_BROWSE);
     // after a turn the arrows follow the view: at r 1, view +v is world +x
-    press(K_F5); steps(0, TURN_FRAMES);
+    press(K_F1); steps(0, TURN_FRAMES);
     press(K_DOWN);
     CHECK(st.cx == 4 && st.cz == 11);
     press(K_A);                                           // no unit there: back to the menu
