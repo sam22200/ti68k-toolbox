@@ -22,7 +22,8 @@ static u8 area_preview(void)
     memset(st.reach,255,sizeof st.reach);
     for(c=0;c<MAP_N;c++)if(q->panels[c>>3]&(1U<<(c&7)))st.reach[c]=1;
     hl_seq++;q->count=q->row=q->top=0;
-    for(i=0;i<NUNIT;i++)if(q->forecast.mask&((u16)1<<i))q->ids[q->count++]=i;
+    c=q->forecast.mask&~area_dead(&q->forecast);   // the forecast lists no KO body
+    for(i=0;i<NUNIT;i++)if(c&((u16)1<<i))q->ids[q->count++]=i;
     i=unit_at_cell(q->centre);q->follow_id=q->forecast.follow!=MATH_BIND&&i&&!(r[4]&16)?i-1:255;
     q->ready=1;q->dirty=0;q->forecast_dirty=1;q->weather=st.weather;
     return 1;

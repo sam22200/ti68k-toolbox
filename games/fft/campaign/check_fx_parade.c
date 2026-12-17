@@ -135,6 +135,43 @@ int main(void)
     memset(&W->area_impact, 0, sizeof W->area_impact);
     check("une nouvelle salve repart sans curseur", W->area_impact.parade == 0);
 
+    // THE DEAD ARE NOT SHOWN (3DS bug 4e10bc4e, 2026-12-17): Agrias' Stasis Sword played its
+    // hit and a "Miss" over a KO body beside the archer it struck. The body stays prepared (a
+    // miss: the rules and the draws are the source's) but is never presented. It is v0 here,
+    // the mask's highest bit: the one the first wash and the commit's last st.tgt fall on.
+    stage(a, v0, v1, v2, 0x09f);
+    st.unit[v0].hp = 0;
+    W->cast.victim[v0].hit = 0; W->cast.victim[v0].effect = AB_NULL; W->cast.victim[v0].amount = 0;
+    W->area_impact.dead = area_dead(&W->cast);   // as batch_prepare leaves it
+    check("le corps KO n'est pas montre, les vivants si", W->area_impact.dead == (u16)(1u << v0));
+    st.tgt = a; W->cast.phase = CAST_BATCH_READY;
+    check("avant le commit, l'effet tombe sur une victime vivante", fx_victim() == v1);
+    // The real commit walks st.tgt over the mask, the body last: it must leave the
+    // presentation on the last victim shown, with that victim's own result.
+    st.tgt = a; st.action.phase = CTX_ROOT; st.action.root = st.action.actor = a;
+    check("le commit de la salve passe", batch_commit(&W->cast) & 1);
+    check("apres le commit, l'effet quitte le corps", st.tgt == v1 && fx_victim() == v1);
+    for (i = 0; i < NUNIT; i++) hp0[i] = st.unit[i].hp;
+    st.action.phase = CTX_IMPACT; st.mode = M_ACT; st.act_t = ACT_HIT;
+    fx_parade_arm();
+    check("...le defile part d'une victime vivante, avec son resultat",
+          st.tgt == v1 && st.hit && st.dmg == W->cast.victim[v1].amount && W->area_impact.parade == (u8)(v1 + 1));
+    n = 0;
+    while (fx_parade_next() && n < FFT_CORE_UNIT_MAX) {
+        check("...et ne presente jamais le corps", st.tgt != v0);
+        seen[n++] = st.tgt; st.act_t = ACT_END;
+    }
+    check("...l'autre victime vivante passe, une fois", n == 1 && seen[0] == v2);
+    W->area_impact.next = 0; W->area_impact.ready = 0;
+    while (W->area_impact.next < NUNIT) area_number_prepare();
+    check("aucun Miss au-dessus du corps, un nombre pour chaque vivant",
+          W->area_impact.ready == (u16)((1u << v1) | (1u << v2)));
+    for (i = 0; i < NABIL && abilities[i].kind != AB_REVIVE; i++) {}
+    check("une resurrection existe", i < NABIL);
+    if (i < NABIL) { W->cast.ability = i;
+        check("...et elle montre le corps (son Miss compris)", area_dead(&W->cast) == 0); }
+    for (i = 0; i < NUNIT; i++) check("...le defile n'a touche aucun PV", st.unit[i].hp == hp0[i]);
+
     printf("fx-parade failures %u checks %u\n", failures, checks);
     return failures != 0;
 }

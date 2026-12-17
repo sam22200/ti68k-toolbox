@@ -11,7 +11,7 @@ static void reaction_area_launch(u8 counter_magic)
     memset(b,0,sizeof *b);b->actor=a;b->ability=ab;b->ref=UNIT_CELL(&st.unit[c->root]);
     mask=(u16)cast_targets(a,b->ref,ab,0);if((s16)mask<0)mask=0;b->mask=mask;
     for(i=0;i<NUNIT;i++)if(mask&((u16)1<<i))magic_prepare(a,i,ab,&b->victim[i]);
-    b->phase=CAST_BATCH_READY;W->area_impact.centre=b->ref;W->area_impact.ready=0;W->area_impact.next=0;W->area_impact.oil_ready=0;
+    b->phase=CAST_BATCH_READY;W->area_impact.centre=b->ref;W->area_impact.ready=0;W->area_impact.next=0;W->area_impact.oil_ready=0;W->area_impact.dead=0;
     W->hold=W->frz=W->frz_h=0;W->fc_key=0;
 }
 

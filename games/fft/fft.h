@@ -159,7 +159,7 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
                                               // swaps it with AI_SETUP to balance the archive ranges
 #define MOD_NUMBERS 34                       // shared scalar/area numbers and cold glyph preparation
 #define MOD_ORDER 8                          // cold AT forecast; ABI89 balances the archive ranges
-#define MOD_PERFORMANCE 17                  // recurring performance commands and mixed effects
+#define MOD_PERFORMANCE 30                  // recurring performance commands and mixed effects
 #define MOD_MOVEMENT 18                     // cold movement geometry and special destination maps
 #define MOD_EQUIPMENT 19                    // cold inventory, derived-stat rebuild and move rewards
 #define MOD_COMBAT 20                       // cold command effects and combat responses
@@ -174,7 +174,7 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
 #define MOD_SAVE_READER 28                 // shares the companion block only during cold Save reads
 #define MOD_FX 29                          // the combat effects' shapes and program player: the
                                            // mass of fx_play.inc, in the zone for a wash only
-#define MOD_BODY 30                        // the wide monster bodies' renderer: the second peer of
+#define MOD_BODY 17                        // the wide monster bodies' renderer: the second peer of
                                            // the companion block (2026-12-02, campaign/COMPANION.md).
                                            // It was op 253 of MOD_COMPANION and held that block at
                                            // 12,816 bytes for a renderer the story battles never

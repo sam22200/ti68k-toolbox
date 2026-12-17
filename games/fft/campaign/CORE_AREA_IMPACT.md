@@ -13,6 +13,11 @@ has the accepted Oil- line. No extra sprite, font or spell bitmap bank.
 
 The pulse uses the selected tile's real slope and cover mask, including a centre
 without an occupant. Zero victims do not display a fake Miss on the caster.
+A KO body in the footprint is prepared as the source does (a miss, its draws kept) but never
+presented, except by a revival: no wash, no parade turn, no Miss and no forecast row over the
+dead (3DS bug 4e10bc4e, 2026-12-17). `batch_prepare` records it once in `AreaImpact.dead`
+(414 bytes now); the resident only reads it, and `batch_commit` leaves `st.tgt` on the last
+victim shown.
 The number renderer waits for APPLIED; reaching ACT_HIT with a READY packet can
 no longer cache a speculative scalar Miss.
 

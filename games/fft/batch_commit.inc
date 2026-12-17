@@ -47,6 +47,13 @@ static u8 batch_commit(CastBatch *b)
         W->nature_pending|=1;
 #endif
     }
+    // The presentation starts on the last victim it SHOWS, not on a KO body it walked last
+    // (W->area_impact.dead, batch_prepare.inc; 3DS bug 4e10bc4e): the commit is done.
+    if(b==&W->cast&&(W->area_impact.dead>>st.tgt&1)&&(bit=b->mask&~W->area_impact.dead)){
+        const CastVictim *v;
+        for(i=15;!(bit&0x8000);i--)bit<<=1;
+        v=&b->victim[i];st.tgt=i;st.hit=v->hit;st.dmg=v->amount;st.effect_kind=v->effect;
+    }
     st.act_t=ACT_HIT;
     return 1|(changed?2:0);
 }
