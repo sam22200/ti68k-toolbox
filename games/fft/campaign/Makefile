@@ -599,6 +599,15 @@ ti3ds-pc:
 fx-limits-check: packages ti3ds-pc
 	$(PY) check_fx_limits.py
 
+.PHONY: fx-costs-check
+# The surface effects' cost model against the engine (check_fx_costs.py): each effect alone on
+# Gariland, the shipped packages on ti3ds-pc, standing and over 30 game frames of a camera glide;
+# fails when studio/effects.py TI_K / PAN_K or surface.inc SURF_SLIDE_K is cheaper than the
+# measure (10 % and 3k, 6k panning). ~1.5 min after packages (raw measures cached per build: a
+# second run only compares).
+fx-costs-check: packages ti3ds-pc
+	$(PY) check_fx_costs.py $(PACKAGE_OUTPUT)/fft-core.89g $(PACKAGE_OUTPUT)/chapter-01.89g packages/chapter-01.json
+
 .PHONY: fluidity-check
 # THE BATTLE'S SPEED, HELD (user 2026-12-14): Gariland on the shipped packages (ti3ds-pc,
 # ram-check's first-frame state), without a surface layer and with the catalogue's costliest

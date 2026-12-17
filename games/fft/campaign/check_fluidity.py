@@ -249,6 +249,26 @@ class Run:
         return state.get('who'), f
 
 
+def gariland(core, chapter, spec, cache):
+    """(the packages' key, Gariland's start state): ram-check's walk, cached in cache under the
+    same name (None, and a FAIL line, when the battle never starts)."""
+    import ti3ds_fft as t3
+    import ti3ds_ram
+    key = hashlib.sha1(Path(core).read_bytes() + Path(chapter).read_bytes()).hexdigest()[:12]
+    expected = ti3ds_ram.battles(json.loads(Path(spec).read_text()))
+    idx = [p for _, p in expected].index('g')
+    state = cache / ('ram-%s-%d.t3s' % (key, idx))
+    if not state.exists():
+        installed = cache / ('installed-%s.t3s' % key)
+        if not installed.exists():
+            t3.install(core, chapter, installed)
+        starts, _, last = ti3ds_ram.walk(installed, expected[:idx + 1], cache, key)
+        if len(starts) <= idx:
+            print('FAIL Gariland never started (%d bytes free, largest block %d)' % (last['free'], last['max_block']))
+            return key, None
+    return key, state
+
+
 def base_state(state, out, tag, opt, dest=None):
     """Ramza's first menu with no layer, saved as out; the longest walk's tile (dest when
     given: the target's own, so both builds walk the same path)."""
@@ -531,21 +551,11 @@ def main():
                     'drifts from the anchor (baseline_history.py), in their words')
     a = ap.parse_args()
     import ti3ds_fft as t3
-    import ti3ds_ram
     a.keep.mkdir(parents=True, exist_ok=True)
     a.ram_cache.mkdir(parents=True, exist_ok=True)
-    key = hashlib.sha1(Path(a.core).read_bytes() + Path(a.chapter).read_bytes()).hexdigest()[:12]
-    expected = ti3ds_ram.battles(json.loads(a.spec.read_text()))
-    idx = [p for _, p in expected].index('g')
-    state = a.ram_cache / ('ram-%s-%d.t3s' % (key, idx))
-    if not state.exists():                    # ram-check's walk, cached under the same name
-        installed = a.ram_cache / ('installed-%s.t3s' % key)
-        if not installed.exists():
-            t3.install(a.core, a.chapter, installed)
-        starts, _, last = ti3ds_ram.walk(installed, expected[:idx + 1], a.ram_cache, key)
-        if len(starts) <= idx:
-            print('FAIL Gariland never started (%d bytes free, largest block %d)' % (last['free'], last['max_block']))
-            return 1
+    key, state = gariland(a.core, a.chapter, a.spec, a.ram_cache)
+    if state is None:
+        return 1
     base = a.keep / 'menu-base.t3s'
     # the walk's tile stays the one the target was played with (another walk is another run)
     target = json.loads(a.baseline.read_text()) if a.baseline.exists() else {}
