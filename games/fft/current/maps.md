@@ -76,6 +76,16 @@ and are historical controls: they never supply assets or defaults to the campaig
   ([../TURN_EDGES.md](../TURN_EDGES.md)).
 - Scratch lives in `W->bg` (2,388 of its 4,000 bytes); the kept screen copy is rebuilt once
   the view stands. Byte sort keys/buckets (256 nodes wrap correctly).
+- Keys: [F1] (the 3DS's L) turns +1, [F5] (R) -1, swapped on the user's word (2026-12-17).
+- **Dynamic camera** (Settings "Camera: dynamic", the default; 3DS report LDA_04): as the
+  original's `battle_camera_rotate_when_unit_tile_not_visible`, a player's turn opening and
+  a player's action starting turn a quarter when the unit (the action: its actor or target)
+  is more than half hidden, to the view hiding it least (`cam_want`, `ai_camera.inc`, from
+  the same `view_hides` as the AI's camera); the action waits for the turn and the view
+  stays turned. Every action is framed, even with both units on screen. "Camera: still"
+  (`SCENERY_CAM_STILL`, saved as `SAVE_PREF_CAM_STILL`) keeps the former camera: no turn
+  for the player, no framing while both are seen. Resident cost 30 bytes
+  (`make -C campaign cam-dynamic-test`).
 - Presentation: the battle builds with `RT_GRAY_COPY_PRESENT` (finished planes copied to fixed
   addresses): with flipped buffers TiEmu showed the turn frames in order 2, 1, 3.
 - Gariland tech-demo camera review, 2026-10-17 (Gariland, Ramza, eight turns): 1.083 s CPU
@@ -146,8 +156,8 @@ height 5, 716 triangles, mesh 336 px wide (hence R5), full-width depths
 ## Settings rows that touch the map (`config.inc`)
 
 MODE or CATALOG opens Settings outside actions/turns/banners: Move style, hidden tiles
-(inverted / whole / over scenery), status icons, effects decoded/plain, F2/F4 cycle, and
-the four surface-effect rows (weather, design, scroll, moment). Battle, CT, RNG pause.
+(inverted / whole / over scenery), status icons, effects decoded/plain, F2/F4 cycle, the
+camera (dynamic / still), and the four surface-effect rows (weather, design, scroll, moment). Battle, CT, RNG pause.
 `FFT_EDGE_WIDTH_REVIEW` (1px/2px row) and `FFT_CONFIG` (close/wide, textured/filled mesh)
 exist only in review builds.
 
