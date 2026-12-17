@@ -167,7 +167,7 @@ def main():
         assert all(len(s['water']) < 2 or sorted(s['water']) in duos + [['2', '24d']] for s in sets), 'never split'
         # the effects' categories (user 2026-12-12: "reste assez permissif"): a hint, never a filter
         assert fx.indoor_guess('Hall of St. Murond Temple') and fx.indoor_guess('Pub') and not fx.indoor_guess('Public Cemetery')
-        assert ms.decision(3, 'indoor') and '48' in fx.advice(3)['fx_weather'] and '17' in fx.advice(g)['fx_water'], \
+        assert ms.decision(3, 'indoor') and '48' in fx.advice(3)['fx_weather'] and '10f' in fx.advice(g)['fx_water'], \
             'no sky indoors, no moon by day'
         assert not fx.unsuited(g) & {i for s in sets for i in s['water'] + [x['id'] for x in s['weather']]}, \
             'the proposals suit the map'
@@ -178,7 +178,7 @@ def main():
         assert [cm[i] for i in ('1', '7', '38', '45')] == ['water', 'water', 'zone', 'zone'], 'surface effects need masks'
         assert [cm[i] for i in ('2', '15', '24d', '44', '48', '52b')] == [False] * 6, 'baked, particles, rows: none'
         ch = {e['id']: e['held'] for lst in fx.catalogue()['menus'].values() for e in lst}
-        assert [ch[i] for i in ('3', '7', '12', '34', '38', '46')] == [True] * 6, 'water and zone effects stop on a scroll'
+        assert [ch[i] for i in ('3', '7', '34', '38', '46')] == [True] * 5, 'water and zone effects stop on a scroll'
         assert cm['46'] == 'zone', '46 is placed but drawn through its zone plane'
         assert [ch[i] for i in ('2', '4', '8', '30', '52b')] == [False] * 5, 'baked water and chimneys keep going'
         wl = {e['id']: e for e in fx.catalogue()['menus']['fx_water']}
@@ -415,7 +415,7 @@ def main():
         sc = {e[2]: e[4] for e in E}
         assert [sc[i] for i in ('1', '3', '15', '2', '46', '47', '44')] == list('LHVCHLV'), 'scroll states'
         why = {e[2]: e[11] for e in E}
-        assert why['17'] == fx.advice(56)['fx_water']['17'] and why['5'] == '', 'why an effect does not suit the map'
+        assert why['10f'] == fx.advice(56)['fx_water']['10f'] and why['5'] == '', 'why an effect does not suit the map'
         assert why['3'].startswith('EXCLU : ') and why['3'][8:] == fx.excluded(56)['fx_water']['3'][:38], 'an excluded effect says so'
         assert {i for d in fx.excluded(22).values() for i in d} == fx.unsuited(22, True) \
             and {'3', '4', '70'} <= {i for d in fx.excluded(22).values() for i in d}, \

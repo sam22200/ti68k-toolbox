@@ -1026,59 +1026,6 @@ static void fx_puffs(Surf *s, u16 t)
                   (s16)(3 + age / 5), (s16)(2 + age / 12));
     }
 }
-// a blade of grass: six pixels up from (x0, y), row k2 bent by SIN(ph + 3 k2) * k2 >> 9 (-2..1),
-// black, its top two dark grey; on the mask's pixels (surf_plot's, pixel for pixel, user
-// 2026-12-14 "mega gourmand": 224k on Gariland). The rows walk up by a stride: no multiply.
-static void surf_blade(s16 x0, s16 y, u8 ph, const u8 *mask)
-{
-    const u8 *mr;
-    u8 *lr, *dr, k2;
-    s16 s5;
-    if (surf_tc || !mask || (u16)(x0 - 2) >= RT_W - 3 || (u16)(y - 5) >= RT_H - 5) {   // moving, at an edge
-        for (k2 = 0; k2 < 6; k2++)
-            surf_plot((s16)(x0 + (SURF_SIN[(u8)(ph + k2 * 3) & 63] * (s16)k2 >> 9)), (s16)(y - k2), (u8)(k2 < 4 ? 3 : 2), mask);
-        return;
-    }
-    // whole on the screen. The bend SIN * K >> 9 is, SIN being -127..127: 0 on row 0, SIN >> 7
-    // (0 or -1) on rows 1-4 (4 * 127 < 512), (SIN + 4 SIN) >> 9 on row 5 -- the same pixels.
-    mr = mask + (u16)y * SURF_PB; lr = (u8 *)rt_light + (u16)y * RT_PBYTES; dr = (u8 *)rt_dark + (u16)y * RT_PBYTES;
-    s5 = SURF_SIN[(u8)(ph + 15) & 63];
-#ifdef __m68k__
-    // a pixel: bit 7 - (x & 7) = ~x mod 8 of byte x >> 3 (btst/bset take a byte's bit mod 8)
-#define SURF_BLADE_OP_1 "bset"           // black: light and dark set
-#define SURF_BLADE_OP_0 "bclr"           // dark grey: light clear, dark set
-#define SURF_BLADE_PX(X, BLACK) asm volatile(                                                   \
-        "move.w %0,%%d0\n\tmove.w %%d0,%%d1\n\tasr.w #3,%%d1\n\tnot.w %%d0\n\t"                 \
-        "btst %%d0,0(%1,%%d1.w)\n\tbeq.s 1f\n\t"                                                \
-        SURF_BLADE_OP_##BLACK " %%d0,0(%2,%%d1.w)\n\t"                                          \
-        "bset %%d0,0(%3,%%d1.w)\n1:"                                                            \
-        : : "d"((s16)(X)), "a"(mr), "a"(lr), "a"(dr) : "d0", "d1", "cc", "memory")
-#else
-#define SURF_BLADE_PX(X, BLACK) do { s16 x_ = (s16)(X); u8 b_ = (u8)(0x80 >> (x_ & 7)), c_ = (u8)(x_ >> 3); \
-        if (mr[c_] & b_) { if (BLACK) lr[c_] |= b_; else lr[c_] &= (u8)~b_; dr[c_] |= b_; } } while (0)
-#endif
-#define SURF_BLADE_UP() (mr -= SURF_PB, lr -= RT_PBYTES, dr -= RT_PBYTES)
-    SURF_BLADE_PX(x0, 1); SURF_BLADE_UP();
-    SURF_BLADE_PX(x0 + (SURF_SIN[(u8)(ph + 3) & 63] >> 7), 1); SURF_BLADE_UP();
-    SURF_BLADE_PX(x0 + (SURF_SIN[(u8)(ph + 6) & 63] >> 7), 1); SURF_BLADE_UP();
-    SURF_BLADE_PX(x0 + (SURF_SIN[(u8)(ph + 9) & 63] >> 7), 1); SURF_BLADE_UP();
-    SURF_BLADE_PX(x0 + (SURF_SIN[(u8)(ph + 12) & 63] >> 7), 0); SURF_BLADE_UP();
-    SURF_BLADE_PX(x0 + ((s16)(s5 + (s5 << 2)) >> 9), 0);
-#undef SURF_BLADE_PX
-#undef SURF_BLADE_UP
-}
-static void fx_algae(Surf *s, u16 t)
-{
-    u8 h = (u8)(t / 2), k, a7 = 0, b3 = 0, j;   // n = 2 k + j: n * 7 % 13, n * 3 % 5, h + n * 5
-    for (k = 0; k < WNC; k++)          // (a core: the wide water's anchors)
-        for (j = 0; j < 2; j++) {
-            if (NEAR_SCREEN(WX(k), WY(k)))
-                surf_blade((s16)(WX(k) + a7 - 6), (s16)(WY(k) + b3), h, s->wet);
-            a7 = (u8)(a7 + 7); if (a7 >= 13) a7 = (u8)(a7 - 13);
-            b3 = (u8)(b3 + 3); if (b3 >= 5) b3 = (u8)(b3 - 5);
-            h = (u8)(h + 5);
-        }
-}
 // zone effects
 static u8 fx_gust(u16 t, u16 every, u16 lasts) { return (u16)(t % every) < lasts; }
 static void fx_stagnant(Surf *s, u8 z, u16 t)
@@ -1440,17 +1387,12 @@ static void surf_draw(u8 fx, u8 z, u8 i)
     case SURF_31: if (SURF_USE(SURF_31)) {
         fx_scales(s, t, 0, 0);
         k_tile(s->edge, s->wy0, s->wy1, SURF_CAUSTIC, (u16)(t >> 3), (u16)(t >> 1), OP_WHITE);} break;
-    case SURF_12: if (SURF_USE(SURF_12)) { fx_algae(s, t);} break;
     case SURF_10: case SURF_10C: if (SURF_USE(SURF_10) || SURF_USE(SURF_10C)) { k_two(s->wet, s->wy0, s->wy1, SURF_CLOUD_W, SURF_CLOUD_G, 0, (u16)(t / 6));} break;
     case SURF_10B: if (SURF_USE(SURF_10B)) { fx_scales(s, t, 0, 0); k_two(s->wet, s->wy0, s->wy1, SURF_CLOUD_W, SURF_CLOUD_G, 0, (u16)(t / 6));} break;
     case SURF_10E: if (SURF_USE(SURF_10E)) { k_tile(s->wet, s->wy0, s->wy1, SURF_CLOUD_W, 0, (u16)(t / 6), OP_DARKEN);} break;
     case SURF_10F: if (SURF_USE(SURF_10F)) { k_dtwo(s->wet, s->wy0, s->wy1, SURF_CLOUD_W, 0, (u16)(t / 6)); fx_moon(s, t);} break;
     case SURF_15: if (SURF_USE(SURF_15)) { fx_sparkle(s, t, 2, 8, 2, WN);} break;
     case SURF_15B: if (SURF_USE(SURF_15B)) { fx_sparkle(s, t, 5, 16, 4, WN);} break;
-    case SURF_17: if (SURF_USE(SURF_17)) { k_dark(s->wet, s->wy0, s->wy1); fx_moon(s, t);} break;
-    case SURF_18: if (SURF_USE(SURF_18)) {
-        k_rowshift(s->wet, s->wy0, (u8)(s->wy0 + 26 < s->wy1 ? s->wy0 + 26 : s->wy1), 30, (u16)(t >> 1));
-        fx_sparkle(s, t, 2, 8, 2, WNC);} break;
     case SURF_19: if (SURF_USE(SURF_19)) { fx_stars(s, t, 7);} break;
     case SURF_19B: if (SURF_USE(SURF_19B)) { fx_scales(s, 0, (u16)(t >> 3), 1); fx_stars(s, t, 7);} break;
     case SURF_29: if (SURF_USE(SURF_29)) { k_rowshift(s->wet, s->wy0, (u8)(s->wy0 + 22 < s->wy1 ? s->wy0 + 22 : s->wy1), 60, (u16)(t >> 2));} break;

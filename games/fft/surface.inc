@@ -256,7 +256,7 @@ static u8 __attribute__((noinline)) surf_needs(u8 fx)
         return SN_WET | SN_WPTS | SN_PAN;
     case SURF_33: case SURF_37:
         return SN_WPTS | SN_PAN;
-    case SURF_12: case SURF_17: case SURF_18: case SURF_19B: case SURF_10F:
+    case SURF_19B: case SURF_10F:
         return SN_WET | SN_WPTS;
     case SURF_38: case SURF_39: case SURF_40: case SURF_42: case SURF_43: case SURF_45: case SURF_46:
         return SN_ZONE | SN_ZPTS;
