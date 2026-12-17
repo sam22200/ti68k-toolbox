@@ -241,8 +241,7 @@ static u8 __attribute__((noinline)) surf_needs(u8 fx)
     case SURF_34: case SURF_35: return SN_WET | SN_NEAR;
     // light enough for a pan (worst Gariland pan frame 325-352k, ti-cycles 2026-12-12) and
     // the plane's own pixels when cut by their tiles (check_surface_fx.c)
-    case SURF_15: case SURF_15B: case SURF_19: case SURF_24D: case SURF_24E: case SURF_28C:
-    case SURF_28D:
+    case SURF_15: case SURF_15B: case SURF_19: case SURF_24D: case SURF_24E:
         return SN_TILE | SN_WPTS;
     // white through the tiles (no plane), one row in two while the camera moves
     case SURF_1: case SURF_11: case SURF_5: case SURF_5B: case SURF_32:
@@ -256,7 +255,7 @@ static u8 __attribute__((noinline)) surf_needs(u8 fx)
         return SN_WET | SN_WPTS | SN_PAN;
     case SURF_33: case SURF_37:
         return SN_WPTS | SN_PAN;
-    case SURF_12: case SURF_17: case SURF_18: case SURF_19B: case SURF_10F:
+    case SURF_19B: case SURF_10F:
         return SN_WET | SN_WPTS;
     case SURF_38: case SURF_39: case SURF_40: case SURF_42: case SURF_43: case SURF_45: case SURF_46:
         return SN_ZONE | SN_ZPTS;
@@ -266,7 +265,7 @@ static u8 __attribute__((noinline)) surf_needs(u8 fx)
     case SURF_44: case SURF_52B: return 0;
     // the second wave's water life (surface_life.inc): sprites on the anchors, cut by their
     // tiles while the camera moves; the sun reads the plane; the wisps no mask
-    case SURF_54: case SURF_55: case SURF_55B: case SURF_56: case SURF_56E: case SURF_58:
+    case SURF_55: case SURF_55B: case SURF_56: case SURF_56E: case SURF_58:
     case SURF_65:
         return SN_TILE | SN_WPTS;
     case SURF_57: return SN_WET | SN_WPTS;

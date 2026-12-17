@@ -122,7 +122,7 @@ def decode(data):
 
 
 def set_id(ids):
-    """A duo or trio's animation: its effects' ids joined ('28d-24d')."""
+    """A duo or trio's animation: its effects' ids joined ('29-24d')."""
     return '-'.join(ids)
 
 

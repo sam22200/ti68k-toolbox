@@ -191,8 +191,8 @@ FISHB = [(-1, -1), (-1, 0), (-1, 1), (-1, 2), (0, -3), (0, -2), (0, -1), (0, 0),
 def _shapes():
     """The first wave's particle shapes as gated groups (name, users, shapes), like the second
     wave's: surface_data.h compiles a group only when an effect of the map's set draws it."""
-    g = [('RING', ('9', '9b', '9c', '54', '55', '56e', '36b', '65'), []), ('RAIN', ('27', '27b'), []),
-         ('FISH', ('24d', '24e'), []), ('LEAF', ('25', '25b'), []), ('PAD', ('28c', '28d'), []),
+    g = [('RING', ('9', '9b', '9c', '55', '56e', '36b', '65'), []), ('RAIN', ('27', '27b'), []),
+         ('FISH', ('24d', '24e'), []), ('LEAF', ('25', '25b'), []),
          ('BUBBLE', ('23',), []), ('HOT', ('36',), []), ('STAR', ('19', '19b'), [])]
     out = {n: l for n, _, l in g}
     for r in range(7):                        # SHP_RING + 2r + v: the rings, white then grey
@@ -215,10 +215,6 @@ def _shapes():
     for k in range(12):
         s.plot(k % 5 - 2, k // 5 - 1, 2 if k & 1 else 3)
     out['LEAF'].append(s.done())
-    s = _Shape()                              # SHP_PAD
-    for k in range(40):
-        s.plot(k % 8 - 4, k // 8 - 2, 3 if k < 8 or k > 31 else 2)
-    out['PAD'].append(s.done())
     s = _Shape()                              # SHP_BUBBLE
     for dx, dy, v in ((0, -1, 0), (1, -1, 0), (-1, 0, 0), (2, 0, 0), (0, 1, 0), (1, 1, 0),
                       (0, 0, 1), (1, 0, 1), (0, 2, 2), (1, 2, 2)):
@@ -274,26 +270,6 @@ def _life_shapes():
     import random
     r = lambda v: int(math.floor(v + 0.5))
     groups = []
-    g = []                                    # STRIDER + o: 54, eight headings (new6.py striders)
-    for o in range(8):
-        th = o * math.pi / 4
-        d = (math.cos(th), math.sin(th) * 0.5)
-        nn = (-d[1] * 2, d[0] / 2)
-        s = _Shape()
-        for root, fwd, side, dimple in ((0.8, 2.0, 1.3, False), (0.2, 0.8, 3.3, True), (-0.6, -2.4, 3.7, True)):
-            for sgn in (-1, 1):
-                ex, ey = d[0] * fwd + nn[0] * sgn * side, d[1] * fwd + nn[1] * sgn * side
-                rx, ry = d[0] * root, d[1] * root
-                for f in (0.3, 0.5333, 0.7667, 1.0):
-                    s.plot(r(rx + (ex - rx) * f), r(ry + (ey - ry) * f), 3)
-                if dimple:
-                    tx, ty = r(ex), r(ey)
-                    s.plot(tx, ty, 0)
-                    s.plot(tx + (1 if sgn * nn[0] >= 0 else -1), ty, 0)
-        for k in (-1, 0, 1):
-            s.plot(r(d[0] * k), r(d[1] * k), 3)
-        g.append(s.done())
-    groups.append(('STRIDER', ('54',), g))
     g = []                                    # REED + 4 c + phase: 55b/56, four clumps (new5.py reeds)
     rs = random.Random(9)                     # each stem sways on its own phase (new5.py: a clump
     for c in range(4):                        # swaying as one piece looked mechanical, 2026-12-15)

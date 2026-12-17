@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'studio'))
 import look, effects as fx        # noqa: E402
 
-MAP, EFFECT, WET = 22, '38', '12'  # Gariland; a zone effect, and a water one for the water plane (a zone
+MAP, EFFECT, WET = 22, '38', '10f' # Gariland; a zone effect, and a water one for the water plane (a zone
                                   # no longer keeps it, 2026-12-14: its table leaves the water tiles out)
 CASES = [(0, 1), (1, 1), (2, 1), (3, 1), (0, 2)]   # (view, forced zone)
 
