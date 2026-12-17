@@ -24,6 +24,8 @@ enum {
     CONFIG_CYCLE,
     // the surface effects drawn at battle entry (surface_pick.inc): forced from here
     CONFIG_WEATHER, CONFIG_DESIGN, CONFIG_SCROLL, CONFIG_MOMENT,
+    // read-only: how many effects this battle shows; ENTER lists them (CONFIG_LIST)
+    CONFIG_SHOWN,
 #endif
 #ifdef FFT_CONFIG
     CONFIG_ZOOM, CONFIG_MESH,
@@ -43,6 +45,18 @@ static const u8 config_fx_sh[CONFIG_FX_ROWS] = { 0, SCENERY_DESIGN_SHIFT, 4, 6 }
 static u8 config_fx(u8 k)
 {
     return (u8)(*CONFIG_FX_P(k) >> config_fx_sh[k] & config_fx_m[k]);
+}
+// The effects this battle shows (user 2026-12-17, 3DS report b4c9d6a4): MOD_SURF's set in
+// Work surf_seen (surface.inc surf_note), the original's rain counted; the full-screen list is
+// st.config CONFIG_LIST (the DEBUG pages are 2-4)
+#define CONFIG_LIST 5
+#ifndef SURF_NAMES_AT
+#include "surface_ids.h"
+#endif
+static u8 config_shown(void)
+{
+    const u8 *s = W ? W->surf_seen : RT_NULL;
+    return s && (s[2] & 0x80) ? (u8)(s[0] + (s[2] & 1)) : 0;
 }
 #endif
 
@@ -164,6 +178,10 @@ static u8 config_update(void)
 #endif
     if (st.config) {
 #ifdef FFT_CHAPTER
+        if (st.config == CONFIG_LIST) {           // the list: any of these keys back to the Settings
+            if (input_pressed(K_A | K_ENTER | K_ESC | K_B | K_CATALOG | K_MODE)) st.config = 1;
+            return 1;
+        }
         if (st.config >= 2) {
             u8 r = debug_config();
 #if MOD_CORE
@@ -212,6 +230,7 @@ static u8 config_update(void)
             if(st.config_row==CONFIG_FX){st.scenery^=SCENERY_NO_FX;hl_seq++;}
 #endif
             if(st.config_row==CONFIG_CYCLE)st.scenery^=SCENERY_CYCLE_LIVE;   // kept by a won battle's save
+            if(st.config_row==CONFIG_SHOWN){if(input_pressed(K_A|K_ENTER))st.config=CONFIG_LIST;return 1;}
             // Weather (auto, or one of fxpick WEATHERS), Design (a new draw, the map's own, a
             // fixed one), Scroll (all, scroll OK, OK or degraded), Moment (auto, day, night):
             // RIGHT/ENTER forward, LEFT back; the battle draws again at once (SURF_KEY), a won
@@ -273,15 +292,12 @@ static u8 config_update(void)
 
 static void config_draw(void)
 {
-#ifdef FFT_CHAPTER
-    if (st.config >= 2) { debug_draw(); return; }
-#endif
 #ifndef FFT_CONFIG
     // Compact chapter settings; strings live in the existing shared archive tail.
 #if defined(__m68k__) && defined(FFT_REACH_CONTOUR)
 #define chapter_ui CONTOUR_REF_chapter_ui
 #else
-    static const char chapter_ui[40][24]={"SETTINGS","Move: full tiles","Move: contour","ENTER:toggle  ESC:back",
+    static const char chapter_ui[45][24]={"SETTINGS","Move: full tiles","Move: contour","ENTER:toggle  ESC:back",
         "Edges: 1px","Edges: 2px","Edges: unavailable","Hidden tiles: inverted","Tiles: over scenery",
         "Status icons: shown","Status icons: hidden","Effects: decoded","Effects: plain",
         "F2/F4: every unit","F2/F4: living units","Move: dots",
@@ -290,7 +306,33 @@ static void config_draw(void)
         "Design: new each battle","Design: the map's own","Design: fixed 1","Design: fixed 2",
         "Design: fixed 3","Design: fixed 4","Design: fixed 5","Design: fixed 6",
         "Scroll: all effects","Scroll: smooth only","Scroll: smooth, light",
-        "Moment: auto","Moment: day","Moment: night","Hidden tiles: whole"};
+        "Moment: auto","Moment: day","Moment: night","Hidden tiles: whole",
+        "Effects shown:","EFFECTS SHOWN","ESC:back","Original rain","No effect"};
+#endif
+#ifdef FFT_CHAPTER
+    if (st.config == CONFIG_LIST) {              // one line per effect shown, the Studio's names
+        const u8 *s = W ? W->surf_seen : RT_NULL, *f;
+        const char *nm = RT_NULL;
+        u8 i, y = 14;
+        draw_rect(0,0,RT_W,RT_H,C_WHITE);
+        draw_text(4,1,chapter_ui[41],F_MEDIUM,C_BLACK);
+        if (s && (s[2] & 0x80)) {
+            if ((f = rt_file("ffsurf1", RT_NULL)) != RT_NULL) nm = (const char *)f + RD16(f, 4) + SURF_NAMES_AT;
+            if (s[1] < 8) { draw_text(8,y,chapter_ui[17+s[1]],F_SMALL,C_BLACK); y += 7; }   // Weather: ...
+            if (s[2] & 2) { draw_text(8,y,chapter_ui[38],F_SMALL,C_BLACK); y += 7; }        // Moment: night
+            if (s[2] & 1) { draw_text(8,y,chapter_ui[43],F_SMALL,C_BLACK); y += 7; }
+            for (i = 0; i < s[0] && i < 8; i++) {
+                const char *t = nm;
+                u8 k = s[3 + i];
+                if (t) while (k--) while (*t++) ;
+                draw_text(8,y,t ? t : "?",F_SMALL,C_BLACK); y += 7;
+            }
+        }
+        if (!config_shown()) draw_text(8,y,chapter_ui[44],F_SMALL,C_BLACK);
+        draw_text(4,93,chapter_ui[42],F_SMALL,C_BLACK);
+        return;
+    }
+    if (st.config >= 2) { debug_draw(); return; }
 #endif
     draw_rect(0,0,RT_W,RT_H,C_WHITE);
     draw_text(4,1,chapter_ui[0],F_MEDIUM,C_BLACK);
@@ -311,12 +353,25 @@ static void config_draw(void)
 #endif
             if(row==CONFIG_CYCLE)label=(st.scenery&SCENERY_CYCLE_LIVE) ? 14 : 13;
             if((u8)(row-CONFIG_WEATHER)<CONFIG_FX_ROWS)label=(u8)(config_fx_lab[row-CONFIG_WEATHER]+config_fx((u8)(row-CONFIG_WEATHER)));
+#ifdef FFT_CHAPTER
+            if(row==CONFIG_SHOWN){                // read-only, inverted: white on black
+                char b[24]; const char *l=chapter_ui[40]; u8 j=0,n=config_shown();
+                while(l[j]&&j<20){b[j]=l[j];j++;}
+                b[j++]=' ';if(n>9)b[j++]=(char)('0'+n/10);b[j++]=(char)('0'+n%10);b[j]=0;
+                draw_rect(3,y-3,154,12,row==st.config_row ? C_LGRAY : C_WHITE);draw_rect(4,y-2,152,10,C_BLACK);
+                ui_text(8,y,b,C_WHITE,RT_W);     // (draw_text only ORs: no white)
+                continue;
+            }
+#endif
             if(row==st.config_row){draw_rect(3,y-3,154,12,C_BLACK);draw_rect(4,y-2,152,10,C_LGRAY);}
             draw_text(8,y,chapter_ui[label],F_SMALL,C_BLACK);
         }
     }
 #else
     const char *labels[CONFIG_ROWS]; u8 values[CONFIG_ROWS],i,y=38;
+#ifdef FFT_CHAPTER
+    if (st.config >= 2) { debug_draw(); return; }
+#endif
 #ifdef FFT_REACH_CONTOUR
     labels[CONFIG_MOVE]=st.reach_contour==REACH_DOTS ? "Move: dots" : !contour_gfx ? "No contours" :
         st.reach_contour ? "Move: contour" : "Move: full tiles";
