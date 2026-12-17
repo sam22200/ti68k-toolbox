@@ -157,6 +157,9 @@ original-function oracle for 0x4E and its area/line shapes.
 - **Removed** (user 2026-12-17): 12 (waving weeds), 17 (moon and stars) and 18 (setting
   sun), the dearest while the camera pans (425-432k a frame on Gariland). A night draws
   10f's clouds and moon instead of 17.
+  Then 28c/28d (lily pads) and 54 (water striders): the heaviest draw's frames dropped in
+  the player's part (fluidity, Gariland: +4 and +3 over the 11 without a layer; with them
+  19, the tolerance 18), with their duos and trios.
 - **Budgets**: every effect is 68000 asm; measured in the battle (2026-12-16) most cost 5-88k
   on Gariland, 67 201k (its spot cells price it). Drawn
   as optional work from `W->left`; held while a plate/menu is being made or the view
