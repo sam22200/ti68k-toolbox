@@ -10,15 +10,15 @@
 #define SURF_NIGHT_IN 4   // auto: one battle in this many by night (fxpick.NIGHT_IN)
 #define SURF_WET_IN 8   // auto: one battle in this many rain, storm or snow (fxpick.WET_IN)
 #define SURF_NWEATHER 8
-#define SURF_OWN_RAIN(fx) ((fx) == 70)   // a falling rain of its own
-#define SURF_STRAIGHT_RAIN 80   // rain.inc as an effect: out of the set, rain on (fxpick.STRAIGHT_RAIN)
+#define SURF_OWN_RAIN(fx) ((fx) == 55)   // a falling rain of its own
+#define SURF_STRAIGHT_RAIN 64   // rain.inc as an effect: out of the set, rain on (fxpick.STRAIGHT_RAIN)
 #define SURF_FALLING 152   // the weathers whose own effect falls from the sky (fxpick.FALLING)
-static const u8 SURF_PICK_W[81] = {67,0,3,3,3,0,2,2,92,0,67,0,64,2,4,68,4,4,4,3,3,2,2,7,7,13,5,7,0,7,3,69,65,0,8,12,165,2,32,0,0,15,0,0,3,2,0,165,0,0,0,36,36,32,32,2,2,2,64,64,64,64,128,129,0,33,1,3,3,6,16,2,0,67,68,0,0,67,101,77,8};   // explicit weathers (bit = WEATHERS index), 0: any
-static const u8 SURF_PICK_F[81] = {17,0,25,25,25,0,81,81,25,0,17,0,25,81,89,89,89,89,153,74,74,74,89,25,25,18,18,18,18,10,74,18,18,25,18,18,18,89,25,18,18,42,10,10,106,89,42,18,18,25,25,27,27,27,27,91,91,76,27,19,19,11,20,11,13,139,139,76,76,76,20,77,141,13,11,141,42,43,13,25,12};   // slot | level << 3 | subtle << 5 | light << 6 (1 day only, 2 night only)
-static const u8 SURF_PICK_G[81] = {0,1,2,2,2,3,4,4,5,6,7,8,9,10,11,11,11,11,11,12,12,13,13,14,14,15,15,15,16,17,17,18,18,19,20,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,34,35,36,37,38,39,40,41,42,43,43,43,44,45,46,47,47,48,48,49,50,51,52,53,54,55,56,57,58,59,50};   // variant group
-static const u8 SURF_PICK_MV[11] = {221,245,127,254,255,173,7,0,0,0,0};   // the water effects that move (fxpick.moving), a bit each
+static const u8 SURF_PICK_W[65] = {67,0,0,2,2,0,67,0,2,3,3,2,7,7,13,5,7,0,7,3,69,65,8,12,165,0,0,15,0,0,3,0,165,0,0,0,36,36,32,32,2,2,2,64,64,64,64,128,129,0,33,1,3,3,6,16,2,0,67,68,0,0,67,101,8};   // explicit weathers (bit = WEATHERS index), 0: any
+static const u8 SURF_PICK_F[65] = {17,0,0,81,81,0,17,0,81,74,74,74,25,25,18,18,18,18,10,74,18,18,18,18,18,18,18,42,10,10,106,42,18,18,25,25,27,27,27,27,91,91,76,27,19,19,11,20,11,13,139,139,76,76,76,20,77,141,13,11,141,42,43,13,12};   // slot | level << 3 | subtle << 5 | light << 6 (1 day only, 2 night only)
+static const u8 SURF_PICK_G[65] = {0,1,2,3,3,4,5,6,7,8,8,9,10,10,11,11,11,12,13,13,14,14,15,15,16,17,18,19,20,21,22,23,24,25,26,26,27,28,29,30,31,32,33,34,35,35,35,36,37,38,39,39,40,40,41,42,43,44,45,46,47,48,49,50,42};   // variant group
+static const u8 SURF_PICK_MV[9] = {89,207,255,55,15,0,0,0,0};   // the water effects that move (fxpick.moving), a bit each
 #define SURF_PICK_MOVES(fx) (SURF_PICK_MV[(fx) >> 3] >> ((fx) & 7) & 1)
-static const u8 SURF_PICK_CR[11] = {0,0,4,96,128,34,1,0,0,0,0};   // the core effects (effects.CORE), a bit each
+static const u8 SURF_PICK_CR[9] = {0,0,12,10,2,0,0,0,0};   // the core effects (effects.CORE), a bit each
 #define SURF_PICK_CORE(fx) (SURF_PICK_CR[(fx) >> 3] >> ((fx) & 7) & 1)
 #define SURF_PICK_NBAD 4
-static const u8 SURF_PICK_BAD[4][2] = {{41,43},{43,44},{78,53},{65,54}};   // pairs the TI cannot run (effects.COMBO_MEASURED)
+static const u8 SURF_PICK_BAD[4][2] = {{27,29},{29,30},{63,38},{50,39}};   // pairs the TI cannot run (effects.COMBO_MEASURED)

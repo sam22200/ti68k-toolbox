@@ -47,9 +47,9 @@ static const u32 *surf_rot(SurfRot *c, const u32 *tile, u16 sx)
 #define OP_VEIL 1
 #define OP_LIGHTEN 2
 #define OP_DARKEN 3
-// k_tile and k_two in 68000 on the TI (2026-12-15, the >70k effects' pass 1: the C beside
+// k_tile in 68000 on the TI (2026-12-15, the >70k effects' pass 1: the C beside
 // them on the PC, the capacity carrier's TI checksum unchanged): the row loop and the five
-// longs in registers, the tile row a table index (k_dtwo's), an empty mask long skipped.
+// longs in registers, the tile row a table index, an empty mask long skipped.
 #if defined(__m68k__) && RT_PBYTES - SURF_PB == 10
 // a mask long: d0 = m & w (the tile's row in d4), the screen's light long at (a1), dark at (a2)
 #define KT_LONG(OPS) "\tmove.l\t(%%a0)+,%%d0\n\tand.l\t%%d4,%%d0\n\tbeq.s\t3f\n" OPS "3:\taddq.l\t#4,%%a1\n\taddq.l\t#4,%%a2\n"
@@ -85,27 +85,6 @@ static void __attribute__((noinline)) k_tile(const u8 *mask, u8 y0, u8 y1, const
     default: KT_RUN(KT_DARKEN);
     }
 }
-// k_two: mw = m & w, mg = m & g (g = the grey row & ~w): l = (l & ~mw) | mg, d &= ~(mw | mg)
-#define KW_LONG "\tmove.l\t(%%a0)+,%%d0\n\tand.l\t%%d7,%%d0\n\tbeq.s\t3f\n\tmove.l\t%%d0,%%d1\n\tand.l\t%%d4,%%d0\n\tand.l\t%%d5,%%d1\n" \
-                "\tmove.l\t%%d0,%%d6\n\tor.l\t%%d1,%%d6\n\tnot.l\t%%d6\n\tand.l\t%%d6,(%%a2)\n" \
-                "\tnot.l\t%%d0\n\tand.l\t%%d0,(%%a1)\n\tor.l\t%%d1,(%%a1)\n3:\taddq.l\t#4,%%a1\n\taddq.l\t#4,%%a2\n"
-static void __attribute__((noinline)) k_two(const u8 *mask, u8 y0, u8 y1, const u32 *tw, const u32 *tg, u16 vy, u16 sx)
-{
-    register const u32 *a4 asm("%a4") = surf_rot(&surf_rb, tg, (u16)(sx + st.camx));
-    register const u32 *a3 asm("%a3") = surf_rot(&surf_ra, tw, (u16)(sx + st.camx));   // (every caller has a white tile)
-    register const u8 *a0 asm("%a0") = mask + (u16)y0 * SURF_PB;
-    register u8 *a1 asm("%a1") = (u8 *)rt_light + SURF_SC_ROW(y0);
-    register u8 *a2 asm("%a2") = (u8 *)rt_dark + SURF_SC_ROW(y0);
-    register u16 d2 asm("%d2") = (u16)(y1 - y0 - 1);
-    register u16 d3 asm("%d3") = (u16)(((u16)(y0 + vy + st.camy) & 31) << 2);
-    if (y0 >= y1) return;
-    asm volatile("1:\tmove.l\t0(%%a3,%%d3.w),%%d4\n\tmove.l\t0(%%a4,%%d3.w),%%d5\n\tmove.l\t%%d4,%%d0\n\tnot.l\t%%d0\n"
-                 "\tand.l\t%%d0,%%d5\n\taddq.w\t#4,%%d3\n\tand.w\t#124,%%d3\n\tmove.l\t%%d4,%%d7\n\tor.l\t%%d5,%%d7\n"
-                 KW_LONG KW_LONG KW_LONG KW_LONG KW_LONG
-                 "\tlea\t10(%%a1),%%a1\n\tlea\t10(%%a2),%%a2\n\tdbra\t%%d2,1b\n"
-                 : "+a"(a0), "+a"(a1), "+a"(a2), "+d"(d2), "+d"(d3) : "a"(a3), "a"(a4)
-                 : "d0", "d1", "d4", "d5", "d6", "d7", "memory", "cc");
-}
 #else
 static void k_tile(const u8 *mask, u8 y0, u8 y1, const u32 *tile, u16 vy, u16 sx, u8 op)
 {
@@ -128,70 +107,6 @@ static void k_tile(const u8 *mask, u8 y0, u8 y1, const u32 *tile, u16 vy, u16 sx
         SURF_SPAN(mask, y0, y1, w = rt[(y + ty) & 31],
                   { u32 a = m & w, l = *pl, d = *pd; *pl = l ^ (a & ~(l & d)); *pd = d | (a & l); });
     }
-}
-static void k_two(const u8 *mask, u8 y0, u8 y1, const u32 *tw, const u32 *tg, u16 vy, u16 sx)
-{
-    const u32 *rw = tw ? surf_rot(&surf_ra, tw, (u16)(sx + st.camx)) : RT_NULL;
-    const u32 *rg = surf_rot(&surf_rb, tg, (u16)(sx + st.camx));
-    u16 ty = (u16)(vy + st.camy);
-    u32 w = 0, g = 0;
-    SURF_SPAN(mask, y0, y1, { w = rw ? rw[(y + ty) & 31] : 0; g = rg[(y + ty) & 31] & ~w; },
-              { u32 mw = m & w, mg = m & g; *pl = (*pl & ~mw) | mg; *pd &= ~(mw | mg); });
-}
-#endif
-// The night water (user 2026-12-14: the water's colour is the effect's, not the map's): k_dark
-// paints it dark grey (the dark plane alone) before 17's moon; k_dtwo is k_dark then k_two's
-// grey (no white) in one pass, light grey under the tile (10f's clouds). In 68000 on the TI
-// (asm by default, CLAUDE.md), the C beside it on the PC; the capacity carrier's checksum
-// (check_capacity_render.py --surf 22 / 19) proves them equal. Every long of the rows is read,
-// an empty one skipped: 10f 215k -> 80k (C, one pass) -> see SURFACE_FX.md.
-#if RT_PBYTES - SURF_PB != 10
-#error k_dark/k_dtwo step 10 bytes from a mask row's end to the screen row's next
-#endif
-#ifdef __m68k__
-#define KD_LONG(OPS) "\tmove.l\t(%%a0)+,%%d0\n\tbeq.s\t3f\n" OPS "3:\taddq.l\t#4,%%a1\n\taddq.l\t#4,%%a2\n"
-#define KD_DARK KD_LONG("\tor.l\t%%d0,(%%a2)\n\tnot.l\t%%d0\n\tand.l\t%%d0,(%%a1)\n")
-#define KD_DTWO KD_LONG("\tmove.l\t%%d0,%%d5\n\tand.l\t%%d4,%%d5\n\tmove.l\t%%d0,%%d6\n\tnot.l\t%%d6\n" \
-                        "\tand.l\t%%d6,(%%a1)\n\tor.l\t%%d5,(%%a1)\n\teor.l\t%%d0,%%d5\n" \
-                        "\tand.l\t%%d6,(%%a2)\n\tor.l\t%%d5,(%%a2)\n")
-static void __attribute__((noinline)) k_dark(const u8 *mask, u8 y0, u8 y1)
-{
-    register const u8 *a0 asm("%a0") = mask + (u16)y0 * SURF_PB;
-    register u8 *a1 asm("%a1") = (u8 *)rt_light + SURF_SC_ROW(y0);
-    register u8 *a2 asm("%a2") = (u8 *)rt_dark + SURF_SC_ROW(y0);
-    register u16 d2 asm("%d2") = (u16)(y1 - y0 - 1);
-    if (y0 >= y1) return;
-    asm volatile("1:\n" KD_DARK KD_DARK KD_DARK KD_DARK KD_DARK
-                 "\tlea\t10(%%a1),%%a1\n\tlea\t10(%%a2),%%a2\n\tdbra\t%%d2,1b\n"
-                 : "+a"(a0), "+a"(a1), "+a"(a2), "+d"(d2) : : "d0", "memory", "cc");
-}
-static void __attribute__((noinline)) k_dtwo(const u8 *mask, u8 y0, u8 y1, const u32 *tg, u16 vy, u16 sx)
-{
-    register const u32 *a3 asm("%a3") = surf_rot(&surf_rb, tg, (u16)(sx + st.camx));
-    register const u8 *a0 asm("%a0") = mask + (u16)y0 * SURF_PB;
-    register u8 *a1 asm("%a1") = (u8 *)rt_light + SURF_SC_ROW(y0);
-    register u8 *a2 asm("%a2") = (u8 *)rt_dark + SURF_SC_ROW(y0);
-    register u16 d2 asm("%d2") = (u16)(y1 - y0 - 1);
-    register u16 d3 asm("%d3") = (u16)(((u16)(y0 + vy + st.camy) & 31) << 2);   // the tile row's byte
-    if (y0 >= y1) return;
-    asm volatile("1:\tmove.l\t0(%%a3,%%d3.w),%%d4\n\taddq.w\t#4,%%d3\n\tand.w\t#124,%%d3\n"
-                 KD_DTWO KD_DTWO KD_DTWO KD_DTWO KD_DTWO
-                 "\tlea\t10(%%a1),%%a1\n\tlea\t10(%%a2),%%a2\n\tdbra\t%%d2,1b\n"
-                 : "+a"(a0), "+a"(a1), "+a"(a2), "+d"(d2), "+d"(d3) : "a"(a3)
-                 : "d0", "d4", "d5", "d6", "memory", "cc");
-}
-#else
-static void k_dark(const u8 *mask, u8 y0, u8 y1)
-{
-    SURF_SPAN(mask, y0, y1, (void)0, { *pl &= ~m; *pd |= m; });
-}
-static void k_dtwo(const u8 *mask, u8 y0, u8 y1, const u32 *tg, u16 vy, u16 sx)
-{
-    const u32 *rg = surf_rot(&surf_rb, tg, (u16)(sx + st.camx));
-    u16 ty = (u16)(vy + st.camy);
-    u32 g = 0;
-    SURF_SPAN(mask, y0, y1, g = rg[(y + ty) & 31],
-              { u32 mg = m & g; *pl = (*pl & ~m) | mg; *pd = (*pd & ~m) | (m ^ mg); });
 }
 #endif
 // a fixed pattern (the scales), white under it; `two`: every other world row only (19b,
@@ -808,95 +723,6 @@ static void fx_stars(Surf *s, u16 t, u8 every)
         SURF_CT1(k); surf_spr((u8)(SHP_STAR + (u % 24 < 10)), WX(k), WY(k), s->wet);
     }
 }
-// the moon's column of dashes down the water, under the anchor nearest the middle of ALL the
-// water's anchors: a place in the world, not on the screen (user 2026-12-15: under the visible
-// anchor nearest the screen's middle, the column followed the cursor as the camera moved).
-// A row is written a long at a time (2026-12-14: 161k -> see SURFACE_FX.md): pixel x of row y
-// is white where bit (x + y) & 31 of the row's noise word is set, on the water; the table holds
-// each word bit-reversed (tools/surface_fx.py), so a long of the row is that word rotated left
-// by y, whatever the long. (Drawn only on a still camera with the plane: SN_WET, no SN_PAN.)
-static void fx_moon(Surf *s, u16 t)
-{
-    s16 y, c0 = RT_W / 2, best = 0x7FFF, mx, top = 0x7FFF, bot = -0x7FFF, wy0, wy1;
-    u16 t4 = (u16)(t / 4);
-    s32 sum = 0;
-    u8 k;
-    if (!WNC) return;                    // the column on the wide water only (user 2026-12-16):
-    for (k = 0; k < WNC; k++) sum += s->pts[k][0];   // its anchors' middle, its rows' span
-    mx = (s16)(sum / WNC);               // (once a frame, WNC anchors: no division in a loop)
-    for (k = 0; k < WNC; k++) {
-        s16 d = (s16)(s->pts[k][0] - mx);
-        if (d < 0) d = (s16)-d;
-        if (d < best) { best = d; c0 = WX(k); }
-        if (WY(k) - 6 < top) top = (s16)(WY(k) - 6);
-        if (WY(k) + 8 > bot) bot = (s16)(WY(k) + 8);
-    }
-    if (c0 < -16 || c0 >= RT_W + 16) return;   // the column is off screen
-    wy0 = top > s->wy0 ? top : s->wy0; wy1 = bot < s->wy1 ? bot : s->wy1;
-#ifdef __m68k__
-    {   // THE COLUMN IN 68000 (2026-12-15): a row's centre, half-width, span and noise word in
-        // registers, its one or two longs whitened on the water; rows two apart, pointers stepped
-        struct { s16 c0, t, wy0, nc, end; } q;
-        s16 ys = (s16)(wy0 < 0 ? 0 : wy0 & ~1), ye = (s16)(wy1 < RT_H ? wy1 : RT_H);
-        if (ys >= ye) return;
-        q.c0 = c0; q.t = (s16)t; q.wy0 = wy0; q.nc = (s16)(st.camy + t4); q.end = ye;
-        {
-            register const u8 *a0 asm("%a0") = s->wet + (u16)ys * SURF_PB;
-            register u8 *a1 asm("%a1") = (u8 *)rt_light + SURF_SC_ROW(ys);
-            register u8 *a2 asm("%a2") = (u8 *)rt_dark + SURF_SC_ROW(ys);
-            register const s8 *a3 asm("%a3") = SURF_SIN;
-            register const u32 *a4 asm("%a4") = SURF_NOISE;
-            register void *a5 asm("%a5") = &q;
-            register s16 d7 asm("%d7") = ys;
-            asm volatile(
-                "1:\tmove.w\t%6,%%d0\n\tadd.w\t%%d0,%%d0\n\tadd.w\t%%d0,%%d0\n\tadd.w\t2(%5),%%d0\n\tand.w\t#63,%%d0\n"
-                "\tmove.b\t0(%3,%%d0.w),%%d0\n\text.w\t%%d0\n\tasr.w\t#6,%%d0\n\tadd.w\t(%5),%%d0\n"   /* c */
-                "\tmove.w\t%6,%%d1\n\tsub.w\t4(%5),%%d1\n\tbpl.s\t2f\n\tmoveq\t#0,%%d1\n"
-                "2:\tasr.w\t#3,%%d1\n\taddq.w\t#2,%%d1\n"                                       /* hw */
-                "\tmove.w\t%%d0,%%d2\n\tsub.w\t%%d1,%%d2\n\tbpl.s\t3f\n\tmoveq\t#0,%%d2\n"    /* x0 */
-                "3:\tmove.w\t%%d0,%%d3\n\tadd.w\t%%d1,%%d3\n\tcmp.w\t#159,%%d3\n\tble.s\t4f\n\tmove.w\t#159,%%d3\n"   /* x1 */
-                "4:\tcmp.w\t%%d2,%%d3\n\tblt\t9f\n"
-                "\tmove.w\t%6,%%d4\n\tadd.w\t6(%5),%%d4\n\tand.w\t#31,%%d4\n\tadd.w\t%%d4,%%d4\n\tadd.w\t%%d4,%%d4\n"
-                "\tmove.l\t0(%4,%%d4.w),%%d4\n\tmove.w\t%6,%%d5\n\tand.w\t#31,%%d5\n\trol.l\t%%d5,%%d4\n"   /* bits */
-                "\tmove.w\t%%d2,%%d5\n\tlsr.w\t#5,%%d5\n\tmove.w\t%%d3,%%d1\n\tlsr.w\t#5,%%d1\n\tsub.w\t%%d5,%%d1\n"   /* j0, j1 - j0 */
-                "\tadd.w\t%%d5,%%d5\n\tadd.w\t%%d5,%%d5\n"
-                "\tand.w\t#31,%%d2\n\tmoveq\t#-1,%%d0\n\tlsr.l\t%%d2,%%d0\n"                    /* m0 */
-                "\tand.w\t#31,%%d3\n\tneg.w\t%%d3\n\tadd.w\t#31,%%d3\n\tmoveq\t#-1,%%d2\n\tlsl.l\t%%d3,%%d2\n"   /* m1 */
-                "\ttst.w\t%%d1\n\tbne.s\t5f\n\tand.l\t%%d2,%%d0\n\tbra.s\t6f\n"
-                "5:\tand.l\t%%d4,%%d2\n\tand.l\t4(%0,%%d5.w),%%d2\n\tnot.l\t%%d2\n\tand.l\t%%d2,4(%1,%%d5.w)\n\tand.l\t%%d2,4(%2,%%d5.w)\n"
-                "6:\tand.l\t%%d4,%%d0\n\tand.l\t0(%0,%%d5.w),%%d0\n\tnot.l\t%%d0\n\tand.l\t%%d0,0(%1,%%d5.w)\n\tand.l\t%%d0,0(%2,%%d5.w)\n"
-                "9:\tlea\t%c8(%1),%1\n\tlea\t%c8(%2),%2\n\tlea\t%c9(%0),%0\n\taddq.w\t#2,%6\n\tcmp.w\t8(%5),%6\n\tblt\t1b\n"
-                : "+a"(a0), "+a"(a1), "+a"(a2), "+a"(a3), "+a"(a4), "+a"(a5), "+d"(d7) : "i"(0), "i"(2 * RT_PBYTES), "i"(2 * SURF_PB)
-                : "d0", "d1", "d2", "d3", "d4", "d5", "memory", "cc");
-        }
-        return;
-    }
-#endif
-    for (y = (s16)(wy0 & ~1); y < wy1 && y < RT_H; y += 2) {
-        s16 c = (s16)(c0 + (SURF_SIN[(u8)(y * 4 + t) & 63] >> 6)), hw = (s16)(2 + (y - wy0) / 8);
-        s16 x0 = (s16)(c - hw), x1 = (s16)(c + hw);
-        u32 bits;
-        const PlaneWord *mk;
-        PlaneWord *pl, *pd;
-        u8 j, j1;
-        if (y < 0) continue;
-        if (x0 < 0) x0 = 0;
-        if (x1 > RT_W - 1) x1 = RT_W - 1;
-        if (x0 > x1) continue;
-        bits = surf_rol(SURF_NOISE[(u16)(y + st.camy + t4) & 31], (u16)y);
-        j = (u8)(x0 >> 5); j1 = (u8)(x1 >> 5);
-        mk = (const PlaneWord *)(s->wet + (u16)y * SURF_PB) + j;
-        pl = (PlaneWord *)((u8 *)rt_light + SURF_SC_ROW(y)) + j;
-        pd = (PlaneWord *)((u8 *)rt_dark + SURF_SC_ROW(y)) + j;
-        for (; j <= j1; j++, mk++, pl++, pd++) {
-            u32 m = bits, a;
-            if (j == (u8)(x0 >> 5)) m &= 0xFFFFFFFFUL >> (x0 & 31);
-            if (j == j1) m &= 0xFFFFFFFFUL << (31 - (x1 & 31));
-            a = SURF_NAT(m) & *mk;
-            *pl &= ~a; *pd &= ~a;
-        }
-    }
-}
 // A particle's anchor and place, drawn afresh at each of its cycles (user 2026-12-15: the drops
 // and the bubbles came back to the same places): a hash of (cycle, slot), one 16 x 16 multiply;
 // the anchor from its high byte (k = hi * WN / 256), the offsets from its low bits.
@@ -1371,25 +1197,15 @@ static void surf_draw(u8 fx, u8 z, u8 i)
     case SURF_1: case SURF_11: if (SURF_USE(SURF_1) || SURF_USE(SURF_11)) {
         if (surf_tc) surf_twhite(s, RT_NULL, 0, 0, SURF_NAT(surf_rol(((t / 12) & 1) ? SCALE_A : SCALE_B, (u16)st.camx)));
         else fx_scales(s, t, 0, 0);} break;
-    case SURF_3: case SURF_3B: case SURF_3C: if (SURF_USE(SURF_3) || SURF_USE(SURF_3B) || SURF_USE(SURF_3C)) { k_rowshift(s->wet, s->wy0, s->wy1, 40, (u16)(t >> 2));} break;
     case SURF_5: if (SURF_USE(SURF_5)) { u16 sx, vy; surf_drift(t, &sx, &vy);
         if (surf_tc) surf_twhite(s, SURF_CAUSTIC, vy, sx, 0);
         else k_tile(s->wet, s->wy0, s->wy1, SURF_CAUSTIC, vy, sx, OP_WHITE);} break;
     case SURF_5B: case SURF_32: if (SURF_USE(SURF_5B) || SURF_USE(SURF_32)) { u16 sx, vy; surf_drift(t, &sx, &vy);
         if (surf_tc) surf_twhite(s, SURF_CAUSTIC_S, vy, sx, 0);
         else k_tile(s->wet, s->wy0, s->wy1, SURF_CAUSTIC_S, vy, sx, OP_WHITE);} break;
-    case SURF_7: if (SURF_USE(SURF_7)) { k_tile(s->edge, s->wy0, s->wy1, SURF_CAUSTIC, (u16)(t >> 3), (u16)(t >> 1), OP_WHITE);} break;
-    case SURF_31: if (SURF_USE(SURF_31)) {
-        fx_scales(s, t, 0, 0);
-        k_tile(s->edge, s->wy0, s->wy1, SURF_CAUSTIC, (u16)(t >> 3), (u16)(t >> 1), OP_WHITE);} break;
-    case SURF_10: case SURF_10C: if (SURF_USE(SURF_10) || SURF_USE(SURF_10C)) { k_two(s->wet, s->wy0, s->wy1, SURF_CLOUD_W, SURF_CLOUD_G, 0, (u16)(t / 6));} break;
-    case SURF_10B: if (SURF_USE(SURF_10B)) { fx_scales(s, t, 0, 0); k_two(s->wet, s->wy0, s->wy1, SURF_CLOUD_W, SURF_CLOUD_G, 0, (u16)(t / 6));} break;
-    case SURF_10E: if (SURF_USE(SURF_10E)) { k_tile(s->wet, s->wy0, s->wy1, SURF_CLOUD_W, 0, (u16)(t / 6), OP_DARKEN);} break;
-    case SURF_10F: if (SURF_USE(SURF_10F)) { k_dtwo(s->wet, s->wy0, s->wy1, SURF_CLOUD_W, 0, (u16)(t / 6)); fx_moon(s, t);} break;
     case SURF_15: if (SURF_USE(SURF_15)) { fx_sparkle(s, t, 2, 8, 2, WN);} break;
     case SURF_15B: if (SURF_USE(SURF_15B)) { fx_sparkle(s, t, 5, 16, 4, WN);} break;
     case SURF_19: if (SURF_USE(SURF_19)) { fx_stars(s, t, 7);} break;
-    case SURF_19B: if (SURF_USE(SURF_19B)) { fx_scales(s, 0, (u16)(t >> 3), 1); fx_stars(s, t, 7);} break;
     case SURF_29: if (SURF_USE(SURF_29)) { k_rowshift(s->wet, s->wy0, (u8)(s->wy0 + 22 < s->wy1 ? s->wy0 + 22 : s->wy1), 60, (u16)(t >> 2));} break;
     case SURF_29B: if (SURF_USE(SURF_29B)) { k_rowshift(s->wet, s->wy0, (u8)(s->wy0 + 22 < s->wy1 ? s->wy0 + 22 : s->wy1), 100, (u16)(t >> 2));} break;
     case SURF_9: if (SURF_USE(SURF_9)) { fx_rings(s, t, 2, 6, 64, 30, 0);} break;
@@ -1398,12 +1214,9 @@ static void surf_draw(u8 fx, u8 z, u8 i)
     case SURF_23: if (SURF_USE(SURF_23)) { fx_bubbles(s, t);} break;
     case SURF_24D: case SURF_24E: if (SURF_USE(SURF_24D) || SURF_USE(SURF_24E)) { fx_fish(s, t);} break;
     case SURF_25: case SURF_25B: if (SURF_USE(SURF_25) || SURF_USE(SURF_25B)) { fx_leaves(s, t);} break;
-    case SURF_26: if (SURF_USE(SURF_26)) { k_two(s->wet, s->wy0, s->wy1, SURF_CURRENT_W, SURF_CURRENT_G, 0, (u16)(t >> 1));} break;
     case SURF_27: if (SURF_USE(SURF_27)) { fx_rain(s, t, 1, 0);} break;
     case SURF_27B: if (SURF_USE(SURF_27B)) { fx_rain(s, t, 2, 1);} break;
     case SURF_33: if (SURF_USE(SURF_33)) { fx_steam(s, t, 1, WN);} break;
-    case SURF_34: if (SURF_USE(SURF_34)) { k_rowshift(s->near, 0, RT_H, 60, (u16)(t >> 1));} break;
-    case SURF_35: if (SURF_USE(SURF_35)) { k_tile(s->near, 0, RT_H, SURF_FOG, 0, (u16)(t >> 2), OP_VEIL);} break;
     case SURF_36: if (SURF_USE(SURF_36)) { fx_hot(s, t);} break;
     case SURF_37: if (SURF_USE(SURF_37)) { fx_puffs(s, t);} break;
     case SURF_38: case SURF_39: if (SURF_USE(SURF_38) || SURF_USE(SURF_39)) { k_tile(zp, 0, RT_H, SURF_FOG, 0, (u16)(t >> 2), OP_VEIL);} break;
@@ -1435,9 +1248,6 @@ static void surf_draw(u8 fx, u8 z, u8 i)
 #endif
 #if SURF_USE(SURF_56E)
     case SURF_56E: fx_dragons(s, t); break;
-#endif
-#if SURF_USE(SURF_57)
-    case SURF_57: fx_sun(s, t); break;
 #endif
 #if SURF_USE(SURF_58)
     case SURF_58: fx_branch(s, t); break;
@@ -1492,9 +1302,6 @@ static void surf_draw(u8 fx, u8 z, u8 i)
 #endif
 #if SURF_HAS_FALLS
     case SURF_59C: case SURF_59E: fx_falls(s, fx, t); break;
-#endif
-#if SURF_USE(SURF_73)
-    case SURF_73: fx_surf(s, s->cells[i], t); break;
 #endif
     }
 }

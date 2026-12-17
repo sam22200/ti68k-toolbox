@@ -79,10 +79,10 @@ typedef char surf_door_want[SURF_DOOR_WANT == SURF_WANT ? 1 : -1];
 // The masks only the set's effects read: an image without them leaves their code out (most maps
 // pick water effects only, a terrain one rarely).
 #ifndef SURF_HAS_EDGE
-#define SURF_HAS_EDGE (SURF_USE(SURF_7) || SURF_USE(SURF_31) || SURF_USE(SURF_73))
+#define SURF_HAS_EDGE 0                  // no effect reads the shore since 7, 31 and 73 left (2026-12-17)
 #endif
 #ifndef SURF_HAS_NEAR
-#define SURF_HAS_NEAR (SURF_USE(SURF_34) || SURF_USE(SURF_35))
+#define SURF_HAS_NEAR 0                  // ...nor the band near the water since 34 and 35 left
 #endif
 #ifndef SURF_HAS_ZONE
 #define SURF_HAS_ZONE (SURF_USE(SURF_38) || SURF_USE(SURF_39) || SURF_USE(SURF_40) || SURF_USE(SURF_42) \
@@ -94,7 +94,7 @@ typedef char surf_door_want[SURF_DOOR_WANT == SURF_WANT ? 1 : -1];
                        || SURF_USE(SURF_66B))
 #endif
 #ifndef SURF_HAS_SPOT
-#define SURF_HAS_SPOT (SURF_USE(SURF_68B) || SURF_USE(SURF_73) || SURF_USE(SURF_52B) || SURF_USE(SURF_60B) || SURF_USE(SURF_67) || SURF_USE(SURF_69) \
+#define SURF_HAS_SPOT (SURF_USE(SURF_68B) || SURF_USE(SURF_52B) || SURF_USE(SURF_60B) || SURF_USE(SURF_67) || SURF_USE(SURF_69) \
                        || SURF_USE(SURF_70) || SURF_USE(SURF_72))   // placed on tile cells
 #endif
 #ifndef SURF_HAS_SPR                     // the sprite rows' blitter (surface_fx.inc surf_spr_rows): a part
@@ -200,7 +200,7 @@ typedef struct {
     u8 lent, lmax;                       // pose cache entries holding the water tiles now, at most (surf_begin)
 #ifdef SURF_PART
     SurfHk hk;
-    u8 tc, pan, pm, erow_ok;             // the frame's state for a draw (statics when unparted)
+    u8 tc, pan, pm;                      // the frame's state for a draw (statics when unparted)
     u8 linked, forced;                   // the parts are bound (surf_link); the DEBUG page's set
     u8 asked;                            // effects the set named, before the RAM left some out (op 7)
     u8 nwant, want[SURF_WANT];           // the parts it needs (surface_parts.h numbers, from 1)
@@ -217,7 +217,6 @@ static Surf *surf;
 #define surf_tc (surf->tc)
 #define surf_pan (surf->pan)
 #define surf_pm (surf->pm)
-#define surf_erow_ok (surf->erow_ok)
 #define surf_ct (surf->ct)
 #define surf_cn (surf->cn)
 #endif
@@ -237,8 +236,6 @@ static u8 __attribute__((noinline)) surf_needs(u8 fx)
 {
     switch (fx) {
     case SURF_2: case SURF_4: case SURF_8: case SURF_30: return 0;          // baked in the view
-    case SURF_7: case SURF_31: case SURF_73: return SN_WET | SN_EDGE;
-    case SURF_34: case SURF_35: return SN_WET | SN_NEAR;
     // light enough for a pan (worst Gariland pan frame 325-352k, ti-cycles 2026-12-12) and
     // the plane's own pixels when cut by their tiles (check_surface_fx.c)
     case SURF_15: case SURF_15B: case SURF_19: case SURF_24D: case SURF_24E:
@@ -255,8 +252,6 @@ static u8 __attribute__((noinline)) surf_needs(u8 fx)
         return SN_WET | SN_WPTS | SN_PAN;
     case SURF_33: case SURF_37:
         return SN_WPTS | SN_PAN;
-    case SURF_19B: case SURF_10F:
-        return SN_WET | SN_WPTS;
     case SURF_38: case SURF_39: case SURF_40: case SURF_42: case SURF_43: case SURF_45: case SURF_46:
         return SN_ZONE | SN_ZPTS;
     case SURF_47: case SURF_47B: return SN_ZPTS | SN_PAN;
@@ -264,11 +259,10 @@ static u8 __attribute__((noinline)) surf_needs(u8 fx)
     case SURF_48: return SN_PAN;
     case SURF_44: case SURF_52B: return 0;
     // the second wave's water life (surface_life.inc): sprites on the anchors, cut by their
-    // tiles while the camera moves; the sun reads the plane; the wisps no mask
+    // tiles while the camera moves; the wisps no mask
     case SURF_55: case SURF_55B: case SURF_56: case SURF_56E: case SURF_58:
     case SURF_65:
         return SN_TILE | SN_WPTS;
-    case SURF_57: return SN_WET | SN_WPTS;
     case SURF_33B: return SN_WPTS | SN_PAN;
     case SURF_36B: return SN_WET | SN_WPTS | SN_PAN;
     // the second wave's ground and sky (surface_sky.inc): no mask; the zone's anchors, or the
@@ -373,7 +367,7 @@ static void surf_free(void)
 
 // placed on tile cells (zone 3): the DEBUG page and the bench put them on surf_chimneys'
 #define SURF_SPOT(fx) ((fx) == SURF_52B || (fx) == SURF_60B || (fx) == SURF_67 || (fx) == SURF_69 \
-                       || (fx) == SURF_70 || (fx) == SURF_72 || (fx) == SURF_68B || (fx) == SURF_73)
+                       || (fx) == SURF_70 || (fx) == SURF_72 || (fx) == SURF_68B)
 // The DEBUG page's chimneys: the three highest dry tiles on screen (count, pad, u16 cells).
 static u8 surf_cells[8];
 static const u8 *surf_chimneys(void)
@@ -956,12 +950,6 @@ static void surf_rows(const u8 *p, u8 a, u8 z, u8 *y0, u8 *y1)
 // screen place, then its shore when an effect reads it. A diamond's row is 23 px at most and
 // its low byte always empty (SURF_DIAMOND): a long per row (a byte and a long at an odd byte),
 // unclipped away from the sides.
-#if SURF_USE(SURF_73)
-static u8 surf_erow[RT_H];               // 73: per row, a bit per edge long holding bits there or a row below
-#endif
-#if SURF_USE(SURF_73) && !defined(SURF_PART)
-static u8 surf_erow_ok;
-#endif
 // The tiles of the window at (cx, cy) that reach the columns [ax, az) or the rows [ay, az2)
 // ORed in whole (a whole window: ax 0, az RT_W); *y0, *y1 widened to the rows written.
 // Returns the tiles ORed in.
@@ -1138,9 +1126,6 @@ static void __attribute__((noinline)) surf_shore(void)
     }
     SZE(50);
     s->edge_ok = 1;
-#if SURF_USE(SURF_73) || defined(SURF_PART)
-    surf_erow_ok = 0;                    // 73 marks its longs on its next draw (not this frame)
-#endif
 }
 
 // Within 8 px of the water (mist and mirage over the water and its banks): the plane spread a
