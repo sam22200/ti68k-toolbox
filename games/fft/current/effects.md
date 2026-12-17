@@ -151,16 +151,20 @@ original-function oracle for 0x4E and its area/line shapes.
   **<= 96k cycles a frame** (90k when it rains; 77k until the prices were measured in the
   battle, 2026-12-16, `fx-costs-check`). Settings: Weather, Design, Scroll, Moment.
   The DEBUG page's Surface row forces any effect.
-  **Cores** (2026-12-16): the effects needing open water (moon column, sun, frog, fish,
-  hot springs...) draw on wide tiles only (inside a 2x2 of water). A map carries 1 core
-  per stretch of 4 wide tiles, 2 from 16, 3 from 36; the sun needs 9. A map without a 2x2
+  **Cores** (2026-12-16): the effects needing open water (frog, fish, hot springs...)
+  draw on wide tiles only (inside a 2x2 of water). A map carries 1 core
+  per stretch of 4 wide tiles, 2 from 16, 3 from 36. A map without a 2x2
   draws no core-only effect (SURFACE_FX.md "Wide water: the cores").
 - **Removed** (user 2026-12-17): 12 (waving weeds), 17 (moon and stars) and 18 (setting
-  sun), the dearest while the camera pans (425-432k a frame on Gariland). A night draws
-  10f's clouds and moon instead of 17.
+  sun), the dearest while the camera pans (425-432k a frame on Gariland).
   Then 28c/28d (lily pads) and 54 (water striders): the heaviest draw's frames dropped in
   the player's part (fluidity, Gariland: +4 and +3 over the 11 without a layer; with them
   19, the tolerance 18), with their duos and trios.
+  Then every effect that slid the water plane on a pan (3, 3b, 3c, 7, 10, 10b, 10c, 10e,
+  10f, 19b, 26, 31, 34, 35, 57, 73): Gariland's glide fell to ~22 fps with any of them
+  (3 21.5, 57/10f/26 22.0; none 29.0, ~70k effects 23-26.5), the slide alone 95k. The
+  night has no clouds or moon now: it draws its own effects (fireflies, fogs, bats) and
+  the any-light ones; the shore and near-water masks (`SURF_HAS_EDGE`/`NEAR`) are 0.
 - **Budgets**: every effect is 68000 asm; measured in the battle (2026-12-16) most cost 5-88k
   on Gariland, 67 201k (its spot cells price it). Drawn
   as optional work from `W->left`; held while a plate/menu is being made or the view
@@ -168,7 +172,7 @@ original-function oracle for 0x4E and its area/line shapes.
   camera scrolls. Water effects keep drawing on pans (the wet plane slides with the scene,
   `surf_slide`, or is cut again when that costs less: Gariland's canal ~25k cheaper; left
   alone while no draw reads it: the lightened ones go by their tiles, 27 133 -> 49k), and a pan draws the first effect whatever the estimate: never hidden
-  while scrolling (2026-12-15, SURFACE_FX.md; pan 24.5 -> 22.1 fps under the moon).
+  while scrolling (2026-12-15, SURFACE_FX.md).
   "The game first": walk, cursor, menus never wait for an effect.
 - **Masks are never stored**: water = each water tile's top diamond where the depth says
   the pixel is that tile's (`ring_into_scene`-style); zones = a per (byte column,
@@ -182,8 +186,8 @@ original-function oracle for 0x4E and its area/line shapes.
   ~24-27 Gariland / ~23-26 Finath. RAM at Gariland: 81 of 87 run alone (2026-12-14; out:
   the 4 baked bottoms and the falls 59c/59e on a map without falls); free at start 13,112
   (Orbonne 14,112).
-- A water layer replaces the map's glints (`SURF_LAYER`, ~39k a frame given back); night
-  water (17, 10f) paints dark grey with moon/clouds only; 77 "straight rain" is the core's
+- A water layer replaces the map's glints (`SURF_LAYER`, ~39k a frame given back); 77
+  "straight rain" is the core's
   `rain.inc` (24 drops, 6k asm); 74 was removed (2026-12-15).
 - **Checks**: `surface-fx-test` (~20 s), `fxpick-test` (C = Python, 32,400 cases),
   `fx-limits-check` (Finath, 13 units), `fx-limits-bench`, `fx-costs-check` (every effect's
