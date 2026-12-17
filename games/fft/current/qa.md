@@ -46,8 +46,10 @@ Read this first; open the live docs below only at the section named. As of 2026-
 | W01-W05 world map | implemented (67% zoom, source texture, circles, magnetic glove radius 20 px). **W04: Brave Story, Tutorial, Option still report unavailable** (`worldmap.c`) |
 | M01-M04 management | implemented and checked |
 
-**3DS reports** (`~/workspace/ti-bugs/REPORT.md`): 36 reports, **0 open**, all 36
-fixed and judged OK on the console; latest report 2026-12-06.
+**3DS reports** (`~/workspace/ti-bugs/REPORT.md`): 36 reports fixed and judged OK on the
+console up to 2026-12-06. Session LDA (2026-12-17), five new: e5dd976b fixed (a Move onto a
+unit's tile slid to the tile drawn under it, `twin()`: now refused); **4 open** (Night Sword
+on a dead unit, Ramza's Guts without Yell, the attack camera, the Settings' effects line).
 
 ## Open items
 
