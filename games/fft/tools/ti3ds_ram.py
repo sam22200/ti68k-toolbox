@@ -122,6 +122,7 @@ def main():
         r['draws'] = len(b['draws'])
         r['force'] = W.forced(a.spec, r['prefix'], 'ram', heap['hole'])
         r['hole'] = heap['hole']
+        r['pick'] = W.pick_room(heap['hole'])
     th = [threading.Thread(target=scenario_auto, args=(state, a.seconds, r.setdefault('play', {}), r['force']))
           for r, (state, _) in zip(res, starts)]
     for t in th: t.start()
@@ -141,6 +142,9 @@ def main():
         r['play_min'] = {'free': p.get('heap', {}).get('min_free'), 'max_block': low}
         if low is not None and low < FLOOR:
             fails.append(f'{m}: largest free heap block {low} bytes in play, under {FLOOR}')
+        if r['pick'][0] > r['pick'][1]:
+            fails.append(f'{m}: the draw\'s part ({r["pick"][0]} bytes) does not fit what the base leaves '
+                         f'({r["pick"][1]}): the battle draws no effect at all'); continue
         kept, want = (p.get('layer') or {}).get('kept', []), r['force']['ids']
         if 'error' not in p and kept != want:
             fails.append(f'{m}: the layer keeps {"+".join(kept) or "nothing"}, the forced draw is '

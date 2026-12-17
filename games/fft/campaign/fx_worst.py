@@ -28,6 +28,7 @@ Cached in x/fx-worst/ by key and the parts' sizes (~10 s cold: 5.3 M draws a bat
 import argparse
 import hashlib
 import json
+import re
 import struct
 import subprocess
 import sys
@@ -192,6 +193,18 @@ def priced(b, ds):
                            parts=sorted({r['part'][f] for f in t if r['part'][f]}))
         d['ram'] = rams[t]
     return ds
+
+
+def pick_room(hole):
+    """(the battle-start draw's part, the room it has): the door copies that part after the
+    base, into what the base leaves of the hole (surface_door.inc surf_load, no air kept); a
+    part over it means no draw at all, so no effect on that battle (Gariland 2026-12-16: the
+    wide water's base +308 bytes left 4,760 for a 4,908-byte part, and ram-check only said
+    "keeps nothing")."""
+    import surface_report
+    lay = json.loads((HERE / 'data/surface_layout.json').read_text())
+    pick = int(re.search(r'#define SURF_PART_PICK (\d+)', (HERE / 'data/surface_parts.h').read_text())[1])
+    return surface_report.banks()[0][pick][0], hole - lay['heap'] - AVAIL_LOSS
 
 
 def fits(d, hole):
