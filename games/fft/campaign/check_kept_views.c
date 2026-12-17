@@ -51,9 +51,12 @@ int main(void)
     if (!all[0] || !all[1] || !all[2] || !all[3]) { printf("kept views: Gariland's views not loaded\n"); return 1; }
     for (f = 0; f < 4000 && !battle; f++) {        // the scripted start (it moves in view 0), all four
         frame(f % 8 == 0 ? K_ENTER : 0, 0xF, "all");
-        if (st.open_stage == 0 && W && (st.mode == M_MENU || st.mode == M_BROWSE || st.ai)) battle = 1;
+        // (the Move's reach counts: ENTER on Ramza's own tile is refused since 3DS bug e5dd976b,
+        // it used to walk him to the tile drawn under his)
+        if (st.open_stage == 0 && W && (st.mode == M_MENU || st.mode == M_BROWSE || st.mode == M_TARGET || st.ai)) battle = 1;
     }
     if (!battle) { fail("2+3", "no battle"); return 1; }
+    for (f = 0; f < 8 && st.mode == M_TARGET; f++) frame(f & 1 ? 0 : K_ESC, 0xF, "all");   // back to the menu
     frame(0, 0xC, "2+3");                          // views 0 and 1 gone: the camera moves to 2
     presses(0xC, "2+3", 1);
     presses(0x5, "0+2", 1);

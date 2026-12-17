@@ -22,11 +22,14 @@ static u8 pickable(u8 c, u8 aim)
 
 // [2nd] on a tile that cannot be picked: the tile drawn on the same pixels (in every view a
 // canal tile at height 0 and the street tile 2 units higher one tile diagonally in front of
-// it share 21-27 spots) when that one can be (+ 1; 0: none)
+// it share 21-27 spots) when that one can be (+ 1; 0: none). Never for a Move onto a tile a
+// unit stands on: the player pointed at that unit, and the hidden canal tile behind it took
+// Ramza "onto" Gafgarion (3DS bug e5dd976b, 2026-12-17)
 static u16 twin(u8 c, u8 aim)
 {
     s16 u, v, x, y;
     u16 i;
+    if (!aim && unit_at_cell(c)) return 0;
     view_of(st.rot,TILE_X[c],TILE_Z[c],&u,&v);
     x = scene_x(st.rot, u, v); y = scene_y(u, v) - map_tiles[c].stand * (HU / 2);
     for (i = 0; i < MAP_N; i++) {

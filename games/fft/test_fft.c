@@ -431,7 +431,7 @@ static int hud_shown(void)                    // the active unit's outlined HP b
 
 static void test_fixes(void)
 {
-    u8 c, t, i, n = 0;
+    u8 c, t, i, n = 0, occ = 0;
     u16 hp;
     sw_init(10);
     steps(0, 20);
@@ -475,14 +475,18 @@ static void test_fixes(void)
         if (t == MAP_W * MAP_H) continue;
         st.cx = c % MAP_W; st.cz = c / MAP_W;
         press(K_A);
+        if (unit_at_cell((u8)c)) {                        // a unit's tile: refused, never its twin
+            CHECKV(st.mode, M_TARGET); occ++;             // (3DS bug e5dd976b: onto Gafgarion)
+            continue;
+        }
         CHECKV(st.mode, M_WALK);
         CHECK(st.path[st.path_n - 1][0] == t % MAP_W && st.path[st.path_n - 1][1] == t / MAP_W);
         for (i = 0; i < 60 && st.mode == M_WALK; i++) sw_step(0);
         press(K_B); press(K_A);                           // undone, Move again
         n++;
     }
-    CHECK(n > 0);
-    printf("fixes: [APPS] order, \"Quit?\", twin picks: an attack, %d moves\n", n);
+    CHECK(n > 0 && occ > 0);
+    printf("fixes: [APPS] order, \"Quit?\", twin picks: an attack, %d moves, %d unit tiles refused\n", n, occ);
 }
 
 // ---------------------------------------------------------------- milestone 16: the turn menu
