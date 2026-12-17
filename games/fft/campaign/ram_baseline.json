@@ -4,32 +4,32 @@
   "o (band 1)": {
    "start_free": 11430,
    "start_block": 11418,
-   "play_free": 352,
-   "play_block": 340,
+   "play_free": 360,
+   "play_block": 348,
    "end": "",
-   "catalogue": "d493b8ce32bf",
+   "catalogue": "102d40f4d40b",
    "effects": [
     "9b",
     "28d",
     "62"
    ],
-   "need": 11078,
+   "need": 11070,
    "hole": 11418,
    "incomplete": 0
   },
   "g (band 2)": {
    "start_free": 10630,
    "start_block": 10618,
-   "play_free": 332,
-   "play_block": 320,
+   "play_free": 340,
+   "play_block": 328,
    "end": "",
-   "catalogue": "d493b8ce32bf",
+   "catalogue": "102d40f4d40b",
    "effects": [
     "48",
     "72",
     "65"
    ],
-   "need": 10298,
+   "need": 10290,
    "hole": 10618,
    "incomplete": 0
   }
