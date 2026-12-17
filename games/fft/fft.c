@@ -673,6 +673,10 @@ typedef struct {
     u8 move_post,move_owner,trap_message; // committed movement's resumable cold settlement
     const u8 *goal;                     // cold FGO1 route entry, borrowed from archive
     u16 guest_key[FFT_CORE_UNIT_MAX];    // stable IDs; encounter slots are transient
+    // The surface effects shown (written by MOD_SURF when its set installs, surface.inc
+    // surf_note; read by the Settings' list, config.inc): count, weather (0xFF none), bit 7
+    // written | bit 1 night | bit 0 rain.inc, then the catalogue numbers (SURF_MAX 8)
+    u8 surf_seen[3 + 8];
 #else
     u8 ab_j,ab_self,ab_walk;
 #endif

@@ -48,8 +48,9 @@ Read this first; open the live docs below only at the section named. As of 2026-
 
 **3DS reports** (`~/workspace/ti-bugs/REPORT.md`): 36 reports fixed and judged OK on the
 console up to 2026-12-06. Session LDA (2026-12-17), five new: e5dd976b fixed (a Move onto a
-unit's tile slid to the tile drawn under it, `twin()`: now refused); **4 open** (Night Sword
-on a dead unit, Ramza's Guts without Yell, the attack camera, the Settings' effects line).
+unit's tile slid to the tile drawn under it, `twin()`: now refused), b4c9d6a4 fixed (the
+Settings' "Effects shown" row and list); **3 open** (Night Sword on a dead unit, Ramza's Guts
+without Yell, the attack camera).
 
 ## Open items
 

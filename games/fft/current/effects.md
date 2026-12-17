@@ -149,7 +149,9 @@ original-function oracle for 0x4E and its area/line shapes.
   2026-12-17) rain, storm or snow among those the pool has (snow on cold maps only): rain and
   storm ~6 % each on Gariland; the scenario's rain and the Settings still force theirs; night one battle in 4 (`SURF_NIGHT_IN`) or forced; 1-4 effects, set total
   **<= 96k cycles a frame** (90k when it rains; 77k until the prices were measured in the
-  battle, 2026-12-16, `fx-costs-check`). Settings: Weather, Design, Scroll, Moment.
+  battle, 2026-12-16, `fx-costs-check`). Settings: Weather, Design, Scroll, Moment, and a
+  read-only "Effects shown: N" row (inverted): ENTER lists the battle's weather, night,
+  original rain and each effect by its Studio name (3DS report b4c9d6a4, 2026-12-17).
   The DEBUG page's Surface row forces any effect.
   **Cores** (2026-12-16): the effects needing open water (frog, fish, hot springs...)
   draw on wide tiles only (inside a 2x2 of water). A map carries 1 core

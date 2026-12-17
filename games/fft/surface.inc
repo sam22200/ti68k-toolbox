@@ -441,6 +441,21 @@ static void __attribute__((noinline)) surf_wides(Surf *s)
     }
 }
 
+// The set shown, for the Settings' list (config.inc, Work surf_seen): what the draw kept, after
+// the RAM and the parts left some out (surf_link writes it again). A baked set the layer then
+// frees keeps its list: those effects are in the view.
+static void __attribute__((noinline)) surf_note(const Surf *s)
+{
+#ifdef FFT_CHAPTER
+    if (!W) return;
+    W->surf_seen[0] = s->n; W->surf_seen[1] = s->sky;
+    W->surf_seen[2] = (u8)(0x80 | s->rain | s->night << 1);   // bit 7: written
+    memcpy(W->surf_seen + 3, s->fx, s->n);
+#else
+    (void)s;
+#endif
+}
+
 static u8 __attribute__((noinline)) surf_begin(void)
 {
     const u8 *b = RT_NULL, *ffsrc = RT_NULL;
@@ -452,6 +467,9 @@ static u8 __attribute__((noinline)) surf_begin(void)
     surf_w = W; surf_key = SURF_KEY();
     memset(&s, 0, sizeof s);
     s.sky = 0xFF;
+#ifdef FFT_CHAPTER
+    if (W) W->surf_seen[2] = 0;          // (a set refused whole shows none)
+#endif
     if (surf_force) {
         if (surf_force - 1 == SURF_STRAIGHT_RAIN) s.rain = 1;   // rain.inc's: the core draws it
         else {
@@ -622,6 +640,7 @@ static u8 __attribute__((noinline)) surf_begin(void)
 #else
     if (SURF_HAS_ZPTS && s.n) surf_heights();
 #endif
+    surf_note(surf);
     return 1;
 }
 
@@ -1504,6 +1523,7 @@ static void __attribute__((noinline)) surf_link(void)
         s->fx[j] = fx; s->zone[j] = s->zone[i]; s->cells[j] = s->cells[i]; s->hk.draw[j] = s->hk.draw[i]; j++;
     }
     s->n = j;
+    surf_note(s);
     s->linked = 1;
     s->core = 0;
     s->pwet = 0;

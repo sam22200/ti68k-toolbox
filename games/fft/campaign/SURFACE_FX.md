@@ -300,6 +300,13 @@ rules read, stays the scenario's: the draw is the picture only.
   effects, smooth only, smooth or light). A change draws again at once (`SURF_KEY`); a
   forced weather overrides the scenario's rain on screen. A won battle's save keeps them
   (`world.fx_opt`, the former zero pad, and `prefs` bits 3-5).
+- **Effects shown** (2026-12-17, the Settings' last row, read-only, white on black through
+  `ui_text`): MOD_SURF writes the set it kept into `Work.surf_seen` (`surf_note`: count,
+  weather, rain/night bits, catalogue numbers; again after `surf_link` drops effects), 11
+  bytes of the battle's heap. ENTER opens `st.config` 5, one line per effect: the names are
+  the Studio's, ASCII-folded, NUL-separated at the end of `ffsurf1`'s tables (`data_blob`
+  NAMES, `SURF_NAMES_AT` in `surface_ids.h`, ~1.1 KB of archive once). `surface-fx-test`
+  checks the list is the set drawn for every effect and the row's keys.
 - **What the image carries** (step 1, superseded by "Base and parts" below): the baked
   water bottoms and the cloud shadows only, `MOD_SURF` 7,382 bytes. The Settings' three
   rows grew SCREENS, the zone's largest image, by 246 bytes (`zone_baseline.json` 9,654 ->

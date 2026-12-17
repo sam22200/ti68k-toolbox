@@ -166,6 +166,11 @@ int main(int argc, char **argv)
             changed += screen_sum() != plain[f];
             if (dir && f % 8 == 7) { char n[16]; snprintf(n, sizeof n, "f%02u", f); pgm(dir, n); }
         }
+        // the Settings' list of the effects shown (config.inc CONFIG_SHOWN) is the set kept
+        if (surf && (!(W->surf_seen[2] & 0x80) || W->surf_seen[0] != surf->n
+                     || memcmp(W->surf_seen + 3, surf->fx, surf->n))) {
+            printf("FAIL %s: the Settings' list is not the set drawn\n", lab); failures++;
+        }
         if (surf) {
             wet = bits(surf->wet); edge = bits(surf->edge); nearp = bits(surf->near);
             zone = bits(surf->zp[0]) + bits(surf->zp[1]) + bits(surf->zp[2]);
@@ -220,6 +225,18 @@ int main(int argc, char **argv)
         for (f = 0; f < 8; f++) sw_step(0);
         if (st.dbg_surf || surf) { printf("FAIL the Surface row back on \"map\" keeps a block (%u)\n", st.dbg_surf); failures++; }
         else printf("DEBUG page: Surface forces an effect and gives it back\n");
+        // the Settings' read-only row (3DS report b4c9d6a4): ENTER opens the list, ESC back on it
+        board(); surf_force = SURF_29 + 1; surf_force_zone = 0; surf_free();
+        for (f = 0; f < 8; f++) sw_step(0);
+        sw_step(K_CATALOG); sw_step(0);
+        for (k = 0; k < CONFIG_SHOWN; k++) { sw_step(K_DOWN); sw_step(0); }
+        k = config_shown() == 1 && st.config_row == CONFIG_SHOWN;
+        sw_step(K_ENTER); sw_step(0); k = k && st.config == CONFIG_LIST;
+        sw_step(K_ESC); sw_step(0); k = k && st.config == 1 && st.config_row == CONFIG_SHOWN;
+        sw_step(K_ESC); sw_step(0); k = k && !st.config;
+        surf_force = 0; surf_free();
+        if (!k) { printf("FAIL the Settings' effects row does not open its list\n"); failures++; }
+        else printf("Settings: the effects row counts the set and opens its list\n");
     }
     if (!only) {                         // a pan slides the water plane (surface.inc surf_slide):
         // the slid plane and its rows equal a cut for the new window, from cameras around the
