@@ -979,11 +979,6 @@ static void fx_rain(Surf *s, u16 t, u8 every, u8 slow)
         if (age >= 10) { age = (u16)(age - 10); n++; }
     }
 }
-static void fx_pads(Surf *s, u16 t)
-{
-    u8 k;
-    EACH_WC(k, 5) SURF_CT1(k), surf_spr(SHP_PAD, (s16)(WX(k) + (((t + k * 17) / 30) & 1)), WY(k), s->wet);
-}
 static void fx_steam(Surf *s, u16 t, u8 every, u8 n)   // n: WN, or WNC (36's)
 {
     // column n = 2 k + j: n 7 % 13 and age (t + 9 n) % 56 carried from anchor to anchor (k steps
@@ -1406,7 +1401,6 @@ static void surf_draw(u8 fx, u8 z, u8 i)
     case SURF_26: if (SURF_USE(SURF_26)) { k_two(s->wet, s->wy0, s->wy1, SURF_CURRENT_W, SURF_CURRENT_G, 0, (u16)(t >> 1));} break;
     case SURF_27: if (SURF_USE(SURF_27)) { fx_rain(s, t, 1, 0);} break;
     case SURF_27B: if (SURF_USE(SURF_27B)) { fx_rain(s, t, 2, 1);} break;
-    case SURF_28C: case SURF_28D: if (SURF_USE(SURF_28C) || SURF_USE(SURF_28D)) { fx_pads(s, t);} break;
     case SURF_33: if (SURF_USE(SURF_33)) { fx_steam(s, t, 1, WN);} break;
     case SURF_34: if (SURF_USE(SURF_34)) { k_rowshift(s->near, 0, RT_H, 60, (u16)(t >> 1));} break;
     case SURF_35: if (SURF_USE(SURF_35)) { k_tile(s->near, 0, RT_H, SURF_FOG, 0, (u16)(t >> 2), OP_VEIL);} break;
@@ -1430,9 +1424,6 @@ static void surf_draw(u8 fx, u8 z, u8 i)
     case SURF_48: if (SURF_USE(SURF_48)) { fx_snow(t);} break;
     case SURF_49: if (SURF_USE(SURF_49)) { fx_frost(s, z, t);} break;
     case SURF_52B: if (SURF_USE(SURF_52B)) { fx_chimneys(s->cells[i], t);} break;
-#if SURF_USE(SURF_54)
-    case SURF_54: fx_striders(s, t, 10); break;
-#endif
 #if SURF_USE(SURF_55)
     case SURF_55: fx_frog(s, t); break;
 #endif

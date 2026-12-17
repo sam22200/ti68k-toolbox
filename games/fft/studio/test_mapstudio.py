@@ -171,7 +171,7 @@ def main():
             'no sky indoors, no moon by day'
         assert not fx.unsuited(g) & {i for s in sets for i in s['water'] + [x['id'] for x in s['weather']]}, \
             'the proposals suit the map'
-        assert fx.conditions(88)['flow'] and '28d' not in fx.unsuited(88), 'a river: its current, lily pads only marked'
+        assert fx.conditions(88)['flow'] and '24d' not in fx.unsuited(88), 'a river: its current, fish only marked'
         assert all(x.get('zone') != 'all' or x['id'] in fx.WHOLE for s in sets for x in s['weather']), \
             'weather placed in a zone, not everywhere'
         cm = {e['id']: e['mask'] for lst in fx.catalogue()['menus'].values() for e in lst}
@@ -422,9 +422,9 @@ def main():
             'the selector marks exactly what the draw leaves out (Gariland: scales, pebbles, banners)'
         C = [x.split('\t') for x in fxt if x[0] == 'C']
         assert [c[1] for c in C] == [x['name'] for x in fx.catalogue()['combos']], 'a tile per duo or trio, water and weather'
-        etang = C[[x['name'] for x in fx.combos()].index('Étang')]
-        assert etang[3:5] == ['L', '28d-24d'] and len(etang[5]) == len(E), 'one of two drawn on a scroll, its animation'
-        assert [E[k][2] for k, d in enumerate(etang[5]) if d == '1'] == ['24d', '28d'] \
+        etang = [c for c in C if c[1] == 'Eau vivante'][0]
+        assert etang[3:5] == ['L', '15b-9c-24d'] and len(etang[5]) == len(E), 'one of three drawn on a scroll, its animation'
+        assert [E[k][2] for k, d in enumerate(etang[5]) if d == '1'] == ['9c', '24d', '15b'] \
             and etang[5].count('x') == len(fx.WEATHER) + base, 'its water set, the weather (and the glints) left alone'
         con.write('056-2-0.json', dict(type='fx', map=56, water='1,24d', weather='38:low,52b,48', **{'from': '3ds'}))
         tds.pull()

@@ -1,5 +1,5 @@
-// The second wave's water life (surface_fx.inc; campaign/SURFACE_FX.md): striders (54), the
-// frog and its pad (55), reeds at the banks (55b, the marsh 56), dragonflies (56e), the sun's
+// The second wave's water life (surface_fx.inc; campaign/SURFACE_FX.md): the frog and its
+// pad (55), reeds at the banks (55b, the marsh 56), dragonflies (56e), the sun's
 // glare (57), a drifting branch (58), light steam and hot springs (33b, 36b). The mock-ups:
 // x/studio-review/water10/new5.py and new6.py. Each effect is compiled only when the map's set
 // names it (SURF_USE), its sprites are surface_data.h's SHP_ groups (tools/surface_fx.py).
@@ -30,31 +30,12 @@ static void surf_mspr(Surf *s, u8 id, s16 x, s16 y)
     surf_spr(id, x, y, s->wet);
 }
 
-#if SURF_USE(SURF_54) || SURF_USE(SURF_56E)
+#if SURF_USE(SURF_56E)
 // a ring opening at (x, y): r 1..3 white, then grey
 static void surf_ring_at(Surf *s, u8 k, s16 x, s16 y, u16 age)
 {
     u8 r = (u8)(age < 6 ? 1 : age < 10 ? 2 : 3);
     surf_wspr(s, k, (u8)(SHP_RING + 2 * r + (age >= 10)), x, y);
-}
-#endif
-
-#if SURF_USE(SURF_54)
-// 54: a strider on one anchor in `every`, turning a little back and forth, twitching now and
-// then (a small ring) -- new6.py striders
-static void fx_striders(Surf *s, u16 t, u8 every)
-{
-    u8 k;
-    EACH_W(k, every) {
-        u8 a = (u8)((t * 8 / 15 + k * 13) & 63), o;
-        u16 age = (u16)((t + k * 37) % 120);
-        s16 o32 = (s16)(((k * 3) & 7) * 32 + (SURF_SIN[a] * 18 >> 7) + (SURF_SIN[(u8)(2 * a + k * 7) & 63] * 10 >> 7) + 16);
-        s16 x = (s16)(WX(k) + (s16)(k * 5 % 11) - 5), y = (s16)(WY(k) + (s16)(k * 3 % 5) - 2);
-        if (age < 4) o32 += 16;
-        o = (u8)((o32 >> 5) & 7);
-        if (age >= 2 && age < 16) surf_ring_at(s, k, x, y, (u16)(age - 2));
-        surf_wspr(s, k, (u8)(SHP_STRIDER + o), x, y);
-    }
 }
 #endif
 

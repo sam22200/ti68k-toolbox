@@ -43,13 +43,13 @@ REF = dict(water=2883, ground=15118)    # Lenalia 77 view 2; Zeklaus 76 view 0
 # ti-cycles board): each raised to the measure. A figure above the measure is kept: a rare or
 # rhythmic effect (9, 15, 58...) is priced at its full frame, which the window averages away.
 # 55 and 57 raised to that measure (2026-12-17: 69k and 60k a draw, against 5k and 51k).
-TI_K = {'1': 38, '3': 49, '3b': 49, '3c': 49, '5': 32, '5b': 34, '7': 16, '11': 38, '31': 44, '32': 34, '10': 27, '10b': 56, '10c': 27, '10e': 17, '10f': 60, '15': 31, '15b': 23, '19': 36, '19b': 20, '29': 1, '29b': 1, '9': 55, '9b': 36, '9c': 20, '23': 50, '24d': 36, '24e': 36, '25': 29, '25b': 29, '26': 24, '27': 83, '27b': 45, '28c': 30, '28d': 30, '33': 80, '34': 55, '35': 18, '36': 84, '37': 69, '38': 46, '39': 46, '40': 46, '46': 71, '42': 69, '43': 33, '44': 20, '45': 51, '47': 82, '47b': 42, '47c': 36, '48': 58, '49': 48, '52b': 34, '54': 20, '55': 69, '55b': 47, '56': 71, '56e': 10, '57': 60, '58': 36, '33b': 53, '36b': 27, '59c': 49, '59e': 51, '60': 42, '60b': 27, '62': 23, '62b': 25, '63': 78, '66b': 82, '67': 201, '69': 86, '70': 61, '71': 42, '72': 32, '77': 9, '65': 5, '65b': 5, '68b': 47, '73': 65}
+TI_K = {'1': 38, '3': 49, '3b': 49, '3c': 49, '5': 32, '5b': 34, '7': 16, '11': 38, '31': 44, '32': 34, '10': 27, '10b': 56, '10c': 27, '10e': 17, '10f': 60, '15': 31, '15b': 23, '19': 36, '19b': 20, '29': 1, '29b': 1, '9': 55, '9b': 36, '9c': 20, '23': 50, '24d': 36, '24e': 36, '25': 29, '25b': 29, '26': 24, '27': 83, '27b': 45, '33': 80, '34': 55, '35': 18, '36': 84, '37': 69, '38': 46, '39': 46, '40': 46, '46': 71, '42': 69, '43': 33, '44': 20, '45': 51, '47': 82, '47b': 42, '47c': 36, '48': 58, '49': 48, '52b': 34, '55': 69, '55b': 47, '56': 71, '56e': 10, '57': 60, '58': 36, '33b': 53, '36b': 27, '59c': 49, '59e': 51, '60': 42, '60b': 27, '62': 23, '62b': 25, '63': 78, '66b': 82, '67': 201, '69': 86, '70': 61, '71': 42, '72': 32, '77': 9, '65': 5, '65b': 5, '68b': 47, '73': 65}
 # What an effect costs a frame while the camera pans (surface.inc surf_pcosts: the same measure
 # over 30 game frames of a LEFT glide from Ramza's menu, the most of two builds', the plane's
 # slide, SURF_SLIDE_K, left out). A tile-cut or lightened draw differs from its still frame both
 # ways (55: 5k still, 56k panning; 47: 82k, 33k). An effect the window could not price whole
 # keeps its TI_K as a floor; one not drawn on Gariland pans at its TI_K.
-PAN_K = {'1': 24, '3': 36, '3b': 36, '3c': 36, '5': 28, '5b': 29, '11': 24, '32': 29, '10': 29, '10b': 56, '10c': 29, '10e': 12, '10f': 57, '15': 31, '15b': 23, '19': 36, '19b': 19, '29': 1, '29b': 1, '9': 55, '9b': 29, '9c': 28, '23': 27, '24d': 38, '24e': 38, '25': 29, '25b': 29, '26': 23, '27': 50, '27b': 27, '28c': 33, '28d': 33, '33': 29, '36': 30, '37': 43, '44': 21, '47': 33, '47b': 28, '47c': 38, '48': 35, '49': 49, '52b': 21, '54': 35, '55': 56, '55b': 57, '56': 74, '56e': 36, '57': 49, '58': 36, '33b': 64, '36b': 41, '60': 42, '60b': 21, '62': 25, '62b': 27, '63': 67, '66b': 47, '67': 75, '69': 80, '70': 48, '71': 39, '72': 21, '65': 14, '65b': 6, '68b': 38}
+PAN_K = {'1': 24, '3': 36, '3b': 36, '3c': 36, '5': 28, '5b': 29, '11': 24, '32': 29, '10': 29, '10b': 56, '10c': 29, '10e': 12, '10f': 57, '15': 31, '15b': 23, '19': 36, '19b': 19, '29': 1, '29b': 1, '9': 55, '9b': 29, '9c': 28, '23': 27, '24d': 38, '24e': 38, '25': 29, '25b': 29, '26': 23, '27': 50, '27b': 27, '33': 29, '36': 30, '37': 43, '44': 21, '47': 33, '47b': 28, '47c': 38, '48': 35, '49': 49, '52b': 21, '55': 56, '55b': 57, '56': 74, '56e': 36, '57': 49, '58': 36, '33b': 64, '36b': 41, '60': 42, '60b': 21, '62': 25, '62b': 27, '63': 67, '66b': 47, '67': 75, '69': 80, '70': 48, '71': 39, '72': 21, '65': 14, '65b': 6, '68b': 38}
 
 # (id, family, name, cycles a frame, kind, measured, what it draws, GIF under x/studio-review)
 WATER = [
@@ -91,15 +91,14 @@ WATER = [
     ('26', 'Vie et météo', 'Courant (rivières)', 41982, 'area', True, 'tuile à deux niveaux', 'water10/lenalia-v2/26-courant.gif'),
     ('27', 'Vie et météo', 'Pluie fine', 83000, 'fixed', True, 'vingt gouttes', 'water10/lenalia-v2/27-pluie-fine.gif'),
     ('27b', 'Vie et météo', 'Pluie rare et lente', 44520, 'fixed', False, 'dix gouttes', 'water10/lenalia-v3/27b-pluie-rare-et-lente.gif'),
-    ('28c', 'Vie et météo', 'Nénuphars ×4, eau claire', 29767, 'fixed', False, 'points', 'water10/lenalia-v4/28c-nenuphars,-eau-claire,-moins.gif'),
-    ('28d', 'Vie et météo', 'Nénuphars ×4', 29767, 'fixed', False, 'points', 'water10/lenalia-v4/28d-nenuphars,-moins.gif'),
+    # user 2026-12-17: 28c/28d (lily pads) removed with 54: the frames they dropped in the player's
+    # part (fluidity, Gariland: +4 and +3 over the 11 without a layer)
     ('33', 'Chaleur', 'Vapeur', 79599, 'fixed', True, 'points éclaircis', 'water10/lenalia-v4/33-vapeur.gif'),
     ('34', 'Chaleur', 'Mirage de chaleur', 96524, 'area', True, 'lignes décalées', 'water10/lenalia-v4/34-mirage-de-chaleur.gif'),
     ('35', 'Chaleur', 'Nappe de brume', 31509, 'area', True, 'voile tramé', 'water10/lenalia-v4/35-nappe-de-brume.gif'),
     ('36', 'Chaleur', 'Source chaude', 83966, 'fixed', True, 'points éclaircis', 'water10/lenalia-v4/36-source-chaude.gif'),
     ('37', 'Chaleur', 'Bouffées de fumée', 68463, 'fixed', True, 'sept disques voilés', 'water10/lenalia-v4/37-bouffees-de-fumee.gif'),
     # the second wave (rounds 5-6, user 2026-12-12 "Wow tout est incroyable"): surface_life.inc
-    ('54', 'Vie et météo', 'Punaises d\'eau', 41250, 'fixed', True, 'une punaise pour dix cases, qui pivote et tressaille', 'water10/lenalia-v6/54-punaises-d-eau-v2.gif'),
     ('55', 'Vie et météo', 'Grenouille', 5000, 'fixed', True, 'sur son nénuphar, plonge, nage en arc, remonte', 'water10/lenalia-v6/55-grenouille-v2.gif'),
     ('55b', 'Vie et météo', 'Roseaux des berges', 47000, 'fixed', True, 'touffes sur les cases du bord, qui ondulent', 'water10/lenalia-v5/55b-roseaux.gif'),
     ('56', 'Vie et météo', 'Marais (roseaux, souche)', 71000, 'fixed', True, 'roseaux partout au bord, une touffe sur cinq ondule, une souche', 'water10/lenalia-v6/56-marais.gif'),
@@ -197,7 +196,7 @@ def needs_mask(e, menu):
 # particles one in two to six (342-358k). Every other water effect holds until the camera
 # stands (the water cut alone is 73k, a pan frame ~300k without effects). A set of PAN_LIVE and
 # PAN_LIGHT effects only leaves the water plane unslid (SN_PWET, 2026-12-17: 27 133 -> 49k).
-PAN_LIVE = ('15', '15b', '19', '24d', '24e', '28c', '28d', '54', '55', '55b', '56', '56e', '58')
+PAN_LIVE = ('15', '15b', '19', '24d', '24e', '55', '55b', '56', '56e', '58')
 PAN_LIGHT = ('1', '11', '5', '5b', '32', '9', '9b', '9c', '23', '25', '25b', '27', '27b', '33', '36', '37', '33b', '36b')
 # Weather with no zone plane draws during a pan too: 44, 47c, 49, 52b whole (worst pan frame
 # 324-356k), 47, 47b and 48 lightened (WEATHER_LIGHT, surf_pan_mul).
@@ -298,8 +297,8 @@ def heights(m):
 # surface.inc surf_wide); a stretch of wide tiles (4-neighbours) carries cores by its size: one
 # from 4 tiles (2x2, 3x3, 2x5), two from 16 (4x4, 5x5), three from 36 (6x6, 4x9); a canal one
 # tile wide (1x9) carries none. The sun's disc needs a stretch of 9 (3x3, 2x5).
-CORE = ('57', '10f', '28c', '28d', '55', '36', '36b', '24d', '24e')
-CORE_ONLY = ('57', '28c', '28d', '55', '36', '36b', '24d', '24e')   # nothing outside the core
+CORE = ('57', '10f', '55', '36', '36b', '24d', '24e')
+CORE_ONLY = ('57', '55', '36', '36b', '24d', '24e')   # nothing outside the core
 CORE_MIN = {'57': 9}                     # the stretch a core needs, tiles (else 4)
 CORE_STEPS = (4, 16, 36)                 # the cores a stretch carries: one per step reached
 
@@ -461,20 +460,16 @@ TRAITS = dict(cemetery=('cemetery', 'graveyard', 'tomb'), desert=('desert', 'san
 # estimate has their room (surf_frame): the eleven sets' worst Gariland pan frame went from
 # 337-400k (seven over 360k) to 327-353k (ti-cycles 2026-12-12).
 WATER_SETS = [
-    ('Étang', ['28d', '24d'], 'nénuphars et poissons, les poissons seuls en scroll'),
     ('Miroir habité', ['29b', '24d', '15b'], 'la rive qui tremble, poissons, scintillement'),
     ('Fond clair et vif', ['2', '24d', '15b'], 'galets au fond, poissons, scintillement'),
-    ('Mare profonde', ['30', '28d', '9c'], 'profondeur et galets, nénuphars, ronds'),
     ('Miroir et ronds', ['29b', '9c'], 'la rive qui tremble, quelques ronds'),
     ('Sous-bois', ['2', '25'], 'galets au fond, feuilles qui dérivent'),
     ('Plein soleil', ['2', '19', '24d'], 'galets au fond, éclats de soleil, poissons'),
     ('Miroir au soleil', ['29b', '19'], 'la rive qui tremble sous les éclats de soleil'),
     ('Eau vivante', ['15b', '9c', '24d'], 'scintillement, quelques ronds, poissons'),
-    ('Nénuphars au soleil', ['2', '15b', '28d'], 'galets au fond, scintillement, nénuphars'),
     ('Averse', ['30', '27b'], 'profondeur et galets, pluie rare et lente'),
     # the second wave's duos (rounds 5-6, x/studio-review/water10/lenalia-v6: 56b-d, 57b-c,
     # 33c, 36c, 29r, 29s, 7r), composed from the catalogue's own effects
-    ('Marais et punaises', ['54', '56'], 'roseaux, souche, punaises qui patinent'),
     ('Marais et grenouille', ['55', '56'], 'roseaux, souche, la grenouille sur sa feuille'),
     ('Marais et pluie', ['27b', '56'], 'roseaux, souche, pluie rare et lente'),
     ('Marais et libellules', ['56', '56e'], 'roseaux, souche, deux libellules'),
@@ -486,7 +481,6 @@ WATER_SETS = [
     ('Miroir et poissons', ['29', '24d'], 'la rive qui tremble, poissons'),
     ('Miroir et ronds vifs', ['29', '9'], 'la rive qui tremble, ronds dans l\'eau'),
     ('Écume et poissons', ['7', '24d'], 'écume des berges, poissons'),
-    ('Étang vivant', ['55b', '54'], 'roseaux des berges, punaises'),
 ]
 # Weather in twos (64 "ciel de beau temps", round 7: the birds and their shadow under a cloud's)
 SKY_SETS = [
@@ -517,7 +511,7 @@ SKY_SETS = [
 # whole while the camera moves: the later ones draw only with SURF_PAN_ROOM to spare. 'none':
 # impossible -- the MOD_SURF image passes MOD_ZONE (9,654 bytes: 9,798-11,782) or an effect
 # never fits beside the other (46's stagnant fog, 239k). Keyed by fxtiles.set_id.
-COMBO_MEASURED = {'54-56': 'none', '55-56': 'none', '56-56e': 'none', '68b-40': 'none', '60-46': 'none'}
+COMBO_MEASURED = {'55-56': 'none', '56-56e': 'none', '68b-40': 'none', '60-46': 'none'}
 
 
 def combo_scroll(water, weather):
@@ -566,7 +560,7 @@ def combos():
 RANKS = ('top', 'moyen', '', 'bof', 'inutile')
 RATED = dict(
     fx_water=(('1', '2', '5', '5b', '8', '11', '30', '32', '10e', '29', '29b', '9b', '9c', '24d',
-               '25', '25b', '27b', '28c', '28d', '54', '55', '55b', '56e', '57'),
+               '25', '25b', '27b', '55', '55b', '56e', '57'),
               ('7', '15b', '19', '9', '23', '24e'), (), ('4',), ('31',)),
     fx_weather=(('62', '62b', '63', '66b', '77', '70', '65', '65b', '68b'), ('47b', '47c', '38'), (), (), ('52b',)),
     sets=(('Étang', 'Miroir habité', 'Fond clair et vif', 'Mare profonde', 'Miroir et ronds', 'Sous-bois',
@@ -617,11 +611,10 @@ CAT = {   # id: (env, weather, light, slot)
     '25': (('forest', 'water'), ('wind', 'clear', 'cloud'), _A, 'point'), '25b': (('forest', 'water'), ('wind', 'clear'), _A, 'point'),
     '26': (('flow',), _A, _A, 'surface'), '27': (('water',), ('rain',), _A, 'point'),
     '27b': (('water',), ('rain', 'cloud'), _A, 'point'),
-    '28c': (('still', 'marsh'), ('clear', 'sun', 'cloud'), _A, 'point'), '28d': (('still', 'marsh'), ('clear', 'sun', 'cloud'), _A, 'point'),
     '33': (('warm', 'cold'), ('clear', 'cloud', 'snow', 'fog'), _A, 'point'), '34': (('desert', 'water'), ('sun',), ('day',), 'surface'),
     '35': (('water', 'marsh', 'cold'), ('fog',), _A, 'surface'), '36': (('warm',), _A, _A, 'point'),
     '37': (('warm',), _A, _A, 'point'),
-    '54': (('still', 'marsh'), ('clear', 'sun'), ('day',), 'point'), '55': (('still', 'marsh'), ('clear', 'sun', 'cloud', 'rain'), _A, 'point'),
+    '55': (('still', 'marsh'), ('clear', 'sun', 'cloud', 'rain'), _A, 'point'),
     '55b': (('still', 'marsh', 'water'), _A, _A, 'point'), '56': (('marsh',), _A, _A, 'point'),
     '56e': (('marsh', 'still'), ('clear', 'sun'), ('day',), 'point'), '57': (('water',), ('sun',), ('day',), 'surface'),
     '58': (('water',), _A, _A, 'point'), '33b': (('warm', 'cold'), ('clear', 'cloud', 'snow', 'fog'), _A, 'point'),
@@ -673,7 +666,7 @@ SUITS = dict(
          '42', '45', '47', '47b', '47c', '48', '52b', '66b', '77'),
     day=('10', '10b', '10c', '10e', '19', '19b', '42'),
     night=('10f',),
-    still=('28c', '28d', '29', '29b'),
+    still=('29', '29b'),
     flow=('26',),
     trees=('25', '25b'),
     town=('52b',),
