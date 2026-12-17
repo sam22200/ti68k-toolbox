@@ -154,6 +154,9 @@ original-function oracle for 0x4E and its area/line shapes.
   hot springs...) draw on wide tiles only (inside a 2x2 of water). A map carries 1 core
   per stretch of 4 wide tiles, 2 from 16, 3 from 36; the sun needs 9. A map without a 2x2
   draws no core-only effect (SURFACE_FX.md "Wide water: the cores").
+- **Removed** (user 2026-12-17): 12 (waving weeds), 17 (moon and stars) and 18 (setting
+  sun), the dearest while the camera pans (425-432k a frame on Gariland). A night draws
+  10f's clouds and moon instead of 17.
 - **Budgets**: every effect is 68000 asm; measured in the battle (2026-12-16) most cost 5-88k
   on Gariland, 67 201k (its spot cells price it). Drawn
   as optional work from `W->left`; held while a plate/menu is being made or the view
