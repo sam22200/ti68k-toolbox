@@ -125,7 +125,10 @@ static void cells(u8 floors)
     if(!floors) {
         // Two nodes project onto the same point: ID255 must return256 in the +1 API.
         f->tiles[238].stand=4;memset(st.reach,255,256);st.reach[255]=1;
-        CHECK(twin(238,0),256);f->tiles[238].stand=0;
+        CHECK(twin(238,0),256);
+        // A Move on a unit's tile never slides to its twin (3DS bug e5dd976b).
+        CHECK(unit_place(&st.unit[U_RAMZA],238),1);CHECK(twin(238,0),0);
+        CHECK(unit_place(&st.unit[U_RAMZA],254),1);f->tiles[238].stand=0;
     }
     // All256 nodes are AI origins;256 must survive both modules' contexts.
     memset(W->ai_m,3,256);memset(W->ai_dist,0,256);memset(W->ai_gain,0,sizeof W->ai_gain);
