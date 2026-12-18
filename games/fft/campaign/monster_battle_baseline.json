@@ -1,17 +1,17 @@
 {
   "ordinary": {
-    "frames": 12081,
-    "hash": "DD215EB7",
+    "frames": 11953,
+    "hash": "5E980D42",
     "save_sha256": "0fce1ecd3b32430849d0cdb88ff9f11301a8e9551567b8b35fd6e90b420b3ad9"
   },
   "ordinary-second-seed": {
-    "frames": 12569,
-    "hash": "34A9896E",
+    "frames": 12441,
+    "hash": "CA96ED0F",
     "save_sha256": "ae47c2ea029ff9b3fcd3ecd811be40d7a55e8681f1fb386856e83b955f5cbed0"
   },
   "outmatched": {
-    "frames": 9217,
-    "hash": "672460EC",
+    "frames": 9105,
+    "hash": "858FD3DA",
     "save_sha256": "b6604523e352f772c48768351a47d7fde32153a8c25848d250f5da4c3f26bcf1"
   }
 }
