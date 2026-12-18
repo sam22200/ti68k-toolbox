@@ -79,7 +79,7 @@ static void gil_production(void)
         prepare_gil(ab);change(U_RAMZA,SID_SILENCE);CHECK(can_use(U_RAMZA,ab),j?0:1);
         change(U_RAMZA,SID_FROG);CHECK(can_use(U_RAMZA,ab),0);
         prepare_gil(ab);CHECK(abilities[ab].range,j?3:1);CHECK(abilities[ab].vert,j?6:2);
-        {char text[28];forecast_text(U_RAMZA,10,ab,text);CHECK(memcmp(text,"Steal ",6),0);}
+        {char text[28];forecast_text(U_RAMZA,10,ab,text);CHECK(memcmp(text,"Gil-",4),0);}
         // A forced miss cannot grant a success reward or alter the funds.
         st.unit[U_RAMZA].team=TEAM_ENEMY;st.unit[10].team=TEAM_PLAYER;qput(battle_save.money,0);
         if(j)CHECK(cast_order(U_RAMZA,10,ab,1),1);else skill(U_RAMZA,10,ab);

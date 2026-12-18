@@ -1,3 +1,4 @@
+#include "status_label.h"
 // Approved manual area UI. Never load another image from this image.
 #if !MOD_CORE
 #define CHOICE_TEXT(x,y,s,c,l) ui_text(x,y,s,c,l)
@@ -23,7 +24,10 @@ static void area_line(u8 t,char *s)
     if(!v->hit||kind==AB_NULL)n=put_s(s,n,"Miss");
     else if(kind==AB_QUICK||kind==AB_GOLEM)n=put_s(s,n,kind==AB_GOLEM?"Golem":amount>>8?"CT 0":"Quick");
     else if(kind==AB_BRAVE||kind==AB_FAITH||kind==AB_SPEED||kind==AB_BREAK)n=stat_text(s,kind,W->area_ui.forecast.ability,amount,1);
-    else if(kind==AB_STATUS||kind==AB_CLEANSE)n=put_s(s,n,"Status");
+    else if(kind==AB_STATUS)n=put_s(s,n,status_label(amount));   // FFT's names (forecast_text.inc)
+    else if(kind==AB_CLEANSE)n=put_s(s,n,"Cure");
+    else if(kind==AB_RAISE){n=put_s(s,n,"PA+");n=put_n(s,n,abilities[W->area_ui.forecast.ability].y);}
+    else if(kind==AB_STEAL_GIL){n=put_s(s,n,"Gil-");n=put_n(s,n,amount);}
     else if(kind==AB_MP_DAMAGE||kind==AB_MP_HEAL){s[n++]=kind==AB_MP_DAMAGE?'-':'+';n=put_n(s,n,amount);n=put_s(s,n,"MP");}
     else{
         if((s16)amount<0){harm=!harm;amount=(u16)(0U-amount);}
