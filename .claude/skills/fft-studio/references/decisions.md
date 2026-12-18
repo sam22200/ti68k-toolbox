@@ -50,7 +50,16 @@ Context: the precedence rule and the commands are in `../SKILL.md`, "The record 
   light grey, dark = dark grey; glints white on every tone. **No underlayer** (user
   2026-12-18: "les cases d'eau ... remplacées exclusivement par des effets d'eau"): the
   water tiles show their flat grey and the water effects, never the PS1 texture; `texture`
-  and the scales were retired (a record holding one reads as the seed). The stones and sand
+  and the scales were retired (a record holding one reads as the seed). **A baked bottom**
+  is the other choice (user 2026-12-18): `water_tone` galets, dalles, sable, paves or
+  mosaique (`bottoms.py`, the same pattern on every map, drawn into the views at rip time:
+  0 cycles, +100-500 bytes a view), in light and dark grey only -- white and black stay the
+  effects' ("sans blanc": 072's effects 43-73 % -> 73-80 % visible). Choosing one starts
+  `fxsee` in the background (`fft-studio fxsee N` by hand, ~15 s a kept view after the
+  route's rebuild): every water effect the draw may pick is filmed over the baked view, and
+  one keeping under half of the pixels it shows on flat water leaves the map's draw
+  (`effects.unsuited`), marked "masqué par le fond (NN % visible)" in the selector, still
+  selectable by hand; `rec['fxsee']` counts only while its tone holds. The stones and sand
   the PS1 paints inside a water tile are not water (`look.water_stones`: a hue two sectors
   from the water's own, patches of 4+ px; Fovoham 476 px a view): the look renders them.
   The battle's water plane still covers whole tiles, so white effects cross them unseen on

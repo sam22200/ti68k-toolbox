@@ -586,6 +586,8 @@ def pull(host=None):
                 tone, w = o['value'].split('/')
                 ms.decide(m, 'water', w, 'user')
                 ms.decide(m, 'water_tone', tone, 'user')
+                import fxsee                            # a baked bottom: what it hides, measured
+                fxsee.follow(m)
                 done.append('water %s on %03d' % (o['value'], m))
             elif o['type'] == 'ask':                    # "Claude ▶": a request to the open session
                 ms.ask(m, o['what'], o.get('note') or None, 'user')

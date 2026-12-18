@@ -71,6 +71,37 @@ static int st_fxp_r[4] = { 0, 0, 9999, 9999 }; /* what the battle's camera reach
 static unsigned long long st_fx_main_due;    /* the main page: when to ask the film of the view shown */
 static int st_fxl_off;                        /* the console's own film failed: the PC's from now on */
 static void st_fxp_ask(const signed char *sel);
+/* the films of the choice in force, one per view (user 2026-12-18: turning the view filmed the
+   same choice again): a view filmed once comes back at once while the map and the choice stay
+   the same; another choice drops them. st_fxp then shares a slot's frames (st_fxp_shared). */
+typedef struct { char key[400]; StFxAnim a; int r[4]; } StFxpSlot;
+static StFxpSlot st_fxpc[4];
+static int st_fxp_shared;
+static void st_fxp_release(void)              /* st_fxp emptied, its frames freed unless a slot's */
+{
+    if (!st_fxp_shared) { free(st_fxp.fr); free(st_fxp.cov); }
+    memset(&st_fxp, 0, sizeof st_fxp); st_fxp_shared = 0;
+}
+static int st_fxp_same_choice(const char *a, const char *b)   /* same map and choice, any view */
+{
+    const char *pa = strchr(a + 4, ':'), *pb = strchr(b + 4, ':');
+    return pa && pb && !strncmp(a, b, 4) && !strcmp(pa, pb);
+}
+static int st_fxp_cached(const char *k)       /* 1: the film of key k was made, now shown */
+{
+    int r;
+    for (r = 0; r < 4; r++)
+        if (st_fxpc[r].a.fr && !strcmp(st_fxpc[r].key, k)) {
+            st_fxp_release();
+            st_fxp = st_fxpc[r].a; st_fxp_shared = 1;
+            memcpy(st_fxp_r, st_fxpc[r].r, sizeof st_fxp_r);
+            st_fxp_x = st_fxp_y = 0;
+            snprintf(st_fxp_key, sizeof st_fxp_key, "%s", k);
+            st_dirty_top = 1;
+            return 1;
+        }
+    return 0;
+}
 
 static int st_fx_decode(StFxAnim *a, const u8 *b, u32 n, int big);
 
@@ -252,18 +283,21 @@ static void st_fx_strings(const signed char *sel, char *w, int ws, char *t, int 
     }
 }
 /* the preview's key for a choice on the view shown (tds.fxprev_ask writes the same) */
-static void st_fxp_key_of(const signed char *sel, char *k, int n)
+static void st_fxp_key_rot(const signed char *sel, int rot, char *k, int n)
 {
     char w[300], t[300];
     st_fx_strings(sel, w, sizeof w, t, sizeof t);
-    snprintf(k, n, "%03d:%d:%s:%s", st_map, st_rot, w, t);
+    snprintf(k, n, "%03d:%d:%s:%s", st_map, rot, w, t);
 }
+static void st_fxp_key_of(const signed char *sel, char *k, int n) { st_fxp_key_rot(sel, st_rot, k, n); }
 /* the console films it itself (host_3ds.c fl_service, user 2026-12-16) when the PC has pushed
    the map's battle and plan (fxprev.push: studio/fxprev/NNN/), and no timeline records (a film
    swaps the calculator): 1 asked. A choice made while a film runs waits for it (st_fxl_want). */
-static signed char st_fxl_want[FX_MAX];
+static signed char st_fxl_want[FX_MAX], st_fxl_sel[FX_MAX];   /* (st_fxl_sel: the film's choice) */
 static int st_fxl_wanted;
-static int st_fxl_ask(const signed char *sel, const char *k)
+/* rot: the view to film; bg: ahead of time (the other kept views, user 2026-12-18: "tu peux
+   pas le mettre en cache"), the view shown left as it is */
+static int st_fxl_ask(const signed char *sel, const char *k, int rot, int bg)
 {
     char plan[64], path[120], w[300], t[300];
     struct stat sb;
@@ -271,6 +305,7 @@ static int st_fxl_ask(const signed char *sel, const char *k)
     snprintf(path, sizeof path, ROOT "/%s", plan);
     if (stat(path, &sb) || session_recording()) return 0;
     if (fl.state == FL_ASKED || fl.state == FL_RUN) {
+        if (bg) return 0;
         memcpy(st_fxl_want, sel, sizeof st_fxl_want); st_fxl_wanted = 1;
         if (strcmp(k, fl.key)) fl.cancel = 1;
         snprintf(st_fxp_asked, sizeof st_fxp_asked, "%s", k);
@@ -283,10 +318,11 @@ static int st_fxl_ask(const signed char *sel, const char *k)
     snprintf(fl.key, sizeof fl.key, "%s", k);
     snprintf(fl.water, sizeof fl.water, "%s", w);
     snprintf(fl.weather, sizeof fl.weather, "%s", t);
-    fl.rot = st_rot; fl.frames = config_get_int("fxfilm_frames", 60); fl.cancel = 0;
+    fl.rot = rot; fl.frames = config_get_int("fxfilm_frames", 60); fl.cancel = 0;
     fl.state = FL_ASKED;
     LightLock_Unlock(&emu_lock);
-    snprintf(st_fxp_asked, sizeof st_fxp_asked, "%s", k);
+    memcpy(st_fxl_sel, sel, sizeof st_fxl_sel);
+    if (!bg) snprintf(st_fxp_asked, sizeof st_fxp_asked, "%s", k);
     st_dirty_top = 1;
     return 1;
 }
@@ -298,15 +334,23 @@ static void st_fxl_poll(void)
     LightLock_Lock(&emu_lock);
     if (fl.state == FL_DONE && fl.film) {
         FxFilm *f = fl.film;
-        free(st_fxp.fr); free(st_fxp.cov); memset(&st_fxp, 0, sizeof st_fxp);
-        st_fxp.fr = f->fr; st_fxp.cov = f->cov; st_fxp.w = f->w; st_fxp.h = f->h; st_fxp.n = f->n;
-        st_fxp.ms = 70; st_fxp.tw = f->w < FX_W ? f->w : FX_W; st_fxp.th = f->h < FX_H ? f->h : FX_H;
-        st_fxp_r[0] = f->rx0; st_fxp_r[1] = f->ry0; st_fxp_r[2] = f->rx1; st_fxp_r[3] = f->ry1;
+        StFxpSlot *c = &st_fxpc[fl.rot & 3];
+        StFxAnim *a = &c->a;
+        int i, show = (fl.rot & 3) == st_rot;   /* a view filmed ahead stays in its slot */
+        if (show) st_fxp_release();
+        for (i = 0; i < 4; i++)               /* another choice's films go; this view's is new */
+            if (i == (fl.rot & 3) || (st_fxpc[i].a.fr && !st_fxp_same_choice(st_fxpc[i].key, fl.key))) {
+                if (st_fxp_shared && st_fxp.fr == st_fxpc[i].a.fr) st_fxp_release();
+                free(st_fxpc[i].a.fr); free(st_fxpc[i].a.cov); memset(&st_fxpc[i], 0, sizeof st_fxpc[i]);
+            }
+        a->fr = f->fr; a->cov = f->cov; a->w = f->w; a->h = f->h; a->n = f->n;
+        a->ms = 70; a->tw = f->w < FX_W ? f->w : FX_W; a->th = f->h < FX_H ? f->h : FX_H;
+        c->r[0] = f->rx0; c->r[1] = f->ry0; c->r[2] = f->rx1; c->r[3] = f->ry1;
+        snprintf(c->key, sizeof c->key, "%s", fl.key);
         f->fr = f->cov = NULL; fxfilm_free(f); fl.film = NULL;
-        snprintf(st_fxp_key, sizeof st_fxp_key, "%s", fl.key);
-        st_fxp_x = st_fxp_y = 0;
-        {
+        if (show) {
             char m[64];
+            st_fxp_cached(c->key);
             snprintf(m, sizeof m, "Effets filmés en %.1f s", fl.ms / 1000.0);
             st_say(m);
         }
@@ -319,6 +363,18 @@ static void st_fxl_poll(void)
     LightLock_Unlock(&emu_lock);
     st_dirty_top = 1;
     if (st_fxl_wanted) { st_fxl_wanted = 0; st_fxp_ask(st_fxl_want); }
+    else if (st == FL_DONE) {                 /* the other kept views of the same choice, ahead */
+        int r, i;
+        for (i = 1; i < 4; i++) {
+            char k[400];
+            int have = 0, j;
+            r = (st_rot + i) & 3;
+            if (!st_w[1][r]) continue;
+            st_fxp_key_rot(st_fxl_sel, r, k, sizeof k);
+            for (j = 0; j < 4; j++) have |= st_fxpc[j].a.fr && !strcmp(st_fxpc[j].key, k);
+            if (!have && st_fxl_ask(st_fxl_sel, k, r, 1)) break;
+        }
+    }
 }
 
 /* ask for the choice drawn on the real map, once per choice: the console's film, else the PC */
@@ -326,8 +382,8 @@ static void st_fxp_ask(const signed char *sel)
 {
     char k[400], w[300], t[300], r[8];
     st_fxp_key_of(sel, k, sizeof k);
-    if (!strcmp(k, st_fxp_asked) || !strcmp(k, st_fxp_key)) return;
-    if (!st_fxl_off && st_fxl_ask(sel, k)) return;
+    if (!strcmp(k, st_fxp_asked) || !strcmp(k, st_fxp_key) || st_fxp_cached(k)) return;
+    if (!st_fxl_off && st_fxl_ask(sel, k, st_rot, 0)) return;
     st_fx_strings(sel, w, sizeof w, t, sizeof t);
     snprintf(r, sizeof r, "%d", st_rot);
     if (!st_out("fxprev", "water", w, "weather", t, 0, r)) snprintf(st_fxp_asked, sizeof st_fxp_asked, "%s", k);
@@ -345,7 +401,7 @@ static int st_fxp_ready(const signed char *sel)
         u8 *b;
         gen = g;
         st_fxp_key[0] = 0;
-        free(st_fxp.fr); free(st_fxp.cov); memset(&st_fxp, 0, sizeof st_fxp);
+        st_fxp_release();
         if (f) {
             char c[32];
             if (fgets(st_fxp_key, sizeof st_fxp_key, f)) { char *e = strpbrk(st_fxp_key, "\r\n"); if (e) *e = 0; }
@@ -788,7 +844,7 @@ static void st_fx_main_keys(void)
     if (!st_nfx) return;
     for (i = 0; i < st_nfx; i++) pc[i] = st_fx[i].pc;
     st_fxp_key_of(pc, k, sizeof k);
-    if (!strcmp(k, st_fxp_asked) || !strcmp(k, st_fxp_key)) { st_fx_main_due = 0; return; }
+    if (!strcmp(k, st_fxp_asked) || !strcmp(k, st_fxp_key) || st_fxp_cached(k)) { st_fx_main_due = 0; return; }
     if (!st_fx_main_due) st_fx_main_due = osGetTime() + 600;
     else if (osGetTime() >= st_fx_main_due) { st_fx_main_due = 0; st_fxp_ask(pc); }
 }
@@ -901,7 +957,7 @@ static void studio_keys_fx(u32 down)
     else if (!st_fxp_due && st_nfx) {        /* another view (L / R) or a choice from elsewhere: ask again */
         char k[400];
         st_fxp_key_of(st_fx_sel, k, sizeof k);
-        if (strcmp(k, st_fxp_asked) && strcmp(k, st_fxp_key)) st_fxp_due = osGetTime() + 600;
+        if (strcmp(k, st_fxp_asked) && strcmp(k, st_fxp_key) && !st_fxp_cached(k)) st_fxp_due = osGetTime() + 600;
     }
     if (st_fx_tab == 3 && st_fxc_count() > 9 && (down & (KEY_DLEFT | KEY_DRIGHT))) {
         int pages = (st_fxc_count() + 8) / 9;

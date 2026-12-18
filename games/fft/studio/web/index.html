@@ -353,7 +353,7 @@ const DEC = {
   props_dropped: ['Décor retiré', 'Un prop entier retiré libère de la profondeur.'],
   orientations: ['Orientations', 'Les vues de caméra livrées.'],
   water: ['Eau : animation', 'calme, rapide (×2), cascade, figée ou aucune.'],
-  water_tone: ['Eau : ton', 'la surface sous les effets d\'eau : un gris clair ou foncé uni (la texture PS1 et les écailles retirées le 2026-12-18) ; les pierres et le sable dans l\'eau gardent le look.'],
+  water_tone: ['Eau : ton', 'la surface sous les effets d\'eau : un gris clair ou foncé uni (la texture PS1 et les écailles retirées le 2026-12-18), ou un fond cuit dans les vues (galets, dalles, sable, pavés, mosaïque : 0 cycle, sans blanc ni noir, réservés aux effets) ; les effets que ce fond masque sortent du tirage de la carte (fft-studio fxsee).'],
   weather: ['Météo', 'pluie et orages codés ; neige et éclairs pas encore.'],
   night: ['Nuit', 'combat de nuit (ATTACK.OUT) : pas encore codé sur la TI.'],
   indoor: ['Intérieur', 'carte sous un toit : les effets de ciel (nuages, pluie, oiseaux, soleil, lune) y sont déconseillés. Deviné depuis le nom.'],
@@ -363,7 +363,7 @@ const DEC = {
 const OPTS = {
   underside: [['keep', 'garder'], ['drop', 'retirer']],
   water: [['still', 'calme'], ['rapid', 'rapide ×2'], ['falls', 'cascade'], ['static', 'figée'], ['none', 'aucune']],
-  water_tone: [['light', 'gris clair'], ['dark', 'gris foncé']],
+  water_tone: [['light', 'gris clair'], ['dark', 'gris foncé'], ['galets', 'galets'], ['dalles', 'dalles englouties'], ['sable', 'sable ridé'], ['paves', 'pavés'], ['mosaique', 'mosaïque']],
   weather: [['none', 'aucune'], ['rain', 'pluie'], ['storm', 'orage'], ['strong-storm', 'gros orage'], ['snow', 'neige']],
   night: [[false, 'jour'], [true, 'nuit']],
   indoor: [[false, 'plein air'], [true, 'intérieur']],
@@ -926,7 +926,7 @@ function LookPanel({m, r, v, lookName, look, setLook, vars, setVars, decide, aft
       <div class="seg sm" style="flex-wrap:wrap">${[...(elPick.length || elGrp ? ['auto'] : []), ...TREAT].map(t => html`<button class=${cur === t ? 'on' : ''} title=${t === 'auto' ? 'comme le groupe ou tous' : ''} onClick=${() => apply(t)}>${t === 'auto' ? 'auto' : TREAT_FR[t]}</button>`)}</div>
     </div>`; })()}
     <div class="field" title="Le liseré blanc de 1 px autour des arbustes, cactus et feuillages (cartes du décor), seulement sur ce qui est derrière eux. Auto : oui (par défaut sur toutes les cartes)."><span>Contour décor</span><div class="seg sm">${[[null, 'Auto'], [1, 'Oui'], [0, 'Non']].map(([o, t]) => html`<button class=${l.outline === o ? 'on' : ''} onClick=${() => upd({outline: o})}>${t}</button>`)}</div></div>
-    ${v.water_tiles > 0 && html`<div class="field" title="L'animation de l'eau (les décisions Eau : ton et Eau, prises tout de suite), quel que soit le look et cuite dans les vues TI au rip : claire = surface gris clair, sombre = gris foncé, unie sous les effets (les pierres et le sable gardent le look) ; des reflets blancs partout, une phase toutes les 8 images (lente) ou 4 (rapide). Le combat TI ne joue nativement que les reflets lents pour l'instant."><span>Animation eau</span><div class="seg sm" style="flex-wrap:wrap">${[['light', 'Claire'], ['dark', 'Sombre']].map(([tone, t]) => html`<button class=${(r.decisions.water_tone?.value || 'light') === tone ? 'on' : ''} onClick=${() => decide('water_tone', tone)}>${t}</button>`)}</div><div class="seg sm">${[['still', 'Lente'], ['rapid', 'Rapide']].map(([w, t]) => html`<button class=${r.decisions.water?.value === w ? 'on' : ''} onClick=${() => decide('water', w)}>${t}</button>`)}</div></div>`}
+    ${v.water_tiles > 0 && html`<div class="field" title="L'animation de l'eau (les décisions Eau : ton et Eau, prises tout de suite), quel que soit le look et cuite dans les vues TI au rip : claire = surface gris clair, sombre = gris foncé, unie sous les effets (les pierres et le sable gardent le look) ; des reflets blancs partout, une phase toutes les 8 images (lente) ou 4 (rapide). Le combat TI ne joue nativement que les reflets lents pour l'instant."><span>Animation eau</span><div class="seg sm" style="flex-wrap:wrap">${[['light', 'Claire'], ['dark', 'Sombre'], ['galets', 'Galets'], ['dalles', 'Dalles'], ['sable', 'Sable'], ['paves', 'Pavés'], ['mosaique', 'Mosaïque']].map(([tone, t]) => html`<button class=${(r.decisions.water_tone?.value || 'light') === tone ? 'on' : ''} onClick=${() => decide('water_tone', tone)}>${t}</button>`)}</div><div class="seg sm">${[['still', 'Lente'], ['rapid', 'Rapide']].map(([w, t]) => html`<button class=${r.decisions.water?.value === w ? 'on' : ''} onClick=${() => decide('water', w)}>${t}</button>`)}</div></div>`}
     <div class="muted">Matériaux :${Object.keys(l.offsets).length ? Object.entries(l.offsets).map(([p, o]) => html`<button class="chip" title="retirer" onClick=${() => { const n = {...l.offsets}; delete n[p]; upd({offsets: n}); }}>pal ${p} ${o > 0 ? '+' : ''}${o} ✕</button> `) : 'aucun décalage (une note « assombrir / éclaircir » en pose un)'}</div>
     <div class="h" style="margin-top:12px">
       ${look && html`<button class="btn primary" onClick=${() => decide('look', minimal(look))}>Proposer ce look</button><button class="btn ghost" onClick=${() => setLook(null)}>Annuler l'aperçu</button>`}

@@ -30,6 +30,8 @@ typedef struct {
     double *relight;                   /* look.relight_tables: the target's 101 percentiles, then each facing's */
     double *master;                    /* look.master_tables: this view's left/right walls' 101 percentiles,
                                           then views 0-3's (-1 a side too small); sides: marks 16 / 32 */
+    unsigned short *bottoms;           /* look._bottoms_plane: the baked bottoms' greys on the water tops,
+                                          two bits each in bottoms.BOTTOMS' order (water tones 5-9) */
     unsigned *idx;                     /* each canvas pixel's pair */
     unsigned char *bits, *rimd, *extra;
     signed char *pal;
@@ -84,7 +86,7 @@ static void lookkit_free(LookKit *k)
 {
     free(k->lum); free(k->sat); free(k->idx); free(k->bits); free(k->rimd); free(k->extra); free(k->pal);
     free(k->matM); free(k->matT); free(k->mat); free(k->mode); free(k->marks);
-    free(k->elkind); free(k->elnum); free(k->elem); free(k->ring); free(k->brk); free(k->facing); free(k->relight); free(k->master);
+    free(k->elkind); free(k->elnum); free(k->elem); free(k->ring); free(k->brk); free(k->facing); free(k->relight); free(k->master); free(k->bottoms);
     memset(k, 0, sizeof *k);
 }
 
@@ -118,7 +120,7 @@ static const char *lookkit_parse(const unsigned char *b, unsigned n, LookKit *k)
     unsigned char *body, *p;
     memset(k, 0, sizeof *k);
     k->rot = -1;
-    if (n < 56 || memcmp(b, "T3LK", 4) || (ver = lk_u16(b + 4)) < 1 || ver > 7) return "kit illisible";
+    if (n < 56 || memcmp(b, "T3LK", 4) || (ver = lk_u16(b + 4)) < 1 || ver > 8) return "kit illisible";
     start = ver >= 2 ? 60 : 56;
     nm = ver >= 2 && n >= 60 ? lk_u16(b + 56) : 0;
     ne = ver >= 4 && n >= 60 ? lk_u16(b + 58) : 0;
@@ -132,15 +134,15 @@ static const char *lookkit_parse(const unsigned char *b, unsigned n, LookKit *k)
     px = (unsigned)k->W * k->H;
     want = (ver >= 3 ? 24ul : 16ul) * np + (wide ? 4ul : 2ul) * px + 4ul * px + (nm ? 16ul * nm + px : 0)
            + (ver >= 3 ? px : 0) + (ver >= 4 ? 3ul * ne + 2ul * px : 0) + (ver >= 5 ? px : 0)
-           + (ver >= 6 ? px + 8ul * 505 : 0) + (ver >= 7 ? 8ul * 1010 : 0);
+           + (ver >= 6 ? px + 8ul * 505 : 0) + (ver >= 7 ? 8ul * 1010 : 0) + (ver >= 8 ? 2ul * px : 0);
     if (!(body = malloc(want))) return "mémoire";
     len = want;
     if (uncompress(body, &len, b + start, zlen) != Z_OK || len != want) { free(body); return "kit corrompu"; }
     k->npairs = np;
     k->lum = malloc(8u * np); k->sat = malloc(8u * np); k->mode = malloc(8u * np); k->idx = malloc(4u * px);
-    k->marks = calloc(px, 1); k->brk = calloc(px, 1); k->facing = calloc(px, 1); k->relight = calloc(505, 8); k->master = malloc(1010 * 8);
+    k->marks = calloc(px, 1); k->brk = calloc(px, 1); k->facing = calloc(px, 1); k->relight = calloc(505, 8); k->master = malloc(1010 * 8); k->bottoms = calloc(px, 2);
     k->bits = malloc(px); k->rimd = malloc(px); k->extra = malloc(px); k->pal = malloc(px);
-    if (!k->lum || !k->sat || !k->mode || !k->marks || !k->brk || !k->facing || !k->relight || !k->master || !k->idx || !k->bits || !k->rimd || !k->extra || !k->pal) {
+    if (!k->lum || !k->sat || !k->mode || !k->marks || !k->brk || !k->facing || !k->relight || !k->master || !k->bottoms || !k->idx || !k->bits || !k->rimd || !k->extra || !k->pal) {
         free(body); lookkit_free(k); return "mémoire";
     }
     p = body;
@@ -188,6 +190,8 @@ static const char *lookkit_parse(const unsigned char *b, unsigned n, LookKit *k)
         for (i = 0; i < px; i++) if (k->facing[i] > 4) { free(body); lookkit_free(k); return "kit corrompu"; }
     }
     for (i = 0; i < 1010; i++) k->master[i] = ver >= 7 ? lk_f64(p + 8 * i) : -1;
+    if (ver >= 7) p += 8 * 1010;
+    if (ver >= 8) for (i = 0; i < px; i++) k->bottoms[i] = (unsigned short)lk_u16(p + 2 * i);
     free(body);
     for (i = 0; i < px; i++) if (k->idx[i] >= np) { lookkit_free(k); return "kit corrompu"; }
     return 0;
@@ -422,7 +426,8 @@ static int lookkit_pixel(const LookKit *k, const unsigned char *greys, int x, in
    TI's 30 fps) of the battle's water -- mode 0 none, 1 still, 2 rapid, 3 static, 4 falls;
    tone 0 texture (the look's greys, the shipped water), 1 light grey, 2 dark grey (the
    surface one flat grey), 3 / 4 the scales: white / light grey, Lenalia's constant tile
-   a light / dark grey scale (look.water_scale, lk_scales); white glints on every tone. draw_glints' 2-px dashes on
+   a light / dark grey scale (look.water_scale, lk_scales), 5-9 a baked bottom (bottoms.BOTTOMS:
+   galets, dalles, sable, paves, mosaique; the kit's plane); white glints on every tone. draw_glints' 2-px dashes on
    even rows at even columns, phase ((x/2)+3(y/2))&3, one every 8 frames (rapid 4, static 0)
    on the water tops (kit bit 4); falls pours WATERFALL.md's ropes on the falling faces (64) */
 static int lookkit_wet(const LookKit *k, int x, int y, int mode)
@@ -442,7 +447,8 @@ static int lookkit_water(const LookKit *k, int g, int x, int y, int t, int mode,
         return u < 2 + (((j % 14) + 14) % 14 < 6) ? 0 : 1;
     }
     if (tone && lookkit_wet(k, x, y, mode))
-        g = tone < 3 ? tone : (tone - 3) + (int)(lk_scales[cy % 12] >> (x % 24) & 1);   /* flat light / dark grey, or the scales */
+        g = tone < 3 ? tone : tone >= 5 ? k->bottoms[i] >> (2 * (tone - 5)) & 3   /* flat light / dark grey, a bottom, */
+          : (tone - 3) + (int)(lk_scales[cy % 12] >> (x % 24) & 1);                /* or the scales */
     ph = mode == 3 ? 0 : (t >> (mode == 2 ? 2 : 3)) & 3;
     if ((cy & 1) || x0 + 1 >= k->W || (((x0 >> 1) + 3 * (cy >> 1)) & 3) != ph
         || !lookkit_wet(k, x0, y, mode) || !lookkit_wet(k, x0 + 1, y, mode)) return g;

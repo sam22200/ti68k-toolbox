@@ -46,7 +46,7 @@ MARGIN = 12                      # a tile counts in a window this far outside it
 GAP = 1000                       # a band left uncovered gets a window of its own from this many pixels
                                  # (a seam a few pixels wide shows the picture: not worth 64 game frames)
 LOCK = threading.Lock()          # one route made at a time
-PLAN_VERSION = 3                 # bump when meta.json's plan changes shape
+PLAN_VERSION = 4                 # bump when meta.json's plan changes shape
 
 
 def _tools():
@@ -195,15 +195,18 @@ def _freeze(emu, F, rot, ax, az):
 
 
 def _camera(emu, F, rot, ax, az):
-    """Where the camera settles with the pause's unit on tile (ax, az) of view rot."""
+    """Where the camera settles with the pause's unit on tile (ax, az) of view rot. It eases in
+    steps that hold 12 frames (Gariland, 2026-12-18): a value has to hold 24 frames, or a
+    measure stops mid-glide (072's hilltop read y 70 or 10 where the camera settles at 4)."""
     _freeze(emu, F, rot, ax, az)
     at = F['state'] + F['f']['camx']
-    c0 = None
-    for _ in range(40):
+    c0, still = None, 0
+    for _ in range(150):
         emu.frames(4)
         emu.post('/mem?addr=%d' % (F['state'] + F['f']['morph_t']), b'\x00')
         c = struct.unpack('>hh', emu.mem(at, 4))
-        if c == c0:
+        still = still + 1 if c == c0 else 0
+        if still == 6:
             return c
         c0 = c
     raise RuntimeError('the camera never settles (tile %d,%d view %d)' % (ax, az, rot))
@@ -286,15 +289,26 @@ def _windows(m, rot, emu, F):
             starts = np.flatnonzero(np.diff(np.r_[-2, row]) > 1)
             ends = np.r_[starts[1:], len(row)]
             runs += [[y, int(row[a]), int(row[b - 1] - row[a] + 1)] for a, b in zip(starts, ends)]
-    return dict(w=w, h=h, windows=wins, units=runs)
+    # the camera's reach: the windows' cameras and those of the view's extreme tiles (072's
+    # four windows missed its hilltop: 34 rows greyed where the battle's camera goes to 4)
+    ext = set()
+    for k in (lambda t: proj[t][1], lambda t: -proj[t][1], lambda t: proj[t][0], lambda t: -proj[t][0]):
+        ext.update(sorted(tiles, key=k)[:3])
+    cams = np.array([c for _, c in out] + [list(_camera(emu, F, rot, *t)) for t in sorted(ext)])
+    box = [int(max(0, cams[:, 0].min())), int(max(0, cams[:, 1].min())),
+           int(min(w, cams[:, 0].max() + 160)), int(min(h, cams[:, 1].max() + 100))]
+    return dict(w=w, h=h, windows=wins, units=runs, reach=box)
 
 
 def reach(m, rot):
     """What the battle's camera can show of view rot (user 2026-12-16: the bands outside are
-    greyed in the preview, never filmed): the box from its windows' lowest to highest camera,
-    the camera following a tile (cam_target), so every camera the battle uses lies within it.
+    greyed in the preview, never filmed): the box from the lowest to the highest camera of its
+    windows and extreme tiles (_windows), the camera following a tile (cam_target), so every
+    camera the battle uses lies within it.
     [x0, y0, x1, y1] in the view's picture."""
     v = route(m)['views'][str(rot)]
+    if 'reach' in v:
+        return v['reach']
     cams = np.array([x['cam'] for x in v['windows']])
     return [int(max(0, cams[:, 0].min())), int(max(0, cams[:, 1].min())),
             int(min(v['w'], cams[:, 0].max() + 160)), int(min(v['h'], cams[:, 1].max() + 100))]

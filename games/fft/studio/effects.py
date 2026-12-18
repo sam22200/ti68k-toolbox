@@ -700,11 +700,12 @@ DRAW_OFF = ('15',) + tuple(i for menu in ('fx_water', 'fx_weather') for i in RAT
 
 def unsuited(m, both=False):
     """The effect ids the automatic proposals leave out on map m: a HARD contradiction,
-    MAP_OFF or DRAW_OFF. `both`: day and night are drawn at battle start (fxpick, the moment),
+    MAP_OFF, DRAW_OFF, or masked by the map's baked bottom (fxsee). `both`: day and night are drawn at battle start (fxpick, the moment),
     so neither contradicts the map."""
+    import fxsee
     c = conditions(m)
     return ({i for k in HARD if not c[k] and not (both and k in ('day', 'night')) for i in SUITS[k]}
-            | set(MAP_OFF.get(m, ())) | set(DRAW_OFF))
+            | set(MAP_OFF.get(m, ())) | set(DRAW_OFF) | set(fxsee.hidden(m)))
 
 
 def excluded(m):
@@ -712,7 +713,8 @@ def excluded(m):
     proposals (unsuited, the moment drawn: a day or night effect is not one), and why -- marked
     as such in the Studio's selector (user 2026-12-16: "marque les bien par carte", Gariland's
     scales and pebbles). Still selectable by hand."""
-    c, off = conditions(m), set(MAP_OFF.get(m, ()))
+    import fxsee
+    c, off, see = conditions(m), set(MAP_OFF.get(m, ())), fxsee.hidden(m)
     out = dict(fx_water={}, fx_weather={})
     for menu, d in out.items():
         for i in BY_ID[menu]:
@@ -721,6 +723,8 @@ def excluded(m):
                 why.append('écarté à la revue de cette carte')
             if i in DRAW_OFF:
                 why.append('retiré du tirage (toutes les cartes)')
+            if menu == 'fx_water' and i in see:
+                why.append('masqué par le fond (%d %% visible)' % round(100 * see[i]))
             if why:
                 d[i] = ' ; '.join(why)
     return out

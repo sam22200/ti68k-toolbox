@@ -47,8 +47,8 @@ def planes(m, rot, params):
     top, rows = v['top'], v['rows']
     k = look.kit(m, rot)
     wet = k['water'][top:top + rows]                  # the water's surface baked: the battle only adds glints
-    g = look.water_surface(v['grey'].copy(), wet, ms.decision(m, 'water_tone'),
-                           look.water_scale(top, rows, wet.shape[1]))
+    tone = ms.decision(m, 'water_tone')
+    g = look.water_surface(v['grey'].copy(), wet, tone, look.water_under(tone, top, rows, wet.shape[1]))
     colour = np.stack([np.packbits(g & 1, axis=1), np.packbits(g >> 1, axis=1)])
     return np.concatenate([colour, depth[:, top:top + rows]]).astype(np.uint8), v
 

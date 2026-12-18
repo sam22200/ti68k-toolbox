@@ -171,4 +171,5 @@ These bullets were the second half of the skill's "Limits" section.
   falls adds WATERFALL.md's ropes on the falling faces, kit bit 64), the same arithmetic in
   `web/lookkit.js` `water` (a transparent canvas over the picture, "eau animée" under it)
   and `lookkit.h` `lookkit_water` (the console redraws the TI view's screen per phase,
-  `map.txt` `water=` / `watertone=`). `lookkit-test` checks seven frames per case.
+  `map.txt` `water=` / `watertone=`; tones 5-9 the baked bottoms, read from the kit's
+  `bottoms` plane, kit v8). `lookkit-test` checks fourteen frames per case.

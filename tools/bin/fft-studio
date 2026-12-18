@@ -157,6 +157,7 @@ def main():
     p = sub.add_parser('ship'); p.add_argument('map', type=int)      # into its chapter's package
     p = sub.add_parser('unship'); p.add_argument('map', type=int)
     p = sub.add_parser('visibility'); p.add_argument('map', type=int); p.add_argument('--png')
+    p = sub.add_parser('fxsee'); p.add_argument('map', type=int)     # the effects its baked bottom hides
     p = sub.add_parser('undo'); p.add_argument('map', type=int)
     p = sub.add_parser('redo'); p.add_argument('map', type=int)
     p = sub.add_parser('push-3ds'); p.add_argument('map', type=int); p.add_argument('--host')
@@ -448,6 +449,9 @@ def main():
         i = build.apply(a.map, 'claude')
         print('built %s: depth %s (margin %d), archive %d bytes, same as shipped %s'
               % (i['dir'], i['depth'], i['spare'], i['archive'], i['same_as_shipped']))
+    elif a.cmd == 'fxsee':
+        import fxsee
+        fxsee.run(a.map)
     elif a.cmd == 'visibility':
         import visibility
         r = visibility.measure(a.map)
