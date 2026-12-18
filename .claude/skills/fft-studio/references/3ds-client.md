@@ -43,11 +43,12 @@ x4 around the middle of the view (Y cycles); L/R turn the view (L forward, R bac
 previous/next map of the catalogue; X swaps the screens (the bottom picture is the side a
 note is about); SELECT shows the whole map (four PS1 views on top, four TI below, a touch
 opens one; X swaps them, C-stick/Y zoom all eight on one centre, the circle pad pans
-them together, START recentres); START recentres; A opens the Look page (contrast,
+them together, START recentres); START recentres; A opens the Look page, always at zoom x1 (A on the Effets page does nothing) (contrast,
 brightness, wall shadows, colours, materials, style, Contour = the decor's white silhouette, Défaut =
 every knob back, undo/redo; each tap redraws the four TI views on the console at once, from
 the views' look kits, then goes to the PC; its top screen shows the view in force large and the
-three others small in the right column, Y held shows the PS1 views instead, the circle pad
+three others small in the right column, X held shows the PS1 views instead (X swaps no
+screens there), Y held the four views large, 2x2 (user 2026-12-18), the circle pad
 scrolls as on the picture, user 2026-12-16); the d-pad on the picture steps brightness (left/right) and contrast (up/down);
 B goes back, clears the point or zone, then asks before quitting. Touch: a tap pins a
 point, a stroke outlines a zone (kept open as drawn; the PC reads what it surrounds

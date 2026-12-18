@@ -619,13 +619,15 @@ SUITS = dict(
     falls=(),
     drift=('58',),
     wide=('1', '2', '4', '8', '11', '30'),
-)
+    water=tuple(i[0] for i in WATER),    # (a hint only, not HARD: user 2026-12-18, Mandalia's
+)                                        # mirror and caustics drew nothing and nothing said why)
 HARD = ('sky', 'day', 'night', 'flow', 'falls', 'drift', 'wide')
 WHY = dict(sky='carte en intérieur, pas de ciel', day='combat de nuit', night='combat de jour',
            still='eau courante', flow='eau calme, sans courant', trees='pas de forêt reconnue',
            town='pas reconnue comme une ville', falls='pas de chute d\'eau sur la carte',
            drift='ni eau courante en forêt, ni eau au bord de la carte',
-           wide='eau étroite : un fond ou un motif a besoin d\'une étendue')
+           wide='eau étroite : un fond ou un motif a besoin d\'une étendue',
+           water='pas d\'eau sur la carte : rien à dessiner')
 # An indoor map, guessed from its name (a whole word); the Studio's `indoor` decision corrects it.
 INDOOR = ('inside', 'hall of', 'office', 'underground', 'cellar', 'chapel', 'storage', 'colliery',
           'auditorium', 'granary', 'room', 'pub', 'house', 'shed')
@@ -648,7 +650,8 @@ def conditions(m):
     return dict(sky=not ms.decision(m, 'indoor'), day='night' not in t, night='night' in t,
                 still=not flow, flow=flow,
                 trees='forest' in t, town='town' in t, falls=has_falls(m),
-                drift=('forest' in t and flow) or edge_water(m), wide=wide_water(m))
+                drift=('forest' in t and flow) or edge_water(m), wide=wide_water(m),
+                water=bool(heights(m)[1].any()))
 
 
 def wide_water(m):

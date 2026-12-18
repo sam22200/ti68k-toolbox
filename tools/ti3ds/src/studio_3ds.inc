@@ -155,7 +155,8 @@ static void st_look_step(const char *what, const char *said);
 static void st_look_flush(void);
 static void st_look_snap(void);
 static int st_look_more;                     /* the Look page's sets (below) */
-static int st_look_ps1;                      /* the Look page: Y held shows the PS1 views (user 2026-12-16) */
+static int st_look_ps1;                      /* the Look page: X held shows the PS1 views (user 2026-12-16, X since 2026-12-18) */
+static int st_look_grid;                     /* the Look page: Y held shows the four views large, 2x2 (user 2026-12-18) */
 static void st_el_overlay(int area_w, int area_h, int x0, int y0);
 static void st_quit(void);
 
@@ -194,6 +195,15 @@ static void st_set_zoom(int z)
         if (st_sy < 0) st_sy = 0;
     }
     st_dirty_top = 1; bot_dirty = 1;
+}
+
+/* the Look page always opens on the whole view (user 2026-12-18: entered at x2, it showed
+   nothing of the look) */
+static void st_open_look(void)
+{
+    st_page = 5;
+    st_set_zoom(1);
+    st_dirty_top = 1;
 }
 
 /* a magnetic anchor: a move that reaches or crosses c stops on it (and holds a moment) */
@@ -1076,7 +1086,7 @@ static void studio_draw_top(void)
         target(bot_img, BOT_W);
         return;
     }
-    if (st_page == 5) k = st_look_more == 2 || st_look_ps1 ? 0 : 1;   /* the Look page: the TI view above its knobs (Y held: the PS1's),
+    if (st_page == 5) k = st_look_more == 2 || st_look_ps1 ? 0 : 1;   /* the Look page: the TI view above its knobs (X held: the PS1's),
                                                           the PS1 one with its elements named */
     if (st_page == 1 && st_dec_top()) {       /* a proposal changes the picture: the TI view, avant | après */
         const char *on = st_prop_on >= 0 ? st_props[st_prop_on].key : NULL;
@@ -1092,6 +1102,16 @@ static void studio_draw_top(void)
     }
     if (st_page == 1 || st_page == 2 || st_page == 4 || st_page == 7) {
         st_sheet();
+        target(bot_img, BOT_W);
+        return;
+    }
+    if (st_page == 5 && st_look_grid) {      /* Look, Y held: the four views large, 0 1 / 2 3 */
+        int r, ez = st_ez;
+        st_ez = 1;
+        for (r = 0; r < 4; r++) st_thumb(k, r, (r & 1) * 200, (r >> 1) * 120, 200, 120);
+        st_ez = ez;
+        fill(200, 0, 1, SCR_H, RGB(20, 20, 24));
+        fill(0, 120, TOP_W, 1, RGB(20, 20, 24));
         target(bot_img, BOT_W);
         return;
     }
@@ -1812,7 +1832,7 @@ static void studio_touch(int x, int y, int down_edge)
             else if (hit(x, y, 108, ST_BAR + 4, 52, 30)) st_duel_vote("=");
             else if (hit(x, y, 164, ST_BAR + 4, 100, 30)) st_duel_vote("R");
             else if (hit(x, y, 268, ST_BAR + 4, 48, 30)) st_duel_vote("undo");
-        } else if (hit(x, y, 262, 3, 54, 20)) { st_page = 5; st_dirty_top = 1; }
+        } else if (hit(x, y, 262, 3, 54, 20)) st_open_look();
         else if ((!st_ndr && st_nalts && hit(x, y, 60, 110, 200, 30)) || (st_ndr && hit(x, y, 60, 204, 200, 28))) st_duel_vote("start");
         bot_dirty = 1;
         return;
@@ -2122,7 +2142,7 @@ static void studio_touch(int x, int y, int down_edge)
         if (st_text[0]) { err = studio_note(st_text, "fix"); st_say(err ? err : "Note écrite, le PC la relève"); }
     } else if (hit(x, y, 61, ST_BAR + 4, 38, 30)) {
         mic_start(REC_STUDIO);
-    } else if (hit(x, y, 102, ST_BAR + 4, 50, 30)) { st_page = 5; st_dirty_top = 1; }
+    } else if (hit(x, y, 102, ST_BAR + 4, 50, 30)) st_open_look();
     else if (hit(x, y, 155, ST_BAR + 4, 56, 30)) { st_page = 8; st_dirty_top = 1; }
     else if (hit(x, y, 214, ST_BAR + 4, 56, 30)) { st_page = 1; st_dirty_top = 1; }
     else if (hit(x, y, 273, ST_BAR + 4, 45, 30)) st_quit();
@@ -2316,7 +2336,7 @@ static void studio_keys(u32 down, u32 held)
         st_quit_ask = 0; st_say("On reste");
         return;
     }
-    if (st_page == 8 && (down & (KEY_SELECT | KEY_A | KEY_B | KEY_ZL | KEY_ZR))) st_fx_leave();   /* the choice goes */
+    if (st_page == 8 && (down & (KEY_SELECT | KEY_B | KEY_ZL | KEY_ZR))) st_fx_leave();   /* the choice goes */
     if (down & (KEY_ZL | KEY_ZR)) {                  /* the previous / next map of the catalogue */
         int i;
         for (i = 0; i < st_nmaps && st_maps[i].map != st_map; i++) {}
@@ -2332,17 +2352,22 @@ static void studio_keys(u32 down, u32 held)
     } else {
         if (down & KEY_CSTICK_UP) st_set_zoom(st_zoom + 1);
         if (down & KEY_CSTICK_DOWN) st_set_zoom(st_zoom - 1);
-        if (st_page == 5) {                          /* Look: Y held = the PS1 views, to compare */
-            int y = (held & KEY_Y) != 0;
-            if (y != st_look_ps1) { st_look_ps1 = y; st_dirty_top = 1; }
+        if (st_page == 5) {                          /* Look: X held = the PS1 views, to compare;
+                                                        Y held = the four views large (user 2026-12-18) */
+            int x = (held & KEY_X) != 0, y = (held & KEY_Y) != 0;
+            if (x != st_look_ps1) { st_look_ps1 = x; st_dirty_top = 1; }
+            if (y != st_look_grid) { st_look_grid = y; st_dirty_top = 1; }
         } else if (down & KEY_Y) st_set_zoom(st_zoom == ST_ZMAX ? 1 : st_zoom + 1);
         if (down & KEY_START) { st_set_zoom(1); st_sy = st_sy_mid(); st_say("Vue recentrée"); st_dirty_top = 1; bot_dirty = 1; }
     }
-    if (down & KEY_X) { st_swap_screens(); st_dirty_top = 1; bot_dirty = 1; }
+    if ((down & KEY_X) && st_page != 5) { st_swap_screens(); st_dirty_top = 1; bot_dirty = 1; }   /* Look: X held, above */
     if (down & KEY_L) st_set_rot(st_rot + 1);              /* L and R swapped, user 2026-12-09 */
     if (down & KEY_R) st_set_rot(st_rot - 1);
     if (down & KEY_SELECT) { st_page = st_page == 3 ? 0 : 3; st_dirty_top = 1; bot_dirty = 1; }
-    if (down & KEY_A) { st_page = st_page == 5 ? 0 : 5; st_dirty_top = 1; bot_dirty = 1; }
+    if ((down & KEY_A) && st_page != 8) {         /* Effets: A does nothing (it opened Look, zoomed) */
+        if (st_page == 5) { st_page = 0; st_dirty_top = 1; } else st_open_look();
+        bot_dirty = 1;
+    }
     if (down & KEY_B) {
         if (st_page == 4 || st_page == 7) st_page = 1;
         else if (st_page == 6) st_page = 5;
