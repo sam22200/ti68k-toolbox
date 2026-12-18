@@ -97,8 +97,10 @@ def main():
                 day_fx += not night and any(tab[e['fx']][1] >> 6 == 1 for e in picks)
                 # the rules, on the Python side (the same set as the C's)
                 limit = P.LIMIT_K - (P.RAIN_K if wi in (P.RAIN, P.STORM) else 0)
+                plimit = P.PAN_LIMIT_K - (P.RAIN_K if wi in (P.RAIN, P.STORM) else 0)
                 slots = [tab[e['fx']][1] & 7 for e in picks]
                 ok = (got == want and sum(e['cost'] for e in picks) <= limit
+                      and sum(P.pan_k(e['fx']) for e in picks if e['cost']) <= plimit   # whole on a pan
                       and len({tab[e['fx']][2] for e in picks}) == len(picks)
                       and sum(s < 2 for s in slots) <= 1 and slots.count(2) <= 2
                       and all(slots.count(s) <= 1 for s in (3, 4, 5))

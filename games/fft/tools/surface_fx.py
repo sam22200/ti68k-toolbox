@@ -67,6 +67,9 @@ def ids_header():
     words = [sum(1 << (k - 32 * w) for k in layer if k // 32 == w) for w in range((len(ids) + 31) // 32)]
     lines.append('#define SURF_LAYER(fx) ((%s) >> ((fx) & 31) & 1)   // a bottom or surface: no glints'
                  % ' : '.join(['(fx) < %d ? 0x%08XUL' % (32 * (w + 1), v) for w, v in enumerate(words[:-1])] + ['0x%08XUL' % words[-1]]))
+    # (here, not in surface_data.h: the battle-start draw reads it too, surface_pick.inc)
+    lines.append('#define SURF_PAN_COSTS %s   // k cycles a frame while the camera pans, the slide left out'
+                 % ('{' + ','.join(str(pan_cost_k(f)) for f in catalogue()) + '}'))
     return '\n'.join(lines) + '\n'
 
 
@@ -100,6 +103,7 @@ def pick_header():
          '// battle start (surface_pick.inc, campaign/SURFACE_FX.md). Weathers: %s.' % ' '.join(effects.WEATHERS),
          '#define SURF_PICK_LIMIT %d   // k cycles a set may cost a frame (effects.LIMIT)' % fxpick.LIMIT_K,
          '#define SURF_RAIN_K %d       // rain.inc\'s drops' % fxpick.RAIN_K,
+         '#define SURF_PICK_PAN_LIMIT %d   // k cycles a set may cost a pan frame, every effect drawn (fxpick.PAN_LIMIT_K)' % fxpick.PAN_LIMIT_K,
          '#define SURF_RAIN %d\n#define SURF_STORM %d\n#define SURF_SUN %d   // WEATHERS indexes' % (fxpick.RAIN, fxpick.STORM, fxpick.SUN),
          '#define SURF_SNOW %d\n#define SURF_SUN_WEIGHT %d   // auto: the sun this many times as likely (fxpick.SUN_WEIGHT)'
          % (effects.WEATHERS.index('snow'), fxpick.SUN_WEIGHT),
@@ -134,7 +138,6 @@ def _tiles():
     """The 32x32 tiles the span kernels slide (x/fxbench/fxdata.py's, same seeds): 32 row
     words each, bit 31 the leftmost pixel."""
     import numpy as np
-    from scipy import ndimage
 
     def words(b):
         return [int(''.join('1' if v else '0' for v in row), 2) for row in b]
@@ -146,20 +149,9 @@ def _tiles():
                        (np.minimum(np.abs(cx - p[1]), n - np.abs(cx - p[1]))) ** 2 for p in P], -1)
         dd = np.sort(np.sqrt(dd), -1)
         return (dd[..., 1] - dd[..., 0]) < width
-    yy, xx = np.mgrid[0:32, 0:32]
-    cl = ndimage.gaussian_filter(np.random.RandomState(11).rand(32, 32), 3, mode='wrap')
-    cl = (cl - cl.min()) / (cl.max() - cl.min())
-    b4 = np.array([[0, 2], [3, 1]])[yy % 2, xx % 2]
-    u = (xx + 2 * yy) % 32
-    cu = (xx + (yy // 3) * 11) % 32
+    # (the mists' veils, the golden shafts and the sand wind's bands left with 38-45, 2026-12-18)
     return [('CAUSTIC', words(caustic(32, 7, 1.2, 5))),
-            ('CAUSTIC_S', words(caustic(32, 22, 0.9, 9))),
-            # the veils on every other row (user 2026-12-15 "70k max": an empty row costs the
-            # kernel nothing, 109k -> ~45k): the mist and the shafts read as fine lines
-            ('FOG', words((((cl > 0.5) & (b4 < 1)) | ((cl > 0.6) & (b4 < 2)) | (cl > 0.68)) & (yy % 2 == 0))),
-            ('FOG_THICK', words((((cl > 0.4) & (b4 < 2)) | (cl > 0.55)) & (yy % 2 == 0))),
-            ('SHAFT', words((u < 8) & (b4 < 3) & (yy % 2 == 0))),
-            ('CURRENT_W', words((yy % 2 == 0) & (cu < 5)))]
+            ('CAUSTIC_S', words(caustic(32, 22, 0.9, 9)))]
 
 
 class _Shape:
@@ -528,8 +520,6 @@ def data_header():
     L.append('#define SURF_BOLT_PTS {%s}' % ','.join('{%d,%d}' % (int(a), int(b)) for a, b in pts + br))
     L.append('#define SURF_COSTS %s   // k cycles a frame, catalogue order'
              % ('{' + ','.join(str(cost_k(f)) for f in catalogue()) + '}'))
-    L.append('#define SURF_PAN_COSTS %s   // ...while the camera pans, the slide left out'
-             % ('{' + ','.join(str(pan_cost_k(f)) for f in catalogue()) + '}'))
     return '\n'.join(L) + '\n'
 
 

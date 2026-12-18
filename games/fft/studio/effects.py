@@ -43,13 +43,13 @@ REF = dict(water=2883, ground=15118)    # Lenalia 77 view 2; Zeklaus 76 view 0
 # ti-cycles board): each raised to the measure. A figure above the measure is kept: a rare or
 # rhythmic effect (9, 15, 58...) is priced at its full frame, which the window averages away.
 # 55 raised to that measure (2026-12-17: 69k a draw, against 5k).
-TI_K = {'1': 38, '5': 32, '5b': 34, '11': 38, '32': 34, '15': 31, '15b': 23, '19': 36, '29': 1, '29b': 1, '9': 55, '9b': 36, '9c': 20, '23': 50, '24d': 36, '24e': 36, '25': 29, '25b': 29, '27': 83, '27b': 45, '33': 80, '36': 84, '37': 69, '38': 46, '39': 46, '40': 46, '46': 71, '42': 69, '43': 33, '44': 20, '45': 51, '47': 82, '47b': 42, '47c': 36, '48': 58, '49': 48, '52b': 34, '55': 69, '55b': 47, '56': 71, '56e': 10, '58': 36, '33b': 53, '36b': 27, '59c': 49, '59e': 51, '60': 42, '60b': 27, '62': 23, '62b': 25, '63': 78, '66b': 82, '67': 201, '69': 86, '70': 61, '71': 42, '72': 32, '77': 9, '65': 5, '65b': 5, '68b': 47}
+TI_K = {'1': 38, '5': 32, '5b': 34, '11': 38, '32': 34, '15': 31, '15b': 23, '19': 36, '29': 1, '29b': 1, '9': 55, '9b': 36, '9c': 20, '23': 50, '24d': 36, '24e': 36, '25': 29, '25b': 29, '27': 83, '27b': 45, '33': 80, '36': 84, '37': 69, '44': 20, '48': 58, '49': 48, '52b': 34, '55': 69, '55b': 47, '56': 71, '56e': 10, '58': 36, '33b': 53, '36b': 27, '60': 42, '60b': 27, '62': 23, '62b': 25, '63': 78, '66b': 82, '67': 201, '69': 86, '70': 61, '71': 42, '72': 32, '77': 9, '65': 5, '65b': 5, '68b': 47}
 # What an effect costs a frame while the camera pans (surface.inc surf_pcosts: the same measure
 # over 30 game frames of a LEFT glide from Ramza's menu, the most of two builds', the plane's
 # slide, SURF_SLIDE_K, left out). A tile-cut or lightened draw differs from its still frame both
 # ways (55: 5k still, 56k panning; 47: 82k, 33k). An effect the window could not price whole
 # keeps its TI_K as a floor; one not drawn on Gariland pans at its TI_K.
-PAN_K = {'1': 24, '5': 28, '5b': 29, '11': 24, '32': 29, '15': 31, '15b': 23, '19': 36, '29': 1, '29b': 1, '9': 55, '9b': 29, '9c': 28, '23': 27, '24d': 38, '24e': 38, '25': 29, '25b': 29, '27': 50, '27b': 27, '33': 29, '36': 30, '37': 43, '44': 21, '47': 33, '47b': 28, '47c': 38, '48': 35, '49': 49, '52b': 21, '55': 56, '55b': 57, '56': 74, '56e': 36, '58': 36, '33b': 64, '36b': 41, '60': 42, '60b': 21, '62': 25, '62b': 27, '63': 67, '66b': 47, '67': 75, '69': 80, '70': 48, '71': 39, '72': 21, '65': 14, '65b': 6, '68b': 38}
+PAN_K = {'1': 24, '5': 28, '5b': 29, '11': 24, '32': 29, '15': 31, '15b': 23, '19': 36, '29': 1, '29b': 1, '9': 55, '9b': 29, '9c': 28, '23': 27, '24d': 38, '24e': 38, '25': 29, '25b': 29, '27': 50, '27b': 27, '33': 29, '36': 30, '37': 43, '44': 21, '48': 35, '49': 49, '52b': 21, '55': 56, '55b': 57, '56': 74, '56e': 36, '58': 36, '33b': 64, '36b': 41, '60': 42, '60b': 21, '62': 25, '62b': 27, '63': 67, '66b': 47, '67': 75, '69': 80, '70': 48, '71': 39, '72': 21, '65': 14, '65b': 6, '68b': 38}
 
 # (id, family, name, cycles a frame, kind, measured, what it draws, GIF under x/studio-review)
 WATER = [
@@ -95,27 +95,17 @@ WATER = [
     ('58', 'Vie et météo', 'Branche qui dérive', 36000, 'fixed', True, 'deux branches suivent l\'eau d\'un bout à l\'autre', 'water10/lenalia-v6/58-branche-qui-derive.gif'),
     ('33b', 'Chaleur', 'Vapeur légère', 53000, 'fixed', True, 'quatre volutes blanches lentes', 'water10/lenalia-v6/33b-vapeur-legere.gif'),
     ('36b', 'Chaleur', 'Source chaude légère', 27000, 'fixed', True, 'deux points qui bouillonnent et leurs volutes', 'water10/lenalia-v6/36b-source-chaude-legere.gif'),
-    # the falls (user 2026-12-13 "Oui, zirekile"): a map's own fall faces, read from its bank
-    # (surface_fx.falls_block, surface_falls.inc); only on a map with falls (SUITS falls)
-    ('59c', 'Chutes', 'Nappe et écume en contrebas', 49000, 'fixed', True, 'la nappe qui tombe en colonnes, l\'écume qui bout dans le bassin, quatre ronds', 'water10/lenalia-v6/59c-ecume-en-contrebas-seule.gif'),
-    ('59e', 'Chutes', 'Cordes et écume en contrebas', 51000, 'fixed', True, 'les cordes blanches qui ondulent sur la chute, l\'écume du bassin', 'water10/lenalia-v6/59e-cascade-livree-et-ecume.gif'),
+    # user 2026-12-18: the falls 59c and 59e removed, hidden on every frame the camera moved
+    # ("tous les effets qui dépopent pendant un pan, vire-les")
 ]
 # the Weather menu: the terrain effects (user 2026-12-11: "mets ça dans les effets météo"),
 # each placed in a zone of the map rather than everywhere ("ne pas généraliser les effets
 # terrain partout"): the low third, the high third, all the ground, or tiles (chimneys)
 WEATHER = [
-    ('38', 'Brume', 'Brume des creux', 45864, 'area', True, 'voile tramé', 'terrain/38-brume-des-creux.gif'),
-    ('39', 'Brume', 'Brume des hauteurs', 45861, 'area', False, 'voile tramé', 'terrain/39-brume-des-hauteurs.gif'),
-    ('40', 'Brume', 'Brume de cimetière', 45856, 'area', False, 'voile tramé épais', 'terrain/40-brume-de-cimetiere.gif'),
-    ('46', 'Brume', 'Brume stagnante', 70738, 'fixed', True, 'six nappes', 'terrain/46-brume-stagnante.gif'),
-    ('42', 'Lumière et chaleur', 'Poussière dorée', 69014, 'area', False, 'rafale toutes les 30 s à 1 min : rais de lumière + quarante points', 'terrain/42-poussiere-doree.gif'),
-    ('43', 'Lumière et chaleur', 'Mirage doux', 32948, 'area', True, 'lignes décalées, une sur trois', 'terrain/43-mirage-doux.gif'),
+    # user 2026-12-18: the zone effects 38, 39, 40, 42, 43, 45 and 46 (mists, golden dust, heat
+    # haze, sand wind), hidden on every frame the camera moved, and the wind streaks 47, 47b
+    # and 47c ("le vent, désactive-le, il est nul") removed
     ('44', 'Lumière et chaleur', 'Mirage au loin', 19871, 'area', False, 'mirage doux sur le fond seul', 'terrain/44-mirage-au-loin.gif'),
-    ('45', 'Lumière et chaleur', 'Vent de sable', 50899, 'area', True, 'rafale toutes les 1 à 3 min : éclaircir en bandes', 'terrain/45-vent-de-sable.gif'),
-    ('47', 'Vent et froid', 'Liserés de vent', 81813, 'fixed', True, 'cinq traînées', 'terrain/47-liseres-de-vent.gif'),
-    # user 2026-12-11: "une variante avec 2 fois moins de traînées et une autre ... trait simple"
-    ('47b', 'Vent et froid', 'Liserés de vent, moitié', 41955, 'fixed', True, 'trois traînées doublées', 'terrain/47b-liseres-de-vent-moitie.gif'),
-    ('47c', 'Vent et froid', 'Liserés de vent, trait simple', 35690, 'fixed', True, 'trois traînées, un seul trait', 'terrain/47c-liseres-de-vent-trait-simple.gif'),
     ('48', 'Vent et froid', 'Neige fine', 57329, 'fixed', True, 'quarante-cinq flocons', 'terrain/48-neige-fine.gif'),
     ('49', 'Vent et froid', 'Givre', 47358, 'fixed', True, 'six croix', 'terrain/49-givre.gif'),
     ('52b', 'Villes', 'Fumée fine et lente', 11037, 'spot', True, 'trois bouffées en damier clair, rien en plein (user 2026-12-11 ; coût par cheminée)', 'terrain/52b-fumee-fine-et-lente.gif'),
@@ -142,13 +132,12 @@ WEATHER = [
     # scenario's rain (the E2 pick), drawn by the core (6k in asm), no MOD_SURF part
     ('77', 'Pluie et orage', 'Pluie droite', 9000, 'fixed', True, 'vingt-quatre gouttes noires tombent tout droit (la pluie du scénario)', 'terrain/v10/77-pluie-droite.gif'),
 ]
-# user 2026-12-11: 41 (morning light) removed; 42 and 45 are too busy to stay on: a gust that
-# passes now and then (42 "une fois toutes les 30s / 1 min", 45 "une fois par min ou 3 min").
-# A gust costs its full price while it blows (the peak), and its share of the time on average.
-RARE = {'42': (30, 60, 4), '45': (60, 180, 5)}   # id: (every s at most often, at least often, lasts s)
+# A gust passing now and then costs its full price while it blows and its share of the time on
+# average; the two gusts (42, 45) left on 2026-12-18
+RARE = {}   # id: (every s at most often, at least often, lasts s)
 ZONES = ('all', 'low', 'high')         # a 'spot' effect takes tiles instead
 WHOLE = ('44', '48', '62', '62b', '63', '77')   # effects that are not placed: the far rows, snow, the sky's
-ZONE_FIXED = ('46',)             # placed, yet drawn through its zone's plane (fx_stagnant)
+ZONE_FIXED = ()                  # placed, yet drawn through its zone's plane (46 left 2026-12-18)
 ZONE_FR = dict(all='tout le sol', low='parties basses', high='hauteurs')
 FIELDS = ('id', 'family', 'name', 'cycles', 'kind', 'measured', 'what', 'gif')
 MENUS = dict(fx_water=WATER, fx_weather=WEATHER)
@@ -185,19 +174,19 @@ def needs_mask(e, menu):
 # PAN_LIGHT effects only leaves the water plane unslid (SN_PWET, 2026-12-17: 27 133 -> 49k).
 PAN_LIVE = ('15', '15b', '19', '24d', '24e', '55', '55b', '56', '56e', '58')
 PAN_LIGHT = ('1', '11', '5', '5b', '32', '9', '9b', '9c', '23', '25', '25b', '27', '27b', '33', '36', '37', '33b', '36b')
-# Weather with no zone plane draws during a pan too: 44, 47c, 49, 52b whole (worst pan frame
-# 324-356k), 47, 47b and 48 lightened (WEATHER_LIGHT, surf_pan_mul).
-WEATHER_LIGHT = ('47', '47b', '48', '66b')
-# Menu effects on the water plane: they hold while the camera moves
-PAN_HELD = ('59c', '59e')
+# Weather with no zone plane draws during a pan too: 44, 49, 52b whole (worst pan frame
+# 324-356k), 48 and 66b lightened (WEATHER_LIGHT, surf_pan_mul).
+WEATHER_LIGHT = ('48', '66b')
+# The mirrors draw whole on the slid water plane (surface.inc surf_slide): never held
+PAN_SLID = ('29', '29b')
 
 
 def held_on_scroll(e, menu):
     """True when the battle hides the effect while the camera moves (surface.inc surf_frame):
-    every water effect but the baked ones, PAN_LIVE and PAN_LIGHT, and every effect on a
-    zone mask."""
-    return (menu == 'fx_water' and e['cycles'] > 0 and e['id'] not in PAN_LIVE + PAN_LIGHT) \
-        or needs_mask(e, menu) == 'zone' or e['id'] in PAN_HELD
+    every water effect but the baked ones, PAN_LIVE, PAN_LIGHT and PAN_SLID, and every effect
+    on a zone mask (none left since 2026-12-18)."""
+    return (menu == 'fx_water' and e['cycles'] > 0 and e['id'] not in PAN_LIVE + PAN_LIGHT + PAN_SLID) \
+        or needs_mask(e, menu) == 'zone'
 
 
 def scroll_level(e, menu):
@@ -469,11 +458,7 @@ WATER_SETS = [
 SKY_SETS = [
     ('Ciel de beau temps', ['62b', '63'], 'vol d\'oiseaux et leur ombre, une ombre de nuage'),
     ('Ville au vent', ['52b', '70'], 'fumée des cheminées, étendards'),
-    ('Automne', ['47c', '71'], 'feuilles mortes, liserés de vent'),
-    ('Nuit de marais', ['60', '46'], 'lucioles, brume stagnante'),
-    ('Cimetière aux corbeaux', ['68b', '40'], 'corbeaux sur les tombes, brume de cimetière'),
     ('Château aux torches', ['69', '72'], 'torches aux murs, chauves-souris'),
-    ('Marche au vent', ['65b', '47c'], 'poussière sous les pas, liserés de vent'),
 ]
 # Alone over the budget, so in no set: the sunset 18 (71k on Gariland, 79-138k elsewhere), the
 # fine rain 27 (131k), the waving weeds 12 (302k) and the heat effects 33-37 (115-379k).
@@ -489,31 +474,25 @@ SKY_SETS = [
 #   light: 'day', 'night' (a night battle), 'dark' (a map ripped dark: no relighting, user
 #          2026-12-12), 'any'
 # The sets measured on the TI (2026-12-12, Gariland's board and pan carrier under ti-cycles,
-# campaign/SURFACE_FX.md): a pan frame is ~300k before any effect, so no set keeps two effects
-# whole while the camera moves: the later ones draw only with SURF_PAN_ROOM to spare. 'none':
-# impossible -- the MOD_SURF image passes MOD_ZONE (9,654 bytes: 9,798-11,782) or an effect
-# never fits beside the other (46's stagnant fog, 239k). Keyed by fxtiles.set_id.
-COMBO_MEASURED = {'55-56': 'none', '56-56e': 'none', '68b-40': 'none', '60-46': 'none'}
+# campaign/SURFACE_FX.md). 'none': impossible -- the MOD_SURF image passes MOD_ZONE (9,654
+# bytes: 9,798-11,782). Keyed by fxtiles.set_id.
+COMBO_MEASURED = {'55-56': 'none', '56-56e': 'none'}
 
 
 def combo_scroll(water, weather):
-    """A set's scroll level (surface.inc surf_frame): while the camera moves the first effect
-    that goes on always draws, the others only when the frame's estimate has their room plus
-    SURF_PAN_ROOM, which a pan frame never has for two whole effects -- so a set of two drawn
-    effects or more is 'light' (scroll dégradé) when one of them draws while moving, 'held'
-    when none does, 'live' when it draws one effect only and that one live; COMBO_MEASURED's
-    verdicts first ('none': impossible)."""
+    """A set's scroll level (surface.inc surf_frame): while the camera moves every effect of the
+    set draws (user 2026-12-18: none hidden on a pan; the battle-start draw keeps the set within
+    fxpick.PAN_LIMIT_K), so a set is 'light' (scroll dégradé) when one of its drawn effects is
+    lightened, else 'live'; 'baked' when it draws nothing; COMBO_MEASURED's verdicts first
+    ('none': impossible)."""
     key = '-'.join(list(water) + list(weather))
     if key in COMBO_MEASURED:
         return COMBO_MEASURED[key]
     es = [(BY_ID['fx_water'][i], 'fx_water') for i in water] + [(BY_ID['fx_weather'][i], 'fx_weather') for i in weather]
-    drawn = [(e, k) for e, k in es if e['cycles'] > 0]
-    on = [(e, k) for e, k in drawn if not held_on_scroll(e, k)]
-    if not drawn:
+    levels = [scroll_level(e, k) for e, k in es if e['cycles'] > 0]
+    if not levels:
         return 'baked'
-    if not on:
-        return 'held'
-    return scroll_level(*on[0]) if len(drawn) == 1 else 'light'
+    return next((x for x in ('held', 'light') if x in levels), 'live')
 
 
 def combos():
@@ -544,7 +523,7 @@ RATED = dict(
     fx_water=(('1', '2', '5', '5b', '8', '11', '30', '32', '29', '29b', '9b', '9c', '24d',
                '25', '25b', '27b', '55', '55b', '56e'),
               ('15b', '19', '9', '23', '24e'), (), ('4',), ()),
-    fx_weather=(('62', '62b', '63', '66b', '77', '70', '65', '65b', '68b'), ('47b', '47c', '38'), (), (), ('52b',)),
+    fx_weather=(('62', '62b', '63', '66b', '77', '70', '65', '65b', '68b'), (), (), (), ('52b',)),
     sets=(('Étang', 'Miroir habité', 'Fond clair et vif', 'Mare profonde', 'Miroir et ronds', 'Sous-bois',
            'Plein soleil', 'Miroir au soleil', 'Averse'), ('Eau vivante', 'Nénuphars au soleil'), (), (), ()))
 
@@ -594,13 +573,7 @@ CAT = {   # id: (env, weather, light, slot)
     '56e': (('marsh', 'still'), ('clear', 'sun'), ('day',), 'point'),
     '58': (('water',), _A, _A, 'point'), '33b': (('warm', 'cold'), ('clear', 'cloud', 'snow', 'fog'), _A, 'point'),
     '36b': (('warm',), _A, _A, 'point'),
-    '59c': (('flow',), _A, _A, 'surface'), '59e': (('flow',), _A, _A, 'surface'),
-    '38': (('ground', 'marsh', 'forest'), ('fog', 'cloud'), _A, 'ground'), '39': (('hills', 'cold'), ('fog', 'cloud'), _A, 'ground'),
-    '40': (('cemetery', 'marsh'), ('fog',), ('night', 'dark', 'any'), 'ground'), '46': (('marsh', 'cemetery'), ('fog',), _A, 'ground'),
-    '42': (('ground', 'indoor', 'desert'), ('sun',), ('day',), 'ground'), '43': (('desert',), ('sun',), ('day',), 'ground'),
-    '44': (('desert',), ('sun',), ('day',), 'sky'), '45': (('desert',), ('wind',), _A, 'ground'),
-    '47': (('hills', 'cold', 'desert', 'ground'), ('wind',), _A, 'ground'), '47b': (('hills', 'cold', 'desert', 'ground'), ('wind',), _A, 'ground'),
-    '47c': (('hills', 'cold', 'desert', 'ground'), ('wind',), _A, 'ground'), '48': (('cold',), ('snow',), _A, 'sky'),
+    '44': (('desert',), ('sun',), ('day',), 'sky'), '48': (('cold',), ('snow',), _A, 'sky'),
     '49': (('cold',), ('snow', 'clear'), _A, 'ground'), '52b': (('town',), _A, _A, 'wall'),
     '60': (('forest', 'marsh', 'ground'), ('clear', 'fog'), ('dark', 'night'), 'ground'),
     '60b': (('forest', 'marsh', 'ground'), ('clear',), ('dark', 'night'), 'ground'),
@@ -636,15 +609,14 @@ def traits(m):
 # sun by night, a current on a pond. Lily pads or a mirror on a river are only marked (a river
 # has calm reaches). A watercourse is the water's rapid or falls animation, or its name.
 SUITS = dict(
-    sky=('19', '27', '27b',
-         '42', '45', '47', '47b', '47c', '48', '52b', '66b', '77'),
-    day=('19', '42'),
+    sky=('19', '27', '27b', '48', '52b', '66b', '77'),
+    day=('19',),
     night=(),
     still=('29', '29b'),
     flow=(),
     trees=('25', '25b'),
     town=('52b',),
-    falls=('59c', '59e'),
+    falls=(),
     drift=('58',),
     wide=('1', '2', '4', '8', '11', '30'),
 )
@@ -800,11 +772,8 @@ def auto(m, n=5, weather=None, seed=None, scroll=None):
     sky = [] if 'night' in t else ['15b']
     smoke = bool(roofs) and '52b' not in DRAW_OFF
     place = ([dict(id='52b', tiles=roofs)] if smoke else []) + (
-        [dict(id='40', zone='low'), dict(id='47', zone='high')] if 'cemetery' in t else
-        [dict(id='44', zone='all'), dict(id='47', zone='high')] if 'desert' in t else
-        [dict(id='49', zone='high'), dict(id='48', zone='all')] if 'cold' in t else
-        [dict(id='39', zone='high'), dict(id='47', zone='high')] if 'hills' in t else
-        [] if roofs else [dict(id='38', zone='low'), dict(id='47', zone='high')])
+        [dict(id='44', zone='all')] if 'desert' in t else
+        [dict(id='49', zone='high'), dict(id='48', zone='all')] if 'cold' in t else [])
     W = lambda ids: ids if wet else []
     cheap = min(place, key=lambda x: cost(m, [], [x], anim)['total']) if place else None
     if smoke:
@@ -827,9 +796,7 @@ def auto(m, n=5, weather=None, seed=None, scroll=None):
         ('Étendards', [], [dict(id='70', tiles=chimneys(m, 2))] if roofs else [], 'étendards au vent sur les hauts', False),
         ('Pluie droite', W(['27b']), [dict(id='77', zone='all')], 'la pluie droite du scénario', False),
         ('Orage', [], [dict(id='66b', zone='all')], 'la pluie en biais et un éclair toutes les 30 s', False),
-        ('Hauteurs', [], [dict(id='47', zone='high'), dict(id='49', zone='high')], 'vent et givre sur les sommets seuls', False),
-        ('Brume des creux', [], [dict(id='38', zone='low')], 'une brume basse, les creux seulement', False),
-        ('Brume des hauteurs', [], [dict(id='39', zone='high')], 'des nuages accrochés aux sommets', False),
+        ('Hauteurs', [], [dict(id='49', zone='high')], 'du givre sur les sommets seuls', False),
         ('Neige fine', [], [dict(id='48', zone='all')], 'des flocons sur toute la carte', False),
     ]
     out, seen, bad = [], set(), unsuited(m)
@@ -895,7 +862,7 @@ def weathers(m, scroll=None, light=None):
             and any(w in CAT[i][1] for ids in pool(m, w, scroll, light).values() for i in ids)]
 
 
-ZONE_OF = {'38': 'low', '40': 'low', '46': 'low', '39': 'high', '47': 'high', '47b': 'high', '47c': 'high', '49': 'high'}
+ZONE_OF = {'49': 'high'}
 
 
 def spot_tiles(m, i):

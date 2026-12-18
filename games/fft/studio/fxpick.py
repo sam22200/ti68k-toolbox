@@ -41,6 +41,11 @@ PICKED_W = 4
 SLOT_MAX = (1, 1, 2, 1, 1, 1)            # bottom and surface share one (SLOT_WATER)
 LIMIT_K = fx.LIMIT // 1000               # what a set may cost a frame, k cycles (96)
 RAIN_K = 6                               # rain.inc's drops, k cycles (make rain-test: ~6k in asm)
+# What a set may cost a frame while the camera pans (effects.PAN_K, measured on Gariland): a pan
+# draws every effect of the set, none skipped (user 2026-12-18: an effect that vanished while
+# the camera moved and came back when it stood, "dépop, repop", must go), so a set costs a pan
+# frame no more than the dearest lone effect already does (69's torches, 80k)
+PAN_LIMIT_K = 80
 # effects that bring their own falling rain: without one, a rain or storm draw turns rain.inc on
 OWN_RAIN = ('66b',)
 # rain.inc as a catalogue effect (user 2026-12-14): drawn by the core, not by MOD_SURF; the
@@ -78,6 +83,18 @@ def moving():
 def catalogue():
     import surface_fx
     return surface_fx.catalogue()
+
+
+_PAN = None
+
+
+def pan_k(i):
+    """Catalogue number i's price while the camera pans, k cycles (surface_fx.pan_cost_k)."""
+    global _PAN
+    if _PAN is None:
+        import surface_fx
+        _PAN = [surface_fx.pan_cost_k(x) for x in catalogue()]
+    return _PAN[i]
 
 
 def menu_of(i):
@@ -435,6 +452,8 @@ def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), car
     wbit = 1 << w if w is not None else 0
     wet = w in (RAIN, STORM)                 # rain.inc may fall: its room kept out of the budget
     limit = LIMIT_K - RAIN_K if wet else LIMIT_K
+    plimit = PAN_LIMIT_K - RAIN_K if wet else PAN_LIMIT_K
+    pk = lambda e: pan_k(e['fx']) if e['cost'] else 0   # (a baked one draws nothing on a pan either)
     cands = [e for e in entries if (tab[e['fx']][0] == 0 or tab[e['fx']][0] & wbit) and level_ok(flags(e)[1], scroll)]
     n = 1 + rng.next(4)
     picks, used, total = [], [0] * len(SLOTS), 0
@@ -445,6 +464,8 @@ def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), car
         if any(tab[p['fx']][2] == tab[e['fx']][2] for p in picks):
             return False
         if used[s] >= SLOT_MAX[s] or total + e['cost'] > limit:
+            return False
+        if sum(pk(p) for p in picks) + pk(e) > plimit:   # the whole set on a pan (PAN_LIMIT_K)
             return False
         if any((p['fx'], e['fx']) in bad or (e['fx'], p['fx']) in bad for p in picks):
             return False
