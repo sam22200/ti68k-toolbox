@@ -1801,8 +1801,8 @@ static void st_decide(int i, const char *state)
     }
 }
 
-/* the Look page's water setting (user 2026-12-10): the tone cycles claire -> sombre ->
-   écailles claires -> écailles foncées (the shipped texture is left by the first touch),
+/* the Look page's water setting (user 2026-12-10): the tone cycles claire <-> sombre (the
+   scales and the PS1 texture retired 2026-12-18: one flat grey under the effects),
    the pace lente <-> rapide; played here at once, the PC records both (decisions water_tone,
    water) */
 static void st_water_set(int tone, int pace)
@@ -2012,7 +2012,7 @@ static void studio_touch(int x, int y, int down_edge)
                              st_lp.volumes == 0 ? "Volumes : silhouettes" : st_lp.volumes == 1 ? "Volumes : silhouettes + plis" : "Sans traits de volumes");
             else if (hit(x, y, 8, 184, 70, 24)) { if (!st_out("undo", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Annulé : le PC renvoie la carte"); }
             else if (hit(x, y, 82, 184, 70, 24)) { if (!st_out("redo", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Rétabli : le PC renvoie la carte"); }
-            else if (st_wtiles && hit(x, y, 156, 184, 100, 24)) st_water_set(st_water_tone % 4 + 1, st_water == 2 ? 2 : 1);
+            else if (st_wtiles && hit(x, y, 156, 184, 100, 24)) st_water_set(st_water_tone % 2 + 1, st_water == 2 ? 2 : 1);
             else if (st_wtiles && hit(x, y, 260, 184, 52, 24)) st_water_set(st_water_tone ? st_water_tone : 1, st_water == 2 ? 1 : 2);
         }
         else if (hit(x, y, 150, 26, 78, 24)) st_look_step("contrast-", "Moins de contraste");
