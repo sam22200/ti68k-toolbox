@@ -1471,8 +1471,8 @@ def window(m, rot=None):
     else the crop decision (rows, offset below the first lit row), else the whole content
     when it fits SC_HMAX, else the SC_HMAX rows that cost the least depth over the worst view
     (the census's cheapest window)."""
-    if m in ms.SHIPPED:
-        return ms.SHIPPED[m]['top'], ms.shipped_view(m, 0)['rows']
+    if m in ms.SHIPPED:                  # (its rows written down: the views are built from it,
+        return ms.SHIPPED[m]['top'], ms.SHIPPED[m]['rows']   # tools/record_views.py)
     k = ('win', m, _polyset(m), json.dumps(ms.decision(m, 'crop')))
     with _mem_lock:
         if k in _mem:

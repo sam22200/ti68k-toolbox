@@ -71,14 +71,14 @@ GREYS = np.array([255, 170, 85, 0], np.uint8)
 # The maps that ship today: their banks, the window the bank keeps (first rendered row) and
 # where their decisions come from. Pack I's other maps join as they are ripped (P4).
 SHIPPED = {
-    56: dict(name='Orbonne Monastery', banks='opening/data/ffov{}.bin', top=0,
+    56: dict(name='Orbonne Monastery', banks='opening/data/ffov{}.bin', top=0, rows=192,
              role='battle (opening, ENTD 387)', entd=0x183, water='still', water_palettes=[5],
              water_source='opening_assets.py: still water, palette 5 asserted',
              concessions=['Recadrée aux 192 premières lignes : les tours décoratives du haut sont '
                           'coupées, tout le terrain jouable est là (opening_assets.py).'],
              crop_source='opening_assets.py: the first 192 rows of its MAXH-10 views; the '
                          'decorative towers above are cut, the walkable terrain is whole'),
-    22: dict(name='Magic City Gariland', banks='campaign/data/ffgv{}.bin', top=16,
+    22: dict(name='Magic City Gariland', banks='campaign/data/ffgv{}.bin', top=16, rows=202,
              role='battle (Gariland, ENTD 388)', entd=0x184, water='still',
              water_source='canal tiles (surface 0x0E); slow glints shipped'),
 }
