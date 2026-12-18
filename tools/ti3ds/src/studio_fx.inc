@@ -673,6 +673,15 @@ static void st_fx_reminder(int x, int y, int w)
 /* ---- the top screen: the whole TI view with the choice drawn by the engine on it, the effect
    touched last named, the budget standing up (user 2026-12-14: "la version dézoomée pour qu'on
    voie tout", L / R turning it at once: the view's picture until its film comes, no tile) ---- */
+/* the engine drew something in the film of this choice (cov NULL: the whole picture) */
+static int st_fxp_drew(void)
+{
+    u32 i, n = ((u32)st_fxp.w * st_fxp.h + 7) / 8;
+    if (!st_fxp.cov) return 1;
+    for (i = 0; i < n; i++) if (st_fxp.cov[i]) return 1;
+    return 0;
+}
+
 static void st_fx_top(void)
 {
     char t[160];
@@ -699,10 +708,12 @@ static void st_fx_top(void)
         text_wrap(&font_small, 6, 222, 312, 1, cb->what, C_MUTED);
     }
     {                                          /* what the picture is */
-        const char *b = map ? (any ? "Rendu du moteur sur cette vue" : "Rendu du moteur · sans effet")
+        int drew = map && any && st_fxp_drew();  /* user 2026-12-18: nothing drawn said "Rendu du moteur" */
+        const char *b = map ? (!any ? "Rendu du moteur · sans effet" : drew ? "Rendu du moteur sur cette vue"
+                                    : "Rendu du moteur · rien de dessiné sur cette vue")
                             : "Image de la vue · le rendu du moteur se calcule…";
         int w = text_w(&font_small, b);
-        round_rect(4, 4, w + 12, 16, 7, map ? RGB(20, 90, 50) : RGB(20, 20, 24));
+        round_rect(4, 4, w + 12, 16, 7, drew || (map && !any) ? RGB(20, 90, 50) : map ? RGB(150, 90, 0) : RGB(20, 20, 24));
         text(&font_small, 10, 5, b, C_TXT);
     }
     fill(0, 202, 320, SCR_H - 202, C_BG);
