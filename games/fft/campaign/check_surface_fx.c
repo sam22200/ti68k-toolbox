@@ -195,13 +195,13 @@ int main(int argc, char **argv)
         // dragonflies and the branch sit on anchors off Gariland's board window, the cloud
         // crosses the map every 30 s, ripples and dust rise only under a walking unit
         quiet = id == SURF_55 || id == SURF_56E || id == SURF_58 || id == SURF_63 || id == SURF_65 || id == SURF_65B;
-        // a baked bottom draws nothing of its own, but as a water layer it takes the map's
-        // glints away (SURF_LAYER, surf_dark): the screen changes by them alone
-        if (!surf || drawn < FRAMES / 2 || (!baked && !quiet && changed < 4) || (baked && !SURF_DARK_WATER())
-            || SURF_LAYER(id) != !!SURF_DARK_WATER()) {
+        // a baked bottom draws nothing of its own (the glints go on over it, user 2026-12-18);
+        // an effect drawn on plain water takes the map's glints away (SURF_NOGLINT, surf_dark)
+        if (!surf || drawn < FRAMES / 2 || (!baked && !quiet && changed < 4)
+            || SURF_NOGLINT(id) != !!SURF_DARK_WATER()) {
             printf("FAIL %s: %s\n", lab, !surf ? "no block" : drawn < FRAMES / 2 ? "not drawn"
-                   : SURF_LAYER(id) && !SURF_DARK_WATER() ? "a water layer left the glints"
-                   : !SURF_LAYER(id) && SURF_DARK_WATER() ? "a point took the glints away" : "the screen does not change");
+                   : SURF_NOGLINT(id) && !SURF_DARK_WATER() ? "a plain-water effect left the glints"
+                   : !SURF_NOGLINT(id) && SURF_DARK_WATER() ? "an effect over the glints took them away" : "the screen does not change");
             failures++;
         }
     }

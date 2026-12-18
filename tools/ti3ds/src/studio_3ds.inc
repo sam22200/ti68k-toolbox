@@ -114,23 +114,21 @@ static int st_wtiles;                       /* map.txt wtiles=: the map's water 
 static int st_keep = 15;                    /* map.txt keep=: the views the map ships, a bit each (decision orientations) */
 static int st_water, st_water_tone, st_water_key = -1;  /* map.txt water= (0 none 1 still 2 rapid 3 static
                                                4 falls) and watertone= (0 texture 1 light 2 dark 3 scales-light
-                                               4 scales-dark 5-9 the baked bottoms, bottoms.BOTTOMS):
-                                               played over the TI picture */
-#define ST_TONES 10
-static const char *const ST_TONE_ID[ST_TONES] = { "texture", "light", "dark", "scales-light", "scales-dark",
-                                                  "galets", "dalles", "sable", "paves", "mosaique" };
-static const char *const ST_TONE_FR[ST_TONES] = { "Eau texturée", "Eau claire", "Eau sombre", "Écailles cl.", "Écailles fo.",
-                                                  "Galets", "Dalles", "Sable ridé", "Pavés", "Mosaïque" };
+                                               4 scales-dark): played over the TI picture */
+#define ST_TONES 5
+static const char *const ST_TONE_ID[ST_TONES] = { "texture", "light", "dark", "scales-light", "scales-dark" };
+static const char *const ST_TONE_FR[ST_TONES] = { "Eau texturée", "Eau claire", "Eau sombre", "Écailles cl.", "Écailles fo." };
 static int st_tone_of(const char *v)
 {
     int i;
     for (i = 1; i < ST_TONES; i++) if (!strcmp(v, ST_TONE_ID[i])) return i;
     return 0;
 }
-/* the Look page's tone button: claire -> sombre -> each bottom -> claire (texture and scales retired) */
+/* the Look page's tone button: claire <-> sombre (texture and scales retired; the baked bottoms
+   too, user 2026-12-18: each effect brings its own base) */
 static int st_tone_next(int t)
 {
-    return t == 1 ? 2 : t == 2 ? 5 : t >= 5 && t < ST_TONES - 1 ? t + 1 : 1;
+    return t == 1 ? 2 : 1;
 }
 static LookParams st_lp_force;             /* the look in force, back after a proposed look's preview */
 static LookParams st_lp, st_lp_seed;        /* the look in force (map.txt lookp=), the map's starting one */
@@ -1827,8 +1825,8 @@ static void st_decide(int i, const char *state)
     }
 }
 
-/* the Look page's water setting (user 2026-12-10): the tone cycles claire, sombre, then the
-   baked bottoms (st_tone_next; the scales and the PS1 texture retired 2026-12-18),
+/* the Look page's water setting (user 2026-12-10): the tone cycles claire <-> sombre
+   (st_tone_next; the scales, the PS1 texture and the baked bottoms retired 2026-12-18),
    the pace lente <-> rapide; played here at once, the PC records both (decisions water_tone,
    water) */
 static void st_water_set(int tone, int pace)

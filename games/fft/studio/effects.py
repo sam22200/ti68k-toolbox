@@ -42,14 +42,16 @@ REF = dict(water=2883, ground=15118)    # Lenalia 77 view 2; Zeklaus 76 view 0
 # these figures, 12 and the weather and creature effects up to 37 % (the old prices came from a
 # ti-cycles board): each raised to the measure. A figure above the measure is kept: a rare or
 # rhythmic effect (9, 15, 58...) is priced at its full frame, which the window averages away.
-# 55 raised to that measure (2026-12-17: 69k a draw, against 5k).
-TI_K = {'1': 38, '5': 32, '5b': 34, '11': 38, '32': 34, '15': 31, '15b': 23, '19': 36, '9': 55, '9b': 36, '9c': 20, '23': 50, '24d': 36, '24e': 36, '25': 29, '25b': 29, '27': 83, '27b': 45, '33': 80, '36': 84, '37': 69, '44': 20, '48': 58, '49': 48, '52b': 34, '55': 69, '55b': 47, '56': 71, '56e': 10, '58': 36, '33b': 53, '36b': 27, '60': 42, '60b': 27, '62': 23, '62b': 25, '63': 78, '66b': 82, '67': 201, '69': 86, '70': 61, '71': 42, '72': 32, '77': 9, '65': 5, '65b': 5, '68b': 47}
+# 55 raised to that measure (2026-12-17: 69k a draw, against 5k). The mirrors back (2026-12-18,
+# check_fx_costs --ids 29 29b 29c): 18.7k, 14.2k a draw, against 1k; 29c a core (2026-12-18:
+# the rows of the 2x2 water only, the canals still) 25.3k, 78.3k panning (every wet row: 46.8k).
+TI_K = {'1': 38, '5': 32, '5b': 34, '11': 38, '32': 34, '15': 31, '15b': 23, '19': 36, '29': 19, '29b': 15, '29c': 25, '9': 55, '9b': 36, '9c': 20, '23': 50, '24d': 36, '24e': 36, '25': 29, '25b': 29, '27': 83, '27b': 45, '33': 80, '36': 84, '37': 69, '44': 20, '48': 58, '49': 48, '52b': 34, '55': 69, '55b': 47, '56': 71, '56e': 10, '58': 36, '33b': 53, '36b': 27, '60': 42, '60b': 27, '62': 23, '62b': 25, '63': 78, '66b': 82, '67': 201, '69': 86, '70': 61, '71': 42, '72': 32, '77': 9, '65': 5, '65b': 5, '68b': 47}
 # What an effect costs a frame while the camera pans (surface.inc surf_pcosts: the same measure
 # over 30 game frames of a LEFT glide from Ramza's menu, the most of two builds', the plane's
 # slide, SURF_SLIDE_K, left out). A tile-cut or lightened draw differs from its still frame both
 # ways (55: 5k still, 56k panning; 47: 82k, 33k). An effect the window could not price whole
 # keeps its TI_K as a floor; one not drawn on Gariland pans at its TI_K.
-PAN_K = {'1': 24, '5': 28, '5b': 29, '11': 24, '32': 29, '15': 31, '15b': 23, '19': 36, '9': 55, '9b': 29, '9c': 28, '23': 27, '24d': 38, '24e': 38, '25': 29, '25b': 29, '27': 50, '27b': 27, '33': 29, '36': 30, '37': 43, '44': 21, '48': 35, '49': 49, '52b': 21, '55': 56, '55b': 57, '56': 74, '56e': 36, '58': 36, '33b': 64, '36b': 41, '60': 42, '60b': 21, '62': 25, '62b': 27, '63': 67, '66b': 47, '67': 75, '69': 80, '70': 48, '71': 39, '72': 21, '65': 14, '65b': 6, '68b': 38}
+PAN_K = {'1': 24, '5': 28, '5b': 29, '11': 24, '32': 29, '15': 31, '15b': 23, '19': 36, '29': 1, '29b': 1, '29c': 4, '9': 55, '9b': 29, '9c': 28, '23': 27, '24d': 38, '24e': 38, '25': 29, '25b': 29, '27': 50, '27b': 27, '33': 29, '36': 30, '37': 43, '44': 21, '48': 35, '49': 49, '52b': 21, '55': 56, '55b': 57, '56': 74, '56e': 36, '58': 36, '33b': 64, '36b': 41, '60': 42, '60b': 21, '62': 25, '62b': 27, '63': 67, '66b': 47, '67': 75, '69': 80, '70': 48, '71': 39, '72': 21, '65': 14, '65b': 6, '68b': 38}
 
 # (id, family, name, cycles a frame, kind, measured, what it draws, GIF under x/studio-review)
 WATER = [
@@ -70,6 +72,9 @@ WATER = [
     # user 2026-12-17: 12 (waving weeds), 17 (moon and stars) and 18 (setting sun) removed, the dearest
     # while panning (425-432k a frame on Gariland)
     ('19', 'Lumière et ciel', 'Éclats en étoile', 35008, 'fixed', True, 'trois croix', 'water10/lenalia-v2/19-eclats-en-etoile.gif'),
+    ('29', 'Lumière et ciel', 'Miroir de la rive', 18700, 'area', True, 'lignes décalées', 'water10/lenalia-v2/29-miroir-de-la-rive.gif'),
+    ('29b', 'Lumière et ciel', 'Miroir discret', 14200, 'area', True, 'lignes décalées', 'water10/lenalia-v3/29b-miroir-discret.gif'),
+    ('29c', 'Lumière et ciel', 'Miroir agité', 25300, 'area', True, 'le reflet ondule, vite, par vagues, sur l\'eau d\'au moins 2x2', 'water10/engine/29c-miroir-agite.gif'),
     ('9', 'Vie et météo', 'Ronds dans l\'eau', 54680, 'fixed', True, 'points', 'water10/lenalia-v2/09-ronds-dans-leau.gif'),
     ('9b', 'Vie et météo', 'Ronds lents', 36000, 'fixed', True, 'points', 'water10/lenalia-v3/09b-ronds-lents.gif'),
     ('9c', 'Vie et météo', 'Ronds lents et rares', 19317, 'fixed', False, 'moitié moins de points', 'water10/lenalia-v3/09c-ronds-lents-et-rares.gif'),
@@ -175,12 +180,15 @@ PAN_LIGHT = ('1', '11', '5', '5b', '32', '9', '9b', '9c', '23', '25', '25b', '27
 # Weather with no zone plane draws during a pan too: 44, 49, 52b whole (worst pan frame
 # 324-356k), 48 and 66b lightened (WEATHER_LIGHT, surf_pan_mul).
 WEATHER_LIGHT = ('48', '66b')
+# The mirrors draw whole on the slid water plane (surface.inc surf_slide): never held
+PAN_SLID = ('29', '29b', '29c')
+
 
 def held_on_scroll(e, menu):
     """True when the battle hides the effect while the camera moves (surface.inc surf_frame):
-    every water effect but the baked ones, PAN_LIVE and PAN_LIGHT, and every effect
+    every water effect but the baked ones, PAN_LIVE, PAN_LIGHT and PAN_SLID, and every effect
     on a zone mask (none left since 2026-12-18)."""
-    return (menu == 'fx_water' and e['cycles'] > 0 and e['id'] not in PAN_LIVE + PAN_LIGHT) \
+    return (menu == 'fx_water' and e['cycles'] > 0 and e['id'] not in PAN_LIVE + PAN_LIGHT + PAN_SLID) \
         or needs_mask(e, menu) == 'zone'
 
 
@@ -268,8 +276,8 @@ def heights(m):
 # surface.inc surf_wide); a stretch of wide tiles (4-neighbours) carries cores by its size: one
 # from 4 tiles (2x2, 3x3, 2x5), two from 16 (4x4, 5x5), three from 36 (6x6, 4x9); a canal one
 # tile wide (1x9) carries none.
-CORE = ('55', '36', '36b', '24d', '24e')
-CORE_ONLY = ('55', '36', '36b', '24d', '24e')   # nothing outside the core
+CORE = ('55', '36', '36b', '24d', '24e', '29c')
+CORE_ONLY = ('55', '36', '36b', '24d', '24e', '29c')   # nothing outside the core
 CORE_MIN = {}                            # the stretch a core needs, tiles (else 4)
 CORE_STEPS = (4, 16, 36)                 # the cores a stretch carries: one per step reached
 
@@ -423,7 +431,7 @@ TRAITS = dict(cemetery=('cemetery', 'graveyard', 'tomb'), desert=('desert', 'san
 
 # Water in twos and threes (user 2026-12-12: "propose des duos / trios si ça passe"): the engine
 # draws a map's effects in catalogue order (surface_fx.inc surf_draw), so one baked bottom
-# (2, 4, 8, 30: 0 cycles) or one surface (1, 5...) takes the water, then point effects draw
+# (2, 4, 8, 30: 0 cycles) or one surface (29b...) takes the water, then point effects draw
 # over it as sprites. Mocked up on Sweegy Woods (x/studio-review/water10/combos.py); a set is
 # proposed whole or not at all. A set is a composition, never new code: the map's descriptor
 # lists its ids. While the camera moves the engine draws one effect of it, the first in
@@ -431,9 +439,12 @@ TRAITS = dict(cemetery=('cemetery', 'graveyard', 'tomb'), desert=('desert', 'san
 # estimate has their room (surf_frame): the eleven sets' worst Gariland pan frame went from
 # 337-400k (seven over 360k) to 327-353k (ti-cycles 2026-12-12).
 WATER_SETS = [
+    ('Miroir habité', ['29b', '24d', '15b'], 'la rive qui tremble, poissons, scintillement'),
     ('Fond clair et vif', ['2', '24d', '15b'], 'galets au fond, poissons, scintillement'),
+    ('Miroir et ronds', ['29b', '9c'], 'la rive qui tremble, quelques ronds'),
     ('Sous-bois', ['2', '25'], 'galets au fond, feuilles qui dérivent'),
     ('Plein soleil', ['2', '19', '24d'], 'galets au fond, éclats de soleil, poissons'),
+    ('Miroir au soleil', ['29b', '19'], 'la rive qui tremble sous les éclats de soleil'),
     ('Eau vivante', ['15b', '9c', '24d'], 'scintillement, quelques ronds, poissons'),
     ('Averse', ['30', '27b'], 'profondeur et galets, pluie rare et lente'),
     # the second wave's duos (rounds 5-6, x/studio-review/water10/lenalia-v6: 56b-d, 57b-c,
@@ -443,6 +454,8 @@ WATER_SETS = [
     ('Marais et libellules', ['56', '56e'], 'roseaux, souche, deux libellules'),
     ('Vapeur légère et ronds', ['9', '33b'], 'volutes lentes, ronds dans l\'eau'),
     ('Source légère et galets', ['2', '36b'], 'galets au fond, bouillons et volutes'),
+    ('Miroir et poissons', ['29', '24d'], 'la rive qui tremble, poissons'),
+    ('Miroir et ronds vifs', ['29', '9'], 'la rive qui tremble, ronds dans l\'eau'),
 ]
 # Weather in twos (64 "ciel de beau temps", round 7: the birds and their shadow under a cloud's)
 SKY_SETS = [
@@ -510,12 +523,12 @@ def combos():
 # fxpick.RATE_W: top twice a medium or unrated one, poor half); a useless one is out of it (DRAW_OFF).
 RANKS = ('top', 'moyen', '', 'bof', 'inutile')
 RATED = dict(
-    fx_water=(('1', '2', '5', '5b', '8', '11', '30', '32', '9b', '9c', '24d',
+    fx_water=(('29', '29c', '1', '2', '5', '5b', '8', '11', '30', '32', '29b', '9b', '9c', '24d',
                '25', '25b', '27b', '55', '55b', '56e'),
               ('15b', '19', '9', '23', '24e'), (), ('4',), ()),
     fx_weather=(('62', '62b', '63', '66b', '77', '70', '65', '65b', '68b'), (), (), (), ('52b',)),
-    sets=(('Étang', 'Fond clair et vif', 'Mare profonde', 'Sous-bois',
-           'Plein soleil', 'Averse'), ('Eau vivante', 'Nénuphars au soleil'), (), (), ()))
+    sets=(('Étang', 'Miroir habité', 'Fond clair et vif', 'Mare profonde', 'Miroir et ronds', 'Sous-bois',
+           'Plein soleil', 'Miroir au soleil', 'Averse'), ('Eau vivante', 'Nénuphars au soleil'), (), (), ()))
 
 
 def rank(menu, key):
@@ -529,6 +542,32 @@ def rank(menu, key):
 def ranked(menu, items, key):
     """`items` in the user's rating order (a stable sort: the catalogue's within a tier)."""
     return sorted(items, key=lambda x: rank(menu, key(x)))
+
+
+# The water effects drawn on plain water, without the map's white glints (user 2026-12-18,
+# the water mock-ups' bases: "dans les trucs unis ... c'est mieux si c'est uni, on voit mieux"):
+# rings, sparkles, star glints, rain, bubbles, steam, smoke, the hot spring; the caustics (their
+# own light water); the marsh (its own dull glints, and 56 + 56e + glints is over the peak's
+# free cycles); the slabs (rated bof; fxfilm's "no glints" stand-in, baked, drawing nothing).
+# Every other effect keeps the glints under it, the bottoms (pebbles, scales, depth) included:
+# a set holding one of these shows no glints (surface.inc surf_dark, tds.no_glints).
+GLINTLESS = frozenset(('15', '15b', '19', '9', '9b', '9c', '23', '27', '27b', '33', '36', '37',
+                       '5', '5b', '32', '56', '4'))
+
+
+def glintless(i):
+    return i in GLINTLESS
+
+
+# The mirrors (user 2026-12-18, "comme dans un lac avec montagne", then "un second effet miroir
+# plus turbulent"): choosing one bakes the shore's reflection into the map's views (build.planes,
+# look.water_mirror); the battle only ripples it (surface_fx.inc k_rowshift: 29 calm, 29b
+# discreet, 29c agitated, fast, on the rows of the 2x2 water only).
+MIRRORS = ('29', '29b', '29c')
+
+
+def mirrored(water):
+    return any(i in MIRRORS for i in water or ())
 
 
 ENVS = ('water', 'still', 'flow', 'marsh', 'warm', 'ground', 'town', 'forest', 'desert', 'cold',
@@ -546,6 +585,8 @@ CAT = {   # id: (env, weather, light, slot)
     '11': (('still', 'water'), ('clear', 'sun', 'wind'), _A, 'surface'),
     '15': (('water',), ('sun', 'clear'), ('day',), 'point'), '15b': (('water',), ('sun', 'clear'), ('day',), 'point'),
     '19': (('water',), ('sun',), ('day',), 'point'),
+    '29': (('still',), ('clear', 'sun', 'cloud'), _A, 'surface'), '29b': (('still',), ('clear', 'sun', 'cloud'), _A, 'surface'),
+    '29c': (('still', 'water'), ('clear', 'sun', 'cloud', 'wind', 'rain'), _A, 'surface'),   # agitated water
     '9': (('still', 'water'), ('rain', 'clear', 'cloud'), _A, 'point'), '9b': (('still', 'water'), ('clear', 'cloud'), _A, 'point'),
     '9c': (('still', 'water'), ('clear', 'cloud', 'sun'), _A, 'point'),
     '23': (('marsh',), _A, _A, 'point'),   # user 2026-12-18: swamps only ("un peu crado"), not Orbonne
@@ -601,7 +642,7 @@ SUITS = dict(
     sky=('19', '27', '27b', '48', '52b', '66b', '77'),
     day=('19',),
     night=(),
-    still=(),
+    still=('29', '29b'),
     flow=(),
     trees=('25', '25b'),
     town=('52b',),
@@ -700,12 +741,11 @@ DRAW_OFF = ('15',) + tuple(i for menu in ('fx_water', 'fx_weather') for i in RAT
 
 def unsuited(m, both=False):
     """The effect ids the automatic proposals leave out on map m: a HARD contradiction,
-    MAP_OFF, DRAW_OFF, or masked by the map's baked bottom (fxsee). `both`: day and night are drawn at battle start (fxpick, the moment),
+    MAP_OFF or DRAW_OFF. `both`: day and night are drawn at battle start (fxpick, the moment),
     so neither contradicts the map."""
-    import fxsee
     c = conditions(m)
     return ({i for k in HARD if not c[k] and not (both and k in ('day', 'night')) for i in SUITS[k]}
-            | set(MAP_OFF.get(m, ())) | set(DRAW_OFF) | set(fxsee.hidden(m)))
+            | set(MAP_OFF.get(m, ())) | set(DRAW_OFF))
 
 
 def excluded(m):
@@ -713,8 +753,7 @@ def excluded(m):
     proposals (unsuited, the moment drawn: a day or night effect is not one), and why -- marked
     as such in the Studio's selector (user 2026-12-16: "marque les bien par carte", Gariland's
     scales and pebbles). Still selectable by hand."""
-    import fxsee
-    c, off, see = conditions(m), set(MAP_OFF.get(m, ())), fxsee.hidden(m)
+    c, off = conditions(m), set(MAP_OFF.get(m, ()))
     out = dict(fx_water={}, fx_weather={})
     for menu, d in out.items():
         for i in BY_ID[menu]:
@@ -723,8 +762,6 @@ def excluded(m):
                 why.append('écarté à la revue de cette carte')
             if i in DRAW_OFF:
                 why.append('retiré du tirage (toutes les cartes)')
-            if menu == 'fx_water' and i in see:
-                why.append('masqué par le fond (%d %% visible)' % round(100 * see[i]))
             if why:
                 d[i] = ' ; '.join(why)
     return out

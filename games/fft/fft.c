@@ -2234,8 +2234,9 @@ static const PlaneWord *cursor_mask(const Marker *mk, u16 c)
 }
 
 // The water's glints of orientation rot: 2-pixel dashes on a lattice of the scene's pixels
-// (every other row, one even column in 8, staggered by row) that slides 2 px right each phase
-// (a current), on the water tiles' tops where the view shows them (not under a bank or a roof)
+// (every other row, one even column in 16, staggered by row: half the old one's, the water
+// mock-ups' density, user 2026-12-18 "mets-en 2 fois moins") that slides 2 px right each
+// phase (a current), on the water tiles' tops where the view shows them (not under a bank or a roof)
 static void make_glints(u8 rot)
 {
     u16 i;
@@ -2258,8 +2259,8 @@ static void make_glints(u8 rot)
             s16 py = y + r, k = r < 6 ? r : 11 - r;
             if ((py & 1) || (u16)py >= SC_H) continue;
             for (px = (x + 10 - 2 * k + 1) & ~1; px + 1 < x + 14 + 2 * k; px += 2) {
-                u8 ph = (u8)(((px >> 1) + 3 * (py >> 1)) & 3), n;
-                if (px < 0 || px + 1 >= SC_W) continue;
+                u8 ph = (u8)(((px >> 1) + 3 * (py >> 1)) & 7), n;
+                if (ph > 3 || px < 0 || px + 1 >= SC_W) continue;
                 n = W->glints[ph];
                 if (n >= GLINTS || !seen(px, py, (u8)(u + v)) || !seen(px + 1, py, (u8)(u + v))) continue;
                 W->glint[ph][n].x = px; W->glint[ph][n].y = py;

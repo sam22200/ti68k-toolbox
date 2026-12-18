@@ -61,11 +61,11 @@ def ids_header():
                  % ' '.join('"%s\\0"' % f for f in ids))
     lines.append('#define SURF_NAMES_AT %d   // their names in ffsurf1\'s tables (data_blob NAMES)'
                  % data_blob()[1]['NAMES'])
-    # a water layer (a bottom or a surface: effects.CAT slot) replaces the map's glints (user
-    # 2026-12-14: "un fond ou une surface remplace les reflets", fft.c draw_glints)
-    layer = [k for k, f in enumerate(ids[:len(effects.WATER)]) if effects.CAT.get(f, (0, 0, 0, ''))[3] in ('bottom', 'surface')]
+    # a water effect drawn on plain water takes the map's glints off (effects.GLINTLESS, user
+    # 2026-12-18: rings, rain, sparkles, steam... "c'est mieux si c'est uni"; fft.c draw_glints)
+    layer = [k for k, f in enumerate(ids[:len(effects.WATER)]) if effects.glintless(f)]
     words = [sum(1 << (k - 32 * w) for k in layer if k // 32 == w) for w in range((len(ids) + 31) // 32)]
-    lines.append('#define SURF_LAYER(fx) ((%s) >> ((fx) & 31) & 1)   // a bottom or surface: no glints'
+    lines.append('#define SURF_NOGLINT(fx) ((%s) >> ((fx) & 31) & 1)   // drawn on plain water: no glints'
                  % ' : '.join(['(fx) < %d ? 0x%08XUL' % (32 * (w + 1), v) for w, v in enumerate(words[:-1])] + ['0x%08XUL' % words[-1]]))
     # (here, not in surface_data.h: the battle-start draw reads it too, surface_pick.inc)
     lines.append('#define SURF_PAN_COSTS %s   // k cycles a frame while the camera pans, the slide left out'
@@ -693,9 +693,8 @@ def effects_block(m, water, weather, w, h, pool=()):
         if 'tiles' in place:
             return 3, [z * w + x for x, z in place['tiles']]
         return ZONE[place.get('zone', 'all')], None
-    # a decision naming a removed effect (29, 29b: 2026-12-18) keeps the rest of its set
-    picks = [(ids.index(str(i)),) + where(i, None) for i in water if str(i) in ids]
-    picks += [(ids.index(str(e['id'])),) + where(e['id'], e) for e in weather if str(e['id']) in ids]
+    picks = [(ids.index(str(i)),) + where(i, None) for i in water]
+    picks += [(ids.index(str(e['id'])),) + where(e['id'], e) for e in weather]
     ents = [(e['fx'],) + where(e['id'], e['place']) + (e['cost'], e['weight']) for e in pool]
     if not picks and not ents:
         return b''

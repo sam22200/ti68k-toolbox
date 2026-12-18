@@ -1072,10 +1072,8 @@ DECISIONS = {
     'underside': ('keep', 'drop'),
     'orientations': None,          # a list of kept views
     'water': ('still', 'rapid', 'falls', 'static', 'none'),   # calm, twice as fast, ropes, frozen, none
-    'water_tone': ('light', 'dark', 'galets', 'dalles', 'sable', 'paves', 'mosaique'),
-    # one flat grey under the water's effects (user 2026-12-18: the PS1 texture and the scales
-    # retired, no underlayer by default), or a baked bottom (bottoms.BOTTOMS, the same day):
-    # drawn into the views at rip time, 0 cycles; fxsee hides the effects it masks
+    'water_tone': ('light', 'dark'),   # one flat grey under the water's effects (user 2026-12-18: the PS1
+                                       # texture and the scales retired, no underlayer)
     'crop': None, 'props_dropped': None,
     'look': None,                  # studio/look.py knobs: style, percentiles, contrast, brightness, offsets
     'weather': WEATHERS,           # rain.inc's drops for rain and the storms; snow/lightning not coded yet
@@ -1321,9 +1319,9 @@ def verdict(m):
                           decision(m, 'water') in ('still', 'rapid', 'falls'))
         k = lambda c: '%dk' % round(c / 1000)
         what = ', '.join('%s %s' % (x['name'], k(x['cycles'])) for x in fx['lines'])
-        dear = max(fx['lines'], key=lambda x: x['cycles'])
-        cut = [dict(label='Retirer %s (%s)' % (dear['name'], k(dear['cycles'])), do='decide', key=dear['menu'],
-                    value=[x for x in decision(m, dear['menu']) if (x if isinstance(x, str) else x['id']) != dear['id']])]
+        dear = max(fx['lines'], key=lambda x: x['cycles']) if fx['lines'] else None   # none: a water effect
+        cut = [dict(label='Retirer %s (%s)' % (dear['name'], k(dear['cycles'])), do='decide', key=dear['menu'],   # on a map
+                    value=[x for x in decision(m, dear['menu']) if (x if isinstance(x, str) else x['id']) != dear['id']])] if dear else []   # without water (076)
         if fx['level'] == 'over':
             add('red', 'fx-over', 'Effets eau + météo : ~%s cycles par image en moyenne (%s), plus que les %s libres '
                 'en moyenne : tout le combat ralentirait.' % (k(fx['mean']), what, k(fx['mean_free'])), cut)

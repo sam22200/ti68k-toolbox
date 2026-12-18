@@ -144,7 +144,7 @@ def map_assets(disc,files,number,prefix,chapel=False):
                 points=[]
                 for y in range(0,192,2):
                     for x in range(0,318,2):
-                        if ((x//2+3*(y//2))&3)==phase and wet[y,x] and wet[y,x+1]:points.append((x,y))
+                        if ((x//2+3*(y//2))&7)==phase and wet[y,x] and wet[y,x+1]:points.append((x,y))   # half the lattice (fft.c make_glints)
                 if len(points)>64:points=[points[i] for i in np.linspace(0,len(points)-1,64).astype(int)]
                 groups.append(points)
             glints.append(groups);styles.append(dict(rotation=rot,edge_pixels=int(edge_mask[:192].sum()),water_pixels=int(wet[:192].sum()),glints=[len(p) for p in groups]))
@@ -166,7 +166,7 @@ def map_assets(disc,files,number,prefix,chapel=False):
         walk=0 if flags&1 else 2 if flags&(2|128) else 1
         # Surface 0x11 is also water. Its depth-four border cells cannot be
         # entered by this human party; the depth-one canal shader is unrelated.
-        if 14<=(b[0]&63)<=17 and b[3]>>5>=4:walk=0
+        if extract.deep_pool(b):walk=0
         # Its water is the shared rule's (extract.stand_water): the pools are water at their
         # surface, for the surface layer (user 2026-12-16), never walked.
         tiles.append((*c,*shade[i],walk,*extract.stand_water(b,walk)))

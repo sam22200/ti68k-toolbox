@@ -24,6 +24,15 @@ OUT = ms.WORK / 'build'
 REV = np.array([int('{:08b}'.format(i)[::-1], 2) for i in range(256)], np.uint8)
 
 
+MIRROR = None      # fxprev's override (a preview's own choice); None: the map's fx_water decision
+
+
+def mirrored(m):
+    """True when the views bake the shore's reflection (effects.MIRRORS, look.water_mirror)."""
+    import effects
+    return effects.mirrored(ms.decision(m, 'fx_water')) if MIRROR is None else MIRROR
+
+
 def planes(m, rot, params):
     """The six planes of view rot on its window, source-handed: two colour planes from the
     look, then the two frontmost depths and their masks of each 8-pixel byte (extract.views)
@@ -47,8 +56,10 @@ def planes(m, rot, params):
     top, rows = v['top'], v['rows']
     k = look.kit(m, rot)
     wet = k['water'][top:top + rows]                  # the water's surface baked: the battle only adds glints
-    tone = ms.decision(m, 'water_tone')
-    g = look.water_surface(v['grey'].copy(), wet, tone, look.water_under(tone, top, rows, wet.shape[1]))
+    g = look.water_surface(v['grey'].copy(), wet, ms.decision(m, 'water_tone'),
+                           look.water_scale(top, rows, wet.shape[1]))
+    if mirrored(m):                                   # a mirror chosen: the shore baked in the water
+        look.water_mirror(g, wet)
     colour = np.stack([np.packbits(g & 1, axis=1), np.packbits(g >> 1, axis=1)])
     return np.concatenate([colour, depth[:, top:top + rows]]).astype(np.uint8), v
 

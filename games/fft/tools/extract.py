@@ -887,6 +887,14 @@ STILL_WATER = (0x09, 0x0A, 0x0B, 0x0E, 0x0F, 0x10, 0x11, 0x24)
 FALLS = (0x2D,)
 
 
+def deep_pool(b):
+    """A tile of water four or more units deep (surfaces 0x0E..0x11): nobody enters it, as
+    Orbonne's pools in the opening (opening_assets.py) -- so its glints and surface layer sit
+    on its surface (stand_water), not three units under the visible water (user 2026-12-18:
+    "l'eau plate, elle est pas animée sur Orbonne")."""
+    return 14 <= (b[0] & 63) <= 17 and b[3] >> 5 >= 4
+
+
 def stand_water(b, walk):
     """(stand, water) of a terrain tile's 8 bytes `b` (Tile: the standing height in half units,
     1 on still water). Water nobody enters (walk 0: Orbonne's depth-four pools) has no wading

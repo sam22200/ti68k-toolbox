@@ -88,17 +88,20 @@ def _pad(data):
     return bytes(body[:16])              # its head: found in the archive by these bytes
 
 
-def folder(m):
-    return CACHE / ('%03d' % m) / 'ti'
+def folder(m, mirror=False):
+    """The route's folder; `mirror`: the views with the shore's reflection baked (a mirror
+    effect chosen, effects.MIRRORS: a route of its own, build.MIRROR forced while it is made)."""
+    return CACHE / ('%03d' % m) / ('ti-miroir' if mirror else 'ti')
 
 
-def route(m):
+def route(m, mirror=False):
     """x/fxprev/NNN/ti: map m's battle on ti3ds-pc ready to film (ready.t3s) and meta.json: the
     descriptor's Flash address, SURF_FX's offset, State's fields, the views and their windows,
     the idle loop."""
     import trial
-    out = folder(m)
-    key = _key(m)
+    import build
+    out = folder(m, mirror)
+    key = _key(m) + ('-miroir' if mirror else '')
     with LOCK:
         meta = out / 'meta.json'
         if meta.exists():
@@ -112,7 +115,11 @@ def route(m):
         data = out / 'data'
         data.mkdir(exist_ok=True)
         with trial.LOCK:
-            trial.route(m, data, 'claude', prefix=trial.PREFIX, record=False)
+            build.MIRROR = mirror
+            try:
+                trial.route(m, data, 'claude', prefix=trial.PREFIX, record=False)
+            finally:
+                build.MIRROR = None
         head = _pad(data)
         keep = trial.kept(m)
         chapter, _ = trial.package(m, out, keep)
@@ -157,7 +164,13 @@ def _battle(m, out, chapter, head, keep):
         sc = emu.read('scenery')
         emu.post('/mem?addr=%d' % emu.addr('scenery'), bytes([(sc & 0x1F) | 1 << 5]))   # Design: the map's own
         emu.post('/mem?addr=%d' % emu.addr('fx_opt'), bytes([0]))
-        emu.keys('ESC', gap=10)          # the menu closed (M_BROWSE)
+        for _ in range(10):              # the menu closed (M_BROWSE): one ESC was lost on 056/022,
+            emu.keys('ESC', gap=10)      # the route then filmed an open menu and no effect at all
+            emu.frames(10)
+            if emu.read('mode') == t3.mode('BROWSE'):
+                break
+        else:
+            raise RuntimeError('map %d: the menu never closed' % m)
         L = emu.L
         for u in range(L['UNITS']):      # off the map: never drawn (fft.c vis), the Studio's own stay
             emu.post('/mem?addr=%d' % (emu.addr('unit') + u * L['Unit'] + L['Unit__x']), b'\xff')
@@ -345,13 +358,13 @@ def _idle(emu):
 
 
 def _cat():
-    """The catalogue: id, number, a water layer (replaces the glints), a falls effect."""
+    """The catalogue: id, number, a glintless water effect (takes the glints off), a falls effect."""
     _tools()
     import surface_fx
     import tds
     import effects as fx
     water = {i[0] for i in fx.WATER}
-    return [(i, k, int(i in water and tds.is_layer(i)), int(i in surface_fx.FALLS))
+    return [(i, k, int(i in water and tds.no_glints(i)), int(i in surface_fx.FALLS))
             for k, i in enumerate(surface_fx.catalogue())]
 
 
@@ -382,10 +395,10 @@ def effect_lines(m, spots=None, keep=None):
     return L
 
 
-def plan(m, spots=None):
+def plan(m, spots=None, mirror=False):
     """fxfilm.c's plan text for map m (route() made): `spots` {id: [cell...]} for the spot
-    effects (default: each one's tiles as the Studio places it)."""
-    d = route(m)
+    effects (default: each one's tiles as the Studio places it); `mirror` the mirror route's."""
+    d = route(m, mirror)
     F = d['fields']
     L = ['FXP1', 'key %s' % d['key'], 'state studio/fxprev/%03d/ready.t3s' % m,
          'desc %d %d %d' % (d['desc'], d['surf'], d['pad']), 'field state %d' % F['state']]
@@ -462,15 +475,17 @@ def view(m, rot, water, weather, frames=FRAMES, idle=True):
     """Map m's view rot with this choice, filmed by fxfilm.c on ti3ds-pc."""
     _tools()
     import ti3ds_fft as t3
-    d = route(m)
+    import effects
+    mirror = effects.mirrored(water)              # the shore's reflection baked in the views
+    d = route(m, mirror)
     if rot not in d['keep']:
         raise ValueError('map %d: view %d is not kept' % (m, rot))
     text = plan(m, {e['id']: [z * ms.geometry(m)['nx'] + x for x, z in e['tiles']]
-                    for e in weather if 'tiles' in e} or None)
+                    for e in weather if 'tiles' in e} or None, mirror)
     if not idle:
         text = '\n'.join(l for l in text.split('\n') if not l.startswith('idle ')) + '\n'
     ws, ts = choice(water, weather)
-    emu = t3.Emu.start(str(folder(m) / 'ready.t3s'))
+    emu = t3.Emu.start(str(folder(m, mirror) / 'ready.t3s'))
     try:
         emu.datasheet(False)             # the console's timings (TiEmu's): the same frames
         t = time.time()
@@ -531,10 +546,10 @@ DUO_MAP, DUO_ROT = 77, 2          # where the water tiles were drawn (fft-studio
 
 def _framed(m, rot, water, weather):
     """The frames of a 160x100 tile and its crop: the view cropped where the choice differs
-    from the same battle with nothing on the water (8, a baked bottom, takes the glints)."""
+    from the same battle with nothing on the water (4, a baked bottom drawing nothing, takes the glints)."""
     import fxtiles
     fr = view(m, rot, water, weather).frames
-    base = view(m, rot, ['8'], []).frames
+    base = view(m, rot, ['4'], []).frames
     d = (fr != base).sum(0)
     h, w = d.shape
     if not d.any():
