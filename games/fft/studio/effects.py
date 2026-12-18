@@ -559,7 +559,7 @@ CAT = {   # id: (env, weather, light, slot)
     '29': (('still',), ('clear', 'sun', 'cloud'), _A, 'surface'), '29b': (('still',), ('clear', 'sun', 'cloud'), _A, 'surface'),
     '9': (('still', 'water'), ('rain', 'clear', 'cloud'), _A, 'point'), '9b': (('still', 'water'), ('clear', 'cloud'), _A, 'point'),
     '9c': (('still', 'water'), ('clear', 'cloud', 'sun'), _A, 'point'),
-    '23': (('still', 'marsh', 'warm'), _A, _A, 'point'),
+    '23': (('marsh',), _A, _A, 'point'),   # user 2026-12-18: swamps only ("un peu crado"), not Orbonne
     '24d': (('still', 'flow', 'water'), ('clear', 'sun', 'cloud'), _A, 'point'),
     '24e': (('still', 'water'), ('clear', 'sun'), ('day',), 'point'),
     '25': (('forest', 'water'), ('wind', 'clear', 'cloud'), _A, 'point'), '25b': (('forest', 'water'), ('wind', 'clear'), _A, 'point'),
