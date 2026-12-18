@@ -961,6 +961,7 @@ packages: packed
 	$(ROOT)/tools/bin/ti-group $(PACKAGE_OUTPUT)/source.89g fftstory.89z ffttitle.89z ffttcore.89y fftmap.89z ffwmcore.89y fftmng.89z ffmgcore.89y fftdep.89z ffpccore.89y fftbat.89z ffbcore.89y fftscn.89z ffscore.89y $(OPENING_BANKS) $(TI_FILES)
 	$(PY) ../tools/chapter_packages.py --input $(PACKAGE_OUTPUT)/source.89g --out $(PACKAGE_OUTPUT) $(if $(PACKAGE_COMBINED),--combined $(PACKAGE_COMBINED),) $(foreach spec,$(PACKAGE_CHAPTERS),--chapter $(spec)) --budget $(PACKAGE_BUDGET) --reserve $(PACKAGE_RESERVE)
 packages-check:
+	$(PY) -m unittest discover -s ../tools -p test_route_containers.py
 	$(PY) check_chapter_packages.py --out $(PACKAGE_OUTPUT)/check
 core-packages-check: packages-check
 chapter-package:

@@ -18,6 +18,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE.parent/'tools'))
 import chapter_packages as packages
+import chapter_resources as resources
 
 
 def run(args, cwd, log=None):
@@ -101,12 +102,12 @@ def synthetic(core, chapter):
         if re.fullmatch(r'ff[a-z0-9]v[0-3]',name):
             import extract
             raw=extract.view_bank(b'R4',(name.encode()*1600)[:8000],b'',bytes(400))
-        if name in ('ffgd', 'ffod'):
-            words = [0]*53
+        if name[:2]=='ff' and name[3:]=='d' and name[2] in {r['prefix'] for r in chapter['routes']}:
+            words = [0]*53                        # every route's descriptor (Studio ships too)
             words[9], words[10], words[13], words[50] = 10, 10, 100, 11
             if name=='ffod':words[42]=1
-            words[44] = 1 if name=='ffod' else 2
-            words[52]=56 if name=='ffod' else 22
+            words[44] = {'ffod':1,'ffgd':2}.get(name,3)
+            words[52]={'ffod':56,'ffgd':22}.get(name,85)
             words[17]=106
             raw = b'FCD5'+struct.pack('>51H', *words[2:])
             units=bytearray(28*11);units[11]=2
@@ -146,12 +147,15 @@ def main():
 
     report, shared, packs = packages.build(source, core, [chapter], out/'delivery')
     variables = shared+packs[0][1]
+    # A route's banks travel in FRP1 containers (ff?r0...): compare names through them
+    names = {v.name for v in resources.route_banks(variables)}
+    verify(len(names) - len({v.name for v in variables}) == 6*len(chapter['routes']))
     # The running supervisor's own image differs from its file: never a checked dependency.
     verify(b'fftstory' not in next(v for v in shared if v.name == 'ffcore').payload)
     generated={'ffgu'} if 'persistent_guests' in chapter else set()
-    verify(len({v.name for v in variables}) == len(set(source)|generated)+2)
+    verify(len(names) == len(set(source)|generated)+2)
     verify(not set(v.name for v in shared)&set(v.name for v in packs[0][1]))
-    verify(set(source)|generated == set(v.name for v in variables)-{'ffcore', 'ffpack'})
+    verify(set(source)|generated == names-{'ffcore', 'ffpack'})
     roundtrip = out/'roundtrip.89g';roundtrip.write_bytes(packages.group_bytes(variables))
     verify(packages.read_group(roundtrip) == {v.name:v for v in variables})
     before = roundtrip.read_bytes()
@@ -227,7 +231,7 @@ def main():
     verify(all(vat[v.name] == v.payload for v in shared))
     verify(all(vat[n] == b for n,b in saves.items()))
     vat.update({v.name:v.payload for v in packs2[0][1]})
-    verify('ffov0' not in vat and 'ffgv0' in vat)
+    verify('ffor0' not in vat and 'ffgr0' in vat)
     verify(all(vat[n] == b for n,b in saves.items()))
     # Check the actual C parser/policy against the same serialized variables,
     # including every corrupted metadata byte and every persisted resume point.

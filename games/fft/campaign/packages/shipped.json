@@ -1,4 +1,22 @@
 {
  "schema": "FFT_SHIPPED_1",
- "maps": []
+ "maps": [
+  {
+   "map": 85,
+   "name": "Mandalia Plains",
+   "chapter": 1,
+   "band": 3,
+   "prefix": "d",
+   "location": 24,
+   "keep": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "at": "2026-12-17T17:11:17-06:00",
+   "by": "claude",
+   "before": "approved"
+  }
+ ]
 }

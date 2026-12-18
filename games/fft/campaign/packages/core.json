@@ -2,6 +2,7 @@
  "schema": "FFT_CORE_SPEC_1",
  "view_format": "R6-R9",
  "encounter_format": "FCD5",
+ "route_format": "FRP1",
  "ko_actor_format": "FKO1",
  "objective_format": "FGO1",
  "checkpoint_version": 1,

@@ -16,6 +16,10 @@
     {
       "band": 2,
       "prefix": "g"
+    },
+    {
+      "band": 3,
+      "prefix": "d"
     }
   ],
   "persistent_guests": [
@@ -91,6 +95,13 @@
     "ffga",
     "ffgi",
     "ffgd",
+    "ffdv0",
+    "ffdv1",
+    "ffdv2",
+    "ffdv3",
+    "ffda",
+    "ffdi",
+    "ffdd",
     "ffsv"
   ],
   "service_events": []

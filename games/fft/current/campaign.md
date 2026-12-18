@@ -41,7 +41,11 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   North Wall of Bethla; no slack). Only two story battles need 13 units (user); 12 is the
   common population.
 - Encounter bands 1..254, door `band*100 + door`; band -> bank prefix (lowercase letter or
-  digit, `c` reserved for `ffca`). Every encounter needs `ff?v0..3`, `ff?a`, `ff?i`, `ff?d`.
+  digit, `c` reserved for `ffca`). Every encounter needs `ff?v0..3`, `ff?a`, `ff?i`, `ff?d`;
+  packages fold them into FRP1 route containers `ff?r0` (`ff?r1`.. past 64 KB): every
+  archived variable costs every battle's heap ~20 bytes of VAT, and Mandalia's seven took
+  Gariland's effect part out of RAM (2026-12-17; chapter 26 -> 15 variables, Gariland's
+  start 10,426 -> 10,706 free, Orbonne's 11,506). Details: CORE_PACKAGES.md.
 - Install the core once and exactly one chapter group; switch chapters from HOME by deleting
   only the old chapter's generated variable list; never delete core members, `ffsave`,
   `ffsave1..3`, `ffslot`, `ffcfg`. Supervisor verification of the whole install costs

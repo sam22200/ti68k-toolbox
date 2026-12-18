@@ -408,6 +408,20 @@ encounter needs `ff?v0..3`, `ff?a`, `ff?i`, `ff?d`; scripted starts additionally
 need their `ff?st` data. Scene sets currently use `ffs0..ffs9`. Identical encounter
 banks may be single-hop FRF1 references to another declared bank. All referenced
 assets must be listed in the pack; generated scene pools are added automatically.
+
+**Route containers (FRP1, 2026-12-17).** Each archived variable costs the battle
+~20 bytes of heap (its VAT entry), so packaging folds a route's seven banks into
+`ff?r0` (and `ff?r1`.. when they pass one variable), gated by `core.json`'s
+`"route_format": "FRP1"` (`tools/chapter_resources.py` `route_containers`;
+`route_banks` expands them back for tools that name banks). `ff?r0` starts with a
+directory: `'FRP1', 0, n`, then n 8-byte entries (part 0..3 = `v0..v3`, 4 `a`,
+5 `d`, 6 `i`; route letter; container digit; 0; offset; size), parts word-aligned;
+other containers carry `'FRP1\0\0'`. An FRF1 alias of a route bank becomes an
+entry pointing into its target's container. The resident reads parts through
+`route_part.h` (`chapter_files.inc`, and `scene.c` for a scene set's `ff?a` pose
+table); without `ff?r0` (PC data, old fixtures) it opens the part's own variable.
+Checks: `tools/test_route_containers.py` (round trip, aliases, a split) and
+`test_resource_file.c` (the reader on PC, sanitizers and the 68000).
 Unregistered encounters fail to load.
 Bands 1 and 2 are Orbonne's and Gariland's, wired by hand; the FFT Studio's shipped maps
 (`studio/ship.py`, `packages/shipped.json`) take bands from 3 up, their banks generated from

@@ -12,6 +12,7 @@
 #include <string.h>
 #include "../base.inc"
 #include "../resource_file.h"
+#include "../route_part.h"
 #include "../identity_pool.h"
 #include "save.h"
 #include "../fade.inc"
@@ -334,6 +335,8 @@ void game_scenario(u16 n)
     {
         char map[7]; memcpy(map, set + 4, 6); map[6] = 0;
         amap = *map ? resource_file(map, RT_NULL) : RT_NULL;   // (no actors: no pose table)
+        if (!amap && map[0] == 'f' && map[1] == 'f' && map[3] == 'a' && !map[4])
+            amap = route_part(map[2], 4, RT_NULL);     // a route's pose table, in its container
         if (*map && !amap) { set = RT_NULL; return; }
     }
     // Reserve once for this set's widest picture, including all four depth

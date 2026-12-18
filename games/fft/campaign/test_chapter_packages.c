@@ -111,7 +111,7 @@ static void trials(void)
     p=actual_file("ffcore",&core_n);if(!p||core_n>sizeof core){CHECK(0);return;}memcpy(core,p,core_n);
     p=actual_file("ffpack",&pack_n);if(!p||pack_n>sizeof pack){CHECK(0);return;}memcpy(pack,p,pack_n);
     CHECK(fp_size(core,core_n,1));CHECK(fp_size(pack,pack_n,0));
-    CHECK(fp_letter(pack,0)=='o');CHECK(fp_letter(pack,1)=='g');CHECK(!fp_letter(pack,2));
+    CHECK(fp_letter(pack,0)=='o');CHECK(fp_letter(pack,1)=='g');CHECK(!fp_letter(pack,9));   /* band 10: unused */
     for(i=0;i<48;i++)CHECK(!fp_size(pack,i,0));
     CHECK(fp_size(pack,(unsigned short)(pack_n-6),0));
 #ifdef __m68k__
@@ -130,8 +130,8 @@ static void trials(void)
     }
     hidden="ffcore";CHECK(fp_preflight(read_file,bad)==FP_MISSING_CORE);
     hidden="ffpack";CHECK(fp_preflight(read_file,bad)==FP_MISSING_PACK);
-    hidden="ffgd";CHECK(fp_preflight(read_file,bad)==FP_MISSING_FILE);CHECK(same_name(bad,"ffgd"));hidden=0;
-    short_file="ffgd";CHECK(fp_preflight(read_file,bad)==FP_BAD_FILE);short_file=0;
+    hidden="ffgr0";CHECK(fp_preflight(read_file,bad)==FP_MISSING_FILE);CHECK(same_name(bad,"ffgr0"));hidden=0;
+    short_file="ffgr0";CHECK(fp_preflight(read_file,bad)==FP_BAD_FILE);short_file=0;
     pack[8]^=1;repair(pack);CHECK(fp_preflight(read_file,bad)==FP_WRONG_CORE);pack[8]^=1;repair(pack);
     original=pack[48];pack[48]=0;repair(pack);CHECK(!fp_size(pack,pack_n,0));pack[48]=original;repair(pack);
     original=pack[52];pack[52]=pack[48];repair(pack);CHECK(!fp_size(pack,pack_n,0));pack[52]=original;repair(pack);
@@ -203,13 +203,13 @@ static void trials(void)
     CHECK(programs[0]==FP_TITLE&&arguments[0]==2);
     pack[25]=pack[45]=0;pack[44]=255;pack[45]=255;repair(pack);
     /* A future chapter may reuse the same assets under another battle band. */
-    original=pack[52];pack[52]=3;
+    original=pack[52];pack[52]=10;              /* a band no route takes (the Studio ships from 3) */
     start=fp_word(pack+38);
     for(i=0;i<fp_word(pack+32);i++){
         unsigned char *s=pack+start+i*8;
-        if(s[0]!=FP_SCENE&&fp_word(s+2)==200){s[2]=1;s[3]=44;}
+        if(s[0]!=FP_SCENE&&fp_word(s+2)==200){s[2]=4;s[3]=20;}   /* door 1044 */
     }
-    repair(pack);CHECK(fp_size(pack,pack_n,0));CHECK(fp_letter(pack,2)=='g');CHECK(!fp_letter(pack,1));
+    repair(pack);CHECK(fp_size(pack,pack_n,0));CHECK(fp_letter(pack,9)=='g');CHECK(!fp_letter(pack,1));
     /* Invalid offset/count words must be rejected before any indexed read. */
     for(i=30;i<=40;i+=2){value=pack[i];pack[i]=255;repair(pack);CHECK(!fp_size(pack,pack_n,0));pack[i]=value;repair(pack);}
     (void)n;(void)original;

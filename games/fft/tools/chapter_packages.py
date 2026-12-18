@@ -333,7 +333,6 @@ def chapter_package(source, spec, core_spec, key):
         steps += struct.pack('>BBHHBB', op, int(prompt), arg,
                              skip_flag,
                              number(step.get('skip_flow', 0), 0, 255, 'skip flow'), 0)
-    d = dependencies(variables)
     allowed=set(spec['variables'])|set(core_spec['variables'])
     for v in variables:
         raw=resources.resolve(source,v.name,allowed)
@@ -341,6 +340,9 @@ def chapter_package(source, spec, core_spec, key):
             pool=raw[12:20].rstrip(b'\0').decode('ascii')
             if pool not in allowed or resources.resolve(source,pool,allowed)[:4]!=b'FSP1':
                 raise ValueError('Scene refers to an unavailable resource pool')
+    if core_spec.get('route_format')=='FRP1':      # a route's seven banks in one or two variables
+        variables=resources.route_containers(variables,spec,set(core_spec['variables']))
+    d = dependencies(variables)
     step_at, dep_at = HEADER+len(routes), HEADER+len(routes)+len(steps)
     data = b'FKP1'+struct.pack('>HH', dep_at+len(d)+2, pack_id)+key
     data += struct.pack('>12H', number(spec.get('requires_flag', 0), 0, 256, 'prerequisite'),
@@ -412,6 +414,8 @@ ARCHIVE_PER_VARIABLE = 23
 
 
 def build(source, core_spec, chapters, out, budget=ARCHIVE_CEILING, reserve=128*1024, allow_unused=False):
+    # A built chapter repacked (reuse_core): its route containers back as their banks
+    source={v.name:v for v in resources.route_banks(list(source.values()))}
     original=source
     source=resources.shared_contours(source)
     core, key = core_package(source, core_spec)

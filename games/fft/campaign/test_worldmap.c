@@ -53,8 +53,9 @@ int main(void)
     assert(sw_step(K_ENTER)); assert(wm.moving);
     for (f = 0; f < 400 && wm.moving; f++) assert(sw_step(0));
     assert(!wm.moving && wm.at == 24 && save.loc == 25 && wm.x == loc_x(24) && wm.y == loc_y(24));
-    assert(sw_step(0)); assert(sw_step(K_ENTER)); assert(wm.note == NOTE_LATER);   // not ripped yet
-    assert(sw_step(K_B)); assert(!wm.note);
+    // Mandalia's field: its three formation doors enter the map the Studio shipped (085, door 300)
+    assert(sw_step(0)); assert(!sw_step(K_ENTER) && wm.result == 300);
+    sw_init(0); assert(sw_step(0) && wm.at == 24);
     assert(sw_step(0)); assert(sw_step(K_D));assert(wm.menu);
     assert(sw_step(0));assert(sw_step(K_DOWN));assert(sw_step(0));
     assert(!sw_step(K_ENTER));assert(wm.result==1);                            // Formation
@@ -299,9 +300,9 @@ int main(void)
     assert(sw_step(K_ENTER) && wm.screen == SC_TOWN);         // Buy / Sell / Leave store
     assert(sw_step(0) && sw_step(K_ESC) && wm.screen == SC_MAP);
     game_scenario(0);
-    // A field answers with one of its formations; Chapter I has none ripped, so it still waits.
-    wm.at = 24; assert(!encounter() && sh_enc[2 * 3 * 24] == 0);
+    // A field answers with one of its formations: Mandalia's are the Studio's shipped map (door 300).
+    wm.at = 24; assert(encounter() == 300 && b16(sh_enc + 2 * 3 * 24) == 300);
     remove("ffsave.sav");
-    puts("World map: shown locations, routes, travel to Mandalia, its notice, the save, menus, a battle door,\n           every town's stock from the disc, Gariland's shop (10 items, buying\n           by quantity, selling back) and its Soldier Office");
+    puts("World map: shown locations, routes, travel to Mandalia, its field battle, the save, menus, a battle door,\n           every town's stock from the disc, Gariland's shop (10 items, buying\n           by quantity, selling back) and its Soldier Office");
     return 0;
 }

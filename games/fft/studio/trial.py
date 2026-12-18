@@ -21,8 +21,9 @@ played headless on ti3ds-pc, the real AMS (tools/ti3ds_ram.py's walk and play):
 
 - the battle starts (no "Not enough RAM"), its heap at the first frame;
 - twelve units in State, six a side;
-- the kept orientations: [F5] turns the camera (after the opening banner) to the next kept
-  view, State's rot must visit each and come back, every view decoded without an AMS error;
+- the kept orientations: [F1] (the 3DS's L) turns the camera (after the opening banner) to
+  the next kept view, State's rot must visit each and come back, every view decoded
+  without an AMS error;
 - the AI on both sides for SECONDS emulated: turns pass (rounds), no stalled turn, the
   lowest heap block, fps and dropped frames, AMS errors.
 
@@ -347,7 +348,7 @@ def package(m, out, keep=(0, 1, 2, 3)):
 # ---------------------------------------------------------------- the calculator
 
 def rotations(state, out, keep=(0, 1, 2, 3)):
-    """The battle's first frame: its units, then [F5] once per kept view, rot read each time
+    """The battle's first frame: its units, then [F1] once per kept view, rot read each time
     (each press: the next kept view, fft.c view_next)."""
     _tools()
     import ti3ds_fft as t3
@@ -372,11 +373,11 @@ def rotations(state, out, keep=(0, 1, 2, 3)):
                 r = n
             return r
         out['rot'] = [still()]
-        for _ in range(len(keep)):                # [F5]: to the next kept view (fft.c, TURN_FRAMES)
+        for _ in range(len(keep)):                # [F1]: +1, to the next kept view (fft.c, TURN_FRAMES)
             r0 = out['rot'][-1]
             nxt = next((q for q in ((r0 + i) & 3 for i in (1, 2, 3)) if q in keep), r0)
             for _ in range(3):                    # a press during an AI's turn is not taken
-                emu.keys('F5', gap=10)
+                emu.keys('F1', gap=10)
                 r = still()
                 if r == nxt:
                     break
