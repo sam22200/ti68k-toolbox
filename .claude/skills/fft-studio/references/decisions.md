@@ -47,19 +47,23 @@ Context: the precedence rule and the commands are in `../SKILL.md`, "The record 
   `dark/rapid`; shown only when `map.txt` `wtiles=` > 0). **The surface is one flat grey
   whatever the look gives the PS1 texture** (user 2026-12-10: "gris clair avec des vagues
   blanches", a constant; Orbonne's look made it white, so the glints vanished): light =
-  light grey, dark = dark grey, `scales-light` / `scales-dark` (« Écailles claires /
-  foncées », user 2026-12-10 from Lenalia's water: white with light-grey scales, light
-  grey with dark-grey scales), `texture` = the look's own greys (the shipped maps' seed);
-  glints white on every tone. **The scales are one constant tile** (user 2026-12-11:
+  light grey, dark = dark grey; glints white on every tone. **No underlayer** (user
+  2026-12-18: "les cases d'eau ... remplacées exclusivement par des effets d'eau"): the
+  water tiles show their flat grey and the water effects, never the PS1 texture; `texture`
+  and the scales were retired (a record holding one reads as the seed). The stones and sand
+  the PS1 paints inside a water tile are not water (`look.water_stones`: a hue two sectors
+  from the water's own, patches of 4+ px; Fovoham 476 px a view): the look renders them.
+  The battle's water plane still covers whole tiles, so white effects cross them unseen on
+  white sand. The retired scales were one constant tile (user 2026-12-11:
   "exactly Lenalia's, a constant"): `look.SCALES`, 12 rows x 24 columns on canvas
   coordinates, Lenalia's water in its approved look (view 1) folded on its lattice (6 rows,
   12 columns) by majority, 31 % scales; the clients hold the same 12 integers
   (lookkit.js `SCALES`, lookkit.h `lk_scales`). It replaced "every grey darker than white
   is a scale": Gariland's look leaves its water 70 % light grey, so its scales covered
   everything and read as flat light water. Web: a tone row and a pace row; console: a
-  tone button that cycles and a lente/rapide button (`type=water` `TONE/PACE`).
+  tone button that cycles claire/sombre and a lente/rapide button (`type=water` `TONE/PACE`).
   `look.water_surface`, baked into the TI banks by `build.planes` (the battle only adds
-  glints) and drawn by the three water functions. A new map starts scales-light and still
+  glints) and drawn by the three water functions. A new map starts light and still
   (the seed, followed by every « approved art » record; tds' fallback too).
 - Defaults (user 2026-12-10): `volumes` = + plis and the decor outline on, on every map
   (shipped ones too), and the seams `water-half` (« Eau + 50 % »): every lookset, every
