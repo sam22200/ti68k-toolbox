@@ -131,7 +131,7 @@ static PVertex cfeet(u8 who)
         u8 t = st.walk_t, hop = 0, q;
         s16 ha = map_tiles[a[1]*MAP_W+a[0]].stand*6;
         s16 hb = map_tiles[b[1]*MAP_W+b[0]].stand*6;
-        if (step_frames(st.path_i) == CLIMB_FRAMES) { hop = walk_h[t]*2; t += WALK_FRAMES; }
+        if (step_frames(st.path_i) == CLIMB_FRAMES) { hop = (u8)((walk_h[t] * hop_peak(st.path_i)) >> 2); t += WALK_FRAMES; }
         q = walk_q[t];
         f.x = a[0]*28+14+(s16)(muls16(((s16)b[0]-a[0])*28, q) >> 6);
         f.z = a[1]*28+14+(s16)(muls16(((s16)b[1]-a[1])*28, q) >> 6);

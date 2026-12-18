@@ -71,7 +71,7 @@ static void number_single(void)
         else if(kind==AB_CATCH)n=put_s(s,0,"Catch");
         else if(st.abil==REACTION_GILGAME){n=put_s(s,0,"Gil+");n=put_n(s,n,st.dmg);}
         else if(reaction_stat(st.abil))n=put_s(s,0,"PA+1\0MA+1\0Sp+1"+5U*(u16)(st.abil-REACTION_PA_SAVE));
-        else if(kind==AB_RAISE)n=put_s(s,0,"PA+1");
+        else if(kind==AB_RAISE){n=put_s(s,0,"PA+");n=put_n(s,n,abilities[st.abil].y);}
         else if (kind == AB_STEAL_EXP) { n=put_s(s,0,"EXP-"); n=put_n(s,n,st.dmg); }
         else if (kind == AB_EQUIP_BREAK||kind==AB_STEAL_EQUIP||kind==AB_STEAL_GIL) n=put_s(s,0,kind==AB_EQUIP_BREAK?"Break":"Steal");
         else if (kind == AB_BREAK){n=put_s(s,0,st.abil==0x90?"PA-":st.abil==0x8f?"SP-":"MA-");n=put_n(s,n,abilities[st.abil].y);}

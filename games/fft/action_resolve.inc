@@ -101,7 +101,7 @@ static u8 action_commit(void)
         if((st.effect_kind&EFFECT_KIND_MASK)!=AB_NULL&&(st.effect_kind&EFFECT_KIND_MASK)!=AB_CATCH&&(abilities[st.abil].formula!=14||old_hp!=ut->hp))action_rewards(!ut->hp&&!ko);
         return changed;
     }
-    if (kind == AB_RAISE) { if (ua->pa < 99) ua->pa++; action_rewards(0); return 0; }
+    if (kind == AB_RAISE) { u16 pa = (u16)(ua->pa + abilities[st.abil].y); ua->pa = (u8)(pa > 99 ? 99 : pa); action_rewards(0); return 0; }   // Gather Power: Y 2
     if (kind == AB_STEAL_EXP) { steal_exp(st.atk,ut,(u8)st.dmg); action_rewards(0); return 0; }
     if (kind == AB_STEAL_GIL) { steal_gil_commit(st.atk,st.tgt,st.dmg); action_rewards(0); return 0; }
     // Equipment breaks: the item and its bonuses lost; 1: the order again (a Speed bonus).

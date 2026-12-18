@@ -1,5 +1,6 @@
 #ifdef FFT_CHAPTER
 #include "stat_text.h"
+#include "status_label.h"
 #endif
 // One compact prediction line centered above the arrow; both character names stay visible.
 // The preview uses the combat formulas directly; no separate target window is needed.
@@ -24,9 +25,16 @@ u8 forecast_text(u8 a, u8 t, AbId ab, char *s)
     if(kind==AB_NULL||(b&&restore_ability(ab)&&!hit)||(b&&magic_formula(b->formula)&&!magic_applicable(t,ab)))n=put_s(s,n,"Miss");
     else if(kind==AB_QUICK||kind==AB_GOLEM)n=put_s(s,n,kind==AB_GOLEM?"Golem":skill_amount(a,t,ab,0)>>8?"CT 0":"Quick");
     else if(kind==AB_BRAVE||kind==AB_FAITH||kind==AB_SPEED||(kind==AB_BREAK&&performance_formula(b->formula)))n=stat_text(s,kind,ab,abilities[ab].y,1);
-    else if(kind==AB_STATUS||kind==AB_CLEANSE)n=put_s(s,n,hit?"Status":"Miss");
+    // FFT's preview names what changes, not HP (battle_menu_display_projected_action_effect,
+    // 3DS report 2026-12-18: Accumulate read "+0HP"): the stat and its signed change, the
+    // status's name, the gil taken
+    else if(kind==AB_STATUS)n=put_s(s,n,hit?status_label(skill_amount(a,t,ab,0)):"Miss");
+    else if(kind==AB_CLEANSE)n=put_s(s,n,hit?"Cure":"Miss");
+    else if(kind==AB_RAISE){n=put_s(s,n,"PA+");n=put_n(s,n,abilities[ab].y);}
     else if(kind==AB_MP_DAMAGE||(kind==AB_BREAK&&ab==0x8e)){n=put_s(s,n,"-");n=put_n(s,n,skill_amount(a,t,ab,0));n=put_s(s,n,"MP");}
-    else if(kind==AB_EQUIP_BREAK||kind==AB_STEAL_EQUIP||kind==AB_STEAL_GIL)n=put_s(s,n,kind==AB_EQUIP_BREAK?"Break":"Steal");
+    else if(kind==AB_BREAK){n=put_s(s,n,ab==0x90?"PA-":ab==0x8f?"SP-":"MA-");n=put_n(s,n,abilities[ab].y);}
+    else if(kind==AB_STEAL_GIL){n=put_s(s,n,"Gil-");n=put_n(s,n,skill_amount(a,t,ab,0));}
+    else if(kind==AB_EQUIP_BREAK||kind==AB_STEAL_EQUIP)n=put_s(s,n,kind==AB_EQUIP_BREAK?"Break":"Steal");
     else if(kind==AB_STEAL_EXP){n=put_s(s,n,"EXP-");n=put_n(s,n,skill_amount(a,t,ab,0));}
     else if(kind==AB_MP_HEAL){
         const Unit *u=&st.unit[t];n=put_s(s,n,"+");

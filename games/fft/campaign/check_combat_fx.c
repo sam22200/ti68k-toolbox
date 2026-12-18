@@ -178,6 +178,7 @@ int main(void)
         st.mode = M_WALK; st.sel = atk; st.path_i = 0; st.walk_t = 0; st.path_n = 2;
         st.path[0] = (u8)UNIT_CELL(&st.unit[atk]);
         st.path[1] = (u8)(st.path[0] + 5);            // five tiles off: not a walk
+        path_profile();                               // as make_path_cell does
         check("a direct step is not a climb", step_frames(0) == FLY_FRAMES);
         y0 = unit_feet(st.rot, atk).y;
         for (k = 1; k < FLY_FRAMES; k++) {
@@ -193,6 +194,7 @@ int main(void)
             u8 near_peak = 0, j;
             s16 ny0;
             st.path[1] = (u8)(st.path[0] + 1 + MAP_W);   // one tile, diagonal: still direct
+            path_profile();
             st.walk_t = 0; ny0 = unit_feet(st.rot, atk).y;
             for (j = 1; j < FLY_FRAMES; j++) {
                 s16 y; st.walk_t = j; y = unit_feet(st.rot, atk).y;
@@ -206,7 +208,7 @@ int main(void)
         check("and lands", fly_h[0] == 0 && fly_h[FLY_FRAMES - 1] == 0);
         check("the arc peaks in the middle",
               fly_h[FLY_FRAMES / 2] >= fly_h[2] && fly_h[FLY_FRAMES / 2] >= fly_h[FLY_FRAMES - 3]);
-        st.path[1] = (u8)(st.path[0] + 1); st.walk_t = 0;
+        st.path[1] = (u8)(st.path[0] + 1); st.walk_t = 0; path_profile();
         check("an ordinary step is still a walk", step_frames(0) != FLY_FRAMES);
         st.mode = M_ACT; st.path_n = 0; st.walk_t = 0;
     }

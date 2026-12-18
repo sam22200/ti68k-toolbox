@@ -677,6 +677,9 @@ typedef struct {
     // surf_note; read by the Settings' list, config.inc): count, weather (0xFF none), bit 7
     // written | bit 1 night | bit 0 rain.inc, then the catalogue numbers (SURF_MAX 8)
     u8 surf_seen[3 + 8];
+    // each walking step's profile, made with its path (path_menu.inc, step_profile.h): bits 7-6
+    // walk / hop / direct move, bits 5-0 the hop's peak; the walk reads it every frame
+    u8 path_step[PATH_MAX];
 #else
     u8 ab_j,ab_self,ab_walk;
 #endif
@@ -4819,16 +4822,17 @@ u8 battle_line_clear(u8 a,u8 t)
 #endif
 
 // ---------------------------------------------------------------- units on screen
-// frames of walking step i (to path[i + 1]): FFT's climbs, drops and jumps over a tile are slower
-static u8 step_frames(u8 i)
-{
-    // A step to a tile that is NOT adjacent is a direct move -- Fly or Teleport,
-    // the only two that make one (movement_runtime.inc). A walking path is
-    // tile-by-tile by construction, so this needs no state to tell them apart.
-    if ((u8)(PATH_X(i)-PATH_X(i+1)+1)>3||(u8)(PATH_Z(i)-PATH_Z(i+1)+1)>3) return FLY_FRAMES;
-    return map_tiles[PATH_CELL(i)].stand!=map_tiles[PATH_CELL(i+1)].stand||
-        (u8)(PATH_X(i)-PATH_X(i+1)+1)>2||(u8)(PATH_Z(i)-PATH_Z(i+1)+1)>2?CLIMB_FRAMES:WALK_FRAMES;
-}
+#ifndef FFT_CHAPTER
+#include "step_profile.h"
+#endif
+static const u8 step_kind_frames[3] = { WALK_FRAMES, CLIMB_FRAMES, FLY_FRAMES };
+#ifdef FFT_CHAPTER
+#define step_frames(i) (step_kind_frames[W->path_step[i] >> 6])
+#define hop_peak(i) (W->path_step[i] & 63)
+#else
+#define step_frames(i) (step_kind_frames[step_profile(i) >> 6])
+#define hop_peak(i) (step_profile(i) & 63)
+#endif
 
 // a step's frame t: how far along (64ths) and the hop (pixels, up to 8 at mid-step) of a climb,
 // the first WALK_FRAMES for a walk, the next CLIMB_FRAMES for a climb (no divide per frame)
@@ -4933,7 +4937,7 @@ static Feet unit_feet(u8 rot, u8 i)
                 q = fly_q[t];
             }
             else {
-                if (sf == CLIMB_FRAMES) { hop = walk_h[t]; t += WALK_FRAMES; }
+                if (sf == CLIMB_FRAMES) { hop = (s16)((walk_h[t] * hop_peak(st.path_i)) >> 3); t += WALK_FRAMES; }
                 q = walk_q[t];
             }
         }
