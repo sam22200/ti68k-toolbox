@@ -2,6 +2,21 @@
  "schema": "FFT_SHIPPED_1",
  "maps": [
   {
+   "map": 72,
+   "name": "Fovoham Plains",
+   "chapter": 1,
+   "band": 4,
+   "prefix": "h",
+   "location": 25,
+   "keep": [
+    2,
+    3
+   ],
+   "at": "2026-12-18T17:00:37-06:00",
+   "by": "user",
+   "before": "approved"
+  },
+  {
    "map": 85,
    "name": "Mandalia Plains",
    "chapter": 1,
