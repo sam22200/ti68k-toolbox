@@ -899,7 +899,9 @@ def kit(m, rot):
     it into greys, and so do the web client (web/lookkit.js) and the 3DS
     (tools/ti3ds/src/lookkit.h) -- the same arithmetic in the same order, so a look is
     computed on the device that shows it, pixel for pixel the PC's (test_lookkit.py)."""
-    k = ('kit', m, rot, _polyset(m), json.dumps([extract.decision(m, 'underside'), extract.decision(m, 'crop')]))
+    shipped = m in ms.SHIPPED and ms.bank_path(m, rot).exists()   # (not yet in an empty tree:
+    k = ('kit', m, rot, shipped, _polyset(m),                       # record_views builds it from this kit)
+         json.dumps([extract.decision(m, 'underside'), extract.decision(m, 'crop')]))
     with _mem_lock:
         if k in _mem:
             return _mem[k]
@@ -945,7 +947,7 @@ def kit(m, rot):
                brk=_breaks(m, b), facing=np.fliplr(facing).astype(np.uint8), relight=np.nan_to_num(rq),
                wside=wside, master=np.concatenate([mt[rot:rot + 1], mt]),
                under=np.fliplr(under), top=top, rows=rows, rim=rim_px(m, DEFAULT), rot=rot)
-    if m in ms.SHIPPED:
+    if shipped:
         s = ms.shipped_view(m, rot)
         out['bank'] = s['grey']
         out['cover'] = s['cover']
