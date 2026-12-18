@@ -143,6 +143,10 @@ def main():
         c = fx.cost(g, ['1'], [dict(id='49', zone='high'), dict(id='52b', tiles=[[1, 13], [3, 2]])])
         assert [x['cycles'] for x in c['lines']] == [66400, 47358, 22074], 'a placed effect whole, smoke per chimney'
         assert fx.cost(g, ['1'], [], animated=False)['total'] == 0, 'still water: water effects cost nothing'
+        rec = ms.record(g)                       # 072 on 2026-12-18: an approved set naming a removed effect
+        rec['decisions']['fx_water'] = dict(value=['29', '15'], state='approved', author='user')
+        ms.save(rec)
+        assert ms.decision(g, 'fx_water') == ['15'] and ms.verdict(g)['fx'], 'a removed effect: the rest of its set'
         ms.decide(g, 'fx_water', ['15', '24d'], 'user')                       # 30k + 31k (TI-measured)
         v = ms.verdict(g)
         assert v['light'] != 'red' and any(p['code'] == 'fx-cost' for p in v['problems']) and v['fx']['level'] == 'ok'

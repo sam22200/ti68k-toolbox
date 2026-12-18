@@ -790,8 +790,13 @@ def decision(m, key):
     (Claude's proposals change nothing until the user approves them)."""
     d = record(m)['decisions'][key]
     if d.get('state') == 'proposed':
-        return (d.get('previous') or {}).get('value', seeded(m)['decisions'][key]['value'])
-    return d.get('value')
+        v = (d.get('previous') or {}).get('value', seeded(m)['decisions'][key]['value'])
+    else:
+        v = d.get('value')
+    if key in ('fx_water', 'fx_weather') and v:    # a removed effect (29, 29b: 2026-12-18) keeps the
+        import effects                             # rest of its set, as the extractor does
+        v = [x for x in v if (x['id'] if isinstance(x, dict) else x) in effects.BY_ID[key]]
+    return v
 
 
 def save(rec):
