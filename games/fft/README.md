@@ -504,8 +504,12 @@ and never committed: without the disc the game does not build. `art.h` is ours a
   palettes, which 4 greys cannot.
 - **Walking.** Tile by tile along the BFS path, FFT's pace (measured on the original's
   movement record: 14 frames a tile at 60 Hz, ~21 for a jump up): 7 frames a tile, 10 for a
-  climb, a drop or a jump over a tile with a hop (tables of 64ths, no divide); while between
-  two tiles the unit is sorted after both.
+  hop (a rise of 2 half units or more where the two tiles' edges meet, as FFT compares them)
+  or a jump over a tile; a drop is walked off. The hop rises a world unit over the higher
+  tile, more for a full jump (8 half units or more). A path walks through an ally rather
+  than leaping it at the same cost (FFT traces it back trying adjacent tiles first). Each
+  step's profile is made once with the path (`step_profile.h`); tables of 64ths, no divide;
+  while between two tiles the unit is sorted after both.
 - **Turns.** FFT's clock (`ct_next`, `ct_end`): each tick every unit's CT grows by its Speed;
   the highest CT of 100 or more acts (a tie to the lower index: Delita, the enemies, Ramza,
   the recruits), losing 100; at the end it gets 20 back for each of Move and Act unused, at

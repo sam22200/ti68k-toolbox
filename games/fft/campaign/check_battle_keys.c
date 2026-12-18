@@ -104,6 +104,19 @@ int main(void)
               (pic < picto_blob + PICTO_COUNT * PICTO_STRIDE || pic >= picto_blob + PICTO_N * PICTO_STRIDE));
     }
 
+    // A straight walk on Orbonne's flat forecourt passes through the guest standing in the way
+    // (3DS bug a43bd925: Ramza leapt over it). FFT traces a path back trying adjacent tiles
+    // before a horizontal jump, so an equal-cost walk wins.
+    sw_init(101);
+    {
+        u8 a = st.act, n = 0, i, leap = 0;
+        u16 c = node_at(st.unit[a].x, (s16)st.unit[a].z - 3, 0);
+        if (c < MAP_N) n = make_path_cell(a, (u8)c);
+        for (i = 0; i + 1 < n; i++)
+            if ((u8)(PATH_X(i) - PATH_X(i + 1) + 1) > 2 || (u8)(PATH_Z(i) - PATH_Z(i + 1) + 1) > 2) leap = 1;
+        check("a flat walk through an ally is walked, never leapt", n == 4 && !leap);
+    }
+
     sw_init(101);
     press(K_APPS);
     check("[APPS] opens the turn order", st.mode == M_ORDER);

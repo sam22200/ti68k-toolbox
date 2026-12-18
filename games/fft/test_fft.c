@@ -1105,8 +1105,18 @@ static void test_ai_battle(void)
     CHECK(bg_used > 1000 && bg_bad == 0);
 }
 
-// milestone 23, the original's pace (RE_NOTES.md § Pace): a walked step WALK_FRAMES frames, a
-// climb, a drop or a jump CLIMB_FRAMES; reward presentation is adapted to twice its original
+// FFT's rise at the edge two tiles share, in half units (fft.c step_rise, restated on corners)
+static s16 edge_rise(const u8 *a, const u8 *b)
+{
+    const u8 *p = tile_at(a[0], a[1])->c, *q = tile_at(b[0], b[1])->c;
+    if (b[0] > a[0]) return (s16)(q[0] + q[3]) - (s16)(p[1] + p[2]);
+    if (b[0] < a[0]) return (s16)(q[1] + q[2]) - (s16)(p[0] + p[3]);
+    if (b[1] > a[1]) return (s16)(q[0] + q[1]) - (s16)(p[2] + p[3]);
+    return (s16)(q[2] + q[3]) - (s16)(p[0] + p[1]);
+}
+
+// milestone 23, the original's pace (RE_NOTES.md § Pace): a walked step WALK_FRAMES frames (a drop
+// too), a hop up (a rise of 2 half units at the tiles' edge) or a jump CLIMB_FRAMES; reward presentation is adapted to twice its original
 // speed; an attack's menu returns at ACT_GAIN_END after a hit (the
 // EXP and the JP shown), at ACT_END after a miss; on the AI's turns the cursor gliding a tile
 // every AI_GLIDE frames to its target, the preview AI_PREVIEW frames (an ability's name AI_NAME
@@ -1128,7 +1138,7 @@ static void test_pace(void)
         st.mode = M_WALK; st.path_i = 0; st.walk_t = 0;
         while (st.mode == M_WALK) {
             const u8 *a = st.path[st.path_i], *b = st.path[st.path_i + 1];
-            u8 up = tile_at(a[0], a[1])->stand != tile_at(b[0], b[1])->stand || (a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) > 1;
+            u8 up = edge_rise(a, b) >= 2 || (a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) > 1;   // FFT's edge rule
             for (p = st.path_i, f = 0; st.path_i == p && f < 20; f++) sw_step(0);
             CHECKV(f, up ? CLIMB_FRAMES : WALK_FRAMES);
             if (up) climb++; else flat++;
@@ -1457,10 +1467,13 @@ static void test_water(void)
         }
     }
     CHECK(upper > 30 && edge >= 2);
-    // Actual entry, wade and exit paths: a hop stays whole; the floor landing
-    // changes the pose without altering the movement's destination or duration.
+    // Actual entry, wade and exit paths: a hop out stays whole; the drop in is walked off (FFT's
+    // edge rule), the pose changing at the tile edge; the floor landing changes the pose
+    // without altering the movement's destination or duration.
     sw_init(45); CHECKV(st.mode, M_WALK); CHECK(!unit_in_water(U_RAMZA));
-    steps(0, CLIMB_FRAMES - 1); CHECK(!unit_in_water(U_RAMZA));
+    steps(0, (WALK_FRAMES + 1) / 2 - 1); CHECK(!unit_in_water(U_RAMZA));
+    steps(0, 1); CHECKV(st.mode, M_WALK); CHECK(unit_in_water(U_RAMZA));
+    steps(0, WALK_FRAMES - (WALK_FRAMES + 1) / 2 - 1); CHECKV(st.mode, M_WALK);
     steps(0, 1); CHECKV(st.mode, M_MENU); CHECK(unit_in_water(U_RAMZA));
     CHECKV(st.unit[U_RAMZA].x, 5); CHECKV(st.unit[U_RAMZA].z, 11);
     sw_init(46);
