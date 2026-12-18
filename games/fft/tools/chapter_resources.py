@@ -287,3 +287,104 @@ def prepare_chapter(source,spec,core_names):
         if raw in canonical:source[n]=reference(source[n],canonical[raw],0,len(raw))
         else:canonical[raw]=n
     return source,names
+
+
+ROUTE_PARTS = ('v0', 'v1', 'v2', 'v3', 'a', 'd', 'i')   # part ids 0..6 (chapter_files.inc route_part)
+ROUTE_LIMIT = 65512                                    # one AMS variable (changed())
+
+
+def route_containers(variables, spec, taken):
+    """A route's seven banks in FRP1 containers ff?r0, ff?r1...: every archived variable
+    costs the battle ~20 bytes of RAM (its VAT entry), a route was seven (Mandalia's ship,
+    2026-12-17: 7 variables, 140 bytes of every battle's heap). ff?r0 starts with the
+    directory read by chapter_files.inc's route_part: 'FRP1', 0, n, then n entries (part,
+    route letter, container digit, 0, offset, size), parts word-aligned in place. A
+    byte-identical bank (an FRF1 alias, prepare_chapter) becomes an entry into the
+    container holding its target, so the alias variable goes too."""
+    by_name = {v.name: v for v in variables}
+    routes = [r['prefix'] for r in spec['routes']]
+    parts = {p: [(k, 'ff'+p+s) for k, s in enumerate(ROUTE_PARTS) if 'ff'+p+s in by_name] for p in routes}
+    folded = {n for p in routes for _, n in parts[p]}
+    for p in routes:
+        for i in range(10):
+            if 'ff'+p+'r'+str(i) in by_name or 'ff'+p+'r'+str(i) in taken:
+                raise ValueError(f'ff{p}r{i}: route container name already used')
+    def alias(n):
+        raw = by_name[n].raw
+        return raw[:4] == b'FRF1' and len(raw) == 16
+    where, blobs = {}, {}
+    for p in routes:                                   # lay out each route's own bytes
+        out = [bytearray(6 + 8*len(parts[p]))]
+        for _, n in parts[p]:
+            if alias(n):
+                continue
+            raw = by_name[n].raw
+            if len(out[-1]) & 1:
+                out[-1].append(0)
+            if len(out[-1]) + len(raw) > ROUTE_LIMIT:
+                out.append(bytearray(6))
+            if len(out[-1]) + len(raw) > ROUTE_LIMIT:
+                raise ValueError(f'{n}: larger than a route container')
+            where[n] = (p, len(out)-1, len(out[-1]), len(raw))
+            out[-1] += raw
+        if len(out) > 10:
+            raise ValueError(f'route {p}: more than ten containers')
+        blobs[p] = out
+    for p in routes:                                   # the directories, aliases resolved
+        directory = blobs[p][0]
+        directory[:6] = b'FRP1' + bytes((0, len(parts[p])))
+        for j, (k, n) in enumerate(parts[p]):
+            if alias(n):
+                raw = by_name[n].raw
+                target = raw[4:12].rstrip(b'\0').decode('ascii')
+                off, size = struct.unpack_from('>HH', raw, 12)
+                if target not in where:
+                    raise ValueError(f'{n}: its alias {target} is not a route bank')
+                q, c, at, length = where[target]
+                if off & 1 or off + size > length:
+                    raise ValueError(f'{n}: invalid alias')
+                entry = (q, c, at + off, size)
+            else:
+                entry = where[n]
+            q, c, at, size = entry
+            struct.pack_into('>BBBBHH', directory, 6 + 8*j, k, ord(q), ord('0') + c, 0, at, size)
+        for c in range(1, len(blobs[p])):
+            blobs[p][c][:6] = b'FRP1\0\0'
+    out, done = [], set()
+    for v in variables:
+        if v.name not in folded:
+            out.append(v)
+            continue
+        p = v.name[2]
+        if p in done:
+            continue
+        done.add(p)
+        template = by_name[parts[p][0][1]]
+        for c, raw in enumerate(blobs[p]):
+            out.append(changed(replace(template, name='ff'+p+'r'+str(c)), raw))
+    for v in out:                                      # nothing left pointing at a folded bank
+        raw = v.raw
+        if raw[:4] == b'FRF1' and raw[4:12].rstrip(b'\0').decode('ascii') in folded:
+            raise ValueError(f'{v.name}: an alias to a bank folded into a route container')
+    return out
+
+
+def route_banks(variables):
+    """route_containers undone: each ff?r* container's parts back as their own variables
+    (a built package read by a tool that names the banks)."""
+    by_name = {v.name: v for v in variables}
+    out = []
+    for v in variables:
+        if not re.fullmatch('ff[a-z0-9]r[0-9]', v.name):
+            out.append(v)
+            continue
+        if v.name[4] != '0':
+            continue
+        raw = v.raw
+        if raw[:4] != b'FRP1':
+            raise ValueError(f'{v.name}: not a route container')
+        for j in range(raw[5]):
+            k, q, c, _, at, size = struct.unpack_from('>BBBBHH', raw, 6 + 8*j)
+            data = by_name['ff'+chr(q)+'r'+chr(c)].raw
+            out.append(changed(replace(v, name='ff'+v.name[2]+ROUTE_PARTS[k]), data[at:at+size]))
+    return out
