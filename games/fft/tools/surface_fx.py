@@ -693,8 +693,9 @@ def effects_block(m, water, weather, w, h, pool=()):
         if 'tiles' in place:
             return 3, [z * w + x for x, z in place['tiles']]
         return ZONE[place.get('zone', 'all')], None
-    picks = [(ids.index(str(i)),) + where(i, None) for i in water]
-    picks += [(ids.index(str(e['id'])),) + where(e['id'], e) for e in weather]
+    # a decision naming a removed effect (29, 29b: 2026-12-18) keeps the rest of its set
+    picks = [(ids.index(str(i)),) + where(i, None) for i in water if str(i) in ids]
+    picks += [(ids.index(str(e['id'])),) + where(e['id'], e) for e in weather if str(e['id']) in ids]
     ents = [(e['fx'],) + where(e['id'], e['place']) + (e['cost'], e['weight']) for e in pool]
     if not picks and not ents:
         return b''

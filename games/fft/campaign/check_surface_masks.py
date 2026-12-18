@@ -11,7 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'studio'))
 import look                        # noqa: E402
 
-MAP, WET = 22, '29'               # Gariland; a water effect that keeps the water plane
+MAP, WET = 22, '9'                # Gariland; a water effect that keeps the water plane
 VIEWS = (0, 1, 2, 3)
 
 
