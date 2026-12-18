@@ -474,6 +474,13 @@ glints-pan-test: data/ffex.bin | fxdata
 	cd x/qa/fxdata && $(RUN_LOCK) ../glints-pan
 test: glints-pan-test
 
+.PHONY: fx-pan-test
+# Every surface effect shown stays shown while the camera pans (user 2026-12-18): each effect
+# alone, then every set of the battle-start draw on Gariland's board (check_fx_pan.c).
+fx-pan-test: data/ffex.bin | fxdata
+	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 $(SHIP_FX) -o x/qa/fx-pan check_fx_pan.c $(RT_CORE) $(RT_SW)
+	cd x/qa/fxdata && $(RUN_LOCK) ../fx-pan
+
 .PHONY: surface-fx-test
 # The water and terrain surface effects (campaign/SURFACE_FX.md): all 60 of the catalogue
 # forced on Gariland's board draw and animate (a baked one draws nothing), the effects live
@@ -1277,7 +1284,7 @@ effects-check: $(FX_MANIFEST)
 
 
 data/ffgd.bin: data/ffgv0.bin data/ffgv1.bin data/ffgv2.bin data/ffgv3.bin   # its SC_H and surface pool read them
-data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin $(RT)platform-sw/amsfont.h | x/ffgv0-tail
+data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../tools/surface_fx.py ../studio/effects.py ../studio/fxpick.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin $(RT)platform-sw/amsfont.h | x/ffgv0-tail
 	$(PY) ../tools/chapter_desc.py campaign
 
 data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin &: data/surface_set.h data/surface_parts.h ../tools/module.py battle.c ../fft.c ../fft.h ../core_limits.h ../chapter.h ../module.h ../unit_card.h ../choice_menu.h ../action_effect.h ../status_rules.h ../status_policy.h ../status_unit.h ../status_lifetime.h ../status_control.h ../reflect_rules.h ../common.h $(wildcard ../*.inc ../*.h *.inc *.h) ../opening/opening.inc
