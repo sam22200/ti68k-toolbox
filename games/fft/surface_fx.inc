@@ -1084,8 +1084,6 @@ static void surf_draw(u8 fx, u8 z, u8 i)
     case SURF_15: if (SURF_USE(SURF_15)) { fx_sparkle(s, t, 2, 8, 2, WN);} break;
     case SURF_15B: if (SURF_USE(SURF_15B)) { fx_sparkle(s, t, 5, 16, 4, WN);} break;
     case SURF_19: if (SURF_USE(SURF_19)) { fx_stars(s, t, 7);} break;
-    case SURF_29: if (SURF_USE(SURF_29)) { k_rowshift(s->wet, s->wy0, (u8)(s->wy0 + 22 < s->wy1 ? s->wy0 + 22 : s->wy1), 60, (u16)(t >> 2));} break;
-    case SURF_29B: if (SURF_USE(SURF_29B)) { k_rowshift(s->wet, s->wy0, (u8)(s->wy0 + 22 < s->wy1 ? s->wy0 + 22 : s->wy1), 100, (u16)(t >> 2));} break;
     case SURF_9: if (SURF_USE(SURF_9)) { fx_rings(s, t, 2, 6, 64, 30, 0);} break;
     case SURF_9B: if (SURF_USE(SURF_9B)) { fx_rings(s, t, 2, 12, 120, 60, 1);} break;
     case SURF_9C: if (SURF_USE(SURF_9C)) { fx_rings(s, t, 5, 30, 120, 60, 1);} break;

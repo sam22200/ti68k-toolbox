@@ -234,8 +234,9 @@ class Run:
             nx, nz = self.emu.snapshot()['cursor']
             if k not in keymap or keymap[k] == (0, 0):
                 keymap[k] = (nx - cx, nz - cz)
-        if who is not None and lat is None and self.emu.snapshot()['cursor'] == [x, z]:
-            n = 0                             # reached by a learning press: wait from here
+        if who is not None and lat is None and tuple(self.emu.snapshot()['cursor']) == (x, z):
+            n = 0                             # reached by a learning press: wait from here (the
+                                              # decoder's cursor is a tuple: never equal to a list)
             while not (self.cursor_unit() == who and self.plate_of(who)) and n < 60:
                 self.frame(); n += 1
             lat = n if n < 60 else None

@@ -169,10 +169,12 @@ def main():
         assert not fx.unsuited(g) & {i for s in sets for i in s['water'] + [x['id'] for x in s['weather']]}, \
             'the proposals suit the map'
         assert fx.conditions(88)['flow'] and '24d' not in fx.unsuited(88), 'a river: its current, fish only marked'
-        assert all(x.get('zone') != 'all' or x['id'] in fx.WHOLE for s in sets for x in s['weather']), \
+        # the slanted rain and the dead leaves cover the map by design (effects.auto's own 'all';
+        # Gariland proposes the leaves since the mirrors' sets left, 2026-12-18)
+        assert all(x.get('zone') != 'all' or x['id'] in fx.WHOLE + ('66b', '71') for s in sets for x in s['weather']), \
             'weather placed in a zone, not everywhere'
         cm = {e['id']: e['mask'] for lst in fx.catalogue()['menus'].values() for e in lst}
-        assert [cm[i] for i in ('1', '29')] == ['water', 'water'] and 'zone' not in cm.values(), \
+        assert [cm[i] for i in ('1', '11')] == ['water', 'water'] and 'zone' not in cm.values(), \
             'water effects need the water mask; no zone effect left (2026-12-18)'
         assert [cm[i] for i in ('2', '15', '24d', '44', '48', '52b')] == [False] * 6, 'baked, particles, rows: none'
         ch = {e['id']: e['held'] for lst in fx.catalogue()['menus'].values() for e in lst}
@@ -410,7 +412,7 @@ def main():
                 'the glints first, on exactly when no water layer is chosen'
         assert {e[2]: e[14] for e in E}['5b'] == '1' and {e[2]: e[14] for e in E}['24d'] == '0', 'a layer, a point'
         sc = {e[2]: e[4] for e in E}
-        assert [sc[i] for i in ('1', '29', '15', '2', '44')] == list('LVVCV'), 'scroll states'
+        assert [sc[i] for i in ('1', '15', '2', '44')] == list('LVCV'), 'scroll states'
         why = {e[2]: e[11] for e in E}
         assert why['25'] == fx.advice(56)['fx_water']['25'] and why['5'] == '', 'why an effect does not suit the map'
         assert why['1'].startswith('EXCLU : ') and why['1'][8:] == fx.excluded(56)['fx_water']['1'][:38], 'an excluded effect says so'
@@ -429,7 +431,7 @@ def main():
         assert ms.decision(56, 'fx_water') == ['1', '24d'] and list(w) == ['48', '49', '52b'] \
             and w['49']['zone'] == 'high' and w['48']['zone'] == 'all' and w['52b']['tiles'], 'the page\'s choice'
         sel = {e[2]: e[10] for e in (x.split('\t') for x in tds.fx_text(56).decode().splitlines() if x[0] == 'E')}
-        assert [sel[i] for i in ('1', '24d', '49', '48', '52b', '29')] == list('113110'), 'and back in fx.txt'
+        assert [sel[i] for i in ('1', '24d', '49', '48', '52b', '11')] == list('113110'), 'and back in fx.txt'
         if base:   # Vider takes the glints off too (user 2026-12-16): fx_base, and back
             con.write('056-2-9.json', dict(type='fx', map=56, water='', weather='', **{'from': '3ds'}))
             tds.pull()
