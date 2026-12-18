@@ -114,11 +114,23 @@ static int st_wtiles;                       /* map.txt wtiles=: the map's water 
 static int st_keep = 15;                    /* map.txt keep=: the views the map ships, a bit each (decision orientations) */
 static int st_water, st_water_tone, st_water_key = -1;  /* map.txt water= (0 none 1 still 2 rapid 3 static
                                                4 falls) and watertone= (0 texture 1 light 2 dark 3 scales-light
-                                               4 scales-dark): played over the TI picture */
-static const char *const ST_TONE_FR[5] = { "Eau texturée", "Eau claire", "Eau sombre", "Écailles cl.", "Écailles fo." };
+                                               4 scales-dark 5-9 the baked bottoms, bottoms.BOTTOMS):
+                                               played over the TI picture */
+#define ST_TONES 10
+static const char *const ST_TONE_ID[ST_TONES] = { "texture", "light", "dark", "scales-light", "scales-dark",
+                                                  "galets", "dalles", "sable", "paves", "mosaique" };
+static const char *const ST_TONE_FR[ST_TONES] = { "Eau texturée", "Eau claire", "Eau sombre", "Écailles cl.", "Écailles fo.",
+                                                  "Galets", "Dalles", "Sable ridé", "Pavés", "Mosaïque" };
 static int st_tone_of(const char *v)
 {
-    return !strcmp(v, "light") ? 1 : !strcmp(v, "dark") ? 2 : !strcmp(v, "scales-light") ? 3 : !strcmp(v, "scales-dark") ? 4 : 0;
+    int i;
+    for (i = 1; i < ST_TONES; i++) if (!strcmp(v, ST_TONE_ID[i])) return i;
+    return 0;
+}
+/* the Look page's tone button: claire -> sombre -> each bottom -> claire (texture and scales retired) */
+static int st_tone_next(int t)
+{
+    return t == 1 ? 2 : t == 2 ? 5 : t >= 5 && t < ST_TONES - 1 ? t + 1 : 1;
 }
 static LookParams st_lp_force;             /* the look in force, back after a proposed look's preview */
 static LookParams st_lp, st_lp_seed;        /* the look in force (map.txt lookp=), the map's starting one */
@@ -1079,6 +1091,30 @@ static void studio_draw_top(void)
         target(bot_img, BOT_W);
         return;
     }
+    if ((st_page == 5 || st_page == 8) && st_look_grid) {   /* Look and Effets, Y held: the four TI
+                                                (Look: X too, the PS1's) views large, 0 1 / 2 3, x2 on
+                                                their middle (user 2026-12-18: "un peu petit") */
+        int r, ez = st_ez;
+        float cx = st_ecx, cy = st_ecy;
+        st_ez = 2; st_ecx = st_ecy = .5f;
+        for (r = 0; r < 4; r++) st_thumb(st_page == 5 && st_look_ps1 ? 0 : 1, r, (r & 1) * 200, (r >> 1) * 120, 200, 120);
+        st_ez = ez; st_ecx = cx; st_ecy = cy;
+        fill(200, 0, 1, SCR_H, RGB(20, 20, 24));
+        fill(0, 120, TOP_W, 1, RGB(20, 20, 24));
+        target(bot_img, BOT_W);
+        return;
+    }
+    if (st_page == 8 && st_look_ps1) {       /* Effets, X held: the PS1's view, as Look */
+        int z = st_zoom, sy = st_sy;
+        st_zoom = 1; st_sy = st_sy_mid();
+        st_picture(0, 0, 0, 320, 202);
+        st_zoom = z; st_sy = sy;
+        snprintf(t, sizeof t, "PS1 · vue %d", st_rot);
+        round_rect(4, 4, text_w(&font_small, t) + 12, 16, 7, RGB(20, 20, 24));
+        text(&font_small, 10, 5, t, C_TXT);
+        target(bot_img, BOT_W);
+        return;
+    }
     if (st_page == 8) { st_fx_top(); target(bot_img, BOT_W); return; }   /* Effets: the tile touched, at x2 */
     if (st_page == 6) {                       /* the duel: the round's other look */
         if (st_ndr && (int)strlen(st_dv) < st_ndr) st_duel_pic(0, 40, 0, 320, SCR_H);
@@ -1102,16 +1138,6 @@ static void studio_draw_top(void)
     }
     if (st_page == 1 || st_page == 2 || st_page == 4 || st_page == 7) {
         st_sheet();
-        target(bot_img, BOT_W);
-        return;
-    }
-    if (st_page == 5 && st_look_grid) {      /* Look, Y held: the four views large, 0 1 / 2 3 */
-        int r, ez = st_ez;
-        st_ez = 1;
-        for (r = 0; r < 4; r++) st_thumb(k, r, (r & 1) * 200, (r >> 1) * 120, 200, 120);
-        st_ez = ez;
-        fill(200, 0, 1, SCR_H, RGB(20, 20, 24));
-        fill(0, 120, TOP_W, 1, RGB(20, 20, 24));
         target(bot_img, BOT_W);
         return;
     }
@@ -1801,15 +1827,14 @@ static void st_decide(int i, const char *state)
     }
 }
 
-/* the Look page's water setting (user 2026-12-10): the tone cycles claire <-> sombre (the
-   scales and the PS1 texture retired 2026-12-18: one flat grey under the effects),
+/* the Look page's water setting (user 2026-12-10): the tone cycles claire, sombre, then the
+   baked bottoms (st_tone_next; the scales and the PS1 texture retired 2026-12-18),
    the pace lente <-> rapide; played here at once, the PC records both (decisions water_tone,
    water) */
 static void st_water_set(int tone, int pace)
 {
-    static const char *tones[5] = { "texture", "light", "dark", "scales-light", "scales-dark" };
     char v[32], said[64];
-    snprintf(v, sizeof v, "%s/%s", tones[tone], pace == 2 ? "rapid" : "still");
+    snprintf(v, sizeof v, "%s/%s", ST_TONE_ID[tone], pace == 2 ? "rapid" : "still");
     if (st_out("water", "value", v, NULL, NULL, 0, NULL)) { st_say("écriture SD impossible"); return; }
     st_saving++;                                 /* the animation is the console's: the PC only saves it */
     st_water = pace; st_water_tone = tone; st_water_key = -1; st_dirty_top = 1;
@@ -2012,7 +2037,7 @@ static void studio_touch(int x, int y, int down_edge)
                              st_lp.volumes == 0 ? "Volumes : silhouettes" : st_lp.volumes == 1 ? "Volumes : silhouettes + plis" : "Sans traits de volumes");
             else if (hit(x, y, 8, 184, 70, 24)) { if (!st_out("undo", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Annulé : le PC renvoie la carte"); }
             else if (hit(x, y, 82, 184, 70, 24)) { if (!st_out("redo", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Rétabli : le PC renvoie la carte"); }
-            else if (st_wtiles && hit(x, y, 156, 184, 100, 24)) st_water_set(st_water_tone % 2 + 1, st_water == 2 ? 2 : 1);
+            else if (st_wtiles && hit(x, y, 156, 184, 100, 24)) st_water_set(st_tone_next(st_water_tone), st_water == 2 ? 2 : 1);
             else if (st_wtiles && hit(x, y, 260, 184, 52, 24)) st_water_set(st_water_tone ? st_water_tone : 1, st_water == 2 ? 1 : 2);
         }
         else if (hit(x, y, 150, 26, 78, 24)) st_look_step("contrast-", "Moins de contraste");
@@ -2352,15 +2377,18 @@ static void studio_keys(u32 down, u32 held)
     } else {
         if (down & KEY_CSTICK_UP) st_set_zoom(st_zoom + 1);
         if (down & KEY_CSTICK_DOWN) st_set_zoom(st_zoom - 1);
-        if (st_page == 5) {                          /* Look: X held = the PS1 views, to compare;
-                                                        Y held = the four views large (user 2026-12-18) */
+        if (st_page == 5 || st_page == 8) {          /* Look and Effets: X held = the PS1 views, to
+                                                        compare; Y held = the four views large (user 2026-12-18) */
             int x = (held & KEY_X) != 0, y = (held & KEY_Y) != 0;
             if (x != st_look_ps1) { st_look_ps1 = x; st_dirty_top = 1; }
             if (y != st_look_grid) { st_look_grid = y; st_dirty_top = 1; }
-        } else if (down & KEY_Y) st_set_zoom(st_zoom == ST_ZMAX ? 1 : st_zoom + 1);
+        } else {
+            if (st_look_ps1 || st_look_grid) { st_look_ps1 = st_look_grid = 0; st_dirty_top = 1; }
+            if (down & KEY_Y) st_set_zoom(st_zoom == ST_ZMAX ? 1 : st_zoom + 1);
+        }
         if (down & KEY_START) { st_set_zoom(1); st_sy = st_sy_mid(); st_say("Vue recentrée"); st_dirty_top = 1; bot_dirty = 1; }
     }
-    if ((down & KEY_X) && st_page != 5) { st_swap_screens(); st_dirty_top = 1; bot_dirty = 1; }   /* Look: X held, above */
+    if ((down & KEY_X) && st_page != 5 && st_page != 8) { st_swap_screens(); st_dirty_top = 1; bot_dirty = 1; }   /* Look: X held, above */
     if (down & KEY_L) st_set_rot(st_rot + 1);              /* L and R swapped, user 2026-12-09 */
     if (down & KEY_R) st_set_rot(st_rot - 1);
     if (down & KEY_SELECT) { st_page = st_page == 3 ? 0 : 3; st_dirty_top = 1; bot_dirty = 1; }

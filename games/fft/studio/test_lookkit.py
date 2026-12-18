@@ -59,8 +59,10 @@ LOOKS = [{}, dict(contrast=.35), dict(brightness=-2), dict(brightness=3, contras
 WATER_MODES = ('none', 'still', 'rapid', 'static', 'falls')
 WATERS = [('still', 'dark', 0), ('still', 'texture', 9), ('rapid', 'light', 4), ('static', 'dark', 37),
           ('falls', 'light', 51), ('falls', 'texture', 2), ('none', 'dark', 3), ('still', 'scales-light', 17),
-          ('rapid', 'scales-dark', 6)]   # mode, tone, frame
-TONES = ('texture', 'light', 'dark', 'scales-light', 'scales-dark')   # the clients' tone numbers (lookkit_water)
+          ('rapid', 'scales-dark', 6), ('still', 'galets', 5), ('rapid', 'dalles', 8), ('static', 'sable', 1),
+          ('still', 'paves', 24), ('falls', 'mosaique', 3)]   # mode, tone, frame
+TONES = ('texture', 'light', 'dark', 'scales-light', 'scales-dark',
+         'galets', 'dalles', 'sable', 'paves', 'mosaique')   # the clients' tone numbers (lookkit_water)
 CASES = [(22, 0), (22, 1), (22, 2), (22, 3), (56, 0), (56, 1), (74, 0), (83, 1), (28, 2), (76, 0), (50, 2)]
 
 

@@ -360,7 +360,8 @@ def describe(p, m=None):
 
 def _code():
     from pathlib import Path
-    return ms._code_key() + hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:12]
+    return ms._code_key() + ''.join(hashlib.sha256(p.read_bytes()).hexdigest()[:12]
+                                    for p in (Path(__file__), Path(__file__).with_name('bottoms.py')))
 
 
 def key(params):
@@ -906,7 +907,7 @@ def relit(v, xp, fp):
 
 # ---------------------------------------------------------------- the kit
 
-KIT_VERSION = 7
+KIT_VERSION = 8
 
 
 def kit(m, rot):
@@ -1268,14 +1269,29 @@ def water_scale(top, rows, W):
     return (np.asarray(SCALES)[y][:, None] >> x[None, :]) & 1 > 0
 
 
+def water_under(tone, top, rows, W):
+    """What lies under the water for this tone, on canvas rows top..top+rows of a view W wide:
+    the scales' mask (water_scale), a baked bottom's greys (bottoms.bottom), else None."""
+    import bottoms
+    if tone in TONE_SCALES:
+        return water_scale(top, rows, W)
+    if tone in bottoms.BOTTOMS:
+        return bottoms.bottom(tone, top, rows, W)
+    return None
+
+
 def water_surface(g, wet, tone, scale=None):
     """The water's surface in one flat grey (user 2026-12-10: "light grey with white waves",
     whatever the look gives the PS1 texture): light 1, dark 2; 'texture' keeps the look's
     greys (the shipped maps' water); the scales two greys, a scale where `scale` (water_scale,
     on g's rows: Lenalia's constant tile) is set and the base elsewhere: scales-light white with light-grey scales,
-    scales-dark light grey with dark-grey scales. In place on g, which it returns."""
+    scales-dark light grey with dark-grey scales; a baked bottom (bottoms.BOTTOMS, user
+    2026-12-18) its greys, `scale` being water_under's. In place on g, which it returns."""
+    import bottoms
     if tone in TONE_GREY:
         g[wet] = TONE_GREY[tone]
+    elif tone in bottoms.BOTTOMS:
+        g[wet] = scale[wet]
     elif tone in TONE_SCALES:
         base, sc = TONE_SCALES[tone]
         g[wet] = np.where(scale[wet], sc, base)
@@ -1308,8 +1324,7 @@ def water_frame(bits, unit, top, g, t, mode='still', tone='light'):
     start = wet & right & (y % 2 == 0) & (x % 2 == 0) & ((((x >> 1) + 3 * (y >> 1)) & 3) == ph)
     dash = start.copy()
     dash[:, 1:] |= start[:, :-1]
-    scale = water_scale(top, rows, W) if tone in TONE_SCALES else None
-    water_surface(g, wet, tone, scale)
+    water_surface(g, wet, tone, water_under(tone, top, rows, W))
     g[dash] = 0
     if fall.any():
         i = y - (t >> 1) + 5 * (x >> 3)
@@ -1329,6 +1344,18 @@ def overlay(m, rot):
     out = np.zeros(drawn.shape, np.uint8)
     for i, v in enumerate(ms.GREYS):
         out[drawn == v] = i + 1
+    return out
+
+
+def _bottoms_plane(k):
+    """Every baked bottom's greys on the kit's water tops, two bits each (the clients draw the
+    water_tone bottoms from it: lookkit.js water, lookkit.h lookkit_water)."""
+    import bottoms
+    H, W = k['small'].shape
+    out = np.zeros((H, W), np.uint16)
+    for j, kind in enumerate(bottoms.BOTTOMS):
+        out |= bottoms.bottom(kind, 0, H, W).astype(np.uint16) << (2 * j)
+    out[~k['water'].astype(bool)] = 0
     return out
 
 
@@ -1355,7 +1382,8 @@ def kit_bytes(m, rot, units=True):
         right pixel; 3-5 the same below), u8 facing[H*W] (0 none, else the wall facing 1-4
         relight moves), f64 relight[5*101] (relight_tables: the target's percentiles, then
         each facing's), f64 master[5*2*101] (master_tables: this view's left and right
-        walls' percentiles, then views 0-3's; -1 a side too small).
+        walls' percentiles, then views 0-3's; -1 a side too small), u16 bottoms[H*W] (on the
+        water tops: two bits per baked bottom, bottoms.BOTTOMS' order from bit 0, its grey).
     Bank planes and the units live on the window's rows of the canvas."""
     import struct
     import zlib
@@ -1391,7 +1419,7 @@ def kit_bytes(m, rot, units=True):
                      np.asarray([int(n[1:]) for n in k['elnames']], '<u2').tobytes(),
                      k['elem'].astype(np.uint8).tobytes(), k['ring'].astype(np.uint8).tobytes(),
                      k['brk'].tobytes(), k['facing'].tobytes(), k['relight'].astype('<f8').tobytes(),
-                     k['master'].astype('<f8').tobytes()])
+                     k['master'].astype('<f8').tobytes(), _bottoms_plane(k).astype('<u2').tobytes()])
     assert len(k['matM']) < 256, 'look kit: more than 255 materials'
     z = zlib.compress(body, 6)
     head = b'T3LK' + struct.pack('<HHHHHBBI4dIHH', KIT_VERSION, W, H, top, rows, ('bank' in k) | 2 * wide | 4 * k['outline_default'],

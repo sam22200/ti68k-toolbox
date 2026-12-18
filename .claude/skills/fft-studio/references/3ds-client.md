@@ -48,7 +48,8 @@ brightness, wall shadows, colours, materials, style, Contour = the decor's white
 every knob back, undo/redo; each tap redraws the four TI views on the console at once, from
 the views' look kits, then goes to the PC; its top screen shows the view in force large and the
 three others small in the right column, X held shows the PS1 views instead (X swaps no
-screens there), Y held the four views large, 2x2 (user 2026-12-18), the circle pad
+screens there), Y held the four views large, 2x2, x2 on their middle (user 2026-12-18; the
+Effets page holds X and Y the same way), the circle pad
 scrolls as on the picture, user 2026-12-16); the d-pad on the picture steps brightness (left/right) and contrast (up/down);
 B goes back, clears the point or zone, then asks before quitting. Touch: a tap pins a
 point, a stroke outlines a zone (kept open as drawn; the PC reads what it surrounds
@@ -102,7 +103,10 @@ its state), 5 Look, 6 Duel, 7 Résultat, 8 Effets.
   sends the choice (outbox `fx`: `water` '1,24d',
   `weather` '38:low,52b'; `tds.fx_apply`, a chimney effect gets the town's roofs) and
   goes back to the main page, whose TI picture then plays the choice in force (the same
-  film, asked again for each view). The
+  film). Films are kept per view (`st_fxpc`, user 2026-12-18): a view filmed once comes back
+  at once while the map and the choice stay the same, and once the view shown is filmed the
+  console films the other kept views of that choice ahead (`st_fxl_ask` bg); another choice
+  drops them. The
   Claude tab lists `fx_proposals` (Voir: chosen on the page; Choisir: outbox `fxpick`,
   `effects.pick`) and asks `effects` (« Demander à Claude » / « Refaire »): answer with
   five sets, `fft-studio effects N FILE`. The Duos tab shows `effects.combos()` as tiles

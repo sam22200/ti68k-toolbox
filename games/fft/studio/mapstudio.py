@@ -1072,8 +1072,10 @@ DECISIONS = {
     'underside': ('keep', 'drop'),
     'orientations': None,          # a list of kept views
     'water': ('still', 'rapid', 'falls', 'static', 'none'),   # calm, twice as fast, ropes, frozen, none
-    'water_tone': ('light', 'dark'),   # one flat grey under the water's effects (user 2026-12-18: the PS1
-                                       # texture and the scales retired, no underlayer)
+    'water_tone': ('light', 'dark', 'galets', 'dalles', 'sable', 'paves', 'mosaique'),
+    # one flat grey under the water's effects (user 2026-12-18: the PS1 texture and the scales
+    # retired, no underlayer by default), or a baked bottom (bottoms.BOTTOMS, the same day):
+    # drawn into the views at rip time, 0 cycles; fxsee hides the effects it masks
     'crop': None, 'props_dropped': None,
     'look': None,                  # studio/look.py knobs: style, percentiles, contrast, brightness, offsets
     'weather': WEATHERS,           # rain.inc's drops for rain and the storms; snow/lightning not coded yet
