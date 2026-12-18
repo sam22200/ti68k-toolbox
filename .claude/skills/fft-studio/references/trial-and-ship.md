@@ -32,7 +32,8 @@ Part of the `fft-studio` skill (`../SKILL.md`); moved here verbatim from it on 2
   the packer aliases `ff{p}a` to `ffga`); `campaign/shipped.mk` (generated, committed,
   included by the Makefile) remakes them from the committed record (`ship.py banks N`, 10 s,
   byte-identical), so `make from-iso` has them; the chapter spec gains the route and
-  variables; a map that is a field of its chapter (catalog fields, `shop_assets.FIELD_NAMES`)
+  variables (packed into one FRP1 container `ff{p}r0`, ~20 bytes of battle heap per
+  variable: `CORE_PACKAGES.md`); a map that is a field of its chapter (catalog fields, `shop_assets.FIELD_NAMES`)
   becomes that field's random battle (`shop_assets.field_doors` reads shipped.json: the
   three formation doors take its door, several maps in turn) -- live once the world map
   shows the field (`world_assets.STORY`: Lenalia does not yet). Then `make packages`,
