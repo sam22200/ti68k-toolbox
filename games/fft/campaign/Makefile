@@ -999,8 +999,10 @@ fftintro_pc fftgar_pc fftgar_status_test: | contour-assets
 
 # The selected style is an actual bank prerequisite, so .89y wrappers cannot
 # silently retain older colours after a phony preparation target runs.
-data/ffgv0.bin data/ffgv1.bin data/ffgv2.bin data/ffgv3.bin &: ../tools/campaign_scenery.py ../tools/extract.py ../tools/band_views.py $(wildcard ../x/isometric-style/variant-*.raw)
-	$(PY) ../tools/campaign_scenery.py
+# Gariland's views are its Studio record's approved look (tools/record_views.py, user 2026-12-18)
+STUDIO_VIEW_DEPS := ../tools/record_views.py ../studio/build.py ../studio/look.py ../studio/mapstudio.py ../tools/extract.py ../tools/band_views.py
+data/ffgv0.bin data/ffgv1.bin data/ffgv2.bin data/ffgv3.bin &: ../manifest/maps/022.json $(STUDIO_VIEW_DEPS)
+	$(PY) ../tools/record_views.py 22 data/ffgv
 	$(PY) ../tools/contour_assets.py --attach data/ffgv0.bin
 	for v in 0 1 2 3; do $(PY) ../tools/band_views.py lzsa1 --rows 16 data/ffgv$$v.bin data/ffgv$$v.bin; done
 	touch data/ffgv0.bin data/ffgv1.bin data/ffgv2.bin data/ffgv3.bin
@@ -1274,6 +1276,7 @@ effects-check: $(FX_MANIFEST)
 	$(PY) ../tools/effect_manifest.py check
 
 
+data/ffgd.bin: data/ffgv0.bin data/ffgv1.bin data/ffgv2.bin data/ffgv3.bin   # its SC_H and surface pool read them
 data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin $(RT)platform-sw/amsfont.h | x/ffgv0-tail
 	$(PY) ../tools/chapter_desc.py campaign
 

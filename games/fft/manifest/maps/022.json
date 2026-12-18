@@ -10,7 +10,7 @@
    "author": "user",
    "at": "2026-12-09T11:40:08-06:00",
    "note": "",
-   "applied": false,
+   "applied": true,
    "previous": {
     "value": "drop",
     "state": "approved",
@@ -18,7 +18,8 @@
     "at": "2026-12-09T11:40:06-06:00",
     "applied": false,
     "note": ""
-   }
+   },
+   "built": true
   },
   "crop": {
    "value": null,
@@ -26,7 +27,8 @@
    "note": "extract.MAP_CROP (rows, offset below the first lit row)",
    "state": "approved",
    "author": "extract.py",
-   "at": "2026-11-26"
+   "at": "2026-11-26",
+   "built": true
   },
   "props_dropped": {
    "value": [],
@@ -34,7 +36,8 @@
    "note": "extract.PROPS_DROPPED",
    "state": "approved",
    "author": "extract.py",
-   "at": "2026-11-26"
+   "at": "2026-11-26",
+   "built": true
   },
   "orientations": {
    "value": [
@@ -47,18 +50,969 @@
    "note": "all four views ship",
    "state": "approved",
    "author": "extract.py",
-   "at": "2026-11-26"
+   "at": "2026-11-26",
+   "built": true
   },
   "water": {
    "value": "still",
+   "state": "approved",
+   "author": "user",
+   "at": "2026-12-11T08:04:51-06:00",
+   "note": "",
+   "previous": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:47-06:00",
+    "note": ""
+   },
    "applied": true,
-   "note": "canal tiles (surface 0x0E); slow glints shipped",
+   "built": true
+  },
+  "water_tone": {
+   "value": "light",
+   "state": "approved",
+   "author": "user",
+   "at": "2026-12-11T08:04:51-06:00",
+   "note": "",
+   "previous": {
+    "value": "scales-dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:47-06:00",
+    "note": ""
+   },
+   "applied": false,
+   "built": true
+  },
+  "look": {
+   "value": {
+    "relight_view": 0,
+    "views": {
+     "0": {
+      "relight": 0.75,
+      "relight_view": 2
+     },
+     "1": {
+      "relight": 0.75,
+      "relight_view": 3
+     },
+     "2": {
+      "relight": 0.75,
+      "relight_view": 0
+     },
+     "3": {
+      "relight": 0.5,
+      "relight_view": -1
+     }
+    }
+   },
+   "state": "approved",
+   "author": "user",
+   "at": "2026-12-16T06:30:47-06:00",
+   "note": "3DS : 43 réglages",
+   "previous": {
+    "value": {
+     "relight_view": 0,
+     "views": {
+      "0": {
+       "relight": 0.5,
+       "relight_view": 2
+      },
+      "1": {
+       "relight": 0.75,
+       "relight_view": 3
+      },
+      "2": {
+       "relight": 0.5,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T06:30:46-06:00",
+    "note": "3DS : 10 réglages"
+   },
+   "applied": false,
+   "built": true
+  },
+  "weather": {
+   "value": "none",
+   "note": "shipped: rain.inc at Orbonne (scenario byte 2), none at Gariland",
+   "state": "approved",
+   "author": "disc",
+   "at": "2026-11-26",
+   "applied": true,
+   "built": true
+  },
+  "night": {
+   "value": false,
+   "note": "ATTACK.OUT byte 4 of its first battle",
+   "state": "approved",
+   "author": "disc",
+   "at": "2026-11-26",
+   "applied": true,
+   "built": true
+  },
+  "fx_water": {
+   "value": [],
+   "state": "approved",
+   "author": "user",
+   "at": "2026-12-16T16:36:46-06:00",
+   "note": "3DS : page Effets",
+   "previous": {
+    "value": [
+     "27"
+    ],
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T16:29:03-06:00",
+    "note": "3DS : page Effets"
+   },
+   "applied": true,
+   "built": true
+  },
+  "fx_weather": {
+   "value": [],
+   "state": "approved",
+   "author": "user",
+   "at": "2026-12-14T17:52:21-06:00",
+   "note": "3DS : page Effets",
+   "previous": {
+    "value": [
+     {
+      "id": "71",
+      "zone": "all"
+     }
+    ],
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-14T17:11:36-06:00",
+    "note": "3DS : page Effets"
+   },
+   "applied": true,
+   "built": true
+  },
+  "indoor": {
+   "value": false,
+   "note": "guessed from its name (effects.INDOOR)",
    "state": "approved",
    "author": "approved art",
-   "at": "2026-11-26"
+   "at": "2026-11-26",
+   "applied": true,
+   "built": true
   }
  },
- "annotations": [],
+ "annotations": [
+  {
+   "id": 1,
+   "view": "ti:1",
+   "x": 165,
+   "y": 149,
+   "tile": null,
+   "kind": "fix",
+   "text": "Il faut détourer les deux arbres en blanc",
+   "state": "done",
+   "author": "user",
+   "at": "2026-12-10T09:43:14-06:00",
+   "replies": [
+    {
+     "author": "claude",
+     "text": "Proposé dans Décisions (Look : silhouette blanche des décors = les deux arbres). Ici l'arbre est sur un pavé déjà blanc : le liseré blanc ne se voit pas. Si tu veux qu'il ressorte, je peux plutôt proposer un trait noir puis blanc autour de lui : dis-le moi.",
+     "at": "2026-12-10T09:51:18-06:00"
+    },
+    {
+     "author": "claude",
+     "text": "Validé : les deux arbres en silhouette blanche (look outline=1), poussé sur la 3DS.",
+     "at": "2026-12-10T10:02:27-06:00"
+    }
+   ],
+   "context": {
+    "region": true,
+    "pixels": 811,
+    "palettes": [
+     [
+      1,
+      0.52
+     ],
+     [
+      7,
+      0.21
+     ],
+     [
+      2,
+      0.18
+     ],
+     [
+      5,
+      0.05
+     ],
+     [
+      3,
+      0.04
+     ]
+    ],
+    "palette": 1,
+    "tiles": [
+     [
+      6,
+      4
+     ],
+     [
+      6,
+      5
+     ],
+     [
+      7,
+      3
+     ],
+     [
+      7,
+      4
+     ],
+     [
+      7,
+      5
+     ],
+     [
+      8,
+      2
+     ],
+     [
+      8,
+      3
+     ],
+     [
+      8,
+      4
+     ],
+     [
+      8,
+      5
+     ],
+     [
+      9,
+      2
+     ],
+     [
+      9,
+      3
+     ]
+    ],
+    "units": [
+     "Squire_M",
+     "Chemist_M"
+    ]
+   },
+   "region": [
+    [
+     165,
+     165
+    ],
+    [
+     163,
+     163
+    ],
+    [
+     160,
+     161
+    ],
+    [
+     155,
+     155
+    ],
+    [
+     154,
+     153
+    ],
+    [
+     152,
+     152
+    ],
+    [
+     152,
+     148
+    ],
+    [
+     151,
+     143
+    ],
+    [
+     151,
+     140
+    ],
+    [
+     155,
+     138
+    ],
+    [
+     158,
+     135
+    ],
+    [
+     159,
+     131
+    ],
+    [
+     164,
+     134
+    ],
+    [
+     172,
+     137
+    ],
+    [
+     178,
+     143
+    ],
+    [
+     182,
+     149
+    ],
+    [
+     185,
+     154
+    ],
+    [
+     183,
+     156
+    ],
+    [
+     178,
+     158
+    ],
+    [
+     173,
+     159
+    ],
+    [
+     169,
+     159
+    ]
+   ]
+  },
+  {
+   "id": 2,
+   "view": "ti:1",
+   "x": 59,
+   "y": 132,
+   "tile": null,
+   "kind": "fix",
+   "text": "Arrèilles, arbres à détourer en blanc.",
+   "state": "done",
+   "author": "user",
+   "at": "2026-12-10T09:43:50-06:00",
+   "replies": [
+    {
+     "author": "claude",
+     "text": "Proposé dans Décisions (Look : silhouette blanche des décors, outline=1) : un liseré blanc d'un pixel autour de l'arbre sur l'herbe sombre, 41 pixels sur la vue 1. Approuve-la pour qu'elle passe au prochain rip.",
+     "at": "2026-12-10T09:51:19-06:00"
+    },
+    {
+     "author": "claude",
+     "text": "Validé : silhouette blanche, poussée sur la 3DS (4 vues).",
+     "at": "2026-12-10T10:02:27-06:00"
+    }
+   ],
+   "context": {
+    "region": true,
+    "pixels": 1502,
+    "palettes": [
+     [
+      2,
+      0.3
+     ],
+     [
+      3,
+      0.22
+     ],
+     [
+      5,
+      0.14
+     ],
+     [
+      7,
+      0.13
+     ],
+     [
+      13,
+      0.11
+     ]
+    ],
+    "palette": 2,
+    "tiles": [
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      0
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      2,
+      0
+     ],
+     [
+      2,
+      1
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      3,
+      0
+     ],
+     [
+      3,
+      1
+     ]
+    ],
+    "units": [
+     "Squire_M"
+    ]
+   },
+   "region": [
+    [
+     62,
+     147
+    ],
+    [
+     58,
+     145
+    ],
+    [
+     55,
+     145
+    ],
+    [
+     50,
+     143
+    ],
+    [
+     50,
+     140
+    ],
+    [
+     48,
+     135
+    ],
+    [
+     43,
+     129
+    ],
+    [
+     35,
+     120
+    ],
+    [
+     34,
+     118
+    ],
+    [
+     35,
+     116
+    ],
+    [
+     37,
+     112
+    ],
+    [
+     40,
+     110
+    ],
+    [
+     43,
+     108
+    ],
+    [
+     45,
+     107
+    ],
+    [
+     48,
+     107
+    ],
+    [
+     52,
+     108
+    ],
+    [
+     58,
+     110
+    ],
+    [
+     64,
+     113
+    ],
+    [
+     69,
+     116
+    ],
+    [
+     74,
+     122
+    ],
+    [
+     78,
+     128
+    ],
+    [
+     81,
+     134
+    ],
+    [
+     80,
+     140
+    ],
+    [
+     79,
+     143
+    ],
+    [
+     78,
+     146
+    ],
+    [
+     76,
+     150
+    ],
+    [
+     74,
+     152
+    ],
+    [
+     71,
+     152
+    ],
+    [
+     69,
+     153
+    ],
+    [
+     66,
+     153
+    ],
+    [
+     64,
+     152
+    ],
+    [
+     62,
+     151
+    ],
+    [
+     59,
+     149
+    ]
+   ]
+  },
+  {
+   "id": 3,
+   "view": "ti:2",
+   "x": 223,
+   "y": 159,
+   "tile": null,
+   "kind": "fix",
+   "text": "Arbre à détourer.",
+   "state": "open",
+   "author": "user",
+   "at": "2026-12-10T11:50:52-06:00",
+   "replies": [],
+   "context": {
+    "region": true,
+    "pixels": 2046,
+    "palettes": [
+     [
+      5,
+      0.35
+     ],
+     [
+      2,
+      0.21
+     ],
+     [
+      4,
+      0.15
+     ],
+     [
+      3,
+      0.11
+     ],
+     [
+      7,
+      0.09
+     ]
+    ],
+    "palette": 5,
+    "tiles": [
+     [
+      1,
+      0
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      2,
+      0
+     ],
+     [
+      2,
+      1
+     ],
+     [
+      3,
+      0
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      4,
+      0
+     ],
+     [
+      4,
+      1
+     ],
+     [
+      5,
+      1
+     ],
+     [
+      5,
+      3
+     ]
+    ],
+    "units": [
+     "Squire_M"
+    ]
+   },
+   "region": [
+    [
+     231,
+     181
+    ],
+    [
+     231,
+     176
+    ],
+    [
+     227,
+     177
+    ],
+    [
+     219,
+     177
+    ],
+    [
+     210,
+     175
+    ],
+    [
+     204,
+     173
+    ],
+    [
+     202,
+     170
+    ],
+    [
+     200,
+     165
+    ],
+    [
+     199,
+     159
+    ],
+    [
+     199,
+     155
+    ],
+    [
+     201,
+     149
+    ],
+    [
+     204,
+     145
+    ],
+    [
+     207,
+     139
+    ],
+    [
+     210,
+     136
+    ],
+    [
+     214,
+     133
+    ],
+    [
+     219,
+     131
+    ],
+    [
+     225,
+     131
+    ],
+    [
+     231,
+     133
+    ],
+    [
+     238,
+     138
+    ],
+    [
+     243,
+     144
+    ],
+    [
+     246,
+     151
+    ],
+    [
+     248,
+     158
+    ],
+    [
+     248,
+     165
+    ],
+    [
+     243,
+     175
+    ],
+    [
+     240,
+     177
+    ],
+    [
+     236,
+     178
+    ],
+    [
+     230,
+     180
+    ],
+    [
+     227,
+     180
+    ]
+   ]
+  },
+  {
+   "id": 4,
+   "view": "ti:2",
+   "x": 257,
+   "y": 103,
+   "tile": null,
+   "kind": "fix",
+   "text": "Pour détourer.",
+   "state": "open",
+   "author": "user",
+   "at": "2026-12-10T11:51:04-06:00",
+   "replies": [],
+   "context": {
+    "region": true,
+    "pixels": 2526,
+    "palettes": [
+     [
+      1,
+      0.3
+     ],
+     [
+      5,
+      0.25
+     ],
+     [
+      2,
+      0.21
+     ],
+     [
+      3,
+      0.11
+     ],
+     [
+      7,
+      0.1
+     ]
+    ],
+    "palette": 1,
+    "tiles": [
+     [
+      7,
+      2
+     ],
+     [
+      7,
+      3
+     ],
+     [
+      7,
+      4
+     ],
+     [
+      8,
+      2
+     ],
+     [
+      8,
+      3
+     ],
+     [
+      8,
+      4
+     ],
+     [
+      8,
+      5
+     ],
+     [
+      8,
+      6
+     ],
+     [
+      9,
+      2
+     ],
+     [
+      9,
+      3
+     ],
+     [
+      9,
+      4
+     ],
+     [
+      9,
+      6
+     ]
+    ],
+    "units": [
+     "Chemist_M"
+    ]
+   },
+   "region": [
+    [
+     261,
+     129
+    ],
+    [
+     258,
+     128
+    ],
+    [
+     254,
+     127
+    ],
+    [
+     246,
+     122
+    ],
+    [
+     237,
+     114
+    ],
+    [
+     231,
+     107
+    ],
+    [
+     228,
+     102
+    ],
+    [
+     228,
+     96
+    ],
+    [
+     229,
+     89
+    ],
+    [
+     233,
+     82
+    ],
+    [
+     239,
+     76
+    ],
+    [
+     247,
+     72
+    ],
+    [
+     254,
+     72
+    ],
+    [
+     261,
+     74
+    ],
+    [
+     269,
+     78
+    ],
+    [
+     277,
+     85
+    ],
+    [
+     281,
+     91
+    ],
+    [
+     283,
+     97
+    ],
+    [
+     283,
+     105
+    ],
+    [
+     282,
+     111
+    ],
+    [
+     279,
+     116
+    ],
+    [
+     273,
+     121
+    ],
+    [
+     268,
+     124
+    ],
+    [
+     263,
+     125
+    ],
+    [
+     260,
+     125
+    ]
+   ]
+  }
+ ],
  "units": [
   {
    "name": "Delita",
@@ -163,5 +1117,1656 @@
    "at": "2026-12-09T10:59:35-06:00",
    "author": "claude"
   }
+ },
+ "looks": [
+  {
+   "name": "Maisons texturées, vue 2 maîtresse",
+   "params": {
+    "contrast": 1.25,
+    "offsets": {
+     "13": 1,
+     "3": 1
+    },
+    "shadow": 1.0,
+    "matter": 0.5,
+    "crisp": 1.0,
+    "fold": 2,
+    "relight": 1.0,
+    "relight_view": 2
+   },
+   "note": "Le moins de murs noirs : 39 % (vue 2 à 100 %), façades et pavés texturés, herbe foncée ; dessous noir, eau en ",
+   "author": "claude"
+  },
+  {
+   "name": "Toits noirs, vue 1 maîtresse",
+   "params": {
+    "contrast": 1.05,
+    "brightness": -1.0,
+    "offsets": {
+     "12": 1,
+     "13": 1,
+     "3": 1
+    },
+    "colour": -1.0,
+    "matter": 0.5,
+    "crisp": 1.0,
+    "fold": 1,
+    "relight": 1.0,
+    "relight_view": 1
+   },
+   "note": "Mieux noté (4,84) : toits en noir plein, plis fins ; 43 % de murs noirs.",
+   "author": "claude"
+  },
+  {
+   "name": "C2 + herbe foncée, éclairage égalisé",
+   "params": {
+    "offsets": {
+     "13": 1,
+     "3": 1
+    },
+    "relight": 1.0
+   },
+   "note": "Ton C2 de base, herbe un cran plus foncée, murs égalisés par orientation à 100 % (42 % de murs noirs).",
+   "author": "claude"
+  },
+  {
+   "name": "C2 de base",
+   "params": {},
+   "note": "le C2 par défaut, toujours proposé",
+   "author": "claude"
+  }
+ ],
+ "duel": {
+  "id": 404540376,
+  "cands": [
+   {
+    "name": "Maisons texturées, herbe foncée",
+    "params": {
+     "contrast": 1.25,
+     "offsets": {
+      "3": 1,
+      "13": 1
+     },
+     "shadow": 1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "seams": 3,
+     "volumes": 2,
+     "fold": 2
+    }
+   },
+   {
+    "name": "Toits noirs, plis fins",
+    "params": {
+     "contrast": 1.05,
+     "brightness": -1.0,
+     "offsets": {
+      "3": 1,
+      "13": 1,
+      "12": 1
+     },
+     "colour": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "seams": 3,
+     "volumes": 2,
+     "fold": 1
+    }
+   },
+   {
+    "name": "C2 + volumes, herbe foncée",
+    "params": {
+     "offsets": {
+      "13": 1,
+      "3": 1
+     },
+     "volumes": 2
+    }
+   },
+   {
+    "name": "C2 de base",
+    "params": {}
+   }
+  ],
+  "rounds": [
+   {
+    "a": 1,
+    "b": 2,
+    "rot": 1,
+    "left": 1
+   },
+   {
+    "a": 0,
+    "b": 3,
+    "rot": 0,
+    "left": 0
+   },
+   {
+    "a": 0,
+    "b": 1,
+    "rot": 0,
+    "left": 1
+   },
+   {
+    "a": 0,
+    "b": 2,
+    "rot": 3,
+    "left": 0
+   },
+   {
+    "a": 0,
+    "b": 1,
+    "rot": 2,
+    "left": 0
+   },
+   {
+    "a": 0,
+    "b": 3,
+    "rot": 2,
+    "left": 0
+   },
+   {
+    "a": 1,
+    "b": 3,
+    "rot": 2,
+    "left": 1
+   },
+   {
+    "a": 2,
+    "b": 3,
+    "rot": 1,
+    "left": 2
+   },
+   {
+    "a": 0,
+    "b": 2,
+    "rot": 1,
+    "left": 2
+   },
+   {
+    "a": 1,
+    "b": 2,
+    "rot": 3,
+    "left": 2
+   },
+   {
+    "a": 1,
+    "b": 3,
+    "rot": 0,
+    "left": 1
+   },
+   {
+    "a": 2,
+    "b": 3,
+    "rot": 3,
+    "left": 2
+   }
+  ],
+  "votes": [],
+  "started": "2026-12-10T09:44:30-06:00",
+  "author": "claude",
+  "done": null
+ },
+ "undo": [
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:31-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:31-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "scales-light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:31-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "scales-dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:31-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:31-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:32-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "scales-dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:31-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:32-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:32-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:36-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:32-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:36-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:36-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:36-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:36-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:36-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:36-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:36-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:36-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:36-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:36-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:36-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:36-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "scales-light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:36-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:36-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:37-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "scales-light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:36-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "scales-dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:37-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:37-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:41-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "scales-dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:37-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:41-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:41-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "scales-light",
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-11T06:10:08-06:00",
+    "note": "écailles de Lenalia, motif constant (blanc, écailles gris clair), comme partout (toi, 2026-12-11)"
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:58:41-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:03:54-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "scales-light",
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-11T06:10:08-06:00",
+    "note": "écailles de Lenalia, motif constant (blanc, écailles gris clair), comme partout (toi, 2026-12-11)"
+   },
+   "after": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:03:54-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:03:54-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:03:54-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:03:54-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "scales-light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:03:54-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:03:54-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:06-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "scales-light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:03:54-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "scales-dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:06-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:06-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:19-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "scales-dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:06-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:19-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:19-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:20-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:19-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:20-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:20-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:23-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:20-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "scales-light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:23-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:23-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:27-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "scales-light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:23-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "scales-light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:27-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:27-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:47-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "scales-light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:27-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "scales-dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:47-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:47-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:51-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "scales-dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:47-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T08:04:51-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {},
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:57:54-06:00",
+    "note": "3DS : look proposé « C2 de base »"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.85
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-14T16:50:19-06:00",
+    "note": "3DS : 2 réglages"
+   }
+  },
+  {
+   "key": "fx_water",
+   "before": {
+    "value": [],
+    "state": "approved",
+    "author": "approved art",
+    "at": "2026-11-26",
+    "note": "no effect: the Eau menu (studio/effects.py)"
+   },
+   "after": {
+    "value": [
+     "54",
+     "55b"
+    ],
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-14T17:01:20-06:00",
+    "note": "3DS : page Effets"
+   }
+  },
+  {
+   "key": "fx_weather",
+   "before": {
+    "value": [],
+    "state": "approved",
+    "author": "approved art",
+    "at": "2026-11-26",
+    "note": "no effect: the Météo menu (studio/effects.py)"
+   },
+   "after": {
+    "value": [
+     {
+      "id": "69",
+      "tiles": [
+       [
+        1,
+        13
+       ],
+       [
+        3,
+        2
+       ],
+       [
+        2,
+        6
+       ]
+      ]
+     },
+     {
+      "id": "72",
+      "tiles": [
+       [
+        1,
+        13
+       ],
+       [
+        3,
+        2
+       ],
+       [
+        2,
+        6
+       ]
+      ]
+     }
+    ],
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-14T17:01:20-06:00",
+    "note": "3DS : page Effets"
+   }
+  },
+  {
+   "key": "fx_water",
+   "before": {
+    "value": [
+     "54",
+     "55b"
+    ],
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-14T17:01:20-06:00",
+    "note": "3DS : page Effets"
+   },
+   "after": {
+    "value": [
+     "4"
+    ],
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-14T17:11:36-06:00",
+    "note": "3DS : page Effets"
+   }
+  },
+  {
+   "key": "fx_weather",
+   "before": {
+    "value": [
+     {
+      "id": "69",
+      "tiles": [
+       [
+        1,
+        13
+       ],
+       [
+        3,
+        2
+       ],
+       [
+        2,
+        6
+       ]
+      ]
+     },
+     {
+      "id": "72",
+      "tiles": [
+       [
+        1,
+        13
+       ],
+       [
+        3,
+        2
+       ],
+       [
+        2,
+        6
+       ]
+      ]
+     }
+    ],
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-14T17:01:20-06:00",
+    "note": "3DS : page Effets"
+   },
+   "after": {
+    "value": [
+     {
+      "id": "71",
+      "zone": "all"
+     }
+    ],
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-14T17:11:36-06:00",
+    "note": "3DS : page Effets"
+   }
+  },
+  {
+   "key": "fx_water",
+   "before": {
+    "value": [
+     "4"
+    ],
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-14T17:11:36-06:00",
+    "note": "3DS : page Effets"
+   },
+   "after": {
+    "value": [
+     "5b"
+    ],
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-14T17:52:21-06:00",
+    "note": "3DS : page Effets"
+   }
+  },
+  {
+   "key": "fx_weather",
+   "before": {
+    "value": [
+     {
+      "id": "71",
+      "zone": "all"
+     }
+    ],
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-14T17:11:36-06:00",
+    "note": "3DS : page Effets"
+   },
+   "after": {
+    "value": [],
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-14T17:52:21-06:00",
+    "note": "3DS : page Effets"
+   }
+  },
+  {
+   "key": "fx_water",
+   "before": {
+    "value": [
+     "5b"
+    ],
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-14T17:52:21-06:00",
+    "note": "3DS : page Effets"
+   },
+   "after": {
+    "value": [],
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-15T19:06:05-06:00",
+    "note": "3DS : page Effets"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.85
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-14T16:50:19-06:00",
+    "note": "3DS : 2 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.95
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T06:21:53-06:00",
+    "note": "3DS : réglage"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.95
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T06:21:53-06:00",
+    "note": "3DS : réglage"
+   },
+   "after": {
+    "value": {
+     "seams": 2
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T06:30:46-06:00",
+    "note": "3DS : 8 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "seams": 2
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T06:30:46-06:00",
+    "note": "3DS : 8 réglages"
+   },
+   "after": {
+    "value": {
+     "relight_view": 0,
+     "views": {
+      "0": {
+       "relight": 0.5,
+       "relight_view": 1
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T06:30:46-06:00",
+    "note": "3DS : 51 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "relight_view": 0,
+     "views": {
+      "0": {
+       "relight": 0.5,
+       "relight_view": 1
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T06:30:46-06:00",
+    "note": "3DS : 51 réglages"
+   },
+   "after": {
+    "value": {
+     "relight_view": 0,
+     "views": {
+      "0": {
+       "relight": 0.5,
+       "relight_view": 2
+      },
+      "1": {
+       "relight": 0.75,
+       "relight_view": 3
+      },
+      "2": {
+       "relight": 0.5,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T06:30:46-06:00",
+    "note": "3DS : 10 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "relight_view": 0,
+     "views": {
+      "0": {
+       "relight": 0.5,
+       "relight_view": 2
+      },
+      "1": {
+       "relight": 0.75,
+       "relight_view": 3
+      },
+      "2": {
+       "relight": 0.5,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T06:30:46-06:00",
+    "note": "3DS : 10 réglages"
+   },
+   "after": {
+    "value": {
+     "relight_view": 0,
+     "views": {
+      "0": {
+       "relight": 0.75,
+       "relight_view": 2
+      },
+      "1": {
+       "relight": 0.75,
+       "relight_view": 3
+      },
+      "2": {
+       "relight": 0.75,
+       "relight_view": 0
+      },
+      "3": {
+       "relight": 0.5,
+       "relight_view": -1
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T06:30:47-06:00",
+    "note": "3DS : 43 réglages"
+   }
+  },
+  {
+   "key": "fx_water",
+   "before": {
+    "value": [],
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-15T19:06:05-06:00",
+    "note": "3DS : page Effets"
+   },
+   "after": {
+    "value": [
+     "27"
+    ],
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T16:29:03-06:00",
+    "note": "3DS : page Effets"
+   }
+  },
+  {
+   "key": "fx_water",
+   "before": {
+    "value": [
+     "27"
+    ],
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T16:29:03-06:00",
+    "note": "3DS : page Effets"
+   },
+   "after": {
+    "value": [],
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T16:36:46-06:00",
+    "note": "3DS : page Effets"
+   }
+  }
+ ],
+ "redo": [],
+ "asks": [
+  {
+   "id": 1,
+   "what": "looks",
+   "note": null,
+   "author": "user",
+   "at": "2026-12-11T05:57:29-06:00",
+   "state": "done",
+   "done_at": "2026-12-11T06:10:50-06:00",
+   "done_by": "claude"
+  }
+ ],
+ "fx_proposals": [
+  {
+   "name": "Tirage 51",
+   "water": [
+    "4",
+    "54"
+   ],
+   "weather": [
+    {
+     "id": "68b",
+     "tiles": [
+      [
+       1,
+       13
+      ],
+      [
+       3,
+       2
+      ],
+      [
+       2,
+       6
+      ]
+     ]
+    }
+   ],
+   "cycles": 69999,
+   "note": "beau temps : dalles englouties, punaises d'eau, corbeaux (3 cases) ; scroll dégradé ; ~70k cycles par image (budget 77k)",
+   "author": "auto"
+  },
+  {
+   "name": "Tirage 52",
+   "water": [],
+   "weather": [
+    {
+     "id": "65",
+     "zone": "all"
+    },
+    {
+     "id": "65b",
+     "zone": "all"
+    },
+    {
+     "id": "73",
+     "tiles": [
+      [
+       2,
+       6
+      ]
+     ]
+    }
+   ],
+   "cycles": 73000,
+   "note": "beau temps : ondes sous les pas (tout le sol), poussière sous les pas (tout le sol), ressac au port (1 case) ; scroll dégradé ; ~73k cycles par image (budget 77k)",
+   "author": "auto"
+  },
+  {
+   "name": "Tirage 53",
+   "water": [
+    "11"
+   ],
+   "weather": [
+    {
+     "id": "62b",
+     "zone": "all"
+    },
+    {
+     "id": "65",
+     "zone": "all"
+    },
+    {
+     "id": "65b",
+     "zone": "all"
+    }
+   ],
+   "cycles": 76798,
+   "note": "beau temps : écailles + galets, vol d'oiseaux et ombres (toute la carte), ondes sous les pas (tout le sol), poussière sous les pas (tout le sol) ; scroll dégradé ; ~77k cycles par image (budget 77k)",
+   "author": "auto"
+  },
+  {
+   "name": "Tirage 54",
+   "water": [
+    "30",
+    "9b"
+   ],
+   "weather": [],
+   "cycles": 31000,
+   "note": "beau temps : profondeur + galets, ronds lents ; scroll dégradé ; ~31k cycles par image (budget 77k)",
+   "author": "auto"
+  },
+  {
+   "name": "Tirage 55",
+   "water": [
+    "9c"
+   ],
+   "weather": [
+    {
+     "id": "62",
+     "zone": "all"
+    }
+   ],
+   "cycles": 43010,
+   "note": "beau temps : ronds lents et rares, vol d'oiseaux (toute la carte) ; scroll dégradé ; ~43k cycles par image (budget 77k)",
+   "author": "auto"
+  }
+ ],
+ "fx_draw": {
+  "weather": "clear",
+  "seed": 10,
+  "scroll": null,
+  "moment": null
+ },
+ "built": {
+  "at": "2026-12-16T16:38:04-06:00",
+  "author": "user",
+  "scene": {
+   "sc_top": 16,
+   "sc_h": 202
+  },
+  "decisions": {
+   "underside": "keep",
+   "orientations": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "water": "still",
+   "water_tone": "light",
+   "crop": null,
+   "props_dropped": [],
+   "look": {
+    "relight_view": 0,
+    "views": {
+     "0": {
+      "relight": 0.75,
+      "relight_view": 2
+     },
+     "1": {
+      "relight": 0.75,
+      "relight_view": 3
+     },
+     "2": {
+      "relight": 0.75,
+      "relight_view": 0
+     },
+     "3": {
+      "relight": 0.5,
+      "relight_view": -1
+     }
+    }
+   },
+   "weather": "none",
+   "night": false,
+   "indoor": false,
+   "fx_water": [],
+   "fx_weather": []
+  },
+  "dir": "games/fft/x/studio/build/022",
+  "depth": [
+   17088,
+   17448,
+   18304,
+   16968
+  ],
+  "bytes": [
+   11334,
+   11870,
+   12408,
+   11049
+  ],
+  "worst": 18304,
+  "spare": 216,
+  "archive": 46661,
+  "same_as_shipped": [
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "trial": {
+  "at": "2026-12-16T16:37:52-06:00",
+  "author": "user",
+  "dir": "games/fft/x/studio/trial/022",
+  "roster": [
+   {
+    "x": 0,
+    "z": 0,
+    "team": "G"
+   },
+   {
+    "x": 9,
+    "z": 14,
+    "team": "E"
+   },
+   {
+    "x": 8,
+    "z": 14,
+    "team": "E"
+   },
+   {
+    "x": 7,
+    "z": 14,
+    "team": "E"
+   },
+   {
+    "x": 6,
+    "z": 14,
+    "team": "E"
+   },
+   {
+    "x": 5,
+    "z": 14,
+    "team": "E"
+   },
+   {
+    "x": 1,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 3,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 4,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 5,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 6,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 4,
+    "z": 14,
+    "team": "E"
+   }
+  ],
+  "tiles": [
+   10,
+   15
+  ],
+  "depth": [
+   17088,
+   17448,
+   18304,
+   16968
+  ],
+  "sizes": {
+   "real": {
+    "views": 46661,
+    "map_data": 13780,
+    "kept": 4,
+    "total": 60441
+   },
+   "estimate": {
+    "r4_views": 70801,
+    "ra_ratio": 0.5045,
+    "views": 35718,
+    "map_data": 8071,
+    "total": 43789,
+    "source": "games/fft/campaign/PACK1_INVENTORY.md"
+   },
+   "delta": {
+    "views": 10943,
+    "map_data": 5709,
+    "total": 16652
+   },
+   "delta_pct": 38.0
+  },
+  "natives": {
+   "water": "still",
+   "tone": "light",
+   "weather": "none",
+   "glints": [
+    476,
+    480,
+    596,
+    452
+   ],
+   "rain": false,
+   "has_water": true,
+   "missing": [],
+   "fails": []
+  },
+  "keep": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "package": {
+   "chapter_bytes": 157649,
+   "installed_archive_bytes": 1069244,
+   "headroom": 1499684
+  },
+  "ti3ds": {
+   "walk_events": [],
+   "start": {
+    "free": 338,
+    "max_block": 326
+   },
+   "state": "/home/samuelcoz/workspace/ti/.claude/worktrees/fft-tiemu-performance-078f18/games/fft/x/studio/trial/022/ti3ds/ram-18a026e4f23f-0.t3s",
+   "play": {
+    "end": "",
+    "emulated_s": 20.0,
+    "load": {
+     "frames": 481,
+     "fps": 24.09,
+     "busy_max": 1546020,
+     "period_max": 1546020,
+     "dropped": 30,
+     "over_budget": 464
+    },
+    "heap": {
+     "ok": true,
+     "blocks": 76,
+     "free": 338,
+     "max_block": 326,
+     "min_free": 338,
+     "min_max_block": 326
+    },
+    "stalled_turns": 0,
+    "events": []
+   },
+   "rotations": {
+    "units": [
+     {
+      "team": "G",
+      "x": 0,
+      "z": 0
+     },
+     {
+      "team": "E",
+      "x": 9,
+      "z": 14
+     },
+     {
+      "team": "E",
+      "x": 8,
+      "z": 14
+     },
+     {
+      "team": "E",
+      "x": 7,
+      "z": 14
+     },
+     {
+      "team": "E",
+      "x": 6,
+      "z": 14
+     },
+     {
+      "team": "E",
+      "x": 5,
+      "z": 14
+     },
+     {
+      "team": "P",
+      "x": 1,
+      "z": 0
+     },
+     {
+      "team": "P",
+      "x": 3,
+      "z": 0
+     },
+     {
+      "team": "P",
+      "x": 4,
+      "z": 0
+     },
+     {
+      "team": "P",
+      "x": 5,
+      "z": 0
+     },
+     {
+      "team": "P",
+      "x": 6,
+      "z": 0
+     },
+     {
+      "team": "E",
+      "x": 4,
+      "z": 14
+     }
+    ],
+    "rot": [
+     0,
+     1,
+     2,
+     3,
+     0
+    ],
+    "events": []
+   }
+  },
+  "fails": [],
+  "seconds": 28,
+  "passed": true,
+  "lines": [
+   "taille : 60441 o (vues 46661 + données 13780) ; estimée 43789 o (vues 35718 + données 8071), +16652 o (+38.0 %)",
+   "tas : 338 libres au départ (bloc 326), plus petit bloc en jeu 326",
+   "jeu : 20.0 s, en cours, 24.09 fps, 30 images perdues ; orientations [0, 1, 2, 3, 0]",
+   "animations natives : reflets still (476/480/596/452 par vue)",
+   "essai réussi en 28 s"
+  ],
+  "headline": "✓ 28 s · 59.0 Ko (+38 %) · 4 orientations"
  }
 }

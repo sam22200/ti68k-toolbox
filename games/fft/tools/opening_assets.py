@@ -181,9 +181,11 @@ def map_assets(disc,files,number,prefix,chapel=False):
     assert not any(t[11] and t[9] for t in tiles),'Orbonne: its water is never walked (no immersion, no wading)'
     (OUT/'tiles.bin').write_bytes(bytes(v for t in tiles for v in t))
     (OUT/'map.h').write_text('// Local disc-generated; never committed.\n#define MAP_W %d\n#define MAP_H %d\n'%(nx,nz))
-    from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(4) as ex:
-        for rot,data in enumerate(ex.map(extract.pack_view,raw)):(OUT/('ffov%d.bin'%rot)).write_bytes(data)
+    # Orbonne's views: its Studio record's approved look (record_views.py, user 2026-12-18),
+    # in a process of its own (the Studio sets extract's map); the extraction above still
+    # gives the tiles, the glints and the chapel
+    import subprocess
+    subprocess.run([sys.executable,HERE/'tools/record_views.py','56',str(OUT/'ffov')],check=True)
     return tiles,(nx,nz)
 
 def source_title(disc,files):
