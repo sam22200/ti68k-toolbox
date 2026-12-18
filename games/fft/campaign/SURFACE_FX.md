@@ -678,13 +678,17 @@ it shows is what ships:
   effect and show no zone;
 - the baked effects (2, 4, 8, 30) draw nothing on screen: their look is in the map's views.
 
-**A water layer replaces the glints** (user 2026-12-14: the basic water animation was always
-there): a bottom or a surface in the set (`SURF_LAYER`, generated in `surface_ids.h` from
-`effects.CAT`: 31 of the 57 water effects) leaves the map's glints out of the frame
-(`surface.inc surf_dark`, the night water's existing path), ~39k a frame given back; the
-points (fish, rings, leaves...) keep them. The Studio lists the glints as an Eau choice of
-their own, « Reflets de base » (`tds.BASE_FX`, id `base`, never a catalogue number):
-choosing them takes the layers off, and a layer takes them off. Without a layer they can be
+**An effect drawn on plain water takes the glints off** (user 2026-12-18, replacing the
+2026-12-14 rule "a water layer replaces the glints"): the water mock-ups the user rated put
+most effects over the glints, the bottoms (pebbles, scales, depth) included, and a few on
+plain water (rings, sparkles, star glints, rain, bubbles, steam, smoke, hot spring; the
+caustics, the marsh and the slabs too). `effects.GLINTLESS` lists them, `SURF_NOGLINT` in
+`surface_ids.h` is generated from it, and a set holding one leaves the map's glints out of
+the frame (`surface.inc surf_dark`). The glints themselves are half the old lattice (one
+even column in 16, the mock-ups' density, `fft.c make_glints`). The Studio lists the glints
+as an Eau choice of their own, « Reflets de base » (`tds.BASE_FX`, id `base`, never a
+catalogue number): choosing them takes the plain-water effects off, and one of those takes
+them off. Otherwise they can be
 taken off too (decision `fx_base` False, user 2026-12-16: « Vider » took everything but
 them): `trial.route` then ships the DRY water block, so the map has no glints at all.
 
@@ -1051,7 +1055,8 @@ latencies move 1-2 frames between runs of one build. The user kept 77k and accep
 The user: "un coeur peut tourner dans minimum un 2x2 ... 4x4 on peut monter a deux coeurs ...
 6*6 ca peut monter a trois coeurs ... (mais pas 1*9 car cest un canal)". A **core** is an
 effect that needs open water: 57, 17, 10f, 12, 28c, 28d, 55, 36, 36b, 24d, 24e, 18
-(`effects.CORE`). For 17, 10f and 18 only the moon's column and 18's points are the core:
+(`effects.CORE`; today 55, 36, 36b, 24d, 24e and, since 2026-12-18, the agitated mirror 29c:
+"pas onduler sur les canaux", the rows of the wide tiles only, `fx_core_ripple`). For 17, 10f and 18 only the moon's column and 18's points are the core:
 their dark water and offset lines stay on every water tile.
 
 - **Wide tile**: a water tile inside a 2x2 of water. The wide tiles group into stretches

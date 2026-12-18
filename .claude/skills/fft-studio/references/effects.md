@@ -21,6 +21,10 @@ one at the limits).
   `CORE_ONLY` effect from the pool on a map whose stretches are too small (the sun needs
   9), and `fxpick.pick(cores=)` caps the cores of a set. Details: `SURFACE_FX.md`
   "Wide water: the cores".
+- **Mirrors** 29, 29b, 29c (`effects.MIRRORS`, `mirrored()`): choosing one bakes the shore's
+  reflection into the views (`look.water_mirror` in `build.planes`; `build.MIRROR` forces it
+  for a preview); the battle only ripples it. 29c is a core (2x2 water rows only). `fxprev`
+  films a mirrored route of its own (`ti-miroir`, key suffix `-miroir`).
 - **Eau** (`fx_water`, effect ids) and **Météo** (`fx_weather`, `{id, zone}` with zone
   all / low / high, or `{id, tiles}` for chimney smoke): the terrain effects are weather,
   and they are placed in a zone, not spread everywhere. The Météo menu also holds the
@@ -32,8 +36,11 @@ one at the limits).
   160x100 window of its four views against the bench's reference screen; a 'fixed' one is
   a particle count; a 'spot' one is per chimney. The shipped glints are not counted: the
   measured battle (`COMBAT_FX.md`) already pays them.
-- The glints (`base`, « Reflets de base ») are a choice too: a water layer replaces them,
-  and without one they can be taken off (decision `fx_base` False, user 2026-12-16: Vider
+- The glints (`base`, « Reflets de base ») are a choice too: an effect drawn on plain water
+  (`effects.GLINTLESS`, user 2026-12-18: rings, sparkles, star glints, rain, bubbles, steam,
+  smoke, the hot spring, the caustics, the marsh, the slabs) takes them off; every other one,
+  the bottoms included, plays over them (the water mock-ups' bases, `x/studio-review/water10`).
+  Otherwise they can be taken off (decision `fx_base` False, user 2026-12-16: Vider
   takes them with the rest); `trial.route` then ships the DRY water block, `fx.txt` and
   the web follow `tds.base_on`.
 - The preview of a choice is the engine's own film (`studio/fxprev.py`, `tools/ti3ds/src/
