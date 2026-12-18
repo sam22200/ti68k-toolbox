@@ -140,10 +140,6 @@ original-function oracle for 0x4E and its area/line shapes.
   PS1 paints inside water tiles keep the look (`look.water_stones`); the battle's plane still
   covers whole tiles (white effects cross white sand unseen). Fovoham's 5b was invisible
   white on the scales' white base: `campaign/x/qa/flatwater/`.
-- **A baked bottom instead** (user 2026-12-18): `water_tone` galets / dalles / sable / paves /
-  mosaique (`studio/bottoms.py`), in the views at rip time (0 cycles), without white or black
-  so the effects keep both. `studio/fxsee.py` films each water effect over the baked view and
-  takes the ones keeping under 50 % of their flat-water pixels out of that map's draw.
 - **Shape**: `MOD_SURF` (32) base + parts. The base (4,562 bytes in the heap; its setup
   runs in the zone) and per-effect parts in archived banks `ffsurf1` 64,676 + `ffsurf2`
   13,310 (core); base image 7,882; core total **85,868 bytes** (user ceiling 100 KB). One
@@ -163,7 +159,7 @@ original-function oracle for 0x4E and its area/line shapes.
   read-only "Effects shown: N" row (inverted): ENTER lists the battle's weather, night,
   original rain and each effect by its Studio name (3DS report b4c9d6a4, 2026-12-17).
   The DEBUG page's Surface row forces any effect.
-  **Cores** (2026-12-16): the effects needing open water (frog, fish, hot springs...)
+  **Cores** (2026-12-16): the effects needing open water (frog, fish, hot springs, 29c...)
   draw on wide tiles only (inside a 2x2 of water). A map carries 1 core
   per stretch of 4 wide tiles, 2 from 16, 3 from 36. A map without a 2x2
   draws no core-only effect (SURFACE_FX.md "Wide water: the cores").
@@ -180,10 +176,22 @@ original-function oracle for 0x4E and its area/line shapes.
   Then (2026-12-18, "tous les effets qui dépopent pendant un pan, vire-les"; "le vent,
   désactive-le") every effect a pan hid: the wind 45, 47, 47b, 47c, the mists 38, 39, 40,
   46, the golden dust 42, the heat haze 43 and the falls 59c, 59e. The zone plane and the
-  falls code are compiled out (`SURF_HAS_ZONE`, `SURF_HAS_FALLS` 0). Then the rippling
-  shore 29 and 29b and their five water sets (2026-12-18: a mirror carrying the map's old
-  water texture was tried on Zirekile and found ugly, "vire-les"); `k_rowshift` stays for
-  44. Catalogue: 51 (32 water, 19 weather).
+  falls code are compiled out (`SURF_HAS_ZONE`, `SURF_HAS_FALLS` 0). The rippling shore
+  29 and 29b went the same day (a mirror carrying the map's old water texture, ugly on
+  Zirekile) and came back as **baked mirrors** (below). Catalogue: 54 (35 water, 19 weather).
+- **Mirrors** (2026-12-18, "le miroir cuit sur Gariland et Orbonne"): choosing 29, 29b or
+  29c (`effects.MIRRORS`) bakes the shore's reflection into the map's views at build time
+  (`look.water_mirror`, `build.planes`): 22 rows down from each wet run's top, the source
+  row's tone (dark on a light/dark checker), half faded past 16. Static, on every water
+  tile (canals too), per map, not dynamic. The battle only ripples it (`k_rowshift`, a row
+  shifted 1 px at its sine's crests): 29 calm and 29b discreet on the top 22 wet rows
+  (18.7k, 14.2k a still frame on Gariland), **29c agitated** a core: the rows of the 2x2
+  water only (`fx_core_ripple`, the wide tiles' rows merged into at most 8 runs; a canal
+  crossing those rows ripples with them; a second plane would cost ~2 KB of RAM), twice as
+  fast, 25.3k still / 78.3k panning (every wet row: 46.8k / 98.5k). 29 and 29c top the
+  rated water list. The Studio's preview films a mirrored route of its own
+  (`fxprev.route(mirror=True)`, `x/fxprev/NNN/ti-miroir`); the 3DS preview push does not
+  bake it yet.
 - **Budgets**: every effect is 68000 asm; measured in the battle (2026-12-16) most cost 5-88k
   on Gariland, 67 201k (its spot cells price it). Drawn
   as optional work from `W->left`; held while a plate/menu is being made or the view
@@ -208,7 +216,12 @@ original-function oracle for 0x4E and its area/line shapes.
   ~24-27 Gariland / ~23-26 Finath. RAM at Gariland: 81 of 87 run alone (2026-12-14; out:
   the 4 baked bottoms and the falls 59c/59e on a map without falls); free at start 13,112
   (Orbonne 14,112).
-- A water layer replaces the map's glints (`SURF_LAYER`, ~39k a frame given back); 77
+- The glints are half the old lattice (one even column in 16, `fft.c make_glints`, user
+  2026-12-18: the water mock-ups' density). An effect drawn on plain water takes them off
+  (`SURF_NOGLINT`, `effects.GLINTLESS`: rings, sparkles, star glints, rain, bubbles, steam,
+  smoke, hot spring, caustics, marsh, slabs); the others, the bottoms included, play over
+  them. Orbonne's depth-four pools are not walked (`extract.deep_pool`), so their glints sit
+  on the surface; 77
   "straight rain" is the core's
   `rain.inc` (24 drops, 6k asm); 74 was removed (2026-12-15).
 - **Checks**: `fx-pan-test` (~22 s: every effect alone and every drawn set draws on every

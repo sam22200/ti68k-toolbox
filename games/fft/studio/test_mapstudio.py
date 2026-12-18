@@ -22,7 +22,6 @@ import catalog as cat    # noqa: E402
 import mapstudio as ms   # noqa: E402
 import look   # noqa: E402
 import tds               # noqa: E402
-import fxsee             # noqa: E402
 
 
 class Console:
@@ -144,8 +143,15 @@ def main():
         c = fx.cost(g, ['1'], [dict(id='49', zone='high'), dict(id='52b', tiles=[[1, 13], [3, 2]])])
         assert [x['cycles'] for x in c['lines']] == [66400, 47358, 22074], 'a placed effect whole, smoke per chimney'
         assert fx.cost(g, ['1'], [], animated=False)['total'] == 0, 'still water: water effects cost nothing'
-        rec = ms.record(g)                       # 072 on 2026-12-18: an approved set naming a removed effect
-        rec['decisions']['fx_water'] = dict(value=['29', '15'], state='approved', author='user')
+        ms.decide(g, 'fx_water', ['1'], 'user')  # a water effect on a map with no water decided (076,
+        real_cost, fx.cost = fx.cost, lambda *a, **k: dict(real_cost(*a, **k), lines=[], total=0, mean=0, level='ok')
+        try:                                     # 2026-12-18): no line to cut, the verdict still made
+            assert ms.verdict(g)['fx']['lines'] == []
+        finally:
+            fx.cost = real_cost
+        ms.decide(g, 'fx_water', [], 'user')
+        rec = ms.record(g)                       # an approved set naming a removed effect (the wind 45; 072 on 2026-12-18 named 29, back since)
+        rec['decisions']['fx_water'] = dict(value=['45', '15'], state='approved', author='user')
         ms.save(rec)
         assert ms.decision(g, 'fx_water') == ['15'] and ms.verdict(g)['fx'], 'a removed effect: the rest of its set'
         ms.decide(g, 'fx_water', ['15', '24d'], 'user')                       # 30k + 31k (TI-measured)
@@ -424,20 +430,13 @@ def main():
         assert {i for d in fx.excluded(22).values() for i in d} == fx.unsuited(22, True) \
             and {'1', '4', '70'} <= {i for d in fx.excluded(22).values() for i in d}, \
             'the selector marks exactly what the draw leaves out (Gariland: scales, slabs, banners)'
-        rec = ms.record(22)                   # a bottom's pass: hidden only while its tone holds
-        rec['fxsee'] = dict(tone='dalles', threshold=.5, scores={'9': [30, 100]}, hidden=['9'])
-        ms.save(rec)
-        assert fxsee.hidden(22) == {} and '9' not in fx.unsuited(22, True), 'another tone: nothing hidden'
-        ms.decide(22, 'water_tone', 'dalles', 'user')
-        assert fxsee.hidden(22) == {'9': .3} and '9' in fx.unsuited(22, True) \
-            and 'masqué par le fond (30 % visible)' in fx.excluded(22)['fx_water']['9'], 'the bottom hides 9 on 22'
-        ms.undo(22)
         C = [x.split('\t') for x in fxt if x[0] == 'C']
         assert [c[1] for c in C] == [x['name'] for x in fx.catalogue()['combos']], 'a tile per duo or trio, water and weather'
         etang = [c for c in C if c[1] == 'Eau vivante'][0]
         assert etang[3:5] == ['L', '15b-9c-24d'] and len(etang[5]) == len(E), 'one of three drawn on a scroll, its animation'
         assert [E[k][2] for k, d in enumerate(etang[5]) if d == '1'] == ['9c', '24d', '15b'] \
-            and etang[5].count('x') == len(fx.WEATHER) + base, 'its water set, the weather (and the glints) left alone'
+            and etang[5].count('x') == len(fx.WEATHER) and (not base or etang[5][0] == '0'), \
+            'its water set, the weather left alone; plain-water 15b/9c take the glints off'
         con.write('056-2-0.json', dict(type='fx', map=56, water='1,24d', weather='49:high,52b,48', **{'from': '3ds'}))
         tds.pull()
         w = {x['id']: x for x in ms.decision(56, 'fx_weather')}
@@ -458,7 +457,7 @@ def main():
             tds.pull()
         fx.propose(56, [dict(name='Sobre', water=['15b'], weather=[])], 'claude')
         P = [x.split('\t') for x in tds.fx_text(56).decode().splitlines() if x[0] == 'P']
-        assert P[0][1] == 'Sobre' and P[0][4][[e[2] for e in E].index('15b')] == '1' and P[0][4].count('1') == 1 + base   # (a point: the glints stay)
+        assert P[0][1] == 'Sobre' and P[0][4][[e[2] for e in E].index('15b')] == '1' and P[0][4].count('1') == 1   # (15b is plain water: no glints)
         con.write('056-2-1.json', dict(type='fxpick', map=56, i='0', **{'from': '3ds'}))
         tds.pull()
         assert ms.decision(56, 'fx_water') == ['15b'] and ms.decision(56, 'fx_weather') == [], 'a set, whole'
@@ -659,11 +658,14 @@ def main():
         at = struct.unpack_from('>H', body, 4 + 2 * chapter_desc.FIELDS.index('UNIT_DEFS'))[0]
         tiles = {tuple(body[at + 28 * i + 8:at + 28 * i + 10]) for i in range(n)}
         assert n == 13 and len(tiles) == 13, (n, len(tiles))
-        real, trial.trial = trial.trial, lambda m, who: dict(headline='✓ essai', **{})
+        import threading
+        ran = threading.Event()
+        real, trial.trial = trial.trial, lambda m, who: ran.set() or dict(headline='✓ essai')
         try:
             sig = tds.signature(56)[1]
             con.write('t1.json', dict(type='trial', map=56))
-            assert tds.pull()['done'] == ['trial on 056: ✓ essai']
+            assert tds.pull()['done'] == ['trial on 056 started'], 'the sync never waits for a trial'
+            assert ran.wait(10), 'the trial runs in the background'
         finally:
             trial.trial = real
         with ms._lock:
@@ -706,20 +708,7 @@ def main():
         sl, sd = (look.water_frame(bits, unit, 0, g, 0, 'still', t) for t in ('scales-light', 'scales-dark'))
         assert (sl[free & sc & (sl != 0)] == 1).all() and (sl[free & ~sc] == 0).all()
         assert (sd[free & sc & (sd != 0)] == 2).all() and set(np.unique(sd[free & ~sc])) <= {0, 1}
-        # the baked bottoms (user 2026-12-18): the same pattern on every map, no white or black
-        # (the effects' own), under the glints; fxsee's count: white always seen, a dark ring
-        # pixel beside the bottom's dark grey lost, the dark grey's reference corrected
-        import bottoms
-        for kind in bottoms.BOTTOMS:
-            b = bottoms.bottom(kind, 0, 4, 8)
-            assert set(np.unique(bottoms.bottom(kind, 30, 40, 64))) == {1, 2}, kind
-            fb = look.water_frame(bits, unit, 0, g, 0, 'still', kind)
-            assert (fb[free & (fb != 0)] == b[free & (fb != 0)]).all() and fb[3, 7] == g[3, 7], kind
-        assert tuple(bottoms.BOTTOMS) == ms.DECISIONS['water_tone'][2:], 'the clients\' tone numbers 5-9'
-        bt = np.ones((5, 5), np.uint8); bt[0, :] = 2
-        base = np.ones((1, 5, 5), np.uint8); fr = base.copy()
-        fr[0, 1, 1] = 2; fr[0, 3, 3] = 2; fr[0, 4, 4] = 0
-        assert fxsee.count(fr, base, bt, np.ones((5, 5), bool)) == (2, 1 + round(2 / 0.8))
+        assert look.DEFAULT['volumes'] == 2 and look.outline_on(22, look.normal({}))
         # the stones and sand inside a water tile stay the look's (user 2026-12-18, Fovoham): a far
         # hue in a patch of 4 or more; a lone pixel and the greys stay water
         wm, mm = np.ones((6, 8), bool), np.full((6, 8), 3 * 16 + 6, np.int16)

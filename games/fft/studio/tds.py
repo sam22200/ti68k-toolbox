@@ -305,7 +305,7 @@ def fx_text(m, rec=None):
             _flat(('EXCLU : ' + pr['excluded'][menu][e['id']]) if e['id'] in pr['excluded'][menu]
                   else pr['advice'][menu].get(e['id'], ''))[:46], e['id'] in ok,
             ZONE_N.get(fx.ZONE_OF.get(e['id'], 'all'), 1) if menu == 'fx_weather' and kind == 'a' else 1,
-            int(menu == 'fx_water' and is_layer(e['id'])), fx.rank(menu, e['id'])[0]))
+            int(menu == 'fx_water' and no_glints(e['id'])), fx.rank(menu, e['id'])[0]))
     for x in cat['combos']:
         # a scroll draws one effect of a set (surface.inc surf_frame, effects.combo_scroll): the
         # first in catalogue order that goes on while the camera moves; the others hold until
@@ -316,7 +316,7 @@ def fx_text(m, rec=None):
                    else pr['prices']['fx_weather'][i]['all'] for i in ids)
         lines.append('C\t%s\t%d\t%s\t%s\t%s\t%s\t%d\t%d\n' % (
             _flat(x['name'])[:40], cost, dict(baked='C', held='H', light='L', live='V')[x['scroll']], fxtiles.set_id(ids),
-            ''.join(('0' if any(map(is_layer, ids)) else 'x') if i == 'base' and k == menu
+            ''.join(('0' if any(map(no_glints, ids)) else 'x') if i == 'base' and k == menu
                     else str(int(i in ids)) if k == menu else 'x' for k, i in order), _flat(x['what'])[:78],
             all(i in ok for i in ids), fx.rank('sets', x['name'])[0]))
     dr = rec.get('fx_draw')
@@ -332,17 +332,18 @@ def fx_text(m, rec=None):
 
 
 # The map's glints (fft.c draw_glints, its 'water' decision still / rapid) as an Eau choice
-# (user 2026-12-14: "il faudrait rajouter cet effet basique aux choix des effets"): a layer
-# replaces them (surface.inc surf_dark), so choosing them takes the layers off and a layer
-# takes them off; without a layer they are on unless taken off (user 2026-12-16: Vider took
-# everything but them) -- the decision fx_base, False ships the map without glints.
-BASE_FX = ('Reflets de base', "Les reflets blancs de l'eau de la carte, sans coût d'effet ; une couche (fond ou surface) les remplace.")
+# (user 2026-12-14: "il faudrait rajouter cet effet basique aux choix des effets"): an effect
+# drawn on plain water (effects.GLINTLESS, user 2026-12-18) takes them off (surface.inc
+# surf_dark), so choosing them takes those effects off and those take them off; otherwise they
+# are on unless taken off (user 2026-12-16: Vider took everything but them) -- the decision
+# fx_base, False ships the map without glints.
+BASE_FX = ('Reflets de base', "Les reflets blancs de l'eau de la carte ; les effets sur eau unie (ronds, pluie, scintillement, vapeur...) les retirent.")
 GLINT_WATER = ('still', 'rapid')
 
 
-def is_layer(i):
+def no_glints(i):
     import effects as fx
-    return fx.CAT.get(i, (0, 0, 0, ''))[3] in ('bottom', 'surface')
+    return fx.glintless(i)
 
 
 def base_shown(m):
@@ -352,7 +353,7 @@ def base_shown(m):
 def base_on(m, water):
     """1 when map m shows its glints under this water choice."""
     return int(ms.decision(m, 'water') in GLINT_WATER and ms.decision(m, 'fx_base') is not False
-               and not any(map(is_layer, water)))
+               and not any(map(no_glints, water)))
 
 
 def fx_apply(m, water, weather, author='user'):
@@ -376,7 +377,7 @@ def fx_apply(m, water, weather, author='user'):
         if v != (ms.decision(m, key) or []):
             ms.decide(m, key, v, author, note='3DS : page Effets')
             out.append(key)
-    if base_shown(m) and not any(map(is_layer, w)) and base != (ms.decision(m, 'fx_base') is not False):
+    if base_shown(m) and not any(map(no_glints, w)) and base != (ms.decision(m, 'fx_base') is not False):
         ms.decide(m, 'fx_base', base, author, note='3DS : page Effets')
         out.append('fx_base')
     return out
@@ -570,11 +571,13 @@ def pull(host=None):
             elif o['type'] in ('undo', 'redo'):
                 getattr(ms, o['type'])(m, 'user')
                 done.append('%s on %03d' % (o['type'], m))
-            elif o['type'] == 'trial':                  # Rip + test: ~20 s, the console's spinner turns
-                import trial
-                with trial.LOCK:
-                    res = trial.trial(m, 'user')
-                done.append('trial on %03d: %s' % (m, res['headline']))
+            elif o['type'] == 'trial':                  # Rip + test: ~20 s, the console's spinner turns;
+                import threading, trial                 # in the background (2026-12-18: run here it held
+                def run(m=m):                           # the sync behind trial.LOCK -- a preview's route
+                    with trial.LOCK:                    # rebuilt meanwhile, minutes -- and the Look page's
+                        trial.trial(m, 'user')          # taps waited, the console reverting them)
+                threading.Thread(target=run, daemon=True).start()
+                done.append('trial on %03d started' % m)
             elif o['type'] in ('ship', 'unship'):       # Livrer: the map into its chapter's package, in
                 import ship, threading, trial           # the background (make packages: minutes); the
                 def run(m=m, what=o['type']):           # console follows rec['ship'] (ship.txt)
@@ -585,10 +588,9 @@ def pull(host=None):
             elif o['type'] == 'water':                  # the Look page's water setting: 'dark/rapid'
                 tone, w = o['value'].split('/')
                 ms.decide(m, 'water', w, 'user')
-                ms.decide(m, 'water_tone', tone, 'user')
-                import fxsee                            # a baked bottom: what it hides, measured
-                fxsee.follow(m)
-                done.append('water %s on %03d' % (o['value'], m))
+                if tone in ms.DECISIONS['water_tone']:   # an older app's baked bottoms (galets, sable...,
+                    ms.decide(m, 'water_tone', tone, 'user')   # retired 2026-12-18): the tone is dropped,
+                done.append('water %s on %03d' % (o['value'], m))   # not left to fail every round
             elif o['type'] == 'ask':                    # "Claude ▶": a request to the open session
                 ms.ask(m, o['what'], o.get('note') or None, 'user')
                 done.append('ask %s on %03d' % (o['what'], m))

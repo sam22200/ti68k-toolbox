@@ -70,9 +70,6 @@ export async function parse(buf, inflate) {
   // the master-view lighting (look.master_tables): this view's left and right walls'
   // percentiles, then views 0-3's (-1: a side too small); the sides are marks 16 / 32
   k.master = k.version >= 7 ? new Float64Array(b.slice(o, o + 8 * 1010)) : new Float64Array(1010).fill(-1);
-  if (k.version >= 7) o += 8 * 1010;
-  // the baked bottoms (look._bottoms_plane): two bits each on the water tops, BOTTOMS' order
-  k.bottoms = k.version >= 8 ? new Uint16Array(b.slice(o, o + 2 * n)) : new Uint16Array(n);
   return k;
 }
 
@@ -287,7 +284,6 @@ export function rgba(k, greys) {
 const WOB = [0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, -1, -1, -1, -1, -1];
 const SCALES = [8392243, 409730, 14731009, 15212289, 2051076, 131296, 14891008, 532580, 7347724, 15736449, 12599796, 917536];   // look.SCALES: Lenalia's tile, 12 rows x 24 columns
 const md = (a, n) => ((a % n) + n) % n;
-export const BOTTOMS = ['galets', 'dalles', 'sable', 'paves', 'mosaique'];   // bottoms.BOTTOMS: the kit's order
 export function water(k, greys, t, mode, tone) {
   const out = Uint8Array.from(greys);
   if (!['still', 'rapid', 'static', 'falls'].includes(mode)) return out;
@@ -297,12 +293,11 @@ export function water(k, greys, t, mode, tone) {
   const wet = (x, y) => (k.bits[at(x, y)] & 4) && !(k.extra[at(x, y)] >> 4) && !fall(x, y);
   for (let y = 0; y < rows; y++) {
     const cy = k.top + y;
-    const flat = {light: 1, dark: 2}[tone], sc = {'scales-light': [0, 1], 'scales-dark': [1, 2]}[tone], bt = BOTTOMS.indexOf(tone);
+    const flat = {light: 1, dark: 2}[tone], sc = {'scales-light': [0, 1], 'scales-dark': [1, 2]}[tone];
     if (flat !== undefined) for (let x = 0; x < W; x++) if (wet(x, y)) out[y * W + x] = flat;   // one flat grey
     if (sc) for (let x = 0; x < W; x++) if (wet(x, y)) out[y * W + x] = sc[(SCALES[cy % 12] >> (x % 24)) & 1];   // the scales
-    if (bt >= 0) for (let x = 0; x < W; x++) if (wet(x, y)) out[y * W + x] = (k.bottoms[at(x, y)] >> (2 * bt)) & 3;   // a baked bottom
     if (!(cy & 1)) for (let x = 0; x + 1 < W; x += 2) {
-      if ((((x >> 1) + 3 * (cy >> 1)) & 3) !== ph || !wet(x, y) || !wet(x + 1, y)) continue;
+      if ((((x >> 1) + 3 * (cy >> 1)) & 7) !== ph || !wet(x, y) || !wet(x + 1, y)) continue;
       out[y * W + x] = out[y * W + x + 1] = 0;
     }
     if (mode === 'falls') for (let x = 0; x < W; x++) if (fall(x, y)) {

@@ -94,7 +94,7 @@ def tiles(m, params, raw, nx, nz):
         b = raw[cell * 8:cell * 8 + 8]
         corners = ms.extract.corners(b[2], b[3] & 31, b[4] if b[3] & 31 else 0)
         grey = [int(round(sum(s) / len(s))) if s else 2 for s in shades[cell]]
-        walk = 0 if b[6] & 1 else 2 if b[6] & 2 else 1
+        walk = 0 if b[6] & 1 or ms.extract.deep_pool(b) else 2 if b[6] & 2 else 1
         out.extend([*corners, *grey, walk, *ms.extract.stand_water(b, walk)])   # extract.py's water
     return bytes(out)
 

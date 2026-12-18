@@ -20,6 +20,10 @@
     {
       "band": 3,
       "prefix": "d"
+    },
+    {
+      "band": 4,
+      "prefix": "h"
     }
   ],
   "persistent_guests": [
@@ -102,6 +106,11 @@
     "ffda",
     "ffdi",
     "ffdd",
+    "ffhv2",
+    "ffhv3",
+    "ffha",
+    "ffhi",
+    "ffhd",
     "ffsv"
   ],
   "service_events": []

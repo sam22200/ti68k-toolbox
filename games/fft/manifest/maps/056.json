@@ -62,11 +62,11 @@
    "built": true
   },
   "water_tone": {
-   "value": "scales-light",
+   "value": "light",
    "state": "approved",
    "author": "user",
    "at": "2026-12-16T17:05:17-06:00",
-   "note": "",
+   "note": "one flat grey: the water shows only its effects, no PS1 texture or scales under them (user 2026-12-18)",
    "previous": {
     "value": "scales-light",
     "state": "approved",
@@ -74,8 +74,8 @@
     "at": "2026-12-16T17:05:17-06:00",
     "note": ""
    },
-   "applied": false,
-   "built": true
+   "applied": true,
+   "built": false
   },
   "look": {
    "value": {
@@ -183,6 +183,15 @@
    "at": "2026-11-26",
    "applied": true,
    "built": true
+  },
+  "fx_base": {
+   "value": true,
+   "note": "the map's glints (fft.c draw_glints) when no water layer replaces them",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": true,
+   "built": false
   }
  },
  "annotations": [
@@ -3250,5 +3259,15 @@
    "essai réussi en 28 s"
   ],
   "headline": "✓ 28 s · 54.9 Ko (+19 %) · 4 orientations"
+ },
+ "ship": {
+  "state": "failed",
+  "at": "2026-12-18T17:01:54-06:00",
+  "author": "user",
+  "headline": "✗ ValueError : carte livrée à la main (opening/data/ffov{}.bin) : pas de route Studio",
+  "lines": [
+   "ÉCHEC ValueError : carte livrée à la main (opening/data/ffov{}.bin) : pas de route Studio"
+  ],
+  "seconds": 0
  }
 }

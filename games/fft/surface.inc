@@ -1480,15 +1480,15 @@ static void surf_frame(void)
 #define SURF_RESET() (surf = RT_NULL, surf_w = RT_NULL)
 #define SURF_RAINING() (surf && surf->rain)   // the draw makes it rain (rain.inc, fft.c)
 #define SURF_ACTIVE() (surf != RT_NULL)   // the layer runs: its draw decides the rain
-// The map's white glints are left out of the frame (fft.c) when the set paints the water
-// itself: a night water effect's dark grey (k_dark: the glints would litter it and hide the
-// moon), or any water layer, a bottom or a surface (SURF_LAYER, user 2026-12-14: "un fond ou
-// une surface remplace les reflets"; ~39k a frame given back). Points keep them.
+// The map's white glints are left out of the frame (fft.c) when the set holds an effect drawn
+// on plain water (SURF_NOGLINT, effects.GLINTLESS, user 2026-12-18: rings, rain, sparkles,
+// steam, the caustics, the marsh... "c'est mieux si c'est uni"); the others, the bottoms
+// included, keep them under (the water mock-ups' bases, x/studio-review/water10).
 static u8 surf_dark(const Surf *s) __attribute__((unused));
 static u8 surf_dark(const Surf *s)
 {
     u8 i;
-    for (i = 0; i < s->n; i++) if (SURF_LAYER(s->fx[i])) return 1;   // (10f and 17 are surfaces)
+    for (i = 0; i < s->n; i++) if (SURF_NOGLINT(s->fx[i])) return 1;
     return 0;
 }
 #define SURF_DARK_WATER() (surf && surf_dark(surf))

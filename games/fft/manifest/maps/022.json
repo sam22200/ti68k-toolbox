@@ -82,7 +82,7 @@
     "at": "2026-12-11T08:04:47-06:00",
     "note": ""
    },
-   "applied": false,
+   "applied": true,
    "built": true
   },
   "look": {
@@ -202,6 +202,15 @@
    "at": "2026-11-26",
    "applied": true,
    "built": true
+  },
+  "fx_base": {
+   "value": true,
+   "note": "the map's glints (fft.c draw_glints) when no water layer replaces them",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": true,
+   "built": false
   }
  },
  "annotations": [

@@ -270,11 +270,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, ms.reply(n, int(sub), b.get('text', ''), b.get('author', 'user'),
                                            b.get('state')))
         if what == 'decisions' and sub is None:
-            out = ms.decide(n, b['key'], b['value'], b.get('author', 'user'), b.get('state'), b.get('note', ''))
-            if b['key'] == 'water_tone':         # a baked bottom: the effects it hides, measured (fxsee)
-                import fxsee
-                fxsee.follow(n)
-            return self.send(200, out)
+            return self.send(200, ms.decide(n, b['key'], b['value'], b.get('author', 'user'),
+                                            b.get('state'), b.get('note', '')))
         if what == 'decisions':
             ms.set_state(n, sub, b['state'], b.get('author', 'user'))
             return self.send(200, ms.record(n)['decisions'][sub])

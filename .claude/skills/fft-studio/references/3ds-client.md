@@ -74,9 +74,10 @@ its state), 5 Look, 6 Duel, 7 Résultat, 8 Effets.
   pay; an unchosen tile shows the price and the zone a tap gives. A green border marks the
   chosen ones. A tile with no zone within the budget is greyed (« budget ») and refused.
   « Vider » turns everything off, the glints too. « Reflets de base » (id `base`,
-  `tds.BASE_FX`, E column 15 = 2; layers 1) are the map's glints: a water layer replaces
-  them in the engine (`SURF_LAYER`), so a layer takes them off and tapping them on takes the
-  layers off; without a layer a tap takes them off too and the map ships without glints
+  `tds.BASE_FX`, E column 15 = 2; plain-water effects 1) are the map's glints: an effect
+  drawn on plain water (`effects.GLINTLESS`: rings, rain, sparkles, steam...) takes them off
+  in the engine (`SURF_NOGLINT`), so choosing one takes them off and tapping them on takes
+  those off; otherwise a tap takes them off too and the map ships without glints
   (decision `fx_base` False, user 2026-12-16: `tds.fx_apply` reads `base` present or not,
   `trial.route` then ships the DRY water block). The main page's TI picture carries a
   reminder line of the effects in force and the glints' state (`st_fx_reminder`). The top
@@ -137,7 +138,13 @@ its state), 5 Look, 6 Duel, 7 Résultat, 8 Effets.
   user's and deletes them. Notes go at once (no batch): a darker/lighter note changes the
   pictures while the user looks; the Notes page is the stack of what was sent and answered.
 - The sync loop keeps a map asked for during a round (the real console takes seconds a
-  round; Azahar hid the race).
+  round; Azahar hid the race). A file the pull cannot apply is the loop stuck: the console
+  re-sends it every round (the green download arrow every 5 s) and a Look change made
+  meanwhile is reverted. So a Rip + test runs in a thread (a synchronous one held
+  `trial.LOCK` and blocked the sync), an older app's water tone no longer offered is dropped,
+  and a verdict on a water effect with no water decided no longer raises (076, 2026-12-18:
+  "le PC prépare la map" forever). An error is logged once ("3ds HOST: ..."), then the
+  loop goes quiet until it recovers: read the server log first.
 - Voice: the console dictates through its paired gateway (`/v1/transcriptions`); the web
   client posts to `/api/transcribe`, which converts with ffmpeg and calls the gateway at
   `FFT_STUDIO_GATEWAY` (default `http://127.0.0.1:8790`).

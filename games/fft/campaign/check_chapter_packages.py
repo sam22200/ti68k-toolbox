@@ -106,8 +106,10 @@ def synthetic(core, chapter):
             words = [0]*53                        # every route's descriptor (Studio ships too)
             words[9], words[10], words[13], words[50] = 10, 10, 100, 11
             if name=='ffod':words[42]=1
-            words[44] = {'ffod':1,'ffgd':2}.get(name,3)
-            words[52]={'ffod':56,'ffgd':22}.get(name,85)
+            band = {r['prefix']: r['band'] for r in chapter['routes']}   # each route its own band
+            ships = {x['prefix']: x['map'] for x in json.loads((HERE/'packages/shipped.json').read_text())['maps']}
+            words[44] = band[name[2]]                                     # and map: two shipped
+            words[52] = {'o': 56, 'g': 22}.get(name[2], ships.get(name[2], 85))   # routes differ (072)
             words[17]=106
             raw = b'FCD5'+struct.pack('>51H', *words[2:])
             units=bytearray(28*11);units[11]=2
@@ -149,7 +151,11 @@ def main():
     variables = shared+packs[0][1]
     # A route's banks travel in FRP1 containers (ff?r0...): compare names through them
     names = {v.name for v in resources.route_banks(variables)}
-    verify(len(names) - len({v.name for v in variables}) == 6*len(chapter['routes']))
+    # per route its views and a/i/d minus its one container: 6 for four views, fewer for a
+    # map shipped with some views left out (072 keeps 2: packages/shipped.json 'keep')
+    keep = {x['prefix']: len(x['keep']) for x in json.loads((HERE/'packages/shipped.json').read_text())['maps']}
+    verify(len(names) - len({v.name for v in variables})
+           == sum(keep.get(r['prefix'], 4) + 2 for r in chapter['routes']))
     # The running supervisor's own image differs from its file: never a checked dependency.
     verify(b'fftstory' not in next(v for v in shared if v.name == 'ffcore').payload)
     generated={'ffgu'} if 'persistent_guests' in chapter else set()

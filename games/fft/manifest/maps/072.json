@@ -1,0 +1,1673 @@
+{
+ "schema": "FFT_STUDIO_MAP_1",
+ "map": 72,
+ "name": "Fovoham Plains",
+ "role": "random",
+ "decisions": {
+  "underside": {
+   "value": "drop",
+   "note": "underside_census.py: worst view with the skirt under the cap",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "crop": {
+   "value": null,
+   "note": "extract.MAP_CROP (rows, offset below the first lit row)",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "props_dropped": {
+   "value": [],
+   "note": "extract.PROPS_DROPPED",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "orientations": {
+   "value": [
+    2,
+    3
+   ],
+   "state": "approved",
+   "author": "user",
+   "at": "2026-12-10T16:17:11-06:00",
+   "note": "vues 1 et 2 inutiles : garder 2 et 3 (note #1)",
+   "previous": {
+    "value": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "state": "approved",
+    "author": "extract.py",
+    "at": "2026-11-26",
+    "note": "all four views ship"
+   },
+   "applied": false,
+   "built": true
+  },
+  "water": {
+   "value": "still",
+   "state": "approved",
+   "author": "user",
+   "at": "2026-12-18T16:18:04-06:00",
+   "note": "",
+   "previous": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:03-06:00",
+    "note": ""
+   },
+   "applied": false,
+   "built": true
+  },
+  "water_tone": {
+   "value": "light",
+   "state": "approved",
+   "author": "user",
+   "at": "2026-12-18T16:08:42-06:00",
+   "note": "",
+   "previous": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:03:42-06:00",
+    "note": ""
+   },
+   "applied": false,
+   "built": true
+  },
+  "look": {
+   "value": {
+    "contrast": 0.95,
+    "colour": -1.0,
+    "crisp": 0.5,
+    "volumes": 1,
+    "relight": 0.25,
+    "relight_view": 1,
+    "under": 2
+   },
+   "state": "approved",
+   "author": "user",
+   "at": "2026-12-18T16:37:24-06:00",
+   "note": "3DS : 3 réglages",
+   "previous": {
+    "value": {
+     "colour": -1.0,
+     "crisp": 0.5,
+     "volumes": 1,
+     "relight": 0.25,
+     "relight_view": 1,
+     "under": 2
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:06:37-06:00",
+    "note": "3DS : 28 réglages"
+   },
+   "applied": false,
+   "built": true
+  },
+  "weather": {
+   "value": "none",
+   "note": "ATTACK.OUT byte 3 of its first battle (weather.md)",
+   "state": "approved",
+   "author": "disc",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "night": {
+   "value": false,
+   "note": "ATTACK.OUT byte 4 of its first battle",
+   "state": "approved",
+   "author": "disc",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "fx_water": {
+   "value": [],
+   "state": "approved",
+   "author": "user",
+   "at": "2026-12-18T15:22:55-06:00",
+   "note": "3DS : page Effets",
+   "previous": {
+    "value": [
+     "29",
+     "9c"
+    ],
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T06:44:46-06:00",
+    "note": "3DS : page Effets"
+   },
+   "applied": false,
+   "built": true
+  },
+  "fx_weather": {
+   "value": [],
+   "note": "no effect: the Météo menu (studio/effects.py)",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "indoor": {
+   "value": false,
+   "note": "guessed from its name (effects.INDOOR)",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "fx_base": {
+   "value": true,
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "note": "the map's glints (fft.c draw_glints) when no water layer replaces them",
+   "previous": {
+    "value": false,
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T15:22:55-06:00",
+    "note": "3DS : page Effets"
+   },
+   "applied": false,
+   "built": true
+  }
+ },
+ "annotations": [
+  {
+   "id": 1,
+   "view": "ti:0",
+   "x": null,
+   "y": null,
+   "tile": null,
+   "kind": "fix",
+   "text": "la vue 1 et 2 servent a rien il faudrait rip que 2 et 3 et dans le jeu faire les bonn?s rotations",
+   "state": "done",
+   "author": "user",
+   "at": "2026-12-10T16:12:02-06:00",
+   "replies": [
+    {
+     "author": "claude",
+     "text": "Deux choses à trancher. 1) Lesquelles garder : tu écris « 1 et 2 servent à rien » puis « rip que 2 et 3 » — je comprends garder 0 et 3 ? ou 2 et 3 ? 2) Le Studio sait déjà noter les vues gardées (décision « orientations ») et ne compter qu'elles dans l'archive, mais le combat tourne toujours sur les 4 vues (F1/F5 : rot+1 modulo 4). Ne garder que 2 vues demande au jeu de sauter les vues absentes (rotation par pas de 2 et IA de caméra limitée à ces vues) : un petit chantier moteur, valable pour toutes les cartes. Tu confirmes les vues et je fais les deux ?",
+     "at": "2026-12-10T16:13:33-06:00"
+    },
+    {
+     "author": "claude",
+     "text": "Noté : vues 2 et 3 gardées (décision orientations approuvée). Je fais le moteur pour qu'il ne tourne qu'entre les vues gardées, puis l'Essai TI sur ces deux vues.",
+     "at": "2026-12-10T16:17:12-06:00"
+    }
+   ],
+   "context": {
+    "general": true
+   }
+  }
+ ],
+ "units": [],
+ "created": "2026-12-10T15:33:23-06:00",
+ "undo": [
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:42-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:42-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:42-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:43-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:43-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:43-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:43-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:43-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:43-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:47-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:47-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:47-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:47-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:47-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:47-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:48-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:48-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:48-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:48-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:48-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:48-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:48-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:48-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:48-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:48-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:48-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:48-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:48-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:48-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:48-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:48-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:48-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:48-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:49-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:49-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:49-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:49-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:49-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:49-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:53-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:53-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:53-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:53-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:53-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:53-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:53-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:53-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:53-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:53-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:53-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:53-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:54-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:54-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:54-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:54-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:54-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:54-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:54-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:54-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:54-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:54-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:54-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:54-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:54-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:54-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:54-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:54-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:54-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:17:54-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:00-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:00-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:01-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:01-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:01-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:01-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:01-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:01-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:01-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:01-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:02-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:02-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:02-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:02-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:02-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:02-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:02-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:02-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:03-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:03-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:03-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:03-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:03-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:03-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:03-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:03-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:03-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:03-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:18:04-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "colour": -1.0,
+     "crisp": 0.5,
+     "volumes": 1,
+     "relight": 0.25,
+     "relight_view": 1,
+     "under": 2
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:06:37-06:00",
+    "note": "3DS : 28 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.95,
+     "colour": -1.0,
+     "crisp": 0.5,
+     "volumes": 1,
+     "relight": 0.25,
+     "relight_view": 1,
+     "under": 2
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T16:37:24-06:00",
+    "note": "3DS : 3 réglages"
+   }
+  }
+ ],
+ "redo": [],
+ "asks": [
+  {
+   "id": 1,
+   "what": "looks",
+   "note": null,
+   "author": "user",
+   "at": "2026-12-10T15:39:27-06:00",
+   "state": "done",
+   "done_at": "2026-12-10T15:40:58-06:00",
+   "done_by": "claude"
+  },
+  {
+   "id": 2,
+   "what": "note",
+   "note": 1,
+   "author": "user",
+   "at": "2026-12-10T16:12:43-06:00",
+   "state": "done",
+   "done_at": "2026-12-10T16:13:33-06:00",
+   "done_by": "claude"
+  },
+  {
+   "id": 3,
+   "what": "looks",
+   "note": null,
+   "author": "user",
+   "at": "2026-12-18T15:23:28-06:00",
+   "state": "done",
+   "done_at": "2026-12-18T15:24:17-06:00",
+   "done_by": "claude"
+  }
+ ],
+ "looks": [
+  {
+   "name": "Contraste + murs éclairés",
+   "params": {
+    "contrast": 0.85,
+    "relight": 1.0
+   },
+   "note": "meilleure note d'Auto (4,41) ; murs éclairés par orientation à 100 % : 13,7 % de murs noirs en moyenne sur les",
+   "author": "claude"
+  },
+  {
+   "name": "Clair + murs éclairés",
+   "params": {
+    "style": "c2-light",
+    "contrast": 0.85,
+    "light": 2.0,
+    "relight": 1.0
+   },
+   "note": "l'ancien Clair contrasté avec les murs éclairés par orientation : moins de murs noirs",
+   "author": "claude"
+  },
+  {
+   "name": "Matières claires + murs éclairés",
+   "params": {
+    "style": "c2-light",
+    "matter": 0.5,
+    "light": 2.0,
+    "relight": 1.0
+   },
+   "note": "grandes plages d'herbe et de roche, en clair, murs éclairés par orientation",
+   "author": "claude"
+  },
+  {
+   "name": "C2 de base",
+   "params": {},
+   "note": "le C2 par défaut, toujours proposé",
+   "author": "claude"
+  }
+ ],
+ "duel": {
+  "id": 390998690,
+  "cands": [
+   {
+    "name": "Contraste + murs éclairés",
+    "params": {
+     "contrast": 0.85,
+     "relight": 1.0
+    }
+   },
+   {
+    "name": "Clair + murs éclairés",
+    "params": {
+     "style": "c2-light",
+     "contrast": 0.85,
+     "light": 2.0,
+     "relight": 1.0
+    }
+   },
+   {
+    "name": "Matières claires + murs éclairés",
+    "params": {
+     "style": "c2-light",
+     "matter": 0.5,
+     "light": 2.0,
+     "relight": 1.0
+    }
+   },
+   {
+    "name": "C2 de base",
+    "params": {}
+   }
+  ],
+  "rounds": [
+   {
+    "a": 2,
+    "b": 3,
+    "rot": 3,
+    "left": 2
+   },
+   {
+    "a": 0,
+    "b": 2,
+    "rot": 3,
+    "left": 0
+   },
+   {
+    "a": 2,
+    "b": 3,
+    "rot": 2,
+    "left": 2
+   },
+   {
+    "a": 0,
+    "b": 3,
+    "rot": 3,
+    "left": 0
+   },
+   {
+    "a": 1,
+    "b": 2,
+    "rot": 2,
+    "left": 1
+   },
+   {
+    "a": 1,
+    "b": 2,
+    "rot": 3,
+    "left": 2
+   },
+   {
+    "a": 0,
+    "b": 1,
+    "rot": 3,
+    "left": 1
+   },
+   {
+    "a": 0,
+    "b": 2,
+    "rot": 2,
+    "left": 2
+   },
+   {
+    "a": 0,
+    "b": 3,
+    "rot": 2,
+    "left": 3
+   },
+   {
+    "a": 1,
+    "b": 3,
+    "rot": 3,
+    "left": 3
+   },
+   {
+    "a": 1,
+    "b": 3,
+    "rot": 2,
+    "left": 3
+   },
+   {
+    "a": 0,
+    "b": 1,
+    "rot": 2,
+    "left": 0
+   }
+  ],
+  "votes": [],
+  "started": "2026-12-18T15:24:36-06:00",
+  "author": "user",
+  "done": null
+ },
+ "built": {
+  "at": "2026-12-18T16:57:35-06:00",
+  "author": "user",
+  "scene": {
+   "sc_top": 4,
+   "sc_h": 192
+  },
+  "decisions": {
+   "underside": "drop",
+   "orientations": [
+    2,
+    3
+   ],
+   "water": "still",
+   "water_tone": "light",
+   "crop": null,
+   "props_dropped": [],
+   "look": {
+    "contrast": 0.95,
+    "colour": -1.0,
+    "crisp": 0.5,
+    "volumes": 1,
+    "relight": 0.25,
+    "relight_view": 1,
+    "under": 2
+   },
+   "weather": "none",
+   "night": false,
+   "indoor": false,
+   "fx_water": [],
+   "fx_weather": [],
+   "fx_base": true
+  },
+  "dir": "games/fft/x/studio/build/072",
+  "depth": [
+   7264,
+   7560,
+   16384,
+   15960
+  ],
+  "bytes": [
+   6024,
+   6457,
+   12103,
+   11544
+  ],
+  "worst": 16384,
+  "spare": 2136,
+  "archive": 23647,
+  "same_as_shipped": [
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "trial": {
+  "at": "2026-12-18T16:57:28-06:00",
+  "author": "user",
+  "dir": "games/fft/x/studio/trial/072",
+  "roster": [
+   {
+    "x": 0,
+    "z": 0,
+    "team": "G"
+   },
+   {
+    "x": 8,
+    "z": 13,
+    "team": "E"
+   },
+   {
+    "x": 7,
+    "z": 13,
+    "team": "E"
+   },
+   {
+    "x": 6,
+    "z": 13,
+    "team": "E"
+   },
+   {
+    "x": 5,
+    "z": 13,
+    "team": "E"
+   },
+   {
+    "x": 4,
+    "z": 13,
+    "team": "E"
+   },
+   {
+    "x": 1,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 2,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 3,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 4,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 5,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 3,
+    "z": 13,
+    "team": "E"
+   }
+  ],
+  "tiles": [
+   9,
+   14
+  ],
+  "depth": [
+   7264,
+   7560,
+   16384,
+   15960
+  ],
+  "sizes": {
+   "real": {
+    "views": 23647,
+    "map_data": 7978,
+    "kept": 2,
+    "total": 31625,
+    "ti": 28743,
+    "ti_descriptor": 3584
+   },
+   "estimate": {
+    "r4_views": 73196,
+    "ra_ratio": 0.5045,
+    "views": 18463,
+    "map_data": 8071,
+    "total": 26534,
+    "source": "games/fft/campaign/PACK1_INVENTORY.md",
+    "kept": 2
+   },
+   "delta": {
+    "views": 5184,
+    "map_data": -93,
+    "total": 5091
+   },
+   "delta_pct": 19.2
+  },
+  "natives": {
+   "water": "still",
+   "tone": "light",
+   "weather": "none",
+   "glints": [
+    248,
+    246
+   ],
+   "rain": false,
+   "has_water": true,
+   "missing": [],
+   "fails": []
+  },
+  "keep": [
+   2,
+   3
+  ],
+  "package": {
+   "chapter_bytes": 128628,
+   "installed_archive_bytes": 1019506,
+   "headroom": 1549422
+  },
+  "ti3ds": {
+   "walk_events": [],
+   "start": {
+    "free": 296,
+    "max_block": 284
+   },
+   "state": "/home/samuelcoz/workspace/ti/.claude/worktrees/fft-tiemu-performance-078f18/games/fft/x/studio/trial/072/ti3ds/ram-536715cf7f93-0.t3s",
+   "play": {
+    "end": "",
+    "emulated_s": 20.0,
+    "load": {
+     "frames": 526,
+     "fps": 26.32,
+     "busy_max": 1405480,
+     "period_max": 1405480,
+     "dropped": 29,
+     "over_budget": 455
+    },
+    "heap": {
+     "ok": true,
+     "blocks": 74,
+     "free": 296,
+     "max_block": 284,
+     "min_free": 296,
+     "min_max_block": 284
+    },
+    "stalled_turns": 0,
+    "events": []
+   },
+   "rotations": {
+    "units": [
+     {
+      "team": "G",
+      "x": 0,
+      "z": 0
+     },
+     {
+      "team": "E",
+      "x": 8,
+      "z": 13
+     },
+     {
+      "team": "E",
+      "x": 7,
+      "z": 13
+     },
+     {
+      "team": "E",
+      "x": 6,
+      "z": 13
+     },
+     {
+      "team": "E",
+      "x": 5,
+      "z": 13
+     },
+     {
+      "team": "E",
+      "x": 4,
+      "z": 13
+     },
+     {
+      "team": "P",
+      "x": 1,
+      "z": 0
+     },
+     {
+      "team": "P",
+      "x": 2,
+      "z": 0
+     },
+     {
+      "team": "P",
+      "x": 3,
+      "z": 0
+     },
+     {
+      "team": "P",
+      "x": 4,
+      "z": 0
+     },
+     {
+      "team": "P",
+      "x": 5,
+      "z": 0
+     },
+     {
+      "team": "E",
+      "x": 3,
+      "z": 13
+     }
+    ],
+    "rot": [
+     2,
+     3,
+     2
+    ],
+    "events": []
+   }
+  },
+  "fails": [],
+  "seconds": 22,
+  "passed": true,
+  "lines": [
+   "sur la TI : 28743 o (vues 23647 + tuiles 1512 + descripteur 3584), ce que la carte livrée ajoute au chapitre",
+   "taille de l'essai : 31625 o (vues 23647 + données 7978) ; estimée 26534 o (vues 18463 + données 8071), +5091 o (+19.2 %)",
+   "tas : 296 libres au départ (bloc 284), plus petit bloc en jeu 284",
+   "jeu : 20.0 s, en cours, 26.32 fps, 29 images perdues ; orientations [2, 3, 2]",
+   "animations natives : reflets still (248/246 par vue)",
+   "essai réussi en 22 s"
+  ],
+  "headline": "✓ 22 s · 28.1 Ko sur la TI (+8 % / PACK1) · 2 orientations"
+ },
+ "fxsee": {
+  "tone": "galets",
+  "threshold": 0.5,
+  "scores": {
+   "5": [
+    59235,
+    59235
+   ],
+   "5b": [
+    78683,
+    78683
+   ],
+   "32": [
+    78683,
+    78683
+   ],
+   "15b": [
+    583,
+    583
+   ],
+   "19": [
+    1337,
+    1337
+   ],
+   "9": [
+    3259,
+    4434
+   ],
+   "9b": [
+    2961,
+    4179
+   ],
+   "9c": [
+    487,
+    704
+   ],
+   "24d": [
+    0,
+    0
+   ],
+   "24e": [
+    0,
+    0
+   ],
+   "25": [
+    2183,
+    3670
+   ],
+   "25b": [
+    2183,
+    3670
+   ],
+   "27": [
+    6420,
+    12078
+   ],
+   "27b": [
+    2749,
+    6081
+   ],
+   "55": [
+    0,
+    0
+   ],
+   "55b": [
+    20871,
+    25615
+   ],
+   "56e": [
+    5723,
+    5829
+   ],
+   "58": [
+    0,
+    0
+   ]
+  },
+  "hidden": [
+   "27b"
+  ]
+ },
+ "ship": {
+  "state": "ok",
+  "at": "2026-12-18T17:00:27-06:00",
+  "author": "user",
+  "headline": "★ livrée : porte 400, Fovoham Plains",
+  "lines": [
+   "route 4 (porte 400), banques ffh* : ffhv2, ffhv3, ffha, ffhi, ffhd",
+   "combat aléatoire de Fovoham Plains",
+   "provisoire : 6 contre 6 sur les acteurs de Gariland",
+   "paquet chapitre 1 : 332 901 o, reste 1 345 154 o"
+  ],
+  "band": 4,
+  "prefix": "h",
+  "door": 400,
+  "location": 25,
+  "keep": [
+   2,
+   3
+  ],
+  "package": {
+   "chapter_bytes": 332901,
+   "headroom": 1345154
+  },
+  "seconds": 38
+ }
+}

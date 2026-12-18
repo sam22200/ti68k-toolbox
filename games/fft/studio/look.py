@@ -360,8 +360,7 @@ def describe(p, m=None):
 
 def _code():
     from pathlib import Path
-    return ms._code_key() + ''.join(hashlib.sha256(p.read_bytes()).hexdigest()[:12]
-                                    for p in (Path(__file__), Path(__file__).with_name('bottoms.py')))
+    return ms._code_key() + hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:12]
 
 
 def key(params):
@@ -907,7 +906,7 @@ def relit(v, xp, fp):
 
 # ---------------------------------------------------------------- the kit
 
-KIT_VERSION = 8
+KIT_VERSION = 7
 
 
 def kit(m, rot):
@@ -1269,32 +1268,52 @@ def water_scale(top, rows, W):
     return (np.asarray(SCALES)[y][:, None] >> x[None, :]) & 1 > 0
 
 
-def water_under(tone, top, rows, W):
-    """What lies under the water for this tone, on canvas rows top..top+rows of a view W wide:
-    the scales' mask (water_scale), a baked bottom's greys (bottoms.bottom), else None."""
-    import bottoms
-    if tone in TONE_SCALES:
-        return water_scale(top, rows, W)
-    if tone in bottoms.BOTTOMS:
-        return bottoms.bottom(tone, top, rows, W)
-    return None
-
-
 def water_surface(g, wet, tone, scale=None):
     """The water's surface in one flat grey (user 2026-12-10: "light grey with white waves",
     whatever the look gives the PS1 texture): light 1, dark 2; 'texture' keeps the look's
     greys (the shipped maps' water); the scales two greys, a scale where `scale` (water_scale,
     on g's rows: Lenalia's constant tile) is set and the base elsewhere: scales-light white with light-grey scales,
-    scales-dark light grey with dark-grey scales; a baked bottom (bottoms.BOTTOMS, user
-    2026-12-18) its greys, `scale` being water_under's. In place on g, which it returns."""
-    import bottoms
+    scales-dark light grey with dark-grey scales. In place on g, which it returns."""
     if tone in TONE_GREY:
         g[wet] = TONE_GREY[tone]
-    elif tone in bottoms.BOTTOMS:
-        g[wet] = scale[wet]
     elif tone in TONE_SCALES:
         base, sc = TONE_SCALES[tone]
         g[wet] = np.where(scale[wet], sc, base)
+    return g
+
+
+MIRROR_ROWS, MIRROR_FADE = 22, 16
+
+
+def water_mirror(g, wet):
+    """The shore's mirror baked on the water (user 2026-12-18, "comme dans un lac avec
+    montagne"; the Lenalia mock-up 29, water10.py p29): down each column, a wet run shows the
+    scenery standing above its far edge upside down, MIRROR_ROWS deep, a grey darker (white
+    stays white, light grey stays light, dark grey a light/dark checker, black dark grey) and
+    half of it gone past MIRROR_FADE. The battle ripples it (surface effect 29, k_rowshift).
+    In place on g (0 white .. 3 black), which it returns."""
+    h, w = g.shape
+    src = g.copy()
+    tone = (0, 1, 2, 2)
+    for c in range(w):
+        col = wet[:, c]
+        r = 0
+        while r < h:
+            if not col[r]:
+                r += 1
+                continue
+            s0 = r
+            while r < h and col[r]:
+                d = r - s0
+                s = s0 - d - 1
+                if d < MIRROR_ROWS and s >= 0 and not wet[s, c]:
+                    v = tone[src[s, c]]
+                    if src[s, c] == 2 and (r + c) & 1:
+                        v = 1
+                    if d >= MIRROR_FADE and (r + c) & 1:
+                        v = g[r, c]
+                    g[r, c] = v
+                r += 1
     return g
 
 
@@ -1304,7 +1323,7 @@ def water_frame(bits, unit, top, g, t, mode='still', tone='light'):
     clients play over the TI picture (web/lookkit.js water, tools/ti3ds/src/lookkit.h
     lookkit_water: the same arithmetic). bits and unit are the kit's whole canvas (bits 4
     water top, 64 falling face; unit pixels are never touched). draw_glints: 2-px dashes
-    on even rows at even columns, phase ((x/2)+3(y/2))&3, one every 8 frames (rapid 4,
+    on even rows at even columns, phase ((x/2)+3(y/2))&7 (4..7 never: half the dashes), one every 8 frames (rapid 4,
     static 0), cleared white on every tone; the surface flat (water_surface): light grey,
     dark grey, or the look's own texture ('texture', the shipped water). falls also
     pours the ropes of WATERFALL.md on the falling faces, one pixel down every 2 frames."""
@@ -1321,10 +1340,11 @@ def water_frame(bits, unit, top, g, t, mode='still', tone='light'):
     ph = 0 if mode == 'static' else (t >> (2 if mode == 'rapid' else 3)) & 3
     right = np.zeros_like(wet)
     right[:, :-1] = wet[:, 1:]
-    start = wet & right & (y % 2 == 0) & (x % 2 == 0) & ((((x >> 1) + 3 * (y >> 1)) & 3) == ph)
+    start = wet & right & (y % 2 == 0) & (x % 2 == 0) & ((((x >> 1) + 3 * (y >> 1)) & 7) == ph)
     dash = start.copy()
     dash[:, 1:] |= start[:, :-1]
-    water_surface(g, wet, tone, water_under(tone, top, rows, W))
+    scale = water_scale(top, rows, W) if tone in TONE_SCALES else None
+    water_surface(g, wet, tone, scale)
     g[dash] = 0
     if fall.any():
         i = y - (t >> 1) + 5 * (x >> 3)
@@ -1344,18 +1364,6 @@ def overlay(m, rot):
     out = np.zeros(drawn.shape, np.uint8)
     for i, v in enumerate(ms.GREYS):
         out[drawn == v] = i + 1
-    return out
-
-
-def _bottoms_plane(k):
-    """Every baked bottom's greys on the kit's water tops, two bits each (the clients draw the
-    water_tone bottoms from it: lookkit.js water, lookkit.h lookkit_water)."""
-    import bottoms
-    H, W = k['small'].shape
-    out = np.zeros((H, W), np.uint16)
-    for j, kind in enumerate(bottoms.BOTTOMS):
-        out |= bottoms.bottom(kind, 0, H, W).astype(np.uint16) << (2 * j)
-    out[~k['water'].astype(bool)] = 0
     return out
 
 
@@ -1382,8 +1390,7 @@ def kit_bytes(m, rot, units=True):
         right pixel; 3-5 the same below), u8 facing[H*W] (0 none, else the wall facing 1-4
         relight moves), f64 relight[5*101] (relight_tables: the target's percentiles, then
         each facing's), f64 master[5*2*101] (master_tables: this view's left and right
-        walls' percentiles, then views 0-3's; -1 a side too small), u16 bottoms[H*W] (on the
-        water tops: two bits per baked bottom, bottoms.BOTTOMS' order from bit 0, its grey).
+        walls' percentiles, then views 0-3's; -1 a side too small).
     Bank planes and the units live on the window's rows of the canvas."""
     import struct
     import zlib
@@ -1419,7 +1426,7 @@ def kit_bytes(m, rot, units=True):
                      np.asarray([int(n[1:]) for n in k['elnames']], '<u2').tobytes(),
                      k['elem'].astype(np.uint8).tobytes(), k['ring'].astype(np.uint8).tobytes(),
                      k['brk'].tobytes(), k['facing'].tobytes(), k['relight'].astype('<f8').tobytes(),
-                     k['master'].astype('<f8').tobytes(), _bottoms_plane(k).astype('<u2').tobytes()])
+                     k['master'].astype('<f8').tobytes()])
     assert len(k['matM']) < 256, 'look kit: more than 255 materials'
     z = zlib.compress(body, 6)
     head = b'T3LK' + struct.pack('<HHHHHBBI4dIHH', KIT_VERSION, W, H, top, rows, ('bank' in k) | 2 * wide | 4 * k['outline_default'],

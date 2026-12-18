@@ -208,6 +208,35 @@ static void k_rowshift(const u8 *mask, u8 y0, u8 y1, s16 amp, u16 phase)
 }
 #endif
 
+// 29c, the agitated mirror: a core (user 2026-12-18, "pas onduler sur les canaux"; the 2x2
+// rule, studio/effects.py CORE): its rows are the wide water's, the tiles 0..nwide-1 surf_tiles
+// made first (each tile's rows on the plane, merged into at most 8 runs), every wet pixel of
+// those rows shifted at its crests (~38 %), twice as fast as 29. A canal crossing those rows
+// ripples with them (no second plane: RAM); Gariland's canals elsewhere stay still.
+static void __attribute__((noinline)) fx_core_ripple(Surf *s, u16 t)
+{
+    u8 a[8], z[8], n = 0, i, j;
+    const SurfTile *w = s->wt, *e = w + s->nwide;
+    for (; w < e; w++) {
+        s16 y0 = (s16)(w->y - s->camy), y1 = (s16)(y0 + w->rows);
+        if (y0 < s->wy0) y0 = s->wy0;
+        if (y1 > s->wy1) y1 = s->wy1;
+        if (y0 >= y1) continue;
+        for (i = 0; i < n && (y0 > z[i] || y1 < a[i]); i++) ;
+        if (i == n) { if (n == 8) i = 7; else { a[n] = (u8)y0; z[n++] = (u8)y1; continue; } }
+        if (y0 < a[i]) a[i] = (u8)y0;
+        if (y1 > z[i]) z[i] = (u8)y1;
+    }
+    for (i = 0; i < n; i++)              // runs a later tile joined: merged, from the start
+        for (j = 0; j < n; j++)          // again (none shifted twice)
+            if (j != i && a[j] <= z[i] && z[j] >= a[i]) {
+                if (a[j] < a[i]) a[i] = a[j];
+                if (z[j] > z[i]) z[i] = z[j];
+                a[j] = a[--n]; z[j] = z[n]; i = 255; break;
+            }
+    for (i = 0; i < n; i++) k_rowshift(s->wet, a[i], z[i], 105, (u16)(t >> 1));
+}
+
 // ---------------------------------------------------------------- particles
 // While the camera moves the window has no water plane: surf_frame sets surf_tc and a particle
 // is cut by the tops of the tiles surf_ct names instead, set before each shape: its anchor's
@@ -1084,6 +1113,9 @@ static void surf_draw(u8 fx, u8 z, u8 i)
     case SURF_15: if (SURF_USE(SURF_15)) { fx_sparkle(s, t, 2, 8, 2, WN);} break;
     case SURF_15B: if (SURF_USE(SURF_15B)) { fx_sparkle(s, t, 5, 16, 4, WN);} break;
     case SURF_19: if (SURF_USE(SURF_19)) { fx_stars(s, t, 7);} break;
+    case SURF_29: if (SURF_USE(SURF_29)) { k_rowshift(s->wet, s->wy0, (u8)(s->wy0 + 22 < s->wy1 ? s->wy0 + 22 : s->wy1), 60, (u16)(t >> 2));} break;
+    case SURF_29B: if (SURF_USE(SURF_29B)) { k_rowshift(s->wet, s->wy0, (u8)(s->wy0 + 22 < s->wy1 ? s->wy0 + 22 : s->wy1), 100, (u16)(t >> 2));} break;
+    case SURF_29C: if (SURF_USE(SURF_29C)) { fx_core_ripple(s, t);} break;
     case SURF_9: if (SURF_USE(SURF_9)) { fx_rings(s, t, 2, 6, 64, 30, 0);} break;
     case SURF_9B: if (SURF_USE(SURF_9B)) { fx_rings(s, t, 2, 12, 120, 60, 1);} break;
     case SURF_9C: if (SURF_USE(SURF_9C)) { fx_rings(s, t, 5, 30, 120, 60, 1);} break;

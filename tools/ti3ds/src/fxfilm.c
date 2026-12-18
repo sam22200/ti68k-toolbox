@@ -6,7 +6,7 @@
        field NAME OFFSET         State's address (name "state") and its fields' offsets
        units N SIZE X Z FLAGS    the unit table: capacity, a unit's size, x, z, status_flags offsets
        grid NX NZ                the battle's tiles
-       cat ID INDEX LAYER FALLS  the catalogue: its number, a water layer (replaces the glints), a falls effect
+       cat ID INDEX LAYER FALLS  the catalogue: its number, a glintless water effect (takes the glints off), a falls effect
        zone 1|2 HEX              the low / high zone's tile bits (surface_fx.effects_block)
        spot ID CELL...           a spot effect's tiles (z * NX + x)
        falls HEX                 the falls block (zone 4)
@@ -226,8 +226,8 @@ size_t fxfilm_block(const FxPlan *p, const char *water, const char *weather, uin
         if (np < 32) { pk[np].idx = c->idx; pk[np].zone = c->falls ? 4 : 0; pk[np].cells = NULL; np++; }
         layer |= c->layer;
     }
-    if (!glints && !layer) {             /* no glints: 8, a baked bottom drawing nothing, takes them (surf_dark) */
-        const FxCat *c = cat_of(p, "8");
+    if (!glints && !layer) {             /* no glints: 4, a glintless baked bottom drawing nothing, takes them (surf_dark) */
+        const FxCat *c = cat_of(p, "4");
         if (c && np < 32) { pk[np].idx = c->idx; pk[np].zone = 0; pk[np].cells = NULL; np++; }
     }
     snprintf(buf, sizeof buf, "%s", weather ? weather : "");
