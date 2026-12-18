@@ -176,7 +176,9 @@ cursor walks the camera). `-DSURF_PROF` adds zones 40-53 around each mask step.
   (Étang 28d + 24d 394k, Eau vivante 15b + 9c + 24d 400k), and 4 still frames of the
   cursor's walk reached 364-377k. `surf_frame` draws the first effect of a set that goes
   on (catalogue order) always; the others draw only if `W->left` still has their
-  `surf_costs` room (`surf_pcosts` while the camera moves, 2026-12-16), plus `SURF_PAN_ROOM` (40k) -- the estimate ran
+  `surf_costs` room (`surf_pcosts` while the camera moves, 2026-12-16), plus `SURF_PAN_ROOM` (40k; gone
+  2026-12-18: a pan now draws every effect of a set, its price bounded at the battle-start
+  draw by `SURF_PICK_PAN_LIMIT`, current/effects.md) -- the estimate ran
   ~40k short on pans (relaxing the old "the others hold while it moves" without it took 16
   of 32 sets to 360-397k). A mask step's frame counts as a first effect: the cut, the shore
   (now a frame of its own after the cut's, `surf_shore`: the two together were 403-440k)

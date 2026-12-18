@@ -132,26 +132,24 @@ def main():
         assert ms.decision(g, 'fx_water') == [] and ms.decision(g, 'fx_weather') == []
         assert not ms.verdict(g)['fx'], 'no effect chosen: no cost computed'
         assert fx.valid('fx_water', ['24d', '1', '1']) == ['1', '24d'], 'catalogue order, once each'
-        assert fx.valid('fx_weather', ['47']) == [dict(id='47', zone='all')], 'a zone defaults to all'
-        for key, bad in (('fx_water', ['99']), ('fx_weather', [dict(id='38', zone='sky')]),
+        assert fx.valid('fx_weather', ['49']) == [dict(id='49', zone='all')], 'a zone defaults to all'
+        for key, bad in (('fx_water', ['99']), ('fx_weather', [dict(id='49', zone='sky')]),
                          ('fx_weather', [dict(id='52')]), ('fx_weather', [dict(id='52', tiles=[[40, 0]])])):
             try:
                 ms.decide(g, key, bad, 'user')
                 raise AssertionError('%s %r accepted' % (key, bad))
             except ValueError:
                 pass
-        c = fx.cost(g, ['1'], [dict(id='38', zone='high'), dict(id='52b', tiles=[[1, 13], [3, 2]])])
-        assert [x['cycles'] for x in c['lines']] == [66400, 22932, 22074], 'area scaled by the zone, smoke per chimney'
+        c = fx.cost(g, ['1'], [dict(id='49', zone='high'), dict(id='52b', tiles=[[1, 13], [3, 2]])])
+        assert [x['cycles'] for x in c['lines']] == [66400, 47358, 22074], 'a placed effect whole, smoke per chimney'
         assert fx.cost(g, ['1'], [], animated=False)['total'] == 0, 'still water: water effects cost nothing'
         ms.decide(g, 'fx_water', ['15', '24d'], 'user')                       # 30k + 31k (TI-measured)
         v = ms.verdict(g)
         assert v['light'] != 'red' and any(p['code'] == 'fx-cost' for p in v['problems']) and v['fx']['level'] == 'ok'
-        r = fx.cost(g, [], [dict(id='45', zone='all')])
-        assert r['mean'] < r['total'] / 10 and 'rafale' in r['lines'][0]['where'], 'a gust: its full price at the peak only'
-        ms.decide(g, 'fx_weather', [dict(id='38', zone='all'), dict(id='46')], 'user')  # 46k + 71k + the water's 61k: over the mean's
+        ms.decide(g, 'fx_weather', [dict(id='63', zone='all'), dict(id='66b', zone='all')], 'user')  # 78k + 82k + the water's 61k: over the mean's
         v = ms.verdict(g)
         assert v['light'] == 'red' and v['fx']['level'] == 'over'
-        ms.decide(g, 'fx_weather', [dict(id='38', zone='low')], 'user')          # 15k + 61k + 31k: fits the mean, not the peak
+        ms.decide(g, 'fx_weather', [dict(id='62', zone='all')], 'user')          # 23k + the water's: fits the mean, not the peak
         ms.decide(g, 'fx_water', ['1', '24d'], 'user')
         p = next(p for p in ms.verdict(g)['problems'] if p['code'] == 'fx-warning')
         assert p['level'] == 'orange' and 'WARNING' in p['text']
@@ -174,17 +172,17 @@ def main():
         assert all(x.get('zone') != 'all' or x['id'] in fx.WHOLE for s in sets for x in s['weather']), \
             'weather placed in a zone, not everywhere'
         cm = {e['id']: e['mask'] for lst in fx.catalogue()['menus'].values() for e in lst}
-        assert [cm[i] for i in ('1', '29', '38', '45')] == ['water', 'water', 'zone', 'zone'], 'surface effects need masks'
+        assert [cm[i] for i in ('1', '29')] == ['water', 'water'] and 'zone' not in cm.values(), \
+            'water effects need the water mask; no zone effect left (2026-12-18)'
         assert [cm[i] for i in ('2', '15', '24d', '44', '48', '52b')] == [False] * 6, 'baked, particles, rows: none'
         ch = {e['id']: e['held'] for lst in fx.catalogue()['menus'].values() for e in lst}
-        assert [ch[i] for i in ('29', '29b', '38', '46')] == [True] * 4, 'water and zone effects stop on a scroll'
-        assert cm['46'] == 'zone', '46 is placed but drawn through its zone plane'
+        assert not any(ch.values()), 'every effect keeps drawing on a scroll (user 2026-12-18: none hidden on a pan)'
         assert [ch[i] for i in ('2', '4', '8', '30', '52b')] == [False] * 5, 'baked water and chimneys keep going'
         wl = {e['id']: e for e in fx.catalogue()['menus']['fx_water']}
         assert not any(ch[i] for i in fx.PAN_LIVE + fx.PAN_LIGHT) and all(wl[i]['pan_live'] for i in fx.PAN_LIVE) \
             and all(wl[i]['pan_light'] for i in fx.PAN_LIGHT), 'the tile-cut effects go on, whole or lightened'
         wt = {e['id']: e for e in fx.catalogue()['menus']['fx_weather']}
-        assert all(wt[i]['pan_light'] and not wt[i]['held'] for i in fx.WEATHER_LIGHT), 'wind and snow lightened'
+        assert all(wt[i]['pan_light'] and not wt[i]['held'] for i in fx.WEATHER_LIGHT), 'snow and storm lightened'
         ms.ask(g, 'effects')
         fx.propose(g, sets)
         assert not [y for mm, y in ms.asks() if mm == g], 'the proposals close the request'
@@ -412,7 +410,7 @@ def main():
                 'the glints first, on exactly when no water layer is chosen'
         assert {e[2]: e[14] for e in E}['5b'] == '1' and {e[2]: e[14] for e in E}['24d'] == '0', 'a layer, a point'
         sc = {e[2]: e[4] for e in E}
-        assert [sc[i] for i in ('1', '29', '15', '2', '46', '47', '44')] == list('LHVCHLV'), 'scroll states'
+        assert [sc[i] for i in ('1', '29', '15', '2', '44')] == list('LVVCV'), 'scroll states'
         why = {e[2]: e[11] for e in E}
         assert why['25'] == fx.advice(56)['fx_water']['25'] and why['5'] == '', 'why an effect does not suit the map'
         assert why['1'].startswith('EXCLU : ') and why['1'][8:] == fx.excluded(56)['fx_water']['1'][:38], 'an excluded effect says so'
@@ -425,13 +423,13 @@ def main():
         assert etang[3:5] == ['L', '15b-9c-24d'] and len(etang[5]) == len(E), 'one of three drawn on a scroll, its animation'
         assert [E[k][2] for k, d in enumerate(etang[5]) if d == '1'] == ['9c', '24d', '15b'] \
             and etang[5].count('x') == len(fx.WEATHER) + base, 'its water set, the weather (and the glints) left alone'
-        con.write('056-2-0.json', dict(type='fx', map=56, water='1,24d', weather='38:low,52b,48', **{'from': '3ds'}))
+        con.write('056-2-0.json', dict(type='fx', map=56, water='1,24d', weather='49:high,52b,48', **{'from': '3ds'}))
         tds.pull()
         w = {x['id']: x for x in ms.decision(56, 'fx_weather')}
-        assert ms.decision(56, 'fx_water') == ['1', '24d'] and list(w) == ['38', '48', '52b'] \
-            and w['38']['zone'] == 'low' and w['48']['zone'] == 'all' and w['52b']['tiles'], 'the page\'s choice'
+        assert ms.decision(56, 'fx_water') == ['1', '24d'] and list(w) == ['48', '49', '52b'] \
+            and w['49']['zone'] == 'high' and w['48']['zone'] == 'all' and w['52b']['tiles'], 'the page\'s choice'
         sel = {e[2]: e[10] for e in (x.split('\t') for x in tds.fx_text(56).decode().splitlines() if x[0] == 'E')}
-        assert [sel[i] for i in ('1', '24d', '38', '48', '52b', '29')] == list('112110'), 'and back in fx.txt'
+        assert [sel[i] for i in ('1', '24d', '49', '48', '52b', '29')] == list('113110'), 'and back in fx.txt'
         if base:   # Vider takes the glints off too (user 2026-12-16): fx_base, and back
             con.write('056-2-9.json', dict(type='fx', map=56, water='', weather='', **{'from': '3ds'}))
             tds.pull()
@@ -441,7 +439,7 @@ def main():
             con.write('056-2-10.json', dict(type='fx', map=56, water='base', weather='', **{'from': '3ds'}))
             tds.pull()
             assert ms.decision(56, 'fx_base') is True and tds.base_on(56, []) == 1, 'the glints back'
-            con.write('056-2-11.json', dict(type='fx', map=56, water='1,24d', weather='38:low,52b,48', **{'from': '3ds'}))
+            con.write('056-2-11.json', dict(type='fx', map=56, water='1,24d', weather='49:high,52b,48', **{'from': '3ds'}))
             tds.pull()
         fx.propose(56, [dict(name='Sobre', water=['15b'], weather=[])], 'claude')
         P = [x.split('\t') for x in tds.fx_text(56).decode().splitlines() if x[0] == 'P']
@@ -457,7 +455,7 @@ def main():
         assert set(fx.CAT) == {i for lst in fx.MENUS.values() for i, *_ in lst}, 'every effect has its categories'
         assert all(set(c[0]) <= set(fx.ENVS) and (c[1] == ('any',) or set(c[1]) <= set(fx.WEATHERS)) for c in fx.CAT.values())
         names = [x['name'] for x in fx.combos()]      # the sets the TI cannot run are never offered
-        assert 'Nuit de marais' not in names and 'Cimetière aux corbeaux' not in names and 'Marche au vent' in names
+        assert 'Château aux torches' in names and not {'Nuit de marais', 'Cimetière aux corbeaux', 'Automne'} & set(names)
         assert all(x['scroll'] in ('baked', 'live', 'light', 'held') for x in fx.combos())
         assert '66b' in fx.pool(56, 'storm')['fx_weather'] and '66b' not in fx.pool(56, 'sun')['fx_weather']
         assert '67' not in fx.pool(56)['fx_weather'] and '48' not in fx.pool(3)['fx_weather'], 'by place: a window indoors, no snow under a roof'

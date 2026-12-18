@@ -8,7 +8,9 @@
 // then one to four effects: the first shows the weather (a falling one's own sky first: 66b for a
 // storm, the straight rain for rain, 48 for snow), each in a free slot (one water layer, two water points, one
 // ground, sky and wall effect), one per variant group, no pair the TI cannot run, the whole
-// within SURF_PICK_LIMIT (less rain.inc's drops when it may rain), the scroll option's levels.
+// within SURF_PICK_LIMIT (less rain.inc's drops when it may rain) and, every effect drawn while
+// the camera pans, SURF_PICK_PAN_LIMIT at its pan prices (user 2026-12-18: no effect hidden on a
+// pan), the scroll option's levels.
 // It is studio/fxpick.py's pick, step for step and draw for draw (xorshift16), so a seed gives
 // the same set on the Studio and the calculator (make fxpick-test). Cold: once per battle.
 // SURF_CARRIED(fx): the effects this build holds (MOD_SURF: SURF_USE); the others are ignored.
@@ -33,6 +35,7 @@
 #define SN_WPTS 16
 #define SN_ZPTS 32
 #define SN_TILE 64
+static const u8 surf_pcosts[SURF_COUNT] = SURF_PAN_COSTS;   // (surface.inc's)
 #endif
 #define SURF_RAM_HEAP 4                  // an AMS heap block's header (tools/surface_report.py)
 #define SURF_RAM_KEEP 256                // what a part must leave (surface_door.inc SURF_DOOR_KEEP)
@@ -118,13 +121,19 @@ static u8 surf_ram_fits(const u8 *b, const u8 *pk, u8 np, u8 c, const SurfPickRa
 static u8 surf_choose(const u8 *b, const u8 *cand, u8 nc, const u8 *pk, u8 np, const u8 *used,
                       u8 total, u8 limit, u8 scroll, u8 wbit, u8 mode, const SurfPickRam *ram)
 {
-    u8 ok[sizeof SURF_PICK_W], no = 0, j, q, t, nk = 0;   // (a pool holds each catalogue effect once at most)
+    u8 ok[sizeof SURF_PICK_W], no = 0, j, q, t, nk = 0, pan = 0;   // (a pool holds each catalogue effect once at most)
+    u8 plimit = (u8)(limit < SURF_PICK_LIMIT ? SURF_PICK_PAN_LIMIT - SURF_RAIN_K : SURF_PICK_PAN_LIMIT);
     u16 sum = 0, r, x;
-    for (q = 0; q < np; q++) nk += SURF_PICK_CORE(SP_E(b, pk[q])[0]);   // the cores drawn
+    for (q = 0; q < np; q++) {
+        const u8 *p = SP_E(b, pk[q]);
+        nk += SURF_PICK_CORE(p[0]);      // the cores drawn
+        if (p[4]) pan = (u8)(pan + surf_pcosts[p[0]]);   // the set's pan price (a baked one: none)
+    }
     for (j = 0; j < nc; j++) {
         const u8 *e = SP_E(b, cand[j]);
         u8 fx = e[0], f = SURF_PICK_F[fx], s = (u8)(f & 7) < 2 ? 0 : (u8)(f & 7), fits = 1;
         if (used[s] >= (s == 2 ? 2 : 1) || total + e[4] > limit) continue;
+        if (e[4] && pan + surf_pcosts[fx] > plimit) continue;   // the whole set on a pan (fxpick)
         for (q = 0; q < np && fits; q++) {
             const u8 *p = SP_E(b, pk[q]);
             if (SURF_PICK_G[p[0]] == SURF_PICK_G[fx]) fits = 0;

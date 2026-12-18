@@ -95,7 +95,7 @@ $(NAME)_pc $(NAME)_test $(NAME).89z $(NAME)c.89z: ../config.inc ../contour.h ../
 
 $(NAME)_pc $(NAME)_test $(NAME).89z $(NAME)c.89z fftopen_regression_test fftopen_visual_test: | contour-assets
 
-data/ffod.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../core_limits.h data/battle.h data/interface.h data/map.h data/units.h data/ffcj.bin data/ffcp.bin
+data/ffod.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../tools/surface_fx.py ../studio/effects.py ../studio/fxpick.py ../core_limits.h data/battle.h data/interface.h data/map.h data/units.h data/ffcj.bin data/ffcp.bin
 	$(PY) ../tools/chapter_desc.py opening
 data/ffcp.bin: ../tools/common_portraits.py ../tools/identity_assets.py ../tools/management_data.py
 	$(MAKE) -C ../campaign ../opening/data/ffcp.bin
@@ -107,6 +107,14 @@ data/ffcj.bin: ../tools/common_tables.py ../tools/battle.py ../tools/management_
 	$(MAKE) -C ../campaign ../opening/data/ffcj.bin
 
 data/ffod.bin: ../tools/surface_data.py ../surface_geometry.h
+# Orbonne's views are its Studio record's approved look (tools/record_views.py, user 2026-12-18);
+# its descriptor reads them (SC_H, the surface pool)
+data/ffov0.bin data/ffov1.bin data/ffov2.bin data/ffov3.bin &: ../manifest/maps/056.json ../tools/record_views.py ../studio/build.py ../studio/look.py ../studio/mapstudio.py ../tools/extract.py ../tools/band_views.py
+	$(PY) ../tools/record_views.py 56 data/ffov
+	$(PY) ../tools/contour_assets.py --attach data/ffov0.bin
+	for v in 0 1 2 3; do $(PY) ../tools/band_views.py lzsa1 --rows 16 data/ffov$$v.bin data/ffov$$v.bin; done
+	touch data/ffov0.bin data/ffov1.bin data/ffov2.bin data/ffov3.bin
+data/ffod.bin: data/ffov0.bin data/ffov1.bin data/ffov2.bin data/ffov3.bin
 # the map's surface effects and the draw's pool (tools/surface_fx.py block): a Studio choice or a
 # pool change reaches Orbonne's descriptor (2026-12-14: it shipped a day-old pool)
 data/ffod.bin: ../tools/surface_fx.py ../studio/effects.py ../studio/fxpick.py ../manifest/maps/056.json

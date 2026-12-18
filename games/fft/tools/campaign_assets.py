@@ -67,13 +67,10 @@ def main():
     if args.academy_only:sys.exit(0)
     # Flip colours and masks bitwise; depth values are reversed in byte order only.
     # No retail texture is replaced or recomputed, preserving reviewed relief art.
-    def mirror_view(rot):
-        # Same reviewed contrast/height contours as the camera build; this helper
-        # checks original depths, reflects every plane and applies the shared crop.
-        from campaign_scenery import view
-        (OUT/f'ffgv{rot}.bin').write_bytes(view(rot))
+    # Gariland's views: its Studio record's approved look (record_views.py, user 2026-12-18),
+    # in a process of its own (the Studio sets extract's map)
     if not args.reuse_views:
-        with ThreadPoolExecutor(4) as pool:list(pool.map(mirror_view,range(4)))
+        subprocess.run([sys.executable,HERE/'tools/record_views.py','22',str(OUT/'ffgv')],check=True)
     # Move unchanged byte tables out of the 64K executable, as in Orbonne.
     work=HERE/'campaign/x';work.mkdir(exist_ok=True)
     exporter=work/'tables.c'

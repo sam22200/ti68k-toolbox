@@ -48,7 +48,9 @@ typedef char surf_door_want[SURF_DOOR_WANT == SURF_WANT ? 1 : -1];
                                          // none when no draw reads it panning (SN_PWET)
 #define SURF_EDGE_K 96                   // ...and its shore
 #define SURF_ZPTS_K 150                  // the zones' anchors for a new orientation (Gariland 149k)
-#define SURF_PAN_ROOM 40                 // a set's later effects while the camera moves: the estimate's error
+#ifndef SURF_DRAW_HOOK
+#define SURF_DRAW_HOOK(i) ((void)0)        // a check counts each slot's draws (check_fx_pan.c)
+#endif
 #define SURF_NEAR_K 90                   // a step of the near-water plane (surf_near)
 #define SURF_TAB_K 55                    // half a zone's table for the window (surf_ztab)
 #define SURF_ZROWS 10                    // zone rows made in one go
@@ -85,12 +87,10 @@ typedef char surf_door_want[SURF_DOOR_WANT == SURF_WANT ? 1 : -1];
 #define SURF_HAS_NEAR 0                  // ...nor the band near the water since 34 and 35 left
 #endif
 #ifndef SURF_HAS_ZONE
-#define SURF_HAS_ZONE (SURF_USE(SURF_38) || SURF_USE(SURF_39) || SURF_USE(SURF_40) || SURF_USE(SURF_42) \
-                       || SURF_USE(SURF_43) || SURF_USE(SURF_45) || SURF_USE(SURF_46))
+#define SURF_HAS_ZONE 0                  // ...nor a zone's plane since the mists, haze and gusts left (2026-12-18)
 #endif
 #ifndef SURF_HAS_ZPTS
-#define SURF_HAS_ZPTS (SURF_HAS_ZONE || SURF_USE(SURF_47) || SURF_USE(SURF_47B) || SURF_USE(SURF_47C) \
-                       || SURF_USE(SURF_49) || SURF_USE(SURF_60) || SURF_USE(SURF_71) \
+#define SURF_HAS_ZPTS (SURF_HAS_ZONE || SURF_USE(SURF_49) || SURF_USE(SURF_60) || SURF_USE(SURF_71) \
                        || SURF_USE(SURF_66B))
 #endif
 #ifndef SURF_HAS_SPOT
@@ -105,9 +105,9 @@ typedef char surf_door_want[SURF_DOOR_WANT == SURF_WANT ? 1 : -1];
 #endif
 #define SURF_CORE(fx) SURF_PICK_CORE(fx)   // drawn on the wide water only (studio/effects.py CORE; surface_pick.h)
 #ifndef SURF_HAS_FALLS
-#define SURF_HAS_FALLS (SURF_USE(SURF_59C) || SURF_USE(SURF_59E))   // the map's falls block (zone 4)
+#define SURF_HAS_FALLS 0                 // the map's falls block (zone 4): 59c and 59e left (2026-12-18)
 #endif
-#define SURF_FALLS(fx) ((fx) == SURF_59C || (fx) == SURF_59E)
+#define SURF_FALLS(fx) 0
 // BASE AND PARTS (campaign/SURFACE_FX.md "Base and parts", 2026-12-13). A parted build splits the
 // layer in images: MOD_SURF's is the base (SURF_PART 0: the block, the draw, the water tiles and
 // their cut, the frame), every effect and every other mask a part (SURF_PART k > 0) in the
@@ -252,10 +252,7 @@ static u8 __attribute__((noinline)) surf_needs(u8 fx)
         return SN_WET | SN_WPTS | SN_PAN;
     case SURF_33: case SURF_37:
         return SN_WPTS | SN_PAN;
-    case SURF_38: case SURF_39: case SURF_40: case SURF_42: case SURF_43: case SURF_45: case SURF_46:
-        return SN_ZONE | SN_ZPTS;
-    case SURF_47: case SURF_47B: return SN_ZPTS | SN_PAN;
-    case SURF_47C: case SURF_49: return SN_ZPTS;
+    case SURF_49: return SN_ZPTS;
     case SURF_48: return SN_PAN;
     case SURF_44: case SURF_52B: return 0;
     // the second wave's water life (surface_life.inc): sprites on the anchors, cut by their
@@ -271,7 +268,6 @@ static u8 __attribute__((noinline)) surf_needs(u8 fx)
     case SURF_66B: return SN_ZPTS | SN_PAN;
     case SURF_60B: case SURF_62: case SURF_62B: case SURF_63: case SURF_67: case SURF_69:
     case SURF_70: case SURF_72: case SURF_65B: case SURF_68B:
-    case SURF_59C: case SURF_59E:        // the falls: their own lists (surface_falls.inc)
         return 0;
     }
     return SN_WET;                       // the other water effects: the plane alone
@@ -1328,8 +1324,7 @@ static u8 surf_pan_mul(u8 fx)
     u8 d = (u8)(fx - SURF_9);
     if (d < 16 && ((SURF_PM3 >> d) & 1)) return 3;
     switch (fx) {
-    case SURF_9C: case SURF_37: case SURF_47B: case SURF_48: case SURF_66B: case SURF_36B: return 2;
-    case SURF_47: return 3;
+    case SURF_9C: case SURF_37: case SURF_48: case SURF_66B: case SURF_36B: return 2;
     case SURF_33: return 4;
     case SURF_36: return 6;
     }
@@ -1456,14 +1451,16 @@ static void surf_frame(void)
         if (SURF_HAS_ZPTS && (k & SN_ZPTS) && s->zrot != rot) continue;   // its anchors wait for a free frame
         if ((k & SN_NEAR) && !(s->near_ok == SURF_NEAR_DONE && still)) continue;
         if ((k & SN_ZONE) && !(s->zone_ok && still && s->zp[z])) continue;
-        // A duo or trio: the first effect that goes on (catalogue order) always draws; each
-        // alone stays under 360k (worst Gariland pan 352k, 24d). The others draw only if the
-        // frame's estimate still has their room, plus SURF_PAN_ROOM while the camera moves (the
-        // estimate ran ~40k short on pans: 16 of 32 sets went to 360-397k); the cut's frame
-        // counts as a first effect (a weather effect beside it took the frame to 412-484k).
-        // Baked ones (0k) draw nothing. ti-cycles 2026-12-12, campaign/SURFACE_FX.md.
+        // A duo or trio, the camera standing: the first effect that goes on (catalogue order)
+        // always draws; each alone stays under 360k (worst Gariland pan 352k, 24d). The others
+        // draw only if the frame's estimate still has their room, a skipped one keeping its last
+        // picture; the cut's frame counts as a first effect (a weather effect beside it took the
+        // frame to 412-484k). While the camera moves the whole scene is redrawn, so a skipped
+        // effect would vanish until it stands (user 2026-12-18, "dépop, repop"): every effect
+        // draws, the battle-start draw keeping the set within SURF_PICK_PAN_LIMIT at its pan
+        // prices (surface_pick.inc). Baked ones (0k) draw nothing. campaign/SURFACE_FX.md.
         if (ks) {
-            if ((drawn || cut || (soft && still)) && W->left < (s16)(kc + (still ? 0 : SURF_PAN_ROOM))) continue;
+            if (still && (drawn || cut || soft) && W->left < (s16)kc) continue;
             drawn = 1;
         }
         surf_tc = tc; surf_pan = pan;    // ...lightened
@@ -1475,7 +1472,7 @@ static void surf_frame(void)
         SZB(46); surf_draw(fx, z, i); SZE(46);
 #endif
         surf_tc = surf_pan = 0; surf_pm = 1;
-        s->shown++;
+        s->shown++; SURF_DRAW_HOOK(i);
         W->left -= kc;
     }
     s->t++;

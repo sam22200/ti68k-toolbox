@@ -10,7 +10,8 @@
    "note": "underside_census.py: worst view with the skirt under the cap",
    "state": "approved",
    "author": "extract.py",
-   "at": "2026-11-26"
+   "at": "2026-11-26",
+   "built": true
   },
   "crop": {
    "value": null,
@@ -18,7 +19,8 @@
    "note": "opening_assets.py: the first 192 rows of its MAXH-10 views; the decorative towers above are cut, the walkable terrain is whole",
    "state": "approved",
    "author": "extract.py",
-   "at": "2026-11-26"
+   "at": "2026-11-26",
+   "built": true
   },
   "props_dropped": {
    "value": [],
@@ -26,7 +28,8 @@
    "note": "extract.PROPS_DROPPED",
    "state": "approved",
    "author": "extract.py",
-   "at": "2026-11-26"
+   "at": "2026-11-26",
+   "built": true
   },
   "orientations": {
    "value": [
@@ -39,18 +42,1310 @@
    "note": "all four views ship",
    "state": "approved",
    "author": "extract.py",
-   "at": "2026-11-26"
+   "at": "2026-11-26",
+   "built": true
   },
   "water": {
    "value": "still",
+   "state": "approved",
+   "author": "user",
+   "at": "2026-12-16T17:05:17-06:00",
+   "note": "",
+   "previous": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T17:05:17-06:00",
+    "note": ""
+   },
    "applied": true,
-   "note": "opening_assets.py: still water, palette 5 asserted",
+   "built": true
+  },
+  "water_tone": {
+   "value": "scales-light",
+   "state": "approved",
+   "author": "user",
+   "at": "2026-12-16T17:05:17-06:00",
+   "note": "",
+   "previous": {
+    "value": "scales-light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T17:05:17-06:00",
+    "note": ""
+   },
+   "applied": false,
+   "built": true
+  },
+  "look": {
+   "value": {
+    "contrast": 0.85,
+    "brightness": -1.0,
+    "matter": 0.5,
+    "crisp": 1.0,
+    "relight": 0.75,
+    "relight_view": 0,
+    "views": {
+     "0": {
+      "relight": 0.75,
+      "relight_view": 0
+     },
+     "1": {
+      "relight": 0.75,
+      "relight_view": 0
+     },
+     "2": {
+      "relight": 0.75,
+      "relight_view": 0
+     },
+     "3": {
+      "relight": 0.75,
+      "relight_view": 0
+     }
+    }
+   },
+   "state": "approved",
+   "author": "user",
+   "at": "2026-12-16T17:05:09-06:00",
+   "note": "3DS : 15 réglages",
+   "previous": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "relight": 0.75,
+     "relight_view": 0,
+     "views": {
+      "0": {
+       "relight": 0.75,
+       "relight_view": 0
+      },
+      "1": {
+       "relight": 0.75,
+       "relight_view": 0
+      },
+      "2": {
+       "relight": 1.0,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T17:04:23-06:00",
+    "note": "3DS : 27 réglages"
+   },
+   "applied": false,
+   "built": true
+  },
+  "weather": {
+   "value": "rain",
+   "note": "shipped: rain.inc at Orbonne (scenario byte 2), none at Gariland",
+   "state": "approved",
+   "author": "disc",
+   "at": "2026-11-26",
+   "applied": true,
+   "built": true
+  },
+  "night": {
+   "value": false,
+   "note": "ATTACK.OUT byte 4 of its first battle",
+   "state": "approved",
+   "author": "disc",
+   "at": "2026-11-26",
+   "applied": true,
+   "built": true
+  },
+  "indoor": {
+   "value": false,
+   "note": "guessed from its name (effects.INDOOR)",
    "state": "approved",
    "author": "approved art",
-   "at": "2026-11-26"
+   "at": "2026-11-26",
+   "applied": true,
+   "built": true
+  },
+  "fx_water": {
+   "value": [],
+   "note": "no effect: the Eau menu (studio/effects.py)",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": true,
+   "built": true
+  },
+  "fx_weather": {
+   "value": [],
+   "note": "no effect: the Météo menu (studio/effects.py)",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": true,
+   "built": true
   }
  },
- "annotations": [],
+ "annotations": [
+  {
+   "id": 1,
+   "view": "ti:2",
+   "x": 208,
+   "y": 74,
+   "tile": null,
+   "kind": "fix",
+   "text": "on pourrait mettre un peu pls de quadrillage gris clair sur ce sol ?",
+   "state": "done",
+   "author": "user",
+   "at": "2026-12-10T17:21:58-06:00",
+   "replies": [
+    {
+     "author": "claude",
+     "text": "Proposé : le sol (palette 0) d'un cran plus sombre : le blanc devient gris clair, les joints gris foncé. Il n'y a pas de réglage « quadrillage » seul ; regarde Avant/Après et approuve le look si ça te va.",
+     "at": "2026-12-10T17:25:27-06:00"
+    },
+    {
+     "author": "user",
+     "text": "Validé (look).",
+     "at": "2026-12-10T17:27:29-06:00"
+    }
+   ],
+   "context": {
+    "region": true,
+    "pixels": 3531,
+    "palettes": [
+     [
+      0,
+      0.78
+     ],
+     [
+      3,
+      0.16
+     ],
+     [
+      6,
+      0.03
+     ],
+     [
+      1,
+      0.02
+     ]
+    ],
+    "palette": 0,
+    "tiles": [
+     [
+      4,
+      6
+     ],
+     [
+      5,
+      2
+     ],
+     [
+      5,
+      4
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      5,
+      6
+     ],
+     [
+      5,
+      7
+     ],
+     [
+      5,
+      8
+     ],
+     [
+      6,
+      2
+     ],
+     [
+      6,
+      3
+     ],
+     [
+      6,
+      4
+     ],
+     [
+      6,
+      5
+     ],
+     [
+      6,
+      6
+     ],
+     [
+      6,
+      7
+     ],
+     [
+      6,
+      8
+     ],
+     [
+      7,
+      8
+     ],
+     [
+      8,
+      7
+     ],
+     [
+      8,
+      8
+     ],
+     [
+      9,
+      6
+     ],
+     [
+      9,
+      7
+     ],
+     [
+      9,
+      11
+     ]
+    ],
+    "units": [
+     "Ramza",
+     "Agrias",
+     "Gafgarion",
+     "Rad"
+    ]
+   },
+   "region": [
+    [
+     233,
+     97
+    ],
+    [
+     231,
+     98
+    ],
+    [
+     228,
+     98
+    ],
+    [
+     222,
+     97
+    ],
+    [
+     217,
+     96
+    ],
+    [
+     212,
+     94
+    ],
+    [
+     207,
+     92
+    ],
+    [
+     202,
+     90
+    ],
+    [
+     198,
+     88
+    ],
+    [
+     195,
+     87
+    ],
+    [
+     191,
+     86
+    ],
+    [
+     188,
+     84
+    ],
+    [
+     183,
+     80
+    ],
+    [
+     179,
+     76
+    ],
+    [
+     172,
+     68
+    ],
+    [
+     169,
+     65
+    ],
+    [
+     168,
+     63
+    ],
+    [
+     165,
+     60
+    ],
+    [
+     162,
+     56
+    ],
+    [
+     159,
+     53
+    ],
+    [
+     158,
+     51
+    ],
+    [
+     159,
+     49
+    ],
+    [
+     161,
+     46
+    ],
+    [
+     164,
+     43
+    ],
+    [
+     166,
+     42
+    ],
+    [
+     170,
+     41
+    ],
+    [
+     175,
+     41
+    ],
+    [
+     181,
+     42
+    ],
+    [
+     187,
+     44
+    ],
+    [
+     195,
+     46
+    ],
+    [
+     201,
+     48
+    ],
+    [
+     207,
+     50
+    ],
+    [
+     214,
+     53
+    ],
+    [
+     220,
+     56
+    ],
+    [
+     225,
+     59
+    ],
+    [
+     230,
+     63
+    ],
+    [
+     236,
+     66
+    ],
+    [
+     242,
+     70
+    ],
+    [
+     247,
+     73
+    ],
+    [
+     251,
+     76
+    ],
+    [
+     254,
+     79
+    ],
+    [
+     257,
+     81
+    ],
+    [
+     258,
+     83
+    ],
+    [
+     257,
+     87
+    ],
+    [
+     255,
+     91
+    ],
+    [
+     251,
+     96
+    ],
+    [
+     246,
+     99
+    ],
+    [
+     240,
+     100
+    ],
+    [
+     235,
+     99
+    ],
+    [
+     231,
+     98
+    ],
+    [
+     227,
+     96
+    ],
+    [
+     225,
+     95
+    ],
+    [
+     223,
+     94
+    ],
+    [
+     221,
+     93
+    ]
+   ]
+  },
+  {
+   "id": 2,
+   "view": "ti:2",
+   "x": 157,
+   "y": 116,
+   "tile": null,
+   "kind": "fix",
+   "text": "on pourrait rendre cette herbe gruse clair",
+   "state": "done",
+   "author": "user",
+   "at": "2026-12-10T17:22:37-06:00",
+   "replies": [
+    {
+     "author": "claude",
+     "text": "Proposé (même look que la note 1) : l'herbe (palette 3) d'un cran plus sombre, le blanc passe en gris clair. Effet de bord : les terrasses grises de la même palette passent en gris foncé, ce qui les sépare mieux du sol.",
+     "at": "2026-12-10T17:25:28-06:00"
+    },
+    {
+     "author": "user",
+     "text": "Validé (look).",
+     "at": "2026-12-10T17:27:29-06:00"
+    }
+   ],
+   "context": {
+    "region": true,
+    "pixels": 2311,
+    "palettes": [
+     [
+      3,
+      0.8
+     ],
+     [
+      0,
+      0.2
+     ]
+    ],
+    "palette": 3,
+    "tiles": [
+     [
+      0,
+      4
+     ],
+     [
+      1,
+      3
+     ],
+     [
+      1,
+      4
+     ],
+     [
+      1,
+      5
+     ],
+     [
+      1,
+      6
+     ],
+     [
+      2,
+      5
+     ],
+     [
+      2,
+      6
+     ],
+     [
+      2,
+      7
+     ],
+     [
+      3,
+      5
+     ],
+     [
+      3,
+      6
+     ],
+     [
+      3,
+      7
+     ],
+     [
+      3,
+      8
+     ]
+    ],
+    "units": []
+   },
+   "region": [
+    [
+     155,
+     139
+    ],
+    [
+     151,
+     136
+    ],
+    [
+     145,
+     129
+    ],
+    [
+     140,
+     125
+    ],
+    [
+     137,
+     121
+    ],
+    [
+     133,
+     117
+    ],
+    [
+     132,
+     111
+    ],
+    [
+     140,
+     105
+    ],
+    [
+     145,
+     103
+    ],
+    [
+     145,
+     98
+    ],
+    [
+     143,
+     93
+    ],
+    [
+     141,
+     87
+    ],
+    [
+     139,
+     82
+    ],
+    [
+     145,
+     80
+    ],
+    [
+     151,
+     80
+    ],
+    [
+     158,
+     81
+    ],
+    [
+     164,
+     84
+    ],
+    [
+     170,
+     89
+    ],
+    [
+     173,
+     93
+    ],
+    [
+     175,
+     98
+    ],
+    [
+     176,
+     104
+    ],
+    [
+     173,
+     108
+    ],
+    [
+     169,
+     112
+    ],
+    [
+     166,
+     115
+    ],
+    [
+     167,
+     119
+    ],
+    [
+     176,
+     126
+    ],
+    [
+     182,
+     129
+    ],
+    [
+     178,
+     136
+    ],
+    [
+     173,
+     143
+    ],
+    [
+     167,
+     147
+    ],
+    [
+     163,
+     150
+    ],
+    [
+     159,
+     150
+    ],
+    [
+     156,
+     147
+    ],
+    [
+     155,
+     144
+    ],
+    [
+     154,
+     141
+    ],
+    [
+     153,
+     139
+    ],
+    [
+     154,
+     136
+    ]
+   ]
+  },
+  {
+   "id": 3,
+   "view": "ti:2",
+   "x": 73,
+   "y": 93,
+   "tile": null,
+   "kind": "fix",
+   "text": "eau animee a mettre en gris normal",
+   "state": "answered",
+   "author": "user",
+   "at": "2026-12-10T17:23:14-06:00",
+   "replies": [
+    {
+     "author": "claude",
+     "text": "Proposé : eau sombre (water_tone dark) : la surface garde le gris du look, seuls les reflets restent blancs.",
+     "at": "2026-12-10T17:25:28-06:00"
+    },
+    {
+     "author": "user",
+     "text": "Validé (water_tone).",
+     "at": "2026-12-10T17:27:18-06:00"
+    },
+    {
+     "author": "claude",
+     "text": "Corrigé : la surface de l'eau ne reprend plus les gris du look (blanc ici). « Claire » = gris clair fixe, « sombre » = gris foncé fixe, reflets blancs, cuit dans les vues TI au rip. Ma proposition remplacée par « claire » : approuve-la pour fermer la note.",
+     "at": "2026-12-10T17:42:21-06:00"
+    }
+   ],
+   "context": {
+    "region": true,
+    "pixels": 2529,
+    "palettes": [
+     [
+      5,
+      0.59
+     ],
+     [
+      1,
+      0.23
+     ],
+     [
+      3,
+      0.12
+     ],
+     [
+      0,
+      0.06
+     ]
+    ],
+    "palette": 5,
+    "tiles": [
+     [
+      0,
+      9
+     ],
+     [
+      1,
+      9
+     ],
+     [
+      1,
+      10
+     ],
+     [
+      2,
+      9
+     ],
+     [
+      2,
+      12
+     ],
+     [
+      3,
+      10
+     ]
+    ],
+    "units": []
+   },
+   "region": [
+    [
+     81,
+     121
+    ],
+    [
+     79,
+     122
+    ],
+    [
+     76,
+     121
+    ],
+    [
+     70,
+     120
+    ],
+    [
+     63,
+     119
+    ],
+    [
+     58,
+     116
+    ],
+    [
+     54,
+     114
+    ],
+    [
+     52,
+     110
+    ],
+    [
+     47,
+     106
+    ],
+    [
+     42,
+     100
+    ],
+    [
+     36,
+     95
+    ],
+    [
+     34,
+     91
+    ],
+    [
+     33,
+     89
+    ],
+    [
+     33,
+     86
+    ],
+    [
+     34,
+     83
+    ],
+    [
+     35,
+     81
+    ],
+    [
+     36,
+     79
+    ],
+    [
+     40,
+     79
+    ],
+    [
+     45,
+     79
+    ],
+    [
+     49,
+     79
+    ],
+    [
+     52,
+     80
+    ],
+    [
+     56,
+     82
+    ],
+    [
+     59,
+     84
+    ],
+    [
+     61,
+     86
+    ],
+    [
+     63,
+     88
+    ],
+    [
+     66,
+     88
+    ],
+    [
+     68,
+     87
+    ],
+    [
+     71,
+     86
+    ],
+    [
+     74,
+     83
+    ],
+    [
+     76,
+     82
+    ],
+    [
+     78,
+     79
+    ],
+    [
+     79,
+     77
+    ],
+    [
+     81,
+     76
+    ],
+    [
+     85,
+     74
+    ],
+    [
+     89,
+     73
+    ],
+    [
+     95,
+     73
+    ],
+    [
+     101,
+     75
+    ],
+    [
+     104,
+     76
+    ],
+    [
+     106,
+     78
+    ],
+    [
+     108,
+     80
+    ],
+    [
+     109,
+     83
+    ],
+    [
+     110,
+     85
+    ],
+    [
+     109,
+     89
+    ],
+    [
+     106,
+     94
+    ],
+    [
+     102,
+     98
+    ],
+    [
+     99,
+     102
+    ],
+    [
+     96,
+     104
+    ],
+    [
+     93,
+     106
+    ],
+    [
+     91,
+     107
+    ],
+    [
+     88,
+     108
+    ],
+    [
+     86,
+     109
+    ],
+    [
+     84,
+     111
+    ],
+    [
+     83,
+     113
+    ],
+    [
+     82,
+     116
+    ],
+    [
+     83,
+     118
+    ]
+   ]
+  },
+  {
+   "id": 4,
+   "view": "ti:2",
+   "x": 197,
+   "y": 167,
+   "tile": null,
+   "kind": "fix",
+   "text": "pareil que note 3",
+   "state": "answered",
+   "author": "user",
+   "at": "2026-12-10T17:23:38-06:00",
+   "replies": [
+    {
+     "author": "claude",
+     "text": "Même proposition que la note 3 (eau sombre).",
+     "at": "2026-12-10T17:25:29-06:00"
+    },
+    {
+     "author": "user",
+     "text": "Validé (water_tone).",
+     "at": "2026-12-10T17:27:18-06:00"
+    },
+    {
+     "author": "claude",
+     "text": "Même correction que la note 3.",
+     "at": "2026-12-10T17:42:22-06:00"
+    }
+   ],
+   "context": {
+    "region": true,
+    "pixels": 1923,
+    "palettes": [
+     [
+      5,
+      0.69
+     ],
+     [
+      0,
+      0.24
+     ],
+     [
+      1,
+      0.04
+     ],
+     [
+      3,
+      0.02
+     ]
+    ],
+    "palette": 5,
+    "tiles": [
+     [
+      2,
+      1
+     ]
+    ],
+    "units": []
+   },
+   "region": [
+    [
+     166,
+     165
+    ],
+    [
+     167,
+     163
+    ],
+    [
+     169,
+     160
+    ],
+    [
+     173,
+     158
+    ],
+    [
+     176,
+     156
+    ],
+    [
+     178,
+     155
+    ],
+    [
+     181,
+     155
+    ],
+    [
+     182,
+     157
+    ],
+    [
+     184,
+     159
+    ],
+    [
+     187,
+     161
+    ],
+    [
+     190,
+     163
+    ],
+    [
+     192,
+     164
+    ],
+    [
+     193,
+     162
+    ],
+    [
+     197,
+     157
+    ],
+    [
+     200,
+     153
+    ],
+    [
+     205,
+     150
+    ],
+    [
+     209,
+     150
+    ],
+    [
+     212,
+     151
+    ],
+    [
+     217,
+     152
+    ],
+    [
+     220,
+     153
+    ],
+    [
+     224,
+     154
+    ],
+    [
+     227,
+     154
+    ],
+    [
+     231,
+     155
+    ],
+    [
+     234,
+     158
+    ],
+    [
+     237,
+     161
+    ],
+    [
+     237,
+     165
+    ],
+    [
+     233,
+     172
+    ],
+    [
+     231,
+     176
+    ],
+    [
+     227,
+     180
+    ],
+    [
+     224,
+     182
+    ],
+    [
+     220,
+     184
+    ],
+    [
+     216,
+     185
+    ],
+    [
+     213,
+     186
+    ],
+    [
+     208,
+     186
+    ],
+    [
+     205,
+     186
+    ],
+    [
+     202,
+     186
+    ],
+    [
+     199,
+     185
+    ],
+    [
+     196,
+     183
+    ],
+    [
+     192,
+     182
+    ],
+    [
+     189,
+     180
+    ],
+    [
+     185,
+     178
+    ],
+    [
+     183,
+     177
+    ],
+    [
+     181,
+     176
+    ],
+    [
+     178,
+     175
+    ],
+    [
+     175,
+     173
+    ],
+    [
+     173,
+     172
+    ],
+    [
+     171,
+     171
+    ],
+    [
+     170,
+     169
+    ],
+    [
+     168,
+     167
+    ],
+    [
+     167,
+     165
+    ],
+    [
+     169,
+     164
+    ]
+   ]
+  }
+ ],
  "units": [
   {
    "name": "Ramza",
@@ -155,5 +1450,1805 @@
    "at": "2026-12-09T10:59:19-06:00",
    "author": "claude"
   }
+ },
+ "looks": [
+  {
+   "name": "Pierre texturée, plis 2 gris",
+   "params": {
+    "contrast": 1.05,
+    "matter": 0.5,
+    "crisp": 1.0,
+    "fold": 2
+   },
+   "note": "Grain de la pierre gardé, plis sur 2 gris, traits eau + 50 % : le moins de murs noirs (41 %), score 4,74.",
+   "author": "claude"
+  },
+  {
+   "name": "Pierre texturée, plis fins",
+   "params": {
+    "contrast": 0.85,
+    "brightness": -1.0,
+    "matter": 0.5,
+    "crisp": 1.0,
+    "fold": 1,
+    "relight": 1.0
+   },
+   "note": "Plus sombre, plis d'un seul gris, éclairage par orientation 100 % : matières les mieux séparées du C2 (0,72), ",
+   "author": "claude"
+  },
+  {
+   "name": "Pierre claire texturée",
+   "params": {
+    "style": "c2-light",
+    "contrast": 0.85,
+    "brightness": -1.0,
+    "matter": 0.5,
+    "crisp": 1.0,
+    "fold": 2,
+    "relight": 1.0
+   },
+   "note": "Variante claire : toits sombres sur pierre plus claire, meilleure séparation des matières (0,73), score 4,62.",
+   "author": "claude"
+  },
+  {
+   "name": "C2 de base",
+   "params": {},
+   "note": "le C2 par défaut, toujours proposé",
+   "author": "claude"
+  }
+ ],
+ "duel": {
+  "id": 141604682,
+  "cands": [
+   {
+    "name": "Pierre texturée",
+    "params": {
+     "contrast": 1.25,
+     "shadow": 1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "seams": 3,
+     "volumes": 2,
+     "fold": 2
+    }
+   },
+   {
+    "name": "Pierre texturée, herbe foncée",
+    "params": {
+     "contrast": 1.25,
+     "offsets": {
+      "3": 1,
+      "5": 1
+     },
+     "shadow": 1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "seams": 3,
+     "volumes": 2,
+     "fold": 2
+    }
+   },
+   {
+    "name": "Plis fins, couleurs fondues",
+    "params": {
+     "contrast": 1.05,
+     "brightness": -1.0,
+     "colour": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "seams": 3,
+     "volumes": 2,
+     "fold": 1
+    }
+   },
+   {
+    "name": "C2 de base",
+    "params": {}
+   }
+  ],
+  "rounds": [
+   {
+    "a": 1,
+    "b": 3,
+    "rot": 0,
+    "left": 3
+   },
+   {
+    "a": 2,
+    "b": 3,
+    "rot": 1,
+    "left": 2
+   },
+   {
+    "a": 0,
+    "b": 2,
+    "rot": 1,
+    "left": 0
+   },
+   {
+    "a": 2,
+    "b": 3,
+    "rot": 3,
+    "left": 3
+   },
+   {
+    "a": 0,
+    "b": 3,
+    "rot": 0,
+    "left": 0
+   },
+   {
+    "a": 0,
+    "b": 1,
+    "rot": 0,
+    "left": 1
+   },
+   {
+    "a": 1,
+    "b": 2,
+    "rot": 3,
+    "left": 2
+   },
+   {
+    "a": 0,
+    "b": 2,
+    "rot": 3,
+    "left": 0
+   },
+   {
+    "a": 1,
+    "b": 2,
+    "rot": 1,
+    "left": 2
+   },
+   {
+    "a": 0,
+    "b": 3,
+    "rot": 2,
+    "left": 3
+   },
+   {
+    "a": 1,
+    "b": 3,
+    "rot": 2,
+    "left": 3
+   },
+   {
+    "a": 0,
+    "b": 1,
+    "rot": 2,
+    "left": 1
+   }
+  ],
+  "votes": [],
+  "started": "2026-12-10T09:44:30-06:00",
+  "author": "claude",
+  "done": null
+ },
+ "undo": [
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "approved art",
+    "at": "2026-11-26",
+    "note": "opening_assets.py: still water, palette 5 asserted"
+   },
+   "after": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:57:37-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "dark",
+    "state": "approved",
+    "author": "approved art",
+    "at": "2026-11-26",
+    "note": "the shipped water: texture split light/dark at its median, slow white glints (water-and-falls.md)"
+   },
+   "after": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:57:37-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:57:37-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:57:45-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:57:37-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:57:45-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:57:45-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:57:45-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:57:45-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:57:45-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:57:45-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:57:49-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:57:45-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:57:49-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {},
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:57:36-06:00",
+    "note": "3DS : 8 réglages"
+   },
+   "after": {
+    "value": {
+     "outline": 1,
+     "seams": 3,
+     "relight": 1.0,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:59:11-06:00",
+    "note": "3DS : 29 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "outline": 1,
+     "seams": 3,
+     "relight": 1.0,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:59:11-06:00",
+    "note": "3DS : 29 réglages"
+   },
+   "after": {
+    "value": {
+     "colour": 1.0,
+     "outline": 1,
+     "matter": 0.5,
+     "light": 1.0,
+     "seams": 3,
+     "relight": 1.0,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:00:25-06:00",
+    "note": "3DS : 33 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "colour": 1.0,
+     "outline": 1,
+     "matter": 0.5,
+     "light": 1.0,
+     "seams": 3,
+     "relight": 1.0,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:00:25-06:00",
+    "note": "3DS : 33 réglages"
+   },
+   "after": {
+    "value": {},
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:01:38-06:00",
+    "note": "3DS : 16 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {},
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:01:38-06:00",
+    "note": "3DS : 16 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 1.25,
+     "offsets": {
+      "3": 1,
+      "5": 1
+     },
+     "shadow": 1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "seams": 1,
+     "fold": 2
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:01:58-06:00",
+    "note": "3DS : look proposé « Pierre texturée, herbe foncée »"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 1.25,
+     "offsets": {
+      "3": 1,
+      "5": 1
+     },
+     "shadow": 1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "seams": 1,
+     "fold": 2
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:01:58-06:00",
+    "note": "3DS : look proposé « Pierre texturée, herbe foncée »"
+   },
+   "after": {
+    "value": {
+     "contrast": 1.25,
+     "offsets": {
+      "3": 1,
+      "5": 1
+     },
+     "shadow": 1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "fold": 2
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:03:31-06:00",
+    "note": "3DS : 16 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 1.25,
+     "offsets": {
+      "3": 1,
+      "5": 1
+     },
+     "shadow": 1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "fold": 2
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:03:31-06:00",
+    "note": "3DS : 16 réglages"
+   },
+   "after": {
+    "value": {
+     "style": "bank"
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:04:48-06:00",
+    "note": "3DS : 37 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "style": "bank"
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:04:48-06:00",
+    "note": "3DS : 37 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "volumes": 1
+    },
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-10T17:08:16-06:00",
+    "note": "auto, vue 0 : note 4.595 contre 3.607 pour le look en vigueur (équilibre des gris 0.951, arêtes / pixel 0.489, écart moyen entre voisins 0.4, séparation des matières 0.681, relief lisible 0.618, contraste unités 0.306, points isolés 0.0232) ; éclairage par orientation 50 % :  % de murs noirs"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "volumes": 1
+    },
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-10T17:08:16-06:00",
+    "note": "auto, vue 0 : note 4.595 contre 3.607 pour le look en vigueur (équilibre des gris 0.951, arêtes / pixel 0.489, écart moyen entre voisins 0.4, séparation des matières 0.681, relief lisible 0.618, contraste unités 0.306, points isolés 0.0232) ; éclairage par orientation 50 % :  % de murs noirs"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "volumes": 1
+    },
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-10T17:08:22-06:00",
+    "note": "auto, vue 0 : note 4.595 contre 3.607 pour le look en vigueur (équilibre des gris 0.951, arêtes / pixel 0.489, écart moyen entre voisins 0.4, séparation des matières 0.681, relief lisible 0.618, contraste unités 0.306, points isolés 0.0232) ; éclairage par orientation 50 % :  % de murs noirs"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "volumes": 1
+    },
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-10T17:08:22-06:00",
+    "note": "auto, vue 0 : note 4.595 contre 3.607 pour le look en vigueur (équilibre des gris 0.951, arêtes / pixel 0.489, écart moyen entre voisins 0.4, séparation des matières 0.681, relief lisible 0.618, contraste unités 0.306, points isolés 0.0232) ; éclairage par orientation 50 % :  % de murs noirs"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "relight": 0.75,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:18:27-06:00",
+    "note": "3DS : 24 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "relight": 0.75,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:18:27-06:00",
+    "note": "3DS : 24 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "colour": 1.0,
+     "relight": 0.75,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:19:35-06:00",
+    "note": "3DS : 15 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "colour": 1.0,
+     "relight": 0.75,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:19:35-06:00",
+    "note": "3DS : 15 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "relight": 0.75,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:20:43-06:00",
+    "note": "3DS : 25 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "relight": 0.75,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:20:43-06:00",
+    "note": "3DS : 25 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "offsets": {
+      "0": 1,
+      "3": 1
+     },
+     "relight": 0.75,
+     "relight_view": 0
+    },
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-10T17:25:20-06:00",
+    "note": "Notes 1-2 : sol (palette 0) et herbe (palette 3) d'un gris plus sombre ; le blanc passe en gris clair, les terrasses grises en gris foncé, les trois matières restent distinctes"
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:57:49-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "dark",
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-10T17:25:21-06:00",
+    "note": "Notes 3-4 : l'eau animée garde le gris du look (sombre), reflets blancs"
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "dark",
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-10T17:25:21-06:00",
+    "note": "Notes 3-4 : l'eau animée garde le gris du look (sombre), reflets blancs"
+   },
+   "after": {
+    "value": "dark",
+    "state": "approved",
+    "author": "claude",
+    "at": "2026-12-10T17:27:18-06:00",
+    "note": "Notes 3-4 : l'eau animée garde le gris du look (sombre), reflets blancs"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "offsets": {
+      "0": 1,
+      "3": 1
+     },
+     "relight": 0.75,
+     "relight_view": 0
+    },
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-10T17:25:20-06:00",
+    "note": "Notes 1-2 : sol (palette 0) et herbe (palette 3) d'un gris plus sombre ; le blanc passe en gris clair, les terrasses grises en gris foncé, les trois matières restent distinctes"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "offsets": {
+      "0": 1,
+      "3": 1
+     },
+     "relight": 0.75,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "claude",
+    "at": "2026-12-10T17:27:29-06:00",
+    "note": "Notes 1-2 : sol (palette 0) et herbe (palette 3) d'un gris plus sombre ; le blanc passe en gris clair, les terrasses grises en gris foncé, les trois matières restent distinctes"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "offsets": {
+      "0": 1,
+      "3": 1
+     },
+     "relight": 0.75,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "claude",
+    "at": "2026-12-10T17:27:29-06:00",
+    "note": "Notes 1-2 : sol (palette 0) et herbe (palette 3) d'un gris plus sombre ; le blanc passe en gris clair, les terrasses grises en gris foncé, les trois matières restent distinctes"
+   },
+   "after": {
+    "value": {
+     "relight": 1.0,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:31:31-06:00",
+    "note": "3DS : 7 réglages"
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:57:49-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:31:31-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "dark",
+    "state": "approved",
+    "author": "claude",
+    "at": "2026-12-10T17:27:18-06:00",
+    "note": "Notes 3-4 : l'eau animée garde le gris du look (sombre), reflets blancs"
+   },
+   "after": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:31:32-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:31:31-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:31:32-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:31:32-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:31:32-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "relight": 1.0,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:31:31-06:00",
+    "note": "3DS : 7 réglages"
+   },
+   "after": {
+    "value": {
+     "style": "bank"
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:32:46-06:00",
+    "note": "3DS : 38 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "style": "bank"
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:32:46-06:00",
+    "note": "3DS : 38 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "fold": 1,
+     "relight": 1.0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:33:19-06:00",
+    "note": "3DS : réglage"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "fold": 1,
+     "relight": 1.0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:33:19-06:00",
+    "note": "3DS : réglage"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "fold": 1,
+     "relight": 1.0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:33:19-06:00",
+    "note": "3DS : look proposé « Pierre texturée, plis fins »"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "fold": 1,
+     "relight": 1.0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:33:19-06:00",
+    "note": "3DS : look proposé « Pierre texturée, plis fins »"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "relight": 0.75,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:34:30-06:00",
+    "note": "3DS : 5 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "relight": 0.75,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:34:30-06:00",
+    "note": "3DS : 5 réglages"
+   },
+   "after": {
+    "value": {
+     "style": "c2-light",
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "fold": 2,
+     "relight": 1.0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:34:49-06:00",
+    "note": "3DS : look proposé « Pierre claire texturée »"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "style": "c2-light",
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "fold": 2,
+     "relight": 1.0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:34:49-06:00",
+    "note": "3DS : look proposé « Pierre claire texturée »"
+   },
+   "after": {
+    "value": {
+     "style": "c2-light",
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 0.5,
+     "seams": 2,
+     "relight": 0.75,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:36:14-06:00",
+    "note": "3DS : 44 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "style": "c2-light",
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 0.5,
+     "seams": 2,
+     "relight": 0.75,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:36:14-06:00",
+    "note": "3DS : 44 réglages"
+   },
+   "after": {
+    "value": {
+     "style": "bank"
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:37:42-06:00",
+    "note": "3DS : 28 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "style": "bank"
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:37:42-06:00",
+    "note": "3DS : 28 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "fold": 1,
+     "relight": 1.0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:37:42-06:00",
+    "note": "3DS : look proposé « Pierre texturée, plis fins »"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "fold": 1,
+     "relight": 1.0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:37:42-06:00",
+    "note": "3DS : look proposé « Pierre texturée, plis fins »"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "relight": 0.75,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:38:44-06:00",
+    "note": "3DS : 15 réglages"
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:31:32-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "light",
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-10T17:42:21-06:00",
+    "note": "Notes 3-4 : l'eau a maintenant une surface gris clair fixe sous les reflets blancs, quel que soit le look (mon « sombre » ne changeait rien)"
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "light",
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-10T17:42:21-06:00",
+    "note": "Notes 3-4 : l'eau a maintenant une surface gris clair fixe sous les reflets blancs, quel que soit le look (mon « sombre » ne changeait rien)"
+   },
+   "after": {
+    "value": "scales-light",
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-11T06:10:08-06:00",
+    "note": "écailles de Lenalia, motif constant (blanc, écailles gris clair), comme partout (toi, 2026-12-11)"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "relight": 0.75,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:38:44-06:00",
+    "note": "3DS : 15 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "volumes": 0,
+     "relight": 0.75,
+     "relight_view": 0,
+     "views": {
+      "0": {
+       "relight": 0.75,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T16:58:42-06:00",
+    "note": "3DS : 50 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "volumes": 0,
+     "relight": 0.75,
+     "relight_view": 0,
+     "views": {
+      "0": {
+       "relight": 0.75,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T16:58:42-06:00",
+    "note": "3DS : 50 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "volumes": 0,
+     "relight": 0.75,
+     "relight_view": 0,
+     "views": {
+      "0": {
+       "relight": 0.75,
+       "relight_view": 0
+      },
+      "1": {
+       "relight": 0.75,
+       "relight_view": 3
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T16:59:56-06:00",
+    "note": "3DS : 3 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "volumes": 0,
+     "relight": 0.75,
+     "relight_view": 0,
+     "views": {
+      "0": {
+       "relight": 0.75,
+       "relight_view": 0
+      },
+      "1": {
+       "relight": 0.75,
+       "relight_view": 3
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T16:59:56-06:00",
+    "note": "3DS : 3 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "relight": 0.75,
+     "relight_view": 0,
+     "views": {
+      "0": {
+       "relight": 0.75,
+       "relight_view": 0
+      },
+      "1": {
+       "relight": 0.75,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T17:03:07-06:00",
+    "note": "3DS : 34 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "relight": 0.75,
+     "relight_view": 0,
+     "views": {
+      "0": {
+       "relight": 0.75,
+       "relight_view": 0
+      },
+      "1": {
+       "relight": 0.75,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T17:03:07-06:00",
+    "note": "3DS : 34 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "relight": 0.75,
+     "relight_view": 0,
+     "views": {
+      "0": {
+       "relight": 0.75,
+       "relight_view": 0
+      },
+      "1": {
+       "relight": 0.75,
+       "relight_view": 0
+      },
+      "2": {
+       "relight": 1.0,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T17:04:23-06:00",
+    "note": "3DS : 27 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "relight": 0.75,
+     "relight_view": 0,
+     "views": {
+      "0": {
+       "relight": 0.75,
+       "relight_view": 0
+      },
+      "1": {
+       "relight": 0.75,
+       "relight_view": 0
+      },
+      "2": {
+       "relight": 1.0,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T17:04:23-06:00",
+    "note": "3DS : 27 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "relight": 0.75,
+     "relight_view": 0,
+     "views": {
+      "0": {
+       "relight": 0.75,
+       "relight_view": 0
+      },
+      "1": {
+       "relight": 0.75,
+       "relight_view": 0
+      },
+      "2": {
+       "relight": 0.75,
+       "relight_view": 0
+      },
+      "3": {
+       "relight": 0.75,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T17:05:09-06:00",
+    "note": "3DS : 15 réglages"
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:31:32-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T17:05:10-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "scales-light",
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-11T06:10:08-06:00",
+    "note": "écailles de Lenalia, motif constant (blanc, écailles gris clair), comme partout (toi, 2026-12-11)"
+   },
+   "after": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T17:05:10-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T17:05:10-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T17:05:17-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T17:05:10-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "scales-light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T17:05:17-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T17:05:17-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T17:05:17-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "scales-light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T17:05:17-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "scales-light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-16T17:05:17-06:00",
+    "note": ""
+   }
+  }
+ ],
+ "redo": [],
+ "asks": [
+  {
+   "id": 1,
+   "what": "looks",
+   "note": null,
+   "author": "user",
+   "at": "2026-12-10T17:07:59-06:00",
+   "state": "done",
+   "done_at": "2026-12-10T17:08:58-06:00",
+   "done_by": "claude"
+  },
+  {
+   "id": 2,
+   "what": "notes",
+   "note": null,
+   "author": "user",
+   "at": "2026-12-10T17:23:51-06:00",
+   "state": "done",
+   "done_at": "2026-12-10T17:25:29-06:00",
+   "done_by": "claude"
+  }
+ ],
+ "built": {
+  "at": "2026-12-16T17:07:31-06:00",
+  "author": "user",
+  "scene": {
+   "sc_top": 0,
+   "sc_h": 192
+  },
+  "decisions": {
+   "underside": "keep",
+   "orientations": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "water": "still",
+   "water_tone": "scales-light",
+   "crop": null,
+   "props_dropped": [],
+   "look": {
+    "contrast": 0.85,
+    "brightness": -1.0,
+    "matter": 0.5,
+    "crisp": 1.0,
+    "relight": 0.75,
+    "relight_view": 0,
+    "views": {
+     "0": {
+      "relight": 0.75,
+      "relight_view": 0
+     },
+     "1": {
+      "relight": 0.75,
+      "relight_view": 0
+     },
+     "2": {
+      "relight": 0.75,
+      "relight_view": 0
+     },
+     "3": {
+      "relight": 0.75,
+      "relight_view": 0
+     }
+    }
+   },
+   "weather": "rain",
+   "night": false,
+   "indoor": false,
+   "fx_water": [],
+   "fx_weather": []
+  },
+  "dir": "games/fft/x/studio/build/056",
+  "depth": [
+   16400,
+   16968,
+   16968,
+   18488
+  ],
+  "bytes": [
+   11209,
+   10569,
+   10837,
+   12332
+  ],
+  "worst": 18488,
+  "spare": 32,
+  "archive": 44947,
+  "same_as_shipped": [
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "trial": {
+  "at": "2026-12-16T17:07:20-06:00",
+  "author": "user",
+  "dir": "games/fft/x/studio/trial/056",
+  "roster": [
+   {
+    "x": 0,
+    "z": 0,
+    "team": "G"
+   },
+   {
+    "x": 9,
+    "z": 13,
+    "team": "E"
+   },
+   {
+    "x": 8,
+    "z": 13,
+    "team": "E"
+   },
+   {
+    "x": 7,
+    "z": 13,
+    "team": "E"
+   },
+   {
+    "x": 6,
+    "z": 13,
+    "team": "E"
+   },
+   {
+    "x": 5,
+    "z": 13,
+    "team": "E"
+   },
+   {
+    "x": 1,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 2,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 3,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 4,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 5,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 4,
+    "z": 13,
+    "team": "E"
+   }
+  ],
+  "tiles": [
+   10,
+   14
+  ],
+  "depth": [
+   16400,
+   16968,
+   16968,
+   18488
+  ],
+  "sizes": {
+   "real": {
+    "views": 44947,
+    "map_data": 11258,
+    "kept": 4,
+    "total": 56205
+   },
+   "estimate": {
+    "r4_views": 77978,
+    "ra_ratio": 0.5045,
+    "views": 39338,
+    "map_data": 8071,
+    "total": 47409,
+    "source": "games/fft/campaign/PACK1_INVENTORY.md"
+   },
+   "delta": {
+    "views": 5609,
+    "map_data": 3187,
+    "total": 8796
+   },
+   "delta_pct": 18.6
+  },
+  "natives": {
+   "water": "still",
+   "tone": "scales-light",
+   "weather": "rain",
+   "glints": [
+    111,
+    190,
+    280,
+    280
+   ],
+   "rain": true,
+   "has_water": true,
+   "missing": [],
+   "fails": []
+  },
+  "keep": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "package": {
+   "chapter_bytes": 153413,
+   "installed_archive_bytes": 1065008,
+   "headroom": 1503920
+  },
+  "ti3ds": {
+   "walk_events": [],
+   "start": {
+    "free": 1024,
+    "max_block": 1012
+   },
+   "state": "/home/samuelcoz/workspace/ti/.claude/worktrees/fft-tiemu-performance-078f18/games/fft/x/studio/trial/056/ti3ds/ram-efba6573a1e3-0.t3s",
+   "play": {
+    "end": "",
+    "emulated_s": 20.0,
+    "load": {
+     "frames": 478,
+     "fps": 23.94,
+     "busy_max": 1264938,
+     "period_max": 1264938,
+     "dropped": 38,
+     "over_budget": 467
+    },
+    "heap": {
+     "ok": true,
+     "blocks": 74,
+     "free": 1024,
+     "max_block": 1012,
+     "min_free": 1024,
+     "min_max_block": 1012
+    },
+    "stalled_turns": 0,
+    "events": []
+   },
+   "rotations": {
+    "units": [
+     {
+      "team": "G",
+      "x": 0,
+      "z": 0
+     },
+     {
+      "team": "E",
+      "x": 9,
+      "z": 13
+     },
+     {
+      "team": "E",
+      "x": 8,
+      "z": 13
+     },
+     {
+      "team": "E",
+      "x": 7,
+      "z": 13
+     },
+     {
+      "team": "E",
+      "x": 6,
+      "z": 13
+     },
+     {
+      "team": "E",
+      "x": 5,
+      "z": 13
+     },
+     {
+      "team": "P",
+      "x": 1,
+      "z": 0
+     },
+     {
+      "team": "P",
+      "x": 2,
+      "z": 0
+     },
+     {
+      "team": "P",
+      "x": 3,
+      "z": 0
+     },
+     {
+      "team": "P",
+      "x": 4,
+      "z": 0
+     },
+     {
+      "team": "P",
+      "x": 5,
+      "z": 0
+     },
+     {
+      "team": "E",
+      "x": 4,
+      "z": 13
+     }
+    ],
+    "rot": [
+     0,
+     1,
+     2,
+     3,
+     0
+    ],
+    "events": []
+   }
+  },
+  "fails": [],
+  "seconds": 28,
+  "passed": true,
+  "lines": [
+   "taille : 56205 o (vues 44947 + données 11258) ; estimée 47409 o (vues 39338 + données 8071), +8796 o (+18.6 %)",
+   "tas : 1024 libres au départ (bloc 1012), plus petit bloc en jeu 1012",
+   "jeu : 20.0 s, en cours, 23.94 fps, 38 images perdues ; orientations [0, 1, 2, 3, 0]",
+   "animations natives : reflets still (111/190/280/280 par vue), pluie",
+   "essai réussi en 28 s"
+  ],
+  "headline": "✓ 28 s · 54.9 Ko (+19 %) · 4 orientations"
  }
 }

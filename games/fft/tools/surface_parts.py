@@ -207,8 +207,9 @@ def main():
     data = banks(records, surface_fx.data_blob()[0])
     if len(data) > len(BANKS):
         sys.exit('ffsurf1/ffsurf2: %d banks needed, %d named' % (len(data), len(BANKS)))
-    for name, b in zip(BANKS, data):
-        write_changed(CAMPAIGN / ('data/%s.bin' % name), b)
+    none = b'FSP1' + struct.pack('>3H', len(records) + 1, 0, 0)   # a bank no longer needed holds no
+    for name, b in zip(BANKS, data + [none] * (len(BANKS) - len(data))):   # part (surface_door.inc skips
+        write_changed(CAMPAIGN / ('data/%s.bin' % name), b)    # it); 2026-12-18: a stale ffsurf2 shipped
     print('%s: %d parts, %s bytes (RAM per part %d-%d)' % ('/'.join(BANKS[:len(data)]), len(records),
           ' + '.join(str(len(b)) for b in data), min(r[1] for r in records), max(r[1] for r in records)))
     return 0

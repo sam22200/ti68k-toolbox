@@ -193,11 +193,8 @@ int main(int argc, char **argv)
         }
         // Drawn but nothing on this window in FRAMES frames (2026-12-12): the frog, the
         // dragonflies and the branch sit on anchors off Gariland's board window, the cloud
-        // crosses the map every 30 s, ripples and dust rise only under a walking unit; the
-        // falls (59c, 59e) draw the map's own fall faces and Gariland has none (Zirekile's are
-        // checked by check_capacity_render.py --surf on its arena, campaign/SURFACE_FX.md)
-        quiet = id == SURF_55 || id == SURF_56E || id == SURF_58 || id == SURF_63 || id == SURF_65 || id == SURF_65B
-                || id == SURF_59C || id == SURF_59E;
+        // crosses the map every 30 s, ripples and dust rise only under a walking unit
+        quiet = id == SURF_55 || id == SURF_56E || id == SURF_58 || id == SURF_63 || id == SURF_65 || id == SURF_65B;
         // a baked bottom draws nothing of its own, but as a water layer it takes the map's
         // glints away (SURF_LAYER, surf_dark): the screen changes by them alone
         if (!surf || drawn < FRAMES / 2 || (!baked && !quiet && changed < 4) || (baked && !SURF_DARK_WATER())

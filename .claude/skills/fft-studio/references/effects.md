@@ -52,11 +52,12 @@ one at the limits).
   glints), baked ones and the far rows need none.
 - The light: above 96.6k free at the peak, an orange **WARNING** with a button that removes
   the dearest effect; above 160k (the mean's), red.
-- Gusts (`RARE`: 42 golden dust every 30 s to 1 min, 45 sand wind every 1 to 3 min, user
-  2026-12-11): full price at the peak while they blow, their share of the time in the mean.
-  41 (morning light), 52 (big smoke) and the lit windows (53, 53b) were removed; 47b/47c
-  are the wind with three trails, doubled or single; 52b, the only town effect, is smoke all
-  in light checkerboard, nothing solid.
+- 41 (morning light), 52 (big smoke) and the lit windows (53, 53b) were removed; so were,
+  2026-12-18, every effect a pan hid (user: "tous les effets qui dépopent pendant un pan,
+  vire-les"): the wind 45/47/47b/47c, the mists 38/39/40/46, the golden dust 42, the heat
+  haze 43 and the falls 59c/59e (`RARE` is empty). 52b, the only town effect, is smoke all
+  in light checkerboard, nothing solid. A set's pan price stays under
+  `fxpick.PAN_LIMIT_K` (80k): a pan draws every effect of it.
 - Proposals: `✨ 5 propositions` (`effects.auto`) or `🤖 Effets par Claude` (web, or the
   3DS Effets page's Claude tab: ask `effects`; answer with five sets, `fft-studio effects N FILE`). Every proposal must cost at most
   `LIMIT` (the peak's 96.6k: the prices are measured in the battle, `fx-costs-check`):
@@ -84,10 +85,8 @@ one at the limits).
   picks (x4, where the user put them): `fxpick.RATE_W`, `PICKED_W`. The web selector strikes them out with a red `⛔ exclu ici : ...`
   and lists them at the top of their menu; the 3DS Effets page reads `EXCLU : ...` in its
   why field. Still selectable by hand. The orange `≠` stays for advice only.
-- Falls (59c sheet, 59e ropes, both with the basin's foam): offered only on a map with fall
-  tiles (`look.falls_tiles`, the hard condition `falls`), drawn from the map's own fall
-  faces (a falls block in its descriptor, 9 KB on Zirekile), held while the camera moves
-  (`PAN_HELD`), measured on Zirekile (`campaign/SURFACE_FX.md`).
+- Falls (59c, 59e): removed 2026-12-18 (held on pans, so they vanished while the camera
+  moved); the falls code stays compiled out (`SURF_HAS_FALLS` 0).
 - Random proposals (`effects.draw` / `redraw`, the web's and 3DS's buttons): change the
   weather (the next one the map has effects for), change the design (another seed, same
   weather), and "scroll" only (`ok`: baked or live; `degraded`: also lightened, never

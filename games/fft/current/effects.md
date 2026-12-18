@@ -167,18 +167,26 @@ original-function oracle for 0x4E and its area/line shapes.
   (3 21.5, 57/10f/26 22.0; none 29.0, ~70k effects 23-26.5), the slide alone 95k. The
   night has no clouds or moon now: it draws its own effects (fireflies, fogs, bats) and
   the any-light ones; the shore and near-water masks (`SURF_HAS_EDGE`/`NEAR`) are 0.
+  Then (2026-12-18, "tous les effets qui dépopent pendant un pan, vire-les"; "le vent,
+  désactive-le") every effect a pan hid: the wind 45, 47, 47b, 47c, the mists 38, 39, 40,
+  46, the golden dust 42, the heat haze 43 and the falls 59c, 59e. The zone plane and the
+  falls code are compiled out (`SURF_HAS_ZONE`, `SURF_HAS_FALLS` 0). Catalogue: 53 (34
+  water, 19 weather).
 - **Budgets**: every effect is 68000 asm; measured in the battle (2026-12-16) most cost 5-88k
   on Gariland, 67 201k (its spot cells price it). Drawn
   as optional work from `W->left`; held while a plate/menu is being made or the view
-  turns, during a spell (`W->fx_sel`, no RAM lending), and, for zone effects, while the
-  camera scrolls. Water effects keep drawing on pans (the wet plane slides with the scene,
+  turns, during a spell (`W->fx_sel`, no RAM lending). Water effects keep drawing on pans (the wet plane slides with the scene,
   `surf_slide`, or is cut again when that costs less: Gariland's canal ~25k cheaper; left
-  alone while no draw reads it: the lightened ones go by their tiles, 27 133 -> 49k), and a pan draws the first effect whatever the estimate: never hidden
-  while scrolling (2026-12-15, SURFACE_FX.md).
+  alone while no draw reads it: the lightened ones go by their tiles, 27 133 -> 49k), and a pan draws EVERY effect of the set whatever the estimate: none
+  hidden while scrolling (2026-12-18; the first only since 2026-12-15). The battle-start
+  draw keeps a set's pan price (`SURF_PAN_COSTS`) within `SURF_PICK_PAN_LIMIT` = 80k
+  (`fxpick.PAN_LIMIT_K`, minus the rain's on a wet battle): crows + reeds (95k) no longer
+  come together.
   "The game first": walk, cursor, menus never wait for an effect.
 - **Masks are never stored**: water = each water tile's top diamond where the depth says
   the pixel is that tile's (`ring_into_scene`-style); zones = a per (byte column,
-  diagonal) table merged with the depth's two pairs (`zone_fill21_asm`), no wet plane.
+  diagonal) table merged with the depth's two pairs (`zone_fill21_asm`), no wet plane; no effect draws a zone plane since 2026-12-18 and
+  `check_surface_masks.py` checks the water only.
   Accuracy vs the Studio: water <= 16 wrong pixels in 826-1,271, zones <= 44 in
   2,042-2,738 (`check_surface_masks.py`). Tiles with < 15/144 top pixels shown are
   dropped (`SURF_TILE_MIN`). Water tiles can borrow up to 12 pose-cache entries
@@ -191,7 +199,8 @@ original-function oracle for 0x4E and its area/line shapes.
 - A water layer replaces the map's glints (`SURF_LAYER`, ~39k a frame given back); 77
   "straight rain" is the core's
   `rain.inc` (24 drops, 6k asm); 74 was removed (2026-12-15).
-- **Checks**: `surface-fx-test` (~20 s), `fxpick-test` (C = Python, 32,400 cases),
+- **Checks**: `fx-pan-test` (~22 s: every effect alone and every drawn set draws on every
+  panning frame of Gariland's board), `surface-fx-test` (~20 s), `fxpick-test` (C = Python, 32,400 cases),
   `fx-limits-check` (Finath, 13 units), `fx-limits-bench`, `fx-costs-check` (every effect's
   `TI_K`/`PAN_K` and `SURF_SLIDE_K` against the engine, ~1.5 min), `ram-check`, `fluidity-check`
   (at most 10 % slower than 22fa453, run before every commit), then regenerate the report

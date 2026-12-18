@@ -847,72 +847,6 @@ static void fx_puffs(Surf *s, u16 t)
                   (s16)(3 + age / 5), (s16)(2 + age / 12));
     }
 }
-// zone effects
-static u8 fx_gust(u16 t, u16 every, u16 lasts) { return (u16)(t % every) < lasts; }
-static void fx_stagnant(Surf *s, u8 z, u16 t)
-{
-    u8 k;                                // (lightened 2026-12-15, user "70k max": one anchor in
-    EACH_Z(z, k, 6)                      // six, not three, discs 4 px narrower and 2 rows lower:
-        surf_disc(s->zp[z], (s16)(ZX(z, k) + (SURF_SIN[(u8)(t / 2 + k * 11) & 63] >> 6)), ZY(z, k),
-                  (s16)(10 + (k & 3) * 2), 5);   // 235k -> under 70k)
-}
-// trails of wind blowing across the zone, one from an anchor in four
-static void fx_wind(Surf *s, u8 z, u16 t, u8 every, u8 twin)
-{
-    u8 k, j;
-    SURF_PT_BEGIN;
-#ifdef __m68k__
-    // IN 68000 (2026-12-15): a trail's sixteen points worked and drawn dark grey (light bit
-    // cleared, dark set) in registers, its twin three rows lower on the first twelve
-    if (!surf_tc) {
-        EACH_Z(z, k, EV(every)) {
-            register u8 *a1 asm("%a1") = (u8 *)rt_light;
-            register u8 *a2 asm("%a2") = (u8 *)rt_dark;
-            register const s8 *a3 asm("%a3") = SURF_SIN;
-            register s32 a4 asm("%a4") = ZX(z, k) - 54;   // bx
-            register s32 a5 asm("%a5") = ZY(z, k) + 8;    // by
-            register u16 d7 asm("%d7") = (u16)(t + k * 24);
-            register u16 d5 asm("%d5") = twin ? 12 : 0;   // the twin's points
-            asm volatile(
-                "\tmoveq\t#0,%%d6\n"
-                "1:\tmove.w\t%5,%%d0\n\tsub.w\t%%d6,%%d0\n\tand.w\t#127,%%d0\n"          /* u */
-                "\tmove.w\t%%d0,%%d1\n\tsub.w\t#45,%%d1\n\tcmp.w\t#30,%%d1\n\tbcc.s\t2f\n"
-                "\tadd.w\t%%d1,%%d1\n\tmove.w\t%%d1,%%d2\n\tand.w\t#63,%%d1\n\tmove.b\t0(%2,%%d1.w),%%d1\n\text.w\t%%d1\n"
-                "\tasr.w\t#5,%%d1\n\tadd.w\t%3,%%d1\n\tadd.w\t#54,%%d1\n"              /* x = bx + 54 + SIN >> 5 */
-                "\tadd.w\t#16,%%d2\n\tand.w\t#63,%%d2\n\tmove.b\t0(%2,%%d2.w),%%d2\n\text.w\t%%d2\n"
-                "\tasr.w\t#5,%%d2\n\tadd.w\t%4,%%d2\n\tsub.w\t#15,%%d2\n\tbra.s\t3f\n"  /* y = by - 15 + SIN >> 5 */
-                "2:\tmove.w\t%3,%%d1\n\tadd.w\t%%d0,%%d1\n\tlsr.w\t#2,%%d0\n\tmove.w\t%4,%%d2\n\tsub.w\t%%d0,%%d2\n"
-                "3:\tcmp.w\t%7,%%d1\n\tbcc.s\t9f\n"                                      /* x off the screen: both */
-                "\tmove.w\t%%d1,%%d3\n\tlsr.w\t#3,%%d3\n\tnot.w\t%%d1\n"
-                "\tcmp.w\t%8,%%d2\n\tbcc.s\t4f\n"
-                "\tmove.w\t%%d2,%%d4\n\tlsl.w\t#4,%%d4\n\tsub.w\t%%d2,%%d4\n\tadd.w\t%%d4,%%d4\n\tadd.w\t%%d3,%%d4\n"
-                "\tbclr\t%%d1,0(%0,%%d4.w)\n\tbset\t%%d1,0(%1,%%d4.w)\n"
-                "4:\tcmp.w\t%%d5,%%d6\n\tbcc.s\t9f\n\taddq.w\t#3,%%d2\n\tcmp.w\t%8,%%d2\n\tbcc.s\t9f\n"
-                "\tmove.w\t%%d2,%%d4\n\tlsl.w\t#4,%%d4\n\tsub.w\t%%d2,%%d4\n\tadd.w\t%%d4,%%d4\n\tadd.w\t%%d3,%%d4\n"
-                "\tbclr\t%%d1,0(%0,%%d4.w)\n\tbset\t%%d1,0(%1,%%d4.w)\n"
-                "9:\taddq.w\t#1,%%d6\n\tcmp.w\t#16,%%d6\n\tbcs\t1b\n"
-                : "+a"(a1), "+a"(a2), "+a"(a3), "+a"(a4), "+a"(a5), "+d"(d7), "+d"(d5)
-                : "i"(RT_W), "i"(RT_H)
-                : "d0", "d1", "d2", "d3", "d4", "d6", "memory", "cc");
-        }
-        return;
-    }
-#endif
-    EACH_Z(z, k, EV(every)) {
-        s16 bx = (s16)(ZX(z, k) - 54), by = (s16)(ZY(z, k) + 8);
-        for (j = 0; j < 16; j++) {
-            u16 u = (u16)((t - j + k * 24) & 127);
-            s16 x = (s16)(bx + u), y = (s16)(by - (s16)(u >> 2));
-            if (u >= 45 && u < 75) {
-                x = (s16)(bx + 54 + (SURF_SIN[(u8)((u - 45) * 2) & 63] >> 5));
-                y = (s16)(by - 15 + (SURF_SIN[(u8)((u - 45) * 2 + 16) & 63] >> 5));
-            }
-            SURF_PT(x, y, 2, RT_NULL);
-            if (twin && j < 12) SURF_PT(x, y + 3, 2, RT_NULL);
-        }
-    }
-    SURF_PT_END(RT_NULL);
-}
 static void fx_snow(u16 t)
 {
     u16 j, dx = (u16)(t / 5), dy = (u16)(t * 2 / 5);
@@ -958,62 +892,6 @@ static void fx_frost(Surf *s, u8 z, u16 t)
         }
     }
     SURF_PT_END(RT_NULL);
-}
-static void fx_gold(Surf *s, u8 z, u16 t)
-{
-    u8 k, j;
-    u16 a = (u16)(t / 3 % 24), b = (u16)(t / 4 % 20);
-    SURF_PT_BEGIN;   // (n 13 + t / 3) % 24, (n 7 + t / 4) % 20 for
-    k_tile(s->zp[z], 0, RT_H, SURF_SHAFT, 0, (u16)(t >> 2), OP_LIGHTEN);   // n = 2 k + j, carried
-#ifdef __m68k__
-    // IN 68000 (2026-12-15): every anchor's two motes, a and b carried in d5's two words, drawn
-    // light grey (light set, dark cleared) on the zone's pixels
-    if (!surf_tc && s->zp[z] && ZN(z)) {
-        register const u8 *a0 asm("%a0") = s->zp[z];
-        register u8 *a1 asm("%a1") = (u8 *)rt_light;
-        register u8 *a2 asm("%a2") = (u8 *)rt_dark;
-        register const s16 *a3 asm("%a3") = &s->zpts[z][0][0];
-        register s32 a4 asm("%a4") = st.camx;
-        register s32 a5 asm("%a5") = st.camy;
-        register u32 d5 asm("%d5") = (u32)b << 16 | a;
-        register u16 d7 asm("%d7") = (u16)(ZN(z) - 1);
-#define GOLD_CNT(L1, L2) "\tadd.w\t#13,%%d5\n\tcmp.w\t#24,%%d5\n\tbcs.s\t" #L1 "f\n\tsub.w\t#24,%%d5\n" \
-        #L1 ":\tswap\t%%d5\n\taddq.w\t#7,%%d5\n\tcmp.w\t#20,%%d5\n\tbcs.s\t" #L2 "f\n\tsub.w\t#20,%%d5\n" #L2 ":\tswap\t%%d5\n"
-        asm volatile(
-            "1:\tmove.w\t(%3)+,%%d3\n\tsub.w\t%4,%%d3\n\tmove.w\t(%3)+,%%d4\n\tsub.w\t%5,%%d4\n"
-            "\tmove.w\t%%d3,%%d0\n\tadd.w\t#40,%%d0\n\tcmp.w\t#240,%%d0\n\tbcc\t7f\n"   /* NEAR_SCREEN, else */
-            "\tmove.w\t%%d4,%%d0\n\tadd.w\t#40,%%d0\n\tcmp.w\t#180,%%d0\n\tbcc\t7f\n"   /* the counters only */
-            "\tmoveq\t#1,%%d1\n"                                                      /* j: two motes */
-            "2:\tmove.w\t%%d1,-(%%sp)\n\tbeq\t6f\n"                              /* the first mote only (70k max) */
-            "\tmove.w\t%%d3,%%d0\n\tadd.w\t%%d5,%%d0\n\tsub.w\t#12,%%d0\n"           /* x + a - 12 */
-            "\tmove.l\t%%d5,%%d6\n\tswap\t%%d6\n\tmove.w\t%%d4,%%d1\n\tsub.w\t%%d6,%%d1\n"   /* y - b */
-            "\tcmp.w\t%8,%%d0\n\tbcc.s\t6f\n\tcmp.w\t%9,%%d1\n\tbcc.s\t6f\n"
-            "\tmove.w\t%%d0,%%d2\n\tlsr.w\t#3,%%d2\n\tnot.w\t%%d0\n"
-            "\tmove.w\t%%d1,%%d6\n\tlsl.w\t#2,%%d6\n\tadd.w\t%%d1,%%d6\n\tlsl.w\t#2,%%d6\n\tadd.w\t%%d2,%%d6\n"
-            "\tbtst\t%%d0,0(%0,%%d6.w)\n\tbeq.s\t6f\n"
-            "\tmove.w\t%%d1,%%d6\n\tlsl.w\t#4,%%d6\n\tsub.w\t%%d1,%%d6\n\tadd.w\t%%d6,%%d6\n\tadd.w\t%%d2,%%d6\n"
-            "\tbset\t%%d0,0(%1,%%d6.w)\n\tbclr\t%%d0,0(%2,%%d6.w)\n"
-            "6:\n" GOLD_CNT(3, 4)
-            "\tmove.w\t(%%sp)+,%%d1\n\tdbra\t%%d1,2b\n\tbra.s\t8f\n"
-            "7:\n" GOLD_CNT(3, 4) GOLD_CNT(3, 4)
-            "8:\tdbra\t%7,1b\n"
-            : "+a"(a0), "+a"(a1), "+a"(a2), "+a"(a3), "+a"(a4), "+a"(a5), "+d"(d5), "+d"(d7)
-            : "i"(RT_W), "i"(RT_H)
-            : "d0", "d1", "d2", "d3", "d4", "d6", "memory", "cc");
-#undef GOLD_CNT
-        return;
-    }
-#endif
-    for (k = 0; k < ZN(z); k++) {        // (2026-12-15: two divisions a particle were most of 42)
-        s16 x = ZX(z, k), y = ZY(z, k);
-        u8 on = NEAR_SCREEN(x, y);
-        for (j = 0; j < 2; j++) {
-            if (on && !j) SURF_PT(x + (s16)a - 12, y - (s16)b, 1, s->zp[z]);   // (one mote of two: 70k max)
-            a = (u16)(a + 13); if (a >= 24) a = (u16)(a - 24);
-            b = (u16)(b + 7); if (b >= 20) b = (u16)(b - 20);
-        }
-    }
-    SURF_PT_END(s->zp[z]);
 }
 // the chimneys of a 52b: three veiled puffs each, rising slowly from the tile's top
 static void fx_chimneys(const u8 *cells, u16 t)
@@ -1219,21 +1097,7 @@ static void surf_draw(u8 fx, u8 z, u8 i)
     case SURF_33: if (SURF_USE(SURF_33)) { fx_steam(s, t, 1, WN);} break;
     case SURF_36: if (SURF_USE(SURF_36)) { fx_hot(s, t);} break;
     case SURF_37: if (SURF_USE(SURF_37)) { fx_puffs(s, t);} break;
-    case SURF_38: case SURF_39: if (SURF_USE(SURF_38) || SURF_USE(SURF_39)) { k_tile(zp, 0, RT_H, SURF_FOG, 0, (u16)(t >> 2), OP_VEIL);} break;
-    case SURF_40: if (SURF_USE(SURF_40)) { k_tile(zp, 0, RT_H, SURF_FOG_THICK, 0, (u16)(t >> 2), OP_VEIL);} break;
-    case SURF_42: if (SURF_USE(SURF_42)) { if (fx_gust(t, 1350, 120)) fx_gold(s, z, t);} break;
-    case SURF_43: if (SURF_USE(SURF_43)) { {
-        u16 y0 = (u16)((RT_H - t / 3 % RT_H) % RT_H);
-        if (y0 > 66) y0 = 66;
-        k_rowshift(zp, (u8)y0, (u8)(y0 + 33), 60, (u16)(t >> 2));
-        break;
-    }} break;
     case SURF_44: if (SURF_USE(SURF_44)) { k_rowshift(RT_NULL, 0, 30, 60, (u16)(t >> 2));} break;
-    case SURF_45: if (SURF_USE(SURF_45)) { if (fx_gust(t, 3600, 150)) k_tile(zp, 0, RT_H, SURF_CURRENT_W, 0, t, OP_LIGHTEN);} break;
-    case SURF_46: if (SURF_USE(SURF_46)) { fx_stagnant(s, z, t);} break;
-    case SURF_47: if (SURF_USE(SURF_47)) { fx_wind(s, z, t, 4, 1);} break;
-    case SURF_47B: if (SURF_USE(SURF_47B)) { fx_wind(s, z, t, 7, 1);} break;
-    case SURF_47C: if (SURF_USE(SURF_47C)) { fx_wind(s, z, t, 7, 0);} break;
     case SURF_48: if (SURF_USE(SURF_48)) { fx_snow(t);} break;
     case SURF_49: if (SURF_USE(SURF_49)) { fx_frost(s, z, t);} break;
     case SURF_52B: if (SURF_USE(SURF_52B)) { fx_chimneys(s->cells[i], t);} break;
@@ -1299,9 +1163,6 @@ static void surf_draw(u8 fx, u8 z, u8 i)
 #endif
 #if SURF_USE(SURF_68B)
     case SURF_68B: fx_crows(s->cells[i], t); break;
-#endif
-#if SURF_HAS_FALLS
-    case SURF_59C: case SURF_59E: fx_falls(s, fx, t); break;
 #endif
     }
 }
