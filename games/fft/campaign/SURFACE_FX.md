@@ -641,7 +641,7 @@ written in RAM, the layer read back by `check_fx_limits.layer_state`):
 - **A forced weather replaces the scenario's** (`surface_pick.inc`, `fxpick.py pick`:
   `original = 0` when the option is set): Storm kept Orbonne's rain and excluded the
   effects bringing their own drops (74, 66b). Now Rain draws 4 + 55 + 74 + 65, Storm
-  30 + 66b + 72, Snow 8 + 48 + 65, Fog 8 + 60 + 65 + 68b, Cloud 29 + 65 + 68b. On "auto"
+  30 + 66b + 72, Snow 8 + 48 + 65, Fog 8 + 60 + 65 + 68b, Cloud 65 + 68b (29 left the catalogue 2026-12-18). On "auto"
   the scenario's rain stays, as in the original.
 - **The weather shows in the set** (rule A, first draw with a weather): the weather's own
   candidates in the ground / sky / wall slots first, then its other candidates, then all.

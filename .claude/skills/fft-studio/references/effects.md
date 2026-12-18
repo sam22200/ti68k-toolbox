@@ -67,7 +67,7 @@ one at the limits).
   Propose water in twos and threes whenever they fit (user 2026-12-12): the engine draws
   in catalogue order, so one baked bottom (2, 4, 8, 30, free) or one surface, then point
   sprites (24d, 28d, 9c, 15b, 25). `effects.WATER_SETS` holds the reviewed sets (Étang,
-  Miroir habité, Fond clair et vif, Mare profonde, Miroir et ronds, Sous-bois, leaves first
+  Fond clair et vif, Mare profonde, Sous-bois, leaves first
   on a wood); `auto` proposes a set whole or not at all. A new set gets a mock-up first:
   `x/studio-review/water10/combos.py MAP ROT X0 Y0 OUT` (local, like water10.py).
 - Categories (user 2026-12-12): `effects.CAT` gives every effect its places (water, still,

@@ -176,8 +176,10 @@ original-function oracle for 0x4E and its area/line shapes.
   Then (2026-12-18, "tous les effets qui dépopent pendant un pan, vire-les"; "le vent,
   désactive-le") every effect a pan hid: the wind 45, 47, 47b, 47c, the mists 38, 39, 40,
   46, the golden dust 42, the heat haze 43 and the falls 59c, 59e. The zone plane and the
-  falls code are compiled out (`SURF_HAS_ZONE`, `SURF_HAS_FALLS` 0). Catalogue: 53 (34
-  water, 19 weather).
+  falls code are compiled out (`SURF_HAS_ZONE`, `SURF_HAS_FALLS` 0). Then the rippling
+  shore 29 and 29b and their five water sets (2026-12-18: a mirror carrying the map's old
+  water texture was tried on Zirekile and found ugly, "vire-les"); `k_rowshift` stays for
+  44. Catalogue: 51 (32 water, 19 weather).
 - **Budgets**: every effect is 68000 asm; measured in the battle (2026-12-16) most cost 5-88k
   on Gariland, 67 201k (its spot cells price it). Drawn
   as optional work from `W->left`; held while a plate/menu is being made or the view
