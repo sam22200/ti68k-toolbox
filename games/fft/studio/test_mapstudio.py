@@ -199,7 +199,7 @@ def main():
         rec = ms.record(m)
         del rec['decisions']['water_tone']
         ms.save(rec)
-        assert ms.record(m)['decisions']['water_tone']['value'] == 'texture', 'Orbonne ships its textured water'
+        assert ms.record(m)['decisions']['water_tone']['value'] == 'light', 'one flat grey under the effects (2026-12-18)'
         ms.decide(m, 'water', 'rapid', 'user')
         assert not ms.record(m)['decisions']['water']['applied']
         v = ms.verdict(m)
@@ -692,6 +692,11 @@ def main():
         assert (sl[free & sc & (sl != 0)] == 1).all() and (sl[free & ~sc] == 0).all()
         assert (sd[free & sc & (sd != 0)] == 2).all() and set(np.unique(sd[free & ~sc])) <= {0, 1}
         assert look.DEFAULT['volumes'] == 2 and look.outline_on(22, look.normal({}))
+        # the stones and sand inside a water tile stay the look's (user 2026-12-18, Fovoham): a far
+        # hue in a patch of 4 or more; a lone pixel and the greys stay water
+        wm, mm = np.ones((6, 8), bool), np.full((6, 8), 3 * 16 + 6, np.int16)
+        mm[1:3, 1:3] = 3 * 16 + 2; mm[4, 6] = 3 * 16 + 2; mm[5, 0] = 3 * 16
+        assert look.water_stones(wm, mm).sum() == 4 and look.water_stones(wm, mm)[1:3, 1:3].all()
         # the Look page's water setting: one of four, both decisions at once
         assert b'\nwtiles=%d\n' % ms.water_tiles(56) in con.fs['studio/map.txt'] and ms.water_tiles(56) > 0
         con.write('w1.json', dict(type='water', map=56, value='light/rapid'))

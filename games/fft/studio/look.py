@@ -780,6 +780,25 @@ def water_tiles(m):
     return np.array([i for i, b in enumerate(g['cells']) if (b[0] & 0x3F) in WATER], int)
 
 
+def water_stones(water, mat):
+    """The stones and sand the PS1 paints inside its water tiles (user 2026-12-18, Fovoham: "des
+    textures de pierre que t'as pas rendues"): a water pixel whose material's hue lies two
+    sectors or more from the water's own (the commonest coloured hue on the water), in patches
+    of 4 pixels or more. The look renders them; the water's flat grey skips them. Greys stay
+    water (the dark seams of a canal's texture, 32)."""
+    from scipy import ndimage
+    g = np.where(mat >= 0, mat % 16, 0)
+    vals, cnt = np.unique(g[water & (g > 0)], return_counts=True)
+    if not vals.size:
+        return np.zeros_like(water)
+    dom = vals[cnt.argmax()]
+    far = water & (g > 0) & (np.abs((g - dom + 4) % 8 - 4) >= 2)
+    lab, n = ndimage.label(far)
+    if not n:
+        return far
+    return np.isin(lab, 1 + np.nonzero(ndimage.sum(far, lab, range(1, n + 1)) >= 4)[0])
+
+
 def falls_tiles(m):
     g = ms.geometry(m)
     return np.array([i for i, b in enumerate(g['cells']) if (b[0] & 0x3F) in extract.FALLS], int)
@@ -913,6 +932,7 @@ def kit(m, rot):
     falls = np.isin(b['face'] // 5, falls_tiles(m)) & wall     # the falling faces: the ropes (WATERFALL.md)
     if m not in ms.SHIPPED:
         water |= np.isin(b['pal'], ms.water_palettes(m)) & ~bg
+    water &= ~water_stones(water, b['mat'])
 
     def ledges():
         import isometric_style

@@ -78,7 +78,8 @@ Detection is a proposal. The user's eye decides, as it does for props and crops 
 - **Edges come first.** Without the height and material edges, the user could not tell the
   basins from the walls ("on comprend pas trop, beaucoup de masse noire").
 - **Falls: C, swaying ropes** (white on light grey). They write the light plane only.
-- **Still water: A**, the shipped water. The texture is split light/dark at its median, with
+- **Still water** (2026-12-18: one flat grey under the water effects, the PS1 texture never kept;
+  the stones and sand inside water tiles keep the look, `look.water_stones`). Formerly **A**: the texture split light/dark at its median, with
   the slow white glints (`draw_glints`, at most 64 per phase, one phase every 8 frames in battle, every 16 at Igros). Only
   the falls get strong motion, because "c'est de l'eau un peu limite stagnante".
 - **Pace is part of the look.** Animation speed alone turns the same art into calm or

@@ -134,6 +134,12 @@ original-function oracle for 0x4E and its area/line shapes.
 
 ## Surface effects (water and weather)
 
+- **The water under them** (user 2026-12-18, "il n'y a pas de sous-couche"): water tiles are
+  baked one flat grey (`water_tone` light or dark; the PS1 texture and the scales retired),
+  so the water shows only its effects and glints, at no added cost. The stones and sand the
+  PS1 paints inside water tiles keep the look (`look.water_stones`); the battle's plane still
+  covers whole tiles (white effects cross white sand unseen). Fovoham's 5b was invisible
+  white on the scales' white base: `campaign/x/qa/flatwater/`.
 - **Shape**: `MOD_SURF` (32) base + parts. The base (4,562 bytes in the heap; its setup
   runs in the zone) and per-effect parts in archived banks `ffsurf1` 64,676 + `ffsurf2`
   13,310 (core); base image 7,882; core total **85,868 bytes** (user ceiling 100 KB). One

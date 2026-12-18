@@ -707,9 +707,8 @@ def seed(m):
         'orientations': dict(value=[0, 1, 2, 3], note='all four views ship', **legacy),
         'water': dict(value=s['water'], note=s['water_source'], **art) if s else
                  dict(zip(('value', 'note'), water_seed(m)), **art),
-        'water_tone': dict(value='texture', note='the shipped water: texture split light/dark at its '
-                           'median, slow white glints (water-and-falls.md)', **art) if s else
-                      dict(value='scales-light', note="Lenalia's scales by default, white with light-grey scales (user 2026-12-11)", **art),
+        'water_tone': dict(value='light', note='one flat grey: the water shows only its effects, no PS1 '
+                           'texture or scales under them (user 2026-12-18)', **art),
         'look': dict(value={'style': 'bank'} if m == 56 else {},
                      note='Orbonne ships the opening\'s own quantiser (opening_assets)' if m == 56 else
                      'C2, approved 2026-11-23: Gariland\'s recipe (studio/look.py)',
@@ -779,6 +778,8 @@ def record(m):
         d = rec['decisions'][k]
         if k in ('water', 'water_tone') and d.get('author') == 'approved art' and (m not in SHIPPED or k == 'water_tone'):
             d.update(value=fresh[k]['value'], note=fresh[k]['note'])   # the seed follows the detection
+        if k == 'water_tone' and d.get('value') not in DECISIONS['water_tone']:   # scales and texture retired
+            d.update(value=fresh[k]['value'], note=fresh[k]['note'])   # (user 2026-12-18: no underlayer)
         d['applied'] = m in SHIPPED and d.get('value') == fresh[k]['value']
         d['built'] = k in built and built[k] == d.get('value')
     return rec
@@ -1066,8 +1067,8 @@ DECISIONS = {
     'underside': ('keep', 'drop'),
     'orientations': None,          # a list of kept views
     'water': ('still', 'rapid', 'falls', 'static', 'none'),   # calm, twice as fast, ropes, frozen, none
-    'water_tone': ('light', 'dark', 'scales-light', 'scales-dark', 'texture'),   # flat light / dark grey, the scales
-                                                   # (white / light grey + darker scales), the look's texture (shipped)
+    'water_tone': ('light', 'dark'),   # one flat grey under the water's effects (user 2026-12-18: the PS1
+                                       # texture and the scales retired, no underlayer)
     'crop': None, 'props_dropped': None,
     'look': None,                  # studio/look.py knobs: style, percentiles, contrast, brightness, offsets
     'weather': WEATHERS,           # rain.inc's drops for rain and the storms; snow/lightning not coded yet

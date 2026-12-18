@@ -57,13 +57,14 @@ def _tools():
 
 
 def _key(m):
-    """What the route depends on: every decision in force but the effects, the units, and the
-    core the battle runs (a rebuilt engine films again)."""
+    """What the route depends on: every decision in force but the effects, the units, the
+    core the battle runs (a rebuilt engine films again) and the look's code (its views)."""
+    import look
     import trial
     rec = ms.record(m)
     d = {k: ms.decision(m, k) for k in rec['decisions'] if k not in ('fx_water', 'fx_weather', 'fx_base')}
     core = hashlib.sha1(trial.CORE.read_bytes()).hexdigest() if trial.CORE.exists() else ''
-    return hashlib.sha1(json.dumps([d, rec.get('units'), core, PLAN_VERSION], sort_keys=True,
+    return hashlib.sha1(json.dumps([d, rec.get('units'), core, PLAN_VERSION, look._code()], sort_keys=True,
                                    default=str).encode()).hexdigest()[:12]
 
 
