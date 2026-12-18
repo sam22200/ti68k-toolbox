@@ -19,7 +19,7 @@ static void pilot_town(void)
 {
     u8 item,count,n;u32 funds;FILE *f;
     assert(wm.at==6);snapshot("before-town.sav");
-    pilot_travel(24);tap(K_ENTER);assert(wm.note==NOTE_LATER);tap(K_ENTER); // formation not ripped yet
+    pilot_travel(24);   // Mandalia's field battle (door 300): test_worldmap.c enters it
     pilot_travel(6);
     tap(K_ENTER);assert(wm.screen==SC_TOWN);
     tap(K_ENTER);assert(wm.screen==SC_STORE);
