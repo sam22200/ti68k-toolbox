@@ -22,6 +22,7 @@ import catalog as cat    # noqa: E402
 import mapstudio as ms   # noqa: E402
 import look   # noqa: E402
 import tds               # noqa: E402
+import fxsee             # noqa: E402
 
 
 class Console:
@@ -423,6 +424,14 @@ def main():
         assert {i for d in fx.excluded(22).values() for i in d} == fx.unsuited(22, True) \
             and {'1', '4', '70'} <= {i for d in fx.excluded(22).values() for i in d}, \
             'the selector marks exactly what the draw leaves out (Gariland: scales, slabs, banners)'
+        rec = ms.record(22)                   # a bottom's pass: hidden only while its tone holds
+        rec['fxsee'] = dict(tone='dalles', threshold=.5, scores={'9': [30, 100]}, hidden=['9'])
+        ms.save(rec)
+        assert fxsee.hidden(22) == {} and '9' not in fx.unsuited(22, True), 'another tone: nothing hidden'
+        ms.decide(22, 'water_tone', 'dalles', 'user')
+        assert fxsee.hidden(22) == {'9': .3} and '9' in fx.unsuited(22, True) \
+            and 'masqué par le fond (30 % visible)' in fx.excluded(22)['fx_water']['9'], 'the bottom hides 9 on 22'
+        ms.undo(22)
         C = [x.split('\t') for x in fxt if x[0] == 'C']
         assert [c[1] for c in C] == [x['name'] for x in fx.catalogue()['combos']], 'a tile per duo or trio, water and weather'
         etang = [c for c in C if c[1] == 'Eau vivante'][0]
@@ -697,7 +706,20 @@ def main():
         sl, sd = (look.water_frame(bits, unit, 0, g, 0, 'still', t) for t in ('scales-light', 'scales-dark'))
         assert (sl[free & sc & (sl != 0)] == 1).all() and (sl[free & ~sc] == 0).all()
         assert (sd[free & sc & (sd != 0)] == 2).all() and set(np.unique(sd[free & ~sc])) <= {0, 1}
-        assert look.DEFAULT['volumes'] == 2 and look.outline_on(22, look.normal({}))
+        # the baked bottoms (user 2026-12-18): the same pattern on every map, no white or black
+        # (the effects' own), under the glints; fxsee's count: white always seen, a dark ring
+        # pixel beside the bottom's dark grey lost, the dark grey's reference corrected
+        import bottoms
+        for kind in bottoms.BOTTOMS:
+            b = bottoms.bottom(kind, 0, 4, 8)
+            assert set(np.unique(bottoms.bottom(kind, 30, 40, 64))) == {1, 2}, kind
+            fb = look.water_frame(bits, unit, 0, g, 0, 'still', kind)
+            assert (fb[free & (fb != 0)] == b[free & (fb != 0)]).all() and fb[3, 7] == g[3, 7], kind
+        assert tuple(bottoms.BOTTOMS) == ms.DECISIONS['water_tone'][2:], 'the clients\' tone numbers 5-9'
+        bt = np.ones((5, 5), np.uint8); bt[0, :] = 2
+        base = np.ones((1, 5, 5), np.uint8); fr = base.copy()
+        fr[0, 1, 1] = 2; fr[0, 3, 3] = 2; fr[0, 4, 4] = 0
+        assert fxsee.count(fr, base, bt, np.ones((5, 5), bool)) == (2, 1 + round(2 / 0.8))
         # the stones and sand inside a water tile stay the look's (user 2026-12-18, Fovoham): a far
         # hue in a patch of 4 or more; a lone pixel and the greys stay water
         wm, mm = np.ones((6, 8), bool), np.full((6, 8), 3 * 16 + 6, np.int16)
