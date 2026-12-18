@@ -229,9 +229,11 @@ the eye decides on side-by-side pictures at 1:1 and 3x, with the PS1 view next t
 
 ## Limits
 
-- Orbonne ships the opening's own pre-C2 quantiser (`opening_assets.battle_greys`, middle
-  greys only), so it looks flat next to Gariland; its look is `bank`. A C2 look on it
-  re-rips it (`apply` refuses `bank`).
+- Orbonne (56) and Gariland (22) are hand-wired routes: their views come from their
+  committed records' approved look (`tools/record_views.py`, 2026-12-18), so a look decided
+  for them reaches the game at the next `make` once the record is committed (ti-card and
+  the user's OK first); `ship` is for new routes only. A record back on look `bank` is
+  refused (`apply` and `record_views` alike).
 - Weather and night are recorded and flagged; on the TI both are surface effects from the
   pool (snow is the forced effect 48, night the Settings' Moment row: `campaign/SURFACE_FX.md`).
 - The PS1 side is static. Water, falls and windmill animation come in the next step.

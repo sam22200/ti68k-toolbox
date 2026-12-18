@@ -73,10 +73,13 @@ and the CLI `tools/bin/fft-studio` for Claude. All share `studio/mapstudio.py`, 
   Claude Code session (never a server-side API call).
 
 **Committed state.** Records exist for 022 (Gariland) and 056 (Orbonne), both `shipped`
-(seeded: their banks are the hand-built `campaign/data/ffgv*` and `opening/data/ffov*`).
-`campaign/packages/shipped.json` is empty: no Studio-shipped route is committed yet.
-Orbonne still ships the opening's pre-C2 quantiser (look `bank`); re-ripping it in C2 is
-its fix (depth margin 32 bytes).
+on their hand-wired routes (bands 1 and 2, real formations): since 2026-12-18 their views
+`campaign/data/ffgv*` and `opening/data/ffov*` are the look approved in the Studio, built
+from the committed record by `tools/record_views.py` (both Makefiles and the from-iso
+extractors), byte for byte what `fft-studio apply` builds; a record change rebuilds them
+and their descriptors. Orbonne's pre-C2 quantiser (look `bank`) is gone from its views
+(the chapel keeps it). `campaign/packages/shipped.json` holds the Studio-shipped routes
+(085 Mandalia, 2026-12-17).
 
 ## Rules in force
 
