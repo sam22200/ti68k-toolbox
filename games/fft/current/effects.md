@@ -140,6 +140,10 @@ original-function oracle for 0x4E and its area/line shapes.
   PS1 paints inside water tiles keep the look (`look.water_stones`); the battle's plane still
   covers whole tiles (white effects cross white sand unseen). Fovoham's 5b was invisible
   white on the scales' white base: `campaign/x/qa/flatwater/`.
+- **A baked bottom instead** (user 2026-12-18): `water_tone` galets / dalles / sable / paves /
+  mosaique (`studio/bottoms.py`), in the views at rip time (0 cycles), without white or black
+  so the effects keep both. `studio/fxsee.py` films each water effect over the baked view and
+  takes the ones keeping under 50 % of their flat-water pixels out of that map's draw.
 - **Shape**: `MOD_SURF` (32) base + parts. The base (4,562 bytes in the heap; its setup
   runs in the zone) and per-effect parts in archived banks `ffsurf1` 64,676 + `ffsurf2`
   13,310 (core); base image 7,882; core total **85,868 bytes** (user ceiling 100 KB). One
