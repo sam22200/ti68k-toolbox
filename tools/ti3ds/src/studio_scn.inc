@@ -17,7 +17,8 @@
    Player: PS1 on the top screen beside the line, TI below (x2), one clock (the PS1 film's):
    A play / pause, L/R the previous / next line, d-pad left/right one sample, X a note at this
    moment (typed), Y the scene's page (map decisions, gates, notes), B back to the list.
-   Scene page: d-pad the decision, A approves it, X refuses it, B back to the player. */
+   Scene page: d-pad the decision, A approves it, X refuses it, B back to the player; on the
+   dialogues' staging (normal, face to face, Versus) left/right picks one and A chooses it. */
 
 #define SCN_MAX 160
 #define SCN_DIR ROOT "/studio/scn"
@@ -44,8 +45,11 @@ static ScnLine scn_lines[SCN_LINES];
 static int scn_nl;
 static ScnNote scn_notes[SCN_NOTES];
 static int scn_nn;
-static ScnDec scn_decs[3];
+static ScnDec scn_decs[4];
 static int scn_nd, scn_dsel;
+static const char *const scn_stagings[3] = { "normal", "face", "versus" };
+static const char *const scn_staging_text[3] = { "normale", "face à face", "Versus" };   /* scenetds.STAGING_TEXT */
+static int scn_pick = -1;                                /* the staging picked with left/right, not sent yet */
 static char scn_gates[96];
 static unsigned scn_rx_seen;
 static unsigned long long scn_rx_t;
@@ -117,7 +121,7 @@ static void scn_read_text(const char *id)
                           scn_field(&line, f, sizeof f); l->i = atoi(f);
                           scn_field(&line, l->who, sizeof l->who); scn_field(&line, l->text, sizeof l->text);
                           scn_field(&line, f, sizeof f); l->ti = f[0]; }
-        else if (tag == 'D' && scn_nd < 3) { ScnDec *d = &scn_decs[scn_nd++];
+        else if (tag == 'D' && scn_nd < 4) { ScnDec *d = &scn_decs[scn_nd++];
                           scn_field(&line, d->key, sizeof d->key); scn_field(&line, d->state, sizeof d->state);
                           scn_field(&line, d->value, sizeof d->value); scn_field(&line, d->author, sizeof d->author); }
         else if (tag == 'G') snprintf(scn_gates, sizeof scn_gates, "%s", line);
@@ -230,10 +234,21 @@ static void scn_note(const char *given)
 
 static void scn_decide(const char *state)
 {
-    char body[120];
+    char body[160];
     ScnDec *d;
     if (scn_dsel < 0 || scn_dsel >= scn_nd) return;
     d = &scn_decs[scn_dsel];
+    if (!strcmp(d->key, "staging") && scn_pick >= 0 && !strcmp(state, "approved")) {
+        snprintf(body, sizeof body, "\"type\": \"decision\", \"key\": \"staging\", \"value\": \"%s\", \"state\": \"approved\"",
+                 scn_stagings[scn_pick]);
+        if (!scn_out(body)) {
+            snprintf(d->value, sizeof d->value, "%s", scn_staging_text[scn_pick]);
+            snprintf(d->state, sizeof d->state, "approved"); snprintf(d->author, sizeof d->author, "user");
+            say("Présentation choisie");
+        }
+        scn_pick = -1; bot_dirty = 1;
+        return;
+    }
     snprintf(body, sizeof body, "\"type\": \"decision\", \"key\": \"%s\", \"state\": \"%s\"", d->key, state);
     if (!scn_out(body)) {
         snprintf(d->state, sizeof d->state, "%s", !strcmp(state, "approved") ? "approved" : "rejected");
@@ -396,14 +411,19 @@ static void scn_draw_scene_page(void)
     snprintf(t, sizeof t, "Scène %s · carte %d", scn_rows[scn_sel].id, scn_rows[scn_sel].map);
     header(t, C_ACCENT);
     text(&font_small, 6, y, scn_gates[0] ? scn_gates : "portes : inconnues", C_MUTED); y += font_small.line + 4;
-    if (!scn_nd) { text(&font_small, 6, y, "Aucune décision de carte (vue, rognage, cadre) pour l'instant.", C_MUTED);
+    if (!scn_nd) { text(&font_small, 6, y, "Aucune décision (vue, rognage, cadre, dialogues) pour l'instant.", C_MUTED);
                    y += font_small.line + 4; }
     for (i = 0; i < scn_nd; i++) {
         const ScnDec *d = &scn_decs[i];
         int on = i == scn_dsel;
         if (on) round_rect(2, y - 1, BOT_W - 4, 17, 5, C_SURF2);
-        text(&font_body, 8, y, !strcmp(d->key, "view") ? "Vue" : !strcmp(d->key, "trim") ? "Rognage" : "Cadre", C_TXT);
-        text(&font_small, 76, y + 2, d->value, C_TXT);
+        text(&font_body, 8, y, !strcmp(d->key, "view") ? "Vue" : !strcmp(d->key, "trim") ? "Rognage"
+                               : !strcmp(d->key, "staging") ? "Dialogues" : "Cadre", C_TXT);
+        if (on && !strcmp(d->key, "staging") && scn_pick >= 0) {
+            char p[48];
+            snprintf(p, sizeof p, "< %s >  A", scn_staging_text[scn_pick]);
+            text(&font_small, 76, y + 2, p, C_ACCENT);
+        } else text(&font_small, 76, y + 2, d->value, C_TXT);
         if (!strcmp(d->author, "default")) text_r(&font_small, BOT_W - 8, y + 2, "par défaut", C_MUTED);
         else text_r(&font_small, BOT_W - 8, y + 2, scn_state_word(d->state), scn_state_colour(d->state));
         y += 18;
@@ -420,7 +440,7 @@ static void scn_draw_scene_page(void)
         y += 2;
     }
     fill(0, 227, BOT_W, 13, C_SURF);
-    text(&font_small, 4, 228, "▲▼ décision · A valider · X refuser · B lecteur", C_MUTED);
+    text(&font_small, 4, 228, "▲▼ décision · ◀▶ dialogues · A valider · X refuser · B", C_MUTED);
 }
 
 static void scn_draw_bottom(void)
@@ -481,8 +501,16 @@ static void scn_keys(u32 down, u32 held)
     (void)held;
     if (scn_page == 2) {
         if (down & KEY_B) { scn_page = 1; scn_dirty_top = 1; bot_dirty = 1; return; }
-        if (down & (KEY_DDOWN | KEY_CPAD_DOWN)) { scn_dsel = scn_dsel + 1 < scn_nd ? scn_dsel + 1 : scn_dsel; bot_dirty = 1; }
-        if (down & (KEY_DUP | KEY_CPAD_UP)) { scn_dsel = scn_dsel > 0 ? scn_dsel - 1 : 0; bot_dirty = 1; }
+        if (down & (KEY_DDOWN | KEY_CPAD_DOWN)) { scn_dsel = scn_dsel + 1 < scn_nd ? scn_dsel + 1 : scn_dsel; scn_pick = -1; bot_dirty = 1; }
+        if (down & (KEY_DUP | KEY_CPAD_UP)) { scn_dsel = scn_dsel > 0 ? scn_dsel - 1 : 0; scn_pick = -1; bot_dirty = 1; }
+        if ((down & (KEY_DLEFT | KEY_DRIGHT | KEY_CPAD_LEFT | KEY_CPAD_RIGHT)) && scn_dsel >= 0 && scn_dsel < scn_nd
+            && !strcmp(scn_decs[scn_dsel].key, "staging")) {
+            int i, cur = 0;
+            for (i = 0; i < 3; i++) if (!strcmp(scn_decs[scn_dsel].value, scn_staging_text[i])) cur = i;
+            if (scn_pick < 0) scn_pick = cur;
+            scn_pick = (scn_pick + (down & (KEY_DLEFT | KEY_CPAD_LEFT) ? 2 : 1)) % 3;
+            bot_dirty = 1;
+        }
         if (down & KEY_A) scn_decide("approved");
         if (down & KEY_X) scn_decide("rejected");
         return;
@@ -532,7 +560,7 @@ static void scn_touch(int x, int y, int down_edge)
     else { scn_sel = i; scn_dirty_top = 1; bot_dirty = 1; }
 }
 
-/* POST /studio?act=scn[&scene=S][&do=close|line+|line-|play|page|note:TEXT|approve:KEY|reject:KEY]: Claude's QA
+/* POST /studio?act=scn[&scene=S][&do=close|line+|line-|play|page|note:TEXT|approve:KEY|reject:KEY|staging:V]: Claude's QA
    (Azahar), without the command grid */
 static int scn_api(const char *query, char *out, size_t n)
 {
@@ -552,6 +580,11 @@ static int scn_api(const char *query, char *out, size_t n)
         else if (!strncmp(d, "approve:", 8) || !strncmp(d, "reject:", 7)) {
             const char *key = strchr(d, ':') + 1;
             for (i = 0; i < scn_nd; i++) if (!strcmp(scn_decs[i].key, key)) { scn_dsel = i; scn_decide(d[0] == 'a' ? "approved" : "rejected"); }
+        }
+        else if (!strncmp(d, "staging:", 8)) {          /* choose a staging as the left/right + A would */
+            for (i = 0; i < scn_nd; i++) if (!strcmp(scn_decs[i].key, "staging")) scn_dsel = i;
+            for (i = 0; i < 3; i++) if (!strcmp(d + 8, scn_stagings[i])) scn_pick = i;
+            if (scn_pick >= 0) scn_decide("approved");
         }
     }
     snprintf(out, n, "{\"ok\": true, \"panel\": %d, \"page\": %d, \"scene\": \"%s\", \"sample\": %d, \"samples\": %d, "
