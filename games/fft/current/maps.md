@@ -74,6 +74,11 @@ and are historical controls: they never supply assets or defaults to the campaig
   mean material shades, painter order), then the destination view. Units have no scenery
   cover during the motion. Live 1px height contours on the turn frames
   ([../TURN_EDGES.md](../TURN_EDGES.md)).
+- The shades (`Tile.look`) are each side's mean grey over the four views of the shipped
+  look: `trial.greys`, for a Studio-shipped map and, through `record_views.py MAP --tiles`,
+  for Orbonne (ffoi) and Gariland (ffgi), whose views come from their records. Before
+  2026-12-19 those two kept the shades of the extraction preceding their records: Orbonne's
+  turn showed no white top at all (now 36 of 140, the footbridge among them).
 - Scratch lives in `W->bg` (3,668 of its 4,000 bytes, with each tile's four neighbours and
   its wall faces found once a turn, `turn_neighbours`); the kept screen copy is rebuilt once
   the view stands. Byte sort keys/buckets (256 nodes wrap correctly).

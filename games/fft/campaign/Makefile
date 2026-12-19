@@ -1013,6 +1013,10 @@ data/ffgv0.bin data/ffgv1.bin data/ffgv2.bin data/ffgv3.bin &: ../manifest/maps/
 	$(PY) ../tools/contour_assets.py --attach data/ffgv0.bin
 	for v in 0 1 2 3; do $(PY) ../tools/band_views.py lzsa1 --rows 16 data/ffgv$$v.bin data/ffgv$$v.bin; done
 	touch data/ffgv0.bin data/ffgv1.bin data/ffgv2.bin data/ffgv3.bin
+# ...and its turn frames' shades (record_views.py --tiles); `assets` makes the bank itself
+data/ffgi.bin: ../manifest/maps/022.json ../tools/record_views.py ../studio/trial.py ../studio/look.py
+	$(PY) ../tools/record_views.py 22 --tiles $@
+	touch $@
 # ffgv0 carries contour.h's archive tail, and contour.h is regenerated after the views
 # (fft.c, config.inc, creature_art.h): re-attached before anything reads them, or the
 # water dump finds no tail and no map (chapter_desc.py exits 1) and the packages see

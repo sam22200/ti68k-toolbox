@@ -5,7 +5,12 @@ apply` builds (studio/build.py), before the contour tail and the LZSA1 bands eve
 bank gets next (contour_assets.py --attach, band_views.py). Orbonne (56, ffov) and
 Gariland (22, ffgv) ship their Studio look this way (user 2026-12-18); the Studio's own
 shipped maps go through studio/ship.py.
+--tiles BANK rewrites the rotation shades (Tile.look) of the tile table at the start of
+BANK (ffoi, ffgi) from the same record, as trial.greys() does for a Studio-shipped map: the
+low-poly turn frames then carry the views' own greys (Orbonne's footbridge white, user
+2026-12-18), not the shades of the extraction that preceded the record.
 usage: record_views.py MAP PREFIX     e.g. record_views.py 22 campaign/data/ffgv
+       record_views.py MAP --tiles BANK   e.g. record_views.py 56 opening/data/ffoi.bin
 """
 from pathlib import Path
 import sys
@@ -36,7 +41,26 @@ def views(m):
     return out
 
 
+def shade_tiles(m, path):
+    """Map m's record shades written over bytes 4..8 of each 12-byte Tile at the start of
+    the bank at path (fft.h Tile: c[4], look[5], walk, stand, water)."""
+    import look
+    import mapstudio as ms
+    import trial
+    g = ms.geometry(m)
+    n = g['nx'] * g['nz']
+    bank = bytearray(Path(path).read_bytes())
+    assert len(bank) >= 12 * n, (path, len(bank), n)
+    for i, grey in enumerate(trial.greys(m, look.normal(ms.decision(m, 'look')), n)):
+        bank[12 * i + 4:12 * i + 9] = bytes(grey)
+    if Path(path).read_bytes() != bank:
+        Path(path).write_bytes(bank)
+    print('map %d: Studio shades ->' % m, path)
+
+
 def main():
+    if sys.argv[2] == '--tiles':
+        return shade_tiles(int(sys.argv[1]), sys.argv[3])
     m, prefix = int(sys.argv[1]), sys.argv[2]
     for rot, data in enumerate(views(m)):
         path = Path(prefix + '%d.bin' % rot)
