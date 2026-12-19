@@ -39,6 +39,7 @@ img.px, canvas.px { image-rendering:pixelated; image-rendering:crisp-edges; disp
 #bar .lab { position:absolute; left:6px; font-size:10px; color:var(--dim); }
 .lines { max-height:300px; overflow:auto; font-size:12.5px; }
 .lines div { padding:2px 6px; cursor:pointer; border-radius:4px; display:grid; grid-template-columns:64px 64px 1fr; gap:6px; }
+.cast { font-size:12.5px; border-collapse:collapse; width:100%; } .cast td { padding:1px 6px; }
 .lines div:hover { background:#262a34; } .lines div.cur { background:#3a3320; }
 .notes .n { border-left:3px solid var(--note); padding:6px 9px; margin:6px 0; background:#20232b; border-radius:4px; }
 .notes .n.done { border-color:#555; opacity:.7; }
@@ -46,6 +47,9 @@ img.px, canvas.px { image-rendering:pixelated; image-rendering:crisp-edges; disp
 .tag { font-size:11px; padding:1px 6px; border-radius:8px; background:#333; margin-right:4px; }
 .tag.open { background:#6b3b28; } .tag.answered { background:#2d4c6b; } .tag.done { background:#2f4d32; }
 #busy { color:var(--acc); }
+#gates { margin-bottom:12px; } #gates .g { margin-right:14px; cursor:pointer; }
+#gates .ok { color:var(--ti); } #gates .ko { color:var(--note); }
+#gates .det { margin-top:8px; font-size:12.5px; } #gates .det div { margin:2px 0; }
 textarea { width:100%; min-height:54px; }
 </style>
 </head>
@@ -62,8 +66,9 @@ textarea { width:100%; min-height:54px; }
   <span class="dim" id="info" style="margin-left:auto"></span>
 </header>
 <main>
+  <div class="card" id="gates"><span class="dim">Préconditions du rip…</span></div>
   <section id="map" hidden>
-    <p class="dim">Choisissez <b>la</b> vue à ripper : une scène n'en garde qu'une. À gauche la reconstruction PS1 (non éclairée, ce n'est pas une capture), à droite le look TI (C2) avec le rognage en cours. Le cadre jaune est la fenêtre de 160×100 (ou 224 avec 64 px de panoramique) qui part sur la calculatrice : cliquez sur la vue choisie pour le placer.</p>
+    <p class="dim">Choisissez <b>la</b> vue à ripper : une scène n'en garde qu'une. À gauche la reconstruction PS1 (non éclairée, ce n'est pas une capture), à droite l'image de scène TI (la recette de la chapelle livrée : quatre gris, caméra source) avec le rognage en cours ; le rip y ajoute les deux couches de profondeur qui cachent les acteurs derrière les piliers. Le cadre jaune est la fenêtre de 160×100 (ou 224 avec 64 px de panoramique) qui part sur la calculatrice : cliquez sur la vue choisie pour le placer.</p>
     <div class="card ctl" style="margin-bottom:12px">
       <b>Rognage</b> &nbsp;
       <label>Murs côté caméra : <input id="walls" type="number" min="0" max="8" style="width:52px"> cases</label>
@@ -97,6 +102,7 @@ textarea { width:100%; min-height:54px; }
     </div>
     <div class="row" style="margin-top:12px">
       <div class="card" style="flex:1 1 520px"><b>Répliques</b> <span class="dim">(PS1 · TI · texte ; un clic y va)</span><div class="lines" id="lines"></div></div>
+      <div class="card" style="flex:0 1 300px"><b>Acteurs (PS1)</b> <span class="dim" id="castat"></span><table class="cast" id="cast"></table></div>
       <div class="card" style="flex:1 1 360px">
         <b>Une note ici</b> <span class="dim" id="noteat"></span>
         <textarea id="notetext" placeholder="Ce qui ne va pas, ce qu'il faut garder…"></textarea>
@@ -114,6 +120,7 @@ textarea { width:100%; min-height:54px; }
 <script>
 const $ = s => document.querySelector(s);
 const api = (p, body) => fetch(p, body === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)}).then(async r => { const j = await r.json(); if (!r.ok) throw new Error(j.error); return j; });
+let C = {sheets:{}, cast:[]}; // the PS1 film's actors (cast.json)
 let S = null, D = null, stamp = -1, i = 0, playing = false, acc = 0, last = 0, frame = null, trimPreview = null;
 const qs = new URLSearchParams(location.search);
 
@@ -126,12 +133,12 @@ async function loadList() {
   const all = await api('/api/scenes'); const sel = $('#pick'); sel.innerHTML = '';
   for (const c of [1,2,3,4]) { const g = document.createElement('optgroup'); g.label = 'Chapitre ' + c;
     for (const s of all.filter(x => x.chapter === c)) { const o = document.createElement('option'); o.value = s.scene;
-      o.textContent = `${s.scene} · ${s.name}${s.ps1 ? ' · PS1' : ''}${s.ti ? ' · TI' : ''}`; g.appendChild(o); }
+      o.textContent = `${s.scene} · ${s.kind === 'battle' ? '⚔ combat · ' : ''}${s.name}${s.ps1 ? ' · PS1' : ''}${s.ti ? ' · TI' : ''}`; g.appendChild(o); }
     sel.appendChild(g); }
   sel.value = qs.get('scene') || '001'; S = sel.value;
 }
 async function load() {
-  D = await api('/api/scenes/' + S);
+  D = await api('/api/scenes/' + S); C = await api(`/api/scenes/${S}/cast`);
   const r = D.record, tl = D.timeline;
   $('#info').textContent = `${D.scene.name} — carte ${D.scene.map}, événements ${D.scene.events.map(e => e.toString(16)).join(', ')}`;
   $('#tisrc').textContent = D.ti_source ? 'Source TI : ' + D.ti_source : 'Pas encore de scène TI (extracteur de scènes, J2).';
@@ -141,6 +148,27 @@ async function load() {
     d.innerHTML = `<span class="ps1">${tl.ps1 ? fmt(l.ps1, tl.ps1.fps) : ''}</span><span class="ti">${l.ti !== null && tl.ti ? fmt(l.ti, tl.ti.fps) : '—'}</span><span><b>${esc(l.speaker)}</b> ${esc(l.text)}${l.ti_text && l.ti_text !== l.text ? ` <span class="ti">· TI : ${esc(l.ti_text)}</span>` : ''}</span>`;
     d.onclick = () => seek(l.ps1); L.appendChild(d); });
   drawBar(); renderNotes(); show(); mapStep();
+  const sid = S; api(`/api/scenes/${S}/gates`).then(g => { if (sid === S) showGates(g); });
+}
+let gateOpen = null;
+function showGates(G) { // the three preconditions of a scene rip (the user, 2026-12-19)
+  const sp = `http://${location.hostname}:${G.sprites}/`, n = a => a.filter(x => x.ok).length + '/' + a.length;
+  const chip = (k, label, g, sum) => `<span class="g ${g.ok ? 'ok' : 'ko'}" data-g="${k}">${g.ok ? '✔' : '✘'} ${label}${sum ? ' ' + sum : ''}</span>`;
+  const c = G.characters, p = G.poses;
+  let h = `<b>Avant le rip de la cinématique</b> &nbsp; ` + chip('view', '1 · Vue', G.view, G.view.ok ? '' : '(' + G.view.missing.join(', ') + (G.view.battle_map ? ')' : ' à valider, onglet Carte)'))
+    + chip('chars', '2 · Persos', c, c.items ? n(c.items) : '') + chip('poses', '3 · Poses', p, p.items ? n(p.items) : '')
+    + `<span class="${G.ready ? 'ok' : 'dim'}">${G.ready ? 'prêt : le rip peut commencer' : 'rip bloqué tant que les trois ne sont pas au vert'}</span>`
+    + ` · <a href="${sp}" target="_blank" style="color:var(--acc)">Studio de sprites</a>`;
+  if (gateOpen === 'chars' || gateOpen === 'poses') {
+    const g = gateOpen === 'chars' ? c : p;
+    h += '<div class="det">' + (g.unavailable ? esc(g.unavailable) : gateOpen === 'chars'
+      ? g.items.map(x => `<div class="${x.ok ? 'ok' : 'ko'}">${x.ok ? '✔' : '✘'} ${esc(x.name || '?')} <span class="dim">feuille ${x.sheet}${x.why ? ' · ' + esc(x.why) : ''}</span></div>`).join('')
+      : Object.entries(g.items.reduce((m, x) => ((m[x.person || '?'] = m[x.person || '?'] || []).push(x), m), {})).map(([who, xs]) =>
+          `<div><b>${esc(who)}</b> ${n(xs)} · ` + xs.map(x => `<span class="${x.ok ? 'ok' : 'ko'}" title="${esc(x.why || (x.verdict || 'sans verdict') + (x.state ? ' (' + x.state + ')' : ''))}">${esc(x.pose || '?')}${x.verdict === 'dropped' ? '⊘' : ''}</span>`).join(' ') + '</div>').join('')) + '</div>';
+  }
+  const el = $('#gates'); el.innerHTML = h;
+  el.querySelectorAll('.g').forEach(e => e.onclick = () => { gateOpen = gateOpen === e.dataset.g ? null : e.dataset.g;
+    if (e.dataset.g === 'view') { gateOpen = null; document.querySelector('[data-tab=map]').click(); } showGates(G); });
 }
 function drawBar() {
   const b = $('#bar'), tl = D.timeline; b.querySelectorAll('.tk,.tt,.nt,.hd').forEach(e => e.remove());
@@ -163,8 +191,17 @@ function show() {
   $('#clock').textContent = `PS1 ${fmt(i, tl.ps1.fps)} / ${fmt(tl.ps1.n, tl.ps1.fps)}` + (ti !== null ? ` · TI ${fmt(ti, tl.ti.fps)} / ${fmt(tl.ti.n, tl.ti.fps)}` : '');
   $('#noteat').textContent = `(PS1 ${fmt(i, tl.ps1.fps)}${ti !== null ? ', TI ' + fmt(ti, tl.ti.fps) : ''})`;
   const h = $('#head'); if (h) h.style.left = (100*i/tl.ps1.n) + '%';
+  showCast();
   document.querySelectorAll('#lines div').forEach(d => d.classList.toggle('cur', a && +d.dataset.k === tl.lines.indexOf(a)));
   for (let k = 1; k <= 8; k++) { const j = i + k * 2; if (j < tl.ps1.n) new Image().src = `/api/scenes/${S}/ps1/${j}.jpg`; if (tl.ti) new Image().src = `/api/scenes/${S}/ti/${tiAt(j)}.png`; }
+}
+function who(k) { const t = C.sheets[k]; return !t ? 'sheet ' + k : t[0] || (t[1] || '').replace(/^BATTLE\/|\.SPR$/g, ''); } // jobs (96+) have no name
+function showCast() { // the last snapshot at or before the picture: tile, height, facing, sheet frame
+  let c = null; for (const s of C.cast) { if (s.i > i) break; c = s; }
+  $('#castat').textContent = c ? `(PS1 ${fmt(c.i, D.timeline.ps1.fps)})` : '';
+  $('#cast').innerHTML = !c ? '<tr><td class="dim">Pas d\'acteurs enregistrés : « Réenregistrer ».</td></tr>' :
+    '<tr class="dim"><td>qui</td><td>case</td><td>h</td><td title="quart de tour de la RAM PS1 (facing >> 10)">regard</td><td>pose</td></tr>' +
+    c.units.map(u => `<tr><td title="sheet ${u.sheet} · ${esc((C.sheets[u.sheet] || [])[1])}">${esc(who(u.sheet))}</td><td>${u.tile[0]},${u.tile[1]}</td><td>${(-u.y / 12).toFixed(1)}</td><td title="facing ${u.facing}/4096">${(u.facing >> 10) & 3}</td><td>${u.frame}</td></tr>`).join('');
 }
 function seek(t) { i = t; show(); }
 function tick(ts) {
@@ -234,7 +271,7 @@ async function runJob(path, label) { $('#busy').textContent = '⏳ ' + label + '
   while (j.state === 'running') { await new Promise(r => setTimeout(r, 1000)); j = await api('/api/jobs/' + j.id); }
   $('#busy').textContent = j.state === 'done' ? '' : '⚠ ' + j.error; return j; }
 function showRip(r) { const o = $('#ripout'); o.hidden = false; const t = Date.now();
-  o.innerHTML = `<b>Rip de la vue ${r.view}</b> — ${r.frame.w}×100 à (${r.frame.x}, ${r.frame.y}) · <b>${r.zx0} octets</b> ZX0 (brut ${r.raw}) · ${r.trimmed_pixels} pixels rognés · <span class="dim">${esc(r.note)} · ${esc(r.made)}</span>
+  o.innerHTML = `<b>Rip de la vue ${r.view}</b> — ${r.frame.w}×100 à (${r.frame.x}, ${r.frame.y}) · <b>${r.zx0} octets</b> ZX0 (brut ${r.raw}) · ${r.trimmed_pixels} pixels rognés ${r.shipped ? (r.shipped.equal ? `· <b style="color:#7c7">identique octet pour octet à ${esc(r.shipped.file)}</b>` : `· <b style="color:#e66">différent de ${esc(r.shipped.file)} (${r.shipped.bytes} octets)</b>`) : ''} · <span class="dim">${esc(r.note)} · ${esc(r.made)}</span>
     <div class="row" style="margin-top:8px;align-items:flex-end"><img class="px" src="/api/scenes/${S}/rip.png?${t}" style="width:${r.frame.w}px;height:100px;background:#fff"><img class="px" src="/api/scenes/${S}/rip.png?${t}" style="width:${r.frame.w*3}px;height:300px;background:#fff"></div>`; }
 $('#rip').onclick = async () => { const j = await runJob(`/api/scenes/${S}/rip`, 'rip'); if (j.state === 'done') load(); };
 $('#rerec').onclick = async () => { const j = await runJob(`/api/scenes/${S}/record`, 'films PS1 + TI'); if (j.state === 'done') load(); };

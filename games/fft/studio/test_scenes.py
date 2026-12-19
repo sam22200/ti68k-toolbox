@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The Scene Studio's rules without the disc (part of `make studio-test`, well under a second):
 records and decisions (the user's approved, Claude's proposed and not in force), notes and
-replies, the timeline's anchors and the TI clock between them, the trim's polygon rule."""
+replies, the timeline's anchors and the TI clock between them, the trim's polygon rule, the
+rip's cut of the six planes."""
 import json
 import os
 import sys
@@ -19,6 +20,9 @@ import extract        # noqa: E402
 s = sc.scene('1')
 assert (s['map'], s['events'], s['ti']) == (62, [1, 2], True), s
 assert sc.scene('01C')['map'] == 9
+# ...and the story battles, whose events carry the battle's dialogues
+assert (sc.scene('001')['kind'], sc.scene('003')['kind'], sc.scene('003')['map']) == ('scene', 'battle', 56)
+assert sum(x['kind'] == 'battle' for x in sc.catalogue()) == 55
 
 # decisions: the shipped chapel's seed; the user's land approved, Claude's proposed
 assert sc.value('001', 'view') == 2 and sc.value('001', 'trim') == dict(view=2, walls=2, hmax=9)
@@ -66,6 +70,13 @@ assert tl['anchors'] == [[0, 0], [100, 60], [700, 90], [999, 299]], tl['anchors'
 assert [r['ti'] for r in tl['lines']] == [60, None, 90]
 assert sc.ti_at(tl, 100) == 60 and sc.ti_at(tl, 400) == 75 and sc.ti_at(tl, 999) == 299
 
+# the cast: none before a film records it, then the film's snapshots and its sheet names
+assert sc.cast('zzz') == dict(sheets={}, cast=[])
+(sc.WORK / 'zzz/ps1/cast.json').write_text(json.dumps([dict(i=0, f=0, line=None, units=[dict(sheet=7)])]))
+tr = json.loads((sc.WORK / 'zzz/ps1/track.json').read_text()); tr['sheets'] = {'7': ['Algus', 'BATTLE/ARU.SPR', 'TYPE1']}
+(sc.WORK / 'zzz/ps1/track.json').write_text(json.dumps(tr))
+assert sc.cast('zzz')['sheets']['7'][0] == 'Algus' and sc.cast('zzz')['cast'][0]['units'] == [dict(sheet=7)]
+
 # the trim: walls on the camera's tile rows (view 2: low x and z) and everything above hmax
 def poly(x, z, h0, h1):
     v = np.array([[x * 28, -h0 * 12, z * 28], [x * 28, -h1 * 12, z * 28], [x * 28 + 1, -h1 * 12, z * 28]], float)
@@ -75,4 +86,70 @@ assert extract.trimmed(P, 10, 10, None) == set()
 assert extract.trimmed(P, 10, 10, dict(view=2, walls=2, hmax=9)) == {0, 2}
 assert extract.trimmed(P, 10, 10, dict(view=0, walls=2, hmax=None)) == set()
 assert extract.trimmed(P, 10, 10, dict(view=1, walls=6, hmax=None)) == {0, 1}   # view 1: high x or low z
-print('scenes: records, decisions, notes, timeline and trim: OK')
+# the rip: six planes cut to the frame, byte columns outside the canvas blank (the chapel's
+# 224-pixel window starts 24 pixels left of it), packed as the scene player reads a picture
+fake = np.arange(40, dtype=np.uint8)[None, None, :].repeat(212, 1).repeat(6, 0) + 1
+sc.scene_picture = lambda sid, rot=None, trim='record', canvas=None: dict(
+    grey=np.zeros((212, 320), np.uint8), planes=fake, canvas=(64, 212))
+assert sc.frame_value('001') == dict(x=-24, y=48, w=224), 'the shipped window when none is decided'
+packed = []
+pack, extract.zx0pack.pack = extract.zx0pack.pack, lambda raw: packed.append(raw) or b'z'
+rep = sc.rip('001', log=lambda *a: None)
+extract.zx0pack.pack = pack
+cols = np.frombuffer(packed[0], np.uint8).reshape(6, 100, 28)
+assert rep['planes'] == 6 and rep['raw'] == 6 * 100 * 28 and rep['zx0'] == 1
+assert (cols[:, :, :3] == 0).all() and (cols[:, :, 3:] == np.arange(1, 26, dtype=np.uint8)).all()
+# the committed record from-iso builds the chapel from (opening_assets.py): the shipped
+# view, trim and window, a proposal not in force
+import scene_picture  # noqa: E402
+assert scene_picture.decisions('001') == (62, 2, dict(view=2, walls=2, hmax=9), dict(x=-24, y=48, w=224))
+assert scene_picture.in_force(dict(state='proposed', value=1, previous=dict(value=2))) == 2
+# the gates before a scene rip: the view approved (not a default), each person's look and
+# each pose's verdict approved in the Sprite Studio (a fake one here: no disc)
+import types  # noqa: E402
+sys.modules['spritestudio'] = None                 # absent: its two gates are unavailable
+g = sc.gates('01c')
+assert 'unavailable' in g['characters'] and not g['ready']
+assert not g['view']['ok'] and g['view']['missing'] == ['view', 'trim', 'frame'], g['view']
+ss = types.ModuleType('spritestudio')
+uses = [dict(scenario='01C', sheet=7, source='sheet', anim=2, bank=None, event='01c', units=[7], clut=None),
+        dict(scenario='01c', sheet=7, source='evtchr', anim=501, bank=6, event='01d', units=[7], clut=None),
+        dict(scenario='01c', sheet=48, source='evtchr', anim=502, bank=None, event='01d', units=[48], clut=None),
+        dict(scenario='01c', sheet=9, source='evtchr', anim=500, bank=6, event='01d', units=[0x81], clut=3),
+        dict(scenario='001', sheet=7, source='sheet', anim=2, bank=None, event='002', units=[7], clut=None)]
+recs = dict(algus=dict(look=dict(state='approved'), poses={'7': dict(verdict=dict(value='kept', state='approved')),
+                                                          'E6:210': dict(verdict=dict(value='dropped', state='approved'))}),
+            alma=dict(poses={}))
+ss._scene_uses = lambda: uses
+ss.extra = lambda u: min(u['units']) >= 0x80 and u['clut'] is not None
+ss._owner = {7: 'algus', 48: 'alma', 59: 'boco'}.get
+ss.person = lambda k: dict(canonical={'algus': 7, 'alma': 48, 'boco': 59}[k], name=k.title(), opens=k != 'boco')
+ss.anims = lambda i: [dict(id=2, facings=[dict(steps=[dict(frame=7), dict(frame=8)]), dict(steps=[dict(frame=7)])])]
+ss.timeline = lambda name, idx: dict(steps=[dict(frame=210 + idx)])
+ss.pose_id = lambda f, bank=None: str(f) if bank is None or f < 0xd2 else 'E%d:%d' % (bank, f)
+ss._order = lambda pid: (pid.startswith('E'), pid)
+ss.record = lambda k: recs[k]
+sys.modules['spritestudio'] = ss
+sc.decide('01c', 'view', 2); sc.decide('01c', 'trim', None); sc.decide('01c', 'frame', dict(x=104, y=52, w=160))
+g = sc.gates('01c')
+assert g['view']['ok']
+assert [(c['person'], c['ok']) for c in g['characters']['items']] == [('algus', True), ('alma', False)]
+assert [(x['person'], x['pose'], x['ok']) for x in g['poses']['items']] == [
+    ('algus', '7', True), ('algus', '8', False), ('algus', 'E6:211', False), ('alma', None, False)], g['poses']
+assert not g['ready'] and not g['characters']['ok'] and not g['poses']['ok']
+recs['alma']['look'] = dict(state='approved')
+recs['algus']['poses'].update({p: dict(verdict=dict(value='kept', state='approved')) for p in ('8', 'E6:211')})
+uses.pop(2)                                      # Alma's gesture of unknown bank, gone
+uses[1:1] = [dict(scenario='01c', sheet=48, source='sheet', anim=2, bank=None, event='01c', units=[48], clut=None)]
+recs['alma']['poses'] = {p: dict(verdict=dict(value='kept', state='approved')) for p in ('7', '8')}
+assert sc.gates('01c')['ready']
+# a battle's view is its battle map, approved in the map Studio (Orbonne, 56: shipped); a
+# use with no sheet is a missing character, not a crash
+uses.append(dict(scenario='003', sheet=None, source='sheet', anim=2, bank=None, event='003', units=[3], clut=None))
+g = sc.gates('003')
+assert g['view'] == dict(ok=True, missing=[], battle_map='shipped')
+assert [(c['person'], c['ok']) for c in g['characters']['items']] == [(None, False)]
+uses.append(dict(scenario='003', sheet=59, source='sheet', anim=2, bank=None, event='003', units=[4], clut=None))
+assert [(c['person'], c['ok']) for c in sc.gates('003')['characters']['items']] == [(None, False), ('boco', False)]
+del sys.modules['spritestudio']
+print('scenes: records, decisions, notes, timeline, trim, rip and gates: OK')

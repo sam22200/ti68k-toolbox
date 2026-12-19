@@ -132,6 +132,24 @@ def shp_frames(d):
         i += 1
 
 
+def sheet_table(disc, files, ids):
+    """{sheet: (name, BATTLE/X.SPR, shape)} of the event sheets ids (the actor table's `sheet`,
+    ENTD's sprite set): BATTLE.BIN's file table (LBA, size at 0x80094cd4) and shape bytes
+    (0x80094748), the names of EVENT/SMALL.OUT (meaningful below 96; jobs above)."""
+    import management_research
+    bat, small = disc.read(*files['BATTLE.BIN']), disc.read(*files['EVENT/SMALL.OUT'])
+    at = 0xec + struct.unpack_from('<I', small, 0x70)[0]
+    names = ['\n'.join(management_research.decode(x)[0]) for x in
+             small[at:].replace(b'\xff', b'\xfe').split(b'\xfe')[:256]]
+    by_lba = {v[0]: k for k, v in files.items()}
+    out = {}
+    for i in ids:
+        lba = struct.unpack_from('<I', bat, 0x80094cd4 - 0x80067000 + 8 * i)[0]
+        shp = bat[0x80094748 - 0x80067000 + 4 * i]
+        out[i] = (names[i], by_lba.get(lba), ('TYPE1', 'TYPE2')[shp] if shp < 2 else None)
+    return out
+
+
 # A look: the converter's knobs (the Sprite Studio tunes them per character). LOOK is the
 # shipped one; sprite(..., look=None) is exactly the converter this file always had.
 LOOK = dict(scale=SCALE, light=0, contrast=0, fill=.5, vote='majority', line=True,

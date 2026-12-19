@@ -17,7 +17,7 @@ cinematic mode; scene maps stay out of the combat ripper via `catalog.COMBAT`).
 
 ```sh
 fft-scenes serve                 # http://<PC>:8093/ (the map Studio keeps 8091)
-fft-scenes list --chapter 1      # census scenes: PS1 film, TI side, notes
+fft-scenes list --chapter 1      # census scenes and battles: PS1 film, TI side, notes
 fft-scenes record 001            # both films again: PS1 ~15 s, TI ~40 s
 fft-scenes timeline 001          # the lines of both sides, matched
 fft-scenes notes | reply 001 ID "..." [--done]
@@ -29,8 +29,22 @@ Code: `studio/scenes.py` (catalogue, records, films, timeline, map step, rip),
 `studio/sceneserver.py` (HTTP), `studio/web/scenes.html` (the page, no build step, no
 CDN), `tools/bin/fft-scenes` (CLI), `studio/test_scenes.py` (in `make studio-test`).
 Records `manifest/scenes/SSS.json` (`FFT_STUDIO_SCENE_1`, not committed while the scene is
-being reviewed, like the map records); films and rips under `x/studio/scenes/SSS/` (local:
+being reviewed, committed when it ships, like the map records); films and rips under `x/studio/scenes/SSS/` (local:
 disc-derived); events `x/studio/scenes/events.jsonl`.
+
+**Everything ripped is reproduced by the ISO extractor** (the user's rule, 2026-12-19: what
+we rip must be expressed so that our extractor produces it). The Studio decides; it never
+ships a file. A scene ships when its record is committed (`manifest/scenes/SSS.json`, its
+approved decisions: view, trim, frame, then beats) and a generator run by
+`make -C games/fft from-iso` reads it and writes the data file with the shared recipe
+(`tools/scene_picture.py` for the picture); `x/studio/scenes/SSS/rip/` is only the
+Studio's preview and measure. A shipped file that changes moves `manifest/golden.json`
+(`make golden-refresh`, run by the ship-gate). Today:
+
+| Scene | Shipped file | Reproduced from the ISO by | Reads the record? |
+|---|---|---|---|
+| 001 chapel | `opening/data/ffoch.bin` | `tools/opening_assets.py` (in `from-iso`), through `scene_picture.py` | yes: `manifest/scenes/001.json` (committed); same bytes as before, golden unchanged; a change of 001's view, trim or frame rebuilds the opening's assets |
+| 01c Igros | none (M2b) | M2b's scene generator, from a committed 01c.json | M2b ships nothing that the generator does not build |
 
 ## How each side is played
 
@@ -57,12 +71,51 @@ the TI beat -> event/message from the scene set's `story.json`) are anchors; bet
 anchors the TI frame follows linearly. Notes carry the PS1 picture index, a side (PS1, TI,
 both, map) and the line.
 
+## Before a scene is ripped: three gates (the user, 2026-12-19)
+
+A cinematic is ripped only once its preconditions are approved, each by the user in a tool;
+the rip itself then adapts the original (simplified against the PS1), it does not copy it.
+
+1. **The view.** The map step (this Studio, close to the map ripper): which view the scene
+   keeps (usually one), its trim and its frame. No camera rotation on the TI: where the
+   original turns or travels, the scene scrolls (the frame's pan). Approved in the record.
+2. **The characters.** Every person in the scene's cast (M2a's sheets) is ripped and
+   approved in the Sprite Studio (`fft-sprites`, port 8096: one canonical body per person,
+   `manifest/sprites/`), with a portrait for each speaker.
+3. **The poses.** Every pose the scene plays is ripped and approved in the Sprite Studio
+   (its scene poses: how many scenes use it, kept or dropped).
+
+The Studio shows the three gates per scene (green / missing, with a link to the tool that
+closes each) and refuses to start the scene rip until all three are green.
+
+How each gate is read (`scenes.gates`, `GET /api/scenes/S/gates`, `fft-scenes gates S`,
+exit 1 while one is missing; the bar above every tab of the page):
+- view: `view`, `trim` and `frame` approved and not a default;
+- characters: the persons of the scene are the Sprite Studio's census of the scenario's
+  event scripts (`scene_poses.uses`: every UnitAnim, WalkToAnim, UnitAnimRotate; event
+  extras on a borrowed body left out, as that Studio does), each with its **look approved**
+  in its record (`manifest/sprites/<person>.json`); a sheet the Sprite Studio does not know,
+  a use with no sheet and a body it does not open yet (non-human: chocobo...) are missing;
+- poses: each pose those animations show (battle SEQ frames of the person's canonical
+  body, or `E<bank>:<frame>` of an EVTCHR bank) with a verdict, kept or dropped,
+  **approved** there; a gesture whose EVTCHR bank is unknown is missing.
+Without the Sprite Studio in the tree its two gates say "unavailable". With it (main since
+3258b9e): 001 has 7 persons and 75 poses, 01c 6 and 69, Orbonne's battle 003 9 and 79,
+none approved yet; the whole catalogue, 120 entries, 471 person entries and 3,998 poses,
+gated in ~9 s with no failure. Speakers' portraits are not a gate yet: they come
+with the Sprite Studio's portrait milestone (SP). Only then:
+beats, timing and the simplifications, as decisions in the record (M5), rebuilt by a
+`from-iso` generator.
+
 ## Milestones
 
 | | Milestone | State |
 |---|---|---|
 | **M1** | Orbonne chapel (scenario 001, events 1-2, map 62): map step (four views PS1/TI, the view to rip, trim, TI frame), one-view rip measured; PS1 film headless; TI film; timeline; notes both ways (web, CLI) | **done 2026-12-19** |
-| M2 | Igros citadel (01C/01D, map 9, view 2): the scene extractor's first piece. Beats from the PS1 film (actors' tiles, facings and poses at each line as `opening_assets` does for the chapel, speakers and portraits, text from the disc) on the ripped view (`ffs3`'s C2 picture and falls); the rip gains its two coverage-depth layers and becomes the scene set's picture (round-trip: the chapel's `ffoch` rebuilt from the record, byte-compared) | next |
+| M2a | Actors in the PS1 film: the actor table (`opening_scene_oracle.actors`) at each line and every 0.5 s (`cast.json`), the sheets named from the disc (`units.sheet_table`), the player's "Acteurs (PS1)" panel | **done 2026-12-19** |
+| M2c | The rip gains its two coverage-depth layers and becomes the scene set's picture: one recipe (`tools/scene_picture.py`, the shipped chapel's), and the round-trip: the chapel's `ffoch` rebuilt from the record, byte for byte | **done 2026-12-19** |
+| M2g | The three gates in the Studio: per scene the view (approved record), the characters and the poses (read from the Sprite Studio's approved records; its scene-pose census lists which scene uses which pose), green / missing with links; the scene rip refused until all are green | **done 2026-12-19** (live once the Sprite Studio is merged) |
+| M2b | Igros citadel (01c, events 0x1C/0x1D, map 9, view 2), once its three gates are green: the scene extractor's first piece, a generator in `from-iso` reading the committed record. Beats from the PS1 film (M2a's actors at each line: tiles, facings, poses; speakers and their portraits; text from the disc) on the ripped view (M2c's picture; `ffs3`'s falls), played by `fftscn_pc` so the timeline gets its TI side. Starts only when `fft-scenes gates 01c` passes: Algus, Zalbag, Alma, Teta, Ramza and Delita with their looks and poses approved in the Sprite Studio, and their portraits (none on the TI yet) | next, gated |
 | M3 | 3DS sub-menu "Studio scènes" beside "Studio cartes" (PS1 top, TI bottom, L/R line by line, timeline scrub, notes, sync with the web client). `tds.py` and the 3DS menu are shared with the sprite Studio session: separate sub-menu, coordinated edits | planned |
 | M4 | The automaton of STUDIO_PLAN section 7: per anchor, speaker and text equal, the same actors, tiles and facings through the documented world-to-screen convention; a failure names the anchor and the field; the reel; the regression check of an approved scene | planned |
 | M5 | Editing in the Studio: beat timing, pan, actor positions as decisions with apply/undo; opens the scene format benchmark (B0 / B1 / A / C, SCENE_FORMAT_AUDIT) | planned |
@@ -78,19 +131,41 @@ both, map) and the line.
 | Lines matched | 20 / 20 (event 2, messages 0-19); 22 anchors with both ends |
 | Scene length, same 0.5 s presses | PS1 88.5 s, TI 18.4 s: the TI chains its lines without the original's walking pauses (a pacing point for the user's review, not a bug of the tool) |
 | Rip, view 2, trim walls 2 / hmax 9, frame 160x100 at (88, 121) | 2,903 bytes ZX0 (4,000 raw colour planes), 13,332 trimmed pixels |
+| M2a: actors, chapel 001 | 20 / 20 lines equal to `x/opening/choreography/scene-02.json` (tile, height, facing, pose; off-map entries such as sheet 79 left out) |
+| M2a: actors, Igros 01c | 36 lines, 313 snapshots; film 8,299 frames in ~26-31 s (the table copied once a snapshot: per-byte reads took 41 s) |
+| M2c: rip of 001, view 2, trim walls 2 / hmax 9, 224x100 at (-24, 48) | 4,182 bytes ZX0 (16,800 raw, six planes): `opening/data/ffoch.bin` byte for byte; ~9 s |
+| M2c: rip of 01c, view 2, default trim and frame, 160x100 at (104, 52) | 4,468 bytes ZX0 (12,000 raw, six planes); ~5 s |
 
 The default trim of 001 is the shipped chapel's (`opening_assets.map_assets`: camera-side
 walls within two tiles, nothing above height 9), now a decision (`extract.trimmed`, read by
 `shipped_polygons`; `None` for every combat map, so nothing else moves). A scene view is the
 whole canvas, not a battle view's `SC_HMAX` window: the 100-row TI frame is the window.
 
+Since M2c the TI side of the map step is the scene picture itself, not the battle look: the
+shipped chapel's recipe (`tools/scene_picture.py`), the source camera, four greys at the
+light's 25th, 55th and 82nd percentiles, and two depth layers a byte column at a time (the
+frame's x and width are on byte columns, so a decided x is rounded down to a multiple of 8).
+The canvas grows past the chapel's 212 rows when the trimmed map needs it. `fft-scenes rip S`
+writes `x/studio/scenes/S/rip/scene-picture.bin` and, for a scene the TI ships
+(`TI_SCENES[...]['picture']`), compares it with the shipped file: exit 1 if it differs.
+`opening_assets.py` builds `ffoch` from 001's record through the same recipe, so the rip and
+the shipped file cannot drift. The rip's measures stay in `x/` (`rip/report.json`): a record
+holds decisions only, so a committed one does not change when the Studio rips.
+
 ## Limits now
 
+- The catalogue holds the census's 65 story scenes and its 55 story battles (chapters
+  I-IV, the user 2026-12-19: a battle's dialogues are ripped here too), marked "combat".
+  A battle's view gate is its battle map, approved or shipped in the map Studio (its four
+  views stay: no single-view rip). Its PS1 film runs until the scenario leaves its events
+  or the frame limit: the pre-battle dialogue is filmed, the dialogues inside the battle
+  need the battle played (not yet).
 - The TI side exists only for scenes the TI already plays (`scenes.TI_SCENES`: 001). The
-  other 64 census scenes get their PS1 film and map step; their TI side is M2's extractor.
-- The rip is the colour planes only; the depth layers (actors behind pillars) come with the
-  round-trip (M2). The rip does not yet replace the shipped chapel picture.
+  others get their PS1 film and map step; their TI side is M2's extractor.
+- The rip is a picture only: nothing yet builds a scene set from it (M2b, with the beats).
 - The PS1 film starts at the scenario load (a few black frames), restarts from cold boot
   each time (~15 s), and its pictures are JPEG (local only, never committed).
-- No actor RAM on either side yet: the timeline anchors on lines only (actors: M2/M4).
+- Actors are read on the PS1 side only (M2a); the timeline still anchors on lines, and the
+  actors' comparison with the TI is M4. Facing is shown as the RAM's quarter turn (0-3), not
+  an on-screen direction, until M4 checks it against the world-to-screen convention.
 - The frame is placed by a click on the chosen view (no drag), its width 160 or 224.

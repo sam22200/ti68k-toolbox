@@ -11,7 +11,9 @@ import oracle
 HERE=Path(__file__).resolve().parents[1]
 OUT=HERE/'x/opening/choreography'
 
-def actors(p):
+def actors(p,sprites=True):
+    """The scene's actors from the PS1 actor table (0x800b7308, 24 x 0x440); sprites=False
+    skips the VRAM copy (the Scene Studio's films, studio/scenes.py)."""
     result=[]
     for i in range(24):
         b=0x800b7308+i*0x440
@@ -22,7 +24,7 @@ def actors(p):
             a=b+0x32a+7*j
             parts.append([p.read(a,1,True),p.read(a+1,1,True)]+[p.read(a+k) for k in range(2,7)])
         sprite=None
-        if p.read(b+0x1e0,2)>=210:
+        if sprites and p.read(b+0x1e0,2)>=210:
             vram=np.frombuffer(bytes(p.vram),'<u2').reshape(512,1024)
             tp=p.read(b+0x320,2);clut=p.read(b+0x322,2)
             tx=(tp&15)*64;ty=(tp&16)*16;px=(clut&63)*16;py=clut>>6

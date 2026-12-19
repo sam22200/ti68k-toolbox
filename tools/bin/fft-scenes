@@ -4,12 +4,16 @@ The user's side is the web client (`fft-scenes serve`, port 8093); both read and
 records (games/fft/manifest/scenes/SSS.json) and log to games/fft/x/studio/scenes/events.jsonl.
 
   fft-scenes serve [--port 8093]          the server and web client, on the LAN
-  fft-scenes list [--chapter N]           every census scene: films, TI side, open notes
+  fft-scenes list [--chapter N]           every census scene and story battle: films, TI side, notes
   fft-scenes record S [--ps1|--ti]        the films: PS1 headless (~15 s), TI player (~40 s)
   fft-scenes timeline S                   the lines of both sides, matched (anchors)
   fft-scenes show S                       the record: decisions, rip, notes
   fft-scenes decide S KEY VALUE [--note]  propose view (0..3) | trim {"walls":2,"hmax":9} | frame {"x":..,"y":..,"w":160}
-  fft-scenes rip S                        the one-view picture, measured (x/studio/scenes/S/rip/)
+  fft-scenes rip S                        the one-view picture and its depth layers, measured
+                                          (x/studio/scenes/S/rip/); a shipped scene's must come
+                                          back byte for byte (exit 1 otherwise)
+  fft-scenes gates S                      the three preconditions of a scene rip: view, characters,
+                                          poses (exit 1 while one is missing)
   fft-scenes render S ps1|ti ROT FILE     a view of the scene map under the record's trim
   fft-scenes notes [S]                    the user's open notes
   fft-scenes note S TEXT [--t N] [--side ps1|ti|both|map]
@@ -50,6 +54,7 @@ def main():
     p = sub.add_parser('decide'); p.add_argument('scene'); p.add_argument('key'); p.add_argument('value')
     p.add_argument('--note', default='')
     p = sub.add_parser('rip'); p.add_argument('scene')
+    p = sub.add_parser('gates'); p.add_argument('scene')
     p = sub.add_parser('render'); p.add_argument('scene'); p.add_argument('kind', choices=('ps1', 'ti'))
     p.add_argument('rot', type=int); p.add_argument('file')
     p = sub.add_parser('notes'); p.add_argument('scene', nargs='?')
@@ -69,7 +74,7 @@ def main():
             if a.chapter and x['chapter'] != a.chapter:
                 continue
             notes = len(sc.open_notes(x['scene'])) if x['record'] else 0
-            print('%s ch%d map %3d %-34s %s%s%s%s' % (x['scene'], x['chapter'], x['map'], x['name'][:34],
+            print('%s ch%d %-6s map %3d %-34s %s%s%s%s' % (x['scene'], x['chapter'], x['kind'], x['map'], x['name'][:34],
                   'PS1 ' if x['ps1'] else '    ', 'TI ' if x['ti'] else '   ', 'film ' if x['film'] else '',
                   '%d note(s)' % notes if notes else ''))
     elif a.cmd == 'record':
@@ -87,8 +92,8 @@ def main():
         rec = sc.record(s)
         for k, d in rec['decisions'].items():
             print('%-6s %-9s %-40s %s' % (k, d.get('state'), json.dumps(d.get('value')), d.get('note', '')))
-        if rec.get('rip'):
-            print('rip', json.dumps(rec['rip']))
+        if sc.rip_report(s):
+            print('rip', json.dumps(sc.rip_report(s)))
         for n in rec['notes']:
             print('#%d [%s] %s t=%s: %s' % (n['id'], n['state'], n['side'], n['t'], n['text']))
             for r in n['replies']:
@@ -96,7 +101,23 @@ def main():
     elif a.cmd == 'decide':
         print(sc.decide(s, a.key, value(a.value), 'claude', a.note))
     elif a.cmd == 'rip':
-        sc.rip(s)
+        rep = sc.rip(s)
+        if not rep.get('shipped', {}).get('equal', True):      # a shipped scene must come back whole
+            sys.exit('rip %s: differs from %s' % (s, rep['shipped']['file']))
+    elif a.cmd == 'gates':
+        g = sc.gates(s)
+        print('1 view   %s%s' % ('ok' if g['view']['ok'] else 'MISSING', '' if g['view']['ok'] else ': ' + ', '.join(g['view']['missing'])))
+        for n, k in ((2, 'characters'), (3, 'poses')):
+            x = g[k]
+            if 'unavailable' in x:
+                print('%d %-10s unavailable: %s' % (n, k, x['unavailable']))
+                continue
+            print('%d %-10s %s %d/%d' % (n, k, 'ok' if x['ok'] else 'MISSING', sum(i['ok'] for i in x['items']), len(x['items'])))
+            for i in x['items']:
+                if not i['ok']:
+                    print('    %s %s %s' % (i.get('person'), i.get('pose') or i.get('sheet'), i.get('why') or '%s %s' % (i.get('verdict'), i.get('state'))))
+        if not g['ready']:
+            sys.exit(1)
     elif a.cmd == 'render':
         Path(a.file).write_bytes(sc.png(sc.view_picture(s, a.kind, a.rot)))
     elif a.cmd == 'notes':

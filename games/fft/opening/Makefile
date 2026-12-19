@@ -32,8 +32,9 @@ assets: data/ffcj.bin $(REF)/story.json $(CHOREO)/scene-02.json $(UNITS) ../camp
 # data inputs above (ffac.bin...) are rewritten on every campaign build.
 ASSETS_PY := $(addprefix ../tools/,opening_assets.py extract.py units.py weapons.py interface.py \
         battle.py management_research.py management_assets.py art.py isometric_style.py oracle.py \
-        record_views.py contour_assets.py band_views.py)
-data/assets.stamp: $(ASSETS_PY)
+        record_views.py contour_assets.py band_views.py scene_picture.py)
+# the chapel's view, trim and window: scene 001's Scene Studio record
+data/assets.stamp: $(ASSETS_PY) ../manifest/scenes/001.json
 	$(MAKE) assets
 data/ffoa.bin data/ffoi.bin data/ffost.bin data/ffoch.bin data/tiles.bin data/water-fx.bin: data/assets.stamp
 data/battle.h data/units.h data/interface.h data/map.h data/story.h data/story.json: data/assets.stamp
