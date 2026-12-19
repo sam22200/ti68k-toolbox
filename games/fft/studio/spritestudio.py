@@ -595,6 +595,49 @@ def set_look(key, look, by='claude', note=None):
     return look_of(key)
 
 
+SHIFT_MAX = 4                                       # TI pixels a pose may move in its cell
+
+
+def shifts_of(key):
+    """{pose id: (dx, dy)} in force for a person (proposed or approved), cached per record."""
+    f = path(key)
+    mt = f.stat().st_mtime_ns if f.exists() else 0
+    c = _c.get(('shift', key))
+    if not c or c[0] != mt:
+        poses = record(key).get('poses', {}) if mt else {}
+        c = _c[('shift', key)] = (mt, {p: tuple(s['shift']['value']) for p, s in poses.items() if s.get('shift')})
+    return c[1]
+
+
+def shift_of(i, pid):
+    o = _owner(i)
+    return shifts_of(o).get(str(pid), (0, 0)) if o else (0, 0)
+
+
+def set_shift(key, pid, dx, dy, by='claude', note=None):
+    """S7: a pose moved inside its 16 x 26 cell (dx right, dy down, TI pixels), to bring back
+    the hand or the hair the cell cuts. Claude's is proposed, the user's approved; Claude never
+    replaces an approved one; (0, 0) removes it."""
+    dx, dy = int(dx), int(dy)
+    if max(abs(dx), abs(dy)) > SHIFT_MAX:
+        raise ValueError('shift: at most %d TI pixels each way' % SHIFT_MAX)
+    key = person(key)['key']
+    with _lock:
+        rec = record(key)
+        slot = rec['poses'].setdefault(str(pid), {})
+        prev = slot.get('shift')
+        if by != 'user' and prev and prev['state'] == 'approved':
+            return rec
+        if (dx, dy) == (0, 0):
+            slot.pop('shift', None)
+        else:
+            slot['shift'] = dict(value=[dx, dy], state='approved' if by == 'user' else 'proposed',
+                                 by=by, at=now(), note=note)
+        save(key, rec)
+    event('shift', person=key, pose=str(pid), value=[dx, dy], by=by)
+    return rec
+
+
 def look_sheet(key, pids, look=None, sweep=None, zoom=3, cols=12, bg=0):
     """Many poses of one character under a look, as one PNG for the page: the PS1
     reconstruction on top of each, then the TI frame on the LCD's greys at `zoom` over the
@@ -670,17 +713,19 @@ def look_sheet(key, pids, look=None, sweep=None, zoom=3, cols=12, bg=0):
     return png(np.asarray(im)), info
 
 
-def ti_frame(i, pid, look=None):
+def ti_frame(i, pid, look=None, shift=None):
     """The TI frame (H x W, greys 0-3, -1 transparent) by the shipped converter under a look
-    (default: the look in force for the sheet's person), or the reason it cannot make one."""
+    (default: the look in force for the sheet's person) and the pose's shift (default: the
+    one in force, S7), or the reason it cannot make one."""
     lk = look_norm(sheet_look(i) if look is None else look)
-    key = ('ti', int(i), str(pid), _look_key(lk))
+    sh = tuple(shift_of(i, pid) if shift is None else shift)
+    key = ('ti', int(i), str(pid), _look_key(lk), sh)
     if key not in _c:
         try:
             spr, tiles, _ = source(i, pid)
             f = _split(pid)[1]
             _c[key] = (units.sprite(spr, tiles, units.LIFT.get(f, 0) if _split(pid)[0] is None else 0,
-                                    lk), None)
+                                    dict(lk, shift=sh)), None)
         except KeyError as e:
             _c[key] = (None, str(e).strip("'"))
         except AssertionError as e:
@@ -710,9 +755,10 @@ def cut(i, pid, look=None):
     except KeyError:
         return 0
     scale = look_norm(sheet_look(i) if look is None else look)['scale']
+    dx, dy = shift_of(i, pid)
     ys, xs = np.nonzero(o)
-    ty = np.floor((ys + .5 - OY) * scale).astype(int) + units.FOOT
-    tx = np.floor((xs + .5 - OX) * scale).astype(int) + units.W // 2
+    ty = np.floor((ys + .5 - OY) * scale).astype(int) + units.FOOT + dy
+    tx = np.floor((xs + .5 - OX) * scale).astype(int) + units.W // 2 + dx
     bad = (ty < 1) | (ty >= units.H) | (tx < 1) | (tx >= units.W - 1)
     return int(bad.sum())
 
@@ -1036,6 +1082,7 @@ def character(key):
         q['warn'] = err or ('%d px source hors du cadre 16 x 26' % q['cut'] if q['cut'] else None)
         q['near'] = list(nr[pid]) if pid in nr else None
         q['verdict'] = rec['poses'].get(pid, {}).get('verdict')
+        q['shift'] = rec['poses'].get(pid, {}).get('shift')
     ps = [poses_[k] for k in sorted(poses_, key=_order)]
     kept = [q['pose'] for q in ps if (q['verdict'] or {}).get('value') == 'kept']
     undecided = [q['pose'] for q in ps if not q['verdict']]

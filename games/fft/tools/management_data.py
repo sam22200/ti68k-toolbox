@@ -195,7 +195,7 @@ def main():
             if name not in files:                  # Bard, Dancer: the other sex's
                 name = name.replace('_W', '_M') if g == 'W' else name.replace('_M', '_W')
             spr = disc.read(*files[name])
-            im = units.sprite(spr, shp['TYPE2' if k == 1 else 'TYPE1'][11], look=units.approved_look(name[7:-4]))
+            im = units.sprite(spr, shp['TYPE2' if k == 1 else 'TYPE1'][11], look=units.approved_look(name[7:-4], 11))
             face = portrait(spr)
             sprites.append(interface.planes(im, 16)); faces.append(interface.planes(face, 32))
             previews.append(np.concatenate((np.pad(im, ((3, 0), (0, 16)), constant_values=-1), face), 0))

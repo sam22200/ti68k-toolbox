@@ -32,7 +32,7 @@ def main():
     import numpy as np
     raw=b''.join(np.packbits((g&bit)!=0,axis=1).tobytes() for bit in (1,2))
     shp=units.shp_frames(disc.read(*files['BATTLE/TYPE1.SHP']));spr=disc.read(*files['BATTLE/RAMUZA.SPR'])
-    animation=b''.join(interface.planes(world_assets.scaled_sprite(units.sprite(spr,shp[k],look=units.approved_look('RAMUZA'))),16) for k in (11,10,9,10,11,12,13,12))
+    animation=b''.join(interface.planes(world_assets.scaled_sprite(units.sprite(spr,shp[k],look=units.approved_look('RAMUZA',k))),16) for k in (11,10,9,10,11,12,13,12))
     ref=b'FWM2'+struct.pack('>5HBB',16,16+len(raw),0,0,0,g.shape[1]//16,g.shape[0]//16)+raw+animation
     (OUT/'ffwref.bin').write_bytes(ref)
     run([ROOT/'tools/gcc4ti-bin/bin/ttbin2oth','-89','dat','ffwref.bin','ffwref'],OUT)

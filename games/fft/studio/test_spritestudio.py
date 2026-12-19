@@ -147,6 +147,37 @@ def test_verdicts():
     assert rec['disc'] and rec['converter'] and rec['schema'] == ss.SCHEMA
 
 
+def test_shift():
+    # S7: a pose moved in its cell brings back what the cell cut (Ramza 151: 28 px, none at
+    # +2 columns); Claude proposes, the user approves; the generators read the approved one only
+    assert ss.cut(1, '151') == 28 and ss.shift_of(1, '151') == (0, 0)
+    before = ss.ti_frame(1, '151')[0]
+    ss.set_shift('ramza', '151', 2, 0, by='claude')
+    assert ss.shift_of(1, '151') == (2, 0) and ss.cut(1, '151') == 0
+    assert (ss.ti_frame(1, '151')[0] != before).any()
+    os.environ['FFT_SPRITE_RECORDS'] = str(ss.RECORDS)
+    try:
+        units._approved.clear()
+        assert units.approved_look('RAMUZA', 151) == dict(contrast=1)        # a proposal: not shipped
+        ss.set_shift('ramza', '151', 2, 0, by='user')
+        ss.set_shift('ramza', '151', -1, 0, by='claude')                     # refused: approved
+        units._approved.clear()
+        lk = units.approved_look('RAMUZA', 151)
+        assert lk == dict(contrast=1, shift=(2, 0)) and units.approved_look('RAMUZA', 9) == dict(contrast=1)
+        spr, tiles, _ = ss.source(1, '151')
+        assert (units.sprite(spr, tiles, 0, lk) == ss.ti_frame(1, '151')[0]).all()
+    finally:
+        del os.environ['FFT_SPRITE_RECORDS']
+        units._approved.clear()
+    try:
+        ss.set_shift('ramza', '151', 5, 0, by='user')
+        raise AssertionError('a shift beyond SHIFT_MAX was taken')
+    except ValueError:
+        pass
+    ss.set_shift('ramza', '151', 0, 0, by='user')
+    assert ss.shift_of(1, '151') == (0, 0) and (ss.ti_frame(1, '151')[0] == before).all()
+
+
 def test_3ds_bridge():
     # S3: the console's files (SPP1 decoded as studio_spr.inc does) and its requests applied
     import numpy as np
@@ -190,6 +221,36 @@ def test_3ds_bridge():
     assert list(fs) == ['/fs/studio/spr/out/1-2.json']          # the bad one stays, said
     v = ss.record('ramza')['poses']['86']['verdict']
     assert v['value'] == 'dropped' and v['state'] == 'approved' and v['by'] == 'user'
+
+
+def test_kept():
+    # S6: what the committed records ship, as a scene generator asks it (tools/sprite_kept.py)
+    import sprite_kept
+    os.environ['FFT_SPRITE_RECORDS'] = str(ss.RECORDS)
+    units._approved.clear()
+    try:
+        ss.decide('ramza', '5', 'dropped', by='user', substitute='9')
+        ss.decide('ramza', '6', 'dropped', by='claude', substitute='9')     # a proposal ships nothing
+        assert sprite_kept.resolve('ramza', '9') == '9'                     # native30
+        assert sprite_kept.resolve('ramza', '84') == '84'                   # kept by the user
+        assert sprite_kept.resolve('ramza', '5') == '9'                     # dropped, substituted
+        assert sprite_kept.resolve('ramza', '86') == '86'                   # native30 wins a drop
+        assert sprite_kept.resolve('ramza', '6') is None
+        assert sprite_kept.kept('ramza') == ['84'] and sprite_kept.kept('delita') == []
+        look = units.approved_look('RAMUZA')
+        assert sprite_kept.record('ramza', '84') == units.frame_record(ss.ti_frame(1, '84', look)[0])
+        assert len(sprite_kept.record('ramza', '84')) == 208
+        rec84 = sprite_kept.record('ramza', '84')
+        ss.set_shift('ramza', '84', 1, 0, by='claude')                     # proposed: not shipped
+        units._approved.clear()
+        assert sprite_kept.record('ramza', '84') == rec84
+        ss.set_shift('ramza', '84', 1, 0, by='user')
+        units._approved.clear()
+        assert sprite_kept.record('ramza', '84') == units.frame_record(ss.ti_frame(1, '84', look)[0]) != rec84
+        ss.set_shift('ramza', '84', 0, 0, by='user')
+    finally:
+        del os.environ['FFT_SPRITE_RECORDS']
+        units._approved.clear()
 
 
 if __name__ == '__main__':

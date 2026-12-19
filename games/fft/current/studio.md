@@ -155,7 +155,7 @@ fft-studio maps | notes | show N | next | catalog --pack I
 fft-studio trial N                # Rip + test; fft-studio ship N to put it in its chapter
 tools/budget_ledger.py --check    # the ledger is current
 make -C games/fft sprite-studio-test   # Sprite Studio: SEQ, TI frames = fftu.bin, scene census (~2 s)
-fft-sprites serve                 # Sprite Studio web client, port 8096; characters | show | propose | gif
+fft-sprites serve                 # Sprite Studio web client, port 8096; characters | show | propose | shift | gif
 ```
 
 Continuous gates on every ship: `make guard`, `make test-states`,

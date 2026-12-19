@@ -15,6 +15,7 @@ games/fft/x/sprite-studio/events.jsonl.
   fft-sprites decide PERSON POSE kept|dropped|none [--note T] [--sub POSE] [--costume]
                                            a proposal (the user approves it on the page)
   fft-sprites propose PERSON [--threshold 8]   Claude's arbitration as proposals
+  fft-sprites shift PERSON POSE DX DY [--note T]   a pose moved in its 16 x 26 cell (S7), proposed
   fft-sprites gif PERSON ANIM OUT.gif [--back] [--speed S]   PS1 | TI 1:1 | TI x3, original timing
   fft-sprites look PERSON [KNOB=V ...] [--poses 9,10|native30] [--sweep KNOB] [--png OUT] [--propose]
                                            the TI look: print it, render poses under it (a sweep:
@@ -45,6 +46,8 @@ def main():
     s = sub.add_parser('decide'); s.add_argument('person'); s.add_argument('pose')
     s.add_argument('verdict', choices=['kept', 'dropped', 'none']); s.add_argument('--note')
     s.add_argument('--sub'); s.add_argument('--costume', action='store_true')
+    s = sub.add_parser('shift'); s.add_argument('person'); s.add_argument('pose')
+    s.add_argument('dx', type=int); s.add_argument('dy', type=int); s.add_argument('--note')
     s = sub.add_parser('propose'); s.add_argument('person'); s.add_argument('--threshold', type=int, default=8)
     s = sub.add_parser('gif'); s.add_argument('person'); s.add_argument('anim'); s.add_argument('out')
     s.add_argument('--back', action='store_true'); s.add_argument('--speed', type=float, default=1.0)
@@ -110,6 +113,12 @@ def main():
         print('bytes', json.dumps(ss.look_cost(a.person, pids, look)))
         if a.propose:
             ss.set_look(a.person, look, by='claude', note=a.note)
+    elif a.cmd == 'shift':
+        i = ss.person(a.person)['canonical']
+        was = ss.cut(i, a.pose)
+        ss.set_shift(a.person, a.pose, a.dx, a.dy, by='claude', note=a.note)
+        print('%s %s shift %+d %+d proposed: %d px source cut (was %d)' % (
+            a.person, a.pose, a.dx, a.dy, ss.cut(i, a.pose), was))
     elif a.cmd == 'gif':
         print(ss.gif(a.person, a.anim, a.out, facing=1 if a.back else 0, speed=a.speed))
 

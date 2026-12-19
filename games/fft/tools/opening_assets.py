@@ -393,13 +393,13 @@ def main():
         frames=[]
         for k in units.FRAMES:
             frame=(k if k<19 else 9) if gfx==1 else k if gfx<9 else (9 if k%2 else 10)+(5 if k>=14 else 0)
-            s=units.sprite(spr,shapes[typ][frame],units.LIFT.get(frame,0),units.approved_look(file));frames.append(packed_frame(s));spritepreview.append(s)
+            s=units.sprite(spr,shapes[typ][frame],units.LIFT.get(frame,0),units.approved_look(file,frame));frames.append(packed_frame(s));spritepreview.append(s)
         frames+=list(map(mirror,frames));full+=frames;mapping.extend(map(store,frames))
     base=len(mapping)
     for gfx,(_,file,typ) in enumerate(CHARS):
         spr=read('BATTLE/%s.SPR'%file)
         if gfx in (5,6,7):spr=spr[64:96]+spr[32:]
-        poses=[packed_frame(units.sprite(units.page(spr,shp_raw[typ],k),shapes[typ][k],look=units.approved_look(file))) for k in units.ARMED[typ]] if gfx<9 and gfx!=1 else [full[gfx*44]]*8
+        poses=[packed_frame(units.sprite(units.page(spr,shp_raw[typ],k),shapes[typ][k],look=units.approved_look(file,k))) for k in units.ARMED[typ]] if gfx<9 and gfx!=1 else [full[gfx*44]]*8
         poses+=list(map(mirror,poses));full+=poses;mapping.extend(map(store,poses))
     # Reuse the exact Gariland crystal/chest frames, not an entire duplicate actor bank.
     oldunits=(HERE/'fftu.bin').read_bytes();objects=oldunits[6*44*208:];objbase=len(mapping)
@@ -418,7 +418,7 @@ def main():
             else:parts=shapes[typ][frame];spr=units.page(spr,shp_raw[typ],frame)
             scale=units.SCALE
             if gfx==11:units.SCALE=.4
-            try:raw=packed_frame(units.sprite(spr,parts,units.LIFT.get(frame,0),units.approved_look(file)))
+            try:raw=packed_frame(units.sprite(spr,parts,units.LIFT.get(frame,0),units.approved_look(file,None if u.get('sprite') else frame)))
             finally:units.SCALE=scale
             scene_keys[key]=len(mapping);mapping.append(store(mirror(raw) if flipped else raw))
         return scene_keys[key]

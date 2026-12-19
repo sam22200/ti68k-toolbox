@@ -158,26 +158,37 @@ LOOK = dict(scale=SCALE, light=0, contrast=0, fill=.5, vote='majority', line=Tru
 
 # The looks the user approved in the Sprite Studio (studio/SPRITE_STUDIO.md rule 7): a
 # record manifest/sprites/<person>.json whose look is 'approved' names the person's sheets;
-# every generator converting one of them passes approved_look(file). No such record: None,
-# the shipped converter. FFT_SPRITE_RECORDS: another folder (tests).
+# every generator converting one of them passes approved_look(file, frame). A pose's approved
+# shift (S7: dx, dy TI pixels, the pose moved inside the 16 x 26 cell) comes with it as the
+# look's 'shift'. No such record: None, the shipped converter. FFT_SPRITE_RECORDS: another
+# folder (tests).
 _approved = {}
 
 
-def approved_look(file):
-    """The approved look of the person a sheet (BATTLE/<file>.SPR) belongs to, or None."""
+def approved_look(file, pose=None):
+    """The approved look of the person a sheet (BATTLE/<file>.SPR) belongs to, with the
+    approved shift of `pose` (a SHP frame or the Studio's pose id), or None."""
     import json
     from pathlib import Path
     folder = Path(os.environ.get('FFT_SPRITE_RECORDS') or Path(__file__).resolve().parents[1] / 'manifest/sprites')
     if folder not in _approved:
-        out = {}
+        looks, shifts = {}, {}
         for f in sorted(folder.glob('*.json')) if folder.is_dir() else []:
             rec = json.loads(f.read_text())
             look = rec.get('look') or {}
-            if look.get('state') == 'approved':
-                for name in rec.get('sheets') or []:
-                    out[name] = dict(look.get('value') or {})
-        _approved[folder] = out
-    return _approved[folder].get(file)
+            sh = {p: tuple(s['shift']['value']) for p, s in rec.get('poses', {}).items()
+                  if (s.get('shift') or {}).get('state') == 'approved'}
+            for name in rec.get('sheets') or []:
+                if look.get('state') == 'approved':
+                    looks[name] = dict(look.get('value') or {})
+                if sh:
+                    shifts[name] = sh
+        _approved[folder] = looks, shifts
+    looks, shifts = _approved[folder]
+    sh = shifts.get(file, {}).get(str(pose)) if pose is not None else None
+    if sh:
+        return dict(looks.get(file) or {}, shift=sh)
+    return looks.get(file)
 
 
 def thresholds(look):
@@ -224,8 +235,9 @@ def sprite(spr, tiles, lift=0, look=None):
     groups = sorted(range(1, k + 1), key=lambda i: -(lab == i).sum())[:2]
     # every source pixel into its TI cell
     ys, xs = np.mgrid[:128, :128]
-    ty = np.floor((ys + .5 - oy) * scale).astype(int) + FOOT - lift
-    tx = np.floor((xs + .5 - ox) * scale).astype(int) + W // 2
+    dx, dy = lk.get('shift') or (0, 0)                              # S7: the pose moved in its cell
+    ty = np.floor((ys + .5 - oy) * scale).astype(int) + FOOT - lift + dy
+    tx = np.floor((xs + .5 - ox) * scale).astype(int) + W // 2 + dx
     ok = (ty >= 1) & (ty < H) & (tx >= 1) & (tx < W - 1)            # room for the outline (a raised
                                                                     # hand's top row cut in 7 swing frames)
     assert not (o & (ty >= H - 1)).any(), 'a frame does not fit 26 rows'
@@ -254,8 +266,8 @@ def sprite(spr, tiles, lift=0, look=None):
     pos = []
     for i in groups if lk['eyes'] else ():
         yy, xx = np.nonzero(lab == i)
-        pos.append([int(np.floor((yy.min() + .5 - oy) * scale)) + FOOT,
-                    int(np.floor((xx.mean() + .5 - ox) * scale)) + W // 2])
+        pos.append([int(np.floor((yy.min() + .5 - oy) * scale)) + FOOT + dy,
+                    int(np.floor((xx.mean() + .5 - ox) * scale)) + W // 2 + dx])
     pos.sort(key=lambda e: e[1])
     if len(pos) == 2 and pos[1][1] - pos[0][1] < 2:
         pos[1][1] = pos[0][1] + 2
@@ -391,7 +403,7 @@ def main():
     sprites = []
     for _, name, t in CHARS:
         spr = disc.read(*files['BATTLE/%s.SPR' % name])
-        sprites.append([sprite(spr, shp[t][k], LIFT.get(k, 0), approved_look(name)) for k in FRAMES])
+        sprites.append([sprite(spr, shp[t][k], LIFT.get(k, 0), approved_look(name, k)) for k in FRAMES])
     spr = disc.read(*files['BATTLE/OTHER.SPR'])
     objs = [obj_sprite(spr, box=CRYSTAL), chest_sprite(spr)]
     # Preserve the two legacy object slots, then complete the eight source rotation phases.
