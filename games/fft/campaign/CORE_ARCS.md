@@ -92,6 +92,16 @@ heaviest is now the melee reach, `weapon_range_spec`, 1.4M). An exhaustive
 probe compares old and new `arc_target` results on doors 261 and 101: 1.3M
 pairs, 0 differ.
 
+The melee reach came next. `melee_cache` asked `ranged_reach` for every unit at
+every walkable cell, and the query prepares the origin's height before its own
+shape test. A strike or a lunge only ever reaches a straight neighbour one or two
+tiles away (`weapon_range_cell`, flags from the equipment record), so units out of
+that shape are skipped before the query. Whole profile (5,400 windows), the
+reach chain went from 15.1M to 6.8M cycles at Gariland and from 10.5M to 6.7M at
+Orbonne. An exhaustive probe asks the query anyway for every skipped pair, every
+25th frame of two AI battles: 3.8M pairs, 3.2M skipped, 0 that it would have
+reached.
+
 Whole-frame, worst stack, peak residency and hardware release checks remain
 the following stabilization delivery. Standard groups, saves and the live
 TiEmu session must be preserved, including protected proof bytes and dates.

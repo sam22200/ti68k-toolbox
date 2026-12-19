@@ -1070,10 +1070,22 @@ static void __attribute__((noinline)) surf_slide_rows(u8 *d, const u8 *src, u16 
     }
 #endif
 }
+// A row is five longs: one movem of five zero registers (66 cycles a row with its lea and
+// dbra) against a clr.l loop (~170); ~10k a pan frame at Orbonne's moat before.
+typedef char SurfClearRow[SURF_PB == 20 ? 1 : -1];
 static void surf_clear_rows(u8 *d, u16 n)
 {
+#ifdef __m68k__
+    register u8 *a0 asm("%a0") = d;
+    register u16 d0 asm("%d0") = (u16)(n - 1);
+    if (!n) return;
+    asm volatile("\tmoveq\t#0,%%d1\n\tmoveq\t#0,%%d2\n\tmoveq\t#0,%%d3\n\tmoveq\t#0,%%d4\n\tmove.l\t%%d1,%%a1\n"
+        "1:\tmovem.l\t%%d1-%%d4/%%a1,(%%a0)\n\tlea\t20(%%a0),%%a0\n\tdbra\t%%d0,1b"
+        : "+a"(a0), "+d"(d0) : : "d1", "d2", "d3", "d4", "a1", "memory", "cc");
+#else
     PlaneWord *q = (PlaneWord *)d;
     for (n = (u16)(n * (SURF_PB / 4)); n; n--) *q++ = 0;
+#endif
 }
 static void __attribute__((noinline)) surf_slide(s16 cx, s16 cy)
 {

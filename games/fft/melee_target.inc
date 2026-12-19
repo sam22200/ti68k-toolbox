@@ -26,18 +26,29 @@ static u8 melee_target(u8 a,u8 t)
 }
 static u8 melee_cache(void)
 {
-    u8 a=st.act,t,home=UNIT_CELL(&st.unit[a]),work=4,scans=64;u16 c;
+    u8 a=st.act,t,home=UNIT_CELL(&st.unit[a]),work=4,scans=64,near;u16 c;
     {u8 w=hand_weapon(&st.unit[a],0);if(w>=128)w=0;
      if(cj_weapon(common,w)[1]&48)return projectile_cache(cj_weapon(common,w)[1]);
-     if(!(cj_weapon(common,w)[1]&192)){memset(W->ai_melee_mask,255,sizeof W->ai_melee_mask);W->ai_weapon_left&=(u16)~512;return W->ai_weapon_left==0;}}
+     if(!(cj_weapon(common,w)[1]&192)){memset(W->ai_melee_mask,255,sizeof W->ai_melee_mask);W->ai_weapon_left&=(u16)~512;return W->ai_weapon_left==0;}
+     // The reach query's own shape (weapon_range_cell): a strike or a lunge reaches only
+     // a straight neighbour one or two tiles away. Its flags come from the equipment
+     // record, not the weapon record above, so read them there. The query prepares the
+     // origin's height before its shape test: skipping the units out of that shape first
+     // returns the same masks without it (campaign/CORE_ARCS.md, planner cost).
+     near=cj_equipment_item(common,w)[2]&192;}
     while(W->ai_melee_at<MAP_N&&work&&scans--){
         c=W->ai_melee_at++;W->ai_melee_mask[c]=0;memset(W->ai_reflect[c],0,7);
         if(!W->ai_m[c]&&c!=home)continue;
         unit_place(&st.unit[a],(u8)c);
-        for(t=0;t<NUNIT;t++)if(t!=a&&st.unit[t].hp&&unit_on_field(&st.unit[t])&&
-           ranged_reach(a,(u8)c,UNIT_CELL(&st.unit[t]))){
-            weapon_reflect_pair(a,t,(u8)c);
-            if(melee_target(a,t)==t)W->ai_melee_mask[c]|=(u16)1<<t;
+        for(t=0;t<NUNIT;t++)if(t!=a&&st.unit[t].hp&&unit_on_field(&st.unit[t])){
+           u8 tc=UNIT_CELL(&st.unit[t]);
+           if(near){s16 dx,dz;
+               if(tc>=MAP_N)continue;
+               dx=(s16)TILE_X[tc]-TILE_X[c];dz=(s16)TILE_Z[tc]-TILE_Z[c];
+               if((dx&&dz)||!(dx|dz)||dx>2||dx<-2||dz>2||dz<-2)continue;}
+           if(!ranged_reach(a,(u8)c,tc))continue;
+           weapon_reflect_pair(a,t,(u8)c);
+           if(melee_target(a,t)==t)W->ai_melee_mask[c]|=(u16)1<<t;
         }
         work--;
     }
