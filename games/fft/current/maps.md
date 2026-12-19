@@ -146,7 +146,8 @@ Humans keep up to 25 pre-shifted composed rows in `Cover.bc` (hit 2,539 cycles, 
 8 pre-shifted slots (`MB_SHIFT_N`). Decoded-frame LRU `AC_N` 32, `ACTOR_BUDGET` 1 decode a
 frame, charged `ACTOR_MISS_K` 19k plain / +`ACTOR_FLIP_K` 26k mirrored. Pose rings (asm
 `actor_animate`, `POSE_RING` 40 px): the action's units every frame, near ring every 2nd,
-screen every 4th, cropped every 16th. Blades: three phase slots
+screen every 4th, cropped every 16th; on odd frames one unit of rings 1-3 in turn is looked
+at and composed, so an idle unit on screen takes a new pose within ~2 s (`pose-fair-test`). Blades: three phase slots
 ([../BLADE_CACHE.md](../BLADE_CACHE.md)).
 
 ### The scene's 68000 kernels, and the resident's RAM window (measured, 2026-12-19)
