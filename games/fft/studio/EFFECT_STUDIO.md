@@ -15,6 +15,28 @@ rip tool: it never changes what the shipped build draws, its banks, `effects.jso
 `Makefile` export lines or the budgets. A candidate bank it exports lives under
 `x/studio/effects/` and is staged only in the review carrier.
 
+**Everything ripped ships through the ISO extractor** (the user's rule, 2026-12-19: « tout
+ce qu'on rip doit derrière être exprimé pour être extrait via notre extracteur ISO »). The
+Studio records choices; it never supplies bytes:
+- Its outputs (PS1 and TI films, decoded frames, features, `groups.json`, candidate banks,
+  all under `x/studio/effects/`) are review material. No generator reads them and no bank
+  is copied from them; `make from-iso` neither needs nor builds them.
+- An effect reaches the TI only through its line in `campaign/effects.json`
+  (`tools/effect_manifest.py`): the `effect_export.py` arguments a human chose and the
+  SHA-256 of the bank they produce. The campaign `Makefile` rebuilds every bank from the
+  disc with that line, `make effects-check` re-exports and compares the hashes, and
+  `golden.json` holds the banks (`make from-iso`, then `tools/golden.py check`).
+- E3's verdicts go to a committed record, `manifest/effects/<EID>.json` (verdict, the
+  export arguments of the chosen variant, the representative a shared effect points to;
+  choices only, no disc bytes), as the map records in `manifest/maps/`.
+- E5 turns an approved record into its `effects.json` line (a shared effect: its abilities
+  mapped onto the representative's bank, never a copied file), runs `effect_manifest.py
+  record`, and ships with `golden.json` re-recorded by the ship-gate's `golden-refresh`.
+- The three natives (Holy, Meteor, Holy Explosion) are the manifest's existing exception:
+  recorded programs, hashed, nothing to rebuild. E4 films them and changes nothing.
+- E1 and E2 moved no shipped byte: `golden-refresh` on the E2 merge left `golden.json`
+  unchanged (221/221).
+
 ## What the 3DS can and cannot do (checked 2026-12-19)
 
 | Question | Answer |
@@ -61,9 +83,9 @@ indexed by its own rate, the shorter one holds its last picture.
 |---|---|---|
 | **E1** | The catalogue: plan V3's 86 assets (16 shipped + 30 + 20 + 20) with their abilities, tier, category, kind (picture / generator), shipped bytes or the triage's upper bounds; reuse groups (plan factoring + same category); web client on port 8095; **3 effects** (Fire 2 shipped, Cure 2 and Ice 2 candidates) filmed both sides; the 3DS sub-menu "Studio effets" playing both films (PS1 top, TI bottom) | **done** 2026-12-19 (measures below; checked in Azahar) |
 | E2 | Every human-ability asset of the plan filmed both sides (batch job, resumable, cached); monster techniques staged on a monster caster (the formation's own unit, `chapter_audit.py`'s battles); reuse proposals measured (silhouette and colour similarity of the decoded effects, not only names), shown as groups with one representative | **done** 2026-12-19 (measures below; web and Azahar checked) |
-| E3 | Notes and decisions both ways (web, 3DS, CLI `fft-effects notes/reply/decide`), as the map Studio: per effect a verdict (keep / variant / share with X / drop), the variant knobs (`--keep`, `--scale`, `--fit`, gain pool) as proposals Claude renders on the PC and pushes back | planned |
+| E3 | Notes and decisions both ways (web, 3DS, CLI `fft-effects notes/reply/decide`), as the map Studio: per effect a verdict (keep / variant / share with X / drop), the variant knobs (`--keep`, `--scale`, `--fit`, gain pool) as proposals Claude renders on the PC and pushes back; verdicts committed as `manifest/effects/<EID>.json` (the record E5 builds from) | planned |
 | E4 | The 68000 film: the battle build with the candidate bank staged, filmed on ti3ds-pc through the DEBUG page's Cast action (`gen-cast-keys`), cycles per frame against 418,810 / ~310,000 for a new effect; then on the console's own emulator (as `fxfilm.c`) | planned |
-| E5 | Ship path, only after the freeze is lifted by the user: an approved verdict writes the `effects.json` entry, the `Makefile` line and the `EFFECT_CHOICES` row (`effect-to-ti.md` §11m), measured against the 180,000-byte nominal earmark | planned, frozen |
+| E5 | Ship path, only after the freeze is lifted by the user: an approved record writes the `effects.json` entry, the `Makefile` line and the `EFFECT_CHOICES` row (`effect-to-ti.md` §11m), measured against the 180,000-byte nominal earmark; the bank is rebuilt from the disc (`from-iso`, `golden-refresh`), never taken from the Studio | planned, frozen |
 
 ## E1: what was measured (2026-12-19)
 
