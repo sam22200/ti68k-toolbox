@@ -1504,9 +1504,10 @@ u8 cursor_place(u8 cell)
 }
 u8 unit_at_cell(u8 cell)
 {
-    u8 i;
-    for(i=0;i<NUNIT;i++)if(st.unit[i].x<MAP_W&&st.unit[i].z<MAP_H&&
-        UNIT_CELL(&st.unit[i])==cell&&!DC_OBJ(st.unit[i].dc))return i+1;
+    // A walked pointer: st.unit[i] cost a multiply by sizeof(Unit) per unit, and every
+    // Move dot asks (dot_under_units), ~5.8k a scrolling frame.
+    const Unit *u=st.unit;u8 i;
+    for(i=1;i<=NUNIT;i++,u++)if(u->x<MAP_W&&u->z<MAP_H&&UNIT_CELL(u)==cell&&!DC_OBJ(u->dc))return i;
     return 0;
 }
 
@@ -5763,13 +5764,15 @@ static const u8 charge_cycle[16] = { 0,1,2,3,4,0,1,2,3,4,0,1,2,3,4,0 };
 // list, which then holds only what stands beside the pointer.
 static const u16 *unit_picto(u8 i)
 {
-    const CoreStatus *cs = &st.unit[i].statuses;
+    // core_status_current's bytes, walked: indexing st.unit[i] in the loop cost a
+    // 70-cycle multiply by sizeof(Unit) on each of the five bytes, for every unit drawn.
+    const u8 *cs = st.unit[i].statuses.inflicted;
     u8 list[8], n = 0, b, j, g, k, v;
 
     if (st.scenery & SCENERY_NO_PICTO) return RT_NULL;   // turned off in CATALOG
     if (!st.unit[i].hp) return RT_NULL;             // a KO unit shows its counter instead
-    for (b = 0; b < 5 && n < 8; b++) {
-        v = core_status_current(cs, b);
+    for (b = 0; b < 5 && n < 8; b++, cs++) {
+        v = (u8)(cs[0] | cs[sizeof ((CoreStatus *)0)->inflicted]);   // inflicted | innate
         while (v) {                                 // a clear byte costs one test, the usual case
             for (j = 0; !(v & (u8)(0x80 >> j)); j++) ;
             v &= (u8)~(0x80 >> j);
