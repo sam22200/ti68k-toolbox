@@ -411,7 +411,10 @@ def source(i, pid):
         if f >= sp2:
             raise KeyError('frame %d is in an SP2 file, not read yet' % f)
         if f >= attack:                       # from the sheet's compressed attack half
-            spr = _attack_spr(s['name'])
+            try:
+                spr = _attack_spr(s['name'])
+            except ValueError:                  # FURAIA (Teta): one byte past +0x9200, no image
+                raise KeyError('frame %d: %s.SPR has no attack half' % (f, s['name']))
             out = (spr, frames[f], _unpack(spr[512:], 256))
         else:
             spr = _spr(s['name'])
@@ -835,6 +838,7 @@ def record(key):
 
 def save(key, rec):
     rec['disc'], rec['converter'] = disc_hash(), converter_hash()
+    rec['sheets'] = [sheet(i)['name'] for i in person(key)['sheets']]   # units.approved_look reads it
     RECORDS.mkdir(parents=True, exist_ok=True)
     path(key).write_text(json.dumps(rec, indent=1, ensure_ascii=False) + '\n')
 
