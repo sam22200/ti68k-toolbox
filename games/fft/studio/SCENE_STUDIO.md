@@ -23,11 +23,34 @@ fft-scenes timeline 001          # the lines of both sides, matched
 fft-scenes notes | reply 001 ID "..." [--done]
 fft-scenes decide 001 view 2     # Claude's proposals (the user approves on the page)
 fft-scenes rip 001               # the one-view picture, measured
+fft-scenes push-3ds [S...]       # the console's "Studio scènes": list, films, words (only what changed)
+fft-scenes sync-3ds              # pull the console's notes and decisions, push again when a record changes
 ```
 
 Code: `studio/scenes.py` (catalogue, records, films, timeline, map step, rip),
 `studio/sceneserver.py` (HTTP), `studio/web/scenes.html` (the page, no build step, no
-CDN), `tools/bin/fft-scenes` (CLI), `studio/test_scenes.py` (in `make studio-test`).
+CDN), `tools/bin/fft-scenes` (CLI), `studio/test_scenes.py` (in `make studio-test`),
+`studio/scenetds.py` (the 3DS client, PC side) and `tools/ti3ds/src/studio_scn.inc` (the console).
+
+### On the 3DS (M3)
+
+The console cannot run the PS1, so the PC sends films: per filmed scene one PS1 picture in
+ten (3 a second) plus each line's finished picture (the one before the A press that closes
+it), at most 400, as FXC1 (one palette, XOR'd frames: 3.3 MB for the chapel's 286 samples,
+16 MB for the seven chapter I scenes filmed); the TI frame at each sample by the web
+client's timeline rule, each distinct frame once (the console's FXA1 decoder takes 240 at
+most: 134 for the chapel); a text with the clock, the lines, the map decisions, the gates
+and the notes. Player: PS1 on the top screen beside the current line (speaker, text, TI
+same / different / absent), TI x2 below, a timeline of the lines and notes. A play / pause,
+L/R line by line, d-pad one sample, touch the bar to seek, X a typed note at this moment,
+Y the scene's page: its map decisions (A approves, X refuses a proposal; approving a
+default makes it the user's) and the notes with Claude's replies. What the console writes
+(studio/scn/out/) becomes the user's own in the record, as on the web page; `sync-3ds`
+pushes the record again so the console shows the replies. Claude's QA without the command
+grid: `POST /studio?act=scn&scene=S&do=line+|line-|play|page|note:TEXT|approve:KEY|reject:KEY`
+(Azahar, a test gateway). The entry in the console's menu comes with the Sprite Studio's
+"Studios" selector (its session builds it).
+
 Records `manifest/scenes/SSS.json` (`FFT_STUDIO_SCENE_1`, not committed while the scene is
 being reviewed, committed when it ships, like the map records); films and rips under `x/studio/scenes/SSS/` (local:
 disc-derived); events `x/studio/scenes/events.jsonl`.
@@ -116,7 +139,7 @@ beats, timing and the simplifications, as decisions in the record (M5), rebuilt 
 | M2c | The rip gains its two coverage-depth layers and becomes the scene set's picture: one recipe (`tools/scene_picture.py`, the shipped chapel's), and the round-trip: the chapel's `ffoch` rebuilt from the record, byte for byte | **done 2026-12-19** |
 | M2g | The three gates in the Studio: per scene the view (approved record), the characters and the poses (read from the Sprite Studio's approved records; its scene-pose census lists which scene uses which pose), green / missing with links; the scene rip refused until all are green | **done 2026-12-19** (live once the Sprite Studio is merged) |
 | M2b | Igros citadel (01c, events 0x1C/0x1D, map 9, view 2), once its three gates are green: the scene extractor's first piece, a generator in `from-iso` reading the committed record. Beats from the PS1 film (M2a's actors at each line: tiles, facings, poses; speakers and their portraits; text from the disc) on the ripped view (M2c's picture; `ffs3`'s falls), played by `fftscn_pc` so the timeline gets its TI side. Starts only when `fft-scenes gates 01c` passes: Algus, Zalbag, Alma, Teta, Ramza and Delita with their looks and poses approved in the Sprite Studio, and their portraits (none on the TI yet) | next, gated |
-| M3 | 3DS sub-menu "Studio scènes" beside "Studio cartes" (PS1 top, TI bottom, L/R line by line, timeline scrub, notes, sync with the web client). `tds.py` and the 3DS menu are shared with the sprite Studio session: separate sub-menu, coordinated edits | planned |
+| M3 | 3DS sub-menu "Studio scènes" (PS1 top, TI bottom, L/R line by line, timeline scrub, notes, map decisions, sync with the web client): player, notes and decisions done and checked in Azahar (2026-12-19, see "On the 3DS"); its menu entry waits for the Sprite Studio's "Studios" selector, which replaces the grid's Studio buttons | player done, entry pending |
 | M4 | The automaton of STUDIO_PLAN section 7: per anchor, speaker and text equal, the same actors, tiles and facings through the documented world-to-screen convention; a failure names the anchor and the field; the reel; the regression check of an approved scene | planned |
 | M5 | Editing in the Studio: beat timing, pan, actor positions as decisions with apply/undo; opens the scene format benchmark (B0 / B1 / A / C, SCENE_FORMAT_AUDIT) | planned |
 | M6 | Chapter I's scene rooms (9) through the Studio, then II-IV with their packs | planned |
