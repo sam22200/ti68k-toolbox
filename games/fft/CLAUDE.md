@@ -71,8 +71,6 @@ first heading is its entry here, so make it say what the file is for.
 - [qa.md](current/qa.md) -- QA: the current state
 - [scenes-and-menus.md](current/scenes-and-menus.md) -- Scenes and menus: the current state
 - [studio.md](current/studio.md) -- Studio: the current state
-- [studio.md](current/studio.md) -- Studio: the current state
-- [studio.md](current/studio.md) -- Studio: the current state
 
 ## games/fft
 
