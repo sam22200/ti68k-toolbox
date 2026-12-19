@@ -149,6 +149,37 @@ frame, charged `ACTOR_MISS_K` 19k plain / +`ACTOR_FLIP_K` 26k mirrored. Pose rin
 screen every 4th, cropped every 16th. Blades: three phase slots
 ([../BLADE_CACHE.md](../BLADE_CACHE.md)).
 
+### The scene's 68000 kernels, and the resident's RAM window (measured, 2026-12-19)
+
+The asm study of the shipped build (`ti3ds-pc`, datasheet cycles, every function per
+60 Hz window) ranked five C paths; four moved to `scene_asm.inc` kernels, each with
+its C reference and a case in `test_scene_asm.c` (`make scene-asm-test`: 0 diffs).
+Cycles a call, C against 68000, on the test's random cases:
+
+| kernel | where | C | asm |
+|---|---|---:|---:|
+| `cover_row` | `cover`, `cover_bytes` (a unit's 26 cover rows) | 406 | 242 |
+| `depth_xor` | `depth_rows` (a view's masks after its decode) | 1,137 | 560 |
+| `shade_longs` | `bn_shade` (MOD_ORDER's banners) | 526 | 340 |
+| `mask_words` | `bn_draw` (MOD_ORDER's banners) | 844 | 692 |
+| `blit_rows` | `unit_blit_covered`'s cache hit (a unit, ~14 rows) | 2,843 | 2,312 |
+
+In the battle: `cover` 21.3k -> 15.0k a call, a view's decode -111k, and the turn
+frames -90k: with no cover, no flash and no plain outline, the record's own planes
+are what the row loop rebuilt, so `draw_unit_covered` hands them to the sprite as
+they stand -- the TI only, the PC's records being big-endian bytes.
+
+**The resident is the heap.** Every resident byte is a byte of the battle's heap, and
+`ram-check` forces the biggest effect draw that fits it (`fx_worst.py`): at Gariland
+the same draw holds for a hole of 10,704 to 10,738 bytes only. The first version
+cached the flashing units too (the start banner's pulsing enemies, ~78k a banner
+frame): +418 bytes, and Gariland's draw no longer fitted at all ("the battle draws
+no effect"). Without it, with `unit_rows` (one compositor for the wading and the
+uncached units) and `blit_rows` in place of the unrolled C rows, the resident is
+116 bytes smaller than before -- a bigger draw, so a baseline to record again.
+Measure a change's resident before its cycles: `resident_report.py link` on the
+`fftbat` link line takes 3 s.
+
 ### Per-map layer profile
 
 `surface_flags` / `surface_profile` skip absent upper-layer rules per map (no map IDs in the
