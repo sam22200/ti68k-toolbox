@@ -391,7 +391,8 @@ def main():
         sys.argv[1]=str(Path(old,args.disc).resolve());interface.main();sys.argv=argv
     finally:os.chdir(old)
     # Generate logical base and armed frames; only 2 idle poses per view for one-off actors.
-    shapes={t:units.shp_frames(read('BATTLE/%s.SHP'%t)) for t in ('TYPE1','TYPE2')}
+    shp_raw={t:read('BATTLE/%s.SHP'%t) for t in ('TYPE1','TYPE2')}
+    shapes={t:units.shp_frames(shp_raw[t]) for t in shp_raw}
     records=[];canonical={};mapping=[];full=[];spritepreview=[]
     def store(raw):
         flipped=mirror(raw)
@@ -410,7 +411,7 @@ def main():
     for gfx,(_,file,typ) in enumerate(CHARS):
         spr=read('BATTLE/%s.SPR'%file)
         if gfx in (5,6,7):spr=spr[64:96]+spr[32:]
-        poses=[packed_frame(units.sprite(spr,shapes[typ][k])) for k in (86,87,89,90,135,136,138,139)] if gfx<9 and gfx!=1 else [full[gfx*44]]*8
+        poses=[packed_frame(units.sprite(units.page(spr,shp_raw[typ],k),shapes[typ][k])) for k in units.ARMED[typ]] if gfx<9 and gfx!=1 else [full[gfx*44]]*8
         poses+=list(map(mirror,poses));full+=poses;mapping.extend(map(store,poses))
     # Reuse the exact Gariland crystal/chest frames, not an entire duplicate actor bank.
     oldunits=(HERE/'fftu.bin').read_bytes();objects=oldunits[6*44*208:];objbase=len(mapping)
@@ -420,13 +421,13 @@ def main():
         key=(gfx,frame,flipped,u.get('sprite'),tuple(tuple(p) for p in u.get('parts',[])))
         if key not in scene_keys:
             _,file,typ=CHARS[gfx] if gfx<11 else ('CHOCOBO','CYOKO','CYOKO')
-            if typ not in shapes:shapes[typ]=units.shp_frames(read('BATTLE/%s.SHP'%typ))
+            if typ not in shapes:shp_raw[typ]=read('BATTLE/%s.SHP'%typ);shapes[typ]=units.shp_frames(shp_raw[typ])
             spr=read('BATTLE/%s.SPR'%file)
             if u.get('sprite'):
                 source=(HERE/'x/opening/choreography'/u['sprite']).read_bytes()
                 spr=spr[:512]+source[512:]
                 parts=[(x,y,tx,ty,w,h,bool(flags&2),bool(flags&4)) for x,y,w,h,tx,ty,flags in u['parts']]
-            else:parts=shapes[typ][frame]
+            else:parts=shapes[typ][frame];spr=units.page(spr,shp_raw[typ],frame)
             scale=units.SCALE
             if gfx==11:units.SCALE=.4
             try:raw=packed_frame(units.sprite(spr,parts,units.LIFT.get(frame,0)))

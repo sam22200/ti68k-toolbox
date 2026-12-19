@@ -38,9 +38,24 @@ CHARS = [('RAMZA', 'RAMUZA', 'TYPE1'), ('DELITA', 'DILY', 'TYPE1'), ('SQUIRE_M',
 # kneeling 21 / 22 (HP low), lying KO 23 / 24 (the end of 102-105), the throw 28 / 30 after the
 # same wind-up (58-59: Throw Stone, seen on the original run headless))
 FRAMES = list(range(9, 19)) + [19, 20, 27, 29, 31, 33, 21, 22, 23, 24, 28, 30]
-# native30, the shipped pose profile: FRAMES plus the frames the campaign's bodies add
-# (actor_storage_study.py, CAMPAIGN_PACK_REPORT.md)
-NATIVE30 = list(dict.fromkeys(FRAMES + [86, 87, 89, 90, 135, 136, 138, 139]))
+# The armed poses (fftw.bin, the opening's actors): per body family, front then back, the
+# level strike's first frame (the wind-up the TI shows) and the body frame on screen when
+# each of the three blade frames starts, body SEQ 130/131 and weapon SEQ 2/3 both run from
+# tick 0. TYPE1 bodies: TYPE1.SEQ with WEP1 (checked on the original: weapons.py --check);
+# TYPE2 bodies: TYPE3.SEQ with WEP2, whose second blade frame is held, so the last two
+# match (both families watched on the original's Gariland swings: RE_NOTES.md, Blows).
+# Every frame here is drawn from the attack half (page()).
+ARMED = {'TYPE1': (86, 87, 89, 90, 135, 136, 138, 139),
+         'TYPE2': (76, 79, 84, 84, 140, 144, 147, 147)}
+
+
+# native30, the shipped pose profile: FRAMES plus the body family's armed poses
+# (actor_storage_study.py, CAMPAIGN_PACK_REPORT.md); NATIVE30 is the TYPE1 one
+def native30(typ='TYPE1'):
+    return list(dict.fromkeys(FRAMES + list(ARMED[typ])))
+
+
+NATIVE30 = native30()
 LIFT = {23: 4, 24: 4}            # lying: drawn 4 rows higher to fit (still on its tile)
 SIZES = [(8, 8), (16, 8), (16, 16), (16, 24), (24, 8), (24, 16), (24, 24), (32, 8), (32, 16),
          (32, 24), (32, 32), (32, 40), (40, 16), (40, 32), (48, 48), (56, 56)]
@@ -48,6 +63,57 @@ SCALE = 0.6
 W, H, FOOT = 16, 26, 21         # the TI sprite: 16 x 26, anchor at column 8, row FOOT
 SKIN = (13, 14, 15)             # the face's palette colours (the same ramp in all six sheets)
 SKIN_STEP, EYE_H = 1, 2         # the face one grey lighter, the eyes two rows tall
+
+
+def attack_pixels(spr):
+    """The SPR's attack half: a nibble-RLE image at +0x9200 expanded to 0x6400 bytes of 4bpp
+    (200 rows; battle_gfx_decompress_attack_spritesheet.c). Bounded offline reader, checked
+    against the retail MIPS (monster_body_assets compares it with the oracle's)."""
+    packed = spr[0x9200:]
+    position = 0
+
+    def nibble():
+        nonlocal position
+        if position >= len(packed)*2:
+            raise ValueError('truncated SPR attack image')
+        value = (packed[position//2] >> (4*(1-(position & 1)))) & 15
+        position += 1
+        return value
+
+    pixels = []
+    while len(pixels) < 0x6400*2:
+        value = nibble()
+        if value:
+            pixels.append(value)
+        else:
+            count = nibble()
+            if count == 0:
+                count = nibble()
+            elif count in (7, 8):
+                marker = count
+                count = nibble() | (nibble() << 4)
+                if marker == 8:
+                    count |= nibble() << 8
+            if len(pixels)+count > 0x6400*2:
+                raise ValueError('SPR transparent run exceeds attack image')
+            pixels.extend([0]*count)
+    return bytes((pixels[i] << 4) | pixels[i+1] for i in range(0, len(pixels), 2))
+
+
+def attack_page(spr):
+    """The SPR as the original uploads it for attack frames, in the layout sprite() reads
+    (palettes, then 256 rows): the 200 attack rows, then the 32-row strip at +0x8200."""
+    return spr[:512] + attack_pixels(spr) + spr[0x8200:0x9200] + bytes(24 * 128)
+
+
+def page(spr, shp, frame):
+    """The SPR a SHP frame is drawn from: frames from the SHP header's attack start (u16 at 4:
+    TYPE1 84, TYPE2 76; battle_gfx_unpack_unit_shp_data.c) use the attack half. `shp` is the
+    SHP file's bytes. A frame from its SP2 start (u16 at 6, 255 = none) needs an SP2 file."""
+    attack, sp2 = struct.unpack_from('<HH', shp, 4)
+    if frame >= sp2:
+        raise ValueError('frame %d is drawn from an SP2 file' % frame)
+    return attack_page(spr) if frame >= attack else spr
 
 
 def shp_frames(d):
@@ -81,7 +147,8 @@ def thresholds(look):
 
 def sprite(spr, tiles, lift=0, look=None):
     """One frame at the TI's size: greys 0-3, -1 transparent, H x W."""
-    lk = dict(LOOK, **(look or {}))
+    lk = dict(LOOK, scale=SCALE, skin=SKIN_STEP)   # a caller may set units.SCALE (the opening's chocobo)
+    lk.update(look or {})
     scale = lk['scale']
     pal = np.frombuffer(spr[:32], '<u2').astype(int)
     lum = (pal & 31) * .299 + (pal >> 5 & 31) * .587 + (pal >> 10 & 31) * .114

@@ -5,6 +5,7 @@ the scene census against Chapter I's (campaign/CHAPTER1_EVENT_POSES_FX.md), the 
 and the verdict rules (Claude proposes, the user decides). Needs the local disc; ~10 s."""
 import os
 import sys
+import struct
 import tempfile
 from pathlib import Path
 
@@ -72,6 +73,34 @@ def test_attack_half():
     # event extras on a borrowed body are not the body's person (Goug, event 0A5)
     goug = [u for u in ss._scene_uses() if u['scenario'] == '0A4' and u['bank'] == 43]
     assert len(goug) == 5 and all(ss.extra(u) for u in goug)
+
+
+def test_armed_frames():
+    # units.ARMED re-derived from the disc: the strike's first body frame, then the body frame
+    # on screen when each of the three blade frames starts (weapons.strike_frames' ticks),
+    # both scripts from tick 0 (TYPE1's result is checked on the original by weapons.py --check)
+    def blade_ticks(seq, d):
+        off = struct.unpack_from('<i', seq, 4 + 4 * (2 + d))[0]
+        p, t, out, striking = 0x406 + off, 0, [], False
+        while len(out) < 3:
+            op = seq[p]
+            if op == 0xff:
+                assert seq[p + 1] == 0xf2
+                p, striking = p + 4, True
+                continue
+            if striking:
+                out.append(t)
+            t, p = t + seq[p + 1], p + 2
+        return out
+    for typ, useq, wep in (('TYPE1', 'TYPE1', 'WEP1'), ('TYPE2', 'TYPE3', 'WEP2')):
+        got = []
+        for d in (0, 1):
+            steps, t, at = ss.timeline(useq, 130 + d)['steps'], 0, []
+            for s in steps:
+                at.append((t, s['frame'])); t += s['wait']
+            on = lambda tick: [f for t0, f in at if t0 <= tick][-1]
+            got += [steps[0]['frame']] + [on(k) for k in blade_ticks(ss.read('BATTLE/%s.SEQ' % wep), d)]
+        assert tuple(got) == units.ARMED[typ], (typ, got)
 
 
 def test_look():

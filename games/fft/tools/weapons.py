@@ -3,8 +3,8 @@
 
 usage: weapons.py DISC.cue weapons.h [preview.png]
 Writes fftw.bin beside the header (both disc-derived, never committed).
-The level strike is TYPE1/2.SEQ 130/131: wind-up, then body frames 87/89/90
-and 136/138/139. Its weapon scripts 2/3 supply the three blade frames. The
+The level strike is SEQ 130/131: wind-up, then three body frames
+(units.ARMED: TYPE1 87/89/90 and 136/138/139; TYPE2 bodies run TYPE3.SEQ). Its weapon scripts 2/3 supply the three blade frames. The
 SHP rotation is a screen rotation (despite its name in fft_decomp), performed
 here rather than on the calculator. Two-pixel blades and a white outline
 are TI readability adaptations. Wind-up hides the weapon by user choice.
@@ -108,8 +108,9 @@ def build(cue, header, preview=None):
         frames.append(s.copy())
     # Weapon-specific hands/body: gfx, mirror, front/back, wind + three blade phases.
     for _, name, typ in units.CHARS:
-        body, shapes = read('BATTLE/%s.SPR' % name), units.shp_frames(read('BATTLE/%s.SHP' % typ))
-        poses = [units.sprite(body, shapes[k]) for k in (86, 87, 89, 90, 135, 136, 138, 139)]
+        body, shp = read('BATTLE/%s.SPR' % name), read('BATTLE/%s.SHP' % typ)
+        shapes = units.shp_frames(shp)
+        poses = [units.sprite(units.page(body, shp, k), shapes[k]) for k in units.ARMED[typ]]
         for s in poses + [s[:, ::-1] for s in poses]: store(s.copy(), inside=True)
     body_bytes = len(out)
     # Blade-only sprites: TYPE1/2, knife/sword, mirror, front/back, three blade phases.

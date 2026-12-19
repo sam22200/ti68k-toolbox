@@ -350,7 +350,7 @@ def anims(i):
     timelines, its distinct frames, the frames it adds beyond native30."""
     s = sheet(i)
     offs, _ = _seq(s['seq'])
-    names, nf = anim_names(), len(shp(s['shp']))
+    names, nf, nat = anim_names(), len(shp(s['shp'])), units.native30(s['shp'])
     out = []
     for a in range(128):
         if offs[2 * a] < 0 and offs[2 * a + 1] < 0:
@@ -363,7 +363,7 @@ def anims(i):
         out.append(dict(id=a, name=names.get(a), facings=tl, frames=frames,
                         offs=(offs[2 * a], offs[2 * a + 1]), alias=alias,
                         missing=[f for f in frames if f >= nf],
-                        extra=[f for f in frames if f not in units.NATIVE30 and f < nf]))
+                        extra=[f for f in frames if f not in nat and f < nf]))
     return out
 
 
@@ -443,9 +443,7 @@ def _attack_spr(name):
     (200 rows, battle_gfx_decompress_attack_spritesheet.c) then the 32-row strip at +0x8200,
     in units.sprite's layout (palettes, 256 rows of 4bpp)."""
     if ('atk', name) not in _c:
-        from monster_combat_review import attack_pixels
-        spr = _spr(name)
-        _c[('atk', name)] = spr[:512] + attack_pixels(spr) + spr[0x8200:0x9200] + bytes(24 * 128)
+        _c[('atk', name)] = units.attack_page(_spr(name))
     return _c[('atk', name)]
 
 
@@ -1015,7 +1013,8 @@ def character(key):
                 s['events'].add(u['event'])
                 s['count'] += u.get('count', 1)
                 q['appear'] += u.get('count', 1)
-    native = [pid for pid in poses_ if _split(pid)[0] is None and int(pid) in units.NATIVE30]
+    nat = units.native30(sheet(i)['shp'])
+    native = [pid for pid in poses_ if _split(pid)[0] is None and int(pid) in nat]
     nr = near(i, list(poses_))
     for pid, q in poses_.items():
         q['actions'] = sorted(q['actions'])
