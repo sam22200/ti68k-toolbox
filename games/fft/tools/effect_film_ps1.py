@@ -14,7 +14,7 @@ to it, and saves the frames of the battle that follows. The unit in them is the
 reference: whatever fraction of a soldier the effect covers there is the
 fraction it must cover on the calculator.
 
-    effect_film_ps1.py SET INDEX OUT [--frames 260] [--skip 0]
+    effect_film_ps1.py SET INDEX OUT [--frames 260] [--skip 0] [--poke ADDR=BYTE]
 
     0x0b 1  Fire 2        0x0c 0  Haste       0x0a 15 Holy
     0x0b 15 Flare         0x0c 12 Meteor      0x1d 0  Stasis Sword
@@ -63,12 +63,20 @@ def main():
                          " that the screen never DIMS: a staged ability darkens\n"
                          " the picture, so a film whose minimum brightness never\n"
                          " drops is a film of a menu.")
+    ap.add_argument('--poke', action='append', default=[], metavar='ADDR=BYTE',
+                    help="a byte written into the PlayStation's RAM after the state\n"
+                         " loads, repeatable. The Effects Studio widens a melee\n"
+                         " monster technique's range (ABILITY_RANGE + 14 * id) so\n"
+                         " the default aim reaches a target; nothing on the disc.")
     a = ap.parse_args()
     skill_set = int(a.skill_set, 0)
     os.makedirs(a.out, exist_ok=True)
 
     psx = PSX(str(core_audit.DEFAULT_DISC))
     psx.load(STATE)
+    for p in a.poke:
+        addr, val = p.split('=')
+        psx.write(int(addr, 0), int(val, 0))
     unit = oracle.UNITS + oracle.UNIT_SIZE * oracle.ATTACKER
     psx.write(unit + 0x12, skill_set)
     for k in range(0x90, 0xb0):                  # every ability of the set learned
@@ -83,8 +91,11 @@ def main():
             psx.pressed = keys[f] if f < len(keys) else 0
             psx.run()
 
-    play('DOWN:30 CIRCLE:40 DOWN:20 CIRCLE:80 ' + 'DOWN:20 ' * a.index
-         + 'CIRCLE:80 CIRCLE:80 ' + a.aim + ' CIRCLE:60')
+    if skill_set >= 0xB0:                        # a monster set: Act lists its techniques
+        play('DOWN:30 CIRCLE:40 ' + 'DOWN:20 ' * a.index + 'CIRCLE:80 CIRCLE:80 ' + a.aim + ' CIRCLE:60')
+    else:
+        play('DOWN:30 CIRCLE:40 DOWN:20 CIRCLE:80 ' + 'DOWN:20 ' * a.index
+             + 'CIRCLE:80 CIRCLE:80 ' + a.aim + ' CIRCLE:60')
     play('CIRCLE:60 CIRCLE:60')                  # the OK? prompt, then execute
 
     for _ in range(a.skip):
