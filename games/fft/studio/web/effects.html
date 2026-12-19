@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FFT — Studio effets</title>
+<style>
+:root {
+  --bg: #0d0f14; --bg2: #12151c; --glass: rgba(26, 30, 40, .72);
+  --ink: #e9ecf3; --muted: #8d95a8; --line: rgba(255, 255, 255, .08); --line2: rgba(255, 255, 255, .14);
+  --accent: #8b7cff; --accent2: #39d0d8; --grad: linear-gradient(135deg, #8b7cff, #39d0d8);
+  --green: #3ecf8e; --orange: #f5a524; --red: #f2555a; --info: #5ea8ff;
+  --green-bg: rgba(62, 207, 142, .13); --orange-bg: rgba(245, 165, 36, .13); --info-bg: rgba(94, 168, 255, .13);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, sans-serif; }
+body { background-image: radial-gradient(1200px 600px at 10% -10%, rgba(139, 124, 255, .16), transparent 60%); min-height: 100vh; }
+header { display: flex; align-items: center; gap: 16px; padding: 14px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+h1 { font-size: 18px; margin: 0; background: var(--grad); -webkit-background-clip: text; color: transparent; }
+.stat { color: var(--muted); font-size: 12px; }
+.stat b { color: var(--ink); font-weight: 600; }
+.bar { display: flex; gap: 8px; align-items: center; padding: 10px 20px; flex-wrap: wrap; }
+.seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 11px; background: var(--bg2); border: 1px solid var(--line); }
+.seg button { border: 0; background: none; color: var(--muted); padding: 5px 11px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 12px; }
+.seg button.on { background: var(--glass); color: var(--ink); box-shadow: 0 0 0 1px var(--line2); }
+select, .btn { background: var(--bg2); color: var(--ink); border: 1px solid var(--line2); border-radius: 9px; padding: 6px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+.btn.primary { background: var(--grad); border: 0; color: #fff; font-weight: 600; }
+.btn:disabled { opacity: .45; cursor: default; }
+main { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(520px, 1.3fr); gap: 16px; padding: 0 20px 20px; }
+.list { display: flex; flex-direction: column; gap: 6px; max-height: calc(100vh - 130px); overflow: auto; padding-right: 4px; }
+.tier { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin: 10px 0 2px; }
+.card { display: grid; grid-template-columns: 64px 1fr auto; gap: 10px; align-items: center; padding: 7px 9px; border-radius: 11px;
+        background: var(--glass); border: 1px solid var(--line); cursor: pointer; }
+.card:hover { border-color: var(--line2); }
+.card.sel { box-shadow: 0 0 0 1px rgba(139, 124, 255, .55), 0 8px 30px rgba(139, 124, 255, .18); }
+.thumb { width: 64px; height: 60px; border-radius: 7px; background: var(--bg2) center/cover no-repeat; display: grid; place-items: center; color: var(--muted); font-size: 10px; }
+.name { font-weight: 600; }
+.sub { color: var(--muted); font-size: 12px; }
+.pill { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 99px; background: var(--bg2); border: 1px solid var(--line); color: var(--muted); font-size: 11px; white-space: nowrap; margin-right: 4px; }
+.pill.ship { color: var(--green); background: var(--green-bg); border-color: transparent; }
+.pill.film { color: var(--info); background: var(--info-bg); border-color: transparent; }
+.pill.warn { color: var(--orange); background: var(--orange-bg); border-color: transparent; }
+.size { text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; }
+.size b { font-size: 13px; }
+.detail { background: var(--glass); border: 1px solid var(--line); border-radius: 14px; padding: 16px; align-self: start; position: sticky; top: 12px; }
+.detail h2 { margin: 0 0 4px; font-size: 20px; }
+.reel { width: 100%; image-rendering: pixelated; border-radius: 8px; background: #000; margin: 12px 0; display: block; }
+.empty { padding: 40px 10px; text-align: center; color: var(--muted); border: 1px dashed var(--line2); border-radius: 10px; margin: 12px 0; }
+table.kv { border-collapse: collapse; width: 100%; font-size: 13px; }
+table.kv td { padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.kv td:first-child { color: var(--muted); width: 32%; }
+.reuse { margin-top: 10px; }
+.reuse div { padding: 6px 8px; border-radius: 8px; background: var(--bg2); margin-top: 5px; font-size: 13px; }
+.note { color: var(--muted); font-size: 12px; margin-top: 10px; }
+a { color: var(--accent2); }
+#toast { position: fixed; bottom: 16px; right: 16px; background: var(--glass); border: 1px solid var(--line2); padding: 9px 14px; border-radius: 10px; display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Studio effets</h1>
+  <span class="stat" id="sum"></span>
+</header>
+<div class="bar">
+  <div class="seg" id="tiers"></div>
+  <select id="cat"><option value="">Toutes catégories</option></select>
+  <div class="seg" id="only"><button data-v="" class="on">Tous</button><button data-v="film">Filmés</button><button data-v="reuse">Partage proposé</button></div>
+  <span style="flex:1"></span>
+  <button class="btn" id="push">📱 Envoyer à la 3DS</button>
+</div>
+<main>
+  <div class="list" id="list"></div>
+  <div class="detail" id="detail"><div class="empty">Choisir un effet à gauche.</div></div>
+</main>
+<div id="toast"></div>
+<script>
+const $ = s => document.querySelector(s);
+let D = null, tier = 'all', only = '', sel = null;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const ko = n => n == null ? '—' : (n / 1000).toFixed(1).replace('.', ',') + ' Ko';
+function toast(t) { const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = 'none', 4000); }
+
+async function load() {
+  D = await (await fetch('/api/catalogue')).json();
+  const s = D.summary;
+  $('#sum').innerHTML = Object.entries(s).map(([k, v]) =>
+    `${k} <b>${v.n}</b>` + (v.bytes ? ` · <b>${ko(v.bytes)}</b>` : ` · ~<b>${ko(v.estimate)}</b>`)).join(' &nbsp;|&nbsp; ')
+    + ` &nbsp;|&nbsp; taux de plan ${ko(D.rate)} / effet`;
+  $('#tiers').innerHTML = [['all', 'Tous'], ...Object.entries(D.tiers)].map(([k, v]) =>
+    `<button data-v="${k}" class="${k == tier ? 'on' : ''}">${v}</button>`).join('');
+  if ($('#cat').options.length == 1)
+    for (const [k, v] of Object.entries(D.categories)) $('#cat').insertAdjacentHTML('beforeend', `<option value="${k}">${v}</option>`);
+  render();
+  if (sel) show(sel);
+}
+
+function rows() {
+  return D.rows.filter(r => (tier == 'all' || r.tier == tier) && (!$('#cat').value || r.category == $('#cat').value)
+    && (!only || (only == 'film' ? r.film : r.reuse.length)));
+}
+
+function render() {
+  let html = '', last = null;
+  for (const r of rows()) {
+    if (r.tier != last) { html += `<div class="tier">${D.tiers[r.tier]}</div>`; last = r.tier; }
+    const th = r.film ? `style="background-image:url('/api/effects/${r.id}/thumb.png')"` : '';
+    const size = r.size ? `<b>${ko(r.size)}</b><div class="sub">livré</div>`
+      : r.film ? `<b>${ko(r.film.bytes)}</b><div class="sub">candidat</div>` : `<span class="sub">~${ko(D.rate)}</span>`;
+    html += `<div class="card ${sel == r.id ? 'sel' : ''}" data-id="${r.id}">
+      <div class="thumb" ${th}>${r.film ? '' : r.id}</div>
+      <div><div class="name">${esc(r.name)} <span class="sub">${r.id}</span></div>
+        <div><span class="pill">${esc(r.category_label)}</span>${r.kind ? `<span class="pill">${r.kind}</span>` : ''}
+        ${r.shipped ? '<span class="pill ship">livré</span>' : ''}${r.film ? '<span class="pill film">filmé</span>' : ''}
+        ${r.reuse.length ? '<span class="pill warn">partage ?</span>' : ''}${r.duplicate_of ? `<span class="pill warn">= ${r.duplicate_of}</span>` : ''}</div>
+        <div class="sub">${esc(r.plays.slice(0, 5).join(', '))}</div></div>
+      <div class="size">${size}</div></div>`;
+  }
+  $('#list').innerHTML = html || '<div class="empty">Aucun effet.</div>';
+}
+
+function show(id) {
+  sel = id; render();
+  const r = D.rows.find(x => x.id == id);
+  const f = r.film, st = r.staging, tr = r.triage;
+  const kv = [
+    ['Plan V3', `${D.tiers[r.tier]} n° ${r.n}` + (r.units ? ` · ${r.units} unités du chapitre I` : '')],
+    ['Fichier', r.effect != null ? `EFFECT/E${String(r.effect).padStart(3, '0')}.BIN · ${r.kind}` : 'non résolu'],
+    ['Aptitudes du fichier', r.plays.join(', ') || '—'],
+    ['Plan : aussi', r.also.join(', ') || '—'],
+    ['Taille', r.size ? `${r.size} o livrés (${r.shipped.images} img / ${r.shipped.ticks} ticks)` : f ? `${f.bytes} o candidat (${f.variant})` : `~${D.rate} o au taux du plan`],
+    ['Majorant', tr ? `${tr.peak?.toLocaleString('fr')} cycles/image (tous calques), ${tr.frames} images` : '—'],
+    ['Film', f ? `PS1 ${f.ps1_s} s · TI ${f.ti_s} s, ${f.images} images à ${f.fps_ti} fps` + (f.args.length ? ` · <code>${esc(f.args.join(' '))}</code>` : '') : '—'],
+    ['Mise en scène', st ? `${st.set_name} (0x${st.set.toString(16)}) n° ${st.index}, Ramza à Gariland` : 'monstre : un lanceur monstre (E2)'],
+    ['Pourquoi', esc(r.why || r.note || '—')],
+  ];
+  $('#detail').innerHTML = `<h2>${esc(r.name)}</h2>
+    <div><span class="pill">${esc(r.category_label)}</span>${r.shipped ? '<span class="pill ship">livré</span>' : ''}${f ? `<span class="pill film">${esc(f.variant)}</span>` : ''}</div>
+    ${f ? `<img class="reel" src="/api/effects/${r.id}/reel.gif?${Date.now()}" alt="PS1 | TI">
+          <div class="sub">Gauche : l'original filmé dans une vraie bataille (Gariland). Droite : le moteur TI qui dessine la banque sur la même carte (carrier battle-fx, plateau en duel). Même horloge, x1.</div>`
+        : `<div class="empty">Pas encore filmé.${st && r.effect != null ? '' : ' (lanceur monstre ou programme natif : jalon E2/E4)'}</div>`}
+    <table class="kv">${kv.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table>
+    ${r.reuse.length ? `<div class="reuse"><b>Partage proposé</b>${r.reuse.map(x => `<div>avec <a href="#" data-go="${x.other}">${esc(x.name)}</a> — ${esc(x.why)}</div>`).join('')}</div>` : ''}
+    <div style="margin-top:12px;display:flex;gap:8px">
+      <button class="btn primary" id="film" ${st && r.effect != null && !(r.shipped && r.shipped.kind != 'bank') ? '' : 'disabled'}>${f ? 'Refilmer' : 'Filmer'} PS1 + TI</button>
+      <button class="btn" id="push1" ${f ? '' : 'disabled'}>📱 Celui-ci sur la 3DS</button></div>
+    <div class="note">Outil de revue : les effets livrés sont gelés (2026-12-17). Un candidat vit sous x/studio/effects/, jamais dans la build.</div>`;
+  $('#film').onclick = () => run(`/api/effects/${id}/film`, {}, 'Film en cours (PS1 ~30 s, TI ~20 s)…');
+  $('#push1').onclick = () => run('/api/3ds/push', {ids: [id]}, 'Envoi à la 3DS…');
+  for (const a of document.querySelectorAll('[data-go]')) a.onclick = e => { e.preventDefault(); if (a.dataset.go != 'null') show(a.dataset.go); };
+}
+
+async function run(url, body, msg) {
+  toast(msg);
+  const j = await (await fetch(url, {method: 'POST', body: JSON.stringify(body)})).json();
+  for (;;) {
+    await new Promise(r => setTimeout(r, 1500));
+    const s = await (await fetch('/api/jobs/' + j.id)).json();
+    if (s.state == 'done') { toast('Fait.'); return load(); }
+    if (s.state == 'failed') { toast('Échec : ' + s.error); return; }
+  }
+}
+
+$('#list').onclick = e => { const c = e.target.closest('.card'); if (c) show(c.dataset.id); };
+$('#tiers').onclick = e => { if (e.target.dataset.v) { tier = e.target.dataset.v; load(); } };
+$('#only').onclick = e => { if (e.target.dataset.v != null) { only = e.target.dataset.v; for (const b of $('#only').children) b.classList.toggle('on', b == e.target); render(); } };
+$('#cat').onchange = render;
+$('#push').onclick = () => run('/api/3ds/push', {}, 'Envoi de la liste et des films à la 3DS…');
+load();
+</script>
+</body>
+</html>
