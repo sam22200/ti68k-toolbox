@@ -3,6 +3,7 @@
 against the idle recorded in units.py, the TI frame and its record = the shipped converter's,
 the scene census against Chapter I's (campaign/CHAPTER1_EVENT_POSES_FX.md), the TI clusters,
 and the verdict rules (Claude proposes, the user decides). Needs the local disc; ~10 s."""
+import json
 import os
 import sys
 import struct
@@ -118,6 +119,14 @@ def test_look():
     ss.set_look('ramza', dict(light=-2), by='claude')            # refused: approved
     assert ss.look_of('ramza') == dict(units.LOOK, contrast=1)
     assert (ss.ti_frame(1, '9')[0] == ss.ti_frame(1, '9', dict(contrast=1))[0]).all()
+    # the generators read it (rule 7): units.approved_look by sheet file, the Studio's frame
+    os.environ['FFT_SPRITE_RECORDS'] = str(ss.RECORDS)
+    units._approved.clear()
+    assert units.approved_look('RAMUZA') == dict(contrast=1) and units.approved_look('DILY') is None
+    spr, tiles, _ = ss.source(1, '9')
+    assert (units.sprite(spr, tiles, units.LIFT.get(9, 0), units.approved_look('RAMUZA')) == ss.ti_frame(1, '9')[0]).all()
+    del os.environ['FFT_SPRITE_RECORDS']
+    units._approved.clear()
 
 
 def test_verdicts():
@@ -136,6 +145,51 @@ def test_verdicts():
     assert not ss.open_notes()
     rec = ss.record('ramza')
     assert rec['disc'] and rec['converter'] and rec['schema'] == ss.SCHEMA
+
+
+def test_3ds_bridge():
+    # S3: the console's files (SPP1 decoded as studio_spr.inc does) and its requests applied
+    import numpy as np
+    import sprite_tds as tds3
+    frames = [np.array([[0, 0, 0, 1, 2, 2], [3, 0, 0, 0, 0, 1]], np.uint8), np.zeros((2, 6), np.uint8)]
+    b = tds3.spp(frames, [0, 0x1234, 0x5678, 0x9abc])
+    n, ncol, w, h = struct.unpack_from('<HHHH', b, 4)
+    offs = struct.unpack_from('<%dI' % n, b, 12 + 2 * ncol) + (len(b),)
+    for k in range(n):
+        out, i = bytearray(), offs[k]
+        while i < offs[k + 1]:
+            c = b[i]; i += 1
+            if c < 128:
+                out += b[i:i + c + 1]; i += c + 1
+            else:
+                out += bytes(c - 126)
+        assert bytes(out) == frames[k].tobytes(), k
+    files = tds3.character_files('teta')      # FURAIA: no attack half (its frames say so)
+    poses = files['teta/poses.txt'].decode().splitlines()
+    assert struct.unpack_from('<H', files['teta/ti.spp'], 4)[0] == len(poses) == \
+        struct.unpack_from('<H', files['teta/ps1.spp'], 4)[0]
+    assert all(len(line.split('\t')) == 10 for line in poses)
+    fs = {'/fs/studio/spr/out/1-0.json': b'{"type": "verdict", "key": "ramza", "pose": "86", "value": "dropped"}',
+          '/fs/studio/spr/out/1-1.json': b'{"type": "note", "key": "ramza", "pose": "86", "text": "bras"}',
+          '/fs/studio/spr/out/1-2.json': b'{"type": "bogus", "key": "ramza"}'}
+
+    def req(host, token, method, path, body=None, timeout=60):
+        if method == 'GET' and path.endswith('/out'):
+            return 200, json.dumps(dict(entries=[dict(name=k.rsplit('/', 1)[1]) for k in fs])).encode()
+        if method == 'GET':
+            return (200, fs[path]) if path in fs else (404, b'')
+        if method == 'DELETE':
+            fs.pop(path)
+        return 200, b''
+    real, tds3.tds.req = tds3.tds.req, req
+    try:
+        r = tds3.pull('test:1')
+    finally:
+        tds3.tds.req = real
+    assert r['done'] == ['ramza 86 dropped', 'ramza note #2'] and len(r['errors']) == 1, r
+    assert list(fs) == ['/fs/studio/spr/out/1-2.json']          # the bad one stays, said
+    v = ss.record('ramza')['poses']['86']['verdict']
+    assert v['value'] == 'dropped' and v['state'] == 'approved' and v['by'] == 'user'
 
 
 if __name__ == '__main__':

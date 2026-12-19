@@ -110,7 +110,7 @@ def build(cue, header, preview=None):
     for _, name, typ in units.CHARS:
         body, shp = read('BATTLE/%s.SPR' % name), read('BATTLE/%s.SHP' % typ)
         shapes = units.shp_frames(shp)
-        poses = [units.sprite(units.page(body, shp, k), shapes[k]) for k in units.ARMED[typ]]
+        poses = [units.sprite(units.page(body, shp, k), shapes[k], look=units.approved_look(name)) for k in units.ARMED[typ]]
         for s in poses + [s[:, ::-1] for s in poses]: store(s.copy(), inside=True)
     body_bytes = len(out)
     # Blade-only sprites: TYPE1/2, knife/sword, mirror, front/back, three blade phases.

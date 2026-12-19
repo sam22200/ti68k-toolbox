@@ -81,8 +81,12 @@ the 3DS. With the map and scene rippers it should let everything be ripped.
    clone reproduces it and `tools/golden.py check` holds. Nothing the Studio renders (TI
    frames, GIFs, sheets under `x/`) is ever copied into a bank. A decision that moves a bank
    ships with its record committed and `golden.json` re-recorded (`make golden-refresh`,
-   run by the ship-gate). Today (S1) no record is read by a generator yet, so the Studio
-   moves no shipped byte: S6/S7 add the readers. The armed-pose fix (2026-12-19) is the model:
+   run by the ship-gate). The first reader (2026-12-19): `units.approved_look(file)` -- an
+   **approved look** applies to every frame the generators convert from that person's
+   sheets (`fftu`, `fftw`, the opening's actors and scene poses, the menus' job sprites,
+   the world map's Ramza, the campaign scenes' standing actors; `save()` writes the
+   person's `sheets` for it). No approved record: the shipped converter, no byte moves.
+   Kept poses beyond native30 need the engine to play them (S6), not read yet. The armed-pose fix (2026-12-19) is the model:
    a generator change, from-iso clean, 202/221 golden files identical, the rest re-recorded.
 
 ## 4. What the user asked for (2026-12-19, second message)
@@ -138,7 +142,7 @@ the 3DS. With the map and scene rippers it should let everything be ripped.
 |---|---|---|
 | **S1** | **By character: battle and scene poses animated, PS1 vs TI, uses, costs, arbitration (web)** | done 2026-12-19, below |
 | S2 | Every person opens: the human sheets are there; creatures and monsters (CYOKO, MON, OTHER, ARUTE, KANZEN, RUKA) need the `other_actors` / `monster_body_assets` converters behind the same API; global pivots across characters (all scene-unique poses of Chapter I, with their kilobytes) | every catalogue entry opens and plays; a converter failure shows with its reason |
-| S3 | The 3DS sub-menu "Studio sprites" (ti3ds), separate from the map Studio's: PS1 top, TI bottom, same player, verdicts and notes synced both ways | a verdict on the console shows on the web page within 2 s and the reverse; bridge test in memory |
+| **S3** | **The 3DS client (Studios > Sprites), separate from the map Studio's: PS1 top, TI bottom, same player, verdicts and notes synced both ways** | done 2026-12-19, below |
 | S4 | Scene poses in context: a scene's gesture sequence (consecutive UnitAnim ops of one unit, with the event's waits) played as one animation; each line linked to its moment in the Scene Studio (`?scene=SSS&t=<ps1>`, the picture from its `/api/scenes/SSS` timeline); EvtchrPalette CLUT swaps; the 77 Chapter I frames wider than 16 TI px with options (two records, crop, rescale) | each scene pose plays in its scene's order; the link opens the scene |
 | S5 | Bank and budget: kept set per chapter charged to `campaign/budget_ledger.json` as measured; substitutions (a dropped pose replaced by its representative) written where scenes need them | `budget_ledger.py --check` green with the kept set |
 | S6 | Ship: the kept set becomes the chapter's actor frames through `common_actors` (descriptor committed, frames rebuilt by `make from-iso`), try-in-game on ti3ds-pc | a kept pose plays in a battle or scene on ti3ds-pc |
@@ -181,6 +185,28 @@ Ramza, measured (all four chapters, his three sheets, event extras left out): 53
 of them 78.1 KB, native30 5.2 KB, combat 24.1 KB, scenes 56.5 KB. The arbitration proposes
 131 drops (indiscernible on the TI within 8 px, or frames the converter cannot make),
 leaving 70.2 KB, mostly scene-unique poses for the user to judge.
+
+### S3 as built (2026-12-19)
+
+- **The Studios chooser** (`tools/ti3ds/src/studio_spr.inc`): the 3DS command grid had room
+  for one button, so a single « Studios » command opens Cartes, Effets, Sprites (Scènes:
+  « bientôt », the Scene Studio adds its entry there).
+- **Sprites** lists Chapter I's 27 characters that open (verdict counts, look state, open
+  notes). A character's page: the PS1 pose on the top screen (x4, with its verdict, uses,
+  bytes, notes) and the TI pose below (x6 on the LCD's greys, SELECT a map grey), its
+  neighbours x2 with a verdict bar. Keys: d-pad left/right a pose, up/down or L/R the
+  next pose with no verdict of the user's, A keep, X drop, Y an animation of the pose (L/R
+  another), B back; buttons Garder, Écarter, Valider (Claude's proposal as it is), Note
+  (keyboard), Look OK (the look in force approved).
+- **Sync** (`studio/sprite_tds.py`; `fft-sprites sync`, or `fft-sprites serve --3ds`): the
+  PC pushes `studio/spr/list.txt` and the open character's poses, animations, info and two
+  SPP1 picture files (only what changed, shas in `index.txt`), and applies the console's
+  `studio/spr/out/*.json` as the user's. A round costs 0.5 s; a character is rebuilt when
+  its record changes (3-8 s, Ramza's 404 poses: 192 KB PS1 + 105 KB TI).
+- QA in Azahar (a private home, port 8097, test gateway 8792): verdict, approval, note and
+  look went console -> record -> console; `test_3ds_bridge` replays it in memory.
+- FURAIA (Teta) has no attack half (one byte past +0x9200): its attack frames now say so
+  instead of failing the whole character.
 
 **Fixed (2026-12-19)**: the shipped armed bodies (`fftw.bin`, the opening's actors) were
 built from the upper sheet, not the attack half, and the Chemists (TYPE2 bodies, whose
