@@ -86,7 +86,12 @@ the 3DS. With the map and scene rippers it should let everything be ripped.
    sheets (`fftu`, `fftw`, the opening's actors and scene poses, the menus' job sprites,
    the world map's Ramza, the campaign scenes' standing actors; `save()` writes the
    person's `sheets` for it). No approved record: the shipped converter, no byte moves.
-   Kept poses beyond native30 need the engine to play them (S6), not read yet. The armed-pose fix (2026-12-19) is the model:
+   The second (S6, producer side): `tools/sprite_kept.py`, what a scene generator asks
+   for each pose a scene plays -- `resolve(person, pid)` (itself if native30 or kept and
+   approved, its substitute if dropped with one, else None), `record(person, pid)` (its
+   208-byte frame from the disc under the approved look), `kept(person)`; only approved
+   verdicts count. Its consumer is the Scene Studio's scene generator (M2b): a kept pose
+   enters a bank when a scene that plays it is built, not before. The armed-pose fix (2026-12-19) is the model:
    a generator change, from-iso clean, 202/221 golden files identical, the rest re-recorded.
 
 ## 4. What the user asked for (2026-12-19, second message)
@@ -145,8 +150,8 @@ the 3DS. With the map and scene rippers it should let everything be ripped.
 | **S3** | **The 3DS client (Studios > Sprites), separate from the map Studio's: PS1 top, TI bottom, same player, verdicts and notes synced both ways** | done 2026-12-19, below |
 | S4 | Scene poses in context: a scene's gesture sequence (consecutive UnitAnim ops of one unit, with the event's waits) played as one animation; each line linked to its moment in the Scene Studio (`?scene=SSS&t=<ps1>`, the picture from its `/api/scenes/SSS` timeline); EvtchrPalette CLUT swaps; the 77 Chapter I frames wider than 16 TI px with options (two records, crop, rescale) | each scene pose plays in its scene's order; the link opens the scene |
 | S5 | Bank and budget: kept set per chapter charged to `campaign/budget_ledger.json` as measured; substitutions (a dropped pose replaced by its representative) written where scenes need them | `budget_ledger.py --check` green with the kept set |
-| S6 | Ship: the kept set becomes the chapter's actor frames through `common_actors` (descriptor committed, frames rebuilt by `make from-iso`), try-in-game on ti3ds-pc | a kept pose plays in a battle or scene on ti3ds-pc |
-| S7 | Per-character TI look: done in S1 (below). Left: per-pose overrides (crop, shift inside the 16 columns) and the look carried by `common_actors` when a character ships | a tuned pose rebuilds byte for byte from its record |
+| S6 | Ship: the kept set becomes the chapter's actor frames through `common_actors` (descriptor committed, frames rebuilt by `make from-iso`), try-in-game on ti3ds-pc | a kept pose plays in a battle or scene on ti3ds-pc. Producer done 2026-12-19 (`tools/sprite_kept.py`, rule 7); the bank entry comes with the Scene Studio's M2b |
+| S7 | Per-character TI look: done in S1 (below); the approved look read by every generator (`units.approved_look`, 2026-12-19). Left: per-pose overrides (crop, shift inside the 16 columns) | a tuned pose rebuilds byte for byte from its record |
 | SP | Portraits: every speaker portrait (unit sheets, `management_assets.py`) PS1 vs TI side by side, notes and verdicts, crop and greys tuned per character | the Chapter I speakers reviewed |
 
 ### S1 as built (2026-12-19)

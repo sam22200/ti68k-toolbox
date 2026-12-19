@@ -192,6 +192,28 @@ def test_3ds_bridge():
     assert v['value'] == 'dropped' and v['state'] == 'approved' and v['by'] == 'user'
 
 
+def test_kept():
+    # S6: what the committed records ship, as a scene generator asks it (tools/sprite_kept.py)
+    import sprite_kept
+    os.environ['FFT_SPRITE_RECORDS'] = str(ss.RECORDS)
+    units._approved.clear()
+    try:
+        ss.decide('ramza', '5', 'dropped', by='user', substitute='9')
+        ss.decide('ramza', '6', 'dropped', by='claude', substitute='9')     # a proposal ships nothing
+        assert sprite_kept.resolve('ramza', '9') == '9'                     # native30
+        assert sprite_kept.resolve('ramza', '84') == '84'                   # kept by the user
+        assert sprite_kept.resolve('ramza', '5') == '9'                     # dropped, substituted
+        assert sprite_kept.resolve('ramza', '86') == '86'                   # native30 wins a drop
+        assert sprite_kept.resolve('ramza', '6') is None
+        assert sprite_kept.kept('ramza') == ['84'] and sprite_kept.kept('delita') == []
+        look = units.approved_look('RAMUZA')
+        assert sprite_kept.record('ramza', '84') == units.frame_record(ss.ti_frame(1, '84', look)[0])
+        assert len(sprite_kept.record('ramza', '84')) == 208
+    finally:
+        del os.environ['FFT_SPRITE_RECORDS']
+        units._approved.clear()
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):
