@@ -71,7 +71,8 @@ def resolve(person, pid):
 def record(person, pid):
     ss = _ss()
     i = ss.person(person)['canonical']
-    s, why = ss.ti_frame(i, str(pid), units.approved_look(ss.sheet(i)['name']) or {})
+    lk = dict(units.approved_look(ss.sheet(i)['name'], pid) or {})
+    s, why = ss.ti_frame(i, str(pid), lk, shift=lk.pop('shift', (0, 0)))   # the approved shift only
     if s is None:
         raise ValueError('%s %s: %s' % (person, pid, why))
     return units.frame_record(s)

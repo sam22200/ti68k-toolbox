@@ -240,6 +240,14 @@ def test_kept():
         look = units.approved_look('RAMUZA')
         assert sprite_kept.record('ramza', '84') == units.frame_record(ss.ti_frame(1, '84', look)[0])
         assert len(sprite_kept.record('ramza', '84')) == 208
+        rec84 = sprite_kept.record('ramza', '84')
+        ss.set_shift('ramza', '84', 1, 0, by='claude')                     # proposed: not shipped
+        units._approved.clear()
+        assert sprite_kept.record('ramza', '84') == rec84
+        ss.set_shift('ramza', '84', 1, 0, by='user')
+        units._approved.clear()
+        assert sprite_kept.record('ramza', '84') == units.frame_record(ss.ti_frame(1, '84', look)[0]) != rec84
+        ss.set_shift('ramza', '84', 0, 0, by='user')
     finally:
         del os.environ['FFT_SPRITE_RECORDS']
         units._approved.clear()
