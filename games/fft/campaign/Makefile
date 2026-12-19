@@ -818,6 +818,16 @@ data/ffac.bin data/academy.h &: ../tools/campaign_assets.py ../ffti.bin ../x/ope
 	$(PY) ../tools/campaign_assets.py "$(DISC)" --academy-only
 ../opening/data/ffoa.bin:
 	$(MAKE) -C ../opening assets
+# The shared actor and blade banks: tools/common_actors.py writes ffca/ffcb/ffcw into both
+# data folders, run by either chapter's generator. `packed` converted these before the
+# opening's banks, whose assets rerun when their Python changes and rewrote the .bin behind
+# them (ship-gate 2026-12-19: "ffca: conflicting data directories", battles that never
+# started). The opening's assets come first; its own make says whether they are stale.
+data/ffca.89y data/ffcb.89y data/ffcw.89y: ../opening/data/assets.stamp
+../opening/data/assets.stamp: FORCE
+	$(MAKE) -C ../opening data/assets.stamp
+.PHONY: FORCE
+FORCE:
 ../x/opening/choreography/scene-06.json:
 	$(MAKE) -C ../opening ../x/opening/choreography/scene-06.json
 # fftiso.bin also leaves x/isometric-style/variant-*.raw, which campaign_scenery.py
