@@ -116,8 +116,9 @@ if __name__=='__main__':
     # reads the views in their shipped form (an empty tree failed here, 2026-12-04).
     for v in range(4):
         subprocess.run([sys.executable,HERE/'tools/band_views.py','lzsa1','--rows','16',OUT/f'ffgv{v}.bin',OUT/f'ffgv{v}.bin'],check=True)
-    # the turn frames' shades from the Studio record, like its views (record_views.py --tiles)
-    subprocess.run([sys.executable,HERE/'tools/record_views.py','22','--tiles',OUT/'ffgi.bin'],check=True)
     subprocess.run([sys.executable,HERE/'tools/common_ui.py','campaign'],check=True)  # ffcu, shared with the other chapter
+    # the turn frames' shades from the Studio record, like its views (record_views.py --tiles),
+    # once common_ui has moved the tile table to its final place (interface.h UI_TILES)
+    subprocess.run([sys.executable,HERE/'tools/record_views.py','22','--tiles',OUT/'ffgi.bin'],check=True)
     subprocess.run([sys.executable,HERE/'tools/common_actors.py'],check=True)  # ffca/ffcb/ffcw, shared
     subprocess.run([sys.executable,HERE/'tools/chapter_desc.py','campaign'],check=True)  # its descriptor
