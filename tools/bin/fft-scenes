@@ -89,8 +89,8 @@ def main():
         rec = sc.record(s)
         for k, d in rec['decisions'].items():
             print('%-6s %-9s %-40s %s' % (k, d.get('state'), json.dumps(d.get('value')), d.get('note', '')))
-        if rec.get('rip'):
-            print('rip', json.dumps(rec['rip']))
+        if sc.rip_report(s):
+            print('rip', json.dumps(sc.rip_report(s)))
         for n in rec['notes']:
             print('#%d [%s] %s t=%s: %s' % (n['id'], n['state'], n['side'], n['t'], n['text']))
             for r in n['replies']:

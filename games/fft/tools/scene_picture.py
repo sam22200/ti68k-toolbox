@@ -12,8 +12,14 @@ The recipe is the shipped chapel's (opening_assets.py, ffoch), shared with the S
   hides an actor's pixels behind them).
 Planes: colour 1, colour 2, depth, mask, depth, mask, each a canvas row x 40 bytes; the
 window keeps 100 rows of w / 8 byte columns, blank outside the canvas.
+
+A shipped scene's view, trim and window are its Studio record's decisions
+(manifest/scenes/SSS.json, committed when the scene ships): the generators `from-iso` runs
+read them here, so whatever the Studio rips is what the extractor rebuilds from the disc.
 """
+import json
 import struct
+from pathlib import Path
 
 import numpy as np
 
@@ -21,6 +27,21 @@ import extract
 
 GREYS = (25, 55, 82)
 LAYERS = 2
+RECORDS = Path(__file__).resolve().parent.parent / 'manifest' / 'scenes'
+
+
+def in_force(d):
+    """A decision's value in force: a proposal leaves the previous value in force."""
+    if d.get('state') == 'proposed':
+        return (d.get('previous') or {}).get('value')
+    return d.get('value')
+
+
+def decisions(sid):
+    """A committed scene record's map and decisions in force: (map, view, trim, frame)."""
+    rec = json.loads((RECORDS / ('%s.json' % sid)).read_text())
+    d = rec['decisions']
+    return rec['map'], in_force(d['view']), in_force(d['trim']), in_force(d['frame'])
 
 
 def render(disc, files, m, rot, trim=None, canvas=None):

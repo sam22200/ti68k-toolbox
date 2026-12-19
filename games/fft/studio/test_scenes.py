@@ -96,4 +96,9 @@ extract.zx0pack.pack = pack
 cols = np.frombuffer(packed[0], np.uint8).reshape(6, 100, 28)
 assert rep['planes'] == 6 and rep['raw'] == 6 * 100 * 28 and rep['zx0'] == 1
 assert (cols[:, :, :3] == 0).all() and (cols[:, :, 3:] == np.arange(1, 26, dtype=np.uint8)).all()
+# the committed record from-iso builds the chapel from (opening_assets.py): the shipped
+# view, trim and window, a proposal not in force
+import scene_picture  # noqa: E402
+assert scene_picture.decisions('001') == (62, 2, dict(view=2, walls=2, hmax=9), dict(x=-24, y=48, w=224))
+assert scene_picture.in_force(dict(state='proposed', value=1, previous=dict(value=2))) == 2
 print('scenes: records, decisions, notes, timeline, trim and rip: OK')

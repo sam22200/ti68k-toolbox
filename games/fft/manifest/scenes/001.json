@@ -1,0 +1,44 @@
+{
+ "schema": "FFT_STUDIO_SCENE_1",
+ "scene": "001",
+ "scenario": 1,
+ "events": [
+  1,
+  2
+ ],
+ "map": 62,
+ "name": "Chapel of Orbonne Monastery",
+ "created": "2026-12-19T09:36:50",
+ "notes": [],
+ "decisions": {
+  "view": {
+   "value": 2,
+   "state": "approved",
+   "author": "shipped",
+   "at": "2026-12-19T09:36:50",
+   "note": "the shipped chapel (opening_assets.map_assets): view 2, the camera-side walls cut on two tiles, nothing above height 9, 224 x 100 at (-24, 48)"
+  },
+  "trim": {
+   "value": {
+    "view": 2,
+    "walls": 2,
+    "hmax": 9
+   },
+   "state": "approved",
+   "author": "shipped",
+   "at": "2026-12-19T09:36:50",
+   "note": "the shipped chapel (opening_assets.map_assets): view 2, the camera-side walls cut on two tiles, nothing above height 9, 224 x 100 at (-24, 48)"
+  },
+  "frame": {
+   "value": {
+    "x": -24,
+    "y": 48,
+    "w": 224
+   },
+   "state": "approved",
+   "author": "shipped",
+   "at": "2026-12-19T09:36:50",
+   "note": "the shipped chapel (opening_assets.map_assets): view 2, the camera-side walls cut on two tiles, nothing above height 9, 224 x 100 at (-24, 48)"
+  }
+ }
+}

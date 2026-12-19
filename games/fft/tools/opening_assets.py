@@ -94,25 +94,14 @@ def map_assets(disc,files,number,prefix,chapel=False):
             for u,w in ((x,z),(nz-z,x),(nx-x,nz-z),(z,nx-x)):
                 assert (64+(u+w)*6-h*6).max()<=191,'Native scene would crop the mesh bottom'
     if chapel:
-        # Retail event visibility removes the camera-side chapel walls. The
-        # native still keeps source floor/altar/rear walls, no invented scenery.
-        texrec=next(r for r in recs if r[0]==0x1701);t=np.frombuffer(disc.read(*texrec[1:]),np.uint8)
-        tex=np.empty((1024,256),np.uint8);tex[:,::2]=(t&15).reshape(1024,128);tex[:,1::2]=(t>>4).reshape(1024,128)
-        pal=np.frombuffer(mesh,dtype='<u2',count=256,offset=struct.unpack_from('<I',mesh,0x44)[0]).reshape(16,16)
-        polys=[]
-        for poly in extract.polygons(mesh):
-            v=poly[0];x,z,h=v[:,0]/28,v[:,2]/28,-v[:,1]/12
-            if poly[1] is not None and h.max()<=9 and not (h.max()-h.min()>1 and (x.mean()<2 or z.mean()<2)):
-                polys.append(poly)
-        lum,diag,face=extract.render(polys,tex,pal,2,nx,nz,212)
-        small=lum.reshape(212,4,320,4).mean((1,3));bg=(lum==extract.BG).reshape(212,4,320,4).mean((1,3))>.5
-        q=np.percentile(small[~bg],[25,55,82]);g=np.where(small>q[2],0,np.where(small>q[1],1,np.where(small>q[0],2,3)));g[bg]=0
-        pack=lambda a:np.packbits(a,axis=1).astype(np.uint8)
-        dep=diag[2::4,2::4];layers=[]
-        for _ in range(2):
-            thr=dep.reshape(212,40,8).max(2);front=(dep==np.repeat(thr,8,1))&(dep>=0)
-            layers.extend([np.maximum(thr,0).astype(np.uint8),pack(front)]);dep=np.where(front,-1,dep)
-        raw=[b''.join(a.tobytes() for a in [pack(g&1),pack(g>>1)]+layers)];shade=np.zeros((nx*nz,5),int)
+        # The chapel is scene 001's picture: its Studio record's view, trim (the camera-side
+        # walls, as retail event visibility removes them) and window, manifest/scenes/001.json,
+        # drawn by the recipe the Scene Studio rips with (scene_picture.py).
+        import scene_picture
+        m,view,trim,frame=scene_picture.decisions('001')
+        assert (m,view)==(number,2),'the chapel beats are staged for map 62, view 2'
+        pic=scene_picture.picture(*scene_picture.render(disc,files,number,view,trim))
+        g=pic['grey'];shade=np.zeros((nx*nz,5),int)
         Image.fromarray(np.array([255,170,85,0],np.uint8)[g]).save(OUT/'chapel-cutaway.png')
     else:
         from isometric_style import ledges,outline
@@ -171,11 +160,10 @@ def map_assets(disc,files,number,prefix,chapel=False):
         # surface, for the surface layer (user 2026-12-16), never walked.
         tiles.append((*c,*shade[i],walk,*extract.stand_water(b,walk)))
     if chapel:
-        # Single camera. Retain the same depth layers used by the tactical renderer.
-        w,h,x,y=224,100,-24,48
-        # One fixed source-facing camera, with 64 pixels of horizontal pan.
-        planes=np.frombuffer(raw[0],np.uint8).reshape(6,-1,40)[:,y:y+h,:25].copy()
-        planes=np.pad(planes,((0,0),(0,0),(3,0)))
+        # One fixed source-facing camera, 100 rows of the record's window (224 wide: 64 pixels
+        # of horizontal pan), the same depth layers as the tactical renderer.
+        x,y=frame['x'],frame['y']
+        planes=scene_picture.window(pic['planes'],x,y,frame['w'])
         (OUT/'ffoch.bin').write_bytes(extract.zx0pack.pack(planes.tobytes()))
         return tiles,(x,y,nx,nz)
     assert not any(t[11] and t[9] for t in tiles),'Orbonne: its water is never walked (no immersion, no wading)'

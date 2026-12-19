@@ -92,7 +92,7 @@ class Handler(BaseHTTPRequestHandler):
             m = re.fullmatch(r'/api/scenes/(\w+)', p)
             if m:
                 s = m[1]
-                return self.send(200, dict(scene=sc.scene(s), record=sc.record(s), timeline=sc.timeline(s),
+                return self.send(200, dict(scene=sc.scene(s), record=dict(sc.record(s), rip=sc.rip_report(s)), timeline=sc.timeline(s),
                                            ti_source=sc.TI_SCENES.get(s, {}).get('note')))
             m = re.fullmatch(r'/api/scenes/(\w+)/cast', p)
             if m:

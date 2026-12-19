@@ -149,10 +149,14 @@ def save(rec):
 
 def value(sid, key):
     """The decision in force: a proposal leaves the previous value in force."""
-    d = record(sid)['decisions'][key]
-    if d.get('state') == 'proposed':
-        return (d.get('previous') or {}).get('value')
-    return d.get('value')
+    import scene_picture
+    return scene_picture.in_force(record(sid)['decisions'][key])
+
+
+def rip_report(sid):
+    """The last rip's measures (x/studio/scenes/S/rip/report.json), None before any."""
+    f = WORK / sid / 'rip' / 'report.json'
+    return json.loads(f.read_text()) if f.exists() else None
 
 
 def _valid(key, v):
@@ -585,11 +589,7 @@ def rip(sid, log=print):
     if shipped and (FFT / shipped).exists():
         ref = (FFT / shipped).read_bytes()
         rep['shipped'] = dict(file=shipped, bytes=len(ref), equal=ref == packed)
-    (out / 'report.json').write_text(json.dumps(rep, indent=1) + '\n')
-    with _lock:
-        rec = record(sid)
-        rec['rip'] = rep
-        save(rec)
+    (out / 'report.json').write_text(json.dumps(rep, indent=1) + '\n')   # not in the record:
     event('rip', scene=sid, view=rot, zx0=len(packed))
     log('rip %s: view %d, %dx100 at (%d,%d), %d planes, %d bytes ZX0 (raw %d)%s'
         % (sid, rot, fr['w'], fr['x'], fr['y'], rep['planes'], len(packed), rep['raw'],
