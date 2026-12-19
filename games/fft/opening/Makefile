@@ -25,6 +25,18 @@ $(CHOREO)/scene-02.json $(CHOREO)/scene-06.json &: ../tools/opening_scene_oracle
 assets: data/ffcj.bin $(REF)/story.json $(CHOREO)/scene-02.json $(UNITS) ../campaign/data/ffac.bin \
         ../contour.h ../creature_art.h data/ffcp.bin
 	$(PY) ../tools/opening_assets.py "$(DISC)" --units $(UNITS)
+	touch data/assets.stamp
+# What `assets` writes is rebuilt when its generator changes: a tree built 2026-12-03 kept
+# Orbonne's water-fx/tiles after main changed opening_assets.py (2026-12-18), and the
+# ship-gate's fx_worst key went STALE on unchanged code. Only the Python counts here: the
+# data inputs above (ffac.bin...) are rewritten on every campaign build.
+ASSETS_PY := $(addprefix ../tools/,opening_assets.py extract.py units.py weapons.py interface.py \
+        battle.py management_research.py management_assets.py art.py isometric_style.py oracle.py \
+        record_views.py contour_assets.py band_views.py)
+data/assets.stamp: $(ASSETS_PY)
+	$(MAKE) assets
+data/ffoa.bin data/ffoi.bin data/ffost.bin data/ffoch.bin data/tiles.bin data/water-fx.bin: data/assets.stamp
+data/battle.h data/units.h data/interface.h data/map.h data/story.h data/story.json: data/assets.stamp
 ../campaign/data/ffac.bin:
 	$(MAKE) -C ../campaign data/ffac.bin
 ../creature_art.h:
