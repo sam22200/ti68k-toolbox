@@ -274,6 +274,25 @@ def line_text(event_id, mid):
         return '', '(texte illisible : %s)' % e
 
 
+def ps1_actors(p):
+    """The actors on stage, compact: the chapel's reader (opening_scene_oracle.actors, the PS1
+    actor table) without its sprite copies. x, z in source units (28 a tile), y the height
+    (negative up), facing in 1/4096 turns, frame the sheet's frame."""
+    import opening_scene_oracle
+
+    class Table:                    # the actor table copied once: per-byte reads of the live RAM
+        base = 0x800b7308           # cost ~0.08 s a snapshot (a 15 s film took 41 s)
+        o = p.addr(base)
+        raw = bytes(p.ram[o:o + 24 * 0x440])
+
+        def read(self, a, size=1, signed=False):
+            return int.from_bytes(self.raw[a - self.base:a - self.base + size], 'little', signed=signed)
+    return [dict(slot=u['slot'], id=u['id'], sheet=u['sheet'], x=u['xyz'][0], y=u['xyz'][1],
+                 z=u['xyz'][2], tile=[u['xyz'][0] // 28, u['xyz'][2] // 28], facing=u['facing'],
+                 frame=u['frame'], anim=u['animation'])
+            for u in opening_scene_oracle.actors(Table(), sprites=False)]
+
+
 def record_ps1(sid, limit=40000, log=print):
     """The original, headless: cold boot, straight into the scenario, CIRCLE every 0.5 s while
     a message box is open, until the game leaves the scene's events. Pictures every PS1_STEP
@@ -310,7 +329,7 @@ def record_ps1(sid, limit=40000, log=print):
         pass
     log('ps1 %s: scenario loaded in %.1f s' % (sid, time.time() - t0))
     p.save(str(out / 'start.state'))
-    lines, presses, active, since, n = [], [], set(), 0, 0
+    lines, presses, active, since, n, cast = [], [], set(), 0, 0, []
     events = set(s['events'])
     entered = False
     for f in range(limit):
@@ -321,9 +340,12 @@ def record_ps1(sid, limit=40000, log=print):
                 mid = p.read(b + 8, 4, True)
                 if mid >= 0:
                     now_.add((oracle.var(p, oracle.EVENT), mid))
-        for key in sorted(now_ - active):
+        opened = sorted(now_ - active)
+        for key in opened:
             speaker, text = line_text(*key)
             lines.append(dict(i=n, f=f, event=key[0], message=key[1], speaker=speaker, text=text))
+        if opened or f % PS1_HOLD == 0:
+            cast.append(dict(i=n, f=f, line=len(lines) - 1 if opened else None, units=ps1_actors(p)))
         since = 0 if now_ != active else since + 1
         active = now_
         down = bool(active) and since >= PS1_HOLD and (since - PS1_HOLD) % PS1_HOLD < 4
@@ -338,9 +360,15 @@ def record_ps1(sid, limit=40000, log=print):
         entered |= ev in events
         if entered and ev not in events:
             break
+    import extract
+    import units
+    seen = sorted({u['sheet'] for c in cast for u in c['units']})
+    sheets = {str(k): list(v) for k, v in units.sheet_table(*extract.disc_files(disc_path()), seen).items()}
     track = dict(side='ps1', fps=60 / PS1_STEP, n=n, frames=f + 1, width=256, height=240, lines=lines,
-                 presses=presses, hold_s=PS1_HOLD / 60, made=now(), seconds=round(time.time() - t0, 1))
+                 presses=presses, hold_s=PS1_HOLD / 60, made=now(), seconds=round(time.time() - t0, 1),
+                 sheets=sheets, cast=len(cast))
     (out / 'track.json').write_text(json.dumps(track, indent=1, ensure_ascii=False) + '\n')
+    (out / 'cast.json').write_text(json.dumps(cast, separators=(',', ':')) + '\n')
     event('ps1-recorded', scene=sid, pictures=n, lines=len(lines))
     log('ps1 %s: %d frames, %d lines, %.1f s' % (sid, f + 1, len(lines), time.time() - t0))
     return track
@@ -423,6 +451,13 @@ def film_ti(sid, limit=20000, log=print):
 def track(sid, side):
     p = WORK / sid / side / 'track.json'
     return json.loads(p.read_text()) if p.exists() else None
+
+
+def cast(sid):
+    """The PS1 film's actors: a snapshot at each line and every 0.5 s (cast.json), and the
+    sheets' names and files (track.json)."""
+    a, p = track(sid, 'ps1'), WORK / sid / 'ps1' / 'cast.json'
+    return dict(sheets=(a or {}).get('sheets', {}), cast=json.loads(p.read_text()) if p.exists() else [])
 
 
 def frame_path(sid, side, i):

@@ -94,6 +94,9 @@ class Handler(BaseHTTPRequestHandler):
                 s = m[1]
                 return self.send(200, dict(scene=sc.scene(s), record=sc.record(s), timeline=sc.timeline(s),
                                            ti_source=sc.TI_SCENES.get(s, {}).get('note')))
+            m = re.fullmatch(r'/api/scenes/(\w+)/cast', p)
+            if m:
+                return self.send(200, sc.cast(m[1]))
             m = re.fullmatch(r'/api/scenes/(\w+)/frame', p)
             if m:
                 return self.send(200, sc.frame_value(m[1]))

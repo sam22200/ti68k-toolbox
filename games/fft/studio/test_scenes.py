@@ -66,6 +66,13 @@ assert tl['anchors'] == [[0, 0], [100, 60], [700, 90], [999, 299]], tl['anchors'
 assert [r['ti'] for r in tl['lines']] == [60, None, 90]
 assert sc.ti_at(tl, 100) == 60 and sc.ti_at(tl, 400) == 75 and sc.ti_at(tl, 999) == 299
 
+# the cast: none before a film records it, then the film's snapshots and its sheet names
+assert sc.cast('zzz') == dict(sheets={}, cast=[])
+(sc.WORK / 'zzz/ps1/cast.json').write_text(json.dumps([dict(i=0, f=0, line=None, units=[dict(sheet=7)])]))
+tr = json.loads((sc.WORK / 'zzz/ps1/track.json').read_text()); tr['sheets'] = {'7': ['Algus', 'BATTLE/ARU.SPR', 'TYPE1']}
+(sc.WORK / 'zzz/ps1/track.json').write_text(json.dumps(tr))
+assert sc.cast('zzz')['sheets']['7'][0] == 'Algus' and sc.cast('zzz')['cast'][0]['units'] == [dict(sheet=7)]
+
 # the trim: walls on the camera's tile rows (view 2: low x and z) and everything above hmax
 def poly(x, z, h0, h1):
     v = np.array([[x * 28, -h0 * 12, z * 28], [x * 28, -h1 * 12, z * 28], [x * 28 + 1, -h1 * 12, z * 28]], float)

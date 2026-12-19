@@ -39,6 +39,7 @@ img.px, canvas.px { image-rendering:pixelated; image-rendering:crisp-edges; disp
 #bar .lab { position:absolute; left:6px; font-size:10px; color:var(--dim); }
 .lines { max-height:300px; overflow:auto; font-size:12.5px; }
 .lines div { padding:2px 6px; cursor:pointer; border-radius:4px; display:grid; grid-template-columns:64px 64px 1fr; gap:6px; }
+.cast { font-size:12.5px; border-collapse:collapse; width:100%; } .cast td { padding:1px 6px; }
 .lines div:hover { background:#262a34; } .lines div.cur { background:#3a3320; }
 .notes .n { border-left:3px solid var(--note); padding:6px 9px; margin:6px 0; background:#20232b; border-radius:4px; }
 .notes .n.done { border-color:#555; opacity:.7; }
@@ -97,6 +98,7 @@ textarea { width:100%; min-height:54px; }
     </div>
     <div class="row" style="margin-top:12px">
       <div class="card" style="flex:1 1 520px"><b>Répliques</b> <span class="dim">(PS1 · TI · texte ; un clic y va)</span><div class="lines" id="lines"></div></div>
+      <div class="card" style="flex:0 1 300px"><b>Acteurs (PS1)</b> <span class="dim" id="castat"></span><table class="cast" id="cast"></table></div>
       <div class="card" style="flex:1 1 360px">
         <b>Une note ici</b> <span class="dim" id="noteat"></span>
         <textarea id="notetext" placeholder="Ce qui ne va pas, ce qu'il faut garder…"></textarea>
@@ -114,6 +116,7 @@ textarea { width:100%; min-height:54px; }
 <script>
 const $ = s => document.querySelector(s);
 const api = (p, body) => fetch(p, body === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)}).then(async r => { const j = await r.json(); if (!r.ok) throw new Error(j.error); return j; });
+let C = {sheets:{}, cast:[]}; // the PS1 film's actors (cast.json)
 let S = null, D = null, stamp = -1, i = 0, playing = false, acc = 0, last = 0, frame = null, trimPreview = null;
 const qs = new URLSearchParams(location.search);
 
@@ -131,7 +134,7 @@ async function loadList() {
   sel.value = qs.get('scene') || '001'; S = sel.value;
 }
 async function load() {
-  D = await api('/api/scenes/' + S);
+  D = await api('/api/scenes/' + S); C = await api(`/api/scenes/${S}/cast`);
   const r = D.record, tl = D.timeline;
   $('#info').textContent = `${D.scene.name} — carte ${D.scene.map}, événements ${D.scene.events.map(e => e.toString(16)).join(', ')}`;
   $('#tisrc').textContent = D.ti_source ? 'Source TI : ' + D.ti_source : 'Pas encore de scène TI (extracteur de scènes, J2).';
@@ -163,8 +166,17 @@ function show() {
   $('#clock').textContent = `PS1 ${fmt(i, tl.ps1.fps)} / ${fmt(tl.ps1.n, tl.ps1.fps)}` + (ti !== null ? ` · TI ${fmt(ti, tl.ti.fps)} / ${fmt(tl.ti.n, tl.ti.fps)}` : '');
   $('#noteat').textContent = `(PS1 ${fmt(i, tl.ps1.fps)}${ti !== null ? ', TI ' + fmt(ti, tl.ti.fps) : ''})`;
   const h = $('#head'); if (h) h.style.left = (100*i/tl.ps1.n) + '%';
+  showCast();
   document.querySelectorAll('#lines div').forEach(d => d.classList.toggle('cur', a && +d.dataset.k === tl.lines.indexOf(a)));
   for (let k = 1; k <= 8; k++) { const j = i + k * 2; if (j < tl.ps1.n) new Image().src = `/api/scenes/${S}/ps1/${j}.jpg`; if (tl.ti) new Image().src = `/api/scenes/${S}/ti/${tiAt(j)}.png`; }
+}
+function who(k) { const t = C.sheets[k]; return !t ? 'sheet ' + k : t[0] || (t[1] || '').replace(/^BATTLE\/|\.SPR$/g, ''); } // jobs (96+) have no name
+function showCast() { // the last snapshot at or before the picture: tile, height, facing, sheet frame
+  let c = null; for (const s of C.cast) { if (s.i > i) break; c = s; }
+  $('#castat').textContent = c ? `(PS1 ${fmt(c.i, D.timeline.ps1.fps)})` : '';
+  $('#cast').innerHTML = !c ? '<tr><td class="dim">Pas d\'acteurs enregistrés : « Réenregistrer ».</td></tr>' :
+    '<tr class="dim"><td>qui</td><td>case</td><td>h</td><td title="quart de tour de la RAM PS1 (facing >> 10)">regard</td><td>pose</td></tr>' +
+    c.units.map(u => `<tr><td title="sheet ${u.sheet} · ${esc((C.sheets[u.sheet] || [])[1])}">${esc(who(u.sheet))}</td><td>${u.tile[0]},${u.tile[1]}</td><td>${(-u.y / 12).toFixed(1)}</td><td title="facing ${u.facing}/4096">${(u.facing >> 10) & 3}</td><td>${u.frame}</td></tr>`).join('');
 }
 function seek(t) { i = t; show(); }
 function tick(ts) {
