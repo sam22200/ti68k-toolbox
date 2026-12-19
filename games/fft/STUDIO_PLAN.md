@@ -743,7 +743,8 @@ bytes (or its measured cost) charged to the ledger through try-in-game.
 
 Needs: P2-P3. Twelve battle maps, nine narrative rooms, each proposed (by the automatic pass
 or Claude), reviewed, locked, hashed, its ledger line moved to measured. The Slums in Dorter
-depth overrun (19,232 > 18,520, view 2) is settled here.
+depth overrun (19,232 > 18,520, view 2) was settled here by the crop `[194, 60]` (view 2 at
+18,384, margin 136; shipped 2026-12-18).
 
 ### P5. Scene extractor and the automaton (annexe)
 
