@@ -23,10 +23,22 @@ the 3DS. With the map and scene rippers it should let everything be ripped.
   counts down once per tick, `g_main_system_animation_speed` ticks per game frame (1 or 2).
   `battle.h` names the animations the code picks by number (2 stand, 3 idle, 0x19 hurt,
   0x1a dead, 0x41 swing level, 0x34 death...).
+- **Attack frames** come from another image: the SHP header's u16 at 4 is the first frame
+  drawn from the sheet's attack half (TYPE1 84, TYPE2 76), the u16 at 6 the first from an SP2
+  file (255: none) (`battle_gfx_unpack_unit_shp_data.c`). That half is a nibble-RLE image at
+  SPR + 0x9200, 200 rows once expanded (`battle_gfx_decompress_attack_spritesheet.c`; the
+  repository's `monster_combat_review.attack_pixels` reads it, checked against the retail MIPS),
+  uploaded with the 32-row strip at + 0x8200 below it. Read from the upper sheet instead, a
+  swing comes out in scattered pieces (the first S1 GIF did).
 - **Event poses** are not in the battle sheets: animation ids 500+ come from
   `EVENT/EVTCHR.BIN` banks (0x7800 bytes each, their own SEQ, 40 SHP frames, CLUT, image),
   loaded per scene by `LoadEvtchr 0x58`. Chapter I shows 617 of their frames across 26 banks
   (`../campaign/CHAPTER1_EVENT_POSES_FX.md`).
+- **Event extras**: event-only units (ids 0x80 and up) are often given a named character's
+  sheet in the ENTD (Goug, event 0A5: units 129-133 on Ramza's) while an EvtchrPalette makes
+  them draw both image and colours from the EVTCHR bank: they are someone else on a borrowed
+  body. The Studio leaves such uses out of the sheet's person (`spritestudio.extra`: 516 of
+  3,982 uses, chapters 1-4).
 - TIMING (INTERPRETATION): one tick is 1/60 s at animation speed 2 (`units.py` reads the
   idle as 6 8 10 8 ticks of 60 Hz). The Studio plays waits at 60 ticks a second and says so.
 
@@ -97,7 +109,7 @@ the 3DS. With the map and scene rippers it should let everything be ripped.
   systemic uses with the decompilation function that triggers each).
 - `studio/sprite_server.py` (port **8096**; 8093 is the Scene Studio's) and
   `studio/web/sprites.html` (plain JS, no build step).
-- `tools/bin/fft-sprites`: the CLI (`characters`, `show`, `anims`, `notes`, `reply`,
+- `tools/bin/fft-sprites`: the CLI (`characters`, `show`, `anims`, `notes`, `reply`, `look`,
   `decide`, `propose`, `gif`, `serve`).
 - Records: `manifest/sprites/<person>.json` (`FFT_STUDIO_SPRITE_1`): disc and converter
   hashes, per pose and per costume sheet a verdict {kept|dropped} {proposed|approved} with
@@ -118,7 +130,7 @@ the 3DS. With the map and scene rippers it should let everything be ripped.
 | S4 | Scene poses in context: a scene's gesture sequence (consecutive UnitAnim ops of one unit, with the event's waits) played as one animation; each line linked to its moment in the Scene Studio (`?scene=SSS&t=<ps1>`, the picture from its `/api/scenes/SSS` timeline); EvtchrPalette CLUT swaps; the 77 Chapter I frames wider than 16 TI px with options (two records, crop, rescale) | each scene pose plays in its scene's order; the link opens the scene |
 | S5 | Bank and budget: kept set per chapter charged to `campaign/budget_ledger.json` as measured; substitutions (a dropped pose replaced by its representative) written where scenes need them | `budget_ledger.py --check` green with the kept set |
 | S6 | Ship: the kept set becomes the chapter's actor frames through `common_actors` (descriptor committed, frames rebuilt by `make from-iso`), try-in-game on ti3ds-pc | a kept pose plays in a battle or scene on ti3ds-pc |
-| S7 | Per-pose TI tuning as decisions (scale, crop, face rule, grey thresholds), previewed live | a tuned pose rebuilds byte for byte from its record |
+| S7 | Per-character TI look: done in S1 (below). Left: per-pose overrides (crop, shift inside the 16 columns) and the look carried by `common_actors` when a character ships | a tuned pose rebuilds byte for byte from its record |
 | SP | Portraits: every speaker portrait (unit sheets, `management_assets.py`) PS1 vs TI side by side, notes and verdicts, crop and greys tuned per character | the Chapter I speakers reviewed |
 
 ### S1 as built (2026-12-19)
@@ -142,13 +154,26 @@ the 3DS. With the map and scene rippers it should let everything be ripped.
   representatives by native30, battle use, appearances) dropped with it as substitute;
   costume sheets dropped. Never overrides an approved verdict.
 
-Ramza, measured (all four chapters, his three sheets): 720 poses; 110 battle animations
-(89 with a known battle or scene use) and 492 scene gestures, 480 of them a single held
-pose; 176 battle poses, 543 poses seen only in scenes, every one of those in a single
-scene; all of them 103.7 KB, native30 5.1 KB, combat 23.0 KB, scenes 83.2 KB. The
-arbitration proposes 150 drops (139 indiscernible on the TI, 11 the converter cannot make),
-leaving 95.6 KB, nearly all of it scene-unique poses for the user to judge. Chapter I
-alone: 75 scene-unique poses, 12.7 KB.
+- **The TI look per character** (tab « Look TI du personnage », user 2026-12-19, like the map
+  Studio's Look): the knobs of `units.sprite` (scale, light, contrast, fill, grey vote, black
+  line, FFT line, face lightening, eyes; `units.LOOK` is the shipped look, and with it
+  `fftu.bin`, `units.h` and `fftw.bin` rebuild byte for byte). Many poses of the character
+  at once (native30, combat, scenes, kept + undecided, the chosen animation, all), each
+  with its PS1 reference above; a **sweep** shows one row per value of a knob. A look saved
+  on the page is approved for that character (Claude only proposes: `fft-sprites look
+  PERSON KNOB=V --propose`) and applies across the Studio: TI pictures, duplicates and bytes.
+  « Mesurer les Ko » measures the set under the look beside the shipped look.
+
+Ramza, measured (all four chapters, his three sheets, event extras left out): 535 poses,
+176 of them in battle, 358 seen only in scenes, every one of those in a single scene; all
+of them 78.1 KB, native30 5.2 KB, combat 24.1 KB, scenes 56.5 KB. The arbitration proposes
+131 drops (indiscernible on the TI within 8 px, or frames the converter cannot make),
+leaving 70.2 KB, mostly scene-unique poses for the user to judge.
+
+**Open problem found here**: `tools/weapons.py` builds the shipped armed bodies (`fftw.bin`:
+frames 86, 87, 89, 90, 135, 136, 138, 139 of the human sheets) from the upper sheet, not
+the attack half, so the calculator's sword poses are drawn from the wrong pixels. Fixing it
+changes a shipped bank (guard, golden): its own task.
 
 ## 7. Open questions for the user
 
