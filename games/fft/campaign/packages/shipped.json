@@ -2,6 +2,40 @@
  "schema": "FFT_SHIPPED_1",
  "maps": [
   {
+   "map": 32,
+   "name": "Slums in Dorter",
+   "chapter": 1,
+   "band": 7,
+   "prefix": "l",
+   "location": null,
+   "keep": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "at": "2026-12-18T18:28:33-06:00",
+   "by": "user",
+   "before": "ripped"
+  },
+  {
+   "map": 34,
+   "name": "Cellar of Sand Mouse",
+   "chapter": 1,
+   "band": 8,
+   "prefix": "n",
+   "location": null,
+   "keep": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "at": "2026-12-19T12:32:15-06:00",
+   "by": "user",
+   "before": "ripped"
+  },
+  {
    "map": 72,
    "name": "Fovoham Plains",
    "chapter": 1,
@@ -15,6 +49,40 @@
    "at": "2026-12-18T17:00:37-06:00",
    "by": "user",
    "before": "approved"
+  },
+  {
+   "map": 74,
+   "name": "Sweegy Woods",
+   "chapter": 1,
+   "band": 6,
+   "prefix": "k",
+   "location": 26,
+   "keep": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "at": "2026-12-18T18:17:44-06:00",
+   "by": "user",
+   "before": "approved"
+  },
+  {
+   "map": 76,
+   "name": "Zeklaus Desert",
+   "chapter": 1,
+   "band": 5,
+   "prefix": "j",
+   "location": 28,
+   "keep": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "at": "2026-12-18T18:09:02-06:00",
+   "by": "user",
+   "before": "ripped"
   },
   {
    "map": 85,

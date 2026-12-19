@@ -19,9 +19,13 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   required), `fftscn(2)`, `fftbat(200)`, then `fp_story`'s world-map loop. Details:
   [FLOW.md](../campaign/FLOW.md).
 - The world map keeps towns (Shop, Soldier Office, Bar, Propositions, Fur Shop), hiring,
-  Formation and fields after the story steps; every Chapter I field door is still 0 and
-  answers "Not ripped yet". `packages/shipped.json` has no Studio map yet (Studio maps
-  take encounter bands from 3 up).
+  Formation and fields after the story steps. `packages/shipped.json` holds the six maps
+  shipped by the Studio's Livrer (bands from 3 up, door = band x 100): Mandalia 085 (300),
+  Fovoham 072 (400), Zeklaus 076 (500), Sweegy 074 (600), Slums in Dorter 032 (700),
+  Cellar of Sand Mouse 034 (800). A shipped map with a field (085, 072, 076, 074) becomes
+  that field's random battle (`shop_assets.field_doors`, live where the world map shows the
+  field); every other field door is still 0 and answers "Not ripped yet". All six are
+  provisional 6 v 6 on Gariland's actors.
 - Service gates stay source-exact: Propositions locked until Chapter II (event 075), Fur
   Shop until Chapter III (event 0CB; Dorter, Warjilis, Zarghidas, plus an equipped/innate
   Secret Hunt 471). A chapter binds them through `service_events`; **the pilot binds

@@ -82,8 +82,9 @@ from the committed record by `tools/record_views.py` (both Makefiles and the fro
 extractors), byte for byte what `fft-studio apply` builds; a record change rebuilds them
 and their descriptors, and since 2026-12-19 their turn frames' shades too
 (`record_views.py MAP --tiles`, the `trial.greys` of a Studio-shipped map). Orbonne's pre-C2 quantiser (look `bank`) is gone from its views
-(the chapel keeps it). `campaign/packages/shipped.json` holds the Studio-shipped routes
-(085 Mandalia, 2026-12-17).
+(the chapel keeps it). `campaign/packages/shipped.json` holds the Studio-shipped routes:
+085 Mandalia, 072 Fovoham, 076 Zeklaus, 074 Sweegy, 032 Slums in Dorter, 034 Cellar of
+Sand Mouse (2026-12-17 to 12-19, bands 3-8), each with its committed record.
 
 ## Rules in force
 
@@ -132,7 +133,8 @@ STUDIO_PLAN section 9. Pack boundaries: eight main packs (decided 2026-11-24).
 | golden record | 186 files (module images left it 2026-12-06) | `manifest/golden.json` |
 | `fft-studio check` coverage = shipped depth masks | >= 99.6 % on all 8 views | 2026-12-09 |
 | Gariland built from its record | byte-identical to shipped (less view 0's contour tail) | 2026-12-09 |
-| Sweegy Woods `apply` | worst view 16,272 depth, 41,309 archive | 2026-12-09 |
+| Sweegy Woods as shipped (underside dropped, prop (9,10) dropped) | worst view 16,696 depth, 43,928 archive | 2026-12-18 |
+| Slums in Dorter as shipped (underside dropped, crop 194 rows at 60) | worst view 2 18,384 depth (margin 136), 43,640 archive | 2026-12-18 |
 | Livrer on 077 (Lenalia), then unship | 83 s, chapter +45.7 KB, 12 units, ~23 fps; unship restored spec and golden exactly | 2026-12-11 |
 | `catalog --build` / `--thumbs` | 2 s / ~40 s, 3.7 MB (local) | 2026-12-09 |
 | `lightings` / auto `look.grid` | ~13 s cold / 81 variants in 0.8 s warm | 2026-12-10 |
@@ -172,8 +174,8 @@ the card before commit; `make from-iso` against golden.
   (water, falls, windmills; smoke/lava identification); the libfft cross-check.
 - **P3** sprite bank and reuse proposer: the Sprite Studio's S1 runs (human bodies, per
   character, Ramza arbitrated); S2-S7 and the portraits (SP) in `../studio/SPRITE_STUDIO.md`; **P4** rip the rest of Chapter I through the
-  Studio (twelve battle maps, nine rooms; the Slums in Dorter depth overrun 19,232 >
-  18,520 on view 2 is settled there); **P5** scene extractor, opened by the scene-format
+  Studio (twelve battle maps, nine rooms; the Slums in Dorter overrun was settled by the
+  crop `[194, 60]`: view 2 at 18,384 of 18,520, margin 136, shipped 2026-12-18); **P5** scene extractor, opened by the scene-format
   benchmark (B0 / B1 / A / C; B1 expected); **P6** Chapters II-IV. Effects run in
   parallel (Track E).
 - **Pending user decisions**: margin policy beyond the 180,000 earmarked in Pack I;
