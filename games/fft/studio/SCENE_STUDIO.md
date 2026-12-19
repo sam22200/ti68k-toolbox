@@ -62,7 +62,9 @@ both, map) and the line.
 | | Milestone | State |
 |---|---|---|
 | **M1** | Orbonne chapel (scenario 001, events 1-2, map 62): map step (four views PS1/TI, the view to rip, trim, TI frame), one-view rip measured; PS1 film headless; TI film; timeline; notes both ways (web, CLI) | **done 2026-12-19** |
-| M2 | Igros citadel (01C/01D, map 9, view 2): the scene extractor's first piece. Beats from the PS1 film (actors' tiles, facings and poses at each line as `opening_assets` does for the chapel, speakers and portraits, text from the disc) on the ripped view (`ffs3`'s C2 picture and falls); the rip gains its two coverage-depth layers and becomes the scene set's picture (round-trip: the chapel's `ffoch` rebuilt from the record, byte-compared) | next |
+| M2a | Actors in the PS1 film: the actor table (`opening_scene_oracle.actors`) at each line and every 0.5 s (`cast.json`), the sheets named from the disc (`units.sheet_table`), the player's "Acteurs (PS1)" panel | **done 2026-12-19** |
+| M2b | Igros citadel (01c, events 0x1C/0x1D, map 9, view 2): the scene extractor's first piece. Beats from the PS1 film (M2a's actors at each line: tiles, facings, poses; speakers and their portraits; text from the disc) on the ripped view (`ffs3`'s C2 picture and falls), played by `fftscn_pc` so the timeline gets its TI side. Needs Algus, Zalbag, Alma and Teta in the common actor bank and their portraits (none on the TI yet) | next |
+| M2c | The rip gains its two coverage-depth layers and becomes the scene set's picture (round-trip: the chapel's `ffoch` rebuilt from the record, byte-compared) | planned |
 | M3 | 3DS sub-menu "Studio scènes" beside "Studio cartes" (PS1 top, TI bottom, L/R line by line, timeline scrub, notes, sync with the web client). `tds.py` and the 3DS menu are shared with the sprite Studio session: separate sub-menu, coordinated edits | planned |
 | M4 | The automaton of STUDIO_PLAN section 7: per anchor, speaker and text equal, the same actors, tiles and facings through the documented world-to-screen convention; a failure names the anchor and the field; the reel; the regression check of an approved scene | planned |
 | M5 | Editing in the Studio: beat timing, pan, actor positions as decisions with apply/undo; opens the scene format benchmark (B0 / B1 / A / C, SCENE_FORMAT_AUDIT) | planned |
@@ -78,6 +80,8 @@ both, map) and the line.
 | Lines matched | 20 / 20 (event 2, messages 0-19); 22 anchors with both ends |
 | Scene length, same 0.5 s presses | PS1 88.5 s, TI 18.4 s: the TI chains its lines without the original's walking pauses (a pacing point for the user's review, not a bug of the tool) |
 | Rip, view 2, trim walls 2 / hmax 9, frame 160x100 at (88, 121) | 2,903 bytes ZX0 (4,000 raw colour planes), 13,332 trimmed pixels |
+| M2a: actors, chapel 001 | 20 / 20 lines equal to `x/opening/choreography/scene-02.json` (tile, height, facing, pose; off-map entries such as sheet 79 left out) |
+| M2a: actors, Igros 01c | 36 lines, 313 snapshots; film 8,299 frames in ~26-31 s (the table copied once a snapshot: per-byte reads took 41 s) |
 
 The default trim of 001 is the shipped chapel's (`opening_assets.map_assets`: camera-side
 walls within two tiles, nothing above height 9), now a decision (`extract.trimmed`, read by
@@ -92,5 +96,7 @@ whole canvas, not a battle view's `SC_HMAX` window: the 100-row TI frame is the 
   round-trip (M2). The rip does not yet replace the shipped chapel picture.
 - The PS1 film starts at the scenario load (a few black frames), restarts from cold boot
   each time (~15 s), and its pictures are JPEG (local only, never committed).
-- No actor RAM on either side yet: the timeline anchors on lines only (actors: M2/M4).
+- Actors are read on the PS1 side only (M2a); the timeline still anchors on lines, and the
+  actors' comparison with the TI is M4. Facing is shown as the RAM's quarter turn (0-3), not
+  an on-screen direction, until M4 checks it against the world-to-screen convention.
 - The frame is placed by a click on the chosen view (no drag), its width 160 or 224.
