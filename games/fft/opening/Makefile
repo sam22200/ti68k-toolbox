@@ -38,6 +38,12 @@ data/assets.stamp: $(ASSETS_PY) ../manifest/scenes/001.json
 	$(MAKE) assets
 data/ffoa.bin data/ffoi.bin data/ffost.bin data/ffoch.bin data/tiles.bin data/water-fx.bin: data/assets.stamp
 data/battle.h data/units.h data/interface.h data/map.h data/story.h data/story.json: data/assets.stamp
+# Every bank `assets` writes besides those above (opening_assets.py runs record_views, the
+# contour --attach, band_views, common_ui, common_actors, chapter_desc and scenes.py) waits
+# for it. Without it `banks` converted ffov0 first, then reached ffoa, whose assets rerun
+# rewrote ffov0.bin behind it: the old ffov0.89y loaded no view (core-banks-check: W null,
+# 2026-12-19). ffca/ffcb/ffcw are shared with the campaign (campaign/Makefile says why).
+$(addprefix data/,$(addsuffix .89y,ffov0 ffov1 ffov2 ffov3 ffoa ffoi ffost ffod ffs0 ffcu ffcw ffca ffcb)): data/assets.stamp
 ../campaign/data/ffac.bin:
 	$(MAKE) -C ../campaign data/ffac.bin
 ../creature_art.h:
