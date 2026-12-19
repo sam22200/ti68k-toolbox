@@ -327,7 +327,8 @@ def record_ps1(sid, limit=None, log=print):
     a message box is open, until the game leaves the scene's events. Pictures every PS1_STEP
     frames (JPEG) and track.json: the lines with the picture where each opens, the presses.
     A story battle is played to its end with every unit handed to the AI (oracle.ai_plays,
-    CIRCLE every 1.5 s outside the boxes): its dialogues before, inside and after the fight are
+    CIRCLE every 1.5 s outside the boxes, START on the deployment screen), the player's side
+    kept at full HP (the jump from cold boot brings Ramza alone): its dialogues before, inside and after the fight are
     filmed at full rate, the fight between them as a time-lapse (PS1_LAPSE, `lapses` in the
     track); the battle's own windows (ability names, rewards) are not lines."""
     import oracle
@@ -366,7 +367,7 @@ def record_ps1(sid, limit=None, log=print):
     lines, presses, active, since, n, cast = [], [], set(), 0, 0, []
     events = set(s['events'])
     entered = False
-    texts, quiet, lapses = {}, 0, []
+    texts, quiet, lapses, last = {}, 0, [], False
     for f in range(limit):
         now_ = set()
         for w in range(6):
@@ -392,10 +393,24 @@ def record_ps1(sid, limit=None, log=print):
             presses.append(n)
         quiet = 0 if active else quiet + 1
         if battle:
-            if f % 30 == 0 and oracle.battle_live(p) >= 2:
+            live = oracle.battle_live(p) >= 2
+            if f % 30 == 0 and live:
                 oracle.ai_plays(p)                # the player's units too, guests and joiners
+            for u in range(21) if live else ():   # the player's side never falls: the jump brings
+                a = oracle.UNITS + oracle.UNIT_SIZE * u   # Ramza alone. Byte 5: team (0x30, red
+                t = p.read(a + 5)                 # 0x10 the enemy), 0x04 immortal (fft_decomp unit.h)
+                hp, mx = p.read(a + 0x28, 2), p.read(a + 0x2a, 2)
+                if t & 0x30 != 0x10 and 0 < hp <= mx <= 999:
+                    p.write(a + 5, t | 0x04)
+                    if hp < mx:
+                        p.write(a + 0x28, mx, 2)
             down |= not active and f % 90 < 4     # victory and reward screens
-        p.pressed = oracle.key('CIRCLE') if down else 0
+            deploying = (not active and live and oracle.var(p, oracle.EVENT) == target
+                         and p.read(oracle.TURN_UNIT) == 255)     # the scenario's setup, no turn yet
+            if deploying and f % 180 < 4:
+                p.pressed = oracle.key('START')   # the deployment screen: START, then CIRCLE (yes)
+        if not (battle and deploying and f % 180 < 4):
+            p.pressed = oracle.key('CIRCLE') if down else 0
         p.run()
         lapse = battle and quiet > PS1_QUIET and oracle.battle_live(p) >= 2
         if f % (PS1_LAPSE if lapse else PS1_STEP) == 0:
@@ -407,7 +422,12 @@ def record_ps1(sid, limit=None, log=print):
             n += 1
         ev = oracle.var(p, oracle.EVENT)
         entered |= ev in events
-        if entered and ev not in events:
+        # a battle's fight runs its own condition checks as events 0x190 and up: the next
+        # scenario's events end it, or leaving its last event (then the town or the world map)
+        last |= ev == max(events)
+        over = (max(events) < ev < 0x100 or last and ev != max(events)) if battle else ev not in events
+        if entered and over:
+            log('ps1 %s: event %d at frame %d, the scene is over' % (sid, ev, f))
             break
     import extract
     import units
