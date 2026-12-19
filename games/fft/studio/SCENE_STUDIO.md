@@ -86,7 +86,23 @@ the rip itself then adapts the original (simplified against the PS1), it does no
    (its scene poses: how many scenes use it, kept or dropped).
 
 The Studio shows the three gates per scene (green / missing, with a link to the tool that
-closes each) and refuses to start the scene rip until all three are green. Only then:
+closes each) and refuses to start the scene rip until all three are green.
+
+How each gate is read (`scenes.gates`, `GET /api/scenes/S/gates`, `fft-scenes gates S`,
+exit 1 while one is missing; the bar above every tab of the page):
+- view: `view`, `trim` and `frame` approved and not a default;
+- characters: the persons of the scene are the Sprite Studio's census of the scenario's
+  event scripts (`scene_poses.uses`: every UnitAnim, WalkToAnim, UnitAnimRotate; event
+  extras on a borrowed body left out, as that Studio does), each with its **look approved**
+  in its record (`manifest/sprites/<person>.json`); a sheet the Sprite Studio does not know
+  is missing;
+- poses: each pose those animations show (battle SEQ frames of the person's canonical
+  body, or `E<bank>:<frame>` of an EVTCHR bank) with a verdict, kept or dropped,
+  **approved** there; a gesture whose EVTCHR bank is unknown is missing.
+Until `feat/fft-sprite-studio` is merged the two Sprite Studio gates say "unavailable"
+(checked on a throwaway merge of both branches: 001 has 7 persons and 75 poses, 01c 6
+persons and 69 poses, none approved yet). Speakers' portraits are not a gate yet: they come
+with the Sprite Studio's portrait milestone (SP). Only then:
 beats, timing and the simplifications, as decisions in the record (M5), rebuilt by a
 `from-iso` generator.
 
@@ -97,8 +113,8 @@ beats, timing and the simplifications, as decisions in the record (M5), rebuilt 
 | **M1** | Orbonne chapel (scenario 001, events 1-2, map 62): map step (four views PS1/TI, the view to rip, trim, TI frame), one-view rip measured; PS1 film headless; TI film; timeline; notes both ways (web, CLI) | **done 2026-12-19** |
 | M2a | Actors in the PS1 film: the actor table (`opening_scene_oracle.actors`) at each line and every 0.5 s (`cast.json`), the sheets named from the disc (`units.sheet_table`), the player's "Acteurs (PS1)" panel | **done 2026-12-19** |
 | M2c | The rip gains its two coverage-depth layers and becomes the scene set's picture: one recipe (`tools/scene_picture.py`, the shipped chapel's), and the round-trip: the chapel's `ffoch` rebuilt from the record, byte for byte | **done 2026-12-19** |
-| M2g | The three gates in the Studio: per scene the view (approved record), the characters and the poses (read from the Sprite Studio's approved records; its scene-pose census lists which scene uses which pose), green / missing with links; the scene rip refused until all are green | next |
-| M2b | Igros citadel (01c, events 0x1C/0x1D, map 9, view 2), once its three gates are green: the scene extractor's first piece, a generator in `from-iso` reading the committed record. Beats from the PS1 film (M2a's actors at each line: tiles, facings, poses; speakers and their portraits; text from the disc) on the ripped view (M2c's picture; `ffs3`'s falls), played by `fftscn_pc` so the timeline gets its TI side. Needs Algus, Zalbag, Alma and Teta ripped and approved in the Sprite Studio, with their portraits (none on the TI yet) | after M2g |
+| M2g | The three gates in the Studio: per scene the view (approved record), the characters and the poses (read from the Sprite Studio's approved records; its scene-pose census lists which scene uses which pose), green / missing with links; the scene rip refused until all are green | **done 2026-12-19** (live once the Sprite Studio is merged) |
+| M2b | Igros citadel (01c, events 0x1C/0x1D, map 9, view 2), once its three gates are green: the scene extractor's first piece, a generator in `from-iso` reading the committed record. Beats from the PS1 film (M2a's actors at each line: tiles, facings, poses; speakers and their portraits; text from the disc) on the ripped view (M2c's picture; `ffs3`'s falls), played by `fftscn_pc` so the timeline gets its TI side. Starts only when `fft-scenes gates 01c` passes: Algus, Zalbag, Alma, Teta, Ramza and Delita with their looks and poses approved in the Sprite Studio, and their portraits (none on the TI yet) | next, gated |
 | M3 | 3DS sub-menu "Studio scènes" beside "Studio cartes" (PS1 top, TI bottom, L/R line by line, timeline scrub, notes, sync with the web client). `tds.py` and the 3DS menu are shared with the sprite Studio session: separate sub-menu, coordinated edits | planned |
 | M4 | The automaton of STUDIO_PLAN section 7: per anchor, speaker and text equal, the same actors, tiles and facings through the documented world-to-screen convention; a failure names the anchor and the field; the reel; the regression check of an approved scene | planned |
 | M5 | Editing in the Studio: beat timing, pan, actor positions as decisions with apply/undo; opens the scene format benchmark (B0 / B1 / A / C, SCENE_FORMAT_AUDIT) | planned |
