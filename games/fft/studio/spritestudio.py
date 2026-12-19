@@ -407,8 +407,15 @@ def source(i, pid):
         frames = shp(s['shp'])
         if f >= len(frames):
             raise KeyError('frame %d absent from %s.SHP' % (f, s['shp']))
-        spr = _spr(s['name'])
-        out = (spr, frames[f], _sheet_px(s['name']))
+        attack, sp2 = shp_starts(s['shp'])
+        if f >= sp2:
+            raise KeyError('frame %d is in an SP2 file, not read yet' % f)
+        if f >= attack:                       # from the sheet's compressed attack half
+            spr = _attack_spr(s['name'])
+            out = (spr, frames[f], _unpack(spr[512:], 256))
+        else:
+            spr = _spr(s['name'])
+            out = (spr, frames[f], _sheet_px(s['name']))
     else:
         import scene_poses
         e = scene_poses.evtchr(bank)
@@ -423,6 +430,23 @@ def source(i, pid):
         out = (spr, e['frames'][k], _unpack(spr[512:], 256))
     _c[key] = out
     return out
+
+
+def shp_starts(name):
+    """SHP header bytes 4-7: the first frame drawn from the sheet's attack half and the first
+    from an SP2 file (battle_gfx_unpack_unit_shp_data.c; TYPE1 84, TYPE2 76, none 255)."""
+    return struct.unpack_from('<HH', read('BATTLE/%s.SHP' % name), 4)
+
+
+def _attack_spr(name):
+    """The SPR as the original uploads it for attack frames: the nibble-RLE image at +0x9200
+    (200 rows, battle_gfx_decompress_attack_spritesheet.c) then the 32-row strip at +0x8200,
+    in units.sprite's layout (palettes, 256 rows of 4bpp)."""
+    if ('atk', name) not in _c:
+        from monster_combat_review import attack_pixels
+        spr = _spr(name)
+        _c[('atk', name)] = spr[:512] + attack_pixels(spr) + spr[0x8200:0x9200] + bytes(24 * 128)
+    return _c[('atk', name)]
 
 
 def _sheet_px(name):
@@ -466,15 +490,196 @@ def ps1_rgba(i, pid, pal=0):
     return out
 
 
-def ti_frame(i, pid):
-    """The TI frame (H x W, greys 0-3, -1 transparent) by the shipped converter, or the reason
-    it cannot make one."""
-    key = ('ti', int(i), str(pid))
+# ---------------------------------------------------------------- the look (per character)
+
+# The converter's knobs as the page shows them; units.LOOK is the shipped look.
+LOOK_KNOBS = [
+    dict(key='scale', label='Échelle', values=[.5, .55, .6, .65, .7],
+         help='hauteur du personnage ; plus grand = plus de détails mais plus de pixels coupés à 16 colonnes'),
+    dict(key='light', label='Lumière', values=[-3, -2, -1, 0, 1, 2, 3],
+         help='décale les trois seuils de gris ; + = plus clair'),
+    dict(key='contrast', label='Contraste', values=[-2, -1, 0, 1, 2],
+         help='+ = plus de noir et de blanc, moins de gris'),
+    dict(key='fill', label='Remplissage', values=[.34, .5, .67], names=['généreux', 'moitié', 'strict'],
+         help='part de pixels source opaques pour qu\'un pixel TI soit plein ; généreux garde les mains et cheveux fins'),
+    dict(key='vote', label='Vote des gris', values=['majority', 'dark', 'mean'],
+         names=['majorité', 'détails sombres', 'moyenne'],
+         help='comment les pixels source d\'une case choisissent son gris'),
+    dict(key='line', label='Trait noir', values=[True, False], names=['oui', 'non'],
+         help='un trait noir sur le bord de la silhouette, sous le contour blanc'),
+    dict(key='ffline', label='Trait FFT noir', values=[True, False], names=['oui', 'non'],
+         help='la couleur de trait de FFT (couleur 1) forcée en noir et hors du vote'),
+    dict(key='skin', label='Visage éclairci', values=[0, 1, 2], names=['non', '1 gris', '2 gris'],
+         help='la peau du visage éclaircie de N gris'),
+    dict(key='eyes', label='Yeux replacés', values=[True, False], names=['oui', 'non'],
+         help='les yeux redessinés un par un (la réduction les fond en barre)'),
+]
+
+
+def _knob(d, v):
+    if isinstance(d, bool):
+        return v in (True, 1, '1', 'true', 'oui')
+    if isinstance(d, float):
+        return float(v)
+    if isinstance(d, int):
+        return int(v)
+    return str(v)
+
+
+def look_norm(look):
+    """A complete look: the shipped one with `look`'s known knobs, each cast to its type."""
+    out = dict(units.LOOK)
+    for k in LOOK_KNOBS:
+        if look and k['key'] in look:
+            out[k['key']] = _knob(units.LOOK[k['key']], look[k['key']])
+    return out
+
+
+def _look_key(look):
+    return tuple(sorted(look_norm(look).items()))
+
+
+def look_id(look):
+    """A short name of a look, for picture URLs (the browser caches them)."""
+    return hashlib.sha1(repr(_look_key(look)).encode()).hexdigest()[:8]
+
+
+def look_cost(key, pids, look=None):
+    """Measured bytes of a set of poses under a look, as common_actors stores them, beside
+    the shipped look's: {bytes, shipped, poses, failed}."""
+    i = person(key)['canonical']
+    lk = look_norm(look_of(key) if look is None else look)
+    pids = [str(p) for p in pids]
+    bad = sum(1 for p in pids if ti_frame(i, p, lk)[0] is None)
+    return dict(bytes=set_cost(i, pids, lk), shipped=set_cost(i, pids, units.LOOK),
+                poses=len(pids), failed=bad)
+
+
+def look_of(key):
+    """The look in force for a person: its record's (proposed or approved), else the shipped."""
+    f = path(key)
+    mt = f.stat().st_mtime_ns if f.exists() else 0
+    c = _c.get(('look', key))
+    if not c or c[0] != mt:
+        v = (record(key).get('look') or {}).get('value') if mt else None
+        c = _c[('look', key)] = (mt, look_norm(v))
+    return c[1]
+
+
+def _owner(i):
+    if 'owner' not in _c:
+        _c['owner'] = {s: p['key'] for p in persons() for s in p['sheets']}
+    return _c['owner'].get(int(i))
+
+
+def sheet_look(i):
+    o = _owner(i)
+    return look_of(o) if o else dict(units.LOOK)
+
+
+def set_look(key, look, by='claude', note=None):
+    """A person's look: Claude's is proposed, the user's approved; Claude never replaces an
+    approved look. Returns the look in force."""
+    key = person(key)['key']
+    with _lock:
+        rec = record(key)
+        cur = rec.get('look')
+        if by != 'user' and cur and cur.get('state') == 'approved':
+            return look_of(key)
+        v = look_norm(look)
+        rec['look'] = dict(value={k: v[k] for k in v if v[k] != units.LOOK[k]},
+                           state='approved' if by == 'user' else 'proposed', by=by, at=now(), note=note)
+        save(key, rec)
+    event('look', person=key, look=rec['look']['value'], by=by)
+    return look_of(key)
+
+
+def look_sheet(key, pids, look=None, sweep=None, zoom=3, cols=12, bg=0):
+    """Many poses of one character under a look, as one PNG for the page: the PS1
+    reconstruction on top of each, then the TI frame on the LCD's greys at `zoom` over the
+    background grey `bg` (1 or 2 show the white outline as a map would); with
+    `sweep` (a knob), one row per value of that knob, the rest of the look unchanged.
+    Returns (png bytes, info: per row the look, frames that fail and why, source pixels cut)."""
+    from PIL import Image, ImageDraw, ImageFont
+    try:                                           # accents (« détails sombres »)
+        font = ImageFont.truetype('DejaVuSans.ttf', 11)
+    except OSError:
+        font = ImageFont.load_default()
+    i = person(key)['canonical']
+    base = look_norm(look_of(key) if look is None else look)
+    knob = next((k for k in LOOK_KNOBS if k['key'] == sweep), None)
+    rows = [dict(base, **{sweep: v}) for v in knob['values']] if knob else [base]
+    pids = [str(p) for p in pids]
+    cw, ch, ph, lab = units.W * zoom + 6, units.H * zoom + 4, units.H * zoom, 100 if knob else 0
+    if not knob:                                   # wrapped: one PS1 + TI pair per cell
+        nrow = (len(pids) + cols - 1) // cols
+        W_, H_ = min(len(pids), cols) * cw + 8, nrow * (ph + ch + 14) + 8
+    else:
+        W_, H_ = lab + len(pids) * cw + 8, ph + 14 + len(rows) * ch + 8
+    im = Image.new('RGB', (max(W_, 80), max(H_, 40)), (60, 60, 66))
+    d = ImageDraw.Draw(im)
+    info = dict(rows=[], poses=pids)
+
+    def ps1(pid, x, y):
+        try:
+            a = ps1_rgba(i, pid)
+        except KeyError:
+            return
+        ys, xs = np.nonzero(a[..., 3])
+        if not len(ys):
+            return
+        c = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        s = min(ph / c.shape[0], (cw - 6) / c.shape[1], zoom * units.SCALE * 1.0)
+        pic = Image.fromarray(c).resize((max(1, int(c.shape[1] * s)), max(1, int(c.shape[0] * s))), Image.NEAREST)
+        im.paste(pic, (x + (cw - 6 - pic.width) // 2, y + ph - pic.height), pic)
+
+    def ti(pid, lk, x, y, row):
+        s, err = ti_frame(i, pid, lk)
+        if s is None:
+            row['fail'][pid] = err
+            d.rectangle([x, y, x + units.W * zoom - 1, y + ph - 1], outline=(200, 80, 80))
+            d.text((x + 3, y + ph // 2 - 6), 'X', fill=(220, 90, 90), font=font)
+            return
+        a = LCD[np.where(s < 0, bg, s)]
+        pic = Image.fromarray(a).resize((units.W * zoom, units.H * zoom), Image.NEAREST)
+        im.paste(pic, (x, y))
+        c = cut(i, pid, lk)
+        if c:
+            row['cut'][pid] = c
+
+    for r, lk in enumerate(rows):
+        row = dict(look=lk, fail={}, cut={})
+        info['rows'].append(row)
+        if knob:
+            y = 4 + ph + 14 + r * ch
+            v = knob['values'][r]
+            name = (knob.get('names') or [str(x) for x in knob['values']])[r]
+            d.text((4, y + ph // 2 - 6), name + (' *' if v == base[sweep] else ''), fill=(230, 230, 230), font=font)
+            for n, pid in enumerate(pids):
+                if r == 0:
+                    ps1(pid, lab + 4 + n * cw, 4)
+                    d.text((lab + 4 + n * cw, 4 + ph), pid, fill=(170, 170, 180), font=font)
+                ti(pid, lk, lab + 4 + n * cw, y, row)
+        else:
+            for n, pid in enumerate(pids):
+                x, y = 4 + (n % cols) * cw, 4 + (n // cols) * (ph + ch + 14)
+                ps1(pid, x, y)
+                d.text((x, y + ph), pid, fill=(170, 170, 180), font=font)
+                ti(pid, lk, x, y + ph + 14, row)
+    return png(np.asarray(im)), info
+
+
+def ti_frame(i, pid, look=None):
+    """The TI frame (H x W, greys 0-3, -1 transparent) by the shipped converter under a look
+    (default: the look in force for the sheet's person), or the reason it cannot make one."""
+    lk = look_norm(sheet_look(i) if look is None else look)
+    key = ('ti', int(i), str(pid), _look_key(lk))
     if key not in _c:
         try:
             spr, tiles, _ = source(i, pid)
             f = _split(pid)[1]
-            _c[key] = (units.sprite(spr, tiles, units.LIFT.get(f, 0) if _split(pid)[0] is None else 0), None)
+            _c[key] = (units.sprite(spr, tiles, units.LIFT.get(f, 0) if _split(pid)[0] is None else 0,
+                                    lk), None)
         except KeyError as e:
             _c[key] = (None, str(e).strip("'"))
         except AssertionError as e:
@@ -497,15 +702,16 @@ def ti_rgba(i, pid):
     return out
 
 
-def cut(i, pid):
-    """Source pixels the 16 x 26 record cannot hold (units.sprite's mapping at 0.6)."""
+def cut(i, pid, look=None):
+    """Source pixels the 16 x 26 record cannot hold (units.sprite's mapping at the look's scale)."""
     try:
         o = compose(i, pid) > 0
     except KeyError:
         return 0
+    scale = look_norm(sheet_look(i) if look is None else look)['scale']
     ys, xs = np.nonzero(o)
-    ty = np.floor((ys + .5 - OY) * units.SCALE).astype(int) + units.FOOT
-    tx = np.floor((xs + .5 - OX) * units.SCALE).astype(int) + units.W // 2
+    ty = np.floor((ys + .5 - OY) * scale).astype(int) + units.FOOT
+    tx = np.floor((xs + .5 - OX) * scale).astype(int) + units.W // 2
     bad = (ty < 1) | (ty >= units.H) | (tx < 1) | (tx >= units.W - 1)
     return int(bad.sum())
 
@@ -588,27 +794,26 @@ def clusters(i, poses_, threshold):
 
 # ---------------------------------------------------------------- cost
 
-def cost(i, pid):
+def cost(i, pid, look=None):
     """The measured archive bytes of one pose: its 208-byte record through the real LZSA1
     serializer (common_actors), plus its 2-byte stream offset; None when no TI frame."""
-    key = ('cost', int(i), str(pid))
+    s, _ = ti_frame(i, pid, look)
+    if s is None:
+        return None
+    rec = units.frame_record(s)
+    key = ('cost', rec)
     if key not in _c:
-        s, _ = ti_frame(i, pid)
-        if s is None:
-            _c[key] = None
-        else:
-            rec = units.frame_record(s)
-            _c[key] = dict(record=rec, mirror=units.frame_record(s[:, ::-1]),
-                           bytes=len(extract.lzsa1pack(rec)) + 2)
+        _c[key] = dict(record=rec, mirror=units.frame_record(s[:, ::-1]),
+                       bytes=len(extract.lzsa1pack(rec)) + 2)
     return _c[key]
 
 
-def set_cost(i, pids):
+def set_cost(i, pids, look=None):
     """A set of poses stored as common_actors stores them: one stream per distinct record, a
     record that is another one mirrored is free (mapping bit 15)."""
     seen, total = set(), 0
     for p in sorted(map(str, pids)):
-        c = cost(i, p)
+        c = cost(i, p, look)
         if c is None or c['record'] in seen or c['mirror'] in seen:
             continue
         seen.add(c['record'])
@@ -734,6 +939,14 @@ def _scene_uses():
     return _c['uses']
 
 
+def extra(u):
+    """An event extra on a borrowed body: event-only units (ids 0x80 and up) under an
+    EvtchrPalette take both their image and their colours from the EVTCHR bank, so the
+    sheet the ENTD gave them (e.g. Ramza's, event 0A5's units 129-133 at Goug) is only a
+    support. Such uses are not the sheet's person (516 of 3,982 uses, chapters 1-4)."""
+    return bool(u.get('units')) and min(u['units']) >= 0x80 and u.get('clut') is not None
+
+
 SCENE_STUDIO = os.environ.get('FFT_SCENE_STUDIO_URL', '')   # overrides the page's link; the Scene Studio's own: http://host:8093/?scene={scenario} (lowercase hex)
 
 
@@ -765,7 +978,7 @@ def character(key):
     i = p['canonical']
     rec = record(p['key'])
     acts = _actions()
-    uses = [u for u in _scene_uses() if u.get('sheet') in p['sheets']]
+    uses = [u for u in _scene_uses() if u.get('sheet') in p['sheets'] and not extra(u)]
     by_anim = {}
     for u in uses:
         k = u['anim'] if u['source'] == 'sheet' else 'E%d:%d' % (u['bank'], u['anim'])
@@ -825,7 +1038,9 @@ def character(key):
     undecided = [q['pose'] for q in ps if not q['verdict']]
     plan = [q['pose'] for q in ps if (q['verdict'] or {}).get('value') != 'dropped']
     costumes = [dict(sheet=sheet(c), verdict=rec['costumes'].get(str(c), {}).get('verdict')) for c in p['costumes']]
+    lk = look_of(p['key'])
     return dict(person=p, sheet=sheet(i), anims=out_anims, poses=ps, ticks=TICKS, notes=rec['notes'],
+                look=lk, look_record=rec.get('look'), look_id=look_id(lk),
                 box=bbox(i, [q['pose'] for q in ps]),
                 costumes=costumes, scene_studio=bool(SCENE_STUDIO),
                 budget=dict(native30=set_cost(i, native), native30_n=len(native),

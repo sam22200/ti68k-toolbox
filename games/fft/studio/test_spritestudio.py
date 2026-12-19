@@ -57,10 +57,38 @@ def test_scene_census():
 def test_persons_and_clusters():
     p = ss.person('ramza')
     assert p['canonical'] == 1 and set(p['costumes']) == {2, 3}
-    poses = [dict(pose=str(f), native30=f in units.NATIVE30, combat=True, appear=0) for f in (9, 10, 98, 99)]
+    poses = [dict(pose=str(f), native30=f in units.NATIVE30, combat=True, appear=0) for f in (9, 10, 11, 70)]
     rep = ss.clusters(1, poses, 0)
-    assert rep['99'] == '98' or rep['98'] == '99'     # identical on the TI (measured: 0 px)
+    assert rep['70'] == '11' or rep['11'] == '70'     # identical on the TI (measured: 0 px)
     assert rep['9'] == '9' and rep['10'] == '10'
+
+
+def test_attack_half():
+    # frames from 84 (TYPE1) are drawn from the SPR's nibble-RLE attack image at +0x9200:
+    # read from the upper sheet, Ramza's sword swing came out in scattered pieces
+    assert ss.shp_starts('TYPE1') == (84, 255) and ss.shp_starts('TYPE2') == (76, 255)
+    assert len(ss._attack_spr('RAMUZA')) == 512 + 256 * 128
+    assert int((ss.compose(1, '86') > 0).sum()) == 319
+    # event extras on a borrowed body are not the body's person (Goug, event 0A5)
+    goug = [u for u in ss._scene_uses() if u['scenario'] == '0A4' and u['bank'] == 43]
+    assert len(goug) == 5 and all(ss.extra(u) for u in goug)
+
+
+def test_look():
+    # the shipped look is units.sprite as it always was; a knob changes the frames; the
+    # user's look is approved and Claude never replaces it
+    assert ss.look_norm({}) == units.LOOK and ss.look_of('ramza') == units.LOOK
+    base, lit = ss.ti_frame(1, '9')[0], ss.ti_frame(1, '9', dict(light=2))[0]
+    assert (base == ss.ti_frame(1, '9', units.LOOK)[0]).all() and (lit != base).any()
+    assert ss.look_norm({'line': 'false', 'scale': '0.65'}) == dict(units.LOOK, line=False, scale=.65)
+    png, info = ss.look_sheet('ramza', ['9', '86'], sweep='scale', zoom=2)
+    assert png[:4] == b'\x89PNG' and len(info['rows']) == 5
+    ss.set_look('ramza', dict(light=1), by='claude')
+    assert ss.record('ramza')['look']['state'] == 'proposed' and ss.look_of('ramza')['light'] == 1
+    ss.set_look('ramza', dict(contrast=1), by='user')
+    ss.set_look('ramza', dict(light=-2), by='claude')            # refused: approved
+    assert ss.look_of('ramza') == dict(units.LOOK, contrast=1)
+    assert (ss.ti_frame(1, '9')[0] == ss.ti_frame(1, '9', dict(contrast=1))[0]).all()
 
 
 def test_verdicts():

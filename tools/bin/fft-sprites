@@ -14,6 +14,9 @@ games/fft/x/sprite-studio/events.jsonl.
                                            a proposal (the user approves it on the page)
   fft-sprites propose PERSON [--threshold 8]   Claude's arbitration as proposals
   fft-sprites gif PERSON ANIM OUT.gif [--back] [--speed S]   PS1 | TI 1:1 | TI x3, original timing
+  fft-sprites look PERSON [KNOB=V ...] [--poses 9,10|native30] [--sweep KNOB] [--png OUT] [--propose]
+                                           the TI look: print it, render poses under it (a sweep:
+                                           one row per value), measure its bytes, propose it
 """
 import argparse
 import json
@@ -41,6 +44,10 @@ def main():
     s = sub.add_parser('propose'); s.add_argument('person'); s.add_argument('--threshold', type=int, default=8)
     s = sub.add_parser('gif'); s.add_argument('person'); s.add_argument('anim'); s.add_argument('out')
     s.add_argument('--back', action='store_true'); s.add_argument('--speed', type=float, default=1.0)
+    s = sub.add_parser('look'); s.add_argument('person'); s.add_argument('knobs', nargs='*')
+    s.add_argument('--poses', default='native30'); s.add_argument('--sweep'); s.add_argument('--png')
+    s.add_argument('--zoom', type=int, default=3); s.add_argument('--bg', type=int, default=1)
+    s.add_argument('--propose', action='store_true'); s.add_argument('--note')
     a = ap.parse_args()
 
     if a.cmd == 'serve':
@@ -78,6 +85,21 @@ def main():
     elif a.cmd == 'propose':
         for pid, v, note, sub_ in ss.propose(a.person, a.threshold):
             print(pid, v, note)
+    elif a.cmd == 'look':
+        look = dict(ss.look_of(a.person), **dict(k.split('=', 1) for k in a.knobs))
+        look = ss.look_norm(look)
+        pids = ([str(f) for f in ss.units.NATIVE30] if a.poses == 'native30' else a.poses.split(','))
+        print('look', json.dumps({k: v for k, v in look.items() if v != ss.units.LOOK[k]}) or 'shipped',
+              '| in force:', json.dumps(ss.record(a.person).get('look')))
+        if a.png:
+            png, info = ss.look_sheet(a.person, pids, look, sweep=a.sweep, zoom=a.zoom, bg=a.bg)
+            Path(a.png).write_bytes(png)
+            for r in info['rows']:
+                print('  %s cut %d px on %d poses, %d fail' % (
+                    r['look'].get(a.sweep, '') if a.sweep else '', sum(r['cut'].values()), len(r['cut']), len(r['fail'])))
+        print('bytes', json.dumps(ss.look_cost(a.person, pids, look)))
+        if a.propose:
+            ss.set_look(a.person, look, by='claude', note=a.note)
     elif a.cmd == 'gif':
         print(ss.gif(a.person, a.anim, a.out, facing=1 if a.back else 0, speed=a.speed))
 

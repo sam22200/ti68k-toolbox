@@ -11,6 +11,11 @@ Studio's server. JSON in and out, PNG for pictures, stdlib only.
   GET  /api/characters/KEY/ti/POSE.png     the TI pose (16 x 26, LCD greys, alpha)
   GET  /api/thumbs/SHEET.png               a sheet's idle frame
   GET  /api/events?tail=50                 the last events
+  GET  /api/characters/KEY/look            the knobs, the look in force and its record
+  GET  /api/characters/KEY/look.png        many poses under a look: ?poses=9,10&look=JSON
+                                           &sweep=KNOB&zoom=3&bg=0..2; X-Look-Info header (JSON)
+  GET  /api/characters/KEY/look/cost       measured bytes under a look: ?poses=&look=
+  POST /api/characters/KEY/look            {look}: the user's look (approved)
   POST /api/characters/KEY/verdict         {pose, verdict: kept|dropped|null, costume?, note?}
   POST /api/characters/KEY/approve         {pose, costume?}
   POST /api/characters/KEY/notes           {text, pose?, anim?}
@@ -32,13 +37,15 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def send(self, code, body, ctype='application/json'):
+    def send(self, code, body, ctype='application/json', headers=None):
         if not isinstance(body, bytes):
             body = json.dumps(body, ensure_ascii=False, default=list).encode()
         self.send_response(code)
+        for k, v in (headers or {}).items():
+            self.send_header(k, v)
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(body)))
-        self.send_header('Cache-Control', 'max-age=600' if ctype == 'image/png' else 'no-store')
+        self.send_header('Cache-Control', 'max-age=600' if ctype == 'image/png' and not headers else 'no-store')
         self.end_headers()
         self.wfile.write(body)
 
@@ -65,6 +72,22 @@ class Handler(BaseHTTPRequestHandler):
             m = re.fullmatch(r'/api/characters/(\w+)', p)
             if m:
                 return self.send(200, ss.character(m[1]))
+            m = re.fullmatch(r'/api/characters/(\w+)/look(\.png|/cost)?', p)
+            if m:
+                key = m[1]
+                if not m[2]:
+                    lk = ss.look_of(key)
+                    return self.send(200, dict(knobs=ss.LOOK_KNOBS, shipped=ss.units.LOOK, look=lk,
+                                               look_id=ss.look_id(lk), record=ss.record(key).get('look')))
+                pids = [x for x in q.get('poses', [''])[0].split(',') if x]
+                look = json.loads(q['look'][0]) if q.get('look') else None
+                if m[2] == '/cost':
+                    return self.send(200, ss.look_cost(key, pids, look))
+                img, info = ss.look_sheet(key, pids, look, sweep=q.get('sweep', [None])[0] or None,
+                                          zoom=int(q.get('zoom', ['3'])[0]), bg=int(q.get('bg', ['0'])[0]))
+                head = dict(rows=[dict(fail=r['fail'], cut=sum(r['cut'].values()), ncut=len(r['cut']))
+                                  for r in info['rows']])
+                return self.send(200, img, 'image/png', {'X-Look-Info': json.dumps(head)})
             m = re.fullmatch(r'/api/characters/(\w+)/(ps1|ti)/([\w:]+)\.png', p)
             if m:
                 i = ss.person(m[1])['canonical']
@@ -79,6 +102,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, ss.png(a), 'image/png')
             return self.send(404, dict(error='no route'))
         b = self.body()
+        m = re.fullmatch(r'/api/characters/(\w+)/look', p)
+        if m:
+            lk = ss.set_look(m[1], b.get('look') or {}, by='user', note=b.get('note'))
+            return self.send(200, dict(look=lk, look_id=ss.look_id(lk)))
         m = re.fullmatch(r'/api/characters/(\w+)/(verdict|approve|notes)(?:/(\d+))?', p)
         if not m:
             return self.send(404, dict(error='no route'))

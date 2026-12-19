@@ -54,6 +54,11 @@ h2 { margin:0 0 4px; font-size:20px; } h3 { margin:0 0 6px; font-size:14px; colo
 .tabs button { margin-right:4px; }
 a { color:var(--acc); }
 .err { color:#ff8a8a; }
+.knobs { display:flex; gap:10px 16px; flex-wrap:wrap; align-items:flex-end; }
+.knob label { display:block; font-size:12px; color:var(--dim); }
+.knob select { min-width:92px; } .knob.changed select { border-color:var(--prop); }
+#lookwrap { overflow:auto; margin-top:8px; } #lookimg { image-rendering:pixelated; display:block; }
+.lk-busy { opacity:.55; }
 </style>
 </head>
 <body>
@@ -76,7 +81,8 @@ const api = (u, body) => fetch(u, body === undefined ? {} : {method:'POST', head
 const kb = b => b == null ? '—' : (b / 1024).toFixed(1) + ' Ko';
 const sClass = n => n === 0 ? 's0' : n === 1 ? 's1' : n <= 3 ? 's2' : 's4';
 const S = { cat: [], key: null, ch: null, anim: null, facing: 0, pose: null, speed: 1, playing: true,
-            pivot: 'anim', fcat: 'all', fverdict: 'all', dups: false, tab: 'combat', bg: 0, stamp: 0, dupMax: 8 };
+            pivot: 'anim', fcat: 'all', fverdict: 'all', dups: false, tab: 'combat', bg: 0, stamp: 0, dupMax: 8,
+            mode: 'poses', look: null, lset: 'native30', lmax: 48, sweep: '', lbg: 1, lzoom: 3, knobs: null };
 const LCD = ['#d0d6be', '#969e87', '#5a6050', '#1e221c'];
 
 async function loadCat() {
@@ -127,6 +133,8 @@ function render() {
   <div class="row" style="justify-content:space-between">
     <div><h2>${esc(P.name)}</h2>
       <div class="dim">Corps canonique ${esc(ch.sheet.name)} (#${ch.sheet.id}, ${ch.sheet.shp}/${ch.sheet.seq}) · chapitres ${P.chapters.join(', ')}</div>
+      <div class="tabs" style="margin-top:6px"><button data-mode="poses" class="${S.mode === 'poses' ? 'on' : ''}">Poses et animations</button><button data-mode="look" class="${S.mode === 'look' ? 'on' : ''}">Look TI du personnage</button>
+        <span class="small dim">look en vigueur : ${lookState()}</span></div>
       ${ch.costumes.length ? `<div class="small" style="margin-top:4px">Changements d'habit : ${costumes}</div>` : ''}</div>
     <div class="card bar">
       <div><span class="dim small">native30 (livré)</span><br><b>${kb(b.native30)}</b> <span class="dim small">${b.native30_n} poses</span></div>
@@ -137,6 +145,7 @@ function render() {
       <div><span class="dim small">tout</span><br><b>${kb(b.all)}</b> <span class="dim small">${b.all_n} poses</span></div>
     </div>
   </div>
+  ${S.mode === 'look' ? '<div id="look" class="card" style="margin-top:10px"></div>' : `
   <div class="row" style="margin-top:10px">
     <div class="card" id="player"></div>
     <div class="card" style="flex:1;min-width:340px">
@@ -163,9 +172,12 @@ function render() {
     <label class="small">Verdict <select id="fverdict"><option value="all">tous</option><option value="none">à décider</option><option value="proposed">proposés par Claude</option><option value="kept">gardées</option><option value="dropped">abandonnées</option></select></label>
     <label class="small">Chapitre <select id="fchp"><option value="">tous</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
     <label class="small"><input type="checkbox" id="dups" ${S.dups ? 'checked' : ''}> doublons TI (≤ ${S.dupMax} px)</label>
-    <span class="small dim">PS1 = reconstruction (couleurs de la planche, non éclairée) · TI = convertisseur livré (units.sprite), ×3</span>
+    <span class="small dim">PS1 = reconstruction (couleurs de la planche, non éclairée) · TI = convertisseur livré (units.sprite) avec le look du personnage, ×3</span>
   </div>
-  <div id="poses"></div>`;
+  <div id="poses"></div>`}`;
+  document.querySelectorAll('[data-mode]').forEach(e => e.onclick = () => { S.mode = e.dataset.mode; render(); });
+  document.querySelectorAll('[data-cos]').forEach(e => e.onclick = () => verdict(e.dataset.cos, e.dataset.v, true));
+  if (S.mode === 'look') { clearTimeout(timer); drawLook(); return; }
   $('#pivot').value = S.pivot; $('#fcat').value = S.fcat; $('#fverdict').value = S.fverdict;
   $('#pivot').onchange = e => { S.pivot = e.target.value; drawPoses(); };
   $('#fcat').onchange = e => { S.fcat = e.target.value; drawPoses(); };
@@ -174,15 +186,14 @@ function render() {
   $('#fchp').value = S.fchp || ''; $('#fchp').onchange = e => { S.fchp = e.target.value; drawPoses(); };
   document.querySelectorAll('[data-tab]').forEach(e => e.onclick = () => { S.tab = e.dataset.tab; const a = animsOf(S.tab)[0]; if (a && !animsOf(S.tab).find(x => x.key === S.anim)) S.anim = a.key; render(); });
   document.querySelectorAll('.an').forEach(e => e.onclick = () => { S.anim = e.dataset.a; S.facing = 0; render(); });
-  document.querySelectorAll('[data-cos]').forEach(e => e.onclick = () => verdict(e.dataset.cos, e.dataset.v, true));
   drawPlayer(); drawDetail(); drawPoses();
 }
 
 // ---------------------------------------------------------------- the player
 const IMG = {};
 function img(kind, pose, box) {
-  const k = kind + pose + (box || '');
-  if (!IMG[k]) { IMG[k] = new Image(); IMG[k].src = `/api/characters/${S.key}/${kind}/${pose}.png${box ? '?box=' + box : ''}`; }
+  const l = kind === 'ti' ? S.ch.look_id : '', k = kind + pose + (box || '') + l;
+  if (!IMG[k]) { IMG[k] = new Image(); IMG[k].src = `/api/characters/${S.key}/${kind}/${pose}.png${box ? '?box=' + box : '?l=' + l}`; }
   return IMG[k];
 }
 let timer = null, step = 0;
@@ -284,7 +295,7 @@ function poseCard(q) {
   const v = q.verdict, a = S.ch;
   return `<div class="pose ${q.pose === S.pose ? 'sel' : ''} ${v ? 'k-' + v.value : ''}" data-p="${q.pose}">
     <div class="pics"><img loading="lazy" src="/api/characters/${S.key}/ps1/${q.pose}.png?box=auto" class="ps1c" width="40" height="80" onload="const k=Math.min(2,84/this.naturalHeight,92/this.naturalWidth);this.width=this.naturalWidth*k;this.height=this.naturalHeight*k">
-      <img loading="lazy" src="/api/characters/${S.key}/ti/${q.pose}.png" width="48" height="78" style="background:${LCD[S.bg]}"></div>
+      <img loading="lazy" src="/api/characters/${S.key}/ti/${q.pose}.png?l=${a.look_id}" width="48" height="78" style="background:${LCD[S.bg]}"></div>
     <div><span class="id">${q.pose}</span> <span class="dim small">${q.bytes ? q.bytes + ' o' : ''}</span></div>
     <div>${q.native30 ? '<span class="badge b-native">native30</span>' : ''}${q.evtchr ? '<span class="badge b-evt">EVTCHR</span>' : ''}
       ${q.combat ? `<span class="badge" title="${esc(q.actions.join(' · '))}">combat ${q.actions.length}</span>` : ''}
@@ -325,6 +336,85 @@ function drawDetail() {
   document.querySelectorAll('[data-sel]').forEach(e => e.onclick = ev => { ev.preventDefault(); selectPose(e.dataset.sel); });
   document.querySelectorAll('[data-an]').forEach(e => e.onclick = ev => { ev.preventDefault(); S.anim = e.dataset.an;
     const a = S.ch.anims.find(x => x.key === S.anim); if (a) S.tab = a.actions.length || !a.scenes.length ? 'combat' : 'scene'; render(); });
+}
+
+// ---------------------------------------------------------------- the look (per character)
+function lookState() {
+  const r = S.ch.look_record;
+  if (!r) return 'celui du jeu livré';
+  const d = Object.entries(r.value).map(([k, v]) => k + '=' + v).join(', ') || 'celui du jeu livré';
+  return `${esc(d)} (${r.state === 'approved' ? 'approuvé' : 'proposé par ' + (r.by === 'claude' ? 'Claude' : r.by)})`;
+}
+function lookPoses() {
+  const P = S.ch.poses, v = q => q.verdict && q.verdict.value;
+  const pick = {
+    native30: P.filter(q => q.native30),
+    combat: P.filter(q => q.combat),
+    scene: P.filter(q => q.scene && !q.combat),
+    plan: P.filter(q => v(q) !== 'dropped'),
+    anim: (() => { const a = S.ch.anims.find(x => x.key === S.anim); const s = new Set(a ? a.poses : []); return P.filter(q => s.has(q.pose)); })(),
+    all: P,
+  }[S.lset] || P;
+  return pick.filter(q => !q.warn || !q.warn.startsWith('frame')).slice(0, S.lmax).map(q => q.pose);
+}
+let lookTimer = null, lookSeq = 0;
+async function drawLook() {
+  if (!S.knobs) S.knobs = await api(`/api/characters/${S.key}/look`);
+  if (!S.look || S.lookFor !== S.key) { S.look = {...S.ch.look}; S.lookFor = S.key; }
+  const K = S.knobs, sh = K.shipped, poses = lookPoses();
+  const opt = (k, v, i) => `<option value="${i}" ${String(S.look[k.key]) === String(v) ? 'selected' : ''}>${esc((k.names || k.values)[i])}${String(v) === String(sh[k.key]) ? ' (livré)' : ''}</option>`;
+  const changed = K.knobs.filter(k => String(S.look[k.key]) !== String(S.ch.look[k.key])).length;
+  $('#look').innerHTML = `
+    <h3>Look TI de ${esc(S.ch.person.name)} : un réglage redessine toutes les poses</h3>
+    <div class="knobs">${K.knobs.map(k => `<div class="knob ${String(S.look[k.key]) !== String(sh[k.key]) ? 'changed' : ''}" title="${esc(k.help)}">
+      <label>${esc(k.label)}</label><select data-k="${k.key}">${k.values.map((v, i) => opt(k, v, i)).join('')}</select></div>`).join('')}</div>
+    <div class="knobs" style="margin-top:10px">
+      <div class="knob"><label>Poses montrées</label><select id="lset">
+        <option value="native30">native30 (combat livré)</option><option value="combat">toutes celles de combat</option>
+        <option value="scene">celles des scènes</option><option value="plan">gardées + à décider</option>
+        <option value="anim">l'animation choisie</option><option value="all">toutes</option></select></div>
+      <div class="knob"><label>Au plus</label><select id="lmax"><option>16</option><option>24</option><option>48</option><option>96</option></select></div>
+      <div class="knob"><label>Balayage (une ligne par valeur)</label><select id="sweep"><option value="">aucun</option>${K.knobs.map(k => `<option value="${k.key}">${esc(k.label)}</option>`).join('')}</select></div>
+      <div class="knob"><label>Fond TI</label><select id="lbg"><option value="0">blanc</option><option value="1">gris clair</option><option value="2">gris foncé</option></select></div>
+      <div class="knob"><label>Zoom</label><select id="lzoom"><option value="2">×2</option><option value="3">×3</option><option value="4">×4</option></select></div>
+      <div class="knob"><button id="lsave" ${changed ? '' : 'disabled'}>Enregistrer ce look pour ${esc(S.ch.person.name)}</button>
+        <button id="lreset">Revenir au look livré</button> <button id="lcost">Mesurer les Ko</button></div>
+    </div>
+    <div class="small dim" style="margin-top:6px">${poses.length} poses · le look en vigueur s'applique partout dans le Studio (images TI, doublons, Ko). En vigueur : ${lookState()}</div>
+    <div id="linfo" class="small" style="margin-top:4px"></div>
+    <div id="lookwrap"><img id="lookimg"></div>`;
+  $('#lset').value = S.lset; $('#lmax').value = S.lmax; $('#sweep').value = S.sweep; $('#lbg').value = S.lbg; $('#lzoom').value = S.lzoom;
+  document.querySelectorAll('[data-k]').forEach(e => e.onchange = () => {
+    const k = K.knobs.find(x => x.key === e.dataset.k); S.look[k.key] = k.values[+e.value]; drawLook(); });
+  $('#lset').onchange = e => { S.lset = e.target.value; drawLook(); };
+  $('#lmax').onchange = e => { S.lmax = +e.target.value; drawLook(); };
+  $('#sweep').onchange = e => { S.sweep = e.target.value; drawLook(); };
+  $('#lbg').onchange = e => { S.lbg = +e.target.value; drawLook(); };
+  $('#lzoom').onchange = e => { S.lzoom = +e.target.value; drawLook(); };
+  $('#lreset').onclick = () => { S.look = {...sh}; drawLook(); };
+  $('#lsave').onclick = async () => { await api(`/api/characters/${S.key}/look`, {look: S.look}); S.lookFor = null; await open(S.key); };
+  $('#lcost').onclick = async () => {
+    $('#lcost').textContent = 'mesure…';
+    const c = await api(`/api/characters/${S.key}/look/cost?poses=${poses.join(',')}&look=${encodeURIComponent(JSON.stringify(S.look))}`);
+    $('#lcost').textContent = 'Mesurer les Ko';
+    $('#linfo').innerHTML = `Ces ${c.poses} poses : <b>${kb(c.bytes)}</b> avec ce look, ${kb(c.shipped)} avec le look livré (LZSA1 mesuré, miroirs mis en commun)${c.failed ? ` · ${c.failed} impossibles` : ''}`;
+  };
+  clearTimeout(lookTimer);
+  lookTimer = setTimeout(async () => {
+    const seq = ++lookSeq, im = $('#lookimg'); if (!im) return;
+    im.classList.add('lk-busy');
+    const r = await fetch(`/api/characters/${S.key}/look.png?poses=${poses.join(',')}&look=${encodeURIComponent(JSON.stringify(S.look))}&sweep=${S.sweep}&zoom=${S.lzoom}&bg=${S.lbg}`);
+    if (seq !== lookSeq || !$('#lookimg')) return;
+    if (!r.ok) { $('#linfo').innerHTML = `<span class="err">${esc((await r.json()).error)}</span>`; return; }
+    const info = JSON.parse(r.headers.get('X-Look-Info') || '{"rows":[]}');
+    const url = URL.createObjectURL(await r.blob());
+    const el = $('#lookimg'); el.onload = () => { URL.revokeObjectURL(url); el.classList.remove('lk-busy'); }; el.src = url;
+    const k = K.knobs.find(x => x.key === S.sweep);
+    $('#linfo').innerHTML = info.rows.map((row, n) => {
+      const nf = Object.keys(row.fail).length;
+      return `${k ? esc((k.names || k.values)[n]) + ' : ' : ''}${row.ncut ? `${row.cut} px source coupés sur ${row.ncut} poses` : 'rien de coupé'}${nf ? ` · <span class="err">${nf} impossibles (${esc(Object.values(row.fail)[0])})</span>` : ''}`;
+    }).join(' · ');
+  }, 200);
 }
 
 async function verdict(pose, v, costume) {
