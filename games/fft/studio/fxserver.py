@@ -9,6 +9,9 @@
   GET  /api/jobs/ID                     a job's state
   POST /api/effects/ID/film             -> {job}: both sides filmed again
   POST /api/3ds/push                    {ids?, host?} -> {job}: list and films to the console
+  GET  /api/batch                       the batch's progress (batch.json) and its log's tail
+  POST /api/batch                       {retry?} -> {job}: every stageable asset filmed (E2)
+  GET  /api/groups                      the measured look-alike groups (groups.json)
 """
 import json
 import re
@@ -39,6 +42,21 @@ def job(fn, *args, **kw):
             JOBS[jid].update(state='failed', error='%s: %s' % (type(e).__name__, e))
     threading.Thread(target=run, daemon=True).start()
     return JOBS[jid]
+
+
+def batch_state():
+    """batch.json (written by fxstudio.batch, from this server or the CLI) and the log."""
+    import time
+    f = F.OUT / 'batch.json'
+    try:
+        st = json.loads(f.read_text()) if f.exists() else {}
+    except ValueError:                   # written at this very moment
+        st = {}
+    st['running'] = bool(st) and st.get('current') is not None and time.time() - f.stat().st_mtime < 900
+    log = F.OUT / 'batch.log'
+    st['log'] = [l for l in log.read_text(errors='replace').splitlines()
+                 if 'LUT' not in l and 'sub-par' not in l][-6:] if log.exists() else []
+    return st
 
 
 def thumb(key):
@@ -92,6 +110,10 @@ class Handler(BaseHTTPRequestHandler):
                 f = thumb(m[1]) if m[2] == 'thumb.png' else F.film_dir(m[1]) / m[2]
                 ctype = 'image/gif' if m[2].endswith('gif') else 'image/png'
                 return self.send(200, f.read_bytes(), ctype) if f.exists() else self.send(404, dict(error='not filmed'))
+            if p == '/api/batch':
+                return self.send(200, batch_state())
+            if p == '/api/groups':
+                return self.send(200, F.groups())
             m = re.fullmatch(r'/api/jobs/(\w+)', p)
             if m:
                 return self.send(200 if m[1] in JOBS else 404, JOBS.get(m[1], {}))
@@ -103,6 +125,15 @@ class Handler(BaseHTTPRequestHandler):
                 with FILM_LOCK:
                     return F.film(key)
             return self.send(200, job(run))
+        if p == '/api/batch':
+            if batch_state()['running']:
+                return self.send(409, dict(error='un lot tourne déjà'))
+
+            def run_batch(retry=bool(b.get('retry'))):
+                with FILM_LOCK:
+                    with open(F.OUT / 'batch.log', 'a') as log:
+                        return F.batch(retry=retry, log=lambda m: print(m, file=log, flush=True))
+            return self.send(200, job(run_batch))
         if p == '/api/3ds/push':
             return self.send(200, job(F.push_3ds, b.get('ids'), b.get('host')))
         return self.send(404, dict(error='no route ' + p))

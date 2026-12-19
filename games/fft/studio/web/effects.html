@@ -51,6 +51,12 @@ table.kv td { padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-a
 table.kv td:first-child { color: var(--muted); width: 32%; }
 .reuse { margin-top: 10px; }
 .reuse div { padding: 6px 8px; border-radius: 8px; background: var(--bg2); margin-top: 5px; font-size: 13px; }
+.group { background: var(--glass); border: 1px solid var(--line); border-radius: 12px; padding: 9px; }
+.group .members { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.group .m { width: 92px; cursor: pointer; font-size: 11px; color: var(--muted); }
+.group .m .thumb { width: 92px; height: 70px; }
+.group .m.rep .thumb { box-shadow: 0 0 0 2px var(--green); }
+.parts { color: var(--muted); font-size: 11px; }
 .note { color: var(--muted); font-size: 12px; margin-top: 10px; }
 a { color: var(--accent2); }
 #toast { position: fixed; bottom: 16px; right: 16px; background: var(--glass); border: 1px solid var(--line2); padding: 9px 14px; border-radius: 10px; display: none; }
@@ -60,11 +66,14 @@ a { color: var(--accent2); }
 <header>
   <h1>Studio effets</h1>
   <span class="stat" id="sum"></span>
+  <span style="flex:1"></span>
+  <span class="stat" id="batch"></span>
+  <button class="btn" id="batchgo">🎬 Tout filmer</button>
 </header>
 <div class="bar">
   <div class="seg" id="tiers"></div>
   <select id="cat"><option value="">Toutes catégories</option></select>
-  <div class="seg" id="only"><button data-v="" class="on">Tous</button><button data-v="film">Filmés</button><button data-v="reuse">Partage proposé</button></div>
+  <div class="seg" id="only"><button data-v="" class="on">Tous</button><button data-v="film">Filmés</button><button data-v="reuse">Partage proposé</button><button data-v="groups">Groupes mesurés</button><button data-v="fail">À revoir</button></div>
   <span style="flex:1"></span>
   <button class="btn" id="push">📱 Envoyer à la 3DS</button>
 </div>
@@ -94,12 +103,26 @@ async function load() {
   if (sel) show(sel);
 }
 
+const bad = r => r.film_error || (r.film && (r.film.ti_error || r.film.cast_seen === false));
 function rows() {
   return D.rows.filter(r => (tier == 'all' || r.tier == tier) && (!$('#cat').value || r.category == $('#cat').value)
-    && (!only || (only == 'film' ? r.film : r.reuse.length)));
+    && (!only || (only == 'film' ? r.film : only == 'fail' ? bad(r) || (!r.staging && !r.duplicate_of) : r.reuse.length)));
+}
+
+async function renderGroups() {
+  const G = await (await fetch('/api/groups')).json();
+  const th = id => `<div class="thumb" style="background-image:url('/api/effects/${id}/thumb.png')"></div>`;
+  $('#list').innerHTML = `<div class="sub">${G.filmed} effets comparés sur leur image décodée (l'effet seul sur fond noir, tel que les données du disque le dessinent) :
+    silhouette ${G.weights.shape}, couleurs ${G.weights.colour}, taille ${G.weights.size}, durée ${G.weights.length}, rythme ${G.weights.rhythm}.
+    Groupés à ≥ ${G.threshold}. En vert : le représentant (livré, sinon la plus petite banque).</div>`
+    + (G.groups.map(g => `<div class="group"><b>${esc(g.label)}</b> <span class="sub">· ${g.members.length} effets · ~${ko(g.saving)} évités si une banque sert tout le groupe</span>
+      <div class="members">${g.members.map(m => `<div class="m ${m.id == g.rep ? 'rep' : ''}" data-go="${m.id}">${th(m.id)}${esc(m.name)}<br>${m.id == g.rep ? 'représentant' : 'ressemblance ' + m.score.toFixed(2)}</div>`).join('')}</div></div>`).join('')
+      || '<div class="empty">Aucun groupe à ce seuil.</div>');
+  for (const a of $('#list').querySelectorAll('[data-go]')) a.onclick = () => show(a.dataset.go);
 }
 
 function render() {
+  if (only == 'groups') return renderGroups();
   let html = '', last = null;
   for (const r of rows()) {
     if (r.tier != last) { html += `<div class="tier">${D.tiers[r.tier]}</div>`; last = r.tier; }
@@ -111,7 +134,8 @@ function render() {
       <div><div class="name">${esc(r.name)} <span class="sub">${r.id}</span></div>
         <div><span class="pill">${esc(r.category_label)}</span>${r.kind ? `<span class="pill">${r.kind}</span>` : ''}
         ${r.shipped ? '<span class="pill ship">livré</span>' : ''}${r.film ? '<span class="pill film">filmé</span>' : ''}
-        ${r.reuse.length ? '<span class="pill warn">partage ?</span>' : ''}${r.duplicate_of ? `<span class="pill warn">= ${r.duplicate_of}</span>` : ''}</div>
+        ${r.reuse.length ? '<span class="pill warn">partage ?</span>' : ''}${r.group && r.group.rep != r.id ? `<span class="pill warn">≈ ${r.group.rep}</span>` : ''}
+        ${bad(r) ? '<span class="pill warn">à revoir</span>' : ''}${r.duplicate_of ? `<span class="pill warn">= ${r.duplicate_of}</span>` : ''}</div>
         <div class="sub">${esc(r.plays.slice(0, 5).join(', '))}</div></div>
       <div class="size">${size}</div></div>`;
   }
@@ -121,7 +145,7 @@ function render() {
 function show(id) {
   sel = id; render();
   const r = D.rows.find(x => x.id == id);
-  const f = r.film, st = r.staging, tr = r.triage;
+  const f = r.film, st = (r.film && r.film.staging) || r.staging, tr = r.triage;
   const kv = [
     ['Plan V3', `${D.tiers[r.tier]} n° ${r.n}` + (r.units ? ` · ${r.units} unités du chapitre I` : '')],
     ['Fichier', r.effect != null ? `EFFECT/E${String(r.effect).padStart(3, '0')}.BIN · ${r.kind}` : 'non résolu'],
@@ -129,8 +153,14 @@ function show(id) {
     ['Plan : aussi', r.also.join(', ') || '—'],
     ['Taille', r.size ? `${r.size} o livrés (${r.shipped.images} img / ${r.shipped.ticks} ticks)` : f ? `${f.bytes} o candidat (${f.variant})` : `~${D.rate} o au taux du plan`],
     ['Majorant', tr ? `${tr.peak?.toLocaleString('fr')} cycles/image (tous calques), ${tr.frames} images` : '—'],
-    ['Film', f ? `PS1 ${f.ps1_s} s · TI ${f.ti_s} s, ${f.images} images à ${f.fps_ti} fps` + (f.args.length ? ` · <code>${esc(f.args.join(' '))}</code>` : '') : '—'],
-    ['Mise en scène', st ? `${st.set_name} (0x${st.set.toString(16)}) n° ${st.index}, Ramza à Gariland` : 'monstre : un lanceur monstre (E2)'],
+    ['Film', f ? `PS1 ${f.ps1_s} s · ` + (f.ti_error ? `TI : ${esc(f.ti_error)}` : `TI ${f.ti_s} s, ${f.images} images à ${f.fps_ti} fps`)
+      + (f.args.length ? ` · <code>${esc(f.args.join(' '))}</code>` : '') + (f.cast_seen === false ? ' · <b style="color:var(--orange)">sort non vu : ni assombrissement ni mouvement</b>' : '')
+      : r.film_error ? `<b style="color:var(--orange)">échec</b> : ${esc(r.film_error)}` : '—'],
+    ['Mise en scène', st ? `${esc(st.set_name)} (0x${st.set.toString(16)}) n° ${st.index}, Ramza à Gariland`
+      + (st.how == 'monstre' ? ' — technique de monstre : le set de monstre 0xB3 reçoit cette technique en case 0, en RAM' : '')
+      + (st.pokes.length && st.how != 'monstre' || st.pokes.length > 2 ? ' — portée élargie à 4 en RAM' : '') + (st.aim === '' ? ' — sur soi' : '') : 'impossible (pas d\'aptitude à lancer)'],
+    ['Groupe mesuré', r.group ? `avec <a href="#" data-go="${r.group.rep}">${esc(r.group.label)}</a> (${r.group.size} effets${r.group.rep != r.id ? ', ressemblance ' + r.group.score.toFixed(2) : ', représentant'})` : '—'],
+    ['Les plus proches', r.near.length ? r.near.map(n => `<a href="#" data-go="${n.id}">${esc(n.name)}</a> ${n.score.toFixed(2)}`).join(' · ') : '—'],
     ['Pourquoi', esc(r.why || r.note || '—')],
   ];
   $('#detail').innerHTML = `<h2>${esc(r.name)}</h2>
@@ -139,7 +169,7 @@ function show(id) {
           <div class="sub">Gauche : l'original filmé dans une vraie bataille (Gariland). Droite : le moteur TI qui dessine la banque sur la même carte (carrier battle-fx, plateau en duel). Même horloge, x1.</div>`
         : `<div class="empty">Pas encore filmé.${st && r.effect != null ? '' : ' (lanceur monstre ou programme natif : jalon E2/E4)'}</div>`}
     <table class="kv">${kv.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table>
-    ${r.reuse.length ? `<div class="reuse"><b>Partage proposé</b>${r.reuse.map(x => `<div>avec <a href="#" data-go="${x.other}">${esc(x.name)}</a> — ${esc(x.why)}</div>`).join('')}</div>` : ''}
+    ${r.reuse.length ? `<div class="reuse"><b>Partage proposé</b>${r.reuse.map(x => `<div>avec <a href="#" data-go="${x.other}">${esc(x.name)}</a> — ${esc(x.why)}${x.score != null ? ` <span class="pill ${x.score >= 0.8 ? 'film' : ''}">mesuré ${x.score.toFixed(2)}</span>` : ''}</div>`).join('')}</div>` : ''}
     <div style="margin-top:12px;display:flex;gap:8px">
       <button class="btn primary" id="film" ${st && r.effect != null && !(r.shipped && r.shipped.kind != 'bank') ? '' : 'disabled'}>${f ? 'Refilmer' : 'Filmer'} PS1 + TI</button>
       <button class="btn" id="push1" ${f ? '' : 'disabled'}>📱 Celui-ci sur la 3DS</button></div>
@@ -165,6 +195,18 @@ $('#tiers').onclick = e => { if (e.target.dataset.v) { tier = e.target.dataset.v
 $('#only').onclick = e => { if (e.target.dataset.v != null) { only = e.target.dataset.v; for (const b of $('#only').children) b.classList.toggle('on', b == e.target); render(); } };
 $('#cat').onchange = render;
 $('#push').onclick = () => run('/api/3ds/push', {}, 'Envoi de la liste et des films à la 3DS…');
+$('#batchgo').onclick = () => run('/api/batch', {retry: true}, 'Lot lancé : tous les effets restants (~1 min chacun)…');
+let lastDone = -1;
+async function poll() {
+  const b = await (await fetch('/api/batch')).json();
+  const n = (b.done || []).length, nf = Object.keys(b.failed || {}).length;
+  $('#batch').innerHTML = b.total == null ? '' : (b.running ? `Lot : <b>${n + nf}/${b.total}</b> · en cours <b>${b.current}</b>` : `Dernier lot : <b>${n}</b> filmés`)
+    + (nf ? ` · <b>${nf}</b> échecs` : '');
+  $('#batchgo').disabled = !!b.running;
+  if (n != lastDone && lastDone >= 0) load();
+  lastDone = n;
+}
+setInterval(poll, 5000); poll();
 load();
 </script>
 </body>
