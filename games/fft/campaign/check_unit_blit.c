@@ -18,6 +18,7 @@ typedef struct {
 } Cover;
 static u16 planes[2][RT_DRAW_BYTES/2],expected[2][RT_DRAW_BYTES/2],picture[4*UNIT_SH];
 void *rt_light=planes[0],*rt_dark=planes[1];
+#include "../scene_asm.inc"                 // blit_rows (and the 68000 kernels)
 #include "../unit_blit.inc"
 static u32 checks,failures,digest=17;
 static void check(u16 ok){checks++;if(!ok)failures++;digest=(digest<<1|digest>>31)^ok;}
