@@ -309,7 +309,7 @@ function drawDetail() {
     <div class="small" style="margin-top:6px"><b>Animations :</b> ${q.anims.map(k => `<a href="#" data-an="${k}">${k}</a>`).join(', ')}</div>
     ${q.actions.length ? `<div class="small"><b>Actions de combat :</b> ${esc(q.actions.join(' · '))}</div>` : ''}
     ${q.scenes.length ? `<div class="small"><b>Scènes (${q.n_scenes}, ${q.appear} apparitions) :</b><br>${q.scenes.map(s =>
-      `ch. ${s.chapter} · <a href="${esc(s.link || `http://${location.hostname}:8093/#${s.scenario.toLowerCase()}`)}" target="_blank" title="ouvrir dans le Studio des scènes">scénario ${s.scenario}</a> · ${esc(s.map_name || '')} · ${s.kind === 'battle' ? 'avant/après combat' : 'scène'} · év. ${s.events.join(',')} · ${s.count}×`).join('<br>')}</div>` : ''}`
+      `ch. ${s.chapter} · <a href="${esc(s.link || `http://${location.hostname}:8093/?scene=${s.scenario.toLowerCase()}`)}" target="_blank" title="ouvrir dans le Studio des scènes">scénario ${s.scenario}</a> · ${esc(s.map_name || '')} · ${s.kind === 'battle' ? 'avant/après combat' : 'scène'} · év. ${s.events.join(',')} · ${s.count}×`).join('<br>')}</div>` : ''}`
     : `<h3>Notes du personnage</h3>`;
   $('#detail').innerHTML = head + `
     <div style="margin-top:8px"><textarea id="nt" rows="2" style="width:100%" placeholder="Note ${q ? 'sur la pose ' + q.pose : 'sur le personnage'}…"></textarea>

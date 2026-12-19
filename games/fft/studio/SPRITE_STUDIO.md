@@ -115,7 +115,7 @@ the 3DS. With the map and scene rippers it should let everything be ripped.
 | **S1** | **By character: battle and scene poses animated, PS1 vs TI, uses, costs, arbitration (web)** | done 2026-12-19, below |
 | S2 | Every person opens: the human sheets are there; creatures and monsters (CYOKO, MON, OTHER, ARUTE, KANZEN, RUKA) need the `other_actors` / `monster_body_assets` converters behind the same API; global pivots across characters (all scene-unique poses of Chapter I, with their kilobytes) | every catalogue entry opens and plays; a converter failure shows with its reason |
 | S3 | The 3DS sub-menu "Studio sprites" (ti3ds), separate from the map Studio's: PS1 top, TI bottom, same player, verdicts and notes synced both ways | a verdict on the console shows on the web page within 2 s and the reverse; bridge test in memory |
-| S4 | Scene poses in context: a scene's gesture sequence (consecutive UnitAnim ops of one unit, with the event's waits) played as one animation; deep link to the Scene Studio once it has one; EvtchrPalette CLUT swaps; the 77 Chapter I frames wider than 16 TI px with options (two records, crop, rescale) | each scene pose plays in its scene's order; the link opens the scene |
+| S4 | Scene poses in context: a scene's gesture sequence (consecutive UnitAnim ops of one unit, with the event's waits) played as one animation; each line linked to its moment in the Scene Studio (`?scene=SSS&t=<ps1>`, the picture from its `/api/scenes/SSS` timeline); EvtchrPalette CLUT swaps; the 77 Chapter I frames wider than 16 TI px with options (two records, crop, rescale) | each scene pose plays in its scene's order; the link opens the scene |
 | S5 | Bank and budget: kept set per chapter charged to `campaign/budget_ledger.json` as measured; substitutions (a dropped pose replaced by its representative) written where scenes need them | `budget_ledger.py --check` green with the kept set |
 | S6 | Ship: the kept set becomes the chapter's actor frames through `common_actors` (descriptor committed, frames rebuilt by `make from-iso`), try-in-game on ti3ds-pc | a kept pose plays in a battle or scene on ti3ds-pc |
 | S7 | Per-pose TI tuning as decisions (scale, crop, face rule, grey thresholds), previewed live | a tuned pose rebuilds byte for byte from its record |
@@ -132,7 +132,7 @@ the 3DS. With the map and scene rippers it should let everything be ripped.
 - **The player**: PS1 x2 | TI 1:1 | TI x3 on one clock, original waits at 60 ticks/s,
   pause, step, facing, speed, the TI background (four LCD greys).
 - **The poses**: per pose its PS1 and TI pictures, native30 or not, EVTCHR or not, battle
-  actions, scenes (count, appearances, list with links), measured bytes, the nearest pose on
+  actions, scenes (count, appearances, list with links to the Scene Studio, `http://<host>:8093/?scene=<scenario>`), measured bytes, the nearest pose on
   the TI (pixels, mirror counted), converter warnings, the verdict; pivots by animation,
   category, number of scenes, verdict, TI duplicates; filters by category, verdict, chapter.
 - **Budget** per character: native30, kept, undecided, "if the verdicts are followed",

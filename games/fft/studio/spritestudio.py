@@ -734,7 +734,7 @@ def _scene_uses():
     return _c['uses']
 
 
-SCENE_STUDIO = os.environ.get('FFT_SCENE_STUDIO_URL', '')   # e.g. http://host:port/#scene/{scenario}
+SCENE_STUDIO = os.environ.get('FFT_SCENE_STUDIO_URL', '')   # overrides the page's link; the Scene Studio's own: http://host:8093/?scene={scenario} (lowercase hex)
 
 
 def _scene_link(u):
