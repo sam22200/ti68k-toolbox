@@ -107,9 +107,10 @@ assert scene_picture.in_force(dict(state='proposed', value=1, previous=dict(valu
 # the gates before a scene rip: the view approved (not a default), each person's look and
 # each pose's verdict approved in the Sprite Studio (a fake one here: no disc)
 import types  # noqa: E402
+sys.modules['spritestudio'] = None                 # absent: its two gates are unavailable
 g = sc.gates('01c')
+assert 'unavailable' in g['characters'] and not g['ready']
 assert not g['view']['ok'] and g['view']['missing'] == ['view', 'trim', 'frame'], g['view']
-assert 'unavailable' in g['characters'] or 'spritestudio' in sys.modules
 ss = types.ModuleType('spritestudio')
 uses = [dict(scenario='01C', sheet=7, source='sheet', anim=2, bank=None, event='01c', units=[7], clut=None),
         dict(scenario='01c', sheet=7, source='evtchr', anim=501, bank=6, event='01d', units=[7], clut=None),
@@ -121,8 +122,8 @@ recs = dict(algus=dict(look=dict(state='approved'), poses={'7': dict(verdict=dic
             alma=dict(poses={}))
 ss._scene_uses = lambda: uses
 ss.extra = lambda u: min(u['units']) >= 0x80 and u['clut'] is not None
-ss._owner = {7: 'algus', 48: 'alma'}.get
-ss.person = lambda k: dict(canonical={'algus': 7, 'alma': 48}[k], name=k.title())
+ss._owner = {7: 'algus', 48: 'alma', 59: 'boco'}.get
+ss.person = lambda k: dict(canonical={'algus': 7, 'alma': 48, 'boco': 59}[k], name=k.title(), opens=k != 'boco')
 ss.anims = lambda i: [dict(id=2, facings=[dict(steps=[dict(frame=7), dict(frame=8)]), dict(steps=[dict(frame=7)])])]
 ss.timeline = lambda name, idx: dict(steps=[dict(frame=210 + idx)])
 ss.pose_id = lambda f, bank=None: str(f) if bank is None or f < 0xd2 else 'E%d:%d' % (bank, f)
@@ -142,7 +143,13 @@ uses.pop(2)                                      # Alma's gesture of unknown ban
 uses[1:1] = [dict(scenario='01c', sheet=48, source='sheet', anim=2, bank=None, event='01c', units=[48], clut=None)]
 recs['alma']['poses'] = {p: dict(verdict=dict(value='kept', state='approved')) for p in ('7', '8')}
 assert sc.gates('01c')['ready']
+# a battle's view is its battle map, approved in the map Studio (Orbonne, 56: shipped); a
+# use with no sheet is a missing character, not a crash
+uses.append(dict(scenario='003', sheet=None, source='sheet', anim=2, bank=None, event='003', units=[3], clut=None))
+g = sc.gates('003')
+assert g['view'] == dict(ok=True, missing=[], battle_map='shipped')
+assert [(c['person'], c['ok']) for c in g['characters']['items']] == [(None, False)]
+uses.append(dict(scenario='003', sheet=59, source='sheet', anim=2, bank=None, event='003', units=[4], clut=None))
+assert [(c['person'], c['ok']) for c in sc.gates('003')['characters']['items']] == [(None, False), ('boco', False)]
 del sys.modules['spritestudio']
-# a battle's view is its battle map, approved in the map Studio (Orbonne, 56: shipped)
-assert sc.gates('003')['view'] == dict(ok=True, missing=[], battle_map='shipped')
 print('scenes: records, decisions, notes, timeline, trim, rip and gates: OK')

@@ -484,10 +484,14 @@ def _scene_poses(ss, sid):
     for u in ss._scene_uses():
         if u['scenario'].lower() != sid or ss.extra(u):
             continue
-        key = ss._owner(u['sheet'])
-        e = out.setdefault(key, dict(sheet=u['sheet'], poses=set(), unknown=[]))
+        key = ss._owner(u['sheet']) if u.get('sheet') is not None else None
+        e = out.setdefault(key if key is not None else ('?', u.get('sheet')),
+                           dict(sheet=u.get('sheet'), poses=set(), unknown=[]))
         if key is None:
             e['unknown'].append(u)
+            continue
+        if not ss.person(key).get('opens', True):  # a body the Sprite Studio does not open yet
+            e['closed'] = True
             continue
         if u['source'] == 'sheet':
             i = ss.person(key)['canonical']
@@ -500,7 +504,7 @@ def _scene_poses(ss, sid):
             tl = ss.timeline('E%d' % u['bank'], u['anim'] - (500 if u['anim'] < 600 else 600))
             e['poses'] |= {ss.pose_id(st['frame'], u['bank']) for st in tl['steps']}
         if not e['poses'] and not e['unknown']:
-            e['unknown'].append(u)
+            e['unknown'].append(u)                  # an animation with no frame
     return out
 
 
@@ -532,9 +536,13 @@ def gates(sid):
                     poses=dict(ok=False, unavailable=why), ready=False, sprites=SPRITE_STUDIO_PORT)
     chars, poses = [], []
     for key, e in sorted(_scene_poses(ss, sid).items(), key=lambda kv: str(kv[0])):
-        if key is None:
+        if not isinstance(key, str):
             chars.append(dict(person=None, sheet=e['sheet'], ok=False,
-                              why='feuille %d inconnue du Studio de sprites' % e['sheet']))
+                              why='feuille %s inconnue du Studio de sprites' % e['sheet']))
+            continue
+        if e.get('closed'):
+            chars.append(dict(person=key, name=ss.person(key)['name'], sheet=e['sheet'], ok=False,
+                              why='corps pas encore ouvert dans le Studio de sprites (non humain)'))
             continue
         rec = ss.record(key)
         look = rec.get('look') or {}

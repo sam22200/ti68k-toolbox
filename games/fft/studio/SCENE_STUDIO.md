@@ -94,14 +94,15 @@ exit 1 while one is missing; the bar above every tab of the page):
 - characters: the persons of the scene are the Sprite Studio's census of the scenario's
   event scripts (`scene_poses.uses`: every UnitAnim, WalkToAnim, UnitAnimRotate; event
   extras on a borrowed body left out, as that Studio does), each with its **look approved**
-  in its record (`manifest/sprites/<person>.json`); a sheet the Sprite Studio does not know
-  is missing;
+  in its record (`manifest/sprites/<person>.json`); a sheet the Sprite Studio does not know,
+  a use with no sheet and a body it does not open yet (non-human: chocobo...) are missing;
 - poses: each pose those animations show (battle SEQ frames of the person's canonical
   body, or `E<bank>:<frame>` of an EVTCHR bank) with a verdict, kept or dropped,
   **approved** there; a gesture whose EVTCHR bank is unknown is missing.
-Until `feat/fft-sprite-studio` is merged the two Sprite Studio gates say "unavailable"
-(checked on a throwaway merge of both branches: 001 has 7 persons and 75 poses, 01c 6
-persons and 69 poses, none approved yet). Speakers' portraits are not a gate yet: they come
+Without the Sprite Studio in the tree its two gates say "unavailable". With it (main since
+3258b9e): 001 has 7 persons and 75 poses, 01c 6 and 69, Orbonne's battle 003 9 and 79,
+none approved yet; the whole catalogue, 120 entries, 471 person entries and 3,998 poses,
+gated in ~9 s with no failure. Speakers' portraits are not a gate yet: they come
 with the Sprite Studio's portrait milestone (SP). Only then:
 beats, timing and the simplifications, as decisions in the record (M5), rebuilt by a
 `from-iso` generator.
