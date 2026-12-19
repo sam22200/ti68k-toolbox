@@ -5313,14 +5313,17 @@ static void actor_show(const u8 *visible,u8 k)
 //      frame, and its rows composed whenever its pose changes and the frame has room;
 //   1  within POSE_RING pixels: every 2nd frame;   2  the rest of the screen: every 4th;
 //   3  cropped by the screen's edge: every 16th;   off screen: never.
-// Rings 1-3 then share one composition a frame, nearest ring first. Before, three units a frame
+// Rings 1-3 then share one composition a frame: on the even frames nearest ring first, on the
+// odd ones the next unit in turn (PoseRings.rr), looked at too -- the odd frames' spare decode
+// goes round every unit on screen, so none waits more than ~2 s (2026-12-19, bug
+// 89dc10ddad38cf75: far and cropped units waited up to 15 s). Before, three units a frame
 // were looked at in turn and the one composition went to the first unit DRAWN -- the farthest:
 // the frontmost unit lost it on most frames (Fukes, Orbonne's bottom-left Chemist, a third of
 // his frames behind his pose). A unit that waits shows its previous pose (draw_unit_covered).
 // The rings, one pass over the units: rp->m[r] gets the visible units of ring r (the unit
 // of the turn, of the action and on the cursor in m[0]), rp->nb the nearest of rings 1-2
 // (actor_animate moves it to ring 0), rp->due those of rings 1-3 on their ring's frame.
-// On the TI one 68000 routine does it all (actor_animate below: 518 bytes, 734 in C); the C
+// On the TI one 68000 routine does it all (actor_animate below); the C
 // under its #else is the same rule, for the PC. Measured on an AI-played battle, reckoning
 // every frame cost 5k more than before: hence every 2nd frame. The battle program is at its
 // size wall (RESIDENT_BUDGET.md): masks, not lists, and the opening's launch moved to
@@ -5328,11 +5331,13 @@ static void actor_show(const u8 *visible,u8 k)
 typedef struct {
     u16 m[4], due, nb; s16 lx, ly;      // lx, ly: the fully-on-screen box
     u8 tick, cc;                        // the clock, the cursor's cell
+    u8 rr, tries;                       // odd frames: the unit in turn, its tries so far
 } PoseRings;
 #if defined(__m68k__) && defined(FFT_CHAPTER)   // (the cells: st.cursor_cell, unit.cell)
 typedef char PoseRingsFeet[sizeof(Feet)==6?1:-1];   // the asm steps it by 6
 typedef char PoseRingsBox[offsetof(PoseRings,due)==8&&offsetof(PoseRings,nb)==10&&offsetof(PoseRings,lx)==12
-    &&offsetof(PoseRings,ly)==14&&offsetof(PoseRings,tick)==16&&offsetof(PoseRings,cc)==17?1:-1];  // the asm's offsets
+    &&offsetof(PoseRings,ly)==14&&offsetof(PoseRings,tick)==16&&offsetof(PoseRings,cc)==17
+    &&offsetof(PoseRings,rr)==18&&offsetof(PoseRings,tries)==19?1:-1];  // the asm's offsets
 typedef char PoseRingsModes[M_WALK==2&&M_ACT==7?1:-1];   // the asm's #2, #7
 typedef char PoseRingsCover[offsetof(Cover,bvalid)==70&&offsetof(Cover,bd)==66&&sizeof(Cover)==328
     &&sizeof(Unit)==116?1:-1];          // the asm's offsets and strides
@@ -5497,7 +5502,48 @@ static void __attribute__((noinline)) actor_animate(const u8 *visible,const Feet
         "\tor.w\t%%d1,2(%%a3)\n"
         "\tjbra\t25f\n"
         "24:\tor.w\t(%%a3),%%d4\n"
-        "25:\tlea\t2(%%a3),%%a5\n"                   /* the composition: rings 1-3, nearest */
+        "25:\tbtst\t#0,%c[tick](%%a2)\n"            /* odd frames: rings 1-3 in turn */
+        "\tjbeq\t40f\n"
+        "\tmove.w\t2(%%a3),%%d3\n"
+        "\tor.w\t4(%%a3),%%d3\n"
+        "\tor.w\t6(%%a3),%%d3\n"
+        "\tjbeq\t40f\n"
+        "\tmoveq\t#0,%%d6\n"
+        "\tmove.b\t18(%%a3),%%d6\n"
+        "31:\tbtst\t%%d6,%%d3\n"                    /* the next one from rr */
+        "\tjbne\t32f\n"
+        "\taddq.b\t#1,%%d6\n"
+        "\tand.b\t#15,%%d6\n"
+        "\tjbra\t31b\n"
+        "32:\tmove.l\t%%a1,%%a0\n"                   /* actor_show(visible, k) */
+        "\tmove.b\t%%d6,%%d0\n"
+        "\tjbsr\t%c[show]\n"
+        "\tmoveq\t#0,%%d1\n"
+        "\tmove.w\t%%d6,%%d2\n"                      /* its Cover: k * 328 */
+        "\tmulu.w\t#328,%%d2\n"
+        "\tlea\t%c[cov](%%a4),%%a0\n"
+        "\tadda.w\t%%d2,%%a0\n"
+        "\ttst.b\t70(%%a0)\n"
+        "\tjbeq\t33f\n"
+        "\tlea\t%c[akey](%%a4),%%a5\n"
+        "\tmove.w\t%%d6,%%d2\n"
+        "\tadd.w\t%%d2,%%d2\n"
+        "\tmove.w\t66(%%a0),%%d5\n"
+        "\tcmp.w\t0(%%a5,%%d2.w),%%d5\n"
+        "\tjbeq\t33f\n"
+        "\tbset\t%%d6,%%d1\n"                        /* a new pose: its composition */
+        "33:\taddq.b\t#1,%%d6\n"
+        "\tand.b\t#15,%%d6\n"
+        "\ttst.w\t%%d1\n"
+        "\tjbne\t34f\n"
+        "\taddq.b\t#1,19(%%a3)\n"                     /* none: the same unit again, 4 at most */
+        "\tcmp.b\t#3,19(%%a3)\n"
+        "\tjbls\t40f\n"
+        "34:\tmove.b\t%%d6,18(%%a3)\n"
+        "\tclr.b\t19(%%a3)\n"
+        "\ttst.w\t%%d1\n"
+        "\tjbne\t29f\n"
+        "40:\tlea\t2(%%a3),%%a5\n"                   /* the composition: rings 1-3, nearest */
         "\tmoveq\t#2,%%d5\n"                         /* ring first, whose rows are not its pose */
         "26:\tlea\t%c[cov](%%a4),%%a0\n"
         "\tlea\t%c[akey](%%a4),%%a1\n"
@@ -5598,7 +5644,25 @@ static void __attribute__((noinline)) actor_animate(const u8 *visible,const Feet
     // Ring 0's rows only from the frame's room (W->left, the optional work's): else they wait
     // for the one composition with ring 1 (an AI glide, a pan: the frame is full).
     if(W->left<2*HUMAN_MISS_K)rp.m[1]|=rp.m[0]&(u16)~forced;else forced|=rp.m[0];
-    pose_go=forced|pose_pick(&rp);
+    // Odd frames: the next unit of rings 1-3 in turn is looked at and given the composition
+    // (ring 0's are in ring 1 or forced by now). The odd frames' decode (ACTOR_BUDGET) went
+    // unused, and the even frames' always to the nearest: far and cropped units waited up to
+    // 15 s for a new pose (bug 89dc10ddad38cf75). A unit that got none is tried again, four
+    // odd frames at most: the budget went to a forced unit, or its idle pose had not changed.
+    b=0;
+    if(st.tick&1){
+        u16 m=rp.m[1]|rp.m[2]|rp.m[3];
+        if(m){
+            const Cover *c;
+            k=rp.rr;
+            while(!(m>>k&1))k=(u8)((k+1)&15);
+            actor_show(visible,k);
+            c=&W->cover[k];
+            if(c->bvalid&&RD16(&c->bd,0)!=W->actor_key[k])b=(u16)(1U<<k);
+            if(b||++rp.tries>3){rp.rr=(u8)((k+1)&15);rp.tries=0;}
+        }
+    }
+    pose_go=forced|(b?b:pose_pick(&rp));
     W->actor_budget=0;
 }
 #endif
@@ -5891,6 +5955,7 @@ static void __attribute__((noinline)) draw_unit_water(s16 sx, s16 sy, u8 rot, u8
 // them out (a kept picture served whole, or an effect's cut-away). QA.md B16.
 u32 dbg_unit_drawn, dbg_unit_vis;
 u8 dbg_frame_excused;
+u16 dbg_unit_key[32];                   // the pose each unit was last drawn with (check_pose_fair.c)
 #endif
 static void draw_unit_covered(s16 sx, s16 sy, u8 rot, u8 i, const Cover *c)
 {
@@ -5924,7 +5989,11 @@ static void draw_unit_covered(s16 sx, s16 sy, u8 rot, u8 i, const Cover *c)
     }
 #endif
     if ((c ? c->wet : unit_in_water(i)) && !DC_OBJ(st.unit[i].dc)) {
-        draw_unit_water(sx, sy, rot, i, c); return;
+        draw_unit_water(sx, sy, rot, i, c);
+#if !defined(__m68k__) && defined(FFT_ACTOR_BANK)
+        dbg_unit_key[i] = W->actor_key[i];
+#endif
+        return;
     }
 #if defined(FFT_CHAPTER) && defined(FFT_ACTOR_BANK)
     // The pose is resolved only where it is read: on a blit-cache hit nothing
@@ -5947,9 +6016,15 @@ static void draw_unit_covered(s16 sx, s16 sy, u8 rot, u8 i, const Cover *c)
         if(!UNIT_BLIT_FRESH((const Cover *)c,sx-8,pkey,plain))g=unit_frame(rot,i);
         blit=unit_blit_covered(sx-8,sy-UNIT_FOOT,g,(Cover *)c,pkey,plain);
         if(blit!=1)W->left-=HUMAN_MISS_K;
+#ifndef __m68k__
+        dbg_unit_key[i]=pkey;
+#endif
         if(blit){sy-=UNIT_FOOT;goto markers;}
     }
     if(!g)g=unit_frame(rot,i);          // the slow compositor below does read it
+#ifndef __m68k__
+    dbg_unit_key[i]=W->actor_key[i];
+#endif
 #else
     g = unit_frame(rot, i);
 #endif

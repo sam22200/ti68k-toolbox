@@ -429,6 +429,14 @@ units-drawn-test: probe-ship | fxdata
 	cd x/qa/fxdata && $(RUN_LOCK) ../units-drawn
 test: units-drawn-test
 
+.PHONY: pose-fair-test
+# Every idle unit on screen takes a new pose within about 2 s, cropped and far ones included
+# (bug 89dc10ddad38cf75: actor_animate's odd frames go round the units).
+pose-fair-test: probe-ship | fxdata
+	$(call probe_cc,ship,x/qa/pose-fair,check_pose_fair.c)
+	cd x/qa/fxdata && $(RUN_LOCK) ../pose-fair
+test: pose-fair-test
+
 SHIP_FX := -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS
 .PHONY: fx-twice-test battle-live-test guard
 # EVERY EFFECT DRAWS EVERY TIME IT IS CAST, not only the first (QA.md B13).
@@ -569,7 +577,7 @@ test: town-service-test
 # with and without sanitizers; the module banks every battle loads (their parser, each
 # image's bound context, corrupt banks refused before anything runs).
 guard: effect-pool-test fx-navbuf-test fx-twice-test fx-parade-test debug-cast-test \
-       battle-keys-test turn-actions-test units-drawn-test battle-live-test rotation-covers-test move-dots-test glints-pan-test combat-fx-test catalog-fx-test real-check \
+       battle-keys-test turn-actions-test units-drawn-test pose-fair-test battle-live-test rotation-covers-test move-dots-test glints-pan-test combat-fx-test catalog-fx-test real-check \
        ram-check fx-limits-check packages-routing-check chapter1-monster-battle-check resident-check \
        core-banks-check
 	@echo "guard: every battle rule holds"

@@ -397,3 +397,24 @@ main's 64,636, and `check_fluidity.py` keeps 2+9c+28d+65b.
 
     ti3ds_prof.py CORE CHAPTER DUMP --scroll 'DOWN:40 RIGHT:40 DOWN:40 RIGHT:40 DOWN:40
       RIGHT:40 DOWN:40 RIGHT:40 DOWN:40 RIGHT:40 DOWN:40 RIGHT:40 WAIT:240'
+
+**Every unit on screen in turn, on the odd frames (2026-12-19, bug 89dc10ddad38cf75).** A
+unit in full view did not move for 3 to 5 s, a half-cropped Agrias neither. The rings
+starved them twice: the frame's one new-pose decode (`ACTOR_BUDGET`) went to whoever was
+looked at first, ring 0 on the even frames, and nothing used it on the odd ones (only the
+forced units are looked at there); and an idle pose changes every 3 to 5 frames, so ring 1
+always had a composition waiting. Now each odd frame looks at the next unit of rings 1-3 in
+turn (`PoseRings.rr`, wrapping at 16) and gives it the composition when its pose changed;
+one that got none (the budget went to a forced unit, or its idle pose had not moved) is
+tried again, four odd frames at most (`PoseRings.tries`). The even frames keep the nearest
+ring first. `make pose-fair-test` (`check_pose_fair.c`) plays Orbonne and Gariland for
+6,000 frames each with the AI on both sides and follows the pose each idle unit on screen
+is drawn with:
+
+| | before | turns |
+|---|---:|---:|
+| longest wait, Orbonne / Gariland (frames) | 426 / 274 | 59 / 45 |
+| idle unit-frames over 30 frames without a new pose | 14.6 % | 0.9 % |
+
+The test fails past 60 frames (about 2 s). The routine grows by the turn: the image is
+64,645 bytes against main's 64,513.
