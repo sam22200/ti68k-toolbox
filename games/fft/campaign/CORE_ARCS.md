@@ -79,6 +79,19 @@ shot; it is not a new persistent cache. Generated arc_trace advances by
 additions, with three16x16 setup products and no loop division or32-bit helper.
 The source square root and setup use bounded16-bit products. No authored ASM.
 
+Planner cost (2026-12-19, `walk-prof` profile, Orbonne auto battle, 5400
+windows): `arc_trace` re-read a column's surface spans for every one of the 64
+steps, and `arc_target` traced every unit as a body. Now the spans of the
+current column are cached until the flight leaves it (`arc_span`, one per
+layer), and a body whose 16-unit box misses the flight's x/z extent (steps 1
+to 64, both straight lines with no 16-bit wrap since x*28+14 <= 490) is never
+added. The AI's choice phase (BROWSE/ai1) went from 98.6k cycles a frame in
+`arc_trace` + `surface_hit_layers` to 33.7k, its mean work from 663k to 573k
+(191 -> 164 frames over 360k); the 1.44M frames the arcs made are gone (the
+heaviest is now the melee reach, `weapon_range_spec`, 1.4M). An exhaustive
+probe compares old and new `arc_target` results on doors 261 and 101: 1.3M
+pairs, 0 differ.
+
 Whole-frame, worst stack, peak residency and hardware release checks remain
 the following stabilization delivery. Standard groups, saves and the live
 TiEmu session must be preserved, including protected proof bytes and dates.

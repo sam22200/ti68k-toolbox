@@ -5,7 +5,8 @@
 // on and off the screen), fzero against memset (every size up to 300, the bytes around
 // untouched), panel_rows against panel_rows_c (random panels and rows), ui_text against
 // ui_text_c (random strings, fonts, colours, positions and limits), outline_rows against
-// outline_rows_c (random ink, packed panel rows). `make scene-asm-test`
+// outline_rows_c (random ink, packed panel rows), cover_row, depth_xor, shade_longs, mask_words and
+// blit_rows against their C (random spans, depths, words, rows). `make scene-asm-test`
 // builds it and fails unless it prints 0 diffs.
 //   value 1: trials, value 2: bytes that differ (must be 0); zones: memcpy/fcopy, C/asm rows
 #define USE_TI89
@@ -18,6 +19,7 @@ typedef unsigned char u8;
 typedef unsigned short u16;
 typedef short s16;
 typedef unsigned long u32;
+typedef long s32;
 #define RT_W 160
 #define RT_PBYTES 30
 #define RT_H 100
@@ -51,6 +53,11 @@ void _main(void)
     BENCH_NAME(11, "panel C"); BENCH_NAME(12, "panel asm");
     BENCH_NAME(13, "text C"); BENCH_NAME(14, "text asm");
     BENCH_NAME(15, "outline C"); BENCH_NAME(16, "outline asm");
+    BENCH_NAME(17, "cover C"); BENCH_NAME(18, "cover asm");
+    BENCH_NAME(19, "depth xor C"); BENCH_NAME(20, "depth xor asm");
+    BENCH_NAME(21, "shade C"); BENCH_NAME(22, "shade asm");
+    BENCH_NAME(23, "mask C"); BENCH_NAME(24, "mask asm");
+    BENCH_NAME(25, "unit rows C"); BENCH_NAME(26, "unit rows asm");
     fill(src, sizeof src);
     for (n = 0; n <= 600; n++)
         for (k = 0; k < 4; k++) {               // source and destination alignments
@@ -140,6 +147,55 @@ void _main(void)
         BENCH_BEGIN(15); outline_rows_c(src, ga + po, ga + po + 10, ga + po + 20); BENCH_END(15);
         BENCH_BEGIN(16); outline_rows(src, gb + po, gb + po + 10, gb + po + 20); BENCH_END(16);
         for (i = 0; i < sizeof ga; i++) diffs += ga[i] != gb[i];
+        trials++;
+    }
+    for (n = 0; n < 3000; n++) {               // cover_row: any span, column, depth, 1..4 bytes
+        u16 w = rnd() % 45, nb = 1 + rnd() % 4, j = (u16)(rnd() % 60) - 8;
+        s32 v1 = 300 + rnd() % 200;
+        u8 depth = (u8)rnd();
+        u32 a, b;
+        if (n % 50 == 0) fill(scene, 1700);
+        if (n & 1) { scene[100] = depth; scene[101] = (u8)(depth + 1); }
+        BENCH_BEGIN(17); a = cover_row_c(scene + 100, j, w, depth, nb, v1, 2 * v1, 3 * v1); BENCH_END(17);
+        BENCH_BEGIN(18); b = cover_row(scene + 100, j, w, depth, nb, v1, 2 * v1, 3 * v1); BENCH_END(18);
+        diffs += a != b;
+        trials++;
+    }
+    for (n = 0; n < 400; n++) {                // depth_xor: 0..22 words, both masks
+        u16 nw = n < 4 ? n : rnd() % 23, v = 2 * (60 + rnd() % 400);
+        fill(ba, 1000); fill(src, 1000);
+        for (i = 0; i < 1000; i++) bb[i] = ba[i];
+        BENCH_BEGIN(19); depth_xor_c(ba + 8, src + 8, nw, v); BENCH_END(19);
+        BENCH_BEGIN(20); depth_xor(bb + 8, src + 8, nw, v); BENCH_END(20);
+        for (i = 0; i < 1000; i++) diffs += ba[i] != bb[i];
+        trials++;
+    }
+    for (n = 0; n < 200; n++) {                // shade_longs: 0..5 longs, word-aligned rows
+        u16 nl = n < 6 ? n : rnd() % 6, o = 2 * (rnd() % 10);
+        fill(da, 80);
+        for (i = 0; i < 80; i++) db[i] = da[i];
+        BENCH_BEGIN(21); shade_longs_c(da + o, da + 40 + o, nl); BENCH_END(21);
+        BENCH_BEGIN(22); shade_longs(db + o, db + 40 + o, nl); BENCH_END(22);
+        for (i = 0; i < 80; i++) diffs += da[i] != db[i];
+        trials++;
+    }
+    for (n = 0; n < 200; n++) {                // mask_words: 0..10 words, zero mask words too
+        u16 nw = n < 11 ? n : rnd() % 11, o = 2 * (rnd() % 5);
+        fill(src, 66); fill(da, 80);
+        if (n & 1) for (i = 44; i < 66; i += 4) { src[i] = 0; src[i + 1] = 0; }
+        for (i = 0; i < 80; i++) db[i] = da[i];
+        BENCH_BEGIN(23); mask_words_c(src, src + 22, src + 44, da + o, da + 40 + o, nw); BENCH_END(23);
+        BENCH_BEGIN(24); mask_words(src, src + 22, src + 44, db + o, db + 40 + o, nw); BENCH_END(24);
+        for (i = 0; i < 80; i++) diffs += da[i] != db[i];
+        trials++;
+    }
+    for (n = 0; n < 200; n++) {                // blit_rows: 1..26 rows, every shift 1..16
+        u16 nr = 1 + rnd() % 26, sh = 1 + n % 16, o = 2 * (rnd() % 13);
+        fill(src, 260); fill(da, 820);
+        for (i = 0; i < 820; i++) db[i] = da[i];
+        BENCH_BEGIN(25); blit_rows_c(src, da + o, da + 410 + o, nr, sh); BENCH_END(25);
+        BENCH_BEGIN(26); blit_rows(src, db + o, db + 410 + o, nr, sh); BENCH_END(26);
+        for (i = 0; i < 820; i++) diffs += da[i] != db[i];
         trials++;
     }
     BENCH_VALUE(trials);

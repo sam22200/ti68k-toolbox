@@ -2187,6 +2187,8 @@ static u8 hl_seq;                       // bumped when the highlights may have c
 #ifdef FFT_TEXTURE_PREVIEW
 static void preview_iso_apply(u8 rot);
 #endif
+#include "scene_asm.inc"
+
 #ifdef FFT_VIEW_SPLIT
 // The ragged depth just unpacked (extract.ragged_depth): each row's offset, then its mask bytes
 // XORed back with the row above where both spans cover them, a word at a time (even spans)
@@ -2202,12 +2204,11 @@ static void depth_rows(void)
         u16 *p = (u16 *)(vbuf + r[1].off + vplane + lo);        // first mask, the second
         const u16 *q = (const u16 *)(vbuf + r[0].off + vplane + lo);   // vplane words on
         if (h2 < hi) hi = h2;
-        for (; lo < hi; lo += 2, p++, q++) { p[0] ^= q[0]; p[vplane] ^= q[vplane]; }
+        if (lo < hi) depth_xor((u8 *)p, (const u8 *)q, (u16)(hi - lo) >> 1, 2 * (s32)vplane);
     }
 }
 #endif
 
-#include "scene_asm.inc"
 
 #ifdef FFT_VIEW_SPLIT
 static void bk_reset(void)
@@ -2352,21 +2353,15 @@ static u8 seen(s16 x, s16 y, u8 depth)
 // the blade's cover, each made again only when what it covers changes.
 static u32 cover_bytes(s16 y, s16 b0, u8 depth, u8 n, u8 *tail)
 {
-    const u8 *t = vbuf;
-    u16 x0 = 0, w = 0, s = DEPTH_STRIDE;
-    u32 m = 0;
-    u8 h;
-    if ((u16)y < SC_H) DEPTH_ROW(y, t, x0, w);
-    if (!w) n = 0;                              // nothing in front on this row
-    for (t += b0; n; n--, t++, b0++) {
-        h = 0;
-        if ((u16)(b0 - x0) < w) {
-            if (t[0] > depth) h = t[s];
-            if (t[2 * s] > depth) h |= t[3 * s];
-        }
-        if (n == 1 && tail) *tail = h; else m = m << 8 | h;
-    }
-    return m;
+    const u8 *t;
+    u16 x0, w, j;
+    s32 s = DEPTH_STRIDE;
+    if (tail) *tail = (u8)cover_bytes(y, (s16)(b0 + --n), depth, 1, RT_NULL);   // (the blade's: rare)
+    if ((u16)y >= SC_H) return 0;
+    DEPTH_ROW(y, t, x0, w);
+    if (!w) return 0;                           // nothing in front on this row
+    t += b0; j = (u16)(b0 - x0);
+    return cover_row(t, j, w, depth, n, s, 2 * s, 3 * s);
 }
 
 // The cursor's mask (marker mk of tile c) dashed as the hidden rings where the view has something
@@ -5117,21 +5112,11 @@ static void cover(u16 *cm, s16 fx, s16 fy, u8 depth)
     s16 bx = fx - 8, by = fy - UNIT_FOOT, b0 = bx >> 3, sh = 8 - (bx & 7), r;
 #ifdef FFT_VIEW_SPLIT                           // (inline, as before the ragged depth: 13 units'
     const DepthRow *dr = (const DepthRow *)vbuf + by;   // rows after a turn; dr read only in the scene)
-    const u8 *p0 = vbuf, *p1 = p0 + vplane, *p2 = p1 + vplane, *p3 = p2 + vplane;
+    s32 v1 = vplane, v2 = 2 * v1, v3 = v2 + v1;
     for (r = 0; r < COVER_H; r++, dr++) {
         u32 m = 0;
-        if ((u16)(by + r) < SC_H) {
-            u16 o = (u16)(dr->off + b0), j = (u16)(b0 - dr->x0), w = dr->w;
-            u8 k = 3;
-            do {
-                m <<= 8;
-                if (j < w) {
-                    if (p0[o] > depth) m |= p1[o];
-                    if (p2[o] > depth) m |= p3[o];
-                }
-                j++; o++;
-            } while (--k);
-        }
+        if ((u16)(by + r) < SC_H && dr->w)
+            m = cover_row(vbuf + dr->off + b0, (u16)(b0 - dr->x0), dr->w, depth, 3, v1, v2, v3);
 #else
     for (r = 0; r < COVER_H; r++) {
         u32 m = cover_bytes(by + r, b0, depth, 3, RT_NULL);
@@ -5854,19 +5839,31 @@ static void draw_unit_markers(s16 sx, s16 sy, u8 i)
     }
 }
 
+// The full compositor of a frame's first n rows, shared by the wading and the uncached
+// units: cover c's rows r0..r1 hide the body (its pixels opaque white below the feet, not
+// terrain); a flash lays the inner body white (1) or clears it (2) above the feet; `plain`
+// keeps the inner body as the mask, no outline while someone else is the victim.
+static void __attribute__((noinline)) unit_rows(const u8 *g, const Cover *c, u8 flash, u8 plain,
+    u8 n, u8 r0, u8 r1, u16 *ml, u16 *md, u16 *mk)
+{
+    u8 r;
+    for (r = 0; r < n; r++) {
+        u16 g3 = RD16(g, 3 * UNIT_SH + r);
+        u16 k = c && r >= r0 && r <= r1 ? c->cm[r] & g3 : 0;
+        u16 in = flash && r < UNIT_FOOT - 1 ? g3 : 0;
+        mk[r] = (plain ? (u16)~g3 : RD16(g, 2 * UNIT_SH + r)) | (r >= UNIT_FOOT ? k : 0);
+        ml[r] = ((RD16(g, r) & ~in) | (flash == 1 ? in : 0)) & ~k;
+        md[r] = RD16(g, UNIT_SH + r) & ~(in | k);
+    }
+}
+
 static void __attribute__((noinline)) draw_unit_water(s16 sx, s16 sy, u8 rot, u8 i, const Cover *c)
 {
     RtSprite s;
     u16 mk[WATER_ROWS], ml[WATER_ROWS], md[WATER_ROWS], l, d = 0, m;
     const u8 *g = unit_frame(rot, i);
-    u8 r, flash = unit_flash(i), plain = FX_PLAIN_UNIT(i);
-    for (r = 0; r < WATER_ROWS; r++) {
-        u16 in = RD16(g, 3 * UNIT_SH + r), k = c ? c->cm[r] & in : 0;
-        mk[r] = plain ? (u16)~in       // no outline while someone else is the victim
-                      : RD16(g, 2 * UNIT_SH + r); // covered body pixels are opaque white, not terrain
-        ml[r] = (flash ? (RD16(g, r) & ~in) | (flash == 1 ? in : 0) : RD16(g, r)) & ~k;
-        md[r] = RD16(g, UNIT_SH + r) & ~(k | (flash ? in : 0));
-    }
+    u8 plain = FX_PLAIN_UNIT(i);
+    unit_rows(g, c, unit_flash(i), plain, WATER_ROWS, 0, 255, ml, md, mk);   // every row covered
     sy -= UNIT_FOOT;
     s.w = 16; s.h = WATER_ROWS; s.light = ml; s.dark = md; s.mask = mk;
     draw_sprite(sx - 8, sy, &s);
@@ -5954,18 +5951,23 @@ static void draw_unit_covered(s16 sx, s16 sy, u8 rot, u8 i, const Cover *c)
     g = unit_frame(rot, i);
 #endif
     sy -= UNIT_FOOT;
+    s.h = UNIT_SH;
+    // Nothing to mask (no cover: the turn frames' units; no flash, no plain outline): the
+    // record's own planes are what the row loop below would rebuild (~120k a turn frame).
+    // The TI only: the PC's sprites are native words, the records big-endian bytes.
+#ifdef __m68k__
+    if (!c && !flash && !plain) {
+        s.light = g; s.dark = (const u16 *)g + UNIT_SH; s.mask = (const u16 *)g + 2 * UNIT_SH;
+    } else
+#endif
+    {
     // The cached path handles ordinary human rows. Rare oversized/object poses
     // and flashes share one full compositor and one ExtGraph call.
-    for (r = 0; r < UNIT_SH; r++) {
-        u16 k = c && (flash || (r >= c->r0 && r <= c->r1))
-            ? c->cm[r] & RD16(g, 3 * UNIT_SH + r) : 0;
-        u16 in = flash && r < UNIT_FOOT - 1 ? RD16(g, 3 * UNIT_SH + r) : 0;
-        mk[r] = (plain ? (u16)~RD16(g, 3 * UNIT_SH + r) : RD16(g, 2 * UNIT_SH + r))
-              | (r >= UNIT_FOOT ? k : 0);
-        ml[r] = ((RD16(g, r) & ~in) | (flash == 1 ? in : 0)) & ~k;
-        md[r] = RD16(g, UNIT_SH + r) & ~(in | k);
+    {u8 r0 = 0, r1 = 255;                      // a flash: every covered row
+    if (c && !flash) { r0 = c->r0; r1 = c->r1; }
+    unit_rows(g, c, flash, plain, UNIT_SH, r0, r1, ml, md, mk);}
+    s.light = ml; s.dark = md; s.mask = mk;
     }
-    s.h = UNIT_SH; s.light = ml; s.dark = md; s.mask = mk;
     draw_sprite(sx - 8, sy, &s);
 
 markers:
@@ -7668,9 +7670,13 @@ static u8 update(u8 fast)
             if (modal_keys()) return 0;
         } else if (st.mode == M_MENU) {
             // A graph an effect forgot (QA.md B11) is rebuilt here, a slice a frame
-            // (~40k), rather than all at once (2.66M) in the frame that opens Move.
+            // (~40k), rather than all at once (2.66M) in the frame that opens Move. Not
+            // while the menu's window is still being made: its MOD_RESULTS and the slices'
+            // MOD_MOVEMENT took the module zone in turn, two installs a frame (~90-170k).
 #ifdef FFT_CHAPTER
-            if (!st.moved && (W->ej == 255 || W->edge_phase)) movement_poll(st.act);
+            if (!st.moved && (W->ej == 255 || W->edge_phase)
+                && W->win_k[0] == M_MENU && W->win_k[2] == st.act && W->win_n == W->win_m)
+                movement_poll(st.act);
 #endif
             menu_keys();
         } else if (st.mode == M_ACTS || st.mode == M_SKILLS) {

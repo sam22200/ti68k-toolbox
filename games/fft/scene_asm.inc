@@ -11,7 +11,14 @@
 // fzero: memset to 0 for even blocks (make_panel's 870 bytes).
 // panel_rows: draw_panel's rows, a packed plate through its mask (every frame a plate shows).
 // outline_rows: outlined_text's rows, the plate's black text with its one-pixel white outline.
+// cover_row: cover_bytes' bytes, the pixels of a depth row with something in front of a depth.
+// depth_xor: depth_rows' mask words XORed back with the row above, both masks.
+// blit_rows: unit_blit_covered's cached rows onto the planes (a unit's cache hit).
+// shade_longs: bn_shade's whole longs, the scenery a grey darker on both planes.
+// mask_words: bn_draw's words, a banner picture through its mask onto both planes.
 
+#ifndef FFT_SCENE_ASM_INC              // banners.inc includes it in MOD_ORDER's image too
+#define FFT_SCENE_ASM_INC
 #if defined(__m68k__) && !defined(FFT_SCENE_C)
 #define SCENE_ASM 1
 #endif
@@ -405,4 +412,119 @@ static void __attribute__((noinline)) bg_rows(const u8 *sl, u8 *bl, s16 rows, s1
 #define fzero(d, n) memset(d, 0, n)
 #define bg_rows bg_rows_c
 #define cv_rows cv_rows_c
+#endif
+
+#if !defined(SCENE_ASM) || defined(SCENE_TEST)
+// n (>= 1) bytes of a depth row from t, column j of its span of w: the masks v1 bytes on, the
+// second depth v2 and its mask v3; a byte with a depth greater than `depth` gives its mask
+static u32 cover_row_c(const u8 *t, u16 j, u16 w, u8 depth, u16 n, s32 v1, s32 v2, s32 v3)
+{
+    u32 m = 0;
+    for (; n; n--, t++, j++) {
+        m <<= 8;
+        if (j < w) {
+            if (t[0] > depth) m |= t[v1];
+            if (t[v2] > depth) m |= t[v3];
+        }
+    }
+    return m;
+}
+// n words of the first mask at p XORed with q's, and the second mask's v bytes on
+static void depth_xor_c(u8 *p, const u8 *q, u16 n, s32 v)
+{
+    for (; n; n--, p += 2, q += 2) {
+        WR16(p, 0, (u16)(RD16(p, 0) ^ RD16(q, 0)));
+        WR16(p + v, 0, (u16)(RD16(p + v, 0) ^ RD16(q + v, 0)));
+    }
+}
+// n longs of both planes a grey darker: light ~l | d, dark d | l
+static void shade_longs_c(u8 *l, u8 *d, u16 n)
+{
+    for (; n; n--, l += 4, d += 4) {
+        u32 a = RD32(l, 0), b = RD32(d, 0);
+        WR32(l, 0, ~a | b); WR32(d, 0, b | a);
+    }
+}
+// n words of a picture's light, dark and mask onto the planes at sl, sd: screen & ~m | p & m
+static void mask_words_c(const u8 *l, const u8 *d, const u8 *m, u8 *sl, u8 *sd, u16 n)
+{
+    for (; n; n--, l += 2, d += 2, m += 2, sl += 2, sd += 2) {
+        u16 k = RD16(m, 0);
+        WR16(sl, 0, (u16)((RD16(sl, 0) & ~k) | (RD16(l, 0) & k)));
+        WR16(sd, 0, (u16)((RD16(sd, 0) & ~k) | (RD16(d, 0) & k)));
+    }
+}
+// n (>= 1) composed unit rows (unit_blit.inc: 10 bytes, light long, dark long, mask word)
+// onto the planes: each plane long kept under ~(mask << shift), the row's long ORed in
+static void blit_rows_c(const u8 *row, u8 *dl, u8 *dd, u16 n, u16 shift)
+{
+    for (; n; n--, row += 10, dl += RT_PBYTES, dd += RT_PBYTES) {
+        u32 keep = ~((u32)RD16(row, 4) << shift);
+        WR32(dl, 0, (RD32(dl, 0) & keep) | RD32(row, 0));
+        WR32(dd, 0, (RD32(dd, 0) & keep) | RD32(row, 2));
+    }
+}
+#endif
+
+#ifdef SCENE_ASM
+// ~100 cycles a byte against the C's ~170: cover() runs it for a unit's 26 rows whenever its
+// feet, its depth or the view change (13 units after a turn, the walker on every frame)
+static inline u32 cover_row(const u8 *t, u16 j, u16 w, u8 depth, u16 n, s32 v1, s32 v2, s32 v3)
+{
+    u32 m = 0;
+    n--;
+    asm("1:\tlsl.l\t#8,%0\n\tcmp.w\t%5,%2\n\tbcc.s\t3f\n"
+        "\tcmp.b\t(%1),%4\n\tbcc.s\t2f\n\tor.b\t0(%1,%6.l),%0\n"
+        "2:\tcmp.b\t0(%1,%7.l),%4\n\tbcc.s\t3f\n\tor.b\t0(%1,%8.l),%0\n"
+        "3:\taddq.w\t#1,%2\n\taddq.l\t#1,%1\n\tdbra\t%3,1b"
+        : "+d"(m), "+a"(t), "+d"(j), "+d"(n)
+        : "d"(depth), "d"(w), "r"(v1), "r"(v2), "r"(v3)
+        : "cc", "memory");
+    return m;
+}
+// Two words of both masks a step, as longs (spans are even): ~45 cycles a word against ~85
+static void __attribute__((noinline)) depth_xor(u8 *p, const u8 *q, u16 n, s32 v)
+{
+    asm volatile("\tlsr.w\t#1,%2\n\tbcc.s\t1f\n"
+        "\tmove.w\t0(%1,%3.l),%%d1\n\teor.w\t%%d1,0(%0,%3.l)\n\tmove.w\t(%1)+,%%d1\n\teor.w\t%%d1,(%0)+\n"
+        "1:\tsubq.w\t#1,%2\n\tbmi.s\t3f\n"
+        "2:\tmove.l\t0(%1,%3.l),%%d1\n\teor.l\t%%d1,0(%0,%3.l)\n\tmove.l\t(%1)+,%%d1\n\teor.l\t%%d1,(%0)+\n"
+        "\tdbra\t%2,2b\n3:"
+        : "+a"(p), "+a"(q), "+d"(n) : "r"(v) : "d1", "cc", "memory");
+}
+static void __attribute__((noinline)) shade_longs(u8 *l, u8 *d, u16 n)
+{
+    if (!n) return;
+    n--;
+    asm volatile("1:\tmove.l\t(%0),%%d0\n\tmove.l\t(%1),%%d1\n\tor.l\t%%d0,(%1)+\n"
+        "\tnot.l\t%%d0\n\tor.l\t%%d1,%%d0\n\tmove.l\t%%d0,(%0)+\n\tdbra\t%2,1b"
+        : "+a"(l), "+a"(d), "+d"(n) : : "d0", "d1", "cc", "memory");
+}
+static void __attribute__((noinline)) mask_words(const u8 *l, const u8 *d, const u8 *m, u8 *sl, u8 *sd, u16 n)
+{
+    if (!n) return;
+    n--;
+    asm volatile("1:\tmove.w\t(%2)+,%%d0\n\tmove.w\t%%d0,%%d2\n\tnot.w\t%%d2\n"
+        "\tmove.w\t(%0)+,%%d1\n\tand.w\t%%d0,%%d1\n\tand.w\t%%d2,(%3)\n\tor.w\t%%d1,(%3)+\n"
+        "\tmove.w\t(%1)+,%%d1\n\tand.w\t%%d0,%%d1\n\tand.w\t%%d2,(%4)\n\tor.w\t%%d1,(%4)+\n"
+        "\tdbra\t%5,1b"
+        : "+a"(l), "+a"(d), "+a"(m), "+a"(sl), "+a"(sd), "+d"(n) : : "d0", "d1", "d2", "cc", "memory");
+}
+// ~156 + 2 shift cycles a row against the C's ~220: a unit's cache-hit blit, 25 rows
+static inline void blit_rows(const u8 *row, u8 *dl, u8 *dd, u16 n, u16 shift)
+{
+    n--;
+    asm volatile("1:\tmoveq\t#0,%%d2\n\tmove.w\t8(%0),%%d2\n\tlsl.l\t%4,%%d2\n\tnot.l\t%%d2\n"
+        "\tmove.l\t(%1),%%d1\n\tand.l\t%%d2,%%d1\n\tor.l\t(%0)+,%%d1\n\tmove.l\t%%d1,(%1)\n"
+        "\tmove.l\t(%2),%%d1\n\tand.l\t%%d2,%%d1\n\tor.l\t(%0)+,%%d1\n\tmove.l\t%%d1,(%2)\n"
+        "\taddq.l\t#2,%0\n\tlea\t30(%1),%1\n\tlea\t30(%2),%2\n\tdbra\t%3,1b"
+        : "+a"(row), "+a"(dl), "+a"(dd), "+d"(n) : "d"(shift) : "d1", "d2", "cc", "memory");
+}
+#else
+#define blit_rows blit_rows_c
+#define cover_row cover_row_c
+#define depth_xor depth_xor_c
+#define shade_longs shade_longs_c
+#define mask_words mask_words_c
+#endif
 #endif

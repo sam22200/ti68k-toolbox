@@ -104,12 +104,6 @@ static u8 __attribute__((noinline)) unit_blit_covered(s16 x,s16 y,const u8 *g,Co
     row=(u8 *)c->bc+1+10*(first-c->b0);
     dl=(u8 *)rt_light+(u16)(y+first)*RT_PBYTES+2*(x>>4);
     dd=(u8 *)rt_dark+(u16)(y+first)*RT_PBYTES+2*(x>>4);
-#define HUMAN_ROW() do {u32 keep=~((u32)RD16(row,4)<<shift); \
-    WR32(dl,0,(RD32(dl,0)&keep)|RD32(row,0)); \
-    WR32(dd,0,(RD32(dd,0)&keep)|RD32(row,2)); \
-    row+=10;dl+=RT_PBYTES;dd+=RT_PBYTES;} while(0)
-    if((last-first)&1)HUMAN_ROW();
-    for(r=(u16)((last-first)>>1);r;r--){HUMAN_ROW();HUMAN_ROW();}
-#undef HUMAN_ROW
+    blit_rows(row,dl,dd,(u16)(last-first),shift);   // scene_asm.inc
     return (u8)(1+changed);
 }

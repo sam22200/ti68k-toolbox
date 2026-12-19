@@ -1,4 +1,5 @@
 // Unchanged banner rasterization, shared by PC and ORDER image.
+#include "scene_asm.inc"                // shade_longs, mask_words (MOD_ORDER's image too)
 #define BN_Y (st.banner == BN_START ? 2 : 34)
 static const u8 bn_width[4] = BN_WIDTHS;
 static u8 bn_line(u8 kind,u8 line){return kind==BN_START?line:kind;}
@@ -29,13 +30,9 @@ static void bn_shade(void)
             if (pl == pe) continue;
             pl += 4; pd += 4;
         }
-        for (; pl < pe; pl += 4, pd += 4) {
-#ifdef __m68k__
-            u32 shade_light = *(PlaneWord *)pl, shade_dark = *(PlaneWord *)pd;
-            *(PlaneWord *)pl = ~shade_light | shade_dark; *(PlaneWord *)pd = shade_dark | shade_light;
-#else
-            bn_shade1(pl, pd, 0xFFFFFFFFUL);
-#endif
+        {                                      // the whole longs
+            u16 n = (u16)((pe - pl) >> 2);
+            shade_longs(pl, pd, n); pl += 4 * n; pd += 4 * n;
         }
         if (b & 31) bn_shade1(pl, pd, ~(0xFFFFFFFFUL >> (b & 31)));
     }
@@ -74,12 +71,8 @@ static void bn_draw(void)
             u8 *sl = (u8 *)rt_light + (BN_Y + g[1] + r) * RT_PBYTES + (g[0] >> 3);
             u8 *sd = (u8 *)rt_dark + (BN_Y + g[1] + r) * RT_PBYTES + (g[0] >> 3);
             s16 w;
-            for (w = 0; w < full; w++) {
-                u16 km = RD16(m, w);
-                if (!km) continue;
-                RMW16(sl + 2 * w, km, RD16(l, w) & km);
-                RMW16(sd + 2 * w, km, RD16(d, w) & km);
-            }
+            mask_words(l, d, m, sl, sd, full);  // screen & ~mask | picture & mask
+            w = full;
             if (tail) {
                 u16 km = RD16(m, w) & tail;
                 RMW16(sl + 2 * w, km, RD16(l, w) & km);
