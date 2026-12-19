@@ -180,6 +180,20 @@ uncached units) and `blit_rows` in place of the unrolled C rows, the resident is
 Measure a change's resident before its cycles: `resident_report.py link` on the
 `fftbat` link line takes 3 s.
 
+Three smaller paths of a scrolling frame followed. `surf_clear_rows` (the water
+layer's cleared rows) is one `movem.l` of five zero registers a row: 9,360 -> 3,300
+cycles a call, ~10k a pan frame at Orbonne's moat before. `unit_at_cell` (asked by
+every Move dot) and `unit_picto` (five status bytes per unit drawn) walk a pointer
+instead of indexing `st.unit[i]`, whose multiply by `sizeof(Unit)` cost ~70 cycles
+each time: ~5.8k a scrolling frame for the dots. Cursor (`blit24`, ~2.3k a frame)
+and an asm `arc_trace` (4,337 cycles a call against C's 4,202) were tried and left
+in C.
+
+**Spending RAM on the scroll.** Copying the view in one pass (both loop variants
+kept) saves ~12k on the frames that keep the view, for ~150 resident bytes; caching
+the flashing units' rows saves ~78k a banner frame, for 316. Neither is in: each
+byte comes out of the hole above, and the 316 risk Gariland's draw.
+
 ### Per-map layer profile
 
 `surface_flags` / `surface_profile` skip absent upper-layer rules per map (no map IDs in the

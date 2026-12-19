@@ -96,6 +96,14 @@ resources (`FX_BANKS`, `packages/core.json`, index `ffex`), not chapter data.
   to start; a byte of heap costs exactly a byte of program (COMBAT_FX, "The ceiling moves
   with the RAM, 1:1"). Code motion into the zone is exhausted for this layer.
 - Target per bank: under 10 KB (EFFECT_CHOICES intro).
+- **Bank codec: ZX0, kept** (2026-12-19). A bank's part unpacks when the effect starts:
+  ~80 cycles a byte (E164, `ti68k-performance.md`), up to ~760k for a full 9.5 KB part,
+  the 643-799k decode peaks of the AI's casts. Repacking the 13 shipped banks (107,939
+  raw bytes, 46,963 in ZX0): LZSA1 50 % faster (~41 cycles a byte) for **+13,968 bytes
+  (+30 %)**, LZSA2 30 % faster (~55) for +4,030 (+8.6 %). LZSA1's rate on 50-75 effects
+  is ~55-80 KB of Chapter I's 180 KB effect earmark (18.9 KB free beside it); LZSA2's
+  decoder is not resident (+its code in the heap). One slow frame a cast does not pay
+  that while effects are frozen.
 
 ## Combat effects: plan, workflow, checks
 
