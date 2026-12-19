@@ -2,33 +2,34 @@
  "seconds": 20,
  "maps": {
   "o (band 1)": {
-   "start_free": 11680,
-   "start_block": 11668,
-   "play_free": 286,
-   "play_block": 274,
+   "start_free": 11548,
+   "start_block": 11536,
+   "play_free": 308,
+   "play_block": 296,
    "end": "",
    "catalogue": "9d08402cfc38",
    "effects": [
-    "9c",
-    "68b"
+    "29c",
+    "62b"
    ],
-   "need": 11394,
-   "hole": 11668,
+   "need": 11240,
+   "hole": 11536,
    "incomplete": 0
   },
   "g (band 2)": {
-   "start_free": 10880,
-   "start_block": 10868,
-   "play_free": 362,
-   "play_block": 350,
+   "start_free": 10748,
+   "start_block": 10736,
+   "play_free": 284,
+   "play_block": 272,
    "end": "",
    "catalogue": "9d08402cfc38",
    "effects": [
-    "66b",
-    "65"
+    "15b",
+    "29b",
+    "44"
    ],
-   "need": 10518,
-   "hole": 10868,
+   "need": 10464,
+   "hole": 10736,
    "incomplete": 0
   }
  }
