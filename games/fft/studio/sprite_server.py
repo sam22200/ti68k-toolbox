@@ -18,6 +18,7 @@ Studio's server. JSON in and out, PNG for pictures, stdlib only.
   POST /api/characters/KEY/look            {look}: the user's look (approved)
   POST /api/characters/KEY/verdict         {pose, verdict: kept|dropped|null, costume?, note?}
   POST /api/characters/KEY/approve         {pose, costume?}
+  POST /api/characters/KEY/shift           {pose, dx, dy}: the user's shift of a pose in its cell (S7)
   POST /api/characters/KEY/notes           {text, pose?, anim?}
   POST /api/characters/KEY/notes/ID        {text?, done?}
 """
@@ -106,6 +107,10 @@ class Handler(BaseHTTPRequestHandler):
         if m:
             lk = ss.set_look(m[1], b.get('look') or {}, by='user', note=b.get('note'))
             return self.send(200, dict(look=lk, look_id=ss.look_id(lk)))
+        m = re.fullmatch(r'/api/characters/(\w+)/shift', p)
+        if m:
+            ss.set_shift(m[1], b['pose'], b.get('dx', 0), b.get('dy', 0), by='user')
+            return self.send(200, dict(ok=True))
         m = re.fullmatch(r'/api/characters/(\w+)/(verdict|approve|notes)(?:/(\d+))?', p)
         if not m:
             return self.send(404, dict(error='no route'))

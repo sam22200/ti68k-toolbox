@@ -147,6 +147,37 @@ def test_verdicts():
     assert rec['disc'] and rec['converter'] and rec['schema'] == ss.SCHEMA
 
 
+def test_shift():
+    # S7: a pose moved in its cell brings back what the cell cut (Ramza 151: 28 px, none at
+    # +2 columns); Claude proposes, the user approves; the generators read the approved one only
+    assert ss.cut(1, '151') == 28 and ss.shift_of(1, '151') == (0, 0)
+    before = ss.ti_frame(1, '151')[0]
+    ss.set_shift('ramza', '151', 2, 0, by='claude')
+    assert ss.shift_of(1, '151') == (2, 0) and ss.cut(1, '151') == 0
+    assert (ss.ti_frame(1, '151')[0] != before).any()
+    os.environ['FFT_SPRITE_RECORDS'] = str(ss.RECORDS)
+    try:
+        units._approved.clear()
+        assert units.approved_look('RAMUZA', 151) == dict(contrast=1)        # a proposal: not shipped
+        ss.set_shift('ramza', '151', 2, 0, by='user')
+        ss.set_shift('ramza', '151', -1, 0, by='claude')                     # refused: approved
+        units._approved.clear()
+        lk = units.approved_look('RAMUZA', 151)
+        assert lk == dict(contrast=1, shift=(2, 0)) and units.approved_look('RAMUZA', 9) == dict(contrast=1)
+        spr, tiles, _ = ss.source(1, '151')
+        assert (units.sprite(spr, tiles, 0, lk) == ss.ti_frame(1, '151')[0]).all()
+    finally:
+        del os.environ['FFT_SPRITE_RECORDS']
+        units._approved.clear()
+    try:
+        ss.set_shift('ramza', '151', 5, 0, by='user')
+        raise AssertionError('a shift beyond SHIFT_MAX was taken')
+    except ValueError:
+        pass
+    ss.set_shift('ramza', '151', 0, 0, by='user')
+    assert ss.shift_of(1, '151') == (0, 0) and (ss.ti_frame(1, '151')[0] == before).all()
+
+
 def test_3ds_bridge():
     # S3: the console's files (SPP1 decoded as studio_spr.inc does) and its requests applied
     import numpy as np

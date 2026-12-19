@@ -86,6 +86,10 @@ the 3DS. With the map and scene rippers it should let everything be ripped.
    sheets (`fftu`, `fftw`, the opening's actors and scene poses, the menus' job sprites,
    the world map's Ramza, the campaign scenes' standing actors; `save()` writes the
    person's `sheets` for it). No approved record: the shipped converter, no byte moves.
+   With a frame, `approved_look(file, frame)` adds that pose's **approved shift** (S7)
+   as the look's `shift`: `units.sprite` moves the pose by (dx, dy) TI pixels inside its
+   16 x 26 cell, eyes included. Claude only proposes a shift (`fft-sprites shift`); the
+   user's (the arrows in the pose panel) is the one the generators read.
    Kept poses beyond native30 need the engine to play them (S6), not read yet. The armed-pose fix (2026-12-19) is the model:
    a generator change, from-iso clean, 202/221 golden files identical, the rest re-recorded.
 
@@ -146,7 +150,7 @@ the 3DS. With the map and scene rippers it should let everything be ripped.
 | S4 | Scene poses in context: a scene's gesture sequence (consecutive UnitAnim ops of one unit, with the event's waits) played as one animation; each line linked to its moment in the Scene Studio (`?scene=SSS&t=<ps1>`, the picture from its `/api/scenes/SSS` timeline); EvtchrPalette CLUT swaps; the 77 Chapter I frames wider than 16 TI px with options (two records, crop, rescale) | each scene pose plays in its scene's order; the link opens the scene |
 | S5 | Bank and budget: kept set per chapter charged to `campaign/budget_ledger.json` as measured; substitutions (a dropped pose replaced by its representative) written where scenes need them | `budget_ledger.py --check` green with the kept set |
 | S6 | Ship: the kept set becomes the chapter's actor frames through `common_actors` (descriptor committed, frames rebuilt by `make from-iso`), try-in-game on ti3ds-pc | a kept pose plays in a battle or scene on ti3ds-pc |
-| S7 | Per-character TI look: done in S1 (below). Left: per-pose overrides (crop, shift inside the 16 columns) and the look carried by `common_actors` when a character ships | a tuned pose rebuilds byte for byte from its record |
+| S7 | Per-character TI look: done in S1 (below), read by every generator (2026-12-19). Per-pose shift inside the 16 x 26 cell, up to 4 TI pixels each way, done 2026-12-19: record `poses[pid].shift`, the arrows in the pose panel, `fft-sprites shift`, `units.sprite(look['shift'])` (Ramza 151: +2 columns bring back its 28 cut source pixels). Left: a per-pose crop, if a shift is ever not enough | a tuned pose rebuilds byte for byte from its record |
 | SP | Portraits: every speaker portrait (unit sheets, `management_assets.py`) PS1 vs TI side by side, notes and verdicts, crop and greys tuned per character | the Chapter I speakers reviewed |
 
 ### S1 as built (2026-12-19)
