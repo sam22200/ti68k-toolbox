@@ -5,12 +5,15 @@
 
    The PC pushes (`fft-effects push-3ds`, fxstudio.push_3ds) into studio/efx/:
      list.txt     one asset a line, TAB-separated: id, tier, category, name, size, kind,
-                  filmed (1/0), the abilities it plays, the assets it may share a bank with, note
+                  filmed (1/0), the abilities it plays, the assets it may share a bank with, note,
+                  its measured group (E2: "~ representative (score)" or "représentant de N")
      ID.fxc       the PS1 original in a real battle (FXC1: u16 w, h, frames, ms, colours, the
                   RGB565 palette, then per frame u32 bytes of palette indices XOR'd with the
                   frame before and run-length coded as FXA1)
      ID.fxa       the TI engine's battle frame with the bank staged (FXA1, 160x100, four greys)
-     ID.txt       the film's figures: name, variant, bytes, images, TI fps, PS1 s, TI s, args
+     ID.txt       the film's figures: name, variant, bytes, images, TI fps, PS1 s, TI s, args,
+                  why there is no TI film (empty if there is one), the three nearest effects
+                  (no ID.fxa: a native program or a failed export; the PS1 side plays alone)
    The console cannot run the PS1 side (no PS1 emulator here): the PC films it and the
    console plays both films on one clock, x1 (each side by its own rate, the shorter one
    holding its last picture), or slowed four times (Y).
@@ -22,14 +25,15 @@
 
 #define EFX_MAX 128
 #define EFX_DIR ROOT "/studio/efx"
-typedef struct { char id[24], tier, cat[28], name[40], size[12], kind[16], film, plays[96], reuse[80], note[64]; } EfxRow;
+typedef struct { char id[24], tier, cat[28], name[40], size[12], kind[16], film, plays[96], reuse[80], note[64], group[64]; } EfxRow;
 typedef struct { int w, h, n, ms, ncol; u16 pal[256]; u8 *fr; } EfxClip;   /* fr: n frames of w*h indices */
 
 static EfxRow efx_rows[EFX_MAX];
 static int efx_n, efx_sel, efx_top, efx_page;            /* page 0 the list, 1 the player */
 static EfxClip efx_ps;
 static StFxAnim efx_ti;
-static char efx_fig[8][64];                              /* ID.txt */
+#define EFX_FIGS 10
+static char efx_fig[EFX_FIGS][96];                       /* ID.txt */
 static int efx_loaded = -1, efx_slow, efx_dirty_top = 1;
 static unsigned long long efx_t0;
 static int efx_last_ps = -1, efx_last_ti = -1, efx_prev_speed = 1;   /* the calculator pauses meanwhile, as in the map Studio */
@@ -63,6 +67,7 @@ static int efx_read_list(void)
         efx_field(&line, r->size, sizeof r->size); efx_field(&line, r->kind, sizeof r->kind);
         efx_field(&line, film, sizeof film); efx_field(&line, r->plays, sizeof r->plays);
         efx_field(&line, r->reuse, sizeof r->reuse); efx_field(&line, r->note, sizeof r->note);
+        efx_field(&line, r->group, sizeof r->group);
         r->tier = (char)(tier[0] - '0'); r->film = film[0] == '1';
         efx_n++;
     }
@@ -115,7 +120,7 @@ static int efx_load(int i)
     u32 n;
     FILE *f;
     int k;
-    if (efx_loaded == i) return efx_ps.fr && efx_ti.fr;
+    if (efx_loaded == i) return efx_ps.fr != NULL;
     efx_clip_free(&efx_ps);
     free(efx_ti.fr); memset(&efx_ti, 0, sizeof efx_ti);
     memset(efx_fig, 0, sizeof efx_fig);
@@ -126,11 +131,11 @@ static int efx_load(int i)
     if ((b = slurp(path, &n))) { if (!st_fx_decode(&efx_ti, b, n, 0)) efx_ti.fr = NULL; free(b); }
     snprintf(path, sizeof path, EFX_DIR "/%s.txt", efx_rows[i].id);
     if ((f = fopen(path, "r"))) {
-        for (k = 0; k < 8 && fgets(efx_fig[k], sizeof efx_fig[k], f); k++) efx_fig[k][strcspn(efx_fig[k], "\n")] = 0;
+        for (k = 0; k < EFX_FIGS && fgets(efx_fig[k], sizeof efx_fig[k], f); k++) efx_fig[k][strcspn(efx_fig[k], "\n")] = 0;
         fclose(f);
     }
     efx_t0 = osGetTime(); efx_last_ps = efx_last_ti = -1;
-    return efx_ps.fr && efx_ti.fr;
+    return efx_ps.fr != NULL;
 }
 
 /* the clock: each side's frame now; the loop is the longer film plus a 0.8 s hold */
@@ -179,7 +184,7 @@ static void efx_play(int i)
     efx_sel = i;
     if (!efx_rows[i].film) { say("Pas encore filmé : fft-effects film sur le PC"); return; }
     efx_page = 1; efx_load(i);
-    if (!efx_ps.fr || !efx_ti.fr) say("Film illisible : renvoyer depuis le PC");
+    if (!efx_ps.fr) say("Film illisible : renvoyer depuis le PC");
     efx_dirty_top = 1; bot_dirty = 1;
 }
 
@@ -200,17 +205,25 @@ static void efx_info(int x, int y, int w, const EfxRow *r)
     y += text_wrap(&font_body, x, y, w, 2, t, C_ACCENT2) * font_body.line + 4;
     snprintf(t, sizeof t, "%s · %s · %s o", r->id, r->kind, r->size);
     text(&font_small, x, y, t, C_MUTED); y += font_small.line + 4;
-    if (r->plays[0]) { text(&font_small, x, y, "Joue :", C_MUTED); y += font_small.line;
+    if (r->plays[0] && efx_page == 0) { text(&font_small, x, y, "Joue :", C_MUTED); y += font_small.line;
                        y += text_wrap(&font_small, x, y, w, 3, r->plays, C_TXT) * font_small.line + 4; }
     if (r->reuse[0]) { text(&font_small, x, y, "Partage proposé avec :", C_WARN); y += font_small.line;
                        y += text_wrap(&font_small, x, y, w, 2, r->reuse, C_TXT) * font_small.line + 4; }
-    if (efx_page == 1 && efx_fig[1][0]) {
+    if (r->group[0]) { text(&font_small, x, y, "Groupe mesuré :", C_ACCENT2); y += font_small.line;
+                       y += text_wrap(&font_small, x, y, w, 2, r->group, C_TXT) * font_small.line + 4; }
+    if (efx_page == 1 && efx_fig[8][0]) {
+        snprintf(t, sizeof t, "PS1 %s s · pas de film TI", efx_fig[5]);
+        text(&font_small, x, y, t, C_TXT); y += font_small.line;
+        text_wrap(&font_small, x, y, w, 3, efx_fig[8], C_WARN);
+    } else if (efx_page == 1 && efx_fig[1][0]) {
         snprintf(t, sizeof t, "TI %s", efx_fig[1]); text(&font_small, x, y, t, C_OK); y += font_small.line;
         snprintf(t, sizeof t, "%s o · %s img · %s fps", efx_fig[2], efx_fig[3], efx_fig[4]);
         text(&font_small, x, y, t, C_TXT); y += font_small.line;
         snprintf(t, sizeof t, "PS1 %s s · TI %s s%s", efx_fig[5], efx_fig[6], efx_slow ? " · ralenti x1/4" : "");
         text(&font_small, x, y, t, C_TXT); y += font_small.line;
-        if (efx_fig[7][0]) text_wrap(&font_small, x, y, w, 2, efx_fig[7], C_MUTED);
+        if (efx_fig[7][0]) y += text_wrap(&font_small, x, y, w, 1, efx_fig[7], C_MUTED) * font_small.line;
+        if (efx_fig[9][0]) { text(&font_small, x, y + 2, "Proches :", C_MUTED);
+                             text_wrap(&font_small, x, y + 2 + font_small.line, w, 2, efx_fig[9], C_TXT); }
     } else if (!r->film) text_wrap(&font_small, x, y, w, 3, "Pas encore filmé.", C_MUTED);
 }
 
@@ -247,7 +260,10 @@ static void efx_draw_bottom(void)
             efx_frames(&ps, &ti);
             st_fx_blit(&efx_ti, ti, 0, 0, FX_W, FX_H, 0, 27, 2);
             efx_last_ti = ti;
-        } else text_c(&font_body, 0, 110, BOT_W, "film TI absent", C_MUTED);
+        } else {
+            text_c(&font_body, 0, 100, BOT_W, "pas de film TI", C_MUTED);
+            if (efx_fig[8][0]) text_c(&font_small, 0, 124, BOT_W, efx_fig[8], C_WARN);
+        }
         fill(0, 227, BOT_W, 13, C_SURF);
         text(&font_small, 4, 228, "◀ L / R ▶ effet · A rejouer · Y ralenti · B liste", C_MUTED);
         return;

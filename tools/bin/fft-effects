@@ -7,6 +7,8 @@ scripts. The user's side is the web client (`fft-effects serve`) and the 3DS sub
   fft-effects list [--tier N] [--cat C]   plan V3's assets: tier, category, size, staging, film
   fft-effects show ID                     one asset in full (JSON)
   fft-effects film ID [ID ...]            both sides filmed (PS1 minutes the first time, cached)
+  fft-effects batch [ID ...] [--force] [--retry]   every stageable asset filmed (resumable)
+  fft-effects groups [--refresh]          the measured look-alike groups (E2)
   fft-effects push-3ds [ID ...] [--host IP:PORT]   the list and the films to the console's SD
 """
 import argparse
@@ -31,6 +33,13 @@ def main():
     s.add_argument('id')
     s = sub.add_parser('film')
     s.add_argument('ids', nargs='+')
+    s = sub.add_parser('batch')
+    s.add_argument('ids', nargs='*')
+    s.add_argument('--force', action='store_true', help='film again what is filmed')
+    s.add_argument('--retry', action='store_true', help='try the failed ones again')
+    s.add_argument('--workers', type=int, default=4, help='films at a time (default 4)')
+    s = sub.add_parser('groups')
+    s.add_argument('--refresh', action='store_true')
     s = sub.add_parser('push-3ds')
     s.add_argument('ids', nargs='*')
     s.add_argument('--host')
@@ -47,7 +56,7 @@ def main():
             print('%-6s %d.%-2d %-16s %-15s %-10s %7s  %-14s %s' % (
                 r['id'], r['tier'], r['n'], r['name'][:16], r['category_label'][:15], r['kind'] or '-',
                 r['size'] or '~%d' % F.RATE,
-                '%s/%d' % (st['set_name'][:10], st['index']) if st else 'monstre (E2)',
+                '%s/%d' % (st['set_name'][:10], st['index']) if st else 'non',
                 'film %s' % r['film']['variant'] if r['film'] else ''))
         for k, v in F.summary(rows).items():
             print('%-10s %2d actifs, %6d o livrés, ~%d o au taux de %d' % (k, v['n'], v['bytes'], v['estimate'], F.RATE))
@@ -57,6 +66,14 @@ def main():
         rows = F.catalogue()
         for key in a.ids:
             F.film(key, rows)
+    elif a.cmd == 'batch':
+        st = F.batch(a.ids or None, a.force, a.retry, a.workers, log=lambda m: print(m, flush=True))
+        print('batch: %d filmed, %d failed' % (len(st['done']), len(st['failed'])))
+        for k, v in st['failed'].items():
+            print('  %s %s' % (k, v))
+    elif a.cmd == 'groups':
+        for g in F.groups(refresh=a.refresh)['groups']:
+            print('%-28s %s' % (g['label'][:28], ', '.join('%s %s (%.2f)' % (m['id'], m['name'], m['score']) for m in g['members'])))
     elif a.cmd == 'push-3ds':
         F.push_3ds(a.ids or None, a.host)
 

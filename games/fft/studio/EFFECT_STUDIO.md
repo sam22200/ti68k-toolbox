@@ -15,6 +15,28 @@ rip tool: it never changes what the shipped build draws, its banks, `effects.jso
 `Makefile` export lines or the budgets. A candidate bank it exports lives under
 `x/studio/effects/` and is staged only in the review carrier.
 
+**Everything ripped ships through the ISO extractor** (the user's rule, 2026-12-19: « tout
+ce qu'on rip doit derrière être exprimé pour être extrait via notre extracteur ISO »). The
+Studio records choices; it never supplies bytes:
+- Its outputs (PS1 and TI films, decoded frames, features, `groups.json`, candidate banks,
+  all under `x/studio/effects/`) are review material. No generator reads them and no bank
+  is copied from them; `make from-iso` neither needs nor builds them.
+- An effect reaches the TI only through its line in `campaign/effects.json`
+  (`tools/effect_manifest.py`): the `effect_export.py` arguments a human chose and the
+  SHA-256 of the bank they produce. The campaign `Makefile` rebuilds every bank from the
+  disc with that line, `make effects-check` re-exports and compares the hashes, and
+  `golden.json` holds the banks (`make from-iso`, then `tools/golden.py check`).
+- E3's verdicts go to a committed record, `manifest/effects/<EID>.json` (verdict, the
+  export arguments of the chosen variant, the representative a shared effect points to;
+  choices only, no disc bytes), as the map records in `manifest/maps/`.
+- E5 turns an approved record into its `effects.json` line (a shared effect: its abilities
+  mapped onto the representative's bank, never a copied file), runs `effect_manifest.py
+  record`, and ships with `golden.json` re-recorded by the ship-gate's `golden-refresh`.
+- The three natives (Holy, Meteor, Holy Explosion) are the manifest's existing exception:
+  recorded programs, hashed, nothing to rebuild. E4 films them and changes nothing.
+- E1 and E2 moved no shipped byte: `golden-refresh` on the E2 merge left `golden.json`
+  unchanged (221/221).
+
 ## What the 3DS can and cannot do (checked 2026-12-19)
 
 | Question | Answer |
@@ -30,9 +52,16 @@ rip tool: it never changes what the shipped build draws, its banks, `effects.jso
 **PS1: the original in a real Gariland battle** (`effect_review.battle_frames` /
 `effect_film_ps1.py`): the ability's skill set poked onto Ramza, all of it learned, MP held,
 the menu driven to it, the battle filmed. The skill set and index come from the disc
-(`battle.Disc.skillset`, ability -> effect from `g_battle_effect_ability_ids`), so any
-staged ability of a human skill set can be filmed; monster techniques need a monster caster
-(M2). Window: the dim/brightness/motion rule of `battle_frames`, the decoder's length.
+(`battle.Disc.skillset`, ability -> effect from `g_battle_effect_ability_ids`). **Monster
+techniques (E2)** are cast by Ramza too: Goblin's monster set 0xB3 gets the technique in its
+slot 0 (`g_main_ability_monster_skillset_abilities`, 0x80065bc4, poked in RAM), and a
+monster set's Act menu lists its techniques directly, one level less than a human set's
+(`effect_film_ps1.py` takes that path for a set >= 0xB0). A range under 2 is widened to 4
+in RAM (`g_main_ability_range_data`, vertical tolerance off) so the default aim, a unit on
+the roofs, is a valid target; a range-0 ability is cast on Ramza. Nothing on the disc
+changes (`fxstudio.stage`, `effect_film_ps1.py --poke`). Window: the dim/brightness/motion
+rule of `battle_frames`, the decoder's length; a film where nothing dims or moves is
+flagged "cast not seen".
 
 **TI: the engine's own battle frame** (`effect_review.build_carrier` + `film`, the
 `check_capacity_render.c` battle-fx carrier: Gariland's real board, the real camera, the
@@ -40,7 +69,10 @@ dim, the victim's pain, the damage number; the duel board of `swordart_gif.py`).
 effects are filmed from their `effects.json` arguments; an unshipped one from a candidate
 bank (`effect_export.py`, the recipe's "normale" variant), labelled as a candidate. The
 carrier is the battle's C compiled on the PC: its screens are the calculator's by the
-project's PC = TI checksum contract; the 68000 film on ti3ds-pc comes with M4.
+project's PC = TI checksum contract; the 68000 film on ti3ds-pc comes with E4. The TI window
+is known, not detected (`effect_review.ti_span`: from the carrier's first frame, the wash's
+`ticks` plus 20). Holy, Meteor and Holy Explosion ship as native programs: their TI side
+waits for E4 and the film keeps the PS1 side alone, saying why.
 
 **One clock** (`effect-to-ti.md` §0a "it plays at x1"): PS1 at 59.5 fps, TI at 30, each side
 indexed by its own rate, the shorter one holds its last picture.
@@ -50,10 +82,10 @@ indexed by its own rate, the shorter one holds its last picture.
 | | Milestone | State |
 |---|---|---|
 | **E1** | The catalogue: plan V3's 86 assets (16 shipped + 30 + 20 + 20) with their abilities, tier, category, kind (picture / generator), shipped bytes or the triage's upper bounds; reuse groups (plan factoring + same category); web client on port 8095; **3 effects** (Fire 2 shipped, Cure 2 and Ice 2 candidates) filmed both sides; the 3DS sub-menu "Studio effets" playing both films (PS1 top, TI bottom) | **done** 2026-12-19 (measures below; checked in Azahar) |
-| E2 | Every human-ability asset of the plan filmed both sides (batch job, resumable, cached); monster techniques staged on a monster caster (the formation's own unit, `chapter_audit.py`'s battles); reuse proposals measured (silhouette and colour similarity of the decoded effects, not only names), shown as groups with one representative | planned |
-| E3 | Notes and decisions both ways (web, 3DS, CLI `fft-effects notes/reply/decide`), as the map Studio: per effect a verdict (keep / variant / share with X / drop), the variant knobs (`--keep`, `--scale`, `--fit`, gain pool) as proposals Claude renders on the PC and pushes back | planned |
+| E2 | Every human-ability asset of the plan filmed both sides (batch job, resumable, cached); monster techniques staged on a monster caster (the formation's own unit, `chapter_audit.py`'s battles); reuse proposals measured (silhouette and colour similarity of the decoded effects, not only names), shown as groups with one representative | **done** 2026-12-19 (measures below; web and Azahar checked) |
+| E3 | Notes and decisions both ways (web, 3DS, CLI `fft-effects notes/reply/decide`), as the map Studio: per effect a verdict (keep / variant / share with X / drop), the variant knobs (`--keep`, `--scale`, `--fit`, gain pool) as proposals Claude renders on the PC and pushes back; verdicts committed as `manifest/effects/<EID>.json` (the record E5 builds from) | planned |
 | E4 | The 68000 film: the battle build with the candidate bank staged, filmed on ti3ds-pc through the DEBUG page's Cast action (`gen-cast-keys`), cycles per frame against 418,810 / ~310,000 for a new effect; then on the console's own emulator (as `fxfilm.c`) | planned |
-| E5 | Ship path, only after the freeze is lifted by the user: an approved verdict writes the `effects.json` entry, the `Makefile` line and the `EFFECT_CHOICES` row (`effect-to-ti.md` §11m), measured against the 180,000-byte nominal earmark | planned, frozen |
+| E5 | Ship path, only after the freeze is lifted by the user: an approved record writes the `effects.json` entry, the `Makefile` line and the `EFFECT_CHOICES` row (`effect-to-ti.md` §11m), measured against the 180,000-byte nominal earmark; the bank is rebuilt from the disc (`from-iso`, `golden-refresh`), never taken from the Studio | planned, frozen |
 
 ## E1: what was measured (2026-12-19)
 
@@ -78,12 +110,43 @@ indexed by its own rate, the shorter one holds its last picture.
 - The commands grid now holds 13 buttons at a 27-pixel pitch; it fits 14. A fifteenth needs
   a "Studios" chooser (scenes, sprites and effects behind one button).
 
+## E2: what was measured (2026-12-19)
+
+- **All 86 assets filmed on the PS1 side, 81 on the TI side.** 47 staged on Ramza's own
+  human set, 39 through a monster set (`--poke`: the technique written into the Goblin set
+  0xB3, range widened to 4 when below 2). No TI film for five: Holy, Meteor and Holy
+  Explosion are native programs (their 68000 film is E4), Shell has nothing to export,
+  Quake does not fit the pool even as one picture (9,512 B against 3,000).
+- **One cast still not seen**: Sword Spirit (E133) through the monster set; the film is
+  kept, flagged "CAST NON VU", and left out of the groups' saving.
+- The batch: `fft-effects batch` (4 workers, resumable: a film already made is skipped,
+  `--force` redoes, `--retry` redoes the failed), ~2.5 min per film at 4 workers, the 77
+  remaining in one run with no failure. `x/studio/effects/` holds 3.4 GB (2.3 GB of raw
+  PS1 frames, 221 MB of console PS1 films, 1.8 MB of TI films).
+- **Likeness is measured on the decoded effect, not on the battle film**: `effect_anim.py
+  --render` draws the effect alone on black from the disc's data (generators included,
+  3-40 s each, cached under `decoded/`). The battle film failed as a measure: the camera
+  pans and zooms, the dim fades and status labels came up, so idle or tiny melee hits
+  looked alike (0.95-0.98) and Ice 2 / Ice 4 did not (0.66).
+- Features: silhouette (heat map cropped to itself, 8x8, scale-free) 0.30, colours (12 hues
+  by saturation + 3 greys) 0.45, size 0.10, length 0.10, rhythm 0.05. Over 83 effects the
+  pair scores sit at median 0.49, p90 0.73, p99 0.84; grouping at 0.80 (average link) gives
+  **18 groups, 55 effects, ~155 KB** that one bank per group would spare (a ceiling: a
+  shared bank still needs E3's verdict and E4's measure).
+- What the measure agrees with: Fire 2 / Fire 4 0.80, Flare / Fire 4 0.88, Stasis Sword /
+  Split Punch 0.91, Dark Sword / Shellbust Stab 0.89. What it does not: the plan's
+  colour-swap pairs (Protect / Shell, Poison / Poison Nail, Cure 2 / Potion, Slow / Stop
+  0.30-0.58): same shape, other colours; a palette swap is cheap on the TI's four greys,
+  so E3 judges those by eye, not by this score.
+
 ## How to run it
 
 ```sh
 fft-effects serve                  # http://<PC>:8095/ (map 8091, scenes 8093, sprites 8096)
 fft-effects list [--tier 1]        # the catalogue: tier, category, abilities, sizes
 fft-effects film E017              # both sides again (PS1 minutes, cached; TI ~20 s)
+fft-effects batch [E017 ...] [--force|--retry] [--workers 4]   # film every asset not yet filmed
+fft-effects groups [--refresh]     # the measured groups (decoded frames; first run ~17 min)
 fft-effects push-3ds [E017 ...]    # the list and the films to the console's SD
 ```
 

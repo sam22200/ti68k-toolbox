@@ -63,7 +63,40 @@ def test_list_text():
     row = dict(id='E017', tier=0, category_label='Feu', name='Fire 2', size=2666, kind='image',
                film=dict(variant='livré'), plays=['Fire', 'Fire 2'], reuse=[dict(name='Fire 4')], note='')
     line = F.list_text([row]).decode().rstrip('\n').split('\t')
-    assert line == ['E017', '0', 'Feu', 'Fire 2', '2666', 'image', '1', 'Fire, Fire 2', 'Fire 4', 'livré'], line
+    assert line == ['E017', '0', 'Feu', 'Fire 2', '2666', 'image', '1', 'Fire, Fire 2', 'Fire 4', 'livré', ''], line
+    row.update(id='E019', group=dict(rep='E017', label='Feu : Fire 2', score=0.861, size=2))
+    assert F.list_text([row]).decode().rstrip('\n').split('\t')[-1] == '~ Fire 2 (0.86)'
+    row.update(id='E017')
+    assert F.list_text([row]).decode().rstrip('\n').split('\t')[-1] == 'représentant de 2 effets'
+
+
+def test_stage():
+    # a human set; a monster technique through Goblin's set 0xB3 slot 0 poked; ranges under 2
+    # widened to 4 (vertical tolerance off); a range-0 ability cast on the caster
+    t = dict(sets=['?'] * 64, staging={'17': [11, 1]}, monster={'270': [0xB3, 0]},
+             range={'17': [4, 1, 2, 0], '270': [1, 0, 2, 9], '277': [0, 2, 3, 2]})
+    t['sets'][11] = 'Black Magic'
+    assert F.stage(t, 0x11) == dict(set=11, index=1, set_name='Black Magic', pokes=[], aim=None, how='humain')
+    st = F.stage(t, 0x10e)
+    r, m = F.ABILITY_RANGE + 14 * 0x10e, F.MONSTER_SETS + 5 * 3
+    assert st['how'] == 'monstre' and (st['set'], st['index'], st['aim']) == (0xB3, 0, None), st
+    assert st['pokes'] == ['0x%x=4' % r, '0x%x=1' % (r + 3), '0x%x=128' % m, '0x%x=14' % (m + 1)], st
+    st = F.stage(t, 0x115)
+    assert st['aim'] == '' and st['pokes'][-1] == '0x%x=21' % (m + 1), st
+    assert F.stage(t, None) is None and F.stage(t, 0x171) is None
+
+
+def test_likeness_and_groups():
+    a = dict(shape=[1, 0, 0, 0], colour=[1, 0], rhythm=[0, 1, 0], length=2.0, size=0.2)
+    assert F.likeness(a, a)[0] == 1.0
+    b = dict(shape=[0, 0, 0, 1], colour=[0, 1], rhythm=[1, 0, 0], length=4.0, size=0.1)
+    s, parts = F.likeness(a, b)
+    assert s == round(0.10 * 0.5 + 0.10 * 0.5, 3), (s, parts)
+    assert parts == dict(shape=0, colour=0, size=0.5, length=0.5, rhythm=0), parts
+    score = {}
+    for x, y, v in (('A', 'B', 0.9), ('A', 'C', 0.85), ('B', 'C', 0.8), ('A', 'D', 0.3), ('B', 'D', 0.2), ('C', 'D', 0.79)):
+        score[x, y] = score[y, x] = v
+    assert sorted(map(sorted, F.cluster(['A', 'B', 'C', 'D'], score))) == [['A', 'B', 'C'], ['D']]
 
 
 if __name__ == '__main__':

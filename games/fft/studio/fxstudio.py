@@ -144,10 +144,18 @@ def category(name):
 # ---------------------------------------------------------------------------------------
 # The disc: ability names, ability -> effect file, skill sets (cached, disc-derived: x/)
 
+DISC_VERSION = 2              # disc.json's layout; an older cache is read again
+ABILITY_RANGE = 0x8005fbf0   # g_main_ability_range_data, 14 bytes an ability (RAM = SCUS)
+MONSTER_SETS = 0x80065bc4    # g_main_ability_monster_skillset_abilities, 5 bytes a set from 0xB0
+STAGE_MONSTER_SET = 0xB3     # Goblin's set: its slot 0 is poked to the technique to film
+
+
 def disc_tables(refresh=False):
     cache = OUT / 'disc.json'
     if cache.exists() and not refresh:
-        return json.loads(cache.read_text())
+        t = json.loads(cache.read_text())
+        if t.get('version') == DISC_VERSION:
+            return t
     import battle
     import core_audit
     import extract
@@ -164,12 +172,56 @@ def disc_tables(refresh=False):
         for i, a in enumerate(d.skillset(k)):
             if a and a not in skill:
                 skill[a] = (k, i)
-    t = dict(names=names, sets=sets, effect=[e & 0x1ff if e >= 0 else -1 for e in ids],
+    monster = {}
+    for k in range(0xB0, 0xE0):              # the monster families' sets: 3 + 1 techniques
+        b = d.at(MONSTER_SETS + 5 * (k - 0xB0), 5)
+        for i in range(4):
+            a = b[1 + i] | (0x100 if b[0] & 0x80 >> i else 0)
+            if a and a not in monster:
+                monster[a] = (k, i)
+    rng = {a: list(d.at(ABILITY_RANGE + 14 * a, 14)[:4]) for a in range(1, 0x170)}
+    t = dict(version=DISC_VERSION, names=names, sets=sets, effect=[e & 0x1ff if e >= 0 else -1 for e in ids],
              staging={str(a): v for a, v in skill.items()},
+             monster={str(a): v for a, v in monster.items()},
+             range={str(a): v for a, v in rng.items()},
              generators=sorted(effect_catalog.overlays()))
     OUT.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps(t))
     return t
+
+
+def stage(t, abil, monster=False):
+    """How the PS1 film casts ability `abil` from Ramza at Gariland: a human job set if
+    one holds it (the menu's skill-set entry), else a monster technique through a monster
+    set whose slot 0 is poked to it (Act lists a monster set's techniques directly).
+    Ranges under 2 are widened to 4 (vertical ignored) so the default aim, a unit up on
+    the roofs, is a valid target; a self ability aims at Ramza; a line ability (flag 0x10:
+    Earth Slash, Black Ink) aims one tile away, a direction. RAM pokes only, nothing on the
+    disc. monster: through the monster set even when a human set holds it (a human set can
+    be greyed out: Ramza's Steal). None: no way to stage it (an item beyond the Item set)."""
+    if abil is None:
+        return None
+    pokes, aim = [], None
+    r = t['range'].get(str(abil))
+    if r:
+        rng, area, vert, f1 = r
+        a = ABILITY_RANGE + 14 * abil
+        if rng == 0:
+            aim = ''                     # a self ability: the cursor stays on the caster
+        elif f1 & 0x10:
+            aim = 'LEFT:40'              # a line: the direction is the next tile
+        elif rng < 2:
+            pokes += ['0x%x=4' % a, '0x%x=%d' % (a + 3, f1 & ~0x08)]
+    h = None if monster else t['staging'].get(str(abil))
+    if h:
+        return dict(set=h[0], index=h[1], set_name=t['sets'][h[0]], pokes=pokes, aim=aim, how='humain')
+    if abil >= 0x170 or str(abil) not in t['monster'] and not r:
+        return None
+    m = MONSTER_SETS + 5 * (STAGE_MONSTER_SET - 0xB0)
+    home = t['monster'].get(str(abil))
+    pokes += ['0x%x=%d' % (m, 0x80 if abil & 0x100 else 0), '0x%x=%d' % (m + 1, abil & 0xff)]
+    return dict(set=STAGE_MONSTER_SET, index=0, pokes=pokes, aim=aim, how='monstre',
+                set_name=('set de monstre 0x%02X' % home[0]) if home else 'set de monstre (emprunté)')
 
 
 def triage():
@@ -223,8 +275,7 @@ def catalogue(t=None):
         r['category_label'] = CATEGORIES.get(r['category'], ('Autre',))[0]
         r['kind'] = None if eid is None else ('générateur' if eid in gens else 'image')
         r['plays'] = [t['names'][a] for a in _abilities_of(t, eid)] if eid is not None else []
-        st = t['staging'].get(str(r['ability'])) if r['ability'] is not None else None
-        r['staging'] = dict(set=st[0], index=st[1], set_name=t['sets'][st[0]]) if st else None
+        r['staging'] = stage(t, r['ability'])
         tr = tri.get(eid)
         r['triage'] = {k: tr[k] for k in ('frames', 'area_max', 'peak', 'bytes') if k in tr} if tr else None
         r['size'] = r['shipped']['bytes'] if r['shipped'] else None
@@ -232,10 +283,19 @@ def catalogue(t=None):
         if eid is not None and eid not in seen:
             seen[eid] = r['id']
         r['film'] = film_state(r['id'])
+        r['film_error'] = film_error(r['id'])
     by_name = {r['name']: r['id'] for r in rows}
+    gp = OUT / 'groups.json'
+    g = json.loads(gp.read_text()) if gp.exists() else dict(groups=[], near={}, reuse={})
+    member = {m['id']: dict(rep=x['rep'], label=x['label'], score=m['score'], size=len(x['members']))
+              for x in g['groups'] for m in x['members']}
+    names = {r['id']: r['name'] for r in rows}
     for r in rows:
-        r['reuse'] = [dict(other=by_name.get(b if a == r['name'] else a), name=b if a == r['name'] else a, why=w)
+        r['reuse'] = [dict(other=by_name.get(b if a == r['name'] else a), name=b if a == r['name'] else a, why=w,
+                           score=g['reuse'].get('%s|%s' % (a, b)))
                       for a, b, w in REUSE if r['name'] in (a, b)]
+        r['group'] = member.get(r['id'])
+        r['near'] = [dict(id=o, name=names.get(o, o), score=sc) for o, sc in g['near'].get(r['id'], [])]
     return rows
 
 
@@ -270,39 +330,56 @@ def _png_frames(folder, pattern):
     return [Image.open(f).convert('RGB') for f in sorted(folder.glob(pattern)) if '%' not in f.name]
 
 
-def film(key, rows=None, frames=150, ps1_frames=680, log=print):
-    """Both sides of one catalogue asset. PS1: effect_review.battle_frames (minutes the
-    first time, cached raw under EID/ps1raw). TI: the battle-fx carrier on Gariland's duel
-    board with the shipped bank (effects.json's own arguments) or a candidate bank (the
-    recipe's "normale" export). Writes EID/ps1/p*.png, EID/ti/t*.png, film.json and the
-    console's files (ps1.fxc, ti.fxa) and a web reel (reel.gif)."""
+def film_error(key):
+    f = film_dir(key) / 'error.txt'
+    return f.read_text().strip() if f.exists() else None
+
+
+def _ps1(r, d, log):
+    """The original in a real Gariland battle (effect_film_ps1.py with the asset's staging:
+    set, index, RAM pokes, aim), cached raw under EID/ps1raw, trimmed by battle_frames."""
+    import effect_review as R
+    st, eid = r['staging'], r['effect']
+    source = R.source_frames(eid)
+    frames = max(680, int(220 + source / 30.0 * PS1_FPS))
+    raw = d / 'ps1raw'
+    if len(list(raw.glob('p*.png'))) < frames:      # none, or a run cut short
+        import shutil
+        shutil.rmtree(raw, ignore_errors=True)
+        log('%s PS1: set 0x%02x index %d (%s, %s)' % (r['id'], st['set'], st['index'], st['set_name'], st['how']))
+        cmd = [R.PY, TOOLS / 'effect_film_ps1.py', '0x%02x' % st['set'], str(st['index']), raw,
+               '--frames', str(frames)]
+        cmd += ['--aim', st['aim']] if st['aim'] is not None else []
+        for p in st['pokes']:
+            cmd += ['--poke', p]
+        R.sh(cmd)
+    n = len(list(raw.glob('p*.png')))
+    ps = R.battle_frames('0x%02x' % st['set'], st['index'], raw, frames, source=source)
+    seen = len(ps) < n                       # all of it kept: no dim, no motion, no cast seen
+    if not seen and st['how'] == 'humain':  # a greyed-out human set: the monster set instead
+        r = dict(r, staging=stage(disc_tables(), r['ability'], monster=True))
+        import shutil
+        shutil.rmtree(raw, ignore_errors=True)
+        log('%s: cast not seen through %s, again through the monster set' % (r['id'], st['set_name']))
+        return _ps1(r, d, log)
+    return ps, seen, st
+
+
+def _ti(r, log):
+    """The engine's battle frame with the bank staged: (frames, meta) or raises."""
     import shutil
     import tempfile
     import effect_review as R
     import swordart_gif as S
-    rows = rows or catalogue()
-    r = next(x for x in rows if x['id'] == key)
-    if r['effect'] is None or r['ability'] is None:
-        raise ValueError('%s: no effect file or ability to stage' % key)
-    st = r['staging']
-    if not st:
-        raise ValueError('%s: %s is in no human skill set; monster casters come with E2' % (key, r['name']))
-    d = film_dir(key)
-    d.mkdir(parents=True, exist_ok=True)
     eid, abil = r['effect'], r['ability']
-    # PS1: the original in a real Gariland battle, trimmed to the effect's window
-    log('%s PS1: set 0x%02x index %d (%s)' % (key, st['set'], st['index'], st['set_name']))
-    source = R.source_frames(eid)
-    ps = R.battle_frames('0x%02x' % st['set'], st['index'], d / 'ps1raw', ps1_frames, source=source)
-    # TI: the engine's battle frame with the bank staged
+    if r['shipped'] and r['shipped']['kind'] != 'bank':
+        raise ValueError('livré en programme natif : le film 68000 vient avec E4')
     work = Path(tempfile.mkdtemp(prefix='fxstudio-'))
     try:
-        if r['shipped'] and r['shipped']['kind'] == 'bank':
+        if r['shipped']:
             args = list(r['shipped']['args'])
             pool = json.loads(SHIPPED.read_text())['pools'][r['shipped']['pool']]
             variant = 'livré'
-        elif r['shipped']:
-            raise ValueError('%s ships as a recorded program: E4 films the 68000 build' % key)
         else:
             args, pool, variant = [], R.POOL, 'candidat (normale)'
         bank, size, images, ticks, head = R.export(eid, work / ('ffe%03d.bin' % eid), ['--pool', pool] + args)
@@ -310,11 +387,39 @@ def film(key, rows=None, frames=150, ps1_frames=680, log=print):
         import check_core_boundaries
         check_core_boundaries.descriptor13 = S.duel_board
         binary = R.build_carrier(abil, work)
-        ti, peak = R.film(binary, work, 'cmp', eid, abil, head or 82, bank, False, frames)
-        t0, t1 = S.ti_window(ti)
-        ti = ti[t0:t1 + 1]
+        ti, peak = R.film(binary, work, 'cmp', eid, abil, head or 82, bank, False, max(150, (ticks or 0) + 60))
+        # the window is KNOWN (effect_review.ti_span): the action starts on the carrier's
+        # first frame and the wash lasts `ticks` engine frames; nothing to detect
+        t0, t1 = R.ti_span(ti, ticks or 0)
+        return ti[t0:t1 + 1], dict(variant=variant, bytes=size, images=images, ticks=ticks, head=head,
+                                   peak=peak and [int(x) for x in peak], args=args, ti_window='ti_span')
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+def film(key, rows=None, log=print):
+    """Both sides of one catalogue asset. PS1: the staged cast filmed in a real Gariland
+    battle (seconds, cached raw under EID/ps1raw). TI: the battle-fx carrier on Gariland's
+    duel board with the shipped bank (effects.json's own arguments) or a candidate bank (the
+    recipe's "normale" export); when the TI side cannot be made (a native program, an export
+    or carrier failure) the film keeps the PS1 side and says why. Writes EID/ps1/p*.png,
+    EID/ti/t*.png, film.json, the console's files (ps1.fxc, ti.fxa) and a web reel."""
+    import shutil
+    rows = rows or catalogue()
+    r = next(x for x in rows if x['id'] == key)
+    if r['effect'] is None or r['ability'] is None or not r['staging']:
+        raise ValueError('%s: %s has no effect file or no way to be staged' % (key, r['name']))
+    d = film_dir(key)
+    d.mkdir(parents=True, exist_ok=True)
+    (d / 'error.txt').unlink(missing_ok=True)
+    ps, cast_seen, used = _ps1(r, d, log)
+    try:
+        ti, tmeta = _ti(r, log)
+        ti_error = None
+    except (Exception, SystemExit) as e:
+        ti, tmeta, ti_error = [], dict(variant='aucun', bytes=0, images=0, ticks=0, head=None, peak=None, args=[]), \
+            str(e).strip().splitlines()[-1][:200] if str(e).strip() else type(e).__name__
+        log('%s TI: %s' % (key, ti_error))
     for sub in ('ps1', 'ti'):
         shutil.rmtree(d / sub, ignore_errors=True)
         (d / sub).mkdir()
@@ -322,18 +427,245 @@ def film(key, rows=None, frames=150, ps1_frames=680, log=print):
         im.save(d / 'ps1' / ('p%03d.png' % i))
     for i, im in enumerate(ti):
         im.save(d / 'ti' / ('t%03d.png' % i))
-    meta = dict(id=key, name=r['name'], ability='0x%03x' % abil, effect=eid, variant=variant,
-                bytes=size, images=images, ticks=ticks, head=head,
+    ticks, images = tmeta['ticks'], tmeta['images']
+    meta = dict(id=key, name=r['name'], ability='0x%03x' % r['ability'], effect=r['effect'],
                 fps_ti=round(30.0 * images / ticks, 1) if ticks else 0,
                 ps1_s=round(len(ps) / PS1_FPS, 2), ti_s=round(len(ti) / TI_FPS, 2),
-                ps1_frames=len(ps), ti_frames=len(ti), peak=peak and [int(x) for x in peak],
-                staging=st, args=args)
+                ps1_frames=len(ps), ti_frames=len(ti), staging=used,
+                cast_seen=cast_seen, ti_error=ti_error, **tmeta)
     (d / 'film.json').write_text(json.dumps(meta, indent=1))
+    for f in ('features.json',):
+        (d / f).unlink(missing_ok=True)
     encode_console(key)
     reel(key)
-    log('%s: PS1 %d images %.2f s, TI %d images %.2f s, bank %d o (%s)'
-        % (key, len(ps), meta['ps1_s'], len(ti), meta['ti_s'], size, variant))
+    log('%s: PS1 %d images %.2f s%s, TI %s' % (key, len(ps), meta['ps1_s'], '' if cast_seen else ' (CAST NON VU)',
+        ti_error or '%d images %.2f s, banque %d o (%s)' % (len(ti), meta['ti_s'], meta['bytes'], meta['variant'])))
     return meta
+
+
+def todo(rows, keys=None, force=False):
+    """The assets a batch films: one per effect file, stageable, not filmed yet."""
+    return [r for r in rows if r['duplicate_of'] is None and r['staging'] and r['effect'] is not None
+            and (not keys or r['id'] in keys) and (force or not r['film'])]
+
+
+def batch(keys=None, force=False, retry=False, workers=4, log=print):
+    """E2: film every asset, `workers` at a time (each film is its own process: the PS1
+    core and the carrier are single-threaded). Resumable: a filmed asset is skipped, a
+    failed one too unless retry. Progress in x/studio/effects/batch.json for the page;
+    the measured groups are recomputed at the end."""
+    import subprocess
+    import time
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    rows = catalogue()
+    jobs = [r['id'] for r in todo(rows, keys, force) if retry or force or not film_error(r['id'])]
+    state = dict(started=time.time(), total=len(jobs), done=[], failed={}, current=None, running_ids=[])
+    path = OUT / 'batch.json'
+    cli = ROOT / 'tools/bin/fft-effects'
+
+    import threading
+    lock = threading.Lock()
+
+    def save():
+        with lock:                       # four threads: one writer at a time, then a rename
+            state['current'] = ', '.join(state['running_ids']) or None
+            tmp = path.with_suffix('.tmp')
+            tmp.write_text(json.dumps(state))
+            tmp.replace(path)
+
+    def one(key):
+        state['running_ids'].append(key)
+        save()
+        p = subprocess.run([sys.executable, str(cli), 'film', key], capture_output=True, text=True)
+        out = [l for l in (p.stdout + p.stderr).splitlines() if 'LUT' not in l and 'sub-par' not in l]
+        return key, p.returncode, out
+
+    with ThreadPoolExecutor(workers) as ex:
+        for f in as_completed([ex.submit(one, k) for k in jobs]):
+            key, rc, out = f.result()
+            state['running_ids'].remove(key)
+            for line in out[-4:] if rc else out:
+                log(line)
+            if rc:
+                msg = (out or ['exit %d' % rc])[-1][:300]
+                film_dir(key).mkdir(parents=True, exist_ok=True)
+                (film_dir(key) / 'error.txt').write_text(msg + '\n')
+                state['failed'][key] = msg
+                log('%s: ÉCHEC %s' % (key, msg))
+            else:
+                state['done'].append(key)
+            save()
+    state['ended'] = time.time()
+    save()
+    groups(refresh=True)
+    return state
+
+
+# ---------------------------------------------------------------------------------------
+# E2: measured look-alikes. Every asset is filmed by the original engine on the same
+# battlefield, cast from the same unit at the same target, so the films compare directly.
+
+GROUP_AT = 0.80              # two effects this close or closer share a group
+# The same art played bigger or longer (Ice 2 / Ice 4) is the reuse a bank can serve:
+# the silhouette is compared scale-free and its size apart, the colours weigh most.
+WEIGHTS = dict(shape=0.30, colour=0.45, size=0.10, length=0.10, rhythm=0.05)
+
+
+def decoded(key, effect=None):
+    """The effect alone on black, as the disc's own data draws it (effect_anim.py --render:
+    sections 0, 1, 3 and the timeline; generators too), cached under EID/decoded/."""
+    import effect_review as R
+    d = film_dir(key) / 'decoded'
+    if not list(d.glob('f*.png')):
+        if effect is None:
+            effect = json.loads((film_dir(key) / 'film.json').read_text())['effect']
+        d.mkdir(parents=True, exist_ok=True)
+        R.sh([R.PY, TOOLS / 'effect_anim.py', str(effect), '--render', d])
+    return sorted(d.glob('f*.png'))
+
+
+def features(key, effect=None):
+    """What an effect looks like, from its DECODED frames (the effect alone on black, the
+    disc's own data: `decoded`), cached EID/features.json. The battle film is no good for
+    this: the camera pans and zooms, the dim fades in and out and the status labels come
+    up, and all of that read as the effect.
+    shape   where it draws, summed over its life, cropped to itself and resampled to 8x8
+            (scale-free: the same art drawn bigger is the same shape);
+    size    how big that is: its box's share of the 256x240 frame;
+    colour  the hue of its pixels (12 bins weighted by saturation) and the light of the
+            grey ones (3 bins), weighted by brightness;
+    rhythm  how much of it is on screen, frame by frame, resampled to 16 steps;
+    length  its duration in seconds (30 fps)."""
+    import numpy as np
+    from PIL import Image
+    f = film_dir(key) / 'features.json'
+    if f.exists():
+        return json.loads(f.read_text())
+    files = decoded(key, effect)
+    if len(files) < 2:
+        return None
+    heat = None
+    hue = np.zeros(12, np.float32)
+    grey = np.zeros(3, np.float32)
+    rhythm = []
+    for fn in files:
+        a = np.asarray(Image.open(fn).convert('RGB'), dtype=np.float32) / 255.0
+        mx = a.max(-1)
+        m = mx > 0.12
+        heat = m.astype(np.float32) if heat is None else heat + m
+        rhythm.append(float(m.mean()))
+        if m.any():
+            px, v = a[m], mx[m]
+            mn = px.min(-1)
+            sat = (v - mn) / np.maximum(v, 1e-3)
+            r, g, b = px[:, 0], px[:, 1], px[:, 2]
+            dv = np.maximum(v - mn, 1e-3)
+            h = np.where(v == r, (g - b) / dv % 6, np.where(v == g, (b - r) / dv + 2, (r - g) / dv + 4)) / 6.0
+            np.add.at(hue, np.minimum(11, (h * 12).astype(int)), sat * v)
+            low = sat < 0.25
+            np.add.at(grey, np.minimum(2, (v[low] * 3).astype(int)), v[low])
+    hot = heat > heat.max() * 0.05 if heat.max() else heat > 0
+    if not hot.any():
+        return None
+    ys, xs = np.nonzero(hot)
+    crop = heat[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    shape = np.asarray(Image.fromarray(crop.astype(np.float32), 'F').resize((8, 8), Image.BILINEAR))
+    col = np.concatenate([hue, grey])
+    rh = np.interp(np.linspace(0, len(rhythm) - 1, 16), np.arange(len(rhythm)), rhythm)
+    out = dict(shape=(shape / max(1e-6, shape.sum())).round(5).ravel().tolist(),
+               colour=(col / max(1e-6, col.sum())).round(5).tolist(),
+               size=round(float((ys.max() - ys.min() + 1) * (xs.max() - xs.min() + 1)) / heat.size, 4),
+               rhythm=(rh / max(1e-6, rh.max())).round(4).tolist(),
+               length=round(len(files) / 30.0, 2))
+    f.write_text(json.dumps(out))
+    return out
+
+
+def _cos(a, b):
+    import numpy as np
+    a, b = np.asarray(a), np.asarray(b)
+    n = float(np.linalg.norm(a) * np.linalg.norm(b))
+    return float(a @ b) / n if n else 0.0
+
+
+def likeness(fa, fb):
+    """0..1, and its four parts: two effects that draw in the same place, the same
+    colours, with the same rhythm for as long look alike."""
+    ratio = lambda a, b: min(a, b) / max(a, b, 1e-3)
+    parts = dict(shape=_cos(fa['shape'], fb['shape']), colour=_cos(fa['colour'], fb['colour']),
+                 size=ratio(fa.get('size', 0), fb.get('size', 0)), length=ratio(fa['length'], fb['length']),
+                 rhythm=_cos(fa['rhythm'], fb['rhythm']))
+    return round(sum(WEIGHTS[k] * v for k, v in parts.items()), 3), {k: round(v, 2) for k, v in parts.items()}
+
+
+def cluster(ids, score, at=GROUP_AT):
+    """Average-link grouping: merge the two closest groups while their mean likeness is
+    at least `at`. score: {(a, b): 0..1} both ways."""
+    clusters = [[k] for k in ids]
+    while True:
+        best, pair = at, None
+        for i in range(len(clusters)):
+            for j in range(i + 1, len(clusters)):
+                s = sum(score[a, b] for a in clusters[i] for b in clusters[j]) / (len(clusters[i]) * len(clusters[j]))
+                if s >= best:
+                    best, pair = s, (i, j)
+        if not pair:
+            return clusters
+        i, j = pair
+        clusters[i] += clusters.pop(j)
+
+
+def groups(refresh=False, rows=None):
+    """Plan V3's effects grouped by measured likeness of their decoded frames (average
+    link, GROUP_AT; filmed or not: the decoded effect needs no battle), each
+    group with a representative: the shipped one, else the smallest TI bank. Also each
+    effect's three nearest, and the score of every REUSE proposal. Cached groups.json."""
+    path = OUT / 'groups.json'
+    if path.exists() and not refresh:
+        return json.loads(path.read_text())
+    rows = rows or catalogue()
+    films = [r for r in rows if r['effect'] is not None and r['duplicate_of'] is None]
+    from concurrent.futures import ThreadPoolExecutor
+
+    def feat(r):
+        try:
+            return r['id'], features(r['id'], r['effect'])
+        except (Exception, SystemExit):
+            return r['id'], None
+    with ThreadPoolExecutor(8) as ex:              # effect_anim renders: 3-40 s each
+        feats = dict(ex.map(feat, films))
+    films = [r for r in films if feats[r['id']]]
+    ids = [r['id'] for r in films]
+    by = {r['id']: r for r in films}
+    score, parts = {}, {}
+    for i, a in enumerate(ids):
+        for b in ids[i + 1:]:
+            s, p = likeness(feats[a], feats[b])
+            score[a, b] = score[b, a] = s
+            parts[a, b] = parts[b, a] = p
+    clusters = cluster(ids, score)
+
+    def rank(k):
+        r = by[k]
+        f = r['film'] or {}
+        return (0 if r['shipped'] else 1, 0 if f.get('bytes') else 1, f.get('bytes') or 1 << 30, k)
+    out = []
+    for c in clusters:
+        if len(c) < 2:
+            continue
+        rep = min(c, key=rank)
+        mem = sorted(c, key=lambda k: (k != rep, -score.get((rep, k), 1.0)))
+        out.append(dict(rep=rep, label='%s : %s' % (by[rep]['category_label'], by[rep]['name']),
+                        members=[dict(id=k, name=by[k]['name'], score=1.0 if k == rep else score[rep, k],
+                                      parts=None if k == rep else parts[rep, k]) for k in mem],
+                        saving=sum((by[k]['film'] or {}).get('bytes') or RATE for k in c if k != rep)))
+    out.sort(key=lambda g: -len(g['members']))
+    near = {k: [[o, score[k, o]] for o in sorted((o for o in ids if o != k), key=lambda o: -score[k, o])[:3]] for k in ids}
+    names = {r['name']: r['id'] for r in films}
+    reuse = {'%s|%s' % (a, b): score.get((names.get(a), names.get(b))) for a, b, _ in REUSE}
+    g = dict(threshold=GROUP_AT, weights=WEIGHTS, filmed=len(ids), groups=out, near=near, reuse=reuse)
+    path.write_text(json.dumps(g, ensure_ascii=False, indent=1))
+    return g
 
 
 # ---------------------------------------------------------------------------------------
@@ -364,6 +696,11 @@ def reel(key, height=240):
     ps, ti = _png_frames(d / 'ps1', 'p*.png'), _png_frames(d / 'ti', 't*.png')
     ps = [x.resize((int(x.width * height / x.height), height), Image.NEAREST) for x in ps]
     ti = [x.resize((int(x.width * height / x.height), height), Image.NEAREST) for x in ti]
+    if not ti:                               # no TI side: say why in its place
+        blank = Image.new('RGB', (height * 8 // 5, height), (40, 40, 44))
+        ImageDraw.Draw(blank).text((8, height // 2 - 6), _ascii('TI : ' + (meta.get('ti_error') or '-'))[:60],
+                                   fill=(230, 190, 120))
+        ti = [blank]
     W = ps[0].width + ti[0].width + 12
     out = []
     for k, (i, j) in enumerate(timeline(len(ps), len(ti))):
@@ -374,6 +711,8 @@ def reel(key, height=240):
         g.text((4, 6), _ascii('%s - PS1 Gariland 30 fps %.2f s' % (meta['name'], meta['ps1_s'])), fill=(200, 200, 255))
         g.text((ps[0].width + 16, 6), _ascii('TI %s  %d o  %.1f fps  %d img  %.2f s'
                % (meta['variant'], meta['bytes'], meta['fps_ti'], meta['images'], meta['ti_s'])), fill=(160, 230, 160))
+        if not meta.get('cast_seen', True):
+            g.text((4, height + 8), 'CAST NOT SEEN: no dim, no motion', fill=(255, 120, 120))
         f.putpixel((W - 1, height + 21), (16, 16, 20 + (k & 1)))    # PIL drops equal frames
         out.append(f)
     out[0].save(d / 'reel.gif', save_all=True, append_images=out[1:], duration=STEP_MS, loop=0)
@@ -441,23 +780,37 @@ def encode_console(key):
     ps = _png_frames(d / 'ps1', 'p*.png')[::2]
     ti = [ti_levels(im) for im in _png_frames(d / 'ti', 't*.png')]
     (d / 'ps1.fxc').write_bytes(fxc(ps, 34))
-    (d / 'ti.fxa').write_bytes(fxtiles.encode(ti, 33, at=(28, 21)))
+    (d / 'ti.fxa').unlink(missing_ok=True)
+    if ti:
+        (d / 'ti.fxa').write_bytes(fxtiles.encode(ti, 33, at=(28, 21)))
 
 
 # ---------------------------------------------------------------------------------------
 # The console: studio/efx/ on the SD
 
+def _group_text(r):
+    g = r.get('group')
+    if not g:
+        return ''
+    if g['rep'] == r['id']:
+        return 'représentant de %d effets' % g['size']
+    return '~ %s (%.2f)' % (g['label'].split(' : ', 1)[-1], g['score'])
+
+
 def list_text(rows):
     """studio/efx/list.txt, one asset a line, TAB-separated:
-    id, tier, category label, name, size (bytes or -), kind, film (1/0), plays (comma),
-    reuse (names, comma), note."""
+    id, tier, category label, name, size (shipped bytes, else the filmed candidate's, else
+    ~the plan's rate), kind, film (1/0), plays (comma),
+    reuse (names, comma), note, measured group."""
     out = []
     for r in rows:
         out.append('\t'.join([r['id'], str(r['tier']), r['category_label'], r['name'],
-                              str(r['size']) if r['size'] else ('~%d' % RATE),
+                              str(r['size']) if r['size'] else
+                              str(r['film']['bytes']) if r['film'] and r['film'].get('bytes') else '~%d' % RATE,
                               r['kind'] or '-', '1' if r['film'] else '0',
                               ', '.join(r['plays'][:6]), ', '.join(x['name'] for x in r['reuse']),
-                              (r['film'] or {}).get('variant', '') if r['film'] else r['note']]))
+                              (r['film'] or {}).get('variant', '') if r['film'] else r['note'],
+                              _group_text(r)]))
     return ('\n'.join(out) + '\n').encode('utf-8')
 
 
@@ -475,10 +828,12 @@ def push_3ds(keys=None, host=None, log=print):
             if (d / 'ps1.fxc').exists():
                 f = r['film']
                 files[r['id'] + '.fxc'] = (d / 'ps1.fxc').read_bytes()
-                files[r['id'] + '.fxa'] = (d / 'ti.fxa').read_bytes()
-                files[r['id'] + '.txt'] = ('%s\n%s\n%d\n%d\n%.1f\n%.2f\n%.2f\n%s\n' % (
+                if (d / 'ti.fxa').exists():
+                    files[r['id'] + '.fxa'] = (d / 'ti.fxa').read_bytes()
+                files[r['id'] + '.txt'] = ('%s\n%s\n%d\n%d\n%.1f\n%.2f\n%.2f\n%s\n%s\n%s\n' % (
                     f['name'], f['variant'], f['bytes'], f['images'], f['fps_ti'], f['ps1_s'], f['ti_s'],
-                    ' '.join(f['args']))).encode()
+                    ' '.join(f['args']), f.get('ti_error') or '',
+                    ' · '.join('%s %.2f' % (n['name'], n['score']) for n in r['near']))).encode()
     shas = {k: hashlib.sha256(v).hexdigest()[:16] for k, v in files.items()}
     st, body = tds.req(host, token, 'GET', '/fs/studio/efx/index.txt')
     old = dict(l.split('\t', 1) for l in body.decode(errors='replace').splitlines() if '\t' in l) if st == 200 else {}
