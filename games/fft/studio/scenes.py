@@ -465,6 +465,83 @@ def cast(sid):
     return dict(sheets=(a or {}).get('sheets', {}), cast=json.loads(p.read_text()) if p.exists() else [])
 
 
+# ---------------------------------------------------------------- the gates before a rip
+
+SPRITE_STUDIO_PORT = 8096
+
+
+def _scene_poses(ss, sid):
+    """{person: {'sheet', 'poses': {pose ids}, 'unknown': [uses]}} the scene plays, from the
+    Sprite Studio's census of the event scripts (scene_poses.uses: every UnitAnim, WalkToAnim
+    and UnitAnimRotate of the scenario's events); event extras on a borrowed body left out,
+    as the Sprite Studio does. A pose id is the Sprite Studio's: the SHP frame, or
+    'E<bank>:<frame>' for an EVTCHR bank's frame."""
+    out = {}
+    for u in ss._scene_uses():
+        if u['scenario'].lower() != sid or ss.extra(u):
+            continue
+        key = ss._owner(u['sheet'])
+        e = out.setdefault(key, dict(sheet=u['sheet'], poses=set(), unknown=[]))
+        if key is None:
+            e['unknown'].append(u)
+            continue
+        if u['source'] == 'sheet':
+            i = ss.person(key)['canonical']
+            a = next((a for a in ss.anims(i) if a['id'] == u['anim']), None)
+            steps = [st for f in a['facings'] for st in f['steps']] if a else []
+            e['poses'] |= {ss.pose_id(st['frame']) for st in steps}
+        elif u['bank'] is None:
+            e['unknown'].append(u)                  # an EVTCHR gesture whose bank is not known
+        else:
+            tl = ss.timeline('E%d' % u['bank'], u['anim'] - (500 if u['anim'] < 600 else 600))
+            e['poses'] |= {ss.pose_id(st['frame'], u['bank']) for st in tl['steps']}
+        if not e['poses'] and not e['unknown']:
+            e['unknown'].append(u)
+    return out
+
+
+def gates(sid):
+    """The three preconditions of a scene rip (the user, 2026-12-19), each approved by the
+    user in a tool: 1. the view (this Studio's map step: view, trim and frame approved, not a
+    default), 2. the characters (each person of the scene with its look approved in the
+    Sprite Studio), 3. the poses (each pose the scene plays with a verdict, kept or dropped,
+    approved there). The scene rip (beats, M2b) starts only when all three are green."""
+    sid = sid.lower()
+    ds = record(sid)['decisions']
+    todo = [k for k in ('view', 'trim', 'frame')
+            if ds[k].get('state') != 'approved' or ds[k].get('author') == 'default']
+    view = dict(ok=not todo, missing=todo)
+    try:
+        import spritestudio as ss
+    except ImportError:
+        why = 'Studio de sprites absent de cet arbre (feat/fft-sprite-studio pas encore fusionnée)'
+        return dict(view=view, characters=dict(ok=False, unavailable=why),
+                    poses=dict(ok=False, unavailable=why), ready=False, sprites=SPRITE_STUDIO_PORT)
+    chars, poses = [], []
+    for key, e in sorted(_scene_poses(ss, sid).items(), key=lambda kv: str(kv[0])):
+        if key is None:
+            chars.append(dict(person=None, sheet=e['sheet'], ok=False,
+                              why='feuille %d inconnue du Studio de sprites' % e['sheet']))
+            continue
+        rec = ss.record(key)
+        look = rec.get('look') or {}
+        chars.append(dict(person=key, name=ss.person(key)['name'], sheet=e['sheet'],
+                          look=look.get('state'), ok=look.get('state') == 'approved',
+                          why=None if look.get('state') == 'approved' else
+                          'look %s' % (look.get('state') or 'pas encore choisi')))
+        for pid in sorted(e['poses'], key=ss._order):
+            v = rec['poses'].get(pid, {}).get('verdict') or {}
+            poses.append(dict(person=key, pose=pid, verdict=v.get('value'), state=v.get('state'),
+                              ok=v.get('state') == 'approved'))
+        for u in e['unknown']:
+            poses.append(dict(person=key, pose=None, anim=u['anim'], event=u['event'], ok=False,
+                              why='geste %d (événement %s) : banque EVTCHR inconnue' % (u['anim'], u['event'])))
+    c = dict(ok=bool(chars) and all(x['ok'] for x in chars), items=chars)
+    p = dict(ok=bool(poses) and all(x['ok'] for x in poses), items=poses)
+    return dict(view=view, characters=c, poses=p, ready=view['ok'] and c['ok'] and p['ok'],
+                sprites=SPRITE_STUDIO_PORT)
+
+
 def frame_path(sid, side, i):
     return WORK / sid / side / 'frames' / ('%05d.%s' % (i, 'jpg' if side == 'ps1' else 'png'))
 

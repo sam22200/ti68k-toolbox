@@ -12,6 +12,8 @@ records (games/fft/manifest/scenes/SSS.json) and log to games/fft/x/studio/scene
   fft-scenes rip S                        the one-view picture and its depth layers, measured
                                           (x/studio/scenes/S/rip/); a shipped scene's must come
                                           back byte for byte (exit 1 otherwise)
+  fft-scenes gates S                      the three preconditions of a scene rip: view, characters,
+                                          poses (exit 1 while one is missing)
   fft-scenes render S ps1|ti ROT FILE     a view of the scene map under the record's trim
   fft-scenes notes [S]                    the user's open notes
   fft-scenes note S TEXT [--t N] [--side ps1|ti|both|map]
@@ -52,6 +54,7 @@ def main():
     p = sub.add_parser('decide'); p.add_argument('scene'); p.add_argument('key'); p.add_argument('value')
     p.add_argument('--note', default='')
     p = sub.add_parser('rip'); p.add_argument('scene')
+    p = sub.add_parser('gates'); p.add_argument('scene')
     p = sub.add_parser('render'); p.add_argument('scene'); p.add_argument('kind', choices=('ps1', 'ti'))
     p.add_argument('rot', type=int); p.add_argument('file')
     p = sub.add_parser('notes'); p.add_argument('scene', nargs='?')
@@ -101,6 +104,20 @@ def main():
         rep = sc.rip(s)
         if not rep.get('shipped', {}).get('equal', True):      # a shipped scene must come back whole
             sys.exit('rip %s: differs from %s' % (s, rep['shipped']['file']))
+    elif a.cmd == 'gates':
+        g = sc.gates(s)
+        print('1 view   %s%s' % ('ok' if g['view']['ok'] else 'MISSING', '' if g['view']['ok'] else ': ' + ', '.join(g['view']['missing'])))
+        for n, k in ((2, 'characters'), (3, 'poses')):
+            x = g[k]
+            if 'unavailable' in x:
+                print('%d %-10s unavailable: %s' % (n, k, x['unavailable']))
+                continue
+            print('%d %-10s %s %d/%d' % (n, k, 'ok' if x['ok'] else 'MISSING', sum(i['ok'] for i in x['items']), len(x['items'])))
+            for i in x['items']:
+                if not i['ok']:
+                    print('    %s %s %s' % (i.get('person'), i.get('pose') or i.get('sheet'), i.get('why') or '%s %s' % (i.get('verdict'), i.get('state'))))
+        if not g['ready']:
+            sys.exit(1)
     elif a.cmd == 'render':
         Path(a.file).write_bytes(sc.png(sc.view_picture(s, a.kind, a.rot)))
     elif a.cmd == 'notes':

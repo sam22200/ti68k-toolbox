@@ -101,4 +101,43 @@ assert (cols[:, :, :3] == 0).all() and (cols[:, :, 3:] == np.arange(1, 26, dtype
 import scene_picture  # noqa: E402
 assert scene_picture.decisions('001') == (62, 2, dict(view=2, walls=2, hmax=9), dict(x=-24, y=48, w=224))
 assert scene_picture.in_force(dict(state='proposed', value=1, previous=dict(value=2))) == 2
-print('scenes: records, decisions, notes, timeline, trim and rip: OK')
+# the gates before a scene rip: the view approved (not a default), each person's look and
+# each pose's verdict approved in the Sprite Studio (a fake one here: no disc)
+import types  # noqa: E402
+g = sc.gates('01c')
+assert not g['view']['ok'] and g['view']['missing'] == ['view', 'trim', 'frame'], g['view']
+assert 'unavailable' in g['characters'] or 'spritestudio' in sys.modules
+ss = types.ModuleType('spritestudio')
+uses = [dict(scenario='01C', sheet=7, source='sheet', anim=2, bank=None, event='01c', units=[7], clut=None),
+        dict(scenario='01c', sheet=7, source='evtchr', anim=501, bank=6, event='01d', units=[7], clut=None),
+        dict(scenario='01c', sheet=48, source='evtchr', anim=502, bank=None, event='01d', units=[48], clut=None),
+        dict(scenario='01c', sheet=9, source='evtchr', anim=500, bank=6, event='01d', units=[0x81], clut=3),
+        dict(scenario='001', sheet=7, source='sheet', anim=2, bank=None, event='002', units=[7], clut=None)]
+recs = dict(algus=dict(look=dict(state='approved'), poses={'7': dict(verdict=dict(value='kept', state='approved')),
+                                                          'E6:210': dict(verdict=dict(value='dropped', state='approved'))}),
+            alma=dict(poses={}))
+ss._scene_uses = lambda: uses
+ss.extra = lambda u: min(u['units']) >= 0x80 and u['clut'] is not None
+ss._owner = {7: 'algus', 48: 'alma'}.get
+ss.person = lambda k: dict(canonical={'algus': 7, 'alma': 48}[k], name=k.title())
+ss.anims = lambda i: [dict(id=2, facings=[dict(steps=[dict(frame=7), dict(frame=8)]), dict(steps=[dict(frame=7)])])]
+ss.timeline = lambda name, idx: dict(steps=[dict(frame=210 + idx)])
+ss.pose_id = lambda f, bank=None: str(f) if bank is None or f < 0xd2 else 'E%d:%d' % (bank, f)
+ss._order = lambda pid: (pid.startswith('E'), pid)
+ss.record = lambda k: recs[k]
+sys.modules['spritestudio'] = ss
+sc.decide('01c', 'view', 2); sc.decide('01c', 'trim', None); sc.decide('01c', 'frame', dict(x=104, y=52, w=160))
+g = sc.gates('01c')
+assert g['view']['ok']
+assert [(c['person'], c['ok']) for c in g['characters']['items']] == [('algus', True), ('alma', False)]
+assert [(x['person'], x['pose'], x['ok']) for x in g['poses']['items']] == [
+    ('algus', '7', True), ('algus', '8', False), ('algus', 'E6:211', False), ('alma', None, False)], g['poses']
+assert not g['ready'] and not g['characters']['ok'] and not g['poses']['ok']
+recs['alma']['look'] = dict(state='approved')
+recs['algus']['poses'].update({p: dict(verdict=dict(value='kept', state='approved')) for p in ('8', 'E6:211')})
+uses.pop(2)                                      # Alma's gesture of unknown bank, gone
+uses[1:1] = [dict(scenario='01c', sheet=48, source='sheet', anim=2, bank=None, event='01c', units=[48], clut=None)]
+recs['alma']['poses'] = {p: dict(verdict=dict(value='kept', state='approved')) for p in ('7', '8')}
+assert sc.gates('01c')['ready']
+del sys.modules['spritestudio']
+print('scenes: records, decisions, notes, timeline, trim, rip and gates: OK')

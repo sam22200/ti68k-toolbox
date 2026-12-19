@@ -7,6 +7,7 @@ x/studio/scenes/events.jsonl, whose size the page polls. Stdlib only, like serve
   GET  /api/scenes                      the catalogue: every census scene, what exists
   GET  /api/scenes/S                    record + timeline (the films' lines and anchors)
   GET  /api/scenes/S/view/ps1|ti/R.png  the scene map's view R (?trim={json} a preview)
+  GET  /api/scenes/S/gates              the three preconditions of a scene rip (view, characters, poses)
   GET  /api/scenes/S/frame              the TI window in force (decision or default)
   GET  /api/scenes/S/rip.png            the ripped picture (after POST rip)
   GET  /api/scenes/S/ps1/N.jpg          PS1 picture N of the film
@@ -94,6 +95,9 @@ class Handler(BaseHTTPRequestHandler):
                 s = m[1]
                 return self.send(200, dict(scene=sc.scene(s), record=dict(sc.record(s), rip=sc.rip_report(s)), timeline=sc.timeline(s),
                                            ti_source=sc.TI_SCENES.get(s, {}).get('note')))
+            m = re.fullmatch(r'/api/scenes/(\w+)/gates', p)
+            if m:
+                return self.send(200, sc.gates(m[1]))
             m = re.fullmatch(r'/api/scenes/(\w+)/cast', p)
             if m:
                 return self.send(200, sc.cast(m[1]))

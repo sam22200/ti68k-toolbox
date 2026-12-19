@@ -47,6 +47,9 @@ img.px, canvas.px { image-rendering:pixelated; image-rendering:crisp-edges; disp
 .tag { font-size:11px; padding:1px 6px; border-radius:8px; background:#333; margin-right:4px; }
 .tag.open { background:#6b3b28; } .tag.answered { background:#2d4c6b; } .tag.done { background:#2f4d32; }
 #busy { color:var(--acc); }
+#gates { margin-bottom:12px; } #gates .g { margin-right:14px; cursor:pointer; }
+#gates .ok { color:var(--ti); } #gates .ko { color:var(--note); }
+#gates .det { margin-top:8px; font-size:12.5px; } #gates .det div { margin:2px 0; }
 textarea { width:100%; min-height:54px; }
 </style>
 </head>
@@ -63,6 +66,7 @@ textarea { width:100%; min-height:54px; }
   <span class="dim" id="info" style="margin-left:auto"></span>
 </header>
 <main>
+  <div class="card" id="gates"><span class="dim">Préconditions du rip…</span></div>
   <section id="map" hidden>
     <p class="dim">Choisissez <b>la</b> vue à ripper : une scène n'en garde qu'une. À gauche la reconstruction PS1 (non éclairée, ce n'est pas une capture), à droite l'image de scène TI (la recette de la chapelle livrée : quatre gris, caméra source) avec le rognage en cours ; le rip y ajoute les deux couches de profondeur qui cachent les acteurs derrière les piliers. Le cadre jaune est la fenêtre de 160×100 (ou 224 avec 64 px de panoramique) qui part sur la calculatrice : cliquez sur la vue choisie pour le placer.</p>
     <div class="card ctl" style="margin-bottom:12px">
@@ -144,6 +148,27 @@ async function load() {
     d.innerHTML = `<span class="ps1">${tl.ps1 ? fmt(l.ps1, tl.ps1.fps) : ''}</span><span class="ti">${l.ti !== null && tl.ti ? fmt(l.ti, tl.ti.fps) : '—'}</span><span><b>${esc(l.speaker)}</b> ${esc(l.text)}${l.ti_text && l.ti_text !== l.text ? ` <span class="ti">· TI : ${esc(l.ti_text)}</span>` : ''}</span>`;
     d.onclick = () => seek(l.ps1); L.appendChild(d); });
   drawBar(); renderNotes(); show(); mapStep();
+  const sid = S; api(`/api/scenes/${S}/gates`).then(g => { if (sid === S) showGates(g); });
+}
+let gateOpen = null;
+function showGates(G) { // the three preconditions of a scene rip (the user, 2026-12-19)
+  const sp = `http://${location.hostname}:${G.sprites}/`, n = a => a.filter(x => x.ok).length + '/' + a.length;
+  const chip = (k, label, g, sum) => `<span class="g ${g.ok ? 'ok' : 'ko'}" data-g="${k}">${g.ok ? '✔' : '✘'} ${label}${sum ? ' ' + sum : ''}</span>`;
+  const c = G.characters, p = G.poses;
+  let h = `<b>Avant le rip de la cinématique</b> &nbsp; ` + chip('view', '1 · Vue', G.view, G.view.ok ? '' : '(' + G.view.missing.join(', ') + ' à valider, onglet Carte)')
+    + chip('chars', '2 · Persos', c, c.items ? n(c.items) : '') + chip('poses', '3 · Poses', p, p.items ? n(p.items) : '')
+    + `<span class="${G.ready ? 'ok' : 'dim'}">${G.ready ? 'prêt : le rip peut commencer' : 'rip bloqué tant que les trois ne sont pas au vert'}</span>`
+    + ` · <a href="${sp}" target="_blank" style="color:var(--acc)">Studio de sprites</a>`;
+  if (gateOpen === 'chars' || gateOpen === 'poses') {
+    const g = gateOpen === 'chars' ? c : p;
+    h += '<div class="det">' + (g.unavailable ? esc(g.unavailable) : gateOpen === 'chars'
+      ? g.items.map(x => `<div class="${x.ok ? 'ok' : 'ko'}">${x.ok ? '✔' : '✘'} ${esc(x.name || '?')} <span class="dim">feuille ${x.sheet}${x.why ? ' · ' + esc(x.why) : ''}</span></div>`).join('')
+      : Object.entries(g.items.reduce((m, x) => ((m[x.person || '?'] = m[x.person || '?'] || []).push(x), m), {})).map(([who, xs]) =>
+          `<div><b>${esc(who)}</b> ${n(xs)} · ` + xs.map(x => `<span class="${x.ok ? 'ok' : 'ko'}" title="${esc(x.why || (x.verdict || 'sans verdict') + (x.state ? ' (' + x.state + ')' : ''))}">${esc(x.pose || '?')}${x.verdict === 'dropped' ? '⊘' : ''}</span>`).join(' ') + '</div>').join('')) + '</div>';
+  }
+  const el = $('#gates'); el.innerHTML = h;
+  el.querySelectorAll('.g').forEach(e => e.onclick = () => { gateOpen = gateOpen === e.dataset.g ? null : e.dataset.g;
+    if (e.dataset.g === 'view') { gateOpen = null; document.querySelector('[data-tab=map]').click(); } showGates(G); });
 }
 function drawBar() {
   const b = $('#bar'), tl = D.timeline; b.querySelectorAll('.tk,.tt,.nt,.hd').forEach(e => e.remove());
