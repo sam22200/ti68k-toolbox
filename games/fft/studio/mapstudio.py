@@ -123,7 +123,8 @@ def disc():
 def geometry(m):
     """mesh, size, texture and palette of map m, and its polygon set under the geometry
     decisions in force (re-made when one of them changes)."""
-    k = (m, json.dumps([extract.decision(m, 'underside'), extract.decision(m, 'props_dropped')]))
+    k = (m, json.dumps([extract.decision(m, 'underside'), extract.decision(m, 'props_dropped'),
+                        extract.decision(m, 'trim')]))
     if k not in _geo:
         d, files = disc()
         with _render:
@@ -325,6 +326,9 @@ def source_view(m, rot, underside=None):
     cut to the shipped window. `underside` None: the shipped polygon set."""
     g = geometry(m)
     key = 'src|%d|%d|%s|%s' % (m, rot, underside, _code_key())
+    trim = extract.decision(m, 'trim')
+    if trim:                                 # a scene map's trim (studio/scenes.py)
+        key += '|trim' + json.dumps(trim, sort_keys=True)
 
     def make():
         import cosmetic_prop_review as cpr

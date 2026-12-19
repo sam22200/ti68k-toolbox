@@ -241,6 +241,7 @@ first heading is its entry here, so make it say what the file is for.
 ## studio/
 
 - [SCENE_FORMAT_AUDIT.md](studio/SCENE_FORMAT_AUDIT.md) -- Scene script format: what the engine does today (P0.6 audit, 2026-12-04)
+- [SCENE_STUDIO.md](studio/SCENE_STUDIO.md) -- The Scene Studio: ripping story scenes, PS1 against TI on one timeline (plan and state)
 - [THIRD_PARTY_AUDIT.md](studio/THIRD_PARTY_AUDIT.md) -- Third-party FFT tools: what they could bring (P0.5, 2026-12-04)
 
 ## history/
