@@ -77,23 +77,30 @@ def terrain(m):
     return raw, meta['width'], meta['height']
 
 
-def tiles(m, params, raw, nx, nz):
-    """Map m's Tile table (fft.h: c[4], look[5], walk, stand, water): the disc's corners and
-    heights, each side's grey the mean of the look's pixels over the four views."""
-    shades = [[[] for _ in range(5)] for _ in range(nx * nz)]
+def greys(m, params, n):
+    """Each of map m's n tiles' five rotation shades (Tile.look: top, then the four walls):
+    the mean of the look's pixels over the four views, 2 for a side no view shows."""
+    shades = [[[] for _ in range(5)] for _ in range(n)]
     for rot in range(4):
         v = look.view(m, rot, params)
         face = np.fliplr(look.base(m, rot)['face'])[v['top']:v['top'] + v['rows']]
         g = v['grey']
         for f in np.unique(face[face >= 0]):
             cell, side = divmod(int(f), 5)
-            if cell < nx * nz:
+            if cell < n:
                 shades[cell][side].extend(g[face == f].tolist())
+    return [[int(round(sum(s) / len(s))) if s else 2 for s in t] for t in shades]
+
+
+def tiles(m, params, raw, nx, nz):
+    """Map m's Tile table (fft.h: c[4], look[5], walk, stand, water): the disc's corners and
+    heights, each side's grey from greys()."""
+    shade = greys(m, params, nx * nz)
     out = bytearray()
     for cell in range(nx * nz):
         b = raw[cell * 8:cell * 8 + 8]
         corners = ms.extract.corners(b[2], b[3] & 31, b[4] if b[3] & 31 else 0)
-        grey = [int(round(sum(s) / len(s))) if s else 2 for s in shades[cell]]
+        grey = shade[cell]
         walk = 0 if b[6] & 1 or ms.extract.deep_pool(b) else 2 if b[6] & 2 else 1
         out.extend([*corners, *grey, walk, *ms.extract.stand_water(b, walk)])   # extract.py's water
     return bytes(out)

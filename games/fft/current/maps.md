@@ -74,8 +74,26 @@ and are historical controls: they never supply assets or defaults to the campaig
   mean material shades, painter order), then the destination view. Units have no scenery
   cover during the motion. Live 1px height contours on the turn frames
   ([../TURN_EDGES.md](../TURN_EDGES.md)).
-- Scratch lives in `W->bg` (2,388 of its 4,000 bytes); the kept screen copy is rebuilt once
+- The shades (`Tile.look`) are each side's mean grey over the four views of the shipped
+  look: `trial.greys`, for a Studio-shipped map and, through `record_views.py MAP --tiles`,
+  for Orbonne (ffoi) and Gariland (ffgi), whose views come from their records. Before
+  2026-12-19 those two kept the shades of the extraction preceding their records: Orbonne's
+  turn showed no white top at all (now 36 of 140, the footbridge among them).
+- Scratch lives in `W->bg` (3,668 of its 4,000 bytes, with each tile's four neighbours and
+  its wall faces found once a turn, `turn_neighbours`); the kept screen copy is rebuilt once
   the view stands. Byte sort keys/buckets (256 nodes wrap correctly).
+- Turn frame cost (2026-12-18, `check_qa_turns` under ti-cycles, 24 frames): Orbonne mean
+  3.51M -> 2.17M, peak 4.72M -> 3.07M; Gariland 3.60M -> 2.20M. Each top and wall is one asm
+  call (`turn_quad`, as mode7's `TriSpans`): the top vertex, a y-monotone test (else
+  `fill_poly`'s spans), both edges stepped in registers and each row filled in the same loop,
+  one `or.w`/`and.w` per end word in four copies of the row loop (the shades are solid); the
+  same x per row as `fill_poly`, so the same pixels. The faces drawn come from the turn's wall
+  masks and the frame's facing mask; the lips are an asm Bresenham with a `ror.b` mask. A
+  tile is culled below the screen from its own highest corner (`MAXH` hid Orbonne's tall
+  walls on the bottom row). Orbonne now: fills 1.1M (~400 cycles a row), units 300k (the
+  board's own blits), lips 236k, per-tile C ~210k, neighbours and walls 117k on a turn's
+  first frame. The module banks were rebalanced for it (`placement.py banks --apply`:
+  MOD_SCREENS/MOD_NUMBERS and MOD_ACTION/MOD_NATURE swapped).
 - Keys: [F1] (the 3DS's L) turns +1, [F5] (R) -1, swapped on the user's word (2026-12-17).
 - **Dynamic camera** (Settings "Camera: dynamic", the default; 3DS report LDA_04): as the
   original's `battle_camera_rotate_when_unit_tile_not_visible`, a player's turn opening and

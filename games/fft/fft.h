@@ -143,27 +143,27 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
 // the rest
 #define MOD_AI 0                              // the AI: thinking a step a frame, facing at Wait
 #define MOD_TURN 1                            // the rotation animation
-#define MOD_SCREENS 2                         // Status and configuration screens
+#define MOD_SCREENS 34                         // Status and configuration screens
 #define MOD_BEATS 3                           // the beats on the battle map (mapbeats.inc)
 #define MOD_SAVE 4                            // the campaign save, after a victory (save.inc)
 #define MOD_FORMULA 5                          // formula evaluation, also compiled into the AI
 #define MOD_AI_SETUP 14                       // candidate preparation/facing, separate from evaluation
 #define MOD_RESULTS 7                         // result pages, separate to bound the resident overlay zone
 #define MOD_PARTY 16                          // encounter/party initialization, no save writes
-#define MOD_ACTION 9                           // primary commit and bounded secondary execution
+#define MOD_ACTION 21                           // primary commit and bounded secondary execution
 #define MOD_COMMAND 10                         // command preparation returns before AI continuation
 #define MOD_RESPONSE 11                        // cold response packet/stock preparation
 #define MOD_TARGETS 12                        // pure ordinary-radial footprint query
 #define MOD_AREA_AI 13                        // cached area candidates, separate from scalar AI
 #define MOD_AREA_UI 6                         // approved manual area inspection/confirmation; ABI101
                                               // swaps it with AI_SETUP to balance the archive ranges
-#define MOD_NUMBERS 34                       // shared scalar/area numbers and cold glyph preparation
+#define MOD_NUMBERS 2                       // shared scalar/area numbers and cold glyph preparation
 #define MOD_ORDER 8                          // cold AT forecast; ABI89 balances the archive ranges
 #define MOD_PERFORMANCE 30                  // recurring performance commands and mixed effects
 #define MOD_MOVEMENT 18                     // cold movement geometry and special destination maps
 #define MOD_EQUIPMENT 19                    // cold inventory, derived-stat rebuild and move rewards
 #define MOD_COMBAT 20                       // cold command effects and combat responses
-#define MOD_NATURE 21                      // discovery, monster capabilities and cold math masks
+#define MOD_NATURE 9                      // discovery, monster capabilities and cold math masks
 #define MOD_RESOURCES 26                   // cold immutable chapter bank/reference binding
 #define MOD_WEAPON 22                      // weapon impact and origin-independent scalar utility
 #define MOD_STATUS 23                      // bitmap commits and explicit status requests

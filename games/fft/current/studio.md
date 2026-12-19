@@ -77,7 +77,8 @@ on their hand-wired routes (bands 1 and 2, real formations): since 2026-12-18 th
 `campaign/data/ffgv*` and `opening/data/ffov*` are the look approved in the Studio, built
 from the committed record by `tools/record_views.py` (both Makefiles and the from-iso
 extractors), byte for byte what `fft-studio apply` builds; a record change rebuilds them
-and their descriptors. Orbonne's pre-C2 quantiser (look `bank`) is gone from its views
+and their descriptors, and since 2026-12-19 their turn frames' shades too
+(`record_views.py MAP --tiles`, the `trial.greys` of a Studio-shipped map). Orbonne's pre-C2 quantiser (look `bank`) is gone from its views
 (the chapel keeps it). `campaign/packages/shipped.json` holds the Studio-shipped routes
 (085 Mandalia, 2026-12-17).
 
