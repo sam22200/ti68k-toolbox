@@ -133,7 +133,7 @@ async function loadList() {
   const all = await api('/api/scenes'); const sel = $('#pick'); sel.innerHTML = '';
   for (const c of [1,2,3,4]) { const g = document.createElement('optgroup'); g.label = 'Chapitre ' + c;
     for (const s of all.filter(x => x.chapter === c)) { const o = document.createElement('option'); o.value = s.scene;
-      o.textContent = `${s.scene} · ${s.name}${s.ps1 ? ' · PS1' : ''}${s.ti ? ' · TI' : ''}`; g.appendChild(o); }
+      o.textContent = `${s.scene} · ${s.kind === 'battle' ? '⚔ combat · ' : ''}${s.name}${s.ps1 ? ' · PS1' : ''}${s.ti ? ' · TI' : ''}`; g.appendChild(o); }
     sel.appendChild(g); }
   sel.value = qs.get('scene') || '001'; S = sel.value;
 }
@@ -155,7 +155,7 @@ function showGates(G) { // the three preconditions of a scene rip (the user, 202
   const sp = `http://${location.hostname}:${G.sprites}/`, n = a => a.filter(x => x.ok).length + '/' + a.length;
   const chip = (k, label, g, sum) => `<span class="g ${g.ok ? 'ok' : 'ko'}" data-g="${k}">${g.ok ? '✔' : '✘'} ${label}${sum ? ' ' + sum : ''}</span>`;
   const c = G.characters, p = G.poses;
-  let h = `<b>Avant le rip de la cinématique</b> &nbsp; ` + chip('view', '1 · Vue', G.view, G.view.ok ? '' : '(' + G.view.missing.join(', ') + ' à valider, onglet Carte)')
+  let h = `<b>Avant le rip de la cinématique</b> &nbsp; ` + chip('view', '1 · Vue', G.view, G.view.ok ? '' : '(' + G.view.missing.join(', ') + (G.view.battle_map ? ')' : ' à valider, onglet Carte)'))
     + chip('chars', '2 · Persos', c, c.items ? n(c.items) : '') + chip('poses', '3 · Poses', p, p.items ? n(p.items) : '')
     + `<span class="${G.ready ? 'ok' : 'dim'}">${G.ready ? 'prêt : le rip peut commencer' : 'rip bloqué tant que les trois ne sont pas au vert'}</span>`
     + ` · <a href="${sp}" target="_blank" style="color:var(--acc)">Studio de sprites</a>`;

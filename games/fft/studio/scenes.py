@@ -90,15 +90,19 @@ def stamp():
 # ---------------------------------------------------------------- the catalogue
 
 def catalogue():
-    """Every scene of the census (chapters I-IV): scenario, events, map, what exists."""
+    """Every scene of the census (chapters I-IV), its story scenes and its story battles,
+    whose events carry the battle's dialogues (the user, 2026-12-19: they are ripped here
+    too): scenario, kind, events, map, what exists."""
     out = []
     for n in range(1, 5):
         p = FFT / ('campaign/census/chapter-%02d.json' % n)
         if not p.exists():
             continue
-        for s in json.loads(p.read_text())['scenes']:
+        c = json.loads(p.read_text())
+        rows = [('scene', s) for s in c['scenes']] + [('battle', s) for s in c['story_battles']]
+        for kind, s in sorted(rows, key=lambda r: int(r[1]['scenario'], 16)):
             sid = s['scenario'].lower()
-            out.append(dict(scene=sid, chapter=n, scenario=int(sid, 16),
+            out.append(dict(scene=sid, chapter=n, scenario=int(sid, 16), kind=kind,
                             events=[int(e, 16) for e in s['events']], map=s['map'], name=s['map_name'],
                             trigger=s.get('trigger', {}).get('kind'), ti=sid in TI_SCENES,
                             ps1=(WORK / sid / 'ps1/track.json').exists(),
@@ -503,14 +507,23 @@ def _scene_poses(ss, sid):
 def gates(sid):
     """The three preconditions of a scene rip (the user, 2026-12-19), each approved by the
     user in a tool: 1. the view (this Studio's map step: view, trim and frame approved, not a
-    default), 2. the characters (each person of the scene with its look approved in the
+    default; for a battle's dialogues, the battle map approved in the map Studio), 2. the characters (each person of the scene with its look approved in the
     Sprite Studio), 3. the poses (each pose the scene plays with a verdict, kept or dropped,
     approved there). The scene rip (beats, M2b) starts only when all three are green."""
     sid = sid.lower()
-    ds = record(sid)['decisions']
-    todo = [k for k in ('view', 'trim', 'frame')
-            if ds[k].get('state') != 'approved' or ds[k].get('author') == 'default']
-    view = dict(ok=not todo, missing=todo)
+    sc_ = scene(sid)
+    if sc_['kind'] == 'battle':
+        # a battle's dialogues play on the battle map itself, its four views ripped and
+        # approved in the map Studio (catalog progress approved or shipped)
+        import catalog
+        st = catalog.progress().get(str(sc_['map']), {}).get('state', 'todo')
+        view = dict(ok=st in ('approved', 'shipped'), missing=[] if st in ('approved', 'shipped') else
+                    ['carte %d (Studio cartes : %s)' % (sc_['map'], st)], battle_map=st)
+    else:
+        ds = record(sid)['decisions']
+        todo = [k for k in ('view', 'trim', 'frame')
+                if ds[k].get('state') != 'approved' or ds[k].get('author') == 'default']
+        view = dict(ok=not todo, missing=todo)
     try:
         import spritestudio as ss
     except ImportError:

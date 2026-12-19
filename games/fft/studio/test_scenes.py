@@ -20,6 +20,9 @@ import extract        # noqa: E402
 s = sc.scene('1')
 assert (s['map'], s['events'], s['ti']) == (62, [1, 2], True), s
 assert sc.scene('01C')['map'] == 9
+# ...and the story battles, whose events carry the battle's dialogues
+assert (sc.scene('001')['kind'], sc.scene('003')['kind'], sc.scene('003')['map']) == ('scene', 'battle', 56)
+assert sum(x['kind'] == 'battle' for x in sc.catalogue()) == 55
 
 # decisions: the shipped chapel's seed; the user's land approved, Claude's proposed
 assert sc.value('001', 'view') == 2 and sc.value('001', 'trim') == dict(view=2, walls=2, hmax=9)
@@ -140,4 +143,6 @@ uses[1:1] = [dict(scenario='01c', sheet=48, source='sheet', anim=2, bank=None, e
 recs['alma']['poses'] = {p: dict(verdict=dict(value='kept', state='approved')) for p in ('7', '8')}
 assert sc.gates('01c')['ready']
 del sys.modules['spritestudio']
+# a battle's view is its battle map, approved in the map Studio (Orbonne, 56: shipped)
+assert sc.gates('003')['view'] == dict(ok=True, missing=[], battle_map='shipped')
 print('scenes: records, decisions, notes, timeline, trim, rip and gates: OK')

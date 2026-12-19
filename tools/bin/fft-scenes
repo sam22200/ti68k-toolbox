@@ -4,7 +4,7 @@ The user's side is the web client (`fft-scenes serve`, port 8093); both read and
 records (games/fft/manifest/scenes/SSS.json) and log to games/fft/x/studio/scenes/events.jsonl.
 
   fft-scenes serve [--port 8093]          the server and web client, on the LAN
-  fft-scenes list [--chapter N]           every census scene: films, TI side, open notes
+  fft-scenes list [--chapter N]           every census scene and story battle: films, TI side, notes
   fft-scenes record S [--ps1|--ti]        the films: PS1 headless (~15 s), TI player (~40 s)
   fft-scenes timeline S                   the lines of both sides, matched (anchors)
   fft-scenes show S                       the record: decisions, rip, notes
@@ -74,7 +74,7 @@ def main():
             if a.chapter and x['chapter'] != a.chapter:
                 continue
             notes = len(sc.open_notes(x['scene'])) if x['record'] else 0
-            print('%s ch%d map %3d %-34s %s%s%s%s' % (x['scene'], x['chapter'], x['map'], x['name'][:34],
+            print('%s ch%d %-6s map %3d %-34s %s%s%s%s' % (x['scene'], x['chapter'], x['kind'], x['map'], x['name'][:34],
                   'PS1 ' if x['ps1'] else '    ', 'TI ' if x['ti'] else '   ', 'film ' if x['film'] else '',
                   '%d note(s)' % notes if notes else ''))
     elif a.cmd == 'record':
