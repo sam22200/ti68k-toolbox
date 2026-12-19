@@ -768,6 +768,7 @@ other constraints:
   ripped, to judge what has to stay, rather than a still view.
 The ripper hides these maps by default (web filter "Combats", the 3DS list); they stay in
 the catalogue, labelled "studio de scènes".
+Started 2026-12-19: `studio/SCENE_STUDIO.md` (milestones; M1 = the chapel, done).
 
 ### P6. Chapters II-IV
 

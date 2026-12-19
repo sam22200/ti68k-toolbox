@@ -387,6 +387,8 @@ def legacy(m, key):
         return list(MAP_CROP[m]) if m in MAP_CROP else None
     if key == 'props_dropped':
         return [list(t) for t in PROPS_DROPPED.get(m, [])]
+    if key == 'trim':
+        return None                      # combat maps: nothing trimmed (the Scene Studio's)
     raise KeyError(key)
 
 
@@ -432,7 +434,33 @@ def shipped_polygons(mesh, nx, nz, m=None):
     drop = set(dropped_props(mesh, nx, nz, m))
     if DROP_UNDERSIDE and decision(MAP if m is None else m, 'underside') != 'keep':
         drop |= {i for i, q in enumerate(polys) if q[1] is None}
+    drop |= trimmed(polys, nx, nz, decision(MAP if m is None else m, 'trim'))
     return [q for i, q in enumerate(polys) if i not in drop] if drop else polys
+
+
+def trimmed(polys, nx, nz, trim):
+    """The polygons a scene map's trim drops (the Scene Studio, studio/SCENE_STUDIO.md): with
+    trim = {view, walls, hmax}, the walls standing on the `walls` tile rows nearest view's
+    camera (polygons more than one height unit tall, as the chapel's cutaway, opening_assets) and
+    everything above height `hmax`. None (every combat map): nothing."""
+    if not trim:
+        return set()
+    rot, walls, hmax = trim.get('view', 0), trim.get('walls', 0), trim.get('hmax')
+    out = set()
+    for i, q in enumerate(polys):
+        v = q[0]
+        x, z, h = v[:, 0].mean() / 28, v[:, 2].mean() / 28, -v[:, 1] / 12
+        if hmax is not None and h.max() > hmax:
+            out.add(i)
+            continue
+        if walls and h.max() - h.min() > 1:
+            # the camera's side: the view's screen depth grows with u + w (opening_assets' table)
+            u, w = ((x, z), (nz - z, x), (nx - x, nz - z), (z, nx - x))[rot]
+            near_u = u > (nx if rot in (0, 2) else nz) - walls
+            near_w = w > (nz if rot in (0, 2) else nx) - walls
+            if near_u or near_w:
+                out.add(i)
+    return out
 
 
 def crop_window(m, lo, content):
@@ -542,6 +570,7 @@ def ground_polygons(mesh, nx, nz, m=None):
     drop = set(prop_polygons(polys, top, props, nx, nz))
     if DROP_UNDERSIDE and decision(MAP if m is None else m, 'underside') != 'keep':
         drop |= {i for i, q in enumerate(polys) if q[1] is None}
+    drop |= trimmed(polys, nx, nz, decision(MAP if m is None else m, 'trim'))
     return [q for i, q in enumerate(polys) if i not in drop]
 
 

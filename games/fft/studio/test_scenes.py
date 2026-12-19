@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""The Scene Studio's rules without the disc (part of `make studio-test`, well under a second):
+records and decisions (the user's approved, Claude's proposed and not in force), notes and
+replies, the timeline's anchors and the TI clock between them, the trim's polygon rule."""
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+os.environ['FFT_STUDIO_SANDBOX'] = tempfile.mkdtemp(prefix='scenes-test-')
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import scenes as sc   # noqa: E402
+import extract        # noqa: E402
+
+# the catalogue: the census's scenes, the chapel first, its TI side known
+s = sc.scene('1')
+assert (s['map'], s['events'], s['ti']) == (62, [1, 2], True), s
+assert sc.scene('01C')['map'] == 9
+
+# decisions: the shipped chapel's seed; the user's land approved, Claude's proposed
+assert sc.value('001', 'view') == 2 and sc.value('001', 'trim') == dict(view=2, walls=2, hmax=9)
+sc.decide('001', 'view', 1, author='claude', note='try')
+assert sc.record('001')['decisions']['view']['state'] == 'proposed'
+assert sc.value('001', 'view') == 2, 'a proposal is not in force'
+sc.set_state('001', 'view', 'rejected')
+assert sc.value('001', 'view') == 2 and sc.record('001')['decisions']['view']['state'] == 'approved'
+sc.decide('001', 'view', 3)
+assert sc.value('001', 'view') == 3
+assert sc.value('001', 'trim')['view'] == 3, 'the trim follows the view'
+for key, bad in (('view', 4), ('frame', dict(x=0, y=0, w=200)), ('trim', dict(walls=9)), ('look', 1)):
+    try:
+        sc.decide('001', key, bad)
+        raise AssertionError('accepted %s=%r' % (key, bad))
+    except ValueError:
+        pass
+sc.decide('001', 'view', 2, author='user', state='locked')
+try:
+    sc.decide('001', 'view', 0, author='claude')
+    raise AssertionError('a locked decision took a proposal')
+except ValueError:
+    pass
+
+# notes: the user's open, Claude's reply answers, done closes
+n = sc.annotate('001', 'trop sombre', t=120, side='ti')
+assert n['state'] == 'open' and sc.open_notes('001')[0]['id'] == n['id']
+assert sc.reply('001', n['id'], 'Fait.')['state'] == 'answered'
+assert sc.reply('001', n['id'], '', author='user', state='done')['state'] == 'done'
+assert not sc.open_notes('001')
+
+# the timeline: PS1 is the clock, anchored at the lines both sides open
+for side, tr in (('ps1', dict(n=1000, fps=30, width=256, height=240, presses=[], hold_s=.5, lines=[
+        dict(i=100, event=2, message=0, speaker='A', text='a'),
+        dict(i=400, event=2, message=1, speaker='B', text='b'),
+        dict(i=700, event=2, message=2, speaker='C', text='c')])),
+        ('ti', dict(n=300, fps=32, width=160, height=100, presses=[], hold_s=.5, lines=[
+            dict(i=60, event=2, message=0, speaker='A', text='a'),
+            dict(i=90, event=2, message=2, speaker='C', text='c')]))):
+    d = sc.WORK / 'zzz' / side
+    d.mkdir(parents=True)
+    (d / 'track.json').write_text(json.dumps(tr))
+tl = sc.timeline('zzz')
+assert tl['anchors'] == [[0, 0], [100, 60], [700, 90], [999, 299]], tl['anchors']
+assert [r['ti'] for r in tl['lines']] == [60, None, 90]
+assert sc.ti_at(tl, 100) == 60 and sc.ti_at(tl, 400) == 75 and sc.ti_at(tl, 999) == 299
+
+# the trim: walls on the camera's tile rows (view 2: low x and z) and everything above hmax
+def poly(x, z, h0, h1):
+    v = np.array([[x * 28, -h0 * 12, z * 28], [x * 28, -h1 * 12, z * 28], [x * 28 + 1, -h1 * 12, z * 28]], float)
+    return (v, None, 0, 0)
+P = [poly(1, 5, 0, 4), poly(5, 5, 0, 4), poly(5, 5, 10, 11), poly(5, 1, 2, 2.5)]
+assert extract.trimmed(P, 10, 10, None) == set()
+assert extract.trimmed(P, 10, 10, dict(view=2, walls=2, hmax=9)) == {0, 2}
+assert extract.trimmed(P, 10, 10, dict(view=0, walls=2, hmax=None)) == set()
+assert extract.trimmed(P, 10, 10, dict(view=1, walls=6, hmax=None)) == {0, 1}   # view 1: high x or low z
+print('scenes: records, decisions, notes, timeline and trim: OK')

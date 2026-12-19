@@ -42,6 +42,8 @@ golden-refresh:
 .PHONY: studio-test studio-check lookkit-test sprite-studio-test
 studio-test:
 	$(PY) studio/test_mapstudio.py
+	$(PY) studio/test_scenes.py
+	$(PY) studio/test_fxstudio.py
 # the Sprite Studio (studio/SPRITE_STUDIO.md): SEQ timing, TI frames = fftu.bin, Chapter I's
 # scene census, TI clusters, verdict rules, on scratch records (~2 s, the local disc)
 sprite-studio-test:

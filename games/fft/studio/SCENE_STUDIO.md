@@ -1,0 +1,96 @@
+# The Scene Studio: ripping story scenes, PS1 against TI on one timeline (plan and state)
+
+What the user asked (2026-12-19): rip the story scenes the way the map Studio rips battle
+maps. A **map step** first: choose the one view the scene needs (Igros: one view), rip the
+scene map for that view only, the source's useless surroundings trimmed. Then a **scene
+player**: the PS1 original on the left, the TI rendering on the right, played automatically
+with a dialogue validation every 0.5 s, on a **timeline** of the scene so any moment can be
+seen on both sides, with **notes** like the map Studio's. Then the same on the 3DS, as its
+own sub-menu next to the map Studio's.
+
+Contracts this follows: `../STUDIO_PLAN.md` section 7 (the automaton: the original and the
+port, frame against frame), section 8 (scene format, B1 expected), P5 and "Scene maps: a
+Scene Studio, not the map ripper" (one orientation = the scene camera, surroundings trimmed,
+cinematic mode; scene maps stay out of the combat ripper via `catalog.COMBAT`).
+
+## How to run it
+
+```sh
+fft-scenes serve                 # http://<PC>:8093/ (the map Studio keeps 8091)
+fft-scenes list --chapter 1      # census scenes: PS1 film, TI side, notes
+fft-scenes record 001            # both films again: PS1 ~15 s, TI ~40 s
+fft-scenes timeline 001          # the lines of both sides, matched
+fft-scenes notes | reply 001 ID "..." [--done]
+fft-scenes decide 001 view 2     # Claude's proposals (the user approves on the page)
+fft-scenes rip 001               # the one-view picture, measured
+```
+
+Code: `studio/scenes.py` (catalogue, records, films, timeline, map step, rip),
+`studio/sceneserver.py` (HTTP), `studio/web/scenes.html` (the page, no build step, no
+CDN), `tools/bin/fft-scenes` (CLI), `studio/test_scenes.py` (in `make studio-test`).
+Records `manifest/scenes/SSS.json` (`FFT_STUDIO_SCENE_1`, not committed while the scene is
+being reviewed, like the map records); films and rips under `x/studio/scenes/SSS/` (local:
+disc-derived); events `x/studio/scenes/events.jsonl`.
+
+## How each side is played
+
+**PS1: emulation, not a re-decoding** (decided 2026-12-19, user's question). The pinned
+headless core (`psxrun.py`, pcsx_rearmed, the one `make from-iso` uses) boots cold and jumps
+straight into the scenario: `CURRENT_EVENT = scenario - 1`, `NEXT_SCENARIO = 1` written
+until the scenario loader moves (`attack_load_scenario_conditionals` adds one; the oracle's
+Academy jump). No save state needed. CIRCLE is pressed every 0.5 s (30 frames) while a message
+box is open (`g_battle_menu_window_buffers[6]` at 0x8016e43c, `active` and `message_id`,
+fft_decomp `menu.h`); a picture is kept every 2 frames (30 a second, JPEG). A line = a new
+(event, message) in an active window; its text comes from the disc (`story_text.message`).
+The original is the truth: its 3D camera, walking and timings are recorded, not guessed.
+Re-decoding the event script (~130 opcodes) is for the TI side (the extractor, M2), judged
+against this film.
+
+**TI: the shipped scene player on the PC.** `fftscn_pc` (the same `scene.c` / `beats.inc`
+as the calculator's `fftscn`), headless, `--film` (rt_sdl: every frame, 2 bits a pixel).
+ENTER is pressed every 0.5 s (16 frames) **only while a line is open**, like the PS1 side:
+the presses are found a run at a time from the PC-only log line `dlg FRAME BEAT
+SPEAKER|TEXT` (`beats.inc`, `tilog`, `#ifndef __m68k__`: no TI byte), then one run films.
+
+**Timeline.** The PS1 film is the clock. Lines both sides open (same event and message;
+the TI beat -> event/message from the scene set's `story.json`) are anchors; between two
+anchors the TI frame follows linearly. Notes carry the PS1 picture index, a side (PS1, TI,
+both, map) and the line.
+
+## Milestones
+
+| | Milestone | State |
+|---|---|---|
+| **M1** | Orbonne chapel (scenario 001, events 1-2, map 62): map step (four views PS1/TI, the view to rip, trim, TI frame), one-view rip measured; PS1 film headless; TI film; timeline; notes both ways (web, CLI) | **done 2026-12-19** |
+| M2 | Igros citadel (01C/01D, map 9, view 2): the scene extractor's first piece. Beats from the PS1 film (actors' tiles, facings and poses at each line as `opening_assets` does for the chapel, speakers and portraits, text from the disc) on the ripped view (`ffs3`'s C2 picture and falls); the rip gains its two coverage-depth layers and becomes the scene set's picture (round-trip: the chapel's `ffoch` rebuilt from the record, byte-compared) | next |
+| M3 | 3DS sub-menu "Studio scènes" beside "Studio cartes" (PS1 top, TI bottom, L/R line by line, timeline scrub, notes, sync with the web client). `tds.py` and the 3DS menu are shared with the sprite Studio session: separate sub-menu, coordinated edits | planned |
+| M4 | The automaton of STUDIO_PLAN section 7: per anchor, speaker and text equal, the same actors, tiles and facings through the documented world-to-screen convention; a failure names the anchor and the field; the reel; the regression check of an approved scene | planned |
+| M5 | Editing in the Studio: beat timing, pan, actor positions as decisions with apply/undo; opens the scene format benchmark (B0 / B1 / A / C, SCENE_FORMAT_AUDIT) | planned |
+| M6 | Chapter I's scene rooms (9) through the Studio, then II-IV with their packs | planned |
+
+## M1: what was measured (2026-12-19)
+
+| What | Number |
+|---|---|
+| PS1 film, chapel (boot + jump + scene) | 5,321 frames in ~13 s; 2,656 pictures, 53 MB (JPEG, local) |
+| PS1 film, Igros citadel (probe, not yet a Studio scene) | 8,264 frames in 15 s, 66 window changes |
+| TI film, chapel | 589 frames (18.4 s at 32 Hz), 20 lines, 27 presses, 28 runs, ~40 s (PNG writing) |
+| Lines matched | 20 / 20 (event 2, messages 0-19); 22 anchors with both ends |
+| Scene length, same 0.5 s presses | PS1 88.5 s, TI 18.4 s: the TI chains its lines without the original's walking pauses (a pacing point for the user's review, not a bug of the tool) |
+| Rip, view 2, trim walls 2 / hmax 9, frame 160x100 at (88, 121) | 2,903 bytes ZX0 (4,000 raw colour planes), 13,332 trimmed pixels |
+
+The default trim of 001 is the shipped chapel's (`opening_assets.map_assets`: camera-side
+walls within two tiles, nothing above height 9), now a decision (`extract.trimmed`, read by
+`shipped_polygons`; `None` for every combat map, so nothing else moves). A scene view is the
+whole canvas, not a battle view's `SC_HMAX` window: the 100-row TI frame is the window.
+
+## Limits now
+
+- The TI side exists only for scenes the TI already plays (`scenes.TI_SCENES`: 001). The
+  other 64 census scenes get their PS1 film and map step; their TI side is M2's extractor.
+- The rip is the colour planes only; the depth layers (actors behind pillars) come with the
+  round-trip (M2). The rip does not yet replace the shipped chapel picture.
+- The PS1 film starts at the scenario load (a few black frames), restarts from cold boot
+  each time (~15 s), and its pictures are JPEG (local only, never committed).
+- No actor RAM on either side yet: the timeline anchors on lines only (actors: M2/M4).
+- The frame is placed by a click on the chosen view (no drag), its width 160 or 224.

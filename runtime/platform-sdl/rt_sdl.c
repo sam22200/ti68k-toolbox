@@ -7,6 +7,8 @@
 //   --frames N     quit after N frames      --headless  no window, run as fast as possible
 //   --shot F       write a PNG at the end   --save F    write the state at the end
 //   --scale N      window zoom (default 4)  --seed N    PRNG seed before game_init
+//   --film F       headless: append every frame to F, 4000 bytes each (160x100, 2 bits a
+//                  pixel, the grey level, 4 pixels a byte, leftmost in the high bits)
 // In the window: F2 save state (<prog>.state), F3 load it, F12 screenshot (shot-NNN.png),
 // Tab held = 8x speed, P pause, O one frame while paused.
 #include <SDL.h>
@@ -44,7 +46,8 @@ static u32 read_keyboard(void)
 
 int main(int argc, char **argv)
 {
-    const char *load = 0, *keysf = 0, *shot = 0, *save = 0;
+    const char *load = 0, *keysf = 0, *shot = 0, *save = 0, *filmf = 0;
+    FILE *film = 0;
     long frames = -1;
     int headless = 0, scale = 4, k, shots = 0, paused = 0, step1 = 0;
     u16 scenario = 0;
@@ -65,10 +68,12 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--save")) save = v, k++;
         else if (!strcmp(a, "--scale")) scale = atoi(v), k++;
         else if (!strcmp(a, "--seed")) rt_seed = atoi(v), k++;
+        else if (!strcmp(a, "--film")) filmf = v, k++;
         else if (!strcmp(a, "--headless")) headless = 1;
         else { fprintf(stderr, "unknown option %s\n", a); return 2; }
     }
     snprintf(statef, sizeof(statef), "%s.state", argv[0]);
+    if (filmf && !(film = fopen(filmf, "wb"))) { fprintf(stderr, "cannot write %s\n", filmf); return 2; }
     if (keysf && sw_load_script(&script, keysf)) { fprintf(stderr, "cannot read %s\n", keysf); return 2; }
 
     sw_init(scenario);
@@ -126,9 +131,19 @@ int main(int argc, char **argv)
         } else {
             keys = keysf ? sw_script_keys(&script, rt_frame) : 0;
             if (!sw_step(keys)) break;
+            if (film) {
+                u8 row[RT_W / 4];
+                int x, y;
+                for (y = 0; y < RT_H; y++) {
+                    for (x = 0; x < RT_W; x += 4)
+                        row[x >> 2] = (u8)(sw_level(x, y) << 6 | sw_level(x + 1, y) << 4 | sw_level(x + 2, y) << 2 | sw_level(x + 3, y));
+                    fwrite(row, 1, sizeof row, film);
+                }
+            }
         }
     }
 done:
+    if (film) fclose(film);
     if (shot) sw_write_png(shot, 4);
     if (save && sw_save_state(save)) fprintf(stderr, "cannot save %s\n", save);
     printf("frames %u checksum %04X\n", rt_frame, sw_checksum());

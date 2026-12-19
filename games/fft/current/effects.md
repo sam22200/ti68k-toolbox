@@ -12,6 +12,7 @@ below only at the section named. As of 2026-12-15.
 | [../campaign/EFFECT_CHOICES.md](../campaign/EFFECT_CHOICES.md) | the human verdict per effect (trim, variant, why); "Decided" table |
 | [../campaign/EFFECT_PLAN.md](../campaign/EFFECT_PLAN.md) | plan V3: what to rip next, by tier, with the factoring table |
 | [../campaign/effects.json](../campaign/effects.json) | THE manifest: one entry per shipped effect, its command and SHA-256 |
+| [../studio/EFFECT_STUDIO.md](../studio/EFFECT_STUDIO.md) | the Effects Studio, a review tool (never changes what ships): each plan V3 effect's PS1 original beside its TI battle film, on the web (8095) and the 3DS |
 | [../campaign/COMPANION.md](../campaign/COMPANION.md) | companion block (MOD_COMPANION / MOD_BODY / MOD_SAVE_READER) and its rules |
 | [../campaign/SURFACE_FX.md](../campaign/SURFACE_FX.md) | surface layer, dated sections (819 lines): read by section |
 | [../campaign/SURFACE_FX_REPORT.md](../campaign/SURFACE_FX_REPORT.md) | generated (`surface_report.py`): every surface effect, combo, price, fps, storage |
