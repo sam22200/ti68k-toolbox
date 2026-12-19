@@ -1,0 +1,118 @@
+"""The Sprite Studio's server (studio/SPRITE_STUDIO.md): spritestudio.py over HTTP for the
+user's web client (web/sprites.html) on the LAN; Claude uses the same functions through
+`tools/bin/fft-sprites`. Its own port (8096 by default) and process: it never touches the map
+Studio's server. JSON in and out, PNG for pictures, stdlib only.
+
+  GET  /                                   the page
+  GET  /api/stamp                          change counter (the event log's size)
+  GET  /api/catalogue                      every character: chapters, family, verdicts, notes
+  GET  /api/characters/KEY                 the character page (spritestudio.character)
+  GET  /api/characters/KEY/ps1/POSE.png    the PS1 pose (reconstruction), ?pal=N
+  GET  /api/characters/KEY/ti/POSE.png     the TI pose (16 x 26, LCD greys, alpha)
+  GET  /api/thumbs/SHEET.png               a sheet's idle frame
+  GET  /api/events?tail=50                 the last events
+  POST /api/characters/KEY/verdict         {pose, verdict: kept|dropped|null, costume?, note?}
+  POST /api/characters/KEY/approve         {pose, costume?}
+  POST /api/characters/KEY/notes           {text, pose?, anim?}
+  POST /api/characters/KEY/notes/ID        {text?, done?}
+"""
+import json
+import re
+import traceback
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
+import spritestudio as ss
+
+WEB = Path(__file__).resolve().parent / 'web'
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def send(self, code, body, ctype='application/json'):
+        if not isinstance(body, bytes):
+            body = json.dumps(body, ensure_ascii=False, default=list).encode()
+        self.send_response(code)
+        self.send_header('Content-Type', ctype)
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'max-age=600' if ctype == 'image/png' else 'no-store')
+        self.end_headers()
+        self.wfile.write(body)
+
+    def body(self):
+        n = int(self.headers.get('Content-Length') or 0)
+        return json.loads(self.rfile.read(n) or b'{}')
+
+    def route(self, method):
+        u = urlparse(self.path)
+        q = parse_qs(u.query)
+        p = unquote(u.path).rstrip('/') or '/'
+        if method == 'GET':
+            if p == '/':
+                return self.send(200, (WEB / 'sprites.html').read_bytes(), 'text/html; charset=utf-8')
+            if p == '/api/stamp':
+                return self.send(200, dict(stamp=ss.stamp()))
+            if p == '/api/catalogue':
+                return self.send(200, ss.catalogue())
+            if p == '/api/events':
+                return self.send(200, ss.events(int(q.get('tail', ['50'])[0])))
+            m = re.fullmatch(r'/api/thumbs/(\d+)\.png', p)
+            if m:
+                return self.send(200, ss.thumb(int(m[1])), 'image/png')
+            m = re.fullmatch(r'/api/characters/(\w+)', p)
+            if m:
+                return self.send(200, ss.character(m[1]))
+            m = re.fullmatch(r'/api/characters/(\w+)/(ps1|ti)/([\w:]+)\.png', p)
+            if m:
+                i = ss.person(m[1])['canonical']
+                if m[2] == 'ps1':
+                    a = ss.ps1_rgba(i, m[3], int(q.get('pal', ['0'])[0]))
+                    box = q.get('box', [''])[0]
+                    x0, y0, x1, y1 = (ss.bbox(i, [m[3]]) if box == 'auto' else [int(v) for v in box.split(',')]
+                                      if box else (0, 0, ss.CANVAS, ss.CANVAS))
+                    a = a[y0:y1, x0:x1]
+                else:
+                    a = ss.ti_rgba(i, m[3])
+                return self.send(200, ss.png(a), 'image/png')
+            return self.send(404, dict(error='no route'))
+        b = self.body()
+        m = re.fullmatch(r'/api/characters/(\w+)/(verdict|approve|notes)(?:/(\d+))?', p)
+        if not m:
+            return self.send(404, dict(error='no route'))
+        key, what, nid = m[1], m[2], m[3]
+        if what == 'verdict':
+            ss.decide(key, b['pose'], b.get('verdict'), by='user', note=b.get('note'),
+                      costume=bool(b.get('costume')))
+            return self.send(200, dict(ok=True))
+        if what == 'approve':
+            ss.approve(key, b['pose'], costume=bool(b.get('costume')))
+            return self.send(200, dict(ok=True))
+        if nid:
+            return self.send(200, ss.reply(key, nid, b.get('text', ''), by='user', done=bool(b.get('done'))))
+        return self.send(200, dict(id=ss.annotate(key, b['text'], pose=b.get('pose'), anim=b.get('anim'))))
+
+    def do_GET(self):
+        self._safe('GET')
+
+    def do_POST(self):
+        self._safe('POST')
+
+    def _safe(self, method):
+        try:
+            self.route(method)
+        except KeyError as e:
+            self.send(404, dict(error=str(e)))
+        except (ValueError, StopIteration) as e:
+            self.send(400, dict(error=str(e) or type(e).__name__))
+        except Exception as e:                       # the page shows it; the server keeps running
+            traceback.print_exc()
+            self.send(500, dict(error='%s: %s' % (type(e).__name__, e)))
+
+
+def serve(port=8096, host='0.0.0.0'):
+    httpd = ThreadingHTTPServer((host, port), Handler)
+    print('Sprite Studio on http://%s:%d/' % (host, port), flush=True)
+    httpd.serve_forever()
