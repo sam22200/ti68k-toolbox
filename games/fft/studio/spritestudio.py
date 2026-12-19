@@ -1,0 +1,921 @@
+"""The Sprite Studio's model (studio/SPRITE_STUDIO.md, STUDIO_PLAN.md P3): FFT's unit sheets,
+their animations played from the original SEQ scripts, each frame on the PS1 side (the
+sheet's own colours, an unlit reconstruction) and on the TI side (the shipped converter,
+units.sprite), what a pose costs in the archive, and the user's verdicts and notes. Shared by
+the server (studio/sprite_server.py, the web client) and the CLI (tools/bin/fft-sprites).
+
+What it reuses rather than rewrites:
+  - tools/chapter_census.Census: the sheet table of BATTLE.BIN (file, SHP and SEQ ids);
+  - tools/units.py: shp_frames (the SHP), sprite (the TI frame: 0.6, black line, face, white
+    outline), frame_record (the 208-byte record), NATIVE30 (the shipped pose profile);
+  - tools/extract.lzsa1pack: the serializer common_actors stores every frame with.
+
+SEQ (OBSERVED, sources/fft_decomp battle_gfx_run_unit_seq_script.c): a u16 pair header, 256
+s32 offsets from 4, a u16 payload size at 0x404, the payload at 0x406; animation `anim`
+facing `f` (0 the camera, 1 away) is script `anim * 2 + f`. A script is (frame, wait) pairs
+and 0xff escapes (OPS below); a wait counts down one per tick, `g_main_system_animation_speed`
+ticks per game frame. TIMING (INTERPRETATION): 60 ticks a second (units.py's idle).
+"""
+import datetime
+import hashlib
+import json
+import os
+import re
+import struct
+import sys
+import threading
+from pathlib import Path
+
+import numpy as np
+
+FFT = Path(__file__).resolve().parents[1]
+ROOT = FFT.parents[1]
+sys.path.insert(0, str(FFT / 'tools'))
+import extract             # noqa: E402
+import units               # noqa: E402
+
+DISC = os.environ.get('FFT_DISC', str(ROOT / 'roms/ps1/Final Fantasy Tactics (USA)'
+                                      / 'Final Fantasy Tactics (USA).cue'))
+RECORDS = FFT / 'manifest/sprites'
+WORK = FFT / 'x/sprite-studio'
+SANDBOX = os.environ.get('FFT_SPRITE_SANDBOX')      # tests: records and events under DIR
+if SANDBOX:
+    RECORDS = Path(SANDBOX) / 'sprites'
+    WORK = Path(SANDBOX) / 'work'
+EVENTS = WORK / 'events.jsonl'
+SCHEMA = 'FFT_STUDIO_SPRITE_1'
+TICKS = 60                                          # ticks a second (INTERPRETATION, above)
+SHP_NAMES = {0: 'TYPE1', 1: 'TYPE2', 2: 'CYOKO', 3: 'MON', 4: 'OTHER', 6: 'ARUTE', 7: 'KANZEN'}
+SEQ_NAMES = {0: 'TYPE1', 1: 'TYPE3', 2: 'CYOKO', 3: 'MON', 4: 'OTHER', 5: 'RUKA', 6: 'ARUTE',
+             7: 'KANZEN'}                           # battle.h battle_shp_type_e / battle_seq_type_e
+OPEN_SHP = (0, 1)                                   # S1: the human bodies (units.sprite is human-only)
+SHEETS_N = 0x9f                                     # BATTLE_SPRITESHEET_ID_COUNT
+SHEET_TABLE = 0x80094748 - 0x80067000               # BATTLE.BIN: shp, seq, flags, height per id
+VERDICTS = ('kept', 'dropped')
+_lock = threading.Lock()
+
+# 0xff escapes: operand bytes (battle_gfx_run_unit_seq_script.c, case by case)
+OPS = {}
+for _op in (0xbe, 0xbf, 0xc2, 0xc3, 0xc5, 0xcb, 0xcc, 0xcd, 0xce, 0xcf, 0xd0, 0xd1, 0xd2, 0xd5,
+            0xdc, 0xde, 0xdf, 0xe0, 0xe1, 0xeb, 0xec, 0xfe, 0xff):
+    OPS[_op] = 0
+for _op in (0xc0, 0xc6, 0xca, 0xd3, 0xd4, 0xd6, 0xd7, 0xd8, 0xdb, 0xdd, 0xe2, 0xe3, 0xe4, 0xe9,
+            0xed, 0xee, 0xef, 0xf0, 0xf3, 0xf4, 0xf5, 0xf6, 0xfd):
+    OPS[_op] = 1
+for _op in (0xc1, 0xc4, 0xc7, 0xc8, 0xc9, 0xd9, 0xe5, 0xe6, 0xe7, 0xe8, 0xea, 0xf1, 0xf2, 0xf8,
+            0xf9, 0xfb, 0xfc):
+    OPS[_op] = 2
+for _op in (0xf7, 0xfa):
+    OPS[_op] = 3
+MOVES = {0xcb: (0, -2, 0), 0xcc: (0, -1, 0), 0xcd: (0, 0, -2), 0xce: (0, 0, -1), 0xcf: (0, 2, 0),
+         0xd0: (0, 1, 0), 0xd1: (0, 0, 2), 0xd2: (0, 0, 1)}     # (right, down, forward)
+
+
+def now():
+    return datetime.datetime.now().isoformat(timespec='seconds')
+
+
+def event(kind, **fields):
+    """Every change is an event: the web client polls the stamp, Claude reads the log."""
+    WORK.mkdir(parents=True, exist_ok=True)
+    with _lock, open(EVENTS, 'a') as f:
+        f.write(json.dumps(dict(at=now(), kind=kind, **fields), ensure_ascii=False) + '\n')
+
+
+def stamp():
+    try:
+        return EVENTS.stat().st_size
+    except FileNotFoundError:
+        return 0
+
+
+def events(tail=50):
+    try:
+        lines = EVENTS.read_text().splitlines()
+    except FileNotFoundError:
+        return []
+    return [json.loads(x) for x in lines[-tail:]]
+
+
+# ---------------------------------------------------------------- disc
+
+_c = {}
+
+
+def census():
+    if 'census' not in _c:
+        import chapter_census
+        _c['census'] = chapter_census.Census(DISC)
+    return _c['census']
+
+
+def read(name):
+    c = census()
+    return c.disc.read(*c.files[name])
+
+
+def disc_hash():
+    """The disc's identity as golden.py records it (first MB is enough to tell discs apart)."""
+    if 'hash' not in _c:
+        c = census()
+        _c['hash'] = hashlib.sha256(c.disc.read(*c.files['BATTLE.BIN'])).hexdigest()[:16]
+    return _c['hash']
+
+
+def converter_hash():
+    """The TI side's code: units.py's own bytes (a converter change shows as a new hash)."""
+    return hashlib.sha256((FFT / 'tools/units.py').read_bytes()).hexdigest()[:16]
+
+
+def _cast():
+    """sheet id -> census label and the chapters that use it (campaign/census/chapter-0N.json)."""
+    if 'cast' not in _c:
+        out = {}
+        for n in range(1, 5):
+            f = FFT / ('campaign/census/chapter-%02d.json' % n)
+            if not f.exists():
+                continue
+            for x in json.loads(f.read_text())['cast']:
+                e = out.setdefault(x['sheet'], dict(label=x.get('label'), chapters=[]))
+                e['label'] = e['label'] or x.get('label')
+                e['chapters'].append(n)
+        _c['cast'] = out
+    return _c['cast']
+
+
+def sheets():
+    """Every sheet id of BATTLE.BIN: its file, SHP and SEQ families, census label, chapters."""
+    if 'sheets' in _c:
+        return _c['sheets']
+    c, cast, out, seen = census(), _cast(), [], {}
+    for i in range(1, SHEETS_N):
+        f = c.sheet_file(i)
+        if not f.endswith('.SPR'):
+            continue
+        shp, seq = c.bat[SHEET_TABLE + 4 * i], c.bat[SHEET_TABLE + 4 * i + 1]
+        name = f.split('/')[-1][:-4]
+        e = cast.get(i, {})
+        out.append(dict(id=i, name=name, file=f, shp=SHP_NAMES.get(shp, str(shp)),
+                        seq=SEQ_NAMES.get(seq, str(seq)), label=e.get('label'),
+                        chapters=e.get('chapters', []), same_as=seen.get(name),
+                        opens=shp in OPEN_SHP and seq in SEQ_NAMES))
+        seen.setdefault(name, i)
+    _c['sheets'] = out
+    return out
+
+
+def sheet(i):
+    s = next((x for x in sheets() if x['id'] == int(i)), None)
+    if s is None:
+        raise KeyError('no sheet %s' % i)
+    return s
+
+
+def _spr(name):
+    if ('spr', name) not in _c:
+        _c[('spr', name)] = read('BATTLE/%s.SPR' % name)
+    return _c[('spr', name)]
+
+
+def shp(name):
+    if ('shp', name) not in _c:
+        _c[('shp', name)] = units.shp_frames(read('BATTLE/%s.SHP' % name))
+    return _c[('shp', name)]
+
+
+def _seq(name):
+    if ('seq', name) not in _c and str(name).startswith('E'):
+        import scene_poses
+        e = scene_poses.evtchr(int(name[1:]))
+        _c[('seq', name)] = (list(e['offs']), bytes(e['payload']))
+    if ('seq', name) not in _c:
+        d = read('BATTLE/%s.SEQ' % name)
+        offs = [struct.unpack_from('<i', d, 4 + 4 * i)[0] for i in range(256)]
+        size = struct.unpack_from('<H', d, 0x404)[0]
+        _c[('seq', name)] = (offs, d[0x406:0x406 + size])
+    return _c[('seq', name)]
+
+
+def anim_names():
+    """battle.h's battle_unit_animation_e: the animations the code picks by number."""
+    if 'names' not in _c:
+        out = {}
+        h = ROOT / 'sources/fft_decomp/include/fft/battle.h'
+        if h.exists():
+            m = re.search(r'typedef enum battle_unit_animation \{(.*?)\}', h.read_text(), re.S)
+            for name, v in re.findall(r'BATTLE_UNIT_ANIMATION_(\w+)\s*=\s*(0x[0-9a-f]+|\d+)', m[1] if m else ''):
+                out[int(v, 0)] = name.lower().replace('_', ' ')
+        _c['names'] = out
+    return _c['names']
+
+
+# ---------------------------------------------------------------- persons
+
+PERSON_SUFFIX = re.compile(r'(_chapter_\w+|_guest|_join|_enemy|_events|_battle|_zombie|_2c|_12|_[0-9a-f]{2})$')
+
+
+def _person_key(s):
+    if s['label']:
+        return PERSON_SUFFIX.sub('', s['label'])
+    return s['name'].lower()
+
+
+def persons():
+    """One entry per character: the canonical body (one canonical body per person, user
+    2026-11-24: actor_storage_study.NORMAL_CHOICES) and its other sheets, costume changes
+    (proposed dropped by default). Sheets that reuse another id's file fold into it."""
+    if 'persons' in _c:
+        return _c['persons']
+    import actor_storage_study as st
+    canon = {k.lower(): v for k, v in st.NORMAL_CHOICES.items()}
+    out = {}
+    for s in sheets():
+        if s['same_as']:
+            continue
+        k = _person_key(s)
+        p = out.setdefault(k, dict(key=k, name=k.replace('_', ' ').title(), sheets=[], chapters=set()))
+        p['sheets'].append(s['id'])
+        p['chapters'] |= set(s['chapters'])
+    for k, p in out.items():
+        p['canonical'] = canon.get(k, p['sheets'][0])
+        if p['canonical'] not in p['sheets']:
+            p['canonical'] = p['sheets'][0]
+        p['costumes'] = [i for i in p['sheets'] if i != p['canonical']]
+        p['chapters'] = sorted(p['chapters'])
+        p['opens'] = sheet(p['canonical'])['opens']
+        p['named'] = not k.startswith(('fixed_', 'generic_'))
+    _c['persons'] = sorted(out.values(), key=lambda p: (not p['named'], p['chapters'][:1] or [9], p['canonical']))
+    return _c['persons']
+
+
+def person(key):
+    p = next((x for x in persons() if x['key'] == key or str(x['canonical']) == str(key)), None)
+    if p is None:
+        raise KeyError('no person %s' % key)
+    return p
+
+
+# ---------------------------------------------------------------- the SEQ interpreter
+
+def timeline(seq_name, index, limit=400):
+    """One script played as the original runs it: steps {frame, wait, flip, move, at} and
+    `loop` (the step it returns to, None when it ends on a held frame), `end` (why it stops)
+    and `ops` (the control codes met). Branches that wait on the battle (input, weapon
+    sheathe, distortion) are taken as satisfied; a counted jump (0xfc) loops its count."""
+    offs, pay = _seq(seq_name)
+    if not 0 <= index < len(offs) or offs[index] < 0 or offs[index] >= len(pay):
+        return dict(steps=[], loop=None, end='absent', ops=[])
+    cur, pos, fbias, wbias, loops, saved = index, 0, 0, 0, 0, None
+    flip, move, steps, seen, ops = 0, [0, 0, 0], [], {}, []
+    script = lambda: pay[offs[cur]:]      # noqa: E731
+    end = 'limit'
+    for _ in range(limit * 4):
+        s = script()
+        if pos >= len(s):
+            end = 'overrun'
+            break
+        if s[pos] != 0xff:
+            if pos + 1 >= len(s):
+                end = 'overrun'
+                break
+            key = (cur, pos, loops)
+            if key in seen:
+                return dict(steps=steps, loop=seen[key], end='loop', ops=ops)
+            seen[key] = len(steps)
+            wait = s[pos + 1] + wbias
+            wait = 1 if wait > 0x100 else wait
+            steps.append(dict(frame=(fbias + s[pos]) & 0xffff, wait=wait, flip=flip, move=list(move)))
+            pos += 2
+            if wait == 0:                 # the countdown never runs: the pose is held
+                return dict(steps=steps, loop=None, end='hold', ops=ops)
+            if len(steps) >= limit:
+                break
+            continue
+        op = s[pos + 1]
+        arg = s[pos + 2:pos + 2 + OPS.get(op, 0)]
+        ops.append(op)
+        if op not in OPS:
+            end = 'opcode %02x' % op
+            break
+        if op in (0xfe, 0xff):
+            end = 'end'
+            break
+        if op == 0xd5:                    # restart
+            pos = 0
+            continue
+        if op == 0xfd:                    # hold the weapon: jumps back on itself forever
+            end = 'hold'
+            break
+        if op == 0xfc:                    # counted jump back by a signed offset
+            off = struct.unpack('b', bytes([arg[0]]))[0]
+            if loops:
+                loops -= 1
+                pos = pos + 4 + off - 4 if loops else pos + 4
+            else:
+                loops = arg[1]
+                pos = pos + 4 + off - 4
+            continue
+        if op == 0xdd:                    # play another animation, 0xdc returns
+            saved = (cur, pos + 3)
+            cur, pos = arg[0], 0
+            if offs[cur] < 0:
+                end = 'absent sub-animation %d' % arg[0]
+                break
+            continue
+        if op == 0xdc and saved:
+            cur, pos = saved
+            saved = None
+            continue
+        if op == 0xd8:
+            fbias = struct.unpack('b', bytes([arg[0]]))[0]
+        elif op == 0xdb:
+            wbias = struct.unpack('b', bytes([arg[0]]))[0]
+        elif op == 0xec:
+            flip ^= 1
+        elif op == 0xeb:
+            flip ^= 2
+        elif op in MOVES:
+            move = [a + b for a, b in zip(move, MOVES[op])]
+        elif op in (0xf0, 0xef, 0xee):
+            v = struct.unpack('b', bytes([arg[0]]))[0]
+            move[{0xf0: 0, 0xef: 1, 0xee: 2}[op]] += v
+        elif op == 0xfa:
+            move = [a + struct.unpack('b', bytes([b]))[0] for a, b in zip(move, arg)]
+        pos += 2 + len(arg)
+    return dict(steps=steps, loop=None, end=end, ops=ops)
+
+
+def anims(i):
+    """Every animation of a sheet's SEQ that shows a frame, both facings: id, name, its two
+    timelines, its distinct frames, the frames it adds beyond native30."""
+    s = sheet(i)
+    offs, _ = _seq(s['seq'])
+    names, nf = anim_names(), len(shp(s['shp']))
+    out = []
+    for a in range(128):
+        if offs[2 * a] < 0 and offs[2 * a + 1] < 0:
+            continue
+        tl = [timeline(s['seq'], 2 * a + f) for f in (0, 1)]
+        frames = sorted({st['frame'] for t in tl for st in t['steps']})
+        if not frames:
+            continue
+        alias = next((b['id'] for b in out if b['offs'] == (offs[2 * a], offs[2 * a + 1])), None)
+        out.append(dict(id=a, name=names.get(a), facings=tl, frames=frames,
+                        offs=(offs[2 * a], offs[2 * a + 1]), alias=alias,
+                        missing=[f for f in frames if f >= nf],
+                        extra=[f for f in frames if f not in units.NATIVE30 and f < nf]))
+    return out
+
+
+# ---------------------------------------------------------------- pictures
+
+CANVAS, OX, OY = 160, 80, 120                       # PS1 canvas, the feet anchor
+EVT_FIRST = 0xd2                                    # SEQ frame ids from here come from the EVTCHR bank
+
+
+def pose_id(frame, bank=None):
+    """A pose's stable id: the battle sheet's SHP frame number, or 'E<bank>:<frame>' for a
+    frame of an EVTCHR bank (a special scene pose)."""
+    return str(frame) if bank is None or frame < EVT_FIRST else 'E%d:%d' % (bank, frame)
+
+
+def _split(pid):
+    pid = str(pid)
+    if pid.startswith('E'):
+        b, f = pid[1:].split(':')
+        return int(b), int(f)
+    return None, int(pid)
+
+
+def _unpack(packed, rows):
+    sh = np.zeros((256, 256), np.uint8)
+    px = np.frombuffer(packed[:128 * rows], np.uint8).reshape(rows, 128)
+    sh[:rows, 0::2] = px & 15
+    sh[:rows, 1::2] = px >> 4
+    return sh
+
+
+def source(i, pid):
+    """(spr bytes as units.sprite reads them, SHP tiles, 256 x 256 palette indices) of a pose.
+    An EVTCHR pose gets a synthetic sheet: the bank's CLUT as palette 0, its image as rows."""
+    key = ('src', int(i), str(pid))
+    if key in _c:
+        return _c[key]
+    bank, f = _split(pid)
+    s = sheet(i)
+    if bank is None:
+        frames = shp(s['shp'])
+        if f >= len(frames):
+            raise KeyError('frame %d absent from %s.SHP' % (f, s['shp']))
+        spr = _spr(s['name'])
+        out = (spr, frames[f], _sheet_px(s['name']))
+    else:
+        import scene_poses
+        e = scene_poses.evtchr(bank)
+        k = f - EVT_FIRST
+        if not 0 <= k < len(e['frames']) or not e['frames'][k]:
+            raise KeyError('frame %d absent from EVTCHR bank %d' % (f, bank))
+        # drawn with the unit's own palette (scene_poses.evtchr_palette's default; an
+        # EvtchrPalette op swaps in a bank CLUT for one unit, not shown here yet)
+        pix = np.asarray(e['pixels'], np.uint8)
+        packed = (pix[:, 0::2] | (pix[:, 1::2] << 4)).astype(np.uint8).tobytes()
+        spr = _spr(s['name'])[:512] + packed + bytes(128 * (256 - len(pix)))
+        out = (spr, e['frames'][k], _unpack(spr[512:], 256))
+    _c[key] = out
+    return out
+
+
+def _sheet_px(name):
+    if ('px', name) not in _c:
+        spr = _spr(name)
+        _c[('px', name)] = _unpack(spr[512:], min(256, (len(spr) - 512) // 128))
+    return _c[('px', name)]
+
+
+def compose(i, pid):
+    """A pose's palette indices on a CANVAS square, the feet anchor at (OX, OY)."""
+    _, tiles, sh = source(i, pid)
+    cv = np.zeros((CANVAS, CANVAS), np.uint8)
+    for sx, sy, x, y, w, h, fx, fy in reversed(tiles):
+        t = sh[y:y + h, x:x + w]
+        t = t[:, ::-1] if fx else t
+        t = t[::-1] if fy else t
+        y0, x0 = OY + sy, OX + sx
+        r = cv[max(y0, 0):y0 + h, max(x0, 0):x0 + w]
+        t = t[max(-y0, 0):, max(-x0, 0):][:r.shape[0], :r.shape[1]]
+        r[t > 0] = t[t > 0]
+    return cv
+
+
+def palette(i, pid, pal=0):
+    spr = source(i, pid)[0]
+    c = np.frombuffer(spr[32 * pal:32 * pal + 32], '<u2').astype(int)
+    return np.stack([(c & 31), (c >> 5 & 31), (c >> 10 & 31)], 1) * 255 // 31
+
+
+def ps1_rgba(i, pid, pal=0):
+    out = np.zeros((CANVAS, CANVAS, 4), np.uint8)
+    try:
+        cv = compose(i, pid)
+    except KeyError:
+        return out
+    rgb = palette(i, pid, pal if _split(pid)[0] is None else 0)
+    m = cv > 0
+    out[m, :3] = rgb[cv[m]]
+    out[m, 3] = 255
+    return out
+
+
+def ti_frame(i, pid):
+    """The TI frame (H x W, greys 0-3, -1 transparent) by the shipped converter, or the reason
+    it cannot make one."""
+    key = ('ti', int(i), str(pid))
+    if key not in _c:
+        try:
+            spr, tiles, _ = source(i, pid)
+            f = _split(pid)[1]
+            _c[key] = (units.sprite(spr, tiles, units.LIFT.get(f, 0) if _split(pid)[0] is None else 0), None)
+        except KeyError as e:
+            _c[key] = (None, str(e).strip("'"))
+        except AssertionError as e:
+            _c[key] = (None, str(e))
+        except (IndexError, ValueError) as e:
+            _c[key] = (None, 'converter failed: %s' % e)
+    return _c[key]
+
+
+LCD = np.array([[208, 214, 190], [150, 158, 135], [90, 96, 80], [30, 34, 28]], np.uint8)
+
+
+def ti_rgba(i, pid):
+    s, _ = ti_frame(i, pid)
+    out = np.zeros((units.H, units.W, 4), np.uint8)
+    if s is not None:
+        m = s >= 0
+        out[m, :3] = LCD[s[m]]
+        out[m, 3] = 255
+    return out
+
+
+def cut(i, pid):
+    """Source pixels the 16 x 26 record cannot hold (units.sprite's mapping at 0.6)."""
+    try:
+        o = compose(i, pid) > 0
+    except KeyError:
+        return 0
+    ys, xs = np.nonzero(o)
+    ty = np.floor((ys + .5 - OY) * units.SCALE).astype(int) + units.FOOT
+    tx = np.floor((xs + .5 - OX) * units.SCALE).astype(int) + units.W // 2
+    bad = (ty < 1) | (ty >= units.H) | (tx < 1) | (tx >= units.W - 1)
+    return int(bad.sum())
+
+
+def bbox(i, pids):
+    """The PS1 box (x0, y0, x1, y1) on the canvas that holds every pose of an animation."""
+    m = np.zeros((CANVAS, CANVAS), bool)
+    for p in pids:
+        try:
+            m |= compose(i, p) > 0
+        except KeyError:
+            pass
+    ys, xs = np.nonzero(m)
+    if not len(ys):
+        return [OX - 16, OY - 48, OX + 16, OY + 8]
+    return [int(xs.min()) - 1, int(ys.min()) - 1, int(xs.max()) + 2, int(ys.max()) + 2]
+
+
+def png(arr):
+    import io
+    from PIL import Image
+    b = io.BytesIO()
+    Image.fromarray(arr, 'RGBA' if arr.shape[-1] == 4 else 'RGB').save(b, 'PNG')
+    return b.getvalue()
+
+
+def thumb(i):
+    """Frame 9 (idle, facing the camera) on a 48 x 64 box, cached under x/."""
+    f = WORK / ('thumbs/%03d.png' % int(i))
+    if not f.exists():
+        s = sheet(i)
+        a = ps1_rgba(i, 9) if s['opens'] else np.zeros((CANVAS, CANVAS, 4), np.uint8)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(png(a[OY - 56:OY + 8, OX - 24:OX + 24]))
+    return f.read_bytes()
+
+
+def distances(i, pids):
+    """(poses with a TI frame, matrix of pixels that differ between each two at TI resolution,
+    the mirror counted as the same: the engine flips for free)."""
+    keys = [p for p in pids if ti_frame(i, p)[0] is not None]
+    if not keys:
+        return keys, np.zeros((0, 0), int)
+    f = np.stack([ti_frame(i, p)[0] for p in keys]).reshape(len(keys), -1).astype(np.int8)
+    m = np.stack([ti_frame(i, p)[0][:, ::-1] for p in keys]).reshape(len(keys), -1).astype(np.int8)
+    d = np.empty((len(keys), len(keys)), np.int32)
+    for s in range(0, len(keys), 64):
+        d[s:s + 64] = np.minimum((f[s:s + 64, None] != f[None]).sum(2), (f[s:s + 64, None] != m[None]).sum(2))
+    return keys, d
+
+
+def near(i, pids):
+    """Each pose's nearest other pose at TI resolution: {pid: (other, pixels that differ)}."""
+    keys, d = distances(i, pids)
+    if len(keys) < 2:
+        return {}
+    d = d.copy()
+    np.fill_diagonal(d, 1 << 30)
+    return {k: (keys[int(r.argmin())], int(r.min())) for k, r in zip(keys, d)}
+
+
+def clusters(i, poses_, threshold):
+    """Poses a player cannot tell apart on the TI (within `threshold` pixels of the group's
+    representative, mirror counted), greedy: representatives by priority (native30, then
+    battle use, then appearances in scenes). {pid: representative}."""
+    keys, d = distances(i, [q['pose'] for q in poses_])
+    by = {q['pose']: q for q in poses_}
+    idx = {k: n for n, k in enumerate(keys)}
+    order = sorted(keys, key=lambda k: (not by[k]['native30'], not by[k]['combat'], -by[k]['appear'], _order(k)))
+    rep = {}
+    for k in order:
+        if k in rep:
+            continue
+        rep[k] = k
+        for o in keys:
+            if o not in rep and d[idx[k], idx[o]] <= threshold:
+                rep[o] = k
+    return rep
+
+
+# ---------------------------------------------------------------- cost
+
+def cost(i, pid):
+    """The measured archive bytes of one pose: its 208-byte record through the real LZSA1
+    serializer (common_actors), plus its 2-byte stream offset; None when no TI frame."""
+    key = ('cost', int(i), str(pid))
+    if key not in _c:
+        s, _ = ti_frame(i, pid)
+        if s is None:
+            _c[key] = None
+        else:
+            rec = units.frame_record(s)
+            _c[key] = dict(record=rec, mirror=units.frame_record(s[:, ::-1]),
+                           bytes=len(extract.lzsa1pack(rec)) + 2)
+    return _c[key]
+
+
+def set_cost(i, pids):
+    """A set of poses stored as common_actors stores them: one stream per distinct record, a
+    record that is another one mirrored is free (mapping bit 15)."""
+    seen, total = set(), 0
+    for p in sorted(map(str, pids)):
+        c = cost(i, p)
+        if c is None or c['record'] in seen or c['mirror'] in seen:
+            continue
+        seen.add(c['record'])
+        total += c['bytes']
+    return total
+
+
+# ---------------------------------------------------------------- records (one per person)
+
+def path(key):
+    return RECORDS / ('%s.json' % person(key)['key'])
+
+
+def record(key):
+    p = path(key)
+    if p.exists():
+        return json.loads(p.read_text())
+    return dict(schema=SCHEMA, person=person(key)['key'], disc=None, converter=None,
+                poses={}, costumes={}, notes=[])
+
+
+def save(key, rec):
+    rec['disc'], rec['converter'] = disc_hash(), converter_hash()
+    RECORDS.mkdir(parents=True, exist_ok=True)
+    path(key).write_text(json.dumps(rec, indent=1, ensure_ascii=False) + '\n')
+
+
+def _verdict(value, by, note=None, substitute=None):
+    return dict(value=value, state='approved' if by == 'user' else 'proposed', by=by, at=now(),
+                note=note, substitute=substitute)
+
+
+def decide(key, pid, verdict, by='claude', note=None, substitute=None, costume=False):
+    """A pose's (or a costume sheet's) verdict: Claude's is proposed, the user's approved.
+    Claude never overrides a verdict the user approved."""
+    if verdict not in VERDICTS + (None,):
+        raise ValueError('verdict: kept, dropped or none')
+    key = person(key)['key']
+    with _lock:
+        rec = record(key)
+        slot = rec['costumes'].setdefault(str(pid), {}) if costume else rec['poses'].setdefault(str(pid), {})
+        prev = slot.get('verdict')
+        if by != 'user' and prev and prev['state'] == 'approved':
+            return rec
+        if verdict is None:
+            slot.pop('verdict', None)
+        else:
+            slot['verdict'] = _verdict(verdict, by, note, substitute)
+        save(key, rec)
+    event('verdict', person=key, pose=str(pid), costume=costume, value=verdict, by=by,
+          prev=prev and prev['value'])
+    return rec
+
+
+def approve(key, pid, by='user', costume=False):
+    key = person(key)['key']
+    with _lock:
+        rec = record(key)
+        v = (rec['costumes'] if costume else rec['poses']).get(str(pid), {}).get('verdict')
+        if not v:
+            raise ValueError('no verdict to approve')
+        v.update(state='approved', by=by, at=now())
+        save(key, rec)
+    event('verdict-approved', person=key, pose=str(pid), value=v['value'])
+    return rec
+
+
+def annotate(key, text, pose=None, anim=None, by='user'):
+    """A note on a pose, an animation, or the whole character."""
+    key = person(key)['key']
+    with _lock:
+        rec = record(key)
+        nid = max([n['id'] for n in rec['notes']] + [0]) + 1
+        rec['notes'].append(dict(id=nid, pose=pose, anim=anim, text=text, by=by, at=now(),
+                                 state='open' if by == 'user' else 'answered', replies=[]))
+        save(key, rec)
+    event('note', person=key, id=nid, pose=pose, anim=anim, by=by, text=text)
+    return nid
+
+
+def reply(key, nid, text, by='claude', done=False):
+    key = person(key)['key']
+    with _lock:
+        rec = record(key)
+        n = next(n for n in rec['notes'] if n['id'] == int(nid))
+        if text:
+            n['replies'].append(dict(text=text, by=by, at=now()))
+        n['state'] = 'done' if done else ('answered' if by == 'claude' else 'open')
+        save(key, rec)
+    event('reply', person=key, id=int(nid), by=by, text=text, state=n['state'])
+    return n
+
+
+def open_notes():
+    out = []
+    if RECORDS.exists():
+        for p in sorted(RECORDS.glob('*.json')):
+            rec = json.loads(p.read_text())
+            out += [dict(n, person=rec['person']) for n in rec['notes'] if n['state'] == 'open']
+    return out
+
+
+# ---------------------------------------------------------------- uses: battle actions, scenes
+
+def _actions():
+    """anim id -> battle uses (tools/action_anims.by_anim), {} until it exists."""
+    if 'actions' not in _c:
+        try:
+            import action_anims
+            _c['actions'] = {int(k): v for k, v in action_anims.by_anim().items()}
+        except ImportError:
+            _c['actions'] = {}
+    return _c['actions']
+
+
+def _scene_uses():
+    if 'uses' not in _c:
+        try:
+            import scene_poses
+            _c['uses'] = scene_poses.uses()
+        except ImportError:
+            _c['uses'] = []
+    return _c['uses']
+
+
+SCENE_STUDIO = os.environ.get('FFT_SCENE_STUDIO_URL', '')   # e.g. http://host:port/#scene/{scenario}
+
+
+def _scene_link(u):
+    return SCENE_STUDIO.format(**u) if SCENE_STUDIO else None
+
+
+# ---------------------------------------------------------------- what a client shows
+
+def _anim_entry(i, a, seq_name=None, bank=None):
+    tl = a['facings']
+    for f in tl:
+        for st in f['steps']:
+            st['pose'] = pose_id(st['frame'], bank)
+    poses_ = sorted({st['pose'] for f in tl for st in f['steps']}, key=_order)
+    return dict(a, poses=poses_, box=bbox(i, poses_))
+
+
+def _order(pid):
+    b, f = _split(pid)
+    return (b is not None, b or 0, f)
+
+
+def character(key):
+    """A character's page: its battle and scene animations, every pose with where it is used
+    (battle actions, scenes and how often), its cost, its nearest pose at TI resolution, the
+    verdicts and notes, the budget, its costume sheets."""
+    p = person(key)
+    i = p['canonical']
+    rec = record(p['key'])
+    acts = _actions()
+    uses = [u for u in _scene_uses() if u.get('sheet') in p['sheets']]
+    by_anim = {}
+    for u in uses:
+        k = u['anim'] if u['source'] == 'sheet' else 'E%d:%d' % (u['bank'], u['anim'])
+        by_anim.setdefault(k, []).append(u)
+    out_anims = []
+    for a in anims(i):
+        a = dict(a)
+        a.pop('offs', None)
+        e = _anim_entry(i, a)
+        e['key'] = str(a['id'])
+        e['actions'] = (acts.get(a['id']) or {}).get('uses', [])
+        e['scenes'] = by_anim.get(a['id'], [])
+        e['kind'] = ('combat' if e['actions'] else '') + ('+' if e['actions'] and e['scenes'] else '') + ('scene' if e['scenes'] else '')
+        out_anims.append(e)
+    for k, us in sorted((k, v) for k, v in by_anim.items() if isinstance(k, str)):
+        bank, anim = (int(x) for x in k[1:].split(':'))
+        idx = anim - (500 if anim < 600 else 600)
+        tl = timeline('E%d' % bank, idx)
+        e = _anim_entry(i, dict(id=k, name='geste %d' % anim, facings=[tl],
+                                frames=sorted({s['frame'] for s in tl['steps']})), bank=bank)
+        e.update(key=k, actions=[], scenes=us, kind='scene', bank=bank)
+        out_anims.append(e)
+    poses_ = {}
+    for e in out_anims:
+        for pid in e['poses']:
+            q = poses_.setdefault(pid, dict(pose=pid, anims=[], actions=set(), scenes={}, appear=0))
+            q['anims'].append(e['key'])
+            q['actions'] |= set(e['actions'])
+            for u in e['scenes']:
+                s = q['scenes'].setdefault(u['scenario'], dict(scenario=u['scenario'], chapter=u['chapter'],
+                                                              map=u.get('map'), map_name=u.get('map_name'),
+                                                              kind=u.get('kind'), events=set(), count=0,
+                                                              link=_scene_link(u)))
+                s['events'].add(u['event'])
+                s['count'] += u.get('count', 1)
+                q['appear'] += u.get('count', 1)
+    native = [pid for pid in poses_ if _split(pid)[0] is None and int(pid) in units.NATIVE30]
+    nr = near(i, list(poses_))
+    for pid, q in poses_.items():
+        q['actions'] = sorted(q['actions'])
+        q['scenes'] = sorted(({**s, 'events': sorted(s['events'])} for s in q['scenes'].values()),
+                             key=lambda s: (s['chapter'], s['scenario']))
+        q['n_scenes'] = len(q['scenes'])
+        q['combat'] = bool(q['actions'])
+        q['scene'] = bool(q['scenes'])
+        q['evtchr'] = _split(pid)[0] is not None
+        q['native30'] = pid in native
+        s, err = ti_frame(i, pid)
+        c = cost(i, pid)
+        q['bytes'] = c['bytes'] if c else None
+        q['cut'] = cut(i, pid)
+        q['warn'] = err or ('%d px source hors du cadre 16 x 26' % q['cut'] if q['cut'] else None)
+        q['near'] = list(nr[pid]) if pid in nr else None
+        q['verdict'] = rec['poses'].get(pid, {}).get('verdict')
+    ps = [poses_[k] for k in sorted(poses_, key=_order)]
+    kept = [q['pose'] for q in ps if (q['verdict'] or {}).get('value') == 'kept']
+    undecided = [q['pose'] for q in ps if not q['verdict']]
+    plan = [q['pose'] for q in ps if (q['verdict'] or {}).get('value') != 'dropped']
+    costumes = [dict(sheet=sheet(c), verdict=rec['costumes'].get(str(c), {}).get('verdict')) for c in p['costumes']]
+    return dict(person=p, sheet=sheet(i), anims=out_anims, poses=ps, ticks=TICKS, notes=rec['notes'],
+                box=bbox(i, [q['pose'] for q in ps]),
+                costumes=costumes, scene_studio=bool(SCENE_STUDIO),
+                budget=dict(native30=set_cost(i, native), native30_n=len(native),
+                            kept=set_cost(i, kept), kept_n=len(kept),
+                            undecided=set_cost(i, undecided), undecided_n=len(undecided),
+                            plan=set_cost(i, plan), plan_n=len(plan),
+                            combat=set_cost(i, [q['pose'] for q in ps if q['combat']]),
+                            scene=set_cost(i, [q['pose'] for q in ps if q['scene']]),
+                            all=set_cost(i, [q['pose'] for q in ps]), all_n=len(ps)))
+
+
+def catalogue():
+    """Every character: chapters, family, costumes, pose counts and verdicts so far."""
+    out = []
+    for p in persons():
+        rec = record(p['key']) if path(p['key']).exists() else None
+        v = [x.get('verdict') for x in (rec or {}).get('poses', {}).values() if x.get('verdict')]
+        s = sheet(p['canonical'])
+        out.append(dict(key=p['key'], name=p['name'], canonical=p['canonical'], file=s['name'],
+                        family=s['shp'], chapters=p['chapters'], costumes=len(p['costumes']),
+                        opens=p['opens'], named=p['named'],
+                        kept=sum(1 for x in v if x['value'] == 'kept'),
+                        dropped=sum(1 for x in v if x['value'] == 'dropped'),
+                        proposed=sum(1 for x in v if x['state'] == 'proposed'),
+                        notes=sum(1 for n in (rec or {}).get('notes', []) if n['state'] == 'open')))
+    return out
+
+
+def propose(key, threshold=8):
+    """Claude's arbitration, as proposals (the user approves): native30 kept; a pose the
+    converter cannot make dropped with its reason; a pose a player cannot tell from its
+    group's representative on the TI (clusters) dropped with it as substitute; costume sheets
+    dropped (one canonical body per person). The representatives outside native30 are left
+    to the user. Returns what it proposed."""
+    ch = character(key)
+    k = ch['person']['key']
+    rep = clusters(ch['person']['canonical'], ch['poses'], threshold)
+    done = []
+    for q in ch['poses']:
+        if q['verdict'] and q['verdict']['state'] == 'approved':
+            continue
+        r = rep.get(q['pose'])
+        if q['native30']:
+            done.append((q['pose'], 'kept', 'profil livré native30', None))
+        elif q['bytes'] is None:
+            done.append((q['pose'], 'dropped', q['warn'], None))
+        elif r and r != q['pose']:
+            done.append((q['pose'], 'dropped', 'indiscernable de %s sur TI (≤ %d px, miroir compris) : réutiliser %s'
+                         % (r, threshold, r), r))
+    for pid, v, note, sub in done:
+        decide(k, pid, v, by='claude', note=note, substitute=sub)
+    for c in ch['costumes']:
+        if not (c['verdict'] and c['verdict']['state'] == 'approved'):
+            decide(k, c['sheet']['id'], 'dropped', by='claude', costume=True,
+                   note='changement d\'habit : un seul corps par personnage (décision 2026-11-24)')
+    return done
+
+
+# ---------------------------------------------------------------- GIF (CLI, review)
+
+def gif(key, anim, out, facing=0, scale=3, speed=1.0):
+    """PS1 (2x) | TI (1:1) | TI (3x) of one animation, the original's waits, as a GIF."""
+    from PIL import Image, ImageDraw
+    ch = character(key)
+    i = ch['person']['canonical']
+    a = next(x for x in ch['anims'] if x['key'] == str(anim))
+    tl = a['facings'][min(facing, len(a['facings']) - 1)]
+    x0, y0, x1, y1 = a['box']
+    pw, ph = (x1 - x0) * 2, (y1 - y0) * 2
+    tw, th = units.W * scale, units.H * scale
+    W_, H_ = pw + units.W + tw + 48, max(ph, th) + 28
+    frames, durations = [], []
+    for st in tl['steps']:
+        im = Image.new('RGB', (W_, H_), (60, 60, 66))
+        d = ImageDraw.Draw(im)
+        ps = Image.fromarray(ps1_rgba(i, st['pose'])[y0:y1, x0:x1])
+        ti = Image.fromarray(ti_rgba(i, st['pose']))
+        if st['flip'] & 1:
+            ps, ti = ps.transpose(Image.FLIP_LEFT_RIGHT), ti.transpose(Image.FLIP_LEFT_RIGHT)
+        ps = ps.resize((pw, ph), Image.NEAREST)
+        im.paste(ps, (8, 20), ps)
+        lcd = Image.new('RGB', (units.W, units.H), tuple(int(v) for v in LCD[0]))
+        lcd.paste(ti, (0, 0), ti)
+        im.paste(lcd, (pw + 20, 20))
+        im.paste(lcd.resize((tw, th), Image.NEAREST), (pw + units.W + 32, 20))
+        d.text((8, 4), 'PS1 (reconstruction) %s %s  pose %s' % (ch['person']['name'], anim, st['pose']),
+               fill=(230, 230, 230))
+        frames.append(im)
+        durations.append(max(20, int(1000 * st['wait'] / TICKS / speed)))
+    if not frames:
+        raise ValueError('animation %s shows no frame' % anim)
+    frames[0].save(out, save_all=True, append_images=frames[1:], duration=durations, loop=0)
+    return out

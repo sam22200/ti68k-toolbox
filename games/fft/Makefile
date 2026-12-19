@@ -39,9 +39,13 @@ golden-refresh:
 # fft-studio (STUDIO_PLAN.md P2, studio/): its record and verdict rules on scratch records
 # (0.4 s, no render), and its pictures against the shipped banks: coverage = handedness and
 # window, banks = golden, records = extract.py's decisions (~20 s cold, then cached).
-.PHONY: studio-test studio-check lookkit-test
+.PHONY: studio-test studio-check lookkit-test sprite-studio-test
 studio-test:
 	$(PY) studio/test_mapstudio.py
+# the Sprite Studio (studio/SPRITE_STUDIO.md): SEQ timing, TI frames = fftu.bin, Chapter I's
+# scene census, TI clusters, verdict rules, on scratch records (~2 s, the local disc)
+sprite-studio-test:
+	$(PY) studio/test_spritestudio.py
 # the look computed by the web page and the 3DS = the PC's, pixel for pixel (~7 s warm, node + gcc)
 lookkit-test:
 	$(PY) studio/test_lookkit.py
