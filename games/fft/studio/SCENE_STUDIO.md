@@ -44,7 +44,7 @@ and the notes. Player: PS1 on the top screen beside the current line (speaker, t
 same / different / absent), TI x2 below, a timeline of the lines and notes. A play / pause,
 L/R line by line, d-pad one sample, touch the bar to seek, X a typed note at this moment,
 Y the scene's page: its map decisions (A approves, X refuses a proposal; approving a
-default makes it the user's) and the notes with Claude's replies. What the console writes
+default makes it the user's), the dialogues' staging (left/right, then A) and the notes with Claude's replies. What the console writes
 (studio/scn/out/) becomes the user's own in the record, as on the web page; `sync-3ds`
 pushes the record again so the console shows the replies. Claude's QA without the command
 grid: `POST /studio?act=scn&scene=S&do=line+|line-|play|page|note:TEXT|approve:KEY|reject:KEY`
@@ -175,14 +175,41 @@ writes `x/studio/scenes/S/rip/scene-picture.bin` and, for a scene the TI ships
 the shipped file cannot drift. The rip's measures stay in `x/` (`rip/report.json`): a record
 holds decisions only, so a committed one does not change when the Studio rips.
 
+## The dialogues' staging
+
+Each record carries `staging`: how the scene's dialogues are presented on the TI, `normal`,
+`face` (face to face) or `versus` (Advance Wars), as `campaign/FACE_TO_FACE.md` describes
+and prices them. Default normal; the user picks on the web (the row under the gates) or on
+the 3DS (scene page, left/right then A); Claude proposes (`fft-scenes decide S staging
+face`). A choice of presentation, not a rip gate; nothing renders it on the TI yet.
+
+## Story battles filmed (chapter I up to Dorter, 2026-12-19)
+
+| Battle | Frames | Lines filmed | Lines the script has that the film lacks |
+|---|---|---|---|
+| 003 Orbonne | 26,014 (64 s) | 17: before, start, after | none found |
+| 009 Gariland | 48,453 (106 s) | 2 | 1-5, Delita and Ramza before the fight (Delita not in the jumped party) |
+| 00f Mandalia | 22,745 (52 s) | 16 | 10, 12-14: Algus dying, Ramza's other answer (immortal side, one branch) |
+| 01e Sweegy Woods | 28,923 (69 s) | 5 | none found among the readable messages |
+| 021 Dorter slums | 31,710 (70 s) | 14 | 14-16, Delita and Algus after the fight (Delita not in the jumped party) |
+
+"Lines the script has" = the readable messages of the scenario's text block not filmed; the
+block also holds menus and unreadable entries. The missing ones need the real party (the
+Academy's recruits, Delita) and, for conditional lines, a run where the condition happens.
+
 ## Limits now
 
 - The catalogue holds the census's 65 story scenes and its 55 story battles (chapters
   I-IV, the user 2026-12-19: a battle's dialogues are ripped here too), marked "combat".
   A battle's view gate is its battle map, approved or shipped in the map Studio (its four
-  views stay: no single-view rip). Its PS1 film runs until the scenario leaves its events
-  or the frame limit: the pre-battle dialogue is filmed, the dialogues inside the battle
-  need the battle played (not yet).
+  views stay: no single-view rip). Its PS1 film plays the battle to its end with every unit
+  handed to the AI (`oracle.ai_plays`): the dialogues before, inside and after the fight at
+  full rate, the fight between them as a 15x time-lapse (`lapses` in the track, shaded on
+  the web timeline); the battle's own windows (ability names) are not lines. The jump from
+  cold boot brings Ramza alone (the story's guests are there): the deployment is confirmed
+  (START, CIRCLE) and the player's side made immortal (unit byte 5: team 0x30, flag 0x04),
+  so the fight always ends; a line the script gives to a party member the jump does not
+  bring may be missing. The film stops when the scenario leaves its last event.
 - The TI side exists only for scenes the TI already plays (`scenes.TI_SCENES`: 001). The
   others get their PS1 film and map step; their TI side is M2's extractor.
 - The rip is a picture only: nothing yet builds a scene set from it (M2b, with the beats).
