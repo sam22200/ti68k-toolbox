@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The Scene Studio's rules without the disc (part of `make studio-test`, well under a second):
 records and decisions (the user's approved, Claude's proposed and not in force), notes and
-replies, the timeline's anchors and the TI clock between them, the trim's polygon rule."""
+replies, the timeline's anchors and the TI clock between them, the trim's polygon rule, the
+rip's cut of the six planes."""
 import json
 import os
 import sys
@@ -82,4 +83,17 @@ assert extract.trimmed(P, 10, 10, None) == set()
 assert extract.trimmed(P, 10, 10, dict(view=2, walls=2, hmax=9)) == {0, 2}
 assert extract.trimmed(P, 10, 10, dict(view=0, walls=2, hmax=None)) == set()
 assert extract.trimmed(P, 10, 10, dict(view=1, walls=6, hmax=None)) == {0, 1}   # view 1: high x or low z
-print('scenes: records, decisions, notes, timeline and trim: OK')
+# the rip: six planes cut to the frame, byte columns outside the canvas blank (the chapel's
+# 224-pixel window starts 24 pixels left of it), packed as the scene player reads a picture
+fake = np.arange(40, dtype=np.uint8)[None, None, :].repeat(212, 1).repeat(6, 0) + 1
+sc.scene_picture = lambda sid, rot=None, trim='record', canvas=None: dict(
+    grey=np.zeros((212, 320), np.uint8), planes=fake, canvas=(64, 212))
+assert sc.frame_value('001') == dict(x=-24, y=48, w=224), 'the shipped window when none is decided'
+packed = []
+pack, extract.zx0pack.pack = extract.zx0pack.pack, lambda raw: packed.append(raw) or b'z'
+rep = sc.rip('001', log=lambda *a: None)
+extract.zx0pack.pack = pack
+cols = np.frombuffer(packed[0], np.uint8).reshape(6, 100, 28)
+assert rep['planes'] == 6 and rep['raw'] == 6 * 100 * 28 and rep['zx0'] == 1
+assert (cols[:, :, :3] == 0).all() and (cols[:, :, 3:] == np.arange(1, 26, dtype=np.uint8)).all()
+print('scenes: records, decisions, notes, timeline, trim and rip: OK')

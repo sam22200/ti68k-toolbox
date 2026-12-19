@@ -9,7 +9,9 @@ records (games/fft/manifest/scenes/SSS.json) and log to games/fft/x/studio/scene
   fft-scenes timeline S                   the lines of both sides, matched (anchors)
   fft-scenes show S                       the record: decisions, rip, notes
   fft-scenes decide S KEY VALUE [--note]  propose view (0..3) | trim {"walls":2,"hmax":9} | frame {"x":..,"y":..,"w":160}
-  fft-scenes rip S                        the one-view picture, measured (x/studio/scenes/S/rip/)
+  fft-scenes rip S                        the one-view picture and its depth layers, measured
+                                          (x/studio/scenes/S/rip/); a shipped scene's must come
+                                          back byte for byte (exit 1 otherwise)
   fft-scenes render S ps1|ti ROT FILE     a view of the scene map under the record's trim
   fft-scenes notes [S]                    the user's open notes
   fft-scenes note S TEXT [--t N] [--side ps1|ti|both|map]
@@ -96,7 +98,9 @@ def main():
     elif a.cmd == 'decide':
         print(sc.decide(s, a.key, value(a.value), 'claude', a.note))
     elif a.cmd == 'rip':
-        sc.rip(s)
+        rep = sc.rip(s)
+        if not rep.get('shipped', {}).get('equal', True):      # a shipped scene must come back whole
+            sys.exit('rip %s: differs from %s' % (s, rep['shipped']['file']))
     elif a.cmd == 'render':
         Path(a.file).write_bytes(sc.png(sc.view_picture(s, a.kind, a.rot)))
     elif a.cmd == 'notes':

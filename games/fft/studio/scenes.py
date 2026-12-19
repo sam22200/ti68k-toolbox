@@ -56,13 +56,14 @@ WINDOWS, WINDOW_SIZE = 0x8016e43c, 0x118     # g_battle_menu_window_buffers[6] (
 # not listed has no TI side yet (its beats come from the scene extractor, SCENE_STUDIO.md M2).
 TI_SCENES = {
     '001': dict(program='fftscn_pc', scenario=0, beats='opening/data/story.json',
-                note='ffs0: the chapel, opening_assets.py (shipped)'),
+                note='ffs0: the chapel, opening_assets.py (shipped)',
+                picture='opening/data/ffoch.bin'),     # the rip must give it back byte for byte
 }
 # What is already decided for a scene the TI ships: its map step as the hand-made version did it
 SEEDS = {
-    '001': dict(view=2, trim=dict(view=2, walls=2, hmax=9),
+    '001': dict(view=2, trim=dict(view=2, walls=2, hmax=9), frame=dict(x=-24, y=48, w=224),
                 note='the shipped chapel (opening_assets.map_assets): view 2, the camera-side '
-                     'walls cut on two tiles, nothing above height 9'),
+                     'walls cut on two tiles, nothing above height 9, 224 x 100 at (-24, 48)'),
 }
 
 _lock = threading.RLock()
@@ -166,7 +167,7 @@ def _valid(key, v):
                 raise ValueError('trim.walls: 0..8 tiles')
     elif key == 'frame':
         if v is not None:
-            v = dict(x=int(v['x']), y=int(v['y']), w=int(v.get('w', 160)))
+            v = dict(x=int(v['x']) // 8 * 8, y=int(v['y']), w=int(v.get('w', 160)))   # x on a byte column
             if v['w'] not in (160, 224):
                 raise ValueError('frame.w: 160 (fixed) or 224 (64 px of pan, as the chapel)')
     else:
@@ -505,41 +506,37 @@ def ti_at(tl, i):
 
 # ---------------------------------------------------------------- the map step
 
-def _with_trim(m, trim, fn):
+# The scene picture's recipe (tools/scene_picture.py): the shipped chapel's, generalised to any
+# scene map; renders are kept for the four views of one trim (~13 MB a render, ~3 s).
+_renders = {}
+
+
+def scene_picture(sid, rot=None, trim='record', canvas=None):
+    """The scene's picture for one view, whole canvas: grey levels (0 white .. 3 black), the
+    PS1 reference in the source colours (unlit), the six planes the scene player reads and the
+    canvas (SC_OY, rows) they were drawn on."""
     import extract
+    import scene_picture as sp
+    m = scene(sid)['map']
+    rot = value(sid, 'view') if rot is None else rot
+    if trim == 'record':
+        trim = value(sid, 'trim')
+    key = (m, rot, json.dumps(trim, sort_keys=True), canvas)
     with _render:
-        saved = extract.OVERRIDE.get((m, 'trim'), '<none>')
-        extract.OVERRIDE[(m, 'trim')] = trim
-        try:
-            return fn()
-        finally:
-            if saved == '<none>':
-                extract.OVERRIDE.pop((m, 'trim'), None)
-            else:
-                extract.OVERRIDE[(m, 'trim')] = saved
+        if key not in _renders:
+            while len(_renders) >= 4:
+                _renders.pop(next(iter(_renders)))
+            disc, files = extract.disc_files(disc_path())
+            _renders[key] = sp.render(disc, files, m, rot, trim, canvas)
+        return sp.picture(*_renders[key])
 
 
 def view_picture(sid, kind, rot, trim='record'):
-    """One view of the scene map, kind 'ps1' (reconstruction, unlit) or 'ti' (the map record's
-    look, C2 by default), under the scene's trim (or the one given, to preview it)."""
-    import look
-    import mapstudio as ms
-    m = scene(sid)['map']
-    if trim == 'record':
-        trim = value(sid, 'trim')
-    if trim:
-        trim = dict(trim, view=rot)
-
-    def make():
-        # the whole canvas: a battle view is cut to SC_HMAX rows (look.window), a scene's
-        # 100-row TI frame is its own window
-        src = ms.source_view(m, rot)
-        if kind == 'ps1':
-            img = src['rgb'].copy()
-            img[~src['cover']] = 255
-            return img
-        return GREYS[look.grey(m, rot, look.normal(ms.decision(m, 'look')))[0]]
-    return _with_trim(m, trim, make)
+    """One view of the scene map, kind 'ps1' (the source colours, unlit) or 'ti' (the scene
+    picture's greys), under the scene's trim (or the one given, to preview it), whole canvas:
+    the 100-row TI frame is the scene's window."""
+    p = scene_picture(sid, rot, trim)
+    return p['rgb'] if kind == 'ps1' else GREYS[p['grey']]
 
 
 def default_frame(sid):
@@ -549,46 +546,55 @@ def default_frame(sid):
     if not len(xs):
         return dict(x=80, y=0, w=160)
     cx, cy = (xs.min() + xs.max()) // 2, (ys.min() + ys.max()) // 2
-    return dict(x=int(np.clip(cx - 80, 0, pic.shape[1] - 160)), y=int(np.clip(cy - 50, 0, pic.shape[0] - 100)), w=160)
+    return dict(x=int(np.clip(cx - 80, 0, pic.shape[1] - 160)) // 8 * 8, y=int(np.clip(cy - 50, 0, pic.shape[0] - 100)), w=160)
 
 
 def frame_value(sid):
-    return value(sid, 'frame') or default_frame(sid)
+    """The decided window, else the shipped one (a record made before M2c kept None), else a
+    first guess."""
+    return value(sid, 'frame') or SEEDS.get(sid, {}).get('frame') or default_frame(sid)
 
 
 def rip(sid, log=print):
-    """The scene map ripped for its one view: the trimmed TI picture cut to the frame, its two
-    colour planes ZX0-packed as the scene player stores a picture (measured, not estimated).
-    The depth layers that hide actors behind pillars come with the scene round-trip (M2)."""
+    """The scene map ripped for its one view, as the scene player stores a picture: the six
+    planes (two colours, two depth layers) cut to the frame, ZX0-packed (scene-picture.bin).
+    A scene the TI ships is the round-trip's proof: its picture must come back byte for byte."""
     import extract
+    import scene_picture as sp
     from PIL import Image
     rot = value(sid, 'view')
     fr = frame_value(sid)
-    pic = view_picture(sid, 'ti', rot)
-    h, w = pic.shape
-    big = np.full((max(h, fr['y'] + 100), max(w, fr['x'] + fr['w'])), 255, np.uint8)
-    big[:h, :w] = pic
-    cut = big[fr['y']:fr['y'] + 100, max(0, fr['x']):fr['x'] + fr['w']]
-    level = np.searchsorted(-GREYS.astype(int), -cut.astype(int))   # 255 -> 0 ... 0 -> 3
-    planes = np.concatenate([np.packbits(level & 1, axis=1), np.packbits(level >> 1, axis=1)])
-    packed = extract.zx0pack.pack(planes.tobytes())
+    p = scene_picture(sid, rot)
+    pl, g = p['planes'], p['grey']
+    cols = sp.window(pl, fr['x'], fr['y'], fr['w'])
+    # the greys through the same window: a pixel column per plane, 40 byte columns wide
+    cut = sp.window(g.reshape(-1, 40, 8).transpose(2, 0, 1), fr['x'], fr['y'], fr['w']).transpose(1, 2, 0)
+    cut = cut.reshape(100, fr['w'])
+    packed = extract.zx0pack.pack(cols.tobytes())
     out = WORK / sid / 'rip'
     out.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(cut).save(out / 'picture.png')
-    Image.fromarray(pic).save(out / 'view.png')
+    (out / 'scene-picture.bin').write_bytes(packed)
+    Image.fromarray(GREYS[cut]).save(out / 'picture.png')
+    Image.fromarray(GREYS[g]).save(out / 'view.png')
     trim = value(sid, 'trim')
-    full = view_picture(sid, 'ti', rot, trim=None)
-    rep = dict(view=rot, frame=fr, trim=trim, raw=len(planes.tobytes()), zx0=len(packed),
-               ink=int((cut < 255).sum()), trimmed_pixels=int(((full < 255) & (pic == 255)).sum()),
-               made=now(), note='colour planes only; depth layers come with the round-trip (M2)')
+    full = scene_picture(sid, rot, trim=None, canvas=p['canvas'])['grey']
+    rep = dict(view=rot, frame=fr, trim=trim, canvas=list(p['canvas']), planes=int(pl.shape[0]), raw=cols.size, zx0=len(packed),
+               ink=int((cut > 0).sum()), trimmed_pixels=int(((full > 0) & (g == 0)).sum()), made=now(),
+               note='two colour planes and %d depth layers, as the scene player reads them' % sp.LAYERS)
+    shipped = TI_SCENES.get(sid, {}).get('picture')
+    if shipped and (FFT / shipped).exists():
+        ref = (FFT / shipped).read_bytes()
+        rep['shipped'] = dict(file=shipped, bytes=len(ref), equal=ref == packed)
     (out / 'report.json').write_text(json.dumps(rep, indent=1) + '\n')
     with _lock:
         rec = record(sid)
         rec['rip'] = rep
         save(rec)
     event('rip', scene=sid, view=rot, zx0=len(packed))
-    log('rip %s: view %d, %dx100 at (%d,%d), %d bytes ZX0 (raw %d)' % (sid, rot, fr['w'], fr['x'], fr['y'],
-                                                                       len(packed), rep['raw']))
+    log('rip %s: view %d, %dx100 at (%d,%d), %d planes, %d bytes ZX0 (raw %d)%s'
+        % (sid, rot, fr['w'], fr['x'], fr['y'], rep['planes'], len(packed), rep['raw'],
+           '' if 'shipped' not in rep else '; %s: %s' % (rep['shipped']['file'], 'identical, byte for byte'
+                                                         if rep['shipped']['equal'] else 'DIFFERENT')))
     return rep
 
 
