@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""fft-effects: the FFT Effects Studio (games/fft/studio/EFFECT_STUDIO.md), for Claude and
+scripts. The user's side is the web client (`fft-effects serve`) and the 3DS sub-menu
+"Studio effets". A review tool: effects shipping is frozen, nothing here writes the build.
+
+  fft-effects serve [--port 8095]         the server and web client, on the LAN
+  fft-effects list [--tier N] [--cat C]   plan V3's assets: tier, category, size, staging, film
+  fft-effects show ID                     one asset in full (JSON)
+  fft-effects film ID [ID ...]            both sides filmed (PS1 minutes the first time, cached)
+  fft-effects push-3ds [ID ...] [--host IP:PORT]   the list and the films to the console's SD
+"""
+import argparse
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(HERE, '../../games/fft/studio'))
+import fxstudio as F  # noqa: E402
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    s = sub.add_parser('serve')
+    s.add_argument('--port', type=int, default=8095)
+    s = sub.add_parser('list')
+    s.add_argument('--tier', type=int)
+    s.add_argument('--cat')
+    s = sub.add_parser('show')
+    s.add_argument('id')
+    s = sub.add_parser('film')
+    s.add_argument('ids', nargs='+')
+    s = sub.add_parser('push-3ds')
+    s.add_argument('ids', nargs='*')
+    s.add_argument('--host')
+    a = ap.parse_args()
+    if a.cmd == 'serve':
+        import fxserver
+        fxserver.serve(a.port)
+    elif a.cmd == 'list':
+        rows = F.catalogue()
+        for r in rows:
+            if (a.tier is not None and r['tier'] != a.tier) or (a.cat and r['category'] != a.cat):
+                continue
+            st = r['staging']
+            print('%-6s %d.%-2d %-16s %-15s %-10s %7s  %-14s %s' % (
+                r['id'], r['tier'], r['n'], r['name'][:16], r['category_label'][:15], r['kind'] or '-',
+                r['size'] or '~%d' % F.RATE,
+                '%s/%d' % (st['set_name'][:10], st['index']) if st else 'monstre (E2)',
+                'film %s' % r['film']['variant'] if r['film'] else ''))
+        for k, v in F.summary(rows).items():
+            print('%-10s %2d actifs, %6d o livrés, ~%d o au taux de %d' % (k, v['n'], v['bytes'], v['estimate'], F.RATE))
+    elif a.cmd == 'show':
+        print(json.dumps(next(r for r in F.catalogue() if r['id'] == a.id), indent=1, ensure_ascii=False))
+    elif a.cmd == 'film':
+        rows = F.catalogue()
+        for key in a.ids:
+            F.film(key, rows)
+    elif a.cmd == 'push-3ds':
+        F.push_3ds(a.ids or None, a.host)
+
+
+if __name__ == '__main__':
+    main()
