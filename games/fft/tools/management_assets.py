@@ -177,7 +177,7 @@ def visual_bank(disc,files):
     for sheet in ('KNIGHT_M','KNIGHT_W','YUMI_M','YUMI_W'):
         spr=disc.read(*files['BATTLE/'+sheet+'.SPR'])
         shp=units.shp_frames(disc.read(*files['BATTLE/TYPE1.SHP']))
-        for f in range(9,14):data+=interface.planes(units.sprite(spr,shp[f],look=units.approved_look(sheet)),16)
+        for f in range(9,14):data+=interface.planes(units.sprite(spr,shp[f],look=units.approved_look(sheet,f)),16)
     definitions.append('#define MV_TITLE %d'%len(data))
     title_raw=disc.read(*files['EVENT/MAPTITLE.BIN'])
     attack=disc.read(*files['EVENT/ATTACK.OUT'])

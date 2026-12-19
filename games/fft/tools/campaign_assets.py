@@ -51,7 +51,7 @@ def main():
         shp_id=bd.bat[0x80094748-battle.BAT+4*u['sheet']];typ='TYPE1' if shp_id==0 else 'TYPE2'
         spr=disc.read(*files[path]);shp=units.shp_frames(disc.read(*files['BATTLE/'+typ+'.SHP']))
         # Static standing poses, reusing existing sheet converters and outlines.
-        g=units.sprite(spr,shp[8 if u['facing']>=2048 else 2],look=units.approved_look(path[7:-4]));x,y=project(u);x-=cx;y-=cy
+        f=8 if u['facing']>=2048 else 2;g=units.sprite(spr,shp[f],look=units.approved_look(path[7:-4],f));x,y=project(u);x-=cx;y-=cy
         actor_data+=struct.pack('>hh',x-8,y-units.FOOT)+interface.planes(g,16)
     font=(HERE/'ffti.bin').read_bytes()[:571]
     data=bytearray(font);data+=bytes(len(data)&1);bg_off=len(data)
