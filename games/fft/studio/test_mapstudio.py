@@ -428,8 +428,8 @@ def main():
         assert why['25'] == fx.advice(56)['fx_water']['25'] and why['5'] == '', 'why an effect does not suit the map'
         assert why['1'].startswith('EXCLU : ') and why['1'][8:] == fx.excluded(56)['fx_water']['1'][:38], 'an excluded effect says so'
         assert {i for d in fx.excluded(22).values() for i in d} == fx.unsuited(22, True) \
-            and {'1', '4', '70'} <= {i for d in fx.excluded(22).values() for i in d}, \
-            'the selector marks exactly what the draw leaves out (Gariland: scales, slabs, banners)'
+            and {'1', '4'} <= {i for d in fx.excluded(22).values() for i in d}, \
+            'the selector marks exactly what the draw leaves out (Gariland: scales, slabs)'
         C = [x.split('\t') for x in fxt if x[0] == 'C']
         assert [c[1] for c in C] == [x['name'] for x in fx.catalogue()['combos']], 'a tile per duo or trio, water and weather'
         etang = [c for c in C if c[1] == 'Eau vivante'][0]

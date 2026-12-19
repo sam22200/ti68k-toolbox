@@ -135,7 +135,7 @@ Météo menus (`studio/effects.py`): water textures and life, smoke, snow (48, 4
 and since 2026-12-12 the creatures and sky of ids 54-74 (water bugs, frog, reeds, marsh, sun on
 the water, drifting branch, fireflies, birds and their shadows, cloud shadow, ripples or dust
 under the steps, the slanted storm and its own whole-screen flash, light shafts, crows,
-torches, banners, dead leaves, bats, the surf and its boat, rain splashes). **None of them is
+torches, dead leaves (banners 70 removed 2026-12-19), bats, the surf and its boat, rain splashes). **None of them is
 in the original game**: they were drawn for the TI (GIFs reviewed in `x/studio-review`, local),
 so an extractor has nothing to look for on the disc and must not attribute them to a map's
 data. A map gets them only through its Studio decision (`fx_water`, `fx_weather`), with no

@@ -16,13 +16,17 @@ TILES=0x8018f8cc
 
 
 def terrain(disc,files,number):
-    g=disc.read(*files[f'MAP/MAP{number:03}.GNS']);choices=[]
+    g=disc.read(*files[f'MAP/MAP{number:03}.GNS']);choices={}
     for off in range(0,len(g)-19,20):
         kind=struct.unpack_from('<H',g,off+4)[0]
         if kind==0x3101:break
-        if kind==0x2e01:choices.append((off//20,*struct.unpack_from('<II',g,off+8)))
-    if not choices:raise ValueError(f'MAP{number:03}: no primary terrain mesh')
-    record,lba,size=choices[-1];mesh=disc.read(lba,size)
+        if kind in(0x2e01,0x2f01,0x3001):choices.setdefault(kind,[]).append((off//20,*struct.unpack_from('<II',g,off+8)))
+    # The primary is 0x2E01, or the first 0x2F01 (then 0x3001) on the maps that carry none
+    # (extract.mesh; MAP034, Dorter's slums, has only 0x2F01/0x3001 records)
+    if 0x2e01 in choices:record,lba,size=choices[0x2e01][-1]
+    elif choices:record,lba,size=choices[min(choices)][0]
+    else:raise ValueError(f'MAP{number:03}: no primary terrain mesh')
+    mesh=disc.read(lba,size)
     meta=core_audit.terrain(mesh,f'MAP{number:03}');o=meta['terrain_offset']
     raw=mesh[o+2:o+4098]
     return raw,meta,dict(map=number,record=record,mesh_sha256=core_audit.sha(mesh),terrain_sha256=core_audit.sha(raw))

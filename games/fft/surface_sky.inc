@@ -1,6 +1,6 @@
 // The second wave's ground and sky (surface_fx.inc; campaign/SURFACE_FX.md): fireflies (60,
 // 60b), birds and their shadows (62, 62b), a cloud's shadow (63), light shafts indoors (67),
-// torches (69), banners (70), dead leaves (71), bats (72), slanted rain and its splashes (74)
+// torches (69), dead leaves (71), bats (72), slanted rain and its splashes (74)
 // and the storm (66b). The mock-ups: x/studio-review/terrain/life_sky.py, life_v8.py,
 // life_v9.py. One version of each map (user 2026-12-12): nothing here darkens or relights the
 // map as a whole; a flash lasts a few frames, a shadow passes.
@@ -270,51 +270,6 @@ static void fx_torches(const u8 *cells, u16 t)
         SZE(56); SZB(57);
     }
     SZE(57);
-}
-#endif
-
-#if SURF_USE(SURF_70)
-// 70: banners on the walls (tile cells): a pole, then 6 x 15 of dark cloth hung from it, the
-// rows swaying more toward the swallowtail, a light fold running down, a white band; white
-// outline all round. Composed each frame as 16-bit rows (too many poses to compile).
-// The first four banners' rows kept, each recomposed one frame in four in turn (7.5 a second,
-// the sway is slow): a frame composes one, not all (24k a banner, ti-cycles 2026-12-12)
-static u32 ban_rows[4][3 * 19];
-static u8 ban_ok;
-static void fx_banners(const u8 *cells, u16 t)
-{
-    u8 c, r;
-    s16 x, y;
-    u8 t43 = (u8)(t * 4 / 3), t5 = (u8)((t / 5) % 6);   // (once a frame: no division a row)
-    EACH_CELL(cells, c, x, y) {
-        u16 m[19], l[19], d[19], o;
-        s16 x0 = (s16)(x - 6), y0 = (s16)(y - 26);
-        u32 tmp[3 * 19], *rows = c < 4 ? ban_rows[c] : tmp;
-        u8 fold = (u8)((t5 + c) % 6), r3 = 0, r3n = 0;
-        if (c < 4 && (ban_ok >> c & 1) && (u8)(t & 3) != c) { surf_spr_rows(rows, x0, (s16)(y0 - 1), 19, RT_NULL); continue; }
-        if (c < 4) ban_ok |= (u8)(1 << c);
-        memset(m, 0, sizeof m); memset(l, 0, sizeof l); memset(d, 0, sizeof d);
-        m[1] = d[1] = l[1] = 0x7F80;     // the pole: x -1..6 from the cloth's left (bit 14 = 0)
-        for (r = 0; r < 15; r++) {
-            // sway: sin * r * 13/14 / 1024 as sin * r * 15 / 16384 (16-bit, no division)
-            s16 sway = (s16)((s16)(SURF_SIN[(u8)(t43 - r * 4 + c * 10) & 63] * (s16)(r * 15)) >> 14);
-            u16 cl = 0x3F00, cd = 0x3F00, cm = 0x3F00;
-            if (fold < 2) { u8 f = (u8)(fold + r3); u16 b = (u16)(0x2000 >> (f >= 6 ? f - 6 : f)); cl &= (u16)~b; }   // the fold: dark grey
-            if (++fold == 6) fold = 0;
-            if (++r3n == 3) { r3n = 0; r3++; }
-            if (r == 4 || r == 5) { cl = 0x2100; cd = 0x2100; }   // the band: white but its edges
-            if (r == 13) { cm = 0x3300; cl = cd = 0x3300; }
-            if (r == 14) { cm = 0x2100; cl = cd = 0x2100; }
-            if (sway > 0) { cm >>= sway; cl >>= sway; cd >>= sway; } else if (sway < 0) { cm <<= -sway; cl <<= -sway; cd <<= -sway; }
-            m[r + 2] = cm; l[r + 2] = cl; d[r + 2] = cd;
-        }
-        for (r = 0; r < 19; r++) {       // the white outline: the body dilated by one
-            o = (u16)((m[r] << 1) | (m[r] >> 1) | (r ? m[r - 1] : 0) | (r < 18 ? m[r + 1] : 0));
-            o &= (u16)~m[r];
-            rows[3 * r] = (u32)(m[r] | o) << 16; rows[3 * r + 1] = (u32)l[r] << 16; rows[3 * r + 2] = (u32)d[r] << 16;
-        }
-        surf_spr_rows(rows, x0, (s16)(y0 - 1), 19, RT_NULL);
-    }
 }
 #endif
 

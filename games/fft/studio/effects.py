@@ -45,13 +45,13 @@ REF = dict(water=2883, ground=15118)    # Lenalia 77 view 2; Zeklaus 76 view 0
 # 55 raised to that measure (2026-12-17: 69k a draw, against 5k). The mirrors back (2026-12-18,
 # check_fx_costs --ids 29 29b 29c): 18.7k, 14.2k a draw, against 1k; 29c a core (2026-12-18:
 # the rows of the 2x2 water only, the canals still) 25.3k, 78.3k panning (every wet row: 46.8k).
-TI_K = {'1': 38, '5': 32, '5b': 34, '11': 38, '32': 34, '15': 31, '15b': 23, '19': 36, '29': 19, '29b': 15, '29c': 25, '9': 55, '9b': 36, '9c': 20, '23': 50, '24d': 36, '24e': 36, '25': 29, '25b': 29, '27': 83, '27b': 45, '33': 80, '36': 84, '37': 69, '44': 20, '48': 58, '49': 48, '52b': 34, '55': 69, '55b': 47, '56': 71, '56e': 10, '58': 36, '33b': 53, '36b': 27, '60': 42, '60b': 27, '62': 23, '62b': 25, '63': 78, '66b': 82, '67': 201, '69': 86, '70': 61, '71': 42, '72': 32, '77': 9, '65': 5, '65b': 5, '68b': 47}
+TI_K = {'1': 38, '5': 32, '5b': 34, '11': 38, '32': 34, '15': 31, '15b': 23, '19': 36, '29': 19, '29b': 15, '29c': 25, '9': 55, '9b': 36, '9c': 20, '23': 50, '24d': 36, '24e': 36, '25': 29, '25b': 29, '27': 83, '27b': 45, '33': 80, '36': 84, '37': 69, '44': 20, '48': 58, '49': 48, '52b': 34, '55': 69, '55b': 47, '56': 71, '56e': 10, '58': 36, '33b': 53, '36b': 27, '60': 42, '60b': 27, '62': 23, '62b': 25, '63': 78, '66b': 82, '67': 201, '69': 86, '71': 42, '72': 32, '77': 9, '65': 5, '65b': 5, '68b': 47}
 # What an effect costs a frame while the camera pans (surface.inc surf_pcosts: the same measure
 # over 30 game frames of a LEFT glide from Ramza's menu, the most of two builds', the plane's
 # slide, SURF_SLIDE_K, left out). A tile-cut or lightened draw differs from its still frame both
 # ways (55: 5k still, 56k panning; 47: 82k, 33k). An effect the window could not price whole
 # keeps its TI_K as a floor; one not drawn on Gariland pans at its TI_K.
-PAN_K = {'1': 24, '5': 28, '5b': 29, '11': 24, '32': 29, '15': 31, '15b': 23, '19': 36, '29': 1, '29b': 1, '29c': 4, '9': 55, '9b': 29, '9c': 28, '23': 27, '24d': 38, '24e': 38, '25': 29, '25b': 29, '27': 50, '27b': 27, '33': 29, '36': 30, '37': 43, '44': 21, '48': 35, '49': 49, '52b': 21, '55': 56, '55b': 57, '56': 74, '56e': 36, '58': 36, '33b': 64, '36b': 41, '60': 42, '60b': 21, '62': 25, '62b': 27, '63': 67, '66b': 47, '67': 75, '69': 80, '70': 48, '71': 39, '72': 21, '65': 14, '65b': 6, '68b': 38}
+PAN_K = {'1': 24, '5': 28, '5b': 29, '11': 24, '32': 29, '15': 31, '15b': 23, '19': 36, '29': 1, '29b': 1, '29c': 4, '9': 55, '9b': 29, '9c': 28, '23': 27, '24d': 38, '24e': 38, '25': 29, '25b': 29, '27': 50, '27b': 27, '33': 29, '36': 30, '37': 43, '44': 21, '48': 35, '49': 49, '52b': 21, '55': 56, '55b': 57, '56': 74, '56e': 36, '58': 36, '33b': 64, '36b': 41, '60': 42, '60b': 21, '62': 25, '62b': 27, '63': 67, '66b': 47, '67': 75, '69': 80, '71': 39, '72': 21, '65': 14, '65b': 6, '68b': 38}
 
 # (id, family, name, cycles a frame, kind, measured, what it draws, GIF under x/studio-review)
 WATER = [
@@ -123,7 +123,6 @@ WEATHER = [
     ('66b', 'Pluie et orage', 'Orage, pluie en biais', 82000, 'fixed', True, 'pluie en biais, couronnes au sol et un éclair toutes les 30 s', 'terrain/v9/66b-orage-pluie-en-biais.gif'),
     ('67', 'Lumière et chaleur', 'Rais de lumière (intérieur)', 66999, 'spot', True, 'deux rais obliques et leurs poussières (coût par fenêtre)', 'terrain/v8/67-rais-de-lumiere-en-interieur.gif'),
     ('69', 'Lumière et chaleur', 'Torches', 28666, 'spot', True, 'flamme et halo qui palpitent, cartes sombres (coût par torche)', 'terrain/v8/69-torches-et-braseros.gif'),
-    ('70', 'Villes', 'Étendards au vent', 20332, 'spot', True, 'un étendard qui ondule, liseré blanc (coût par étendard)', 'terrain/v9/70-etendards-au-vent.gif'),
     ('71', 'Vie', 'Feuilles mortes', 42000, 'fixed', True, 'seize feuilles tombent, se posent, s\'effacent', 'terrain/v9/71-feuilles-mortes.gif'),
     ('72', 'Vie', 'Chauves-souris', 10666, 'spot', True, 'quatre chauves-souris autour d\'un perchoir', 'terrain/v9/72-chauves-souris.gif'),
     # user 2026-12-15: 74 (slanted rain and crowns) removed, "les éclaboussures c'est nul"; its rain
@@ -460,7 +459,6 @@ WATER_SETS = [
 # Weather in twos (64 "ciel de beau temps", round 7: the birds and their shadow under a cloud's)
 SKY_SETS = [
     ('Ciel de beau temps', ['62b', '63'], 'vol d\'oiseaux et leur ombre, une ombre de nuage'),
-    ('Ville au vent', ['52b', '70'], 'fumée des cheminées, étendards'),
     ('Château aux torches', ['69', '72'], 'torches aux murs, chauves-souris'),
 ]
 # Alone over the budget, so in no set: the sunset 18 (71k on Gariland, 79-138k elsewhere), the
@@ -526,7 +524,7 @@ RATED = dict(
     fx_water=(('29', '29c', '1', '2', '5', '5b', '8', '11', '30', '32', '29b', '9b', '9c', '24d',
                '25', '25b', '27b', '55', '55b', '56e'),
               ('15b', '19', '9', '23', '24e'), (), ('4',), ()),
-    fx_weather=(('62', '62b', '63', '66b', '77', '70', '65', '65b', '68b'), (), (), (), ('52b',)),
+    fx_weather=(('62', '62b', '63', '66b', '77', '65', '65b', '68b'), (), (), (), ('52b',)),
     sets=(('Étang', 'Miroir habité', 'Fond clair et vif', 'Mare profonde', 'Miroir et ronds', 'Sous-bois',
            'Plein soleil', 'Miroir au soleil', 'Averse'), ('Eau vivante', 'Nénuphars au soleil'), (), (), ()))
 
@@ -612,7 +610,7 @@ CAT = {   # id: (env, weather, light, slot)
     '63': (('ground', 'hills', 'town', 'desert'), ('cloud', 'sun'), ('day',), 'sky'),
     '66b': (('ground', 'town', 'hills', 'forest', 'water'), ('storm',), _A, 'sky'),
     '67': (('indoor',), ('sun',), ('day',), 'wall'), '69': (('indoor', 'town', 'cemetery'), _A, ('dark',), 'wall'),
-    '70': (('town',), ('wind', 'clear', 'sun'), _A, 'wall'), '71': (('forest',), ('wind', 'cloud'), _A, 'ground'),
+    '71': (('forest',), ('wind', 'cloud'), _A, 'ground'),
     '72': (('indoor', 'cemetery', 'town'), _A, ('dark', 'night'), 'wall'),
     '77': (('ground', 'town', 'hills', 'forest', 'water', 'marsh', 'desert', 'cold', 'cemetery'), ('rain',), _A, 'sky'),
     '65': (('water', 'still', 'marsh'), _A, _A, 'point'),
@@ -729,7 +727,7 @@ def advice(m):
 
 # Effects a map's places would call for but its look does not have (the user's review):
 # left out of its proposals and of its battle-start draw, as a HARD contradiction is.
-MAP_OFF = {22: ('70',)}                  # Gariland: no banners on its roofs (user 2026-12-15)
+MAP_OFF = {}                             # (Gariland's roofs had no banners: 70 removed, user 2026-12-19)
 # Effects left out of every map's draw and proposals: 15, the fast sparkle (user 2026-12-16:
 # "vire les étincelles", the fluidity check's combo then under its anchor; 15b, the slow one,
 # stays), 52b, the chimney smoke (user 2026-12-16: "rétrograde ... en nul, ne le prend plus
@@ -826,7 +824,6 @@ def auto(m, n=5, weather=None, seed=None, scroll=None):
         # the second wave (user 2026-12-12: the whole new panel in the proposals)
         ('Ciel de beau temps', [], [dict(id='62b', zone='all'), dict(id='63', zone='all')], 'oiseaux, leur ombre, une ombre de nuage', False),
         ('Feuilles mortes', [], [dict(id='71', zone='all')], 'feuilles qui tombent et se posent', False),
-        ('Étendards', [], [dict(id='70', tiles=chimneys(m, 2))] if roofs else [], 'étendards au vent sur les hauts', False),
         ('Pluie droite', W(['27b']), [dict(id='77', zone='all')], 'la pluie droite du scénario', False),
         ('Orage', [], [dict(id='66b', zone='all')], 'la pluie en biais et un éclair toutes les 30 s', False),
         ('Hauteurs', [], [dict(id='49', zone='high')], 'du givre sur les sommets seuls', False),

@@ -186,7 +186,9 @@ original-function oracle for 0x4E and its area/line shapes.
   46, the golden dust 42, the heat haze 43 and the falls 59c, 59e. The zone plane and the
   falls code are compiled out (`SURF_HAS_ZONE`, `SURF_HAS_FALLS` 0). The rippling shore
   29 and 29b went the same day (a mirror carrying the map's old water texture, ugly on
-  Zirekile) and came back as **baked mirrors** (below). Catalogue: 54 (35 water, 19 weather).
+  Zirekile) and came back as **baked mirrors** (below). Then (2026-12-19, "trop complexe à
+  placer bien automatiquement") the banners 70 and their set "Ville au vent".
+  Catalogue: 53 (35 water, 18 weather).
 - **Mirrors** (2026-12-18, "le miroir cuit sur Gariland et Orbonne"): choosing 29, 29b or
   29c (`effects.MIRRORS`) bakes the shore's reflection into the map's views at build time
   (`look.water_mirror`, `build.planes`): 22 rows down from each wet run's top, the source
