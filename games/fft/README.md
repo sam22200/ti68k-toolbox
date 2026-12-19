@@ -426,8 +426,9 @@ and never committed: without the disc the game does not build. `art.h` is ours a
   the lying ones drawn 4 rows higher to fit), 22 frames per sheet and 22 mirrored, each with
   its inside plane, 9.1 KB per sheet; six sheets (Ramza, Delita, Squire and Chemist, male and
   female).
-- **Blows** (milestone 25, `tools/weapons.py`): armed body frames 86/87/89/90 and
-  135/136/138/139, then their mirrors; `WEP1/2.SEQ` level strikes 2/3, their `SHP`
+- **Blows** (milestone 25, `tools/weapons.py`): armed body frames `units.ARMED` (TYPE1
+  86/87/89/90 and 135/136/138/139, Chemists 76/79/84/84 and 140/144/147/147, all from the
+  sheet's attack half), then their mirrors; `WEP1/2.SEQ` level strikes 2/3, their `SHP`
   weapon-type offsets, screen rotations and `WEP.SPR` palettes/rows. Composed offline,
   archived in `fftw` (22,992 bytes after blade compression); weapon/body/UV/rotation records checked on the running
   original for Broad Sword and Dagger (`weapons.py --check DISC STATE`). A blade has its own

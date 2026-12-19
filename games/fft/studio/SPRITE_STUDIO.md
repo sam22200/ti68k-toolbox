@@ -52,8 +52,8 @@ the 3DS. With the map and scene rippers it should let everything be ripped.
   frame (`../STUDIO_PLAN.md` section 9, mean 158.6 + offset); the plan's "322 per pose" is
   a front + back pair.
 - The shipped pose profile is **native30**: `units.FRAMES` (idle 9-18, hit, wind-up, blow,
-  kneel, KO, throw) plus frames 86, 87, 89, 90, 135, 136, 138, 139
-  (`tools/actor_storage_study.py`). Anything else is a new cost.
+  kneel, KO, throw) plus the body family's armed poses `units.ARMED` (TYPE1: 86, 87, 89,
+  90, 135, 136, 138, 139; TYPE2: 76, 79, 84, 140, 144, 147; `tools/actor_storage_study.py`). Anything else is a new cost.
 - The engine plays its own fixed sequences (idle, walk, the blows): a pose ripped here is
   a frame in the bank first; making the engine *play* a new animation is separate work
   (section 6, S4-S6).
@@ -170,10 +170,11 @@ of them 78.1 KB, native30 5.2 KB, combat 24.1 KB, scenes 56.5 KB. The arbitratio
 131 drops (indiscernible on the TI within 8 px, or frames the converter cannot make),
 leaving 70.2 KB, mostly scene-unique poses for the user to judge.
 
-**Open problem found here**: `tools/weapons.py` builds the shipped armed bodies (`fftw.bin`:
-frames 86, 87, 89, 90, 135, 136, 138, 139 of the human sheets) from the upper sheet, not
-the attack half, so the calculator's sword poses are drawn from the wrong pixels. Fixing it
-changes a shipped bank (guard, golden): its own task.
+**Fixed (2026-12-19)**: the shipped armed bodies (`fftw.bin`, the opening's actors) were
+built from the upper sheet, not the attack half, and the Chemists (TYPE2 bodies, whose
+strike is `TYPE3.SEQ`) from TYPE1's frame numbers. Every generator now reads a frame
+through `units.page()` and the poses of `units.ARMED`, re-derived from the disc's scripts by
+`test_armed_frames`.
 
 ## 7. Open questions for the user
 
