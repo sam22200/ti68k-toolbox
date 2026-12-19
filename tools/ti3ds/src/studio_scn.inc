@@ -1,0 +1,562 @@
+/* The FFT Scene Studio on the 3DS (games/fft/studio/SCENE_STUDIO.md M3, user 2026-12-19:
+   rip chapter I's scenes from the console, from the start of the game to Dorter). Included
+   by host_3ds.c after studio_efx.inc (its FXC1 decoder efx_clip_decode, the map Studio's
+   FXA1 decoder st_fx_decode and st_fx_blit).
+
+   The PC pushes (`fft-scenes push-3ds`, studio/scenetds.py) into studio/scn/:
+     list.txt   one scene a line, TAB-separated: scene, kind, chapter, map, name, PS1 film,
+                TI film, the gates, open notes, proposals waiting
+     S.fxc      the PS1 film, sampled (one picture in ten and each line's finished picture)
+     S.fxa      the TI frame at each of those samples (the web client's timeline rule)
+     S.txt      F fps n · S the samples' PS1 indices · T their TI frames · L sample, index, speaker, text, TI
+                state · D key, state, value · G the gates · N id, sample, side, state, text, reply
+   and the console writes one JSON file per note or decision into studio/scn/out/, which the
+   PC applies to the records (the web client's) and deletes (`fft-scenes sync-3ds`).
+
+   List page (bottom): the scenes, d-pad / touch, A plays a filmed one, B leaves.
+   Player: PS1 on the top screen beside the line, TI below (x2), one clock (the PS1 film's):
+   A play / pause, L/R the previous / next line, d-pad left/right one sample, X a note at this
+   moment (typed), Y the scene's page (map decisions, gates, notes), B back to the list.
+   Scene page: d-pad the decision, A approves it, X refuses it, B back to the player. */
+
+#define SCN_MAX 160
+#define SCN_DIR ROOT "/studio/scn"
+#define SCN_LINES 160
+#define SCN_NOTES 48
+#define SCN_ROW_H 19
+#define SCN_LIST_Y 30
+#define SCN_ROWS 10
+typedef struct { char id[8], kind, chapter, name[48], gates[72]; int map, ps1, ti, notes, waiting; } ScnRow;
+typedef struct { int k, i; char who[24], text[200], ti; } ScnLine;             /* ti: 's'ame 'd'iff 'n'one */
+typedef struct { int id, k; char side[8], state[12], text[160], reply[120]; } ScnNote;
+typedef struct { char key[8], state[12], value[64], author[12]; } ScnDec;
+
+static ScnRow scn_rows[SCN_MAX];
+static int scn_n, scn_sel, scn_top, scn_page;            /* page 0 the list, 1 the player, 2 the scene */
+static EfxClip scn_ps;
+static StFxAnim scn_ti;
+static int scn_loaded = -1, scn_dirty_top = 1, scn_prev_speed = 1, scn_play, scn_k, scn_last_k = -1;
+static unsigned long long scn_t0;
+static int scn_k0;                                       /* the sample the clock started from */
+static float scn_fps = 30;
+static int scn_ns, *scn_idx, *scn_timap;                /* the samples' PS1 indices, their TI frames */
+static ScnLine scn_lines[SCN_LINES];
+static int scn_nl;
+static ScnNote scn_notes[SCN_NOTES];
+static int scn_nn;
+static ScnDec scn_decs[3];
+static int scn_nd, scn_dsel;
+static char scn_gates[96];
+static unsigned scn_rx_seen;
+static unsigned long long scn_rx_t;
+static int scn_sent;
+static time_t scn_fxc_mtime;                           /* the loaded film's, to reload a new one */
+
+static void scn_field(char **p, char *dst, size_t cap)
+{
+    size_t k = 0;
+    while (**p && **p != '\t' && **p != '\n') { if (k + 1 < cap) dst[k++] = **p; (*p)++; }
+    dst[k] = 0;
+    if (**p == '\t') (*p)++;
+}
+
+static int scn_read_list(void)
+{
+    u32 n;
+    char *b = (char *)slurp(SCN_DIR "/list.txt", &n), *p, *end, f[16];
+    scn_n = 0;
+    if (!b) return 0;
+    for (p = b, end = b + n; p < end && scn_n < SCN_MAX;) {
+        ScnRow *r = &scn_rows[scn_n];
+        char *line = p;
+        while (p < end && *p != '\n') p++;
+        if (p < end) *p++ = 0;
+        if (!*line) continue;
+        scn_field(&line, r->id, sizeof r->id);
+        scn_field(&line, f, sizeof f); r->kind = f[0];
+        scn_field(&line, f, sizeof f); r->chapter = (char)atoi(f);
+        scn_field(&line, f, sizeof f); r->map = atoi(f);
+        scn_field(&line, r->name, sizeof r->name);
+        scn_field(&line, f, sizeof f); r->ps1 = f[0] == '1';
+        scn_field(&line, f, sizeof f); r->ti = f[0] == '1';
+        scn_field(&line, r->gates, sizeof r->gates);
+        scn_field(&line, f, sizeof f); r->notes = atoi(f);
+        scn_field(&line, f, sizeof f); r->waiting = atoi(f);
+        scn_n++;
+    }
+    free(b);
+    return scn_n;
+}
+
+/* S.txt: the clock, the lines, the decisions, the gates, the notes */
+static void scn_read_text(const char *id)
+{
+    char path[80], *b, *p, *end, f[16];
+    u32 n;
+    free(scn_idx); scn_idx = NULL; free(scn_timap); scn_timap = NULL;
+    scn_ns = scn_nl = scn_nn = scn_nd = 0; scn_gates[0] = 0;
+    snprintf(path, sizeof path, SCN_DIR "/%s.txt", id);
+    if (!(b = (char *)slurp(path, &n))) return;
+    for (p = b, end = b + n; p < end;) {
+        char *line = p, tag;
+        while (p < end && *p != '\n') p++;
+        if (p < end) *p++ = 0;
+        tag = line[0];
+        if (!tag || line[1] != '\t') continue;
+        line += 2;
+        if (tag == 'F') { scn_field(&line, f, sizeof f); scn_fps = (float)atof(f); if (scn_fps < 1) scn_fps = 30;
+                          scn_field(&line, f, sizeof f); scn_ns = atoi(f);
+                          if (scn_ns > 0) scn_idx = calloc((size_t)scn_ns, sizeof *scn_idx); }
+        else if (tag == 'S' && scn_idx) { int k = 0; char *q = line;
+                          while (*q && k < scn_ns) { scn_idx[k++] = atoi(q); while (*q && *q != ',') q++; if (*q) q++; } }
+        else if (tag == 'T' && scn_ns > 0 && !scn_timap && (scn_timap = calloc((size_t)scn_ns, sizeof *scn_timap))) {
+                          int k = 0; char *q = line;
+                          while (*q && k < scn_ns) { scn_timap[k++] = atoi(q); while (*q && *q != ',') q++; if (*q) q++; } }
+        else if (tag == 'L' && scn_nl < SCN_LINES) { ScnLine *l = &scn_lines[scn_nl++];
+                          scn_field(&line, f, sizeof f); l->k = atoi(f);
+                          scn_field(&line, f, sizeof f); l->i = atoi(f);
+                          scn_field(&line, l->who, sizeof l->who); scn_field(&line, l->text, sizeof l->text);
+                          scn_field(&line, f, sizeof f); l->ti = f[0]; }
+        else if (tag == 'D' && scn_nd < 3) { ScnDec *d = &scn_decs[scn_nd++];
+                          scn_field(&line, d->key, sizeof d->key); scn_field(&line, d->state, sizeof d->state);
+                          scn_field(&line, d->value, sizeof d->value); scn_field(&line, d->author, sizeof d->author); }
+        else if (tag == 'G') snprintf(scn_gates, sizeof scn_gates, "%s", line);
+        else if (tag == 'N' && scn_nn < SCN_NOTES) { ScnNote *q = &scn_notes[scn_nn++];
+                          scn_field(&line, f, sizeof f); q->id = atoi(f);
+                          scn_field(&line, f, sizeof f); q->k = atoi(f);
+                          scn_field(&line, q->side, sizeof q->side); scn_field(&line, q->state, sizeof q->state);
+                          scn_field(&line, q->text, sizeof q->text); scn_field(&line, q->reply, sizeof q->reply); }
+    }
+    free(b);
+}
+
+static void scn_unload(void)
+{
+    efx_clip_free(&scn_ps);
+    free(scn_ti.fr); memset(&scn_ti, 0, sizeof scn_ti);
+    scn_loaded = -1;
+}
+
+/* the films and the words of row i; 1 when the PS1 film decoded */
+static int scn_load(int i, int films)
+{
+    char path[80];
+    u8 *b;
+    u32 n;
+    if (films) {
+        scn_unload();
+        struct stat s;
+        snprintf(path, sizeof path, SCN_DIR "/%s.fxc", scn_rows[i].id);
+        scn_fxc_mtime = stat(path, &s) ? 0 : s.st_mtime;
+        if ((b = slurp(path, &n))) { efx_clip_decode(&scn_ps, b, n); free(b); }
+        snprintf(path, sizeof path, SCN_DIR "/%s.fxa", scn_rows[i].id);
+        if ((b = slurp(path, &n))) { if (!st_fx_decode(&scn_ti, b, n, 0)) scn_ti.fr = NULL; free(b); }
+        scn_loaded = i;
+    }
+    scn_read_text(scn_rows[i].id);
+    if (scn_ns > scn_ps.n) scn_ns = scn_ps.n;
+    if (scn_k >= scn_ns) scn_k = scn_ns ? scn_ns - 1 : 0;
+    return scn_ps.fr != NULL;
+}
+
+/* the line on screen at sample k: the last one whose picture is not after it */
+static int scn_line_at(int k)
+{
+    int j, at = -1;
+    for (j = 0; j < scn_nl; j++) if (scn_lines[j].k <= k) at = j;
+    return at;
+}
+
+/* the clock: playing, the sample whose PS1 index the time has reached */
+static int scn_now(void)
+{
+    int k = scn_k;
+    if (scn_play && scn_ns && scn_idx) {
+        float t = scn_idx[scn_k0] + (float)(osGetTime() - scn_t0) * scn_fps / 1000.0f;
+        k = scn_k0;
+        while (k + 1 < scn_ns && scn_idx[k + 1] <= t) k++;
+        if (k + 1 >= scn_ns) scn_play = 0;
+    }
+    return k;
+}
+
+static void scn_seek(int k)
+{
+    scn_k = k < 0 ? 0 : k >= scn_ns ? (scn_ns ? scn_ns - 1 : 0) : k;
+    scn_k0 = scn_k; scn_t0 = osGetTime();
+    scn_dirty_top = 1; bot_dirty = 1;
+}
+
+static int scn_out(const char *json_body)
+{
+    char path[160];
+    FILE *f;
+    mkdir(ROOT "/studio", 0777); mkdir(SCN_DIR, 0777); mkdir(SCN_DIR "/out", 0777);
+    snprintf(path, sizeof path, SCN_DIR "/out/%s-%llu-%d.json", scn_rows[scn_sel].id,
+             (unsigned long long)osGetTime(), scn_sent);
+    if (!(f = fopen(path, "w"))) { say("Studio scènes : écriture impossible sur la SD"); return -1; }
+    fprintf(f, "{\"scene\": \"%s\", %s, \"from\": \"3ds\"}\n", scn_rows[scn_sel].id, json_body);
+    fclose(f);
+    scn_sent++;
+    session_log("scenes: %s written", path);
+    return 0;
+}
+
+static void scn_note(const char *given)
+{
+    char text[400] = "", body[700], *q;
+    const char *s;
+    int line = scn_line_at(scn_k);
+    if (given) snprintf(text, sizeof text, "%s", given);
+    else edit_field(text, sizeof text, "Note sur ce moment de la scène", 1);
+    if (!text[0]) return;
+    q = body + snprintf(body, sizeof body, "\"type\": \"note\", \"t\": %d, \"line\": %d, \"side\": \"both\", \"text\": \"",
+                        scn_idx && scn_k < scn_ns ? scn_idx[scn_k] : -1, line);
+    for (s = text; *s && q < body + sizeof body - 4; s++) {
+        if (*s == '"' || *s == '\\') *q++ = '\\';
+        *q++ = (unsigned char)*s < 32 ? ' ' : *s;
+    }
+    *q++ = '"'; *q = 0;
+    if (!scn_out(body)) {
+        if (scn_nn < SCN_NOTES) {                   /* shown at once; the PC's push replaces it */
+            ScnNote *n = &scn_notes[scn_nn++];
+            memset(n, 0, sizeof *n); n->k = scn_k;
+            snprintf(n->side, sizeof n->side, "both"); snprintf(n->state, sizeof n->state, "envoi");
+            snprintf(n->text, sizeof n->text, "%s", text);
+        }
+        say("Note envoyée au PC");
+    }
+}
+
+static void scn_decide(const char *state)
+{
+    char body[120];
+    ScnDec *d;
+    if (scn_dsel < 0 || scn_dsel >= scn_nd) return;
+    d = &scn_decs[scn_dsel];
+    snprintf(body, sizeof body, "\"type\": \"decision\", \"key\": \"%s\", \"state\": \"%s\"", d->key, state);
+    if (!scn_out(body)) {
+        snprintf(d->state, sizeof d->state, "%s", !strcmp(state, "approved") ? "approved" : "rejected");
+        say(!strcmp(state, "approved") ? "Décision validée" : "Décision refusée");
+    }
+    bot_dirty = 1; scn_dirty_top = 1;
+}
+
+static void scn_open(void)
+{
+    scn_read_list();
+    if (!scn_n) { say("Studio scènes : aucune liste (fft-scenes push-3ds sur le PC)"); return; }
+    if (scn_sel >= scn_n) scn_sel = 0;
+    scn_page = 0; scn_play = 0;
+    scn_rx_seen = api_studio_rx;
+    scn_prev_speed = session_speed() ? session_speed() : 1;
+    session_set_speed(0);                        /* the calculator pauses meanwhile */
+    panel = P_SCN; scn_dirty_top = 1; bot_dirty = 1;
+}
+
+static void scn_close(void)
+{
+    scn_unload();
+    free(scn_idx); scn_idx = NULL; free(scn_timap); scn_timap = NULL; scn_ns = 0;
+    session_set_speed(scn_prev_speed);
+    panel = P_NONE; top_dirty = 1; bot_dirty = 1;
+}
+
+static void scn_enter(int i)
+{
+    scn_sel = i;
+    if (!scn_rows[i].ps1) { say("Pas encore filmée : fft-scenes record S sur le PC"); return; }
+    if (scn_loaded != i) { scn_k = 0; scn_load(i, 1); }
+    if (!scn_ps.fr) { say("Film illisible : renvoyer depuis le PC"); return; }
+    scn_page = 1; scn_play = 0; scn_seek(scn_k);
+}
+
+static void scn_scroll_to(void)
+{
+    if (scn_sel < scn_top) scn_top = scn_sel;
+    if (scn_sel >= scn_top + SCN_ROWS) scn_top = scn_sel - SCN_ROWS + 1;
+}
+
+/* the PC wrote into studio/: once it has been quiet a second, read the words again (and the
+   films when this scene's changed size) */
+static void scn_refresh(void)
+{
+    char keep[8];
+    int i;
+    if (api_studio_rx == scn_rx_seen) return;
+    if (!scn_rx_t) { scn_rx_t = osGetTime(); return; }
+    if (osGetTime() - scn_rx_t < 1000) return;
+    scn_rx_seen = api_studio_rx; scn_rx_t = 0;
+    snprintf(keep, sizeof keep, "%s", scn_n ? scn_rows[scn_sel].id : "");
+    scn_read_list();
+    for (i = 0; i < scn_n; i++) if (!strcmp(scn_rows[i].id, keep)) scn_sel = i;
+    if (scn_page) {
+        int films = scn_loaded != scn_sel;
+        char path[80];
+        struct stat s;
+        snprintf(path, sizeof path, SCN_DIR "/%s.fxc", scn_rows[scn_sel].id);
+        if (!stat(path, &s) && s.st_mtime != scn_fxc_mtime) films = 1;
+        scn_load(scn_sel, films);
+    }
+    scn_dirty_top = 1; bot_dirty = 1;
+}
+
+/* ---- drawing ---- */
+
+static u16 scn_state_colour(const char *s)
+{
+    return !strcmp(s, "approved") || !strcmp(s, "shipped") ? C_OK : !strcmp(s, "proposed") ? C_WARN
+         : !strcmp(s, "rejected") ? C_DANGER : C_MUTED;
+}
+
+static const char *scn_state_word(const char *s)
+{
+    return !strcmp(s, "approved") ? "validée" : !strcmp(s, "shipped") ? "livrée" : !strcmp(s, "proposed") ? "proposée"
+         : !strcmp(s, "rejected") ? "refusée" : s;
+}
+
+static void scn_side(int x, int y, int w)
+{
+    const ScnRow *r = &scn_rows[scn_sel];
+    char t[120];
+    int j = scn_line_at(scn_k), q, here = 0;
+    snprintf(t, sizeof t, "%s · %s", r->id, r->name);
+    y += text_wrap(&font_body, x, y, w, 2, t, C_TXT) * font_body.line + 2;
+    snprintf(t, sizeof t, "carte %d · %d/%d", r->map, scn_k + 1, scn_ns);
+    text(&font_small, x, y, t, C_MUTED); y += font_small.line + 6;
+    if (j >= 0) {
+        const ScnLine *l = &scn_lines[j];
+        snprintf(t, sizeof t, "Réplique %d/%d", j + 1, scn_nl);
+        text(&font_small, x, y, t, C_ACCENT2); y += font_small.line;
+        text(&font_title, x, y, l->who[0] ? l->who : "-", C_TXT); y += font_title.line + 2;
+        y += text_wrap(&font_small, x, y, w, 8, l->text, C_TXT) * font_small.line + 4;
+        text(&font_small, x, y, l->ti == 's' ? "TI : même texte" : l->ti == 'd' ? "TI : texte différent" : "TI : absente",
+             l->ti == 's' ? C_OK : l->ti == 'd' ? C_WARN : C_MUTED);
+        y += font_small.line + 4;
+    } else { text(&font_small, x, y, "avant la première réplique", C_MUTED); y += font_small.line + 4; }
+    for (q = 0; q < scn_nn; q++) if (scn_notes[q].k == scn_k || (j >= 0 && scn_notes[q].k >= scn_lines[j].k
+                                     && (j + 1 >= scn_nl || scn_notes[q].k < scn_lines[j + 1].k))) here++;
+    if (here) { snprintf(t, sizeof t, "%d note(s) ici · Y la scène", here); text(&font_small, x, y, t, C_WARN); }
+    text(&font_small, x, SCR_H - 2 * font_small.line - 2, scn_play ? "A pause · L/R réplique" : "A lire · L/R réplique",
+         C_MUTED);
+    text(&font_small, x, SCR_H - font_small.line - 2, "X note · Y scène · B liste", C_MUTED);
+}
+
+static void scn_draw_top(void)
+{
+    int x, y;
+    target(studio_top, TOP_W);
+    fill(0, 0, TOP_W, SCR_H, C_BG);
+    if (scn_page >= 1 && scn_ps.fr) {
+        const u8 *fr;
+        int k = scn_k < scn_ps.n ? scn_k : scn_ps.n - 1, oy = (SCR_H - scn_ps.h) / 2;
+        fr = scn_ps.fr + (size_t)k * scn_ps.w * scn_ps.h;
+        for (y = 0; y < scn_ps.h; y++)
+            for (x = 0; x < scn_ps.w; x++) *at(x, oy + y) = scn_ps.pal[fr[y * scn_ps.w + x]];
+        text(&font_small, 4, 2, "PS1 original", RGB(255, 255, 255));
+        scn_side(scn_ps.w + 6, 6, TOP_W - scn_ps.w - 10);
+    } else {
+        const ScnRow *r = scn_n ? &scn_rows[scn_sel] : NULL;
+        text_c(&font_huge, 0, 60, 256, "Scènes", C_SURF2);
+        if (r) {
+            char t[120];
+            snprintf(t, sizeof t, "%s · %s", r->id, r->name);
+            text_wrap(&font_body, 264, 10, TOP_W - 270, 3, t, C_TXT);
+            snprintf(t, sizeof t, "%s · chapitre %d · carte %d", r->kind == 'b' ? "combat" : "scène", r->chapter, r->map);
+            text(&font_small, 264, 10 + 3 * font_body.line + 4, t, C_MUTED);
+            text_wrap(&font_small, 264, 14 + 3 * font_body.line + font_small.line + 4, TOP_W - 270, 4, r->gates, C_TXT);
+            text_c(&font_body, 0, 120, 256, r->ps1 ? "A : lire la scène" : "pas encore filmée", C_MUTED);
+        }
+    }
+    target(bot_img, BOT_W);
+}
+
+static void scn_timeline(int y)
+{
+    int j, x;
+    fill(0, y, BOT_W, SCR_H - y, C_SURF);
+    if (!scn_ns) return;
+    fill(4, y + 6, BOT_W - 8, 2, C_BORDER);
+    for (j = 0; j < scn_nl; j++) {                 /* the lines: ticks on the bar */
+        x = 4 + (int)((long)scn_lines[j].k * (BOT_W - 8) / (scn_ns > 1 ? scn_ns - 1 : 1));
+        fill(x, y + 3, 1, 8, C_ACCENT2);
+    }
+    for (j = 0; j < scn_nn; j++) if (scn_notes[j].k >= 0) {
+        x = 4 + (int)((long)scn_notes[j].k * (BOT_W - 8) / (scn_ns > 1 ? scn_ns - 1 : 1));
+        fill(x - 1, y + 1, 3, 3, C_WARN);
+    }
+    x = 4 + (int)((long)scn_k * (BOT_W - 8) / (scn_ns > 1 ? scn_ns - 1 : 1));
+    fill(x - 1, y + 2, 3, 10, C_TXT);
+}
+
+static void scn_draw_scene_page(void)
+{
+    char t[160];
+    int i, y = 30;
+    snprintf(t, sizeof t, "Scène %s · carte %d", scn_rows[scn_sel].id, scn_rows[scn_sel].map);
+    header(t, C_ACCENT);
+    text(&font_small, 6, y, scn_gates[0] ? scn_gates : "portes : inconnues", C_MUTED); y += font_small.line + 4;
+    if (!scn_nd) { text(&font_small, 6, y, "Aucune décision de carte (vue, rognage, cadre) pour l'instant.", C_MUTED);
+                   y += font_small.line + 4; }
+    for (i = 0; i < scn_nd; i++) {
+        const ScnDec *d = &scn_decs[i];
+        int on = i == scn_dsel;
+        if (on) round_rect(2, y - 1, BOT_W - 4, 17, 5, C_SURF2);
+        text(&font_body, 8, y, !strcmp(d->key, "view") ? "Vue" : !strcmp(d->key, "trim") ? "Rognage" : "Cadre", C_TXT);
+        text(&font_small, 76, y + 2, d->value, C_TXT);
+        if (!strcmp(d->author, "default")) text_r(&font_small, BOT_W - 8, y + 2, "par défaut", C_MUTED);
+        else text_r(&font_small, BOT_W - 8, y + 2, scn_state_word(d->state), scn_state_colour(d->state));
+        y += 18;
+    }
+    y += 4;
+    snprintf(t, sizeof t, "Notes · %d", scn_nn);
+    text(&font_small, 6, y, t, C_ACCENT2); y += font_small.line + 2;
+    for (i = scn_nn - 1; i >= 0 && y < 214; i--) {
+        const ScnNote *n = &scn_notes[i];
+        snprintf(t, sizeof t, "%s %s", n->k >= 0 ? "▶" : "·", n->text);
+        y += text_wrap(&font_small, 8, y, BOT_W - 16, 2, t, !strcmp(n->state, "open") ? C_WARN : C_TXT) * font_small.line;
+        if (n->reply[0] && y < 214) { snprintf(t, sizeof t, "  Claude : %s", n->reply);
+                                      y += text_wrap(&font_small, 8, y, BOT_W - 16, 2, t, C_MUTED) * font_small.line; }
+        y += 2;
+    }
+    fill(0, 227, BOT_W, 13, C_SURF);
+    text(&font_small, 4, 228, "▲▼ décision · A valider · X refuser · B lecteur", C_MUTED);
+}
+
+static void scn_draw_bottom(void)
+{
+    int i;
+    char t[96];
+    if (scn_page == 2) { scn_draw_scene_page(); return; }
+    if (scn_page == 1) {
+        snprintf(t, sizeof t, "TI · %s", scn_rows[scn_sel].name);
+        header(t, C_OK);
+        if (scn_ti.fr && scn_ti.n) {
+            int f = scn_timap && scn_k < scn_ns ? scn_timap[scn_k] : scn_k;
+            st_fx_blit(&scn_ti, f < scn_ti.n ? f : scn_ti.n - 1, 0, 0, FX_W, FX_H, 0, 27, 2);
+        } else text_c(&font_body, 0, 110, BOT_W, "pas encore de scène TI", C_MUTED);
+        scn_timeline(227);
+        return;
+    }
+    snprintf(t, sizeof t, "Studio scènes · %d", scn_n);
+    header(t, C_ACCENT);
+    for (i = 0; i < SCN_ROWS && scn_top + i < scn_n; i++) {
+        const ScnRow *r = &scn_rows[scn_top + i];
+        int y = SCN_LIST_Y + i * SCN_ROW_H, on = scn_top + i == scn_sel;
+        if (on) round_rect(2, y, BOT_W - 4, SCN_ROW_H - 1, 5, C_SURF2);
+        text(&font_small, 6, y + 4, r->id, C_MUTED);
+        snprintf(t, sizeof t, "%s%s", r->kind == 'b' ? "Combat · " : "", r->name);
+        text(&font_body, 34, y + 2, t, r->ps1 ? C_TXT : C_MUTED);
+        if (r->notes) { snprintf(t, sizeof t, "%d", r->notes); text_r(&font_small, BOT_W - 40, y + 4, t, C_WARN); }
+        if (r->waiting) text_r(&font_small, BOT_W - 26, y + 4, "?", C_WARN);
+        if (r->ps1) text(&font_body, BOT_W - 20, y + 2, "▶", r->ti ? C_OK : C_ACCENT2);
+    }
+    fill(0, 227, BOT_W, 13, C_SURF);
+    text(&font_small, 4, 228, "▲▼ choisir · A lire · ◀ ▶ page · B quitter", C_MUTED);
+}
+
+/* each frame: the clock, and the PC's pushes */
+static void scn_tick(void)
+{
+    scn_refresh();
+    if (scn_page == 1 && scn_play) {
+        int k = scn_now();
+        if (k != scn_k || !scn_play) { scn_k = k; scn_dirty_top = 1; bot_dirty = 1; }
+    }
+    if (scn_k != scn_last_k) { scn_last_k = scn_k; scn_dirty_top = 1; bot_dirty = 1; }
+}
+
+static void scn_line_jump(int dir)
+{
+    int j = scn_line_at(scn_k), t;
+    scn_play = 0;
+    if (dir > 0) t = j + 1 < scn_nl ? j + 1 : j;
+    else t = j >= 0 && scn_lines[j].k < scn_k ? j : j - 1;
+    if (t >= 0 && t < scn_nl) scn_seek(scn_lines[t].k);
+    else if (dir < 0) scn_seek(0);
+}
+
+static void scn_keys(u32 down, u32 held)
+{
+    (void)held;
+    if (scn_page == 2) {
+        if (down & KEY_B) { scn_page = 1; scn_dirty_top = 1; bot_dirty = 1; return; }
+        if (down & (KEY_DDOWN | KEY_CPAD_DOWN)) { scn_dsel = scn_dsel + 1 < scn_nd ? scn_dsel + 1 : scn_dsel; bot_dirty = 1; }
+        if (down & (KEY_DUP | KEY_CPAD_UP)) { scn_dsel = scn_dsel > 0 ? scn_dsel - 1 : 0; bot_dirty = 1; }
+        if (down & KEY_A) scn_decide("approved");
+        if (down & KEY_X) scn_decide("rejected");
+        return;
+    }
+    if (scn_page == 1) {
+        if (down & KEY_B) { scn_play = 0; scn_page = 0; scn_scroll_to(); scn_dirty_top = 1; bot_dirty = 1; return; }
+        if (down & KEY_A) { if (scn_play) { scn_k = scn_now(); scn_play = 0; }
+                            else { if (scn_k + 1 >= scn_ns) scn_k = 0; scn_play = 1; scn_seek(scn_k); }
+                            scn_dirty_top = 1; }
+        if (down & KEY_R) scn_line_jump(1);
+        if (down & KEY_L) scn_line_jump(-1);
+        if (down & (KEY_DRIGHT | KEY_CPAD_RIGHT)) { scn_play = 0; scn_seek(scn_k + 1); }
+        if (down & (KEY_DLEFT | KEY_CPAD_LEFT)) { scn_play = 0; scn_seek(scn_k - 1); }
+        if (down & KEY_X) { scn_play = 0; scn_note(NULL); scn_dirty_top = 1; }
+        if (down & KEY_Y) { scn_play = 0; scn_page = 2; scn_dsel = 0; bot_dirty = 1; }
+        return;
+    }
+    if (down & KEY_B) { scn_close(); return; }
+    if (down & (KEY_DDOWN | KEY_CPAD_DOWN)) scn_sel = scn_sel + 1 < scn_n ? scn_sel + 1 : scn_sel;
+    if (down & (KEY_DUP | KEY_CPAD_UP)) scn_sel = scn_sel > 0 ? scn_sel - 1 : 0;
+    if (down & (KEY_DRIGHT | KEY_R)) scn_sel = scn_sel + SCN_ROWS < scn_n ? scn_sel + SCN_ROWS : scn_n - 1;
+    if (down & (KEY_DLEFT | KEY_L)) scn_sel = scn_sel > SCN_ROWS ? scn_sel - SCN_ROWS : 0;
+    if (down & (KEY_DDOWN | KEY_DUP | KEY_DRIGHT | KEY_DLEFT | KEY_L | KEY_R | KEY_CPAD_DOWN | KEY_CPAD_UP)) {
+        scn_scroll_to(); scn_dirty_top = 1; bot_dirty = 1;
+    }
+    if (down & KEY_A) scn_enter(scn_sel);
+}
+
+static void scn_touch(int x, int y, int down_edge)
+{
+    int i;
+    if (!down_edge) return;
+    if (scn_page == 2) {
+        int row = (y - 30 - font_small.line - 4) / 18;
+        if (row >= 0 && row < scn_nd) { scn_dsel = row; bot_dirty = 1; }
+        return;
+    }
+    if (scn_page == 1) {
+        if (y >= 227 && scn_ns > 1) { scn_play = 0; scn_seek((x - 4) * (scn_ns - 1) / (BOT_W - 8)); }
+        else scn_keys(KEY_A, 0);
+        return;
+    }
+    if (y < SCN_LIST_Y || y >= SCN_LIST_Y + SCN_ROWS * SCN_ROW_H) return;
+    i = scn_top + (y - SCN_LIST_Y) / SCN_ROW_H;
+    if (i >= scn_n) return;
+    if (i == scn_sel) scn_enter(i);
+    else { scn_sel = i; scn_dirty_top = 1; bot_dirty = 1; }
+}
+
+/* POST /studio?act=scn[&scene=S][&do=close|line+|line-|play|page|note:TEXT|approve:KEY|reject:KEY]: Claude's QA
+   (Azahar), without the command grid */
+static int scn_api(const char *query, char *out, size_t n)
+{
+    char v[24], d[120];
+    int i;
+    if (panel != P_SCN) scn_open();
+    if (panel != P_SCN) { snprintf(out, n, "{\"ok\": false, \"error\": \"no studio/scn/list.txt\"}"); return 409; }
+    if (query_get(query, "scene", v, sizeof v))
+        for (i = 0; i < scn_n; i++) if (!strcmp(scn_rows[i].id, v)) { scn_page = 0; scn_enter(i); }
+    if (query_get(query, "do", d, sizeof d)) {
+        if (!strcmp(d, "close")) scn_close();
+        else if (!strcmp(d, "line+")) scn_line_jump(1);
+        else if (!strcmp(d, "line-")) scn_line_jump(-1);
+        else if (!strcmp(d, "play")) scn_keys(KEY_A, 0);
+        else if (!strcmp(d, "page")) { scn_page = 2; bot_dirty = 1; }
+        else if (!strncmp(d, "note:", 5) && scn_page) scn_note(d + 5);
+        else if (!strncmp(d, "approve:", 8) || !strncmp(d, "reject:", 7)) {
+            const char *key = strchr(d, ':') + 1;
+            for (i = 0; i < scn_nd; i++) if (!strcmp(scn_decs[i].key, key)) { scn_dsel = i; scn_decide(d[0] == 'a' ? "approved" : "rejected"); }
+        }
+    }
+    snprintf(out, n, "{\"ok\": true, \"panel\": %d, \"page\": %d, \"scene\": \"%s\", \"sample\": %d, \"samples\": %d, "
+             "\"line\": %d, \"lines\": %d, \"ps1_frames\": %d, \"ti_frames\": %d, \"notes\": %d, \"decisions\": %d, \"scenes\": %d}",
+             panel == P_SCN, scn_page, scn_n ? scn_rows[scn_sel].id : "", scn_k, scn_ns, scn_line_at(scn_k), scn_nl,
+             scn_ps.n, scn_ti.n, scn_nn, scn_nd, scn_n);
+    return 200;
+}
