@@ -164,7 +164,7 @@ for side, n, lines in (('ps1', 400, [dict(i=100, f=200, event=1, message=0, spea
                                     dict(i=700, event=1, message=1, speaker='Ramza', text='Yo!')])):
     (w / side).mkdir(parents=True, exist_ok=True)
     (w / side / 'track.json').write_text(json.dumps(dict(side=side, fps=30.0, n=n, width=256, height=240,
-                                                         presses=[260, 660] if side == 'ps1' else [], hold_s=0.5,
+                                                         presses=[115, 130, 315, 330] if side == 'ps1' else [], hold_s=0.5,
                                                          lines=lines)))
 idx, at_line = scenetds.samples('018')
 assert [idx[k] for k in at_line] == [129, 329], 'a line\'s picture: the one before the A press closing it'
@@ -180,7 +180,7 @@ scenetds.TI_MAX = 240
 t = scenetds.scene_text('018', idx, at_line).decode().splitlines()
 assert t[0] == 'F\t30.0\t42' and t[1].startswith('S\t0,10,') and t[2].startswith('T\t')
 assert t[3:5] == ['L\t13\t100\tAlgus\tHi.\tsame', 'L\t34\t300\tRamza\tYo.\tdiff'], t[3:5]
-assert [x.split('\t')[1] + ':' + x.split('\t')[4] for x in t if x[0] == 'D'] == ['view:default', 'trim:default', 'frame:default']
+assert [x.split('\t')[1] + ':' + x.split('\t')[4] for x in t if x[0] == 'D'] == ['view:default', 'trim:default', 'frame:default', 'staging:default']
 r = scenetds.apply(dict(type='note', scene='18', t=129, line=0, side='both', text='trop sombre', **{'from': '3ds'}))
 n = scenetds.sc.record('018')['notes'][-1]
 assert r.startswith('note #') and (n['t'], n['line'], n['author'], n['state']) == (129, 0, 'user', 'open')
@@ -198,4 +198,22 @@ for bad in (dict(key='trim', state='approved'), dict(key='view', state='rejected
 scenetds.sc.decide('018', 'view', 3, author='claude')
 scenetds.apply(dict(type='decision', scene='018', key='view', state='rejected'))
 assert scenetds.sc.record('018')['decisions']['view']['value'] == d['value'], 'a refusal puts the previous one back'
+
+# the dialogues' staging (campaign/FACE_TO_FACE.md): normal by default, also on an older record;
+# chosen on the web or the console (the only value the console sets), Claude's proposed
+assert sc.value('003', 'staging') == 'normal'
+rec = sc.record('018'); del rec['decisions']['staging']; sc.save(rec)
+assert sc.record('018')['decisions']['staging']['value'] == 'normal', 'a record made before the staging'
+scenetds.apply(dict(type='decision', scene='018', key='staging', value='face', state='approved'))
+assert sc.value('018', 'staging') == 'face' and sc.record('018')['decisions']['staging']['author'] == 'user'
+assert 'D\tstaging\tapproved\tface à face\tuser' in scenetds.scene_text('018', idx, at_line).decode()
+sc.decide('018', 'staging', 'versus', author='claude')
+assert sc.value('018', 'staging') == 'face', 'a proposal is not in force'
+for bad in (lambda: sc.decide('018', 'staging', 'split'),
+            lambda: scenetds.apply(dict(type='decision', scene='018', key='view', value=1, state='approved'))):
+    try:
+        bad()
+        raise AssertionError('accepted')
+    except ValueError:
+        pass
 print('scenes: records, decisions, notes, timeline, trim, rip, gates and 3DS client: OK')

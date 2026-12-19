@@ -6,6 +6,10 @@ its map). Three things per scene:
    one view to rip chosen (decision `view`), the source's useless surroundings trimmed
    (`trim`: the camera-side walls, everything above a height; extract.trimmed) and the TI
    window placed on it (`frame`); `rip` builds that one view's picture and measures it.
+   Beside them, `staging`: how the scene's dialogues are presented on the TI, the ordinary
+   way, face to face (campaign/FACE_TO_FACE.md: the screen split along an oblique line, each
+   half on its speaker or camp) or Versus (the same split as an Advance Wars clash); a choice
+   of presentation, not a rip precondition.
 2. The two films: the PS1 original run headless from cold boot straight into the scenario
    (psxrun's pinned core, the oracle's jump: CURRENT_EVENT = scenario - 1, NEXT_SCENARIO = 1),
    CIRCLE pressed every 0.5 s while a message box is open; the TI scene player (fftscn_pc,
@@ -48,6 +52,8 @@ GREYS = np.array([255, 170, 85, 0], np.uint8)
 
 PS1_STEP = 2                      # a PS1 picture kept every 2 frames: 30 a second
 PS1_HOLD = 30                     # 0.5 s at 60 Hz between two CIRCLE presses
+PS1_LAPSE = 30                    # a story battle between its dialogues: a picture every 30 frames
+PS1_QUIET = 120                   # (15x faster), once no box has been open for 2 s
 TI_HZ = 32                        # rt.h: 256 / RT_FRAME_TICKS (8)
 TI_HOLD = 16                      # 0.5 s on the TI
 WINDOWS, WINDOW_SIZE = 0x8016e43c, 0x118     # g_battle_menu_window_buffers[6] (fft_decomp menu.h)
@@ -65,6 +71,8 @@ SEEDS = {
                 note='the shipped chapel (opening_assets.map_assets): view 2, the camera-side '
                      'walls cut on two tiles, nothing above height 9, 224 x 100 at (-24, 48)'),
 }
+
+STAGINGS = ('normal', 'face', 'versus')
 
 _lock = threading.RLock()
 _render = threading.Lock()
@@ -135,12 +143,18 @@ def seed(sid):
                 name=s['name'], created=now(), notes=[],
                 decisions=dict(view=dict(value=view, **art),
                                trim=dict(value=known.get('trim'), **art),
-                               frame=dict(value=known.get('frame'), **art)))
+                               frame=dict(value=known.get('frame'), **art),
+                               staging=dict(value=known.get('staging', 'normal'), **art)))
 
 
 def record(sid):
     p = record_path(sid)
-    return json.loads(p.read_text()) if p.exists() else seed(sid)
+    if not p.exists():
+        return seed(sid)
+    rec = json.loads(p.read_text())
+    if 'staging' not in rec['decisions']:       # a record made before the staging decision
+        rec['decisions']['staging'] = seed(sid)['decisions']['staging']
+    return rec
 
 
 def save(rec):
@@ -178,8 +192,11 @@ def _valid(key, v):
             v = dict(x=int(v['x']) // 8 * 8, y=int(v['y']), w=int(v.get('w', 160)))   # x on a byte column
             if v['w'] not in (160, 224):
                 raise ValueError('frame.w: 160 (fixed) or 224 (64 px of pan, as the chapel)')
+    elif key == 'staging':
+        if v not in STAGINGS:
+            raise ValueError('staging: ' + ' | '.join(STAGINGS))
     else:
-        raise ValueError('unknown decision %r (view, trim, frame)' % key)
+        raise ValueError('unknown decision %r (view, trim, frame, staging)' % key)
     return v
 
 
@@ -269,6 +286,9 @@ def disc_path():
 _evt = None
 
 
+NOT_A_LINE = '(texte illisible : list index out of range)'   # a message id past the event's own
+
+
 def line_text(event_id, mid):
     """(speaker, text) of message mid of event event_id, read from the disc's event text."""
     global _evt
@@ -302,10 +322,14 @@ def ps1_actors(p):
             for u in opening_scene_oracle.actors(Table(), sprites=False)]
 
 
-def record_ps1(sid, limit=40000, log=print):
+def record_ps1(sid, limit=None, log=print):
     """The original, headless: cold boot, straight into the scenario, CIRCLE every 0.5 s while
     a message box is open, until the game leaves the scene's events. Pictures every PS1_STEP
-    frames (JPEG) and track.json: the lines with the picture where each opens, the presses."""
+    frames (JPEG) and track.json: the lines with the picture where each opens, the presses.
+    A story battle is played to its end with every unit handed to the AI (oracle.ai_plays,
+    CIRCLE every 1.5 s outside the boxes): its dialogues before, inside and after the fight are
+    filmed at full rate, the fight between them as a time-lapse (PS1_LAPSE, `lapses` in the
+    track); the battle's own windows (ability names, rewards) are not lines."""
     import oracle
     s = scene(sid)
     out = WORK / sid / 'ps1'
@@ -314,7 +338,8 @@ def record_ps1(sid, limit=40000, log=print):
     p = oracle.PSX(disc_path())
     t0 = time.time()
     target = s['scenario']
-    st = dict(done=False)
+    battle = s['kind'] == 'battle'
+    limit = limit or (90000 if battle else 40000)
 
     class Loaded(Exception):
         pass
@@ -341,6 +366,7 @@ def record_ps1(sid, limit=40000, log=print):
     lines, presses, active, since, n, cast = [], [], set(), 0, 0, []
     events = set(s['events'])
     entered = False
+    texts, quiet, lapses = {}, 0, []
     for f in range(limit):
         now_ = set()
         for w in range(6):
@@ -348,10 +374,14 @@ def record_ps1(sid, limit=40000, log=print):
             if p.read(b, 4, True) == 1:
                 mid = p.read(b + 8, 4, True)
                 if mid >= 0:
-                    now_.add((oracle.var(p, oracle.EVENT), mid))
+                    key = (oracle.var(p, oracle.EVENT), mid)
+                    if key not in texts:
+                        texts[key] = line_text(*key)
+                    if not texts[key][1].startswith(NOT_A_LINE):    # a battle window, not the event's
+                        now_.add(key)
         opened = sorted(now_ - active)
         for key in opened:
-            speaker, text = line_text(*key)
+            speaker, text = texts[key]
             lines.append(dict(i=n, f=f, event=key[0], message=key[1], speaker=speaker, text=text))
         if opened or f % PS1_HOLD == 0:
             cast.append(dict(i=n, f=f, line=len(lines) - 1 if opened else None, units=ps1_actors(p)))
@@ -360,9 +390,19 @@ def record_ps1(sid, limit=40000, log=print):
         down = bool(active) and since >= PS1_HOLD and (since - PS1_HOLD) % PS1_HOLD < 4
         if down and (since - PS1_HOLD) % PS1_HOLD == 0:
             presses.append(n)
+        quiet = 0 if active else quiet + 1
+        if battle:
+            if f % 30 == 0 and oracle.battle_live(p) >= 2:
+                oracle.ai_plays(p)                # the player's units too, guests and joiners
+            down |= not active and f % 90 < 4     # victory and reward screens
         p.pressed = oracle.key('CIRCLE') if down else 0
         p.run()
-        if f % PS1_STEP == 0:
+        lapse = battle and quiet > PS1_QUIET and oracle.battle_live(p) >= 2
+        if f % (PS1_LAPSE if lapse else PS1_STEP) == 0:
+            if lapse and (not lapses or lapses[-1][1] != n - 1):
+                lapses.append([n, n])
+            elif lapse:
+                lapses[-1][1] = n
             p.image().save(out / 'frames' / ('%05d.jpg' % n), quality=88)
             n += 1
         ev = oracle.var(p, oracle.EVENT)
@@ -375,7 +415,7 @@ def record_ps1(sid, limit=40000, log=print):
     sheets = {str(k): list(v) for k, v in units.sheet_table(*extract.disc_files(disc_path()), seen).items()}
     track = dict(side='ps1', fps=60 / PS1_STEP, n=n, frames=f + 1, width=256, height=240, lines=lines,
                  presses=presses, hold_s=PS1_HOLD / 60, made=now(), seconds=round(time.time() - t0, 1),
-                 sheets=sheets, cast=len(cast))
+                 sheets=sheets, cast=len(cast), lapses=lapses, lapse=PS1_LAPSE // PS1_STEP)
     (out / 'track.json').write_text(json.dumps(track, indent=1, ensure_ascii=False) + '\n')
     (out / 'cast.json').write_text(json.dumps(cast, separators=(',', ':')) + '\n')
     event('ps1-recorded', scene=sid, pictures=n, lines=len(lines))
@@ -573,7 +613,8 @@ def timeline(sid):
     """The PS1 film is the clock (the original's own pacing); the TI follows it, anchored at
     each line both sides open (same event and message), linear in between."""
     a, b = track(sid, 'ps1'), track(sid, 'ti')
-    out = dict(ps1=a and {k: a[k] for k in ('n', 'fps', 'width', 'height', 'presses', 'hold_s')},
+    out = dict(ps1=a and dict({k: a[k] for k in ('n', 'fps', 'width', 'height', 'presses', 'hold_s')},
+                              lapses=a.get('lapses', []), lapse=a.get('lapse', 1)),
                ti=b and {k: b[k] for k in ('n', 'fps', 'width', 'height', 'presses', 'hold_s')},
                lines=[], anchors=[])
     if not a:

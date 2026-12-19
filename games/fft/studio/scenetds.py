@@ -13,8 +13,8 @@ push(sids): studio/scn/ on the console's SD, only the files that changed (index.
                S  the samples' PS1 picture indices, comma-separated (the console's clock)
                T  the S.fxa frame of each sample, comma-separated
                L  sample, PS1 index, speaker, text, TI state (same|diff|none)
-               D  key, state, value, author (the map step's decisions: view, trim, frame;
-                  author "default" is a first guess nobody chose)
+               D  key, state, value, author (the map step's decisions: view, trim, frame, and
+                  the dialogues' staging; author "default" is a first guess nobody chose)
                G  the gates: view, characters, poses (ok/missing counts)
                N  note id, sample (-1: the whole scene), side, state, text, last reply
 pull(): every file the console wrote in studio/scn/out/, applied to the records as the user's
@@ -35,6 +35,7 @@ _spec.loader.exec_module(sc)
 
 STEP = 10                         # one PS1 picture in ten (3 a second at 30): the scrub
 MAX_SAMPLES = 400                 # the console decodes the film whole: 400 x 61 KB
+STAGING_TEXT = dict(normal='normale', face='face à face', versus='Versus')   # the console maps them back
 TI_MAX = 240                      # st_fx_decode's bound (tools/ti3ds/src/studio_fx.inc)
 DIR = '/fs/studio/scn'
 
@@ -51,9 +52,11 @@ def samples(sid):
     n = a['n']
     presses = sorted(a.get('presses') or [])
     shown = []
-    for x in a['lines']:
-        nxt = next((p for p in presses if p > x['f']), None)
-        i = min(n - 1, (nxt // 2 - 1) if nxt is not None else x['i'] + 30)
+    lines = a['lines']
+    for k, x in enumerate(lines):              # presses are picture indices, as the lines' i: the
+        end = lines[k + 1]['i'] if k + 1 < len(lines) else n   # last one before the next line closes it
+        last = [q for q in presses if x['i'] < q <= end]
+        i = min(n - 1, last[-1] - 1 if last else x['i'] + 30)
         shown.append(max(x['i'], i))
     step = max(STEP, -(-n // (MAX_SAMPLES - len(shown))))
     idx = sorted(set(range(0, n, step)) | set(shown))
@@ -94,6 +97,8 @@ def _value_text(key, v):
         return 'murs %s, hauteur %s' % (v.get('walls'), v.get('hmax'))
     if key == 'frame':
         return 'cadre x %s, y %s, %s px' % (v.get('x'), v.get('y'), v.get('w'))
+    if key == 'staging':
+        return STAGING_TEXT.get(v, v)
     return _flat(json.dumps(v, ensure_ascii=False))
 
 
@@ -125,7 +130,7 @@ def scene_text(sid, idx, at_line):
         ti = 'none' if row['ti'] is None else ('same' if _flat(row['ti_text']) == _flat(row['text']) else 'diff')
         out.append('\t'.join(['L', str(at_line[k] if k < len(at_line) else 0), str(row['ps1']), _flat(row['speaker']),
                               _flat(row['text']), ti]))
-    for key in ('view', 'trim', 'frame'):
+    for key in ('view', 'trim', 'frame', 'staging'):
         d = rec.get('decisions', {}).get(key)
         if isinstance(d, dict):
             out.append('\t'.join(['D', key, d.get('state') or '-', _value_text(key, d.get('value')),
@@ -217,8 +222,13 @@ def apply(o):
                            side=o.get('side') or 'both', author='user',
                            line=int(o['line']) if o.get('line') not in (None, '', -1, '-1') else None)
         return 'note #%d on %s' % (note['id'], sid)
+    if o['type'] == 'decision' and o.get('value') is not None:     # a staging chosen on the console
+        if o['key'] != 'staging':
+            raise ValueError('only the staging is chosen on the console, not %r' % o['key'])
+        sc.decide(sid, 'staging', o['value'], 'user', note='3DS')
+        return 'staging %s on %s' % (o['value'], sid)
     if o['type'] == 'decision':
-        if o['key'] not in ('view', 'trim', 'frame') or o['state'] not in ('approved', 'rejected'):
+        if o['key'] not in ('view', 'trim', 'frame', 'staging') or o['state'] not in ('approved', 'rejected'):
             raise ValueError('decision %r %r' % (o['key'], o['state']))
         d = sc.record(sid)['decisions'][o['key']]
         if o['state'] == 'approved' and d.get('author') == 'default':

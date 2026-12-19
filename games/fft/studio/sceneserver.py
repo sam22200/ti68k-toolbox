@@ -13,7 +13,7 @@ x/studio/scenes/events.jsonl, whose size the page polls. Stdlib only, like serve
   GET  /api/scenes/S/ps1/N.jpg          PS1 picture N of the film
   GET  /api/scenes/S/ti/N.png           TI frame N of the film
   GET  /api/jobs/ID                     a job's state
-  POST /api/scenes/S/decisions          {key: view|trim|frame, value}  (the user's: approved)
+  POST /api/scenes/S/decisions          {key: view|trim|frame|staging, value}  (the user's: approved)
   POST /api/scenes/S/decisions/KEY      {state: approved|locked|rejected}
   POST /api/scenes/S/notes              {text, t?, side: ps1|ti|both|map, x?, y?, line?}
   POST /api/scenes/S/notes/ID           {text?, state?}

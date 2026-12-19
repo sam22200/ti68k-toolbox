@@ -9,6 +9,7 @@ records (games/fft/manifest/scenes/SSS.json) and log to games/fft/x/studio/scene
   fft-scenes timeline S                   the lines of both sides, matched (anchors)
   fft-scenes show S                       the record: decisions, rip, notes
   fft-scenes decide S KEY VALUE [--note]  propose view (0..3) | trim {"walls":2,"hmax":9} | frame {"x":..,"y":..,"w":160}
+                                          | staging normal|face|versus (the dialogues' presentation)
   fft-scenes rip S                        the one-view picture and its depth layers, measured
                                           (x/studio/scenes/S/rip/); a shipped scene's must come
                                           back byte for byte (exit 1 otherwise)
