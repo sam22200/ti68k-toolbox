@@ -61,7 +61,7 @@ NIGHT_IN = 4                             # auto: one battle in NIGHT_IN by night
 # zone codes of a pool entry (the block's picks use 0-4 already): 5 a shore tile, 6 low tiles
 Z_ALL, Z_LOW, Z_HIGH, Z_CELLS, Z_FALLS = 0, 1, 2, 3, 4
 # how many tiles a spot effect takes (effects._placed): where it goes, from `cells`
-SPOT_N = {'52b': 3, '68b': 3, '70': 2, '60b': 2, '67': 1, '69': 1, '72': 1}
+SPOT_N = {'52b': 3, '68b': 3, '60b': 2, '67': 1, '69': 1, '72': 1}
 # a water effect that moves (user 2026-12-15: Design fixed 1, 2 and 6 froze Gariland's water --
 # the rippling shore 29b alone, or no water effect at all): the water menu's, not subtle, at
 # least MOVING_K k cycles (a baked bottom is 0). A set with none takes one more that moves.

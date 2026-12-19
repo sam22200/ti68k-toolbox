@@ -95,7 +95,7 @@ typedef char surf_door_want[SURF_DOOR_WANT == SURF_WANT ? 1 : -1];
 #endif
 #ifndef SURF_HAS_SPOT
 #define SURF_HAS_SPOT (SURF_USE(SURF_68B) || SURF_USE(SURF_52B) || SURF_USE(SURF_60B) || SURF_USE(SURF_67) || SURF_USE(SURF_69) \
-                       || SURF_USE(SURF_70) || SURF_USE(SURF_72))   // placed on tile cells
+                       || SURF_USE(SURF_72))   // placed on tile cells
 #endif
 #ifndef SURF_HAS_SPR                     // the sprite rows' blitter (surface_fx.inc surf_spr_rows): a part
 #define SURF_HAS_SPR 1                   // of its own in a parted build (the effects' parts call it
@@ -263,11 +263,11 @@ static u8 __attribute__((noinline)) surf_needs(u8 fx)
     case SURF_33B: return SN_WPTS | SN_PAN;
     case SURF_36B: return SN_WET | SN_WPTS | SN_PAN;
     // the second wave's ground and sky (surface_sky.inc): no mask; the zone's anchors, or the
-    // screen, or tile cells (zone 3: banners, torches, windows, the roost)
+    // screen, or tile cells (zone 3: torches, windows, the roost)
     case SURF_60: case SURF_71: return SN_ZPTS;
     case SURF_66B: return SN_ZPTS | SN_PAN;
     case SURF_60B: case SURF_62: case SURF_62B: case SURF_63: case SURF_67: case SURF_69:
-    case SURF_70: case SURF_72: case SURF_65B: case SURF_68B:
+    case SURF_72: case SURF_65B: case SURF_68B:
         return 0;
     }
     return SN_WET;                       // the other water effects: the plane alone
@@ -363,7 +363,7 @@ static void surf_free(void)
 
 // placed on tile cells (zone 3): the DEBUG page and the bench put them on surf_chimneys'
 #define SURF_SPOT(fx) ((fx) == SURF_52B || (fx) == SURF_60B || (fx) == SURF_67 || (fx) == SURF_69 \
-                       || (fx) == SURF_70 || (fx) == SURF_72 || (fx) == SURF_68B)
+                       || (fx) == SURF_72 || (fx) == SURF_68B)
 // The DEBUG page's chimneys: the three highest dry tiles on screen (count, pad, u16 cells).
 static u8 surf_cells[8];
 static const u8 *surf_chimneys(void)

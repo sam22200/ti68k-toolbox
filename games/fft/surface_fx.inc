@@ -309,7 +309,7 @@ static void surf_spr(u8 id, s16 x, s16 y, const u8 *mask)
     surf_spr_rows(SURF_ROWS + 3 * (u16)s->at, (s16)(x + s->lo), (s16)(y + s->y0), s->h, mask);
 }
 // r rows of three words (mask, light, dark; bit 31 the pixel xx) from screen row y: the
-// compiled shapes, and the sprites composed each frame (banners)
+// compiled shapes
 #if !defined(SURF_PART) || SURF_HAS_SPR
 #ifdef __m68k__
 // THE SPRITE PART IN 68000 (2026-12-14): one setup in C, two loops -- the three words on screen
@@ -1175,9 +1175,6 @@ static void surf_draw(u8 fx, u8 z, u8 i)
 #endif
 #if SURF_USE(SURF_69)
     case SURF_69: fx_torches(s->cells[i], t); break;
-#endif
-#if SURF_USE(SURF_70)
-    case SURF_70: fx_banners(s->cells[i], t); break;
 #endif
 #if SURF_USE(SURF_71)
     case SURF_71: fx_fall_leaves(s, z, t); break;
