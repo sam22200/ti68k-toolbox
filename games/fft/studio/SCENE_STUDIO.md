@@ -29,8 +29,22 @@ Code: `studio/scenes.py` (catalogue, records, films, timeline, map step, rip),
 `studio/sceneserver.py` (HTTP), `studio/web/scenes.html` (the page, no build step, no
 CDN), `tools/bin/fft-scenes` (CLI), `studio/test_scenes.py` (in `make studio-test`).
 Records `manifest/scenes/SSS.json` (`FFT_STUDIO_SCENE_1`, not committed while the scene is
-being reviewed, like the map records); films and rips under `x/studio/scenes/SSS/` (local:
+being reviewed, committed when it ships, like the map records); films and rips under `x/studio/scenes/SSS/` (local:
 disc-derived); events `x/studio/scenes/events.jsonl`.
+
+**Everything ripped is reproduced by the ISO extractor** (the user's rule, 2026-12-19: what
+we rip must be expressed so that our extractor produces it). The Studio decides; it never
+ships a file. A scene ships when its record is committed (`manifest/scenes/SSS.json`, its
+approved decisions: view, trim, frame, then beats) and a generator run by
+`make -C games/fft from-iso` reads it and writes the data file with the shared recipe
+(`tools/scene_picture.py` for the picture); `x/studio/scenes/SSS/rip/` is only the
+Studio's preview and measure. A shipped file that changes moves `manifest/golden.json`
+(`make golden-refresh`, run by the ship-gate). Today:
+
+| Scene | Shipped file | Reproduced from the ISO by | Reads the record? |
+|---|---|---|---|
+| 001 chapel | `opening/data/ffoch.bin` | `tools/opening_assets.py` (in `from-iso`), its own copy of the recipe with the same view, trim and window as 001's seed | not yet: the round-trip (`fft-scenes rip 001`, byte for byte) holds the two equal. Next: 001.json committed, `opening_assets.py` reading it through `scene_picture.py` (golden unchanged, same bytes) |
+| 01c Igros | none (M2b) | M2b's scene generator, from a committed 01c.json | M2b ships nothing that the generator does not build |
 
 ## How each side is played
 
@@ -64,7 +78,7 @@ both, map) and the line.
 | **M1** | Orbonne chapel (scenario 001, events 1-2, map 62): map step (four views PS1/TI, the view to rip, trim, TI frame), one-view rip measured; PS1 film headless; TI film; timeline; notes both ways (web, CLI) | **done 2026-12-19** |
 | M2a | Actors in the PS1 film: the actor table (`opening_scene_oracle.actors`) at each line and every 0.5 s (`cast.json`), the sheets named from the disc (`units.sheet_table`), the player's "Acteurs (PS1)" panel | **done 2026-12-19** |
 | M2c | The rip gains its two coverage-depth layers and becomes the scene set's picture: one recipe (`tools/scene_picture.py`, the shipped chapel's), and the round-trip: the chapel's `ffoch` rebuilt from the record, byte for byte | **done 2026-12-19** |
-| M2b | Igros citadel (01c, events 0x1C/0x1D, map 9, view 2): the scene extractor's first piece. Beats from the PS1 film (M2a's actors at each line: tiles, facings, poses; speakers and their portraits; text from the disc) on the ripped view (M2c's picture; `ffs3`'s falls), played by `fftscn_pc` so the timeline gets its TI side. Needs Algus, Zalbag, Alma and Teta in the common actor bank and their portraits (none on the TI yet) | next |
+| M2b | Igros citadel (01c, events 0x1C/0x1D, map 9, view 2): the scene extractor's first piece, a generator in `from-iso` reading the committed record. Beats from the PS1 film (M2a's actors at each line: tiles, facings, poses; speakers and their portraits; text from the disc) on the ripped view (M2c's picture; `ffs3`'s falls), played by `fftscn_pc` so the timeline gets its TI side. Needs Algus, Zalbag, Alma and Teta in the common actor bank and their portraits (none on the TI yet) | next |
 | M3 | 3DS sub-menu "Studio scènes" beside "Studio cartes" (PS1 top, TI bottom, L/R line by line, timeline scrub, notes, sync with the web client). `tds.py` and the 3DS menu are shared with the sprite Studio session: separate sub-menu, coordinated edits | planned |
 | M4 | The automaton of STUDIO_PLAN section 7: per anchor, speaker and text equal, the same actors, tiles and facings through the documented world-to-screen convention; a failure names the anchor and the field; the reel; the regression check of an approved scene | planned |
 | M5 | Editing in the Studio: beat timing, pan, actor positions as decisions with apply/undo; opens the scene format benchmark (B0 / B1 / A / C, SCENE_FORMAT_AUDIT) | planned |
