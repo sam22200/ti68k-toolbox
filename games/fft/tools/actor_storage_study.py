@@ -22,7 +22,7 @@ import units
 
 HERE = Path(__file__).resolve().parents[1]
 ROOT = HERE.parents[1]
-NATIVE = list(dict.fromkeys(units.FRAMES + [86, 87, 89, 90, 135, 136, 138, 139]))
+NATIVE = units.NATIVE30
 NORMAL_CHOICES = {'Ramza': 1, 'Delita': 4, 'Zalbag': 8, 'Gafgarion': 23,
                   'Malak': 26, 'Alma': 48, 'Mustadio': 34, 'Rafa': 25,
                   'Agrias': 52, 'Wiegraf': 32, 'Meliadoul': 47,

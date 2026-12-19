@@ -38,6 +38,9 @@ CHARS = [('RAMZA', 'RAMUZA', 'TYPE1'), ('DELITA', 'DILY', 'TYPE1'), ('SQUIRE_M',
 # kneeling 21 / 22 (HP low), lying KO 23 / 24 (the end of 102-105), the throw 28 / 30 after the
 # same wind-up (58-59: Throw Stone, seen on the original run headless))
 FRAMES = list(range(9, 19)) + [19, 20, 27, 29, 31, 33, 21, 22, 23, 24, 28, 30]
+# native30, the shipped pose profile: FRAMES plus the frames the campaign's bodies add
+# (actor_storage_study.py, CAMPAIGN_PACK_REPORT.md)
+NATIVE30 = list(dict.fromkeys(FRAMES + [86, 87, 89, 90, 135, 136, 138, 139]))
 LIFT = {23: 4, 24: 4}            # lying: drawn 4 rows higher to fit (still on its tile)
 SIZES = [(8, 8), (16, 8), (16, 16), (16, 24), (24, 8), (24, 16), (24, 24), (32, 8), (32, 16),
          (32, 24), (32, 32), (32, 40), (40, 16), (40, 32), (48, 48), (56, 56)]
@@ -214,6 +217,41 @@ def chest_sprite(spr):
     return out
 
 
+BITS = 1 << (15 - np.arange(W))
+
+
+def _erode(k, r):                       # row r's opaque pixels whose four neighbours are opaque
+    o = ~k[r] & 0xFFFF
+    return o & (o << 1) & 0xFFFF & (o >> 1) & ~k[r - 1] & ~k[r + 1] & 0xFFFF
+
+
+def _inside(k):                         # eroded twice, rows 2 .. H - 3 (fft.c draw_unit_covered)
+    e = [0] * H
+    for r in range(2, H - 2):
+        a, b, d = _erode(k, r - 1), _erode(k, r), _erode(k, r + 1)
+        e[r] = b & (b << 1) & 0xFFFF & (b >> 1) & a & d
+    return e
+
+
+def frame_record(s):
+    """One H x W frame (greys 0-3, -1 transparent) -> the 208-byte actor record (fft-assets):
+    light, dark, mask (1 = transparent) and inside rows, the shadow under the feet included."""
+    from art import SHADOW              # the shadow under the feet (rows FOOT - 1 .. FOOT + 1)
+    shadow = [[c != '.' for c in r.ljust(W, '.')] for r in SHADOW.strip('\n').split('\n')]
+    e = _inside([(BITS * (s[y] < 0)).sum() for y in range(H)])      # the unit's own mask
+    s = s.copy()
+    under = [0] * H                     # the shadow's pixels left uncovered by the unit
+    for r, row in enumerate(shadow):
+        y = FOOT - 1 + r
+        for x in range(W):
+            if row[x] and s[y, x] < 0:
+                s[y, x] = 2; under[y] |= 0x8000 >> x
+    l = [(BITS * ((s[y] >= 0) & ((s[y] & 1) > 0))).sum() for y in range(H)]
+    d = [(BITS * ((s[y] >= 0) & ((s[y] & 2) > 0))).sum() for y in range(H)]
+    k = [(BITS * (s[y] < 0)).sum() for y in range(H)]
+    return struct.pack('>%dH' % (4 * H), *(l + d + k + [a | b for a, b in zip(e, under)]))
+
+
 def main():
     disc, files = extract.disc_files(sys.argv[1])
     shp = {t: shp_frames(disc.read(*files['BATTLE/%s.SHP' % t])) for t in ('TYPE1', 'TYPE2')}
@@ -250,35 +288,9 @@ def main():
             '#define CRYSTAL_FRAMES 8\n')
     f.close()
     out = bytearray()
-    bits = 1 << (15 - np.arange(W))
-
-    def erode(k, r):                    # row r's opaque pixels whose four neighbours are opaque
-        o = ~k[r] & 0xFFFF
-        return o & (o << 1) & 0xFFFF & (o >> 1) & ~k[r - 1] & ~k[r + 1] & 0xFFFF
-
-    def inside(k):                      # eroded twice, rows 2 .. H - 3 (fft.c draw_unit_covered)
-        e = [0] * H
-        for r in range(2, H - 2):
-            a, b, d = erode(k, r - 1), erode(k, r), erode(k, r + 1)
-            e[r] = b & (b << 1) & 0xFFFF & (b >> 1) & a & d
-        return e
-
-    from art import SHADOW              # the shadow under the feet (rows FOOT - 1 .. FOOT + 1)
-    shadow = [[c != '.' for c in r.ljust(W, '.')] for r in SHADOW.strip('\n').split('\n')]
     for frames in sprites + [objs]:
         for s in frames + ([s[:, ::-1] for s in frames] if frames is not objs else []):   # mirrored
-            e = inside([(bits * (s[y] < 0)).sum() for y in range(H)])   # the unit's own mask
-            s = s.copy()
-            under = [0] * H                 # the shadow's pixels left uncovered by the unit
-            for r, row in enumerate(shadow):
-                y = FOOT - 1 + r
-                for x in range(W):
-                    if row[x] and s[y, x] < 0:
-                        s[y, x] = 2; under[y] |= 0x8000 >> x
-            l = [(bits * ((s[y] >= 0) & ((s[y] & 1) > 0))).sum() for y in range(H)]
-            d = [(bits * ((s[y] >= 0) & ((s[y] & 2) > 0))).sum() for y in range(H)]
-            k = [(bits * (s[y] < 0)).sum() for y in range(H)]
-            out += struct.pack('>%dH' % (4 * H), *(l + d + k + [a | b for a, b in zip(e, under)]))
+            out += frame_record(s)
     open(os.path.join(os.path.dirname(sys.argv[2]) or '.', 'fftu.bin'), 'wb').write(out)
     if len(sys.argv) > 3:
         from PIL import Image
