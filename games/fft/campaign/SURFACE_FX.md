@@ -286,7 +286,7 @@ rules read, stays the scenario's: the draw is the picture only.
   after the weather's own pick (first when there is none) comes a water effect that moves
   (`fxpick.moving`: the water menu's, not subtle, at least 5k; `SURF_PICK_MV`), and a set
   still without one (one pick under a weather) takes it last, when one fits. A map can
-  refuse an effect its places would call for (`effects.MAP_OFF`: Gariland's banners, 70), and
+  refuse an effect its places would call for (`effects.MAP_OFF`; Gariland's banners 70 went with the effect, 2026-12-19), and
   `effects.DRAW_OFF` takes one out of every map's draw (15, the fast sparkle, and every effect
   rated useless: 52b, the chimney smoke, and 31, 2026-12-16). Rain or storm drawn without an effect bringing its own drops
   (74, 66b) turns `rain.inc` on (`mod_entry` returns it, `SURF_RAINING()`); under the
