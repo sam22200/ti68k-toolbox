@@ -156,6 +156,30 @@ LOOK = dict(scale=SCALE, light=0, contrast=0, fill=.5, vote='majority', line=Tru
             ffline=True, skin=SKIN_STEP, eyes=True)
 
 
+# The looks the user approved in the Sprite Studio (studio/SPRITE_STUDIO.md rule 7): a
+# record manifest/sprites/<person>.json whose look is 'approved' names the person's sheets;
+# every generator converting one of them passes approved_look(file). No such record: None,
+# the shipped converter. FFT_SPRITE_RECORDS: another folder (tests).
+_approved = {}
+
+
+def approved_look(file):
+    """The approved look of the person a sheet (BATTLE/<file>.SPR) belongs to, or None."""
+    import json
+    from pathlib import Path
+    folder = Path(os.environ.get('FFT_SPRITE_RECORDS') or Path(__file__).resolve().parents[1] / 'manifest/sprites')
+    if folder not in _approved:
+        out = {}
+        for f in sorted(folder.glob('*.json')) if folder.is_dir() else []:
+            rec = json.loads(f.read_text())
+            look = rec.get('look') or {}
+            if look.get('state') == 'approved':
+                for name in rec.get('sheets') or []:
+                    out[name] = dict(look.get('value') or {})
+        _approved[folder] = out
+    return _approved[folder].get(file)
+
+
 def thresholds(look):
     """The three luminance cuts (black, dark, light) of a look: 7 16 22 shifted by `light`
     (+ = lighter) and pulled towards their middle by `contrast` (+ = more black and white)."""
@@ -367,7 +391,7 @@ def main():
     sprites = []
     for _, name, t in CHARS:
         spr = disc.read(*files['BATTLE/%s.SPR' % name])
-        sprites.append([sprite(spr, shp[t][k], LIFT.get(k, 0)) for k in FRAMES])
+        sprites.append([sprite(spr, shp[t][k], LIFT.get(k, 0), approved_look(name)) for k in FRAMES])
     spr = disc.read(*files['BATTLE/OTHER.SPR'])
     objs = [obj_sprite(spr, box=CRYSTAL), chest_sprite(spr)]
     # Preserve the two legacy object slots, then complete the eight source rotation phases.

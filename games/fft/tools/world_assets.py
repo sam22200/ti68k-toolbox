@@ -227,7 +227,7 @@ def main():
     packed_texture=texture_block(g)
     shp = units.shp_frames(disc.read(*files['BATTLE/TYPE1.SHP']))
     spr = disc.read(*files['BATTLE/RAMUZA.SPR'])
-    animation=b''.join(interface.planes(scaled_sprite(units.sprite(spr,shp[k]),n,d),16) for k in (9,10,11,12,13))
+    animation=b''.join(interface.planes(scaled_sprite(units.sprite(spr,shp[k],look=units.approved_look('RAMUZA')),n,d),16) for k in (9,10,11,12,13))
     packed_animation=bytes((2,1,0,1,2,3,4,3))+zx0pack.pack(animation)
     names = management_data.names(world, NAMES, 43)
     assert (names[6], names[24]) == ('Magic City Gariland', 'Mandalia Plains'), names[:8]
