@@ -16,7 +16,6 @@ import numpy as np
 
 import core_audit
 import extract
-import management_research
 import opening_assets
 import units
 
@@ -135,9 +134,8 @@ def main():
     disc, files = extract.disc_files(str(args.disc))
     bat = disc.read(*files['BATTLE.BIN'])
     small = disc.read(*files['EVENT/SMALL.OUT'])
-    at = 0xec + struct.unpack_from('<I', small, 0x70)[0]
-    names = ['\n'.join(management_research.decode(x)[0]) for x in
-             small[at:].replace(b'\xff', b'\xfe').split(b'\xfe')[:256]]
+    table = units.sheet_table(disc, files, range(256))
+    names = [table[i][0] for i in range(256)]
     source_hashes = {'BATTLE.BIN': sha(bat), 'EVENT/SMALL.OUT': sha(small)}
     shapes, shape_bytes, boundaries = {}, {}, {}
     for typ in ('TYPE1', 'TYPE2'):
@@ -155,8 +153,8 @@ def main():
         if shp not in (0, 1):
             raise ValueError(f'body{identity}: unsupported shape{shp}')
         typ = ('TYPE1', 'TYPE2')[shp]
-        lba, size = struct.unpack_from('<II', bat, 0x80094cd4-0x80067000+8*identity)
-        path = next(k for k, v in files.items() if v[0] == lba)
+        size = struct.unpack_from('<I', bat, 0x80094cd8-0x80067000+8*identity)[0]
+        path = table[identity][1]
         raw = disc.read(*files[path])
         assert (len(raw)+2047)//2048*2048 == size
         source_hashes[path] = sha(raw)
