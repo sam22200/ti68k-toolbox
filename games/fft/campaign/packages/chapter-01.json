@@ -24,6 +24,22 @@
     {
       "band": 4,
       "prefix": "h"
+    },
+    {
+      "band": 5,
+      "prefix": "j"
+    },
+    {
+      "band": 6,
+      "prefix": "k"
+    },
+    {
+      "band": 7,
+      "prefix": "l"
+    },
+    {
+      "band": 8,
+      "prefix": "n"
     }
   ],
   "persistent_guests": [
@@ -111,6 +127,34 @@
     "ffha",
     "ffhi",
     "ffhd",
+    "ffjv0",
+    "ffjv1",
+    "ffjv2",
+    "ffjv3",
+    "ffja",
+    "ffji",
+    "ffjd",
+    "ffkv0",
+    "ffkv1",
+    "ffkv2",
+    "ffkv3",
+    "ffka",
+    "ffki",
+    "ffkd",
+    "fflv0",
+    "fflv1",
+    "fflv2",
+    "fflv3",
+    "ffla",
+    "ffli",
+    "ffld",
+    "ffnv0",
+    "ffnv1",
+    "ffnv2",
+    "ffnv3",
+    "ffna",
+    "ffni",
+    "ffnd",
     "ffsv"
   ],
   "service_events": []

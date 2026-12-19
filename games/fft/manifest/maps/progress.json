@@ -1,7 +1,53 @@
 {
  "schema": "FFT_STUDIO_PROGRESS_1",
  "maps": {
-  "22": {"state": "shipped", "at": "2026-12-09T12:00:00-06:00", "by": "seed", "note": "Gariland, campaign/data/ffgv*"},
-  "56": {"state": "shipped", "at": "2026-12-09T12:00:00-06:00", "by": "seed", "note": "Orbonne, opening/data/ffov*"}
+  "22": {
+   "state": "shipped",
+   "at": "2026-12-09T12:00:00-06:00",
+   "by": "seed",
+   "note": "Gariland, campaign/data/ffgv*"
+  },
+  "32": {
+   "state": "shipped",
+   "at": "2026-12-18T18:29:49-06:00",
+   "by": "user",
+   "note": "livrée au chapitre 1, porte 700"
+  },
+  "34": {
+   "state": "shipped",
+   "at": "2026-12-19T12:35:00-06:00",
+   "by": "user",
+   "note": "livrée au chapitre 1, porte 800"
+  },
+  "56": {
+   "state": "shipped",
+   "at": "2026-12-09T12:00:00-06:00",
+   "by": "seed",
+   "note": "Orbonne, opening/data/ffov*"
+  },
+  "72": {
+   "state": "shipped",
+   "at": "2026-12-18T17:01:05-06:00",
+   "by": "user",
+   "note": "livrée au chapitre 1, porte 400"
+  },
+  "74": {
+   "state": "shipped",
+   "at": "2026-12-18T18:18:40-06:00",
+   "by": "user",
+   "note": "livrée au chapitre 1, porte 600"
+  },
+  "76": {
+   "state": "shipped",
+   "at": "2026-12-18T18:09:28-06:00",
+   "by": "user",
+   "note": "livrée au chapitre 1, porte 500"
+  },
+  "85": {
+   "state": "shipped",
+   "at": "2026-12-17T17:12:15-06:00",
+   "by": "claude",
+   "note": "livrée au chapitre 1, porte 300"
+  }
  }
 }

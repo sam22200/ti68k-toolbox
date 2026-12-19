@@ -1,0 +1,987 @@
+{
+ "schema": "FFT_STUDIO_MAP_1",
+ "map": 74,
+ "name": "Sweegy Woods",
+ "role": "battle (scénario 01E, ENTD 180)",
+ "decisions": {
+  "underside": {
+   "value": "drop",
+   "note": "underside_census.py: worst view with the skirt under the cap",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "crop": {
+   "value": null,
+   "note": "extract.MAP_CROP (rows, offset below the first lit row)",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "props_dropped": {
+   "value": [
+    [
+     9,
+     10
+    ]
+   ],
+   "note": "extract.PROPS_DROPPED",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "orientations": {
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "note": "all four views ship",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "water": {
+   "value": "still",
+   "note": "seeded: still water on 28 wet tiles (marshes and water plants included), the disc animates palette 9",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "water_tone": {
+   "value": "light",
+   "note": "one flat grey: the water shows only its effects, no PS1 texture or scales under them (user 2026-12-18)",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "look": {
+   "value": {
+    "contrast": 0.45,
+    "brightness": -1.0,
+    "crisp": 0.25,
+    "volumes": 1,
+    "relight_view": 3,
+    "views": {
+     "1": {
+      "relight": 1.0,
+      "relight_view": 0
+     }
+    }
+   },
+   "state": "approved",
+   "author": "user",
+   "at": "2026-12-18T18:15:50-06:00",
+   "note": "3DS : 14 réglages",
+   "previous": {
+    "value": {
+     "contrast": 0.45,
+     "brightness": -1.0,
+     "volumes": 1,
+     "fold": 1,
+     "relight_view": 3,
+     "views": {
+      "1": {
+       "relight": 1.0,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T18:14:58-06:00",
+    "note": "3DS : 61 réglages"
+   },
+   "applied": false,
+   "built": true
+  },
+  "weather": {
+   "value": "none",
+   "note": "ATTACK.OUT byte 3 of its first battle (weather.md)",
+   "state": "approved",
+   "author": "disc",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "night": {
+   "value": false,
+   "note": "ATTACK.OUT byte 4 of its first battle",
+   "state": "approved",
+   "author": "disc",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "indoor": {
+   "value": false,
+   "note": "guessed from its name (effects.INDOOR)",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "fx_water": {
+   "value": [],
+   "note": "no effect: the Eau menu (studio/effects.py)",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "fx_weather": {
+   "value": [],
+   "note": "no effect: the Météo menu (studio/effects.py)",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "fx_base": {
+   "value": false,
+   "state": "approved",
+   "author": "user",
+   "at": "2026-12-18T18:16:13-06:00",
+   "note": "3DS : page Effets",
+   "previous": {
+    "value": true,
+    "state": "approved",
+    "author": "approved art",
+    "at": "2026-11-26",
+    "note": "the map's glints (fft.c draw_glints) when no water layer replaces them"
+   },
+   "applied": false,
+   "built": true
+  }
+ },
+ "annotations": [],
+ "units": [
+  {
+   "name": "Delita",
+   "gfx": 2,
+   "x": 1,
+   "z": 2,
+   "face": 3,
+   "team": 0,
+   "sheet": "DILY",
+   "shp": "TYPE1",
+   "pal": 0
+  },
+  {
+   "name": "Algus",
+   "gfx": 2,
+   "x": 1,
+   "z": 6,
+   "face": 3,
+   "team": 0,
+   "sheet": "ARU",
+   "shp": "TYPE1",
+   "pal": 0
+  },
+  {
+   "name": "Goblin",
+   "gfx": 2,
+   "x": 9,
+   "z": 9,
+   "face": 1,
+   "team": 1,
+   "sheet": "GOB",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Goblin",
+   "gfx": 2,
+   "x": 10,
+   "z": 6,
+   "face": 1,
+   "team": 1,
+   "sheet": "GOB",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Black Goblin",
+   "gfx": 2,
+   "x": 8,
+   "z": 4,
+   "face": 1,
+   "team": 1,
+   "sheet": "GOB",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Bomb",
+   "gfx": 2,
+   "x": 9,
+   "z": 3,
+   "face": 1,
+   "team": 1,
+   "sheet": "BOM",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Bomb",
+   "gfx": 2,
+   "x": 10,
+   "z": 8,
+   "face": 1,
+   "team": 1,
+   "sheet": "BOM",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Red Panther",
+   "gfx": 2,
+   "x": 9,
+   "z": 7,
+   "face": 1,
+   "team": 1,
+   "sheet": "HYOU",
+   "shp": "TYPE1",
+   "pal": 3
+  }
+ ],
+ "created": "2026-12-10T16:19:45-06:00",
+ "undo": [
+  {
+   "key": "look",
+   "before": {
+    "value": {},
+    "state": "approved",
+    "author": "C2 (2026-11-23)",
+    "at": "2026-11-26",
+    "note": "C2, approved 2026-11-23: Gariland's recipe (studio/look.py)"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.55,
+     "brightness": -1.0,
+     "seams": 1
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:22:22-06:00",
+    "note": "3DS : 32 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.55,
+     "brightness": -1.0,
+     "seams": 1
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:22:22-06:00",
+    "note": "3DS : 32 réglages"
+   },
+   "after": {
+    "value": {
+     "seams": 1
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:23:35-06:00",
+    "note": "3DS : 33 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "seams": 1
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:23:35-06:00",
+    "note": "3DS : 33 réglages"
+   },
+   "after": {
+    "value": {
+     "outline": 1,
+     "seams": 1
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:24:53-06:00",
+    "note": "3DS : 36 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "outline": 1,
+     "seams": 1
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:24:53-06:00",
+    "note": "3DS : 36 réglages"
+   },
+   "after": {
+    "value": {
+     "seams": 1
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:26:46-06:00",
+    "note": "3DS : 46 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "seams": 1
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:26:46-06:00",
+    "note": "3DS : 46 réglages"
+   },
+   "after": {
+    "value": {},
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:27:28-06:00",
+    "note": "3DS : 3 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {},
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:27:28-06:00",
+    "note": "3DS : 3 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.45,
+     "brightness": -1.0,
+     "relight_view": 3
+    },
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-10T16:28:59-06:00",
+    "note": "auto, vue 0 : note 4.757 contre 4.423 pour le look en vigueur (équilibre des gris 0.959, arêtes / pixel 0.636, écart moyen entre voisins 0.483, séparation des matières 0.52, relief lisible 0.7, contraste unités 0.515, points isolés 0.0204) ; éclairage de la vue 3 50 % : 15.9/18.3/16.1/14.9 % de murs noirs"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.45,
+     "brightness": -1.0,
+     "relight_view": 3
+    },
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-10T16:28:59-06:00",
+    "note": "auto, vue 0 : note 4.757 contre 4.423 pour le look en vigueur (équilibre des gris 0.959, arêtes / pixel 0.636, écart moyen entre voisins 0.483, séparation des matières 0.52, relief lisible 0.7, contraste unités 0.515, points isolés 0.0204) ; éclairage de la vue 3 50 % : 15.9/18.3/16.1/14.9 % de murs noirs"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.45,
+     "brightness": -1.0,
+     "relight_view": 3
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:30:40-06:00",
+    "note": "3DS : look proposé « Auto, vue 3 maîtresse »"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.45,
+     "brightness": -1.0,
+     "relight_view": 3
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:30:40-06:00",
+    "note": "3DS : look proposé « Auto, vue 3 maîtresse »"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.45,
+     "brightness": -1.0,
+     "seams": 1,
+     "relight_view": 3
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:32:17-06:00",
+    "note": "3DS : 19 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.45,
+     "brightness": -1.0,
+     "seams": 1,
+     "relight_view": 3
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:32:17-06:00",
+    "note": "3DS : 19 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.45,
+     "brightness": -1.0,
+     "relight_view": 3
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:33:46-06:00",
+    "note": "3DS : 17 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.45,
+     "brightness": -1.0,
+     "relight_view": 3
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T16:33:46-06:00",
+    "note": "3DS : 17 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.45,
+     "brightness": -1.0,
+     "relight_view": 3,
+     "views": {
+      "1": {
+       "relight": 0.5,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T18:13:36-06:00",
+    "note": "3DS : 46 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.45,
+     "brightness": -1.0,
+     "relight_view": 3,
+     "views": {
+      "1": {
+       "relight": 0.5,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T18:13:36-06:00",
+    "note": "3DS : 46 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.45,
+     "brightness": -1.0,
+     "volumes": 1,
+     "fold": 1,
+     "relight_view": 3,
+     "views": {
+      "1": {
+       "relight": 1.0,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T18:14:58-06:00",
+    "note": "3DS : 61 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.45,
+     "brightness": -1.0,
+     "volumes": 1,
+     "fold": 1,
+     "relight_view": 3,
+     "views": {
+      "1": {
+       "relight": 1.0,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T18:14:58-06:00",
+    "note": "3DS : 61 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.45,
+     "brightness": -1.0,
+     "crisp": 0.25,
+     "volumes": 1,
+     "relight_view": 3,
+     "views": {
+      "1": {
+       "relight": 1.0,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T18:15:50-06:00",
+    "note": "3DS : 14 réglages"
+   }
+  },
+  {
+   "key": "fx_base",
+   "before": {
+    "value": true,
+    "state": "approved",
+    "author": "approved art",
+    "at": "2026-11-26",
+    "note": "the map's glints (fft.c draw_glints) when no water layer replaces them"
+   },
+   "after": {
+    "value": false,
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T18:16:13-06:00",
+    "note": "3DS : page Effets"
+   }
+  }
+ ],
+ "redo": [],
+ "asks": [
+  {
+   "id": 1,
+   "what": "looks",
+   "note": null,
+   "author": "user",
+   "at": "2026-12-10T16:27:28-06:00",
+   "state": "done",
+   "done_at": "2026-12-10T16:29:22-06:00",
+   "done_by": "claude"
+  }
+ ],
+ "looks": [
+  {
+   "name": "Auto, vue 3 maîtresse",
+   "params": {
+    "contrast": 0.45,
+    "brightness": -1.0,
+    "relight_view": 3
+   },
+   "note": "meilleure note d'Auto (4.76 contre 4.42) ; murs noirs 16/18/16/15 % avec l'éclairage de la vue 3",
+   "author": "claude"
+  },
+  {
+   "name": "Clair, vue 3 maîtresse",
+   "params": {
+    "style": "c2-light",
+    "contrast": 0.45,
+    "relight_view": 3
+   },
+   "note": "le même en plus clair : feuillage moins bouché, unités sombres plus lisibles",
+   "author": "claude"
+  },
+  {
+   "name": "Matières, vue 3 maîtresse",
+   "params": {
+    "contrast": 0.45,
+    "brightness": -1.0,
+    "matter": 0.5,
+    "relight_view": 3
+   },
+   "note": "herbe, terre et roche en grandes plages : moins de grain sous les arbres",
+   "author": "claude"
+  },
+  {
+   "name": "C2 de base",
+   "params": {},
+   "note": "le C2 par défaut, toujours proposé",
+   "author": "claude"
+  }
+ ],
+ "built": {
+  "at": "2026-12-18T18:16:27-06:00",
+  "author": "user",
+  "scene": {
+   "sc_top": -24,
+   "sc_h": 202
+  },
+  "decisions": {
+   "underside": "drop",
+   "orientations": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "water": "still",
+   "water_tone": "light",
+   "crop": null,
+   "props_dropped": [
+    [
+     9,
+     10
+    ]
+   ],
+   "look": {
+    "contrast": 0.45,
+    "brightness": -1.0,
+    "crisp": 0.25,
+    "volumes": 1,
+    "relight_view": 3,
+    "views": {
+     "1": {
+      "relight": 1.0,
+      "relight_view": 0
+     }
+    }
+   },
+   "weather": "none",
+   "night": false,
+   "indoor": false,
+   "fx_water": [],
+   "fx_weather": [],
+   "fx_base": false
+  },
+  "dir": "games/fft/x/studio/build/074",
+  "depth": [
+   16696,
+   15416,
+   15792,
+   16040
+  ],
+  "bytes": [
+   10765,
+   11010,
+   11000,
+   11153
+  ],
+  "worst": 16696,
+  "spare": 1824,
+  "archive": 43928,
+  "same_as_shipped": [
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "trial": {
+  "at": "2026-12-18T18:16:17-06:00",
+  "author": "user",
+  "dir": "games/fft/x/studio/trial/074",
+  "roster": [
+   {
+    "x": 0,
+    "z": 0,
+    "team": "G"
+   },
+   {
+    "x": 10,
+    "z": 11,
+    "team": "E"
+   },
+   {
+    "x": 9,
+    "z": 11,
+    "team": "E"
+   },
+   {
+    "x": 8,
+    "z": 11,
+    "team": "E"
+   },
+   {
+    "x": 7,
+    "z": 11,
+    "team": "E"
+   },
+   {
+    "x": 6,
+    "z": 11,
+    "team": "E"
+   },
+   {
+    "x": 1,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 2,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 3,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 4,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 5,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 5,
+    "z": 11,
+    "team": "E"
+   }
+  ],
+  "tiles": [
+   11,
+   12
+  ],
+  "depth": [
+   16696,
+   15416,
+   15792,
+   16040
+  ],
+  "sizes": {
+   "real": {
+    "views": 43928,
+    "map_data": 6902,
+    "kept": 4,
+    "total": 50830,
+    "ti": 47948,
+    "ti_descriptor": 2436
+   },
+   "estimate": {
+    "r4_views": 80274,
+    "ra_ratio": 0.5045,
+    "views": 40497,
+    "map_data": 8071,
+    "total": 48568,
+    "source": "games/fft/campaign/PACK1_INVENTORY.md"
+   },
+   "delta": {
+    "views": 3431,
+    "map_data": -1169,
+    "total": 2262
+   },
+   "delta_pct": 4.7
+  },
+  "natives": {
+   "water": "still",
+   "tone": "light",
+   "weather": "none",
+   "glints": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "rain": false,
+   "has_water": true,
+   "missing": [],
+   "fails": []
+  },
+  "keep": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "package": {
+   "chapter_bytes": 147850,
+   "installed_archive_bytes": 1039936,
+   "headroom": 1528992
+  },
+  "ti3ds": {
+   "walk_events": [],
+   "start": {
+    "free": 1370,
+    "max_block": 1358
+   },
+   "state": "/home/samuelcoz/workspace/ti/.claude/worktrees/fft-tiemu-performance-078f18/games/fft/x/studio/trial/074/ti3ds/ram-ad2c3f7c9319-0.t3s",
+   "play": {
+    "end": "",
+    "emulated_s": 20.0,
+    "load": {
+     "frames": 483,
+     "fps": 24.23,
+     "busy_max": 1411224,
+     "period_max": 1411224,
+     "dropped": 32,
+     "over_budget": 452
+    },
+    "heap": {
+     "ok": true,
+     "blocks": 74,
+     "free": 1370,
+     "max_block": 1358,
+     "min_free": 1370,
+     "min_max_block": 1358
+    },
+    "stalled_turns": 0,
+    "events": []
+   },
+   "rotations": {
+    "units": [
+     {
+      "team": "G",
+      "x": 0,
+      "z": 0
+     },
+     {
+      "team": "E",
+      "x": 10,
+      "z": 11
+     },
+     {
+      "team": "E",
+      "x": 9,
+      "z": 11
+     },
+     {
+      "team": "E",
+      "x": 8,
+      "z": 11
+     },
+     {
+      "team": "E",
+      "x": 7,
+      "z": 11
+     },
+     {
+      "team": "E",
+      "x": 6,
+      "z": 11
+     },
+     {
+      "team": "P",
+      "x": 1,
+      "z": 0
+     },
+     {
+      "team": "P",
+      "x": 2,
+      "z": 0
+     },
+     {
+      "team": "P",
+      "x": 3,
+      "z": 0
+     },
+     {
+      "team": "P",
+      "x": 4,
+      "z": 0
+     },
+     {
+      "team": "P",
+      "x": 5,
+      "z": 0
+     },
+     {
+      "team": "E",
+      "x": 5,
+      "z": 11
+     }
+    ],
+    "rot": [
+     0,
+     1,
+     2,
+     3,
+     0
+    ],
+    "events": []
+   }
+  },
+  "fails": [],
+  "seconds": 28,
+  "passed": true,
+  "lines": [
+   "sur la TI : 47948 o (vues 43928 + tuiles 1584 + descripteur 2436), ce que la carte livrée ajoute au chapitre",
+   "taille de l'essai : 50830 o (vues 43928 + données 6902) ; estimée 48568 o (vues 40497 + données 8071), +2262 o (+4.7 %)",
+   "tas : 1370 libres au départ (bloc 1358), plus petit bloc en jeu 1358",
+   "jeu : 20.0 s, en cours, 24.23 fps, 32 images perdues ; orientations [0, 1, 2, 3, 0]",
+   "animations natives : reflets still (0/0/0/0 par vue)",
+   "essai réussi en 28 s"
+  ],
+  "headline": "✓ 28 s · 46.8 Ko sur la TI (-1 % / PACK1) · 4 orientations"
+ },
+ "ship": {
+  "state": "ok",
+  "at": "2026-12-18T18:17:21-06:00",
+  "author": "user",
+  "headline": "★ livrée : porte 600, Sweegy Woods",
+  "lines": [
+   "route 6 (porte 600), banques ffk* : ffkv0, ffkv1, ffkv2, ffkv3, ffka, ffki, ffkd",
+   "combat aléatoire de Sweegy Woods",
+   "provisoire : 6 contre 6 sur les acteurs de Gariland",
+   "paquet chapitre 1 : 437 371 o, reste 1 239 410 o"
+  ],
+  "band": 6,
+  "prefix": "k",
+  "door": 600,
+  "location": 26,
+  "keep": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "package": {
+   "chapter_bytes": 437371,
+   "headroom": 1239410
+  },
+  "seconds": 79
+ }
+}
