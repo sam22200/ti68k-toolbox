@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""The Sprite Studio's rules on scratch records (studio/SPRITE_STUDIO.md): the SEQ interpreter
+against the idle recorded in units.py, the TI frame and its record = the shipped converter's,
+the scene census against Chapter I's (campaign/CHAPTER1_EVENT_POSES_FX.md), the TI clusters,
+and the verdict rules (Claude proposes, the user decides). Needs the local disc; ~10 s."""
+import os
+import sys
+import struct
+import tempfile
+from pathlib import Path
+
+os.environ['FFT_SPRITE_SANDBOX'] = tempfile.mkdtemp(prefix='sprite-studio-')
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import spritestudio as ss  # noqa: E402
+import units  # noqa: E402
+
+
+def test_seq():
+    t = ss.timeline('TYPE1', 3 * 2)                     # idle, facing the camera
+    assert [(s['frame'], s['wait']) for s in t['steps']] == [
+        (11, 6), (10, 8), (9, 10), (10, 8), (11, 6), (12, 8), (13, 10), (12, 8)], t
+    assert t['end'] == 'loop' and t['loop'] == 0
+    t = ss.timeline('TYPE1', 3 * 2 + 1)                 # facing away: 14-18
+    assert {s['frame'] for s in t['steps']} == set(range(14, 19))
+    t = ss.timeline('TYPE1', 0x41 * 2)                  # swing level ends (no loop)
+    assert t['end'] == 'end' and t['steps']
+
+
+def test_ti_frame_is_shipped():
+    """Ramza's native frames by the Studio = units.py's own, record for record (fftu.bin
+    when this tree has built it: unit 0, the frames in units.FRAMES order)."""
+    fftu = ss.FFT / 'fftu.bin'
+    for k, f in enumerate(units.FRAMES):
+        s, err = ss.ti_frame(1, f)
+        assert err is None, (f, err)
+        rec = units.frame_record(s)
+        assert len(rec) == 208
+        if fftu.exists():
+            assert fftu.read_bytes()[208 * k:208 * (k + 1)] == rec, f
+    assert ss.cost(1, 9)['bytes'] > 0
+    assert ss.ti_frame(1, 0)[0] is None               # an empty frame: a reason, not a crash
+
+
+def test_scene_census():
+    import scene_poses
+    u = scene_poses.uses((1,))
+    shown = set()
+    for x in u:
+        if x['source'] == 'evtchr' and x['bank'] is not None and x['sheet'] is not None:
+            idx = x['anim'] - (500 if x['anim'] < 600 else 600)
+            for s in ss.timeline('E%d' % x['bank'], idx)['steps']:
+                if s['frame'] >= ss.EVT_FIRST:
+                    shown.add((x['bank'], x['sheet'], s['frame']))
+    assert len({b for b, _, _ in shown}) == 26, 'Chapter I loads 26 EVTCHR banks'
+    assert len(shown) == 617, len(shown)
+
+
+def test_persons_and_clusters():
+    p = ss.person('ramza')
+    assert p['canonical'] == 1 and set(p['costumes']) == {2, 3}
+    poses = [dict(pose=str(f), native30=f in units.NATIVE30, combat=True, appear=0) for f in (9, 10, 11, 70)]
+    rep = ss.clusters(1, poses, 0)
+    assert rep['70'] == '11' or rep['11'] == '70'     # identical on the TI (measured: 0 px)
+    assert rep['9'] == '9' and rep['10'] == '10'
+
+
+def test_attack_half():
+    # frames from 84 (TYPE1) are drawn from the SPR's nibble-RLE attack image at +0x9200:
+    # read from the upper sheet, Ramza's sword swing came out in scattered pieces
+    assert ss.shp_starts('TYPE1') == (84, 255) and ss.shp_starts('TYPE2') == (76, 255)
+    assert len(ss._attack_spr('RAMUZA')) == 512 + 256 * 128
+    assert int((ss.compose(1, '86') > 0).sum()) == 319
+    # event extras on a borrowed body are not the body's person (Goug, event 0A5)
+    goug = [u for u in ss._scene_uses() if u['scenario'] == '0A4' and u['bank'] == 43]
+    assert len(goug) == 5 and all(ss.extra(u) for u in goug)
+
+
+def test_armed_frames():
+    # units.ARMED re-derived from the disc: the strike's first body frame, then the body frame
+    # on screen when each of the three blade frames starts (weapons.strike_frames' ticks),
+    # both scripts from tick 0 (TYPE1's result is checked on the original by weapons.py --check)
+    def blade_ticks(seq, d):
+        off = struct.unpack_from('<i', seq, 4 + 4 * (2 + d))[0]
+        p, t, out, striking = 0x406 + off, 0, [], False
+        while len(out) < 3:
+            op = seq[p]
+            if op == 0xff:
+                assert seq[p + 1] == 0xf2
+                p, striking = p + 4, True
+                continue
+            if striking:
+                out.append(t)
+            t, p = t + seq[p + 1], p + 2
+        return out
+    for typ, useq, wep in (('TYPE1', 'TYPE1', 'WEP1'), ('TYPE2', 'TYPE3', 'WEP2')):
+        got = []
+        for d in (0, 1):
+            steps, t, at = ss.timeline(useq, 130 + d)['steps'], 0, []
+            for s in steps:
+                at.append((t, s['frame'])); t += s['wait']
+            on = lambda tick: [f for t0, f in at if t0 <= tick][-1]
+            got += [steps[0]['frame']] + [on(k) for k in blade_ticks(ss.read('BATTLE/%s.SEQ' % wep), d)]
+        assert tuple(got) == units.ARMED[typ], (typ, got)
+
+
+def test_look():
+    # the shipped look is units.sprite as it always was; a knob changes the frames; the
+    # user's look is approved and Claude never replaces it
+    assert ss.look_norm({}) == units.LOOK and ss.look_of('ramza') == units.LOOK
+    base, lit = ss.ti_frame(1, '9')[0], ss.ti_frame(1, '9', dict(light=2))[0]
+    assert (base == ss.ti_frame(1, '9', units.LOOK)[0]).all() and (lit != base).any()
+    assert ss.look_norm({'line': 'false', 'scale': '0.65'}) == dict(units.LOOK, line=False, scale=.65)
+    png, info = ss.look_sheet('ramza', ['9', '86'], sweep='scale', zoom=2)
+    assert png[:4] == b'\x89PNG' and len(info['rows']) == 5
+    ss.set_look('ramza', dict(light=1), by='claude')
+    assert ss.record('ramza')['look']['state'] == 'proposed' and ss.look_of('ramza')['light'] == 1
+    ss.set_look('ramza', dict(contrast=1), by='user')
+    ss.set_look('ramza', dict(light=-2), by='claude')            # refused: approved
+    assert ss.look_of('ramza') == dict(units.LOOK, contrast=1)
+    assert (ss.ti_frame(1, '9')[0] == ss.ti_frame(1, '9', dict(contrast=1))[0]).all()
+
+
+def test_verdicts():
+    ss.decide('ramza', '84', 'dropped', by='claude', note='test')
+    v = ss.record('ramza')['poses']['84']['verdict']
+    assert v['state'] == 'proposed' and v['by'] == 'claude'
+    ss.approve('ramza', '84')
+    ss.decide('ramza', '84', 'kept', by='claude')     # Claude never overrides the user
+    assert ss.record('ramza')['poses']['84']['verdict']['value'] == 'dropped'
+    ss.decide('ramza', '84', 'kept', by='user')
+    v = ss.record('ramza')['poses']['84']['verdict']
+    assert v['value'] == 'kept' and v['state'] == 'approved'
+    nid = ss.annotate('ramza', 'trop proche de 85 ?', pose='84')
+    ss.reply('ramza', nid, 'Oui : 14 px.')
+    assert ss.record('ramza')['notes'][0]['state'] == 'answered'
+    assert not ss.open_notes()
+    rec = ss.record('ramza')
+    assert rec['disc'] and rec['converter'] and rec['schema'] == ss.SCHEMA
+
+
+if __name__ == '__main__':
+    for name, fn in list(globals().items()):
+        if name.startswith('test_'):
+            fn()
+            print('ok', name)

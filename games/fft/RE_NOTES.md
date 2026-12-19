@@ -1314,6 +1314,17 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
   frames 34/35/36 and 74/75/76 match our body frames, weapon animation, rotation and part
   position/size/UV exactly. The fixture updates the initialized display weapon as well as
   battle stats; a stats-only poke leaves the original's graphics stale.
+- OBSERVED (disc, decomp `battle_gfx_decompress_attack_spritesheet`): every SHP frame from
+  the header's attack start (u16 at +4: TYPE1 84, TYPE2 76) is drawn from the sheet's attack
+  half, the nibble-RLE stream at SPR+0x9200 (200 rows), not the upper sheet; `units.page()`.
+  Chemists (TYPE2 bodies) run `TYPE3.SEQ`, whose level strike 130/131 shows bodies
+  76/79/84/84 and 140/144/147/147 under WEP2's wind-up and three blade frames (both scripts
+  from tick 0; WEP2's second blade frame is held, so its third shares the body).
+- OBSERVED (run headless from `gariland_t1.state`, Ramza waits and the AI plays; the misc
+  record's body frame +0x1e0 and weapon block +0x208/+0x20c/+0x210 every frame, 2026-12-19):
+  the allied Chemist's Dagger swings show back 140, then blade 28 on body 144 and blade 31
+  on 147 (held); front 76, then blade 18 on 79 and 19 on 84 (held). The Squires' swings show
+  86 -> 87/89/90 and 135 -> 136/138/139, as `units.ARMED` says for both families.
 - TARGET: existing 0.6 scale and original palettes, a blade thickened horizontally and
   vertically to at least two pixels, white outline. Rotation and sampling are offline;
   separate archived `fftw` (40,704 bytes), no RAM sprite copies except the covered blade.

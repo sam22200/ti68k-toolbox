@@ -38,6 +38,24 @@ CHARS = [('RAMZA', 'RAMUZA', 'TYPE1'), ('DELITA', 'DILY', 'TYPE1'), ('SQUIRE_M',
 # kneeling 21 / 22 (HP low), lying KO 23 / 24 (the end of 102-105), the throw 28 / 30 after the
 # same wind-up (58-59: Throw Stone, seen on the original run headless))
 FRAMES = list(range(9, 19)) + [19, 20, 27, 29, 31, 33, 21, 22, 23, 24, 28, 30]
+# The armed poses (fftw.bin, the opening's actors): per body family, front then back, the
+# level strike's first frame (the wind-up the TI shows) and the body frame on screen when
+# each of the three blade frames starts, body SEQ 130/131 and weapon SEQ 2/3 both run from
+# tick 0. TYPE1 bodies: TYPE1.SEQ with WEP1 (checked on the original: weapons.py --check);
+# TYPE2 bodies: TYPE3.SEQ with WEP2, whose second blade frame is held, so the last two
+# match (both families watched on the original's Gariland swings: RE_NOTES.md, Blows).
+# Every frame here is drawn from the attack half (page()).
+ARMED = {'TYPE1': (86, 87, 89, 90, 135, 136, 138, 139),
+         'TYPE2': (76, 79, 84, 84, 140, 144, 147, 147)}
+
+
+# native30, the shipped pose profile: FRAMES plus the body family's armed poses
+# (actor_storage_study.py, CAMPAIGN_PACK_REPORT.md); NATIVE30 is the TYPE1 one
+def native30(typ='TYPE1'):
+    return list(dict.fromkeys(FRAMES + list(ARMED[typ])))
+
+
+NATIVE30 = native30()
 LIFT = {23: 4, 24: 4}            # lying: drawn 4 rows higher to fit (still on its tile)
 SIZES = [(8, 8), (16, 8), (16, 16), (16, 24), (24, 8), (24, 16), (24, 24), (32, 8), (32, 16),
          (32, 24), (32, 32), (32, 40), (40, 16), (40, 32), (48, 48), (56, 56)]
@@ -45,6 +63,57 @@ SCALE = 0.6
 W, H, FOOT = 16, 26, 21         # the TI sprite: 16 x 26, anchor at column 8, row FOOT
 SKIN = (13, 14, 15)             # the face's palette colours (the same ramp in all six sheets)
 SKIN_STEP, EYE_H = 1, 2         # the face one grey lighter, the eyes two rows tall
+
+
+def attack_pixels(spr):
+    """The SPR's attack half: a nibble-RLE image at +0x9200 expanded to 0x6400 bytes of 4bpp
+    (200 rows; battle_gfx_decompress_attack_spritesheet.c). Bounded offline reader, checked
+    against the retail MIPS (monster_body_assets compares it with the oracle's)."""
+    packed = spr[0x9200:]
+    position = 0
+
+    def nibble():
+        nonlocal position
+        if position >= len(packed)*2:
+            raise ValueError('truncated SPR attack image')
+        value = (packed[position//2] >> (4*(1-(position & 1)))) & 15
+        position += 1
+        return value
+
+    pixels = []
+    while len(pixels) < 0x6400*2:
+        value = nibble()
+        if value:
+            pixels.append(value)
+        else:
+            count = nibble()
+            if count == 0:
+                count = nibble()
+            elif count in (7, 8):
+                marker = count
+                count = nibble() | (nibble() << 4)
+                if marker == 8:
+                    count |= nibble() << 8
+            if len(pixels)+count > 0x6400*2:
+                raise ValueError('SPR transparent run exceeds attack image')
+            pixels.extend([0]*count)
+    return bytes((pixels[i] << 4) | pixels[i+1] for i in range(0, len(pixels), 2))
+
+
+def attack_page(spr):
+    """The SPR as the original uploads it for attack frames, in the layout sprite() reads
+    (palettes, then 256 rows): the 200 attack rows, then the 32-row strip at +0x8200."""
+    return spr[:512] + attack_pixels(spr) + spr[0x8200:0x9200] + bytes(24 * 128)
+
+
+def page(spr, shp, frame):
+    """The SPR a SHP frame is drawn from: frames from the SHP header's attack start (u16 at 4:
+    TYPE1 84, TYPE2 76; battle_gfx_unpack_unit_shp_data.c) use the attack half. `shp` is the
+    SHP file's bytes. A frame from its SP2 start (u16 at 6, 255 = none) needs an SP2 file."""
+    attack, sp2 = struct.unpack_from('<HH', shp, 4)
+    if frame >= sp2:
+        raise ValueError('frame %d is drawn from an SP2 file' % frame)
+    return attack_page(spr) if frame >= attack else spr
 
 
 def shp_frames(d):
@@ -63,12 +132,30 @@ def shp_frames(d):
         i += 1
 
 
-def sprite(spr, tiles, lift=0):
+# A look: the converter's knobs (the Sprite Studio tunes them per character). LOOK is the
+# shipped one; sprite(..., look=None) is exactly the converter this file always had.
+LOOK = dict(scale=SCALE, light=0, contrast=0, fill=.5, vote='majority', line=True,
+            ffline=True, skin=SKIN_STEP, eyes=True)
+
+
+def thresholds(look):
+    """The three luminance cuts (black, dark, light) of a look: 7 16 22 shifted by `light`
+    (+ = lighter) and pulled towards their middle by `contrast` (+ = more black and white)."""
+    c, k = 14.5, 1 - .15 * look['contrast']
+    return [c + (t - c) * k - look['light'] for t in (7, 16, 22)]
+
+
+def sprite(spr, tiles, lift=0, look=None):
     """One frame at the TI's size: greys 0-3, -1 transparent, H x W."""
+    lk = dict(LOOK, scale=SCALE, skin=SKIN_STEP)   # a caller may set units.SCALE (the opening's chocobo)
+    lk.update(look or {})
+    scale = lk['scale']
     pal = np.frombuffer(spr[:32], '<u2').astype(int)
     lum = (pal & 31) * .299 + (pal >> 5 & 31) * .587 + (pal >> 10 & 31) * .114
-    grey = np.where(lum <= 7, 3, np.where(lum <= 16, 2, np.where(lum <= 22, 1, 0)))
-    grey[1] = 3
+    t0, t1, t2 = thresholds(lk)
+    grey = np.where(lum <= t0, 3, np.where(lum <= t1, 2, np.where(lum <= t2, 1, 0)))
+    if lk['ffline']:
+        grey[1] = 3
     px = np.frombuffer(spr[512:512 + 128 * 256], np.uint8).reshape(256, 128)
     sheet = np.empty((256, 256), np.uint8)
     sheet[:, 0::2] = px & 15; sheet[:, 1::2] = px >> 4
@@ -95,8 +182,8 @@ def sprite(spr, tiles, lift=0):
     groups = sorted(range(1, k + 1), key=lambda i: -(lab == i).sum())[:2]
     # every source pixel into its TI cell
     ys, xs = np.mgrid[:128, :128]
-    ty = np.floor((ys + .5 - oy) * SCALE).astype(int) + FOOT - lift
-    tx = np.floor((xs + .5 - ox) * SCALE).astype(int) + W // 2
+    ty = np.floor((ys + .5 - oy) * scale).astype(int) + FOOT - lift
+    tx = np.floor((xs + .5 - ox) * scale).astype(int) + W // 2
     ok = (ty >= 1) & (ty < H) & (tx >= 1) & (tx < W - 1)            # room for the outline (a raised
                                                                     # hand's top row cut in 7 swing frames)
     assert not (o & (ty >= H - 1)).any(), 'a frame does not fit 26 rows'
@@ -104,22 +191,29 @@ def sprite(spr, tiles, lift=0):
     def acc(m):
         return np.bincount(cell[ok & m], minlength=H * W).reshape(H, W)
     n, opq, skins = acc(np.ones_like(o)), acc(o), acc(skin)
-    hist = np.stack([acc(o & (cv != 1) & (grey[cv] == g)) for g in range(4)], 2)
+    votes = o & (cv != 1) if lk['ffline'] else o
+    hist = np.stack([acc(votes & (grey[cv] == g)) for g in range(4)], 2)
     out = np.full((H, W), -1)
-    m = (opq * 2 >= n) & (n > 0)
-    g = np.where(hist.sum(2) > 0, hist.argmax(2), 3)
-    g = np.where(skins * 2 >= hist.sum(2).clip(1), np.maximum(g - SKIN_STEP, 0), g)  # lighter skin
+    m = (opq >= n * lk['fill']) & (n > 0) if lk['fill'] != .5 else (opq * 2 >= n) & (n > 0)
+    if lk['vote'] == 'dark':                                        # a dark detail wins its cell
+        hist = hist * np.array([1, 1, 2, 3])
+    if lk['vote'] == 'mean':
+        g = np.where(hist.sum(2) > 0, np.rint((hist * np.arange(4)).sum(2) / hist.sum(2).clip(1)), 3).astype(int)
+    else:
+        g = np.where(hist.sum(2) > 0, hist.argmax(2), 3)
+    g = np.where(skins * 2 >= hist.sum(2).clip(1), np.maximum(g - lk['skin'], 0), g)  # lighter skin
     out[m] = g[m]
     p = np.pad(m, 1)
     edge = m & ~(p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:])
-    out[edge] = 3                                                   # black line
+    if lk['line']:
+        out[edge] = 3                                               # black line
     # each eye placed on its own: its group's centre column, its top row; the second one at
     # least two columns from the first (a skin pixel between: halving merged them in a bar)
     pos = []
-    for i in groups:
+    for i in groups if lk['eyes'] else ():
         yy, xx = np.nonzero(lab == i)
-        pos.append([int(np.floor((yy.min() + .5 - oy) * SCALE)) + FOOT,
-                    int(np.floor((xx.mean() + .5 - ox) * SCALE)) + W // 2])
+        pos.append([int(np.floor((yy.min() + .5 - oy) * scale)) + FOOT,
+                    int(np.floor((xx.mean() + .5 - ox) * scale)) + W // 2])
     pos.sort(key=lambda e: e[1])
     if len(pos) == 2 and pos[1][1] - pos[0][1] < 2:
         pos[1][1] = pos[0][1] + 2
@@ -214,6 +308,41 @@ def chest_sprite(spr):
     return out
 
 
+BITS = 1 << (15 - np.arange(W))
+
+
+def _erode(k, r):                       # row r's opaque pixels whose four neighbours are opaque
+    o = ~k[r] & 0xFFFF
+    return o & (o << 1) & 0xFFFF & (o >> 1) & ~k[r - 1] & ~k[r + 1] & 0xFFFF
+
+
+def _inside(k):                         # eroded twice, rows 2 .. H - 3 (fft.c draw_unit_covered)
+    e = [0] * H
+    for r in range(2, H - 2):
+        a, b, d = _erode(k, r - 1), _erode(k, r), _erode(k, r + 1)
+        e[r] = b & (b << 1) & 0xFFFF & (b >> 1) & a & d
+    return e
+
+
+def frame_record(s):
+    """One H x W frame (greys 0-3, -1 transparent) -> the 208-byte actor record (fft-assets):
+    light, dark, mask (1 = transparent) and inside rows, the shadow under the feet included."""
+    from art import SHADOW              # the shadow under the feet (rows FOOT - 1 .. FOOT + 1)
+    shadow = [[c != '.' for c in r.ljust(W, '.')] for r in SHADOW.strip('\n').split('\n')]
+    e = _inside([(BITS * (s[y] < 0)).sum() for y in range(H)])      # the unit's own mask
+    s = s.copy()
+    under = [0] * H                     # the shadow's pixels left uncovered by the unit
+    for r, row in enumerate(shadow):
+        y = FOOT - 1 + r
+        for x in range(W):
+            if row[x] and s[y, x] < 0:
+                s[y, x] = 2; under[y] |= 0x8000 >> x
+    l = [(BITS * ((s[y] >= 0) & ((s[y] & 1) > 0))).sum() for y in range(H)]
+    d = [(BITS * ((s[y] >= 0) & ((s[y] & 2) > 0))).sum() for y in range(H)]
+    k = [(BITS * (s[y] < 0)).sum() for y in range(H)]
+    return struct.pack('>%dH' % (4 * H), *(l + d + k + [a | b for a, b in zip(e, under)]))
+
+
 def main():
     disc, files = extract.disc_files(sys.argv[1])
     shp = {t: shp_frames(disc.read(*files['BATTLE/%s.SHP' % t])) for t in ('TYPE1', 'TYPE2')}
@@ -250,35 +379,9 @@ def main():
             '#define CRYSTAL_FRAMES 8\n')
     f.close()
     out = bytearray()
-    bits = 1 << (15 - np.arange(W))
-
-    def erode(k, r):                    # row r's opaque pixels whose four neighbours are opaque
-        o = ~k[r] & 0xFFFF
-        return o & (o << 1) & 0xFFFF & (o >> 1) & ~k[r - 1] & ~k[r + 1] & 0xFFFF
-
-    def inside(k):                      # eroded twice, rows 2 .. H - 3 (fft.c draw_unit_covered)
-        e = [0] * H
-        for r in range(2, H - 2):
-            a, b, d = erode(k, r - 1), erode(k, r), erode(k, r + 1)
-            e[r] = b & (b << 1) & 0xFFFF & (b >> 1) & a & d
-        return e
-
-    from art import SHADOW              # the shadow under the feet (rows FOOT - 1 .. FOOT + 1)
-    shadow = [[c != '.' for c in r.ljust(W, '.')] for r in SHADOW.strip('\n').split('\n')]
     for frames in sprites + [objs]:
         for s in frames + ([s[:, ::-1] for s in frames] if frames is not objs else []):   # mirrored
-            e = inside([(bits * (s[y] < 0)).sum() for y in range(H)])   # the unit's own mask
-            s = s.copy()
-            under = [0] * H                 # the shadow's pixels left uncovered by the unit
-            for r, row in enumerate(shadow):
-                y = FOOT - 1 + r
-                for x in range(W):
-                    if row[x] and s[y, x] < 0:
-                        s[y, x] = 2; under[y] |= 0x8000 >> x
-            l = [(bits * ((s[y] >= 0) & ((s[y] & 1) > 0))).sum() for y in range(H)]
-            d = [(bits * ((s[y] >= 0) & ((s[y] & 2) > 0))).sum() for y in range(H)]
-            k = [(bits * (s[y] < 0)).sum() for y in range(H)]
-            out += struct.pack('>%dH' % (4 * H), *(l + d + k + [a | b for a, b in zip(e, under)]))
+            out += frame_record(s)
     open(os.path.join(os.path.dirname(sys.argv[2]) or '.', 'fftu.bin'), 'wb').write(out)
     if len(sys.argv) > 3:
         from PIL import Image

@@ -23,43 +23,11 @@ from monster_appearance import REPRESENTATIVE_JOBS
 from monster_formation_review import thumbnail
 import monster_ko_review as source
 from review_files import save_image, write_changed
+from units import attack_pixels  # noqa: F401  (re-exported: monster_body_assets)
 
 HERE = Path(__file__).resolve().parents[1]
 POSES = (('Idle', 3), ('Walk', 12), ('Attack', 62), ('Hurt', 25), ('KO', 26))
 SIZE, FEET = (64, 64), (32, 44)  # Study canvas, not a proposed cache record.
-
-
-def attack_pixels(spr):
-    """Bounded offline SPR nibble-RLE reader, checked against retail MIPS."""
-    packed = spr[0x9200:]
-    position = 0
-
-    def nibble():
-        nonlocal position
-        if position >= len(packed)*2:
-            raise ValueError('truncated SPR attack image')
-        value = (packed[position//2] >> (4*(1-(position & 1)))) & 15
-        position += 1
-        return value
-
-    pixels = []
-    while len(pixels) < 0x6400*2:
-        value = nibble()
-        if value:
-            pixels.append(value)
-        else:
-            count = nibble()
-            if count == 0:
-                count = nibble()
-            elif count in (7, 8):
-                marker = count
-                count = nibble() | (nibble() << 4)
-                if marker == 8:
-                    count |= nibble() << 8
-            if len(pixels)+count > 0x6400*2:
-                raise ValueError('SPR transparent run exceeds attack image')
-            pixels.extend([0]*count)
-    return bytes((pixels[i] << 4) | pixels[i+1] for i in range(0, len(pixels), 2))
 
 
 def check_reader():

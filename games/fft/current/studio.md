@@ -11,6 +11,7 @@ live doc it points to. As of 2026-12-15.
 | [`../STUDIO_PLAN.md`](../STUDIO_PLAN.md) | the plan still being executed: non-negotiables (section 1), architecture (4), services API (5), try-in-game (6), scene automaton (7), scene format (8), budget ledger method (9), phases P0-P6 with status (10), pending user decisions (11), risks (12) |
 | [`../PIPELINE.md`](../PIPELINE.md) | (French) the eight stages from disc to TI, who decides at each, the family -> tools table, the seven invariants; Holy and Meteor as worked examples |
 | [`../studio/SCENE_FORMAT_AUDIT.md`](../studio/SCENE_FORMAT_AUDIT.md) | how scenes are stored and played today (three data layers), their measured bytes and cycles, and the benchmark design that opens P5 (not run yet) |
+| [`../studio/SPRITE_STUDIO.md`](../studio/SPRITE_STUDIO.md) | the Sprite Studio (P3): poses per character, battle vs scene uses, PS1 vs TI animated, measured bytes, Claude's arbitration; milestones S1-S7 and SP (portraits) |
 | [`../studio/SCENE_STUDIO.md`](../studio/SCENE_STUDIO.md) | the Scene Studio (`fft-scenes`, port 8093): story scenes, one view ripped and trimmed, the PS1 original (emulated) and the TI player on one timeline with notes; its milestones M1-M6 (M1 done 2026-12-19) |
 | [`../studio/EFFECT_STUDIO.md`](../studio/EFFECT_STUDIO.md) | the Effects Studio (`fft-effects`, port 8095, 3DS "Studio effets"): plan V3's 86 effects with categories and reuse, the PS1 original beside the TI battle film; milestones E1-E5 (E1 done) |
 | [`../studio/THIRD_PARTY_AUDIT.md`](../studio/THIRD_PARTY_AUDIT.md) | third-party FFT tools and their licences (libfft BSD-2 reusable; GaneshaDX GPL-3 read only); the libfft cross-check of our readers is still to do |
@@ -18,7 +19,7 @@ live doc it points to. As of 2026-12-15.
 | skill `fft-studio` (`.claude/skills/fft-studio/SKILL.md` + `references/`) | how to drive the Studio: every command, the record rules, looks, effects, Rip + test, Livrer, the 3DS client |
 | skills `fft-assets`, `fft-map-extraction` | where each asset is on the disc; the C2 map treatment, depth budget, water and weather (`references/weather.md`, `water-and-falls.md`) |
 
-No history doc in this domain: the six docs above are all live.
+No history doc in this domain: the docs above are all live.
 
 ## What exists today
 
@@ -151,6 +152,8 @@ make -C games/fft/campaign effects-check   # every effect bank re-exported from 
 fft-studio maps | notes | show N | next | catalog --pack I
 fft-studio trial N                # Rip + test; fft-studio ship N to put it in its chapter
 tools/budget_ledger.py --check    # the ledger is current
+make -C games/fft sprite-studio-test   # Sprite Studio: SEQ, TI frames = fftu.bin, scene census (~2 s)
+fft-sprites serve                 # Sprite Studio web client, port 8096; characters | show | propose | gif
 ```
 
 Continuous gates on every ship: `make guard`, `make test-states`,
@@ -167,7 +170,8 @@ the card before commit; `make from-iso` against golden.
 - **P2 not yet done**: re-measuring every map after an extractor change and listing the
   lights that moved; `PROPS_SHRUNK` (shrunk props: no code yet); the animated PS1 side
   (water, falls, windmills; smoke/lava identification); the libfft cross-check.
-- **P3** sprite bank and reuse proposer; **P4** rip the rest of Chapter I through the
+- **P3** sprite bank and reuse proposer: the Sprite Studio's S1 runs (human bodies, per
+  character, Ramza arbitrated); S2-S7 and the portraits (SP) in `../studio/SPRITE_STUDIO.md`; **P4** rip the rest of Chapter I through the
   Studio (twelve battle maps, nine rooms; the Slums in Dorter depth overrun 19,232 >
   18,520 on view 2 is settled there); **P5** scene extractor, opened by the scene-format
   benchmark (B0 / B1 / A / C; B1 expected); **P6** Chapters II-IV. Effects run in

@@ -22,7 +22,6 @@ import units
 
 HERE = Path(__file__).resolve().parents[1]
 ROOT = HERE.parents[1]
-NATIVE = list(dict.fromkeys(units.FRAMES + [86, 87, 89, 90, 135, 136, 138, 139]))
 NORMAL_CHOICES = {'Ramza': 1, 'Delita': 4, 'Zalbag': 8, 'Gafgarion': 23,
                   'Malak': 26, 'Alma': 48, 'Mustadio': 34, 'Rafa': 25,
                   'Agrias': 52, 'Wiegraf': 32, 'Meliadoul': 47,
@@ -149,7 +148,7 @@ def main():
     code_hash = sha((Path(units.__file__).read_bytes() +
                      Path(opening_assets.__file__).read_bytes() +
                      Path(__file__).read_bytes()))
-    model, frames = {}, {}
+    model, frames, native_of = {}, {}, {}
     for index, identity in enumerate(list(range(1, 53)) + list(range(96, 134))):
         shp = bat[0x80094748-0x80067000+4*identity]
         if shp not in (0, 1):
@@ -162,7 +161,7 @@ def main():
         source_hashes[path] = sha(raw)
         # Named extended sample covers every regular-body shape, plus the
         # existing native proxy. Attack/SP2 pages are not a full-animation rip.
-        wanted = sorted(set(NATIVE) | (set(range(boundaries[typ][0])) if identity < 96 else set()))
+        wanted = sorted(set(units.native30(typ)) | (set(range(boundaries[typ][0])) if identity < 96 else set()))
         key = sha(raw + shape_bytes[typ] + code_hash.encode() + bytes(wanted))
         cache = out/'frames'/f'{identity:03}-{key}.npz'
         meta_path = cache.with_suffix('.json')
@@ -174,7 +173,8 @@ def main():
             records, failures, empty = {}, [], []
             for frame in wanted:
                 try:
-                    sprite = units.sprite(raw, shapes[typ][frame], units.LIFT.get(frame, 0))
+                    sprite = units.sprite(units.page(raw, shape_bytes[typ], frame), shapes[typ][frame],
+                                          units.LIFT.get(frame, 0))
                     if not np.any(sprite >= 0):
                         empty.append(frame)
                         continue
@@ -191,6 +191,7 @@ def main():
                                 poses=np.array([list(records[k]) for k in sorted(records)], np.uint8))
             meta_path.write_text(json.dumps(meta, indent=2)+'\n')
         model[identity] = meta
+        native_of[identity] = set(units.native30(typ))
         frames[identity] = records
         if index % 8 == 0:
             print(f'converted {index+1}/90 models; current{identity} {path}', flush=True)
@@ -221,7 +222,7 @@ def main():
         report['cases'][profile] = {}
         for label, ids in case_ids.items():
             rows = [(i, f, raw) for i in sorted(ids) for f, raw in frames[i].items()
-                    if profile != 'native30' or f in NATIVE]
+                    if profile != 'native30' or f in native_of[i]]
             # Generic jobs use the native30 control in the extended named study.
             all_case_rows[(profile, label)] = rows
             schemes = {}
@@ -250,9 +251,9 @@ def main():
     report['scene_pose_scopes'] = {}
     for label, wanted in [('standing_walking10', set(range(9, 19))),
                           ('with_hurt_kneel_ko16', set(range(9, 25))),
-                          ('native30', set(NATIVE)), ('extended_regular', None)]:
+                          ('native30', 'native'), ('extended_regular', None)]:
         rows = [(i, f, raw) for i in sorted(scene_ids) for f, raw in frames[i].items()
-                if wanted is None or f in wanted]
+                if wanted is None or f in (native_of[i] if wanted == 'native' else wanted)]
         report['scene_pose_scopes'][label] = measure(rows, [26], pack)
 
     # Potential archive-only head substitution: important named actors stay whole;

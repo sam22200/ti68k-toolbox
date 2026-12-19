@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""fft-sprites: the FFT Sprite Studio (games/fft/studio/SPRITE_STUDIO.md), for Claude and scripts.
+The user's side is the web client (`fft-sprites serve`, port 8096); both read and write the same
+records (games/fft/manifest/sprites/PERSON.json) and log every change to
+games/fft/x/sprite-studio/events.jsonl.
+
+  fft-sprites serve [--port 8096]          the server and web client, on the LAN
+  fft-sprites characters [--all]           every character: chapters, sheet, verdicts, open notes
+  fft-sprites show PERSON                  budget, then every pose: category, scenes, actions, bytes, nearest
+  fft-sprites anims PERSON                 its animations: id, name, poses, battle uses, scenes
+  fft-sprites notes                        the user's open notes
+  fft-sprites reply PERSON ID TEXT [--done]
+  fft-sprites decide PERSON POSE kept|dropped|none [--note T] [--sub POSE] [--costume]
+                                           a proposal (the user approves it on the page)
+  fft-sprites propose PERSON [--threshold 8]   Claude's arbitration as proposals
+  fft-sprites gif PERSON ANIM OUT.gif [--back] [--speed S]   PS1 | TI 1:1 | TI x3, original timing
+  fft-sprites look PERSON [KNOB=V ...] [--poses 9,10|native30] [--sweep KNOB] [--png OUT] [--propose]
+                                           the TI look: print it, render poses under it (a sweep:
+                                           one row per value), measure its bytes, propose it
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'games/fft/studio'))
+import spritestudio as ss  # noqa: E402
+
+
+def main():
+    ap = argparse.ArgumentParser(prog='fft-sprites', description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    s = sub.add_parser('serve'); s.add_argument('--port', type=int, default=8096)
+    s = sub.add_parser('characters'); s.add_argument('--all', action='store_true')
+    for c in ('show', 'anims'):
+        sub.add_parser(c).add_argument('person')
+    sub.add_parser('notes')
+    s = sub.add_parser('reply'); s.add_argument('person'); s.add_argument('id', type=int)
+    s.add_argument('text'); s.add_argument('--done', action='store_true')
+    s = sub.add_parser('decide'); s.add_argument('person'); s.add_argument('pose')
+    s.add_argument('verdict', choices=['kept', 'dropped', 'none']); s.add_argument('--note')
+    s.add_argument('--sub'); s.add_argument('--costume', action='store_true')
+    s = sub.add_parser('propose'); s.add_argument('person'); s.add_argument('--threshold', type=int, default=8)
+    s = sub.add_parser('gif'); s.add_argument('person'); s.add_argument('anim'); s.add_argument('out')
+    s.add_argument('--back', action='store_true'); s.add_argument('--speed', type=float, default=1.0)
+    s = sub.add_parser('look'); s.add_argument('person'); s.add_argument('knobs', nargs='*')
+    s.add_argument('--poses', default='native30'); s.add_argument('--sweep'); s.add_argument('--png')
+    s.add_argument('--zoom', type=int, default=3); s.add_argument('--bg', type=int, default=1)
+    s.add_argument('--propose', action='store_true'); s.add_argument('--note')
+    a = ap.parse_args()
+
+    if a.cmd == 'serve':
+        import sprite_server
+        sprite_server.serve(a.port)
+    elif a.cmd == 'characters':
+        for p in ss.catalogue():
+            if a.all or p['named']:
+                print('%-14s #%-3d %-8s ch %-7s %s  kept %d dropped %d proposed %d notes %d' % (
+                    p['key'], p['canonical'], p['file'], ','.join(map(str, p['chapters'])) or '-',
+                    p['family'], p['kept'], p['dropped'], p['proposed'], p['notes']))
+    elif a.cmd == 'show':
+        ch = ss.character(a.person)
+        print(json.dumps(ch['budget']))
+        for q in ch['poses']:
+            v = q['verdict']
+            print('%-8s %-14s %6s B  sc %d (%dx) act %-3d near %-12s %s %s' % (
+                q['pose'], ('native30 ' if q['native30'] else '') + ('C' if q['combat'] else '') + ('S' if q['scene'] else ''),
+                q['bytes'], q['n_scenes'], q['appear'], len(q['actions']),
+                '%s/%d' % tuple(q['near']) if q['near'] else '-',
+                '%s(%s)' % (v['value'], v['state']) if v else '-', q['warn'] or ''))
+    elif a.cmd == 'anims':
+        for e in ss.character(a.person)['anims']:
+            print('%-8s %-28s poses %-3d sc %-2d %s' % (e['key'], e['name'] or '-', len(e['poses']),
+                  len({u['scenario'] for u in e['scenes']}), '; '.join(e['actions'][:6])))
+    elif a.cmd == 'notes':
+        for n in ss.open_notes():
+            print('%s #%d [%s] %s: %s' % (n['person'], n['id'], n['state'],
+                                          'pose ' + str(n['pose']) if n['pose'] else 'anim ' + str(n['anim']), n['text']))
+    elif a.cmd == 'reply':
+        ss.reply(a.person, a.id, a.text, done=a.done)
+    elif a.cmd == 'decide':
+        ss.decide(a.person, a.pose, None if a.verdict == 'none' else a.verdict, note=a.note,
+                  substitute=a.sub, costume=a.costume)
+    elif a.cmd == 'propose':
+        for pid, v, note, sub_ in ss.propose(a.person, a.threshold):
+            print(pid, v, note)
+    elif a.cmd == 'look':
+        look = dict(ss.look_of(a.person), **dict(k.split('=', 1) for k in a.knobs))
+        look = ss.look_norm(look)
+        pids = ([str(f) for f in ss.units.NATIVE30] if a.poses == 'native30' else a.poses.split(','))
+        print('look', json.dumps({k: v for k, v in look.items() if v != ss.units.LOOK[k]}) or 'shipped',
+              '| in force:', json.dumps(ss.record(a.person).get('look')))
+        if a.png:
+            png, info = ss.look_sheet(a.person, pids, look, sweep=a.sweep, zoom=a.zoom, bg=a.bg)
+            Path(a.png).write_bytes(png)
+            for r in info['rows']:
+                print('  %s cut %d px on %d poses, %d fail' % (
+                    r['look'].get(a.sweep, '') if a.sweep else '', sum(r['cut'].values()), len(r['cut']), len(r['fail'])))
+        print('bytes', json.dumps(ss.look_cost(a.person, pids, look)))
+        if a.propose:
+            ss.set_look(a.person, look, by='claude', note=a.note)
+    elif a.cmd == 'gif':
+        print(ss.gif(a.person, a.anim, a.out, facing=1 if a.back else 0, speed=a.speed))
+
+
+if __name__ == '__main__':
+    main()
