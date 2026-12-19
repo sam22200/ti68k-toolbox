@@ -71,6 +71,8 @@ first heading is its entry here, so make it say what the file is for.
 - [qa.md](current/qa.md) -- QA: the current state
 - [scenes-and-menus.md](current/scenes-and-menus.md) -- Scenes and menus: the current state
 - [studio.md](current/studio.md) -- Studio: the current state
+- [studio.md](current/studio.md) -- Studio: the current state
+- [studio.md](current/studio.md) -- Studio: the current state
 
 ## games/fft
 
@@ -240,6 +242,7 @@ first heading is its entry here, so make it say what the file is for.
 
 ## studio/
 
+- [EFFECT_STUDIO.md](studio/EFFECT_STUDIO.md) -- The Effects Studio: combat effects, PS1 original against the TI battle (plan and state)
 - [SCENE_FORMAT_AUDIT.md](studio/SCENE_FORMAT_AUDIT.md) -- Scene script format: what the engine does today (P0.6 audit, 2026-12-04)
 - [SCENE_STUDIO.md](studio/SCENE_STUDIO.md) -- The Scene Studio: ripping story scenes, PS1 against TI on one timeline (plan and state)
 - [THIRD_PARTY_AUDIT.md](studio/THIRD_PARTY_AUDIT.md) -- Third-party FFT tools: what they could bring (P0.5, 2026-12-04)
