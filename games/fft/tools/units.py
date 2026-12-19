@@ -66,12 +66,29 @@ def shp_frames(d):
         i += 1
 
 
-def sprite(spr, tiles, lift=0):
+# A look: the converter's knobs (the Sprite Studio tunes them per character). LOOK is the
+# shipped one; sprite(..., look=None) is exactly the converter this file always had.
+LOOK = dict(scale=SCALE, light=0, contrast=0, fill=.5, vote='majority', line=True,
+            ffline=True, skin=SKIN_STEP, eyes=True)
+
+
+def thresholds(look):
+    """The three luminance cuts (black, dark, light) of a look: 7 16 22 shifted by `light`
+    (+ = lighter) and pulled towards their middle by `contrast` (+ = more black and white)."""
+    c, k = 14.5, 1 - .15 * look['contrast']
+    return [c + (t - c) * k - look['light'] for t in (7, 16, 22)]
+
+
+def sprite(spr, tiles, lift=0, look=None):
     """One frame at the TI's size: greys 0-3, -1 transparent, H x W."""
+    lk = dict(LOOK, **(look or {}))
+    scale = lk['scale']
     pal = np.frombuffer(spr[:32], '<u2').astype(int)
     lum = (pal & 31) * .299 + (pal >> 5 & 31) * .587 + (pal >> 10 & 31) * .114
-    grey = np.where(lum <= 7, 3, np.where(lum <= 16, 2, np.where(lum <= 22, 1, 0)))
-    grey[1] = 3
+    t0, t1, t2 = thresholds(lk)
+    grey = np.where(lum <= t0, 3, np.where(lum <= t1, 2, np.where(lum <= t2, 1, 0)))
+    if lk['ffline']:
+        grey[1] = 3
     px = np.frombuffer(spr[512:512 + 128 * 256], np.uint8).reshape(256, 128)
     sheet = np.empty((256, 256), np.uint8)
     sheet[:, 0::2] = px & 15; sheet[:, 1::2] = px >> 4
@@ -98,8 +115,8 @@ def sprite(spr, tiles, lift=0):
     groups = sorted(range(1, k + 1), key=lambda i: -(lab == i).sum())[:2]
     # every source pixel into its TI cell
     ys, xs = np.mgrid[:128, :128]
-    ty = np.floor((ys + .5 - oy) * SCALE).astype(int) + FOOT - lift
-    tx = np.floor((xs + .5 - ox) * SCALE).astype(int) + W // 2
+    ty = np.floor((ys + .5 - oy) * scale).astype(int) + FOOT - lift
+    tx = np.floor((xs + .5 - ox) * scale).astype(int) + W // 2
     ok = (ty >= 1) & (ty < H) & (tx >= 1) & (tx < W - 1)            # room for the outline (a raised
                                                                     # hand's top row cut in 7 swing frames)
     assert not (o & (ty >= H - 1)).any(), 'a frame does not fit 26 rows'
@@ -107,22 +124,29 @@ def sprite(spr, tiles, lift=0):
     def acc(m):
         return np.bincount(cell[ok & m], minlength=H * W).reshape(H, W)
     n, opq, skins = acc(np.ones_like(o)), acc(o), acc(skin)
-    hist = np.stack([acc(o & (cv != 1) & (grey[cv] == g)) for g in range(4)], 2)
+    votes = o & (cv != 1) if lk['ffline'] else o
+    hist = np.stack([acc(votes & (grey[cv] == g)) for g in range(4)], 2)
     out = np.full((H, W), -1)
-    m = (opq * 2 >= n) & (n > 0)
-    g = np.where(hist.sum(2) > 0, hist.argmax(2), 3)
-    g = np.where(skins * 2 >= hist.sum(2).clip(1), np.maximum(g - SKIN_STEP, 0), g)  # lighter skin
+    m = (opq >= n * lk['fill']) & (n > 0) if lk['fill'] != .5 else (opq * 2 >= n) & (n > 0)
+    if lk['vote'] == 'dark':                                        # a dark detail wins its cell
+        hist = hist * np.array([1, 1, 2, 3])
+    if lk['vote'] == 'mean':
+        g = np.where(hist.sum(2) > 0, np.rint((hist * np.arange(4)).sum(2) / hist.sum(2).clip(1)), 3).astype(int)
+    else:
+        g = np.where(hist.sum(2) > 0, hist.argmax(2), 3)
+    g = np.where(skins * 2 >= hist.sum(2).clip(1), np.maximum(g - lk['skin'], 0), g)  # lighter skin
     out[m] = g[m]
     p = np.pad(m, 1)
     edge = m & ~(p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:])
-    out[edge] = 3                                                   # black line
+    if lk['line']:
+        out[edge] = 3                                               # black line
     # each eye placed on its own: its group's centre column, its top row; the second one at
     # least two columns from the first (a skin pixel between: halving merged them in a bar)
     pos = []
-    for i in groups:
+    for i in groups if lk['eyes'] else ():
         yy, xx = np.nonzero(lab == i)
-        pos.append([int(np.floor((yy.min() + .5 - oy) * SCALE)) + FOOT,
-                    int(np.floor((xx.mean() + .5 - ox) * SCALE)) + W // 2])
+        pos.append([int(np.floor((yy.min() + .5 - oy) * scale)) + FOOT,
+                    int(np.floor((xx.mean() + .5 - ox) * scale)) + W // 2])
     pos.sort(key=lambda e: e[1])
     if len(pos) == 2 and pos[1][1] - pos[0][1] < 2:
         pos[1][1] = pos[0][1] + 2
