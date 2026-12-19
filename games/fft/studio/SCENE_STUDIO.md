@@ -43,7 +43,7 @@ Studio's preview and measure. A shipped file that changes moves `manifest/golden
 
 | Scene | Shipped file | Reproduced from the ISO by | Reads the record? |
 |---|---|---|---|
-| 001 chapel | `opening/data/ffoch.bin` | `tools/opening_assets.py` (in `from-iso`), its own copy of the recipe with the same view, trim and window as 001's seed | not yet: the round-trip (`fft-scenes rip 001`, byte for byte) holds the two equal. Next: 001.json committed, `opening_assets.py` reading it through `scene_picture.py` (golden unchanged, same bytes) |
+| 001 chapel | `opening/data/ffoch.bin` | `tools/opening_assets.py` (in `from-iso`), through `scene_picture.py` | yes: `manifest/scenes/001.json` (committed); same bytes as before, golden unchanged; a change of 001's view, trim or frame rebuilds the opening's assets |
 | 01c Igros | none (M2b) | M2b's scene generator, from a committed 01c.json | M2b ships nothing that the generator does not build |
 
 ## How each side is played
@@ -71,6 +71,25 @@ the TI beat -> event/message from the scene set's `story.json`) are anchors; bet
 anchors the TI frame follows linearly. Notes carry the PS1 picture index, a side (PS1, TI,
 both, map) and the line.
 
+## Before a scene is ripped: three gates (the user, 2026-12-19)
+
+A cinematic is ripped only once its preconditions are approved, each by the user in a tool;
+the rip itself then adapts the original (simplified against the PS1), it does not copy it.
+
+1. **The view.** The map step (this Studio, close to the map ripper): which view the scene
+   keeps (usually one), its trim and its frame. No camera rotation on the TI: where the
+   original turns or travels, the scene scrolls (the frame's pan). Approved in the record.
+2. **The characters.** Every person in the scene's cast (M2a's sheets) is ripped and
+   approved in the Sprite Studio (`fft-sprites`, port 8096: one canonical body per person,
+   `manifest/sprites/`), with a portrait for each speaker.
+3. **The poses.** Every pose the scene plays is ripped and approved in the Sprite Studio
+   (its scene poses: how many scenes use it, kept or dropped).
+
+The Studio shows the three gates per scene (green / missing, with a link to the tool that
+closes each) and refuses to start the scene rip until all three are green. Only then:
+beats, timing and the simplifications, as decisions in the record (M5), rebuilt by a
+`from-iso` generator.
+
 ## Milestones
 
 | | Milestone | State |
@@ -78,7 +97,8 @@ both, map) and the line.
 | **M1** | Orbonne chapel (scenario 001, events 1-2, map 62): map step (four views PS1/TI, the view to rip, trim, TI frame), one-view rip measured; PS1 film headless; TI film; timeline; notes both ways (web, CLI) | **done 2026-12-19** |
 | M2a | Actors in the PS1 film: the actor table (`opening_scene_oracle.actors`) at each line and every 0.5 s (`cast.json`), the sheets named from the disc (`units.sheet_table`), the player's "Acteurs (PS1)" panel | **done 2026-12-19** |
 | M2c | The rip gains its two coverage-depth layers and becomes the scene set's picture: one recipe (`tools/scene_picture.py`, the shipped chapel's), and the round-trip: the chapel's `ffoch` rebuilt from the record, byte for byte | **done 2026-12-19** |
-| M2b | Igros citadel (01c, events 0x1C/0x1D, map 9, view 2): the scene extractor's first piece, a generator in `from-iso` reading the committed record. Beats from the PS1 film (M2a's actors at each line: tiles, facings, poses; speakers and their portraits; text from the disc) on the ripped view (M2c's picture; `ffs3`'s falls), played by `fftscn_pc` so the timeline gets its TI side. Needs Algus, Zalbag, Alma and Teta in the common actor bank and their portraits (none on the TI yet) | next |
+| M2g | The three gates in the Studio: per scene the view (approved record), the characters and the poses (read from the Sprite Studio's approved records; its scene-pose census lists which scene uses which pose), green / missing with links; the scene rip refused until all are green | next |
+| M2b | Igros citadel (01c, events 0x1C/0x1D, map 9, view 2), once its three gates are green: the scene extractor's first piece, a generator in `from-iso` reading the committed record. Beats from the PS1 film (M2a's actors at each line: tiles, facings, poses; speakers and their portraits; text from the disc) on the ripped view (M2c's picture; `ffs3`'s falls), played by `fftscn_pc` so the timeline gets its TI side. Needs Algus, Zalbag, Alma and Teta ripped and approved in the Sprite Studio, with their portraits (none on the TI yet) | after M2g |
 | M3 | 3DS sub-menu "Studio scènes" beside "Studio cartes" (PS1 top, TI bottom, L/R line by line, timeline scrub, notes, sync with the web client). `tds.py` and the 3DS menu are shared with the sprite Studio session: separate sub-menu, coordinated edits | planned |
 | M4 | The automaton of STUDIO_PLAN section 7: per anchor, speaker and text equal, the same actors, tiles and facings through the documented world-to-screen convention; a failure names the anchor and the field; the reel; the regression check of an approved scene | planned |
 | M5 | Editing in the Studio: beat timing, pan, actor positions as decisions with apply/undo; opens the scene format benchmark (B0 / B1 / A / C, SCENE_FORMAT_AUDIT) | planned |
@@ -111,8 +131,9 @@ frame's x and width are on byte columns, so a decided x is rounded down to a mul
 The canvas grows past the chapel's 212 rows when the trimmed map needs it. `fft-scenes rip S`
 writes `x/studio/scenes/S/rip/scene-picture.bin` and, for a scene the TI ships
 (`TI_SCENES[...]['picture']`), compares it with the shipped file: exit 1 if it differs.
-`opening_assets.py` still builds `ffoch` with its own copy of the recipe; the round-trip is
-what keeps the two equal.
+`opening_assets.py` builds `ffoch` from 001's record through the same recipe, so the rip and
+the shipped file cannot drift. The rip's measures stay in `x/` (`rip/report.json`): a record
+holds decisions only, so a committed one does not change when the Studio rips.
 
 ## Limits now
 
