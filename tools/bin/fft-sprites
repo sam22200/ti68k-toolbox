@@ -4,7 +4,9 @@ The user's side is the web client (`fft-sprites serve`, port 8096); both read an
 records (games/fft/manifest/sprites/PERSON.json) and log every change to
 games/fft/x/sprite-studio/events.jsonl.
 
-  fft-sprites serve [--port 8096]          the server and web client, on the LAN
+  fft-sprites serve [--port 8096] [--3ds [--host IP:8089]]   the server and web client, on the LAN;
+                                           --3ds: the two-way sync with the 3DS's Studio sprites too
+  fft-sprites sync [--host IP:8089] [--once]   that sync alone (sprite_tds.py)
   fft-sprites characters [--all]           every character: chapters, sheet, verdicts, open notes
   fft-sprites show PERSON                  budget, then every pose: category, scenes, actions, bytes, nearest
   fft-sprites anims PERSON                 its animations: id, name, poses, battle uses, scenes
@@ -32,6 +34,8 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
     s = sub.add_parser('serve'); s.add_argument('--port', type=int, default=8096)
+    s.add_argument('--3ds', dest='tds', action='store_true'); s.add_argument('--host')
+    s = sub.add_parser('sync'); s.add_argument('--host'); s.add_argument('--once', action='store_true')
     s = sub.add_parser('characters'); s.add_argument('--all', action='store_true')
     for c in ('show', 'anims'):
         sub.add_parser(c).add_argument('person')
@@ -52,7 +56,13 @@ def main():
 
     if a.cmd == 'serve':
         import sprite_server
-        sprite_server.serve(a.port)
+        sprite_server.serve(a.port, tds_host=(a.host or '') if a.tds else None)
+    elif a.cmd == 'sync':
+        import sprite_tds
+        if a.once:
+            print(json.dumps(sprite_tds.sync_once(a.host), indent=1))
+        else:
+            sprite_tds.sync(a.host)
     elif a.cmd == 'characters':
         for p in ss.catalogue():
             if a.all or p['named']:

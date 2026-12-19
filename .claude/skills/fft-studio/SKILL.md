@@ -18,7 +18,7 @@ are interchangeable (what one does, the others see):
   above the four TI ones. A click on a view pins a note, a stroke around something
   outlines a zone, "✎ Note générale" is about the whole map (typed or dictated: the mic
   needs https or localhost).
-- **the user on the 3DS**: ti3ds's "Studio cartes" mode, PS1 on the top screen and TI on
+- **the user on the 3DS**: ti3ds's Studios command, then "Cartes", PS1 on the top screen and TI on
   the bottom one (`tools/ti3ds/src/studio_3ds.inc`; below).
 - **Claude**: `tools/bin/fft-studio`, on the same records and functions
   (`games/fft/studio/mapstudio.py`). Nothing exists only in a client.
