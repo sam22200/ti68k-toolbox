@@ -432,12 +432,14 @@ static void draw_keyboard(void)
 /* ================= tabs, panels ================= */
 static const char *tabs[] = { "Clavier", "Commandes", "Fichiers", "Options" };
 static int tab;
-enum { P_NONE, P_PAIR, P_LOG, P_BUG, P_ANNOT, P_VERIFY, P_STUDIO };
+enum { P_NONE, P_PAIR, P_LOG, P_BUG, P_ANNOT, P_VERIFY, P_STUDIO, P_EFX };   /* P_EFX: the Effects Studio (studio_efx.inc) */
 static int panel;
 static void studio_draw_bottom(void);         /* the FFT map Studio (studio_3ds.inc) */
 static void studio_dictated(const char *t);
 static void studio_open(void);
 static void studio_open_menu(void);
+static void efx_open(void);                     /* the FFT Effects Studio (studio_efx.inc) */
+static void efx_draw_bottom(void);
 
 #define MAXF 64
 static char files[MAXF][96];
@@ -506,9 +508,10 @@ static const Cmd commands[] = {
     { "Sauver (rapide)", I_SAVE }, { "Charger (rapide)", I_LOAD }, { "Capture d'écran", I_CAMERA },
     { "Signaler un bug", I_BUG }, { "Correctifs", I_CHECK }, { "Pause / reprendre", I_PAUSE },
     { "Vitesse ×1 ×2 ×4", I_SPEED }, { "Reset calculatrice", I_RESET }, { "HOME + CLEAR", I_HOME }, { "Journal", I_LOG },
-    { "Quitter", I_POWER }, { "Studio cartes", I_FILE },
+    { "Quitter", I_POWER }, { "Studio cartes", I_FILE }, { "Studio effets", I_FILE },
 };
-#define NCMDS 12
+#define NCMDS 13
+#define CMD_PITCH 27                                /* seven rows of two fit above the status bar (14 commands) */
 
 /* ================= bug reporter state ================= */
 static Bug bug;
@@ -1299,22 +1302,23 @@ static void draw_bottom(void)
     else if (panel == P_LOG) draw_log_panel();
     else if (panel == P_VERIFY) draw_verify_panel();
     else if (panel == P_STUDIO) { studio_draw_bottom(); return; }
+    else if (panel == P_EFX) { efx_draw_bottom(); return; }
     else {
         draw_tabs();
         if (tab == 0) draw_keyboard();
         else if (tab == 1) {
             for (i = 0; i < NCMDS; i++) {
-                int x = 4 + (i % 2) * 158, y = 31 + (i / 2) * 31;
+                int x = 4 + (i % 2) * 158, y = 31 + (i / 2) * CMD_PITCH;
                 u16 ic = i == 3 ? C_DANGER : i == 4 ? C_OK : i == 10 ? C_MUTED : C_ACCENT2;
-                round_border(x, y, 154, 28, 8, C_SURF, C_BORDER);
-                round_rect(x + 5, y + 3, 22, 22, 6, C_SURF2);
-                icon(commands[i].icon, x + 8, y + 6, ic, C_SURF2);
-                text(&font_bold, x + 34, y + 5, commands[i].label, C_TXT);
+                round_border(x, y, 154, 25, 8, C_SURF, C_BORDER);
+                round_rect(x + 5, y + 2, 21, 21, 6, C_SURF2);
+                icon(commands[i].icon, x + 8, y + 4, ic, C_SURF2);
+                text(&font_bold, x + 34, y + 3, commands[i].label, C_TXT);
                 if (i == 4 && vtodo) {                 /* fixes waiting for the tester */
                     char n[8];
                     snprintf(n, sizeof n, "%d", vtodo);
-                    round_rect(x + 154 - 8 - text_w(&font_small, n) - 10, y + 7, text_w(&font_small, n) + 10, 15, 7, C_WARN);
-                    text(&font_small, x + 154 - 8 - text_w(&font_small, n) - 5, y + 8, n, C_INK);
+                    round_rect(x + 154 - 8 - text_w(&font_small, n) - 10, y + 5, text_w(&font_small, n) + 10, 15, 7, C_WARN);
+                    text(&font_small, x + 154 - 8 - text_w(&font_small, n) - 5, y + 6, n, C_INK);
                 }
             }
         } else if (tab == 2) {
@@ -1600,6 +1604,7 @@ static void command(int i)
     case 9: panel = P_LOG; bot_dirty = 1; break;
     case 10: quit = 1; break;
     case 11: studio_open_menu(); break;
+    case 12: efx_open(); break;
     }
 }
 
@@ -1766,11 +1771,13 @@ static int fl_service(void)
 }
 
 #include "studio_3ds.inc"
+#include "studio_efx.inc"
 
 static void touch_panel(int x, int y, int down_edge)
 {
     if (panel == P_ANNOT) { touch_annot(x, y, down_edge); return; }
     if (panel == P_STUDIO) { studio_touch(x, y, down_edge); return; }
+    if (panel == P_EFX) { efx_touch(x, y, down_edge); return; }
     if (!down_edge) return;
     if (panel == P_VERIFY) touch_verify(x, y);
     else if (panel == P_BUG) {
@@ -1816,7 +1823,7 @@ static void touch(int x, int y, int down_edge)
     }
     if (!down_edge) return;
     if (tab == 1) {
-        i = (y - 31) / 31 * 2 + (x >= 160);
+        i = (y - 31) / CMD_PITCH * 2 + (x >= 160);
         if (y >= 31 && i >= 0 && i < NCMDS) command(i);
     } else if (tab == 2) {
         if (y >= 196 && y < 220) {
@@ -1982,6 +1989,10 @@ int main(void)
         if (panel == P_STUDIO) {                   /* the Studio owns the buttons, the circle pad too */
             studio_keys(down, held);
             down &= ~(u32)(KEY_CPAD_UP | KEY_CPAD_DOWN | KEY_CPAD_LEFT | KEY_CPAD_RIGHT);
+        } else if (panel == P_EFX) {               /* the Effects Studio too */
+            efx_keys(down, held);
+            down &= ~(u32)(KEY_CPAD_UP | KEY_CPAD_DOWN | KEY_CPAD_LEFT | KEY_CPAD_RIGHT);
+            efx_tick();
         }
         /* the calculator only for one-off actions: never wait for a frame on the plain path */
         locked = (down & (KEY_CPAD_UP | KEY_CPAD_DOWN | KEY_CPAD_LEFT | KEY_CPAD_RIGHT | KEY_TOUCH)) || panel
@@ -2044,6 +2055,9 @@ int main(void)
         fb = (u16 *)gfxGetFramebuffer(GFX_TOP, GFX_LEFT, NULL, NULL);
         if (panel == P_STUDIO) {
             if (st_dirty_top) { studio_draw_top(); st_dirty_top = 0; }
+            memcpy(fb, studio_top, sizeof studio_top);
+        } else if (panel == P_EFX) {
+            if (efx_dirty_top) { efx_draw_top(); efx_dirty_top = 0; }
             memcpy(fb, studio_top, sizeof studio_top);
         } else memcpy(fb, top_img, sizeof top_img);
         if (session_recording() && !session_rec_autostopped()) rec_badge(fb);
