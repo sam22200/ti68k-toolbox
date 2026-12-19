@@ -42,6 +42,7 @@ golden-refresh:
 .PHONY: studio-test studio-check lookkit-test
 studio-test:
 	$(PY) studio/test_mapstudio.py
+	$(PY) studio/test_scenes.py
 # the look computed by the web page and the 3DS = the PC's, pixel for pixel (~7 s warm, node + gcc)
 lookkit-test:
 	$(PY) studio/test_lookkit.py

@@ -1,0 +1,565 @@
+"""The Scene Studio (studio/SCENE_STUDIO.md): story scenes reviewed the way the map Studio
+reviews battle maps. One scene = one scenario of the original (census `scenes`: its events and
+its map). Three things per scene:
+
+1. The map step: the scene map's four views, PS1 reconstruction beside the TI C2 look, the
+   one view to rip chosen (decision `view`), the source's useless surroundings trimmed
+   (`trim`: the camera-side walls, everything above a height; extract.trimmed) and the TI
+   window placed on it (`frame`); `rip` builds that one view's picture and measures it.
+2. The two films: the PS1 original run headless from cold boot straight into the scenario
+   (psxrun's pinned core, the oracle's jump: CURRENT_EVENT = scenario - 1, NEXT_SCENARIO = 1),
+   CIRCLE pressed every 0.5 s while a message box is open; the TI scene player (fftscn_pc,
+   the shipped scene set) run headless with ENTER every 0.5 s while a line is open. Each
+   side records its frames and when each dialogue line opens.
+3. The timeline: the lines matched by (event, message) are the anchors; between anchors the
+   TI time follows the PS1 time linearly. Notes are pinned to a moment and a side.
+
+Records: games/fft/manifest/scenes/SSS.json (FFT_STUDIO_SCENE_1; decisions as the map
+Studio's: the user's approved, Claude's proposed), films and rips under x/studio/scenes/SSS/
+(local: disc-derived, never committed), every change in x/studio/scenes/events.jsonl.
+"""
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+import numpy as np
+
+FFT = Path(__file__).resolve().parents[1]
+ROOT = FFT.parents[1]
+sys.path.insert(0, str(FFT / 'tools'))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+RECORDS = FFT / 'manifest/scenes'
+WORK = FFT / 'x/studio/scenes'
+if os.environ.get('FFT_STUDIO_SANDBOX'):           # QA: never the real records
+    RECORDS = Path(os.environ['FFT_STUDIO_SANDBOX']) / 'scenes'
+    WORK = Path(os.environ['FFT_STUDIO_SANDBOX']) / 'scene-work'
+EVENTS = WORK / 'events.jsonl'
+SCHEMA = 'FFT_STUDIO_SCENE_1'
+PORT = 8093                       # the map Studio is 8091
+GREYS = np.array([255, 170, 85, 0], np.uint8)
+
+PS1_STEP = 2                      # a PS1 picture kept every 2 frames: 30 a second
+PS1_HOLD = 30                     # 0.5 s at 60 Hz between two CIRCLE presses
+TI_HZ = 32                        # rt.h: 256 / RT_FRAME_TICKS (8)
+TI_HOLD = 16                      # 0.5 s on the TI
+WINDOWS, WINDOW_SIZE = 0x8016e43c, 0x118     # g_battle_menu_window_buffers[6] (fft_decomp menu.h)
+
+# The scenes the TI already plays: the scene set and how the PC player is started. A scene
+# not listed has no TI side yet (its beats come from the scene extractor, SCENE_STUDIO.md M2).
+TI_SCENES = {
+    '001': dict(program='fftscn_pc', scenario=0, beats='opening/data/story.json',
+                note='ffs0: the chapel, opening_assets.py (shipped)'),
+}
+# What is already decided for a scene the TI ships: its map step as the hand-made version did it
+SEEDS = {
+    '001': dict(view=2, trim=dict(view=2, walls=2, hmax=9),
+                note='the shipped chapel (opening_assets.map_assets): view 2, the camera-side '
+                     'walls cut on two tiles, nothing above height 9'),
+}
+
+_lock = threading.RLock()
+_render = threading.Lock()
+
+
+def now():
+    return time.strftime('%Y-%m-%dT%H:%M:%S')
+
+
+def event(kind, **fields):
+    WORK.mkdir(parents=True, exist_ok=True)
+    with open(EVENTS, 'a') as f:
+        f.write(json.dumps(dict(at=now(), kind=kind, **fields), ensure_ascii=False) + '\n')
+
+
+def stamp():
+    try:
+        return EVENTS.stat().st_size
+    except FileNotFoundError:
+        return 0
+
+
+# ---------------------------------------------------------------- the catalogue
+
+def catalogue():
+    """Every scene of the census (chapters I-IV): scenario, events, map, what exists."""
+    out = []
+    for n in range(1, 5):
+        p = FFT / ('campaign/census/chapter-%02d.json' % n)
+        if not p.exists():
+            continue
+        for s in json.loads(p.read_text())['scenes']:
+            sid = s['scenario'].lower()
+            out.append(dict(scene=sid, chapter=n, scenario=int(sid, 16),
+                            events=[int(e, 16) for e in s['events']], map=s['map'], name=s['map_name'],
+                            trigger=s.get('trigger', {}).get('kind'), ti=sid in TI_SCENES,
+                            ps1=(WORK / sid / 'ps1/track.json').exists(),
+                            film=(WORK / sid / 'ti/track.json').exists(),
+                            record=(RECORDS / ('%s.json' % sid)).exists()))
+    return out
+
+
+def scene(sid):
+    sid = sid.lower().zfill(3)
+    for s in catalogue():
+        if s['scene'] == sid:
+            return s
+    raise KeyError('no scene %s in the census' % sid)
+
+
+# ---------------------------------------------------------------- the record
+
+def record_path(sid):
+    return RECORDS / ('%s.json' % sid)
+
+
+def seed(sid):
+    s = scene(sid)
+    known = SEEDS.get(sid, {})
+    art = dict(state='approved', author='shipped' if known else 'default', at=now(),
+               note=known.get('note', 'default: a first guess, to choose in the map step'))
+    view = known.get('view', 2)
+    return dict(schema=SCHEMA, scene=sid, scenario=s['scenario'], events=s['events'], map=s['map'],
+                name=s['name'], created=now(), notes=[],
+                decisions=dict(view=dict(value=view, **art),
+                               trim=dict(value=known.get('trim'), **art),
+                               frame=dict(value=known.get('frame'), **art)))
+
+
+def record(sid):
+    p = record_path(sid)
+    return json.loads(p.read_text()) if p.exists() else seed(sid)
+
+
+def save(rec):
+    RECORDS.mkdir(parents=True, exist_ok=True)
+    p = record_path(rec['scene'])
+    tmp = p.with_suffix('.tmp')
+    tmp.write_text(json.dumps(rec, indent=1, ensure_ascii=False) + '\n')
+    tmp.replace(p)
+
+
+def value(sid, key):
+    """The decision in force: a proposal leaves the previous value in force."""
+    d = record(sid)['decisions'][key]
+    if d.get('state') == 'proposed':
+        return (d.get('previous') or {}).get('value')
+    return d.get('value')
+
+
+def _valid(key, v):
+    if key == 'view':
+        if v not in (0, 1, 2, 3):
+            raise ValueError('view: 0..3')
+    elif key == 'trim':
+        if v is not None:
+            v = dict(view=int(v.get('view', 0)), walls=int(v.get('walls', 0)),
+                     hmax=None if v.get('hmax') in (None, '') else int(v['hmax']))
+            if not 0 <= v['walls'] <= 8:
+                raise ValueError('trim.walls: 0..8 tiles')
+    elif key == 'frame':
+        if v is not None:
+            v = dict(x=int(v['x']), y=int(v['y']), w=int(v.get('w', 160)))
+            if v['w'] not in (160, 224):
+                raise ValueError('frame.w: 160 (fixed) or 224 (64 px of pan, as the chapel)')
+    else:
+        raise ValueError('unknown decision %r (view, trim, frame)' % key)
+    return v
+
+
+def decide(sid, key, v, author='user', note='', state=None):
+    """The user's decisions land approved, Claude's proposed (the map Studio's rule)."""
+    v = _valid(key, v)
+    with _lock:
+        rec = record(sid)
+        cur = rec['decisions'].get(key, {})
+        if cur.get('state') == 'locked' and author != 'user':
+            raise ValueError('%s is locked by the user' % key)
+        prev = {k: cur.get(k) for k in ('value', 'state', 'author', 'at', 'note')}
+        rec['decisions'][key] = dict(value=v, state=state or ('approved' if author == 'user' else 'proposed'),
+                                     author=author, at=now(), note=note, previous=prev)
+        if key == 'view':                 # the trim follows the view it is measured on
+            t = rec['decisions'].get('trim', {}).get('value')
+            if t:
+                rec['decisions']['trim']['value'] = dict(t, view=v)
+        save(rec)
+    event('decision', scene=sid, key=key, value=v, author=author)
+    return rec['decisions'][key]
+
+
+def set_state(sid, key, state, author='user'):
+    with _lock:
+        rec = record(sid)
+        d = rec['decisions'][key]
+        if state == 'rejected':
+            prev = d.get('previous') or {}
+            rec['decisions'][key] = dict(value=prev.get('value'), state=prev.get('state') or 'approved',
+                                         author=prev.get('author'), at=now(), note=prev.get('note') or '')
+        else:
+            d.update(state=state, at=now())
+        save(rec)
+    event('decision-state', scene=sid, key=key, state=state, author=author)
+
+
+# ---------------------------------------------------------------- notes on the timeline
+
+SIDES = ('ps1', 'ti', 'both', 'map')
+
+
+def annotate(sid, text, t=None, side='both', author='user', x=None, y=None, line=None):
+    """A note at moment t (a PS1 picture index of the timeline) on one side, or on the map
+    step (side 'map', x y on the chosen view)."""
+    if side not in SIDES:
+        raise ValueError('side: one of %s' % (SIDES,))
+    with _lock:
+        rec = record(sid)
+        n = 1 + max([a['id'] for a in rec['notes']] or [0])
+        note = dict(id=n, t=t, side=side, x=x, y=y, line=line, text=text, author=author, at=now(),
+                    state='open' if author == 'user' else 'answered', replies=[])
+        rec['notes'].append(note)
+        save(rec)
+    event('note', scene=sid, id=n, side=side, t=t, author=author)
+    return note
+
+
+def reply(sid, n, text, author='claude', state=None):
+    with _lock:
+        rec = record(sid)
+        note = next(a for a in rec['notes'] if a['id'] == n)
+        if text:
+            note['replies'].append(dict(author=author, text=text, at=now()))
+        note['state'] = state or ('answered' if author != 'user' else 'open')
+        save(rec)
+    event('reply', scene=sid, id=n, author=author, state=note['state'])
+    return note
+
+
+def open_notes(sid=None):
+    out = []
+    for s in catalogue():
+        if (sid and s['scene'] != sid) or not s['record']:
+            continue
+        out += [dict(n, scene=s['scene']) for n in record(s['scene'])['notes'] if n['state'] == 'open']
+    return out
+
+
+# ---------------------------------------------------------------- the PS1 film
+
+def disc_path():
+    import mapstudio as ms
+    return ms.DISC
+
+
+_evt = None
+
+
+def line_text(event_id, mid):
+    """(speaker, text) of message mid of event event_id, read from the disc's event text."""
+    global _evt
+    import extract
+    import story_text
+    if _evt is None:
+        d, files = extract.disc_files(disc_path())
+        _evt = d.read(*files['EVENT/TEST.EVT'])
+    try:
+        return story_text.message(_evt, event_id, mid)
+    except Exception as e:                       # a glyph the decoder does not know yet
+        return '', '(texte illisible : %s)' % e
+
+
+def record_ps1(sid, limit=40000, log=print):
+    """The original, headless: cold boot, straight into the scenario, CIRCLE every 0.5 s while
+    a message box is open, until the game leaves the scene's events. Pictures every PS1_STEP
+    frames (JPEG) and track.json: the lines with the picture where each opens, the presses."""
+    import oracle
+    s = scene(sid)
+    out = WORK / sid / 'ps1'
+    shutil.rmtree(out, ignore_errors=True)
+    (out / 'frames').mkdir(parents=True)
+    p = oracle.PSX(disc_path())
+    t0 = time.time()
+    target = s['scenario']
+    st = dict(done=False)
+
+    class Loaded(Exception):
+        pass
+
+    def press(f):
+        if f > 300 and f % 60 < 4:
+            return oracle.key('START') if (f // 60) % 3 == 0 else oracle.key('CIRCLE')
+        return 0
+
+    def hook(q, f):
+        if f > 2000:
+            if oracle.var(q, oracle.EVENT) in (0, target - 1):
+                q.write(oracle.VARS + 4 * oracle.EVENT, target - 1, 4)
+                q.write(oracle.VARS + 4 * oracle.NEXT, 1, 4)
+            else:
+                raise Loaded()
+    try:
+        oracle.run(p, 20000, press, hook)
+        raise RuntimeError('scenario %s never loaded' % sid)
+    except Loaded:
+        pass
+    log('ps1 %s: scenario loaded in %.1f s' % (sid, time.time() - t0))
+    p.save(str(out / 'start.state'))
+    lines, presses, active, since, n = [], [], set(), 0, 0
+    events = set(s['events'])
+    entered = False
+    for f in range(limit):
+        now_ = set()
+        for w in range(6):
+            b = WINDOWS + w * WINDOW_SIZE
+            if p.read(b, 4, True) == 1:
+                mid = p.read(b + 8, 4, True)
+                if mid >= 0:
+                    now_.add((oracle.var(p, oracle.EVENT), mid))
+        for key in sorted(now_ - active):
+            speaker, text = line_text(*key)
+            lines.append(dict(i=n, f=f, event=key[0], message=key[1], speaker=speaker, text=text))
+        since = 0 if now_ != active else since + 1
+        active = now_
+        down = bool(active) and since >= PS1_HOLD and (since - PS1_HOLD) % PS1_HOLD < 4
+        if down and (since - PS1_HOLD) % PS1_HOLD == 0:
+            presses.append(n)
+        p.pressed = oracle.key('CIRCLE') if down else 0
+        p.run()
+        if f % PS1_STEP == 0:
+            p.image().save(out / 'frames' / ('%05d.jpg' % n), quality=88)
+            n += 1
+        ev = oracle.var(p, oracle.EVENT)
+        entered |= ev in events
+        if entered and ev not in events:
+            break
+    track = dict(side='ps1', fps=60 / PS1_STEP, n=n, frames=f + 1, width=256, height=240, lines=lines,
+                 presses=presses, hold_s=PS1_HOLD / 60, made=now(), seconds=round(time.time() - t0, 1))
+    (out / 'track.json').write_text(json.dumps(track, indent=1, ensure_ascii=False) + '\n')
+    event('ps1-recorded', scene=sid, pictures=n, lines=len(lines))
+    log('ps1 %s: %d frames, %d lines, %.1f s' % (sid, f + 1, len(lines), time.time() - t0))
+    return track
+
+
+# ---------------------------------------------------------------- the TI film
+
+def _ti_run(prog, data, scenario, keys, frames, film=None):
+    kf = data.parent / 'keys.txt'
+    kf.write_text(''.join('%d ENTER\n%d\n' % (k, k + 2) for k in keys) or '0\n')
+    cmd = [str(prog), '--scenario', str(scenario), '--headless', '--keys', str(kf), '--frames', str(frames)]
+    if film:
+        cmd += ['--film', str(film)]
+    r = subprocess.run(cmd, cwd=data, env=dict(os.environ, TILOG='1'), capture_output=True, text=True, timeout=120)
+    opens, done = [], False
+    for ln in r.stderr.splitlines():
+        m = re.match(r'tilog: dlg (\d+) (\d+) ([^|]*)\|(.*)', ln)
+        if m:
+            opens.append(dict(f=int(m[1]), beat=int(m[2]), speaker=m[3], text=m[4]))
+        done |= 'scene done' in ln or 'scene skipped' in ln
+    return opens, done
+
+
+def film_ti(sid, limit=20000, log=print):
+    """The TI scene player on the PC (the shipped scene set, the same code as the calculator's
+    fftscn), headless, ENTER pressed every 0.5 s while a line is open: the presses are found a
+    run at a time (a run is ~0.1 s), then one run films every frame (rt_sdl --film)."""
+    if sid not in TI_SCENES:
+        raise ValueError('scene %s has no TI side yet (SCENE_STUDIO.md: the scene extractor, M2)' % sid)
+    cfg = TI_SCENES[sid]
+    t0 = time.time()
+    subprocess.run(['make', '-s', '-C', str(FFT / 'campaign'), cfg['program']], check=True,
+                   capture_output=True)
+    prog = FFT / 'campaign' / cfg['program']
+    out = WORK / sid / 'ti'
+    shutil.rmtree(out, ignore_errors=True)
+    data = out / 'data'
+    data.mkdir(parents=True)
+    for folder in (FFT / 'opening/data', FFT / 'campaign/data'):
+        for f in folder.glob('*.bin'):
+            if not (data / f.name).exists():
+                (data / f.name).symlink_to(f)
+    keys, runs = [], 0
+    while True:
+        opens, done = _ti_run(prog, data, cfg['scenario'], keys, limit)
+        runs += 1
+        if done or not opens or runs > 400:
+            break
+        last = opens[-1]['f']
+        after = [k for k in keys if k > last]
+        if len(after) >= 8:                  # a line that no press closes: stop there
+            break
+        keys.append(last + TI_HOLD * (len(after) + 1))
+    film = out / 'film.raw'
+    opens, done = _ti_run(prog, data, cfg['scenario'], keys, limit, film)
+    raw = np.fromfile(film, np.uint8).reshape(-1, 100, 40)
+    (out / 'frames').mkdir()
+    from PIL import Image
+    px = np.stack([(raw >> s) & 3 for s in (6, 4, 2, 0)], -1).reshape(-1, 100, 160)
+    for i, fr in enumerate(px):
+        Image.fromarray(GREYS[fr]).save(out / 'frames' / ('%05d.png' % i), optimize=True)
+    film.unlink()
+    beats = json.loads((FFT / cfg['beats']).read_text()) if cfg.get('beats') else []
+    lines = []
+    for o in opens:
+        b = beats[o['beat']] if o['beat'] < len(beats) else {}
+        lines.append(dict(i=o['f'], f=o['f'], beat=o['beat'], event=b.get('event'), message=b.get('message'),
+                          speaker=o['speaker'], text=o['text']))
+    track = dict(side='ti', fps=TI_HZ, n=len(px), frames=len(px), width=160, height=100, lines=lines,
+                 presses=keys, hold_s=TI_HOLD / TI_HZ, done=done, runs=runs, made=now(),
+                 seconds=round(time.time() - t0, 1), source=cfg['note'])
+    (out / 'track.json').write_text(json.dumps(track, indent=1, ensure_ascii=False) + '\n')
+    shutil.rmtree(data)
+    (out / 'keys.txt').unlink(missing_ok=True)
+    event('ti-filmed', scene=sid, frames=len(px), lines=len(lines))
+    log('ti %s: %d frames, %d lines, %d runs, %.1f s' % (sid, len(px), len(lines), runs, time.time() - t0))
+    return track
+
+
+def track(sid, side):
+    p = WORK / sid / side / 'track.json'
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+def frame_path(sid, side, i):
+    return WORK / sid / side / 'frames' / ('%05d.%s' % (i, 'jpg' if side == 'ps1' else 'png'))
+
+
+# ---------------------------------------------------------------- the timeline
+
+def timeline(sid):
+    """The PS1 film is the clock (the original's own pacing); the TI follows it, anchored at
+    each line both sides open (same event and message), linear in between."""
+    a, b = track(sid, 'ps1'), track(sid, 'ti')
+    out = dict(ps1=a and {k: a[k] for k in ('n', 'fps', 'width', 'height', 'presses', 'hold_s')},
+               ti=b and {k: b[k] for k in ('n', 'fps', 'width', 'height', 'presses', 'hold_s')},
+               lines=[], anchors=[])
+    if not a:
+        return out
+    tl = {(x['event'], x['message']): x for x in (b['lines'] if b else []) if x.get('event') is not None}
+    used = set()
+    for x in a['lines']:
+        k = (x['event'], x['message'])
+        y = tl.get(k)
+        row = dict(ps1=x['i'], event=x['event'], message=x['message'], speaker=x['speaker'], text=x['text'],
+                   ti=y['i'] if y else None, ti_speaker=y['speaker'] if y else None, ti_text=y['text'] if y else None)
+        out['lines'].append(row)
+        if y and k not in used and (not out['anchors'] or y['i'] > out['anchors'][-1][1]):
+            out['anchors'].append([x['i'], y['i']])
+            used.add(k)
+    out['ti_only'] = [dict(ti=y['i'], speaker=y['speaker'], text=y['text']) for k, y in tl.items() if k not in used]
+    if b:   # the ends: before the first line and after the last, each side's own length
+        first = out['anchors'][0] if out['anchors'] else [0, 0]
+        lead = max(0, first[1] - round(first[0] * b['fps'] / a['fps']))
+        out['anchors'] = [[0, lead]] + out['anchors'] + [[a['n'] - 1, b['n'] - 1]]
+    return out
+
+
+def ti_at(tl, i):
+    """The TI frame shown at PS1 picture i (the same rule as the web client)."""
+    an = tl['anchors']
+    for (p0, t0), (p1, t1) in zip(an, an[1:]):
+        if p0 <= i <= p1:
+            return round(t0 + (t1 - t0) * (i - p0) / max(1, p1 - p0))
+    return an[-1][1] if an else 0
+
+
+# ---------------------------------------------------------------- the map step
+
+def _with_trim(m, trim, fn):
+    import extract
+    with _render:
+        saved = extract.OVERRIDE.get((m, 'trim'), '<none>')
+        extract.OVERRIDE[(m, 'trim')] = trim
+        try:
+            return fn()
+        finally:
+            if saved == '<none>':
+                extract.OVERRIDE.pop((m, 'trim'), None)
+            else:
+                extract.OVERRIDE[(m, 'trim')] = saved
+
+
+def view_picture(sid, kind, rot, trim='record'):
+    """One view of the scene map, kind 'ps1' (reconstruction, unlit) or 'ti' (the map record's
+    look, C2 by default), under the scene's trim (or the one given, to preview it)."""
+    import look
+    import mapstudio as ms
+    m = scene(sid)['map']
+    if trim == 'record':
+        trim = value(sid, 'trim')
+    if trim:
+        trim = dict(trim, view=rot)
+
+    def make():
+        # the whole canvas: a battle view is cut to SC_HMAX rows (look.window), a scene's
+        # 100-row TI frame is its own window
+        src = ms.source_view(m, rot)
+        if kind == 'ps1':
+            img = src['rgb'].copy()
+            img[~src['cover']] = 255
+            return img
+        return GREYS[look.grey(m, rot, look.normal(ms.decision(m, 'look')))[0]]
+    return _with_trim(m, trim, make)
+
+
+def default_frame(sid):
+    """The window a scene opens on: 160 x 100, centred on the trimmed view's terrain."""
+    pic = view_picture(sid, 'ti', value(sid, 'view'))
+    ys, xs = np.nonzero(pic < 255)
+    if not len(xs):
+        return dict(x=80, y=0, w=160)
+    cx, cy = (xs.min() + xs.max()) // 2, (ys.min() + ys.max()) // 2
+    return dict(x=int(np.clip(cx - 80, 0, pic.shape[1] - 160)), y=int(np.clip(cy - 50, 0, pic.shape[0] - 100)), w=160)
+
+
+def frame_value(sid):
+    return value(sid, 'frame') or default_frame(sid)
+
+
+def rip(sid, log=print):
+    """The scene map ripped for its one view: the trimmed TI picture cut to the frame, its two
+    colour planes ZX0-packed as the scene player stores a picture (measured, not estimated).
+    The depth layers that hide actors behind pillars come with the scene round-trip (M2)."""
+    import extract
+    from PIL import Image
+    rot = value(sid, 'view')
+    fr = frame_value(sid)
+    pic = view_picture(sid, 'ti', rot)
+    h, w = pic.shape
+    big = np.full((max(h, fr['y'] + 100), max(w, fr['x'] + fr['w'])), 255, np.uint8)
+    big[:h, :w] = pic
+    cut = big[fr['y']:fr['y'] + 100, max(0, fr['x']):fr['x'] + fr['w']]
+    level = np.searchsorted(-GREYS.astype(int), -cut.astype(int))   # 255 -> 0 ... 0 -> 3
+    planes = np.concatenate([np.packbits(level & 1, axis=1), np.packbits(level >> 1, axis=1)])
+    packed = extract.zx0pack.pack(planes.tobytes())
+    out = WORK / sid / 'rip'
+    out.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(cut).save(out / 'picture.png')
+    Image.fromarray(pic).save(out / 'view.png')
+    trim = value(sid, 'trim')
+    full = view_picture(sid, 'ti', rot, trim=None)
+    rep = dict(view=rot, frame=fr, trim=trim, raw=len(planes.tobytes()), zx0=len(packed),
+               ink=int((cut < 255).sum()), trimmed_pixels=int(((full < 255) & (pic == 255)).sum()),
+               made=now(), note='colour planes only; depth layers come with the round-trip (M2)')
+    (out / 'report.json').write_text(json.dumps(rep, indent=1) + '\n')
+    with _lock:
+        rec = record(sid)
+        rec['rip'] = rep
+        save(rec)
+    event('rip', scene=sid, view=rot, zx0=len(packed))
+    log('rip %s: view %d, %dx100 at (%d,%d), %d bytes ZX0 (raw %d)' % (sid, rot, fr['w'], fr['x'], fr['y'],
+                                                                       len(packed), rep['raw']))
+    return rep
+
+
+def png(arr):
+    import io
+    from PIL import Image
+    b = io.BytesIO()
+    Image.fromarray(arr).save(b, 'PNG')
+    return b.getvalue()

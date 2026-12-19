@@ -85,6 +85,10 @@ static void opening_layout(void)
     }
     W->dialog_n=row;W->dialog_w=maxw+8;W->dialog_h=6+7*row;
     W->dialog_next=(u8)at;W->dialog_key=st.open_beat;W->dialog_white=st.open_white;
+#if !defined(__m68k__) && defined(TILOG_H)
+    // the Scene Studio's TI timeline (studio/scenes.py): when each line opens, PC only
+    tilog("dlg %u %u %s|%s",(unsigned)rt_frame,(unsigned)st.open_beat,opening_speaker(),s);
+#endif
     ZE(23);
 }
 
