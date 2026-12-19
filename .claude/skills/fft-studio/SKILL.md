@@ -129,6 +129,7 @@ Livrer (`trial`, `ship`, `unship`) in `references/trial-and-ship.md`; every look
 | the catalogue's files (`catalog.json`, `notes.json`, `progress.json`) and filters | `references/catalogue.md` |
 | how a look is computed (the kit), every knob (outline, colour, matter, under, relight, master view, per-view lighting, crisp, light, seams, features, elements, volumes, fold), auto lighting, centring, still water | `references/look-knobs.md` |
 | the plan behind the Studio (phases, try-in-game, the scene automaton, the ledger) | `games/fft/STUDIO_PLAN.md`, sections 4-6 and P2 |
+| story scenes and scene-only maps: the Scene Studio (`fft-scenes`, port 8093: one view ripped and trimmed, PS1 film vs TI film on one timeline, notes) | `games/fft/studio/SCENE_STUDIO.md` |
 
 ## The 3DS client
 
