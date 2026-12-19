@@ -582,7 +582,7 @@ static void spr_touch(int x, int y, int down_edge)
 
 static const char *const HUB_NAMES[4] = { "Cartes", "Effets", "Sprites", "Scènes" };
 static const char *const HUB_SUBS[4] = { "les cartes de combat", "les effets de combat", "les personnages et leurs poses",
-                                         "bientôt" };
+                                         "cinématiques et dialogues" };
 
 static void hub_draw_bottom(void)
 {
@@ -590,9 +590,9 @@ static void hub_draw_bottom(void)
     header("Studios", C_ACCENT);
     for (i = 0; i < 4; i++) {
         int x = 8 + (i % 2) * 156, y = 40 + (i / 2) * 82;
-        button(x, y, 148, 72, "", i == 3 ? 0 : 1);
-        text_c(&font_title, x, y + 16, 148, HUB_NAMES[i], i == 3 ? C_MUTED : C_TXT);
-        text_c(&font_small, x, y + 44, 148, HUB_SUBS[i], i == 3 ? C_MUTED : C_TXT);
+        button(x, y, 148, 72, "", 1);
+        text_c(&font_title, x, y + 16, 148, HUB_NAMES[i], C_TXT);
+        text_c(&font_small, x, y + 44, 148, HUB_SUBS[i], C_TXT);
     }
     fill(0, 227, BOT_W, 13, C_SURF);
     text(&font_small, 4, 228, "Touche un Studio · B fermer", C_MUTED);
@@ -604,7 +604,7 @@ static void hub_pick(int i)
     if (i == 0) studio_open_menu();
     else if (i == 1) efx_open();
     else if (i == 2) spr_open();
-    else { panel = P_HUB; say("Studio scènes : pas encore sur la 3DS"); }
+    else scn_open();                            /* the Scene Studio (studio_scn.inc) */
     bot_dirty = 1; top_dirty = 1;
 }
 

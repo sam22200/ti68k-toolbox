@@ -189,8 +189,8 @@ leaving 70.2 KB, mostly scene-unique poses for the user to judge.
 ### S3 as built (2026-12-19)
 
 - **The Studios chooser** (`tools/ti3ds/src/studio_spr.inc`): the 3DS command grid had room
-  for one button, so a single « Studios » command opens Cartes, Effets, Sprites (Scènes:
-  « bientôt », the Scene Studio adds its entry there).
+  for one button, so a single « Studios » command opens Cartes, Effets, Sprites and Scènes
+  (the Scene Studio's player, `studio_scn.inc`).
 - **Sprites** lists Chapter I's 27 characters that open (verdict counts, look state, open
   notes). A character's page: the PS1 pose on the top screen (x4, with its verdict, uses,
   bytes, notes) and the TI pose below (x6 on the LCD's greys, SELECT a map grey), its
