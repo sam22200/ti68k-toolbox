@@ -582,7 +582,7 @@
   },
   "games/fft/campaign/data/modules.json": {
    "bytes": 3229,
-   "sha256": "df4fb6501dee0b8d0e67d50f3b872bf55db502203836a9bc81c8589fa914e1e4"
+   "sha256": "cdd673f7d3daa5a28bffa9b4e5daaa4283ba7af7f0dafec58827f60abf443785"
   },
   "games/fft/campaign/data/service-source.json": {
    "bytes": 57078,
@@ -594,7 +594,7 @@
   },
   "games/fft/campaign/data/surface_layout.json": {
    "bytes": 383,
-   "sha256": "46c284e25e629033121a71bf8b3b6210d4e56db4de5a09a2b6e3d21c7bb67584"
+   "sha256": "458ef8deb6694e247529ed799e09ec105aa92eb7653dffcd90ec09b1fe7c186b"
   },
   "games/fft/campaign/data/surface_parts.h": {
    "bytes": 833,
