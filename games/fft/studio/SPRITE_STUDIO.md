@@ -73,6 +73,17 @@ the 3DS. With the map and scene rippers it should let everything be ripped.
 6. Its own port (8096), its own server process and files: the map Studio (8091) and the
    Scene Studio are never restarted or edited by it. Shared files (`tds.py`, `tools/ti3ds`
    menus) are touched only in S3, coordinated with their owners.
+7. Everything ripped ships through the ISO extractor (the user's rule, 2026-12-19: « tout ce
+   qu'on rip doit derrière être exprimé pour être extrait via notre extracteur ISO »). The
+   Studio writes decisions only (`manifest/sprites/<person>.json`: verdicts, substitutes, the
+   look); the generators (`units.py`, `weapons.py`, `common_actors.py`, `opening_assets.py`)
+   read them and rebuild every shipped frame from the disc, so `make from-iso` in an empty
+   clone reproduces it and `tools/golden.py check` holds. Nothing the Studio renders (TI
+   frames, GIFs, sheets under `x/`) is ever copied into a bank. A decision that moves a bank
+   ships with its record committed and `golden.json` re-recorded (`make golden-refresh`,
+   run by the ship-gate). Today (S1) no record is read by a generator yet, so the Studio
+   moves no shipped byte: S6/S7 add the readers. The armed-pose fix (2026-12-19) is the model:
+   a generator change, from-iso clean, 202/221 golden files identical, the rest re-recorded.
 
 ## 4. What the user asked for (2026-12-19, second message)
 
@@ -114,7 +125,8 @@ the 3DS. With the map and scene rippers it should let everything be ripped.
 - Records: `manifest/sprites/<person>.json` (`FFT_STUDIO_SPRITE_1`): disc and converter
   hashes, per pose and per costume sheet a verdict {kept|dropped} {proposed|approved} with
   note and substitute, notes with replies. Not committed while the user reviews (like the map
-  records, they ship with their milestone). Events in `x/sprite-studio/events.jsonl`.
+  records, they ship with their milestone): once approved, a record is committed and the
+  generators read it (rule 7), never a Studio output. Events in `x/sprite-studio/events.jsonl`.
 - Pose ids: `"84"` is frame 84 of the canonical sheet's SHP; `"E3:210"` is frame 0xd2 of
   EVTCHR bank 3 (frames from 0xd2 come from the bank, `battle_gfx_select_unit_shp_frame`).
 - `make -C games/fft sprite-studio-test` (~2 s, the local disc): SEQ idle timing, TI frames
