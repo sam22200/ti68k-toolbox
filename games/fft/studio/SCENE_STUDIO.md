@@ -17,7 +17,7 @@ cinematic mode; scene maps stay out of the combat ripper via `catalog.COMBAT`).
 
 ```sh
 fft-scenes serve                 # http://<PC>:8093/ (the map Studio keeps 8091)
-fft-scenes list --chapter 1      # census scenes: PS1 film, TI side, notes
+fft-scenes list --chapter 1      # census scenes and battles: PS1 film, TI side, notes
 fft-scenes record 001            # both films again: PS1 ~15 s, TI ~40 s
 fft-scenes timeline 001          # the lines of both sides, matched
 fft-scenes notes | reply 001 ID "..." [--done]
@@ -153,8 +153,14 @@ holds decisions only, so a committed one does not change when the Studio rips.
 
 ## Limits now
 
+- The catalogue holds the census's 65 story scenes and its 55 story battles (chapters
+  I-IV, the user 2026-12-19: a battle's dialogues are ripped here too), marked "combat".
+  A battle's view gate is its battle map, approved or shipped in the map Studio (its four
+  views stay: no single-view rip). Its PS1 film runs until the scenario leaves its events
+  or the frame limit: the pre-battle dialogue is filmed, the dialogues inside the battle
+  need the battle played (not yet).
 - The TI side exists only for scenes the TI already plays (`scenes.TI_SCENES`: 001). The
-  other 64 census scenes get their PS1 film and map step; their TI side is M2's extractor.
+  others get their PS1 film and map step; their TI side is M2's extractor.
 - The rip is a picture only: nothing yet builds a scene set from it (M2b, with the beats).
 - The PS1 film starts at the scenario load (a few black frames), restarts from cold boot
   each time (~15 s), and its pictures are JPEG (local only, never committed).
