@@ -26,6 +26,10 @@ the command says so and stops at the hashes of the files on disk.
 The three NATIVE entries (Holy Explosion, Holy, Meteor) are not exported from
 the disc at all: they are recorded programs replayed by the module image, so
 their line carries the hash of the shipped `.bin` and nothing to rebuild.
+
+A SHARED entry (the Effects Studio's E5, studio/EFFECT_STUDIO.md) points another
+ability at a bank that already ships (`bank`, `of` its ability, `head`): an index
+row and nothing else, no export, no hash.
 """
 import argparse
 import hashlib
@@ -120,7 +124,7 @@ def cmd_index(a):
     man = load()
     out = []
     for e in man['effects']:
-        if e['kind'] == 'bank':
+        if e['kind'] in ('bank', 'shared'):     # shared: another ability playing a shipped bank
             out.append('%s:%s:%d' % (e['ability'], e['bank'], e['head']))
         else:
             out.append('%s:%s:%d%s:%d:data/%s.bin'
@@ -144,6 +148,9 @@ def cmd_check(a):
         with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as pool:
             made = {i: pool.submit(rebuild, i, e) for i, e in (banks or [])}
             for i, e in enumerate(chosen):
+                if e['kind'] == 'shared':
+                    print('%-6s %-18s partage %s' % (e['ability'], e['bank'], e['of']))
+                    continue
                 if e['kind'] != 'bank':
                     shipped = CAMPAIGN / 'data' / ('%s.bin' % e['program'])
                     if not shipped.exists():
@@ -172,6 +179,8 @@ def cmd_record(a):
     chosen = [entry(man, x) for x in a.ability] if a.ability else man['effects']
     with tempfile.TemporaryDirectory() as tmp:
         for e in chosen:
+            if e['kind'] == 'shared':
+                continue
             if e['kind'] != 'bank':
                 shipped = CAMPAIGN / 'data' / ('%s.bin' % e['program'])
                 if shipped.exists():
@@ -190,10 +199,11 @@ def cmd_list(a):
     print('%-6s %-18s %-10s %-34s %7s %5s %7s' %
           ('abil', 'nom', 'banc', 'arguments', 'octets', 'img', 'sha'))
     for e in man['effects']:
-        what = ' '.join(e['args']) if e['kind'] == 'bank' else '(%s, enregistre)' % e['kind']
+        what = ' '.join(e['args']) if e['kind'] == 'bank' else \
+            '(partage %s)' % e['of'] if e['kind'] == 'shared' else '(%s, enregistre)' % e['kind']
         print('%-6s %-18s %-10s %-34s %7s %5s %7s' %
               (e['ability'], e['name'][:18], e.get('bank') or e.get('program', ''),
-               what[:34], e.get('bytes', '-'), e.get('images', '-'), e['sha256'][:7]))
+               what[:34], e.get('bytes', '-'), e.get('images', '-'), e.get('sha256', '-')[:7]))
     return 0
 
 

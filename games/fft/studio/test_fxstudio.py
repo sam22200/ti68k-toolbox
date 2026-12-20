@@ -1,6 +1,7 @@
 """The Effects Studio's rules without the disc (make studio-test, < 1 s): plan V3 parsed into
 its 70 assets to rip, every one in a category, the console's FXC1 film round-trips, the x1
-clock, the console's list format."""
+clock, the console's list format; E3's verdicts, notes and coverage family on scratch
+records, E5's plan refusing anything the user has not approved."""
 import sys
 from pathlib import Path
 
@@ -63,11 +64,11 @@ def test_list_text():
     row = dict(id='E017', tier=0, category_label='Feu', name='Fire 2', size=2666, kind='image',
                film=dict(variant='livré'), plays=['Fire', 'Fire 2'], reuse=[dict(name='Fire 4')], note='')
     line = F.list_text([row]).decode().rstrip('\n').split('\t')
-    assert line == ['E017', '0', 'Feu', 'Fire 2', '2666', 'image', '1', 'Fire, Fire 2', 'Fire 4', 'livré', ''], line
+    assert line == ['E017', '0', 'Feu', 'Fire 2', '2,7 Ko', 'image', '1', 'Fire, Fire 2', 'Fire 4', 'livré', '', '-', '0', '', '0', ''], line
     row.update(id='E019', group=dict(rep='E017', label='Feu : Fire 2', score=0.861, size=2))
-    assert F.list_text([row]).decode().rstrip('\n').split('\t')[-1] == '~ Fire 2 (0.86)'
+    assert F.list_text([row]).decode().rstrip('\n').split('\t')[-6] == 'proche de Fire 2 (0.86)'
     row.update(id='E017')
-    assert F.list_text([row]).decode().rstrip('\n').split('\t')[-1] == 'représentant de 2 effets'
+    assert F.list_text([row]).decode().rstrip('\n').split('\t')[-6] == 'représentant de 2 effets'
 
 
 def test_stage():
@@ -97,6 +98,93 @@ def test_likeness_and_groups():
     for x, y, v in (('A', 'B', 0.9), ('A', 'C', 0.85), ('B', 'C', 0.8), ('A', 'D', 0.3), ('B', 'D', 0.2), ('C', 'D', 0.79)):
         score[x, y] = score[y, x] = v
     assert sorted(map(sorted, F.cluster(['A', 'B', 'C', 'D'], score))) == [['A', 'B', 'C'], ['D']]
+
+
+def test_console_texts():
+    assert F.size_text(dict(size=2666, film=None)) == '2,7 Ko'
+    assert F.size_text(dict(size=None, film=dict(bytes=4576))) == '4,6 Ko'
+    assert F.size_text(dict(size=None, film=None)) == 'est. 6 Ko'        # never '~6000': it read '-6000'
+    assert F._clip('a, b', 95) == 'a, b'
+    long = ', '.join('Ability %d' % i for i in range(30))
+    assert len(F._clip(long)) <= 95 and F._clip(long).endswith('…') and ', Ability' not in F._clip(long)[-3:]
+
+
+def _sandbox():
+    import os
+    import tempfile
+    d = tempfile.mkdtemp(prefix='fxdecide-')
+    os.environ['FFT_EFFECT_SANDBOX'] = d
+    return d
+
+
+def test_verdicts_and_notes():
+    import fxdecide as D
+    d = _sandbox()
+    v = D.decide('E901', 'share', by='claude', share_with='E019', note='même goutte')
+    assert v['state'] == 'proposed' and D.load('E901')['verdict']['share_with'] == 'E019'
+    assert not Path(d, 'ledger.jsonl').exists()          # a proposal is not the user's choice
+    assert D.approve('E901')['state'] == 'approved'
+    assert Path(d, 'ledger.jsonl').read_text().count('\n') == 1
+    for bad in (('E901', 'maybe'), ('E901', 'share'), ('E901', 'variant')):
+        try:
+            D.decide(*bad)
+            raise AssertionError(bad)
+        except ValueError:
+            pass
+    try:
+        D.decide('E901', 'variant', variant='nope')
+        raise AssertionError('unknown variant accepted')
+    except ValueError:
+        pass
+    D.add_variant('E901', 'petit', ['--scale', '0.5'], 'gain')
+    assert D.decide('E901', 'variant', variant='petit')['state'] == 'approved'
+    n = D.annotate('E901', 'trop haut ?')
+    assert [x['id'] for x in D.waiting()] == ['E901']
+    D.reply('E901', n, 'oui, --fit 82')
+    assert D.waiting() == []
+    assert set(D.all_records()) == {'E901'}
+
+
+def test_family_and_cover():
+    import fxdecide as D
+    assert D.family('Hi-Ether') == D.family('Ether') == 'ether'
+    assert D.family('X-Potion') == 'potion' and D.family('Fire 3') == 'fire'
+    a = dict(shape=[1, 0, 0, 0], colour=[1, 0], rhythm=[0, 1, 0], length=2.0, size=0.2)
+    b = dict(a, colour=[0, 1])
+    s, parts = D.cover_score(a, b)
+    assert s == 0.9 and parts['colour'] == 0, (s, parts)          # a colour swap costs 0.10 only
+    assert 'recoloriable' in D._why(parts, True) and D._why(parts, True).startswith('même famille')
+
+
+def test_ship_refuses_without_the_user():
+    import fxdecide as D
+    import fxship
+    _sandbox()
+    t = dict(effect=[5, 5, -1], names=['Potion', 'Hi-Potion', ''])
+    rows = [dict(id='E005', ability=0, shipped=None)]
+    assert fxship.plan('E005', rows, t)['refused']                  # no verdict
+    D.decide('E005', 'keep', by='claude')
+    assert fxship.plan('E005', rows, t)['refused']                  # Claude's proposal only
+    D.decide('E005', 'drop')
+    assert 'abandon' in fxship.plan('E005', rows, t)['refused']
+    try:
+        D.approve('E005') and fxship.apply('E005')
+        raise AssertionError('apply ran without a request')
+    except ValueError:
+        pass
+    D.decide('E005', 'keep')
+    p = fxship.plan('E005', rows, t)
+    assert not p['refused'] and p['bank'] == 'ffe005', p
+    assert [e['kind'] for e in p['entries']] == ['bank', 'shared'] and p['entries'][1]['of'] == '0x000'
+    assert 'effect_manifest.py build 0x000 --out data/ffe005.bin' in p['rule']
+    try:                                                            # frozen: a human's --apply only
+        fxship.plan = lambda *a, **k: p
+        fxship.apply('E005')
+        raise AssertionError('apply ran without confirm')
+    except ValueError as e:
+        assert 'gelée' in str(e), e
+    ch = fxship.choices_with('x\n| Ability | Effect | Retenu |\n|---|\n| a |\n\nafter\n', '| new |')
+    assert ch == 'x\n| Ability | Effect | Retenu |\n|---|\n| a |\n| new |\n\nafter\n', ch
 
 
 if __name__ == '__main__':
