@@ -1,10 +1,11 @@
 // 3DS reports 9482dc53 (a Stopped unit kept walking in place) and 60fd6457 (a Defending
-// unit kept breathing): FFT shows Stop and Petrify as the still STAND animation and
-// Defending as DEFEND (battle_unit_set_animation_based_on_status), so such a unit's frame
-// must not change while the battle's clock runs; an unaffected unit keeps its idle.
-// The frame held is the source's own: STAND = SHP 8 (facing the camera) / 7 (away),
-// DEFEND = SHP 25 / 26 (TYPE1/2/3.SEQ animations 2 and 0x17: units.STILL), from the body's
-// block after its armed poses, never an idle frame. At Gariland that block is fftw's (ffga,
+// unit kept breathing): FFT holds Stop, Petrify and Defending still
+// (battle_unit_set_animation_based_on_status), so such a unit's frame must not change while
+// the battle's clock runs; an unaffected unit keeps its idle. Stop and Petrify hold the idle
+// frame idle_seq[0], standing straight (the user, 2026-12-20: no pose of their own, the
+// source's STAND is not ripped). Defending holds the source's own DEFEND = SHP 25 (facing the
+// camera) / 26 (away) (TYPE1/2/3.SEQ animation 0x17: units.STILL), from the body's block after
+// its armed poses, never an idle frame. At Gariland that block is fftw's (ffga,
 // common_actors.py): the frame drawn must be fftw's record, byte for byte, that weapons.py
 // converts from that SHP frame (sprite-studio-test ties those records to the SHP frames).
 // Built at the shipping flags (probe-ship), run from x/qa/fxdata.
@@ -50,7 +51,7 @@ static u16 idle(u8 u, u8 p)
 static u16 still_at(u8 u, u8 s)
 {
     u8 dir = unit_direction(st.rot, u);
-    return (u16)(st.unit[u].gfx * UNIT_BODY_N + (dir >> 1) * 12 + (dir & 1) * 6 + s - 1);
+    return (u16)(st.unit[u].gfx * UNIT_BODY_N + (dir >> 1) * (UNIT_BODY_N / 2) + (dir & 1) * (UNIT_BODY_N / 4) + s - 1);
 }
 
 // unit u's frame now, copied (the actor cache may evict it)
@@ -84,7 +85,7 @@ static void held_is(u8 u, u8 s, const u8 *fftw, long fftw_n, const char *what)
 
 static void run(u16 scenario, const char *name, const u8 *fftw, long fftw_n)
 {
-    u8 u, still = 255, free_u = 255, stand[UNIT_FB], defend[UNIT_FB];
+    u8 u, still = 255, free_u = 255, stand[UNIT_FB], defend[UNIT_FB], idle0[UNIT_FB];
     where = name;
     sw_init(scenario);
     st.mode = M_BROWSE;
@@ -96,16 +97,18 @@ static void run(u16 scenario, const char *name, const u8 *fftw, long fftw_n)
     CHECK(still != 255 && free_u != 255, "two standing units");
     if (still == 255 || free_u == 255) return;
     CHECK(frames_seen(free_u) > 1, "an unaffected unit breathes");
+    memcpy(idle0, actor_frame(idle(still, idle_seq[0]), still), UNIT_FB);
     st.unit[still].statuses.inflicted[3] |= 2;               // Stop
-    CHECK(unit_still(&st.unit[still]) == STILL_STAND, "Stop holds STAND");
+    CHECK(unit_still(&st.unit[still]) == STILL_HOLD, "Stop is held");
     CHECK(frames_seen(still) == 1, "Stop holds one frame");
-    held_is(still, STILL_STAND, fftw, fftw_n, "Stop");
     shown(still, stand);
+    CHECK(!memcmp(stand, idle0, UNIT_FB), "Stop holds the idle frame, standing straight");
     st.unit[still].statuses.inflicted[3] &= (u8)~2;
     st.unit[still].statuses.inflicted[1] |= 0x80;            // Petrify
-    CHECK(unit_still(&st.unit[still]) == STILL_STAND, "Petrify holds STAND");
+    CHECK(unit_still(&st.unit[still]) == STILL_HOLD, "Petrify is held");
     CHECK(frames_seen(still) == 1, "Petrify holds one frame");
-    held_is(still, STILL_STAND, fftw, fftw_n, "Petrify");
+    shown(still, stand);
+    CHECK(!memcmp(stand, idle0, UNIT_FB), "Petrify holds the idle frame, standing straight");
     st.unit[still].statuses.inflicted[1] &= (u8)~0x80;
     unit_status_action(&st.unit[still], 2);                  // Defend, as the command sets it
     CHECK(st.unit[still].status & ST_DEFEND, "Defend sets ST_DEFEND");
@@ -113,9 +116,11 @@ static void run(u16 scenario, const char *name, const u8 *fftw, long fftw_n)
     CHECK(frames_seen(still) == 1, "Defending holds one frame");
     held_is(still, STILL_DEFEND, fftw, fftw_n, "Defending");
     shown(still, defend);
-    CHECK(memcmp(stand, defend, UNIT_FB) != 0, "STAND and DEFEND differ");
+    CHECK(memcmp(stand, defend, UNIT_FB) != 0, "the held idle frame and DEFEND differ");
     st.unit[still].statuses.inflicted[3] |= 2;               // Stop outranks Defending
-    CHECK(unit_still(&st.unit[still]) == STILL_STAND, "Stop and Defending hold STAND");
+    CHECK(unit_still(&st.unit[still]) == STILL_HOLD, "Stop and Defending: held straight");
+    shown(still, stand);
+    CHECK(!memcmp(stand, idle0, UNIT_FB), "Stop and Defending draw the idle frame");
     st.unit[still].statuses.inflicted[3] &= (u8)~2;
     unit_status_action(&st.unit[still], 0);
     CHECK(!unit_still(&st.unit[still]), "cleared");

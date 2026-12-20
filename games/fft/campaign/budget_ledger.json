@@ -68,10 +68,10 @@
      "source": "253,813 ZX0 x measured 1.137"
     },
     {
-     "name": "held still poses STAND / DEFEND, 36 human sheets",
-     "estimate": 28728,
+     "name": "held still pose DEFEND, 36 human sheets (STAND dropped: Stop and Petrify hold the idle frame)",
+     "estimate": 16488,
      "measured": null,
-     "source": "2026-12-20: chapter 1 package +11,172 B for 14 bodies (64 frames + logical tables), 798 B a body x 36 TYPE1/TYPE2 sheets (census)"
+     "source": "2026-12-20: STAND + DEFEND cost the chapter 1 package +11,172 B for 14 bodies; dropping STAND gave back 4,764 B (ffca + ffcb -4,628, ffga -48, ffoa -88): 6,408 B, 458 B a body x 36 TYPE1/TYPE2 sheets"
     },
     {
      "name": "event poses: 601 EVTCHR frames + 26 sheet frames beyond native30",

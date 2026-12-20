@@ -5796,19 +5796,21 @@ static const u8 *unit_frame(u8 rot, u8 i)
     }
     armed = st.mode == M_ACT && i == st.atk ? armed_pose(i) : 0;
     k = 0;
-    // Held still after the fixed poses (KO, kneeling): FFT's STAND frame under Stop and
-    // Petrify, its DEFEND frame while Defending (unit_still; SHP 8 / 7, 25 / 26): a body's
-    // block holds per facing its four armed frames, then STAND and DEFEND (units.STILL).
-    if (!armed && !(k = unit_pose(i)))
+    // Held still after the fixed poses (KO, kneeling): the idle frame, standing straight,
+    // under Stop and Petrify (STILL_HOLD), FFT's DEFEND frame while Defending (unit_still; SHP
+    // 25 / 26): a body's block holds per facing its four armed frames, then DEFEND (units.STILL).
+    if (!armed && !(k = unit_pose(i))) {
 #ifdef FFT_CHAPTER
         armed = unit_still(un);
+        if (armed == STILL_HOLD) { armed = 0; t = 0; }
 #else
         armed = un->status & ST_DEFEND ? STILL_DEFEND : 0;
 #endif
+    }
 #ifdef FFT_ACTOR_BANK
-    if (armed) return actor_frame((u16)(ACTOR_ARMED + un->gfx * UNIT_BODY_N + (dir >> 1) * 12 + (dir & 1) * 6 + armed - 1), i);
+    if (armed) return actor_frame((u16)(ACTOR_ARMED + un->gfx * UNIT_BODY_N + (dir >> 1) * (UNIT_BODY_N / 2) + (dir & 1) * (UNIT_BODY_N / 4) + armed - 1), i);
 #else
-    if (armed) return wgfx + (u32)(u16)(un->gfx * UNIT_BODY_N + (dir >> 1) * 12 + (dir & 1) * 6 + armed - 1) * UNIT_FB;
+    if (armed) return wgfx + (u32)(u16)(un->gfx * UNIT_BODY_N + (dir >> 1) * (UNIT_BODY_N / 2) + (dir & 1) * (UNIT_BODY_N / 4) + armed - 1) * UNIT_FB;
 #endif
     if (k) k += dir & 1;                              // a pose: front, back
     else {

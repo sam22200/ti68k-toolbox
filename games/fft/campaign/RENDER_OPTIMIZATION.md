@@ -424,10 +424,11 @@ Defend now hold one frame, as the source does (`unit_still`, `status_unit.h`): s
 pose never changes, so its four tries were lost, and a few defenders put Orbonne's longest
 wait at 99 frames. The round passes a held unit after one look (asm and C); the test skips
 held units. Longest wait 51 / 41 frames, 0.76 % of idle unit-frames over 30.
-The frame held is the source's own since 2026-12-20 (it was the idle's middle frame): STAND
-(SHP 8 / 7) or DEFEND (25 / 26), ripped with each body's armed poses (`units.STILL`,
-`UNIT_BODY_N` 24 a body after `fftu`: `fftw`, `ACTOR_ARMED`); `still-pose-test` compares
-it with `fftw`'s record.
+Defending holds the source's own frame since 2026-12-20: DEFEND (SHP 25 / 26), ripped with
+each body's armed poses (`units.STILL`, `UNIT_BODY_N` 20 a body after `fftu`: `fftw`,
+`ACTOR_ARMED`); `still-pose-test` compares it with `fftw`'s record. Stop and Petrify hold the
+idle frame `idle_seq[0]`, standing straight: the source's STAND (8 / 7) shipped for a day and
+was dropped at the user's word ("pas des poses en plus ... celle toute droite et figée").
 
 **Fixed poses are passed at once too (2026-12-20).** Those frames take cache entries of
 their own (the idle's middle frame was shared with the breathing units), and the shifted
