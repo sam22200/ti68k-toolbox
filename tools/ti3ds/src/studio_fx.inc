@@ -442,8 +442,9 @@ static int st_fx_decode(StFxAnim *a, const u8 *b, u32 n, int big)
     w = b[4] | b[5] << 8; h = b[6] | b[7] << 8; fr = b[8] | b[9] << 8;
     a->ms = b[10] | b[11] << 8; a->cx = b[12] | b[13] << 8; a->cy = b[14] | b[15] << 8;
     a->tw = b[16] | b[17] << 8; a->th = b[18] | b[19] << 8;
-    if (big ? w <= 0 || w > FX_PREV_W || w & 3 || h <= 0 || h > FX_PREV_H : w != FX_W || h != FX_H) return 0;
-    if (fr <= 0 || fr > 240 || a->ms < 20 || a->cx + a->tw > w || a->cy + a->th > h) return 0;
+    if (big == 1 ? w <= 0 || w > FX_PREV_W || w & 3 || h <= 0 || h > FX_PREV_H : w != FX_W || h != FX_H) return 0;
+    /* big 2: a scene's TI film (studio_scn.inc), up to 1200 frames = 4.8 MB */
+    if (fr <= 0 || fr > (big == 2 ? 1200 : 240) || a->ms < 20 || a->cx + a->tw > w || a->cy + a->th > h) return 0;
     a->w = w; a->h = h; fs = (u32)w * h / 4;
     if (!(a->fr = malloc((size_t)fr * fs))) return 0;
     for (k = 0; k < fr; k++) {

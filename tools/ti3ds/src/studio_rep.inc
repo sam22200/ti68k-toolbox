@@ -38,6 +38,21 @@ static char rep_text[400], rep_msg[96];
 
 static int rep_active(void) { return rep_m != NULL; }
 
+/* The Studios' lists (scenes, sprites, effects): up/down with a long press. One step on the
+   press, then after 300 ms one every 100 ms, one every 33 ms past 1 s. -1 up, 1 down, 0 none. */
+#define LIST_UP (KEY_DUP | KEY_CPAD_UP)
+#define LIST_DOWN (KEY_DDOWN | KEY_CPAD_DOWN)
+static int list_step(u32 down, u32 held)
+{
+    static unsigned long long t0, last;
+    unsigned long long now = osGetTime();
+    int dir = held & LIST_DOWN ? 1 : held & LIST_UP ? -1 : 0;
+    if (down & (LIST_UP | LIST_DOWN)) { t0 = last = now; return down & LIST_DOWN ? 1 : -1; }
+    if (!dir || now - t0 < 300 || now - last < (now - t0 > 1000 ? 33u : 100u)) return 0;
+    last = now;
+    return dir;
+}
+
 static void rep_open(const RepMode *m, int side)
 {
     rep_m = m;
