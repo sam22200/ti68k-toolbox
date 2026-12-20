@@ -131,3 +131,8 @@ using the matching installed `.bin`/`.89y` banks. Evidence, hashes, allocation
 probe, reused/changed-byte report and protected save/file timestamps live in
 `x/guests/verification.json` and its referenced reports. No new visual style
 needs approval; the approved art, fonts, box style and renderer remain.
+
+Formation (2026-12-20, 3DS 81d30356): `manage.c` lists the saved guests after the party, as the
+source's `world_formation_build_record_list` (twenty slots) and `world_formation_sort_roster`
+(guests last) do; a guest cannot be dismissed (`world_formation_can_dismiss_unit`) and opens on
+its Status only, F1/F5 included (`roster_n`, `roster_slot`, `manage-test`).
