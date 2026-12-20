@@ -660,7 +660,7 @@ typedef struct {
     MimeState mime;                      // cold imitation queue; no separate allocation
     WeaponPanel weapon_panel;           // frozen occupants of one selected weapon panel
     u8 preview_target,preview_count;     // pure recipient/card output; no unit-state cache
-    u8 direct_from,direct_to,direct_hit;  // a direct-targeting cast's recipient, fetched before TARGETS runs
+    u8 direct_from,direct_to,direct_hit;  // a direct-targeting cast's or action's recipient (255 terrain, DIRECT_PENDING to fetch)
 #ifndef FFT_PACKED_PANELS
     s16 ai_panel_bonus[9][UNIT_CAPACITY];
     u16 ai_panel_left;u8 ai_panel_at,ai_reflect_hands;
@@ -3471,6 +3471,8 @@ static u8 cast_dispatch(u8 result)
 {
     if(result==CAST_EFFECT_DISPATCH){
 #ifdef FFT_MODULES
+        // A direct action marked by COMMAND (direct_skill.h): the planner's direct trajectory.
+        if(W->direct_hit==DIRECT_PENDING)W->direct_hit=(u8)mod_call(MOD_PLANNER,6,0);
         hamedo_line(st.formula.actor,st.formula.target);
         result=(u8)mod_call(MOD_COMBAT,0,0);
 #else

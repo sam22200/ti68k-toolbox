@@ -1,7 +1,9 @@
 #if defined(FFT_MODULE) && MOD_PART(MOD_COMMAND)
+#include "direct_skill.h"
 static u8 command_effect(u8 a,u8 t,AbId ab)
 {
     st.formula.actor=a;st.formula.target=t;st.formula.ability=ab;
+    skill_direct_mark(a,t,ab);
     return CAST_EFFECT_DISPATCH;
 }
 #else

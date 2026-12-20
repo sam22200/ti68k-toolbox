@@ -2,6 +2,7 @@
 #define PANEL_RENDER_CHECK
 #include "check_panel_victims.c"
 #include "x/core-direct-interception/oracle/source.h"
+#include "../direct_skill.h"
 static void direct_arena(void)
 {
  u16 c,i;panel_arena(0);
@@ -132,7 +133,49 @@ static void direct_ai(void)
  CHECK(W->ai_weapon_left,0);CHECK(W->ai_melee_mask[home]&((u16)1<<10),0);
  CHECK(UNIT_CELL(&st.unit[U_RAMZA]),home);CHECK(rng32==seed,1);panel_restore();
 }
-static void direct_trials(void){direct_source();direct_geometry();direct_sequence();direct_returns();direct_ai();}
+// Throw Stone (flags_4 0x20) and items thrown two panels or more: the original
+// resolves them on the direct trajectory at preview and strike, for every unit
+// (battle_target_calculate_map_for_action -> battle_target_validate_weapon_target).
+// The AI's ai_clear refuses the same blocked lines. 0=clear, 1=terrain, 2=body.
+static u8 direct_skill_ai(u8 a,u8 t)
+{
+#ifdef FFT_MODULES
+ u8 actor=st.formula.actor,target=st.formula.target,r;st.formula.actor=a;st.formula.target=t;
+ r=(u8)mod_call(MOD_AI,4,0);st.formula.actor=actor;st.formula.target=target;mod_id=0;return r;
+#else
+ return ai_clear(a,t);
+#endif
+}
+static void direct_skill_line(u8 mode)
+{
+ if(mode==1)panel_surface[direct_column(first+1)]=20;
+ if(mode==2){st.unit[9]=st.unit[10];unit_place(&st.unit[9],second);}
+}
+static void direct_skill(void)
+{
+ u8 mode,want;u16 hp,hp9;char text[28];u32 seed;State before;
+ for(mode=0;mode<3;mode++){
+  want=mode==0?10:mode==1?255:9;
+  direct_arena();direct_skill_line(mode);CHECK(skill_direct(U_RAMZA,10,0x94),1);
+  seed=rng32;before=st;panel_preview(U_RAMZA,10,0x94,text);
+  CHECK(W->preview_target,want);CHECK(W->preview_count,want!=255);CHECK(rng32==seed,1);CHECK(memcmp(&before,&st,sizeof st)==0,1);
+  CHECK(direct_skill_ai(U_RAMZA,10),mode==0);
+  hp=st.unit[10].hp;hp9=st.unit[9].hp;rng32=1;skill(U_RAMZA,10,0x94);
+  CHECK(st.tgt,want==255?10:want);CHECK(st.abil,0x94);if(want==255)CHECK(st.hit,0);
+  impact();if(want!=10)CHECK(st.unit[10].hp,hp);
+  if(want==9)CHECK(st.unit[9].hp<hp9,st.hit&&st.dmg);
+  if(want==10)CHECK(st.unit[10].hp<hp,st.hit&&st.dmg);
+  panel_finish();panel_restore();
+ }
+ // An item thrown over terrain is spent and restores nobody; adjacent
+ // throws keep their own target without a trajectory.
+ direct_arena();direct_skill_line(1);st.unit[10].team=TEAM_PLAYER;st.unit[10].hp=st.unit[10].max_hp/2;hp=st.unit[10].hp;
+ st.bag[abilities[0x170].bag]=2;CHECK(skill_direct(U_RAMZA,10,0x170),1);
+ skill(U_RAMZA,10,0x170);CHECK(st.hit,0);impact();panel_finish();
+ CHECK(st.unit[10].hp,hp);CHECK(st.bag[abilities[0x170].bag],1);panel_restore();
+ direct_arena();unit_place(&st.unit[10],first+1);CHECK(skill_direct(U_RAMZA,10,0x170),0);CHECK(skill_direct(U_RAMZA,10,0x93),0);panel_restore();
+}
+static void direct_trials(void){direct_source();direct_geometry();direct_sequence();direct_returns();direct_ai();direct_skill();}
 #ifndef DIRECT_RENDER_CHECK
 #ifndef __m68k__
 int main(void){setbuf(stdout,NULL);sw_init(61);direct_trials();printf("direct_interception %08lX failures %u checks %u\n",(unsigned long)digest,failures,checks);return failures!=0;}
