@@ -805,8 +805,8 @@
    "sha256": "4281ac93c1b90e0da6540eb7dee13077dd931d9192611afc95af7900cae1899b"
   },
   "games/fft/campaign/data/modules.json": {
-   "bytes": 3229,
-   "sha256": "725df8cce430cd5ef092aeabc3c4630c32942ebe19329ffe004a0ce34007bcae"
+   "bytes": 3286,
+   "sha256": "1586ad1311c264b965181fcb557a67e75fb434da24670a44bfbb6415f2dbb991"
   },
   "games/fft/campaign/data/service-source.json": {
    "bytes": 57078,
