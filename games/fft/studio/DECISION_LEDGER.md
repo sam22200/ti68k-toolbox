@@ -61,15 +61,15 @@ One JSON line per user act, written by `ledger.write()` and nothing else:
   `git describe --always --dirty`. `source`: live or `backfill:<log>`.
 - No Square data: ids, parameters and the user's words only.
 - Where it goes: `ledger.where()` decides at every call: a Studio sandbox
-  (`FFT_STUDIO_SANDBOX`, `FFT_SPRITE_SANDBOX`), `FFT_LEDGER`, or beside the map records
+  (`FFT_STUDIO_SANDBOX`, `FFT_SPRITE_SANDBOX`, `FFT_EFFECT_SANDBOX`), `FFT_LEDGER`, or beside the map records
   when a test moved them, never the committed file from a test.
 
 The hooks: `mapstudio.decide` / `set_state` / `undo` / `annotate` / `reply`, `duel.vote` /
 `adopt`, `effects.pick`, `catalog.set_progress`, `ship.ship`, `scenes.decide` /
 `set_state` / `annotate`, `spritestudio.decide` / `approve` / `set_look` / `set_shift` /
-`annotate`. Every hook goes through `ledger.safe`, so a ledger error never breaks a
-decision. **The Effects Studio's E3 verdicts must call `ledger.write('effects', EID,
-'verdict', ...)` the same way.**
+`annotate`, `fxdecide.decide` / `approve` (the Effects Studio, `studio` 'effects', key
+'verdict', only the user's own verdicts: Claude's proposals are not choices). Every hook
+goes through `ledger.safe`, so a ledger error never breaks a decision.
 
 ## 3. Reading and learning
 
