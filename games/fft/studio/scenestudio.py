@@ -112,6 +112,7 @@ def catalogue():
             out.append(dict(scene=sid, chapter=n, scenario=int(sid, 16), kind=kind,
                             events=[int(e, 16) for e in s['events']], map=s['map'], name=s['map_name'],
                             trigger=s.get('trigger', {}).get('kind'), ti=sid in TI_SCENES,
+                            weather=s.get('weather'), badge=weather_badge(scene_weather(s), console=False),
                             ps1=(WORK / sid / 'ps1/track.json').exists(),
                             film=(WORK / sid / 'ti/track.json').exists(),
                             record=(RECORDS / ('%s.json' % sid)).exists()))
@@ -143,7 +144,53 @@ def seed(sid):
                 decisions=dict(view=dict(value=view, **art),
                                trim=dict(value=known.get('trim'), **art),
                                frame=dict(value=known.get('frame'), **art),
-                               staging=dict(value=known.get('staging', 'normal'), **art)))
+                               staging=dict(value=known.get('staging', 'normal'), **art),
+                               weather=weather_seed(s)))
+
+
+def _ms():
+    import mapstudio
+    return mapstudio
+
+
+def scene_weather(s):
+    """The weather the disc forces on a census scene, in the map Studio's words (mapstudio
+    WEATHERS: none, rain, storm, strong-storm, snow): the census strength (tools/forced_weather.py)
+    through mapstudio.weather_of, snow when the scene map's GNS sets SNOW. One rule, both Studios."""
+    w = s.get('weather')
+    if not w:
+        return 'none'
+    ms = _ms()
+    return ms.weather_of(w['strength'], lambda: ms.gns_snow(s['map']))
+
+
+def weather_badge(w, console=True):
+    """The badge of a forced weather (mapstudio FORCED_BADGE; the console's font for the 3DS)."""
+    ms = _ms()
+    b = ms.FORCED_BADGE.get(w or 'none', '')
+    return ms.FORCED_BADGE_3DS.get(b, b) if console else b
+
+
+def weather_text(w):
+    """'pluie, effet 77' and the like; 'aucune' when clear."""
+    ms = _ms()
+    if not w or w == 'none':
+        return 'aucune'
+    return '%s, effet %s' % (ms.FORCED_FR[w], ms.FORCED_FX[w])
+
+
+def weather_seed(s):
+    """The weather decision a scene starts with: the one the disc forces, else none; chosen by
+    the disc, not by a guess. Its value is the map Studio's (none, rain, storm, strong-storm,
+    snow) and its TI effect FORCED_FX's."""
+    w = s.get('weather')
+    k = scene_weather(s)
+    if k == 'none':
+        return dict(value='none', state='approved', author='default', at=now(), note='no weather on the disc')
+    ch = ', '.join('%s: %d' % (e, n) for e, n in w['changes'])
+    return dict(value=k, state='approved', author='disc', at=now(),
+                note='forced by the disc: %s, effect %s (strength %d, ATTACK.OUT byte 3 = %d%s)'
+                % (k, _ms().FORCED_FX[k], w['strength'], w['start'], '; WEATHER ' + ch if ch else ''))
 
 
 def record(sid):
@@ -153,6 +200,8 @@ def record(sid):
     rec = json.loads(p.read_text())
     if 'staging' not in rec['decisions']:       # a record made before the staging decision
         rec['decisions']['staging'] = seed(sid)['decisions']['staging']
+    if 'weather' not in rec['decisions']:       # a record made before the weather decision
+        rec['decisions']['weather'] = weather_seed(scene(sid))
     return rec
 
 
@@ -190,8 +239,12 @@ def _valid(key, v):
     elif key == 'staging':
         if v not in STAGINGS:
             raise ValueError('staging: ' + ' | '.join(STAGINGS))
+    elif key == 'weather':
+        v = v or 'none'
+        if v not in _ms().WEATHERS:
+            raise ValueError('weather: ' + ' | '.join(_ms().WEATHERS))
     else:
-        raise ValueError('unknown decision %r (view, trim, frame, staging)' % key)
+        raise ValueError('unknown decision %r (view, trim, frame, staging, weather)' % key)
     return v
 
 

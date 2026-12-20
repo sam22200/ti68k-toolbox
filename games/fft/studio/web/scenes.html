@@ -139,7 +139,7 @@ async function loadList() {
   const all = await api('api/scenes'); const sel = $('#pick'); sel.innerHTML = '';
   for (const c of [1,2,3,4]) { const g = document.createElement('optgroup'); g.label = 'Chapitre ' + c;
     for (const s of all.filter(x => x.chapter === c)) { const o = document.createElement('option'); o.value = s.scene;
-      o.textContent = `${s.scene} · ${s.kind === 'battle' ? '⚔ combat · ' : ''}${s.name}${s.ps1 ? ' · PS1' : ''}${s.ti ? ' · TI' : ''}`; g.appendChild(o); }
+      o.textContent = `${s.scene} · ${s.kind === 'battle' ? '⚔ combat · ' : ''}${s.name}${s.badge ? ' ' + s.badge : ''}${s.ps1 ? ' · PS1' : ''}${s.ti ? ' · TI' : ''}`; g.appendChild(o); }
     sel.appendChild(g); }
   sel.value = qs.get('scene') || '001'; S = sel.value;
 }
@@ -148,7 +148,7 @@ async function load() {
   D = await api('api/scenes/' + S); C = await api(`api/scenes/${S}/cast`);
   const r = D.record, tl = D.timeline;
   $('#undo').innerHTML = `<button onclick="undoSc('undo')" ${(r.undo || []).length ? '' : 'disabled'} title="Annule le dernier changement de décision de la scène">↶ ${(r.undo || []).length}</button><button onclick="undoSc('redo')" ${(r.redo || []).length ? '' : 'disabled'} title="Rétablit le changement annulé">↷ ${(r.redo || []).length}</button>`;
-  $('#info').textContent = `${D.scene.name} — carte ${D.scene.map}, événements ${D.scene.events.map(e => e.toString(16)).join(', ')}`;
+  $('#info').textContent = `${D.scene.name} — carte ${D.scene.map}, événements ${D.scene.events.map(e => e.toString(16)).join(', ')}${D.weather && D.weather !== 'aucune' ? ' · météo forcée : ' + D.weather : ''}`;
   $('#tisrc').textContent = D.ti_why || (D.ti_source ? 'Source TI : ' + D.ti_source : '');
   // lines
   const L = $('#lines'); L.innerHTML = '';

@@ -36,6 +36,7 @@
     "source": "WLDCORE script, var 0x6e == 31"
    },
    "new_map": true,
+   "weather": null,
    "source": "EVENT/ATTACK.OUT row 0x11c40"
   },
   {
@@ -61,6 +62,7 @@
     "source": "WLDCORE script, var 0x6e == 33"
    },
    "new_map": true,
+   "weather": null,
    "source": "EVENT/ATTACK.OUT row 0x11e38"
   },
   {
@@ -83,6 +85,7 @@
     "source": "ATTACK next / save-and-continue of 0E8"
    },
    "new_map": true,
+   "weather": null,
    "source": "EVENT/ATTACK.OUT row 0x11f10"
   },
   {
@@ -107,6 +110,7 @@
     "source": "ATTACK next / save-and-continue of 0EA"
    },
    "new_map": true,
+   "weather": null,
    "source": "EVENT/ATTACK.OUT row 0x11f58"
   },
   {
@@ -132,6 +136,7 @@
     "source": "ATTACK next / save-and-continue of 0ED"
    },
    "new_map": true,
+   "weather": null,
    "source": "EVENT/ATTACK.OUT row 0x11fd0"
   },
   {
@@ -155,6 +160,11 @@
     "source": "WLDCORE script, var 0x6e == 37"
    },
    "new_map": true,
+   "weather": {
+    "strength": 3,
+    "start": 3,
+    "changes": []
+   },
    "source": "EVENT/ATTACK.OUT row 0x12120"
   },
   {
@@ -183,6 +193,7 @@
     "source": "WLDCORE script, var 0x6e == 38"
    },
    "new_map": true,
+   "weather": null,
    "source": "EVENT/ATTACK.OUT row 0x12198"
   },
   {
@@ -206,6 +217,7 @@
     "source": "WLDCORE script, var 0x6e == 39"
    },
    "new_map": true,
+   "weather": null,
    "source": "EVENT/ATTACK.OUT row 0x12288"
   },
   {
@@ -231,6 +243,7 @@
     "source": "ATTACK next / save-and-continue of 112"
    },
    "new_map": true,
+   "weather": null,
    "source": "EVENT/ATTACK.OUT row 0x12300"
   },
   {
@@ -255,6 +268,7 @@
     "source": "ATTACK next / save-and-continue of 11A"
    },
    "new_map": true,
+   "weather": null,
    "source": "EVENT/ATTACK.OUT row 0x123c0"
   },
   {
@@ -278,6 +292,7 @@
     "source": "ATTACK next / save-and-continue of 121"
    },
    "new_map": true,
+   "weather": null,
    "source": "EVENT/ATTACK.OUT row 0x12468"
   }
  ],
@@ -1406,7 +1421,8 @@
    "trigger": {
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 0C8"
-   }
+   },
+   "weather": null
   },
   {
    "scenario": "0D0",
@@ -1420,7 +1436,8 @@
    "trigger": {
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 0CC"
-   }
+   },
+   "weather": null
   },
   {
    "scenario": "0DF",
@@ -1435,7 +1452,8 @@
     "kind": "world",
     "location": 0,
     "source": "WLDCORE script, var 0x6e == 32"
-   }
+   },
+   "weather": null
   },
   {
    "scenario": "0E6",
@@ -1449,7 +1467,8 @@
    "trigger": {
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 0E1"
-   }
+   },
+   "weather": null
   },
   {
    "scenario": "0E8",
@@ -1464,7 +1483,8 @@
     "kind": "world",
     "location": 18,
     "source": "WLDCORE script, var 0x6e == 34"
-   }
+   },
+   "weather": null
   },
   {
    "scenario": "0F8",
@@ -1478,6 +1498,24 @@
    "trigger": {
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 0F2"
+   },
+   "weather": {
+    "strength": 4,
+    "start": 1,
+    "changes": [
+     [
+      "0F9",
+      2
+     ],
+     [
+      "0F9",
+      3
+     ],
+     [
+      "0F9",
+      4
+     ]
+    ]
    }
   },
   {
@@ -1495,6 +1533,11 @@
     "kind": "world",
     "location": 9,
     "source": "WLDCORE script, var 0x6e == 35"
+   },
+   "weather": {
+    "strength": 3,
+    "start": 3,
+    "changes": []
    }
   },
   {
@@ -1510,7 +1553,8 @@
     "kind": "world",
     "location": 9,
     "source": "WLDCORE script, var 0x6e == 36"
-   }
+   },
+   "weather": null
   },
   {
    "scenario": "103",
@@ -1524,6 +1568,11 @@
    "trigger": {
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 100"
+   },
+   "weather": {
+    "strength": 3,
+    "start": 3,
+    "changes": []
    }
   },
   {
@@ -1538,7 +1587,8 @@
    "trigger": {
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 105"
-   }
+   },
+   "weather": null
   },
   {
    "scenario": "112",
@@ -1553,7 +1603,8 @@
     "kind": "world",
     "location": 1,
     "source": "WLDCORE script, var 0x6e == 40"
-   }
+   },
+   "weather": null
   },
   {
    "scenario": "11A",
@@ -1567,7 +1618,8 @@
    "trigger": {
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 114"
-   }
+   },
+   "weather": null
   },
   {
    "scenario": "121",
@@ -1581,7 +1633,8 @@
    "trigger": {
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 11C"
-   }
+   },
+   "weather": null
   },
   {
    "scenario": "127",
@@ -1595,7 +1648,8 @@
    "trigger": {
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 123"
-   }
+   },
+   "weather": null
   },
   {
    "scenario": "129",
@@ -1609,7 +1663,8 @@
    "trigger": {
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 127"
-   }
+   },
+   "weather": null
   }
  ],
  "optional": [],

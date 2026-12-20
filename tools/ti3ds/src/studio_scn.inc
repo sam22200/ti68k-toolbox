@@ -28,7 +28,7 @@
 #define SCN_ROW_H 19
 #define SCN_LIST_Y 30
 #define SCN_ROWS 10
-typedef struct { char id[8], kind, chapter, name[48], gates[72]; int map, ps1, ti, notes, waiting; } ScnRow;
+typedef struct { char id[8], kind, chapter, name[48], gates[72], wx[8]; int map, ps1, ti, notes, waiting; } ScnRow;
 typedef struct { int k, i; char who[24], text[200], ti; } ScnLine;             /* ti: 's'ame 'd'iff 'n'one */
 typedef struct { int id, k; char side[8], state[12], text[160], reply[120]; } ScnNote;
 typedef struct { char key[8], state[12], value[64], author[12]; } ScnDec;
@@ -50,7 +50,8 @@ static ScnLine scn_lines[SCN_LINES];
 static int scn_nl;
 static ScnNote scn_notes[SCN_NOTES];
 static int scn_nn;
-static ScnDec scn_decs[4];
+#define SCN_DECS 6                                       /* view, trim, frame, staging, weather */
+static ScnDec scn_decs[SCN_DECS];
 static int scn_nd, scn_dsel;
 #define SCN_STAGINGS 2
 static const char *const scn_stagings[SCN_STAGINGS] = { "normal", "face" };
@@ -92,6 +93,7 @@ static int scn_read_list(void)
         scn_field(&line, r->gates, sizeof r->gates);
         scn_field(&line, f, sizeof f); r->notes = atoi(f);
         scn_field(&line, f, sizeof f); r->waiting = atoi(f);
+        scn_field(&line, r->wx, sizeof r->wx);          /* the forced weather's badge: ☂ ⚡ ❄ */
         scn_n++;
     }
     free(b);
@@ -128,7 +130,7 @@ static void scn_read_text(const char *id)
                           scn_field(&line, f, sizeof f); l->i = atoi(f);
                           scn_field(&line, l->who, sizeof l->who); scn_field(&line, l->text, sizeof l->text);
                           scn_field(&line, f, sizeof f); l->ti = f[0]; }
-        else if (tag == 'D' && scn_nd < 4) { ScnDec *d = &scn_decs[scn_nd++];
+        else if (tag == 'D' && scn_nd < SCN_DECS) { ScnDec *d = &scn_decs[scn_nd++];
                           scn_field(&line, d->key, sizeof d->key); scn_field(&line, d->state, sizeof d->state);
                           scn_field(&line, d->value, sizeof d->value); scn_field(&line, d->author, sizeof d->author); }
         else if (tag == 'G') snprintf(scn_gates, sizeof scn_gates, "%s", line);
@@ -458,13 +460,14 @@ static void scn_draw_scene_page(void)
         int on = i == scn_dsel;
         if (on) round_rect(2, y - 1, BOT_W - 4, 17, 5, C_SURF2);
         text(&font_body, 8, y, !strcmp(d->key, "view") ? "Vue" : !strcmp(d->key, "trim") ? "Rognage"
-                               : !strcmp(d->key, "staging") ? "Dialogues" : "Cadre", C_TXT);
+                               : !strcmp(d->key, "staging") ? "Dialogues" : !strcmp(d->key, "weather") ? "Météo" : "Cadre", C_TXT);
         if (on && !strcmp(d->key, "staging") && scn_pick >= 0) {
             char p[48];
             snprintf(p, sizeof p, "< %s >  A", scn_staging_text[scn_pick]);
             text(&font_small, 76, y + 2, p, C_ACCENT);
         } else text(&font_small, 76, y + 2, d->value, C_TXT);
         if (!strcmp(d->author, "default")) text_r(&font_small, BOT_W - 8, y + 2, "par défaut", C_MUTED);
+        else if (!strcmp(d->author, "disc")) text_r(&font_small, BOT_W - 8, y + 2, "imposée (disque)", C_MUTED);
         else text_r(&font_small, BOT_W - 8, y + 2, scn_state_word(d->state), scn_state_colour(d->state));
         y += 18;
     }
@@ -511,6 +514,7 @@ static void scn_draw_bottom(void)
         text(&font_body, 34, y + 2, t, r->ps1 ? C_TXT : C_MUTED);
         if (r->notes) { snprintf(t, sizeof t, "%d", r->notes); text_r(&font_small, BOT_W - 40, y + 4, t, C_WARN); }
         if (r->waiting) text_r(&font_small, BOT_W - 26, y + 4, "?", C_WARN);
+        if (r->wx[0]) text_r(&font_body, BOT_W - 58, y + 2, r->wx, C_ACCENT2);
         if (r->ps1) text(&font_body, BOT_W - 20, y + 2, "▶", r->ti ? C_OK : C_ACCENT2);
     }
     fill(0, 227, BOT_W, 13, C_SURF);

@@ -3,7 +3,8 @@ scènes" (tools/ti3ds/src/studio_scn.inc) plays, and what it writes back.
 
 push(sids): studio/scn/ on the console's SD, only the files that changed (index.txt of shas):
   list.txt   one scene a line, TAB-separated: scene, kind (scene|battle), chapter, map, name,
-             PS1 film (1/0), TI film (1/0), the gates in one line, open notes, proposals waiting
+             PS1 film (1/0), TI film (1/0), the gates in one line, open notes, proposals waiting,
+             the weather badge in the console's font (☂ ⚡ ❄, empty: none; mapstudio FORCED_BADGE)
   S.fxc      the PS1 film (FXC1, fxstudio.fxc): every STEP-th picture and each line's finished
              picture (the one before the A press that closes it), at most MAX_SAMPLES
   S.fxa      the TI film itself at its own rate (FXA1), every stride-th frame so that at most
@@ -14,8 +15,9 @@ push(sids): studio/scn/ on the console's SD, only the files that changed (index.
                S  the samples' PS1 picture indices, comma-separated (the console's clock)
                A  the TI stride, then the anchors (scenes.timeline): PS1 index, TI frame, ...
                L  sample, PS1 index, speaker, text, TI state (same|diff|none)
-               D  key, state, value, author (the map step's decisions: view, trim, frame, and
-                  the dialogues' staging; author "default" is a first guess nobody chose)
+               D  key, state, value, author (the map step's decisions: view, trim, frame, the
+                  dialogues' staging and the weather; author "default" is a first guess nobody
+                  chose, "disc" the weather the disc forces)
                G  the gates: view, characters, poses (ok/missing counts)
                W  why there is no TI film yet and what comes next (scenes.ti_why), when none
                N  note id, sample (-1: the whole scene), side, state, text, last reply
@@ -87,9 +89,10 @@ def list_text():
         rec = sc.record(x['scene']) if x['record'] else None
         notes = sum(1 for n in (rec or {}).get('notes', []) if n['state'] == 'open')
         waiting = sum(1 for d in (rec or {}).get('decisions', {}).values() if isinstance(d, dict) and d.get('state') == 'proposed')
+        w = rec['decisions']['weather'].get('value') if rec else sc.scene_weather(x)
         out.append('\t'.join([x['scene'], x['kind'], str(x['chapter']), str(x['map']), _flat(x['name']),
                               '1' if x['ps1'] else '0', '1' if x['ti'] else '0', _gates(x['scene']),
-                              str(notes), str(waiting)]))
+                              str(notes), str(waiting), sc.weather_badge(w)]))
     return ('\n'.join(out) + '\n').encode('utf-8')
 
 
@@ -104,6 +107,8 @@ def _value_text(key, v):
         return 'cadre x %s, y %s, %s px' % (v.get('x'), v.get('y'), v.get('w'))
     if key == 'staging':
         return STAGING_TEXT.get(v, v)
+    if key == 'weather':
+        return sc.weather_text(v)
     return _flat(json.dumps(v, ensure_ascii=False))
 
 
@@ -128,7 +133,7 @@ def scene_text(sid, idx, at_line):
         ti = 'none' if row['ti'] is None else ('same' if _flat(row['ti_text']) == _flat(row['text']) else 'diff')
         out.append('\t'.join(['L', str(at_line[k] if k < len(at_line) else 0), str(row['ps1']), _flat(row['speaker']),
                               _flat(row['text']), ti]))
-    for key in ('view', 'trim', 'frame', 'staging'):
+    for key in ('view', 'trim', 'frame', 'staging', 'weather'):
         d = rec.get('decisions', {}).get(key)
         if isinstance(d, dict):
             out.append('\t'.join(['D', key, d.get('state') or '-', _value_text(key, d.get('value')),
