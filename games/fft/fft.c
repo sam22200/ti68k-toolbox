@@ -6664,6 +6664,16 @@ static u8 story_after;                          // its script plays beats after 
 
 void game_init(void)
 {
+    // THE RESETS BELOW ARE THE STATICS' OWN INITIAL VALUES: every pointer and count 0,
+    // sc_bytes 40, ac_live AC_N. They matter where game_init can find the statics of an
+    // earlier run: the PC's tests, which call it again, and an unpacked TI program, whose
+    // writes stay in its variable. The shipped fftbat is packed (campaign/Makefile,
+    // FFT_FRESH_STATICS on its -pack line only): TIGCC's launcher (starters/pstarter.s)
+    // decompresses the archive into a new handle at every launch, relocates it, runs it and
+    // frees the handle, and rt_ti.c calls game_init once per launch, before anything else
+    // reads them. There they already hold these values: 212 resident bytes
+    // saved (2026-12-20).
+#ifndef FFT_FRESH_STATICS
 #ifdef FFT_ACTOR_BANK
     render_poses=0;
 #endif
@@ -6692,6 +6702,7 @@ void game_init(void)
 #ifdef FFT_MODULES
     mod_zone=RT_NULL;comp_block=RT_NULL;
 #endif
+#endif // FFT_FRESH_STATICS
 #ifndef FFT_MODULES
     battle_state=malloc(BATTLE_STORAGE_BYTES);
     if(!battle_state)return;
