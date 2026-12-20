@@ -5565,7 +5565,11 @@ static void __attribute__((noinline)) actor_animate(const u8 *visible,const Feet
         "\taddq.b\t#1,%%d6\n"
         "\tand.b\t#15,%%d6\n"
         "\tjbra\t31b\n"
-        "32:\tmove.l\t%%a1,%%a0\n"                   /* actor_show(visible, k) */
+        "32:\tlea\t%c[akey](%%a4),%%a5\n"            /* d3: its pose before the look */
+        "\tmove.w\t%%d6,%%d7\n"                      /* (a5, d7, d3 kept across the calls) */
+        "\tadd.w\t%%d7,%%d7\n"
+        "\tmove.w\t0(%%a5,%%d7.w),%%d3\n"
+        "\tmove.l\t%%a1,%%a0\n"                      /* actor_show(visible, k) */
         "\tmove.b\t%%d6,%%d0\n"
         "\tjbsr\t%c[show]\n"
         "\tmoveq\t#0,%%d1\n"
@@ -5575,13 +5579,16 @@ static void __attribute__((noinline)) actor_animate(const u8 *visible,const Feet
         "\tadda.w\t%%d2,%%a0\n"
         "\ttst.b\t70(%%a0)\n"
         "\tjbeq\t33f\n"
-        "\tlea\t%c[akey](%%a4),%%a5\n"
-        "\tmove.w\t%%d6,%%d2\n"
-        "\tadd.w\t%%d2,%%d2\n"
         "\tmove.w\t66(%%a0),%%d5\n"
-        "\tcmp.w\t0(%%a5,%%d2.w),%%d5\n"
+        "\tcmp.w\t0(%%a5,%%d7.w),%%d5\n"
         "\tjbeq\t33f\n"
         "\tbset\t%%d6,%%d1\n"                        /* a new pose: its composition */
+        "\tcmp.w\t0(%%a5,%%d7.w),%%d3\n"             /* the look changed it: the next unit */
+        "\tjbne\t35f\n"
+        "\ttst.b\t19(%%a3)\n"                         /* rows stale, pose the same: once more */
+        "\tjbne\t35f\n"
+        "\taddq.b\t#1,19(%%a3)\n"
+        "\tjbra\t29f\n"
         "33:\ttst.w\t%%d1\n"
         "\tjbne\t35f\n"
         "\tmove.w\t%%d6,%%d2\n"                      /* none: a unit held still (unit_still) */
@@ -5721,17 +5728,24 @@ static void __attribute__((noinline)) actor_animate(const u8 *visible,const Feet
     // kneeling) is not tried again: its pose cannot change, and four tries each for a few
     // defenders kept the others waiting past 2 s (pose-fair-test, 3DS 9482dc53); Orbonne's
     // four bodies did too once the source's STAND / DEFEND frames took their own cache entries.
+    // A look that leaves the unit's pose as it was does not end its turn either, even when its
+    // cached rows differ (b): a unit cropped by the screen's edge is composed on every frame,
+    // so its rows stay stale, and its look could fall on the one idle frame still cached --
+    // Gariland's cropped u10 then went round after round on that frame, 77 frames, once the
+    // level-up cheer had shifted the battle by 13 frames (2026-12-20). It gets one more look.
     b=0;
     if(st.tick&1){
         u16 m=rp.m[1]|rp.m[2]|rp.m[3];
         if(m){
             const Cover *c;
+            u16 was;
             k=rp.rr;
             while(!(m>>k&1))k=(u8)((k+1)&15);
+            was=W->actor_key[k];
             actor_show(visible,k);
             c=&W->cover[k];
             if(c->bvalid&&RD16(&c->bd,0)!=W->actor_key[k])b=(u16)(1U<<k);
-            if(b||unit_still(&st.unit[k])||unit_pose(k)||++rp.tries>3){rp.rr=(u8)((k+1)&15);rp.tries=0;}
+            if(b?W->actor_key[k]!=was||rp.tries++:unit_still(&st.unit[k])||unit_pose(k)||++rp.tries>3){rp.rr=(u8)((k+1)&15);rp.tries=0;}
         }
     }
     pose_go=forced|(b?b:pose_pick(&rp));
