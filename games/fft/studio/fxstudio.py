@@ -533,16 +533,37 @@ GROUP_AT = 0.80              # two effects this close or closer share a group
 WEIGHTS = dict(shape=0.30, colour=0.45, size=0.10, length=0.10, rhythm=0.05)
 
 
+RENDER_MEM = '2G'               # one effect_anim render's ceiling (its own systemd scope)
+FEATURE_PIXELS = 1 << 20        # a decoded frame past this is shrunk before it is read
+HEAVY_WORKERS = 3               # renders at once: at most HEAVY_WORKERS x RENDER_MEM
+
+
 def decoded(key, effect=None):
     """The effect alone on black, as the disc's own data draws it (effect_anim.py --render:
     sections 0, 1, 3 and the timeline; generators too), cached under EID/decoded/."""
-    import effect_review as R
+    import shutil
+    import subprocess
     d = film_dir(key) / 'decoded'
-    if not list(d.glob('f*.png')):
+    if (d / 'failed').exists():
+        return []
+    if not (d / 'done').exists():
         if effect is None:
             effect = json.loads((film_dir(key) / 'film.json').read_text())['effect']
+        for old in d.glob('f*.png'):            # a render cut short: start it again whole
+            old.unlink()
         d.mkdir(parents=True, exist_ok=True)
-        R.sh([R.PY, TOOLS / 'effect_anim.py', str(effect), '--render', d])
+        # ITS OWN SCOPE AND A MEMORY CEILING (2026-12-20): an effect whose bounds run away
+        # renders a canvas that grows without limit, and twice a 20 GB python took the whole
+        # Claude app's systemd scope down with it. Over RENDER_MEM only this render dies.
+        cmd = [sys.executable, str(TOOLS / 'effect_anim.py'), str(effect), '--render', str(d)]
+        if shutil.which('systemd-run'):
+            cmd = ['systemd-run', '--user', '--scope', '-q', '-p', 'MemoryMax=' + RENDER_MEM,
+                   '-p', 'MemorySwapMax=0'] + cmd
+        ok = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            timeout=600).returncode == 0
+        (d / ('done' if ok else 'failed')).write_text('')
+        if not ok:
+            return []
     return sorted(d.glob('f*.png'))
 
 
@@ -571,7 +592,10 @@ def features(key, effect=None):
     grey = np.zeros(3, np.float32)
     rhythm = []
     for fn in files:
-        a = np.asarray(Image.open(fn).convert('RGB'), dtype=np.float32) / 255.0
+        im = Image.open(fn).convert('RGB')
+        if im.width * im.height > FEATURE_PIXELS:     # a runaway canvas: the shape is scale-free
+            im.thumbnail((1024, 1024))
+        a = np.asarray(im, dtype=np.float32) / 255.0
         mx = a.max(-1)
         m = mx > 0.12
         heat = m.astype(np.float32) if heat is None else heat + m
@@ -654,7 +678,7 @@ def groups(refresh=False, rows=None):
             return r['id'], features(r['id'], r['effect'])
         except (Exception, SystemExit):
             return r['id'], None
-    with ThreadPoolExecutor(8) as ex:              # effect_anim renders: 3-40 s each
+    with ThreadPoolExecutor(HEAVY_WORKERS) as ex:  # effect_anim renders: 3-40 s each
         feats = dict(ex.map(feat, films))
     films = [r for r in films if feats[r['id']]]
     ids = [r['id'] for r in films]

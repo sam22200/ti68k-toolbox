@@ -240,7 +240,7 @@ def _why(parts, same_family):
     return ', '.join(w)
 
 
-def coverage(refresh=False, workers=8, log=print):
+def coverage(refresh=False, workers=None, log=print):
     """For every effect the abilities use and the plan does not rip, the three planned banks
     that come closest (cover_score + FAMILY_BONUS), written to x/studio/effects/coverage.json.
     The decoded renders are cached per effect (3-40 s each, the first run ~1 h at 8 workers)."""
@@ -262,7 +262,9 @@ def coverage(refresh=False, workers=8, log=print):
             return e, F.features('E%03d' % e, e)
         except (Exception, SystemExit):
             return e, None
-    with ThreadPoolExecutor(workers) as ex:
+    # Only the small summaries stay here (features.json, a few hundred numbers each); the
+    # renders are subprocesses under their own memory ceiling (F.decoded).
+    with ThreadPoolExecutor(min(workers or F.HEAVY_WORKERS, F.HEAVY_WORKERS)) as ex:
         feats = dict(ex.map(feat, sorted(set(planned) | set(todo))))
     fam = {e: {family(n) for n in [r['name']] + r.get('plays', [])} for e, r in planned.items()}
     effects = []
