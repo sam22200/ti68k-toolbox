@@ -200,6 +200,7 @@ def decide(sid, key, v, author='user', note='', state=None):
     v = _valid(key, v)
     with _lock:
         rec = record(sid)
+        before = core.parts(rec, UNDO_ROOTS)
         cur = rec['decisions'].get(key, {})
         if cur.get('state') == 'locked' and author != 'user':
             raise ValueError('%s is locked by the user' % key)
@@ -211,6 +212,7 @@ def decide(sid, key, v, author='user', note='', state=None):
             t = rec['decisions'].get('trim', {}).get('value')
             if t:
                 rec['decisions']['trim']['value'] = dict(t, view=v)
+        core.push_change(rec, before, UNDO_ROOTS, key)
         save(rec)
     event('decision', scene=sid, key=key, value=v, author=author)
     if author == 'user':
@@ -222,9 +224,26 @@ def decide(sid, key, v, author='user', note='', state=None):
     return rec['decisions'][key]
 
 
+UNDO_ROOTS = [('decisions', True)]           # what undo restores: each decision
+
+
+def undo(sid, which='undo', author='user'):
+    """The scene's last decision change undone ('undo') or done again ('redo'): every
+    decision it touched (a view change moves the trim's view too)."""
+    with _lock:
+        rec = record(sid)
+        s = core.step(rec, which)
+        if s is None:
+            raise ValueError('nothing to %s on scene %s' % (which, sid))
+        save(rec)
+    event(which, scene=sid, what=s['what'], author=author)
+    return s
+
+
 def set_state(sid, key, state, author='user'):
     with _lock:
         rec = record(sid)
+        before = core.parts(rec, UNDO_ROOTS)
         d = rec['decisions'][key]
         if state == 'rejected':
             prev = d.get('previous') or {}
@@ -232,6 +251,7 @@ def set_state(sid, key, state, author='user'):
                                          author=prev.get('author'), at=now(), note=prev.get('note') or '')
         else:
             d.update(state=state, at=now())
+        core.push_change(rec, before, UNDO_ROOTS, '%s %s' % (key, state))
         save(rec)
     event('decision-state', scene=sid, key=key, state=state, author=author)
     if author == 'user':

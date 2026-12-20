@@ -175,6 +175,11 @@ def test_verdicts():
     ss.decide('ramza', '84', 'kept', by='user')
     v = ss.record('ramza')['poses']['84']['verdict']
     assert v['value'] == 'kept' and v['state'] == 'approved'
+    ss.undo('ramza')                                   # the user's kept back to dropped (approved)
+    v = ss.record('ramza')['poses']['84']['verdict']
+    assert v['value'] == 'dropped' and v['state'] == 'approved'
+    ss.undo('ramza', 'redo')
+    assert ss.record('ramza')['poses']['84']['verdict']['value'] == 'kept'
     nid = ss.annotate('ramza', 'trop proche de 85 ?', pose='84')
     assert ss.record('ramza')['notes'][0]['author'] == 'user'
     ss.ask('ramza', 'note', nid)

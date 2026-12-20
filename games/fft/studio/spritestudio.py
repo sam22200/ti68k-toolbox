@@ -570,6 +570,9 @@ def sheet_look(i):
     return look_of(o) if o else dict(units.LOOK)
 
 
+UNDO_ROOTS = [('poses', True), ('costumes', True), ('anims', True), ('look', False)]   # what undo restores
+
+
 def set_look(key, look, by='claude', note=None):
     """A person's look: Claude's is proposed, the user's approved; Claude never replaces an
     approved look. Returns the look in force."""
@@ -579,9 +582,11 @@ def set_look(key, look, by='claude', note=None):
         cur = rec.get('look')
         if by != 'user' and cur and cur.get('state') == 'approved':
             return look_of(key)
+        before = core.parts(rec, UNDO_ROOTS)
         v = look_norm(look)
         rec['look'] = dict(value={k: v[k] for k in v if v[k] != units.LOOK[k]},
                            state='approved' if by == 'user' else 'proposed', by=by, at=now(), note=note)
+        core.push_change(rec, before, UNDO_ROOTS, 'look')
         save(key, rec)
     event('look', person=key, look=rec['look']['value'], by=by)
     if by == 'user':
@@ -620,6 +625,7 @@ def set_shift(key, pid, dx, dy, by='claude', note=None):
     key = person(key)['key']
     with _lock:
         rec = record(key)
+        before = core.parts(rec, UNDO_ROOTS)
         slot = rec['poses'].setdefault(str(pid), {})
         prev = slot.get('shift')
         if by != 'user' and prev and prev['state'] == 'approved':
@@ -629,6 +635,7 @@ def set_shift(key, pid, dx, dy, by='claude', note=None):
         else:
             slot['shift'] = dict(value=[dx, dy], state='approved' if by == 'user' else 'proposed',
                                  by=by, at=now(), note=note)
+        core.push_change(rec, before, UNDO_ROOTS, 'shift %s' % pid)
         save(key, rec)
     event('shift', person=key, pose=str(pid), value=[dx, dy], by=by)
     if by == 'user':
@@ -928,6 +935,7 @@ def decide(key, pid, verdict, by='claude', note=None, substitute=None, costume=F
     key = person(key)['key']
     with _lock:
         rec = record(key)
+        before = core.parts(rec, UNDO_ROOTS)
         slot = rec['costumes'].setdefault(str(pid), {}) if costume else rec['poses'].setdefault(str(pid), {})
         prev = slot.get('verdict')
         if by != 'user' and prev and prev['state'] == 'approved':
@@ -936,6 +944,7 @@ def decide(key, pid, verdict, by='claude', note=None, substitute=None, costume=F
             slot.pop('verdict', None)
         else:
             slot['verdict'] = _verdict(verdict, by, note, substitute)
+        core.push_change(rec, before, UNDO_ROOTS, 'verdict %s' % pid)
         save(key, rec)
     event('verdict', person=key, pose=str(pid), costume=costume, value=verdict, by=by,
           prev=prev and prev['value'])
@@ -949,11 +958,13 @@ def approve(key, pid, by='user', costume=False):
     key = person(key)['key']
     with _lock:
         rec = record(key)
+        parts = core.parts(rec, UNDO_ROOTS)
         v = (rec['costumes'] if costume else rec['poses']).get(str(pid), {}).get('verdict')
         if not v:
             raise ValueError('no verdict to approve')
         before = dict(v)
         v.update(state='approved', by=by, at=now())
+        core.push_change(rec, parts, UNDO_ROOTS, 'approve %s' % pid)
         save(key, rec)
     event('verdict-approved', person=key, pose=str(pid), value=v['value'])
     if by == 'user' and before.get('state') != 'approved':
@@ -976,6 +987,7 @@ def decide_anim(key, akey, value, poses, elsewhere=(), by='user', note=None):
     akey = str(akey)
     with _lock:
         rec = record(key)
+        before = core.parts(rec, UNDO_ROOTS)
         slot = rec.setdefault('anims', {})
         prev = slot.get(akey)
         if by != 'user' and prev and prev['state'] == 'approved':
@@ -1002,6 +1014,7 @@ def decide_anim(key, akey, value, poses, elsewhere=(), by='user', note=None):
                     continue
                 q['verdict'] = _verdict('dropped', 'user', why, v.get('substitute'))
             changed.append(str(pid))
+        core.push_change(rec, before, UNDO_ROOTS, 'anim %s' % akey)
         save(key, rec)
     event('anim-verdict', person=key, anim=akey, value=value, by=by, poses=changed)
     if by == 'user':
@@ -1045,6 +1058,20 @@ def reply(key, nid, text, by='claude', done=False):
         if not any(x['state'] == 'open' for x in record(key)['notes']):
             ask_done(key, 'notes', author=by)
     return n
+
+
+def undo(key, which='undo', by='user'):
+    """The person's last change undone ('undo') or done again ('redo'): every verdict, shift,
+    animation or look it touched."""
+    key = person(key)['key']
+    with _lock:
+        rec = record(key)
+        s = core.step(rec, which)
+        if s is None:
+            raise ValueError('nothing to %s on %s' % (which, key))
+        save(key, rec)
+    event(which, person=key, what=s['what'], by=by)
+    return s
 
 
 ASKS = ('note', 'notes')
@@ -1227,6 +1254,7 @@ def character(key):
     costumes = [dict(sheet=sheet(c), verdict=rec['costumes'].get(str(c), {}).get('verdict')) for c in p['costumes']]
     lk = look_of(p['key'])
     return dict(person=p, sheet=sheet(i), anims=out_anims, poses=ps, ticks=TICKS, notes=rec['notes'], asks=rec.get('asks', []),
+                undo=len(rec.get('undo', [])), redo=len(rec.get('redo', [])),
                 look=lk, look_record=rec.get('look'), look_id=look_id(lk),
                 box=bbox(i, [q['pose'] for q in ps]),
                 costumes=costumes, scene_studio=bool(SCENE_STUDIO),

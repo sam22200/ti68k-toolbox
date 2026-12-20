@@ -47,7 +47,20 @@ def main():
     assert core.author(dict(by='claude')) == 'claude' and core.author(dict(author='user', by='x')) == 'user'
     assert core.next_state('claude') == 'answered' and core.next_state('user') == 'open'
     assert core.next_state('user', 'done') == 'done'
-    print('core: clock, atomic save, events, stamp, requests to Claude, note states: OK')
+    roots = [('decisions', True), ('look', False)]
+    rec = dict(decisions=dict(view=dict(value=1)), look=None)
+    b = core.parts(rec, roots)
+    rec['decisions']['view'] = dict(value=2)
+    rec['decisions']['trim'] = dict(value=[0, 9])
+    rec['look'] = dict(value='C2')
+    assert core.push_change(rec, b, roots, 'view') and not core.push_change(rec, core.parts(rec, roots), roots)
+    assert len(rec['undo'][0]['changes']) == 3
+    core.step(rec, 'undo')
+    assert rec['decisions'] == dict(view=dict(value=1)) and 'look' not in rec and len(rec['redo']) == 1
+    core.step(rec, 'redo')
+    assert rec['decisions']['trim'] == dict(value=[0, 9]) and rec['look'] == dict(value='C2')
+    assert core.step(rec, 'redo') is None
+    print('core: clock, atomic save, events, stamp, requests to Claude, note states, undo: OK')
 
 
 if __name__ == '__main__':
