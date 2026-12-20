@@ -315,6 +315,22 @@ int main(void)
         rt_prev = K_UP; assert(!arrow_repeat(0));    // held one frame: no repeat yet
         rt_prev = rt_keys = 0;
     }
+    {   // 3DS 81d30356 / 91a0b2ba: a story guest is in Formation, last, its Status only
+        u8 n = save.n, f;
+        memset(save.guest_id, 0, sizeof save.guest_id);
+        save.guest_id[2][1] = 4; save.guest[2] = save.unit[1];      // a guest in slot 18
+        assert(roster_n() == n + 1 && roster_slot(n) == PARTY_MAX + 2 && unit(n) == &save.guest[2]);
+        mg.screen = S_FORM; mg.unit = 0; mg.top = 0; mg.note = mg.detail = mg.confirm = mg.remove = 0;
+        assert(sw_step(K_LEFT)); assert(sw_step(0)); assert(mg.unit == n);    // wraps to the last entry
+        assert(sw_step(K_C)); assert(sw_step(0)); assert(mg.screen == S_FORM);  // no Remove / Order menu
+        assert(sw_step(K_ENTER)); assert(sw_step(0)); assert(mg.screen == S_STATUS && mg.unit == n);
+        for (f = 0; f < 5; f++) { assert(sw_step(K_RIGHT)); assert(sw_step(0)); assert(mg.screen == S_STATUS); }
+        assert(sw_step(K_F5)); assert(sw_step(0)); assert(mg.unit == 0);    // F1/F5 go round, guest included
+        assert(sw_step(K_F1)); assert(sw_step(0)); assert(mg.unit == n);
+        assert(sw_step(K_B)); assert(sw_step(0)); assert(mg.screen != S_STATUS);   // back to the roster
+        memset(save.guest_id, 0, sizeof save.guest_id); memset(save.guest, 0, sizeof save.guest);
+        assert(roster_n() == n);
+    }
     puts("Management: levels, unlocks, statistics, job change, equipment, learning, slots,\n            Remove Unit, Order Unit, Best fit, the inventory, the job table and the save");
     return 0;
 }

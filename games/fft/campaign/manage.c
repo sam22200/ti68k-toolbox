@@ -105,7 +105,24 @@ static u16 job_ability(const u8 *j, u8 k) { return jm_ability(j, k); }
 static u16 ability_cost(u16 id) { return jm_cost(id); }
 
 // ---------------------------------------------------------------- the party's rules
-static SaveUnit *unit(u8 i) { return &save.unit[i]; }
+// The roster as the source's Formation lists it (world_formation_build_record_list reads all
+// twenty slots): the party, then the story guests (slots 16..19) last, as
+// world_formation_sort_roster moves them; a guest cannot be dismissed
+// (world_formation_can_dismiss_unit) and here shows its Status only (3DS 81d30356).
+static u8 roster_n(void)
+{ u8 k, n = save.n; for (k = 0; k < GUEST_MAX; k++) if (save_guest_id(&save, k)) n++; return n; }
+static u8 roster_slot(u8 i)                     // a roster entry's save slot, guests PARTY_MAX + k
+{
+    u8 k;
+    if (i < save.n) return i;
+    i = (u8)(i - save.n);
+    for (k = 0; k < GUEST_MAX; k++) if (save_guest_id(&save, k) && !i--) return (u8)(PARTY_MAX + k);
+    return 0;
+}
+#define guest_at(i) ((i) >= save.n)
+static SaveUnit *unit(u8 i)
+{ u8 s = roster_slot(i); return s < PARTY_MAX ? &save.unit[s] : &save.guest[s - PARTY_MAX]; }
+#define save_egg(s, i) (save_egg)(s, roster_slot(i))   // every caller here passes a roster entry
 static u8 career(const SaveUnit *u) { return jm_career(u); }
 // a career's job record: Ramza's own Squire for his first one
 static u8 record(const SaveUnit *u, u8 c) { return jm_record(u, c); }
@@ -161,6 +178,7 @@ static u8 mg_raw_current(const SaveUnit *u)
 {
     u8 k;
     for (k = 0; k < save.n; k++) if (u == &save.unit[k]) return save_raw_current(&save, k);
+    for (k = 0; k < GUEST_MAX; k++) if (u == &save.guest[k]) return save_raw_current(&save, (u8)(PARTY_MAX + k));
     return 0;
 }
 static void mg_move_bonus(const SaveUnit *u, u8 *move, u8 *jump)
@@ -474,7 +492,7 @@ static u8 screen_tab(u8 screen)
     }
 }
 static void tab_bar(u8 active)
-{ unit_sheet_tabs(TAB_Y, tab_name, TAB_N, active, save.n > 1 ? "F1 F5" : RT_NULL); }
+{ unit_sheet_tabs(TAB_Y, tab_name, TAB_N, active, roster_n() > 1 ? "F1 F5" : RT_NULL); }
 static void body(void) { draw_rect(0, BODY_Y, 160, (s16)(100 - BODY_Y), C_WHITE); }
 // Learn, the job table and the inventory carry a floating plate on their first row, so
 // their list starts one row lower and shows one row less.
@@ -494,30 +512,30 @@ static const u8 slot_order[SLOTS] = { EQ_WEAPON, EQ_SHIELD, EQ_HEAD, EQ_BODY, EQ
 
 static void formation(void)
 {
-    u8 i, first = (u8)(mg.top * 5);
+    u8 i, first = (u8)(mg.top * 5), n = roster_n();
     const SaveUnit *u = unit(mg.unit);
     Stats s;if(!save_egg(&save,mg.unit))s=stats(u);
-    for (i = 0; i < 10 && first + i < save.n; i++) {
+    for (i = 0; i < 10 && first + i < n; i++) {
         s16 x = 8 + (i % 5) * 32, y = 7 + (i / 5) * 27;
         formation_actor(x,y,(u8)(first+i));
     }
-    if(save.n>10){black(154,8,mg.top?"^":"");black(154,54,first+10<save.n?"v":"");}
+    if(n>10){black(154,8,mg.top?"^":"");black(154,54,first+10<n?"v":"");}
     if(save_egg(&save,mg.unit)){draw_rect(0,62,160,1,C_BLACK);egg_card(mg.unit);return;}
     (void)s;
     plate_at(62);                        // the sheet's own plate, under the roster
-    if(mg.screen==S_FORM){const char *f="ENTER:unit ALPHA:menu SHIFT:exit";black((s16)((160-card_width(f))/2),95,f);}
+    if(mg.screen==S_FORM){const char *f=guest_at(mg.unit)?"Guest  ENTER:status SHIFT:exit":"ENTER:unit ALPHA:menu SHIFT:exit";black((s16)((160-card_width(f))/2),95,f);}
 }
 
 static void formation_cursor(void)
 {
-    u8 i,first=(u8)(mg.top*5);s16 x=16+(mg.unit%5)*32,y=29+(mg.unit/5-mg.top)*27;
+    u8 i,first=(u8)(mg.top*5),n=roster_n();s16 x=16+(mg.unit%5)*32,y=29+(mg.unit/5-mg.top)*27;
     if(mg.slide) {
         x+=((mg.floor_from_x-x)*mg.slide)>>2;y+=((mg.floor_from_y-y)*mg.slide)>>2;
     }
     floor_diamond(x,y);
     // The diamond goes underneath feet; reusing the cheap actor sprites avoids
     // rebuilding stats/text/the entire cached page on each interpolation step.
-    for(i=0;i<10&&first+i<save.n;i++) {
+    for(i=0;i<10&&first+i<n;i++) {
         formation_actor(8+(i%5)*32,7+(i/5)*27,(u8)(first+i));
     }
 }
@@ -1259,10 +1277,10 @@ u8 game_update(void)
     }
     if ((key & (K_F1 | K_F5)) && mg.screen != S_FORM && mg.screen != S_MENU && mg.screen != S_PICK
         && mg.screen != S_INV) {        // the inventory's own F1/F5 switches Eqp./All
-        u8 tries=save.n;
-        do{mg.unit=(u8)((mg.unit+(key&K_F1?save.n-1:1))%save.n);}
-        while((save_egg(&save,mg.unit)||(unit(mg.unit)->type==3&&mg.screen!=S_STATUS))&&--tries);
-        if(save_egg(&save,mg.unit)||(unit(mg.unit)->type==3&&mg.screen!=S_STATUS)){roster_position(S_FORM);return 1;}
+        u8 n=roster_n(),tries=n;
+        do{mg.unit=(u8)((mg.unit+(key&K_F1?n-1:1))%n);}
+        while((save_egg(&save,mg.unit)||((unit(mg.unit)->type==3||guest_at(mg.unit))&&mg.screen!=S_STATUS))&&--tries);
+        if(save_egg(&save,mg.unit)||((unit(mg.unit)->type==3||guest_at(mg.unit))&&mg.screen!=S_STATUS)){roster_position(S_FORM);return 1;}
         if (mg.screen == S_JOBS) open_jobs();
         else if (mg.screen == S_LEARN || mg.screen == S_JOBTABLE) {   // KCK_16: the new unit's own jobs
             mg.screen = S_JOBTABLE; mg.ljob = career(unit(mg.unit)); mg.row = mg.top = 0;
@@ -1277,6 +1295,7 @@ u8 game_update(void)
         u8 tab = screen_tab(mg.screen);
         tab = (u8)(key & K_LEFT ? (tab ? tab - 1 : TAB_N - 1) : (tab + 1 == TAB_N ? 0 : tab + 1));
         if (u->type == 3 && (tab == TAB_LEARN || tab == TAB_JOB)) tab = TAB_STATUS;
+        if (guest_at(mg.unit)) tab = TAB_STATUS;   // a guest's sheet is its Status
         if (dest[tab] == S_JOBS) mg.back = mg.screen;   // the wheel's [shift] returns there
         mg.screen = dest[tab]; mg.row = mg.top = 0;
         if (mg.screen == S_JOBS) open_jobs();
@@ -1287,10 +1306,13 @@ u8 game_update(void)
     case S_FORM:
         if (key & (K_ESC | K_B)) return leave();   // [shift] too: no 3DS button carries [ESC]
         at = mg.unit;
-        if (key & K_LEFT) at = at ? (u8)(at - 1) : (u8)(save.n - 1);
-        if (key & K_RIGHT) at = (u8)(at + 1 == save.n ? 0 : at + 1);
-        if (key & K_UP) at = at >= 5 ? (u8)(at - 5) : at;
-        if (key & K_DOWN) at = at + 5 < save.n ? (u8)(at + 5) : at;
+        {
+            u8 n = roster_n();
+            if (key & K_LEFT) at = at ? (u8)(at - 1) : (u8)(n - 1);
+            if (key & K_RIGHT) at = (u8)(at + 1 == n ? 0 : at + 1);
+            if (key & K_UP) at = at >= 5 ? (u8)(at - 5) : at;
+            if (key & K_DOWN) at = at + 5 < n ? (u8)(at + 5) : at;
+        }
         if(at!=mg.unit) {
             s16 x=16+(mg.unit%5)*32,y=29+(mg.unit/5-mg.top)*27;
             if(mg.slide){x+=((mg.floor_from_x-x)*mg.slide)>>2;y+=((mg.floor_from_y-y)*mg.slide)>>2;}
@@ -1300,8 +1322,8 @@ u8 game_update(void)
         if (at / 5 < mg.top) mg.top = at / 5;
         if (at / 5 > mg.top + 1) mg.top = at / 5 - 1;
         if ((key & (K_ENTER | K_A))&&!save_egg(&save,mg.unit)) {   // an adult monster has Status only
-            mg.screen = prop_away(&save.missions.dispatches,mg.unit)||unit(mg.unit)->type==3?S_STATUS:S_EQUIP; mg.row = mg.top = 0; }
-        if (key & (K_C | K_D)) { mg.screen = S_MENU; mg.row = 0;mg.slide=0; }
+            mg.screen = prop_away(&save.missions.dispatches,mg.unit)||unit(mg.unit)->type==3||guest_at(mg.unit)?S_STATUS:S_EQUIP; mg.row = mg.top = 0; }
+        if ((key & (K_C | K_D)) && !guest_at(mg.unit)) { mg.screen = S_MENU; mg.row = 0;mg.slide=0; }
         return 1;
     case S_MENU:
         if (key & (K_B | K_ESC)) { roster_position(S_FORM); return 1; }
