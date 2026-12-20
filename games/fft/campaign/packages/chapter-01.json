@@ -40,6 +40,10 @@
     {
       "band": 8,
       "prefix": "n"
+    },
+    {
+      "band": 9,
+      "prefix": "q"
     }
   ],
   "persistent_guests": [
@@ -155,6 +159,13 @@
     "ffna",
     "ffni",
     "ffnd",
+    "ffqv0",
+    "ffqv1",
+    "ffqv2",
+    "ffqv3",
+    "ffqa",
+    "ffqi",
+    "ffqd",
     "ffsv"
   ],
   "service_events": []

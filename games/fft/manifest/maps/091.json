@@ -135,7 +135,7 @@
   },
   "weather": {
    "value": "storm",
-   "note": "ATTACK.OUT byte 3 of its first battle (weather.md)",
+   "note": "ATTACK.OUT byte 3 of its first battle, snow by its GNS SET_SNOW (weather.md)",
    "state": "approved",
    "author": "disc",
    "at": "2026-11-26",
@@ -179,13 +179,18 @@
    "built": true
   },
   "fx_weather": {
-   "value": [],
-   "note": "no effect: the Météo menu (studio/effects.py)",
+   "value": [
+    {
+     "id": "66b",
+     "zone": "all"
+    }
+   ],
+   "note": "the forced weather's own coded effect (FORCED_FX)",
    "state": "approved",
-   "author": "approved art",
+   "author": "disc",
    "at": "2026-11-26",
    "applied": false,
-   "built": true
+   "built": false
   },
   "fx_base": {
    "value": true,
@@ -1474,14 +1479,14 @@
  },
  "ship": {
   "state": "ok",
-  "at": "2026-12-20T16:04:24-06:00",
-  "author": "user",
+  "at": "2026-12-20T16:40:58-06:00",
+  "author": "claude",
   "headline": "★ livrée : porte 900",
   "lines": [
    "route 9 (porte 900), banques ffq* : ffqv0, ffqv1, ffqv2, ffqv3, ffqa, ffqi, ffqd",
    "pas de champ : dans le paquet seulement",
    "provisoire : 6 contre 6 sur les acteurs de Gariland",
-   "paquet chapitre 1 : 574 503 o, reste 1 102 303 o"
+   "paquet chapitre 1 : 583 112 o, reste 1 088 279 o"
   ],
   "band": 9,
   "prefix": "q",
@@ -1494,9 +1499,9 @@
    3
   ],
   "package": {
-   "chapter_bytes": 574503,
-   "headroom": 1102303
+   "chapter_bytes": 583112,
+   "headroom": 1088279
   },
-  "seconds": 116
+  "seconds": 71
  }
 }

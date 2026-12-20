@@ -43,17 +43,17 @@
    "by": "user",
    "note": "livrée au chapitre 1, porte 500"
   },
-  "85": {
-   "state": "shipped",
-   "at": "2026-12-17T17:12:15-06:00",
-   "by": "claude",
-   "note": "livrée au chapitre 1, porte 300"
-  },
   "77": {
    "state": "ripped",
    "at": "2026-12-11T07:34:53-06:00",
    "by": "claude",
    "note": "retirée du chapitre 1"
+  },
+  "85": {
+   "state": "shipped",
+   "at": "2026-12-17T17:12:15-06:00",
+   "by": "claude",
+   "note": "livrée au chapitre 1, porte 300"
   },
   "88": {
    "state": "ripped",
@@ -62,10 +62,10 @@
    "note": "essai TI 6 contre 6 passé"
   },
   "91": {
-   "state": "ripped",
-   "at": "2026-12-20T16:06:20-06:00",
-   "by": "user",
-   "note": "rippée, essai TI passé"
+   "state": "shipped",
+   "at": "2026-12-20T16:42:06-06:00",
+   "by": "claude",
+   "note": "livrée au chapitre 1, porte 900"
   }
  }
 }
