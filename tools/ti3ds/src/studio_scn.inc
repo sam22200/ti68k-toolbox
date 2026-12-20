@@ -18,7 +18,7 @@
    A play / pause, L/R the previous / next line, d-pad left/right one sample, X a note at this
    moment (typed), Y the scene's page (map decisions, gates, notes), B back to the list.
    Scene page: d-pad the decision, A approves it, X refuses it, B back to the player; on the
-   dialogues' staging (normal, face to face, Versus) left/right picks one and A chooses it. */
+   dialogues' staging (normal, face to face) left/right picks one and A chooses it. */
 
 #define SCN_MAX 160
 #define SCN_DIR ROOT "/studio/scn"
@@ -47,8 +47,9 @@ static ScnNote scn_notes[SCN_NOTES];
 static int scn_nn;
 static ScnDec scn_decs[4];
 static int scn_nd, scn_dsel;
-static const char *const scn_stagings[3] = { "normal", "face", "versus" };
-static const char *const scn_staging_text[3] = { "normale", "face à face", "Versus" };   /* scenetds.STAGING_TEXT */
+#define SCN_STAGINGS 2
+static const char *const scn_stagings[SCN_STAGINGS] = { "normal", "face" };
+static const char *const scn_staging_text[SCN_STAGINGS] = { "normale", "face à face" };   /* scenetds.STAGING_TEXT */
 static int scn_pick = -1;                                /* the staging picked with left/right, not sent yet */
 static char scn_gates[96];
 static unsigned scn_rx_seen;
@@ -506,9 +507,9 @@ static void scn_keys(u32 down, u32 held)
         if ((down & (KEY_DLEFT | KEY_DRIGHT | KEY_CPAD_LEFT | KEY_CPAD_RIGHT)) && scn_dsel >= 0 && scn_dsel < scn_nd
             && !strcmp(scn_decs[scn_dsel].key, "staging")) {
             int i, cur = 0;
-            for (i = 0; i < 3; i++) if (!strcmp(scn_decs[scn_dsel].value, scn_staging_text[i])) cur = i;
+            for (i = 0; i < SCN_STAGINGS; i++) if (!strcmp(scn_decs[scn_dsel].value, scn_staging_text[i])) cur = i;
             if (scn_pick < 0) scn_pick = cur;
-            scn_pick = (scn_pick + (down & (KEY_DLEFT | KEY_CPAD_LEFT) ? 2 : 1)) % 3;
+            scn_pick = (scn_pick + (down & (KEY_DLEFT | KEY_CPAD_LEFT) ? SCN_STAGINGS - 1 : 1)) % SCN_STAGINGS;
             bot_dirty = 1;
         }
         if (down & KEY_A) scn_decide("approved");
@@ -583,7 +584,7 @@ static int scn_api(const char *query, char *out, size_t n)
         }
         else if (!strncmp(d, "staging:", 8)) {          /* choose a staging as the left/right + A would */
             for (i = 0; i < scn_nd; i++) if (!strcmp(scn_decs[i].key, "staging")) scn_dsel = i;
-            for (i = 0; i < 3; i++) if (!strcmp(d + 8, scn_stagings[i])) scn_pick = i;
+            for (i = 0; i < SCN_STAGINGS; i++) if (!strcmp(d + 8, scn_stagings[i])) scn_pick = i;
             if (scn_pick >= 0) scn_decide("approved");
         }
     }

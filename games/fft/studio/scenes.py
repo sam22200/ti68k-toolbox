@@ -7,9 +7,10 @@ its map). Three things per scene:
    (`trim`: the camera-side walls, everything above a height; extract.trimmed) and the TI
    window placed on it (`frame`); `rip` builds that one view's picture and measures it.
    Beside them, `staging`: how the scene's dialogues are presented on the TI, the ordinary
-   way, face to face (campaign/FACE_TO_FACE.md: the screen split along an oblique line, each
-   half on its speaker or camp) or Versus (the same split as an Advance Wars clash); a choice
-   of presentation, not a rip precondition.
+   way or face to face (campaign/FACE_TO_FACE.md: the screen split along an oblique line, each
+   half on its camp, framed on the speaker when the camp is wide); a choice of presentation,
+   not a rip precondition. Never the default: tools/scene_staging.py turns it on in the
+   map beats (MS_FACE) only where the committed record's decision in force is `face`.
 2. The two films: the PS1 original run headless from cold boot straight into the scenario
    (psxrun's pinned core, the oracle's jump: CURRENT_EVENT = scenario - 1, NEXT_SCENARIO = 1),
    CIRCLE pressed every 0.5 s while a message box is open; the TI scene player (fftscn_pc,
@@ -72,7 +73,7 @@ SEEDS = {
                      'walls cut on two tiles, nothing above height 9, 224 x 100 at (-24, 48)'),
 }
 
-STAGINGS = ('normal', 'face', 'versus')
+STAGINGS = ('normal', 'face')
 
 _lock = threading.RLock()
 _render = threading.Lock()

@@ -35,7 +35,7 @@ _spec.loader.exec_module(sc)
 
 STEP = 10                         # one PS1 picture in ten (3 a second at 30): the scrub
 MAX_SAMPLES = 400                 # the console decodes the film whole: 400 x 61 KB
-STAGING_TEXT = dict(normal='normale', face='face à face', versus='Versus')   # the console maps them back
+STAGING_TEXT = dict(normal='normale', face='face à face')   # the console maps them back
 TI_MAX = 240                      # st_fx_decode's bound (tools/ti3ds/src/studio_fx.inc)
 DIR = '/fs/studio/scn'
 

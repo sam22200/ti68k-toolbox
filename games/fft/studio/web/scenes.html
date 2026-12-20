@@ -266,14 +266,14 @@ async function mapStep() {
   if (D.record.rip) showRip(D.record.rip);
 }
 // ---- how the dialogues are presented on the TI (campaign/FACE_TO_FACE.md)
-const STAGINGS = {normal: 'Normale', face: 'Face à face', versus: 'Versus (Advance Wars)'};
+const STAGINGS = {normal: 'Normale', face: 'Face à face'};
 function staging() {
   const d = D.record.decisions.staging, cur = dec('staging');
   $('#staging').innerHTML = `<b>Présentation des dialogues</b> &nbsp; ` + Object.entries(STAGINGS).map(([k, t]) =>
       `<label><input type="radio" name="staging" value="${k}"${k === cur ? ' checked' : ''}> ${t}</label>`).join(' ')
     + ` &nbsp; <span class="tag ${d.state === 'proposed' ? 'open' : 'done'}">${d.author === 'default' ? 'par défaut' : ({approved: 'validée', proposed: 'proposée', locked: 'verrouillée'}[d.state] || d.state)}</span>`
     + (d.state === 'proposed' ? ` proposé : <b>${STAGINGS[d.value]}</b> <span class="dim">${esc(d.note || '')}</span> <button data-sok>Approuver</button> <button data-sno>Refuser</button>` : '')
-    + ` <span class="dim">— face à face : l'écran coupé en biais, chaque moitié sur son locuteur ou son camp ; Versus : la même coupe en duel.</span>`;
+    + ` <span class="dim">— face à face : l'écran coupé en biais, chaque moitié sur un camp (sur celui qui parle quand le camp est large) ; [MODE] passe la boîte en haut.</span>`;
   document.querySelectorAll('[name=staging]').forEach(r => r.onchange = () => api(`/api/scenes/${S}/decisions`, {key:'staging', value:r.value}).then(load));
   const ok = document.querySelector('[data-sok]'), no = document.querySelector('[data-sno]');
   if (ok) ok.onclick = () => api(`/api/scenes/${S}/decisions/staging`, {state:'approved'}).then(load);

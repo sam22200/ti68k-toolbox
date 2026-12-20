@@ -207,9 +207,9 @@ assert sc.record('018')['decisions']['staging']['value'] == 'normal', 'a record 
 scenetds.apply(dict(type='decision', scene='018', key='staging', value='face', state='approved'))
 assert sc.value('018', 'staging') == 'face' and sc.record('018')['decisions']['staging']['author'] == 'user'
 assert 'D\tstaging\tapproved\tface à face\tuser' in scenetds.scene_text('018', idx, at_line).decode()
-sc.decide('018', 'staging', 'versus', author='claude')
+sc.decide('018', 'staging', 'normal', author='claude')
 assert sc.value('018', 'staging') == 'face', 'a proposal is not in force'
-for bad in (lambda: sc.decide('018', 'staging', 'split'),
+for bad in (lambda: sc.decide('018', 'staging', 'split'), lambda: sc.decide('018', 'staging', 'versus'),
             lambda: scenetds.apply(dict(type='decision', scene='018', key='view', value=1, state='approved'))):
     try:
         bad()
