@@ -285,6 +285,28 @@ def main():
                     for r in n['replies']:
                         print('       %s: %s' % (r['author'], r['text']))
     elif a.cmd in ('asks', 'ask'):
+        import scenestudio as sc
+        import spritestudio as ss
+
+        def said_other(studio, mod, key, notes, x):
+            rec = mod.record(key)
+            if x['what'] == 'note':
+                n = next((y for y in rec[notes] if y['id'] == x['note']), None)
+                what = 'note #%d « %s »' % (x['note'], n['text'][:80] if n else '?')
+            else:
+                what = 'toutes les notes (%d ouvertes)' % sum(y['state'] == 'open' for y in rec[notes])
+            return 'ASK %s %s #%d %s [%s] %s : %s' % (studio, key, x['id'], x['at'][11:16], x['state'],
+                                                     rec.get('name', ''), what)
+
+        def every(pending=True):
+            """(when, line key, printer) over the four Studios' requests, oldest first."""
+            out = [(x['at'], ('maps', m, x['id']), lambda m=m, x=x: said(m, x)) for m, x in ms.asks(pending)]
+            out += [(x['at'], ('scenes', s, x['id']), lambda s=s, x=x: said_other('scènes', sc, s, 'notes', x))
+                    for s, x in sc.asks(pending)]
+            out += [(x['at'], ('sprites', k, x['id']), lambda k=k, x=x: said_other('sprites', ss, k, 'notes', x))
+                    for k, x in ss.asks(pending)]
+            return sorted(out, key=lambda r: r[0])
+
         def said(m, x):
             rec = ms.record(m)
             if x['what'] == 'note':
@@ -306,14 +328,14 @@ def main():
             import time
             seen = set()
             while True:
-                for m, x in ms.asks():
-                    if (m, x['id']) not in seen:
-                        seen.add((m, x['id']))
-                        print(said(m, x), flush=True)
+                for _, k, line in every():
+                    if k not in seen:
+                        seen.add(k)
+                        print(line(), flush=True)
                 time.sleep(2)
         else:
-            for m, x in ms.asks(not a.all):
-                print(said(m, x))
+            for _, _, line in every(not a.all):
+                print(line())
     elif a.cmd == 'reply':
         ms.reply(a.map, a.id, a.text, 'claude', 'done' if a.done else None)
     elif a.cmd == 'note':

@@ -17,6 +17,7 @@ x/studio/scenes/events.jsonl, whose size the page polls. Stdlib only, like serve
   POST /api/scenes/S/decisions/KEY      {state: approved|locked|rejected}
   POST /api/scenes/S/notes              {text, t?, side: ps1|ti|both|map, x?, y?, line?}
   POST /api/scenes/S/notes/ID           {text?, state?}
+  POST /api/scenes/S/ask                {what: note|notes, note?}: a request to Claude
   POST /api/scenes/S/record             -> {job}: both films again (PS1 ~15 s, TI ~40 s)
   POST /api/scenes/S/rip                -> {job}: the one-view rip, measured
 """
@@ -134,6 +135,9 @@ class Handler(BaseHTTPRequestHandler):
         if m:
             return self.send(200, sc.annotate(m[1], b['text'], b.get('t'), b.get('side', 'both'),
                                               b.get('author', 'user'), b.get('x'), b.get('y'), b.get('line')))
+        m = re.fullmatch(r'/api/scenes/(\w+)/ask', p)
+        if m:
+            return self.send(200, sc.ask(m[1], b['what'], b.get('note'), b.get('author', 'user')))
         m = re.fullmatch(r'/api/scenes/(\w+)/notes/(\d+)', p)
         if m:
             return self.send(200, sc.reply(m[1], int(m[2]), b.get('text', ''), b.get('author', 'user'), b.get('state')))

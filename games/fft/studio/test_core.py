@@ -34,7 +34,20 @@ def main():
         assert [(e['studio'], e['kind']) for e in ev] == [('maps', 'note'), ('scenes', 'decide')]
         assert ev[0]['map'] == 91 and 'at' in ev[0]
         assert core.events(log, 1) == ev[1:]
-    print('core: clock, atomic save, events, stamp: OK')
+    asks = []
+    x, added = core.ask_add(asks, 'note', 3, 'user')
+    assert added and x['id'] == 1 and x['state'] == 'pending'
+    assert core.ask_add(asks, 'note', 3, 'user') == (x, False)            # the same twice is one
+    assert core.ask_add(asks, 'notes', None, 'user')[0]['id'] == 2
+    assert core.ask_close(asks, 'note', 3) == 1 and core.ask_close(asks, ident=2) == 1
+    assert all(y['state'] == 'done' and y['done_by'] == 'claude' for y in asks)
+    for i in range(40):
+        core.ask_add(asks, 'note', i, 'user')
+    assert len(asks) == 30
+    assert core.author(dict(by='claude')) == 'claude' and core.author(dict(author='user', by='x')) == 'user'
+    assert core.next_state('claude') == 'answered' and core.next_state('user') == 'open'
+    assert core.next_state('user', 'done') == 'done'
+    print('core: clock, atomic save, events, stamp, requests to Claude, note states: OK')
 
 
 if __name__ == '__main__':

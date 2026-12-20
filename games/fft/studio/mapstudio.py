@@ -1061,14 +1061,9 @@ def ask(m, what, note=None, author='user'):
         rec = record(m)
         if note is not None and not any(a['id'] == note for a in rec['annotations']):
             raise ValueError('no note #%d on map %d' % (note, m))
-        asks = rec.setdefault('asks', [])
-        same = next((x for x in asks if x['state'] == 'pending' and x['what'] == what and x.get('note') == note), None)
-        if same:
-            return same
-        x = dict(id=1 + max([y['id'] for y in asks] + [0]), what=what, note=note, author=author, at=now(),
-                 state='pending')
-        asks.append(x)
-        rec['asks'] = asks[-30:]
+        x, added = core.ask_add(rec.setdefault('asks', []), what, note, author)
+        if not added:
+            return x
         save(rec)
     event('ask', map=m, id=x['id'], what=what, note=note, author=author)
     return x
@@ -1079,12 +1074,7 @@ def ask_done(m, what=None, note=None, ident=None, author='claude'):
     Returns how many closed."""
     with _lock:
         rec = record(m)
-        n = 0
-        for x in rec.get('asks', []):
-            if x['state'] == 'pending' and (x['id'] == ident if ident is not None
-                                            else x['what'] == what and (note is None or x.get('note') == note)):
-                x.update(state='done', done_at=now(), done_by=author)
-                n += 1
+        n = core.ask_close(rec.get('asks', []), what, note, ident, author)
         if n:
             save(rec)
     if n:

@@ -271,15 +271,62 @@ def annotate(sid, text, t=None, side='both', author='user', x=None, y=None, line
 
 
 def reply(sid, n, text, author='claude', state=None):
+    """Claude's reply closes the requests about the note, and 'notes' once none is open."""
     with _lock:
         rec = record(sid)
         note = next(a for a in rec['notes'] if a['id'] == n)
         if text:
             note['replies'].append(dict(author=author, text=text, at=now()))
-        note['state'] = state or ('answered' if author != 'user' else 'open')
+        note['state'] = core.next_state(author, state)
         save(rec)
     event('reply', scene=sid, id=n, author=author, state=note['state'])
+    if author != 'user' or note['state'] == 'done':
+        ask_done(sid, 'note', n, author=author)
+        if not any(a['state'] == 'open' for a in record(sid)['notes']):
+            ask_done(sid, 'notes', author=author)
     return note
+
+
+ASKS = ('note', 'notes')
+
+
+def ask(sid, what, note=None, author='user'):
+    """A button's request to Claude (as the map Studio's, mapstudio.ask): 'note' (one note,
+    its id) or 'notes' (every open note of the scene). It waits in the record's `asks` until
+    Claude answers (reply) or `ask_done`; `fft-studio asks --watch` lists it."""
+    if what not in ASKS:
+        raise ValueError('ask %r: one of %s' % (what, ', '.join(ASKS)))
+    note = int(note) if what == 'note' else None
+    with _lock:
+        rec = record(sid)
+        if note is not None and not any(a['id'] == note for a in rec['notes']):
+            raise ValueError('no note #%d on scene %s' % (note, sid))
+        x, added = core.ask_add(rec.setdefault('asks', []), what, note, author)
+        if added:
+            save(rec)
+    if added:
+        event('ask', scene=sid, id=x['id'], what=what, note=note, author=author)
+    return x
+
+
+def ask_done(sid, what=None, note=None, ident=None, author='claude'):
+    with _lock:
+        rec = record(sid)
+        n = core.ask_close(rec.get('asks', []), what, note, ident, author)
+        if n:
+            save(rec)
+    if n:
+        event('ask-done', scene=sid, what=what, note=note, id=ident, author=author)
+    return n
+
+
+def asks(pending=True):
+    """Every request to Claude over the scene records: [(scene, ask)], oldest first."""
+    out = []
+    for p in sorted(RECORDS.glob('*.json')) if RECORDS.exists() else ():
+        rec = json.loads(p.read_text())
+        out += [(rec['scene'], x) for x in rec.get('asks', []) if not pending or x['state'] == 'pending']
+    return sorted(out, key=lambda r: r[1]['at'])
 
 
 def open_notes(sid=None):
