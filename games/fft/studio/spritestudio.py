@@ -16,7 +16,6 @@ facing `f` (0 the camera, 1 away) is script `anim * 2 + f`. A script is (frame, 
 and 0xff escapes (OPS below); a wait counts down one per tick, `g_main_system_animation_speed`
 ticks per game frame. TIMING (INTERPRETATION): 60 ticks a second (units.py's idle).
 """
-import datetime
 import hashlib
 import json
 import os
@@ -31,6 +30,8 @@ import numpy as np
 FFT = Path(__file__).resolve().parents[1]
 ROOT = FFT.parents[1]
 sys.path.insert(0, str(FFT / 'tools'))
+sys.path.append(str(Path(__file__).resolve().parent))
+import core                # noqa: E402
 import extract             # noqa: E402
 import units               # noqa: E402
 
@@ -71,30 +72,21 @@ MOVES = {0xcb: (0, -2, 0), 0xcc: (0, -1, 0), 0xcd: (0, 0, -2), 0xce: (0, 0, -1),
          0xd0: (0, 1, 0), 0xd1: (0, 0, 2), 0xd2: (0, 0, 1)}     # (right, down, forward)
 
 
-def now():
-    return datetime.datetime.now().isoformat(timespec='seconds')
+now = core.now
 
 
 def event(kind, **fields):
     """Every change is an event: the web client polls the stamp, Claude reads the log."""
-    WORK.mkdir(parents=True, exist_ok=True)
-    with _lock, open(EVENTS, 'a') as f:
-        f.write(json.dumps(dict(at=now(), kind=kind, **fields), ensure_ascii=False) + '\n')
+    with _lock:
+        core.event(EVENTS, 'sprites', kind, **fields)
 
 
 def stamp():
-    try:
-        return EVENTS.stat().st_size
-    except FileNotFoundError:
-        return 0
+    return core.stamp(EVENTS)
 
 
 def events(tail=50):
-    try:
-        lines = EVENTS.read_text().splitlines()
-    except FileNotFoundError:
-        return []
-    return [json.loads(x) for x in lines[-tail:]]
+    return core.events(EVENTS, tail)
 
 
 # ---------------------------------------------------------------- disc
@@ -920,8 +912,7 @@ def record(key):
 def save(key, rec):
     rec['disc'], rec['converter'] = disc_hash(), converter_hash()
     rec['sheets'] = [sheet(i)['name'] for i in person(key)['sheets']]   # units.approved_look reads it
-    RECORDS.mkdir(parents=True, exist_ok=True)
-    path(key).write_text(json.dumps(rec, indent=1, ensure_ascii=False) + '\n')
+    core.write_json(path(key), rec)       # whole or not at all
 
 
 def _verdict(value, by, note=None, substitute=None):

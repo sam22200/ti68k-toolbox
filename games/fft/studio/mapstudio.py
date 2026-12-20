@@ -23,7 +23,6 @@ mirrors extract.py's legacy constants, so a map without a record ships as before
 """
 import contextlib
 import contextvars
-import datetime
 import hashlib
 import json
 import os
@@ -38,6 +37,8 @@ import numpy as np
 FFT = Path(__file__).resolve().parents[1]
 ROOT = FFT.parents[1]
 sys.path.insert(0, str(FFT / 'tools'))
+sys.path.append(str(Path(__file__).resolve().parent))
+import core                # noqa: E402
 import decision_rule       # noqa: E402
 import extract             # noqa: E402
 import map_budget          # noqa: E402
@@ -96,22 +97,17 @@ PROPOSED = contextvars.ContextVar('proposed_in_force', default=False)
 _render = threading.RLock()   # extract.py's module globals (MAP, SOURCE_CAMERA, KEEP_UNDERSIDE)
 
 
-def now():
-    return datetime.datetime.now().astimezone().isoformat(timespec='seconds')
+now = core.now
 
 
 def event(kind, **fields):
     """Every change is an event: the web client polls the stamp, Claude reads the log."""
-    WORK.mkdir(parents=True, exist_ok=True)
-    with _lock, open(EVENTS, 'a') as f:
-        f.write(json.dumps(dict(at=now(), kind=kind, **fields)) + '\n')
+    with _lock:
+        core.event(EVENTS, 'maps', kind, **fields)
 
 
 def stamp():
-    try:
-        return EVENTS.stat().st_size
-    except FileNotFoundError:
-        return 0
+    return core.stamp(EVENTS)
 
 
 # ---------------------------------------------------------------- disc and geometry
@@ -860,10 +856,7 @@ def decision(m, key):
 
 
 def save(rec):
-    RECORDS.mkdir(parents=True, exist_ok=True)
-    tmp = record_path(rec['map']).with_suffix('.tmp')
-    tmp.write_text(json.dumps(rec, indent=1, ensure_ascii=False) + '\n')
-    tmp.replace(record_path(rec['map']))
+    core.write_json(record_path(rec['map']), rec)
 
 
 SURFACE_NAMES = None

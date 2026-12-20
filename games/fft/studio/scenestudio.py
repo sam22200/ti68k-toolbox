@@ -40,6 +40,7 @@ FFT = Path(__file__).resolve().parents[1]
 ROOT = FFT.parents[1]
 sys.path.insert(0, str(FFT / 'tools'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import core  # noqa: E402
 import decision_rule  # noqa: E402
 import items  # noqa: E402
 
@@ -81,21 +82,16 @@ _lock = threading.RLock()
 _render = threading.Lock()
 
 
-def now():
-    return time.strftime('%Y-%m-%dT%H:%M:%S')
+now = core.now
 
 
 def event(kind, **fields):
-    WORK.mkdir(parents=True, exist_ok=True)
-    with open(EVENTS, 'a') as f:
-        f.write(json.dumps(dict(at=now(), kind=kind, **fields), ensure_ascii=False) + '\n')
+    with _lock:
+        core.event(EVENTS, 'scenes', kind, **fields)
 
 
 def stamp():
-    try:
-        return EVENTS.stat().st_size
-    except FileNotFoundError:
-        return 0
+    return core.stamp(EVENTS)
 
 
 # ---------------------------------------------------------------- the catalogue
@@ -161,11 +157,7 @@ def record(sid):
 
 
 def save(rec):
-    RECORDS.mkdir(parents=True, exist_ok=True)
-    p = record_path(rec['scene'])
-    tmp = p.with_suffix('.tmp')
-    tmp.write_text(json.dumps(rec, indent=1, ensure_ascii=False) + '\n')
-    tmp.replace(p)
+    core.write_json(record_path(rec['scene']), rec)
 
 
 def value(sid, key):
