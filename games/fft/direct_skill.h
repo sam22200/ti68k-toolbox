@@ -25,13 +25,4 @@ static u8 skill_direct(u8 a,u8 t,AbId ab)
     ex=u[0]-v[0];ez=u[1]-v[1];                  // two panels or more: |ex|+|ez|>=2
     return (u8)(ex+1)>2||(u8)(ez+1)>2||(ex&&ez);
 }
-#ifdef FFT_MODULE
-// COMMAND and Mime (NATURE) mark a direct action; the resident fetches its recipient from
-// the planner (cast_dispatch) before COMBAT reads it. Every effect dispatch resets it.
-static void skill_direct_mark(u8 a,u8 t,AbId ab)
-{
-    W->direct_from=255;
-    if(skill_direct(a,t,ab)){W->direct_from=a;W->direct_to=t;W->direct_hit=DIRECT_PENDING;}
-}
-#endif
 #endif

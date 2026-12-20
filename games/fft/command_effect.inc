@@ -5,17 +5,17 @@ static u8 command_effect(u8 a,u8 t,AbId ab)
 {
     const Ability *b=&abilities[ab];
 #ifdef FFT_CHAPTER
-    u8 d=DIRECT_PENDING;                // this action's direct recipient (255: terrain)
+    u8 d=254;                           // this action's direct recipient (255: terrain)
 #ifndef FFT_MODULE
     // Direct actions (direct_skill.h): the recipient in the direct_* Work bytes, as the
-    // modular build's COMMAND marks and the resident fetches it (cast_dispatch).
+    // modular build's planner traces it before COMBAT (cast_dispatch).
     W->direct_from=255;
     if(skill_direct(a,t,ab)){W->direct_hit=direct_target(a,t);W->direct_from=a;W->direct_to=t;}
 #endif
     // The first body on the line receives it (terrain: the miss below). Hamedo answers the
     // aimed unit only: the resident prepares its return line for that one (hamedo_line).
-    if(W->direct_from==a&&W->direct_to==t)d=W->direct_hit;
-    if(d<DIRECT_PENDING)t=d;
+    if(W->direct_from==a&&W->direct_to==t){d=W->direct_hit;W->direct_from=255;}  // used once
+    if(d<254)t=d;
     else if(hamedo_begin(a,t,ab))return 1;   // hamedo.inc is included only by the chapter build
 #endif
 #ifdef FFT_CHAPTER

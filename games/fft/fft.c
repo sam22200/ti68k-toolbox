@@ -660,7 +660,7 @@ typedef struct {
     MimeState mime;                      // cold imitation queue; no separate allocation
     WeaponPanel weapon_panel;           // frozen occupants of one selected weapon panel
     u8 preview_target,preview_count;     // pure recipient/card output; no unit-state cache
-    u8 direct_from,direct_to,direct_hit;  // a direct-targeting cast's or action's recipient (255 terrain, DIRECT_PENDING to fetch)
+    u8 direct_from,direct_to,direct_hit;  // a direct-targeting cast's or action's recipient (255: terrain)
 #ifndef FFT_PACKED_PANELS
     s16 ai_panel_bonus[9][UNIT_CAPACITY];
     u16 ai_panel_left;u8 ai_panel_at,ai_reflect_hands;
@@ -1381,6 +1381,9 @@ u16 mod_entry(u8 op,u8 a)
         st.formula.target=W->preview_target;if(op==4)W->nature_pending|=16;return 0;}
     if(op==5)return strike_target();
     if(op==6)return direct_target(st.formula.actor,st.formula.target);
+    if(op==7){u8 who=st.formula.actor,t=st.formula.target;W->direct_from=255;
+        if(skill_direct(who,t,st.formula.ability)){W->direct_hit=direct_target(who,t);W->direct_from=who;W->direct_to=t;}
+        return 0;}
     if(op==2){u8 who=st.formula.actor,t=st.formula.target,w=hand_weapon(&st.unit[who],0);
         if(w>=128)w=0;return cj_weapon(common,w)[1]&192?melee_target(who,t)!=255:
             (cj_weapon(common,w)[1]&16?arc_target(who,t)!=255:direct_target(who,t)!=255);}
@@ -3471,8 +3474,8 @@ static u8 cast_dispatch(u8 result)
 {
     if(result==CAST_EFFECT_DISPATCH){
 #ifdef FFT_MODULES
-        // A direct action marked by COMMAND (direct_skill.h): the planner's direct trajectory.
-        if(W->direct_hit==DIRECT_PENDING)W->direct_hit=(u8)mod_call(MOD_PLANNER,6,0);
+        // A direct action's recipient (direct_skill.h), traced by the planner for COMBAT.
+        mod_call(MOD_PLANNER,7,0);
         hamedo_line(st.formula.actor,st.formula.target);
         result=(u8)mod_call(MOD_COMBAT,0,0);
 #else

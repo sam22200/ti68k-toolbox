@@ -12,7 +12,6 @@ typedef struct {
 enum { CAST_BATCH_EMPTY,CAST_BATCH_READY,CAST_BATCH_APPLIED,CAST_BATCH_FORECAST };
 enum { CAST_BATCH_PREPARE,CAST_BATCH_COMMIT };
 enum { CAST_AREA_DISPATCH=3,CAST_EFFECT_DISPATCH=6 }; // internal COMMAND -> resident -> TARGETS handoff
-enum { DIRECT_PENDING=254 }; // Work direct_hit: a direct action's recipient still to fetch (direct_skill.h)
 typedef char CastVictimSize[(sizeof(CastVictim)==4)?1:-1];
 // Ordinary damage/healing/resurrection/status families. Other producers stay gated.
 #if defined(FFT_MODULE) && MOD_PART(MOD_COMMAND)

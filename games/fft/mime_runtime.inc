@@ -1,6 +1,3 @@
-#ifdef FFT_MODULE
-#include "direct_skill.h"
-#endif
 #include "mime_rules.h"
 // Cold selector: return to the resident before loading an effect owner.
 // Source facings -> native world facings (the permutation is its own inverse).
@@ -71,11 +68,7 @@ static u8 mime_next(void)
                 }
                 t=unit_at_cell((u8)cell);
                 if(t&&!unit_airborne(&st.unit[t-1])&&(st.unit[t-1].hp||b->kind==AB_REVIVE)){
-                    st.formula.actor=who;st.formula.target=t-1;st.formula.ability=ab;
-#ifdef FFT_MODULE
-                    skill_direct_mark(who,t-1,ab);
-#endif
-                    return CAST_EFFECT_DISPATCH;
+                    st.formula.actor=who;st.formula.target=t-1;st.formula.ability=ab;return CAST_EFFECT_DISPATCH;
                 }
             }
         }
