@@ -24,11 +24,14 @@ int main(void)
     for(i=0;i<NUNIT;i++){st.unit[i].ct=0;st.unit[i].sp=1;}
     turn_start();assert(st.unit[0].hp==hp&&!st.pending[6].state);
     // It hits a replacement occupant, not the unit originally selected.
-    sw_init(1);st.ai=0;st.act=6;skill(6,0,0x197);
+    // The archer shoots from (5,2): from its own tile (7,1) the chapel blocks both arcs, and a
+    // blocked shot prepares no hit and no damage (CORE_ARCS.md).
+    sw_init(1);unit_place(&st.unit[6],(u8)node_at(5,2,0));st.ai=0;st.act=6;skill(6,0,0x197);
     assert(st.pending[6].ticks==5);
     for(i=0;i<NUNIT;i++){st.unit[i].ct=0;st.unit[i].sp=1;}
     turn_start();assert(st.open_resolving&&st.mode==M_ACT&&st.tgt==0);
-    hp=st.unit[0].hp;st.hit=1;st.act_t=ACT_HIT;attack_step();assert(st.unit[0].hp<hp);
+    hp=st.unit[0].hp;{u16 k;for(k=0;k<400&&st.mode==M_ACT;k++)assert(sw_step(0));}
+    assert(st.unit[0].hp<hp);
     // Interrupted by death or displacement, without gaining an extra action.
     sw_init(1);st.ai=0;st.act=6;skill(6,0,0x196);st.unit[6].hp=0;
     assert(pending_next()==255&&!st.pending[6].state);
