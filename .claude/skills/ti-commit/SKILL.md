@@ -159,8 +159,23 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    docs, it changes only checks and their wiring (`check_*.c`/`.py`, a test target or a
    comment in a Makefile), nothing the shipped packages build from (game C/asm, banks,
    build flags, extractors). Run the docs-only checks plus each changed or newly wired
-   check on its own; say in `--risk` that the gate was skipped as test-flow-only. There is
-   no CI: this run is the only thing that keeps `main` green.
+   check on its own; say in `--risk` that the gate was skipped as test-flow-only.
+   The same skip holds for a **Studio-only merge** (the user's rule, 2026-12-20: a ripper
+   fix is not in the battle, has no performance notion, nothing on the TI): besides docs and
+   checks, it changes only the Studios -- `games/fft/studio/` (servers, web clients, records
+   code), `tools/bin/fft-studio` and the other Studio launchers, and the 3DS app's Studio
+   pages (`tools/ti3ds/src/studio_*.inc`, `host_3ds.c`: built into the 3DS app only, not into
+   `ti3ds-pc`). Never `games/fft/campaign/`, game C/asm, `games/fft/tools/`,
+   `games/fft/manifest/`, nor a `tools/ti3ds/src` file of the Makefile's `OURS` (the
+   `ti3ds-pc` host that real-check, ram-check and fluidity-check play on): those take the
+   gate. Run instead, no lock needed: `doc_index.py --check`; `make -C games/fft
+   studio-test` plus the touched Studio's own test (`sprite-studio-test`, `lookkit-test`,
+   the matching `test_*.py`); `make -C tools/ti3ds test` and `tools/ti3ds/build-3ds.sh` when
+   the 3DS app changes; and `sh games/fft/tools/golden_refresh.sh --if-needed origin/main`,
+   because `games/fft/studio/*.py` feeds the rips (decisions, scene records): it skips a
+   web-client-only change and runs `from-iso` otherwise (red if it fails; a moved
+   `golden.json` is committed on the merge as above). Say in `--risk` that the gate was
+   skipped as Studio-only. There is no CI: this run is the only thing that keeps `main` green.
    When the merge changes an extractor input (the generators' Python, the manifests, the C
    they read), the gate also runs `golden-refresh` beside the checks: `make from-iso` in an
    empty worktree (~12 min, in parallel), red if it fails. If it re-records
