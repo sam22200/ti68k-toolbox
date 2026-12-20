@@ -198,6 +198,11 @@ presentation, not a rip gate. A committed record whose decision in force is `fac
 | 01e Sweegy Woods | 28,923 (69 s) | 5 | none found among the readable messages |
 | 021 Dorter slums | 31,710 (70 s) | 14 | 14-16, Delita and Algus after the fight (Delita not in the jumped party) |
 
+Since 2026-12-20 the jump writes the scenario's party guests into the roster (below): 021
+now has Delita and Algus beside Ramza (they drew Wiegraf's frames before), 17 lines in
+34,337 frames; 009 now has Delita's lines before the fight. 00f and 01e are not filmed
+again yet.
+
 "Lines the script has" = the readable messages of the scenario's text block not filmed; the
 block also holds menus and unreadable entries. The missing ones need the real party (the
 Academy's recruits, Delita) and, for conditional lines, a run where the condition happens.
@@ -211,13 +216,21 @@ Academy's recruits, Delita) and, for conditional lines, a run where the conditio
   handed to the AI (`oracle.ai_plays`): the dialogues before, inside and after the fight at
   full rate, the fight between them as a 15x time-lapse (`lapses` in the track, shaded on
   the web timeline); the battle's own windows (ability names) are not lines. The jump from
-  cold boot brings Ramza alone (the story's guests are there): the deployment is confirmed
+  cold boot brings Ramza alone, so `join_party` writes each named unit the scenario's ENTD
+  loads from the roster (unit flag LOAD_FORMATION 0x08, a story sprite set: Delita and
+  Algus at Gariland, Sweegy, Dorter...) into a free roster slot, as a
+  copy of Ramza's record with its own sprite set, job and name (a reconstruction, not the
+  real party: levels and equipment are Ramza's). The deployment is confirmed
   (START, CIRCLE) and the player's side made immortal (unit byte 5: team 0x30, flag 0x04),
   so the fight always ends; a line the script gives to a party member the jump does not
   bring may be missing. The film stops when the scenario leaves its last event.
 - The TI side exists only for scenes the TI already plays (`scenes.TI_SCENES`: 001). The
   others get their PS1 film and map step; their TI side is M2's extractor.
 - The rip is a picture only: nothing yet builds a scene set from it (M2b, with the beats).
+- A scene's place card is loaded on the way from the world map, which the jump never runs:
+  it still held the new game's "Orbonne Monastery" (Igros's office showed it), so the film
+  skips its pictures until the map is up. A battle's deployment screen still shows that
+  title: poking `CURRENT_MAP` (0x33) or the location (0x31) at the jump does not change it.
 - The PS1 film starts at the scenario load (a few black frames), restarts from cold boot
   each time (~15 s), and its pictures are JPEG (local only, never committed).
 - Actors are read on the PS1 side only (M2a); the timeline still anchors on lines, and the
