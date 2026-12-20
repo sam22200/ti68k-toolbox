@@ -11,7 +11,7 @@ stream offsets (from the end of that table), the streams.
 Per chapter, only the logical frame table (u16 per logical frame) remains:
 - Orbonne, opening/data/ffoa.bin (its records move out; ACTOR_DIR/ACTOR_DATA dropped);
 - Gariland, campaign/data/ffga.bin + actors.h: root fftu's 6 x 44 frames, its objects at
-  ACTOR_OBJECTS, then fftw's 96 armed bodies at ACTOR_ARMED.
+  ACTOR_OBJECTS, then fftw's bodies at ACTOR_ARMED (6 x UNIT_BODY_N: armed and still).
 ffcw: the blades alone (root fftw after its bodies) for both chapters, with their
 weapons.h offsets shifted (opening/data/weapons.h, campaign/data/weapons.h).
 Converted Orbonne frames are recovered from ffca, so either chapter may be regenerated
@@ -27,10 +27,11 @@ import tempfile
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE / 'tools'))
 import extract  # noqa: E402
+import units  # noqa: E402
 
 FB = 208
 BANKS = ('ffca', 'ffcb', 'ffcc', 'ffcd', 'ffce', 'ffcf')   # actors.h ACTOR_BANKS; two at least
-BODY = 19968                     # fftw: 6 actors x 16 armed bodies, then the blades
+BODY = len(units.CHARS) * units.BODY_N * FB   # fftw: 6 actors' armed and still bodies, then the blades
 MARK = '// Actor frames live in ffca (tools/common_actors.py).'
 LZSA1_MARK = '// Actor frames are LZSA1 streams.'
 REV = bytes(int('{:08b}'.format(i)[::-1], 2) for i in range(256))

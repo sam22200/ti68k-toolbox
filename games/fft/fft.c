@@ -5355,7 +5355,7 @@ typedef char PoseRingsBox[offsetof(PoseRings,due)==8&&offsetof(PoseRings,nb)==10
     &&offsetof(PoseRings,ly)==14&&offsetof(PoseRings,tick)==16&&offsetof(PoseRings,cc)==17
     &&offsetof(PoseRings,rr)==18&&offsetof(PoseRings,tries)==19?1:-1];  // the asm's offsets
 typedef char PoseRingsModes[M_WALK==2&&M_ACT==7?1:-1];   // the asm's #2, #7
-typedef char PoseRingsStill[ST_DEFEND==1&&offsetof(CoreStatus,inflicted)==0&&offsetof(CoreStatus,innate)==5?1:-1];   // the asm's btst #0, +1/+3 and +6/+8 (unit_still)
+typedef char PoseRingsStill[ST_DEFEND==1&&offsetof(Unit,status)+1==offsetof(Unit,statuses)&&offsetof(CoreStatus,inflicted)==0&&offsetof(CoreStatus,innate)==5?1:-1];   // the asm's btst #0, +1/+3 and +6/+8 (unit_still)
 typedef char PoseRingsCover[offsetof(Cover,bvalid)==70&&offsetof(Cover,bd)==66&&sizeof(Cover)==328
     &&sizeof(Unit)==116?1:-1];          // the asm's offsets and strides
 #define PR_S2(x) #x
@@ -5554,7 +5554,7 @@ static void __attribute__((noinline)) actor_animate(const u8 *visible,const Feet
         "\tmove.w\t%%d6,%%d2\n"                      /* none: a unit held still (unit_still) */
         "\tmulu.w\t#116,%%d2\n"                     /* is passed at once: its Unit, k * 116 */
         "\tlea\t0(%%a2,%%d2.l),%%a0\n"
-        "\tbtst\t#0,%c[ust](%%a0)\n"               /* Defend */
+        "\tbtst\t#0,%c[sts]-1(%%a0)\n"             /* Defend (Unit.status) */
         "\tjbne\t35f\n"
         "\tmove.b\t%c[sts]+3(%%a0),%%d2\n"            /* Stop */
         "\tor.b\t%c[sts]+8(%%a0),%%d2\n"
@@ -5563,6 +5563,11 @@ static void __attribute__((noinline)) actor_animate(const u8 *visible,const Feet
         "\tmove.b\t%c[sts]+1(%%a0),%%d2\n"            /* Petrify */
         "\tor.b\t%c[sts]+6(%%a0),%%d2\n"
         "\tjbmi\t35f\n"
+        "\tmove.b\t%%d6,%%d0\n"                      /* a fixed pose (KO, kneeling): unit_pose */
+        "\tjbsr\t%c[pose]\n"
+        "\tmoveq\t#0,%%d1\n"
+        "\ttst.b\t%%d0\n"
+        "\tjbne\t35f\n"
         "\taddq.b\t#1,19(%%a3)\n"                     /* else the same unit again, 4 at most */
         "\tcmp.b\t#3,19(%%a3)\n"
         "\tjbls\t40f\n"
@@ -5597,7 +5602,7 @@ static void __attribute__((noinline)) actor_animate(const u8 *visible,const Feet
         "\tmove.w\t%%d4,%[go]\n"
         "\tclr.b\t%c[bud](%%a4)\n"
         : "+a"(a0), "+a"(a1), "+d"(d0), [pcc] "+m"(pose_cc), [go] "=m"(pose_go)
-        : "a"(a2), "a"(a3), [W] "m"(W), [hb] "m"(hud_busy), [show] "i"(actor_show),
+        : "a"(a2), "a"(a3), [W] "m"(W), [hb] "m"(hud_busy), [show] "i"(actor_show), [pose] "i"(unit_pose),
           [act] "i"(offsetof(State,act)), [sel] "i"(offsetof(State,sel)),
           [atk] "i"(offsetof(State,atk)), [tgt] "i"(offsetof(State,tgt)),
           [mode] "i"(offsetof(State,mode)), [tick] "i"(offsetof(State,tick)),
@@ -5606,7 +5611,6 @@ static void __attribute__((noinline)) actor_animate(const u8 *visible,const Feet
           [cell0] "i"(offsetof(State,unit)+offsetof(Unit,cell)),
           [left] "i"(offsetof(Work,left)), [bud] "i"(offsetof(Work,actor_budget)),
           [cov] "i"(offsetof(Work,cover)), [akey] "i"(offsetof(Work,actor_key)),
-          [ust] "i"(offsetof(State,unit)+offsetof(Unit,status)),
           [sts] "i"(offsetof(State,unit)+offsetof(Unit,statuses))
         : "d1", "d2", "d3", "d4", "d5", "d6", "d7", "a4", "a5", "memory", "cc");
 }
@@ -5680,9 +5684,10 @@ static void __attribute__((noinline)) actor_animate(const u8 *visible,const Feet
     // unused, and the even frames' always to the nearest: far and cropped units waited up to
     // 15 s for a new pose (bug 89dc10ddad38cf75). A unit that got none is tried again, four
     // odd frames at most: the budget went to a forced unit, or its idle pose had not changed.
-    // A unit held still (unit_still: Stop, Petrify, Defend) is not tried again: its pose
-    // cannot change, and four tries each for a few defenders kept the others waiting past
-    // 2 s (pose-fair-test, 3DS 9482dc53).
+    // A unit held still (unit_still: Stop, Petrify, Defend) or in a fixed pose (unit_pose: KO,
+    // kneeling) is not tried again: its pose cannot change, and four tries each for a few
+    // defenders kept the others waiting past 2 s (pose-fair-test, 3DS 9482dc53); Orbonne's
+    // four bodies did too once the source's STAND / DEFEND frames took their own cache entries.
     b=0;
     if(st.tick&1){
         u16 m=rp.m[1]|rp.m[2]|rp.m[3];
@@ -5693,7 +5698,7 @@ static void __attribute__((noinline)) actor_animate(const u8 *visible,const Feet
             actor_show(visible,k);
             c=&W->cover[k];
             if(c->bvalid&&RD16(&c->bd,0)!=W->actor_key[k])b=(u16)(1U<<k);
-            if(b||unit_still(&st.unit[k])||++rp.tries>3){rp.rr=(u8)((k+1)&15);rp.tries=0;}
+            if(b||unit_still(&st.unit[k])||unit_pose(k)||++rp.tries>3){rp.rr=(u8)((k+1)&15);rp.tries=0;}
         }
     }
     pose_go=forced|(b?b:pose_pick(&rp));
@@ -5790,19 +5795,20 @@ static const u8 *unit_frame(u8 rot, u8 i)
         return object_frame(i);
     }
     armed = st.mode == M_ACT && i == st.atk ? armed_pose(i) : 0;
-#ifdef FFT_ACTOR_BANK
-    if (armed) return actor_frame((u16)(ACTOR_ARMED + un->gfx * 16 + (dir >> 1) * 8 + (dir & 1) * 4 + armed - 1), i);
-#else
-    if (armed) return wgfx + (u32)(u16)(un->gfx * 16 + (dir >> 1) * 8 + (dir & 1) * 4 + armed - 1) * UNIT_FB;
-#endif
-    k = unit_pose(i);
-    // A still frame under Stop, Petrify and Defending (unit_still): neither the source's
-    // STAND nor its DEFEND frame is in the bank, so the idle's middle frame (SHP 11 / 16) is
-    // held (3DS 9482dc53, 60fd6457).
+    k = 0;
+    // Held still after the fixed poses (KO, kneeling): FFT's STAND frame under Stop and
+    // Petrify, its DEFEND frame while Defending (unit_still; SHP 8 / 7, 25 / 26): a body's
+    // block holds per facing its four armed frames, then STAND and DEFEND (units.STILL).
+    if (!armed && !(k = unit_pose(i)))
 #ifdef FFT_CHAPTER
-    if (unit_still(un)) t = 0;
+        armed = unit_still(un);
 #else
-    if (un->status & ST_DEFEND) t = 0;
+        armed = un->status & ST_DEFEND ? STILL_DEFEND : 0;
+#endif
+#ifdef FFT_ACTOR_BANK
+    if (armed) return actor_frame((u16)(ACTOR_ARMED + un->gfx * UNIT_BODY_N + (dir >> 1) * 12 + (dir & 1) * 6 + armed - 1), i);
+#else
+    if (armed) return wgfx + (u32)(u16)(un->gfx * UNIT_BODY_N + (dir >> 1) * 12 + (dir & 1) * 6 + armed - 1) * UNIT_FB;
 #endif
     if (k) k += dir & 1;                              // a pose: front, back
     else {

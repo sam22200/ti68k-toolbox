@@ -114,6 +114,31 @@ def test_armed_frames():
         assert tuple(got) == units.ARMED[typ], (typ, got)
 
 
+def test_still_frames():
+    # Stop/Petrify (STAND, animation 2) and Defending (DEFEND, 0x17) hold the source's own
+    # frames (battle_unit_set_animation_based_on_status.c): units.STILL is what every human
+    # family's SEQ holds, and fftw's still records for unit 0 (Ramza: per facing 4 armed,
+    # STAND, DEFEND, then mirrored) are the Studio's TI frames of those SHP frames
+    for seq in ('TYPE1', 'TYPE2', 'TYPE3'):
+        held = []
+        for anim in (2, 0x17):
+            for facing in (0, 1):
+                t = ss.timeline(seq, anim * 2 + facing)
+                assert t['end'] == 'hold' and len(t['steps']) == 1, (seq, anim, facing, t)
+                held.append(t['steps'][0]['frame'])
+        assert tuple(held) == units.STILL, (seq, held)
+    assert set(units.STILL) <= set(units.NATIVE30)
+    fftw = ss.FFT / 'fftw.bin'
+    if fftw.exists():
+        raw = fftw.read_bytes()
+        for j, f in enumerate(units.STILL):          # STAND front, back, DEFEND front, back
+            s, err = ss.ti_frame(1, f)
+            assert err is None, (f, err)
+            at = 4 + (j & 1) * 6 + (j >> 1)
+            assert raw[208 * at:208 * (at + 1)] == units.frame_record(s), f
+            assert raw[208 * (at + 12):208 * (at + 13)] == units.frame_record(s[:, ::-1]), f
+
+
 def test_look():
     # the shipped look is units.sprite as it always was; a knob changes the frames; the
     # user's look is approved and Claude never replaces it
