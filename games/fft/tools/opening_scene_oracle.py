@@ -13,7 +13,7 @@ OUT=HERE/'x/opening/choreography'
 
 def actors(p,sprites=True):
     """The scene's actors from the PS1 actor table (0x800b7308, 24 x 0x440); sprites=False
-    skips the VRAM copy (the Scene Studio's films, studio/scenes.py)."""
+    skips the VRAM copy (the Scene Studio's films, studio/scenestudio.py)."""
     result=[]
     for i in range(24):
         b=0x800b7308+i*0x440

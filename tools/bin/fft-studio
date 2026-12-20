@@ -3,7 +3,7 @@
 The user's side is the web client (`fft-studio serve`); both read and write the same records
 (games/fft/manifest/maps/NNN.json) and log every change to games/fft/x/studio/events.jsonl.
 
-  fft-studio serve [--port 8091] [--3ds [--host IP:PORT]]
+  fft-studio serve [--port 8091] [--3ds [--host IP:PORT]] [--alone]   the four Studios (hub.py)
                                           the server and web client, on the LAN; --3ds also
                                           runs the 3DS sync (web and console interchangeable)
   fft-studio maps                         every map: light, worst-view margin, open notes
@@ -87,6 +87,7 @@ def main():
     sub = ap.add_subparsers(dest='cmd', required=True)
     p = sub.add_parser('serve'); p.add_argument('--port', type=int, default=8091)
     p.add_argument('--3ds', dest='tds', action='store_true'); p.add_argument('--host')
+    p.add_argument('--alone', action='store_true', help='the map Studio alone, without the other three')
     sub.add_parser('maps')
     p = sub.add_parser('inventory'); p.add_argument('--all', action='store_true')
     p = sub.add_parser('catalog'); p.add_argument('--pack'); p.add_argument('--tag'); p.add_argument('--kind')
@@ -186,8 +187,12 @@ def main():
     a = ap.parse_args()
 
     if a.cmd == 'serve':
-        import server
-        server.serve(a.port, three_ds=a.tds, host=a.host)
+        if a.alone:
+            import server
+            server.serve(a.port, three_ds=a.tds, host=a.host)
+        else:
+            import hub
+            hub.serve(a.port, three_ds=a.tds, host=a.host)
     elif a.cmd == 'maps':
         for m in ms.maps():
             print('%s %03d %-24s %s' % (MARK[m['light']], m['map'], m['name'],

@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import items   # noqa: E402
-import scenes  # noqa: E402
+import scenestudio as scenes  # noqa: E402
 
 
 def main():
@@ -26,19 +26,19 @@ def main():
         except ValueError:
             pass
     # links: each kind opens in its own Studio, on the page's own deep-link parameters
-    assert items.link('map:091') == (8091, '/?map=91')
-    assert items.link('view:091/2') == (8091, '/?map=91&view=2')
-    assert items.link('pose:ramza/E3:12') == (8096, '/?char=ramza&pose=E3%3A12')
-    assert items.link('anim:ramza/3') == (8096, '/?char=ramza&anim=3')
-    assert items.link('scene:001') == (8093, '/?scene=001')
-    assert items.link('fx:E025') == (8095, '/?fx=E025')
+    assert items.link('map:091') == (8091, '/maps/?map=91')
+    assert items.link('view:091/2') == (8091, '/maps/?map=91&view=2')
+    assert items.link('pose:ramza/E3:12') == (8091, '/sprites/?char=ramza&pose=E3%3A12')
+    assert items.link('anim:ramza/3') == (8091, '/sprites/?char=ramza&anim=3')
+    assert items.link('scene:001') == (8091, '/scenes/?scene=001')
+    assert items.link('fx:E025') == (8091, '/effects/?fx=E025')
     # map -> scenes: every census scene played on a map, linked to the Scene Studio
     cat = scenes.catalogue()
     m = cat[0]['map']
     uses = items.api(items.ident('map', m))
     assert uses['id'] == items.ident('map', m) and uses['port'] == 8091
     assert {x['id'] for x in uses['used_in']} == {'scene:' + s['scene'] for s in cat if s['map'] == m}
-    assert all(x['port'] == 8093 and x['path'] == '/?scene=' + x['id'][6:] for x in uses['used_in'])
+    assert all(x['port'] == 8091 and x['path'] == '/scenes/?scene=' + x['id'][6:] for x in uses['used_in'])
     assert items.used_in('fx:E025') == []
     print('items: ids, links, map -> scenes: OK')
 

@@ -145,7 +145,8 @@ indexed by its own rate, the shorter one holds its last picture.
 ## How to run it
 
 ```sh
-fft-effects serve                  # http://<PC>:8095/ (map 8091, scenes 8093, sprites 8096)
+fft-studio serve                   # http://<PC>:8091/effects/ (the four Studios, hub.py)
+fft-effects serve                  # the Effects Studio alone, http://<PC>:8095/
 fft-effects list [--tier 1]        # the catalogue: tier, category, abilities, sizes
 fft-effects film E017              # both sides again (PS1 minutes, cached; TI ~20 s)
 fft-effects batch [E017 ...] [--force|--retry] [--workers 4]   # film every asset not yet filmed

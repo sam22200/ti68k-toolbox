@@ -606,7 +606,7 @@ def cast(sid):
 
 # ---------------------------------------------------------------- the gates before a rip
 
-SPRITE_STUDIO_PORT = 8096
+SPRITE_STUDIO = dict(port=8091, path='/sprites/')   # its page on the Studio server (hub.py)
 
 
 def _scene_poses(ss, sid):
@@ -669,7 +669,7 @@ def gates(sid):
     except ImportError:
         why = 'Studio de sprites absent de cet arbre (feat/fft-sprite-studio pas encore fusionnée)'
         return dict(view=view, characters=dict(ok=False, unavailable=why),
-                    poses=dict(ok=False, unavailable=why), ready=False, sprites=SPRITE_STUDIO_PORT)
+                    poses=dict(ok=False, unavailable=why), ready=False, sprites=SPRITE_STUDIO)
     chars, poses = [], []
     for key, e in sorted(_scene_poses(ss, sid).items(), key=lambda kv: str(kv[0])):
         if not isinstance(key, str):
@@ -697,7 +697,7 @@ def gates(sid):
     c = dict(ok=bool(chars) and all(x['ok'] for x in chars), items=chars)
     p = dict(ok=bool(poses) and all(x['ok'] for x in poses), items=poses)
     return dict(view=view, characters=c, poses=p, ready=view['ok'] and c['ok'] and p['ok'],
-                sprites=SPRITE_STUDIO_PORT)
+                sprites=SPRITE_STUDIO)
 
 
 VIEW_KEYS = dict(view='angle de vue', trim='murs', frame='cadre')

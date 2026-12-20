@@ -1,5 +1,5 @@
 """A story scene's dialogue staging on the TI, as its Scene Studio record decides it
-(manifest/scenes/SSS.json, `staging`, committed when the scene ships; studio/scenes.py).
+(manifest/scenes/SSS.json, `staging`, committed when the scene ships; studio/scenestudio.py).
 
 'normal' (the default: one camera) or 'face': the scene's battle-map dialogues face to face,
 the screen split between the two camps (mapbeats.inc MS_FACE, campaign/FACE_TO_FACE.md).

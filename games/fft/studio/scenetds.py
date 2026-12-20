@@ -31,7 +31,7 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location('scstudio', HERE / 'scenes.py')
+_spec = importlib.util.spec_from_file_location('scstudio', HERE / 'scenestudio.py')
 sc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(sc)
 _spec = importlib.util.spec_from_file_location('streports', HERE / 'reports.py')

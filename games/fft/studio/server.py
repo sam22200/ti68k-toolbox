@@ -304,14 +304,18 @@ class Handler(BaseHTTPRequestHandler):
             self.send(500, dict(error='%s: %s' % (type(e).__name__, e)))
 
 
-def serve(port, three_ds=False, host=None):
+def lan_ip():
     import socket
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         try:
             s.connect(('10.255.255.255', 1))
-            ip = s.getsockname()[0]
+            return s.getsockname()[0]
         except OSError:
-            ip = '127.0.0.1'
+            return '127.0.0.1'
+
+
+def start(three_ds=False, host=None):
+    """What runs beside the web client: the renders warmed, the 3DS sync thread."""
     def warm():                     # the renders are cached; the first visit should not wait
         for m in ms.opened():
             for rot in range(4):
@@ -327,6 +331,11 @@ def serve(port, three_ds=False, host=None):
         threading.Thread(target=tds.sync, args=(SYNC['host'],),
                          kwargs=dict(log=lambda t: print(t, flush=True)), daemon=True).start()
         print('fft-studio: 3DS sync with %s' % SYNC['host'], flush=True)
+
+
+def serve(port, three_ds=False, host=None):
+    """The map Studio alone on its port (the hub, hub.py, serves the four Studios)."""
+    start(three_ds, host)
     server = ThreadingHTTPServer(('0.0.0.0', port), Handler)
-    print('fft-studio: http://%s:%d/' % (ip, port), flush=True)
+    print('fft-studio: http://%s:%d/' % (lan_ip(), port), flush=True)
     server.serve_forever()

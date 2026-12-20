@@ -20,7 +20,8 @@ cinematic mode; scene maps stay out of the combat ripper via `catalog.COMBAT`).
 ## How to run it
 
 ```sh
-fft-scenes serve                 # http://<PC>:8093/ (the map Studio keeps 8091)
+fft-studio serve                 # http://<PC>:8091/scenes/ (the four Studios, hub.py)
+fft-scenes serve                 # the Scene Studio alone, http://<PC>:8093/
 fft-scenes list --chapter 1      # census scenes and battles: PS1 film, TI side, notes
 fft-scenes record 001            # both films again: PS1 ~15 s, TI ~40 s
 fft-scenes timeline 001          # the lines of both sides, matched
@@ -31,7 +32,7 @@ fft-scenes push-3ds [S...]       # the console's "Studio scènes": list, films, 
 fft-scenes sync-3ds              # pull the console's notes and decisions, push again when a record changes
 ```
 
-Code: `studio/scenes.py` (catalogue, records, films, timeline, map step, rip),
+Code: `studio/scenestudio.py` (catalogue, records, films, timeline, map step, rip),
 `studio/sceneserver.py` (HTTP), `studio/web/scenes.html` (the page, no build step, no
 CDN), `tools/bin/fft-scenes` (CLI), `studio/test_scenes.py` (in `make studio-test`),
 `studio/scenetds.py` (the 3DS client, PC side) and `tools/ti3ds/src/studio_scn.inc` (the console).
