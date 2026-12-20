@@ -64,7 +64,9 @@ from ti3ds_check import fx_worst, history, scenario_auto
 # set and the part fits (pick_room): every battle of Chapter I today; one without a layer, or
 # whose part does not fit (no draw at all, listed below), is walked every 30 frames as before.
 # The window is found by its block's size, the part's RAM bytes in the shipped bank (the same
-# record surf_part_in reads), so a size change shows as "never walked". The draw runs once a
+# record surf_part_in reads; up to 8 bytes more: AMS splits a free block only when the rest is
+# 10 bytes or more, else gives it whole -- measured, ti3ds monitor.c), so a size change shows as
+# "never walked". The draw runs once a
 # pass of surface_door.inc's install loop -- the second pass, tiles lent, when the first left
 # effects out (both Chapter I battles today) -- so its frame shows as one or two windows, in
 # one game frame: another block of that size elsewhere shows as a third window or a second
