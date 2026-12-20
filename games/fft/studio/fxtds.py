@@ -1,0 +1,72 @@
+"""The Effects Studio on the 3DS, both ways (E3, EFFECT_STUDIO.md). The PC pushes with
+fxstudio.push_3ds (studio/efx/: the list, the films, each effect's ID.txt with its verdict,
+last note, coverage, 68000 peak and share candidate); the console writes one JSON file per
+request in studio/efx/out/, which `pull` applies as the user's and deletes:
+  verdict {key, value keep|share|drop, share_with?}   approve {key}   note {key, text}
+`fft-effects sync` loops: pull, then push what changed."""
+import json
+import time
+
+import fxdecide as D
+import fxstudio as F
+import tds
+
+DIR = '/fs/studio/efx'
+
+
+def pull(host=None):
+    import ledger
+    ledger.VIA.set('3ds')
+    host, token = tds.target(host)
+    st, body = tds.req(host, token, 'GET', DIR + '/out')
+    if st != 200:
+        return dict(done=[], errors=[])
+    done, errors = [], []
+    for e in sorted(json.loads(body).get('entries', []), key=lambda e: e['name']):
+        if e.get('dir'):
+            continue
+        st, raw = tds.req(host, token, 'GET', '%s/out/%s' % (DIR, e['name']))
+        try:
+            o = json.loads(raw)
+            key, t = o['key'], o['type']
+            if t == 'verdict':
+                D.decide(key, o['value'], 'user', share_with=o.get('share_with') or None)
+                done.append('%s %s' % (key, o['value']))
+            elif t == 'approve':
+                D.approve(key)
+                done.append('%s approved' % key)
+            elif t == 'note':
+                done.append('%s note #%d' % (key, D.annotate(key, o['text'])))
+            else:
+                raise ValueError('unknown type %r' % t)
+        except Exception as x:                         # kept on the console, said here
+            errors.append('%s: %s' % (e['name'], x))
+            continue
+        tds.req(host, token, 'DELETE', '%s/out/%s' % (DIR, e['name']))
+    return dict(done=done, errors=errors)
+
+
+def sync_once(host=None, log=print):
+    p = pull(host)
+    sent = F.push_3ds(None, host, log=lambda m: None)
+    if p['done'] or p['errors'] or sent:
+        log('3ds: %s%s%s' % (', '.join(p['done']) or '-', ' / %d o envoyés' % sent if sent else '',
+                             ' / erreurs %s' % '; '.join(p['errors']) if p['errors'] else ''))
+    return dict(pulled=p, sent=sent)
+
+
+def sync(host=None, interval=3.0, log=print):
+    """The loop: a console away or asleep is waited for."""
+    down = False
+    while True:
+        try:
+            sync_once(host, log)
+            if down:
+                log('3ds: de retour')
+            down = False
+        except Exception as e:                         # noqa: BLE001
+            if not down:
+                log('3ds: %s' % e)
+            down = True
+            time.sleep(max(interval, 5.0))
+        time.sleep(interval)

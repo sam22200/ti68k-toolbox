@@ -10,6 +10,22 @@ scripts. The user's side is the web client (`fft-effects serve`) and the 3DS sub
   fft-effects batch [ID ...] [--force] [--retry]   every stageable asset filmed (resumable)
   fft-effects groups [--refresh]          the measured look-alike groups (E2)
   fft-effects push-3ds [ID ...] [--host IP:PORT]   the list and the films to the console's SD
+E3, decisions (records in games/fft/manifest/effects/, choices only):
+  fft-effects notes [--all]               the notes waiting for an answer (--all: every note)
+  fft-effects reply ID NOTE TEXT [--close]   Claude's answer to a note
+  fft-effects note ID TEXT [--by user]    a note (Claude's by default)
+  fft-effects decide ID keep|variant|share|drop [--variant N] [--share EID] [--note T] [--by user]
+                                          a verdict: Claude's is a PROPOSAL, only the user's is approved
+  fft-effects variant ID NAME [--pool fx|gain] -- ARGS...   an export to try, filmed on the TI carrier
+  fft-effects coverage [--refresh] [--top N]   which planned bank could play each unripped effect
+  fft-effects twins [--at 0.80] [--propose]     near-identical planned effects; --propose writes
+                                          Claude's 'share' proposals (never over the user's verdict)
+  fft-effects forgotten [--top 15]        unplanned effects nothing covers: suggestions, not rips
+  fft-effects sync [--host IP:PORT] [--once]   the console's verdicts and notes in, the list out
+E4: fft-effects cycles ID [--variant N]   the 68000's cycles a frame of the cast (ti-cycles, PC = TI)
+E5: fft-effects ship ID [--apply]         what an approved verdict writes in effects.json, the
+                                          Makefile and EFFECT_CHOICES.md; --apply only on the
+                                          user's explicit request (effects shipping is frozen)
 """
 import argparse
 import json
@@ -19,6 +35,7 @@ import sys
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(HERE, '../../games/fft/studio'))
 import fxstudio as F  # noqa: E402
+import fxdecide as D  # noqa: E402
 
 
 def main():
@@ -43,6 +60,46 @@ def main():
     s = sub.add_parser('push-3ds')
     s.add_argument('ids', nargs='*')
     s.add_argument('--host')
+    s = sub.add_parser('notes')
+    s.add_argument('--all', action='store_true')
+    s = sub.add_parser('reply')
+    s.add_argument('id')
+    s.add_argument('note', type=int)
+    s.add_argument('text')
+    s.add_argument('--close', action='store_true')
+    s = sub.add_parser('note')
+    s.add_argument('id')
+    s.add_argument('text')
+    s.add_argument('--by', default='claude')
+    s = sub.add_parser('decide')
+    s.add_argument('id')
+    s.add_argument('value', choices=D.VERDICTS)
+    s.add_argument('--variant')
+    s.add_argument('--share')
+    s.add_argument('--note')
+    s.add_argument('--by', default='claude')
+    s = sub.add_parser('variant')
+    s.add_argument('id')
+    s.add_argument('name')
+    s.add_argument('--pool', default='fx')
+    s.add_argument('args', nargs=argparse.REMAINDER)
+    s = sub.add_parser('coverage')
+    s.add_argument('--refresh', action='store_true')
+    s.add_argument('--top', type=int, default=40)
+    s = sub.add_parser('twins')
+    s.add_argument('--at', type=float, default=D.TWIN_AT)
+    s.add_argument('--propose', action='store_true')
+    s = sub.add_parser('forgotten')
+    s.add_argument('--top', type=int, default=15)
+    s = sub.add_parser('sync')
+    s.add_argument('--host')
+    s.add_argument('--once', action='store_true')
+    s = sub.add_parser('cycles')
+    s.add_argument('id')
+    s.add_argument('--variant')
+    s = sub.add_parser('ship')
+    s.add_argument('id')
+    s.add_argument('--apply', action='store_true')
     a = ap.parse_args()
     if a.cmd == 'serve':
         import fxserver
@@ -76,6 +133,52 @@ def main():
             print('%-28s %s' % (g['label'][:28], ', '.join('%s %s (%.2f)' % (m['id'], m['name'], m['score']) for m in g['members'])))
     elif a.cmd == 'push-3ds':
         F.push_3ds(a.ids or None, a.host)
+    elif a.cmd == 'notes':
+        items = [dict(id=k, note=n) for k, r in D.all_records().items() for n in r['notes']] if a.all else D.waiting()
+        for x in items:
+            n = x['note']
+            print('%s #%d %s %s: %s' % (x['id'], n['id'], n['at'], n['by'], n['text']))
+            for rp in n['replies']:
+                print('      %s %s: %s' % (rp['at'], rp['by'], rp['text']))
+        if not items:
+            print('aucune note en attente')
+    elif a.cmd == 'reply':
+        D.reply(a.id, a.note, a.text, close=a.close)
+    elif a.cmd == 'note':
+        print('note #%d' % D.annotate(a.id, a.text, by=a.by))
+    elif a.cmd == 'decide':
+        print(json.dumps(D.decide(a.id, a.value, a.by, a.variant, a.share, a.note), ensure_ascii=False))
+    elif a.cmd == 'variant':
+        args = a.args[1:] if a.args[:1] == ['--'] else a.args
+        D.add_variant(a.id, a.name, args, a.pool)
+        D.film_variant(a.id, a.name)
+    elif a.cmd == 'coverage':
+        c = D.coverage(refresh=a.refresh)
+        for x in c['effects'][:a.top]:
+            s0 = x['suggest'][0] if x['suggest'] else None
+            print('%-5s %-28s %s' % (x['id'], ', '.join(x['abilities'])[:28],
+                  '%s %s %.2f (%s)' % (s0['id'], s0['name'], s0['score'], s0['why']) if s0 else 'non décodé'))
+    elif a.cmd == 'twins':
+        if a.propose:
+            D.propose_twins(a.at)
+        else:
+            for g in D.twins(a.at):
+                print(' | '.join('%s %s %.2f' % (m['id'], m['name'], m['score']) for m in g['members']))
+    elif a.cmd == 'forgotten':
+        for x in D.forgotten(a.top):
+            print('%-5s %-20s %s' % (x['id'], x['abilities'][0][:20], x['why']))
+    elif a.cmd == 'sync':
+        import fxtds
+        fxtds.sync_once(a.host) if a.once else fxtds.sync(a.host)
+    elif a.cmd == 'cycles':
+        import fxcycles
+        fxcycles.measure(a.id, a.variant)
+    elif a.cmd == 'ship':
+        import fxship
+        if a.apply:
+            fxship.apply(a.id, confirm=True)
+        else:
+            print(json.dumps(fxship.plan(a.id), indent=1, ensure_ascii=False))
 
 
 if __name__ == '__main__':

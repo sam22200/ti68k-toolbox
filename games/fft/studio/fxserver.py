@@ -12,6 +12,17 @@
   GET  /api/batch                       the batch's progress (batch.json) and its log's tail
   POST /api/batch                       {retry?} -> {job}: every stageable asset filmed (E2)
   GET  /api/groups                      the measured look-alike groups (groups.json)
+  GET  /api/coverage                    the unripped effects and the planned banks that could play them
+  GET  /api/forgotten                   unplanned effects no planned bank covers: Claude's suggestions
+  GET  /api/effects/ID/detail           E3-E5: record, variants, cycles, covers, E5's plan (nothing written)
+  GET  /api/effects/ID/variants/N/ti.gif  a variant's TI film
+  POST /api/effects/ID/decide           {value, variant?, share_with?, note?}: the user's verdict
+  POST /api/effects/ID/approve          the user takes Claude's proposal
+  POST /api/effects/ID/note             {text}: a note of the user's
+  POST /api/effects/ID/variant          {name, args, pool?} -> {job}: recorded and filmed
+  POST /api/effects/ID/cycles           {variant?} -> {job}: the 68000's cycles (E4)
+E5 (writing effects.json) is never reachable from here: it takes the user's explicit
+request in words (`fft-effects ship ID --apply`).
 """
 import json
 import re
@@ -22,6 +33,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
+import fxdecide as D
 import fxstudio as F
 
 WEB = Path(__file__).resolve().parent / 'web'
@@ -101,7 +113,7 @@ class Handler(BaseHTTPRequestHandler):
             if p == '/':
                 return self.send(200, (WEB / 'effects.html').read_bytes(), 'text/html; charset=utf-8')
             if p == '/api/catalogue':
-                rows = F.catalogue()
+                rows = D.enrich(F.catalogue())
                 return self.send(200, dict(rows=rows, summary=F.summary(rows), rate=F.RATE,
                                            categories={k: v[0] for k, v in F.CATEGORIES.items()},
                                            tiers=F.TIERS))
@@ -114,6 +126,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, batch_state())
             if p == '/api/groups':
                 return self.send(200, F.groups())
+            if p == '/api/coverage':
+                f = F.OUT / 'coverage.json'
+                return self.send(200, json.loads(f.read_text()) if f.exists() else dict(effects=[]))
+            if p == '/api/forgotten':
+                return self.send(200, D.forgotten(25))
+            m = re.fullmatch(r'/api/effects/(E\d+)/detail', p)
+            if m:
+                return self.send(200, D.detail(m[1]))
+            m = re.fullmatch(r'/api/effects/(E\d+)/variants/([\w.-]+)/ti\.gif', p)
+            if m:
+                f = D.variant_dir(m[1], m[2]) / 'ti.gif'
+                return self.send(200, f.read_bytes(), 'image/gif') if f.exists() else self.send(404, dict(error='not filmed'))
             m = re.fullmatch(r'/api/jobs/(\w+)', p)
             if m:
                 return self.send(200 if m[1] in JOBS else 404, JOBS.get(m[1], {}))
@@ -125,6 +149,32 @@ class Handler(BaseHTTPRequestHandler):
                 with FILM_LOCK:
                     return F.film(key)
             return self.send(200, job(run))
+        m = re.fullmatch(r'/api/effects/(E\d+)/(decide|approve|note|variant|cycles)', p)
+        if m:
+            import ledger
+            ledger.VIA.set('web')
+            eid, act = m[1], m[2]
+            if act == 'decide':
+                return self.send(200, D.decide(eid, b['value'], 'user', b.get('variant') or None,
+                                               b.get('share_with') or None, b.get('note') or None))
+            if act == 'approve':
+                return self.send(200, D.approve(eid))
+            if act == 'note':
+                return self.send(200, dict(id=D.annotate(eid, b['text'])))
+            if act == 'variant':
+                args = b['args'].split() if isinstance(b['args'], str) else list(b['args'])
+                D.add_variant(eid, b['name'], args, b.get('pool') or 'fx', by='user')
+
+                def run_variant(name=b['name']):
+                    with FILM_LOCK:
+                        return D.film_variant(eid, name)
+                return self.send(200, job(run_variant))
+            import fxcycles
+
+            def run_cycles(variant=b.get('variant')):
+                with FILM_LOCK:
+                    return {k: v for k, v in fxcycles.measure(eid, variant).items() if k != 'per_frame'}
+            return self.send(200, job(run_cycles))
         if p == '/api/batch':
             if batch_state()['running']:
                 return self.send(409, dict(error='un lot tourne déjà'))
