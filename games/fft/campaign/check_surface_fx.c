@@ -193,8 +193,11 @@ int main(int argc, char **argv)
         }
         // Drawn but nothing on this window in FRAMES frames (2026-12-12): the frog, the
         // dragonflies and the branch sit on anchors off Gariland's board window, the cloud
-        // crosses the map every 30 s, ripples and dust rise only under a walking unit
-        quiet = id == SURF_55 || id == SURF_56E || id == SURF_58 || id == SURF_63 || id == SURF_65 || id == SURF_65B;
+        // crosses the map every 30 s, the birds every 20 s from its left corner (off this window
+        // in these frames: their own block below sees them), ripples and dust rise only under
+        // a walking unit
+        quiet = id == SURF_55 || id == SURF_56E || id == SURF_58 || id == SURF_62 || id == SURF_62B
+             || id == SURF_63 || id == SURF_65 || id == SURF_65B;
         // a baked bottom draws nothing of its own (the glints go on over it, user 2026-12-18);
         // an effect drawn on plain water takes the map's glints away (SURF_NOGLINT, surf_dark)
         if (!surf || drawn < FRAMES / 2 || (!baked && !quiet && changed < 4)
@@ -465,6 +468,41 @@ int main(int argc, char **argv)
             printf("FAIL cloud: %u shaded pixels, %u moved with the camera, %u bytes shaded off the map\n", drawn, slid, off);
             failures++;
         } else printf("cloud: its shadow stays on the map's ground as the camera pans (%u pixels over 4 views)\n", drawn);
+    }
+#endif
+#if SURF_USE(SURF_62B)
+    if (!only) {                         // 3DS 3aa78d4f: the birds cross the map's sky, not the screen
+        static u8 a[RT_H][RT_W], b[RT_H][RT_W];
+        unsigned r, t, x, y, f, drawn = 0, slid = 0, off = 0;
+        s16 cx, cy;
+        board();
+        for (r = 0; r < 4; r++) {
+            if (r) { sw_step(K_F1); for (f = 0; f < 90; f++) sw_step(0); }
+            cx = st.camx; cy = st.camy;
+            for (t = 0; t < 240; t += 12) {
+                s16 rx = scene_x(st.rot, view_w(st.rot), 0), lx = scene_x(st.rot, 0, view_h(st.rot));
+                if (lx > rx) rx = lx;
+                // the same scene pixels at the battle's camera and one panned by (+13, +7)
+                memset(rt_light, 0, RT_H * RT_PBYTES); memset(rt_dark, 0, RT_H * RT_PBYTES);
+                st.camx = cx; st.camy = cy; fx_birds((u16)t, 1);
+                for (y = 0; y < RT_H; y++) for (x = 0; x < RT_W; x++)
+                    drawn += a[y][x] = (u8)((((u8 *)rt_light)[y * RT_PBYTES + x / 8] | ((u8 *)rt_dark)[y * RT_PBYTES + x / 8]) >> (7 - (x & 7)) & 1);
+                memset(rt_light, 0, RT_H * RT_PBYTES); memset(rt_dark, 0, RT_H * RT_PBYTES);
+                st.camx = (s16)(cx + 13); st.camy = (s16)(cy + 7); fx_birds((u16)t, 1);
+                for (y = 0; y < RT_H; y++) for (x = 0; x < RT_W; x++)
+                    b[y][x] = (u8)((((u8 *)rt_light)[y * RT_PBYTES + x / 8] | ((u8 *)rt_dark)[y * RT_PBYTES + x / 8]) >> (7 - (x & 7)) & 1);
+                for (y = 7; y < RT_H; y++) for (x = 13; x < RT_W; x++) slid += a[y][x] != b[y - 7][x - 13];
+                // a camera well past the map's right corner: no bird, no shadow on the void
+                memset(rt_light, 0, RT_H * RT_PBYTES); memset(rt_dark, 0, RT_H * RT_PBYTES);
+                st.camx = (s16)(rx + 60); st.camy = cy; fx_birds((u16)t, 1);
+                for (y = 0; y < RT_H * RT_PBYTES; y++) off += ((u8 *)rt_light)[y] | ((u8 *)rt_dark)[y];
+            }
+            st.camx = cx; st.camy = cy;
+        }
+        if (!drawn || slid || off) {
+            printf("FAIL birds: %u pixels at the battle's camera, %u moved with the camera, %u bytes off the map\n", drawn, slid, off);
+            failures++;
+        } else printf("birds: they cross the map's sky as the camera pans (%u pixels over 4 views)\n", drawn);
     }
 #endif
 #if SURF_USE(SURF_55B)

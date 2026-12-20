@@ -120,21 +120,40 @@ static void fx_fireflies_cells(const u8 *cells, u16 t)
 #endif
 
 #if SURF_USE(SURF_62) || SURF_USE(SURF_62B)
-// 62 / 62b: a V of four birds crossing the screen's top (the sky) once a loop, 62b with their
-// shadow 50 px below, a dash a grey darker
+// 62 / 62b: a V of four birds crossing the sky once a loop, 62b with their shadow 50 px below,
+// a dash a grey darker. They cross the MAP, not the screen (3DS 3aa78d4f, as the cloud's
+// shadow): anchored in the scene, from left of the map's left corner to right of its right
+// one, BIRD_UP px above the middle of its ground (lifted to its centre tile), so the camera
+// pans past them and the battle's camera, which frames the map, sees them; a shadow falls
+// only on the map's ground diamond (slopes HW / HH = 2: see fx_cloud).
+#define BIRD_UP 40
 static void fx_birds(u16 t, u8 shadows)
 {
-    u16 u = (u16)(t % 600);
-    s16 lx, ly;
+    u16 u = (u16)(t % 600), vw = st.rot & 1 ? MAP_H : MAP_W, vh = st.rot & 1 ? MAP_W : MAP_H, m;
+    s16 lift, tx, ty, bx, by, lx, rx, ly;
     u8 k;
     if (u >= 240) return;
-    lx = (s16)(-25 + (s16)((u32)u * (RT_W + 50) / 240)); ly = (s16)(12 - (s16)(u / 24));
+    m = node_at((s16)(MAP_W / 2), (s16)(MAP_H / 2), 0);
+    lift = (s16)(m < MAP_N ? map_tiles[m].stand * (HU / 2) : 0);
+    tx = scene_x(st.rot, 0, 0); ty = (s16)(scene_y(0, 0) - lift);
+    bx = scene_x(st.rot, (s16)vw, (s16)vh); by = (s16)(scene_y((s16)vw, (s16)vh) - lift);
+    lx = scene_x(st.rot, 0, (s16)vh); rx = scene_x(st.rot, (s16)vw, 0);
+    if (lx > rx) { s16 z = lx; lx = rx; rx = z; }
+    lx = (s16)(lx - 25 + (s16)((u32)u * (u16)(rx - lx + 50) / 240) - st.camx);
+    ly = (s16)((ty + by) / 2 - BIRD_UP - (s16)(u / 24) - st.camy);
     for (k = 0; k < 4; k++) {
         s16 rank = (s16)((k + 1) >> 1), x = (s16)(lx - rank * 10), y = (s16)(ly + ((k & 1) ? 1 : -1) * rank * 4 + rank);
-        if (shadows) surf_span((s16)(y + 50), (s16)(x + 2), (s16)(x + 4), 0xFFFFFFFFUL, SPAN_DARKEN);
+        if (shadows) {                   // the map's row under the shadow, on screen
+            s16 sy = (s16)(y + 50 + st.camy), a = (s16)(tx - 2 * (sy - ty)), b = (s16)(bx - 2 * (by - sy)), el, er;
+            el = (s16)((a > b ? a : b) - st.camx);
+            a = (s16)(tx + 2 * (sy - ty)); b = (s16)(bx + 2 * (by - sy));
+            er = (s16)((a < b ? a : b) - st.camx);
+            if (x + 2 >= el && x + 4 <= er) surf_span((s16)(y + 50), (s16)(x + 2), (s16)(x + 4), 0xFFFFFFFFUL, SPAN_DARKEN);
+        }
         surf_spr((u8)(SHP_BIRD + ((t / 3 + k * 2) & 3) % 3), (s16)(x + 3), (s16)(y + 1), RT_NULL);
     }
 }
+#undef BIRD_UP
 #endif
 
 #if SURF_USE(SURF_63)
