@@ -400,8 +400,8 @@ def main():
         spr=read('BATTLE/%s.SPR'%file)
         if gfx in (5,6,7):spr=spr[64:96]+spr[32:]
         poses=[packed_frame(units.sprite(units.page(spr,shp_raw[typ],k),shapes[typ][k],look=units.approved_look(file,k))) for k in units.ARMED[typ]] if gfx<9 and gfx!=1 else [full[gfx*44]]*8
-        # Held still: STAND and DEFEND (units.STILL); one-off actors hold their middle idle frame.
-        still=[packed_frame(units.sprite(units.page(spr,shp_raw[typ],k),shapes[typ][k],units.LIFT.get(k,0),units.approved_look(file,k))) for k in units.STILL] if gfx<9 and gfx!=1 else [full[gfx*44+2],full[gfx*44+7]]*2
+        # Held still: DEFEND (units.STILL); one-off actors hold their middle idle frame.
+        still=[packed_frame(units.sprite(units.page(spr,shp_raw[typ],k),shapes[typ][k],units.LIFT.get(k,0),units.approved_look(file,k))) for k in units.STILL] if gfx<9 and gfx!=1 else [full[gfx*44+2],full[gfx*44+7]]*(len(units.STILL)//2)
         poses=units.body_block(poses,still,mirror)
         full+=poses;mapping.extend(map(store,poses))
     # Reuse the exact Gariland crystal/chest frames, not an entire duplicate actor bank.
@@ -430,7 +430,7 @@ def main():
     for i,r in enumerate(packed):struct.pack_into('>H',directory,2*i,len(data));data+=r
     blob=struct.pack('>%dH'%len(mapping),*mapping)+directory+data
     (OUT/'ffoa.bin').write_bytes(blob)
-    (OUT/'units.h').write_text('// Generated locally; never committed.\nenum {'+','.join('UG_'+n for n,_,_ in CHARS)+',UNIT_GFX_N};\n#define UNIT_FRAMES 22\n#define UNIT_SH 26\n#define UNIT_FOOT 21\n#define UNIT_FB 208\nenum {P_HIT=10,P_WIND=12,P_BLOW=14,P_KNEEL=16,P_KO=18,P_THROW=20};\n#define UNIT_BODY_N %d\nenum {STILL_STAND=5,STILL_DEFEND=6};\nenum {OBJ_CRYSTAL,OBJ_CHEST,OBJ_CHEST_UP1=9,OBJ_CHEST_UP2,OBJ_N};\n#define CRYSTAL_FRAMES 8\n#define UG_CHEMIST_F UG_CHEMIST_M\n#define UG_SQUIRE_F UG_KNIGHT_F\n#define ACTOR_ARMED %d\n#define ACTOR_OBJECTS %d\n#define ACTOR_DIR %d\n#define ACTOR_DATA %d\n'%(units.BODY_N,base,objbase,2*len(mapping),2*(len(mapping)+len(records))))
+    (OUT/'units.h').write_text('// Generated locally; never committed.\nenum {'+','.join('UG_'+n for n,_,_ in CHARS)+',UNIT_GFX_N};\n#define UNIT_FRAMES 22\n#define UNIT_SH 26\n#define UNIT_FOOT 21\n#define UNIT_FB 208\nenum {P_HIT=10,P_WIND=12,P_BLOW=14,P_KNEEL=16,P_KO=18,P_THROW=20};\n#define UNIT_BODY_N %d\nenum {STILL_DEFEND=5};\nenum {OBJ_CRYSTAL,OBJ_CHEST,OBJ_CHEST_UP1=9,OBJ_CHEST_UP2,OBJ_N};\n#define CRYSTAL_FRAMES 8\n#define UG_CHEMIST_F UG_CHEMIST_M\n#define UG_SQUIRE_F UG_KNIGHT_F\n#define ACTOR_ARMED %d\n#define ACTOR_OBJECTS %d\n#define ACTOR_DIR %d\n#define ACTOR_DATA %d\n'%(units.BODY_N,base,objbase,2*len(mapping),2*(len(mapping)+len(records))))
     # Blades: tools/common_actors.py writes the shared ffcw and its weapons.h.
     # Only eight battle portraits and no unused 510-name dictionary. Scripted
     # characters use the fitted name badge, never their own portrait image.

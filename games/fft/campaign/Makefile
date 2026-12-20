@@ -388,9 +388,10 @@ fx-navbuf-test: probe-ship | fxdata
 test: fx-navbuf-test
 
 .PHONY: still-pose-test
-# STOP, PETRIFY AND DEFEND HOLD A STILL FRAME (FFT's STAND / DEFEND animations): a stopped
-# unit kept walking in place, a defending one kept breathing (3DS 9482dc53, 60fd6457). The
-# frame is the source's own (SHP 8 / 7, 25 / 26), fftw's record at Gariland, no idle frame.
+# STOP, PETRIFY AND DEFEND HOLD A STILL FRAME: a stopped unit kept walking in place, a
+# defending one kept breathing (3DS 9482dc53, 60fd6457). Stop and Petrify hold the idle frame,
+# standing straight (the user, 2026-12-20); Defend the source's DEFEND (SHP 25 / 26), fftw's
+# record at Gariland, no idle frame.
 still-pose-test: probe-ship | fxdata
 	$(call probe_cc,ship,x/qa/still-pose,check_still_pose.c)
 	cd x/qa/fxdata && $(RUN_LOCK) ../still-pose

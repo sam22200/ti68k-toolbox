@@ -115,13 +115,14 @@ def test_armed_frames():
 
 
 def test_still_frames():
-    # Stop/Petrify (STAND, animation 2) and Defending (DEFEND, 0x17) hold the source's own
-    # frames (battle_unit_set_animation_based_on_status.c): units.STILL is what every human
-    # family's SEQ holds, and fftw's still records for unit 0 (Ramza: per facing 4 armed,
-    # STAND, DEFEND, then mirrored) are the Studio's TI frames of those SHP frames
+    # Defending (DEFEND, 0x17) holds the source's own frames
+    # (battle_unit_set_animation_based_on_status.c): units.STILL is what every human family's
+    # SEQ holds, and fftw's still records for unit 0 (Ramza: per facing 4 armed, DEFEND, then
+    # mirrored) are the Studio's TI frames of those SHP frames. (Stop and Petrify hold the idle
+    # frame: STAND is not ripped, the user 2026-12-20.)
     for seq in ('TYPE1', 'TYPE2', 'TYPE3'):
         held = []
-        for anim in (2, 0x17):
+        for anim in (0x17,):
             for facing in (0, 1):
                 t = ss.timeline(seq, anim * 2 + facing)
                 assert t['end'] == 'hold' and len(t['steps']) == 1, (seq, anim, facing, t)
@@ -131,12 +132,12 @@ def test_still_frames():
     fftw = ss.FFT / 'fftw.bin'
     if fftw.exists():
         raw = fftw.read_bytes()
-        for j, f in enumerate(units.STILL):          # STAND front, back, DEFEND front, back
+        for j, f in enumerate(units.STILL):          # DEFEND front, back
             s, err = ss.ti_frame(1, f)
             assert err is None, (f, err)
-            at = 4 + (j & 1) * 6 + (j >> 1)
+            at = 4 + (j & 1) * units.FACING_N + (j >> 1)
             assert raw[208 * at:208 * (at + 1)] == units.frame_record(s), f
-            assert raw[208 * (at + 12):208 * (at + 13)] == units.frame_record(s[:, ::-1]), f
+            assert raw[208 * (at + 2 * units.FACING_N):208 * (at + 2 * units.FACING_N + 1)] == units.frame_record(s[:, ::-1]), f
 
 
 def test_look():

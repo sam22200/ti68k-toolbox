@@ -47,19 +47,22 @@ FRAMES = list(range(9, 19)) + [19, 20, 27, 29, 31, 33, 21, 22, 23, 24, 28, 30]
 # Every frame here is drawn from the attack half (page()).
 ARMED = {'TYPE1': (86, 87, 89, 90, 135, 136, 138, 139),
          'TYPE2': (76, 79, 84, 84, 140, 144, 147, 147)}
-# The held still poses, beside each facing's armed ones (fftw.bin, the opening's actors): STAND
-# 8 / 7 (animation 2: Stop, Petrify) and DEFEND 25 / 26 (0x17: Defending), each front then
-# back, both held (wait 0) in TYPE1, TYPE2 and TYPE3.SEQ alike
-# (battle_unit_set_animation_based_on_status.c; fft.c unit_frame, status_unit.h unit_still).
-STILL = (8, 7, 25, 26)
-BODY_N = 2 * (8 + len(STILL))    # per body in that block: per facing 4 armed, STAND, DEFEND; mirrored
+# The held still pose, beside each facing's armed ones (fftw.bin, the opening's actors): DEFEND
+# 25 / 26 (animation 0x17: Defending), front then back, held (wait 0) in TYPE1, TYPE2 and
+# TYPE3.SEQ alike (battle_unit_set_animation_based_on_status.c; fft.c unit_frame, status_unit.h
+# unit_still). Stop and Petrify hold the idle frame, standing straight: the source's STAND
+# (8 / 7) is not ripped (the user, 2026-12-20: "pas des poses en plus ... celle toute droite et
+# figée").
+STILL = (25, 26)
+FACING_N = 4 + len(STILL) // 2   # per facing in a body's block: 4 armed, then DEFEND
+BODY_N = 4 * FACING_N            # front, back, then both mirrored
 
 
 def body_block(armed, still, mirror):
     """A body's block in fftw / ACTOR_ARMED order from its 8 armed frames (front 4, back 4)
-    and its 4 still ones (units.STILL order): per facing the armed, STAND, DEFEND; then all
-    mirrored by `mirror`."""
-    half = list(armed[:4]) + [still[0], still[2]] + list(armed[4:]) + [still[1], still[3]]
+    and its still ones (units.STILL order, front then back): per facing the armed, then DEFEND;
+    then all mirrored by `mirror`."""
+    half = list(armed[:4]) + list(still[0::2]) + list(armed[4:]) + list(still[1::2])
     return half + [mirror(f) for f in half]
 
 
@@ -445,8 +448,8 @@ def main():
     f.write('#define UNIT_FRAMES %d\n#define UNIT_SH %d\n#define UNIT_FOOT %d\n' % (len(FRAMES), H, FOOT))
     f.write('#define UNIT_FB (8 * UNIT_SH)          // bytes per frame\n')
     f.write('// Per body after fftu (fftw, ACTOR_ARMED), facing the camera then away, then all of\n'
-            '// them mirrored: the 4 armed frames (1-4), then STAND and DEFEND (units.STILL).\n'
-            '#define UNIT_BODY_N %d\nenum { STILL_STAND = 5, STILL_DEFEND = 6 };\n' % BODY_N)
+            '// them mirrored: the 4 armed frames (1-4), then DEFEND (units.STILL).\n'
+            '#define UNIT_BODY_N %d\nenum { STILL_DEFEND = 5 };\n' % BODY_N)
     f.write('// Objects: crystal phase 0, chest, crystal phases 1..7, chest lifts 1..2.\n'
             'enum { OBJ_CRYSTAL, OBJ_CHEST, OBJ_CHEST_UP1 = 9, OBJ_CHEST_UP2, OBJ_N };\n'
             '#define CRYSTAL_FRAMES 8\n')

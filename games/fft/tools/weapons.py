@@ -5,7 +5,7 @@ usage: weapons.py DISC.cue weapons.h [preview.png]
 Writes fftw.bin beside the header (both disc-derived, never committed).
 The level strike is SEQ 130/131: wind-up, then three body frames
 (units.ARMED: TYPE1 87/89/90 and 136/138/139; TYPE2 bodies run TYPE3.SEQ). Its weapon scripts 2/3 supply the three blade frames.
-Each body's block then holds its still STAND and DEFEND frames (units.STILL, units.frame_record). The
+Each body's block then holds its still DEFEND frames (units.STILL, units.frame_record). The
 SHP rotation is a screen rotation (despite its name in fft_decomp), performed
 here rather than on the calculator. Two-pixel blades and a white outline
 are TI readability adaptations. Wind-up hides the weapon by user choice.
@@ -114,9 +114,9 @@ def build(cue, header, preview=None):
         poses = [units.sprite(units.page(body, shp, k), shapes[k], look=units.approved_look(name, k)) for k in units.ARMED[typ]]
         still = [units.sprite(units.page(body, shp, k), shapes[k], units.LIFT.get(k, 0), units.approved_look(name, k))
                  for k in units.STILL]
-        armed = set(range(4)) | set(range(6, 10))
+        armed = set(range(4)) | set(range(units.FACING_N, units.FACING_N + 4))
         for j, s in enumerate(units.body_block(poses, still, lambda s: s[:, ::-1])):
-            if j % 12 in armed:
+            if j % (2 * units.FACING_N) in armed:
                 store(s.copy(), inside=True)
             else:                         # the still frames: units.py's own record
                 out.extend(units.frame_record(s)); frames.append(s.copy())
