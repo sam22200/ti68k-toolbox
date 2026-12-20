@@ -33,7 +33,10 @@ int main(void)
     press(K_ENTER);assert(st.mode==M_TARGET&&st.sel==0);
     {u8 x=st.unit[0].x,z=st.unit[0].z,c;
         for(c=0;c<MAP_W*MAP_H;c++)if(st.reach[c]!=255&&st.reach[c]&& !unit_at(c%MAP_W,c/MAP_W))break;
-        assert(c<MAP_W*MAP_H);cursor_place((u8)c);press(K_ENTER);
+        // Move turns the camera to the view showing most of the reach (the Move camera):
+        // keys wait for the turn, as on the calculator.
+        for(i=0;i<40&&st.turn;i++)assert(sw_step(0));
+        assert(!st.turn&&c<MAP_W*MAP_H);cursor_place((u8)c);press(K_ENTER);
         assert(st.mode==M_WALK);for(i=0;i<400&&st.mode==M_WALK;i++)assert(sw_step(0));
         assert(st.mode==M_MENU&&(st.unit[0].x!=x||st.unit[0].z!=z));
         press(K_B);assert(st.unit[0].x==x&&st.unit[0].z==z); // ordinary Move undo

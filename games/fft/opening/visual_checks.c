@@ -42,7 +42,7 @@ int main(void)
         p=identity_portrait(pgfx,pgfx[UI_PORTRAITS+gfx])+232;
         W->pan_n[r]=0;make_panel(r,i);
         for(row=0;row<29;row++) {
-            const u8 *m=(const u8 *)PAN_MAKE(r)[2]+row*RT_PBYTES;
+            const u8 *m=(const u8 *)PAN_MAKE(r,2)+row*RT_PBYTES;
             u32 bits=~RD32(p,row*2);
             if(r) {assert(RD16(m,3)==(u16)(bits>>29));assert(RD16(m,4)==(u16)(bits>>13));}
             else assert(RD32(m,0)==bits);
