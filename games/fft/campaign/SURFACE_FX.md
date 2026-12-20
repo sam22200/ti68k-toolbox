@@ -450,6 +450,9 @@ real AMS (ti3ds-pc, `ram-check`, `check_fx_limits.py` and its `--each` on Garila
   part's op 2 sets its `mod_mp`). The frame reads each effect's needs from `s->nd`, filled
   by the link. A changed draw key frees and reinstalls the layer. Heap copy 7,206 -> 4,562
   bytes; the resident +106 bytes (the door).
+  The door's setup ops (3, 5 to 8: parts wanted, `surf_box`'s offset, the draw, named/kept,
+  the cache's tail) went past `surf_cold` too, in `surf_setup_op` (2026-12-20): heap copy
+  5,686 -> 5,486 bytes, the 4 bytes Gariland's draw part missed once Thieves Fort shipped.
 - **One sprite part** (`SURF_PART_SPR` 6, the draw part is 7): `surf_spr_rows`, the blitter
   of the compiled shapes and banners, was compiled into every effect part that drew a
   sprite. It is now a part of its own, called through `surf->hk.spr_rows`; the effect's
