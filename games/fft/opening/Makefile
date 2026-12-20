@@ -144,6 +144,9 @@ data/ffoi.bin: ../manifest/maps/056.json ../tools/record_views.py ../studio/tria
 	$(PY) ../tools/record_views.py 56 --tiles $@
 	touch $@
 data/ffod.bin: data/ffov0.bin data/ffov1.bin data/ffov2.bin data/ffov3.bin
+# ...and its Move camera table, which the engine computes on those views by the rings' rule
+# (../campaign/water_dump.c 101, seen.bin; ai_camera.inc move_step)
+data/ffod.bin: ../campaign/water_dump.c ../ring_scene.inc data/ffoi.bin $(RT)platform-sw/amsfont.h
 # the map's surface effects and the draw's pool (tools/surface_fx.py block): a Studio choice or a
 # pool change reaches Orbonne's descriptor (2026-12-14: it shipped a day-old pool)
 data/ffod.bin: ../tools/surface_fx.py ../studio/effects.py ../studio/fxpick.py ../manifest/maps/056.json

@@ -22,7 +22,8 @@ enum {
     CONFIG_FX,
 #endif
     CONFIG_CYCLE,
-    CONFIG_CAMERA,                 // the camera dynamic (the default) or still (fft.h SCENERY_CAM_STILL)
+    CONFIG_CAMERA,                 // the camera dynamic (the default: actions and the Move), for the
+                                   // actions only (fft.h CAM_NO_MOVE), or still (SCENERY_CAM_STILL)
     // the surface effects drawn at battle entry (surface_pick.inc): forced from here
     CONFIG_WEATHER, CONFIG_DESIGN, CONFIG_SCROLL, CONFIG_MOMENT,
     // read-only: how many effects this battle shows; ENTER lists them (CONFIG_LIST)
@@ -233,7 +234,13 @@ static u8 config_update(void)
             if(st.config_row==CONFIG_FX){st.scenery^=SCENERY_NO_FX;hl_seq++;}
 #endif
             if(st.config_row==CONFIG_CYCLE)st.scenery^=SCENERY_CYCLE_LIVE;   // kept by a won battle's save
-            if(st.config_row==CONFIG_CAMERA)st.scenery^=SCENERY_CAM_STILL;   // the same
+            // dynamic -> actions only -> still, LEFT back; the save keeps it (save.inc)
+            if(st.config_row==CONFIG_CAMERA){
+                u8 v=st.scenery&SCENERY_CAM_STILL ? 2 : st.dbg&CAM_NO_MOVE ? 1 : 0;
+                v=input_pressed(K_LEFT) ? (u8)(v ? v-1 : 2) : (u8)(v<2 ? v+1 : 0);
+                st.scenery=(u8)((st.scenery&~SCENERY_CAM_STILL)|(v==2 ? SCENERY_CAM_STILL : 0));
+                st.dbg=(u8)((st.dbg&~CAM_NO_MOVE)|(v==1 ? CAM_NO_MOVE : 0));
+            }
             if(st.config_row==CONFIG_SHOWN){if(input_pressed(K_A|K_ENTER))st.config=CONFIG_LIST;return 1;}
             // Weather (auto, or one of fxpick WEATHERS), Design (a new draw, the map's own, a
             // fixed one), Scroll (all, scroll OK, OK or degraded), Moment (auto, day, night):
@@ -301,7 +308,7 @@ static void config_draw(void)
 #if defined(__m68k__) && defined(FFT_REACH_CONTOUR)
 #define chapter_ui CONTOUR_REF_chapter_ui
 #else
-    static const char chapter_ui[47][24]={"SETTINGS","Move: full tiles","Move: contour","ENTER:toggle  ESC:back",
+    static const char chapter_ui[48][24]={"SETTINGS","Move: full tiles","Move: contour","ENTER:toggle  ESC:back",
         "Edges: 1px","Edges: 2px","Edges: unavailable","Hidden tiles: inverted","Tiles: over scenery",
         "Status icons: shown","Status icons: hidden","Effects: decoded","Effects: plain",
         "F2/F4: every unit","F2/F4: living units","Move: dots",
@@ -312,7 +319,7 @@ static void config_draw(void)
         "Scroll: all effects","Scroll: smooth only","Scroll: smooth, light",
         "Moment: auto","Moment: day","Moment: night","Hidden tiles: whole",
         "Effects shown:","EFFECTS SHOWN","ESC:back","Original rain","No effect",
-        "Camera: dynamic","Camera: still"};
+        "Camera: dynamic","Camera: still","Camera: actions only"};
 #endif
 #ifdef FFT_CHAPTER
     if (st.config == CONFIG_LIST) {              // one line per effect shown, the Studio's names
@@ -357,7 +364,7 @@ static void config_draw(void)
             if(row==CONFIG_FX)label=(st.scenery&SCENERY_NO_FX) ? 12 : 11;
 #endif
             if(row==CONFIG_CYCLE)label=(st.scenery&SCENERY_CYCLE_LIVE) ? 14 : 13;
-            if(row==CONFIG_CAMERA)label=(st.scenery&SCENERY_CAM_STILL) ? 46 : 45;
+            if(row==CONFIG_CAMERA)label=(st.scenery&SCENERY_CAM_STILL) ? 46 : st.dbg&CAM_NO_MOVE ? 47 : 45;
             if((u8)(row-CONFIG_WEATHER)<CONFIG_FX_ROWS)label=(u8)(config_fx_lab[row-CONFIG_WEATHER]+config_fx((u8)(row-CONFIG_WEATHER)));
 #ifdef FFT_CHAPTER
             if(row==CONFIG_SHOWN){                // read-only, inverted: white on black
