@@ -41,7 +41,7 @@
 #define ST_INFO 24                           /* lines of the map sheet */
 typedef struct { int id, rot, x, y, rn, asked; short rx[ST_REG], ry[ST_REG]; char kind[4], state[12], text[120]; } StPin;
 static int st_ask_notes, st_ask_looks;          /* asks.txt: every note / looks asked of Claude, waiting */
-typedef struct { int map; char light[8], name[44], state[16], pack[8], pics[8]; } StMap;   /* pics: L P T X R (tds.maps_list) */
+typedef struct { int map; char light[8], name[44], state[16], pack[8], pics[8]; } StMap;   /* pics: L P T X R, then W O N (tds.maps_list) */
 #define ST_TR 14                              /* the trial's Résultat rows (trial.report) */
 typedef struct { char level, label[32], value[152]; } StRow;
 typedef struct { char key[24], value[64], author[24], note[120], wire[200]; } StProp;   /* wire: a look's, for avant | après */
@@ -1251,13 +1251,20 @@ static void st_hhmm(char *t, size_t n, time_t w)
 }
 
 /* the list's pictos (user 2026-12-10), the web's too: the rip state, the looks proposed
-   (filled: decisions waiting), the last Rip + test; drawn from the right, the name before them */
+   (filled: decisions waiting), the last Rip + test, the original's forced weather (W rain, O
+   storm, N snow: user 2026-12-19); drawn from the right, the name before them */
 static int st_map_pictos(const StMap *q, int right, int y)
 {
     static const char *states[6][2] = { { "en cours", "✎" }, { "à revoir", "⚑" }, { "rippée", "⚒" },
                                         { "validée", "✓" }, { "livrée", "★" }, { "à faire", "" } };
     const u16 cols[6] = { C_WARN, C_DANGER, RGB(94, 168, 255), C_OK, RGB(255, 209, 102), C_MUTED };
     int i, x = right;
+    const char *wx = strchr(q->pics, 'W') ? "☂" : strchr(q->pics, 'O') ? "⚡" : strchr(q->pics, 'N') ? "❄" : NULL;
+    if (wx) {                                                  /* the forced weather (tds.maps_list) */
+        x -= 12;
+        text(&font_bold, x, y, wx, RGB(94, 168, 255));
+        x -= 2;
+    }
     if (strchr(q->pics, 'T') || strchr(q->pics, 'X')) {        /* the trial: TI on green or red */
         int ok = strchr(q->pics, 'T') != NULL, w = text_w(&font_small, "TI") + 8;
         x -= w;
