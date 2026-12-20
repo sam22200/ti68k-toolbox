@@ -68,6 +68,12 @@
      "source": "253,813 ZX0 x measured 1.137"
     },
     {
+     "name": "held still poses STAND / DEFEND, 36 human sheets",
+     "estimate": 28728,
+     "measured": null,
+     "source": "2026-12-20: chapter 1 package +11,172 B for 14 bodies (64 frames + logical tables), 798 B a body x 36 TYPE1/TYPE2 sheets (census)"
+    },
+    {
      "name": "event poses: 601 EVTCHR frames + 26 sheet frames beyond native30",
      "estimate": 100947,
      "measured": null,
