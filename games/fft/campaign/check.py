@@ -75,7 +75,7 @@ def main():
     results=[]
     for name,flags,banks,cases in (
         ('scene',['-DCHECK_SCENE'],['ffs1','ffflow','ffcp','ffcu','ffca','ffcb'],[('narration',1,30,empty),('chapter',1,120,advance),('academy-complete',1,1000,advance)]),
-        ('gariland',['-DCHECK_GAR'],['ffbm','ffbn','ffbo','ffbp','ffgv0','ffgv1','ffgv2','ffgv3','ffga','ffgi','ffgd','ffcp','ffcu','ffcw','ffca','ffcb','ffcj','ffid'],
+        ('gariland',['-DCHECK_GAR'],['ffbm','ffbn','ffbo','ffbp','ffbq','ffgv0','ffgv1','ffgv2','ffgv3','ffga','ffgi','ffgd','ffcp','ffcu','ffcw','ffca','ffcb','ffcj','ffid'],
          [('manual',261,90,empty),('rotations',261,100,rotate),('ai',216,9500,fast),('status',261,90,status),('status-equip',261,70,equip),('reach',261,260,reach),('reach-settings',261,200,settings),('reach-contour',261,70,settings),('reach-menu',261,44,settings),('won',216,20000,won),('party',270,90,empty),('wide',270,90,wide)])):
         if '--status-only' in sys.argv:
             cases=[c for c in cases if c[0].startswith('status')]

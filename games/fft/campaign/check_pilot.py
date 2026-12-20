@@ -44,14 +44,14 @@ def installed(folder):
 def native_fight(out,source,pc_case):
     """One affected68000 replay, not a TI sweep or a hardware RAM measurement."""
     dest=out/'native';dest.mkdir(exist_ok=True);records=[];splits=[]
-    for name in ('ffbm','ffbn','ffbo','ffbp'):
+    for name in ('ffbm','ffbn','ffbo','ffbp','ffbq'):
         raw=source[name].raw;first,count,total,_=struct.unpack_from('>3HI',raw,4)
         assert raw[:4]==b'FMB3' and first==len(records) and total==29
         offsets=list(struct.unpack_from('>'+str(count)+'H',raw,14))+[len(raw)]
         records.extend(raw[a:b] for a,b in zip(offsets,offsets[1:]));splits.append(first+count)
     zone=max(struct.unpack_from('>H',r,6)[0] for i,r in enumerate(records) if i!=27)
     companion=max(struct.unpack_from('>H',records[i],6)[0] for i in (27,28))
-    header=dest/'modules.h';header.write_text('#define MOD_ZONE %d\n#define MOD_BANK0_COUNT %d\n#define MOD_BANK1_END %d\n#define MOD_BANK2_END %d\n#define MOD_COMPANION_BYTES %d\n'%(zone,*splits[:3],companion))
+    header=dest/'modules.h';header.write_text('#define MOD_ZONE %d\n#define MOD_BANK0_COUNT %d\n#define MOD_BANK1_END %d\n#define MOD_BANK2_END %d\n#define MOD_BANK3_END %d\n#define MOD_BANKS 5\n#define MOD_BANK_ENDS {%s}\n#define MOD_COMPANION_BYTES %d\n'%(zone,*splits[:4],','.join(map(str,splits)),companion))
     wrapper=dest/'bridge.c';wrapper.write_text('#include "'+str(HERE/'check_pilot_native.c')+'"\n')
     run([ROOT/'tools/bin/ti-cc','-DRT_CYCLES','-DFFT_MODULE_HEADER="'+str(header)+'"','-o','ffpe2e',wrapper,
          ROOT/'runtime/core/rt_core.c',ROOT/'lib/unpack68k.s',ROOT/'tools/extgraph/lib/tilemap.a'],dest,dest/'build.log')

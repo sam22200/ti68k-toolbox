@@ -4879,18 +4879,16 @@ static u16 mod_call(u8 id, u8 op, u8 a)
 // the bank found, each module of this build and within the zone
 static u8 mod_ready(void)
 {
-    u16 asize=0,bsize=0,csize=0,dsize=0,id;
-    const u8 *a=rt_file("ffbm",&asize),*b=rt_file("ffbn",&bsize),
-             *c=rt_file("ffbo",&csize),*d=rt_file("ffbp",&dsize);
+    static const char names[MOD_BANKS][5]={"ffbm","ffbn","ffbo","ffbp","ffbq"};
+    static const u8 ends[MOD_BANKS]=MOD_BANK_ENDS;   // (data/modules.h: each shard's end id)
+    const u8 *bank[MOD_BANKS];u16 size[MOD_BANKS],id=0;u8 k;
+    for(k=0;k<MOD_BANKS;k++){size[k]=0;bank[k]=rt_file(names[k],&size[k]);}
     mod_id=0;mod_images[MOD_RESOURCES]=RT_NULL; // (statics outlive a run: the RAM message's test)
     if(!mod_zone&&!(mod_zone=malloc(MOD_ZONE)))return 0;   // freed by final_release
-    if(!module_four_valid(a,asize,b,bsize,c,csize,d,dsize,MOD_BANK0_COUNT,MOD_BANK1_END,
-                          MOD_BANK2_END,MOD_COUNT,sizeof(ModCtx),MOD_SIG,MOD_ZONE,MOD_COMPANION))return 0;
-    for(id=0;id<MOD_COUNT;id++){
-        const u8 *bank=id<MOD_BANK0_COUNT?a:id<MOD_BANK1_END?b:id<MOD_BANK2_END?c:d;
-        u16 local=id<MOD_BANK0_COUNT?id:id<MOD_BANK1_END?id-MOD_BANK0_COUNT:
-                  id<MOD_BANK2_END?id-MOD_BANK1_END:id-MOD_BANK2_END;
-        mod_images[id]=bank+RD16(bank,7+local);
+    if(!module_shards_valid(bank,size,ends,MOD_BANKS,sizeof(ModCtx),MOD_SIG,MOD_ZONE,MOD_COMPANION))return 0;
+    for(k=0;k<MOD_BANKS;k++){
+        u16 first=id;
+        for(;id<ends[k];id++)mod_images[id]=bank[k]+RD16(bank[k],7+id-first);
     }
     return 1;
 }

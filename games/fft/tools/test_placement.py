@@ -131,9 +131,10 @@ class Banks(unittest.TestCase):
     def test_cuts_are_module_py_s(self):
         for sizes in ((100, 220, 40, 80, 90, 130, 60, 70), (5000, 9000, 300, 7000, 7000, 12000, 800, 900, 4000)):
             mods = [record(s) for s in sizes]
-            cuts, banks = module.quad_banks(mods)
-            self.assertEqual(P.best_cuts(list(sizes), 4), (cuts, [len(b) for b in banks]))
-            self.assertEqual(max(P.best_cuts(list(sizes), 4)[1]), P.min_max(list(sizes), 4))
+            for k in (4, 5):    # (five banks, the active set since 2026-12-20)
+                cuts, banks = module.shard_banks(mods, k)
+                self.assertEqual(P.best_cuts(list(sizes), k), (cuts, [len(b) for b in banks]))
+                self.assertEqual(max(P.best_cuts(list(sizes), k)[1]), P.min_max(list(sizes), k))
 
     def test_overflow_cured_by_one_swap(self):
         # 2026-12-15's case in miniature: 20 bytes over, one swap away from fitting.

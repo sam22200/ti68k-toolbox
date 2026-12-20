@@ -1,7 +1,7 @@
 // Which step of mod_ready() fails, reported one value at a time. The TI legs of
 // three checks die because the module images are never installed, and
-// mod_ready() is where that happens: it wants the four banks in the VAT, the
-// execution zone from the heap, and module_four_valid() to accept the set.
+// mod_ready() is where that happens: it wants the five banks in the VAT, the
+// execution zone from the heap, and module_shards_valid() to accept the set.
 #ifdef __m68k__
 #define USE_TI89
 #define MIN_AMS 200
@@ -24,15 +24,15 @@ void modready_no_render(void){}
 #include "../../../tools/m68kbench/bench.h"
 static void steps(void)
 {
-    u16 a=0,b=0,c=0,d=0;
-    const u8 *pa=rt_file("ffbm",&a),*pb=rt_file("ffbn",&b),
-             *pc=rt_file("ffbo",&c),*pd=rt_file("ffbp",&d);
+    static const char names[MOD_BANKS][5]={"ffbm","ffbn","ffbo","ffbp","ffbq"};
+    static const u8 ends[MOD_BANKS]=MOD_BANK_ENDS;
+    const u8 *p[MOD_BANKS];u16 n[MOD_BANKS];u8 k;
+    for(k=0;k<MOD_BANKS;k++){n[k]=0;p[k]=rt_file(names[k],&n[k]);}
     BENCH_VALUE(W!=RT_NULL);
-    BENCH_VALUE(pa!=RT_NULL);BENCH_VALUE(a);
-    BENCH_VALUE(pb!=RT_NULL);BENCH_VALUE(pc!=RT_NULL);BENCH_VALUE(pd!=RT_NULL);
-    BENCH_VALUE(module_four_valid(pa,a,pb,b,pc,c,pd,d,MOD_BANK0_COUNT,MOD_BANK1_END,
-                                  MOD_BANK2_END,MOD_COUNT,sizeof(ModCtx),MOD_SIG,MOD_ZONE,
-                                  MOD_COMPANION));
+    BENCH_VALUE(p[0]!=RT_NULL);BENCH_VALUE(n[0]);
+    for(k=1;k<MOD_BANKS;k++)BENCH_VALUE(p[k]!=RT_NULL);
+    BENCH_VALUE(module_shards_valid(p,n,ends,MOD_BANKS,sizeof(ModCtx),MOD_SIG,MOD_ZONE,
+                                    MOD_COMPANION));
     BENCH_VALUE(mod_ready());
     BENCH_VALUE(mod_images[0]!=RT_NULL);
     BENCH_VALUE(sizeof(ModCtx));

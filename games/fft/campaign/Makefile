@@ -16,11 +16,12 @@ DISC := $(ROOT)/roms/ps1/Final Fantasy Tactics (USA)/Final Fantasy Tactics (USA)
 # of them is a PICTURE, so none of them may ever ship as a drawn primitive).
 FX_BANKS := ffe017 ffe031 ffe032 ffe163 ffe164 ffe165 ffe166 ffe172 ffe173 \
 	ffe168 ffe169 ffe170 ffe171
-BANKS := ffs1 ffs2 ffflow fftitle ffbm ffbn ffbo ffbp ffmg ffwm ffcj ffgv0 ffgv1 ffgv2 ffgv3 ffga ffgi ffgd ffcp ffcu ffcw ffca ffcb
-# The battle core is four module banks, built by one rule. Eighty-two checks asked for
-# three of them: a change to the core rebuilt ffbm/ffbn/ffbo and left ffbp from the run
-# before, and the check then ran against a mixed set -- a TI screen that matched nothing.
-CORE_BANKS := data/ffbm.89y data/ffbn.89y data/ffbo.89y data/ffbp.89y
+BANKS := ffs1 ffs2 ffflow fftitle ffbm ffbn ffbo ffbp ffbq ffmg ffwm ffcj ffgv0 ffgv1 ffgv2 ffgv3 ffga ffgi ffgd ffcp ffcu ffcw ffca ffcb
+# The battle core is five module banks (four before 2026-12-20), built by one rule.
+# Eighty-two checks asked for three of them: a change to the core rebuilt ffbm/ffbn/ffbo
+# and left ffbp from the run before, and the check then ran against a mixed set -- a TI
+# screen that matched nothing.
+CORE_BANKS := data/ffbm.89y data/ffbn.89y data/ffbo.89y data/ffbp.89y data/ffbq.89y
 BANKS += ffwb ffeg ffma ffmb ffmc ffmd ffsh ffsk ffid ffbr ffru ffpr ffpe ffpt ffsv
 # The effect layer: its index and one bank an effect. They are CORE resources --
 # an ability's effect does not belong to the chapter the battle is in -- and adding
@@ -1335,9 +1336,9 @@ data/ffgd.bin: data/ffgv0.bin data/ffgv1.bin data/ffgv2.bin data/ffgv3.bin   # i
 data/ffgd.bin: ../tools/chapter_desc.py ../tools/scene_staging.py $(wildcard ../manifest/scenes/*.json) ../tools/surface_data.py ../tools/surface_fx.py ../studio/effects.py ../studio/fxpick.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin $(RT)platform-sw/amsfont.h | x/ffgv0-tail
 	$(PY) ../tools/chapter_desc.py campaign
 
-data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin &: data/surface_set.h data/surface_parts.h ../tools/module.py battle.c ../fft.c ../fft.h ../core_limits.h ../chapter.h ../module.h ../unit_card.h ../choice_menu.h ../action_effect.h ../status_rules.h ../status_policy.h ../status_unit.h ../status_lifetime.h ../status_control.h ../reflect_rules.h ../common.h $(wildcard ../*.inc ../*.h *.inc *.h) ../opening/opening.inc
-	$(PY) ../tools/module.py data/ffbm.bin battle.c 35 --second data/ffbn.bin --third data/ffbo.bin --fourth data/ffbp.bin --companion MOD_COMPANION --companion-peer MOD_SAVE_READER,MOD_BODY --own MOD_SURF,MOD_SCENARIO
-	@touch data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin data/modules.h
+data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin data/ffbq.bin &: data/surface_set.h data/surface_parts.h ../tools/module.py battle.c ../fft.c ../fft.h ../core_limits.h ../chapter.h ../module.h ../unit_card.h ../choice_menu.h ../action_effect.h ../status_rules.h ../status_policy.h ../status_unit.h ../status_lifetime.h ../status_control.h ../reflect_rules.h ../common.h $(wildcard ../*.inc ../*.h *.inc *.h) ../opening/opening.inc
+	$(PY) ../tools/module.py data/ffbm.bin battle.c 35 --second data/ffbn.bin --third data/ffbo.bin --fourth data/ffbp.bin --fifth data/ffbq.bin --companion MOD_COMPANION --companion-peer MOD_SAVE_READER,MOD_BODY --own MOD_SURF,MOD_SCENARIO
+	@touch data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin data/ffbq.bin data/modules.h
 # MOD_SURF's parts, from the same sources (the base, in ffbm, reads surface_parts.h)
 data/ffsurf1.bin data/ffsurf2.bin data/surface_parts.h &: ../tools/surface_parts.py ../tools/surface_fx.py ../tools/module.py ../surface_ids.h battle.c ../fft.c ../fft.h ../core_limits.h ../module.h $(wildcard ../*.inc ../*.h *.inc *.h)
 	$(PY) ../tools/surface_parts.py

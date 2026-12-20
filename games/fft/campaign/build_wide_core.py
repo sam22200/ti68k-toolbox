@@ -35,7 +35,7 @@ def main():
     mods=out/'modules';native=out/'native'
     mods.mkdir(exist_ok=True);native.mkdir(exist_ok=True)
     run([sys.executable,HERE.parent/'tools/module.py',mods/'ffbm.bin',HERE/'battle.c',29,
-         '--second',mods/'ffbn.bin','--third',mods/'ffbo.bin','--fourth',mods/'ffbp.bin',
+         '--second',mods/'ffbn.bin','--third',mods/'ffbo.bin','--fourth',mods/'ffbp.bin','--fifth',mods/'ffbq.bin',
          '--companion','MOD_COMPANION','--companion-peer','MOD_SAVE_READER'],ROOT,out/'modules-build.log')
     wrapper=native/'bridge.c'
     wrapper.write_text('#include "'+str(HERE/'native_battle.c')+'"\n')
@@ -43,7 +43,7 @@ def main():
          '-o','fftbat','-pack','ffbcore',wrapper,ROOT/'runtime/core/rt_core.c',
          ROOT/'lib/unpack68k.s',ROOT/'tools/extgraph/lib/tilemap.a'],native,native/'build.log')
     source=packages.read_group(baseline)
-    for name in ('ffbm','ffbn','ffbo','ffbp'):
+    for name in ('ffbm','ffbn','ffbo','ffbp','ffbq'):
         old=source[name]
         source[name]=packages.Variable(name,old.kind,old.attr,(mods/(name+'.bin')).read_bytes()+b'\0dat\0\xf8')
     for name,suffix in (('fftbat','.89z'),('ffbcore','.89y')):
@@ -60,7 +60,7 @@ def main():
                 baseline_sha256=hashlib.sha256(baseline.read_bytes()).hexdigest(),
                 core_key=report['core_key'],core_transport=report['core']['bytes'],
                 chapter_transport=report['chapters'][0]['bytes'],ttpack_input=size,ttpack_headroom=64936-size,
-                rebuilt=['fftbat','ffbcore','ffbm','ffbn','ffbo','ffbp'],
+                rebuilt=['fftbat','ffbcore','ffbm','ffbn','ffbo','ffbp','ffbq'],
                 source_sha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in
                     [HERE.parent/n for n in ('fft.c','fft.h','module.h','core_limits.h','view_format.h',
                                              'chapter_files.inc','scene_buffer.h','scene_buffer.inc','bootstrap_files.inc',

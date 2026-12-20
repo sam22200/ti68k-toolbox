@@ -536,7 +536,7 @@ water effect, not the effect's draw.
 built with `SURF_SET` masks) no longer measures anything since the base and parts split:
 its base finds no matching part in `data/ffsurf*.89y`, so the TI draws no effect while the
 PC does, and the checksum assert fails. Measure on the shipped banks instead: rebuild
-`data/ffbm..ffbp.89y` and `data/ffsurf1/2.89y` (`make`), then `--surf N` without
+`data/ffbm..ffbq.89y` and `data/ffsurf1/2.89y` (`make`), then `--surf N` without
 `--module-dir`.
 
 ## Night drawn from the pool (2026-12-14)

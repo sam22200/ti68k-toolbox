@@ -27,7 +27,7 @@ def main():
     # One frame, not none: the runtime binds W on its first frame, and the
     # trials reach the module path, which needs it (check_modready.c).
     cmd=[ROOT/'tools/bin/ti-cycles','--frames',1,'--arg',61,'--max',10000]
-    for bank in 'ffbm ffbn ffbo ffbp ffgv0 ffgv1 ffgv2 ffgv3 ffga ffgi ffgd ffcp ffcu ffcw ffca ffcb ffcj'.split():
+    for bank in 'ffbm ffbn ffbo ffbp ffbq ffgv0 ffgv1 ffgv2 ffgv3 ffga ffgi ffgd ffcp ffcu ffcw ffca ffcb ffcj'.split():
         cmd+=['--file',HERE/'data'/(bank+'.89y')]
     native=run([*cmd,out/'actcheck.89z']);(out/'native.log').write_text(native)
     match=re.search(r'actions (\w+) failures 0 checks (\d+)',pc);assert match,pc

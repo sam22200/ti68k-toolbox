@@ -109,7 +109,8 @@ Measured allocation rules that stay:
 - `MOD_ABI` 101 (`module.h`, 2026-12-15), `MOD_COUNT` 35 image ids (`fft.h`), signature `MOD_SIG` from
   the State/Work/ModCtx/Save/BattleBag sizes; any layout change bumps the ABI and every image
   rebuilds. Actor cache `AC_N` 32 (`actors.h`), `ACTOR_BANKS` 6 (`ffca..ffcf`).
-- Banks: FMB3 shards `ffbm`, `ffbn`, `ffbo`, `ffbp` (`tools/module.py`, `--second..--fourth`)
+- Banks: FMB3 shards `ffbm`, `ffbn`, `ffbo`, `ffbp`, `ffbq` (`tools/module.py`, `--second..--fifth`;
+  the fifth since 2026-12-20, when four were left with 0-30 bytes each)
   plus the surface banks `ffsurf1/2`. FMB3: magic, first id/count/total (u16), a u32 export
   token (CRC32 over the ordered FMD1 records), u16 directory, FMD1 records (entry, length,
   context offset, position-independent image). Images are cut into **contiguous** shards by
