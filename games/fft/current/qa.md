@@ -52,7 +52,13 @@ unit's tile slid to the tile drawn under it, `twin()`: now refused), b4c9d6a4 fi
 Settings' "Effects shown" row and list), 4e10bc4e fixed (an area action played its hit and a
 "Miss" over a KO body in its footprint: the body is still prepared as the source does, but
 never presented, `W->area_impact.dead`); **2 open** (Ramza's Guts without Yell, the attack
-camera).
+camera). Session JGT (2026-12-19): Stop, Petrify and Defend hold a still frame
+(`still-pose-test`); [MODE] in auto-battle asks at the next automated turn
+(`auto-battle-test`); the Turn order page stays whole on every [down] and the browse plate
+shows the cursor's unit (`order-browse-test`); the up arrows point up; held arrows repeat in
+management (`manage-test`); reeds and the cloud shadow belong to the map
+(`surface-fx-test`). Not bugs: Throw Stone over a wall (the original's direct trajectory
+allows it), Delita absent from Formation (a guest, as in the original).
 
 ## Open items
 
