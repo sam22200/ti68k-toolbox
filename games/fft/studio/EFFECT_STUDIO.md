@@ -222,6 +222,11 @@ indexed by its own rate, the shorter one holds its last picture.
 - **Forgotten effects** (`fft-effects forgotten`, web "Oubliés", console tier "Oublié" at
   the end of the list): unplanned effects that no planned bank covers at 0.70, ranked by
   abilities and jobs. Suggestions to read, never ripped.
+- **Autoplay on the console's list** (user 2026-12-20): the chosen effect's PS1 film plays
+  on the top screen as soon as the cursor rests 0.25 s, its TI film beside it at x1 (the
+  centre 144 of 160 columns: the PS1 keeps 256 of the 400); the top screen is not touch, so
+  A, or a tap on the row's ▶, opens the TI detail. Built; not yet seen in Azahar (the shared
+  instance was another session's).
 - **Fast scroll**: on the console list, up/down held past a third of a second moves one
   row every two frames.
 - **Bug reporter**: the map Studio's reporter is being factored for every ripper by the

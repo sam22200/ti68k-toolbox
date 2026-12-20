@@ -22,8 +22,10 @@
    console plays both films on one clock, x1 (each side by its own rate, the shorter one
    holding its last picture), or slowed four times (Y).
 
-   List page (bottom): the assets by tier, d-pad / touch to choose, A plays a filmed one,
-   B leaves. Player: PS1 on the top screen (1:1) beside the figures, TI below (x2);
+   List page (bottom): the assets by tier, d-pad / touch to choose. The chosen asset's PS1
+   film plays on the top screen at once (loaded once the cursor rests 0.25 s), its TI film
+   beside it at x1 (the centre 144 of its 160 columns: the PS1 takes 256 of the 400); A, or a
+   tap on the row's ▶, opens the TI detail (user 2026-12-20). B leaves. Player: PS1 on the top screen (1:1) beside the figures, TI below (x2);
    L/R or d-pad left/right the previous/next filmed asset, A replays, Y slow motion,
    B back to the list, X the decision panel (E3): keep, share with the measured group's
    representative, drop, take Claude's proposal, write a note. Each choice is one JSON file
@@ -42,7 +44,11 @@ static StFxAnim efx_ti;
 static char efx_fig[EFX_FIGS][96];                       /* ID.txt */
 static int efx_loaded = -1, efx_slow, efx_dirty_top = 1, efx_menu, efx_msel, efx_sent;
 static unsigned long long efx_t0;
-static int efx_last_ps = -1, efx_last_ti = -1, efx_prev_speed = 1;   /* the calculator pauses meanwhile, as in the map Studio */
+static int efx_last_ps = -1, efx_last_ti = -1, efx_prev_speed = 1;
+static unsigned long long efx_sel_t;                     /* when the cursor last moved (autoplay) */
+#define EFX_PS_W 256                                     /* list page: the PS1 film's columns, the TI beside */
+#define EFX_THUMB_X EFX_PS_W
+#define EFX_THUMB_W (TOP_W - EFX_PS_W)   /* the calculator pauses meanwhile, as in the map Studio */
 static const char *const EFX_TIERS[5] = { "Livré", "Nominal", "Secondaire", "Optionnel", "Oublié" };
 #define EFX_TIER(r) EFX_TIERS[(r)->tier >= 0 && (r)->tier < 5 ? (r)->tier : 0]
 #define EFX_ROW_H 19
@@ -326,20 +332,29 @@ static void efx_draw_top(void)
     int ps, ti, x, y;
     target(studio_top, TOP_W);
     fill(0, 0, TOP_W, SCR_H, C_BG);
-    if (efx_page == 1 && efx_ps.fr) {
+    if (efx_ps.fr && efx_loaded == efx_sel) {
         const u8 *fr;
-        int ox = 0, oy = (SCR_H - efx_ps.h) / 2;
+        int ox = 0, oy = (SCR_H - efx_ps.h) / 2, pw = efx_page == 0 && efx_ps.w > EFX_PS_W ? EFX_PS_W : efx_ps.w;
         efx_frames(&ps, &ti);
         fr = efx_ps.fr + (size_t)ps * efx_ps.w * efx_ps.h;
         for (y = 0; y < efx_ps.h; y++)
-            for (x = 0; x < efx_ps.w; x++) *at(ox + x, oy + y) = efx_ps.pal[fr[y * efx_ps.w + x]];
+            for (x = 0; x < pw; x++) *at(ox + x, oy + y) = efx_ps.pal[fr[y * efx_ps.w + x]];
         text(&font_small, 4, 2, "PS1 original", RGB(255, 255, 255));
         efx_last_ps = ps;
+        if (efx_page == 0 && efx_ti.fr) {          /* the TI beside it, small: A opens its detail */
+            st_fx_blit(&efx_ti, ti, (FX_W - EFX_THUMB_W) / 2, 0, EFX_THUMB_W, FX_H, EFX_THUMB_X, 0, 1);
+            fill(EFX_THUMB_X, FX_H, EFX_THUMB_W, 13, C_SURF);
+            text(&font_small, EFX_THUMB_X + 3, FX_H + 1, "TI · A : détail", C_OK);
+            efx_last_ti = ti;
+        }
     } else {
         text_c(&font_huge, 0, 70, 256, "PS1", C_SURF2);
-        text_c(&font_body, 0, 120, 256, efx_page ? "film absent" : "A : jouer l'effet", C_MUTED);
+        text_c(&font_body, 0, 120, 256, efx_page ? "film absent" : efx_rows[efx_sel].film ? "chargement…" : "pas encore filmé", C_MUTED);
     }
-    if (efx_n) efx_info(264, 8, TOP_W - 270, &efx_rows[efx_sel]);
+    if (efx_n) {
+        int below = efx_page == 0 && efx_ti.fr && efx_loaded == efx_sel;   /* under the TI thumbnail */
+        efx_info(264, below ? FX_H + 18 : 8, TOP_W - 270, &efx_rows[efx_sel]);
+    }
     target(bot_img, BOT_W);
 }
 
@@ -390,17 +405,24 @@ static void efx_draw_bottom(void)
         if (r->film) text(&font_body, BOT_W - 20, y + 2, "▶", C_ACCENT2);
     }
     fill(0, 227, BOT_W, 13, C_SURF);
-    text(&font_small, 4, 228, "▲▼ choisir · A jouer · ◀ ▶ page · B quitter", C_MUTED);
+    text(&font_small, 4, 228, "▲▼ choisir · A détail TI · ◀ ▶ page · B quitter", C_MUTED);
 }
 
 /* each frame: redraw a side only when its picture changed */
 static void efx_tick(void)
 {
-    if (efx_page == 1) {
+    static int last_sel = -1;
+    if (efx_page == 0 && efx_n) {                 /* autoplay: the chosen film, once the cursor rests */
+        if (efx_sel != last_sel) { last_sel = efx_sel; efx_sel_t = osGetTime(); }
+        if (efx_rows[efx_sel].film && efx_loaded != efx_sel && osGetTime() - efx_sel_t > 250) {
+            efx_load(efx_sel); efx_dirty_top = 1;
+        }
+    }
+    if (efx_loaded == efx_sel && efx_ps.fr) {
         int ps, ti;
         efx_frames(&ps, &ti);
         if (ps != efx_last_ps) efx_dirty_top = 1;
-        if (ti != efx_last_ti) bot_dirty = 1;
+        if (ti != efx_last_ti) { if (efx_page == 0) efx_dirty_top = 1; else bot_dirty = 1; }   /* list page: the TI is on top */
     }
 }
 
@@ -445,7 +467,6 @@ static void efx_keys(u32 down, u32 held)
 static void efx_touch(int x, int y, int down_edge)
 {
     int i;
-    (void)x;
     if (!down_edge) return;
     if (efx_page == 1 && efx_menu) {           /* the decision panel: a row chooses and applies */
         if (y >= 36 && y < 36 + EFX_MENU_N * 36) { efx_msel = (y - 36) / 36; efx_menu_apply(); }
@@ -459,6 +480,6 @@ static void efx_touch(int x, int y, int down_edge)
     if (y < EFX_LIST_Y || y >= EFX_LIST_Y + EFX_ROWS * EFX_ROW_H) return;
     i = efx_top + (y - EFX_LIST_Y) / EFX_ROW_H;
     if (i >= efx_n) return;
-    if (i == efx_sel) efx_play(i);
+    if (i == efx_sel || (x >= BOT_W - 24 && efx_rows[i].film)) efx_play(i);   /* ▶: the TI detail */
     else { efx_sel = i; efx_dirty_top = 1; bot_dirty = 1; }
 }
