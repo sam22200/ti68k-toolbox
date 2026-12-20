@@ -262,9 +262,11 @@ def sprite(spr, tiles, lift=0, look=None):
     if lk['line']:
         out[edge] = 3                                               # black line
     # each eye placed on its own: its group's centre column, its top row; the second one at
-    # least two columns from the first (a skin pixel between: halving merged them in a bar)
+    # least two columns from the first (a skin pixel between: halving merged them in a bar).
+    # Not on a lying pose (lift): the search assumes an upright face and found stray dark
+    # pixels there, drawn 4 rows low in the body (17 KO frames, 2026-12-20)
     pos = []
-    for i in groups if lk['eyes'] else ():
+    for i in groups if lk['eyes'] and not lift else ():
         yy, xx = np.nonzero(lab == i)
         pos.append([int(np.floor((yy.min() + .5 - oy) * scale)) + FOOT + dy,
                     int(np.floor((xx.mean() + .5 - ox) * scale)) + W // 2 + dx])
@@ -273,7 +275,7 @@ def sprite(spr, tiles, lift=0, look=None):
         pos[1][1] = pos[0][1] + 2
     for y, x in pos:
         for r in range(EYE_H):
-            if m[y + r, x] and not edge[y + r, x]:
+            if 0 <= y + r < H and 0 <= x < W and m[y + r, x] and not edge[y + r, x]:
                 out[y + r, x] = 3
     ring = (p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]) & ~m
     out[ring] = 0                                                   # white outline
