@@ -114,7 +114,9 @@ Merchant, 117 Bar owner, treatments C/D/C/D (approved 2026-11-22). WLDFACE is fo
 **Dialogue, scenes, story choices.** Scene player with CHOICE (two answers, effects
 applied atomically, saved answer wins) and BRANCH steps
 ([STORY_CHOICES.md](../campaign/STORY_CHOICES.md)). Face-to-face split for distant
-speakers is **decided, not implemented** ([FACE_TO_FACE.md](../campaign/FACE_TO_FACE.md)).
+speakers: **implemented, off until a scene's Studio record picks it** (`staging` = `face`;
++35k a frame at Orbonne's gate, [FACE_TO_FACE.md](../campaign/FACE_TO_FACE.md)). [MODE]
+moves any dialogue box to the top of the screen and back, the name tab under it.
 Opening (chapel, Orbonne battle, abduction): [opening/README.md](../opening/README.md).
 
 **Campaign systems.** Persistent guests, FGP1 ([GUESTS.md](../campaign/GUESTS.md));

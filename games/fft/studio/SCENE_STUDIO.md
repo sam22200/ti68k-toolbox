@@ -176,11 +176,13 @@ holds decisions only, so a committed one does not change when the Studio rips.
 
 ## The dialogues' staging
 
-Each record carries `staging`: how the scene's dialogues are presented on the TI, `normal`,
-`face` (face to face) or `versus` (Advance Wars), as `campaign/FACE_TO_FACE.md` describes
-and prices them. Default normal; the user picks on the web (the row under the gates) or on
-the 3DS (scene page, left/right then A); Claude proposes (`fft-scenes decide S staging
-face`). A choice of presentation, not a rip gate; nothing renders it on the TI yet.
+Each record carries `staging`: how the scene's dialogues are presented on the TI, `normal`
+or `face` (face to face), as `campaign/FACE_TO_FACE.md` describes and measures it. Default
+normal; the user picks on the web (the row under the gates) or on the 3DS (scene page,
+left/right then A); Claude proposes (`fft-scenes decide S staging face`). A choice of
+presentation, not a rip gate. A committed record whose decision in force is `face` sets
+`MS_FACE` on that scene's map-beat sequences (`tools/scene_staging.py`, read by
+`chapter_desc.py` and `flow_assets.py`, so `from-iso` rebuilds it).
 
 ## Story battles filmed (chapter I up to Dorter, 2026-12-19)
 

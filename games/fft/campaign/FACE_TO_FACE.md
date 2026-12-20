@@ -1,4 +1,4 @@
-# Face-to-face split for distant speakers (chosen per scene, not implemented)
+# Face-to-face split for distant speakers (a per-scene option, implemented)
 
 User decision, 2026-12-06 (QA report item E4). On 160x100 a dialogue between two camps, or two
 characters far apart, shows only one of them: at Orbonne's gate Agrias speaks to the Goltana
@@ -75,3 +75,63 @@ units drawn with that camera; the halves glide from today's single camera to the
 is ever shown, so no blank fill. Mock-up from the real PC engine, the camera forced per half
 by a scratch patch (not committed): `x/studio/staging/face-orbonne.gif`, its script
 `x/studio/staging/f2f_mock.py` (local).
+
+## Implemented (2026-12-20)
+
+What the engine does, and what was measured. The sections above are the history of the
+choice; where they disagree with this one, this one is true.
+
+- **Turned on per scene.** `tools/scene_staging.py` reads every committed scene record
+  (`manifest/scenes/SSS.json`) and sets `MS_FACE` (16) on the map-beat sequences whose event
+  belongs to a scene whose `staging` in force is `face`; a proposal is not in force, a
+  sequence whose actors the beats place (`MS_PLACED`) keeps one camera. Orbonne's script
+  (`chapter_desc.py`) and Gariland's (`flow_assets.py`) go through it, so `make from-iso`
+  rebuilds the same flags from the same records. No record turns it on yet: nothing shipped
+  changes until the user picks `face` for a scene (scene 003 is Orbonne's gate).
+- **Framing** (`mapbeats.inc` `f2f_aim`): two camps, the enemies and everyone else, living
+  and on the map. Each camp's feet box gives its centre (body middle = feet - 13); a camp
+  wider than 52 px (`F2F_WIDE`) is framed on the line's speaker (`unit_name` = the beat's
+  speaker), and stays where it was while the other camp speaks. The camp further left in the
+  scene goes left. The band the box leaves: centre 27 with the box at the bottom, 72 at the
+  top. Camera x on a word column (16 px): the settled copy needs no rotation; the camp is at
+  most 8 px off its exact centre. Clamped inside the scene, never a blank fill.
+- **Glide**: from the sequence's camera, a quarter of the way each frame, snapped within 3 px;
+  aimed again on a new line or when the box moves. A sequence without `MS_FADE` that follows
+  a split sequence goes on from its cameras.
+- **Copy** (`f2f_copy.inc`, in MOD_BEATS): per row the left camera's longs 0-2 and the
+  right one's 2-4, the third merged under the line (x 87 at the top, 73 at the bottom),
+  white | black | white. 68000 asm in ~15 bands of constant line column, C under
+  `#ifndef __m68k__`. `make f2f-test`: equal to two plain copies merged at the line (0
+  pixels of 24 random trials, both planes), asm = C.
+- **Units**: one pass per unit, drawn once per half it shows in with that half's camera,
+  cut at the line row by row (`opening_clip` in `beats.inc`, `f2f_clip` in asm: 4,152 cycles
+  for a unit's 26 rows against the C's 6,354, equal on 200 random trials); a unit wholly past
+  the line is not fetched at all (fetching it cost +190k a frame).
+- **The box at the top** ([MODE], the 3DS's Select; `DLG_TOP_KEY`): in every dialogue (map
+  beats and the scene player), toggles the box between the bottom and the top of the screen;
+  at the top the name tab hangs under the box (the user, 2026-12-20: the screen's top rows
+  kept for the scene). Not saved: each program starts with the box at the bottom.
+- **Checks**: `make -C opening face-check` (PC, MS_FACE forced on the gate: each half equal
+  to the ordinary renderer at that half's camera, the line, the framing, the wide-camp
+  speaker, the box at the top and its name tab; ~3 min with the build, not in a suite);
+  `make f2f-test` (68000 copy, in `test`); `make -C campaign scene-staging-test` (the flag
+  from the records, in `test`).
+
+Measured on the shipped packages, ti3ds-pc, datasheet cycles, the gate's lines with a local
+record of scene 003 at `face` (deleted after):
+
+| | normal | face to face |
+|---|---|---|
+| frame, mean | 586k (20.5 fps) | 621k (19.3 fps) |
+| scenery copy | 90k (`cv_rows`, column 0) | 62k (settled on word columns; the glide's frames pay the rotations, ~160k at worst) |
+| unit sprites | 77k | 110k (every unit whole on screen) |
+| story heap, free | 628 bytes | 568 bytes |
+| MOD_BEATS | | +~1.4 KB |
+
+The gate's frames were already over the 360k budget before the split (586k: the 11 unit
+sprites, `__gray_plane_index`, the dialogue): a problem of the map beats of its own. The
+module banks are nearly full: after the split, two placements (`placement.py --apply`,
+ids swapped in `fft.h`) leave 118-192 bytes in each of the four 65,000-byte banks.
+
+Review film: the PC engine on the gate with MS_FACE forced (`face_checks.c`, `FACE_FILM=F`):
+`x/studio/staging/face-real.gif` (local).
