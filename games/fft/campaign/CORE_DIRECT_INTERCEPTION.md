@@ -53,12 +53,13 @@ used once by COMBAT: in the modular build `cast_dispatch` has PLANNER op 7
 (`skill_target`, shared with the preview) classify and trace the dispatched action
 (`st.formula`) before COMBAT; the single image fills them in `command_effect`.
 
-Sizes: COMBAT +68, PLANNER +318 image bytes (bank 2, ids 17-25), resident +38 (TTPack
-input 58,497 -> 58,535). A first draft marking the action in COMMAND and Mime cost +692;
-deciding in the resident (+392) left Gariland's effect draw without its heap. On main
-after face-to-face (34f986a) the four banks have 492 bytes left in all (bank 1: 46) and
-no id swap fits the change (`placement.py banks --swaps 2`: best margin -32): it waits
-for a fifth module bank (the user's choice, 2026-12-20).
+Sizes: COMBAT +68, PLANNER +318 image bytes, resident +38 (TTPack input 58,497 ->
+58,535). A first draft marking the action in COMMAND and Mime cost +692; deciding in the
+resident (+392) left Gariland's effect draw without its heap. The four banks of main
+34f986a had 492 bytes left in all and no id swap fitted the change: it shipped after the
+fifth bank (`ffbq`, fa82ee4), banks 42,072/55,222/54,878/51,504/56,232. ram-check on
+that merge: Orbonne and Gariland start 24 bytes lower (11,478 and 10,678 free), every
+draw installs, Gariland's draw frame keeps 200 bytes.
 
 `check_direct_interception.c` (`direct_skill`): clear, terrain and body lines agree for
 preview, AI planning (`ai_clear`) and execution; a Potion over a wall is spent with no
