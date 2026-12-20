@@ -289,6 +289,53 @@ def test_kept():
         units._approved.clear()
 
 
+def test_anim_verdict():
+    # user 2026-12-20: an animation's verdict, written down to its poses (sprite_kept reads poses)
+    ss.decide('delita', '120', 'dropped', by='user')                    # the user's own: kept as it is
+    ss.decide('delita', '121', 'dropped', by='claude', substitute='9')  # Claude's drop with a substitute
+    poses = [('9', True), ('120', False), ('121', False), ('122', False)]
+    rec = ss.decide_anim('delita', '99', 'kept', poses, by='claude')    # a proposal touches no pose
+    assert rec['anims']['99']['state'] == 'proposed' and '122' not in rec['poses']
+    rec = ss.decide_anim('delita', '99', 'kept', poses, by='user')
+    v = {p: rec['poses'][p]['verdict'] for p in ('9', '120', '121', '122')}
+    assert v['9']['value'] == 'kept' and v['122']['value'] == 'kept' and v['122']['state'] == 'approved'
+    assert v['120']['value'] == 'dropped'                               # the user's drop stands
+    assert v['121']['value'] == 'dropped' and v['121']['state'] == 'approved' and v['121']['substitute'] == '9'
+    rec = ss.decide_anim('delita', 'scn:039', 'dropped', [('9', True), ('122', False), ('123', False)],
+                         elsewhere={'122'}, by='user')
+    assert rec['poses']['9']['verdict']['value'] == 'kept'               # native30 never dropped
+    assert rec['poses']['122']['verdict']['value'] == 'kept'             # another kept animation plays it
+    assert rec['poses']['123']['verdict']['value'] == 'dropped'
+    assert ss.decide_anim('delita', '99', 'dropped', poses, by='claude')['anims']['99']['value'] == 'kept'
+
+
+def test_console_names_and_look():
+    import sprite_tds as t
+    assert t.fr('swing blocked high') == 'Coup de taille paré haut'
+    assert t.fr('White Magic (all 15, charge hold)') == 'White Magic (les 15, incantation maintenue)'
+    assert t.fr('Slow (Time Magic, action)') == 'Slow (Time Magic, action)'      # the disc's names stay
+    assert t.fr('same pose as Attack with that weapon: Holy Sword').startswith("Pose de l'attaque à l'arme : ")
+    knobs = {k['key']: k for k in ss.LOOK_KNOBS}
+    lk = t.try_look('algus', 'scale=0;eyes=1;nope=3;light=99')
+    assert lk['scale'] == knobs['scale']['values'][0] and lk['eyes'] == knobs['eyes']['values'][1]
+    assert lk['light'] == knobs['light']['values'][-1] and 'algus' in t.TRIAL
+    t.try_look('algus', 'reset')
+    assert 'algus' not in t.TRIAL
+
+
+def test_list_groups():
+    # user 2026-12-20: jobs, main characters, secondary in battle / in scenes, monsters
+    import sprite_tds as t
+    rows = t.characters()
+    g = {r['key']: r['group'] for r in rows}
+    assert [r['group'] for r in rows] == [r['group'] for r in sorted(rows, key=ss.group_order)]
+    assert g['ramza'] == g['delita'] == g['orlandu'] == 'M' and g['mina_m'] == 'J'
+    assert sum(1 for r in rows if r['group'] == 'J') == 2 * len(ss.JOBS) - 2       # no male dancer / female bard
+    assert any(v == 'X' for v in g.values())
+    line = t.list_text(rows).decode().splitlines()[0].split('\t')
+    assert len(line) == 11 and line[9] == 'J' and line[10] == '1'
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):

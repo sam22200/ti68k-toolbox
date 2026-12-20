@@ -804,6 +804,33 @@ def thumb(i):
     return f.read_bytes()
 
 
+FACE_W, FACE_H = 28, 26                             # a list row's picture
+
+
+def face(i, whole=False):
+    """Who it is, for the lists: frame 9 (idle, facing the camera) as RGBA FACE_H x FACE_W,
+    the head and shoulders of a human, a monster's whole body halved if it does not fit."""
+    from PIL import Image
+    a = ps1_rgba(i, '9')
+    ys, xs = np.nonzero(a[..., 3])
+    out = np.zeros((FACE_H, FACE_W, 4), np.uint8)
+    if not len(ys):
+        return out
+    y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    if whole and (y1 - y0 > FACE_H or x1 - x0 > FACE_W):
+        im = Image.fromarray(a[y0:y1, x0:x1])
+        k = min(FACE_W / (x1 - x0), FACE_H / (y1 - y0))
+        im = im.resize((max(1, int((x1 - x0) * k)), max(1, int((y1 - y0) * k))), Image.NEAREST)
+        b = np.asarray(im)
+        h, w = b.shape[:2]
+        out[FACE_H - h:, (FACE_W - w) // 2:(FACE_W - w) // 2 + w] = b
+        return out
+    cx = (x0 + x1) // 2
+    c = a[y0:y0 + FACE_H, max(cx - FACE_W // 2, 0):cx + FACE_W - FACE_W // 2]
+    out[:c.shape[0], :c.shape[1]] = c
+    return out
+
+
 def distances(i, pids):
     """(poses with a TI frame, matrix of pixels that differ between each two at TI resolution,
     the mirror counted as the same: the engine flips for free)."""
@@ -944,6 +971,55 @@ def approve(key, pid, by='user', costume=False):
     return rec
 
 
+def decide_anim(key, akey, value, poses, elsewhere=(), by='user', note=None):
+    """An animation's verdict (user 2026-12-20: « travailler par animations »), written down
+    to its poses so sprite_kept and the generators read poses as before. poses: [(pid,
+    native30)] the animation plays; elsewhere: poses another kept animation plays.
+    kept: its poses kept, except a drop with a substitute (proposed: now approved, the
+    substitute plays instead) or one the user dropped; native30 always kept.
+    dropped: its poses dropped, except native30, the ones in `elsewhere` and the ones the
+    user kept. Claude's is a proposal and touches no pose. None removes it."""
+    if value not in VERDICTS + (None,):
+        raise ValueError('verdict: kept, dropped or none')
+    key = person(key)['key']
+    akey = str(akey)
+    with _lock:
+        rec = record(key)
+        slot = rec.setdefault('anims', {})
+        prev = slot.get(akey)
+        if by != 'user' and prev and prev['state'] == 'approved':
+            return rec
+        if value is None:
+            slot.pop(akey, None)
+        else:
+            slot[akey] = _verdict(value, by, note)
+        changed = []
+        for pid, nat in (poses if by == 'user' and value else ()):
+            q = rec['poses'].setdefault(str(pid), {})
+            v = q.get('verdict') or {}
+            mine = v.get('state') == 'approved'
+            why = 'animation %s %s' % (akey, 'gardée' if value == 'kept' else 'écartée')
+            if value == 'kept':
+                if nat or not v or (v.get('value') == 'kept' and not mine):
+                    q['verdict'] = _verdict('kept', 'user', why)
+                elif v.get('value') == 'dropped' and v.get('substitute') and not mine:
+                    v.update(state='approved', by='user', at=now())
+                else:
+                    continue
+            else:
+                if nat or str(pid) in elsewhere or mine:
+                    continue
+                q['verdict'] = _verdict('dropped', 'user', why, v.get('substitute'))
+            changed.append(str(pid))
+        save(key, rec)
+    event('anim-verdict', person=key, anim=akey, value=value, by=by, poses=changed)
+    if by == 'user':
+        import ledger as lg
+        lg.safe(lg.write, 'sprites', '%s/anim:%s' % (key, akey), 'anim', 'set', dict(value=value, poses=changed),
+                previous={k: (prev or {}).get(k) for k in ('value', 'state', 'by')} if prev else None, words=note)
+    return rec
+
+
 def annotate(key, text, pose=None, anim=None, by='user'):
     """A note on a pose, an animation, or the whole character."""
     key = person(key)['key']
@@ -1059,6 +1135,7 @@ def character(key):
         e['actions'] = (acts.get(a['id']) or {}).get('uses', [])
         e['scenes'] = by_anim.get(a['id'], [])
         e['kind'] = ('combat' if e['actions'] else '') + ('+' if e['actions'] and e['scenes'] else '') + ('scene' if e['scenes'] else '')
+        e['verdict'] = rec.get('anims', {}).get(e['key'])
         out_anims.append(e)
     for k, us in sorted((k, v) for k, v in by_anim.items() if isinstance(k, str)):
         bank, anim = (int(x) for x in k[1:].split(':'))
@@ -1066,7 +1143,7 @@ def character(key):
         tl = timeline('E%d' % bank, idx)
         e = _anim_entry(i, dict(id=k, name='geste %d' % anim, facings=[tl],
                                 frames=sorted({s['frame'] for s in tl['steps']})), bank=bank)
-        e.update(key=k, actions=[], scenes=us, kind='scene', bank=bank)
+        e.update(key=k, actions=[], scenes=us, kind='scene', bank=bank, verdict=rec.get('anims', {}).get(k))
         out_anims.append(e)
     poses_ = {}
     for e in out_anims:
@@ -1098,6 +1175,7 @@ def character(key):
         c = cost(i, pid)
         q['bytes'] = c['bytes'] if c else None
         q['cut'] = cut(i, pid)
+        q['err'] = err
         q['warn'] = err or ('%d px source hors du cadre 16 x 26' % q['cut'] if q['cut'] else None)
         q['near'] = list(nr[pid]) if pid in nr else None
         q['verdict'] = rec['poses'].get(pid, {}).get('verdict')
@@ -1121,6 +1199,74 @@ def character(key):
                             all=set_cost(i, [q['pose'] for q in ps]), all_n=len(ps)))
 
 
+# ---------------------------------------------------------------- groups (the user's, 2026-12-20)
+
+# The 20 generic jobs by their sheet's stem (MINA_M, MINA_W...): open from Chapter I on,
+# whatever chapter the census first meets them in (user 2026-12-20: « dès le chapitre 1 on a
+# accès à tous les métiers »). Names as the French release of the PSP version gives them.
+JOBS = [('MINA', 'Écuyer'), ('ITEM', 'Chimiste'), ('KNIGHT', 'Chevalier'), ('YUMI', 'Archer'),
+        ('MONK', 'Moine'), ('SIRO', 'Mage blanc'), ('KURO', 'Mage noir'), ('TOKI', 'Chronomancien'),
+        ('SYOU', 'Invocateur'), ('THIEF', 'Voleur'), ('WAJU', 'Orateur'), ('ONMYO', 'Mystique'),
+        ('FUSUI', 'Géomancien'), ('RYU', 'Chevalier dragon'), ('SAMU', 'Samouraï'), ('NINJA', 'Ninja'),
+        ('SAN', 'Arithmancien'), ('GIN', 'Barde'), ('ODORI', 'Danseuse'), ('MONO', 'Mime')]
+MAIN = ('ramza', 'delita', 'orlandu')                # seen often (user 2026-12-20)
+MONSTER_FAMILIES = ('MON', 'CYOKO')
+MONSTER_SHEETS = ('GOB', 'IKA', 'SUKERU')            # goblin, piscodaemon, skeleton: monsters on a human SHP
+MONSTER_NAMES = dict(cyoko='Chocobo', bom='Bombo', hyou='Panthère rouge', arli='Ahriman',
+                     tori='Cocatoris', minota='Minotaure', mol='Morbol', dora1='Dragon',
+                     gob='Gobelin', ika='Piscodaemon', sukeru='Squelette')
+# J jobs, M main, B secondary (battle and scenes), S secondary (scenes only), X monsters
+GROUPS = [('J', 'Métiers génériques'), ('M', 'Personnages principaux'),
+          ('B', 'Secondaires : combat et scènes'), ('S', 'Secondaires : scènes seules'), ('X', 'Monstres')]
+
+
+def _job(name):
+    """(job index, display name) of a generic job sheet (MINA_W -> Écuyer, femme), or None."""
+    stem, _, sex = name.rpartition('_')
+    for k, (st, label) in enumerate(JOBS):
+        if stem == st and sex in ('M', 'W'):
+            return k, '%s, %s' % (label, 'homme' if sex == 'M' else 'femme')
+    return None
+
+
+def fights(chapter):
+    """Sheet names a chapter's census puts in a battle: a story battle's ENTD or a random one
+    (a proposal: an ENTD that only stages a unit counts too)."""
+    key = ('fights', chapter)
+    if key not in _c:
+        f = FFT / ('campaign/census/chapter-%02d.json' % chapter)
+        out = set()
+        if f.exists():
+            d = json.loads(f.read_text())
+            bat = {'ENTD ' + b['entd'].upper() for b in d['story_battles'] if b.get('entd')}
+            for x in d['cast']:
+                if any(src in bat or src.endswith('(random)') for src in x.get('sources', [])):
+                    out.add(x['file'].split('/')[-1][:-4])
+        _c[key] = out
+    return _c[key]
+
+
+def group(p, chapter=1):
+    """A person's group (GROUPS) and display name, for the lists."""
+    s = sheet(p['canonical'])
+    j = _job(s['name'])
+    if j:
+        return 'J', j[1]
+    if p['key'] in MAIN:
+        return 'M', p['name']
+    if s['shp'] in MONSTER_FAMILIES or s['name'] in MONSTER_SHEETS:
+        return 'X', MONSTER_NAMES.get(p['key'], p['name'])
+    names = {sheet(i)['name'] for i in p['sheets']}
+    return ('B' if names & fights(chapter) else 'S'), p['name']
+
+
+def group_order(c):
+    """Sort key of a catalogue entry: its group, then the job's order or the chapter it comes in."""
+    j = _job(c['file'])
+    return ([g for g, _ in GROUPS].index(c['group']), j[0] if j else 0, c['file'].endswith('_W'),
+            c['chapters'][:1] or [9], c['canonical'])
+
+
 def catalogue():
     """Every character: chapters, family, costumes, pose counts and verdicts so far."""
     out = []
@@ -1131,6 +1277,7 @@ def catalogue():
         out.append(dict(key=p['key'], name=p['name'], canonical=p['canonical'], file=s['name'],
                         family=s['shp'], chapters=p['chapters'], costumes=len(p['costumes']),
                         opens=p['opens'], named=p['named'],
+                        group=group(p)[0], label=group(p)[1],
                         kept=sum(1 for x in v if x['value'] == 'kept'),
                         dropped=sum(1 for x in v if x['value'] == 'dropped'),
                         proposed=sum(1 for x in v if x['state'] == 'proposed'),
