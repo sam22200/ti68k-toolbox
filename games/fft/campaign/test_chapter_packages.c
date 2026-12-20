@@ -83,7 +83,7 @@ static unsigned short child(unsigned char program,unsigned short arg)
     if(program==FP_MAP){
         if(map_returns==1)return 1;
         if(map_returns==2)return 2;
-        if(map_returns==3){map_returns=0;return 999;}   /* a band this pack does not carry */
+        if(map_returns==3){map_returns=0;return 9999;}  /* a band no chapter carries (99) */
         if(map_returns)map_returns--;
         return 0;
     }

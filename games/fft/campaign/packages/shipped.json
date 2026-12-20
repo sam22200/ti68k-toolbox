@@ -100,6 +100,23 @@
    "at": "2026-12-17T17:11:17-06:00",
    "by": "claude",
    "before": "approved"
+  },
+  {
+   "map": 91,
+   "name": "Thieves Fort",
+   "chapter": 1,
+   "band": 9,
+   "prefix": "q",
+   "location": null,
+   "keep": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "at": "2026-12-20T16:41:35-06:00",
+   "by": "claude",
+   "before": "ripped"
   }
  ]
 }
