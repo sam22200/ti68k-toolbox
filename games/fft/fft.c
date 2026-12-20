@@ -2969,6 +2969,16 @@ static u8 compute_reach_step(u8 who,u8 n){ModCtx *ctx;mod_call(MOD_MOVEMENT,255,
 #include "reach_menu.inc"
 #endif
 
+#ifdef FFT_CHAPTER
+// THE MOVE CAMERA (Settings' Camera row, "dynamic", the default; 3DS report 6e0c6cf3: "the
+// unit fully hidden"): the player's own Move turns to the view that shows the most of its
+// markers, counted from the map's table of the markers each view shows (MOD_AI_SETUP's op 7,
+// ai_camera.inc move_step). The resident keeps a flag and the call, in game_render before the
+// scene: the heap is the battle's tightest budget.
+static u8 move_cam;                    // reach_open: the player's own Move, its camera asked
+#define MOVE_CAM
+#endif
+
 // The player's Move reach is spread over frames: the spread alone costs ~90k, which the
 // opening frame cannot pay on top of composing the rings. Nothing reads `st.reach` while
 // it is pending -- the scene keeps its rings off, and the one input block that reads it
@@ -2979,6 +2989,9 @@ static u8 compute_reach_step(u8 who,u8 n){ModCtx *ctx;mod_call(MOD_MOVEMENT,255,
 static void reach_open(u8 who)
 {
     W->reach_wait = (u8)(who + 1); W->reach_go = 0;
+#ifdef MOVE_CAM
+    move_cam = 1;                       // the player's own Move: its camera once its reach stands
+#endif
 }
 static void reach_force(void)
 {
@@ -4632,6 +4645,9 @@ u16 mod_entry(u8 op,u8 a)
     if(op==4)return view_hides(a,M.cast_actor);
 #ifdef FFT_CHAPTER
     if(op==6)return cam_want(a);
+#endif
+#ifdef FFT_CHAPTER
+    if(op==7)return move_step();      // the Move camera (fft.c move_cam)
 #endif
     a=st.act;
     if(op==5){ai_choose(a);return 0;}
@@ -7451,6 +7467,9 @@ static void ai_camera(void){mod_call(MOD_AI_SETUP,3,0);}
 #ifdef FFT_CHAPTER
 static u8 cam_want(u8 a){return (u8)mod_call(MOD_AI_SETUP,6,a);}
 #endif
+#ifdef MOVE_CAM
+#define move_step() (u8)mod_call(MOD_AI_SETUP, 7, 0)
+#endif
 #else
 #include "ai_camera.inc"
 #endif
@@ -9121,6 +9140,14 @@ static void bn_draw(void){mod_call(MOD_ORDER,7,0);}
 #ifdef FFT_CHAPTER
 #include "campaign/result_ui.inc"
 #endif
+// a label and its number at x, y of the results' picture (draw_end): one call for its five
+// (the bytes go to the zone, the largest image's size: MOD_RESULTS is it)
+static void end_num(s16 x, s16 y, const char *t, u16 v)
+{
+    char s[16];
+    u8 n = put_n(s, put_s(s, 0, t), v);
+    s[n] = 0; text_into((u16 *)scene_l, (u16 *)(scene_l + RT_PSIZE), x, y, s, C_BLACK);
+}
 // the results (M_END): the outcome, then each of the player's units with its level (before >
 // after), the EXP and JP it earned, and the keys; drawn into the scene buffer one line a frame
 // (AMS text), copied to the screen
@@ -9148,10 +9175,8 @@ static void draw_end(void)
                 n = put_s(s, 0, "Lv "); n = put_n(s, n, u->lv0);
                 if (u->level != u->lv0) { s[n++] = '>'; n = put_n(s, n, u->level); }
                 s[n] = 0; text_into((u16 *)l, (u16 *)d, 52, y, s, C_BLACK);
-                n = put_s(s, 0, "EXP "); n = put_n(s, n, u->gexp); s[n] = 0;
-                text_into((u16 *)l, (u16 *)d, 82, y, s, C_BLACK);
-                n = put_s(s, 0, "JP "); n = put_n(s, n, u->gjp); s[n] = 0;
-                text_into((u16 *)l, (u16 *)d, 120, y, s, C_BLACK);
+                end_num(82, y, "EXP ", u->gexp);
+                end_num(120, y, "JP ", u->gjp);
             }
         } else if (k == 7) {                       // the battle: Ramza's turns, the player's
             u8 ko = 0, left = 0;                   // side's KOs, crystals and chests left
@@ -9160,12 +9185,9 @@ static void draw_end(void)
                 if (u->team == TEAM_PLAYER) ko += u->kos;
                 if (u->dc == DC_CRYSTAL || u->dc == DC_CHEST) left++;
             }
-            n = put_s(s, 0, "Rounds "); n = put_n(s, n, st.rounds); s[n] = 0;
-            text_into((u16 *)l, (u16 *)d, 4, 78, s, C_BLACK);
-            n = put_s(s, 0, "Fallen "); n = put_n(s, n, ko); s[n] = 0;
-            text_into((u16 *)l, (u16 *)d, 52, 78, s, C_BLACK);
-            n = put_s(s, 0, "Loot left "); n = put_n(s, n, left); s[n] = 0;
-            text_into((u16 *)l, (u16 *)d, 92, 78, s, C_BLACK);
+            end_num(4, 78, "Rounds ", st.rounds);
+            end_num(52, 78, "Fallen ", ko);
+            end_num(92, 78, "Loot left ", left);
         } else text_into((u16 *)l, (u16 *)d, 8, 90, help_lines[1], C_BLACK);
     }
     memcpy(rt_light, l, RT_H*RT_PBYTES); memcpy(rt_dark, d, RT_H*RT_PBYTES);
@@ -9501,6 +9523,9 @@ void game_render(void)
         if (st.mode != M_TARGET) W->reach_wait = 0;
         else reach_force();
     } else if (st.mode == M_MENU) reach_prepare();
+#ifdef MOVE_CAM
+    else if (move_cam) move_cam = move_step();   // the Move camera, once its reach stands
+#endif
     if (st.mode != M_MENU && st.mode != M_TARGET) W->reach_pre = W->pre_idle = 0;
     ZB(6);
     ensure_scene(st.rot);

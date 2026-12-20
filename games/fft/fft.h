@@ -657,6 +657,8 @@ enum { BN_NONE, BN_START, BN_VICTORY, BN_DEFEAT };
 #define DBG_GOD 1                      // allied blows kill, enemy actions on allies miss
 #define DBG_FAST 2                     // AI turns run as with [2nd] held, without the 1.5 s hold
 #define DBG_HEAP 4                     // one-shot native heap log on the next cached command window
+#define CAM_NO_MOVE 0x80               // Settings' Camera "actions only": no Move camera (ai_camera.inc
+                                       // move_step), in st.dbg's free top bit: State keeps its size
 #ifdef FFT_CHAPTER
 #include "campaign/save_types.h"
 // What a battle keeps of the campaign save (save.inc, funds.inc): the four fields it changes,

@@ -81,7 +81,7 @@ SAVE_IDS = ('DEFEND_ID', 'EQUIP_CHANGE_ID', 'EQUIP_CHANGE_POS')
 FIELDS = [f for f, _ in NUMBERS] + [f for f, _ in IGFX] + [f for f, _, _ in TABLES] + \
     ['WATER', 'MAP_SCRIPT', 'RAMZA', 'UNIT_K', 'GFX_PORTRAIT', 'GFX_CHEMIST', 'START',
      'PARTY', 'WON', 'LOCATION'] + list(SAVE_IDS) + ['DRAW_BASIC', 'UNIT_COUNT', 'UNIT_REWARDS', 'SOURCE_MAP',
-     'NODE_XZ', 'SURF_FX']
+     'NODE_XZ', 'SURF_FX', 'MOVE_SEEN']
 NAMES = {'opening': 'ffod', 'campaign': 'ffgd'}
 
 
@@ -235,6 +235,13 @@ def build(chapter):
     fields['NODE_XZ'] = len(body)
     w, h = fields['MAP_W'], fields['MAP_H']
     body += bytes(i % w for i in range(w * h)) + bytes(i // w for i in range(w * h))
+    # MOVE_SEEN: which views show each tile's Move dot, a nibble a tile (the Move camera,
+    # ai_camera.inc move_step), computed by the engine itself with the descriptor and views
+    # just written (campaign/water_dump.c, seen.bin); 0 until then: the camera keeps still.
+    seen = folder / 'seen.bin'
+    fields['MOVE_SEEN'] = 0
+    if seen.exists() and seen.stat().st_size == (w * h + 1) // 2:
+        fields['MOVE_SEEN'] = len(body); body += seen.read_bytes()
     # SURF_FX: the map's water and terrain effects as the Studio's record chose them
     # (tools/surface_fx.py, campaign/SURFACE_FX.md); 0: none, the battle reserves nothing.
     import surface_fx
@@ -378,14 +385,18 @@ def water_block(chapter, folder, offsets):
     return path.read_bytes() if path.exists() else b''
 
 
-def dump_water():
-    """Gariland's glints, computed by the engine with the descriptor just written."""
+DOOR = {'opening': 101, 'campaign': 61}      # water_dump.c's battle of each chapter
+
+
+def dump_water(chapter='campaign'):
+    """Gariland's glints and every chapter's MOVE_SEEN table (seen.bin), computed by the
+    engine with the descriptor just written."""
     exe = HERE / 'campaign/x/water_dump'
     exe.parent.mkdir(exist_ok=True)
     root = HERE.parents[1]
     subprocess.run(['cc', '-std=gnu99', '-O1', '-w', '-o', exe, HERE / 'campaign/water_dump.c',
                     root / 'runtime/core/rt_core.c', root / 'runtime/platform-sw/rt_sw.c'], check=True)
-    subprocess.run([exe], cwd=HERE / 'campaign/data', check=True)
+    subprocess.run([exe, str(DOOR[chapter])], cwd=HERE / chapter / 'data', check=True)
 
 
 def upgrade_descriptor(raw, source_map):
@@ -452,11 +463,19 @@ def maxima():
 
 
 if __name__ == '__main__':
+    # --no-move-seen: the opening's descriptor without its MOVE_SEEN table, as opening_assets.py
+    # writes it: the dump compiles the campaign's engine, whose generated headers (data/
+    # slot_icons.h...) do not exist yet in an empty tree (make from-iso, 2026-12-20). The
+    # opening's data/ffod.bin rule writes it again with the table once they do.
+    later = '--no-move-seen' in sys.argv
     header()
-    for chapter in sys.argv[1:]:
+    for chapter in [a for a in sys.argv[1:] if not a.startswith('--')]:
+        if later and chapter == 'opening':
+            (HERE / chapter / 'data/seen.bin').unlink(missing_ok=True)   # (no stale table)
+            build(chapter)
+            continue
         build(chapter)
-        if chapter == 'campaign':
-            # the water dump is compiled against chapters.h: refresh it with the descriptor
-            # just built, or a tree where it is new compiles too small a map (2026-12-04)
-            maxima(); dump_water(); build(chapter)
+        # the water dump is compiled against chapters.h: refresh it with the descriptor
+        # just built, or a tree where it is new compiles too small a map (2026-12-04)
+        maxima(); dump_water(chapter); build(chapter)
     maxima()

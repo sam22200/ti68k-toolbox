@@ -329,6 +329,10 @@ def play(state, name, opt, design, dest, image, m, shots, tag):
         emu.datasheet(True)
         assert emu.find_state() is not None
         options(emu, opt, design)
+        # Camera "actions only" (fft.h CAM_NO_MOVE, st.dbg's top bit): the Move camera (3DS
+        # 6e0c6cf3) would turn Gariland's view a half turn when Move opens; the target keeps
+        # measuring the same player's part, the turn's own cost is measured apart
+        emu.post('/mem?addr=%d' % emu.addr('dbg'), bytes([emu.read('dbg') | 0x80]))
         emu.watch_fft()
         emu.frames(120)                       # the layer draws its set on the new key
         emu.post('/state/save?name=fluid-%s-%s' % (tag, name))   # one folder for every server

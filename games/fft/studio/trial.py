@@ -129,8 +129,9 @@ def engine_glints(data, keep=(0, 1, 2, 3), prefix=PREFIX):
     """The descriptor's WATER block computed by the engine itself (campaign/water_dump.c,
     fft.c make_glints from the tiles' water byte): run on a copy of Gariland's data where
     data's trial files stand in for ffgd, ffgi and ffgv0..3. Returns (block, glints per
-    view and phase). A view not kept is stood in for by the first kept one (water_dump
-    reads four; the engine never shows the stand-in's glints)."""
+    view and phase), and the map's MOVE_SEEN table. A view not kept is stood in for by the
+    first kept one (water_dump reads four; the engine never shows the stand-in's glints,
+    nor turns the Move camera to a view not shipped)."""
     exe = CAMPAIGN / 'x/water_dump'
     # the engine's sources too: a stale binary built against another contour.h finds no
     # Work (CONTOUR_BYTES) and exits 1 without a word (2026-12-14)
@@ -161,6 +162,7 @@ def engine_glints(data, keep=(0, 1, 2, 3), prefix=PREFIX):
         if r.returncode:
             raise ValueError('water_dump: exit %d %s' % (r.returncode, r.stdout + r.stderr))
         block = (tmp / 'water.bin').read_bytes()
+        seen = (tmp / 'seen.bin').read_bytes()     # the Move camera's table (water_dump.c)
     counts = []
     for rot in range(4):
         p, n = struct.unpack_from('>H', block, 2 * rot)[0], []
@@ -168,7 +170,7 @@ def engine_glints(data, keep=(0, 1, 2, 3), prefix=PREFIX):
             n.append(struct.unpack_from('>H', block, p)[0])
             p += 2 + 2 * n[-1]
         counts.append(n)
-    return block, counts
+    return block, counts, seen
 
 
 def weather_code(m):
@@ -177,7 +179,7 @@ def weather_code(m):
     return {v: k for k, v in ms.WEATHER_OF.items()}.get(w, 0)
 
 
-def descriptor(raw, nx, nz, scene, tiles_at, water, m=None, units=12):
+def descriptor(raw, nx, nz, scene, tiles_at, water, m=None, units=12, seen=b''):
     """Gariland's descriptor (campaign/data/ffgd.bin) re-pointed at the trial map m, six
     against six (`units` 13: a seventh enemy, the engine's FFT_CORE_UNIT_MAX)."""
     _tools()
@@ -222,6 +224,12 @@ def descriptor(raw, nx, nz, scene, tiles_at, water, m=None, units=12):
     body += bytes(len(body) & 1)
     put('NODE_XZ', len(body))
     body += bytes(i % nx for i in range(nx * nz)) + bytes(i // nx for i in range(nx * nz))
+    # MOVE_SEEN: the map's own Move camera table (engine_glints); Gariland's would turn the
+    # camera by another map's tiles, so none (0: the camera keeps still) until it is made
+    put('MOVE_SEEN', 0)
+    if len(seen) == (nx * nz + 1) // 2:
+        put('MOVE_SEEN', len(body))
+        body += seen
     # SURF_FX: the map's own surface block -- its Studio set and the battle-start draw's
     # candidates, placed on ITS tiles (tools/surface_fx.py); Gariland's left in place drew
     # Gariland's cells and zones on another map
@@ -262,7 +270,7 @@ def to_89y(folder, name, data):
 
 def stale():
     """The bytes of Gariland's descriptor that descriptor() leaves behind unused: its unit
-    table and rewards, glints, NODE_XZ and surface block, replaced by the map's own appended
+    table and rewards, glints, NODE_XZ, Move camera table and surface block, replaced by the map's own appended
     after them (pointers moved, the old blocks kept). A shipped map carries none of them."""
     _tools()
     import chapter_desc
@@ -274,6 +282,8 @@ def stale():
     starts = sorted({v for v in get.values() if head <= v < len(body)} | {len(body)})
     end = lambda v: next(e for e in starts if e > v)
     out = 28 * count + 2 * count + 2 * get['MAP_W'] * get['MAP_H']   # units, rewards, NODE_XZ
+    if get['MOVE_SEEN']:
+        out += (get['MAP_W'] * get['MAP_H'] + 1) // 2
     if get['WATER']:                     # the glints: four views of four lists (count, u16 each)
         at, w = get['WATER'], 8
         for rot in range(4):
@@ -310,10 +320,10 @@ def route(m, data, author='claude', prefix=PREFIX, record=True, units=12):
     surface = surface_data.encode(raw, nx, nz, True)
     body, roster = descriptor(raw, nx, nz, info['scene'], len(interface), DRY, m, units)
     to_89y(data, 'ff%sd' % prefix, surface_data.attach_descriptor(source_map(body, m), surface))
-    water, counts = engine_glints(data, keep, prefix)  # the engine's glints over the route's files
+    water, counts, seen = engine_glints(data, keep, prefix)  # the engine's glints over the route's files
     if ms.decision(m, 'fx_base') is False:             # the Eau menu's 'base' off: no glints at all
         water, counts = DRY, [[0] * 4 for _ in range(4)]
-    body, roster = descriptor(raw, nx, nz, info['scene'], len(interface), water, m, units)
+    body, roster = descriptor(raw, nx, nz, info['scene'], len(interface), water, m, units, seen)
     body = surface_data.attach_descriptor(source_map(body, m), surface)
     to_89y(data, 'ff%sd' % prefix, body)
     return dict(build=info, nx=nx, nz=nz, roster=roster, glints=counts, weather=ms.decision(m, 'weather') or 'none',

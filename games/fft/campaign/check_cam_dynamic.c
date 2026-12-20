@@ -64,7 +64,8 @@ int main(void)
 
     sw_init(101);                                  // Orbonne, Ramza's turn menu
     check("the battle starts on the turn menu", st.mode == M_MENU);
-    check("the camera is dynamic by default", !(st.scenery & SCENERY_CAM_STILL));
+    check("the camera is dynamic by default, the Move camera with it",
+          !(st.scenery & SCENERY_CAM_STILL) && !(st.dbg & CAM_NO_MOVE));
     cell = hidden_cell(st.act, &view, &beside);
     check("Orbonne has a tile where Ramza is more than half hidden", cell < MAP_N);
     rot0 = st.rot;
@@ -100,7 +101,7 @@ int main(void)
         st.mode = M_MENU;
     }
 
-    // Settings: the Camera row toggles the bit and names it
+    // Settings: the Camera row cycles dynamic -> actions only -> still and names it
     sw_init(101);
     press(K_CATALOG | K_APPS);
     check("Settings open", st.config == 1);
@@ -109,10 +110,15 @@ int main(void)
         while (st.config_row != CONFIG_CAMERA && rows++ < CONFIG_ROWS) press(K_DOWN);
         check("Settings list the Camera row", st.config_row == CONFIG_CAMERA);
         press(K_ENTER);
-        check("ENTER: the camera still", (st.scenery & SCENERY_CAM_STILL) != 0);
+        check("ENTER: the camera for the actions only (no Move camera)",
+              !(st.scenery & SCENERY_CAM_STILL) && (st.dbg & CAM_NO_MOVE));
         press(K_ENTER);
-        check("ENTER again: dynamic", !(st.scenery & SCENERY_CAM_STILL));
+        check("ENTER again: the camera still", (st.scenery & SCENERY_CAM_STILL) && !(st.dbg & CAM_NO_MOVE));
         press(K_ENTER);
+        check("ENTER a third time: dynamic", !(st.scenery & SCENERY_CAM_STILL) && !(st.dbg & CAM_NO_MOVE));
+        press(K_LEFT);
+        check("LEFT: back to still", (st.scenery & SCENERY_CAM_STILL) != 0);
+        press(K_RIGHT);
         if (getenv("SHOT")) sw_write_png(getenv("SHOT"), 2);
     }
 

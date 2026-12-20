@@ -8,7 +8,7 @@ static u16 save_guest_id(const Save *s,u8 i)
 static u8 save_guests_valid(const Save *s)
 {
     u8 i,j;
-    if(s->n>PARTY_MAX||s->guest_reserved||(s->guest_raw&0xf0))return 0;
+    if(s->n>PARTY_MAX||s->guest_reserved||(s->guest_raw&0x70))return 0;
     for(i=0;i<GUEST_MAX;i++){
         u16 id=save_guest_id(s,i);
         if(!id){if(s->guest_raw&(1U<<i))return 0;continue;}

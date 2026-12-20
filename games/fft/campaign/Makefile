@@ -419,6 +419,14 @@ cam-dynamic-test: probe-keep | fxdata
 	cd x/qa/fxdata && $(RUN_LOCK) ../cam-dynamic
 test: cam-dynamic-test
 
+.PHONY: move-cam-test
+# The Move camera (Settings' Camera row, 6e0c6cf3): Move opens in the view showing most of its
+# dots: its MOVE_SEEN table against every view's depth on Orbonne and Gariland, every pick, the game.
+move-cam-test: probe-keep | fxdata
+	$(call probe_cc,keep,x/qa/move-cam,check_move_cam.c)
+	cd x/qa/fxdata && $(RUN_LOCK) ../move-cam
+test: move-cam-test
+
 .PHONY: turn-actions-test
 # The Turn window's deferred actions (3DS KCK_19): a charged Fire's row, [diamond] held on it,
 # its row gone when cancelled or resolved, [right]/[left]'s preview from an ability list (none on Act).
@@ -603,8 +611,18 @@ test: town-service-test
 guard: effect-pool-test fx-navbuf-test fx-twice-test fx-parade-test debug-cast-test \
        battle-keys-test turn-actions-test units-drawn-test pose-fair-test battle-live-test rotation-covers-test move-dots-test glints-pan-test combat-fx-test catalog-fx-test real-check \
        ram-check fx-limits-check packages-routing-check chapter1-monster-battle-check resident-check \
-       core-banks-check
+       core-banks-check move-turn-check
 	@echo "guard: every battle rule holds"
+
+.PHONY: move-turn-check
+# THE MOVE CAMERA'S TURN COSTS NO MORE THAN AN [F1] QUARTER TURN (3DS 6e0c6cf3; the user's
+# "Oui, dans la gate", 2026-12-20): on the shipped packages (ti3ds-pc, datasheet cycles), at
+# Orbonne, an [F1] turn, the Move camera's own turn and a half turn started as move_step
+# starts it; each must take no more animation frames than [F1] and at most 10 % more cycles
+# (check_move_turn.py TOLERANCE). fluidity-check plays with "Camera: actions only", so this
+# is where the Move turn's cost is held. ~1 min.
+move-turn-check: packages ti3ds-pc
+	$(PY) check_move_turn.py $(PACKAGE_OUTPUT)/fft-core.89g $(PACKAGE_OUTPUT)/chapter-01.89g --keep x/move-turn
 
 .PHONY: real-check
 # THE SHIPPED PACKAGES ON THE CALCULATOR'S OWN SOFTWARE, headless (ti3ds-pc: TiEmu's core,
@@ -1335,6 +1353,7 @@ effects-check: $(FX_MANIFEST)
 
 
 data/ffgd.bin: data/ffgv0.bin data/ffgv1.bin data/ffgv2.bin data/ffgv3.bin   # its SC_H and surface pool read them
+data/ffgd.bin: water_dump.c ../ring_scene.inc   # its glints and Move camera table (seen.bin)
 data/ffgd.bin: ../tools/chapter_desc.py ../tools/scene_staging.py $(wildcard ../manifest/scenes/*.json) ../tools/surface_data.py ../tools/surface_fx.py ../studio/effects.py ../studio/fxpick.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin $(RT)platform-sw/amsfont.h | x/ffgv0-tail
 	$(PY) ../tools/chapter_desc.py campaign
 
