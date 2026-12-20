@@ -62,7 +62,8 @@ converter, costume) as its bucket, so the ledger learns which of Claude's drops 
   and its held still pose `units.STILL` (DEFEND 25 / 26 while Defending, every human family;
   Stop and Petrify hold the idle frame, STAND is not ripped; 2026-12-20). Anything else is a
   new cost.
-- The engine plays its own fixed sequences (idle, walk, the blows): a pose ripped here is
+- The engine plays its own fixed sequences (idle, walk, the blows, and since 2026-12-20 the
+  level-up cheer, SEQ 0x1c from frames already in the bank: `cheer.inc`): a pose ripped here is
   a frame in the bank first; making the engine *play* a new animation is separate work
   (section 6, S4-S6).
 

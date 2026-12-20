@@ -74,6 +74,12 @@
      "source": "2026-12-20: STAND + DEFEND cost the chapter 1 package +11,172 B for 14 bodies; dropping STAND gave back 4,764 B (ffca + ffcb -4,628, ffga -48, ffoa -88): 6,408 B, 458 B a body x 36 TYPE1/TYPE2 sheets"
     },
     {
+     "name": "level-up cheer (SEQ 0x1c): no new frame (idle, P_WIND, P_BLOW), its drawing in MOD_BODY",
+     "estimate": 708,
+     "measured": 708,
+     "source": "2026-12-20: MOD_BODY 6,202 -> 6,910 B in the core's module bank (op 251: lift, ground shadow, asm flood); the resident -22 B (game_init's resets dropped in the packed fftbat)"
+    },
+    {
      "name": "event poses: 601 EVTCHR frames + 26 sheet frames beyond native30",
      "estimate": 100947,
      "measured": null,

@@ -437,3 +437,14 @@ cache put the longest wait at 73 / 59 frames: Orbonne's four bodies on the groun
 round now passes a unit in a fixed pose after one look as well (asm and C). Longest wait
 59 / 37 frames, 0.27 % of idle unit-frames over 30. Orbonne's 59 is one unit waiting
 through an action: the odd frames' decode goes to the attacker first (forced units).
+
+**The level-up cheer (2026-12-20).** The user of an action that levels it up plays SEQ
+0x1c once (`fft.h` `CHEER_T`, the action 13 frames longer): idle, P_WIND, the blow frame
+lifted 1-8 rows, P_WIND (RE_NOTES.md). `unit_frame` picks the pose and marks the unit in the
+air (`cheer_air`, one byte `draw_unit_covered` tests and clears); `MOD_BODY` op 251
+(`cheer.inc`) composes the rows, draws the record's shadow on the ground and the body
+lifted without it (an asm flood over the three shadow rows), charged `HUMAN_MISS_K`. On the
+shipped packages (ti3ds-pc, datasheet), the same 25 action frames with and without the
+level up: 523k -> 534k a frame on average, one frame 568k -> 709k (one 58 ms frame, the
+block's reinstall and the blow frame's decode). Those frames were over 360k already.
+`cheer-test` checks the keys over 38 ticks, the ground and the lift at Orbonne and Gariland.
