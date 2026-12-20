@@ -8,6 +8,10 @@ with a dialogue validation every 0.5 s, on a **timeline** of the scene so any mo
 seen on both sides, with **notes** like the map Studio's. Then the same on the 3DS, as its
 own sub-menu next to the map Studio's.
 
+Every decision, approval and note the user makes here is also a line of the shared decision
+ledger (`DECISION_LEDGER.md`, `fft-studio ledger`), written by `scenes.decide` / `set_state` /
+`annotate`: what Claude learns the user's choices from.
+
 Contracts this follows: `../STUDIO_PLAN.md` section 7 (the automaton: the original and the
 port, frame against frame), section 8 (scene format, B1 expected), P5 and "Scene maps: a
 Scene Studio, not the map ripper" (one orientation = the scene camera, surroundings trimmed,

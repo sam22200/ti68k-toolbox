@@ -6,6 +6,11 @@ concrete: the user asked (2026-12-19) to **rip the poses** and to see **each pos
 on the PS1 and on the TI, side by side, to review it; on the web and as its own sub-menu on
 the 3DS. With the map and scene rippers it should let everything be ripped.
 
+The user's verdicts, looks, shifts and notes are also lines of the shared decision ledger
+(`DECISION_LEDGER.md`, `fft-studio ledger`): `spritestudio.decide` / `approve` / `set_look` /
+`set_shift` / `annotate` write them, a verdict with Claude's reason (native30, cluster,
+converter, costume) as its bucket, so the ledger learns which of Claude's drops the user keeps.
+
 ## 1. What a pose is here (OBSERVED, `sources/fft_decomp`)
 
 - A **sheet** is `BATTLE/<NAME>.SPR` (16 palettes x 16 BGR555, a 256-wide 4bpp image).
