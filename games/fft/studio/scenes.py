@@ -217,6 +217,12 @@ def decide(sid, key, v, author='user', note='', state=None):
                 rec['decisions']['trim']['value'] = dict(t, view=v)
         save(rec)
     event('decision', scene=sid, key=key, value=v, author=author)
+    if author == 'user':
+        import ledger as lg
+        lg.safe(lg.write, 'scenes', sid, key, 'set', dict(value=v), previous={k: prev.get(k) for k in ('value', 'state', 'author')},
+                offered=[dict(value=prev.get('value'), source='proposal', author=prev.get('author'))]
+                if prev.get('state') == 'proposed' else None, rejected=[0] if prev.get('state') == 'proposed' else None,
+                words=note or None)
     return rec['decisions'][key]
 
 
@@ -232,6 +238,13 @@ def set_state(sid, key, state, author='user'):
             d.update(state=state, at=now())
         save(rec)
     event('decision-state', scene=sid, key=key, state=state, author=author)
+    if author == 'user':
+        import ledger as lg
+        after = rec['decisions'][key]
+        lg.safe(lg.write, 'scenes', sid, key, {'approved': 'approve', 'locked': 'lock', 'rejected': 'reject'}.get(state, state),
+                dict(value=after.get('value')), proposed_by=lg._author_kind(d) if state != 'rejected' else d.get('author'),
+                offered=[dict(value=d.get('value'), source='proposal', author=d.get('author'))] if state == 'rejected' else None,
+                rejected=[0] if state == 'rejected' else None)
 
 
 # ---------------------------------------------------------------- notes on the timeline
@@ -252,6 +265,9 @@ def annotate(sid, text, t=None, side='both', author='user', x=None, y=None, line
         rec['notes'].append(note)
         save(rec)
     event('note', scene=sid, id=n, side=side, t=t, author=author)
+    if author == 'user':
+        import ledger as lg
+        lg.safe(lg.write, 'scenes', sid, 'note', 'note', None, words=text, context=dict(side=side, t=t, id=n))
     return note
 
 

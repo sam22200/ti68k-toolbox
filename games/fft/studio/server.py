@@ -285,6 +285,8 @@ class Handler(BaseHTTPRequestHandler):
         self.handle_one('GET')
 
     def do_POST(self):
+        import ledger
+        ledger.VIA.set('web')             # the decision ledger's `via`
         self.handle_one('POST')
 
     def handle_one(self, method):

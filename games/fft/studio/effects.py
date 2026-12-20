@@ -1025,8 +1025,12 @@ def pick(m, i, author='user'):
     import mapstudio as ms
     x = ms.record(m)['fx_proposals'][int(i)]
     note = 'proposition « %s »' % x['name']
-    ms.decide(m, 'fx_water', x['water'], author, note=note)
-    ms.decide(m, 'fx_weather', x['weather'], author, note=note)
+    sets = ms.record(m)['fx_proposals']
+    for key, part in (('fx_water', 'water'), ('fx_weather', 'weather')):
+        ms.decide(m, key, x[part], author, note=note,
+                  ledger=dict(act='pick', chosen_name=x['name'],
+                              offered=[dict(name=y['name'], value=y[part], source='fx_proposals', author=y.get('author'),
+                                            features=dict(cycles=y.get('cycles'))) for y in sets]))
     return x
 
 

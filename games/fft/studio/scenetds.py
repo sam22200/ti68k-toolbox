@@ -245,6 +245,8 @@ def apply(o):
 
 def pull(host=None):
     import tds
+    import ledger
+    ledger.VIA.set('3ds')                 # the decision ledger's `via`
     host, token = tds.target(host)
     st, body = tds.req(host, token, 'GET', DIR + '/out')
     if st != 200:

@@ -22,6 +22,7 @@ the extractor reads the geometry decisions from the record (extract.decision); a
 mirrors extract.py's legacy constants, so a map without a record ships as before.
 """
 import contextlib
+import contextvars
 import datetime
 import hashlib
 import json
@@ -61,6 +62,8 @@ if SANDBOX:
             shutil.copy(f, RECORDS / f.name)
         if (_real / 'progress.json').exists():
             shutil.copy(_real / 'progress.json', RECORDS / 'progress.json')
+        if (_real.parent / 'ledger.jsonl').exists():           # the decision ledger, read and written there
+            shutil.copy(_real.parent / 'ledger.jsonl', Path(SANDBOX) / 'ledger.jsonl')
     extract.RECORDS = str(RECORDS)
 SCHEMA = 'FFT_STUDIO_MAP_1'
 DEPTH_MAX = map_budget.DEPTH_MAX           # core_limits.h FFT_CORE_DEPTH_MAX, a RAM cap
@@ -86,6 +89,9 @@ WATER = extract.STILL_WATER + extract.FALLS   # every wet surface: marshes, wate
 LIGHTS = ('green', 'orange', 'red')
 LIGHT_FR = dict(green='VERT', orange='ORANGE', red='ROUGE')
 _lock = threading.Lock()      # records and the event log
+# ledger.prepare: the proposals' values in force (a build and trial of what Claude proposes,
+# apart from the approved build); everywhere else a proposal changes nothing until approved
+PROPOSED = contextvars.ContextVar('proposed_in_force', default=False)
 _render = threading.RLock()   # extract.py's module globals (MAP, SOURCE_CAMERA, KEEP_UNDERSIDE)
 
 
@@ -793,7 +799,7 @@ def decision(m, key):
     """The value in force: an approved or locked decision's, a proposal's previous value
     (Claude's proposals change nothing until the user approves them)."""
     d = record(m)['decisions'][key]
-    if d.get('state') == 'proposed':
+    if d.get('state') == 'proposed' and not PROPOSED.get():
         v = (d.get('previous') or {}).get('value', seeded(m)['decisions'][key]['value'])
     else:
         v = d.get('value')
@@ -964,6 +970,9 @@ def annotate(m, view, x, y, text, kind='fix', author='user', region=None):
         rec['annotations'].append(a)
         save(rec)
     event('annotation', map=m, id=n, author=author, text=text, note=kind)
+    if author == 'user':
+        import ledger as lg
+        lg.safe(lg.write, 'maps', m, 'note', 'note', None, words=text, context=dict(view=view, kind=kind, id=n))
     if kind in ('darker', 'lighter') and general:
         import look
         cur = look.normal(decision(m, 'look'))
@@ -1065,6 +1074,9 @@ def reply(m, n, text, author='claude', state=None):
             a['state'] = state
         save(rec)
     event('reply', map=m, id=n, author=author, state=state, text=text)
+    if author == 'user' and text:
+        import ledger as lg
+        lg.safe(lg.write, 'maps', m, 'note', 'reply', None, words=text, context=dict(id=n))
     if author != 'user' or state == 'done':
         ask_done(m, 'note', n, author=author)
         if not any(x['state'] == 'open' for x in record(m)['annotations']):
@@ -1124,11 +1136,12 @@ def _snapshot(d):
     return {k: d.get(k) for k in ('value', 'state', 'author', 'at', 'note')}
 
 
-def decide(m, key, value, author='user', state=None, note='', _history=True, answers=None):
+def decide(m, key, value, author='user', state=None, note='', _history=True, answers=None, ledger=None):
     """A change of decision. Claude's land as 'proposed'; the user's as 'approved' unless
     they lock it. A locked decision is never changed by a proposal. Every change is pushed on
     the record's undo stack (`undo` / `redo`). answers: the notes it answers, closed when
-    the user approves it (their lassos go, user 2026-12-10)."""
+    the user approves it (their lassos go, user 2026-12-10). ledger: what the decision
+    answers, for the decision ledger ({act, offered, chosen_name}: a duel, an effect set)."""
     value = _valid(m, key, value)
     with _lock:
         rec = record(m)
@@ -1145,6 +1158,9 @@ def decide(m, key, value, author='user', state=None, note='', _history=True, ans
             rec['redo'] = []
         save(rec)
     event('decision', map=m, key=key, value=value, state=state, author=author)
+    if author == 'user' and _history:
+        import ledger as lg
+        lg.safe(lg.map_decided, m, key, value, prev, rec, **(ledger or {}))
     return record(m)['decisions'][key]
 
 
@@ -1161,11 +1177,15 @@ def set_state(m, key, state, author='user'):
         else:
             d['state'] = state
             d['at'] = now()
-        rec.setdefault('undo', []).append(dict(key=key, before=before, after=_snapshot(rec['decisions'][key])))
+        after = _snapshot(rec['decisions'][key])
+        rec.setdefault('undo', []).append(dict(key=key, before=before, after=after))
         rec['redo'] = []
         save(rec)
         closes = d.get('answers', []) if state in ('approved', 'locked') else []
     event('decision-state', map=m, key=key, state=state, author=author)
+    if author == 'user':
+        import ledger as lg
+        lg.safe(lg.map_state, m, key, state, before, after)
     for n in closes:                      # the notes this decision answered: done, lassos gone
         reply(m, n, 'Validé (%s).' % key, author, state='done')
 
@@ -1180,6 +1200,10 @@ def _restore(m, step, which, author):
         save(rec)
     event('undo' if which == 'before' else 'redo', map=m, key=step['key'], value=snap.get('value'),
           author=author)
+    if author == 'user':
+        import ledger as lg
+        lg.safe(lg.map_undo, m, step['key'], snap.get('value'),
+                step['after' if which == 'before' else 'before'].get('value'))
     return step
 
 

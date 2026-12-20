@@ -305,6 +305,12 @@ def set_progress(m, state, author='user', note=''):
         PROGRESS.write_text(json.dumps(dict(schema='FFT_STUDIO_PROGRESS_1', maps=dict(sorted(
             rows.items(), key=lambda kv: int(kv[0])))), indent=1, ensure_ascii=False) + '\n')
     ms.event('progress', map=m, state=state, before=before, author=author, note=note)
+    if author == 'user' and state != before:
+        import ledger as lg
+        lg.safe(lg.write, 'maps', m, 'progress', 'progress', dict(value=state), previous=dict(value=before),
+                words=note or None)
+        if state == 'approved' and ms.record_path(m).exists():   # the user validates the whole map
+            lg.safe(lg.map_ship, m, ms.record(m), True, words=note or None, act='validate')
     return rows[str(m)]
 
 
