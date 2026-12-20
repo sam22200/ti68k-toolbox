@@ -76,6 +76,16 @@ def test_attack_half():
     assert len(goug) == 5 and all(ss.extra(u) for u in goug)
 
 
+def test_lying_eyes():
+    # a lying pose (lift) gets no redrawn eyes: the squire's KO frame had a stray black pixel
+    # in its body, 4 rows below what the search found
+    for i in (57, 87):
+        for f in ('23', '24'):
+            spr, tiles, _ = ss.source(i, f)
+            a = units.sprite(spr, tiles, units.LIFT[int(f)])
+            assert (a == units.sprite(spr, tiles, units.LIFT[int(f)], dict(units.LOOK, eyes=False))).all()
+
+
 def test_armed_frames():
     # units.ARMED re-derived from the disc: the strike's first body frame, then the body frame
     # on screen when each of the three blade frames starts (weapons.strike_frames' ticks),
