@@ -166,6 +166,9 @@ def films(sid, idx):
     if not (stamp.exists() and stamp.read_text() == key and (d / 'ps1.fxc').exists()):
         a = sc.track(sid, 'ps1')
         ps = [Image.open(sc.frame_path(sid, 'ps1', i)).convert('RGB') for i in idx]
+        size = max(set(im.size for im in ps), key=[im.size for im in ps].count)
+        ps = [im if im.size == size else im.resize(size) for im in ps]   # the PS1 switched
+        # video mode (009: 91 frames at 320x240, then 256x240); one size a film
         (d / 'ps1.fxc').write_bytes(fxstudio.fxc(ps, max(10, round(1000 * STEP / a['fps']))))
         (d / 'ti.fxa').unlink(missing_ok=True)
         keep, _ = ti_frames(sid, idx)
