@@ -340,19 +340,22 @@ def ps1_actors(p):
 
 
 PARTY, PARTY_SIZE, PARTY_SLOTS = 0x80057f74, 0x100, 20    # g_main_party_data (fft_decomp unit.h)
+LOAD_FORMATION = 0x08                                       # entd unit_flags: taken from the roster
 
 
 def party_guests(scenario):
-    """The named units the scenario's ENTD takes from the party (team flags 0xc0, a story
-    sprite set), Ramza aside: the jump from cold boot brings Ramza alone, and a unit the party
-    lacks shows another sheet's frames (Dorter's Delita and Algus drew Wiegraf's)."""
+    """The named units the scenario's ENTD loads from the roster (unit flag LOAD_FORMATION
+    0x08, a story sprite set), Ramza aside: the jump from cold boot brings Ramza alone, and a
+    unit the roster lacks shows another sheet's frames (Dorter's Delita and Algus drew
+    Wiegraf's). Team flags 0xc0 alone are not it: Orbonne's Agrias and Gafgarion carry them
+    and come from the ENTD itself."""
     import chapter_census as cc
     c = cc.Census(disc_path())
     entd = c.rows[scenario]['entd']
     out = []
     for slot in range(16):
         b = c.d.entd(entd, slot)
-        if b[0] and b[0] not in (1, 2, 3) and b[0] < 0x80 and b[0x18] & 0xc0 == 0xc0:
+        if b[0] and b[0] not in (1, 2, 3) and b[0] < 0x80 and b[1] & LOAD_FORMATION:
             out.append(dict(sprite=b[0], job=b[10], name_id=b[2]))
     return out
 

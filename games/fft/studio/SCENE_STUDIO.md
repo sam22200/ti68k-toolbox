@@ -200,7 +200,8 @@ presentation, not a rip gate. A committed record whose decision in force is `fac
 
 Since 2026-12-20 the jump writes the scenario's party guests into the roster (below): 021
 now has Delita and Algus beside Ramza (they drew Wiegraf's frames before), 17 lines in
-34,337 frames; the other battles are not filmed again yet.
+34,337 frames; 009 now has Delita's lines before the fight. 00f and 01e are not filmed
+again yet.
 
 "Lines the script has" = the readable messages of the scenario's text block not filmed; the
 block also holds menus and unreadable entries. The missing ones need the real party (the
@@ -216,7 +217,8 @@ Academy's recruits, Delita) and, for conditional lines, a run where the conditio
   full rate, the fight between them as a 15x time-lapse (`lapses` in the track, shaded on
   the web timeline); the battle's own windows (ability names) are not lines. The jump from
   cold boot brings Ramza alone, so `join_party` writes each named unit the scenario's ENTD
-  takes from the party (team flags 0xc0, a story sprite set) into a free roster slot, as a
+  loads from the roster (unit flag LOAD_FORMATION 0x08, a story sprite set: Delita and
+  Algus at Gariland, Sweegy, Dorter...) into a free roster slot, as a
   copy of Ramza's record with its own sprite set, job and name (a reconstruction, not the
   real party: levels and equipment are Ramza's). The deployment is confirmed
   (START, CIRCLE) and the player's side made immortal (unit byte 5: team 0x30, flag 0x04),
