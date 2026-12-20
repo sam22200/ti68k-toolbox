@@ -42,7 +42,8 @@ still triggers a reconstruction from the disc.
 | S1 | One rule for the value in force: `tools/decision_rule.py` | ship-gate, golden unchanged | done |
 | S2 | Common catalogue `studio/items.py` (ids `map:091`, `view:091/2`, `char:ramza`, `anim:ramza/3`, `pose:ramza/32`, `fx:E025`, `surf:55`, `scene:001`; links; used in); web bridges: scene preconditions link out, the map sheet lists its scenes, deep links | Studio-only | done |
 | S3 | One server on 8091 (`studio/hub.py`, a prefix per Studio), old ports redirect; the servers, 3DS bridges and `items.py` are no longer extractor inputs (`golden_refresh.sh`) | Studio-only | done |
-| S4 | Common record core: atomic save, one events log with a `studio` field, one note schema (`author`), asks and undo everywhere | Studio-only | |
+| S4a | Common record core `studio/core.py`: one clock (local time with its offset), one atomic save, one event line `{at, studio, kind, …}` and stamp, used by the map, scene and sprite Studios | Studio-only | done |
+| S4b | One note schema (`author`, the sprite records' `by` read as well), asks and undo in every Studio | Studio-only | |
 | S5 | 3DS: one sync loop, one sha-index pusher, one outbox; the shared reporter `rep_*` in all four modes; a hub "À faire" list | Studio-only, new .3dsx | |
 | S6 | Combat effects: records, decisions and 3DS pull on the core | Studio-only | |
 
@@ -105,3 +106,15 @@ single process.
 
 The servers, the 3DS bridges and `items.py` stay out of the golden inputs, since no
 generator imports them. A merge that touches only them therefore skips the reconstruction.
+
+## S4a: the record core
+
+`studio/core.py` holds the shared record functions; the map, scene and sprite Studios call it:
+- `now`: the change time, local, to the second, with its UTC offset. The scene and sprite
+  Studios had no offset before.
+- `write_json`: a temporary file, then a rename, so a crash never leaves half a record. The
+  sprite records used to be written in place.
+- `event` and `stamp`: one line format `{at, studio, kind, …}` in each Studio's own log. The
+  web clients still poll their own Studio's stamp.
+
+The Effects Studio has no records of its own yet; S6 brings it onto the core.
