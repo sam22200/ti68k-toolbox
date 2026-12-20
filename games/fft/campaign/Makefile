@@ -132,6 +132,18 @@ scene-staging-test:                     # MS_FACE from the scene records (tools/
 	$(PY) -m unittest discover -s ../tools -p test_scene_staging.py
 test: scene-staging-test
 
+# THE OPENING'S OWN CHECKS (../opening `make check`; the user, 2026-12-20: "ajoute-le"): its
+# unit, visual and regression tests, 12 PC/TI pixel cases and 6 scene-player replays. Out of
+# every gate until then, it had rotted over several merges. Its inputs -- the five module
+# banks, the opening's banks and builds -- are made in run_checks' serial phase, so the
+# parallel phase never regenerates a bank another check reads.
+.PHONY: opening-check opening-inputs
+opening-inputs: $(CORE_BANKS)
+	$(MAKE) -C ../opening ti pc
+opening-check: opening-inputs
+	$(MAKE) -C ../opening check
+test: opening-check
+
 .PHONY: story-choices-check
 story-choices-check:
 	$(PY) -m unittest discover -s ../tools -p 'test_story_*.py'
