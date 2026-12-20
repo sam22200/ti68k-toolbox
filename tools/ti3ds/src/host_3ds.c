@@ -438,6 +438,8 @@ enum { P_NONE, P_PAIR, P_LOG, P_BUG, P_ANNOT, P_VERIFY, P_STUDIO, P_EFX, P_SPR, 
 static int panel;
 static void studio_draw_bottom(void);         /* the FFT map Studio (studio_3ds.inc) */
 static void studio_dictated(const char *t);
+static int rep_active(void);
+static void rep_dictated(const char *t);
 static void studio_open(void);
 static void studio_open_menu(void);
 static void efx_open(void);                     /* the FFT Effects Studio (studio_efx.inc) */
@@ -521,7 +523,7 @@ static const Cmd commands[] = {
 
 /* ================= bug reporter state ================= */
 static Bug bug;
-enum { REC_NONE, REC_NAME, REC_DESC, REC_NOTE, REC_STUDIO };
+enum { REC_NONE, REC_NAME, REC_DESC, REC_NOTE, REC_STUDIO, REC_REPORT };   /* REC_REPORT: studio_rep.inc */
 static int recording, prev_speed = 1;
 static u8 *micbuf;
 static const u32 micbuf_size = 0x30000;
@@ -834,7 +836,7 @@ static void job_poll(void)
         threadJoin(j->th, U64_MAX);
         threadFree(j->th);
         if (k == JOB_TRANSCRIBE) {
-            int here = dict_field == REC_STUDIO ? panel == P_STUDIO
+            int here = dict_field == REC_STUDIO ? panel == P_STUDIO : dict_field == REC_REPORT ? rep_active()
                      : dict_field == REC_NOTE ? panel == P_VERIFY && vsel >= 0 && !strcmp(dict_bug, vitems[vsel].id)
                                               : (panel == P_BUG || panel == P_ANNOT) && !strcmp(dict_bug, bug.id);
             if (!here) session_log("bug dictation dropped: its report was closed");
@@ -842,6 +844,7 @@ static void job_poll(void)
                 json_text(dict_text, t, sizeof t);
                 if (!t[0]) snprintf(bug_status, sizeof bug_status, "Rien de reconnu, réessaie");
                 else if (dict_field == REC_STUDIO) studio_dictated(t);
+                else if (dict_field == REC_REPORT) rep_dictated(t);
                 else {
                     char *f = dict_field == REC_NAME ? bug.title : dict_field == REC_NOTE ? vnote : bug.desc;
                     size_t cap = dict_field == REC_NAME ? sizeof bug.title : dict_field == REC_NOTE ? sizeof vnote : sizeof bug.desc;
@@ -1779,6 +1782,7 @@ static int fl_service(void)
 }
 
 #include "studio_3ds.inc"
+#include "studio_rep.inc"
 #include "studio_efx.inc"
 #include "studio_spr.inc"
 #include "studio_scn.inc"

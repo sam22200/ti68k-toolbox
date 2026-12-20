@@ -46,12 +46,16 @@ client's timeline rule, each distinct frame once (the console's FXA1 decoder tak
 most: 134 for the chapel); a text with the clock, the lines, the map decisions, the gates
 and the notes. Player: PS1 on the top screen beside the current line (speaker, text, TI
 same / different / absent), TI x2 below, a timeline of the lines and notes. A play / pause,
-L/R line by line, d-pad one sample, touch the bar to seek, X a typed note at this moment,
+L/R line by line, d-pad one sample, touch the bar to seek, X a report at this moment (the
+Studios' shared reporter, `tools/ti3ds/src/studio_rep.inc`: the bottom screen shows the TI or,
+reduced, the PS1 picture; a tap pins a point, a stroke outlines a zone; its kind -- mal placé,
+mauvaise pose, mauvais sprite, mauvais moment, texte, cadrage, autre -- then ✎ or the micro;
+the PC reads it with `studio/reports.py` into the note's `report`: kind, x, y, region),
 Y the scene's page: its map decisions (A approves, X refuses a proposal; approving a
 default makes it the user's), the dialogues' staging (left/right, then A) and the notes with Claude's replies. What the console writes
 (studio/scn/out/) becomes the user's own in the record, as on the web page; `sync-3ds`
 pushes the record again so the console shows the replies. Claude's QA without the command
-grid: `POST /studio?act=scn&scene=S&do=line+|line-|play|page|note:TEXT|approve:KEY|reject:KEY`
+grid: `POST /studio?act=scn&scene=S&do=line+|line-|play|page|note:TEXT|report|report:TEXT|approve:KEY|reject:KEY`
 (Azahar, a test gateway). On the console: the « Studios » command, then « Scènes ».
 
 Records `manifest/scenes/SSS.json` (`FFT_STUDIO_SCENE_1`, not committed while the scene is

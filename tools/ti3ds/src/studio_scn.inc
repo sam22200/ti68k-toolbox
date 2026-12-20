@@ -15,8 +15,9 @@
 
    List page (bottom): the scenes, d-pad / touch, A plays a filmed one, B leaves.
    Player: PS1 on the top screen beside the line, TI below (x2), one clock (the PS1 film's):
-   A play / pause, L/R the previous / next line, d-pad left/right one sample, X a note at this
-   moment (typed), Y the scene's page (map decisions, gates, notes), B back to the list.
+   A play / pause, L/R the previous / next line, d-pad left/right one sample, X a report at this
+   moment (studio_rep.inc: point or zone, kind, typed or dictated), Y the scene's page (map
+   decisions, gates, notes), B back to the list.
    Scene page: d-pad the decision, A approves it, X refuses it, B back to the player; on the
    dialogues' staging (normal, face to face) left/right picks one and A chooses it. */
 
@@ -272,6 +273,7 @@ static void scn_open(void)
 
 static void scn_close(void)
 {
+    if (rep_active()) rep_close();
     scn_unload();
     free(scn_idx); scn_idx = NULL; free(scn_timap); scn_timap = NULL; scn_ns = 0;
     session_set_speed(scn_prev_speed);
@@ -448,6 +450,7 @@ static void scn_draw_bottom(void)
 {
     int i;
     char t[96];
+    if (rep_active()) { rep_draw(); return; }
     if (scn_page == 2) { scn_draw_scene_page(); return; }
     if (scn_page == 1) {
         snprintf(t, sizeof t, "TI · %s", scn_rows[scn_sel].name);
@@ -497,9 +500,62 @@ static void scn_line_jump(int dir)
     else if (dir < 0) scn_seek(0);
 }
 
+/* ---- the shared reporter (studio_rep.inc): X on a moment, a point or a zone on PS1 or TI ---- */
+static const char *const scn_rep_kinds[] = { "mal placé", "mauvaise pose", "mauvais sprite", "mauvais moment",
+                                             "texte", "cadrage", "autre" };
+static const char *const scn_rep_ids[] = { "misplaced", "pose", "sprite", "timing", "text", "framing", "other" };
+static RepMode scn_rep = { SCN_DIR "/out", "", { "PS1", "TI" }, NULL, NULL, scn_rep_kinds, scn_rep_ids, 7, NULL };
+
+/* PS1 256x240 at 5/6 (213x200), TI 160x100 at x2 (320x200), both centred above the bar */
+static int scn_rep_draw(int side, int *x0, int *y0, int *w, int *h, int *num, int *den)
+{
+    int x, y;
+    if (side == 0) {
+        const u8 *fr;
+        int k;
+        if (!scn_ps.fr) return 0;
+        k = scn_k < scn_ps.n ? scn_k : scn_ps.n - 1;
+        fr = scn_ps.fr + (size_t)k * scn_ps.w * scn_ps.h;
+        *w = scn_ps.w; *h = scn_ps.h; *num = 5; *den = 6;
+        *x0 = (BOT_W - *w * 5 / 6) / 2; *y0 = 0;
+        for (y = 0; y < *h * 5 / 6 && y < REP_BAR; y++)
+            for (x = 0; x < *w * 5 / 6; x++) *at(*x0 + x, y) = scn_ps.pal[fr[(y * 6 / 5) * scn_ps.w + x * 6 / 5]];
+        return 1;
+    }
+    if (!scn_ti.fr || !scn_ti.n) return 0;
+    {
+        int f = scn_timap && scn_k < scn_ns ? scn_timap[scn_k] : scn_k;
+        *w = FX_W; *h = FX_H; *num = 2; *den = 1; *x0 = 0; *y0 = 1;
+        st_fx_blit(&scn_ti, f < scn_ti.n ? f : scn_ti.n - 1, 0, 0, FX_W, FX_H, 0, 1, 2);
+    }
+    return 1;
+}
+
+static void scn_rep_context(FILE *f)
+{
+    fprintf(f, ", \"t\": %d, \"line\": %d", scn_idx && scn_k < scn_ns ? scn_idx[scn_k] : -1, scn_line_at(scn_k));
+}
+
+static void scn_rep_sent(const char *text_, const char *kind)
+{
+    if (scn_nn < SCN_NOTES) {                   /* shown at once; the PC's push replaces it */
+        ScnNote *n = &scn_notes[scn_nn++];
+        memset(n, 0, sizeof *n); n->k = scn_k;
+        snprintf(n->side, sizeof n->side, "%s", rep_side == 2 ? "both" : rep_side ? "ti" : "ps1"); snprintf(n->state, sizeof n->state, "envoi");
+        snprintf(n->text, sizeof n->text, "[%s] %s", kind, text_);
+    }
+}
+
+static void scn_report(int side)
+{
+    snprintf(scn_rep.subject, sizeof scn_rep.subject, "\"scene\": \"%s\"", scn_rows[scn_sel].id);
+    scn_rep.draw = scn_rep_draw; scn_rep.context = scn_rep_context; scn_rep.sent = scn_rep_sent;
+    scn_play = 0;
+    rep_open(&scn_rep, side);
+}
 static void scn_keys(u32 down, u32 held)
 {
-    (void)held;
+    if (rep_active()) { rep_keys(down, held); return; }
     if (scn_page == 2) {
         if (down & KEY_B) { scn_page = 1; scn_dirty_top = 1; bot_dirty = 1; return; }
         if (down & (KEY_DDOWN | KEY_CPAD_DOWN)) { scn_dsel = scn_dsel + 1 < scn_nd ? scn_dsel + 1 : scn_dsel; scn_pick = -1; bot_dirty = 1; }
@@ -525,7 +581,7 @@ static void scn_keys(u32 down, u32 held)
         if (down & KEY_L) scn_line_jump(-1);
         if (down & (KEY_DRIGHT | KEY_CPAD_RIGHT)) { scn_play = 0; scn_seek(scn_k + 1); }
         if (down & (KEY_DLEFT | KEY_CPAD_LEFT)) { scn_play = 0; scn_seek(scn_k - 1); }
-        if (down & KEY_X) { scn_play = 0; scn_note(NULL); scn_dirty_top = 1; }
+        if (down & KEY_X) { scn_report(1); scn_dirty_top = 1; }
         if (down & KEY_Y) { scn_play = 0; scn_page = 2; scn_dsel = 0; bot_dirty = 1; }
         return;
     }
@@ -543,6 +599,7 @@ static void scn_keys(u32 down, u32 held)
 static void scn_touch(int x, int y, int down_edge)
 {
     int i;
+    if (rep_active()) { rep_touch(x, y, down_edge); return; }
     if (!down_edge) return;
     if (scn_page == 2) {
         int row = (y - 30 - font_small.line - 4) / 18;
@@ -561,7 +618,7 @@ static void scn_touch(int x, int y, int down_edge)
     else { scn_sel = i; scn_dirty_top = 1; bot_dirty = 1; }
 }
 
-/* POST /studio?act=scn[&scene=S][&do=close|line+|line-|play|page|note:TEXT|approve:KEY|reject:KEY|staging:V]: Claude's QA
+/* POST /studio?act=scn[&scene=S][&do=close|line+|line-|play|page|note:TEXT|report|report:TEXT|approve:KEY|reject:KEY|staging:V]: Claude's QA
    (Azahar), without the command grid */
 static int scn_api(const char *query, char *out, size_t n)
 {
@@ -578,6 +635,15 @@ static int scn_api(const char *query, char *out, size_t n)
         else if (!strcmp(d, "play")) scn_keys(KEY_A, 0);
         else if (!strcmp(d, "page")) { scn_page = 2; bot_dirty = 1; }
         else if (!strncmp(d, "note:", 5) && scn_page) scn_note(d + 5);
+        else if (!strcmp(d, "report") && scn_page) scn_report(1);      /* open only: the stylus in Azahar */
+        else if (!strncmp(d, "report:", 7) && scn_page) {   /* the open report as it is, else one on the TI picture */
+            const char *err;
+            int opened = !rep_active();
+            if (opened) scn_report(1);
+            err = rep_send(d + 7);
+            if (opened) rep_close();
+            if (err) { snprintf(out, n, "{\"ok\": false, \"error\": \"%s\"}", err); return 400; }
+        }
         else if (!strncmp(d, "approve:", 8) || !strncmp(d, "reject:", 7)) {
             const char *key = strchr(d, ':') + 1;
             for (i = 0; i < scn_nd; i++) if (!strcmp(scn_decs[i].key, key)) { scn_dsel = i; scn_decide(d[0] == 'a' ? "approved" : "rejected"); }

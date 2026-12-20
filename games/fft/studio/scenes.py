@@ -253,9 +253,10 @@ def set_state(sid, key, state, author='user'):
 SIDES = ('ps1', 'ti', 'both', 'map')
 
 
-def annotate(sid, text, t=None, side='both', author='user', x=None, y=None, line=None):
+def annotate(sid, text, t=None, side='both', author='user', x=None, y=None, line=None, report=None):
     """A note at moment t (a PS1 picture index of the timeline) on one side, or on the map
-    step (side 'map', x y on the chosen view)."""
+    step (side 'map', x y on the chosen view). report: the 3DS reporter's kind, point and
+    zone on the picture (studio/reports.py), kept whole."""
     if side not in SIDES:
         raise ValueError('side: one of %s' % (SIDES,))
     with _lock:
@@ -263,6 +264,8 @@ def annotate(sid, text, t=None, side='both', author='user', x=None, y=None, line
         n = 1 + max([a['id'] for a in rec['notes']] or [0])
         note = dict(id=n, t=t, side=side, x=x, y=y, line=line, text=text, author=author, at=now(),
                     state='open' if author == 'user' else 'answered', replies=[])
+        if report:
+            note['report'] = report
         rec['notes'].append(note)
         save(rec)
     event('note', scene=sid, id=n, side=side, t=t, author=author)

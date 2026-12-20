@@ -186,6 +186,22 @@ n = scenetds.sc.record('018')['notes'][-1]
 assert r.startswith('note #') and (n['t'], n['line'], n['author'], n['state']) == (129, 0, 'user', 'open')
 assert any(x.startswith('N\t%d\t13\tboth\topen\ttrop sombre' % n['id'])
            for x in scenetds.scene_text('018', idx, at_line).decode().splitlines())
+# the shared reporter (tools/ti3ds/src/studio_rep.inc -> studio/reports.py): kind, point, zone
+r = scenetds.apply({'type': 'note', 'kind': 'pose', 'scene': '018', 'side': 'ti', 'x': 40, 'y': 30,
+                    'region': [[30, 20], [50, 20], [50, 40]], 't': 129, 'line': 0, 'text': 'Algus  assis', 'from': '3ds'})
+n = scenetds.sc.record('018')['notes'][-1]
+assert (n['side'], n['text'], n['report']) == ('ti', 'Algus assis',
+       dict(kind='pose', x=40, y=30, region=[[30, 20], [50, 20], [50, 40]])), n
+for bad in (dict(kind='colour'), dict(region=[[1, 2], [3, 4]]), dict(text='  '), dict(side='left')):
+    o = dict({'type': 'note', 'kind': 'pose', 'scene': '018', 'side': 'ps1', 'x': 1, 'y': 1, 'text': 'x'}, **bad)
+    try:
+        scenetds.apply(o)
+        raise AssertionError('accepted %r' % bad)
+    except ValueError:
+        pass
+w = scenetds.reports.read({'type': 'note', 'kind': 'other', 'side': 'both', 'x': -1, 'y': -1, 'scene': '018',
+                           'region': [[0, 0], [1, 1], [2, 2]], 't': 5, 'text': 'tout'}, 'scenes', subject=('scene',))
+assert (w['x'], w['region'], w['context']) == (None, None, {'t': 5}), w   # no point: the zone is dropped
 scenetds.apply(dict(type='decision', scene='018', key='view', state='approved'))    # the default, chosen
 d = scenetds.sc.record('018')['decisions']['view']
 assert (d['state'], d['author']) == ('approved', 'user')

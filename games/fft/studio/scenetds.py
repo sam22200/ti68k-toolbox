@@ -32,6 +32,9 @@ HERE = Path(__file__).resolve().parent
 _spec = importlib.util.spec_from_file_location('scstudio', HERE / 'scenes.py')
 sc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(sc)
+_spec = importlib.util.spec_from_file_location('streports', HERE / 'reports.py')
+reports = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(reports)
 
 STEP = 10                         # one PS1 picture in ten (3 a second at 30): the scrub
 MAX_SAMPLES = 400                 # the console decodes the film whole: 400 x 61 KB
@@ -221,9 +224,12 @@ def apply(o):
     sid = '%03x' % int(o['scene'], 16)
     if o['type'] == 'note':
         t = o.get('t')
-        note = sc.annotate(sid, o['text'], t=int(t) if t not in (None, '', -1, '-1') else None,
-                           side=o.get('side') or 'both', author='user',
-                           line=int(o['line']) if o.get('line') not in (None, '', -1, '-1') else None)
+        rep = reports.read(dict(o, side=o.get('side') or 'both'), 'scenes', subject=('scene',))
+        note = sc.annotate(sid, rep['text'], t=int(t) if t not in (None, '', -1, '-1') else None,
+                           side=rep['side'], author='user',
+                           line=int(o['line']) if o.get('line') not in (None, '', -1, '-1') else None,
+                           report=dict(kind=rep['kind'], x=rep['x'], y=rep['y'], region=rep['region'])
+                           if 'kind' in o else None)
         return 'note #%d on %s' % (note['id'], sid)
     if o['type'] == 'decision' and o.get('value') is not None:     # a staging chosen on the console
         if o['key'] != 'staging':
