@@ -21,6 +21,7 @@ Studio's server. JSON in and out, PNG for pictures, stdlib only.
   POST /api/characters/KEY/shift           {pose, dx, dy}: the user's shift of a pose in its cell (S7)
   POST /api/characters/KEY/notes           {text, pose?, anim?}
   POST /api/characters/KEY/notes/ID        {text?, done?}
+  POST /api/characters/KEY/ask             {what: note|notes, note?}: a request to Claude
 """
 import json
 import re
@@ -114,6 +115,9 @@ class Handler(BaseHTTPRequestHandler):
         if m:
             ss.set_shift(m[1], b['pose'], b.get('dx', 0), b.get('dy', 0), by='user')
             return self.send(200, dict(ok=True))
+        m = re.fullmatch(r'/api/characters/(\w+)/ask', p)
+        if m:
+            return self.send(200, ss.ask(m[1], b['what'], b.get('note'), 'user'))
         m = re.fullmatch(r'/api/characters/(\w+)/(verdict|approve|notes)(?:/(\d+))?', p)
         if not m:
             return self.send(404, dict(error='no route'))

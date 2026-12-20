@@ -48,3 +48,42 @@ def events(path, tail=50):
     except FileNotFoundError:
         return []
     return [json.loads(x) for x in lines[-tail:]]
+
+
+# ---------------------------------------------------------------- notes and requests to Claude
+
+def author(n):
+    """Who wrote a note or a reply. Since S4b every Studio writes `author`; the sprite notes
+    written before it say `by`."""
+    return n.get('author') or n.get('by') or 'user'
+
+
+def next_state(who, state=None):
+    """A note after a reply: Claude's makes it 'answered' (the user's turn), the user's opens
+    it again (Claude's turn); an explicit state ('done') wins."""
+    return state or ('answered' if who != 'user' else 'open')
+
+
+def ask_add(asks, what, note, who):
+    """A button's request to Claude, added to a record's `asks` list (the last 30 kept).
+    The same request while one waits is that one. Returns (request, added)."""
+    same = next((x for x in asks if x['state'] == 'pending' and x['what'] == what and x.get('note') == note), None)
+    if same:
+        return same, False
+    x = dict(id=1 + max([y['id'] for y in asks] + [0]), what=what, note=note, author=who, at=now(),
+             state='pending')
+    asks.append(x)
+    del asks[:-30]
+    return x, True
+
+
+def ask_close(asks, what=None, note=None, ident=None, who='claude'):
+    """Close a record's waiting requests: by id, or every one of `what` (and `note`).
+    Returns how many closed."""
+    n = 0
+    for x in asks:
+        if x['state'] == 'pending' and (x['id'] == ident if ident is not None
+                                        else x['what'] == what and (note is None or x.get('note') == note)):
+            x.update(state='done', done_at=now(), done_by=who)
+            n += 1
+    return n

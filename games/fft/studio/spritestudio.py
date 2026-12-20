@@ -1018,7 +1018,7 @@ def annotate(key, text, pose=None, anim=None, by='user', report=None):
     with _lock:
         rec = record(key)
         nid = max([n['id'] for n in rec['notes']] + [0]) + 1
-        rec['notes'].append(dict(id=nid, pose=pose, anim=anim, text=text, by=by, at=now(),
+        rec['notes'].append(dict(id=nid, pose=pose, anim=anim, text=text, author=by, at=now(),
                                  state='open' if by == 'user' else 'answered', replies=[],
                                  **(dict(report=report) if report else {})))
         save(key, rec)
@@ -1036,11 +1036,58 @@ def reply(key, nid, text, by='claude', done=False):
         rec = record(key)
         n = next(n for n in rec['notes'] if n['id'] == int(nid))
         if text:
-            n['replies'].append(dict(text=text, by=by, at=now()))
-        n['state'] = 'done' if done else ('answered' if by == 'claude' else 'open')
+            n['replies'].append(dict(text=text, author=by, at=now()))
+        n['state'] = core.next_state(by, 'done' if done else None)
         save(key, rec)
-    event('reply', person=key, id=int(nid), by=by, text=text, state=n['state'])
+    event('reply', person=key, id=int(nid), author=by, text=text, state=n['state'])
+    if by != 'user' or done:
+        ask_done(key, 'note', int(nid), author=by)
+        if not any(x['state'] == 'open' for x in record(key)['notes']):
+            ask_done(key, 'notes', author=by)
     return n
+
+
+ASKS = ('note', 'notes')
+
+
+def ask(key, what, note=None, author='user'):
+    """A button's request to Claude (as the map Studio's, mapstudio.ask): 'note' (one note,
+    its id) or 'notes' (every open note of the person). It waits in the record's `asks` until
+    Claude answers (reply) or `ask_done`; `fft-studio asks --watch` lists it."""
+    if what not in ASKS:
+        raise ValueError('ask %r: one of %s' % (what, ', '.join(ASKS)))
+    key = person(key)['key']
+    note = int(note) if what == 'note' else None
+    with _lock:
+        rec = record(key)
+        if note is not None and not any(n['id'] == note for n in rec['notes']):
+            raise ValueError('no note #%d on %s' % (note, key))
+        x, added = core.ask_add(rec.setdefault('asks', []), what, note, author)
+        if added:
+            save(key, rec)
+    if added:
+        event('ask', person=key, id=x['id'], what=what, note=note, author=author)
+    return x
+
+
+def ask_done(key, what=None, note=None, ident=None, author='claude'):
+    with _lock:
+        rec = record(key)
+        n = core.ask_close(rec.get('asks', []), what, note, ident, author)
+        if n:
+            save(key, rec)
+    if n:
+        event('ask-done', person=key, what=what, note=note, id=ident, author=author)
+    return n
+
+
+def asks(pending=True):
+    """Every request to Claude over the sprite records: [(person, ask)], oldest first."""
+    out = []
+    for p in sorted(RECORDS.glob('*.json')) if RECORDS.exists() else ():
+        rec = json.loads(p.read_text())
+        out += [(rec['person'], x) for x in rec.get('asks', []) if not pending or x['state'] == 'pending']
+    return sorted(out, key=lambda r: r[1]['at'])
 
 
 def open_notes():
@@ -1179,7 +1226,7 @@ def character(key):
     plan = [q['pose'] for q in ps if (q['verdict'] or {}).get('value') != 'dropped']
     costumes = [dict(sheet=sheet(c), verdict=rec['costumes'].get(str(c), {}).get('verdict')) for c in p['costumes']]
     lk = look_of(p['key'])
-    return dict(person=p, sheet=sheet(i), anims=out_anims, poses=ps, ticks=TICKS, notes=rec['notes'],
+    return dict(person=p, sheet=sheet(i), anims=out_anims, poses=ps, ticks=TICKS, notes=rec['notes'], asks=rec.get('asks', []),
                 look=lk, look_record=rec.get('look'), look_id=look_id(lk),
                 box=bbox(i, [q['pose'] for q in ps]),
                 costumes=costumes, scene_studio=bool(SCENE_STUDIO),

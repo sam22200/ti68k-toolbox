@@ -176,8 +176,14 @@ def test_verdicts():
     v = ss.record('ramza')['poses']['84']['verdict']
     assert v['value'] == 'kept' and v['state'] == 'approved'
     nid = ss.annotate('ramza', 'trop proche de 85 ?', pose='84')
+    assert ss.record('ramza')['notes'][0]['author'] == 'user'
+    ss.ask('ramza', 'note', nid)
+    ss.ask('ramza', 'notes')
+    assert [(k, x['what']) for k, x in ss.asks()] == [('ramza', 'note'), ('ramza', 'notes')]
     ss.reply('ramza', nid, 'Oui : 14 px.')
     assert ss.record('ramza')['notes'][0]['state'] == 'answered'
+    assert ss.record('ramza')['notes'][0]['replies'][0]['author'] == 'claude'
+    assert not ss.asks()        # Claude's reply closed both
     assert not ss.open_notes()
     rec = ss.record('ramza')
     assert rec['disc'] and rec['converter'] and rec['schema'] == ss.SCHEMA

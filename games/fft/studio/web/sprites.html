@@ -311,6 +311,7 @@ function selectPose(p) { S.pose = p; drawDetail(); document.querySelectorAll('.p
 function drawDetail() {
   const ch = S.ch, q = S.byPose[S.pose];
   const notes = ch.notes.filter(n => q ? n.pose === q.pose : true).slice().reverse();
+  const asked = (what, note) => (ch.asks || []).find(x => x.state === 'pending' && x.what === what && (note == null || x.note === note));
   const head = q ? `<h3>Pose ${q.pose}</h3>
     <div class="small">${category(q)} · ${q.bytes ? q.bytes + ' octets (LZSA1 mesuré)' : 'pas de frame TI'}${q.native30 ? ' · native30 (déjà livrée)' : ''}</div>
     ${q.warn ? `<div class="small err">${esc(q.warn)}</div>` : ''}
@@ -332,8 +333,11 @@ function drawDetail() {
     <div style="margin-top:8px"><textarea id="nt" rows="2" style="width:100%" placeholder="Note ${q ? 'sur la pose ' + q.pose : 'sur le personnage'}…"></textarea>
     <button id="nadd">Ajouter la note</button> ${q ? '<button id="nall">Voir toutes les notes</button>' : ''}</div>
     ${notes.map(n => `<div class="note"><span class="small dim">#${n.id} ${n.pose ? 'pose ' + n.pose : n.anim ? 'anim ' + n.anim : 'personnage'} · ${esc(n.state)}</span><br>${esc(n.text)}
-      ${n.replies.map(r => `<div class="r small">${r.by === 'claude' ? 'Claude' : 'Vous'} : ${esc(r.text)}</div>`).join('')}
-      ${n.state !== 'done' ? `<button class="small" data-done="${n.id}">clore</button>` : ''}</div>`).join('')}`;
+      ${n.replies.map(r => `<div class="r small">${(r.author || r.by) === 'claude' ? 'Claude' : 'Vous'} : ${esc(r.text)}</div>`).join('')}
+      ${n.state !== 'done' ? `<button class="small" data-done="${n.id}">clore</button>` : ''}
+      ${n.state === 'open' ? (asked('note', n.id) || asked('notes') ? '<span class="small">⏳ demandée à Claude</span>' : `<button class="small" data-ask="${n.id}" title="Demande à la session Claude ouverte de traiter cette note (sur ton forfait)">🤖 Claude</button>`) : ''}</div>`).join('')}
+    ${ch.notes.some(n => n.state === 'open') ? (asked('notes') ? '<div class="small">⏳ Toutes les notes demandées à Claude</div>'
+      : `<button id="askall" class="small" title="Demande à la session Claude ouverte de traiter toutes les notes ouvertes du personnage (sur ton forfait)">🤖 Toutes les notes à Claude (${ch.notes.filter(n => n.state === 'open').length})</button>`) : ''}`;
   $('#nadd').onclick = async () => { const t = $('#nt').value.trim(); if (!t) return;
     await api(`api/characters/${S.key}/notes`, {text: t, pose: q ? q.pose : null, anim: q ? null : S.anim}); open(S.key); };
   if ($('#nall')) $('#nall').onclick = () => { S.pose = null; drawDetail(); };
@@ -344,6 +348,8 @@ function drawDetail() {
     try { await api(`api/characters/${S.key}/shift`, {pose: q.pose, dx: to[0], dy: to[1]}); } catch (err) { alert(err); }
     await open(S.key); selectPose(q.pose); });
   document.querySelectorAll('[data-done]').forEach(e => e.onclick = async () => { await api(`api/characters/${S.key}/notes/${e.dataset.done}`, {done: true}); open(S.key); });
+  document.querySelectorAll('[data-ask]').forEach(e => e.onclick = async () => { await api(`api/characters/${S.key}/ask`, {what: 'note', note: +e.dataset.ask}); open(S.key); });
+  if ($('#askall')) $('#askall').onclick = async () => { await api(`api/characters/${S.key}/ask`, {what: 'notes'}); open(S.key); };
   document.querySelectorAll('[data-sel]').forEach(e => e.onclick = ev => { ev.preventDefault(); selectPose(e.dataset.sel); });
   document.querySelectorAll('[data-an]').forEach(e => e.onclick = ev => { ev.preventDefault(); S.anim = e.dataset.an;
     const a = S.ch.anims.find(x => x.key === S.anim); if (a) S.tab = a.actions.length || !a.scenes.length ? 'combat' : 'scene'; render(); });

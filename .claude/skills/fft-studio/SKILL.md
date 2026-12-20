@@ -61,7 +61,8 @@ while it waits is one); the clients show « ⏳ demandée à Claude » / « ● 
 (`asks.txt`). Nothing runs by itself: a Claude Code session the user left open watches
 
 ```sh
-fft-studio asks --watch     # under Monitor (timeout max, re-armed): a line per new request
+fft-studio asks --watch     # under Monitor (timeout max, re-armed): a line per new request,
+                            # maps, scenes (`ASK scènes 003 …`) and sprites (`ASK sprites ramza …`)
 fft-studio asks [--all]     # what waits; --done MAP ID closes one by hand
 ```
 

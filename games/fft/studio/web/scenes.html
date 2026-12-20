@@ -234,15 +234,22 @@ function noteHtml(n, withJump) {
   return `<div class="n ${n.state}"><span class="tag ${n.state}">${n.state}</span><span class="tag">${n.side}</span>${n.report ? `<span class="tag">${esc(REPORT_KINDS[n.report.kind] || n.report.kind)}${n.report.region ? ' · zone' : n.report.x !== null ? ' · point ' + n.report.x + ',' + n.report.y : ''}</span>` : ''}<span class="dim">#${n.id} · ${where}</span>
     ${withJump && n.t !== null ? `<button data-go="${n.t}">aller</button>` : ''}
     <div>${esc(n.text)}</div>${n.replies.map(r => `<div class="r"><b>${esc(r.author)}</b> : ${esc(r.text)}</div>`).join('')}
-    <div style="margin-top:4px"><input data-rep="${n.id}" placeholder="répondre…" style="width:60%"> ${n.state !== 'done' ? `<button data-done="${n.id}">Fait</button>` : `<button data-open="${n.id}">Rouvrir</button>`}</div></div>`;
+    <div style="margin-top:4px"><input data-rep="${n.id}" placeholder="répondre…" style="width:60%"> ${n.state !== 'done' ? `<button data-done="${n.id}">Fait</button>` : `<button data-open="${n.id}">Rouvrir</button>`}
+      ${n.state === 'open' ? (asked('note', n.id) || asked('notes') ? '<span class="tag">⏳ demandée à Claude</span>' : `<button data-ask="${n.id}" title="Demande à la session Claude ouverte de traiter cette note (sur ton forfait)">🤖 Claude</button>`) : ''}</div></div>`;
 }
+// a request to the open Claude Code session (studio STUDIO_CORE.md S4b, as the map Studio's buttons)
+const asked = (what, note) => (D.record.asks || []).find(x => x.state === 'pending' && x.what === what && (note == null || x.note === note));
 function renderNotes() {
   const ns = [...D.record.notes].sort((a, b) => (a.t ?? -1) - (b.t ?? -1));
   $('#playnotes').innerHTML = ns.map(n => noteHtml(n, true)).join('') || '<p class="dim">Aucune note.</p>';
-  $('#allnotes').innerHTML = ns.map(n => noteHtml(n, true)).join('') || '<p class="dim">Aucune note sur cette scène.</p>';
-  const open = ns.filter(n => n.state === 'open').length; document.querySelector('[data-tab=notes]').textContent = `Notes (${ns.length}${open ? ', ' + open + ' ouverte(s)' : ''})`;
+  const open = ns.filter(n => n.state === 'open').length;
+  $('#allnotes').innerHTML = (open ? (asked('notes') ? '<p><span class="tag">⏳ Toutes les notes demandées à Claude</span></p>'
+      : `<p><button id="askall" title="Demande à la session Claude ouverte de traiter toutes les notes ouvertes de cette scène (sur ton forfait)">🤖 Toutes les notes à Claude (${open})</button></p>`) : '')
+    + (ns.map(n => noteHtml(n, true)).join('') || '<p class="dim">Aucune note sur cette scène.</p>'); document.querySelector('[data-tab=notes]').textContent = `Notes (${ns.length}${open ? ', ' + open + ' ouverte(s)' : ''})`;
   document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { tab('play'); seek(+b.dataset.go); });
   document.querySelectorAll('[data-done]').forEach(b => b.onclick = () => api(`api/scenes/${S}/notes/${b.dataset.done}`, {state:'done'}).then(load));
+  document.querySelectorAll('[data-ask]').forEach(b => b.onclick = () => api(`api/scenes/${S}/ask`, {what:'note', note:+b.dataset.ask}).then(load));
+  if ($('#askall')) $('#askall').onclick = () => api(`api/scenes/${S}/ask`, {what:'notes'}).then(load);
   document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => api(`api/scenes/${S}/notes/${b.dataset.open}`, {state:'open'}).then(load));
   document.querySelectorAll('[data-rep]').forEach(inp => inp.onkeydown = e => { if (e.key === 'Enter' && inp.value.trim()) api(`api/scenes/${S}/notes/${inp.dataset.rep}`, {text:inp.value.trim()}).then(load); });
 }

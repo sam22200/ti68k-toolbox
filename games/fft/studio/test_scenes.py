@@ -50,7 +50,11 @@ except ValueError:
 # notes: the user's open, Claude's reply answers, done closes
 n = sc.annotate('001', 'trop sombre', t=120, side='ti')
 assert n['state'] == 'open' and sc.open_notes('001')[0]['id'] == n['id']
+x = sc.ask('001', 'note', n['id'])
+assert sc.ask('001', 'note', n['id']) == x and sc.ask('001', 'notes')['id'] == x['id'] + 1   # the same twice is one
+assert [s for s, _ in sc.asks()] == ['001', '001']
 assert sc.reply('001', n['id'], 'Fait.')['state'] == 'answered'
+assert not sc.asks()            # Claude's reply closes the note's request, and 'notes' (none open)
 assert sc.reply('001', n['id'], '', author='user', state='done')['state'] == 'done'
 assert not sc.open_notes('001')
 
