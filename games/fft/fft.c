@@ -1381,9 +1381,8 @@ u16 mod_entry(u8 op,u8 a)
         st.formula.target=W->preview_target;if(op==4)W->nature_pending|=16;return 0;}
     if(op==5)return strike_target();
     if(op==6)return direct_target(st.formula.actor,st.formula.target);
-    if(op==7){u8 who=st.formula.actor,t=st.formula.target;W->direct_from=255;
-        if(skill_direct(who,t,st.formula.ability)){W->direct_hit=direct_target(who,t);W->direct_from=who;W->direct_to=t;}
-        return 0;}
+    if(op==7){u8 who=st.formula.actor,t=st.formula.target,r=skill_target(who,t,st.formula.ability);
+        W->direct_from=r==254?255:who;W->direct_to=t;W->direct_hit=r;return 0;}
     if(op==2){u8 who=st.formula.actor,t=st.formula.target,w=hand_weapon(&st.unit[who],0);
         if(w>=128)w=0;return cj_weapon(common,w)[1]&192?melee_target(who,t)!=255:
             (cj_weapon(common,w)[1]&16?arc_target(who,t)!=255:direct_target(who,t)!=255);}
