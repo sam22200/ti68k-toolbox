@@ -2085,6 +2085,7 @@ int main(void)
             memcpy(fb, studio_top, sizeof studio_top);
         } else if (panel == P_SPR) {
             if (spr_dirty_top) { spr_draw_top(); spr_dirty_top = 0; }
+            memcpy(fb, studio_top, sizeof studio_top);
         } else if (panel == P_SCN) {
             if (scn_dirty_top) { scn_draw_top(); scn_dirty_top = 0; }
             memcpy(fb, studio_top, sizeof studio_top);
