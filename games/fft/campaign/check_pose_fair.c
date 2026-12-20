@@ -6,7 +6,8 @@
 // changes every 3 to 5 frames (idle_seq), so the far and cropped units waited up to 15 s.
 // Now its odd frames go round the units (fft.c, "THE ANIMATION GOES WHERE THE PLAYER LOOKS").
 // Two AI-played battles; after every frame, each unit on screen standing idle (no fixed
-// pose; not of the turn or the action, always animated; not a monster) counts the frames
+// pose; not of the turn or the action, always animated; not a monster; not held still by
+// Stop, Petrify or Defend, unit_still) counts the frames
 // since the pose it was drawn with last changed (dbg_unit_key: its cached rows' Cover.bd,
 // or the decoded pose for a unit composed on every frame: cropped by the left edge, in
 // water). None may wait longer than POSE_WAIT_MAX frames (about 2 s).
@@ -44,7 +45,7 @@ static void fair_play(u16 scenario, const char *bname, unsigned frames)
         if (!battle || st.end || st.mode == M_END) continue;
         for (i = 0; i < NUNIT; i++) {
             u16 bd;
-            if (!(dbg_unit_vis & (1UL << i)) || !(dbg_unit_drawn & (1UL << i)) || unit_pose(i) || DC_OBJ(st.unit[i].dc) || POSE_NOW(i) || unit_monster(&st.unit[i])
+            if (!(dbg_unit_vis & (1UL << i)) || !(dbg_unit_drawn & (1UL << i)) || unit_pose(i) || unit_still(&st.unit[i]) || DC_OBJ(st.unit[i].dc) || POSE_NOW(i) || unit_monster(&st.unit[i])
                 || dbg_frame_excused) { last[i] = 0xFFFF; wait[i] = 0; continue; }
             bd = dbg_unit_key[i];
             if (bd != last[i]) { last[i] = bd; wait[i] = 0; continue; }

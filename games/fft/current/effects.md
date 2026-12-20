@@ -235,6 +235,13 @@ original-function oracle for 0x4E and its area/line shapes.
   on the surface; 77
   "straight rain" is the core's
   `rain.inc` (24 drops, 6k asm); 74 was removed (2026-12-15).
+- **The map's, not the view's** (2026-12-19, 3DS a240b666 and 2bfbc13d): the bank reeds 55b
+  are the `most` bank tiles of lowest hash over the whole map (`fx_reeds`, `reed_tile`), so a
+  turned camera keeps the clumps on the banks two views share and no view holds more than
+  `most`; the cloud shadow 63 crosses the map in scene space along its middle (the camera
+  pans past it), each row cut to the ground diamond lifted to the centre tile, so none falls
+  on the void. `surface-fx-test` checks both (the old code: 12 tiles changed, 48k shadow
+  pixels moving with the camera).
 - **Checks**: `fx-pan-test` (~22 s: every effect alone and every drawn set draws on every
   panning frame of Gariland's board), `surface-fx-test` (~20 s), `fxpick-test` (C = Python, 32,400 cases),
   `fx-limits-check` (Finath, 13 units), `fx-limits-bench`, `fx-costs-check` (every effect's

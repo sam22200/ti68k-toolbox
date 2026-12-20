@@ -119,9 +119,31 @@ static void whole_battle(void)
            frame,turns,actions,st.end);
 }
 
+// 3DS 1ceac30c: [MODE] (the 3DS's Select) during automated turns lets them run on, and the
+// next automated turn of a player's unit opens Auto-battle before it thinks: keep or leave
+// the automation.
+static void ask_next_turn(void)
+{
+    u8 n=0;
+    sw_init(10); choose(2);
+    while(st.unit[st.act].team==TEAM_PLAYER){turn_end(0,0);assert(++n<40);}
+    step(K_MODE); assert(st.auto_ask && st.ai && st.auto_units);
+    do { turn_end(0,0); assert(++n<80); } while(st.unit[st.act].team!=TEAM_PLAYER);
+    for(n=0;st.mode!=M_AUTO && n<60;n++) step(0);                     // asks once the camera settles
+    assert(st.mode==M_AUTO && !st.ai && st.sub==1 && !st.auto_ask && st.auto_units);
+    press(K_ENTER); assert(st.ai && st.mode==M_BROWSE && st.auto_units);        // This unit: on
+    n=0; while(st.unit[st.act].team==TEAM_PLAYER){turn_end(0,0);assert(++n<40);}
+    step(K_MODE);
+    n=0; do { turn_end(0,0); assert(++n<40); } while(st.unit[st.act].team!=TEAM_PLAYER);
+    for(n=0;st.mode!=M_AUTO && n<60;n++) step(0);
+    assert(st.mode==M_AUTO); press(K_UP); press(K_ENTER);                       // Manual
+    assert(!st.ai && !st.auto_units && st.mode==M_MENU);
+    puts("auto: [MODE] asks at the next automated turn passed");
+}
+
 int main(int argc,char **argv)
 {
-    selectors(); stop_walk(); stop_attack(); stop_pickup(); whole_battle();
+    selectors(); ask_next_turn(); stop_walk(); stop_attack(); stop_pickup(); whole_battle();
     if(argc>1) {
         sw_init(10); st.menu=MN_AUTO; press(K_ENTER); for(unsigned i=0;i<12;i++) step(0);
         assert(!sw_write_png(argv[1],1));

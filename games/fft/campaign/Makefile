@@ -381,6 +381,22 @@ fx-navbuf-test: probe-ship | fxdata
 	cd x/qa/fxdata && $(RUN_LOCK) ../fx-navbuf
 test: fx-navbuf-test
 
+.PHONY: still-pose-test
+# STOP, PETRIFY AND DEFEND HOLD A STILL FRAME (FFT's STAND / DEFEND animations): a stopped
+# unit kept walking in place, a defending one kept breathing (3DS 9482dc53, 60fd6457).
+still-pose-test: probe-ship | fxdata
+	$(call probe_cc,ship,x/qa/still-pose,check_still_pose.c)
+	cd x/qa/fxdata && $(RUN_LOCK) ../still-pose
+test: still-pose-test
+
+.PHONY: order-browse-test
+# THE TURN WINDOW'S PAGE WHOLE ON EACH [down], AND THE MAP BROWSED ON ONE'S OWN TURN SHOWS THE
+# CURSOR'S PLATE, NOT THE ACTING UNIT'S (3DS 9e8fdc34, f92ca831).
+order-browse-test: probe-ship | fxdata
+	$(call probe_cc,ship,x/qa/order-browse,check_order_browse.c)
+	cd x/qa/fxdata && $(RUN_LOCK) ../order-browse
+test: order-browse-test
+
 .PHONY: battle-keys-test
 # The battle's keys as README.md's Controls table states them (QA.md B12).
 battle-keys-test: probe-keep | fxdata

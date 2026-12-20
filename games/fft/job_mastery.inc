@@ -26,7 +26,7 @@ static void jm_more(s16 top, u8 shown, u8 first, u8 n)
 {
     u8 i;
     if (first) for (i = 0; i < 3; i++)
-        draw_rect((s16)(153 + i), (s16)(top + 3 - i), (s16)(1 + 2 * i), 1, C_BLACK);
+        draw_rect((s16)(155 - i), (s16)(top + 1 + i), (s16)(1 + 2 * i), 1, C_BLACK);   // apex up, on x 155
     if (first + shown < n) for (i = 0; i < 3; i++)
         draw_rect((s16)(153 + i), (s16)(top + (shown - 1) * JM_LIST_H + 2 + i), (s16)(5 - 2 * i), 1, C_BLACK);
 }

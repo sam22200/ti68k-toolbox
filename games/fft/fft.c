@@ -4282,6 +4282,20 @@ static u8 ai_ability_go(u8 a, s16 *work)
     return 1;
 }
 
+// [MODE] pressed during the automation (update): the next automated turn of a player's unit
+// opens Auto-battle's menu (Manual / This unit / All allies) before it thinks, its first
+// thought being the cold setup's (MOD_AI_SETUP 0 on the TI)
+static u8 ai_asks(u8 a)
+{
+    if (!st.auto_ask || st.acted || st.moved || st.unit[a].team != TEAM_PLAYER
+#ifdef FFT_CHAPTER
+        || st.unit[a].status_flags & STATUS_NO_CONTROL
+#endif
+       ) return 0;
+    st.auto_ask = 0; st.ai = AI_OFF; st.sub = 1; st.mode = M_AUTO;
+    return 1;
+}
+
 // the setup of unit a's decision (acted: it has acted, no ability left), in two frames: its
 // abilities, the tiles it can stop on and their danger, the focus; then the steps from the focus
 // and the tiles to act from and to fall back to
@@ -4509,6 +4523,7 @@ static u8 ai_think(void)
 #ifdef FFT_CHAPTER
         if(!movement_poll(a))return 0;
 #endif
+        if (ai_asks(a)) return 0;
         ai_setup(a, st.acted);
         W->ai_k = 1;
     } else if (W->ai_k == 1) {                      // the steps from the focus
@@ -4613,7 +4628,7 @@ u16 mod_entry(u8 op,u8 a)
 #endif
     a=st.act;
     if(op==5){ai_choose(a);return 0;}
-    if(!op){ai_setup(a,st.acted);W->ai_k=1;}
+    if(!op){if(ai_asks(a))return 0;ai_setup(a,st.acted);W->ai_k=1;}
     else {ai_setup2(a,st.acted);W->ai_k=3;W->ai_a=0;W->ai_self=W->ai_retreat;}
     return 0;
 }
@@ -5339,6 +5354,7 @@ typedef char PoseRingsBox[offsetof(PoseRings,due)==8&&offsetof(PoseRings,nb)==10
     &&offsetof(PoseRings,ly)==14&&offsetof(PoseRings,tick)==16&&offsetof(PoseRings,cc)==17
     &&offsetof(PoseRings,rr)==18&&offsetof(PoseRings,tries)==19?1:-1];  // the asm's offsets
 typedef char PoseRingsModes[M_WALK==2&&M_ACT==7?1:-1];   // the asm's #2, #7
+typedef char PoseRingsStill[ST_DEFEND==1&&offsetof(CoreStatus,inflicted)==0&&offsetof(CoreStatus,innate)==5?1:-1];   // the asm's btst #0, +1/+3 and +6/+8 (unit_still)
 typedef char PoseRingsCover[offsetof(Cover,bvalid)==70&&offsetof(Cover,bd)==66&&sizeof(Cover)==328
     &&sizeof(Unit)==116?1:-1];          // the asm's offsets and strides
 #define PR_S2(x) #x
@@ -5532,13 +5548,25 @@ static void __attribute__((noinline)) actor_animate(const u8 *visible,const Feet
         "\tcmp.w\t0(%%a5,%%d2.w),%%d5\n"
         "\tjbeq\t33f\n"
         "\tbset\t%%d6,%%d1\n"                        /* a new pose: its composition */
-        "33:\taddq.b\t#1,%%d6\n"
-        "\tand.b\t#15,%%d6\n"
-        "\ttst.w\t%%d1\n"
-        "\tjbne\t34f\n"
-        "\taddq.b\t#1,19(%%a3)\n"                     /* none: the same unit again, 4 at most */
+        "33:\ttst.w\t%%d1\n"
+        "\tjbne\t35f\n"
+        "\tmove.w\t%%d6,%%d2\n"                      /* none: a unit held still (unit_still) */
+        "\tmulu.w\t#116,%%d2\n"                     /* is passed at once: its Unit, k * 116 */
+        "\tlea\t0(%%a2,%%d2.l),%%a0\n"
+        "\tbtst\t#0,%c[ust](%%a0)\n"               /* Defend */
+        "\tjbne\t35f\n"
+        "\tmove.b\t%c[sts]+3(%%a0),%%d2\n"            /* Stop */
+        "\tor.b\t%c[sts]+8(%%a0),%%d2\n"
+        "\tbtst\t#1,%%d2\n"
+        "\tjbne\t35f\n"
+        "\tmove.b\t%c[sts]+1(%%a0),%%d2\n"            /* Petrify */
+        "\tor.b\t%c[sts]+6(%%a0),%%d2\n"
+        "\tjbmi\t35f\n"
+        "\taddq.b\t#1,19(%%a3)\n"                     /* else the same unit again, 4 at most */
         "\tcmp.b\t#3,19(%%a3)\n"
         "\tjbls\t40f\n"
+        "35:\taddq.b\t#1,%%d6\n"
+        "\tand.b\t#15,%%d6\n"
         "34:\tmove.b\t%%d6,18(%%a3)\n"
         "\tclr.b\t19(%%a3)\n"
         "\ttst.w\t%%d1\n"
@@ -5576,7 +5604,9 @@ static void __attribute__((noinline)) actor_animate(const u8 *visible,const Feet
           [cur] "i"(offsetof(State,cursor_cell)),
           [cell0] "i"(offsetof(State,unit)+offsetof(Unit,cell)),
           [left] "i"(offsetof(Work,left)), [bud] "i"(offsetof(Work,actor_budget)),
-          [cov] "i"(offsetof(Work,cover)), [akey] "i"(offsetof(Work,actor_key))
+          [cov] "i"(offsetof(Work,cover)), [akey] "i"(offsetof(Work,actor_key)),
+          [ust] "i"(offsetof(State,unit)+offsetof(Unit,status)),
+          [sts] "i"(offsetof(State,unit)+offsetof(Unit,statuses))
         : "d1", "d2", "d3", "d4", "d5", "d6", "d7", "a4", "a5", "memory", "cc");
 }
 #else
@@ -5649,6 +5679,9 @@ static void __attribute__((noinline)) actor_animate(const u8 *visible,const Feet
     // unused, and the even frames' always to the nearest: far and cropped units waited up to
     // 15 s for a new pose (bug 89dc10ddad38cf75). A unit that got none is tried again, four
     // odd frames at most: the budget went to a forced unit, or its idle pose had not changed.
+    // A unit held still (unit_still: Stop, Petrify, Defend) is not tried again: its pose
+    // cannot change, and four tries each for a few defenders kept the others waiting past
+    // 2 s (pose-fair-test, 3DS 9482dc53).
     b=0;
     if(st.tick&1){
         u16 m=rp.m[1]|rp.m[2]|rp.m[3];
@@ -5659,7 +5692,7 @@ static void __attribute__((noinline)) actor_animate(const u8 *visible,const Feet
             actor_show(visible,k);
             c=&W->cover[k];
             if(c->bvalid&&RD16(&c->bd,0)!=W->actor_key[k])b=(u16)(1U<<k);
-            if(b||++rp.tries>3){rp.rr=(u8)((k+1)&15);rp.tries=0;}
+            if(b||unit_still(&st.unit[k])||++rp.tries>3){rp.rr=(u8)((k+1)&15);rp.tries=0;}
         }
     }
     pose_go=forced|(b?b:pose_pick(&rp));
@@ -5762,6 +5795,14 @@ static const u8 *unit_frame(u8 rot, u8 i)
     if (armed) return wgfx + (u32)(u16)(un->gfx * 16 + (dir >> 1) * 8 + (dir & 1) * 4 + armed - 1) * UNIT_FB;
 #endif
     k = unit_pose(i);
+    // A still frame under Stop, Petrify and Defending (unit_still): neither the source's
+    // STAND nor its DEFEND frame is in the bank, so the idle's middle frame (SHP 11 / 16) is
+    // held (3DS 9482dc53, 60fd6457).
+#ifdef FFT_CHAPTER
+    if (unit_still(un)) t = 0;
+#else
+    if (un->status & ST_DEFEND) t = 0;
+#endif
     if (k) k += dir & 1;                              // a pose: front, back
     else {
         k = st.mode == M_WALK && i == st.sel ? walk_seq[t & 15] : idle_seq[t & 31];
@@ -7482,7 +7523,7 @@ static void ai_step(void)
         if (W->frz || ++W->frz_n > 40) {        // (40 frames at most for the camera)
             u8 done = 0, n = 0;                 // a few steps a frame: a step is small (Gariland,
             ZB(9);                              // Delita: 41 steps in 1.4 s, the CPU half idle)
-            while (n++ < AI_THINK_STEPS && !(done = ai_think())) ;
+            while (n++ < AI_THINK_STEPS && st.ai == AI_THINK && !(done = ai_think())) ;   // (ai_asks)
             ZE(9);
             if (done) st.ai = AI_GO;            // (this frame keeps the picture)
         }
@@ -7588,8 +7629,12 @@ static u8 update(u8 fast)
     u8 mode0 = st.mode;
     if (!views[st.rot]) st.rot = view_next(1);  // a battle or a script starting on a view not shipped
     if (!W || !ugfx || !wgfx || !igfx || !views[st.rot]) return !input_pressed(K_ESC);
-    if (!fast && st.ai && st.mode!=M_END && (st.auto_units || st.ai_all) && input_pressed(K_ESC | K_B)) {
-        auto_control(0); return 1;                 // consume cancellation, including during animation
+    if (!fast && st.ai && st.mode!=M_END && (st.auto_units || st.ai_all)) {
+        if (input_pressed(K_ESC | K_B)) { auto_control(0); return 1; }   // consume cancellation,
+                                                                          // including during animation
+        // [MODE]: let the automation run on, but ask at the next automated turn of a player's
+        // unit whether to keep it (ai_asks; 3DS 1ceac30c)
+        if (input_pressed(K_MODE)) { st.auto_ask = 1; return 1; }
     }
     {                                           // the units stay animated while an AI thinks
 #ifdef FFT_CHAPTER
@@ -8472,12 +8517,15 @@ static void draw_hud(void)
 #endif
                                                ), parts;
     u16 k[3];
-    u8 pre = st.mode == M_WALK && !st.ai, ahead = 0;   // the menu after the walk made during it
+    u8 pre = st.mode == M_WALK && !st.ai, ahead = 0, whole;   // the menu after the walk made during it
     u16 forecast_key;
     o = unit_at_cell(CURSOR_CELL);
     pk[0] = hidden ? 0 : st.mode == M_ACT ? st.atk + 1 : st.act + 1;
     pk[1] = hidden ? 0 : st.mode == M_ACT ? (st.tgt != st.atk ? st.tgt + 1 : 0)
         : o && o - 1 != st.act && (st.mode == M_AIM || st.mode==M_CAST_RANGE || st.mode == M_BROWSE || st.mode==M_CLOCK || st.mode == M_TARGET) ? o : 0;
+    // The player looking around the map on their own turn: the acting unit's plate goes, the
+    // plate of the unit under the cursor (itself included) stays (3DS f92ca831).
+    if (st.mode == M_BROWSE && !st.ai) { pk[1] = hidden ? 0 : o; pk[0] = 0; }
     k[0] = st.mode == M_MENU || st.mode == M_AUTO || st.mode == M_ACTS || st.mode == M_SKILLS
         || st.mode == M_PICK || st.mode == M_ORDER || st.mode == M_QUIT ? st.mode : 0;
 #ifdef FFT_CHAPTER
@@ -8524,7 +8572,11 @@ static void draw_hud(void)
         while (panel_part(pk)) W->left -= HUD_K;
     }
     hud_busy = 1;                              // unless the loop below finds nothing left to make
-    for (parts = W->hud_wait ? 1 : 0; parts == 0 || W->left >= HUD_K; parts++) {
+    // The player's Turn window (turn_order.inc, turn_page): every page made whole in its
+    // frame whatever the budget -- a part a frame showed each step past the sixth row 6 to 21
+    // frames late (3DS 9e8fdc34).
+    whole = k[0] == M_ORDER && !st.ai;
+    for (parts = W->hud_wait ? 1 : 0; parts == 0 || W->left >= HUD_K || whole; parts++) {
         u8 win = k[0] && (k[0] != W->win_k[0] || k[1] != W->win_k[1] || k[2] != W->win_k[2] || W->win_n < W->win_m);
         if (win && (!pre || ahead)) {              // a menu first; one made ahead after the panels
             if (k[0] != W->win_k[0] || k[1] != W->win_k[1] || k[2] != W->win_k[2]) {
@@ -8532,7 +8584,7 @@ static void draw_hud(void)
                 W->win_n = 0; W->win_m = 1;
                 // Separate a cold image load from its first drawing chunk. The
                 // portable schedule matches; Math retains immediate feedback.
-                if(!(k[0]==M_SKILLS&&(st.sub&128))) {
+                if(!(k[0]==M_SKILLS&&(st.sub&128))&&!whole) {
 #ifdef FFT_MODULES
                     mod_call(MOD_RESULTS,255,0);
 #endif
