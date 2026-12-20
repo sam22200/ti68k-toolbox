@@ -421,8 +421,11 @@ def fxprev_ask(host, token, m, rot, water, weather):
                     ts.append(dict(id=i, tiles=fx_tiles(m_, i)) if fx_kind(i) == 'spot' else dict(id=i, zone=z or 'all'))
                 try:
                     data, cam = fxprev.film(m_, rot_, ws, ts)
-                except Exception as x:               # said on the PC; the console keeps the tile's
-                    ms.event('fxprev-error', map=m_, error=str(x)[:300])
+                except Exception as x:               # said on the PC and on the console (a "!" line:
+                    ms.event('fxprev-error', map=m_, error=str(x)[:300])   # user 2026-12-20, never
+                    if not st.get('want'):           # a wait that cannot end)
+                        why = (str(x).strip().splitlines() or [type(x).__name__])[-1][:90]
+                        req(host, token, 'PUT', '/fs/studio/fxprev.txt', ('%s\n!%s\n' % (key_, why)).encode())
                     continue
                 if st.get('want'):                   # already stale: the next one
                     continue

@@ -96,7 +96,12 @@ its state), 5 Look, 6 Duel, 7 Résultat, 8 Effets.
   (`st_fxl_off`) the console falls back on the PC's film: `studio/fxprev.fxa` then
   `fxprev.txt` = `MMM:rot:water:weather`, filmed by the same `fxfilm.c` on ti3ds-pc
   (`POST /fxfilm`, its `rch` trailer and `fxprev.txt`'s second line carry the camera's
-  reach). The film is the view's size; the bands the battle's camera never reaches
+  reach). A mirror (29, 29b, 29c) is always the PC's film: its views bake the shore's
+  reflection, a route only the PC builds (`fxprev.route(m, mirror=True)`, `ti-miroir/`),
+  and the console's state has none (its own film rippled plain water). A PC failure comes
+  back as `fxprev.txt`'s second line `!why`: the badge turns red, "Rendu du moteur
+  impossible : …"; while the PC works it counts the seconds, and a console film that fails
+  says so in the status line. The film is the view's size; the bands the battle's camera never reaches
   (`fxprev.reach`, `/studio`'s `fxreach`) are greyed;
   65 / 65b draw only under a walking unit, so a still preview never shows them; the
   console lays it only for that key, the view's plain picture meanwhile, L / R turning it
