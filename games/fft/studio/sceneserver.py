@@ -1,4 +1,4 @@
-"""The Scene Studio's server (SCENE_STUDIO.md): studio/scenes.py over HTTP for the user's web
+"""The Scene Studio's server (SCENE_STUDIO.md): studio/scenestudio.py over HTTP for the user's web
 client (web/scenes.html), on the LAN, port 8093 (the map Studio keeps 8091). Claude uses the
 same functions through `tools/bin/fft-scenes`; both see each other's changes through
 x/studio/scenes/events.jsonl, whose size the page polls. Stdlib only, like server.py.
@@ -30,7 +30,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import items
-import scenes as sc
+import scenestudio as sc
 
 WEB = Path(__file__).resolve().parent / 'web'
 JOBS = {}

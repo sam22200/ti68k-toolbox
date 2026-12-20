@@ -149,13 +149,18 @@ class Handler(BaseHTTPRequestHandler):
             self.send(500, dict(error='%s: %s' % (type(e).__name__, e)))
 
 
-def serve(port=8096, host='0.0.0.0', tds_host=None):
-    """The web client; with tds_host ('' the paired console) the 3DS sync beside it."""
+def start(tds_host=None):
+    """With tds_host ('' the paired console): the 3DS sync thread."""
     if tds_host is not None:
         import threading
         import sprite_tds
         threading.Thread(target=sprite_tds.sync, args=(tds_host or None,),
                          kwargs=dict(log=lambda m: print(m, flush=True)), daemon=True).start()
+
+
+def serve(port=8096, host='0.0.0.0', tds_host=None):
+    """The web client; with tds_host ('' the paired console) the 3DS sync beside it."""
+    start(tds_host)
     httpd = ThreadingHTTPServer((host, port), Handler)
     print('Sprite Studio on http://%s:%d/' % (host, port), flush=True)
     httpd.serve_forever()

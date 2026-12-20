@@ -90,7 +90,7 @@ const ko = n => n == null ? '—' : (n / 1000).toFixed(1).replace('.', ',') + ' 
 function toast(t) { const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = 'none', 4000); }
 
 async function load() {
-  D = await (await fetch('/api/catalogue')).json();
+  D = await (await fetch('api/catalogue')).json();
   const s = D.summary;
   $('#sum').innerHTML = Object.entries(s).map(([k, v]) =>
     `${k} <b>${v.n}</b>` + (v.bytes ? ` · <b>${ko(v.bytes)}</b>` : ` · ~<b>${ko(v.estimate)}</b>`)).join(' &nbsp;|&nbsp; ')
@@ -110,8 +110,8 @@ function rows() {
 }
 
 async function renderGroups() {
-  const G = await (await fetch('/api/groups')).json();
-  const th = id => `<div class="thumb" style="background-image:url('/api/effects/${id}/thumb.png')"></div>`;
+  const G = await (await fetch('api/groups')).json();
+  const th = id => `<div class="thumb" style="background-image:url('api/effects/${id}/thumb.png')"></div>`;
   $('#list').innerHTML = `<div class="sub">${G.filmed} effets comparés sur leur image décodée (l'effet seul sur fond noir, tel que les données du disque le dessinent) :
     silhouette ${G.weights.shape}, couleurs ${G.weights.colour}, taille ${G.weights.size}, durée ${G.weights.length}, rythme ${G.weights.rhythm}.
     Groupés à ≥ ${G.threshold}. En vert : le représentant (livré, sinon la plus petite banque).</div>`
@@ -126,7 +126,7 @@ function render() {
   let html = '', last = null;
   for (const r of rows()) {
     if (r.tier != last) { html += `<div class="tier">${D.tiers[r.tier]}</div>`; last = r.tier; }
-    const th = r.film ? `style="background-image:url('/api/effects/${r.id}/thumb.png')"` : '';
+    const th = r.film ? `style="background-image:url('api/effects/${r.id}/thumb.png')"` : '';
     const size = r.size ? `<b>${ko(r.size)}</b><div class="sub">livré</div>`
       : r.film ? `<b>${ko(r.film.bytes)}</b><div class="sub">candidat</div>` : `<span class="sub">~${ko(D.rate)}</span>`;
     html += `<div class="card ${sel == r.id ? 'sel' : ''}" data-id="${r.id}">
@@ -165,7 +165,7 @@ function show(id) {
   ];
   $('#detail').innerHTML = `<h2>${esc(r.name)}</h2>
     <div><span class="pill">${esc(r.category_label)}</span>${r.shipped ? '<span class="pill ship">livré</span>' : ''}${f ? `<span class="pill film">${esc(f.variant)}</span>` : ''}</div>
-    ${f ? `<img class="reel" src="/api/effects/${r.id}/reel.gif?${Date.now()}" alt="PS1 | TI">
+    ${f ? `<img class="reel" src="api/effects/${r.id}/reel.gif?${Date.now()}" alt="PS1 | TI">
           <div class="sub">Gauche : l'original filmé dans une vraie bataille (Gariland). Droite : le moteur TI qui dessine la banque sur la même carte (carrier battle-fx, plateau en duel). Même horloge, x1.</div>`
         : `<div class="empty">Pas encore filmé.${st && r.effect != null ? '' : ' (lanceur monstre ou programme natif : jalon E2/E4)'}</div>`}
     <table class="kv">${kv.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table>
@@ -174,8 +174,8 @@ function show(id) {
       <button class="btn primary" id="film" ${st && r.effect != null && !(r.shipped && r.shipped.kind != 'bank') ? '' : 'disabled'}>${f ? 'Refilmer' : 'Filmer'} PS1 + TI</button>
       <button class="btn" id="push1" ${f ? '' : 'disabled'}>📱 Celui-ci sur la 3DS</button></div>
     <div class="note">Outil de revue : les effets livrés sont gelés (2026-12-17). Un candidat vit sous x/studio/effects/, jamais dans la build.</div>`;
-  $('#film').onclick = () => run(`/api/effects/${id}/film`, {}, 'Film en cours (PS1 ~30 s, TI ~20 s)…');
-  $('#push1').onclick = () => run('/api/3ds/push', {ids: [id]}, 'Envoi à la 3DS…');
+  $('#film').onclick = () => run(`api/effects/${id}/film`, {}, 'Film en cours (PS1 ~30 s, TI ~20 s)…');
+  $('#push1').onclick = () => run('api/3ds/push', {ids: [id]}, 'Envoi à la 3DS…');
   for (const a of document.querySelectorAll('[data-go]')) a.onclick = e => { e.preventDefault(); if (a.dataset.go != 'null') show(a.dataset.go); };
 }
 
@@ -184,7 +184,7 @@ async function run(url, body, msg) {
   const j = await (await fetch(url, {method: 'POST', body: JSON.stringify(body)})).json();
   for (;;) {
     await new Promise(r => setTimeout(r, 1500));
-    const s = await (await fetch('/api/jobs/' + j.id)).json();
+    const s = await (await fetch('api/jobs/' + j.id)).json();
     if (s.state == 'done') { toast('Fait.'); return load(); }
     if (s.state == 'failed') { toast('Échec : ' + s.error); return; }
   }
@@ -194,11 +194,11 @@ $('#list').onclick = e => { const c = e.target.closest('.card'); if (c) show(c.d
 $('#tiers').onclick = e => { if (e.target.dataset.v) { tier = e.target.dataset.v; load(); } };
 $('#only').onclick = e => { if (e.target.dataset.v != null) { only = e.target.dataset.v; for (const b of $('#only').children) b.classList.toggle('on', b == e.target); render(); } };
 $('#cat').onchange = render;
-$('#push').onclick = () => run('/api/3ds/push', {}, 'Envoi de la liste et des films à la 3DS…');
-$('#batchgo').onclick = () => run('/api/batch', {retry: true}, 'Lot lancé : tous les effets restants (~1 min chacun)…');
+$('#push').onclick = () => run('api/3ds/push', {}, 'Envoi de la liste et des films à la 3DS…');
+$('#batchgo').onclick = () => run('api/batch', {retry: true}, 'Lot lancé : tous les effets restants (~1 min chacun)…');
 let lastDone = -1;
 async function poll() {
-  const b = await (await fetch('/api/batch')).json();
+  const b = await (await fetch('api/batch')).json();
   const n = (b.done || []).length, nf = Object.keys(b.failed || {}).length;
   $('#batch').innerHTML = b.total == null ? '' : (b.running ? `Lot : <b>${n + nf}/${b.total}</b> · en cours <b>${b.current}</b>` : `Dernier lot : <b>${n}</b> filmés`)
     + (nf ? ` · <b>${nf}</b> échecs` : '');

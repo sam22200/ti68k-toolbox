@@ -1092,7 +1092,7 @@ def extra(u):
     return bool(u.get('units')) and min(u['units']) >= 0x80 and u.get('clut') is not None
 
 
-SCENE_STUDIO = os.environ.get('FFT_SCENE_STUDIO_URL', '')   # overrides the page's link; the Scene Studio's own: http://host:8093/?scene={scenario} (lowercase hex)
+SCENE_STUDIO = os.environ.get('FFT_SCENE_STUDIO_URL', '')   # overrides the page's link; the Scene Studio's own: http://host:8091/scenes/?scene={scenario} (lowercase hex)
 
 
 def _scene_link(u):

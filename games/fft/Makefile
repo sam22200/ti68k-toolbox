@@ -46,6 +46,7 @@ studio-test:
 	$(PY) studio/test_fxstudio.py
 	$(PY) studio/test_ledger.py
 	$(PY) studio/test_items.py
+	$(PY) studio/test_hub.py
 # the Sprite Studio (studio/SPRITE_STUDIO.md): SEQ timing, TI frames = fftu.bin, Chapter I's
 # scene census, TI clusters, verdict rules, on scratch records (~2 s, the local disc)
 sprite-studio-test:

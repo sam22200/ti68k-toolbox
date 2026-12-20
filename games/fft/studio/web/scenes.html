@@ -135,7 +135,7 @@ function itemHref(x) { return x && x.port ? `http://${location.hostname}:${x.por
 function itemLink(x, inner) { const h = itemHref(x); return h ? `<a href="${h}" target="_blank" title="ouvrir ${esc(x.id)} dans son Studio">${inner}</a>` : inner; }
 
 async function loadList() {
-  const all = await api('/api/scenes'); const sel = $('#pick'); sel.innerHTML = '';
+  const all = await api('api/scenes'); const sel = $('#pick'); sel.innerHTML = '';
   for (const c of [1,2,3,4]) { const g = document.createElement('optgroup'); g.label = 'Chapitre ' + c;
     for (const s of all.filter(x => x.chapter === c)) { const o = document.createElement('option'); o.value = s.scene;
       o.textContent = `${s.scene} · ${s.kind === 'battle' ? '⚔ combat · ' : ''}${s.name}${s.ps1 ? ' · PS1' : ''}${s.ti ? ' · TI' : ''}`; g.appendChild(o); }
@@ -143,7 +143,7 @@ async function loadList() {
   sel.value = qs.get('scene') || '001'; S = sel.value;
 }
 async function load() {
-  D = await api('/api/scenes/' + S); C = await api(`/api/scenes/${S}/cast`);
+  D = await api('api/scenes/' + S); C = await api(`api/scenes/${S}/cast`);
   const r = D.record, tl = D.timeline;
   $('#info').textContent = `${D.scene.name} — carte ${D.scene.map}, événements ${D.scene.events.map(e => e.toString(16)).join(', ')}`;
   $('#tisrc').textContent = D.ti_source ? 'Source TI : ' + D.ti_source : 'Pas encore de scène TI (extracteur de scènes, J2).';
@@ -153,11 +153,11 @@ async function load() {
     d.innerHTML = `<span class="ps1">${tl.ps1 ? fmt(l.ps1, tl.ps1.fps) : ''}</span><span class="ti">${l.ti !== null && tl.ti ? fmt(l.ti, tl.ti.fps) : '—'}</span><span><b>${esc(l.speaker)}</b> ${esc(l.text)}${l.ti_text && l.ti_text !== l.text ? ` <span class="ti">· TI : ${esc(l.ti_text)}</span>` : ''}</span>`;
     d.onclick = () => seek(l.ps1); L.appendChild(d); });
   drawBar(); renderNotes(); show(); mapStep(); staging();
-  const sid = S; api(`/api/scenes/${S}/gates`).then(g => { if (sid === S) showGates(g); });
+  const sid = S; api(`api/scenes/${S}/gates`).then(g => { if (sid === S) showGates(g); });
 }
 let gateOpen = null;
 function showGates(G) { // the three preconditions of a scene rip (the user, 2026-12-19)
-  const sp = `http://${location.hostname}:${G.sprites}/`, n = a => a.filter(x => x.ok).length + '/' + a.length;
+  const sp = itemHref(G.sprites), n = a => a.filter(x => x.ok).length + '/' + a.length;
   const chip = (k, label, g, sum) => `<span class="g ${g.ok ? 'ok' : 'ko'}" data-g="${k}">${g.ok ? '✔' : '✘'} ${label}${sum ? ' ' + sum : ''}</span>`;
   const c = G.characters, p = G.poses;
   let h = `<b>Avant le rip de la cinématique</b> &nbsp; ` + chip('view', '1 · Vue', G.view, G.view.ok ? '' : '(' + G.view.missing.join(', ') + (G.view.battle_map ? ')' : ' à valider, onglet Carte)'))
@@ -191,9 +191,9 @@ function drawBar() {
 function show() {
   const tl = D.timeline; if (!tl.ps1) { $('#sayps1').textContent = 'Pas encore de film : « Réenregistrer ».'; return; }
   i = Math.max(0, Math.min(tl.ps1.n - 1, i));
-  $('#ps1').src = `/api/scenes/${S}/ps1/${i}.jpg`;
+  $('#ps1').src = `api/scenes/${S}/ps1/${i}.jpg`;
   const ti = tl.ti ? tiAt(i) : null;
-  if (ti !== null) $('#ti').src = `/api/scenes/${S}/ti/${ti}.png`;
+  if (ti !== null) $('#ti').src = `api/scenes/${S}/ti/${ti}.png`;
   const a = sideLine(tl.lines, 'ps1', i); $('#sayps1').innerHTML = a ? `<b>${esc(a.speaker)}</b> ${esc(a.text)}` : '';
   const b = ti !== null ? sideLine(tl.lines, 'ti', ti) : null; $('#sayti').innerHTML = b ? `<b>${esc(b.ti_speaker)}</b> ${esc(b.ti_text)}` : '';
   const lapse = (tl.ps1.lapses || []).some(([a, z]) => a <= i && i <= z);
@@ -202,7 +202,7 @@ function show() {
   const h = $('#head'); if (h) h.style.left = (100*i/tl.ps1.n) + '%';
   showCast();
   document.querySelectorAll('#lines div').forEach(d => d.classList.toggle('cur', a && +d.dataset.k === tl.lines.indexOf(a)));
-  for (let k = 1; k <= 8; k++) { const j = i + k * 2; if (j < tl.ps1.n) new Image().src = `/api/scenes/${S}/ps1/${j}.jpg`; if (tl.ti) new Image().src = `/api/scenes/${S}/ti/${tiAt(j)}.png`; }
+  for (let k = 1; k <= 8; k++) { const j = i + k * 2; if (j < tl.ps1.n) new Image().src = `api/scenes/${S}/ps1/${j}.jpg`; if (tl.ti) new Image().src = `api/scenes/${S}/ti/${tiAt(j)}.png`; }
 }
 function who(k) { const t = C.sheets[k]; return !t ? 'sheet ' + k : t[0] || (t[1] || '').replace(/^BATTLE\/|\.SPR$/g, ''); } // jobs (96+) have no name
 function showCast() { // the last snapshot at or before the picture: tile, height, facing, sheet frame
@@ -242,31 +242,31 @@ function renderNotes() {
   $('#allnotes').innerHTML = ns.map(n => noteHtml(n, true)).join('') || '<p class="dim">Aucune note sur cette scène.</p>';
   const open = ns.filter(n => n.state === 'open').length; document.querySelector('[data-tab=notes]').textContent = `Notes (${ns.length}${open ? ', ' + open + ' ouverte(s)' : ''})`;
   document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { tab('play'); seek(+b.dataset.go); });
-  document.querySelectorAll('[data-done]').forEach(b => b.onclick = () => api(`/api/scenes/${S}/notes/${b.dataset.done}`, {state:'done'}).then(load));
-  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => api(`/api/scenes/${S}/notes/${b.dataset.open}`, {state:'open'}).then(load));
-  document.querySelectorAll('[data-rep]').forEach(inp => inp.onkeydown = e => { if (e.key === 'Enter' && inp.value.trim()) api(`/api/scenes/${S}/notes/${inp.dataset.rep}`, {text:inp.value.trim()}).then(load); });
+  document.querySelectorAll('[data-done]').forEach(b => b.onclick = () => api(`api/scenes/${S}/notes/${b.dataset.done}`, {state:'done'}).then(load));
+  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => api(`api/scenes/${S}/notes/${b.dataset.open}`, {state:'open'}).then(load));
+  document.querySelectorAll('[data-rep]').forEach(inp => inp.onkeydown = e => { if (e.key === 'Enter' && inp.value.trim()) api(`api/scenes/${S}/notes/${inp.dataset.rep}`, {text:inp.value.trim()}).then(load); });
 }
 $('#addnote').onclick = async () => { const text = $('#notetext').value.trim(); if (!text) return;
   const l = sideLine(D.timeline.lines, 'ps1', i);
-  await api(`/api/scenes/${S}/notes`, {text, t:i, side:$('#noteside').value, line: l ? [l.event, l.message] : null}); $('#notetext').value = ''; load(); };
+  await api(`api/scenes/${S}/notes`, {text, t:i, side:$('#noteside').value, line: l ? [l.event, l.message] : null}); $('#notetext').value = ''; load(); };
 
 // ---- the map step
 function dec(k) { const d = D.record.decisions[k]; return d.state === 'proposed' ? (d.previous || {}).value : d.value; }
 async function mapStep() {
   const view = dec('view'), trim = trimPreview || dec('trim') || {walls:0, hmax:null};
   $('#walls').value = trim.walls; $('#hmax').value = trim.hmax ?? '';
-  frame = await api(`/api/scenes/${S}/frame`); $('#fw').value = frame.w;
+  frame = await api(`api/scenes/${S}/frame`); $('#fw').value = frame.w;
   const ds = D.record.decisions;
   $('#decs').innerHTML = ['view','trim','frame'].map(k => `${k} : <b>${esc(JSON.stringify(ds[k].value))}</b> <span class="tag ${ds[k].state === 'proposed' ? 'open' : 'done'}">${ds[k].state}</span> <span class="dim">${esc(ds[k].author)}${ds[k].note ? ' — ' + esc(ds[k].note) : ''}</span>` + (ds[k].state === 'proposed' ? ` <button data-ok="${k}">Approuver</button> <button data-no="${k}">Refuser</button>` : '')).join('<br>');
-  document.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => api(`/api/scenes/${S}/decisions/${b.dataset.ok}`, {state:'approved'}).then(load));
-  document.querySelectorAll('[data-no]').forEach(b => b.onclick = () => api(`/api/scenes/${S}/decisions/${b.dataset.no}`, {state:'rejected'}).then(load));
+  document.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => api(`api/scenes/${S}/decisions/${b.dataset.ok}`, {state:'approved'}).then(load));
+  document.querySelectorAll('[data-no]').forEach(b => b.onclick = () => api(`api/scenes/${S}/decisions/${b.dataset.no}`, {state:'rejected'}).then(load));
   const q = trimPreview ? '?trim=' + encodeURIComponent(JSON.stringify(trimPreview)) : '';
   const V = $('#views'); V.innerHTML = '';
   for (let r = 0; r < 4; r++) { const c = document.createElement('div'); c.className = 'card view' + (r === view ? ' sel' : '');
     c.innerHTML = `<h3><span>Vue ${r}${r === view ? ' — <span style="color:var(--acc)">ripée</span>' : ''}</span>${r === view ? '' : `<button data-view="${r}">Ripper cette vue</button>`}</h3>
-      <div class="pair"><img class="px" src="/api/scenes/${S}/view/ps1/${r}.png${q}"><div class="tiwrap" style="width:50%"><img class="px" style="width:100%" src="/api/scenes/${S}/view/ti/${r}.png${q}">${r === view ? '<div class="box" id="fbox"></div>' : ''}</div></div>`;
+      <div class="pair"><img class="px" src="api/scenes/${S}/view/ps1/${r}.png${q}"><div class="tiwrap" style="width:50%"><img class="px" style="width:100%" src="api/scenes/${S}/view/ti/${r}.png${q}">${r === view ? '<div class="box" id="fbox"></div>' : ''}</div></div>`;
     V.appendChild(c); }
-  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => api(`/api/scenes/${S}/decisions`, {key:'view', value:+b.dataset.view}).then(load));
+  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => api(`api/scenes/${S}/decisions`, {key:'view', value:+b.dataset.view}).then(load));
   const sel = document.querySelector('.card.sel .tiwrap img'); if (sel) { sel.onload = placeBox; sel.onclick = e => { const k = sel.naturalWidth / sel.clientWidth, x = (e.offsetX * k) | 0, y = (e.offsetY * k) | 0;
     frame = {x: Math.max(0, x - (frame.w >> 1)), y: Math.max(0, y - 50), w: frame.w}; placeBox(); }; }
   if (D.record.rip) showRip(D.record.rip);
@@ -280,31 +280,31 @@ function staging() {
     + ` &nbsp; <span class="tag ${d.state === 'proposed' ? 'open' : 'done'}">${d.author === 'default' ? 'par défaut' : ({approved: 'validée', proposed: 'proposée', locked: 'verrouillée'}[d.state] || d.state)}</span>`
     + (d.state === 'proposed' ? ` proposé : <b>${STAGINGS[d.value]}</b> <span class="dim">${esc(d.note || '')}</span> <button data-sok>Approuver</button> <button data-sno>Refuser</button>` : '')
     + ` <span class="dim">— face à face : l'écran coupé en biais, chaque moitié sur un camp (sur celui qui parle quand le camp est large) ; [MODE] passe la boîte en haut.</span>`;
-  document.querySelectorAll('[name=staging]').forEach(r => r.onchange = () => api(`/api/scenes/${S}/decisions`, {key:'staging', value:r.value}).then(load));
+  document.querySelectorAll('[name=staging]').forEach(r => r.onchange = () => api(`api/scenes/${S}/decisions`, {key:'staging', value:r.value}).then(load));
   const ok = document.querySelector('[data-sok]'), no = document.querySelector('[data-sno]');
-  if (ok) ok.onclick = () => api(`/api/scenes/${S}/decisions/staging`, {state:'approved'}).then(load);
-  if (no) no.onclick = () => api(`/api/scenes/${S}/decisions/staging`, {state:'rejected'}).then(load);
+  if (ok) ok.onclick = () => api(`api/scenes/${S}/decisions/staging`, {state:'approved'}).then(load);
+  if (no) no.onclick = () => api(`api/scenes/${S}/decisions/staging`, {state:'rejected'}).then(load);
 }
 function placeBox() { const img = document.querySelector('.card.sel .tiwrap img'), b = $('#fbox'); if (!img || !b || !img.naturalWidth) return; const k = img.clientWidth / img.naturalWidth;
   Object.assign(b.style, {left: frame.x * k + 'px', top: frame.y * k + 'px', width: frame.w * k + 'px', height: 100 * k + 'px'}); }
 $('#fw').onchange = () => { frame.w = +$('#fw').value; placeBox(); };
 const trimOf = () => ({view: dec('view'), walls: +$('#walls').value || 0, hmax: $('#hmax').value === '' ? null : +$('#hmax').value});
 $('#preview').onclick = () => { trimPreview = trimOf(); mapStep(); };
-$('#savetrim').onclick = () => { trimPreview = null; api(`/api/scenes/${S}/decisions`, {key:'trim', value:trimOf()}).then(load); };
-$('#saveframe').onclick = () => api(`/api/scenes/${S}/decisions`, {key:'frame', value:frame}).then(load);
+$('#savetrim').onclick = () => { trimPreview = null; api(`api/scenes/${S}/decisions`, {key:'trim', value:trimOf()}).then(load); };
+$('#saveframe').onclick = () => api(`api/scenes/${S}/decisions`, {key:'frame', value:frame}).then(load);
 async function runJob(path, label) { $('#busy').textContent = '⏳ ' + label + '…'; let j = await api(path, {});
-  while (j.state === 'running') { await new Promise(r => setTimeout(r, 1000)); j = await api('/api/jobs/' + j.id); }
+  while (j.state === 'running') { await new Promise(r => setTimeout(r, 1000)); j = await api('api/jobs/' + j.id); }
   $('#busy').textContent = j.state === 'done' ? '' : '⚠ ' + j.error; return j; }
 function showRip(r) { const o = $('#ripout'); o.hidden = false; const t = Date.now();
   o.innerHTML = `<b>Rip de la vue ${r.view}</b> — ${r.frame.w}×100 à (${r.frame.x}, ${r.frame.y}) · <b>${r.zx0} octets</b> ZX0 (brut ${r.raw}) · ${r.trimmed_pixels} pixels rognés ${r.shipped ? (r.shipped.equal ? `· <b style="color:#7c7">identique octet pour octet à ${esc(r.shipped.file)}</b>` : `· <b style="color:#e66">différent de ${esc(r.shipped.file)} (${r.shipped.bytes} octets)</b>`) : ''} · <span class="dim">${esc(r.note)} · ${esc(r.made)}</span>
-    <div class="row" style="margin-top:8px;align-items:flex-end"><img class="px" src="/api/scenes/${S}/rip.png?${t}" style="width:${r.frame.w}px;height:100px;background:#fff"><img class="px" src="/api/scenes/${S}/rip.png?${t}" style="width:${r.frame.w*3}px;height:300px;background:#fff"></div>`; }
-$('#rip').onclick = async () => { const j = await runJob(`/api/scenes/${S}/rip`, 'rip'); if (j.state === 'done') load(); };
-$('#rerec').onclick = async () => { const j = await runJob(`/api/scenes/${S}/record`, 'films PS1 + TI'); if (j.state === 'done') load(); };
+    <div class="row" style="margin-top:8px;align-items:flex-end"><img class="px" src="api/scenes/${S}/rip.png?${t}" style="width:${r.frame.w}px;height:100px;background:#fff"><img class="px" src="api/scenes/${S}/rip.png?${t}" style="width:${r.frame.w*3}px;height:300px;background:#fff"></div>`; }
+$('#rip').onclick = async () => { const j = await runJob(`api/scenes/${S}/rip`, 'rip'); if (j.state === 'done') load(); };
+$('#rerec').onclick = async () => { const j = await runJob(`api/scenes/${S}/record`, 'films PS1 + TI'); if (j.state === 'done') load(); };
 
 function tab(t) { document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); for (const s of ['map','play','notes']) $('#' + s).hidden = s !== t; if (t === 'map') placeBox(); }
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => tab(b.dataset.tab));
 $('#pick').onchange = () => { S = $('#pick').value; history.replaceState(null, '', '?scene=' + S); i = 0; setPlay(false); trimPreview = null; load(); };
-setInterval(async () => { const s = (await api('/api/stamp')).stamp; if (stamp >= 0 && s !== stamp) load(); stamp = s; }, 2000);
+setInterval(async () => { const s = (await api('api/stamp')).stamp; if (stamp >= 0 && s !== stamp) load(); stamp = s; }, 2000);
 (async () => { await loadList(); await load(); if (qs.get('tab')) tab(qs.get('tab')); if (qs.get('t')) seek(+qs.get('t')); requestAnimationFrame(tick); })();
 </script>
 </body>

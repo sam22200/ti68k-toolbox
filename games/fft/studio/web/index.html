@@ -312,7 +312,7 @@ select:focus, input:focus, textarea:focus { border-color: var(--accent); box-sha
 import { h, render } from 'preact';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'preact/hooks';
 import htm from 'htm';
-import * as LK from '/lookkit.js';
+import * as LK from './lookkit.js';
 const html = htm.bind(h);
 
 // ---------------------------------------------------------------- the look, computed here
@@ -324,7 +324,7 @@ function kitFor(m, rr, k, u) {
   const key = `${m}|${rr}|${k}|${u}`;
   if (!kitCache.has(key)) {
     if (kitCache.size > 24) kitCache.clear();
-    kitCache.set(key, fetch(`/api/maps/${m}/kit/${rr}.bin?units=${u}`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
+    kitCache.set(key, fetch(`api/maps/${m}/kit/${rr}.bin?units=${u}`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
       .then(b => LK.parse(b, inflate)).then(k => k && Object.assign(k, {rot: rr})).catch(() => null));   // rot: a view's own lighting
   }
   return kitCache.get(key);
@@ -415,7 +415,7 @@ function waitJob(j, label) {
   const id = toast(label + '…', 'run');
   return new Promise((ok, ko) => {
     const poll = async () => {
-      const s = await api('/api/jobs/' + j.id);
+      const s = await api('api/jobs/' + j.id);
       if (s.state === 'running') return setTimeout(poll, 700);
       if (s.state === 'done') { toast(label + ' : fait', 'ok', id); ok(s.result); }
       else { toast(label + ' : échec, ' + s.error, 'err', id); ko(new Error(s.error)); }
@@ -559,11 +559,11 @@ function App() {
   useEffect(() => {           // the change counter: the other client (3DS, Claude, another tab) moved
     let last = -1, t;
     const tick = async () => {
-      try { const s = (await api('/api/stamp')).stamp; if (s !== last && !busy.current) { last = s; setStamp(s); } } catch (e) {}
+      try { const s = (await api('api/stamp')).stamp; if (s !== last && !busy.current) { last = s; setStamp(s); } } catch (e) {}
       t = setTimeout(tick, 2000);
     };
     tick();
-    const t3 = async () => { try { setTds(await api('/api/3ds')); } catch (e) {} };
+    const t3 = async () => { try { setTds(await api('api/3ds')); } catch (e) {} };
     t3(); const iv = setInterval(t3, 5000);
     return () => { clearTimeout(t); clearInterval(iv); };
   }, []);
@@ -592,7 +592,7 @@ function Catalogue({stamp, open}) {
   const [v, setV] = useState(null);
   const [F, setF] = useState(store.get('studio-cat-filter3', {q: '', pack: '', chapter: '', kind: 'combat', tags: [], state: '', light: '', effort: ''}));
   const [drawer, setDrawer] = useState(null);
-  useEffect(() => { api('/api/catalog').then(setV); }, [stamp]);
+  useEffect(() => { api('api/catalog').then(setV); }, [stamp]);
   useEffect(() => store.set('studio-cat-filter3', F), [F]);
   if (!v) return html`<div class="empty">Chargement du catalogue…</div>`;
   const keep = r => {
@@ -628,7 +628,7 @@ function Catalogue({stamp, open}) {
       </div>
       ${nx && html`<div class="card" style="display:flex;flex-direction:column;gap:10px">
         <div class="muted">Prochaine carte conseillée · Pack I d'abord, dans l'ordre du jeu</div>
-        ${nx.thumb && html`<img src="/api/thumbs/${nx.map}.png" style="width:100%;max-height:170px;object-fit:contain;background:var(--paper);border-radius:12px;image-rendering:pixelated" alt=""/>`}
+        ${nx.thumb && html`<img src="api/thumbs/${nx.map}.png" style="width:100%;max-height:170px;object-fit:contain;background:var(--paper);border-radius:12px;image-rendering:pixelated" alt=""/>`}
         <div class="h"><h3>${pad(nx.map)} ${nx.nick || nx.name}</h3><span class="badge ${nx.light}">${RES[nx.light]}</span><span class="muted">effort ${EFF[nx.effort.level]}</span></div>
         <div class="muted">${nx.story}</div>
         <div><button class="btn primary" onClick=${() => setDrawer(nx.map)}>Voir la fiche</button></div>
@@ -652,13 +652,13 @@ function Catalogue({stamp, open}) {
       return html`<div class="packhead"><h3>${pk ? 'Pack ' + pk : 'Hors des packs'}</h3>${pi && html`<span class="muted">jusqu'à ${pi.ends} · ${pi.done}/${pi.maps}</span>${bar(pi.states)}`}<span class="muted">${mine.length}</span></div>
         <div class="tiles">${mine.map((r, i) => html`<div key=${r.map} class="tile ${r.map === v.next ? 'next' : ''}" style=${{animationDelay: Math.min(i, 12) * 25 + 'ms'}} title=${r.story} onClick=${() => setDrawer(r.map)}>
           <span class="light"><${Dot} light=${r.light}/></span><${Pictos} r=${r} fr=${v.state_fr}/>
-          <div class="th">${r.thumb ? html`<img loading="lazy" src="/api/thumbs/${r.map}.png" alt=""/>` : html`<span class="muted">pas de vignette</span>`}</div>
+          <div class="th">${r.thumb ? html`<img loading="lazy" src="api/thumbs/${r.map}.png" alt=""/>` : html`<span class="muted">pas de vignette</span>`}</div>
           <div class="bd"><div class="nm">${pad(r.map)} ${r.nick || r.name}</div><div class="sub">${r.name}</div>
             <span class="st ${r.state}">${v.state_fr[r.state]}</span><span class="st e" title=${r.effort.why.join(', ')}>effort ${EFF[r.effort.level]}</span><span class="st e">${KIND_FR[r.kind]}</span>
             <div class="muted" style="margin-top:4px">${r.chapter ? 'ch. ' + r.chapter + ' · ' : ''}${r.tags.join(' · ')}</div></div></div>`)}</div>`;
     })}
     ${!rows.length && html`<div class="empty">Aucune carte ne correspond à ces filtres.</div>`}
-    ${drawer !== null && html`<${Drawer} v=${v} m=${drawer} close=${() => setDrawer(null)} open=${open} reload=${() => api('/api/catalog').then(setV)}/>`}
+    ${drawer !== null && html`<${Drawer} v=${v} m=${drawer} close=${() => setDrawer(null)} open=${open} reload=${() => api('api/catalog').then(setV)}/>`}
   </div>`;
 }
 
@@ -669,19 +669,19 @@ function Drawer({v, m, close, open, reload}) {
   const [opening, setOpening] = useState(false);
   const [rep, setRep] = useState(null);
   const [uses, setUses] = useState([]);
-  useEffect(() => { api(`/api/catalog/${m}/history`).then(setHist); }, [m]);
-  useEffect(() => { setUses([]); api(`/api/items?id=map:${pad(m)}`).then(x => setUses(x.used_in)).catch(() => {}); }, [m]);
-  useEffect(() => { setRep(null); const f = (v.maps.find(x => x.map === m) || {}).flags || {}; if (f.trial != null) api(`/api/maps/${m}`).then(d => setRep(d.trial_report)); }, [m]);
+  useEffect(() => { api(`api/catalog/${m}/history`).then(setHist); }, [m]);
+  useEffect(() => { setUses([]); api(`api/items?id=map:${pad(m)}`).then(x => setUses(x.used_in)).catch(() => {}); }, [m]);
+  useEffect(() => { setRep(null); const f = (v.maps.find(x => x.map === m) || {}).flags || {}; if (f.trial != null) api(`api/maps/${m}`).then(d => setRep(d.trial_report)); }, [m]);
   useEffect(() => { const k = e => e.key === 'Escape' && close(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
   if (!r) return null;
-  const go = async () => { if (!r.in_studio) { setOpening(true); await api(`/api/maps/${m}/open`, {}); } open(m); };
+  const go = async () => { if (!r.in_studio) { setOpening(true); await api(`api/maps/${m}/open`, {}); } open(m); };
   return html`<div class="scrim" onClick=${close}></div><aside class="drawer">
     <div class="h"><span class="muted">${r.pack ? 'Pack ' + r.pack : 'hors des packs'}${r.chapter ? ' · chapitre ' + r.chapter : ''} · ${KIND_FR[r.kind]}</span><span class="grow"></span><button class="btn ghost" onClick=${close}>✕</button></div>
     <div class="h" style="margin-top:6px"><h2>${pad(r.map)} ${r.nick || r.name}</h2><span class="badge ${r.light}">${RES[r.light]}</span><${Wx} w=${r.weather_forced}/></div>
     <div class="muted">${r.name}</div>
-    ${r.thumb ? html`<img class="thumb" src="/api/thumbs/${m}.png" alt=""/>` : html`<p class="muted">Pas de vignette : <code>fft-studio catalog --thumbs</code></p>`}
+    ${r.thumb ? html`<img class="thumb" src="api/thumbs/${m}.png" alt=""/>` : html`<p class="muted">Pas de vignette : <code>fft-studio catalog --thumbs</code></p>`}
     <p>${r.story}</p>
-    <div class="chips">${v.states.map(k => html`<button class="chip ${r.state === k ? 'on' : ''}" onClick=${async () => { await api(`/api/catalog/${m}/progress`, {state: k}); toast('État : ' + v.state_fr[k]); reload(); }}>${v.state_fr[k]}</button>`)}</div>
+    <div class="chips">${v.states.map(k => html`<button class="chip ${r.state === k ? 'on' : ''}" onClick=${async () => { await api(`api/catalog/${m}/progress`, {state: k}); toast('État : ' + v.state_fr[k]); reload(); }}>${v.state_fr[k]}</button>`)}</div>
     <div style="margin:14px 0"><button class="btn primary" disabled=${opening} onClick=${go}>${opening ? 'Création de la fiche…' : r.in_studio ? 'Ouvrir dans le Studio' : 'Ouvrir dans le Studio (crée sa fiche)'}</button></div>
     ${rep && html`<div class="card" style="margin:0 0 14px;padding:12px"><div class="h"><b>Résultat de l'essai TI</b><span class="pic ${r.flags.trial ? 'ok' : 'ko'}" style="position:static">TI${r.flags.trial ? '✓' : '✗'}</span></div><${Report} rows=${rep}/></div>`}
     ${r.flags && r.flags.look_name !== undefined && r.flags.looks > 0 && html`<p class="muted" style="margin:0 0 10px">Look en vigueur : ${r.flags.look_name ? html`<b>« ${r.flags.look_name} »</b>` : 'réglé à la main (aucune des propositions)'}</p>`}
@@ -703,8 +703,8 @@ function Studio({stamp, cur, setCur, busy}) {
   const [maps, setMaps] = useState([]);
   const [inv, setInv] = useState(null);
   const [invAll, setInvAll] = useState(false);
-  useEffect(() => { api('/api/maps').then(l => { setMaps(l); if ((cur === null || !l.some(x => x.map === cur)) && l.length && !(inv && inv.maps.some(x => x.map === cur))) setCur(l[0].map); }); }, [stamp]);
-  useEffect(() => { api('/api/inventory').then(setInv).catch(() => {}); }, []);
+  useEffect(() => { api('api/maps').then(l => { setMaps(l); if ((cur === null || !l.some(x => x.map === cur)) && l.length && !(inv && inv.maps.some(x => x.map === cur))) setCur(l[0].map); }); }, [stamp]);
+  useEffect(() => { api('api/inventory').then(setInv).catch(() => {}); }, []);
   const ripped = maps.some(x => x.map === cur);
   const pending = inv && inv.maps ? inv.maps.filter(m => !m.ripped && (invAll || m.light !== 'green')) : [];
   return html`<div class="studio">
@@ -756,7 +756,7 @@ function MapView({m, stamp, busy}) {
   const [elPick, setElPick] = useState([]);         // the elements picked (P1, P2...): the treatment's target
   const [elGrp, setElGrp] = useState('');            // else '' every element, or a kind: P, F, C
   const togglePick = n => setElPick(a => a.includes(n) ? a.filter(x => x !== n) : [...a, n]);
-  const load = useCallback(() => api('/api/maps/' + m).then(x => { setD(x); setK(i => i + 1); }), [m]);
+  const load = useCallback(() => api('api/maps/' + m).then(x => { setD(x); setK(i => i + 1); }), [m]);
   useEffect(() => { load(); }, [stamp, m]);
   useEffect(() => store.set('studio-rot', rot), [rot]);
   useEffect(() => store.set('studio-layout', layout), [layout]);
@@ -777,14 +777,14 @@ function MapView({m, stamp, busy}) {
     return out;
   }, [look, kits, m, k, units, tiKind]);
   useEffect(() => {
-    if (tiKind === 'heat' && !(vis && vis.k === k)) job(`/api/maps/${m}/visibility`, {}, 'Visibilité des unités').then(x => setVis({...x, k})).catch(() => {});
+    if (tiKind === 'heat' && !(vis && vis.k === k)) job(`api/maps/${m}/visibility`, {}, 'Visibilité des unités').then(x => setVis({...x, k})).catch(() => {});
   }, [tiKind, k]);
   if (!d) return html`<div class="card empty" style="grid-column: span 2">Chargement de ${pad(m)}…</div>`;
   const {record: r, verdict: v, look_name: lookName, trial_report: report, ship_report: shipReport} = d;
   const kept = r.decisions.orientations?.value ?? [0, 1, 2, 3];
   const u = units ? 1 : 0;
   const lq = lookQ && tiKind === 'ti' ? '&look=' + encodeURIComponent(JSON.stringify(lookQ)) : '';
-  const src = (kind, rr) => kind === 'ti' && localTI[rr] ? localTI[rr] : `/api/maps/${m}/img/${kind}/${rr}.png?units=${u}&k=${k}${kind === 'ti' ? lq : ''}`;
+  const src = (kind, rr) => kind === 'ti' && localTI[rr] ? localTI[rr] : `api/maps/${m}/img/${kind}/${rr}.png?units=${u}&k=${k}${kind === 'ti' ? lq : ''}`;
   const tiK = tiKind;
   const slide = rr => ({transform: `translateX(${100 * ((v.shift || [])[rr] || 0) / v.width}%)`});
   const pinsOn = kind => r.annotations.filter(a => a.view === `${kind}:${rot}` && a.x != null && a.state !== 'done').map(a =>
@@ -797,7 +797,7 @@ function MapView({m, stamp, busy}) {
     setPop({view: `${kind === 'heat' ? 'ti' : kind}:${rot}`, x, y, cx: e.clientX, cy: e.clientY});
   };
   const after = () => load();
-  const decide = (key, value) => api(`/api/maps/${m}/decisions`, {key, value}).then(after);
+  const decide = (key, value) => api(`api/maps/${m}/decisions`, {key, value}).then(after);
   const tiLabel = tiK === 'shipped' ? 'TI · banque livrée' : tiK === 'heat' ? 'TI · visibilité des unités' : look ? 'TI · aperçu non proposé' : v.shipped ? 'TI · décisions en vigueur' : 'TI · aperçu des décisions';
   const probs = v.problems;
   const kitNow = kits[`${m}|${rot}|${k}|${u}`];
@@ -824,7 +824,7 @@ function MapView({m, stamp, busy}) {
     <section class="card">
       <div class="viewer-tools">
         <div class="rots">${[0, 1, 2, 3].map(rr => html`<button class="rot ${rr === rot ? 'on' : ''} ${kept.includes(rr) ? '' : 'dropped'}" onClick=${() => setRot(rr)} title="vue ${rr} · ${v.depth[rr]} o">
-          <img src=${`/api/maps/${m}/img/ti/${rr}.png?units=0&k=${k}`} alt=""/><span>${rr}</span></button>`)}</div>
+          <img src=${`api/maps/${m}/img/ti/${rr}.png?units=0&k=${k}`} alt=""/><span>${rr}</span></button>`)}</div>
         <span class="grow"></span>
         <button class="btn sm" title="Une note sur toute la carte (contraste, ambiance…), sans point" onClick=${e => setPop({view: `ti:${rot}`, x: null, y: null, cx: e.clientX, cy: e.clientY + 20})}>✎ Note générale</button>
         <div class="seg sm"><button class=${layout === 'side' ? 'on' : ''} onClick=${() => setLayout('side')}>Côte à côte</button><button class=${layout === 'wipe' ? 'on' : ''} onClick=${() => setLayout('wipe')}>Volet</button><button class=${layout === 'all' ? 'on' : ''} onClick=${() => setLayout('all')} title="Les quatre vues PS1 au-dessus des quatre vues TI">Ensemble</button></div>
@@ -845,15 +845,15 @@ function MapView({m, stamp, busy}) {
         <button class="btn sm" onClick=${() => setLoupe(true)}>🔍 Loupe</button></div>
     </section>
     ${loupe && html`<${Loupe} m=${m} rot=${rot} k=${k} units=${u} title=${`${pad(m)} ${r.name} · vue ${rot}`} close=${() => setLoupe(false)}/>`}
-    ${pop && html`<${NotePop} pop=${pop} close=${() => setPop(null)} send=${async (text, kind) => { await api(`/api/maps/${m}/annotations`, {view: pop.view, x: pop.x, y: pop.y, text, kind, region: pop.region}); setPop(null); toast('Note posée'); after(); }}/>`}
+    ${pop && html`<${NotePop} pop=${pop} close=${() => setPop(null)} send=${async (text, kind) => { await api(`api/maps/${m}/annotations`, {view: pop.view, x: pop.x, y: pop.y, text, kind, region: pop.region}); setPop(null); toast('Note posée'); after(); }}/>`}
   </main>
   <aside class="card dock fade">
     <div class="h" style="margin-bottom:10px">
-      <button class="btn sm" disabled=${!v.undo} onClick=${() => api(`/api/maps/${m}/undo`, {}).then(after)} title="Annuler la dernière décision">↶ ${v.undo || ''}</button>
-      <button class="btn sm" disabled=${!v.redo} onClick=${() => api(`/api/maps/${m}/redo`, {}).then(after)} title="Rétablir">↷ ${v.redo || ''}</button>
+      <button class="btn sm" disabled=${!v.undo} onClick=${() => api(`api/maps/${m}/undo`, {}).then(after)} title="Annuler la dernière décision">↶ ${v.undo || ''}</button>
+      <button class="btn sm" disabled=${!v.redo} onClick=${() => api(`api/maps/${m}/redo`, {}).then(after)} title="Rétablir">↷ ${v.redo || ''}</button>
       <span class="grow"></span>
-      <button class="btn sm" title="Construire les quatre banques depuis les décisions (x/studio/build)" onClick=${() => job(`/api/maps/${m}/apply`, {}, 'Construction des 4 banques').then(b => { toast(`Banques : pire vue ${b.worst} o, marge ${b.spare}, archive ${b.archive} o`); after(); }).catch(() => {})}>⚙ Construire</button>
-      <button class="btn sm primary" title="Afficher cette carte sur la 3DS" onClick=${() => api('/api/3ds/show', {map: m}).then(j => j.sync ? toast('La 3DS affiche la carte à la prochaine synchro') : waitJob(j, 'Envoi sur la 3DS').then(x => toast(`3DS : ${x.files.length} fichier(s), ${Math.round(x.bytes / 1024)} Ko en ${x.seconds} s`))).catch(() => {})}>📱 3DS</button>
+      <button class="btn sm" title="Construire les quatre banques depuis les décisions (x/studio/build)" onClick=${() => job(`api/maps/${m}/apply`, {}, 'Construction des 4 banques').then(b => { toast(`Banques : pire vue ${b.worst} o, marge ${b.spare}, archive ${b.archive} o`); after(); }).catch(() => {})}>⚙ Construire</button>
+      <button class="btn sm primary" title="Afficher cette carte sur la 3DS" onClick=${() => api('api/3ds/show', {map: m}).then(j => j.sync ? toast('La 3DS affiche la carte à la prochaine synchro') : waitJob(j, 'Envoi sur la 3DS').then(x => toast(`3DS : ${x.files.length} fichier(s), ${Math.round(x.bytes / 1024)} Ko en ${x.seconds} s`))).catch(() => {})}>📱 3DS</button>
     </div>
     ${v.built && html`<div class="muted" style="margin-bottom:10px">Construite ${v.built.at.slice(0, 16).replace('T', ' ')} · pire vue ${v.built.worst} o · marge ${v.built.spare}${v.built.same_as_shipped && v.built.same_as_shipped[0] !== null ? ' · = livrée : ' + v.built.same_as_shipped.map(x => x ? 'oui' : 'non').join('/') : ''}</div>`}
     <div class="seg">${[['look', 'Look'], ['fx', `Effets${v.fx && v.fx.level !== 'ok' ? ' ⚠' : ''}`], ['dec', 'Décisions'], ['notes', `Notes${r.annotations.filter(a => a.state !== 'done').length ? ' · ' + r.annotations.filter(a => a.state !== 'done').length : ''}`]].map(([kk, l]) => html`<button class=${tab === kk ? 'on' : ''} onClick=${() => setTab(kk)}>${l}</button>`)}</div>
@@ -865,9 +865,9 @@ function MapView({m, stamp, busy}) {
   ${duelOpen && html`<${Duel} m=${m} k=${k} mode=${waterOn ? r.decisions.water?.value : 'none'} tone=${r.decisions.water_tone?.value || 'light'} close=${() => { setDuelOpen(false); after(); }} after=${after}/>`}`;
 
   function action(a) {
-    if (a.do === 'measure') job(`/api/maps/${m}/measure`, {underside: a.underside}, 'Mesure (~15 s)').then(after).catch(() => {});
+    if (a.do === 'measure') job(`api/maps/${m}/measure`, {underside: a.underside}, 'Mesure (~15 s)').then(after).catch(() => {});
     else if (a.do === 'decide') decide(a.key, a.value);
-    else if (a.do === 'state') api(`/api/maps/${m}/decisions/${a.key}`, {state: a.state}).then(after);
+    else if (a.do === 'state') api(`api/maps/${m}/decisions/${a.key}`, {state: a.state}).then(after);
     else if (a.do === 'note') toast('Pose une note sur la vue concernée : Claude s\'en charge.');
   }
 }
@@ -941,20 +941,20 @@ function LookPanel({m, r, v, lookName, look, setLook, vars, setVars, decide, aft
     <div class="h" style="margin-top:12px">
       ${look && html`<button class="btn primary" onClick=${() => decide('look', minimal(look))}>Proposer ce look</button><button class="btn ghost" onClick=${() => setLook(null)}>Annuler l'aperçu</button>`}
       <button class="btn" title="Contraste, luminosité, ombres, couleurs, style et matériaux à leurs valeurs de départ (aperçu, puis Proposer)" onClick=${() => setLook(v.shipped && inForce.style === 'bank' ? {...LOOK0, style: 'bank'} : {...LOOK0})}>↺ Tout par défaut</button>
-      <button class="btn" onClick=${() => job(`/api/maps/${m}/variants`, {rot: 0}, 'Variantes (vue 0)').then(list => setVars({m, list})).catch(() => {})}>Variantes</button>
-      <button class="btn" title="Classe toutes les variantes et propose la meilleure" onClick=${() => job(`/api/maps/${m}/auto`, {rot: 0}, 'Mode auto').then(x => { toast(x.proposed ? `Auto : proposé ${lookText(x.best.params)}` : 'Auto : le look en vigueur est déjà le meilleur'); after(); }).catch(() => {})}>✨ Auto</button>
+      <button class="btn" onClick=${() => job(`api/maps/${m}/variants`, {rot: 0}, 'Variantes (vue 0)').then(list => setVars({m, list})).catch(() => {})}>Variantes</button>
+      <button class="btn" title="Classe toutes les variantes et propose la meilleure" onClick=${() => job(`api/maps/${m}/auto`, {rot: 0}, 'Mode auto').then(x => { toast(x.proposed ? `Auto : proposé ${lookText(x.best.params)}` : 'Auto : le look en vigueur est déjà le meilleur'); after(); }).catch(() => {})}>✨ Auto</button>
       ${asked(r, 'looks') ? html`<span class="badge info">⏳ Looks demandés à Claude</span>`
         : html`<button class="btn" title="Demande à la session Claude ouverte de calculer trois looks proposés pour cette carte (sur ton forfait) ; s'il y en a déjà, il les remplace" onClick=${() => askClaude(m, 'looks', null, after)}>${(r.looks || []).length ? '🤖 ↻ Nouveaux looks par Claude' : '🤖 Looks par Claude'}</button>`}
     </div>
     ${(r.looks || []).length > 0 && html`<div class="h" style="margin-top:12px"><b>Looks proposés</b><span class="muted">un clic : l'aperçu, puis « Proposer ce look » pour le choisir</span></div>
     <div class="vars">${r.looks.map((x, i) => html`<button class="var ${x.name === lookName ? 'cur' : ''} ${look && JSON.stringify(full(look)) === JSON.stringify(full(x.params)) ? 'on' : ''}" title=${lookText(x.params)} onClick=${() => setLook(full(x.params))}>
-      <img loading="lazy" src=${`/api/maps/${m}/img/ti/0.png?units=1&look=${encodeURIComponent(JSON.stringify(x.params))}`} alt=""/>
+      <img loading="lazy" src=${`api/maps/${m}/img/ti/0.png?units=1&look=${encodeURIComponent(JSON.stringify(x.params))}`} alt=""/>
       <div><b>${i + 1}. ${x.name}</b>${x.name === lookName && html` <span class="tag approved">✓ en vigueur</span>`}<div class="muted">${x.note}</div></div></button>`)}</div>`}
     ${(r.looks || []).length > 0 && html`<div class="h" style="margin-top:8px"><button class="btn primary" title="Les looks proposés et le C2 par défaut, deux par deux sans leur nom (~12 manches) : le gagnant devient le look de la carte"
-      onClick=${() => (r.duel && !r.duel.done ? Promise.resolve() : api(`/api/maps/${m}/duel/start`, {})).then(openDuel)}>⚔ Duel à l'aveugle</button>
+      onClick=${() => (r.duel && !r.duel.done ? Promise.resolve() : api(`api/maps/${m}/duel/start`, {})).then(openDuel)}>⚔ Duel à l'aveugle</button>
       <span class="muted">${r.duel ? (r.duel.done ? `dernier duel : « ${r.duel.done} » gagne` : `duel en cours : ${r.duel.votes.length} / ${r.duel.rounds.length}`) : ''}</span></div>`}
     ${vars && vars.m === m && html`<div class="vars">${vars.list.slice(0, 8).map((x, i) => html`<button class="var ${x.current ? 'cur' : ''} ${look && JSON.stringify(full(look)) === JSON.stringify(full(x.params)) ? 'on' : ''}" onClick=${() => setLook(full(x.params))}>
-      <img loading="lazy" src=${`/api/maps/${m}/img/ti/0.png?units=1&look=${encodeURIComponent(JSON.stringify(x.params))}`} alt=""/>
+      <img loading="lazy" src=${`api/maps/${m}/img/ti/0.png?units=1&look=${encodeURIComponent(JSON.stringify(x.params))}`} alt=""/>
       <div><b>#${i + 1}</b> · ${x.scores.score.toFixed(2)}${x.current ? ' · en vigueur' : ''}<div class="muted">${lookText(x.params)}</div></div></button>`)}</div>`}
   </div>`;
 }
@@ -979,8 +979,8 @@ function Effects({m, r, v, decide, after}) {
   const [gif, setGif] = useState(null);
   const [open, setOpen] = useState(() => store.get('studio-fx-open', {fx_water: true, fx_weather: false, props: true}));
   const [all, setAll] = useState(false);     // « Cohérents » first, « Tout » adds the rest (user 2026-12-14)
-  useEffect(() => { if (!cat) api('/api/effects').then(c => { FXCAT = c; setCat(c); }); }, []);
-  useEffect(() => { setPr(null); api(`/api/maps/${m}/effects`).then(setPr).catch(() => {}); }, [m, r.decisions.water?.value, r.decisions.crop?.value, r.decisions.underside?.value]);
+  useEffect(() => { if (!cat) api('api/effects').then(c => { FXCAT = c; setCat(c); }); }, []);
+  useEffect(() => { setPr(null); api(`api/maps/${m}/effects`).then(setPr).catch(() => {}); }, [m, r.decisions.water?.value, r.decisions.crop?.value, r.decisions.underside?.value]);
   useEffect(() => store.set('studio-fx-open', open), [open]);
   if (!cat || !pr) return html`<div class="section muted">Chargement des effets…</div>`;
   const W = r.decisions.fx_water?.value || [], T = r.decisions.fx_weather?.value || [];
@@ -1021,7 +1021,7 @@ function Effects({m, r, v, decide, after}) {
     ${excl(menu, e) ? html`<span class="fxexcl" title=${EXCLT}>⛔ exclu ici : ${excl(menu, e)}</span>` : why(menu, e) && html`<span class="fxwhy" title=${WHYT}>≠ ${why(menu, e)}</span>`}
     <button class="btn sm ghost" title="Aperçu GIF (revue)" onClick=${() => setGif(gif === e.id ? null : e.id)}>▶</button>
     ${extra || ''}
-    ${gif === e.id && html`<img class="fxgif" src=${'/api/effects/gif/' + e.id} alt="pas de GIF pour cet effet"/>`}</div>`;
+    ${gif === e.id && html`<img class="fxgif" src=${'api/effects/gif/' + e.id} alt="pas de GIF pour cet effet"/>`}</div>`;
   const zones = e => { const x = curT(e.id); if (!x) return '';
     if (e.kind === 'spot') return html`<span class="muted fxzone" title="cases d'où monte la fumée (proposées sur les toits les plus hauts ; à corriger dans une note)">${x.tiles.map(t => `(${t[0]},${t[1]})`).join(' ')}</span>`;
     return html`<div class="seg sm fxzone">${Object.entries(cat.zones).map(([z, l]) => html`<button class=${x.zone === z ? 'on' : ''} title=${kc(pr.prices.fx_weather[e.id][z])} onClick=${() => setT(e.id, {id: e.id, zone: z})}>${l}</button>`)}</div>`; };
@@ -1053,20 +1053,20 @@ function Effects({m, r, v, decide, after}) {
       ${fam(cat.menus.fx_weather, e => !!curT(e.id)).map(([f, list]) => html`<div class="fxfam"><div class="muted">${f}${f === 'Villes' && !pr.town ? ' · cette carte n\'est pas reconnue comme une ville' : ''}</div>${list.map(e => row('fx_weather', e, !!curT(e.id), zones(e)))}</div>`)}`}
     ${head('props', `Propositions d'effets (${props.length})`, '')}
     ${open.props && html`<div class="fxfam">
-      <div class="h"><button class="btn" title="Cinq ensembles d'effets calculés ici, chacun sous ${kc(pr.limit)} cycles par image (les mesures ti-cycles mises à l'échelle de la carte)" onClick=${() => api(`/api/maps/${m}/effects/auto`, {}).then(after)}>✨ 5 propositions</button>
-        <button class="btn" title="Cinq tirages au hasard dans les effets qui vont à cette carte, sous la météo suivante" onClick=${() => api(`/api/maps/${m}/effects/draw`, {what: 'weather', scroll: dr.scroll || '', moment: dr.moment || ''}).then(after)}>🌦 Changer la météo</button>
-        <button class="btn" title="Cinq autres tirages sous la même météo" onClick=${() => api(`/api/maps/${m}/effects/draw`, {what: 'design', scroll: dr.scroll || '', moment: dr.moment || ''}).then(after)}>🎲 Changer le design</button>
-        <select title="Seulement les ensembles qui restent dessinés pendant le scroll" value=${dr.scroll || ''} onChange=${e => api(`/api/maps/${m}/effects/draw`, {what: 'design', scroll: e.target.value, moment: dr.moment || ''}).then(after)}>
+      <div class="h"><button class="btn" title="Cinq ensembles d'effets calculés ici, chacun sous ${kc(pr.limit)} cycles par image (les mesures ti-cycles mises à l'échelle de la carte)" onClick=${() => api(`api/maps/${m}/effects/auto`, {}).then(after)}>✨ 5 propositions</button>
+        <button class="btn" title="Cinq tirages au hasard dans les effets qui vont à cette carte, sous la météo suivante" onClick=${() => api(`api/maps/${m}/effects/draw`, {what: 'weather', scroll: dr.scroll || '', moment: dr.moment || ''}).then(after)}>🌦 Changer la météo</button>
+        <button class="btn" title="Cinq autres tirages sous la même météo" onClick=${() => api(`api/maps/${m}/effects/draw`, {what: 'design', scroll: dr.scroll || '', moment: dr.moment || ''}).then(after)}>🎲 Changer le design</button>
+        <select title="Seulement les ensembles qui restent dessinés pendant le scroll" value=${dr.scroll || ''} onChange=${e => api(`api/maps/${m}/effects/draw`, {what: 'design', scroll: e.target.value, moment: dr.moment || ''}).then(after)}>
           <option value="">tout (même coupé au scroll)</option><option value="ok">scroll OK seulement</option><option value="degraded">scroll OK ou dégradé</option></select>
-        <select title="Le moment du tirage, comme l'option Moment des Settings de la TI : auto tire une bataille sur quatre de nuit (jamais sous le soleil) ; la nuit retire les effets de jour et ajoute ceux de nuit, la carte reste celle ripée" value=${dr.moment || ''} onChange=${e => api(`/api/maps/${m}/effects/draw`, {what: 'design', scroll: dr.scroll || '', moment: e.target.value}).then(after)}>
+        <select title="Le moment du tirage, comme l'option Moment des Settings de la TI : auto tire une bataille sur quatre de nuit (jamais sous le soleil) ; la nuit retire les effets de jour et ajoute ceux de nuit, la carte reste celle ripée" value=${dr.moment || ''} onChange=${e => api(`api/maps/${m}/effects/draw`, {what: 'design', scroll: dr.scroll || '', moment: e.target.value}).then(after)}>
           <option value="">moment : auto (1 sur 4 de nuit)</option><option value="day">moment : jour</option><option value="night">moment : nuit</option></select>
         ${dr.weather !== undefined && html`<span class="muted">tirage : ${(cat.weathers || {})[dr.weather] || 'tout temps'}, design ${dr.seed}</span>`}
         ${asked(r, 'effects') ? html`<span class="badge info">⏳ Effets demandés à Claude</span>`
           : html`<button class="btn" title="Demande à la session Claude ouverte cinq ensembles d'effets pour cette carte, placés à la main (zones, cheminées)" onClick=${() => askClaude(m, 'effects', null, after)}>🤖 Effets par Claude</button>`}
-        ${props.length > 0 && html`<button class="btn ghost" onClick=${() => api(`/api/maps/${m}/effects/clear`, {}).then(after)}>Effacer</button>`}</div>
+        ${props.length > 0 && html`<button class="btn ghost" onClick=${() => api(`api/maps/${m}/effects/clear`, {}).then(after)}>Effacer</button>`}</div>
       ${props.map((x, i) => html`<div class="fxprop ${same(x) ? 'cur' : ''}" key=${i}>
         <div class="row"><b>${i + 1}. ${x.name}</b>${same(x) && html` <span class="tag approved">✓ en vigueur</span>`}<span class="grow"></span><span class="muted">~${kc(x.cycles)}</span>
-          <button class="btn sm primary" disabled=${same(x)} onClick=${() => api(`/api/maps/${m}/effects/pick`, {i}).then(after)}>Choisir</button></div>
+          <button class="btn sm primary" disabled=${same(x)} onClick=${() => api(`api/maps/${m}/effects/pick`, {i}).then(after)}>Choisir</button></div>
         <${FxBar} total=${x.cycles} peak=${pr.peak_free} mean=${pr.mean_free} limit=${pr.limit}/>
         <div class="muted">${x.note}${x.author && x.author !== 'auto' ? ' · ' + x.author : ''}</div></div>`)}
     </div>`}
@@ -1077,7 +1077,7 @@ function Decisions({m, r, report, shipReport, decide, after, rot}) {
   const [cmp, setCmp] = useState(null);       // the proposed look shown avant | après, the view in front
   const [trying, setTrying] = useState(false); // Rip + test under way (trial.py, ~30 s)
   const tr = r.trial;
-  const rip = () => { setTrying(true); job(`/api/maps/${m}/trial`, {}, 'Rip + test').then(after).finally(() => setTrying(false)); };
+  const rip = () => { setTrying(true); job(`api/maps/${m}/trial`, {}, 'Rip + test').then(after).finally(() => setTrying(false)); };
   const trialBox = html`<div class="dec"><div class="row"><b title="La carte rippée dans la route d'essai, empaquetée, jouée 6 contre 6 sur ti3ds-pc avec rotation">Essai TI</b>
       ${tr && html`<span class="tag ${tr.passed ? 'approved' : 'rejected'}">${tr.passed ? 'réussi' : 'échec'}</span>`}<span class="grow"></span>
       <button class="btn sm primary" disabled=${trying} onClick=${rip}>${trying ? 'Essai en cours…' : '▶ Rip + test'}</button></div>
@@ -1087,7 +1087,7 @@ function Decisions({m, r, report, shipReport, decide, after, rot}) {
   const [shipping, setShipping] = useState(false);
   const sh = r.ship || {}, live = shipping || sh.state === 'running';
   const doShip = what => { if (!confirm(what === 'ship' ? 'Livrer la carte dans le paquet du chapitre ? (route, banques, paquets reconstruits : quelques minutes)' : 'Retirer la carte du paquet du chapitre ?')) return;
-    setShipping(true); job(`/api/maps/${m}/${what}`, {}, what === 'ship' ? 'Livraison' : 'Retrait').then(after).finally(() => setShipping(false)); };
+    setShipping(true); job(`api/maps/${m}/${what}`, {}, what === 'ship' ? 'Livraison' : 'Retrait').then(after).finally(() => setShipping(false)); };
   const shipBox = html`<div class="dec"><div class="row"><b title="La carte entre dans le paquet de son chapitre : une route à elle (porte bande × 100), ses banques faites depuis la fiche, et un combat aléatoire de son champ">Livraison</b>
       ${sh.state === 'ok' && html`<span class="tag approved">livrée</span>`}${sh.state === 'failed' && html`<span class="tag rejected">échec</span>`}<span class="grow"></span>
       ${sh.state === 'ok' && html`<button class="btn sm no" disabled=${live} onClick=${() => doShip('unship')}>Retirer</button> `}
@@ -1101,7 +1101,7 @@ function Decisions({m, r, report, shipReport, decide, after, rot}) {
     if (k === 'props_dropped') return html`<span class="muted">${dd.value && dd.value.length ? JSON.stringify(dd.value) : 'aucun'}</span>`;
     return html`<code>${JSON.stringify(dd.value)}</code>`;
   };
-  const st = (k, s) => api(`/api/maps/${m}/decisions/${k}`, {state: s}).then(after);
+  const st = (k, s) => api(`api/maps/${m}/decisions/${k}`, {state: s}).then(after);
   return html`<div class="section">${trialBox}${shipBox}${Object.entries(r.decisions).map(([k, dd]) => html`<div class="dec" key=${k}>
     <div class="row"><b title=${DEC[k]?.[1] || ''}>${DEC[k]?.[0] || k}</b><span class="tag ${dd.state}">${STATE[dd.state] || dd.state}</span>${dd.state === 'proposed' && (dd.note || '').startsWith("Proposé d'après tes choix") ? html`<span class="tag" title="studio/ledger.py : appris de tes décisions passées (fft-studio ledger)">d'après tes choix</span>` : ''}</div>
     <div class="row" style="margin-top:6px">${control(k, dd)}
@@ -1109,17 +1109,17 @@ function Decisions({m, r, report, shipReport, decide, after, rot}) {
         : dd.state === 'locked' ? html`<button class="btn sm ghost" onClick=${() => st(k, 'approved')}>🔓</button>` : html`<button class="btn sm ghost" title="Verrouiller" onClick=${() => st(k, 'locked')}>🔒</button>`}</span></div>
     <div class="muted">${dd.author || ''}${dd.applied === false ? ' · pas encore appliqué' : ''}${dd.note ? ' · ' + dd.note : ''}</div>
     ${k === 'look' && dd.state === 'proposed' && html`<div class="row" style="margin-top:6px"><button class="btn sm ${cmp === k ? 'primary' : ''}" onClick=${() => setCmp(cmp === k ? null : k)}>${cmp === k ? '▾' : '▸'} Avant | après</button></div>
-      ${cmp === k && html`<div class="vars" style="grid-template-columns:1fr 1fr">${[['Avant (en vigueur)', dd.previous?.value || {}], ['Après (proposé)', dd.value]].map(([lbl, p]) => html`<div class="var"><img src=${`/api/maps/${m}/img/ti/${rot || 0}.png?units=1&look=${encodeURIComponent(JSON.stringify(p))}`} alt="" style="image-rendering:pixelated"/><div><b>${lbl}</b> · vue ${rot || 0}</div></div>`)}</div>`}`}</div>`)}</div>`;
+      ${cmp === k && html`<div class="vars" style="grid-template-columns:1fr 1fr">${[['Avant (en vigueur)', dd.previous?.value || {}], ['Après (proposé)', dd.value]].map(([lbl, p]) => html`<div class="var"><img src=${`api/maps/${m}/img/ti/${rot || 0}.png?units=1&look=${encodeURIComponent(JSON.stringify(p))}`} alt="" style="image-rendering:pixelated"/><div><b>${lbl}</b> · vue ${rot || 0}</div></div>`)}</div>`}`}</div>`)}</div>`;
 }
 
 // a request to the open Claude session waiting (mapstudio.ask): what, and for a note its id
 const asked = (r, what, note) => (r.asks || []).find(x => x.state === 'pending' && x.what === what && (note == null || x.note === note));
-const askClaude = (m, what, note, after) => api(`/api/maps/${m}/ask`, {what, note}).then(() => { toast('Demandé à Claude : la session ouverte le traite et répond ici'); after(); });
+const askClaude = (m, what, note, after) => api(`api/maps/${m}/ask`, {what, note}).then(() => { toast('Demandé à Claude : la session ouverte le traite et répond ici'); after(); });
 
 function Notes({m, r, after, busy}) {
   const list = r.annotations.slice().reverse();
   if (!list.length) return html`<div class="section muted">Aucune note. Clique sur une vue pour en poser une : sur le PC ou sur la 3DS, elles se retrouvent ici.</div>`;
-  const post = (id, body) => api(`/api/maps/${m}/annotations/${id}`, body).then(after);
+  const post = (id, body) => api(`api/maps/${m}/annotations/${id}`, body).then(after);
   const open = r.annotations.filter(a => a.state === 'open').length, all = asked(r, 'notes');
   return html`<div class="section">${open > 0 && html`<div class="row" style="margin-bottom:8px">${all
       ? html`<span class="badge info" title=${'demandé à ' + all.at.slice(11, 16)}>⏳ Toutes les notes demandées à Claude</span>`
@@ -1163,7 +1163,7 @@ function NotePop({pop, close, send}) {
       stream.getTracks().forEach(t => t.stop()); setRec(null);
       const blob = new Blob(chunks, {type: chunks[0]?.type || 'audio/webm'}), id = toast('Transcription…', 'run');
       try {
-        const r = await fetch('/api/transcribe', {method: 'POST', headers: {'Content-Type': blob.type}, body: blob}), j = await r.json();
+        const r = await fetch('api/transcribe', {method: 'POST', headers: {'Content-Type': blob.type}, body: blob}), j = await r.json();
         if (!r.ok) throw new Error(j.error);
         setText(t => (t ? t + ' ' : '') + (j.text || '')); toast('Dictée transcrite', 'ok', id);
       } catch (e) { toast('Dictée impossible : ' + e.message, 'err', id); }
@@ -1193,16 +1193,16 @@ function NotePop({pop, close, send}) {
 function Duel({m, k, mode, tone, close, after}) {
   const [d, setD] = useState(null), [pics, setPics] = useState(null), [kit, setKit] = useState(null);
   const show = x => setD(x.duel);
-  useEffect(() => { api(`/api/maps/${m}/duel`).then(show); }, [m]);
+  useEffect(() => { api(`api/maps/${m}/duel`).then(show); }, [m]);
   useEffect(() => {
     setPics(null);
     if (!d || d.done) return;
-    const url = p => `/api/maps/${m}/img/ti/${d.rot}.png?units=1&look=${encodeURIComponent(JSON.stringify(p))}`;
+    const url = p => `api/maps/${m}/img/ti/${d.rot}.png?units=1&look=${encodeURIComponent(JSON.stringify(p))}`;
     kitFor(m, d.rot, k, 1).then(kt => { setKit(kt); setPics([lookURL(kt, full(d.left)) || url(d.left), lookURL(kt, full(d.right)) || url(d.right)]); });
   }, [d && d.voted, d && d.rounds, m]);
-  const vote = c => d && !d.done && api(`/api/maps/${m}/duel/vote`, {choice: c, at: d.voted}).then(x => { show(x); if (x.duel.done) after(); });
-  const undo = () => api(`/api/maps/${m}/duel/undo`, {}).then(show);
-  const again = () => api(`/api/maps/${m}/duel/start`, {}).then(show);
+  const vote = c => d && !d.done && api(`api/maps/${m}/duel/vote`, {choice: c, at: d.voted}).then(x => { show(x); if (x.duel.done) after(); });
+  const undo = () => api(`api/maps/${m}/duel/undo`, {}).then(show);
+  const again = () => api(`api/maps/${m}/duel/start`, {}).then(show);
   useEffect(() => {
     const kk = e => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowLeft') vote('L'); else if (e.key === 'ArrowRight') vote('R');
                       else if (e.key === 'ArrowDown' || e.key === '=') vote('='); else if (e.key === 'Backspace') undo(); };
@@ -1216,7 +1216,7 @@ function Duel({m, k, mode, tone, close, after}) {
       ${!d.done && html`<button class="btn" disabled=${!d.voted} onClick=${undo}>↶ Annuler</button><button class="btn" onClick=${() => vote('=')}>Égal</button>`}
       <button class="btn primary" onClick=${close}>Fermer (Échap)</button></div>
     ${d.done ? html`<div style="padding:16px;color:#eee;overflow:auto"><p>Gagnant : <b>${d.winner || d.cands[d.ranking[0]].name}</b>, adopté comme look de la carte (annulable avec ↶ des décisions).</p>
-      <div class="vars">${d.ranking.map((i, n) => { const c = d.cands[i]; return html`<div class="var" style="cursor:default"><img loading="lazy" src=${`/api/maps/${m}/img/ti/0.png?units=1&look=${encodeURIComponent(JSON.stringify(c.params))}`} alt=""/>
+      <div class="vars">${d.ranking.map((i, n) => { const c = d.cands[i]; return html`<div class="var" style="cursor:default"><img loading="lazy" src=${`api/maps/${m}/img/ti/0.png?units=1&look=${encodeURIComponent(JSON.stringify(c.params))}`} alt=""/>
         <div><b>${n + 1}. ${c.name}</b> · ${c.points} pt${c.points > 1 ? 's' : ''}<div class="muted">${lookText(c.params)}</div></div></div>`; })}</div>
       <button class="btn" style="margin-top:12px" onClick=${again}>Relancer un duel</button></div>`
       : html`<div class="two">${pic(pics && pics[0], 'L')}${pic(pics && pics[1], 'R')}</div>`}</div>`;
@@ -1227,7 +1227,7 @@ function Loupe({m, rot, k, units, title, close}) {
   const a = useRef(null), b = useRef(null), lock = useRef(false);
   const sync = (f, t) => () => { if (lock.current) { lock.current = false; return; } lock.current = true; t.current.scrollLeft = f.current.scrollLeft; t.current.scrollTop = f.current.scrollTop; };
   useEffect(() => { const kk = e => e.key === 'Escape' && close(); addEventListener('keydown', kk); return () => removeEventListener('keydown', kk); }, []);
-  const im = kind => html`<img src=${`/api/maps/${m}/img/${kind}/${rot}.png?units=${units}&k=${k}`} onLoad=${e => e.target.style.width = e.target.naturalWidth * z + 'px'} style=${{width: 320 * z + 'px'}} alt=""/>`;
+  const im = kind => html`<img src=${`api/maps/${m}/img/${kind}/${rot}.png?units=${units}&k=${k}`} onLoad=${e => e.target.style.width = e.target.naturalWidth * z + 'px'} style=${{width: 320 * z + 'px'}} alt=""/>`;
   return html`<div class="loupe"><div class="bar"><b>${title} · PS1 à gauche, TI à droite</b><span class="grow"></span>
     <div class="seg sm">${[2, 4, 6, 8].map(s => html`<button class=${z === s ? 'on' : ''} onClick=${() => setZ(s)}>×${s}</button>`)}</div><button class="btn primary" onClick=${close}>Fermer (Échap)</button></div>
     <div class="two"><div ref=${a} onScroll=${sync(a, b)}>${im('ps1')}</div><div ref=${b} onScroll=${sync(b, a)}>${im('ti')}</div></div></div>`;

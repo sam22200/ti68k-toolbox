@@ -3,7 +3,7 @@
 one view of the scene map from the source camera, cut to a window of 100 rows.
 
 The recipe is the shipped chapel's (opening_assets.py, ffoch), shared with the Scene Studio
-(studio/scenes.py), whose rip of the chapel gives ffoch back byte for byte:
+(studio/scenestudio.py), whose rip of the chapel gives ffoch back byte for byte:
 - the map's shipped polygons (extract.shipped_polygons) under the scene's trim (the walls on
   the camera's side, everything above a height: extract.trimmed);
 - four greys at the light's 25th, 55th and 82nd percentiles of the drawn pixels;

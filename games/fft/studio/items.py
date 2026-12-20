@@ -15,14 +15,16 @@ Pure reads of the Studios' records: nothing here writes.
 """
 from urllib.parse import quote
 
-# the Studio that opens each kind, until one server holds them all (S3)
-PORTS = dict(map=8091, view=8091, surf=8091, char=8096, pose=8096, anim=8096, scene=8093, fx=8095)
-KINDS = tuple(PORTS)
+# the Studio that opens each kind: its prefix on the one Studio server (hub.py, S3)
+PORT = 8091
+PREFIX = dict(map='maps', view='maps', surf='maps', char='sprites', pose='sprites', anim='sprites',
+              scene='scenes', fx='effects')
+KINDS = tuple(PREFIX)
 
 
 def ident(kind, *parts):
     """The id of a thing: ident('map', 91) = 'map:091', ident('pose', 'ramza', 32) = 'pose:ramza/32'."""
-    if kind not in PORTS:
+    if kind not in PREFIX:
         raise ValueError('unknown kind %r (%s)' % (kind, ', '.join(KINDS)))
     parts = list(parts)
     if kind in ('map', 'view'):
@@ -35,7 +37,7 @@ def ident(kind, *parts):
 def parse(item):
     """(kind, parts) of an id; a map number comes back as an int."""
     kind, _, rest = item.partition(':')
-    if kind not in PORTS or not rest:
+    if kind not in PREFIX or not rest:
         raise ValueError('not a Studio id: %r' % item)
     parts = rest.split('/')
     if kind in ('map', 'view'):
@@ -57,7 +59,7 @@ def link(item):
          'anim': lambda: 'char=%s&anim=%s' % (quote(p[0]), quote(p[1])),
          'scene': lambda: 'scene=%s' % quote(p[0]),
          'fx': lambda: 'fx=%s' % quote(p[0])}[kind]()
-    return PORTS[kind], '/?' + q
+    return PORT, '/%s/?%s' % (PREFIX[kind], q)
 
 
 def ref(item, **fields):
@@ -68,9 +70,9 @@ def ref(item, **fields):
 
 def scenes_on_map(m):
     """The story scenes played on map m: [ref(scene)], from the Scene Studio's catalogue."""
-    import scenes
+    import scenestudio
     return [ref(ident('scene', s['scene']), name=s['name'], kind=s['kind'])
-            for s in scenes.catalogue() if s.get('map') == m]
+            for s in scenestudio.catalogue() if s.get('map') == m]
 
 
 def scenes_of_person(key):

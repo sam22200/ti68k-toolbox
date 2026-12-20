@@ -39,7 +39,7 @@ if PY.exists() and Path(sys.prefix).resolve() != PY.parents[1].resolve() and not
     os.execv(str(PY), [str(PY), __file__] + sys.argv[1:])
 sys.path.insert(0, str(ROOT / 'games/fft/studio'))
 os.environ.setdefault('PYTHONDONTWRITEBYTECODE', '1')
-import scenes as sc   # noqa: E402
+import scenestudio as sc   # noqa: E402
 
 
 def value(text):

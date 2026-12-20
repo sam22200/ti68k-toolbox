@@ -31,7 +31,7 @@ fft-scenes push-3ds [S...]       # the console's "Studio scènes": list, films, 
 fft-scenes sync-3ds              # pull the console's notes and decisions, push again when a record changes
 ```
 
-Code: `studio/scenes.py` (catalogue, records, films, timeline, map step, rip),
+Code: `studio/scenestudio.py` (catalogue, records, films, timeline, map step, rip),
 `studio/sceneserver.py` (HTTP), `studio/web/scenes.html` (the page, no build step, no
 CDN), `tools/bin/fft-scenes` (CLI), `studio/test_scenes.py` (in `make studio-test`),
 `studio/scenetds.py` (the 3DS client, PC side) and `tools/ti3ds/src/studio_scn.inc` (the console).

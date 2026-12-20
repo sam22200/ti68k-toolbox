@@ -334,7 +334,7 @@ def source_view(m, rot, underside=None):
     g = geometry(m)
     key = 'src|%d|%d|%s|%s' % (m, rot, underside, _code_key())
     trim = extract.decision(m, 'trim')
-    if trim:                                 # a scene map's trim (studio/scenes.py)
+    if trim:                                 # a scene map's trim (studio/scenestudio.py)
         key += '|trim' + json.dumps(trim, sort_keys=True)
 
     def make():
