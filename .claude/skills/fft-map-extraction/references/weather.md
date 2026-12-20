@@ -94,7 +94,9 @@ They are references for a new look, not approved designs.
   28-30 and Fort Zeakden 49 set SNOW (decoded 2026-12-20, `mapstudio.gns_snow`); with a strength
   of 2-4, Fort Zeakden's battle snows. The Studio seeds each record's `weather` from both
   (`mapstudio.forced_weather`) and its Météo default from it: rain 77, storm and strong storm
-  66b, snow 48 (`FORCED_FX`, user 2026-12-19), with a badge 🌧 ⚡ ❄ in the lists.
+  66b, snow 48 (`FORCED_FX`, user 2026-12-19), with a badge 🌧 ⚡ ❄ in the lists. The Scene
+  Studio applies the same rule to scenes (`scenestudio.scene_weather`, census strength from
+  `tools/forced_weather.py`, events' 0x3C WEATHER included: SCENE_STUDIO.md).
 - **Particles** (`battle_map_init_weather_particles`): snow is 64 flakes, rain 32 pairs of
   drops. The speeds come from `battle_map_run_weather_command`:
 

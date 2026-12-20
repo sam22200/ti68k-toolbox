@@ -211,7 +211,22 @@ why = scenetds.sc.ti_why('007', g=dict(ready=False, view=dict(ok=False, missing=
                                        characters=dict(ok=False, items=[dict(ok=True), dict(ok=False)]),
                                        poses=dict(ok=False, items=[])))
 assert why.endswith('Il manque : vue (angle de vue, murs) · persos 1/2 validés · poses : aucun repéré dans le film PS1.'), why
-assert [x.split('\t')[1] + ':' + x.split('\t')[4] for x in t if x[0] == 'D'] == ['view:default', 'trim:default', 'frame:default', 'staging:default']
+# forced weather: the census strength through the map Studio's rule (mapstudio.weather_of, FORCED_FX)
+sc_ = scenetds.sc
+storm = dict(map=91, weather=dict(strength=3, start=0, changes=[['033', 3]]))
+assert sc_.scene_weather(storm) == 'storm' and sc_.scene_weather(dict(map=1, weather=None)) == 'none'
+assert sc_.weather_badge('rain') == '☂' and sc_.weather_badge('rain', console=False) == '🌧' and sc_.weather_badge('none') == ''
+assert sc_.weather_text('storm') == 'orage, effet 66b' and sc_.weather_text('none') == 'aucune'
+d = sc_.weather_seed(storm)
+assert (d['value'], d['author'], d['state']) == ('storm', 'disc', 'approved') and 'WEATHER 033: 3' in d['note'], d
+assert sc_.weather_seed(dict(map=1, weather=None))['author'] == 'default'
+try:
+    sc_._valid('weather', '77')
+    raise AssertionError('an effect id is not a weather')
+except ValueError:
+    pass
+assert sc_._valid('weather', 'snow') == 'snow' and sc_._valid('weather', None) == 'none'
+assert [x.split('\t')[1] + ':' + x.split('\t')[4] for x in t if x[0] == 'D'] == ['view:default', 'trim:default', 'frame:default', 'staging:default', 'weather:default']
 r = scenetds.apply(dict(type='note', scene='18', t=129, line=0, side='both', text='trop sombre', **{'from': '3ds'}))
 n = scenetds.sc.record('018')['notes'][-1]
 assert r.startswith('note #') and (n['t'], n['line'], n['author'], n['state']) == (129, 0, 'user', 'open')
