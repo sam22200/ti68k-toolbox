@@ -55,6 +55,7 @@ def main():
     ap.add_argument('--fx-cutaway',action='store_true',help='and with FFT_FX_CUTAWAY_ALWAYS: the map is a flat field and only the two units the action concerns are drawn, for the whole wash')
     ap.add_argument('--surf',type=lambda v:[int(x)for x in v.split(',')],metavar='N[,M...]',help='with FFT_SURFACE and surface effect N (surface_ids.h) forced, and M... with it (a duo or trio: surface.inc SURF_FORCE_MORE); the module banks (--module-dir) must carry them')
     ap.add_argument('--film',action='store_true',help='the PC run writes every frame (LABEL-pc-NNN.png): the Studio\'s effect tiles drawn by the game\'s own code')
+    ap.add_argument('--fx-frames',type=int,default=90,help='battle-fx: how many frames to run (90 cuts a long effect short; the Effects Studio sets the wash plus a margin)')
     ap.add_argument('--cflag',action='append',default=[],help='an extra -D for both carriers (a variant measured against the default)')
     ap.add_argument('--report-only',action='store_true',help='print the peak instead of asserting it: for measuring a change before deciding what the budget should be')
     ap.add_argument('--fx-image',action='store_true',help='build the NATIVE carrier with FFT_FX_IMAGE, so the shapes run from MOD_FX in the execution zone while the PC keeps them in the program: the checksum comparison is then a check of the zone call itself')
@@ -151,7 +152,7 @@ def main():
         for label,scenario,frames,keys in (('board',0,90,empty),('rotations',0,100,rotations),
                                          ('status-last',1,100,empty),('equipment-last',2,100,empty),
                                          ('monster-ko',3,60,empty),('monster-ko-morph',4,60,empty),
-                                         ('monster-ko-transition',5,60,empty),('monster-body',1000+args.body_job if args.body_job else 5+args.bodies,90,empty),('battle-menu',0,90,empty),('battle-act',1,90,empty),('battle-fx',2,90,empty),('pan',0,90,pan)):
+                                         ('monster-ko-transition',5,60,empty),('monster-body',1000+args.body_job if args.body_job else 5+args.bodies,90,empty),('battle-menu',0,90,empty),('battle-act',1,90,empty),('battle-fx',2,args.fx_frames,empty),('pan',0,90,pan)):
             if args.case and label not in args.case:continue
             if(label.startswith('monster-')or label=='pan')and not args.case:continue
             if args.film:   # straight: check.run stages every .png argument, the %03d with it

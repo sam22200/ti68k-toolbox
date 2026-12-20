@@ -38,12 +38,12 @@ _build = None
 def where():
     """Where the ledger is, decided at each call so a sandbox can never write the committed
     file: LEDGER if set, $FFT_LEDGER, a Studio sandbox's ledger.jsonl ($FFT_STUDIO_SANDBOX,
-    $FFT_SPRITE_SANDBOX), beside the map records when a test moved them, else REAL."""
+    $FFT_SPRITE_SANDBOX, $FFT_EFFECT_SANDBOX), beside the map records when a test moved them, else REAL."""
     if LEDGER:
         return Path(LEDGER)
     if os.environ.get('FFT_LEDGER'):
         return Path(os.environ['FFT_LEDGER'])
-    for v in ('FFT_STUDIO_SANDBOX', 'FFT_SPRITE_SANDBOX'):
+    for v in ('FFT_STUDIO_SANDBOX', 'FFT_SPRITE_SANDBOX', 'FFT_EFFECT_SANDBOX'):
         if os.environ.get(v):
             return Path(os.environ[v]) / 'ledger.jsonl'
     ms = sys.modules.get('mapstudio')
