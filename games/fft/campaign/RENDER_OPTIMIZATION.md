@@ -424,3 +424,15 @@ Defend now hold one frame, as the source does (`unit_still`, `status_unit.h`): s
 pose never changes, so its four tries were lost, and a few defenders put Orbonne's longest
 wait at 99 frames. The round passes a held unit after one look (asm and C); the test skips
 held units. Longest wait 51 / 41 frames, 0.76 % of idle unit-frames over 30.
+The frame held is the source's own since 2026-12-20 (it was the idle's middle frame): STAND
+(SHP 8 / 7) or DEFEND (25 / 26), ripped with each body's armed poses (`units.STILL`,
+`UNIT_BODY_N` 24 a body after `fftu`: `fftw`, `ACTOR_ARMED`); `still-pose-test` compares
+it with `fftw`'s record.
+
+**Fixed poses are passed at once too (2026-12-20).** Those frames take cache entries of
+their own (the idle's middle frame was shared with the breathing units), and the shifted
+cache put the longest wait at 73 / 59 frames: Orbonne's four bodies on the ground
+(`unit_pose`: KO, kneeling) still had four tries each, eight frames lost a round. The
+round now passes a unit in a fixed pose after one look as well (asm and C). Longest wait
+59 / 37 frames, 0.27 % of idle unit-frames over 30. Orbonne's 59 is one unit waiting
+through an action: the odd frames' decode goes to the attacker first (forced units).

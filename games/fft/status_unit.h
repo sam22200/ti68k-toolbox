@@ -13,10 +13,12 @@ static inline u8 unit_hidden_enemy(const Unit *a,const Unit *t)
 // These are separate queries: a statue still occupies its tile and retains HP.
 static inline u8 unit_petrified(const Unit *u){return core_status_current(&u->statuses,1)&0x80;}
 // FFT holds a still frame under Stop and Petrify (animation STAND) and Defending (DEFEND,
-// battle_unit_set_animation_based_on_status): no breathing (fft.c unit_frame, check_pose_fair.c).
+// battle_unit_set_animation_based_on_status, Stop and Petrify first): no breathing. The
+// frame held, STILL_STAND or STILL_DEFEND, else 0 (fft.c unit_frame, check_pose_fair.c).
 static inline u8 unit_still(const Unit *u)
 {
-    return (u->status&ST_DEFEND)||(core_status_current(&u->statuses,3)&2)||unit_petrified(u);
+    if((core_status_current(&u->statuses,3)&2)||unit_petrified(u))return STILL_STAND;
+    return u->status&ST_DEFEND?STILL_DEFEND:0;
 }
 static inline u8 unit_on_field(const Unit *u)
 {

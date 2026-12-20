@@ -58,7 +58,9 @@ converter, costume) as its bucket, so the ledger learns which of Claude's drops 
   a front + back pair.
 - The shipped pose profile is **native30**: `units.FRAMES` (idle 9-18, hit, wind-up, blow,
   kneel, KO, throw) plus the body family's armed poses `units.ARMED` (TYPE1: 86, 87, 89,
-  90, 135, 136, 138, 139; TYPE2: 76, 79, 84, 140, 144, 147; `tools/actor_storage_study.py`). Anything else is a new cost.
+  90, 135, 136, 138, 139; TYPE2: 76, 79, 84, 140, 144, 147; `tools/actor_storage_study.py`)
+  and its held still poses `units.STILL` (STAND 8 / 7 under Stop and Petrify, DEFEND 25 / 26
+  while Defending, every human family; 2026-12-20). Anything else is a new cost.
 - The engine plays its own fixed sequences (idle, walk, the blows): a pose ripped here is
   a frame in the bank first; making the engine *play* a new animation is separate work
   (section 6, S4-S6).
