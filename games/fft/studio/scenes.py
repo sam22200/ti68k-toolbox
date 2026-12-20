@@ -339,6 +339,44 @@ def ps1_actors(p):
             for u in opening_scene_oracle.actors(Table(), sprites=False)]
 
 
+PARTY, PARTY_SIZE, PARTY_SLOTS = 0x80057f74, 0x100, 20    # g_main_party_data (fft_decomp unit.h)
+
+
+def party_guests(scenario):
+    """The named units the scenario's ENTD takes from the party (team flags 0xc0, a story
+    sprite set), Ramza aside: the jump from cold boot brings Ramza alone, and a unit the party
+    lacks shows another sheet's frames (Dorter's Delita and Algus drew Wiegraf's)."""
+    import chapter_census as cc
+    c = cc.Census(disc_path())
+    entd = c.rows[scenario]['entd']
+    out = []
+    for slot in range(16):
+        b = c.d.entd(entd, slot)
+        if b[0] and b[0] not in (1, 2, 3) and b[0] < 0x80 and b[0x18] & 0xc0 == 0xc0:
+            out.append(dict(sprite=b[0], job=b[10], name_id=b[2]))
+    return out
+
+
+def join_party(p, guests):
+    """Each guest written into a free party slot (party_id 0xff), copied from Ramza's record
+    (slot 0) with its own sprite set, job and name: a reconstruction, not the real party."""
+    have = {p.read(PARTY + PARTY_SIZE * k) for k in range(PARTY_SLOTS) if p.read(PARTY + PARTY_SIZE * k + 1) != 0xff}
+    ramza = [p.read(PARTY + i) for i in range(PARTY_SIZE)]
+    for g in guests:
+        if g['sprite'] in have:
+            continue
+        k = next((k for k in range(PARTY_SLOTS) if p.read(PARTY + PARTY_SIZE * k + 1) == 0xff), None)
+        if k is None:
+            return
+        rec = list(ramza)
+        rec[0], rec[1], rec[2] = g['sprite'], k, g['job']
+        rec[0xbe:0xce] = [0] * 16
+        rec[0xce], rec[0xcf] = g['name_id'], 0
+        for i, v in enumerate(rec):
+            p.write(PARTY + PARTY_SIZE * k + i, v)
+        have.add(g['sprite'])
+
+
 def record_ps1(sid, limit=None, log=print):
     """The original, headless: cold boot, straight into the scenario, CIRCLE every 0.5 s while
     a message box is open, until the game leaves the scene's events. Pictures every PS1_STEP
@@ -361,6 +399,7 @@ def record_ps1(sid, limit=None, log=print):
 
     class Loaded(Exception):
         pass
+    guests = party_guests(target)
 
     def press(f):
         if f > 300 and f % 60 < 4:
@@ -369,6 +408,8 @@ def record_ps1(sid, limit=None, log=print):
 
     def hook(q, f):
         if f > 2000:
+            if f == 2001:
+                join_party(q, guests)
             if oracle.var(q, oracle.EVENT) in (0, target - 1):
                 q.write(oracle.VARS + 4 * oracle.EVENT, target - 1, 4)
                 q.write(oracle.VARS + 4 * oracle.NEXT, 1, 4)
@@ -383,6 +424,11 @@ def record_ps1(sid, limit=None, log=print):
     p.save(str(out / 'start.state'))
     lines, presses, active, since, n, cast = [], [], set(), 0, 0, []
     events = set(s['events'])
+    # The place card a scene opens on, shown while its first event (a stub: map jump-in,
+    # wait, end) runs, is loaded on the way from the world map, which the jump from cold boot
+    # never runs: it still holds the new game's "Orbonne Monastery". Cut, not shown wrong;
+    # scenario 1 is the new game's own, so its card is right.
+    card = None if battle or target == 1 else target
     entered = False
     texts, quiet, lapses, last = {}, 0, [], False
     for f in range(limit):
@@ -430,7 +476,10 @@ def record_ps1(sid, limit=None, log=print):
             p.pressed = oracle.key('CIRCLE') if down else 0
         p.run()
         lapse = battle and quiet > PS1_QUIET and oracle.battle_live(p) >= 2
-        if f % (PS1_LAPSE if lapse else PS1_STEP) == 0:
+        if card is not None and oracle.var(p, oracle.EVENT) != card and (
+                active or f % PS1_STEP == 0 and np.asarray(p.image().convert('L')).mean() > 12):
+            card = None                   # past the stub, and the map is up (the card is on black)
+        if card is None and f % (PS1_LAPSE if lapse else PS1_STEP) == 0:
             if lapse and (not lapses or lapses[-1][1] != n - 1):
                 lapses.append([n, n])
             elif lapse:
