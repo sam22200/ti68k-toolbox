@@ -58,7 +58,7 @@ camera). Session JGT (2026-12-19): Stop, Petrify and Defend hold a still frame
 shows the cursor's unit (`order-browse-test`); the up arrows point up; held arrows repeat in
 management (`manage-test`); reeds and the cloud shadow belong to the map
 (`surface-fx-test`). Not bugs: Throw Stone over a wall (the original's direct trajectory
-allows it), Delita absent from Formation (a guest, as in the original).
+allows it; the player's Throw Stone now takes the same trace, 2026-12-20), Delita absent from Formation (a guest, as in the original).
 
 ## Open items
 
