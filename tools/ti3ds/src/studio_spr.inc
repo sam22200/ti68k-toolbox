@@ -39,7 +39,8 @@
    previous/next pose, up/down or L/R the previous/next pose with no verdict of the user's,
    A keeps, X drops, Y plays an animation of the pose (L/R then another one), SELECT
    the background (light LCD / map grey), B back. Touch: Garder, Écarter, Valider (Claude's
-   proposal as it is), Note, Look OK. */
+   proposal as it is), Signaler (the shared reporter, studio_rep.inc; START on pages 1-3, or a
+   tap on the header), Look OK. */
 
 #define SPR_DIR ROOT "/studio/spr"
 #define SPR_MAXC 128
@@ -399,13 +400,6 @@ static void spr_approve(void)
     spr_dirty_top = 1; bot_dirty = 1;
 }
 
-static void spr_note(void)
-{
-    char t[300] = "";
-    if (!spr_np) return;
-    edit_field(t, sizeof t, "Ce qui ne va pas sur cette pose", 1);
-    if (t[0] && !spr_out("note", spr_p[spr_pose].id, NULL, t)) say("Note écrite, le PC la relève");
-}
 
 /* ---- moving ---- */
 
@@ -535,6 +529,65 @@ static void spr_iposes(void)
     spr_goto(p);
 }
 
+/* ---- the shared reporter (studio_rep.inc): a point or a zone on the PS1 or TI picture ---- */
+
+static const char *const spr_rep_kinds[] = { "gris / contraste", "contour", "pixels coupés", "yeux / visage",
+                                             "mauvaise pose", "pose manquante", "rythme", "autre" };
+static const char *const spr_rep_ids[] = { "greys", "outline", "cut", "face", "pose", "missing", "timing", "other" };
+static int spr_frozen;
+static void spr_blit(const SprPics *c, int f, int x0, int y0, int s, int bg);
+
+/* the pose on screen: the look page's first pose, the animation's step, the pose page's */
+static int spr_rep_pose(void)
+{
+    if (spr_page == 2) return spr_nrep ? spr_rep_i[0] : -1;
+    if (spr_page == 3) return spr_ni && spr_it[spr_isel].n ? spr_istep_pose[spr_isel][spr_istep] : -1;
+    return spr_shown();
+}
+
+static int spr_rep_draw(int side, int *x0, int *y0, int *w, int *h, int *num, int *den)
+{
+    const SprPics *c = side ? (spr_page == 2 ? &spr_tl : &spr_ti) : &spr_ps;
+    int f = side && spr_page == 2 ? 0 : spr_rep_pose(), s;
+    if (f < 0 || f >= c->n) return 0;
+    s = (REP_BAR - 8) / c->h;
+    if (s > (BOT_W - 8) / c->w) s = (BOT_W - 8) / c->w;
+    *w = c->w; *h = c->h; *num = s; *den = 1;
+    *x0 = (BOT_W - c->w * s) / 2; *y0 = (REP_BAR - c->h * s) / 2;
+    if (side) fill(*x0 - 2, *y0 - 2, c->w * s + 4, c->h * s + 4, RGB(208, 214, 190));
+    spr_blit(c, f, *x0, *y0, s, -1);
+    return 1;
+}
+
+static void spr_rep_context(FILE *f)
+{
+    int p = spr_rep_pose();
+    fprintf(f, ", \"page\": \"%s\"", spr_page == 2 ? "look" : spr_page == 3 ? "anims" : "pose");
+    if (p >= 0 && p < spr_np) { fputs(", \"pose\": ", f); st_json_str(f, spr_p[p].id); }
+    if (spr_page == 3 && spr_ni) { fputs(", \"anim\": ", f); st_json_str(f, spr_it[spr_isel].key); }
+    if (spr_page == 2) fprintf(f, ", \"trying\": %d", spr_trying);
+}
+
+static void spr_rep_sent(const char *text_, const char *kind)
+{
+    (void)text_; (void)kind;
+    spr_sent++;
+    session_log("sprites: report for %s written", spr_rows[spr_loaded].key);
+}
+
+static void spr_rep_freeze(int on) { spr_frozen = on; spr_dirty_top = 1; }
+
+static RepMode spr_rm = { SPR_DIR "/out", "", { "PS1", "TI" }, spr_rep_draw, spr_rep_context, spr_rep_kinds,
+                           spr_rep_ids, 8, spr_rep_sent, spr_rep_freeze };
+
+static void spr_report(void)
+{
+    if (spr_loaded < 0 || !spr_page) return;
+    mkdir(ROOT "/studio", 0777); mkdir(SPR_DIR, 0777); mkdir(SPR_DIR "/out", 0777);
+    snprintf(spr_rm.subject, sizeof spr_rm.subject, "\"sprite\": \"%s\"", spr_rows[spr_loaded].key);
+    rep_open(&spr_rm, 1);
+}
+
 /* ---- opening and closing ---- */
 
 static void spr_open(void)
@@ -551,6 +604,7 @@ static void spr_open(void)
 
 static void spr_close(void)
 {
+    if (rep_active()) rep_close();
     spr_pics_free(&spr_ps); spr_pics_free(&spr_ti); spr_pics_free(&spr_tl);
     spr_loaded = -1; spr_np = spr_na = 0; spr_anim = -1;
     spr_set_open("");                                     /* the PC stops preparing it */
@@ -770,6 +824,7 @@ static void spr_bot_look(void)
     int i, s = 2, w, x0;
     snprintf(t, sizeof t, "Look de base · %s", spr_rows[spr_loaded].name);
     header(t, C_ACCENT);
+    text_r(&font_small, BOT_W - 6, 8, "Signaler · START", C_MUTED);
     if (spr_tl.n) {
         w = spr_tl.w * s + 8;
         x0 = (BOT_W - spr_tl.n * w) / 2;
@@ -799,6 +854,7 @@ static void spr_bot_anims(void)
     const SprItem *it = spr_ni ? &spr_it[spr_isel] : NULL;
     snprintf(t, sizeof t, "Animations · %s · %d", spr_rows[spr_loaded].name, spr_ni);
     header(t, spr_look_done() ? C_OK : C_WARN);
+    text_r(&font_small, BOT_W - 6, 8, "Signaler · START", C_MUTED);
     if (it && spr_ready()) {
         int p = it->n ? spr_istep_pose[spr_isel][spr_istep] : -1;
         fill(6, 28, spr_ti.w * 3 + 8, spr_ti.h * 3 + 6, LCD);
@@ -833,6 +889,7 @@ static void spr_draw_bottom(void)
 {
     int i;
     char t[96];
+    if (rep_active()) { rep_draw(); return; }
     if (spr_page == 0) {
         snprintf(t, sizeof t, "Studio sprites · %d", spr_n);
         header(t, C_ACCENT);
@@ -862,6 +919,7 @@ static void spr_draw_bottom(void)
     if (spr_page == 3) { spr_bot_anims(); return; }
     snprintf(t, sizeof t, "TI · %s", spr_loaded >= 0 ? spr_rows[spr_loaded].name : "");
     header(t, C_OK);
+    text_r(&font_small, BOT_W - 6, 8, "Signaler · START", C_MUTED);
     if (spr_ready()) {
         const u16 BG[2] = { RGB(208, 214, 190), RGB(150, 158, 135) };
         int p = spr_shown(), s = 6;
@@ -888,7 +946,7 @@ static void spr_draw_bottom(void)
     button(2, 194, 60, 30, "Garder", 3);
     button(65, 194, 60, 30, "Écarter", 2);
     button(128, 194, 62, 30, "Valider", 1);
-    button(193, 194, 56, 30, "Note", 0);
+    button(193, 194, 56, 30, "Signaler", 0);
     button(252, 194, 66, 30, "Look OK", 0);
     fill(0, 227, BOT_W, 13, C_SURF);
     text(&font_small, 4, 228, spr_anim >= 0 ? "Y stop · L/R autre anim · ◀ ▶ pose · B liste"
@@ -905,6 +963,7 @@ static void spr_tick(void)
         if (spr_loaded >= 0 && spr_loaded < spr_n) spr_load(spr_loaded, 0);
         spr_dirty_top = 1; bot_dirty = 1;
     }
+    if (spr_frozen) return;                                 /* a report is open: the picture holds */
     if (spr_page == 3 && spr_ni && spr_it[spr_isel].n) {        /* the animation item plays */
         int n = spr_it[spr_isel].n, w = spr_istep_wait[spr_isel][spr_istep];
         if (++spr_itick >= (w ? w : 8) + (spr_istep + 1 == n ? 30 : 0)) {
@@ -935,6 +994,8 @@ static void spr_scroll_to(void)
 
 static void spr_keys(u32 down, u32 held)
 {
+    if (rep_active()) { rep_keys(down, held); bot_dirty = 1; return; }
+    if ((down & KEY_START) && spr_page) { spr_report(); return; }
     if (held & (KEY_DDOWN | KEY_DUP | KEY_CPAD_DOWN | KEY_CPAD_UP)) spr_rep++; else spr_rep = 0;
     if (spr_rep > 18 && !(spr_rep & 1) && (spr_page == 0 || spr_page == 3)) {   /* held: a row every other frame */
         if (held & (KEY_DDOWN | KEY_CPAD_DOWN)) down |= KEY_DDOWN;
@@ -997,13 +1058,15 @@ static void spr_keys(u32 down, u32 held)
 static void spr_touch(int x, int y, int down_edge)
 {
     int i;
+    if (rep_active()) { rep_touch(x, y, down_edge); return; }
     if (!down_edge) return;
+    if (spr_page && y < 26 && x >= BOT_W - 90) { spr_report(); return; }
     if (spr_page == 1) {
         if (y >= 194 && y < 224) {
             if (x < 63) spr_verdict("kept");
             else if (x < 126) spr_verdict("dropped");
             else if (x < 191) spr_approve();
-            else if (x < 250) spr_note();
+            else if (x < 250) spr_report();
             else if (spr_loaded >= 0 && !spr_out("look", NULL, NULL, NULL)) say("Look approuvé tel quel, le PC le relève");
         } else if (y >= 56 && y < 120 && x >= 118) {       /* a neighbour */
             i = (x - 118) / 38 - 2;
@@ -1089,7 +1152,8 @@ static int spr_api(const char *act, const char *query, char *out, size_t n)
 {
     static const struct { const char *k; u32 bit; } KEYS[] = {
         { "A", KEY_A }, { "B", KEY_B }, { "X", KEY_X }, { "Y", KEY_Y }, { "L", KEY_L }, { "R", KEY_R },
-        { "LEFT", KEY_DLEFT }, { "RIGHT", KEY_DRIGHT }, { "UP", KEY_DUP }, { "DOWN", KEY_DDOWN }, { "SELECT", KEY_SELECT } };
+        { "LEFT", KEY_DLEFT }, { "RIGHT", KEY_DRIGHT }, { "UP", KEY_DUP }, { "DOWN", KEY_DDOWN }, { "SELECT", KEY_SELECT },
+        { "START", KEY_START } };
     char v[64], v2[16];
     const char *err = NULL;
     unsigned i;
@@ -1107,13 +1171,20 @@ static int spr_api(const char *act, const char *query, char *out, size_t n)
     } else if (!strcmp(act, "sprkey")) {
         query_get(query, "k", v, sizeof v);
         for (i = 0; i < sizeof KEYS / sizeof *KEYS && strcmp(KEYS[i].k, v); i++) {}
-        if (i == sizeof KEYS / sizeof *KEYS) err = "k: A B X Y L R LEFT RIGHT UP DOWN SELECT";
+        if (i == sizeof KEYS / sizeof *KEYS) err = "k: A B X Y L R LEFT RIGHT UP DOWN SELECT START";
         else spr_keys(KEYS[i].bit, 0);
+    } else if (!strcmp(act, "sprrep")) {               /* a report with this text: the open one, else on the TI picture */
+        char tx[300];
+        int opened = !rep_active();
+        query_get(query, "text", tx, sizeof tx);
+        if (opened) spr_report();
+        if (!rep_active()) err = "no character open on a page";
+        else { err = rep_send(tx); if (opened) rep_close(); }
     } else if (!strcmp(act, "sprshot")) {
         spr_draw_top(); spr_dirty_top = 0;
         target(bot_img, BOT_W); draw_bottom(); bot_dirty = 0;
         if (studio_shot()) err = "PNG write failed";
-    } else if (strcmp(act, "sprstate")) err = "act: hub hubpick spr sprtap sprkey sprshot sprstate";
+    } else if (strcmp(act, "sprstate")) err = "act: hub hubpick spr sprtap sprkey sprrep sprshot sprstate";
     bot_dirty = 1;
     {
         const SprPose *q = spr_np ? &spr_p[spr_pose] : NULL;

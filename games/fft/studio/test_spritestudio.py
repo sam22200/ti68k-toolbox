@@ -238,7 +238,10 @@ def test_3ds_bridge():
     assert all(len(line.split('\t')) == 10 for line in poses)
     fs = {'/fs/studio/spr/out/1-0.json': b'{"type": "verdict", "key": "ramza", "pose": "86", "value": "dropped"}',
           '/fs/studio/spr/out/1-1.json': b'{"type": "note", "key": "ramza", "pose": "86", "text": "bras"}',
-          '/fs/studio/spr/out/1-2.json': b'{"type": "bogus", "key": "ramza"}'}
+          '/fs/studio/spr/out/1-2.json': b'{"type": "bogus", "key": "ramza"}',
+          '/fs/studio/spr/out/1-3.json': json.dumps(dict(           # the shared reporter (studio_rep.inc)
+              type='note', kind='cut', sprite='ramza', side='ti', x=3, y=20, region=[[1, 18], [6, 18], [6, 24]],
+              page='anims', pose='86', anim='62', text='la main  sort du cadre', **{'from': '3ds'})).encode()}
 
     def req(host, token, method, path, body=None, timeout=60):
         if method == 'GET' and path.endswith('/out'):
@@ -253,7 +256,10 @@ def test_3ds_bridge():
         r = tds3.pull('test:1')
     finally:
         tds3.tds.req = real
-    assert r['done'] == ['ramza 86 dropped', 'ramza note #2'] and len(r['errors']) == 1, r
+    assert r['done'] == ['ramza 86 dropped', 'ramza note #2', 'ramza report #3 cut'] and len(r['errors']) == 1, r
+    n = ss.record('ramza')['notes'][-1]
+    assert (n['pose'], n['anim'], n['text']) == ('86', '62', 'la main sort du cadre')
+    assert n['report'] == dict(kind='cut', side='ti', x=3, y=20, region=[[1, 18], [6, 18], [6, 24]], page='anims')
     assert list(fs) == ['/fs/studio/spr/out/1-2.json']          # the bad one stays, said
     v = ss.record('ramza')['poses']['86']['verdict']
     assert v['value'] == 'dropped' and v['state'] == 'approved' and v['by'] == 'user'

@@ -13,6 +13,8 @@ KINDS = dict(
     effects=dict(framing='mal cadré', small='trop petit', big='trop grand', unreadable='illisible',
                  timing='durée / rythme', missing='il manque un élément', sharing='partage à revoir',
                  other='autre'),
+    sprites=dict(greys='gris / contraste', outline='contour', cut='pixels coupés', face='yeux / visage',
+                 pose='mauvaise pose', missing='pose manquante', timing='rythme', other='autre'),
 )
 BASE = {'type', 'kind', 'side', 'x', 'y', 'region', 'text', 'from'}
 

@@ -288,3 +288,14 @@ stays reproducible by `make from-iso` + golden.
   flagged combat by the decompilation's tables. Every scene-only pose is an event-bank pose
   (`E<bank>:<frame>`). So a combat pose is a base frame and a scene pose an event-bank frame,
   with no exception. Generic jobs do have scene poses: soldiers in Chapter I scenes, 180 uses.
+- **R7 (2026-12-20)**: the shared reporter (`studio_rep.inc`, `reports.py`) is plugged into
+  every character page.
+  - It opens with START or a tap on the header, or with the pose page's Signaler button,
+    which replaces the old text-only Note.
+  - It shows the pose on screen, PS1 or TI (on the look page, the trial's TI pose), and the
+    animation holds while the report is open.
+  - Kinds (`reports.KINDS['sprites']`): gris / contraste, contour, pixels coupés,
+    yeux / visage, mauvaise pose, pose manquante, rythme, autre.
+  - The pull makes it a note of the character (pose, animation), with its kind, side, point
+    or zone and page in `note.report`, and the ledger records it.
+  - The old `note` request is still read.

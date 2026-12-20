@@ -1020,20 +1020,22 @@ def decide_anim(key, akey, value, poses, elsewhere=(), by='user', note=None):
     return rec
 
 
-def annotate(key, text, pose=None, anim=None, by='user'):
-    """A note on a pose, an animation, or the whole character."""
+def annotate(key, text, pose=None, anim=None, by='user', report=None):
+    """A note on a pose, an animation, or the whole character. report: the shared reporter's
+    kind, side, point and region (studio/reports.py), when it came from one."""
     key = person(key)['key']
     with _lock:
         rec = record(key)
         nid = max([n['id'] for n in rec['notes']] + [0]) + 1
         rec['notes'].append(dict(id=nid, pose=pose, anim=anim, text=text, by=by, at=now(),
-                                 state='open' if by == 'user' else 'answered', replies=[]))
+                                 state='open' if by == 'user' else 'answered', replies=[],
+                                 **(dict(report=report) if report else {})))
         save(key, rec)
     event('note', person=key, id=nid, pose=pose, anim=anim, by=by, text=text)
     if by == 'user':
         import ledger as lg
         lg.safe(lg.write, 'sprites', key if pose is None else '%s/%s' % (key, pose), 'note', 'note', None, words=text,
-                context=dict(anim=anim, id=nid))
+                context=dict(anim=anim, id=nid, **(dict(report=report) if report else {})))
     return nid
 
 

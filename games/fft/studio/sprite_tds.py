@@ -30,6 +30,7 @@ import time
 
 import numpy as np
 
+import reports
 import spritestudio as ss
 import tds
 
@@ -397,8 +398,15 @@ def pull(host=None):
         st, raw = tds.req(host, token, 'GET', '%s/out/%s' % (DIR, e['name']))
         try:
             o = json.loads(raw)
-            key, t = o['key'], o['type']
-            if t == 'verdict':
+            key, t = o.get('key') or o.get('sprite'), o['type']
+            if t == 'note' and 'kind' in o:            # the shared reporter (studio_rep.inc)
+                rep = reports.read(o, 'sprites', subject=('sprite',))
+                ctx = rep['context']
+                nid = ss.annotate(key, rep['text'], pose=ctx.get('pose') or None, anim=ctx.get('anim') or None, by='user',
+                                  report=dict(kind=rep['kind'], side=rep['side'], x=rep['x'], y=rep['y'],
+                                              region=rep['region'], page=ctx.get('page')))
+                done.append('%s report #%d %s' % (key, nid, rep['kind']))
+            elif t == 'verdict':
                 ss.decide(key, o['pose'], o['value'], 'user')
                 done.append('%s %s %s' % (key, o['pose'], o['value']))
             elif t == 'approve':
