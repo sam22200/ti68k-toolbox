@@ -105,7 +105,7 @@ first heading is its entry here, so make it say what the file is for.
 - [EFFECT_CHOICES.md](campaign/EFFECT_CHOICES.md) -- Which extraction was chosen for each effect, and why
 - [EFFECT_PLAN.md](campaign/EFFECT_PLAN.md) -- Combat effects to rip, by priority (plan V3, 2026-12-14)
 - [ENGINE.md](campaign/ENGINE.md) -- One engine for every chapter
-- [FACE_TO_FACE.md](campaign/FACE_TO_FACE.md) -- Face-to-face split for distant speakers (decided, not implemented)
+- [FACE_TO_FACE.md](campaign/FACE_TO_FACE.md) -- Face-to-face split for distant speakers (chosen per scene, not implemented)
 - [FLOW.md](campaign/FLOW.md) -- Campaign flow candidates: V01, S01, S02, V02
 - [GUESTS.md](campaign/GUESTS.md) -- Persistent story guests
 - [HOLY_SWORD.md](campaign/HOLY_SWORD.md) -- Holy Sword (0x2D), Mighty Sword (0x2E) and Dark Sword (0x2F)

@@ -1,4 +1,4 @@
-# Face-to-face split for distant speakers (decided, not implemented)
+# Face-to-face split for distant speakers (chosen per scene, not implemented)
 
 User decision, 2026-12-06 (QA report item E4). On 160x100 a dialogue between two camps, or two
 characters far apart, shows only one of them: at Orbonne's gate Agrias speaks to the Goltana
@@ -59,3 +59,19 @@ falls back to a slide without units, then draws them once still. Mock-up from th
 Orbonne opening filmed on the PC (the halves taken from its own frames, the box drawn over):
 `x/studio/staging/staging-orbonne.gif` (local).
 
+
+## The choice: face to face, per scene (2026-12-20)
+
+The user, 2026-12-20, after the three mock-ups: face to face is the staging to build, and it
+stays **an option a scene's record turns on**, never the default (`staging` = `normal` unless
+the user picks `face`). Versus is not wanted. Two corrections to the first mock-up: no white
+patches (the halves were cut from film frames, with blank bands where a frame had none), and
+**each half centred on the characters who speak** in it.
+
+So each half is the scene at **its own camera**, centred on its speakers' group (allies at
+the gate: camera 140,22; Goltana knights: 150,70, scene pixels at Orbonne, rotation 2), the
+units drawn with that camera; the halves glide from today's single camera to their own over
+14 frames, each glide frame a full render, then the ordinary box. Nothing outside the scene
+is ever shown, so no blank fill. Mock-up from the real PC engine, the camera forced per half
+by a scratch patch (not committed): `x/studio/staging/face-orbonne.gif`, its script
+`x/studio/staging/f2f_mock.py` (local).
