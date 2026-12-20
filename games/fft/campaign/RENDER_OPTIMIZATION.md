@@ -418,3 +418,9 @@ is drawn with:
 
 The test fails past 60 frames (about 2 s). The routine grows by the turn: the image is
 64,645 bytes against main's 64,513.
+
+**Units held still are passed at once (2026-12-19, 3DS 9482dc53).** Stop, Petrify and
+Defend now hold one frame, as the source does (`unit_still`, `status_unit.h`): such a unit's
+pose never changes, so its four tries were lost, and a few defenders put Orbonne's longest
+wait at 99 frames. The round passes a held unit after one look (asm and C); the test skips
+held units. Longest wait 51 / 41 frames, 0.76 % of idle unit-frames over 30.

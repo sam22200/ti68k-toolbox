@@ -8,7 +8,10 @@ The turn menu now has a fifth entry, **Auto-battle**:
 
 ENTER/2nd confirms; Shift/ESC closes the selector without changing the policy.
 During AI turns, Shift/ESC cancels all player-unit automation. Enemies/guests continue
-their turns. An automated player returns to the ordinary menu; a committed walk,
+their turns. [MODE] (the 3DS's Select) instead lets the automation run on and
+opens this selector at the next automated unit's turn: Manual stops it, This unit or All
+allies keeps it (3DS report 1ceac30c, 2026-12-19; the flag `auto_ask` uses State's padding
+byte before `auto_units`, so State keeps its size). An automated player returns to the ordinary menu; a committed walk,
 attack or pickup finishes first, retaining movement, item use, damage and rewards
 exactly once. New battles reset to manual. CATALOG keeps its view settings.
 
