@@ -316,6 +316,11 @@ outside the compiled envelope. `ffca`/`ffcb` belong to the active chapter: its
 encounters/scenes pool frames once, and the next pack may replace them. FCP2
 portraits and generic names remain shared, with no per-chapter identity copies.
 
+The battle's module images ship in the core as five FMB3 banks, `ffbm`..`ffbq`
+(`tools/module.py --second..--fifth`, contiguous id ranges, at most 65,000 bytes each;
+`fft.c` `mod_ready` needs all five). The fifth arrived on 2026-12-20, when four were
+left with 0-30 bytes each: anything that sends or lists the core's banks names `ffbq`.
+
 ## Build and use
 
 Build the core and current authored pack with existing generated assets:

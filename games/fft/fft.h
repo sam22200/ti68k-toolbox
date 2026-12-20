@@ -190,7 +190,7 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
 #define MOD_SCENARIO 15                    // a battle's cold load: chapter_load and the party/objective
                                            // binding (scenario_load.inc), run from the view buffer,
                                            // which is decoded again afterwards (2026-12-14); id 15,
-                                           // NUMBERS moved to 34: the four banks are contiguous ranges
+                                           // NUMBERS moved to 34: the banks are contiguous ranges
 #define MOD_COUNT 35
 #define AI_BAD (-0x7FFF)
 #ifdef FFT_MODULE

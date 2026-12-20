@@ -42,7 +42,7 @@ def synthetic_body_bank(out,scale=1.0):
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--out',type=Path,default=HERE/'x/core-capacity/render')
-    ap.add_argument('--module-dir',type=Path,help='private matching modules.h and four FMB3 .bin shards; active banks remain untouched')
+    ap.add_argument('--module-dir',type=Path,help='private matching modules.h and five FMB3 .bin shards; active banks remain untouched')
     ap.add_argument('--arena-dir',type=Path,help='private ffg*/ffcu .bin overrides for another source map')
     ap.add_argument('--source',type=Path,default=HERE/'check_capacity_render.c',help='isolated reference carrier; default is the actual current engine')
     ap.add_argument('--measure-only',action='store_true',help='retain CPU overruns for profiling; framebuffer/state equality still required, not performance acceptance')
@@ -114,7 +114,7 @@ def main():
     files={p.stem:p for folder in (HERE.parent/'opening/data',HERE/'data')for p in folder.glob('*.89y')}
     if args.module_dir:
         import chapter_packages
-        for name in ('ffbm','ffbn','ffbo','ffbp'):
+        for name in ('ffbm','ffbn','ffbo','ffbp','ffbq'):
             var=chapter_packages.Variable(name,0x1c,3,(args.module_dir/(name+'.bin')).read_bytes()+b'\0dat\0\xf8')
             path=out/(name+'.89y');path.write_bytes(chapter_packages.group_bytes([var],single=True));files[name]=path
     with tempfile.TemporaryDirectory(prefix='fft-render13-')as name:

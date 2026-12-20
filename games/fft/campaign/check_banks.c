@@ -71,7 +71,8 @@ static void bindings(void)
     bank=rt_file("ffbn",&size);CHECK(mod_images[MOD_BANK0_COUNT]==bank+RD16(bank,7),1);
     bank=rt_file("ffbo",&size);CHECK(mod_images[MOD_BANK1_END]==bank+RD16(bank,7),1);
     bank=rt_file("ffbp",&size);CHECK(mod_images[MOD_BANK2_END]==bank+RD16(bank,7),1);
-    CHECK(mod_images[MOD_COUNT-1]==bank+RD16(bank,7+MOD_COUNT-1-MOD_BANK2_END),1);
+    bank=rt_file("ffbq",&size);CHECK(mod_images[MOD_BANK3_END]==bank+RD16(bank,7),1);
+    CHECK(mod_images[MOD_COUNT-1]==bank+RD16(bank,7+MOD_COUNT-1-MOD_BANK3_END),1);
     // The1x1 context above is not a playable map. Restore real dimensions before
     // an injection door, which now checks on-field team survival correctly.
     map_w=actual_w;map_h=actual_h;map_n=actual_n;encounter_units=actual_units;

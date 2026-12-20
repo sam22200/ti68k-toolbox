@@ -18,7 +18,7 @@ controls; active runtime rejects it. modules.h records MOD_ZONE/MOD_BANK0_COUNT.
 """
 import os
 from pathlib import Path
-import argparse
+import argparse, itertools
 import re
 import struct
 import subprocess
@@ -108,7 +108,7 @@ def surf_cold(asm):
 # built without them, exactly as before, so no other image changes. They add
 # nothing to State, Work, ModCtx or Save, so MOD_SIG is the same on both sides
 # and a core still accepts every image it accepted yesterday -- which is checked
-# and not assumed: module_four_valid compares the signature per image.
+# and not assumed: module_shards_valid compares the signature per image.
 MOD_FX = int(re.search(r'#define MOD_FX (\d+)',
                        (Path(__file__).resolve().parents[1] / 'fft.h').read_text())[1])
 # -DFFT_FX_BANKS BELONGS HERE. `fx_bank_blit` lives in the drawing half since
@@ -210,23 +210,32 @@ def pair_banks(mods):
     return split,banks
 
 
-def quad_banks(mods):
-    """Four contiguous shards: the companion's own image grew past what three hold."""
-    def size(part):return 14+sum(len(m)+2 for m in part)
+def shard_banks(mods,k):
+    """k contiguous shards balanced by archived bytes, the earliest of equal cuts (the
+    lexicographic min, as tools/placement.py best_cuts). Five since 2026-12-20: four were
+    full to 4 bytes after the Move camera, and every session's next byte would have broken
+    them (the user's choice: a fifth archive variable rather than id swaps at no margin)."""
+    pre=[0]
+    for m in mods:pre.append(pre[-1]+len(m)+2)
     n=len(mods)
-    cuts=min(((x,y,z)for x in range(1,n-2)for y in range(x+1,n-1)for z in range(y+1,n)),
-             key=lambda c:max(size(mods[:c[0]]),size(mods[c[0]:c[1]]),
-                              size(mods[c[1]:c[2]]),size(mods[c[2]:])))
-    x,y,z=cuts
+    def sizes(c):
+        e=(0,)+c+(n,)
+        return [14+pre[b]-pre[a] for a,b in zip(e,e[1:])]
+    cuts=min(itertools.combinations(range(1,n),k-1),key=lambda c:max(sizes(c)))
     token=zlib.crc32(b''.join(mods));banks=[]
-    for first,end in ((0,x),(x,y),(y,z),(z,n)):
+    edges=(0,)+cuts+(n,)
+    if max(sizes(cuts))>BANK_BUDGET:raise BankOverflow(cuts,sizes(cuts))
+    for first,end in zip(edges,edges[1:]):
         part=mods[first:end]
-        if size(part)>BANK_BUDGET:
-            raise BankOverflow(cuts,[size(mods[:x]),size(mods[x:y]),size(mods[y:z]),size(mods[z:])])
         bank=bytearray(b'FMB3')+struct.pack('>3HI',first,len(part),n,token)+bytes(2*len(part))
         for i,m in enumerate(part):struct.pack_into('>H',bank,14+2*i,len(bank));bank+=m
         banks.append(bytes(bank))
     return cuts,banks
+
+
+def quad_banks(mods):
+    """Four contiguous shards (the set before 2026-12-20; tools/test_placement.py)."""
+    return shard_banks(mods,4)
 
 
 def triple_banks(mods):
@@ -291,6 +300,7 @@ def main():
     ap.add_argument('--second',type=Path,help='active FMB3 pair; omit only for historical FMB2 controls')
     ap.add_argument('--third',type=Path,help='third matching FMB3 archive shard')
     ap.add_argument('--fourth',type=Path,help='fourth matching FMB3 archive shard')
+    ap.add_argument('--fifth',type=Path,help='fifth matching FMB3 archive shard (the active set)')
     ap.add_argument('--companion',type=mod_id,help='image id or fft.h name kept out of the zone (its own heap block)')
     # Peers share the companion's block, one at a time: the cold Save reader and,
     # since 2026-12-02, the wide monster bodies' renderer (companion.inc).
@@ -309,7 +319,14 @@ def main():
     zone = max(struct.unpack_from('>H',m,6)[0] for k,m in enumerate(mods) if k not in block + own)
     head = out.parent / 'modules.h'
     try:
-        if args.fourth:
+        if args.fifth:
+            if not args.fourth:ap.error('--fifth requires --fourth')
+            splits,banks=shard_banks(mods,5)
+            # MOD_BANK_ENDS: every shard's end id, read by fft.c mod_ready's loop
+            extra=('#define MOD_BANK0_COUNT %d\n#define MOD_BANK1_END %d\n#define MOD_BANK2_END %d\n'
+                   '#define MOD_BANK3_END %d\n#define MOD_BANKS 5\n'%splits+
+                   '#define MOD_BANK_ENDS {%s}\n'%','.join(str(x) for x in splits+(len(mods),)))
+        elif args.fourth:
             if not args.third:ap.error('--fourth requires --third')
             splits,banks=quad_banks(mods)
             extra=('#define MOD_BANK0_COUNT %d\n#define MOD_BANK1_END %d\n'
@@ -338,7 +355,7 @@ def main():
         lines.append('the banks are contiguous id ranges: renumber two images (fft.h), as proposed by')
         lines.append('  %s banks %s   (--apply writes fft.h)'%(Path(__file__).parent/'placement.py',head.parent/'modules.json'))
         sys.exit('\n'.join(lines))
-    for path,bank in zip((out,args.second,args.third,args.fourth),banks):write_changed(path,bank)
+    for path,bank in zip((out,args.second,args.third,args.fourth,args.fifth),banks):write_changed(path,bank)
     write_layout(head,mods,[len(b) for b in banks],splits,block,own,zone)
     for k in own:
         size = struct.unpack_from('>H', mods[k], 6)[0]
