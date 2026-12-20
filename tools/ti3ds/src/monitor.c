@@ -242,7 +242,10 @@ static void heap_walk(int counted)        /* counted: a frame's walk (0: a reque
         w = (uint32_t)ram[p - 2] << 8 | ram[p - 1];
         size = ((w & 0x7FFF) - 1) * 2;
         if (!size || size > RAM_SIZE || p + size > RAM_SIZE) continue;
-        if (want && size == want) transient = 1;
+        /* (or a few bytes more: AMS hands over the whole free block when what would be left is
+           too small to stand alone -- Gariland with the still poses, 2026-12-20: 4 bytes left,
+           a 4,790-byte block for a 4,786 one, and the draw went unseen) */
+        if (want && size >= want && size < want + 16) transient = 1;
         pairs[2 * n] = p - 2; pairs[2 * n + 1] = p + size; n++;
     }
     if (!n) { hp.valid = 0; return; }
