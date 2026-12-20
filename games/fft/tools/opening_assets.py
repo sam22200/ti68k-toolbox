@@ -492,7 +492,9 @@ if __name__=='__main__':
     # once common_ui has moved the tile table to its final place (interface.h UI_TILES)
     subprocess.run([sys.executable,HERE/'tools/record_views.py','56','--tiles',OUT/'ffoi.bin'],check=True)
     subprocess.run([sys.executable,HERE/'tools/common_actors.py'],check=True)  # ffca/ffcb/ffcw, shared
-    subprocess.run([sys.executable,HERE/'tools/chapter_desc.py','opening'],check=True)  # its descriptor
+    # its descriptor, without the Move camera table: the opening's data/ffod.bin rule adds it
+    # once the campaign's headers exist (chapter_desc.py --no-move-seen)
+    subprocess.run([sys.executable,HERE/'tools/chapter_desc.py','opening','--no-move-seen'],check=True)
     subprocess.run([sys.executable,HERE/'tools/scenes.py'],check=True)  # the scene player's sets
     # The archive sizes once every bank above exists, over the shipped set (opening/Makefile
     # BANKS) in a fixed order: a directory listing taken in main() depended on what an

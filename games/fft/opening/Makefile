@@ -147,6 +147,12 @@ data/ffod.bin: data/ffov0.bin data/ffov1.bin data/ffov2.bin data/ffov3.bin
 # ...and its Move camera table, which the engine computes on those views by the rings' rule
 # (../campaign/water_dump.c 101, seen.bin; ai_camera.inc move_step)
 data/ffod.bin: ../campaign/water_dump.c ../ring_scene.inc data/ffoi.bin $(RT)platform-sw/amsfont.h
+# ...compiled with the campaign's generated headers, which `assets` cannot wait for (the
+# campaign's own assets come after it): `assets` writes the descriptor without the table
+# (chapter_desc.py --no-move-seen) and this rule, newer than its stamp, writes it whole
+data/ffod.bin: ../campaign/data/slot_icons.h data/assets.stamp
+../campaign/data/slot_icons.h:
+	$(MAKE) -C ../campaign data/slot_icons.h
 # the map's surface effects and the draw's pool (tools/surface_fx.py block): a Studio choice or a
 # pool change reaches Orbonne's descriptor (2026-12-14: it shipped a day-old pool)
 data/ffod.bin: ../tools/surface_fx.py ../studio/effects.py ../studio/fxpick.py ../manifest/maps/056.json
