@@ -387,13 +387,18 @@ void api_handle(const HttpReq *req, HttpResp *resp)
         resp->owned = 1; resp->type = "application/json";
         return;
     }
-    if (!strcmp(p, "/heap")) {                                /* POST ?every=FRAMES&low=BYTES, ?reset=1 */
+    if (!strcmp(p, "/heap")) {    /* POST ?every=FRAMES&low=BYTES, ?reset=1, ?transient=BYTES&tick=HEX (monitor.c) */
         char b[512];
         if (post) {
             int every = query_get(req->query, "every", v, sizeof v) ? atoi(v) : 0;
             uint32_t low = query_get(req->query, "low", v, sizeof v) ? (uint32_t)strtoul(v, NULL, 10) : 0;
             if (query_get(req->query, "reset", v, sizeof v)) monitor_heap_reset();
             if (every || low) monitor_heap_every(every, low);
+            if (query_get(req->query, "transient", v, sizeof v)) {
+                char t[16] = "";
+                query_get(req->query, "tick", t, sizeof t);
+                monitor_heap_frame((uint32_t)strtoul(v, NULL, 10), (uint32_t)strtoul(t, NULL, 16));
+            } else if (every) monitor_heap_frame(0, 0);            /* a plain walk every FRAMES */
         }
         monitor_heap_json(b, sizeof b); OK("%s", b);
         return;

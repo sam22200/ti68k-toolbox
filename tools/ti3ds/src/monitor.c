@@ -206,7 +206,18 @@ int monitor_break(void)
 }
 
 /* ---- heap ---- */
-static struct { uint32_t free, maxblock, min_free, min_maxblock, blocks; int valid; } hp;
+static struct { uint32_t free, maxblock, min_free, min_maxblock, blocks; int valid;
+                uint32_t draw_n, draw_min_free, draw_min_maxblock, draw_blk_min, draw_blk_max, draw_win, draw_tick; int draw_frames; } hp;
+/* A PROGRAM'S OWN FRAME (2026-12-20, FFT's ram-check): set by /heap?transient=BYTES&tick=ADDR.
+   FFT's battle-start draw takes its part (malloc(transient), no air kept) and gives it back
+   within the same game frame (surface_door.inc surf_load), while a game frame spans several
+   emulated ones: a walk every 30 emulated frames saw that dip or missed it by phase. With a
+   transient size, a walk that finds that block counts in draw_* (its own floor), and with the
+   game's frame byte, the other walks count only on an emulated frame where it changed, once
+   the draw has come and gone (the surface layer installed): the heap between two game frames. */
+static uint32_t heap_transient, heap_tick;      /* bytes of the draw's malloc; the frame byte's address */
+static uint32_t tick_last;
+static int tick_have, tick_moved, draw_live, draw_done;
 
 static int cmp_u32(const void *a, const void *b)
 {
@@ -214,13 +225,15 @@ static int cmp_u32(const void *a, const void *b)
     return x < y ? -1 : x > y;
 }
 
-static void heap_walk(void)
+static void heap_walk(int counted)        /* counted: a frame's walk (0: a request's, values only) */
 {
     static uint32_t pairs[2 * 4000];             /* start, end of every block */
     const uint8_t *ram = emu_ram();
     uint32_t table = (uint32_t)ram[HANDLE_TABLE] << 24 | (uint32_t)ram[HANDLE_TABLE + 1] << 16 |
                      (uint32_t)ram[HANDLE_TABLE + 2] << 8 | ram[HANDLE_TABLE + 3];
     uint32_t n = 0, h, i, prev, gap, freeb = 0, maxb = 0;
+    uint32_t want = heap_transient ? ((heap_transient + 1) & ~1u) + 2 : 0;  /* malloc: + its handle word */
+    int transient = 0;
     if (table < 0x100 || table >= RAM_SIZE) { hp.valid = 0; return; }
     for (h = 1; h < 4000 && table + 4 * h + 4 <= RAM_SIZE; h++) {
         uint32_t at = table + 4 * h, p = (uint32_t)ram[at] << 24 | (uint32_t)ram[at + 1] << 16 |
@@ -229,6 +242,7 @@ static void heap_walk(void)
         w = (uint32_t)ram[p - 2] << 8 | ram[p - 1];
         size = ((w & 0x7FFF) - 1) * 2;
         if (!size || size > RAM_SIZE || p + size > RAM_SIZE) continue;
+        if (want && size == want) transient = 1;
         pairs[2 * n] = p - 2; pairs[2 * n + 1] = p + size; n++;
     }
     if (!n) { hp.valid = 0; return; }
@@ -244,19 +258,42 @@ static void heap_walk(void)
         freeb += gap; if (gap > maxb) maxb = gap;
     }
     hp.free = freeb; hp.maxblock = maxb; hp.blocks = n;
+    if (!counted) return;
+    if (want) {
+        if (transient) {                        /* the draw's frame: its own minimum, and the blocks
+                                                   it holds (constant: nothing else allocated) */
+            if (!hp.draw_n || freeb < hp.draw_min_free) hp.draw_min_free = freeb;
+            if (!hp.draw_n || maxb < hp.draw_min_maxblock) hp.draw_min_maxblock = maxb;
+            if (!hp.draw_n || n < hp.draw_blk_min) hp.draw_blk_min = n;
+            if (!hp.draw_n || n > hp.draw_blk_max) hp.draw_blk_max = n;
+            if (!draw_live) {                   /* a window: one a pass (surface_door.inc runs the draw
+                                                   again with the tiles lent), all in one game frame */
+                if (!hp.draw_win) { hp.draw_tick = tick_last; hp.draw_frames = 1; }
+                else if (tick_last != hp.draw_tick) hp.draw_frames++;
+                hp.draw_win++;
+            }
+            hp.draw_n++; draw_live = 1;
+            return;
+        }
+        if (draw_live) { draw_live = 0; draw_done = 1; }
+        if (heap_tick && (!draw_done || !tick_moved)) return;
+    }
     if (!hp.valid || freeb < hp.min_free) hp.min_free = freeb;
     if (!hp.valid || maxb < hp.min_maxblock) hp.min_maxblock = maxb;
     hp.valid = 1;
 }
 
-void monitor_heap_reset(void) { hp.valid = 0; }
+void monitor_heap_reset(void) { hp.valid = 0; hp.draw_n = hp.draw_win = 0; draw_live = draw_done = 0; tick_have = 0; }
+void monitor_heap_frame(uint32_t transient, uint32_t tick) { heap_transient = transient; heap_tick = tick; }
 
 size_t monitor_heap_json(char *out, size_t n)
 {
-    heap_walk();
+    heap_walk(!heap_transient);                 /* (a request's walk is no frame boundary) */
     return (size_t)snprintf(out, n, "{\"ok\": %s, \"blocks\": %u, \"free\": %u, \"max_block\": %u, "
-                            "\"min_free\": %u, \"min_max_block\": %u}", hp.valid ? "true" : "false",
-                            hp.blocks, hp.free, hp.maxblock, hp.min_free, hp.min_maxblock);
+                            "\"min_free\": %u, \"min_max_block\": %u, \"draw_walks\": %u, \"draw_min_free\": %u, "
+                            "\"draw_min_max_block\": %u, \"draw_blocks\": [%u, %u], \"draw_windows\": %u, \"draw_game_frames\": %d}", hp.valid ? "true" : "false",
+                            hp.blocks, hp.free, hp.maxblock, hp.min_free, hp.min_maxblock, hp.draw_n,
+                            hp.draw_min_free, hp.draw_min_maxblock, hp.draw_blk_min, hp.draw_blk_max, hp.draw_win, hp.draw_frames);
 }
 
 /* ---- watches ---- */
@@ -310,9 +347,14 @@ void monitor_frame(uint64_t frame)
         if (wt[i].have && v != wt[i].last) monitor_event("%s %u -> %u", wt[i].name, wt[i].last, v);
         wt[i].last = v; wt[i].have = 1;
     }
+    if (heap_tick) {                            /* the game's frame byte moved during this emulated frame */
+        uint8_t t = 0;
+        emu_read(heap_tick, &t, 1);
+        tick_moved = tick_have && t != tick_last; tick_last = t; tick_have = 1;
+    }
     if (heap_every && frame % (uint64_t)heap_every == 0) {
         uint32_t before = hp.valid ? hp.min_maxblock : 0xFFFFFFFF;
-        heap_walk();
+        heap_walk(1);
         if (hp.valid && heap_low && hp.maxblock < heap_low && hp.min_maxblock < before)
             monitor_event("heap low: largest free block %u, %u free", hp.maxblock, hp.free);
     }

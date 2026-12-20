@@ -930,7 +930,10 @@ with `--save-baseline`, the before and after shown in the ti-card.
 - `fluidity-check`: Gariland under the costliest set a fixed Design draws.
 - `real-check` (`ti3ds_check.py --worst`): Orbonne's AI battle under its costliest set.
 - `ram-check` (`ti3ds_ram.py`): each battle under its biggest set in RAM. Every draw must install
-  whole in the battle's measured hole, and the forced set must be kept whole.
+  whole in the battle's measured hole, and the forced set must be kept whole. The heap is read
+  between two game frames once the layer is in (128 bytes at least); the battle-start draw's
+  own frame, its part held with no air, has a floor of its own (> 0, 2026-12-20), and must be
+  seen wherever a forced set draws (every Chapter I battle today).
 
 ## Never hidden while scrolling, and the remarked effects (2026-12-15)
 
