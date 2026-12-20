@@ -223,9 +223,11 @@ addEventListener('keydown', e => { if (e.target.tagName === 'TEXTAREA' || e.targ
   if (e.key === ' ') { e.preventDefault(); setPlay(!playing); } if (e.key === 'ArrowRight') jumpLine(1); if (e.key === 'ArrowLeft') jumpLine(-1); });
 
 // ---- notes
+const REPORT_KINDS = {misplaced: 'mal placé', pose: 'mauvaise pose', sprite: 'mauvais sprite', timing: 'mauvais moment',
+                      text: 'texte', framing: 'cadrage', other: 'autre'};   // studio/reports.py KINDS.scenes
 function noteHtml(n, withJump) {
   const tl = D.timeline, where = n.side === 'map' ? 'carte' : n.t !== null && tl.ps1 ? 'PS1 ' + fmt(n.t, tl.ps1.fps) : 'scène';
-  return `<div class="n ${n.state}"><span class="tag ${n.state}">${n.state}</span><span class="tag">${n.side}</span><span class="dim">#${n.id} · ${where}</span>
+  return `<div class="n ${n.state}"><span class="tag ${n.state}">${n.state}</span><span class="tag">${n.side}</span>${n.report ? `<span class="tag">${esc(REPORT_KINDS[n.report.kind] || n.report.kind)}${n.report.region ? ' · zone' : n.report.x !== null ? ' · point ' + n.report.x + ',' + n.report.y : ''}</span>` : ''}<span class="dim">#${n.id} · ${where}</span>
     ${withJump && n.t !== null ? `<button data-go="${n.t}">aller</button>` : ''}
     <div>${esc(n.text)}</div>${n.replies.map(r => `<div class="r"><b>${esc(r.author)}</b> : ${esc(r.text)}</div>`).join('')}
     <div style="margin-top:4px"><input data-rep="${n.id}" placeholder="répondre…" style="width:60%"> ${n.state !== 'done' ? `<button data-done="${n.id}">Fait</button>` : `<button data-open="${n.id}">Rouvrir</button>`}</div></div>`;
