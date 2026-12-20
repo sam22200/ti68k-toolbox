@@ -1562,13 +1562,15 @@ static void __attribute__((noinline)) surf_link(void)
     if (s->hk.heights) s->hk.heights();
 }
 
-u16 mod_entry(u8 op, u8 a)
+// THE DOOR'S SETUP OPS (3, 5 to 8: surface_door.inc surf_load, surf_part_in and its loop), all
+// run in the zone after op 1 with bit 1, before the heap copy: past surf_cold they cost the
+// battle no heap (tools/module.py SURF_COLD; Gariland's battle-start draw missed 4 bytes when
+// the VAT's folder grew by ten entries, 2026-12-20). Op 10 stays: it runs before op 1.
+static u16 surf_setup_op(u8 op, u8 a) __attribute__((noinline));
+static u16 surf_setup_op(u8 op, u8 a)
 {
     switch (op) {
-    case 1: surf_lend = a & 1; surf_cold_ok = a >> 1; surf_frame(); break;
-    case 2: surf_free(); return 0;
     case 3: return surf && !surf->linked && a < surf->nwant ? surf->want[a] : 0;   // the a-th part wanted
-    case 4: if (surf && !surf->linked) surf_link(); break;
     case 7: return surf ? (u16)((u16)surf->asked << 8 | surf->n) : 0;   // named, kept (the door lends)
     case 8:                              // a part's a 16-byte units in the cache's tail: its first entry
         a = (u8)(((u16)a * 16 + UNIT_FB - 1) / UNIT_FB);
@@ -1590,6 +1592,18 @@ u16 mod_entry(u8 op, u8 a)
         if (surf_box.blk[0]) surf_give(surf_box.blk[0]);   // (given back before the block is made)
         surf_box.blk[0] = RT_NULL; surf_box.ent[0] = RT_NULL;
         return 0;
+    }
+    return 0;
+}
+
+u16 mod_entry(u8 op, u8 a)
+{
+    switch (op) {
+    case 1: surf_lend = a & 1; surf_cold_ok = a >> 1; surf_frame(); break;
+    case 2: surf_free(); return 0;
+    case 4: if (surf && !surf->linked) surf_link(); break;
+    case 3: case 5: case 6: case 7: case 8:   // the door's setup ops: past surf_cold (no heap)
+        return SURF_COLD ? surf_setup_op(op, a) : 0;
     case 9:                              // the image moved (zone -> its heap copy): the parts' M
         for (a = 0; a < SURF_WANT; a++) if (surf_box.ent[a]) surf_box.ent[a](2, surf, &M);
         return 0;

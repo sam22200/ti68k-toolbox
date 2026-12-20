@@ -74,8 +74,9 @@ def one_section(asm):
 # never re-begins; op 4 is the door's during setup only).
 SURF_COLD = ('surf_needs', 'surf_want', 'surf_begin', 'surf_link', 'SURF_FX_PART', 'SURF_FX_SPR', 'surf_costs',
              'surf_pcosts',
-             'surf_wides', 'SURF_PICK_CR')
-SURF_COLD_CALLS = {('surf_frame', 'surf_begin'), ('mod_entry', 'surf_begin'), ('mod_entry', 'surf_link')}   # (surf_frame inlined)
+             'surf_wides', 'SURF_PICK_CR', 'surf_setup_op')
+SURF_COLD_CALLS = {('surf_frame', 'surf_begin'), ('mod_entry', 'surf_begin'), ('mod_entry', 'surf_link'),
+                   ('mod_entry', 'surf_setup_op')}   # (surf_frame inlined)
 
 
 def surf_cold(asm):
