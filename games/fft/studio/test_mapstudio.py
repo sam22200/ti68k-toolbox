@@ -74,6 +74,22 @@ def main():
         assert ms.seed(22)['units'][6]['name'] == 'Ramza'
         assert seed['decisions']['underside']['value'] == ('keep' if m in ms.extract.KEEP_UNDERSIDE else 'drop')
 
+        # a forced weather is the record's default, from the disc (user 2026-12-19): its coded
+        # effect in the Météo menu, snow from the GNS's SET_SNOW record (weather.md), the badge;
+        # pure functions here (a seed or a verdict of another map costs seconds)
+        for w_map, w, i, pic in ((56, 'rain', '77', 'W'), (40, 'rain', '77', 'W'), (78, 'storm', '66b', 'O'),
+                                 (87, 'strong-storm', '66b', 'O'), (49, 'snow', '48', 'N'), (22, 'none', None, '')):
+            assert ms.forced_weather(w_map) == w, (w_map, ms.forced_weather(w_map))
+            assert ms.forced_fx(w_map) == ([dict(id=i, zone='all')] if i else []), w_map
+            assert ms.FORCED_PICTO.get(w, '') == pic
+        assert ms.gns_snow(27) and not ms.gns_snow(40), 'Goland snows (its strength is 0), Goug does not'
+        assert ms.forced_weather(27) == 'none', 'snow needs a strength of 2 or more'
+        d = seed['decisions']
+        assert d['weather']['value'] == 'rain' and d['fx_weather']['value'] == [dict(id='77', zone='all')]
+        assert d['fx_weather']['author'] == 'disc', 'the seed follows the disc until the user picks'
+        ms.decide(m, 'fx_weather', [], 'user')     # the user takes the rain out (and the rest of the
+        assert ms.decision(m, 'fx_weather') == []  # test prices no effect: seconds per verdict)
+
         # Claude proposes; the light goes orange with Approve / Reject; a rejection restores
         # the decision exactly as it was, applied flag included
         before = dict(ms.record(m)['decisions']['water'])
@@ -755,6 +771,11 @@ def main():
         assert 'à la main' in ms.record(56)['ship']['headline'] and json.loads(ship.spec_path(1).read_text()) == spec
         tds.push(56)
         assert con.fs['studio/ship.txt'].startswith(b'failed\t\xe2\x9c\x97 '), 'Livrer\'s state on the console'
+        # the forced weather's badge on the console's sheet, and the user's own Météo kept
+        assert '☂ Météo forcée : pluie, effet 77' in tds.info(56).decode()
+        assert any(p['code'] == 'weather-forced' for p in ms.verdict(56)['problems'])
+        assert ms.decision(56, 'fx_weather') == [] and ms.record(56)['decisions']['weather']['value'] == 'rain', \
+            'the user took the rain out: kept through the whole test'
     print('studio-test: records, proposals, notes, the light, the rip catalogue, P1.1, undo, '
           'the look, the duel and the 3DS sync hold')
 

@@ -386,6 +386,8 @@ def catalog():
         e['effort'] = effort(e, i['items'])
         e['flags'] = flags(e['map']) if e['in_studio'] else {}
         e['ripper'] = e['kind'] in COMBAT
+        w = ms.forced_weather(e['map']) if e['battles'] else 'none'    # the badge: the disc's forced
+        e['weather_forced'] = w if w != 'none' else None                 # weather (mapstudio.FORCED_FX)
         rows.append(e)
     order = {p: k for k, (p, _) in enumerate(PACKS)}
     camp = [r for r in rows if r['kind'] in CAMPAIGN and r['pack']]

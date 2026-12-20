@@ -69,9 +69,10 @@ Context: the precedence rule and the commands are in `../SKILL.md`, "The record 
   (shipped ones too), and the seams `water-half` (« Eau + 50 % »): every lookset, every
   look Claude proposes and "C2 de base" carry them unless set.
 - The map list's pictos (web tiles and the console's Cartes page, `catalog.flags`,
-  `maps.txt` 6th field L/P/T/X/R): ✎ en cours, ⚑ à revoir (`rejected`, the console's and
+  `maps.txt` 6th field L/P/T/X/R then W/O/N): ✎ en cours, ⚑ à revoir (`rejected`, the console's and
   web's "À revoir"), ⚒ rippée, ✓ validée, ★ livrée, ✦ looks proposed (filled with a count:
-  decisions waiting), TI✓ / TI✗ the last Rip + test.
+  decisions waiting), TI✓ / TI✗ the last Rip + test, 🌧 ⚡ ❄ the original's forced weather
+  (catalogue row `weather_forced`; ☂ on the console).
 - The proposed look in force (`look.current_name`): marked "✓ en vigueur" in Proposés,
   named on the web map header and Look tab, the catalogue sheet, the console's top
   screen ("Look : « … »") and its Look pages' last line; "réglé à la main" otherwise.

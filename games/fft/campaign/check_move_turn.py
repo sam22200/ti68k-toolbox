@@ -40,6 +40,12 @@ def turn(battle, case):
         dbg = emu.addr('dbg')
         emu.post(f'/mem?addr={dbg}', bytes([emu.read('dbg') & 0x7F]))   # Camera: dynamic
         rot0 = emu.read('rot')
+        # The input lands right after a tick, the same point of a frame for all three runs:
+        # posted at an arbitrary instant, it fell before or after the frame's own read, and
+        # the frame that starts the turn was counted or not (a build whose battle start
+        # moved by a few cycles saw [F1] at 2 frames, Move at 3, 2026-12-20).
+        t0 = emu.read('tick')
+        emu.until('tick', 'ne', t0, max=120)
         emu.post(f'/load?addr={emu.addr("tick"):x}')
         if case == 'HALF':
             emu.post(f'/mem?addr={emu.addr("turn")}', bytes([2]))

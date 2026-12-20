@@ -262,7 +262,7 @@ select:focus, input:focus, textarea:focus { border-color: var(--accent); box-sha
   background: rgba(20, 20, 24, .82); color: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
 .pic.todo { color: var(--muted); } .pic.wip { color: var(--orange); } .pic.rejected { color: var(--red); } .pic.ripped { color: var(--info); }
 .pic.approved { color: var(--green); } .pic.shipped { color: #ffd166; } .pic.looks { color: var(--accent); } .pic.looks.wait { background: var(--accent); color: #fff; }
-.pic.ok { color: var(--green); } .pic.ko { color: var(--red); }
+.pic.ok { color: var(--green); } .pic.ko { color: var(--red); } .pic.wx { color: var(--info); }
 .legend .pic { position: static; margin-right: 4px; min-width: 20px; height: 20px; font-size: 11px; }
 .report { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin-top: 8px; font-size: 12.5px; }
 .report b { font-weight: 600; white-space: nowrap; } .report b::before { content: '●'; margin-right: 6px; font-size: 9px; vertical-align: 2px; }
@@ -381,15 +381,20 @@ const KIND_FR = {story: 'histoire', random: 'aléatoire', both: 'histoire + alé
 const EFF = {short: 'court', medium: 'moyen', long: 'long'};
 // the list's pictos (user 2026-12-10), the same glyphs as the console's Cartes page
 const STATE_PIC = {todo: '·', wip: '✎', rejected: '⚑', ripped: '⚒', approved: '✓', shipped: '★'};
+// the original's forced weather (user 2026-12-19), its coded effect the Météo default (mapstudio.FORCED_FX)
+const WX = {rain: ['🌧', 'pluie', '77'], storm: ['⚡', 'orage', '66b'], 'strong-storm': ['⚡', 'orage fort', '66b'], snow: ['❄', 'neige', '48']};
+const Wx = ({w}) => WX[w] ? html`<span class="pic wx" title=${`Météo forcée par le combat d'origine : ${WX[w][1]} · effet ${WX[w][2]} en Météo par défaut, modifiable`}>${WX[w][0]}</span>` : null;
 function Pictos({r, fr}) {
   const f = r.flags || {};
   return html`<span class="pics">${r.state !== 'todo' && html`<span class="pic ${r.state}" title=${fr[r.state]}>${STATE_PIC[r.state]}</span>`}
+    <${Wx} w=${r.weather_forced}/>
     ${(f.looks > 0 || f.proposed > 0) && html`<span class="pic looks ${f.proposed ? 'wait' : ''}" title=${[f.looks && `${f.looks} looks proposés${f.look_name ? ', en vigueur : « ' + f.look_name + ' »' : ''}`, f.proposed && `${f.proposed} décision(s) proposée(s) à valider`].filter(Boolean).join(' · ')}>✦${f.proposed ? f.proposed : ''}</span>`}
     ${f.trial != null && html`<span class="pic ${f.trial ? 'ok' : 'ko'}" title=${`Essai TI ${f.trial ? 'réussi' : 'en échec'} · ${(f.trial_at || '').slice(0, 16).replace('T', ' ')}`}>TI${f.trial ? '✓' : '✗'}</span>`}</span>`;
 }
 const PIC_LEGEND = html`<div class="legend"><span><span class="pic wip">✎</span>en cours</span><span><span class="pic rejected">⚑</span>à revoir</span><span><span class="pic ripped">⚒</span>rippée</span>
   <span><span class="pic approved">✓</span>validée</span><span><span class="pic shipped">★</span>livrée</span><span><span class="pic looks">✦</span>looks proposés</span>
-  <span><span class="pic looks wait">✦2</span>décisions à valider</span><span><span class="pic ok">TI✓</span><span class="pic ko">TI✗</span>essai TI</span></div>`;
+  <span><span class="pic looks wait">✦2</span>décisions à valider</span><span><span class="pic ok">TI✓</span><span class="pic ko">TI✗</span>essai TI</span>
+  <span><span class="pic wx">🌧</span><span class="pic wx">⚡</span><span class="pic wx">❄</span>météo forcée</span></div>`;
 function Report({rows, tr}) {
   return html`<div class="report">${rows.map(x => html`<b class=${x.level}>${x.label}</b><span>${x.value}</span>`)}</div>`;
 }
@@ -668,7 +673,7 @@ function Drawer({v, m, close, open, reload}) {
   const go = async () => { if (!r.in_studio) { setOpening(true); await api(`/api/maps/${m}/open`, {}); } open(m); };
   return html`<div class="scrim" onClick=${close}></div><aside class="drawer">
     <div class="h"><span class="muted">${r.pack ? 'Pack ' + r.pack : 'hors des packs'}${r.chapter ? ' · chapitre ' + r.chapter : ''} · ${KIND_FR[r.kind]}</span><span class="grow"></span><button class="btn ghost" onClick=${close}>✕</button></div>
-    <div class="h" style="margin-top:6px"><h2>${pad(r.map)} ${r.nick || r.name}</h2><span class="badge ${r.light}">${RES[r.light]}</span></div>
+    <div class="h" style="margin-top:6px"><h2>${pad(r.map)} ${r.nick || r.name}</h2><span class="badge ${r.light}">${RES[r.light]}</span><${Wx} w=${r.weather_forced}/></div>
     <div class="muted">${r.name}</div>
     ${r.thumb ? html`<img class="thumb" src="/api/thumbs/${m}.png" alt=""/>` : html`<p class="muted">Pas de vignette : <code>fft-studio catalog --thumbs</code></p>`}
     <p>${r.story}</p>
@@ -794,7 +799,7 @@ function MapView({m, stamp, busy}) {
   const elShow = elOpen && tab === 'look' && tiK === 'ti';
   return html`<main class="fade" style="min-width:0">
     <section class="card">
-      <div class="h"><h2>${pad(m)} ${r.name}</h2><span class="badge ${v.light}"><${Dot} light=${v.light}/>${BADGE[v.light]}</span><span class="muted">${r.role}</span>
+      <div class="h"><h2>${pad(m)} ${r.name}</h2><span class="badge ${v.light}"><${Dot} light=${v.light}/>${BADGE[v.light]}</span><${Wx} w=${(r.decisions.weather || {}).value}/><span class="muted">${r.role}</span>
         ${(r.looks || []).length > 0 && html`<span class="badge info" title="Le look en vigueur : une des propositions, ou réglé à la main">Look : ${lookName ? '« ' + lookName + ' »' : 'réglé à la main'}</span>`}
         ${r.trial && html`<span class="pic ${r.trial.passed ? 'ok' : 'ko'}" style="position:static" title=${r.trial.headline}>TI${r.trial.passed ? '✓' : '✗'}</span>`}</div>
       <div class="stats">
