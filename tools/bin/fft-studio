@@ -45,6 +45,15 @@ The user's side is the web client (`fft-studio serve`); both read and write the 
   fft-studio units N                      the preview units; --set FILE.json to replace
   fft-studio check [N...]                 record = extract.py, handedness, banks = golden
   fft-studio events [--tail 20]           the change log
+  fft-studio ledger                       the decision ledger (studio/DECISION_LEDGER.md): the user's
+                                          learned preferences per key, their confidence and evidence
+  fft-studio ledger predict N             map N's predicted look and keys, and why
+  fft-studio ledger propose N [--dry]     those it is confident about, as PROPOSED decisions
+  fft-studio ledger prepare N [--no-run]  apply + Rip + test with the proposals in force, apart
+                                          from the approved build (the record's `prepared`)
+  fft-studio ledger tail [--tail 20]      the last acts, folded
+  fft-studio ledger backfill [--maps LOG]... [--scenes LOG]... [--since ISO] [--dry]
+                                          fill it from event logs and the records (idempotent)
 """
 import argparse
 import json
@@ -168,6 +177,12 @@ def main():
     p = sub.add_parser('units'); p.add_argument('map', type=int); p.add_argument('--set')
     p = sub.add_parser('check'); p.add_argument('maps', type=int, nargs='*')
     p = sub.add_parser('events'); p.add_argument('--tail', type=int, default=20)
+    p = sub.add_parser('ledger'); p.add_argument('what', nargs='?', default='report',
+                                                 choices=('report', 'predict', 'propose', 'prepare', 'tail', 'backfill'))
+    p.add_argument('map', type=int, nargs='?'); p.add_argument('--dry', action='store_true')
+    p.add_argument('--no-run', action='store_true'); p.add_argument('--tail', type=int, default=20)
+    p.add_argument('--maps', action='append', default=[]); p.add_argument('--scenes', action='append', default=[])
+    p.add_argument('--since')
     a = ap.parse_args()
 
     if a.cmd == 'serve':
@@ -512,6 +527,41 @@ def main():
             bad += len(errors)
         print('studio check: %s' % ('every map holds' if not bad else '%d failure(s)' % bad))
         sys.exit(1 if bad else 0)
+    elif a.cmd == 'ledger':
+        import ledger
+        if a.what in ('predict', 'propose', 'prepare') and a.map is None:
+            sys.exit('fft-studio ledger %s N' % a.what)
+        if a.what == 'report':
+            print(ledger.report())
+        elif a.what == 'predict':
+            p = ledger.predict_look(a.map)
+            print('look (%s) : %s' % (p['confidence'], json.dumps(p['params'], ensure_ascii=False)))
+            print('  ' + ledger.why_look(p))
+            ctx = ledger.map_context(a.map)
+            for k in ledger.MAP_KEYS + ('water', 'fx_water', 'fx_weather', 'underside'):
+                q = ledger.predict_key('maps', k, ctx)
+                print('%-11s %-8s %-16s %s' % (k, q['confidence'], json.dumps(q['value'], ensure_ascii=False), q['why']))
+        elif a.what == 'propose':
+            done = ledger.propose_map(a.map, 'claude', dry=a.dry)
+            for d in done:
+                print('%s %s (%s) : %s' % ('proposerait' if a.dry else 'proposé', d['key'], d['confidence'],
+                                           json.dumps(d['value'], ensure_ascii=False)))
+                print('  ' + d['note'])
+            if not done:
+                print('rien de sûr à proposer pour la carte %d' % a.map)
+        elif a.what == 'prepare':
+            r = ledger.prepare(a.map, 'claude', run=not a.no_run)
+            print('\n'.join([r.get('headline') or ''] + (r.get('lines') or [])))
+            sys.exit(0 if r['passed'] or a.no_run else 1)
+        elif a.what == 'tail':
+            for x in ledger.acts()[-a.tail:]:
+                ch = (x.get('chosen') or {}).get('value')
+                print('%s %-7s %-4s %-12s %-10s %s%s%s' % (x['at'][:16], x['studio'], x['subject'], x['key'], x['act'],
+                                                        json.dumps(ch, ensure_ascii=False)[:60],
+                                                        ' x%d' % x['trail'] if x.get('trail') else '',
+                                                        ' « %s »' % x['words'][:60] if x.get('words') else ''))
+        elif a.what == 'backfill':
+            print(json.dumps(ledger.backfill(a.maps, a.scenes, dry=a.dry, since=a.since), indent=1))
     elif a.cmd == 'events':
         try:
             for line in ms.EVENTS.read_text().splitlines()[-a.tail:]:

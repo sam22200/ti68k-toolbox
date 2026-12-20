@@ -26,6 +26,9 @@ Studio records choices; it never supplies bytes:
   SHA-256 of the bank they produce. The campaign `Makefile` rebuilds every bank from the
   disc with that line, `make effects-check` re-exports and compares the hashes, and
   `golden.json` holds the banks (`make from-iso`, then `tools/golden.py check`).
+- E3's verdicts are also lines of the shared decision ledger (`DECISION_LEDGER.md`):
+  `ledger.write('effects', EID, 'verdict', ...)` through `ledger.safe`, with the options
+  offered and their features (group, bytes, cycles), as the other Studios do.
 - E3's verdicts go to a committed record, `manifest/effects/<EID>.json` (verdict, the
   export arguments of the chosen variant, the representative a shared effect points to;
   choices only, no disc bytes), as the map records in `manifest/maps/`.

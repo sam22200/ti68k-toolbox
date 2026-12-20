@@ -118,7 +118,10 @@ def vote(m, choice, at=None, author='user', draw=None):
         d['votes'].append(choice)
         last = len(d['votes']) == len(d['rounds'])
         ms.save(rec)
-    ms.event('duel-vote', map=m, author=author, round=len(d['votes']))
+    ms.event('duel-vote', map=m, author=author, round=len(d['votes']), vote=choice)
+    if author == 'user':
+        import ledger as lg
+        lg.safe(lg.duel_round, m, d, choice)
     if last:
         adopt(m, author)
     return view(m)
@@ -144,7 +147,10 @@ def adopt(m, author='user'):
     pts = scores(d)
     c = d['cands'][best]
     ms.decide(m, 'look', look.normal(c['params']), author,
-              note='duel à l\'aveugle : « %s » %g pts sur %d manches' % (c['name'], pts[best], len(d['rounds'])))
+              note='duel à l\'aveugle : « %s » %g pts sur %d manches' % (c['name'], pts[best], len(d['rounds'])),
+              ledger=dict(act='duel', chosen_name=c['name'],
+                          offered=[dict(name=x['name'], value=x['params'], source='duel', points=pts[i])
+                                   for i, x in enumerate(d['cands'])]))
     with ms._lock:
         rec = ms.record(m)
         rec['duel']['done'] = c['name']

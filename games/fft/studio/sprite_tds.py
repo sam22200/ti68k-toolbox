@@ -212,6 +212,8 @@ def push(files, host=None):
 
 def pull(host=None):
     """Apply and delete every request the console wrote in studio/spr/out/."""
+    import ledger
+    ledger.VIA.set('3ds')                 # the decision ledger's `via`
     host, token = tds.target(host)
     st, body = tds.req(host, token, 'GET', DIR + '/out')
     if st != 200:

@@ -524,8 +524,9 @@ def sizes(m, made):
 
 # ---------------------------------------------------------------- the whole trial
 
-def trial(m, author='claude', run=True):
-    """Rip map m into the trial route, pack it, play it on ti3ds-pc; record the result."""
+def trial(m, author='claude', run=True, record=True):
+    """Rip map m into the trial route, pack it, play it on ti3ds-pc; record the result
+    (record False: the record, its build mark and the rip state untouched, ledger.prepare)."""
     t0 = time.time()
     out = OUT / ('%03d' % m)
     out.mkdir(parents=True, exist_ok=True)
@@ -534,7 +535,7 @@ def trial(m, author='claude', run=True):
     try:
         shutil.rmtree(out / 'data', ignore_errors=True)
         (out / 'data').mkdir(parents=True)
-        made = route(m, out / 'data', author)
+        made = route(m, out / 'data', author, record=record)
         res.update(roster=made['roster'], tiles=[made['nx'], made['nz']], depth=made['build']['depth'],
                    sizes=sizes(m, made), natives=natives(m, made))
         res['keep'] = made['keep']
@@ -554,6 +555,8 @@ def trial(m, author='claude', run=True):
     res['lines'] = summary(res)                              # what the web and the console show
     res['headline'] = headline(res)
     (out / 'trial.json.result').write_text(json.dumps(res, indent=1, ensure_ascii=False) + '\n')
+    if not record:
+        return res
     with ms._lock:
         rec = ms.record(m)
         rec['trial'] = res

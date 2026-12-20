@@ -592,6 +592,10 @@ def set_look(key, look, by='claude', note=None):
                            state='approved' if by == 'user' else 'proposed', by=by, at=now(), note=note)
         save(key, rec)
     event('look', person=key, look=rec['look']['value'], by=by)
+    if by == 'user':
+        import ledger as lg
+        lg.safe(lg.write, 'sprites', key, 'look', 'set', dict(value=rec['look']['value']),
+                previous={k: (cur or {}).get(k) for k in ('value', 'state', 'by')} if cur else None, words=note)
     return look_of(key)
 
 
@@ -635,6 +639,10 @@ def set_shift(key, pid, dx, dy, by='claude', note=None):
                                  by=by, at=now(), note=note)
         save(key, rec)
     event('shift', person=key, pose=str(pid), value=[dx, dy], by=by)
+    if by == 'user':
+        import ledger as lg
+        lg.safe(lg.write, 'sprites', '%s/%s' % (key, pid), 'shift', 'set', dict(value=[dx, dy]),
+                previous={k: (prev or {}).get(k) for k in ('value', 'state', 'by')} if prev else None, words=note)
     return rec
 
 
@@ -913,6 +921,9 @@ def decide(key, pid, verdict, by='claude', note=None, substitute=None, costume=F
         save(key, rec)
     event('verdict', person=key, pose=str(pid), costume=costume, value=verdict, by=by,
           prev=prev and prev['value'])
+    if by == 'user':
+        import ledger as lg
+        lg.safe(lg.sprite_verdict, key, pid, verdict, prev, costume, note, substitute)
     return rec
 
 
@@ -923,9 +934,13 @@ def approve(key, pid, by='user', costume=False):
         v = (rec['costumes'] if costume else rec['poses']).get(str(pid), {}).get('verdict')
         if not v:
             raise ValueError('no verdict to approve')
+        before = dict(v)
         v.update(state='approved', by=by, at=now())
         save(key, rec)
     event('verdict-approved', person=key, pose=str(pid), value=v['value'])
+    if by == 'user' and before.get('state') != 'approved':
+        import ledger as lg
+        lg.safe(lg.sprite_verdict, key, pid, v['value'], before, costume, None, before.get('substitute'), act='approve')
     return rec
 
 
@@ -939,6 +954,10 @@ def annotate(key, text, pose=None, anim=None, by='user'):
                                  state='open' if by == 'user' else 'answered', replies=[]))
         save(key, rec)
     event('note', person=key, id=nid, pose=pose, anim=anim, by=by, text=text)
+    if by == 'user':
+        import ledger as lg
+        lg.safe(lg.write, 'sprites', key if pose is None else '%s/%s' % (key, pose), 'note', 'note', None, words=text,
+                context=dict(anim=anim, id=nid))
     return nid
 
 

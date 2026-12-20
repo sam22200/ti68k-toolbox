@@ -143,6 +143,8 @@ class Handler(BaseHTTPRequestHandler):
         self.safe('GET')
 
     def do_POST(self):
+        import ledger
+        ledger.VIA.set('web')             # the decision ledger's `via`
         self.safe('POST')
 
     def safe(self, method):

@@ -258,6 +258,8 @@ def ship(m, author='user', build_packages=True):
         _status(m, **res)
         catalog.set_progress(m, 'shipped', author, 'livrée au chapitre %d, porte %d' % (chapter, band * 100))
         ms.event('ship', map=m, author=author, band=band, prefix=prefix, location=location)
+        import ledger as lg
+        lg.safe(lg.map_ship, m, ms.record(m), True, author=author)
         return ms.record(m)['ship']
     except Exception as x:                               # every file back as it was
         for p, text in saved.items():

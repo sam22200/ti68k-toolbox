@@ -118,6 +118,23 @@ Livrer (`trial`, `ship`, `unship`) in `references/trial-and-ship.md`; every look
   test gateway for Azahar (`references/3ds-client.md`).
 - Say "reconstruction" whenever you show the PS1 side (it is unlit, not a capture).
 
+## The decision ledger (learn the user's taste)
+
+Every user act in every Studio is a line of `games/fft/manifest/ledger.jsonl`
+(`studio/ledger.py`, `studio/DECISION_LEDGER.md`): approve, reject, pick, duel votes, undo,
+rip states, deliveries, notes. Before proposing looks or keys for a map, read what it says:
+
+```sh
+fft-studio ledger                  # preferences per key, confidence, evidence
+fft-studio ledger predict N        # the predicted look and keys for map N, and why
+fft-studio ledger propose N        # the confident ones as PROPOSED decisions (note: « Proposé d'après tes choix précédents »)
+fft-studio ledger prepare N        # apply + Rip + test with the proposals in force, apart from the approved build
+```
+
+The user's limit (2026-12-20): propose + prepare only. Never approve, lock or ship from
+the ledger; the user decides each one. A new decision path calls `ledger.write` (through
+`ledger.safe`), never its own file. Commit the ledger with the records it explains.
+
 ## For X, read references/Y.md
 
 | For | Read |

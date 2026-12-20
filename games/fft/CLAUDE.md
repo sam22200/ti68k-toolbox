@@ -240,6 +240,7 @@ first heading is its entry here, so make it say what the file is for.
 
 ## studio/
 
+- [DECISION_LEDGER.md](studio/DECISION_LEDGER.md) -- The decision ledger: every user choice in the FFT Studios, to learn their taste
 - [EFFECT_STUDIO.md](studio/EFFECT_STUDIO.md) -- The Effects Studio: combat effects, PS1 original against the TI battle (plan and state)
 - [SCENE_FORMAT_AUDIT.md](studio/SCENE_FORMAT_AUDIT.md) -- Scene script format: what the engine does today (P0.6 audit, 2026-12-04)
 - [SCENE_STUDIO.md](studio/SCENE_STUDIO.md) -- The Scene Studio: ripping story scenes, PS1 against TI on one timeline (plan and state)

@@ -518,6 +518,8 @@ def push(m, host=None, open_=True, pull_first=True, force=True):
 
 def pull(host=None):
     """Apply and delete every file the console wrote in studio/out/."""
+    import ledger
+    ledger.VIA.set('3ds')                 # the decision ledger's `via`
     import catalog
     host, token = target(host)
     st, body = req(host, token, 'GET', '/fs/studio/out')
