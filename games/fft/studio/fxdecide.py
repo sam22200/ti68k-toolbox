@@ -112,10 +112,15 @@ def approve(eid, by='user'):
     return v
 
 
-def annotate(eid, text, by='user'):
+def annotate(eid, text, by='user', extra=None):
+    """A note; `extra` is the shared Studio reporter's dict (kind, side, x, y, region,
+    context: studio/reports.py), kept as it is."""
     rec = load(eid)
     nid = max([n['id'] for n in rec['notes']] or [0]) + 1
-    rec['notes'].append(dict(id=nid, by=by, text=text.strip(), at=_now(), replies=[], closed=False))
+    note = dict(id=nid, by=by, text=text.strip(), at=_now(), replies=[], closed=False)
+    if extra:
+        note['report'] = extra
+    rec['notes'].append(note)
     save(rec)
     return nid
 

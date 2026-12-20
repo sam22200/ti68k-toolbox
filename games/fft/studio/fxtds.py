@@ -28,7 +28,7 @@ def pull(host=None):
         st, raw = tds.req(host, token, 'GET', '%s/out/%s' % (DIR, e['name']))
         try:
             o = json.loads(raw)
-            key, t = o['key'], o['type']
+            key, t = o.get('key') or o.get('effect'), o['type']   # the shared reporter puts "effect" first-level
             if t == 'verdict':
                 D.decide(key, o['value'], 'user', share_with=o.get('share_with') or None)
                 done.append('%s %s' % (key, o['value']))
@@ -36,7 +36,8 @@ def pull(host=None):
                 D.approve(key)
                 done.append('%s approved' % key)
             elif t == 'note':
-                done.append('%s note #%d' % (key, D.annotate(key, o['text'])))
+                extra = {k: o.get(k) for k in ('kind', 'side', 'x', 'y', 'region', 'context') if k in o} or None
+                done.append('%s note #%d' % (key, D.annotate(key, o.get('text') or '', extra=extra)))
             else:
                 raise ValueError('unknown type %r' % t)
         except Exception as x:                         # kept on the console, said here
