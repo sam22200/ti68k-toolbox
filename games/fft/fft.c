@@ -366,6 +366,9 @@ typedef struct {
     u8 dialog_n, dialog_w, dialog_h, dialog_next;
     u16 dialog_total, dialog_key, dialog_drawn;
     u8 dialog_white, dialog_part, dialog_face;
+    s16 f2f[4], f2f_to[4];              // face to face (mapbeats.inc): each half's camera, left
+    u8 f2f_on, f2f_beat;                // (x, y) then right, and where each glides; on: split;
+                                        // the beat they were aimed for
 #endif
     Cover cover[UNIT_CAPACITY];         // per unit, for its feet, its depth and the view
 #ifdef FFT_CHAPTER

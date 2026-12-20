@@ -142,13 +142,13 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
 // core when there are no modules; alone in that module's build, FFT_MODULE = k + 1), MOD_CORE
 // the rest
 #define MOD_AI 0                              // the AI: thinking a step a frame, facing at Wait
-#define MOD_TURN 1                            // the rotation animation
-#define MOD_SCREENS 34                         // Status and configuration screens
+#define MOD_TURN 18                            // the rotation animation
+#define MOD_SCREENS 19                         // Status and configuration screens
 #define MOD_BEATS 3                           // the beats on the battle map (mapbeats.inc)
 #define MOD_SAVE 4                            // the campaign save, after a victory (save.inc)
 #define MOD_FORMULA 5                          // formula evaluation, also compiled into the AI
 #define MOD_AI_SETUP 14                       // candidate preparation/facing, separate from evaluation
-#define MOD_RESULTS 7                         // result pages, separate to bound the resident overlay zone
+#define MOD_RESULTS 34                         // result pages, separate to bound the resident overlay zone
 #define MOD_PARTY 16                          // encounter/party initialization, no save writes
 #define MOD_ACTION 21                           // primary commit and bounded secondary execution
 #define MOD_COMMAND 10                         // command preparation returns before AI continuation
@@ -160,10 +160,10 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
 #define MOD_NUMBERS 2                       // shared scalar/area numbers and cold glyph preparation
 #define MOD_ORDER 8                          // cold AT forecast; ABI89 balances the archive ranges
 #define MOD_PERFORMANCE 30                  // recurring performance commands and mixed effects
-#define MOD_MOVEMENT 18                     // cold movement geometry and special destination maps
-#define MOD_EQUIPMENT 19                    // cold inventory, derived-stat rebuild and move rewards
+#define MOD_MOVEMENT 1                     // cold movement geometry and special destination maps
+#define MOD_EQUIPMENT 7                    // cold inventory, derived-stat rebuild and move rewards
 #define MOD_COMBAT 20                       // cold command effects and combat responses
-#define MOD_NATURE 9                      // discovery, monster capabilities and cold math masks
+#define MOD_NATURE 29                      // discovery, monster capabilities and cold math masks
 #define MOD_RESOURCES 26                   // cold immutable chapter bank/reference binding
 #define MOD_WEAPON 22                      // weapon impact and origin-independent scalar utility
 #define MOD_STATUS 23                      // bitmap commits and explicit status requests
@@ -172,7 +172,7 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
 #define MOD_COMPANION 27                   // non-canonical jobs', monsters' and bosses' rules: its own
                                            // heap block, resident while loaded (HW3Patch), never the zone
 #define MOD_SAVE_READER 28                 // shares the companion block only during cold Save reads
-#define MOD_FX 29                          // the combat effects' shapes and program player: the
+#define MOD_FX 9                          // the combat effects' shapes and program player: the
                                            // mass of fx_play.inc, in the zone for a wash only
 #define MOD_BODY 17                        // the wide monster bodies' renderer: the second peer of
                                            // the companion block (2026-12-02, campaign/COMPANION.md).
@@ -593,6 +593,7 @@ typedef struct {
     u8 open_stage, open_beat, open_clock, open_white;
     u16 open_reveal, open_offset, open_seen;
     u8 open_pan, open_fade, open_next, open_handoff;
+    u8 open_top;                       // the dialogue box at the top (DLG_TOP_KEY toggles it)
     u8 found[UNIT_CAPACITY], nfound;
     u8 stolen[UNIT_CAPACITY], nstolen; // equipment the player's units stole (items[] index, save.inc)   // the chests' items picked up (items[] index): the campaign's
     u8 party_in;                       // the player's units came from the campaign save (save.inc)
