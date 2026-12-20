@@ -405,6 +405,20 @@ extern const Tile *map_tiles;           // read from ffti (fft.c)
 #define GAIN_N 9
 #define ACT_END (ACT_HIT + 28)
 #define ACT_GAIN_END (ACT_HIT + 54)
+// The level-up cheer (battle_unit_set_level_up_animation: SEQ animation 0x1c on land, the
+// same in TYPE1/2/3): from the "LvUp" on, the user plays it once at the source's pace,
+// CHEER_N frames, and the action ends after it (ACT_LVUP_END) instead of ACT_GAIN_END.
+#if defined(FFT_CHAPTER) && defined(FFT_ACTOR_BANK)
+#define FFT_CHEER
+#define CHEER_T (ACT_HIT + GAIN_T)
+#define CHEER_N 38
+#define ACT_LVUP_END (CHEER_T + CHEER_N)
+#define CHEER_UP 12                     // the blow frame's first clock, and the next one's
+#define CHEER_DOWN 34
+#define ACT_REWARD_END (st.gain ? st.lvup ? ACT_LVUP_END : ACT_GAIN_END : ACT_END)
+#else
+#define ACT_REWARD_END (st.gain ? ACT_GAIN_END : ACT_END)
+#endif
 
 // M_BROWSE: the cursor free (enemies' turns, or the player looking around); M_MENU: the
 // player's turn menu; M_TARGET: the reach shown, a tile to pick; M_WALK; M_FACE: the facing

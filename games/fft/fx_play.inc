@@ -2062,7 +2062,7 @@ static void fx_walk_step(u8 loop)
 // staged ability no longer stretches the timeline it runs on.
 static u8 fx_act_end(void)
 {
-    return (u8)(st.gain ? ACT_GAIN_END : ACT_END);
+    return (u8)ACT_REWARD_END;
 }
 
 // What plays at each phase, per outcome category. This half is NOT measured: the

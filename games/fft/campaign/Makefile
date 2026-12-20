@@ -397,6 +397,14 @@ still-pose-test: probe-ship | fxdata
 	cd x/qa/fxdata && $(RUN_LOCK) ../still-pose
 test: still-pose-test
 
+.PHONY: cheer-test
+# THE LEVEL-UP CHEER (SEQ 0x1c, the user's "hourra", 2026-12-20): the user of an action that
+# levelled it up jumps, arms up, once from the "LvUp" on, its shadow left on the ground.
+cheer-test: probe-ship | fxdata
+	$(call probe_cc,ship,x/qa/cheer,check_cheer.c)
+	cd x/qa/fxdata && $(RUN_LOCK) ../cheer
+test: cheer-test
+
 .PHONY: fresh-statics-test
 # THE SHIPPED fftbat SKIPS game_init's RESETS (FFT_FRESH_STATICS, fft.c): the -pack launcher
 # starts it from its image at every launch. Fails if the flag reaches a link without -pack, or

@@ -3807,7 +3807,7 @@ static void attack_step(void)
         // the clock is rewound onto the next one instead. Nothing is recomputed.
         if (fx_parade_next()) return;
 #else
-    if (++st.act_t >= (st.gain ? ACT_GAIN_END : ACT_END)) {
+    if (++st.act_t >= ACT_REWARD_END) {
 #endif
 #ifdef FFT_CHAPTER
         if((st.action.phase==CTX_IMPACT||st.action.phase==CTX_APPLIED)&&st.action.left){
@@ -5295,6 +5295,19 @@ static u8 morph_first(void)
     return i;
 }
 
+#ifdef FFT_CHEER
+// The level-up cheer's clock (0 .. CHEER_N - 1), 255 when unit i is not cheering: the user
+// of an action that levelled it up, from the "LvUp" on. Monsters keep their idle (their own
+// bodies). A unit in water plays the same frames, its top rows only and never lifted
+// (draw_unit_water): the source hops lower at depth 1 (SEQ 0x1d) and sinks at depth 2.
+static u8 cheer_t(u8 i)
+{
+    u8 t = (u8)(st.act_t - CHEER_T);
+    return st.mode == M_ACT && st.lvup && i == st.atk && t < CHEER_N && !unit_monster(&st.unit[i]) ? t : 255;
+}
+// SEQ 0x1c: unit_frame picks the frames, cheer.inc lifts the blow frame (CHEER_UP ..).
+static u8 cheer_air;                    // 1 + the unit unit_frame gave the blow frame in the air
+#endif
 #ifdef FFT_ACTOR_BANK
 static const u8 *unit_frame(u8 rot, u8 i);
 #ifdef FFT_CHAPTER
@@ -5816,6 +5829,16 @@ static const u8 *unit_frame(u8 rot, u8 i)
     }
     armed = st.mode == M_ACT && i == st.atk ? armed_pose(i) : 0;
     k = 0;
+#ifdef FFT_CHEER
+    // The level-up cheer (SEQ 0x1c): idle_seq[0] (11 / 16), P_WIND, the blow frame P_BLOW
+    // (lifted by draw_unit_cheer), P_WIND, frames every body already has.
+    if ((k = cheer_t(i)) != 255) {
+        armed = 0;
+        if (k < 6) k = t = 0;
+        else if (k < CHEER_UP || k >= CHEER_DOWN) k = P_WIND;
+        else { k = P_BLOW; cheer_air = i + 1; }  // draw_unit_covered lifts it (and clears this)
+    } else
+#endif
     // Held still after the fixed poses (KO, kneeling): the idle frame, standing straight,
     // under Stop and Petrify (STILL_HOLD), FFT's DEFEND frame while Defending (unit_still; SHP
     // 25 / 26): a body's block holds per facing its four armed frames, then DEFEND (units.STILL).
@@ -5862,6 +5885,9 @@ static const u8 *unit_frame(u8 rot, u8 i)
 #endif
 #if (MOD_CORE || MOD_PART(MOD_BODY)) && defined(FFT_CHAPTER)
 #include "monster_body.inc"
+#endif
+#if (MOD_CORE || MOD_PART(MOD_BODY)) && defined(FFT_CHEER)
+#include "cheer.inc"             // the cheer in the air: MOD_BODY's op 251 (the resident's on the PC)
 #endif
 #if MOD_CORE
 #ifdef FFT_CHAPTER
@@ -6065,6 +6091,11 @@ static void draw_unit_covered(s16 sx, s16 sy, u8 rot, u8 i, const Cover *c)
 #endif
         return;
     }
+#ifdef FFT_CHEER
+    // The level-up cheer in the air (cheer.inc: MOD_BODY draws it, HUMAN_MISS_K charged)
+    // (actor_show resolved every visible unit's pose before the drawing: one byte to test)
+    if (cheer_air == i + 1) { cheer_air = 0; if (CHEER_DRAW(sx, sy, i, c)) { sy -= UNIT_FOOT; goto markers; } }
+#endif
 #if defined(FFT_CHAPTER) && defined(FFT_ACTOR_BANK)
     // The pose is resolved only where it is read: on a blit-cache hit nothing
     // looks at `g`, and resolving one costs almost as much as the blit itself.
