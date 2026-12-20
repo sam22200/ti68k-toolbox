@@ -98,7 +98,8 @@ def signature(m):
 def maps_list(shown=None, v=None):
     """studio/maps.txt: every map of the catalogue the console can ask for, in campaign order
     (map TAB light TAB name TAB rip state TAB pack TAB pictos); the pictos: L looks proposed,
-    P decisions proposed, T the last Rip + test passed / X failed, R really ripped; the light is the Studio's verdict for the
+    P decisions proposed, T the last Rip + test passed / X failed, R really ripped, then the
+    original's forced weather W rain, O storm, N snow (mapstudio.FORCED_PICTO); the light is the Studio's verdict for the
     maps it has open (and the one being sent, `shown` with its verdict `v`), else the
     inventory's."""
     import catalog as cat
@@ -112,12 +113,13 @@ def maps_list(shown=None, v=None):
                                             order.get(r['pack'], 99), r['order'] or 0, r['map']))
     if shown is not None and all(r['map'] != shown for r in rows):
         rows.append(dict(map=shown, name=v['name'], light=v['light'], state='todo', pack=''))
-    def pictos(f):
+    def pictos(f, w):
         return ''.join(c for c, on in (('L', f.get('looks')), ('P', f.get('proposed')), ('T', f.get('trial') is True),
-                                       ('X', f.get('trial') is False), ('R', f.get('ripped'))) if on)
+                                       ('X', f.get('trial') is False), ('R', f.get('ripped'))) if on) \
+            + ms.FORCED_PICTO.get(w, '')
     return ''.join('%d\t%s\t%s\t%s\t%s\t%s\n' % (r['map'], light.get(r['map'], r['light']), _flat(r['name'])[:40],
                                                   cat.STATE_FR.get(r['state'], r['state']), r.get('pack') or '-',
-                                                  pictos(r.get('flags') or {}))
+                                                  pictos(r.get('flags') or {}, r.get('weather_forced')))
                    for r in rows[:ST_MAPS]).encode()
 
 
@@ -155,10 +157,16 @@ def info(m, v=None, rec=None):
         foes += ['%s x%d' % (n, k) for n, k in b.get('enemies', [])]
     if foes:
         out.append('Ennemis : ' + ', '.join(foes[:8]))
+    w = ms.decision(m, 'weather')
+    if w in ms.FORCED_FX:
+        b = ms.FORCED_BADGE[w]
+        out.append('%s Météo forcée : %s, effet %s par défaut' % (ms.FORCED_BADGE_3DS.get(b, b), ms.FORCED_FR[w],
+                                                                 ms.FORCED_FX[w]))
     out.append('')
     out.append('! ' + LIGHT_MEANS.get(v['light'], v['light']))
     out.append(v['result']['headline'])
     out += ['- ' + i for i in v['result']['items']]
+    out = [x.replace('🌧', ms.FORCED_BADGE_3DS['🌧']) for x in out]
     out.append('')
     out.append('État du rip : %s' % cat.STATE_FR.get(row.get('state', 'todo'), row.get('state', '')))
     out.append('Profondeur : %s / %d o (marge %d)' % (' '.join(str(d) for d in v['depth']), v['depth_max'], v['spare']))

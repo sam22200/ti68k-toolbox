@@ -675,6 +675,50 @@ def record_path(m):
 
 WEATHERS = ('none', 'rain', 'storm', 'strong-storm', 'snow')
 WEATHER_OF = {2: 'rain', 3: 'storm', 4: 'strong-storm'}        # ATTACK.OUT byte 3 & 7
+# A forced weather's own effect, already coded (user 2026-12-19: "si y'a un effet pluie ou snow
+# ou orage forcé, mets-le aussi par défaut dans la map"): the straight rain (rain.inc), the
+# slanted storm with its lightning, the fine snow -- what the battle-start draw puts first
+# (fxpick.py). The strong storm has no look of its own: it takes the storm's.
+FORCED_FX = {'rain': '77', 'storm': '66b', 'strong-storm': '66b', 'snow': '48'}
+FORCED_BADGE = {'rain': '🌧', 'storm': '⚡', 'strong-storm': '⚡', 'snow': '❄'}
+FORCED_FR = {'rain': 'pluie', 'storm': 'orage', 'strong-storm': 'orage fort', 'snow': 'neige'}
+FORCED_PICTO = {'rain': 'W', 'storm': 'O', 'strong-storm': 'O', 'snow': 'N'}   # maps.txt (tds.maps_list)
+FORCED_BADGE_3DS = {'🌧': '☂'}  # the console's font (gen-font.py: DejaVu) has no U+1F327
+GNS_SET_SNOW = 0x89             # a GNS command record (battle_process_map_gns_record: applied
+                                # whatever the state), battle_map_dispatch_gns_resource: SNOW on
+
+
+def gns_snow(m):
+    """True when MAP/MAPnnn.GNS carries a SET_SNOW record: the original then turns the battle's
+    weather strength 2-4 into snow (battle_map_get_effective_weather, weather.md). Records are
+    20 bytes, the resource type their byte 5."""
+    if ('snow', m) not in _ps1:
+        try:
+            g = _read('MAP/MAP%03d.GNS' % m)
+        except KeyError:
+            g = b''
+        _ps1[('snow', m)] = any(g[i + 5] == GNS_SET_SNOW for i in range(0, len(g) - 19, 20))
+    return _ps1[('snow', m)]
+
+
+def weather_of(strength, snow):
+    """The battle's forced weather from the disc: ATTACK.OUT byte 3 & 7 (2 rain, 3 storm, 4
+    strong storm, below 2 none), snow when the map's GNS sets SNOW."""
+    w = WEATHER_OF.get(strength & 7, 'none')
+    return 'snow' if w != 'none' and (snow() if callable(snow) else snow) else w
+
+
+def forced_weather(m):
+    """The weather map m's first battle forces in the original, or 'none'."""
+    if m in SHIPPED:
+        return 'rain' if m == 56 else 'none'
+    return weather_of(info(m).get('weather', 0), lambda: gns_snow(m))
+
+
+def forced_fx(m, weather=None):
+    """The Météo default of a forced weather: its coded effect over the whole map, else []."""
+    i = FORCED_FX.get(weather or forced_weather(m))
+    return [dict(id=i, zone='all')] if i else []
 
 
 def entd_units(m, e):
@@ -723,19 +767,21 @@ def seed(m):
                      note='Orbonne ships the opening\'s own quantiser (opening_assets)' if m == 56 else
                      'C2, approved 2026-11-23: Gariland\'s recipe (studio/look.py)',
                      **dict(art, author='C2 (2026-11-23)')),
-        'weather': dict(value=WEATHER_OF.get(meta.get('weather', 0) & 7, 'none'),
-                        note='ATTACK.OUT byte 3 of its first battle (weather.md)', **dict(legacy, author='disc')),
+        'weather': dict(value=forced_weather(m),
+                        note='ATTACK.OUT byte 3 of its first battle, snow by its GNS SET_SNOW (weather.md)',
+                        **dict(legacy, author='disc')),
         'night': dict(value=bool(meta.get('time') == 1), note='ATTACK.OUT byte 4 of its first battle',
                       **dict(legacy, author='disc')),
         'indoor': dict(value=__import__('effects').indoor_guess(meta['name']),
                        note='guessed from its name (effects.INDOOR)', **art),
         'fx_water': dict(value=[], note='no effect: the Eau menu (studio/effects.py)', **art),
-        'fx_weather': dict(value=[], note='no effect: the Météo menu (studio/effects.py)', **art),
+        'fx_weather': dict(value=forced_fx(m), note='the forced weather\'s own coded effect (FORCED_FX)'
+                           if forced_fx(m) else 'no effect: the Météo menu (studio/effects.py)',
+                           **dict(legacy, author='disc') if forced_fx(m) else art),
         'fx_base': dict(value=True, note="the map's glints (fft.c draw_glints) when no water layer replaces them",
                         **art),
     }
     if m in SHIPPED:
-        dec['weather']['value'] = 'rain' if m == 56 else 'none'
         dec['weather']['note'] = 'shipped: rain.inc at Orbonne (scenario byte 2), none at Gariland'
     for d in dec.values():
         d['applied'] = True
@@ -788,6 +834,9 @@ def record(m):
         d = rec['decisions'][k]
         if k in ('water', 'water_tone') and d.get('author') == 'approved art' and (m not in SHIPPED or k == 'water_tone'):
             d.update(value=fresh[k]['value'], note=fresh[k]['note'])   # the seed follows the detection
+        if k in ('weather', 'fx_weather') and d.get('author') in ('disc', 'approved art'):
+            d.update(value=fresh[k]['value'], note=fresh[k]['note'],   # the disc's forced weather and
+                     author=fresh[k]['author'])                        # its effect, until the user picks
         if k == 'water_tone' and d.get('value') not in DECISIONS['water_tone']:   # scales and texture retired
             d.update(value=fresh[k]['value'], note=fresh[k]['note'])   # (user 2026-12-18: no underlayer)
         d['applied'] = m in SHIPPED and d.get('value') == fresh[k]['value']
@@ -1092,7 +1141,7 @@ DECISIONS = {
                                        # texture and the scales retired, no underlayer)
     'crop': None, 'props_dropped': None,
     'look': None,                  # studio/look.py knobs: style, percentiles, contrast, brightness, offsets
-    'weather': WEATHERS,           # rain.inc's drops for rain and the storms; snow/lightning not coded yet
+    'weather': WEATHERS,           # the original's forced weather; its effect is fx_weather's default (FORCED_FX)
     'night': (False, True),
     'indoor': (False, True),       # effects.py: an indoor map has no sky (clouds, rain, birds...)
     'fx_water': None,              # effects.py: the Eau menu, effect ids
@@ -1332,11 +1381,11 @@ def verdict(m):
             add('orange', 'not-applied', 'Décision « %s » = %s approuvée, pas encore dans la banque livrée : %s.'
                 % (key, json.dumps(dd.get('value'), ensure_ascii=False), how), key=key)
     w = d.get('weather', {}).get('value')
-    if w == 'snow':
-        add('orange', 'weather-missing', 'Neige : pas encore codée (weather.md : à proposer en 2-3 versions '
-            'sur le modèle de rain.inc).')
-    elif w in ('storm', 'strong-storm'):
-        add('info', 'weather-partial', 'Orage : dessiné comme la pluie, sans éclair pour l\'instant (weather.md).')
+    if w in FORCED_FX:
+        mine = any(str(x.get('id')) == FORCED_FX[w] for x in decision(m, 'fx_weather') or [])
+        add('info', 'weather-forced', '%s Météo forcée par le combat d\'origine : %s. Son effet %s est %s.'
+            % (FORCED_BADGE[w], FORCED_FR[w], FORCED_FX[w], 'en place dans la Météo (défaut, modifiable)' if mine
+               else 'retiré de la Météo ; le tirage de la bataille le met quand même en premier'))
     if d.get('night', {}).get('value'):
         add('orange', 'night-missing', 'Combat de nuit : l\'éclairage de nuit n\'est pas codé (autre état GNS, '
             'autres palettes ; weather.md).')
