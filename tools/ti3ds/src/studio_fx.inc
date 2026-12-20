@@ -70,6 +70,9 @@ static int st_fxp_r[4] = { 0, 0, 9999, 9999 }; /* what the battle's camera reach
                                                  (user 2026-12-16: never on the calculator's screen) */
 static unsigned long long st_fx_main_due;    /* the main page: when to ask the film of the view shown */
 static int st_fxl_off;                        /* the console's own film failed: the PC's from now on */
+static unsigned long long st_fxp_t0;          /* when the PC was asked (st_fxp_asked): the wait shown */
+static char st_fxp_err[96], st_fxp_errkey[400];  /* the PC could not render st_fxp_errkey: why
+                                                    (fxprev.txt's second line "!...", tds.fxprev_ask) */
 static void st_fxp_ask(const signed char *sel);
 /* the films of the choice in force, one per view (user 2026-12-18: turning the view filmed the
    same choice again): a view filmed once comes back at once while the map and the choice stay
@@ -355,14 +358,20 @@ static void st_fxl_poll(void)
             st_say(m);
         }
     } else if (fl.state == FL_FAILED && strcmp(fl.err, "cancelled")) {
+        char m[140];
         session_log("fxfilm failed: %s", fl.err);
+        snprintf(m, sizeof m, "Film de la console impossible (%.80s) : le PC calcule", fl.err);
+        st_say(m);
         st_fxp_asked[0] = 0;                     /* the PC is asked next time (st_fxp_ask) */
         st_fxl_off = 1;
     }
     fl.state = FL_IDLE;
     LightLock_Unlock(&emu_lock);
     st_dirty_top = 1;
-    if (st_fxl_wanted) { st_fxl_wanted = 0; st_fxp_ask(st_fxl_want); }
+    /* the choice made while that film ran: st_fxl_ask named it asked, so it must be forgotten
+       or st_fxp_ask returns at once and nothing ever films it (user 2026-12-20: Miroir de la
+       rive chosen while a view was filmed ahead stayed on "se calcule…") */
+    if (st_fxl_wanted) { st_fxl_wanted = 0; st_fxp_asked[0] = 0; st_fxp_ask(st_fxl_want); }
     else if (st == FL_DONE) {                 /* the other kept views of the same choice, ahead */
         int r, i;
         for (i = 1; i < 4; i++) {
@@ -377,16 +386,34 @@ static void st_fxl_poll(void)
     }
 }
 
+/* a mirror chosen (studio/effects.py MIRRORS): the views bake the shore's reflection, a battle
+   only the PC builds (fxprev.route mirror=True); the console's own battle (fxprev.push) has
+   none, so its film would ripple plain water (user 2026-12-20: "ça ne rend pas du tout un
+   mirroir") */
+static int st_fx_mirrored(const signed char *sel)
+{
+    int i;
+    for (i = 0; i < st_nfx; i++)
+        if (sel[i] > 0 && st_fx[i].menu == 'w'
+            && (!strcmp(st_fx[i].id, "29") || !strcmp(st_fx[i].id, "29b") || !strcmp(st_fx[i].id, "29c"))) return 1;
+    return 0;
+}
+
 /* ask for the choice drawn on the real map, once per choice: the console's film, else the PC */
 static void st_fxp_ask(const signed char *sel)
 {
     char k[400], w[300], t[300], r[8];
     st_fxp_key_of(sel, k, sizeof k);
     if (!strcmp(k, st_fxp_asked) || !strcmp(k, st_fxp_key) || st_fxp_cached(k)) return;
-    if (!st_fxl_off && st_fxl_ask(sel, k, st_rot, 0)) return;
+    if (!st_fxl_off && !st_fx_mirrored(sel) && st_fxl_ask(sel, k, st_rot, 0)) return;
     st_fx_strings(sel, w, sizeof w, t, sizeof t);
     snprintf(r, sizeof r, "%d", st_rot);
-    if (!st_out("fxprev", "water", w, "weather", t, 0, r)) snprintf(st_fxp_asked, sizeof st_fxp_asked, "%s", k);
+    if (!st_out("fxprev", "water", w, "weather", t, 0, r)) {
+        snprintf(st_fxp_asked, sizeof st_fxp_asked, "%s", k);
+        if (!strcmp(k, st_fxp_errkey)) st_fxp_errkey[0] = 0;   /* asked again: its failure is old */
+        st_fxp_t0 = osGetTime();
+        st_dirty_top = 1;
+    }
 }
 /* studio/fxprev.fxa when it is new; 1 when it is the film of this choice */
 static int st_fxp_ready(const signed char *sel)
@@ -403,15 +430,23 @@ static int st_fxp_ready(const signed char *sel)
         st_fxp_key[0] = 0;
         st_fxp_release();
         if (f) {
-            char c[32];
+            char c[128];                         /* the camera's line, or the PC's "!why" */
             if (fgets(st_fxp_key, sizeof st_fxp_key, f)) { char *e = strpbrk(st_fxp_key, "\r\n"); if (e) *e = 0; }
             st_fxp_x = st_fxp_y = 0;
             st_fxp_r[0] = st_fxp_r[1] = 0; st_fxp_r[2] = st_fxp_r[3] = 9999;
-            if (fgets(c, sizeof c, f)) sscanf(c, "%d %d %d %d %d %d", &st_fxp_x, &st_fxp_y,
-                                               &st_fxp_r[0], &st_fxp_r[1], &st_fxp_r[2], &st_fxp_r[3]);
+            if (fgets(c, sizeof c, f)) {
+                if (c[0] == '!') {               /* the PC could not render it: why, no film */
+                    char *e = strpbrk(c, "\r\n");
+                    if (e) *e = 0;
+                    snprintf(st_fxp_errkey, sizeof st_fxp_errkey, "%s", st_fxp_key);
+                    snprintf(st_fxp_err, sizeof st_fxp_err, "%s", c + 1);
+                    st_fxp_key[0] = 0;
+                } else sscanf(c, "%d %d %d %d %d %d", &st_fxp_x, &st_fxp_y,
+                              &st_fxp_r[0], &st_fxp_r[1], &st_fxp_r[2], &st_fxp_r[3]);
+            }
             fclose(f);
         }
-        if ((b = slurp(ROOT "/studio/fxprev.fxa", &n))) { if (!st_fx_decode(&st_fxp, b, n, 1)) st_fxp_key[0] = 0; free(b); }
+        if (st_fxp_key[0] && (b = slurp(ROOT "/studio/fxprev.fxa", &n))) { if (!st_fx_decode(&st_fxp, b, n, 1)) st_fxp_key[0] = 0; free(b); }
     }
     st_fxp_key_of(sel, k, sizeof k);
     return st_fxp.fr && !strcmp(k, st_fxp_key);
@@ -766,11 +801,27 @@ static void st_fx_top(void)
     }
     {                                          /* what the picture is */
         int drew = map && any && st_fxp_drew();  /* user 2026-12-18: nothing drawn said "Rendu du moteur" */
-        const char *b = map ? (!any ? "Rendu du moteur · sans effet" : drew ? "Rendu du moteur sur cette vue"
-                                    : "Rendu du moteur · rien de dessiné sur cette vue")
-                            : "Image de la vue · le rendu du moteur se calcule…";
+        char k[400], b[160];
+        int bad = 0;
+        st_fxp_key_of(st_fx_sel, k, sizeof k);
+        if (map) snprintf(b, sizeof b, "%s", !any ? "Rendu du moteur · sans effet" : drew ? "Rendu du moteur sur cette vue"
+                                             : "Rendu du moteur · rien de dessiné sur cette vue");
+        else if (!strcmp(k, st_fxp_errkey))      /* never a wait that cannot end (user 2026-12-20) */
+            bad = 1, snprintf(b, sizeof b, "Rendu du moteur impossible : %.110s", st_fxp_err);
+        else if ((fl.state == FL_ASKED || fl.state == FL_RUN) && !strcmp(k, fl.key))
+            snprintf(b, sizeof b, "Image de la vue · la console filme le rendu du moteur…");
+        else if (!strcmp(k, st_fxp_asked))
+            snprintf(b, sizeof b, "Image de la vue · le PC calcule le rendu du moteur… %d s",
+                     (int)((osGetTime() - st_fxp_t0) / 1000));
+        else snprintf(b, sizeof b, "Image de la vue · le rendu du moteur se calcule…");
+        while (text_w(&font_small, b) > 304 && strlen(b) > 40) {   /* the picture's width, whole UTF-8 characters */
+            size_t n = strlen(b) - 1;
+            while (n && ((unsigned char)b[n] & 0xC0) == 0x80) n--;
+            b[n] = 0;
+        }
         int w = text_w(&font_small, b);
-        round_rect(4, 4, w + 12, 16, 7, drew || (map && !any) ? RGB(20, 90, 50) : map ? RGB(150, 90, 0) : RGB(20, 20, 24));
+        round_rect(4, 4, w + 12, 16, 7, bad ? RGB(150, 30, 30) : drew || (map && !any) ? RGB(20, 90, 50)
+                                        : map ? RGB(150, 90, 0) : RGB(20, 20, 24));
         text(&font_small, 10, 5, b, C_TXT);
     }
     fill(0, 202, 320, SCR_H - 202, C_BG);
