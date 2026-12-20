@@ -16,6 +16,8 @@ import subprocess
 import sys
 import tempfile
 
+import scene_staging
+
 HERE = Path(__file__).resolve().parents[1]
 # The view tags this reads: ragged R4/R5 and the banded R6-RB the same views
 # become (tools/band_views.py, extract.BANDED_VIEWS). The second tag of each
@@ -47,7 +49,8 @@ TABLES = [('RSM_PRE', 'rsm_pre', 'B'), ('BAG_INIT', 'bag_init', 'B'), ('GEN_BASE
 # Gariland's computed by the engine itself (campaign/water_dump.c).
 # MAP_SCRIPT: the beats played on the battle map (fft.c mapbeats.inc): u16 count, then per
 # sequence its stage (st.open_stage), the beats' event, MS_* flags (1 after the victory,
-# 2 fades in, 4 actors placed by the beats, 8 camera set), rot, s16 camx, camy
+# 2 fades in, 4 actors placed by the beats, 8 camera set, 16 face to face: from the scene's
+# Studio record, scene_staging.py), rot, s16 camx, camy
 MS_AFTER, MS_FADE, MS_PLACED, MS_CAMERA = 1, 2, 4, 8
 SCRIPT = {'opening': [(3, 4, MS_FADE, 0, 0, 0),                     # the gate, from the scene
                       (6, 5, 0, 0, 0, 0),                           # player's fade; the banter
@@ -222,8 +225,9 @@ def build(chapter):
             body.append(0)
         fields['MAP_SCRIPT'] = len(body)
         body += struct.pack('>H', len(SCRIPT[chapter]))
-        for seq in SCRIPT[chapter]:
-            body += struct.pack('>4B2h', *seq)
+        faces = scene_staging.face_events()
+        for seq in SCRIPT[chapter]:     # MS_FACE (16): the scene record's staging (scene_staging.py)
+            body += struct.pack('>4B2h', seq[0], seq[1], scene_staging.flags(seq[1], seq[2], faces), *seq[3:])
     # NODE_XZ: every tile's x, then every tile's z (MAP_N bytes each), read in place as the
     # battle's TILE_X/TILE_Z (fft.c chapter_grid): 512 bytes of Work the descriptor holds instead.
     if len(body) & 1:

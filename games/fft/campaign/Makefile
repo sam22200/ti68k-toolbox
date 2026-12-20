@@ -126,6 +126,11 @@ campaign-eggs-check:
 campaign-monster-formation-check:
 	$(PY) check_monster_formation.py
 
+.PHONY: scene-staging-test
+scene-staging-test:                     # MS_FACE from the scene records (tools/scene_staging.py), <1 s
+	$(PY) -m unittest discover -s ../tools -p test_scene_staging.py
+test: scene-staging-test
+
 .PHONY: story-choices-check
 story-choices-check:
 	$(PY) -m unittest discover -s ../tools -p 'test_story_*.py'
@@ -553,7 +558,7 @@ fxpick-test:
 # and the 68000 rows against their C versions. A campaign target fft-NAME runs games/fft's
 # NAME, one check each so the parallel run spreads them (run alone they went stale for three
 # days, 2026-12-03..06: a field moved under FFT_CHAPTER and nothing compiled them).
-FFT_SUITES := fft-test auto-battle-test rings-test ring-asm-test dots-asm-test rain-test scene-asm-test studio-test sprite-studio-test
+FFT_SUITES := fft-test auto-battle-test rings-test ring-asm-test dots-asm-test rain-test scene-asm-test f2f-test studio-test sprite-studio-test
 .PHONY: $(addprefix fft-,$(FFT_SUITES))
 fft-fft-test:
 	$(MAKE) -C .. fft_test
@@ -1322,7 +1327,7 @@ effects-check: $(FX_MANIFEST)
 
 
 data/ffgd.bin: data/ffgv0.bin data/ffgv1.bin data/ffgv2.bin data/ffgv3.bin   # its SC_H and surface pool read them
-data/ffgd.bin: ../tools/chapter_desc.py ../tools/surface_data.py ../tools/surface_fx.py ../studio/effects.py ../studio/fxpick.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin $(RT)platform-sw/amsfont.h | x/ffgv0-tail
+data/ffgd.bin: ../tools/chapter_desc.py ../tools/scene_staging.py $(wildcard ../manifest/scenes/*.json) ../tools/surface_data.py ../tools/surface_fx.py ../studio/effects.py ../studio/fxpick.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin $(RT)platform-sw/amsfont.h | x/ffgv0-tail
 	$(PY) ../tools/chapter_desc.py campaign
 
 data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin &: data/surface_set.h data/surface_parts.h ../tools/module.py battle.c ../fft.c ../fft.h ../core_limits.h ../chapter.h ../module.h ../unit_card.h ../choice_menu.h ../action_effect.h ../status_rules.h ../status_policy.h ../status_unit.h ../status_lifetime.h ../status_control.h ../reflect_rules.h ../common.h $(wildcard ../*.inc ../*.h *.inc *.h) ../opening/opening.inc
@@ -1428,7 +1433,7 @@ $(FLOW_STATE):
 # frozen in the manifest: the extractor reads only the disc. `make flow-fixture`
 # re-freezes them from the emulator's Gariland door (STUDIO_PLAN.md P1).
 FLOW_FIXTURE := ../manifest/flow-roster.json
-data/ffflow.bin: ../tools/flow_assets.py ../tools/shared_font_assets.py $(ROOT)/lib/bitmap_font.py $(FLOW_FIXTURE)
+data/ffflow.bin: ../tools/flow_assets.py ../tools/scene_staging.py $(wildcard ../manifest/scenes/*.json) ../tools/shared_font_assets.py $(ROOT)/lib/bitmap_font.py $(FLOW_FIXTURE)
 	$(PY) ../tools/flow_assets.py "$(DISC)" --fixture $(FLOW_FIXTURE)
 .PHONY: flow-fixture
 flow-fixture: $(FLOW_STATE)

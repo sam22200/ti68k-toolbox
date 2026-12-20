@@ -149,6 +149,12 @@ rain-test:
 	cd x/rain && $(abspath $(TI))/tools/bin/ti-cc -o rainasm ../../test_rain_asm.c
 	$(TI)/tools/bin/ti-cycles --max 6000 x/rain/rainasm.89z | tee x/rain/rainasm.txt
 	@awk '/^value/ {n++; if (n == 2 && $$2 != 0) bad = 1} END {exit bad || n != 2}' x/rain/rainasm.txt
+.PHONY: f2f-test
+f2f-test:                                # face to face's split copy (f2f_copy.inc) under ti-cycles
+	@mkdir -p x/f2f                      # its own directory: ti-cc writes into it, in parallel
+	cd x/f2f && $(abspath $(TI))/tools/bin/ti-cc -o f2fcopy ../../test_f2f.c
+	$(TI)/tools/bin/ti-cycles --max 9000 x/f2f/f2fcopy.89z | tee x/f2f/f2fcopy.txt
+	@awk '/^value/ {n++; if (n == 2 && $$2 != 0) bad = 1} END {exit bad || n != 2}' x/f2f/f2fcopy.txt
 # scene_asm.inc's 68000 copy and scene rows against their C versions, under ti-cycles
 .PHONY: scene-asm-test
 scene-asm-test:

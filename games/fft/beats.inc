@@ -58,7 +58,11 @@ static u8 opening_face(const char *name)
     return 0xFF;
 }
 static void opening_face_draw(u8 face,s16 x)   // x: its frame's left, beside the box
-{dlg_face(pgfx+RD16(pgfx,2)+(u16)face*348,x,RT_H-31,st.open_white);}
+{dlg_face(pgfx+RD16(pgfx,2)+(u16)face*348,x,st.open_top?0:RT_H-31,st.open_white);}
+// The box at the top or the bottom of the screen: one key toggles it in every dialogue (the
+// user, 2026-12-20), for a speaker the box would hide; the face to face frames its camps in
+// the band the box leaves (mapbeats.inc).
+#define DLG_TOP_KEY K_MODE
 
 // Fit words with the actual canonical glyph advances; six lines maximum, with
 // a continuation page instead of truncation. The box has no spare bottom rows.
@@ -121,6 +125,11 @@ static void opening_positions(void)
 }
 
 static u8 opening_tactical_cover;
+// Face to face (mapbeats.inc): 1 draws only left of the split line, 2 only right of it
+static u8 opening_clip;
+#ifndef BEATS_PICTURE
+#include "f2f_copy.inc"                  // the split copy and the units' cut, 68000 asm
+#endif
 static void opening_actor(u8 gfx,u8 slot,s16 x,s16 y,u8 face,u16 logical)
 {
     u8 pose=W->feet_k[slot]?walk_seq[st.tick&15]:0;
@@ -159,6 +168,15 @@ static void opening_actor(u8 gfx,u8 slot,s16 x,s16 y,u8 face,u16 logical)
         u16 covered=ON_PICTURE||opening_tactical_cover?c->cm[r]&RD16(g,3*UNIT_SH+r):0;
         l[r]=RD16(g,r)&~covered;d[r]=RD16(g,UNIT_SH+r)&~covered;m[r]=RD16(g,2*UNIT_SH+r);
     }
+#ifndef BEATS_PICTURE
+    if(opening_clip){
+        // the split line (x 87 at the top of the screen, 14 px of tilt over 99 rows): the
+        // sprite's columns past it shown through (mask 1 = the background kept)
+        s16 x0=x-8-st.camx,y0=y-UNIT_FOOT-st.camy,sy=y0>0?y0:0,lx=87-(s16)(14*sy/99);
+        if(!(opening_clip==1?x0+16<=72:x0>=89))   // (wholly on the other side: map_render)
+            f2f_clip(l,d,m,UNIT_SH,opening_clip==1?lx-1-x0:lx+2-x0,(s16)(14*sy%99),y0<0?-y0:0,opening_clip==1?0:0xFFFF);
+    }
+#endif
     sp.w=16;sp.h=UNIT_SH;sp.light=l;sp.dark=d;sp.mask=m;draw_sprite(x-8-(ON_PICTURE?st.open_pan:st.camx),y-UNIT_FOOT-(ON_PICTURE?0:st.camy),&sp);
 }
 
@@ -180,7 +198,7 @@ static void opening_dialog_draw(void)
 {
     u8 row,col;u16 n=0;u8 w=W->dialog_w,h=W->dialog_h;
     // with a portrait, the frame and the box are centred together
-    s16 x=W->dialog_face==0xFF?(RT_W-w)>>1:DLG_FACE_W+2+((RT_W-DLG_FACE_W-2-w)>>1),y=RT_H-h;
+    s16 x=W->dialog_face==0xFF?(RT_W-w)>>1:DLG_FACE_W+2+((RT_W-DLG_FACE_W-2-w)>>1),y=st.open_top?0:RT_H-h;
     const char *name=opening_speaker();s16 nw=8;
     void *saved_l=rt_light,*saved_d=rt_dark;
     u8 cold=W->dialog_drawn==0xFFFF;
@@ -191,7 +209,10 @@ static void opening_dialog_draw(void)
     if(nw>156)nw=156;
     if(cold){
         dlg_frame(x,y,w,h,st.open_white);
-        if(*name)dlg_name(x,(s16)(y-11),(u8)nw,name,st.open_white);   // (anonymous: no name box)
+        // the name tab above the box, or under it when the box is at the top (the user,
+        // 2026-12-20: the screen's top rows kept for the scene), its open side on the box
+        if(*name&&!st.open_top)dlg_name(x,(s16)(y-11),(u8)nw,name,st.open_white);   // (anonymous: no name box)
+        if(*name&&st.open_top){dlg_name(x,(s16)(y+h-1),(u8)nw,name,st.open_white);draw_rect(x,y+h+9,(u8)nw,1,st.open_white?C_BLACK:C_WHITE);}
     }
     if(cold||W->dialog_drawn!=st.open_reveal||W->dialog_part<W->dialog_n){
         for(row=0;row<W->dialog_n;row++){
@@ -211,10 +232,10 @@ static void opening_dialog_draw(void)
     rt_light=saved_l;rt_dark=saved_d;
     // Only the fitted window rectangle is copied, not a second whole screen.
     opening_copy_rect(x,y,w,h);
-    if(*name)opening_copy_rect(x,y-11,(u8)nw,11);
+    if(*name)opening_copy_rect(x,st.open_top?y+h:y-11,(u8)nw,st.open_top?10:11);
     if(W->dialog_face!=0xFF)opening_face_draw(W->dialog_face,x-DLG_FACE_W-2);
 #ifndef OPENING_DECISION
 #define OPENING_DECISION 0
 #endif
-    if(!OPENING_DECISION&&st.open_reveal>=W->dialog_total)dlg_continue(x+w-5,96,st.tick,st.open_white);
+    if(!OPENING_DECISION&&st.open_reveal>=W->dialog_total)dlg_continue(x+w-5,st.open_top?y+h-4:96,st.tick,st.open_white);
 }

@@ -20,6 +20,7 @@ import extract
 import interface
 import oracle
 import scenes
+import scene_staging
 import story_text
 
 HERE=Path(__file__).resolve().parents[1]
@@ -134,7 +135,8 @@ def main():
     for mid in range(7):
         name,text=story_text.message(evt,10,mid)
         beats.append(bytes((10 if mid<6 else 12,0,0,0))+name.encode()+b'\0'+text.encode()+b'\0')
-    script=struct.pack('>H',2)+struct.pack('>4B2h',3,10,2,0,0,0)+struct.pack('>4B2h',4,12,3,0,0,0)
+    faces=scene_staging.face_events()   # MS_FACE: the scene record's staging (scene_staging.py)
+    script=struct.pack('>H',2)+struct.pack('>4B2h',3,10,scene_staging.flags(10,2,faces),0,0,0)+struct.pack('>4B2h',4,12,scene_staging.flags(12,3,faces),0,0,0)
     parts=(boot,deploy,bytes(rewards),titles,prices,scenes.beat_block(beats),script)
     if not args.legacy_serif:
         from shared_font_assets import font_parts

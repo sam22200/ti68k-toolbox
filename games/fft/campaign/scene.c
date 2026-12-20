@@ -42,6 +42,7 @@ typedef struct {
     u8 step, open_stage, open_beat, open_clock, open_white;
     u16 open_reveal, open_offset, open_seen, tick;
     u8 open_pan, open_fade, open_next, done;
+    u8 open_top;                        // the dialogue box at the top (beats.inc DLG_TOP_KEY)
     s16 camx, camy;                     // (beats.inc: map scenes only)
     u8 choice_row,choice_error,choice_armed;
 } State;
@@ -425,6 +426,7 @@ u8 game_update(void)
     }
     opening_positions();
     if (input_pressed(K_CATALOG)) { st.open_white ^= 1; W->dialog_key = 0xFFFF; }
+    if (input_pressed(DLG_TOP_KEY)) { st.open_top ^= 1; W->dialog_key = 0xFFFF; }
     if (input_pressed(K_B)) { transition(); return 1; }
     if (opening_beat()[2]) {
         if (st.open_clock >= opening_beat()[2]) advance();
