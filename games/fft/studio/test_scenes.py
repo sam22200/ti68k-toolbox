@@ -147,8 +147,14 @@ assert sc.gates('01c')['ready']
 # use with no sheet is a missing character, not a crash
 uses.append(dict(scenario='003', sheet=None, source='sheet', anim=2, bank=None, event='003', units=[3], clut=None))
 g = sc.gates('003')
-assert g['view'] == dict(ok=True, missing=[], battle_map='shipped')
+assert g['view'] == dict(ok=True, missing=[], battle_map='shipped', id='map:056', port=8091, path='/?map=56')
 assert [(c['person'], c['ok']) for c in g['characters']['items']] == [(None, False)]
+# every gate item links to the Studio that opens it (items.py, STUDIO_CORE S2)
+g = sc.gates('01c')
+assert all((c['id'], c['path']) == ('char:' + c['person'], '/?char=' + c['person']) for c in g['characters']['items'])
+assert 'char:alma' in {c['id'] for c in g['characters']['items']}
+assert all(p['id'] == 'pose:%s/%s' % (p['person'], p['pose']) and p['port'] == 8096
+           for p in g['poses']['items'] if p['pose'])
 uses.append(dict(scenario='003', sheet=59, source='sheet', anim=2, bank=None, event='003', units=[4], clut=None))
 assert [(c['person'], c['ok']) for c in sc.gates('003')['characters']['items']] == [(None, False), ('boco', False)]
 del sys.modules['spritestudio']

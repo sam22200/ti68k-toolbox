@@ -29,6 +29,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import items
 import scenes as sc
 
 WEB = Path(__file__).resolve().parent / 'web'
@@ -85,6 +86,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, (WEB / 'scenes.html').read_bytes(), 'text/html; charset=utf-8')
             if p == '/api/stamp':
                 return self.send(200, dict(stamp=sc.stamp()))
+            if p == '/api/items':                    # the common catalogue (items.py, STUDIO_CORE S2)
+                return self.send(200, items.api(q['id'][0]))
             if p == '/api/scenes':
                 return self.send(200, sc.catalogue())
             m = re.fullmatch(r'/api/jobs/(\w+)', p)

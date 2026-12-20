@@ -130,6 +130,9 @@ function sideLine(lines, key, t) { let cur = null; for (const l of lines) if (l[
 function tiAt(t) { const an = D.timeline.anchors; for (let k = 0; k + 1 < an.length; k++) { const [p0,t0] = an[k], [p1,t1] = an[k+1]; if (p0 <= t && t <= p1) return Math.round(t0 + (t1-t0)*(t-p0)/Math.max(1,p1-p0)); } return an.length ? an[an.length-1][1] : 0; }
 function fmt(n, fps) { return (n / fps).toFixed(1) + ' s'; }
 function esc(s) { return String(s ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+// a Studio item's page (items.py: {id, port, path}), opened in its own Studio
+function itemHref(x) { return x && x.port ? `http://${location.hostname}:${x.port}${x.path}` : null; }
+function itemLink(x, inner) { const h = itemHref(x); return h ? `<a href="${h}" target="_blank" title="ouvrir ${esc(x.id)} dans son Studio">${inner}</a>` : inner; }
 
 async function loadList() {
   const all = await api('/api/scenes'); const sel = $('#pick'); sel.innerHTML = '';
@@ -159,14 +162,15 @@ function showGates(G) { // the three preconditions of a scene rip (the user, 202
   const c = G.characters, p = G.poses;
   let h = `<b>Avant le rip de la cinématique</b> &nbsp; ` + chip('view', '1 · Vue', G.view, G.view.ok ? '' : '(' + G.view.missing.join(', ') + (G.view.battle_map ? ')' : ' à valider, onglet Carte)'))
     + chip('chars', '2 · Persos', c, c.items ? n(c.items) : '') + chip('poses', '3 · Poses', p, p.items ? n(p.items) : '')
+    + (G.view.port ? itemLink(G.view, 'carte ↗') + ' &nbsp; ' : '')
     + `<span class="${G.ready ? 'ok' : 'dim'}">${G.ready ? 'prêt : le rip peut commencer' : 'rip bloqué tant que les trois ne sont pas au vert'}</span>`
     + ` · <a href="${sp}" target="_blank" style="color:var(--acc)">Studio de sprites</a>`;
   if (gateOpen === 'chars' || gateOpen === 'poses') {
     const g = gateOpen === 'chars' ? c : p;
     h += '<div class="det">' + (g.unavailable ? esc(g.unavailable) : gateOpen === 'chars'
-      ? g.items.map(x => `<div class="${x.ok ? 'ok' : 'ko'}">${x.ok ? '✔' : '✘'} ${esc(x.name || '?')} <span class="dim">feuille ${x.sheet}${x.why ? ' · ' + esc(x.why) : ''}</span></div>`).join('')
+      ? g.items.map(x => `<div class="${x.ok ? 'ok' : 'ko'}">${x.ok ? '✔' : '✘'} ${itemLink(x, esc(x.name || '?'))} <span class="dim">feuille ${x.sheet}${x.why ? ' · ' + esc(x.why) : ''}</span></div>`).join('')
       : Object.entries(g.items.reduce((m, x) => ((m[x.person || '?'] = m[x.person || '?'] || []).push(x), m), {})).map(([who, xs]) =>
-          `<div><b>${esc(who)}</b> ${n(xs)} · ` + xs.map(x => `<span class="${x.ok ? 'ok' : 'ko'}" title="${esc(x.why || (x.verdict || 'sans verdict') + (x.state ? ' (' + x.state + ')' : ''))}">${esc(x.pose || '?')}${x.verdict === 'dropped' ? '⊘' : ''}</span>`).join(' ') + '</div>').join('')) + '</div>';
+          `<div><b>${esc(who)}</b> ${n(xs)} · ` + xs.map(x => itemLink(x, `<span class="${x.ok ? 'ok' : 'ko'}" title="${esc(x.why || (x.verdict || 'sans verdict') + (x.state ? ' (' + x.state + ')' : ''))}">${esc(x.pose || '?')}${x.verdict === 'dropped' ? '⊘' : ''}</span>`)).join(' ') + '</div>').join('')) + '</div>';
   }
   const el = $('#gates'); el.innerHTML = h;
   el.querySelectorAll('.g').forEach(e => e.onclick = () => { gateOpen = gateOpen === e.dataset.g ? null : e.dataset.g;

@@ -41,6 +41,7 @@ ROOT = FFT.parents[1]
 sys.path.insert(0, str(FFT / 'tools'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import decision_rule  # noqa: E402
+import items  # noqa: E402
 
 RECORDS = FFT / 'manifest/scenes'
 WORK = FFT / 'x/studio/scenes'
@@ -656,7 +657,8 @@ def gates(sid):
         import catalog
         st = catalog.progress().get(str(sc_['map']), {}).get('state', 'todo')
         view = dict(ok=st in ('approved', 'shipped'), missing=[] if st in ('approved', 'shipped') else
-                    ['carte %d (Studio cartes : %s)' % (sc_['map'], st)], battle_map=st)
+                    ['carte %d (Studio cartes : %s)' % (sc_['map'], st)], battle_map=st,
+                    **items.ref(items.ident('map', sc_['map'])))
     else:
         ds = record(sid)['decisions']
         todo = [k for k in ('view', 'trim', 'frame')
@@ -681,13 +683,14 @@ def gates(sid):
         rec = ss.record(key)
         look = rec.get('look') or {}
         chars.append(dict(person=key, name=ss.person(key)['name'], sheet=e['sheet'],
+                          **items.ref(items.ident('char', key)),
                           look=look.get('state'), ok=look.get('state') == 'approved',
                           why=None if look.get('state') == 'approved' else
                           'look %s' % (look.get('state') or 'pas encore choisi')))
         for pid in sorted(e['poses'], key=ss._order):
             v = rec['poses'].get(pid, {}).get('verdict') or {}
             poses.append(dict(person=key, pose=pid, verdict=v.get('value'), state=v.get('state'),
-                              ok=v.get('state') == 'approved'))
+                              ok=v.get('state') == 'approved', **items.ref(items.ident('pose', key, pid))))
         for u in e['unknown']:
             poses.append(dict(person=key, pose=None, anim=u['anim'], event=u['event'], ok=False,
                               why='geste %d (événement %s) : banque EVTCHR inconnue' % (u['anim'], u['event'])))
