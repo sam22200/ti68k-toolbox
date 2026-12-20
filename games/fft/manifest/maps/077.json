@@ -1,0 +1,1638 @@
+{
+ "schema": "FFT_STUDIO_MAP_1",
+ "map": 77,
+ "name": "Lenalia Plateau",
+ "role": "battle (scénario 03D, ENTD 18F)",
+ "decisions": {
+  "underside": {
+   "value": "keep",
+   "note": "underside_census.py: worst view with the skirt under the cap",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "crop": {
+   "value": null,
+   "note": "extract.MAP_CROP (rows, offset below the first lit row)",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "props_dropped": {
+   "value": [],
+   "note": "extract.PROPS_DROPPED",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "orientations": {
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "note": "all four views ship",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "water": {
+   "value": "still",
+   "state": "approved",
+   "author": "user",
+   "at": "2026-12-10T17:54:01-06:00",
+   "note": "",
+   "previous": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:54:01-06:00",
+    "note": ""
+   },
+   "applied": false,
+   "built": true
+  },
+  "water_tone": {
+   "value": "scales-light",
+   "state": "approved",
+   "author": "user",
+   "at": "2026-12-10T17:54:01-06:00",
+   "note": "",
+   "previous": {
+    "value": "scales-light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:54:01-06:00",
+    "note": ""
+   },
+   "applied": false,
+   "built": true
+  },
+  "look": {
+   "value": {
+    "contrast": 1.05,
+    "matter": 0.5,
+    "crisp": 1.0,
+    "fold": 2,
+    "relight": 1.0,
+    "relight_view": 0
+   },
+   "state": "approved",
+   "author": "user",
+   "at": "2026-12-11T05:45:40-06:00",
+   "note": "3DS : look proposé « Falaises gris foncé, vue 0 maîtresse »",
+   "previous": {
+    "value": {
+     "contrast": 1.05,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "fold": 2,
+     "relight": 1.0,
+     "relight_view": 0,
+     "views": {
+      "0": {
+       "relight": 0.5,
+       "relight_view": 0
+      },
+      "1": {
+       "relight": 0.25,
+       "relight_view": 0
+      },
+      "2": {
+       "relight": 0.75,
+       "relight_view": 0
+      },
+      "3": {
+       "relight": 0.75,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:45:32-06:00",
+    "note": "3DS : 37 réglages"
+   },
+   "applied": false,
+   "built": true
+  },
+  "weather": {
+   "value": "none",
+   "note": "ATTACK.OUT byte 3 of its first battle (weather.md)",
+   "state": "approved",
+   "author": "disc",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "night": {
+   "value": false,
+   "note": "ATTACK.OUT byte 4 of its first battle",
+   "state": "approved",
+   "author": "disc",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  }
+ },
+ "annotations": [],
+ "units": [
+  {
+   "name": "Delita",
+   "gfx": 2,
+   "x": 4,
+   "z": 1,
+   "face": 2,
+   "team": 0,
+   "sheet": "DILY",
+   "shp": "TYPE1",
+   "pal": 0
+  },
+  {
+   "name": "Knight",
+   "gfx": 2,
+   "x": 8,
+   "z": 9,
+   "face": 0,
+   "team": 1,
+   "sheet": "KNIGHT_W",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Knight",
+   "gfx": 2,
+   "x": 5,
+   "z": 8,
+   "face": 0,
+   "team": 1,
+   "sheet": "KNIGHT_W",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Wizard",
+   "gfx": 2,
+   "x": 3,
+   "z": 10,
+   "face": 0,
+   "team": 1,
+   "sheet": "KURO_M",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Time Mage",
+   "gfx": 2,
+   "x": 5,
+   "z": 10,
+   "face": 0,
+   "team": 1,
+   "sheet": "TOKI_W",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Wizard",
+   "gfx": 2,
+   "x": 6,
+   "z": 9,
+   "face": 0,
+   "team": 1,
+   "sheet": "KURO_M",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Knight",
+   "gfx": 2,
+   "x": 1,
+   "z": 8,
+   "face": 0,
+   "team": 1,
+   "sheet": "KNIGHT_W",
+   "shp": "TYPE1",
+   "pal": 3
+  }
+ ],
+ "created": "2026-12-10T17:39:59-06:00",
+ "asks": [
+  {
+   "id": 1,
+   "what": "looks",
+   "note": null,
+   "author": "user",
+   "at": "2026-12-10T17:40:46-06:00",
+   "state": "done",
+   "done_at": "2026-12-10T17:43:06-06:00",
+   "done_by": "claude"
+  },
+  {
+   "id": 2,
+   "what": "looks",
+   "note": null,
+   "author": "user",
+   "at": "2026-12-11T05:38:04-06:00",
+   "state": "done",
+   "done_at": "2026-12-11T05:38:46-06:00",
+   "done_by": "claude"
+  }
+ ],
+ "undo": [
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:17-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:23-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:17-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:23-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:23-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:24-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:23-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:24-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:24-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:24-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:24-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:24-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:24-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:24-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:24-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:24-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:24-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:29-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:24-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:29-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:29-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:29-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:29-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:29-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:29-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:32-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:29-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:32-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:32-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:33-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:32-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:33-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:33-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:33-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:33-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:33-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:33-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:33-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:33-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:33-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:33-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:33-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:33-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:33-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:33-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:34-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:33-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:34-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:34-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:34-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:34-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:34-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:34-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:34-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:34-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:34-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:34-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:53:37-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:34-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "scales-light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:53:37-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:53:37-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:53:41-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "scales-light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:53:37-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "scales-dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:53:41-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "rapid",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:53:41-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:53:45-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "scales-dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:53:41-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "scales-dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:53:45-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:53:45-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:53:54-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "scales-dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:53:45-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:53:54-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:53:54-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:53:57-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:53:54-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:53:57-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:53:57-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:54:01-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:53:57-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "scales-light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:54:01-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water",
+   "before": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:54:01-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "still",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:54:01-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "water_tone",
+   "before": {
+    "value": "scales-light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:54:01-06:00",
+    "note": ""
+   },
+   "after": {
+    "value": "scales-light",
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:54:01-06:00",
+    "note": ""
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "relight": 0.0,
+     "relight_view": 3
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T17:52:17-06:00",
+    "note": "3DS : 28 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "relight": 0.0,
+     "relight_view": 3,
+     "views": {
+      "1": {
+       "relight": 0.5,
+       "relight_view": -1
+      },
+      "2": {
+       "relight": 0.5,
+       "relight_view": 3
+      }
+     }
+    },
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-11T05:03:17-06:00",
+    "note": "éclairage par vue : ton réglage commun gardé (0 %) ; vue 1 par orientation 50 % (murs noirs 53,2 -> 50,9 %), vue 2 de la vue 3 50 % (29,4 -> 26,3 %)"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "relight": 0.0,
+     "relight_view": 3,
+     "views": {
+      "1": {
+       "relight": 0.5,
+       "relight_view": -1
+      },
+      "2": {
+       "relight": 0.5,
+       "relight_view": 3
+      }
+     }
+    },
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-11T05:03:17-06:00",
+    "note": "éclairage par vue : ton réglage commun gardé (0 %) ; vue 1 par orientation 50 % (murs noirs 53,2 -> 50,9 %), vue 2 de la vue 3 50 % (29,4 -> 26,3 %)"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "relight": 0.0,
+     "relight_view": 3,
+     "views": {
+      "1": {
+       "relight": 0.5,
+       "relight_view": -1
+      },
+      "2": {
+       "relight": 0.5,
+       "relight_view": 3
+      }
+     }
+    },
+    "state": "approved",
+    "author": "claude",
+    "at": "2026-12-11T05:37:57-06:00",
+    "note": "éclairage par vue : ton réglage commun gardé (0 %) ; vue 1 par orientation 50 % (murs noirs 53,2 -> 50,9 %), vue 2 de la vue 3 50 % (29,4 -> 26,3 %)"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "relight": 0.0,
+     "relight_view": 3,
+     "views": {
+      "1": {
+       "relight": 0.5,
+       "relight_view": -1
+      },
+      "2": {
+       "relight": 0.5,
+       "relight_view": 3
+      }
+     }
+    },
+    "state": "approved",
+    "author": "claude",
+    "at": "2026-12-11T05:37:57-06:00",
+    "note": "éclairage par vue : ton réglage commun gardé (0 %) ; vue 1 par orientation 50 % (murs noirs 53,2 -> 50,9 %), vue 2 de la vue 3 50 % (29,4 -> 26,3 %)"
+   },
+   "after": {
+    "value": {
+     "contrast": 1.05,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "fold": 2,
+     "relight": 1.0,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:40:35-06:00",
+    "note": "3DS : look proposé « Falaises gris foncé, vue 0 maîtresse »"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 1.05,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "fold": 2,
+     "relight": 1.0,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:40:35-06:00",
+    "note": "3DS : look proposé « Falaises gris foncé, vue 0 maîtresse »"
+   },
+   "after": {
+    "value": {
+     "contrast": 1.05,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "relight": 1.0,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:42:05-06:00",
+    "note": "3DS : 22 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 1.05,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "relight": 1.0,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:42:05-06:00",
+    "note": "3DS : 22 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 1.05,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "relight": 0.75,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:43:14-06:00",
+    "note": "3DS : 7 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 1.05,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "relight": 0.75,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:43:14-06:00",
+    "note": "3DS : 7 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 1.05,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "fold": 2,
+     "relight": 1.0,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:44:06-06:00",
+    "note": "3DS : look proposé « Falaises gris foncé, vue 0 maîtresse »"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 1.05,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "fold": 2,
+     "relight": 1.0,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:44:06-06:00",
+    "note": "3DS : look proposé « Falaises gris foncé, vue 0 maîtresse »"
+   },
+   "after": {
+    "value": {
+     "contrast": 1.05,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "fold": 2,
+     "relight": 1.0,
+     "relight_view": 0,
+     "views": {
+      "0": {
+       "relight": 0.5,
+       "relight_view": 0
+      },
+      "1": {
+       "relight": 0.25,
+       "relight_view": 0
+      },
+      "2": {
+       "relight": 0.75,
+       "relight_view": 0
+      },
+      "3": {
+       "relight": 0.75,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:45:32-06:00",
+    "note": "3DS : 37 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 1.05,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "fold": 2,
+     "relight": 1.0,
+     "relight_view": 0,
+     "views": {
+      "0": {
+       "relight": 0.5,
+       "relight_view": 0
+      },
+      "1": {
+       "relight": 0.25,
+       "relight_view": 0
+      },
+      "2": {
+       "relight": 0.75,
+       "relight_view": 0
+      },
+      "3": {
+       "relight": 0.75,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:45:32-06:00",
+    "note": "3DS : 37 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 1.05,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "fold": 2,
+     "relight": 1.0,
+     "relight_view": 0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T05:45:40-06:00",
+    "note": "3DS : look proposé « Falaises gris foncé, vue 0 maîtresse »"
+   }
+  }
+ ],
+ "redo": [],
+ "looks": [
+  {
+   "name": "Falaises gris foncé, vue 0 maîtresse",
+   "params": {
+    "contrast": 1.05,
+    "matter": 0.5,
+    "crisp": 1.0,
+    "fold": 2,
+    "relight": 1.0,
+    "relight_view": 0
+   },
+   "note": "Le moins de murs noirs : 5 % (4,8/6/4,7/4,3 par vue), grain de la pierre et plis 2 gris ; aucune vue ne gagne ",
+   "author": "claude"
+  },
+  {
+   "name": "C2 contrasté, vue 2 éclairée à part",
+   "params": {
+    "contrast": 0.85,
+    "brightness": -1.0,
+    "views": {
+     "2": {
+      "relight": 0.5,
+      "relight_view": 3
+     }
+    }
+   },
+   "note": "Mieux noté par l'auto (4,47) ; vue 2 avec la vue 3 maîtresse : 28,6 -> 26,3 % de murs noirs ; falaises sombres",
+   "author": "claude"
+  },
+  {
+   "name": "Pierre texturée, par orientation 50 %",
+   "params": {
+    "contrast": 0.85,
+    "brightness": -1.0,
+    "matter": 0.5,
+    "crisp": 1.0,
+    "fold": 2
+   },
+   "note": "Grain de la pierre, plis 2 gris (note 4,39) ; 52 % de murs noirs, aucune vue ne gagne à part.",
+   "author": "claude"
+  },
+  {
+   "name": "C2 de base",
+   "params": {},
+   "note": "le C2 par défaut, toujours proposé",
+   "author": "claude"
+  }
+ ],
+ "built": {
+  "at": "2026-12-11T05:46:43-06:00",
+  "author": "user",
+  "scene": {
+   "sc_top": 16,
+   "sc_h": 180
+  },
+  "decisions": {
+   "underside": "keep",
+   "orientations": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "water": "still",
+   "water_tone": "scales-light",
+   "crop": null,
+   "props_dropped": [],
+   "look": {
+    "contrast": 1.05,
+    "matter": 0.5,
+    "crisp": 1.0,
+    "fold": 2,
+    "relight": 1.0,
+    "relight_view": 0
+   },
+   "weather": "none",
+   "night": false
+  },
+  "dir": "games/fft/x/studio/build/077",
+  "depth": [
+   12544,
+   14704,
+   15808,
+   14336
+  ],
+  "bytes": [
+   7156,
+   9704,
+   10921,
+   9335
+  ],
+  "worst": 15808,
+  "spare": 2712,
+  "archive": 37116,
+  "same_as_shipped": [
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "trial": {
+  "at": "2026-12-11T05:46:34-06:00",
+  "author": "user",
+  "dir": "games/fft/x/studio/trial/077",
+  "roster": [
+   {
+    "x": 0,
+    "z": 0,
+    "team": "G"
+   },
+   {
+    "x": 10,
+    "z": 10,
+    "team": "E"
+   },
+   {
+    "x": 10,
+    "z": 9,
+    "team": "E"
+   },
+   {
+    "x": 10,
+    "z": 8,
+    "team": "E"
+   },
+   {
+    "x": 10,
+    "z": 7,
+    "team": "E"
+   },
+   {
+    "x": 10,
+    "z": 6,
+    "team": "E"
+   },
+   {
+    "x": 0,
+    "z": 1,
+    "team": "P"
+   },
+   {
+    "x": 0,
+    "z": 2,
+    "team": "P"
+   },
+   {
+    "x": 0,
+    "z": 3,
+    "team": "P"
+   },
+   {
+    "x": 0,
+    "z": 4,
+    "team": "P"
+   },
+   {
+    "x": 0,
+    "z": 5,
+    "team": "P"
+   },
+   {
+    "x": 10,
+    "z": 5,
+    "team": "E"
+   }
+  ],
+  "tiles": [
+   11,
+   11
+  ],
+  "depth": [
+   12544,
+   14704,
+   15808,
+   14336
+  ],
+  "sizes": {
+   "real": {
+    "views": 37116,
+    "map_data": 7568,
+    "kept": 4,
+    "total": 44684
+   },
+   "estimate": {
+    "r4_views": 65408,
+    "ra_ratio": 0.5045,
+    "views": 32997,
+    "map_data": 8071,
+    "total": 41068,
+    "source": "games/fft/campaign/PACK1_INVENTORY.md"
+   },
+   "delta": {
+    "views": 4119,
+    "map_data": -503,
+    "total": 3616
+   },
+   "delta_pct": 8.8
+  },
+  "natives": {
+   "water": "still",
+   "tone": "scales-light",
+   "weather": "none",
+   "glints": [
+    159,
+    326,
+    423,
+    295
+   ],
+   "rain": false,
+   "has_water": true,
+   "missing": [],
+   "fails": []
+  },
+  "keep": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "package": {
+   "chapter_bytes": 141892,
+   "installed_archive_bytes": 954680,
+   "headroom": 1614248
+  },
+  "ti3ds": {
+   "walk_events": [],
+   "start": {
+    "free": 1728,
+    "max_block": 1716
+   },
+   "state": "/home/samuelcoz/workspace/ti/.claude/worktrees/fft-tiemu-performance-078f18/games/fft/x/studio/trial/077/ti3ds/ram-0500bbea88de-0.t3s",
+   "play": {
+    "end": "",
+    "emulated_s": 20.0,
+    "load": {
+     "frames": 452,
+     "fps": 22.62,
+     "busy_max": 989580,
+     "period_max": 989580,
+     "dropped": 118,
+     "over_budget": 396
+    },
+    "heap": {
+     "ok": true,
+     "blocks": 69,
+     "free": 1728,
+     "max_block": 1716,
+     "min_free": 1728,
+     "min_max_block": 1716
+    },
+    "stalled_turns": 0,
+    "events": []
+   },
+   "rotations": {
+    "units": [
+     {
+      "team": "G",
+      "x": 0,
+      "z": 0
+     },
+     {
+      "team": "E",
+      "x": 10,
+      "z": 10
+     },
+     {
+      "team": "E",
+      "x": 10,
+      "z": 9
+     },
+     {
+      "team": "E",
+      "x": 10,
+      "z": 8
+     },
+     {
+      "team": "E",
+      "x": 10,
+      "z": 7
+     },
+     {
+      "team": "E",
+      "x": 10,
+      "z": 6
+     },
+     {
+      "team": "P",
+      "x": 0,
+      "z": 1
+     },
+     {
+      "team": "P",
+      "x": 0,
+      "z": 2
+     },
+     {
+      "team": "P",
+      "x": 0,
+      "z": 3
+     },
+     {
+      "team": "P",
+      "x": 0,
+      "z": 4
+     },
+     {
+      "team": "P",
+      "x": 0,
+      "z": 5
+     },
+     {
+      "team": "E",
+      "x": 10,
+      "z": 5
+     }
+    ],
+    "rot": [
+     0,
+     1,
+     2,
+     3,
+     0
+    ],
+    "events": []
+   }
+  },
+  "fails": [],
+  "seconds": 23,
+  "passed": true,
+  "lines": [
+   "taille : 44684 o (vues 37116 + données 7568) ; estimée 41068 o (vues 32997 + données 8071), +3616 o (+8.8 %)",
+   "tas : 1728 libres au départ (bloc 1716), plus petit bloc en jeu 1716",
+   "jeu : 20.0 s, en cours, 22.62 fps, 118 images perdues ; orientations [0, 1, 2, 3, 0]",
+   "animations natives : reflets still (159/326/423/295 par vue)",
+   "essai réussi en 23 s"
+  ],
+  "headline": "✓ 23 s · 43.6 Ko (+9 %) · 4 orientations"
+ },
+ "ship": {
+  "state": "none",
+  "at": "2026-12-11T07:34:52-06:00",
+  "author": "claude",
+  "headline": "retirée du paquet",
+  "lines": [],
+  "seconds": 83,
+  "band": 3,
+  "prefix": "d",
+  "door": 300,
+  "location": 29,
+  "keep": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "package": {
+   "chapter_bytes": 288793,
+   "headroom": 1467325
+  }
+ }
+}
