@@ -5,6 +5,7 @@ Each Studio keeps its own records folder and its own events file (its web client
 that file's size as its change stamp); the line format is the same everywhere:
 {"at", "studio", "kind", ...fields}.
 """
+import copy
 import datetime
 import json
 from pathlib import Path
@@ -87,3 +88,57 @@ def ask_close(asks, what=None, note=None, ident=None, who='claude'):
             x.update(state='done', done_at=now(), done_by=who)
             n += 1
     return n
+
+
+# ---------------------------------------------------------------- undo and redo
+
+UNDO_MAX = 50
+
+
+def parts(rec, roots):
+    """A copy of the parts of a record undo can restore, taken before a change. roots:
+    [(name, per_item)]: per_item compares and restores each entry of that dict (a decision,
+    a pose), otherwise the part is one value (a look)."""
+    return copy.deepcopy({r: rec.get(r) for r, _ in roots})
+
+
+def push_change(rec, before, roots, what=''):
+    """After a change: the entries that differ from `before` go on the record's undo stack as
+    one step (the redo stack empties). Nothing changed, no step. Returns whether one was kept."""
+    ch = []
+    for r, per_item in roots:
+        b, a = before.get(r), rec.get(r)
+        if per_item:
+            b, a = b or {}, a or {}
+            ch += [dict(path=[r, k], before=b.get(k), after=copy.deepcopy(a.get(k)))
+                   for k in sorted(set(b) | set(a)) if b.get(k) != a.get(k)]
+        elif b != a:
+            ch.append(dict(path=[r], before=b, after=copy.deepcopy(a)))
+    if ch:
+        rec.setdefault('undo', []).append(dict(at=now(), what=what, changes=ch))
+        del rec['undo'][:-UNDO_MAX]
+        rec['redo'] = []
+    return bool(ch)
+
+
+def _put(rec, path, v):
+    t = rec
+    for p in path[:-1]:
+        t = t.setdefault(p, {})
+    if v is None:
+        t.pop(path[-1], None)
+    else:
+        t[path[-1]] = copy.deepcopy(v)
+
+
+def step(rec, which):
+    """Undo ('undo') or redo ('redo') the record's last step in place; returns the step, or
+    None when there is none. The step moves to the other stack."""
+    stack = rec.get(which) or []
+    if not stack:
+        return None
+    s = stack.pop()
+    for c in (s['changes'] if which == 'redo' else reversed(s['changes'])):
+        _put(rec, c['path'], c['before' if which == 'undo' else 'after'])
+    rec.setdefault('redo' if which == 'undo' else 'undo', []).append(s)
+    return s

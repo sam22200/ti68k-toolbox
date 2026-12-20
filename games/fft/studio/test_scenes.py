@@ -51,6 +51,21 @@ except ValueError:
 n = sc.annotate('001', 'trop sombre', t=120, side='ti')
 assert n['state'] == 'open' and sc.open_notes('001')[0]['id'] == n['id']
 x = sc.ask('001', 'note', n['id'])
+# undo / redo: a view change (which moves the trim's view) undone and done again in one step
+v0 = sc.record('001')['decisions']['view']['value']
+sc.decide('001', 'view', 3 if v0 != 3 else 1)
+v1 = sc.record('001')['decisions']['view']['value']
+sc.undo('001')
+assert sc.record('001')['decisions']['view']['value'] == v0 and len(sc.record('001')['redo']) == 1
+sc.undo('001', 'redo')
+assert sc.record('001')['decisions']['view']['value'] == v1 and not sc.record('001')['redo']
+sc.undo('001')
+try:
+    sc.undo('001', 'redo'); sc.undo('001', 'redo')
+    raise AssertionError('a second redo')
+except ValueError:
+    pass
+sc.undo('001')
 assert sc.ask('001', 'note', n['id']) == x and sc.ask('001', 'notes')['id'] == x['id'] + 1   # the same twice is one
 assert [s for s, _ in sc.asks()] == ['001', '001']
 assert sc.reply('001', n['id'], 'Fait.')['state'] == 'answered'

@@ -101,6 +101,7 @@ function drawCat() {
 }
 $('#fkind').onchange = drawCat; $('#fchap').onchange = drawCat;
 
+async function undoCh(which) { await api(`api/characters/${S.key}/${which}`, {}); open(S.key, true); }
 async function open(key, keepAnim) {
   const p = S.cat.find(x => x.key === key);
   if (p && !p.opens) { $('#main').innerHTML = `<h2>${esc(p.name)}</h2><p class="dim">Famille ${esc(p.family)} : s'ouvre au jalon S2 (le convertisseur TI actuel est réservé aux humains).</p>`; S.key = key; drawCat(); return; }
@@ -134,7 +135,8 @@ function render() {
     <div><h2>${esc(P.name)}</h2>
       <div class="dim">Corps canonique ${esc(ch.sheet.name)} (#${ch.sheet.id}, ${ch.sheet.shp}/${ch.sheet.seq}) · chapitres ${P.chapters.join(', ')}</div>
       <div class="tabs" style="margin-top:6px"><button data-mode="poses" class="${S.mode === 'poses' ? 'on' : ''}">Poses et animations</button><button data-mode="look" class="${S.mode === 'look' ? 'on' : ''}">Look TI du personnage</button>
-        <span class="small dim">look en vigueur : ${lookState()}</span></div>
+        <span class="small dim">look en vigueur : ${lookState()}</span>
+        <button onclick="undoCh('undo')" ${ch.undo ? '' : 'disabled'} title="Annule le dernier changement (verdict, décalage, animation, look)">↶ ${ch.undo}</button><button onclick="undoCh('redo')" ${ch.redo ? '' : 'disabled'} title="Rétablit le changement annulé">↷ ${ch.redo}</button></div>
       ${ch.costumes.length ? `<div class="small" style="margin-top:4px">Changements d'habit : ${costumes}</div>` : ''}</div>
     <div class="card bar">
       <div><span class="dim small">native30 (livré)</span><br><b>${kb(b.native30)}</b> <span class="dim small">${b.native30_n} poses</span></div>

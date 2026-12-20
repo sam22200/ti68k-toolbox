@@ -63,6 +63,7 @@ textarea { width:100%; min-height:54px; }
     <button data-tab="play" class="on">2 · Lecteur</button>
     <button data-tab="notes">Notes</button>
   </span>
+  <span id="undo"></span>
   <span id="busy"></span>
   <span class="dim" id="info" style="margin-left:auto"></span>
 </header>
@@ -142,9 +143,11 @@ async function loadList() {
     sel.appendChild(g); }
   sel.value = qs.get('scene') || '001'; S = sel.value;
 }
+async function undoSc(which) { await api(`api/scenes/${S}/${which}`, {}); load(); }
 async function load() {
   D = await api('api/scenes/' + S); C = await api(`api/scenes/${S}/cast`);
   const r = D.record, tl = D.timeline;
+  $('#undo').innerHTML = `<button onclick="undoSc('undo')" ${(r.undo || []).length ? '' : 'disabled'} title="Annule le dernier changement de décision de la scène">↶ ${(r.undo || []).length}</button><button onclick="undoSc('redo')" ${(r.redo || []).length ? '' : 'disabled'} title="Rétablit le changement annulé">↷ ${(r.redo || []).length}</button>`;
   $('#info').textContent = `${D.scene.name} — carte ${D.scene.map}, événements ${D.scene.events.map(e => e.toString(16)).join(', ')}`;
   $('#tisrc').textContent = D.ti_why || (D.ti_source ? 'Source TI : ' + D.ti_source : '');
   // lines

@@ -22,6 +22,7 @@ Studio's server. JSON in and out, PNG for pictures, stdlib only.
   POST /api/characters/KEY/notes           {text, pose?, anim?}
   POST /api/characters/KEY/notes/ID        {text?, done?}
   POST /api/characters/KEY/ask             {what: note|notes, note?}: a request to Claude
+  POST /api/characters/KEY/undo | redo     the last change undone / done again
 """
 import json
 import re
@@ -114,6 +115,10 @@ class Handler(BaseHTTPRequestHandler):
         m = re.fullmatch(r'/api/characters/(\w+)/shift', p)
         if m:
             ss.set_shift(m[1], b['pose'], b.get('dx', 0), b.get('dy', 0), by='user')
+            return self.send(200, dict(ok=True))
+        m = re.fullmatch(r'/api/characters/(\w+)/(undo|redo)', p)
+        if m:
+            ss.undo(m[1], m[2])
             return self.send(200, dict(ok=True))
         m = re.fullmatch(r'/api/characters/(\w+)/ask', p)
         if m:
