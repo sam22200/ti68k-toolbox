@@ -45,7 +45,7 @@ static void choice_cursor_animated(const ChoiceLayout *p,u8 row,u16 frame)
 static void choice_scroll_marks(const ChoiceLayout *p,u8 above,u8 below)
 {
     s16 x=(s16)(p->x+p->width-7),r;
-    if(above)for(r=0;r<3;r++)draw_rect((s16)(x+r),(s16)(p->y+4-r),(s16)(1+2*r),1,C_BLACK);
+    if(above)for(r=0;r<3;r++)draw_rect((s16)(x+2-r),(s16)(p->y+2+r),(s16)(1+2*r),1,C_BLACK); // apex up
     if(below)for(r=0;r<3;r++)draw_rect((s16)(x+r),(s16)(p->y+p->height-5+r),(s16)(5-2*r),1,C_BLACK);
 }
 

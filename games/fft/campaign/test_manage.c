@@ -305,6 +305,16 @@ int main(void)
         assert(!strcmp(item_effect(0xF6), "Cancel:Poison") && !*item_effect(0xF0));
         assert(!strcmp(item_effect(0xDF), "Cancel:Dead - Darkness\nAlways:Reraise"));
     }
+    {   // 3DS 1c419f1d: a held arrow repeats (after 8 frames, one step every 3), a press steps once
+        unsigned f, steps = 0;
+        rt_prev = 0; rt_keys = K_DOWN; steps += !!(arrow_repeat(rt_keys & ~rt_prev) & K_DOWN);
+        for (f = 1; f < 30; f++) { rt_prev = rt_keys; steps += !!(arrow_repeat(0) & K_DOWN); }
+        assert(steps == 1 + 8);                      // frame 0, then frames 8, 11, ... 29 (8 steps)
+        rt_prev = rt_keys; rt_keys = 0; assert(!arrow_repeat(0));
+        rt_prev = 0; rt_keys = K_UP; assert(arrow_repeat(K_UP) == K_UP);
+        rt_prev = K_UP; assert(!arrow_repeat(0));    // held one frame: no repeat yet
+        rt_prev = rt_keys = 0;
+    }
     puts("Management: levels, unlocks, statistics, job change, equipment, learning, slots,\n            Remove Unit, Order Unit, Best fit, the inventory, the job table and the save");
     return 0;
 }

@@ -1177,9 +1177,21 @@ static u8 list_move(u32 key, u8 n)              // up / down in a scrolling list
     return at;
 }
 
+// Up / down held repeat, as the battle cursor (fft.c, st.rep): one step on the press, then
+// after 8 frames one every 3 -- a long list scrolls on its own (3DS 1c419f1d).
+static u8 arrow_rep;                    // frames to the next repeated step
+static u32 arrow_repeat(u32 key)
+{
+    u32 held = rt_keys & (K_UP | K_DOWN);
+    if (!held || (held & ~rt_prev)) { arrow_rep = 8; return key; }
+    if (--arrow_rep) return key;
+    arrow_rep = 3;
+    return key | held;
+}
+
 u8 game_update(void)
 {
-    u32 key = rt_keys & ~rt_prev;
+    u32 key = arrow_repeat(rt_keys & ~rt_prev);
     SaveUnit *u;
     u8 at;
     if(props_on)return props_update(key);
