@@ -44,7 +44,7 @@ still triggers a reconstruction from the disc.
 | S3 | One server on 8091 (`studio/hub.py`, a prefix per Studio), old ports redirect; the servers, 3DS bridges and `items.py` are no longer extractor inputs (`golden_refresh.sh`) | Studio-only | done |
 | S4a | Common record core `studio/core.py`: one clock (local time with its offset), one atomic save, one event line `{at, studio, kind, …}` and stamp, used by the map, scene and sprite Studios | Studio-only | done |
 | S4b | One note schema (`author`; the sprite notes' older `by` still read); the « 🤖 Claude » requests in the scene and sprite Studios, one `fft-studio asks --watch` for all | Studio-only | done |
-| S4c | Undo and redo in the scene and sprite Studios | Studio-only | |
+| S4c | Undo and redo in the scene and sprite Studios (`core.parts` / `push_change` / `step`) | Studio-only | done |
 | S5 | 3DS: one sync loop, one sha-index pusher, one outbox; the shared reporter `rep_*` in all four modes; a hub "À faire" list | Studio-only, new .3dsx | |
 | S6 | Combat effects: records, decisions and 3DS pull on the core | Studio-only | |
 
@@ -140,3 +140,21 @@ reply from Claude closes the note's request, and closes 'notes' once no note is 
 - `ASK sprites ramza #2 …` for a person.
 
 Claude answers with `fft-scenes reply` or `fft-sprites reply`.
+
+## S4c: undo and redo everywhere
+
+The scene and sprite Studios keep an undo stack of 50 steps, like the map Studio. A step
+records the parts of the record it changed, as they were before and after:
+- scenes: each decision; a view change also moves the trim's view, and that belongs to the
+  same step;
+- sprites: each pose's verdict and shift, each costume, each animation verdict with the
+  poses it wrote, and the look.
+
+The step is built from a copy taken before the change (`core.parts`) and the entries that
+differ after it (`core.push_change`). `core.step` restores one, moving it to the other
+stack. A new change empties the redo stack. The pages show ↶ and ↷ with their counts:
+- scenes: `POST api/scenes/S/undo|redo`;
+- sprites: `POST api/characters/KEY/undo|redo`.
+
+The map Studio keeps its own step format (`key`, `before`, `after`), which the user's records
+already hold.
