@@ -174,8 +174,11 @@ def history():
     return h
 
 
-def scenario_auto(battle, seconds, out, force=None):
-    """force: a draw (fx_worst.forced) set up in place of the Settings' (None: the battle's)."""
+def scenario_auto(battle, seconds, out, force=None, draw=0):
+    """force: a draw (fx_worst.forced) set up in place of the Settings' (None: the battle's).
+    draw: the battle-start draw's part (bytes, fx_worst.pick_room): the heap is then walked on
+    every emulated frame; a walk that finds that block counts in out['heap'] draw_*, the others
+    only between two game frames once the layer is installed (ti3ds monitor.c, ram-check)."""
     emu = t3.Emu.start(battle)
     try:
         emu.datasheet(True)
@@ -184,7 +187,8 @@ def scenario_auto(battle, seconds, out, force=None):
         if force:
             fx_worst().force(emu, force)
         emu.watch_fft()
-        emu.post('/heap?every=30&low=1024&reset=1')
+        emu.post(f'/heap?every=1&low=1024&reset=1&transient={draw}&tick={emu.addr("tick"):x}' if draw
+                 else '/heap?every=30&low=1024&reset=1')
         st = emu.snapshot()
         bits = sum(1 << u['i'] for u in st['units'] if u['team'] == 'P')
         emu.post(f'/mem?addr={emu.addr("auto_units")}', struct.pack('>H', bits))

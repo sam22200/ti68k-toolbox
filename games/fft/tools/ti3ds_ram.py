@@ -12,7 +12,10 @@ screen, no log:
            list; each one, at its first frame, is saved and its victory set in State, and the
            walk goes on to the next
   play     each battle in its own server, in parallel: the AI on both sides for SECONDS (20 emulated: the first turns),
-           the heap's lowest free total and largest free block, AMS errors
+           the heap's lowest free total and largest free block, AMS errors. The heap is walked on
+           every emulated frame (ti3ds monitor.c): FLOOR holds between two game frames (State.tick
+           moved) once the surface layer is installed; the battle-start draw's own frame, the
+           walks that find its part, holds DRAW_FLOOR and must be seen
 
   install  every set the engine can draw on each battle (campaign/fx_worst.py: every weather,
            scroll and moment option, every seed, Design "the map's own") against the heap hole
@@ -46,6 +49,28 @@ from pathlib import Path
 
 import ti3ds_fft as t3
 from ti3ds_check import fx_worst, history, scenario_auto
+
+# THE DRAW'S FRAME (the user's choice, 2026-12-20: "Plancher dédié au tirage"). surf_load
+# (surface_door.inc) copies the battle-start draw's part with no air kept, runs it (op 6) and
+# frees it before the game frame ends; a walk every 30 emulated frames saw that dip by phase
+# (Gariland 34-46 bytes, HEAD as well). Nothing allocates in that window: between the malloc in
+# surf_part_in and surf_give, the code is fcopy, memset, surf_needs, rt_file twice
+# (SymFindPtr and HeapDeref; HLock only for a RAM variable, the ffsurf banks are archived) and
+# surf_pick, all in one surf_load; the battle's interrupts are the grayscale auto-int 1
+# (tick_handler: ticks++) and AMS's own, which do not call the heap manager. Measured too:
+# every walk of the window holds the same number of blocks (draw_blocks). So that frame only
+# needs the part itself to fit: pick_room's model, and a block left (DRAW_FLOOR, > 0); KEEP
+# (256) would fail there by design. The frame must be walked when the battle plays a forced
+# set and the part fits (pick_room): every battle of Chapter I today; one without a layer, or
+# whose part does not fit (no draw at all, listed below), is walked every 30 frames as before.
+# The window is found by its block's size, the part's RAM bytes in the shipped bank (the same
+# record surf_part_in reads), so a size change shows as "never walked". The draw runs once a
+# pass of surface_door.inc's install loop -- the second pass, tiles lent, when the first left
+# effects out (both Chapter I battles today) -- so its frame shows as one or two windows, in
+# one game frame: another block of that size elsewhere shows as a third window or a second
+# game frame. DRAW_ALLOC pins the engine's no-air malloc this models.
+DRAW_FLOOR = 1
+DRAW_ALLOC = 'malloc(size + (k == SURF_DOOR_PICK ? 0 : SURF_DOOR_KEEP))'
 
 FLOOR = 128          # the largest free block a battle may reach: below, the next allocation
                      # (a band slot, an effect's bank) has nothing to take
@@ -103,6 +128,9 @@ def main():
                     help='a draw that does not install whole: fails (the user, 2026-12-15), or is only listed (report)')
     a = ap.parse_args()
     t0 = time.time()
+    if DRAW_ALLOC not in (Path(__file__).resolve().parents[1] / 'surface_door.inc').read_text():
+        raise SystemExit(f'ti3ds_ram: surface_door.inc no longer allocates the draw\'s part as {DRAW_ALLOC}: '
+                         'the draw\'s frame is told apart by that block (DRAW_FLOOR above)')
     cache = a.keep or Path(tempfile.mkdtemp(prefix='ti3ds-ram-'))
     cache.mkdir(parents=True, exist_ok=True)
     key = hashlib.sha1(Path(a.core).read_bytes() + Path(a.chapter).read_bytes()).hexdigest()[:12]
@@ -123,7 +151,9 @@ def main():
         r['force'] = W.forced(a.spec, r['prefix'], 'ram', heap['hole'])
         r['hole'] = heap['hole']
         r['pick'] = W.pick_room(heap['hole'])
-    th = [threading.Thread(target=scenario_auto, args=(state, a.seconds, r.setdefault('play', {}), r['force']))
+    for r in res:
+        r['draw'] = r['pick'][0] if r['force']['ids'] and r['pick'][0] <= r['pick'][1] else 0
+    th = [threading.Thread(target=scenario_auto, args=(state, a.seconds, r.setdefault('play', {}), r['force'], r['draw']))
           for r, (state, _) in zip(res, starts)]
     for t in th: t.start()
     for t in th: t.join()
@@ -142,6 +172,22 @@ def main():
         r['play_min'] = {'free': p.get('heap', {}).get('min_free'), 'max_block': low}
         if low is not None and low < FLOOR:
             fails.append(f'{m}: largest free heap block {low} bytes in play, under {FLOOR}')
+        h = p.get('heap', {})
+        d = r['draw_min'] = {'walks': h.get('draw_walks', 0), 'free': h.get('draw_min_free'),
+                             'max_block': h.get('draw_min_max_block'), 'blocks': h.get('draw_blocks'),
+                             'windows': h.get('draw_windows', 0)}
+        if 'error' not in p and r['draw'] and not d['walks']:
+            fails.append(f'{m}: the battle-start draw\'s frame ({r["pick"][0]}-byte part) was never walked')
+        if d['walks'] and d['max_block'] < DRAW_FLOOR:
+            fails.append(f'{m}: largest free heap block {d["max_block"]} bytes during the battle-start draw, '
+                         f'under {DRAW_FLOOR}')
+        if h.get('draw_windows', 0) > 2 or h.get('draw_game_frames', 0) > 1:
+            fails.append(f'{m}: a {r["draw"]}-byte block in {h["draw_windows"]} windows over {h["draw_game_frames"]} '
+                         f'game frames (the draw: one a pass, two passes at most, one frame): another block of '
+                         f'the draw\'s size, the draw\'s frame no longer told apart')
+        if d['walks'] and d['blocks'][0] != d['blocks'][1]:
+            fails.append(f'{m}: the heap held {d["blocks"][0]} to {d["blocks"][1]} blocks during the battle-start '
+                         f'draw: something else allocated in its frame')
         if r['pick'][0] > r['pick'][1]:
             fails.append(f'{m}: the draw\'s part ({r["pick"][0]} bytes) does not fit what the base leaves '
                          f'({r["pick"][1]}): the battle draws no effect at all'); continue
@@ -163,6 +209,10 @@ def main():
         m, v = r['map'], table[r['map']]
         print(f'{m:14s} start {v["start_free"]} free / {v["start_block"]} block   '
               f'play min {v["play_free"]} / {v["play_block"]}   {v["end"] or ""}')
+        d = r.get('draw_min') or {}
+        if d.get('walks'):
+            print(f'{"":14s} the draw\'s frame ({r["pick"][0]}-byte part): min {d["free"]} free / {d["max_block"]} block, '
+                  f'{d["walks"]} walks, {d["blocks"][0]} blocks, {d["windows"]} pass(es)')
         if 'force' in r:
             f = r['force']
             print(f'{"":14s} under {"+".join(f["ids"]) or "no layer"} ({f["ram"]["need"]} bytes, the biggest a fixed '

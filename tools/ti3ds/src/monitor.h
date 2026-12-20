@@ -15,6 +15,7 @@ void monitor_load_reset(void);
 size_t monitor_load_json(char *out, size_t n);
 void monitor_heap_reset(void);
 void monitor_heap_every(int frames, uint32_t low);
+void monitor_heap_frame(uint32_t transient, uint32_t tick);   /* the draw's malloc bytes, the frame byte (monitor.c) */
 size_t monitor_heap_json(char *out, size_t n);
 uint32_t monitor_read(uint32_t addr, int len);
 int monitor_watch_add(const char *name, uint32_t addr, int len);

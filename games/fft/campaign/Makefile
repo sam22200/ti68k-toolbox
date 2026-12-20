@@ -630,7 +630,12 @@ ti3ds-pc:
 # packages on ti3ds-pc walk the story through every battle its steps list (victory set in
 # State), then each battle plays 20 emulated seconds AI against AI in its own server: the heap at
 # its first frame and its lowest block in play, against ram_baseline.json (a drop of over
-# 512 bytes fails), no block under 128, no AMS error. ~2 min after packages (fx_worst.py enumerates every draw, ~15 s cold).
+# 512 bytes fails), no block under 128 between two game frames once the surface layer is in,
+# no AMS error. ~2 min after packages (fx_worst.py enumerates every draw, ~15 s cold).
+# The heap is walked on every emulated frame (ti3ds monitor.c); the battle-start draw's own
+# frame (its part taken with no air, given back within that frame) has its own floor (> 0),
+# must be seen where a forced set draws (every Chapter I battle today), in one window, with the
+# same blocks on every walk (ti3ds_ram.py DRAW_FLOOR, the proof).
 # Each battle plays under the biggest draw in RAM a fixed Design makes that installs whole,
 # forced from RAM (fx_worst.py), and every draw the engine can make (every option and seed,
 # under its RAM rule) must install whole in the battle's heap hole, each part leaving 256
