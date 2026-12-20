@@ -437,3 +437,28 @@ cache put the longest wait at 73 / 59 frames: Orbonne's four bodies on the groun
 round now passes a unit in a fixed pose after one look as well (asm and C). Longest wait
 59 / 37 frames, 0.27 % of idle unit-frames over 30. Orbonne's 59 is one unit waiting
 through an action: the odd frames' decode goes to the attacker first (forced units).
+
+**A look that changes nothing does not end the turn (2026-12-20).** The cheer makes a
+levelling action 13 frames longer, and Gariland's AI battle then went another way: its
+cropped u10 stood 77 frames on one pose (`pose-fair-test` red; the same 77 with the cheer's
+pose turned off, 37 with the 13 frames removed). A cropped unit is composed on every frame,
+so its cached rows (`Cover.bd`) stay stale and every look counted as a composition given:
+the round passed it on. Its idle frames had left the 32-entry cache, its ring-3 looks lost the
+frame's decode to nearer units, and its round looks fell on the one idle frame still cached.
+Now a look with stale rows but the pose unchanged gets one more odd frame before the round
+moves on (asm and C: the key before the look in `d3`). Longest wait 47 / 45 frames, 0.62 % of
+idle unit-frames over 30 (the battle without the cheer: 47 / 43, 0.60 %, against 55 / 37,
+0.29 % before). Rejected on the way: passing on a unit whose rows are current (133 / 69), on a
+pose changed only (139 / 78), giving the round's unit the decode first (47 / 37, 0.58 %, the asm
+reordered for nothing). The routine grows by 28 resident bytes.
+
+**The level-up cheer (2026-12-20).** The user of an action that levels it up plays SEQ
+0x1c once (`fft.h` `CHEER_T`, the action 13 frames longer): idle, P_WIND, the blow frame
+lifted 1-8 rows, P_WIND (RE_NOTES.md). `unit_frame` picks the pose and marks the unit in the
+air (`cheer_air`, one byte `draw_unit_covered` tests and clears); `MOD_BODY` op 251
+(`cheer.inc`) composes the rows, draws the record's shadow on the ground and the body
+lifted without it (an asm flood over the three shadow rows), charged `HUMAN_MISS_K`. On the
+shipped packages (ti3ds-pc, datasheet), the same 25 action frames with and without the
+level up: 523k -> 534k a frame on average, one frame 568k -> 709k (one 58 ms frame, the
+block's reinstall and the blow frame's decode). Those frames were over 360k already.
+`cheer-test` checks the keys over 38 ticks, the ground and the lift at Orbonne and Gariland.

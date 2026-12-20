@@ -1300,6 +1300,21 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
   worse of them, and the player's view comes back on the player's turn. Hidden rows from the
   map's corner heights (the top faces' upper edges at four columns of the sprite): as the
   view's depth says half hidden or not on 558 of 560 tiles and views (`make test`).
+- OBSERVED (`sources/fft_decomp`: `battle_action_report_level_up`,
+  `battle_unit_set_level_up_animation`; SEQ read from the disc): a level up shows message
+  0x183F for 180 frames and plays the user's animation 0x1c on land (0x1d, small hops, when
+  mounted or at water depth 1; the submerged idle at depth 2), particles 0x0d, tune 1, after
+  the action that gave the EXP. SEQ 0x1c is the same in TYPE1/2/3 and loops: frame 11 (6
+  ticks), 27 (6), 31 seven times lifted 2, 6, 12, 14, 12, 6, 2 PS1 pixels (2, 2, 4, 6, 4, 2,
+  2 ticks), 27 (4); facing away 16, 29, 33, 29. 38 ticks a loop. The shadow stays on the
+  ground. Every frame it plays is already in each body's idle bank (`units.FRAMES`).
+- TARGET (the "hourra", 2026-12-20, the user's GIF verdict with the shadow on the ground):
+  one loop from the EXP line (`CHEER_T` = `ACT_HIT` + `GAIN_T`), the action 13 frames longer
+  when it levels its user up (`ACT_LVUP_END`); the blow frame lifted 1, 1, 4, 4, 7 x4, 8 x6,
+  7 x4, 4, 4, 1, 1 rows (x `units.SCALE` 0.6), the record's shadow left on the ground and
+  taken off the body by a flood from the transparent pixels (`cheer.inc`, asm; exact on 571
+  of 576 blow frames of 154 sheets, one pocket pixel left on the other five). Humans only;
+  in water the frames play unlifted, the source's 0x1d hop is not done. No particles, no tune.
 
 ## Blows (milestone 25)
 

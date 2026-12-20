@@ -3807,7 +3807,7 @@ static void attack_step(void)
         // the clock is rewound onto the next one instead. Nothing is recomputed.
         if (fx_parade_next()) return;
 #else
-    if (++st.act_t >= (st.gain ? ACT_GAIN_END : ACT_END)) {
+    if (++st.act_t >= ACT_REWARD_END) {
 #endif
 #ifdef FFT_CHAPTER
         if((st.action.phase==CTX_IMPACT||st.action.phase==CTX_APPLIED)&&st.action.left){
@@ -5295,6 +5295,19 @@ static u8 morph_first(void)
     return i;
 }
 
+#ifdef FFT_CHEER
+// The level-up cheer's clock (0 .. CHEER_N - 1), 255 when unit i is not cheering: the user
+// of an action that levelled it up, from the "LvUp" on. Monsters keep their idle (their own
+// bodies). A unit in water plays the same frames, its top rows only and never lifted
+// (draw_unit_water): the source hops lower at depth 1 (SEQ 0x1d) and sinks at depth 2.
+static u8 cheer_t(u8 i)
+{
+    u8 t = (u8)(st.act_t - CHEER_T);
+    return st.mode == M_ACT && st.lvup && i == st.atk && t < CHEER_N && !unit_monster(&st.unit[i]) ? t : 255;
+}
+// SEQ 0x1c: unit_frame picks the frames, cheer.inc lifts the blow frame (CHEER_UP ..).
+static u8 cheer_air;                    // 1 + the unit unit_frame gave the blow frame in the air
+#endif
 #ifdef FFT_ACTOR_BANK
 static const u8 *unit_frame(u8 rot, u8 i);
 #ifdef FFT_CHAPTER
@@ -5552,7 +5565,11 @@ static void __attribute__((noinline)) actor_animate(const u8 *visible,const Feet
         "\taddq.b\t#1,%%d6\n"
         "\tand.b\t#15,%%d6\n"
         "\tjbra\t31b\n"
-        "32:\tmove.l\t%%a1,%%a0\n"                   /* actor_show(visible, k) */
+        "32:\tlea\t%c[akey](%%a4),%%a5\n"            /* d3: its pose before the look */
+        "\tmove.w\t%%d6,%%d7\n"                      /* (a5, d7, d3 kept across the calls) */
+        "\tadd.w\t%%d7,%%d7\n"
+        "\tmove.w\t0(%%a5,%%d7.w),%%d3\n"
+        "\tmove.l\t%%a1,%%a0\n"                      /* actor_show(visible, k) */
         "\tmove.b\t%%d6,%%d0\n"
         "\tjbsr\t%c[show]\n"
         "\tmoveq\t#0,%%d1\n"
@@ -5562,13 +5579,16 @@ static void __attribute__((noinline)) actor_animate(const u8 *visible,const Feet
         "\tadda.w\t%%d2,%%a0\n"
         "\ttst.b\t70(%%a0)\n"
         "\tjbeq\t33f\n"
-        "\tlea\t%c[akey](%%a4),%%a5\n"
-        "\tmove.w\t%%d6,%%d2\n"
-        "\tadd.w\t%%d2,%%d2\n"
         "\tmove.w\t66(%%a0),%%d5\n"
-        "\tcmp.w\t0(%%a5,%%d2.w),%%d5\n"
+        "\tcmp.w\t0(%%a5,%%d7.w),%%d5\n"
         "\tjbeq\t33f\n"
         "\tbset\t%%d6,%%d1\n"                        /* a new pose: its composition */
+        "\tcmp.w\t0(%%a5,%%d7.w),%%d3\n"             /* the look changed it: the next unit */
+        "\tjbne\t35f\n"
+        "\ttst.b\t19(%%a3)\n"                         /* rows stale, pose the same: once more */
+        "\tjbne\t35f\n"
+        "\taddq.b\t#1,19(%%a3)\n"
+        "\tjbra\t29f\n"
         "33:\ttst.w\t%%d1\n"
         "\tjbne\t35f\n"
         "\tmove.w\t%%d6,%%d2\n"                      /* none: a unit held still (unit_still) */
@@ -5708,17 +5728,24 @@ static void __attribute__((noinline)) actor_animate(const u8 *visible,const Feet
     // kneeling) is not tried again: its pose cannot change, and four tries each for a few
     // defenders kept the others waiting past 2 s (pose-fair-test, 3DS 9482dc53); Orbonne's
     // four bodies did too once the source's STAND / DEFEND frames took their own cache entries.
+    // A look that leaves the unit's pose as it was does not end its turn either, even when its
+    // cached rows differ (b): a unit cropped by the screen's edge is composed on every frame,
+    // so its rows stay stale, and its look could fall on the one idle frame still cached --
+    // Gariland's cropped u10 then went round after round on that frame, 77 frames, once the
+    // level-up cheer had shifted the battle by 13 frames (2026-12-20). It gets one more look.
     b=0;
     if(st.tick&1){
         u16 m=rp.m[1]|rp.m[2]|rp.m[3];
         if(m){
             const Cover *c;
+            u16 was;
             k=rp.rr;
             while(!(m>>k&1))k=(u8)((k+1)&15);
+            was=W->actor_key[k];
             actor_show(visible,k);
             c=&W->cover[k];
             if(c->bvalid&&RD16(&c->bd,0)!=W->actor_key[k])b=(u16)(1U<<k);
-            if(b||unit_still(&st.unit[k])||unit_pose(k)||++rp.tries>3){rp.rr=(u8)((k+1)&15);rp.tries=0;}
+            if(b?W->actor_key[k]!=was||rp.tries++:unit_still(&st.unit[k])||unit_pose(k)||++rp.tries>3){rp.rr=(u8)((k+1)&15);rp.tries=0;}
         }
     }
     pose_go=forced|(b?b:pose_pick(&rp));
@@ -5816,6 +5843,16 @@ static const u8 *unit_frame(u8 rot, u8 i)
     }
     armed = st.mode == M_ACT && i == st.atk ? armed_pose(i) : 0;
     k = 0;
+#ifdef FFT_CHEER
+    // The level-up cheer (SEQ 0x1c): idle_seq[0] (11 / 16), P_WIND, the blow frame P_BLOW
+    // (lifted by draw_unit_cheer), P_WIND, frames every body already has.
+    if ((k = cheer_t(i)) != 255) {
+        armed = 0;
+        if (k < 6) k = t = 0;
+        else if (k < CHEER_UP || k >= CHEER_DOWN) k = P_WIND;
+        else { k = P_BLOW; cheer_air = i + 1; }  // draw_unit_covered lifts it (and clears this)
+    } else
+#endif
     // Held still after the fixed poses (KO, kneeling): the idle frame, standing straight,
     // under Stop and Petrify (STILL_HOLD), FFT's DEFEND frame while Defending (unit_still; SHP
     // 25 / 26): a body's block holds per facing its four armed frames, then DEFEND (units.STILL).
@@ -5862,6 +5899,9 @@ static const u8 *unit_frame(u8 rot, u8 i)
 #endif
 #if (MOD_CORE || MOD_PART(MOD_BODY)) && defined(FFT_CHAPTER)
 #include "monster_body.inc"
+#endif
+#if (MOD_CORE || MOD_PART(MOD_BODY)) && defined(FFT_CHEER)
+#include "cheer.inc"             // the cheer in the air: MOD_BODY's op 251 (the resident's on the PC)
 #endif
 #if MOD_CORE
 #ifdef FFT_CHAPTER
@@ -6065,6 +6105,11 @@ static void draw_unit_covered(s16 sx, s16 sy, u8 rot, u8 i, const Cover *c)
 #endif
         return;
     }
+#ifdef FFT_CHEER
+    // The level-up cheer in the air (cheer.inc: MOD_BODY draws it, HUMAN_MISS_K charged)
+    // (actor_show resolved every visible unit's pose before the drawing: one byte to test)
+    if (cheer_air == i + 1) { cheer_air = 0; if (CHEER_DRAW(sx, sy, i, c)) { sy -= UNIT_FOOT; goto markers; } }
+#endif
 #if defined(FFT_CHAPTER) && defined(FFT_ACTOR_BANK)
     // The pose is resolved only where it is read: on a blit-cache hit nothing
     // looks at `g`, and resolving one costs almost as much as the blit itself.
@@ -6664,6 +6709,16 @@ static u8 story_after;                          // its script plays beats after 
 
 void game_init(void)
 {
+    // THE RESETS BELOW ARE THE STATICS' OWN INITIAL VALUES: every pointer and count 0,
+    // sc_bytes 40, ac_live AC_N. They matter where game_init can find the statics of an
+    // earlier run: the PC's tests, which call it again, and an unpacked TI program, whose
+    // writes stay in its variable. The shipped fftbat is packed (campaign/Makefile,
+    // FFT_FRESH_STATICS on its -pack line only): TIGCC's launcher (starters/pstarter.s)
+    // decompresses the archive into a new handle at every launch, relocates it, runs it and
+    // frees the handle, and rt_ti.c calls game_init once per launch, before anything else
+    // reads them. There they already hold these values: 212 resident bytes
+    // saved (2026-12-20).
+#ifndef FFT_FRESH_STATICS
 #ifdef FFT_ACTOR_BANK
     render_poses=0;
 #endif
@@ -6692,6 +6747,7 @@ void game_init(void)
 #ifdef FFT_MODULES
     mod_zone=RT_NULL;comp_block=RT_NULL;
 #endif
+#endif // FFT_FRESH_STATICS
 #ifndef FFT_MODULES
     battle_state=malloc(BATTLE_STORAGE_BYTES);
     if(!battle_state)return;

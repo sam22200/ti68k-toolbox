@@ -294,3 +294,13 @@ In increasing order of what they cost and what they buy:
    `ScenRefs`, `MOD_ABI` 101). About 380 bytes left the resident, and so the heap, which
    Gariland's heaviest surface set needed. The image is 64,632 bytes after the camera
    hold that followed (36 under the wall's margin).
+6. **2026-12-20:** the shipped `fftbat` no longer runs `game_init`'s resets
+   (`FFT_FRESH_STATICS`, given on its `-pack` link only): TIGCC's launcher
+   (`starters/pstarter.s`) decompresses the packed program into a new handle at every
+   launch, so each of those statics already holds the value it was reset to, and
+   `rt_ti.c` calls `game_init` once a launch. 212 bytes (`game_init` 962 -> 750); they
+   paid for the level-up cheer's resident part (its drawing is `MOD_BODY` op 251): the
+   image 64,739, the heap at both battles' start 22 bytes above the camera's baseline.
+   The PC and an unpacked TI build keep the resets (their statics can be an earlier
+   run's). `fresh-statics-test` (`check_fresh_statics.py`, `make test`) fails if the flag
+   reaches a link without `-pack` or a reset there stops matching its declaration.

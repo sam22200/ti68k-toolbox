@@ -409,6 +409,22 @@ still-pose-test: probe-ship | fxdata
 	cd x/qa/fxdata && $(RUN_LOCK) ../still-pose
 test: still-pose-test
 
+.PHONY: cheer-test
+# THE LEVEL-UP CHEER (SEQ 0x1c, the user's "hourra", 2026-12-20): the user of an action that
+# levelled it up jumps, arms up, once from the "LvUp" on, its shadow left on the ground.
+cheer-test: probe-ship | fxdata
+	$(call probe_cc,ship,x/qa/cheer,check_cheer.c)
+	cd x/qa/fxdata && $(RUN_LOCK) ../cheer
+test: cheer-test
+
+.PHONY: fresh-statics-test
+# THE SHIPPED fftbat SKIPS game_init's RESETS (FFT_FRESH_STATICS, fft.c): the -pack launcher
+# starts it from its image at every launch. Fails if the flag reaches a link without -pack, or
+# if a static reset there is not declared with its reset value. Text only, <1 s.
+fresh-statics-test:
+	$(PY) check_fresh_statics.py
+test: fresh-statics-test
+
 .PHONY: order-browse-test
 # THE TURN WINDOW'S PAGE WHOLE ON EACH [down], AND THE MAP BROWSED ON ONE'S OWN TURN SHOWS THE
 # CURSOR'S PLATE, NOT THE ACTING UNIT'S (3DS 9e8fdc34, f92ca831).
@@ -1024,7 +1040,7 @@ packed: lzsa1-data $(TI_FILES)
 # x/resident/fftbat.log and prints the program's margin, the module banks' and the largest
 # functions -- and, when ld-tigcc refuses the program, which functions to look at.
 	$(PY) ../tools/resident_report.py link --log x/resident/fftbat.log -- \
-	  $(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore $(FFT_DEBUG) -DFFT_SURFACE -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS -DFFT_FX_IMAGE native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
+	  $(ROOT)/tools/bin/ti-cc -o fftbat -pack ffbcore $(FFT_DEBUG) -DFFT_FRESH_STATICS -DFFT_SURFACE -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED -DFFT_FX_BANKS -DFFT_FX_IMAGE native_battle.c $(RT_CORE) ../fxdark.s $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftscn -pack ffscore native_scene.c $(RT_CORE) $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftdep -pack ffpccore native_deploy.c $(RT_CORE) $(ROOT)/tools/extgraph/lib/tilemap.a
 	$(ROOT)/tools/bin/ti-cc -o fftmap -pack ffwmcore native_worldmap.c $(RT_CORE) $(ROOT)/lib/unpack68k.s $(ROOT)/tools/extgraph/lib/tilemap.a

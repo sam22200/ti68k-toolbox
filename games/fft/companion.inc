@@ -70,8 +70,14 @@ u16 mod_entry(u8 op,u8 a)
 // body and the frames that count damage are not the same frames.
 #if !MOD_CORE && MOD_PART(MOD_BODY)
 static u8 draw_monster_ko(s16 sx,s16 sy,u8 rot,u8 i,u8 depth);   // monster_ko.inc, further down
+#ifdef FFT_CHEER
+static u8 draw_unit_cheer(s16 sx,s16 sy,u8 i,u8 plain,const Cover *c);   // cheer.inc, further down
+#endif
 u16 mod_entry(u8 op,u8 a)
 {
+#ifdef FFT_CHEER
+    if(op==251)return draw_unit_cheer(M.body_x,M.body_y,a,M.body_rot,M.body_cover);
+#endif
     if(op==252)return draw_monster_ko(M.body_x,M.body_y,M.body_rot,a,M.body_cover?M.body_cover->depth:255);
     return draw_monster_body(M.body_x,M.body_y,M.body_rot,a,M.body_cover);
 }
