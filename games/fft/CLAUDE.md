@@ -245,6 +245,7 @@ first heading is its entry here, so make it say what the file is for.
 - [SCENE_FORMAT_AUDIT.md](studio/SCENE_FORMAT_AUDIT.md) -- Scene script format: what the engine does today (P0.6 audit, 2026-12-04)
 - [SCENE_STUDIO.md](studio/SCENE_STUDIO.md) -- The Scene Studio: ripping story scenes, PS1 against TI on one timeline (plan and state)
 - [SPRITE_STUDIO.md](studio/SPRITE_STUDIO.md) -- Sprite Studio: ripping FFT's sprites and poses, PS1 and TI side by side (plan, 2026-12-19)
+- [STUDIO_CORE.md](studio/STUDIO_CORE.md) -- The Studios' shared core: plan and progress
 - [THIRD_PARTY_AUDIT.md](studio/THIRD_PARTY_AUDIT.md) -- Third-party FFT tools: what they could bring (P0.5, 2026-12-04)
 
 ## history/

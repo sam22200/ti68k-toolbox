@@ -38,6 +38,7 @@ import numpy as np
 FFT = Path(__file__).resolve().parents[1]
 ROOT = FFT.parents[1]
 sys.path.insert(0, str(FFT / 'tools'))
+import decision_rule       # noqa: E402
 import extract             # noqa: E402
 import map_budget          # noqa: E402
 
@@ -848,10 +849,10 @@ def decision(m, key):
     """The value in force: an approved or locked decision's, a proposal's previous value
     (Claude's proposals change nothing until the user approves them)."""
     d = record(m)['decisions'][key]
-    if d.get('state') == 'proposed' and not PROPOSED.get():
-        v = (d.get('previous') or {}).get('value', seeded(m)['decisions'][key]['value'])
-    else:
+    if d.get('state') == 'proposed' and PROPOSED.get():
         v = d.get('value')
+    else:
+        v = decision_rule.value(d, seeded(m)['decisions'][key]['value'])
     if key in ('fx_water', 'fx_weather') and v:    # a removed effect (29, 29b: 2026-12-18) keeps the
         import effects                             # rest of its set, as the extractor does
         v = [x for x in v if (x['id'] if isinstance(x, dict) else x) in effects.BY_ID[key]]
@@ -1200,7 +1201,7 @@ def decide(m, key, value, author='user', state=None, note='', _history=True, ans
         state = state or ('proposed' if author != 'user' else 'approved')
         prev = _snapshot(cur)
         rec['decisions'][key] = dict(value=value, state=state, author=author, at=now(), note=note,
-                                     previous=prev, **(dict(answers=list(answers)) if answers else {}))
+                                     previous=decision_rule.previous(cur, prev, state), **(dict(answers=list(answers)) if answers else {}))
         if _history:
             rec.setdefault('undo', []).append(dict(key=key, before=prev, after=_snapshot(rec['decisions'][key])))
             rec['undo'] = rec['undo'][-50:]

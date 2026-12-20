@@ -1,0 +1,78 @@
+# The Studios' shared core: plan and progress
+
+The user approved this plan on 2026-12-20. The four Studios (maps, sprites, scenes, combat
+effects) grew in parallel sessions. They now share one set of rules and will share one
+server, one catalogue of items, one record core and one 3DS sync. On top of that, the
+bridges let a scene list the views, animations and effects it needs, each with its rip
+state.
+
+The user's decisions:
+- one server on port **8091**;
+- **new Studio features frozen** until S5 (bug fixes still go in);
+- the user's rip records **committed as they go**;
+- **S1 first, then the bridges**.
+
+One session does the steps one at a time. Each step is a small merge with its ti-card. The
+golden must not move: that is the proof that no rip changed.
+
+## Where it starts (main, 2026-12-20)
+
+| | Maps | Sprites | Scenes | Combat effects |
+|---|---|---|---|---|
+| Server | `server.py` :8091 | `sprite_server.py` :8096 | `sceneserver.py` :8093 | `fxserver.py` :8095 |
+| Records | `manifest/maps/NNN.json` | `manifest/sprites/<person>.json` | `manifest/scenes/SSS.json` | none yet |
+| Decision states | proposed / approved / locked / rejected | proposed / approved | as maps | – |
+| Notes / asks / undo | yes / yes / yes | notes (`by`) | notes | – |
+| 3DS sync | 2 s loop, `sent.json` | 2 s loop, sha index | 3 s loop, started apart | push only |
+
+What is duplicated:
+- four HTTP servers;
+- three job queues;
+- three 3DS pull/push loops and three console outboxes;
+- `now`/`event`/`decide`/`annotate` written per Studio.
+
+Every Studio `.py` is an extractor input in `tools/golden_refresh.sh`, so a server-only fix
+still triggers a reconstruction from the disc.
+
+## Steps
+
+| # | Step | Merge | State |
+|---|---|---|---|
+| S0 | The user's map records committed; the 8091 server runs from main | ship-gate (records are extractor inputs) | in progress |
+| S1 | One rule for the value in force: `tools/decision_rule.py` | ship-gate, golden unchanged | in progress |
+| S2 | Common catalogue `studio/items.py` (ids `map:091`, `view:091/2`, `char:ramza`, `anim:ramza/walk`, `pose:ramza/32`, `fx:E025`, `surf:55`, `scene:001`; states; needs); web bridges: scene preconditions, "used in" | Studio-only | |
+| S3 | One server and one job queue on 8091, old ports redirect. Server, web and sync move to `studio/serve/`, which is no longer an extractor input. | Studio-only | |
+| S4 | Common record core: atomic save, one events log with a `studio` field, one note schema (`author`), asks and undo everywhere | Studio-only | |
+| S5 | 3DS: one sync loop, one sha-index pusher, one outbox; the shared reporter `rep_*` in all four modes; a hub "À faire" list | Studio-only, new .3dsx | |
+| S6 | Combat effects: records, decisions and 3DS pull on the core | Studio-only | |
+
+Rules for the whole project:
+- No bulk rewrite of records. Each step is tested on a copy of the user's records.
+- Claude proposes, the user decides.
+
+## S1: the value in force
+
+`tools/decision_rule.py` holds the one rule. A proposal changes nothing until the user
+approves it, so the value in force is the one before it, kept in `previous`.
+
+A proposal made over another proposal used to keep the first proposal as its `previous`.
+The rule copies did not agree on that case:
+- the map Studio (`mapstudio.decision`) and the scene picture showed the first proposal as
+  in force;
+- the extractor fell back to the legacy constant.
+
+Now `decision_rule.previous` keeps the value in force before both proposals, and a
+rejection restores it.
+
+Readers that go through the rule:
+- `mapstudio.decision`;
+- `extract.record_decision`;
+- `scene_picture.in_force` (so `scenes.value` too);
+- `scene_staging`;
+- `units.approved_look` (the look and the shifts);
+- `sprite_kept.decisions`.
+
+Writers: `mapstudio.decide` and `scenes.decide`. The sprite Studio stores no `previous`,
+because Claude never overrides an approved verdict there.
+
+On the day of the change, none of the user's live records held a proposal, so no rip moves.

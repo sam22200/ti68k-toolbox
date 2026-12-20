@@ -9,15 +9,15 @@ whose actors the beats place (MS_PLACED) keeps one camera.
 import json
 from pathlib import Path
 
+import decision_rule
+
 MS_PLACED, MS_FACE = 4, 16
 RECORDS = Path(__file__).resolve().parent.parent / 'manifest' / 'scenes'
 
 
 def _in_force(d):
-    """A decision's value in force: a proposal leaves the previous value in force."""
-    if d.get('state') == 'proposed':
-        return (d.get('previous') or {}).get('value')
-    return d.get('value')
+    """A decision's value in force (decision_rule: a proposal leaves the previous value in force)."""
+    return decision_rule.value(d)
 
 
 def face_events(records=RECORDS):

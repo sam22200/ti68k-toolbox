@@ -187,17 +187,18 @@ def approved_look(file, pose=None):
     approved shift of `pose` (a SHP frame or the Studio's pose id), or None."""
     import json
     from pathlib import Path
+    import decision_rule
     folder = Path(os.environ.get('FFT_SPRITE_RECORDS') or Path(__file__).resolve().parents[1] / 'manifest/sprites')
     if folder not in _approved:
         looks, shifts = {}, {}
         for f in sorted(folder.glob('*.json')) if folder.is_dir() else []:
             rec = json.loads(f.read_text())
             look = rec.get('look') or {}
-            sh = {p: tuple(s['shift']['value']) for p, s in rec.get('poses', {}).items()
-                  if (s.get('shift') or {}).get('state') == 'approved'}
+            sh = {p: tuple(decision_rule.value(s['shift'])) for p, s in rec.get('poses', {}).items()
+                  if decision_rule.in_force(s.get('shift'))[0]}
             for name in rec.get('sheets') or []:
-                if look.get('state') == 'approved':
-                    looks[name] = dict(look.get('value') or {})
+                if decision_rule.in_force(look)[0]:
+                    looks[name] = dict(decision_rule.value(look) or {})
                 if sh:
                     shifts[name] = sh
         _approved[folder] = looks, shifts

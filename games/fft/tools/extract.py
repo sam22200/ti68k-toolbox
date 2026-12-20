@@ -403,13 +403,8 @@ def record_decision(m, key):
         import json
         with open(path) as f:
             _records[m] = (stamp, json.load(f))
-    d = _records[m][1].get('decisions', {}).get(key)
-    if not d:
-        return False, None
-    if d.get('state') == 'proposed':
-        prev = d.get('previous') or {}
-        return ('value' in prev and prev.get('state') != 'proposed'), prev.get('value')
-    return True, d.get('value')
+    import decision_rule
+    return decision_rule.in_force(_records[m][1].get('decisions', {}).get(key))
 
 
 def decision(m, key):
