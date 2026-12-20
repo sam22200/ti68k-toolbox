@@ -20,7 +20,7 @@ static void f2f_rows_c(const u8 *l, const u8 *r, u8 *d, s16 rows, u16 shl, u16 s
     for (; rows > 0; rows--, l += stride, r += stride, d += RT_PBYTES) {
         u32 a = CVL(l, 2, shl), c = CVL(r, 0, shr);
         WR32(d, 0, CVL(l, 0, shl)); WR32(d, 2, CVL(l, 1, shl));
-        WR32(d, 4, (((a ^ c) & b->keep ^ c) & b->nline) | b->black);
+        WR32(d, 4, ((((a ^ c) & b->keep) ^ c) & b->nline) | b->black);
         WR32(d, 6, CVL(r, 1, shr)); WR32(d, 8, CVL(r, 2, shr));
     }
 }

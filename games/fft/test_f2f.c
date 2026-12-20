@@ -91,5 +91,5 @@ void _main(void)
         for (i = 0; i < 3 * 26; i++) dasm += ((u16 *)a)[i] != ((u16 *)c)[i];
         trials++;
     }
-    BENCH_VALUE(trials); BENCH_VALUE(diffs + dasm); BENCH_VALUE(diffs); BENCH_VALUE(dasm);
+    BENCH_VALUE(trials); BENCH_VALUE(diffs + dasm);
 }
