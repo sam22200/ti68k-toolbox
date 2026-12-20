@@ -43,7 +43,8 @@ still triggers a reconstruction from the disc.
 | S2 | Common catalogue `studio/items.py` (ids `map:091`, `view:091/2`, `char:ramza`, `anim:ramza/3`, `pose:ramza/32`, `fx:E025`, `surf:55`, `scene:001`; links; used in); web bridges: scene preconditions link out, the map sheet lists its scenes, deep links | Studio-only | done |
 | S3 | One server on 8091 (`studio/hub.py`, a prefix per Studio), old ports redirect; the servers, 3DS bridges and `items.py` are no longer extractor inputs (`golden_refresh.sh`) | Studio-only | done |
 | S4a | Common record core `studio/core.py`: one clock (local time with its offset), one atomic save, one event line `{at, studio, kind, …}` and stamp, used by the map, scene and sprite Studios | Studio-only | done |
-| S4b | One note schema (`author`, the sprite records' `by` read as well), asks and undo in every Studio | Studio-only | |
+| S4b | One note schema (`author`; the sprite notes' older `by` still read); the « 🤖 Claude » requests in the scene and sprite Studios, one `fft-studio asks --watch` for all | Studio-only | done |
+| S4c | Undo and redo in the scene and sprite Studios | Studio-only | |
 | S5 | 3DS: one sync loop, one sha-index pusher, one outbox; the shared reporter `rep_*` in all four modes; a hub "À faire" list | Studio-only, new .3dsx | |
 | S6 | Combat effects: records, decisions and 3DS pull on the core | Studio-only | |
 
@@ -118,3 +119,24 @@ generator imports them. A merge that touches only them therefore skips the recon
   web clients still poll their own Studio's stamp.
 
 The Effects Studio has no records of its own yet; S6 brings it onto the core.
+
+## S4b: notes and requests to Claude everywhere
+
+Every Studio now writes a note's and a reply's author as `author`. Sprite notes written before
+S4b say `by`; `core.author` reads both. The note states follow one rule, `core.next_state`:
+- Claude's reply makes a note `answered`;
+- the user's reply opens it again;
+- `done` closes it.
+
+Requests to Claude work as in the map Studio, on a scene or a person:
+- a « 🤖 Claude » button on an open note;
+- « 🤖 Toutes les notes à Claude ».
+
+Each Studio keeps its requests in the record's `asks` (`core.ask_add`, `core.ask_close`). A
+reply from Claude closes the note's request, and closes 'notes' once no note is left open.
+`fft-studio asks [--watch]` lists the requests of all three Studios together, oldest first:
+- `ASK 091 #1 …` for a map;
+- `ASK scènes 003 #1 …` for a scene;
+- `ASK sprites ramza #2 …` for a person.
+
+Claude answers with `fft-scenes reply` or `fft-sprites reply`.
