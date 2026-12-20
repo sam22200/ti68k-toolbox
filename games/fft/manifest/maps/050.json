@@ -1,0 +1,420 @@
+{
+ "schema": "FFT_STUDIO_MAP_1",
+ "map": 50,
+ "name": "St. Murond Temple",
+ "role": "battle (scénario 1BB, ENTD 1CC)",
+ "decisions": {
+  "underside": {
+   "value": "drop",
+   "note": "underside_census.py: worst view with the skirt under the cap",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "crop": {
+   "value": null,
+   "note": "extract.MAP_CROP (rows, offset below the first lit row)",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "props_dropped": {
+   "value": [],
+   "note": "extract.PROPS_DROPPED",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "orientations": {
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "note": "all four views ship",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "water": {
+   "value": "none",
+   "note": "no wet tile on the disc",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "water_tone": {
+   "value": "dark",
+   "note": "the shipped water: texture split light/dark at its median, slow white glints (water-and-falls.md)",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "look": {
+   "value": {
+    "volumes": 2
+   },
+   "state": "approved",
+   "author": "user",
+   "at": "2026-12-10T12:08:49-06:00",
+   "note": "3DS : style c2",
+   "previous": {
+    "value": {
+     "volumes": 2
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:06:14-06:00",
+    "note": "3DS : volumes silhouettes, volumes silhouettes + plis"
+   }
+  },
+  "weather": {
+   "value": "none",
+   "note": "ATTACK.OUT byte 3 of its first battle (weather.md)",
+   "state": "approved",
+   "author": "disc",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "night": {
+   "value": false,
+   "note": "ATTACK.OUT byte 4 of its first battle",
+   "state": "approved",
+   "author": "disc",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  }
+ },
+ "annotations": [],
+ "units": [
+  {
+   "name": "Priest",
+   "gfx": 2,
+   "x": 2,
+   "z": 5,
+   "face": 0,
+   "team": 1,
+   "sheet": "SIRO_M",
+   "shp": "TYPE1",
+   "pal": 4
+  },
+  {
+   "name": "Summoner",
+   "gfx": 2,
+   "x": 2,
+   "z": 7,
+   "face": 0,
+   "team": 1,
+   "sheet": "SYOU_M",
+   "shp": "TYPE1",
+   "pal": 4
+  },
+  {
+   "name": "Geomancer",
+   "gfx": 2,
+   "x": 3,
+   "z": 7,
+   "face": 0,
+   "team": 1,
+   "sheet": "FUSUI_M",
+   "shp": "TYPE1",
+   "pal": 4
+  },
+  {
+   "name": "Geomancer",
+   "gfx": 2,
+   "x": 6,
+   "z": 7,
+   "face": 0,
+   "team": 1,
+   "sheet": "FUSUI_M",
+   "shp": "TYPE1",
+   "pal": 4
+  },
+  {
+   "name": "Mediator",
+   "gfx": 2,
+   "x": 2,
+   "z": 11,
+   "face": 2,
+   "team": 1,
+   "sheet": "WAJU_M",
+   "shp": "TYPE1",
+   "pal": 4
+  },
+  {
+   "name": "Mediator",
+   "gfx": 2,
+   "x": 3,
+   "z": 11,
+   "face": 2,
+   "team": 1,
+   "sheet": "WAJU_M",
+   "shp": "TYPE1",
+   "pal": 4
+  }
+ ],
+ "created": "2026-12-10T12:01:05-06:00",
+ "undo": [
+  {
+   "key": "look",
+   "before": {
+    "value": {},
+    "state": "approved",
+    "author": "C2 (2026-11-23)",
+    "at": "2026-11-26",
+    "note": "C2, approved 2026-11-23: Gariland's recipe (studio/look.py)"
+   },
+   "after": {
+    "value": {},
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:01:38-06:00",
+    "note": "3DS : tout par défaut"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {},
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:01:38-06:00",
+    "note": "3DS : tout par défaut"
+   },
+   "after": {
+    "value": {
+     "style": "c2-light"
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:02:31-06:00",
+    "note": "3DS : style c2, style c2, style c2-light"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "style": "c2-light"
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:02:31-06:00",
+    "note": "3DS : style c2, style c2, style c2-light"
+   },
+   "after": {
+    "value": {
+     "style": "c2-light"
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:02:31-06:00",
+    "note": "3DS : style c2-light"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "style": "c2-light"
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:02:31-06:00",
+    "note": "3DS : style c2-light"
+   },
+   "after": {
+    "value": {
+     "style": "c2-light",
+     "shadow": 2.0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:02:50-06:00",
+    "note": "3DS : ombres +, ombres +, ombres +, ombres +, ombres +, ombres +, ombres +, ombres +, ombres +, ombres +, ombres +"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "style": "c2-light",
+     "shadow": 2.0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:02:50-06:00",
+    "note": "3DS : ombres +, ombres +, ombres +, ombres +, ombres +, ombres +, ombres +, ombres +, ombres +, ombres +, ombres +"
+   },
+   "after": {
+    "value": {
+     "style": "c2-light",
+     "contrast": 1.3,
+     "shadow": 2.0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:03:03-06:00",
+    "note": "3DS : contraste +, contraste +, contraste -, contraste -, contraste -, contraste -, contraste -, contraste -, contraste -, contraste -, contraste -, contraste -, contraste -, contraste +, contraste +"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "style": "c2-light",
+     "contrast": 1.3,
+     "shadow": 2.0
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:03:03-06:00",
+    "note": "3DS : contraste +, contraste +, contraste -, contraste -, contraste -, contraste -, contraste -, contraste -, contraste -, contraste -, contraste -, contraste -, contraste -, contraste +, contraste +"
+   },
+   "after": {
+    "value": {},
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:03:29-06:00",
+    "note": "3DS : tout par défaut"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {},
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:03:29-06:00",
+    "note": "3DS : tout par défaut"
+   },
+   "after": {
+    "value": {
+     "volumes": 1
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:03:44-06:00",
+    "note": "3DS : volumes silhouettes"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "volumes": 1
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:03:44-06:00",
+    "note": "3DS : volumes silhouettes"
+   },
+   "after": {
+    "value": {
+     "volumes": 2
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:03:49-06:00",
+    "note": "3DS : volumes silhouettes + plis"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "volumes": 2
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:03:49-06:00",
+    "note": "3DS : volumes silhouettes + plis"
+   },
+   "after": {
+    "value": {
+     "volumes": 2
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:05:13-06:00",
+    "note": "3DS : volumes silhouettes + plis"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "volumes": 2
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:05:13-06:00",
+    "note": "3DS : volumes silhouettes + plis"
+   },
+   "after": {
+    "value": {},
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:06:09-06:00",
+    "note": "3DS : volumes non"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {},
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:06:09-06:00",
+    "note": "3DS : volumes non"
+   },
+   "after": {
+    "value": {
+     "volumes": 2
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:06:14-06:00",
+    "note": "3DS : volumes silhouettes, volumes silhouettes + plis"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "volumes": 2
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:06:14-06:00",
+    "note": "3DS : volumes silhouettes, volumes silhouettes + plis"
+   },
+   "after": {
+    "value": {
+     "volumes": 2
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-10T12:08:49-06:00",
+    "note": "3DS : style c2"
+   }
+  }
+ ],
+ "redo": []
+}

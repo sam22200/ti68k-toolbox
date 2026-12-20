@@ -1,0 +1,357 @@
+{
+ "schema": "FFT_STUDIO_MAP_1",
+ "map": 16,
+ "name": "Inside of Limberry Castle",
+ "role": "battle (scénario 186, ENTD 1C8)",
+ "decisions": {
+  "underside": {
+   "value": "drop",
+   "note": "underside_census.py: worst view with the skirt under the cap",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "crop": {
+   "value": [
+    176,
+    33
+   ],
+   "note": "extract.MAP_CROP (rows, offset below the first lit row)",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "props_dropped": {
+   "value": [],
+   "note": "extract.PROPS_DROPPED",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "orientations": {
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "note": "all four views ship",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "water": {
+   "value": "none",
+   "note": "no wet tile on the disc",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "water_tone": {
+   "value": "light",
+   "note": "lit water by default (user 2026-12-10: \"clair et lente\")",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "look": {
+   "value": {},
+   "note": "C2, approved 2026-11-23: Gariland's recipe (studio/look.py)",
+   "state": "approved",
+   "author": "C2 (2026-11-23)",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "weather": {
+   "value": "none",
+   "note": "ATTACK.OUT byte 3 of its first battle (weather.md)",
+   "state": "approved",
+   "author": "disc",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "night": {
+   "value": false,
+   "note": "ATTACK.OUT byte 4 of its first battle",
+   "state": "approved",
+   "author": "disc",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  }
+ },
+ "annotations": [],
+ "units": [
+  {
+   "name": "Elmdor",
+   "gfx": 2,
+   "x": 5,
+   "z": 10,
+   "face": 0,
+   "team": 1,
+   "sheet": "ERU",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Celia",
+   "gfx": 2,
+   "x": 6,
+   "z": 9,
+   "face": 0,
+   "team": 1,
+   "sheet": "H83",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Lede",
+   "gfx": 2,
+   "x": 4,
+   "z": 9,
+   "face": 0,
+   "team": 1,
+   "sheet": "ARUFU",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Ultima Demon",
+   "gfx": 2,
+   "x": 4,
+   "z": 8,
+   "face": 0,
+   "team": 1,
+   "sheet": "DEMON",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Ultima Demon",
+   "gfx": 2,
+   "x": 6,
+   "z": 8,
+   "face": 0,
+   "team": 1,
+   "sheet": "DEMON",
+   "shp": "TYPE1",
+   "pal": 3
+  }
+ ],
+ "created": "2026-12-10T08:51:51-06:00",
+ "looks": [
+  {
+   "name": "Sol clair, murs gris",
+   "params": {
+    "contrast": 1.25,
+    "offsets": {
+     "5": 1,
+     "1": -1,
+     "2": -1,
+     "6": 1
+    },
+    "shadow": 1.0,
+    "matter": 0.5,
+    "crisp": 1.0,
+    "seams": 3,
+    "volumes": 2,
+    "fold": 2
+   },
+   "note": "Murs gris moyen texturés, sol blanc, vitraux blancs. Archive -0,3 Ko.",
+   "author": "claude"
+  },
+  {
+   "name": "Murs sombres, plis fins",
+   "params": {
+    "contrast": 1.05,
+    "brightness": -1.0,
+    "offsets": {
+     "5": 1
+    },
+    "colour": -1.0,
+    "matter": 0.5,
+    "crisp": 1.0,
+    "seams": 3,
+    "volumes": 2,
+    "fold": 1
+   },
+   "note": "Murs foncés, sol et vitraux clairs : la salle sombre du jeu. Archive -2,7 Ko.",
+   "author": "claude"
+  },
+  {
+   "name": "Murs clairs, bannières sombres",
+   "params": {
+    "contrast": 1.25,
+    "offsets": {
+     "6": 1,
+     "7": -1
+    },
+    "shadow": 1.0,
+    "matter": 0.5,
+    "crisp": 1.0,
+    "seams": 3,
+    "volumes": 2,
+    "fold": 2
+   },
+   "note": "Murs gris clair, bannières et boiseries foncées. Archive -2,6 Ko.",
+   "author": "claude"
+  },
+  {
+   "name": "C2 de base",
+   "params": {},
+   "note": "le C2 par défaut, toujours proposé",
+   "author": "claude"
+  }
+ ],
+ "duel": {
+  "id": 402070578,
+  "cands": [
+   {
+    "name": "Sol clair, murs gris",
+    "params": {
+     "contrast": 1.25,
+     "offsets": {
+      "5": 1,
+      "1": -1,
+      "2": -1,
+      "6": 1
+     },
+     "shadow": 1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "seams": 3,
+     "volumes": 2,
+     "fold": 2
+    }
+   },
+   {
+    "name": "Murs sombres, plis fins",
+    "params": {
+     "contrast": 1.05,
+     "brightness": -1.0,
+     "offsets": {
+      "5": 1
+     },
+     "colour": -1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "seams": 3,
+     "volumes": 2,
+     "fold": 1
+    }
+   },
+   {
+    "name": "Murs clairs, bannières sombres",
+    "params": {
+     "contrast": 1.25,
+     "offsets": {
+      "6": 1,
+      "7": -1
+     },
+     "shadow": 1.0,
+     "matter": 0.5,
+     "crisp": 1.0,
+     "seams": 3,
+     "volumes": 2,
+     "fold": 2
+    }
+   },
+   {
+    "name": "C2 de base",
+    "params": {}
+   }
+  ],
+  "rounds": [
+   {
+    "a": 0,
+    "b": 2,
+    "rot": 3,
+    "left": 0
+   },
+   {
+    "a": 0,
+    "b": 1,
+    "rot": 0,
+    "left": 1
+   },
+   {
+    "a": 1,
+    "b": 3,
+    "rot": 0,
+    "left": 1
+   },
+   {
+    "a": 0,
+    "b": 3,
+    "rot": 2,
+    "left": 3
+   },
+   {
+    "a": 1,
+    "b": 3,
+    "rot": 2,
+    "left": 3
+   },
+   {
+    "a": 2,
+    "b": 3,
+    "rot": 1,
+    "left": 3
+   },
+   {
+    "a": 2,
+    "b": 3,
+    "rot": 3,
+    "left": 3
+   },
+   {
+    "a": 1,
+    "b": 2,
+    "rot": 1,
+    "left": 2
+   },
+   {
+    "a": 0,
+    "b": 2,
+    "rot": 1,
+    "left": 2
+   },
+   {
+    "a": 0,
+    "b": 1,
+    "rot": 2,
+    "left": 1
+   },
+   {
+    "a": 1,
+    "b": 2,
+    "rot": 3,
+    "left": 1
+   },
+   {
+    "a": 0,
+    "b": 3,
+    "rot": 0,
+    "left": 3
+   }
+  ],
+  "votes": [],
+  "started": "2026-12-10T09:44:30-06:00",
+  "author": "claude",
+  "done": null
+ }
+}

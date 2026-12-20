@@ -1,0 +1,537 @@
+{
+ "schema": "FFT_STUDIO_MAP_1",
+ "map": 88,
+ "name": "Finath River",
+ "role": "battle (scénario 155, ENTD 1BC)",
+ "decisions": {
+  "underside": {
+   "value": "drop",
+   "note": "underside_census.py: worst view with the skirt under the cap",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "crop": {
+   "value": [
+    198,
+    32
+   ],
+   "note": "extract.MAP_CROP (rows, offset below the first lit row)",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "props_dropped": {
+   "value": [],
+   "note": "extract.PROPS_DROPPED",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "orientations": {
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "note": "all four views ship",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "water": {
+   "value": "still",
+   "note": "seeded: still water on 52 wet tiles (marshes and water plants included), the disc animates palettes 4, 5",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "water_tone": {
+   "value": "scales-light",
+   "note": "Lenalia's scales by default, white with light-grey scales (user 2026-12-11)",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "look": {
+   "value": {},
+   "note": "C2, approved 2026-11-23: Gariland's recipe (studio/look.py)",
+   "state": "approved",
+   "author": "C2 (2026-11-23)",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "weather": {
+   "value": "storm",
+   "note": "ATTACK.OUT byte 3 of its first battle (weather.md)",
+   "state": "approved",
+   "author": "disc",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "night": {
+   "value": false,
+   "note": "ATTACK.OUT byte 4 of its first battle",
+   "state": "approved",
+   "author": "disc",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "indoor": {
+   "value": false,
+   "note": "guessed from its name (effects.INDOOR)",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "fx_water": {
+   "value": [],
+   "note": "no effect: the Eau menu (studio/effects.py)",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  },
+  "fx_weather": {
+   "value": [],
+   "note": "no effect: the Météo menu (studio/effects.py)",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": true
+  }
+ },
+ "annotations": [],
+ "units": [
+  {
+   "name": "Chocobo",
+   "gfx": 2,
+   "x": 1,
+   "z": 1,
+   "face": 2,
+   "team": 1,
+   "sheet": "CYOKO",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Chocobo",
+   "gfx": 2,
+   "x": 6,
+   "z": 2,
+   "face": 2,
+   "team": 1,
+   "sheet": "CYOKO",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Chocobo",
+   "gfx": 2,
+   "x": 8,
+   "z": 5,
+   "face": 2,
+   "team": 1,
+   "sheet": "CYOKO",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Chocobo",
+   "gfx": 2,
+   "x": 0,
+   "z": 5,
+   "face": 2,
+   "team": 1,
+   "sheet": "CYOKO",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Chocobo",
+   "gfx": 2,
+   "x": 9,
+   "z": 8,
+   "face": 2,
+   "team": 1,
+   "sheet": "CYOKO",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Chocobo",
+   "gfx": 2,
+   "x": 4,
+   "z": 5,
+   "face": 2,
+   "team": 1,
+   "sheet": "CYOKO",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Red Chocobo",
+   "gfx": 2,
+   "x": 1,
+   "z": 1,
+   "face": 2,
+   "team": 1,
+   "sheet": "CYOKO",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Red Chocobo",
+   "gfx": 2,
+   "x": 6,
+   "z": 2,
+   "face": 2,
+   "team": 1,
+   "sheet": "CYOKO",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Red Chocobo",
+   "gfx": 2,
+   "x": 8,
+   "z": 5,
+   "face": 2,
+   "team": 1,
+   "sheet": "CYOKO",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Red Chocobo",
+   "gfx": 2,
+   "x": 0,
+   "z": 5,
+   "face": 2,
+   "team": 1,
+   "sheet": "CYOKO",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Black Chocobo",
+   "gfx": 2,
+   "x": 9,
+   "z": 8,
+   "face": 2,
+   "team": 1,
+   "sheet": "CYOKO",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Uribo",
+   "gfx": 2,
+   "x": 4,
+   "z": 5,
+   "face": 2,
+   "team": 1,
+   "sheet": "URI",
+   "shp": "TYPE1",
+   "pal": 3
+  }
+ ],
+ "created": "2026-12-13T10:41:18-06:00",
+ "built": {
+  "at": "2026-12-13T10:41:47-06:00",
+  "author": "claude",
+  "scene": {
+   "sc_top": 30,
+   "sc_h": 198
+  },
+  "decisions": {
+   "underside": "drop",
+   "orientations": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "water": "still",
+   "water_tone": "scales-light",
+   "crop": [
+    198,
+    32
+   ],
+   "props_dropped": [],
+   "look": {},
+   "weather": "storm",
+   "night": false,
+   "indoor": false,
+   "fx_water": [],
+   "fx_weather": []
+  },
+  "dir": "games/fft/x/studio/build/088",
+  "depth": [
+   14072,
+   18352,
+   16456,
+   11264
+  ],
+  "bytes": [
+   10886,
+   14171,
+   12717,
+   8792
+  ],
+  "worst": 18352,
+  "spare": 168,
+  "archive": 46566,
+  "same_as_shipped": [
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "trial": {
+  "at": "2026-12-13T10:41:35-06:00",
+  "author": "claude",
+  "dir": "games/fft/x/studio/trial/088",
+  "roster": [
+   {
+    "x": 0,
+    "z": 0,
+    "team": "G"
+   },
+   {
+    "x": 9,
+    "z": 16,
+    "team": "E"
+   },
+   {
+    "x": 8,
+    "z": 16,
+    "team": "E"
+   },
+   {
+    "x": 7,
+    "z": 16,
+    "team": "E"
+   },
+   {
+    "x": 6,
+    "z": 16,
+    "team": "E"
+   },
+   {
+    "x": 5,
+    "z": 16,
+    "team": "E"
+   },
+   {
+    "x": 1,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 2,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 3,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 4,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 5,
+    "z": 0,
+    "team": "P"
+   },
+   {
+    "x": 4,
+    "z": 16,
+    "team": "E"
+   }
+  ],
+  "tiles": [
+   10,
+   17
+  ],
+  "depth": [
+   14072,
+   18352,
+   16456,
+   11264
+  ],
+  "sizes": {
+   "real": {
+    "views": 46566,
+    "map_data": 15114,
+    "kept": 4,
+    "total": 61680
+   },
+   "estimate": null
+  },
+  "natives": {
+   "water": "still",
+   "tone": "scales-light",
+   "weather": "storm",
+   "glints": [
+    583,
+    688,
+    639,
+    646
+   ],
+   "rain": true,
+   "has_water": true,
+   "missing": [],
+   "fails": []
+  },
+  "keep": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "package": {
+   "chapter_bytes": 158888,
+   "installed_archive_bytes": 980994,
+   "headroom": 1587934
+  },
+  "ti3ds": {
+   "walk_events": [],
+   "start": {
+    "free": 1838,
+    "max_block": 1826
+   },
+   "state": "/home/samuelcoz/workspace/ti/.claude/worktrees/fft-tiemu-performance-078f18/games/fft/x/studio/trial/088/ti3ds/ram-3855c5eac26b-0.t3s",
+   "play": {
+    "end": "",
+    "emulated_s": 20.0,
+    "load": {
+     "frames": 502,
+     "fps": 25.11,
+     "busy_max": 778660,
+     "period_max": 778660,
+     "dropped": 30,
+     "over_budget": 452
+    },
+    "heap": {
+     "ok": true,
+     "blocks": 71,
+     "free": 1838,
+     "max_block": 1826,
+     "min_free": 1838,
+     "min_max_block": 1826
+    },
+    "stalled_turns": 0,
+    "events": []
+   },
+   "rotations": {
+    "units": [
+     {
+      "team": "G",
+      "x": 0,
+      "z": 0
+     },
+     {
+      "team": "E",
+      "x": 9,
+      "z": 16
+     },
+     {
+      "team": "E",
+      "x": 8,
+      "z": 16
+     },
+     {
+      "team": "E",
+      "x": 7,
+      "z": 16
+     },
+     {
+      "team": "E",
+      "x": 6,
+      "z": 16
+     },
+     {
+      "team": "E",
+      "x": 5,
+      "z": 16
+     },
+     {
+      "team": "P",
+      "x": 1,
+      "z": 0
+     },
+     {
+      "team": "P",
+      "x": 2,
+      "z": 0
+     },
+     {
+      "team": "P",
+      "x": 3,
+      "z": 0
+     },
+     {
+      "team": "P",
+      "x": 4,
+      "z": 0
+     },
+     {
+      "team": "P",
+      "x": 5,
+      "z": 0
+     },
+     {
+      "team": "E",
+      "x": 4,
+      "z": 16
+     }
+    ],
+    "rot": [
+     0,
+     1,
+     2,
+     3,
+     0
+    ],
+    "events": []
+   }
+  },
+  "fails": [],
+  "seconds": 27,
+  "passed": true,
+  "lines": [
+   "taille : 61680 o (vues 46566 + données 15114) ; pas d'estimation (hors inventaire du chapitre I)",
+   "tas : 1838 libres au départ (bloc 1826), plus petit bloc en jeu 1826",
+   "jeu : 20.0 s, en cours, 25.11 fps, 30 images perdues ; orientations [0, 1, 2, 3, 0]",
+   "animations natives : reflets still (583/688/639/646 par vue), pluie",
+   "essai réussi en 27 s"
+  ],
+  "headline": "✓ 27 s · 60.2 Ko · 4 orientations"
+ }
+}

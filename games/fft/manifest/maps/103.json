@@ -1,0 +1,195 @@
+{
+ "schema": "FFT_STUDIO_MAP_1",
+ "map": 103,
+ "name": "Windmill Shed",
+ "role": "battle (scénario 046, ENTD 190)",
+ "decisions": {
+  "underside": {
+   "value": "keep",
+   "note": "underside_census.py: worst view with the skirt under the cap",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "crop": {
+   "value": null,
+   "note": "extract.MAP_CROP (rows, offset below the first lit row)",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "props_dropped": {
+   "value": [],
+   "note": "extract.PROPS_DROPPED",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "orientations": {
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "note": "all four views ship",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "water": {
+   "value": "none",
+   "note": "no wet tile on the disc",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "water_tone": {
+   "value": "light",
+   "note": "light grey under white glints by default (user 2026-12-10)",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "look": {
+   "value": {
+    "relight": 1.0,
+    "relight_view": 1
+   },
+   "state": "approved",
+   "author": "user",
+   "at": "2026-12-11T02:57:09-06:00",
+   "note": "3DS : 28 réglages",
+   "previous": {
+    "value": {},
+    "state": "approved",
+    "author": "C2 (2026-11-23)",
+    "at": "2026-11-26",
+    "note": "C2, approved 2026-11-23: Gariland's recipe (studio/look.py)"
+   }
+  },
+  "weather": {
+   "value": "none",
+   "note": "ATTACK.OUT byte 3 of its first battle (weather.md)",
+   "state": "approved",
+   "author": "disc",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "night": {
+   "value": false,
+   "note": "ATTACK.OUT byte 4 of its first battle",
+   "state": "approved",
+   "author": "disc",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  }
+ },
+ "annotations": [],
+ "units": [
+  {
+   "name": "Delita",
+   "gfx": 2,
+   "x": 1,
+   "z": 1,
+   "face": 2,
+   "team": 0,
+   "sheet": "DILY",
+   "shp": "TYPE1",
+   "pal": 0
+  },
+  {
+   "name": "Wiegraf",
+   "gfx": 2,
+   "x": 2,
+   "z": 8,
+   "face": 0,
+   "team": 1,
+   "sheet": "WIGU",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Chocobo",
+   "gfx": 2,
+   "x": 1,
+   "z": 9,
+   "face": 0,
+   "team": 1,
+   "sheet": "CYOKO",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Knight",
+   "gfx": 2,
+   "x": 4,
+   "z": 7,
+   "face": 0,
+   "team": 1,
+   "sheet": "KNIGHT_W",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Monk",
+   "gfx": 2,
+   "x": 0,
+   "z": 8,
+   "face": 0,
+   "team": 1,
+   "sheet": "MONK_W",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Monk",
+   "gfx": 2,
+   "x": 5,
+   "z": 5,
+   "face": 1,
+   "team": 1,
+   "sheet": "MONK_W",
+   "shp": "TYPE1",
+   "pal": 3
+  }
+ ],
+ "created": "2026-12-11T02:53:45-06:00",
+ "undo": [
+  {
+   "key": "look",
+   "before": {
+    "value": {},
+    "state": "approved",
+    "author": "C2 (2026-11-23)",
+    "at": "2026-11-26",
+    "note": "C2, approved 2026-11-23: Gariland's recipe (studio/look.py)"
+   },
+   "after": {
+    "value": {
+     "relight": 1.0,
+     "relight_view": 1
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T02:57:09-06:00",
+    "note": "3DS : 28 réglages"
+   }
+  }
+ ],
+ "redo": []
+}
