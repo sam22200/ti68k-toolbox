@@ -439,7 +439,13 @@ async function verdict(pose, v, costume) {
 setInterval(async () => {
   try { const {stamp} = await api('/api/stamp'); if (S.stamp && stamp !== S.stamp && S.key) { open(S.key); loadCat(); } S.stamp = stamp; } catch (e) {}
 }, 2000);
-loadCat().then(() => open('ramza'));
+// a deep link from another Studio (items.py: ?char=KEY[&pose=P|&anim=A])
+const qs = new URLSearchParams(location.search);
+loadCat().then(async () => {
+  await open(qs.get('char') || 'ramza');
+  if (qs.get('anim') && S.ch && S.ch.anims.find(a => a.key === qs.get('anim'))) { S.anim = qs.get('anim'); render(); }
+  if (qs.get('pose') && S.byPose && S.byPose[qs.get('pose')]) selectPose(qs.get('pose'));
+});
 </script>
 </body>
 </html>

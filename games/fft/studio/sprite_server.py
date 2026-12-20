@@ -29,6 +29,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
+import items
 import spritestudio as ss
 
 WEB = Path(__file__).resolve().parent / 'web'
@@ -63,6 +64,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, (WEB / 'sprites.html').read_bytes(), 'text/html; charset=utf-8')
             if p == '/api/stamp':
                 return self.send(200, dict(stamp=ss.stamp()))
+            if p == '/api/items':                    # the common catalogue (items.py, STUDIO_CORE S2)
+                return self.send(200, items.api(q['id'][0]))
             if p == '/api/catalogue':
                 return self.send(200, ss.catalogue())
             if p == '/api/events':

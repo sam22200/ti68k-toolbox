@@ -538,8 +538,10 @@ function Toasts({list}) {
 // ---------------------------------------------------------------- the app
 function App() {
   const [theme, setTheme] = useState(store.get('studio-theme', 'nuit'));
-  const [mode, setMode] = useState(store.get('studio-mode', 'cat'));
-  const [cur, setCur] = useState(store.get('studio-map', null));
+  // a deep link from another Studio (items.py: ?map=N) opens that map
+  const deep = +new URLSearchParams(location.search).get('map') || null;
+  const [mode, setMode] = useState(deep !== null ? 'map' : store.get('studio-mode', 'cat'));
+  const [cur, setCur] = useState(deep !== null ? deep : store.get('studio-map', null));
   const [stamp, setStamp] = useState(0);
   const [toasts, setToasts] = useState([]);
   const [tds, setTds] = useState(null);
@@ -666,7 +668,9 @@ function Drawer({v, m, close, open, reload}) {
   const [hist, setHist] = useState([]);
   const [opening, setOpening] = useState(false);
   const [rep, setRep] = useState(null);
+  const [uses, setUses] = useState([]);
   useEffect(() => { api(`/api/catalog/${m}/history`).then(setHist); }, [m]);
+  useEffect(() => { setUses([]); api(`/api/items?id=map:${pad(m)}`).then(x => setUses(x.used_in)).catch(() => {}); }, [m]);
   useEffect(() => { setRep(null); const f = (v.maps.find(x => x.map === m) || {}).flags || {}; if (f.trial != null) api(`/api/maps/${m}`).then(d => setRep(d.trial_report)); }, [m]);
   useEffect(() => { const k = e => e.key === 'Escape' && close(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
   if (!r) return null;
@@ -687,7 +691,8 @@ function Drawer({v, m, close, open, reload}) {
     ${r.battles.length > 0 && html`<h3 style="margin:16px 0 6px">Combats</h3><table>${r.battles.map(b => html`<tr><td>${b.scenario}<div class="muted">ch. ${b.chapter}, étape ${b.progress}</div></td>
       <td>${foes(b.enemies)}${WEATHER[b.weather] && html`<div class="muted">${WEATHER[b.weather]}</div>`}${b.time === 1 && html`<div class="muted">nuit</div>`}</td></tr>`)}</table>`}
     ${r.fields.length > 0 && html`<h3 style="margin:16px 0 6px">Rencontres aléatoires</h3><table>${r.fields.map(f => html`<tr><td>ch. ${f.chapter}</td><td>${f.extra ? 'terrain en plus' : `${f.formations} formation(s) : ${foes(f.enemies.slice(0, 6))}`}</td></tr>`)}</table>`}
-    ${r.scenes.length > 0 && html`<div class="muted" style="margin-top:8px">Scènes : ${r.scenes.map(x => x.scenario).join(', ')}</div>`}
+    ${uses.length > 0 ? html`<div class="muted" style="margin-top:8px">Scènes (Studio scènes) : ${uses.map((x, i) => html`${i ? ', ' : ''}<a href=${`http://${location.hostname}:${x.port}${x.path}`} target="_blank" title=${x.id}>${x.id.slice(6)}</a>`)}</div>`
+      : r.scenes.length > 0 && html`<div class="muted" style="margin-top:8px">Scènes : ${r.scenes.map(x => x.scenario).join(', ')}</div>`}
     <h3 style="margin:16px 0 6px">Historique</h3>
     ${hist.length ? hist.slice().reverse().map(e => html`<div class="muted" style="padding:3px 0;border-bottom:1px solid var(--line)">${e.at.slice(0, 16).replace('T', ' ')} · ${e.kind} ${e.author || ''} ${e.state || e.key || ''}${e.note ? ' · ' + e.note : ''}</div>`) : html`<p class="muted">Rien encore.</p>`}
   </aside>`;

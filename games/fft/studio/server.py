@@ -49,6 +49,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import catalog as cat
+import items
 import mapstudio as ms
 
 WEB = Path(__file__).resolve().parent / 'web'
@@ -100,6 +101,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, (WEB / 'lookkit.js').read_bytes(), 'text/javascript; charset=utf-8')
             if p == '/api/stamp':
                 return self.send(200, dict(stamp=ms.stamp()))
+            if p == '/api/items':                    # the common catalogue (items.py, STUDIO_CORE S2)
+                return self.send(200, items.api(q['id'][0]))
             if p == '/api/maps':
                 return self.send(200, ms.maps())
             if p == '/api/inventory':
