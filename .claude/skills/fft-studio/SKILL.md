@@ -9,7 +9,8 @@ The Studio is how the user and Claude review an FFT map together
 (`games/fft/STUDIO_PLAN.md` sections 4-6, phase P2). One server, three clients that
 are interchangeable (what one does, the others see):
 
-- **the user on the PC**: the web client, `fft-studio serve` (port 8091, on the LAN):
+- **the user on the PC**: the web client, `fft-studio serve` (port 8091, on the LAN, under
+  `/maps/`; the same server holds the sprite, scene and effect Studios, `studio/hub.py`):
   Preact + htm loaded from jsDelivr (pinned versions, no build step; the browser needs the
   internet on first load), three themes (Nuit, Ivoire, Contraste). Per orientation the PS1
   reference and the TI view side by side or under a wipe, with the preview units; the Look

@@ -140,7 +140,8 @@ converter, costume) as its bucket, so the ledger learns which of Claude's drops 
 - `tools/action_anims.py`: which battle actions play which animation (BATTLE.BIN ability
   animation table 0x80093e10, charge sets 0x80093de8, weapon table 0x80094364, and 49
   systemic uses with the decompilation function that triggers each).
-- `studio/sprite_server.py` (port **8096**; 8093 is the Scene Studio's) and
+- `studio/sprite_server.py` (under `/sprites/` on the Studio server, `fft-studio serve`, port 8091;
+  alone on 8096) and
   `studio/web/sprites.html` (plain JS, no build step).
 - `tools/bin/fft-sprites`: the CLI (`characters`, `show`, `anims`, `notes`, `reply`, `look`,
   `decide`, `propose`, `gif`, `serve`).
@@ -178,7 +179,7 @@ converter, costume) as its bucket, so the ledger learns which of Claude's drops 
 - **The player**: PS1 x2 | TI 1:1 | TI x3 on one clock, original waits at 60 ticks/s,
   pause, step, facing, speed, the TI background (four LCD greys).
 - **The poses**: per pose its PS1 and TI pictures, native30 or not, EVTCHR or not, battle
-  actions, scenes (count, appearances, list with links to the Scene Studio, `http://<host>:8093/?scene=<scenario>`), measured bytes, the nearest pose on
+  actions, scenes (count, appearances, list with links to the Scene Studio, `http://<host>:8091/scenes/?scene=<scenario>`), measured bytes, the nearest pose on
   the TI (pixels, mirror counted), converter warnings, the verdict; pivots by animation,
   category, number of scenes, verdict, TI duplicates; filters by category, verdict, chapter.
 - **Budget** per character: native30, kept, undecided, "if the verdicts are followed",

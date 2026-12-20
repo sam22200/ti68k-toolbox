@@ -42,8 +42,14 @@ toolchain and file SHA-256s). A dev tree's extra files are listed, not failed.
   and `make -C campaign effects-check` re-exports every effect bank from the ISO and
   compares hashes. Export is deterministic (same disc + same arguments = same bytes).
 
+**One Studio server (2026-12-20, `studio/STUDIO_CORE.md` S3).** `fft-studio serve` (port 8091,
+LAN, `studio/hub.py`) serves the four Studios under `/maps/`, `/sprites/`, `/scenes/` and
+`/effects/`; their old ports 8093, 8095 and 8096 redirect there. Every ripped thing has one id
+(`studio/items.py`: `map:091`, `pose:ramza/32`, `scene:001`…) with its page, and the scene
+preconditions and the map sheet link across Studios.
+
 **The map Studio (P2, v1 + later lots up to 2026-12-15).** One server
-(`fft-studio serve`, port 8091, LAN), three interchangeable clients: the web page (Preact,
+(`fft-studio serve`, port 8091 under `/maps/`, LAN), three interchangeable clients: the web page (Preact,
 three themes), the 3DS Studios > Cartes (`tools/ti3ds/src/studio_3ds.inc`, `studio_fx.inc`),
 and the CLI `tools/bin/fft-studio` for Claude. All share `studio/mapstudio.py`, write
 `manifest/maps/NNN.json` (`FFT_STUDIO_MAP_1`) and log to `x/studio/events.jsonl`.
@@ -156,7 +162,7 @@ fft-studio maps | notes | show N | next | catalog --pack I
 fft-studio trial N                # Rip + test; fft-studio ship N to put it in its chapter
 tools/budget_ledger.py --check    # the ledger is current
 make -C games/fft sprite-studio-test   # Sprite Studio: SEQ, TI frames = fftu.bin, scene census (~2 s)
-fft-sprites serve                 # Sprite Studio web client, port 8096; characters | show | propose | shift | gif
+fft-sprites serve                 # Sprite Studio alone, port 8096 (normally http://<PC>:8091/sprites/); characters | show | propose | shift | gif
 ```
 
 Continuous gates on every ship: `make guard`, `make test-states`,

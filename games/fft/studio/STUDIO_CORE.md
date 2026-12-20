@@ -39,9 +39,9 @@ still triggers a reconstruction from the disc.
 | # | Step | Merge | State |
 |---|---|---|---|
 | S0 | The user's map records committed; the 8091 server runs from main | ship-gate (records are extractor inputs) | in progress |
-| S1 | One rule for the value in force: `tools/decision_rule.py` | ship-gate, golden unchanged | in progress |
-| S2 | Common catalogue `studio/items.py` (ids `map:091`, `view:091/2`, `char:ramza`, `anim:ramza/walk`, `pose:ramza/32`, `fx:E025`, `surf:55`, `scene:001`; states; needs); web bridges: scene preconditions, "used in" | Studio-only | |
-| S3 | One server and one job queue on 8091, old ports redirect. Server, web and sync move to `studio/serve/`, which is no longer an extractor input. | Studio-only | |
+| S1 | One rule for the value in force: `tools/decision_rule.py` | ship-gate, golden unchanged | done |
+| S2 | Common catalogue `studio/items.py` (ids `map:091`, `view:091/2`, `char:ramza`, `anim:ramza/3`, `pose:ramza/32`, `fx:E025`, `surf:55`, `scene:001`; links; used in); web bridges: scene preconditions link out, the map sheet lists its scenes, deep links | Studio-only | done |
+| S3 | One server on 8091 (`studio/hub.py`, a prefix per Studio), old ports redirect; the servers, 3DS bridges and `items.py` are no longer extractor inputs (`golden_refresh.sh`) | Studio-only | done |
 | S4 | Common record core: atomic save, one events log with a `studio` field, one note schema (`author`), asks and undo everywhere | Studio-only | |
 | S5 | 3DS: one sync loop, one sha-index pusher, one outbox; the shared reporter `rep_*` in all four modes; a hub "À faire" list | Studio-only, new .3dsx | |
 | S6 | Combat effects: records, decisions and 3DS pull on the core | Studio-only | |
@@ -76,3 +76,32 @@ Writers: `mapstudio.decide` and `scenes.decide`. The sprite Studio stores no `pr
 because Claude never overrides an approved verdict there.
 
 On the day of the change, none of the user's live records held a proposal, so no rip moves.
+
+## S2 and S3: ids, bridges, one server
+
+`studio/items.py` gives every ripped thing one id and the page that opens it:
+
+| Kind | Id | Page |
+|---|---|---|
+| map | `map:091` | `/maps/?map=91` |
+| view | `view:091/2` | `/maps/?map=91&view=2` |
+| person | `char:ramza` | `/sprites/?char=ramza` |
+| pose | `pose:ramza/32` | `/sprites/?char=ramza&pose=32` |
+| animation | `anim:ramza/3` | `/sprites/?char=ramza&anim=3` |
+| scene | `scene:001` | `/scenes/?scene=001` |
+| combat effect | `fx:E025` | `/effects/?fx=E025` |
+
+`GET /api/items?id=…` answers on every Studio with the id, its link and where it is used:
+- a map: the scenes played on it;
+- a person: the scenes they appear in.
+
+The scene preconditions carry an id and a link for the battle map, each character and each
+pose.
+
+`studio/hub.py` serves the four Studios on 8091, each under its prefix. The requests go to
+each Studio's own handler, so their routes did not change; the pages use relative URLs.
+`studio/scenes.py` became `scenestudio.py`, because `tools/scenes.py` took its place in a
+single process.
+
+The servers, the 3DS bridges and `items.py` stay out of the golden inputs, since no
+generator imports them. A merge that touches only them therefore skips the reconstruction.
