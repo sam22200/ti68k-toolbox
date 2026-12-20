@@ -30,6 +30,10 @@ one at the limits).
   and they are placed in a zone, not spread everywhere. The Météo menu also holds the
   battle's `weather` decision, and 77 "Pluie droite", which is rain.inc as an effect.
   - A forced rain (the scenario's or the Settings') draws 77 first.
+  - The original's forced weather is also the record's Météo default (user 2026-12-19:
+    `mapstudio.FORCED_FX`, rain 77, storm 66b, snow 48, `{id, zone: all}`, author `disc`),
+    re-seeded until the user changes it; a 🌧 ⚡ ❄ badge marks it in the catalogue, the map's
+    header and the console (☂ there: its font has no 🌧).
   - A storm draws 66b first, and snow draws 48 first.
   - 66b and 77 never go together. 74 (slanted splashes) was removed on 2026-12-15.
 - The cost: an 'area' effect scales by the map's water (or zone ground) in the worst

@@ -88,8 +88,13 @@ They are references for a new look, not approved designs.
   - `IGNORE_WEATHER` (0x02): indoors, so no weather at all;
   - `SNOW` (0x01): the strength moves by +3 into snow (5 to 7).
 
-  Where that word comes from on the disc is **not decoded yet**: it is the next thing to read
-  before the Studio can show each map's weather.
+  Both come from the map's `MAP/MAPnnn.GNS` command records (`battle_process_map_gns_record`
+  applies them whatever the state): `0x85 SET_INDOOR`, `0x86 SET_OUTDOOR`, `0x88 CLEAR_SNOW`,
+  `0x89 SET_SNOW` (the type is byte 5 of each 20-byte record). Only Goland 27, the Colliery
+  28-30 and Fort Zeakden 49 set SNOW (decoded 2026-12-20, `mapstudio.gns_snow`); with a strength
+  of 2-4, Fort Zeakden's battle snows. The Studio seeds each record's `weather` from both
+  (`mapstudio.forced_weather`) and its Météo default from it: rain 77, storm and strong storm
+  66b, snow 48 (`FORCED_FX`, user 2026-12-19), with a badge 🌧 ⚡ ❄ in the lists.
 - **Particles** (`battle_map_init_weather_particles`): snow is 64 flakes, rain 32 pairs of
   drops. The speeds come from `battle_map_run_weather_command`:
 
