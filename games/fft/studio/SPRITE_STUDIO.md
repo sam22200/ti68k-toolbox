@@ -237,3 +237,53 @@ through `units.page()` and the poses of `units.ARMED`, re-derived from the disc'
 - The duplicate threshold: 8 TI pixels proposed (0 px already pools 46 of Ramza's poses).
 - A dropped scene pose: substituted by its representative (S5) or cut from the scene.
 - Event poses wider than 16 TI px: two records (+77 x 161 bytes in Chapter I) or a crop.
+
+## 8. The user's 3DS review (2026-12-20): the plan
+
+What they asked, relayed by the session that started this one (their ten points, in their
+order), and what the Studio does about each. Claude proposes, the user decides; every rip
+stays reproducible by `make from-iso` + golden.
+
+**Structure first (R1-R3): it changes the flow.**
+
+| # | Their point | The change |
+|---|---|---|
+| R1 | 1, 2, 9: who is who; every job is open from Chapter I; monsters missing; fast scroll | The list in five groups: **jobs** (the 20 generic jobs, men and women, whatever the chapter), **main** (Ramza, Delita, Orlandu), **secondary, battle and scene**, **secondary, scene only** (Chapter I's cast split by whether a battle's ENTD, story or random, holds them: a proposal, the user moves a character), **monsters** (Chapter I's). Each row shows the character from the front (PS1 frame 9, head and shoulders). Up/down held scrolls fast. Monsters are listed; opening one waits for their converter (the battle draws them through FMB1, not `units.sprite`) |
+| R2 | 4: one base setting per character first | Opening a character starts on its **base look**: a few representative poses, PS1 above, TI below, the knobs editable on the console (light, contrast, fill, black line, FFT line, face, eyes, scale), the PC re-rendering each change. Claude proposes a look; until the user validates one, the animations stay closed. It governs every frame of the character (`units.approved_look`, rule 7) |
+| R3 | 3: work by animation, not by pose; say what the pictures are | After the look, the character's **animations to rip**: one line each (both facings together), its uses (battle actions, scene appearances), its frames, how many are new beyond native30 and how many Claude proposes to drop (indistinguishable on the TI, or already in another kept animation). A verdict on an animation writes its poses' verdicts (kept: its poses kept but the ones proposed dropped with a substitute; dropped: its poses dropped unless another kept animation plays them), so `sprite_kept` and the generators are unchanged. The animation page plays it, PS1 reconstruction above and TI below, with a legend on screen: which picture is which, which facing |
+
+**Then (R4-R7):**
+
+| # | Their point | The change |
+|---|---|---|
+| R4 | 5, 6: the top screen; consistency | The top screen labelled "reconstruction PS1"; beside it the same pose on the main characters whose look is already validated, for their greys and contrast |
+| R5 | 7: see it in the game | A validated animation played on a TI battle background (a shipped map view), at the unit's place and size |
+| R6 | 8: portraits | Portraits ripped with several settings (milestone SP) |
+| R7 | 10: a bug reporter in every ripper | Factored by the Scene Studio's session for the three Studios; the Sprite Studio plugs it in |
+
+**State (R1-R3 done, 2026-12-20, `feat/fft-sprite-studio-flow`).** Measured in the sandbox:
+- **R1**: 64 rows (38 job sheets, 3 main, 7 + 5 secondary, 11 monsters); `faces.spp` carries
+  their 28 x 26 faces under one 255-colour palette (24 KB, 0.8 s).
+- **R2**: `look.txt` + `tilook.spp`, with the poses REPS + the first armed one.
+  - A knob change is a `looktry` request. It is held in `sprite_tds.TRIAL` and nothing is
+    saved. The page shows how many poses the frame cuts under the trial against the look
+    in force (0.7 s).
+    - Ramza: scale 0.5 cuts 35 poses, 0.6 cuts 120, 0.65 cuts 423, 0.7 cuts 511 (of 534).
+  - A validates the look: `set_look(by='user')`, then the ledger.
+  - A cut pose stays listed with its warning. Only a converter error hides one: before
+    this, a scale change silently hid the poses it cut, and their animations with them.
+- **R3**: `animlist.txt`. Each battle animation adding poses beyond native30 is one item,
+  named in French from the decompilation's names (`battle.h` and the ability tables, via
+  `action_anims`). Each Chapter I scene holding the character's gestures is one more item.
+  - Ramza: 389 SEQ animations become 75 items, Algus 62, a Chemist 57.
+  - `spritestudio.decide_anim` writes the verdict down to the poses, and the ledger
+    (`anim`, subject `KEY/anim:K`) records it.
+    - kept: all its poses kept, except one the user dropped. A Claude drop with a
+      substitute is approved instead.
+    - dropped: all its poses dropped, except native30 poses, the user's own verdicts, and
+      poses another kept animation plays.
+- **Combat or scene, verified (user's idea, 2026-12-20).** Every generic job, Ramza, Delita,
+  Algus and Orlandu play the same base frames in battle: 176 on TYPE1, 184 on TYPE2, every one
+  flagged combat by the decompilation's tables. Every scene-only pose is an event-bank pose
+  (`E<bank>:<frame>`). So a combat pose is a base frame and a scene pose an event-bank frame,
+  with no exception. Generic jobs do have scene poses: soldiers in Chapter I scenes, 180 uses.
