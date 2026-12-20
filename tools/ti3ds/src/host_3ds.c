@@ -432,8 +432,9 @@ static void draw_keyboard(void)
 /* ================= tabs, panels ================= */
 static const char *tabs[] = { "Clavier", "Commandes", "Fichiers", "Options" };
 static int tab;
-enum { P_NONE, P_PAIR, P_LOG, P_BUG, P_ANNOT, P_VERIFY, P_STUDIO, P_EFX, P_SPR, P_HUB };   /* P_EFX: the Effects Studio (studio_efx.inc),
-                                                                            P_SPR the Sprite Studio, P_HUB the Studios chooser (studio_spr.inc) */
+enum { P_NONE, P_PAIR, P_LOG, P_BUG, P_ANNOT, P_VERIFY, P_STUDIO, P_EFX, P_SPR, P_HUB, P_SCN };   /* P_EFX: the Effects Studio (studio_efx.inc),
+                                                                            P_SPR the Sprite Studio, P_HUB the Studios chooser (studio_spr.inc),
+                                                                            P_SCN the Scene Studio (studio_scn.inc) */
 static int panel;
 static void studio_draw_bottom(void);         /* the FFT map Studio (studio_3ds.inc) */
 static void studio_dictated(const char *t);
@@ -443,6 +444,8 @@ static void efx_open(void);                     /* the FFT Effects Studio (studi
 static void efx_draw_bottom(void);
 static void spr_draw_bottom(void);              /* the FFT Sprite Studio and the Studios chooser (studio_spr.inc) */
 static void hub_draw_bottom(void);
+static void scn_open(void);                     /* the FFT Scene Studio (studio_scn.inc) */
+static void scn_draw_bottom(void);
 
 #define MAXF 64
 static char files[MAXF][96];
@@ -1308,6 +1311,7 @@ static void draw_bottom(void)
     else if (panel == P_EFX) { efx_draw_bottom(); return; }
     else if (panel == P_SPR) { spr_draw_bottom(); return; }
     else if (panel == P_HUB) { hub_draw_bottom(); return; }
+    else if (panel == P_SCN) { scn_draw_bottom(); return; }
     else {
         draw_tabs();
         if (tab == 0) draw_keyboard();
@@ -1777,6 +1781,7 @@ static int fl_service(void)
 #include "studio_3ds.inc"
 #include "studio_efx.inc"
 #include "studio_spr.inc"
+#include "studio_scn.inc"
 
 static void touch_panel(int x, int y, int down_edge)
 {
@@ -1785,6 +1790,7 @@ static void touch_panel(int x, int y, int down_edge)
     if (panel == P_EFX) { efx_touch(x, y, down_edge); return; }
     if (panel == P_SPR) { spr_touch(x, y, down_edge); return; }
     if (panel == P_HUB) { hub_touch(x, y, down_edge); return; }
+    if (panel == P_SCN) { scn_touch(x, y, down_edge); return; }
     if (!down_edge) return;
     if (panel == P_VERIFY) touch_verify(x, y);
     else if (panel == P_BUG) {
@@ -2007,6 +2013,10 @@ int main(void)
         } else if (panel == P_HUB) {
             hub_keys(down);
             down &= ~(u32)(KEY_CPAD_UP | KEY_CPAD_DOWN | KEY_CPAD_LEFT | KEY_CPAD_RIGHT);
+        } else if (panel == P_SCN) {               /* the Scene Studio too */
+            scn_keys(down, held);
+            down &= ~(u32)(KEY_CPAD_UP | KEY_CPAD_DOWN | KEY_CPAD_LEFT | KEY_CPAD_RIGHT);
+            if (panel == P_SCN) scn_tick();
         }
         /* the calculator only for one-off actions: never wait for a frame on the plain path */
         locked = (down & (KEY_CPAD_UP | KEY_CPAD_DOWN | KEY_CPAD_LEFT | KEY_CPAD_RIGHT | KEY_TOUCH)) || panel
@@ -2075,6 +2085,8 @@ int main(void)
             memcpy(fb, studio_top, sizeof studio_top);
         } else if (panel == P_SPR) {
             if (spr_dirty_top) { spr_draw_top(); spr_dirty_top = 0; }
+        } else if (panel == P_SCN) {
+            if (scn_dirty_top) { scn_draw_top(); scn_dirty_top = 0; }
             memcpy(fb, studio_top, sizeof studio_top);
         } else memcpy(fb, top_img, sizeof top_img);
         if (session_recording() && !session_rec_autostopped()) rec_badge(fb);

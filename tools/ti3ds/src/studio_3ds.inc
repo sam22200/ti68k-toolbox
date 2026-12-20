@@ -2510,11 +2510,13 @@ static unsigned st_hash(int r)
     return h;
 }
 
+static int scn_api(const char *query, char *out, size_t n);   /* studio_scn.inc: act=scn */
 static int studio_api(const char *act, const char *query, char *out, size_t n)
 {
     char v[400], v2[32];
     const char *err = NULL;
     unsigned hash[4] = { 0, 0, 0, 0 };
+    if (!strcmp(act, "scn")) return scn_api(query, out, n);   /* the Scene Studio, beside this one */
     if (!strcmp(act, "open")) { studio_open(); if (panel != P_STUDIO) err = toast; }
     else if (strcmp(act, "state") && panel != P_STUDIO) err = "the Studio is not open (act=open)";
     else if (!strcmp(act, "close")) studio_close();

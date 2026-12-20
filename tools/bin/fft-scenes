@@ -9,6 +9,7 @@ records (games/fft/manifest/scenes/SSS.json) and log to games/fft/x/studio/scene
   fft-scenes timeline S                   the lines of both sides, matched (anchors)
   fft-scenes show S                       the record: decisions, rip, notes
   fft-scenes decide S KEY VALUE [--note]  propose view (0..3) | trim {"walls":2,"hmax":9} | frame {"x":..,"y":..,"w":160}
+                                          | staging normal|face|versus (the dialogues' presentation)
   fft-scenes rip S                        the one-view picture and its depth layers, measured
                                           (x/studio/scenes/S/rip/); a shipped scene's must come
                                           back byte for byte (exit 1 otherwise)
@@ -18,6 +19,12 @@ records (games/fft/manifest/scenes/SSS.json) and log to games/fft/x/studio/scene
   fft-scenes notes [S]                    the user's open notes
   fft-scenes note S TEXT [--t N] [--side ps1|ti|both|map]
   fft-scenes reply S ID TEXT [--done]     answer a note (and close it)
+  fft-scenes push-3ds [S...] [--host H]   the console's "Studio scènes" (studio/scn/ on its SD):
+                                          the list, and each filmed scene's films and words
+  fft-scenes pull-3ds [--host H]          apply the notes and decisions written on the console
+  fft-scenes sync-3ds [--host H]          both, every 3 s, until stopped (the web client and the
+                                          console then read the same records)
+  The console: TI3DS_HOST / TI3DS_TOKEN, else ~/.config/ti3ds/pairing.json; Azahar is 127.0.0.1:8089.
 """
 import argparse
 import json
@@ -62,6 +69,9 @@ def main():
     p.add_argument('--side', default='both', choices=sc.SIDES)
     p = sub.add_parser('reply'); p.add_argument('scene'); p.add_argument('id', type=int); p.add_argument('text')
     p.add_argument('--done', action='store_true')
+    p = sub.add_parser('push-3ds'); p.add_argument('scenes', nargs='*'); p.add_argument('--host')
+    p = sub.add_parser('pull-3ds'); p.add_argument('--host')
+    p = sub.add_parser('sync-3ds'); p.add_argument('--host'); p.add_argument('--interval', type=float, default=3.0)
     a = ap.parse_args()
     s = getattr(a, 'scene', None)
     if s:
@@ -127,6 +137,16 @@ def main():
         print(sc.annotate(s, a.text, a.t, a.side, 'claude'))
     elif a.cmd == 'reply':
         sc.reply(s, a.id, a.text, 'claude', 'done' if a.done else None)
+    elif a.cmd in ('push-3ds', 'pull-3ds', 'sync-3ds'):
+        import scenetds
+        if a.cmd == 'push-3ds':
+            scenetds.push([x.lower().zfill(3) for x in a.scenes] or None, a.host)
+        elif a.cmd == 'pull-3ds':
+            r = scenetds.pull(a.host)
+            print('\n'.join(r['done'] + ['error: ' + e for e in r['errors']]) or 'nothing written on the console')
+            sys.exit(1 if r['errors'] else 0)
+        else:
+            scenetds.sync(a.host, a.interval)
 
 
 if __name__ == '__main__':

@@ -30,3 +30,32 @@ dialogue box (`opening_dialog_draw`) is drawn over the split.
 
 Mock-ups (PC, real engine and dialogue): `x/prop/e4-face-a-face.gif` and the kept VS idea
 `x/prop/e4-ecran-vs.gif` in `games/fft/campaign/`, local captures.
+
+## Per scene: normal, face to face or Versus (2026-12-19)
+
+The user, 2026-12-19: each scene's record in the Scene Studio carries a `staging` decision
+(`studio/SCENE_STUDIO.md`), taken on the web or the 3DS: **normal** (today's single camera),
+**face to face** (the split above) or **Versus**, "in the style of Advance Wars". This
+supersedes the "not a per-battle VS screen" line above for the scenes the user picks, battle
+dialogues included; nothing is built until the user approves the mock-ups.
+
+Versus = the face-to-face split played as a clash: the halves slide in faster (~0.27 s) and
+meet on a one-frame white flash, each camp's name and head count on a band across the top
+(dark left, mid-grey right), a "VS" plate on the line; then the ordinary box, as face to face.
+
+Cost against the 360k budget, **estimated** from the measured layout above, to be measured
+under `ti-cycles` with the code:
+
+| | face to face | Versus |
+|---|---|---|
+| slide frame (Orbonne, 11 units) | ~300-330k: view copy + junction ~120k, units ~16k each | the same + bands ~1k, two names ~10k, plate ~3k: ~315-345k |
+| clash frames | - | two plane fills, ~15k |
+| still frames | 0 (both planes settled) | 0 |
+| RAM | no buffer (two windows of the resident scene) | the same |
+| code (module image) | ~0.6-0.8 KB | +~0.3 KB (plate 104 bytes, bands, counts) |
+
+Both fit the budget while sliding at Orbonne's 11 units; a scene with more units on screen
+falls back to a slide without units, then draws them once still. Mock-up from the shipped
+Orbonne opening filmed on the PC (the halves taken from its own frames, the box drawn over):
+`x/studio/staging/staging-orbonne.gif` (local).
+
