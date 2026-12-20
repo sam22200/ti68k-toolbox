@@ -845,6 +845,11 @@ while (running) {
   cycle runner did not reproduce this AMS fragmentation. Validate both total
   and largest free block; do not infer successful cold replacement from totals.
   Evidence: `games/fft/history/campaign/INSTALLED_RAM_ABI99.md` and `x/wide-ram/`.
+- **AMS splits a free block only when the rest is 10 bytes or more**, else it hands over the
+  whole block: a block is up to 8 bytes larger than asked (**verified**, ti3ds-pc, Titanium
+  AMS 3.10, 2026-12-20: heap filled, one 4,000-byte hole, `HeapAlloc(HeapMax() - r)` read with
+  `HeapSize` -- r 0-4 got 4,000, r 6+ got the request). Code or checks that find a block by its
+  size must allow that slack (FFT ram-check, `tools/ti3ds/src/monitor.c`).
 - **Cleanup that always runs**: wrap the game in `TRY … FINALLY … ENDFINAL` (`error.h`, with `#define ENABLE_ERROR_RETURN`) so
   `GrayOff()`, vector and timer restores run even when a ROM call throws (memory error…).
   **Verified** (`experiments/errors/tryfin.c`, HW3): an AMS error thrown while grayscale is on runs
