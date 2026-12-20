@@ -53,21 +53,50 @@ static void surf_ring_at(Surf *s, u8 k, s16 x, s16 y, u16 age)
 #define REED_MAX 10                      // most 10 (the callers' one clump an anchor)
 static struct { u8 k, id, ph; s8 dx, dy; } reed[REED_MAX];   // ph: 0xFF a still clump
 static u8 reed_n, reed_rot = 0xFF, reed_np, reed_key;
+// The map tile under water anchor k: on the anchor's screen column (u - v), the water tile
+// whose top centre lands on it (surface.inc surf_tiles); MAP_N when none (a zone anchor).
+static u16 reed_tile(Surf *s, u8 k)
+{
+    s16 x0 = scene_x(s->rot, 0, 0), dx = (s16)(scene_x(s->rot, 1, 0) - x0), d, u, wx, wz;
+    u8 n = MAP_W > MAP_H ? MAP_W : MAP_H;
+    d = (s16)((s->pts[k][0] - x0) / dx);                 // u - v (dx: +-HW)
+    for (u = 0; u < n; u++) {
+        u16 q;
+        if ((u16)(u - d) >= n) continue;
+        world_of(s->rot, u, (s16)(u - d), &wx, &wz);
+        q = node_at(wx, wz, 0);
+        if (q < MAP_N && map_tiles[q].water && (s16)(scene_y(u, (s16)(u - d)) - map_tiles[q].stand * (HU / 2)
+            - map_tiles[q].water * HU + 6) == s->pts[k][1]) return q;
+    }
+    return MAP_N;
+}
+
 static void fx_reeds(Surf *s, u16 t, u8 live, u8 two, u8 most)
 {
     u8 k, j, tc = surf_tc, rk = (u8)(most | live << 4 | two << 7);
     u16 ts = (u16)(t / 15);
     if (reed_rot != s->rot || reed_np != s->npts || reed_key != rk) {
-        u8 nb = 0, drawn = 0, p;
+        u8 hist[32], p = 0;
+        u16 q, nb = 0;
         reed_rot = s->rot; reed_np = s->npts; reed_key = rk; reed_n = 0;
-        for (k = 0; k < WN; k++) nb = (u8)(nb + SURF_SHORE(k));
-        p = (u8)(nb <= most ? 255 : (u16)most * 255 / nb);
-        for (k = 0; k < WN && drawn < most; k++) {
+        // The clumps are the map's, not the view's: the `most` bank TILES of lowest hash over
+        // the whole map, so a turned camera shows the same reeds on the banks both views see
+        // and no view can hold more than `most` (3DS a240b666: they changed places with the view).
+        for (q = 0; q < 32; q++) hist[q] = 0;
+        for (q = 0; q < MAP_N; q++) if (map_tiles[q].water) {
+            u8 d, bank = 0;
+            for (d = 0; d < 4; d++) {
+                u16 o = node_at((s16)(TILE_X[q] + (d == 0) - (d == 1)), (s16)(TILE_Z[q] + (d == 2) - (d == 3)), 0);
+                bank |= o >= MAP_N || !map_tiles[o].water;
+            }
+            if (bank) hist[(u8)surf_mix((u16)(q * 61u + 5)) >> 3]++;
+        }
+        for (q = 0; q < 32 && (nb = (u16)(nb + hist[q])) <= most; q++) p = (u8)(q + 1);
+        for (k = 0; k < WN; k++) {
             u16 h;
-            if (!SURF_SHORE(k)) continue;
-            h = surf_mix((u16)(k * 61u + s->rot * 17u + 5));
-            if ((u8)h > p) continue;
-            drawn++;
+            if (!SURF_SHORE(k) || (q = reed_tile(s, k)) >= MAP_N) continue;
+            h = surf_mix((u16)(q * 61u + 5));
+            if ((u8)h >> 3 >= p) continue;
             for (j = 0; j <= two && reed_n < REED_MAX; j++) {
                 u16 hj = j ? surf_mix(h) : h;
                 u8 n = (u8)(hj >> 8);

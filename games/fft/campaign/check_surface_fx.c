@@ -432,6 +432,68 @@ int main(int argc, char **argv)
             failures++;
         } else printf("spell: the layer frozen and shown over %u wash frames (at worst %u %% of its pixels covered)\n", sel, worst);
     }
+#if SURF_USE(SURF_63)
+    if (!only) {                         // 3DS 2bfbc13d: the cloud's shadow crosses the map, not the screen
+        static u8 a[RT_H][RT_W], b[RT_H][RT_W];
+        unsigned r, t, x, y, f, drawn = 0, off = 0, slid = 0;
+        s16 cx, cy;
+        board();
+        for (r = 0; r < 4; r++) {
+            if (r) { sw_step(K_F1); for (f = 0; f < 90; f++) sw_step(0); }
+            cx = st.camx; cy = st.camy;
+            for (t = 0; t < 900; t += 45) {
+                s16 lx = scene_x(st.rot, 0, view_h(st.rot)), rx = scene_x(st.rot, view_w(st.rot), 0);
+                if (lx > rx) { s16 z = lx; lx = rx; rx = z; }
+                // the same scene point shaded whatever the camera (odd steps: the dither's parity)
+                memset(rt_light, 0, RT_H * RT_PBYTES); memset(rt_dark, 0, RT_H * RT_PBYTES);
+                st.camx = cx; st.camy = cy; fx_cloud((u16)t);
+                for (y = 0; y < RT_H; y++) for (x = 0; x < RT_W; x++)
+                    drawn += a[y][x] = (u8)((((u8 *)rt_light)[y * RT_PBYTES + x / 8] | ((u8 *)rt_dark)[y * RT_PBYTES + x / 8]) >> (7 - (x & 7)) & 1);
+                memset(rt_light, 0, RT_H * RT_PBYTES); memset(rt_dark, 0, RT_H * RT_PBYTES);
+                st.camx = (s16)(cx + 13); st.camy = (s16)(cy + 7); fx_cloud((u16)t);
+                for (y = 0; y < RT_H; y++) for (x = 0; x < RT_W; x++)
+                    b[y][x] = (u8)((((u8 *)rt_light)[y * RT_PBYTES + x / 8] | ((u8 *)rt_dark)[y * RT_PBYTES + x / 8]) >> (7 - (x & 7)) & 1);
+                for (y = 7; y < RT_H; y++) for (x = 13; x < RT_W; x++) slid += a[y][x] != b[y - 7][x - 13];
+                // a camera past the map's right corner sees only the void: no shadow there
+                memset(rt_light, 0, RT_H * RT_PBYTES); memset(rt_dark, 0, RT_H * RT_PBYTES);
+                st.camx = (s16)(rx + 4); st.camy = cy; fx_cloud((u16)t);
+                for (y = 0; y < RT_H * RT_PBYTES; y++) off += ((u8 *)rt_light)[y] | ((u8 *)rt_dark)[y];
+            }
+            st.camx = cx; st.camy = cy;
+        }
+        if (!drawn || slid || off) {
+            printf("FAIL cloud: %u shaded pixels, %u moved with the camera, %u bytes shaded off the map\n", drawn, slid, off);
+            failures++;
+        } else printf("cloud: its shadow stays on the map's ground as the camera pans (%u pixels over 4 views)\n", drawn);
+    }
+#endif
+#if SURF_USE(SURF_55B)
+    if (!only) {                         // 3DS a240b666: the reeds are the map's, whatever the view
+        static u8 chosen[4][256], seen[4][256];
+        Surf *s;
+        unsigned r, f, a, b, q, moved = 0, both = 0, clumps = 0;
+        board(); surf_force = SURF_55B + 1; surf_force_zone = 0; surf_free();
+        for (r = 0; r < 4; r++) {
+            u8 k;
+            if (r) sw_step(K_F1);
+            for (f = 0; f < 120; f++) sw_step(0);
+            if (!(s = surf)) break;
+            for (k = 0; k < surf->npts; k++)
+                if (SURF_SHORE(k) && (q = reed_tile(surf, k)) < 256) seen[r][q] = 1;
+            for (k = 0; k < reed_n; k++)
+                if ((q = reed_tile(surf, reed[k].k)) < 256) { chosen[r][q] = 1; clumps++; }
+        }
+        for (a = 0; a < 4; a++) for (b = 0; b < 4; b++) if (a != b)
+            for (q = 0; q < 256; q++) if (seen[a][q] && seen[b][q]) {
+                both++; moved += chosen[a][q] != chosen[b][q];
+            }
+        surf_force = 0; surf_free();
+        if (r < 4 || !clumps || !both || moved) {
+            printf("FAIL reeds: %u bank tiles seen in two views, %u with a clump in one only (%u clumps)\n", both, moved, clumps);
+            failures++;
+        } else printf("reeds: the same clumps on the %u bank tiles two views share (%u clumps over 4 views)\n", both, clumps);
+    }
+#endif
     surf_force = 0;
     return failures != 0;
 }

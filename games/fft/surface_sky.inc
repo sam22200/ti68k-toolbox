@@ -139,11 +139,24 @@ static void fx_birds(u16 t, u8 shadows)
 
 #if SURF_USE(SURF_63)
 // 63: a cloud's shadow drifting across (30 s), a soft ellipse a sixth of the screen: its core a
-// grey darker, its rim and fringe dithered, its heart a little deeper; frayed row by row
+// grey darker, its rim and fringe dithered, its heart a little deeper; frayed row by row.
+// It crosses the MAP, not the screen: anchored in the scene (the camera pans past it) along the
+// map's middle, each row cut to the map's ground diamond lifted to its centre tile, so no
+// shadow falls on the void around the map (3DS 2bfbc13d). The diamond's edges have slope
+// HW / HH = 2: row Y's left edge is the larger of the lines through its top and bottom
+// vertices, its right edge the smaller.
+#define CL_MAX(a, b) ((s16)((a) > (b) ? (a) : (b)))
+#define CL_MIN(a, b) ((s16)((a) < (b) ? (a) : (b)))
 static void fx_cloud(u16 t)
 {
-    u16 u = (u16)(t % 900);
-    s16 cx = (s16)(-55 + (s16)((u32)u * (RT_W + 110) / 900)), cy = (s16)(30 + (s16)(u / 30)), r;
+    u16 u = (u16)(t % 900), vw = st.rot & 1 ? MAP_H : MAP_W, vh = st.rot & 1 ? MAP_W : MAP_H, m = node_at((s16)(MAP_W / 2), (s16)(MAP_H / 2), 0);
+    s16 lift = (s16)(m < MAP_N ? map_tiles[m].stand * (HU / 2) : 0);
+    s16 tx = scene_x(st.rot, 0, 0), ty = (s16)(scene_y(0, 0) - lift), bx = scene_x(st.rot, (s16)vw, (s16)vh), by = (s16)(scene_y((s16)vw, (s16)vh) - lift);
+    s16 lx = scene_x(st.rot, 0, (s16)vh), rx = scene_x(st.rot, (s16)vw, 0), r;
+    s16 cx, cy;
+    if (lx > rx) { r = lx; lx = rx; rx = r; }
+    cx = (s16)(lx - 40 + (s16)((u32)u * (u16)(rx - lx + 80) / 900) - st.camx);
+    cy = (s16)((ty + by) / 2 - 15 + (s16)(u / 30) - st.camy);
     // half-widths of 34 sqrt(T^2 - (dy/16)^2) for T = 1.1, 0.95, 0.75, 0.55, dy = 0..17: the
     // mock-up's cloud at 80 % (45 rows were 113k a frame, ti-cycles 2026-12-12)
     static const u8 CHW[4][18] = {
@@ -154,20 +167,25 @@ static void fx_cloud(u16 t)
     for (r = -17; r <= 17; r++) {
         s16 y = (s16)(cy + r), a = r < 0 ? (s16)-r : r, fr = (s16)(SURF_SIN[(u8)((y + st.camy) * 5 + (t >> 4)) & 63] >> 5);
         const u8 h0 = CHW[0][a], h1 = CHW[1][a], h2 = CHW[2][a], h3 = CHW[3][a];
-        s16 c = (s16)(cx + fr);
+        s16 c = (s16)(cx + fr), sy = (s16)(y + st.camy), el, er;
         u32 b1, b2;
         if ((u16)y >= RT_H || !h0) continue;
+        el = (s16)(CL_MAX(tx - 2 * (sy - ty), bx - 2 * (by - sy)) - st.camx);   // the map's row, on screen
+        er = (s16)(CL_MIN(tx + 2 * (sy - ty), bx + 2 * (by - sy)) - st.camx);
+        if (el > er) continue;
         b1 = surf_bayer(1, y); b2 = surf_bayer(2, y);
         // a grey darker over the fringe's dots, the rim's that are not the fringe's and the
         // core's that are not the rim's: three disjoint sets (b1 within b2), so three spans of
         // which a row draws two (b1 is empty on odd rows, b2 & ~b1 on even ones), not six;
         // the heart a second grey on b1's quarter (was b2's half)
-        surf_span(y, (s16)(c - h0), (s16)(c + h0), b1, SPAN_DARKEN);
-        if (h1) surf_span(y, (s16)(c - h1), (s16)(c + h1), b2 & ~b1, SPAN_DARKEN);
-        if (h2) surf_span(y, (s16)(c - h2), (s16)(c + h2), ~b2, SPAN_DARKEN);
-        if (h3) surf_span(y, (s16)(c - h3), (s16)(c + h3), b1, SPAN_DARKEN);
+        surf_span(y, CL_MAX(c - h0, el), CL_MIN(c + h0, er), b1, SPAN_DARKEN);
+        if (h1) surf_span(y, CL_MAX(c - h1, el), CL_MIN(c + h1, er), b2 & ~b1, SPAN_DARKEN);
+        if (h2) surf_span(y, CL_MAX(c - h2, el), CL_MIN(c + h2, er), ~b2, SPAN_DARKEN);
+        if (h3) surf_span(y, CL_MAX(c - h3, el), CL_MIN(c + h3, er), b1, SPAN_DARKEN);
     }
 }
+#undef CL_MAX
+#undef CL_MIN
 #endif
 
 #if SURF_USE(SURF_67) || SURF_USE(SURF_69)
