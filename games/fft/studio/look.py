@@ -307,6 +307,9 @@ def propose(m, looks, author='claude'):
         out.append(dict(name=str(x['name'])[:40], params={k: v for k, v in normal(x['params']).items() if v != DEFAULT[k]},
                         note=str(x.get('note', ''))[:110], author=author))
     base = [x for x in out if normal(x['params']) == normal({})]
+    if author != 'user':                  # Claude's looks ordered by the user's past choices (studio/ledger.py)
+        import ledger
+        out = ledger.safe(ledger.rank_looks, m, out) or out
     out = [x for x in out if x not in base][:4 - (1 if out else 0)] + base[:1]
     if out and not base:
         out.append(dict(name='C2 de base', params={k: v for k, v in normal({}).items() if v != DEFAULT[k]},
@@ -1749,6 +1752,8 @@ def auto(m, rot=0, author='claude'):
     they find a candidate, the eye decides."""
     li = lightings(m)[0]
     g = grid(m, rot, light=dict(relight=li['relight'], relight_view=li['relight_view'], views=li['views']))
+    import ledger                       # near-equal scores: the variant nearest the user's taste first
+    g = ledger.safe(ledger.rank_auto, m, g) or g
     best = g[0]
     cur = next((r for r in g if r['current']), None)
     if cur is None:                     # the look in force outside the grid (another lighting): scored alone

@@ -1093,7 +1093,7 @@ function Decisions({m, r, report, shipReport, decide, after, rot}) {
   };
   const st = (k, s) => api(`/api/maps/${m}/decisions/${k}`, {state: s}).then(after);
   return html`<div class="section">${trialBox}${shipBox}${Object.entries(r.decisions).map(([k, dd]) => html`<div class="dec" key=${k}>
-    <div class="row"><b title=${DEC[k]?.[1] || ''}>${DEC[k]?.[0] || k}</b><span class="tag ${dd.state}">${STATE[dd.state] || dd.state}</span></div>
+    <div class="row"><b title=${DEC[k]?.[1] || ''}>${DEC[k]?.[0] || k}</b><span class="tag ${dd.state}">${STATE[dd.state] || dd.state}</span>${dd.state === 'proposed' && (dd.note || '').startsWith("Proposé d'après tes choix") ? html`<span class="tag" title="studio/ledger.py : appris de tes décisions passées (fft-studio ledger)">d'après tes choix</span>` : ''}</div>
     <div class="row" style="margin-top:6px">${control(k, dd)}
       <span>${dd.state === 'proposed' ? html`<button class="btn sm ok" onClick=${() => st(k, 'approved')}>✓ Approuver</button> <button class="btn sm no" onClick=${() => st(k, 'rejected')}>✕</button>`
         : dd.state === 'locked' ? html`<button class="btn sm ghost" onClick=${() => st(k, 'approved')}>🔓</button>` : html`<button class="btn sm ghost" title="Verrouiller" onClick=${() => st(k, 'locked')}>🔒</button>`}</span></div>
