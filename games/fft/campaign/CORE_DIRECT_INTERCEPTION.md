@@ -48,16 +48,17 @@ formula is AF_CAST) keep `cast_targets`' copy. The preview (`weapon_preview`, PL
 shows the recipient, Miss0% for terrain. `command_effect` gives the action to the first
 body on the line (Mime records that recipient's panel); Hamedo answers the aimed unit only.
 When terrain stops it, the action is spent (item included) as a miss with no roll. The
-recipient lives in the `direct_*` Work bytes (`direct_from`, `direct_to`, `direct_hit`):
-in the modular build COMMAND and Mime (NATURE) mark the action (`skill_direct_mark`,
-`direct_hit=DIRECT_PENDING`) and the resident fetches the trace from PLANNER op 6 in
-`cast_dispatch` before COMBAT; every effect dispatch resets the mark. The single image
-fills the bytes in `command_effect`.
+recipient lives in the `direct_*` Work bytes (`direct_from`, `direct_to`, `direct_hit`),
+used once by COMBAT: in the modular build `cast_dispatch` has PLANNER op 7
+(`skill_target`, shared with the preview) classify and trace the dispatched action
+(`st.formula`) before COMBAT; the single image fills them in `command_effect`.
 
-Sizes: NATURE +196, COMMAND +210 (bank 1: 64,198 -> 64,604), COMBAT +64, PLANNER +216
-(bank 2, ids 17-25: 64,682 -> 64,962 of 65,000, 38 bytes left: the next growth there
-needs an image renumbered). Resident +38 bytes (TTPack input 58,497 -> 58,535). Placing
-the decision in the resident (+392) left Gariland's effect draw without its heap.
+Sizes: COMBAT +68, PLANNER +318 image bytes (bank 2, ids 17-25), resident +38 (TTPack
+input 58,497 -> 58,535). A first draft marking the action in COMMAND and Mime cost +692;
+deciding in the resident (+392) left Gariland's effect draw without its heap. On main
+after face-to-face (34f986a) the four banks have 492 bytes left in all (bank 1: 46) and
+no id swap fits the change (`placement.py banks --swaps 2`: best margin -32): it waits
+for a fifth module bank (the user's choice, 2026-12-20).
 
 `check_direct_interception.c` (`direct_skill`): clear, terrain and body lines agree for
 preview, AI planning (`ai_clear`) and execution; a Potion over a wall is spent with no
