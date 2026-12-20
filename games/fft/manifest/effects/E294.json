@@ -1,0 +1,14 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E294",
+ "verdict": {
+  "value": "share",
+  "state": "proposed",
+  "by": "claude",
+  "at": "2026-12-20T12:09:25",
+  "note": "quasi identique à Poison (0.81, même silhouette, durée différente)",
+  "share_with": "E028"
+ },
+ "variants": {},
+ "notes": []
+}

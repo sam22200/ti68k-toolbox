@@ -1,0 +1,14 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E204",
+ "verdict": {
+  "value": "share",
+  "state": "proposed",
+  "by": "claude",
+  "at": "2026-12-20T12:09:25",
+  "note": "quasi identique à Fire 2 (0.86, même silhouette)",
+  "share_with": "E017"
+ },
+ "variants": {},
+ "notes": []
+}

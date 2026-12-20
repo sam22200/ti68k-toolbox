@@ -1,0 +1,14 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E160",
+ "verdict": {
+  "value": "share",
+  "state": "proposed",
+  "by": "claude",
+  "at": "2026-12-20T12:09:25",
+  "note": "quasi identique à Galaxy Stop (0.83, même silhouette)",
+  "share_with": "E176"
+ },
+ "variants": {},
+ "notes": []
+}

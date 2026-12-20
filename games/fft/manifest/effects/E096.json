@@ -1,0 +1,14 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E096",
+ "verdict": {
+  "value": "share",
+  "state": "proposed",
+  "by": "claude",
+  "at": "2026-12-20T12:09:25",
+  "note": "quasi identique à Haste (0.84, même silhouette, autre couleur (recoloriable))",
+  "share_with": "E032"
+ },
+ "variants": {},
+ "notes": []
+}
