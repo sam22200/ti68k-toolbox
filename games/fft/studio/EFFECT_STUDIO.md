@@ -163,6 +163,11 @@ indexed by its own rate, the shorter one holds its last picture.
   Fire / Fire 3). A reason is written beside each ("même famille, même silhouette, autre
   couleur (recoloriable)"); "Partager avec X" records the share verdict on the unplanned
   effect. On the catalogue each planned card says how many it could cover ("couvre N").
+  **Memory** (2026-12-20: twice a ~20 GB python took the whole Claude app down): each
+  `effect_anim` render runs in its own systemd scope under `RENDER_MEM` (2G), at most
+  `HEAVY_WORKERS` (3) at once, a frame past 1 Mpx is shrunk before it is read, and only the
+  per-effect `features.json` summaries are held. Run the whole job in a scope too:
+  `systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 fft-effects coverage --refresh`.
 - **E4, cycles** (`fft-effects cycles E025 [--variant N]`, web "Mesurer", `studio/fxcycles.py`):
   the export staged alone in an arena directory with a one-row `ffex` index (a shipped
   effect uses the chapter's own banks), then `check_capacity_render.py --case battle-fx
