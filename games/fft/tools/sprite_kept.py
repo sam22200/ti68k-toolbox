@@ -22,6 +22,7 @@ from pathlib import Path
 FFT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(FFT / 'tools'))
 sys.path.insert(0, str(FFT / 'studio'))
+import decision_rule  # noqa: E402
 import units  # noqa: E402
 
 
@@ -36,7 +37,7 @@ def decisions(person):
         return {}
     poses = json.loads(f.read_text()).get('poses', {})
     return {p: s['verdict'] for p, s in poses.items()
-            if (s.get('verdict') or {}).get('state') == 'approved'}
+            if decision_rule.in_force(s.get('verdict'))[0]}
 
 
 def _ss():

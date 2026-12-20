@@ -271,6 +271,15 @@ def main():
         assert ms.extract.decision(22, 'underside') == other
         ms.decide(22, 'underside', legacy, 'claude')
         assert ms.extract.decision(22, 'underside') == other, 'a proposal is not in force'
+        # one rule (tools/decision_rule.py, STUDIO_CORE S1): a second proposal leaves the
+        # approved value in force too, in the Studio as in the extractor, and a rejection
+        # brings it back, not the first proposal
+        ms.decide(22, 'underside', legacy, 'claude', note='again')
+        assert ms.decision(22, 'underside') == other == ms.extract.decision(22, 'underside')
+        ms.set_state(22, 'underside', 'rejected')
+        assert ms.record(22)['decisions']['underside']['value'] == other
+        assert ms.record(22)['decisions']['underside']['state'] == 'approved'
+        ms.decide(22, 'underside', legacy, 'claude')
         ms.extract.OVERRIDE[(22, 'underside')] = legacy
         assert ms.extract.decision(22, 'underside') == legacy
         ms.extract.OVERRIDE.clear()

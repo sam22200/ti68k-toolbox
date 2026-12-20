@@ -23,6 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
+import decision_rule
 import extract
 
 GREYS = (25, 55, 82)
@@ -31,10 +32,8 @@ RECORDS = Path(__file__).resolve().parent.parent / 'manifest' / 'scenes'
 
 
 def in_force(d):
-    """A decision's value in force: a proposal leaves the previous value in force."""
-    if d.get('state') == 'proposed':
-        return (d.get('previous') or {}).get('value')
-    return d.get('value')
+    """A decision's value in force (decision_rule: a proposal leaves the previous value in force)."""
+    return decision_rule.value(d)
 
 
 def decisions(sid):

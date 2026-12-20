@@ -40,6 +40,7 @@ FFT = Path(__file__).resolve().parents[1]
 ROOT = FFT.parents[1]
 sys.path.insert(0, str(FFT / 'tools'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import decision_rule  # noqa: E402
 
 RECORDS = FFT / 'manifest/scenes'
 WORK = FFT / 'x/studio/scenes'
@@ -210,8 +211,9 @@ def decide(sid, key, v, author='user', note='', state=None):
         if cur.get('state') == 'locked' and author != 'user':
             raise ValueError('%s is locked by the user' % key)
         prev = {k: cur.get(k) for k in ('value', 'state', 'author', 'at', 'note')}
-        rec['decisions'][key] = dict(value=v, state=state or ('approved' if author == 'user' else 'proposed'),
-                                     author=author, at=now(), note=note, previous=prev)
+        state = state or ('approved' if author == 'user' else 'proposed')
+        rec['decisions'][key] = dict(value=v, state=state, author=author, at=now(), note=note,
+                                     previous=decision_rule.previous(cur, prev, state))
         if key == 'view':                 # the trim follows the view it is measured on
             t = rec['decisions'].get('trim', {}).get('value')
             if t:
