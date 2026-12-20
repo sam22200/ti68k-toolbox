@@ -1,8 +1,22 @@
+#if defined(FFT_CHAPTER) && !defined(FFT_MODULE)
+#include "direct_skill.h"
+#endif
 static u8 command_effect(u8 a,u8 t,AbId ab)
 {
     const Ability *b=&abilities[ab];
 #ifdef FFT_CHAPTER
-    if(hamedo_begin(a,t,ab))return 1;   // hamedo.inc is included only by the chapter build
+    u8 d=254;                           // this action's direct recipient (255: terrain)
+#ifndef FFT_MODULE
+    // Direct actions (direct_skill.h): the recipient in the direct_* Work bytes, as the
+    // modular build's planner traces it before COMBAT (cast_dispatch).
+    W->direct_from=255;
+    if(skill_direct(a,t,ab)){W->direct_hit=direct_target(a,t);W->direct_from=a;W->direct_to=t;}
+#endif
+    // The first body on the line receives it (terrain: the miss below). Hamedo answers the
+    // aimed unit only: the resident prepares its return line for that one (hamedo_line).
+    if(W->direct_from==a&&W->direct_to==t){d=W->direct_hit;W->direct_from=255;}  // used once
+    if(d<254)t=d;
+    else if(hamedo_begin(a,t,ab))return 1;   // hamedo.inc is included only by the chapter build
 #endif
 #ifdef FFT_CHAPTER
     mime_record(a,UNIT_CELL(&st.unit[t]),ab,0,0);
@@ -29,6 +43,7 @@ static u8 command_effect(u8 a,u8 t,AbId ab)
         if (W) W->win_k[0] = 0;                    // the item list shows the count
     }
 #ifdef FFT_CHAPTER
+    if(d==255){st.hit=0;st.dmg=0;return 1;}  // stopped by terrain: a miss, nothing rolled
     if(unit_monster(&st.unit[a])&&MONSTER_ATTACK(ab)){attack_roll(a,t);st.abil=ab;return 1;}
     if(magic_formula(b->formula)){
         st.kx=st.unit[a].x;st.kz=st.unit[a].z; // saved original-caster origin for Reflect

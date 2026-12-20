@@ -34,6 +34,44 @@ candidate, including interception by an ally. This is conservative geometry,
 not a new collateral-utility evaluator. The legacy battle_line_clear preflight
 accepts any resolved recipient, matching its existing arc/lunge contract.
 
+## Non-weapon direct actions (2026-12-20)
+
+The original routes every unit's action through `battle_target_calculate_map_for_action`
+at preview and at strike: an ability flagged direct-targeting (flags_4 0x20: Throw Stone
+0x94, monster 0x127) or an item thrown two panels or more (ITEM_INVENTORY: the trace is
+skipped for an adjacent panel) resolves its recipient with
+`battle_target_validate_weapon_target`'s direct trace. Only the AI's planning (`ai_clear`)
+checked the line before; the player's Throw Stone hit through terrain.
+
+`direct_skill.h` (`skill_direct`) names those actions; casts (every usable direct magic
+formula is AF_CAST) keep `cast_targets`' copy. The preview (`weapon_preview`, PLANNER)
+shows the recipient, Miss0% for terrain. `command_effect` gives the action to the first
+body on the line (Mime records that recipient's panel); Hamedo answers the aimed unit only.
+When terrain stops it, the action is spent (item included) as a miss with no roll. The
+recipient lives in the `direct_*` Work bytes (`direct_from`, `direct_to`, `direct_hit`),
+used once by COMBAT: in the modular build `cast_dispatch` has PLANNER op 7
+(`skill_target`, shared with the preview) classify and trace the dispatched action
+(`st.formula`) before COMBAT; the single image fills them in `command_effect`.
+
+Sizes: COMBAT +68, PLANNER +318 image bytes, resident +38 (TTPack input 58,497 ->
+58,535). A first draft marking the action in COMMAND and Mime cost +692; deciding in the
+resident (+392) left Gariland's effect draw without its heap. The four banks of main
+34f986a had 492 bytes left in all and no id swap fitted the change: it shipped after the
+fifth bank (`ffbq`, fa82ee4), banks 42,072/55,222/54,878/51,504/56,232. ram-check on
+that merge: Orbonne and Gariland start 24 bytes lower (11,478 and 10,678 free), every
+draw installs, Gariland's draw frame keeps 200 bytes.
+
+`check_direct_interception.c` (`direct_skill`): clear, terrain and body lines agree for
+preview, AI planning (`ai_clear`) and execution; a Potion over a wall is spent with no
+effect; adjacent items and the weapon Attack are not direct. The old code fails 7 of its
+checks. PC/sanitizers 557 checks 484C8029. On the 68000 (modular build) the 49 new
+checks pass, but only with the opening banks (`ffov0..3 ffoa ffoi ffost ffod`) added to
+the run: the native scripts' bank list lacks them (the suite fails from its arena check
+without them) and the full suite keeps four older native failures (ordinals 358, 359,
+361, 363, also on HEAD 2026-12-20).
+Remaining AI gap: `ai_clear` ignores KO bodies and uses 36-unit boxes, the original's AI
+trace counts every present unit at its sprite height.
+
 ## Ownership and capacity
 
 Only PLANNER24 image bytes change,6592 ->6744 (+152). ABI75/ModCtx348, the

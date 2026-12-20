@@ -1,3 +1,4 @@
+#include "direct_skill.h"
 // A rejected follow-up/response has no new animation; the root packet survives.
 static void weapon_obstructed(void)
 {
@@ -39,13 +40,22 @@ static void weapon_prepare(u8 a,u8 t)
     weapon_freeze();
 #endif
 }
+// A direct action's recipient (direct_skill.h; 255: terrain), 254 for any other action.
+static u8 skill_target(u8 a,u8 t,AbId ab)
+{
+    return skill_direct(a,t,ab)?direct_target(a,t):254;
+}
 // Pure geometry/count output for NUMBERS and its recipient card. No action,
 // payment, equipment, CT, live position or RNG mutation.
 static void weapon_preview(u8 a,u8 t,AbId ab)
 {
     u16 mask;u8 i;
     W->preview_target=t;W->preview_count=1;
-    if(!weapon_order(ab))return;
+    if(!weapon_order(ab)){
+        // A direct non-weapon action previews its actual recipient, as at strike.
+        if((i=skill_target(a,t,ab))!=254){W->preview_target=i;W->preview_count=i!=255;}
+        return;
+    }
     t=weapon_recipient(a,t);W->preview_target=t;
     W->preview_count=0;if(t==255)return;
     mask=weapon_panel_mask(UNIT_CELL(&st.unit[t]));
