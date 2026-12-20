@@ -168,23 +168,28 @@ for side, n, lines in (('ps1', 400, [dict(i=100, f=200, event=1, message=0, spea
                                                          lines=lines)))
 idx, at_line = scenetds.samples('018')
 assert [idx[k] for k in at_line] == [129, 329], 'a line\'s picture: the one before the A press closing it'
-assert idx[:3] == [0, 10, 20] and len(idx) == 42
-keep, pos = scenetds.ti_frames('018', idx)
-tl = scenetds.sc.timeline('018')
-assert len(pos) == len(idx) and keep == sorted(set(keep)) and pos == sorted(pos)
-assert [keep[pos[k]] for k in at_line] == [scenetds.sc.ti_at(tl, 129), scenetds.sc.ti_at(tl, 329)]
-scenetds.TI_MAX = 8
-keep, pos = scenetds.ti_frames('018', idx)
-assert len(keep) <= 8 and all(0 <= q < len(keep) for q in pos), 'the console decoder\'s bound'
-scenetds.TI_MAX = 240
+assert idx[:3] == [0, 5, 10] and len(idx) == 82
+keep, stride = scenetds.ti_frames('018')
+assert (keep, stride) == (list(range(900)), 1), 'the whole TI film at its own rate'
+scenetds.TI_MAX = 400
+keep, stride = scenetds.ti_frames('018')
+assert stride == 3 and len(keep) == 300 and keep[1] == 3, 'the console decoder\'s bound'
+scenetds.TI_MAX = 1200
 t = scenetds.scene_text('018', idx, at_line).decode().splitlines()
-assert t[0] == 'F\t30.0\t42' and t[1].startswith('S\t0,10,') and t[2].startswith('T\t')
-assert t[3:5] == ['L\t13\t100\tAlgus\tHi.\tsame', 'L\t34\t300\tRamza\tYo.\tdiff'], t[3:5]
+tl = scenetds.sc.timeline('018')
+assert t[0] == 'F\t30.0\t82' and t[1].startswith('S\t0,5,10,')
+assert t[2] == 'A\t1\t' + ','.join('%d,%d' % (p, q) for p, q in tl['anchors']) and t[2].endswith(',399,899'), t[2]
+assert t[3:5] == ['L\t26\t100\tAlgus\tHi.\tsame', 'L\t67\t300\tRamza\tYo.\tdiff'], t[3:5]
+assert scenetds.sc.ti_why('018') is None and not any(x.startswith('W\t') for x in t), 'filmed: nothing to explain'
+why = scenetds.sc.ti_why('007', g=dict(ready=False, view=dict(ok=False, missing=['view', 'trim']),
+                                       characters=dict(ok=False, items=[dict(ok=True), dict(ok=False)]),
+                                       poses=dict(ok=False, items=[])))
+assert why.endswith('Il manque : vue (angle de vue, murs) · persos 1/2 validés · poses : aucun repéré dans le film PS1.'), why
 assert [x.split('\t')[1] + ':' + x.split('\t')[4] for x in t if x[0] == 'D'] == ['view:default', 'trim:default', 'frame:default', 'staging:default']
 r = scenetds.apply(dict(type='note', scene='18', t=129, line=0, side='both', text='trop sombre', **{'from': '3ds'}))
 n = scenetds.sc.record('018')['notes'][-1]
 assert r.startswith('note #') and (n['t'], n['line'], n['author'], n['state']) == (129, 0, 'user', 'open')
-assert any(x.startswith('N\t%d\t13\tboth\topen\ttrop sombre' % n['id'])
+assert any(x.startswith('N\t%d\t26\tboth\topen\ttrop sombre' % n['id'])
            for x in scenetds.scene_text('018', idx, at_line).decode().splitlines())
 # the shared reporter (tools/ti3ds/src/studio_rep.inc -> studio/reports.py): kind, point, zone
 r = scenetds.apply({'type': 'note', 'kind': 'pose', 'scene': '018', 'side': 'ti', 'x': 40, 'y': 30,

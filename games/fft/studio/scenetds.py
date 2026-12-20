@@ -6,16 +6,18 @@ push(sids): studio/scn/ on the console's SD, only the files that changed (index.
              PS1 film (1/0), TI film (1/0), the gates in one line, open notes, proposals waiting
   S.fxc      the PS1 film (FXC1, fxstudio.fxc): every STEP-th picture and each line's finished
              picture (the one before the A press that closes it), at most MAX_SAMPLES
-  S.fxa      the TI frames shown at those pictures (FXA1, scenes.ti_at), each distinct one
-             once, at most TI_MAX (the console's FXA1 decoder's bound), when filmed
+  S.fxa      the TI film itself at its own rate (FXA1), every stride-th frame so that at most
+             TI_MAX go (4 KB each in the console's RAM), when filmed: the console picks the
+             frame from its clock through the anchors, not from the nearest PS1 sample
   S.txt      TAB-separated records, one a line:
                F  fps of the PS1 film, number of samples
                S  the samples' PS1 picture indices, comma-separated (the console's clock)
-               T  the S.fxa frame of each sample, comma-separated
+               A  the TI stride, then the anchors (scenes.timeline): PS1 index, TI frame, ...
                L  sample, PS1 index, speaker, text, TI state (same|diff|none)
                D  key, state, value, author (the map step's decisions: view, trim, frame, and
                   the dialogues' staging; author "default" is a first guess nobody chose)
                G  the gates: view, characters, poses (ok/missing counts)
+               W  why there is no TI film yet and what comes next (scenes.ti_why), when none
                N  note id, sample (-1: the whole scene), side, state, text, last reply
 pull(): every file the console wrote in studio/scn/out/, applied to the records as the user's
 own words (a note, a decision's approval or refusal), then deleted from the SD.
@@ -36,10 +38,10 @@ _spec = importlib.util.spec_from_file_location('streports', HERE / 'reports.py')
 reports = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(reports)
 
-STEP = 10                         # one PS1 picture in ten (3 a second at 30): the scrub
+STEP = 5                          # one PS1 picture in five (6 a second at 30), sparser when long
 MAX_SAMPLES = 400                 # the console decodes the film whole: 400 x 61 KB
 STAGING_TEXT = dict(normal='normale', face='face à face')   # the console maps them back
-TI_MAX = 240                      # st_fx_decode's bound (tools/ti3ds/src/studio_fx.inc)
+TI_MAX = 1200                     # st_fx_decode's scene bound (studio_fx.inc): 4.8 MB of RAM
 DIR = '/fs/studio/scn'
 
 
@@ -105,20 +107,13 @@ def _value_text(key, v):
     return _flat(json.dumps(v, ensure_ascii=False))
 
 
-def ti_frames(sid, idx):
-    """The TI frame index at each sample, and the distinct ones the console gets (in order,
-    at most TI_MAX: beyond, every other one is dropped until it fits), with each sample's
-    position among them."""
+def ti_frames(sid):
+    """The TI frames the console gets: every stride-th one of the film, at most TI_MAX."""
     b = sc.track(sid, 'ti')
     if not b:
-        return [], []
-    tl = sc.timeline(sid)
-    at = [min(b['n'] - 1, sc.ti_at(tl, i)) for i in idx]
-    keep = sorted(set(at))
-    while len(keep) > TI_MAX:
-        keep = keep[::2]
-    pos = [max(0, sum(1 for f in keep if f <= t) - 1) for t in at]
-    return keep, pos
+        return [], 1
+    stride = -(-b['n'] // TI_MAX)
+    return list(range(0, b['n'], stride)), stride
 
 
 def scene_text(sid, idx, at_line):
@@ -126,9 +121,9 @@ def scene_text(sid, idx, at_line):
     tl = sc.timeline(sid)
     rec = sc.record(sid)
     out = ['F\t%s\t%d' % (a['fps'] if a else 30, len(idx)), 'S\t' + ','.join(map(str, idx))]
-    keep, pos = ti_frames(sid, idx)
+    keep, stride = ti_frames(sid)
     if keep:
-        out.append('T\t' + ','.join(map(str, pos)))
+        out.append('A\t%d\t%s' % (stride, ','.join('%d,%d' % (p, t) for p, t in tl['anchors'])))
     for k, row in enumerate(tl['lines']):
         ti = 'none' if row['ti'] is None else ('same' if _flat(row['ti_text']) == _flat(row['text']) else 'diff')
         out.append('\t'.join(['L', str(at_line[k] if k < len(at_line) else 0), str(row['ps1']), _flat(row['speaker']),
@@ -139,6 +134,9 @@ def scene_text(sid, idx, at_line):
             out.append('\t'.join(['D', key, d.get('state') or '-', _value_text(key, d.get('value')),
                                   d.get('author') or '-']))
     out.append('G\t' + _gates(sid))
+    why = sc.ti_why(sid)
+    if why:
+        out.append('W\t' + _flat(why))
 
     def sample_of(t):
         if t is None:
@@ -162,7 +160,7 @@ def films(sid, idx):
     from PIL import Image
     d = _cache(sid)
     d.mkdir(parents=True, exist_ok=True)
-    key = hashlib.sha256(json.dumps([2, idx, (sc.WORK / sid / 'ps1' / 'track.json').stat().st_mtime,
+    key = hashlib.sha256(json.dumps([3, idx, (sc.WORK / sid / 'ps1' / 'track.json').stat().st_mtime,
                                      [(sc.WORK / sid / 'ti' / 'track.json').stat().st_mtime]
                                      if sc.track(sid, 'ti') else []]).encode()).hexdigest()[:16]
     stamp = d / 'key.txt'
@@ -174,7 +172,7 @@ def films(sid, idx):
         # video mode (009: 91 frames at 320x240, then 256x240); one size a film
         (d / 'ps1.fxc').write_bytes(fxstudio.fxc(ps, max(10, round(1000 * STEP / a['fps']))))
         (d / 'ti.fxa').unlink(missing_ok=True)
-        keep, _ = ti_frames(sid, idx)
+        keep, _ = ti_frames(sid)
         if keep:
             ti = [fxstudio.ti_levels(Image.open(sc.frame_path(sid, 'ti', f))) for f in keep]
             (d / 'ti.fxa').write_bytes(fxtiles.encode(ti, 33, at=(0, 0)))

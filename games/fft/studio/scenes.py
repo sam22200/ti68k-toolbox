@@ -695,6 +695,38 @@ def gates(sid):
                 sprites=SPRITE_STUDIO_PORT)
 
 
+VIEW_KEYS = dict(view='angle de vue', trim='murs', frame='cadre')
+
+
+def ti_why(sid, g=None):
+    """Why a scene has no TI film yet and what comes next, in the user's words (the web client
+    and the console say the same); None when it has one."""
+    sid = sid.lower()
+    if (WORK / sid / 'ti' / 'track.json').exists():
+        return None
+    if sid in TI_SCENES:
+        return 'Scène TI livrée, pas encore filmée : « fft-scenes record %s --ti » (~40 s).' % sid
+    try:
+        g = g or gates(sid)
+    except Exception as x:          # the gates read the other Studios: said, not fatal
+        return "Pas encore de scène TI : l'extracteur de scènes (M2b) la produira ; portes illisibles (%s)." % x
+    if g['ready']:
+        return ("Pas encore de scène TI : les trois portes sont vertes, la scène attend "
+                "l'extracteur de scènes (M2b, pas encore écrit).")
+    miss = []
+    if not g['view']['ok']:
+        miss.append('vue (%s)' % ', '.join(VIEW_KEYS.get(m, m) for m in g['view']['missing']))
+    for name, done, x in (('persos', 'validés', g['characters']), ('poses', 'validées', g['poses'])):
+        if 'unavailable' in x:
+            miss.append('%s : %s' % (name, x['unavailable']))
+        elif not x['items']:
+            miss.append('%s : aucun repéré dans le film PS1' % name)
+        elif not x['ok']:
+            miss.append('%s %d/%d %s' % (name, sum(i['ok'] for i in x['items']), len(x['items']), done))
+    return ("Pas encore de scène TI : l'extracteur de scènes (M2b) la produira quand les trois "
+            "portes seront vertes. Il manque : %s." % ' · '.join(miss))
+
+
 def frame_path(sid, side, i):
     return WORK / sid / side / 'frames' / ('%05d.%s' % (i, 'jpg' if side == 'ps1' else 'png'))
 

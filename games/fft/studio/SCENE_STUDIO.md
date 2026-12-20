@@ -39,13 +39,19 @@ CDN), `tools/bin/fft-scenes` (CLI), `studio/test_scenes.py` (in `make studio-tes
 ### On the 3DS (M3)
 
 The console cannot run the PS1, so the PC sends films: per filmed scene one PS1 picture in
-ten (3 a second) plus each line's finished picture (the one before the A press that closes
-it), at most 400, as FXC1 (one palette, XOR'd frames: 3.3 MB for the chapel's 286 samples,
-16 MB for the seven chapter I scenes filmed); the TI frame at each sample by the web
-client's timeline rule, each distinct frame once (the console's FXA1 decoder takes 240 at
-most: 134 for the chapel); a text with the clock, the lines, the map decisions, the gates
-and the notes. Player: PS1 on the top screen beside the current line (speaker, text, TI
-same / different / absent), TI x2 below, a timeline of the lines and notes. A play / pause,
+five (6 a second; sparser when the film is long, the chapel gets one in seven) plus each
+line's finished picture (the one before the A press that closes it), at most 400, as FXC1
+(one palette, XOR'd frames); the TI film whole at its own rate (FXA1, every stride-th frame
+when over 1200: 4 KB a frame in the console's RAM, the chapel's 589 all sent) with the
+timeline's anchors, so the console takes the TI frame from its clock and plays it smoothly
+between the PS1 samples (2026-12-20, Azahar: the chapel's TI 9 frames a second where the
+original moves, was 3; app at 58-60 fps); a text with the clock, the lines, the map
+decisions, the gates, why there is no TI film yet (`scenes.ti_why`: the missing gates, or
+the record command; the web client says the same) and the notes. The API's state gives
+`ps1_fps` and `ti_fps`, the frames drawn in the last second. List: a long press on up/down
+scrolls fast (`list_step` in `studio_rep.inc`, for every Studio list). Player: PS1 on the
+top screen beside the current line (speaker, text, TI same / different / absent), TI x2
+below, a timeline of the lines and notes. A play / pause,
 L/R line by line, d-pad one sample, touch the bar to seek, X a report at this moment (the
 Studios' shared reporter, `tools/ti3ds/src/studio_rep.inc`: the bottom screen shows the TI or,
 reduced, the PS1 picture; a tap pins a point, a stroke outlines a zone; its kind -- mal placé,

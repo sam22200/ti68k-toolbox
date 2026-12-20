@@ -143,7 +143,7 @@ async function load() {
   D = await api('/api/scenes/' + S); C = await api(`/api/scenes/${S}/cast`);
   const r = D.record, tl = D.timeline;
   $('#info').textContent = `${D.scene.name} — carte ${D.scene.map}, événements ${D.scene.events.map(e => e.toString(16)).join(', ')}`;
-  $('#tisrc').textContent = D.ti_source ? 'Source TI : ' + D.ti_source : 'Pas encore de scène TI (extracteur de scènes, J2).';
+  $('#tisrc').textContent = D.ti_why || (D.ti_source ? 'Source TI : ' + D.ti_source : '');
   // lines
   const L = $('#lines'); L.innerHTML = '';
   tl.lines.forEach((l, k) => { const d = document.createElement('div'); d.dataset.k = k;
