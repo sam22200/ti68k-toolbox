@@ -40,6 +40,9 @@ main { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(520px, 1.
 .pill.ship { color: var(--green); background: var(--green-bg); border-color: transparent; }
 .pill.film { color: var(--info); background: var(--info-bg); border-color: transparent; }
 .pill.warn { color: var(--orange); background: var(--orange-bg); border-color: transparent; }
+.pill.l-green { color: #fff; background: var(--green); border-color: transparent; }
+.pill.l-orange { color: #111; background: var(--orange); border-color: transparent; }
+.pill.l-red { color: #fff; background: var(--red); border-color: transparent; }
 .size { text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; }
 .size b { font-size: 13px; }
 .detail { background: var(--glass); border: 1px solid var(--line); border-radius: 14px; padding: 16px; align-self: start; position: sticky; top: 12px; }
@@ -135,6 +138,8 @@ async function renderGroups() {
 }
 
 const VL = {keep: 'garder', variant: 'variante', share: 'partager', drop: 'abandonner'};
+const LIGHT = {green: 'vert', orange: 'orange', red: 'rouge'};
+const lpill = l => l ? `<span class="pill l-${l.color}" title="${esc(l.why)}">● ${LIGHT[l.color]}</span>` : '';
 function vpill(v) {
   if (!v) return '';
   const t = VL[v.value] + (v.value == 'share' ? ' ' + v.share_with : v.value == 'variant' ? ' ' + v.variant : '');
@@ -228,7 +233,7 @@ function render() {
       <div class="thumb" ${th}>${r.film ? '' : r.id}</div>
       <div><div class="name">${esc(r.name)} <span class="sub">${r.id}</span></div>
         <div><span class="pill">${esc(r.category_label)}</span>${r.monster ? '<span class="pill warn">monstre</span>' : ''}${r.kind ? `<span class="pill">${r.kind}</span>` : ''}
-        ${r.shipped ? '<span class="pill ship">livré</span>' : ''}${r.film ? '<span class="pill film">filmé</span>' : ''}
+        ${r.shipped ? '<span class="pill ship">livré</span>' : ''}${r.film ? '<span class="pill film">filmé</span>' : ''}${lpill(r.light)}
         ${r.reuse.length ? '<span class="pill warn">partage ?</span>' : ''}${r.group && r.group.rep != r.id ? `<span class="pill warn">≈ ${r.group.rep}</span>` : ''}
         ${vpill(r.verdict)}${r.notes_open ? '<span class="pill warn">note</span>' : ''}${r.covers && r.covers.length ? `<span class="pill">couvre ${r.covers.length}</span>` : ''}
         ${bad(r) ? '<span class="pill warn">à revoir</span>' : ''}${r.duplicate_of ? `<span class="pill warn">= ${r.duplicate_of}</span>` : ''}</div>
@@ -257,6 +262,7 @@ function show(id) {
     ['Mise en scène', st ? `${esc(st.set_name)} (0x${st.set.toString(16)}) n° ${st.index}, Ramza à Gariland`
       + (st.how == 'monstre' ? ' — technique de monstre : le set de monstre 0xB3 reçoit cette technique en case 0, en RAM' : '')
       + (st.pokes.length && st.how != 'monstre' || st.pokes.length > 2 ? ' — portée élargie à 4 en RAM' : '') + (st.aim === '' ? ' — sur soi' : '') : 'impossible (pas d\'aptitude à lancer)'],
+    ['Feu TI', r.light ? `${lpill(r.light)} ${esc(r.light.why)} <span class="sub">(vert : ≥ 10 fps et ≤ 4 Ko ; rouge : < 6 fps ou > 6 Ko)</span>` : '—'],
     ['Groupe mesuré', r.group ? `avec <a href="#" data-go="${r.group.rep}">${esc(r.group.label)}</a> (${r.group.size} effets${r.group.rep != r.id ? ', ressemblance ' + r.group.score.toFixed(2) : ', représentant'})` : '—'],
     ['Les plus proches', r.near.length ? r.near.map(n => `<a href="#" data-go="${n.id}">${esc(n.name)}</a> ${n.score.toFixed(2)}`).join(' · ') : '—'],
     ['Pourquoi', esc(r.why || r.note || '—')],

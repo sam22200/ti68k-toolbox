@@ -303,6 +303,7 @@ def catalogue(t=None):
             seen[eid] = r['id']
         r['film'] = film_state(r['id'])
         r['film_error'] = film_error(r['id'])
+        r['light'] = light(r['film'])
     by_name = {r['name']: r['id'] for r in rows}
     gp = OUT / 'groups.json'
     g = json.loads(gp.read_text()) if gp.exists() else dict(groups=[], near={}, reuse={})
@@ -347,6 +348,25 @@ def film_state(key):
 def _png_frames(folder, pattern):
     from PIL import Image
     return [Image.open(f).convert('RGB') for f in sorted(folder.glob(pattern)) if '%' not in f.name]
+
+
+# THE TI LIGHT (2026-12-21, thresholds the user approved): the filmed TI bank judged by its
+# speed and its size, the worse of the two. Fire 2 (12 fps, 2.7 KB) is green, Flare (2.5 fps)
+# red. The pool needs no criterion: the exporter builds every bank against it.
+LIGHT_FPS = (10.0, 6.0)          # at least the first: green; under the second: red
+LIGHT_BYTES = (4096, 6144)       # at most the first: green; over the second: red
+LIGHT_LABELS = dict(green='vert', orange='orange', red='rouge')
+
+
+def light(film):
+    """{color green|orange|red, why} for a filmed TI bank, None without one."""
+    if not film or film.get('ti_error') or not film.get('fps_ti') or not film.get('bytes'):
+        return None
+    fps, size = film['fps_ti'], film['bytes']
+    rank = lambda v, good, bad, up: 0 if (v >= good if up else v <= good) else 2 if (v < bad if up else v > bad) else 1
+    k = max(rank(fps, *LIGHT_FPS, True), rank(size, *LIGHT_BYTES, False))
+    return dict(color=('green', 'orange', 'red')[k],
+                why=('%.1f fps · %.1f Ko' % (fps, size / 1024)).replace('.', ','))
 
 
 def film_error(key):
@@ -870,7 +890,7 @@ def list_text(rows):
     reuse (names, comma), note, measured group, verdict (E3: "garder", "partager E019",
     "+" when it is Claude's proposal, "-" none), open notes (count), the jobs whose skill set
     holds one of its abilities (comma), monster technique (1/0), what its bank could also
-    play (E3 coverage: "Ether, Hi-Ether")."""
+    play (E3 coverage: "Ether, Hi-Ether"), the TI light (g/o/r, "-" not filmed)."""
     out = []
     for r in rows:
         v = r.get('verdict')
@@ -885,7 +905,8 @@ def list_text(rows):
                               (r['film'] or {}).get('variant', '') if r['film'] else r['note'],
                               _group_text(r), vt, str(r.get('notes_open', 0)), _clip(', '.join(r.get('jobs', []))),
                               '1' if r.get('monster') else '0',
-                              _clip(', '.join(c['name'] for c in r.get('covers', [])))]))
+                              _clip(', '.join(c['name'] for c in r.get('covers', []))),
+                              (r.get('light') or {}).get('color', '-')[0]]))
     return ('\n'.join(out) + '\n').encode('utf-8')
 
 

@@ -64,11 +64,24 @@ def test_list_text():
     row = dict(id='E017', tier=0, category_label='Feu', name='Fire 2', size=2666, kind='image',
                film=dict(variant='livré'), plays=['Fire', 'Fire 2'], reuse=[dict(name='Fire 4')], note='')
     line = F.list_text([row]).decode().rstrip('\n').split('\t')
-    assert line == ['E017', '0', 'Feu', 'Fire 2', '2,7 Ko', 'image', '1', 'Fire, Fire 2', 'Fire 4', 'livré', '', '-', '0', '', '0', ''], line
+    assert line == ['E017', '0', 'Feu', 'Fire 2', '2,7 Ko', 'image', '1', 'Fire, Fire 2', 'Fire 4', 'livré', '', '-', '0', '', '0', '', '-'], line
     row.update(id='E019', group=dict(rep='E017', label='Feu : Fire 2', score=0.861, size=2))
-    assert F.list_text([row]).decode().rstrip('\n').split('\t')[-6] == 'proche de Fire 2 (0.86)'
+    assert F.list_text([row]).decode().rstrip('\n').split('\t')[-7] == 'proche de Fire 2 (0.86)'
     row.update(id='E017')
-    assert F.list_text([row]).decode().rstrip('\n').split('\t')[-6] == 'représentant de 2 effets'
+    assert F.list_text([row]).decode().rstrip('\n').split('\t')[-7] == 'représentant de 2 effets'
+    row.update(light=F.light(dict(fps_ti=12.1, bytes=2666)))
+    assert F.list_text([row]).decode().rstrip('\n').split('\t')[-1] == 'g'
+
+
+def test_light():
+    L = lambda fps, size, **k: (F.light(dict(fps_ti=fps, bytes=size, **k)) or {}).get('color')
+    assert L(12.1, 2666) == 'green'                  # Fire 2
+    assert L(2.5, 1612) == 'red'                     # Flare
+    assert L(7.0, 2000) == 'orange' and L(15.0, 5000) == 'orange'
+    assert L(10.0, 4096) == 'green' and L(6.0, 6144) == 'orange'      # the bounds
+    assert L(15.0, 6145) == 'red' and L(5.9, 1000) == 'red'
+    assert L(15.0, 1000, ti_error='x') is None and F.light(None) is None
+    assert F.light(dict(fps_ti=12.1, bytes=2666))['why'] == '12,1 fps · 2,6 Ko'
 
 
 def test_stage():

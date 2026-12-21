@@ -171,6 +171,13 @@ indexed by its own rate, the shorter one holds its last picture.
   (`effect_anim --render` loops on them, a tool bug not fixed yet), and a coverage run does
   not try them again. Run the whole job in a scope too:
   `systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 fft-effects coverage --refresh`.
+- **TI light** (2026-12-21, thresholds the user approved; `fxstudio.light`): every filmed
+  TI bank gets green, orange or red, the worse of its speed and its size: green at >= 10 fps
+  and <= 4 KB, red under 6 fps or over 6 KB (Fire 2 12.1 fps / 2.6 KB green, Flare 2.5 fps
+  red). The pool is no criterion: the exporter builds every bank against it. Shown as a pill
+  on the web cards and detail, a dot on the 3DS list, a line under the thumbnail, the
+  detail's TI line and the decision screen (list.txt's last column g/o/r). On 2026-12-21:
+  35 green, 25 orange, 21 red, 5 without a TI film.
 - **E4, cycles** (`fft-effects cycles E025 [--variant N]`, web "Mesurer", `studio/fxcycles.py`):
   the export staged alone in an arena directory with a one-row `ffex` index (a shipped
   effect uses the chapter's own banks), then `check_capacity_render.py --case battle-fx
