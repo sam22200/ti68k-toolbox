@@ -536,6 +536,7 @@ WEIGHTS = dict(shape=0.30, colour=0.45, size=0.10, length=0.10, rhythm=0.05)
 RENDER_MEM = '2G'               # one effect_anim render's ceiling (its own systemd scope)
 FEATURE_PIXELS = 1 << 20        # a decoded frame past this is shrunk before it is read
 HEAVY_WORKERS = 3               # renders at once: at most HEAVY_WORKERS x RENDER_MEM
+RENDER_SECONDS = 240            # past this a render is stopped and kept as failed
 
 
 def decoded(key, effect=None):
@@ -559,8 +560,14 @@ def decoded(key, effect=None):
         if shutil.which('systemd-run'):
             cmd = ['systemd-run', '--user', '--scope', '-q', '-p', 'MemoryMax=' + RENDER_MEM,
                    '-p', 'MemorySwapMax=0'] + cmd
-        ok = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                            timeout=600).returncode == 0
+        # A TIME CEILING TOO (2026-12-21): E071-E080 never end (effect_anim loops), and
+        # 2 GB is reached only after minutes. Stopped at RENDER_SECONDS, kept as failed
+        # like a crash, so a coverage run does not try it again.
+        try:
+            ok = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                timeout=RENDER_SECONDS).returncode == 0
+        except subprocess.TimeoutExpired:
+            ok = False
         (d / ('done' if ok else 'failed')).write_text('')
         if not ok:
             return []

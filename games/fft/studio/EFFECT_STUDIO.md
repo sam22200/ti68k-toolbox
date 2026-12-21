@@ -166,7 +166,10 @@ indexed by its own rate, the shorter one holds its last picture.
   **Memory** (2026-12-20: twice a ~20 GB python took the whole Claude app down): each
   `effect_anim` render runs in its own systemd scope under `RENDER_MEM` (2G), at most
   `HEAVY_WORKERS` (3) at once, a frame past 1 Mpx is shrunk before it is read, and only the
-  per-effect `features.json` summaries are held. Run the whole job in a scope too:
+  per-effect `features.json` summaries are held. A render past `RENDER_SECONDS` (240 s) is
+  stopped and kept as failed (`decoded/failed`), like a crash: E071-E080 never end
+  (`effect_anim --render` loops on them, a tool bug not fixed yet), and a coverage run does
+  not try them again. Run the whole job in a scope too:
   `systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 fft-effects coverage --refresh`.
 - **E4, cycles** (`fft-effects cycles E025 [--variant N]`, web "Mesurer", `studio/fxcycles.py`):
   the export staged alone in an arena directory with a one-row `ffex` index (a shipped
