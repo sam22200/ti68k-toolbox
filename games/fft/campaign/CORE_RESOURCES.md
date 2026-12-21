@@ -280,7 +280,8 @@ dropped by the user for Chapter I: "si c'est si peu on laisse tomber").
   Measured per pack (per-frame LZSA1 / ZX0 per scene in chunks of at most 32 /
   ledger Free, before these lines): I 77,171 / 38,363 / already counted (the
   ledger's 100,947-byte line is now 77,171 measured plus 4,186 for 26 sheet frames
-  still estimated: Free 1,291 -> 20,881); II-A 39,662 / 14,634 / 514,138;
+  still estimated: Free 1,291 -> 20,881, 20,189 on
+  the 903,192-byte core); II-A 39,662 / 14,634 / 514,138;
   II-B 11,950 / 5,095 / 773,102; III-A 22,395 / 9,506 / 701,362; III-B 54,693 /
   24,754 / 586,303; IV-A 45,637 / 20,300 / 474,200; IV-B 27,507 / 12,638 /
   588,950; IV-C 32,846 / 13,382 / 549,214; Chapter IV side quests 39,162 /

@@ -68,9 +68,9 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
 | Archivable Flash, empty Titanium (`EM_survey`) | 2,555,826 | measured 2026-11-24, `experiments/archfree/` (TI's 2.7 MB is `allExceptBaseCode` 2,686,976, not archivable) |
 | Reserve kept | 131,072 | |
 | Archive header per archived variable | 23 | measured 22.39/22.34 |
-| Core, last `make packages` (key da70ad789efb) | 902,500 | [BUDGET_LEDGER.md](../campaign/BUDGET_LEDGER.md) |
-| Content room per pack | 1,522,254 | ledger |
-| Pack I counted / margin / earmarked effects / free | 1,321,373 / 200,881 / 180,000 / 20,881 | ledger, 2026-12-21 (half measured) |
+| Core, last `make packages` (key 83f66706e263) | 903,192 | [BUDGET_LEDGER.md](../campaign/BUDGET_LEDGER.md) |
+| Content room per pack | 1,521,562 | ledger |
+| Pack I counted / margin / earmarked effects / free | 1,321,373 / 200,189 / 180,000 / 20,189 | ledger, 2026-12-21 (half measured) |
 | Battle image `fftbat` before packing | 64,640 | 2026-12-15, [RESIDENT_BUDGET.md](../campaign/RESIDENT_BUDGET.md) |
 | TTPack input ceiling (patched pucrunch) | 65,535 | was 64,936; `tools/gcc4ti-patches/` |
 | Program size ld-tigcc accepts (its `-v` size) | 65,517 | 0xFFEA + size word + tag: tighter than TTPack; 2026-12-15 |
