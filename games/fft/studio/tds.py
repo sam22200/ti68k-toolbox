@@ -804,10 +804,11 @@ def look_check(host=None, looks=None):
     return dict(map=m, checked=len(out), same=sum(bool(x['same']) for x in out), looks=out)
 
 
-def shot(out_dir, host=None):
-    """Both console screens as PNGs (act=shot writes them on the SD; fetched here)."""
+def shot(out_dir, host=None, action='shot'):
+    """Both console screens as PNGs (act=shot writes them on the SD; fetched here). `action`:
+    another Studio's shot act (efxshot), same two files."""
     host, token = target(host)
-    r = act('shot', host)
+    r = act(action, host)
     os.makedirs(out_dir, exist_ok=True)
     paths = []
     for name in ('shot-top.png', 'shot-bottom.png'):
