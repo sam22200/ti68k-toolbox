@@ -114,18 +114,22 @@ def push_index(folder, files, host, token, cache=True, path=None):
     return sent, n
 
 
-def pull_outbox(folder, apply, host, token, studio=None):
+def pull_outbox(folder, apply, host, token, studio=None, stale=None):
     """Every request the console wrote in /fs/FOLDER/out, oldest first: apply(obj) says what
     it did; then the file is deleted. One that fails stays on the console and is said here.
     studio: only the requests whose "studio" member names it (the console's one outbox,
     studio/out, S5b: "maps", "sprites", "scenes"; none written by an older app = "maps"),
-    the others left for their Studio's round. Returns (done, errors)."""
+    the others left for their Studio's round. stale(names): those deleted unread (a burst's
+    older requests, superseded by its last). Returns (done, errors)."""
     st, body = req(host, token, 'GET', '/fs/%s/out' % folder)
     if st != 200:                                      # no out/ yet: nothing written
         return [], []
     done, errors = [], []
-    for e in sorted(json.loads(body).get('entries', []), key=lambda e: e['name']):
-        if e.get('dir'):
+    entries = sorted((e for e in json.loads(body).get('entries', []) if not e.get('dir')), key=lambda e: e['name'])
+    drop = stale([e['name'] for e in entries]) if stale else ()
+    for e in entries:
+        if e['name'] in drop:
+            req(host, token, 'DELETE', '/fs/%s/out/%s' % (folder, e['name']))
             continue
         st, raw = req(host, token, 'GET', '/fs/%s/out/%s' % (folder, e['name']))
         try:

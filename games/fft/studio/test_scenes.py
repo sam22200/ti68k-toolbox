@@ -250,6 +250,39 @@ scenetds.apply(dict(type='set', scene='1', cut=0, walls=[2, 3], hmax=9, x=16, y=
 assert sc_.value('001', 'trim') is None, 'no cut: the walls and the height go with it'
 bad = scenetds.crop_files('001', 4, dict(cut=1, walls=[9, 1], hmax=3, x=0, y=0))
 assert list(bad) == ['001.crop.txt'] and bad['001.crop.txt'].decode().startswith('V\t4\nE\ttrim.walls'), bad
+# prerendered: a preview is rendered once (the seq is the request's), the neighbours are the
+# crops one console step away (frame first), and the idle turns render them while HOT
+import time  # noqa: E402
+from PIL import Image  # noqa: E402
+cr_, renders = scenetds._crop(), []
+real_preview, cr_.preview = cr_.preview, lambda sid, trim, frame: (renders.append((trim, frame)) or
+    dict(ps1=Image.new('RGB', (400, 240)), ti=np.zeros((100, 160), np.uint8), info=['x']))
+try:
+    scenetds.PREVIEWS.clear()
+    o = dict(cut=1, walls=[2, 3], hmax=10, x=16, y=40)
+    a1, a2 = scenetds.crop_files('001', 5, o), scenetds.crop_files('001', 6, o)
+    assert len(renders) == 1 and a1['001.crop.fxc'] == a2['001.crop.fxc'], 'one render'
+    assert a2['001.crop.txt'].decode().startswith('V\t6\t1\t2\t3\t10\t16\t40\t160\nI\tx'), a2['001.crop.txt']
+    nb = scenetds.neighbours('001', *scenetds.crop_of('001', o))
+    assert nb[0] == scenetds.crop_of('001', dict(o, x=24)) and len(nb) == 11, nb   # x±8 y±4 l±1 r±1 h±1, cut off
+    assert nb[-1] == (None, dict(x=16, y=40, w=160)), 'the cut off'
+    assert scenetds.neighbours('001', *scenetds.crop_of('001', o), step=(3, 1))[0] == \
+        scenetds.crop_of('001', dict(o, hmax=11)), 'the step just taken first'
+    scenetds.HOT[0] = 0
+    assert scenetds.prerender() == 0, 'no crop page open'
+    scenetds.HOT[0] = time.time() + 60
+    while scenetds.prerender():
+        pass
+    assert len(renders) == 12 and all(scenetds.prerender() == 0 for _ in '12'), len(renders)
+    scenetds.crop_files('001', 7, dict(o, walls=[3, 3]))
+    assert len(renders) == 12, 'a step answered without rendering'
+    assert scenetds.apply(dict(type='warm', scene='1')) == 'crop warm 001' and scenetds.WARM == ['001']
+    names = ['scn-001-5-0-crop.json', 'scn-001-6-1.json', 'scn-001-7-2-crop.json', 'scn-00d-8-3-crop.json']
+    assert scenetds._stale(names) == {'scn-001-5-0-crop.json'}, 'a burst: its last request per scene only'
+finally:
+    cr_.preview, scenetds.HOT[0] = real_preview, 0
+    del scenetds.WARM[:]
+    scenetds.PREVIEWS.clear(); scenetds.SHOWN.clear()
 
 # who joins and leaves (tools/roster_changes.py): the require rules run by opcode 0x78 7,
 # CallFunction 1 joins silently, DismissUnit removes; an AddUnit holds for the ENTD's events

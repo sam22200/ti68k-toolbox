@@ -12,6 +12,7 @@ Studio's "3DS" button) until S6 gives them records to pull into.
 
 `fft-studio serve --3ds` (the hub) runs it whole; `fft-studio sync`, `fft-sprites sync` and
 `fft-scenes sync-3ds` run it for their Studio alone."""
+import sys
 import time
 
 import tds
@@ -93,13 +94,23 @@ def turn(host, only=None, log=print, said=None):
     return True
 
 
+def _hot():
+    """A scene's « Recadrage » page open on the console (scenetds.HOT)."""
+    m = sys.modules.get('scenetds')
+    return bool(m) and m.HOT[0] > time.time()
+
+
 def loop(host=None, interval=2.0, log=print, only=None):
-    """The loop, forever."""
+    """The loop, forever: every `interval`, or every 0.25 s for the scenes alone while a crop
+    page is open (each other Studio still every `interval`)."""
     host, _ = tds.target(host)
-    down, said = False, {}
+    down, said, last = False, {}, 0.0
     while True:
+        full = not _hot() or time.time() - last >= interval
         try:
-            turn(host, only, log, said)
+            turn(host, only if full else ('scenes',), log, said)
+            if full:
+                last = time.time()
             if down:
                 log('3ds %s: back' % host)
             down = False
@@ -109,4 +120,4 @@ def loop(host=None, interval=2.0, log=print, only=None):
             down = True
             _forget(host)                          # a console back from sleep gets everything
             time.sleep(max(interval, 5.0))
-        time.sleep(interval)
+        time.sleep(0.25 if _hot() else interval)

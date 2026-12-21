@@ -258,13 +258,15 @@ static void scn_seek(int k)
     scn_dirty_top = 1; bot_dirty = 1;
 }
 
-static int scn_out(const char *json_body)
+/* tag: "-crop" names a crop preview's request, so the PC drops the older ones of a burst
+   unread (scenetds.pull) */
+static int scn_out_tagged(const char *json_body, const char *tag)
 {
     char path[160];
     FILE *f;
     mkdir(ROOT "/studio", 0777); mkdir(STUDIO_OUT, 0777);
-    snprintf(path, sizeof path, STUDIO_OUT "/scn-%s-%llu-%d.json", scn_rows[scn_sel].id,
-             (unsigned long long)osGetTime(), scn_sent);
+    snprintf(path, sizeof path, STUDIO_OUT "/scn-%s-%llu-%d%s.json", scn_rows[scn_sel].id,
+             (unsigned long long)osGetTime(), scn_sent, tag);
     if (!(f = fopen(path, "w"))) { say("Studio scènes : écriture impossible sur la SD"); return -1; }
     fprintf(f, "{\"studio\": \"scenes\", \"scene\": \"%s\", %s, \"from\": \"3ds\"}\n", scn_rows[scn_sel].id, json_body);
     fclose(f);
@@ -272,6 +274,8 @@ static int scn_out(const char *json_body)
     session_log("scenes: %s written", path);
     return 0;
 }
+
+static int scn_out(const char *json_body) { return scn_out_tagged(json_body, ""); }
 
 static void scn_note(const char *given)
 {
@@ -374,7 +378,7 @@ static void scn_crop_ask(int values)
         snprintf(body, sizeof body, "\"type\": \"crop\", \"seq\": %d, \"cut\": %d, \"walls\": [%d, %d], \"hmax\": %d, "
                  "\"x\": %d, \"y\": %d, \"w\": %d", scn_cseq, scn_cv[0], scn_cv[1], scn_cv[2], scn_cv[3], scn_cv[4], scn_cv[5], scn_cw);
     else snprintf(body, sizeof body, "\"type\": \"crop\", \"seq\": %d", scn_cseq);
-    scn_out(body);
+    scn_out_tagged(body, "-crop");
     scn_cdirty = 0;
     bot_dirty = 1; scn_dirty_top = 1;
 }
@@ -452,15 +456,16 @@ static void scn_scroll_to(void)
     if (scn_sel >= scn_top + SCN_ROWS) scn_top = scn_sel - SCN_ROWS + 1;
 }
 
-/* the PC wrote into studio/: once it has been quiet a second, read the words again (and the
-   films when this scene's changed size) */
+/* the PC wrote into studio/: once it has been quiet a second (0.2 s on the « Recadrage » page,
+   whose S.crop.txt is written last), read the words again (and the films when this scene's
+   changed size) */
 static void scn_refresh(void)
 {
     char keep[8];
     int i;
     if (api_studio_rx == scn_rx_seen) return;
     if (!scn_rx_t) { scn_rx_t = osGetTime(); return; }
-    if (osGetTime() - scn_rx_t < 1000) return;
+    if (osGetTime() - scn_rx_t < (scn_page == 3 ? 200 : 1000)) return;
     scn_rx_seen = api_studio_rx; scn_rx_t = 0;
     snprintf(keep, sizeof keep, "%s", scn_n ? scn_rows[scn_sel].id : "");
     scn_read_list();
@@ -685,7 +690,7 @@ static void scn_draw_bottom(void)
 static void scn_tick(void)
 {
     scn_refresh();
-    if (scn_page == 3 && scn_cdirty && osGetTime() - scn_cchange >= 500) scn_crop_ask(1);
+    if (scn_page == 3 && scn_cdirty && osGetTime() - scn_cchange >= 250) scn_crop_ask(1);
     if (scn_page == 1 && scn_play) {
         int k = scn_now();
         if (k != scn_k || !scn_play) { scn_k = k; scn_dirty_top = 1; bot_dirty = 1; }
@@ -801,7 +806,7 @@ static void scn_keys(u32 down, u32 held)
         if (down & (KEY_DRIGHT | KEY_CPAD_RIGHT)) { scn_play = 0; scn_seek(scn_k + 1); }
         if (down & (KEY_DLEFT | KEY_CPAD_LEFT)) { scn_play = 0; scn_seek(scn_k - 1); }
         if (down & KEY_X) { scn_report(1); scn_dirty_top = 1; }
-        if (down & KEY_Y) { scn_play = 0; scn_page = 2; scn_dsel = 0; bot_dirty = 1; }
+        if (down & KEY_Y) { scn_play = 0; scn_page = 2; scn_dsel = 0; bot_dirty = 1; scn_out("\"type\": \"warm\""); }
         return;
     }
     if (down & KEY_B) { scn_close(); return; }
@@ -867,7 +872,7 @@ static int scn_api(const char *query, char *out, size_t n)
         else if (!strcmp(d, "line+")) scn_line_jump(1);
         else if (!strcmp(d, "line-")) scn_line_jump(-1);
         else if (!strcmp(d, "play")) scn_keys(KEY_A, 0);
-        else if (!strcmp(d, "page")) { scn_page = 2; bot_dirty = 1; }
+        else if (!strcmp(d, "page")) { scn_page = 2; bot_dirty = 1; scn_out("\"type\": \"warm\""); }
         else if (!strncmp(d, "note:", 5) && scn_page) scn_note(d + 5);
         else if (!strcmp(d, "report") && scn_page) scn_report(1);      /* open only: the stylus in Azahar */
         else if (!strncmp(d, "report:", 7) && scn_page) {   /* the open report as it is, else one on the TI picture */
