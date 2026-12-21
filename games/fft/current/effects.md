@@ -242,6 +242,9 @@ original-function oracle for 0x4E and its area/line shapes.
   pans past it), each row cut to the ground diamond lifted to the centre tile, so none falls
   on the void. `surface-fx-test` checks both (the old code: 12 tiles changed, 48k shadow
   pixels moving with the camera).
+  The birds 62 / 62b too (2026-12-20, 3DS 3aa78d4f): their V crosses the map in scene space,
+  40 px above the middle of its ground, from left of its left corner to right of its right
+  one; 62b's shadow falls only on the ground diamond (old code: 4,080 pixels moving).
 - **Checks**: `fx-pan-test` (~22 s: every effect alone and every drawn set draws on every
   panning frame of Gariland's board), `surface-fx-test` (~20 s), `fxpick-test` (C = Python, 32,400 cases),
   `fx-limits-check` (Finath, 13 units), `fx-limits-bench`, `fx-costs-check` (every effect's
