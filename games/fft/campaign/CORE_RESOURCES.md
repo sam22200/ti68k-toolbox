@@ -259,6 +259,35 @@ An ABI79 core cannot run these packages. Rebuild the core once; the builder
 rejects an older core instead of changing a supplied core during a content-only
 build. Subsequent chapter builds preserve the matching core byte-for-byte.
 
+## Space reserves: measured, not applied
+
+Strategies that would free archive space if a pack runs short, measured and
+then set aside because the gain did not pay for the cost at the time. Check the
+pack's margin in `BUDGET_LEDGER.md` first; apply one only when it is short.
+
+**Scene-only actor frames grouped as ZX0 per scene** (measured 2026-12-21,
+dropped by the user for Chapter I: "si c'est si peu on laisse tomber").
+- What ships today: 48 of Chapter I's 629 unique actor frames are used by no
+  combat table (`ffoa`, `ffga`): the chapel and Orbonne's beats, Ovelia and
+  Simon. 9,984 bytes raw, 7,675 as per-frame LZSA1. Grouped, they save only
+  1.9 KB (LZSA1) to 2.6 KB (ZX0), and cost a 10 KB scene buffer in RAM and
+  ~0.3-0.4M cycles at the scene's fade. Not worth it below roughly 200
+  scene-only frames per chapter (about 8 KB saved).
+- If the 474 EVTCHR event poses (ids 500 and up, scenes only, no combat action)
+  ever ship through the Sprite Studio: ~77 KB as per-frame LZSA1, ~38 KB as one
+  ZX0 stream per scene split into chunks of at most 32 poses, decoded at a fade
+  (~380k cycles and 6.6 KB of RAM per chunk). Store them that way from the start,
+  after measuring the scene's RAM margin. Per-frame ZX0 was rejected.
+- Combat frames stay one LZSA1 frame each: grouping them would save 27-38 KB
+  per chapter, but a frame missing from the 48-frame cache would decode its
+  whole group (95-265k cycles for 16 frames) inside the 360k frame budget.
+- Also measured, small: `ffflow` 9,736 -> 5,172 bytes in ZX0 (read at every
+  story step, outside scenes), `ffost` 2,156 -> 899, `ffs0`/`ffs1` outside
+  frames about 2.3 KB together.
+- Scripts and numbers: `side-session-notes/.../zx0-scene-poses.md` (local);
+  costs from `ti68k-performance.md` (LZSA1 28-41, LZSA2 39-55, ZX0 57-80 cycles
+  per output byte).
+
 ## Reproduce and verify
 
 ```sh
