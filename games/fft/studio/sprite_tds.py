@@ -158,6 +158,7 @@ def faces_spp(chars=None):
 _files = {}          # key -> (record mtime, files): a character's pictures are made once per change
 _chars = {}          # key -> (record mtime, spritestudio.character)
 TRIAL = {}           # key -> the look the console is trying (not saved until it is validated)
+PTRIAL = {}          # key -> the portrait conversion the console is trying (S11)
 SPR_STEPS = 96                                     # steps of an animation item sent to the console
 REPS = ('9', '11', '15', '19', '23')                # the base look's poses: standing, walking, hit, lying
 
@@ -368,13 +369,19 @@ def look_files(key):
     lines = ['\t'.join([rec.get('state') or 'livré', rec.get('by') or '-', ','.join(str(pids.index(p)) for p in rp),
                         '1' if key in TRIAL else '0', str(cuts[0]), str(cuts[1]), str(len(pids)),
                         '1' if any(x['what'] == 'look' and x['state'] == 'pending' for x in ch['asks']) else '0',
-                        '1' if ss.record(key).get('look_claude') else '0'])]
+                        '1' if ss.record(key).get('look_claude') else '0',
+                        (ss.record(key).get('portrait') or {}).get('state') or 'livré', '1' if key in PTRIAL else '0'])]
     for k in ss.LOOK_KNOBS:
         vals = k['values']
         cur = next((n for n, v in enumerate(vals) if v == lk[k['key']]), 0)
         names = k.get('names') or [('%+g' % v if isinstance(v, int) and not isinstance(v, bool) else '%g' % v) for v in vals]
         lines.append('\t'.join([k['key'], _flat(k['label']), str(cur), '|'.join(_flat(n) for n in names),
                                _flat(k['help'])[:150], 'A' if k.get('adv') else '-']))
+    pk = ss.portrait_norm(PTRIAL.get(key) or ss.portrait_of(key))
+    for k in ss.PORTRAIT_KNOBS:                # S11: the third list, SELECT twice
+        names = k.get('names') or ['%+d' % v for v in k['values']]
+        lines.append('\t'.join([k['key'], _flat(k['label']), str(k['values'].index(pk[k['key']])),
+                               '|'.join(names), _flat(k['help'])[:150], 'P']))
     frames = []
     for p in rp:
         s_, _ = ss.ti_frame(i, p, lk)
@@ -383,7 +390,37 @@ def look_files(key):
     if frames:
         out[key + '/tilook.spp'] = spp(frames, [0] + [int(v) for v in _565(ss.LCD)])
         out.update(ref_files(key, ch, rp, frames[0].shape))
+    out.update(portrait_files(key, i, pk))
     return out
+
+
+def portrait_files(key, i, tried):
+    """S11: pps1.spp (the PS1 portrait, turned, in its own colours) and pti.spp (the TI
+    portrait in force, then under the conversion tried)."""
+    src, rgb, _ = ss.portrait_src(i)
+    ti = [np.where(f < 0, 0, f + 1).astype(np.uint8) for f in (ss.portrait_ti(i, ss.portrait_of(key)), ss.portrait_ti(i, tried))]
+    return {key + '/pps1.spp': spp([src], [0] + [int(v) for v in _565(rgb[1:])]),
+            key + '/pti.spp': spp(ti, [0] + [int(v) for v in _565(ss.LCD)])}
+
+
+def try_portrait(key, value):
+    """The console's portrait knobs ('plight=4;pcontrast=0', indices) as the conversion tried;
+    'reset' drops the trial, 'default' tries the shipped one."""
+    if value == 'reset':
+        PTRIAL.pop(key, None)
+        return ss.portrait_of(key)
+    if value == 'default':
+        PTRIAL[key] = ss.portrait_norm(None)
+        return PTRIAL[key]
+    pk = dict(ss.portrait_norm(PTRIAL.get(key) or ss.portrait_of(key)))
+    knobs = {k['key']: k for k in ss.PORTRAIT_KNOBS}
+    for kv in str(value).split(';'):
+        k, _, n = kv.partition('=')
+        if k in knobs and n.strip().lstrip('-').isdigit():
+            vals = knobs[k]['values']
+            pk[k] = vals[max(0, min(len(vals) - 1, int(n)))]
+    PTRIAL[key] = pk
+    return pk
 
 
 def ref_files(key, ch, rp, shape):
@@ -462,6 +499,14 @@ def _apply(o, out):
     elif t == 'looktry':
         try_look(key, o.get('value', ''))
         return '%s look tried %s' % (key, o.get('value'))
+    elif t == 'ptry':                          # S11: the portrait page's knobs
+        try_portrait(key, o.get('value', ''))
+        return '%s portrait tried %s' % (key, o.get('value'))
+    elif t == 'portrait':
+        tried = PTRIAL.pop(key, None)
+        ss.set_portrait(key, tried or ss.portrait_of(key), 'user',
+                        note='3DS : portrait validé' + ('' if tried else ' tel quel'))
+        return '%s portrait approved' % key
     elif t == 'anim':
         ch = _character(key)
         pids = [q['pose'] for q in shown(ch)]

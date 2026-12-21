@@ -455,6 +455,29 @@ def test_compare_with_shipped():
     assert t.look_files('ramza')['ramza/ref.txt'].decode().split('\t')[1] == 'Delita'     # not itself
 
 
+
+def test_portrait():
+    # S11: the portrait's conversion, neutral = the bytes common_portraits ships; tried and
+    # validated from the console as a Studio decision
+    import sprite_tds as t
+    import common_portraits as cp
+    import extract
+    import interface
+    disc, files = extract.disc_files(ss.DISC)
+    i = ss.person('algus')['canonical']
+    assert bytes(interface.planes(ss.portrait_ti(i), 32)) == cp.portrait(disc, files, ss.sheet(i)['name'])
+    assert (ss.portrait_ti(i, dict(plight=2)) != ss.portrait_ti(i)).any()
+    f = t.look_files('algus')
+    assert [ln.split('\t')[0] for ln in f['algus/look.txt'].decode().splitlines() if ln.endswith('\tP')] == \
+        ['plight', 'pcontrast', 'pskin']
+    assert f['algus/pti.spp'][:4] == b'SPP1' and f['algus/pps1.spp'][:4] == b'SPP1'
+    t._apply(dict(type='ptry', key='algus', value='plight=5'), {})
+    assert t.PTRIAL['algus']['plight'] == 2
+    t._apply(dict(type='portrait', key='algus'), {})
+    assert ss.portrait_of('algus')['plight'] == 2 and ss.record('algus')['portrait']['state'] == 'approved'
+    assert 'algus' not in t.PTRIAL
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):

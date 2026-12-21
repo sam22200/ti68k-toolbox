@@ -350,3 +350,12 @@ stays reproducible by `make from-iso` + golden.
   - S5: ZR on the look page shows, at the top, the character under the look tried beside the
     characters already in the game (`units.CHARS`, each under its look in force), the same
     three poses (`ref.txt`, `ref.spp`).
+  - S11: the portrait is SELECT's third list on the look page. Its knobs are clarté,
+    contraste and visage éclairci (`ss.PORTRAIT_KNOBS`), tried, validated or reset like the
+    look's.
+    - Neutral, `ss.portrait_ti` is `common_portraits.portrait`, byte for byte on the 110
+      human sheets.
+    - The top screen shows the PS1 portrait, the TI one in force and the one tried
+      (`pps1.spp`, `pti.spp`).
+    - A validated conversion is a Studio decision (`rec['portrait']`). The game takes it only
+      through `common_portraits.py`, with the ship-gate and the user's OK.
