@@ -1,5 +1,6 @@
 /* studio_rep.inc: the Studios' shared reporter (scenes, sprites, effects), taken from the map
-   Studio's notes (studio_3ds.inc keeps its own until it moves here, with the maps session).
+   Studio's notes. The map Studio keeps its own screen (its notes are pinned on the zoomed,
+   scrolled view: user 2026-12-20) but writes this same shape, with "rot" for the view (S5c).
    A report is about one picture of the mode, PS1 or TI: a tap pins a point, a stroke outlines
    a zone, neither makes it a note on the whole picture. Its text is typed (✎) or dictated
    (micro, transcribed by the PC), its kind picked among the mode's. Sending writes one JSON

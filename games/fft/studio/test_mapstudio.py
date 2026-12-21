@@ -413,7 +413,7 @@ def main():
         assert ml[0].startswith('56\t') or ml[0].split('\t')[4] == 'I', 'campaign order first'
         assert '! ORANGE' in tds.info(56).decode() or '! VERT' in tds.info(56).decode()
         n0 = len(ms.record(56)['annotations'])
-        con.write('056-1-0.json', dict(type='note', map=56, kind='fix', view='ti:2', x=10, y=20,
+        con.write('056-1-0.json', dict(studio='maps', type='note', map=56, kind='fix', side='ti', rot=2, x=10, y=20,
                                        text='le toit est trop blanc', **{'from': '3ds'}))
         con.write('056-1-3.json', dict(type='note', map=56, kind='fix', view='ps1:0', x=-1, y=-1,
                                        text='manque de contraste partout', **{'from': '3ds'}))
@@ -428,6 +428,8 @@ def main():
         r = tds.sync_once()
         notes = ms.record(56)['annotations']
         assert len(notes) == n0 + 2 and notes[-2]['kind'] == 'darker' and notes[-2]['author'] == 'user'
+        assert (notes[-2]['view'], notes[-2]['x'], notes[-2]['y']) == ('ti:2', 10, 20), 'the reporter shape: side + rot'
+        assert notes[-1]['view'] == 'ps1:0', 'an older app: view'
         assert notes[-1]['x'] is None and notes[-1]['context'] == {'general': True}, 'x = -1: the whole map'
         assert cat.progress()['56']['state'] == 'wip'
         assert [y['what'] for mm, y in ms.asks() if mm == 56] == ['notes'] and \

@@ -34,6 +34,7 @@ import urllib.request
 import numpy as np
 
 import mapstudio as ms
+import reports
 
 PAIRING = os.path.expanduser('~/.config/ti3ds/pairing.json')
 
@@ -592,9 +593,13 @@ def _apply(o, host, token, ctx):
         kind = o.get('kind') or 'fix'
         if kind == 'fix':                      # "trop blanc" said on the console darkens at once
             kind = ms.note_kind(o['text'])
-        x, y = int(o.get('x', -1)), int(o.get('y', -1))   # -1: a note on the whole map
-        a = ms.annotate(m, o['view'], x if x >= 0 else None, y if y >= 0 else None, o['text'], kind, 'user',
-                        region=o.get('region'))
+        if 'side' in o:                        # the shared reporter's shape (S5c): side + rot
+            r = reports.read(dict(o, kind=kind), 'maps', subject=('map', 'studio', 'rot'))
+            view, x, y, region, text = '%s:%d' % (r['side'], int(o['rot'])), r['x'], r['y'], r['region'], r['text']
+        else:                                  # an app before S5c: "view": "ti:2", x = -1 for the whole map
+            x, y = int(o.get('x', -1)), int(o.get('y', -1))
+            view, x, y, region, text = o['view'], (x if x >= 0 else None), (y if y >= 0 else None), o.get('region'), o['text']
+        a = ms.annotate(m, view, x, y, text, kind, 'user', region=region)
         return 'note #%d on %03d (%s)' % (a['id'], m, kind)
     elif o['type'] == 'open':
         ctx['want'] = int(o['want'])
