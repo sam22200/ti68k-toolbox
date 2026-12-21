@@ -274,7 +274,11 @@ its experience comes first. Order approved: 1+2, 6, 5, 3, 4; 7 planned after 5.
 6. TI light green / orange / red (0d75f07, thresholds above).
 5. Every effect pre-categorised by Claude, the user decides (da7b65b); the share picked by
    hand from the whole game, by likeness, category or job (2cb0524).
-3. Notes dictated, as in the map Studio (the shared reporter's microphone). Next.
+3. Notes dictated: the decision's "Note" opens the Studios' shared reporter
+   (studio_rep.inc): dictated through the paired gateway or typed, on the whole picture,
+   a point or a zone of the PS1 or the TI, with the core's effect kinds
+   (`reports.KINDS['effects']`); the clock stops while it is open; `fxtds` reads it with
+   `reports.read` (the frames shown land in the note's context).
 4. Effects ripped as code (Meteor) have no TI film: a plan first, the carrier may change.
 7. **Several Claude renders on one click** (planned, not built): a button asks Claude for
    TI variants of an effect, shown side by side as the map Studio's "Looks par Claude".

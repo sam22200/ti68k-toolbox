@@ -285,6 +285,45 @@ def test_share_picker():
         F.OUT = keep
 
 
+def test_console_pull():
+    """What the console writes in studio/efx/out/: a dictated report on the TI (the shared
+    reporter's shape), a share picked by hand, a verdict; each applied and deleted."""
+    import json
+    import fxdecide as D
+    import fxtds
+    import tds
+    _sandbox()
+    out = {
+        '1.json': dict(type='note', kind='framing', studio='effects', effect='E017', side='ti', x=40, y=30,
+                       region=[[30, 20], [50, 20], [40, 40]], frame_ps=3, frame_ti=7, text='  trop haut ', **{'from': '3ds'}),
+        '2.json': dict(type='share', key='E019', share_with='E017', **{'from': '3ds'}),
+        '3.json': dict(type='verdict', key='E017', value='keep', **{'from': '3ds'}),
+    }
+    gone = []
+
+    def req(host, token, method, path, body=None, timeout=60):
+        name = path.rsplit('/', 1)[-1]
+        if method == 'GET' and path.endswith('/out'):
+            return 200, json.dumps(dict(entries=[dict(name=k) for k in out])).encode()
+        if method == 'GET':
+            return 200, json.dumps(out[name]).encode()
+        gone.append(name)
+        return 200, b''
+    keep = tds.target, tds.req, F.catalogue
+    tds.target, tds.req = (lambda h=None: ('h', 't')), req
+    F.catalogue = lambda: [dict(id='E017', effect=17), dict(id='E019', effect=19)]   # no disc in the test
+    try:
+        r = fxtds.pull()
+    finally:
+        tds.target, tds.req, F.catalogue = keep
+    assert not r['errors'] and sorted(gone) == ['1.json', '2.json', '3.json'], r
+    n = D.load('E017')['notes'][-1]
+    assert n['text'] == 'trop haut' and n['report']['kind'] == 'framing' and n['report']['side'] == 'ti', n
+    assert n['report']['context'] == dict(frame_ps=3, frame_ti=7) and len(n['report']['region']) == 3, n
+    assert D.load('E019')['verdict']['share_with'] == 'E017'        # both planned: E019 borrows
+    assert D.load('E017')['verdict']['value'] == 'keep'
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):
