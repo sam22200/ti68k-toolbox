@@ -963,7 +963,7 @@ static void command_menu(void)
 {
     if(save_egg(&save,mg.unit)){if(!mg.confirm)egg_menu(0);return;}
     overlay_at(menu_rows, MENU_ROWS, "Menu", mg.row, 56, 15,
-               unit(mg.unit)->type == 2 ? 1 : 0);
+               unit(mg.unit)->type == 2 || guest_at(mg.unit) ? 1 : 0);   // FFT keeps both
 }
 
 static void list_cursor(void)
