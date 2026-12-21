@@ -3,7 +3,7 @@ extractor builds. It writes the effect's line(s) in campaign/effects.json, its b
 campaign Makefile (FX_BANKS and the export rule) and its row in EFFECT_CHOICES.md, then
 `effect_manifest.py record` exports the bank FROM THE DISC and writes its sha256 and figures.
 Nothing the Studio filmed or exported is ever copied: the record holds choices, the
-generator rebuilds the bytes (`make from-iso`, `golden-refresh` in the ship-gate).
+generator rebuilds the bytes (the merge gate's build, `make from-iso` nightly).
 
 EFFECTS SHIPPING IS FROZEN (user 2026-12-17) until the user says otherwise: `plan()` only
 says what would change; `apply()` needs the user's approved verdict AND `confirm=True`,

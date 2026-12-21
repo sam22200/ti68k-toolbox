@@ -53,7 +53,9 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
 
 2. **FFT: the battle guard before any commit that changes what the calculator runs in
    `games/fft`** (C, asm, generated banks, build flags; skip it, and the card's test-states,
-   for docs, plans and PC-only tools) —
+   for docs, plans and PC-only tools, and for a content rip --
+   `games/fft/tools/gate_classify.py origin/main` says `light` or `fast`: the queue's
+   lanes run the checks that content reaches, `campaign/MERGE_GATE.md`) —
    `make -C games/fft/campaign test-guard-j` (both suites, 52 checks, after a code change:
    inputs serially ~2 min, then every check at once ~2-4 min on a machine loaded by other
    sessions, the longest being `chapter1-monster-battle-check` and `fft-studio-test`; the
@@ -145,60 +147,65 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    hard limit. It fails with `Program size of N bytes exceeds maximum by M`; the answer is to
    move cold code into a module image, not to shrink the feature. Otherwise leave the branch
    pushed and say it is not merged yet.
-   **The merge gate: `make -C games/fft/campaign ship-gate` on the merge result, just before
-   the push** (~11 min: `doc_index.py --check`, `test-guard-j`, `fluidity-check`; it ends with
-   `ship-gate: main may take it`), for every merge that touches `games/fft` or the code it
-   builds on (`runtime/`, `lib/`, `tools/`); skip it only for docs of another game, or for a
-   **docs-only merge** (the user's rule, 2026-12-15): every changed file is Markdown (docs,
-   skills), and anything else changes only text nothing runs: comment lines in C/asm
-   (`git diff -U0 origin/main HEAD -- '*.c' '*.h' '*.inc' '*.s'` shows only comment lines), a
-   doc pointer inside a Python string or a JSON note. Instead run `doc_index.py --check`,
-   `python3 -m py_compile` on each touched `.py` and `python3 -m json.tool` on each touched
-   `.json`; say in the card's `--risk` that the gate was skipped as docs-only.
-   The same skip holds for a **test-flow-only merge** (the user's rule, 2026-12-15): besides
-   docs, it changes only checks and their wiring (`check_*.c`/`.py`, a test target or a
-   comment in a Makefile), nothing the shipped packages build from (game C/asm, banks,
-   build flags, extractors). Run the docs-only checks plus each changed or newly wired
-   check on its own; say in `--risk` that the gate was skipped as test-flow-only.
-   The same skip holds for a **Studio-only merge** (the user's rule, 2026-12-20: a ripper
-   fix is not in the battle, has no performance notion, nothing on the TI): besides docs and
-   checks, it changes only the Studios -- `games/fft/studio/` (servers, web clients, records
-   code), `tools/bin/fft-studio` and the other Studio launchers, and the 3DS app's Studio
-   pages (`tools/ti3ds/src/studio_*.inc`, `host_3ds.c`: built into the 3DS app only, not into
-   `ti3ds-pc`). Never `games/fft/campaign/`, game C/asm, `games/fft/tools/`,
-   `games/fft/manifest/`, nor a `tools/ti3ds/src` file of the Makefile's `OURS` (the
-   `ti3ds-pc` host that real-check, ram-check and fluidity-check play on): those take the
-   gate. Run instead, no lock needed: `doc_index.py --check`; `make -C games/fft
-   studio-test` plus the touched Studio's own test (`sprite-studio-test`, `lookkit-test`,
-   the matching `test_*.py`); `make -C tools/ti3ds test` and `tools/ti3ds/build-3ds.sh` when
-   the 3DS app changes; and `sh games/fft/tools/golden_refresh.sh --if-needed origin/main`,
-   because `games/fft/studio/*.py` feeds the rips (decisions, scene records): it skips a
-   web-client-only change and runs `from-iso` otherwise (red if it fails; a moved
-   `golden.json` is committed on the merge as above). Say in `--risk` that the gate was
-   skipped as Studio-only. There is no CI: this run is the only thing that keeps `main` green.
-   When the merge changes an extractor input (the generators' Python, the manifests, the C
-   they read), the gate also runs `golden-refresh` beside the checks: `make from-iso` in an
-   empty worktree (~12 min, in parallel), red if it fails. If it re-records
-   `games/fft/manifest/golden.json`, commit it on the merge before the push
-   (`git commit -m "chore(fft): golden.json after <branch>" games/fft/manifest/golden.json`)
-   and put the moved files (`games/fft/x/golden-refresh/changes.txt`) in the card's `--risk`.
-   An asset rule changed in a Makefile only: `GOLDEN_REFRESH=1 make ... ship-gate`.
+   **The merge gate goes through the queue** (`tools/bin/fft-gate`, `games/fft/campaign/MERGE_GATE.md`;
+   the user's "go 1+2+3+4", 2026-12-21) for every merge that touches `games/fft` or the code
+   it builds on (`runtime/`, `lib/`, `tools/`): sessions no longer merge into main nor run the
+   gate themselves. Push the branch, make its card (step 11) and get the person's OK, then:
    ```sh
-   git switch main && git pull --ff-only       # in a worktree: git fetch origin && git switch --detach origin/main
-   git merge --no-ff <branch> -m "merge: <branch>"     # keeps the task's commits grouped
-   make -C games/fft/campaign ship-gate                # red: no push
-   git push origin HEAD:main
-   git branch -d <branch> && git push origin --delete <branch>
+   tools/bin/fft-gate submit <branch> --card <card hash>   # refused without a card, or stamped "à revoir"
+   tools/bin/fft-gate status <branch> --wait               # run in the background: exit 0 merged, 1 red/conflict
    ```
-   **Red refuses the push**, whatever turned it red: fix it on the branch, merge again, run the
-   gate again. Never push with a red check called "already broken on main" (2026-12-15: two
-   merges did, studio-test stayed red): if `origin/main` itself is red, say so to the user and
-   fix main first on its own branch, through this same gate. A push rejected because `main`
-   moved: fetch, merge again and rerun the gate on the new result.
-   A merge conflict: `git merge --abort`, stop and report. Never merge a branch whose tests fail.
+   One keeper, on a warm worktree (`~/workspace/.fft-gate/tree`), merges every queued branch
+   onto main (`merge: <branch>`, `--no-ff`), runs ONE `make -C games/fft/campaign ship-gate`
+   on the batch under `~/workspace/.fft-ship-gate.lock`, pushes `HEAD:main` and deletes the
+   merged branches on origin; a red batch is bisected to the first branch that turns it red,
+   the green prefix is pushed, the rest stays queued. Do not push after `submit`: a branch
+   that moves is refused (its card covered the submitted commit); fix, push, card, submit again.
+   The gate's lane comes from the batch's diff (`games/fft/tools/gate_classify.py`; unsure = full):
+   - **light** (seconds): only docs (Markdown), the Studios' web clients and servers
+     (`games/fft/studio/web/`, `hub items server sprite_server sceneserver fxserver tds
+     sprite_tds scenetds sync3ds todo reports`.py), checks and their tests (`check_*`,
+     `test_*`, `checks_outside.txt`), `tools/bin/fft-studio`, `fft-effects`, `fft-sprites`,
+     `fft-scenes`, the 3DS app's Studio pages
+     (`tools/ti3ds/src/studio_*.inc`, `host_3ds.c`): the doc index, each touched `.py`
+     compiled and `.json` parsed, `studio-test` (and the touched Studio's own test, ti3ds
+     `test`), each touched check's own make target. The old docs-only, test-flow-only and
+     web/server Studio-only rules; run `tools/ti3ds/build-3ds.sh` yourself when the 3DS app
+     changes (the keeper has no devkit);
+   - **fast** (2-4 min warm): besides those, only content rips -- the Studios' records
+     (`manifest/maps|scenes|sprites|effects/*.json`), what `fft-studio ship` writes
+     (`shipped.mk`, `packages/*.json`, `maps/progress.json`), `golden.json`, and the Studios'
+     own code (`games/fft/studio/*.py`, the old Studio-only rule): the inputs
+     rebuilt, the rebuilt files against golden, then effect-pool, packages, routing, core
+     banks, `ram-check`, `real-check` when a core bank moved, and per shipped map touched its
+     depth budget and the Studio's 6 v 6 trial on the merged record. No fluidity;
+   - **full** (~6 min warm): anything else -- game C/asm, Makefiles, build flags, generators
+     (`games/fft/tools/`), `runtime/`, `lib/`, `ti3ds-pc`:
+     the doc index, the inputs, golden, `run_checks.py test guard`, `fluidity-check`, exactly
+     the checks of the gate before the lanes. `fft-gate submit --full` forces it.
+   **Golden.** `make from-iso` no longer runs per merge: the files the gate's build moved are
+   re-recorded in `games/fft/manifest/golden.json` and the keeper commits it on the batch
+   (`chore(fft): golden.json after <branch>`); `fft-gate nightly` rebuilds main from the disc
+   in an empty worktree every night and red-flags it in `~/workspace/.fft-gate/ALERT` (printed
+   by every `fft-gate status`) with the commits since the last green night. A red night is
+   fixed first, on its own branch, through this same queue.
+   **Main moved.** If the commits that landed during the gate touch only light-class files or
+   `games/fft/studio/` (`gate_classify.MAIN_MOVED_OK`), the keeper merges main in and pushes
+   without a rerun; anything else reruns the gate. A manual merge applies the same rule:
+   `python3 games/fft/tools/gate_classify.py <gated base> origin/main` lists the moved files.
+   **Red refuses the push**, whatever turned it red: read the log `fft-gate status` names,
+   fix it on the branch, push, card, submit again. Never call a red "already broken on main"
+   (2026-12-15: two merges did, studio-test stayed red): if `origin/main` itself is red, say so
+   to the user and fix main first on its own branch, through the queue. `conflict`: merge
+   origin/main into the branch, push, submit again.
+   A manual gate still works for a merge done by hand (same lanes, same lock):
+   `flock ~/workspace/.fft-ship-gate.lock make -C games/fft/campaign ship-gate` on the merge
+   result, then `git push origin HEAD:main`; prefer the queue. A merge of another game's
+   docs only needs no gate.
 
-11. **The card: the person's review step** (after the merge, or after the last commit when
-    nothing is merged). `tools/bin/ti-card <merge or commit>` writes a card for ti-view's
+11. **The card: the person's review step** (after the last commit, before step 10's
+    `fft-gate submit`: the queue takes only a branch whose card exists and is not stamped
+    "à revoir"). `tools/bin/ti-card <merge or commit>` writes a card for ti-view's
     Commits page (`http://<PC IP>:8000/`), where the person stamps it OK or À revoir:
     - `--title`: the change in a few words, in French (the person reads French);
     - `--summary`: two or three sentences, French: what changed and why, for a player;
@@ -220,7 +227,7 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
     Give the person the card's link in the report.
 
 12. **Report** the branch, each commit (short hash, subject, files), whether it was merged into
-    `main`, and the push result with the repo URL.
+    `main` (`fft-gate status <branch>`: `merged` and main's sha, or why not), and the repo URL.
 
 ## Splitting into commits
 
