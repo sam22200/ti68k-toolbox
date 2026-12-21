@@ -435,6 +435,49 @@ def test_look_ask():
     assert 'look_claude' not in ss.record('agrias') and ss.look_of('agrias')['light'] == 1
 
 
+
+def test_every_monster_listed():
+    # S14: the console lists every monster on the disc, the later chapters' too, by name
+    import sprite_tds as t
+    mon = {c['key']: c for c in ss.catalogue() if c['group'] == 'X'}
+    assert {'yurei', 'uri', 'ki', 'behi', 'dora2', 'cyoko'} <= set(mon)
+    assert set(mon) <= {c['key'] for c in t.characters()}
+    assert mon['dora2']['label'] == 'Hydre' and mon['uri']['label'] == 'Uribo'
+
+
+def test_compare_with_shipped():
+    # S5: the look page's comparison, the shipped characters' same poses
+    import sprite_tds as t
+    f = t.look_files('algus')
+    rows, *names = f['algus/ref.txt'].decode().strip().split('\t')
+    assert names[0] == 'Ramza' and len(names) == 6 and rows == '3'
+    assert f['algus/ref.spp'][:4] == b'SPP1' and int.from_bytes(f['algus/ref.spp'][4:6], 'little') == 18
+    assert t.look_files('ramza')['ramza/ref.txt'].decode().split('\t')[1] == 'Delita'     # not itself
+
+
+
+def test_portrait():
+    # S11: the portrait's conversion, neutral = the bytes common_portraits ships; tried and
+    # validated from the console as a Studio decision
+    import sprite_tds as t
+    import common_portraits as cp
+    import extract
+    import interface
+    disc, files = extract.disc_files(ss.DISC)
+    i = ss.person('algus')['canonical']
+    assert bytes(interface.planes(ss.portrait_ti(i), 32)) == cp.portrait(disc, files, ss.sheet(i)['name'])
+    assert (ss.portrait_ti(i, dict(plight=2)) != ss.portrait_ti(i)).any()
+    f = t.look_files('algus')
+    assert [ln.split('\t')[0] for ln in f['algus/look.txt'].decode().splitlines() if ln.endswith('\tP')] == \
+        ['plight', 'pcontrast', 'pskin']
+    assert f['algus/pti.spp'][:4] == b'SPP1' and f['algus/pps1.spp'][:4] == b'SPP1'
+    t._apply(dict(type='ptry', key='algus', value='plight=5'), {})
+    assert t.PTRIAL['algus']['plight'] == 2
+    t._apply(dict(type='portrait', key='algus'), {})
+    assert ss.portrait_of('algus')['plight'] == 2 and ss.record('algus')['portrait']['state'] == 'approved'
+    assert 'algus' not in t.PTRIAL
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):
