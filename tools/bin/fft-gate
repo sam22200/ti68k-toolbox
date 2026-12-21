@@ -53,10 +53,16 @@ from pathlib import Path
 
 HOME = Path(os.environ.get('FFT_GATE_HOME', Path.home() / 'workspace/.fft-gate'))
 GATE_LOCK = Path(os.environ.get('FFT_GATE_LOCK', Path.home() / 'workspace/.fft-ship-gate.lock'))
-HERE = Path(__file__).resolve().parents[2]                   # the checkout this copy lives in
+TREE = HOME / 'tree'
+# THE KEEPER, THE NIGHTLY AND REPLAY RUN FROM A STABLE COPY (HOME/bin: this script and the gate
+# tools, flat), never from the keeper's tree: the keeper resets that tree to main + a batch, and
+# replay to an old base where none of them existed. `submit` and `install-nightly` refresh it.
+STABLE = HOME / 'bin'
+SELF = Path(__file__).resolve()
+TOOLS = STABLE if SELF.parent == STABLE else SELF.parents[2] / 'games/fft/tools'
+HERE = TREE if SELF.parent == STABLE else SELF.parents[2]   # a checkout of the repository
 MAIN = Path(subprocess.run(['git', '-C', str(HERE), 'rev-parse', '--path-format=absolute', '--git-common-dir'],
                            capture_output=True, text=True).stdout.strip()).parent
-TREE = HOME / 'tree'
 QUEUE, STATUS, LOGS, NIGHT = HOME / 'queue', HOME / 'status', HOME / 'log', HOME / 'nightly'
 ALERT = HOME / 'ALERT'
 MEMORY = '12G'
@@ -65,8 +71,19 @@ FINAL = ('merged', 'red', 'conflict', 'refused', 'cancelled')
 LOCAL = ('roms', 'sources', 'tools/pyenv', 'tools/gcc4ti', 'tools/gcc4ti-bin', 'tools/extgraph', 'tools/rom',
          'tools/sdl2', 'tools/musashi', 'tools/patches', 'tools/pcsx_rearmed', 'tools/bin/zx0', 'tools/bin/dzx0',
          'tools/bin/lzsa', 'tools/bin/ti-cycles', 'tools/ti3ds/upstream')
-sys.path.insert(0, str(HERE / 'games/fft/tools'))
+sys.path.insert(0, str(TOOLS))
 import gate_classify  # noqa: E402
+GATE_TOOLS = ('ship_gate.py', 'gate_classify.py', 'run_checks.py')   # games/fft/tools/
+
+
+def install_stable():
+    """This copy and its gate tools into HOME/bin; returns the stable fft-gate."""
+    STABLE.mkdir(parents=True, exist_ok=True)
+    if SELF.parent != STABLE:
+        for t in GATE_TOOLS:
+            shutil.copy(TOOLS / t, STABLE / t)
+        shutil.copy(SELF, STABLE / 'fft-gate')
+    return STABLE / 'fft-gate'
 
 
 def now():
@@ -172,7 +189,7 @@ def start_keeper():
     cmd = ['systemd-run', '--user', '--quiet', '--collect', '--unit', unit, '-p', 'MemoryMax=' + MEMORY,
            '-p', 'StandardOutput=append:%s' % log, '-p', 'StandardError=append:%s' % log,
            '--working-directory', str(TREE), '--setenv', 'PATH=%s:%s' % (TREE / 'tools/bin', os.environ['PATH']),
-           '--setenv', 'HOME=%s' % Path.home(), sys.executable, str(Path(__file__).resolve()), 'keeper']
+           '--setenv', 'HOME=%s' % Path.home(), sys.executable, str(install_stable()), 'keeper']
     subprocess.run(cmd, check=True)
     print('fft-gate: keeper started (%s, log %s)' % (unit, log))
     return True
@@ -401,9 +418,6 @@ def keeper(a):
     print('fft-gate: queue empty, keeper down, %s' % now())
 
 
-GATE_TOOLS = ('games/fft/tools/ship_gate.py', 'games/fft/tools/gate_classify.py', 'games/fft/tools/run_checks.py')
-
-
 def replay(a):
     """A past merge gated again in the keeper's tree: its first parent as main (--warm: built
     first, untimed, as the keeper's tree is), its branch as the batch, gated by THIS checkout's
@@ -415,7 +429,7 @@ def replay(a):
         sys.exit('fft-gate: %s is not a two-parent merge' % a.merge)
     base, tip = p[1], p[2]
     py = str(TREE / 'tools/pyenv/bin/python')
-    tools = lambda: [shutil.copy(HERE / t, TREE / t) for t in GATE_TOOLS]    # noqa: E731
+    tools = lambda: [shutil.copy(TOOLS / t, TREE / 'games/fft/tools' / t) for t in GATE_TOOLS]  # noqa: E731
     gl = Lock(GATE_LOCK)
     try:
         reset(base)
@@ -493,12 +507,12 @@ def nightly(a):
 def install_nightly(a):
     units = Path.home() / '.config/systemd/user'
     units.mkdir(parents=True, exist_ok=True)
-    exe = TREE / 'tools/bin/fft-gate'
+    exe = install_stable()
     (units / 'fft-gate-nightly.service').write_text(
         '[Unit]\nDescription=FFT nightly: from-iso + golden, then the full gate, on main\n\n'
         '[Service]\nType=oneshot\nMemoryMax=%s\nNice=10\nWorkingDirectory=%s\n'
-        'Environment=PATH=%s:/usr/local/bin:/usr/bin:/bin\nExecStart=/usr/bin/python3 %s nightly\n'
-        % (MEMORY, HOME, TREE / 'tools/bin', exe))
+        'Environment=PATH=/usr/local/bin:/usr/bin:/bin\nExecStart=/usr/bin/python3 %s nightly\n'
+        % (MEMORY, HOME, exe))
     (units / 'fft-gate-nightly.timer').write_text(
         '[Unit]\nDescription=FFT nightly from-iso + golden\n\n[Timer]\nOnCalendar=*-*-* %s:00\nPersistent=true\n\n'
         '[Install]\nWantedBy=timers.target\n' % a.at)
