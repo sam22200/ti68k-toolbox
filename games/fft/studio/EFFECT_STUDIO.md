@@ -205,12 +205,15 @@ indexed by its own rate, the shorter one holds its last picture.
   effect's ticks plus 60, at least 90). Kept in `cycles.json` (or the variant's
   `meta.json`): peak, mean, frames over 310,000 (the authoring budget) and over 418,810
   (the accepted combat-effect peak).
-- **E4 is blocked by its carrier (2026-12-20)**: `check_capacity_render.py --case board`,
-  with no effect at all, fails its PC = TI assertion: the PC build draws the Gariland board,
-  the TI build under `ti-cycles` the Orbonne battle with Agrias's line (`renderc.89z` reads
-  the campaign's flow, the PC its scenario fixture). It is in no guard
-  (`core-capacity-render-check` is run by hand only), so nothing caught it. `fxcycles` is
-  ready and its figures appear on the web and the console once the carrier is fixed.
+- **E4's carrier fixed (2026-12-21)**: `check_capacity_render.c` now asks for Gariland's
+  door with its chapter (`261`: the 68000 scenario module has no FFT_DEFAULT_CHAPTER and
+  read a bare 61 as Orbonne's), so PC = TI holds; and with `--fx-image` the wind-up's bank
+  unpack is marked a stall again (it ran in MOD_FX and set the image's own `frame_stall`).
+  `fxcycles` prices the ordinary frames only: the cold ones (the scenario's load, the
+  unpack) are kept apart (`cold_peak`, `cold`). Meteor shipped: peak 329,152, mean 234,770;
+  Fire 2's candidate: 876,906 on 29 frames (its bank as exported is too dear).
+  `core-capacity-render-check` itself stays red, now for a true reason: the board with no
+  effect peaks at 385,754 on its 15th frame (the idle menu's reach, outside the Studio).
 - **E5, the ship plan** (`fft-effects ship E025`, `studio/fxship.py`, shown on the web as
   "Livraison (E5, à blanc)"): refused without the user's approved verdict. `keep` /
   `variant`: a `bank` line in `campaign/effects.json` for the effect's main ability (its

@@ -66,17 +66,22 @@ def measure(eid, variant=None, rows=None, log=print):
         if p.returncode:
             raise RuntimeError('carrier: %s' % (p.stdout + p.stderr).strip().splitlines()[-1][:300])
         vals = _values(text)[:-2]
-        costs = vals[1::2]
+        # (mode, cost) a frame; mode's top bit marks a cold frame (the scenario's load, a
+        # bank's unpack on the wind-up): priced apart, never the effect's peak
+        cold = [m >> 31 for m in vals[0::2]]
+        every = vals[1::2]
+        costs = [c for c, k in zip(every, cold) if not k]
         res = json.loads((tmp / 'out' / 'results.json').read_text())[0]
     drawing = [c for c in costs if c > 0]
     out = dict(variant=what, frames=frames, peak=max(costs), average=sum(costs) // len(costs),
+               cold_peak=max([c for c, k in zip(every, cold) if k], default=0), cold_frames=sum(cold),
                ordinary_peak=res['ordinary_peak_cycles'], checksum_pc_ti=res['checksum'],
                over_accepted=max(costs) > ACCEPTED_PEAK, over_author=max(costs) > AUTHOR_BUDGET,
-               per_frame=costs, frames_measured=len(drawing))
+               per_frame=every, cold=[i for i, k in enumerate(cold) if k], frames_measured=len(drawing))
     if variant and variant != 'normale':
         mp = D.variant_dir(eid, variant) / 'meta.json'
         m = json.loads(mp.read_text()) if mp.exists() else {}
-        m['cycles'] = {k: v for k, v in out.items() if k != 'per_frame'}
+        m['cycles'] = {k: v for k, v in out.items() if k not in ('per_frame', 'cold')}
         mp.parent.mkdir(parents=True, exist_ok=True)
         mp.write_text(json.dumps(m, indent=1))
     else:
@@ -94,6 +99,7 @@ def state(eid):
         return None
     c = json.loads(p.read_text())
     c.pop('per_frame', None)
+    c.pop('cold', None)
     return c
 
 
