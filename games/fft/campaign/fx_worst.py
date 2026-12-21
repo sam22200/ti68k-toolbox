@@ -207,6 +207,11 @@ def pick_room(hole):
     return surface_report.banks()[0][pick][0], hole - lay['heap'] - AVAIL_LOSS
 
 
+# The pose cache the draw's part borrows when the heap cannot take it (surface_door.inc, op 8
+# bit 7: AC_N entries of UNIT_FB bytes, one left; 2026-12-21).
+PICK_CACHE = (32 - 1) * 208
+
+
 def fits(d, hole):
     """The set installs whole in a free block of `hole` bytes before the layer: the last part
     leaves KEEP bytes (surface_door.inc)."""

@@ -153,7 +153,8 @@ def main():
         r['force'] = W.forced(a.spec, r['prefix'], 'ram', heap['hole'])
         r['hole'] = heap['hole']
         r['pick'] = W.pick_room(heap['hole'])
-    for r in res:
+    for r in res:                        # (a draw part the heap cannot take goes into the pose cache:
+        # no heap block of its size to walk)
         r['draw'] = r['pick'][0] if r['force']['ids'] and r['pick'][0] <= r['pick'][1] else 0
     th = [threading.Thread(target=scenario_auto, args=(state, a.seconds, r.setdefault('play', {}), r['force'], r['draw']))
           for r, (state, _) in zip(res, starts)]
@@ -190,7 +191,7 @@ def main():
         if d['walks'] and d['blocks'][0] != d['blocks'][1]:
             fails.append(f'{m}: the heap held {d["blocks"][0]} to {d["blocks"][1]} blocks during the battle-start '
                          f'draw: something else allocated in its frame')
-        if r['pick'][0] > r['pick'][1]:
+        if r['pick'][0] > max(r['pick'][1], W.PICK_CACHE):
             fails.append(f'{m}: the draw\'s part ({r["pick"][0]} bytes) does not fit what the base leaves '
                          f'({r["pick"][1]}): the battle draws no effect at all'); continue
         kept, want = (p.get('layer') or {}).get('kept', []), r['force']['ids']
@@ -212,6 +213,8 @@ def main():
         print(f'{m:14s} start {v["start_free"]} free / {v["start_block"]} block   '
               f'play min {v["play_free"]} / {v["play_block"]}   {v["end"] or ""}')
         d = r.get('draw_min') or {}
+        if 'pick' in r and r['pick'][0] > r['pick'][1]:
+            print(f'{"":14s} the draw\'s {r["pick"][0]}-byte part in the pose cache (the heap leaves {r["pick"][1]})')
         if d.get('walks'):
             print(f'{"":14s} the draw\'s frame ({r["pick"][0]}-byte part): min {d["free"]} free / {d["max_block"]} block, '
                   f'{d["walks"]} walks, {d["blocks"][0]} blocks, {d["windows"]} pass(es)')
