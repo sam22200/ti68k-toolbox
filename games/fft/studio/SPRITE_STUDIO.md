@@ -311,3 +311,17 @@ stays reproducible by `make from-iso` + golden.
     A scene gesture is held `SCENE_HOLD` (30/60 s): Teta's 01C was twelve held poses played
     2/60 s apiece. Dash has only two poses; its forward lunge is the battle engine's
     movement, not the animation's.
+  - S16: battle animations showing the same poses are one row, and they play in turn. One
+    verdict decides them all; its key is the member that already holds a verdict. On the
+    animations page, A or X moves to the next animation still to decide. SELECT shows only
+    those still to decide: the others are dimmed and skipped, and the header counts them.
+  - S17: Claude's proposal (`propose`) also drops a battle animation's middle images, with
+    the key pose before it as substitute. The key poses are the first, the last and the
+    longest held. An evenly paced animation keeps every image: a turn, a cycle, or
+    Treasure's eight facings.
+    - The rule keeps a pose that is a key pose in any other battle animation, which leaves
+      about twelve images per person: Algus, Ramza and an Écuyer measured 12 each.
+    - Most of a person's poses are one-image scene gestures (Ramza: 492 of 535), where the
+      S16 prefilter is the lever.
+  - S2: the look page's Par défaut button (Y) tries the look shipped today (`units.LOOK`);
+    A validates it.

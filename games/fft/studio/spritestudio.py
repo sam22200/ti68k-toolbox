@@ -1357,6 +1357,40 @@ def catalogue():
     return out
 
 
+def _middles(ch, taken):
+    """S17 (user 2026-12-21: « les plus importantes sont celles du début et de la fin »): in a
+    battle animation the first and last poses and the longest held one carry it (an evenly
+    paced one, a turn or a cycle, needs them all); a pose that
+    is none of these in every battle animation showing it is proposed dropped, with the key
+    pose before it in its first animation (else after) as substitute. Scenes keep theirs."""
+    seqs = []
+    for a in ch['anims']:
+        st = [s['pose'] for s in (a['facings'][0]['steps'] if a['facings'] else ()) if s.get('pose')]
+        w = [s['wait'] for s in (a['facings'][0]['steps'] if a['facings'] else ()) if s.get('pose')]
+        if a.get('alias') is None and a['actions'] and st:
+            # an even pace (a turn, a cycle: Treasure's eight facings) needs every image
+            ks = set(st) if len(set(w)) == 1 else {st[0], st[-1], st[w.index(max(w))]}
+            seqs.append((a['key'], st, ks))
+    key_ = set().union(*(k for _, _, k in seqs)) if seqs else set()
+    byp = {q['pose']: q for q in ch['poses']}
+    out = []
+    for q in ch['poses']:
+        p = q['pose']
+        if p in key_ or p in taken or q['native30'] or q['bytes'] is None or \
+                (q['verdict'] and q['verdict']['state'] == 'approved'):
+            continue
+        a = next(((k, st, ks) for k, st, ks in seqs if p in st), None)
+        if a is None:
+            continue
+        k, st, ks = a
+        i = st.index(p)
+        sub = next((x for x in reversed(st[:i]) if x in ks), None) or next((x for x in st[i:] if x in ks), None)
+        if sub and sub in byp:
+            out.append((p, 'dropped', 'image du milieu de l\'animation %s : %s la remplace (début, fin et pose '
+                        'tenue gardées)' % (k, sub), sub))
+    return out
+
+
 def propose(key, threshold=8):
     """Claude's arbitration, as proposals (the user approves): native30 kept; a pose the
     converter cannot make dropped with its reason; a pose a player cannot tell from its
@@ -1378,6 +1412,7 @@ def propose(key, threshold=8):
         elif r and r != q['pose']:
             done.append((q['pose'], 'dropped', 'indiscernable de %s sur TI (≤ %d px, miroir compris) : réutiliser %s'
                          % (r, threshold, r), r))
+    done += _middles(ch, {d[0] for d in done})
     for pid, v, note, sub in done:
         decide(k, pid, v, by='claude', note=note, substitute=sub)
     for c in ch['costumes']:

@@ -158,7 +158,7 @@ def faces_spp(chars=None):
 _files = {}          # key -> (record mtime, files): a character's pictures are made once per change
 _chars = {}          # key -> (record mtime, spritestudio.character)
 TRIAL = {}           # key -> the look the console is trying (not saved until it is validated)
-SPR_STEPS = 48                                     # steps of an animation item sent to the console
+SPR_STEPS = 96                                     # steps of an animation item sent to the console
 REPS = ('9', '11', '15', '19', '23')                # the base look's poses: standing, walking, hit, lying
 
 
@@ -221,6 +221,27 @@ def _held(a, kind):
     return st
 
 
+def _merged(rows):
+    """S16: battle animations showing the same poses become one row (one verdict decides them
+    all; they play one after another). Its key is the member that already holds a verdict, else
+    the first one listed, so a verdict stays put; the others' names are counted."""
+    groups = {}
+    for r in rows:
+        groups.setdefault(frozenset(r['poses']), []).append(r)
+    out = []
+    for g in groups.values():
+        if len(g) == 1:
+            out.append(g[0])
+            continue
+        g.sort(key=lambda r: (not r['verdict'], -r['uses'], -r['appear'], r['key']))
+        head = dict(g[0], members=[m for r in g for m in r['members']], uses=sum(r['uses'] for r in g),
+                    appear=sum(r['appear'] for r in g), alike=len(g) - 1,
+                    steps=[st for r in g for st in r['steps']])         # each one plays in turn
+        head['name'] = '%s (+%d semblable%s)' % (g[0]['name'], len(g) - 1, 's' if len(g) > 2 else '')
+        out.append(head)
+    return out
+
+
 def scene_only(ch):
     """S12: the person is in the scenes-only group (spritestudio.GROUPS 'S')."""
     return ss.group(ch['person'])[0] == 'S'
@@ -264,6 +285,7 @@ def anim_rows(ch, pids, scene_only=False):
                 if a not in sc['members']:
                     sc['members'].append(a)
                 sc['appear'] += u.get('count', 1)
+    rows = _merged(rows)
     rows.sort(key=lambda r: (-r['uses'], -r['appear'], r['key']))
     for sid, sc in sorted(scenes.items()):
         r = item('scn:' + sid, 'Scène %s%s' % (sid, ' · ' + sc['name'] if sc['name'] else ''), sc['members'], 0,
@@ -361,10 +383,14 @@ def look_files(key):
 
 
 def try_look(key, value):
-    """The console's knobs ('scale=2;light=4', indices into LOOK_KNOBS' values) as the look tried."""
+    """The console's knobs ('scale=2;light=4', indices into LOOK_KNOBS' values) as the look tried;
+    'reset' drops the trial, 'default' tries the look shipped today (S2: units.LOOK)."""
     if value == 'reset':
         TRIAL.pop(key, None)
         return ss.look_of(key)
+    if value == 'default':
+        TRIAL[key] = ss.look_norm(None)
+        return TRIAL[key]
     lk = dict(ss.look_norm(TRIAL.get(key) or ss.look_of(key)))
     knobs = {k['key']: k for k in ss.LOOK_KNOBS}
     for kv in str(value).split(';'):
