@@ -125,7 +125,9 @@ def check_targets(paths):
     return sorted(set(out))
 
 
-def light(g, files, cls):
+def light(g, files, cls, run=True):
+    """The light checks; run=False returns the slow ones as jobs (the fast lane runs them with
+    its content checks, once the inputs are built: studio-test reads the shipped banks)."""
     g.run('doc-index', [PY, str(FFT / 'tools/doc_index.py'), '--check'])
     t0, bad = time.time(), []
     for f in files:
@@ -156,7 +158,11 @@ def light(g, files, cls):
     for d, t in check_targets(checks):             # one serial make per Makefile: shared inputs
         by_dir.setdefault(d, []).append(t)
     for d, ts in by_dir.items():
-        jobs.append((g.run, ('checks ' + ' '.join(ts), ['make', '-k', '-C', str(d)] + ts)))
+        # after the fast lane's inputs, in parallel with its checks: never remake an input
+        keep = [o for i in suite_inputs()[1] for o in ('-o', i)] if not run and d == CAMPAIGN else []
+        jobs.append((g.run, ('checks ' + ' '.join(ts), ['make', '-k', '-C', str(d)] + keep + ts)))
+    if not run:
+        return jobs
     g.parallel(jobs)
 
 
@@ -247,7 +253,7 @@ def map_check(m):
     return 0 if not fails else 1
 
 
-def fast(g, cls, rebuilt):
+def fast(g, cls, rebuilt, jobs):
     if rebuilt is None:
         return
     ship = shipped()
@@ -261,7 +267,7 @@ def fast(g, cls, rebuilt):
     checks = list(CONTENT_CHECKS) + (['real-check'] if core else [])
     _, ins = suite_inputs()
     keep = [o for d in ins for o in ('-o', d)]
-    jobs = [(g.run, ('checks: ' + ' '.join(checks),
+    jobs = jobs + [(g.run, ('checks: ' + ' '.join(checks),
                      ['make', '-j%d' % len(checks), '-k', '-Otarget', 'CHECKS_PARALLEL=1'] + keep + checks))]
     for m in sorted(maps):
         jobs.append((g.run, ('map %d: depth + trial' % m, [PY, __file__, '--map-check', str(m)])))
@@ -301,9 +307,9 @@ def main():
     if lane == 'light':
         light(g, files, cls)
     elif lane == 'fast':
-        light(g, files, cls)
+        jobs = light(g, files, cls, run=False)
         if not g.red:
-            fast(g, cls, inputs(g, base))
+            fast(g, cls, inputs(g, base), jobs)
     else:
         g.run('doc-index', [PY, str(FFT / 'tools/doc_index.py'), '--check'])
         if inputs(g, base) is not None and not g.red:
