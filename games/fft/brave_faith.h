@@ -10,8 +10,8 @@
 // and units only joining in this battle are exempt (formation slot >= 16, identities up to
 // Ramza's chapter 4, ENTD ids below 4, no formation slot yet).
 // One verdict serves the result pages (the notices, before the save) and the save (the
-// departure): it reads the settled value, which a settled unit keeps (save.inc resets the
-// base to it), so it gives the same answer before and after save_campaign.
+// departure, bf_send_away): it reads the settled value, which a settled unit keeps (save.inc
+// resets the base to it), so the units who stay get the same answer after save_campaign.
 enum { BF_WARN_BRAVE, BF_WARN_FAITH, BF_LEAVE_BRAVE, BF_LEAVE_FAITH, BF_KINDS };
 #define BF_LEAVES ((1 << BF_LEAVE_BRAVE) | (1 << BF_LEAVE_FAITH))
 

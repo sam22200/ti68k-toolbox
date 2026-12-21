@@ -1,6 +1,7 @@
 // The Brave/Faith notices after the spoils' three pages (result_ui.inc): one page each, in the
 // source's order (brave_faith.h), the unit speaking in the campaign's dialogue box -- its
-// portrait, its name, its line. The departure itself is the save's (save.inc party_update).
+// portrait, its name, its line, and their keys (bf_notice_keys). The departure is the save's:
+// bf_send_away marks the leavers gone just before it (fft.c save_campaign).
 // The lines are the source's own (EVENT/REQUIRE.OUT through tools/management_data.py), read
 // in place from ffmg's roster section after Remove Unit's thirteen entries: per notice twelve
 // generic lines (man, woman, monster; the variant is the unit's slot & 3, as the source's

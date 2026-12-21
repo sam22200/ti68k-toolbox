@@ -153,11 +153,13 @@ Measured allocation rules that stay:
   REQUIRE.OUT does, settled Brave 6..15 / Faith 85..94 warn and Brave < 6 (else Faith >= 95)
   leaves the roster, gear and all (the source returns nothing to the bag); Ramza, guests,
   joiners and lost units are exempt. One rule, `brave_faith.h`, drives a page per notice after
-  the spoils (`campaign/brave_faith_ui.inc` in MOD_MASTERY, [ESC] does not skip them; the
-  source's lines from ffmg's roster section) and the removal on both save paths (`save.inc`:
-  MOD_SAVE, the zone's largest image, takes the leavers' mask from MASTERY 5 through the
-  resident, zone 9626 -> 9680; computed in MOD_SAVE it was 9846, which cost Gariland its
-  effect draw in `ram-check`); `test_save.c`
+  the spoils (`campaign/brave_faith_ui.inc` in MOD_MASTERY, its keys too: [ESC] does not skip
+  them; the source's lines from ffmg's roster section) and the removal on both save paths:
+  MASTERY marks the leavers DC_GONE just before the save, which takes gone units out as it
+  always did. Heap cost 54 bytes (zone +2, resident +52): at 154 (the leavers' mask in
+  MOD_SAVE, the pages' keys in the resident) the view band cache fell to one slot with
+  fix/fft-guest-formation-look and a quarter turn took 300 frames (`move-turn-check`).
+  `test_save.c`
   covers the thresholds, warnings, exemptions and lines. Not modelled: the story characters'
   Brave Story profile values (the source's 0xD/0xE), the Holy Dragon's own lines (a monster
   is named by its job on the TI, so it speaks the generic monster's). Skip scene?
