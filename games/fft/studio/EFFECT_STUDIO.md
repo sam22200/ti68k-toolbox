@@ -345,6 +345,13 @@ its experience comes first. Order approved: 1+2, 6, 5, 3, 4; 7 planned after 5.
     replaced) and films it: the exact figures come back as a variant.
   - Files: `ID.lay` (line 1 `n frames ticks archive raw parts cap x y calib`, then
     `inst|ticked|title`), `ID_L<inst>.fxa` (FXA1, cropped to the whole effect).
+- **(b) Tone** (built): `effect_export --tone L,C`, like a sprite's light and contrast:
+  L adds 8 luminance a step, C spreads it around the middle of the halo and core cuts
+  (15 % a step); the cuts are still measured on the untoned picture. None or `0,0`:
+  byte-equal (Fire 2 checked; L or C moves the bank: 4,944 o -> 4,917 at +1,0, 5,069 at
+  0,+2). The layers follow the same tone. Console: Décision → « Ton… », two knobs -3..+3,
+  Y « filmer »: `{"type": "tone"}` -> `fxlayers.tone_variant` records `ton-lLcC` (the
+  effect's own arguments + `--tone`) and films it; it comes back as a variant.
 
 ## How to run it
 

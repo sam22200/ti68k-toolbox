@@ -34,6 +34,9 @@ def pull(host=None):
             if t == 'verdict':
                 D.decide(key, o['value'], 'user', o.get('variant') or None, share_with=o.get('share_with') or None)
                 done.append('%s %s' % (key, o['value']))
+            elif t == 'tone':                          # « Ton »: a variant filmed now
+                import fxlayers
+                done.append('%s ton : %s' % (key, fxlayers.tone_variant(key, o['value'])))
             elif t == 'layers':                        # « Couches »: a variant filmed now
                 import fxlayers
                 done.append('%s couches : %s' % (key, fxlayers.kept_variant(key, o['value'])))

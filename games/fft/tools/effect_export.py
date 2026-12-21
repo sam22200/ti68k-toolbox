@@ -43,6 +43,18 @@ def dilate(m):
     return o
 
 
+def tone(a, l, core):
+    """The luminance the halo and core cuts are applied to (`--tone L,C`, the Effects
+    Studio's, like a sprite's light and contrast): L lightens by 8 a step, C spreads the
+    luminance around the middle of the two cuts by 15 % a step. The cuts are measured on the
+    untoned picture, or a lighter picture would only raise them. Unchanged without it."""
+    lt, ct = ([float(v) for v in a.tone.split(',')] + [0.0])[:2] if getattr(a, 'tone', None) else (0.0, 0.0)
+    if not (lt or ct):
+        return l
+    m = (a.halo + core) / 2.0
+    return m + (l + 8 * lt - m) * (1 + .15 * ct)
+
+
 def rows_of(level, drawn, rim, x0, y0, w, h):
     """One frame as PER-ROW SPANS: (x0 byte, n bytes, light, mask, rim) a row.
 
@@ -111,7 +123,7 @@ def write_layers(a, raw, fr, seqs, cs, sec, centre, scale, out, feet0, canvas_h)
         shown = ims[::2][first:last + 1] if ims else []
         lv = np.zeros((len(shown), 100, A.TI_W), np.uint8)
         for k, im in enumerate(shown):
-            l = luminance(im[y0:y0 + 100]).astype(float)
+            l = tone(a, luminance(im[y0:y0 + 100]).astype(float), core)
             lv[k][l > a.halo] = 1
             lv[k][l > core] = 2
         key = str(inst)
@@ -192,6 +204,11 @@ def main():
     ap.add_argument('--sizes', type=Path, default=None, metavar='JSON',
                     help="writes each shipped image's raw bytes and source index, the"
                          " archive and raw totals (the Studio's console counts with them)")
+    ap.add_argument('--tone', default=None, metavar='L,C',
+                    help="the Effects Studio's tone, like a sprite's look: L lightens (+8"
+                         " luminance a step), C spreads the luminance around the middle of"
+                         " the halo and core cuts (+15%% a step); the cuts themselves are"
+                         " measured as before. None or 0,0: unchanged")
     ap.add_argument('--layers', type=Path, default=None, metavar='DIR',
                     help="the Effects Studio's layers: every emitter rendered alone at the"
                          " export's scale and thresholds (layers.npz, sheet.png); the bank"
@@ -243,7 +260,7 @@ def main():
         core = max(a.halo + 4, int(np.mean(vals) * a.factor)) if vals else a.halo + 6
         boxes, blobs, widest, tallest = [], [], 0, 0
         for im in shown:
-            l = luminance(im).astype(float)
+            l = tone(a, luminance(im).astype(float), core)
             hm = l > a.halo
             level = np.full(hm.shape, BLACK, np.uint8)
             level[hm] = LIGHT

@@ -451,6 +451,9 @@ def test_layers():
         v = D.load('E017')['variants']['couches-0.1']
         assert v['args'] == ['--keep', '0,1', '--scale', '0.55'] and v['pool'] == 'fx' and v['by'] == 'user', v
         assert [w['inst'] for w in L.web_rows('E017')] == ['0', '1'] and L.web_rows('E017')[1]['core']
+        # point b: the tone variant, the base's own arguments plus --tone (clamped to 3)
+        assert L.tone_variant('E017', '1,-5') == 'ton-l1c-3' and seen[-1] == ('E017', 'ton-l1c-3')
+        assert D.load('E017')['variants']['ton-l1c-3']['args'] == ['--keep', '0', '--scale', '0.55', '--tone', '1,-3']
     finally:
         F.OUT, F.catalogue = keep
         D.film_variant = keep_film
