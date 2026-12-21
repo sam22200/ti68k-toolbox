@@ -447,7 +447,8 @@ battle-keys-test: probe-keep | fxdata
 test: battle-keys-test
 
 .PHONY: cam-dynamic-test
-# The dynamic camera (Settings, LDA_04): a hidden actor's action turns first, every action framed.
+# The dynamic camera (Settings, LDA_04): a hidden actor's action turns first, every action framed;
+# an AI move alone turns to its hidden unit's best view before the walk (33ec1740).
 cam-dynamic-test: probe-keep | fxdata
 	$(call probe_cc,keep,x/qa/cam-dynamic,check_cam_dynamic.c)
 	cd x/qa/fxdata && $(RUN_LOCK) ../cam-dynamic
