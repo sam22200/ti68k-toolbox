@@ -61,7 +61,8 @@ management (`manage-test`); reeds and the cloud shadow belong to the map
 allows it; the player's Throw Stone now takes the same trace, 2026-12-20). Session USF
 (2026-12-20): Delita absent from Formation was a bug after all (91a0b2ba, 81d30356): the
 source's Formation lists its twenty slots, the story guests last and never dismissed; ours now
-does, a guest showing its Status only (`manage-test`); the birds 62 / 62b cross the map, not
+does, a guest showing its Status only (`manage-test`), and as himself since its 3DS KO on
+2026-12-21 (name, portrait and sprite: it had a generic's); the birds 62 / 62b cross the map, not
 the screen (3aa78d4f, `surface-fx-test`).
 
 ## Open items

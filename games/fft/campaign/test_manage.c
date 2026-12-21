@@ -320,6 +320,10 @@ int main(void)
         memset(save.guest_id, 0, sizeof save.guest_id);
         save.guest_id[2][1] = 4; save.guest[2] = save.unit[1];      // a guest in slot 18
         assert(roster_n() == n + 1 && roster_slot(n) == PARTY_MAX + 2 && unit(n) == &save.guest[2]);
+        // ...and as himself: the guest record keeps a generic's type, so 0x0004 alone makes him
+        // Delita, his name and his picture (41), not the generic name his record would give
+        assert(!strcmp(unit_name(unit(n)), "Delita") && picture(unit(n), career(unit(n))) == 41);
+        assert(strcmp(unit_name(unit(1)), "Delita") && picture(unit(1), career(unit(1))) != 41);
         mg.screen = S_FORM; mg.unit = 0; mg.top = 0; mg.note = mg.detail = mg.confirm = mg.remove = 0;
         assert(sw_step(K_LEFT)); assert(sw_step(0)); assert(mg.unit == n);    // wraps to the last entry
         assert(sw_step(K_C)); assert(sw_step(0)); assert(mg.screen == S_FORM);  // no Remove / Order menu
