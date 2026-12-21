@@ -100,7 +100,8 @@ class Handler(BaseHTTPRequestHandler):
                 s = m[1]
                 return self.send(200, dict(scene=sc.scene(s), record=dict(sc.record(s), rip=sc.rip_report(s)), timeline=sc.timeline(s),
                                            ti_source=sc.TI_SCENES.get(s, {}).get('note'), ti_why=sc.ti_why(s),
-                                           weather=sc.weather_text(sc.record(s)['decisions']['weather'].get('value'))))
+                                           weather=sc.weather_text(sc.record(s)['decisions']['weather'].get('value')),
+                                           roster=sc.roster_text(sc.scene(s)['roster'])))
             m = re.fullmatch(r'/api/scenes/(\w+)/gates', p)
             if m:
                 return self.send(200, sc.gates(m[1]))

@@ -139,6 +139,9 @@ def scene_text(sid, idx, at_line):
             out.append('\t'.join(['D', key, d.get('state') or '-', _value_text(key, d.get('value')),
                                   d.get('author') or '-']))
     out.append('G\t' + _gates(sid))
+    roster = sc.roster_text(sc.scene(sid)['roster'])
+    if roster:
+        out.append('R\t' + _flat(roster))
     why = sc.ti_why(sid)
     if why:
         out.append('W\t' + _flat(why))

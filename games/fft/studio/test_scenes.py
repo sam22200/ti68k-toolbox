@@ -227,6 +227,36 @@ except ValueError:
     pass
 assert sc_._valid('weather', 'snow') == 'snow' and sc_._valid('weather', None) == 'none'
 assert [x.split('\t')[1] + ':' + x.split('\t')[4] for x in t if x[0] == 'D'] == ['view:default', 'trim:default', 'frame:default', 'staging:default', 'weather:default']
+
+# who joins and leaves (tools/roster_changes.py): the require rules run by opcode 0x78 7,
+# CallFunction 1 joins silently, DismissUnit removes; an AddUnit holds for the ENTD's events
+sys.path.insert(0, str(sc_.FFT / 'tools'))
+import roster_changes as rc   # noqa: E402
+FFT = sc_.FFT
+U = lambda ident, fl, team=0x80, uid=None: dict(identity=ident, flags=fl, team=team,
+                                               unit_id=ident if uid is None else uid, source='t')
+RULES, SILENT = (0x78, bytes([7, 0])), (0x43, bytes([1]))
+party = {}
+got = rc.changes([dict(event=1, entd=1, ops=[SILENT],
+                       units=[U(1, 0x90), U(4, 0x91), U(0x80, 0x90, uid=0x80)])], party)
+assert [(x['change'], x['identity'], x['panel']) for x in got] == [('guest', 4, False), ('member', 0x80, False)], got
+assert party == {4: 'guest'}, 'Ramza and generics stay out of the identities'
+got = rc.changes([dict(event=2, entd=2, ops=[(0x45, bytes([0x16, 0, 1]))], units=[U(0x16, 0x91, team=0x04)]),
+                  dict(event=3, entd=2, ops=[RULES], units=[U(0x16, 0x91, team=0x04), U(9, 0x90, uid=2)]),
+                  dict(event=4, entd=3, ops=[RULES], units=[U(0x16, 0x98), U(4, 0x88), U(0x30, 0x51, team=0)])], party)
+assert [(x['change'], x['identity'], x['event']) for x in got] == [
+    ('guest', 0x16, '003'), ('guest-to-member', 0x16, '004'), ('leaves', 4, '004')], got
+assert party == {0x16: 'member'}, 'unit ids under 4 and absent units (no presence bit, not added) join nobody'
+got = rc.changes([dict(event=5, entd=0, units=[], ops=[(0x7a, bytes([0x16, 0])), (0x7a, bytes([0x22, 0]))])], party)
+assert [(x['change'], x['from']) for x in got] == [('leaves', 'member')] and party == {}
+assert rc.who('mustadio_join') == rc.who('mustadio_guest') == 'mustadio'
+ch2 = {r['scenario'] + r['change']: r for r in json.loads((FFT / 'campaign/census/chapter-02.json').read_text())['roster']}
+assert '0A9guest-to-member' in ch2 and '080leaves' in ch2 and ch2['0AFmember']['who'] == 'agrias', sorted(ch2)
+assert sc_.roster_text(sc_.scene('0a9')['roster']) == 'Mustadio : invité → membre'
+assert sc_.roster_text(sc_.scene('007')['roster']) == '+ Delita (invité) · + 6 recrues'
+assert sc_.roster_text(sc_.scene('079')['roster']) == '+ 1 monstre' and sc_.roster_text([]) == ''
+assert not [x for x in t if x[0] == 'R'], '018 changes nobody'
+assert 'R\t+ Delita (invité) · + 6 recrues' in scenetds.scene_text('007', idx, at_line).decode().splitlines()
 r = scenetds.apply(dict(type='note', scene='18', t=129, line=0, side='both', text='trop sombre', **{'from': '3ds'}))
 n = scenetds.sc.record('018')['notes'][-1]
 assert r.startswith('note #') and (n['t'], n['line'], n['author'], n['state']) == (129, 0, 'user', 'open')

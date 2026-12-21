@@ -148,7 +148,7 @@ async function load() {
   D = await api('api/scenes/' + S); C = await api(`api/scenes/${S}/cast`);
   const r = D.record, tl = D.timeline;
   $('#undo').innerHTML = `<button onclick="undoSc('undo')" ${(r.undo || []).length ? '' : 'disabled'} title="Annule le dernier changement de décision de la scène">↶ ${(r.undo || []).length}</button><button onclick="undoSc('redo')" ${(r.redo || []).length ? '' : 'disabled'} title="Rétablit le changement annulé">↷ ${(r.redo || []).length}</button>`;
-  $('#info').textContent = `${D.scene.name} — carte ${D.scene.map}, événements ${D.scene.events.map(e => e.toString(16)).join(', ')}${D.weather && D.weather !== 'aucune' ? ' · météo forcée : ' + D.weather : ''}`;
+  $('#info').textContent = `${D.scene.name} — carte ${D.scene.map}, événements ${D.scene.events.map(e => e.toString(16)).join(', ')}${D.weather && D.weather !== 'aucune' ? ' · météo forcée : ' + D.weather : ''}${D.roster ? ' · équipe : ' + D.roster : ''}`;
   $('#tisrc').textContent = D.ti_why || (D.ti_source ? 'Source TI : ' + D.ti_source : '');
   // lines
   const L = $('#lines'); L.innerHTML = '';
