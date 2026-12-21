@@ -47,6 +47,13 @@ u8 game_update(void){
     // Filming plays it once, in order; the cycle gate loops it so every frame of
     // it is measured. Those are two different things and the modulo once made a
     // film of an effect jumping about.
+#if defined(FFT_FX_IMAGE) && defined(FFT_FX_BAKED)
+    /* The bank's unpack on the wind-up is a known stall (fx_baked.inc marks it), but
+       with --fx-image that code runs in MOD_FX and sets the image's own frame_stall,
+       not the one frame_end reads: the loop's second wind-up then counted as an
+       ordinary 692k frame. Same condition as fx_wash_hold's borrow. */
+    if(fx_walk&&st.act_t==ACT_WIND&&fx_washes())frame_stall=1;
+#endif
 #ifdef RT_CYCLES_FILM
     if(fx_walk)fx_walk_step(0);
 #else
@@ -94,7 +101,7 @@ u8 game_update(void){
 void game_scenario(u16 scenario)
 {
     ko_board=0;
-    capacity_source_scenario(61);
+    capacity_source_scenario(261);   // Gariland's door 61 with its chapter: the 68000 scenario module has no FFT_DEFAULT_CHAPTER and reads a bare 61 as Orbonne's
     if(!W)return;
 #ifdef CAP_SURF
     st.dbg_surf=CAP_SURF;      // --surf: a surface effect forced, the DEBUG page's way
