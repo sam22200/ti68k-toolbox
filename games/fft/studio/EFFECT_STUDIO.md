@@ -34,7 +34,8 @@ Studio records choices; it never supplies bytes:
   choices only, no disc bytes), as the map records in `manifest/maps/`.
 - E5 turns an approved record into its `effects.json` line (a shared effect: its abilities
   mapped onto the representative's bank, never a copied file), runs `effect_manifest.py
-  record`, and ships with `golden.json` re-recorded by the ship-gate's `golden-refresh`.
+  record`, and ships with `golden.json` re-recorded by the merge gate (the files its build moves; from-iso
+  nightly, `campaign/MERGE_GATE.md`).
 - The three natives (Holy, Meteor, Holy Explosion) are the manifest's existing exception:
   recorded programs, hashed, nothing to rebuild. E4 films them and changes nothing.
 - E1 and E2 moved no shipped byte: `golden-refresh` on the E2 merge left `golden.json`
@@ -324,6 +325,61 @@ its experience comes first. Order approved: 1+2, 6, 5, 3, 4; 7 planned after 5.
   - The carrier built with `-DCAP_FX_TRACE` prints `fxshow FRAME TICK IMAGE` a filmed
     frame (test code only); `fxstudio._ti` keeps it as `EID/images.json`, the console's
     `ID.img`. `fft-effects images [ID ...]` makes it for a film made before.
+- **(a) Layers** (built): a layer is one emitter of the effect file (`--keep`'s numbers,
+  plus `mesh`). `effect_export --layers DIR` renders each alone at the export's own scale,
+  framing and thresholds (neutral: the bank is byte-equal with or without it):
+  `layers.npz` (0 none, 1 light, 2 white, the TI's 160x100 window, ground at row 86),
+  `layers.json` (draws, pixels) and `sheet.png` (a row a layer, to name them).
+  `fft-effects layers [ID ...]` runs it for every bank effect into `EID/layers/`
+  (`studio/fxlayers.py`).
+  - Titles: `manifest/effects/EID.json` `layers {inst: {title, by, core}}`, written by
+    Claude (`fft-effects layer ID INST "TITRE" --core|--light`) from the sheet, corrected
+    by the user on the web page (a field a layer under « Couches »). `core` marks the
+    effect's heart, ticked first; without it, the export's `--keep`, else every layer.
+  - Console: Décision → « Couches… » lists the layers (✓, number, title); A ticks, X goes
+    back to the proposal, Y « retenir ». The top screen plays the ticked layers composited
+    (highest level, black rim, on dark grey) at the bank's pace, with the estimated images,
+    fps, bytes and light. The estimate counts the composite as `rows_of` lays an image out,
+    calibrated by the PC on the export's own layers (ID.lay's `calib`: Stasis Sword 1.135)
+    and decimated to the pool; « Retenir » sends `{"type": "layers"}`,
+    `fxlayers.kept_variant` records `couches-…` (the effect's own arguments, `--keep`
+    replaced) and films it: the exact figures come back as a variant.
+  - Files: `ID.lay` (line 1 `n frames ticks archive raw parts cap x y calib`, then
+    `inst|ticked|title`), `ID_L<inst>.fxa` (FXA1, cropped to the whole effect).
+- **(b) Tone** (built): `effect_export --tone L,C`, like a sprite's light and contrast:
+  L adds 8 luminance a step, C spreads it around the middle of the halo and core cuts
+  (15 % a step); the cuts are still measured on the untoned picture. None or `0,0`:
+  byte-equal (Fire 2 checked; L or C moves the bank: 4,944 o -> 4,917 at +1,0, 5,069 at
+  0,+2). The layers follow the same tone. Console: Décision → « Ton… », two knobs -3..+3,
+  Y « filmer »: `{"type": "tone"}` -> `fxlayers.tone_variant` records `ton-lLcC` (the
+  effect's own arguments + `--tone`) and films it; it comes back as a variant.
+
+## Claude's look: categories and families (user 2026-12-21)
+
+The user asked for "un gros travail d'IA pour catégoriser les effets magiques, genre pour les
+regroupements". Every effect the game plays (384) was looked at by Claude, as pictures:
+`fxai.sheets(dest)` decodes eight active frames per effect into one cropped sheet (k <= 2),
+next to the measured neighbours (`fxai.neighbours`, `cover_score`).
+
+- **What is stored**: the record's `ai {shape, motion, element, scale, summary, family {id,
+  head, confidence}, by: claude, at, state}`. The words come from `fxai.TAXONOMY` (shape,
+  motion, element, scale), checked by `fxai.check`; the summary is one French sentence of
+  what is seen. Colour is ignored: on four greys a family is the same silhouette, motion and
+  rough size, so one bank could play for all its members.
+- **States**: `proposed` until the user decides; `approved` keeps it, `overridden` stores
+  the user's fields (`ai.user`, shown over Claude's by `fxai.view`). A new pass never
+  overwrites a decided look: it lands beside it as `ai.next`. Decisions go to the ledger.
+- **How it was made (2026-12-21)**: six agents looked at 64 sheets each and named free
+  families (145 slugs, 70 single); five agents, one per shape group, reconciled them on the
+  sheets: 136 families, 55 of one effect, plus `nothing-visible` for the 37 effects whose
+  decoded frames draw nothing. Heads prefer a shipped, then a planned member.
+- **Where it is used**: the web Catégories view groups by family (head first, ★, sentence,
+  confidence, Valider / Corriger), « Partager… » sorts « par famille (IA) » first, the
+  detail shows the sentence with Valider (POST `/api/effects/ID/ai`). The console's
+  `all.txt` carries two more columns (family, head 1/0) for its new first share sort
+  « famille (IA) »; `ID.txt` line 18 (`state|summary|words`) shows under the Decision films,
+  and the Decision menu's « Valider le regard de Claude » sends `ai approved` back.
+  `fxcatalog.similar` puts the family's members before any measure.
 
 ## How to run it
 

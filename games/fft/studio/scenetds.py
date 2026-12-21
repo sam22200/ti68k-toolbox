@@ -102,7 +102,8 @@ def _value_text(key, v):
     if key == 'view':
         return 'vue %s' % v
     if key == 'trim':
-        return 'murs %s, hauteur %s' % (v.get('walls'), v.get('hmax'))
+        w = v.get('walls')
+        return 'murs %s, hauteur %s' % ('%s g / %s d' % tuple(w) if isinstance(w, list) else w, v.get('hmax'))
     if key == 'frame':
         return 'cadre x %s, y %s, %s px' % (v.get('x'), v.get('y'), v.get('w'))
     if key == 'staging':

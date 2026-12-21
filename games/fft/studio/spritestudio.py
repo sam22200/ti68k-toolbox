@@ -506,6 +506,22 @@ LOOK_KNOBS = [
          help='la peau du visage éclaircie de N gris'),
     dict(key='eyes', label='Yeux replacés', values=[True, False], names=['oui', 'non'],
          help='les yeux redessinés un par un (la réduction les fond en barre)'),
+    # S7, S6 (user 2026-12-21): the head lighter, the clothes darker, the materials marked
+    dict(key='hair', label='Tête éclaircie', values=[0, 1, 2], names=['non', '1 gris', '2 gris'],
+         help='cheveux et coiffe (au-dessus du menton) plus clairs de N gris, la peau à part'),
+    dict(key='clothes', label='Vêtements foncés', values=[0, 1, 2], names=['non', '1 gris', '2 gris'],
+         help='tout le corps sous le menton plus foncé de N gris'),
+    dict(key='materials', label='Matières marquées', values=[0, 1, 2], names=['non', '1 gris', '2 gris'],
+         help='là où deux matières se touchent (tissu, cuir, métal, cheveux), la case foncée de N gris'),
+    # S8, S9 under « Avancé » (S10)
+    dict(key='eye_h', label='Hauteur des yeux', values=[1, 2, 3], names=['1 px', '2 px', '3 px'], adv=True,
+         help='la hauteur des yeux redessinés, en lignes'),
+    dict(key='eye_gap', label='Écart des yeux', values=[2, 3], names=['2 colonnes', '3 colonnes'], adv=True,
+         help='l\'écart minimal entre les deux yeux (une case de peau entre eux à 2)'),
+    dict(key='eye_dy', label='Yeux plus haut / bas', values=[-1, 0, 1], adv=True,
+         help='les yeux redessinés une ligne plus haut (-1) ou plus bas (+1)'),
+    dict(key='glint', label='Reflet blanc des yeux', values=[False, True], names=['gardé', 'peau'], adv=True,
+         help='le pixel blanc que FFT met à côté des yeux pour les télés CRT, remplacé par la peau'),
 ]
 
 
@@ -575,13 +591,25 @@ UNDO_ROOTS = [('poses', True), ('costumes', True), ('anims', True), ('look', Fal
 
 def set_look(key, look, by='claude', note=None):
     """A person's look: Claude's is proposed, the user's approved; Claude never replaces an
-    approved look. Returns the look in force."""
+    approved look: his then waits apart in `look_claude` (S3), for the console to try and the
+    user to validate. Returns the look in force."""
     key = person(key)['key']
     with _lock:
         rec = record(key)
         cur = rec.get('look')
-        if by != 'user' and cur and cur.get('state') == 'approved':
-            return look_of(key)
+        apart = by != 'user' and cur and cur.get('state') == 'approved'
+        if apart:
+            v = look_norm(look)
+            rec['look_claude'] = dict(value={k: v[k] for k in v if v[k] != units.LOOK[k]}, by=by, at=now(), note=note)
+            save(key, rec)
+    if apart:
+        ask_done(key, 'look')                   # outside the lock: ask_done takes it
+        return look_of(key)
+    with _lock:
+        rec = record(key)
+        cur = rec.get('look')
+        if by == 'user':
+            rec.pop('look_claude', None)
         before = core.parts(rec, UNDO_ROOTS)
         v = look_norm(look)
         rec['look'] = dict(value={k: v[k] for k in v if v[k] != units.LOOK[k]},
@@ -589,6 +617,8 @@ def set_look(key, look, by='claude', note=None):
         core.push_change(rec, before, UNDO_ROOTS, 'look')
         save(key, rec)
     event('look', person=key, look=rec['look']['value'], by=by)
+    if by != 'user':
+        ask_done(key, 'look')                   # S3: the console's « Claude » request answered
     if by == 'user':
         import ledger as lg
         lg.safe(lg.write, 'sprites', key, 'look', 'set', dict(value=rec['look']['value']),
@@ -597,6 +627,89 @@ def set_look(key, look, by='claude', note=None):
 
 
 SHIFT_MAX = 4                                       # TI pixels a pose may move in its cell
+
+
+# ---------------------------------------------------------------- S11: the portrait
+
+# The dialogue portrait's conversion (common_portraits.portrait: the sheet's 32-row strip at
+# +0x8200, palette 8, turned, 17 x 27 nearest, interface.greys' luminance thresholds, outline).
+# Neutral = shipped. A validated conversion is a Studio decision: it reaches the game only
+# through common_portraits.py, with the ship-gate and the user's OK.
+PORTRAIT_KNOBS = [
+    dict(key='plight', label='Portrait : clarté', values=[-3, -2, -1, 0, 1, 2, 3],
+         help='décale les trois seuils de gris : + éclaircit tout le portrait'),
+    dict(key='pcontrast', label='Portrait : contraste', values=[0, 1, 2, 3],
+         help='pousse les gris les plus sombres vers le noir et les plus clairs vers le blanc'),
+    dict(key='pskin', label='Portrait : visage éclairci', values=[0, 1], names=['non', 'oui'],
+         help="le visage (couleurs 13 à 15 de la palette) d'un gris plus clair"),
+]
+PORTRAIT = dict(plight=0, pcontrast=0, pskin=0)
+PORTRAIT_THRESHOLDS = (7, 16, 22)                    # interface.greys: black, dark, light
+
+
+def portrait_norm(look):
+    out = dict(PORTRAIT)
+    for k in PORTRAIT_KNOBS:
+        if look and k['key'] in look:
+            out[k['key']] = int(look[k['key']])
+    return out
+
+
+def portrait_of(key):
+    """The portrait conversion in force for a person: its record's, else the shipped."""
+    return portrait_norm((record(key).get('portrait') or {}).get('value')) if path(key).exists() else dict(PORTRAIT)
+
+
+def portrait_src(i):
+    """The PS1 portrait as the converter reads it: (indices 48 x 32 turned, 0 transparent;
+    the 16 RGB colours of palette 8)."""
+    spr = _spr(sheet(i)['name'])
+    pal = np.frombuffer(spr[8 * 32:9 * 32], '<u2').astype(int)
+    packed = np.frombuffer(spr[0x8200:0x9200], np.uint8).reshape(32, 128)
+    px = np.empty((32, 256), np.uint8)
+    px[:, ::2] = packed & 15; px[:, 1::2] = packed >> 4
+    rgb = np.stack([(pal & 31) << 3, (pal >> 5 & 31) << 3, (pal >> 10 & 31) << 3], -1).astype(np.uint8)
+    return np.ascontiguousarray(np.rot90(px[:, 80:128])), rgb, pal
+
+
+def portrait_ti(i, look=None):
+    """The TI portrait (29 x 32, greys 0-3, -1 transparent) under a portrait conversion;
+    neutral, the bytes common_portraits ships (test_portrait_neutral)."""
+    from PIL import Image
+    import interface
+    lk = portrait_norm(look)
+    src, _, pal = portrait_src(i)
+    scaled = np.array(Image.fromarray(src).resize((17, 27), Image.Resampling.NEAREST))
+    lum = (pal & 31) * .299 + (pal >> 5 & 31) * .587 + (pal >> 10 & 31) * .114
+    b, d, l = PORTRAIT_THRESHOLDS
+    b, d, l = b - lk['plight'] + lk['pcontrast'], d - lk['plight'], l - lk['plight'] - lk['pcontrast']
+    g = np.where(lum <= b, 3, np.where(lum <= d, 2, np.where(lum <= l, 1, 0)))
+    if lk['pskin']:
+        g[13:16] = np.maximum(g[13:16] - 1, 0)
+    im = np.full((29, 32), -1, dtype=int)
+    im[1:28, 1:18] = np.where(scaled == 0, -1, g[scaled])
+    return interface.outline(im)
+
+
+def set_portrait(key, look, by='claude', note=None):
+    """A person's portrait conversion: the user's approved, Claude's proposed (never over an
+    approved one)."""
+    key = person(key)['key']
+    with _lock:
+        rec = record(key)
+        cur = rec.get('portrait')
+        if by != 'user' and cur and cur.get('state') == 'approved':
+            return portrait_of(key)
+        v = portrait_norm(look)
+        rec['portrait'] = dict(value={k: v[k] for k in v if v[k] != PORTRAIT[k]},
+                               state='approved' if by == 'user' else 'proposed', by=by, at=now(), note=note)
+        save(key, rec)
+    event('portrait', person=key, look=rec['portrait']['value'], by=by)
+    if by == 'user':
+        import ledger as lg
+        lg.safe(lg.write, 'sprites', key, 'portrait', 'set', dict(value=rec['portrait']['value']),
+                previous={k: (cur or {}).get(k) for k in ('value', 'state', 'by')} if cur else None, words=note)
+    return portrait_of(key)
 
 
 def shifts_of(key):
@@ -1074,12 +1187,13 @@ def undo(key, which='undo', by='user'):
     return s
 
 
-ASKS = ('note', 'notes')
+ASKS = ('note', 'notes', 'look')        # look: S3, Claude proposes the person's base look
 
 
 def ask(key, what, note=None, author='user'):
     """A button's request to Claude (as the map Studio's, mapstudio.ask): 'note' (one note,
-    its id) or 'notes' (every open note of the person). It waits in the record's `asks` until
+    its id), 'notes' (every open note of the person) or 'look' (S3: a base look proposed,
+    closed by set_look(..., by='claude')). It waits in the record's `asks` until
     Claude answers (reply) or `ask_done`; `fft-studio asks --watch` lists it."""
     if what not in ASKS:
         raise ValueError('ask %r: one of %s' % (what, ', '.join(ASKS)))
@@ -1278,11 +1392,22 @@ JOBS = [('MINA', 'Écuyer'), ('ITEM', 'Chimiste'), ('KNIGHT', 'Chevalier'), ('YU
         ('FUSUI', 'Géomancien'), ('RYU', 'Chevalier dragon'), ('SAMU', 'Samouraï'), ('NINJA', 'Ninja'),
         ('SAN', 'Arithmancien'), ('GIN', 'Barde'), ('ODORI', 'Danseuse'), ('MONO', 'Mime')]
 MAIN = ('ramza', 'delita', 'orlandu')                # seen often (user 2026-12-20)
+# S12 (user 2026-12-21): people a battle's ENTD loads but who never act there. Their ENTD flags
+# cannot tell them apart: Teta at Zeakden (ENTD 191) is 0x84, always present and immortal, like
+# Delita, who fights. Their battle animations are not listed (sprite_tds.anim_rows).
+STAGED = ('teta',)
 MONSTER_FAMILIES = ('MON', 'CYOKO')
 MONSTER_SHEETS = ('GOB', 'IKA', 'SUKERU')            # goblin, piscodaemon, skeleton: monsters on a human SHP
+# S14 (user 2026-12-21): every monster on the disc, whatever its chapter. The sixteen ordinary
+# families are sheets 134-149 in job order (monster_appearance.REPRESENTATIVE_JOBS: DORA2 is the
+# Hydra, met in Chapter IV's random battles); the special ones follow under their own names.
 MONSTER_NAMES = dict(cyoko='Chocobo', bom='Bombo', hyou='Panthère rouge', arli='Ahriman',
                      tori='Cocatoris', minota='Minotaure', mol='Morbol', dora1='Dragon',
-                     gob='Gobelin', ika='Piscodaemon', sukeru='Squelette')
+                     gob='Gobelin', ika='Piscodaemon', sukeru='Squelette', yurei='Goule',
+                     uri='Uribo', ki='Homme-arbre', behi='Béhémoth', dora2='Hydre',
+                     biburos='Byblos', tetsu="Géant d'acier", demon='Démon', reze_d='Dragon (Reis)',
+                     queklain='Queklain', velius='Velius', zalera='Zalera', hashmalum='Hashmalum',
+                     adramelk='Adramelk')
 # J jobs, M main, B secondary (battle and scenes), S secondary (scenes only), X monsters
 GROUPS = [('J', 'Métiers génériques'), ('M', 'Personnages principaux'),
           ('B', 'Secondaires : combat et scènes'), ('S', 'Secondaires : scènes seules'), ('X', 'Monstres')]
@@ -1325,7 +1450,7 @@ def group(p, chapter=1):
     if s['shp'] in MONSTER_FAMILIES or s['name'] in MONSTER_SHEETS:
         return 'X', MONSTER_NAMES.get(p['key'], p['name'])
     names = {sheet(i)['name'] for i in p['sheets']}
-    return ('B' if names & fights(chapter) else 'S'), p['name']
+    return ('B' if names & fights(chapter) and p['key'] not in STAGED else 'S'), p['name']
 
 
 def group_order(c):
@@ -1353,6 +1478,40 @@ def catalogue():
     return out
 
 
+def _middles(ch, taken):
+    """S17 (user 2026-12-21: « les plus importantes sont celles du début et de la fin »): in a
+    battle animation the first and last poses and the longest held one carry it (an evenly
+    paced one, a turn or a cycle, needs them all); a pose that
+    is none of these in every battle animation showing it is proposed dropped, with the key
+    pose before it in its first animation (else after) as substitute. Scenes keep theirs."""
+    seqs = []
+    for a in ch['anims']:
+        st = [s['pose'] for s in (a['facings'][0]['steps'] if a['facings'] else ()) if s.get('pose')]
+        w = [s['wait'] for s in (a['facings'][0]['steps'] if a['facings'] else ()) if s.get('pose')]
+        if a.get('alias') is None and a['actions'] and st:
+            # an even pace (a turn, a cycle: Treasure's eight facings) needs every image
+            ks = set(st) if len(set(w)) == 1 else {st[0], st[-1], st[w.index(max(w))]}
+            seqs.append((a['key'], st, ks))
+    key_ = set().union(*(k for _, _, k in seqs)) if seqs else set()
+    byp = {q['pose']: q for q in ch['poses']}
+    out = []
+    for q in ch['poses']:
+        p = q['pose']
+        if p in key_ or p in taken or q['native30'] or q['bytes'] is None or \
+                (q['verdict'] and q['verdict']['state'] == 'approved'):
+            continue
+        a = next(((k, st, ks) for k, st, ks in seqs if p in st), None)
+        if a is None:
+            continue
+        k, st, ks = a
+        i = st.index(p)
+        sub = next((x for x in reversed(st[:i]) if x in ks), None) or next((x for x in st[i:] if x in ks), None)
+        if sub and sub in byp:
+            out.append((p, 'dropped', 'image du milieu de l\'animation %s : %s la remplace (début, fin et pose '
+                        'tenue gardées)' % (k, sub), sub))
+    return out
+
+
 def propose(key, threshold=8):
     """Claude's arbitration, as proposals (the user approves): native30 kept; a pose the
     converter cannot make dropped with its reason; a pose a player cannot tell from its
@@ -1374,6 +1533,7 @@ def propose(key, threshold=8):
         elif r and r != q['pose']:
             done.append((q['pose'], 'dropped', 'indiscernable de %s sur TI (≤ %d px, miroir compris) : réutiliser %s'
                          % (r, threshold, r), r))
+    done += _middles(ch, {d[0] for d in done})
     for pid, v, note, sub in done:
         decide(k, pid, v, by='claude', note=note, substitute=sub)
     for c in ch['costumes']:

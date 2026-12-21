@@ -16,6 +16,10 @@
   GET  /api/forgotten                   unplanned effects no planned bank covers: Claude's suggestions
   GET  /api/effects/ID/detail           E3-E5: record, variants, cycles, covers, E5's plan (nothing written)
   GET  /api/effects/ID/variants/N/ti.gif  a variant's TI film
+GET  /api/effects/ID/layers.png       the layers' sheet (a row an emitter, x/)
+POST /api/effects/ID/layer            {inst, title, core?}: the user names a layer
+POST /api/effects/ID/ai               {state, summary?, family?, head?, ...}: the user's word
+                                      on Claude's look (fxai.decide)
   POST /api/effects/ID/decide           {value, variant?, share_with?, note?}: the user's verdict
   POST /api/effects/ID/approve          the user takes Claude's proposal
   POST /api/effects/ID/note             {text}: a note of the user's
@@ -147,6 +151,11 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 f = D.variant_dir(m[1], m[2]) / 'ti.gif'
                 return self.send(200, f.read_bytes(), 'image/gif') if f.exists() else self.send(404, dict(error='not filmed'))
+            m = re.fullmatch(r'/api/effects/(E\d+)/layers\.png', p)
+            if m:
+                import fxlayers
+                f = fxlayers.layers_dir(m[1]) / 'sheet.png'
+                return self.send(200, f.read_bytes(), 'image/png') if f.exists() else self.send(404, dict(error='no layers'))
             m = re.fullmatch(r'/api/jobs/(\w+)', p)
             if m:
                 return self.send(200 if m[1] in JOBS else 404, JOBS.get(m[1], {}))
@@ -171,6 +180,19 @@ class Handler(BaseHTTPRequestHandler):
             import ledger
             ledger.VIA.set('web')
             return self.send(200, dict(category=fxcatalog.set_category(m[1], b['value'])))
+        m = re.fullmatch(r'/api/effects/(E\d+)/ai', p)
+        if m:
+            import fxai
+            import ledger
+            ledger.VIA.set('web')
+            st = b.pop('state')
+            return self.send(200, fxai.decide(m[1], st, by='user', **{k: v for k, v in b.items()
+                                                                     if k in ('shape', 'motion', 'element', 'scale',
+                                                                              'summary', 'family', 'head')}))
+        m = re.fullmatch(r'/api/effects/(E\d+)/layer', p)
+        if m:                          # the user's title for a layer
+            import fxlayers
+            return self.send(200, fxlayers.set_title(m[1], b['inst'], b['title'], by='user', core=b.get('core')))
         m = re.fullmatch(r'/api/effects/(E\d+)/ask', p)
         if m:                          # « Rendus par Claude »: waits for the open session
             return self.send(200, D.ask(m[1], b.get('what') or 'variants'))

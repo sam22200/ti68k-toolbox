@@ -76,7 +76,8 @@ approved decisions: view, trim, frame, then beats) and a generator run by
 `make -C games/fft from-iso` reads it and writes the data file with the shared recipe
 (`tools/scene_picture.py` for the picture); `x/studio/scenes/SSS/rip/` is only the
 Studio's preview and measure. A shipped file that changes moves `manifest/golden.json`
-(`make golden-refresh`, run by the ship-gate). Today:
+(re-recorded by the merge gate for the files its build moves, from-iso nightly:
+`campaign/MERGE_GATE.md`). Today:
 
 | Scene | Shipped file | Reproduced from the ISO by | Reads the record? |
 |---|---|---|---|
@@ -177,6 +178,26 @@ The default trim of 001 is the shipped chapel's (`opening_assets.map_assets`: ca
 walls within two tiles, nothing above height 9), now a decision (`extract.trimmed`, read by
 `shipped_polygons`; `None` for every combat map, so nothing else moves). A scene view is the
 whole canvas, not a battle view's `SC_HMAX` window: the 100-row TI frame is the window.
+
+`walls` is one count for both camera sides or a pair `[left, right]` (the screen's left is
+the view's u axis, its right w); a wall standing on the row line itself is cut, which leaves
+the chapel's set unchanged (594 polygons). The page and the 3DS show both sides.
+
+### The default crop of the scene maps (proposals, 2026-12-21)
+
+The original zooms on the middle of a room; drawn whole, many scene maps show only the
+walls around it. Every scene of the 31 scene maps (`catalog.scene_maps()`, 001 excluded:
+shipped by hand) got a proposed trim and frame, never approved:
+- the actors' tiles: the PS1 film's (`cast.json`) when the scene is filmed, else the
+  scenario's ENTD start tiles (present units; on the filmed scenes they match the film's);
+- interiors (19 maps): `walls` cut up to the row in front of the actors on each side,
+  `hmax` their highest floor + 6 (ceilings and beams); exteriors (12): nothing cut;
+- the 160x100 frame centred on the actors (their feet, raised 12 rows), on the canvas the
+  trim gives.
+A map is an interior when most of its actors are hidden from the camera in the untrimmed
+view (one probe a unit, 10 rows above its tile); that probe missed five interiors
+(maps 94, 14, 8, 95, 18) and wrongly cut one exterior (115), classed by hand. Before/after
+sheets: `x/studio/scenes/recadrage/`.
 
 Since M2c the TI side of the map step is the scene picture itself, not the battle look: the
 shipped chapel's recipe (`tools/scene_picture.py`), the source camera, four greys at the

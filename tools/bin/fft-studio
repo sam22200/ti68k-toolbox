@@ -293,6 +293,8 @@ def main():
             if x['what'] == 'note':
                 n = next((y for y in rec[notes] if y['id'] == x['note']), None)
                 what = 'note #%d « %s »' % (x['note'], n['text'][:80] if n else '?')
+            elif x['what'] == 'look':
+                what = 'un look de base proposé (fft-sprites look %s KNOB=V... --propose)' % key
             else:
                 what = 'toutes les notes (%d ouvertes)' % sum(y['state'] == 'open' for y in rec[notes])
             return 'ASK %s %s #%d %s [%s] %s : %s' % (studio, key, x['id'], x['at'][11:16], x['state'],

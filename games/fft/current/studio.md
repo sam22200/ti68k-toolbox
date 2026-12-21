@@ -166,8 +166,9 @@ make -C games/fft sprite-studio-test   # Sprite Studio: SEQ, TI frames = fftu.bi
 fft-sprites serve                 # Sprite Studio alone, port 8096 (normally http://<PC>:8091/sprites/); characters | show | propose | shift | gif
 ```
 
-Continuous gates on every ship: `make guard`, `make test-states`,
-the card before commit; `make from-iso` against golden.
+Continuous gates on every ship: the card before submit, then the merge queue's fast lane
+(`campaign/MERGE_GATE.md`: inputs rebuilt against golden, ram-check, the map's trial);
+`make from-iso` against golden nightly (`fft-gate nightly`).
 
 ## Open problems and what comes next
 

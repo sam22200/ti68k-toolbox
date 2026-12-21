@@ -987,6 +987,9 @@ def push_3ds(keys=None, host=None, log=print):
     host, token = tds.target(host)
     rows = fxdecide.enrich(catalogue())
     import fxcatalog
+    import fxai
+    recs = fxdecide.all_records()
+    fams = fxai.families(recs)
     files = {'list.txt': list_text(rows + fxdecide.forgotten_rows()),
              'all.txt': fxcatalog.all_text(fxcatalog.game_effects(rows=rows))}
     for r in rows:
@@ -997,6 +1000,8 @@ def push_3ds(keys=None, host=None, log=print):
                 vline, vfilms = fxdecide.console_variants(r['id'])
                 for name, b in vfilms.items():               # ID~NAME.fxa, a variant's TI film
                     files['%s~%s.fxa' % (r['id'], name)] = b
+                import fxlayers                               # ID.lay + ID_L<n>.fxa, the layers
+                files.update(fxlayers.console_files(r['id'], r))
                 if (d / 'images.json').exists():              # ID.img, the kept images' map
                     files[r['id'] + '.img'] = img_text(json.loads((d / 'images.json').read_text())).encode()
                 files[r['id'] + '.fxc'] = (d / 'ps1.fxc').read_bytes()
@@ -1007,7 +1012,7 @@ def push_3ds(keys=None, host=None, log=print):
                     ' '.join(f['args']), f.get('ti_error') or '',
                     ' · '.join('%s %.2f' % (n['name'], n['score']) for n in r['near']))
                     + fxdecide.console_lines(r) + ' '.join(fxcatalog.similar(r['id'], rows)) + '\n'
-                    + vline + '\n').encode()
+                    + vline + '\n' + fxai.console_line(r['id'], recs, fams) + '\n').encode()
     sent = tds.push_index('studio/efx', files, host, token)[1]
     log('3DS %s: %d files, %d bytes sent' % (host, len(files), sent))
     return sent
