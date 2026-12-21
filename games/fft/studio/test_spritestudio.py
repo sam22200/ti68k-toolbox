@@ -435,6 +435,16 @@ def test_look_ask():
     assert 'look_claude' not in ss.record('agrias') and ss.look_of('agrias')['light'] == 1
 
 
+
+def test_every_monster_listed():
+    # S14: the console lists every monster on the disc, the later chapters' too, by name
+    import sprite_tds as t
+    mon = {c['key']: c for c in ss.catalogue() if c['group'] == 'X'}
+    assert {'yurei', 'uri', 'ki', 'behi', 'dora2', 'cyoko'} <= set(mon)
+    assert set(mon) <= {c['key'] for c in t.characters()}
+    assert mon['dora2']['label'] == 'Hydre' and mon['uri']['label'] == 'Uribo'
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):

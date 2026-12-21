@@ -38,10 +38,10 @@ DIR = '/fs/studio/spr'
 
 
 def characters():
-    """The console's list (user 2026-12-20): every generic job and the main characters,
-    whatever the chapter, then Chapter I's secondary characters and monsters, in the
+    """The console's list (user 2026-12-20): every generic job, main character and monster
+    (S14, 2026-12-21), whatever the chapter, then Chapter I's secondary characters, in the
     Studio's groups (spritestudio.GROUPS)."""
-    out = [c for c in ss.catalogue() if c['group'] in 'JM' or CHAPTER in (c['chapters'] or [])]
+    out = [c for c in ss.catalogue() if c['group'] in 'JMX' or CHAPTER in (c['chapters'] or [])]
     return sorted(out, key=ss.group_order)
 
 

@@ -1315,9 +1315,16 @@ MAIN = ('ramza', 'delita', 'orlandu')                # seen often (user 2026-12-
 STAGED = ('teta',)
 MONSTER_FAMILIES = ('MON', 'CYOKO')
 MONSTER_SHEETS = ('GOB', 'IKA', 'SUKERU')            # goblin, piscodaemon, skeleton: monsters on a human SHP
+# S14 (user 2026-12-21): every monster on the disc, whatever its chapter. The sixteen ordinary
+# families are sheets 134-149 in job order (monster_appearance.REPRESENTATIVE_JOBS: DORA2 is the
+# Hydra, met in Chapter IV's random battles); the special ones follow under their own names.
 MONSTER_NAMES = dict(cyoko='Chocobo', bom='Bombo', hyou='Panthère rouge', arli='Ahriman',
                      tori='Cocatoris', minota='Minotaure', mol='Morbol', dora1='Dragon',
-                     gob='Gobelin', ika='Piscodaemon', sukeru='Squelette')
+                     gob='Gobelin', ika='Piscodaemon', sukeru='Squelette', yurei='Goule',
+                     uri='Uribo', ki='Homme-arbre', behi='Béhémoth', dora2='Hydre',
+                     biburos='Byblos', tetsu="Géant d'acier", demon='Démon', reze_d='Dragon (Reis)',
+                     queklain='Queklain', velius='Velius', zalera='Zalera', hashmalum='Hashmalum',
+                     adramelk='Adramelk')
 # J jobs, M main, B secondary (battle and scenes), S secondary (scenes only), X monsters
 GROUPS = [('J', 'Métiers génériques'), ('M', 'Personnages principaux'),
           ('B', 'Secondaires : combat et scènes'), ('S', 'Secondaires : scènes seules'), ('X', 'Monstres')]

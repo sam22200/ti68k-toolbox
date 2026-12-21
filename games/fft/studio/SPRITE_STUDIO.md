@@ -343,3 +343,6 @@ stays reproducible by `make from-iso` + golden.
     - On a person with no approved look, the answer is the proposed look. Beside an approved
       look it waits in `look_claude`: the button becomes « Sa propo », L tries it and A
       validates it.
+  - S14: the console lists every monster on the disc, whatever its chapter, like the jobs:
+    sixteen ordinary families (sheets 134-149, DORA2 the Hydra) and the special ones
+    (Byblos, the Lucavi, Reis's dragon…), each under its name.
