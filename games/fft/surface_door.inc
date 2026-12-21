@@ -70,11 +70,12 @@ static void surf_part_in(u8 k, u8 a)
         if ((blk = malloc(size + (k == SURF_DOOR_PICK ? 0 : SURF_DOOR_KEEP))) != RT_NULL) {
             free(blk);
             if (!(blk = malloc(size))) return;
-        } else {                         // no RAM: on the second try the pose cache's tail, if the
-            // tiles left it (op 8: 16-byte units, counted in a byte: a part over 4,080 bytes never
-            // goes there -- its count wrapped, the tail was too short and the copy ran over the
-            // pose cache's end into vbuf: an Address Error at Gariland, 2026-12-16)
-            u8 e = size > 255U * 16 ? 0 : (u8)surf_call2(8, (u8)((size + 15) >> 4));
+        } else {                         // no RAM: the pose cache's tail, if the tiles left it, on
+            // the second try -- the draw's part at once, its poses decoded again (op 8: whole
+            // entries, the door rounds; a 16-byte count in a byte once wrapped past 4,080 bytes and
+            // the copy ran over the pose cache's end into vbuf: an Address Error at Gariland, 2026-12-16)
+            u8 e = !acache || size >= AC_N * UNIT_FB ? 0
+                 : (u8)surf_call2(8, (u8)((size + UNIT_FB - 1) / UNIT_FB | (k == SURF_DOOR_PICK ? 128 : 0)));
             if (!e) return;              // (the base leaves its effects out)
             blk = (u8 *)acache[e];
         }

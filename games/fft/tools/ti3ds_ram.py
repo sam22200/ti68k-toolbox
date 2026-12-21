@@ -88,10 +88,34 @@ def battles(spec):
             for s in spec['steps'] if s['program'] == 'battle']
 
 
-def walk(installed, expected, cache, key):
-    """Each battle's first frame as a state file, with the heap there: [(state, heap)]."""
+# THE BATTLES' DRAW (2026-12-21): a campaign battle seeds its rolls from the clock when it loads
+# (scenario_load.inc), and how long the walk takes to get there follows the packages' sizes: a
+# Formation sprite more (34c7d568) rolled other HP at Gariland and another plan for its first AI
+# unit, and fluidity-check read that as 100 frames slower. With the archived variable fftseed
+# sent first, every battle of the walk seeds from SEED: ram-check and fluidity-check compare
+# builds on the same rolls. Its states are named KEY-s (SEED_TAG) apart from an unseeded walk's.
+SEED = 0x2B5
+SEED_TAG = '-s'
+
+
+def seed_file(cache):
+    """fftseed.89y in cache: SEED as a two-byte data variable."""
+    import subprocess
+    f = Path(cache) / 'fftseed.89y'
+    if not f.exists():
+        (Path(cache) / 'fftseed.bin').write_bytes(SEED.to_bytes(2, 'big'))
+        subprocess.run([str(t3.ROOT / 'tools/gcc4ti-bin/bin/ttbin2oth'), '-89', 'dat', 'fftseed.bin', 'fftseed'],
+                       cwd=cache, check=True, capture_output=True)
+    return f
+
+
+def walk(installed, expected, cache, key, seed=False):
+    """Each battle's first frame as a state file, with the heap there: [(state, heap)]. seed:
+    fftseed sent first (SEED above; key then ends with SEED_TAG)."""
     out, emu = [], t3.Emu.start(installed)
     try:
+        if seed:
+            emu.post('/send?archive=yes', seed_file(cache).read_bytes()); emu.post('/wait')
         emu.post('/run?prog=fftstory&args='); emu.post('/wait'); emu.frames(240)
         ended = True                                  # waiting for a battle to begin
         for i in range(400 * len(expected)):
@@ -140,7 +164,7 @@ def main():
     if not installed.exists():
         t3.install(a.core, a.chapter, installed)
     expected = battles(json.loads(a.spec.read_text()))
-    starts, events, last = walk(installed, expected, cache, key)
+    starts, events, last = walk(installed, expected, cache, key + SEED_TAG, seed=True)
     res = [{'map': f'{p} (band {b})', 'prefix': p} for b, p in expected]
     W = fx_worst()
     for r, (state, heap) in zip(res, starts):
@@ -153,7 +177,8 @@ def main():
         r['force'] = W.forced(a.spec, r['prefix'], 'ram', heap['hole'])
         r['hole'] = heap['hole']
         r['pick'] = W.pick_room(heap['hole'])
-    for r in res:
+    for r in res:                        # (a draw part the heap cannot take goes into the pose cache:
+        # no heap block of its size to walk)
         r['draw'] = r['pick'][0] if r['force']['ids'] and r['pick'][0] <= r['pick'][1] else 0
     th = [threading.Thread(target=scenario_auto, args=(state, a.seconds, r.setdefault('play', {}), r['force'], r['draw']))
           for r, (state, _) in zip(res, starts)]
@@ -190,7 +215,7 @@ def main():
         if d['walks'] and d['blocks'][0] != d['blocks'][1]:
             fails.append(f'{m}: the heap held {d["blocks"][0]} to {d["blocks"][1]} blocks during the battle-start '
                          f'draw: something else allocated in its frame')
-        if r['pick'][0] > r['pick'][1]:
+        if r['pick'][0] > max(r['pick'][1], W.PICK_CACHE):
             fails.append(f'{m}: the draw\'s part ({r["pick"][0]} bytes) does not fit what the base leaves '
                          f'({r["pick"][1]}): the battle draws no effect at all'); continue
         kept, want = (p.get('layer') or {}).get('kept', []), r['force']['ids']
@@ -212,6 +237,8 @@ def main():
         print(f'{m:14s} start {v["start_free"]} free / {v["start_block"]} block   '
               f'play min {v["play_free"]} / {v["play_block"]}   {v["end"] or ""}')
         d = r.get('draw_min') or {}
+        if 'pick' in r and r['pick'][0] > r['pick'][1]:
+            print(f'{"":14s} the draw\'s {r["pick"][0]}-byte part in the pose cache (the heap leaves {r["pick"][1]})')
         if d.get('walks'):
             print(f'{"":14s} the draw\'s frame ({r["pick"][0]}-byte part): min {d["free"]} free / {d["max_block"]} block, '
                   f'{d["walks"]} walks, {d["blocks"][0]} blocks, {d["windows"]} pass(es)')

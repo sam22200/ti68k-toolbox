@@ -265,7 +265,7 @@ static void fdraw(u8 side, u8 who)
             u16 l = RD16(g, row), d = RD16(g, UNIT_SH+row), m = RD16(g, 2*UNIT_SH+row);
 #ifdef FFT_CINEMA
             { u16 inside = RD16(g, 3*UNIT_SH+row);
-              if (flash) { l &= ~inside; d &= ~inside; if (flash == 1) l |= inside; } }
+              if (flash) { l &= ~inside; d &= ~inside; if (flash & 1) l |= inside; if (flash == 3) d |= inside; } }
 #endif
             s16 sx = (r->xb*8-r->x)*sx_step;
             for (x = 0; x < r->bytes; x++) {

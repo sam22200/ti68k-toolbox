@@ -290,9 +290,14 @@ static u8 card_width(const char *s)
 static void heading(const char *s) { draw_rect(0, 0, 160, 7, C_BLACK); text(5, 1, s, C_WHITE, 153); }
 static void foot(const char *s) { draw_rect(0, 93, 160, 1, C_BLACK); black(2, 95, s); }
 
+// A story guest the bank draws as himself (GUESTS.md: key 4 is Delita, the only one bound):
+// FFT's Formation keeps a guest's own name and sprite (world_formation_build_unit_record).
+static u8 guest_delita(const SaveUnit *u)
+{ return u >= save.guest && u < save.guest + GUEST_MAX && save_guest_id(&save, (u8)(u - save.guest)) == 4; }
 // still pictures of the bank: per career and sex (2 c + 1 for a woman), Ramza's at 40 (FFT draws
-// him alike in every job)
-static u8 picture(const SaveUnit *u, u8 c) { return u->type==3?255:u->type == 2 ? 40 : (u8)(2 * c + (u->type == 1)); }
+// him alike in every job), Delita's at 41
+static u8 picture(const SaveUnit *u, u8 c)
+{ return u->type==3?255:u->type == 2 ? 40 : guest_delita(u) ? 41 : (u8)(2 * c + (u->type == 1)); }
 static void actor(s16 x, s16 y, u8 k)
 {
     const u8 *p; if(k==255)return; p = section(5) + (u16)k * 156;
@@ -371,6 +376,7 @@ static const char *unit_name(const SaveUnit *u)
 {
     if(u->type==3){const char *name=monster_formation_name(monster_bank,u->name);return name?name:(const char *)(cj_section(common,CJ_JOB_NAMES)+14U*u->job);}
     if (u->type == 2) return "Ramza";
+    if (guest_delita(u)) return "Delita";
     return identity_name(identity,(u16)u->name+(u->type==1?255:0));
 }
 static const char *job_name(const SaveUnit *u, u8 c) { return u->type==3?(const char *)(cj_section(common,CJ_JOB_NAMES)+14U*u->job):str(b16(job_rec(record(u, c)))); }

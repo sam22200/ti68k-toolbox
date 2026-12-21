@@ -1234,19 +1234,36 @@ static void test_blows(void)
         else if (!(mask & bit) && normal[y][x] == C_BLACK) { CHECKV(light[y][x], C_BLACK); CHECKV(white, C_BLACK); edges++; }
     }
     CHECK(lit >= 20 && edges >= 10);
+    // A critical (3DS 4bc6af57) flashes past the plain 12 frames and inverts: black at +14,
+    // white again at +18 (no recoil left by then), the contour kept.
+    st.crit = 1;
+    for (k = 0; k < 2; k++) {
+        u16 inv = 0;
+        st.act_t = ACT_HIT + (k ? 18 : 14);
+        game_render();
+        for (y = 2; y < UNIT_FOOT - 1; y++) for (x = 0; x < 16; x++) {
+            u16 bit = (u16)(0x8000 >> x), in = (u16)(data[2 * (3 * UNIT_SH + y)] << 8 | data[2 * (3 * UNIT_SH + y) + 1]);
+            if (in & bit) { CHECKV(sw_level(sx - 8 + x, sy - UNIT_FOOT + y), k ? C_WHITE : C_BLACK); inv++; }
+        }
+        CHECK(inv >= 20);
+    }
+    st.crit = 0;
     CHECKV(st.unit[1].x, before.unit[1].x); CHECKV(st.unit[1].z, before.unit[1].z); CHECKV(st.unit[1].hp, before.unit[1].hp);
-    // Misses, healing and Defend keep the normal idle sprite, even during the flash window.
+    // Healing and Defend keep the normal idle sprite, even during the flash window; a missed
+    // blow dodges (DEFEND, slid aside) for DODGE_FRAMES, then idles again.
     st.mode = M_BROWSE;
     game_render(); game_render();
     for (y = 0; y < UNIT_SH; y++) for (x = 0; x < 16; x++) normal[y][x] = sw_level(sx - 8 + x, sy - UNIT_FOOT + y);
     for (k = 0; k < NABIL && abilities[k].kind != AB_HEAL; k++) ;
     CHECK(k < NABIL);
-    for (u8 which = 0; which < 3; which++) {
-        st.mode = M_ACT; st.act_t = ACT_HIT + 10; st.hit = which != 0;
-        st.abil = which == 0 ? NO_ABIL : which == 1 ? k : ABIL_DEFEND;
+    for (u8 which = 0; which < 4; which++) {
+        u16 differ = 0;
+        st.mode = M_ACT; st.act_t = ACT_HIT + (which == 3 ? DODGE_FRAMES : 5); st.hit = which == 1 || which == 2;
+        st.abil = which == 0 || which == 3 ? NO_ABIL : which == 1 ? k : ABIL_DEFEND;
         game_render();
-        for (y = 0; y < UNIT_SH; y++) for (x = 0; x < 16; x++) CHECKV(sw_level(sx - 8 + x, sy - UNIT_FOOT + y), normal[y][x]);
-        CHECKV(st.unit[1].hp, before.unit[1].hp);
+        for (y = 0; y < UNIT_SH; y++) for (x = 0; x < 16; x++) differ += sw_level(sx - 8 + x, sy - UNIT_FOOT + y) != normal[y][x];
+        if (which) CHECKV(differ, 0); else CHECK(differ >= 20);
+        CHECKV(st.unit[1].hp, before.unit[1].hp); CHECKV(st.unit[1].x, before.unit[1].x);
     }
     for (k = 17; k <= 25; k++) { sw_init(k); steps(0, BLADE_END + 1); CHECKV(st.mode, M_ACT); }
     printf("blows: %u interior pixels light/white, %u black contour pixels kept; nine armed/unarmed doors\n", lit, edges);

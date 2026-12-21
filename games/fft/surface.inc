@@ -1572,9 +1572,12 @@ static u16 surf_setup_op(u8 op, u8 a)
     switch (op) {
     case 3: return surf && !surf->linked && a < surf->nwant ? surf->want[a] : 0;   // the a-th part wanted
     case 7: return surf ? (u16)((u16)surf->asked << 8 | surf->n) : 0;   // named, kept (the door lends)
-    case 8:                              // a part's a 16-byte units in the cache's tail: its first entry
-        a = (u8)(((u16)a * 16 + UNIT_FB - 1) / UNIT_FB);
-        return surf_lend && SURF_AL == AC_N && a <= SURF_AC_LEND ? surf_take(a) : 0;
+    case 8:                              // a part's a pose entries in the cache's tail: its first entry;
+        // bit 7: the battle-start draw's part, given back within its frame (op 6), so it may
+        // take any of the cache but one entry, tiles lent or not (2026-12-21: band 2's 4,784-
+        // byte draw part no longer needs a heap block of its own)
+        return SURF_AL == AC_N && (a & 128 ? (u8)(a & 127) < AC_N
+                                           : surf_lend && a <= SURF_AC_LEND) ? surf_take(a & 127) : 0;
     case 5:                              // (the layout the checks read in RAM: module.py)
         asm volatile("| SURF_LAYOUT n %0 fx %1 linked %2 nwant %3 want %4 slots %5 surf_size %6 tile_size %7 plane %8 zbuf %9 zpts %10 job_avail %11 wet %12 wet_ok %13 wy0 %14 camx %15 wt %16 nwt %17 t %18 shown %19" ::
                      "i"(__builtin_offsetof(Surf, n)), "i"(__builtin_offsetof(Surf, fx)),
