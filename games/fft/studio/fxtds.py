@@ -34,6 +34,10 @@ def pull(host=None):
             if t == 'verdict':
                 D.decide(key, o['value'], 'user', o.get('variant') or None, share_with=o.get('share_with') or None)
                 done.append('%s %s' % (key, o['value']))
+            elif t == 'ai':                            # Claude's look validated on the console
+                import fxai
+                fxai.decide(key, o['value'] or 'approved', by='user')
+                done.append('%s regard IA : %s' % (key, o['value']))
             elif t == 'tone':                          # « Ton »: a variant filmed now
                 import fxlayers
                 done.append('%s ton : %s' % (key, fxlayers.tone_variant(key, o['value'])))

@@ -353,6 +353,33 @@ its experience comes first. Order approved: 1+2, 6, 5, 3, 4; 7 planned after 5.
   Y « filmer »: `{"type": "tone"}` -> `fxlayers.tone_variant` records `ton-lLcC` (the
   effect's own arguments + `--tone`) and films it; it comes back as a variant.
 
+## Claude's look: categories and families (user 2026-12-21)
+
+The user asked for "un gros travail d'IA pour catégoriser les effets magiques, genre pour les
+regroupements". Every effect the game plays (384) was looked at by Claude, as pictures:
+`fxai.sheets(dest)` decodes eight active frames per effect into one cropped sheet (k <= 2),
+next to the measured neighbours (`fxai.neighbours`, `cover_score`).
+
+- **What is stored**: the record's `ai {shape, motion, element, scale, summary, family {id,
+  head, confidence}, by: claude, at, state}`. The words come from `fxai.TAXONOMY` (shape,
+  motion, element, scale), checked by `fxai.check`; the summary is one French sentence of
+  what is seen. Colour is ignored: on four greys a family is the same silhouette, motion and
+  rough size, so one bank could play for all its members.
+- **States**: `proposed` until the user decides; `approved` keeps it, `overridden` stores
+  the user's fields (`ai.user`, shown over Claude's by `fxai.view`). A new pass never
+  overwrites a decided look: it lands beside it as `ai.next`. Decisions go to the ledger.
+- **How it was made (2026-12-21)**: six agents looked at 64 sheets each and named free
+  families (145 slugs, 70 single); five agents, one per shape group, reconciled them on the
+  sheets: 136 families, 55 of one effect, plus `nothing-visible` for the 37 effects whose
+  decoded frames draw nothing. Heads prefer a shipped, then a planned member.
+- **Where it is used**: the web Catégories view groups by family (head first, ★, sentence,
+  confidence, Valider / Corriger), « Partager… » sorts « par famille (IA) » first, the
+  detail shows the sentence with Valider (POST `/api/effects/ID/ai`). The console's
+  `all.txt` carries two more columns (family, head 1/0) for its new first share sort
+  « famille (IA) »; `ID.txt` line 18 (`state|summary|words`) shows under the Decision films,
+  and the Decision menu's « Valider le regard de Claude » sends `ai approved` back.
+  `fxcatalog.similar` puts the family's members before any measure.
+
 ## How to run it
 
 ```sh

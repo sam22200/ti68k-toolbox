@@ -41,6 +41,7 @@ static int efx_n, efx_sel, efx_top, efx_page;            /* page 0 the list, 1 t
 static EfxClip efx_ps;
 static StFxAnim efx_ti;
 #define EFX_FIGS 17
+static char efx_ai[320];                                  /* ID.txt line 18: Claude's look, "state|summary|words" */
 static char efx_fig[EFX_FIGS][96];                       /* ID.txt; [15] the ids most like it, [16] the variants */
 /* the variants (point 7: Claude's renders, or the user's), ID.txt's line 17 "name|l|bytes|fps;...",
    their films ID~NAME.fxa; the decision panel's ◀▶ shows one in place of the filmed bank */
@@ -178,6 +179,8 @@ static int efx_load(int i)
     snprintf(path, sizeof path, EFX_DIR "/%s.txt", efx_rows[i].id);
     if ((f = fopen(path, "r"))) {
         for (k = 0; k < EFX_FIGS && fgets(efx_fig[k], sizeof efx_fig[k], f); k++) efx_fig[k][strcspn(efx_fig[k], "\n")] = 0;
+        efx_ai[0] = 0;
+        if (k == EFX_FIGS && fgets(efx_ai, sizeof efx_ai, f)) efx_ai[strcspn(efx_ai, "\n")] = 0;
         fclose(f);
     }
     efx_t0 = osGetTime(); efx_last_ps = efx_last_ti = -1;
@@ -504,12 +507,12 @@ static const char *efx_light_w(char l) { return l == 'g' ? "vert" : l == 'o' ? "
    of the two plays the other's bank (fxcatalog.share_pick) ---- */
 
 #define EFX_ALL_MAX 420
-typedef struct { char id[8], name[32], cat[12], label[28], jobs[64], fam[32], planned, light; short rank; } EfxAll;
+typedef struct { char id[8], name[32], cat[12], label[28], jobs[64], fam[32], ai[32], planned, light, head; short rank; } EfxAll;
 static EfxAll *efx_all;
 static short efx_ord[EFX_ALL_MAX];
 static int efx_all_n, efx_ord_n, efx_psort, efx_psel, efx_ptop;
-static const char *const EFX_PSORT[3] = { "ressemblance", "catégorie", "métier" };
-static char efx_pfam[32], efx_pcat[12];
+static const char *const EFX_PSORT[4] = { "famille (IA)", "ressemblance", "catégorie", "métier" };
+static char efx_pfam[32], efx_pcat[12], efx_pai[32];
 
 static int efx_all_read(void)
 {
@@ -529,6 +532,8 @@ static int efx_all_read(void)
         efx_field(&line, a->jobs, sizeof a->jobs); efx_field(&line, a->fam, sizeof a->fam);
         efx_field(&line, f, sizeof f); a->planned = f[0] == '1';
         efx_field(&line, f, sizeof f); a->light = f[0] ? f[0] : '-';
+        efx_field(&line, a->ai, sizeof a->ai);              /* Claude's family (fxai), '' none */
+        efx_field(&line, f, sizeof f); a->head = f[0] == '1';
         efx_all_n++;
     }
     free(b);
@@ -539,8 +544,12 @@ static int efx_all_read(void)
 static const char *efx_pgroup(const EfxAll *a)
 {
     static char g[64];
-    if (efx_psort == 1) return a->label;
-    if (efx_psort == 2) {
+    if (efx_psort == 0) {
+        if (efx_pai[0] && !strcmp(a->ai, efx_pai)) { snprintf(g, sizeof g, "famille %s", efx_pai); return g; }
+        return a->rank < 999 ? "le plus ressemblant" : !strcmp(a->cat, efx_pcat) ? "même catégorie" : "les autres";
+    }
+    if (efx_psort == 2) return a->label;
+    if (efx_psort == 3) {
         if (!a->jobs[0]) return "sans métier";
         snprintf(g, sizeof g, "%.*s", (int)strcspn(a->jobs, ","), a->jobs);
         return g;
@@ -551,6 +560,8 @@ static const char *efx_pgroup(const EfxAll *a)
 
 static int efx_ptier(const EfxAll *a)
 {
+    if (efx_psort == 0)                                     /* Claude's family first, its head on top */
+        return efx_pai[0] && !strcmp(a->ai, efx_pai) ? (a->head ? 0 : 1) : a->rank < 999 ? 2 : !strcmp(a->cat, efx_pcat) ? 3 : 4;
     return a->rank < 999 ? 0 : !strcmp(a->fam, efx_pfam) ? 1 : !strcmp(a->cat, efx_pcat) ? 2 : 3;
 }
 
@@ -558,10 +569,10 @@ static int efx_pcmp(const void *x, const void *y)
 {
     const EfxAll *a = &efx_all[*(const short *)x], *b = &efx_all[*(const short *)y];
     int c;
-    if (efx_psort == 0) {
+    if (efx_psort <= 1) {
         if ((c = efx_ptier(a) - efx_ptier(b))) return c;
         if ((c = a->rank - b->rank)) return c;
-    } else if (efx_psort == 1) {
+    } else if (efx_psort == 2) {
         if ((c = strcmp(a->label, b->label))) return c;
     } else {
         if (!a->jobs[0] != !b->jobs[0]) return a->jobs[0] ? -1 : 1;
@@ -575,12 +586,13 @@ static void efx_psort_apply(void)
     int i, k;
     const EfxRow *r = &efx_rows[efx_sel];
     char ids[96], *t;
-    efx_pfam[0] = efx_pcat[0] = 0;
+    efx_pfam[0] = efx_pcat[0] = efx_pai[0] = 0;
     for (i = 0; i < efx_all_n; i++) {
         efx_all[i].rank = 999;
         if (!strcmp(efx_all[i].id, r->id)) {
             snprintf(efx_pfam, sizeof efx_pfam, "%s", efx_all[i].fam);
             snprintf(efx_pcat, sizeof efx_pcat, "%s", efx_all[i].cat);
+            snprintf(efx_pai, sizeof efx_pai, "%s", efx_all[i].ai);
         }
     }
     snprintf(ids, sizeof ids, "%s", efx_fig[15]);           /* ID.txt line 16: best first */
@@ -718,9 +730,9 @@ static void efx_report(void)
     efx_dirty_top = 1;
 }
 
-#define EFX_MENU_N 9
-#define EFX_MENU_Y 27                            /* the panel's first row, and the pitch */
-#define EFX_MENU_H 22
+#define EFX_MENU_N 10
+#define EFX_MENU_Y 26                            /* the panel's first row, and the pitch */
+#define EFX_MENU_H 20
 /* the effect to share with, from ID.txt's last line "EID|name" */
 static void efx_share_target(char *id, size_t ni, char *name, size_t nn)
 {
@@ -753,6 +765,8 @@ static void efx_menu_label(int k, char *t, size_t n)
             else snprintf(t, n, "Couches (pas encore rendues)");
             break;
     case 7: snprintf(t, n, "Ton… (lumière %+d, contraste %+d)", efx_tone[0], efx_tone[1]); break;
+    case 8: snprintf(t, n, !efx_ai[0] ? "Regard de Claude (pas encore)" : efx_ai[0] == 'p' ? "Valider le regard de Claude"
+                             : "Regard de Claude : validé"); break;
     default: snprintf(t, n, "Note : dictée ou écrite, sur l'image"); break;
     }
 }
@@ -776,6 +790,9 @@ static void efx_menu_apply(void)
             efx_var_show(0); efx_img_page = 1; bot_dirty = 1; efx_dirty_top = 1;
             return;
     case 7: efx_tone_page = 1; bot_dirty = 1; return;
+    case 8: if (efx_ai[0] != 'p') { say(efx_ai[0] ? "Déjà validé" : "Claude n'a pas encore regardé cet effet"); return; }
+            if (!efx_out("ai", "approved", NULL, NULL)) { efx_ai[0] = 'a'; say("Regard de Claude validé, le PC le relève"); }
+            break;
     case 6: efx_lay_load();
             if (!efx_lay_n) { say("Pas de couches : fft-effects layers sur le PC"); return; }
             efx_var_show(0); efx_lay_page = 1; bot_dirty = 1; efx_dirty_top = 1;
@@ -942,6 +959,14 @@ static void efx_draw_top(void)
     fill(0, 0, TOP_W, SCR_H, C_BG);
     if (efx_page == 1 && efx_menu && efx_loaded == efx_sel) {
         efx_draw_decision_top();
+        if (efx_ai[0] && efx_ai[1] == '|') {        /* Claude's look (fxai): its sentence, under the films */
+            char t[200];
+            const char *bar = strchr(efx_ai + 2, '|');
+            snprintf(t, sizeof t, "%s %.*s", efx_ai[0] == 'p' ? "Claude :" : "Claude (validé) :",
+                     bar ? (int)(bar - efx_ai - 2) : 150, efx_ai + 2);
+            fill(0, SCR_H - 15, TOP_W, 15, C_SURF);
+            text_wrap(&font_small, 4, SCR_H - 14, TOP_W - 8, 1, t, efx_ai[0] == 'p' ? C_ACCENT2 : C_OK);
+        }
         target(bot_img, BOT_W);
         return;
     }
@@ -1183,7 +1208,7 @@ static void efx_draw_bottom(void)
             int y = EFX_MENU_Y + i * EFX_MENU_H;
             efx_menu_label(i, l, sizeof l);
             if (i == efx_msel) round_rect(6, y, BOT_W - 12, EFX_MENU_H - 3, 6, C_SURF2);
-            text(&font_body, 16, y + 3, l, C_TXT);
+            text(&font_body, 16, y + 2, l, C_TXT);
         }
         fill(0, 227, BOT_W, 13, C_SURF);
         if (efx_nvar) snprintf(t, sizeof t, "▲▼ choisir · A valider · ◀▶ variante %d/%d · B fermer", efx_var, efx_nvar);
@@ -1265,7 +1290,7 @@ static void efx_keys(u32 down, u32 held)
         if (down & (KEY_DUP | KEY_CPAD_UP)) efx_psel = efx_psel > 0 ? efx_psel - 1 : 0;
         if (down & (KEY_DRIGHT | KEY_R)) efx_pick_group(1);
         if (down & (KEY_DLEFT | KEY_L)) efx_pick_group(-1);
-        if (down & KEY_Y) { efx_psort = (efx_psort + 1) % 3; efx_psort_apply(); }
+        if (down & KEY_Y) { efx_psort = (efx_psort + 1) % 4; efx_psort_apply(); }
         if (down & KEY_A) { efx_pick_apply(); return; }
         if (down) bot_dirty = 1;
         return;
