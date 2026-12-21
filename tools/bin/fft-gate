@@ -56,7 +56,9 @@ GATE_LOCK = Path(os.environ.get('FFT_GATE_LOCK', Path.home() / 'workspace/.fft-s
 TREE = HOME / 'tree'
 # THE KEEPER, THE NIGHTLY AND REPLAY RUN FROM A STABLE COPY (HOME/bin: this script and the gate
 # tools, flat), never from the keeper's tree: the keeper resets that tree to main + a batch, and
-# replay to an old base where none of them existed. `submit` and `install-nightly` refresh it.
+# replay to an old base where none of them existed. It is refreshed from origin/main ONLY (never
+# from the checkout a submit runs in: a branch cut before a gate fix would put its older fft-gate
+# back): when submit starts the keeper, when the keeper starts, after each push, by install-nightly.
 STABLE = HOME / 'bin'
 SELF = Path(__file__).resolve()
 TOOLS = STABLE if SELF.parent == STABLE else SELF.parents[2] / 'games/fft/tools'
@@ -76,13 +78,20 @@ import gate_classify  # noqa: E402
 GATE_TOOLS = ('ship_gate.py', 'gate_classify.py', 'run_checks.py')   # games/fft/tools/
 
 
+STABLE_FILES = dict({'fft-gate': 'tools/bin/fft-gate'}, **{t: 'games/fft/tools/' + t for t in GATE_TOOLS})
+
+
 def install_stable():
-    """This copy and its gate tools into HOME/bin; returns the stable fft-gate."""
+    """HOME/bin = origin/main's fft-gate and gate tools, freshly fetched; returns the stable fft-gate."""
+    git('fetch', '--quiet', 'origin', 'main', cwd=HERE)
     STABLE.mkdir(parents=True, exist_ok=True)
-    if SELF.parent != STABLE:
-        for t in GATE_TOOLS:
-            shutil.copy(TOOLS / t, STABLE / t)
-        shutil.copy(SELF, STABLE / 'fft-gate')
+    for name, path in STABLE_FILES.items():
+        data = subprocess.run(['git', '-C', str(HERE), 'show', 'origin/main:' + path],
+                              capture_output=True, check=True).stdout
+        tmp = STABLE / (name + '.tmp')
+        tmp.write_bytes(data)
+        tmp.chmod(0o755)
+        tmp.replace(STABLE / name)
     return STABLE / 'fft-gate'
 
 
@@ -344,6 +353,8 @@ def land(base, entries, res, dry):
                reason='dry run, not pushed' if dry else None)
         if not dry:
             git('push', '--quiet', 'origin', '--delete', e['branch'], check=False)
+    if not dry:
+        install_stable()                                     # the gate tools main now holds
     return True
 
 
@@ -399,6 +410,7 @@ def keeper(a):
     if not lk.held:
         sys.exit('fft-gate: a keeper is already running')
     ensure_tree()
+    install_stable()                                         # main's own tools for the next start
     print('fft-gate: keeper up, %s' % now(), flush=True)
     while True:
         entries = queued()

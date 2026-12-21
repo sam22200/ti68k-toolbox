@@ -66,6 +66,9 @@ def load_gate():
     return mod
 
 
+STABLE_PATHS = list(load_gate().STABLE_FILES.values())   # fft-gate and the gate tools
+
+
 def sh(cwd, *cmd):
     return subprocess.run(cmd, cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
@@ -80,12 +83,14 @@ class Keeper(unittest.TestCase):
         for k, v in (('user.email', 'test@example.com'), ('user.name', 'test')):
             sh(self.work, 'git', 'config', k, v)
         (self.work / 'README.md').write_text('x\n')
+        self.tools('main v1')
         sh(self.work, 'git', 'add', '.')
         sh(self.work, 'git', 'commit', '--quiet', '-m', 'init')
         sh(self.work, 'git', 'push', '--quiet', 'origin', 'HEAD:main')
         g = self.g = load_gate()
         g.HOME = self.tmp / 'home'
         g.TREE, g.QUEUE, g.STATUS, g.LOGS = self.work, g.HOME / 'queue', g.HOME / 'status', g.HOME / 'log'
+        g.HERE, g.STABLE = self.work, g.HOME / 'bin'
         g.link_local = lambda tree: None
         self.gates = []
 
@@ -100,6 +105,16 @@ class Keeper(unittest.TestCase):
 
     def tearDown(self):
         subprocess.run(['rm', '-rf', str(self.tmp)])
+
+    def tools(self, text, cwd=None):
+        """The scratch repository's fft-gate and gate tools, all holding TEXT."""
+        for path in STABLE_PATHS:
+            f = (cwd or self.work) / path
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(text + '\n')
+
+    def stable(self):
+        return {n: (self.g.STABLE / n).read_text().strip() for n in self.g.STABLE_FILES}
 
     def branch(self, name, path, text='y\n'):
         sh(self.work, 'git', 'switch', '--quiet', '-c', name, 'origin/main')
@@ -163,6 +178,41 @@ class Keeper(unittest.TestCase):
     def test_main_moved_studio_code(self):
         self.g.doc_index_ok = lambda: True
         self.assertTrue(self.moved_main('games/fft/studio/look.py'))
+
+    def test_stable_ignores_old_submit(self):
+        # a branch cut before a gate fix: its checkout carries an older fft-gate, and submit runs
+        # from that checkout; the stable copy keeps main's tools
+        self.g.install_stable()
+        sh(self.work, 'git', 'switch', '--quiet', '-c', 'old', 'origin/main')
+        self.tools('old branch')
+        sh(self.work, 'git', 'commit', '--quiet', '-am', 'old tools')
+        sh(self.work, 'git', 'push', '--quiet', 'origin', 'old')
+        g, started = self.g, []
+        g.card_ok, g.ensure_tree, g.keeper_running = (lambda c: None), (lambda: None), (lambda: False)
+        run = g.subprocess.run
+        g.subprocess = type('S', (), {'run': staticmethod(
+            lambda cmd, **k: started.append(cmd) if cmd[0] == 'systemd-run' else run(cmd, **k))})
+        try:
+            g.submit(type('A', (), {'branch': 'old', 'card': 'c', 'full': False})())
+        finally:
+            g.subprocess = subprocess
+        self.assertEqual(len(started), 1)                       # the keeper was started...
+        self.assertEqual(started[0][-2], str(g.STABLE / 'fft-gate'))
+        self.assertEqual(set(self.stable().values()), {'main v1'})  # ...on main's tools
+
+    def test_stable_follows_main_after_push(self):
+        self.g.install_stable()
+        e = self.branch('b1', 'a.md')
+        sh(self.work, 'git', 'switch', '--quiet', 'b1')
+        self.tools('main v2')
+        sh(self.work, 'git', 'commit', '--quiet', '-am', 'gate fix')
+        sh(self.work, 'git', 'push', '--quiet', 'origin', 'b1')
+        e['sha'] = sh(self.work, 'git', 'rev-parse', 'HEAD')
+        sh(self.work, 'git', 'switch', '--quiet', '--detach', 'origin/main')
+        self.g.write(self.g.QUEUE / 'b1.json', e)
+        self.g.batch(self.g.queued(), dry=False)
+        self.assertEqual(self.state('b1'), 'merged')
+        self.assertEqual(set(self.stable().values()), {'main v2'})
 
     def test_main_moved_shipping(self):
         self.assertFalse(self.moved_main('games/fft/fft.c'))     # the gate must run again
