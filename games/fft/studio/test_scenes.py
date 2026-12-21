@@ -128,35 +128,35 @@ extract.zx0pack.pack = pack
 cols = np.frombuffer(packed[0], np.uint8).reshape(6, 100, 28)
 assert rep['planes'] == 6 and rep['raw'] == 6 * 100 * 28 and rep['zx0'] == 1
 assert (cols[:, :, :3] == 0).all() and (cols[:, :, 3:] == np.arange(1, 26, dtype=np.uint8)).all()
-# the furniture outline: a one-pixel ring around each object of its level, in the level's
-# style; level 0 and no decision leave the picture as it was
+# the furniture outline: a one-pixel ring around each object given a style, in that style;
+# no style and no decision leave the picture as it was; names P/S/L left to right
 import scene_picture as sp_  # noqa: E402
 g0, lab = np.full((6, 6), 2, np.uint8), np.full((6, 6), -1, np.int16)
 lab[2:4, 2:4] = 0
 lab[0, 5] = 1
-objs = [dict(key='2.2'), dict(key='5.0')]
+objs = sp_.named(lab, [dict(key='2.2', level=1), dict(key='5.0', level=1), dict(key='9.9', level=2)])
+assert [(o['name'], o['at']) for o in objs] == [('P1', (2, 2)), ('P2', (5, 0)), ('S1', None)]
 ring = np.zeros((6, 6), bool)
 ring[1:5, 2:4] = ring[2:4, 1:5] = True
 ring &= lab != 0
-def drawn(style, level=1):
-    return sp_.outline(g0, lab, objs, dict(main=style, secondary=style, objects={'2.2': level}))
-assert (sp_.outline(g0, lab, objs, None) == g0).all() and (drawn('white', 0) == g0).all()
-assert ((drawn('white') == 0) == ring).all() and ((drawn('light', 2) == 1) == ring).all()
-assert ((drawn('black') == 3) == ring).all() and (drawn('dark', 2)[ring] == 2).all()
+def drawn(style):
+    return sp_.outline(g0, lab, objs, dict(objects={'2.2': style}))
+assert (sp_.outline(g0, lab, objs, None) == g0).all() and (drawn(None) == g0).all()
+assert ((drawn('white') == 0) == ring).all() and ((drawn('light') == 1) == ring).all()
+assert ((drawn('black') == 3) == ring).all() and (drawn('dark')[ring] == 2).all()
 assert (drawn('inverse')[ring] == 0).all() and (drawn('soft')[ring] == 1).all(), 'on the dark greys: white, light'
-assert (sp_.outline(np.zeros((6, 6), np.uint8), lab, objs, dict(main='inverse', objects={'2.2': 1}))[ring] == 3).all()
+assert (sp_.outline(np.zeros((6, 6), np.uint8), lab, objs, dict(objects={'2.2': 'inverse'}))[ring] == 3).all()
 assert ((drawn('dotted') == 0) == (ring & ~(np.add.outer(np.arange(6), np.arange(6)) & 1).astype(bool))).all()
 assert set(zip(*np.nonzero(drawn('under') == 0))) == {(4, 2), (4, 3)}, 'under: the row below only'
 assert set(zip(*np.nonzero(drawn('right') == 0))) == {(2, 4), (3, 4)}, 'right: the column right of it only'
-assert sc._valid('outline', dict(objects={'2.2': 1, '5.0': 0, '1.1': '2'})) == dict(
-    main='white', secondary='light', objects={'1.1': 2, '2.2': 1}), 'defaults filled, level 0 dropped'
-for bad in (dict(main='bold'), dict(objects={'2.2': 3})):
-    try:
-        sc._valid('outline', bad)
-        raise AssertionError(bad)
-    except ValueError:
-        pass
-assert sc._valid('outline', None) is None
+assert sc._valid('outline', dict(objects={'2.2': 'white', '5.0': None, '1.1': 'dotted'})) == dict(
+    objects={'1.1': 'dotted', '2.2': 'white'}), 'none dropped, sorted'
+assert sc._valid('outline', dict(objects={'2.2': None})) is None and sc._valid('outline', None) is None
+try:
+    sc._valid('outline', dict(objects={'2.2': 'bold'}))
+    raise AssertionError('bold')
+except ValueError:
+    pass
 # the committed record from-iso builds the chapel from (opening_assets.py): the shipped
 # view, trim and window, a proposal not in force
 import scene_picture  # noqa: E402

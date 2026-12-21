@@ -132,9 +132,8 @@ def _value_text(key, v):
         return sc.weather_text(v)
     if key == 'outline':
         n = list(v.get('objects', {}).values())
-        return 'détourage %s / %s, %d principaux, %d secondaires' % (
-            STYLE_TEXT.get(v.get('main'), v.get('main')), STYLE_TEXT.get(v.get('secondary'), v.get('secondary')),
-            n.count(1), n.count(2))
+        return '%d objets : %s' % (len(n), ', '.join('%d %s' % (n.count(st), STYLE_TEXT.get(st, st))
+                                                    for st in sorted(set(n), key=n.index)))
     return _flat(json.dumps(v, ensure_ascii=False))
 
 
@@ -279,6 +278,7 @@ def _values(trim, frame):
 
 
 def _key(sid, trim, frame, ol=None, sel=None):
+    ol = ol and dict(on=ol['on'], objects=ol['objects'])
     return (sid, json.dumps(trim, sort_keys=True), json.dumps(frame, sort_keys=True),
             json.dumps(ol, sort_keys=True), sel)
 
@@ -288,18 +288,18 @@ def outline_of(sid, trim, ol):
     levels of the objects both share, the others as found."""
     st = _crop().outline_state(sid, trim)
     if ol:
-        st.update(on=ol['on'], main=ol['main'], secondary=ol['secondary'])
+        st['on'] = ol['on']
         st['objects'] = {k: ol['objects'].get(k, n) for k, n in st['objects'].items()}
     return st
 
 
 def _o_line(p):
-    """The console's outline line: O, on, main and secondary style indices, the objects in the
-    window as key:level."""
+    """The console's outline line: O, on, then every object as key:name:style:x:y (style 0
+    none, n STYLES[n - 1]; x, y where its name goes in the window, -999 hidden)."""
     import scene_picture as sp
-    ol = p['outline']
-    return 'O\t%d\t%d\t%d\t%s' % (ol['on'], sp.STYLES.index(ol['main']), sp.STYLES.index(ol['secondary']),
-                                  ','.join('%s:%d' % (k, n) for k, n in p['objects']))
+    return 'O\t%d\t%s' % (p['outline']['on'], ','.join(
+        '%s:%s:%d:%d:%d' % (o['key'], o['name'], sp.STYLES.index(o['style']) + 1 if o['style'] else 0,
+                            *(o['at'] or (-999, -999))) for o in p['objects']))
 
 
 def _preview(sid, trim, frame, ol=None, sel=None):
@@ -327,6 +327,9 @@ def crop_files(sid, seq, o):
     """S.crop.fxc, S.crop.fxa and S.crop.txt: the preview of the crop the console asked for."""
     try:
         trim, frame = crop_of(sid, o)
+        if 'x' not in o:                        # the proposal as the console will send it back (caps on):
+            v = _values(trim, frame)            # the same objects, the same names, from the first answer
+            trim, frame = crop_of(sid, dict(cut=v[0], walls=v[1:3], hmax=v[3], x=v[4], y=v[5], w=frame['w']))
         ol = _crop().outline_state(sid, trim, o if 'x' in o else None)
         sel = str(o['sel']) if o.get('sel') not in (None, '') else None
         v, info, fxc, fxa = _preview(sid, trim, frame, ol, sel)
@@ -453,11 +456,13 @@ def apply(o):
         trim, frame = crop_of(sid, o)
         sc.decide(sid, 'trim', trim, 'user', note='3DS : recadrage réglé sur la console')
         sc.decide(sid, 'frame', frame, 'user', note='3DS : recadrage réglé sur la console')
-        if 'outline' in o:
-            cr = _crop()
-            sc.decide(sid, 'outline', cr.outline_value(cr.outline_state(sid, trim, o)), 'user',
-                      note='3DS : détourage réglé sur la console')
         return 'crop set on %s' % sid
+    if o['type'] == 'outline':                  # the « Détourage » page: one style per object
+        trim, _ = crop_of(sid, o)
+        cr = _crop()
+        sc.decide(sid, 'outline', cr.outline_value(cr.outline_state(sid, trim, o)), 'user',
+                  note='3DS : détourage réglé sur la console')
+        return 'outline set on %s' % sid
     if o['type'] == 'note':
         t = o.get('t')
         rep = reports.read(dict(o, side=o.get('side') or 'both'), 'scenes', subject=('scene',))

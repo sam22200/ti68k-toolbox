@@ -170,29 +170,21 @@ def view_of(sid):
 
 def outline_state(sid, trim, o=None):
     """The furniture outline a crop page shows, over the objects found under this trim:
-    {on, main, secondary (scene_picture.STYLES), objects: {key: level 0..2}}. The decision
-    proposed or in force; with none, the outline off, the default styles and the levels found
-    (scene_picture.objects); then the console's settings (o: outline 0/1, main and secondary
-    style indices, levels 'key:level,...')."""
+    {on, objects: {key: style or None}, found: [objects]}. The decision proposed or in force;
+    with none, the outline off and the styles proposed (scene_picture.PROPOSED); then the
+    console's settings (o: outline 0/1, styles 'key:n,...', n 0 none, 1.. STYLES[n - 1])."""
     import scene_picture as sp
     rot = trim['view'] if trim else view_of(sid)
     objs = sc.scene_picture(sid, rot, trim=trim)['found'][1]
     d = _pick(sid, 'outline')
-    if d:
-        st = dict(on=True, main=d['main'], secondary=d['secondary'],
-                  objects={x['key']: d['objects'].get(x['key'], 0) for x in objs})
-    else:
-        st = dict(on=False, main=sp.STYLE_DEFAULT[0], secondary=sp.STYLE_DEFAULT[1],
-                  objects={x['key']: x['level'] for x in objs})
+    st = dict(on=bool(d), found=objs,
+              objects={x['key']: d['objects'].get(x['key']) if d else sp.PROPOSED[x['level']] for x in objs})
     if o and 'outline' in o:
         st['on'] = bool(int(o['outline']))
-        for k in ('main', 'secondary'):
-            if k in o:
-                st[k] = sp.STYLES[min(len(sp.STYLES) - 1, max(0, int(o[k])))]
-        for part in str(o.get('levels') or '').split(','):
+        for part in str(o.get('styles') or '').split(','):
             k, _, n = part.partition(':')
-            if k in st['objects'] and n in ('0', '1', '2'):
-                st['objects'][k] = int(n)
+            if k in st['objects'] and n.isdigit() and int(n) <= len(sp.STYLES):
+                st['objects'][k] = sp.STYLES[int(n) - 1] if int(n) else None
     return st
 
 
@@ -200,7 +192,7 @@ def outline_value(state):
     """The outline decision a state records: None when off."""
     if not state or not state['on']:
         return None
-    return sc._valid('outline', dict(main=state['main'], secondary=state['secondary'], objects=state['objects']))
+    return sc._valid('outline', dict(objects=state['objects']))
 
 
 def candidate(sid):
@@ -215,10 +207,11 @@ def candidate(sid):
 
 def preview(sid, trim, frame, outline=None, sel=None):
     """The console's « Recadrage » for this crop: ps1 (400 x 240 RGB, the source colours of the
-    200 x 120 TI pixels around the frame at 2x, actors ringed, frame outlined, the furniture
-    tinted by level and the selected object ringed in yellow), ti (160 x 100 of 0..3, the
-    window, outlined), info (lines of words: the actors and what the default crop measured),
-    objects ([key, level] of the furniture in the window) and the outline state shown."""
+    200 x 120 TI pixels around the frame at 2x, actors ringed, frame outlined, the outlined
+    furniture tinted red, every object's name, the selected one boxed in yellow), ti (160 x 100
+    of 0..3, the window, outlined), info (lines of words: the actors and what the default crop
+    measured), objects (every object found, P1.. S1.. L1..: key, name, style, at = where its
+    name goes in the window, TI pixels, or None) and the outline state shown."""
     import extract
     from PIL import Image, ImageDraw
     rot = trim['view'] if trim else view_of(sid)
@@ -246,19 +239,24 @@ def preview(sid, trim, frame, outline=None, sel=None):
     if ya < yb and xa < xb:
         lab[ya - y0:yb - y0, xa - x0:xb - x0] = labels[ya:yb, xa:xb]
     lab = np.kron(lab, np.ones((K, K), np.int16))
-    for k, o in enumerate(objs):
-        n = outline['objects'].get(o['key'], 0)
-        if n:
+    for k, o in enumerate(objs):                          # outlined: tinted red
+        if outline['objects'].get(o['key']):
             mk = lab == k
-            big[mk] = (big[mk] * .45 + np.array((255, 40, 60) if n == 1 else (255, 160, 0)) * .55).astype(np.uint8)
+            big[mk] = (big[mk] * .45 + np.array((255, 40, 60)) * .55).astype(np.uint8)
     im = Image.fromarray(big).resize((400, 240), Image.LANCZOS)
     d = ImageDraw.Draw(im)
-    for k, o in enumerate(objs):                          # the object selected on the console
+    for k, o in enumerate(objs):                          # the object selected on the console, the names
         if o['key'] == sel:
             ys_, xs_ = np.nonzero(lab == k)
             if len(xs_):
                 bx = xs_ * 400 // (200 * K); by = ys_ * 240 // (120 * K)
                 d.rectangle([bx.min() - 3, by.min() - 3, bx.max() + 3, by.max() + 3], outline=(255, 230, 0), width=2)
+        if o.get('at'):
+            tx, ty = (o['at'][0] - x0) * 2, (o['at'][1] - y0) * 2
+            if 0 <= tx < 400 and 0 <= ty < 240:
+                w_ = d.textlength(o['name'])
+                d.rectangle([tx - w_ / 2 - 2, ty - 6, tx + w_ / 2 + 2, ty + 6], fill=(255, 230, 0) if o['key'] == sel else (0, 0, 0))
+                d.text((tx - w_ / 2, ty - 5), o['name'], fill=(0, 0, 0) if o['key'] == sel else (255, 255, 255))
     act, src = actors(sid)
     for t, h in act.items():
         sx, sy = screen(t, h, rot, nx, nz, oy)
@@ -288,6 +286,7 @@ def preview(sid, trim, frame, outline=None, sel=None):
             'murs %d g / %d d, hauteur %d' % (t['walls'][0], t['walls'][1], t['hmax']) if t else 'pas de coupe',
             mz['frame']['x'], mz['frame']['y']))
     info.append(scenecam.words(scenecam.summary(cam)))
-    seen = labels[max(0, y):max(0, y + 100), max(0, x):max(0, x + 160)]
-    shown = [[o['key'], outline['objects'].get(o['key'], 0)] for k, o in enumerate(objs) if (seen == k).any()]
+    order = sorted(objs, key=lambda o: ('PSL'.index(o['name'][0]), int(o['name'][1:])))
+    shown = [dict(key=o['key'], name=o['name'], style=outline['objects'].get(o['key']),
+                  at=(o['at'][0] - x, o['at'][1] - y) if o.get('at') else None) for o in order]
     return dict(ps1=im, ti=win, info=info, objects=shown, outline=outline)

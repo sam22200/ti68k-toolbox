@@ -280,13 +280,10 @@ def _valid(key, v):
     elif key == 'outline':                       # the furniture's rings (tools/scene_picture.py)
         if v is not None:
             import scene_picture as sp
-            st = [v.get('main') or sp.STYLE_DEFAULT[0], v.get('secondary') or sp.STYLE_DEFAULT[1]]
-            if any(x not in sp.STYLES for x in st):
-                raise ValueError('outline.main, outline.secondary: ' + ' | '.join(sp.STYLES))
-            objs = {str(k): int(n) for k, n in (v.get('objects') or {}).items() if int(n)}
-            if any(n not in (1, 2) for n in objs.values()):
-                raise ValueError('outline.objects: 1 main, 2 secondary (0 none)')
-            v = dict(main=st[0], secondary=st[1], objects=dict(sorted(objs.items())))
+            objs = {str(k): st for k, st in (v.get('objects') or {}).items() if st}
+            if any(st not in sp.STYLES for st in objs.values()):
+                raise ValueError('outline.objects: key -> ' + ' | '.join(sp.STYLES))
+            v = dict(objects=dict(sorted(objs.items()))) if objs else None
     else:
         raise ValueError('unknown decision %r (view, trim, frame, staging, weather, outline)' % key)
     return v

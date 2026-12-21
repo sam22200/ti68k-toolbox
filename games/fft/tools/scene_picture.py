@@ -15,11 +15,12 @@ window keeps 100 rows of w / 8 byte columns, blank outside the canvas.
 
 The room's furniture can be outlined (the user, 2026-12-21: « on détoure en blanc ou couleur
 inverse le mobilier, les objets importants qui habillent une pièce »): objects() finds the
-polygon groups standing on the floor, keyed by their middle tile; the record's outline
-decision gives each a level, 1 main or 2 secondary, and each level a ring style (the user:
-« contour à 50 % », « en gris plein plutôt que pointillé », then « que les stratégies de
-contours primaire et secondaire soient paramétrables »): STYLES, white main and light grey
-secondary by default. An
+polygon groups standing on the floor, keyed by their middle tile, proposed main (P1, P2..),
+secondary (S1..) or a run along a wall (L1..); the record's outline decision gives each
+object its own ring style among STYLES (the user: « contour à 50 % », « en gris plein
+plutôt que pointillé », « que les stratégies de contours primaire et secondaire soient
+paramétrables », then « qu'on puisse proposer un détourage pour chacun… tous les P, tous
+les C, P1, P2, P3, P4 » -- S here for secondaire); proposed white for P, light grey for S, none for L. An
 object painted in a texture (a carpet, a banner) is not a polygon group and is not found.
 
 A shipped scene's view, trim and window are its Studio record's decisions
@@ -61,7 +62,8 @@ MAIN = 3                 # an object this many levels tall, or over two tiles, i
 # (white on every other ring pixel), or one side only, in white (under: the pixels just
 # below it; right: just right of it) -- the user's list, 2026-12-21.
 STYLES = ('white', 'light', 'dark', 'black', 'inverse', 'soft', 'dotted', 'under', 'right')
-STYLE_DEFAULT = ('white', 'light')                 # main, secondary
+PROPOSED = {1: 'white', 2: 'light', 0: None}      # the style proposed per level found
+LETTERS = {1: 'P', 2: 'S', 0: 'L'}                 # names: P main, S secondary, L wall runs
 
 
 def objects(polys, top, nx, nz):
@@ -162,6 +164,7 @@ def render(disc, files, m, rot, trim=None, canvas=None, found=False):
             labels = np.full((rows, 320), -1, np.int16)
             for k in range(len(objs)):
                 labels[(lab == k).mean((1, 3)) >= .5] = k
+            named(labels, objs)
     finally:
         extract.MAP, extract.SOURCE_CAMERA, extract.SC_OY = saved
         if had:
@@ -173,17 +176,33 @@ def render(disc, files, m, rot, trim=None, canvas=None, found=False):
     return lum, diag, cidx, pal, (oy, rows)
 
 
+def named(labels, objs):
+    """Each object's name and where it shows: P1, P2.. (proposed main), S1.. (secondary),
+    L1.. (a run along a wall), numbered left to right by the middle of its pixels on the
+    canvas (o['at'], TI pixels; None when hidden, numbered last)."""
+    ys, xs = np.nonzero(labels >= 0)
+    ks = labels[ys, xs]
+    for k, o in enumerate(objs):
+        m = ks == k
+        o['at'] = (int(xs[m].mean()), int(ys[m].mean())) if m.any() else None
+    for lv, letter in LETTERS.items():
+        same = sorted((o for o in objs if o['level'] == lv),
+                      key=lambda o: (o['at'] is None, o['at'] or (0, 0), o['key']))
+        for n, o in enumerate(same, 1):
+            o['name'] = '%s%d' % (letter, n)
+    return objs
+
+
 def outline(g, labels, objs, value):
-    """g with the outline decision drawn: around each object a one-pixel ring, on the pixels
-    next to it that are not its own, in its level's style (value main, secondary: STYLES)."""
+    """g with the outline decision drawn: around each object it names (value['objects']:
+    key -> one of STYLES) a one-pixel ring, on the pixels next to it that are not its own."""
     if not value:
         return g
     g = g.copy()
     odd = (np.add.outer(np.arange(g.shape[0]), np.arange(g.shape[1])) & 1).astype(bool)
-    styles = (None, value.get('main', STYLE_DEFAULT[0]), value.get('secondary', STYLE_DEFAULT[1]))
     for k, o in enumerate(objs):
-        level = value.get('objects', {}).get(o['key'], 0)
-        if not level:
+        st = value.get('objects', {}).get(o['key'])
+        if not st:
             continue
         m = labels == k
         grow = m.copy()
@@ -192,7 +211,6 @@ def outline(g, labels, objs, value):
         grow[:, 1:] |= m[:, :-1]
         grow[:, :-1] |= m[:, 1:]
         ring = grow & ~m
-        st = styles[level]
         if st == 'dotted':
             ring &= ~odd
         elif st == 'under':
