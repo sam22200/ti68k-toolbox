@@ -684,6 +684,13 @@ static void st_json_str(FILE *f, const char *s)
     fputc('"', f);
 }
 
+/* THE STUDIOS' ONE OUTBOX (S5b, games/fft/studio/STUDIO_CORE.md): every mode writes its
+   requests in studio/out/, each with a "studio" member the PC's round for that Studio takes
+   (tds.pull_outbox). The maps' files start with the map's number, the sprites' with "spr-",
+   the scenes' with "scn-", the shared reporter's with "rep-". */
+#define STUDIO_OUT ROOT "/studio/out"
+#define ST_MINE(name) ((name)[0] >= '0' && (name)[0] <= '9')
+
 static int st_out(const char *type, const char *k1, const char *v1, const char *k2, const char *v2,
                   int with_point, const char *text_)
 {
@@ -695,7 +702,7 @@ static int st_out(const char *type, const char *k1, const char *v1, const char *
     mkdir(ROOT "/studio", 0777); mkdir(ROOT "/studio/out", 0777);
     snprintf(path, sizeof path, ROOT "/studio/out/%03d-%llu-%d.json", st_map, (unsigned long long)osGetTime(), st_sent);
     if (!(f = fopen(path, "w"))) return -1;
-    fprintf(f, "{\"type\": \"%s\", \"map\": %d", type, st_map);
+    fprintf(f, "{\"studio\": \"maps\", \"type\": \"%s\", \"map\": %d", type, st_map);
     if (k1) { fprintf(f, ", \"%s\": ", k1); st_json_str(f, v1); }
     if (k2) { fprintf(f, ", \"%s\": ", k2); st_json_str(f, v2); }
     if (with_point) fprintf(f, ", \"view\": \"%s:%d\", \"x\": %d, \"y\": %d", st_side ? "ti" : "ps1", st_rot, st_pin_x, st_pin_y);
@@ -727,7 +734,7 @@ static void st_cancel(void)
     if (!d) return;
     while ((e = readdir(d))) {
         FILE *f;
-        if (e->d_name[0] == '.') continue;
+        if (!ST_MINE(e->d_name)) continue;          /* the other Studios' requests stay */
         snprintf(path, sizeof path, ROOT "/studio/out/%s", e->d_name);
         if (!(f = fopen(path, "r"))) continue;
         head[fread(head, 1, sizeof head - 1, f)] = 0;
@@ -743,7 +750,7 @@ static int st_pending(void)
     struct dirent *e;
     int n = 0;
     if (!d) return 0;
-    while ((e = readdir(d))) if (e->d_name[0] != '.') n++;
+    while ((e = readdir(d))) if (ST_MINE(e->d_name)) n++;
     closedir(d);
     return n;
 }

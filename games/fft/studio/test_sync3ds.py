@@ -61,6 +61,16 @@ def main():
         assert done == ['n1', 'n2'] and len(errors) == 1 and 'KeyError' in errors[0]
         assert [k for k in con.fs if '/out/' in k] == ['studio/scn/out/3.json'], 'the bad one stays'
 
+        # the console's one outbox (S5b): each Studio takes its own, an older app's
+        # requests (no "studio") are the maps'
+        con.fs['studio/out/056-1-0.json'] = b'{"type": "note", "map": 56}'
+        con.fs['studio/out/spr-2-0.json'] = b'{"studio": "sprites", "n": 5}'
+        con.fs['studio/out/scn-003-3-0.json'] = b'{"studio": "scenes", "n": 6}'
+        done, errors = tds.pull_outbox('studio', lambda o: 'n%d' % o['n'], 'h', '', studio='sprites')
+        assert done == ['n5'] and not errors and 'studio/out/spr-2-0.json' not in con.fs
+        done, errors = tds.pull_outbox('studio', lambda o: o['type'], 'h', '', studio='maps')
+        assert done == ['note'] and sorted(k for k in con.fs if k.startswith('studio/out/')) == ['studio/out/scn-003-3-0.json']
+
         # one turn: a Studio that fails is said once, the others go on
         calls, logs = [], []
 
@@ -94,7 +104,7 @@ def main():
             sync3ds.ROUNDS = rounds
     finally:
         tds.req = real
-    print('sync3ds: one pusher, one outbox reader, one loop, a console away: OK')
+    print('sync3ds: one pusher, one outbox (a Studio each), one loop, a console away: OK')
 
 
 if __name__ == '__main__':

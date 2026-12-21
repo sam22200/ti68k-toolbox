@@ -235,11 +235,11 @@ static int scn_out(const char *json_body)
 {
     char path[160];
     FILE *f;
-    mkdir(ROOT "/studio", 0777); mkdir(SCN_DIR, 0777); mkdir(SCN_DIR "/out", 0777);
-    snprintf(path, sizeof path, SCN_DIR "/out/%s-%llu-%d.json", scn_rows[scn_sel].id,
+    mkdir(ROOT "/studio", 0777); mkdir(STUDIO_OUT, 0777);
+    snprintf(path, sizeof path, STUDIO_OUT "/scn-%s-%llu-%d.json", scn_rows[scn_sel].id,
              (unsigned long long)osGetTime(), scn_sent);
     if (!(f = fopen(path, "w"))) { say("Studio scènes : écriture impossible sur la SD"); return -1; }
-    fprintf(f, "{\"scene\": \"%s\", %s, \"from\": \"3ds\"}\n", scn_rows[scn_sel].id, json_body);
+    fprintf(f, "{\"studio\": \"scenes\", \"scene\": \"%s\", %s, \"from\": \"3ds\"}\n", scn_rows[scn_sel].id, json_body);
     fclose(f);
     scn_sent++;
     session_log("scenes: %s written", path);
@@ -551,7 +551,7 @@ static void scn_line_jump(int dir)
 static const char *const scn_rep_kinds[] = { "mal placé", "mauvaise pose", "mauvais sprite", "mauvais moment",
                                              "texte", "cadrage", "autre" };
 static const char *const scn_rep_ids[] = { "misplaced", "pose", "sprite", "timing", "text", "framing", "other" };
-static RepMode scn_rep = { SCN_DIR "/out", "", { "PS1", "TI" }, NULL, NULL, scn_rep_kinds, scn_rep_ids, 7, NULL };
+static RepMode scn_rep = { STUDIO_OUT, "", { "PS1", "TI" }, NULL, NULL, scn_rep_kinds, scn_rep_ids, 7, NULL };
 
 /* PS1 256x240 at 5/6 (213x200), TI 160x100 at x2 (320x200), both centred above the bar */
 static int scn_rep_draw(int side, int *x0, int *y0, int *w, int *h, int *num, int *den)
@@ -594,7 +594,7 @@ static void scn_rep_sent(const char *text_, const char *kind)
 
 static void scn_report(int side)
 {
-    snprintf(scn_rep.subject, sizeof scn_rep.subject, "\"scene\": \"%s\"", scn_rows[scn_sel].id);
+    snprintf(scn_rep.subject, sizeof scn_rep.subject, "\"studio\": \"scenes\", \"scene\": \"%s\"", scn_rows[scn_sel].id);
     scn_rep.draw = scn_rep_draw; scn_rep.context = scn_rep_context; scn_rep.sent = scn_rep_sent;
     scn_play = 0;
     rep_open(&scn_rep, side);

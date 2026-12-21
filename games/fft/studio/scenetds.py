@@ -21,7 +21,8 @@ push(sids): studio/scn/ on the console's SD, only the files that changed (index.
                G  the gates: view, characters, poses (ok/missing counts)
                W  why there is no TI film yet and what comes next (scenes.ti_why), when none
                N  note id, sample (-1: the whole scene), side, state, text, last reply
-pull(): every file the console wrote in studio/scn/out/, applied to the records as the user's
+pull(): every file the console wrote for this Studio in its one outbox, studio/out/ ("studio":
+"scenes"; studio/scn/out/ before S5b, still read), applied to the records as the user's
 own words (a note, a decision's approval or refusal), then deleted from the SD.
 sync(): pull, and push what changed, every few seconds: the web client and the console read
 the same records (manifest/scenes/S.json).
@@ -254,7 +255,9 @@ def pull(host=None):
         r = apply(o)
         scenes.add('%03x' % int(o['scene'], 16))
         return r
-    done, errors = tds.pull_outbox(DIR[4:], one, host, token)
+    done, errors = tds.pull_outbox('studio', one, host, token, studio='scenes')
+    d, e = tds.pull_outbox(DIR[4:], one, host, token)          # an app before S5b
+    done += d; errors += e
     if done:
         sc.event('pull-3ds', host=host, applied=done)
     return dict(applied=len(done), done=done, errors=errors, scenes=sorted(scenes))

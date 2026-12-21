@@ -17,7 +17,7 @@
 
 typedef struct {
     const char *dir;                      /* the mode's out dir on the SD */
-    char subject[64];                     /* JSON members naming the subject: "\"scene\": \"021\"" */
+    char subject[96];                     /* JSON members naming the subject: "\"studio\": \"scenes\", \"scene\": \"021\"" */
     const char *sides[2];                 /* the pictures' names, "PS1" and "TI" */
     /* draws side's picture into bot_img fitted in BOT_W x REP_BAR; says where and at what
        scale: screen = x0 + picture * num / den (0 = no picture for that side) */
