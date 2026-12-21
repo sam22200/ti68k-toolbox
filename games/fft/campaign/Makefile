@@ -916,7 +916,13 @@ FORCE:
 	$(MAKE) -C ../opening ../x/opening/choreography/scene-06.json
 # fftiso.bin also leaves x/isometric-style/variant-*.raw, which campaign_scenery.py
 # reads; built in its own process, because extract.MAP is the campaign map by then
-../fftmesh.bin ../ffti.bin ../fftu.bin ../fftw.bin ../battle.h ../fftiso.bin:
+../fftmesh.bin ../ffti.bin ../battle.h ../fftiso.bin:
+	$(MAKE) -C .. $(notdir $@)
+# The unit frames follow the Sprite Studio records (../Makefile, units.h / weapons.h): asked
+# every time, so run_checks' serial phase rebuilds them before its parallel checks (a first
+# gate after a merge bringing newer records rebuilt units.h in a parallel check and left the
+# opening's ffca stale: "ffca: conflicting data directories"). Up to date, the sub-make is a no-op.
+../fftu.bin ../fftw.bin: FORCE
 	$(MAKE) -C .. $(notdir $@)
 data/%.89y: data/%.bin
 	cd data && ../../../../tools/gcc4ti-bin/bin/ttbin2oth -89 dat $*.bin $*
