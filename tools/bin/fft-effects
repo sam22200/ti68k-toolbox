@@ -21,6 +21,10 @@ E3, decisions (records in games/fft/manifest/effects/, choices only):
   fft-effects twins [--at 0.80] [--propose]     near-identical planned effects; --propose writes
                                           Claude's 'share' proposals (never over the user's verdict)
   fft-effects forgotten [--top 15]        unplanned effects nothing covers: suggestions, not rips
+  fft-effects categories [--cat C] [--claude]   every effect of the game (384) by category:
+                                          Claude's proposal until the user picks (--claude: those only)
+  fft-effects category ID KEY [--by claude]   the user's category for one effect ('claude': back
+                                          to the proposal)
   fft-effects sync [--host IP:PORT] [--once]   the console's verdicts and notes in, the list out
 E4: fft-effects cycles ID [--variant N]   the 68000's cycles a frame of the cast (ti-cycles, PC = TI)
 E5: fft-effects ship ID [--apply]         what an approved verdict writes in effects.json, the
@@ -91,6 +95,13 @@ def main():
     s.add_argument('--propose', action='store_true')
     s = sub.add_parser('forgotten')
     s.add_argument('--top', type=int, default=15)
+    s = sub.add_parser('categories')
+    s.add_argument('--cat')
+    s.add_argument('--claude', action='store_true', help="only Claude's proposals")
+    s = sub.add_parser('category')
+    s.add_argument('id')
+    s.add_argument('key')
+    s.add_argument('--by', default='user')
     s = sub.add_parser('sync')
     s.add_argument('--host')
     s.add_argument('--once', action='store_true')
@@ -167,6 +178,17 @@ def main():
     elif a.cmd == 'forgotten':
         for x in D.forgotten(a.top):
             print('%-5s %-20s %s' % (x['id'], x['abilities'][0][:20], x['why']))
+    elif a.cmd == 'categories':
+        import fxcatalog
+        lab = fxcatalog.labels()
+        for x in fxcatalog.game_effects():
+            if (a.cat and x['category'] != a.cat) or (a.claude and x['category_by'] != 'claude'):
+                continue
+            print('%s  %-18s %-6s %-28s %s' % (x['id'], lab[x['category']], x['category_by'],
+                                               ', '.join(x['abilities'])[:28], x['why']))
+    elif a.cmd == 'category':
+        import fxcatalog
+        print(fxcatalog.set_category(a.id, a.key, by=a.by))
     elif a.cmd == 'sync':
         import fxtds
         fxtds.sync_once(a.host) if a.once else fxtds.sync(a.host)

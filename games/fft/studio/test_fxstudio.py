@@ -220,6 +220,42 @@ def test_render_time_ceiling():
         F.OUT, F.TOOLS, F.RENDER_SECONDS = keep
 
 
+def test_game_categories():
+    """Every effect of the game: Claude proposes (plan, family, rules, set), the user decides."""
+    import fxcatalog as C
+    import fxdecide as D
+    d = _sandbox()
+    assert C.family('Fire 3') == 'Fire' and C.family('Hi-Potion') == 'Potion' and C.family('Asura Back') == 'Asura'
+    planned, fam = {'E017': 'fire'}, {'Fire': 'fire'}
+    assert C.propose('E017', ['Fire 2'], [], planned, fam)[0] == 'fire'
+    assert C.propose('E016', ['Fire'], [], planned, fam) == ('fire', 'même famille que Fire')
+    assert C.propose('E065', ['Shiva'], ['Summon Magic'], planned, fam)[0] == 'summon'   # the summon, not its ice
+    assert C.propose('E112', ['Persuade'], ['Talk Skill'], planned, fam)[0] == 'talk'
+    assert C.propose('E128', ['Quicksand'], ['Elemental'], planned, fam)[0] == 'terrain'  # not "Quick"
+    assert C.propose('E453', ['Move+2'], [], planned, fam)[0] == 'passive'
+    assert C.propose('E449', ['Nothing'], [], planned, fam)[0] == 'other'
+    t = dict(names=['', 'Fire', 'Fire 2', 'Persuade'], sets=['', 'Black Magic', 'Talk Skill'],
+             effect=[None, 16, 17, 112], staging={'1': [1, 0], '2': [1, 1], '3': [2, 0]}, monster={},
+             jobs={'1': ['Wizard'], '2': ['Wizard'], '3': ['Mediator']})
+    rows = [dict(id='E017', effect=17, name='Fire 2', category='fire', plays=['Fire 2'], film=None)]
+    g = {x['id']: x for x in C.game_effects(t, rows)}
+    assert set(g) == {'E016', 'E017', 'E112'} and g['E016']['category'] == 'fire' and g['E016']['category_by'] == 'claude'
+    assert g['E112']['jobs'] == ['Mediator'] and g['E017']['planned'] and not g['E016']['planned']
+    C.set_category('E016', 'blast')
+    g = {x['id']: x for x in C.game_effects(t, rows)}
+    assert (g['E016']['category'], g['E016']['category_by'], g['E016']['proposed']) == ('blast', 'user', 'fire')
+    assert '"category"' in Path(d, 'ledger.jsonl').read_text()
+    r = D.enrich([dict(id='E016', category='fire', category_label='Feu')])[0]
+    assert (r['category'], r['category_label']) == ('blast', 'Explosion')
+    C.set_category('E016', 'claude')
+    assert 'category' not in D.load('E016')
+    try:
+        C.set_category('E016', 'nope')
+        raise AssertionError('unknown category taken')
+    except ValueError:
+        pass
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):
