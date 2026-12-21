@@ -26,7 +26,10 @@
    below; left/right the setting (cut, walls left and right, height, frame x and y), up/down
    its value. Each change asks the PC for a preview (S.crop.fxc, .fxa, .txt: "type": "crop",
    half a second after the last press), A records the crop (trim and frame, "type": "set"),
-   X goes back to the crop proposed or in force, B back to the scene page. */
+   X goes back to the crop proposed or in force, B back to the scene page. Y swaps the bottom
+   row for the furniture outline (« Détourage », scene_picture.outline): on, the main and
+   secondary styles, the object selected (ringed in yellow on top, the objects tinted red
+   main / orange secondary) and its level; A then records the outline with the crop. */
 
 #define SCN_MAX 160
 #define SCN_DIR ROOT "/studio/scn"
@@ -81,6 +84,19 @@ static EfxClip scn_crop_ps;
 static StFxAnim scn_crop_ti;
 static char scn_cinfo[4][160], scn_cerr[160];
 static int scn_cni;
+/* the crop page's second row (Y): the furniture outline (O: on, main and secondary styles, the
+   objects in the window as key:level; scene_picture.STYLES, scenetds.STYLE_TEXT) */
+#define SCN_ON 5                                       /* on, main, secondary, object, its level */
+#define SCN_STYLES 9
+#define SCN_OBJ 48
+static const char *const scn_on_names[SCN_ON] = { "Contour", "Princ", "Sec", "Objet", "Niveau" };
+static const char *const scn_style_text[SCN_STYLES] = { "blanc", "gris clair", "gris foncé", "noir", "inverse",
+                                                         "inverse doux", "pointillé", "dessous", "côté droit" };
+static const char *const scn_level_text[3] = { "aucun", "princ", "sec" };
+static int scn_crow, scn_osel2, scn_ov[3], scn_oknown, scn_otouched, scn_osel = -1, scn_onum;
+static char scn_okey[SCN_OBJ][8];
+static signed char scn_olv[SCN_OBJ];
+static u8 scn_oshown[SCN_OBJ];
 
 static void scn_field(char **p, char *dst, size_t cap)
 {
@@ -357,6 +373,25 @@ static void scn_crop_load(void)
             }
         }
         else if (tag == 'I' && scn_cni < 4) snprintf(scn_cinfo[scn_cni++], sizeof scn_cinfo[0], "%s", line);
+        else if (tag == 'O' && seq == scn_cseq && !scn_cdirty) {
+            for (k = 0; k < 3; k++) { scn_field(&line, f, sizeof f); scn_ov[k] = atoi(f); }
+            for (k = 0; k < scn_onum; k++) scn_oshown[k] = 0;
+            while (*line) {                        /* key:level,... -- kept for every object seen */
+                char key[8];
+                int m = 0, i;
+                while (*line && *line != ':' && *line != ',' && m < 7) key[m++] = *line++;
+                key[m] = 0;
+                while (*line && *line != ':' && *line != ',') line++;
+                if (*line != ':') { if (*line) line++; continue; }
+                m = atoi(++line);
+                while (*line && *line != ',') line++;
+                if (*line == ',') line++;
+                for (i = 0; i < scn_onum && strcmp(scn_okey[i], key); i++) ;
+                if (i == scn_onum) { if (scn_onum == SCN_OBJ) continue; snprintf(scn_okey[scn_onum++], sizeof scn_okey[0], "%s", key); }
+                scn_olv[i] = m < 0 || m > 2 ? 0 : m; scn_oshown[i] = 1;
+            }
+            scn_oknown = 1;
+        }
         else if (tag == 'E') snprintf(scn_cerr, sizeof scn_cerr, "%s", line);
     }
     free(b);
@@ -369,14 +404,27 @@ static void scn_crop_load(void)
     if ((pic = slurp(path, &n))) { if (!st_fx_decode(&scn_crop_ti, pic, n, 0)) scn_crop_ti.fr = NULL; free(pic); }
 }
 
+/* the outline settings, appended to a request: on, styles, the object selected, every level */
+static void scn_outline_json(char *b, size_t cap)
+{
+    size_t n = strlen(b);
+    int i;
+    n += snprintf(b + n, cap - n, ", \"outline\": %d, \"main\": %d, \"secondary\": %d, \"sel\": \"%s\", \"levels\": \"",
+                  scn_ov[0], scn_ov[1], scn_ov[2], scn_osel >= 0 ? scn_okey[scn_osel] : "");
+    for (i = 0; i < scn_onum && n + 16 < cap; i++) n += snprintf(b + n, cap - n, "%s%s:%d", i ? "," : "", scn_okey[i], scn_olv[i]);
+    if (n + 2 < cap) { b[n++] = '"'; b[n] = 0; }
+}
+
 /* a preview asked for: these settings, or (values 0) the crop proposed or in force */
 static void scn_crop_ask(int values)
 {
-    char body[200];
+    char body[1000];
     scn_cseq++;
-    if (values)
+    if (values) {
         snprintf(body, sizeof body, "\"type\": \"crop\", \"seq\": %d, \"cut\": %d, \"walls\": [%d, %d], \"hmax\": %d, "
                  "\"x\": %d, \"y\": %d, \"w\": %d", scn_cseq, scn_cv[0], scn_cv[1], scn_cv[2], scn_cv[3], scn_cv[4], scn_cv[5], scn_cw);
+        if (scn_oknown) scn_outline_json(body, sizeof body);
+    }
     else snprintf(body, sizeof body, "\"type\": \"crop\", \"seq\": %d", scn_cseq);
     scn_out_tagged(body, "-crop");
     scn_cdirty = 0;
@@ -386,6 +434,7 @@ static void scn_crop_ask(int values)
 static void scn_crop_open(void)
 {
     scn_page = 3; scn_csel = 1; scn_cknown = 0; scn_cni = 0; scn_cerr[0] = 0;
+    scn_crow = 0; scn_osel2 = 0; scn_oknown = 0; scn_otouched = 0; scn_osel = -1; scn_onum = 0;
     scn_crop_ask(0);
     scn_crop_load();                               /* the last preview while the PC answers */
     scn_dirty_top = 1; bot_dirty = 1;
@@ -401,13 +450,36 @@ static void scn_crop_change(int k, int dir)
     bot_dirty = 1;
 }
 
+/* the outline row: k = on, main, secondary (wrapping), the object selected (the next one in
+   the window), its level; a style or a level turns the outline on */
+static void scn_outline_change(int k, int dir)
+{
+    int i, n;
+    if (!scn_oknown) return;
+    if (k < 3) { n = k ? SCN_STYLES : 2; scn_ov[k] = (scn_ov[k] + dir + n) % n; }
+    else if (k == 3) {
+        for (i = 0, n = scn_osel < 0 ? (dir > 0 ? -1 : 0) : scn_osel; i < scn_onum; i++) {
+            n = (n + dir + scn_onum) % scn_onum;
+            if (scn_oshown[n]) break;
+        }
+        if (i == scn_onum) return;
+        scn_osel = n;
+    }
+    else { if (scn_osel < 0) return; scn_olv[scn_osel] = (scn_olv[scn_osel] + dir + 3) % 3; }
+    if (k != 3) scn_otouched = 1;
+    if (k == 1 || k == 2 || k == 4) scn_ov[0] = 1;
+    scn_cdirty = 1; scn_cchange = osGetTime();
+    bot_dirty = 1;
+}
+
 static void scn_crop_save(void)
 {
-    char body[200];
+    char body[1000];
     if (!scn_cknown) { say("Recadrage : en attente du PC"); return; }
     snprintf(body, sizeof body, "\"type\": \"set\", \"cut\": %d, \"walls\": [%d, %d], \"hmax\": %d, \"x\": %d, \"y\": %d, \"w\": %d",
              scn_cv[0], scn_cv[1], scn_cv[2], scn_cv[3], scn_cv[4], scn_cv[5], scn_cw);
-    if (!scn_out(body)) say("Recadrage enregistré (murs, hauteur et cadre)");
+    if (scn_oknown && scn_otouched) scn_outline_json(body, sizeof body);
+    if (!scn_out(body)) say(scn_otouched ? "Recadrage et détourage enregistrés" : "Recadrage enregistré (murs, hauteur et cadre)");
 }
 
 static void scn_open(void)
@@ -642,9 +714,26 @@ static void scn_draw_bottom(void)
         snprintf(t, sizeof t, "Recadrage %s · %s", scn_rows[scn_sel].id,
                  scn_cerr[0] ? scn_cerr : !scn_cknown ? "lecture sur le PC…" : waiting ? "calcul sur le PC…" : "à jour");
         text(&font_small, 4, 1, t, scn_cerr[0] ? C_DANGER : waiting ? C_WARN : C_OK);
-        text(&font_small, 4, 13, "◀▶ réglage · ▲▼ valeur · A enregistrer · X proposition · B", C_MUTED);
+        text(&font_small, 4, 13, scn_crow ? "◀▶ réglage · ▲▼ valeur · Y recadrage · A enregistrer · X proposition · B"
+                                          : "◀▶ réglage · ▲▼ valeur · Y détourage · A enregistrer · X proposition · B", C_MUTED);
         if (scn_crop_ti.fr && scn_crop_ti.n) st_fx_blit(&scn_crop_ti, 0, 0, 0, FX_W, FX_H, 0, 27, 2);
         fill(0, 227, BOT_W, 13, C_SURF);
+        if (scn_crow) {                            /* the outline row */
+            for (k = 0; k < SCN_ON; k++) {
+                char v[32];
+                if (!scn_oknown) snprintf(v, sizeof v, "?");
+                else if (k == 0) snprintf(v, sizeof v, "%s", scn_ov[0] ? "oui" : "non");
+                else if (k < 3) snprintf(v, sizeof v, "%s", scn_style_text[scn_ov[k] % SCN_STYLES]);
+                else if (scn_osel < 0) snprintf(v, sizeof v, "-");
+                else if (k == 3) snprintf(v, sizeof v, "%s", scn_okey[scn_osel]);
+                else snprintf(v, sizeof v, "%s", scn_level_text[scn_olv[scn_osel] % 3]);
+                snprintf(t, sizeof t, "%s %s", scn_on_names[k], v);
+                if (k == scn_osel2) round_rect(x - 2, 227, text_w(&font_small, t) + 4, 13, 4, C_ACCENT);
+                text(&font_small, x, 228, t, k == scn_osel2 ? C_TXT : (k != 0 && !scn_ov[0]) ? C_BORDER : C_MUTED);
+                x += text_w(&font_small, t) + 8;
+            }
+            return;
+        }
         for (k = 0; k < SCN_CROP_N; k++) {
             char v[24];
             if (k == 0) snprintf(v, sizeof v, "%s", scn_cv[0] ? "oui" : "non");
@@ -771,12 +860,22 @@ static void scn_keys(u32 down, u32 held)
     if (rep_active()) { rep_keys(down, held); return; }
     if (scn_page == 3) {
         if (down & KEY_B) { scn_page = 2; scn_dirty_top = 1; bot_dirty = 1; return; }
-        if (down & (KEY_DRIGHT | KEY_CPAD_RIGHT)) { scn_csel = (scn_csel + 1) % SCN_CROP_N; bot_dirty = 1; }
-        if (down & (KEY_DLEFT | KEY_CPAD_LEFT)) { scn_csel = (scn_csel + SCN_CROP_N - 1) % SCN_CROP_N; bot_dirty = 1; }
+        if (down & KEY_Y) {                        /* the outline row and back; an object selected at once */
+            scn_crow ^= 1; bot_dirty = 1;
+            if (scn_crow && scn_osel < 0) scn_outline_change(3, 1);
+        }
+        if (scn_crow) {
+            if (down & (KEY_DRIGHT | KEY_CPAD_RIGHT)) { scn_osel2 = (scn_osel2 + 1) % SCN_ON; bot_dirty = 1; }
+            if (down & (KEY_DLEFT | KEY_CPAD_LEFT)) { scn_osel2 = (scn_osel2 + SCN_ON - 1) % SCN_ON; bot_dirty = 1; }
+        } else {
+            if (down & (KEY_DRIGHT | KEY_CPAD_RIGHT)) { scn_csel = (scn_csel + 1) % SCN_CROP_N; bot_dirty = 1; }
+            if (down & (KEY_DLEFT | KEY_CPAD_LEFT)) { scn_csel = (scn_csel + SCN_CROP_N - 1) % SCN_CROP_N; bot_dirty = 1; }
+        }
         step = list_step(down, held);              /* a long press repeats */
-        if (step) scn_crop_change(scn_csel, -step);
+        if (step && scn_crow) scn_outline_change(scn_osel2, -step);
+        else if (step) scn_crop_change(scn_csel, -step);
         if (down & KEY_A) scn_crop_save();
-        if (down & KEY_X) { scn_cknown = 0; scn_crop_ask(0); }
+        if (down & KEY_X) { scn_cknown = 0; scn_oknown = 0; scn_otouched = 0; scn_osel = -1; scn_onum = 0; scn_crop_ask(0); }
         return;
     }
     if (scn_page == 2) {
