@@ -45,7 +45,10 @@ still triggers a reconstruction from the disc.
 | S4a | Common record core `studio/core.py`: one clock (local time with its offset), one atomic save, one event line `{at, studio, kind, …}` and stamp, used by the map, scene and sprite Studios | Studio-only | done |
 | S4b | One note schema (`author`; the sprite notes' older `by` still read); the « 🤖 Claude » requests in the scene and sprite Studios, one `fft-studio asks --watch` for all | Studio-only | done |
 | S4c | Undo and redo in the scene and sprite Studios (`core.parts` / `push_change` / `step`) | Studio-only | done |
-| S5 | 3DS: one sync loop, one sha-index pusher, one outbox; the shared reporter `rep_*` in all four modes; a hub "À faire" list | Studio-only, new .3dsx | |
+| S5a | PC: one 3DS sync loop for the maps, sprites and scenes (`studio/sync3ds.py`, started by the hub), one sha-index pusher (`tds.push_index`) and one outbox reader (`tds.pull_outbox`) | Studio-only | done |
+| S5b | Console: one outbox for every mode; the shared reporter in the effects mode | Studio-only, new .3dsx | |
+| S5c | Console: the map Studio's notes through the shared reporter `rep_*` | Studio-only, new .3dsx | |
+| S5d | A hub "À faire" list on the console | Studio-only, new .3dsx | |
 | S6 | Combat effects: records, decisions and 3DS pull on the core | Studio-only | |
 
 Rules for the whole project:
@@ -158,3 +161,27 @@ stack. A new change empties the redo stack. The pages show ↶ and ↷ with thei
 
 The map Studio keeps its own step format (`key`, `before`, `after`), which the user's records
 already hold.
+
+## S5a: one 3DS loop on the PC
+
+`studio/sync3ds.py` runs one loop for every Studio against the paired console: each turn,
+the maps' round (`tds.sync_once`, the map open or the one the web client follows), the
+sprites' (`sprite_tds.sync_once`) and the scenes' (`scenetds.sync_once`, pushed when a scene
+record changed). `fft-studio serve --3ds` starts it once; `fft-studio sync`, `fft-sprites
+sync` and `fft-scenes sync-3ds` run it for their Studio alone. The scene Studio's 3DS sync
+used to be started apart: it now runs with the others.
+
+- A console that does not answer raises `tds.Unreachable`: the turn stops, the loop waits
+  (5 s at least) and reads every index from the console again when it is back.
+- Any other failure is said once per Studio; that Studio is tried again on the next turn
+  and the others go on.
+- `tds.push_index(folder, files)`: only the files whose sha the console's `index.txt` does
+  not hold, then the index, keys from earlier pushes kept. Sprites, scenes, the effects
+  Studio (`studio/efx`) and the maps' effect animations (`studio/fx`) push through it.
+  The map push keeps its own `sent.json`, which also says which map the console holds.
+- `tds.pull_outbox(folder, apply)`: the console's requests oldest first, each applied then
+  deleted; one that fails stays on the SD and is said.
+- The combat effects still push on demand only (their Studio's "3DS" button) until S6.
+
+`make -C games/fft studio-test` runs `studio/test_sync3ds.py` (a console in a dict).
+
