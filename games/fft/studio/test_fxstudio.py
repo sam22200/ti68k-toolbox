@@ -187,6 +187,26 @@ def test_ship_refuses_without_the_user():
     assert ch == 'x\n| Ability | Effect | Retenu |\n|---|\n| a |\n| new |\n\nafter\n', ch
 
 
+def test_render_time_ceiling():
+    """A render that never ends (E071-E080) is stopped at RENDER_SECONDS, kept as failed and
+    not tried again."""
+    import tempfile
+    import time
+    d = Path(tempfile.mkdtemp(prefix='fxrender-'))
+    (d / 'effect_anim.py').write_text('import time\ntime.sleep(60)\n')
+    keep = F.OUT, F.TOOLS, F.RENDER_SECONDS
+    F.OUT, F.TOOLS, F.RENDER_SECONDS = d / 'out', d, 1
+    try:
+        t0 = time.time()
+        assert F.decoded('E071', effect=71) == []
+        assert time.time() - t0 < 30, time.time() - t0
+        assert (d / 'out/E071/decoded/failed').exists()
+        t0 = time.time()
+        assert F.decoded('E071', effect=71) == [] and time.time() - t0 < 0.5
+    finally:
+        F.OUT, F.TOOLS, F.RENDER_SECONDS = keep
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):
