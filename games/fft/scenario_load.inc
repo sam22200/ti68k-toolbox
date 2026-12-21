@@ -185,7 +185,12 @@ static void scen_launch(u16 n)
 #ifdef FFT_ACTOR_BANK
     actor_reset();                              // every actor decoded again, at once
 #endif
-    rt_seed = n ? n : SR->rt_ticks();           // a new draw each battle; the tests: fixed
+    {   // a new draw each battle; the tests: fixed; a check's fixed draw: the archived variable
+        // fftseed's first word (ti3ds_ram.py SEED: fluidity and ram-check play the same rolls
+        // whatever the packages' sizes do to the clock; absent on a player's calculator)
+        const u16 *f = (const u16 *)rt_file("fftseed", RT_NULL);
+        rt_seed = n ? n : f ? *f : SR->rt_ticks();
+    }
     rand_seed(rt_seed);
     save_view_find();manual=scen_party((u8)n);  // the party, monsters and objective
     if(manual==0xFF)return;

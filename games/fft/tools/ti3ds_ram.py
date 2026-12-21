@@ -88,10 +88,34 @@ def battles(spec):
             for s in spec['steps'] if s['program'] == 'battle']
 
 
-def walk(installed, expected, cache, key):
-    """Each battle's first frame as a state file, with the heap there: [(state, heap)]."""
+# THE BATTLES' DRAW (2026-12-21): a campaign battle seeds its rolls from the clock when it loads
+# (scenario_load.inc), and how long the walk takes to get there follows the packages' sizes: a
+# Formation sprite more (34c7d568) rolled other HP at Gariland and another plan for its first AI
+# unit, and fluidity-check read that as 100 frames slower. With the archived variable fftseed
+# sent first, every battle of the walk seeds from SEED: ram-check and fluidity-check compare
+# builds on the same rolls. Its states are named KEY-s (SEED_TAG) apart from an unseeded walk's.
+SEED = 0x2B5
+SEED_TAG = '-s'
+
+
+def seed_file(cache):
+    """fftseed.89y in cache: SEED as a two-byte data variable."""
+    import subprocess
+    f = Path(cache) / 'fftseed.89y'
+    if not f.exists():
+        (Path(cache) / 'fftseed.bin').write_bytes(SEED.to_bytes(2, 'big'))
+        subprocess.run([str(t3.ROOT / 'tools/gcc4ti-bin/bin/ttbin2oth'), '-89', 'dat', 'fftseed.bin', 'fftseed'],
+                       cwd=cache, check=True, capture_output=True)
+    return f
+
+
+def walk(installed, expected, cache, key, seed=False):
+    """Each battle's first frame as a state file, with the heap there: [(state, heap)]. seed:
+    fftseed sent first (SEED above; key then ends with SEED_TAG)."""
     out, emu = [], t3.Emu.start(installed)
     try:
+        if seed:
+            emu.post('/send?archive=yes', seed_file(cache).read_bytes()); emu.post('/wait')
         emu.post('/run?prog=fftstory&args='); emu.post('/wait'); emu.frames(240)
         ended = True                                  # waiting for a battle to begin
         for i in range(400 * len(expected)):
@@ -140,7 +164,7 @@ def main():
     if not installed.exists():
         t3.install(a.core, a.chapter, installed)
     expected = battles(json.loads(a.spec.read_text()))
-    starts, events, last = walk(installed, expected, cache, key)
+    starts, events, last = walk(installed, expected, cache, key + SEED_TAG, seed=True)
     res = [{'map': f'{p} (band {b})', 'prefix': p} for b, p in expected]
     W = fx_worst()
     for r, (state, heap) in zip(res, starts):
