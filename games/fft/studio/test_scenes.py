@@ -118,8 +118,8 @@ assert sc._valid('trim', dict(view=2, walls=1, hmax=8, caps=1)) == dict(view=2, 
 # the rip: six planes cut to the frame, byte columns outside the canvas blank (the chapel's
 # 224-pixel window starts 24 pixels left of it), packed as the scene player reads a picture
 fake = np.arange(40, dtype=np.uint8)[None, None, :].repeat(212, 1).repeat(6, 0) + 1
-sc.scene_picture = lambda sid, rot=None, trim='record', canvas=None: dict(
-    grey=np.zeros((212, 320), np.uint8), planes=fake, canvas=(64, 212))
+sc.scene_picture = lambda sid, rot=None, trim='record', canvas=None, outline=None: dict(
+    grey=np.zeros((212, 320), np.uint8), planes=fake, canvas=(64, 212), found=(np.full((212, 320), -1), []))
 assert sc.frame_value('001') == dict(x=-24, y=48, w=224), 'the shipped window when none is decided'
 packed = []
 pack, extract.zx0pack.pack = extract.zx0pack.pack, lambda raw: packed.append(raw) or b'z'
@@ -128,6 +128,35 @@ extract.zx0pack.pack = pack
 cols = np.frombuffer(packed[0], np.uint8).reshape(6, 100, 28)
 assert rep['planes'] == 6 and rep['raw'] == 6 * 100 * 28 and rep['zx0'] == 1
 assert (cols[:, :, :3] == 0).all() and (cols[:, :, 3:] == np.arange(1, 26, dtype=np.uint8)).all()
+# the furniture outline: a one-pixel ring around each object of its level, in the level's
+# style; level 0 and no decision leave the picture as it was
+import scene_picture as sp_  # noqa: E402
+g0, lab = np.full((6, 6), 2, np.uint8), np.full((6, 6), -1, np.int16)
+lab[2:4, 2:4] = 0
+lab[0, 5] = 1
+objs = [dict(key='2.2'), dict(key='5.0')]
+ring = np.zeros((6, 6), bool)
+ring[1:5, 2:4] = ring[2:4, 1:5] = True
+ring &= lab != 0
+def drawn(style, level=1):
+    return sp_.outline(g0, lab, objs, dict(main=style, secondary=style, objects={'2.2': level}))
+assert (sp_.outline(g0, lab, objs, None) == g0).all() and (drawn('white', 0) == g0).all()
+assert ((drawn('white') == 0) == ring).all() and ((drawn('light', 2) == 1) == ring).all()
+assert ((drawn('black') == 3) == ring).all() and (drawn('dark', 2)[ring] == 2).all()
+assert (drawn('inverse')[ring] == 0).all() and (drawn('soft')[ring] == 1).all(), 'on the dark greys: white, light'
+assert (sp_.outline(np.zeros((6, 6), np.uint8), lab, objs, dict(main='inverse', objects={'2.2': 1}))[ring] == 3).all()
+assert ((drawn('dotted') == 0) == (ring & ~(np.add.outer(np.arange(6), np.arange(6)) & 1).astype(bool))).all()
+assert set(zip(*np.nonzero(drawn('under') == 0))) == {(4, 2), (4, 3)}, 'under: the row below only'
+assert set(zip(*np.nonzero(drawn('right') == 0))) == {(2, 4), (3, 4)}, 'right: the column right of it only'
+assert sc._valid('outline', dict(objects={'2.2': 1, '5.0': 0, '1.1': '2'})) == dict(
+    main='white', secondary='light', objects={'1.1': 2, '2.2': 1}), 'defaults filled, level 0 dropped'
+for bad in (dict(main='bold'), dict(objects={'2.2': 3})):
+    try:
+        sc._valid('outline', bad)
+        raise AssertionError(bad)
+    except ValueError:
+        pass
+assert sc._valid('outline', None) is None
 # the committed record from-iso builds the chapel from (opening_assets.py): the shipped
 # view, trim and window, a proposal not in force
 import scene_picture  # noqa: E402
@@ -236,7 +265,7 @@ try:
 except ValueError:
     pass
 assert sc_._valid('weather', 'snow') == 'snow' and sc_._valid('weather', None) == 'none'
-assert [x.split('\t')[1] + ':' + x.split('\t')[4] for x in t if x[0] == 'D'] == ['view:default', 'trim:default', 'frame:default', 'staging:default', 'weather:default']
+assert [x.split('\t')[1] + ':' + x.split('\t')[4] for x in t if x[0] == 'D'] == ['view:default', 'trim:default', 'frame:default', 'staging:default', 'weather:default', 'outline:default']
 
 # the console's « Recadrage » page: a preview asked for waits for the pull's answer; the crop
 # set there lands as the user's trim and frame together; a refused one says why (no disc)
@@ -255,8 +284,9 @@ assert list(bad) == ['001.crop.txt'] and bad['001.crop.txt'].decode().startswith
 import time  # noqa: E402
 from PIL import Image  # noqa: E402
 cr_, renders = scenetds._crop(), []
-real_preview, cr_.preview = cr_.preview, lambda sid, trim, frame: (renders.append((trim, frame)) or
-    dict(ps1=Image.new('RGB', (400, 240)), ti=np.zeros((100, 160), np.uint8), info=['x']))
+real_preview, cr_.preview = cr_.preview, lambda sid, trim, frame, outline=None, sel=None: (
+    renders.append((trim, frame)) or dict(ps1=Image.new('RGB', (400, 240)), ti=np.zeros((100, 160), np.uint8),
+                                          info=['x'], objects=[], outline=outline))
 try:
     scenetds.PREVIEWS.clear()
     o = dict(cut=1, walls=[2, 3], hmax=10, x=16, y=40)
@@ -391,4 +421,4 @@ try:
     assert scenecam.words(scenecam.summary(pts[:1])) == 'Caméra : fixe'
 finally:
     scenecam.sc, scenecam._scripts = real_scene, real_scripts
-print('scenes: records, decisions, notes, timeline, trim, rip, gates and 3DS client, camera: OK')
+print('scenes: records, decisions, notes, timeline, trim, rip, gates and 3DS client, camera, outline: OK')
