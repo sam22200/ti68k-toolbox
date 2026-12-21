@@ -68,9 +68,9 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
 | Archivable Flash, empty Titanium (`EM_survey`) | 2,555,826 | measured 2026-11-24, `experiments/archfree/` (TI's 2.7 MB is `allExceptBaseCode` 2,686,976, not archivable) |
 | Reserve kept | 131,072 | |
 | Archive header per archived variable | 23 | measured 22.39/22.34 |
-| Core, last `make packages` (key 8c733934f823) | 902,105 | [BUDGET_LEDGER.md](../campaign/BUDGET_LEDGER.md) |
-| Content room per pack | 1,522,649 | ledger |
-| Pack I counted / margin / earmarked effects / free | 1,323,767 / 198,882 / 180,000 / 18,882 | ledger, 2026-12-14 (half measured) |
+| Core, last `make packages` (key 83f66706e263) | 903,192 | [BUDGET_LEDGER.md](../campaign/BUDGET_LEDGER.md) |
+| Content room per pack | 1,521,562 | ledger |
+| Pack I counted / margin / earmarked effects / free | 1,321,373 / 200,189 / 180,000 / 20,189 | ledger, 2026-12-21 (half measured) |
 | Battle image `fftbat` before packing | 64,640 | 2026-12-15, [RESIDENT_BUDGET.md](../campaign/RESIDENT_BUDGET.md) |
 | TTPack input ceiling (patched pucrunch) | 65,535 | was 64,936; `tools/gcc4ti-patches/` |
 | Program size ld-tigcc accepts (its `-v` size) | 65,517 | 0xFFEA + size word + tag: tighter than TTPack; 2026-12-15 |
@@ -83,7 +83,10 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
 The ledger is generated (`tools/budget_ledger.py` from `campaign/budget_ledger.json`; edit
 the JSON). Its unit rates and the Chapter I measured lines come from
 [PACK1_INVENTORY.md](../campaign/PACK1_INVENTORY.md) (12 four-view maps incl. Zeklaus and
-Fovoham Plains 072, 9 one-direction rooms). Other installed software comes off the same
+Fovoham Plains 072, 9 one-direction rooms). Scene-only poses (EVTCHR and beyond native30) are
+counted in every pack as LZSA1 per frame, the user's choice of 2026-12-21: 11.8 to 77.2 KB a pack.
+Grouping them into ZX0 streams per scene (chunks of at most 32 poses, 6.6 KB of RAM) would
+save about 55 % and is kept in reserve for pack I. Other installed software comes off the same
 Flash ceiling: run `experiments/archfree/` on the target calculator before fixing a boundary.
 
 Where the RAM goes and what was tried: RESIDENT_BUDGET.md (resident map, `MOD_SCENARIO` 15,

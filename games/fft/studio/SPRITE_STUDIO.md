@@ -89,8 +89,8 @@ converter, costume) as its bucket, so the ledger learns which of Claude's drops 
    read them and rebuild every shipped frame from the disc, so `make from-iso` in an empty
    clone reproduces it and `tools/golden.py check` holds. Nothing the Studio renders (TI
    frames, GIFs, sheets under `x/`) is ever copied into a bank. A decision that moves a bank
-   ships with its record committed and `golden.json` re-recorded (`make golden-refresh`,
-   run by the ship-gate). The first reader (2026-12-19): `units.approved_look(file)` -- an
+   ships with its record committed and `golden.json` re-recorded (by the merge gate for the
+   files its build moves, from-iso nightly: `campaign/MERGE_GATE.md`). The first reader (2026-12-19): `units.approved_look(file)` -- an
    **approved look** applies to every frame the generators convert from that person's
    sheets (`fftu`, `fftw`, the opening's actors and scene poses, the menus' job sprites,
    the world map's Ramza, the campaign scenes' standing actors; `save()` writes the
@@ -300,3 +300,62 @@ stays reproducible by `make from-iso` + golden.
   - The pull makes it a note of the character (pose, animation), with its kind, side, point
     or zone and page in `note.report`, and the ledger records it.
   - The old `note` request is still read.
+- **S1-S17 (user's notes, 2026-12-21)**, each handled under its name:
+  - S1: the look page's knob help sits in a two-line band at the top screen's foot, never
+    cut.
+  - S12: `spritestudio.STAGED` sorts people a battle loads but who never act into the
+    scenes-only group. Their ENTD flags cannot tell them apart: Teta at Zeakden is 0x84,
+    always present and immortal, like Delita, who fights. Their battle animations are not
+    listed.
+  - S13: a step's mirror reaches the console (`pose:wait:1`), which is how Spin Fist turns.
+    A scene gesture is held `SCENE_HOLD` (30/60 s): Teta's 01C was twelve held poses played
+    2/60 s apiece. Dash has only two poses; its forward lunge is the battle engine's
+    movement, not the animation's.
+  - S16: battle animations showing the same poses are one row, and they play in turn. One
+    verdict decides them all; its key is the member that already holds a verdict. On the
+    animations page, A or X moves to the next animation still to decide. SELECT shows only
+    those still to decide: the others are dimmed and skipped, and the header counts them.
+  - S17: Claude's proposal (`propose`) also drops a battle animation's middle images, with
+    the key pose before it as substitute. The key poses are the first, the last and the
+    longest held. An evenly paced animation keeps every image: a turn, a cycle, or
+    Treasure's eight facings.
+    - The rule keeps a pose that is a key pose in any other battle animation, which leaves
+      about twelve images per person: Algus, Ramza and an Écuyer measured 12 each.
+    - Most of a person's poses are one-image scene gestures (Ramza: 492 of 535), where the
+      S16 prefilter is the lever.
+  - S2: the look page's Par défaut button (Y) tries the look shipped today (`units.LOOK`);
+    A validates it.
+  - S7, S6, S8, S9 are new converter knobs (`units.sprite`), each neutral in `units.LOOK`:
+    `fftu.bin`, `fftw.bin`, `units.h` and `weapons.h` are rebuilt byte for byte.
+    - S7: Tête éclaircie lightens the rows above the chin, the skin apart; Vêtements foncés
+      darkens the rows under it.
+    - S6: Matières marquées finds the materials as the palette's ramps of rising luminance
+      (`units.ramps`) and darkens the cells where two of them meet.
+    - S8: the height, gap and row of the redrawn eyes.
+    - S9: Reflet blanc des yeux makes FFT's white CRT glint in the face (colour 2) skin.
+  - S10: S8 and S9 are « Avancé » knobs: SELECT on the look page switches lists, and the
+    list scrolls (9 rows).
+  - S3: the look page's Claude button (L) asks the Claude session left open on the PC for a
+    look; no API credits are used. `ss.ask(key, 'look')` puts it in the record's `asks`,
+    and `fft-studio asks --watch` lists it as `ASK sprites KEY … un look de base proposé`.
+    - Claude answers with `fft-sprites look KEY KNOB=V... --propose`, which closes the
+      request.
+    - On a person with no approved look, the answer is the proposed look. Beside an approved
+      look it waits in `look_claude`: the button becomes « Sa propo », L tries it and A
+      validates it.
+  - S14: the console lists every monster on the disc, whatever its chapter, like the jobs:
+    sixteen ordinary families (sheets 134-149, DORA2 the Hydra) and the special ones
+    (Byblos, the Lucavi, Reis's dragon…), each under its name. Those on their own SHP
+    (MON, CYOKO) stay listed « bientôt »: they open with the FMB1 converter (plan S2).
+  - S5: ZR on the look page shows, at the top, the character under the look tried beside the
+    characters already in the game (`units.CHARS`, each under its look in force), the same
+    three poses (`ref.txt`, `ref.spp`).
+  - S11: the portrait is SELECT's third list on the look page. Its knobs are clarté,
+    contraste and visage éclairci (`ss.PORTRAIT_KNOBS`), tried, validated or reset like the
+    look's.
+    - Neutral, `ss.portrait_ti` is `common_portraits.portrait`, byte for byte on the 110
+      human sheets.
+    - The top screen shows the PS1 portrait, the TI one in force and the one tried
+      (`pps1.spp`, `pti.spp`).
+    - A validated conversion is a Studio decision (`rec['portrait']`). The game takes it only
+      through `common_portraits.py`, with the ship-gate and the user's OK.

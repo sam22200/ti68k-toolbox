@@ -106,7 +106,7 @@ def render(data):
     details = []
     for ch in data['chapters']:
         if ch.get('pack'):
-            lines = pack_lines(ch['pack'], rates, data['calibration'])
+            lines = pack_lines(ch['pack'], rates, data['calibration']) + ch.get('lines', [])
         else:
             lines = ch.get('lines') or census_lines(ch, rates, data['calibration']) or []
         est = sum(l['estimate'] or 0 for l in lines)

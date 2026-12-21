@@ -89,7 +89,9 @@ ti-card HEAD --metrics R --film # the card of a commit/merge: numbers before/aft
 ti-push [NAME]                  # "pousse le build à tester": TiEmu restarted on a test state made on ti3ds-pc
                                 # (no NAME: the list; FFT's set: make -C games/fft/campaign test-states)
 make -C games/fft/campaign tiemu-vs-ti3ds  # optional, a hardware-path doubt only: same actions on TiEmu and ti3ds-pc (~2.5 min)
-make -C games/fft/campaign ship-gate       # the merge result before any push to main: red = no push (ti-commit step 10, ~11 min; golden-refresh beside it when extractor inputs change; skipped for a docs-only, test-flow-only or Studio-only merge)
+fft-gate submit BRANCH --card HASH         # FFT merges go through the queue (ti-commit step 10): one keeper batches, gates, pushes main
+fft-gate status BRANCH --wait              # merged / red / conflict; the gate's lane: light (docs, Studio web), fast (content rips, 2-4 min), full (~6 min)
+make -C games/fft/campaign ship-gate       # the gate itself (the keeper runs it; by hand only for a manual merge): red = no push
 ti-view --purge --dry-run       # captures older than 7 days in scratchpads and games' x/ (the server: --auto-purge 7)
 ti-cycles [--arg N] [--png F] name.89z   # the program on the PC: datasheet cycles per zone (average, max), screen as PNG
 make xcheck                     # runtime game: TI binary under ti-cycles = PC headless, per scenario
@@ -104,9 +106,11 @@ screen without waiting for the AI. Saves, skips, the page: `games/fft/campaign/C
 **FFT from the disc alone:** `make -C games/fft from-iso` rebuilds every FFT data file and
 both packages in an empty clone (~10 min: checks the disc hash, fetches the pinned
 decompilation, builds the pinned PS1 core, ends with `tools/golden.py check` against
-`games/fft/manifest/golden.json`). `make -C games/fft golden-refresh` runs it on the
-committed HEAD in a throwaway empty worktree (local tools linked from the main checkout) and
-re-records `golden.json` here: a generator changed on purpose moves the golden with it.
+`games/fft/manifest/golden.json`). `fft-gate nightly` runs it on main every night in an
+empty worktree (a red night: `~/workspace/.fft-gate/ALERT`, the commits since the last green);
+per merge, the gate re-records the files its build moved (`games/fft/campaign/MERGE_GATE.md`).
+`make -C games/fft golden-refresh` runs it on the committed HEAD by hand and re-records
+`golden.json` here: a generator changed on purpose moves the golden with it.
 Random rolls live in `games/fft/manifest/*.json`.
 
 **FFT campaign packaging:** `make -C games/fft/campaign packages` builds separate core and

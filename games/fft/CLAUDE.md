@@ -110,6 +110,7 @@ first heading is its entry here, so make it say what the file is for.
 - [GUESTS.md](campaign/GUESTS.md) -- Persistent story guests
 - [HOLY_SWORD.md](campaign/HOLY_SWORD.md) -- Holy Sword (0x2D), Mighty Sword (0x2E) and Dark Sword (0x2F)
 - [ITEM_DETAIL.md](campaign/ITEM_DETAIL.md) -- The shared item detail
+- [MERGE_GATE.md](campaign/MERGE_GATE.md) -- The merge gate: one keeper, a queue, three lanes, a nightly from-iso
 - [MONSTER_BODY.md](campaign/MONSTER_BODY.md) -- Wide monster bodies in battle (FMB1, `ffmb`)
 - [MONSTER_FORMATION.md](campaign/MONSTER_FORMATION.md) -- Integrated monster Formation and Status (2026-11-14)
 - [MONSTER_KO.md](campaign/MONSTER_KO.md) -- Source-specific monster KO poses (2026-11-13)

@@ -62,21 +62,27 @@ test-j guard-j:
 	$(PY) ../tools/run_checks.py $(@:-j=)
 test-guard-j:                           # both suites, each check once
 	$(PY) ../tools/run_checks.py test guard
-# THE MERGE GATE (skill ti-commit, step 10): run on the merge result just before it is pushed
-# to main; any red stops the push. main went red unseen on 2026-12-15 (studio-test), two
-# merges calling it "already broken". The doc index, both suites, then the speed on the
-# packages the guard built. ~11 min (guard ~6, fluidity ~5). Beside them, when the merge
-# changes an extractor input against origin/main, golden-refresh (../tools/golden_refresh.sh:
-# from-iso in an empty worktree, ~12 min, golden.json re-recorded here; GOLDEN_REFRESH=1|0
-# forces or skips it). The pace is counted in emulated frames: the parallel run moves no number.
+# THE MERGE GATE (skill ti-commit, step 10; ../tools/ship_gate.py): run on the merge result
+# just before it is pushed to main; any red stops the push. main went red unseen on 2026-12-15
+# (studio-test), two merges calling it "already broken". Its lane comes from the diff against
+# GATE_BASE (../tools/gate_classify.py, unsure = full): light (docs, Studio web/servers, checks:
+# seconds), fast (content rips: inputs rebuilt, moved files against golden.json, the checks
+# the content reaches, 2-4 min warm), full (the doc index, inputs, both suites, fluidity: ~6 min
+# warm). GATE_LANE=full forces the full gate; a weaker lane than the diff needs is refused.
+# from-iso + golden in an empty tree runs nightly (tools/bin/fft-gate nightly), not here.
+# Merges normally go through the queue (tools/bin/fft-gate submit), which runs this target.
+GATE_BASE ?= origin/main
 ship-gate:
-	$(PY) ../tools/doc_index.py --check
-	@mkdir -p x/golden-refresh; \
-	sh ../tools/golden_refresh.sh --if-needed origin/main >x/golden-refresh/gate.log 2>&1 & g=$$!; \
-	red=0; { $(PY) ../tools/run_checks.py test guard && $(MAKE) fluidity-check; } || red=1; \
-	wait $$g || red=1; cat x/golden-refresh/gate.log; exit $$red
-	@if git diff --quiet -- ../manifest/golden.json; then echo "ship-gate: main may take it"; \
-	else echo "ship-gate: main may take it, once golden.json is committed on the merge"; fi
+	$(PY) ../tools/ship_gate.py --base $(GATE_BASE) --lane $(or $(GATE_LANE),auto)
+# The gate's lanes on real merges' file lists (<1 s, in `test`), and the queue keeper on a
+# scratch repository (batch, bisection, conflict, main moving: ~4 s, run on a change to
+# tools/bin/fft-gate; checks_outside.txt).
+.PHONY: gate-test gate-keeper-test
+gate-test:
+	$(PY) ../tools/test_fft_gate.py Classify
+test: gate-test
+gate-keeper-test:
+	$(PY) ../tools/test_fft_gate.py
 # Every data file linked where the battle checks run (theirs and the opening's).
 fxdata:
 	@mkdir -p x/qa/fxdata
@@ -441,7 +447,8 @@ battle-keys-test: probe-keep | fxdata
 test: battle-keys-test
 
 .PHONY: cam-dynamic-test
-# The dynamic camera (Settings, LDA_04): a hidden actor's action turns first, every action framed.
+# The dynamic camera (Settings, LDA_04): a hidden actor's action turns first, every action framed;
+# an AI move alone turns to its hidden unit's best view before the walk (33ec1740).
 cam-dynamic-test: probe-keep | fxdata
 	$(call probe_cc,keep,x/qa/cam-dynamic,check_cam_dynamic.c)
 	cd x/qa/fxdata && $(RUN_LOCK) ../cam-dynamic

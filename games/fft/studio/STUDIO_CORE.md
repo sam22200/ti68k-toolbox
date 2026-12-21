@@ -32,7 +32,7 @@ What is duplicated:
 - `now`/`event`/`decide`/`annotate` written per Studio.
 
 Every Studio `.py` is an extractor input in `tools/golden_refresh.sh`, so a server-only fix
-still triggers a reconstruction from the disc.
+still triggers a reconstruction from the disc (nightly since 2026-12-21, `campaign/MERGE_GATE.md`).
 
 ## Steps
 

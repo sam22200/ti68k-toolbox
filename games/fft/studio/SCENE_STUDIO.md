@@ -76,7 +76,8 @@ approved decisions: view, trim, frame, then beats) and a generator run by
 `make -C games/fft from-iso` reads it and writes the data file with the shared recipe
 (`tools/scene_picture.py` for the picture); `x/studio/scenes/SSS/rip/` is only the
 Studio's preview and measure. A shipped file that changes moves `manifest/golden.json`
-(`make golden-refresh`, run by the ship-gate). Today:
+(re-recorded by the merge gate for the files its build moves, from-iso nightly:
+`campaign/MERGE_GATE.md`). Today:
 
 | Scene | Shipped file | Reproduced from the ISO by | Reads the record? |
 |---|---|---|---|
