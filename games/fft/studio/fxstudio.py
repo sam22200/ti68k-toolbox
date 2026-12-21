@@ -912,12 +912,15 @@ def list_text(rows):
 
 def push_3ds(keys=None, host=None, log=print):
     """The list and the filmed effects to the console: studio/efx/list.txt, ID.fxc, ID.fxa,
-    ID.txt (the film's figures). Only what changed (studio/efx/index.txt of shas, tds.push_index)."""
+    ID.txt (the film's figures; its line 16 the ids most like it), all.txt (every effect of
+    the game, the share picker's list). Only what changed (studio/efx/index.txt of shas, tds.push_index)."""
     import tds
     import fxdecide
     host, token = tds.target(host)
     rows = fxdecide.enrich(catalogue())
-    files = {'list.txt': list_text(rows + fxdecide.forgotten_rows())}
+    import fxcatalog
+    files = {'list.txt': list_text(rows + fxdecide.forgotten_rows()),
+             'all.txt': fxcatalog.all_text(fxcatalog.game_effects(rows=rows))}
     for r in rows:
         if r['film'] and (not keys or r['id'] in keys) and r['duplicate_of'] is None:
             d = film_dir(r['id'])
@@ -930,7 +933,7 @@ def push_3ds(keys=None, host=None, log=print):
                     f['name'], f['variant'], f['bytes'], f['images'], f['fps_ti'], f['ps1_s'], f['ti_s'],
                     ' '.join(f['args']), f.get('ti_error') or '',
                     ' · '.join('%s %.2f' % (n['name'], n['score']) for n in r['near']))
-                    + fxdecide.console_lines(r)).encode()
+                    + fxdecide.console_lines(r) + ' '.join(fxcatalog.similar(r['id'], rows)) + '\n').encode()
     sent = tds.push_index('studio/efx', files, host, token)[1]
     log('3DS %s: %d files, %d bytes sent' % (host, len(files), sent))
     return sent

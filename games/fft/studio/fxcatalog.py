@@ -195,3 +195,48 @@ def summary(effects):
         s['n'] += 1
         s['user'] += x['category_by'] == 'user'
     return out
+
+
+def similar(eid, rows=None, top=18):
+    """The effects most like EID, best first: the unplanned ones whose coverage names its bank
+    (coverage.json, the decoded likeness) and the planned ones measured near it."""
+    import json
+    rows = rows if rows is not None else F.catalogue()
+    scored = {}
+    p = F.OUT / 'coverage.json'
+    if p.exists():
+        for x in json.loads(p.read_text())['effects']:
+            for s in x['suggest']:
+                if s['id'] == eid:
+                    scored[x['id']] = max(scored.get(x['id'], 0), s['score'])
+                elif x['id'] == eid:
+                    scored[s['id']] = max(scored.get(s['id'], 0), s['score'])
+    r = next((r for r in rows if r['id'] == eid), None)
+    for n in (r or {}).get('near') or []:
+        scored[n['id']] = max(scored.get(n['id'], 0), n['score'])
+    scored.pop(eid, None)
+    return [k for k, _ in sorted(scored.items(), key=lambda kv: -kv[1])][:top]
+
+
+def all_text(effects):
+    """studio/efx/all.txt for the console's share picker, one effect a line, TAB-separated:
+    id, name (its first ability), category key, category label, jobs (comma), family,
+    planned (1/0), TI light (g/o/r, '-')."""
+    lab = labels()
+    out = []
+    for x in effects:
+        out.append('\t'.join([x['id'], x['abilities'][0][:30], x['category'], lab[x['category']],
+                              ', '.join(x['jobs'])[:60], x['family'][:30], '1' if x['planned'] else '0',
+                              (x.get('light') or {}).get('color', '-')[0]]))
+    return ('\n'.join(out) + '\n').encode('utf-8')
+
+
+def share_pick(eid, other, by='user', t=None, rows=None):
+    """The user picked OTHER in EID's share list: which effect plays which bank. A planned
+    effect keeps its own bank and lends it (Fire 2 picks Fire: Fire is played by Fire 2's
+    bank); otherwise EID is the one played by OTHER's. Returns (played, bank)."""
+    rows = rows if rows is not None else F.catalogue()
+    planned = {r['id'] for r in rows if r.get('effect') is not None}
+    played, bank = (other, eid) if eid in planned and other not in planned else (eid, other)
+    D.decide(played, 'share', by, share_with=bank)
+    return played, bank
