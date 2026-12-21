@@ -138,7 +138,8 @@ async function renderFamilies(G) {
   for (const x of G.effects) if (x.ai) (fam[x.ai.family] ||= []).push(x);
   const none = G.effects.filter(x => !x.ai);
   const th = id => `<div class="thumb" style="background-image:url('api/effects/${id}/thumb.png')"></div>`;
-  const order = Object.entries(fam).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  const blind = id => id == 'nothing-visible';   // nothing decoded to look at: last, not first
+  const order = Object.entries(fam).sort((a, b) => blind(a[0]) - blind(b[0]) || b[1].length - a[1].length || a[0].localeCompare(b[0]));
   $('#list').innerHTML = `<div class="row"><select id="catmode"><option value="ai" selected>par famille (Claude a regardé chaque effet)</option><option value="rule">par catégorie (règles)</option></select></div>
     <div class="sub">${order.length} familles proposées par Claude sur ${G.effects.length - none.length} effets regardés : les effets d'une famille se ressemblent assez
     pour partager une banque ; le chef de file (en tête) joue pour les autres. « Valider » garde la proposition, « Corriger » change la famille ou la phrase.</div>`
