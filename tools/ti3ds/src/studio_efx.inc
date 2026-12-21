@@ -156,11 +156,13 @@ static int efx_load(int i)
 }
 
 /* the clock: each side's frame now; the loop is the longer film plus a 0.8 s hold */
+static unsigned long long efx_held;                       /* while a report is open: the clock's time, frozen */
+static int efx_frozen;
 static void efx_frames(int *ps, int *ti)
 {
     unsigned long long span_ps = (unsigned long long)efx_ps.n * efx_ps.ms, span_ti = (unsigned long long)efx_ti.n * efx_ti.ms;
     unsigned long long span = (span_ps > span_ti ? span_ps : span_ti) + 800;
-    unsigned long long t = (osGetTime() - efx_t0) / (efx_slow ? 4 : 1) % span;
+    unsigned long long t = (efx_frozen ? efx_held : osGetTime() - efx_t0) / (efx_slow ? 4 : 1) % span;
     *ps = efx_ps.n ? (int)(t / efx_ps.ms < (unsigned)efx_ps.n ? t / efx_ps.ms : (unsigned)efx_ps.n - 1) : 0;
     *ti = efx_ti.n ? (int)(t / efx_ti.ms < (unsigned)efx_ti.n ? t / efx_ti.ms : (unsigned)efx_ti.n - 1) : 0;
 }
@@ -392,6 +394,67 @@ static void efx_pick_group(int dir)
     efx_psel = i;
 }
 
+/* ---- the shared reporter (studio_rep.inc, point 3): a note typed or dictated, on the whole
+   picture, a point or a zone of the PS1 or the TI; fxtds applies it (key = "effect") ---- */
+static const char *const efx_rep_kinds[] = { "mal cadré", "trop petit", "trop grand", "illisible", "durée / rythme",
+                                             "il manque un élément", "partage à revoir", "autre" };
+static const char *const efx_rep_ids[] = { "framing", "small", "big", "unreadable", "timing", "missing", "sharing",
+                                           "other" };   /* reports.KINDS['effects'] */
+
+/* PS1 256x240 at 5/6 (213x200), TI 160x100 at x2 (320x200), above the bar */
+static int efx_rep_draw(int side, int *x0, int *y0, int *w, int *h, int *num, int *den)
+{
+    int ps, ti, x, y;
+    efx_frames(&ps, &ti);
+    if (side == 0) {
+        const u8 *fr;
+        if (!efx_ps.fr) return 0;
+        fr = efx_ps.fr + (size_t)ps * efx_ps.w * efx_ps.h;
+        *w = efx_ps.w; *h = efx_ps.h; *num = 5; *den = 6;
+        *x0 = (BOT_W - *w * 5 / 6) / 2; *y0 = 0;
+        for (y = 0; y < *h * 5 / 6 && y < REP_BAR; y++)
+            for (x = 0; x < *w * 5 / 6; x++) *at(*x0 + x, y) = efx_ps.pal[fr[(y * 6 / 5) * efx_ps.w + x * 6 / 5]];
+        return 1;
+    }
+    if (!efx_ti.fr || !efx_ti.n) return 0;
+    *w = FX_W; *h = FX_H; *num = 2; *den = 1; *x0 = 0; *y0 = 1;
+    st_fx_blit(&efx_ti, ti, 0, 0, FX_W, FX_H, 0, 1, 2);
+    return 1;
+}
+
+static void efx_rep_context(FILE *f)
+{
+    int ps, ti;
+    efx_frames(&ps, &ti);
+    fprintf(f, ", \"frame_ps\": %d, \"frame_ti\": %d", ps, ti);
+}
+
+static void efx_rep_sent(const char *text_, const char *kind)
+{
+    (void)text_; (void)kind;
+    efx_rows[efx_sel].open++;
+    efx_sent++;
+}
+
+static void efx_rep_freeze(int on)
+{
+    if (on && !efx_frozen) efx_held = osGetTime() - efx_t0;
+    if (!on && efx_frozen) efx_t0 = osGetTime() - efx_held;
+    efx_frozen = on;
+    efx_dirty_top = 1;
+}
+
+static RepMode efx_rep = { EFX_DIR "/out", "", { "PS1", "TI" }, efx_rep_draw, efx_rep_context, efx_rep_kinds,
+                           efx_rep_ids, 8, efx_rep_sent, efx_rep_freeze };
+
+static void efx_report(void)
+{
+    snprintf(efx_rep.subject, sizeof efx_rep.subject, "\"studio\": \"effects\", \"effect\": \"%s\"", efx_rows[efx_sel].id);
+    efx_menu = 0;                              /* closing the report comes back to the detail */
+    rep_open(&efx_rep, 1);
+    efx_dirty_top = 1;
+}
+
 #define EFX_MENU_N 5
 /* the effect to share with, from ID.txt's last line "EID|name" */
 static void efx_share_target(char *id, size_t ni, char *name, size_t nn)
@@ -413,15 +476,13 @@ static void efx_menu_label(int k, char *t, size_t n)
             break;
     case 2: snprintf(t, n, "Abandonner cet effet"); break;
     case 3: snprintf(t, n, "Valider la proposition de Claude"); break;
-    default: snprintf(t, n, "Écrire une note"); break;
+    default: snprintf(t, n, "Note : dictée ou écrite, sur l'image"); break;
     }
 }
 
 static void efx_menu_apply(void)
 {
     EfxRow *r = &efx_rows[efx_sel];
-    char sid[24], sname[64], t[300] = "";
-    efx_share_target(sid, sizeof sid, sname, sizeof sname);
     switch (efx_msel) {
     case 0: if (!efx_out("verdict", "keep", NULL, NULL)) { snprintf(r->verdict, sizeof r->verdict, "garder"); say("Garder : écrit, le PC le relève"); } break;
     case 1: efx_pick_open(); return;
@@ -430,9 +491,7 @@ static void efx_menu_apply(void)
               if (!plus) { say("Aucune proposition de Claude à valider"); return; }
               if (!efx_out("approve", NULL, NULL, NULL)) { *plus = 0; say("Proposition validée, le PC la relève"); } }
             break;
-    default: edit_field(t, sizeof t, "Ta note sur cet effet", 1);
-             if (t[0] && !efx_out("note", NULL, NULL, t)) say("Note écrite, le PC la relève");
-             break;
+    default: efx_report(); return;
     }
     efx_menu = 0; efx_dirty_top = 1; bot_dirty = 1;
 }
@@ -597,6 +656,7 @@ static void efx_draw_bottom(void)
 {
     int i, ps, ti;
     char t[80];
+    if (rep_active()) { rep_draw(); return; }
     if (efx_page == 1 && efx_menu && efx_pick) { efx_pick_draw(); return; }
     if (efx_page == 1 && efx_menu) {
         snprintf(t, sizeof t, "Décision · %s", efx_rows[efx_sel].name);
@@ -670,6 +730,7 @@ static void efx_keys(u32 down, u32 held)
     if (efx_page == 0 && !efx_menu && ud && !(down & ud)) {
         if (++rep_frames > 20 && !(rep_frames & 1)) down |= ud;
     } else if (!ud) rep_frames = 0;
+    if (rep_active()) { rep_keys(down, held); if (!rep_active()) { efx_dirty_top = 1; bot_dirty = 1; } return; }
     if (efx_page == 1 && efx_menu && efx_pick) {
         if (ud && !(down & ud)) { if (++rep_frames > 20 && !(rep_frames & 1)) down |= ud; } else if (!ud) rep_frames = 0;
         if (down & KEY_B) efx_pick = 0;
@@ -716,6 +777,7 @@ static void efx_keys(u32 down, u32 held)
 static void efx_touch(int x, int y, int down_edge)
 {
     int i;
+    if (rep_active()) { rep_touch(x, y, down_edge); return; }   /* a stroke needs the drag too */
     if (!down_edge) return;
     if (efx_page == 1 && efx_menu && efx_pick) {   /* the picker: a row chooses, the chosen one shares */
         if (y >= EFX_LIST_Y && y < EFX_LIST_Y + EFX_ROWS * EFX_ROW_H) {

@@ -41,9 +41,13 @@ def pull(host=None):
             elif t == 'approve':
                 D.approve(key)
                 done.append('%s approved' % key)
+            elif t == 'note' and 'side' in o:              # the shared reporter: checked, normalised
+                import reports
+                rp = reports.read(o, 'effects', subject=('studio', 'effect', 'key'))
+                extra = {k: rp[k] for k in ('kind', 'side', 'x', 'y', 'region', 'context') if rp[k] not in (None, {})}
+                done.append('%s note #%d' % (key, D.annotate(key, rp['text'], extra=extra)))
             elif t == 'note':
-                extra = {k: o.get(k) for k in ('kind', 'side', 'x', 'y', 'region', 'context') if k in o} or None
-                done.append('%s note #%d' % (key, D.annotate(key, o.get('text') or '', extra=extra)))
+                done.append('%s note #%d' % (key, D.annotate(key, o.get('text') or '')))
             else:
                 raise ValueError('unknown type %r' % t)
         except Exception as x:                         # kept on the console, said here
