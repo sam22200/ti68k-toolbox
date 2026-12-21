@@ -28,6 +28,9 @@ E3, decisions (records in games/fft/manifest/effects/, choices only):
   fft-effects sync [--host IP:PORT] [--once]   the console's verdicts and notes in, the list out
 fft-effects images [ID ...]               the kept images' map (ID.img) of filmed effects: the TI
                                           side filmed again, frames unchanged (all when no ID)
+fft-effects layers [ID ...]               each emitter rendered alone (EID/layers: the console's
+                                          « Couches », sheet.png to name them); all bank effects
+fft-effects layer ID INST "TITRE" [--core|--light] [--by user]   a layer's title (and core)
 fft-effects asks [--all] [--done ID N]   the clients' « Rendus par Claude » waiting (point 7)
 fft-effects claude-variants ID NAME=ARGS[@POOL] ...   Claude's answer: three exports recorded,
                                           filmed three at once (settings already filmed served
@@ -114,6 +117,16 @@ def main():
     s = sub.add_parser('images')
     s.add_argument('ids', nargs='*')
     s.add_argument('--workers', type=int, default=3)
+    s = sub.add_parser('layers')
+    s.add_argument('ids', nargs='*')
+    s.add_argument('--workers', type=int, default=3)
+    s = sub.add_parser('layer')
+    s.add_argument('id')
+    s.add_argument('inst')
+    s.add_argument('title')
+    s.add_argument('--core', dest='core', action='store_const', const=True, default=None)
+    s.add_argument('--light', dest='core', action='store_const', const=False)
+    s.add_argument('--by', default='claude')
     s = sub.add_parser('asks')
     s.add_argument('--all', action='store_true')
     s.add_argument('--done', nargs=2, metavar=('ID', 'N'))
@@ -222,6 +235,25 @@ def main():
         with ThreadPoolExecutor(max(1, min(3, a.workers))) as ex:
             for line in ex.map(one, ids):
                 print(line, flush=True)
+    elif a.cmd == 'layers':
+        from concurrent.futures import ThreadPoolExecutor
+        import fxlayers
+        rows = F.catalogue()
+        ids = a.ids or [r['id'] for r in rows if r['film'] and r['film'].get('ti_frames')
+                        and (r['shipped'] or {}).get('kind') != 'native']
+
+        def one(k):
+            try:
+                m = fxlayers.build(k, rows, log=lambda m: None)
+                return '%s : %d couches, %d images' % (k, len(m['layers']), m['frames'])
+            except (Exception, SystemExit) as e:
+                return '%s ECHEC %s' % (k, str(e).strip().splitlines()[-1][:120] if str(e).strip() else type(e).__name__)
+        with ThreadPoolExecutor(max(1, min(3, a.workers))) as ex:
+            for line in ex.map(one, ids):
+                print(line, flush=True)
+    elif a.cmd == 'layer':
+        import fxlayers
+        print(fxlayers.set_title(a.id, a.inst, a.title, by=a.by, core=a.core))
     elif a.cmd == 'asks':
         if a.done:
             print('%d closed' % D.ask_done(a.done[0], ident=int(a.done[1])))

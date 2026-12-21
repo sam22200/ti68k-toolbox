@@ -402,6 +402,60 @@ def test_kept_images():
         F.OUT, F._ti, F.catalogue = keep
 
 
+def test_layers():
+    """Point a: the layers' console files (ID.lay's calibrated line, a cropped FXA1 a layer),
+    the record's titles and core, the « Couches » variant (--keep replaced)."""
+    import json
+    import tempfile
+    import numpy as np
+    import fxdecide as D
+    import fxlayers as L
+    import fxstudio as F
+    import fxtiles
+    _sandbox()
+    assert L.with_keep(['--keep', '0,1', '--scale', '0.55'], ['2', 'mesh']) == ['--keep', '2,mesh', '--scale', '0.55']
+    assert L.keep_of(['--fit', '9']) is None and L.keep_of(['--keep', '4,5']) == ['4', '5']
+    a = np.zeros((3, 100, 160), np.uint8)
+    a[1, 40:44, 70:72] = 2
+    b = np.zeros((3, 100, 160), np.uint8)
+    b[2, 50:52, 90:91] = 1
+    # one image of 4 rows 2 px wide (x 70-71): its rim's two rows span one byte, its own
+    # four rows two (x 69-72): 8 + 2 x (2 + 3) + 4 x (2 + 6)
+    assert L.estimate_raw({'0': a}, ['0']) == 8 + 2 * 5 + 4 * 8
+    keep = F.OUT, F.catalogue
+    F.OUT = Path(tempfile.mkdtemp(prefix='fxlay-'))
+    r = dict(id='E017', effect=17, ability=17, shipped=dict(kind='bank', args=['--keep', '0', '--scale', '0.55'], pool='fx'))
+    F.catalogue = lambda: [r]
+    seen = []
+    keep_film = D.film_variant
+    D.film_variant = lambda eid, name, log=print: seen.append((eid, name))
+    try:
+        d = L.layers_dir('E017')
+        d.mkdir(parents=True)
+        np.savez_compressed(d / 'layers.npz', L0=a, L1=b)
+        (d / 'layers.json').write_text(json.dumps(dict(effect=17, frames=3, keep='0', layers=[
+            dict(inst='0', draws=9, pixels=8, frames=1), dict(inst='1', draws=2, pixels=2, frames=1)])))
+        (d / 'sizes.json').write_text(json.dumps(dict(source=3, ticks=6, archive=40, packed=True,
+                                                      images=[dict(src=1, raw=46)], parts=[1])))
+        L.set_title('E017', '1', 'étincelles', core=True)
+        f = L.console_files('E017', r)
+        lines = f['E017.lay'].decode().splitlines()
+        head = lines[0].split()
+        assert head[:7] == ['2', '3', '6', '40', '46', '1', '12512'], head
+        assert (int(head[7]), int(head[8])) == (68, 39) and int(head[9]) == round(1000 * 46 * 3 / 50), head
+        assert lines[1] == '0|0|couche 0' and lines[2] == '1|1|étincelles', lines   # Claude's core first
+        fr, _ = fxtiles.decode(f['E017_L0.fxa'])
+        assert len(fr) == 3 and fr[1][40 - 39, 70 - 68] == 2 and fr[1].shape[1] % 4 == 0
+        assert D.load('E017')['layers']['1'] == dict(D.load('E017')['layers']['1'], title='étincelles', by='claude', core=True)
+        assert L.kept_variant('E017', '0,1') == 'couches-0.1' and seen == [('E017', 'couches-0.1')]
+        v = D.load('E017')['variants']['couches-0.1']
+        assert v['args'] == ['--keep', '0,1', '--scale', '0.55'] and v['pool'] == 'fx' and v['by'] == 'user', v
+        assert [w['inst'] for w in L.web_rows('E017')] == ['0', '1'] and L.web_rows('E017')[1]['core']
+    finally:
+        F.OUT, F.catalogue = keep
+        D.film_variant = keep_film
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):
