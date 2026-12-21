@@ -59,10 +59,11 @@ reduced, the PS1 picture; a tap pins a point, a stroke outlines a zone; its kind
 mauvaise pose, mauvais sprite, mauvais moment, texte, cadrage, autre -- then ✎ or the micro;
 the PC reads it with `studio/reports.py` into the note's `report`: kind, x, y, region),
 Y the scene's page: its map decisions (A approves, X refuses a proposal; approving a
-default makes it the user's), the dialogues' staging (left/right, then A) and the notes with Claude's replies. What the console writes
+default makes it the user's), the dialogues' staging (left/right, then A) and the notes with Claude's replies; Y there
+opens the « Recadrage » page (see "The default crop of the scene maps"). What the console writes
 (the Studios' one outbox, studio/out/, "studio": "scenes") becomes the user's own in the record, as on the web page; `sync-3ds`
 pushes the record again so the console shows the replies. Claude's QA without the command
-grid: `POST /studio?act=scn&scene=S&do=line+|line-|play|page|note:TEXT|report|report:TEXT|approve:KEY|reject:KEY`
+grid: `POST /studio?act=scn&scene=S&do=line+|line-|play|page|note:TEXT|report|report:TEXT|approve:KEY|reject:KEY|crop|crop:K:D|crop-save|crop-reset`
 (Azahar, a test gateway). On the console: the « Studios » command, then « Scènes ».
 
 Records `manifest/scenes/SSS.json` (`FFT_STUDIO_SCENE_1`, not committed while the scene is
@@ -198,6 +199,20 @@ A map is an interior when most of its actors are hidden from the camera in the u
 view (one probe a unit, 10 rows above its tile); that probe missed five interiors
 (maps 94, 14, 8, 95, 18) and wrongly cut one exterior (115), classed by hand. Before/after
 sheets: `x/studio/scenes/recadrage/`.
+The user found the first proposals' cut walls leaving their flat tops, beams, sills and
+upper floors floating in mid-air (Lesalia, Lionel, Bethla, Yardow, Zeltennia, the windmill):
+a trim with `caps` (every default and console crop) also drops, on the cut rows, whatever
+stands more than one unit above its tile's lowest polygon (`extract.trimmed`); the shipped
+chapel's trim has none and its picture is unchanged, byte for byte.
+`studio/scenecrop.py` keeps that rule (`measure`: the actors, how many are hidden, inside or
+out, the crop it proposes; `FORCED` the maps classed by hand) for the console's « Recadrage »
+page (2026-12-21): Y on a scene's page opens it, the source colours around the frame on top
+(actors ringed, the frame outlined, those measures in words) and the TI window below.
+Left/right picks a setting (cut, walls left and right, height, frame x and y), up/down
+changes it; half a second after the last press the console asks the PC for a preview
+(`"type": "crop"`), which the next pull renders and pushes at once (`S.crop.fxc`, `.fxa`,
+`.txt`, 0.2 to 4 s a render). A records trim and frame together as the user's
+(`"type": "set"`), X goes back to the crop proposed or in force.
 
 Since M2c the TI side of the map step is the scene picture itself, not the battle look: the
 shipped chapel's recipe (`tools/scene_picture.py`), the source camera, four greys at the
