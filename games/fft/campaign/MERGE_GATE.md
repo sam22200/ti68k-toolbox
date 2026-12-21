@@ -57,7 +57,9 @@ tools/bin/fft-gate cancel BRANCH
 tools/bin/fft-gate replay MERGE               # a past merge gated again in the keeper's tree, never pushed
 ```
 
-The keeper runs under `systemd-run --user -p MemoryMax=12G` (`fft-gate-keeper-*` units), logs
+The keeper runs under `systemd-run --user -p MemoryMax=12G` (`fft-gate-keeper-*` units) from a
+stable copy, `~/workspace/.fft-gate/bin/` (fft-gate and the gate tools, refreshed by every
+`submit` and `install-nightly`): never from its own tree, which it resets to main + a batch. Logs
 in `~/workspace/.fft-gate/log/`, one line per gate in `batches.jsonl`, a status per branch in
 `status/BRANCH.json`: `queued running merged red conflict refused cancelled`. A `conflict`
 branch is merged with origin/main on its own branch, pushed and submitted again.
