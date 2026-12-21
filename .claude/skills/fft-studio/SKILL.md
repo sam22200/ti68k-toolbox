@@ -62,7 +62,8 @@ while it waits is one); the clients show « ⏳ demandée à Claude » / « ● 
 
 ```sh
 fft-studio asks --watch     # under Monitor (timeout max, re-armed): a line per new request,
-                            # maps, scenes (`ASK scènes 003 …`) and sprites (`ASK sprites ramza …`)
+                            # maps, scenes (`ASK scènes 003 …`), sprites (`ASK sprites ramza …`)
+                            # and effects (`ASK effets E019 …`: fft-effects claude-variants)
 fft-studio asks [--all]     # what waits; --done MAP ID closes one by hand
 ```
 

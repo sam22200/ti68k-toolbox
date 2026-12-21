@@ -286,24 +286,22 @@ its experience comes first. Order approved: 1+2, 6, 5, 3, 4; 7 planned after 5.
 4. Effects ripped as code (Holy, Meteor, Holy Explosion) now have their TI film: the
    carrier already played an `@N` entry (effect_review `--prim`), only the Studio refused
    it. No carrier change. Their variants stay out (a program is not a bank).
-7. **Several Claude renders on one click** (planned, not built): a button asks Claude for
-   TI variants of an effect, shown side by side as the map Studio's "Looks par Claude".
-   - The ask goes through `asks` and the open Claude session answers it: no API credit.
-     Per click one short turn (the effect's sheet: size, fps, light, the variants already
-     made; three argument sets chosen: pool, frames kept, animation step, colours), a few
-     thousand tokens.
-   - PC time: a variant is a bank export with other arguments and a TI film under
-     ti-cycles; the PS1 film is the effect's own, never filmed again. ~20 s each (the UI's
-     figure; the last batch took 37 s an effect for PS1 and TI). **Three variants a click**:
-     ~1 min in series, ~25 s on the three bounded workers, little memory (ti-cycles, not
-     effect_anim). The 4-minute render ceiling applies; a failure is remembered.
-   - One open ask per effect: a second click while it runs adds nothing.
-   - Cache: a variant is keyed by a hash of its settings (effect, arguments, pool, the
-     exporter's version). A variant whose `variants/NAME/meta.json` holds the same hash is
-     served again, not filmed; the ask carries the hashes already made, so Claude proposes
-     new settings only. A new exporter changes the hash: everything is filmed again.
-   - Shown side by side with their lights, on the web and the 3DS; "Retenir" records the
-     `variant` verdict E3 already has.
+7. **Several Claude renders on one click** (built 2026-12-21): web « 🤖 Rendus par Claude »
+   (« ↻ Nouveaux rendus » once Claude made some) in the decision panel, 3DS decision
+   « Rendus par Claude (3 variantes) » (outbox `{"type": "ask"}`). The request lands in the
+   record's `asks` (`fxdecide.ask`, the studio core's `ask_add`: the same one twice while it
+   waits is one); no API credit: the open session sees it in `fft-studio asks --watch`
+   (`ASK effets E019 #1 …`) or `fft-effects asks`, picks three export settings from the
+   effect's light, size and fps, and answers `fft-effects claude-variants E019
+   "petit=--scale 0.6" "court=--keep 0,2" "gain=--scale 0.8@gain"`: recorded by Claude,
+   filmed three at once (~25 s), the request closed.
+   - Cache: a variant's `meta.json` keeps `hash` (`fxdecide.settings_hash`: the effect, its
+     arguments, the pool's numbers, effect_export.py and effect_review.py); settings already
+     filmed for that effect are copied, not filmed again. A new exporter films again.
+   - Shown side by side with their lights (web: the Variantes row, 🤖 on Claude's; 3DS: in
+     the decision panel ◀▶/L/R swaps the TI film for a variant, its light and figures on the
+     top screen, the first entry then reads « Retenir la variante X »). The console gets
+     ID.txt's line 17 (`name|light|bytes|fps;…`, the last four) and `ID~NAME.fxa`.
 
 ## How to run it
 
@@ -319,6 +317,8 @@ fft-effects notes | reply E025 1 "texte" | decide E025 share --share E023 --note
 fft-effects variant E025 petit -- --scale 0.45    # recorded, exported, filmed on the TI side
 fft-effects coverage [--refresh]   # unplanned effects -> the planned banks that could play them
 fft-effects cycles E025            # E4: ti-cycles per frame of the cast on the battle carrier
+fft-effects asks [--all]           # « Rendus par Claude » waiting (also in fft-studio asks)
+fft-effects claude-variants E019 "petit=--scale 0.6" ...   # Claude's answer: three renders
 fft-effects ship E025              # E5: what an approved verdict would write (dry run)
 fft-effects sync [--once]          # the console's verdicts and notes in, the list out
 ```

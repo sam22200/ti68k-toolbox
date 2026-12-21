@@ -163,23 +163,54 @@ def add_variant(eid, name, args, pool='fx', by='claude'):
     return rec['variants'][name]
 
 
+def settings_hash(eid, args, pool):
+    """A variant's key: the effect, its export arguments, its pool's numbers and the
+    exporter's version (effect_export.py and effect_review.py): equal keys film equal frames."""
+    import hashlib
+    tools = F.FFT / 'tools'
+    ver = hashlib.sha1(b''.join((tools / n).read_bytes() for n in ('effect_export.py', 'effect_review.py'))).hexdigest()
+    pool = json.loads(F.SHIPPED.read_text())['pools'].get(pool, pool)
+    return hashlib.sha1(json.dumps([eid, list(args), pool, ver]).encode()).hexdigest()[:16]
+
+
+def _filmed_with(eid, h):
+    """A variant of eid already filmed with these settings (its dir), or None."""
+    root = F.film_dir(eid) / 'variants'
+    for mp in sorted(root.glob('*/meta.json')) if root.exists() else ():
+        if json.loads(mp.read_text()).get('hash') == h and (mp.parent / 'ti.fxa').exists():
+            return mp.parent
+    return None
+
+
 def film_variant(eid, name, rows=None, log=print):
     """The TI side of one variant on the same battle carrier as the effect's film: its frames,
-    meta.json, the console's ti.fxa and a GIF for the web. The PS1 side is the effect's own."""
+    meta.json, the console's ti.fxa and a GIF for the web. The PS1 side is the effect's own.
+    Settings already filmed (settings_hash, any variant of the effect) are served again."""
     import fxtiles
+    import shutil
     rec = load(eid)
     v = rec['variants'][name]
+    d = variant_dir(eid, name)
+    h = settings_hash(eid, v['args'], v['pool'])
+    same = _filmed_with(eid, h)
+    if same:
+        if same != d:
+            shutil.rmtree(d, ignore_errors=True)
+            shutil.copytree(same, d)
+            m = json.loads((d / 'meta.json').read_text())
+            m['name'] = name
+            (d / 'meta.json').write_text(json.dumps(m, indent=1))
+        log('%s variante %s : déjà filmée (%s), servie sans refilmer' % (eid, name, same.name))
+        return json.loads((d / 'meta.json').read_text())
     rows = rows or F.catalogue()
     r = next(x for x in rows if x['id'] == eid)
-    d = variant_dir(eid, name)
     ti, meta = F._ti(r, log, args=v['args'], pool=v['pool'], variant=name)
-    import shutil
     shutil.rmtree(d, ignore_errors=True)
     (d / 'ti').mkdir(parents=True)
     for i, im in enumerate(ti):
         im.save(d / 'ti' / ('t%03d.png' % i))
     ticks, images = meta['ticks'], meta['images']
-    meta.update(name=name, pool=v['pool'], ti_frames=len(ti), ti_s=round(len(ti) / F.TI_FPS, 2),
+    meta.update(name=name, pool=v['pool'], hash=h, ti_frames=len(ti), ti_s=round(len(ti) / F.TI_FPS, 2),
                 fps_ti=round(30.0 * images / ticks, 1) if ticks else 0)
     (d / 'meta.json').write_text(json.dumps(meta, indent=1))
     if ti:
@@ -200,13 +231,63 @@ def variants(eid):
     if f:
         out.append(dict(name='normale' if f.get('variant', '').startswith('candidat') else f.get('variant', 'normale'),
                         args=f.get('args', []), bytes=f.get('bytes'), images=f.get('images'),
-                        fps_ti=f.get('fps_ti'), ti_s=f.get('ti_s'), filmed=True, own=True))
+                        fps_ti=f.get('fps_ti'), ti_s=f.get('ti_s'), filmed=True, own=True, light=F.light(f)))
     for name, v in load(eid)['variants'].items():
         mp = variant_dir(eid, name) / 'meta.json'
         m = json.loads(mp.read_text()) if mp.exists() else {}
         out.append(dict(name=name, args=v['args'], pool=v['pool'], by=v['by'], bytes=m.get('bytes'),
                         images=m.get('images'), fps_ti=m.get('fps_ti'), ti_s=m.get('ti_s'),
-                        filmed=bool(m), own=False, cycles=m.get('cycles')))
+                        filmed=bool(m), own=False, cycles=m.get('cycles'), light=F.light(m) if m else None))
+    return out
+
+
+# --------------------------------------------------------------------------- requests to Claude
+
+def ask(eid, what='variants', by='user'):
+    """A client's request to the open Claude session (point 7: « Rendus par Claude »), in the
+    record's `asks` (core.ask_add: the same one twice while it waits is one). No API call:
+    `fft-studio asks --watch` shows it, Claude answers with `fft-effects claude-variants`."""
+    import core
+    rec = load(eid)
+    x, added = core.ask_add(rec.setdefault('asks', []), what, None, by)
+    if added:
+        save(rec)
+    return x
+
+
+def ask_done(eid, what=None, ident=None, by='claude'):
+    import core
+    rec = load(eid)
+    n = core.ask_close(rec.get('asks', []), what, None, ident, by)
+    if n:
+        save(rec)
+    return n
+
+
+def asks(pending=True):
+    """[(eid, ask)] over the effect records, oldest first."""
+    out = [(rec['id'], x) for rec in all_records().values() for x in rec.get('asks', [])
+           if not pending or x['state'] == 'pending']
+    return sorted(out, key=lambda r: r[1]['at'])
+
+
+def claude_variants(eid, sets, workers=3, log=print):
+    """Claude's answer to a « Rendus par Claude »: sets [(name, args, pool)], recorded by
+    Claude and filmed at most `workers` at once (settings already filmed are served again),
+    then the request closed. Returns {name: meta or the error}."""
+    from concurrent.futures import ThreadPoolExecutor
+    for name, args, pool in sets:
+        add_variant(eid, name, args, pool, by='claude')
+    rows = F.catalogue()
+
+    def one(name):
+        try:
+            return name, film_variant(eid, name, rows, log)
+        except (Exception, SystemExit) as e:
+            return name, dict(error=str(e).strip().splitlines()[-1][:200] if str(e).strip() else type(e).__name__)
+    with ThreadPoolExecutor(max(1, min(workers, len(sets)))) as ex:
+        out = dict(ex.map(one, [s[0] for s in sets]))
+    ask_done(eid, 'variants')
     return out
 
 
@@ -347,6 +428,20 @@ def detail(eid):
     return dict(record=load(eid), variants=variants(eid), cycles=fxcycles.state(eid),
                 covers=[dict(id=i, name=n, score=s) for i, n, s in covers().get(eid, [])],
                 covered_by=me['suggest'] if me else None, ship=ship)
+
+
+def console_variants(eid, top=4):
+    """The console's view of the variants: ID.txt's line 17 "name|light|bytes|fps;..." (the
+    filmed ones, at most `top`, the last made first) and their films {name: ti.fxa bytes}."""
+    vs = [v for v in variants(eid) if not v['own'] and v['filmed']][::-1][:top]
+    line = ';'.join('%s|%s|%d|%.1f' % (re.sub(r'[^\w.-]+', '_', v['name']), (v['light'] or {}).get('color', '-')[0],
+                                       v['bytes'] or 0, v['fps_ti'] or 0) for v in vs)
+    films = {}
+    for v in vs:
+        f = variant_dir(eid, v['name']) / 'ti.fxa'
+        if f.exists():
+            films[re.sub(r'[^\w.-]+', '_', v['name'])] = f.read_bytes()
+    return line, films
 
 
 def console_lines(r):

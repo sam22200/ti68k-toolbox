@@ -942,7 +942,8 @@ def list_text(rows):
 
 def push_3ds(keys=None, host=None, log=print):
     """The list and the filmed effects to the console: studio/efx/list.txt, ID.fxc, ID.fxa,
-    ID.txt (the film's figures; its line 16 the ids most like it), all.txt (every effect of
+    ID.txt (the film's figures; its line 16 the ids most like it, 17 the variants, whose films
+    are ID~NAME.fxa), all.txt (every effect of
     the game, the share picker's list). Only what changed (studio/efx/index.txt of shas, tds.push_index)."""
     import tds
     import fxdecide
@@ -956,6 +957,9 @@ def push_3ds(keys=None, host=None, log=print):
             d = film_dir(r['id'])
             if (d / 'ps1.fxc').exists():
                 f = r['film']
+                vline, vfilms = fxdecide.console_variants(r['id'])
+                for name, b in vfilms.items():               # ID~NAME.fxa, a variant's TI film
+                    files['%s~%s.fxa' % (r['id'], name)] = b
                 files[r['id'] + '.fxc'] = (d / 'ps1.fxc').read_bytes()
                 if (d / 'ti.fxa').exists():
                     files[r['id'] + '.fxa'] = (d / 'ti.fxa').read_bytes()
@@ -963,7 +967,8 @@ def push_3ds(keys=None, host=None, log=print):
                     f['name'], f['variant'], f['bytes'], f['images'], f['fps_ti'], f['ps1_s'], f['ti_s'],
                     ' '.join(f['args']), f.get('ti_error') or '',
                     ' · '.join('%s %.2f' % (n['name'], n['score']) for n in r['near']))
-                    + fxdecide.console_lines(r) + ' '.join(fxcatalog.similar(r['id'], rows)) + '\n').encode()
+                    + fxdecide.console_lines(r) + ' '.join(fxcatalog.similar(r['id'], rows)) + '\n'
+                    + vline + '\n').encode()
     sent = tds.push_index('studio/efx', files, host, token)[1]
     log('3DS %s: %d files, %d bytes sent' % (host, len(files), sent))
     return sent

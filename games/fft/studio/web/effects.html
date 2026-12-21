@@ -250,9 +250,11 @@ async function decidePanel(r) {
   const thread = (rec.notes || []).map(n => `<div class="${n.by == 'claude' ? 'claude' : ''}"><b>${n.by == 'user' ? 'Toi' : 'Claude'}</b> · ${esc(n.text)}
       ${n.replies.map(p => `<div class="${p.by == 'claude' ? 'claude' : ''}"><b>${p.by == 'user' ? 'Toi' : 'Claude'}</b> · ${esc(p.text)}</div>`).join('')}</div>`).join('');
   const vars = (X.variants || []).filter(m => !m.own).map(m => [m.name, m]).map(([n, m]) => `<figure>${m.filmed ? `<img src="api/effects/${r.id}/variants/${n}/ti.gif?${Date.now()}">` : ''}
-      <figcaption><b>${esc(n)}</b> <code>${esc((m.args || []).join(' '))}</code> ${m.pool || ''}${m.bytes ? ` · ${m.bytes} o` : ''}
+      <figcaption>${lpill(m.light)}<b>${esc(n)}</b>${m.by == 'claude' ? ' 🤖' : ''} <code>${esc((m.args || []).join(' '))}</code> ${m.pool || ''}${m.bytes ? ` · ${m.bytes} o` : ''}
       ${m.cycles ? ` · pic ${(m.cycles.peak / 1000).toFixed(0)}k` : ''} <button class="btn" data-var="${esc(n)}">Choisir</button></figcaption></figure>`).join('');
   const ship = X.ship || {};
+  const own = (X.variants || []).find(m => m.own);
+  const askv = (rec.asks || []).find(a => a.state == 'pending' && a.what == 'variants');
   $('#decide').innerHTML = `<h3>Décision ${vpill(v)}</h3>
     ${v ? `<div class="sub">${v.state == 'approved' ? 'Validé' : 'Proposé par Claude'} le ${esc(v.at)}${v.note ? ' — ' + esc(v.note) : ''}</div>` : ''}
     <div class="row">
@@ -269,7 +271,9 @@ async function decidePanel(r) {
       <button class="btn" id="cyc">Mesurer</button></div>
     ${X.covers.length ? `<div class="sub" style="margin-top:6px">Couvrirait aussi : ${X.covers.map(x => `${esc(x.name)} ${x.score.toFixed(2)}`).join(' · ')}</div>` : ''}
     <div class="sub" style="margin-top:6px">Livraison (E5, à blanc) : ${ship.refused ? esc(ship.refused) : `${ship.entries.length} ligne(s) effects.json${ship.bank ? ', banque ' + ship.bank : ''} — gelée, sur ta demande explicite seulement`}</div>
-    <h3 style="margin-top:10px">Variantes</h3><div class="vars">${vars || '<span class="sub">aucune</span>'}</div>
+    <h3 style="margin-top:10px">Variantes ${own && own.light ? '<span class="sub">— la banque filmée : ' + lpill(own.light) + '</span>' : ''}</h3><div class="vars">${vars || '<span class="sub">aucune</span>'}</div>
+    <div class="row">${askv ? '<span class="sub">⏳ demandée à Claude (3 rendus TI) le ' + esc(askv.at.slice(0, 16).replace('T', ' ')) + '</span>'
+      : `<button class="btn" id="askv">🤖 ${(X.variants || []).some(m => m.by == 'claude') ? '↻ Nouveaux rendus' : 'Rendus'} par Claude</button>`}</div>
     <div class="row"><input id="vname" placeholder="nom" size="8"><input id="vargs" placeholder="--keep 0,2 --scale 0.5" size="26">
       <select id="vpool"><option>fx</option><option>gain</option></select><button class="btn" id="vgo">Filmer la variante</button></div>
     <h3 style="margin-top:10px">Notes</h3><div class="thread">${thread || '<span class="sub">aucune</span>'}</div>
@@ -281,6 +285,7 @@ async function decidePanel(r) {
   for (const b of $('#decide').querySelectorAll('[data-var]'))
     b.onclick = async () => { await post(`api/effects/${r.id}/decide`, {value: 'variant', variant: b.dataset.var}); toast('Variante retenue'); again(); };
   if ($('#approve')) $('#approve').onclick = async () => { await post(`api/effects/${r.id}/approve`, {}); toast('Validé'); again(); };
+  if ($('#askv')) $('#askv').onclick = async () => { await post(`api/effects/${r.id}/ask`, {what: 'variants'}); toast('Demandé à Claude : trois rendus TI'); again(); };
   $('#cyc').onclick = () => run(`api/effects/${r.id}/cycles`, {}, 'Mesure des cycles 68000 (~1 min)…');
   $('#vgo').onclick = () => run(`api/effects/${r.id}/variant`, {name: $('#vname').value || 'v1', args: $('#vargs').value, pool: $('#vpool').value}, 'Variante en film sur la TI…');
   $('#ngo').onclick = async () => { if (!$('#ntext').value.trim()) return; await post(`api/effects/${r.id}/note`, {text: $('#ntext').value}); toast('Note envoyée'); again(); };
