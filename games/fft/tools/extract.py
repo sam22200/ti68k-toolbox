@@ -439,12 +439,21 @@ def trimmed(polys, nx, nz, trim):
     camera (polygons more than one height unit tall, as the chapel's cutaway, opening_assets) and
     everything above height `hmax`. `walls` is one count for both camera sides or a pair
     [left, right] (the screen's left side is the view's u axis, its right side w): a wall on
-    the row line itself is cut (the line in front of the actors). None (every combat map):
-    nothing."""
+    the row line itself is cut (the line in front of the actors). With "caps" (the Scene
+    Studio's default crop, 2026-12-21; the shipped chapel has none, its picture byte for byte),
+    whatever stands on those rows more than one unit above its tile's lowest polygon goes too:
+    the flat tops of the cut walls, beams, sills and upper floors that stayed floating in
+    mid-air (the user: Lesalia's wall tops, Lionel's black bars, Bethla's floor slabs); the floor
+    stays. None (every combat map): nothing."""
     if not trim:
         return set()
     rot, walls, hmax = trim.get('view', 0), trim.get('walls', 0), trim.get('hmax')
     wu, ww = walls if isinstance(walls, (list, tuple)) else (walls, walls)
+    low = {}
+    if (wu or ww) and trim.get('caps'):
+        for v, *_ in polys:
+            t = (int(v[:, 0].mean() / 28), int(v[:, 2].mean() / 28))
+            low[t] = min(low.get(t, 1e9), (-v[:, 1] / 12).min())
     out = set()
     for i, q in enumerate(polys):
         v = q[0]
@@ -452,12 +461,12 @@ def trimmed(polys, nx, nz, trim):
         if hmax is not None and h.max() > hmax:
             out.add(i)
             continue
-        if (wu or ww) and h.max() - h.min() > 1:
+        if wu or ww:
             # the camera's side: the view's screen depth grows with u + w (opening_assets' table)
             u, w = ((x, z), (nz - z, x), (nx - x, nz - z), (z, nx - x))[rot]
             near_u = wu and u > (nx if rot in (0, 2) else nz) - wu - .01
             near_w = ww and w > (nz if rot in (0, 2) else nx) - ww - .01
-            if near_u or near_w:
+            if (near_u or near_w) and (h.max() - h.min() > 1 or low and h.min() > low[(int(x), int(z))] + 1):
                 out.add(i)
     return out
 

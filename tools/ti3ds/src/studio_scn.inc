@@ -19,7 +19,14 @@
    moment (studio_rep.inc: point or zone, kind, typed or dictated), Y the scene's page (map
    decisions, gates, notes), B back to the list.
    Scene page: d-pad the decision, A approves it, X refuses it, B back to the player; on the
-   dialogues' staging (normal, face to face) left/right picks one and A chooses it. */
+   dialogues' staging (normal, face to face) left/right picks one and A chooses it; Y opens the
+   crop page.
+   Crop page (« Recadrage », studio/scenecrop.py): the source colours around the frame on top
+   (actors ringed, the frame outlined, what the default crop measured in words), the TI window
+   below; left/right the setting (cut, walls left and right, height, frame x and y), up/down
+   its value. Each change asks the PC for a preview (S.crop.fxc, .fxa, .txt: "type": "crop",
+   half a second after the last press), A records the crop (trim and frame, "type": "set"),
+   X goes back to the crop proposed or in force, B back to the scene page. */
 
 #define SCN_MAX 160
 #define SCN_DIR ROOT "/studio/scn"
@@ -63,6 +70,17 @@ static unsigned scn_rx_seen;
 static unsigned long long scn_rx_t;
 static int scn_sent;
 static time_t scn_fxc_mtime;                           /* the loaded film's, to reload a new one */
+/* the crop page (page 3): its settings, the preview the PC rendered for them */
+#define SCN_CROP_N 6                                   /* cut, walls left, walls right, height, frame x, y */
+static const char *const scn_crop_names[SCN_CROP_N] = { "Coupe", "Murs g", "Murs d", "Hauteur", "Cadre x", "Cadre y" };
+static const int scn_crop_lo[SCN_CROP_N] = { 0, 0, 0, 0, 0, 0 }, scn_crop_hi[SCN_CROP_N] = { 1, 8, 8, 40, 160, 400 };
+static const int scn_crop_step[SCN_CROP_N] = { 1, 1, 1, 1, 8, 4 };
+static int scn_cv[SCN_CROP_N], scn_cw = 160, scn_csel, scn_cseq, scn_cgot = -1, scn_cdirty, scn_cknown;
+static unsigned long long scn_cchange;
+static EfxClip scn_crop_ps;
+static StFxAnim scn_crop_ti;
+static char scn_cinfo[4][160], scn_cerr[160];
+static int scn_cni;
 
 static void scn_field(char **p, char *dst, size_t cap)
 {
@@ -146,8 +164,15 @@ static void scn_read_text(const char *id)
     free(b);
 }
 
+static void scn_crop_free(void)
+{
+    efx_clip_free(&scn_crop_ps);
+    free(scn_crop_ti.fr); memset(&scn_crop_ti, 0, sizeof scn_crop_ti);
+}
+
 static void scn_unload(void)
 {
+    scn_crop_free();
     efx_clip_free(&scn_ps);
     free(scn_ti.fr); memset(&scn_ti, 0, sizeof scn_ti);
     scn_loaded = -1;
@@ -299,6 +324,88 @@ static void scn_decide(const char *state)
     bot_dirty = 1; scn_dirty_top = 1;
 }
 
+/* S.crop.txt and its pictures: the preview the PC rendered (V seq, cut, walls l, r, hmax, x,
+   y, w · I words · E refused); the settings are taken from the answer to the last request
+   only, when nothing has changed since */
+static void scn_crop_load(void)
+{
+    char path[80], *b, *p, *end, f[16];
+    u32 n;
+    int seq = -1, v[SCN_CROP_N + 1], k;
+    u8 *pic;
+    const char *id = scn_rows[scn_sel].id;
+    snprintf(path, sizeof path, SCN_DIR "/%s.crop.txt", id);
+    if (!(b = (char *)slurp(path, &n))) return;
+    scn_cni = 0; scn_cerr[0] = 0;
+    for (p = b, end = b + n; p < end;) {
+        char *line = p, tag;
+        while (p < end && *p != '\n') p++;
+        if (p < end) *p++ = 0;
+        tag = line[0];
+        if (!tag || line[1] != '\t') continue;
+        line += 2;
+        if (tag == 'V') {
+            scn_field(&line, f, sizeof f); seq = atoi(f);
+            for (k = 0; k <= SCN_CROP_N && *line; k++) { scn_field(&line, f, sizeof f); v[k] = atoi(f); }
+            if (seq == scn_cseq && !scn_cdirty && k == SCN_CROP_N + 1) {
+                for (k = 0; k < SCN_CROP_N; k++) scn_cv[k] = v[k];
+                scn_cw = v[SCN_CROP_N]; scn_cknown = 1;
+            }
+        }
+        else if (tag == 'I' && scn_cni < 4) snprintf(scn_cinfo[scn_cni++], sizeof scn_cinfo[0], "%s", line);
+        else if (tag == 'E') snprintf(scn_cerr, sizeof scn_cerr, "%s", line);
+    }
+    free(b);
+    scn_cgot = seq;
+    if (scn_cerr[0]) return;                       /* refused: the last pictures stay */
+    scn_crop_free();
+    snprintf(path, sizeof path, SCN_DIR "/%s.crop.fxc", id);
+    if ((pic = slurp(path, &n))) { if (!efx_clip_decode(&scn_crop_ps, pic, n)) scn_crop_ps.fr = NULL; free(pic); }
+    snprintf(path, sizeof path, SCN_DIR "/%s.crop.fxa", id);
+    if ((pic = slurp(path, &n))) { if (!st_fx_decode(&scn_crop_ti, pic, n, 0)) scn_crop_ti.fr = NULL; free(pic); }
+}
+
+/* a preview asked for: these settings, or (values 0) the crop proposed or in force */
+static void scn_crop_ask(int values)
+{
+    char body[200];
+    scn_cseq++;
+    if (values)
+        snprintf(body, sizeof body, "\"type\": \"crop\", \"seq\": %d, \"cut\": %d, \"walls\": [%d, %d], \"hmax\": %d, "
+                 "\"x\": %d, \"y\": %d, \"w\": %d", scn_cseq, scn_cv[0], scn_cv[1], scn_cv[2], scn_cv[3], scn_cv[4], scn_cv[5], scn_cw);
+    else snprintf(body, sizeof body, "\"type\": \"crop\", \"seq\": %d", scn_cseq);
+    scn_out(body);
+    scn_cdirty = 0;
+    bot_dirty = 1; scn_dirty_top = 1;
+}
+
+static void scn_crop_open(void)
+{
+    scn_page = 3; scn_csel = 1; scn_cknown = 0; scn_cni = 0; scn_cerr[0] = 0;
+    scn_crop_ask(0);
+    scn_crop_load();                               /* the last preview while the PC answers */
+    scn_dirty_top = 1; bot_dirty = 1;
+}
+
+static void scn_crop_change(int k, int dir)
+{
+    int v;
+    if (!scn_cknown || k < 0 || k >= SCN_CROP_N) return;
+    v = scn_cv[k] + dir * scn_crop_step[k];
+    scn_cv[k] = v < scn_crop_lo[k] ? scn_crop_lo[k] : v > scn_crop_hi[k] ? scn_crop_hi[k] : v;
+    scn_cdirty = 1; scn_cchange = osGetTime();
+    bot_dirty = 1;
+}
+
+static void scn_crop_save(void)
+{
+    char body[200];
+    if (!scn_cknown) { say("Recadrage : en attente du PC"); return; }
+    snprintf(body, sizeof body, "\"type\": \"set\", \"cut\": %d, \"walls\": [%d, %d], \"hmax\": %d, \"x\": %d, \"y\": %d, \"w\": %d",
+             scn_cv[0], scn_cv[1], scn_cv[2], scn_cv[3], scn_cv[4], scn_cv[5], scn_cw);
+    if (!scn_out(body)) say("Recadrage enregistré (murs, hauteur et cadre)");
+}
+
 static void scn_open(void)
 {
     scn_read_list();
@@ -358,6 +465,7 @@ static void scn_refresh(void)
     snprintf(keep, sizeof keep, "%s", scn_n ? scn_rows[scn_sel].id : "");
     scn_read_list();
     for (i = 0; i < scn_n; i++) if (!strcmp(scn_rows[i].id, keep)) scn_sel = i;
+    if (scn_page == 3) scn_crop_load();
     if (scn_page) {
         int films = scn_loaded != scn_sel;
         char path[80];
@@ -415,6 +523,20 @@ static void scn_draw_top(void)
     int x, y;
     target(studio_top, TOP_W);
     fill(0, 0, TOP_W, SCR_H, C_BG);
+    if (scn_page == 3) {                           /* the crop: the source colours around the frame */
+        int i, band = scn_cni * font_small.line + 4;
+        if (scn_crop_ps.fr) {
+            int ox = (TOP_W - scn_crop_ps.w) / 2, oy = (SCR_H - scn_crop_ps.h) / 2;
+            for (y = 0; y < scn_crop_ps.h; y++)
+                for (x = 0; x < scn_crop_ps.w; x++) {
+                    u16 c = scn_crop_ps.pal[scn_crop_ps.fr[y * scn_crop_ps.w + x]];
+                    *at(ox + x, oy + y) = oy + y < band ? (u16)((c >> 1) & 0x7BEF) : c;   /* darkened under the words */
+                }
+        } else text_c(&font_body, 0, 110, TOP_W, "Aperçu en cours de calcul sur le PC…", C_MUTED);
+        for (i = 0; i < scn_cni; i++) text(&font_small, 4, 2 + i * font_small.line, scn_cinfo[i], RGB(255, 255, 255));
+        target(bot_img, BOT_W);
+        return;
+    }
     if (scn_page >= 1 && scn_ps.fr) {
         const u8 *fr;
         int k = scn_k < scn_ps.n ? scn_k : scn_ps.n - 1, oy = (SCR_H - scn_ps.h) / 2;
@@ -499,7 +621,7 @@ static void scn_draw_scene_page(void)
         y += 2;
     }
     fill(0, 227, BOT_W, 13, C_SURF);
-    text(&font_small, 4, 228, "▲▼ décision · ◀▶ dialogues · A valider · X refuser · B", C_MUTED);
+    text(&font_small, 4, 228, "▲▼ décision · ◀▶ dialogues · A valider · X refuser · Y recadrer · B", C_MUTED);
 }
 
 static void scn_draw_bottom(void)
@@ -508,6 +630,28 @@ static void scn_draw_bottom(void)
     char t[96];
     if (rep_active()) { rep_draw(); return; }
     if (scn_page == 2) { scn_draw_scene_page(); return; }
+    if (scn_page == 3) {
+        int k, x = 4, waiting = scn_cdirty || scn_cgot != scn_cseq;
+        fill(0, 0, BOT_W, 26, C_SURF);
+        fill(0, 26, BOT_W, 1, C_BORDER);
+        snprintf(t, sizeof t, "Recadrage %s · %s", scn_rows[scn_sel].id,
+                 scn_cerr[0] ? scn_cerr : !scn_cknown ? "lecture sur le PC…" : waiting ? "calcul sur le PC…" : "à jour");
+        text(&font_small, 4, 1, t, scn_cerr[0] ? C_DANGER : waiting ? C_WARN : C_OK);
+        text(&font_small, 4, 13, "◀▶ réglage · ▲▼ valeur · A enregistrer · X proposition · B", C_MUTED);
+        if (scn_crop_ti.fr && scn_crop_ti.n) st_fx_blit(&scn_crop_ti, 0, 0, 0, FX_W, FX_H, 0, 27, 2);
+        fill(0, 227, BOT_W, 13, C_SURF);
+        for (k = 0; k < SCN_CROP_N; k++) {
+            char v[24];
+            if (k == 0) snprintf(v, sizeof v, "%s", scn_cv[0] ? "oui" : "non");
+            else if (k == 3 && !scn_cv[3]) snprintf(v, sizeof v, "-");
+            else snprintf(v, sizeof v, "%d", scn_cv[k]);
+            snprintf(t, sizeof t, "%s %s", scn_crop_names[k], scn_cknown ? v : "?");
+            if (k == scn_csel) round_rect(x - 2, 227, text_w(&font_small, t) + 4, 13, 4, C_ACCENT);
+            text(&font_small, x, 228, t, k == scn_csel ? C_TXT : (k >= 1 && k <= 3 && !scn_cv[0]) ? C_BORDER : C_MUTED);
+            x += text_w(&font_small, t) + 8;
+        }
+        return;
+    }
     if (scn_page == 1) {
         snprintf(t, sizeof t, "TI · %s", scn_rows[scn_sel].name);
         header(t, C_OK);
@@ -541,6 +685,7 @@ static void scn_draw_bottom(void)
 static void scn_tick(void)
 {
     scn_refresh();
+    if (scn_page == 3 && scn_cdirty && osGetTime() - scn_cchange >= 500) scn_crop_ask(1);
     if (scn_page == 1 && scn_play) {
         int k = scn_now();
         if (k != scn_k || !scn_play) { scn_k = k; scn_dirty_top = 1; bot_dirty = 1; }
@@ -619,8 +764,19 @@ static void scn_keys(u32 down, u32 held)
 {
     int step;
     if (rep_active()) { rep_keys(down, held); return; }
+    if (scn_page == 3) {
+        if (down & KEY_B) { scn_page = 2; scn_dirty_top = 1; bot_dirty = 1; return; }
+        if (down & (KEY_DRIGHT | KEY_CPAD_RIGHT)) { scn_csel = (scn_csel + 1) % SCN_CROP_N; bot_dirty = 1; }
+        if (down & (KEY_DLEFT | KEY_CPAD_LEFT)) { scn_csel = (scn_csel + SCN_CROP_N - 1) % SCN_CROP_N; bot_dirty = 1; }
+        step = list_step(down, held);              /* a long press repeats */
+        if (step) scn_crop_change(scn_csel, -step);
+        if (down & KEY_A) scn_crop_save();
+        if (down & KEY_X) { scn_cknown = 0; scn_crop_ask(0); }
+        return;
+    }
     if (scn_page == 2) {
         if (down & KEY_B) { scn_page = 1; scn_dirty_top = 1; bot_dirty = 1; return; }
+        if (down & KEY_Y) { scn_crop_open(); return; }
         if (down & (KEY_DDOWN | KEY_CPAD_DOWN)) { scn_dsel = scn_dsel + 1 < scn_nd ? scn_dsel + 1 : scn_dsel; scn_pick = -1; bot_dirty = 1; }
         if (down & (KEY_DUP | KEY_CPAD_UP)) { scn_dsel = scn_dsel > 0 ? scn_dsel - 1 : 0; scn_pick = -1; bot_dirty = 1; }
         if ((down & (KEY_DLEFT | KEY_DRIGHT | KEY_CPAD_LEFT | KEY_CPAD_RIGHT)) && scn_dsel >= 0 && scn_dsel < scn_nd
@@ -665,6 +821,20 @@ static void scn_touch(int x, int y, int down_edge)
     int i;
     if (rep_active()) { rep_touch(x, y, down_edge); return; }
     if (!down_edge) return;
+    if (scn_page == 3) {                           /* the settings' bar: pick one */
+        int k, x0 = 4;
+        if (y < 227) return;
+        for (k = 0; k < SCN_CROP_N; k++) {
+            char t[40], v[24];
+            if (k == 0) snprintf(v, sizeof v, "%s", scn_cv[0] ? "oui" : "non");
+            else if (k == 3 && !scn_cv[3]) snprintf(v, sizeof v, "-");
+            else snprintf(v, sizeof v, "%d", scn_cv[k]);
+            snprintf(t, sizeof t, "%s %s", scn_crop_names[k], scn_cknown ? v : "?");
+            if (x < x0 + text_w(&font_small, t) + 4) { scn_csel = k; bot_dirty = 1; return; }
+            x0 += text_w(&font_small, t) + 8;
+        }
+        return;
+    }
     if (scn_page == 2) {
         int row = (y - 30 - font_small.line - 4) / 18;
         if (row >= 0 && row < scn_nd) { scn_dsel = row; bot_dirty = 1; }
@@ -682,8 +852,8 @@ static void scn_touch(int x, int y, int down_edge)
     else { scn_sel = i; scn_dirty_top = 1; bot_dirty = 1; }
 }
 
-/* POST /studio?act=scn[&scene=S][&do=close|line+|line-|play|page|note:TEXT|report|report:TEXT|approve:KEY|reject:KEY|staging:V]: Claude's QA
-   (Azahar), without the command grid */
+/* POST /studio?act=scn[&scene=S][&do=close|line+|line-|play|page|note:TEXT|report|report:TEXT|approve:KEY|reject:KEY|staging:V
+   |crop|crop:K:D (setting K up D steps, the change sent at once)|crop-save|crop-reset]: Claude's QA (Azahar), without the command grid */
 static int scn_api(const char *query, char *out, size_t n)
 {
     char v[24], d[120];
@@ -712,6 +882,14 @@ static int scn_api(const char *query, char *out, size_t n)
             const char *key = strchr(d, ':') + 1;
             for (i = 0; i < scn_nd; i++) if (!strcmp(scn_decs[i].key, key)) { scn_dsel = i; scn_decide(d[0] == 'a' ? "approved" : "rejected"); }
         }
+        else if (!strcmp(d, "crop")) scn_crop_open();
+        else if (!strncmp(d, "crop:", 5) && scn_page == 3) {
+            int k = atoi(d + 5), dv = strchr(d + 5, ':') ? atoi(strchr(d + 5, ':') + 1) : 0;
+            scn_csel = k; scn_crop_change(k, dv);
+            if (scn_cdirty) scn_crop_ask(1);
+        }
+        else if (!strcmp(d, "crop-save") && scn_page == 3) scn_crop_save();
+        else if (!strcmp(d, "crop-reset") && scn_page == 3) { scn_cknown = 0; scn_crop_ask(0); }
         else if (!strncmp(d, "staging:", 8)) {          /* choose a staging as the left/right + A would */
             for (i = 0; i < scn_nd; i++) if (!strcmp(scn_decs[i].key, "staging")) scn_dsel = i;
             for (i = 0; i < SCN_STAGINGS; i++) if (!strcmp(d + 8, scn_stagings[i])) scn_pick = i;
@@ -719,8 +897,11 @@ static int scn_api(const char *query, char *out, size_t n)
         }
     }
     snprintf(out, n, "{\"ok\": true, \"panel\": %d, \"page\": %d, \"scene\": \"%s\", \"sample\": %d, \"samples\": %d, "
-             "\"line\": %d, \"lines\": %d, \"ps1_frames\": %d, \"ti_frames\": %d, \"ps1_fps\": %d, \"ti_fps\": %d, \"ti_frame\": %d, \"notes\": %d, \"decisions\": %d, \"scenes\": %d}",
+             "\"line\": %d, \"lines\": %d, \"ps1_frames\": %d, \"ti_frames\": %d, \"ps1_fps\": %d, \"ti_fps\": %d, \"ti_frame\": %d, \"notes\": %d, \"decisions\": %d, \"scenes\": %d, "
+             "\"crop\": {\"seq\": %d, \"got\": %d, \"known\": %d, \"values\": [%d, %d, %d, %d, %d, %d], \"error\": \"%s\", \"ps1\": %d, \"ti\": %d}}",
              panel == P_SCN, scn_page, scn_n ? scn_rows[scn_sel].id : "", scn_k, scn_ns, scn_line_at(scn_k), scn_nl,
-             scn_ps.n, scn_ti.n, scn_ps_rate, scn_ti_rate, scn_ti_drawn, scn_nn, scn_nd, scn_n);
+             scn_ps.n, scn_ti.n, scn_ps_rate, scn_ti_rate, scn_ti_drawn, scn_nn, scn_nd, scn_n,
+             scn_cseq, scn_cgot, scn_cknown, scn_cv[0], scn_cv[1], scn_cv[2], scn_cv[3], scn_cv[4], scn_cv[5], scn_cerr,
+             scn_crop_ps.fr != NULL, scn_crop_ti.fr != NULL);
     return 200;
 }

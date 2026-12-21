@@ -258,7 +258,8 @@ def _valid(key, v):
             w = v.get('walls', 0)
             w = [int(k) for k in w] if isinstance(w, (list, tuple)) else int(w)
             v = dict(view=int(v.get('view', 0)), walls=w,
-                     hmax=None if v.get('hmax') in (None, '') else int(-(-float(v['hmax']) // 1)))
+                     hmax=None if v.get('hmax') in (None, '') else int(-(-float(v['hmax']) // 1)),
+                     **({'caps': True} if v.get('caps') else {}))   # the cut walls' floating remnants too (extract.trimmed)
             if not all(0 <= k <= 8 for k in (w if isinstance(w, list) else [w])) or isinstance(w, list) and len(w) != 2:
                 raise ValueError('trim.walls: 0..8 tiles, or [left, right]')
     elif key == 'frame':

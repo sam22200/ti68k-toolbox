@@ -130,7 +130,7 @@ static int efx_clip_decode(EfxClip *c, const u8 *b, u32 n)
     if (n < 14 || memcmp(b, "FXC1", 4)) return 0;
     c->w = b[4] | b[5] << 8; c->h = b[6] | b[7] << 8; c->n = b[8] | b[9] << 8;
     c->ms = b[10] | b[11] << 8; c->ncol = b[12] | b[13] << 8;
-    if (c->w <= 0 || c->w > 320 || c->h <= 0 || c->h > SCR_H || c->n <= 0 || c->n > 600 || c->ncol > 256 || c->ms < 10) return 0;
+    if (c->w <= 0 || c->w > TOP_W || c->h <= 0 || c->h > SCR_H || c->n <= 0 || c->n > 600 || c->ncol > 256 || c->ms < 10) return 0;
     if (14u + 2u * c->ncol > n) return 0;
     for (k = 0; k < (u32)c->ncol; k++) c->pal[k] = (u16)(b[14 + 2 * k] | b[15 + 2 * k] << 8);
     fs = (u32)c->w * c->h;
