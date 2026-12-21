@@ -209,6 +209,14 @@ def preview(sid, trim, frame):
         sx, sy = (sx - x0) * 2, (sy - y0) * 2
         d.ellipse([sx - 6, sy - 4, sx + 6, sy + 4], outline=(255, 40, 40), width=2)
     d.rectangle([(x - x0) * 2 - 1, (y - y0) * 2 - 1, (x - x0 + w) * 2, (y - y0 + 100) * 2], outline=(0, 200, 255), width=2)
+    import scenecam                                     # the script's camera: its targets, in yellow
+    scenecam.sc = sc
+    cam = scenecam.on_screen(sid, rot, nx, nz, oy)
+    path = [((k['sx'] - x0) * 2, (k['sy'] - y0) * 2) for k in cam if 'sx' in k]
+    if len(path) > 1:
+        d.line(path, fill=(255, 210, 0), width=1)
+    for px, py in path:
+        d.rectangle([px - 2, py - 2, px + 2, py + 2], outline=(255, 210, 0))
     win = p['grey'][y:y + 100, x:x + 160] if 0 <= y and y + 100 <= rows else \
         np.pad(p['grey'], ((100, 100), (0, 0)))[y + 100:y + 200, x:x + 160]
     mz = measure(sid, rot)
@@ -223,4 +231,5 @@ def preview(sid, trim, frame):
         info.append('Proposé : %s · cadre x %d, y %d' % (
             'murs %d g / %d d, hauteur %d' % (t['walls'][0], t['walls'][1], t['hmax']) if t else 'pas de coupe',
             mz['frame']['x'], mz['frame']['y']))
+    info.append(scenecam.words(scenecam.summary(cam)))
     return dict(ps1=im, ti=win, info=info)

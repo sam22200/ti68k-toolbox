@@ -222,6 +222,24 @@ ones deleted unread); an answer is three PUTs, no index. Measured on 00d in Azah
 console answers HTTP as fast, ~0.1 s a request): opening 14 s to 1.8 s, a step's median
 3.3 s to 1.8 s (most of it the 97 KB source picture's PUT and the outbox listing).
 
+### The scene camera, read from the script (2026-12-21)
+
+The camera of a scene is not filmed: it is in the event script, read from the disc
+(`studio/scenecam.py`, `fft-scenes camera S`). The instruction CAMERA (0x19) gives the point
+looked at (x, z, y), tilt, yaw, roll, zoom and a frame count, 10000 keeping a component
+(`battle_camera_thread.c`); the point is (x, y, z) / 4 world units, so tile x / 112, tile y
+/ 112 and height level -z / 48. Projected with the TI scene's camera (`scenecrop.screen`), it
+is where the TI window has to look. The TI only scrolls (the user: no zoom, no tilt; up,
+down, left or right, a rotation rarely): every shot's point is a scroll target whatever its
+zoom, and the summary gives the scrolls, how far across and down, and the yaw's turn for the
+rare rotation. FOCUS (0x1f) aims a shot at a unit (its x, y, z are placeholders, counted,
+not placed): only 1 of the 65 story scenes uses it; the battles follow their units with it.
+The « Recadrage » page draws the shots' points as a yellow path on the source picture and
+says the summary on its fourth line. Measured: 01c opens on Alma's group and pans to the
+bridge, comes back halfway on Alma's « You came back »; 037 opens in the sky and scrolls
+220 px down. Most scenes scroll vertically more than they pan (the opening descent); the
+frame stays 160 or 224 x 100 until M5 decides the scrolls.
+
 Since M2c the TI side of the map step is the scene picture itself, not the battle look: the
 shipped chapel's recipe (`tools/scene_picture.py`), the source camera, four greys at the
 light's 25th, 55th and 82nd percentiles, and two depth layers a byte column at a time (the
