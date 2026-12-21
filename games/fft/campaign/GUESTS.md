@@ -134,8 +134,12 @@ needs approval; the approved art, fonts, box style and renderer remain.
 
 Formation (2026-12-20, 3DS 81d30356): `manage.c` lists the saved guests after the party, as the
 source's `world_formation_build_record_list` (twenty slots) and `world_formation_sort_roster`
-(guests last) do; a guest cannot be dismissed (`world_formation_can_dismiss_unit`) and opens on
-its Status only, F1/F5 included (`roster_n`, `roster_slot`, `manage-test`).
+(guests last) do; a guest cannot be dismissed (`world_formation_can_dismiss_unit`: Remove
+Unit says the source's "Cannot be removed") and keeps every other screen, Equip, Abilities,
+Learn and the job wheel, F1/F5 included: the source gates them on `world_formation_get_unit_lock`
+only (proposition, monster, egg, Mime), never on a guest slot (3DS 2026-12-21, "il peut équiper
+et tout"; `manage-test`). Its changes go to its own record, which Formation's exit saves and the
+next battle restores (`check_guests`).
 It shows the guest as himself, as `world_formation_build_unit_record` keeps a guest's own
 name and sprite: a guest record has a generic's type, so 2026-12-20's build drew Delita as a
 generic Squire named Arnold, KO on the 3DS (2026-12-21). Key 4 now gives "Delita" and the
