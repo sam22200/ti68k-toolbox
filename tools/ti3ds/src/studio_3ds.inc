@@ -9,6 +9,8 @@
      studio/looks.txt               looks proposed side by side (look.propose): name TAB wire TAB note
      studio/asks.txt                requests to the open Claude session still waiting (ms.ask): what TAB note id
      studio/maps.txt                the maps it may ask for: map TAB light TAB name
+     studio/scenes.txt              Cartes > Scènes: the maps only scenes use (tds.scenes_list):
+                                    map TAB name TAB chapter TAB 'id ch.N trigger' joined by ';'
      studio/lk-R.bin                each view's look kit (lookkit.h): a Look tap redraws the
                                     TI views here, the PC's pixels, before the PC answers
    The PS1 view is on the top screen and the TI view on the bottom one (X swaps them at any
@@ -21,7 +23,9 @@
    stroke around something outlines it (a region: the PC lists what is inside). Décis.
    shows the map's sheet on the top screen (studio/info.txt: story, light and why, every
    concession, rip state), the rip state buttons, Notes (every note of the map, sent at
-   once, answered by the PC) and Cartes (the whole catalogue, studio/maps.txt). ZL/ZR
+   once, answered by the PC) and Cartes (the whole catalogue, studio/maps.txt; its Scènes
+   button lists the maps only scenes use, studio/scenes.txt: a touch shows the map's scenes
+   on the top screen, nothing is ripped). ZL/ZR
    ask for the previous/next map, the C-stick zooms, START recentres.
    Each note, decision and rip state the user gives is written as one file in studio/out/,
    which the PC collects (`fft-studio pull-3ds`, or `serve --3ds`) and deletes: nothing is
@@ -39,6 +43,9 @@
 #define ST_MAPS 128
 #define ST_REG 32                            /* points kept of an outline */
 #define ST_INFO 24                           /* lines of the map sheet */
+#define ST_SCN 48                            /* Cartes > Scènes (tds.ST_SCN) */
+#define ST_SCN_SC 6                          /* the scenes kept a map (tds.ST_SCN_SCENES) */
+typedef struct { int map, nsc; char name[44], chap[4], sc[ST_SCN_SC][32]; } StScn;
 typedef struct { int id, rot, x, y, rn, asked; short rx[ST_REG], ry[ST_REG]; char kind[4], state[12], text[120]; } StPin;
 static int st_ask_notes, st_ask_looks;          /* asks.txt: every note / looks asked of Claude, waiting */
 typedef struct { int map; char light[8], name[44], state[16], pack[8], pics[8]; } StMap;   /* pics: L P T X R, then W O N (tds.maps_list) */
@@ -80,6 +87,8 @@ static StPin st_pins[ST_PINS];
 static StProp st_props[ST_PROPS];
 static StMap st_maps[ST_MAPS];
 static int st_nmaps, st_want = -1, st_maps_top, st_notes_top;
+static StScn st_scn[ST_SCN];
+static int st_nscn, st_scn_mode, st_scn_on = -1;   /* Cartes lists the scene maps; the one shown on top */
 static char st_info[ST_INFO][200];
 static int st_ninfo;
 static short st_lx[64], st_ly[64];           /* the outline being drawn, then the one a note will carry */
@@ -658,6 +667,23 @@ static const char *studio_load(void)
         }
         fclose(f);
     }
+    st_nscn = 0;
+    if ((f = fopen(ROOT "/studio/scenes.txt", "r"))) {
+        while (st_nscn < ST_SCN && fgets(line, sizeof line, f)) {
+            char *p = line, *sc, *e;
+            StScn *q = &st_scn[st_nscn++];
+            q->map = atoi(st_field(&p));
+            snprintf(q->name, sizeof q->name, "%s", st_field(&p));
+            snprintf(q->chap, sizeof q->chap, "%s", st_field(&p));
+            sc = st_field(&p);
+            for (q->nsc = 0; *sc && q->nsc < ST_SCN_SC; sc = e ? e + 1 : sc + strlen(sc)) {
+                if ((e = strchr(sc, ';'))) *e = 0;
+                snprintf(q->sc[q->nsc++], sizeof q->sc[0], "%s", sc);
+            }
+        }
+        fclose(f);
+    }
+    if (st_scn_on >= st_nscn) st_scn_on = -1;
     st_ninfo = 0;
     if ((f = fopen(ROOT "/studio/info.txt", "r"))) {
         while (st_ninfo < ST_INFO && fgets(st_info[st_ninfo], sizeof st_info[0], f)) {
@@ -1059,9 +1085,27 @@ static void st_thumb(int k, int r, int x0, int y0, int cw, int ch)
 }
 
 /* the map's sheet on the top screen (Décis., Notes, Cartes): what the console only reads */
+/* Cartes > Scènes: the scene map touched, its scenes; ripped later in the Scene Studio */
+static void st_scene_sheet(void)
+{
+    char t[80];
+    int i, y = 8;
+    const StScn *q = &st_scn[st_scn_on];
+    fill(0, 0, TOP_W, SCR_H, C_BG);
+    snprintf(t, sizeof t, "%03d %s", q->map, q->name);
+    y += 16 * text_wrap(&font_bold, 12, y, TOP_W - 24, 1, t, C_TXT) + 2;
+    snprintf(t, sizeof t, "Chapitre %s · carte de scène, sans combat", q->chap);
+    y += 14 * text_wrap(&font_small, 12, y, TOP_W - 24, 1, t, C_MUTED) + 5;
+    snprintf(t, sizeof t, "%d scène(s) sur cette carte :", q->nsc);
+    y += 14 * text_wrap(&font_small, 12, y, TOP_W - 24, 1, t, C_MUTED);
+    for (i = 0; i < q->nsc; i++) y += 14 * text_wrap(&font_small, 20, y, TOP_W - 32, 1, q->sc[i], C_TXT);
+    text_wrap(&font_small, 12, y + 8, TOP_W - 24, 3, "Pas encore rippée : le Studio scènes la rippera sur une orientation, recadrée, en mode cinématique.", C_MUTED);
+}
+
 static void st_sheet(void)
 {
     int i, y = 8;
+    if (st_page == 2 && st_scn_mode && st_scn_on >= 0) { st_scene_sheet(); return; }
     fill(0, 0, TOP_W, SCR_H, C_BG);
     if (!st_ninfo) { text_wrap(&font_body, 12, 12, TOP_W - 24, 3, "Pas de fiche : refais un envoi depuis le PC.", C_MUTED); return; }
     for (i = 0; i < st_ninfo && y < SCR_H - 12; i++) {
@@ -1242,6 +1286,8 @@ static void studio_draw_result(void)
     }
 }
 
+#define ST_TAB_X 26                           /* the Cartes header's tabs: Combats | Scènes */
+#define ST_TAB_W 68
 #define ST_MAP_ROWS 6                         /* rows of two maps on the Cartes page (the sync buttons below) */
 #define ST_NOTE_ROWS 4
 
@@ -1292,16 +1338,39 @@ static int st_map_pictos(const StMap *q, int right, int y)
     return x;
 }
 
-static void studio_draw_maps(void)
+static int st_list_n(void) { return st_scn_mode ? st_nscn : st_nmaps; }
+
+/* Cartes > Scènes (user 2026-12-21): the maps only the story's scenes use, before any rip;
+   a touch shows the map's scenes on the top screen */
+static void studio_draw_scene_maps(void)
 {
     char t[64];
     int i;
-    snprintf(t, sizeof t, "Cartes · %d-%d / %d", st_nmaps ? st_maps_top + 1 : 0,
-             st_maps_top + 2 * ST_MAP_ROWS < st_nmaps ? st_maps_top + 2 * ST_MAP_ROWS : st_nmaps, st_nmaps);
-    header(t, C_ACCENT);
+    for (i = st_maps_top; i < st_nscn && i < st_maps_top + 2 * ST_MAP_ROWS; i++) {
+        int j = i - st_maps_top, x = 4 + (j & 1) * 158, y = 30 + (j >> 1) * 26, w;
+        const StScn *q = &st_scn[i];
+        round_border(x, y, 154, 23, 5, i == st_scn_on ? RGB(40, 52, 70) : C_SURF, i == st_scn_on ? C_PEN : C_BORDER);
+        snprintf(t, sizeof t, "%d sc.", q->nsc);
+        w = text_w(&font_small, t);
+        text(&font_small, x + 150 - w, y + 4, t, C_MUTED);
+        snprintf(t, sizeof t, "%03d %s", q->map, q->name);
+        text_wrap(&font_small, x + 6, y + 4, 140 - w, 1, t, C_TXT);
+    }
+}
+
+static void studio_draw_maps(void)
+{
+    char t[64];
+    int i, n = st_list_n();
+    header("", C_ACCENT);                       /* the two lists as tabs, their sizes in them */
     st_scroll_buttons();
-    if (!st_nmaps) text_wrap(&font_body, 10, 36, 300, 2, "Aucune liste : refais un envoi depuis le PC.", C_MUTED);
-    for (i = st_maps_top; i < st_nmaps && i < st_maps_top + 2 * ST_MAP_ROWS; i++) {
+    snprintf(t, sizeof t, "Combats %d", st_nmaps);
+    button(ST_TAB_X, 3, ST_TAB_W, 20, t, !st_scn_mode);
+    snprintf(t, sizeof t, "Scènes %d", st_nscn);
+    button(ST_TAB_X + ST_TAB_W + 4, 3, ST_TAB_W, 20, t, st_scn_mode);
+    if (!n) text_wrap(&font_body, 10, 36, 300, 2, "Aucune liste : refais un envoi depuis le PC.", C_MUTED);
+    if (st_scn_mode) studio_draw_scene_maps();
+    else for (i = st_maps_top; i < st_nmaps && i < st_maps_top + 2 * ST_MAP_ROWS; i++) {
         int j = i - st_maps_top, x = 4 + (j & 1) * 158, y = 30 + (j >> 1) * 26, left;
         const StMap *q = &st_maps[i];
         u16 c = !strcmp(q->light, "green") ? C_OK : !strcmp(q->light, "red") ? C_DANGER : C_WARN;
@@ -1319,7 +1388,8 @@ static void studio_draw_maps(void)
         snprintf(t, sizeof t, "reçu %s", a); text(&font_small, 218, 189, t, C_MUTED);
         snprintf(t, sizeof t, "envoyé %s", b); text(&font_small, 218, 201, t, C_MUTED);
     }
-    text(&font_small, 8, 222, st_want >= 0 ? "Demandée au PC : elle s'ouvre à la prochaine synchro"
+    text(&font_small, 8, 222, st_scn_mode ? "Touche une carte : ses scènes en haut · rip au Studio scènes"
+         : st_want >= 0 ? "Demandée au PC : elle s'ouvre à la prochaine synchro"
          : "✎ en cours ⚑ à revoir ⚒ rippée ✓ validée ★ livrée ✦ looks TI essai", C_MUTED);
 }
 
@@ -1884,11 +1954,19 @@ static void studio_touch(int x, int y, int down_edge)
         int i;
         if (hit(x, y, 262, 3, 54, 20)) { st_page = 0; st_dirty_top = 1; }
         if (hit(x, y, 170, 3, 40, 20) && st_maps_top > 0) st_maps_top -= 2 * ST_MAP_ROWS;
-        if (hit(x, y, 214, 3, 40, 20) && st_maps_top + 2 * ST_MAP_ROWS < st_nmaps) st_maps_top += 2 * ST_MAP_ROWS;
+        if (hit(x, y, 214, 3, 40, 20) && st_maps_top + 2 * ST_MAP_ROWS < st_list_n()) st_maps_top += 2 * ST_MAP_ROWS;
         if (st_maps_top < 0) st_maps_top = 0;
-        for (i = st_maps_top; i < st_nmaps && i < st_maps_top + 2 * ST_MAP_ROWS; i++) {
+        for (i = 0; i < 2; i++)                       /* the tabs: Combats | Scènes */
+            if (hit(x, y, ST_TAB_X + i * (ST_TAB_W + 4), 3, ST_TAB_W, 20) && st_scn_mode != i) {
+                st_scn_mode = i; st_maps_top = 0; st_dirty_top = 1;
+                bot_dirty = 1;
+                return;
+            }
+        for (i = st_maps_top; i < st_list_n() && i < st_maps_top + 2 * ST_MAP_ROWS; i++) {
             int j = i - st_maps_top;
-            if (hit(x, y, 4 + (j & 1) * 158, 30 + (j >> 1) * 26, 154, 23)) { st_ask(st_maps[i].map); break; }
+            if (!hit(x, y, 4 + (j & 1) * 158, 30 + (j >> 1) * 26, 154, 23)) continue;
+            if (st_scn_mode) { st_scn_on = i; st_dirty_top = 1; } else st_ask(st_maps[i].map);
+            break;
         }
         if (hit(x, y, 4, 190, 102, 24)) {             /* Envoyer: the taps queued go now, the PC takes them in 2 s */
             int n;
@@ -2115,6 +2193,7 @@ static void studio_touch(int x, int y, int down_edge)
         if (hit(x, y, 200, 3, 58, 20)) {               /* the catalogue opens on the current map */
             int i;
             st_page = 2;
+            st_scn_mode = 0;
             for (i = 0; i < st_nmaps && st_maps[i].map != st_map; i++) {}
             st_maps_top = i < st_nmaps ? i / (2 * ST_MAP_ROWS) * (2 * ST_MAP_ROWS) : 0;
             bot_dirty = 1;
@@ -2438,7 +2517,7 @@ static void studio_keys(u32 down, u32 held)
     }
     if ((st_page == 2 || st_page == 4) && (down & (KEY_DUP | KEY_DDOWN))) {   /* lists: a page at a time */
         int *top = st_page == 2 ? &st_maps_top : &st_notes_top, step = st_page == 2 ? 2 * ST_MAP_ROWS : ST_NOTE_ROWS;
-        int n = st_page == 2 ? st_nmaps : st_npins;
+        int n = st_page == 2 ? st_list_n() : st_npins;
         if (down & KEY_DDOWN && *top + step < n) *top += step;
         if (down & KEY_DUP && *top > 0) *top -= step;
         if (*top < 0) *top = 0;
@@ -2624,12 +2703,12 @@ static int studio_api(const char *act, const char *query, char *out, size_t n)
         head[j] = 0;
         snprintf(out, n, "{\"ok\": %s%s%s%s, \"open\": %s, \"map\": %d, \"name\": \"%s\", \"light\": \"%s\", \"head\": \"%s\", "
                  "\"rot\": %d, \"top\": \"%s\", \"zoom\": %d, \"scroll\": %d, \"scroll_max\": %d, \"centre\": [%d, %d], \"pin\": [%d, %d], \"region\": %d, \"side\": \"%s\", "
-                 "\"page\": %d, \"pins\": %d, \"proposals\": %d, \"maps\": %d, \"want\": %d, \"pending\": %d, \"recording\": %s, \"status\": \"%s\", "
+                 "\"page\": %d, \"pins\": %d, \"proposals\": %d, \"maps\": %d, \"scene_maps\": %d, \"scenes_on\": %d, \"want\": %d, \"pending\": %d, \"recording\": %s, \"status\": \"%s\", "
                  "\"loaded\": [[%d, %d, %d, %d], [%d, %d, %d, %d]], \"kits\": %d, \"lookp\": %d, \"tihash\": [%u, %u, %u, %u], \"shift\": [%d, %d, %d, %d], \"fxreach\": [%d, %d, %d, %d]}",
                  err ? "false" : "true", err ? ", \"error\": \"" : "", err ? err : "", err ? "\"" : "",
                  panel == P_STUDIO ? "true" : "false", st_map, name, st_light, head, st_rot, st_swap ? "ti" : "ps1",
                  st_zoom, st_sy, st_sy_max(), st_cx, st_cy, st_pin_x, st_pin_y, st_rn, st_side ? "ti" : "ps1", st_page, st_npins, st_nprops,
-                 st_nmaps, st_want, st_pending(), recording == REC_STUDIO ? "true" : "false", st_status_left > 0 ? esc : "",
+                 st_nmaps, st_nscn, st_scn_mode ? st_scn_on : -2, st_want, st_pending(), recording == REC_STUDIO ? "true" : "false", st_status_left > 0 ? esc : "",
                  st_h[0][0], st_h[0][1], st_h[0][2], st_h[0][3], st_h[1][0], st_h[1][1], st_h[1][2], st_h[1][3],
                  !!st_kit[0].W + !!st_kit[1].W + !!st_kit[2].W + !!st_kit[3].W, st_lp_ok,
                  hash[0] ? hash[0] : st_hash(0), hash[1] ? hash[1] : st_hash(1), hash[2] ? hash[2] : st_hash(2),
