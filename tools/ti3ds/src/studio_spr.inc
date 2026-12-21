@@ -16,10 +16,10 @@
                      (#id, pose, state, text, last reply)
      KEY/animlist.txt  the animations to rip (page 3), one a line: key, name, kind (C combat,
                      S scene), actions, scene appearances, poses, new (beyond native30),
-                     removable, bytes, verdict, state, by, its poses (lines of poses.txt), pose:wait steps
+                     removable, bytes, verdict, state, by, its poses (lines of poses.txt), pose:wait[:1 = mirrored] steps
      KEY/look.txt    the base look (page 2): state, by, the poses shown, trying, poses cut by the
                      16 x 26 frame with the look tried / in force, poses listed; then one knob a
-                     line: key, label, index of its value, values (|), help
+                     line: key, label, index of its value, values (|), help, A if advanced (S10)
      KEY/tilook.spp  those poses on the TI under the look tried
      KEY/ps1.spp, KEY/ti.spp   the poses (SPP1: u16 n, colours, w, h, RGB565 palette, n u32
                      offsets, frames of palette indices run-length coded as FXA1, 0 transparent)
@@ -33,9 +33,10 @@
    until the user validates one (user 2026-12-20: it governs every sprite), then on its
    animations (3). Look page: the PS1 poses on top, the same poses on the TI below with the
    knobs; up/down a knob, left/right its value (the PC renders the trial), A validates, X
-   cancels the trial, R the animations. Animation page: the animation plays on both screens,
-   its poses below; A keeps it, X drops it (the PC writes it down to its poses), Y its poses,
-   L the look. Pose page (1): the PS1 pose on the top screen
+   cancels the trial, Y tries the look shipped today (S2), R the animations. Animation page:
+   the animation plays on both screens, its poses below; A keeps it, X drops it (the PC writes
+   it down to its poses) and the next one comes, SELECT shows only those still to decide
+   (S16), Y its poses, L the look. Pose page (1): the PS1 pose on the top screen
    (large) beside its facts, the TI pose below on the LCD's greys; d-pad left/right the
    previous/next pose, up/down or L/R the previous/next pose with no verdict of the user's,
    A keeps, X drops, Y plays an animation of the pose (L/R then another one), SELECT
@@ -76,7 +77,7 @@ static const char *const SPR_FILES[SPR_NF] = { "poses.txt", "anims.txt", "info.t
                                                "animlist.txt", "look.txt", "tilook.spp" };
 /* page 3: the animations to rip (animlist.txt) */
 #define SPR_MAXI 200
-#define SPR_ISTEPS 48
+#define SPR_ISTEPS 96
 #define SPR_IPOSES 40
 #define SPR_IROWS 6
 typedef struct { char key[12], name[44], kind[4], verdict[8], state[10], by[8];
@@ -84,10 +85,17 @@ typedef struct { char key[12], name[44], kind[4], verdict[8], state[10], by[8];
 static SprItem spr_it[SPR_MAXI];
 static short spr_istep_pose[SPR_MAXI][SPR_ISTEPS];
 static u8 spr_istep_wait[SPR_MAXI][SPR_ISTEPS];
+static u8 spr_istep_flip[SPR_MAXI][SPR_ISTEPS];     /* S13: the step's pose mirrored (Spin Fist turns) */
 static int spr_ni, spr_isel, spr_itop, spr_istep, spr_itick;
+static int spr_todo;      /* S16: SELECT on page 3, only the animations the user has not decided yet */
 /* page 2: the base look (look.txt, tilook.spp) */
-typedef struct { char key[12], label[28], val[8][20], help[160]; int cur, nv; } SprKnob;
-static SprKnob spr_kn[12];
+typedef struct { char key[12], label[28], val[8][20], help[160]; int cur, nv, adv; } SprKnob;
+#define SPR_MAXK 20
+#define SPR_KROWS 9                                     /* knob rows on the look page */
+static SprKnob spr_kn[SPR_MAXK];
+static int spr_adv;                                     /* S10: SELECT on the look page, the advanced knobs */
+static int spr_asked;                                   /* S3: a look asked of Claude, not proposed yet */
+static int spr_lclaude;                                 /* S3: Claude's look waits beside an approved one */
 static int spr_nk, spr_ksel, spr_nrep, spr_rep_i[8], spr_trying, spr_cut_try, spr_cut_cur, spr_cut_n;
 static char spr_lstate[12], spr_lby[8];
 static SprPics spr_tl;
@@ -265,8 +273,10 @@ static void spr_read_items(const char *key)
                 if (*s == ',') s++; else break;
             }
             for (it->n = 0, s = st; *s && it->n < SPR_ISTEPS;) {
-                int pose = (int)strtol(s, &s, 10), wait = 0;
+                int pose = (int)strtol(s, &s, 10), wait = 0, flip = 0;
                 if (*s == ':') wait = (int)strtol(s + 1, &s, 10);
+                if (*s == ':') flip = (int)strtol(s + 1, &s, 10);
+                spr_istep_flip[spr_ni][it->n] = (u8)!!flip;
                 spr_istep_pose[spr_ni][it->n] = (short)pose;
                 spr_istep_wait[spr_ni][it->n++] = (u8)(wait > 255 ? 255 : wait);
                 while (*s == ' ') s++;
@@ -276,6 +286,33 @@ static void spr_read_items(const char *key)
         free(b);
     }
     if (spr_isel >= spr_ni) spr_isel = spr_ni ? spr_ni - 1 : 0;
+}
+
+/* the knobs the look page shows (the advanced ones or the others), as indices into spr_kn */
+static int spr_kvis(int *v)
+{
+    int i, n = 0;
+    for (i = 0; i < spr_nk; i++)
+        if (spr_kn[i].adv == spr_adv) v[n++] = i;
+    return n;
+}
+
+/* the knob `d` rows from the selected one among those shown (0: the selected one, else the first) */
+static void spr_kmove(int d)
+{
+    int v[SPR_MAXK], n = spr_kvis(v), j;
+    for (j = 0; j < n && v[j] != spr_ksel; j++) {}
+    if (j == n) { spr_ksel = n ? v[0] : 0; return; }
+    j += d;
+    spr_ksel = v[j < 0 ? 0 : j >= n ? n - 1 : j];
+}
+
+/* the first knob row shown: the selected one stays in the SPR_KROWS rows */
+static int spr_ktop(const int *v, int n)
+{
+    int j;
+    for (j = 0; j < n && v[j] != spr_ksel; j++) {}
+    return j < SPR_KROWS || j == n ? 0 : j - SPR_KROWS + 1;
 }
 
 static void spr_read_look(const char *key)
@@ -300,13 +337,16 @@ static void spr_read_look(const char *key)
             efx_field(&line, t, sizeof t); spr_cut_try = atoi(t);      /* poses cut by the 16 x 26 frame */
             efx_field(&line, t, sizeof t); spr_cut_cur = atoi(t);
             efx_field(&line, t, sizeof t); spr_cut_n = atoi(t);
+            efx_field(&line, t, sizeof t); spr_asked = atoi(t);
+            efx_field(&line, t, sizeof t); spr_lclaude = atoi(t);
             continue;
         }
-        if (spr_nk < 12) {
+        if (spr_nk < SPR_MAXK) {
             SprKnob *k = &spr_kn[spr_nk++];
             efx_field(&line, k->key, sizeof k->key); efx_field(&line, k->label, sizeof k->label);
             efx_field(&line, t, sizeof t); k->cur = atoi(t);
             efx_field(&line, vals, sizeof vals); efx_field(&line, k->help, sizeof k->help);
+            efx_field(&line, t, sizeof t); k->adv = t[0] == 'A';           /* S10: under « Avancé » */
             for (k->nv = 0, s = vals; *s && k->nv < 8;) {
                 char *e = strchr(s, '|');
                 size_t l = e ? (size_t)(e - s) : strlen(s);
@@ -317,7 +357,7 @@ static void spr_read_look(const char *key)
         }
     }
     free(b);
-    if (spr_ksel >= spr_nk) spr_ksel = 0;
+    if (spr_ksel >= spr_nk || spr_kn[spr_ksel].adv != spr_adv) spr_kmove(0);
 }
 
 /* the character's files again, only those a push rewrote (all of them on a new character) */
@@ -479,6 +519,31 @@ static void spr_look_reset(void)
     spr_dirty_top = 1; bot_dirty = 1;
 }
 
+/* S3: a look asked of the Claude session the user left open on the PC (no API credits) */
+static void spr_look_claude(void)
+{
+    if (spr_loaded < 0) return;
+    if (spr_lclaude) {                                  /* his proposal, tried: A validates it */
+        if (!spr_out("looktry", NULL, "claude", NULL)) { spr_trying = 1; say("Essai : le look proposé par Claude. A pour le valider"); }
+        spr_dirty_top = 1; bot_dirty = 1;
+        return;
+    }
+    if (spr_asked) { say("Déjà demandé à Claude : la session ouverte sur le PC propose le look"); return; }
+    if (spr_out("ask", NULL, "look", NULL)) return;
+    spr_asked = 1;
+    say("Demandé à Claude : sa proposition arrive ici (« proposé par Claude »)");
+    spr_dirty_top = 1; bot_dirty = 1;
+}
+
+/* S2: the look shipped today (units.LOOK) tried; A then validates it */
+static void spr_look_default(void)
+{
+    if (spr_loaded < 0 || spr_out("looktry", NULL, "default", NULL)) return;
+    spr_trying = 1;
+    say("Essai : le look livré par défaut. A pour le valider");
+    spr_dirty_top = 1; bot_dirty = 1;
+}
+
 static void spr_look_ok(void)
 {
     if (spr_loaded < 0 || spr_out("look", NULL, NULL, NULL)) return;
@@ -504,6 +569,27 @@ static void spr_ipick(int i)
     spr_dirty_top = 1; bot_dirty = 1;
 }
 
+static int spr_item_open(const SprItem *r) { return strcmp(r->by, "user") || strcmp(r->state, "approved"); }
+
+static int spr_items_open(void)
+{
+    int i, n = 0;
+    for (i = 0; i < spr_ni; i++) n += spr_item_open(&spr_it[i]);
+    return n;
+}
+
+/* S16: the next row from `from` going `d`; in to-do mode the ones the user decided are skipped */
+static void spr_imove(int from, int d)
+{
+    int j = from;
+    if (spr_todo) while (j >= 0 && j < spr_ni && !spr_item_open(&spr_it[j])) j += d;
+    if (j < 0 || j >= spr_ni) {
+        if (spr_todo) say(spr_items_open() ? "Plus rien à trier dans ce sens" : "Tout est trié pour ce personnage");
+        j = spr_isel;
+    }
+    spr_ipick(j);
+}
+
 /* an animation's verdict of the user's: the PC writes it down to its poses */
 static void spr_anim_verdict(const char *value)
 {
@@ -514,7 +600,7 @@ static void spr_anim_verdict(const char *value)
     if (spr_out("anim", it->key, value, NULL)) return;
     snprintf(it->verdict, sizeof it->verdict, "%s", value);
     snprintf(it->state, sizeof it->state, "approved"); snprintf(it->by, sizeof it->by, "user");
-    spr_ipick(spr_isel + 1);
+    spr_imove(spr_isel + 1, 1);
 }
 
 /* Y on an animation: the pose page at its first new pose */
@@ -627,7 +713,7 @@ static void spr_open_character(int i)
 
 /* ---- drawing ---- */
 
-static void spr_blit(const SprPics *c, int f, int x0, int y0, int s, int bg)
+static void spr_blitm(const SprPics *c, int f, int x0, int y0, int s, int bg, int mirror)
 {
     int x, y, i, j;
     const u8 *fr;
@@ -635,12 +721,13 @@ static void spr_blit(const SprPics *c, int f, int x0, int y0, int s, int bg)
     fr = c->fr + (size_t)f * c->w * c->h;
     for (y = 0; y < c->h; y++)
         for (x = 0; x < c->w; x++) {
-            u8 k = fr[y * c->w + x];
+            u8 k = fr[y * c->w + (mirror ? c->w - 1 - x : x)];
             if (!k) { if (bg >= 0) fill(x0 + x * s, y0 + y * s, s, s, (u16)bg); continue; }
             for (j = 0; j < s; j++)
                 for (i = 0; i < s; i++) *at(x0 + x * s + i, y0 + y * s + j) = c->pal[k];
         }
 }
+static void spr_blit(const SprPics *c, int f, int x0, int y0, int s, int bg) { spr_blitm(c, f, x0, y0, s, bg, 0); }
 
 static const char *spr_verdict_fr(const SprPose *q)
 {
@@ -692,7 +779,8 @@ static void spr_top_look(void)
     } else { text_c(&font_body, 0, 60, TOP_W, "le PC prépare le look…", C_MUTED); y = 130; }
     snprintf(t, sizeof t, "Look de base : %s%s", !strcmp(spr_lstate, "approved") ? "validé" :
              !strcmp(spr_lstate, "proposed") ? "proposé par Claude" : "celui livré aujourd'hui",
-             spr_trying ? " · essai en cours, pas encore validé" : "");
+             spr_trying ? " · essai en cours, pas encore validé" : spr_lclaude ? " · Claude en propose un (L)" :
+             spr_asked ? " · demandé à Claude" : "");
     text(&font_body, 8, y, t, spr_look_done() && !spr_trying ? C_OK : C_WARN); y += font_body.line + 2;
     if (spr_cut_n) {
         if (spr_trying) snprintf(t, sizeof t, "Avec cet essai : %d poses sur %d débordent du cadre TI (%d avec le look en vigueur)",
@@ -701,12 +789,17 @@ static void spr_top_look(void)
         text(&font_small, 8, y, t, spr_cut_try > spr_cut_cur ? C_DANGER : C_MUTED);
         y += font_small.line + 4;
     }
-    y += text_wrap(&font_small, 8, y, TOP_W - 16, 3, "Ce réglage vaut pour tous les sprites du personnage : valide-le "
-                   "d'abord, les verdicts d'animations s'ouvrent ensuite. En bas, les mêmes poses sur la TI, "
-                   "recalculées par le PC à chaque réglage.", C_TXT) * font_small.line + 6;
-    if (spr_nk) {
-        snprintf(t, sizeof t, "%s : %s", spr_kn[spr_ksel].label, spr_kn[spr_ksel].help);
-        text_wrap(&font_small, 8, y, TOP_W - 16, 3, t, C_ACCENT2);
+    {   /* S1: the selected knob's help sits in a band at the screen's foot, never cut; the
+           general text above takes only the lines left between them */
+        int hy = 240 - 2 * font_small.line - 6, room = (hy - 4 - y) / font_small.line;
+        if (room > 0)
+            text_wrap(&font_small, 8, y, TOP_W - 16, room, "Vaut pour tous ses sprites : valide-le d'abord. "
+                      "En bas, les mêmes poses sur la TI.", C_TXT);
+        if (spr_nk) {
+            fill(0, hy - 3, TOP_W, 240 - hy + 3, C_SURF);
+            snprintf(t, sizeof t, "%s : %s", spr_kn[spr_ksel].label, spr_kn[spr_ksel].help);
+            text_wrap(&font_small, 8, hy, TOP_W - 16, 2, t, C_ACCENT2);
+        }
     }
     target(bot_img, BOT_W);
 }
@@ -724,7 +817,8 @@ static void spr_top_anims(void)
         int p = spr_istep_pose[spr_isel][spr_istep], s = 4;
         if (spr_ps.w * s > 228 || spr_ps.h * s > 220) s = 3;
         if (spr_ps.w * s > 228 || spr_ps.h * s > 220) s = 2;
-        if (p >= 0) spr_blit(&spr_ps, p, (230 - spr_ps.w * s) / 2, (SCR_H - spr_ps.h * s) / 2 + 6, s, -1);
+        if (p >= 0) spr_blitm(&spr_ps, p, (230 - spr_ps.w * s) / 2, (SCR_H - spr_ps.h * s) / 2 + 6, s, -1,
+                              spr_istep_flip[spr_isel][spr_istep]);
     }
     if (!it) {
         text_wrap(&font_body, x, y, w, 3, "Aucune animation à décider : toutes ses poses sont déjà livrées.", C_MUTED);
@@ -823,7 +917,7 @@ static void spr_bot_look(void)
 {
     char t[96];
     int i, s = 2, w, x0;
-    snprintf(t, sizeof t, "Look de base · %s", spr_rows[spr_loaded].name);
+    snprintf(t, sizeof t, "%s · %s", spr_adv ? "Look avancé" : "Look de base", spr_rows[spr_loaded].name);
     header(t, C_ACCENT);
     text_r(&font_small, BOT_W - 6, 8, "Signaler · START", C_MUTED);
     if (spr_tl.n) {
@@ -832,19 +926,28 @@ static void spr_bot_look(void)
         fill(x0 - 4, 28, spr_tl.n * w + 4, spr_tl.h * s + 6, RGB(208, 214, 190));
         for (i = 0; i < spr_tl.n; i++) spr_blit(&spr_tl, i, x0 + i * w, 31, s, -1);
     } else text_c(&font_small, 0, 50, BOT_W, "le PC calcule les poses TI…", C_MUTED);
-    for (i = 0; i < spr_nk; i++) {
-        const SprKnob *k = &spr_kn[i];
+    {
+    int v[SPR_MAXK], nv = spr_kvis(v), top = spr_ktop(v, nv);
+    for (i = 0; i < SPR_KROWS && top + i < nv; i++) {
+        const SprKnob *k = &spr_kn[v[top + i]];
         int y = 88 + i * 12;
-        if (i == spr_ksel) fill(2, y - 1, BOT_W - 4, 12, C_SURF2);
+        if (v[top + i] == spr_ksel) fill(2, y - 1, BOT_W - 4, 12, C_SURF2);
         text(&font_small, 8, y, k->label, C_TXT);
         text(&font_small, 150, y, "◀", C_MUTED); text(&font_small, 302, y, "▶", C_MUTED);
-        text_c(&font_small, 160, y, 140, k->cur >= 0 && k->cur < k->nv ? k->val[k->cur] : "?", i == spr_ksel ? C_ACCENT2 : C_TXT);
+        text_c(&font_small, 160, y, 140, k->cur >= 0 && k->cur < k->nv ? k->val[k->cur] : "?",
+               v[top + i] == spr_ksel ? C_ACCENT2 : C_TXT);
     }
-    button(2, 197, 104, 28, "Valider le look", 3);
-    button(109, 197, 100, 28, "Annuler l'essai", 0);
-    button(212, 197, 106, 28, "Animations ▶", 1);
+    if (top) text_r(&font_small, BOT_W - 4, 88 - 11, "▲", C_MUTED);
+    if (top + SPR_KROWS < nv) text_r(&font_small, BOT_W - 16, 88 - 11, "▼", C_MUTED);
+    }
+    button(2, 197, 60, 28, "Valider", 3);
+    button(64, 197, 60, 28, "Annuler", 0);
+    button(126, 197, 60, 28, "Défaut", 0);
+    button(188, 197, 60, 28, spr_lclaude ? "Sa propo" : spr_asked ? "Demandé" : "Claude", spr_lclaude ? 3 : spr_asked ? 0 : 1);
+    button(250, 197, 68, 28, "Anims", 1);
     fill(0, 227, BOT_W, 13, C_SURF);
-    text(&font_small, 4, 228, "▲▼ réglage · ◀ ▶ valeur · A valider · R animations · B liste", C_MUTED);
+    text(&font_small, 4, 228, spr_adv ? "A valider · X annuler · Y défaut · L Claude · SELECT base"
+                                      : "A valider · X annuler · Y défaut · L Claude · SELECT avancé", C_MUTED);
 }
 
 static void spr_bot_anims(void)
@@ -853,13 +956,14 @@ static void spr_bot_anims(void)
     char t[96];
     int i;
     const SprItem *it = spr_ni ? &spr_it[spr_isel] : NULL;
-    snprintf(t, sizeof t, "Animations · %s · %d", spr_rows[spr_loaded].name, spr_ni);
+    if (spr_todo) snprintf(t, sizeof t, "À trier · %s · %d / %d", spr_rows[spr_loaded].name, spr_items_open(), spr_ni);
+    else snprintf(t, sizeof t, "Animations · %s · %d", spr_rows[spr_loaded].name, spr_ni);
     header(t, spr_look_done() ? C_OK : C_WARN);
     text_r(&font_small, BOT_W - 6, 8, "Signaler · START", C_MUTED);
     if (it && spr_ready()) {
         int p = it->n ? spr_istep_pose[spr_isel][spr_istep] : -1;
         fill(6, 28, spr_ti.w * 3 + 8, spr_ti.h * 3 + 6, LCD);
-        if (p >= 0) spr_blit(&spr_ti, p, 10, 31, 3, -1);
+        if (p >= 0) spr_blitm(&spr_ti, p, 10, 31, 3, -1, spr_istep_flip[spr_isel][spr_istep]);
         for (i = 0; i < it->npo && i < 6; i++) {          /* its poses, small */
             int x = 72 + i * 40;
             fill(x - 2, 28, spr_ti.w * 2 + 4, spr_ti.h * 2 + 4, LCD);
@@ -874,7 +978,7 @@ static void spr_bot_anims(void)
         int y = 114 + i * 13;
         if (spr_itop + i == spr_isel) fill(2, y - 1, BOT_W - 4, 13, C_SURF2);
         fill(4, y + 1, 3, 10, spr_item_c(r));
-        text(&font_small, 12, y, r->name, C_TXT);
+        text(&font_small, 12, y, r->name, spr_todo && !spr_item_open(r) ? C_MUTED : C_TXT);
         snprintf(t, sizeof t, "%s +%d", r->kind[0] == 'C' ? "combat" : "scène", r->nnew);
         text_r(&font_small, BOT_W - 6, y, t, C_MUTED);
     }
@@ -883,7 +987,8 @@ static void spr_bot_anims(void)
     button(160, 197, 76, 28, "Poses", 0);
     button(239, 197, 79, 28, "◀ Look", 0);
     fill(0, 227, BOT_W, 13, C_SURF);
-    text(&font_small, 4, 228, "▲▼ animation · A garder · X écarter · Y ses poses · L look · B liste", C_MUTED);
+    text(&font_small, 4, 228, spr_todo ? "A garder · X écarter · SELECT tout voir · Y poses · L look"
+                                       : "A garder · X écarter · SELECT à trier seul · Y poses · L look", C_MUTED);
 }
 
 static void spr_draw_bottom(void)
@@ -1009,19 +1114,30 @@ static void spr_keys(u32 down, u32 held)
         return;
     }
     if (spr_page == 2) {
-        if (down & (KEY_DDOWN | KEY_CPAD_DOWN)) spr_ksel = spr_ksel + 1 < spr_nk ? spr_ksel + 1 : spr_ksel;
-        if (down & (KEY_DUP | KEY_CPAD_UP)) spr_ksel = spr_ksel > 0 ? spr_ksel - 1 : 0;
+        if (down & (KEY_DDOWN | KEY_CPAD_DOWN)) spr_kmove(1);
+        if (down & (KEY_DUP | KEY_CPAD_UP)) spr_kmove(-1);
+        if (down & KEY_SELECT) {
+            spr_adv = !spr_adv; spr_kmove(0);
+            say(spr_adv ? "Réglages avancés : les yeux et leur reflet" : "Réglages de base");
+        }
         if (down & (KEY_DRIGHT | KEY_CPAD_RIGHT)) spr_look_try(1);
         if (down & (KEY_DLEFT | KEY_CPAD_LEFT)) spr_look_try(-1);
         if (down & KEY_A) spr_look_ok();
         if (down & KEY_X) spr_look_reset();
+        if (down & KEY_Y) spr_look_default();
+        if (down & KEY_L) spr_look_claude();
         if (down & KEY_R) { spr_page = 3; spr_istep = spr_itick = 0; }
         spr_dirty_top = 1; bot_dirty = 1;
         return;
     }
     if (spr_page == 3) {
-        if (down & (KEY_DDOWN | KEY_CPAD_DOWN)) spr_ipick(spr_isel + 1);
-        if (down & (KEY_DUP | KEY_CPAD_UP)) spr_ipick(spr_isel - 1);
+        if (down & (KEY_DDOWN | KEY_CPAD_DOWN)) spr_imove(spr_isel + 1, 1);
+        if (down & (KEY_DUP | KEY_CPAD_UP)) spr_imove(spr_isel - 1, -1);
+        if (down & KEY_SELECT) {
+            spr_todo = !spr_todo;
+            say(spr_todo ? "À trier seulement : les animations déjà décidées sont sautées" : "Toutes les animations");
+            if (spr_todo && spr_ni && !spr_item_open(&spr_it[spr_isel])) spr_imove(spr_isel, 1);
+        }
         if (down & (KEY_DRIGHT | KEY_CPAD_RIGHT)) spr_ipick(spr_isel + SPR_IROWS);
         if (down & (KEY_DLEFT | KEY_CPAD_LEFT)) spr_ipick(spr_isel - SPR_IROWS);
         if (down & KEY_A) spr_anim_verdict("kept");
@@ -1078,11 +1194,15 @@ static void spr_touch(int x, int y, int down_edge)
     }
     if (spr_page == 2) {
         if (y >= 197 && y < 225) {
-            if (x < 107) spr_look_ok();
-            else if (x < 211) spr_look_reset();
+            if (x < 63) spr_look_ok();
+            else if (x < 125) spr_look_reset();
+            else if (x < 187) spr_look_default();
+            else if (x < 249) spr_look_claude();
             else { spr_page = 3; spr_istep = spr_itick = 0; }
-        } else if (y >= 87 && y < 87 + 12 * spr_nk) {
-            spr_ksel = (y - 87) / 12;
+        } else if (y >= 87 && y < 87 + 12 * SPR_KROWS) {
+            int v[SPR_MAXK], nv = spr_kvis(v), r = spr_ktop(v, nv) + (y - 87) / 12;
+            if (r >= nv) return;
+            spr_ksel = v[r];
             if (x >= 140) spr_look_try(x < 230 ? -1 : 1);
         }
         spr_dirty_top = 1; bot_dirty = 1;
@@ -1272,11 +1392,11 @@ static int spr_api(const char *act, const char *query, char *out, size_t n)
         snprintf(out, n, "{\"ok\": %s%s%s%s, \"panel\": %d, \"open\": %s, \"page\": %d, \"chars\": %d, \"sel\": %d, \"key\": \"%s\", "
                  "\"poses\": %d, \"anims\": %d, \"ready\": %s, \"pose\": %d, \"id\": \"%s\", \"verdict\": \"%s\", \"state\": \"%s\", "
                  "\"anim\": %d, \"step\": %d, \"sent\": %d, \"items\": %d, \"isel\": %d, \"knobs\": %d, \"ksel\": %d, "
-                 "\"look\": \"%s\", \"trying\": %d, \"status\": \"%s\"}",
+                 "\"look\": \"%s\", \"trying\": %d, \"todo\": %d, \"status\": \"%s\"}",
                  err ? "false" : "true", err ? ", \"error\": \"" : "", err ? err : "", err ? "\"" : "",
                  panel, panel == P_SPR ? "true" : "false", spr_page, spr_n, spr_sel, spr_loaded >= 0 ? spr_rows[spr_loaded].key : "",
                  spr_np, spr_na, spr_ready() ? "true" : "false", spr_pose, q ? q->id : "", q ? q->verdict : "", q ? q->state : "",
-                 spr_anim, spr_astep, spr_sent, spr_ni, spr_isel, spr_nk, spr_ksel, spr_lstate, spr_trying,
+                 spr_anim, spr_astep, spr_sent, spr_ni, spr_isel, spr_nk, spr_ksel, spr_lstate, spr_trying, spr_todo,
                  toast_frames > 0 ? toast : "");
     }
     return err ? 1 : 0;

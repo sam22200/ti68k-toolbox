@@ -506,6 +506,22 @@ LOOK_KNOBS = [
          help='la peau du visage éclaircie de N gris'),
     dict(key='eyes', label='Yeux replacés', values=[True, False], names=['oui', 'non'],
          help='les yeux redessinés un par un (la réduction les fond en barre)'),
+    # S7, S6 (user 2026-12-21): the head lighter, the clothes darker, the materials marked
+    dict(key='hair', label='Tête éclaircie', values=[0, 1, 2], names=['non', '1 gris', '2 gris'],
+         help='cheveux et coiffe (au-dessus du menton) plus clairs de N gris, la peau à part'),
+    dict(key='clothes', label='Vêtements foncés', values=[0, 1, 2], names=['non', '1 gris', '2 gris'],
+         help='tout le corps sous le menton plus foncé de N gris'),
+    dict(key='materials', label='Matières marquées', values=[0, 1, 2], names=['non', '1 gris', '2 gris'],
+         help='là où deux matières se touchent (tissu, cuir, métal, cheveux), la case foncée de N gris'),
+    # S8, S9 under « Avancé » (S10)
+    dict(key='eye_h', label='Hauteur des yeux', values=[1, 2, 3], names=['1 px', '2 px', '3 px'], adv=True,
+         help='la hauteur des yeux redessinés, en lignes'),
+    dict(key='eye_gap', label='Écart des yeux', values=[2, 3], names=['2 colonnes', '3 colonnes'], adv=True,
+         help='l\'écart minimal entre les deux yeux (une case de peau entre eux à 2)'),
+    dict(key='eye_dy', label='Yeux plus haut / bas', values=[-1, 0, 1], adv=True,
+         help='les yeux redessinés une ligne plus haut (-1) ou plus bas (+1)'),
+    dict(key='glint', label='Reflet blanc des yeux', values=[False, True], names=['gardé', 'peau'], adv=True,
+         help='le pixel blanc que FFT met à côté des yeux pour les télés CRT, remplacé par la peau'),
 ]
 
 
@@ -575,13 +591,25 @@ UNDO_ROOTS = [('poses', True), ('costumes', True), ('anims', True), ('look', Fal
 
 def set_look(key, look, by='claude', note=None):
     """A person's look: Claude's is proposed, the user's approved; Claude never replaces an
-    approved look. Returns the look in force."""
+    approved look: his then waits apart in `look_claude` (S3), for the console to try and the
+    user to validate. Returns the look in force."""
     key = person(key)['key']
     with _lock:
         rec = record(key)
         cur = rec.get('look')
-        if by != 'user' and cur and cur.get('state') == 'approved':
-            return look_of(key)
+        apart = by != 'user' and cur and cur.get('state') == 'approved'
+        if apart:
+            v = look_norm(look)
+            rec['look_claude'] = dict(value={k: v[k] for k in v if v[k] != units.LOOK[k]}, by=by, at=now(), note=note)
+            save(key, rec)
+    if apart:
+        ask_done(key, 'look')                   # outside the lock: ask_done takes it
+        return look_of(key)
+    with _lock:
+        rec = record(key)
+        cur = rec.get('look')
+        if by == 'user':
+            rec.pop('look_claude', None)
         before = core.parts(rec, UNDO_ROOTS)
         v = look_norm(look)
         rec['look'] = dict(value={k: v[k] for k in v if v[k] != units.LOOK[k]},
@@ -589,6 +617,8 @@ def set_look(key, look, by='claude', note=None):
         core.push_change(rec, before, UNDO_ROOTS, 'look')
         save(key, rec)
     event('look', person=key, look=rec['look']['value'], by=by)
+    if by != 'user':
+        ask_done(key, 'look')                   # S3: the console's « Claude » request answered
     if by == 'user':
         import ledger as lg
         lg.safe(lg.write, 'sprites', key, 'look', 'set', dict(value=rec['look']['value']),
@@ -1074,12 +1104,13 @@ def undo(key, which='undo', by='user'):
     return s
 
 
-ASKS = ('note', 'notes')
+ASKS = ('note', 'notes', 'look')        # look: S3, Claude proposes the person's base look
 
 
 def ask(key, what, note=None, author='user'):
     """A button's request to Claude (as the map Studio's, mapstudio.ask): 'note' (one note,
-    its id) or 'notes' (every open note of the person). It waits in the record's `asks` until
+    its id), 'notes' (every open note of the person) or 'look' (S3: a base look proposed,
+    closed by set_look(..., by='claude')). It waits in the record's `asks` until
     Claude answers (reply) or `ask_done`; `fft-studio asks --watch` lists it."""
     if what not in ASKS:
         raise ValueError('ask %r: one of %s' % (what, ', '.join(ASKS)))
@@ -1278,6 +1309,10 @@ JOBS = [('MINA', 'Écuyer'), ('ITEM', 'Chimiste'), ('KNIGHT', 'Chevalier'), ('YU
         ('FUSUI', 'Géomancien'), ('RYU', 'Chevalier dragon'), ('SAMU', 'Samouraï'), ('NINJA', 'Ninja'),
         ('SAN', 'Arithmancien'), ('GIN', 'Barde'), ('ODORI', 'Danseuse'), ('MONO', 'Mime')]
 MAIN = ('ramza', 'delita', 'orlandu')                # seen often (user 2026-12-20)
+# S12 (user 2026-12-21): people a battle's ENTD loads but who never act there. Their ENTD flags
+# cannot tell them apart: Teta at Zeakden (ENTD 191) is 0x84, always present and immortal, like
+# Delita, who fights. Their battle animations are not listed (sprite_tds.anim_rows).
+STAGED = ('teta',)
 MONSTER_FAMILIES = ('MON', 'CYOKO')
 MONSTER_SHEETS = ('GOB', 'IKA', 'SUKERU')            # goblin, piscodaemon, skeleton: monsters on a human SHP
 MONSTER_NAMES = dict(cyoko='Chocobo', bom='Bombo', hyou='Panthère rouge', arli='Ahriman',
@@ -1325,7 +1360,7 @@ def group(p, chapter=1):
     if s['shp'] in MONSTER_FAMILIES or s['name'] in MONSTER_SHEETS:
         return 'X', MONSTER_NAMES.get(p['key'], p['name'])
     names = {sheet(i)['name'] for i in p['sheets']}
-    return ('B' if names & fights(chapter) else 'S'), p['name']
+    return ('B' if names & fights(chapter) and p['key'] not in STAGED else 'S'), p['name']
 
 
 def group_order(c):
@@ -1353,6 +1388,40 @@ def catalogue():
     return out
 
 
+def _middles(ch, taken):
+    """S17 (user 2026-12-21: « les plus importantes sont celles du début et de la fin »): in a
+    battle animation the first and last poses and the longest held one carry it (an evenly
+    paced one, a turn or a cycle, needs them all); a pose that
+    is none of these in every battle animation showing it is proposed dropped, with the key
+    pose before it in its first animation (else after) as substitute. Scenes keep theirs."""
+    seqs = []
+    for a in ch['anims']:
+        st = [s['pose'] for s in (a['facings'][0]['steps'] if a['facings'] else ()) if s.get('pose')]
+        w = [s['wait'] for s in (a['facings'][0]['steps'] if a['facings'] else ()) if s.get('pose')]
+        if a.get('alias') is None and a['actions'] and st:
+            # an even pace (a turn, a cycle: Treasure's eight facings) needs every image
+            ks = set(st) if len(set(w)) == 1 else {st[0], st[-1], st[w.index(max(w))]}
+            seqs.append((a['key'], st, ks))
+    key_ = set().union(*(k for _, _, k in seqs)) if seqs else set()
+    byp = {q['pose']: q for q in ch['poses']}
+    out = []
+    for q in ch['poses']:
+        p = q['pose']
+        if p in key_ or p in taken or q['native30'] or q['bytes'] is None or \
+                (q['verdict'] and q['verdict']['state'] == 'approved'):
+            continue
+        a = next(((k, st, ks) for k, st, ks in seqs if p in st), None)
+        if a is None:
+            continue
+        k, st, ks = a
+        i = st.index(p)
+        sub = next((x for x in reversed(st[:i]) if x in ks), None) or next((x for x in st[i:] if x in ks), None)
+        if sub and sub in byp:
+            out.append((p, 'dropped', 'image du milieu de l\'animation %s : %s la remplace (début, fin et pose '
+                        'tenue gardées)' % (k, sub), sub))
+    return out
+
+
 def propose(key, threshold=8):
     """Claude's arbitration, as proposals (the user approves): native30 kept; a pose the
     converter cannot make dropped with its reason; a pose a player cannot tell from its
@@ -1374,6 +1443,7 @@ def propose(key, threshold=8):
         elif r and r != q['pose']:
             done.append((q['pose'], 'dropped', 'indiscernable de %s sur TI (≤ %d px, miroir compris) : réutiliser %s'
                          % (r, threshold, r), r))
+    done += _middles(ch, {d[0] for d in done})
     for pid, v, note, sub in done:
         decide(k, pid, v, by='claude', note=note, substitute=sub)
     for c in ch['costumes']:
