@@ -3,7 +3,8 @@
    Included by host_3ds.c after studio_3ds.inc and studio_efx.inc (efx_field, st_json_str).
 
    The PC (games/fft/studio/sprite_tds.py, `fft-sprites sync`) pushes into studio/spr/:
-     list.txt        one character a line, TAB-separated: key, name, chapters, body family,
+     list.txt        one character a line, TAB-separated: key, name, chapters, body family
+                     (FMB1: a monster the battle draws as a wide body, no look of its own),
                      kept, dropped, approved verdicts, look state ('-' none), open notes,
                      group (C Chapter I's monsters, J jobs, M main, B secondary in battle,
                      S secondary in scenes, X other monsters), opens (0: no converter yet)
@@ -534,7 +535,8 @@ static void spr_portrait(const char *type, const char *value, const char *msg);
 
 static int spr_look_done(void)
 {
-    return spr_loaded >= 0 && (!strcmp(spr_lstate, "approved") || !strcmp(spr_rows[spr_loaded].look, "approved"));
+    return spr_loaded >= 0 && (!strcmp(spr_lstate, "approved") || !strcmp(spr_rows[spr_loaded].look, "approved")
+                               || !strcmp(spr_rows[spr_loaded].fam, "FMB1"));   /* a monster: the game's body, no look */
 }
 
 static void spr_look_try(int dir)
@@ -1272,7 +1274,8 @@ static void spr_keys(u32 down, u32 held)
         if (down & KEY_A) spr_anim_verdict("kept");
         if (down & KEY_X) spr_anim_verdict("dropped");
         if (down & KEY_Y) spr_iposes();
-        if (down & KEY_L) { spr_page = 2; spr_dirty_top = 1; bot_dirty = 1; }
+        if ((down & KEY_L) && !strcmp(spr_rows[spr_loaded].fam, "FMB1")) say("Monstre : le corps FMB1 du jeu, pas de look à régler");
+        else if (down & KEY_L) { spr_page = 2; spr_dirty_top = 1; bot_dirty = 1; }
         return;
     }
     if (spr_page == 1) {

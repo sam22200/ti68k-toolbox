@@ -26,6 +26,7 @@ import threading
 from pathlib import Path
 
 import numpy as np
+from scipy import ndimage
 
 FFT = Path(__file__).resolve().parents[1]
 ROOT = FFT.parents[1]
@@ -152,6 +153,9 @@ def sheets():
                         chapters=e.get('chapters', []), same_as=seen.get(name),
                         opens=shp in OPEN_SHP and seq in SEQ_NAMES))
         seen.setdefault(name, i)
+    for x in out:                                   # S2: a monster family the battle draws FMB1
+        if x['id'] in _fmb_jobs() and not x['same_as']:
+            x['opens'], x['fmb'] = True, _fmb_jobs()[x['id']]
     out += _event_sheets({x['id']: x for x in out})
     _c['sheets'] = out
     return out
@@ -389,7 +393,7 @@ def anims(i):
     timelines, its distinct frames, the frames it adds beyond native30."""
     s = sheet(i)
     offs, _ = _seq(s['seq'])
-    names, nf, nat = anim_names(), len(shp(s['shp'])), units.native30(s['shp'])
+    names, nf, nat = anim_names(), len(shp(s["shp"])), native_frames(i)
     out = []
     for a in range(128):
         if offs[2 * a] < 0 and offs[2 * a + 1] < 0:
@@ -478,6 +482,8 @@ def source(i, pid):
         out = (spr, e['frames'][k], _unpack(spr[512:], 256))
     if s.get('pal') and (bank is None or clut is None):   # its own palette as palette 0
         out = (out[0][32 * s['pal']:32 * s['pal'] + 32] + out[0][32:],) + out[1:]
+    if s.get('fmb') and bank is None and s['fmb'][1]:     # the family's palette as palette 0
+        out = (out[0][32 * s['fmb'][1]:32 * s['fmb'][1] + 32] + out[0][32:],) + out[1:]
     _c[key] = out
     return out
 
@@ -486,6 +492,80 @@ def shp_starts(name):
     """SHP header bytes 4-7: the first frame drawn from the sheet's attack half and the first
     from an SP2 file (battle_gfx_unpack_unit_shp_data.c; TYPE1 84, TYPE2 76, none 255)."""
     return struct.unpack_from('<HH', read('BATTLE/%s.SHP' % name), 4)
+
+
+# ---------------------------------------------------------------- S2: monster bodies (FMB1)
+
+FMB_POSES = ((3, 12), 62, 25, 26)                  # idle, walk | attack, hurt, dead (monster_combat_review.POSES)
+FMB_FLYING = (6, 18)                               # a flying family hovers and flies instead
+FMB_SIZE, FMB_FEET = (64, 64), (32, 44)            # monster_combat_review: the conversion canvas
+
+
+def _fmb_jobs():
+    """{sheet id: (job, palette)} of the sixteen ordinary monster families, each through its
+    representative job (monster_appearance: the user's choice, 2026-11-14), read on the disc's
+    job table as monster_body_assets does."""
+    if 'fmb_jobs' not in _c:
+        import battle
+        from monster_appearance import REPRESENTATIVE_JOBS
+        d = census().d
+        _c['fmb_jobs'] = {d.at(battle.JOBS + 48 * j, 48)[45]: (j, d.at(battle.JOBS + 48 * j, 48)[46])
+                          for j in REPRESENTATIVE_JOBS}
+    return _c['fmb_jobs']
+
+
+def fmb_of(i):
+    """(job, palette, scale_milli, flying) of a sheet the battle draws as an FMB1 body, else None.
+    The scale is the family's approved one (monster_formation_review: the largest that fits the
+    standing frame in the 32 x 26 formation box), recomputed here from the disc."""
+    s = sheet(i)
+    if not s.get('fmb'):
+        return None
+    key = ('fmb', s['id'])
+    if key not in _c:
+        import monster_ko_review as mk
+        from monster_formation_review import thumbnail
+        job, pal = s['fmb']
+        seq = read('BATTLE/%s.SEQ' % s['seq'])
+        frame, _ = mk.first_frame(seq, 6)
+        spr = _spr(s['name'])
+        canvas = mk.compose(spr, mk.shape(read('BATTLE/%s.SHP' % s['shp']), frame))
+        scale = thumbnail(canvas, spr, pal)[2]
+        flying = census().bat[SHEET_TABLE + 4 * s["id"] + 2]          # monster_body_assets: hover and fly
+        _c[key] = (job, pal, scale, bool(flying))
+    return _c[key]
+
+
+def native_frames(i):
+    """The frames the game ships for a sheet: units.native30 for a human body; for an FMB1
+    monster, every frame of its five body poses, front and back (monster_body_assets)."""
+    f = fmb_of(i)
+    if f is None:
+        return units.native30(sheet(i)['shp'])
+    anims_ = [a for a in FMB_POSES if not isinstance(a, tuple)] + list(FMB_FLYING if f[3] else FMB_POSES[0])
+    return sorted({st['frame'] for a in anims_ for side in (0, 1)
+                   for st in timeline(sheet(i)['seq'], 2 * a + side)['steps']})
+
+
+def _fmb_gray(i, pid):
+    """The FMB1 body of one pose before its outline: monster_body_assets' conversion (the
+    family's scale and palette, the 64 x 64 canvas, feet at (32, 44)), greys 0-3, -1 empty."""
+    from monster_formation_review import thumbnail
+    _, _, scale, _ = fmb_of(i)
+    spr = source(i, pid)[0]
+    cv = compose(i, pid)[OY - 96:OY + 32, OX - 64:OX + 64]       # monster_ko_review's canvas
+    if not cv.any():
+        raise KeyError('empty pose')
+    g = thumbnail(cv, spr, 0, scale_milli=scale, width=FMB_SIZE[0], height=FMB_SIZE[1],
+                  feet=FMB_FEET, outline=False)[0]
+    if not (g >= 0).any():
+        raise KeyError('pose too thin: nothing left at the family scale')
+    return g
+
+
+def _fmb_record(gray):
+    import monster_body_bank as mb
+    return mb.encode(np.clip(gray, 0, 3), gray >= 0, FMB_FEET)
 
 
 def _attack_spr(name):
@@ -880,6 +960,21 @@ def ti_frame(i, pid, look=None, shift=None):
     """The TI frame (H x W, greys 0-3, -1 transparent) by the shipped converter under a look
     (default: the look in force for the sheet's person) and the pose's shift (default: the
     one in force, S7), or the reason it cannot make one."""
+    if fmb_of(i):                                   # S2: the game's FMB1 body, no look of its own
+        key = ('ti', int(i), str(pid))
+        if key not in _c:
+            try:
+                g = _fmb_gray(i, pid)
+                _fmb_record(g)                      # the bank's limits (48 x 40, feet)
+                m = g >= 0
+                g = g.copy()
+                g[ndimage.binary_dilation(m, structure=np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]])) & ~m] = 0
+                _c[key] = (g, None)
+            except KeyError as e:
+                _c[key] = (None, str(e).strip("'"))
+            except ValueError as e:
+                _c[key] = (None, 'FMB1 : %s' % e)
+        return _c[key]
     lk = look_norm(sheet_look(i) if look is None else look)
     sh = tuple(shift_of(i, pid) if shift is None else shift)
     key = ('ti', int(i), str(pid), _look_key(lk), sh)
@@ -903,7 +998,7 @@ LCD = np.array([[208, 214, 190], [150, 158, 135], [90, 96, 80], [30, 34, 28]], n
 
 def ti_rgba(i, pid):
     s, _ = ti_frame(i, pid)
-    out = np.zeros((units.H, units.W, 4), np.uint8)
+    out = np.zeros((units.H, units.W, 4) if s is None else s.shape + (4,), np.uint8)
     if s is not None:
         m = s >= 0
         out[m, :3] = LCD[s[m]]
@@ -913,6 +1008,8 @@ def ti_rgba(i, pid):
 
 def cut(i, pid, look=None):
     """Source pixels the 16 x 26 record cannot hold (units.sprite's mapping at the look's scale)."""
+    if fmb_of(i):
+        return 0                                    # an FMB1 body: its own box (ti_frame's error)
     try:
         o = compose(i, pid) > 0
     except KeyError:
@@ -1048,6 +1145,13 @@ def cost(i, pid, look=None):
     s, _ = ti_frame(i, pid, look)
     if s is None:
         return None
+    if fmb_of(i):                                   # its FMB1 frame and a 2-byte offset
+        g = _fmb_gray(i, pid)
+        rec = _fmb_record(g)
+        key = ('cost', rec)
+        if key not in _c:
+            _c[key] = dict(record=rec, mirror=_fmb_record(g[:, ::-1]), bytes=len(rec) + 2)
+        return _c[key]
     rec = units.frame_record(s)
     key = ('cost', rec)
     if key not in _c:
@@ -1401,7 +1505,7 @@ def character(key):
                 s['events'].add(u['event'])
                 s['count'] += u.get('count', 1)
                 q['appear'] += u.get('count', 1)
-    nat = units.native30(sheet(i)['shp'])
+    nat = native_frames(i)
     native = [pid for pid in poses_ if _split(pid)[0] is None and int(pid) in nat]
     nr = near(i, list(poses_))
     for pid, q in poses_.items():
@@ -1428,7 +1532,7 @@ def character(key):
     plan = [q['pose'] for q in ps if (q['verdict'] or {}).get('value') != 'dropped']
     costumes = [dict(sheet=sheet(c), verdict=rec['costumes'].get(str(c), {}).get('verdict')) for c in p['costumes']]
     lk = look_of(p['key'])
-    return dict(person=p, sheet=sheet(i), anims=out_anims, poses=ps, ticks=TICKS, notes=rec['notes'], asks=rec.get('asks', []),
+    return dict(person=p, sheet=sheet(i), fmb=fmb_of(i), anims=out_anims, poses=ps, ticks=TICKS, notes=rec['notes'], asks=rec.get('asks', []),
                 undo=len(rec.get('undo', [])), redo=len(rec.get('redo', [])),
                 look=lk, look_record=rec.get('look'), look_id=look_id(lk),
                 box=bbox(i, [q['pose'] for q in ps]),
@@ -1537,7 +1641,7 @@ def catalogue():
         s = sheet(p['canonical'])
         out.append(dict(key=p['key'], name=p['name'], canonical=p['canonical'],
                         file=('scène, EVTCHR %d' % s['evt'][0]) if s.get('evt') else s['name'],
-                        family=s['shp'], chapters=p['chapters'], costumes=len(p['costumes']),
+                        family='FMB1' if s.get('fmb') else s['shp'], chapters=p['chapters'], costumes=len(p['costumes']),
                         opens=p['opens'], named=p['named'],
                         group=group(p)[0], label=group(p)[1],
                         kept=sum(1 for x in v if x['value'] == 'kept'),

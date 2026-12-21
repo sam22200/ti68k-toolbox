@@ -445,6 +445,32 @@ def test_every_monster_listed():
     assert mon['dora2']['label'] == 'Hydre' and mon['uri']['label'] == 'Uribo'
 
 
+
+def test_fmb_monsters():
+    # S2: the ordinary monster families open through the game's FMB1 conversion
+    # (monster_body_assets), its frames and their bytes as the bank packs them
+    import monster_body_bank as mb
+    import sprite_tds as t
+    cat = {c['key']: c for c in ss.catalogue()}
+    for k in ('cyoko', 'bom', 'hyou', 'arli', 'tori', 'minota', 'mol', 'dora1', 'gob', 'sukeru'):
+        assert cat[k]['opens'] and cat[k]['family'] == 'FMB1', k
+    i = ss.person('bom')['canonical']
+    job, pal, scale, flying = ss.fmb_of(i)
+    assert job == 100 and not flying and ss.fmb_of(ss.person('arli')['canonical'])[3]
+    nat = ss.native_frames(i)
+    for f in nat:                                   # every shipped frame converts
+        g, err = ss.ti_frame(i, str(f))
+        assert err is None and g.shape == ss.FMB_SIZE[::-1] and (g == 0).any()
+    g = ss._fmb_gray(i, str(nat[0]))
+    assert ss.cost(i, str(nat[0]))['bytes'] == len(mb.encode(g.clip(0, 3), g >= 0, ss.FMB_FEET)) + 2
+    ch = ss.character('bom')
+    assert ch['fmb'] and ch['budget']['native30'] > 0 and sum(q['native30'] for q in ch['poses']) == len(nat)
+    assert any('SP2' in (q['err'] or '') for q in ch['poses'])     # a failure shows its reason
+    assert ss.cut(i, str(nat[0])) == 0
+    files = t.character_files('bom')
+    assert any(k.endswith('ti.spp') for k in files)
+
+
 def test_compare_with_shipped():
     # S5: the look page's comparison, the shipped characters' same poses
     import sprite_tds as t

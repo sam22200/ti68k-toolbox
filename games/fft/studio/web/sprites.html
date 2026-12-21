@@ -116,6 +116,7 @@ async function open(key, keepAnim) {
   S.byPose = Object.fromEntries(S.ch.poses.map(q => [q.pose, q]));
   if (!S.anim || !S.ch.anims.find(a => a.key === S.anim)) S.anim = (S.ch.anims.find(a => a.key === '3') || S.ch.anims[0]).key;
   if (!S.ch.anims.some(a => a.actions.length)) S.tab = 'scene';     // a scene's person: no battle action
+  if (S.ch.fmb) S.mode = 'poses';                                    // a monster: the game's FMB1 body, no look
   render();
 }
 
@@ -137,10 +138,10 @@ function render() {
   const tabAnims = animsOf(S.tab);
   $('#main').innerHTML = `
   <div class="row" style="justify-content:space-between">
-    <div><h2>${esc(P.name)}</h2>
-      <div class="dim">${ch.sheet.evt ? `Personnage de scène : poses de la banque EVTCHR ${ch.sheet.evt[0]} (couleurs ${ch.sheet.evt[1]}), posées sur le corps de ${esc(ch.sheet.name)}` : `Corps canonique ${esc(ch.sheet.name)} (#${ch.sheet.id}, ${ch.sheet.shp}/${ch.sheet.seq})`} · chapitres ${P.chapters.join(', ')}</div>
-      <div class="tabs" style="margin-top:6px"><button data-mode="poses" class="${S.mode === 'poses' ? 'on' : ''}">Poses et animations</button><button data-mode="look" class="${S.mode === 'look' ? 'on' : ''}">Look TI du personnage</button>
-        <span class="small dim">look en vigueur : ${lookState()}</span>
+    <div><h2>${esc((S.cat.find(c => c.key === P.key) || {}).label || P.name)}</h2>
+      <div class="dim">${ch.fmb ? `Monstre : le corps FMB1 que le combat dessine (famille du job ${ch.fmb[0]}, palette ${ch.fmb[1]}, échelle ${(ch.fmb[2] / 1000).toFixed(3)}${ch.fmb[3] ? ', volant' : ''}), cadre 64 x 64 ; pas de look à régler · ` : ''}${ch.sheet.evt ? `Personnage de scène : poses de la banque EVTCHR ${ch.sheet.evt[0]} (couleurs ${ch.sheet.evt[1]}), posées sur le corps de ${esc(ch.sheet.name)}` : `Corps canonique ${esc(ch.sheet.name)} (#${ch.sheet.id}, ${ch.sheet.shp}/${ch.sheet.seq})`} · chapitres ${P.chapters.join(', ')}</div>
+      <div class="tabs" style="margin-top:6px"><button data-mode="poses" class="${S.mode === 'poses' ? 'on' : ''}">Poses et animations</button>${ch.fmb ? '' : `<button data-mode="look" class="${S.mode === 'look' ? 'on' : ''}">Look TI du personnage</button>
+        <span class="small dim">look en vigueur : ${lookState()}</span>`}
         <button onclick="undoCh('undo')" ${ch.undo ? '' : 'disabled'} title="Annule le dernier changement (verdict, décalage, animation, look)">↶ ${ch.undo}</button><button onclick="undoCh('redo')" ${ch.redo ? '' : 'disabled'} title="Rétablit le changement annulé">↷ ${ch.redo}</button></div>
       ${ch.costumes.length ? `<div class="small" style="margin-top:4px">Changements d'habit : ${costumes}</div>` : ''}</div>
     <div class="card bar">
@@ -212,8 +213,8 @@ function drawPlayer() {
     <h3>${a.bank !== undefined ? 'Scène E' + a.bank : '#' + a.id} ${esc(a.name || '')}</h3>
     <div class="stage">
       <div><canvas id="cps" width="${pw}" height="${ph}"></canvas><div class="lbl">PS1 ×2 (reconstruction)</div></div>
-      <div><canvas id="cti1" width="16" height="26" style="width:16px;height:26px"></canvas><div class="lbl">TI 1:1</div></div>
-      <div><canvas id="cti3" width="16" height="26" style="width:48px;height:78px"></canvas><div class="lbl">TI ×3</div></div>
+      <div><canvas id="cti1" width="${TW()}" height="${TH()}" style="width:${TW()}px;height:${TH()}px"></canvas><div class="lbl">TI 1:1</div></div>
+      <div><canvas id="cti3" width="${TW()}" height="${TH()}" style="width:${3 * TW()}px;height:${3 * TH()}px"></canvas><div class="lbl">TI ×3</div></div>
     </div>
     <div class="row small" style="margin-top:8px;gap:6px;align-items:center">
       <button id="pp">${S.playing ? '⏸' : '▶'}</button><button id="st">pas ▸</button>
@@ -233,6 +234,10 @@ function drawPlayer() {
   step = Math.min(step, tl.steps.length - 1); if (step < 0) step = 0;
   clearTimeout(timer); paint(); schedule();
 }
+// the TI frame: 16 x 26 for a human, the FMB1 canvas (64 x 64) for a monster
+function TW() { return S.ch && S.ch.fmb ? 64 : 16; }
+function TH() { return S.ch && S.ch.fmb ? 64 : 26; }
+function TZ() { return S.ch && S.ch.fmb ? 1.5 : 3; }   // the pose grids: a monster at x1.5
 function cur() { const a = S.ch.anims.find(x => x.key === S.anim); return [a, a.facings[Math.min(S.facing, a.facings.length - 1)]]; }
 function paint() {
   const [a, tl] = cur(); const s = tl.steps[step]; if (!s) return;
@@ -242,7 +247,7 @@ function paint() {
     if (s.flip & 1) { c.translate(cv.width, 0); c.scale(-1, 1); }
     if (im.complete) c.drawImage(im, 0, 0, w, h); else im.onload = paint; c.restore(); };
   draw($('#cps'), ps, $('#cps').width, $('#cps').height);
-  draw($('#cti1'), ti, 16, 26, LCD[S.bg]); draw($('#cti3'), ti, 16, 26, LCD[S.bg]);
+  draw($('#cti1'), ti, TW(), TH(), LCD[S.bg]); draw($('#cti3'), ti, TW(), TH(), LCD[S.bg]);
   $('#pinfo').innerHTML = `image ${step + 1}/${tl.steps.length} · pose <a href="#" id="gop">${s.pose}</a> · ${s.wait} ticks${s.flip ? ' · miroir' : ''}${s.move.some(v => v) ? ' · déplacement ' + s.move.join(',') : ''}`;
   $('#gop').onclick = e => { e.preventDefault(); selectPose(s.pose); };
   document.querySelectorAll('.pose.cur').forEach(e => e.classList.remove('cur'));
@@ -302,7 +307,7 @@ function poseCard(q) {
   const v = q.verdict, a = S.ch;
   return `<div class="pose ${q.pose === S.pose ? 'sel' : ''} ${v ? 'k-' + v.value : ''}" data-p="${q.pose}">
     <div class="pics"><img loading="lazy" src="api/characters/${S.key}/ps1/${q.pose}.png?box=auto" class="ps1c" width="40" height="80" onload="const k=Math.min(2,84/this.naturalHeight,92/this.naturalWidth);this.width=this.naturalWidth*k;this.height=this.naturalHeight*k">
-      <img loading="lazy" src="api/characters/${S.key}/ti/${q.pose}.png?l=${a.look_id}${q.shift ? '&s=' + q.shift.value : ''}" width="48" height="78" style="background:${LCD[S.bg]}"></div>
+      <img loading="lazy" src="api/characters/${S.key}/ti/${q.pose}.png?l=${a.look_id}${q.shift ? '&s=' + q.shift.value : ''}" width="${TZ() * TW()}" height="${TZ() * TH()}" style="background:${LCD[S.bg]}"></div>
     <div><span class="id">${q.pose}</span> <span class="dim small">${q.bytes ? q.bytes + ' o' : ''}</span></div>
     <div>${q.native30 ? '<span class="badge b-native">native30</span>' : ''}${q.evtchr ? '<span class="badge b-evt">EVTCHR</span>' : ''}
       ${q.combat ? `<span class="badge" title="${esc(q.actions.join(' · '))}">combat ${q.actions.length}</span>` : ''}
@@ -326,7 +331,7 @@ function drawDetail() {
     ${q.verdict && q.verdict.note ? `<div class="small dim">Claude : ${esc(q.verdict.note)}</div>` : ''}
     ${q.verdict && q.verdict.state === 'proposed' ? `<button id="appr">Approuver la proposition</button>` : ''}
     <div class="small" style="margin-top:6px"><b>Décalage dans le cadre TI</b> (pixels TI, pour ramener une main ou des cheveux coupés) :
-      <img src="api/characters/${S.key}/ti/${q.pose}.png?l=${ch.look_id}${q.shift ? '&s=' + q.shift.value : ''}" width="48" height="78" style="background:${LCD[S.bg]};vertical-align:middle">
+      <img src="api/characters/${S.key}/ti/${q.pose}.png?l=${ch.look_id}${q.shift ? '&s=' + q.shift.value : ''}" width="${TZ() * TW()}" height="${TZ() * TH()}" style="background:${LCD[S.bg]};vertical-align:middle">
       <button data-sh="-1,0">◀</button><button data-sh="1,0">▶</button><button data-sh="0,-1">▲</button><button data-sh="0,1">▼</button>
       ${q.shift ? `x ${q.shift.value[0]}, y ${q.shift.value[1]} · ${q.shift.state === 'approved' ? 'validé' : 'proposé par Claude'}
         ${q.shift.state === 'proposed' ? '<button data-sh="ok">Approuver</button>' : ''}<button data-sh="0">Remettre à 0</button>` : 'aucun'}
