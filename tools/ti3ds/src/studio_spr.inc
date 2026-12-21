@@ -1479,13 +1479,8 @@ static void hub_keys(u32 down)
    Sprite Studio for the PC (Claude's QA); every other act is the map Studio's (studio_api) */
 static int spr_api(const char *act, const char *query, char *out, size_t n)
 {
-    static const struct { const char *k; u32 bit; } KEYS[] = {
-        { "A", KEY_A }, { "B", KEY_B }, { "X", KEY_X }, { "Y", KEY_Y }, { "L", KEY_L }, { "R", KEY_R },
-        { "LEFT", KEY_DLEFT }, { "RIGHT", KEY_DRIGHT }, { "UP", KEY_DUP }, { "DOWN", KEY_DDOWN }, { "SELECT", KEY_SELECT },
-        { "START", KEY_START }, { "ZR", KEY_ZR } };
     char v[64], v2[16];
     const char *err = NULL;
-    unsigned i;
     if (strcmp(act, "hub") && strcmp(act, "hubpick") && strcmp(act, "hubgo") && strncmp(act, "spr", 3))
         return studio_api(act, query, out, n);
     if (!strcmp(act, "hub")) { if (panel && panel != P_HUB) err = "a panel is open"; else hub_enter(); }
@@ -1500,9 +1495,8 @@ static int spr_api(const char *act, const char *query, char *out, size_t n)
         spr_touch(atoi(v), atoi(v2), 1);
     } else if (!strcmp(act, "sprkey")) {
         query_get(query, "k", v, sizeof v);
-        for (i = 0; i < sizeof KEYS / sizeof *KEYS && strcmp(KEYS[i].k, v); i++) {}
-        if (i == sizeof KEYS / sizeof *KEYS) err = "k: A B X Y L R LEFT RIGHT UP DOWN SELECT START";
-        else spr_keys(KEYS[i].bit, 0);
+        if (!st_key_bit(v)) err = "k: A B X Y L R LEFT RIGHT UP DOWN SELECT START";
+        else spr_keys(st_key_bit(v), 0);
     } else if (!strcmp(act, "sprrep")) {               /* a report with this text: the open one, else on the TI picture */
         char tx[300];
         int opened = !rep_active();

@@ -2604,13 +2604,27 @@ static unsigned st_hash(int r)
     return h;
 }
 
+/* a key named by the PC's API (sprkey, efxkey): its bit, 0 for an unknown name */
+static u32 st_key_bit(const char *k)
+{
+    static const struct { const char *k; u32 bit; } KEYS[] = {
+        { "A", KEY_A }, { "B", KEY_B }, { "X", KEY_X }, { "Y", KEY_Y }, { "L", KEY_L }, { "R", KEY_R },
+        { "LEFT", KEY_DLEFT }, { "RIGHT", KEY_DRIGHT }, { "UP", KEY_DUP }, { "DOWN", KEY_DDOWN }, { "SELECT", KEY_SELECT },
+        { "START", KEY_START }, { "ZR", KEY_ZR } };
+    unsigned i;
+    for (i = 0; i < sizeof KEYS / sizeof *KEYS; i++) if (!strcmp(KEYS[i].k, k)) return KEYS[i].bit;
+    return 0;
+}
+
 static int scn_api(const char *query, char *out, size_t n);   /* studio_scn.inc: act=scn */
+static int efx_api(const char *act, const char *query, char *out, size_t n);   /* studio_efx.inc: act=efx... */
 static int studio_api(const char *act, const char *query, char *out, size_t n)
 {
     char v[400], v2[32];
     const char *err = NULL;
     unsigned hash[4] = { 0, 0, 0, 0 };
     if (!strcmp(act, "scn")) return scn_api(query, out, n);   /* the Scene Studio, beside this one */
+    if (!strncmp(act, "efx", 3)) return efx_api(act, query, out, n);   /* the Effects Studio */
     if (!strcmp(act, "open")) { studio_open(); if (panel != P_STUDIO) err = toast; }
     else if (strcmp(act, "state") && panel != P_STUDIO) err = "the Studio is not open (act=open)";
     else if (!strcmp(act, "close")) studio_close();
