@@ -5,7 +5,8 @@
 usage: management_data.py DISC.cue OUT.bin [preview.png]
 Everything the menus show or rule on, by FFT's own ids (campaign/save.h), big-endian:
 - "FMG5", then u16 offsets: jobs, items, two reserved entries (names now in ffcj), icons, sprites,
-  portrait IDs, font, and Remove Unit's own text (offsets from the bank's start);
+  portrait IDs, font, and the roster's own text (offsets from the bank's start): Remove Unit's
+  from WORLD/WORLD.BIN, then the post-battle Brave/Faith notices from EVENT/REQUIRE.OUT;
 - 21 jobs of JOB_SIZE bytes: the 20 generic ones (Squire 0x4A .. Mime 0x5D, a unit's career
   row) then Ramza's own Squire (0x01): name, FFT id, skill set, growth and multiplier per raw
   stat (HP MP SP PA MA), Move, Jump, equipment type bits, the job levels each career needs
@@ -56,6 +57,21 @@ WORLD_TEXT = (('check', 0xb039e), ('menu', 0xab7b1), ('best', 0xab778), ('assign
 WORLD_EXPECT = {'check': 'Remove', 'menu': 'Remove\nQuit', 'best': 'Equip to the maximum',
                 'assigned': 'Cannot be removed', 'ramza': 'Remove me? No way.',
                 'bye0': 'more help', 'bye7': "don't\nwant to leave"}
+# EVENT/REQUIRE.OUT's post-battle Brave/Faith text (brave_faith.h), appended to the same
+# section after WORLD_TEXT: its section offsets sit at g_require_text_section_offsets
+# (0x801cbe70, the file loads at 0x801bf000), the text 0x80 bytes after them. Section 1 holds
+# the warnings, section 2 the departures; in each, entries 0..11 are Brave's for a generic
+# man, woman and monster (four variants each, picked by battle slot & 3), 12..23 Faith's, then
+# one entry per formation sprite group for Brave (24 + group) and Faith (0x62 + group)
+# (require_apply_permanent_brave_faith_changes_and_collect_warnings.c,
+# require_party_find_low_brave_high_faith_departures.c). The four notices in brave_faith.h's
+# order: Brave warning, Faith warning, Brave departure, Faith departure.
+REQUIRE_TEXT = 0x801cbe70 - 0x801bf000
+BF_NOTICES = ((1, 0, 24), (1, 12, 0x62), (2, 0, 24), (2, 12, 0x62))   # section, generic, story
+BF_GROUPS = 0x49
+BF_MONSTER_GROUPS = {72}                # Reis as the Holy Dragon: her lines are a monster's
+BF_EXPECT = {(0, 0): "I'm afraid of dying!", (1, 10): 'creator', (2, 'Mustadio'): 'Anything I do',
+             (3, 'Reis'): 'too bad'}    # (notice, generic entry or story name): text
 
 
 def world_text(b, at):
@@ -78,6 +94,53 @@ def world_text(b, at):
         else: raise ValueError('world byte %02X at %x' % (c, at))
     return s.strip('\n').rstrip()
 
+
+
+def require_entry(t):
+    """One REQUIRE.OUT entry: (speaker, text). The speaker line is E3 08 .. E3 00: a name, or
+    E1, the unit's own name (a generic unit's lines); F8 ends a line. One entry (Faith's
+    departure for the fourth monster) opens with two spaces and a line break first."""
+    t = t.lstrip(b'\xfa\xf8')
+    if not t.startswith(b'\xe3\x08'): return None, world_text(t + b'\xfe', 0)
+    end = t.index(b'\xe3\x00')
+    name = t[2:end]
+    # the source pads and indents its lines for its own box: the TI box wraps them anew
+    text = '\n'.join(' '.join(line.split()) for line in world_text(t[end + 2:] + b'\xfe', 0).split('\n'))
+    return ('' if name == b'\xe1' else decode(name)), text
+
+
+def brave_faith_texts(raw):
+    """The Brave/Faith notices' strings, in section 8's order after WORLD_TEXT: for each
+    notice, its twelve generic entries (man, woman, monster x 4 variants), then for each
+    notice the story characters' entries in one fixed order, each "Name\ntext". A name kept by several groups (an identity per chapter) keeps the first group
+    whose four entries all hold text, as the source has one per identity."""
+    offs = struct.unpack_from('<32I', raw, REQUIRE_TEXT)
+    data = REQUIRE_TEXT + 0x80
+    sec = {k: raw[data + offs[k]:data + offs[k + 1]].split(b'\xfe') for k in (1, 2)}
+    out = []
+    for n, (k, generic, _) in enumerate(BF_NOTICES):
+        for j in range(12):
+            who, text = require_entry(sec[k][generic + j])
+            assert who == '' and text, (n, j, who, text)
+            out.append(text)
+    story = {}
+    for g in range(BF_GROUPS):
+        lines = [require_entry(sec[k][first + g]) for k, _, first in BF_NOTICES]
+        if not all(who for who, _ in lines): continue     # a placeholder (no speaker)
+        names = {who for who, _ in lines}
+        assert len(names) == 1, (g, names)
+        if g in BF_MONSTER_GROUPS:      # a monster unit is named by its job on the TI: the
+            assert all(t.startswith('(') for _, t in lines), g    # generic monster lines
+            continue
+        story.setdefault(names.pop(), [t for _, t in lines])
+    for n in range(len(BF_NOTICES)):
+        for name, texts in story.items():
+            out.append(name + '\n' + texts[n])
+    for key, want in BF_EXPECT.items():
+        n, j = key
+        at = n * 12 + j if type(j) is int else 48 + n * len(story) + list(story).index(j)
+        assert want in out[at], (key, out[at])
+    return out
 
 
 def decode(t):
@@ -232,15 +295,18 @@ def main():
     section()
     body += pool[directory:directory+len(faces)]
     section(); body += font
-    section()                                  # Remove Unit's own text, from WORLD/WORLD.BIN
+    section()                                  # the roster's text: WORLD.BIN's, then REQUIRE.OUT's
     world_ids = []
     for key, at in WORLD_TEXT:
         t = world_text(world, at)
         want = WORLD_EXPECT.get(key)
         assert want is None or want in t, (key, t)
         world_ids.append(string(t))
+    for t in brave_faith_texts(disc.read(*files['EVENT/REQUIRE.OUT'])):
+        world_ids.append(string(t))
     world_at = len(body)
-    body += bytes((len(WORLD_TEXT), 0)) + bytes(2 * len(WORLD_TEXT))
+    assert len(world_ids) < 256
+    body += bytes((len(world_ids), 0)) + bytes(2 * len(world_ids))
     if len(body) & 1: body.append(0)
     text_at = len(body); body += strings
     put = lambda at, s: struct.pack_into('>H', body, at, 0 if s is None else text_at + s)
