@@ -136,6 +136,11 @@ Formation (2026-12-20, 3DS 81d30356): `manage.c` lists the saved guests after th
 source's `world_formation_build_record_list` (twenty slots) and `world_formation_sort_roster`
 (guests last) do; a guest cannot be dismissed (`world_formation_can_dismiss_unit`) and opens on
 its Status only, F1/F5 included (`roster_n`, `roster_slot`, `manage-test`).
+It shows the guest as himself, as `world_formation_build_unit_record` keeps a guest's own
+name and sprite: a guest record has a generic's type, so 2026-12-20's build drew Delita as a
+generic Squire named Arnold, KO on the 3DS (2026-12-21). Key 4 now gives "Delita" and the
+bank's picture 41: his Chapter I sheet (`DILY`) and Gariland's portrait, after Ramza's
+(`management_data.py`, `guest_delita`).
 
 ## Who joins and leaves, per scenario (census, 2026-12-21)
 
