@@ -265,6 +265,36 @@ indexed by its own rate, the shorter one holds its last picture.
 - **Bug reporter**: the map Studio's reporter is being factored for every ripper by the
   Scene Studio's session; the Effects Studio will plug into it rather than carry its own.
 
+## Decision menu, the user's second round (2026-12-21)
+
+The user will spend a long time in the console's decision menu, with many round trips:
+its experience comes first. Order approved: 1+2, 6, 5, 3, 4; 7 planned after 5.
+1. Text under the TI thumbnail cut off: one line a fact (c6789e4).
+2. Decision: the TI x2 on top, the PS1 at a third beside it (c6789e4).
+6. TI light green / orange / red (0d75f07, thresholds above).
+5. Every effect pre-categorised by Claude, the user decides (da7b65b); the share picked by
+   hand from the whole game, by likeness, category or job (2cb0524).
+3. Notes dictated, as in the map Studio (the shared reporter's microphone). Next.
+4. Effects ripped as code (Meteor) have no TI film: a plan first, the carrier may change.
+7. **Several Claude renders on one click** (planned, not built): a button asks Claude for
+   TI variants of an effect, shown side by side as the map Studio's "Looks par Claude".
+   - The ask goes through `asks` and the open Claude session answers it: no API credit.
+     Per click one short turn (the effect's sheet: size, fps, light, the variants already
+     made; three argument sets chosen: pool, frames kept, animation step, colours), a few
+     thousand tokens.
+   - PC time: a variant is a bank export with other arguments and a TI film under
+     ti-cycles; the PS1 film is the effect's own, never filmed again. ~20 s each (the UI's
+     figure; the last batch took 37 s an effect for PS1 and TI). **Three variants a click**:
+     ~1 min in series, ~25 s on the three bounded workers, little memory (ti-cycles, not
+     effect_anim). The 4-minute render ceiling applies; a failure is remembered.
+   - One open ask per effect: a second click while it runs adds nothing.
+   - Cache: a variant is keyed by a hash of its settings (effect, arguments, pool, the
+     exporter's version). A variant whose `variants/NAME/meta.json` holds the same hash is
+     served again, not filmed; the ask carries the hashes already made, so Claude proposes
+     new settings only. A new exporter changes the hash: everything is filmed again.
+   - Shown side by side with their lights, on the web and the 3DS; "Retenir" records the
+     `variant` verdict E3 already has.
+
 ## How to run it
 
 ```sh
