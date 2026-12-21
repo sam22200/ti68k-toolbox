@@ -53,7 +53,7 @@ typedef struct {
     u8 inv[128];                        // their item ids
     s16 floor_from_x,floor_from_y;
 } Mg;
-enum { NOTE_NONE, NOTE_JP, NOTE_LOCKED, NOTE_SAVE, NOTE_RAMZA };
+enum { NOTE_NONE, NOTE_JP, NOTE_LOCKED, NOTE_SAVE, NOTE_RAMZA, NOTE_GUEST };
 #define MENU_ROWS 2
 Mg mg;
 Save save;
@@ -108,7 +108,8 @@ static u16 ability_cost(u16 id) { return jm_cost(id); }
 // The roster as the source's Formation lists it (world_formation_build_record_list reads all
 // twenty slots): the party, then the story guests (slots 16..19) last, as
 // world_formation_sort_roster moves them; a guest cannot be dismissed
-// (world_formation_can_dismiss_unit) and here shows its Status only (3DS 81d30356).
+// (world_formation_can_dismiss_unit) but keeps every other screen, Equip, Abilities and Job
+// included: the source gates them on world_formation_get_unit_lock only (3DS 2026-12-21).
 static u8 roster_n(void)
 { u8 k, n = save.n; for (k = 0; k < GUEST_MAX; k++) if (save_guest_id(&save, k)) n++; return n; }
 static u8 roster_slot(u8 i)                     // a roster entry's save slot, guests PARTY_MAX + k
@@ -529,7 +530,7 @@ static void formation(void)
     if(save_egg(&save,mg.unit)){draw_rect(0,62,160,1,C_BLACK);egg_card(mg.unit);return;}
     (void)s;
     plate_at(62);                        // the sheet's own plate, under the roster
-    if(mg.screen==S_FORM){const char *f=guest_at(mg.unit)?"Guest  ENTER:status SHIFT:exit":"ENTER:unit ALPHA:menu SHIFT:exit";black((s16)((160-card_width(f))/2),95,f);}
+    if(mg.screen==S_FORM){const char *f=guest_at(mg.unit)?"Guest ENTER:unit ALPHA:menu SHIFT:exit":"ENTER:unit ALPHA:menu SHIFT:exit";black((s16)((160-card_width(f))/2),95,f);}
 }
 
 static void formation_cursor(void)
@@ -925,7 +926,7 @@ static void remove_panel(void)
 
 static void note_panel(void)
 {
-    static const char *const notes[] = { "", "Not enough JP", "", "Save failed", "" };
+    static const char *const notes[] = { "", "Not enough JP", "", "Save failed", "", "" };
     if (!mg.note) return;
     panel(5, 60, 150, 24);
     if (mg.note == NOTE_LOCKED) {
@@ -941,7 +942,8 @@ static void note_panel(void)
         world_line1(12, 64, world_str(W_RAMZA));
         black(12, 72, world_line2(world_str(W_RAMZA)));
         return;
-    } else black(12, 64, notes[mg.note]);
+    } else if (mg.note == NOTE_GUEST) black(12, 64, world_line2(world_str(W_ASSIGNED)));   // "Cannot be removed"
+    else black(12, 64, notes[mg.note]);
     black(12, 74, "ENTER or SHIFT");
 }
 
@@ -961,7 +963,7 @@ static void command_menu(void)
 {
     if(save_egg(&save,mg.unit)){if(!mg.confirm)egg_menu(0);return;}
     overlay_at(menu_rows, MENU_ROWS, "Menu", mg.row, 56, 15,
-               unit(mg.unit)->type == 2 ? 1 : 0);
+               unit(mg.unit)->type == 2 || guest_at(mg.unit) ? 1 : 0);   // FFT keeps both
 }
 
 static void list_cursor(void)
@@ -1285,8 +1287,8 @@ u8 game_update(void)
         && mg.screen != S_INV) {        // the inventory's own F1/F5 switches Eqp./All
         u8 n=roster_n(),tries=n;
         do{mg.unit=(u8)((mg.unit+(key&K_F1?n-1:1))%n);}
-        while((save_egg(&save,mg.unit)||((unit(mg.unit)->type==3||guest_at(mg.unit))&&mg.screen!=S_STATUS))&&--tries);
-        if(save_egg(&save,mg.unit)||((unit(mg.unit)->type==3||guest_at(mg.unit))&&mg.screen!=S_STATUS)){roster_position(S_FORM);return 1;}
+        while((save_egg(&save,mg.unit)||(unit(mg.unit)->type==3&&mg.screen!=S_STATUS))&&--tries);
+        if(save_egg(&save,mg.unit)||(unit(mg.unit)->type==3&&mg.screen!=S_STATUS)){roster_position(S_FORM);return 1;}
         if (mg.screen == S_JOBS) open_jobs();
         else if (mg.screen == S_LEARN || mg.screen == S_JOBTABLE) {   // KCK_16: the new unit's own jobs
             mg.screen = S_JOBTABLE; mg.ljob = career(unit(mg.unit)); mg.row = mg.top = 0;
@@ -1301,7 +1303,6 @@ u8 game_update(void)
         u8 tab = screen_tab(mg.screen);
         tab = (u8)(key & K_LEFT ? (tab ? tab - 1 : TAB_N - 1) : (tab + 1 == TAB_N ? 0 : tab + 1));
         if (u->type == 3 && (tab == TAB_LEARN || tab == TAB_JOB)) tab = TAB_STATUS;
-        if (guest_at(mg.unit)) tab = TAB_STATUS;   // a guest's sheet is its Status
         if (dest[tab] == S_JOBS) mg.back = mg.screen;   // the wheel's [shift] returns there
         mg.screen = dest[tab]; mg.row = mg.top = 0;
         if (mg.screen == S_JOBS) open_jobs();
@@ -1328,8 +1329,8 @@ u8 game_update(void)
         if (at / 5 < mg.top) mg.top = at / 5;
         if (at / 5 > mg.top + 1) mg.top = at / 5 - 1;
         if ((key & (K_ENTER | K_A))&&!save_egg(&save,mg.unit)) {   // an adult monster has Status only
-            mg.screen = prop_away(&save.missions.dispatches,mg.unit)||unit(mg.unit)->type==3||guest_at(mg.unit)?S_STATUS:S_EQUIP; mg.row = mg.top = 0; }
-        if ((key & (K_C | K_D)) && !guest_at(mg.unit)) { mg.screen = S_MENU; mg.row = 0;mg.slide=0; }
+            mg.screen = prop_away(&save.missions.dispatches,mg.unit)||unit(mg.unit)->type==3?S_STATUS:S_EQUIP; mg.row = mg.top = 0; }
+        if (key & (K_C | K_D)) { mg.screen = S_MENU; mg.row = 0;mg.slide=0; }
         return 1;
     case S_MENU:
         if (key & (K_B | K_ESC)) { roster_position(S_FORM); return 1; }
@@ -1342,6 +1343,9 @@ u8 game_update(void)
             if(save.missions.report.ready||(!mg.row&&prop_away(&save.missions.dispatches,mg.unit))){mg.note=NOTE_LOCKED;return 1;}
             if (!mg.row) {                           // Remove Unit
                 if (u->type == 2) { mg.note = NOTE_RAMZA; return 1; }
+                // a story guest stays, as world_formation_can_dismiss_unit refuses slots 16..19
+                // (its Equip, Abilities and Job are open, as FFT's Formation leaves them)
+                if (guest_at(mg.unit)) { mg.note = NOTE_GUEST; return 1; }
                 mg.remove = 1; mg.remove_row = 0; return 1;
             }
             mg.screen = S_ORDER; mg.row = mg.top = 0;
