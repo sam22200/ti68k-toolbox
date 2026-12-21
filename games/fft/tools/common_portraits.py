@@ -9,7 +9,9 @@ immediately before the even-aligned portrait data hold those three offsets,
 the510-entry generic-name directory offset and the unique portrait count.
 Portraits remain unchanged32x29 light/dark/mask records (348 bytes). Generic
 name offsets are relative to their own directory. Records stay in Flash.
-Written identically into opening/data and campaign/data.
+Written identically into opening/data and campaign/data. A portrait conversion the user
+approved in the Sprite Studio (manifest/sprites/<person>.json `portrait`) applies to every
+sheet of that person; none approved, the neutral conversion.
 """
 from pathlib import Path
 import sys,struct
@@ -30,18 +32,56 @@ ALIASES = {'Princess Ovelia': 'Ovelia', 'Female Knight': 'Agrias', 'Black knight
            'Priest': 'Simon'}
 
 
-def portrait(disc, files, spr_name):
+def convert(source, pal, look=None):
+    """The dialogue portrait (29 x 32, greys 0-3, -1 transparent) of the turned 48 x 32
+    strip `source` in palette `pal`, under a Sprite Studio portrait decision: plight shifts
+    the three luminance cuts (+ = lighter), pcontrast pulls the outer two apart, pskin
+    lightens the face's colours 13-15. None or all zero: interface.greys' cuts unchanged."""
+    lk = look or {}
+    lt, ct = lk.get('plight', 0), lk.get('pcontrast', 0)
+    scaled = np.array(Image.fromarray(source).resize((17, 27), Image.Resampling.NEAREST))
+    lum = (pal & 31) * .299 + (pal >> 5 & 31) * .587 + (pal >> 10 & 31) * .114
+    b, d, l = 7 - lt + ct, 16 - lt, 22 - lt - ct
+    g = np.where(lum <= b, 3, np.where(lum <= d, 2, np.where(lum <= l, 1, 0)))
+    if lk.get('pskin'):
+        g[13:16] = np.maximum(g[13:16] - 1, 0)
+    im = np.full((29, 32), -1, dtype=int)
+    im[1:28, 1:18] = np.where(scaled == 0, -1, g[scaled])
+    return interface.outline(im)
+
+
+_approved = {}
+
+
+def approved(spr_name):
+    """The portrait conversion the user approved in the Sprite Studio for the person a sheet
+    (BATTLE/<spr_name>.SPR) belongs to (its record's `portrait`, by the record's `sheets`),
+    or None. A proposal is not shipped. FFT_SPRITE_RECORDS: another folder (tests)."""
+    import json
+    import os
+    import decision_rule
+    folder = Path(os.environ.get('FFT_SPRITE_RECORDS') or HERE / 'manifest/sprites')
+    if folder not in _approved:
+        out = {}
+        for f in sorted(folder.glob('*.json')) if folder.is_dir() else []:
+            rec = json.loads(f.read_text())
+            v = decision_rule.value(rec.get('portrait'))
+            for name in rec.get('sheets') or [] if v else []:
+                out[name] = dict(v)
+        _approved[folder] = out
+    return _approved[folder].get(spr_name)
+
+
+def portrait(disc, files, spr_name, look=None):
+    """The shipped portrait record (planes) of a sheet: its approved conversion unless
+    `look` is given."""
     spr = disc.read(*files['BATTLE/%s.SPR' % spr_name])
     pal = np.frombuffer(spr[8 * 32:9 * 32], '<u2').astype(int)
     packed = np.frombuffer(spr[0x8200:0x9200], np.uint8).reshape(32, 128)
     sheet = np.empty((32, 256), np.uint8)
     sheet[:, ::2] = packed & 15; sheet[:, 1::2] = packed >> 4
-    source = np.rot90(sheet[:, 80:128])
-    scaled = np.array(Image.fromarray(source).resize((17, 27), Image.Resampling.NEAREST))
-    im = np.full((29, 32), -1, dtype=int)
-    im[1:28, 1:18] = interface.greys(scaled, pal)
-    interface.outline(im)
-    return bytes(interface.planes(im, 32))
+    source = np.ascontiguousarray(np.rot90(sheet[:, 80:128]))
+    return bytes(interface.planes(convert(source, pal, approved(spr_name) if look is None else look), 32))
 
 
 def main():

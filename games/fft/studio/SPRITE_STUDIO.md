@@ -353,9 +353,11 @@ stays reproducible by `make from-iso` + golden.
   - S11: the portrait is SELECT's third list on the look page. Its knobs are clarté,
     contraste and visage éclairci (`ss.PORTRAIT_KNOBS`), tried, validated or reset like the
     look's.
-    - Neutral, `ss.portrait_ti` is `common_portraits.portrait`, byte for byte on the 110
-      human sheets.
+    - `ss.portrait_ti` is `common_portraits.convert`, the shipped converter; neutral, its
+      bytes are those shipped before S11 on the 110 human sheets.
     - The top screen shows the PS1 portrait, the TI one in force and the one tried
       (`pps1.spp`, `pti.spp`).
-    - A validated conversion is a Studio decision (`rec['portrait']`). The game takes it only
-      through `common_portraits.py`, with the ship-gate and the user's OK.
+    - A validated conversion is a Studio decision (`rec['portrait']`). `common_portraits.approved`
+      reads the user's (a proposal is not shipped) for every sheet of the person, and
+      `ffcp.bin` depends on the records: the next build ships it once the record is on main
+      (user's OK, 2026-12-21).
