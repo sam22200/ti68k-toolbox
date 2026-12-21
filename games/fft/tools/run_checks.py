@@ -23,7 +23,10 @@ Makefile's PARALLEL_INPUTS (the battle compiled once per flag set, probe-*) is b
 phase 2 instead, after every serial input (it reads their headers), its own prerequisites
 in phase 1: it writes only its own directory, and five 6 s compiles run side by side.
 
-    run_checks.py GOAL... [--jobs N]        (Makefile: make test-j, guard-j, test-guard-j)
+    run_checks.py GOAL... [--jobs N] [--inputs-built]   (Makefile: make test-j, guard-j, test-guard-j)
+
+--inputs-built: phase 1 already ran (ship_gate.py builds the inputs first, to see which
+generated files moved): every input is only passed as `make -o`.
 
 Each GOAL is an aggregate: its prerequisites are the checks (its own recipe, an echo, is not
 run).
@@ -109,19 +112,25 @@ def plan(rules, phony, goals, late=()):
     return checks, inputs
 
 
+def suites(make, goals):
+    """(checks, inputs) of these aggregate goals, from make's database."""
+    rules, phony, late = database(make, goals)
+    return plan(rules, phony, goals, late)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('goals', nargs='+')
     ap.add_argument('--jobs', type=int, default=os.cpu_count() or 4)
+    ap.add_argument('--inputs-built', action='store_true')
     a = ap.parse_args()
     make = [os.environ.get('MAKE', 'make')]
-    rules, phony, late = database(make, a.goals)
-    checks, inputs = plan(rules, phony, a.goals, late)
+    checks, inputs = suites(make, a.goals)
     if not checks:
         sys.exit('run_checks: no check under %s' % ' '.join(a.goals))
     t0 = time.time()
     print('run_checks: %d checks, %d inputs (serial first)' % (len(checks), len(inputs)), flush=True)
-    if inputs and subprocess.run(make + inputs).returncode:
+    if inputs and not a.inputs_built and subprocess.run(make + inputs).returncode:
         sys.exit('run_checks: building the inputs failed')
     t1 = time.time()
     print('run_checks: inputs in %.0f s; %d checks on %d jobs' % (t1 - t0, len(checks), a.jobs), flush=True)
