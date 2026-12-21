@@ -34,7 +34,8 @@ Studio records choices; it never supplies bytes:
   choices only, no disc bytes), as the map records in `manifest/maps/`.
 - E5 turns an approved record into its `effects.json` line (a shared effect: its abilities
   mapped onto the representative's bank, never a copied file), runs `effect_manifest.py
-  record`, and ships with `golden.json` re-recorded by the ship-gate's `golden-refresh`.
+  record`, and ships with `golden.json` re-recorded by the merge gate (the files its build moves; from-iso
+  nightly, `campaign/MERGE_GATE.md`).
 - The three natives (Holy, Meteor, Holy Explosion) are the manifest's existing exception:
   recorded programs, hashed, nothing to rebuild. E4 films them and changes nothing.
 - E1 and E2 moved no shipped byte: `golden-refresh` on the E2 merge left `golden.json`

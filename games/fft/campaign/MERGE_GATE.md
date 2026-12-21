@@ -1,0 +1,82 @@
+# The merge gate: one keeper, a queue, three lanes, a nightly from-iso
+
+Every merge into `main` passes `make -C games/fft/campaign ship-gate` (skill `ti-commit`,
+step 10); there is no CI. Until 2026-12-21 each session ran it on its own merge under
+`flock ~/workspace/.fft-ship-gate.lock`: ~6 min of checks became 15-30 min of wall clock
+(a cold tree's inputs 535 s instead of 33 s warm, `golden-refresh` 10-12 min beside it), up to
+1 h 10 of waiting on the lock with five sessions queued, and a rerun whenever main moved.
+The user approved four changes ("go 1+2+3+4", 2026-12-21):
+
+1. **One keeper, a merge queue** (`tools/bin/fft-gate`). A session pushes its branch, gets the
+   person's OK on its ti-card, then `fft-gate submit BRANCH --card HASH`. One keeper, on a
+   persistent warm worktree (`~/workspace/.fft-gate/tree`, detached, the main checkout's
+   local tools linked), fetches main, merges every queued branch in submit order, runs ONE
+   gate on the batch, pushes `HEAD:main` and deletes the merged branches on origin. A red
+   batch is bisected (prefixes of the batch as merged) to the first branch that turns it
+   red: the green prefix is pushed, the culprit reported `red` with its log, the rest stays
+   queued. It holds the same lock for each batch, so a manual ship-gate still serializes.
+   The card and the person's OK stay per branch: `submit` refuses a branch without a card,
+   or whose card is stamped "à revoir"; a branch that moves after `submit` is refused (its
+   card covered the submitted commit).
+2. **No rerun when main moved by non-shipping files.** A green gate stays valid if every
+   file of the commits that landed meanwhile is in the light class below: the keeper merges
+   main in, checks the doc index, and pushes.
+3. **A fast lane for content rips** (`games/fft/tools/ship_gate.py`).
+4. **`make from-iso` + golden nightly** instead of per merge (`fft-gate nightly`, a systemd
+   user timer).
+
+## The lanes (`games/fft/tools/gate_classify.py`; unsure = full)
+
+| Lane | The diff touches only | The gate runs |
+|---|---|---|
+| light | Markdown; `studio/web/`; the Studios' servers and 3DS bridges (`hub items server sprite_server sceneserver fxserver tds sprite_tds scenetds sync3ds todo reports`.py); `check_*`/`test_*` files; `checks_outside.txt`; `tools/bin/fft-studio`; `tools/ti3ds/src/studio_*.inc`, `host_3ds.c` | the doc index; each touched `.py` compiled, `.json` parsed; `studio-test` (+ `sprite-studio-test`, `lookkit-test`, ti3ds `test` when theirs moved); each touched check's own make target |
+| fast | besides those: the Studios' records (`manifest/maps/NNN.json`, `scenes/`, `sprites/`, `effects/`), what `fft-studio ship` writes (`shipped.mk`, `packages/shipped.json`, `packages/chapter-NN.json`, `maps/progress.json`), `golden.json` | light's checks; the suites' inputs rebuilt serially (make remakes what is stale); the rebuilt files against `golden.json`; then at once `effect-pool-test packages-check packages-routing-check core-banks-check ram-check`, `real-check` when a bank other than a shipped map's or the shop's moved, and for each shipped map touched its kept views' depth against `FFT_CORE_DEPTH_MAX` plus the Studio's trial (record untouched: the merged record's banks on the shipped core, 6 v 6 started and played on ti3ds-pc: RAM, rotations, AI). No fluidity: no engine code moved |
+| full | anything else (game C/asm, Makefiles, generators, `studio/*.py` that build banks, `runtime/`, `lib/`, ti3ds-pc...) | the doc index; the inputs; `golden.json` as above; `run_checks.py test guard` (71 checks); `fluidity-check` |
+
+`GATE_LANE=full` (`fft-gate submit --full`) forces the full gate; a lane weaker than the diff
+needs is refused. The full lane checks exactly what the gate checked before: the lanes never
+weaken it for engine, C, asm or flag changes.
+
+**Golden per merge.** The generated files the inputs rebuilt (or whose golden entry the
+merge changed) are compared with `golden.json`; one the build moved is re-recorded and the
+keeper commits it on the merge (`chore(fft): golden.json after BRANCH`); the moved list is in
+`x/ship-gate/result.json`. A golden entry the merge changed for a file the build did not
+remake is red: a missing make dependency or a stale tree, which from-iso would not reproduce.
+
+## Using it
+
+```sh
+git push -u origin BRANCH                     # then ti-card and the person's OK
+tools/bin/fft-gate submit BRANCH --card HASH  # queued; starts the keeper if idle
+tools/bin/fft-gate status BRANCH --wait       # until merged (exit 0) or red/conflict (exit 1)
+tools/bin/fft-gate status                     # the queue, the keeper, the last night, the last results
+tools/bin/fft-gate cancel BRANCH
+tools/bin/fft-gate replay MERGE               # a past merge gated again in the keeper's tree, never pushed
+```
+
+The keeper runs under `systemd-run --user -p MemoryMax=12G` (`fft-gate-keeper-*` units), logs
+in `~/workspace/.fft-gate/log/`, one line per gate in `batches.jsonl`, a status per branch in
+`status/BRANCH.json`: `queued running merged red conflict refused cancelled`. A `conflict`
+branch is merged with origin/main on its own branch, pushed and submitted again.
+
+A manual `make -C games/fft/campaign ship-gate` still works on any merge (same lanes, same
+lock); `GATE_BASE=REF` names what the diff is taken against (default `origin/main`).
+
+## Nightly
+
+`fft-gate nightly` (timer `fft-gate-nightly.timer`, 03:15, installed by `fft-gate
+install-nightly`; `MemoryMax=12G`): main in an empty worktree, `make -C games/fft from-iso`
+(disc hash, the pinned decompilation and PS1 core, every data file, `golden.py check`), then
+the full gate there. Green: the tree is removed, `nightly/last-green.json` moves. Red: the tree
+is kept, the empty tree's own golden is written beside it (`nightly/DATE/golden.json`, to commit
+if the change was meant), and `~/workspace/.fft-gate/ALERT` names the step, its log and the
+commits since the last green night; every `fft-gate status` prints it first. The timer runs
+while the user's session is logged in (no linger).
+
+## Measured
+
+| Gate | Before (per session, 2026-12-21 logs) | After (keeper, warm) |
+|---|---|---|
+| full | inputs 33 s warm / 535 s cold, 71 checks 120-162 s, fluidity ~3 min, golden-refresh 10-12 min in parallel: 15-30 min wall | see the table below |
+| fast (content rip) | the full gate | see the table below |
+| queue | up to 1 h 10 on the lock, rerun on any main move | one gate per batch, no rerun for light moves |

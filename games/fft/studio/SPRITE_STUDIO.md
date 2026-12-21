@@ -89,8 +89,8 @@ converter, costume) as its bucket, so the ledger learns which of Claude's drops 
    read them and rebuild every shipped frame from the disc, so `make from-iso` in an empty
    clone reproduces it and `tools/golden.py check` holds. Nothing the Studio renders (TI
    frames, GIFs, sheets under `x/`) is ever copied into a bank. A decision that moves a bank
-   ships with its record committed and `golden.json` re-recorded (`make golden-refresh`,
-   run by the ship-gate). The first reader (2026-12-19): `units.approved_look(file)` -- an
+   ships with its record committed and `golden.json` re-recorded (by the merge gate for the
+   files its build moves, from-iso nightly: `campaign/MERGE_GATE.md`). The first reader (2026-12-19): `units.approved_look(file)` -- an
    **approved look** applies to every frame the generators convert from that person's
    sheets (`fftu`, `fftw`, the opening's actors and scene poses, the menus' job sprites,
    the world map's Ramza, the campaign scenes' standing actors; `save()` writes the
