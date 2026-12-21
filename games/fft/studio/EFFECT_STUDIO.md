@@ -75,7 +75,8 @@ carrier is the battle's C compiled on the PC: its screens are the calculator's b
 project's PC = TI checksum contract; the 68000 film on ti3ds-pc comes with E4. The TI window
 is known, not detected (`effect_review.ti_span`: from the carrier's first frame, the wash's
 `ticks` plus 20). Holy, Meteor and Holy Explosion ship as native programs: their TI side
-waits for E4 and the film keeps the PS1 side alone, saying why.
+is filmed off the chapter's own `@N` index entry and `ffpz_*.bin` program
+(`fxstudio.native_entry`, effect_review's prim path), on the same carrier and board.
 
 **One clock** (`effect-to-ti.md` §0a "it plays at x1"): PS1 at 59.5 fps, TI at 30, each side
 indexed by its own rate, the shorter one holds its last picture.
@@ -117,8 +118,8 @@ indexed by its own rate, the shorter one holds its last picture.
 
 - **All 86 assets filmed on the PS1 side, 81 on the TI side.** 47 staged on Ramza's own
   human set, 39 through a monster set (`--poke`: the technique written into the Goblin set
-  0xB3, range widened to 4 when below 2). No TI film for five: Holy, Meteor and Holy
-  Explosion are native programs (their 68000 film is E4), Shell has nothing to export,
+  0xB3, range widened to 4 when below 2). No TI film then for five: Holy, Meteor and Holy
+  Explosion were native programs (filmed since 2026-12-21, point 4), Shell has nothing to export,
   Quake does not fit the pool even as one picture (9,512 B against 3,000).
 - **One cast still not seen**: Sword Spirit (E133) through the monster set; the film is
   kept, flagged "CAST NON VU", and left out of the groups' saving.
@@ -279,7 +280,9 @@ its experience comes first. Order approved: 1+2, 6, 5, 3, 4; 7 planned after 5.
    a point or a zone of the PS1 or the TI, with the core's effect kinds
    (`reports.KINDS['effects']`); the clock stops while it is open; `fxtds` reads it with
    `reports.read` (the frames shown land in the note's context).
-4. Effects ripped as code (Meteor) have no TI film: a plan first, the carrier may change.
+4. Effects ripped as code (Holy, Meteor, Holy Explosion) now have their TI film: the
+   carrier already played an `@N` entry (effect_review `--prim`), only the Studio refused
+   it. No carrier change. Their variants stay out (a program is not a bank).
 7. **Several Claude renders on one click** (planned, not built): a button asks Claude for
    TI variants of an effect, shown side by side as the map Studio's "Looks par Claude".
    - The ask goes through `asks` and the open Claude session answers it: no API credit.
