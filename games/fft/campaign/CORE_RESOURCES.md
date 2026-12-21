@@ -273,11 +273,21 @@ dropped by the user for Chapter I: "si c'est si peu on laisse tomber").
   1.9 KB (LZSA1) to 2.6 KB (ZX0), and cost a 10 KB scene buffer in RAM and
   ~0.3-0.4M cycles at the scene's fade. Not worth it below roughly 200
   scene-only frames per chapter (about 8 KB saved).
-- If the 474 EVTCHR event poses (ids 500 and up, scenes only, no combat action)
-  ever ship through the Sprite Studio: ~77 KB as per-frame LZSA1, ~38 KB as one
-  ZX0 stream per scene split into chunks of at most 32 poses, decoded at a fade
-  (~380k cycles and 6.6 KB of RAM per chunk). Store them that way from the start,
-  after measuring the scene's RAM margin. Per-frame ZX0 was rejected.
+- The EVTCHR event poses (ids 500 and up, scenes only, no combat action) are not
+  shipped yet. When they ship through the Sprite Studio, they go **per frame in
+  LZSA1, today's path** (user's choice, 2026-12-21): every pack holds them with
+  room to spare, and the engine, scene RAM and scene entry stay as they are.
+  Measured per pack (per-frame LZSA1 / ZX0 per scene in chunks of at most 32 /
+  ledger Free): I 77,171 / 38,363 / already counted (the ledger's 100,947-byte
+  estimate becomes 25,067 bytes more room); II-A 39,662 / 14,634 / 514,138;
+  II-B 11,950 / 5,095 / 773,102; III-A 22,395 / 9,506 / 701,362; III-B 54,693 /
+  24,754 / 586,303; IV-A 45,637 / 20,300 / 474,200; IV-B 27,507 / 12,638 /
+  588,950; IV-C 32,846 / 13,382 / 549,214; Chapter IV side quests 39,162 /
+  18,584, in their own packs. Monsters' scene-only poses: 45, ~6.5 KB (x3 as FMB1).
+  Even with all 420,000 bytes of planned effects, IV-A keeps 54,200 bytes.
+- The reserve: ZX0 per scene in chunks of at most 32 poses, decoded at a fade
+  (~380k cycles and 6.6 KB of RAM per chunk), would give Pack I 39 KB more if its
+  unmeasured 242 KB or its secondary effects overflow. Per-frame ZX0 was rejected.
 - Combat frames stay one LZSA1 frame each: grouping them would save 27-38 KB
   per chapter, but a frame missing from the 48-frame cache would decode its
   whole group (95-265k cycles for 16 frames) inside the 360k frame budget.
