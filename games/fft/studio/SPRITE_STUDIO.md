@@ -346,7 +346,7 @@ stays reproducible by `make from-iso` + golden.
   - S14: the console lists every monster on the disc, whatever its chapter, like the jobs:
     sixteen ordinary families (sheets 134-149, DORA2 the Hydra) and the special ones
     (Byblos, the Lucavi, Reis's dragon…), each under its name. Those on their own SHP
-    (MON, CYOKO) stay listed « bientôt »: they open with the FMB1 converter (plan S2).
+    (MON, CYOKO) open since S2 (below); the special ones stay « bientôt ».
     The web list shows the console's groups, titles and French names, and every monster's
     PS1 picture (user 2026-12-21: « pourquoi t'as pas listé les monstres »).
   - Scene people (user 2026-12-21: « il manque le père de Ramza »): a person a scene draws
@@ -364,6 +364,17 @@ stays reproducible by `make from-iso` + golden.
     names `KNIGHT_W@3`, so the job's shipped look is untouched.
   - Monsters Chapter I's census meets head the list in their own titled group « Monstres du
     chapitre 1 » (group C, web and 3DS); the others stay under « Monstres » (X).
+  - S2 (monsters, 2026-12-21; user: « Les deux, groupe d'abord »): the sixteen ordinary
+    monster families open through the game's own FMB1 conversion (`monster_body_assets`):
+    `fmb_of` reads each family's representative job (`monster_appearance`) on the disc's job
+    table (sheet, palette), recomputes its approved scale and its flying flag; `ti_frame`
+    is the 64 x 64 canvas, feet (32, 44), with the bank's white outline; `cost` is the frame
+    `monster_body_bank.encode` packs, plus its 2-byte offset; `native_frames` = the five
+    body poses front and back (hover and flight for a flyer). No look of its own (family
+    `FMB1`: web and 3DS skip the look page). Checked: the 874 frames the bank ships come
+    out identical. Frames from an SP2 file (special attacks) show their reason. Goblin,
+    Piscodaemon and Skeleton, on a human SHP but drawn FMB1 in battle, move to it too: a
+    look approved for them under the human converter no longer applies.
   - S5: ZR on the look page shows, at the top, the character under the look tried beside the
     characters already in the game (`units.CHARS`, each under its look in force), the same
     three poses (`ref.txt`, `ref.spp`).
