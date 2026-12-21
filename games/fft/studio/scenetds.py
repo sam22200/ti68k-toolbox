@@ -23,7 +23,16 @@ push(sids): studio/scn/ on the console's SD, only the files that changed (index.
                N  note id, sample (-1: the whole scene), side, state, text, last reply
 pull(): every file the console wrote for this Studio in its one outbox, studio/out/ ("studio":
 "scenes"; studio/scn/out/ before S5b, still read), applied to the records as the user's
-own words (a note, a decision's approval or refusal), then deleted from the SD.
+own words (a note, a decision's approval or refusal, a crop set on the console), then
+deleted from the SD.
+The console's « Recadrage » page (scenecrop.py) asks for a crop's preview ("type": "crop",
+"seq", and "cut", "walls", "hmax", "x", "y", or none of them: the crop it opens on); pull()
+answers at once with S.crop.fxc (the source colours around the frame, 400 x 240, one
+picture), S.crop.fxa (the TI window) and S.crop.txt:
+  V  seq, cut (1/0), walls left, walls right, hmax (0: none), frame x, y, w
+  I  a line of words: the actors, what the default crop measured, what it proposed
+  E  why the crop was refused
+"type": "set" records the trim and the frame together, the user's.
 sync(): pull, and push what changed, every few seconds: the web client and the console read
 the same records (manifest/scenes/S.json).
 """
@@ -215,9 +224,55 @@ def push(sids=None, host=None, log=print):
     return n
 
 
+CROPS = []                        # the previews the console asked for during a pull
+
+
+def _crop():
+    import scenecrop
+    scenecrop.sc = sc                     # this module's Scene Studio (loaded as 'scstudio'), not a second copy
+    return scenecrop
+
+
+def crop_of(sid, o):
+    """The trim and the frame a console request names (scenecrop.candidate when it names none)."""
+    cr = _crop()
+    if 'x' not in o:
+        return cr.candidate(sid)
+    trim = sc._valid('trim', dict(view=cr.view_of(sid), walls=[int(k) for k in o['walls']],
+                                  hmax=int(o['hmax']) or None, caps=True)) if int(o.get('cut', 1)) else None
+    return trim, sc._valid('frame', dict(x=o['x'], y=o['y'], w=o.get('w', 160)))
+
+
+def crop_files(sid, seq, o):
+    """S.crop.fxc, S.crop.fxa and S.crop.txt: the preview of the crop the console asked for."""
+    import fxstudio
+    import fxtiles
+    try:
+        trim, frame = crop_of(sid, o)
+        p = _crop().preview(sid, trim, frame)
+    except (ValueError, KeyError, TypeError) as x:
+        return {sid + '.crop.txt': ('V\t%d\nE\t%s\n' % (seq, _flat(x))).encode('utf-8')}
+    w = trim['walls'] if trim else [0, 0]
+    w = w if isinstance(w, list) else [w, w]
+    rows = ['V\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d' % (seq, 1 if trim else 0, w[0], w[1], (trim or {}).get('hmax') or 0,
+                                                    frame['x'], frame['y'], frame['w'])]
+    rows += ['I\t' + _flat(t) for t in p['info']]
+    return {sid + '.crop.fxc': fxstudio.fxc([p['ps1']], 1000), sid + '.crop.fxa': fxtiles.encode([p['ti']], 1000, at=(0, 0)),
+            sid + '.crop.txt': ('\n'.join(rows) + '\n').encode('utf-8')}
+
+
 def apply(o):
-    """One file the console wrote: a note or a decision, the user's own."""
+    """One file the console wrote: a note, a decision or a crop, the user's own; a crop's
+    preview asked for (answered by pull)."""
     sid = '%03x' % int(o['scene'], 16)
+    if o['type'] == 'crop':
+        CROPS.append((sid, int(o.get('seq', 0)), o))
+        return 'crop preview %s' % sid
+    if o['type'] == 'set':                      # the crop set on the console: trim and frame together
+        trim, frame = crop_of(sid, o)
+        sc.decide(sid, 'trim', trim, 'user', note='3DS : recadrage réglé sur la console')
+        sc.decide(sid, 'frame', frame, 'user', note='3DS : recadrage réglé sur la console')
+        return 'crop set on %s' % sid
     if o['type'] == 'note':
         t = o.get('t')
         rep = reports.read(dict(o, side=o.get('side') or 'both'), 'scenes', subject=('scene',))
@@ -259,9 +314,15 @@ def pull(host=None):
         r = apply(o)
         scenes.add('%03x' % int(o['scene'], 16))
         return r
+    del CROPS[:]
     done, errors = tds.pull_outbox('studio', one, host, token, studio='scenes')
     d, e = tds.pull_outbox(DIR[4:], one, host, token)          # an app before S5b
     done += d; errors += e
+    last = {}
+    for sid, seq, o in CROPS:                   # the last request of each scene, answered now
+        last[sid] = (seq, o)
+    for sid, (seq, o) in last.items():
+        tds.push_index(DIR[4:], crop_files(sid, seq, o), host, token)
     if done:
         sc.event('pull-3ds', host=host, applied=done)
     return dict(applied=len(done), done=done, errors=errors, scenes=sorted(scenes))

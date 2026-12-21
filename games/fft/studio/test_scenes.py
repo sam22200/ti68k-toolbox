@@ -109,6 +109,12 @@ assert extract.trimmed(P, 10, 10, dict(view=1, walls=6, hmax=None)) == {0, 1}   
 assert extract.trimmed(P + [poly(8, 3, 0, 4)], 10, 10, dict(view=0, walls=[2, 0], hmax=None)) == {4}
 assert extract.trimmed(P + [poly(8, 3, 0, 4)], 10, 10, dict(view=0, walls=[0, 2], hmax=None)) == set()
 assert sc._valid('trim', dict(view=2, walls=[1, 4], hmax=8.08)) == dict(view=2, walls=[1, 4], hmax=9)
+# caps: on the cut rows, what floats more than 1 above its tile's lowest polygon goes too (a
+# wall's flat top); the floor stays; without caps (the shipped chapel) nothing more
+Q = [poly(5, 1, 0, .5), poly(5, 1, 6, 6.5), poly(5, 5, 6, 6.5)]
+assert extract.trimmed(Q, 10, 10, dict(view=2, walls=2, hmax=None)) == set()
+assert extract.trimmed(Q, 10, 10, dict(view=2, walls=2, hmax=None, caps=True)) == {1}, 'off the cut rows: kept'
+assert sc._valid('trim', dict(view=2, walls=1, hmax=8, caps=1)) == dict(view=2, walls=1, hmax=8, caps=True)
 # the rip: six planes cut to the frame, byte columns outside the canvas blank (the chapel's
 # 224-pixel window starts 24 pixels left of it), packed as the scene player reads a picture
 fake = np.arange(40, dtype=np.uint8)[None, None, :].repeat(212, 1).repeat(6, 0) + 1
@@ -231,6 +237,19 @@ except ValueError:
     pass
 assert sc_._valid('weather', 'snow') == 'snow' and sc_._valid('weather', None) == 'none'
 assert [x.split('\t')[1] + ':' + x.split('\t')[4] for x in t if x[0] == 'D'] == ['view:default', 'trim:default', 'frame:default', 'staging:default', 'weather:default']
+
+# the console's « Recadrage » page: a preview asked for waits for the pull's answer; the crop
+# set there lands as the user's trim and frame together; a refused one says why (no disc)
+del scenetds.CROPS[:]
+assert scenetds.apply(dict(type='crop', scene='1', seq=3)) == 'crop preview 001' and scenetds.CROPS[-1][:2] == ('001', 3)
+rot = scenetds._crop().view_of('001')
+assert scenetds.apply(dict(type='set', scene='1', cut=1, walls=[2, 3], hmax=10, x=13, y=40)) == 'crop set on 001'
+assert sc_.value('001', 'trim') == dict(view=rot, walls=[2, 3], hmax=10, caps=True), sc_.value('001', 'trim')
+assert sc_.value('001', 'frame') == dict(x=8, y=40, w=160) and sc_.record('001')['decisions']['frame']['author'] == 'user'
+scenetds.apply(dict(type='set', scene='1', cut=0, walls=[2, 3], hmax=9, x=16, y=40))
+assert sc_.value('001', 'trim') is None, 'no cut: the walls and the height go with it'
+bad = scenetds.crop_files('001', 4, dict(cut=1, walls=[9, 1], hmax=3, x=0, y=0))
+assert list(bad) == ['001.crop.txt'] and bad['001.crop.txt'].decode().startswith('V\t4\nE\ttrim.walls'), bad
 
 # who joins and leaves (tools/roster_changes.py): the require rules run by opcode 0x78 7,
 # CallFunction 1 joins silently, DismissUnit removes; an AddUnit holds for the ENTD's events
