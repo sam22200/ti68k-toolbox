@@ -338,7 +338,7 @@ def main():
         (fxd / '5.fxa').write_bytes(b'FXA1two')
         fxtiles.OUT, fxtiles.build = fxd, lambda ids=None: []
         r = tds.push(56)
-        assert len(r['files']) == 24 and r['files'][0] == 'fx/' and r['files'][-1] == 'map.txt' and con.opens == 1
+        assert len(r['files']) == 25 and r['files'][0] == 'fx/' and r['files'][-1] == 'map.txt' and con.opens == 1
         assert con.fs['studio/fx/5.fxa'] == b'FXA1two' and con.fs['studio/fx/index.txt'].count(b'\n') == 2
         tds.INDEX.clear()
         n_puts = len(con.puts)
@@ -787,6 +787,20 @@ def main():
         assert any(p['code'] == 'weather-forced' for p in ms.verdict(56)['problems'])
         assert ms.decision(56, 'fx_weather') == [] and ms.record(56)['decisions']['weather']['value'] == 'rain', \
             'the user took the rain out: kept through the whole test'
+        # the Scènes menu (user 2026-12-21): the maps only scenes use, each with its scenes,
+        # on the web (api/scene-maps) and the console (studio/scenes.txt, pushed with a map)
+        sm = cat.scene_maps()
+        kinds = {e['map']: e['kind'] for e in cat.built()['maps']}
+        assert len(sm) == 31 and sum(len(r['scenes']) for r in sm) == 48, (len(sm), sum(len(r['scenes']) for r in sm))
+        assert all(kinds[r['map']] == 'scene' and r['scenes'] for r in sm), 'no battle map, no map without a scene'
+        assert not {71, 75, 101, 102} & {r['map'] for r in sm}, 'the maps no scene uses stay out'
+        r94 = next(r for r in sm if r['map'] == 94)
+        assert [s['scene'] for s in r94['scenes']] == ['02a', '092', '0bd', '11a']
+        assert r94['scenes'][0]['path'] == '/scenes/?scene=02a' and r94['scenes'][0]['trigger_fr'] == 'à la suite'
+        lines = con.fs['studio/scenes.txt'].decode().splitlines()
+        assert len(lines) == 31 and all(len(x.encode()) < 400 for x in lines), 'the console reads 400-byte lines'
+        assert '94\tBroke down shed - Stone building\t1\t02a ch.1 à la suite;092 ch.2 à la suite;0bd ch.2' in \
+            con.fs['studio/scenes.txt'].decode()
     print('studio-test: records, proposals, notes, the light, the rip catalogue, P1.1, undo, '
           'the look, the duel and the 3DS sync hold')
 

@@ -8,6 +8,7 @@ stamp the client polls). JSON in and out, PNG for pictures, stdlib only, like ti
   GET  /api/inventory                  every map of the census: light and reasons (not ripped yet)
   GET  /api/catalog                    the rip catalogue: every map, packs, progress, next map
   GET  /api/catalog/N/history          this map's events
+  GET  /api/scene-maps                 the Scènes menu: the maps only scenes use, with their scenes
   GET  /api/thumbs/N.png               the map's thumbnail (404 until `fft-studio catalog --thumbs`)
   GET  /api/maps/N                     record + verdict
   GET  /api/maps/N/img/ps1|ti|shipped|heat/R.png   a panel (?units=0, ?look={json} a variant)
@@ -109,6 +110,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, dict(ms.inventory(), depth_max=ms.DEPTH_MAX))
             if p == '/api/catalog':
                 return self.send(200, cat.catalog())
+            if p == '/api/scene-maps':
+                return self.send(200, cat.scene_maps())
             if p == '/api/effects':                  # the Eau / Météo menus (effects.py)
                 import effects
                 return self.send(200, effects.catalogue())
