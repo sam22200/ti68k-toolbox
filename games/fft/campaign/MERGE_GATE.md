@@ -58,8 +58,11 @@ tools/bin/fft-gate replay MERGE               # a past merge gated again in the 
 ```
 
 The keeper runs under `systemd-run --user -p MemoryMax=12G` (`fft-gate-keeper-*` units) from a
-stable copy, `~/workspace/.fft-gate/bin/` (fft-gate and the gate tools, refreshed by every
-`submit` and `install-nightly`): never from its own tree, which it resets to main + a batch. Logs
+stable copy, `~/workspace/.fft-gate/bin/` (fft-gate and the gate tools): never from its own tree,
+which it resets to main + a batch. That copy is written from `origin/main` only, freshly fetched
+(when `submit` starts the keeper, when the keeper starts, after each push, by `install-nightly`),
+never from the checkout a `submit` runs in: a branch cut before a gate fix would put its older
+fft-gate back (`test_fft_gate.py`, `test_stable_ignores_old_submit`). Logs
 in `~/workspace/.fft-gate/log/`, one line per gate in `batches.jsonl`, a status per branch in
 `status/BRANCH.json`: `queued running merged red conflict refused cancelled`. A `conflict`
 branch is merged with origin/main on its own branch, pushed and submitted again.
