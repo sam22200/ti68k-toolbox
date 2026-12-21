@@ -71,8 +71,10 @@ added status shows its word under the number, as Oil does (Stasis Sword's Stop, 
 flashes 24 frames, white and black by four, and "Critical" sits under the number as a word
 (`test_fft` blows, `core-combat-check` UI). A miss dodges (the user's request, same session):
 its target takes the DEFEND frame and slides three pixels aside and back over 12 frames, then
-idles (`test_fft` blows). Band 2's effect draw keeps 12 bytes after both (`ram-check`): the
-next resident byte must be paid for elsewhere.
+idles (`test_fft` blows). Band 2's effect draw kept 12 bytes after both; its 4,784-byte part
+now borrows the pose cache when the heap cannot take it, and the heap keeps 4,722 bytes there
+(`ram-check`; SURFACE_FX.md "the draw's part"). ram-check and fluidity-check play their
+battles on a fixed seed (`ti3ds_ram.SEED`): a Formation sprite more had rolled another AI plan.
 
 ## Open items
 

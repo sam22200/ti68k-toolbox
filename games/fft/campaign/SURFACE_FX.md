@@ -1004,6 +1004,14 @@ varied places and sparse timing.
   bytes never lends now, and the draw's part, given back by op 6 in the same frame, takes no
   air. `scenario_auto` (real-check, ram-check) fails a battle whose frame counter stops for
   5 s: ram-check had passed it as a quiet battle.
+- **The draw's part borrows the pose cache (2026-12-21)**: after the critical and the dodge,
+  Gariland's draw frame kept 12 bytes for its 4,784-byte part. When the heap cannot take it,
+  op 8 bit 7 now lends it whole entries of the cache (up to 31 of 32, tiles lent or not; the
+  door rounds to 208-byte entries, `acache` checked); op 6 gives them back in the same frame
+  and the evicted poses are decoded again (at most one per unit on screen, 19-45k cycles each,
+  once a battle). The heap keeps 4,722 bytes in that frame; ram-check reports such a part
+  instead of walking it. Measured on ti3ds-pc: the draw kept at Gariland after New Game,
+  after defeat and title, and after Save, defeat and Continue.
 - **A water effect needs water tiles**: without them the shore part is never wanted and
   `surf_link` drops the effect, so the draw no longer picks one (`surf_ram_fits`,
   `fxpick.ram_bytes`): Orbonne's Studio record had water, its battle none, and its forced
