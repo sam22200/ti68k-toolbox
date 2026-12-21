@@ -59,6 +59,17 @@ table.kv td:first-child { color: var(--muted); width: 32%; }
 .parts { color: var(--muted); font-size: 11px; }
 .note { color: var(--muted); font-size: 12px; margin-top: 10px; }
 a { color: var(--accent2); }
+.decide { margin-top: 12px; padding: 10px; border-radius: 12px; background: var(--glass); border: 1px solid var(--line); }
+.decide h3 { margin: 0 0 6px; font-size: 14px; }
+.decide .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+.decide input, .decide textarea { background: var(--bg2); color: var(--ink); border: 1px solid var(--line2); border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 12px; }
+.decide textarea { width: 100%; min-height: 44px; }
+.thread div { padding: 5px 8px; border-radius: 8px; background: var(--bg2); margin-top: 4px; font-size: 12px; }
+.thread .claude { border-left: 3px solid var(--info); }
+.vars { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.vars figure { margin: 0; font-size: 11px; color: var(--muted); }
+.vars img { width: 160px; image-rendering: pixelated; border-radius: 6px; }
+.pill.ok { color: var(--green); background: var(--green-bg); border-color: transparent; }
 #toast { position: fixed; bottom: 16px; right: 16px; background: var(--glass); border: 1px solid var(--line2); padding: 9px 14px; border-radius: 10px; display: none; }
 </style>
 </head>
@@ -73,7 +84,7 @@ a { color: var(--accent2); }
 <div class="bar">
   <div class="seg" id="tiers"></div>
   <select id="cat"><option value="">Toutes catégories</option></select>
-  <div class="seg" id="only"><button data-v="" class="on">Tous</button><button data-v="film">Filmés</button><button data-v="reuse">Partage proposé</button><button data-v="groups">Groupes mesurés</button><button data-v="fail">À revoir</button></div>
+  <div class="seg" id="only"><button data-v="" class="on">Tous</button><button data-v="film">Filmés</button><button data-v="reuse">Partage proposé</button><button data-v="groups">Groupes mesurés</button><button data-v="monster">Monstres</button><button data-v="cover">Couverture</button><button data-v="forgot">Oubliés</button><button data-v="todo">Verdicts</button><button data-v="fail">À revoir</button></div>
   <span style="flex:1"></span>
   <button class="btn" id="push">📱 Envoyer à la 3DS</button>
 </div>
@@ -106,7 +117,9 @@ async function load() {
 const bad = r => r.film_error || (r.film && (r.film.ti_error || r.film.cast_seen === false));
 function rows() {
   return D.rows.filter(r => (tier == 'all' || r.tier == tier) && (!$('#cat').value || r.category == $('#cat').value)
-    && (!only || (only == 'film' ? r.film : only == 'fail' ? bad(r) || (!r.staging && !r.duplicate_of) : r.reuse.length)));
+    && (!only || (only == 'film' ? r.film : only == 'fail' ? bad(r) || (!r.staging && !r.duplicate_of)
+                  : only == 'monster' ? r.monster
+                  : only == 'todo' ? (r.verdict && r.verdict.state != 'approved') || r.notes_open : r.reuse.length)));
 }
 
 async function renderGroups() {
@@ -121,8 +134,90 @@ async function renderGroups() {
   for (const a of $('#list').querySelectorAll('[data-go]')) a.onclick = () => show(a.dataset.go);
 }
 
+const VL = {keep: 'garder', variant: 'variante', share: 'partager', drop: 'abandonner'};
+function vpill(v) {
+  if (!v) return '';
+  const t = VL[v.value] + (v.value == 'share' ? ' ' + v.share_with : v.value == 'variant' ? ' ' + v.variant : '');
+  return `<span class="pill ${v.state == 'approved' ? 'ok' : 'warn'}">${esc(t)}${v.state == 'approved' ? '' : ' ?'}</span>`;
+}
+
+async function renderCoverage() {
+  const C = await (await fetch('api/coverage')).json();
+  const list = C.effects || [];
+  $('#list').innerHTML = `<div class="sub">${list.length} effets joués par des aptitudes du disque mais absents du plan. Pour chacun, la banque prévue qui pourrait le jouer,
+      classée sur la silhouette d'abord (la couleur ne compte presque pas : la TI n'a que quatre gris). « Partager » enregistre ton verdict sur l'effet non prévu.</div>`
+    + (list.map(x => `<div class="group"><b>${esc(x.id)}</b> <span class="sub">· ${esc(x.abilities.slice(0, 4).join(', '))}</span>
+      <div class="members">${(x.suggest || []).map(s => `<div class="m" style="width:160px">
+        <div class="thumb" data-go="${s.id}" style="background-image:url('api/effects/${s.id}/thumb.png')"></div>
+        <b>${esc(s.name)}</b> ${s.score.toFixed(2)}${s.shipped ? ' <span class="pill ship">livré</span>' : ''}<br>${esc(s.why)}
+        <br><button class="btn" data-share="${x.id}|${s.id}">Partager avec ${esc(s.name)}</button></div>`).join('') || '<span class="sub">non décodé</span>'}</div></div>`).join('')
+      || '<div class="empty">Pas encore calculé : <code>fft-effects coverage --refresh</code>.</div>');
+  for (const a of $('#list').querySelectorAll('[data-go]')) a.onclick = () => show(a.dataset.go);
+  for (const b of $('#list').querySelectorAll('[data-share]')) b.onclick = async () => {
+    const [me, rep] = b.dataset.share.split('|');
+    await post(`api/effects/${me}/decide`, {value: 'share', share_with: rep});
+    toast(`${me} : partage avec ${rep} enregistré`); b.disabled = true;
+  };
+}
+
+async function renderForgotten() {
+  const L = await (await fetch('api/forgotten')).json();
+  $('#list').innerHTML = `<div class="sub">Effets que le plan a oubliés et qu'aucune banque prévue ne couvre bien (meilleure ressemblance sous 0,70),
+      classés par nombre d'aptitudes et de métiers. Une suggestion de Claude, pas un rip : à toi de dire s'ils valent une place.</div>`
+    + (L.map(x => `<div class="group"><b>${esc(x.abilities[0])}</b> <span class="sub">${x.id}</span>
+      <div class="sub">${esc(x.abilities.join(', '))}</div><div>${esc(x.jobs.join(', ') || '—')}</div><div class="sub">${esc(x.why)}</div></div>`).join('')
+      || '<div class="empty">Pas encore calculé : <code>fft-effects coverage --refresh</code>.</div>');
+}
+
+async function post(url, body) {
+  const r = await fetch(url, {method: 'POST', body: JSON.stringify(body)});
+  const j = await r.json();
+  if (!r.ok) { toast('Échec : ' + (j.error || r.status)); throw new Error(j.error); }
+  return j;
+}
+
+async function decidePanel(r) {
+  const X = await (await fetch(`api/effects/${r.id}/detail`)).json();
+  const rec = X.record, v = rec.verdict, c = X.cycles;
+  const share = r.group && r.group.rep != r.id ? r.group.rep : (r.near[0] || {}).id;
+  const thread = (rec.notes || []).map(n => `<div class="${n.by == 'claude' ? 'claude' : ''}"><b>${n.by == 'user' ? 'Toi' : 'Claude'}</b> · ${esc(n.text)}
+      ${n.replies.map(p => `<div class="${p.by == 'claude' ? 'claude' : ''}"><b>${p.by == 'user' ? 'Toi' : 'Claude'}</b> · ${esc(p.text)}</div>`).join('')}</div>`).join('');
+  const vars = (X.variants || []).filter(m => !m.own).map(m => [m.name, m]).map(([n, m]) => `<figure>${m.filmed ? `<img src="api/effects/${r.id}/variants/${n}/ti.gif?${Date.now()}">` : ''}
+      <figcaption><b>${esc(n)}</b> <code>${esc((m.args || []).join(' '))}</code> ${m.pool || ''}${m.bytes ? ` · ${m.bytes} o` : ''}
+      ${m.cycles ? ` · pic ${(m.cycles.peak / 1000).toFixed(0)}k` : ''} <button class="btn" data-var="${esc(n)}">Choisir</button></figcaption></figure>`).join('');
+  const ship = X.ship || {};
+  $('#decide').innerHTML = `<h3>Décision ${vpill(v)}</h3>
+    ${v ? `<div class="sub">${v.state == 'approved' ? 'Validé' : 'Proposé par Claude'} le ${esc(v.at)}${v.note ? ' — ' + esc(v.note) : ''}</div>` : ''}
+    <div class="row">
+      <button class="btn" data-v="keep">✓ Garder</button>
+      ${share ? `<button class="btn" data-v="share" data-s="${share}">⇄ Partager avec ${share}</button>` : ''}
+      <button class="btn" data-v="drop">✕ Abandonner</button>
+      ${v && v.state != 'approved' ? '<button class="btn primary" id="approve">Valider la proposition</button>' : ''}
+    </div>
+    <div class="sub" style="margin-top:8px">68000 (E4) : ${c ? `pic <b>${c.peak.toLocaleString('fr')}</b> cycles (${c.variant}) — budget d'auteur 310 000, plafond accepté 418 810${c.peak > 418810 ? ' <b style="color:var(--red)">au-dessus</b>' : c.peak > 310000 ? ' <b style="color:var(--orange)">au-dessus du budget</b>' : ''}` : 'pas mesuré'}
+      <button class="btn" id="cyc">Mesurer</button></div>
+    ${X.covers.length ? `<div class="sub" style="margin-top:6px">Couvrirait aussi : ${X.covers.map(x => `${esc(x.name)} ${x.score.toFixed(2)}`).join(' · ')}</div>` : ''}
+    <div class="sub" style="margin-top:6px">Livraison (E5, à blanc) : ${ship.refused ? esc(ship.refused) : `${ship.entries.length} ligne(s) effects.json${ship.bank ? ', banque ' + ship.bank : ''} — gelée, sur ta demande explicite seulement`}</div>
+    <h3 style="margin-top:10px">Variantes</h3><div class="vars">${vars || '<span class="sub">aucune</span>'}</div>
+    <div class="row"><input id="vname" placeholder="nom" size="8"><input id="vargs" placeholder="--keep 0,2 --scale 0.5" size="26">
+      <select id="vpool"><option>fx</option><option>gain</option></select><button class="btn" id="vgo">Filmer la variante</button></div>
+    <h3 style="margin-top:10px">Notes</h3><div class="thread">${thread || '<span class="sub">aucune</span>'}</div>
+    <textarea id="ntext" placeholder="Ta note pour Claude…"></textarea><div class="row"><button class="btn" id="ngo">Envoyer la note</button></div>`;
+  const again = () => { load(); };
+  for (const b of $('#decide').querySelectorAll('[data-v]'))
+    b.onclick = async () => { await post(`api/effects/${r.id}/decide`, {value: b.dataset.v, share_with: b.dataset.s}); toast('Verdict enregistré'); again(); };
+  for (const b of $('#decide').querySelectorAll('[data-var]'))
+    b.onclick = async () => { await post(`api/effects/${r.id}/decide`, {value: 'variant', variant: b.dataset.var}); toast('Variante retenue'); again(); };
+  if ($('#approve')) $('#approve').onclick = async () => { await post(`api/effects/${r.id}/approve`, {}); toast('Validé'); again(); };
+  $('#cyc').onclick = () => run(`api/effects/${r.id}/cycles`, {}, 'Mesure des cycles 68000 (~1 min)…');
+  $('#vgo').onclick = () => run(`api/effects/${r.id}/variant`, {name: $('#vname').value || 'v1', args: $('#vargs').value, pool: $('#vpool').value}, 'Variante en film sur la TI…');
+  $('#ngo').onclick = async () => { if (!$('#ntext').value.trim()) return; await post(`api/effects/${r.id}/note`, {text: $('#ntext').value}); toast('Note envoyée'); again(); };
+}
+
 function render() {
   if (only == 'groups') return renderGroups();
+  if (only == 'cover') return renderCoverage();
+  if (only == 'forgot') return renderForgotten();
   let html = '', last = null;
   for (const r of rows()) {
     if (r.tier != last) { html += `<div class="tier">${D.tiers[r.tier]}</div>`; last = r.tier; }
@@ -132,9 +227,10 @@ function render() {
     html += `<div class="card ${sel == r.id ? 'sel' : ''}" data-id="${r.id}">
       <div class="thumb" ${th}>${r.film ? '' : r.id}</div>
       <div><div class="name">${esc(r.name)} <span class="sub">${r.id}</span></div>
-        <div><span class="pill">${esc(r.category_label)}</span>${r.kind ? `<span class="pill">${r.kind}</span>` : ''}
+        <div><span class="pill">${esc(r.category_label)}</span>${r.monster ? '<span class="pill warn">monstre</span>' : ''}${r.kind ? `<span class="pill">${r.kind}</span>` : ''}
         ${r.shipped ? '<span class="pill ship">livré</span>' : ''}${r.film ? '<span class="pill film">filmé</span>' : ''}
         ${r.reuse.length ? '<span class="pill warn">partage ?</span>' : ''}${r.group && r.group.rep != r.id ? `<span class="pill warn">≈ ${r.group.rep}</span>` : ''}
+        ${vpill(r.verdict)}${r.notes_open ? '<span class="pill warn">note</span>' : ''}${r.covers && r.covers.length ? `<span class="pill">couvre ${r.covers.length}</span>` : ''}
         ${bad(r) ? '<span class="pill warn">à revoir</span>' : ''}${r.duplicate_of ? `<span class="pill warn">= ${r.duplicate_of}</span>` : ''}</div>
         <div class="sub">${esc(r.plays.slice(0, 5).join(', '))}</div></div>
       <div class="size">${size}</div></div>`;
@@ -150,6 +246,8 @@ function show(id) {
     ['Plan V3', `${D.tiers[r.tier]} n° ${r.n}` + (r.units ? ` · ${r.units} unités du chapitre I` : '')],
     ['Fichier', r.effect != null ? `EFFECT/E${String(r.effect).padStart(3, '0')}.BIN · ${r.kind}` : 'non résolu'],
     ['Aptitudes du fichier', r.plays.join(', ') || '—'],
+    ['Métiers', (r.jobs || []).join(', ') || '—'],
+    ['Couvrirait aussi', (r.covers || []).map(c => `${esc(c.name)} ${c.score.toFixed(2)}`).join(' · ') || '—'],
     ['Plan : aussi', r.also.join(', ') || '—'],
     ['Taille', r.size ? `${r.size} o livrés (${r.shipped.images} img / ${r.shipped.ticks} ticks)` : f ? `${f.bytes} o candidat (${f.variant})` : `~${D.rate} o au taux du plan`],
     ['Majorant', tr ? `${tr.peak?.toLocaleString('fr')} cycles/image (tous calques), ${tr.frames} images` : '—'],
@@ -173,7 +271,9 @@ function show(id) {
     <div style="margin-top:12px;display:flex;gap:8px">
       <button class="btn primary" id="film" ${st && r.effect != null && !(r.shipped && r.shipped.kind != 'bank') ? '' : 'disabled'}>${f ? 'Refilmer' : 'Filmer'} PS1 + TI</button>
       <button class="btn" id="push1" ${f ? '' : 'disabled'}>📱 Celui-ci sur la 3DS</button></div>
-    <div class="note">Outil de revue : les effets livrés sont gelés (2026-12-17). Un candidat vit sous x/studio/effects/, jamais dans la build.</div>`;
+    <div class="decide" id="decide"><span class="sub">Chargement de la décision…</span></div>
+    <div class="note">Outil de revue : les effets livrés sont gelés (2026-12-17). Un candidat vit sous x/studio/effects/, jamais dans la build ; un verdict s'enregistre dans manifest/effects/, la livraison (E5) n'a lieu que sur ta demande explicite.</div>`;
+  decidePanel(r);
   $('#film').onclick = () => run(`api/effects/${id}/film`, {}, 'Film en cours (PS1 ~30 s, TI ~20 s)…');
   $('#push1').onclick = () => run('api/3ds/push', {ids: [id]}, 'Envoi à la 3DS…');
   for (const a of document.querySelectorAll('[data-go]')) a.onclick = e => { e.preventDefault(); if (a.dataset.go != 'null') show(a.dataset.go); };

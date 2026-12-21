@@ -86,9 +86,9 @@ indexed by its own rate, the shorter one holds its last picture.
 |---|---|---|
 | **E1** | The catalogue: plan V3's 86 assets (16 shipped + 30 + 20 + 20) with their abilities, tier, category, kind (picture / generator), shipped bytes or the triage's upper bounds; reuse groups (plan factoring + same category); web client on port 8095; **3 effects** (Fire 2 shipped, Cure 2 and Ice 2 candidates) filmed both sides; the 3DS sub-menu "Studio effets" playing both films (PS1 top, TI bottom) | **done** 2026-12-19 (measures below; checked in Azahar) |
 | E2 | Every human-ability asset of the plan filmed both sides (batch job, resumable, cached); monster techniques staged on a monster caster (the formation's own unit, `chapter_audit.py`'s battles); reuse proposals measured (silhouette and colour similarity of the decoded effects, not only names), shown as groups with one representative | **done** 2026-12-19 (measures below; web and Azahar checked) |
-| E3 | Notes and decisions both ways (web, 3DS, CLI `fft-effects notes/reply/decide`), as the map Studio: per effect a verdict (keep / variant / share with X / drop), the variant knobs (`--keep`, `--scale`, `--fit`, gain pool) as proposals Claude renders on the PC and pushes back; verdicts committed as `manifest/effects/<EID>.json` (the record E5 builds from) | planned |
-| E4 | The 68000 film: the battle build with the candidate bank staged, filmed on ti3ds-pc through the DEBUG page's Cast action (`gen-cast-keys`), cycles per frame against 418,810 / ~310,000 for a new effect; then on the console's own emulator (as `fxfilm.c`) | planned |
-| E5 | Ship path, only after the freeze is lifted by the user: an approved record writes the `effects.json` entry, the `Makefile` line and the `EFFECT_CHOICES` row (`effect-to-ti.md` §11m), measured against the 180,000-byte nominal earmark; the bank is rebuilt from the disc (`from-iso`, `golden-refresh`), never taken from the Studio | planned, frozen |
+| E3 | Notes and decisions both ways (web, 3DS, CLI `fft-effects notes/reply/decide`), as the map Studio: per effect a verdict (keep / variant / share with X / drop), the variant knobs (`--keep`, `--scale`, `--fit`, gain pool) as proposals Claude renders on the PC and pushes back; verdicts committed as `manifest/effects/<EID>.json` (the record E5 builds from); **coverage suggestions** (the user, 2026-12-20: « tu me guides / suggères qu'un effet pourra être utilisé pour couvrir tel ou tel autre effet, genre Potion pourrait servir Ether »): every ability of the game whose effect has no bank of its own (393 distinct effects on the disc, 86 in the plan) gets the planned bank that would cover it, ranked by the decoded likeness (shape first: a colour swap is cheap in four greys) and by family (items, same spell line), each proposal a one-click "partager avec X" verdict | **built** 2026-12-20 (below; web and Azahar checked) |
+| E4 | The 68000 film: the battle build with the candidate bank staged, filmed on ti3ds-pc through the DEBUG page's Cast action (`gen-cast-keys`), cycles per frame against 418,810 / ~310,000 for a new effect; then on the console's own emulator (as `fxfilm.c`) | **built, no figure yet**: the carrier it drives (`check_capacity_render.py`, `core-capacity-render-check`) is broken on this tree, even with no effect (below); the console's own film is not done |
+| E5 | Ship path, only after the freeze is lifted by the user: an approved record writes the `effects.json` entry, the `Makefile` line and the `EFFECT_CHOICES` row (`effect-to-ti.md` §11m), measured against the 180,000-byte nominal earmark; the bank is rebuilt from the disc (`from-iso`, `golden-refresh`), never taken from the Studio | **built as a dry run** (`fft-effects ship ID`); applying stays frozen |
 
 ## E1: what was measured (2026-12-19)
 
@@ -142,6 +142,101 @@ indexed by its own rate, the shorter one holds its last picture.
   0.30-0.58): same shape, other colours; a palette swap is cheap on the TI's four greys,
   so E3 judges those by eye, not by this score.
 
+## E3-E5: how a verdict becomes a bank (2026-12-20)
+
+- **The record** `manifest/effects/<EID>.json` (`FFT_EFFECT_1`, choices only, committed):
+  the verdict (`keep` / `variant` + its name / `share` + `share_with` / `drop`, its state,
+  who, when, a note), the variants (`args`, pool `fx` or `gain`, who proposed them) and the
+  notes with their replies. `studio/fxdecide.py`. The user's verdict (web, 3DS, CLI
+  `--by user`) is approved at once and written to the decision ledger; Claude's
+  (`fft-effects decide`) is a proposal the user validates in one click (web "Valider la
+  proposition", 3DS X > "Valider la proposition de Claude").
+- **Variants**: `fft-effects variant E025 petit -- --scale 0.45 --keep 0,1` exports from
+  the disc into `x/studio/effects/E025/variants/petit/` and films it on the same TI carrier
+  as E1 (`ti.gif`, figures in `meta.json`); the web shows each next to the shipped or
+  candidate film, "Choisir" makes it the verdict.
+- **Coverage** (`fft-effects coverage [--refresh]`, `x/studio/effects/coverage.json`, the
+  web's "Couverture" view): every effect an ability of the disc plays that the plan does
+  not rip, with the three planned banks closest to it. Weights: silhouette 0.45, size,
+  length and rhythm 0.15 each, colour 0.10 (a palette swap is free in four greys), plus 0.05
+  for the same family (`Hi-`/`X-`/`Mega` and the trailing number stripped: Ether / Hi-Ether,
+  Fire / Fire 3). A reason is written beside each ("même famille, même silhouette, autre
+  couleur (recoloriable)"); "Partager avec X" records the share verdict on the unplanned
+  effect. On the catalogue each planned card says how many it could cover ("couvre N").
+  **Memory** (2026-12-20: twice a ~20 GB python took the whole Claude app down): each
+  `effect_anim` render runs in its own systemd scope under `RENDER_MEM` (2G), at most
+  `HEAVY_WORKERS` (3) at once, a frame past 1 Mpx is shrunk before it is read, and only the
+  per-effect `features.json` summaries are held. Run the whole job in a scope too:
+  `systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 fft-effects coverage --refresh`.
+- **E4, cycles** (`fft-effects cycles E025 [--variant N]`, web "Mesurer", `studio/fxcycles.py`):
+  the export staged alone in an arena directory with a one-row `ffex` index (a shipped
+  effect uses the chapter's own banks), then `check_capacity_render.py --case battle-fx
+  --fx-abil ... --measure-only` with the shipping effect flags: the 13-actor board, PC
+  checksum = TI checksum, `ti-cycles` per frame over the whole cast (`--fx-frames`, the
+  effect's ticks plus 60, at least 90). Kept in `cycles.json` (or the variant's
+  `meta.json`): peak, mean, frames over 310,000 (the authoring budget) and over 418,810
+  (the accepted combat-effect peak).
+- **E4 is blocked by its carrier (2026-12-20)**: `check_capacity_render.py --case board`,
+  with no effect at all, fails its PC = TI assertion: the PC build draws the Gariland board,
+  the TI build under `ti-cycles` the Orbonne battle with Agrias's line (`renderc.89z` reads
+  the campaign's flow, the PC its scenario fixture). It is in no guard
+  (`core-capacity-render-check` is run by hand only), so nothing caught it. `fxcycles` is
+  ready and its figures appear on the web and the console once the carrier is fixed.
+- **E5, the ship plan** (`fft-effects ship E025`, `studio/fxship.py`, shown on the web as
+  "Livraison (E5, à blanc)"): refused without the user's approved verdict. `keep` /
+  `variant`: a `bank` line in `campaign/effects.json` for the effect's main ability (its
+  args and pool), a `shared` line for every other ability the disc plays the same file
+  with, `ffeNNN` in `FX_BANKS`, the export rule in the campaign Makefile, a row in
+  `EFFECT_CHOICES.md`; then `effect_manifest.py record` exports from the disc and stores
+  the sha256. `share`: only `shared` lines pointing at the representative's bank, which
+  must already ship. `drop`: nothing. **`--apply` is never run without the user's explicit
+  request, effect by effect** (effects frozen since 2026-12-17); the web has no route to it.
+- `shared` is a new `effects.json` kind: the index row `abil:bank:head` points another
+  ability at a shipped bank (no export, no sha); `effect_manifest.py check` and `record`
+  skip it, the Studio's catalogue ignores it.
+- **The 3DS**: the list gains the verdict ("garder +" in orange for Claude's proposal) and
+  the open-note count; in the player, X opens the decision panel (keep, share with the
+  measured group's representative or the nearest effect, drop, validate Claude's proposal,
+  write a note). Each choice is one JSON file in `studio/efx/out/`; `fft-effects sync`
+  (`studio/fxtds.py`) applies them as the user's and pushes back what changed. Checked in
+  Azahar 2026-12-20: a validation and a share from the console reached the record and the
+  ledger (`via` 3ds).
+
+## The user's 3DS feedback (2026-12-20)
+
+- **Framing**: the TI films used the export's head (Choco Meteor 140 px) while the
+  shipped index caps it at the camera's reach (`CAM_REACH` 82, as Blastar Punch's line
+  says): the camera pointed at the sky and the effect was off screen. The films (and E4)
+  now cap it like the index; the 16 films over 82 were filmed again.
+- **Jobs and monsters**: `disc_tables` (version 3) reads every job's skill set (human sets
+  and the monster families' 3 + 1), so each effect lists the jobs that hold its abilities;
+  an effect whose abilities are only in monster sets carries the "monstre" tag (web filter
+  "Monstres", console " · monstre").
+- **Sizes**: an unfilmed effect showed `~6000`, which the console's font draws as
+  `-6000`. Sizes are now "2,7 Ko" (shipped or filmed) and "est. 6 Ko" (the plan's rate);
+  the measured group's "~ X" became "proche de X".
+- **What each bank covers**: the console's list and the web show the abilities that play
+  the same file ("Joue", e.g. Potion's items) and the unplanned effects its bank would
+  cover at 0.70 or more ("Couvrirait aussi").
+- **Near-identical groups proposed by Claude** (`fft-effects twins [--propose]`): the plan's
+  effects grouped shape-first (cover_score, average link at 0.80): 18 groups, 54 effects.
+  Each non-representative got a **proposed** share verdict (31 records, the user approves
+  or rejects each); a group whose representative is a recorded program (Meteor, Holy
+  Explosion) is skipped. Poison Nail / Goblin Punch measures 0.67 (silhouette 0.82, size
+  and rhythm apart) and was proposed by hand, as the user's own example.
+- **Forgotten effects** (`fft-effects forgotten`, web "Oubliés", console tier "Oublié" at
+  the end of the list): unplanned effects that no planned bank covers at 0.70, ranked by
+  abilities and jobs. Suggestions to read, never ripped.
+- **Autoplay on the console's list** (user 2026-12-20): the chosen effect's PS1 film plays
+  on the top screen as soon as the cursor rests 0.25 s, its TI film beside it at x1 (the
+  centre 144 of 160 columns: the PS1 keeps 256 of the 400); the top screen is not touch, so
+  A, or a tap on the row's ▶, opens the TI detail. Built; not yet seen in Azahar (the shared
+  instance was another session's).
+- **Fast scroll**: on the console list, up/down held past a third of a second moves one
+  row every two frames.
+- **Bug reporter**: the map Studio's reporter is being factored for every ripper by the
+  Scene Studio's session; the Effects Studio will plug into it rather than carry its own.
+
 ## How to run it
 
 ```sh
@@ -152,9 +247,17 @@ fft-effects film E017              # both sides again (PS1 minutes, cached; TI ~
 fft-effects batch [E017 ...] [--force|--retry] [--workers 4]   # film every asset not yet filmed
 fft-effects groups [--refresh]     # the measured groups (decoded frames; first run ~17 min)
 fft-effects push-3ds [E017 ...]    # the list and the films to the console's SD
+fft-effects notes | reply E025 1 "texte" | decide E025 share --share E023 --note "..."
+fft-effects variant E025 petit -- --scale 0.45    # recorded, exported, filmed on the TI side
+fft-effects coverage [--refresh]   # unplanned effects -> the planned banks that could play them
+fft-effects cycles E025            # E4: ti-cycles per frame of the cast on the battle carrier
+fft-effects ship E025              # E5: what an approved verdict would write (dry run)
+fft-effects sync [--once]          # the console's verdicts and notes in, the list out
 ```
 
-Code: `studio/fxstudio.py` (catalogue, films, encodings, push), `studio/fxserver.py` (HTTP),
+Code: `studio/fxstudio.py` (catalogue, films, encodings, push), `studio/fxdecide.py`
+(records, variants, coverage), `studio/fxcycles.py` (E4), `studio/fxship.py` (E5),
+`studio/fxtds.py` (3DS sync), `studio/fxserver.py` (HTTP),
 `studio/web/effects.html` (the page, no build step), `tools/bin/fft-effects` (CLI),
 `studio/test_fxstudio.py` (in `make studio-test`, no disc), console side
 `tools/ti3ds/src/studio_efx.inc`. Local only, never committed: `x/studio/effects/`

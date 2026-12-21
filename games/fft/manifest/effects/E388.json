@@ -1,0 +1,14 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E388",
+ "verdict": {
+  "value": "share",
+  "state": "proposed",
+  "by": "claude",
+  "at": "2026-12-20T12:09:25",
+  "note": "quasi identique à Mbarrier (0.83, même silhouette, autre couleur (recoloriable))",
+  "share_with": "E222"
+ },
+ "variants": {},
+ "notes": []
+}

@@ -144,7 +144,7 @@ def category(name):
 # ---------------------------------------------------------------------------------------
 # The disc: ability names, ability -> effect file, skill sets (cached, disc-derived: x/)
 
-DISC_VERSION = 2              # disc.json's layout; an older cache is read again
+DISC_VERSION = 3              # disc.json's layout; an older cache is read again
 ABILITY_RANGE = 0x8005fbf0   # g_main_ability_range_data, 14 bytes an ability (RAM = SCUS)
 MONSTER_SETS = 0x80065bc4    # g_main_ability_monster_skillset_abilities, 5 bytes a set from 0xB0
 STAGE_MONSTER_SET = 0xB3     # Goblin's set: its slot 0 is poked to the technique to film
@@ -180,9 +180,25 @@ def disc_tables(refresh=False):
             if a and a not in monster:
                 monster[a] = (k, i)
     rng = {a: list(d.at(ABILITY_RANGE + 14 * a, 14)[:4]) for a in range(1, 0x170)}
+    jobn = md.names(d.bat, md.JOB_NAMES, 0xA0)
+    jobs = {}                                # ability -> the jobs whose skill set holds it
+    for j in range(1, 0xA0):
+        k = d.job(j)['set']
+        if not jobn[j] or not k:
+            continue
+        if k < 0xB0:
+            abil = d.skillset(k)
+        elif k < 0xE0:
+            b = d.at(MONSTER_SETS + 5 * (k - 0xB0), 5)
+            abil = [b[1 + i] | (0x100 if b[0] & 0x80 >> i else 0) for i in range(4)]
+        else:
+            continue
+        for a in abil:
+            if a and jobn[j] not in jobs.setdefault(str(a), []):
+                jobs[str(a)].append(jobn[j])
     t = dict(version=DISC_VERSION, names=names, sets=sets, effect=[e & 0x1ff if e >= 0 else -1 for e in ids],
              staging={str(a): v for a, v in skill.items()},
-             monster={str(a): v for a, v in monster.items()},
+             monster={str(a): v for a, v in monster.items()}, jobs=jobs,
              range={str(a): v for a, v in rng.items()},
              generators=sorted(effect_catalog.overlays()))
     OUT.mkdir(parents=True, exist_ok=True)
@@ -247,7 +263,7 @@ def catalogue(t=None):
     """Plan V3's assets, shipped first: one dict an asset (see EFFECT_STUDIO.md)."""
     t = t or disc_tables()
     tri = triage()
-    shipped = json.loads(SHIPPED.read_text())['effects']
+    shipped = [e for e in json.loads(SHIPPED.read_text())['effects'] if e['kind'] != 'shared']
     also0 = {'Fire 2': ['Fire'], 'Haste': ['Haste 2']}
     rows = []
     for i, s in enumerate(shipped, 1):
@@ -276,6 +292,9 @@ def catalogue(t=None):
         r['kind'] = None if eid is None else ('générateur' if eid in gens else 'image')
         r['plays'] = [t['names'][a] for a in _abilities_of(t, eid)] if eid is not None else []
         r['staging'] = stage(t, r['ability'])
+        own = _abilities_of(t, eid) if eid is not None else []
+        r['jobs'] = sorted({j for a in own for j in t['jobs'].get(str(a), [])})
+        r['monster'] = any(str(a) in t['monster'] for a in own) and not any(str(a) in t['staging'] for a in own)
         tr = tri.get(eid)
         r['triage'] = {k: tr[k] for k in ('frames', 'area_max', 'peak', 'bytes') if k in tr} if tr else None
         r['size'] = r['shipped']['bytes'] if r['shipped'] else None
@@ -365,8 +384,9 @@ def _ps1(r, d, log):
     return ps, seen, st
 
 
-def _ti(r, log):
-    """The engine's battle frame with the bank staged: (frames, meta) or raises."""
+def _ti(r, log, args=None, pool=None, variant=None):
+    """The engine's battle frame with the bank staged: (frames, meta) or raises. `args`,
+    `pool` and `variant` film another export of the same effect (E3's variants)."""
     import shutil
     import tempfile
     import effect_review as R
@@ -376,7 +396,9 @@ def _ti(r, log):
         raise ValueError('livré en programme natif : le film 68000 vient avec E4')
     work = Path(tempfile.mkdtemp(prefix='fxstudio-'))
     try:
-        if r['shipped']:
+        if args is not None:
+            pool = json.loads(SHIPPED.read_text())['pools'].get(pool or 'fx', pool)   # a name or the numbers
+        elif r['shipped']:
             args = list(r['shipped']['args'])
             pool = json.loads(SHIPPED.read_text())['pools'][r['shipped']['pool']]
             variant = 'livré'
@@ -387,7 +409,7 @@ def _ti(r, log):
         import check_core_boundaries
         check_core_boundaries.descriptor13 = S.duel_board
         binary = R.build_carrier(abil, work)
-        ti, peak = R.film(binary, work, 'cmp', eid, abil, head or 82, bank, False, max(150, (ticks or 0) + 60))
+        ti, peak = R.film(binary, work, "cmp", eid, abil, min(head or 82, R.CAM_REACH), bank, False, max(150, (ticks or 0) + 60))
         # the window is KNOWN (effect_review.ti_span): the action starts on the carrier's
         # first frame and the wash lasts `ticks` engine frames; nothing to detect
         t0, t1 = R.ti_span(ti, ticks or 0)
@@ -511,16 +533,37 @@ GROUP_AT = 0.80              # two effects this close or closer share a group
 WEIGHTS = dict(shape=0.30, colour=0.45, size=0.10, length=0.10, rhythm=0.05)
 
 
+RENDER_MEM = '2G'               # one effect_anim render's ceiling (its own systemd scope)
+FEATURE_PIXELS = 1 << 20        # a decoded frame past this is shrunk before it is read
+HEAVY_WORKERS = 3               # renders at once: at most HEAVY_WORKERS x RENDER_MEM
+
+
 def decoded(key, effect=None):
     """The effect alone on black, as the disc's own data draws it (effect_anim.py --render:
     sections 0, 1, 3 and the timeline; generators too), cached under EID/decoded/."""
-    import effect_review as R
+    import shutil
+    import subprocess
     d = film_dir(key) / 'decoded'
-    if not list(d.glob('f*.png')):
+    if (d / 'failed').exists():
+        return []
+    if not (d / 'done').exists():
         if effect is None:
             effect = json.loads((film_dir(key) / 'film.json').read_text())['effect']
+        for old in d.glob('f*.png'):            # a render cut short: start it again whole
+            old.unlink()
         d.mkdir(parents=True, exist_ok=True)
-        R.sh([R.PY, TOOLS / 'effect_anim.py', str(effect), '--render', d])
+        # ITS OWN SCOPE AND A MEMORY CEILING (2026-12-20): an effect whose bounds run away
+        # renders a canvas that grows without limit, and twice a 20 GB python took the whole
+        # Claude app's systemd scope down with it. Over RENDER_MEM only this render dies.
+        cmd = [sys.executable, str(TOOLS / 'effect_anim.py'), str(effect), '--render', str(d)]
+        if shutil.which('systemd-run'):
+            cmd = ['systemd-run', '--user', '--scope', '-q', '-p', 'MemoryMax=' + RENDER_MEM,
+                   '-p', 'MemorySwapMax=0'] + cmd
+        ok = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            timeout=600).returncode == 0
+        (d / ('done' if ok else 'failed')).write_text('')
+        if not ok:
+            return []
     return sorted(d.glob('f*.png'))
 
 
@@ -549,7 +592,10 @@ def features(key, effect=None):
     grey = np.zeros(3, np.float32)
     rhythm = []
     for fn in files:
-        a = np.asarray(Image.open(fn).convert('RGB'), dtype=np.float32) / 255.0
+        im = Image.open(fn).convert('RGB')
+        if im.width * im.height > FEATURE_PIXELS:     # a runaway canvas: the shape is scale-free
+            im.thumbnail((1024, 1024))
+        a = np.asarray(im, dtype=np.float32) / 255.0
         mx = a.max(-1)
         m = mx > 0.12
         heat = m.astype(np.float32) if heat is None else heat + m
@@ -632,7 +678,7 @@ def groups(refresh=False, rows=None):
             return r['id'], features(r['id'], r['effect'])
         except (Exception, SystemExit):
             return r['id'], None
-    with ThreadPoolExecutor(8) as ex:              # effect_anim renders: 3-40 s each
+    with ThreadPoolExecutor(HEAVY_WORKERS) as ex:  # effect_anim renders: 3-40 s each
         feats = dict(ex.map(feat, films))
     films = [r for r in films if feats[r['id']]]
     ids = [r['id'] for r in films]
@@ -794,23 +840,45 @@ def _group_text(r):
         return ''
     if g['rep'] == r['id']:
         return 'représentant de %d effets' % g['size']
-    return '~ %s (%.2f)' % (g['label'].split(' : ', 1)[-1], g['score'])
+    return 'proche de %s (%.2f)' % (g['label'].split(' : ', 1)[-1], g['score'])   # '~' reads as '-' on the console
+
+
+def _clip(text, n=95):
+    return text if len(text) <= n else text[:n - 1].rsplit(', ', 1)[0] + '…'
+
+
+def size_text(r):
+    """The size the console and the web show: '2,7 Ko' (shipped or filmed), 'est. 6 Ko'
+    (the plan's rate: no bank yet). A bare '~6000' read as '-6000' on the console."""
+    b = r['size'] or (r['film'] or {}).get('bytes')
+    if b:
+        return ('%.1f Ko' % (b / 1000)).replace('.', ',')
+    return 'est. %d Ko' % round(RATE / 1000)
 
 
 def list_text(rows):
     """studio/efx/list.txt, one asset a line, TAB-separated:
-    id, tier, category label, name, size (shipped bytes, else the filmed candidate's, else
-    ~the plan's rate), kind, film (1/0), plays (comma),
-    reuse (names, comma), note, measured group."""
+    id, tier, category label, name, size ("2,7 Ko" shipped, else the filmed candidate's,
+    else "est. 6 Ko" the plan's rate), kind, film (1/0), plays (comma, up to 95 characters),
+    reuse (names, comma), note, measured group, verdict (E3: "garder", "partager E019",
+    "+" when it is Claude's proposal, "-" none), open notes (count), the jobs whose skill set
+    holds one of its abilities (comma), monster technique (1/0), what its bank could also
+    play (E3 coverage: "Ether, Hi-Ether")."""
     out = []
     for r in rows:
+        v = r.get('verdict')
+        vt = '-' if not v else '%s%s%s' % ({'keep': 'garder', 'variant': 'variante', 'share': 'partager',
+                                             'drop': 'abandonner'}[v['value']],
+                                            ' ' + v.get('share_with', v.get('variant', '')) if v['value'] in
+                                            ('share', 'variant') else '', '' if v['state'] == 'approved' else ' +')
         out.append('\t'.join([r['id'], str(r['tier']), r['category_label'], r['name'],
-                              str(r['size']) if r['size'] else
-                              str(r['film']['bytes']) if r['film'] and r['film'].get('bytes') else '~%d' % RATE,
+                              size_text(r),
                               r['kind'] or '-', '1' if r['film'] else '0',
-                              ', '.join(r['plays'][:6]), ', '.join(x['name'] for x in r['reuse']),
+                              _clip(', '.join(r['plays'])), ', '.join(x['name'] for x in r['reuse']),
                               (r['film'] or {}).get('variant', '') if r['film'] else r['note'],
-                              _group_text(r)]))
+                              _group_text(r), vt, str(r.get('notes_open', 0)), _clip(', '.join(r.get('jobs', []))),
+                              '1' if r.get('monster') else '0',
+                              _clip(', '.join(c['name'] for c in r.get('covers', [])))]))
     return ('\n'.join(out) + '\n').encode('utf-8')
 
 
@@ -818,9 +886,10 @@ def push_3ds(keys=None, host=None, log=print):
     """The list and the filmed effects to the console: studio/efx/list.txt, ID.fxc, ID.fxa,
     ID.txt (the film's figures). Only what changed (studio/efx/index.txt of shas, tds.push_index)."""
     import tds
+    import fxdecide
     host, token = tds.target(host)
-    rows = catalogue()
-    files = {'list.txt': list_text(rows)}
+    rows = fxdecide.enrich(catalogue())
+    files = {'list.txt': list_text(rows + fxdecide.forgotten_rows())}
     for r in rows:
         if r['film'] and (not keys or r['id'] in keys) and r['duplicate_of'] is None:
             d = film_dir(r['id'])
@@ -832,7 +901,8 @@ def push_3ds(keys=None, host=None, log=print):
                 files[r['id'] + '.txt'] = ('%s\n%s\n%d\n%d\n%.1f\n%.2f\n%.2f\n%s\n%s\n%s\n' % (
                     f['name'], f['variant'], f['bytes'], f['images'], f['fps_ti'], f['ps1_s'], f['ti_s'],
                     ' '.join(f['args']), f.get('ti_error') or '',
-                    ' · '.join('%s %.2f' % (n['name'], n['score']) for n in r['near']))).encode()
+                    ' · '.join('%s %.2f' % (n['name'], n['score']) for n in r['near']))
+                    + fxdecide.console_lines(r)).encode()
     sent = tds.push_index('studio/efx', files, host, token)[1]
     log('3DS %s: %d files, %d bytes sent' % (host, len(files), sent))
     return sent

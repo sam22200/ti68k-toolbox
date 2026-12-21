@@ -1,0 +1,14 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E387",
+ "verdict": {
+  "value": "share",
+  "state": "proposed",
+  "by": "claude",
+  "at": "2026-12-20T12:09:25",
+  "note": "quasi identique à Tentacle (0.80, même silhouette, taille différente)",
+  "share_with": "E336"
+ },
+ "variants": {},
+ "notes": []
+}

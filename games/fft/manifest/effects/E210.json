@@ -1,0 +1,14 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E210",
+ "verdict": {
+  "value": "share",
+  "state": "proposed",
+  "by": "claude",
+  "at": "2026-12-20T12:09:25",
+  "note": "quasi identique à Flare (0.81, même silhouette, taille différente)",
+  "share_with": "E031"
+ },
+ "variants": {},
+ "notes": []
+}
