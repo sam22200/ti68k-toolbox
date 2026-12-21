@@ -47,8 +47,8 @@ still triggers a reconstruction from the disc.
 | S4c | Undo and redo in the scene and sprite Studios (`core.parts` / `push_change` / `step`) | Studio-only | done |
 | S5a | PC: one 3DS sync loop for the maps, sprites and scenes (`studio/sync3ds.py`, started by the hub), one sha-index pusher (`tds.push_index`) and one outbox reader (`tds.pull_outbox`) | Studio-only | done |
 | S5b | Console: one outbox, `studio/out/`, for the maps, sprites and scenes (a `"studio"` member each); the PC still reads the older app's `spr/out` and `scn/out` | Studio-only, new .3dsx | done |
-| S5c | Console: the map Studio's notes through the shared reporter `rep_*` | Studio-only, new .3dsx | |
-| S5d | A hub "À faire" list on the console | Studio-only, new .3dsx | |
+| S5c | Console: the map Studio's notes in the shared reporter's shape (side, rot, x/y/region); they stay pinned on the zoomed view (user 2026-12-20) | Studio-only, new .3dsx | done |
+| S5d | A hub "À faire" list on the console: the notes Claude answered and the decisions it proposed, a tap opens the item (`studio/todo.py`) | Studio-only, new .3dsx | done |
 | S6 | Combat effects: records, decisions and 3DS pull on the core; the shared reporter in the effects mode (it needs their records) | Studio-only, new .3dsx | |
 
 Rules for the whole project:
@@ -201,4 +201,23 @@ On the console, leaving the map Studio drops only the maps' pending requests
 Checked in Azahar (2026-12-20): a report sent from the Sprite Studio lands in
 `studio/out/rep-*.json` with `"studio": "sprites"`; `make -C tools/ti3ds test` passes.
 The effects mode gets the shared reporter with S6: its requests need records to land in.
+
+## S5c: the map notes in the reporter's shape
+
+The user chose (2026-12-20) to keep the map Studio's own note screen: its notes are pinned
+on the zoomed, scrolled view, which the shared reporter's fitted picture cannot do. Only
+the file changes: `"side"` and `"rot"` replace `"view": "ti:2"`, as `studio_rep.inc`
+writes them. `tds` reads it through `reports.read` (kinds `maps`) and still reads an older
+app's `view`.
+
+## S5d: « À faire » on the console hub
+
+`studio/todo.py` lists, per map, person or scene, the notes Claude answered and the
+decisions it proposed (undo stacks and notes left out), newest first. The 3DS loop pushes
+it as `studio/hub/todo.txt` after the Studios' rounds. The hub shows the four Studios on
+one row and six rows of the list below (▲▼ scroll); a tap opens the item: a map's notes
+page (or the map asked for, when the console holds another), a character, a scene's
+player. `/studio?act=hubgo&i=N` does the same for QA. The effects join it with S6.
+
+Checked in Azahar (2026-12-20): three rows drawn, the first opens Mina in the Sprite Studio.
 
