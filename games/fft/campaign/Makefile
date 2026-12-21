@@ -897,7 +897,8 @@ assets: data/ffcj.bin data/ffcp.bin data/slot_icons.h ../creature_art.h ../conto
 	$(PY) ../tools/campaign_assets.py "$(DISC)"
 # The Academy bank alone, which the opening's scene sets read: the opening is built
 # between it and the rest of the campaign (common_actors.py pools both chapters' frames)
-data/ffac.bin data/academy.h &: ../tools/campaign_assets.py ../ffti.bin ../x/opening/choreography/scene-06.json
+SPRITE_LOOKS := $(wildcard ../manifest/sprites/*.json)
+data/ffac.bin data/academy.h &: ../tools/campaign_assets.py $(SPRITE_LOOKS) ../ffti.bin ../x/opening/choreography/scene-06.json
 	$(PY) ../tools/campaign_assets.py "$(DISC)" --academy-only
 ../opening/data/ffoa.bin:
 	$(MAKE) -C ../opening assets
@@ -1399,13 +1400,13 @@ data/ffcp.bin ../opening/data/ffcp.bin &: ../tools/common_portraits.py ../tools/
 data/slot_icons.h: ../tools/slot_icons.py
 	$(PY) ../tools/slot_icons.py "$(DISC)" $@
 
-data/ffmg.bin: ../tools/management_data.py ../tools/battle.py ../tools/units.py ../tools/interface.py data/ffcp.bin
+data/ffmg.bin: ../tools/management_data.py $(SPRITE_LOOKS) ../tools/battle.py ../tools/units.py ../tools/interface.py data/ffcp.bin
 	$(PY) ../tools/management_data.py "$(DISC)" $@
 
 data/ffcj.bin ../opening/data/ffcj.bin &: ../tools/common_tables.py ../tools/battle.py ../tools/management_data.py
 	$(PY) ../tools/common_tables.py "$(DISC)"
 
-data/ffwm.bin: ../tools/world_assets.py ../tools/management_data.py ../tools/units.py ../tools/interface.py
+data/ffwm.bin: ../tools/world_assets.py $(SPRITE_LOOKS) ../tools/management_data.py ../tools/units.py ../tools/interface.py
 	$(PY) ../tools/world_assets.py "$(DISC)" $@
 
 data/ffsh.bin: ../tools/shop_assets.py ../tools/world_assets.py ../tools/management_data.py packages/shipped.json
