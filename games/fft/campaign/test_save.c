@@ -198,14 +198,16 @@ static void check_brave_faith(void)
          k=7;assert(bf_next(&k)==255&&bf_pages()==7);}
         {u8 job=st.unit[p[2]].job;st.unit[p[2]].job=94;      // a monster speaks the monster lines
          assert(!strncmp(bf_text(p[2],BF_WARN_FAITH),bf_lines[BF_WARN_FAITH][2][p[2]&3],5));st.unit[p[2]].job=job;}
+        st.reward_page=3;assert(bf_notice_keys(1));st.reward_page=10;assert(!bf_notice_keys(1));  // the pages: 3..9
         save_campaign();assert(rt_load(SAVE_NAME,&s,sizeof s));
         assert(s.n==3&&s.unit[0].type==2&&s.unit[0].brave==3&&s.unit[0].faith==99);
         for(k=1;k<3;k++)assert(s.unit[k].name==st.unit[p[k+1]].name&&s.unit[k].job==st.unit[p[k+1]].job);
         assert(s.unit[1].brave==15&&s.unit[1].faith==85&&s.unit[2].brave==6&&s.unit[2].faith==92);
         for(k=3;k<PARTY_MAX;k++)assert(!s.unit[k].job);
         assert(!memcmp(s.inv,base.inv,sizeof s.inv));  // their equipment went with them
-        // the verdicts hold after the settlement: a repeated exit changes nothing
-        assert(bf_pages()==7);
+        // the leavers are gone (bf_send_away), the others' verdicts hold after the settlement:
+        // their four warnings again, and a repeated exit changes nothing
+        assert(st.unit[p[0]].dc==DC_GONE&&st.unit[p[1]].dc==DC_GONE&&bf_pages()==4);
         save_campaign();assert(rt_load(SAVE_NAME,&again,sizeof again)&&!memcmp(&s,&again,sizeof s));
     }
     remove("ffsave.sav");

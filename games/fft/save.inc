@@ -114,9 +114,8 @@ static void save_unit_progress(SaveUnit *s,Unit *u,u8 i,u8 slot)
 
 // the party the battle took from the save (party_load): the records keep every job's JP and
 // abilities; the battle changes a unit's level, EXP and its job's JP; the units lost (a crystal
-// or a chest) leave the party, and so do those whose settled Brave or Faith sends them away
-// (brave_faith.h), equipment and all
-static void party_update(u16 leaving)
+// or a chest) leave the party
+static void party_update(void)
 {
     Unit *u = st.unit;
     u8 i, k, n = 0, lost[PARTY_MAX];
@@ -128,7 +127,7 @@ static void party_update(u16 leaving)
             if(u->allegiance&ALLEGIANCE_INVITED)lost[u->slot]=1;
             continue;
         }
-        if (DC_OBJ(u->dc)||leaving>>i&1) { lost[u->slot] = 1; continue; }
+        if (DC_OBJ(u->dc)) { lost[u->slot] = 1; continue; }
         s = &save.unit[u->slot];
         save_unit_progress(s,u,i,u->slot);
     }
@@ -202,17 +201,12 @@ static void save_party(void)
 {
     Unit *u = st.unit;
     u8 i, k;
-#if MOD_CORE
-    u16 leaving=bf_leaving();              // brave_faith.h: those Brave or Faith sends away
-#else
-    u16 leaving=M.bf_leave;                // ...asked of MOD_MASTERY by the resident (fft.c)
-#endif
-    if (st.party_in) party_update(leaving);
+    if (st.party_in) party_update();
     else {save.n=0;memset(save.unit,0,sizeof save.unit);memset(save.raw_current,0,sizeof save.raw_current);
           for(k=0;k<PARTY_MAX;k++)world_party_clear_slot(&save.world,k);}
     for (i = 0; i < NUNIT; i++, u++) {
         SaveUnit *s;
-        if(!unit_party_member(u)||DC_OBJ(u->dc)||leaving>>i&1||save.n==PARTY_MAX)continue;
+        if(!unit_party_member(u)||DC_OBJ(u->dc)||save.n==PARTY_MAX)continue;
         if(st.party_in&&(u->slot!=255||!(u->allegiance&ALLEGIANCE_INVITED)))continue;
         if(st.party_in)u->slot=save.n;
         s = &save.unit[save.n++];
@@ -260,6 +254,9 @@ static void save_campaign(void)
     if (w--) save.flags[w >> 3] |= (u8)(1 << (w & 7));
     if (CD(LOCATION)) save.loc = (u8)CD(LOCATION);      // the battle's place on the world map
     guests_update();
+#if MOD_CORE
+    bf_send_away();                     // Brave/Faith leavers gone (brave_faith.h; modular: fft.c)
+#endif
     if (CD(PARTY) & 1 || st.party_in) save_party();
     if(flow_bank&&st.reward_ready&&!already&&(CD(PARTY)&1||st.party_in))save_rewards();
     // the bag is what was written now, as when it was the save itself: a repeated exit

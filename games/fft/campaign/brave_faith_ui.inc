@@ -76,3 +76,14 @@ static void bf_page(u8 k)
     for(r=0;r<n;r++)ui_text(x+4,y+4+r*7,rows[r],C_WHITE,156);
     dlg_face(identity_portrait(pgfx,pgfx[UI_PORTRAITS+GFX_PORTRAIT(st.unit[i].gfx)]),(s16)(x-DLG_FACE_W-2),(s16)(y-11),0);
 }
+static void bf_notice_draw(void){bf_page((u8)(st.reward_page-3));}
+
+// The results' turn from page 3 on (fft.c update, M_END): [A]/[ENTER] to the next notice,
+// [ESC] skips none; 0 once all were read, or with none, and the results end. `arrive`: the
+// page was just reached by a key, which must not count for it.
+static u8 bf_notice_keys(u8 arrive)
+{
+    u8 n=bf_pages(),k=(u8)(st.reward_page-3);
+    if(!arrive&&k<n&&input_pressed(K_A|K_ENTER))st.reward_page++,k++;
+    return k<n;
+}

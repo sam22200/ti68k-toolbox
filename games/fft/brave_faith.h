@@ -44,12 +44,15 @@ static u8 bf_unit(u8 i)
                       permanent_stat(W->permanent_base[i][1],u->faith));
 }
 #define bf_kept() (CD(PARTY)&1||st.party_in)   // save.inc save_campaign: the party is saved
-// The units leaving, one bit each (save.inc: the modular build asks MOD_MASTERY for it)
-static u16 bf_leaving(void)
+// Just before the save: the units leaving are marked gone (DC_GONE), which the save already
+// takes out of the roster, equipment and all, on both of its paths (save.inc). Run by
+// MOD_MASTERY in the modular build (fft.c save_campaign): MOD_SAVE, the zone's largest
+// image, stays as it was. A repeated exit finds them gone: the same save, no notice.
+static void bf_send_away(void)
 {
-    u16 l=0;u8 i;
-    for(i=0;i<NUNIT;i++)if(bf_unit(i)&BF_LEAVES)l|=(u16)(1U<<i);
-    return l;
+    u8 i;
+    if(!bf_kept())return;
+    for(i=0;i<NUNIT;i++)if(bf_unit(i)&BF_LEAVES)st.unit[i].dc=DC_GONE;
 }
 
 // The source's order: every warning (unit by unit, Brave's before Faith's), then every
