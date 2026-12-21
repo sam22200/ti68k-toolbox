@@ -3,9 +3,11 @@ it measured on a scene, and a preview of any crop, for the console's « Recadrag
 (scenetds.py, tools/ti3ds/src/studio_scn.inc), where the user corrects the proposal.
 
 - the actors: the PS1 film's tiles (cast.json) when the scene is filmed, else the event's ENTD
-  start tiles (units present: team & 0xC0, x at +0x19, y at +0x1a);
+  start tiles (units present: team & 0xC0, x at +0x19, y at +0x1a, the upper level when
+  +0x1b & 0x80) at that level's standing height (the tile record, never a roof above it);
 - inside or out: an actor is hidden when the uncut view draws, 10 rows above its tile, a view
-  diagonal nearer than its own; inside when most are, and then the trim cuts the camera-side
+  diagonal nearer than its own; a map is inside when most of its first scene's actors are
+  (catalog.scene_maps order: its other scenes follow it), and then the trim cuts the camera-side
   walls in front of them (walls = [NU - their front u edge, NW - front w edge], at least 1)
   and everything above their highest floor + HTOP; outside, no cut. A few maps were classed by
   hand (FORCED), the test missing them;
@@ -21,7 +23,7 @@ import scenestudio as sc
 
 HTOP = 6                          # the cut: the actors' highest floor + 6 height units
 FORCED = {94: True, 14: True, 8: True, 95: True, 18: True, 115: False}   # map -> inside, by hand
-_geo, _census, _measured = {}, [], {}
+_geo, _census, _measured, _levels = {}, [], {}, {}
 
 
 def _geometry(m):
@@ -38,18 +40,15 @@ def _geometry(m):
         at = int.from_bytes(mesh[0x68:0x6c], 'little')
         nx, nz = mesh[at], mesh[at + 1]
         _geo[m] = nx, nz, extract.shipped_polygons(mesh, nx, nz, m)
+        p0, n, lv = int.from_bytes(mesh[0x68:0x6c], 'little'), nx * nz, {}
+        for level in (0, 1):                    # the tile records' standing heights (extract.terrain)
+            for i in range(n):
+                b = mesh[p0 + 2 + 8 * n * level + 8 * i:p0 + 2 + 8 * n * level + 8 * i + 8]
+                if any(b):
+                    lv.setdefault((i % nx, i // nx), [None, None])[level] = \
+                        max(extract.corners(b[2], b[3] & 0x1F, b[4] if (b[3] & 0x1F) else 0))
+        _levels[m] = lv
     return _geo[m]
-
-
-def floors(polys):
-    """tile -> the highest flat top on it."""
-    top = {}
-    for v, *_ in polys:
-        x, z, h = v[:, 0] / 28, v[:, 2] / 28, -v[:, 1] / 12
-        if h.max() - h.min() <= 1:
-            t = (int(x.mean()), int(z.mean()))
-            top[t] = max(top.get(t, -99), h.max())
-    return top
 
 
 def entd_tiles(sid):
@@ -63,8 +62,9 @@ def entd_tiles(sid):
         entd = c.rows[e]['entd']
         for slot in range(16 if entd else 0):
             b = c.d.entd(entd, slot)
-            if b[0] and b[0x18] & 0xc0 and (b[0x19], b[0x1a]) not in out:
-                out.append((b[0x19], b[0x1a]))
+            t = (b[0x19], b[0x1a], 1 if b[0x1b] & 0x80 else 0)
+            if b[0] and b[0x18] & 0xc0 and t not in out:
+                out.append(t)
     return out
 
 
@@ -79,10 +79,12 @@ def actors(sid):
                 out[t] = max(out.get(t, 0), -u['y'] / 12)
     if out:
         return out, 'film PS1'
-    top = floors(polys)
-    for t in entd_tiles(sid):
-        if 0 <= t[0] < nx and 0 <= t[1] < nz:
-            out[t] = max(top.get(t, 0), 0)
+    lv = _levels[sc.scene(sid)['map']]
+    for x, z, level in entd_tiles(sid):
+        if 0 <= x < nx and 0 <= z < nz:
+            h = lv.get((x, z), [None, None])
+            h = h[level] if h[level] is not None else h[0] if h[0] is not None else 0
+            out[(x, z)] = max(out.get((x, z), 0), h)
     return out, 'ENTD' if out else None
 
 
@@ -97,6 +99,15 @@ def screen(t, h, rot, nx, nz, oy):
     return 320 - (u - w + (nx if rot & 1 else nz)) * 12, oy + (u + w) * 6 - h * 6
 
 
+def first_scene(m):
+    """The scene that classes map m inside or out: its first in the Scènes menu."""
+    import catalog
+    for r in catalog.scene_maps():
+        if r['map'] == m and r['scenes']:
+            return r['scenes'][0]['scene']
+    return None
+
+
 def measure(sid, rot=None):
     """What the default crop measured on scene sid, view rot (the one in force): its actors,
     how many the uncut view hides, inside or out (and whether by hand), and the crop it
@@ -109,7 +120,8 @@ def measure(sid, rot=None):
     m = sc.scene(sid)['map']
     nx, nz, _ = _geometry(m)
     act, src = actors(sid)
-    r = dict(view=rot, actors=act, source=src, hidden=0, inside=False, forced=m in FORCED, trim=None, frame=None)
+    r = dict(view=rot, actors=act, source=src, hidden=0, inside=False, forced=m in FORCED, by=first_scene(m),
+             trim=None, frame=None)
     if act:
         p = sc.scene_picture(sid, rot, trim=None)
         oy, _ = p['canvas']
@@ -119,7 +131,7 @@ def measure(sid, rot=None):
             sx, sy = screen(t, h, rot, nx, nz, oy)
             px = diag[int(np.clip((sy - 10) * K, 0, diag.shape[0] - 1)), int(np.clip(sx * K, 0, diag.shape[1] - 1))]
             r['hidden'] += int(px > int(np.floor(u)) + int(np.floor(w)))
-        r['inside'] = FORCED.get(m, r['hidden'] * 2 >= len(act))
+        r['inside'] = FORCED.get(m, r['hidden'] * 2 >= len(act) if r['by'] in (None, sid) else measure(r['by'])['inside'])
         if r['inside']:
             NU, NW = (nx, nz) if rot in (0, 2) else (nz, nx)
             pos = [uw(t, rot, nx, nz) for t in act]
@@ -205,7 +217,8 @@ def preview(sid, trim, frame):
     if act:
         verdict = 'intérieur : murs coupés devant eux' if mz['inside'] else 'extérieur : cadre seul, pas de coupe'
         info.append('Cachés par un mur : %d/%d, donc %s%s' % (mz['hidden'], len(act), verdict,
-                                                         ' (classée à la main)' if mz['forced'] else ''))
+                    ' (classée à la main)' if mz['forced'] else ' (classée par la scène %s)' % mz['by']
+                    if mz['by'] not in (None, sid) else ''))
         t = mz['trim']
         info.append('Proposé : %s · cadre x %d, y %d' % (
             'murs %d g / %d d, hauteur %d' % (t['walls'][0], t['walls'][1], t['hmax']) if t else 'pas de coupe',
