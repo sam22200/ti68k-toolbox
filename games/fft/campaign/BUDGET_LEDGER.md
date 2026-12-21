@@ -8,15 +8,15 @@ the previous one: **1,522,254 bytes of content per pack**.
 
 | Pack | Estimate | Measured | Counted | Margin | Earmarked | Free | Status |
 |---|---:|---:|---:|---:|---:|---:|---|
-| I | 1,340,963 | 633,157 | 1,340,963 | 181,291 | 180,000 | 1,291 | maps measured; scenes, flow, encounters partly estimated |
+| I | 1,340,963 | 710,328 | 1,321,373 | 200,881 | 180,000 | 20,881 | maps measured; scenes, flow, encounters partly estimated |
 | I (control) | 1,346,374 | 0 | 1,346,374 | 175,880 | 0 | 175,880 | control: compare with the measured row I |
-| II-A | 1,008,116 | 0 | 1,008,116 | 514,138 | 0 | 514,138 | cold estimate (census + accepted boundaries) |
-| II-B | 749,152 | 0 | 749,152 | 773,102 | 0 | 773,102 | cold estimate (census + accepted boundaries) |
-| III-A | 820,892 | 0 | 820,892 | 701,362 | 0 | 701,362 | cold estimate (census + accepted boundaries) |
-| III-B | 935,951 | 0 | 935,951 | 586,303 | 0 | 586,303 | cold estimate (census + accepted boundaries) |
-| IV-A | 1,048,054 | 0 | 1,048,054 | 474,200 | 0 | 474,200 | cold estimate (census + accepted boundaries) |
-| IV-B | 933,304 | 0 | 933,304 | 588,950 | 0 | 588,950 | cold estimate (census + accepted boundaries) |
-| IV-C | 973,040 | 0 | 973,040 | 549,214 | 0 | 549,214 | cold estimate (census + accepted boundaries) |
+| II-A | 1,047,778 | 39,662 | 1,047,778 | 474,476 | 0 | 474,476 | cold estimate (census + accepted boundaries) |
+| II-B | 761,102 | 11,773 | 761,102 | 761,152 | 0 | 761,152 | cold estimate (census + accepted boundaries) |
+| III-A | 843,287 | 22,395 | 843,287 | 678,967 | 0 | 678,967 | cold estimate (census + accepted boundaries) |
+| III-B | 990,644 | 54,519 | 990,644 | 531,610 | 0 | 531,610 | cold estimate (census + accepted boundaries) |
+| IV-A | 1,093,691 | 45,637 | 1,093,691 | 428,563 | 0 | 428,563 | cold estimate (census + accepted boundaries) |
+| IV-B | 960,811 | 27,333 | 960,811 | 561,443 | 0 | 561,443 | cold estimate (census + accepted boundaries) |
+| IV-C | 1,005,886 | 29,378 | 1,005,886 | 516,368 | 0 | 516,368 | cold estimate (census + accepted boundaries) |
 
 "Counted" is the measured value where there is one, else the estimate.
 "Free" is the margin minus what the user earmarked (effects, poses...).
@@ -52,7 +52,8 @@ Lines from PACK1_INVENTORY.md section 9 (2026-12-04). The actor line is the full
 | actor frames, full cast, LZSA1 | 288,773 | - | - | 253,813 ZX0 x measured 1.137 |
 | held still pose DEFEND, 36 human sheets (STAND dropped: Stop and Petrify hold the idle frame) | 16,488 | - | - | 2026-12-20: STAND + DEFEND cost the chapter 1 package +11,172 B for 14 bodies; dropping STAND gave back 4,764 B (ffca + ffcb -4,628, ffga -48, ffoa -88): 6,408 B, 458 B a body x 36 TYPE1/TYPE2 sheets |
 | level-up cheer (SEQ 0x1c): no new frame (idle, P_WIND, P_BLOW), its drawing in MOD_BODY | 708 | 708 | +0 | 2026-12-20: MOD_BODY 6,202 -> 6,910 B in the core's module bank (op 251: lift, ground shadow, asm flood); the resident -22 B (game_init's resets dropped in the packed fftbat) |
-| event poses: 601 EVTCHR frames + 26 sheet frames beyond native30 | 100,947 | - | - | EVTCHR census 2026-12-11, 627 x frame (CHAPTER1_EVENT_POSES_FX.md) |
+| event poses: 474 scene-only EVTCHR poses (601 frames in the census, before mirrors and repeats were pooled) | 96,761 | 77,171 | -19,590 | estimate: 601 x frame (EVTCHR census 2026-12-11, CHAPTER1_EVENT_POSES_FX.md); measured: Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (38,363 B) kept in reserve |
+| event poses: 26 sheet frames beyond native30 | 4,186 | - | - | EVTCHR census 2026-12-11, 26 x frame (CHAPTER1_EVENT_POSES_FX.md) |
 | 9 narrative rooms, one direction | 46,968 | 46,968 | +0 | PACK1 section 4 |
 | event text | 18,547 | 18,547 | +0 | PACK1 section 1 |
 | missing portraits | 2,784 | 2,784 | +0 | PACK1 section 7 |
@@ -93,6 +94,7 @@ Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-2
 | event text, 53/84 events of the chapter | 13,054 | - | - | census/chapter-02.json, progress 14..24, text_ratio, x1.12 |
 | new speaker portraits (chapter's first pack) | 3,118 | - | - | census/chapter-02.json, progress 14..24, portrait, x1.12 |
 | boss forms: none | 0 | - | - | census/chapter-02.json, progress 14..24, sprite_sheet, x1.12 |
+| scene poses: 234 scene-only human poses, LZSA1 per frame | 39,662 | 39,662 | +0 | Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (14,634 B with the monsters) kept in reserve |
 
 ## Chapter II-B: Chapter II pack, ends after Lionel
 
@@ -109,6 +111,8 @@ Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-2
 | event text, 31/84 events of the chapter | 7,635 | - | - | census/chapter-02.json, progress 25..29, text_ratio, x1.12 |
 | new speaker portraits (chapter's first pack) | 0 | - | - | census/chapter-02.json, progress 25..29, portrait, x1.12 |
 | boss forms: queklain | 7,351 | - | - | census/chapter-02.json, progress 25..29, sprite_sheet, x1.12 |
+| scene poses: 71 scene-only human poses, LZSA1 per frame | 11,773 | 11,773 | +0 | Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (5,095 B with the monsters) kept in reserve |
+| scene poses: 1 scene-only Queklain pose, wide body | 177 | - | - | upper bound: the 16x26 TI frame x 3 for an FMB1 wide body (MONSTER_BODY.md), 2026-12-21 |
 
 ## Chapter III-A: Chapter III pack, ends after Orbonne
 
@@ -125,6 +129,7 @@ Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-2
 | event text, 35/84 events of the chapter | 9,687 | - | - | census/chapter-03.json, progress 30..34, text_ratio, x1.12 |
 | new speaker portraits (chapter's first pack) | 4,287 | - | - | census/chapter-03.json, progress 30..34, portrait, x1.12 |
 | boss forms: none | 0 | - | - | census/chapter-03.json, progress 30..34, sprite_sheet, x1.12 |
+| scene poses: 134 scene-only human poses, LZSA1 per frame | 22,395 | 22,395 | +0 | Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (9,506 B with the monsters) kept in reserve |
 
 ## Chapter III-B: Chapter III pack, ends after Riovanes
 
@@ -141,6 +146,8 @@ Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-2
 | event text, 49/84 events of the chapter | 13,562 | - | - | census/chapter-03.json, progress 35..40, text_ratio, x1.12 |
 | new speaker portraits (chapter's first pack) | 0 | - | - | census/chapter-03.json, progress 35..40, portrait, x1.12 |
 | boss forms: velius | 7,351 | - | - | census/chapter-03.json, progress 35..40, sprite_sheet, x1.12 |
+| scene poses: 332 scene-only human poses, LZSA1 per frame | 54,519 | 54,519 | +0 | Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (24,754 B with the monsters) kept in reserve |
+| scene poses: 1 scene-only Velius pose, wide body | 174 | - | - | upper bound: the 16x26 TI frame x 3 for an FMB1 wide body (MONSTER_BODY.md), 2026-12-21 |
 
 ## Chapter IV-A: Chapter IV pack, ends after Bethla
 
@@ -157,6 +164,7 @@ Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-2
 | event text, 51/139 events of the chapter | 10,196 | - | - | census/chapter-04.json, progress 41..46, text_ratio, x1.12 |
 | new speaker portraits (chapter's first pack) | 9,744 | - | - | census/chapter-04.json, progress 41..46, portrait, x1.12 |
 | boss forms: none | 0 | - | - | census/chapter-04.json, progress 41..46, sprite_sheet, x1.12 |
+| scene poses: 279 scene-only human poses, LZSA1 per frame | 45,637 | 45,637 | +0 | Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (20,300 B with the monsters) kept in reserve |
 
 ## Chapter IV-B: Chapter IV pack, ends after Igros
 
@@ -173,6 +181,8 @@ Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-2
 | event text, 44/139 events of the chapter | 8,797 | - | - | census/chapter-04.json, progress 47..51, text_ratio, x1.12 |
 | new speaker portraits (chapter's first pack) | 0 | - | - | census/chapter-04.json, progress 47..51, portrait, x1.12 |
 | boss forms: zalera, adramelk | 14,701 | - | - | census/chapter-04.json, progress 47..51, sprite_sheet, x1.12 |
+| scene poses: 164 scene-only human poses, LZSA1 per frame | 27,333 | 27,333 | +0 | Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (12,638 B with the monsters) kept in reserve |
+| scene poses: 1 scene-only Lucavi pose, wide body | 174 | - | - | upper bound: the 16x26 TI frame x 3 for an FMB1 wide body (MONSTER_BODY.md), 2026-12-21 |
 
 ## Chapter IV-C: Chapter IV pack, through the ending (Doguola dropped, PACK_REPORT refinement)
 
@@ -189,3 +199,5 @@ Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-2
 | event text, 44/139 events of the chapter | 8,797 | - | - | census/chapter-04.json, progress 52..99, text_ratio, x1.12 |
 | new speaker portraits (chapter's first pack) | 0 | - | - | census/chapter-04.json, progress 52..99, portrait, x1.12 |
 | boss forms: hashmalum, altima_first_form, altima_second_form | 22,052 | - | - | census/chapter-04.json, progress 52..99, sprite_sheet, x1.12 |
+| scene poses: 174 scene-only human poses, LZSA1 per frame | 29,378 | 29,378 | +0 | Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (13,382 B with the monsters) kept in reserve |
+| scene poses: 8 scene-only Lucavi poses, wide body | 3,468 | - | - | upper bound: the 16x26 TI frame x 3 for an FMB1 wide body (MONSTER_BODY.md), 2026-12-21 |

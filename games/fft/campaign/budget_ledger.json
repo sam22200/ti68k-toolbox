@@ -80,10 +80,16 @@
      "source": "2026-12-20: MOD_BODY 6,202 -> 6,910 B in the core's module bank (op 251: lift, ground shadow, asm flood); the resident -22 B (game_init's resets dropped in the packed fftbat)"
     },
     {
-     "name": "event poses: 601 EVTCHR frames + 26 sheet frames beyond native30",
-     "estimate": 100947,
+     "name": "event poses: 474 scene-only EVTCHR poses (601 frames in the census, before mirrors and repeats were pooled)",
+     "estimate": 96761,
+     "measured": 77171,
+     "source": "estimate: 601 x frame (EVTCHR census 2026-12-11, CHAPTER1_EVENT_POSES_FX.md); measured: Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (38,363 B) kept in reserve"
+    },
+    {
+     "name": "event poses: 26 sheet frames beyond native30",
+     "estimate": 4186,
      "measured": null,
-     "source": "EVTCHR census 2026-12-11, 627 x frame (CHAPTER1_EVENT_POSES_FX.md)"
+     "source": "EVTCHR census 2026-12-11, 26 x frame (CHAPTER1_EVENT_POSES_FX.md)"
     },
     {
      "name": "9 narrative rooms, one direction",
@@ -216,7 +222,15 @@
     "first": true,
     "human_native30_zx0": 240023
    },
-   "earmarks": []
+   "earmarks": [],
+   "lines": [
+    {
+     "name": "scene poses: 234 scene-only human poses, LZSA1 per frame",
+     "estimate": 39662,
+     "measured": 39662,
+     "source": "Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (14,634 B with the monsters) kept in reserve"
+    }
+   ]
   },
   {
    "id": "II-B",
@@ -248,7 +262,21 @@
     "first": false,
     "human_native30_zx0": 235982
    },
-   "earmarks": []
+   "earmarks": [],
+   "lines": [
+    {
+     "name": "scene poses: 71 scene-only human poses, LZSA1 per frame",
+     "estimate": 11773,
+     "measured": 11773,
+     "source": "Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (5,095 B with the monsters) kept in reserve"
+    },
+    {
+     "name": "scene poses: 1 scene-only Queklain pose, wide body",
+     "estimate": 177,
+     "measured": null,
+     "source": "upper bound: the 16x26 TI frame x 3 for an FMB1 wide body (MONSTER_BODY.md), 2026-12-21"
+    }
+   ]
   },
   {
    "id": "III-A",
@@ -280,7 +308,15 @@
     "first": true,
     "human_native30_zx0": 249800
    },
-   "earmarks": []
+   "earmarks": [],
+   "lines": [
+    {
+     "name": "scene poses: 134 scene-only human poses, LZSA1 per frame",
+     "estimate": 22395,
+     "measured": 22395,
+     "source": "Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (9,506 B with the monsters) kept in reserve"
+    }
+   ]
   },
   {
    "id": "III-B",
@@ -315,7 +351,21 @@
     "first": false,
     "human_native30_zx0": 248257
    },
-   "earmarks": []
+   "earmarks": [],
+   "lines": [
+    {
+     "name": "scene poses: 332 scene-only human poses, LZSA1 per frame",
+     "estimate": 54519,
+     "measured": 54519,
+     "source": "Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (24,754 B with the monsters) kept in reserve"
+    },
+    {
+     "name": "scene poses: 1 scene-only Velius pose, wide body",
+     "estimate": 174,
+     "measured": null,
+     "source": "upper bound: the 16x26 TI frame x 3 for an FMB1 wide body (MONSTER_BODY.md), 2026-12-21"
+    }
+   ]
   },
   {
    "id": "IV-A",
@@ -353,7 +403,15 @@
     "first": true,
     "human_native30_zx0": 250579
    },
-   "earmarks": []
+   "earmarks": [],
+   "lines": [
+    {
+     "name": "scene poses: 279 scene-only human poses, LZSA1 per frame",
+     "estimate": 45637,
+     "measured": 45637,
+     "source": "Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (20,300 B with the monsters) kept in reserve"
+    }
+   ]
   },
   {
    "id": "IV-B",
@@ -389,7 +447,21 @@
     "first": false,
     "human_native30_zx0": 254037
    },
-   "earmarks": []
+   "earmarks": [],
+   "lines": [
+    {
+     "name": "scene poses: 164 scene-only human poses, LZSA1 per frame",
+     "estimate": 27333,
+     "measured": 27333,
+     "source": "Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (12,638 B with the monsters) kept in reserve"
+    },
+    {
+     "name": "scene poses: 1 scene-only Lucavi pose, wide body",
+     "estimate": 174,
+     "measured": null,
+     "source": "upper bound: the 16x26 TI frame x 3 for an FMB1 wide body (MONSTER_BODY.md), 2026-12-21"
+    }
+   ]
   },
   {
    "id": "IV-C",
@@ -424,7 +496,21 @@
     "first": false,
     "human_native30_zx0": 249914
    },
-   "earmarks": []
+   "earmarks": [],
+   "lines": [
+    {
+     "name": "scene poses: 174 scene-only human poses, LZSA1 per frame",
+     "estimate": 29378,
+     "measured": 29378,
+     "source": "Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (13,382 B with the monsters) kept in reserve"
+    },
+    {
+     "name": "scene poses: 8 scene-only Lucavi poses, wide body",
+     "estimate": 3468,
+     "measured": null,
+     "source": "upper bound: the 16x26 TI frame x 3 for an FMB1 wide body (MONSTER_BODY.md), 2026-12-21"
+    }
+   ]
   }
  ]
 }
