@@ -74,10 +74,12 @@ TI_FILES := $(VIEWS:=.89y) fftu.89y fftw.89y ffti.89y
 TI_FLAGS := ../../lib/unpack68k.s
 art.h: tools/art.py
 	$(PY) tools/art.py $@
-units.h: tools/units.py
+# the looks approved in the Sprite Studio (units.approved_look) are an input of every unit frame
+SPRITE_LOOKS := $(wildcard manifest/sprites/*.json)
+units.h: tools/units.py $(SPRITE_LOOKS)
 	@test -f $(DISC) || { echo "missing the local disc roms/ps1/Final Fantasy Tactics (USA) (not in git)"; exit 1; }
 	$(PY) tools/units.py $(DISC) $@
-weapons.h: tools/weapons.py tools/units.py
+weapons.h: tools/weapons.py tools/units.py $(SPRITE_LOOKS)
 	$(PY) tools/weapons.py $(DISC) $@
 battle.h: tools/battle.py
 	@test -f $(DISC) || { echo "missing the local disc roms/ps1/Final Fantasy Tactics (USA) (not in git)"; exit 1; }

@@ -34,7 +34,8 @@ ASSETS_PY := $(addprefix ../tools/,opening_assets.py extract.py units.py weapons
         battle.py management_research.py management_assets.py art.py isometric_style.py oracle.py \
         record_views.py contour_assets.py band_views.py scene_picture.py)
 # the chapel's view, trim and window: scene 001's Scene Studio record
-data/assets.stamp: $(ASSETS_PY) ../manifest/scenes/001.json
+# and the unit frames: the approved sprite looks, and fftu/fftw that common_actors pools into ffca/ffcb
+data/assets.stamp: $(ASSETS_PY) ../manifest/scenes/001.json $(wildcard ../manifest/sprites/*.json ../fftu.bin ../fftw.bin)
 	$(MAKE) assets
 data/ffoa.bin data/ffoi.bin data/ffost.bin data/ffoch.bin data/tiles.bin data/water-fx.bin: data/assets.stamp
 data/battle.h data/units.h data/interface.h data/map.h data/story.h data/story.json: data/assets.stamp

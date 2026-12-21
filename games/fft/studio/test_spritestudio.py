@@ -29,10 +29,12 @@ def test_seq():
 
 def test_ti_frame_is_shipped():
     """Ramza's native frames by the Studio = units.py's own, record for record (fftu.bin
-    when this tree has built it: unit 0, the frames in units.FRAMES order)."""
+    when this tree has built it: unit 0, the frames in units.FRAMES order). The records here
+    are scratch ones, so the Studio is given the look the build applied (manifest/sprites)."""
     fftu = ss.FFT / 'fftu.bin'
+    name = units.CHARS[0][1]
     for k, f in enumerate(units.FRAMES):
-        s, err = ss.ti_frame(1, f)
+        s, err = ss.ti_frame(1, f, look=units.approved_look(name, f) or {})
         assert err is None, (f, err)
         rec = units.frame_record(s)
         assert len(rec) == 208
@@ -132,8 +134,9 @@ def test_still_frames():
     fftw = ss.FFT / 'fftw.bin'
     if fftw.exists():
         raw = fftw.read_bytes()
+        name = units.CHARS[0][1]                     # the look the build applied (scratch records here)
         for j, f in enumerate(units.STILL):          # DEFEND front, back
-            s, err = ss.ti_frame(1, f)
+            s, err = ss.ti_frame(1, f, look=units.approved_look(name, f) or {})
             assert err is None, (f, err)
             at = 4 + (j & 1) * units.FACING_N + (j >> 1)
             assert raw[208 * at:208 * (at + 1)] == units.frame_record(s), f

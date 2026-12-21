@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_STUDIO_SPRITE_1",
+ "person": "generic_male",
+ "disc": "7af579c7bcfd46f2",
+ "converter": "62fae39464faabfc",
+ "poses": {},
+ "costumes": {},
+ "notes": [],
+ "look": {
+  "value": {
+   "light": -2,
+   "contrast": 2
+  },
+  "state": "approved",
+  "by": "user",
+  "at": "2026-12-20T18:17:03",
+  "note": "3DS : réglage de base validé"
+ },
+ "sheets": [
+  "SAN_M"
+ ]
+}
