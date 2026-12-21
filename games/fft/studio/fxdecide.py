@@ -325,6 +325,10 @@ def enrich(rows):
         r['variants_n'] = len(rec.get('variants', {}))
         r['cycles'] = fxcycles.state(r['id'])
         r['covers'] = [dict(id=i, name=n, score=s) for i, n, s in cov.get(r['id'], [])]
+        if rec.get('category'):                        # the user's category wins over the plan's
+            import fxcatalog
+            r['category'] = rec['category']['value']
+            r['category_label'] = fxcatalog.labels()[r['category']]
     return rows
 
 

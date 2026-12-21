@@ -87,7 +87,7 @@ a { color: var(--accent2); }
 <div class="bar">
   <div class="seg" id="tiers"></div>
   <select id="cat"><option value="">Toutes catégories</option></select>
-  <div class="seg" id="only"><button data-v="" class="on">Tous</button><button data-v="film">Filmés</button><button data-v="reuse">Partage proposé</button><button data-v="groups">Groupes mesurés</button><button data-v="monster">Monstres</button><button data-v="cover">Couverture</button><button data-v="forgot">Oubliés</button><button data-v="todo">Verdicts</button><button data-v="fail">À revoir</button></div>
+  <div class="seg" id="only"><button data-v="" class="on">Tous</button><button data-v="film">Filmés</button><button data-v="reuse">Partage proposé</button><button data-v="groups">Groupes mesurés</button><button data-v="monster">Monstres</button><button data-v="cover">Couverture</button><button data-v="forgot">Oubliés</button><button data-v="cats">Catégories</button><button data-v="todo">Verdicts</button><button data-v="fail">À revoir</button></div>
   <span style="flex:1"></span>
   <button class="btn" id="push">📱 Envoyer à la 3DS</button>
 </div>
@@ -123,6 +123,31 @@ function rows() {
     && (!only || (only == 'film' ? r.film : only == 'fail' ? bad(r) || (!r.staging && !r.duplicate_of)
                   : only == 'monster' ? r.monster
                   : only == 'todo' ? (r.verdict && r.verdict.state != 'approved') || r.notes_open : r.reuse.length)));
+}
+
+// Every effect of the game (384), by category: Claude's proposal until the user picks one.
+async function renderCategories() {
+  const G = await (await fetch('api/game-effects')).json();
+  const want = $('#cat').value, opts = cur => Object.entries(G.labels).map(([k, v]) =>
+    `<option value="${k}" ${k == cur ? 'selected' : ''}>${esc(v)}</option>`).join('');
+  const by = {};
+  for (const x of G.effects) if (!want || x.category == want) (by[x.category] ||= []).push(x);
+  $('#list').innerHTML = `<div class="sub">Les ${G.effects.length} effets que jouent les aptitudes du jeu. La catégorie est
+    <b>proposée par Claude</b> (pastille « Claude ») tant que tu ne l'as pas choisie ; « Valider » garde la proposition comme la tienne.</div>`
+    + Object.keys(G.labels).filter(k => by[k]).map(k => `<div class="group"><b>${esc(G.labels[k])}</b>
+      <span class="sub">· ${by[k].length} effets · ${G.summary[k].user} choisis par toi</span>
+      ${by[k].map(x => `<div class="crow" style="display:flex;gap:8px;align-items:center;padding:3px 0">
+        <span class="sub" style="width:40px">${x.id}</span>
+        <span style="flex:1">${x.planned ? `<a href="#" data-go="${x.id}">${esc(x.abilities[0])}</a>` : esc(x.abilities[0])}${x.abilities.length > 1 ? ` <span class="sub">+${x.abilities.length - 1}</span>` : ''}
+          ${x.planned ? '<span class="pill film">au plan</span>' : ''}${lpill(x.light)}
+          <span class="sub">${esc(x.jobs.slice(0, 3).join(', '))}</span></span>
+        ${x.category_by == 'claude' ? `<span class="pill warn" title="${esc(x.why)}">Claude</span>` : '<span class="pill ok">toi</span>'}
+        <select data-cat="${x.id}">${opts(x.category)}</select>
+        ${x.category_by == 'claude' ? `<button class="btn" data-ok="${x.id}" data-v="${x.category}">Valider</button>` : ''}</div>`).join('')}</div>`).join('');
+  const setc = async (id, v) => { await fetch(`api/effects/${id}/category`, {method: 'POST', body: JSON.stringify({value: v})}); toast('Catégorie enregistrée'); renderCategories(); };
+  for (const s of document.querySelectorAll('[data-cat]')) s.onchange = () => setc(s.dataset.cat, s.value);
+  for (const b of document.querySelectorAll('[data-ok]')) b.onclick = () => setc(b.dataset.ok, b.dataset.v);
+  for (const a of document.querySelectorAll('[data-go]')) a.onclick = e => { e.preventDefault(); show(a.dataset.go); };
 }
 
 async function renderGroups() {
@@ -223,6 +248,7 @@ function render() {
   if (only == 'groups') return renderGroups();
   if (only == 'cover') return renderCoverage();
   if (only == 'forgot') return renderForgotten();
+if (only == 'cats') return renderCategories();
   let html = '', last = null;
   for (const r of rows()) {
     if (r.tier != last) { html += `<div class="tier">${D.tiers[r.tier]}</div>`; last = r.tier; }

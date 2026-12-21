@@ -115,7 +115,7 @@ class Handler(BaseHTTPRequestHandler):
             if p == '/api/catalogue':
                 rows = D.enrich(F.catalogue())
                 return self.send(200, dict(rows=rows, summary=F.summary(rows), rate=F.RATE,
-                                           categories={k: v[0] for k, v in F.CATEGORIES.items()},
+                                           categories=__import__('fxcatalog').labels(),
                                            tiers=F.TIERS))
             m = re.fullmatch(r'/api/effects/([\w-]+)/(reel\.gif|thumb\.png)', p)
             if m:
@@ -129,6 +129,10 @@ class Handler(BaseHTTPRequestHandler):
             if p == '/api/coverage':
                 f = F.OUT / 'coverage.json'
                 return self.send(200, json.loads(f.read_text()) if f.exists() else dict(effects=[]))
+            if p == '/api/game-effects':
+                import fxcatalog
+                g = fxcatalog.game_effects()
+                return self.send(200, dict(effects=g, labels=fxcatalog.labels(), summary=fxcatalog.summary(g)))
             if p == '/api/forgotten':
                 return self.send(200, D.forgotten(25))
             m = re.fullmatch(r'/api/effects/(E\d+)/detail', p)
@@ -149,6 +153,12 @@ class Handler(BaseHTTPRequestHandler):
                 with FILM_LOCK:
                     return F.film(key)
             return self.send(200, job(run))
+        m = re.fullmatch(r'/api/effects/(E\d+)/category', p)
+        if m:
+            import fxcatalog
+            import ledger
+            ledger.VIA.set('web')
+            return self.send(200, dict(category=fxcatalog.set_category(m[1], b['value'])))
         m = re.fullmatch(r'/api/effects/(E\d+)/(decide|approve|note|variant|cycles)', p)
         if m:
             import ledger

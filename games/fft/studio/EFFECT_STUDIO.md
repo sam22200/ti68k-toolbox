@@ -171,6 +171,15 @@ indexed by its own rate, the shorter one holds its last picture.
   (`effect_anim --render` loops on them, a tool bug not fixed yet), and a coverage run does
   not try them again. Run the whole job in a scope too:
   `systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 fft-effects coverage --refresh`.
+- **Every effect of the game, by category** (2026-12-21, `studio/fxcatalog.py`; web
+  "Catégories", `fft-effects categories` / `category ID KEY`): the 384 effect files the
+  disc's abilities play, not only the plan's 86, each with its family (Fire 3 -> Fire), its
+  skill sets and jobs. The category is CLAUDE'S PROPOSAL, computed, never stored: the plan's
+  own, else a planned family's, else support abilities "Sans effet visible", else Claude's
+  hand list, else the name rules, else the skill set; six categories join the plan's
+  (Invocation, Chant/danse, Parole, Géomancie, Sans effet visible, À classer). The user's
+  pick lands in the record (`category` {value, by, at}, a ledger line) and wins everywhere,
+  the catalogue's rows included. On 2026-12-21 none was left "À classer".
 - **TI light** (2026-12-21, thresholds the user approved; `fxstudio.light`): every filmed
   TI bank gets green, orange or red, the worse of its speed and its size: green at >= 10 fps
   and <= 4 KB, red under 6 fps or over 6 KB (Fire 2 12.1 fps / 2.6 KB green, Flare 2.5 fps
