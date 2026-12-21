@@ -162,11 +162,22 @@ def sheets():
 # the scene borrows, its colours the bank CLUT the scene gives it (user 2026-12-21: « il
 # manque le père de Ramza »). Identified from the scenes' dialogue (Chapter I).
 EVENT_PERSONS = [('balbanes', 'Balbanes', 3, 0),           # 00D: his deathbed, on Alma's body
-                 ('golagros', 'Golagros', 14, 1)]          # 035: carries Teta off, on a thief's
+                 # 045, the windmill shed: Wiegraf's men (ENTD 10D units 130 and 131, no name;
+                 # the scene's text calls them « Soldier »), on a monk's body
+                 ('soldat_moulin_1', 'Soldat du moulin 1', 26, 2),
+                 ('soldat_moulin_2', 'Soldat du moulin 2', 26, 3)]
 EVT_SHEET = 1000
 # A known person's scene poses a scene draws the same way, kept on that person's page in the
-# bank's colours: Dycedarg wounded in bed (037, on Alma's body).
-EVENT_POSES = {'dycedarg': [(25, 0)]}
+# bank's colours: Dycedarg wounded in bed (037, on Alma's body), Golagros carrying Teta off
+# (035, on a thief's), Teta held at the windmill (045, unit 129, on a monk's).
+EVENT_POSES = {'dycedarg': [(25, 0)], 'golagros': [(14, 1)], 'teta': [(26, 4)]}
+# Named people the ENTD draws on a job's body in a palette of their own (its name_id 0x02 and
+# palette 0x17, read on the disc): their own person, the job's sheet in that palette
+# (user 2026-12-21: « Oui, tous »), group as the census shows them (Gustav never fights).
+PALETTE_PERSONS = [('gustav', 'Gustav', 'KNIGHT_M', 3, 'S'),      # ENTD 18A unit 130 (02B)
+                   ('miluda', 'Miluda', 'KNIGHT_W', 3, 'B'),      # ENTD 18B, 18C, 18F
+                   ('golagros', 'Golagros', 'KNIGHT_M', 3, 'B')]  # ENTD 10D, 18D, 191
+PAL_SHEET = 1100
 
 
 def _event_sheets(real):
@@ -178,6 +189,9 @@ def _event_sheets(real):
         b = real[us[0]['sheet']]
         out.append(dict(b, id=EVT_SHEET + n, label=key, same_as=None, opens=True, evt=(bank, clut),
                         chapters=sorted({u['chapter'] for u in us})))
+    for n, (key, _, name, pal, _) in enumerate(PALETTE_PERSONS):
+        b = next(x for x in real.values() if x['name'] == name and not x['same_as'])
+        out.append(dict(b, id=PAL_SHEET + n, label=key, same_as=None, pal=pal, chapters=[1]))
     return out
 
 
@@ -266,7 +280,7 @@ def persons():
         p['chapters'] = sorted(p['chapters'])
         p['opens'] = sheet(p['canonical'])['opens']
         p['named'] = not k.startswith(('fixed_', 'generic_'))
-    for key, name, _, _ in EVENT_PERSONS:
+    for key, name, *_ in EVENT_PERSONS + PALETTE_PERSONS:
         if key in out:
             out[key]['name'] = name
     _c['persons'] = sorted(out.values(), key=lambda p: (not p['named'], p['chapters'][:1] or [9], p['canonical']))
@@ -462,6 +476,8 @@ def source(i, pid):
         if clut is not None:                    # the bank CLUT the scene gives this person
             spr = np.asarray(e['cluts'][clut], '<u2').tobytes() + spr[32:]
         out = (spr, e['frames'][k], _unpack(spr[512:], 256))
+    if s.get('pal') and (bank is None or clut is None):   # its own palette as palette 0
+        out = (out[0][32 * s['pal']:32 * s['pal'] + 32] + out[0][32:],) + out[1:]
     _c[key] = out
     return out
 
@@ -1069,8 +1085,9 @@ def record(key):
 
 def save(key, rec):
     rec['disc'], rec['converter'] = disc_hash(), converter_hash()
-    rec['sheets'] = [('EVT%d_%d' % evt_of(i)) if evt_of(i) else sheet(i)['name']
-                     for i in person(key)['sheets']]   # units.approved_look reads it
+    rec['sheets'] = [('EVT%d_%d' % evt_of(i)) if evt_of(i) else
+                     ('%s@%d' % (sheet(i)['name'], sheet(i)['pal'])) if sheet(i).get('pal') else sheet(i)['name']
+                     for i in person(key)['sheets']]   # units.approved_look reads it: never the job's
     core.write_json(path(key), rec)       # whole or not at all
 
 
@@ -1452,8 +1469,11 @@ MONSTER_NAMES = dict(cyoko='Chocobo', bom='Bombo', hyou='Panthère rouge', arli=
                      biburos='Byblos', tetsu="Géant d'acier", demon='Démon', reze_d='Dragon (Reis)',
                      queklain='Queklain', velius='Velius', zalera='Zalera', hashmalum='Hashmalum',
                      adramelk='Adramelk')
-# J jobs, M main, B secondary (battle and scenes), S secondary (scenes only), X monsters
-GROUPS = [('J', 'Métiers génériques'), ('M', 'Personnages principaux'),
+# C Chapter I's monsters, J jobs, M main, B secondary (battle and scenes), S secondary
+# (scenes only), X the other monsters
+# C first (user 2026-12-21: « groupe d'abord », a titled group at the top): the monsters
+# Chapter I's census meets, the rest under X
+GROUPS = [('C', 'Monstres du chapitre 1'), ('J', 'Métiers génériques'), ('M', 'Personnages principaux'),
           ('B', 'Secondaires : combat et scènes'), ('S', 'Secondaires : scènes seules'), ('X', 'Monstres')]
 
 
@@ -1488,13 +1508,15 @@ def group(p, chapter=1):
     s = sheet(p['canonical'])
     if s.get('evt'):                                # a scene's person on a borrowed body
         return 'S', p['name']
+    if s.get('pal'):                                # a named person on a job's body
+        return next(g for k, *_, g in PALETTE_PERSONS if k == p['key']), p['name']
     j = _job(s['name'])
     if j:
         return 'J', j[1]
     if p['key'] in MAIN:
         return 'M', p['name']
     if s['shp'] in MONSTER_FAMILIES or s['name'] in MONSTER_SHEETS:
-        return 'X', MONSTER_NAMES.get(p['key'], p['name'])
+        return ('C' if chapter in p['chapters'] else 'X'), MONSTER_NAMES.get(p['key'], p['name'])
     names = {sheet(i)['name'] for i in p['sheets']}
     return ('B' if names & fights(chapter) and p['key'] not in STAGED else 'S'), p['name']
 

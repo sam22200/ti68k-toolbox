@@ -41,7 +41,7 @@ def characters():
     """The console's list (user 2026-12-20): every generic job, main character and monster
     (S14, 2026-12-21), whatever the chapter, then Chapter I's secondary characters, in the
     Studio's groups (spritestudio.GROUPS)."""
-    out = [c for c in ss.catalogue() if c['group'] in 'JMX' or CHAPTER in (c['chapters'] or [])]
+    out = [c for c in ss.catalogue() if c['group'] in 'CJMX' or CHAPTER in (c['chapters'] or [])]
     return sorted(out, key=ss.group_order)
 
 
@@ -144,7 +144,7 @@ def faces_spp(chars=None):
     chars = chars or characters()
     key = tuple(c['key'] for c in chars)
     if key not in _faces:
-        fs = [ss.face(c['canonical'], whole=c['group'] == 'X') for c in chars]
+        fs = [ss.face(c['canonical'], whole=c['group'] in 'CX') for c in chars]
         strip = np.concatenate(fs, 1)
         q = Image.fromarray(strip[..., :3]).quantize(255, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
         idx = np.asarray(q).astype(np.uint8) + 1

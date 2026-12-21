@@ -5,8 +5,8 @@
    The PC (games/fft/studio/sprite_tds.py, `fft-sprites sync`) pushes into studio/spr/:
      list.txt        one character a line, TAB-separated: key, name, chapters, body family,
                      kept, dropped, approved verdicts, look state ('-' none), open notes,
-                     group (J jobs, M main, B secondary in battle, S secondary in scenes,
-                     X monsters), opens (0: no converter yet)
+                     group (C Chapter I's monsters, J jobs, M main, B secondary in battle,
+                     S secondary in scenes, X other monsters), opens (0: no converter yet)
      faces.spp       one picture a line of list.txt (its face, PS1 frame 9)
      KEY/poses.txt   one pose a line: id, animations, flags (C combat, S scene, N shipped),
                      scene appearances, verdict (kept|dropped|-), its state, by, note, bytes, warning
@@ -69,8 +69,8 @@ static u8 spr_step_wait[SPR_MAXS];
 static SprPics spr_ps, spr_ti, spr_faces;
 static short spr_vis[SPR_MAXC + 8];              /* the list's rows: a character, or -1-g a group's title */
 static int spr_nvis, spr_rep;
-static const char SPR_GRP[] = "JMBSX";
-static const char *const SPR_GRP_NAME[5] = { "Métiers génériques", "Personnages principaux",
+static const char SPR_GRP[] = "CJMBSX";
+static const char *const SPR_GRP_NAME[6] = { "Monstres du chapitre 1", "Métiers génériques", "Personnages principaux",
     "Secondaires : combat et scènes", "Secondaires : scènes seules", "Monstres" };
 static char spr_info[24][200];
 static int spr_n, spr_sel, spr_top, spr_page, spr_np, spr_na, spr_ninfo, spr_pose, spr_loaded = -1;
@@ -146,7 +146,7 @@ static int spr_read_list(void)
     spr_nvis = 0;
     for (k = 0; k < spr_n; k++) {
         const char *g = strchr(SPR_GRP, spr_rows[k].grp);
-        if (!k || spr_rows[k].grp != spr_rows[k - 1].grp) spr_vis[spr_nvis++] = (short)(-1 - (g ? g - SPR_GRP : 3));
+        if (!k || spr_rows[k].grp != spr_rows[k - 1].grp) spr_vis[spr_nvis++] = (short)(-1 - (g ? g - SPR_GRP : 4));
         spr_vis[spr_nvis++] = (short)k;
     }
     spr_pics_free(&spr_faces);
