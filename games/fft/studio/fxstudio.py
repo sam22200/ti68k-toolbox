@@ -465,7 +465,8 @@ def _ti_native(r, work):
     ti, peak = R.film(binary, work, 'cmp', r['effect'], r['ability'], min(n['head'], R.CAM_REACH), None, n['once'],
                       max(150, n['ticks'] + 60), prim=n['prim'], ticks=n['ticks'], shape_table=n['program'])
     t0, t1 = R.ti_span(ti, n['ticks'])
-    return ti[t0:t1 + 1], dict(variant='livré (programme natif)', bytes=n['bytes'], images=0, ticks=n['ticks'],
+    # a program draws a new picture on every engine tick: images = ticks, 30 fps for the light
+    return ti[t0:t1 + 1], dict(variant='livré (programme natif)', bytes=n['bytes'], images=n['ticks'], ticks=n['ticks'],
                                head=n['head'], peak=peak and [int(x) for x in peak], args=[], ti_window='ti_span')
 
 
