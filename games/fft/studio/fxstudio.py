@@ -424,17 +424,24 @@ def _ti(r, log, args=None, pool=None, variant=None):
             variant = 'livré'
         else:
             args, pool, variant = [], R.POOL, 'candidat (normale)'
-        bank, size, images, ticks, head = R.export(eid, work / ('ffe%03d.bin' % eid), ['--pool', pool] + args)
+        bank, size, images, ticks, head = R.export(eid, work / ('ffe%03d.bin' % eid),
+                                                   ['--pool', pool, '--sizes', work / 'sizes.json'] + args)
         sys.path.insert(0, str(R.CAMPAIGN))
         import check_core_boundaries
         check_core_boundaries.descriptor13 = S.duel_board
-        binary = R.build_carrier(abil, work)
-        ti, peak = R.film(binary, work, "cmp", eid, abil, min(head or 82, R.CAM_REACH), bank, False, max(150, (ticks or 0) + 60))
+        binary = R.build_carrier(abil, work, ['-DCAP_FX_TRACE'])
+        ti, peak, shown = R.film(binary, work, "cmp", eid, abil, min(head or 82, R.CAM_REACH), bank, False,
+                                 max(150, (ticks or 0) + 60), trace=True)
         # the window is KNOWN (effect_review.ti_span): the action starts on the carrier's
         # first frame and the wash lasts `ticks` engine frames; nothing to detect
         t0, t1 = R.ti_span(ti, ticks or 0)
+        sizes = json.loads((work / 'sizes.json').read_text())
+        kept = dict(source=sizes['source'], ticks=sizes['ticks'], archive=sizes['archive'],
+                    src=[i['src'] for i in sizes['images']], raw=[i['raw'] for i in sizes['images']],
+                    parts=sizes['parts'], args=args, pool=pool,
+                    wash=[w for w, _ in shown[t0:t1 + 1]], image=[k for _, k in shown[t0:t1 + 1]])
         return ti[t0:t1 + 1], dict(variant=variant, bytes=size, images=images, ticks=ticks, head=head,
-                                   peak=peak and [int(x) for x in peak], args=args, ti_window='ti_span')
+                                   peak=peak and [int(x) for x in peak], args=args, ti_window='ti_span', kept=kept)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -470,6 +477,34 @@ def _ti_native(r, work):
                                head=n['head'], peak=peak and [int(x) for x in peak], args=[], ti_window='ti_span')
 
 
+def _write_kept(d, kept):
+    """EID/images.json: the bank's images (source index, raw bytes, the pool's parts, the
+    archive's size) and, a filmed frame, the wash's tick and the image it shows (-1 none):
+    what the console needs to drop images and replay the effect without them."""
+    if kept:
+        (d / 'images.json').write_text(json.dumps(kept))
+    else:
+        (d / 'images.json').unlink(missing_ok=True)
+
+
+def img_text(k):
+    """The console's ID.img: "archive ticks n frames", the images' raw bytes, their source
+    indices, a filmed frame's image (-1 none), its wash tick."""
+    j = lambda v: ' '.join(str(x) for x in v)
+    return '%d %d %d %d\n%s\n%s\n%s\n%s\n' % (k['archive'], k['ticks'], len(k['raw']), len(k['image']),
+                                              j(k['raw']), j(k['src']), j(k['image']), j(k['wash']))
+
+
+def kept_index(key, rows=None, log=print):
+    """images.json for a film made before it existed: the TI side filmed again (same frames),
+    only the map kept."""
+    rows = rows or catalogue()
+    r = next(x for x in rows if x['id'] == key)
+    _ti_meta = _ti(r, log)[1]
+    _write_kept(film_dir(key), _ti_meta.get('kept'))
+    return _ti_meta.get('kept')
+
+
 def film(key, rows=None, log=print):
     """Both sides of one catalogue asset. PS1: the staged cast filmed in a real Gariland
     battle (seconds, cached raw under EID/ps1raw). TI: the battle-fx carrier on Gariland's
@@ -493,6 +528,7 @@ def film(key, rows=None, log=print):
         ti, tmeta, ti_error = [], dict(variant='aucun', bytes=0, images=0, ticks=0, head=None, peak=None, args=[]), \
             str(e).strip().splitlines()[-1][:200] if str(e).strip() else type(e).__name__
         log('%s TI: %s' % (key, ti_error))
+    _write_kept(d, tmeta.pop('kept', None))
     for sub in ('ps1', 'ti'):
         shutil.rmtree(d / sub, ignore_errors=True)
         (d / sub).mkdir()
@@ -961,6 +997,8 @@ def push_3ds(keys=None, host=None, log=print):
                 vline, vfilms = fxdecide.console_variants(r['id'])
                 for name, b in vfilms.items():               # ID~NAME.fxa, a variant's TI film
                     files['%s~%s.fxa' % (r['id'], name)] = b
+                if (d / 'images.json').exists():              # ID.img, the kept images' map
+                    files[r['id'] + '.img'] = img_text(json.loads((d / 'images.json').read_text())).encode()
                 files[r['id'] + '.fxc'] = (d / 'ps1.fxc').read_bytes()
                 if (d / 'ti.fxa').exists():
                     files[r['id'] + '.fxa'] = (d / 'ti.fxa').read_bytes()

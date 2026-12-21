@@ -307,7 +307,7 @@ def build_carrier(abil, work, extra=(), name='render'):
 
 
 def film(binary, work, tag, effect_id, abil, head, bank, global_, frames, prim=None, ticks=0,
-         shape_table=None):
+         shape_table=None, trace=False):
     """One variant's battle frames.
 
     The chapter's own `data/` is symlinked in and the two files this variant
@@ -377,7 +377,11 @@ def film(binary, work, tag, effect_id, abil, head, bank, global_, frames, prim=N
     files = [f for f in sorted(shots.glob('f*.png')) if '%' not in f.name]
     if not files:
         sys.exit('the carrier filmed nothing for %s:\n%s' % (tag, out))
-    return [Image.open(f).convert('RGB') for f in files], (peak.groups() if peak else None)
+    ims = [Image.open(f).convert('RGB') for f in files]
+    if trace:      # a carrier built with -DCAP_FX_TRACE: [(wash tick, bank image)] a frame
+        shown = {int(m[0]): (int(m[1]), int(m[2])) for m in re.findall(r'fxshow (\d+) (\d+) (-?\d+)', out)}
+        return ims, (peak.groups() if peak else None), [shown.get(i, (0, -1)) for i in range(len(ims))]
+    return ims, (peak.groups() if peak else None)
 
 
 def dim_window(ims):

@@ -193,6 +193,14 @@ int main(int argc,char **argv)
         // so this is how a real action gets watched until that layer moves into
         // a module. The two renderers are checked equal frame by frame elsewhere.
         if(strchr(argv[4],'%')){char path[512];sprintf(path,argv[4],i);sw_write_png(path,1);}
+#ifdef CAP_FX_TRACE
+        {   /* the Effects Studio's map (kept images): the bank image this frame shows, as
+               fx_play.inc picks it, and the wash's tick; -1 outside the wash */
+            int img=-1;
+            if(fx_wash_t&&fx_wash_t<fxb_ticks&&fxb_frames)img=(int)((u16)((u16)((fx_wash_t-1)*fxb_frames)/fxb_ticks));
+            printf("fxshow %u %u %d\n",i,(unsigned)fx_wash_t,img);
+        }
+#endif
     }
     #if defined(FFT_FX_KEEP) && !defined(__m68k__)
     {extern unsigned long fx_keep_served,fx_keep_baked,fx_keep_slid;

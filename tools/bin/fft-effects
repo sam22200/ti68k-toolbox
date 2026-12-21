@@ -26,6 +26,8 @@ E3, decisions (records in games/fft/manifest/effects/, choices only):
   fft-effects category ID KEY [--by claude]   the user's category for one effect ('claude': back
                                           to the proposal)
   fft-effects sync [--host IP:PORT] [--once]   the console's verdicts and notes in, the list out
+fft-effects images [ID ...]               the kept images' map (ID.img) of filmed effects: the TI
+                                          side filmed again, frames unchanged (all when no ID)
 fft-effects asks [--all] [--done ID N]   the clients' « Rendus par Claude » waiting (point 7)
 fft-effects claude-variants ID NAME=ARGS[@POOL] ...   Claude's answer: three exports recorded,
                                           filmed three at once (settings already filmed served
@@ -109,6 +111,9 @@ def main():
     s = sub.add_parser('sync')
     s.add_argument('--host')
     s.add_argument('--once', action='store_true')
+    s = sub.add_parser('images')
+    s.add_argument('ids', nargs='*')
+    s.add_argument('--workers', type=int, default=3)
     s = sub.add_parser('asks')
     s.add_argument('--all', action='store_true')
     s.add_argument('--done', nargs=2, metavar=('ID', 'N'))
@@ -202,6 +207,21 @@ def main():
     elif a.cmd == 'sync':
         import fxtds
         fxtds.sync_once(a.host) if a.once else fxtds.sync(a.host)
+    elif a.cmd == 'images':
+        from concurrent.futures import ThreadPoolExecutor
+        rows = F.catalogue()
+        ids = a.ids or [r['id'] for r in rows if r['film'] and r['film'].get('ti_frames')
+                        and (r['shipped'] or {}).get('kind') != 'native']
+
+        def one(k):
+            try:
+                m = F.kept_index(k, rows, log=lambda m: None)
+                return '%s : %d images, %d o' % (k, len(m['raw']), m['archive'])
+            except (Exception, SystemExit) as e:
+                return '%s ECHEC %s' % (k, str(e).strip().splitlines()[-1][:120] if str(e).strip() else type(e).__name__)
+        with ThreadPoolExecutor(max(1, min(3, a.workers))) as ex:
+            for line in ex.map(one, ids):
+                print(line, flush=True)
     elif a.cmd == 'asks':
         if a.done:
             print('%d closed' % D.ask_done(a.done[0], ident=int(a.done[1])))
