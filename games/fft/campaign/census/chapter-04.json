@@ -40,6 +40,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x12558"
   },
   {
@@ -64,6 +65,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x125a0"
   },
   {
@@ -88,6 +90,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x12630"
   },
   {
@@ -112,6 +115,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x12690"
   },
   {
@@ -136,6 +140,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x126f0"
   },
   {
@@ -160,6 +165,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x12750"
   },
   {
@@ -184,6 +190,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x12840"
   },
   {
@@ -211,6 +218,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x12888"
   },
   {
@@ -239,6 +247,7 @@
     "start": 3,
     "changes": []
    },
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x12918"
   },
   {
@@ -264,6 +273,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x12990"
   },
   {
@@ -289,6 +299,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x12a38"
   },
   {
@@ -313,6 +324,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x12ac8"
   },
   {
@@ -337,6 +349,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x12b10"
   },
   {
@@ -363,6 +376,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x12b88"
   },
   {
@@ -387,6 +401,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x12c78"
   },
   {
@@ -415,6 +430,7 @@
     "start": 2,
     "changes": []
    },
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x12cc0"
   },
   {
@@ -439,6 +455,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x12d38"
   },
   {
@@ -464,6 +481,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x12db0"
   },
   {
@@ -491,6 +509,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x12e28"
   },
   {
@@ -517,6 +536,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x130f8"
   },
   {
@@ -540,6 +560,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x131b8"
   },
   {
@@ -565,6 +586,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x13200"
   },
   {
@@ -590,6 +612,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x13278"
   }
  ],
@@ -2490,7 +2513,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 129"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "134",
@@ -2505,7 +2529,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 130"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "146",
@@ -2520,7 +2545,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 142"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "148",
@@ -2535,7 +2561,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 129"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "14A",
@@ -2550,7 +2577,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 148"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "158",
@@ -2566,7 +2594,8 @@
     "location": 5,
     "source": "WLDCORE script, var 0x6e == 44"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "15F",
@@ -2581,7 +2610,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 15A"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "165",
@@ -2596,7 +2626,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 161"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "16D",
@@ -2611,7 +2642,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 167"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "175",
@@ -2626,7 +2658,19 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 16F"
    },
-   "weather": null
+   "weather": null,
+   "roster": [
+    {
+     "change": "member",
+     "identity": 13,
+     "name": "orlandu",
+     "who": "orlandu",
+     "unit_id": 13,
+     "panel": true,
+     "event": "176",
+     "source": "ENTD 13D unit 0D flags 0x90"
+    }
+   ]
   },
   {
    "scenario": "177",
@@ -2641,7 +2685,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 175"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "17F",
@@ -2656,7 +2701,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 17C"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "184",
@@ -2671,7 +2717,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 181"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "1AA",
@@ -2686,7 +2733,19 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 18B"
    },
-   "weather": null
+   "weather": null,
+   "roster": [
+    {
+     "change": "member",
+     "identity": 42,
+     "name": "meliadoul_join",
+     "who": "meliadoul",
+     "unit_id": 42,
+     "panel": true,
+     "event": "1AB",
+     "source": "ENTD 1CA unit 2A flags 0x50"
+    }
+   ]
   },
   {
    "scenario": "1AC",
@@ -2703,7 +2762,8 @@
     "location": 4,
     "source": "WLDCORE script, var 0x6e == 50"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "1AF",
@@ -2718,7 +2778,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 1AC"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "1B1",
@@ -2734,7 +2795,8 @@
     "location": 2,
     "source": "WLDCORE script, var 0x6e == 51"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "1B9",
@@ -2750,7 +2812,8 @@
     "location": 16,
     "source": "WLDCORE script, var 0x6e == 52"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "1C8",
@@ -2765,7 +2828,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 1C3"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "1CA",
@@ -2783,7 +2847,8 @@
     "location": 14,
     "source": "WLDCORE script, var 0x6e == 47"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   }
  ],
  "optional": [
@@ -2800,7 +2865,8 @@
     ],
     "flags_without_event_setter": [],
     "source": "WLDCORE script flags, set by 1CE"
-   }
+   },
+   "roster": []
   },
   {
    "scenario": "05F",
@@ -2817,7 +2883,8 @@
      "0x5c"
     ],
     "source": "WLDCORE script flags, set by 1CE"
-   }
+   },
+   "roster": []
   },
   {
    "scenario": "061",
@@ -2834,7 +2901,8 @@
      "0x5c"
     ],
     "source": "WLDCORE script flags, set by 1CE"
-   }
+   },
+   "roster": []
   },
   {
    "scenario": "063",
@@ -2851,7 +2919,8 @@
      "0x5c"
     ],
     "source": "WLDCORE script flags, set by 1CE"
-   }
+   },
+   "roster": []
   },
   {
    "scenario": "065",
@@ -2868,7 +2937,8 @@
      "0x5c"
     ],
     "source": "WLDCORE script flags, set by 1CE"
-   }
+   },
+   "roster": []
   },
   {
    "scenario": "067",
@@ -2885,7 +2955,8 @@
      "0x5c"
     ],
     "source": "WLDCORE script flags, set by 1CE"
-   }
+   },
+   "roster": []
   },
   {
    "scenario": "069",
@@ -2902,7 +2973,8 @@
      "0x5c"
     ],
     "source": "WLDCORE script flags, set by 1CE"
-   }
+   },
+   "roster": []
   },
   {
    "scenario": "06B",
@@ -2919,7 +2991,8 @@
      "0x5c"
     ],
     "source": "WLDCORE script flags, set by 1CE"
-   }
+   },
+   "roster": []
   },
   {
    "scenario": "06D",
@@ -2936,7 +3009,8 @@
      "0x5c"
     ],
     "source": "WLDCORE script flags, set by 1CE"
-   }
+   },
+   "roster": []
   },
   {
    "scenario": "06F",
@@ -2953,7 +3027,19 @@
      "0x5c"
     ],
     "source": "WLDCORE script flags, set by 1CE"
-   }
+   },
+   "roster": [
+    {
+     "change": "member",
+     "identity": 130,
+     "name": "monster",
+     "who": "monster",
+     "unit_id": 255,
+     "panel": true,
+     "event": "071",
+     "source": "ENTD 192 unit FF flags 0x30"
+    }
+   ]
   },
   {
    "scenario": "072",
@@ -2971,7 +3057,8 @@
      "0x5c"
     ],
     "source": "WLDCORE script flags, set by 06F, 1CE"
-   }
+   },
+   "roster": []
   },
   {
    "scenario": "0D2",
@@ -2986,7 +3073,8 @@
     ],
     "flags_without_event_setter": [],
     "source": "WLDCORE script flags, set by 129"
-   }
+   },
+   "roster": []
   },
   {
    "scenario": "0D4",
@@ -3003,7 +3091,19 @@
     ],
     "flags_without_event_setter": [],
     "source": "WLDCORE script flags, set by 0D2, 129, 1E2"
-   }
+   },
+   "roster": [
+    {
+     "change": "member",
+     "identity": 130,
+     "name": "monster",
+     "who": "monster",
+     "unit_id": 129,
+     "panel": true,
+     "event": "0D5",
+     "source": "ENTD 123 unit 81 flags 0x30"
+    }
+   ]
   },
   {
    "scenario": "0D6",
@@ -3021,7 +3121,8 @@
      "0xa1"
     ],
     "source": "WLDCORE script flags, set by 0D4, 1CA"
-   }
+   },
+   "roster": []
   },
   {
    "scenario": "0D8",
@@ -3040,7 +3141,8 @@
      "0xa1"
     ],
     "source": "WLDCORE script flags, set by 0D6, 1CA, 1E4"
-   }
+   },
+   "roster": []
   },
   {
    "scenario": "0DA",
@@ -3058,7 +3160,19 @@
      "0x210"
     ],
     "source": "WLDCORE script flags, set by 0D8"
-   }
+   },
+   "roster": [
+    {
+     "change": "member",
+     "identity": 50,
+     "name": "cloud",
+     "who": "cloud",
+     "unit_id": 50,
+     "panel": true,
+     "event": "0DE",
+     "source": "ENTD 1A3 unit 32 flags 0x90"
+    }
+   ]
   },
   {
    "scenario": "1CE",
@@ -3073,7 +3187,8 @@
     ],
     "flags_without_event_setter": [],
     "source": "WLDCORE script flags, set by 1C8"
-   }
+   },
+   "roster": []
   },
   {
    "scenario": "1D0",
@@ -3090,7 +3205,19 @@
      "0xa6"
     ],
     "source": "WLDCORE script flags, set by 0D2"
-   }
+   },
+   "roster": [
+    {
+     "change": "guest",
+     "identity": 31,
+     "name": "beowulf",
+     "who": "beowulf",
+     "unit_id": 31,
+     "panel": false,
+     "event": "1D3",
+     "source": "ENTD 14A unit 1F flags 0x91"
+    }
+   ]
   },
   {
    "scenario": "1D4",
@@ -3107,7 +3234,8 @@
      "0xa8"
     ],
     "source": "WLDCORE script flags, set by 1D0"
-   }
+   },
+   "roster": []
   },
   {
    "scenario": "1D7",
@@ -3117,7 +3245,8 @@
    "trigger": {
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 1D4"
-   }
+   },
+   "roster": []
   },
   {
    "scenario": "1DA",
@@ -3127,7 +3256,8 @@
    "trigger": {
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 1D7"
-   }
+   },
+   "roster": []
   },
   {
    "scenario": "1DD",
@@ -3137,7 +3267,8 @@
    "trigger": {
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 1DA"
-   }
+   },
+   "roster": []
   },
   {
    "scenario": "1E2",
@@ -3147,7 +3278,29 @@
    "trigger": {
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 1DD"
-   }
+   },
+   "roster": [
+    {
+     "change": "guest-to-member",
+     "identity": 31,
+     "name": "beowulf",
+     "who": "beowulf",
+     "unit_id": 31,
+     "panel": true,
+     "event": "1E3",
+     "source": "ENTD 1D3 unit 1F flags 0x98"
+    },
+    {
+     "change": "member",
+     "identity": 72,
+     "name": "reis_dragon",
+     "who": "reis_dragon",
+     "unit_id": 72,
+     "panel": true,
+     "event": "1E3",
+     "source": "ENTD 1D3 unit 48 flags 0x30"
+    }
+   ]
   },
   {
    "scenario": "1E4",
@@ -3164,7 +3317,8 @@
      "0xaa"
     ],
     "source": "WLDCORE script flags, set by 0D6"
-   }
+   },
+   "roster": []
   },
   {
    "scenario": "1E8",
@@ -3181,7 +3335,153 @@
      "0xaa"
     ],
     "source": "WLDCORE script flags, set by 1E4"
-   }
+   },
+   "roster": [
+    {
+     "change": "leaves",
+     "identity": 72,
+     "name": "reis_dragon",
+     "who": "reis_dragon",
+     "unit_id": null,
+     "panel": false,
+     "event": "1E9",
+     "source": "DismissUnit 0x48",
+     "from": "member"
+    },
+    {
+     "change": "member",
+     "identity": 15,
+     "name": "reis_human",
+     "who": "reis_human",
+     "unit_id": 15,
+     "panel": true,
+     "event": "1E9",
+     "source": "ENTD 1D5 unit 0F flags 0x50"
+    }
+   ]
+  }
+ ],
+ "roster": [
+  {
+   "change": "member",
+   "identity": 130,
+   "name": "monster",
+   "who": "monster",
+   "unit_id": 129,
+   "panel": true,
+   "event": "0D5",
+   "source": "ENTD 123 unit 81 flags 0x30",
+   "scenario": "0D4",
+   "optional": true
+  },
+  {
+   "change": "guest",
+   "identity": 31,
+   "name": "beowulf",
+   "who": "beowulf",
+   "unit_id": 31,
+   "panel": false,
+   "event": "1D3",
+   "source": "ENTD 14A unit 1F flags 0x91",
+   "scenario": "1D0",
+   "optional": true
+  },
+  {
+   "change": "guest-to-member",
+   "identity": 31,
+   "name": "beowulf",
+   "who": "beowulf",
+   "unit_id": 31,
+   "panel": true,
+   "event": "1E3",
+   "source": "ENTD 1D3 unit 1F flags 0x98",
+   "scenario": "1E2",
+   "optional": true
+  },
+  {
+   "change": "member",
+   "identity": 72,
+   "name": "reis_dragon",
+   "who": "reis_dragon",
+   "unit_id": 72,
+   "panel": true,
+   "event": "1E3",
+   "source": "ENTD 1D3 unit 48 flags 0x30",
+   "scenario": "1E2",
+   "optional": true
+  },
+  {
+   "change": "member",
+   "identity": 13,
+   "name": "orlandu",
+   "who": "orlandu",
+   "unit_id": 13,
+   "panel": true,
+   "event": "176",
+   "source": "ENTD 13D unit 0D flags 0x90",
+   "scenario": "175",
+   "optional": false
+  },
+  {
+   "change": "member",
+   "identity": 50,
+   "name": "cloud",
+   "who": "cloud",
+   "unit_id": 50,
+   "panel": true,
+   "event": "0DE",
+   "source": "ENTD 1A3 unit 32 flags 0x90",
+   "scenario": "0DA",
+   "optional": true
+  },
+  {
+   "change": "leaves",
+   "identity": 72,
+   "name": "reis_dragon",
+   "who": "reis_dragon",
+   "unit_id": null,
+   "panel": false,
+   "event": "1E9",
+   "source": "DismissUnit 0x48",
+   "from": "member",
+   "scenario": "1E8",
+   "optional": true
+  },
+  {
+   "change": "member",
+   "identity": 15,
+   "name": "reis_human",
+   "who": "reis_human",
+   "unit_id": 15,
+   "panel": true,
+   "event": "1E9",
+   "source": "ENTD 1D5 unit 0F flags 0x50",
+   "scenario": "1E8",
+   "optional": true
+  },
+  {
+   "change": "member",
+   "identity": 42,
+   "name": "meliadoul_join",
+   "who": "meliadoul",
+   "unit_id": 42,
+   "panel": true,
+   "event": "1AB",
+   "source": "ENTD 1CA unit 2A flags 0x50",
+   "scenario": "1AA",
+   "optional": false
+  },
+  {
+   "change": "member",
+   "identity": 130,
+   "name": "monster",
+   "who": "monster",
+   "unit_id": 255,
+   "panel": true,
+   "event": "071",
+   "source": "ENTD 192 unit FF flags 0x30",
+   "scenario": "06F",
+   "optional": true
   }
  ],
  "cast": [
@@ -4530,6 +4830,9 @@
   "text_stored_bytes": 80517,
   "text_referenced_bytes": 45527,
   "text_expanded_bytes": 45527,
-  "optional_scenarios": 25
+  "optional_scenarios": 25,
+  "joins_as_guest": 1,
+  "joins_for_good": 8,
+  "departures": 1
  }
 }

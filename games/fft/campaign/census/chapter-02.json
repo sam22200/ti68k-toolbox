@@ -36,6 +36,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x11430"
   },
   {
@@ -64,6 +65,18 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [
+    {
+     "change": "member",
+     "identity": 130,
+     "name": "monster",
+     "who": "monster",
+     "unit_id": 128,
+     "panel": true,
+     "event": "07F",
+     "source": "ENTD 194 unit 80 flags 0x30"
+    }
+   ],
    "source": "EVENT/ATTACK.OUT row 0x11478"
   },
   {
@@ -94,6 +107,29 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [
+    {
+     "change": "leaves",
+     "identity": 23,
+     "name": "gafgarion_guest",
+     "who": "gafgarion",
+     "unit_id": null,
+     "panel": false,
+     "event": "087",
+     "source": "DismissUnit 0x17",
+     "from": "guest"
+    },
+    {
+     "change": "guest",
+     "identity": 12,
+     "name": "ovelia",
+     "who": "ovelia",
+     "unit_id": 12,
+     "panel": false,
+     "event": "088",
+     "source": "ENTD 195 unit 0C flags 0x51"
+    }
+   ],
    "source": "EVENT/ATTACK.OUT row 0x11520"
   },
   {
@@ -122,6 +158,18 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [
+    {
+     "change": "guest",
+     "identity": 34,
+     "name": "mustadio_guest",
+     "who": "mustadio",
+     "unit_id": 34,
+     "panel": false,
+     "event": "091",
+     "source": "ENTD 197 unit 22 flags 0x91"
+    }
+   ],
    "source": "EVENT/ATTACK.OUT row 0x11628"
   },
   {
@@ -146,6 +194,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x11730"
   },
   {
@@ -174,6 +223,7 @@
     "start": 3,
     "changes": []
    },
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x11838"
   },
   {
@@ -211,6 +261,18 @@
      ]
     ]
    },
+   "roster": [
+    {
+     "change": "guest",
+     "identity": 22,
+     "name": "mustadio_join",
+     "who": "mustadio",
+     "unit_id": 22,
+     "panel": false,
+     "event": "0A8",
+     "source": "ENTD 19B unit 16 flags 0x91"
+    }
+   ],
    "source": "EVENT/ATTACK.OUT row 0x118b0"
   },
   {
@@ -241,6 +303,18 @@
     "start": 4,
     "changes": []
    },
+   "roster": [
+    {
+     "change": "member",
+     "identity": 30,
+     "name": "agrias_join",
+     "who": "agrias",
+     "unit_id": 30,
+     "panel": true,
+     "event": "0B3",
+     "source": "ENTD 19D unit 1E flags 0x50"
+    }
+   ],
    "source": "EVENT/ATTACK.OUT row 0x11988"
   },
   {
@@ -271,6 +345,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x11a00"
   },
   {
@@ -297,6 +372,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x11b08"
   },
   {
@@ -321,6 +397,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x11b80"
   }
  ],
@@ -1284,7 +1361,59 @@
       2
      ]
     ]
-   }
+   },
+   "roster": [
+    {
+     "change": "guest",
+     "identity": 23,
+     "name": "gafgarion_guest",
+     "who": "gafgarion",
+     "unit_id": 23,
+     "panel": false,
+     "event": "075",
+     "source": "ENTD 110 unit 17 flags 0x91"
+    },
+    {
+     "change": "member",
+     "identity": 128,
+     "name": "generic_male",
+     "who": "generic_male",
+     "unit_id": 128,
+     "panel": true,
+     "event": "075",
+     "source": "ENTD 110 unit 80 flags 0x90"
+    },
+    {
+     "change": "member",
+     "identity": 129,
+     "name": "generic_female",
+     "who": "generic_female",
+     "unit_id": 129,
+     "panel": true,
+     "event": "075",
+     "source": "ENTD 110 unit 81 flags 0x50"
+    },
+    {
+     "change": "member",
+     "identity": 129,
+     "name": "generic_female",
+     "who": "generic_female",
+     "unit_id": 130,
+     "panel": true,
+     "event": "075",
+     "source": "ENTD 110 unit 82 flags 0x50"
+    },
+    {
+     "change": "guest",
+     "identity": 52,
+     "name": "agrias_guest",
+     "who": "agrias",
+     "unit_id": 52,
+     "panel": false,
+     "event": "075",
+     "source": "ENTD 110 unit 34 flags 0x51"
+    }
+   ]
   },
   {
    "scenario": "089",
@@ -1299,7 +1428,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 080"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "092",
@@ -1314,7 +1444,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 08B"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "094",
@@ -1330,7 +1461,8 @@
     "location": 10,
     "source": "WLDCORE script, var 0x6e == 19"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "099",
@@ -1345,7 +1477,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 096"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "09B",
@@ -1361,7 +1494,8 @@
     "location": 3,
     "source": "WLDCORE script, var 0x6e == 21"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "09D",
@@ -1376,7 +1510,31 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 09B"
    },
-   "weather": null
+   "weather": null,
+   "roster": [
+    {
+     "change": "leaves",
+     "identity": 12,
+     "name": "ovelia",
+     "who": "ovelia",
+     "unit_id": null,
+     "panel": false,
+     "event": "09E",
+     "source": "DismissUnit 0x0c",
+     "from": "guest"
+    },
+    {
+     "change": "leaves",
+     "identity": 52,
+     "name": "agrias_guest",
+     "who": "agrias",
+     "unit_id": null,
+     "panel": false,
+     "event": "09E",
+     "source": "DismissUnit 0x34",
+     "from": "guest"
+    }
+   ]
   },
   {
    "scenario": "0A4",
@@ -1392,7 +1550,20 @@
     "location": 11,
     "source": "WLDCORE script, var 0x6e == 23"
    },
-   "weather": null
+   "weather": null,
+   "roster": [
+    {
+     "change": "leaves",
+     "identity": 34,
+     "name": "mustadio_guest",
+     "who": "mustadio",
+     "unit_id": null,
+     "panel": false,
+     "event": "0A5",
+     "source": "DismissUnit 0x22",
+     "from": "guest"
+    }
+   ]
   },
   {
    "scenario": "0A9",
@@ -1407,7 +1578,19 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 0A6"
    },
-   "weather": null
+   "weather": null,
+   "roster": [
+    {
+     "change": "guest-to-member",
+     "identity": 22,
+     "name": "mustadio_join",
+     "who": "mustadio",
+     "unit_id": 22,
+     "panel": true,
+     "event": "0AA",
+     "source": "ENTD 19C unit 16 flags 0x98"
+    }
+   ]
   },
   {
    "scenario": "0AB",
@@ -1423,7 +1606,8 @@
     "location": 12,
     "source": "WLDCORE script, var 0x6e == 25"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "0AD",
@@ -1439,7 +1623,8 @@
     "location": 12,
     "source": "WLDCORE script, var 0x6e == 26"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "0BD",
@@ -1454,7 +1639,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 0B4"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "0C8",
@@ -1469,10 +1655,197 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 0C4"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   }
  ],
  "optional": [],
+ "roster": [
+  {
+   "change": "guest",
+   "identity": 23,
+   "name": "gafgarion_guest",
+   "who": "gafgarion",
+   "unit_id": 23,
+   "panel": false,
+   "event": "075",
+   "source": "ENTD 110 unit 17 flags 0x91",
+   "scenario": "074",
+   "optional": false
+  },
+  {
+   "change": "member",
+   "identity": 128,
+   "name": "generic_male",
+   "who": "generic_male",
+   "unit_id": 128,
+   "panel": true,
+   "event": "075",
+   "source": "ENTD 110 unit 80 flags 0x90",
+   "scenario": "074",
+   "optional": false
+  },
+  {
+   "change": "member",
+   "identity": 129,
+   "name": "generic_female",
+   "who": "generic_female",
+   "unit_id": 129,
+   "panel": true,
+   "event": "075",
+   "source": "ENTD 110 unit 81 flags 0x50",
+   "scenario": "074",
+   "optional": false
+  },
+  {
+   "change": "member",
+   "identity": 129,
+   "name": "generic_female",
+   "who": "generic_female",
+   "unit_id": 130,
+   "panel": true,
+   "event": "075",
+   "source": "ENTD 110 unit 82 flags 0x50",
+   "scenario": "074",
+   "optional": false
+  },
+  {
+   "change": "guest",
+   "identity": 52,
+   "name": "agrias_guest",
+   "who": "agrias",
+   "unit_id": 52,
+   "panel": false,
+   "event": "075",
+   "source": "ENTD 110 unit 34 flags 0x51",
+   "scenario": "074",
+   "optional": false
+  },
+  {
+   "change": "member",
+   "identity": 130,
+   "name": "monster",
+   "who": "monster",
+   "unit_id": 128,
+   "panel": true,
+   "event": "07F",
+   "source": "ENTD 194 unit 80 flags 0x30",
+   "scenario": "079",
+   "optional": false
+  },
+  {
+   "change": "leaves",
+   "identity": 23,
+   "name": "gafgarion_guest",
+   "who": "gafgarion",
+   "unit_id": null,
+   "panel": false,
+   "event": "087",
+   "source": "DismissUnit 0x17",
+   "from": "guest",
+   "scenario": "080",
+   "optional": false
+  },
+  {
+   "change": "guest",
+   "identity": 12,
+   "name": "ovelia",
+   "who": "ovelia",
+   "unit_id": 12,
+   "panel": false,
+   "event": "088",
+   "source": "ENTD 195 unit 0C flags 0x51",
+   "scenario": "080",
+   "optional": false
+  },
+  {
+   "change": "guest",
+   "identity": 34,
+   "name": "mustadio_guest",
+   "who": "mustadio",
+   "unit_id": 34,
+   "panel": false,
+   "event": "091",
+   "source": "ENTD 197 unit 22 flags 0x91",
+   "scenario": "08B",
+   "optional": false
+  },
+  {
+   "change": "leaves",
+   "identity": 12,
+   "name": "ovelia",
+   "who": "ovelia",
+   "unit_id": null,
+   "panel": false,
+   "event": "09E",
+   "source": "DismissUnit 0x0c",
+   "from": "guest",
+   "scenario": "09D",
+   "optional": false
+  },
+  {
+   "change": "leaves",
+   "identity": 52,
+   "name": "agrias_guest",
+   "who": "agrias",
+   "unit_id": null,
+   "panel": false,
+   "event": "09E",
+   "source": "DismissUnit 0x34",
+   "from": "guest",
+   "scenario": "09D",
+   "optional": false
+  },
+  {
+   "change": "leaves",
+   "identity": 34,
+   "name": "mustadio_guest",
+   "who": "mustadio",
+   "unit_id": null,
+   "panel": false,
+   "event": "0A5",
+   "source": "DismissUnit 0x22",
+   "from": "guest",
+   "scenario": "0A4",
+   "optional": false
+  },
+  {
+   "change": "guest",
+   "identity": 22,
+   "name": "mustadio_join",
+   "who": "mustadio",
+   "unit_id": 22,
+   "panel": false,
+   "event": "0A8",
+   "source": "ENTD 19B unit 16 flags 0x91",
+   "scenario": "0A6",
+   "optional": false
+  },
+  {
+   "change": "guest-to-member",
+   "identity": 22,
+   "name": "mustadio_join",
+   "who": "mustadio",
+   "unit_id": 22,
+   "panel": true,
+   "event": "0AA",
+   "source": "ENTD 19C unit 16 flags 0x98",
+   "scenario": "0A9",
+   "optional": false
+  },
+  {
+   "change": "member",
+   "identity": 30,
+   "name": "agrias_join",
+   "who": "agrias",
+   "unit_id": 30,
+   "panel": true,
+   "event": "0B3",
+   "source": "ENTD 19D unit 1E flags 0x50",
+   "scenario": "0AF",
+   "optional": false
+  }
+ ],
  "cast": [
   {
    "sheet": 2,
@@ -2170,6 +2543,9 @@
   "text_stored_bytes": 75961,
   "text_referenced_bytes": 33894,
   "text_expanded_bytes": 33894,
-  "optional_scenarios": 0
+  "optional_scenarios": 0,
+  "joins_as_guest": 5,
+  "joins_for_good": 6,
+  "departures": 4
  }
 }

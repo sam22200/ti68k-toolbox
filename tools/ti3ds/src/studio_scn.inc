@@ -58,6 +58,7 @@ static const char *const scn_stagings[SCN_STAGINGS] = { "normal", "face" };
 static const char *const scn_staging_text[SCN_STAGINGS] = { "normale", "face à face" };   /* scenetds.STAGING_TEXT */
 static int scn_pick = -1;                                /* the staging picked with left/right, not sent yet */
 static char scn_gates[96], scn_why[240];      /* W: why no TI film yet */
+static char scn_roster[200];                  /* R: who joins and leaves the party */
 static unsigned scn_rx_seen;
 static unsigned long long scn_rx_t;
 static int scn_sent;
@@ -106,7 +107,7 @@ static void scn_read_text(const char *id)
     char path[80], *b, *p, *end, f[16];
     u32 n;
     free(scn_idx); scn_idx = NULL; scn_nanc = 0; scn_tstride = 1;
-    scn_ns = scn_nl = scn_nn = scn_nd = 0; scn_gates[0] = scn_why[0] = 0;
+    scn_ns = scn_nl = scn_nn = scn_nd = 0; scn_gates[0] = scn_why[0] = scn_roster[0] = 0;
     snprintf(path, sizeof path, SCN_DIR "/%s.txt", id);
     if (!(b = (char *)slurp(path, &n))) return;
     for (p = b, end = b + n; p < end;) {
@@ -135,6 +136,7 @@ static void scn_read_text(const char *id)
                           scn_field(&line, d->value, sizeof d->value); scn_field(&line, d->author, sizeof d->author); }
         else if (tag == 'G') snprintf(scn_gates, sizeof scn_gates, "%s", line);
         else if (tag == 'W') snprintf(scn_why, sizeof scn_why, "%s", line);
+        else if (tag == 'R') snprintf(scn_roster, sizeof scn_roster, "%s", line);
         else if (tag == 'N' && scn_nn < SCN_NOTES) { ScnNote *q = &scn_notes[scn_nn++];
                           scn_field(&line, f, sizeof f); q->id = atoi(f);
                           scn_field(&line, f, sizeof f); q->k = atoi(f);
@@ -463,6 +465,10 @@ static void scn_draw_scene_page(void)
     snprintf(t, sizeof t, "Scène %s · carte %d", scn_rows[scn_sel].id, scn_rows[scn_sel].map);
     header(t, C_ACCENT);
     text(&font_small, 6, y, scn_gates[0] ? scn_gates : "portes : inconnues", C_MUTED); y += font_small.line + 4;
+    if (scn_roster[0]) {                            /* the census's party changes */
+        snprintf(t, sizeof t, "Équipe : %s", scn_roster);
+        y += text_wrap(&font_small, 6, y, BOT_W - 12, 2, t, C_ACCENT2) * font_small.line + 4;
+    }
     if (!scn_nd) { text(&font_small, 6, y, "Aucune décision (vue, rognage, cadre, dialogues) pour l'instant.", C_MUTED);
                    y += font_small.line + 4; }
     for (i = 0; i < scn_nd; i++) {

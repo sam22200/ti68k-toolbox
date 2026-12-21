@@ -136,3 +136,24 @@ Formation (2026-12-20, 3DS 81d30356): `manage.c` lists the saved guests after th
 source's `world_formation_build_record_list` (twenty slots) and `world_formation_sort_roster`
 (guests last) do; a guest cannot be dismissed (`world_formation_can_dismiss_unit`) and opens on
 its Status only, F1/F5 included (`roster_n`, `roster_slot`, `manage-test`).
+
+## Who joins and leaves, per scenario (census, 2026-12-21)
+
+`tools/chapter_census.py` writes each scenario's party changes (`roster` in `story_battles`,
+`scenes` and `optional`; the chapter's whole list in `roster`), from `tools/roster_changes.py`.
+The rules are the source's, walked in story order with the roster they leave:
+
+| On the disc | Change |
+|---|---|
+| ENTD unit `JOIN_AFTER_EVENT 0x10` + `SAVE_FORMATION 0x01`, when an event runs opcode 0x78 7 (or CallFunction 1) | joins as a guest, silently |
+| `JOIN_AFTER_EVENT` without `SAVE_FORMATION` | joins for good; 0x78 7 shows the recruit panel, CallFunction 1 does not |
+| `LOAD_FORMATION 0x08` (the roster's own unit) of a guest, without `SAVE_FORMATION` | leaves; with `JOIN_AFTER_EVENT` it becomes a member instead |
+| opcode 0x7A DismissUnit (sprite set) | leaves, its gear to the inventory |
+
+Ramza (sprite sets 1-3) and ENTD unit ids under 4 never join; a unit with neither presence bit
+(team flags 0xC0) joins only if an AddUnit brought it on that ENTD. Not modelled: a member
+removed by the battle itself, Invitation, brave/faith departures. A guest and the member it
+becomes are two sprite sets (`mustadio_guest` 0x22, `mustadio_join` 0x16): the census's `who`
+strips the variant. These are the inputs a ripped chapter's `persistent_guests` and its
+recruit/remove hooks (`save_guest_recruit`, `save_guest_remove`) are written from; nothing
+generates them yet.

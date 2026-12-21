@@ -113,6 +113,7 @@ def catalogue():
                             events=[int(e, 16) for e in s['events']], map=s['map'], name=s['map_name'],
                             trigger=s.get('trigger', {}).get('kind'), ti=sid in TI_SCENES,
                             weather=s.get('weather'), badge=weather_badge(scene_weather(s), console=False),
+                            roster=s.get('roster', []),
                             ps1=(WORK / sid / 'ps1/track.json').exists(),
                             film=(WORK / sid / 'ti/track.json').exists(),
                             record=(RECORDS / ('%s.json' % sid)).exists()))
@@ -177,6 +178,33 @@ def weather_text(w):
     if not w or w == 'none':
         return 'aucune'
     return '%s, effet %s' % (ms.FORCED_FR[w], ms.FORCED_FX[w])
+
+
+def roster_text(changes):
+    """The census's party changes of a scene (tools/roster_changes.py) in French, one phrase:
+    '+ Delita (invité) · + 6 recrues · − Algus (invité) · Mustadio : invité → membre'; '' when none."""
+    out, count = [], {}
+    for r in changes:
+        name = r['who'].replace('_', ' ').title()
+        if r['change'] in ('member', 'guest') and r['identity'] >= 0x80:      # generics and monsters
+            k = ('monstre' if r['identity'] == 0x82 else 'recrue', r['change'])
+            if k not in count:
+                out.append(k)
+            count[k] = count.get(k, 0) + 1
+        elif r['change'] == 'guest':
+            out.append('+ %s (invité)' % name)
+        elif r['change'] == 'member':
+            out.append('+ %s' % name)
+        elif r['change'] == 'guest-to-member':
+            out.append('%s : invité → membre' % name)
+        else:
+            frm = r.get('from')
+            out.append('− %s%s' % (name, ' (invité)' if frm == 'guest' else ''))
+    def word(k):
+        n = count[k]
+        w = k[0] + ('s' if n > 1 else '')
+        return '+ %d %s%s' % (n, w, ' invités' if k[1] == 'guest' else '')
+    return ' · '.join(word(x) if isinstance(x, tuple) else x for x in out)
 
 
 def weather_seed(s):

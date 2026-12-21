@@ -37,6 +37,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x11c40"
   },
   {
@@ -63,6 +64,18 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [
+    {
+     "change": "guest",
+     "identity": 48,
+     "name": "alma_events",
+     "who": "alma",
+     "unit_id": 48,
+     "panel": false,
+     "event": "0E5",
+     "source": "ENTD 1A4 unit 30 flags 0x51"
+    }
+   ],
    "source": "EVENT/ATTACK.OUT row 0x11e38"
   },
   {
@@ -86,6 +99,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x11f10"
   },
   {
@@ -111,6 +125,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x11f58"
   },
   {
@@ -137,6 +152,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x11fd0"
   },
   {
@@ -165,6 +181,7 @@
     "start": 3,
     "changes": []
    },
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x12120"
   },
   {
@@ -194,6 +211,18 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [
+    {
+     "change": "guest",
+     "identity": 25,
+     "name": "rafa_guest",
+     "who": "rafa",
+     "unit_id": 25,
+     "panel": false,
+     "event": "10C",
+     "source": "ENTD 1AC unit 19 flags 0x51"
+    }
+   ],
    "source": "EVENT/ATTACK.OUT row 0x12198"
   },
   {
@@ -218,6 +247,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x12288"
   },
   {
@@ -244,6 +274,19 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [
+    {
+     "change": "leaves",
+     "identity": 25,
+     "name": "rafa_guest",
+     "who": "rafa",
+     "unit_id": null,
+     "panel": false,
+     "event": "119",
+     "source": "DismissUnit 0x19",
+     "from": "guest"
+    }
+   ],
    "source": "EVENT/ATTACK.OUT row 0x12300"
   },
   {
@@ -269,6 +312,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x123c0"
   },
   {
@@ -293,6 +337,7 @@
    },
    "new_map": true,
    "weather": null,
+   "roster": [],
    "source": "EVENT/ATTACK.OUT row 0x12468"
   }
  ],
@@ -1422,7 +1467,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 0C8"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "0D0",
@@ -1437,7 +1483,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 0CC"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "0DF",
@@ -1453,7 +1500,8 @@
     "location": 0,
     "source": "WLDCORE script, var 0x6e == 32"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "0E6",
@@ -1468,7 +1516,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 0E1"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "0E8",
@@ -1484,7 +1533,20 @@
     "location": 18,
     "source": "WLDCORE script, var 0x6e == 34"
    },
-   "weather": null
+   "weather": null,
+   "roster": [
+    {
+     "change": "leaves",
+     "identity": 48,
+     "name": "alma_events",
+     "who": "alma",
+     "unit_id": null,
+     "panel": false,
+     "event": "0E9",
+     "source": "DismissUnit 0x30",
+     "from": "guest"
+    }
+   ]
   },
   {
    "scenario": "0F8",
@@ -1516,7 +1578,8 @@
       4
      ]
     ]
-   }
+   },
+   "roster": []
   },
   {
    "scenario": "0FA",
@@ -1538,7 +1601,8 @@
     "strength": 3,
     "start": 3,
     "changes": []
-   }
+   },
+   "roster": []
   },
   {
    "scenario": "0FE",
@@ -1554,7 +1618,8 @@
     "location": 9,
     "source": "WLDCORE script, var 0x6e == 36"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "103",
@@ -1573,7 +1638,8 @@
     "strength": 3,
     "start": 3,
     "changes": []
-   }
+   },
+   "roster": []
   },
   {
    "scenario": "10D",
@@ -1588,7 +1654,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 105"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "112",
@@ -1604,7 +1671,8 @@
     "location": 1,
     "source": "WLDCORE script, var 0x6e == 40"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "11A",
@@ -1619,7 +1687,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 114"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "121",
@@ -1634,7 +1703,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 11C"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "127",
@@ -1649,7 +1719,8 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 123"
    },
-   "weather": null
+   "weather": null,
+   "roster": []
   },
   {
    "scenario": "129",
@@ -1664,10 +1735,108 @@
     "kind": "chained",
     "source": "ATTACK next / save-and-continue of 127"
    },
-   "weather": null
+   "weather": null,
+   "roster": [
+    {
+     "change": "member",
+     "identity": 41,
+     "name": "rafa_join",
+     "who": "rafa",
+     "unit_id": 41,
+     "panel": true,
+     "event": "12A",
+     "source": "ENTD 132 unit 29 flags 0x50"
+    },
+    {
+     "change": "member",
+     "identity": 26,
+     "name": "malak",
+     "who": "malak",
+     "unit_id": 26,
+     "panel": true,
+     "event": "12A",
+     "source": "ENTD 132 unit 1A flags 0x90"
+    }
+   ]
   }
  ],
  "optional": [],
+ "roster": [
+  {
+   "change": "guest",
+   "identity": 48,
+   "name": "alma_events",
+   "who": "alma",
+   "unit_id": 48,
+   "panel": false,
+   "event": "0E5",
+   "source": "ENTD 1A4 unit 30 flags 0x51",
+   "scenario": "0E1",
+   "optional": false
+  },
+  {
+   "change": "leaves",
+   "identity": 48,
+   "name": "alma_events",
+   "who": "alma",
+   "unit_id": null,
+   "panel": false,
+   "event": "0E9",
+   "source": "DismissUnit 0x30",
+   "from": "guest",
+   "scenario": "0E8",
+   "optional": false
+  },
+  {
+   "change": "guest",
+   "identity": 25,
+   "name": "rafa_guest",
+   "who": "rafa",
+   "unit_id": 25,
+   "panel": false,
+   "event": "10C",
+   "source": "ENTD 1AC unit 19 flags 0x51",
+   "scenario": "105",
+   "optional": false
+  },
+  {
+   "change": "leaves",
+   "identity": 25,
+   "name": "rafa_guest",
+   "who": "rafa",
+   "unit_id": null,
+   "panel": false,
+   "event": "119",
+   "source": "DismissUnit 0x19",
+   "from": "guest",
+   "scenario": "114",
+   "optional": false
+  },
+  {
+   "change": "member",
+   "identity": 41,
+   "name": "rafa_join",
+   "who": "rafa",
+   "unit_id": 41,
+   "panel": true,
+   "event": "12A",
+   "source": "ENTD 132 unit 29 flags 0x50",
+   "scenario": "129",
+   "optional": false
+  },
+  {
+   "change": "member",
+   "identity": 26,
+   "name": "malak",
+   "who": "malak",
+   "unit_id": 26,
+   "panel": true,
+   "event": "12A",
+   "source": "ENTD 132 unit 1A flags 0x90",
+   "scenario": "129",
+   "optional": false
+  }
+ ],
  "cast": [
   {
    "sheet": 2,
@@ -2521,6 +2690,9 @@
   "text_stored_bytes": 73521,
   "text_referenced_bytes": 38089,
   "text_expanded_bytes": 38089,
-  "optional_scenarios": 0
+  "optional_scenarios": 0,
+  "joins_as_guest": 2,
+  "joins_for_good": 2,
+  "departures": 2
  }
 }

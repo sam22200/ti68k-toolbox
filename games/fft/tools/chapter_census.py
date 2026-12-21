@@ -49,6 +49,7 @@ import extract           # noqa: E402
 import forced_weather    # noqa: E402
 import management_data   # noqa: E402
 import management_research as mtext   # noqa: E402
+import roster_changes    # noqa: E402
 
 ATTACK_BASE, SCENARIO_TABLE, CONDITIONS = 0x801bf000, 0x801cf938, 0x801d3938
 BATTLE_BASE, OP_SIZES, SHEET_FILES = 0x80067000, 0x8014d170, 0x80094cd4
@@ -182,6 +183,19 @@ class Census:
         its kind (snow from the map's GNS) and effect are the map Studio's (mapstudio.weather_of)."""
         return forced_weather.forced(self.attack[self.rows[g['head']]['offset'] + 3],
                                      [(e, self.scripts[e]['ops']) for e in g['events']])
+
+    def roster_input(self, g):
+        """Each event of a scenario with its ENTD units and opcodes, for tools/roster_changes.py."""
+        out = []
+        for e in g['events']:
+            entd, units = self.rows[e]['entd'], []
+            for slot in range(16 if entd else 0):
+                b = self.d.entd(entd, slot)
+                if b[0]:
+                    units.append(dict(identity=b[0], flags=b[1], team=b[0x18], unit_id=b[0x20],
+                                      source='ENTD %03X unit %02X flags 0x%02x' % (entd, b[0x20], b[1])))
+            out.append(dict(event=e, entd=entd, units=units, ops=self.scripts[e]['ops']))
+        return out
 
     def groups(self):
         """Scenarios: a row with a condition script starts one; its later rows are its events."""
@@ -432,6 +446,11 @@ def main():
         if any(c.rows[e]['after'] == 0x80 and c.rows[e]['next'] == 0 for e in g['events']) and \
                 not g['next']:
             shop_seen[g['chapter']].add(shop)
+    # 3b. Who joins and leaves the party (tools/roster_changes.py), every scenario in story
+    # order, side scenarios included where they fall (their joins hold once played).
+    party = {}
+    for g in sorted((g for g in groups if 'chapter' in g), key=lambda g: (g['progress'], g['head'])):
+        g['roster'] = roster_changes.changes(c.roster_input(g), party, idnames)
     last = max(starts)
     ends = {ch: (starts[ch + 1] - 1 if ch + 1 in starts else 999) for ch in starts}
 
@@ -554,6 +573,7 @@ def main():
                                 map=g['map'], map_name=mname(g['map']), entd='%03X' % g['entd'],
                                 squads=g['squads'], progress=g['progress'], trigger=g['trigger'],
                                 new_map=g['map'] not in seen_maps, weather=c.weather(g),
+                                roster=g['roster'],
                                 source='EVENT/ATTACK.OUT row 0x%x' % c.rows[g['head']]['offset'])
                            for g in battles],
             battle_maps=[dict(map=m, name=mname(m), new=m not in seen_maps) for m in battle_maps],
@@ -563,9 +583,13 @@ def main():
                               sources=sorted(scene_maps[m])[:8]) for m in rooms],
             scenes=[dict(scenario='%03X' % g['head'], events=['%03X' % e for e in g['events']],
                          map=g['map'], map_name=mname(g['map']), progress=g['progress'],
-                         trigger=g['trigger'], weather=c.weather(g)) for g in main_gs if not g['battle']],
+                         trigger=g['trigger'], weather=c.weather(g), roster=g['roster'])
+                    for g in main_gs if not g['battle']],
             optional=[dict(scenario='%03X' % g['head'], map=g['map'], map_name=mname(g['map']),
-                           battle=g['battle'], trigger=g['trigger']) for g in gs if g['optional']],
+                           battle=g['battle'], trigger=g['trigger'], roster=g['roster'])
+                      for g in gs if g['optional']],
+            roster=[dict(r, scenario='%03X' % g['head'], optional=g['optional'])
+                    for g in sorted(gs, key=lambda g: (g['progress'], g['head'])) for r in g['roster']],
             cast=cast, evtchr_banks=evtchr, message_portrait_overrides=overrides,
             text=dict(stored_bytes_all_messages=text_all, stored_bytes_referenced=text_ref,
                       expanded_bytes_referenced=text_exp,
@@ -586,7 +610,11 @@ def main():
                         new_speaker_portraits=sum(x['speaker'] and x['new'] for x in cast),
                         evtchr_banks=len(evtchr), text_stored_bytes=text_all,
                         text_referenced_bytes=text_ref, text_expanded_bytes=text_exp,
-                        optional_scenarios=sum(g['optional'] for g in gs)))
+                        optional_scenarios=sum(g['optional'] for g in gs),
+                        joins_as_guest=sum(r['change'] == 'guest' for g in gs for r in g['roster']),
+                        joins_for_good=sum(r['change'] in ('member', 'guest-to-member')
+                                           for g in gs for r in g['roster']),
+                        departures=sum(r['change'] == 'leaves' for g in gs for r in g['roster'])))
         (args.out / ('chapter-%02d.json' % ch)).write_text(json.dumps(doc, indent=1) + '\n')
         report_rows.append(doc['counts'])
         seen_maps |= set(battle_maps) | set(field_maps)
@@ -606,7 +634,8 @@ def main():
             ('scene_rooms', 'rooms'), ('new_scene_rooms', 'new'), ('scene_scenarios', 'scenes'),
             ('events', 'events'), ('new_sprite_sheets', 'sheets+'), ('new_named_sheets', 'named+'),
             ('new_speaker_portraits', 'faces+'), ('text_stored_bytes', 'text'),
-            ('text_referenced_bytes', 'textref'), ('optional_scenarios', 'opt')]
+            ('text_referenced_bytes', 'textref'), ('optional_scenarios', 'opt'),
+            ('joins_as_guest', 'guest+'), ('joins_for_good', 'join+'), ('departures', 'leave')]
     print('chapter starts (story progress 0x6e): %s; unplaced scenarios: %d'
           % (', '.join('%d@%d' % kv for kv in sorted(starts.items())), len(unresolved)))
     print('ch ' + ' '.join('%7s' % h for _, h in cols))
