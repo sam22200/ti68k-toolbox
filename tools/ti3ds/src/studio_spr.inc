@@ -16,7 +16,7 @@
                      (#id, pose, state, text, last reply)
      KEY/animlist.txt  the animations to rip (page 3), one a line: key, name, kind (C combat,
                      S scene), actions, scene appearances, poses, new (beyond native30),
-                     removable, bytes, verdict, state, by, its poses (lines of poses.txt), pose:wait steps
+                     removable, bytes, verdict, state, by, its poses (lines of poses.txt), pose:wait[:1 = mirrored] steps
      KEY/look.txt    the base look (page 2): state, by, the poses shown, trying, poses cut by the
                      16 x 26 frame with the look tried / in force, poses listed; then one knob a
                      line: key, label, index of its value, values (|), help
@@ -84,6 +84,7 @@ typedef struct { char key[12], name[44], kind[4], verdict[8], state[10], by[8];
 static SprItem spr_it[SPR_MAXI];
 static short spr_istep_pose[SPR_MAXI][SPR_ISTEPS];
 static u8 spr_istep_wait[SPR_MAXI][SPR_ISTEPS];
+static u8 spr_istep_flip[SPR_MAXI][SPR_ISTEPS];     /* S13: the step's pose mirrored (Spin Fist turns) */
 static int spr_ni, spr_isel, spr_itop, spr_istep, spr_itick;
 /* page 2: the base look (look.txt, tilook.spp) */
 typedef struct { char key[12], label[28], val[8][20], help[160]; int cur, nv; } SprKnob;
@@ -265,8 +266,10 @@ static void spr_read_items(const char *key)
                 if (*s == ',') s++; else break;
             }
             for (it->n = 0, s = st; *s && it->n < SPR_ISTEPS;) {
-                int pose = (int)strtol(s, &s, 10), wait = 0;
+                int pose = (int)strtol(s, &s, 10), wait = 0, flip = 0;
                 if (*s == ':') wait = (int)strtol(s + 1, &s, 10);
+                if (*s == ':') flip = (int)strtol(s + 1, &s, 10);
+                spr_istep_flip[spr_ni][it->n] = (u8)!!flip;
                 spr_istep_pose[spr_ni][it->n] = (short)pose;
                 spr_istep_wait[spr_ni][it->n++] = (u8)(wait > 255 ? 255 : wait);
                 while (*s == ' ') s++;
@@ -627,7 +630,7 @@ static void spr_open_character(int i)
 
 /* ---- drawing ---- */
 
-static void spr_blit(const SprPics *c, int f, int x0, int y0, int s, int bg)
+static void spr_blitm(const SprPics *c, int f, int x0, int y0, int s, int bg, int mirror)
 {
     int x, y, i, j;
     const u8 *fr;
@@ -635,12 +638,13 @@ static void spr_blit(const SprPics *c, int f, int x0, int y0, int s, int bg)
     fr = c->fr + (size_t)f * c->w * c->h;
     for (y = 0; y < c->h; y++)
         for (x = 0; x < c->w; x++) {
-            u8 k = fr[y * c->w + x];
+            u8 k = fr[y * c->w + (mirror ? c->w - 1 - x : x)];
             if (!k) { if (bg >= 0) fill(x0 + x * s, y0 + y * s, s, s, (u16)bg); continue; }
             for (j = 0; j < s; j++)
                 for (i = 0; i < s; i++) *at(x0 + x * s + i, y0 + y * s + j) = c->pal[k];
         }
 }
+static void spr_blit(const SprPics *c, int f, int x0, int y0, int s, int bg) { spr_blitm(c, f, x0, y0, s, bg, 0); }
 
 static const char *spr_verdict_fr(const SprPose *q)
 {
@@ -701,12 +705,17 @@ static void spr_top_look(void)
         text(&font_small, 8, y, t, spr_cut_try > spr_cut_cur ? C_DANGER : C_MUTED);
         y += font_small.line + 4;
     }
-    y += text_wrap(&font_small, 8, y, TOP_W - 16, 3, "Ce réglage vaut pour tous les sprites du personnage : valide-le "
-                   "d'abord, les verdicts d'animations s'ouvrent ensuite. En bas, les mêmes poses sur la TI, "
-                   "recalculées par le PC à chaque réglage.", C_TXT) * font_small.line + 6;
-    if (spr_nk) {
-        snprintf(t, sizeof t, "%s : %s", spr_kn[spr_ksel].label, spr_kn[spr_ksel].help);
-        text_wrap(&font_small, 8, y, TOP_W - 16, 3, t, C_ACCENT2);
+    {   /* S1: the selected knob's help sits in a band at the screen's foot, never cut; the
+           general text above takes only the lines left between them */
+        int hy = 240 - 2 * font_small.line - 6, room = (hy - 4 - y) / font_small.line;
+        if (room > 0)
+            text_wrap(&font_small, 8, y, TOP_W - 16, room, "Vaut pour tous ses sprites : valide-le d'abord. "
+                      "En bas, les mêmes poses sur la TI.", C_TXT);
+        if (spr_nk) {
+            fill(0, hy - 3, TOP_W, 240 - hy + 3, C_SURF);
+            snprintf(t, sizeof t, "%s : %s", spr_kn[spr_ksel].label, spr_kn[spr_ksel].help);
+            text_wrap(&font_small, 8, hy, TOP_W - 16, 2, t, C_ACCENT2);
+        }
     }
     target(bot_img, BOT_W);
 }
@@ -724,7 +733,8 @@ static void spr_top_anims(void)
         int p = spr_istep_pose[spr_isel][spr_istep], s = 4;
         if (spr_ps.w * s > 228 || spr_ps.h * s > 220) s = 3;
         if (spr_ps.w * s > 228 || spr_ps.h * s > 220) s = 2;
-        if (p >= 0) spr_blit(&spr_ps, p, (230 - spr_ps.w * s) / 2, (SCR_H - spr_ps.h * s) / 2 + 6, s, -1);
+        if (p >= 0) spr_blitm(&spr_ps, p, (230 - spr_ps.w * s) / 2, (SCR_H - spr_ps.h * s) / 2 + 6, s, -1,
+                              spr_istep_flip[spr_isel][spr_istep]);
     }
     if (!it) {
         text_wrap(&font_body, x, y, w, 3, "Aucune animation à décider : toutes ses poses sont déjà livrées.", C_MUTED);
@@ -859,7 +869,7 @@ static void spr_bot_anims(void)
     if (it && spr_ready()) {
         int p = it->n ? spr_istep_pose[spr_isel][spr_istep] : -1;
         fill(6, 28, spr_ti.w * 3 + 8, spr_ti.h * 3 + 6, LCD);
-        if (p >= 0) spr_blit(&spr_ti, p, 10, 31, 3, -1);
+        if (p >= 0) spr_blitm(&spr_ti, p, 10, 31, 3, -1, spr_istep_flip[spr_isel][spr_istep]);
         for (i = 0; i < it->npo && i < 6; i++) {          /* its poses, small */
             int x = 72 + i * 40;
             fill(x - 2, 28, spr_ti.w * 2 + 4, spr_ti.h * 2 + 4, LCD);

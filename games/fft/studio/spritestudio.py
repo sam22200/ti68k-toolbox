@@ -1278,6 +1278,10 @@ JOBS = [('MINA', 'Écuyer'), ('ITEM', 'Chimiste'), ('KNIGHT', 'Chevalier'), ('YU
         ('FUSUI', 'Géomancien'), ('RYU', 'Chevalier dragon'), ('SAMU', 'Samouraï'), ('NINJA', 'Ninja'),
         ('SAN', 'Arithmancien'), ('GIN', 'Barde'), ('ODORI', 'Danseuse'), ('MONO', 'Mime')]
 MAIN = ('ramza', 'delita', 'orlandu')                # seen often (user 2026-12-20)
+# S12 (user 2026-12-21): people a battle's ENTD loads but who never act there. Their ENTD flags
+# cannot tell them apart: Teta at Zeakden (ENTD 191) is 0x84, always present and immortal, like
+# Delita, who fights. Their battle animations are not listed (sprite_tds.anim_rows).
+STAGED = ('teta',)
 MONSTER_FAMILIES = ('MON', 'CYOKO')
 MONSTER_SHEETS = ('GOB', 'IKA', 'SUKERU')            # goblin, piscodaemon, skeleton: monsters on a human SHP
 MONSTER_NAMES = dict(cyoko='Chocobo', bom='Bombo', hyou='Panthère rouge', arli='Ahriman',
@@ -1325,7 +1329,7 @@ def group(p, chapter=1):
     if s['shp'] in MONSTER_FAMILIES or s['name'] in MONSTER_SHEETS:
         return 'X', MONSTER_NAMES.get(p['key'], p['name'])
     names = {sheet(i)['name'] for i in p['sheets']}
-    return ('B' if names & fights(chapter) else 'S'), p['name']
+    return ('B' if names & fights(chapter) and p['key'] not in STAGED else 'S'), p['name']
 
 
 def group_order(c):

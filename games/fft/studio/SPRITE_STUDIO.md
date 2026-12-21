@@ -300,3 +300,14 @@ stays reproducible by `make from-iso` + golden.
   - The pull makes it a note of the character (pose, animation), with its kind, side, point
     or zone and page in `note.report`, and the ledger records it.
   - The old `note` request is still read.
+- **S1-S17 (user's notes, 2026-12-21)**, each handled under its name:
+  - S1: the look page's knob help sits in a two-line band at the top screen's foot, never
+    cut.
+  - S12: `spritestudio.STAGED` sorts people a battle loads but who never act into the
+    scenes-only group. Their ENTD flags cannot tell them apart: Teta at Zeakden is 0x84,
+    always present and immortal, like Delita, who fights. Their battle animations are not
+    listed.
+  - S13: a step's mirror reaches the console (`pose:wait:1`), which is how Spin Fist turns.
+    A scene gesture is held `SCENE_HOLD` (30/60 s): Teta's 01C was twelve held poses played
+    2/60 s apiece. Dash has only two poses; its forward lunge is the battle engine's
+    movement, not the animation's.

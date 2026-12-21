@@ -357,6 +357,24 @@ def test_list_groups():
     assert len(line) == 11 and line[9] == 'J' and line[10] == '1'
 
 
+
+def test_scene_only_and_steps():
+    # S12: Teta is staged at Zeakden, never fights: no battle item, only her scenes
+    import sprite_tds as t
+    ch = t._character('teta')
+    assert ss.group(ch['person'])[0] == 'S' and t.scene_only(ch)
+    rows = t.anim_rows(ch, [q['pose'] for q in t.shown(ch)], True)
+    assert rows and all(r['kind'] == 'S' for r in rows)
+    # S13: a scene gesture is held (01C's were 2/60 s each), a battle step keeps its wait and
+    # its mirror reaches the console (Spin Fist's turn)
+    sc = next(r for r in rows if r['key'] == 'scn:01C')
+    assert sum(st['wait'] >= t.SCENE_HOLD for st in sc['steps']) >= 10
+    lines = t.character_files('algus')['algus/animlist.txt'].decode().splitlines()
+    spin = next(ln.split('\t') for ln in lines if ln.startswith('103\t'))
+    steps = spin[-1].split()
+    assert any(st.endswith(':1') for st in steps) and any(st.count(':') == 1 for st in steps)
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):
