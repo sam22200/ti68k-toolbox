@@ -210,6 +210,18 @@ through `mapstudio.weather_of` (snow when the scene map's GNS sets SNOW), and it
 3DS's scene page); the lists show the badge (🌧 ⚡ ❄ on the web, ☂ ⚡ ❄ on the console). 2026-12-20:
 17 scenarios force one in the four chapters, Fort Zeakden's two snow.
 
+## Who joins and who leaves
+
+The census gives every scenario its party changes (`roster`, `tools/roster_changes.py`, the
+rules of the decompilation): a unit joins as a guest or for good, a guest becomes a member, a
+guest or a member leaves. The scene page says them in one line ("équipe : + Delita (invité) ·
++ 6 recrues" on the web; "Équipe : …" under the gates on the 3DS, the `R` line of `S.txt`).
+2026-12-21, chapters I-IV with the side scenarios: 10 guests join, 22 units join for good
+(generic recruits and monsters counted one by one), 9 leave; the story's guests check out
+(Delita, Algus, Gafgarion, Agrias, Ovelia, Mustadio, Alma, Rafa; Mustadio, Agrias, Rafa,
+Malak, Orlandu, Meliadoul join; Beowulf, Reis, Cloud on their side quests). The rules, and
+what the campaign does with them: `campaign/GUESTS.md` "Who joins and leaves, per scenario".
+
 ## Story battles filmed (chapter I up to Dorter, 2026-12-19)
 
 | Battle | Frames | Lines filmed | Lines the script has that the film lacks |
