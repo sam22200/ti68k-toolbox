@@ -209,10 +209,18 @@ out, the crop it proposes; `FORCED` the maps classed by hand) for the console's 
 page (2026-12-21): Y on a scene's page opens it, the source colours around the frame on top
 (actors ringed, the frame outlined, those measures in words) and the TI window below.
 Left/right picks a setting (cut, walls left and right, height, frame x and y), up/down
-changes it; half a second after the last press the console asks the PC for a preview
-(`"type": "crop"`), which the next pull renders and pushes at once (`S.crop.fxc`, `.fxa`,
-`.txt`, 0.2 to 4 s a render). A records trim and frame together as the user's
-(`"type": "set"`), X goes back to the crop proposed or in force.
+changes it; a quarter of a second after the last press the console asks the PC for a
+preview (`"type": "crop"`), answered in the pull that reads it (`S.crop.fxc`, `.fxa`, `.txt`).
+A records trim and frame together as the user's (`"type": "set"`), X goes back to the crop
+proposed or in force.
+Prerendered (2026-12-21, the user: the HTTP exchanges and the waits, not the rendering,
+were most of the 3 to 4.5 s a step): the scene's page warms its crop (`"type": "warm"`);
+while a crop page is open the loop turns the scenes every 0.25 s and a thread renders the
+crop shown and its neighbours (each setting a step either way, the step just taken first)
+into `scenetds.PREVIEWS`; a burst honours its last request only (`*-crop.json`, the older
+ones deleted unread); an answer is three PUTs, no index. Measured on 00d in Azahar (the real
+console answers HTTP as fast, ~0.1 s a request): opening 14 s to 1.8 s, a step's median
+3.3 s to 1.8 s (most of it the 97 KB source picture's PUT and the outbox listing).
 
 Since M2c the TI side of the map step is the scene picture itself, not the battle look: the
 shipped chapel's recipe (`tools/scene_picture.py`), the source camera, four greys at the
