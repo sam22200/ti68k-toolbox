@@ -364,4 +364,31 @@ for bad in (lambda: sc.decide('018', 'staging', 'split'), lambda: sc.decide('018
         raise AssertionError('accepted')
     except ValueError:
         pass
-print('scenes: records, decisions, notes, timeline, trim, rip, gates and 3DS client: OK')
+# the script's camera: CAMERA keyframes (10000 keeps a component), the line before each,
+# a FOCUS's placeholder point dropped; the summary keeps scrolls only (no zoom, no tilt)
+import struct  # noqa: E402
+import scenecam  # noqa: E402
+
+
+def _cam(x, z, y, yaw, zoom, n):
+    return (scenecam.CAMERA, struct.pack('<8h', x, z, y, 300, yaw, 0, zoom, n))
+
+
+real_scene, real_scripts = scenecam.sc, scenecam._scripts
+scenecam.sc = type('S', (), dict(scene=staticmethod(lambda sid: dict(events=[1, 2]))))
+scenecam._scripts = lambda: {1: dict(ops=[_cam(560, -96, 448, 3584, 4096, 1)]),
+                             2: dict(ops=[(scenecam.MESSAGE, bytes([0, 0, 3, 0])), _cam(10000, 10000, 672, 10000, 8192, 60),
+                                          (scenecam.FOCUS, b'\0' * 5), _cam(0, 0, 0, 4608, 4096, 30)])}
+try:
+    k = scenecam.keyframes('x')
+    assert [(c['x'], c['y'], c['z'], c['yaw'], c['zoom']) for c in k] == \
+        [(560, 448, -96, 3584, 4096), (560, 672, -96, 3584, 8192), (0, 0, 0, 4608, 4096)], k
+    assert k[1]['after'] == (2, 3) and k[2]['focus'] and not k[1]['focus'], k
+    pts = [dict(c, sx=c['x'] // 4, sy=c['y'] // 8) for c in k[:2]] + k[2:]   # a FOCUS keeps no point
+    r = scenecam.summary(pts)
+    assert (r['moves'], r['across'], r['down'], r['turn'], r['focus']) == (1, 0, 28, 90, 1), r
+    assert scenecam.words(r) == 'Caméra : 1 défilement, 0 px en large, 28 en hauteur, tourne de 90°, 1 visée sur un personnage'
+    assert scenecam.words(scenecam.summary(pts[:1])) == 'Caméra : fixe'
+finally:
+    scenecam.sc, scenecam._scripts = real_scene, real_scripts
+print('scenes: records, decisions, notes, timeline, trim, rip, gates and 3DS client, camera: OK')
