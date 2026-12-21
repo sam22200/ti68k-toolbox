@@ -17,7 +17,8 @@ SPP1: "SPP1", u16 n, ncol, w, h, ncol RGB565 colours (index 0 transparent), n u3
 then each pose's w*h palette indices run-length coded as FXA1 (a byte c < 128: c+1
 literal bytes follow; else c-126 zeros).
 
-The console writes one JSON file per request in studio/spr/out/ and its open character in
+The console writes one JSON file per request in its one outbox, studio/out/ ("studio":
+"sprites"; studio/spr/out/ before S5b, still read), and its open character in
 studio/spr/open.txt; a pull applies the requests as the user's and deletes them:
   verdict {key, pose, value kept|dropped}   approve {key, pose}   note {key, pose?, text}
   look {key} (the look in force approved as it is)   open {key} (push that character)
@@ -408,12 +409,14 @@ def _apply(o, out):
 
 
 def pull(host=None):
-    """Apply and delete every request the console wrote in studio/spr/out/."""
+    """Apply and delete every request the console wrote for this Studio (studio/out, studio/spr/out)."""
     import ledger
     ledger.VIA.set('3ds')                 # the decision ledger's `via`
     host, token = tds.target(host)
     out = dict(want=None)
-    done, errors = tds.pull_outbox(DIR[4:], lambda o: _apply(o, out), host, token)
+    done, errors = tds.pull_outbox('studio', lambda o: _apply(o, out), host, token, studio='sprites')
+    d, e = tds.pull_outbox(DIR[4:], lambda o: _apply(o, out), host, token)   # an app before S5b
+    done += d; errors += e
     if done:
         ss.event('pull-3ds', host=host, applied=done)
     return dict(done=done, errors=errors, want=out['want'])

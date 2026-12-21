@@ -113,10 +113,12 @@ def push_index(folder, files, host, token, cache=True, path=None):
     return sent, n
 
 
-def pull_outbox(folder, apply, host, token):
+def pull_outbox(folder, apply, host, token, studio=None):
     """Every request the console wrote in /fs/FOLDER/out, oldest first: apply(obj) says what
     it did; then the file is deleted. One that fails stays on the console and is said here.
-    Returns (done, errors)."""
+    studio: only the requests whose "studio" member names it (the console's one outbox,
+    studio/out, S5b: "maps", "sprites", "scenes"; none written by an older app = "maps"),
+    the others left for their Studio's round. Returns (done, errors)."""
     st, body = req(host, token, 'GET', '/fs/%s/out' % folder)
     if st != 200:                                      # no out/ yet: nothing written
         return [], []
@@ -126,7 +128,10 @@ def pull_outbox(folder, apply, host, token):
             continue
         st, raw = req(host, token, 'GET', '/fs/%s/out/%s' % (folder, e['name']))
         try:
-            r = apply(json.loads(raw))
+            o = json.loads(raw)
+            if studio and o.get('studio', 'maps') != studio:
+                continue
+            r = apply(o)
         except Exception as x:                         # kept on the console, said here
             errors.append('%s: %s: %s' % (e['name'], type(x).__name__, x))
             continue
@@ -677,7 +682,7 @@ def pull(host=None):
     ledger.VIA.set('3ds')                 # the decision ledger's `via`
     host, token = target(host)
     ctx = dict(want=None, refresh=False)
-    done, errors = pull_outbox('studio', lambda o: _apply(o, host, token, ctx), host, token)
+    done, errors = pull_outbox('studio', lambda o: _apply(o, host, token, ctx), host, token, studio='maps')
     if done:
         ms.event('pull-3ds', host=host, applied=done)
     return dict(applied=len(done), done=done, errors=errors, want=ctx['want'], refresh=ctx['refresh'])

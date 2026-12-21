@@ -256,7 +256,8 @@ def test_3ds_bridge():
 
     def req(host, token, method, path, body=None, timeout=60):
         if method == 'GET' and path.endswith('/out'):
-            return 200, json.dumps(dict(entries=[dict(name=k.rsplit('/', 1)[1]) for k in fs])).encode()
+            return 200, json.dumps(dict(entries=[dict(name=k.rsplit('/', 1)[1]) for k in fs
+                                                 if k.rsplit('/', 1)[0] == path])).encode()
         if method == 'GET':
             return (200, fs[path]) if path in fs else (404, b'')
         if method == 'DELETE':
