@@ -327,11 +327,78 @@ static void efx_info(int x, int y, int w, const EfxRow *r)
     } else if (!r->film) text_wrap(&font_small, x, y, w, 3, "Pas encore filmé.", C_MUTED);
 }
 
+/* one line "Label : value" cut to the width, only while the screen has room: returns the new y */
+static int efx_line(int x, int y, int w, const char *label, const char *v, u16 c)
+{
+    char t[160];
+    if (!v[0] || !strcmp(v, "-") || y + font_small.line > SCR_H - 1) return y;
+    snprintf(t, sizeof t, "%s%s", label, v);
+    return y + text_wrap(&font_small, x, y, w, 1, t, c) * font_small.line;
+}
+
+/* under the list page's TI thumbnail (130 px wide, 120 px high): one line each, the
+   decision's facts first, the rest while it fits */
+static void efx_info_compact(int x, int y, int w, const EfxRow *r)
+{
+    char t[96];
+    y += text_wrap(&font_body, x, y, w, 1, r->name, C_TXT) * font_body.line;
+    snprintf(t, sizeof t, "%s · %s · %s", EFX_TIER(r), r->cat, r->size);
+    y = efx_line(x, y, w, "", t, C_ACCENT2);
+    if (r->verdict[0] && strcmp(r->verdict, "-")) {
+        snprintf(t, sizeof t, "%s%s", r->verdict, r->open ? " · note" : "");
+        y = efx_line(x, y, w, "Verdict : ", t, strstr(r->verdict, " +") ? C_WARN : C_OK);
+    }
+    y = efx_line(x, y, w, "Partage : ", r->reuse, C_WARN);
+    y = efx_line(x, y, w, "Couvre : ", r->covers, C_TXT);
+    y = efx_line(x, y, w, "Groupe : ", r->group, C_ACCENT2);
+    y = efx_line(x, y, w, "Métiers : ", r->jobs, C_MUTED);
+    efx_line(x, y, w, "Joue : ", r->plays, C_MUTED);
+}
+
+/* the decision panel is on the bottom screen: the TI moves up, x2, the PS1 a third beside */
+static void efx_draw_decision_top(void)
+{
+    int ps, ti, x, y, k;
+    char t[96];
+    const int px = 2 * FX_W, pw = TOP_W - px, ph = 80;
+    efx_frames(&ps, &ti);
+    if (efx_ti.fr) {
+        st_fx_blit(&efx_ti, ti, 0, 0, FX_W, FX_H, 0, 20, 2);
+        efx_last_ti = ti;
+    } else text_c(&font_body, 0, 110, px, "pas de film TI", C_MUTED);
+    text(&font_small, 4, 3, "TI", C_OK);
+    text_wrap(&font_small, 24, 3, px - 28, 1, efx_rows[efx_sel].name, C_TXT);
+    if (efx_ps.fr) {                                /* every third pixel of the 240 middle columns */
+        const u8 *fr = efx_ps.fr + (size_t)ps * efx_ps.w * efx_ps.h;
+        int x0 = efx_ps.w > 3 * pw ? (efx_ps.w - 3 * pw) / 2 : 0;
+        for (y = 0; y < ph && 3 * y < efx_ps.h; y++)
+            for (x = 0; x < pw && x0 + 3 * x < efx_ps.w; x++)
+                *at(px + x, 20 + y) = efx_ps.pal[fr[3 * y * efx_ps.w + x0 + 3 * x]];
+        efx_last_ps = ps;
+    }
+    text(&font_small, px + 3, 3, "PS1", RGB(255, 255, 255));
+    y = 20 + ph + 4;
+    k = px + 3;
+    if (efx_fig[1][0]) {
+        snprintf(t, sizeof t, "%s fps", efx_fig[4]); text(&font_small, k, y, t, C_TXT); y += font_small.line;
+        snprintf(t, sizeof t, "%s o", efx_fig[2]); text(&font_small, k, y, t, C_TXT); y += font_small.line;
+        snprintf(t, sizeof t, "%s img", efx_fig[3]); text(&font_small, k, y, t, C_TXT); y += font_small.line;
+    }
+    if (efx_slow) { text(&font_small, k, y, "x1/4", C_WARN); y += font_small.line; }
+    if (efx_rows[efx_sel].verdict[0] && strcmp(efx_rows[efx_sel].verdict, "-"))
+        text_wrap(&font_small, k, y, pw - 5, 4, efx_rows[efx_sel].verdict, C_OK);
+}
+
 static void efx_draw_top(void)
 {
     int ps, ti, x, y;
     target(studio_top, TOP_W);
     fill(0, 0, TOP_W, SCR_H, C_BG);
+    if (efx_page == 1 && efx_menu && efx_loaded == efx_sel) {
+        efx_draw_decision_top();
+        target(bot_img, BOT_W);
+        return;
+    }
     if (efx_ps.fr && efx_loaded == efx_sel) {
         const u8 *fr;
         int ox = 0, oy = (SCR_H - efx_ps.h) / 2, pw = efx_page == 0 && efx_ps.w > EFX_PS_W ? EFX_PS_W : efx_ps.w;
@@ -353,7 +420,8 @@ static void efx_draw_top(void)
     }
     if (efx_n) {
         int below = efx_page == 0 && efx_ti.fr && efx_loaded == efx_sel;   /* under the TI thumbnail */
-        efx_info(264, below ? FX_H + 18 : 8, TOP_W - 270, &efx_rows[efx_sel]);
+        if (below) efx_info_compact(264, FX_H + 16, TOP_W - 268, &efx_rows[efx_sel]);
+        else efx_info(264, 8, TOP_W - 270, &efx_rows[efx_sel]);
     }
     target(bot_img, BOT_W);
 }
@@ -422,7 +490,7 @@ static void efx_tick(void)
         int ps, ti;
         efx_frames(&ps, &ti);
         if (ps != efx_last_ps) efx_dirty_top = 1;
-        if (ti != efx_last_ti) { if (efx_page == 0) efx_dirty_top = 1; else bot_dirty = 1; }   /* list page: the TI is on top */
+        if (ti != efx_last_ti) { if (efx_page == 0 || efx_menu) efx_dirty_top = 1; else bot_dirty = 1; }   /* list page and decision: the TI is on top */
     }
 }
 
@@ -434,14 +502,14 @@ static void efx_keys(u32 down, u32 held)
         if (++rep_frames > 20 && !(rep_frames & 1)) down |= ud;
     } else if (!ud) rep_frames = 0;
     if (efx_page == 1 && efx_menu) {
-        if (down & KEY_B) efx_menu = 0;
+        if (down & KEY_B) { efx_menu = 0; efx_dirty_top = 1; }
         if (down & (KEY_DDOWN | KEY_CPAD_DOWN)) efx_msel = (efx_msel + 1) % EFX_MENU_N;
         if (down & (KEY_DUP | KEY_CPAD_UP)) efx_msel = (efx_msel + EFX_MENU_N - 1) % EFX_MENU_N;
         if (down & KEY_A) { efx_menu_apply(); return; }
         if (down) bot_dirty = 1;
         return;
     }
-    if (efx_page == 1 && (down & KEY_X)) { efx_menu = 1; efx_msel = 0; bot_dirty = 1; return; }
+    if (efx_page == 1 && (down & KEY_X)) { efx_menu = 1; efx_msel = 0; efx_dirty_top = 1; bot_dirty = 1; return; }
     if (down & KEY_B) {
         if (efx_page == 1) { efx_page = 0; efx_scroll_to(); efx_dirty_top = 1; bot_dirty = 1; }
         else efx_close();
