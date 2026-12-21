@@ -368,6 +368,34 @@ def flags(m):
                 look_name=look.current_name(m, rec))
 
 
+TRIGGER_FR = {'chained': 'à la suite', 'world': 'carte du monde', 'new game': 'nouvelle partie',
+              'writer': 'script', 'flags': 'conditions'}      # the census's scene triggers
+
+
+def scene_maps():
+    """The Scènes menu (user 2026-12-21): the maps only the story's scenes use (kind 'scene':
+    no battle, no encounter), listed before any rip, each with the scenes played on it, linked
+    to the Scene Studio (items.ref). The 'other' maps no scene uses stay out."""
+    import items
+    import scenestudio
+    hand = notes()
+    by_map = {}
+    for s in scenestudio.catalogue():
+        by_map.setdefault(s['map'], []).append(items.ref(
+            items.ident('scene', s['scene']), scene=s['scene'], chapter=s['chapter'], trigger=s['trigger'],
+            trigger_fr=TRIGGER_FR.get(s['trigger'], s['trigger'] or '')))
+    rows = []
+    for e in built()['maps']:
+        if e['kind'] != 'scene':
+            continue
+        h = hand.get(str(e['map']), {})
+        rows.append(dict(map=e['map'], name=e['name'], nick=h.get('nick', ''), story=h.get('story', ''),
+                         chapter=e['chapter'], pack=e['pack'], order=e['order'], thumb=thumb_path(e['map']).exists(),
+                         scenes=by_map.get(e['map'], [])))
+    rows.sort(key=lambda r: (r['chapter'] or 9, r['order'] or 0, r['map']))
+    return rows
+
+
 def catalog():
     """Everything the selection page shows: every map merged with its notes, rip state,
     inventory light and effort; the progress per pack; the next map to rip."""

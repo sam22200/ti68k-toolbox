@@ -376,7 +376,7 @@ const full = v => ({...LOOK0, ...(v || {}), offsets: {...((v || {}).offsets || {
 const lookText = v => { const l = full(v); return STYLE_FR[l.style] + (l.style === 'bank' ? '' : ` · contraste ${l.contrast} · lum. ${l.brightness > 0 ? '+' : ''}${l.brightness}` + (l.shadow ? ` · ombres ${l.shadow > 0 ? '+' : ''}${l.shadow}` : '') + (l.colour ? ` · couleurs ${l.colour > 0 ? '+' : ''}${l.colour}` : '') + (l.matter ? ` · matières ${l.matter}` : '') + (l.crisp ? ` · aplats ${l.crisp}` : '') + (l.light ? ` · lumière ${l.light > 0 ? '+' : ''}${l.light}` : '') + (l.relight !== 0.5 ? ` · éclairage ${Math.round(l.relight * 100)} %` : '') + (l.relight_view >= 0 ? ` · vue ${l.relight_view} maîtresse` : '') + Object.entries(l.views).map(([r, o]) => ` · vue ${r} : éclairage ${Math.round(o.relight * 100)} %${o.relight_view >= 0 ? ', vue ' + o.relight_view + ' maîtresse' : ''}`).join('') + (l.seams ? ` · traits ${['', 'partout', 'eau', 'eau + 50 %'][l.seams]}` : '') + (l.volumes ? ` · volumes ${['', 'silhouettes', 'silhouettes + plis'][l.volumes]}` : '') + (l.volumes === 2 && l.fold < 3 ? ` ${l.fold} gris` : '') + (l.features ? ` · éléments ${TREAT_FR[TREAT[l.features]]}` : '') + (Object.keys(l.elements).length ? ' · ' + Object.entries(l.elements).map(([n, t]) => `${n} ${TREAT_FR[t]}`).join(', ') : '') + ((l.under ?? 3) !== 3 ? ` · dessous ${['absent', 'gris clair', 'gris foncé'][l.under]}` : '') + (l.outline === null ? '' : l.outline ? ' · contour décor' : ' · sans contour décor'))
   + (Object.keys(l.offsets).length ? ' · ' + Object.entries(l.offsets).map(([p, o]) => `pal ${p} ${o > 0 ? '+' : ''}${o}`).join(', ') : ''); };
 const minimal = l => Object.fromEntries(Object.entries(full(l)).filter(([k, x]) => JSON.stringify(x) !== JSON.stringify(LOOK0[k])));
-const KINDS = [['combat', 'Combats'], ['story', 'Histoire'], ['random', 'Aléatoire'], ['both', 'Les deux'], ['extra', 'Optionnelles'], ['scene', 'Scènes · autre studio'], ['', 'Toutes']];
+const KINDS = [['combat', 'Combats'], ['story', 'Histoire'], ['random', 'Aléatoire'], ['both', 'Les deux'], ['extra', 'Optionnelles'], ['', 'Toutes']];   // the scene maps: their own menu (Scènes)
 const KIND_FR = {story: 'histoire', random: 'aléatoire', both: 'histoire + aléatoire', scene: 'scène · studio de scènes', optional: 'optionnelle', other: 'hors campagne · studio de scènes'};
 const EFF = {short: 'court', medium: 'moyen', long: 'long'};
 // the list's pictos (user 2026-12-10), the same glyphs as the console's Cartes page
@@ -574,6 +574,7 @@ function App() {
       <div class="logo"><i>◆</i>FFT Studio <small>cartes</small></div>
       <div class="seg">
         <button class=${mode === 'cat' ? 'on' : ''} onClick=${() => transition(() => setMode('cat'))}>Catalogue</button>
+        <button class=${mode === 'scn' ? 'on' : ''} onClick=${() => transition(() => setMode('scn'))}>Scènes</button>
         <button class=${mode === 'map' ? 'on' : ''} onClick=${() => transition(() => setMode('map'))}>Studio</button>
       </div>
       <span class="grow"></span>
@@ -583,14 +584,15 @@ function App() {
         ${[['nuit', '#1a1e28'], ['ivoire', '#f4f1ea'], ['contraste', '#000']].map(([k, col]) => html`<button class=${theme === k ? 'on' : ''} style=${{background: col}} title=${k} onClick=${() => setTheme(k)}></button>`)}
       </div>
     </header>
-    ${mode === 'cat' ? html`<${Catalogue} stamp=${stamp} open=${open}/>` : html`<${Studio} stamp=${stamp} cur=${cur} setCur=${m => transition(() => setCur(m))} busy=${busy}/>`}
+    ${mode === 'cat' ? html`<${Catalogue} stamp=${stamp} open=${open}/>` : mode === 'scn' ? html`<${SceneMaps} stamp=${stamp}/>` : html`<${Studio} stamp=${stamp} cur=${cur} setCur=${m => transition(() => setCur(m))} busy=${busy}/>`}
     <${Toasts} list=${toasts}/>`;
 }
 
 // ---------------------------------------------------------------- catalogue
 function Catalogue({stamp, open}) {
   const [v, setV] = useState(null);
-  const [F, setF] = useState(store.get('studio-cat-filter3', {q: '', pack: '', chapter: '', kind: 'combat', tags: [], state: '', light: '', effort: ''}));
+  const [F, setF] = useState(() => { const f = store.get('studio-cat-filter3', {q: '', pack: '', chapter: '', kind: 'combat', tags: [], state: '', light: '', effort: ''});
+    return f.kind === 'scene' ? {...f, kind: 'combat'} : f; });   // the scene chip left for the Scènes menu
   const [drawer, setDrawer] = useState(null);
   useEffect(() => { api('api/catalog').then(setV); }, [stamp]);
   useEffect(() => store.set('studio-cat-filter3', F), [F]);
@@ -601,8 +603,7 @@ function Catalogue({stamp, open}) {
     if (F.chapter && String(r.chapter) !== F.chapter) return false;
     if (F.kind === 'combat' && !r.ripper) return false;
     if (F.kind === 'extra' && r.kind !== 'optional') return false;
-    if (F.kind === 'scene' && r.ripper) return false;
-    if (!['', 'combat', 'extra', 'scene'].includes(F.kind) && r.kind !== F.kind) return false;
+    if (!['', 'combat', 'extra'].includes(F.kind) && r.kind !== F.kind) return false;
     if (F.tags.some(t => !r.tags.includes(t))) return false;
     if (F.state && r.state !== F.state) return false;
     if (F.light && r.light !== F.light) return false;
@@ -659,6 +660,45 @@ function Catalogue({stamp, open}) {
     })}
     ${!rows.length && html`<div class="empty">Aucune carte ne correspond à ces filtres.</div>`}
     ${drawer !== null && html`<${Drawer} v=${v} m=${drawer} close=${() => setDrawer(null)} open=${open} reload=${() => api('api/catalog').then(setV)}/>`}
+  </div>`;
+}
+
+// ---------------------------------------------------------------- the scene maps (user 2026-12-21)
+// The maps only the story's scenes use, listed before any rip (catalog.scene_maps): thumbnail,
+// chapter and the scenes played there, each a link to the Scene Studio. Ripped later there:
+// one orientation, trimmed, the cinematic mode.
+function SceneMaps({stamp}) {
+  const [rows, setRows] = useState(null);
+  const [sel, setSel] = useState(null);
+  useEffect(() => { api('api/scene-maps').then(setRows); }, [stamp]);
+  useEffect(() => { const k = e => e.key === 'Escape' && setSel(null); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
+  if (!rows) return html`<div class="empty">Chargement des cartes de scène…</div>`;
+  const link = x => `http://${location.hostname}:${x.port}${x.path}`;
+  const scn = x => html`<a href=${link(x)} target="_blank" title=${'ouvrir ' + x.id + ' dans le Studio scènes'} style="color:var(--accent);font-weight:600">scène ${x.scene}</a> <span class="muted">ch. ${x.chapter} · ${x.trigger_fr}</span>`;
+  const r = sel !== null && rows.find(x => x.map === sel);
+  return html`<div class="cat fade">
+    <div class="card"><div class="muted">Cartes de scène · utilisées seulement par les scènes de l'histoire, sans combat</div>
+      <div class="h"><span class="big-num">${rows.length}</span><span class="muted">cartes · ${rows.reduce((a, x) => a + x.scenes.length, 0)} scènes</span></div>
+      <p class="muted" style="margin:6px 0 0">Pas encore rippées : le Studio scènes les rippera sur une orientation, recadrées, en mode cinématique.</p></div>
+    ${[1, 2, 3, 4, null].map(ch => {
+      const mine = rows.filter(x => x.chapter === ch);
+      if (!mine.length) return null;
+      return html`<div class="packhead"><h3>${ch ? 'Chapitre ' + ch : 'Hors chapitre'}</h3><span class="muted">${mine.length}</span></div>
+        <div class="tiles">${mine.map((x, i) => html`<div key=${x.map} class="tile" style=${{animationDelay: Math.min(i, 12) * 25 + 'ms'}} title=${x.story} onClick=${() => setSel(x.map)}>
+          <div class="th">${x.thumb ? html`<img loading="lazy" src="api/thumbs/${x.map}.png" alt=""/>` : html`<span class="muted">pas de vignette</span>`}</div>
+          <div class="bd"><div class="nm">${pad(x.map)} ${x.nick || x.name}</div><div class="sub">${x.name}</div>
+            <div class="muted" style="margin-top:4px">${x.scenes.length} scène(s) : ${x.scenes.map(s => s.scene).join(', ')}</div></div></div>`)}</div>`;
+    })}
+    ${r && html`<div class="scrim" onClick=${() => setSel(null)}></div><aside class="drawer">
+      <div class="h"><span class="muted">${r.chapter ? 'chapitre ' + r.chapter + ' · ' : ''}carte de scène</span><span class="grow"></span><button class="btn ghost" onClick=${() => setSel(null)}>✕</button></div>
+      <div class="h" style="margin-top:6px"><h2>${pad(r.map)} ${r.nick || r.name}</h2></div>
+      <div class="muted">${r.name}</div>
+      ${r.thumb ? html`<img class="thumb" src="api/thumbs/${r.map}.png" alt=""/>` : html`<p class="muted">Pas de vignette : <code>fft-studio catalog --thumbs</code></p>`}
+      <p>${r.story}</p>
+      <h3 style="margin:16px 0 6px">Scènes sur cette carte</h3>
+      <table>${r.scenes.map(x => html`<tr><td>${scn(x)}</td></tr>`)}</table>
+      <p class="muted" style="margin-top:14px">Pas encore rippée : le Studio scènes la rippera sur une orientation, recadrée, en mode cinématique.</p>
+    </aside>`}
   </div>`;
 }
 

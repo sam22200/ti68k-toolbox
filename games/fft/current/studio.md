@@ -108,6 +108,7 @@ Sand Mouse (2026-12-17 to 12-19, bands 3-8), each with its committed record.
 5. Edits stay per map: a material catalogue shared across maps was rejected (2026-12-09).
 6. The Studio rips combat maps only (`catalog.COMBAT`); scene-only maps go through the Scene
    Studio (`studio/SCENE_STUDIO.md`: one orientation, trimmed surroundings, the scene played).
+   The map Studio lists them before any rip in its Scènes menu, web and 3DS (2026-12-21).
 7. Water, weather and effects reuse approved designs; a new look is proposed to the user
    first. Every effect proposal costs at most `LIMIT` (the 96.6k free at the peak less
    20 %).

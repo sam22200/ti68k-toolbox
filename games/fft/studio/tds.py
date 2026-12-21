@@ -200,7 +200,19 @@ def maps_list(shown=None, v=None):
                    for r in rows[:ST_MAPS]).encode()
 
 
+def scenes_list():
+    """studio/scenes.txt: the Cartes page's Scènes list (catalog.scene_maps), the maps only
+    scenes use: map TAB name TAB chapter TAB the scenes 'id ch.N trigger' joined by ';'.
+    Nothing to rip yet: a touch shows the map's scenes on the top screen."""
+    import catalog as cat
+    return ''.join('%d\t%s\t%s\t%s\n' % (r['map'], _flat(r['name'])[:40], r['chapter'] or '-',
+                                         ';'.join('%s ch.%d %s' % (s['scene'], s['chapter'], s['trigger_fr'])
+                                                  for s in r['scenes'][:ST_SCN_SCENES]))
+                   for r in cat.scene_maps()[:ST_SCN]).encode()
+
+
 ST_MAPS = 128         # the console's list (studio_3ds.inc ST_MAPS)
+ST_SCN, ST_SCN_SCENES = 48, 6   # its Scènes list and the scenes kept a map (studio_3ds.inc ST_SCN, ST_SCN_SC)
 LIGHT_MEANS = dict(green='VERT : la carte tient dans la TI, rien à signaler',
                    orange='ORANGE : ça tient, avec des risques ou des concessions',
                    red='ROUGE : ça ne tient pas, à corriger avant de livrer')
@@ -312,6 +324,7 @@ def payload(m, pictures=True):
                                    for x in ship.report(s))).encode()
     files['fx.txt'] = fx_text(m, rec)
     files['maps.txt'] = maps_list(m, v)
+    files['scenes.txt'] = scenes_list()
     files['info.txt'] = info(m, v, rec)
     import look
     files['map.txt'] = ('map=%d\nname=%s\nlight=%s\nhead=%s\nwater=%s\nwatertone=%s\nwtiles=%d\nkeep=%s\nlook=%s\nlookp=%s\nlookseed=%s\n' % (   # last: the console reads it first
