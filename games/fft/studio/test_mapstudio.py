@@ -340,7 +340,7 @@ def main():
         r = tds.push(56)
         assert len(r['files']) == 24 and r['files'][0] == 'fx/' and r['files'][-1] == 'map.txt' and con.opens == 1
         assert con.fs['studio/fx/5.fxa'] == b'FXA1two' and con.fs['studio/fx/index.txt'].count(b'\n') == 2
-        tds.FX_SENT.clear()
+        tds.INDEX.clear()
         n_puts = len(con.puts)
         assert tds.push_fx('console', '') == 0 and len(con.puts) == n_puts, 'the console holds them: nothing again'
         assert len(con.fs['studio/ti-0.bin']) == 8 + 320 * 180 * 2

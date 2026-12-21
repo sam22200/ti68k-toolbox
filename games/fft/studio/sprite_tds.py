@@ -23,10 +23,8 @@ studio/spr/open.txt; a pull applies the requests as the user's and deletes them:
   look {key} (the look in force approved as it is)   open {key} (push that character)
 Only Chapter I's characters the Studio opens are listed (user 2026-12-19: Chapter I from
 the start to Dorter, from the 3DS)."""
-import hashlib
 import json
 import struct
-import time
 
 import numpy as np
 
@@ -356,31 +354,57 @@ def try_look(key, value):
     return lk
 
 
-SENT = {}            # host -> {path: sha} the console holds (its index.txt, read once)
-
-
-def _sha(b):
-    return hashlib.sha256(b).hexdigest()[:16]
-
-
 def push(files, host=None):
-    """Only what changed; studio/spr/index.txt last."""
+    """Only what changed; studio/spr/index.txt last (tds.push_index)."""
     host, token = tds.target(host)
-    if host not in SENT:
-        st, body = tds.req(host, token, 'GET', DIR + '/index.txt')
-        SENT[host] = dict(l.split('\t', 1) for l in body.decode(errors='replace').splitlines() if '\t' in l) \
-            if st == 200 else {}
-    held, sent = SENT[host], []
-    for k, v in files.items():
-        h = _sha(v)
-        if held.get(k) != h:
-            st, b = tds.req(host, token, 'PUT', '%s/%s' % (DIR, k), v)
-            if st != 200:
-                raise RuntimeError('PUT studio/spr/%s: HTTP %d %s' % (k, st, b[:200]))
-            held[k] = h; sent.append(k)
-    if sent:
-        tds.req(host, token, 'PUT', DIR + '/index.txt', ''.join('%s\t%s\n' % kv for kv in sorted(held.items())).encode())
-    return sent
+    return tds.push_index(DIR[4:], files, host, token)[0]
+
+
+def _apply(o, out):
+    """One request the console wrote in studio/spr/out/, applied as the user's own; out takes
+    the character asked for (want)."""
+    key, t = o.get('key') or o.get('sprite'), o['type']
+    if t == 'note' and 'kind' in o:            # the shared reporter (studio_rep.inc)
+        rep = reports.read(o, 'sprites', subject=('sprite',))
+        ctx = rep['context']
+        nid = ss.annotate(key, rep['text'], pose=ctx.get('pose') or None, anim=ctx.get('anim') or None, by='user',
+                          report=dict(kind=rep['kind'], side=rep['side'], x=rep['x'], y=rep['y'],
+                                      region=rep['region'], page=ctx.get('page')))
+        return '%s report #%d %s' % (key, nid, rep['kind'])
+    elif t == 'verdict':
+        ss.decide(key, o['pose'], o['value'], 'user')
+        return '%s %s %s' % (key, o['pose'], o['value'])
+    elif t == 'approve':
+        ss.approve(key, o['pose'], 'user')
+        return '%s %s approved' % (key, o['pose'])
+    elif t == 'note':
+        nid = ss.annotate(key, o['text'], pose=o.get('pose') or None, by='user')
+        return '%s note #%d' % (key, nid)
+    elif t == 'look':
+        tried = TRIAL.pop(key, None)
+        ss.set_look(key, tried or ss.look_of(key), 'user',
+                    note='3DS : réglage de base validé' + ('' if tried else ' tel quel'))
+        return '%s look approved' % key
+    elif t == 'looktry':
+        try_look(key, o.get('value', ''))
+        return '%s look tried %s' % (key, o.get('value'))
+    elif t == 'anim':
+        ch = _character(key)
+        pids = [q['pose'] for q in shown(ch)]
+        rows = anim_rows(ch, pids)
+        row = next((r for r in rows if r['key'] == str(o['pose'])), None)
+        if row is None:
+            raise ValueError("l'animation %s n'est plus listée" % o['pose'])
+        nat = {q['pose']: q['native30'] for q in ch['poses']}
+        elsewhere = {p for r in rows if r['key'] != row['key'] and r['verdict'].get('value') == 'kept' for p in r['poses']}
+        ss.decide_anim(key, row['key'], o.get('value') or None, [(p, nat[p]) for p in row['poses']],
+                       elsewhere, 'user')
+        return '%s anim %s %s' % (key, row['key'], o.get('value'))
+    elif t == 'open':
+        out['want'] = key
+        return '%s asked for' % key
+    else:
+        raise ValueError('unknown type %r' % t)
 
 
 def pull(host=None):
@@ -388,65 +412,11 @@ def pull(host=None):
     import ledger
     ledger.VIA.set('3ds')                 # the decision ledger's `via`
     host, token = tds.target(host)
-    st, body = tds.req(host, token, 'GET', DIR + '/out')
-    if st != 200:
-        return dict(done=[], errors=[], want=None)
-    done, errors, want = [], [], None
-    for e in sorted(json.loads(body).get('entries', []), key=lambda e: e['name']):
-        if e.get('dir'):
-            continue
-        st, raw = tds.req(host, token, 'GET', '%s/out/%s' % (DIR, e['name']))
-        try:
-            o = json.loads(raw)
-            key, t = o.get('key') or o.get('sprite'), o['type']
-            if t == 'note' and 'kind' in o:            # the shared reporter (studio_rep.inc)
-                rep = reports.read(o, 'sprites', subject=('sprite',))
-                ctx = rep['context']
-                nid = ss.annotate(key, rep['text'], pose=ctx.get('pose') or None, anim=ctx.get('anim') or None, by='user',
-                                  report=dict(kind=rep['kind'], side=rep['side'], x=rep['x'], y=rep['y'],
-                                              region=rep['region'], page=ctx.get('page')))
-                done.append('%s report #%d %s' % (key, nid, rep['kind']))
-            elif t == 'verdict':
-                ss.decide(key, o['pose'], o['value'], 'user')
-                done.append('%s %s %s' % (key, o['pose'], o['value']))
-            elif t == 'approve':
-                ss.approve(key, o['pose'], 'user')
-                done.append('%s %s approved' % (key, o['pose']))
-            elif t == 'note':
-                nid = ss.annotate(key, o['text'], pose=o.get('pose') or None, by='user')
-                done.append('%s note #%d' % (key, nid))
-            elif t == 'look':
-                tried = TRIAL.pop(key, None)
-                ss.set_look(key, tried or ss.look_of(key), 'user',
-                            note='3DS : réglage de base validé' + ('' if tried else ' tel quel'))
-                done.append('%s look approved' % key)
-            elif t == 'looktry':
-                try_look(key, o.get('value', ''))
-                done.append('%s look tried %s' % (key, o.get('value')))
-            elif t == 'anim':
-                ch = _character(key)
-                pids = [q['pose'] for q in shown(ch)]
-                rows = anim_rows(ch, pids)
-                row = next((r for r in rows if r['key'] == str(o['pose'])), None)
-                if row is None:
-                    raise ValueError("l'animation %s n'est plus listée" % o['pose'])
-                nat = {q['pose']: q['native30'] for q in ch['poses']}
-                elsewhere = {p for r in rows if r['key'] != row['key'] and r['verdict'].get('value') == 'kept' for p in r['poses']}
-                ss.decide_anim(key, row['key'], o.get('value') or None, [(p, nat[p]) for p in row['poses']],
-                               elsewhere, 'user')
-                done.append('%s anim %s %s' % (key, row['key'], o.get('value')))
-            elif t == 'open':
-                want = key
-                done.append('%s asked for' % key)
-            else:
-                raise ValueError('unknown type %r' % t)
-        except Exception as x:                         # kept on the console, said here
-            errors.append('%s: %s: %s' % (e['name'], type(x).__name__, x))
-            continue
-        tds.req(host, token, 'DELETE', '%s/out/%s' % (DIR, e['name']))
+    out = dict(want=None)
+    done, errors = tds.pull_outbox(DIR[4:], lambda o: _apply(o, out), host, token)
     if done:
         ss.event('pull-3ds', host=host, applied=done)
-    return dict(done=done, errors=errors, want=want)
+    return dict(done=done, errors=errors, want=out['want'])
 
 
 def sync_once(host=None):
@@ -465,23 +435,6 @@ def sync_once(host=None):
 
 
 def sync(host=None, interval=2.0, log=print):
-    """The loop (`fft-sprites sync`, `serve --3ds`): a console away or asleep is waited for."""
-    host, _ = tds.target(host)
-    down = False
-    while True:
-        try:
-            r = sync_once(host)
-            if down:
-                log('3ds %s: back' % host)
-            down = False
-            if r['pulled']['done'] or r['pushed'] or r['pulled']['errors']:
-                log('3ds %s: %s%s%s' % (host, ', '.join(r['pulled']['done']) or '-',
-                                        ' / pushed %s' % ' '.join(r['pushed']) if r['pushed'] else '',
-                                        ' / errors %s' % '; '.join(r['pulled']['errors']) if r['pulled']['errors'] else ''))
-        except Exception as e:
-            if not down:
-                log('3ds %s: %s' % (host, e))
-            down = True
-            SENT.pop(host, None)                       # a console back from sleep: its index read again
-            time.sleep(max(interval, 5.0))
-        time.sleep(interval)
+    """`fft-sprites sync`: the one loop (sync3ds.py), this Studio alone."""
+    import sync3ds
+    sync3ds.loop(host, interval, log, only=('sprites',))

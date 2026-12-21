@@ -816,8 +816,7 @@ def list_text(rows):
 
 def push_3ds(keys=None, host=None, log=print):
     """The list and the filmed effects to the console: studio/efx/list.txt, ID.fxc, ID.fxa,
-    ID.txt (the film's figures). Only what changed (studio/efx/index.txt of shas)."""
-    import hashlib
+    ID.txt (the film's figures). Only what changed (studio/efx/index.txt of shas, tds.push_index)."""
     import tds
     host, token = tds.target(host)
     rows = catalogue()
@@ -834,17 +833,6 @@ def push_3ds(keys=None, host=None, log=print):
                     f['name'], f['variant'], f['bytes'], f['images'], f['fps_ti'], f['ps1_s'], f['ti_s'],
                     ' '.join(f['args']), f.get('ti_error') or '',
                     ' · '.join('%s %.2f' % (n['name'], n['score']) for n in r['near']))).encode()
-    shas = {k: hashlib.sha256(v).hexdigest()[:16] for k, v in files.items()}
-    st, body = tds.req(host, token, 'GET', '/fs/studio/efx/index.txt')
-    old = dict(l.split('\t', 1) for l in body.decode(errors='replace').splitlines() if '\t' in l) if st == 200 else {}
-    sent = 0
-    for k, v in files.items():
-        if old.get(k) != shas[k]:
-            st, b = tds.req(host, token, 'PUT', '/fs/studio/efx/' + k, v)
-            if st != 200:
-                raise RuntimeError('PUT studio/efx/%s: HTTP %d %s' % (k, st, b[:200]))
-            sent += len(v)
-    tds.req(host, token, 'PUT', '/fs/studio/efx/index.txt',
-            ''.join('%s\t%s\n' % kv for kv in sorted(shas.items())).encode())
+    sent = tds.push_index('studio/efx', files, host, token)[1]
     log('3DS %s: %d files, %d bytes sent' % (host, len(files), sent))
     return sent

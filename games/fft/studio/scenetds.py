@@ -29,7 +29,6 @@ the same records (manifest/scenes/S.json).
 import hashlib
 import importlib.util
 import json
-import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -206,20 +205,9 @@ def push(sids=None, host=None, log=print):
     import tds
     host, token = tds.target(host)
     files = payload(sids, log)
-    shas = {k: hashlib.sha256(v).hexdigest()[:16] for k, v in files.items()}
-    st, body = tds.req(host, token, 'GET', DIR + '/index.txt')
-    old = dict(l.split('\t', 1) for l in body.decode(errors='replace').splitlines() if '\t' in l) if st == 200 else {}
-    sent = 0
-    for k, v in files.items():
-        if old.get(k) != shas[k]:
-            st, b = tds.req(host, token, 'PUT', DIR + '/' + k, v)
-            if st != 200:
-                raise RuntimeError('PUT studio/scn/%s: HTTP %d %s' % (k, st, b[:200]))
-            sent += len(v)
-    keep = dict(old, **shas)
-    tds.req(host, token, 'PUT', DIR + '/index.txt', ''.join('%s\t%s\n' % kv for kv in sorted(keep.items())).encode())
-    log('3DS %s: studio/scn, %d files, %d bytes sent' % (host, len(files), sent))
-    return sent
+    sent, n = tds.push_index(DIR[4:], files, host, token)
+    log('3DS %s: studio/scn, %d files, %d bytes sent' % (host, len(files), n))
+    return n
 
 
 def apply(o):
@@ -260,22 +248,13 @@ def pull(host=None):
     import ledger
     ledger.VIA.set('3ds')                 # the decision ledger's `via`
     host, token = tds.target(host)
-    st, body = tds.req(host, token, 'GET', DIR + '/out')
-    if st != 200:
-        return dict(applied=0, done=[], errors=[])
-    done, errors, scenes = [], [], set()
-    for e in sorted(json.loads(body).get('entries', []), key=lambda e: e['name']):
-        if e.get('dir'):
-            continue
-        st, raw = tds.req(host, token, 'GET', DIR + '/out/' + e['name'])
-        try:
-            o = json.loads(raw)
-            done.append(apply(o))
-            scenes.add('%03x' % int(o['scene'], 16))
-        except Exception as x:                 # kept on the console, said here
-            errors.append('%s: %s' % (e['name'], x))
-            continue
-        tds.req(host, token, 'DELETE', DIR + '/out/' + e['name'])
+    scenes = set()
+
+    def one(o):
+        r = apply(o)
+        scenes.add('%03x' % int(o['scene'], 16))
+        return r
+    done, errors = tds.pull_outbox(DIR[4:], one, host, token)
     if done:
         sc.event('pull-3ds', host=host, applied=done)
     return dict(applied=len(done), done=done, errors=errors, scenes=sorted(scenes))
@@ -285,19 +264,24 @@ def _records_stamp():
     return tuple(sorted((p.name, p.stat().st_mtime) for p in sc.RECORDS.glob('*.json')))
 
 
+STAMP = {}           # host -> the records' stamp when the console was last brought up to date
+
+
+def sync_once(host=None, log=print):
+    """One round: the console's requests into the records, then a push when a record changed
+    (a note from the web client, a reply, a decision) or on the first round."""
+    import tds
+    host, _ = tds.target(host)
+    r = pull(host)
+    now = _records_stamp()
+    pushed = None
+    if STAMP.get(host) != now:
+        pushed = push(host=host, log=log)
+        STAMP[host] = now
+    return dict(pulled=r, pushed=pushed)
+
+
 def sync(host=None, interval=3.0, log=print):
-    """Pull every few seconds; push again when a record changed (a note from the web client,
-    a reply, a decision): the console reads it at its next refresh."""
-    push(host=host, log=log)
-    stamp = _records_stamp()
-    while True:
-        r = pull(host)
-        for d in r['done']:
-            log('3DS: ' + d)
-        for e in r['errors']:
-            log('3DS error: ' + e)
-        now = _records_stamp()
-        if now != stamp:
-            push(host=host, log=log)
-            stamp = now
-        time.sleep(interval)
+    """`fft-scenes sync-3ds`: the one loop (sync3ds.py), this Studio alone."""
+    import sync3ds
+    sync3ds.loop(host, interval, log, only=('scenes',))

@@ -5,7 +5,7 @@ Part of the `fft-studio` skill (`../SKILL.md`); moved here verbatim from it on 2
 ## The 3DS client
 
 ```sh
-fft-studio serve --3ds [--host IP:8089]   # web client + the two-way 3DS sync thread
+fft-studio serve --3ds [--host IP:8089]   # web client + the one two-way 3DS loop (maps, sprites, scenes)
 fft-studio sync [--once] [--map N]        # the sync alone
 fft-studio push-3ds N | pull-3ds          # one push (pulls first) | one pull
 fft-studio 3ds state|open|rot to=1|zoom z=1..4|pan dy=|tap x= y=|stroke pts=x,y;x,y;...|note text=...|side side=ps1|page p=0..8|ask map=N|decide key= state=|shot --shot DIR

@@ -87,15 +87,17 @@ def redirector(name):
 
 def serve(port=PORT, three_ds=False, host=None, redirects=True):
     """The four Studios on one port, with each Studio's background work: the map Studio's
-    warmed renders and, with three_ds, the maps' and the sprites' 3DS sync."""
+    warmed renders and, with three_ds, the one 3DS sync loop (sync3ds.py)."""
     import threading
     for mod, _ in STUDIOS.values():
         importlib.import_module(mod)               # a broken Studio fails here, not at its first page
     import server
-    import sprite_server
-    server.start(three_ds, host)
-    if three_ds:
-        sprite_server.start(host or '')
+    server.start(three_ds, host, loop=False)
+    if three_ds:                                    # the Studios' one 3DS loop (S5)
+        import sync3ds
+        threading.Thread(target=sync3ds.loop, args=(server.SYNC['host'],),
+                         kwargs=dict(log=lambda t: print(t, flush=True)), daemon=True).start()
+        print('FFT Studio: 3DS sync with %s (maps, sprites, scenes)' % server.SYNC['host'], flush=True)
     if redirects:
         for name, old in OLD_PORTS.items():
             try:
