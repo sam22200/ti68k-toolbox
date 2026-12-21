@@ -74,7 +74,7 @@ textarea { width:100%; min-height:54px; }
     <p class="dim">Choisissez <b>la</b> vue à ripper : une scène n'en garde qu'une. À gauche la reconstruction PS1 (non éclairée, ce n'est pas une capture), à droite l'image de scène TI (la recette de la chapelle livrée : quatre gris, caméra source) avec le rognage en cours ; le rip y ajoute les deux couches de profondeur qui cachent les acteurs derrière les piliers. Le cadre jaune est la fenêtre de 160×100 (ou 224 avec 64 px de panoramique) qui part sur la calculatrice : cliquez sur la vue choisie pour le placer.</p>
     <div class="card ctl" style="margin-bottom:12px">
       <b>Rognage</b> &nbsp;
-      <label>Murs côté caméra : <input id="walls" type="number" min="0" max="8" style="width:52px"> cases</label>
+      <label>Murs côté caméra : gauche <input id="walls" type="number" min="0" max="8" style="width:52px"> droite <input id="wallsr" type="number" min="0" max="8" style="width:52px"> cases</label>
       <label>Hauteur max : <input id="hmax" type="number" min="0" max="60" style="width:60px" placeholder="tout"></label>
       <button id="preview">Aperçu</button> <button id="savetrim" class="big">Valider le rognage</button>
       &nbsp;|&nbsp; <b>Cadre</b> <label><select id="fw"><option value="160">160 px</option><option value="224">224 px (panoramique)</option></select></label>
@@ -264,7 +264,8 @@ $('#addnote').onclick = async () => { const text = $('#notetext').value.trim(); 
 function dec(k) { const d = D.record.decisions[k]; return d.state === 'proposed' ? (d.previous || {}).value : d.value; }
 async function mapStep() {
   const view = dec('view'), trim = trimPreview || dec('trim') || {walls:0, hmax:null};
-  $('#walls').value = trim.walls; $('#hmax').value = trim.hmax ?? '';
+  const w = Array.isArray(trim.walls) ? trim.walls : [trim.walls, trim.walls];
+  $('#walls').value = w[0]; $('#wallsr').value = w[1]; $('#hmax').value = trim.hmax ?? '';
   frame = await api(`api/scenes/${S}/frame`); $('#fw').value = frame.w;
   const ds = D.record.decisions;
   $('#decs').innerHTML = ['view','trim','frame'].map(k => `${k} : <b>${esc(JSON.stringify(ds[k].value))}</b> <span class="tag ${ds[k].state === 'proposed' ? 'open' : 'done'}">${ds[k].state}</span> <span class="dim">${esc(ds[k].author)}${ds[k].note ? ' — ' + esc(ds[k].note) : ''}</span>` + (ds[k].state === 'proposed' ? ` <button data-ok="${k}">Approuver</button> <button data-no="${k}">Refuser</button>` : '')).join('<br>');
@@ -298,7 +299,8 @@ function staging() {
 function placeBox() { const img = document.querySelector('.card.sel .tiwrap img'), b = $('#fbox'); if (!img || !b || !img.naturalWidth) return; const k = img.clientWidth / img.naturalWidth;
   Object.assign(b.style, {left: frame.x * k + 'px', top: frame.y * k + 'px', width: frame.w * k + 'px', height: 100 * k + 'px'}); }
 $('#fw').onchange = () => { frame.w = +$('#fw').value; placeBox(); };
-const trimOf = () => ({view: dec('view'), walls: +$('#walls').value || 0, hmax: $('#hmax').value === '' ? null : +$('#hmax').value});
+const trimOf = () => { const l = +$('#walls').value || 0, r = +$('#wallsr').value || 0;
+  return {view: dec('view'), walls: l === r ? l : [l, r], hmax: $('#hmax').value === '' ? null : +$('#hmax').value}; };
 $('#preview').onclick = () => { trimPreview = trimOf(); mapStep(); };
 $('#savetrim').onclick = () => { trimPreview = null; api(`api/scenes/${S}/decisions`, {key:'trim', value:trimOf()}).then(load); };
 $('#saveframe').onclick = () => api(`api/scenes/${S}/decisions`, {key:'frame', value:frame}).then(load);
