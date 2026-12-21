@@ -62,7 +62,78 @@ def req(host, token, method, path, body=None, timeout=60):
     except urllib.error.HTTPError as e:
         return e.code, e.read()
     except OSError as e:
-        raise RuntimeError('3DS %s unreachable (%s): TI3DS_HOST=<IP>:8089, Azahar 127.0.0.1:8089' % (host, e))
+        raise Unreachable('3DS %s unreachable (%s): TI3DS_HOST=<IP>:8089, Azahar 127.0.0.1:8089' % (host, e))
+
+
+class Unreachable(RuntimeError):
+    """The console does not answer (away, asleep, the app closed): the one sync loop waits."""
+
+
+# THE STUDIOS' ONE PUSHER AND ONE OUTBOX READER (S5, STUDIO_CORE.md). Each Studio keeps its
+# folder on the console's SD (studio/ the maps, studio/spr, studio/scn, studio/efx, studio/fx)
+# with an index.txt of what it holds (key TAB sha), written last; the console writes its
+# requests in that folder's out/, one JSON file each.
+INDEX = {}           # (host, folder) -> {key: sha}: the console's index.txt, read once a loop
+
+
+def _sha16(b):
+    return hashlib.sha256(b).hexdigest()[:16]
+
+
+def forget(host):
+    """A console back from sleep or restarted: every index is read from it again."""
+    for k in [k for k in INDEX if k[0] == host]:
+        del INDEX[k]
+
+
+def push_index(folder, files, host, token, cache=True, path=None):
+    """files {key: bytes} into /fs/FOLDER: only what the console's index does not hold with
+    the same sha, then the index (keys kept from before: a Studio pushes part of its folder
+    at a time). path(key) is the file's name when it is not the key itself (studio/fx: the
+    index names the effect, the file is ID.fxa). cache=False reads the index again (a CLI
+    push beside the loop). Returns (keys sent, bytes sent)."""
+    k = (host, folder)
+    if not cache or k not in INDEX:
+        st, body = req(host, token, 'GET', '/fs/%s/index.txt' % folder)
+        INDEX[k] = dict(l.split('\t', 1) for l in body.decode(errors='replace').splitlines() if '\t' in l) \
+            if st == 200 else {}
+    held, sent, n = INDEX[k], [], 0
+    for key, data in files.items():
+        h = _sha16(data)
+        if held.get(key) == h:
+            continue
+        name = path(key) if path else key
+        st, b = req(host, token, 'PUT', '/fs/%s/%s' % (folder, name), data)
+        if st != 200:
+            INDEX.pop(k, None)
+            raise RuntimeError('PUT %s/%s: HTTP %d %s' % (folder, name, st, b[:200]))
+        held[key] = h; sent.append(key); n += len(data)
+    if sent:
+        req(host, token, 'PUT', '/fs/%s/index.txt' % folder, ''.join('%s\t%s\n' % kv for kv in sorted(held.items())).encode())
+    return sent, n
+
+
+def pull_outbox(folder, apply, host, token):
+    """Every request the console wrote in /fs/FOLDER/out, oldest first: apply(obj) says what
+    it did; then the file is deleted. One that fails stays on the console and is said here.
+    Returns (done, errors)."""
+    st, body = req(host, token, 'GET', '/fs/%s/out' % folder)
+    if st != 200:                                      # no out/ yet: nothing written
+        return [], []
+    done, errors = [], []
+    for e in sorted(json.loads(body).get('entries', []), key=lambda e: e['name']):
+        if e.get('dir'):
+            continue
+        st, raw = req(host, token, 'GET', '/fs/%s/out/%s' % (folder, e['name']))
+        try:
+            r = apply(json.loads(raw))
+        except Exception as x:                         # kept on the console, said here
+            errors.append('%s: %s: %s' % (e['name'], type(x).__name__, x))
+            continue
+        if r:
+            done.append(r)
+        req(host, token, 'DELETE', '/fs/%s/out/%s' % (folder, e['name']))
+    return done, errors
 
 
 def t3th(rgb):
@@ -452,34 +523,14 @@ def fx_tiles(m, i):
     return prev.get(i, {}).get('tiles') or (fx._placed(m, i) or {}).get('tiles') or fx.chimneys(m)
 
 
-FX_SENT = {}         # host -> the effects' animations index the console holds (once a process)
-
-
 def push_fx(host, token):
     """The effects' animations (fxtiles: x/studio-review/fxa, Square-derived, never in git)
     on the console's SD once, the same for every map: studio/fx/ID.fxa, then fx/index.txt
     (id TAB sha) last. Only the files the console's index does not name with the same sha."""
     import fxtiles
     fxtiles.build()
-    files = sorted(fxtiles.OUT.glob('*.fxa')) if fxtiles.OUT.exists() else []
-    shas = {f.stem: _sha(f.read_bytes())[:16] for f in files}
-    idx = ''.join('%s\t%s\n' % kv for kv in sorted(shas.items())).encode()
-    if FX_SENT.get(host) == idx:
-        return 0
-    st, body = req(host, token, 'GET', '/fs/studio/fx/index.txt')
-    old = dict(l.split('\t', 1) for l in body.decode(errors='replace').splitlines() if '\t' in l) if st == 200 else {}
-    sent = 0
-    for f in files:
-        if old.get(f.stem) != shas[f.stem]:
-            data = f.read_bytes()
-            st, b = req(host, token, 'PUT', '/fs/studio/fx/%s' % f.name, data)
-            if st != 200:
-                raise RuntimeError('PUT studio/fx/%s: HTTP %d %s' % (f.name, st, b[:200]))
-            sent += len(data)
-    if sent or old != shas:
-        req(host, token, 'PUT', '/fs/studio/fx/index.txt', idx)
-    FX_SENT[host] = idx
-    return sent
+    files = {f.stem: f.read_bytes() for f in sorted(fxtiles.OUT.glob('*.fxa'))} if fxtiles.OUT.exists() else {}
+    return push_index('studio/fx', files, host, token, path=lambda k: k + '.fxa')[1]
 
 
 SENT = {}            # host -> {map, pics, text, files: {name: sha}}: what the console holds
@@ -527,116 +578,109 @@ def push(m, host=None, open_=True, pull_first=True, force=True):
                 pulled=pulled, state=state)
 
 
+def _apply(o, host, token, ctx):
+    """One request the console wrote in studio/out/, applied as the user's own; ctx takes
+    the map asked for (want) and a whole re-send (refresh)."""
+    import catalog
+    m = int(o['map'])
+    if o['type'] == 'note':
+        kind = o.get('kind') or 'fix'
+        if kind == 'fix':                      # "trop blanc" said on the console darkens at once
+            kind = ms.note_kind(o['text'])
+        x, y = int(o.get('x', -1)), int(o.get('y', -1))   # -1: a note on the whole map
+        a = ms.annotate(m, o['view'], x if x >= 0 else None, y if y >= 0 else None, o['text'], kind, 'user',
+                        region=o.get('region'))
+        return 'note #%d on %03d (%s)' % (a['id'], m, kind)
+    elif o['type'] == 'open':
+        ctx['want'] = int(o['want'])
+        return 'map %03d asked for' % ctx['want']
+    elif o['type'] == 'refresh':               # the Cartes page's "Recevoir du PC": everything again
+        ctx['want'], ctx['refresh'] = m, True
+        return 'map %03d re-sent whole' % m
+    elif o['type'] == 'decision':
+        ms.set_state(m, o['key'], o['state'], 'user')
+        return '%s %s on %03d' % (o['key'], o['state'], m)
+    elif o['type'] == 'look':                   # the Look page and the d-pad: one knob step
+        import look
+        look.step(m, o['what'], 'user')
+        return 'look %s on %03d' % (o['what'], m)
+    elif o['type'] == 'lookset':                # the Look page's state, once a minute when it changed
+        import look
+        return 'look snapshot on %03d%s' % (m, '' if look.snapshot(m, o['value'], int(o.get('taps') or 0), 'user')
+                                            else ' (unchanged)')
+    elif o['type'] == 'duel':                   # a blind duel's vote ('3:L': round 3, the top screen)
+        import duel
+        draw, _, v = o['vote'].rpartition('/')   # 'ID/3:L': the draw it was cast in
+        draw = int(draw) if draw else None
+        if v == 'start':                         # 'start': a new duel; 'undo': the last vote back
+            duel.start(m, author='user')
+        elif v == 'undo':
+            duel.undo(m, draw)
+        else:
+            at, choice = v.split(':')
+            duel.vote(m, choice, int(at), 'user', draw)
+        return 'duel vote %s on %03d' % (o['vote'], m)
+    elif o['type'] in ('undo', 'redo'):
+        getattr(ms, o['type'])(m, 'user')
+        return '%s on %03d' % (o['type'], m)
+    elif o['type'] == 'trial':                  # Rip + test: ~20 s, the console's spinner turns;
+        import threading, trial                 # in the background (2026-12-18: run here it held
+        def run(m=m):                           # the sync behind trial.LOCK -- a preview's route
+            with trial.LOCK:                    # rebuilt meanwhile, minutes -- and the Look page's
+                trial.trial(m, 'user')          # taps waited, the console reverting them)
+        threading.Thread(target=run, daemon=True).start()
+        return 'trial on %03d started' % m
+    elif o['type'] in ('ship', 'unship'):       # Livrer: the map into its chapter's package, in
+        import ship, threading, trial           # the background (make packages: minutes); the
+        def run(m=m, what=o['type']):           # console follows rec['ship'] (ship.txt)
+            with trial.LOCK:
+                (ship.ship if what == 'ship' else ship.unship)(m, 'user')
+        threading.Thread(target=run, daemon=True).start()
+        return '%s on %03d started' % (o['type'], m)
+    elif o['type'] == 'water':                  # the Look page's water setting: 'dark/rapid'
+        tone, w = o['value'].split('/')
+        ms.decide(m, 'water', w, 'user')
+        if tone in ms.DECISIONS['water_tone']:   # an older app's baked bottoms (galets, sable...,
+            ms.decide(m, 'water_tone', tone, 'user')   # retired 2026-12-18): the tone is dropped,
+        return 'water %s on %03d' % (o['value'], m)   # not left to fail every round
+    elif o['type'] == 'ask':                    # "Claude ▶": a request to the open session
+        ms.ask(m, o['what'], o.get('note') or None, 'user')
+        return 'ask %s on %03d' % (o['what'], m)
+    elif o['type'] == 'fx':                     # the Effets page's choice
+        keys = fx_apply(m, o.get('water', ''), o.get('weather', ''))
+        return 'fx %s on %03d' % (','.join(keys) or 'unchanged', m)
+    elif o['type'] == 'fxpick':                 # one of Claude's sets, whole
+        import effects as fx
+        fx.pick(m, int(o['i']), 'user')
+        return 'fx set %s on %03d' % (o['i'], m)
+    elif o['type'] == 'fxdraw':                 # the random draws: what weather|design, scroll ''|ok|degraded
+        import effects as fx
+        r = fx.redraw(m, o.get('what', 'design'), o.get('scroll') or None, None, o.get('moment') or None)
+        return 'fx draw %s (%s) on %03d' % (o.get('what'), r['weather'], m)
+    elif o['type'] == 'fxprev':                 # the choice stacked on the real map (fxprev.py)
+        fxprev_ask(host, token, m, int(o.get('rot') or o.get('text') or 0), o.get('water', ''), o.get('weather', ''))   # (st_out: rot as its text)
+        return 'fx preview asked on %03d' % m
+    elif o['type'] == 'views':                  # Décis.' kept views: '2,3' (user 2026-12-10)
+        keep = sorted({int(x) for x in o['value'].split(',')})
+        ms.decide(m, 'orientations', keep, 'user', note='3DS : vues gardées %s' % ', '.join(map(str, keep)))
+        return 'views %s on %03d' % (o['value'], m)
+    elif o['type'] == 'progress':
+        catalog.set_progress(m, o['state'], 'user', 'depuis la 3DS')
+        return 'state %s on %03d' % (o['state'], m)
+    else:
+        raise ValueError('unknown type %r' % o['type'])
+
+
 def pull(host=None):
     """Apply and delete every file the console wrote in studio/out/."""
     import ledger
     ledger.VIA.set('3ds')                 # the decision ledger's `via`
-    import catalog
     host, token = target(host)
-    st, body = req(host, token, 'GET', '/fs/studio/out')
-    if st != 200:                                      # no studio/out/ yet: nothing written
-        return dict(applied=0, done=[], errors=[], want=None)
-    done, errors, want, refresh = [], [], None, False
-    for e in sorted(json.loads(body).get('entries', []), key=lambda e: e['name']):
-        if e.get('dir'):
-            continue
-        st, raw = req(host, token, 'GET', '/fs/studio/out/' + e['name'])
-        try:
-            o = json.loads(raw)
-            m = int(o['map'])
-            if o['type'] == 'note':
-                kind = o.get('kind') or 'fix'
-                if kind == 'fix':                      # "trop blanc" said on the console darkens at once
-                    kind = ms.note_kind(o['text'])
-                x, y = int(o.get('x', -1)), int(o.get('y', -1))   # -1: a note on the whole map
-                a = ms.annotate(m, o['view'], x if x >= 0 else None, y if y >= 0 else None, o['text'], kind, 'user',
-                                region=o.get('region'))
-                done.append('note #%d on %03d (%s)' % (a['id'], m, kind))
-            elif o['type'] == 'open':
-                want = int(o['want'])
-                done.append('map %03d asked for' % want)
-            elif o['type'] == 'refresh':               # the Cartes page's "Recevoir du PC": everything again
-                want, refresh = m, True
-                done.append('map %03d re-sent whole' % m)
-            elif o['type'] == 'decision':
-                ms.set_state(m, o['key'], o['state'], 'user')
-                done.append('%s %s on %03d' % (o['key'], o['state'], m))
-            elif o['type'] == 'look':                   # the Look page and the d-pad: one knob step
-                import look
-                look.step(m, o['what'], 'user')
-                done.append('look %s on %03d' % (o['what'], m))
-            elif o['type'] == 'lookset':                # the Look page's state, once a minute when it changed
-                import look
-                done.append('look snapshot on %03d%s' % (m, '' if look.snapshot(m, o['value'], int(o.get('taps') or 0), 'user')
-                                                         else ' (unchanged)'))
-            elif o['type'] == 'duel':                   # a blind duel's vote ('3:L': round 3, the top screen)
-                import duel
-                draw, _, v = o['vote'].rpartition('/')   # 'ID/3:L': the draw it was cast in
-                draw = int(draw) if draw else None
-                if v == 'start':                         # 'start': a new duel; 'undo': the last vote back
-                    duel.start(m, author='user')
-                elif v == 'undo':
-                    duel.undo(m, draw)
-                else:
-                    at, choice = v.split(':')
-                    duel.vote(m, choice, int(at), 'user', draw)
-                done.append('duel vote %s on %03d' % (o['vote'], m))
-            elif o['type'] in ('undo', 'redo'):
-                getattr(ms, o['type'])(m, 'user')
-                done.append('%s on %03d' % (o['type'], m))
-            elif o['type'] == 'trial':                  # Rip + test: ~20 s, the console's spinner turns;
-                import threading, trial                 # in the background (2026-12-18: run here it held
-                def run(m=m):                           # the sync behind trial.LOCK -- a preview's route
-                    with trial.LOCK:                    # rebuilt meanwhile, minutes -- and the Look page's
-                        trial.trial(m, 'user')          # taps waited, the console reverting them)
-                threading.Thread(target=run, daemon=True).start()
-                done.append('trial on %03d started' % m)
-            elif o['type'] in ('ship', 'unship'):       # Livrer: the map into its chapter's package, in
-                import ship, threading, trial           # the background (make packages: minutes); the
-                def run(m=m, what=o['type']):           # console follows rec['ship'] (ship.txt)
-                    with trial.LOCK:
-                        (ship.ship if what == 'ship' else ship.unship)(m, 'user')
-                threading.Thread(target=run, daemon=True).start()
-                done.append('%s on %03d started' % (o['type'], m))
-            elif o['type'] == 'water':                  # the Look page's water setting: 'dark/rapid'
-                tone, w = o['value'].split('/')
-                ms.decide(m, 'water', w, 'user')
-                if tone in ms.DECISIONS['water_tone']:   # an older app's baked bottoms (galets, sable...,
-                    ms.decide(m, 'water_tone', tone, 'user')   # retired 2026-12-18): the tone is dropped,
-                done.append('water %s on %03d' % (o['value'], m))   # not left to fail every round
-            elif o['type'] == 'ask':                    # "Claude ▶": a request to the open session
-                ms.ask(m, o['what'], o.get('note') or None, 'user')
-                done.append('ask %s on %03d' % (o['what'], m))
-            elif o['type'] == 'fx':                     # the Effets page's choice
-                keys = fx_apply(m, o.get('water', ''), o.get('weather', ''))
-                done.append('fx %s on %03d' % (','.join(keys) or 'unchanged', m))
-            elif o['type'] == 'fxpick':                 # one of Claude's sets, whole
-                import effects as fx
-                fx.pick(m, int(o['i']), 'user')
-                done.append('fx set %s on %03d' % (o['i'], m))
-            elif o['type'] == 'fxdraw':                 # the random draws: what weather|design, scroll ''|ok|degraded
-                import effects as fx
-                r = fx.redraw(m, o.get('what', 'design'), o.get('scroll') or None, None, o.get('moment') or None)
-                done.append('fx draw %s (%s) on %03d' % (o.get('what'), r['weather'], m))
-            elif o['type'] == 'fxprev':                 # the choice stacked on the real map (fxprev.py)
-                fxprev_ask(host, token, m, int(o.get('rot') or o.get('text') or 0), o.get('water', ''), o.get('weather', ''))   # (st_out: rot as its text)
-                done.append('fx preview asked on %03d' % m)
-            elif o['type'] == 'views':                  # Décis.' kept views: '2,3' (user 2026-12-10)
-                keep = sorted({int(x) for x in o['value'].split(',')})
-                ms.decide(m, 'orientations', keep, 'user', note='3DS : vues gardées %s' % ', '.join(map(str, keep)))
-                done.append('views %s on %03d' % (o['value'], m))
-            elif o['type'] == 'progress':
-                catalog.set_progress(m, o['state'], 'user', 'depuis la 3DS')
-                done.append('state %s on %03d' % (o['state'], m))
-            else:
-                raise ValueError('unknown type %r' % o['type'])
-        except Exception as x:                         # kept on the console, said here
-            errors.append('%s: %s' % (e['name'], x))
-            continue
-        req(host, token, 'DELETE', '/fs/studio/out/' + e['name'])
+    ctx = dict(want=None, refresh=False)
+    done, errors = pull_outbox('studio', lambda o: _apply(o, host, token, ctx), host, token)
     if done:
         ms.event('pull-3ds', host=host, applied=done)
-    return dict(applied=len(done), done=done, errors=errors, want=want, refresh=refresh)
+    return dict(applied=len(done), done=done, errors=errors, want=ctx['want'], refresh=ctx['refresh'])
 
 
 def sync_once(host=None, follow=None):
@@ -672,30 +716,9 @@ FOLLOW = {}          # host -> the map the web client last showed on the console
 
 
 def sync(host=None, interval=2.0, log=print):
-    """The sync loop (`fft-studio sync`, `serve --3ds`): a console away or asleep is waited
-    for, never an error."""
-    host, _ = target(host)
-    down = False
-    while True:
-        try:
-            f = FOLLOW.get(host)
-            r = sync_once(host, f)
-            if FOLLOW.get(host) == f:                  # kept until a round succeeds, and a map
-                FOLLOW.pop(host, None)                 # asked for during the round is kept
-            if down:
-                log('3ds %s: back' % host)
-            down = False
-            if r['pulled']['applied'] or r['pushed']:
-                log('3ds %s: %s%s' % (host, ', '.join(r['pulled'].get('done', [])) or '-',
-                                      ' / pushed %03d: %s' % (r['pushed']['map'], ' '.join(r['pushed']['files']))
-                                      if r['pushed'] else ''))
-        except Exception as e:
-            if not down:
-                log('3ds %s: %s' % (host, e))
-            down = True
-            SENT.pop(host, None)                       # a console back from sleep gets everything
-            time.sleep(max(interval, 5.0))
-        time.sleep(interval)
+    """`fft-studio sync`: the one loop (sync3ds.py), the map Studio alone."""
+    import sync3ds
+    sync3ds.loop(host, interval, log, only=('maps',))
 
 
 def state(host=None, timeout=5):

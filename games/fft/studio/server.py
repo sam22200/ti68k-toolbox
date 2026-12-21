@@ -314,8 +314,9 @@ def lan_ip():
             return '127.0.0.1'
 
 
-def start(three_ds=False, host=None):
-    """What runs beside the web client: the renders warmed, the 3DS sync thread."""
+def start(three_ds=False, host=None, loop=True):
+    """What runs beside the web client: the renders warmed, the 3DS sync thread (loop=False:
+    the hub runs the Studios' one loop, sync3ds.py, and this only names the console)."""
     def warm():                     # the renders are cached; the first visit should not wait
         for m in ms.opened():
             for rot in range(4):
@@ -328,6 +329,8 @@ def start(three_ds=False, host=None):
     if three_ds:
         import tds
         SYNC['host'] = tds.target(host)[0]
+        if not loop:
+            return
         threading.Thread(target=tds.sync, args=(SYNC['host'],),
                          kwargs=dict(log=lambda t: print(t, flush=True)), daemon=True).start()
         print('fft-studio: 3DS sync with %s' % SYNC['host'], flush=True)
