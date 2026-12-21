@@ -324,6 +324,14 @@ def test_console_pull():
     assert D.load('E017')['verdict']['value'] == 'keep'
 
 
+def test_native_entry():
+    """A shipped native program is filmed off its `@N` entry and its ffpz program, not refused."""
+    import fxstudio as F
+    m = F.native_entry(0x02c)
+    assert m['prim'] == 126 and m['program'] == 'meteor' and m['once'] and m['ticks'] == 150, m
+    assert F.native_entry(0x010) is None
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):

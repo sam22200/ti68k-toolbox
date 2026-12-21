@@ -412,10 +412,10 @@ def _ti(r, log, args=None, pool=None, variant=None):
     import effect_review as R
     import swordart_gif as S
     eid, abil = r['effect'], r['ability']
-    if r['shipped'] and r['shipped']['kind'] != 'bank':
-        raise ValueError('livré en programme natif : le film 68000 vient avec E4')
     work = Path(tempfile.mkdtemp(prefix='fxstudio-'))
     try:
+        if r['shipped'] and r['shipped']['kind'] == 'native' and args is None:
+            return _ti_native(r, work)
         if args is not None:
             pool = json.loads(SHIPPED.read_text())['pools'].get(pool or 'fx', pool)   # a name or the numbers
         elif r['shipped']:
@@ -437,6 +437,36 @@ def _ti(r, log, args=None, pool=None, variant=None):
                                    peak=peak and [int(x) for x in peak], args=args, ti_window='ti_span')
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+def native_entry(abil):
+    """effects.json's entry of a shipped native program (Holy, Meteor, Holy Explosion):
+    the index's `@N`, the program file's stem in campaign/data (ffpz_<stem>.bin), its head,
+    ticks and `once` (the star of the index line); None for a bank."""
+    for e in json.loads(SHIPPED.read_text())['effects']:
+        if e.get("kind") == "native" and int(e["ability"], 0) == abil:
+            return dict(prim=int(e['entry'].lstrip('@')), program=e['program'].split('_', 1)[1],
+                        head=e['head'], ticks=e['ticks'], once=bool(e.get('once')), bytes=e.get('bytes', 0))
+    return None
+
+
+def _ti_native(r, work):
+    """A native program filmed as the chapter ships it: an `@N` index entry carrying its
+    program (effect_review.film's prim path), on the same carrier and board as a bank."""
+    import effect_review as R
+    import swordart_gif as S
+    n = native_entry(r['ability'])
+    if n is None:
+        raise ValueError('%s : programme natif absent de effects.json' % r['id'])
+    sys.path.insert(0, str(R.CAMPAIGN))
+    import check_core_boundaries
+    check_core_boundaries.descriptor13 = S.duel_board
+    binary = R.build_carrier(r['ability'], work)
+    ti, peak = R.film(binary, work, 'cmp', r['effect'], r['ability'], min(n['head'], R.CAM_REACH), None, n['once'],
+                      max(150, n['ticks'] + 60), prim=n['prim'], ticks=n['ticks'], shape_table=n['program'])
+    t0, t1 = R.ti_span(ti, n['ticks'])
+    return ti[t0:t1 + 1], dict(variant='livré (programme natif)', bytes=n['bytes'], images=0, ticks=n['ticks'],
+                               head=n['head'], peak=peak and [int(x) for x in peak], args=[], ti_window='ti_span')
 
 
 def film(key, rows=None, log=print):
