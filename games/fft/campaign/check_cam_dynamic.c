@@ -1,7 +1,9 @@
 // The dynamic camera (Settings, the default; 3DS report LDA_04): a player's action whose actor
 // is more than half hidden turns first to the view hiding it least, and the action waits for
 // the turn; every action is framed even when both units are on screen. "Camera: still" keeps
-// the former behaviour: no turn, no framing while both are seen.
+// the former behaviour: no turn, no framing while both are seen. An AI plan that only walks
+// (3DS report 33ec1740) turns before the walk to the view hiding the unit least on its tile;
+// "actions only" and "still" keep the view, and a plan that acts after its walk waits for it.
 #include <stdio.h>
 #include <stdlib.h>
 #include "../../../runtime/platform-sw/rt_sw.h"
@@ -55,6 +57,20 @@ static u16 act_from(u16 cell, u16 beside, u8 still, u8 *rot_after)
     while (st.mode == M_ACT && !st.act_t && n < 60) { step(0); n++; }
     *rot_after = st.rot;
     return n;
+}
+
+// An AI plan for the unit on turn: walk to cell, then ab (AI_NONE: nothing); ai_camera and the
+// first step of the plan, then the frames of a turn; returns the view the walk starts in
+static u8 ai_walk(u16 cell, AbId ab, u8 nomove, u8 still)
+{
+    u8 n = 0;
+    st.dbg = (u8)((st.dbg & ~CAM_NO_MOVE) | (nomove ? CAM_NO_MOVE : 0));
+    st.scenery = (u8)((st.scenery & ~SCENERY_CAM_STILL) | (still ? SCENERY_CAM_STILL : 0));
+    st.want = st.prot = st.ai_view = 0xFF; st.turn = 0;
+    st.acted = st.moved = 0; st.ai_ab = ab; st.ai_o = (u8)cell; st.ai_tgt = (u8)cell;
+    ai_camera(); ai_next();
+    while ((st.turn || st.want != 0xFF) && n++ < 3 * TURN_FRAMES) step(0);
+    return st.rot;
 }
 
 int main(void)
@@ -121,6 +137,23 @@ int main(void)
         press(K_RIGHT);
         if (getenv("SHOT")) sw_write_png(getenv("SHOT"), 2);
     }
+
+    // an AI plan that only walks, to a tile that hides its unit (3DS report 33ec1740)
+    sw_init(101);
+    cell = hidden_cell(st.act, &view, &beside);
+    rot0 = st.rot;
+    rot = ai_walk(cell, AI_NONE, 0, 0);
+    check("dynamic: an AI move alone walks", st.ai == AI_MOVE);
+    check("...in the view hiding its unit least, turned before the walk", rot == view && rot != rot0);
+    check("...the player's view kept for the player's turn", st.prot == rot0);
+    sw_init(101);
+    check("actions only: an AI move alone keeps the view", ai_walk(cell, AI_NONE, 1, 0) == rot0);
+    sw_init(101);
+    check("still: an AI move alone keeps the view", ai_walk(cell, AI_NONE, 0, 1) == rot0);
+    sw_init(101);
+    rot = ai_walk(cell, NO_ABIL, 0, 0);
+    check("an AI plan that acts after its walk turns after it, not before",
+          rot == rot0 && st.want == 0xFF && st.ai_view == view);
 
     printf("cam-dynamic failures %u checks %u\n", failures, checks);
     return failures != 0;
