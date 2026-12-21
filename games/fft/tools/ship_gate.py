@@ -236,7 +236,7 @@ def map_check(m):
     e = shipped()[m]
     fails = []
     for rot in e['keep']:
-        v = ms.decode_bank((CAMPAIGN / 'data/ff%sv%d.bin' % (e['prefix'], rot)).read_bytes())
+        v = ms.decode_bank((CAMPAIGN / ('data/ff%sv%d.bin' % (e['prefix'], rot))).read_bytes())
         print('map %d view %d: depth %d bytes (FFT_CORE_DEPTH_MAX %d)' % (m, rot, v['depth'], map_budget.DEPTH_MAX))
         if v['depth'] > map_budget.DEPTH_MAX:
             fails.append('view %d depth %d > %d' % (rot, v['depth'], map_budget.DEPTH_MAX))
