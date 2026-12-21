@@ -352,9 +352,9 @@ def test_list_groups():
     assert [r['group'] for r in rows] == [r['group'] for r in sorted(rows, key=ss.group_order)]
     assert g['ramza'] == g['delita'] == g['orlandu'] == 'M' and g['mina_m'] == 'J'
     assert sum(1 for r in rows if r['group'] == 'J') == 2 * len(ss.JOBS) - 2       # no male dancer / female bard
-    assert any(v == 'X' for v in g.values())
+    assert any(v == 'X' for v in g.values()) and g['cyoko'] == 'C'      # Chapter I's monsters first
     line = t.list_text(rows).decode().splitlines()[0].split('\t')
-    assert len(line) == 11 and line[9] == 'J' and line[10] == '1'
+    assert len(line) == 11 and line[9] == 'C' and line[10] in '01'
 
 
 
@@ -439,7 +439,7 @@ def test_look_ask():
 def test_every_monster_listed():
     # S14: the console lists every monster on the disc, the later chapters' too, by name
     import sprite_tds as t
-    mon = {c['key']: c for c in ss.catalogue() if c['group'] == 'X'}
+    mon = {c['key']: c for c in ss.catalogue() if c['group'] in 'CX'}
     assert {'yurei', 'uri', 'ki', 'behi', 'dora2', 'cyoko'} <= set(mon)
     assert set(mon) <= {c['key'] for c in t.characters()}
     assert mon['dora2']['label'] == 'Hydre' and mon['uri']['label'] == 'Uribo'
@@ -489,6 +489,50 @@ def test_portrait():
     finally:
         del os.environ['FFT_SPRITE_RECORDS']
         cp._approved.clear()
+
+
+
+def test_scene_people():
+    # Chapter I's people a scene draws whole from an EVTCHR bank on a borrowed body (user
+    # 2026-12-21: « il manque le père de Ramza »): their own person, their bank's colours,
+    # their scene poses only; a known person's such poses stay on its page
+    p = ss.person('balbanes')
+    assert p['name'] == 'Balbanes' and p['chapters'] == [1] and ss.group(p) == ('S', 'Balbanes')
+    ch = ss.character('balbanes')
+    assert ch['poses'] and all(q['pose'].startswith('E3:') and not q['err'] for q in ch['poses'])
+    assert not any(a['actions'] for a in ch['anims'])
+    i = p['canonical']
+    a = ss.ps1_rgba(i, ss.idle_pose(i))
+    assert a[..., 3].any() and ss.ti_frame(i, '9')[0] is None           # no battle frame
+    assert any(q['pose'].startswith('E25:') for q in ss.character('dycedarg')['poses'])
+    for k in ('soldat_moulin_1', 'soldat_moulin_2'):
+        assert ss.group(ss.person(k))[0] == 'S' and ss.character(k)['poses']
+    assert any(q['pose'].startswith('E26:') for q in ss.character('teta')['poses'])
+    # named people on a job's body, in their own palette (ENTD name_id and palette 3):
+    # Golagros also keeps his scene pose (bank 14, carrying Teta off)
+    assert ss.group(ss.person('miluda')) == ('B', 'Miluda') and ss.group(ss.person('gustav'))[0] == 'S'
+    g = ss.person('golagros')
+    assert ss.group(g) == ('B', 'Golagros') and any(q['pose'].startswith('E14:') for q in ss.character('golagros')['poses'])
+    kn = next(s for s in ss.sheets() if s['name'] == 'KNIGHT_W' and not s['same_as'] and not s.get('pal'))['id']
+    mi = ss.person('miluda')['canonical']
+    assert (ss.palette(mi, '9') != ss.palette(kn, '9')).any() and ss.ti_frame(mi, '9')[0] is not None
+    # its record names the bank, never the borrowed body: Alma's shipped look stays hers
+    ss.set_look('balbanes', dict(contrast=1), by='user')
+    assert ss.record('balbanes')['sheets'] == ['EVT3_0']
+    ss.set_look('miluda', dict(contrast=1), by='user')
+    assert ss.record('miluda')['sheets'] == ['KNIGHT_W@3']
+    os.environ['FFT_SPRITE_RECORDS'] = str(ss.RECORDS)
+    units._approved.clear()
+    try:
+        assert units.approved_look('ARUMA') is None and units.approved_look('KNIGHT_W') is None
+    finally:
+        del os.environ['FFT_SPRITE_RECORDS']
+        units._approved.clear()
+    # the web's list: the console's groups and names (Chapter I's monsters under « Monstres »)
+    cat = {c['key']: c for c in ss.catalogue()}
+    assert cat['cyoko']['label'] == 'Chocobo' and cat['cyoko']['group_name'] == 'Monstres du chapitre 1'
+    assert cat['dora2']['group_name'] == 'Monstres'
+    assert sorted(c['order'] for c in cat.values()) == list(range(len(cat)))
 
 
 if __name__ == '__main__':

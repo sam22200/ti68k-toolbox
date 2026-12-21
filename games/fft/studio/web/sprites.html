@@ -38,6 +38,7 @@ h2 { margin:0 0 4px; font-size:20px; } h3 { margin:0 0 6px; font-size:14px; colo
 .an .uses { color:var(--dim); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
 #grid { display:flex; flex-wrap:wrap; gap:8px; }
 .group { margin-top:12px; } .group > h3 { margin-bottom:6px; }
+#cat .grp { margin:10px 4px 4px; font-size:12px; color:var(--dim); text-transform:uppercase; letter-spacing:.04em; }
 .pose { width:154px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px; cursor:pointer; }
 .pose.sel { border-color:var(--acc); } .pose.cur { box-shadow:0 0 0 2px #e0c050; }
 .pose .pics { display:flex; gap:6px; align-items:flex-end; justify-content:center; height:84px; }
@@ -91,12 +92,15 @@ async function loadCat() {
 }
 function drawCat() {
   const k = $('#fkind').value, c = $('#fchap').value;
-  $('#cat').innerHTML = S.cat.filter(p => (k === 'all' || (k === 'named') === p.named) && (!c || p.chapters.includes(+c)))
-    .map(p => `<div class="ch ${p.key === S.key ? 'sel' : ''} ${p.opens ? '' : 'closed'}" data-k="${p.key}">
-      <img src="api/thumbs/${p.canonical}.png" loading="lazy">
-      <div><div class="n">${esc(p.name)}</div>
+  // by group in the console's order, each under its title, the names the console shows
+  const list = S.cat.filter(p => (k === 'all' || (k === 'named') === (p.group !== 'J')) && (!c || p.chapters.includes(+c)))
+    .sort((a, b) => a.order - b.order);
+  $('#cat').innerHTML = list.map((p, n) => (n && list[n - 1].group === p.group ? '' : `<h3 class="grp">${esc(p.group_name)}</h3>`) +
+    `<div class="ch ${p.key === S.key ? 'sel' : ''} ${p.opens ? '' : 'closed'}" data-k="${p.key}">
+      <img src="api/thumbs/${p.canonical}.png?v=2" loading="lazy">
+      <div><div class="n">${esc(p.label || p.name)}</div>
       <div class="m">ch. ${p.chapters.join(',') || '—'} · ${esc(p.file)}${p.costumes ? ' · ' + p.costumes + ' habit(s)' : ''}</div>
-      <div class="m">${p.kept ? `<span class="v-kept">${p.kept} gardées</span> ` : ''}${p.dropped ? `<span class="v-dropped">${p.dropped} abandonnées</span> ` : ''}${p.proposed ? p.proposed + ' proposées ' : ''}${p.notes ? '· ' + p.notes + ' note(s)' : ''}${p.opens ? '' : 'S2 : famille ' + esc(p.family)}</div></div></div>`).join('');
+      <div class="m">${p.kept ? `<span class="v-kept">${p.kept} gardées</span> ` : ''}${p.dropped ? `<span class="v-dropped">${p.dropped} abandonnées</span> ` : ''}${p.proposed ? p.proposed + ' proposées ' : ''}${p.notes ? '· ' + p.notes + ' note(s)' : ''}${p.opens ? '' : 'bientôt : corps ' + esc(p.family) + ' (S2)'}</div></div></div>`).join('');
   document.querySelectorAll('.ch').forEach(e => e.onclick = () => open(e.dataset.k));
 }
 $('#fkind').onchange = drawCat; $('#fchap').onchange = drawCat;
@@ -104,13 +108,14 @@ $('#fkind').onchange = drawCat; $('#fchap').onchange = drawCat;
 async function undoCh(which) { await api(`api/characters/${S.key}/${which}`, {}); open(S.key, true); }
 async function open(key, keepAnim) {
   const p = S.cat.find(x => x.key === key);
-  if (p && !p.opens) { $('#main').innerHTML = `<h2>${esc(p.name)}</h2><p class="dim">Famille ${esc(p.family)} : s'ouvre au jalon S2 (le convertisseur TI actuel est réservé aux humains).</p>`; S.key = key; drawCat(); return; }
+  if (p && !p.opens) { $('#main').innerHTML = `<h2>${esc(p.label || p.name)}</h2><p class="dim">Corps ${esc(p.family)} : s'ouvre au jalon S2 (le convertisseur TI actuel est réservé aux humains).</p>`; S.key = key; drawCat(); return; }
   if (S.key !== key) { S.anim = null; S.pose = null; }
   S.key = key; drawCat();
   if (!S.ch || S.ch.person.key !== key) $('#main').innerHTML = '<p class="dim">Chargement (décodage du disque, ~10 s la première fois)…</p>';
   try { S.ch = await api('api/characters/' + key); } catch (e) { $('#main').innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
   S.byPose = Object.fromEntries(S.ch.poses.map(q => [q.pose, q]));
   if (!S.anim || !S.ch.anims.find(a => a.key === S.anim)) S.anim = (S.ch.anims.find(a => a.key === '3') || S.ch.anims[0]).key;
+  if (!S.ch.anims.some(a => a.actions.length)) S.tab = 'scene';     // a scene's person: no battle action
   render();
 }
 
@@ -133,7 +138,7 @@ function render() {
   $('#main').innerHTML = `
   <div class="row" style="justify-content:space-between">
     <div><h2>${esc(P.name)}</h2>
-      <div class="dim">Corps canonique ${esc(ch.sheet.name)} (#${ch.sheet.id}, ${ch.sheet.shp}/${ch.sheet.seq}) · chapitres ${P.chapters.join(', ')}</div>
+      <div class="dim">${ch.sheet.evt ? `Personnage de scène : poses de la banque EVTCHR ${ch.sheet.evt[0]} (couleurs ${ch.sheet.evt[1]}), posées sur le corps de ${esc(ch.sheet.name)}` : `Corps canonique ${esc(ch.sheet.name)} (#${ch.sheet.id}, ${ch.sheet.shp}/${ch.sheet.seq})`} · chapitres ${P.chapters.join(', ')}</div>
       <div class="tabs" style="margin-top:6px"><button data-mode="poses" class="${S.mode === 'poses' ? 'on' : ''}">Poses et animations</button><button data-mode="look" class="${S.mode === 'look' ? 'on' : ''}">Look TI du personnage</button>
         <span class="small dim">look en vigueur : ${lookState()}</span>
         <button onclick="undoCh('undo')" ${ch.undo ? '' : 'disabled'} title="Annule le dernier changement (verdict, décalage, animation, look)">↶ ${ch.undo}</button><button onclick="undoCh('redo')" ${ch.redo ? '' : 'disabled'} title="Rétablit le changement annulé">↷ ${ch.redo}</button></div>

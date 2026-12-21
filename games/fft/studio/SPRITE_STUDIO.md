@@ -347,6 +347,23 @@ stays reproducible by `make from-iso` + golden.
     sixteen ordinary families (sheets 134-149, DORA2 the Hydra) and the special ones
     (Byblos, the Lucavi, Reis's dragon…), each under its name. Those on their own SHP
     (MON, CYOKO) stay listed « bientôt »: they open with the FMB1 converter (plan S2).
+    The web list shows the console's groups, titles and French names, and every monster's
+    PS1 picture (user 2026-12-21: « pourquoi t'as pas listé les monstres »).
+  - Scene people (user 2026-12-21: « il manque le père de Ramza »): a person a scene draws
+    whole from an EVTCHR bank on a borrowed body has no sheet; `EVENT_PERSONS` gives each a
+    virtual sheet (`EVT_SHEET` + n) in its bank's CLUT, scene poses only, its record naming
+    the bank (`EVT3_0`), never the body. Chapter I: Balbanes (bank 3 on Alma's body, 00D),
+    Wiegraf's two unnamed men at the windmill (bank 26 CLUTs 2-3 on a monk's, 045).
+    `EVENT_POSES` keeps a known person's such poses on its page: Dycedarg wounded in bed
+    (bank 25, 037), Golagros carrying Teta off (bank 14, 035), Teta held at the windmill
+    (bank 26 CLUT 4).
+  - Named people on a job's body in a palette of their own (user 2026-12-21: « Oui, tous »):
+    `PALETTE_PERSONS`, read on the ENTD (name_id 0x02, palette 0x17): Gustav (KNIGHT_M 3,
+    18A, scenes only), Miluda (KNIGHT_W 3) and Golagros (KNIGHT_M 3) in battle. Each is a
+    virtual sheet (`PAL_SHEET` + n), the job's frames in that palette as palette 0; its record
+    names `KNIGHT_W@3`, so the job's shipped look is untouched.
+  - Monsters Chapter I's census meets head the list in their own titled group « Monstres du
+    chapitre 1 » (group C, web and 3DS); the others stay under « Monstres » (X).
   - S5: ZR on the look page shows, at the top, the character under the look tried beside the
     characters already in the game (`units.CHARS`, each under its look in force), the same
     three poses (`ref.txt`, `ref.spp`).
