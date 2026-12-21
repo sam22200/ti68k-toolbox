@@ -5219,7 +5219,9 @@ static u8 hit_flash(u8 i)
     }
 #endif
     if (st.mode != M_ACT || i != st.tgt || !st.hit || st.abil == ABIL_DEFEND || !effect_damage(act_kind())
-        || t >= FLASH_FRAMES) return 0;
+        || t >= (st.crit ? CRIT_FLASH_FRAMES : FLASH_FRAMES)) return 0;
+    // a critical (3DS 4bc6af57) flashes twice as long and inverts: white, then black (3)
+    if (st.crit) return t < 2 || t >= CRIT_FLASH_FRAMES - 2 ? 1 : ((t + 2) >> 2) & 1 ? 2 : 3;
     return t < 2 || t >= 10 ? 1 : 2;
 }
 
@@ -6018,7 +6020,7 @@ static void draw_unit_markers(s16 sx, s16 sy, u8 i)
 
 // The full compositor of a frame's first n rows, shared by the wading and the uncached
 // units: cover c's rows r0..r1 hide the body (its pixels opaque white below the feet, not
-// terrain); a flash lays the inner body white (1) or clears it (2) above the feet; `plain`
+// terrain); a flash lays the inner body light (1), white (2) or black (3) above the feet; `plain`
 // keeps the inner body as the mask, no outline while someone else is the victim.
 static void __attribute__((noinline)) unit_rows(const u8 *g, const Cover *c, u8 flash, u8 plain,
     u8 n, u8 r0, u8 r1, u16 *ml, u16 *md, u16 *mk)
@@ -6029,8 +6031,8 @@ static void __attribute__((noinline)) unit_rows(const u8 *g, const Cover *c, u8 
         u16 k = c && r >= r0 && r <= r1 ? c->cm[r] & g3 : 0;
         u16 in = flash && r < UNIT_FOOT - 1 ? g3 : 0;
         mk[r] = (plain ? (u16)~g3 : RD16(g, 2 * UNIT_SH + r)) | (r >= UNIT_FOOT ? k : 0);
-        ml[r] = ((RD16(g, r) & ~in) | (flash == 1 ? in : 0)) & ~k;
-        md[r] = RD16(g, UNIT_SH + r) & ~(in | k);
+        ml[r] = ((RD16(g, r) & ~in) | (flash & 1 ? in : 0)) & ~k;
+        md[r] = ((RD16(g, UNIT_SH + r) & ~in) | (flash == 3 ? in : 0)) & ~k;
     }
 }
 

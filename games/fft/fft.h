@@ -395,6 +395,7 @@ extern const Tile *map_tiles;           // read from ffti (fft.c)
 #define ACT_HIT 16
 #define HIT_FRAMES 24
 #define FLASH_FRAMES 12                 // light 2, white 8, light 2, then normal
+#define CRIT_FLASH_FRAMES 24            // a critical: light 2, white and black by 4 for 20, light 2
 #define FX_PAIN_FLASH 10                // the same flash on the wash's clock (fx_play.inc)
 #define BLADE_END (ACT_HIT + 3)         // blade stays through the impact, then put away
 #define NUM_RISE 8

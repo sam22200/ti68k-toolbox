@@ -46,16 +46,31 @@ static void make_number(u8 k, const char *s)
 }
 
 #if MOD_CORE || MOD_PART(MOD_AREA_UI)
+// slot k's glyph centred on x; `inv` draws it as a word (white in a black rim)
+static void number_blit(u8 k, u8 inv, s16 x, s16 y)
+{
+    RtSprite sp;
+    u32 body[7];
+    sp.w = 32; sp.h = 7; sp.mask = W->num[k][1];
+    // `num[k][1]` is the negated dilated glyph, so `~mask & ~g` is the halo alone --
+    // white digits inside a black rim, and the same blit.
+    if (inv) {
+        u8 r;
+        for (r = 0; r < 7; r++) body[r] = ~W->num[k][1][r] & ~W->num[k][0][r];
+        sp.light = sp.dark = body;
+    } else sp.light = sp.dark = W->num[k][0];
+    draw_sprite(x - ((W->num_w[k] + 2) >> 1), y, &sp);
+}
+
 // the target's from ACT_HIT (HP lost or healed, the status removed, Miss), then the EXP its
 // user earned from ACT_HIT + GAIN_T ("LvUp" for a level up) and its JP from ACT_HIT + JP_T
 // above the user
 static void number_single(void)
 {
-    u8 t = (u8)(st.act_t - ACT_HIT), k = 0;
+    u8 t = (u8)(st.act_t - ACT_HIT), k = 0, ready = W->num_ok;
     Feet f;
-    RtSprite sp;
     char s[8];
-    u32 body[7];
+    s16 x, y;
     if (st.gain && t >= JP_T) { k = 2; t -= JP_T; }
     else if (st.gain && t >= GAIN_T) { k = 1; t -= GAIN_T; }
     if (t >= (k ? GAIN_N : NUM_T)) return;
@@ -102,22 +117,22 @@ static void number_single(void)
         W->num_ok |= (u8)(1 << k);
     }
     if (k) t <<= 1;                         // reward rise follows the doubled display pace
-    sp.w = 32; sp.h = 7; sp.mask = W->num[k][1];
+    x = f.x - st.camx; y = f.y - st.camy - UNIT_FOOT - 6 - (t < NUM_RISE ? t : NUM_RISE);
     // The target's own number reads inverted when it is about MP (the EXP and JP
-    // slots never are). `num[k][1]` is the negated dilated glyph, so `~mask & ~g`
-    // is the halo alone -- white digits inside a black rim, and the same blit.
+    // slots never are).
     {
         u8 kd = k ? (u8)0xff : act_kind();
         /* k is the reward slot: EXP and JP are amounts and never invert. A miss
            prints "Miss" whatever the kind says, so it is tested on its own. */
-        u8 inv = (u8)(!k && (!st.hit || NUM_IS_WORD(kd)));
-        if (inv) {
-            u8 r;
-            for (r = 0; r < 7; r++) body[r] = ~W->num[k][1][r] & ~W->num[k][0][r];
-            sp.light = sp.dark = body;
-        } else sp.light = sp.dark = W->num[k][0];
+        number_blit(k, (u8)(!k && (!st.hit || NUM_IS_WORD(kd))), x, y);
     }
-    draw_sprite(f.x - st.camx - ((W->num_w[k] + 2) >> 1), f.y - st.camy - UNIT_FOOT - 6 - (t < NUM_RISE ? t : NUM_RISE), &sp);
+    // A critical (3DS 4bc6af57) says so on a second line, a word. Its glyph borrows the
+    // EXP slot, free until GAIN_T (after NUM_T), rastered the frame after the number
+    // (one AMS text a frame); bit 3 marks it, and the EXP finds its own bit 1 clear.
+    if (!k && st.crit && st.hit) {
+        if (W->num_ok & 8) number_blit(1, 1, x, y + 8);
+        else if (ready & 1) { make_number(1, "Critical"); W->num_ok |= 8; }
+    }
 }
 
 #ifdef FFT_CHAPTER

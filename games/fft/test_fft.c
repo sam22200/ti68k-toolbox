@@ -1234,6 +1234,20 @@ static void test_blows(void)
         else if (!(mask & bit) && normal[y][x] == C_BLACK) { CHECKV(light[y][x], C_BLACK); CHECKV(white, C_BLACK); edges++; }
     }
     CHECK(lit >= 20 && edges >= 10);
+    // A critical (3DS 4bc6af57) flashes past the plain 12 frames and inverts: black at +14,
+    // white again at +18 (no recoil left by then), the contour kept.
+    st.crit = 1;
+    for (k = 0; k < 2; k++) {
+        u16 inv = 0;
+        st.act_t = ACT_HIT + (k ? 18 : 14);
+        game_render();
+        for (y = 2; y < UNIT_FOOT - 1; y++) for (x = 0; x < 16; x++) {
+            u16 bit = (u16)(0x8000 >> x), in = (u16)(data[2 * (3 * UNIT_SH + y)] << 8 | data[2 * (3 * UNIT_SH + y) + 1]);
+            if (in & bit) { CHECKV(sw_level(sx - 8 + x, sy - UNIT_FOOT + y), k ? C_WHITE : C_BLACK); inv++; }
+        }
+        CHECK(inv >= 20);
+    }
+    st.crit = 0;
     CHECKV(st.unit[1].x, before.unit[1].x); CHECKV(st.unit[1].z, before.unit[1].z); CHECKV(st.unit[1].hp, before.unit[1].hp);
     // Misses, healing and Defend keep the normal idle sprite, even during the flash window.
     st.mode = M_BROWSE;
