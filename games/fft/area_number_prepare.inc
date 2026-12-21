@@ -1,3 +1,4 @@
+#include "status_row.h"
 // One cache miss per wind-up update. Actor/target state and battle RNG are read only.
 static u8 area_number_prepare(void)
 {
@@ -27,10 +28,23 @@ static u8 area_number_prepare(void)
         return 0;
     }
     if(!q->oil_ready){
+        const char *word=RT_NULL;q->oil_status=0;
         for(i=0;i<NUNIT;i++)if((W->cast.mask&((u16)1<<i))&&W->cast.victim[i].hit&&
            (W->cast.victim[i].effect&EFFECT_OIL))break;
-        if(i<NUNIT){
-            make_number(0,"Oil-");q->oil_width=W->num_w[0];
+        if(i<NUNIT)word="Oil-";
+        else{                            // a damaging area's added status: its name too, as FFT
+            for(i=0;i<NUNIT;i++){
+                const CastVictim *v=&W->cast.victim[i];u8 kind=v->effect&EFFECT_KIND_MASK;
+                if((W->cast.mask&((u16)1<<i))&&v->hit&&(v->effect&EFFECT_STATUS)&&kind!=AB_STATUS&&kind!=AB_NULL)break;
+            }
+            if(i<NUNIT&&W->cast.ability<NABIL){
+                const u8 *row=ability_status_row(W->cast.ability);u8 b,bit;
+                for(b=0;b<5&&!row[b+1];b++){}
+                if(b<5){for(bit=128;!(row[b+1]&bit);bit>>=1){}q->oil_status=(u16)b<<8|bit;word=status_label(q->oil_status);}
+            }
+        }
+        if(word){
+            make_number(0,word);q->oil_width=W->num_w[0];
             for(r=0;r<7;r++)q->oil[r]=W->num[0][0][r];
             W->num_ok&=6;
         }

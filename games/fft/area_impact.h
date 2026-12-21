@@ -6,6 +6,9 @@ typedef struct {
     u8 width[FFT_CORE_UNIT_MAX],oil_width;
     u16 centre;                       // MAP_N means absent; tile255 remains valid
     u8 next,oil_ready;
+    // THE SECOND LINE'S WORD: "Oil-" (0), or the status a damaging area adds on a hit, packed
+    // byte << 8 | bit as status_label reads it (3DS ac47a470: Stasis Sword's "Stop" was missing).
+    u16 oil_status;
     // WHICH VICTIM THE PRESENTATION IS ON, plus one; zero when every number
     // rises together as it always did. The effect layer walks an area cast's
     // victims one at a time (fx_play.inc) and `numbers.inc` has to follow -- but

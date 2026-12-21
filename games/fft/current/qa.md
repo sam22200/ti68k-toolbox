@@ -63,7 +63,10 @@ allows it; the player's Throw Stone now takes the same trace, 2026-12-20). Sessi
 source's Formation lists its twenty slots, the story guests last and never dismissed; ours now
 does, a guest showing its Status only (`manage-test`), and as himself since its 3DS KO on
 2026-12-21 (name, portrait and sprite: it had a generic's); the birds 62 / 62b cross the map, not
-the screen (3aa78d4f, `surface-fx-test`).
+the screen (3aa78d4f, `surface-fx-test`). Session SVP (2026-12-21): an AI area cast aimed at
+a free tile now shows the ability's name, its caster faces the centre, and a damaging area's
+added status shows its word under the number, as Oil does (Stasis Sword's Stop, ac47a470,
+`core-area-impact-check`).
 
 ## Open items
 

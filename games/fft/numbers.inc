@@ -162,7 +162,12 @@ static void numbers_draw(void)
                 area_number_glyph(q->glyph[i],q->width[i],x,y,
                                   (u8)(!cv->hit||NUM_IS_WORD(ck)));
             }
-            if(q->oil_ready&&W->cast.victim[i].hit&&(W->cast.victim[i].effect&EFFECT_OIL))
+            // the second line: Oil, or the added status once it holds (none on the KO'd or
+            // the immune: the commit set nothing)
+            if(q->oil_ready&&W->cast.victim[i].hit&&(q->oil_status
+                ?(W->cast.victim[i].effect&EFFECT_STATUS)&&(W->cast.victim[i].effect&EFFECT_KIND_MASK)!=AB_STATUS
+                 &&(core_status_current(&st.unit[i].statuses,(u8)(q->oil_status>>8))&(u8)q->oil_status)
+                :(W->cast.victim[i].effect&EFFECT_OIL)))
                 area_number_glyph(q->oil,q->oil_width,x,y+8,0);
         }
         return;
