@@ -938,7 +938,9 @@ def scene_picture(sid, rot=None, trim='record', canvas=None):
         trim = value(sid, 'trim')
     key = (m, rot, json.dumps(trim, sort_keys=True), canvas)
     with _render:
-        if key not in _renders:
+        if key in _renders:
+            _renders[key] = _renders.pop(key)          # the last used kept longest (the crop page's)
+        else:
             while len(_renders) >= 4:
                 _renders.pop(next(iter(_renders)))
             disc, files = extract.disc_files(disc_path())

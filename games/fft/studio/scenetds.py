@@ -33,12 +33,23 @@ picture), S.crop.fxa (the TI window) and S.crop.txt:
   I  a line of words: the actors, what the default crop measured, what it proposed
   E  why the crop was refused
 "type": "set" records the trim and the frame together, the user's.
+Prerendered (the user, 2026-12-21: the waits and the HTTP exchanges, not the rendering, were
+most of the 0.2-4.4 s): "type": "warm", sent when a scene's page opens, renders its crop
+before the « Recadrage » page asks; while that page is open (HOT) the loop turns this Studio
+every 0.25 s, and a thread renders the neighbours of the crop shown (each setting one step
+either way, as the console would ask them) into PREVIEWS, so most steps are answered without
+rendering. A burst honours its last request only: the console asks 0.25 s after the last
+press, its requests are named *-crop.json and the older ones of a scene are deleted unread;
+an answer is three PUTs (the pictures only when they changed, S.crop.txt last), no index.
 sync(): pull, and push what changed, every few seconds: the web client and the console read
 the same records (manifest/scenes/S.json).
 """
 import hashlib
 import importlib.util
 import json
+import threading
+import time
+from collections import OrderedDict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -225,6 +236,14 @@ def push(sids=None, host=None, log=print):
 
 
 CROPS = []                        # the previews the console asked for during a pull
+WARM = []                         # the scenes whose page opened during a pull
+PREVIEWS = OrderedDict()          # (scene, trim, frame) -> V fields, I lines, fxc, fxa: the last 64
+_LOCK = threading.Lock()          # PREVIEWS and SHOWN, between the loop and the prerendering thread
+_ANSWERED = {}                    # (host, file) -> sha of what the console holds
+_ASKED = threading.Event()        # a request being answered: the thread waits before its next render
+SHOWN = {}                        # 'at': (scene, trim, frame), the crop the console shows
+HOT = [0.0]                       # until when a « Recadrage » page counts as open
+STEPS = ((0, 1, 1), (0, 8, 1), (0, 8, 1), (0, 40, 1), (0, 160, 8), (0, 400, 4))   # studio_scn.inc's
 
 
 def _crop():
@@ -243,22 +262,139 @@ def crop_of(sid, o):
     return trim, sc._valid('frame', dict(x=o['x'], y=o['y'], w=o.get('w', 160)))
 
 
-def crop_files(sid, seq, o):
-    """S.crop.fxc, S.crop.fxa and S.crop.txt: the preview of the crop the console asked for."""
-    import fxstudio
-    import fxtiles
-    try:
-        trim, frame = crop_of(sid, o)
-        p = _crop().preview(sid, trim, frame)
-    except (ValueError, KeyError, TypeError) as x:
-        return {sid + '.crop.txt': ('V\t%d\nE\t%s\n' % (seq, _flat(x))).encode('utf-8')}
+def _values(trim, frame):
+    """The console's six settings for a crop: cut, walls left, right, hmax (0: none), x, y."""
     w = trim['walls'] if trim else [0, 0]
     w = w if isinstance(w, list) else [w, w]
-    rows = ['V\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d' % (seq, 1 if trim else 0, w[0], w[1], (trim or {}).get('hmax') or 0,
-                                                    frame['x'], frame['y'], frame['w'])]
-    rows += ['I\t' + _flat(t) for t in p['info']]
-    return {sid + '.crop.fxc': fxstudio.fxc([p['ps1']], 1000), sid + '.crop.fxa': fxtiles.encode([p['ti']], 1000, at=(0, 0)),
-            sid + '.crop.txt': ('\n'.join(rows) + '\n').encode('utf-8')}
+    return [1 if trim else 0, w[0], w[1], (trim or {}).get('hmax') or 0, frame['x'], frame['y']]
+
+
+def _preview(sid, trim, frame):
+    """A crop's preview, rendered once: (V fields after seq, I lines, fxc, fxa)."""
+    import fxstudio
+    import fxtiles
+    key = (sid, json.dumps(trim, sort_keys=True), json.dumps(frame, sort_keys=True))
+    with _LOCK:
+        if key in PREVIEWS:
+            PREVIEWS.move_to_end(key)
+            return PREVIEWS[key]
+    p = _crop().preview(sid, trim, frame)
+    v = ('\t'.join(str(v) for v in _values(trim, frame) + [frame['w']]), ['I\t' + _flat(t) for t in p['info']],
+         fxstudio.fxc([p['ps1']], 1000), fxtiles.encode([p['ti']], 1000, at=(0, 0)))
+    with _LOCK:
+        PREVIEWS[key] = v
+        while len(PREVIEWS) > 64:
+            PREVIEWS.popitem(last=False)
+    return v
+
+
+def crop_files(sid, seq, o):
+    """S.crop.fxc, S.crop.fxa and S.crop.txt: the preview of the crop the console asked for."""
+    try:
+        trim, frame = crop_of(sid, o)
+        v, info, fxc, fxa = _preview(sid, trim, frame)
+    except (ValueError, KeyError, TypeError) as x:
+        return {sid + '.crop.txt': ('V\t%d\nE\t%s\n' % (seq, _flat(x))).encode('utf-8')}
+    with _LOCK:
+        was = SHOWN.get('at')
+        if was and was[0] == sid:               # the step just taken: the same one next, likely
+            a, b = _values(*was[1:]), _values(trim, frame)
+            moved = [(k, 1 if b[k] > a[k] else -1) for k in range(6) if a[k] != b[k]]
+            SHOWN['step'] = moved[0] if len(moved) == 1 else None
+        SHOWN['at'] = (sid, trim, frame)
+    return {sid + '.crop.fxc': fxc, sid + '.crop.fxa': fxa,
+            sid + '.crop.txt': ('\n'.join(['V\t%d\t%s' % (seq, v)] + info) + '\n').encode('utf-8')}
+
+
+def neighbours(sid, trim, frame, step=None):
+    """The crops one console step away from this one, as the console would ask them: step
+    (k, ±1), the one just taken, again first, then the frame's (no new render), then the
+    walls, the height and the cut."""
+    v, out = _values(trim, frame), []
+    order = [(k, d) for k in (4, 5, 1, 2, 3, 0) for d in (1, -1)]
+    if step in order:
+        order.remove(step)
+        order.insert(0, step)
+    for k, d in order:
+        lo, hi, st = STEPS[k]
+        n = list(v)
+        n[k] = min(hi, max(lo, v[k] + d * st))
+        if n != v:
+            c = crop_of(sid, dict(cut=n[0], walls=n[1:3], hmax=n[3], x=n[4], y=n[5], w=frame['w']))
+            if c not in out and c != (trim, frame):
+                out.append(c)
+    return out
+
+
+def prerender(budget=0.8):
+    """Between requests, while a « Recadrage » page is open: render the crop shown and its
+    neighbours that are not ready, for about `budget` seconds. The number rendered."""
+    with _LOCK:
+        at, step = SHOWN.get('at'), SHOWN.get('step')
+    if not at or time.time() > HOT[0]:
+        return 0
+    sid, trim, frame = at
+    t0, n = time.time(), 0
+    for t, f in [(trim, frame)] + neighbours(sid, trim, frame, step):     # itself first (a warmed scene)
+        if (sid, json.dumps(t, sort_keys=True), json.dumps(f, sort_keys=True)) in PREVIEWS:
+            continue
+        while _ASKED.is_set():                 # the console's request first
+            time.sleep(0.02)
+        try:
+            _preview(sid, t, f)
+        except (ValueError, KeyError, TypeError):
+            continue
+        n += 1
+        if time.time() - t0 > budget or SHOWN.get('at') != at:
+            break
+    return n
+
+
+_WORKER = []
+
+
+def _prerendering():
+    """The thread: while a crop page is open, the neighbours of the crop shown, then a nap."""
+    while True:
+        try:
+            n = prerender()
+        except Exception:                       # a render that fails is the request's to say
+            n = 0
+        if not n:
+            time.sleep(0.1 if time.time() < HOT[0] else 1.0)
+
+
+def _start_prerendering():
+    if not _WORKER:
+        _WORKER.append(threading.Thread(target=_prerendering, name='scene-crop-prerender', daemon=True))
+        _WORKER[0].start()
+
+
+def _stale(names):
+    """A burst of crop requests: each scene's last one only (scn-ID-ms-n-crop.json)."""
+    last = {}
+    for n in names:
+        if n.endswith('-crop.json'):
+            last[n.split('-')[1]] = n
+    return {n for n in names if n.endswith('-crop.json') and last[n.split('-')[1]] != n}
+
+
+def answer(host, token, files):
+    """A preview into studio/scn: its pictures when the console does not hold them already,
+    S.crop.txt last (the console reads the pictures when it changes); no index."""
+    for name in sorted(files, key=lambda k: k.endswith('.txt')):
+        h = hashlib.sha256(files[name]).hexdigest()
+        if name.endswith('.txt') or _ANSWERED.get((host, name)) != h:
+            st, b = tds_req(host, token, 'PUT', '/fs/%s/%s' % (DIR[4:], name), files[name])
+            if st != 200:
+                _ANSWERED.pop((host, name), None)
+                raise RuntimeError('PUT %s: HTTP %d %s' % (name, st, b[:200]))
+            _ANSWERED[(host, name)] = h
+
+
+def tds_req(*a):
+    import tds
+    return tds.req(*a)
 
 
 def apply(o):
@@ -268,6 +404,9 @@ def apply(o):
     if o['type'] == 'crop':
         CROPS.append((sid, int(o.get('seq', 0)), o))
         return 'crop preview %s' % sid
+    if o['type'] == 'warm':                     # the scene's page opened: its crop rendered before it is asked
+        WARM.append(sid)
+        return 'crop warm %s' % sid
     if o['type'] == 'set':                      # the crop set on the console: trim and frame together
         trim, frame = crop_of(sid, o)
         sc.decide(sid, 'trim', trim, 'user', note='3DS : recadrage réglé sur la console')
@@ -310,19 +449,37 @@ def pull(host=None):
     host, token = tds.target(host)
     scenes = set()
 
+    answered = set()
+
     def one(o):
         r = apply(o)
         scenes.add('%03x' % int(o['scene'], 16))
+        if o['type'] == 'crop':                 # answered before its file is deleted
+            sid, seq, o = CROPS.pop()
+            _ASKED.set()
+            try:
+                answer(host, token, crop_files(sid, seq, o))
+            finally:
+                _ASKED.clear()
+            answered.add(sid)
         return r
-    del CROPS[:]
-    done, errors = tds.pull_outbox('studio', one, host, token, studio='scenes')
-    d, e = tds.pull_outbox(DIR[4:], one, host, token)          # an app before S5b
-    done += d; errors += e
-    last = {}
-    for sid, seq, o in CROPS:                   # the last request of each scene, answered now
-        last[sid] = (seq, o)
-    for sid, (seq, o) in last.items():
-        tds.push_index(DIR[4:], crop_files(sid, seq, o), host, token)
+    del CROPS[:], WARM[:]
+    hot = time.time() < HOT[0]
+    done, errors = tds.pull_outbox('studio', one, host, token, studio='scenes', stale=_stale)
+    if not hot:                                 # an app before S5b; not on the fast turns
+        d, e = tds.pull_outbox(DIR[4:], one, host, token)
+        done += d; errors += e
+    if answered or WARM:
+        HOT[0] = time.time() + 120
+        _start_prerendering()
+    for sid in WARM[-1:]:
+        if sid not in answered:
+            try:
+                at = (sid,) + crop_of(sid, {})
+                with _LOCK:
+                    SHOWN['at'] = at           # the thread renders it, then its neighbours
+            except (ValueError, KeyError, TypeError):
+                pass
     if done:
         sc.event('pull-3ds', host=host, applied=done)
     return dict(applied=len(done), done=done, errors=errors, scenes=sorted(scenes))
@@ -344,6 +501,9 @@ def sync_once(host=None, log=print):
     now = _records_stamp()
     pushed = None
     if STAMP.get(host) != now:
+        if host in STAMP:
+            with _LOCK:
+                PREVIEWS.clear()                 # their words name the crop in force
         pushed = push(host=host, log=log)
         STAMP[host] = now
     return dict(pulled=r, pushed=pushed)
