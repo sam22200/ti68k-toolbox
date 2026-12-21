@@ -391,6 +391,7 @@ fft-effects film E017              # both sides again (PS1 minutes, cached; TI ~
 fft-effects batch [E017 ...] [--force|--retry] [--workers 4]   # film every asset not yet filmed
 fft-effects groups [--refresh]     # the measured groups (decoded frames; first run ~17 min)
 fft-effects push-3ds [E017 ...]    # the list and the films to the console's SD
+fft-effects 3ds play id=E017 --shot DIR   # Claude drives the console's « Studio effets » (state, tap, key, verdict, note...)
 fft-effects notes | reply E025 1 "texte" | decide E025 share --share E023 --note "..."
 fft-effects variant E025 petit -- --scale 0.45    # recorded, exported, filmed on the TI side
 fft-effects coverage [--refresh]   # unplanned effects -> the planned banks that could play them
