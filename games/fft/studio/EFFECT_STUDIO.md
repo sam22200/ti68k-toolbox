@@ -308,6 +308,23 @@ its experience comes first. Order approved: 1+2, 6, 5, 3, 4; 7 planned after 5.
      top screen, the first entry then reads « Retenir la variante X »). The console gets
      ID.txt's line 17 (`name|light|bytes|fps;…`, the last four) and `ID~NAME.fxa`.
 
+## Layers, tone and kept images on the console (user 2026-12-21, order c, a, b)
+
+- **(c) Kept images** (built): the decision's « Images gardées… » shows the bank's images (6
+  a row, each the centre of the first filmed frame that draws it); A drops or keeps one, X
+  keeps all, Y « retenir ». The top screen replays the effect without the dropped ones as
+  the engine would (`(tick - 1) * kept / ticks`, the same duration), with the kept count,
+  fps, size and light at once. The size is an estimate (the film's ZX0 rate on the kept
+  raw bytes: ZX0 packs whole pool blocks, not images); « Retenir » sends the source indices
+  (`{"type": "frames"}`), `fxdecide.kept_variant` records `images-N` (the effect's own
+  arguments + `--frames`) and films it: the exact figures and light come back as a variant.
+  - `effect_export --frames 0,2,5-9` (the source images kept, before the pool's own
+    decimation, the pace kept) and `--sizes JSON` (each image's raw bytes and source
+    index, the archive): both neutral by default, the shipped banks unchanged (byte-equal).
+  - The carrier built with `-DCAP_FX_TRACE` prints `fxshow FRAME TICK IMAGE` a filmed
+    frame (test code only); `fxstudio._ti` keeps it as `EID/images.json`, the console's
+    `ID.img`. `fft-effects images [ID ...]` makes it for a film made before.
+
 ## How to run it
 
 ```sh

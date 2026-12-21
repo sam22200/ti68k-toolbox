@@ -369,6 +369,39 @@ def test_claude_variants():
         F.OUT, F._ti, F.catalogue = keep
 
 
+def test_kept_images():
+    """Point c: images.json becomes the console's ID.img; « Images gardées » makes a variant of
+    the effect's own export with --frames, filmed."""
+    import json
+    import tempfile
+    import fxdecide as D
+    import fxstudio as F
+    from PIL import Image
+    _sandbox()
+    k = dict(archive=2666, ticks=42, raw=[300, 320, 310], src=[0, 2, 4], image=[-1, 0, 0, 1, 2, -1],
+             wash=[0, 1, 2, 3, 4, 0], args=['--scale', '0.6'], pool='9512,3000', parts=[3], source=5)
+    lines = F.img_text(k).splitlines()
+    assert lines[0] == '2666 42 3 6' and lines[2] == '0 2 4' and lines[3] == '-1 0 0 1 2 -1', lines
+    seen = []
+
+    def fake_ti(r, log, args=None, pool=None, variant=None):
+        seen.append((args, pool))
+        return [Image.new('RGB', (160, 100), 'white')] * 2, dict(variant=variant, bytes=1000, images=2, ticks=42,
+                                                                  head=60, peak=None, args=args, kept=k)
+    keep = F.OUT, F._ti, F.catalogue
+    F.OUT = Path(tempfile.mkdtemp(prefix='fxkept-'))
+    F._ti, F.catalogue = fake_ti, lambda: [dict(id='E017', effect=17, ability=17)]
+    try:
+        F.film_dir('E017').mkdir(parents=True)
+        (F.film_dir('E017') / 'images.json').write_text(json.dumps(k))
+        assert D.kept_variant('E017', '0,4') == 'images-2'
+        assert seen == [(['--scale', '0.6', '--frames', '0,4'], '9512,3000')], seen
+        m = json.loads((D.variant_dir('E017', 'images-2') / 'meta.json').read_text())
+        assert 'kept' not in m and D.load('E017')['variants']['images-2']['by'] == 'user'
+    finally:
+        F.OUT, F._ti, F.catalogue = keep
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):

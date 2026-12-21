@@ -205,6 +205,7 @@ def film_variant(eid, name, rows=None, log=print):
     rows = rows or F.catalogue()
     r = next(x for x in rows if x['id'] == eid)
     ti, meta = F._ti(r, log, args=v['args'], pool=v['pool'], variant=name)
+    meta.pop('kept', None)
     shutil.rmtree(d, ignore_errors=True)
     (d / 'ti').mkdir(parents=True)
     for i, im in enumerate(ti):
@@ -269,6 +270,20 @@ def asks(pending=True):
     out = [(rec['id'], x) for rec in all_records().values() for x in rec.get('asks', [])
            if not pending or x['state'] == 'pending']
     return sorted(out, key=lambda r: r[1]['at'])
+
+
+def kept_variant(eid, frames, by='user', log=print):
+    """The console's « Images gardées »: a variant of the effect's own export (its arguments
+    and pool, from images.json) with `--frames` (the source images kept), recorded and filmed.
+    Returns its name."""
+    k = json.loads((F.film_dir(eid) / 'images.json').read_text())
+    keep = [int(v) for v in str(frames).split(',') if v.strip().isdigit()]
+    if not keep:
+        raise ValueError('%s : aucune image gardée' % eid)
+    name = 'images-%d' % len(keep)
+    add_variant(eid, name, list(k['args']) + ['--frames', ','.join(map(str, keep))], k['pool'], by=by)
+    film_variant(eid, name, log=log)
+    return name
 
 
 def claude_variants(eid, sets, workers=3, log=print):

@@ -127,6 +127,12 @@ def main():
                          " la meme chose -- --ram paie en images par seconde,\n"
                          " --speed ne paie qu'en duree. Plancher: un tick par\n"
                          " image, sous lequel des images ne seraient jamais vues.")
+    ap.add_argument('--frames', default=None, metavar='0,2,5-9',
+                    help="the source images kept (the Effects Studio's choice), before the"
+                         " pool's own decimation; the pace is kept. None: every image")
+    ap.add_argument('--sizes', type=Path, default=None, metavar='JSON',
+                    help="writes each shipped image's raw bytes and source index, the"
+                         " archive and raw totals (the Studio's console counts with them)")
     ap.add_argument('--map-centre', dest='centre', default=None)
     ap.add_argument('--out', type=Path, default=None)
     a = ap.parse_args()
@@ -238,6 +244,16 @@ def main():
     shown = build_out['shown']; boxes = build_out['boxes']; blobs = build_out['blobs']
     widest, tallest = build_out['widest'], build_out['tallest']
     source_n = len(shown)          # the pace is kept whatever is dropped below
+    origin = list(range(len(boxes)))  # each image's source index, for --sizes
+    if a.frames:                   # the user's choice of images, the pace untouched
+        pick = set()
+        for part in a.frames.split(','):
+            lo, _, hi = part.strip().partition('-')
+            if lo:
+                pick.update(range(int(lo), int(hi or lo) + 1))
+        origin = [i for i in origin if i in pick] or origin[:1]
+        boxes = [boxes[i] for i in origin]
+        blobs = [blobs[i] for i in origin]
     # THE PACE, in ticks. The engine shows image `(wash_t - 1) * frames / ticks`
     # (fx_play.inc), so this one number is the whole duration: halve it and the
     # same animation plays twice as fast, with every image still shown. Floor at
@@ -302,6 +318,7 @@ def main():
         parts = [c for c in cut if c]
         boxes = [boxes[i] for i in keep]
         blobs = [blobs[i] for i in keep]
+        origin = [origin[i] for i in keep]
         # re-index the parts against the kept list
         pos = {v: i for i, v in enumerate(keep)}
         parts = [[pos[v] for v in c] for c in parts]
@@ -389,6 +406,12 @@ def main():
         print('  brut %d octets, ZX0 %d (%.0f%%)'
               % (len(data), len(packed), 100.0 * len(packed) / max(1, len(data))))
 
+    if a.sizes:
+        import json
+        a.sizes.write_text(json.dumps(dict(
+            source=source_n, ticks=ticks, archive=len(data), packed=bool(pool and len(parts) >= 1),
+            images=[dict(src=k, raw=8 + len(b)) for k, b in zip(origin, blobs)],
+            parts=[len(c) for c in parts] if pool else [len(boxes)])))
     if a.out:
         # The bank ships UNPACKED and is blitted out of the archive: 16 KB of RAM
         # to unpack into do not exist (426 bytes free on a live battle, measured

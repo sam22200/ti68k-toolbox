@@ -34,6 +34,8 @@ def pull(host=None):
             if t == 'verdict':
                 D.decide(key, o['value'], 'user', o.get('variant') or None, share_with=o.get('share_with') or None)
                 done.append('%s %s' % (key, o['value']))
+            elif t == 'frames':                        # « Images gardées »: a variant filmed now
+                done.append('%s images : %s' % (key, D.kept_variant(key, o['value'])))
             elif t == 'ask':
                 done.append('%s demande #%d' % (key, D.ask(key, o.get('value') or 'variants')['id']))
             elif t == 'share':
