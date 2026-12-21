@@ -104,7 +104,34 @@ def main():
             sync3ds.ROUNDS = rounds
     finally:
         tds.req = real
-    print('sync3ds: one pusher, one outbox (a Studio each), one loop, a console away: OK')
+    todo_rows()
+    print('sync3ds: one pusher, one outbox (a Studio each), one loop, a console away, the hub\'s to-do: OK')
+
+
+def todo_rows():
+    """The hub's « À faire »: answered notes and proposals, never an undo step or an open note."""
+    import json, tempfile
+    from pathlib import Path
+    import todo
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d)
+        for sub in todo.DIRS.values():
+            (root / sub).mkdir(parents=True)
+        (root / 'manifest/maps/091.json').write_text(json.dumps(dict(
+            name='Thieves Fort', annotations=[dict(state='answered', at='2026-12-20T10:00'), dict(state='open', at='x')],
+            decisions=dict(look=dict(state='approved')), undo=[dict(look=dict(state='proposed'))])))
+        (root / 'manifest/maps/progress.json').write_text(json.dumps({'91': dict(state='proposed')}))
+        (root / 'manifest/maps/022.json').write_text(json.dumps(dict(name='Gariland', annotations=[], decisions={})))
+        (root / 'manifest/sprites/ramza.json').write_text(json.dumps(dict(
+            person='Ramza', notes=[], poses={'32': dict(verdict=dict(state='proposed', at='2026-12-20T12:00'))})))
+        (root / 'manifest/scenes/003.json').write_text(json.dumps(dict(
+            name='Orbonne', notes=[dict(state='answered', at='2026-12-19T09:00'), dict(state='answered', at='2026-12-19T08:00')],
+            decisions=dict(trim=dict(state='proposed', at='2026-12-19T07:00')))))
+        rows = todo.rows(root)
+        assert [(r['studio'], r['key']) for r in rows] == [('sprites', 'ramza'), ('maps', '091'), ('scenes', '003')], rows
+        assert rows[1]['label'] == 'Carte 091 Thieves Fort : 1 réponse de Claude', rows[1]
+        assert rows[2]['label'] == 'Scène 003 Orbonne : 2 réponses de Claude, 1 proposition', rows[2]
+        assert todo.text(root).decode().splitlines()[0] == 'sprites\tramza\tRamza : 1 proposition'
 
 
 if __name__ == '__main__':
