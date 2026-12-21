@@ -491,6 +491,37 @@ def test_portrait():
         cp._approved.clear()
 
 
+
+def test_scene_people():
+    # Chapter I's people a scene draws whole from an EVTCHR bank on a borrowed body (user
+    # 2026-12-21: « il manque le père de Ramza »): their own person, their bank's colours,
+    # their scene poses only; a known person's such poses stay on its page
+    p = ss.person('balbanes')
+    assert p['name'] == 'Balbanes' and p['chapters'] == [1] and ss.group(p) == ('S', 'Balbanes')
+    ch = ss.character('balbanes')
+    assert ch['poses'] and all(q['pose'].startswith('E3:') and not q['err'] for q in ch['poses'])
+    assert not any(a['actions'] for a in ch['anims'])
+    i = p['canonical']
+    a = ss.ps1_rgba(i, ss.idle_pose(i))
+    assert a[..., 3].any() and ss.ti_frame(i, '9')[0] is None           # no battle frame
+    assert ss.group(ss.person('golagros')) == ('S', 'Golagros')
+    assert any(q['pose'].startswith('E25:') for q in ss.character('dycedarg')['poses'])
+    # its record names the bank, never the borrowed body: Alma's shipped look stays hers
+    ss.set_look('balbanes', dict(contrast=1), by='user')
+    assert ss.record('balbanes')['sheets'] == ['EVT3_0']
+    os.environ['FFT_SPRITE_RECORDS'] = str(ss.RECORDS)
+    units._approved.clear()
+    try:
+        assert units.approved_look('ARUMA') is None
+    finally:
+        del os.environ['FFT_SPRITE_RECORDS']
+        units._approved.clear()
+    # the web's list: the console's groups and names (Chapter I's monsters under « Monstres »)
+    cat = {c['key']: c for c in ss.catalogue()}
+    assert cat['cyoko']['label'] == 'Chocobo' and cat['cyoko']['group_name'] == 'Monstres'
+    assert sorted(c['order'] for c in cat.values()) == list(range(len(cat)))
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):
