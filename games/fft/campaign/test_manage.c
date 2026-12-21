@@ -315,7 +315,8 @@ int main(void)
         rt_prev = K_UP; assert(!arrow_repeat(0));    // held one frame: no repeat yet
         rt_prev = rt_keys = 0;
     }
-    {   // 3DS 81d30356 / 91a0b2ba: a story guest is in Formation, last, its Status only
+    {   // 3DS 81d30356 / 91a0b2ba: a story guest is in Formation, last, with every screen but
+        // Remove Unit (world_formation_can_dismiss_unit; 3DS 2026-12-21: "il peut équiper et tout")
         u8 n = save.n, f;
         memset(save.guest_id, 0, sizeof save.guest_id);
         save.guest_id[2][1] = 4; save.guest[2] = save.unit[1];      // a guest in slot 18
@@ -326,12 +327,30 @@ int main(void)
         assert(strcmp(unit_name(unit(1)), "Delita") && picture(unit(1), career(unit(1))) != 41);
         mg.screen = S_FORM; mg.unit = 0; mg.top = 0; mg.note = mg.detail = mg.confirm = mg.remove = 0;
         assert(sw_step(K_LEFT)); assert(sw_step(0)); assert(mg.unit == n);    // wraps to the last entry
-        assert(sw_step(K_C)); assert(sw_step(0)); assert(mg.screen == S_FORM);  // no Remove / Order menu
-        assert(sw_step(K_ENTER)); assert(sw_step(0)); assert(mg.screen == S_STATUS && mg.unit == n);
-        for (f = 0; f < 5; f++) { assert(sw_step(K_RIGHT)); assert(sw_step(0)); assert(mg.screen == S_STATUS); }
+        assert(sw_step(K_C)); assert(sw_step(0)); assert(mg.screen == S_MENU && mg.row == 0);
+        assert(sw_step(K_ENTER)); assert(sw_step(0));        // Remove Unit: refused, nothing removed
+        assert(mg.note == NOTE_GUEST && !mg.remove && roster_n() == n + 1 && unit(n) == &save.guest[2]);
+        assert(sw_step(K_ENTER)); assert(sw_step(0)); assert(!mg.note);
+        assert(sw_step(K_B)); assert(sw_step(0)); assert(mg.screen == S_FORM && mg.unit == n);
+        assert(sw_step(K_ENTER)); assert(sw_step(0)); assert(mg.screen == S_EQUIP && mg.unit == n);
+        {   // every tab of his sheet, Status to the job wheel, as a party member's
+            mg.screen = S_STATUS; mg.row = mg.top = 0;
+            for (f = 1; f < TAB_N; f++) {
+                assert(sw_step(K_RIGHT)); assert(sw_step(0)); assert(screen_tab(mg.screen) == f && mg.unit == n);
+            }
+            assert(mg.screen == S_JOBS);
+        }
+        {   // his changes are his record's, the one the Save writes and the battle loads
+            u8 e = save.guest[2].eq[EQ_WEAPON];
+            remove_all_equipment(unit(n)); assert(!save.guest[2].eq[EQ_WEAPON] && (!e || save.unit[1].eq[EQ_WEAPON] == e));
+        }
+        mg.screen = S_STATUS; mg.row = mg.top = 0;
         assert(sw_step(K_F5)); assert(sw_step(0)); assert(mg.unit == 0);    // F1/F5 go round, guest included
         assert(sw_step(K_F1)); assert(sw_step(0)); assert(mg.unit == n);
-        assert(sw_step(K_B)); assert(sw_step(0)); assert(mg.screen != S_STATUS);   // back to the roster
+        mg.screen = S_EQUIP;
+        assert(sw_step(K_F5)); assert(sw_step(0)); assert(mg.unit == 0 && mg.screen == S_EQUIP);
+        assert(sw_step(K_F1)); assert(sw_step(0)); assert(mg.unit == n && mg.screen == S_EQUIP);
+        assert(sw_step(K_B)); assert(sw_step(0)); assert(mg.screen == S_FORM);   // back to the roster
         memset(save.guest_id, 0, sizeof save.guest_id); memset(save.guest, 0, sizeof save.guest);
         assert(roster_n() == n);
     }
