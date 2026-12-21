@@ -276,6 +276,11 @@ async function decidePanel(r) {
       : `<button class="btn" id="askv">🤖 ${(X.variants || []).some(m => m.by == 'claude') ? '↻ Nouveaux rendus' : 'Rendus'} par Claude</button>`}</div>
     <div class="row"><input id="vname" placeholder="nom" size="8"><input id="vargs" placeholder="--keep 0,2 --scale 0.5" size="26">
       <select id="vpool"><option>fx</option><option>gain</option></select><button class="btn" id="vgo">Filmer la variante</button></div>
+    ${(X.layers || []).length ? `<h3 style="margin-top:10px">Couches <span class="sub">— une par émetteur ; ★ le cœur proposé, cochable sur la 3DS (Décision → Couches)</span></h3>
+      <img src="api/effects/${r.id}/layers.png" style="max-width:100%;image-rendering:pixelated">
+      <div class="lays">${X.layers.map(l => `<div class="row"><b>${esc(l.inst)}</b> ${l.core ? '★' : '·'}
+        <input data-lay="${esc(l.inst)}" value="${esc(l.title || '')}" placeholder="titre" size="32">
+        <span class="sub">${l.by == 'user' ? 'toi' : l.by == 'claude' ? 'Claude' : ''} · ${l.draws} quads · ${l.pixels} px</span></div>`).join('')}</div>` : ''}
     <h3 style="margin-top:10px">Notes</h3><div class="thread">${thread || '<span class="sub">aucune</span>'}</div>
     <textarea id="ntext" placeholder="Ta note pour Claude…"></textarea><div class="row"><button class="btn" id="ngo">Envoyer la note</button></div>`;
   const again = () => { load(); };
@@ -288,6 +293,8 @@ async function decidePanel(r) {
   if ($('#askv')) $('#askv').onclick = async () => { await post(`api/effects/${r.id}/ask`, {what: 'variants'}); toast('Demandé à Claude : trois rendus TI'); again(); };
   $('#cyc').onclick = () => run(`api/effects/${r.id}/cycles`, {}, 'Mesure des cycles 68000 (~1 min)…');
   $('#vgo').onclick = () => run(`api/effects/${r.id}/variant`, {name: $('#vname').value || 'v1', args: $('#vargs').value, pool: $('#vpool').value}, 'Variante en film sur la TI…');
+  for (const i of $('#decide').querySelectorAll('[data-lay]'))
+    i.onchange = async () => { await post(`api/effects/${r.id}/layer`, {inst: i.dataset.lay, title: i.value}); toast('Titre enregistré'); };
   $('#ngo').onclick = async () => { if (!$('#ntext').value.trim()) return; await post(`api/effects/${r.id}/note`, {text: $('#ntext').value}); toast('Note envoyée'); again(); };
 }
 

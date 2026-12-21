@@ -997,6 +997,8 @@ def push_3ds(keys=None, host=None, log=print):
                 vline, vfilms = fxdecide.console_variants(r['id'])
                 for name, b in vfilms.items():               # ID~NAME.fxa, a variant's TI film
                     files['%s~%s.fxa' % (r['id'], name)] = b
+                import fxlayers                               # ID.lay + ID_L<n>.fxa, the layers
+                files.update(fxlayers.console_files(r['id'], r))
                 if (d / 'images.json').exists():              # ID.img, the kept images' map
                     files[r['id'] + '.img'] = img_text(json.loads((d / 'images.json').read_text())).encode()
                 files[r['id'] + '.fxc'] = (d / 'ps1.fxc').read_bytes()

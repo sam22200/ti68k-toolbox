@@ -85,6 +85,65 @@ def rows_of(level, drawn, rim, x0, y0, w, h):
     return bytes(out)
 
 
+def write_layers(a, raw, fr, seqs, cs, sec, centre, scale, out, feet0, canvas_h):
+    """The Effects Studio's layers (user 2026-12-21: "cocher ou décocher les layers"): each
+    emitter (and the native mesh) rendered ALONE, framed like the whole cast so the frames
+    line up, and quantised with the export's own halo and core: 0 none, 1 light, 2 white, in
+    the TI's 160x100 window (the ground at row 86). The console composites the ticked ones
+    (the highest level, a black rim around) and estimates the bank from it.
+    `layers.npz`: `L<inst>` (frames x 100 x 160), `C<inst>` colour thumbnails for the
+    sheet; `layers.json`: each layer's draws and drawn pixels; `sheet.png`: a row a layer."""
+    import json
+    import numpy as np
+    from collections import Counter
+    from PIL import Image
+    tl = A.schedule(fr, seqs, cs, A.phases(sec[7]), True, cur=A.curves(sec[4]), centre=centre,
+                    phys=A.physics(sec[3])) or []
+    draws = Counter(d['inst'] for d in tl)
+    insts = sorted(draws) + (['mesh'] if A.mesh_actors(raw, sec, A.curves(sec[4]), a.id) else [])
+    g = min(canvas_h - 14, feet0[1] + out['drop'])
+    y0 = max(0, g - 86)
+    first, last, core = out['first'], out['last'], out['core']
+    arrays, info, sheet_rows = {}, [], []
+    for inst in insts:
+        ims = A.render(raw, fr, seqs, cs, (A.TI_W, canvas_h), feet0, scale, sec, True,
+                       effect_id=a.id, eye=True, centre=centre, keep={inst})
+        shown = ims[::2][first:last + 1] if ims else []
+        lv = np.zeros((len(shown), 100, A.TI_W), np.uint8)
+        for k, im in enumerate(shown):
+            l = luminance(im[y0:y0 + 100]).astype(float)
+            lv[k][l > a.halo] = 1
+            lv[k][l > core] = 2
+        key = str(inst)
+        arrays['L' + key] = lv
+        pick = [int(i) for i in np.linspace(0, max(0, len(shown) - 1), 8)] if shown else []
+        sheet_rows.append([np.asarray(shown[i][y0:y0 + 100], np.uint8) for i in pick])
+        info.append(dict(inst=key, draws=draws.get(inst, 0), pixels=int((lv > 0).sum()),
+                         frames=int((lv > 0).any(axis=(1, 2)).sum())))
+    np.savez_compressed(a.layers / 'layers.npz', **arrays)
+    (a.layers / 'layers.json').write_text(json.dumps(dict(
+        effect=a.id, frames=last - first + 1, keep=a.keep, layers=info)))
+    # the sheet, for whoever names the layers: cropped to the effect, enlarged
+    union = np.zeros((100, A.TI_W), bool)
+    for v in arrays.values():
+        union |= (v > 0).any(0)
+    ys, xs = np.nonzero(union)
+    cx0, cx1 = (int(xs.min()), int(xs.max()) + 1) if len(xs) else (0, A.TI_W)
+    cy0, cy1 = (int(ys.min()), int(ys.max()) + 1) if len(ys) else (0, 100)
+    k = max(1, min(4, 120 // max(1, cy1 - cy0), 150 // max(1, cx1 - cx0)))
+    W, H = (cx1 - cx0) * k, (cy1 - cy0) * k
+    sh = Image.new('RGB', (40 + 8 * (W + 4), max(1, len(sheet_rows)) * (H + 4)), (40, 40, 40))
+    from PIL import ImageDraw
+    dr = ImageDraw.Draw(sh)
+    for r, row in enumerate(sheet_rows):
+        dr.text((4, r * (H + 4) + H // 2), info[r]['inst'], fill=(255, 255, 0))
+        for c, im in enumerate(row):
+            sh.paste(Image.fromarray(im[cy0:cy1, cx0:cx1]).resize((W, H), Image.NEAREST),
+                     (40 + c * (W + 4), r * (H + 4)))
+    sh.save(a.layers / 'sheet.png')
+    print('  couches : %d -> %s' % (len(insts), a.layers))
+
+
 def main():
     import numpy as np
     ap = argparse.ArgumentParser(description=__doc__,
@@ -133,12 +192,17 @@ def main():
     ap.add_argument('--sizes', type=Path, default=None, metavar='JSON',
                     help="writes each shipped image's raw bytes and source index, the"
                          " archive and raw totals (the Studio's console counts with them)")
+    ap.add_argument('--layers', type=Path, default=None, metavar='DIR',
+                    help="the Effects Studio's layers: every emitter rendered alone at the"
+                         " export's scale and thresholds (layers.npz, sheet.png); the bank"
+                         " is unchanged")
     ap.add_argument('--map-centre', dest='centre', default=None)
     ap.add_argument('--out', type=Path, default=None)
     a = ap.parse_args()
 
     disc, files = extract.disc_files(str(core_audit.DEFAULT_DISC))
     raw = disc.read(*files['EFFECT/E%03d.BIN' % a.id])
+    effect_file = raw              # `raw` is reused below for a part's size
     sec = A.sections(raw)
     fr, seqs, cs = A.frames(sec[0]), A.script(sec[1]), A.cast(sec[3])
     centre = [int(v) for v in a.centre.split(',')] if a.centre else None
@@ -218,7 +282,7 @@ def main():
                 boxes = [(dx, dy - drop, w, h) for dx, dy, w, h in boxes]
         head = max([-dy for _dx, dy, _w, h in boxes if h] or [0])
         return dict(shown=shown, boxes=boxes, blobs=blobs, widest=widest,
-                    tallest=tallest, head=head, drop=drop)
+                    tallest=tallest, head=head, drop=drop, core=core, first=first, last=last)
 
     # FIT THE EFFECT TO THE SCREEN, NOT TO THE CANVAS.
     #
@@ -406,6 +470,8 @@ def main():
         print('  brut %d octets, ZX0 %d (%.0f%%)'
               % (len(data), len(packed), 100.0 * len(packed) / max(1, len(data))))
 
+    if a.layers:
+        write_layers(a, effect_file, fr, seqs, cs, sec, centre, scale, build_out, feet0, CANVAS_H)
     if a.sizes:
         import json
         a.sizes.write_text(json.dumps(dict(

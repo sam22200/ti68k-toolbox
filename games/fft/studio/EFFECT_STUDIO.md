@@ -324,6 +324,27 @@ its experience comes first. Order approved: 1+2, 6, 5, 3, 4; 7 planned after 5.
   - The carrier built with `-DCAP_FX_TRACE` prints `fxshow FRAME TICK IMAGE` a filmed
     frame (test code only); `fxstudio._ti` keeps it as `EID/images.json`, the console's
     `ID.img`. `fft-effects images [ID ...]` makes it for a film made before.
+- **(a) Layers** (built): a layer is one emitter of the effect file (`--keep`'s numbers,
+  plus `mesh`). `effect_export --layers DIR` renders each alone at the export's own scale,
+  framing and thresholds (neutral: the bank is byte-equal with or without it):
+  `layers.npz` (0 none, 1 light, 2 white, the TI's 160x100 window, ground at row 86),
+  `layers.json` (draws, pixels) and `sheet.png` (a row a layer, to name them).
+  `fft-effects layers [ID ...]` runs it for every bank effect into `EID/layers/`
+  (`studio/fxlayers.py`).
+  - Titles: `manifest/effects/EID.json` `layers {inst: {title, by, core}}`, written by
+    Claude (`fft-effects layer ID INST "TITRE" --core|--light`) from the sheet, corrected
+    by the user on the web page (a field a layer under « Couches »). `core` marks the
+    effect's heart, ticked first; without it, the export's `--keep`, else every layer.
+  - Console: Décision → « Couches… » lists the layers (✓, number, title); A ticks, X goes
+    back to the proposal, Y « retenir ». The top screen plays the ticked layers composited
+    (highest level, black rim, on dark grey) at the bank's pace, with the estimated images,
+    fps, bytes and light. The estimate counts the composite as `rows_of` lays an image out,
+    calibrated by the PC on the export's own layers (ID.lay's `calib`: Stasis Sword 1.135)
+    and decimated to the pool; « Retenir » sends `{"type": "layers"}`,
+    `fxlayers.kept_variant` records `couches-…` (the effect's own arguments, `--keep`
+    replaced) and films it: the exact figures come back as a variant.
+  - Files: `ID.lay` (line 1 `n frames ticks archive raw parts cap x y calib`, then
+    `inst|ticked|title`), `ID_L<inst>.fxa` (FXA1, cropped to the whole effect).
 
 ## How to run it
 
