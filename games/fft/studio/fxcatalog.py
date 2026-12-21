@@ -152,6 +152,8 @@ def game_effects(t=None, rows=None):
         for n in r.get('plays') or [r['name']]:
             families.setdefault(family(n), r['category'])
     recs = D.all_records()
+    import fxai
+    fams = fxai.families(recs)
     out = []
     for e in sorted(by_effect):
         eid = 'E%03d' % e
@@ -161,7 +163,14 @@ def game_effects(t=None, rows=None):
         cat, why = propose(eid, names, sets, planned, families)
         mine = (recs.get(eid) or {}).get('category')
         r = plan_row.get(eid)
-        out.append(dict(id=eid, effect=e, abilities=names, sets=sets, jobs=jobs, family=family(names[0]),
+        ai = fxai.view(recs.get(eid))
+        if ai:                       # Claude's look (fxai): the family with its head and size
+            f = fams.get(ai['family']['id']) or dict(head=eid, members=[eid])
+            ai = dict(family=ai['family']['id'], head=f['head'], members=len(f['members']),
+                      confidence=ai['family']['confidence'], summary=ai['summary'], shape=ai['shape'],
+                      motion=ai['motion'], element=ai['element'], scale=ai['scale'],
+                      state=ai.get('state', 'proposed'))
+        out.append(dict(id=eid, ai=ai, effect=e, abilities=names, sets=sets, jobs=jobs, family=family(names[0]),
                         category=mine['value'] if mine else cat, category_by='user' if mine else 'claude',
                         proposed=cat, why=why, planned=eid in planned,
                         filmed=bool(r and r.get('film')), light=(r or {}).get('light')))
@@ -211,6 +220,14 @@ def similar(eid, rows=None, top=18):
                     scored[x['id']] = max(scored.get(x['id'], 0), s['score'])
                 elif x['id'] == eid:
                     scored[s['id']] = max(scored.get(s['id'], 0), s['score'])
+    # Claude's family first (fxai): its members, the head before the rest, above any measure
+    import fxai
+    recs = D.all_records()
+    me = fxai.view(recs.get(eid))
+    if me:
+        f = fxai.families(recs).get(me['family']['id']) or dict(members=[])
+        for k, m in enumerate(f['members']):
+            scored[m] = 10.0 - k / 100.0
     r = next((r for r in rows if r['id'] == eid), None)
     for n in (r or {}).get('near') or []:
         scored[n['id']] = max(scored.get(n['id'], 0), n['score'])
@@ -221,13 +238,15 @@ def similar(eid, rows=None, top=18):
 def all_text(effects):
     """studio/efx/all.txt for the console's share picker, one effect a line, TAB-separated:
     id, name (its first ability), category key, category label, jobs (comma), family,
-    planned (1/0), TI light (g/o/r, '-')."""
+    planned (1/0), TI light (g/o/r, '-'), Claude's family (fxai, '' none), head of it (1/0)."""
     lab = labels()
     out = []
     for x in effects:
         out.append('\t'.join([x['id'], x['abilities'][0][:30], x['category'], lab[x['category']],
                               ', '.join(x['jobs'])[:60], x['family'][:30], '1' if x['planned'] else '0',
-                              (x.get('light') or {}).get('color', '-')[0]]))
+                              (x.get('light') or {}).get('color', '-')[0],
+                              ((x.get('ai') or {}).get('family') or '')[:30],
+                              '1' if (x.get('ai') or {}).get('head') == x['id'] else '0']))
     return ('\n'.join(out) + '\n').encode('utf-8')
 
 

@@ -272,7 +272,8 @@ def test_share_picker():
     assert C.share_pick('E019', 'E017', rows=rows) == ('E019', 'E017')      # both planned: E019 borrows
     x = dict(id='E016', abilities=['Fire'], category='fire', jobs=['Wizard'], family='Fire', planned=False,
              light=dict(color='green'))
-    assert C.all_text([x]).decode() == 'E016\tFire\tfire\tFeu\tWizard\tFire\t0\tg\n'
+    assert C.all_text([x]).decode() == 'E016\tFire\tfire\tFeu\tWizard\tFire\t0\tg\t\t0\n'
+    assert C.all_text([dict(x, ai=dict(family='fire-blast', head='E016'))]).decode().endswith('\tg\tfire-blast\t1\n')
     keep = F.OUT
     F.OUT = Path(tempfile.mkdtemp(prefix='fxsim-'))
     try:
@@ -457,6 +458,35 @@ def test_layers():
     finally:
         F.OUT, F.catalogue = keep
         D.film_variant = keep_film
+
+
+def test_ai_look():
+    """Claude's look (fxai): the taxonomy is enforced, proposals land as 'proposed', a user's
+    decision survives a new pass (kept beside it as `next`), families pick their head, the
+    console's line and the share list read them."""
+    import fxai as A
+    import fxdecide as D
+    _sandbox()
+    one = lambda i, fam, head, conf=0.8, shape='burst': dict(id=i, shape=shape, motion='expand', element='fire', scale='target',
+                                                         summary='Une boule de feu éclate.', family=dict(id=fam, head=head, confidence=conf))
+    try:
+        A.apply([dict(one('E900', 'fire-blast', 'E900'), shape='sphere')])
+        assert False, 'hors taxonomie accepté'
+    except ValueError:
+        pass
+    assert A.apply([one('E900', 'fire-blast', 'E901'), one('E901', 'fire-blast', 'E901'), one('E902', 'glow', 'E902', 0.4)]) == 3
+    f = A.families()
+    assert f['fire-blast']['head'] == 'E901' and f['fire-blast']['members'] == ['E901', 'E900'], f
+    assert f['fire-blast']['confidence'] == 0.8 and f['glow']['members'] == ['E902']
+    assert D.load('E900')['ai']['state'] == 'proposed' and D.load('E900')['ai']['by'] == 'claude'
+    A.decide('E902', 'overridden', family='fire-blast', summary='Une lueur.')
+    assert A.view(D.load('E902'))['family']['id'] == 'fire-blast' and A.view(D.load('E902'))['summary'] == 'Une lueur.'
+    assert A.families()['fire-blast']['members'] == ['E901', 'E900', 'E902']
+    A.apply([one('E902', 'other', 'E902')])                 # a new pass keeps the user's word
+    assert D.load('E902')['ai']['state'] == 'overridden' and D.load('E902')['ai']['next']['family']['id'] == 'other'
+    line = A.console_line('E900')
+    assert line.startswith('p|Une boule de feu éclate.|explosion, s\'ouvre, feu · famille fire-blast (3, chef E901, 80 %)'), line
+    assert A.console_line('E903') == ''
 
 
 if __name__ == '__main__':
