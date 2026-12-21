@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_STUDIO_SPRITE_1",
+ "person": "gin_m",
+ "disc": "7af579c7bcfd46f2",
+ "converter": "62fae39464faabfc",
+ "poses": {},
+ "costumes": {},
+ "notes": [],
+ "look": {
+  "value": {
+   "light": -1,
+   "contrast": 2
+  },
+  "state": "approved",
+  "by": "user",
+  "at": "2026-12-20T18:18:34",
+  "note": "3DS : réglage de base validé"
+ },
+ "sheets": [
+  "GIN_M"
+ ]
+}

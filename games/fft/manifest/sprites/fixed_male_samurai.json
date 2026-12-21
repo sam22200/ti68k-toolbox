@@ -1,0 +1,23 @@
+{
+ "schema": "FFT_STUDIO_SPRITE_1",
+ "person": "fixed_male_samurai",
+ "disc": "7af579c7bcfd46f2",
+ "converter": "62fae39464faabfc",
+ "poses": {},
+ "costumes": {},
+ "notes": [],
+ "look": {
+  "value": {
+   "light": -3,
+   "contrast": 1,
+   "skin": 2
+  },
+  "state": "approved",
+  "by": "user",
+  "at": "2026-12-20T18:08:19",
+  "note": "3DS : réglage de base validé"
+ },
+ "sheets": [
+  "SAMU_M"
+ ]
+}

@@ -1,0 +1,24 @@
+{
+ "schema": "FFT_STUDIO_SPRITE_1",
+ "person": "delita",
+ "disc": "7af579c7bcfd46f2",
+ "converter": "62fae39464faabfc",
+ "poses": {},
+ "costumes": {},
+ "notes": [],
+ "look": {
+  "value": {
+   "light": -1,
+   "contrast": 2
+  },
+  "state": "approved",
+  "by": "user",
+  "at": "2026-12-20T18:29:41",
+  "note": "3DS : réglage de base validé"
+ },
+ "sheets": [
+  "DILY",
+  "DILY2",
+  "DILY3"
+ ]
+}

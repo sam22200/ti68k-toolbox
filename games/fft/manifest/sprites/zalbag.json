@@ -1,0 +1,23 @@
+{
+ "schema": "FFT_STUDIO_SPRITE_1",
+ "person": "zalbag",
+ "disc": "7af579c7bcfd46f2",
+ "converter": "62fae39464faabfc",
+ "poses": {},
+ "costumes": {},
+ "notes": [],
+ "look": {
+  "value": {
+   "light": -2,
+   "contrast": 1
+  },
+  "state": "approved",
+  "by": "user",
+  "at": "2026-12-20T16:49:55",
+  "note": "3DS : réglage de base validé"
+ },
+ "sheets": [
+  "ZARU",
+  "ZARU2"
+ ]
+}
