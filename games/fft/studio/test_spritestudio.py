@@ -443,6 +443,19 @@ def test_every_monster_listed():
     assert {'yurei', 'uri', 'ki', 'behi', 'dora2', 'cyoko'} <= set(mon)
     assert set(mon) <= {c['key'] for c in t.characters()}
     assert mon['dora2']['label'] == 'Hydre' and mon['uri']['label'] == 'Uribo'
+    # a monster on its own SHP (MON) opens: it has no shipped human pose profile
+    assert ss.native30('MON') == [] and t.shown(t._character('bom')) and 'bom/ti.spp' in t.character_files('bom')
+
+
+def test_compare_with_shipped():
+    # S5: the look page's comparison, the shipped characters' same poses (a monster: standing)
+    import sprite_tds as t
+    f = t.look_files('algus')
+    rows, *names = f['algus/ref.txt'].decode().strip().split('\t')
+    assert names[0] == 'Ramza' and len(names) == 6 and rows == '3'
+    assert f['algus/ref.spp'][:4] == b'SPP1' and int.from_bytes(f['algus/ref.spp'][4:6], 'little') == 18
+    assert t.look_files('ramza')['ramza/ref.txt'].decode().split('\t')[1] == 'Delita'     # not itself
+    assert t.look_files('bom')['bom/ref.txt'].decode().startswith('1\t')
 
 
 if __name__ == '__main__':

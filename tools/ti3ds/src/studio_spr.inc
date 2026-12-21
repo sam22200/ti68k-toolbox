@@ -21,6 +21,8 @@
                      16 x 26 frame with the look tried / in force, poses listed; then one knob a
                      line: key, label, index of its value, values (|), help, A if advanced (S10)
      KEY/tilook.spp  those poses on the TI under the look tried
+     KEY/ref.txt, KEY/ref.spp  S5: the characters already in the game (rows, names), the
+                     same poses under their look, column by column (ZR on the look page)
      KEY/ps1.spp, KEY/ti.spp   the poses (SPP1: u16 n, colours, w, h, RGB565 palette, n u32
                      offsets, frames of palette indices run-length coded as FXA1, 0 transparent)
      index.txt       written last: its writes (api_fs_gen) say a push landed
@@ -71,10 +73,10 @@ static const char *const SPR_GRP_NAME[5] = { "Métiers génériques", "Personnag
 static char spr_info[24][200];
 static int spr_n, spr_sel, spr_top, spr_page, spr_np, spr_na, spr_ninfo, spr_pose, spr_loaded = -1;
 static int spr_anim = -1, spr_astep, spr_atick, spr_bg, spr_prev_speed = 1, spr_dirty_top = 1, spr_sent;
-#define SPR_NF 8
+#define SPR_NF 10
 static unsigned spr_gen_seen, spr_gen_files[SPR_NF];
 static const char *const SPR_FILES[SPR_NF] = { "poses.txt", "anims.txt", "info.txt", "ps1.spp", "ti.spp",
-                                               "animlist.txt", "look.txt", "tilook.spp" };
+                                               "animlist.txt", "look.txt", "tilook.spp", "ref.txt", "ref.spp" };
 /* page 3: the animations to rip (animlist.txt) */
 #define SPR_MAXI 200
 #define SPR_ISTEPS 96
@@ -99,6 +101,10 @@ static int spr_lclaude;                                 /* S3: Claude's look wai
 static int spr_nk, spr_ksel, spr_nrep, spr_rep_i[8], spr_trying, spr_cut_try, spr_cut_cur, spr_cut_n;
 static char spr_lstate[12], spr_lby[8];
 static SprPics spr_tl;
+/* S5: the characters already in the game, the same poses under their look (ref.txt, ref.spp) */
+static SprPics spr_rf;
+static char spr_rf_name[8][28];
+static int spr_rf_rows, spr_rf_n, spr_cmp;
 
 /* ---- reading what the PC pushed ---- */
 
@@ -315,6 +321,26 @@ static int spr_ktop(const int *v, int n)
     return j < SPR_KROWS || j == n ? 0 : j - SPR_KROWS + 1;
 }
 
+/* S5: ref.txt, the rows shown per character, then the characters' names */
+static void spr_read_ref(const char *key)
+{
+    char path[120], *b, *p, *e;
+    u32 n;
+    spr_rf_rows = spr_rf_n = 0;
+    snprintf(path, sizeof path, SPR_DIR "/%s/ref.txt", key);
+    if (!(b = (char *)slurp(path, &n))) return;
+    if (!n) { free(b); return; }
+    b[n - 1] = 0;                                       /* its newline */
+    spr_rf_rows = (int)strtol(b, &p, 10);
+    while (*p == '\t' && spr_rf_n < 8) {
+        e = strchr(++p, '\t');
+        snprintf(spr_rf_name[spr_rf_n++], sizeof spr_rf_name[0], "%.*s", (int)(e ? e - p : (long)strlen(p)), p);
+        if (!e) break;
+        p = e;
+    }
+    free(b);
+}
+
 static void spr_read_look(const char *key)
 {
     char path[120], t[200], vals[200], *b, *p, *end, *s;
@@ -377,8 +403,9 @@ static void spr_load(int i, int all)
         else if (k == 2) spr_read_info(key);
         else if (k == 5) spr_read_items(key);
         else if (k == 6) spr_read_look(key);
+        else if (k == 8) spr_read_ref(key);
         else {
-            SprPics *pc = k == 3 ? &spr_ps : k == 4 ? &spr_ti : &spr_tl;
+            SprPics *pc = k == 3 ? &spr_ps : k == 4 ? &spr_ti : k == 7 ? &spr_tl : &spr_rf;
             u8 *b;
             u32 n;
             snprintf(path, sizeof path, SPR_DIR "/%s/%s", key, SPR_FILES[k]);
@@ -692,7 +719,7 @@ static void spr_open(void)
 static void spr_close(void)
 {
     if (rep_active()) rep_close();
-    spr_pics_free(&spr_ps); spr_pics_free(&spr_ti); spr_pics_free(&spr_tl);
+    spr_pics_free(&spr_ps); spr_pics_free(&spr_ti); spr_pics_free(&spr_tl); spr_pics_free(&spr_rf);
     spr_loaded = -1; spr_np = spr_na = 0; spr_anim = -1;
     spr_set_open("");                                     /* the PC stops preparing it */
     session_set_speed(spr_prev_speed);
@@ -757,10 +784,39 @@ static u16 spr_pose_c(int p)
     return !strcmp(spr_p[p].verdict, "dropped") ? C_DANGER : C_WARN;
 }
 
+/* S5: ZR on the look page, the character under the look tried beside those already in the
+   game, the same poses (a monster: their standing pose), to compare greys and size */
+static void spr_top_cmp(void)
+{
+    int c, r, s = 2, cw, x0, y0 = 30, nc = 1 + spr_rf_n, rows = spr_nrep < 3 ? spr_nrep : 3;
+    text(&font_title, 8, 6, "Comparaison avec les persos du jeu", C_TXT);
+    if (!spr_tl.n || !spr_rf.n || spr_rf.n < spr_rf_n * spr_rf_rows) {
+        text_c(&font_body, 0, 100, TOP_W, "le PC prépare la comparaison…", C_MUTED);
+        return;
+    }
+    cw = (TOP_W - 8) / nc;
+    if (cw > spr_tl.w * s + 12) cw = spr_tl.w * s + 12;
+    x0 = (TOP_W - nc * cw) / 2;
+    fill(x0 - 2, y0 + font_small.line, nc * cw + 4, rows * (spr_tl.h * s + 4) + 4, RGB(208, 214, 190));
+    for (c = 0; c < nc; c++) {
+        int x = x0 + c * cw;
+        text_c(&font_small, x, y0, cw, c ? spr_rf_name[c - 1] : spr_rows[spr_loaded].name, c ? C_MUTED : C_ACCENT2);
+        for (r = 0; r < rows; r++) {
+            int yy = y0 + font_small.line + 4 + r * (spr_tl.h * s + 4), xx = x + (cw - spr_tl.w * s) / 2;
+            if (!c) spr_blit(&spr_tl, r, xx, yy, s, -1);
+            else if (r < spr_rf_rows) spr_blit(&spr_rf, (c - 1) * spr_rf_rows + r, xx, yy, s, -1);
+        }
+    }
+    text(&font_small, 8, 240 - font_small.line - 2,
+         spr_trying ? "À gauche l'essai en cours, à droite les persos déjà livrés · ZR retour"
+                    : "À gauche son look, à droite les persos déjà livrés · ZR retour", C_MUTED);
+}
+
 static void spr_top_look(void)
 {
     char t[260];
     int i, s = 2, w, x0, y = 6;
+    if (spr_cmp) { spr_top_cmp(); target(bot_img, BOT_W); return; }
     snprintf(t, sizeof t, "Reconstruction PS1 · %s", spr_rows[spr_loaded].name);
     text(&font_title, 8, y, t, C_TXT); y += font_title.line + 6;
     if (spr_ready() && spr_nrep) {
@@ -794,7 +850,7 @@ static void spr_top_look(void)
         int hy = 240 - 2 * font_small.line - 6, room = (hy - 4 - y) / font_small.line;
         if (room > 0)
             text_wrap(&font_small, 8, y, TOP_W - 16, room, "Vaut pour tous ses sprites : valide-le d'abord. "
-                      "En bas, les mêmes poses sur la TI.", C_TXT);
+                      "En bas, les mêmes poses sur la TI. ZR : comparer aux persos déjà dans le jeu.", C_TXT);
         if (spr_nk) {
             fill(0, hy - 3, TOP_W, 240 - hy + 3, C_SURF);
             snprintf(t, sizeof t, "%s : %s", spr_kn[spr_ksel].label, spr_kn[spr_ksel].help);
@@ -1116,6 +1172,7 @@ static void spr_keys(u32 down, u32 held)
     if (spr_page == 2) {
         if (down & (KEY_DDOWN | KEY_CPAD_DOWN)) spr_kmove(1);
         if (down & (KEY_DUP | KEY_CPAD_UP)) spr_kmove(-1);
+        if (down & KEY_ZR) { spr_cmp = !spr_cmp; spr_dirty_top = 1; }
         if (down & KEY_SELECT) {
             spr_adv = !spr_adv; spr_kmove(0);
             say(spr_adv ? "Réglages avancés : les yeux et leur reflet" : "Réglages de base");
@@ -1353,7 +1410,7 @@ static int spr_api(const char *act, const char *query, char *out, size_t n)
     static const struct { const char *k; u32 bit; } KEYS[] = {
         { "A", KEY_A }, { "B", KEY_B }, { "X", KEY_X }, { "Y", KEY_Y }, { "L", KEY_L }, { "R", KEY_R },
         { "LEFT", KEY_DLEFT }, { "RIGHT", KEY_DRIGHT }, { "UP", KEY_DUP }, { "DOWN", KEY_DDOWN }, { "SELECT", KEY_SELECT },
-        { "START", KEY_START } };
+        { "START", KEY_START }, { "ZR", KEY_ZR } };
     char v[64], v2[16];
     const char *err = NULL;
     unsigned i;

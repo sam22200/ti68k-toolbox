@@ -382,7 +382,29 @@ def look_files(key):
     out = {key + '/look.txt': ('\n'.join(lines) + '\n').encode()}
     if frames:
         out[key + '/tilook.spp'] = spp(frames, [0] + [int(v) for v in _565(ss.LCD)])
+        out.update(ref_files(key, ch, rp, frames[0].shape))
     return out
+
+
+def ref_files(key, ch, rp, shape):
+    """S5: the characters already in the game (units.CHARS), each under its look in force, for
+    the look page's comparison (ZR): ref.txt (rows, then the names) and ref.spp, column by
+    column. A human shows the same poses as the character; a monster's references show their
+    standing pose alone."""
+    human = ch['sheet']['shp'] in ('TYPE1', 'TYPE2')
+    rows = list(rp[:3]) if human else ['9']
+    names, frames = [], []
+    for _, file, _ in ss.units.CHARS:
+        s = next(x for x in ss.sheets() if x['name'] == file and not x['same_as'])
+        if s['id'] == ch['sheet']['id']:
+            continue
+        names.append(_flat(ss.group(ss.person(ss._person_key(s)))[1]).replace(', homme', ' H').replace(', femme', ' F').replace('Chimiste', 'Chim.'))
+        for p in rows:
+            f, _ = ss.ti_frame(s['id'], p)
+            frames.append(np.zeros(shape, np.uint8) if f is None or f.shape != shape
+                          else np.where(f < 0, 0, f + 1).astype(np.uint8))
+    return {key + '/ref.txt': ('\t'.join([str(len(rows))] + names) + '\n').encode(),
+            key + '/ref.spp': spp(frames, [0] + [int(v) for v in _565(ss.LCD)])}
 
 
 def try_look(key, value):
