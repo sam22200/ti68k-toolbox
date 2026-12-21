@@ -285,7 +285,8 @@ its experience comes first. Order approved: 1+2, 6, 5, 3, 4; 7 planned after 5.
    `reports.read` (the frames shown land in the note's context).
 4. Effects ripped as code (Holy, Meteor, Holy Explosion) now have their TI film: the
    carrier already played an `@N` entry (effect_review `--prim`), only the Studio refused
-   it. No carrier change. Their variants stay out (a program is not a bank).
+   it. No carrier change. Their variants stay out (a program is not a bank). Their light
+   counts a picture a tick (30 fps) and the program's bytes: all three green.
 7. **Several Claude renders on one click** (built 2026-12-21): web « 🤖 Rendus par Claude »
    (« ↻ Nouveaux rendus » once Claude made some) in the decision panel, 3DS decision
    « Rendus par Claude (3 variantes) » (outbox `{"type": "ask"}`). The request lands in the
