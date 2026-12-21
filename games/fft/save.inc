@@ -64,6 +64,7 @@ static void funds_load(void)
 #include "batch_commit.inc"
 #endif
 #include "chapter_validate.h"
+#include "brave_faith.h"                 // permanent_stat; the Brave/Faith departures
 
 static void be16(u8 *p, u16 v) { p[0] = (u8)(v >> 8); p[1] = (u8)v; }
 static void learn(u8 *bits, u8 p) { bits[p >> 3] |= (u8)(0x80 >> (p & 7)); }
@@ -86,13 +87,6 @@ static void save_rewards(void)
     memset(save.deploy_battle,0,sizeof save.deploy_battle);
 }
 
-// Source post-battle rule: keep one quarter of the net change, truncating
-// signed changes toward zero. The original also resets the live value to it.
-static u8 permanent_stat(u8 base,u8 current)
-{
-    return current>=base?(u8)(base+((u16)(current-base)>>2)):
-                         (u8)(base-((u16)(base-current)>>2));
-}
 static void save_permanent_stats(SaveUnit *s,Unit *u,u8 who,u8 slot)
 {
     u8 k;
@@ -120,8 +114,9 @@ static void save_unit_progress(SaveUnit *s,Unit *u,u8 i,u8 slot)
 
 // the party the battle took from the save (party_load): the records keep every job's JP and
 // abilities; the battle changes a unit's level, EXP and its job's JP; the units lost (a crystal
-// or a chest) leave the party
-static void party_update(void)
+// or a chest) leave the party, and so do those whose settled Brave or Faith sends them away
+// (brave_faith.h), equipment and all
+static void party_update(u16 leaving)
 {
     Unit *u = st.unit;
     u8 i, k, n = 0, lost[PARTY_MAX];
@@ -133,7 +128,7 @@ static void party_update(void)
             if(u->allegiance&ALLEGIANCE_INVITED)lost[u->slot]=1;
             continue;
         }
-        if (DC_OBJ(u->dc)) { lost[u->slot] = 1; continue; }
+        if (DC_OBJ(u->dc)||leaving>>i&1) { lost[u->slot] = 1; continue; }
         s = &save.unit[u->slot];
         save_unit_progress(s,u,i,u->slot);
     }
@@ -207,12 +202,17 @@ static void save_party(void)
 {
     Unit *u = st.unit;
     u8 i, k;
-    if (st.party_in) party_update();
+#if MOD_CORE
+    u16 leaving=bf_leaving();              // brave_faith.h: those Brave or Faith sends away
+#else
+    u16 leaving=M.bf_leave;                // ...asked of MOD_MASTERY by the resident (fft.c)
+#endif
+    if (st.party_in) party_update(leaving);
     else {save.n=0;memset(save.unit,0,sizeof save.unit);memset(save.raw_current,0,sizeof save.raw_current);
           for(k=0;k<PARTY_MAX;k++)world_party_clear_slot(&save.world,k);}
     for (i = 0; i < NUNIT; i++, u++) {
         SaveUnit *s;
-        if(!unit_party_member(u)||DC_OBJ(u->dc)||save.n==PARTY_MAX)continue;
+        if(!unit_party_member(u)||DC_OBJ(u->dc)||leaving>>i&1||save.n==PARTY_MAX)continue;
         if(st.party_in&&(u->slot!=255||!(u->allegiance&ALLEGIANCE_INVITED)))continue;
         if(st.party_in)u->slot=save.n;
         s = &save.unit[save.n++];

@@ -62,6 +62,7 @@ typedef struct {
         const SceneBuffer *scene_request; // RESOURCES10: validated cold map/scene replacement
         struct {u16 art_size;const u8 *art_bank;}; // PARTY16: cold FMB1 validation
         Unit *stats_unit;                // resident -> PARTY9 only
+        u16 bf_leave;                    // resident -> SAVE0: Brave/Faith leavers, MASTERY5's mask
         char *window_out;               // resident -> RESULTS1 only
         char *forecast_out;              // resident -> NUMBERS5 only
         CastBatch *cast_batch_out;        // resident -> TARGETS1/3 or SAVE7 only

@@ -1,0 +1,78 @@
+// The Brave/Faith notices after the spoils' three pages (result_ui.inc): one page each, in the
+// source's order (brave_faith.h), the unit speaking in the campaign's dialogue box -- its
+// portrait, its name, its line. The departure itself is the save's (save.inc party_update).
+// The lines are the source's own (EVENT/REQUIRE.OUT through tools/management_data.py), read
+// in place from ffmg's roster section after Remove Unit's thirteen entries: per notice twelve
+// generic lines (man, woman, monster; the variant is the unit's slot & 3, as the source's
+// battle slot & 3), then the story characters' "Name\nline" entries, found by the unit's name.
+// Their image is MOD_MASTERY's, cold and small (6.4 KB): in MOD_RESULTS they took the largest
+// image, the execution zone, from 9.6 to 11.2 KB, and MOD_BEATS from 8.9 to 10.2 KB (measured
+// 2026-12-21); there the zone does not move.
+#include "../brave_faith.h"
+#include "qshade.inc"
+#ifndef FFT_DIALOGUE_BOX_INC
+#define DLG_TEXT(x,y,s,c,l) ui_text(x,y,s,c,l)
+#include "../dialogue_box.inc"
+#endif
+#define BF_TEXT_FIRST 13                 // management_data.py WORLD_TEXT's entries come first
+#define BF_ROWS 6
+#define BF_WIDTH (146 - DLG_FACE_W - 2)  // the text beside the portrait (beats.inc's limit)
+
+static u8 bf_pages(void){u8 k=255;bf_next(&k);return (u8)(255-k);}
+
+static const char *bf_entry(const u8 *p,u8 k){return (const char *)flow_ui+qword(p+2+2*k);}
+
+static const char *bf_text(u8 i,u8 kind)
+{
+    const Unit *u=&st.unit[i];const u8 *p;u8 n,j,monster=unit_monster(u);
+    if(!flow_ui)return "";
+    p=flow_ui+qword(flow_ui+4+2*8);      // ffmg section 8: the roster's text
+    if(p[0]<BF_TEXT_FIRST+BF_KINDS*12)return "";
+    n=(u8)((p[0]-BF_TEXT_FIRST-BF_KINDS*12)>>2);      // story characters, four lines each
+    if(!monster) {
+        const char *name=unit_name(i);
+        for(j=0;j<n;j++) {
+            const char *s=bf_entry(p,(u8)(BF_TEXT_FIRST+BF_KINDS*12+kind*n+j)),*a=name;
+            while(*a&&*a==*s)a++,s++;
+            if(!*a&&*s=='\n')return s+1;
+        }
+    }
+    return bf_entry(p,(u8)(BF_TEXT_FIRST+kind*12+(monster?8:u->female?4:0)+(i&3)));
+}
+
+static u8 bf_adv(u8 ch){return UI_SHARED(ADV)[ch>=32&&ch<=126?ch-32:'?'-32];}
+
+// Words fitted with the glyphs' own advances, a source line break kept as one; over the
+// shaded battlefield, as the spoils' pages.
+static void bf_page(u8 k)
+{
+    char rows[BF_ROWS][48];
+    u8 i=bf_next(&k),n=0,w=0,nw,r;
+    const char *s,*name;
+    s16 x,y;
+    if(i==255)return;
+    qshade();
+    s=bf_text(i&31,(u8)(i>>5));i&=31;name=unit_name(i);
+    while(*s&&n<BF_ROWS) {
+        u8 len=0,cut=0,lw=0,cw=0;
+        while(s[len]&&s[len]!='\n'&&len<47) {
+            u8 a=bf_adv((u8)s[len]);
+            if(lw+a>BF_WIDTH)break;
+            if(s[len]==' '){cut=len;cw=lw;}
+            lw+=a;len++;
+        }
+        if(s[len]&&s[len]!='\n'&&cut){len=cut;lw=cw;}
+        memcpy(rows[n],s,len);rows[n][len]=0;
+        if(lw>w)w=lw;
+        s+=len;while(*s==' '||*s=='\n')s++;
+        n++;
+    }
+    for(nw=8,r=0;name[r];r++)nw+=bf_adv((u8)name[r]);
+    w=(u8)(w+8);if(w<nw)w=nw;
+    x=DLG_FACE_W+2+((RT_W-DLG_FACE_W-2-w)>>1);
+    y=(s16)((RT_H-(6+7*n)+11)>>1);
+    dlg_frame(x,y,w,(u8)(6+7*n),0);
+    dlg_name(x,(s16)(y-11),nw,name,0);
+    for(r=0;r<n;r++)ui_text(x+4,y+4+r*7,rows[r],C_WHITE,156);
+    dlg_face(identity_portrait(pgfx,pgfx[UI_PORTRAITS+GFX_PORTRAIT(st.unit[i].gfx)]),(s16)(x-DLG_FACE_W-2),(s16)(y-11),0);
+}

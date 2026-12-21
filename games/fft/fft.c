@@ -1596,6 +1596,12 @@ static u8 map_update(void);
 static void map_render(void);
 static void save_campaign(void);
 static void prepare_rewards(void);
+#ifndef FFT_MODULES
+static u8 bf_pages(void);                // campaign/brave_faith_ui.inc
+static void bf_page(u8 k);
+#define RESULT_NOTICES() bf_pages()
+#define RESULT_NOTICE(k) bf_page(k)
+#endif
 static void party_load(void);
 static void guests_restore(void);
 static void funds_load(void);
@@ -4932,7 +4938,13 @@ static u8 ai_think(void)
     return 0;
 }
 static void draw_turn(void) { mod_call(MOD_TURN, 0, 0); }
+#ifdef FFT_CHAPTER                          // the Brave/Faith pages after the spoils (brave_faith_ui.inc)
+#define RESULT_NOTICES() mod_call(MOD_MASTERY,4,0)
+#define RESULT_NOTICE(k) mod_call(MOD_MASTERY,3,k)
+static void draw_end(void) { if(st.reward_page>=3)RESULT_NOTICE((u8)(st.reward_page-3)); else mod_call(MOD_RESULTS, 0, 0); }
+#else
 static void draw_end(void) { mod_call(MOD_RESULTS, 0, 0); }
+#endif
 static void draw_status(void) { mod_call(st.page > 2 ? MOD_MASTERY : MOD_SCREENS, 1, 0); }   // 3, 4: mastery.inc
 #ifdef FFT_CHAPTER
 static u8 map_update(void)
@@ -4947,7 +4959,14 @@ static void map_start(u8 after)
     mod_call(MOD_BEATS,2,after);
     if(st.open_stage==OPEN_BEGIN)opening_battle(0);
 }
-static void save_campaign(void) { mod_call(MOD_SAVE, 0, 0); }
+// who Brave or Faith sends away (brave_faith.h) is asked of MASTERY, which holds the rule for
+// the notices: MOD_SAVE, the zone's largest image, only reads the mask
+static void save_campaign(void)
+{
+    u16 l=mod_call(MOD_MASTERY,5,0);
+    mod_call(MOD_SAVE,255,0);mod_context(MOD_SAVE)->bf_leave=l;
+    mod_call(MOD_SAVE,0,0);
+}
 static void prepare_rewards(void) { mod_call(MOD_RESOURCES,17,0); }
 // The campaign save read in place, looked up here: an image cannot call rt_save_view, and
 // save.inc's save_view_load (PARTY 1, 11, 12, 13) takes it from battle_save.view.
@@ -7839,7 +7858,10 @@ static u8 update(u8 fast)
     } else if (st.mode == M_END) {                 // the results: the battle again, or quit
 #ifdef FFT_CHAPTER                                 // (a chapter: back to the campaign)
         if(flow_bank&&st.end==END_VICTORY&&st.reward_ready) {
-            if(input_pressed(K_ESC))return 0;
+            // the spoils' three pages, then a page per Brave/Faith notice (brave_faith_ui.inc),
+            // which [ESC] does not skip: a unit leaving says so
+            u8 pages=(u8)(3+RESULT_NOTICES());
+            if(input_pressed(K_ESC)){if(st.reward_page>=3||pages==3)return 0;st.reward_page=3;st.open_clock=0;}
             if(st.open_clock<250)st.open_clock++;
             if(st.reward_page==2) {
                 if(input_pressed(K_UP)&&st.reward_scroll)st.reward_scroll--;
@@ -7847,7 +7869,7 @@ static u8 update(u8 fast)
             }
             if(input_pressed(K_A|K_ENTER)) {
                 st.open_clock=0;
-                if(++st.reward_page>=3)return 0;
+                if(++st.reward_page>=pages)return 0;
             }
             return 1;
         }
@@ -8996,6 +9018,7 @@ static u8 status_hand_row(void)
 static s16 status_hand_x(void) { return st.page ? US_SET_HAND_X : US_EQ_HAND_X; }
 #if defined(FFT_CHAPTER) && MOD_CORE
 #include "mastery.inc"                  // the job mastery: with modules, MOD_MASTERY's image
+#include "campaign/brave_faith_ui.inc"  // ...and so are the Brave/Faith notices
 #endif
 
 static void draw_status(void)
@@ -9109,7 +9132,15 @@ u16 mod_entry(u8 op, u8 a) { (void)op; (void)a; return 0; }
 #if !MOD_CORE && MOD_PART(MOD_MASTERY)         // the job mastery's image (mastery.inc)
 #ifdef FFT_CHAPTER
 #include "mastery.inc"
-u16 mod_entry(u8 op, u8 a) { (void)a; if (op == 2) return mastery_keys(); mastery_draw(); return 0; }
+#include "campaign/brave_faith_ui.inc"       // the Brave/Faith notices: cold, and room here
+u16 mod_entry(u8 op, u8 a)
+{
+    if (op == 5) return bf_leaving();
+    if (op == 4) return bf_pages();
+    if (op == 3) { bf_page(a); return 0; }
+    if (op == 2) return mastery_keys();
+    mastery_draw(); return 0;
+}
 #else
 u16 mod_entry(u8 op, u8 a) { (void)op; (void)a; return 0; }
 #endif
@@ -9210,6 +9241,9 @@ static void end_num(s16 x, s16 y, const char *t, u16 v)
 static void draw_end(void)
 {
 #ifdef FFT_CHAPTER
+#ifdef RESULT_NOTICE                             // one build: the notices are drawn here too
+    if(flow_bank&&st.end==END_VICTORY&&st.reward_ready&&st.reward_page>=3){RESULT_NOTICE((u8)(st.reward_page-3));return;}
+#endif
     if(flow_bank&&st.end==END_VICTORY&&st.reward_ready){result_draw();return;}
 #endif
     u8 *l = scene_l, *d = scene_l + RT_PSIZE, k = W->end_n, i, j = 0, n;
