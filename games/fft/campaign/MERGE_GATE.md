@@ -80,8 +80,14 @@ while the user's session is logged in (no linger).
 
 ## Measured
 
-| Gate | Before (per session, 2026-12-21 logs) | After (keeper, warm) |
+All on 2026-12-21, in the keeper's warm tree, on today's `main` (measured under the gate lock,
+`systemd-run -p MemoryMax=12G`).
+
+| Change | Before: old `ship-gate` | After: new gate |
 |---|---|---|
-| full | inputs 33 s warm / 535 s cold, 71 checks 120-162 s, fluidity ~3 min, golden-refresh 10-12 min in parallel: 15-30 min wall | see the table below |
-| fast (content rip) | the full gate | see the table below |
-| queue | up to 1 h 10 on the lock, rerun on any main move | one gate per batch, no rerun for light moves |
+| engine/tools (full lane) | 586 s (inputs 174, 71 checks 157, fluidity ~255) + golden-refresh `from-iso` 1059 s beside it: ~18 min wall | 212-271 s (inputs 33-40, `test` + `guard` 143-193, fluidity 36-38); golden from the rebuilt files, no `from-iso` |
+| map re-ship, Thieves Fort 91 (fast lane) | the full gate: ~18 min | 154 s (inputs 47, then studio-test 107 beside map 91 depth + trial 20 and 6 content checks 28); 196 s before studio-test ran in parallel |
+| Studio code, `feat/fft-sprite-studio-triage` (fast lane) | the full gate: ~18 min | 362 s (inputs 225: its own banks rebuilt, studio-test 109, ti3ds test 29, sprite-studio-test 11, checks 27) |
+| docs, `docs/fft-ledger-scene-poses` (light lane) | 0 s (docs-only skip, by hand) | 0 s (doc index + syntax), automatic |
+| cold tree | inputs 535 s | `from-iso` once, 1449 s (golden 294/294) |
+| queue | up to 1 h 10 on the lock, a rerun on any main move | one gate per batch; no rerun when main moved only in `MAIN_MOVED_OK` paths |
