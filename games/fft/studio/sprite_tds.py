@@ -356,7 +356,7 @@ def character_files(key):
 
 def look_files(key):
     """The base look page: look.txt (its state, the representative poses as lines of poses.txt,
-    then one knob a line: key, label, index of its value, values, help) and tilook.spp (those
+    then one knob a line: key, label, index of its value, values, help, A if advanced) and tilook.spp (those
     poses under the look being tried, else the look in force)."""
     ch = _character(key)
     pids = [q['pose'] for q in shown(ch)]
@@ -371,7 +371,8 @@ def look_files(key):
         vals = k['values']
         cur = next((n for n, v in enumerate(vals) if v == lk[k['key']]), 0)
         names = k.get('names') or [('%+g' % v if isinstance(v, int) and not isinstance(v, bool) else '%g' % v) for v in vals]
-        lines.append('\t'.join([k['key'], _flat(k['label']), str(cur), '|'.join(_flat(n) for n in names), _flat(k['help'])[:150]]))
+        lines.append('\t'.join([k['key'], _flat(k['label']), str(cur), '|'.join(_flat(n) for n in names),
+                               _flat(k['help'])[:150], 'A' if k.get('adv') else '-']))
     frames = []
     for p in rp:
         s_, _ = ss.ti_frame(i, p, lk)

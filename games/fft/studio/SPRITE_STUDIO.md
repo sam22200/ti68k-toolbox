@@ -325,3 +325,13 @@ stays reproducible by `make from-iso` + golden.
       S16 prefilter is the lever.
   - S2: the look page's Par défaut button (Y) tries the look shipped today (`units.LOOK`);
     A validates it.
+  - S7, S6, S8, S9 are new converter knobs (`units.sprite`), each neutral in `units.LOOK`:
+    `fftu.bin`, `fftw.bin`, `units.h` and `weapons.h` are rebuilt byte for byte.
+    - S7: Tête éclaircie lightens the rows above the chin, the skin apart; Vêtements foncés
+      darkens the rows under it.
+    - S6: Matières marquées finds the materials as the palette's ramps of rising luminance
+      (`units.ramps`) and darkens the cells where two of them meet.
+    - S8: the height, gap and row of the redrawn eyes.
+    - S9: Reflet blanc des yeux makes FFT's white CRT glint in the face (colour 2) skin.
+  - S10: S8 and S9 are « Avancé » knobs: SELECT on the look page switches lists, and the
+    list scrolls (9 rows).

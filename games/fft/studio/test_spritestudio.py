@@ -396,6 +396,23 @@ def test_triage_default_middles():
     assert all(v == 'dropped' and sub and sub != p for p, v, _, sub in m)
 
 
+
+def test_look_knobs():
+    # S6-S10: neutral by default (units.LOOK; fftu.bin itself is test_ti_frame_is_shipped's),
+    # each knob moves a frame, the advanced ones flagged for the console
+    import sprite_tds as t
+    import units
+    knobs = {k['key']: k for k in ss.LOOK_KNOBS}
+    assert all(units.LOOK[k] == knobs[k]['values'][knobs[k]['values'].index(units.LOOK[k])] for k in knobs)
+    i = ss.person('gafgarion')['canonical']
+    base = ss.ti_frame(i, '3', ss.look_norm({}))[0]
+    for lk in (dict(hair=1), dict(clothes=1), dict(materials=1), dict(eye_h=3), dict(glint=True)):
+        assert (ss.ti_frame(i, '3', ss.look_norm(lk))[0] != base).any(), lk
+    rows = [ln.split('\t') for ln in t.look_files('gafgarion')['gafgarion/look.txt'].decode().splitlines()[1:]]
+    assert all(len(r) == 6 for r in rows)
+    assert {r[0] for r in rows if r[5] == 'A'} == {'eye_h', 'eye_gap', 'eye_dy', 'glint'}
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):

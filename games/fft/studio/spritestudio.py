@@ -506,6 +506,22 @@ LOOK_KNOBS = [
          help='la peau du visage éclaircie de N gris'),
     dict(key='eyes', label='Yeux replacés', values=[True, False], names=['oui', 'non'],
          help='les yeux redessinés un par un (la réduction les fond en barre)'),
+    # S7, S6 (user 2026-12-21): the head lighter, the clothes darker, the materials marked
+    dict(key='hair', label='Tête éclaircie', values=[0, 1, 2], names=['non', '1 gris', '2 gris'],
+         help='cheveux et coiffe (au-dessus du menton) plus clairs de N gris, la peau à part'),
+    dict(key='clothes', label='Vêtements foncés', values=[0, 1, 2], names=['non', '1 gris', '2 gris'],
+         help='tout le corps sous le menton plus foncé de N gris'),
+    dict(key='materials', label='Matières marquées', values=[0, 1, 2], names=['non', '1 gris', '2 gris'],
+         help='là où deux matières se touchent (tissu, cuir, métal, cheveux), la case foncée de N gris'),
+    # S8, S9 under « Avancé » (S10)
+    dict(key='eye_h', label='Hauteur des yeux', values=[1, 2, 3], names=['1 px', '2 px', '3 px'], adv=True,
+         help='la hauteur des yeux redessinés, en lignes'),
+    dict(key='eye_gap', label='Écart des yeux', values=[2, 3], names=['2 colonnes', '3 colonnes'], adv=True,
+         help='l\'écart minimal entre les deux yeux (une case de peau entre eux à 2)'),
+    dict(key='eye_dy', label='Yeux plus haut / bas', values=[-1, 0, 1], adv=True,
+         help='les yeux redessinés une ligne plus haut (-1) ou plus bas (+1)'),
+    dict(key='glint', label='Reflet blanc des yeux', values=[False, True], names=['gardé', 'peau'], adv=True,
+         help='le pixel blanc que FFT met à côté des yeux pour les télés CRT, remplacé par la peau'),
 ]
 
 
