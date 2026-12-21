@@ -33,7 +33,7 @@
 
 #define EFX_MAX 128
 #define EFX_DIR ROOT "/studio/efx"
-typedef struct { char id[24], tier, cat[28], name[40], size[12], kind[16], film, plays[96], reuse[80], note[64], group[64], verdict[40], jobs[100], covers[100]; int open, monster; } EfxRow;
+typedef struct { char id[24], tier, cat[28], name[40], size[12], kind[16], film, plays[96], reuse[80], note[64], group[64], verdict[40], jobs[100], covers[100], light; int open, monster; } EfxRow;   /* light: g o r, '-' not filmed */
 typedef struct { int w, h, n, ms, ncol; u16 pal[256]; u8 *fr; } EfxClip;   /* fr: n frames of w*h indices */
 
 static EfxRow efx_rows[EFX_MAX];
@@ -84,6 +84,7 @@ static int efx_read_list(void)
         efx_field(&line, opn, sizeof opn); r->open = atoi(opn);
         efx_field(&line, r->jobs, sizeof r->jobs); efx_field(&line, opn, sizeof opn); r->monster = opn[0] == '1';
         efx_field(&line, r->covers, sizeof r->covers);
+        efx_field(&line, opn, sizeof opn); r->light = opn[0] ? opn[0] : '-';
         r->tier = (char)(tier[0] - '0'); r->film = film[0] == '1';
         efx_n++;
     }
@@ -279,6 +280,10 @@ static void efx_menu_apply(void)
 
 /* ---- drawing ---- */
 
+/* the TI light (fps and size, the PC's thresholds): its colour and word */
+static u16 efx_light_c(char l) { return l == 'g' ? C_OK : l == 'o' ? C_WARN : l == 'r' ? C_DANGER : C_MUTED; }
+static const char *efx_light_w(char l) { return l == 'g' ? "vert" : l == 'o' ? "orange" : l == 'r' ? "rouge" : ""; }
+
 static void efx_info(int x, int y, int w, const EfxRow *r)
 {
     char t[96];
@@ -311,7 +316,8 @@ static void efx_info(int x, int y, int w, const EfxRow *r)
         text(&font_small, x, y, t, C_TXT); y += font_small.line;
         text_wrap(&font_small, x, y, w, 3, efx_fig[8], C_WARN);
     } else if (efx_page == 1 && efx_fig[1][0]) {
-        snprintf(t, sizeof t, "TI %s", efx_fig[1]); text(&font_small, x, y, t, C_OK); y += font_small.line;
+        snprintf(t, sizeof t, "TI %s%s%s", efx_fig[1], r->light != '-' ? " · feu " : "", efx_light_w(r->light));
+        text(&font_small, x, y, t, r->light != '-' ? efx_light_c(r->light) : C_OK); y += font_small.line;
         snprintf(t, sizeof t, "%s o · %s img · %s fps", efx_fig[2], efx_fig[3], efx_fig[4]);
         text(&font_small, x, y, t, C_TXT); y += font_small.line;
         snprintf(t, sizeof t, "PS1 %s s · TI %s s%s", efx_fig[5], efx_fig[6], efx_slow ? " · ralenti x1/4" : "");
@@ -344,6 +350,7 @@ static void efx_info_compact(int x, int y, int w, const EfxRow *r)
     y += text_wrap(&font_body, x, y, w, 1, r->name, C_TXT) * font_body.line;
     snprintf(t, sizeof t, "%s · %s · %s", EFX_TIER(r), r->cat, r->size);
     y = efx_line(x, y, w, "", t, C_ACCENT2);
+    y = efx_line(x, y, w, "Feu TI : ", efx_light_w(r->light), efx_light_c(r->light));
     if (r->verdict[0] && strcmp(r->verdict, "-")) {
         snprintf(t, sizeof t, "%s%s", r->verdict, r->open ? " · note" : "");
         y = efx_line(x, y, w, "Verdict : ", t, strstr(r->verdict, " +") ? C_WARN : C_OK);
@@ -379,6 +386,11 @@ static void efx_draw_decision_top(void)
     text(&font_small, px + 3, 3, "PS1", RGB(255, 255, 255));
     y = 20 + ph + 4;
     k = px + 3;
+    if (efx_rows[efx_sel].light != '-') {
+        round_rect(k, y + 2, 9, 9, 4, efx_light_c(efx_rows[efx_sel].light));
+        text(&font_small, k + 13, y, efx_light_w(efx_rows[efx_sel].light), efx_light_c(efx_rows[efx_sel].light));
+        y += font_small.line + 2;
+    }
     if (efx_fig[1][0]) {
         snprintf(t, sizeof t, "%s fps", efx_fig[4]); text(&font_small, k, y, t, C_TXT); y += font_small.line;
         snprintf(t, sizeof t, "%s o", efx_fig[2]); text(&font_small, k, y, t, C_TXT); y += font_small.line;
@@ -466,6 +478,7 @@ static void efx_draw_bottom(void)
         int y = EFX_LIST_Y + i * EFX_ROW_H, on = efx_top + i == efx_sel;
         if (on) round_rect(2, y, BOT_W - 4, EFX_ROW_H - 1, 5, C_SURF2);
         text(&font_small, 6, y + 4, EFX_TIER(r), r->tier ? C_MUTED : C_OK);
+        if (r->light != '-') round_rect(57, y + 6, 6, 6, 3, efx_light_c(r->light));
         text(&font_body, 66, y + 2, r->name, C_TXT);
         if (r->verdict[0] && strcmp(r->verdict, "-"))
             text_r(&font_small, BOT_W - 64, y + 4, r->verdict, strstr(r->verdict, " +") ? C_WARN : C_OK);
