@@ -26,6 +26,10 @@ E3, decisions (records in games/fft/manifest/effects/, choices only):
   fft-effects category ID KEY [--by claude]   the user's category for one effect ('claude': back
                                           to the proposal)
   fft-effects sync [--host IP:PORT] [--once]   the console's verdicts and notes in, the list out
+  fft-effects 3ds ACT [K=V ...] [--shot DIR] [--host IP:PORT]   one action of the console's
+                                          « Studio effets » (QA): open close sel id=|i= play [id=]
+                                          tap x= y= key k= replay slow [on=] var k= verdict v=keep|
+                                          drop|approve|ai|variants|share with=EID note text= shot state
 fft-effects images [ID ...]               the kept images' map (ID.img) of filmed effects: the TI
                                           side filmed again, frames unchanged (all when no ID)
 fft-effects layers [ID ...]               each emitter rendered alone (EID/layers: the console's
@@ -114,6 +118,11 @@ def main():
     s = sub.add_parser('sync')
     s.add_argument('--host')
     s.add_argument('--once', action='store_true')
+    s = sub.add_parser('3ds')
+    s.add_argument('act')
+    s.add_argument('params', nargs='*')
+    s.add_argument('--host')
+    s.add_argument('--shot')
     s = sub.add_parser('images')
     s.add_argument('ids', nargs='*')
     s.add_argument('--workers', type=int, default=3)
@@ -220,6 +229,10 @@ def main():
     elif a.cmd == 'sync':
         import fxtds
         fxtds.sync_once(a.host) if a.once else fxtds.sync(a.host)
+    elif a.cmd == '3ds':
+        import fxtds
+        kv = dict(x.split('=', 1) for x in a.params)
+        print(json.dumps(fxtds.act(a.act, a.host, a.shot, **kv), ensure_ascii=False))
     elif a.cmd == 'images':
         from concurrent.futures import ThreadPoolExecutor
         rows = F.catalogue()

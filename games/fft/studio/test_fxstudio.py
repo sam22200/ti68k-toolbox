@@ -327,6 +327,25 @@ def test_console_pull():
     assert D.load('E017')['verdict']['value'] == 'keep'
 
 
+def test_console_api():
+    """`fft-effects 3ds ACT`: the names become the console's efx acts (studio_efx.inc efx_api),
+    a shot fetches both screens by efxshot."""
+    import fxtds
+    import tds
+    assert [fxtds.api_act(x) for x in ('open', 'tap', 'state', 'efxkey')] == ['efx', 'efxtap', 'efxstate', 'efxkey']
+    calls = []
+    keep = tds.act, tds.shot
+    tds.act = lambda a, host=None, **kv: calls.append((a, kv)) or dict(ok=True)
+    tds.shot = lambda d, host=None, action='shot': calls.append((action, d)) or dict(files=[d + '/shot-top.png'])
+    try:
+        assert fxtds.act('verdict', None, None, v='keep') == dict(ok=True)
+        assert fxtds.act('tap', None, '/x', x='10', y='40')['shot'] == ['/x/shot-top.png']
+        fxtds.act('shot', None, '/y')
+    finally:
+        tds.act, tds.shot = keep
+    assert calls == [('efxverdict', dict(v='keep')), ('efxtap', dict(x='10', y='40')), ('efxshot', '/x'), ('efxshot', '/y')], calls
+
+
 def test_native_entry():
     """A shipped native program is filmed off its `@N` entry and its ffpz program, not refused."""
     import fxstudio as F

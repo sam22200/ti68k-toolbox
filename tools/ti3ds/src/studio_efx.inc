@@ -171,6 +171,7 @@ static int efx_load(int i)
     efx_clip_free(&efx_ps);
     free(efx_ti.fr); memset(&efx_ti, 0, sizeof efx_ti);
     memset(efx_fig, 0, sizeof efx_fig);
+    efx_ai[0] = 0;                               /* no ID.txt: no look, not the last effect's */
     efx_loaded = i;
     snprintf(path, sizeof path, EFX_DIR "/%s.fxc", efx_rows[i].id);
     if ((b = slurp(path, &n))) { efx_clip_decode(&efx_ps, b, n); free(b); }
@@ -179,7 +180,6 @@ static int efx_load(int i)
     snprintf(path, sizeof path, EFX_DIR "/%s.txt", efx_rows[i].id);
     if ((f = fopen(path, "r"))) {
         for (k = 0; k < EFX_FIGS && fgets(efx_fig[k], sizeof efx_fig[k], f); k++) efx_fig[k][strcspn(efx_fig[k], "\n")] = 0;
-        efx_ai[0] = 0;
         if (k == EFX_FIGS && fgets(efx_ai, sizeof efx_ai, f)) efx_ai[strcspn(efx_ai, "\n")] = 0;
         fclose(f);
     }
@@ -1357,4 +1357,130 @@ static void efx_touch(int x, int y, int down_edge)
     if (i >= efx_n) return;
     if (i == efx_sel || (x >= BOT_W - 24 && efx_rows[i].film)) efx_play(i);   /* ▶: the TI detail */
     else { efx_sel = i; efx_dirty_top = 1; bot_dirty = 1; }
+}
+
+/* ---- /studio?act=efx...: the Effects Studio for the PC (Claude's QA, `fft-effects 3ds ACT`), as
+   spr_api does for the sprites. efx opens, efxclose, efxsel id=|i= (the list's cursor), efxplay [id=]
+   (the TI detail), efxtap x= y=, efxkey k=, efxreplay, efxslow [on=], efxvar k= (0 the film, k a
+   variant), efxverdict v=keep|drop|approve|ai|variants|share with=EID, efxnote text=, efxshot,
+   efxstate: each answers the state below. */
+static void efx_esc(char *d, size_t n, const char *s)
+{
+    size_t j = 0;
+    for (; *s && j + 2 < n; s++) { if (*s == '"' || *s == '\\') d[j++] = '\\'; d[j++] = (unsigned char)*s < 32 ? ' ' : *s; }
+    d[j] = 0;
+}
+
+static int efx_find(const char *id)
+{
+    int i;
+    for (i = 0; i < efx_n && strcmp(efx_rows[i].id, id); i++) {}
+    return i < efx_n ? i : -1;
+}
+
+static int efx_pending(void)                   /* requests written, not yet taken by the PC */
+{
+    DIR *d = opendir(EFX_DIR "/out");
+    struct dirent *e;
+    int k = 0;
+    if (!d) return 0;
+    while ((e = readdir(d))) if (strstr(e->d_name, ".json")) k++;
+    closedir(d);
+    return k;
+}
+
+static int efx_api(const char *act, const char *query, char *out, size_t n)
+{
+    char v[300], v2[24];
+    const char *err = NULL;
+    int i, sent = efx_sent;
+    if (!strcmp(act, "efx")) { if (panel != P_EFX) efx_open(); if (panel != P_EFX) err = toast; }
+    else if (strcmp(act, "efxstate") && panel != P_EFX) err = "the Effects Studio is not open (act=efx)";
+    else if (strcmp(act, "efxstate") && !efx_n) err = "no list (fft-effects push-3ds)";
+    else if (!strcmp(act, "efxclose")) { if (rep_active()) rep_close(); efx_close(); }
+    else if (!strcmp(act, "efxsel")) {
+        i = query_get(query, "id", v, sizeof v) ? efx_find(v) : (query_get(query, "i", v, sizeof v) ? atoi(v) : -1);
+        if (i < 0 || i >= efx_n) err = "id=EID or i=N of the list";
+        else { efx_sel = i; efx_page = 0; efx_menu = efx_pick = 0; efx_scroll_to(); efx_dirty_top = 1; }
+    } else if (!strcmp(act, "efxplay")) {
+        i = query_get(query, "id", v, sizeof v) ? efx_find(v) : efx_sel;
+        if (i < 0) err = "no such effect in the list";
+        else { efx_play(i); if (efx_page != 1) err = toast; }
+    } else if (!strcmp(act, "efxtap")) {
+        query_get(query, "x", v, sizeof v); query_get(query, "y", v2, sizeof v2);
+        efx_touch(atoi(v), atoi(v2), 1);
+    } else if (!strcmp(act, "efxkey")) {
+        query_get(query, "k", v, sizeof v);
+        if (!st_key_bit(v)) err = "k: A B X Y L R LEFT RIGHT UP DOWN SELECT START";
+        else efx_keys(st_key_bit(v), 0);
+    } else if (!strcmp(act, "efxreplay")) { efx_t0 = osGetTime(); efx_dirty_top = 1; }
+    else if (!strcmp(act, "efxslow")) {
+        efx_slow = query_get(query, "on", v, sizeof v) ? atoi(v) != 0 : !efx_slow;
+        efx_t0 = osGetTime(); efx_dirty_top = 1;
+    } else if (!strcmp(act, "efxvar")) {
+        query_get(query, "k", v, sizeof v);
+        if (efx_page != 1) err = "the TI detail is not open (act=efxplay)";
+        else if (atoi(v) < 0 || atoi(v) > efx_nvar) err = "k: 0 the film, 1..variants";
+        else efx_var_show(atoi(v));
+    } else if (!strcmp(act, "efxverdict")) {     /* the decision panel's rows, without the panel */
+        static const struct { const char *v; int row; } ROWS[] = {
+            { "keep", 0 }, { "drop", 2 }, { "approve", 3 }, { "variants", 4 }, { "ai", 8 } };
+        query_get(query, "v", v, sizeof v);
+        if (efx_page != 1) err = "the TI detail is not open (act=efxplay)";
+        else if (!strcmp(v, "share")) {
+            query_get(query, "with", v2, sizeof v2);
+            if (!v2[0]) err = "with=EID";
+            else if (!efx_out("share", NULL, v2, NULL)) {
+                snprintf(efx_rows[efx_sel].verdict, sizeof efx_rows[efx_sel].verdict, "partager %s", v2);
+                say("Partage écrit, le PC le relève");
+            }
+        } else {
+            for (i = 0; i < (int)(sizeof ROWS / sizeof *ROWS) && strcmp(ROWS[i].v, v); i++) {}
+            if (i == (int)(sizeof ROWS / sizeof *ROWS)) err = "v: keep drop share approve ai variants";
+            else { efx_menu = 1; efx_msel = ROWS[i].row; efx_menu_apply(); efx_menu = 0; efx_pick = 0; efx_dirty_top = 1; }
+        }
+        if (!err && efx_sent == sent) err = toast;     /* nothing written: the toast says why */
+    } else if (!strcmp(act, "efxnote")) {          /* a note with this text: the open report, else one on the whole picture */
+        int opened = !rep_active();
+        query_get(query, "text", v, sizeof v);
+        if (opened) efx_report();
+        if (!rep_active()) err = "no report could open";
+        else { err = rep_send(v); if (opened) rep_close(); }
+        efx_dirty_top = 1;
+    } else if (!strcmp(act, "efxshot")) {
+        efx_draw_top(); efx_dirty_top = 0;
+        target(bot_img, BOT_W); draw_bottom(); bot_dirty = 0;
+        if (studio_shot()) err = "PNG write failed";
+    } else if (strcmp(act, "efxstate"))
+        err = "act: efx efxclose efxsel efxplay efxtap efxkey efxreplay efxslow efxvar efxverdict efxnote efxshot efxstate";
+    if (strcmp(act, "efxshot")) bot_dirty = 1;
+    {
+        const EfxRow *r = efx_n ? &efx_rows[efx_sel] : NULL;
+        const char *sub = rep_active() ? "note" : efx_page != 1 || !efx_menu ? "" : efx_pick ? "share" : efx_img_page ? "images"
+                        : efx_lay_page ? "layers" : efx_tone_page ? "tone" : "decision";
+        int ps = 0, ti = 0, here = r && efx_loaded == efx_sel;
+        char name[96], verdict[96], ai[120], e[200], var[64], st[200];
+        if (here) efx_frames(&ps, &ti);
+        efx_esc(name, sizeof name, r ? r->name : "");
+        efx_esc(verdict, sizeof verdict, r ? r->verdict : "");
+        efx_esc(ai, sizeof ai, here ? efx_ai : "");
+        efx_esc(e, sizeof e, err ? err : "");
+        efx_esc(var, sizeof var, efx_var ? efx_vars[efx_var - 1].name : "");
+        efx_esc(st, sizeof st, toast_frames > 0 ? toast : "");
+        snprintf(out, n, "{\"ok\": %s%s%s%s, \"open\": %s, \"page\": \"%s\", \"sub\": \"%s\", \"effects\": %d, \"sel\": %d, "
+                 "\"id\": \"%s\", \"name\": \"%s\", \"filmed\": %s, \"light\": \"%c\", \"loaded\": \"%s\", "
+                 "\"frame_ps\": %d, \"frames_ps\": %d, \"frame_ti\": %d, \"frames_ti\": %d, \"slow\": %s, \"variant\": \"%s\", \"variants\": %d, "
+                 "\"verdict\": \"%s\", \"notes_open\": %d, \"ai\": \"%s\", \"menu_row\": %d, \"sort\": \"%s\", \"pick_sel\": %d, \"pick_n\": %d, "
+                 "\"layers\": [%d, %d], \"images\": [%d, %d], \"tone\": [%d, %d], \"sent\": %d, \"pending\": %d, \"status\": \"%s\"}",
+                 err ? "false" : "true", err ? ", \"error\": \"" : "", err ? e : "", err ? "\"" : "",
+                 panel == P_EFX ? "true" : "false", efx_page ? "detail" : "list", sub, efx_n, efx_sel,
+                 r ? r->id : "", name, r && r->film ? "true" : "false", r && r->light ? r->light : '-',
+                 efx_loaded >= 0 && efx_loaded < efx_n ? efx_rows[efx_loaded].id : "",
+                 ps, here ? efx_ps.n : 0, ti, here ? efx_ti.n : 0, efx_slow ? "true" : "false", var, efx_nvar,
+                 verdict, r ? r->open : 0, ai, efx_menu ? efx_msel : -1, EFX_PSORT[efx_psort], efx_pick ? efx_psel : -1, efx_pick ? efx_ord_n : 0,
+                 efx_lay_loaded == efx_loaded && here ? efx_lay_ticked() : 0, efx_lay_loaded == efx_loaded && here ? efx_lay_n : 0,
+                 efx_img_loaded == efx_loaded && here ? efx_img_kept() : 0, efx_img_loaded == efx_loaded && here ? efx_img_n : 0,
+                 efx_tone[0], efx_tone[1], efx_sent, efx_pending(), st);
+    }
+    return err ? 1 : 0;
 }

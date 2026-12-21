@@ -95,3 +95,21 @@ def sync(host=None, interval=3.0, log=print):
             down = True
             time.sleep(max(interval, 5.0))
         time.sleep(interval)
+
+
+def api_act(name):
+    """`fft-effects 3ds ACT`'s name -> the console's act (studio_efx.inc efx_api): open -> efx,
+    tap -> efxtap; an efx... name passes as it is."""
+    return name if name.startswith('efx') else 'efx' if name == 'open' else 'efx' + name
+
+
+def act(name, host=None, shot_dir=None, **params):
+    """One action of the console's Effects Studio (/studio?act=efx...): Claude's QA. `shot`
+    fetches both screens as PNGs into shot_dir; a shot_dir with another action takes one after."""
+    a = api_act(name)
+    if a == 'efxshot':
+        return tds.shot(shot_dir or '.', host, action='efxshot')
+    r = tds.act(a, host, **params)
+    if shot_dir:
+        r = dict(r, shot=tds.shot(shot_dir, host, action='efxshot')['files'])
+    return r

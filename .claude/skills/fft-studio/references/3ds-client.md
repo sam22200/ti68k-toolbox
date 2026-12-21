@@ -158,6 +158,26 @@ its state), 5 Look, 6 Duel, 7 Résultat, 8 Effets.
 - Voice: the console dictates through its paired gateway (`/v1/transcriptions`); the web
   client posts to `/api/transcribe`, which converts with ffmpeg and calls the gateway at
   `FFT_STUDIO_GATEWAY` (default `http://127.0.0.1:8790`).
+- Claude drives each Studio of the console by `POST /studio?act=...` (`api.c`, one entry,
+  `spr_api` then `studio_api`): the maps (`fft-studio 3ds ACT`), the sprites (`spr...` acts),
+  the scenes (`act=scn&do=...`) and the effects (`efx...` acts, `studio_efx.inc` `efx_api`,
+  2026-12-21: `fft-effects 3ds ACT [K=V ...] [--shot DIR]`, `fxtds.act`): `open`, `close`,
+  `sel id=EID|i=N` (the list's cursor; the films load 0.25 s later, as on the console),
+  `play [id=]` (the TI detail), `tap x= y=`, `key k=A|B|X|Y|L|R|LEFT|...`, `replay`,
+  `slow [on=0|1]`, `var k=` (0 the film, k a variant), `verdict v=keep|drop|approve|ai|variants`
+  or `v=share with=EID` (the decision panel's rows, written to `studio/efx/out/` as the user's
+  taps would be: the sync applies them), `note text=` (the shared reporter, whole picture),
+  `shot` (both screens; `--shot DIR` after any act), `state`. Every answer is the state:
+  `page` list|detail, `sub` decision|share|images|layers|tone|note, the effect (`id`,
+  `name`, `filmed`, `loaded`), the films' `frame_ps`/`frames_ps`, `frame_ti`/`frames_ti`,
+  `slow`, `variant`, `verdict`, `ai`, the share picker's `sort`, `layers`/`images`
+  (ticked/kept, total), `tone`, `sent` and `pending` (requests the PC has not taken yet),
+  `status` (the toast); a refused act is `ok: false` with the toast's reason.
 - QA in Azahar: point Azahar's `ti3ds.cfg` `gateway=` at a test gateway
   (`gateway.py --port 8791 --dir TMP`), never the user's real one, and restore it after;
   run the server with `FFT_STUDIO_SANDBOX` and `FFT_STUDIO_GATEWAY=http://127.0.0.1:8791`.
+  When another session's Azahar runs, never `azahar.sh stop` (it kills every Azahar): run a
+  private one instead, its own `XDG_DATA_HOME`/`XDG_CONFIG_HOME` (the shared home's config,
+  `nand`, `sysdata` and OS image copied into a scratch dir), its own Xvfb display and
+  `port=` in its `ti3ds.cfg` (`--host 127.0.0.1:PORT`); kill only its pid. The effects'
+  pulls then go to `FFT_EFFECT_SANDBOX` records.
