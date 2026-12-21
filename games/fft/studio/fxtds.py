@@ -32,8 +32,10 @@ def pull(host=None):
             o = json.loads(raw)
             key, t = o.get('key') or o.get('effect'), o['type']   # the shared reporter puts "effect" first-level
             if t == 'verdict':
-                D.decide(key, o['value'], 'user', share_with=o.get('share_with') or None)
+                D.decide(key, o['value'], 'user', o.get('variant') or None, share_with=o.get('share_with') or None)
                 done.append('%s %s' % (key, o['value']))
+            elif t == 'ask':
+                done.append('%s demande #%d' % (key, D.ask(key, o.get('value') or 'variants')['id']))
             elif t == 'share':
                 import fxcatalog
                 played, bank = fxcatalog.share_pick(key, o.get('with') or o['share_with'])

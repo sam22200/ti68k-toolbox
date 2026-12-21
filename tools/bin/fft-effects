@@ -26,6 +26,10 @@ E3, decisions (records in games/fft/manifest/effects/, choices only):
   fft-effects category ID KEY [--by claude]   the user's category for one effect ('claude': back
                                           to the proposal)
   fft-effects sync [--host IP:PORT] [--once]   the console's verdicts and notes in, the list out
+fft-effects asks [--all] [--done ID N]   the clients' « Rendus par Claude » waiting (point 7)
+fft-effects claude-variants ID NAME=ARGS[@POOL] ...   Claude's answer: three exports recorded,
+                                          filmed three at once (settings already filmed served
+                                          again), the request closed
 E4: fft-effects cycles ID [--variant N]   the 68000's cycles a frame of the cast (ti-cycles, PC = TI)
 E5: fft-effects ship ID [--apply]         what an approved verdict writes in effects.json, the
                                           Makefile and EFFECT_CHOICES.md; --apply only on the
@@ -105,6 +109,12 @@ def main():
     s = sub.add_parser('sync')
     s.add_argument('--host')
     s.add_argument('--once', action='store_true')
+    s = sub.add_parser('asks')
+    s.add_argument('--all', action='store_true')
+    s.add_argument('--done', nargs=2, metavar=('ID', 'N'))
+    s = sub.add_parser('claude-variants')
+    s.add_argument('id')
+    s.add_argument('sets', nargs='+', help='NAME=ARGS[@POOL], e.g. "petit=--scale 0.6@fx"')
     s = sub.add_parser('cycles')
     s.add_argument('id')
     s.add_argument('--variant')
@@ -192,6 +202,19 @@ def main():
     elif a.cmd == 'sync':
         import fxtds
         fxtds.sync_once(a.host) if a.once else fxtds.sync(a.host)
+    elif a.cmd == 'asks':
+        if a.done:
+            print('%d closed' % D.ask_done(a.done[0], ident=int(a.done[1])))
+        for eid, x in D.asks(not a.all):
+            print('ASK effets %s #%d %s [%s] %s' % (eid, x['id'], x['at'][:16], x['state'], x['what']))
+    elif a.cmd == 'claude-variants':
+        sets = []
+        for t in a.sets:
+            name, _, rest = t.partition('=')
+            args, _, pool = rest.rpartition('@') if '@' in rest else (rest, '', 'fx')
+            sets.append((name, args.split(), pool or 'fx'))
+        for name, m in D.claude_variants(a.id, sets, log=lambda m: print(m, flush=True)).items():
+            print('%s : %s' % (name, m.get('error') or '%d o, %.1f fps' % (m.get('bytes') or 0, m.get('fps_ti') or 0)))
     elif a.cmd == 'cycles':
         import fxcycles
         fxcycles.measure(a.id, a.variant)

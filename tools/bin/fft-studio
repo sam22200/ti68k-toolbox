@@ -305,6 +305,10 @@ def main():
                     for s, x in sc.asks(pending)]
             out += [(x['at'], ('sprites', k, x['id']), lambda k=k, x=x: said_other('sprites', ss, k, 'notes', x))
                     for k, x in ss.asks(pending)]
+            import fxdecide as fd               # the Effects Studio: « Rendus par Claude »
+            out += [(x['at'], ('effects', e, x['id']),
+                     lambda e=e, x=x: 'ASK effets %s #%d %s [%s] des rendus TI (fft-effects claude-variants %s ...)'
+                     % (e, x['id'], x['at'][11:16], x['state'], e)) for e, x in fd.asks(pending)]
             return sorted(out, key=lambda r: r[0])
 
         def said(m, x):

@@ -21,6 +21,7 @@
   POST /api/effects/ID/note             {text}: a note of the user's
   POST /api/effects/ID/variant          {name, args, pool?} -> {job}: recorded and filmed
   POST /api/effects/ID/cycles           {variant?} -> {job}: the 68000's cycles (E4)
+  POST /api/effects/ID/ask              {what?}: « Rendus par Claude », a request to the open session
 E5 (writing effects.json) is never reachable from here: it takes the user's explicit
 request in words (`fft-effects ship ID --apply`).
 """
@@ -170,6 +171,9 @@ class Handler(BaseHTTPRequestHandler):
             import ledger
             ledger.VIA.set('web')
             return self.send(200, dict(category=fxcatalog.set_category(m[1], b['value'])))
+        m = re.fullmatch(r'/api/effects/(E\d+)/ask', p)
+        if m:                          # « Rendus par Claude »: waits for the open session
+            return self.send(200, D.ask(m[1], b.get('what') or 'variants'))
         m = re.fullmatch(r'/api/effects/(E\d+)/(decide|approve|note|variant|cycles)', p)
         if m:
             import ledger
