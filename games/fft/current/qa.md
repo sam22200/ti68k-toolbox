@@ -68,7 +68,10 @@ a free tile now shows the ability's name, its caster faces the centre, and a dam
 added status shows its word under the number, as Oil does (Stasis Sword's Stop, ac47a470,
 `core-area-impact-check`). A critical says so (4bc6af57, the user's pick A + B): its victim
 flashes 24 frames, white and black by four, and "Critical" sits under the number as a word
-(`test_fft` blows, `core-combat-check` UI).
+(`test_fft` blows, `core-combat-check` UI). A miss dodges (the user's request, same session):
+its target takes the DEFEND frame and slides three pixels aside and back over 12 frames, then
+idles (`test_fft` blows). Band 2's effect draw keeps 12 bytes after both (`ram-check`): the
+next resident byte must be paid for elsewhere.
 
 ## Open items
 
