@@ -254,9 +254,6 @@ static void save_campaign(void)
     if (w--) save.flags[w >> 3] |= (u8)(1 << (w & 7));
     if (CD(LOCATION)) save.loc = (u8)CD(LOCATION);      // the battle's place on the world map
     guests_update();
-#if MOD_CORE
-    bf_send_away();                     // Brave/Faith leavers gone (brave_faith.h; modular: fft.c)
-#endif
     if (CD(PARTY) & 1 || st.party_in) save_party();
     if(flow_bank&&st.reward_ready&&!already&&(CD(PARTY)&1||st.party_in))save_rewards();
     // the bag is what was written now, as when it was the save itself: a repeated exit

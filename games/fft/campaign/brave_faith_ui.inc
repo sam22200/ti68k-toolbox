@@ -1,7 +1,7 @@
 // The Brave/Faith notices after the spoils' three pages (result_ui.inc): one page each, in the
 // source's order (brave_faith.h), the unit speaking in the campaign's dialogue box -- its
-// portrait, its name, its line, and their keys (bf_notice_keys). The departure is the save's:
-// bf_send_away marks the leavers gone just before it (fft.c save_campaign).
+// portrait, its name, its line, and the results' keys (result_keys). The departure is the
+// save's: result_keys marks the leavers gone (bf_send_away) as the last page closes.
 // The lines are the source's own (EVENT/REQUIRE.OUT through tools/management_data.py), read
 // in place from ffmg's roster section after Remove Unit's thirteen entries: per notice twelve
 // generic lines (man, woman, monster; the variant is the unit's slot & 3, as the source's
@@ -79,12 +79,26 @@ static void bf_page(u8 k)
 }
 static void bf_notice_draw(void){bf_page((u8)(st.reward_page-3));}
 
-// The results' turn from page 3 on (fft.c update, M_END): [A]/[ENTER] to the next notice,
-// [ESC] skips none; 0 once all were read, or with none, and the results end. `arrive`: the
-// page was just reached by a key, which must not count for it.
-static u8 bf_notice_keys(u8 arrive)
+// The results' keys (fft.c update, M_END), cold code kept out of the resident: the spoils'
+// three pages (result_ui.inc: [ESC] skips them, [UP]/[DOWN] scroll the items), then a notice
+// a page, which [ESC] does not skip, a unit leaving says so. 0 once the last is read: the
+// leavers are then marked gone (bf_send_away), and the save takes them out.
+static u8 result_keys(void)
 {
-    u8 n=bf_pages(),k=(u8)(st.reward_page-3);
-    if(!arrive&&k<n&&input_pressed(K_A|K_ENTER))st.reward_page++,k++;
-    return k<n;
+    u8 n=bf_pages();
+    if(st.reward_page<3) {
+        if(input_pressed(K_ESC))st.reward_page=3;
+        else {
+            if(st.open_clock<250)st.open_clock++;
+            if(st.reward_page==2) {
+                if(input_pressed(K_UP)&&st.reward_scroll)st.reward_scroll--;
+                if(input_pressed(K_DOWN)&&st.reward_scroll+4<st.reward_n)st.reward_scroll++;
+            }
+            if(input_pressed(K_A|K_ENTER)){st.open_clock=0;st.reward_page++;}
+            if(st.reward_page<3)return 1;
+        }
+    } else if(input_pressed(K_A|K_ENTER))st.reward_page++;
+    if((u8)(st.reward_page-3)<n)return 1;
+    bf_send_away();
+    return 0;
 }

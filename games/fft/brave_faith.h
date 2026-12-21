@@ -44,10 +44,10 @@ static u8 bf_unit(u8 i)
                       permanent_stat(W->permanent_base[i][1],u->faith));
 }
 #define bf_kept() (CD(PARTY)&1||st.party_in)   // save.inc save_campaign: the party is saved
-// Just before the save: the units leaving are marked gone (DC_GONE), which the save already
-// takes out of the roster, equipment and all, on both of its paths (save.inc). Run by
-// MOD_MASTERY in the modular build (fft.c save_campaign): MOD_SAVE, the zone's largest
-// image, stays as it was. A repeated exit finds them gone: the same save, no notice.
+// As the results' last page closes (brave_faith_ui.inc result_keys), before the save: the
+// units leaving are marked gone (DC_GONE), which the save already takes out of the roster,
+// equipment and all, on both of its paths (save.inc): MOD_SAVE, the zone's largest image,
+// stays as it was. A repeated exit finds them gone: the same save, no notice.
 static void bf_send_away(void)
 {
     u8 i;
