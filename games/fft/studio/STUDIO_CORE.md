@@ -46,10 +46,10 @@ still triggers a reconstruction from the disc.
 | S4b | One note schema (`author`; the sprite notes' older `by` still read); the « 🤖 Claude » requests in the scene and sprite Studios, one `fft-studio asks --watch` for all | Studio-only | done |
 | S4c | Undo and redo in the scene and sprite Studios (`core.parts` / `push_change` / `step`) | Studio-only | done |
 | S5a | PC: one 3DS sync loop for the maps, sprites and scenes (`studio/sync3ds.py`, started by the hub), one sha-index pusher (`tds.push_index`) and one outbox reader (`tds.pull_outbox`) | Studio-only | done |
-| S5b | Console: one outbox for every mode; the shared reporter in the effects mode | Studio-only, new .3dsx | |
+| S5b | Console: one outbox, `studio/out/`, for the maps, sprites and scenes (a `"studio"` member each); the PC still reads the older app's `spr/out` and `scn/out` | Studio-only, new .3dsx | done |
 | S5c | Console: the map Studio's notes through the shared reporter `rep_*` | Studio-only, new .3dsx | |
 | S5d | A hub "À faire" list on the console | Studio-only, new .3dsx | |
-| S6 | Combat effects: records, decisions and 3DS pull on the core | Studio-only | |
+| S6 | Combat effects: records, decisions and 3DS pull on the core; the shared reporter in the effects mode (it needs their records) | Studio-only, new .3dsx | |
 
 Rules for the whole project:
 - No bulk rewrite of records. Each step is tested on a copy of the user's records.
@@ -184,4 +184,21 @@ used to be started apart: it now runs with the others.
 - The combat effects still push on demand only (their Studio's "3DS" button) until S6.
 
 `make -C games/fft studio-test` runs `studio/test_sync3ds.py` (a console in a dict).
+
+## S5b: one outbox on the console
+
+Every console mode writes its requests in `studio/out/`, with a `"studio"` member:
+`"maps"` (file names start with the map number), `"sprites"` (`spr-`), `"scenes"`
+(`scn-`); the shared reporter's files start with `rep-` and carry the mode's member in
+their subject. `tds.pull_outbox(..., studio=NAME)` takes only that Studio's requests and
+leaves the others; a request with no member, written by an older app, is the maps'. The
+sprite and scene rounds still read `studio/spr/out` and `studio/scn/out` until every
+console runs the new app.
+
+On the console, leaving the map Studio drops only the maps' pending requests
+(`ST_MINE`: a name starting with a digit), and its spinner counts only those.
+
+Checked in Azahar (2026-12-20): a report sent from the Sprite Studio lands in
+`studio/out/rep-*.json` with `"studio": "sprites"`; `make -C tools/ti3ds test` passes.
+The effects mode gets the shared reporter with S6: its requests need records to land in.
 

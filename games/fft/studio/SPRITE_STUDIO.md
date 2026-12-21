@@ -220,7 +220,7 @@ leaving 70.2 KB, mostly scene-unique poses for the user to judge.
 - **Sync** (`studio/sprite_tds.py`; `fft-sprites sync`, or `fft-sprites serve --3ds`): the
   PC pushes `studio/spr/list.txt` and the open character's poses, animations, info and two
   SPP1 picture files (only what changed, shas in `index.txt`), and applies the console's
-  `studio/spr/out/*.json` as the user's. A round costs 0.5 s; a character is rebuilt when
+  requests in the Studios' one outbox (`studio/out/`, `"studio": "sprites"`) as the user's. A round costs 0.5 s; a character is rebuilt when
   its record changes (3-8 s, Ramza's 404 poses: 192 KB PS1 + 105 KB TI).
 - QA in Azahar (a private home, port 8097, test gateway 8792): verdict, approval, note and
   look went console -> record -> console; `test_3ds_bridge` replays it in memory.

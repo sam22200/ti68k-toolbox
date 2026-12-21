@@ -139,7 +139,7 @@ its state), 5 Look, 6 Duel, 7 Résultat, 8 Effets.
   in place (view, zoom and centre kept); the Studio screen never opens by itself unless a
   map was asked for (web "📱 3DS", the console's Décis. > Cartes page).
 - The console writes one JSON file per note (point, zone or whole map), decision, look
-  step, undo/redo, rip state or map request in `studio/out/`; a pull applies them as the
+  step, undo/redo, rip state or map request in `studio/out/` (the Studios' one outbox: `"studio": "maps"`, file names starting with the map number; the sprites' `spr-`, the scenes' `scn-`, reports `rep-`); a pull applies them as the
   user's and deletes them. Notes go at once (no batch): a darker/lighter note changes the
   pictures while the user looks; the Notes page is the stack of what was sent and answered.
 - The sync loop keeps a map asked for during a round (the real console takes seconds a

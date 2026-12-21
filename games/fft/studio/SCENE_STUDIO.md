@@ -60,7 +60,7 @@ mauvaise pose, mauvais sprite, mauvais moment, texte, cadrage, autre -- then ✎
 the PC reads it with `studio/reports.py` into the note's `report`: kind, x, y, region),
 Y the scene's page: its map decisions (A approves, X refuses a proposal; approving a
 default makes it the user's), the dialogues' staging (left/right, then A) and the notes with Claude's replies. What the console writes
-(studio/scn/out/) becomes the user's own in the record, as on the web page; `sync-3ds`
+(the Studios' one outbox, studio/out/, "studio": "scenes") becomes the user's own in the record, as on the web page; `sync-3ds`
 pushes the record again so the console shows the replies. Claude's QA without the command
 grid: `POST /studio?act=scn&scene=S&do=line+|line-|play|page|note:TEXT|report|report:TEXT|approve:KEY|reject:KEY`
 (Azahar, a test gateway). On the console: the « Studios » command, then « Scènes ».
