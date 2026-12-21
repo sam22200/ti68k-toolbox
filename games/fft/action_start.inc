@@ -1,4 +1,5 @@
 // Cold start/reset and facing. ACTION owns this in the native chapter build.
+#include "face_towards.h"
 static void action_pose_start(u8 a,u8 t)
 {
     Unit *ua=&st.unit[a],*ut=&st.unit[t];
@@ -14,8 +15,7 @@ static void action_pose_start(u8 a,u8 t)
 #endif
     // Issued actions can change the resources used by a cached forecast.
     if(W){W->num_ok=0;W->fc_key=0;}
-    if(dx||dz)
-        ua->face=(dx<0?-dx:dx)>(dz<0?-dz:dz)?(dx>0?0:1):(dz>0?2:3);
+    unit_face_towards(ua,dx,dz);
 }
 static void act_start(u8 a,u8 t)
 {

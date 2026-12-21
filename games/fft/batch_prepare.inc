@@ -1,3 +1,4 @@
+#include "face_towards.h"
 #include "cast_return.inc"
 // THE DEAD ARE NOT SHOWN (3DS bug 4e10bc4e, 2026-12-17). A KO body stays in the source
 // footprint and is prepared as the source does (a miss, its draws kept: the rules and the RNG
@@ -33,6 +34,10 @@ static u8 batch_prepare(CastBatch *b,u8 ordered)
     // All validation precedes payment/RNG/action ownership/output changes.
     mime_record(a,b->follow==MATH_BIND?UNIT_CELL(&st.unit[a]):area_resolution_cell(b->follow,b->ref),b->ability,b->follow,b->ref);
     act_start(a,a);st.abil=b->ability;st.hit=0;
+    if(b->follow!=MATH_BIND){            // facing the area's centre (3DS ac47a470: Stasis Sword backwards)
+        u16 c=area_resolution_cell(b->follow,b->ref);
+        if(c<MAP_N)unit_face_towards(&st.unit[a],(s16)TILE_X[c]-st.unit[a].x,(s16)TILE_Z[c]-st.unit[a].z);
+    }
     st.kx=st.unit[a].x;st.kz=st.unit[a].z;
     st.unit[a].mp-=skill_cost(a,b->ability);
     b->mask=(u16)mask;

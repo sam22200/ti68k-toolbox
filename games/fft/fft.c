@@ -8633,9 +8633,12 @@ static void draw_hud(void)
     k[2] = st.act;
     if ((st.mode == M_AIM||st.mode==M_CAST_RANGE) && o && st.reach[CURSOR_CELL] == 1 && aim_ok(o - 1)) {
         k[0] = M_AIM; k[1] = st.act; k[2] = o - 1;
-        if (st.ai == AI_AIM && st.abil != NO_ABIL && st.ai_t >= AI_PREVIEW && CURSOR_CELL == st.ai_tgt) {
-            k[0] = M_ACT; k[1] = st.abil; k[2] = st.act;
-        }
+    }
+    // The AI's ability name, on a unit or on the empty centre of an area (3DS ac47a470:
+    // Agrias' Stasis Sword aimed at a free tile showed no name).
+    if ((st.mode == M_AIM||st.mode==M_CAST_RANGE) && st.ai == AI_AIM && st.abil != NO_ABIL
+        && st.ai_t >= AI_PREVIEW && CURSOR_CELL == st.ai_tgt) {
+        k[0] = M_ACT; k[1] = st.abil; k[2] = st.act;
     }
     if (k[0] == M_AIM) { forecast = k[2] + 1; k[0] = 0; }
     forecast_key = forecast ? (u16)((u16)(AbId)(st.abil + 1) << 4 | forecast) : 0;
