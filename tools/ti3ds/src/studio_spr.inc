@@ -25,7 +25,8 @@
                      offsets, frames of palette indices run-length coded as FXA1, 0 transparent)
      index.txt       written last: its writes (api_fs_gen) say a push landed
    The console writes its open character in studio/spr/open.txt and one JSON request a file in
-   studio/spr/out/ (verdict, approve, note, look, looktry, anim); the PC applies them as the user's.
+   the Studios' one outbox, studio/out/ ("studio": "sprites"; verdict, approve, note, look,
+   looktry, anim); the PC applies them as the user's.
 
    List page (0): the characters by group with their faces, A or a tap opens one (held up/down
    scrolls fast; a monster is listed, not opened yet). A character opens on its base look (2)
@@ -365,10 +366,10 @@ static int spr_out(const char *type, const char *pose, const char *value, const 
 {
     char path[160];
     FILE *f;
-    mkdir(ROOT "/studio", 0777); mkdir(SPR_DIR, 0777); mkdir(SPR_DIR "/out", 0777);
-    snprintf(path, sizeof path, SPR_DIR "/out/%llu-%d.json", (unsigned long long)osGetTime(), spr_sent);
+    mkdir(ROOT "/studio", 0777); mkdir(STUDIO_OUT, 0777);
+    snprintf(path, sizeof path, STUDIO_OUT "/spr-%llu-%d.json", (unsigned long long)osGetTime(), spr_sent);
     if (!(f = fopen(path, "w"))) { say("Studio sprites : écriture SD impossible"); return -1; }
-    fprintf(f, "{\"type\": \"%s\", \"key\": ", type); st_json_str(f, spr_rows[spr_loaded].key);
+    fprintf(f, "{\"studio\": \"sprites\", \"type\": \"%s\", \"key\": ", type); st_json_str(f, spr_rows[spr_loaded].key);
     if (pose) { fputs(", \"pose\": ", f); st_json_str(f, pose); }
     if (value) { fputs(", \"value\": ", f); st_json_str(f, value); }
     if (text_) { fputs(", \"text\": ", f); st_json_str(f, text_); }
@@ -577,14 +578,14 @@ static void spr_rep_sent(const char *text_, const char *kind)
 
 static void spr_rep_freeze(int on) { spr_frozen = on; spr_dirty_top = 1; }
 
-static RepMode spr_rm = { SPR_DIR "/out", "", { "PS1", "TI" }, spr_rep_draw, spr_rep_context, spr_rep_kinds,
+static RepMode spr_rm = { STUDIO_OUT, "", { "PS1", "TI" }, spr_rep_draw, spr_rep_context, spr_rep_kinds,
                            spr_rep_ids, 8, spr_rep_sent, spr_rep_freeze };
 
 static void spr_report(void)
 {
     if (spr_loaded < 0 || !spr_page) return;
-    mkdir(ROOT "/studio", 0777); mkdir(SPR_DIR, 0777); mkdir(SPR_DIR "/out", 0777);
-    snprintf(spr_rm.subject, sizeof spr_rm.subject, "\"sprite\": \"%s\"", spr_rows[spr_loaded].key);
+    mkdir(ROOT "/studio", 0777); mkdir(STUDIO_OUT, 0777);
+    snprintf(spr_rm.subject, sizeof spr_rm.subject, "\"studio\": \"sprites\", \"sprite\": \"%s\"", spr_rows[spr_loaded].key);
     rep_open(&spr_rm, 1);
 }
 
