@@ -345,9 +345,8 @@ stays reproducible by `make from-iso` + golden.
       validates it.
   - S14: the console lists every monster on the disc, whatever its chapter, like the jobs:
     sixteen ordinary families (sheets 134-149, DORA2 the Hydra) and the special ones
-    (Byblos, the Lucavi, Reis's dragon…), each under its name. A monster on its own SHP
-    (MON, CYOKO) did not open at all before: `units.native30` knows only the human families,
-    and `ss.native30` now gives it an empty shipped profile.
+    (Byblos, the Lucavi, Reis's dragon…), each under its name. Those on their own SHP
+    (MON, CYOKO) stay listed « bientôt »: they open with the FMB1 converter (plan S2).
   - S5: ZR on the look page shows, at the top, the character under the look tried beside the
     characters already in the game (`units.CHARS`, each under its look in force), the same
-    three poses; a monster's references show their standing pose (`ref.txt`, `ref.spp`).
+    three poses (`ref.txt`, `ref.spp`).

@@ -47,7 +47,7 @@ def _ss():
 
 def native(person):
     ss = _ss()
-    return {str(f) for f in ss.native30(ss.sheet(ss.person(person)['canonical'])['shp'])}
+    return {str(f) for f in units.native30(ss.sheet(ss.person(person)['canonical'])['shp'])}
 
 
 def kept(person):

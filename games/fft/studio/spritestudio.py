@@ -240,13 +240,6 @@ def persons():
     return _c['persons']
 
 
-def native30(shp):
-    """The shipped pose profile of a body family (units.native30); a monster on its own SHP
-    (MON, CYOKO) has none: its body ships as a whole (campaign/MONSTER_BODY.md). S14: without
-    this, those monsters did not open at all."""
-    return units.native30(shp) if shp in units.ARMED else []
-
-
 def person(key):
     p = next((x for x in persons() if x['key'] == key or str(x['canonical']) == str(key)), None)
     if p is None:
@@ -349,7 +342,7 @@ def anims(i):
     timelines, its distinct frames, the frames it adds beyond native30."""
     s = sheet(i)
     offs, _ = _seq(s['seq'])
-    names, nf, nat = anim_names(), len(shp(s['shp'])), native30(s['shp'])
+    names, nf, nat = anim_names(), len(shp(s['shp'])), units.native30(s['shp'])
     out = []
     for a in range(128):
         if offs[2 * a] < 0 and offs[2 * a + 1] < 0:
@@ -1264,7 +1257,7 @@ def character(key):
                 s['events'].add(u['event'])
                 s['count'] += u.get('count', 1)
                 q['appear'] += u.get('count', 1)
-    nat = native30(sheet(i)['shp'])
+    nat = units.native30(sheet(i)['shp'])
     native = [pid for pid in poses_ if _split(pid)[0] is None and int(pid) in nat]
     nr = near(i, list(poses_))
     for pid, q in poses_.items():

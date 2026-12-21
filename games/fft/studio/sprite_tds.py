@@ -389,10 +389,8 @@ def look_files(key):
 def ref_files(key, ch, rp, shape):
     """S5: the characters already in the game (units.CHARS), each under its look in force, for
     the look page's comparison (ZR): ref.txt (rows, then the names) and ref.spp, column by
-    column. A human shows the same poses as the character; a monster's references show their
-    standing pose alone."""
-    human = ch['sheet']['shp'] in ('TYPE1', 'TYPE2')
-    rows = list(rp[:3]) if human else ['9']
+    column, the character's first three poses (only the human bodies open: OPEN_SHP)."""
+    rows = list(rp[:3])
     names, frames = [], []
     for _, file, _ in ss.units.CHARS:
         s = next(x for x in ss.sheets() if x['name'] == file and not x['same_as'])
