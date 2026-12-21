@@ -214,6 +214,7 @@ redraws their meaning at 5x5 instead.
 |---|---|---|
 | `EVENT/ATCHELP.LZW` | item and ability descriptions | uncompressed despite the name |
 | `EVENT/SMALL.OUT` | generic names | table at `0xec + u32 at 0x70`, split on `0xFE`/`0xFF` |
+| `EVENT/REQUIRE.OUT` | post-battle Brave/Faith warnings (text section 1) and departures (2), join replies (3) | loads at `0x801bf000`; section offsets at file `0xce70` (32 u32), text `0x80` after; entries split on `0xFE`, speaker line `E3 08` name or `E1` (the unit) `E3 00`; 0..11 generic Brave, 12..23 Faith, `24+group` / `0x62+group` story; read by `management_data.brave_faith_texts` |
 | `EVENT/*.EVT`, `EVENT/TEST.EVT` | event scripts and dialogue | censused by the campaign text tools |
 
 ## Maps: `MAP/MAPxxx.GNS`

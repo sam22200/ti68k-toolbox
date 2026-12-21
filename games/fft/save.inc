@@ -64,6 +64,7 @@ static void funds_load(void)
 #include "batch_commit.inc"
 #endif
 #include "chapter_validate.h"
+#include "brave_faith.h"                 // permanent_stat; the Brave/Faith departures
 
 static void be16(u8 *p, u16 v) { p[0] = (u8)(v >> 8); p[1] = (u8)v; }
 static void learn(u8 *bits, u8 p) { bits[p >> 3] |= (u8)(0x80 >> (p & 7)); }
@@ -86,13 +87,6 @@ static void save_rewards(void)
     memset(save.deploy_battle,0,sizeof save.deploy_battle);
 }
 
-// Source post-battle rule: keep one quarter of the net change, truncating
-// signed changes toward zero. The original also resets the live value to it.
-static u8 permanent_stat(u8 base,u8 current)
-{
-    return current>=base?(u8)(base+((u16)(current-base)>>2)):
-                         (u8)(base-((u16)(base-current)>>2));
-}
 static void save_permanent_stats(SaveUnit *s,Unit *u,u8 who,u8 slot)
 {
     u8 k;

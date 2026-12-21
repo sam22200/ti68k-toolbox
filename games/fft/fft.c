@@ -1596,6 +1596,11 @@ static u8 map_update(void);
 static void map_render(void);
 static void save_campaign(void);
 static void prepare_rewards(void);
+#ifndef FFT_MODULES
+static u8 result_keys(void);             // campaign/brave_faith_ui.inc
+static void bf_notice_draw(void);
+#define RESULT_KEYS() result_keys()
+#endif
 static void party_load(void);
 static void guests_restore(void);
 static void funds_load(void);
@@ -4932,7 +4937,12 @@ static u8 ai_think(void)
     return 0;
 }
 static void draw_turn(void) { mod_call(MOD_TURN, 0, 0); }
+#ifdef FFT_CHAPTER                          // the Brave/Faith pages after the spoils (brave_faith_ui.inc)
+#define RESULT_KEYS() ((u8)mod_call(MOD_MASTERY,6,0))
+static void draw_end(void) { mod_call(st.reward_page>=3?MOD_MASTERY:MOD_RESULTS, 0, 0); }
+#else
 static void draw_end(void) { mod_call(MOD_RESULTS, 0, 0); }
+#endif
 static void draw_status(void) { mod_call(st.page > 2 ? MOD_MASTERY : MOD_SCREENS, 1, 0); }   // 3, 4: mastery.inc
 #ifdef FFT_CHAPTER
 static u8 map_update(void)
@@ -7854,17 +7864,9 @@ static u8 update(u8 fast)
     } else if (st.mode == M_END) {                 // the results: the battle again, or quit
 #ifdef FFT_CHAPTER                                 // (a chapter: back to the campaign)
         if(flow_bank&&st.end==END_VICTORY&&st.reward_ready) {
-            if(input_pressed(K_ESC))return 0;
-            if(st.open_clock<250)st.open_clock++;
-            if(st.reward_page==2) {
-                if(input_pressed(K_UP)&&st.reward_scroll)st.reward_scroll--;
-                if(input_pressed(K_DOWN)&&st.reward_scroll+4<st.reward_n)st.reward_scroll++;
-            }
-            if(input_pressed(K_A|K_ENTER)) {
-                st.open_clock=0;
-                if(++st.reward_page>=3)return 0;
-            }
-            return 1;
+            // the spoils' three pages, then a page per Brave/Faith notice: cold, their keys
+            // are MOD_MASTERY's (brave_faith_ui.inc result_keys)
+            return RESULT_KEYS();
         }
         if(input_pressed(K_A|K_ENTER|K_ESC))return 0;
 #else
@@ -9014,6 +9016,7 @@ static u8 status_hand_row(void)
 static s16 status_hand_x(void) { return st.page ? US_SET_HAND_X : US_EQ_HAND_X; }
 #if defined(FFT_CHAPTER) && MOD_CORE
 #include "mastery.inc"                  // the job mastery: with modules, MOD_MASTERY's image
+#include "campaign/brave_faith_ui.inc"  // ...and so are the Brave/Faith notices
 #endif
 
 static void draw_status(void)
@@ -9127,7 +9130,15 @@ u16 mod_entry(u8 op, u8 a) { (void)op; (void)a; return 0; }
 #if !MOD_CORE && MOD_PART(MOD_MASTERY)         // the job mastery's image (mastery.inc)
 #ifdef FFT_CHAPTER
 #include "mastery.inc"
-u16 mod_entry(u8 op, u8 a) { (void)a; if (op == 2) return mastery_keys(); mastery_draw(); return 0; }
+#include "campaign/brave_faith_ui.inc"       // the Brave/Faith notices: cold, and room here
+u16 mod_entry(u8 op, u8 a)
+{
+    (void)a;
+    if (op == 6) return result_keys();     // the results' keys (fft.c update, M_END)
+    if (op == 2) return mastery_keys();
+    if (op) mastery_draw(); else bf_notice_draw();   // 0: draw_end's notice page
+    return 0;
+}
 #else
 u16 mod_entry(u8 op, u8 a) { (void)op; (void)a; return 0; }
 #endif
@@ -9228,6 +9239,9 @@ static void end_num(s16 x, s16 y, const char *t, u16 v)
 static void draw_end(void)
 {
 #ifdef FFT_CHAPTER
+#ifdef RESULT_KEYS                               // one build: the notices are drawn here too
+    if(flow_bank&&st.end==END_VICTORY&&st.reward_ready&&st.reward_page>=3){bf_notice_draw();return;}
+#endif
     if(flow_bank&&st.end==END_VICTORY&&st.reward_ready){result_draw();return;}
 #endif
     u8 *l = scene_l, *d = scene_l + RT_PSIZE, k = W->end_n, i, j = 0, n;

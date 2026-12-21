@@ -132,6 +132,88 @@ static void check_permanent_stats(void)
     remove("ffsave.sav");
 }
 
+// Brave/Faith after a victory (brave_faith.h): on the settled values, Brave 6..15 and Faith
+// 85..94 warn, Brave < 6 (else Faith >= 95) leaves the roster with its equipment; Ramza,
+// guests, units joining now and lost ones are exempt. Both save paths: the first party
+// creation and a party loaded from the save.
+static const char *const bf_lines[BF_KINDS][3][4]={   // EVENT/REQUIRE.OUT, man / woman / monster
+    {{"I'm...I'm afraid.","I saw blood again.","Can I sit","I....I saw him"},
+     {"Curse a person","I'm...scared...","Is fighting with","Why don't people"},
+     {"(I survived","(Wars among","(Human eyes","(I...don't like"}},
+    {{"As long as I live","Is God the only","Lord, please forgive","But St. Ajora"},
+     {"A world without","I feel atrocious","I can't trust people","Changing the world"},
+     {"(The god humans","(I'm a monster.","(My...creator?","(I'm a monster."}},
+    {{"I...can't hold","I don't want to murder","It's time I pull","I've had it."},
+     {"I can't...my legs","Whatever the reason","I'm sorry...I...I","Please! Don't come"},
+     {"(Yeah, I'm a monster","(I beg you","(I don't want to deal","(Call me chicken"}},
+    {{"Believers will be saved","If one finds the Lord","Fate is telling me","I'd rather go with"},
+     {"I want to pray","I'm leaving you","I can't waste","I can't stand seeing"},
+     {"(Naturally, we get","(Humans think","(Must obey","(Naturally, we get"}}};
+static void bf_set(u8 i,u8 brave0,u8 brave,u8 faith0,u8 faith)
+{
+    W->permanent_base[i][0]=brave0;st.unit[i].brave=brave;
+    W->permanent_base[i][1]=faith0;st.unit[i].faith=faith;
+}
+static void check_brave_faith(void)
+{
+    static const u8 verdicts[][3]={{5,50,1<<BF_LEAVE_BRAVE},{6,50,1<<BF_WARN_BRAVE},
+        {15,84,1<<BF_WARN_BRAVE},{16,85,1<<BF_WARN_FAITH},{16,94,1<<BF_WARN_FAITH},
+        {16,95,1<<BF_LEAVE_FAITH},{5,95,1<<BF_LEAVE_BRAVE},{10,90,(1<<BF_WARN_BRAVE)|(1<<BF_WARN_FAITH)},
+        {3,90,(1<<BF_WARN_FAITH)|(1<<BF_LEAVE_BRAVE)},{6,95,(1<<BF_WARN_BRAVE)|(1<<BF_LEAVE_FAITH)},
+        {50,50,0},{0,100,1<<BF_LEAVE_BRAVE}};
+    u8 k,i,path,p[4],n,kind;
+    for(k=0;k<sizeof verdicts/sizeof *verdicts;k++)assert(bf_verdict(verdicts[k][0],verdicts[k][1])==verdicts[k][2]);
+    for(path=0;path<2;path++) {
+        Save base,s,again;
+        // the inventory and roster the same battle saves with nobody leaving
+        remove("ffsave.sav");sw_init(61);if(path){save_campaign();party_load();}
+        save_campaign();assert(rt_load(SAVE_NAME,&base,sizeof base)&&base.n==5);
+        remove("ffsave.sav");sw_init(61);if(path){save_campaign();party_load();assert(st.party_in);}
+        for(n=0,i=0;i<NUNIT;i++)if(unit_party_member(&st.unit[i])&&i!=U_RAMZA)p[n++]=i;
+        assert(n==4);
+        bf_set(U_RAMZA,3,3,99,99);                    // exempt: stays, settled as it is
+        bf_set(p[0],5,5,50,50);                       // leaves for Brave
+        bf_set(p[1],6,6,95,95);                       // warned for Brave, leaves for Faith
+        bf_set(p[2],15,15,85,85);                     // warned twice
+        bf_set(p[3],8,0,90,99);                       // settled first: Brave 6, Faith 92, warned twice
+        for(k=0;k<2;k++){u8 e,worn=0;for(e=0;e<EQ_N;e++)worn|=st.unit[p[k]].eq[e]!=0xFF;assert(worn);}  // the leavers wear something
+        // exemptions: Ramza, a guest, a unit joining now, a lost one
+        assert(!bf_unit(U_RAMZA));
+        W->guest_key[p[0]]=1;assert(!bf_unit(p[0]));W->guest_key[p[0]]=0;
+        st.unit[p[0]].allegiance|=ALLEGIANCE_INVITED;assert(!bf_unit(p[0]));st.unit[p[0]].allegiance&=(u8)~ALLEGIANCE_INVITED;
+        {u8 dc=st.unit[p[0]].dc;st.unit[p[0]].dc=DC_CRYSTAL;assert(!bf_unit(p[0]));st.unit[p[0]].dc=dc;}
+        // the notices: warnings unit by unit, then departures, in the source's lines (ffmg,
+        // which a campaign battle loads with its flow bank)
+        if(!flow_ui)flow_ui=rt_file("ffmg",RT_NULL);
+        assert(flow_ui);
+        {static const u8 who[]={1,2,2,3,3,0,1},what[]={BF_WARN_BRAVE,BF_WARN_BRAVE,BF_WARN_FAITH,
+            BF_WARN_BRAVE,BF_WARN_FAITH,BF_LEAVE_BRAVE,BF_LEAVE_FAITH};
+         for(k=0;k<7;k++){
+             const char *line;u8 j=k,at=bf_next(&j);
+             kind=(u8)(at>>5);at&=31;
+             assert(at==p[who[k]]&&kind==what[k]);
+             line=bf_text(at,kind);
+             assert(!strncmp(line,bf_lines[kind][st.unit[at].female][at&3],strlen(bf_lines[kind][st.unit[at].female][at&3])));
+         }
+         k=7;assert(bf_next(&k)==255&&bf_pages()==7);}
+        {u8 job=st.unit[p[2]].job;st.unit[p[2]].job=94;      // a monster speaks the monster lines
+         assert(!strncmp(bf_text(p[2],BF_WARN_FAITH),bf_lines[BF_WARN_FAITH][2][p[2]&3],5));st.unit[p[2]].job=job;}
+        // the notice pages are 3..9; closing the last marks the leavers gone, for the save
+        st.reward_page=3;assert(result_keys());st.reward_page=10;assert(!result_keys());
+        save_campaign();assert(rt_load(SAVE_NAME,&s,sizeof s));
+        assert(s.n==3&&s.unit[0].type==2&&s.unit[0].brave==3&&s.unit[0].faith==99);
+        for(k=1;k<3;k++)assert(s.unit[k].name==st.unit[p[k+1]].name&&s.unit[k].job==st.unit[p[k+1]].job);
+        assert(s.unit[1].brave==15&&s.unit[1].faith==85&&s.unit[2].brave==6&&s.unit[2].faith==92);
+        for(k=3;k<PARTY_MAX;k++)assert(!s.unit[k].job);
+        assert(!memcmp(s.inv,base.inv,sizeof s.inv));  // their equipment went with them
+        // the leavers are gone (bf_send_away), the others' verdicts hold after the settlement:
+        // their four warnings again, and a repeated exit changes nothing
+        assert(st.unit[p[0]].dc==DC_GONE&&st.unit[p[1]].dc==DC_GONE&&bf_pages()==4);
+        save_campaign();assert(rt_load(SAVE_NAME,&again,sizeof again)&&!memcmp(&s,&again,sizeof s));
+    }
+    remove("ffsave.sav");
+}
+
 static void check_away_compaction(void)
 {
     Save a,b;u8 actor,slot,k;
@@ -167,6 +249,7 @@ int main(void)
     check_gil_roundtrip();
     check_permanent_stats();
     check_away_compaction();
+    check_brave_faith();
     remove("ffsave.sav");
     // A crystal teaches EVERY ability it lists, not only the one picked, and only
     // for a skill set the taker has held: a set it never unlocked is the job FFT
@@ -235,6 +318,6 @@ int main(void)
          assert(s2.n==s1.n&&s2.unit[0].level==s1.unit[0].level+1&&!memcmp(s2.unit[1].jp,s1.unit[1].jp,sizeof s1.unit[1].jp));}
     }
     remove("ffsave.sav");
-    puts("Gariland: KO counters 3..0 survive both save paths; crystals teach their abilities;\n          crystals/chests/gone leave; undeployed records and stats survive");
+    puts("Gariland: KO counters 3..0 survive both save paths; crystals teach their abilities;\n          crystals/chests/gone leave; undeployed records and stats survive;\n          Brave/Faith warn and send away on both save paths");
     return 0;
 }
