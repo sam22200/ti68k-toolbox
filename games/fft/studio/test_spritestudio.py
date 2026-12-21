@@ -357,6 +357,45 @@ def test_list_groups():
     assert len(line) == 11 and line[9] == 'J' and line[10] == '1'
 
 
+
+def test_scene_only_and_steps():
+    # S12: Teta is staged at Zeakden, never fights: no battle item, only her scenes
+    import sprite_tds as t
+    ch = t._character('teta')
+    assert ss.group(ch['person'])[0] == 'S' and t.scene_only(ch)
+    rows = t.anim_rows(ch, [q['pose'] for q in t.shown(ch)], True)
+    assert rows and all(r['kind'] == 'S' for r in rows)
+    # S13: a scene gesture is held (01C's were 2/60 s each), a battle step keeps its wait and
+    # its mirror reaches the console (Spin Fist's turn)
+    sc = next(r for r in rows if r['key'] == 'scn:01C')
+    assert sum(st['wait'] >= t.SCENE_HOLD for st in sc['steps']) >= 10
+    lines = t.character_files('algus')['algus/animlist.txt'].decode().splitlines()
+    steps = [st for ln in lines for st in ln.split('\t')[-1].split()]       # Spin Fist turns (mirrored)
+    assert any(st.endswith(':1') for st in steps) and any(st.count(':') == 1 for st in steps)
+
+
+
+def test_triage_default_middles():
+    import sprite_tds as t
+    import units
+    # S2: 'default' tries the shipped look, 'reset' drops the trial
+    assert t.try_look('algus', 'default') == units.LOOK == ss.look_norm(None)
+    t.try_look('algus', 'reset')
+    assert 'algus' not in t.TRIAL
+    # S16: battle animations showing the same poses are one row, its verdict theirs
+    ch = t._character('algus')
+    rows = t.anim_rows(ch, [q['pose'] for q in t.shown(ch)])
+    sets = [frozenset(r['poses']) for r in rows if r['kind'][0] == 'C']
+    assert len(sets) == len(set(sets)) and any(r.get('alike') for r in rows)
+    # S17: middle images proposed dropped for a key pose of the same animation; an evenly
+    # paced one (Treasure, eight facings) keeps all its images
+    c = ss.character('algus')
+    m = ss._middles(c, set())
+    treasure = next(a for a in c['anims'] if str(a['key']) == '21')
+    assert m and not {p for p, *_ in m} & {s['pose'] for s in treasure['facings'][0]['steps']}
+    assert all(v == 'dropped' and sub and sub != p for p, v, _, sub in m)
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):

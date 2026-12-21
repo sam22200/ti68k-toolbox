@@ -158,7 +158,7 @@ def faces_spp(chars=None):
 _files = {}          # key -> (record mtime, files): a character's pictures are made once per change
 _chars = {}          # key -> (record mtime, spritestudio.character)
 TRIAL = {}           # key -> the look the console is trying (not saved until it is validated)
-SPR_STEPS = 48                                     # steps of an animation item sent to the console
+SPR_STEPS = 96                                     # steps of an animation item sent to the console
 REPS = ('9', '11', '15', '19', '23')                # the base look's poses: standing, walking, hit, lying
 
 
@@ -208,12 +208,53 @@ def fr(name):
     return name[:1].upper() + name[1:]
 
 
-def anim_rows(ch, pids):
+SCENE_HOLD = 30      # S13: a scene gesture held this long (60ths of a second) before the next one
+
+
+def _held(a, kind):
+    """An animation's steps with a pose; in a scene item (kind 'S') its last step is held
+    SCENE_HOLD: a scene's gestures are mostly one held pose each (Teta's 01C: twelve of them,
+    2/60 s apiece), which played back to back flickered (S13)."""
+    st = [s for s in (a['facings'][0]['steps'] if a['facings'] else ()) if s.get('pose')]
+    if kind == 'S' and st:
+        st[-1] = dict(st[-1], wait=max(st[-1]['wait'], SCENE_HOLD))
+    return st
+
+
+def _merged(rows):
+    """S16: battle animations showing the same poses become one row (one verdict decides them
+    all; they play one after another). Its key is the member that already holds a verdict, else
+    the first one listed, so a verdict stays put; the others' names are counted."""
+    groups = {}
+    for r in rows:
+        groups.setdefault(frozenset(r['poses']), []).append(r)
+    out = []
+    for g in groups.values():
+        if len(g) == 1:
+            out.append(g[0])
+            continue
+        g.sort(key=lambda r: (not r['verdict'], -r['uses'], -r['appear'], r['key']))
+        head = dict(g[0], members=[m for r in g for m in r['members']], uses=sum(r['uses'] for r in g),
+                    appear=sum(r['appear'] for r in g), alike=len(g) - 1,
+                    steps=[st for r in g for st in r['steps']])         # each one plays in turn
+        head['name'] = '%s (+%d semblable%s)' % (g[0]['name'], len(g) - 1, 's' if len(g) > 2 else '')
+        out.append(head)
+    return out
+
+
+def scene_only(ch):
+    """S12: the person is in the scenes-only group (spritestudio.GROUPS 'S')."""
+    return ss.group(ch['person'])[0] == 'S'
+
+
+def anim_rows(ch, pids, scene_only=False):
     """The animations to rip (user 2026-12-20: « travailler par animations », far fewer items
     than poses), most used first: each battle animation that adds poses beyond native30, then
     one item per Chapter I scene holding the character's gestures there (scn:SSS). Left out,
     and counted by `anim_skipped`: aliases, animations that only show shipped poses, scenes of
-    other chapters. new = poses beyond native30, rem = the new ones proposed or decided dropped."""
+    other chapters. new = poses beyond native30, rem = the new ones proposed or decided dropped.
+    scene_only (S12, a person of the scenes-only group): no battle item; a battle animation
+    their scenes play joins that scene's item."""
     byp = {q['pose']: q for q in ch['poses']}
     shown_ = set(pids)
 
@@ -223,7 +264,7 @@ def anim_rows(ch, pids):
         rem = [p for p in new if (byp[p].get('verdict') or {}).get('value') == 'dropped']
         return dict(key=key, name=name, members=[str(a['key']) for a in members], poses=ps, new=new, rem=rem,
                     uses=uses, appear=appear, kind=kind,
-                    steps=[st for a in members for st in (a['facings'][0]['steps'] if a['facings'] else ()) if st.get('pose')],
+                    steps=[st for a in members for st in _held(a, kind)],
                     bytes=sum(byp[p]['bytes'] or 0 for p in new if p not in rem),
                     verdict=(ch['anim_verdicts'] if 'anim_verdicts' in ch else {}).get(key) or {})
 
@@ -231,7 +272,7 @@ def anim_rows(ch, pids):
     for a in ch['anims']:
         if a.get('alias') is not None or not set(a['poses']) & shown_:
             continue
-        if a['actions']:
+        if a['actions'] and not scene_only:
             name = a['name'] if a['name'] and not a['name'].startswith('animation') else a['actions'][0]
             r = item(str(a['key']), fr(name) if name else 'Animation %s' % a['key'], [a], len(a['actions']),
                      sum(u.get('count', 1) for u in a['scenes']), 'C' + ('S' if a['scenes'] else ''))
@@ -244,6 +285,7 @@ def anim_rows(ch, pids):
                 if a not in sc['members']:
                     sc['members'].append(a)
                 sc['appear'] += u.get('count', 1)
+    rows = _merged(rows)
     rows.sort(key=lambda r: (-r['uses'], -r['appear'], r['key']))
     for sid, sc in sorted(scenes.items()):
         r = item('scn:' + sid, 'Scène %s%s' % (sid, ' · ' + sc['name'] if sc['name'] else ''), sc['members'], 0,
@@ -293,13 +335,14 @@ def character_files(key):
         info.append('#%d\t%s\t%s\t%s\t%s' % (n['id'], n.get('pose') or '-', n['state'], _flat(n['text'])[:120],
                                             _flat(n['replies'][-1]['text'])[:160] if n['replies'] else ''))
     alines = []
-    for r in anim_rows(ch, pids):
+    for r in anim_rows(ch, pids, scene_only(ch)):
         v = r['verdict']
         alines.append('\t'.join(map(str, [
             r['key'], _flat(r['name'])[:40], r['kind'] or '-', r['uses'], r['appear'], len(r['poses']), len(r['new']),
             len(r['rem']), r['bytes'], v.get('value') or '-', v.get('state') or '-', v.get('by') or '-',
             ','.join(str(at[p]) for p in r['poses']),
-            ' '.join('%d:%d' % (at.get(st['pose'], -1), st['wait']) for st in r['steps'][:SPR_STEPS])])))
+            ' '.join('%d:%d%s' % (at.get(st['pose'], -1), st['wait'], ':1' if st.get('flip') else '')
+                     for st in r['steps'][:SPR_STEPS])])))
     pre = key + '/'
     out = {pre + 'animlist.txt': ('\n'.join(alines) + '\n').encode(),
            pre + 'poses.txt': ('\n'.join(lines) + '\n').encode(),
@@ -340,10 +383,14 @@ def look_files(key):
 
 
 def try_look(key, value):
-    """The console's knobs ('scale=2;light=4', indices into LOOK_KNOBS' values) as the look tried."""
+    """The console's knobs ('scale=2;light=4', indices into LOOK_KNOBS' values) as the look tried;
+    'reset' drops the trial, 'default' tries the look shipped today (S2: units.LOOK)."""
     if value == 'reset':
         TRIAL.pop(key, None)
         return ss.look_of(key)
+    if value == 'default':
+        TRIAL[key] = ss.look_norm(None)
+        return TRIAL[key]
     lk = dict(ss.look_norm(TRIAL.get(key) or ss.look_of(key)))
     knobs = {k['key']: k for k in ss.LOOK_KNOBS}
     for kv in str(value).split(';'):
@@ -392,7 +439,7 @@ def _apply(o, out):
     elif t == 'anim':
         ch = _character(key)
         pids = [q['pose'] for q in shown(ch)]
-        rows = anim_rows(ch, pids)
+        rows = anim_rows(ch, pids, scene_only(ch))
         row = next((r for r in rows if r['key'] == str(o['pose'])), None)
         if row is None:
             raise ValueError("l'animation %s n'est plus listée" % o['pose'])
