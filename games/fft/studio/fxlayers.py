@@ -187,6 +187,25 @@ def set_title(eid, inst, title, by='claude', core=None):
     return lay
 
 
+def tone_variant(eid, value, by='user', log=print):
+    """The console's « Ton » (point b): the effect's own export with `--tone L,C` (L, C
+    whole steps, -3..3), recorded as `ton-lLcC` and filmed. Returns its name."""
+    r = next(x for x in F.catalogue() if x['id'] == eid)
+    lt, ct = ([max(-3, min(3, int(v))) for v in str(value).split(',')] + [0])[:2]
+    args, pool = base(r)
+    out, i = [], 0
+    while i < len(args):                        # a tone already in the base is replaced
+        if args[i] == '--tone':
+            i += 2
+            continue
+        out.append(args[i])
+        i += 1
+    name = 'ton-l%dc%d' % (lt, ct)
+    D.add_variant(eid, name, out + (['--tone', '%d,%d' % (lt, ct)] if lt or ct else []), pool, by=by)
+    D.film_variant(eid, name, log=log)
+    return name
+
+
 def kept_variant(eid, layers, by='user', log=print):
     """The console's « Couches » retained: the effect's own export with `--keep` = the ticked
     layers, recorded as a variant and filmed. Returns its name."""

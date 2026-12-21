@@ -66,6 +66,7 @@ static int efx_lay_n, efx_lay_frames, efx_lay_ticks, efx_lay_archive, efx_lay_ra
 static int efx_lay_x, efx_lay_y, efx_lay_calib = 1000, efx_lay_loaded = -1, efx_lay_page, efx_lay_sel, efx_lay_top;
 static int efx_lay_bytes, efx_lay_fps10, efx_lay_imgs;    /* the ticked set's estimate */
 static char efx_lay_light;
+static int efx_tone_page, efx_tone_sel, efx_tone[2];      /* the tone (point b): light, contrast, -3..3 */
 static unsigned long long efx_held;                       /* while a report is open: the clock's time, frozen */
 static int efx_frozen;
 
@@ -460,7 +461,8 @@ static void efx_play(int i)
 {
     efx_sel = i; efx_menu = 0; efx_pick = 0;
     if (!efx_rows[i].film) { say("Pas encore filmé : fft-effects film sur le PC"); return; }
-    efx_page = 1; efx_load(i); efx_var_show(0); efx_img_page = 0; efx_lay_page = 0;
+    efx_page = 1; efx_load(i); efx_var_show(0); efx_img_page = 0; efx_lay_page = 0; efx_tone_page = 0;
+    efx_tone[0] = efx_tone[1] = 0;
     { int k; if (efx_img_loaded == efx_loaded) for (k = 0; k < efx_img_n; k++) efx_img_keep[k] = 1; }
     if (!efx_ps.fr) say("Film illisible : renvoyer depuis le PC");
     efx_dirty_top = 1; bot_dirty = 1;
@@ -716,9 +718,9 @@ static void efx_report(void)
     efx_dirty_top = 1;
 }
 
-#define EFX_MENU_N 8
-#define EFX_MENU_Y 28                            /* the panel's first row, and the pitch */
-#define EFX_MENU_H 24
+#define EFX_MENU_N 9
+#define EFX_MENU_Y 27                            /* the panel's first row, and the pitch */
+#define EFX_MENU_H 22
 /* the effect to share with, from ID.txt's last line "EID|name" */
 static void efx_share_target(char *id, size_t ni, char *name, size_t nn)
 {
@@ -750,6 +752,7 @@ static void efx_menu_label(int k, char *t, size_t n)
             if (efx_lay_n) snprintf(t, n, "Couches… (%d/%d cochées)", efx_lay_ticked(), efx_lay_n);
             else snprintf(t, n, "Couches (pas encore rendues)");
             break;
+    case 7: snprintf(t, n, "Ton… (lumière %+d, contraste %+d)", efx_tone[0], efx_tone[1]); break;
     default: snprintf(t, n, "Note : dictée ou écrite, sur l'image"); break;
     }
 }
@@ -772,6 +775,7 @@ static void efx_menu_apply(void)
             if (!efx_img_n) { say("Pas de carte des images : fft-effects images sur le PC"); return; }
             efx_var_show(0); efx_img_page = 1; bot_dirty = 1; efx_dirty_top = 1;
             return;
+    case 7: efx_tone_page = 1; bot_dirty = 1; return;
     case 6: efx_lay_load();
             if (!efx_lay_n) { say("Pas de couches : fft-effects layers sur le PC"); return; }
             efx_var_show(0); efx_lay_page = 1; bot_dirty = 1; efx_dirty_top = 1;
@@ -1109,6 +1113,59 @@ static void efx_lay_touch(int x, int y)
     if (y >= EFX_LAY_Y && i >= efx_lay_top && i < efx_lay_n && i < efx_lay_top + EFX_LAY_ROWS) { efx_lay_sel = i; efx_lay_keys(KEY_A); }
 }
 
+/* the tone: two knobs like a sprite's look; « Filmer » asks the PC for the variant ton-lLcC
+   (the bank re-quantised, filmed in the battle), back as a variant at the next push */
+static void efx_tone_draw(void)
+{
+    static const char *name[2] = { "Lumière", "Contraste" };
+    static const char *what[2] = { "+ : plus de halo et de blanc", "+ : blanc et vide plus francs" };
+    char t[96];
+    int k;
+    snprintf(t, sizeof t, "Ton · %s", efx_rows[efx_sel].name);
+    header(t, C_ACCENT);
+    for (k = 0; k < 2; k++) {
+        int y = 40 + k * 56, i;
+        if (k == efx_tone_sel) round_rect(6, y - 4, BOT_W - 12, 50, 6, C_SURF2);
+        text(&font_body, 16, y, name[k], C_TXT);
+        text(&font_small, 16, y + 20, what[k], C_MUTED);
+        for (i = -3; i <= 3; i++) {
+            int x = 160 + (i + 3) * 21;
+            round_rect(x, y + 2, 18, 18, 4, i == efx_tone[k] ? C_ACCENT : C_SURF);
+            snprintf(t, sizeof t, "%+d", i);
+            text_c(&font_small, x, y + 4, 18, i ? t : "0", i == efx_tone[k] ? RGB(255, 255, 255) : C_MUTED);
+        }
+    }
+    text(&font_small, 16, 160, "Le PC refait la banque avec ce ton et la filme dans le combat :", C_MUTED);
+    text(&font_small, 16, 174, "elle revient comme variante (◀▶ dans Décision) au prochain envoi.", C_MUTED);
+    fill(0, 227, BOT_W, 13, C_SURF);
+    text(&font_small, 4, 228, "▲▼ réglage · ◀▶ valeur · Y filmer · B retour", C_MUTED);
+}
+
+static void efx_tone_keys(u32 down)
+{
+    int *v = &efx_tone[efx_tone_sel];
+    if (down & KEY_B) { efx_tone_page = 0; bot_dirty = 1; return; }
+    if (down & (KEY_DUP | KEY_CPAD_UP | KEY_DDOWN | KEY_CPAD_DOWN)) efx_tone_sel ^= 1;
+    if (down & (KEY_DRIGHT | KEY_CPAD_RIGHT) && *v < 3) (*v)++;
+    if (down & (KEY_DLEFT | KEY_CPAD_LEFT) && *v > -3) (*v)--;
+    if (down & KEY_Y) {
+        char val[16];
+        if (!efx_tone[0] && !efx_tone[1]) say("Ton neutre : c'est la banque filmée");
+        else {
+            snprintf(val, sizeof val, "%d,%d", efx_tone[0], efx_tone[1]);
+            if (!efx_out("tone", val, NULL, NULL)) say("Ton demandé : le PC filme la variante");
+        }
+    }
+    if (down) bot_dirty = 1;
+}
+
+static void efx_tone_touch(int x, int y)
+{
+    int k = (y - 36) / 56, i = (x - 160) / 21 - 3;
+    if (k < 0 || k > 1 || x < 160 || i > 3) return;
+    efx_tone_sel = k; efx_tone[k] = i; bot_dirty = 1;
+}
+
 static void efx_draw_bottom(void)
 {
     int i, ps, ti;
@@ -1117,6 +1174,7 @@ static void efx_draw_bottom(void)
     if (efx_page == 1 && efx_menu && efx_pick) { efx_pick_draw(); return; }
     if (efx_page == 1 && efx_menu && efx_img_page) { efx_img_draw(); return; }
     if (efx_page == 1 && efx_menu && efx_lay_page) { efx_lay_draw(); return; }
+    if (efx_page == 1 && efx_menu && efx_tone_page) { efx_tone_draw(); return; }
     if (efx_page == 1 && efx_menu) {
         snprintf(t, sizeof t, "Décision · %s", efx_rows[efx_sel].name);
         header(t, C_ACCENT);
@@ -1125,7 +1183,7 @@ static void efx_draw_bottom(void)
             int y = EFX_MENU_Y + i * EFX_MENU_H;
             efx_menu_label(i, l, sizeof l);
             if (i == efx_msel) round_rect(6, y, BOT_W - 12, EFX_MENU_H - 3, 6, C_SURF2);
-            text(&font_body, 16, y + 4, l, C_TXT);
+            text(&font_body, 16, y + 3, l, C_TXT);
         }
         fill(0, 227, BOT_W, 13, C_SURF);
         if (efx_nvar) snprintf(t, sizeof t, "▲▼ choisir · A valider · ◀▶ variante %d/%d · B fermer", efx_var, efx_nvar);
@@ -1199,6 +1257,7 @@ static void efx_keys(u32 down, u32 held)
     if (rep_active()) { rep_keys(down, held); if (!rep_active()) { efx_dirty_top = 1; bot_dirty = 1; } return; }
     if (efx_page == 1 && efx_menu && efx_img_page) { efx_img_keys(down); return; }
     if (efx_page == 1 && efx_menu && efx_lay_page) { efx_lay_keys(down); return; }
+    if (efx_page == 1 && efx_menu && efx_tone_page) { efx_tone_keys(down); return; }
     if (efx_page == 1 && efx_menu && efx_pick) {
         if (ud && !(down & ud)) { if (++rep_frames > 20 && !(rep_frames & 1)) down |= ud; } else if (!ud) rep_frames = 0;
         if (down & KEY_B) efx_pick = 0;
@@ -1251,6 +1310,7 @@ static void efx_touch(int x, int y, int down_edge)
     if (!down_edge) return;
     if (efx_page == 1 && efx_menu && efx_img_page) { efx_img_touch(x, y); return; }
     if (efx_page == 1 && efx_menu && efx_lay_page) { efx_lay_touch(x, y); return; }
+    if (efx_page == 1 && efx_menu && efx_tone_page) { efx_tone_touch(x, y); return; }
     if (efx_page == 1 && efx_menu && efx_pick) {   /* the picker: a row chooses, the chosen one shares */
         if (y >= EFX_LIST_Y && y < EFX_LIST_Y + EFX_ROWS * EFX_ROW_H) {
             int i = efx_ptop + (y - EFX_LIST_Y) / EFX_ROW_H;
