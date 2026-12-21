@@ -272,7 +272,8 @@ def test_share_picker():
     assert C.share_pick('E019', 'E017', rows=rows) == ('E019', 'E017')      # both planned: E019 borrows
     x = dict(id='E016', abilities=['Fire'], category='fire', jobs=['Wizard'], family='Fire', planned=False,
              light=dict(color='green'))
-    assert C.all_text([x]).decode() == 'E016\tFire\tfire\tFeu\tWizard\tFire\t0\tg\n'
+    assert C.all_text([x]).decode() == 'E016\tFire\tfire\tFeu\tWizard\tFire\t0\tg\t\t0\n'
+    assert C.all_text([dict(x, ai=dict(family='fire-blast', head='E016'))]).decode().endswith('\tg\tfire-blast\t1\n')
     keep = F.OUT
     F.OUT = Path(tempfile.mkdtemp(prefix='fxsim-'))
     try:
@@ -400,6 +401,92 @@ def test_kept_images():
         assert 'kept' not in m and D.load('E017')['variants']['images-2']['by'] == 'user'
     finally:
         F.OUT, F._ti, F.catalogue = keep
+
+
+def test_layers():
+    """Point a: the layers' console files (ID.lay's calibrated line, a cropped FXA1 a layer),
+    the record's titles and core, the « Couches » variant (--keep replaced)."""
+    import json
+    import tempfile
+    import numpy as np
+    import fxdecide as D
+    import fxlayers as L
+    import fxstudio as F
+    import fxtiles
+    _sandbox()
+    assert L.with_keep(['--keep', '0,1', '--scale', '0.55'], ['2', 'mesh']) == ['--keep', '2,mesh', '--scale', '0.55']
+    assert L.keep_of(['--fit', '9']) is None and L.keep_of(['--keep', '4,5']) == ['4', '5']
+    a = np.zeros((3, 100, 160), np.uint8)
+    a[1, 40:44, 70:72] = 2
+    b = np.zeros((3, 100, 160), np.uint8)
+    b[2, 50:52, 90:91] = 1
+    # one image of 4 rows 2 px wide (x 70-71): its rim's two rows span one byte, its own
+    # four rows two (x 69-72): 8 + 2 x (2 + 3) + 4 x (2 + 6)
+    assert L.estimate_raw({'0': a}, ['0']) == 8 + 2 * 5 + 4 * 8
+    keep = F.OUT, F.catalogue
+    F.OUT = Path(tempfile.mkdtemp(prefix='fxlay-'))
+    r = dict(id='E017', effect=17, ability=17, shipped=dict(kind='bank', args=['--keep', '0', '--scale', '0.55'], pool='fx'))
+    F.catalogue = lambda: [r]
+    seen = []
+    keep_film = D.film_variant
+    D.film_variant = lambda eid, name, log=print: seen.append((eid, name))
+    try:
+        d = L.layers_dir('E017')
+        d.mkdir(parents=True)
+        np.savez_compressed(d / 'layers.npz', L0=a, L1=b)
+        (d / 'layers.json').write_text(json.dumps(dict(effect=17, frames=3, keep='0', layers=[
+            dict(inst='0', draws=9, pixels=8, frames=1), dict(inst='1', draws=2, pixels=2, frames=1)])))
+        (d / 'sizes.json').write_text(json.dumps(dict(source=3, ticks=6, archive=40, packed=True,
+                                                      images=[dict(src=1, raw=46)], parts=[1])))
+        L.set_title('E017', '1', 'étincelles', core=True)
+        f = L.console_files('E017', r)
+        lines = f['E017.lay'].decode().splitlines()
+        head = lines[0].split()
+        assert head[:7] == ['2', '3', '6', '40', '46', '1', '12512'], head
+        assert (int(head[7]), int(head[8])) == (68, 39) and int(head[9]) == round(1000 * 46 * 3 / 50), head
+        assert lines[1] == '0|0|couche 0' and lines[2] == '1|1|étincelles', lines   # Claude's core first
+        fr, _ = fxtiles.decode(f['E017_L0.fxa'])
+        assert len(fr) == 3 and fr[1][40 - 39, 70 - 68] == 2 and fr[1].shape[1] % 4 == 0
+        assert D.load('E017')['layers']['1'] == dict(D.load('E017')['layers']['1'], title='étincelles', by='claude', core=True)
+        assert L.kept_variant('E017', '0,1') == 'couches-0.1' and seen == [('E017', 'couches-0.1')]
+        v = D.load('E017')['variants']['couches-0.1']
+        assert v['args'] == ['--keep', '0,1', '--scale', '0.55'] and v['pool'] == 'fx' and v['by'] == 'user', v
+        assert [w['inst'] for w in L.web_rows('E017')] == ['0', '1'] and L.web_rows('E017')[1]['core']
+        # point b: the tone variant, the base's own arguments plus --tone (clamped to 3)
+        assert L.tone_variant('E017', '1,-5') == 'ton-l1c-3' and seen[-1] == ('E017', 'ton-l1c-3')
+        assert D.load('E017')['variants']['ton-l1c-3']['args'] == ['--keep', '0', '--scale', '0.55', '--tone', '1,-3']
+    finally:
+        F.OUT, F.catalogue = keep
+        D.film_variant = keep_film
+
+
+def test_ai_look():
+    """Claude's look (fxai): the taxonomy is enforced, proposals land as 'proposed', a user's
+    decision survives a new pass (kept beside it as `next`), families pick their head, the
+    console's line and the share list read them."""
+    import fxai as A
+    import fxdecide as D
+    _sandbox()
+    one = lambda i, fam, head, conf=0.8, shape='burst': dict(id=i, shape=shape, motion='expand', element='fire', scale='target',
+                                                         summary='Une boule de feu éclate.', family=dict(id=fam, head=head, confidence=conf))
+    try:
+        A.apply([dict(one('E900', 'fire-blast', 'E900'), shape='sphere')])
+        assert False, 'hors taxonomie accepté'
+    except ValueError:
+        pass
+    assert A.apply([one('E900', 'fire-blast', 'E901'), one('E901', 'fire-blast', 'E901'), one('E902', 'glow', 'E902', 0.4)]) == 3
+    f = A.families()
+    assert f['fire-blast']['head'] == 'E901' and f['fire-blast']['members'] == ['E901', 'E900'], f
+    assert f['fire-blast']['confidence'] == 0.8 and f['glow']['members'] == ['E902']
+    assert D.load('E900')['ai']['state'] == 'proposed' and D.load('E900')['ai']['by'] == 'claude'
+    A.decide('E902', 'overridden', family='fire-blast', summary='Une lueur.')
+    assert A.view(D.load('E902'))['family']['id'] == 'fire-blast' and A.view(D.load('E902'))['summary'] == 'Une lueur.'
+    assert A.families()['fire-blast']['members'] == ['E901', 'E900', 'E902']
+    A.apply([one('E902', 'other', 'E902')])                 # a new pass keeps the user's word
+    assert D.load('E902')['ai']['state'] == 'overridden' and D.load('E902')['ai']['next']['family']['id'] == 'other'
+    line = A.console_line('E900')
+    assert line.startswith('p|Une boule de feu éclate.|explosion, s\'ouvre, feu · famille fire-blast (3, chef E901, 80 %)'), line
+    assert A.console_line('E903') == ''
 
 
 if __name__ == '__main__':

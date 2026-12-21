@@ -38,10 +38,10 @@ DIR = '/fs/studio/spr'
 
 
 def characters():
-    """The console's list (user 2026-12-20): every generic job and the main characters,
-    whatever the chapter, then Chapter I's secondary characters and monsters, in the
+    """The console's list (user 2026-12-20): every generic job, main character and monster
+    (S14, 2026-12-21), whatever the chapter, then Chapter I's secondary characters, in the
     Studio's groups (spritestudio.GROUPS)."""
-    out = [c for c in ss.catalogue() if c['group'] in 'JM' or CHAPTER in (c['chapters'] or [])]
+    out = [c for c in ss.catalogue() if c['group'] in 'JMX' or CHAPTER in (c['chapters'] or [])]
     return sorted(out, key=ss.group_order)
 
 
@@ -158,7 +158,8 @@ def faces_spp(chars=None):
 _files = {}          # key -> (record mtime, files): a character's pictures are made once per change
 _chars = {}          # key -> (record mtime, spritestudio.character)
 TRIAL = {}           # key -> the look the console is trying (not saved until it is validated)
-SPR_STEPS = 48                                     # steps of an animation item sent to the console
+PTRIAL = {}          # key -> the portrait conversion the console is trying (S11)
+SPR_STEPS = 96                                     # steps of an animation item sent to the console
 REPS = ('9', '11', '15', '19', '23')                # the base look's poses: standing, walking, hit, lying
 
 
@@ -208,12 +209,53 @@ def fr(name):
     return name[:1].upper() + name[1:]
 
 
-def anim_rows(ch, pids):
+SCENE_HOLD = 30      # S13: a scene gesture held this long (60ths of a second) before the next one
+
+
+def _held(a, kind):
+    """An animation's steps with a pose; in a scene item (kind 'S') its last step is held
+    SCENE_HOLD: a scene's gestures are mostly one held pose each (Teta's 01C: twelve of them,
+    2/60 s apiece), which played back to back flickered (S13)."""
+    st = [s for s in (a['facings'][0]['steps'] if a['facings'] else ()) if s.get('pose')]
+    if kind == 'S' and st:
+        st[-1] = dict(st[-1], wait=max(st[-1]['wait'], SCENE_HOLD))
+    return st
+
+
+def _merged(rows):
+    """S16: battle animations showing the same poses become one row (one verdict decides them
+    all; they play one after another). Its key is the member that already holds a verdict, else
+    the first one listed, so a verdict stays put; the others' names are counted."""
+    groups = {}
+    for r in rows:
+        groups.setdefault(frozenset(r['poses']), []).append(r)
+    out = []
+    for g in groups.values():
+        if len(g) == 1:
+            out.append(g[0])
+            continue
+        g.sort(key=lambda r: (not r['verdict'], -r['uses'], -r['appear'], r['key']))
+        head = dict(g[0], members=[m for r in g for m in r['members']], uses=sum(r['uses'] for r in g),
+                    appear=sum(r['appear'] for r in g), alike=len(g) - 1,
+                    steps=[st for r in g for st in r['steps']])         # each one plays in turn
+        head['name'] = '%s (+%d semblable%s)' % (g[0]['name'], len(g) - 1, 's' if len(g) > 2 else '')
+        out.append(head)
+    return out
+
+
+def scene_only(ch):
+    """S12: the person is in the scenes-only group (spritestudio.GROUPS 'S')."""
+    return ss.group(ch['person'])[0] == 'S'
+
+
+def anim_rows(ch, pids, scene_only=False):
     """The animations to rip (user 2026-12-20: « travailler par animations », far fewer items
     than poses), most used first: each battle animation that adds poses beyond native30, then
     one item per Chapter I scene holding the character's gestures there (scn:SSS). Left out,
     and counted by `anim_skipped`: aliases, animations that only show shipped poses, scenes of
-    other chapters. new = poses beyond native30, rem = the new ones proposed or decided dropped."""
+    other chapters. new = poses beyond native30, rem = the new ones proposed or decided dropped.
+    scene_only (S12, a person of the scenes-only group): no battle item; a battle animation
+    their scenes play joins that scene's item."""
     byp = {q['pose']: q for q in ch['poses']}
     shown_ = set(pids)
 
@@ -223,7 +265,7 @@ def anim_rows(ch, pids):
         rem = [p for p in new if (byp[p].get('verdict') or {}).get('value') == 'dropped']
         return dict(key=key, name=name, members=[str(a['key']) for a in members], poses=ps, new=new, rem=rem,
                     uses=uses, appear=appear, kind=kind,
-                    steps=[st for a in members for st in (a['facings'][0]['steps'] if a['facings'] else ()) if st.get('pose')],
+                    steps=[st for a in members for st in _held(a, kind)],
                     bytes=sum(byp[p]['bytes'] or 0 for p in new if p not in rem),
                     verdict=(ch['anim_verdicts'] if 'anim_verdicts' in ch else {}).get(key) or {})
 
@@ -231,7 +273,7 @@ def anim_rows(ch, pids):
     for a in ch['anims']:
         if a.get('alias') is not None or not set(a['poses']) & shown_:
             continue
-        if a['actions']:
+        if a['actions'] and not scene_only:
             name = a['name'] if a['name'] and not a['name'].startswith('animation') else a['actions'][0]
             r = item(str(a['key']), fr(name) if name else 'Animation %s' % a['key'], [a], len(a['actions']),
                      sum(u.get('count', 1) for u in a['scenes']), 'C' + ('S' if a['scenes'] else ''))
@@ -244,6 +286,7 @@ def anim_rows(ch, pids):
                 if a not in sc['members']:
                     sc['members'].append(a)
                 sc['appear'] += u.get('count', 1)
+    rows = _merged(rows)
     rows.sort(key=lambda r: (-r['uses'], -r['appear'], r['key']))
     for sid, sc in sorted(scenes.items()):
         r = item('scn:' + sid, 'Scène %s%s' % (sid, ' · ' + sc['name'] if sc['name'] else ''), sc['members'], 0,
@@ -293,13 +336,14 @@ def character_files(key):
         info.append('#%d\t%s\t%s\t%s\t%s' % (n['id'], n.get('pose') or '-', n['state'], _flat(n['text'])[:120],
                                             _flat(n['replies'][-1]['text'])[:160] if n['replies'] else ''))
     alines = []
-    for r in anim_rows(ch, pids):
+    for r in anim_rows(ch, pids, scene_only(ch)):
         v = r['verdict']
         alines.append('\t'.join(map(str, [
             r['key'], _flat(r['name'])[:40], r['kind'] or '-', r['uses'], r['appear'], len(r['poses']), len(r['new']),
             len(r['rem']), r['bytes'], v.get('value') or '-', v.get('state') or '-', v.get('by') or '-',
             ','.join(str(at[p]) for p in r['poses']),
-            ' '.join('%d:%d' % (at.get(st['pose'], -1), st['wait']) for st in r['steps'][:SPR_STEPS])])))
+            ' '.join('%d:%d%s' % (at.get(st['pose'], -1), st['wait'], ':1' if st.get('flip') else '')
+                     for st in r['steps'][:SPR_STEPS])])))
     pre = key + '/'
     out = {pre + 'animlist.txt': ('\n'.join(alines) + '\n').encode(),
            pre + 'poses.txt': ('\n'.join(lines) + '\n').encode(),
@@ -313,7 +357,7 @@ def character_files(key):
 
 def look_files(key):
     """The base look page: look.txt (its state, the representative poses as lines of poses.txt,
-    then one knob a line: key, label, index of its value, values, help) and tilook.spp (those
+    then one knob a line: key, label, index of its value, values, help, A if advanced) and tilook.spp (those
     poses under the look being tried, else the look in force)."""
     ch = _character(key)
     pids = [q['pose'] for q in shown(ch)]
@@ -323,12 +367,21 @@ def look_files(key):
     i = ch['sheet']['id']
     cuts = [sum(1 for p in pids if ss.cut(i, p, v)) for v in (lk, ss.look_of(key))]   # 0.7 s
     lines = ['\t'.join([rec.get('state') or 'livré', rec.get('by') or '-', ','.join(str(pids.index(p)) for p in rp),
-                        '1' if key in TRIAL else '0', str(cuts[0]), str(cuts[1]), str(len(pids))])]
+                        '1' if key in TRIAL else '0', str(cuts[0]), str(cuts[1]), str(len(pids)),
+                        '1' if any(x['what'] == 'look' and x['state'] == 'pending' for x in ch['asks']) else '0',
+                        '1' if ss.record(key).get('look_claude') else '0',
+                        (ss.record(key).get('portrait') or {}).get('state') or 'livré', '1' if key in PTRIAL else '0'])]
     for k in ss.LOOK_KNOBS:
         vals = k['values']
         cur = next((n for n, v in enumerate(vals) if v == lk[k['key']]), 0)
         names = k.get('names') or [('%+g' % v if isinstance(v, int) and not isinstance(v, bool) else '%g' % v) for v in vals]
-        lines.append('\t'.join([k['key'], _flat(k['label']), str(cur), '|'.join(_flat(n) for n in names), _flat(k['help'])[:150]]))
+        lines.append('\t'.join([k['key'], _flat(k['label']), str(cur), '|'.join(_flat(n) for n in names),
+                               _flat(k['help'])[:150], 'A' if k.get('adv') else '-']))
+    pk = ss.portrait_norm(PTRIAL.get(key) or ss.portrait_of(key))
+    for k in ss.PORTRAIT_KNOBS:                # S11: the third list, SELECT twice
+        names = k.get('names') or ['%+d' % v for v in k['values']]
+        lines.append('\t'.join([k['key'], _flat(k['label']), str(k['values'].index(pk[k['key']])),
+                               '|'.join(names), _flat(k['help'])[:150], 'P']))
     frames = []
     for p in rp:
         s_, _ = ss.ti_frame(i, p, lk)
@@ -336,14 +389,71 @@ def look_files(key):
     out = {key + '/look.txt': ('\n'.join(lines) + '\n').encode()}
     if frames:
         out[key + '/tilook.spp'] = spp(frames, [0] + [int(v) for v in _565(ss.LCD)])
+        out.update(ref_files(key, ch, rp, frames[0].shape))
+    out.update(portrait_files(key, i, pk))
     return out
 
 
+def portrait_files(key, i, tried):
+    """S11: pps1.spp (the PS1 portrait, turned, in its own colours) and pti.spp (the TI
+    portrait in force, then under the conversion tried)."""
+    src, rgb, _ = ss.portrait_src(i)
+    ti = [np.where(f < 0, 0, f + 1).astype(np.uint8) for f in (ss.portrait_ti(i, ss.portrait_of(key)), ss.portrait_ti(i, tried))]
+    return {key + '/pps1.spp': spp([src], [0] + [int(v) for v in _565(rgb[1:])]),
+            key + '/pti.spp': spp(ti, [0] + [int(v) for v in _565(ss.LCD)])}
+
+
+def try_portrait(key, value):
+    """The console's portrait knobs ('plight=4;pcontrast=0', indices) as the conversion tried;
+    'reset' drops the trial, 'default' tries the shipped one."""
+    if value == 'reset':
+        PTRIAL.pop(key, None)
+        return ss.portrait_of(key)
+    if value == 'default':
+        PTRIAL[key] = ss.portrait_norm(None)
+        return PTRIAL[key]
+    pk = dict(ss.portrait_norm(PTRIAL.get(key) or ss.portrait_of(key)))
+    knobs = {k['key']: k for k in ss.PORTRAIT_KNOBS}
+    for kv in str(value).split(';'):
+        k, _, n = kv.partition('=')
+        if k in knobs and n.strip().lstrip('-').isdigit():
+            vals = knobs[k]['values']
+            pk[k] = vals[max(0, min(len(vals) - 1, int(n)))]
+    PTRIAL[key] = pk
+    return pk
+
+
+def ref_files(key, ch, rp, shape):
+    """S5: the characters already in the game (units.CHARS), each under its look in force, for
+    the look page's comparison (ZR): ref.txt (rows, then the names) and ref.spp, column by
+    column, the character's first three poses (only the human bodies open: OPEN_SHP)."""
+    rows = list(rp[:3])
+    names, frames = [], []
+    for _, file, _ in ss.units.CHARS:
+        s = next(x for x in ss.sheets() if x['name'] == file and not x['same_as'])
+        if s['id'] == ch['sheet']['id']:
+            continue
+        names.append(_flat(ss.group(ss.person(ss._person_key(s)))[1]).replace(', homme', ' H').replace(', femme', ' F').replace('Chimiste', 'Chim.'))
+        for p in rows:
+            f, _ = ss.ti_frame(s['id'], p)
+            frames.append(np.zeros(shape, np.uint8) if f is None or f.shape != shape
+                          else np.where(f < 0, 0, f + 1).astype(np.uint8))
+    return {key + '/ref.txt': ('\t'.join([str(len(rows))] + names) + '\n').encode(),
+            key + '/ref.spp': spp(frames, [0] + [int(v) for v in _565(ss.LCD)])}
+
+
 def try_look(key, value):
-    """The console's knobs ('scale=2;light=4', indices into LOOK_KNOBS' values) as the look tried."""
+    """The console's knobs ('scale=2;light=4', indices into LOOK_KNOBS' values) as the look tried;
+    'reset' drops the trial, 'default' tries the look shipped today (S2: units.LOOK)."""
     if value == 'reset':
         TRIAL.pop(key, None)
         return ss.look_of(key)
+    if value == 'default':
+        TRIAL[key] = ss.look_norm(None)
+        return TRIAL[key]
+    if value == 'claude':                      # S3: Claude's proposal beside an approved look
+        TRIAL[key] = ss.look_norm((ss.record(key).get('look_claude') or {}).get('value'))
+        return TRIAL[key]
     lk = dict(ss.look_norm(TRIAL.get(key) or ss.look_of(key)))
     knobs = {k['key']: k for k in ss.LOOK_KNOBS}
     for kv in str(value).split(';'):
@@ -389,10 +499,18 @@ def _apply(o, out):
     elif t == 'looktry':
         try_look(key, o.get('value', ''))
         return '%s look tried %s' % (key, o.get('value'))
+    elif t == 'ptry':                          # S11: the portrait page's knobs
+        try_portrait(key, o.get('value', ''))
+        return '%s portrait tried %s' % (key, o.get('value'))
+    elif t == 'portrait':
+        tried = PTRIAL.pop(key, None)
+        ss.set_portrait(key, tried or ss.portrait_of(key), 'user',
+                        note='3DS : portrait validé' + ('' if tried else ' tel quel'))
+        return '%s portrait approved' % key
     elif t == 'anim':
         ch = _character(key)
         pids = [q['pose'] for q in shown(ch)]
-        rows = anim_rows(ch, pids)
+        rows = anim_rows(ch, pids, scene_only(ch))
         row = next((r for r in rows if r['key'] == str(o['pose'])), None)
         if row is None:
             raise ValueError("l'animation %s n'est plus listée" % o['pose'])
@@ -404,6 +522,9 @@ def _apply(o, out):
     elif t == 'open':
         out['want'] = key
         return '%s asked for' % key
+    elif t == 'ask':                           # S3: « Claude » on the look page, for the open session
+        x = ss.ask(key, o.get('value') or 'look', o.get('pose'))
+        return '%s ask #%d %s' % (key, x['id'], x['what'])
     else:
         raise ValueError('unknown type %r' % t)
 

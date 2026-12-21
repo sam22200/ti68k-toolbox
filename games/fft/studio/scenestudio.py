@@ -255,10 +255,12 @@ def _valid(key, v):
             raise ValueError('view: 0..3')
     elif key == 'trim':
         if v is not None:
-            v = dict(view=int(v.get('view', 0)), walls=int(v.get('walls', 0)),
-                     hmax=None if v.get('hmax') in (None, '') else int(v['hmax']))
-            if not 0 <= v['walls'] <= 8:
-                raise ValueError('trim.walls: 0..8 tiles')
+            w = v.get('walls', 0)
+            w = [int(k) for k in w] if isinstance(w, (list, tuple)) else int(w)
+            v = dict(view=int(v.get('view', 0)), walls=w,
+                     hmax=None if v.get('hmax') in (None, '') else int(-(-float(v['hmax']) // 1)))
+            if not all(0 <= k <= 8 for k in (w if isinstance(w, list) else [w])) or isinstance(w, list) and len(w) != 2:
+                raise ValueError('trim.walls: 0..8 tiles, or [left, right]')
     elif key == 'frame':
         if v is not None:
             v = dict(x=int(v['x']) // 8 * 8, y=int(v['y']), w=int(v.get('w', 160)))   # x on a byte column

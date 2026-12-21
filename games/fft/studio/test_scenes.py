@@ -34,7 +34,7 @@ assert sc.value('001', 'view') == 2 and sc.record('001')['decisions']['view']['s
 sc.decide('001', 'view', 3)
 assert sc.value('001', 'view') == 3
 assert sc.value('001', 'trim')['view'] == 3, 'the trim follows the view'
-for key, bad in (('view', 4), ('frame', dict(x=0, y=0, w=200)), ('trim', dict(walls=9)), ('look', 1)):
+for key, bad in (('view', 4), ('frame', dict(x=0, y=0, w=200)), ('trim', dict(walls=9)), ('trim', dict(walls=[1, 2, 3])), ('look', 1)):
     try:
         sc.decide('001', key, bad)
         raise AssertionError('accepted %s=%r' % (key, bad))
@@ -105,6 +105,10 @@ assert extract.trimmed(P, 10, 10, None) == set()
 assert extract.trimmed(P, 10, 10, dict(view=2, walls=2, hmax=9)) == {0, 2}
 assert extract.trimmed(P, 10, 10, dict(view=0, walls=2, hmax=None)) == set()
 assert extract.trimmed(P, 10, 10, dict(view=1, walls=6, hmax=None)) == {0, 1}   # view 1: high x or low z
+# a pair: [left (u), right (w)]; a wall on the row line itself goes (x = 8 is the line 2 rows in)
+assert extract.trimmed(P + [poly(8, 3, 0, 4)], 10, 10, dict(view=0, walls=[2, 0], hmax=None)) == {4}
+assert extract.trimmed(P + [poly(8, 3, 0, 4)], 10, 10, dict(view=0, walls=[0, 2], hmax=None)) == set()
+assert sc._valid('trim', dict(view=2, walls=[1, 4], hmax=8.08)) == dict(view=2, walls=[1, 4], hmax=9)
 # the rip: six planes cut to the frame, byte columns outside the canvas blank (the chapel's
 # 224-pixel window starts 24 pixels left of it), packed as the scene player reads a picture
 fake = np.arange(40, dtype=np.uint8)[None, None, :].repeat(212, 1).repeat(6, 0) + 1

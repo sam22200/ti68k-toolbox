@@ -100,7 +100,10 @@ and are historical controls: they never supply assets or defaults to the campaig
   a player's action starting turn a quarter when the unit (the action: its actor or target)
   is more than half hidden, to the view hiding it least (`cam_want`, `ai_camera.inc`, from
   the same `view_hides` as the AI's camera); the action waits for the turn and the view
-  stays turned. Every action is framed, even with both units on screen. "Camera: still"
+  stays turned. An AI turn that only walks (3DS report 33ec1740, its chemist left hidden)
+  turns before the walk to the view hiding the unit least on the tile it walks to
+  (`ai_camera`, in MOD_AI_SETUP: no resident byte), "dynamic" only; a plan that acts after its walk
+  still turns after it. Every action is framed, even with both units on screen. "Camera: still"
   (`SCENERY_CAM_STILL`, saved as `SAVE_PREF_CAM_STILL`) keeps the former camera: no turn
   for the player, no framing while both are seen. Resident cost 30 bytes
   (`make -C campaign cam-dynamic-test`).

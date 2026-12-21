@@ -440,7 +440,8 @@ def detail(eid):
         ship = fxship.plan(eid)
     except Exception as e:                                 # noqa: BLE001 -- shown, not raised
         ship = dict(refused='%s: %s' % (type(e).__name__, e))
-    return dict(record=load(eid), variants=variants(eid), cycles=fxcycles.state(eid),
+    import fxlayers
+    return dict(record=load(eid), variants=variants(eid), cycles=fxcycles.state(eid), layers=fxlayers.web_rows(eid),
                 covers=[dict(id=i, name=n, score=s) for i, n, s in covers().get(eid, [])],
                 covered_by=me['suggest'] if me else None, ship=ship)
 

@@ -357,6 +357,127 @@ def test_list_groups():
     assert len(line) == 11 and line[9] == 'J' and line[10] == '1'
 
 
+
+def test_scene_only_and_steps():
+    # S12: Teta is staged at Zeakden, never fights: no battle item, only her scenes
+    import sprite_tds as t
+    ch = t._character('teta')
+    assert ss.group(ch['person'])[0] == 'S' and t.scene_only(ch)
+    rows = t.anim_rows(ch, [q['pose'] for q in t.shown(ch)], True)
+    assert rows and all(r['kind'] == 'S' for r in rows)
+    # S13: a scene gesture is held (01C's were 2/60 s each), a battle step keeps its wait and
+    # its mirror reaches the console (Spin Fist's turn)
+    sc = next(r for r in rows if r['key'] == 'scn:01C')
+    assert sum(st['wait'] >= t.SCENE_HOLD for st in sc['steps']) >= 10
+    lines = t.character_files('algus')['algus/animlist.txt'].decode().splitlines()
+    steps = [st for ln in lines for st in ln.split('\t')[-1].split()]       # Spin Fist turns (mirrored)
+    assert any(st.endswith(':1') for st in steps) and any(st.count(':') == 1 for st in steps)
+
+
+
+def test_triage_default_middles():
+    import sprite_tds as t
+    import units
+    # S2: 'default' tries the shipped look, 'reset' drops the trial
+    assert t.try_look('algus', 'default') == units.LOOK == ss.look_norm(None)
+    t.try_look('algus', 'reset')
+    assert 'algus' not in t.TRIAL
+    # S16: battle animations showing the same poses are one row, its verdict theirs
+    ch = t._character('algus')
+    rows = t.anim_rows(ch, [q['pose'] for q in t.shown(ch)])
+    sets = [frozenset(r['poses']) for r in rows if r['kind'][0] == 'C']
+    assert len(sets) == len(set(sets)) and any(r.get('alike') for r in rows)
+    # S17: middle images proposed dropped for a key pose of the same animation; an evenly
+    # paced one (Treasure, eight facings) keeps all its images
+    c = ss.character('algus')
+    m = ss._middles(c, set())
+    treasure = next(a for a in c['anims'] if str(a['key']) == '21')
+    assert m and not {p for p, *_ in m} & {s['pose'] for s in treasure['facings'][0]['steps']}
+    assert all(v == 'dropped' and sub and sub != p for p, v, _, sub in m)
+
+
+
+def test_look_knobs():
+    # S6-S10: neutral by default (units.LOOK; fftu.bin itself is test_ti_frame_is_shipped's),
+    # each knob moves a frame, the advanced ones flagged for the console
+    import sprite_tds as t
+    import units
+    knobs = {k['key']: k for k in ss.LOOK_KNOBS}
+    assert all(units.LOOK[k] == knobs[k]['values'][knobs[k]['values'].index(units.LOOK[k])] for k in knobs)
+    i = ss.person('gafgarion')['canonical']
+    base = ss.ti_frame(i, '3', ss.look_norm({}))[0]
+    for lk in (dict(hair=1), dict(clothes=1), dict(materials=1), dict(eye_h=3), dict(glint=True)):
+        assert (ss.ti_frame(i, '3', ss.look_norm(lk))[0] != base).any(), lk
+    rows = [ln.split('\t') for ln in t.look_files('gafgarion')['gafgarion/look.txt'].decode().splitlines()[1:]]
+    assert all(len(r) == 6 for r in rows)
+    assert {r[0] for r in rows if r[5] == 'A'} == {'eye_h', 'eye_gap', 'eye_dy', 'glint'}
+
+
+
+def test_look_ask():
+    # S3: « Claude » on the console asks the open session for a look; its proposal closes it
+    import sprite_tds as t
+    out = {}
+    assert t._apply(dict(studio='sprites', type='ask', key='agrias', value='look'), out).startswith('agrias ask')
+    assert t.look_files('agrias')['agrias/look.txt'].decode().splitlines()[0].split('\t')[7] == '1'
+    assert [x['what'] for p, x in ss.asks() if p == 'agrias'] == ['look']
+    ss.set_look('agrias', dict(contrast=1), by='claude', note='test')
+    assert not [x for p, x in ss.asks() if p == 'agrias']
+    assert t.look_files('agrias')['agrias/look.txt'].decode().splitlines()[0].split('\t')[7] == '0'
+    # on an approved look, Claude's waits apart: the console tries it, the user validates it
+    ss.set_look('agrias', dict(contrast=2), by='user')
+    t._apply(dict(type='ask', key='agrias', value='look'), {})
+    ss.set_look('agrias', dict(light=1), by='claude')
+    assert ss.look_of('agrias')['contrast'] == 2 and not [x for p, x in ss.asks() if p == 'agrias']
+    assert t.look_files('agrias')['agrias/look.txt'].decode().splitlines()[0].split('\t')[8] == '1'
+    assert t.try_look('agrias', 'claude')['light'] == 1
+    ss.set_look('agrias', t.TRIAL.pop('agrias'), by='user')
+    assert 'look_claude' not in ss.record('agrias') and ss.look_of('agrias')['light'] == 1
+
+
+
+def test_every_monster_listed():
+    # S14: the console lists every monster on the disc, the later chapters' too, by name
+    import sprite_tds as t
+    mon = {c['key']: c for c in ss.catalogue() if c['group'] == 'X'}
+    assert {'yurei', 'uri', 'ki', 'behi', 'dora2', 'cyoko'} <= set(mon)
+    assert set(mon) <= {c['key'] for c in t.characters()}
+    assert mon['dora2']['label'] == 'Hydre' and mon['uri']['label'] == 'Uribo'
+
+
+def test_compare_with_shipped():
+    # S5: the look page's comparison, the shipped characters' same poses
+    import sprite_tds as t
+    f = t.look_files('algus')
+    rows, *names = f['algus/ref.txt'].decode().strip().split('\t')
+    assert names[0] == 'Ramza' and len(names) == 6 and rows == '3'
+    assert f['algus/ref.spp'][:4] == b'SPP1' and int.from_bytes(f['algus/ref.spp'][4:6], 'little') == 18
+    assert t.look_files('ramza')['ramza/ref.txt'].decode().split('\t')[1] == 'Delita'     # not itself
+
+
+
+def test_portrait():
+    # S11: the portrait's conversion, neutral = the bytes common_portraits ships; tried and
+    # validated from the console as a Studio decision
+    import sprite_tds as t
+    import common_portraits as cp
+    import extract
+    import interface
+    disc, files = extract.disc_files(ss.DISC)
+    i = ss.person('algus')['canonical']
+    assert bytes(interface.planes(ss.portrait_ti(i), 32)) == cp.portrait(disc, files, ss.sheet(i)['name'])
+    assert (ss.portrait_ti(i, dict(plight=2)) != ss.portrait_ti(i)).any()
+    f = t.look_files('algus')
+    assert [ln.split('\t')[0] for ln in f['algus/look.txt'].decode().splitlines() if ln.endswith('\tP')] == \
+        ['plight', 'pcontrast', 'pskin']
+    assert f['algus/pti.spp'][:4] == b'SPP1' and f['algus/pps1.spp'][:4] == b'SPP1'
+    t._apply(dict(type='ptry', key='algus', value='plight=5'), {})
+    assert t.PTRIAL['algus']['plight'] == 2
+    t._apply(dict(type='portrait', key='algus'), {})
+    assert ss.portrait_of('algus')['plight'] == 2 and ss.record('algus')['portrait']['state'] == 'approved'
+    assert 'algus' not in t.PTRIAL
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):

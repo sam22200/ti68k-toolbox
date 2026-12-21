@@ -126,13 +126,53 @@ function rows() {
 }
 
 // Every effect of the game (384), by category: Claude's proposal until the user picks one.
+let CATMODE = 'ai';
+const AIW = {shape: {ball: 'boule', pillar: 'colonne', beam: 'rayon', bolt: 'éclair', ring: 'anneau', burst: 'explosion', particles: 'particules',
+  cloud: 'nuage', slash: 'taille', projectile: 'projectile', glyph: 'symbole', creature: 'créature', flash: 'éclat d\'écran', aura: 'aura',
+  rain: 'pluie', shards: 'éclats', object: 'objet', none: 'rien de visible'},
+  element: {fire: 'feu', ice: 'glace', lightning: 'foudre', water: 'eau', earth: 'terre', wind: 'vent', holy: 'sacré', dark: 'ténèbres',
+  poison: 'poison', time: 'temps', physical: 'physique', healing: 'soin', status: 'altération', neutral: 'neutre'}};
+const aiState = a => a.state == 'approved' ? '<span class="pill ok">validé</span>' : a.state == 'overridden' ? '<span class="pill ok">corrigé</span>' : '<span class="pill warn">Claude</span>';
+async function renderFamilies(G) {
+  const fam = {};
+  for (const x of G.effects) if (x.ai) (fam[x.ai.family] ||= []).push(x);
+  const none = G.effects.filter(x => !x.ai);
+  const th = id => `<div class="thumb" style="background-image:url('api/effects/${id}/thumb.png')"></div>`;
+  const blind = id => id == 'nothing-visible';   // nothing decoded to look at: last, not first
+  const order = Object.entries(fam).sort((a, b) => blind(a[0]) - blind(b[0]) || b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  $('#list').innerHTML = `<div class="row"><select id="catmode"><option value="ai" selected>par famille (Claude a regardé chaque effet)</option><option value="rule">par catégorie (règles)</option></select></div>
+    <div class="sub">${order.length} familles proposées par Claude sur ${G.effects.length - none.length} effets regardés : les effets d'une famille se ressemblent assez
+    pour partager une banque ; le chef de file (en tête) joue pour les autres. « Valider » garde la proposition, « Corriger » change la famille ou la phrase.</div>`
+    + order.map(([id, xs]) => { xs.sort((a, b) => (b.id == xs[0].ai.head) - (a.id == xs[0].ai.head) || a.id.localeCompare(b.id));
+      const conf = xs.reduce((s, x) => s + x.ai.confidence, 0) / xs.length;
+      return `<div class="group"><b>${esc(id)}</b> <span class="sub">· ${xs.length} effet(s) · ${AIW.element[xs[0].ai.element] || ''}, ${AIW.shape[xs[0].ai.shape] || ''} · confiance ${(100 * conf).toFixed(0)} %</span>
+      ${xs.map(x => `<div class="crow" style="display:flex;gap:8px;align-items:center;padding:3px 0">
+        <span class="sub" style="width:40px">${x.id}</span>${x.planned ? th(x.id) : ''}
+        <span style="flex:1">${x.id == x.ai.head ? '★ ' : ''}${x.planned ? `<a href="#" data-go="${x.id}">${esc(x.abilities[0])}</a>` : esc(x.abilities[0])}
+          ${x.planned ? '<span class="pill film">au plan</span>' : ''}${lpill(x.light)}<br><span class="sub">${esc(x.ai.summary)}</span></span>
+        ${aiState(x.ai)} <span class="sub">${(100 * x.ai.confidence).toFixed(0)} %</span>
+        ${x.ai.state == 'proposed' ? `<button class="btn" data-aiok="${x.id}">Valider</button>` : ''}
+        <button class="btn" data-aifix="${x.id}" data-fam="${esc(x.ai.family)}">Corriger</button></div>`).join('')}</div>`; }).join('')
+    + (none.length ? `<div class="group"><b>Pas encore regardés</b> <span class="sub">· ${none.length}</span> ${none.map(x => esc(x.abilities[0])).join(' · ')}</div>` : '');
+  $('#catmode').onchange = () => { CATMODE = $('#catmode').value; renderCategories(); };
+  for (const b of document.querySelectorAll('[data-aiok]'))
+    b.onclick = async () => { await post(`api/effects/${b.dataset.aiok}/ai`, {state: 'approved'}); toast('Regard de Claude validé'); renderCategories(); };
+  for (const b of document.querySelectorAll('[data-aifix]'))
+    b.onclick = async () => { const f = prompt('Famille (un nom existant pour rejoindre une famille, ou un nouveau) :', b.dataset.fam); if (f == null) return;
+      const s = prompt('Phrase (vide : celle de Claude) :', ''); await post(`api/effects/${b.dataset.aifix}/ai`, {state: 'overridden', family: f, summary: s || ''});
+      toast('Correction enregistrée'); renderCategories(); };
+  for (const a of document.querySelectorAll('[data-go]')) a.onclick = e => { e.preventDefault(); show(a.dataset.go); };
+}
+
 async function renderCategories() {
   const G = await (await fetch('api/game-effects')).json();
+  if (CATMODE == 'ai' && G.effects.some(x => x.ai)) return renderFamilies(G);
   const want = $('#cat').value, opts = cur => Object.entries(G.labels).map(([k, v]) =>
     `<option value="${k}" ${k == cur ? 'selected' : ''}>${esc(v)}</option>`).join('');
   const by = {};
   for (const x of G.effects) if (!want || x.category == want) (by[x.category] ||= []).push(x);
-  $('#list').innerHTML = `<div class="sub">Les ${G.effects.length} effets que jouent les aptitudes du jeu. La catégorie est
+  $('#list').innerHTML = `<div class="row"><select id="catmode"><option value="ai">par famille (Claude a regardé chaque effet)</option><option value="rule" selected>par catégorie (règles)</option></select></div>
+    <div class="sub">Les ${G.effects.length} effets que jouent les aptitudes du jeu. La catégorie est
     <b>proposée par Claude</b> (pastille « Claude ») tant que tu ne l'as pas choisie ; « Valider » garde la proposition comme la tienne.</div>`
     + Object.keys(G.labels).filter(k => by[k]).map(k => `<div class="group"><b>${esc(G.labels[k])}</b>
       <span class="sub">· ${by[k].length} effets · ${G.summary[k].user} choisis par toi</span>
@@ -144,6 +184,7 @@ async function renderCategories() {
         ${x.category_by == 'claude' ? `<span class="pill warn" title="${esc(x.why)}">Claude</span>` : '<span class="pill ok">toi</span>'}
         <select data-cat="${x.id}">${opts(x.category)}</select>
         ${x.category_by == 'claude' ? `<button class="btn" data-ok="${x.id}" data-v="${x.category}">Valider</button>` : ''}</div>`).join('')}</div>`).join('');
+  $('#catmode').onchange = () => { CATMODE = $('#catmode').value; renderCategories(); };
   const setc = async (id, v) => { await fetch(`api/effects/${id}/category`, {method: 'POST', body: JSON.stringify({value: v})}); toast('Catégorie enregistrée'); renderCategories(); };
   for (const s of document.querySelectorAll('[data-cat]')) s.onchange = () => setc(s.dataset.cat, s.value);
   for (const b of document.querySelectorAll('[data-ok]')) b.onclick = () => setc(b.dataset.ok, b.dataset.v);
@@ -217,7 +258,13 @@ async function sharePicker(r, again) {
   const fill = () => {
     const mode = $('#psort').value, groups = {};
     const add = (g, x) => (groups[g] ||= []).push(x);
-    if (mode == 'cat') all.forEach(x => add(GAME.labels[x.category], x));
+    if (mode == 'ai') {             // Claude's family first (fxai), then the measure
+      const rank = id => { const i = sim.indexOf(id); return i < 0 ? 999 : i; };
+      const mine = me.ai && me.ai.family;
+      all.forEach(x => add(mine && x.ai && x.ai.family == mine ? `Même famille (Claude : ${mine})` : rank(x.id) < 999 ? 'Les plus ressemblants (mesuré)'
+                         : x.category == me.category ? 'Même catégorie' : 'Les autres', x));
+      for (const g of Object.values(groups)) g.sort((a, b) => (b.ai && b.ai.head == b.id) - (a.ai && a.ai.head == a.id) || rank(a.id) - rank(b.id));
+    } else if (mode == 'cat') all.forEach(x => add(GAME.labels[x.category], x));
     else if (mode == 'job') all.forEach(x => (x.jobs.length ? x.jobs : ['sans métier']).forEach(j => add(j, x)));
     else {
       const rank = id => { const i = sim.indexOf(id); return i < 0 ? 999 : i; };
@@ -225,9 +272,11 @@ async function sharePicker(r, again) {
                          : x.category == me.category ? 'Même catégorie' : 'Les autres', x));
       for (const g of Object.values(groups)) g.sort((a, b) => rank(a.id) - rank(b.id));
     }
-    const order = mode == 'sim' ? ['Les plus ressemblants (mesuré)', 'Même famille', 'Même catégorie', 'Les autres'] : Object.keys(groups).sort();
+    const order = mode == 'sim' ? ['Les plus ressemblants (mesuré)', 'Même famille', 'Même catégorie', 'Les autres']
+      : mode == 'ai' ? [...Object.keys(groups).filter(g => g.startsWith('Même famille (Claude')), 'Les plus ressemblants (mesuré)', 'Même catégorie', 'Les autres']
+      : Object.keys(groups).sort();
     $('#pick').innerHTML = order.filter(g => groups[g]).map(g => `<optgroup label="${esc(g)}">${groups[g].map(x =>
-      `<option value="${x.id}">${esc(x.abilities[0])} · ${x.id}${x.planned ? ' · au plan' : ''}${x.light ? ' · ' + LIGHT[x.light.color] : ''}</option>`).join('')}</optgroup>`).join('');
+      `<option value="${x.id}">${x.ai && x.ai.head == x.id ? '★ ' : ''}${esc(x.abilities[0])} · ${x.id}${x.planned ? ' · au plan' : ''}${x.light ? ' · ' + LIGHT[x.light.color] : ''}</option>`).join('')}</optgroup>`).join('');
     why();
   };
   const why = () => {
@@ -255,6 +304,8 @@ async function decidePanel(r) {
   const ship = X.ship || {};
   const own = (X.variants || []).find(m => m.own);
   const askv = (rec.asks || []).find(a => a.state == 'pending' && a.what == 'variants');
+  GAME ||= await (await fetch('api/game-effects')).json();
+  const MEAI = (GAME.effects.find(x => x.id == r.id) || {}).ai;
   $('#decide').innerHTML = `<h3>Décision ${vpill(v)}</h3>
     ${v ? `<div class="sub">${v.state == 'approved' ? 'Validé' : 'Proposé par Claude'} le ${esc(v.at)}${v.note ? ' — ' + esc(v.note) : ''}</div>` : ''}
     <div class="row">
@@ -264,18 +315,26 @@ async function decidePanel(r) {
       ${v && v.state != 'approved' ? '<button class="btn primary" id="approve">Valider la proposition</button>' : ''}
     </div>
     <div class="row" style="margin-top:6px"><b class="sub">Partager à la main :</b>
-      <select id="psort"><option value="sim">par ressemblance</option><option value="cat">par catégorie</option><option value="job">par métier</option></select>
+      <select id="psort"><option value="ai">par famille (IA)</option><option value="sim">par ressemblance</option><option value="cat">par catégorie</option><option value="job">par métier</option></select>
       <select id="pick" style="max-width:260px"></select><button class="btn" id="pickgo">⇄ Partager</button></div>
     <div class="sub" id="pickwhy"></div>
     <div class="sub" style="margin-top:8px">68000 (E4) : ${c ? `pic <b>${c.peak.toLocaleString('fr')}</b> cycles (${c.variant}) — budget d'auteur 310 000, plafond accepté 418 810${c.peak > 418810 ? ' <b style="color:var(--red)">au-dessus</b>' : c.peak > 310000 ? ' <b style="color:var(--orange)">au-dessus du budget</b>' : ''}` : 'pas mesuré'}
       <button class="btn" id="cyc">Mesurer</button></div>
     ${X.covers.length ? `<div class="sub" style="margin-top:6px">Couvrirait aussi : ${X.covers.map(x => `${esc(x.name)} ${x.score.toFixed(2)}`).join(' · ')}</div>` : ''}
     <div class="sub" style="margin-top:6px">Livraison (E5, à blanc) : ${ship.refused ? esc(ship.refused) : `${ship.entries.length} ligne(s) effects.json${ship.bank ? ', banque ' + ship.bank : ''} — gelée, sur ta demande explicite seulement`}</div>
+    ${MEAI ? `<div class="sub" style="margin-top:8px">Regard de Claude ${aiState(MEAI)} : <b>${esc(MEAI.summary)}</b>
+      — ${AIW.shape[MEAI.shape] || ''}, ${AIW.element[MEAI.element] || ''} · famille <b>${esc(MEAI.family)}</b> (${MEAI.members}, chef ${MEAI.head}, ${(100 * MEAI.confidence).toFixed(0)} %)
+      ${MEAI.state == 'proposed' ? '<button class="btn" id="aiok">Valider</button>' : ''}</div>` : ''}
     <h3 style="margin-top:10px">Variantes ${own && own.light ? '<span class="sub">— la banque filmée : ' + lpill(own.light) + '</span>' : ''}</h3><div class="vars">${vars || '<span class="sub">aucune</span>'}</div>
     <div class="row">${askv ? '<span class="sub">⏳ demandée à Claude (3 rendus TI) le ' + esc(askv.at.slice(0, 16).replace('T', ' ')) + '</span>'
       : `<button class="btn" id="askv">🤖 ${(X.variants || []).some(m => m.by == 'claude') ? '↻ Nouveaux rendus' : 'Rendus'} par Claude</button>`}</div>
     <div class="row"><input id="vname" placeholder="nom" size="8"><input id="vargs" placeholder="--keep 0,2 --scale 0.5" size="26">
       <select id="vpool"><option>fx</option><option>gain</option></select><button class="btn" id="vgo">Filmer la variante</button></div>
+    ${(X.layers || []).length ? `<h3 style="margin-top:10px">Couches <span class="sub">— une par émetteur ; ★ le cœur proposé, cochable sur la 3DS (Décision → Couches)</span></h3>
+      <img src="api/effects/${r.id}/layers.png" style="max-width:100%;image-rendering:pixelated">
+      <div class="lays">${X.layers.map(l => `<div class="row"><b>${esc(l.inst)}</b> ${l.core ? '★' : '·'}
+        <input data-lay="${esc(l.inst)}" value="${esc(l.title || '')}" placeholder="titre" size="32">
+        <span class="sub">${l.by == 'user' ? 'toi' : l.by == 'claude' ? 'Claude' : ''} · ${l.draws} quads · ${l.pixels} px</span></div>`).join('')}</div>` : ''}
     <h3 style="margin-top:10px">Notes</h3><div class="thread">${thread || '<span class="sub">aucune</span>'}</div>
     <textarea id="ntext" placeholder="Ta note pour Claude…"></textarea><div class="row"><button class="btn" id="ngo">Envoyer la note</button></div>`;
   const again = () => { load(); };
@@ -285,9 +344,12 @@ async function decidePanel(r) {
   for (const b of $('#decide').querySelectorAll('[data-var]'))
     b.onclick = async () => { await post(`api/effects/${r.id}/decide`, {value: 'variant', variant: b.dataset.var}); toast('Variante retenue'); again(); };
   if ($('#approve')) $('#approve').onclick = async () => { await post(`api/effects/${r.id}/approve`, {}); toast('Validé'); again(); };
+  if ($('#aiok')) $('#aiok').onclick = async () => { await post(`api/effects/${r.id}/ai`, {state: 'approved'}); GAME = null; toast('Regard de Claude validé'); again(); };
   if ($('#askv')) $('#askv').onclick = async () => { await post(`api/effects/${r.id}/ask`, {what: 'variants'}); toast('Demandé à Claude : trois rendus TI'); again(); };
   $('#cyc').onclick = () => run(`api/effects/${r.id}/cycles`, {}, 'Mesure des cycles 68000 (~1 min)…');
   $('#vgo').onclick = () => run(`api/effects/${r.id}/variant`, {name: $('#vname').value || 'v1', args: $('#vargs').value, pool: $('#vpool').value}, 'Variante en film sur la TI…');
+  for (const i of $('#decide').querySelectorAll('[data-lay]'))
+    i.onchange = async () => { await post(`api/effects/${r.id}/layer`, {inst: i.dataset.lay, title: i.value}); toast('Titre enregistré'); };
   $('#ngo').onclick = async () => { if (!$('#ntext').value.trim()) return; await post(`api/effects/${r.id}/note`, {text: $('#ntext').value}); toast('Note envoyée'); again(); };
 }
 

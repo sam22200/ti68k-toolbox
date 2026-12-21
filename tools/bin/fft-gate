@@ -1,0 +1,566 @@
+#!/usr/bin/env python3
+"""fft-gate: FFT's merge queue -- one keeper gates and pushes every approved branch (skill
+ti-commit, step 10), and the nightly from-iso + golden run.
+
+Sessions no longer run `make ship-gate` on their own merge. A branch the person approved on
+its ti-card is pushed, then SUBMITTED; one keeper, on a persistent warm worktree
+(~/workspace/.fft-gate/tree), takes every queued branch at once:
+
+  1. fetches main and merges the queued branches onto it, in submit order (a branch that
+     conflicts is sent back: `conflict`, merge it with main on its branch and submit again);
+  2. runs ONE gate on the batch (campaign `make ship-gate`: its lane, light / fast / full,
+     from the batch's diff, tools/gate_classify.py) under the ship-gate lock, so a manual
+     ship-gate still waits its turn;
+  3. green: golden.json moves committed, then `git push origin HEAD:main`. If main moved
+     meanwhile ONLY by non-shipping files (gate_classify.MAIN_MOVED_OK: Markdown, all of
+     games/fft/studio/, the Studio launchers, checks), it merges main in and pushes without
+     a rerun; any other move reruns the gate;
+  4. red with several branches: bisects (prefixes of the batch, as merged) to the first
+     branch that turns it red, pushes the green prefix, reports the culprit `red` with its
+     log; the rest stays queued for the next batch.
+
+Each branch has a status file (~/workspace/.fft-gate/status/BRANCH.json): queued, running,
+merged (main's sha), red (log, failed steps), conflict, refused, cancelled.
+
+    fft-gate submit BRANCH --card HASH [--full]   queue a pushed branch (its card must exist,
+                                                  not stamped "à revoir"); starts the keeper
+    fft-gate status [BRANCH] [--wait]             the queue, the keeper, the last night; one
+                                                  branch (--wait: until it is merged or red;
+                                                  exit 0 merged, 1 otherwise)
+    fft-gate cancel BRANCH                        take a queued branch out
+    fft-gate keeper [--dry-run]                   the loop (submit starts it under
+                                                  systemd-run --user -p MemoryMax=12G)
+    fft-gate replay MERGE [--warm] [--lane L]     measure: MERGE's first parent + its branch,
+                                                  gated in the keeper's tree, never pushed
+    fft-gate nightly                              from-iso + golden, then the full gate, on
+                                                  main in an empty worktree (~25 min)
+    fft-gate install-nightly [--at 03:15]         the systemd user timer that runs it
+
+A red night writes ~/workspace/.fft-gate/ALERT (shown by every `fft-gate status`) with the
+commits since the last green night; nightly/latest.json holds the run.
+"""
+import argparse
+import datetime
+import fcntl
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HOME = Path(os.environ.get('FFT_GATE_HOME', Path.home() / 'workspace/.fft-gate'))
+GATE_LOCK = Path(os.environ.get('FFT_GATE_LOCK', Path.home() / 'workspace/.fft-ship-gate.lock'))
+TREE = HOME / 'tree'
+# THE KEEPER, THE NIGHTLY AND REPLAY RUN FROM A STABLE COPY (HOME/bin: this script and the gate
+# tools, flat), never from the keeper's tree: the keeper resets that tree to main + a batch, and
+# replay to an old base where none of them existed. It is refreshed from origin/main ONLY (never
+# from the checkout a submit runs in: a branch cut before a gate fix would put its older fft-gate
+# back): when submit starts the keeper, when the keeper starts, after each push, by install-nightly.
+STABLE = HOME / 'bin'
+SELF = Path(__file__).resolve()
+TOOLS = STABLE if SELF.parent == STABLE else SELF.parents[2] / 'games/fft/tools'
+HERE = TREE if SELF.parent == STABLE else SELF.parents[2]   # a checkout of the repository
+MAIN = Path(subprocess.run(['git', '-C', str(HERE), 'rev-parse', '--path-format=absolute', '--git-common-dir'],
+                           capture_output=True, text=True).stdout.strip()).parent
+QUEUE, STATUS, LOGS, NIGHT = HOME / 'queue', HOME / 'status', HOME / 'log', HOME / 'nightly'
+ALERT = HOME / 'ALERT'
+MEMORY = '12G'
+FINAL = ('merged', 'red', 'conflict', 'refused', 'cancelled')
+# the main checkout's local, untracked tools and disc (tools/golden_refresh.sh's list)
+LOCAL = ('roms', 'sources', 'tools/pyenv', 'tools/gcc4ti', 'tools/gcc4ti-bin', 'tools/extgraph', 'tools/rom',
+         'tools/sdl2', 'tools/musashi', 'tools/patches', 'tools/pcsx_rearmed', 'tools/bin/zx0', 'tools/bin/dzx0',
+         'tools/bin/lzsa', 'tools/bin/ti-cycles', 'tools/ti3ds/upstream')
+sys.path.insert(0, str(TOOLS))
+import gate_classify  # noqa: E402
+GATE_TOOLS = ('ship_gate.py', 'gate_classify.py', 'run_checks.py')   # games/fft/tools/
+
+
+STABLE_FILES = dict({'fft-gate': 'tools/bin/fft-gate'}, **{t: 'games/fft/tools/' + t for t in GATE_TOOLS})
+
+
+def install_stable():
+    """HOME/bin = origin/main's fft-gate and gate tools, freshly fetched; returns the stable fft-gate."""
+    git('fetch', '--quiet', 'origin', 'main', cwd=HERE)
+    STABLE.mkdir(parents=True, exist_ok=True)
+    for name, path in STABLE_FILES.items():
+        data = subprocess.run(['git', '-C', str(HERE), 'show', 'origin/main:' + path],
+                              capture_output=True, check=True).stdout
+        tmp = STABLE / (name + '.tmp')
+        tmp.write_bytes(data)
+        tmp.chmod(0o755)
+        tmp.replace(STABLE / name)
+    return STABLE / 'fft-gate'
+
+
+def now():
+    return datetime.datetime.now().astimezone().isoformat(timespec='seconds')
+
+
+def slug(branch):
+    return re.sub(r'[^A-Za-z0-9._-]+', '_', branch)
+
+
+def git(*a, cwd=None, check=True):
+    r = subprocess.run(['git', '-C', str(cwd or TREE)] + list(a), capture_output=True, text=True)
+    if check and r.returncode:
+        raise RuntimeError('git %s: %s' % (' '.join(a), (r.stderr or r.stdout).strip()))
+    return r.stdout.strip() if check else r
+
+
+def read(path):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix('.tmp')
+    tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False) + '\n')
+    tmp.replace(path)
+
+
+def status(branch, **kw):
+    p = STATUS / (slug(branch) + '.json')
+    s = dict(read(p) or {'branch': branch}, **kw, at=now())
+    write(p, s)
+    print('fft-gate: %s %s%s' % (branch, s['state'], ' (%s)' % s['reason'] if s.get('reason') else ''), flush=True)
+    return s
+
+
+def queued():
+    return sorted((e for e in (read(p) for p in QUEUE.glob('*.json')) if e), key=lambda e: e['at'])
+
+
+def dequeue(branch):
+    (QUEUE / (slug(branch) + '.json')).unlink(missing_ok=True)
+
+
+def link_local(tree):
+    for p in LOCAL:
+        src, dst = MAIN / p, tree / p
+        if src.exists() and not os.path.lexists(dst):
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.symlink_to(src.resolve())
+
+
+def ensure_tree():
+    if not (TREE / '.git').exists():
+        git('fetch', '--quiet', 'origin', cwd=MAIN)
+        git('worktree', 'add', '--detach', '--quiet', str(TREE), 'origin/main', cwd=MAIN)
+    link_local(TREE)
+
+
+class Lock:
+    def __init__(self, path, block=True):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.f = open(path, 'a+')
+        try:
+            fcntl.flock(self.f, fcntl.LOCK_EX | (0 if block else fcntl.LOCK_NB))
+            self.held = True
+        except BlockingIOError:
+            self.held = False
+
+    def release(self):
+        self.f.close()
+
+
+# ---------------------------------------------------------------- submit, status, cancel
+
+def card_ok(card):
+    d = MAIN / '.ti-view/cards' / card[:7]
+    if not (d / 'card.json').exists():
+        return 'no ti-card %s (tools/bin/ti-card first: the person reviews it)' % card[:7]
+    stamp = read(d / 'stamp.json') or {}
+    if stamp.get('v') and stamp['v'] != 'ok':
+        return 'card %s is stamped "%s": not approved' % (card[:7], stamp['v'])
+    return None
+
+
+def keeper_running():
+    lk = Lock(HOME / 'keeper.lock', block=False)
+    held = lk.held
+    lk.release()
+    return not held
+
+
+def start_keeper():
+    if keeper_running():
+        return False
+    ensure_tree()
+    unit = 'fft-gate-keeper-%d' % int(time.time())
+    LOGS.mkdir(parents=True, exist_ok=True)
+    log = LOGS / ('keeper-%s.log' % datetime.datetime.now().strftime('%Y%m%d-%H%M%S'))
+    cmd = ['systemd-run', '--user', '--quiet', '--collect', '--unit', unit, '-p', 'MemoryMax=' + MEMORY,
+           '-p', 'StandardOutput=append:%s' % log, '-p', 'StandardError=append:%s' % log,
+           '--working-directory', str(TREE), '--setenv', 'PATH=%s:%s' % (TREE / 'tools/bin', os.environ['PATH']),
+           '--setenv', 'HOME=%s' % Path.home(), sys.executable, str(install_stable()), 'keeper']
+    subprocess.run(cmd, check=True)
+    print('fft-gate: keeper started (%s, log %s)' % (unit, log))
+    return True
+
+
+def submit(a):
+    r = git('ls-remote', 'origin', 'refs/heads/' + a.branch, cwd=HERE)
+    if not r:
+        sys.exit('fft-gate: %s is not on origin: git push -u origin %s first' % (a.branch, a.branch))
+    sha = r.split()[0]
+    why = card_ok(a.card)
+    if why:
+        status(a.branch, state='refused', reason=why, sha=sha)
+        sys.exit(1)
+    e = {'branch': a.branch, 'sha': sha, 'card': a.card, 'full': a.full, 'at': now(),
+         'by': os.environ.get('CLAUDE_SESSION_ID') or os.environ.get('USER')}
+    write(QUEUE / (slug(a.branch) + '.json'), e)
+    status(a.branch, state='queued', sha=sha, card=a.card, reason=None, log=None, main=None)
+    start_keeper() or print('fft-gate: the keeper is running: it takes the branch in its next batch')
+    print('fft-gate: follow it with `fft-gate status %s --wait`' % a.branch)
+
+
+def show(a):
+    if ALERT.exists():
+        print('!! ' + ALERT.read_text().strip().replace('\n', '\n!! '))
+    if a.branch:
+        while True:
+            s = read(STATUS / (slug(a.branch) + '.json'))
+            if not s:
+                sys.exit('fft-gate: no status for %s' % a.branch)
+            if not a.wait or s['state'] in FINAL:
+                print(json.dumps(s, indent=1, ensure_ascii=False))
+                sys.exit(0 if s['state'] in ('merged', 'queued', 'running') else 1)
+            time.sleep(15)
+    n = read(NIGHT / 'latest.json')
+    if n:
+        print('night %s on %s: %s (%s)' % (n['at'][:16], n['head'][:10], 'green' if n['green'] else 'RED',
+                                           n.get('reason') or '%d s' % n['seconds']))
+    print('keeper: %s' % ('running' if keeper_running() else 'idle'))
+    for e in queued():
+        s = read(STATUS / (slug(e['branch']) + '.json')) or {}
+        print('  %-44s %-8s %s' % (e['branch'], s.get('state', '?'), e['at'][:16]))
+    done = sorted((read(p) or {} for p in STATUS.glob('*.json')), key=lambda s: s.get('at', ''))[-10:]
+    for s in done:
+        if s.get('state') in FINAL:
+            print('  %-44s %-9s %s %s' % (s['branch'], s['state'], s['at'][:16],
+                                          s.get('main', '')[:10] if s['state'] == 'merged' else s.get('reason') or ''))
+
+
+def cancel(a):
+    if not (QUEUE / (slug(a.branch) + '.json')).exists():
+        sys.exit('fft-gate: %s is not queued' % a.branch)
+    dequeue(a.branch)
+    status(a.branch, state='cancelled', reason='cancelled by %s' % os.environ.get('USER'))
+
+
+# ---------------------------------------------------------------- the keeper
+
+def reset(base):
+    git('merge', '--abort', check=False)
+    git('reset', '--hard', '--quiet', base)
+    git('clean', '-fdq')                     # untracked, not ignored: the warm build stays
+    link_local(TREE)                         # (a link is not matched by an ignored dir/ rule)
+
+
+def build(base, entries):
+    """The batch merged on base in the keeper's tree: (merged entries, [heads after each])."""
+    reset(base)
+    ok, heads = [], []
+    for e in entries:
+        r = git('merge', '--no-ff', '--quiet', '-m', 'merge: %s' % e['branch'], e['sha'], check=False)
+        if r.returncode:
+            files = git('diff', '--name-only', '--diff-filter=U', check=False).stdout.split()
+            git('merge', '--abort', check=False)
+            dequeue(e['branch'])
+            status(e['branch'], state='conflict', reason='conflicts with main + the batch: %s; merge origin/main '
+                   'into the branch, push, submit again' % ', '.join(files[:5]))
+            continue
+        ok.append(e)
+        heads.append(git('rev-parse', 'HEAD'))
+    return ok, heads
+
+
+def gate(base, entries, tag, cmd=None):
+    """`make ship-gate` on the tree as it is (or CMD); a green run's golden.json is committed
+    on top. Returns the gate's result.json, plus its log and the head that passed."""
+    LOGS.mkdir(parents=True, exist_ok=True)
+    log = LOGS / ('%s-%s.log' % (datetime.datetime.now().strftime('%Y%m%d-%H%M%S'), tag))
+    env = dict(os.environ, PATH='%s:%s' % (TREE / 'tools/bin', os.environ['PATH']))
+    lane = ['GATE_LANE=full'] if any(e.get('full') for e in entries) else []
+    cmd = cmd or ['make', '-C', 'games/fft/campaign', 'ship-gate', 'GATE_BASE=' + base] + lane
+    t0 = time.time()
+    with open(log, 'w') as f:
+        rc = subprocess.run(cmd, cwd=TREE, env=env, stdout=f, stderr=subprocess.STDOUT).returncode
+    res = read(TREE / 'games/fft/campaign/x/ship-gate/result.json') or {}
+    if res.get('head') != git('rev-parse', 'HEAD'):
+        res = {'red': ['the gate wrote no result (see the log)']}
+    res.update(rc=rc, log=str(log), wall=round(time.time() - t0), green=rc == 0 and res.get('green', False))
+    if res['green'] and git('status', '--porcelain', '--', 'games/fft/manifest/golden.json'):
+        git('commit', '--quiet', '-m', 'chore(fft): golden.json after %s\n\nFiles the gate rebuilt and re-recorded: '
+            '%s\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'
+            % (', '.join(e['branch'] for e in entries), ', '.join((res.get('golden') or {}).get('moved', [])[:12])),
+            'games/fft/manifest/golden.json')
+    res['passed'] = git('rev-parse', 'HEAD')
+    with open(HOME / 'batches.jsonl', 'a') as f:
+        f.write(json.dumps({'at': now(), 'tag': tag, 'base': base, 'branches': [e['branch'] for e in entries],
+                            'lane': res.get('lane'), 'seconds': res['wall'], 'green': res['green'],
+                            'steps': res.get('steps')}) + '\n')
+    return res
+
+
+def doc_index_ok():
+    return subprocess.run([str(TREE / 'tools/pyenv/bin/python'), 'games/fft/tools/doc_index.py', '--check'],
+                          cwd=TREE, capture_output=True).returncode == 0
+
+
+def land(base, entries, res, dry):
+    """Push the gated head; a main that moved only by light-class files is merged in, no rerun.
+    Returns True when pushed (or dry), False when the gate must run again on the new main."""
+    for _ in range(5):
+        git('fetch', '--quiet', 'origin')
+        new = git('rev-parse', 'origin/main')
+        if new != base:
+            files = gate_classify.changed(base, new, cwd=TREE)
+            if not gate_classify.main_moved_ok(files):
+                bad = [f for f in files if not gate_classify.MAIN_MOVED_OK.search(f)]
+                print('fft-gate: main moved by shipping files (%s): the gate runs again' % ', '.join(bad[:4]))
+                return False
+            r = git('merge', '--no-ff', '--quiet', '-m', 'merge: origin/main (non-shipping, %d files)' % len(files),
+                    new, check=False)
+            if r.returncode or not doc_index_ok():
+                git('merge', '--abort', check=False)
+                print('fft-gate: main moved, the light merge %s: the gate runs again'
+                      % ('conflicts' if r.returncode else 'leaves the doc index stale'))
+                return False
+            print('fft-gate: main moved by non-shipping files only (%d): merged in, no rerun' % len(files))
+            base = new
+        if dry:
+            print('fft-gate: dry run: would push %s' % git('rev-parse', 'HEAD'))
+            head = git('rev-parse', 'HEAD')
+            break
+        p = git('push', '--quiet', 'origin', 'HEAD:main', check=False)
+        if p.returncode == 0:
+            head = git('rev-parse', 'HEAD')
+            break
+        print('fft-gate: push refused (%s): fetching again' % p.stderr.strip()[:200])
+    else:
+        return False
+    for e in entries:
+        dequeue(e['branch'])
+        status(e['branch'], state='merged', main=head, lane=res.get('lane'), log=res['log'], seconds=res['wall'],
+               reason='dry run, not pushed' if dry else None)
+        if not dry:
+            git('push', '--quiet', 'origin', '--delete', e['branch'], check=False)
+    if not dry:
+        install_stable()                                     # the gate tools main now holds
+    return True
+
+
+def batch(entries, dry):
+    git('fetch', '--quiet', '--prune', 'origin')
+    base = git('rev-parse', 'origin/main')
+    live = []
+    for e in entries:
+        tip = git('rev-parse', '--verify', '--quiet', 'refs/remotes/origin/' + e['branch'], check=False).stdout.strip()
+        if tip != e['sha']:
+            dequeue(e['branch'])
+            status(e['branch'], state='refused', reason='the branch moved (or vanished) since it was submitted: '
+                   'its card covers %s; submit again' % e['sha'][:10])
+        else:
+            live.append(e)
+    entries, heads = build(base, live)
+    if not entries:
+        return
+    for e in entries:
+        status(e['branch'], state='running', batch=[x['branch'] for x in entries], base=base)
+    res = gate(base, entries, 'batch%d' % len(entries))
+    if res['green']:
+        land(base, entries, res, dry)
+        return
+    if len(entries) == 1:
+        dequeue(entries[0]['branch'])
+        status(entries[0]['branch'], state='red', reason='red: %s' % ', '.join(res.get('red') or ['?']),
+               log=res['log'], lane=res.get('lane'))
+        return
+    lo, hi, green, redrun = 1, len(entries), None, res      # the first prefix that is red
+    while lo < hi:
+        mid = (lo + hi) // 2
+        reset(heads[mid - 1])
+        r = gate(base, entries[:mid], 'bisect%d-of-%d' % (mid, len(entries)))
+        if r['green']:
+            lo, green = mid + 1, r
+        else:
+            hi, redrun = mid, r
+    culprit = entries[lo - 1]
+    dequeue(culprit['branch'])
+    status(culprit['branch'], state='red', reason='red once merged after %s: %s'
+           % (', '.join(e['branch'] for e in entries[:lo - 1]) or 'main', ', '.join(redrun.get('red') or ['?'])),
+           log=redrun['log'], lane=redrun.get('lane'))
+    for e in entries[lo:]:
+        status(e['branch'], state='queued', reason='waits for the next batch (bisection found %s)' % culprit['branch'])
+    if green:
+        reset(green['passed'])
+        land(base, entries[:lo - 1], green, dry)
+
+
+def keeper(a):
+    lk = Lock(HOME / 'keeper.lock', block=False)
+    if not lk.held:
+        sys.exit('fft-gate: a keeper is already running')
+    ensure_tree()
+    install_stable()                                         # main's own tools for the next start
+    print('fft-gate: keeper up, %s' % now(), flush=True)
+    while True:
+        entries = queued()
+        if not entries:
+            break
+        gl = Lock(GATE_LOCK)                                 # a manual ship-gate serializes with us
+        try:
+            batch(entries, a.dry_run)
+        except Exception as e:                               # report, never leave a branch "running"
+            for x in entries:
+                if (read(STATUS / (slug(x['branch']) + '.json')) or {}).get('state') == 'running':
+                    status(x['branch'], state='queued', reason='keeper error, retried: %s' % e)
+            print('fft-gate: keeper error: %r' % e, flush=True)
+            time.sleep(60)
+        finally:
+            gl.release()
+    print('fft-gate: queue empty, keeper down, %s' % now())
+
+
+def replay(a):
+    """A past merge gated again in the keeper's tree: its first parent as main (--warm: built
+    first, untimed, as the keeper's tree is), its branch as the batch, gated by THIS checkout's
+    gate tools (copied over the old ones). Measures the lane; never pushes, never commits."""
+    ensure_tree()
+    git('fetch', '--quiet', 'origin')
+    p = git('rev-list', '--parents', '-n1', a.merge).split()
+    if len(p) != 3:
+        sys.exit('fft-gate: %s is not a two-parent merge' % a.merge)
+    base, tip = p[1], p[2]
+    py = str(TREE / 'tools/pyenv/bin/python')
+    tools = lambda: [shutil.copy(TOOLS / t, TREE / 'games/fft/tools' / t) for t in GATE_TOOLS]  # noqa: E731
+    gl = Lock(GATE_LOCK)
+    try:
+        reset(base)
+        if a.warm:
+            tools()
+            t0 = time.time()
+            with open(LOGS / ('replay-%s-warm.log' % a.merge[:10]), 'w') as f:
+                subprocess.run([py, 'games/fft/tools/ship_gate.py', '--inputs-only'], cwd=TREE, stdout=f,
+                               stderr=subprocess.STDOUT)
+            print('fft-gate: base %s warmed in %d s' % (base[:10], time.time() - t0))
+            git('checkout', '--', '.')
+        git('merge', '--no-ff', '--quiet', '-m', 'replay of %s' % a.merge, tip)
+        tools()
+        e = {'branch': 'replay-' + a.merge[:10]}
+        r = gate(base, [e], 'replay-%s' % a.merge[:10],
+                 cmd=[py, 'games/fft/tools/ship_gate.py', '--base', base, '--lane', a.lane])
+    finally:
+        git('checkout', '--', '.')
+        gl.release()
+    print('fft-gate: replay %s: %s lane %s in %d s' % (a.merge[:10], r.get('lane'), 'green' if r['green'] else 'RED',
+                                                      r['wall']))
+    for s in r.get('steps') or []:
+        print('  %-34s %4d s %s %s' % (s['step'], s['seconds'], 'ok' if s['ok'] else 'FAILED', s.get('note', '')))
+    print('  log %s' % r['log'])
+
+
+# ---------------------------------------------------------------- nightly
+
+def nightly(a):
+    lk = Lock(HOME / 'nightly.lock', block=False)
+    if not lk.held:
+        sys.exit('fft-gate: a nightly is already running')
+    git('fetch', '--quiet', 'origin', cwd=MAIN)
+    head = git('rev-parse', 'origin/main', cwd=MAIN)
+    day = NIGHT / datetime.datetime.now().strftime('%Y-%m-%d-%H%M')
+    tree = day / 'tree'
+    day.mkdir(parents=True, exist_ok=True)
+    git('worktree', 'add', '--detach', '--quiet', str(tree), head, cwd=MAIN)
+    link_local(tree)
+    env = dict(os.environ, PATH='%s:%s' % (tree / 'tools/bin', os.environ['PATH']))
+    t0, steps = time.time(), []
+    for name, cmd in (('from-iso + golden', ['make', '-C', 'games/fft', 'from-iso']),
+                      ('full gate', ['make', '-C', 'games/fft/campaign', 'ship-gate', 'GATE_BASE=HEAD',
+                                     'GATE_LANE=full'])):
+        t = time.time()
+        with open(day / (name.split()[0] + '.log'), 'w') as f:
+            rc = subprocess.run(cmd, cwd=tree, env=env, stdout=f, stderr=subprocess.STDOUT).returncode
+        steps.append({'step': name, 'ok': rc == 0, 'seconds': round(time.time() - t)})
+        if rc:
+            break
+    green = all(s['ok'] for s in steps) and len(steps) == 2
+    last = read(NIGHT / 'last-green.json')
+    since = git('log', '--format=%h %s', '%s..%s' % (last['head'], head), cwd=MAIN).splitlines() if last else []
+    res = {'at': now(), 'head': head, 'green': green, 'seconds': round(time.time() - t0), 'steps': steps,
+           'dir': str(day), 'since_green': since}
+    if not green:
+        bad = next(s['step'] for s in steps if not s['ok'])
+        res['reason'] = '%s failed (%s)' % (bad, day / (bad.split()[0] + '.log'))
+        py = tree / 'tools/pyenv/bin/python'
+        if bad.startswith('from-iso'):                       # the empty tree's own record, to commit if right
+            subprocess.run([str(py), 'games/fft/tools/golden.py', 'write', '--tree', str(tree), '--out',
+                            str(day / 'golden.json')], cwd=tree, capture_output=True)
+        ALERT.write_text('NIGHTLY RED %s on main %s: %s\ncommits since the last green night (%s):\n%s\n'
+                         % (res['at'][:16], head[:10], res['reason'], last['head'][:10] if last else 'none',
+                            '\n'.join('  ' + c for c in since[:40]) or '  (no green night yet)'))
+    else:
+        write(NIGHT / 'last-green.json', {'head': head, 'at': res['at']})
+        ALERT.unlink(missing_ok=True)
+        git('worktree', 'remove', '--force', str(tree), cwd=MAIN)
+    write(NIGHT / 'latest.json', res)
+    print('fft-gate: night %s: %s in %d s' % (head[:10], 'green' if green else 'RED: ' + res['reason'], res['seconds']))
+    return 0 if green else 1
+
+
+def install_nightly(a):
+    units = Path.home() / '.config/systemd/user'
+    units.mkdir(parents=True, exist_ok=True)
+    exe = install_stable()
+    (units / 'fft-gate-nightly.service').write_text(
+        '[Unit]\nDescription=FFT nightly: from-iso + golden, then the full gate, on main\n\n'
+        '[Service]\nType=oneshot\nMemoryMax=%s\nNice=10\nWorkingDirectory=%s\n'
+        'Environment=PATH=/usr/local/bin:/usr/bin:/bin\nExecStart=/usr/bin/python3 %s nightly\n'
+        % (MEMORY, HOME, exe))
+    (units / 'fft-gate-nightly.timer').write_text(
+        '[Unit]\nDescription=FFT nightly from-iso + golden\n\n[Timer]\nOnCalendar=*-*-* %s:00\nPersistent=true\n\n'
+        '[Install]\nWantedBy=timers.target\n' % a.at)
+    subprocess.run(['systemctl', '--user', 'daemon-reload'], check=True)
+    subprocess.run(['systemctl', '--user', 'enable', '--now', 'fft-gate-nightly.timer'], check=True)
+    subprocess.run(['systemctl', '--user', 'list-timers', 'fft-gate-nightly.timer', '--no-pager'])
+
+
+def main():
+    ap = argparse.ArgumentParser(prog='fft-gate', description=__doc__.split('\n')[0],
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    p = sub.add_parser('submit')
+    p.add_argument('branch')
+    p.add_argument('--card', required=True, help="the branch's ti-card (commit hash), reviewed by the person")
+    p.add_argument('--full', action='store_true', help='force the full gate for the batch it joins')
+    p = sub.add_parser('status')
+    p.add_argument('branch', nargs='?')
+    p.add_argument('--wait', action='store_true')
+    p = sub.add_parser('cancel')
+    p.add_argument('branch')
+    p = sub.add_parser('keeper')
+    p.add_argument('--dry-run', action='store_true', help='gate and bisect, never push')
+    p = sub.add_parser('replay')
+    p.add_argument('merge')
+    p.add_argument('--lane', choices=('auto', 'full'), default='auto')
+    p.add_argument('--warm', action='store_true', help="build the merge's first parent first, untimed")
+    sub.add_parser('nightly')
+    p = sub.add_parser('install-nightly')
+    p.add_argument('--at', default='03:15')
+    a = ap.parse_args()
+    for d in (QUEUE, STATUS, LOGS, NIGHT):
+        d.mkdir(parents=True, exist_ok=True)
+    return {'submit': submit, 'status': show, 'cancel': cancel, 'keeper': keeper, 'replay': replay,
+            'nightly': nightly, 'install-nightly': install_nightly}[a.cmd](a)
+
+
+if __name__ == '__main__':
+    sys.exit(main() or 0)
