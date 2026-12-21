@@ -82,16 +82,29 @@ static u8 view_pick(u8 a, u8 b)
 
 // An AI unit's plan made (the frame not drawn): the view it will act in. When, from the tile it
 // acts from, it or its target is more than half hidden: the view hiding the least of the worse
-// of them (FFT turns the camera after the move; the player's view back on the player's turn)
+// of them (FFT turns the camera after the move; the player's view back on the player's turn).
+// A plan without an action that walks (Camera "dynamic", 3DS report 33ec1740: an AI turn that
+// only moved left its chemist hidden): the same rule on the tile it walks to, the unit alone,
+// turned here, before the walk ai_next starts next (the resident untouched: its 52 bytes
+// moved the RAM check's forced weather set)
 static void ai_camera(void)
 {
     Unit *a = &st.unit[st.act];
-    u8 o=unit_at_cell(st.ai_tgt),home=UNIT_CELL(a);
+    u8 o=unit_at_cell(st.ai_tgt),home=UNIT_CELL(a),walk=0,q;
     st.ai_view = 0xFF;
-    if (st.acted || st.ai_ab == AI_NONE || st.ai_ab == ABIL_DEFEND) return;
+    if (st.acted || st.ai_ab == AI_NONE || st.ai_ab == ABIL_DEFEND) {
+#ifdef FFT_CHAPTER
+        if (st.moved || st.ai_o == home || (st.scenery & SCENERY_CAM_STILL) || (st.dbg & CAM_NO_MOVE)) return;
+        walk = 1; o = 0;
+#else
+        return;
+#endif
+    }
     unit_place(a,st.ai_o);
-    st.ai_view = view_pick(st.act, o ? (u8)(o - 1) : NUNIT);
+    q = view_pick(st.act, o ? (u8)(o - 1) : NUNIT);
     unit_place(a,home);
+    if (!walk) st.ai_view = q;
+    else if (q != 0xFF) { if (st.prot == 0xFF) st.prot = st.rot; st.want = q; }
 }
 
 #ifdef FFT_CHAPTER
