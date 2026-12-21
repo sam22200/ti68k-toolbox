@@ -180,6 +180,15 @@ indexed by its own rate, the shorter one holds its last picture.
   (Invocation, Chant/danse, Parole, Géomancie, Sans effet visible, À classer). The user's
   pick lands in the record (`category` {value, by, at}, a ledger line) and wins everywhere,
   the catalogue's rows included. On 2026-12-21 none was left "À classer".
+- **Share picked by hand** (2026-12-21, `fxcatalog.share_pick`/`similar`; web "Partager à la
+  main" in the decision panel, 3DS decision "Partager…"): the whole game's list (not the
+  "Sans effet visible" ones) sorted by likeness (coverage.json and the measured near ones
+  first, then the same family, the same category, the rest), by category or by job; Y cycles
+  the sort on the console, L/R jumps a group. A planned effect LENDS its bank to an unplanned
+  one (Fire 2 picks Fire: Fire is played by Fire 2's bank); otherwise the effect borrows the
+  picked one's. The console writes `{"type": "share", "key", "share_with"}` and reads
+  `all.txt` (every effect: id, name, category, label, jobs, family, planned, light) and
+  ID.txt's line 16 (the ids most like it), both pushed by `push_3ds`.
 - **TI light** (2026-12-21, thresholds the user approved; `fxstudio.light`): every filmed
   TI bank gets green, orange or red, the worse of its speed and its size: green at >= 10 fps
   and <= 4 KB, red under 6 fps or over 6 KB (Fire 2 12.1 fps / 2.6 KB green, Flare 2.5 fps

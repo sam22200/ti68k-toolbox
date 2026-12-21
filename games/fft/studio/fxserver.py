@@ -129,6 +129,10 @@ class Handler(BaseHTTPRequestHandler):
             if p == '/api/coverage':
                 f = F.OUT / 'coverage.json'
                 return self.send(200, json.loads(f.read_text()) if f.exists() else dict(effects=[]))
+            m = re.fullmatch(r'/api/effects/(E\d+)/similar', p)
+            if m:
+                import fxcatalog
+                return self.send(200, dict(ids=fxcatalog.similar(m[1], top=60)))
             if p == '/api/game-effects':
                 import fxcatalog
                 g = fxcatalog.game_effects()
@@ -153,6 +157,13 @@ class Handler(BaseHTTPRequestHandler):
                 with FILM_LOCK:
                     return F.film(key)
             return self.send(200, job(run))
+        m = re.fullmatch(r'/api/effects/(E\d+)/share', p)
+        if m:
+            import fxcatalog
+            import ledger
+            ledger.VIA.set('web')
+            played, bank = fxcatalog.share_pick(m[1], b['with'])
+            return self.send(200, dict(played=played, bank=bank))
         m = re.fullmatch(r'/api/effects/(E\d+)/category', p)
         if m:
             import fxcatalog

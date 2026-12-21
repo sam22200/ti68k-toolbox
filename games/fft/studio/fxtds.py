@@ -3,6 +3,8 @@ fxstudio.push_3ds (studio/efx/: the list, the films, each effect's ID.txt with i
 last note, coverage, 68000 peak and share candidate); the console writes one JSON file per
 request in studio/efx/out/, which `pull` applies as the user's and deletes:
   verdict {key, value keep|share|drop, share_with?}   approve {key}   note {key, text}
+  share {key, with}: picked by hand in the whole game's list (fxcatalog.share_pick decides
+  which of the two plays the other's bank)
 `fft-effects sync` loops: pull, then push what changed."""
 import json
 import time
@@ -32,6 +34,10 @@ def pull(host=None):
             if t == 'verdict':
                 D.decide(key, o['value'], 'user', share_with=o.get('share_with') or None)
                 done.append('%s %s' % (key, o['value']))
+            elif t == 'share':
+                import fxcatalog
+                played, bank = fxcatalog.share_pick(key, o.get('with') or o['share_with'])
+                done.append('%s joué par %s' % (played, bank))
             elif t == 'approve':
                 D.approve(key)
                 done.append('%s approved' % key)

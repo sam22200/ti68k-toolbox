@@ -40,9 +40,9 @@ static EfxRow efx_rows[EFX_MAX];
 static int efx_n, efx_sel, efx_top, efx_page;            /* page 0 the list, 1 the player */
 static EfxClip efx_ps;
 static StFxAnim efx_ti;
-#define EFX_FIGS 15
-static char efx_fig[EFX_FIGS][96];                       /* ID.txt */
-static int efx_loaded = -1, efx_slow, efx_dirty_top = 1, efx_menu, efx_msel, efx_sent;
+#define EFX_FIGS 16
+static char efx_fig[EFX_FIGS][96];                       /* ID.txt; [15] the ids most like it */
+static int efx_loaded = -1, efx_slow, efx_dirty_top = 1, efx_menu, efx_msel, efx_sent, efx_pick;   /* efx_pick: the share picker over the decision */
 static unsigned long long efx_t0;
 static int efx_last_ps = -1, efx_last_ti = -1, efx_prev_speed = 1;
 static unsigned long long efx_sel_t;                     /* when the cursor last moved (autoplay) */
@@ -198,7 +198,7 @@ static void efx_close(void)
 
 static void efx_play(int i)
 {
-    efx_sel = i; efx_menu = 0;
+    efx_sel = i; efx_menu = 0; efx_pick = 0;
     if (!efx_rows[i].film) { say("Pas encore filmé : fft-effects film sur le PC"); return; }
     efx_page = 1; efx_load(i);
     if (!efx_ps.fr) say("Film illisible : renvoyer depuis le PC");
@@ -231,6 +231,167 @@ static int efx_out(const char *type, const char *value, const char *share, const
     return 0;
 }
 
+/* the TI light (fps and size, the PC's thresholds): its colour and word */
+static u16 efx_light_c(char l) { return l == 'g' ? C_OK : l == 'o' ? C_WARN : l == 'r' ? C_DANGER : C_MUTED; }
+static const char *efx_light_w(char l) { return l == 'g' ? "vert" : l == 'o' ? "orange" : l == 'r' ? "rouge" : ""; }
+
+/* ---- the share picker (point 5): every effect of the game, all.txt, by likeness,
+   category or job; A writes {"type": "share", "key", "share_with"}, the PC decides which
+   of the two plays the other's bank (fxcatalog.share_pick) ---- */
+
+#define EFX_ALL_MAX 420
+typedef struct { char id[8], name[32], cat[12], label[28], jobs[64], fam[32], planned, light; short rank; } EfxAll;
+static EfxAll *efx_all;
+static short efx_ord[EFX_ALL_MAX];
+static int efx_all_n, efx_ord_n, efx_psort, efx_psel, efx_ptop;
+static const char *const EFX_PSORT[3] = { "ressemblance", "catégorie", "métier" };
+static char efx_pfam[32], efx_pcat[12];
+
+static int efx_all_read(void)
+{
+    u32 n;
+    char *b = (char *)slurp(EFX_DIR "/all.txt", &n), *p, *end, f[8];
+    if (!efx_all) efx_all = (EfxAll *)malloc(sizeof *efx_all * EFX_ALL_MAX);
+    efx_all_n = 0;
+    if (!b || !efx_all) { free(b); return 0; }
+    for (p = b, end = b + n; p < end && efx_all_n < EFX_ALL_MAX;) {
+        EfxAll *a = &efx_all[efx_all_n];
+        char *line = p;
+        while (p < end && *p != '\n') p++;
+        if (p < end) *p++ = 0;
+        if (!*line) continue;
+        efx_field(&line, a->id, sizeof a->id); efx_field(&line, a->name, sizeof a->name);
+        efx_field(&line, a->cat, sizeof a->cat); efx_field(&line, a->label, sizeof a->label);
+        efx_field(&line, a->jobs, sizeof a->jobs); efx_field(&line, a->fam, sizeof a->fam);
+        efx_field(&line, f, sizeof f); a->planned = f[0] == '1';
+        efx_field(&line, f, sizeof f); a->light = f[0] ? f[0] : '-';
+        efx_all_n++;
+    }
+    free(b);
+    return efx_all_n;
+}
+
+/* the group a row sits in for the current sort */
+static const char *efx_pgroup(const EfxAll *a)
+{
+    static char g[64];
+    if (efx_psort == 1) return a->label;
+    if (efx_psort == 2) {
+        if (!a->jobs[0]) return "sans métier";
+        snprintf(g, sizeof g, "%.*s", (int)strcspn(a->jobs, ","), a->jobs);
+        return g;
+    }
+    return a->rank < 999 ? "le plus ressemblant" : !strcmp(a->fam, efx_pfam) ? "même famille"
+         : !strcmp(a->cat, efx_pcat) ? "même catégorie" : "les autres";
+}
+
+static int efx_ptier(const EfxAll *a)
+{
+    return a->rank < 999 ? 0 : !strcmp(a->fam, efx_pfam) ? 1 : !strcmp(a->cat, efx_pcat) ? 2 : 3;
+}
+
+static int efx_pcmp(const void *x, const void *y)
+{
+    const EfxAll *a = &efx_all[*(const short *)x], *b = &efx_all[*(const short *)y];
+    int c;
+    if (efx_psort == 0) {
+        if ((c = efx_ptier(a) - efx_ptier(b))) return c;
+        if ((c = a->rank - b->rank)) return c;
+    } else if (efx_psort == 1) {
+        if ((c = strcmp(a->label, b->label))) return c;
+    } else {
+        if (!a->jobs[0] != !b->jobs[0]) return a->jobs[0] ? -1 : 1;
+        if ((c = strcmp(a->jobs, b->jobs))) return c;
+    }
+    return strcmp(a->name, b->name);
+}
+
+static void efx_psort_apply(void)
+{
+    int i, k;
+    const EfxRow *r = &efx_rows[efx_sel];
+    char ids[96], *t;
+    efx_pfam[0] = efx_pcat[0] = 0;
+    for (i = 0; i < efx_all_n; i++) {
+        efx_all[i].rank = 999;
+        if (!strcmp(efx_all[i].id, r->id)) {
+            snprintf(efx_pfam, sizeof efx_pfam, "%s", efx_all[i].fam);
+            snprintf(efx_pcat, sizeof efx_pcat, "%s", efx_all[i].cat);
+        }
+    }
+    snprintf(ids, sizeof ids, "%s", efx_fig[15]);           /* ID.txt line 16: best first */
+    for (k = 0, t = strtok(ids, " "); t; t = strtok(NULL, " "), k++)
+        for (i = 0; i < efx_all_n; i++) if (!strcmp(efx_all[i].id, t)) efx_all[i].rank = (short)k;
+    for (efx_ord_n = 0, i = 0; i < efx_all_n; i++)
+        if (strcmp(efx_all[i].id, r->id) && strcmp(efx_all[i].cat, "passive")) efx_ord[efx_ord_n++] = (short)i;
+    qsort(efx_ord, efx_ord_n, sizeof efx_ord[0], efx_pcmp);
+    efx_psel = efx_ptop = 0;
+}
+
+static void efx_pick_open(void)
+{
+    if (!efx_all_read()) { say("Pas de liste du jeu : fft-effects push-3ds sur le PC"); return; }
+    efx_pick = 1; efx_psort = 0;
+    efx_psort_apply();
+    bot_dirty = 1;
+}
+
+static void efx_pick_apply(void)
+{
+    const EfxAll *a;
+    const EfxRow *r = &efx_rows[efx_sel];
+    char t[128];
+    if (efx_psel >= efx_ord_n) return;
+    a = &efx_all[efx_ord[efx_psel]];
+    if (efx_out("share", NULL, a->id, NULL)) return;
+    if (r->tier != 4 && !a->planned) snprintf(t, sizeof t, "%s joué par la banque de %s : écrit", a->name, r->name);
+    else snprintf(t, sizeof t, "%s joué par la banque de %s : écrit", r->name, a->name);
+    say(t);
+    efx_pick = 0; efx_menu = 0; efx_dirty_top = 1; bot_dirty = 1;
+}
+
+static void efx_pick_draw(void)
+{
+    int i;
+    char t[96];
+    char prev[64] = "", cur[64];
+    snprintf(t, sizeof t, "Partager · %s · par %s", efx_rows[efx_sel].name, EFX_PSORT[efx_psort]);
+    header(t, C_ACCENT);
+    if (efx_psel < efx_ptop) efx_ptop = efx_psel;
+    if (efx_psel >= efx_ptop + EFX_ROWS) efx_ptop = efx_psel - EFX_ROWS + 1;
+    for (i = 0; i < EFX_ROWS && efx_ptop + i < efx_ord_n; i++) {
+        const EfxAll *a = &efx_all[efx_ord[efx_ptop + i]];
+        int y = EFX_LIST_Y + i * EFX_ROW_H;
+        if (efx_ptop + i == efx_psel) round_rect(2, y, BOT_W - 4, EFX_ROW_H - 1, 5, C_SURF2);
+        if (a->light != '-') round_rect(5, y + 6, 6, 6, 3, efx_light_c(a->light));
+        text(&font_body, 16, y + 2, a->name, a->planned ? C_TXT : C_MUTED);
+        snprintf(cur, sizeof cur, "%s", efx_pgroup(a));    /* the group, said on its first row */
+        if (strcmp(cur, prev)) text_r(&font_small, BOT_W - 6, y + 4, cur, C_ACCENT2);
+        else if (a->planned) text_r(&font_small, BOT_W - 6, y + 4, "au plan", C_OK);
+        snprintf(prev, sizeof prev, "%s", cur);
+    }
+    if (!efx_ord_n) text_c(&font_body, 0, 100, BOT_W, "liste vide", C_MUTED);
+    fill(0, 227, BOT_W, 13, C_SURF);
+    text(&font_small, 4, 228, "▲▼ choisir · ◀▶ groupe · Y tri · A partager · B retour", C_MUTED);
+}
+
+/* ◀ ▶: the first row of the previous / next group */
+static void efx_pick_group(int dir)
+{
+    char g[64];
+    int i = efx_psel;
+    if (!efx_ord_n) return;
+    snprintf(g, sizeof g, "%s", efx_pgroup(&efx_all[efx_ord[i]]));
+    if (dir > 0) {
+        while (i < efx_ord_n - 1 && !strcmp(efx_pgroup(&efx_all[efx_ord[i]]), g)) i++;
+    } else {
+        while (i > 0 && !strcmp(efx_pgroup(&efx_all[efx_ord[i - 1]]), g)) i--;
+        if (i > 0) { i--; snprintf(g, sizeof g, "%s", efx_pgroup(&efx_all[efx_ord[i]]));
+                     while (i > 0 && !strcmp(efx_pgroup(&efx_all[efx_ord[i - 1]]), g)) i--; }
+    }
+    efx_psel = i;
+}
+
 #define EFX_MENU_N 5
 /* the effect to share with, from ID.txt's last line "EID|name" */
 static void efx_share_target(char *id, size_t ni, char *name, size_t nn)
@@ -248,7 +409,7 @@ static void efx_menu_label(int k, char *t, size_t n)
     switch (k) {
     case 0: snprintf(t, n, "Garder la banque filmée"); break;
     case 1: efx_share_target(sid, sizeof sid, sname, sizeof sname);
-            if (sid[0]) snprintf(t, n, "Partager avec %s", sname); else snprintf(t, n, "Partager : pas de candidat");
+            if (sid[0]) snprintf(t, n, "Partager… (proche : %s)", sname); else snprintf(t, n, "Partager… (choisir dans le jeu)");
             break;
     case 2: snprintf(t, n, "Abandonner cet effet"); break;
     case 3: snprintf(t, n, "Valider la proposition de Claude"); break;
@@ -263,9 +424,7 @@ static void efx_menu_apply(void)
     efx_share_target(sid, sizeof sid, sname, sizeof sname);
     switch (efx_msel) {
     case 0: if (!efx_out("verdict", "keep", NULL, NULL)) { snprintf(r->verdict, sizeof r->verdict, "garder"); say("Garder : écrit, le PC le relève"); } break;
-    case 1: if (!sid[0]) { say("Pas de candidat au partage"); return; }
-            if (!efx_out("verdict", "share", sid, NULL)) { snprintf(r->verdict, sizeof r->verdict, "partager %s", sid); say("Partage écrit, le PC le relève"); }
-            break;
+    case 1: efx_pick_open(); return;
     case 2: if (!efx_out("verdict", "drop", NULL, NULL)) { snprintf(r->verdict, sizeof r->verdict, "abandonner"); say("Abandon écrit, le PC le relève"); } break;
     case 3: { char *plus = strstr(r->verdict, " +");
               if (!plus) { say("Aucune proposition de Claude à valider"); return; }
@@ -279,10 +438,6 @@ static void efx_menu_apply(void)
 }
 
 /* ---- drawing ---- */
-
-/* the TI light (fps and size, the PC's thresholds): its colour and word */
-static u16 efx_light_c(char l) { return l == 'g' ? C_OK : l == 'o' ? C_WARN : l == 'r' ? C_DANGER : C_MUTED; }
-static const char *efx_light_w(char l) { return l == 'g' ? "vert" : l == 'o' ? "orange" : l == 'r' ? "rouge" : ""; }
 
 static void efx_info(int x, int y, int w, const EfxRow *r)
 {
@@ -442,6 +597,7 @@ static void efx_draw_bottom(void)
 {
     int i, ps, ti;
     char t[80];
+    if (efx_page == 1 && efx_menu && efx_pick) { efx_pick_draw(); return; }
     if (efx_page == 1 && efx_menu) {
         snprintf(t, sizeof t, "Décision · %s", efx_rows[efx_sel].name);
         header(t, C_ACCENT);
@@ -514,6 +670,18 @@ static void efx_keys(u32 down, u32 held)
     if (efx_page == 0 && !efx_menu && ud && !(down & ud)) {
         if (++rep_frames > 20 && !(rep_frames & 1)) down |= ud;
     } else if (!ud) rep_frames = 0;
+    if (efx_page == 1 && efx_menu && efx_pick) {
+        if (ud && !(down & ud)) { if (++rep_frames > 20 && !(rep_frames & 1)) down |= ud; } else if (!ud) rep_frames = 0;
+        if (down & KEY_B) efx_pick = 0;
+        if (down & (KEY_DDOWN | KEY_CPAD_DOWN)) efx_psel = efx_psel + 1 < efx_ord_n ? efx_psel + 1 : efx_psel;
+        if (down & (KEY_DUP | KEY_CPAD_UP)) efx_psel = efx_psel > 0 ? efx_psel - 1 : 0;
+        if (down & (KEY_DRIGHT | KEY_R)) efx_pick_group(1);
+        if (down & (KEY_DLEFT | KEY_L)) efx_pick_group(-1);
+        if (down & KEY_Y) { efx_psort = (efx_psort + 1) % 3; efx_psort_apply(); }
+        if (down & KEY_A) { efx_pick_apply(); return; }
+        if (down) bot_dirty = 1;
+        return;
+    }
     if (efx_page == 1 && efx_menu) {
         if (down & KEY_B) { efx_menu = 0; efx_dirty_top = 1; }
         if (down & (KEY_DDOWN | KEY_CPAD_DOWN)) efx_msel = (efx_msel + 1) % EFX_MENU_N;
@@ -549,6 +717,13 @@ static void efx_touch(int x, int y, int down_edge)
 {
     int i;
     if (!down_edge) return;
+    if (efx_page == 1 && efx_menu && efx_pick) {   /* the picker: a row chooses, the chosen one shares */
+        if (y >= EFX_LIST_Y && y < EFX_LIST_Y + EFX_ROWS * EFX_ROW_H) {
+            int i = efx_ptop + (y - EFX_LIST_Y) / EFX_ROW_H;
+            if (i < efx_ord_n) { if (i == efx_psel) efx_pick_apply(); else efx_psel = i; bot_dirty = 1; }
+        }
+        return;
+    }
     if (efx_page == 1 && efx_menu) {           /* the decision panel: a row chooses and applies */
         if (y >= 36 && y < 36 + EFX_MENU_N * 36) { efx_msel = (y - 36) / 36; efx_menu_apply(); }
         return;

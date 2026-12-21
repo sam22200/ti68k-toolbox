@@ -206,6 +206,43 @@ async function post(url, body) {
   return j;
 }
 
+// The share picker: every effect of the game, by likeness, category or job. A planned effect
+// lends its bank (Fire 2 picks Fire: Fire is played by Fire 2's), else it borrows.
+let GAME = null;
+async function sharePicker(r, again) {
+  GAME ||= await (await fetch('api/game-effects')).json();
+  const sim = (await (await fetch(`api/effects/${r.id}/similar`)).json()).ids;
+  const me = GAME.effects.find(x => x.id == r.id) || {family: '', category: r.category};
+  const all = GAME.effects.filter(x => x.id != r.id && x.category != 'passive');
+  const fill = () => {
+    const mode = $('#psort').value, groups = {};
+    const add = (g, x) => (groups[g] ||= []).push(x);
+    if (mode == 'cat') all.forEach(x => add(GAME.labels[x.category], x));
+    else if (mode == 'job') all.forEach(x => (x.jobs.length ? x.jobs : ['sans métier']).forEach(j => add(j, x)));
+    else {
+      const rank = id => { const i = sim.indexOf(id); return i < 0 ? 999 : i; };
+      all.forEach(x => add(rank(x.id) < 999 ? 'Les plus ressemblants (mesuré)' : x.family == me.family ? 'Même famille'
+                         : x.category == me.category ? 'Même catégorie' : 'Les autres', x));
+      for (const g of Object.values(groups)) g.sort((a, b) => rank(a.id) - rank(b.id));
+    }
+    const order = mode == 'sim' ? ['Les plus ressemblants (mesuré)', 'Même famille', 'Même catégorie', 'Les autres'] : Object.keys(groups).sort();
+    $('#pick').innerHTML = order.filter(g => groups[g]).map(g => `<optgroup label="${esc(g)}">${groups[g].map(x =>
+      `<option value="${x.id}">${esc(x.abilities[0])} · ${x.id}${x.planned ? ' · au plan' : ''}${x.light ? ' · ' + LIGHT[x.light.color] : ''}</option>`).join('')}</optgroup>`).join('');
+    why();
+  };
+  const why = () => {
+    const o = GAME.effects.find(x => x.id == $('#pick').value);
+    if (!o) return;
+    const lend = me.planned && !o.planned;
+    $('#pickwhy').textContent = lend ? `${o.abilities[0]} sera joué par la banque de ${r.name}.` : `${r.name} sera joué par la banque de ${o.abilities[0]}.`;
+  };
+  $('#psort').onchange = fill; $('#pick').onchange = why; fill();
+  $('#pickgo').onclick = async () => {
+    const j = await post(`api/effects/${r.id}/share`, {with: $('#pick').value});
+    toast(`Partage enregistré : ${j.played} joué par ${j.bank}`); again();
+  };
+}
+
 async function decidePanel(r) {
   const X = await (await fetch(`api/effects/${r.id}/detail`)).json();
   const rec = X.record, v = rec.verdict, c = X.cycles;
@@ -224,6 +261,10 @@ async function decidePanel(r) {
       <button class="btn" data-v="drop">✕ Abandonner</button>
       ${v && v.state != 'approved' ? '<button class="btn primary" id="approve">Valider la proposition</button>' : ''}
     </div>
+    <div class="row" style="margin-top:6px"><b class="sub">Partager à la main :</b>
+      <select id="psort"><option value="sim">par ressemblance</option><option value="cat">par catégorie</option><option value="job">par métier</option></select>
+      <select id="pick" style="max-width:260px"></select><button class="btn" id="pickgo">⇄ Partager</button></div>
+    <div class="sub" id="pickwhy"></div>
     <div class="sub" style="margin-top:8px">68000 (E4) : ${c ? `pic <b>${c.peak.toLocaleString('fr')}</b> cycles (${c.variant}) — budget d'auteur 310 000, plafond accepté 418 810${c.peak > 418810 ? ' <b style="color:var(--red)">au-dessus</b>' : c.peak > 310000 ? ' <b style="color:var(--orange)">au-dessus du budget</b>' : ''}` : 'pas mesuré'}
       <button class="btn" id="cyc">Mesurer</button></div>
     ${X.covers.length ? `<div class="sub" style="margin-top:6px">Couvrirait aussi : ${X.covers.map(x => `${esc(x.name)} ${x.score.toFixed(2)}`).join(' · ')}</div>` : ''}
@@ -234,6 +275,7 @@ async function decidePanel(r) {
     <h3 style="margin-top:10px">Notes</h3><div class="thread">${thread || '<span class="sub">aucune</span>'}</div>
     <textarea id="ntext" placeholder="Ta note pour Claude…"></textarea><div class="row"><button class="btn" id="ngo">Envoyer la note</button></div>`;
   const again = () => { load(); };
+  sharePicker(r, again);
   for (const b of $('#decide').querySelectorAll('[data-v]'))
     b.onclick = async () => { await post(`api/effects/${r.id}/decide`, {value: b.dataset.v, share_with: b.dataset.s}); toast('Verdict enregistré'); again(); };
   for (const b of $('#decide').querySelectorAll('[data-var]'))

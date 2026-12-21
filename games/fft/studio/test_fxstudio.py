@@ -256,6 +256,35 @@ def test_game_categories():
         pass
 
 
+def test_share_picker():
+    """The hand-picked share: a planned effect lends its bank, else it borrows; the console's
+    all.txt; the likeness order from coverage and the measured near ones."""
+    import json
+    import tempfile
+    import fxcatalog as C
+    import fxdecide as D
+    _sandbox()
+    rows = [dict(id='E017', effect=17, name='Fire 2', near=[dict(id='E019', score=0.7)]),
+            dict(id='E019', effect=19, name='Fire 4', near=[])]
+    assert C.share_pick('E017', 'E016', rows=rows) == ('E016', 'E017')      # Fire 2 lends to Fire
+    assert D.load('E016')['verdict']['share_with'] == 'E017' and D.load('E016')['verdict']['state'] == 'approved'
+    assert C.share_pick('E016', 'E017', rows=rows) == ('E016', 'E017')      # Fire borrows Fire 2's
+    assert C.share_pick('E019', 'E017', rows=rows) == ('E019', 'E017')      # both planned: E019 borrows
+    x = dict(id='E016', abilities=['Fire'], category='fire', jobs=['Wizard'], family='Fire', planned=False,
+             light=dict(color='green'))
+    assert C.all_text([x]).decode() == 'E016\tFire\tfire\tFeu\tWizard\tFire\t0\tg\n'
+    keep = F.OUT
+    F.OUT = Path(tempfile.mkdtemp(prefix='fxsim-'))
+    try:
+        (F.OUT / 'coverage.json').write_text(json.dumps(dict(effects=[
+            dict(id='E016', suggest=[dict(id='E017', score=0.9)]),
+            dict(id='E018', suggest=[dict(id='E019', score=0.95), dict(id='E017', score=0.8)])])))
+        assert C.similar('E017', rows) == ['E016', 'E018', 'E019']
+        assert C.similar('E016', rows) == ['E017']
+    finally:
+        F.OUT = keep
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):
