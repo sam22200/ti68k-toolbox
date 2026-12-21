@@ -94,6 +94,8 @@ typedef struct { char key[12], label[28], val[8][20], help[160]; int cur, nv, ad
 #define SPR_KROWS 9                                     /* knob rows on the look page */
 static SprKnob spr_kn[SPR_MAXK];
 static int spr_adv;                                     /* S10: SELECT on the look page, the advanced knobs */
+static int spr_asked;                                   /* S3: a look asked of Claude, not proposed yet */
+static int spr_lclaude;                                 /* S3: Claude's look waits beside an approved one */
 static int spr_nk, spr_ksel, spr_nrep, spr_rep_i[8], spr_trying, spr_cut_try, spr_cut_cur, spr_cut_n;
 static char spr_lstate[12], spr_lby[8];
 static SprPics spr_tl;
@@ -335,6 +337,8 @@ static void spr_read_look(const char *key)
             efx_field(&line, t, sizeof t); spr_cut_try = atoi(t);      /* poses cut by the 16 x 26 frame */
             efx_field(&line, t, sizeof t); spr_cut_cur = atoi(t);
             efx_field(&line, t, sizeof t); spr_cut_n = atoi(t);
+            efx_field(&line, t, sizeof t); spr_asked = atoi(t);
+            efx_field(&line, t, sizeof t); spr_lclaude = atoi(t);
             continue;
         }
         if (spr_nk < SPR_MAXK) {
@@ -512,6 +516,22 @@ static void spr_look_try(int dir)
 static void spr_look_reset(void)
 {
     if (spr_trying && !spr_out("looktry", NULL, "reset", NULL)) { spr_trying = 0; say("Essai annulé : le PC renvoie le look en vigueur"); }
+    spr_dirty_top = 1; bot_dirty = 1;
+}
+
+/* S3: a look asked of the Claude session the user left open on the PC (no API credits) */
+static void spr_look_claude(void)
+{
+    if (spr_loaded < 0) return;
+    if (spr_lclaude) {                                  /* his proposal, tried: A validates it */
+        if (!spr_out("looktry", NULL, "claude", NULL)) { spr_trying = 1; say("Essai : le look proposé par Claude. A pour le valider"); }
+        spr_dirty_top = 1; bot_dirty = 1;
+        return;
+    }
+    if (spr_asked) { say("Déjà demandé à Claude : la session ouverte sur le PC propose le look"); return; }
+    if (spr_out("ask", NULL, "look", NULL)) return;
+    spr_asked = 1;
+    say("Demandé à Claude : sa proposition arrive ici (« proposé par Claude »)");
     spr_dirty_top = 1; bot_dirty = 1;
 }
 
@@ -759,7 +779,8 @@ static void spr_top_look(void)
     } else { text_c(&font_body, 0, 60, TOP_W, "le PC prépare le look…", C_MUTED); y = 130; }
     snprintf(t, sizeof t, "Look de base : %s%s", !strcmp(spr_lstate, "approved") ? "validé" :
              !strcmp(spr_lstate, "proposed") ? "proposé par Claude" : "celui livré aujourd'hui",
-             spr_trying ? " · essai en cours, pas encore validé" : "");
+             spr_trying ? " · essai en cours, pas encore validé" : spr_lclaude ? " · Claude en propose un (L)" :
+             spr_asked ? " · demandé à Claude" : "");
     text(&font_body, 8, y, t, spr_look_done() && !spr_trying ? C_OK : C_WARN); y += font_body.line + 2;
     if (spr_cut_n) {
         if (spr_trying) snprintf(t, sizeof t, "Avec cet essai : %d poses sur %d débordent du cadre TI (%d avec le look en vigueur)",
@@ -919,13 +940,14 @@ static void spr_bot_look(void)
     if (top) text_r(&font_small, BOT_W - 4, 88 - 11, "▲", C_MUTED);
     if (top + SPR_KROWS < nv) text_r(&font_small, BOT_W - 16, 88 - 11, "▼", C_MUTED);
     }
-    button(2, 197, 78, 28, "Valider", 3);
-    button(82, 197, 76, 28, "Annuler", 0);
-    button(160, 197, 76, 28, "Par défaut", 0);
-    button(238, 197, 80, 28, "Animations", 1);
+    button(2, 197, 60, 28, "Valider", 3);
+    button(64, 197, 60, 28, "Annuler", 0);
+    button(126, 197, 60, 28, "Défaut", 0);
+    button(188, 197, 60, 28, spr_lclaude ? "Sa propo" : spr_asked ? "Demandé" : "Claude", spr_lclaude ? 3 : spr_asked ? 0 : 1);
+    button(250, 197, 68, 28, "Anims", 1);
     fill(0, 227, BOT_W, 13, C_SURF);
-    text(&font_small, 4, 228, spr_adv ? "▲▼ ◀▶ · A valider · X annuler · Y défaut · SELECT réglages de base"
-                                      : "▲▼ ◀▶ · A valider · X annuler · Y défaut · SELECT avancé", C_MUTED);
+    text(&font_small, 4, 228, spr_adv ? "A valider · X annuler · Y défaut · L Claude · SELECT base"
+                                      : "A valider · X annuler · Y défaut · L Claude · SELECT avancé", C_MUTED);
 }
 
 static void spr_bot_anims(void)
@@ -1103,6 +1125,7 @@ static void spr_keys(u32 down, u32 held)
         if (down & KEY_A) spr_look_ok();
         if (down & KEY_X) spr_look_reset();
         if (down & KEY_Y) spr_look_default();
+        if (down & KEY_L) spr_look_claude();
         if (down & KEY_R) { spr_page = 3; spr_istep = spr_itick = 0; }
         spr_dirty_top = 1; bot_dirty = 1;
         return;
@@ -1171,9 +1194,10 @@ static void spr_touch(int x, int y, int down_edge)
     }
     if (spr_page == 2) {
         if (y >= 197 && y < 225) {
-            if (x < 81) spr_look_ok();
-            else if (x < 159) spr_look_reset();
-            else if (x < 237) spr_look_default();
+            if (x < 63) spr_look_ok();
+            else if (x < 125) spr_look_reset();
+            else if (x < 187) spr_look_default();
+            else if (x < 249) spr_look_claude();
             else { spr_page = 3; spr_istep = spr_itick = 0; }
         } else if (y >= 87 && y < 87 + 12 * SPR_KROWS) {
             int v[SPR_MAXK], nv = spr_kvis(v), r = spr_ktop(v, nv) + (y - 87) / 12;

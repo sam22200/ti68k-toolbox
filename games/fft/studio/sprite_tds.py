@@ -366,7 +366,9 @@ def look_files(key):
     i = ch['sheet']['id']
     cuts = [sum(1 for p in pids if ss.cut(i, p, v)) for v in (lk, ss.look_of(key))]   # 0.7 s
     lines = ['\t'.join([rec.get('state') or 'livré', rec.get('by') or '-', ','.join(str(pids.index(p)) for p in rp),
-                        '1' if key in TRIAL else '0', str(cuts[0]), str(cuts[1]), str(len(pids))])]
+                        '1' if key in TRIAL else '0', str(cuts[0]), str(cuts[1]), str(len(pids)),
+                        '1' if any(x['what'] == 'look' and x['state'] == 'pending' for x in ch['asks']) else '0',
+                        '1' if ss.record(key).get('look_claude') else '0'])]
     for k in ss.LOOK_KNOBS:
         vals = k['values']
         cur = next((n for n, v in enumerate(vals) if v == lk[k['key']]), 0)
@@ -391,6 +393,9 @@ def try_look(key, value):
         return ss.look_of(key)
     if value == 'default':
         TRIAL[key] = ss.look_norm(None)
+        return TRIAL[key]
+    if value == 'claude':                      # S3: Claude's proposal beside an approved look
+        TRIAL[key] = ss.look_norm((ss.record(key).get('look_claude') or {}).get('value'))
         return TRIAL[key]
     lk = dict(ss.look_norm(TRIAL.get(key) or ss.look_of(key)))
     knobs = {k['key']: k for k in ss.LOOK_KNOBS}
@@ -452,6 +457,9 @@ def _apply(o, out):
     elif t == 'open':
         out['want'] = key
         return '%s asked for' % key
+    elif t == 'ask':                           # S3: « Claude » on the look page, for the open session
+        x = ss.ask(key, o.get('value') or 'look', o.get('pose'))
+        return '%s ask #%d %s' % (key, x['id'], x['what'])
     else:
         raise ValueError('unknown type %r' % t)
 

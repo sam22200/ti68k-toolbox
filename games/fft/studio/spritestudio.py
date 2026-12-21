@@ -591,13 +591,25 @@ UNDO_ROOTS = [('poses', True), ('costumes', True), ('anims', True), ('look', Fal
 
 def set_look(key, look, by='claude', note=None):
     """A person's look: Claude's is proposed, the user's approved; Claude never replaces an
-    approved look. Returns the look in force."""
+    approved look: his then waits apart in `look_claude` (S3), for the console to try and the
+    user to validate. Returns the look in force."""
     key = person(key)['key']
     with _lock:
         rec = record(key)
         cur = rec.get('look')
-        if by != 'user' and cur and cur.get('state') == 'approved':
-            return look_of(key)
+        apart = by != 'user' and cur and cur.get('state') == 'approved'
+        if apart:
+            v = look_norm(look)
+            rec['look_claude'] = dict(value={k: v[k] for k in v if v[k] != units.LOOK[k]}, by=by, at=now(), note=note)
+            save(key, rec)
+    if apart:
+        ask_done(key, 'look')                   # outside the lock: ask_done takes it
+        return look_of(key)
+    with _lock:
+        rec = record(key)
+        cur = rec.get('look')
+        if by == 'user':
+            rec.pop('look_claude', None)
         before = core.parts(rec, UNDO_ROOTS)
         v = look_norm(look)
         rec['look'] = dict(value={k: v[k] for k in v if v[k] != units.LOOK[k]},
@@ -605,6 +617,8 @@ def set_look(key, look, by='claude', note=None):
         core.push_change(rec, before, UNDO_ROOTS, 'look')
         save(key, rec)
     event('look', person=key, look=rec['look']['value'], by=by)
+    if by != 'user':
+        ask_done(key, 'look')                   # S3: the console's « Claude » request answered
     if by == 'user':
         import ledger as lg
         lg.safe(lg.write, 'sprites', key, 'look', 'set', dict(value=rec['look']['value']),
@@ -1090,12 +1104,13 @@ def undo(key, which='undo', by='user'):
     return s
 
 
-ASKS = ('note', 'notes')
+ASKS = ('note', 'notes', 'look')        # look: S3, Claude proposes the person's base look
 
 
 def ask(key, what, note=None, author='user'):
     """A button's request to Claude (as the map Studio's, mapstudio.ask): 'note' (one note,
-    its id) or 'notes' (every open note of the person). It waits in the record's `asks` until
+    its id), 'notes' (every open note of the person) or 'look' (S3: a base look proposed,
+    closed by set_look(..., by='claude')). It waits in the record's `asks` until
     Claude answers (reply) or `ask_done`; `fft-studio asks --watch` lists it."""
     if what not in ASKS:
         raise ValueError('ask %r: one of %s' % (what, ', '.join(ASKS)))

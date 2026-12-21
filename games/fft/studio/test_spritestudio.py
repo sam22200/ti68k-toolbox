@@ -413,6 +413,28 @@ def test_look_knobs():
     assert {r[0] for r in rows if r[5] == 'A'} == {'eye_h', 'eye_gap', 'eye_dy', 'glint'}
 
 
+
+def test_look_ask():
+    # S3: « Claude » on the console asks the open session for a look; its proposal closes it
+    import sprite_tds as t
+    out = {}
+    assert t._apply(dict(studio='sprites', type='ask', key='agrias', value='look'), out).startswith('agrias ask')
+    assert t.look_files('agrias')['agrias/look.txt'].decode().splitlines()[0].split('\t')[7] == '1'
+    assert [x['what'] for p, x in ss.asks() if p == 'agrias'] == ['look']
+    ss.set_look('agrias', dict(contrast=1), by='claude', note='test')
+    assert not [x for p, x in ss.asks() if p == 'agrias']
+    assert t.look_files('agrias')['agrias/look.txt'].decode().splitlines()[0].split('\t')[7] == '0'
+    # on an approved look, Claude's waits apart: the console tries it, the user validates it
+    ss.set_look('agrias', dict(contrast=2), by='user')
+    t._apply(dict(type='ask', key='agrias', value='look'), {})
+    ss.set_look('agrias', dict(light=1), by='claude')
+    assert ss.look_of('agrias')['contrast'] == 2 and not [x for p, x in ss.asks() if p == 'agrias']
+    assert t.look_files('agrias')['agrias/look.txt'].decode().splitlines()[0].split('\t')[8] == '1'
+    assert t.try_look('agrias', 'claude')['light'] == 1
+    ss.set_look('agrias', t.TRIAL.pop('agrias'), by='user')
+    assert 'look_claude' not in ss.record('agrias') and ss.look_of('agrias')['light'] == 1
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):

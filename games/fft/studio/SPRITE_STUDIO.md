@@ -335,3 +335,11 @@ stays reproducible by `make from-iso` + golden.
     - S9: Reflet blanc des yeux makes FFT's white CRT glint in the face (colour 2) skin.
   - S10: S8 and S9 are « Avancé » knobs: SELECT on the look page switches lists, and the
     list scrolls (9 rows).
+  - S3: the look page's Claude button (L) asks the Claude session left open on the PC for a
+    look; no API credits are used. `ss.ask(key, 'look')` puts it in the record's `asks`,
+    and `fft-studio asks --watch` lists it as `ASK sprites KEY … un look de base proposé`.
+    - Claude answers with `fft-sprites look KEY KNOB=V... --propose`, which closes the
+      request.
+    - On a person with no approved look, the answer is the proposed look. Beside an approved
+      look it waits in `look_claude`: the button becomes « Sa propo », L tries it and A
+      validates it.
