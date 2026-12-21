@@ -211,7 +211,11 @@ indexed by its own rate, the shorter one holds its last picture.
   unpack is marked a stall again (it ran in MOD_FX and set the image's own `frame_stall`).
   `fxcycles` prices the ordinary frames only: the cold ones (the scenario's load, the
   unpack) are kept apart (`cold_peak`, `cold`). Meteor shipped: peak 329,152, mean 234,770;
-  Fire 2's candidate: 876,906 on 29 frames (its bank as exported is too dear).
+  Fire 4's candidate: 876,906 on 29 frames (its bank as exported is too dear).
+  The 84 filmed effects measured 2026-12-21 (all PC = TI): 50 within the 310,000 authoring
+  budget, 30 between it and 418,810, 4 above: Fire 4 876,906, Shock! 485,302, Bolt 4
+  479,146, Ultima 454,354 (candidates, not shipped). The shipped ones peak at 366,780
+  (Flare) at most.
   `core-capacity-render-check` itself stays red, now for a true reason: the board with no
   effect peaks at 385,754 on its 15th frame (the idle menu's reach, outside the Studio).
 - **E5, the ship plan** (`fft-effects ship E025`, `studio/fxship.py`, shown on the web as
