@@ -19,8 +19,11 @@ The user approved four changes ("go 1+2+3+4", 2026-12-21):
    or whose card is stamped "à revoir"; a branch that moves after `submit` is refused (its
    card covered the submitted commit).
 2. **No rerun when main moved by non-shipping files.** A green gate stays valid if every
-   file of the commits that landed meanwhile is in the light class below: the keeper merges
-   main in, checks the doc index, and pushes.
+   file of the commits that landed meanwhile is in the light class below or anywhere under
+   `games/fft/studio/` (`gate_classify.MAIN_MOVED_OK`: the rule the sessions applied by hand
+   on 2026-12-21 -- `games/fft/studio/`, `tools/bin/fft-studio`, `fft-effects`, `*.md` --
+   widened to the light class, never narrower): the keeper merges main in, checks the doc
+   index, and pushes.
 3. **A fast lane for content rips** (`games/fft/tools/ship_gate.py`).
 4. **`make from-iso` + golden nightly** instead of per merge (`fft-gate nightly`, a systemd
    user timer).
@@ -29,9 +32,9 @@ The user approved four changes ("go 1+2+3+4", 2026-12-21):
 
 | Lane | The diff touches only | The gate runs |
 |---|---|---|
-| light | Markdown; `studio/web/`; the Studios' servers and 3DS bridges (`hub items server sprite_server sceneserver fxserver tds sprite_tds scenetds sync3ds todo reports`.py); `check_*`/`test_*` files; `checks_outside.txt`; `tools/bin/fft-studio`; `tools/ti3ds/src/studio_*.inc`, `host_3ds.c` | the doc index; each touched `.py` compiled, `.json` parsed; `studio-test` (+ `sprite-studio-test`, `lookkit-test`, ti3ds `test` when theirs moved); each touched check's own make target |
-| fast | besides those: the Studios' records (`manifest/maps/NNN.json`, `scenes/`, `sprites/`, `effects/`), what `fft-studio ship` writes (`shipped.mk`, `packages/shipped.json`, `packages/chapter-NN.json`, `maps/progress.json`), `golden.json` | light's checks; the suites' inputs rebuilt serially (make remakes what is stale); the rebuilt files against `golden.json`; then at once `effect-pool-test packages-check packages-routing-check core-banks-check ram-check`, `real-check` when a bank other than a shipped map's or the shop's moved, and for each shipped map touched its kept views' depth against `FFT_CORE_DEPTH_MAX` plus the Studio's trial (record untouched: the merged record's banks on the shipped core, 6 v 6 started and played on ti3ds-pc: RAM, rotations, AI). No fluidity: no engine code moved |
-| full | anything else (game C/asm, Makefiles, generators, `studio/*.py` that build banks, `runtime/`, `lib/`, ti3ds-pc...) | the doc index; the inputs; `golden.json` as above; `run_checks.py test guard` (71 checks); `fluidity-check` |
+| light | Markdown; `studio/web/`; the Studios' servers and 3DS bridges (`hub items server sprite_server sceneserver fxserver tds sprite_tds scenetds sync3ds todo reports`.py); `check_*`/`test_*` files; `checks_outside.txt`; `tools/bin/fft-studio`, `fft-effects`, `fft-sprites`, `fft-scenes`; `tools/ti3ds/src/studio_*.inc`, `host_3ds.c` | the doc index; each touched `.py` compiled, `.json` parsed; `studio-test` (+ `sprite-studio-test`, `lookkit-test`, ti3ds `test` when theirs moved); each touched check's own make target |
+| fast | besides those: the Studios' records (`manifest/maps/NNN.json`, `scenes/`, `sprites/`, `effects/`), what `fft-studio ship` writes (`shipped.mk`, `packages/shipped.json`, `packages/chapter-NN.json`, `maps/progress.json`), `golden.json`; the Studios' own code (`studio/*.py`: the old Studio-only rule skipped the gate, but it feeds the rips) | light's checks; the suites' inputs rebuilt serially (make remakes what is stale); the rebuilt files against `golden.json`; then at once `effect-pool-test packages-check packages-routing-check core-banks-check ram-check`, `real-check` when a bank other than a shipped map's or the shop's moved, and for each shipped map touched its kept views' depth against `FFT_CORE_DEPTH_MAX` plus the Studio's trial (record untouched: the merged record's banks on the shipped core, 6 v 6 started and played on ti3ds-pc: RAM, rotations, AI). No fluidity: no engine code moved |
+| full | anything else (game C/asm, Makefiles, the generators in `games/fft/tools/`, `runtime/`, `lib/`, ti3ds-pc...) | the doc index; the inputs; `golden.json` as above; `run_checks.py test guard` (71 checks); `fluidity-check` |
 
 `GATE_LANE=full` (`fft-gate submit --full`) forces the full gate; a lane weaker than the diff
 needs is refused. The full lane checks exactly what the gate checked before: the lanes never

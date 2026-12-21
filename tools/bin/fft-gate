@@ -12,8 +12,9 @@ its ti-card is pushed, then SUBMITTED; one keeper, on a persistent warm worktree
      from the batch's diff, tools/gate_classify.py) under the ship-gate lock, so a manual
      ship-gate still waits its turn;
   3. green: golden.json moves committed, then `git push origin HEAD:main`. If main moved
-     meanwhile ONLY by non-shipping files (docs, Studio web/servers, checks: the light
-     class), it merges main in and pushes without a rerun; any other move reruns the gate;
+     meanwhile ONLY by non-shipping files (gate_classify.MAIN_MOVED_OK: Markdown, all of
+     games/fft/studio/, the Studio launchers, checks), it merges main in and pushes without
+     a rerun; any other move reruns the gate;
   4. red with several branches: bisects (prefixes of the batch, as merged) to the first
      branch that turns it red, pushes the green prefix, reports the culprit `red` with its
      log; the rest stays queued for the next batch.
@@ -295,18 +296,19 @@ def land(base, entries, res, dry):
         git('fetch', '--quiet', 'origin')
         new = git('rev-parse', 'origin/main')
         if new != base:
-            cls = gate_classify.classify(gate_classify.changed(base, new, cwd=TREE))
-            if cls['lane'] != 'light':
-                print('fft-gate: main moved by shipping files (%s): the gate runs again' % ', '.join(cls['full'][:4]))
+            files = gate_classify.changed(base, new, cwd=TREE)
+            if not gate_classify.main_moved_ok(files):
+                bad = [f for f in files if not gate_classify.MAIN_MOVED_OK.search(f)]
+                print('fft-gate: main moved by shipping files (%s): the gate runs again' % ', '.join(bad[:4]))
                 return False
-            r = git('merge', '--no-ff', '--quiet', '-m', 'merge: origin/main (light: %s)' % ', '.join(cls['kinds']),
+            r = git('merge', '--no-ff', '--quiet', '-m', 'merge: origin/main (non-shipping, %d files)' % len(files),
                     new, check=False)
             if r.returncode or not doc_index_ok():
                 git('merge', '--abort', check=False)
                 print('fft-gate: main moved, the light merge %s: the gate runs again'
                       % ('conflicts' if r.returncode else 'leaves the doc index stale'))
                 return False
-            print('fft-gate: main moved by light files only (%s): merged in, no rerun' % ', '.join(cls['kinds']))
+            print('fft-gate: main moved by non-shipping files only (%d): merged in, no rerun' % len(files))
             base = new
         if dry:
             print('fft-gate: dry run: would push %s' % git('rev-parse', 'HEAD'))

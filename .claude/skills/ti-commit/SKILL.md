@@ -165,7 +165,8 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    - **light** (seconds): only docs (Markdown), the Studios' web clients and servers
      (`games/fft/studio/web/`, `hub items server sprite_server sceneserver fxserver tds
      sprite_tds scenetds sync3ds todo reports`.py), checks and their tests (`check_*`,
-     `test_*`, `checks_outside.txt`), `tools/bin/fft-studio`, the 3DS app's Studio pages
+     `test_*`, `checks_outside.txt`), `tools/bin/fft-studio`, `fft-effects`, `fft-sprites`,
+     `fft-scenes`, the 3DS app's Studio pages
      (`tools/ti3ds/src/studio_*.inc`, `host_3ds.c`): the doc index, each touched `.py`
      compiled and `.json` parsed, `studio-test` (and the touched Studio's own test, ti3ds
      `test`), each touched check's own make target. The old docs-only, test-flow-only and
@@ -173,12 +174,13 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
      changes (the keeper has no devkit);
    - **fast** (2-4 min warm): besides those, only content rips -- the Studios' records
      (`manifest/maps|scenes|sprites|effects/*.json`), what `fft-studio ship` writes
-     (`shipped.mk`, `packages/*.json`, `maps/progress.json`) and `golden.json`: the inputs
+     (`shipped.mk`, `packages/*.json`, `maps/progress.json`), `golden.json`, and the Studios'
+     own code (`games/fft/studio/*.py`, the old Studio-only rule): the inputs
      rebuilt, the rebuilt files against golden, then effect-pool, packages, routing, core
      banks, `ram-check`, `real-check` when a core bank moved, and per shipped map touched its
      depth budget and the Studio's 6 v 6 trial on the merged record. No fluidity;
    - **full** (~6 min warm): anything else -- game C/asm, Makefiles, build flags, generators
-     (`games/fft/tools/`, the Studios' bank-building `.py`), `runtime/`, `lib/`, `ti3ds-pc`:
+     (`games/fft/tools/`), `runtime/`, `lib/`, `ti3ds-pc`:
      the doc index, the inputs, golden, `run_checks.py test guard`, `fluidity-check`, exactly
      the checks of the gate before the lanes. `fft-gate submit --full` forces it.
    **Golden.** `make from-iso` no longer runs per merge: the files the gate's build moved are
@@ -187,8 +189,10 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    in an empty worktree every night and red-flags it in `~/workspace/.fft-gate/ALERT` (printed
    by every `fft-gate status`) with the commits since the last green night. A red night is
    fixed first, on its own branch, through this same queue.
-   **Main moved.** If the commits that landed during the gate are all light-class files, the
-   keeper merges main in and pushes without a rerun; anything else reruns the gate.
+   **Main moved.** If the commits that landed during the gate touch only light-class files or
+   `games/fft/studio/` (`gate_classify.MAIN_MOVED_OK`), the keeper merges main in and pushes
+   without a rerun; anything else reruns the gate. A manual merge applies the same rule:
+   `python3 games/fft/tools/gate_classify.py <gated base> origin/main` lists the moved files.
    **Red refuses the push**, whatever turned it red: read the log `fft-gate status` names,
    fix it on the branch, push, card, submit again. Never call a red "already broken on main"
    (2026-12-15: two merges did, studio-test stayed red): if `origin/main` itself is red, say so

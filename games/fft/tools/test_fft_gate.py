@@ -40,12 +40,21 @@ class Classify(unittest.TestCase):
                                    'games/fft/manifest/effects/E034.json', 'games/fft/studio/SCENE_STUDIO.md'), 'fast')
 
     def test_full(self):
-        for f in ('games/fft/fft.c', 'games/fft/campaign/Makefile', 'games/fft/studio/look.py',
-                  'games/fft/studio/ship.py', 'games/fft/tools/extract.py', 'runtime/core/rt.h', 'lib/unpack68k.s',
-                  'tools/ti3ds/src/emu.c', 'games/fft/campaign/census/chapter-01.json', 'games/fft/surface.inc',
-                  '.claude/skills/ti-port-ps1/scripts/psxrun.py', 'tools/bin/fft-effects'):
+        for f in ('games/fft/fft.c', 'games/fft/campaign/Makefile', 'games/fft/tools/extract.py',
+                  'runtime/core/rt.h', 'lib/unpack68k.s', 'tools/ti3ds/src/emu.c', 'games/fft/surface.inc',
+                  'games/fft/campaign/census/chapter-01.json', '.claude/skills/ti-port-ps1/scripts/psxrun.py'):
             self.assertEqual(self.lane('games/fft/README.md', f), 'full', f)
         self.assertEqual(self.lane(), 'light')
+        # the Studios' code feeds the rips: rebuilt and checked by the fast lane (was Studio-only)
+        self.assertEqual(self.lane('games/fft/studio/look.py', 'tools/bin/fft-effects'), 'fast')
+
+    def test_main_moved(self):
+        # the orchestrator's hand rule (2026-12-21), never narrower
+        self.assertTrue(gc.main_moved_ok(['games/fft/studio/look.py', 'games/fft/studio/web/x.html',
+                                          'tools/bin/fft-studio', 'tools/bin/fft-effects', 'README.md',
+                                          '.claude/skills/fft-studio/SKILL.md']))
+        for f in ('games/fft/fft.c', 'games/fft/manifest/maps/091.json', 'games/fft/campaign/Makefile'):
+            self.assertFalse(gc.main_moved_ok(['a.md', f]), f)
 
 
 def load_gate():
@@ -150,6 +159,10 @@ class Keeper(unittest.TestCase):
         self.assertTrue(self.moved_main('games/fft/studio/web/index.html'))
         self.assertEqual(self.state('b1'), 'merged')
         self.assertTrue({'a.md', 'games/fft/studio/web/index.html'} <= set(self.main_files()))
+
+    def test_main_moved_studio_code(self):
+        self.g.doc_index_ok = lambda: True
+        self.assertTrue(self.moved_main('games/fft/studio/look.py'))
 
     def test_main_moved_shipping(self):
         self.assertFalse(self.moved_main('games/fft/fft.c'))     # the gate must run again

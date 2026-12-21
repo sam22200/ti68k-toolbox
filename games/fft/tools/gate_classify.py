@@ -14,10 +14,11 @@ full gate (unsure = full):
            paths main may move by while a green gate waits to push: the gate stays valid.
   fast     besides those, only CONTENT: the Studios' records (maps, scenes, sprites,
            effects), the files `fft-studio ship` writes (shipped.mk, the packages' specs,
-           progress.json) and golden.json. ship_gate.py's fast lane rebuilds what make
+           progress.json), golden.json, and the Studios' own code (studio/*.py: ti-commit's
+           Studio-only rule, which skipped the gate; it feeds the rips, so it is rebuilt). ship_gate.py's fast lane rebuilds what make
            finds stale and runs the checks that content reaches.
   full     anything else: game C/asm, Makefiles (but shipped.mk), the generators
-           (games/fft/tools, the Studios' build/look/ship...), runtime/, lib/, ti3ds-pc...
+           (games/fft/tools), runtime/, lib/, ti3ds-pc...
 
     gate_classify.py BASE [HEAD]          prints the class, then JSON (kinds, maps, files)
 """
@@ -37,9 +38,14 @@ NON_SHIPPING = re.compile('|'.join([
     # checks and their tests (test-flow-only): never what the packages build from
     r'^games/fft/(campaign|tools|opening)/(check|test)_[a-z0-9_]+\.(py|c)$',
     r'^games/fft/campaign/checks_outside\.txt$',
-    r'^tools/bin/fft-studio$',
+    r'^tools/bin/fft-(studio|effects|sprites|scenes)$',
     r'^tools/ti3ds/src/(studio_[a-z0-9_]+\.inc|host_3ds\.c)$',
 ]))
+# What main may have moved by while a green gate waits to push, and the gate stays valid:
+# the light class plus all of the Studios' code -- the rule the orchestrator applied by hand
+# on 2026-12-21 (games/fft/studio/, tools/bin/fft-studio, fft-effects, *.md), the ti-commit
+# Studio-only rule's paths. Widen it only with care; never narrow it below that list.
+MAIN_MOVED_OK = re.compile('|'.join([NON_SHIPPING.pattern, r'^games/fft/studio/']))
 
 CONTENT = {
     'maps': re.compile(r'^games/fft/manifest/maps/[0-9]{3}\.json$'),
@@ -50,6 +56,9 @@ CONTENT = {
     'packages': re.compile(r'^games/fft/campaign/(shipped\.mk|packages/(shipped|chapter-[0-9]{2})\.json)$'),
     'catalogue': re.compile(r'^games/fft/manifest/maps/progress\.json$'),
     'golden': re.compile(r'^games/fft/manifest/golden\.json$'),
+    # the Studios' own code (ti-commit's Studio-only rule): it feeds the rips (shipped.mk's
+    # rules, the scene and effect pickers), so the fast lane rebuilds and checks what moved
+    'studio-code': re.compile(r'^games/fft/studio/[a-z0-9_]+\.py$'),
 }
 MAP = re.compile(r'^games/fft/manifest/maps/([0-9]{3})\.json$')
 
@@ -59,7 +68,7 @@ def classify(files):
     kinds, maps, full = set(), set(), []
     for f in files:
         if NON_SHIPPING.search(f):
-            kinds.add('studio' if f.startswith(('games/fft/studio/', 'tools/bin/fft-studio', 'tools/ti3ds/'))
+            kinds.add('studio-web' if f.startswith(('games/fft/studio/', 'tools/bin/fft-', 'tools/ti3ds/'))
                       else 'checks' if re.search(r'/(check|test)_', f) else 'docs')
             continue
         kind = next((k for k, r in CONTENT.items() if r.search(f)), None)
@@ -70,9 +79,13 @@ def classify(files):
         m = MAP.search(f)
         if m:
             maps.add(int(m.group(1)))
-    content = kinds & set(CONTENT)
-    lane = 'full' if full else 'fast' if content else 'light'
+    lane = 'full' if full else 'fast' if kinds & set(CONTENT) else 'light'
     return {'lane': lane, 'kinds': sorted(kinds), 'maps': sorted(maps), 'full': full}
+
+
+def main_moved_ok(files):
+    """True when a green gate stays valid although main moved by these files."""
+    return all(MAIN_MOVED_OK.search(f) for f in files)
 
 
 def changed(base, head='HEAD', cwd=None):
@@ -88,6 +101,7 @@ def main():
     files = changed(*sys.argv[1:])
     r = classify(files)
     r['files'] = len(files)
+    r['main_moved_ok'] = main_moved_ok(files)
     print(r['lane'])
     print(json.dumps(r, indent=1))
 
