@@ -6,9 +6,12 @@ Part of the `fft-studio` skill (`../SKILL.md`); moved here verbatim from it on 2
 
 The page opens on the catalogue: all 109 maps by TI pack. Each has a thumbnail, a
 nickname, its rip state, an effort estimate and tags. Filters cover pack, chapter, kind
-(story, random, both, scenes, optional), tags, state, light and effort. A detail panel holds
+(story, random, both, optional), tags, state, light and effort. A detail panel holds
 the story sentence, the battles with their enemies, the random encounters, the light and the
-map's history. `studio/catalog.py` has three files:
+map's history. The scene-only maps (kind `scene`, 31 maps, 48 scenes) have their own menu,
+**Scènes** beside Catalogue and Studio (user 2026-12-21; `catalog.scene_maps`,
+`GET /api/scene-maps`): thumbnail, chapter and the scenes played there, each a link to the
+Scene Studio, before any rip. The 4 `other` maps no scene uses stay out. `studio/catalog.py` has three files:
 
 - `manifest/maps/catalog.json`: **built** (`fft-studio catalog --build`, 2 s, needs the disc
   and `sources/fft_decomp` for the names). It holds the census battles and fields, each ENTD's

@@ -12,8 +12,10 @@ fft-studio 3ds state|open|rot to=1|zoom z=1..4|pan dy=|tap x= y=|stroke pts=x,y;
 ```
 
 The Studio is for the maps fought on (catalogue kinds story/random/both/optional,
-`catalog.COMBAT`); scene-only maps wait for a Scene Studio (STUDIO_PLAN.md P5) and stay
-out of the console's list and the web client's default filter.
+`catalog.COMBAT`); scene-only maps are ripped by the Scene Studio. The console's Cartes page
+has two tabs: Combats (`studio/maps.txt`) and Scènes (`studio/scenes.txt`, `tds.scenes_list`,
+pushed with every map): a scene map touched shows its scenes on the top screen and asks the
+PC for nothing (`state` gives `scene_maps` and `scenes_on`, -2 on the Combats tab).
 
 The console's Studio opens on the map list unless the map left open is "en cours". Picking
 a map asks the PC, which serves it at its next sync round (a spinner shows every request
