@@ -240,6 +240,30 @@ bridge, comes back halfway on Alma's « You came back »; 037 opens in the sky a
 220 px down. Most scenes scroll vertically more than they pan (the opening descent); the
 frame stays 160 or 224 x 100 until M5 decides the scrolls.
 
+### The furniture outline, « Détourage » (2026-12-21)
+
+The furniture of an interior scene (tables, chairs, beds, cabinets, vases, crates) can get a
+one-pixel ring, so it reads against the floor in four greys. `scene_picture.objects` finds it
+in the map's polygons: what stands on a tile (its top 0.5 to 8 above the lowest corner of
+that tile), not a face lying in the map's edge plane, joined by shared vertices, at most 6
+tiles; each object is named by its middle tile (`x.z`) and gets a proposed level, 1 main (at
+least 3 tall or 2 tiles), 2 secondary, 0 for a thin run along a wall (wainscot). Objects
+painted in a texture (carpet, axes on the wall, banners, windows, half-timbering) are not
+polygons and are not found: a stylus marking later.
+The decision `outline` is None (no ring, the default) or `{main, secondary, objects:
+{key: 1|2}}`: each level has its own style (the user: « que les stratégies de contours
+primaire et secondaire soient paramétrables »), one of `scene_picture.STYLES`: solid white,
+light grey, dark grey, black; inverse (white on the dark greys, black on the light ones);
+soft inverse (light grey / dark grey); dotted (white on every other pixel); under (the row
+just below the object) and right (the column just right of it). Default: white main, light
+grey secondary (the user chose solid grey over dotted for the secondary). The ring is drawn
+after quantisation on the pixels next to the object that are not its own, so a scene with no
+outline is unchanged byte for byte (the chapel's hash is checked). On the console, Y on the
+« Recadrage » page swaps the bottom row for Contour (on/off), Princ, Sec (the styles), Objet
+(the objects in the window, the one selected ringed in yellow on top, red main, orange
+secondary) and Niveau (aucun / princ / sec); a style or a level turns the outline on, A
+records it with the crop (only when touched).
+
 Since M2c the TI side of the map step is the scene picture itself, not the battle look: the
 shipped chapel's recipe (`tools/scene_picture.py`), the source camera, four greys at the
 light's 25th, 55th and 82nd percentiles, and two depth layers a byte column at a time (the
