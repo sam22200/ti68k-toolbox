@@ -170,7 +170,23 @@ def sheet_table(disc, files, ids):
 # A look: the converter's knobs (the Sprite Studio tunes them per character). LOOK is the
 # shipped one; sprite(..., look=None) is exactly the converter this file always had.
 LOOK = dict(scale=SCALE, light=0, contrast=0, fill=.5, vote='majority', line=True,
-            ffline=True, skin=SKIN_STEP, eyes=True)
+            ffline=True, skin=SKIN_STEP, eyes=True,
+            # the Sprite Studio's later knobs, neutral here: the shipped frames do not move
+            # until a look the user approves uses them (user 2026-12-21, S6-S9)
+            hair=0, clothes=0, materials=0, eye_h=EYE_H, eye_gap=2, eye_dy=0, glint=False)
+
+
+def ramps(pal):
+    """S6: each palette index's material, a ramp of rising luminance (FFT's unit palettes:
+    3-6 cloth, 7-9 leather, 10-12 hair...; a darker colour starts the next one); the skin
+    (13-15) is its own, the line (1) and the glint (2) none (-1)."""
+    lum = (pal & 31) * .299 + (pal >> 5 & 31) * .587 + (pal >> 10 & 31) * .114
+    out, g = [-1, -1, -1], 0
+    for i in range(3, 16):
+        if i > 3 and (lum[i] < lum[i - 1] or i == SKIN[0]):
+            g += 1
+        out.append(g)
+    return np.array(out)
 
 
 # The looks the user approved in the Sprite Studio (studio/SPRITE_STUDIO.md rule 7): a
@@ -242,6 +258,10 @@ def sprite(spr, tiles, lift=0, look=None):
     inner = o & p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]
     top = np.nonzero(o.sum(1) > 2)[0][0]                            # the hair (a 1-2 px tuft aside)
     face = np.zeros_like(o); face[top + 5:top + 14] = True         # from the eyebrows to the chin
+    if lk['glint'] and not lift:
+        # S9: the white glint FFT puts beside an eye for CRTs (colour 2 in the face) made
+        # skin, so the eye stays two pixels wide on the TI
+        cv = np.where((cv == 2) & face, SKIN[1], cv)
     skin = np.isin(cv, SKIN) & face
     # the eyes: FFT's line colour inside the skin, rows 7-10 under the hair's top, one or two
     # 8-connected groups of 2-4 pixels (the far one partly hidden: the face is seen 3/4)
@@ -273,7 +293,22 @@ def sprite(spr, tiles, lift=0, look=None):
         g = np.where(hist.sum(2) > 0, np.rint((hist * np.arange(4)).sum(2) / hist.sum(2).clip(1)), 3).astype(int)
     else:
         g = np.where(hist.sum(2) > 0, hist.argmax(2), 3)
-    g = np.where(skins * 2 >= hist.sum(2).clip(1), np.maximum(g - lk['skin'], 0), g)  # lighter skin
+    isskin = skins * 2 >= hist.sum(2).clip(1)
+    g = np.where(isskin, np.maximum(g - lk['skin'], 0), g)          # lighter skin
+    if lk['materials']:
+        # S6: where two materials meet (two palette ramps side by side), the cell darkened
+        mat = ramps(pal)[cv]
+        mp = np.pad(mat, 1, constant_values=-1)
+        bd = o & (mat >= 0)
+        bd &= ((mp[:-2, 1:-1] >= 0) & (mp[:-2, 1:-1] != mat)) | ((mp[2:, 1:-1] >= 0) & (mp[2:, 1:-1] != mat)) | \
+              ((mp[1:-1, :-2] >= 0) & (mp[1:-1, :-2] != mat)) | ((mp[1:-1, 2:] >= 0) & (mp[1:-1, 2:] != mat))
+        g = np.where((acc(bd) * 3 >= n.clip(1)) & ~isskin, np.minimum(g + lk['materials'], 3), g)
+    if (lk['hair'] or lk['clothes']) and not lift:
+        # S7: the head (hair, the face's rows) lighter, the body under the chin darker
+        chin = int(np.floor((top + 14 + .5 - oy) * scale)) + FOOT + dy
+        rows = np.arange(H)[:, None]
+        g = np.where((rows < chin) & ~isskin, np.maximum(g - lk['hair'], 0), g)
+        g = np.where(rows >= chin, np.minimum(g + lk['clothes'], 3), g)
     out[m] = g[m]
     p = np.pad(m, 1)
     edge = m & ~(p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:])
@@ -286,13 +321,13 @@ def sprite(spr, tiles, lift=0, look=None):
     pos = []
     for i in groups if lk['eyes'] and not lift else ():
         yy, xx = np.nonzero(lab == i)
-        pos.append([int(np.floor((yy.min() + .5 - oy) * scale)) + FOOT + dy,
+        pos.append([int(np.floor((yy.min() + .5 - oy) * scale)) + FOOT + dy + lk['eye_dy'],
                     int(np.floor((xx.mean() + .5 - ox) * scale)) + W // 2 + dx])
     pos.sort(key=lambda e: e[1])
-    if len(pos) == 2 and pos[1][1] - pos[0][1] < 2:
-        pos[1][1] = pos[0][1] + 2
+    if len(pos) == 2 and pos[1][1] - pos[0][1] < lk['eye_gap']:     # S8: the gap and height
+        pos[1][1] = pos[0][1] + lk['eye_gap']
     for y, x in pos:
-        for r in range(EYE_H):
+        for r in range(lk['eye_h']):
             if 0 <= y + r < H and 0 <= x < W and m[y + r, x] and not edge[y + r, x]:
                 out[y + r, x] = 3
     ring = (p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]) & ~m
