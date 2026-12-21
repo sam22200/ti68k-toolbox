@@ -476,6 +476,19 @@ def test_portrait():
     t._apply(dict(type='portrait', key='algus'), {})
     assert ss.portrait_of('algus')['plight'] == 2 and ss.record('algus')['portrait']['state'] == 'approved'
     assert 'algus' not in t.PTRIAL
+    # the generator ships the approved conversion, on every sheet of the person; a proposal
+    # elsewhere ships nothing
+    ss.set_portrait('delita', dict(pskin=1), by='claude')
+    os.environ['FFT_SPRITE_RECORDS'] = str(ss.RECORDS)
+    cp._approved.clear()
+    try:
+        name = ss.sheet(i)['name']
+        assert cp.approved(name) == dict(plight=2) and cp.approved('DILY') is None
+        assert cp.portrait(disc, files, name) == bytes(interface.planes(ss.portrait_ti(i, dict(plight=2)), 32))
+        assert cp.portrait(disc, files, name, {}) == bytes(interface.planes(ss.portrait_ti(i), 32))
+    finally:
+        del os.environ['FFT_SPRITE_RECORDS']
+        cp._approved.clear()
 
 
 if __name__ == '__main__':

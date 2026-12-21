@@ -36,6 +36,9 @@ static void ui_combat(void)
  memcpy(hp,W->area_impact.glyph[10],sizeof hp);impact();CHECK(W->area_impact.ready,0);combat_picture();
  CHECK(W->area_impact.ready,(u16)1<<10);memcpy(mp,W->area_impact.glyph[10],sizeof mp);CHECK(memcmp(hp,mp,sizeof hp)!=0,1);
  combat_arena();st.reaction[10]=446;root(17);end_anim();CHECK(st.abil,446);impact();combat_picture();
+ // 3DS 4bc6af57: a critical says "Critical" under its number, whole inside the 32-pixel glyph
+ combat_arena();attack(U_RAMZA,10);st.hit=1;st.push=0;st.crit=1;st.dmg=17;impact();st.crit=1;
+ combat_picture();CHECK(W->num_ok&9,9);CHECK(W->num_w[1]>20&&W->num_w[1]<32,1);
 }
 #ifndef __m68k__
 int main(void){sw_init(61);ui_combat();printf("combat_ui %08lX failures %u checks %u pictures %u\n",(unsigned long)digest,failures,checks,pictures);return failures!=0;}

@@ -633,8 +633,8 @@ SHIFT_MAX = 4                                       # TI pixels a pose may move 
 
 # The dialogue portrait's conversion (common_portraits.portrait: the sheet's 32-row strip at
 # +0x8200, palette 8, turned, 17 x 27 nearest, interface.greys' luminance thresholds, outline).
-# Neutral = shipped. A validated conversion is a Studio decision: it reaches the game only
-# through common_portraits.py, with the ship-gate and the user's OK.
+# Neutral = shipped. The user's approved conversion is read by common_portraits.approved
+# (by the record's sheets) and ships at the next build of ffcp.bin; a proposal does not.
 PORTRAIT_KNOBS = [
     dict(key='plight', label='Portrait : clarté', values=[-3, -2, -1, 0, 1, 2, 3],
          help='décale les trois seuils de gris : + éclaircit tout le portrait'),
@@ -644,7 +644,6 @@ PORTRAIT_KNOBS = [
          help="le visage (couleurs 13 à 15 de la palette) d'un gris plus clair"),
 ]
 PORTRAIT = dict(plight=0, pcontrast=0, pskin=0)
-PORTRAIT_THRESHOLDS = (7, 16, 22)                    # interface.greys: black, dark, light
 
 
 def portrait_norm(look):
@@ -673,22 +672,11 @@ def portrait_src(i):
 
 
 def portrait_ti(i, look=None):
-    """The TI portrait (29 x 32, greys 0-3, -1 transparent) under a portrait conversion;
-    neutral, the bytes common_portraits ships (test_portrait_neutral)."""
-    from PIL import Image
-    import interface
-    lk = portrait_norm(look)
+    """The TI portrait (29 x 32, greys 0-3, -1 transparent) under a portrait conversion:
+    common_portraits.convert, the shipped converter (neutral, its bytes: test_portrait)."""
+    import common_portraits
     src, _, pal = portrait_src(i)
-    scaled = np.array(Image.fromarray(src).resize((17, 27), Image.Resampling.NEAREST))
-    lum = (pal & 31) * .299 + (pal >> 5 & 31) * .587 + (pal >> 10 & 31) * .114
-    b, d, l = PORTRAIT_THRESHOLDS
-    b, d, l = b - lk['plight'] + lk['pcontrast'], d - lk['plight'], l - lk['plight'] - lk['pcontrast']
-    g = np.where(lum <= b, 3, np.where(lum <= d, 2, np.where(lum <= l, 1, 0)))
-    if lk['pskin']:
-        g[13:16] = np.maximum(g[13:16] - 1, 0)
-    im = np.full((29, 32), -1, dtype=int)
-    im[1:28, 1:18] = np.where(scaled == 0, -1, g[scaled])
-    return interface.outline(im)
+    return common_portraits.convert(src, pal, portrait_norm(look))
 
 
 def set_portrait(key, look, by='claude', note=None):

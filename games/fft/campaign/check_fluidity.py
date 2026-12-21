@@ -264,12 +264,12 @@ def gariland(core, chapter, spec, cache):
     key = hashlib.sha1(Path(core).read_bytes() + Path(chapter).read_bytes()).hexdigest()[:12]
     expected = ti3ds_ram.battles(json.loads(Path(spec).read_text()))
     idx = [p for _, p in expected].index('g')
-    state = cache / ('ram-%s-%d.t3s' % (key, idx))
+    state = cache / ('ram-%s%s-%d.t3s' % (key, ti3ds_ram.SEED_TAG, idx))   # (the seeded walk's)
     if not state.exists():
         installed = cache / ('installed-%s.t3s' % key)
         if not installed.exists():
             t3.install(core, chapter, installed)
-        starts, _, last = ti3ds_ram.walk(installed, expected[:idx + 1], cache, key)
+        starts, _, last = ti3ds_ram.walk(installed, expected[:idx + 1], cache, key + ti3ds_ram.SEED_TAG, seed=True)
         if len(starts) <= idx:
             print('FAIL Gariland never started (%d bytes free, largest block %d)' % (last['free'], last['max_block']))
             return key, None

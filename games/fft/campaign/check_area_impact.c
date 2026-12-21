@@ -100,6 +100,12 @@ static void trials(void)
             if(st.act_t==ACT_HIT&&area_impact_root()){
                 CHECK(W->cast.phase,CAST_BATCH_READY);CHECK(W->area_impact.ready,W->cast.mask);
             }
+            // 3DS ac47a470: the caster faces the area's centre, not where it last walked
+            if(n==0&&W->cast.phase==CAST_BATCH_READY&&W->area_impact.centre<MAP_N){
+                u16 c=W->area_impact.centre;const Unit *u=&st.unit[st.act];
+                s16 dx=(s16)TILE_X[c]-u->x,dz=(s16)TILE_Z[c]-u->z;
+                if(dx||dz)CHECK(u->face,(dx<0?-dx:dx)>(dz<0?-dz:dz)?(dx>0?0:1):(dz>0?2:3));
+            }
             if(sample){
                 CastBatch packet=W->cast;u32 before=state_bytes(),seed=rng32;
                 TZB(58);game_render();TZE(58);
@@ -138,7 +144,22 @@ static void trials(void)
     }
 }
 #ifndef __m68k__
-int main(void){sw_init(61);trials();printf("area_impact %08lX pictures %08lX failures %u checks %u\n",(unsigned long)digest,(unsigned long)pictures,failures,checks);return failures!=0;}
+// 3DS ac47a470: a damaging area's added status gets its word on the second line, as Oil does:
+// Stasis Sword (0x9B) hits for damage and adds Stop.
+static void status_word(void)
+{
+    AreaImpact *q=&W->area_impact;u8 v=fixture_ui.enemy[0],n;
+    impact_fixture(1);
+    for(n=0;n<40&&!(st.mode==M_ACT&&W->cast.phase==CAST_BATCH_READY);n++){game_update();rt_frame++;}
+    CHECK(area_impact_root(),1);
+    W->cast.ability=st.abil=0x9B;W->cast.mask=(u16)1<<v;
+    memset(W->cast.victim,0,sizeof W->cast.victim);
+    W->cast.victim[v].hit=1;W->cast.victim[v].amount=42;W->cast.victim[v].effect=AB_DAMAGE|EFFECT_STATUS;
+    q->ready=0;q->next=0;q->oil_ready=0;q->dead=0;q->parade=0;
+    for(n=0;n<40&&!area_number_prepare();n++){}
+    CHECK(q->oil_ready,1);CHECK(q->oil_status!=0,1);CHECK(strcmp(status_label(q->oil_status),"Stop"),0);
+}
+int main(void){sw_init(61);trials();status_word();printf("area_impact %08lX pictures %08lX failures %u checks %u\n",(unsigned long)digest,(unsigned long)pictures,failures,checks);return failures!=0;}
 #else
 void _main(void){impact_runtime_main();trials();BENCH_VALUE(digest);BENCH_VALUE(pictures);BENCH_VALUE(failures);BENCH_VALUE(checks);}
 #endif

@@ -1407,7 +1407,7 @@ data/ffsurf1.bin data/ffsurf2.bin data/surface_parts.h &: ../tools/surface_parts
 	$(PY) ../tools/surface_parts.py
 	@touch data/ffsurf1.bin data/ffsurf2.bin data/surface_parts.h
 
-data/ffcp.bin ../opening/data/ffcp.bin &: ../tools/common_portraits.py ../tools/identity_assets.py ../tools/management_data.py
+data/ffcp.bin ../opening/data/ffcp.bin &: ../tools/common_portraits.py ../tools/identity_assets.py ../tools/management_data.py $(SPRITE_LOOKS)
 	$(PY) ../tools/common_portraits.py "$(DISC)"
 	@touch data/ffcp.bin ../opening/data/ffcp.bin
 data/slot_icons.h: ../tools/slot_icons.py

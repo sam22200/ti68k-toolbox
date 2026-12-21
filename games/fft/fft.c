@@ -5229,8 +5229,21 @@ static u8 hit_flash(u8 i)
     }
 #endif
     if (st.mode != M_ACT || i != st.tgt || !st.hit || st.abil == ABIL_DEFEND || !effect_damage(act_kind())
-        || t >= FLASH_FRAMES) return 0;
+        || t >= (u8)(FLASH_FRAMES << st.crit)) return 0;   // CRIT_FLASH_FRAMES on a critical
+    // a critical (3DS 4bc6af57) flashes twice as long and inverts: white, then black (3)
+    if (st.crit) return t < 2 || t >= CRIT_FLASH_FRAMES - 2 ? 1 : (t + 2) & 4 ? 2 : 3;
     return t < 2 || t >= 10 ? 1 : 2;
+}
+
+// A miss (3DS QA, 2026-12-21): its target takes FFT's DEFEND frame, slides up to three
+// pixels aside, away from its attacker, and back, then idles -- every "Miss" over a unit
+// other than the actor (an area cast and Defend target their actor: excluded). The pixels,
+// 255 when unit i is not dodging. Kept small: the band-2 effect draw has ~100 bytes left.
+static u8 __attribute__((noinline)) dodge_slide(u8 i)
+{
+    static const u8 slide[DODGE_FRAMES] = { 1, 2, 3, 3, 3, 3, 3, 3, 3, 2, 1, 0 };
+    u8 t = (u8)(st.act_t - ACT_HIT);
+    return st.mode == M_ACT && i == st.tgt && i != st.atk && !st.hit && t < DODGE_FRAMES ? slide[t] : 255;
 }
 
 // a unit's flash: a blow's, or the enemies pulsing as a hit while the objective shows (FFT
@@ -5867,12 +5880,14 @@ static const u8 *unit_frame(u8 rot, u8 i)
     // under Stop and Petrify (STILL_HOLD), FFT's DEFEND frame while Defending (unit_still; SHP
     // 25 / 26): a body's block holds per facing its four armed frames, then DEFEND (units.STILL).
     if (!armed && !(k = unit_pose(i))) {
+        if (dodge_slide(i) != 255) armed = STILL_DEFEND; else {
 #ifdef FFT_CHAPTER
         armed = unit_still(un);
         if (armed == STILL_HOLD) { armed = 0; t = 0; }
 #else
         armed = un->status & ST_DEFEND ? STILL_DEFEND : 0;
 #endif
+        }
     }
 #ifdef FFT_ACTOR_BANK
     if (armed) return actor_frame((u16)(ACTOR_ARMED + un->gfx * UNIT_BODY_N + (dir >> 1) * (UNIT_BODY_N / 2) + (dir & 1) * (UNIT_BODY_N / 4) + armed - 1), i);
@@ -6028,7 +6043,7 @@ static void draw_unit_markers(s16 sx, s16 sy, u8 i)
 
 // The full compositor of a frame's first n rows, shared by the wading and the uncached
 // units: cover c's rows r0..r1 hide the body (its pixels opaque white below the feet, not
-// terrain); a flash lays the inner body white (1) or clears it (2) above the feet; `plain`
+// terrain); a flash lays the inner body light (1), white (2) or black (3) above the feet; `plain`
 // keeps the inner body as the mask, no outline while someone else is the victim.
 static void __attribute__((noinline)) unit_rows(const u8 *g, const Cover *c, u8 flash, u8 plain,
     u8 n, u8 r0, u8 r1, u16 *ml, u16 *md, u16 *mk)
@@ -6039,8 +6054,8 @@ static void __attribute__((noinline)) unit_rows(const u8 *g, const Cover *c, u8 
         u16 k = c && r >= r0 && r <= r1 ? c->cm[r] & g3 : 0;
         u16 in = flash && r < UNIT_FOOT - 1 ? g3 : 0;
         mk[r] = (plain ? (u16)~g3 : RD16(g, 2 * UNIT_SH + r)) | (r >= UNIT_FOOT ? k : 0);
-        ml[r] = ((RD16(g, r) & ~in) | (flash == 1 ? in : 0)) & ~k;
-        md[r] = RD16(g, UNIT_SH + r) & ~(in | k);
+        ml[r] = ((RD16(g, r) & ~in) | (flash & 1 ? in : 0)) & ~k;
+        md[r] = ((RD16(g, UNIT_SH + r) & ~in) | (flash == 3 ? in : 0)) & ~k;
     }
 }
 
@@ -8635,9 +8650,12 @@ static void draw_hud(void)
     k[2] = st.act;
     if ((st.mode == M_AIM||st.mode==M_CAST_RANGE) && o && st.reach[CURSOR_CELL] == 1 && aim_ok(o - 1)) {
         k[0] = M_AIM; k[1] = st.act; k[2] = o - 1;
-        if (st.ai == AI_AIM && st.abil != NO_ABIL && st.ai_t >= AI_PREVIEW && CURSOR_CELL == st.ai_tgt) {
-            k[0] = M_ACT; k[1] = st.abil; k[2] = st.act;
-        }
+    }
+    // The AI's ability name, on a unit or on the empty centre of an area (3DS ac47a470:
+    // Agrias' Stasis Sword aimed at a free tile showed no name).
+    if ((st.mode == M_AIM||st.mode==M_CAST_RANGE) && st.ai == AI_AIM && st.abil != NO_ABIL
+        && st.ai_t >= AI_PREVIEW && CURSOR_CELL == st.ai_tgt) {
+        k[0] = M_ACT; k[1] = st.abil; k[2] = st.act;
     }
     if (k[0] == M_AIM) { forecast = k[2] + 1; k[0] = 0; }
     forecast_key = forecast ? (u16)((u16)(AbId)(st.abil + 1) << 4 | forecast) : 0;
@@ -9504,11 +9522,15 @@ void game_render(void)
         } else if (st.mode == M_WALK && i == st.sel) f[i] = unit_feet(st.rot, i), W->feet_k[i] = 0;
         else if (W->feet_k[i] == fk) f[i] = W->feet[i];   // kept while it stands
         else { f[i] = W->feet[i] = unit_feet(st.rot, i); W->feet_k[i] = fk; }
-        if (st.mode == M_ACT && hit_flash(i)) {   // visual recoil only
+        if (st.mode == M_ACT) {                    // visual recoil, or a dodge sideways
             static const s8 dx[4] = { -1, -1, 1, 1 }, dy[4] = { 1, -1, 1, -1 };
-            u8 dir = unit_direction(st.rot, st.atk), t = (u8)(st.act_t - ACT_HIT);
-            u8 step = t < 6 ? 2 : t < 10 ? 1 : 0;
-            f[i].x += dx[dir] * step; f[i].y += dy[dir] * (step != 0);
+            u8 t = (u8)(st.act_t - ACT_HIT), step, up = 0;
+            if (hit_flash(i)) { step = t < 6 ? 2 : t < 10 ? 1 : 0; up = step != 0; }
+            else step = dodge_slide(i);
+            if (step != 255) {
+                u8 dir = unit_direction(st.rot, st.atk);
+                f[i].x += dx[dir] * step; if (up) f[i].y += dy[dir];
+            }
         }
 #ifdef FFT_CHAPTER
         if(ko_gfx&&!st.unit[i].hp)span=32;

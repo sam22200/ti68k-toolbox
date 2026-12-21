@@ -172,7 +172,7 @@ static u8 draw_monster_body(s16 sx,s16 sy,u8 rot,u8 i,const Cover *c)
             u16 a=body_word(pl+2*r,mirror),b=body_word(pd+2*r,mirror),
                 mk=body_word(pm+2*r,mirror),k=r>=first&&r<last?kw[c0*MB_ROWS+r]:0;
             if(flash){u16 in=r+1<ay?body_word(pi+2*r,mirror):0;
-                a=(u16)((a&~in)|(flash==1?in:0));b&=(u16)~in;}
+                a=(u16)((a&~in)|(flash&1?in:0));b=(u16)((b&~in)|(flash==3?in:0));}
             lp[r]=(u16)(a&~k);dp[r]=(u16)(b&~k);mp[r]=(u16)(mk|(r>=ay?k:0));
             if(wet&&r+1==rows){lp[r]=(u16)~(mk|k);dp[r]=0;mp[r]=(u16)(mk|k);}
         }

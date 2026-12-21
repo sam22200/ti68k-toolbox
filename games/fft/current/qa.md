@@ -62,8 +62,19 @@ management (`manage-test`); reeds and the cloud shadow belong to the map
 allows it; the player's Throw Stone now takes the same trace, 2026-12-20). Session USF
 (2026-12-20): Delita absent from Formation was a bug after all (91a0b2ba, 81d30356): the
 source's Formation lists its twenty slots, the story guests last and never dismissed; ours now
-does, a guest showing its Status only (`manage-test`); the birds 62 / 62b cross the map, not
-the screen (3aa78d4f, `surface-fx-test`).
+does, a guest showing its Status only (`manage-test`), and as himself since its 3DS KO on
+2026-12-21 (name, portrait and sprite: it had a generic's); the birds 62 / 62b cross the map, not
+the screen (3aa78d4f, `surface-fx-test`). Session SVP (2026-12-21): an AI area cast aimed at
+a free tile now shows the ability's name, its caster faces the centre, and a damaging area's
+added status shows its word under the number, as Oil does (Stasis Sword's Stop, ac47a470,
+`core-area-impact-check`). A critical says so (4bc6af57, the user's pick A + B): its victim
+flashes 24 frames, white and black by four, and "Critical" sits under the number as a word
+(`test_fft` blows, `core-combat-check` UI). A miss dodges (the user's request, same session):
+its target takes the DEFEND frame and slides three pixels aside and back over 12 frames, then
+idles (`test_fft` blows). Band 2's effect draw kept 12 bytes after both; its 4,784-byte part
+now borrows the pose cache when the heap cannot take it, and the heap keeps 4,722 bytes there
+(`ram-check`; SURFACE_FX.md "the draw's part"). ram-check and fluidity-check play their
+battles on a fixed seed (`ti3ds_ram.SEED`): a Formation sprite more had rolled another AI plan.
 
 ## Open items
 

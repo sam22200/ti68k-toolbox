@@ -19,7 +19,8 @@ Everything the menus show or rule on, by FFT's own ids (campaign/save.h), big-en
 - Ability and skill set names are shared with the battle catalogue in ffcj (FCJ2);
 - 8x8 icons (EVENT/ITEM.BIN, 24 bytes: light, dark, mask; 0: empty), 16x26 sprites (one still
   idle frame, white outline, 156 bytes) and 32x29 portraits (348 bytes) per career and sex
-  (2 career + 1 for a woman), then Ramza's (index 40); portraits use IDs into ffcp;
+  (2 career + 1 for a woman), then Ramza's (index 40), then the story guests' (41: Delita);
+  portraits use IDs into ffcp;
 - the menus' pixel font (management_assets.pixel_fonts);
 - generic units' names are shared in ffcp: 255 men's, then 255 women's offsets.
 Names come from BATTLE.BIN's lists (FFT's text encoding, 0xFE between entries).
@@ -262,13 +263,21 @@ def main():
             face = portrait(spr)
             sprites.append(interface.planes(im, 16)); faces.append(interface.planes(face, 32))
             previews.append(np.concatenate((np.pad(im, ((3, 0), (0, 16)), constant_values=-1), face), 0))
+    # The story guests after Ramza (picture 41 on): Delita, the only guest bound (GUESTS.md,
+    # key 4), in his Chapter I sheet; his portrait is Gariland's own (ffcp directory 0).
+    spr = disc.read(*files['BATTLE/DILY.SPR'])
+    im = units.sprite(spr, shp['TYPE1'][11], look=units.approved_look('DILY', 11))
+    face = portrait(spr)
+    sprites.append(interface.planes(im, 16)); faces.append(interface.planes(face, 32))
+    previews.append(np.concatenate((np.pad(im, ((3, 0), (0, 16)), constant_values=-1), face), 0))
     font = management_assets.pixel_fonts()
 
     from identity_assets import section as identity_section
     pool=(HERE/'campaign/data/ffcp.bin').read_bytes()
     directory=identity_section(pool,2)
+    ids=list(pool[directory:directory+len(faces)-1])+[pool[identity_section(pool,0)+1]]   # units.CHARS[1]: DILY
     for i,face in enumerate(faces):
-        at=int.from_bytes(pool[4:6],'big')+pool[directory+i]*348
+        at=int.from_bytes(pool[4:6],'big')+ids[i]*348
         assert face==pool[at:at+348],('portrait mismatch',i)
     body = bytearray(b'FMG5' + bytes(18))
     offs = []
@@ -293,7 +302,7 @@ def main():
     section()
     for p in sprites: body += p
     section()
-    body += pool[directory:directory+len(faces)]
+    body += bytes(ids)
     section(); body += font
     section()                                  # the roster's text: WORLD.BIN's, then REQUIRE.OUT's
     world_ids = []
@@ -321,7 +330,7 @@ def main():
         a = np.concatenate(previews, 1)
         rgb = np.where(a < 0, 170, np.array([255, 170, 85, 0])[a.clip(0)]).astype(np.uint8)
         Image.fromarray(rgb).resize((a.shape[1] * 3, a.shape[0] * 3), Image.Resampling.NEAREST).save(sys.argv[3])
-    print('%s: %d bytes (21 jobs, 256 items, %d icons, 41 sprites and portraits)' % (out.name, len(body), len(icons)))
+    print('%s: %d bytes (21 jobs, 256 items, %d icons, 42 sprites and portraits)' % (out.name, len(body), len(icons)))
 
 
 if __name__ == '__main__':

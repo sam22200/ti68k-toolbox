@@ -278,12 +278,15 @@ dropped by the user for Chapter I: "si c'est si peu on laisse tomber").
   LZSA1, today's path** (user's choice, 2026-12-21): every pack holds them with
   room to spare, and the engine, scene RAM and scene entry stay as they are.
   Measured per pack (per-frame LZSA1 / ZX0 per scene in chunks of at most 32 /
-  ledger Free): I 77,171 / 38,363 / already counted (the ledger's 100,947-byte
-  estimate becomes 25,067 bytes more room); II-A 39,662 / 14,634 / 514,138;
+  ledger Free, before these lines): I 77,171 / 38,363 / already counted (the
+  ledger's 100,947-byte line is now 77,171 measured plus 4,186 for 26 sheet frames
+  still estimated: Free 1,291 -> 20,881, 20,189 on
+  the 903,192-byte core); II-A 39,662 / 14,634 / 514,138;
   II-B 11,950 / 5,095 / 773,102; III-A 22,395 / 9,506 / 701,362; III-B 54,693 /
   24,754 / 586,303; IV-A 45,637 / 20,300 / 474,200; IV-B 27,507 / 12,638 /
   588,950; IV-C 32,846 / 13,382 / 549,214; Chapter IV side quests 39,162 /
   18,584, in their own packs. Monsters' scene-only poses: 45, ~6.5 KB (x3 as FMB1).
+  Every pack's line is in `BUDGET_LEDGER.md` since 2026-12-21.
   Even with all 420,000 bytes of planned effects, IV-A keeps 54,200 bytes.
 - The reserve: ZX0 per scene in chunks of at most 32 poses, decoded at a fade
   (~380k cycles and 6.6 KB of RAM per chunk), would give Pack I 39 KB more if its

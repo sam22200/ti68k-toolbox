@@ -47,11 +47,16 @@ def turn(battle, case):
         t0 = emu.read('tick')
         emu.until('tick', 'ne', t0, max=120)
         emu.post(f'/load?addr={emu.addr("tick"):x}')
+        key = None
         if case == 'HALF':
             emu.post(f'/mem?addr={emu.addr("turn")}', bytes([2]))
             emu.post(f'/mem?addr={emu.addr("turn") + 1}', bytes([0xFF]))   # (fft.h: turn_t follows turn)
         else:
-            emu.post('/keys', b'F1' if case == 'F1' else b'ENTER')
+            # Held until the frame that reads it has run (released below): a tap posted right
+            # after a tick ended before the next keyboard read when a build's frame phase moved by
+            # a few cycles, and [F1] was never seen (2026-12-21) -- a player's press always spans one.
+            key = 'F1' if case == 'F1' else 'ENTER'
+            emu.post(f'/hold?key={key}&down=1')
         # A new tick: the frame before it is measured (its busy cycles), and the frame it
         # starts has already run its update -- so the turn read now belongs to the NEXT
         # measurement: a frame is an animation frame when its own update left st.turn set.
@@ -59,6 +64,8 @@ def turn(battle, case):
         for _ in range(120):
             t = emu.read('tick')
             emu.until('tick', 'ne', t, max=120)
+            if key:
+                emu.post(f'/hold?key={key}&down=0'); key = None
             ld = emu.load()
             s = round(ld['busy_mean'] * ld['frames'])
             busy, prev_sum, n, prev_n = s - prev_sum, s, ld['frames'] - prev_n, ld['frames']
