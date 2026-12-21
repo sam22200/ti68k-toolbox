@@ -437,10 +437,14 @@ def trimmed(polys, nx, nz, trim):
     """The polygons a scene map's trim drops (the Scene Studio, studio/SCENE_STUDIO.md): with
     trim = {view, walls, hmax}, the walls standing on the `walls` tile rows nearest view's
     camera (polygons more than one height unit tall, as the chapel's cutaway, opening_assets) and
-    everything above height `hmax`. None (every combat map): nothing."""
+    everything above height `hmax`. `walls` is one count for both camera sides or a pair
+    [left, right] (the screen's left side is the view's u axis, its right side w): a wall on
+    the row line itself is cut (the line in front of the actors). None (every combat map):
+    nothing."""
     if not trim:
         return set()
     rot, walls, hmax = trim.get('view', 0), trim.get('walls', 0), trim.get('hmax')
+    wu, ww = walls if isinstance(walls, (list, tuple)) else (walls, walls)
     out = set()
     for i, q in enumerate(polys):
         v = q[0]
@@ -448,11 +452,11 @@ def trimmed(polys, nx, nz, trim):
         if hmax is not None and h.max() > hmax:
             out.add(i)
             continue
-        if walls and h.max() - h.min() > 1:
+        if (wu or ww) and h.max() - h.min() > 1:
             # the camera's side: the view's screen depth grows with u + w (opening_assets' table)
             u, w = ((x, z), (nz - z, x), (nx - x, nz - z), (z, nx - x))[rot]
-            near_u = u > (nx if rot in (0, 2) else nz) - walls
-            near_w = w > (nz if rot in (0, 2) else nx) - walls
+            near_u = wu and u > (nx if rot in (0, 2) else nz) - wu - .01
+            near_w = ww and w > (nz if rot in (0, 2) else nx) - ww - .01
             if near_u or near_w:
                 out.add(i)
     return out
