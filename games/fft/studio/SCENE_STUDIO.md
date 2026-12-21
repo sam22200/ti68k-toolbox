@@ -222,6 +222,17 @@ ones deleted unread); an answer is three PUTs, no index. Measured on 00d in Azah
 console answers HTTP as fast, ~0.1 s a request): opening 14 s to 1.8 s, a step's median
 3.3 s to 1.8 s (most of it the 97 KB source picture's PUT and the outbox listing).
 
+### Scenes on a battle map take the battle rip's picture (the user, 2026-12-21)
+
+A scene whose map is also fought on (17 scenes on 15 maps: Mandalia Plains 018 and 03b,
+Thieves Fort 033, Fort Zeakden 059, Orbonne 074 and 0f8, Zirekile Falls 089, Lionel's gate
+09b, Goland 0d0, Lesalia's back gate 0e6, the book storage 0e8, Dorter 0fa, Grog Hill 103,
+Riovanes's roof 127 and inside 148, the church 15f, Limberry's cemetery 1aa) does not get its
+own picture: it shows the look ripped and shipped by the map Studio for that map (one ripped
+version per map), in the scene's view. The Scene Studio decides only the view, the frame and
+the camera there; no trim (a battle map has none). The crop page still draws these maps with
+the scene recipe until the scene extractor (M2b) reads the map's battle banks.
+
 ### The scene camera, read from the script (2026-12-21)
 
 The camera of a scene is not filmed: it is in the event script, read from the disc
