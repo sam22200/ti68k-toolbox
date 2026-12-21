@@ -323,7 +323,8 @@ record, not another generic career.
 
 KO is temporary while its counter is 3, 2, 1 or 0. Both save creation and later
 party updates already retain those units; loading a battle restores their HP,
-MP and countdown. Only crystal/chest/gone records leave the roster. `test_save.c`
+MP and countdown. Only crystal/chest/gone records leave the roster (and, since
+2026-12-21, Brave/Faith departures: `brave_faith.h`). `test_save.c`
 now exercises all seven cases on both save paths, roster compaction and an
 undeployed member. In the existing full-AI victory fixture, unit 7 is already
 a chest (`0xFE`) and unit 8 is gone (`0xFF`): the three-member party does not

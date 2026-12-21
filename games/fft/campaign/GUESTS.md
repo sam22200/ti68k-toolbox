@@ -152,7 +152,8 @@ The rules are the source's, walked in story order with the roster they leave:
 
 Ramza (sprite sets 1-3) and ENTD unit ids under 4 never join; a unit with neither presence bit
 (team flags 0xC0) joins only if an AddUnit brought it on that ENTD. Not modelled: a member
-removed by the battle itself, Invitation, brave/faith departures. A guest and the member it
+removed by the battle itself, Invitation, brave/faith departures (the battle's own rules:
+`save.inc`, `allegiance.inc`, `brave_faith.h`). A guest and the member it
 becomes are two sprite sets (`mustadio_guest` 0x22, `mustadio_join` 0x16): the census's `who`
 strips the variant. These are the inputs a ripped chapter's `persistent_guests` and its
 recruit/remove hooks (`save_guest_recruit`, `save_guest_remove`) are written from; nothing
