@@ -46,6 +46,7 @@ sys.path.insert(0, str(HERE / 'tools'))
 import battle            # noqa: E402
 import core_audit        # noqa: E402
 import extract           # noqa: E402
+import forced_weather    # noqa: E402
 import management_data   # noqa: E402
 import management_research as mtext   # noqa: E402
 
@@ -175,6 +176,12 @@ class Census:
                     # CallFunction(6) opens the save menu with NEXT_SCENARIO set: the game
                     # resumes at this event + 1 (battle_script_execute_event.c).
                     saves=any(op == CALL_FUNCTION and a[0] == 6 for op, a in ops))
+
+    def weather(self, g):
+        """The weather strength the scenario forces (tools/forced_weather.py), None when clear;
+        its kind (snow from the map's GNS) and effect are the map Studio's (mapstudio.weather_of)."""
+        return forced_weather.forced(self.attack[self.rows[g['head']]['offset'] + 3],
+                                     [(e, self.scripts[e]['ops']) for e in g['events']])
 
     def groups(self):
         """Scenarios: a row with a condition script starts one; its later rows are its events."""
@@ -546,7 +553,7 @@ def main():
             story_battles=[dict(scenario='%03X' % g['head'], events=['%03X' % e for e in g['events']],
                                 map=g['map'], map_name=mname(g['map']), entd='%03X' % g['entd'],
                                 squads=g['squads'], progress=g['progress'], trigger=g['trigger'],
-                                new_map=g['map'] not in seen_maps,
+                                new_map=g['map'] not in seen_maps, weather=c.weather(g),
                                 source='EVENT/ATTACK.OUT row 0x%x' % c.rows[g['head']]['offset'])
                            for g in battles],
             battle_maps=[dict(map=m, name=mname(m), new=m not in seen_maps) for m in battle_maps],
@@ -556,7 +563,7 @@ def main():
                               sources=sorted(scene_maps[m])[:8]) for m in rooms],
             scenes=[dict(scenario='%03X' % g['head'], events=['%03X' % e for e in g['events']],
                          map=g['map'], map_name=mname(g['map']), progress=g['progress'],
-                         trigger=g['trigger']) for g in main_gs if not g['battle']],
+                         trigger=g['trigger'], weather=c.weather(g)) for g in main_gs if not g['battle']],
             optional=[dict(scenario='%03X' % g['head'], map=g['map'], map_name=mname(g['map']),
                            battle=g['battle'], trigger=g['trigger']) for g in gs if g['optional']],
             cast=cast, evtchr_banks=evtchr, message_portrait_overrides=overrides,

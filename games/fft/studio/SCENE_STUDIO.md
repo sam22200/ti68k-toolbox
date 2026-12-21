@@ -199,6 +199,17 @@ presentation, not a rip gate. A committed record whose decision in force is `fac
 `MS_FACE` on that scene's map-beat sequences (`tools/scene_staging.py`, read by
 `chapter_desc.py` and `flow_assets.py`, so `from-iso` rebuilds it).
 
+## The forced weather
+
+Each record also carries `weather`: the weather the disc forces on the scene, in the map
+Studio's words and by its rule (one table for both Studios): the census reads the strength
+(`tools/forced_weather.py`: ATTACK.OUT byte 3, else the strongest 0x3C WEATHER its events
+apply), `scenestudio.scene_weather` turns it into `none | rain | storm | strong-storm | snow`
+through `mapstudio.weather_of` (snow when the scene map's GNS sets SNOW), and its TI effect is
+`FORCED_FX`'s (rain 77, storms 66b, snow 48). Seeded `author: disc` ("imposée (disque)" on the
+3DS's scene page); the lists show the badge (🌧 ⚡ ❄ on the web, ☂ ⚡ ❄ on the console). 2026-12-20:
+17 scenarios force one in the four chapters, Fort Zeakden's two snow.
+
 ## Story battles filmed (chapter I up to Dorter, 2026-12-19)
 
 | Battle | Frames | Lines filmed | Lines the script has that the film lacks |
