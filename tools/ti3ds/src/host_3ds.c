@@ -446,7 +446,9 @@ static void efx_open(void);                     /* the FFT Effects Studio (studi
 static void efx_draw_bottom(void);
 static void spr_draw_bottom(void);              /* the FFT Sprite Studio and the Studios chooser (studio_spr.inc) */
 static void hub_draw_bottom(void);
+static void hub_enter(void);
 static void scn_open(void);                     /* the FFT Scene Studio (studio_scn.inc) */
+static void scn_open_id(const char *id);
 static void scn_draw_bottom(void);
 
 #define MAXF 64
@@ -1615,7 +1617,7 @@ static void command(int i)
     case 8: session_keys("HOME CLEAR CLEAR"); break;
     case 9: panel = P_LOG; bot_dirty = 1; break;
     case 10: quit = 1; break;
-    case 11: panel = P_HUB; bot_dirty = 1; break;       /* Cartes, Effets, Sprites, Scènes (studio_spr.inc) */
+    case 11: hub_enter(); break;                        /* Cartes, Effets, Sprites, Scènes, À faire (studio_spr.inc) */
     }
 }
 

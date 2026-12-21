@@ -327,6 +327,16 @@ static void scn_enter(int i)
     scn_page = 1; scn_play = 0; scn_seek(scn_k);
 }
 
+/* the hub's « À faire »: the Studio opened on that scene's player */
+static void scn_open_id(const char *id)
+{
+    int k;
+    scn_open();
+    if (panel != P_SCN) return;
+    for (k = 0; k < scn_n && strcmp(scn_rows[k].id, id); k++) {}
+    if (k < scn_n) scn_enter(k); else say("Cette scène n'est pas dans la liste de la console");
+}
+
 static void scn_scroll_to(void)
 {
     if (scn_sel < scn_top) scn_top = scn_sel;
