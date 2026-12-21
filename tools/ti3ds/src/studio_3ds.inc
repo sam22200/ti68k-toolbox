@@ -705,7 +705,8 @@ static int st_out(const char *type, const char *k1, const char *v1, const char *
     fprintf(f, "{\"studio\": \"maps\", \"type\": \"%s\", \"map\": %d", type, st_map);
     if (k1) { fprintf(f, ", \"%s\": ", k1); st_json_str(f, v1); }
     if (k2) { fprintf(f, ", \"%s\": ", k2); st_json_str(f, v2); }
-    if (with_point) fprintf(f, ", \"view\": \"%s:%d\", \"x\": %d, \"y\": %d", st_side ? "ti" : "ps1", st_rot, st_pin_x, st_pin_y);
+    if (with_point)                              /* the shared reporter's shape (studio_rep.inc, S5c): side, x, y, region */
+        fprintf(f, ", \"side\": \"%s\", \"rot\": %d, \"x\": %d, \"y\": %d", st_side ? "ti" : "ps1", st_rot, st_pin_x, st_pin_y);
     if (with_point && st_rn >= 3 && st_pin_x >= 0) {
         int i;
         fputs(", \"region\": [", f);

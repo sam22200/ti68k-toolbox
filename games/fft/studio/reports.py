@@ -1,5 +1,5 @@
 """The Studios' shared reporter, PC side: one report file the 3DS wrote (tools/ti3ds/src/
-studio_rep.inc), checked and normalised for any Studio (scenes, sprites, effects).
+studio_rep.inc; the map Studio's notes too, studio_3ds.inc), checked and normalised for any Studio.
 
     {"type": "note", "kind": K, <subject>, "side": "ps1"|"ti", "x": X, "y": Y,
      "region": [[x, y], ...], <context>, "text": T, "from": "3ds"}
@@ -13,6 +13,8 @@ KINDS = dict(
     effects=dict(framing='mal cadré', small='trop petit', big='trop grand', unreadable='illisible',
                  timing='durée / rythme', missing='il manque un élément', sharing='partage à revoir',
                  other='autre'),
+    maps=dict(fix='à corriger', question='question', idea='idée', darker='plus sombre', lighter='plus clair',
+              water='eau', keep='à garder'),
     sprites=dict(greys='gris / contraste', outline='contour', cut='pixels coupés', face='yeux / visage',
                  pose='mauvaise pose', missing='pose manquante', timing='rythme', other='autre'),
 )

@@ -4,6 +4,7 @@ back (tds.push_index, tds.pull_outbox):
   maps     tds.sync_once (the map open on the console, or the one the web client follows)
   sprites  sprite_tds.sync_once (the list and the character open)
   scenes   scenetds.sync_once (pushed when a scene record changed)
+  todo     the hub's « À faire »: the user's turn in every Studio (todo.py, S5d)
 A console away or asleep (tds.Unreachable) is waited for, every index read again when it is
 back; any other failure is said once per Studio and that Studio's round is tried again on
 the next turn, the other Studios going on. The combat effects push on demand only (their
@@ -47,7 +48,16 @@ def _scenes(host, log):
     return None
 
 
-ROUNDS = dict(maps=_maps, sprites=_sprites, scenes=_scenes)
+def _todo(host, log):
+    """The hub's « À faire » (todo.py), after the rounds that may have changed it."""
+    import todo
+    host, token = tds.target(host)
+    data = todo.text()
+    keys, _ = tds.push_index('studio/hub', {'todo.txt': data}, host, token)
+    return 'à faire: %d' % data.count(b'\n') if keys else None
+
+
+ROUNDS = dict(maps=_maps, sprites=_sprites, scenes=_scenes, todo=_todo)
 
 
 def _forget(host):

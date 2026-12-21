@@ -1112,18 +1112,94 @@ static const char *const HUB_NAMES[4] = { "Cartes", "Effets", "Sprites", "Scène
 static const char *const HUB_SUBS[4] = { "les cartes de combat", "les effets de combat", "les personnages et leurs poses",
                                          "cinématiques et dialogues" };
 
+/* « À faire » (S5d, games/fft/studio/todo.py): what waits for the user in every Studio, the
+   notes Claude answered and the decisions it proposed; the PC pushes studio/hub/todo.txt,
+   one "studio TAB key TAB label" line each, newest first. A tap opens the item. */
+#define HUB_TODO 64
+#define HUB_ROWS 6                               /* rows on screen, from HUB_Y, HUB_RH apart */
+#define HUB_Y 106
+#define HUB_RH 20
+typedef struct { char studio[8], key[16], label[80]; } HubTodo;
+static HubTodo hub_todo[HUB_TODO];
+static int hub_ntodo, hub_top;
+static unsigned hub_gen = ~0u;
+
+static void hub_read_todo(void)
+{
+    u32 n;
+    char *b = (char *)slurp(ROOT "/studio/hub/todo.txt", &n), *p, *end;
+    hub_gen = api_fs_gen("studio/hub/todo.txt");
+    hub_ntodo = 0;
+    if (!b) return;
+    for (p = b, end = b + n; p < end && hub_ntodo < HUB_TODO;) {
+        HubTodo *t = &hub_todo[hub_ntodo];
+        char *line = p;
+        while (p < end && *p != '\n') p++;
+        if (p < end) *p++ = 0;
+        if (!*line) continue;
+        efx_field(&line, t->studio, sizeof t->studio); efx_field(&line, t->key, sizeof t->key);
+        efx_field(&line, t->label, sizeof t->label);
+        hub_ntodo++;
+    }
+    free(b);
+    if (hub_top > hub_ntodo - HUB_ROWS) hub_top = hub_ntodo > HUB_ROWS ? hub_ntodo - HUB_ROWS : 0;
+}
+
+static void hub_enter(void)
+{
+    panel = P_HUB; hub_top = 0;
+    hub_read_todo();
+    bot_dirty = 1;
+}
+
 static void hub_draw_bottom(void)
 {
     int i;
+    char b[48];
+    if (hub_gen != api_fs_gen("studio/hub/todo.txt")) hub_read_todo();   /* the PC pushed it again */
     header("Studios", C_ACCENT);
     for (i = 0; i < 4; i++) {
-        int x = 8 + (i % 2) * 156, y = 40 + (i / 2) * 82;
-        button(x, y, 148, 72, "", 1);
-        text_c(&font_title, x, y + 16, 148, HUB_NAMES[i], C_TXT);
-        text_c(&font_small, x, y + 44, 148, HUB_SUBS[i], C_TXT);
+        int x = 4 + i * 79;
+        button(x, 34, 75, 48, "", 1);
+        text_c(&font_bold, x, 50, 75, HUB_NAMES[i], C_TXT);
+    }
+    text(&font_bold, 8, 88, "À faire", C_TXT);
+    if (!hub_ntodo) text(&font_small, 76, 90, "rien n'attend ta main", C_MUTED);
+    else {
+        snprintf(b, sizeof b, "%d en attente%s", hub_ntodo, hub_ntodo > HUB_ROWS ? " · ▲▼ défiler" : "");
+        text(&font_small, 76, 90, b, C_MUTED);
+    }
+    for (i = 0; i < HUB_ROWS && hub_top + i < hub_ntodo; i++) {
+        const HubTodo *t = &hub_todo[hub_top + i];
+        int y = HUB_Y + i * HUB_RH;
+        fill(4, y, BOT_W - 8, HUB_RH - 2, C_SURF2);
+        text(&font_small, 10, y + 3, t->label, C_TXT);
     }
     fill(0, 227, BOT_W, 13, C_SURF);
-    text(&font_small, 4, 228, "Touche un Studio · B fermer", C_MUTED);
+    text(&font_small, 4, 228, "Touche un Studio ou une ligne · B fermer", C_MUTED);
+}
+
+/* a row of « À faire »: its Studio opened on that map, person or scene */
+static void hub_go(int i)
+{
+    const HubTodo *t;
+    int k;
+    if (i < 0 || i >= hub_ntodo) return;
+    t = &hub_todo[i];
+    panel = P_NONE; bot_dirty = 1; top_dirty = 1;
+    if (!strcmp(t->studio, "maps")) {
+        studio_open();
+        if (panel != P_STUDIO) return;
+        if (st_map != atoi(t->key)) st_ask(atoi(t->key));    /* opens at the next sync */
+        else { st_page = 4; st_dirty_top = 1; }             /* its notes */
+    } else if (!strcmp(t->studio, "sprites")) {
+        spr_open();
+        if (panel != P_SPR) return;
+        for (k = 0; k < spr_n && strcmp(spr_rows[k].key, t->key); k++) {}
+        if (k < spr_n) spr_open_character(k); else say("Ce personnage n'est pas dans la liste de la console");
+    } else if (!strcmp(t->studio, "scenes")) {
+        scn_open_id(t->key);
+    }
 }
 
 static void hub_pick(int i)
@@ -1138,16 +1214,19 @@ static void hub_pick(int i)
 
 static void hub_touch(int x, int y, int down_edge)
 {
-    if (!down_edge || y < 40 || y >= 204) return;
-    hub_pick((y - 40) / 82 * 2 + (x >= 160));
+    if (!down_edge) return;
+    if (y >= 34 && y < 82 && x >= 4) hub_pick((x - 4) / 79 > 3 ? 3 : (x - 4) / 79);
+    else if (y >= HUB_Y && y < HUB_Y + HUB_ROWS * HUB_RH) hub_go(hub_top + (y - HUB_Y) / HUB_RH);
 }
 
 static void hub_keys(u32 down)
 {
     if (down & KEY_B) { panel = P_NONE; bot_dirty = 1; }
+    if ((down & KEY_DDOWN) && hub_top + HUB_ROWS < hub_ntodo) { hub_top++; bot_dirty = 1; }
+    if ((down & KEY_DUP) && hub_top > 0) { hub_top--; bot_dirty = 1; }
 }
 
-/* /studio?act=hub|hubpick i=|spr|sprtap x= y=|sprkey k=|sprshot|sprstate: the chooser and the
+/* /studio?act=hub|hubpick i=|hubgo i=|spr|sprtap x= y=|sprkey k=|sprshot|sprstate: the chooser and the
    Sprite Studio for the PC (Claude's QA); every other act is the map Studio's (studio_api) */
 static int spr_api(const char *act, const char *query, char *out, size_t n)
 {
@@ -1158,11 +1237,12 @@ static int spr_api(const char *act, const char *query, char *out, size_t n)
     char v[64], v2[16];
     const char *err = NULL;
     unsigned i;
-    if (strcmp(act, "hub") && strcmp(act, "hubpick") && strncmp(act, "spr", 3)) return studio_api(act, query, out, n);
-    if (!strcmp(act, "hub")) { if (panel && panel != P_HUB) err = "a panel is open"; else panel = P_HUB; }
-    else if (!strcmp(act, "hubpick")) {
+    if (strcmp(act, "hub") && strcmp(act, "hubpick") && strcmp(act, "hubgo") && strncmp(act, "spr", 3))
+        return studio_api(act, query, out, n);
+    if (!strcmp(act, "hub")) { if (panel && panel != P_HUB) err = "a panel is open"; else hub_enter(); }
+    else if (!strcmp(act, "hubpick") || !strcmp(act, "hubgo")) {
         if (panel != P_HUB) err = "the chooser is not open (act=hub)";
-        else { query_get(query, "i", v, sizeof v); hub_pick(atoi(v)); }
+        else { query_get(query, "i", v, sizeof v); if (act[3] == 'p') hub_pick(atoi(v)); else hub_go(atoi(v)); }
     } else if (!strcmp(act, "spr")) { if (panel != P_SPR) spr_open(); if (panel != P_SPR) err = toast; }
     else if (strcmp(act, "sprstate") && panel != P_SPR && !(panel == P_HUB && !strcmp(act, "sprshot")))
         err = "the Sprite Studio is not open (act=spr)";

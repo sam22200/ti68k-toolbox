@@ -142,6 +142,9 @@ its state), 5 Look, 6 Duel, 7 Résultat, 8 Effets.
   step, undo/redo, rip state or map request in `studio/out/` (the Studios' one outbox: `"studio": "maps"`, file names starting with the map number; the sprites' `spr-`, the scenes' `scn-`, reports `rep-`); a pull applies them as the
   user's and deletes them. Notes go at once (no batch): a darker/lighter note changes the
   pictures while the user looks; the Notes page is the stack of what was sent and answered.
+- A note's file has the shared reporter's shape (`"side"`, `"rot"`, x/y/region, S5c);
+  the hub's « À faire » (`studio/hub/todo.txt`, `studio/todo.py`) lists the notes Claude
+  answered and its proposals in every Studio, a tap opens the item (S5d).
 - The sync loop keeps a map asked for during a round (the real console takes seconds a
   round; Azahar hid the race). A file the pull cannot apply is the loop stuck: the console
   re-sends it every round (the green download arrow every 5 s) and a Look change made
