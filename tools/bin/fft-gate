@@ -64,7 +64,7 @@ FINAL = ('merged', 'red', 'conflict', 'refused', 'cancelled')
 # the main checkout's local, untracked tools and disc (tools/golden_refresh.sh's list)
 LOCAL = ('roms', 'sources', 'tools/pyenv', 'tools/gcc4ti', 'tools/gcc4ti-bin', 'tools/extgraph', 'tools/rom',
          'tools/sdl2', 'tools/musashi', 'tools/patches', 'tools/pcsx_rearmed', 'tools/bin/zx0', 'tools/bin/dzx0',
-         'tools/bin/lzsa', 'tools/bin/ti-cycles')
+         'tools/bin/lzsa', 'tools/bin/ti-cycles', 'tools/ti3ds/upstream')
 sys.path.insert(0, str(HERE / 'games/fft/tools'))
 import gate_classify  # noqa: E402
 
