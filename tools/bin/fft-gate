@@ -22,7 +22,8 @@ its ti-card is pushed, then SUBMITTED; one keeper, on a persistent warm worktree
 Each branch has a status file (~/workspace/.fft-gate/status/BRANCH.json): queued, running,
 merged (main's sha), red (log, failed steps), conflict, refused, cancelled.
 
-    fft-gate submit BRANCH --card HASH [--full]   queue a pushed branch (its card must exist,
+    fft-gate submit BRANCH --card HASH [--full] [--trials]
+                                                  queue a pushed branch (its card must exist,
                                                   not stamped "à revoir"); starts the keeper
     fft-gate submit BRANCH --records              a records snapshot (`fft-studio snapshot`):
                                                   Studio records only, no card (the user's
@@ -237,7 +238,8 @@ def submit(a):
     if why:
         status(a.branch, state='refused', reason=why, sha=sha)
         sys.exit(1)
-    e = {'branch': a.branch, 'sha': sha, 'card': a.card, 'records': records, 'full': a.full, 'at': now(),
+    e = {'branch': a.branch, 'sha': sha, 'card': a.card, 'records': records, 'full': a.full,
+         'trials': getattr(a, 'trials', False), 'at': now(),
          'by': os.environ.get('CLAUDE_SESSION_ID') or os.environ.get('USER')}
     write(QUEUE / (slug(a.branch) + '.json'), e)
     status(a.branch, state='queued', sha=sha, card=a.card, reason=None, log=None, main=None)
@@ -331,6 +333,7 @@ def gate(base, entries, tag, cmd=None):
     log = LOGS / ('%s-%s.log' % (datetime.datetime.now().strftime('%Y%m%d-%H%M%S'), tag))
     env = dict(os.environ, PATH='%s:%s' % (TREE / 'tools/bin', os.environ['PATH']))
     lane = ['GATE_LANE=full'] if any(e.get('full') for e in entries) else []
+    lane += ['GATE_TRIALS=all'] if any(e.get('trials') for e in entries) else []
     cmd = cmd or ['make', '-C', 'games/fft/campaign', 'ship-gate', 'GATE_BASE=' + base] + lane
     t0 = time.time()
     with open(log, 'w') as f:
@@ -839,6 +842,8 @@ def main():
     k.add_argument('--card', help="the branch's ti-card (commit hash), reviewed by the person")
     k.add_argument('--records', action='store_true', help='a records snapshot: Studio records only, no card')
     p.add_argument('--full', action='store_true', help='force the full gate for the batch it joins')
+    p.add_argument('--trials', action='store_true',
+                   help="every shipped map's trial for the batch it joins (GATE_TRIALS=all)")
     p = sub.add_parser('snapshot')
     p.add_argument('--dry-run', action='store_true', help='list what would be committed, commit nothing')
     p.add_argument('--hold', metavar='GROUP', help='scenes, maps, sprites, effects, ledger or all: '

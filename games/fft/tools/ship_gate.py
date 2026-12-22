@@ -15,10 +15,16 @@ diff against the base (tools/gate_classify.py; unsure = full):
           FFT_CORE_DEPTH_MAX and the Studio's trial (the shipped core, its banks rebuilt
           from the merged record, a 6 v 6 battle started and played on ti3ds-pc: RAM,
           rotations, AI); real-check when a core bank moved (scenes, sprites, effects).
+          Every shipped map's trial when the trial's own tools changed (TRIAL_TOOLS).
           No fluidity: no engine code changed. Target 2-4 min on a warm tree.
   full    anything else: the doc index, the inputs (golden compared as above), both suites
-          (run_checks.py test guard: 71 checks), then fluidity-check. Never weakened by the
-          lanes: any path the classifier does not know lands here.
+          (run_checks.py test guard: 71 checks) beside every shipped map's depth + trial
+          (an engine change reaches every map: 8e9f3921 turned the AI camera and broke map
+          34's trial, through a full gate that ran none), then fluidity-check. Never
+          weakened by the lanes: any path the classifier does not know lands here.
+
+TRIALS: --trials all (GATE_TRIALS=all in make, `fft-gate submit --trials`) trials every
+shipped map, whatever moved: a light diff then runs the fast lane (the trials need its inputs).
 
 GOLDEN, PER MERGE AND NIGHTLY. `make from-iso` in an empty tree (~11 min) no longer runs per
 merge: `fft-gate nightly` runs it on main every night. Per merge, the files the inputs build
@@ -28,7 +34,8 @@ x/ship-gate/result.json, and the nightly from-iso confirms it from the disc alon
 entry the merge changed for a file the build did not remake is red (a missing make
 dependency or a stale tree: from-iso would not reproduce it).
 
-    ship_gate.py [--base REF] [--lane auto|light|fast|full]    (GATE_LANE=... in make)
+    ship_gate.py [--base REF] [--lane auto|light|fast|full] [--trials auto|all]
+                                               (GATE_LANE=..., GATE_TRIALS=... in make)
 
 Writes x/ship-gate/result.json (base, head, lane, each step's seconds, golden moves) and
 x/ship-gate/STEP.log. Exit 1 on any red.
@@ -60,6 +67,8 @@ CONTENT_CHECKS = ['effect-pool-test', 'packages-check', 'packages-routing-check'
 # Banks a map ship writes (ship.py: ff{p}v0..3 a i d, and the shop's ffsh): moving only these
 # leaves the core and the story battles' banks as they were, so no real-check.
 SHIP_BANK = re.compile(r'^games/fft/campaign/data/ff(sh|[dhjklnquvxy](v[0-3]|[aid]))\.(bin|89y)$')
+# The Studio trial's own code: when it moves, every shipped map is trialled again.
+TRIAL_TOOLS = re.compile(r'^games/fft/(studio/trial\.py|tools/ti3ds_(fft|ram|check)\.py)$')
 
 
 class Gate:
@@ -253,12 +262,21 @@ def map_check(m):
     return 0 if not fails else 1
 
 
-def fast(g, cls, rebuilt, jobs):
+def trial_every(trials, files):
+    """The fast lane trials every shipped map: forced, or the trial's own tools moved."""
+    return trials == 'all' or any(TRIAL_TOOLS.search(f) for f in files)
+
+
+def trial_jobs(g, maps):
+    return [(g.run, ('map %d: depth + trial' % m, [PY, __file__, '--map-check', str(m)])) for m in sorted(maps)]
+
+
+def fast(g, cls, rebuilt, jobs, every=False):
     if rebuilt is None:
         return
     ship = shipped()
     by_prefix = {e['prefix']: m for m, e in ship.items()}
-    maps = set(m for m in cls['maps'] if m in ship)
+    maps = set(ship) if every else set(m for m in cls['maps'] if m in ship)
     for n in rebuilt:
         k = re.match(r'^games/fft/campaign/data/ff([dhjklnquvxy])(v[0-3]|[aid])\.', n)
         if k and k.group(1) in by_prefix:
@@ -269,9 +287,7 @@ def fast(g, cls, rebuilt, jobs):
     keep = [o for d in ins for o in ('-o', d)]
     jobs = jobs + [(g.run, ('checks: ' + ' '.join(checks),
                      ['make', '-j%d' % len(checks), '-k', '-Otarget', 'CHECKS_PARALLEL=1'] + keep + checks))]
-    for m in sorted(maps):
-        jobs.append((g.run, ('map %d: depth + trial' % m, [PY, __file__, '--map-check', str(m)])))
-    g.parallel(jobs)
+    g.parallel(jobs + trial_jobs(g, maps))
 
 
 # ---------------------------------------------------------------- main
@@ -281,6 +297,8 @@ def main():
     ap.add_argument('--base', default='origin/main')
     ap.add_argument('--lane', default=os.environ.get('GATE_LANE') or 'auto',
                     choices=('auto', 'light', 'fast', 'full'))
+    ap.add_argument('--trials', default=os.environ.get('GATE_TRIALS') or 'auto', choices=('auto', 'all'),
+                    help='all: every shipped map\'s trial, whatever moved (light becomes fast)')
     ap.add_argument('--map-check', type=int, help=argparse.SUPPRESS)
     ap.add_argument('--inputs-only', action='store_true', help='build the inputs, nothing else (warm a tree)')
     a = ap.parse_args()
@@ -295,6 +313,8 @@ def main():
     files = gate_classify.changed(base, 'HEAD', cwd=REPO)
     cls = gate_classify.classify(files)
     lane = cls['lane'] if a.lane == 'auto' else a.lane
+    if a.trials == 'all' and lane == 'light':
+        lane = 'fast'
     order = ['light', 'fast', 'full']
     if order.index(lane) < order.index(cls['lane']):
         sys.exit('ship-gate: --lane %s is weaker than this diff needs (%s: %s)'
@@ -309,11 +329,14 @@ def main():
     elif lane == 'fast':
         jobs = light(g, files, cls, run=False)
         if not g.red:
-            fast(g, cls, inputs(g, base), jobs)
+            fast(g, cls, inputs(g, base), jobs, every=trial_every(a.trials, files))
     else:
         g.run('doc-index', [PY, str(FFT / 'tools/doc_index.py'), '--check'])
         if inputs(g, base) is not None and not g.red:
-            if g.run('test + guard (run_checks)', [PY, '../tools/run_checks.py', '--inputs-built', 'test', 'guard']):
+            g.parallel([(g.run, ('test + guard (run_checks)',
+                                 [PY, '../tools/run_checks.py', '--inputs-built', 'test', 'guard']))]
+                       + trial_jobs(g, shipped()))
+            if not g.red:
                 g.run('fluidity-check', ['make', 'fluidity-check'])
     total = round(time.time() - t0)
     res = {'base': base, 'head': git('rev-parse', 'HEAD'), 'tree': git('rev-parse', 'HEAD^{tree}'),

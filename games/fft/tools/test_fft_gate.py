@@ -67,6 +67,20 @@ class Classify(unittest.TestCase):
             self.assertFalse(gc.main_moved_ok(['a.md', f]), f)
 
 
+class Trials(unittest.TestCase):
+    def test_every(self):
+        sys.argv, argv = ['ship_gate'], sys.argv
+        try:
+            import ship_gate as sg
+        finally:
+            sys.argv = argv
+        for f in ('games/fft/studio/trial.py', 'games/fft/tools/ti3ds_fft.py', 'games/fft/tools/ti3ds_ram.py',
+                  'games/fft/tools/ti3ds_check.py'):
+            self.assertTrue(sg.trial_every('auto', ['games/fft/README.md', f]), f)
+        self.assertFalse(sg.trial_every('auto', ['games/fft/manifest/maps/091.json', 'games/fft/studio/look.py']))
+        self.assertTrue(sg.trial_every('all', []))
+
+
 def load_gate():
     path = REPO / 'tools/bin/fft-gate'
     loader = importlib.machinery.SourceFileLoader('fft_gate', str(path))
