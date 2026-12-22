@@ -43,7 +43,7 @@ merged (main's sha), red (log, failed steps), conflict, refused, cancelled.
 
     fft-gate snapshot [--dry-run]                 the 8091 server's live Studio records
                                                   (manifest/maps, scenes, sprites, effects,
-                                                  ledger.jsonl) copied onto main by a branch
+                                                  batches, ledger.jsonl) copied onto main by a branch
                                                   records/YYYYMMDD-HHMM, submitted --records;
                                                   nothing when nothing changed
     fft-gate snapshot --hold KIND --until COMMIT  KIND (or all) not snapshotted until COMMIT
@@ -602,8 +602,8 @@ def snapshot_files(server):
     card) and the paths still being written."""
     out, refused, busy = {}, {}, []
     t = time.time()
-    for sub in ('maps', 'scenes', 'sprites', 'effects'):
-        for f in sorted((server / 'games/fft/manifest' / sub).glob('*.json')):
+    for sub in ('maps', 'scenes', 'sprites', 'effects', 'batches'):
+        for f in sorted((server / 'games/fft/manifest' / sub).glob('*.json*')):
             rel = str(f.relative_to(server))
             if not any(gate_classify.CONTENT[k].search(rel) for k in gate_classify.RECORDS):
                 continue
@@ -612,7 +612,7 @@ def snapshot_files(server):
                 continue
             data = f.read_bytes()
             try:
-                rec = json.loads(data)
+                rec = [json.loads(ln) for ln in data.splitlines()] if f.suffix == '.jsonl' else json.loads(data)
             except ValueError as e:
                 refused[rel] = 'invalid JSON: %s' % e
                 continue
@@ -641,7 +641,7 @@ def ledger_union(main, live):
 
 
 GROUPS = (('scenes', ('scenes',)), ('maps', ('maps', 'catalogue')), ('sprites', ('sprites',)),
-          ('effects', ('effects',)), ('ledger', ('ledger',)))
+          ('effects', ('effects',)), ('ledger', ('ledger',)), ('batches', ('batches',)))
 
 
 def group_of(path):
@@ -788,7 +788,7 @@ def server_tree_update(a):
     lk = Lock(SNAP / 'lock')
     man = SERVER_TREE / 'games/fft/manifest'
     aside = HOME / 'aside' / datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
-    keep = [p for p in ('maps', 'scenes', 'sprites', 'effects', 'ledger.jsonl') if (man / p).exists()]
+    keep = [p for p in ('maps', 'scenes', 'sprites', 'effects', 'batches', 'ledger.jsonl') if (man / p).exists()]
     aside.mkdir(parents=True)
     for p in keep:
         (shutil.copytree if (man / p).is_dir() else shutil.copy2)(man / p, aside / p)

@@ -85,7 +85,7 @@ The 8091 Studio server writes the user's live records in its own tree
 on 2026-12-19. `fft-gate snapshot` (timer `fft-records-snapshot.timer`, every 30 min, installed
 by `fft-gate install-snapshot`) copies them onto main, from a tree of its own
 (`~/workspace/.fft-gate/records`), never writing into the server's: `manifest/maps/NNN.json` and
-`progress.json`, `scenes/`, `sprites/`, `effects/`, `ledger.jsonl` (a union: main's lines stay).
+`progress.json`, `scenes/`, `sprites/`, `effects/`, `batches/`, `ledger.jsonl` (a union: main's lines stay).
 One branch per kind, `records/YYYYMMDD-HHMM-KIND`, submitted with `--records`: no card (the
 user's standing OK, 2026-12-22) and never gated with code: card branches go first, records
 only once no card branch is queued (`next_batch`), so a bisection stays in one family; a red
