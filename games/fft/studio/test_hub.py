@@ -57,7 +57,9 @@ def main():
     assert ask(port, 'GET', '/maps')[:2] == (301, '/maps/')
     assert ask(port, 'GET', '/maps?map=56')[:2] == (301, '/maps/?map=56')
     st, _, page = ask(port, 'GET', '/')
-    assert st == 200 and 'href="/maps/"' in page and 'href="/scenes/"' in page
+    assert st == 200 and 'href="/maps/"' in page and 'href="/scenes/"' in page and 'Chantier' in page
+    st, _, page = ask(port, 'GET', '/studios')
+    assert st == 200 and 'href="/maps/"' in page and 'Chantier' not in page
     assert ask(port, 'GET', '/api/stamp')[0] == 404
     # the connection's handler is the hub again after a Studio answered (keep-alive safe)
     assert ask(port, 'GET', '/scenes/x')[::2] == (200, 'GET /x')

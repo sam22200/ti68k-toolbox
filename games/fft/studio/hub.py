@@ -1,18 +1,22 @@
 """One server for the four Studios (STUDIO_CORE.md, step S3): maps, sprites, scenes and
 combat effects on one port, each under its own prefix (/maps/, /sprites/, /scenes/,
 /effects/). A request goes to that Studio's own handler with the prefix taken off, so each
-Studio keeps its routes; / lists the four. The Studios' old ports answer with a redirect to
+Studio keeps its routes; / is the chapter's worksite (chantier.py, P1-M3) with the Studios
+on top, /studios the plain list. The Studios' old ports answer with a redirect to
 the same page here, so old bookmarks and links keep working.
 
     fft-studio serve [--3ds] [--host IP:8089]     (tools/bin/fft-studio)
 """
 import importlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 PORT = 8091
+WEB = Path(__file__).resolve().parent / 'web'
 # prefix: (module with its Handler, name on the page)
 STUDIOS = dict(maps=('server', 'Cartes'), sprites=('sprite_server', 'Sprites'),
-               scenes=('sceneserver', 'Scènes'), effects=('fxserver', 'Effets de combat'))
+               scenes=('sceneserver', 'Scènes'), effects=('fxserver', 'Effets de combat'),
+               batch=('batchserver', 'Lots à valider'), budget=('allocserver', 'Budget du pack I'))
 OLD_PORTS = dict(sprites=8096, scenes=8093, effects=8095)    # the map Studio's was already 8091
 
 PAGE = """<!doctype html><html lang="fr"><head><meta charset="utf-8">
@@ -48,9 +52,19 @@ class Hub(BaseHTTPRequestHandler):
     def dispatch(self, method):
         name, inner = split(self.path)
         if name is None:
-            if self.path.partition('?')[0] in ('', '/'):
+            p = self.path.partition('?')[0]
+            if p in ('', '/'):                     # the chapter's worksite (P1-M3), the Studios on top
+                return self.answer(200, (WEB / 'chantier.html').read_bytes())
+            if p == '/studios':
                 links = ''.join('<a href="/%s/">%s</a>' % (k, v[1]) for k, v in STUDIOS.items())
                 return self.answer(200, (PAGE % links).encode())
+            if p == '/api/chantier':
+                import json
+                import chantier
+                q = dict(x.split('=', 1) for x in self.path.partition('?')[2].split('&') if '=' in x)
+                body = dict(chantier.cached(int(q.get('chapter', 1))),
+                            studios=[dict(prefix=k, name=v[1]) for k, v in STUDIOS.items()])
+                return self.answer(200, json.dumps(body, ensure_ascii=False).encode(), 'application/json')
             return self.answer(404, b'not found')
         if inner is None:                          # relative links need the trailing slash
             rest = self.path[len(name) + 1:]
