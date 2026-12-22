@@ -250,6 +250,10 @@ A batch is a record in `manifest/batches/bNNN.json`:
 | doubts | the block approved; doubts left to judge one by one |
 | closed | every item judged |
 
+While the batch is sampling or open, a block item may also be rejected alone (« ✗ Exception »):
+the block goes without it (`block.excepted`). An effect verdict that `fxfamily.propose`
+inherited from its family head carries `family` and `rep` (read from its note), shown on its card.
+
 Each verdict goes through the Studio's own functions, so through `decision_rule`, undo and
 the ledger, whose lines carry the batch id (`ledger.BATCH`):
 

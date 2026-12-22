@@ -68,14 +68,18 @@ function card(e, i, small) {
   const v = S.rec.verdicts[i];
   const pic = (u, side) => u ? `<img data-url="../${esc(u)}" alt="${side}">` : `<div class="none">${side} —</div>`;
   const can = !v && !e.now && (e.part === 'doubt' || S.rec.sample.includes(i) || ['review', 'doubts', 'closed'].includes(S.rec.state));
+  // Before the block goes, one of its items may be turned down alone: the block goes without it.
+  const except = !v && !e.now && !can && e.part === 'block' && ['sampling', 'open'].includes(S.rec.state);
   const verdict = v ? (v.value === 'approve' ? '<span class="ok">✓ validé</span>' : v.value === 'reject' ? '<span class="ko">✗ refusé</span>'
     : `<span class="dim">sauté : ${esc(v.why)}</span>`) : e.now ? `<span class="dim">${esc(e.now)}</span>` : '';
   return `<div class="card ${v ? 'done-' + v.value : ''} ${e.now && !v ? 'stale' : ''}">
     <div class="pair">${pic(e.ps1, 'PS1')}${pic(e.ti, 'TI')}</div>
     <div class="lab"><b>${esc(e.item)}</b> ${esc(e.key)} → ${esc(val(e.value))}
-      <span class="conf">${CONF[e.confidence] || e.confidence}</span></div>
+      <span class="conf">${CONF[e.confidence] || e.confidence}</span>
+      ${e.family ? `<span class="dim">famille ${esc(e.family)}, chef ${esc(e.rep)}</span>` : ''}</div>
     ${small ? '' : `<div class="lab dim">${esc(e.why)}</div>`}
-    <div class="acts">${can ? `<button onclick="judge(${i},'approve')">✓ Valider</button><button onclick="judge(${i},'reject')">✗ Refuser</button>` : ''} ${verdict}</div>
+    <div class="acts">${can ? `<button onclick="judge(${i},'approve')">✓ Valider</button><button onclick="judge(${i},'reject')">✗ Refuser</button>`
+      : except ? `<button title="refusée seule, le bloc partira sans elle" onclick="judge(${i},'reject')">✗ Exception</button>` : ''} ${verdict}</div>
   </div>`;
 }
 
@@ -99,7 +103,7 @@ function draw() {
     ${block.length ? `<h2>1. L'échantillon (${r.sample.length})</h2>
     <div class="grid">${r.sample.map((i) => card(r.items[i], i)).join('')}</div>
     <h2>2. Le reste du bloc (${rest.length}) : planche contact PS1 | TI</h2>
-    <p>${r.block ? `<span class="ok">Bloc validé : ${r.block.applied.length} propositions${r.block.skipped.length ? `, ${r.block.skipped.length} sautées (changées depuis le lot)` : ''}.</span>`
+    <p>${r.block ? `<span class="ok">Bloc validé : ${r.block.applied.length} propositions${r.block.skipped.length ? `, ${r.block.skipped.length} sautées (changées depuis le lot)` : ''}${(r.block.excepted || []).length ? `, ${r.block.excepted.length} refusées en exception` : ''}.</span>`
       : `<button class="big go" ${r.state === 'open' && left ? '' : 'disabled'} onclick="block()">Valider le bloc (${left})</button>`}
       <span class="dim">${r.state === 'sampling' ? 'juge d’abord l’échantillon' : r.state === 'review' ? 'bloc fermé : juge-les un par un' : ''}</span></p>
     <div class="grid small">${rest.map(([e, i]) => card(e, i, true)).join('')}</div>` : ''}

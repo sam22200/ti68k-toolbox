@@ -89,6 +89,11 @@ def test_block():
             raise AssertionError('no block, no block item, before the sample')
         except ValueError:
             pass
+    out = rest.pop(0)
+    rec = batch.judge(bid, out, 'reject', words='exception')      # the user's exception, before the block
+    assert rec['state'] == 'sampling' and rec['verdicts'][str(out)]['value'] == 'reject'
+    assert ms.record(int(rec['items'][out]['subject']))['decisions']['look']['state'] != 'proposed'
+    assert ledger_lines()[-1]['act'] == 'reject' and ledger_lines()[-1]['batch'] == bid
     n0 = len(ledger_lines())
     for k, i in enumerate(rec['sample']):
         rec = batch.judge(bid, i, 'approve', words='ok' if k == 0 else None)
@@ -97,6 +102,7 @@ def test_block():
     ms.decide(m_stale, 'look', dict(crisp=1.0), author='claude')
     rec = batch.approve_block(bid, words='bloc ok')
     assert rec['block']['skipped'] == [rest[-1]] and len(rec['block']['applied']) == len(rest) - 1
+    assert rec['block']['excepted'] == [out] and out not in rec['block']['applied'], 'the block went without it'
     assert rec['verdicts'][str(rest[-1])]['value'] == 'skipped'
     assert rec['state'] == 'doubts', 'the block went, a doubt is left'
     for i in rec['sample'] + rec['block']['applied']:
@@ -159,9 +165,12 @@ def test_sprites_and_effects():
     last = ledger_lines()[-3:]
     assert [x['studio'] for x in last] == ['sprites'] * 3 and all(x['batch'] == rec['id'] for x in last)
     for eid in ('E900', 'E901'):                                 # the effects: one approved, one turned down
-        fxdecide.decide(eid, 'keep', by='claude')
+        fxdecide.decide(eid, 'keep', by='claude',
+                        note='famille F3 : hérite du verdict de E025 (forme 0.12)' if eid == 'E901' else None)
     es = batch.collect('effects')
     assert [e['item'] for e in es] == ['fx:E900', 'fx:E901'], es
+    assert 'family' not in es[0] and (es[1]['family'], es[1]['rep']) == ('F3', 'E025'), 'fxfamily\'s note read'
+
     rec = batch.create(es, 'effets', seed=3)
     batch.judge(rec['id'], 0, 'approve')
     batch.judge(rec['id'], 1, 'reject')
@@ -180,7 +189,8 @@ def main():
     assert (sorted((FFT / 'manifest/batches').glob('*')) if (FFT / 'manifest/batches').exists() else []) == real_batches
     assert batch.records_dir() == SB / 'batches' and lg.where() == SB / 'ledger.jsonl'
     print('batch-test: block and doubts, the seed replayed, the user\'s gesture only, the sample first, '
-          'a rejected sample closing the block, changed proposals skipped, Studio functions and ledger, sprites, effects')
+          'a rejected sample closing the block, an exception out of the block, changed proposals skipped, Studio '
+          'functions and ledger, sprites, effects and their families')
 
 
 if __name__ == '__main__':
