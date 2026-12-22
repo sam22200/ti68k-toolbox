@@ -3,7 +3,38 @@
  "person": "kuro_m",
  "disc": "7af579c7bcfd46f2",
  "converter": "62fae39464faabfc",
- "poses": {},
+ "poses": {
+  "56": {
+   "verdict": {
+    "value": "dropped",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T17:04:51",
+    "note": "animation 43 écartée",
+    "substitute": null
+   }
+  },
+  "57": {
+   "verdict": {
+    "value": "dropped",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T17:04:51",
+    "note": "animation 43 écartée",
+    "substitute": null
+   }
+  },
+  "59": {
+   "verdict": {
+    "value": "dropped",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T17:04:51",
+    "note": "animation 43 écartée",
+    "substitute": null
+   }
+  }
+ },
  "costumes": {},
  "notes": [],
  "look": {
@@ -18,5 +49,14 @@
  "sheets": [
   "KURO_M"
  ],
- "anims": {}
+ "anims": {
+  "43": {
+   "value": "dropped",
+   "state": "approved",
+   "by": "user",
+   "at": "2026-12-20T17:04:51",
+   "note": null,
+   "substitute": null
+  }
+ }
 }
