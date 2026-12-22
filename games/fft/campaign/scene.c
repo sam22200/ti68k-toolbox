@@ -621,7 +621,16 @@ void game_render(void)
         for (i = 0; i < b[1]; i++, a += 8) {
             u8 slot = a[0] >> 4;
             opening_actor(a[0] & 15, slot, W->feet[slot].x, W->feet[slot].y, a[1], RD16(a + 6, 0));
+#if !defined(__m68k__) && defined(TILOG_H)
+            // the scene pilot's trace of the real player (studio/scenepilot_ti.py), PC only
+            tilog("act %u %u %u %d %d %u %u %u %u %u",(unsigned)rt_frame,(unsigned)st.open_beat,(unsigned)slot,
+                  W->feet[slot].x,W->feet[slot].y,(unsigned)a[1],(unsigned)RD16(a+6,0),
+                  (unsigned)W->feet_k[slot],(unsigned)W->actor_key[slot],(unsigned)st.open_pan);
+#endif
         }
+#if !defined(__m68k__) && defined(TILOG_H)
+        if(!b[2])tilog("box %u %u %u %u",(unsigned)rt_frame,(unsigned)st.open_top,(unsigned)W->dialog_h,(unsigned)W->dialog_w);
+#endif
         ZE(21);
         if(step_at(st.step)[0]==STEP_NARRATE){qshade();draw_narration();}
         else if (!b[2]) {
