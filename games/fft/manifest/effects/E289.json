@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E289",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "creature",
+  "motion": "rise",
+  "element": "status",
+  "scale": "target",
+  "summary": "Un visage spectral cyan surgit au-dessus de la cible, puis des bulles rouges et vertes éclosent.",
+  "family": {
+   "id": "spectral-face-bubbles",
+   "head": "E289",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

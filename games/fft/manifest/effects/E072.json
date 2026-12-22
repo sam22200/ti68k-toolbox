@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E072",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "creature",
+  "motion": "travel",
+  "element": "neutral",
+  "scale": "area",
+  "summary": "Un cavalier surgit d'un coin puis balaie la zone d'une traînée d'orbes dorés.",
+  "family": {
+   "id": "rider-orb-sweep",
+   "head": "E072",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

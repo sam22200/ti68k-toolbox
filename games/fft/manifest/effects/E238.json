@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E238",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "fall",
+  "element": "physical",
+  "scale": "target",
+  "summary": "Quelques points minuscules tombent en arc, presque rien de visible.",
+  "family": {
+   "id": "faint-falling-dots",
+   "head": "E327",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

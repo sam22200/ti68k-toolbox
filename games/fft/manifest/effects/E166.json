@@ -1,0 +1,78 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E166",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "bolt",
+  "motion": "fall",
+  "element": "lightning",
+  "scale": "target",
+  "summary": "Des éclairs bleus tombent du ciel sur une flèche lumineuse blanche dressée sur la cible.",
+  "family": {
+   "id": "rising-spire",
+   "head": "E163",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Flèche de pierre claire",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "1": {
+   "title": "Flèche lumineuse rose",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "2": {
+   "title": "Éclair bleu",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "3": {
+   "title": "Quelques points roses",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "5": {
+   "title": "Débris orangés",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "6": {
+   "title": "Petits débris épars",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "7": {
+   "title": "Éclairs bleus tombants",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": false
+  },
+  "8": {
+   "title": "Gerbe électrique bleue",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": true
+  },
+  "9": {
+   "title": "Petites bulles roses",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": false
+  }
+ }
+}

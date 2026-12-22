@@ -1,0 +1,60 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E165",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "pillar",
+  "motion": "rise",
+  "element": "fire",
+  "scale": "target",
+  "summary": "Une pointe de flamme rouge jaillit du sol dans un nuage de feu puis s'effile.",
+  "family": {
+   "id": "rising-spire",
+   "head": "E163",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Pointe de flamme (contour)",
+   "by": "claude",
+   "at": "2026-12-21T10:42:50",
+   "core": true
+  },
+  "1": {
+   "title": "Petit nuage rouge initial",
+   "by": "claude",
+   "at": "2026-12-21T10:42:50",
+   "core": false
+  },
+  "2": {
+   "title": "Nuage de feu rouge",
+   "by": "claude",
+   "at": "2026-12-21T10:42:50",
+   "core": false
+  },
+  "3": {
+   "title": "Gros nuage de feu",
+   "by": "claude",
+   "at": "2026-12-21T10:42:50",
+   "core": true
+  },
+  "4": {
+   "title": "Petite flamme jaune au sol",
+   "by": "claude",
+   "at": "2026-12-21T10:42:51",
+   "core": false
+  },
+  "5": {
+   "title": "Langue de feu verticale",
+   "by": "claude",
+   "at": "2026-12-21T10:42:51",
+   "core": true
+  }
+ }
+}

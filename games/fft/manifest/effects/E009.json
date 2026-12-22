@@ -1,0 +1,84 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E009",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "shards",
+  "motion": "implode",
+  "element": "status",
+  "scale": "target",
+  "summary": "Des cristaux apparaissent par paires et s'assemblent en un grand losange de cristal.",
+  "family": {
+   "id": "crystal-diamond-form",
+   "head": "E009",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Cristal qui se forme",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "1": {
+   "title": "Cristal puis anneau bleu",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "2": {
+   "title": "Cristal qui scintille",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "3": {
+   "title": "Cristal qui grandit",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "4": {
+   "title": "Grand losange de cristal",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "5": {
+   "title": "Étincelles bleues éparses",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "6": {
+   "title": "Étincelle bleue",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "7": {
+   "title": "Points bleus épars",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "8": {
+   "title": "Éclat puis points bleus",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "9": {
+   "title": "Éclat bleu final",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  }
+ }
+}

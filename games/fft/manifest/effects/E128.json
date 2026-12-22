@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E128",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "fall",
+  "element": "poison",
+  "scale": "target",
+  "summary": "Des bulles vertes tombent puis s'amassent et bouillonnent au pied de la cible.",
+  "family": {
+   "id": "descending-motes-clump",
+   "head": "E128",
+   "confidence": 0.5
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

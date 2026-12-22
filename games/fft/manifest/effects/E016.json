@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E016",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "burst",
+  "motion": "expand",
+  "element": "fire",
+  "scale": "target",
+  "summary": "Une petite boule de feu gonfle sur la cible puis s'éparpille en étincelles.",
+  "family": {
+   "id": "small-burst-sparks",
+   "head": "E017",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

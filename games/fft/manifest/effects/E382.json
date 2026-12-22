@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E382",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "flash",
+  "motion": "scatter",
+  "element": "status",
+  "scale": "target",
+  "summary": "Un éclair en étoile jaillit puis une lueur rouge se défait en poussière.",
+  "family": {
+   "id": "impact-flash-puff",
+   "head": "E321",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

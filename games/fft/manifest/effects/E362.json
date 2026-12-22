@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E362",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "cloud",
+  "motion": "travel",
+  "element": "status",
+  "scale": "target",
+  "summary": "Un nuage pâle est soufflé en diagonale en laissant une traînée de flocons bleus.",
+  "family": {
+   "id": "side-blown-cloud",
+   "head": "E389",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

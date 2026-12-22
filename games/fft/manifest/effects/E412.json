@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E412",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "flash",
+  "motion": "pulse",
+  "element": "neutral",
+  "scale": "screen",
+  "summary": "L'écran flashe en rose puis une boule violette lumineuse palpite sur la cible.",
+  "family": {
+   "id": "pulsing-glow-orb",
+   "head": "E101",
+   "confidence": 0.55
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

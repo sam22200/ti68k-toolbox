@@ -1,0 +1,72 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E025",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "shards",
+  "motion": "expand",
+  "element": "ice",
+  "scale": "area",
+  "summary": "Plusieurs cristaux de glace apparaissent l'un après l'autre puis volent en éclats.",
+  "family": {
+   "id": "ice-crystal-shatter",
+   "head": "E025",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Grand cristal de glace",
+   "by": "claude",
+   "at": "2026-12-21T10:42:47",
+   "core": true
+  },
+  "1": {
+   "title": "Éclats de cristal brisé",
+   "by": "claude",
+   "at": "2026-12-21T10:42:48",
+   "core": false
+  },
+  "2": {
+   "title": "Éclats qui s'écartent en V",
+   "by": "claude",
+   "at": "2026-12-21T10:42:48",
+   "core": false
+  },
+  "3": {
+   "title": "Poussière bleue dispersée",
+   "by": "claude",
+   "at": "2026-12-21T10:42:48",
+   "core": false
+  },
+  "4": {
+   "title": "Halo bleu du cristal",
+   "by": "claude",
+   "at": "2026-12-21T10:42:48",
+   "core": true
+  },
+  "5": {
+   "title": "Brume bleue initiale",
+   "by": "claude",
+   "at": "2026-12-21T10:42:49",
+   "core": false
+  },
+  "6": {
+   "title": "Éclat de glace qui tombe",
+   "by": "claude",
+   "at": "2026-12-21T10:42:49",
+   "core": false
+  },
+  "7": {
+   "title": "Fines paillettes bleues",
+   "by": "claude",
+   "at": "2026-12-21T10:42:49",
+   "core": false
+  }
+ }
+}

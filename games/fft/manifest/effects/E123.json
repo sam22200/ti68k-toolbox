@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E123",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "object",
+  "motion": "rise",
+  "element": "earth",
+  "scale": "target",
+  "summary": "Des lianes vertes ondulent et montent au-dessus d'une boule lumineuse.",
+  "family": {
+   "id": "rising-vines",
+   "head": "E123",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

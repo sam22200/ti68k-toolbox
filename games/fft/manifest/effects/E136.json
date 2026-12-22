@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E136",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "ball",
+  "motion": "expand",
+  "element": "healing",
+  "scale": "area",
+  "summary": "Des boules lumineuses roses s'agglutinent en un gros nuage éclatant puis s'éteignent.",
+  "family": {
+   "id": "glowing-ball-cluster",
+   "head": "E136",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

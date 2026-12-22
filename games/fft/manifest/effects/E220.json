@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E220",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "pillar",
+  "motion": "rise",
+  "element": "poison",
+  "scale": "target",
+  "summary": "Un jet rose jaillit du sol en colonne puis se défait en points qui montent.",
+  "family": {
+   "id": "ground-jet-geyser",
+   "head": "E219",
+   "confidence": 0.95
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

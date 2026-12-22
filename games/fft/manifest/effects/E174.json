@@ -1,0 +1,84 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E174",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "pillar",
+  "motion": "fall",
+  "element": "holy",
+  "scale": "area",
+  "summary": "Une haute colonne de traits verticaux s'abat puis un anneau s'ouvre au sol, des étincelles montent.",
+  "family": {
+   "id": "falling-line-column",
+   "head": "E015",
+   "confidence": 0.65
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Rien de visible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "1": {
+   "title": "Deux orbes lumineux",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "2": {
+   "title": "Chapelet de points tombant",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "6": {
+   "title": "Petit amas de points",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "9": {
+   "title": "Points qui montent",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "10": {
+   "title": "Rien de visible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "11": {
+   "title": "Rien de visible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "12": {
+   "title": "Étincelles en anneau au sol",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "14": {
+   "title": "Colonne d'étincelles",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "mesh": {
+   "title": "Colonne de traits et anneau",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  }
+ }
+}

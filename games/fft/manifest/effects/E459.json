@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E459",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "scatter",
+  "element": "neutral",
+  "scale": "area",
+  "summary": "Des étincelles blanches et des petites bouffées de fumée s'éparpillent puis s'effacent.",
+  "family": {
+   "id": "spark-smoke-puffs",
+   "head": "E459",
+   "confidence": 0.55
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

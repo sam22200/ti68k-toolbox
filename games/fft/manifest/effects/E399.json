@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E399",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "travel",
+  "element": "dark",
+  "scale": "target",
+  "summary": "Des particules roses dérivent en biais puis s'agglutinent en éclat violet.",
+  "family": {
+   "id": "drifting-mote-clump",
+   "head": "E399",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

@@ -50,6 +50,10 @@ still triggers a reconstruction from the disc (nightly since 2026-12-21, `campai
 | S5c | Console: the map Studio's notes in the shared reporter's shape (side, rot, x/y/region); they stay pinned on the zoomed view (user 2026-12-20) | Studio-only, new .3dsx | done |
 | S5d | A hub "À faire" list on the console: the notes Claude answered and the decisions it proposed, a tap opens the item (`studio/todo.py`) | Studio-only, new .3dsx | done |
 | S6 | Combat effects: records, decisions and 3DS pull on the core; the shared reporter in the effects mode (it needs their records) | Studio-only, new .3dsx | |
+| P1-M1 | Batch approval for the four Studios: `studio/batch.py`, `/batch/` on the hub (rip-tooling review P1, user 2026-12-22) | Studio-only | done |
+| P1-M2 | Learning everywhere: persons' looks and scenes' crops predicted, the map auto score measured against the user's choices (`DECISION_LEDGER.md` § 6) | ledger.py, look.py: extractor inputs | done |
+| P1-M3 | The chapter's worksite: `studio/chantier.py`, the hub's front page and the head of the console's « À faire » | Studio-only | done |
+| P1-M4 | Pack I's budget allocator for the scene poses: `studio/allocator.py`, `/budget/` on the hub | Studio-only | done |
 
 Rules for the whole project:
 - No bulk rewrite of records. Each step is tested on a copy of the user's records.
@@ -221,3 +225,124 @@ player. `/studio?act=hubgo&i=N` does the same for QA. The effects join it with S
 
 Checked in Azahar (2026-12-20): three rows drawn, the first opens Mina in the Sprite Studio.
 
+
+## P1-M1: batch approval
+
+The user's rule (2026-12-22): the proposals Claude is sure of are approved in a batch, on a
+PS1 | TI contact sheet, once a sample drawn at random has been checked; the doubts are seen
+one by one. `studio/batch.py` does it for the four Studios; `/batch/` on the hub
+(`batchserver.py`, `web/batch.html`) is the user's page.
+
+A batch is a record in `manifest/batches/bNNN.json`:
+- `items`: each proposal with its id (`items.py`), Studio, subject, key, proposed value,
+  confidence, why, and its two pictures (the Studios' own URLs). The `high` ones make the
+  block; `medium` and `low` ones are doubts.
+- `seed` and `sample`: the sample is `random.Random(seed).sample` over the block, at least
+  3 or a tenth of it. `batch.replay` draws it again from the record alone; the page says
+  whether it matches.
+- `verdicts` and `state`:
+
+| State | Meaning |
+|---|---|
+| sampling | the sample is being judged; the block button is closed |
+| open | every sample item approved: « Valider le bloc » approves the rest |
+| review | a sample item rejected: no block, every item one by one |
+| doubts | the block approved; doubts left to judge one by one |
+| closed | every item judged |
+
+While the batch is sampling or open, a block item may also be rejected alone (« ✗ Exception »):
+the block goes without it (`block.excepted`). An effect verdict that `fxfamily.propose`
+inherited from its family head carries `family` and `rep` (read from its note), shown on its card.
+
+Each verdict goes through the Studio's own functions, so through `decision_rule`, undo and
+the ledger, whose lines carry the batch id (`ledger.BATCH`):
+
+| Studio | Approve | Reject |
+|---|---|---|
+| maps, scenes | `set_state(…, 'approved')` | `set_state(…, 'rejected')` (the value before comes back) |
+| sprites: pose, costume, animation | `approve` / `decide_anim` | the other verdict (kept ↔ dropped), by the user |
+| sprites: look | `set_look(by='user')` | `reject_look` (the proposal goes) |
+| effects | `fxdecide.approve` | `fxdecide.reject` (no verdict again) |
+
+A proposal that changed since the batch was made (no longer proposed, another value) is
+skipped, never approved. Only the user judges: `judge` and `approve_block` refuse any other
+author, and `fft-studio batch` only lists, makes and shows batches.
+
+Confidence comes from the proposer: a decision's `confidence`, else
+`batch.from_ledger` for the ledger's own map proposals (the prediction's confidence).
+`make studio-test` runs `studio/test_batch.py` on sandbox copies.
+
+## P1-M3: the chapter's worksite
+
+`studio/chantier.py` lists every scene and battle of a chapter (Chapter I: 27) with what it
+depends on, read from the Studios' records through `scenestudio.gates`:
+
+| Element | Id | Its state comes from |
+|---|---|---|
+| a battle's map | `map:NNN` | the rip catalogue (approved or shipped = ok, ripped = the user's turn) |
+| a scene's view, walls, frame | `scene:SSS#view` … | the Scene Studio's decisions (a default is not ok) |
+| a character's look | `char:KEY` | the Sprite Studio's look (approved, proposed or `look_claude`) |
+| a named character's portrait | `char:KEY#portrait` | its portrait decision; a portrait the core already ships (`tools/common_portraits.py`) counts as ok |
+| a pose the scene plays | `pose:KEY/PID` | its verdict; a native30 battle frame counts as ok (always shipped) |
+| a battle's combat effects | `fx:SSS` | frozen until the end of Chapter I: listed, never blocking |
+
+A sheet or gesture the Sprite Studio cannot open yet is `unknown` (a tool is missing).
+
+The queue holds every element not ok and not frozen, once, sorted by:
+1. how many scenes it is the last missing element of (`unblocks`);
+2. its weight, the sum of 1 / (missing elements) over the scenes that need it, so a scene
+   close to ready weighs more;
+3. how many scenes use it.
+
+Each element says whose turn it is: `proposed` is the user's (validate), `todo` and
+`unknown` are Claude's (propose, open the tool).
+
+Where it shows:
+- `/` on the hub is the worksite page, with the Studios on top (`/studios` keeps the plain
+  list); `/api/chantier?chapter=1` serves it. `chantier.cached` computes again (~5 s) only
+  when a sprite, scene or map record changed.
+- The console's « À faire » (`todo.txt`) starts with the queue's first six rows that open in
+  a Studio (`chantier.todo_rows`; same `studio\tkey\tlabel` format, no new `.3dsx`), then
+  the answered notes and proposals as before.
+- `fft-studio chantier [--chapter N]` prints it.
+
+On 2026-12-22, Chapter I has 27 scenes and battles, none ready, and 634 missing elements:
+1 for the user to validate (map 77) and 633 for Claude, mostly the scene poses beyond the
+battle set, five unknown sheets, and the portraits of characters the core does not ship yet.
+`make studio-test` runs `studio/test_chantier.py` on sandbox copies.
+
+## P1-M4: pack I's budget allocator
+
+The decision is the user's (2026-12-22): about 3/4 of Chapter I's scene-only poses are cut,
+and the bytes they free stay in pack I's margin; nothing more goes to effects.
+`studio/allocator.py` turns that into a line the user can move.
+
+The poses are every Chapter I pose a scene plays that has no battle action and is not
+native30. For each one, `rows()` takes from the Sprite Studio:
+- its measured bytes (`spritestudio.cost`: LZSA1 plus its offset);
+- how often Chapter I's scenes play it, and in how many scenes;
+- its record hashes, so mirrors and repeats are pooled per person, as `common_actors`
+  stores them.
+
+This takes ~2.5 min, cached under the Sprite Studio's WORK until a sprite record or the
+converter changes.
+
+Ranking and the line:
+
+| Step | Rule |
+|---|---|
+| value | appearances x who it is (main cast 3, secondary with battles 2, scenes only 1.5, jobs 1) x (1 + (scenes - 1) / 4) |
+| rank | value per byte, best first |
+| line | the number of ranked poses kept; Claude's is proposed at 25 % (`KEEP_SHARE`) |
+| the user moves it | `/budget/` (a slider, then « Valider cette ligne »): approved, one decision-ledger line (studio `budget`, subject `pack1`, key `pose_line`); Claude never moves a line the user set |
+| the user's verdicts | a verdict the user gave in the Sprite Studio beats the line |
+
+Once the line is set, `fft-studio budget propose` writes it as Claude's PROPOSED pose
+verdicts: kept above the line, dropped below, never over the user's. Poses within a tenth
+of the ranking of the line are low confidence. `fft-studio batch new sprites` then puts the
+far ones in a block and the near ones as doubts (`batch.from_ledger` asks
+`allocator.confidence`).
+
+The record is `manifest/allocator/pack1.json` (the line's decision, with its `previous`).
+`fft-studio budget` prints the ranking around the line. `make studio-test` runs
+`studio/test_allocator.py` on synthetic poses.

@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E396",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "creature",
+  "motion": "travel",
+  "element": "fire",
+  "scale": "target",
+  "summary": "Un oiseau de flamme jaune vole vers la cible en traînant des étincelles, puis éclate.",
+  "family": {
+   "id": "flame-bird-dash",
+   "head": "E396",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

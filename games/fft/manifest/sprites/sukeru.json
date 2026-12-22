@@ -3,7 +3,88 @@
  "person": "sukeru",
  "disc": "7af579c7bcfd46f2",
  "converter": "62fae39464faabfc",
- "poses": {},
+ "poses": {
+  "119": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T18:51:43",
+    "note": "animation 84 gardée",
+    "substitute": null
+   }
+  },
+  "121": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T18:51:43",
+    "note": "animation 84 gardée",
+    "substitute": null
+   }
+  },
+  "123": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T18:51:43",
+    "note": "animation 84 gardée",
+    "substitute": null
+   }
+  },
+  "124": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T18:51:43",
+    "note": "animation 84 gardée",
+    "substitute": null
+   }
+  },
+  "168": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T18:51:43",
+    "note": "animation 84 gardée",
+    "substitute": null
+   }
+  },
+  "170": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T18:51:43",
+    "note": "animation 84 gardée",
+    "substitute": null
+   }
+  },
+  "172": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T18:51:43",
+    "note": "animation 84 gardée",
+    "substitute": null
+   }
+  },
+  "173": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T18:51:43",
+    "note": "animation 84 gardée",
+    "substitute": null
+   }
+  }
+ },
  "costumes": {},
  "notes": [],
  "look": {
@@ -18,5 +99,14 @@
  "sheets": [
   "SUKERU"
  ],
- "anims": {}
+ "anims": {
+  "84": {
+   "value": "kept",
+   "state": "approved",
+   "by": "user",
+   "at": "2026-12-20T18:51:43",
+   "note": null,
+   "substitute": null
+  }
+ }
 }

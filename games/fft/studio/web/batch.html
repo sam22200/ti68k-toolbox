@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>FFT — Lots à valider</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root { --bg:#15171c; --panel:#1e2129; --line:#2c303b; --text:#e6e6e6; --dim:#9aa0ab; --acc:#e0b050; --ps1:#6aa7ff; --ti:#7fd18b; --ok:#7fd18b; --ko:#ff8a65; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, sans-serif; }
+header { display:flex; gap:16px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); background:var(--panel); position:sticky; top:0; z-index:5; flex-wrap:wrap; }
+header h1 { font-size:16px; margin:0; color:var(--acc); }
+header a { color:var(--dim); }
+select, button, input { background:#262a34; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 9px; font:inherit; }
+button { cursor:pointer; } button:hover:not(:disabled) { border-color:var(--acc); }
+button:disabled { opacity:.4; cursor:not-allowed; }
+button.big { padding:8px 16px; font-weight:600; }
+button.go { background:var(--acc); color:#111; border-color:var(--acc); }
+main { padding:14px 16px; }
+h2 { font-size:15px; margin:18px 0 8px; }
+.dim { color:var(--dim); } .ok { color:var(--ok); } .ko { color:var(--ko); }
+.grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:10px; }
+.grid.small { grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px; }
+.card.done-approve { border-color:var(--ok); } .card.done-reject { border-color:var(--ko); }
+.card.stale { opacity:.5; }
+.pair { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
+.pair img { width:100%; height:auto; max-height:150px; object-fit:contain; image-rendering:pixelated; background:#fff; display:block; min-height:20px; }
+.pair .none { display:flex; align-items:center; justify-content:center; color:var(--dim); font-size:12px; border:1px dashed var(--line); min-height:40px; }
+.lab { font-size:12px; margin-top:5px; word-break:break-word; }
+.lab b { color:var(--acc); }
+.conf { font-size:11px; padding:1px 6px; border-radius:8px; border:1px solid var(--line); }
+.acts { display:flex; gap:6px; margin-top:6px; }
+.banner { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:8px 0; }
+.err { color:var(--ko); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Lots à valider</h1>
+  <select id="pick"></select>
+  <span id="head" class="dim"></span>
+  <a href="../">← Studios</a>
+</header>
+<main id="main"><p class="dim">Aucun lot pour l'instant : Claude en prépare un quand il a des propositions sûres.</p></main>
+<script>
+const S = { id: null, rec: null, stamp: -1 };
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const CONF = { high: 'sûre', medium: 'moyenne', low: 'faible' };
+const STATE = { sampling: 'échantillon à juger', open: 'échantillon validé : le bloc peut partir',
+  review: 'un élément de l’échantillon refusé : tout se juge un par un',
+  doubts: 'bloc validé : restent les doutes', closed: 'terminé' };
+
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.status);
+  return j;
+}
+
+function val(v) {
+  if (v && typeof v === 'object') return Object.entries(v).map(([k, x]) => k + ' ' + (typeof x === 'object' ? JSON.stringify(x) : x)).join(', ');
+  return String(v);
+}
+
+function card(e, i, small) {
+  const v = S.rec.verdicts[i];
+  const pic = (u, side) => u ? `<img data-url="../${esc(u)}" alt="${side}">` : `<div class="none">${side} —</div>`;
+  const can = !v && !e.now && (e.part === 'doubt' || S.rec.sample.includes(i) || ['review', 'doubts', 'closed'].includes(S.rec.state));
+  // Before the block goes, one of its items may be turned down alone: the block goes without it.
+  const except = !v && !e.now && !can && e.part === 'block' && ['sampling', 'open'].includes(S.rec.state);
+  const verdict = v ? (v.value === 'approve' ? '<span class="ok">✓ validé</span>' : v.value === 'reject' ? '<span class="ko">✗ refusé</span>'
+    : `<span class="dim">sauté : ${esc(v.why)}</span>`) : e.now ? `<span class="dim">${esc(e.now)}</span>` : '';
+  return `<div class="card ${v ? 'done-' + v.value : ''} ${e.now && !v ? 'stale' : ''}">
+    <div class="pair">${pic(e.ps1, 'PS1')}${pic(e.ti, 'TI')}</div>
+    <div class="lab"><b>${esc(e.item)}</b> ${esc(e.key)} → ${esc(val(e.value))}
+      <span class="conf">${CONF[e.confidence] || e.confidence}</span>
+      ${e.family ? `<span class="dim">famille ${esc(e.family)}, chef ${esc(e.rep)}</span>` : ''}</div>
+    ${small ? '' : `<div class="lab dim">${esc(e.why)}</div>`}
+    <div class="acts">${can ? `<button onclick="judge(${i},'approve')">✓ Valider</button><button onclick="judge(${i},'reject')">✗ Refuser</button>`
+      : except ? `<button title="refusée seule, le bloc partira sans elle" onclick="judge(${i},'reject')">✗ Exception</button>` : ''} ${verdict}</div>
+  </div>`;
+}
+
+function draw() {
+  const r = S.rec;
+  if (!r) return;
+  const block = r.items.map((e, i) => [e, i]).filter(([e]) => e.part === 'block');
+  const rest = block.filter(([, i]) => !r.sample.includes(i));
+  const doubts = r.items.map((e, i) => [e, i]).filter(([e]) => e.part === 'doubt');
+  const sampleOk = r.sample.length && r.sample.every((i) => r.verdicts[i] && r.verdicts[i].value !== 'reject')
+    && r.sample.some((i) => r.verdicts[i] && r.verdicts[i].value === 'approve');
+  const left = rest.filter(([, i]) => !r.verdicts[i]).length;
+  $('#head').textContent = `${r.title} · ${STATE[r.state] || r.state}`;
+  $('#main').innerHTML = `
+    <div class="banner">
+      ${r.items.length} propositions : ${block.length} sûres (le bloc), ${doubts.length} doutes à voir un par un.
+      <div class="dim">Échantillon tiré au hasard : ${r.sample.length} sur ${block.length}, graine <b>${r.seed}</b>
+      ${r.replay_ok ? '(rejoué depuis la fiche : identique)' : '<span class="err">(rejoué : différent !)</span>'}.
+      Le bloc ne part qu'une fois tout l'échantillon validé.</div>
+    </div>
+    ${block.length ? `<h2>1. L'échantillon (${r.sample.length})</h2>
+    <div class="grid">${r.sample.map((i) => card(r.items[i], i)).join('')}</div>
+    <h2>2. Le reste du bloc (${rest.length}) : planche contact PS1 | TI</h2>
+    <p>${r.block ? `<span class="ok">Bloc validé : ${r.block.applied.length} propositions${r.block.skipped.length ? `, ${r.block.skipped.length} sautées (changées depuis le lot)` : ''}${(r.block.excepted || []).length ? `, ${r.block.excepted.length} refusées en exception` : ''}.</span>`
+      : `<button class="big go" ${r.state === 'open' && left ? '' : 'disabled'} onclick="block()">Valider le bloc (${left})</button>`}
+      <span class="dim">${r.state === 'sampling' ? 'juge d’abord l’échantillon' : r.state === 'review' ? 'bloc fermé : juge-les un par un' : ''}</span></p>
+    <div class="grid small">${rest.map(([e, i]) => card(e, i, true)).join('')}</div>` : ''}
+    ${doubts.length ? `<h2>${block.length ? '3' : '1'}. Les doutes (${doubts.length}), un par un</h2>
+    <div class="grid">${doubts.map(([e, i]) => card(e, i)).join('')}</div>` : ''}`;
+  pics();
+}
+
+// The pictures load three at a time: a map's TI render takes seconds, and the browser's six
+// connections to the hub must stay free for the verdicts.
+const PICS = { cache: new Map(), asked: new Set(), queue: [], busy: 0 };
+function pics() {
+  for (const img of document.querySelectorAll('img[data-url]')) {
+    const u = img.dataset.url;
+    if (PICS.cache.has(u)) img.src = PICS.cache.get(u);
+    else if (!PICS.asked.has(u)) { PICS.asked.add(u); PICS.queue.push(u); }
+  }
+  pump();
+}
+function pump() {
+  while (PICS.busy < 3 && PICS.queue.length) {
+    const u = PICS.queue.shift();
+    PICS.busy++;
+    fetch(u).then((r) => (r.ok ? r.blob() : null)).then((b) => {
+      if (!b) return;
+      PICS.cache.set(u, URL.createObjectURL(b));
+      document.querySelectorAll('img[data-url]').forEach((x) => { if (x.dataset.url === u) x.src = PICS.cache.get(u); });
+    }).catch(() => {}).finally(() => { PICS.busy--; pump(); });
+  }
+}
+
+async function judge(i, value) {
+  try { S.rec = await api(`api/batches/${S.id}/items/${i}`, { value }); await load(); } catch (e) { alert(e.message); }
+}
+async function block() {
+  try { const r = await api(`api/batches/${S.id}/block`, {}); await load();
+    if (r.block.skipped.length) alert(`${r.block.applied.length} validées, ${r.block.skipped.length} sautées (proposition changée depuis le lot).`);
+  } catch (e) { alert(e.message); }
+}
+
+async function list() {
+  const all = await api('api/batches');
+  const want = new URLSearchParams(location.search).get('batch');
+  $('#pick').innerHTML = all.map((b) => `<option value="${b.id}">${b.id} · ${esc(b.title)} · ${b.judged}/${b.items}</option>`).join('');
+  if (!all.length) return;
+  S.id = S.id || (all.find((b) => b.id === want) || all.find((b) => b.state !== 'closed') || all[0]).id;
+  $('#pick').value = S.id;
+}
+async function load() { if (S.id) { S.rec = await api(`api/batches/${S.id}`); draw(); } }
+$('#pick').onchange = (ev) => { S.id = ev.target.value; history.replaceState(null, '', '?batch=' + S.id); load(); };
+async function tick() {
+  try { const s = (await api('api/stamp')).stamp; if (s !== S.stamp) { S.stamp = s; await list(); await load(); } } catch (e) { /* server away */ }
+}
+tick(); setInterval(tick, 3000);
+</script>
+</body>
+</html>

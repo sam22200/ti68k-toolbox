@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E234",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "rise",
+  "element": "dark",
+  "scale": "target",
+  "summary": "De petites particules blanc-bleu s'amassent et montent en colonne sur la cible.",
+  "family": {
+   "id": "rising-wisp-column",
+   "head": "E030",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

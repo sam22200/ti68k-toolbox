@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E467",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "ring",
+  "motion": "implode",
+  "element": "status",
+  "scale": "area",
+  "summary": "Un anneau bleu tourne en lançant de longs rayons fins puis se resserre en petite lueur.",
+  "family": {
+   "id": "spinning-ring-rays",
+   "head": "E467",
+   "confidence": 0.75
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

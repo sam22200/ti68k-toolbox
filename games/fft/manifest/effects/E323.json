@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E323",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "slash",
+  "motion": "sweep",
+  "element": "physical",
+  "scale": "target",
+  "summary": "Des griffures en V passent, un choc éclate puis un anneau orangé s'estompe.",
+  "family": {
+   "id": "claw-hit-ring",
+   "head": "E322",
+   "confidence": 0.95
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

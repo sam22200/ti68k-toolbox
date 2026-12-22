@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E026",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "shards",
+  "motion": "fall",
+  "element": "ice",
+  "scale": "area",
+  "summary": "Un grand bloc de glace tombe et se brise au sol en éclats bleutés.",
+  "family": {
+   "id": "ice-crystal-shatter",
+   "head": "E025",
+   "confidence": 0.7
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

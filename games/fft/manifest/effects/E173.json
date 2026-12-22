@@ -1,0 +1,72 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E173",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "beam",
+  "motion": "fall",
+  "element": "dark",
+  "scale": "target",
+  "summary": "Un ornement lumineux au-dessus lâche un rayon qui éclate en nuage rose sur la cible.",
+  "family": {
+   "id": "glyph-beam-drop",
+   "head": "E173",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Grande lame rose lumineuse",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "1": {
+   "title": "Ornement lumineux au-dessus",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "2": {
+   "title": "Rayon rose descendant",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "3": {
+   "title": "Boule rouge brève",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "4": {
+   "title": "Nuage rose au sol",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "5": {
+   "title": "Nuage rose qui éclate",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "6": {
+   "title": "Traits orange verticaux",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "7": {
+   "title": "Éclat blanc final",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  }
+ }
+}

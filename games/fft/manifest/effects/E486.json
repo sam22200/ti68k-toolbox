@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E486",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "pillar",
+  "motion": "fall",
+  "element": "holy",
+  "scale": "target",
+  "summary": "Une colonne de lumière blanche descend sur la cible et éclate en lueur vive à sa base.",
+  "family": {
+   "id": "light-beam-strike",
+   "head": "E167",
+   "confidence": 0.75
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

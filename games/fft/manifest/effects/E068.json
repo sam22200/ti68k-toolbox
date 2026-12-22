@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E068",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "creature",
+  "motion": "expand",
+  "element": "earth",
+  "scale": "area",
+  "summary": "Une créature tombe du ciel puis un grand nuage de poussière blanche explose sur la zone.",
+  "family": {
+   "id": "dust-cloud-summon",
+   "head": "E068",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

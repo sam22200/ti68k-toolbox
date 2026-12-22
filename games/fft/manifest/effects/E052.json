@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E052",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "glyph",
+  "motion": "implode",
+  "element": "status",
+  "scale": "target",
+  "summary": "Des étincelles roses convergent en un cœur, puis une lueur bleue descend sur la cible.",
+  "family": {
+   "id": "heart-glyph",
+   "head": "E211",
+   "confidence": 0.55
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

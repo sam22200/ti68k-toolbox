@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E195",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "ring",
+  "motion": "implode",
+  "element": "dark",
+  "scale": "target",
+  "summary": "Un anneau rouge au sol se resserre puis éclate en points rouges qui s'éparpillent.",
+  "family": {
+   "id": "ring-shrink-scatter",
+   "head": "E195",
+   "confidence": 0.95
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

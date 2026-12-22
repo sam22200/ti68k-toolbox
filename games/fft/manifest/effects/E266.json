@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E266",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "fall",
+  "element": "healing",
+  "scale": "target",
+  "summary": "De rares points lumineux tombent en pluie fine sur une colonne étroite.",
+  "family": {
+   "id": "faint-falling-dots",
+   "head": "E327",
+   "confidence": 0.5
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

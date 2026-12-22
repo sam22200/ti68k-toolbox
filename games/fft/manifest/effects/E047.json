@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E047",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "object",
+  "motion": "fall",
+  "element": "fire",
+  "scale": "area",
+  "summary": "Un rocher en flammes tombe en diagonale du ciel et se fragmente à l'impact.",
+  "family": {
+   "id": "falling-meteor",
+   "head": "E047",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

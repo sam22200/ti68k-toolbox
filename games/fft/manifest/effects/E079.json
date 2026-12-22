@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E079",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "creature",
+  "motion": "fall",
+  "element": "ice",
+  "scale": "screen",
+  "summary": "Une créature apparaît, un fond ondulant couvre l'écran puis des éclats de glace tombent.",
+  "family": {
+   "id": "screen-wave-ice-shards",
+   "head": "E079",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

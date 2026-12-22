@@ -98,7 +98,9 @@ goes through `ledger.safe`, so a ledger error never breaks a decision.
 
 - `look.propose` orders Claude's looks by their distance to the prediction
   (`rank_looks`); `look.auto` breaks near-equal scores (within 0.01) the same way
-  (`rank_auto`).
+  (`rank_auto`). Both are cut (user 2026-12-22, « couper ») while `taste_check()` says the
+  distance does not beat chance on the user's own look choices: then the order is left as
+  it is (§ 6).
 - `ledger.propose_map(m)` (`fft-studio ledger propose N`): the look when its prediction is
   medium or high and differs from the look in force (the map's own lighting kept), plus
   each `MAP_KEYS` key at high confidence. It writes them as PROPOSED decisions whose note
@@ -112,6 +114,12 @@ goes through `ledger.safe`, so a ledger error never breaks a decision.
   are; the result goes to the record's `prepared` and to the proposals' notes.
 - When the user approves a ledger proposal, the line says `proposed_by: ledger`. Accepted
   and rejected counts per key are in the report.
+- A whole pack at once: `studio/packprep.py propose II-A` (`current/studio.md`). The
+  predicted look alone left Dorter at C2's default, washed out (1 to 5 % middle greys):
+  `predict_look` drops contrast (43 % agreement) although the user lowered brightness
+  every time they moved it (4 of 4). So the pack look starts from `look.auto`'s scores
+  and the ledger judges each knob it moves: within `TOL` of the median, or the way the
+  user moved it (3 moves to 1 at least).
 
 ## 5. History (backfill, 2026-12-20)
 
@@ -128,3 +136,58 @@ The duel votes of that period have no side in the log. Backfilled contexts are t
 What it shows, matching the fft-studio skill's taste notes: on the 9 validated maps,
 crisp raised on 6 and matter on 5, folds (volumes, fold) lowered on 4 each, contrast
 moved on 7 (5 up). Water tone `light` on still water is high confidence.
+
+## 6. Learning everywhere (P1-M2, 2026-12-22)
+
+The same reading for the persons' looks and the scenes' crops, and the map auto score
+measured against the user's choices. `make studio-test` runs `studio/test_learn.py`.
+
+**A person's look** (`fft-studio ledger sprites [--propose]`):
+- `backfill_sprites()` (run by `fft-studio ledger backfill`) adds the looks the user
+  approved on the 3DS before the ledger heard of them, one `set` line each, with
+  `sprite_context()`: the PS1 idle frame's luminance mean and spread, saturation, dark and
+  light shares, six hue shares.
+- `sprite_taste()` is `taste_of()` (the knob consensus `look_taste` also uses) over those
+  looks. On 2026-12-22, 30 looks: contrast 2 (medium, 80 %), skin 1 (high), light low
+  (33 %: moved 20 times, both ways), every other knob never moved.
+- `predict_sprite(key)`: each knob at the consensus of the 6 approved persons whose idle
+  frame looks most alike (`sprite_likeness`); the knob's confidence is their agreement.
+  The look's confidence is the least sure of the knobs the user ever moves (light,
+  contrast, skin). An unsure knob stays at the shipped look and the note says so.
+- `sprite_check()`: leave-one-out on the approved looks. Contrast is found again 22/30,
+  skin 28/30, light 10/30, the whole look 8/30.
+- `propose_sprites()`: a PROPOSED look for each person without a look the user set, when
+  at least one moved knob is predicted with some confidence (never over an approved look).
+  On 2026-12-22: 83 persons, 14 medium, 69 low. The batch's `from_ledger` gives each the
+  prediction's confidence, so the low ones are doubts, judged one by one.
+
+**A scene's crop** (`fft-studio ledger scenes [--scene S]... [--propose]`):
+- `predict_scene(sid)`: the view another chosen scene on the same map has (medium,
+  high from two agreeing), else the view in force (low); the trim's walls and height
+  ceiling at the consensus of every chosen trim; the frame centred on the actors under that
+  trim (`scenecrop.frame_on`, computed, so always low).
+- `propose_scenes()` writes them as PROPOSED only where a default stands (a user's or a
+  shipped value is never touched).
+- On 2026-12-22 only the chapel (scene 001, shipped) is chosen, so every crop is low
+  confidence: they go to batches as doubts.
+
+**The map auto score** (`fft-studio ledger weights [--adopt]`):
+- `score_pairs()`: each user look choice as a pair (kept, the look it beat): a set, pick,
+  duel or approve against the look in force before it, an undo or a rejected offer against
+  what was rejected.
+- `recalibrate()` scores both looks on view 0 (`look.score_terms`, cached in
+  `x/studio/score_terms.json`; first run ~4 min) and fits the 7 weights by Bradley-Terry,
+  pulled towards `look.SCORE_W0`. It grades the fit leave-one-map-out. Weights are adopted
+  (`manifest/score_weights.json`, which `look.scores` then reads) only when they get at
+  least `margin` more held-out pairs right (2, or a tenth of the pairs).
+- Measured 2026-12-22 on 32 pairs over 12 maps:
+  - 4 pairs the score cannot tell apart: an outline, or a light on another view.
+  - The starting weights rank 16 of the other 28 right: chance.
+  - Fitted weights get 18 right, 17 held out: under the margin, not adopted.
+  - The edges term never discriminates: every look is past its .35 saturation.
+  - The ledger's predicted look is nearer the kept look 2 times and nearer the rejected
+    one 14 times. On tuning steps, the user moves away from the consensus of final looks,
+    so `rank_looks` / `rank_auto` are cut: `taste_check()` turns them back on only once
+    the distance is right on max(2, a tenth) more pairs than it is wrong.
+- Conclusion: the 7 terms do not explain the user's look choices. The auto mode finds
+  candidates; the eye (a duel, a batch) decides.

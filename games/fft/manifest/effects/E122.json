@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E122",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "ball",
+  "motion": "fall",
+  "element": "water",
+  "scale": "target",
+  "summary": "Des bulles d'eau se rassemblent, tombent et éclaboussent au sol.",
+  "family": {
+   "id": "falling-orb-splash",
+   "head": "E122",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

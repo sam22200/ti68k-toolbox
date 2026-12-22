@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E127",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "rise",
+  "element": "fire",
+  "scale": "target",
+  "summary": "Des flammèches bleues bouillonnent au sol puis montent en fumée.",
+  "family": {
+   "id": "rising-particle-column",
+   "head": "E316",
+   "confidence": 0.5
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

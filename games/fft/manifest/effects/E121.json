@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E121",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "scatter",
+  "element": "earth",
+  "scale": "area",
+  "summary": "Quelques étincelles sombres à peine visibles clignotent sur la zone.",
+  "family": {
+   "id": "faint-spark-flicker",
+   "head": "E139",
+   "confidence": 0.45
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

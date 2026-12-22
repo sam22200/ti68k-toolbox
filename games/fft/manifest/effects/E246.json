@@ -1,0 +1,102 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E246",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "ball",
+  "motion": "implode",
+  "element": "neutral",
+  "scale": "area",
+  "summary": "Des éclats convergent en boule claire cerclée, puis un large anneau s'étale au sol.",
+  "family": {
+   "id": "orb-ring-shockwave",
+   "head": "E246",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Rayons verts fins",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "1": {
+   "title": "Rien de visible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "2": {
+   "title": "Éclats bleus et roses",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "3": {
+   "title": "Points bleus, presque rien",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "4": {
+   "title": "Éclat vert bref",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "5": {
+   "title": "Quelques points, invisible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "6": {
+   "title": "Petit point blanc lumineux",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "7": {
+   "title": "Boule blanche cerclée",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "9": {
+   "title": "Boule blanche lumineuse",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "10": {
+   "title": "Petite étincelle blanche",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "11": {
+   "title": "Petit cercle de points cyan",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "12": {
+   "title": "Lueurs dorées éparses",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "mesh": {
+   "title": "Large anneau au sol",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  }
+ }
+}

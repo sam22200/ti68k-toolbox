@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E202",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "creature",
+  "motion": "rise",
+  "element": "dark",
+  "scale": "target",
+  "summary": "Un spectre encapuchonné vert et bleu surgit au-dessus de la cible, flotte puis s'efface.",
+  "family": {
+   "id": "hooded-ghost-rise",
+   "head": "E199",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

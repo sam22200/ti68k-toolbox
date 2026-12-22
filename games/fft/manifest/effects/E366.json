@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E366",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "orbit",
+  "element": "wind",
+  "scale": "target",
+  "summary": "Des feuilles colorées tourbillonnent autour de la cible, puis un nuage et un arc coloré s'envolent.",
+  "family": {
+   "id": "spirit-swirl-cloud",
+   "head": "E369",
+   "confidence": 0.5
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

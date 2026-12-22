@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E022",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "bolt",
+  "motion": "sweep",
+  "element": "lightning",
+  "scale": "screen",
+  "summary": "Un réseau d'éclairs zèbre tout l'écran autour de grosses lueurs blanches.",
+  "family": {
+   "id": "lightning-web-orbs",
+   "head": "E023",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

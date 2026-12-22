@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E130",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "cloud",
+  "motion": "sweep",
+  "element": "ice",
+  "scale": "target",
+  "summary": "Une rafale granuleuse bleue tombe en boule de glace puis en anneaux flous.",
+  "family": {
+   "id": "grainy-haze-swirl",
+   "head": "E124",
+   "confidence": 0.75
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

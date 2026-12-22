@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E483",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "burst",
+  "motion": "expand",
+  "element": "fire",
+  "scale": "area",
+  "summary": "Une grande explosion orangée en étoile s'ouvre avec un trou noir au centre et des débris qui tombent.",
+  "family": {
+   "id": "starburst-explosion",
+   "head": "E483",
+   "confidence": 0.95
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

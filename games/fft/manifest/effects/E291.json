@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E291",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "creature",
+  "motion": "rise",
+  "element": "holy",
+  "scale": "target",
+  "summary": "Une silhouette spectrale blanche apparaît au-dessus de la cible, rayonne puis se dissipe.",
+  "family": {
+   "id": "hooded-ghost-rise",
+   "head": "E199",
+   "confidence": 0.5
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}
