@@ -320,14 +320,22 @@ stays reproducible by `make from-iso` + golden.
     verdict decides them all; its key is the member that already holds a verdict. On the
     animations page, A or X moves to the next animation still to decide. SELECT shows only
     those still to decide: the others are dimmed and skipped, and the header counts them.
-  - S17: Claude's proposal (`propose`) also drops a battle animation's middle images, with
-    the key pose before it as substitute. The key poses are the first, the last and the
-    longest held. An evenly paced animation keeps every image: a turn, a cycle, or
-    Treasure's eight facings.
-    - The rule keeps a pose that is a key pose in any other battle animation, which leaves
-      about twelve images per person: Algus, Ramza and an Écuyer measured 12 each.
+  - S17, widened by P2: Claude's proposal (`propose`) also drops a battle animation's middle
+    images, with the kept image before it as substitute. `posebudget.frame_rule` keeps the
+    first, the last, the longest held and one in two of the others. An evenly paced
+    animation (a turn, a cycle, Treasure's eight facings) gets the same rule, flagged moyenne.
+    - The rule keeps a pose that a kept image of any other battle animation shows.
     - Most of a person's poses are one-image scene gestures (Ramza: 492 of 535), where the
       S16 prefilter is the lever.
+- **P2, sprites by rules (user 2026-12-22)**: `posebudget.py CHAPTER [--json F] [--propose]`
+  keeps about a quarter of the poses only a chapter's scenes play; the room won stays margin.
+  - Score per scene gesture, from the PS1 traces (`x/studio/scenes/S/ps1/cast.json`): time on
+    screen x distance to the nearest native30 pose / LZSA1 bytes. A speaker's unique gesture
+    during their line is always kept; a kept gesture ships its frame-rule images; every other
+    pose becomes its nearest battle pose.
+  - Each proposal carries `confidence` (haute, moyenne, basse) and its reason. Basse:
+    no battle pose to compare, or held 2 s or more and over 64 px from it.
+  - A gesture shorter than the traces' 0.5 s sampling is never seen there: it counts as brief.
   - S2: the look page's Par défaut button (Y) tries the look shipped today (`units.LOOK`);
     A validates it.
   - S7, S6, S8, S9 are new converter knobs (`units.sprite`), each neutral in `units.LOOK`:

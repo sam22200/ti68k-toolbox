@@ -387,13 +387,32 @@ def test_triage_default_middles():
     rows = t.anim_rows(ch, [q['pose'] for q in t.shown(ch)])
     sets = [frozenset(r['poses']) for r in rows if r['kind'][0] == 'C']
     assert len(sets) == len(set(sets)) and any(r.get('alike') for r in rows)
-    # S17: middle images proposed dropped for a key pose of the same animation; an evenly
-    # paced one (Treasure, eight facings) keeps all its images
+    # S17 + P2: middle images proposed dropped for the kept image before them; an evenly
+    # paced one (Treasure, eight facings) gets the rule too, flagged moyenne
     c = ss.character('algus')
     m = ss._middles(c, set())
     treasure = next(a for a in c['anims'] if str(a['key']) == '21')
-    assert m and not {p for p, *_ in m} & {s['pose'] for s in treasure['facings'][0]['steps']}
-    assert all(v == 'dropped' and sub and sub != p for p, v, _, sub in m)
+    assert m and all(v == 'dropped' and sub and sub != p and conf in ('haute', 'moyenne') for p, v, _, sub, conf in m)
+    w = [s['wait'] for s in treasure['facings'][0]['steps']]
+    assert len(set(w)) == 1 and all(conf == ('moyenne' if 'rythme régulier' in note else 'haute')
+                                    for _, _, note, _, conf in m)
+
+
+def test_frame_rule():
+    # P2 (user 2026-12-22): first, last, held, then one in two of the others
+    import posebudget as pb
+    assert pb.frame_rule(list('AB')) == (['A', 'B'], {})
+    kept, sub = pb.frame_rule(list('ABCDEFG'), [1, 1, 1, 9, 1, 1, 1])     # D held
+    assert kept == list('ACDFG') and sub == dict(B='A', E='D')
+    kept, sub = pb.frame_rule(list('ABCDEA'), [2] * 6)                   # a cycle: no held image
+    assert kept == list('ACE') and sub == dict(B='A', D='C')
+    assert pb.even([2] * 6) and not pb.even([1, 2])
+    q = dict(dist=127, t=3.0, near='9')
+    assert pb.replaced(q)[0] == 'basse'
+    assert pb.replaced(dict(q, t=.2, brief=True))[0] == 'haute'
+    assert pb.replaced(dict(q, dist=6))[0] == 'haute'
+    assert pb.replaced(dict(q, t=1.0))[0] == 'moyenne'
+    assert pb.replaced(dict(q, dist=None))[0] == 'basse'
 
 
 
