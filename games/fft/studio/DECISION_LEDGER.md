@@ -112,6 +112,12 @@ goes through `ledger.safe`, so a ledger error never breaks a decision.
   are; the result goes to the record's `prepared` and to the proposals' notes.
 - When the user approves a ledger proposal, the line says `proposed_by: ledger`. Accepted
   and rejected counts per key are in the report.
+- A whole pack at once: `studio/packprep.py propose II-A` (`current/studio.md`). The
+  predicted look alone left Dorter at C2's default, washed out (1 to 5 % middle greys):
+  `predict_look` drops contrast (43 % agreement) although the user lowered brightness
+  every time they moved it (4 of 4). So the pack look starts from `look.auto`'s scores
+  and the ledger judges each knob it moves: within `TOL` of the median, or the way the
+  user moved it (3 moves to 1 at least).
 
 ## 5. History (backfill, 2026-12-20)
 

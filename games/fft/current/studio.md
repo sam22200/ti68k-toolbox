@@ -58,6 +58,13 @@ and the CLI `tools/bin/fft-studio` for Claude. All share `studio/mapstudio.py`, 
   disc, `notes.json` written by Claude, `progress.json` = todo / wip / ripped / approved /
   shipped), traffic light per map (red = does not fit, orange = fits with a risk or
   concession, green).
+- Pack proposals (`studio/packprep.py`, P3 "cartes par lot", 2026-12-22): per combat map
+  of a pack, the look (`look.auto`'s grid, its top 6 scored on all four views, the
+  ledger's taste for the knobs outside the grid), the depth remedy in the extraction
+  order, the kept views and the ledger's effects, each PROPOSED with a `confidence`
+  (high / medium / low) and its reason, which batch approval (`batch.py`) collects;
+  `boards` draws each map's PS1 | TI views. A view with under 30 % of middle greys on
+  its terrain is pale (every view of the approved maps keeps 31 % or more).
 - The TI look as decisions (`studio/look.py`): style, contrast, brightness, per-material
   offsets, colour, matter, under, relight / master view / per-view lighting, crisp,
   seams, features and elements, volumes and fold, outline, rim. Computed identically by
