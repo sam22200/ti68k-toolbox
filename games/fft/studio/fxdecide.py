@@ -74,8 +74,9 @@ def _ledger(eid, act, chosen, prev, note):
                        proposed_by=(prev or {}).get('by') if act == 'approve' else 'user', words=note)
 
 
-def decide(eid, value, by='user', variant=None, share_with=None, note=None):
-    """A verdict: the user's is approved at once, anyone else's is a proposal."""
+def decide(eid, value, by='user', variant=None, share_with=None, note=None, confidence=None):
+    """A verdict: the user's is approved at once, anyone else's is a proposal (with the
+    proposer's `confidence`, high|medium|low, which the batch approval reads)."""
     if value not in VERDICTS:
         raise ValueError('verdict %r: one of %s' % (value, ', '.join(VERDICTS)))
     if value == 'share' and not share_with:
@@ -91,6 +92,8 @@ def decide(eid, value, by='user', variant=None, share_with=None, note=None):
         v['variant'] = variant
     if share_with:
         v['share_with'] = share_with
+    if confidence and by != 'user':
+        v['confidence'] = confidence
     rec['verdict'] = v
     save(rec)
     if by == 'user':

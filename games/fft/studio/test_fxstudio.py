@@ -663,6 +663,79 @@ def test_ai_look():
     assert A.console_line('E903') == ''
 
 
+def test_family_verdicts():
+    """Verdicts by family (fxfamily): nothing is proposed before the user judges the head;
+    then every member inherits it as Claude's proposal with its confidence, except the
+    members the user judged and the families without a look; a second pass changes nothing."""
+    import fxai as A
+    import fxdecide as D
+    import fxfamily as M
+    _sandbox()
+    one = lambda i, fam, head, conf: dict(id=i, shape='burst', motion='expand', element='fire', scale='target',
+                                          summary='Une boule de feu.', family=dict(id=fam, head=head, confidence=conf))
+    A.apply([one('E910', 'fire', 'E910', .9), one('E911', 'fire', 'E910', .9), one('E912', 'fire', 'E910', .9),
+             one('E913', 'fire', 'E910', .9), one('E920', 'nothing-visible', 'E920', .3), one('E921', 'nothing-visible', 'E920', .3)])
+    shapes = {('E911', 'E910'): .95, ('E912', 'E910'): .7, ('E913', 'E910'): .4}
+    assert M.propose(M.plan(shapes=shapes), log=lambda *a: None) == []
+    D.decide('E913', 'drop')
+    D.decide('E910', 'keep')
+    D.decide('E920', 'drop')
+    rows = M.plan(shapes=shapes)
+    made = M.propose(rows, log=lambda *a: None)
+    assert made == [('E911', 'share', 'E910', 'high'), ('E912', 'share', 'E910', 'medium')], made
+    v = D.load('E911')['verdict']
+    assert (v['state'], v['by'], v['confidence']) == ('proposed', 'claude', 'high'), v
+    assert D.load('E913')['verdict']['value'] == 'drop' and D.load('E921')['verdict'] is None
+    assert M.propose(M.plan(shapes=shapes), log=lambda *a: None) == []
+    t = M.tally(rows)
+    assert (t['heads'], t['inheriting'], t['excepted']) == (1, 2, 3), t
+    assert M.inherited(dict(value='share', share_with='E002'), 'E910') == ('share', 'E002')
+    assert M.inherited(dict(value='drop'), 'E910') == ('drop', None)
+
+
+def test_colour_blind_likeness():
+    """fxshape: the same art recoloured (bright green, dim pink) scores 1, another shape
+    does not; the colour-weighted features had them apart."""
+    import tempfile
+    import numpy as np
+    from PIL import Image
+    import fxshape as S
+    old = F.OUT
+    F.OUT = Path(tempfile.mkdtemp(prefix='fxshape-'))
+    try:
+        def film(key, colour, shape):
+            d = F.OUT / key / 'decoded'
+            d.mkdir(parents=True)
+            for t in range(10):
+                a = np.zeros((40, 40, 3), np.uint8)
+                if shape == 'grow':
+                    a[20 - t:20 + t + 1, 20 - t:20 + t + 1] = colour
+                else:
+                    a[2:6, 4 * t:4 * t + 4] = colour
+                Image.fromarray(a).save(d / ('f%03d.png' % t))
+        film('E930', (40, 255, 40), 'grow')
+        film('E931', (110, 20, 90), 'grow')
+        film('E932', (40, 255, 40), 'slide')
+        same, parts = S.score(S.seq('E930'), S.seq('E931'))
+        assert same >= 0.99 and parts['shape'] >= 0.99, (same, parts)
+        assert S.score(S.seq('E930'), S.seq('E932'))[0] < 0.6
+        keys, tot = S.matrix(['E930', 'E931', 'E932', 'E933'])
+        assert keys == ['E930', 'E931', 'E932'] and abs(tot[0, 1] - same) < 1e-3, (keys, tot)
+        import fxdecide as D
+        _sandbox()
+        pairs = [dict(a='E930', b='E931', score=.99), dict(a='E931', b='E934', score=.96), dict(a='E940', b='E941', score=.98)]
+        gs = S.groups(pairs, planned={'E931'})
+        assert gs[0]['rep'] == 'E931' and [m['id'] for m in gs[0]['members']] == ['E930', 'E934'], gs
+        assert gs[1]['rep'] == 'E940' and gs[1]['far'] == [], gs
+        D.decide('E934', 'keep')
+        made = S.propose(gs, planned={'E931'}, log=lambda *a: None)
+        assert made == [('E930', 'E931', .99)], made           # E934: the user's word; E940: no bank
+        v = D.load('E930')['verdict']
+        assert (v['value'], v['share_with'], v['state'], v['confidence']) == ('share', 'E931', 'proposed', 'high'), v
+    finally:
+        F.OUT = old
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):
