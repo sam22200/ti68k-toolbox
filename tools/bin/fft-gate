@@ -24,6 +24,10 @@ merged (main's sha), red (log, failed steps), conflict, refused, cancelled.
 
     fft-gate submit BRANCH --card HASH [--full]   queue a pushed branch (its card must exist,
                                                   not stamped "à revoir"); starts the keeper
+    fft-gate submit BRANCH --records              a records snapshot (`fft-studio snapshot`):
+                                                  Studio records only, no card (the user's
+                                                  standing OK); gated in a batch of its own,
+                                                  red if golden.json moves
     fft-gate status [BRANCH] [--wait]             the queue, the keeper, the last night; one
                                                   branch (--wait: until it is merged or red;
                                                   exit 0 merged, 1 otherwise)
@@ -36,12 +40,22 @@ merged (main's sha), red (log, failed steps), conflict, refused, cancelled.
                                                   main in an empty worktree (~25 min)
     fft-gate install-nightly [--at 03:15]         the systemd user timer that runs it
 
+    fft-gate snapshot [--dry-run]                 the 8091 server's live Studio records
+                                                  (manifest/maps, scenes, sprites, effects,
+                                                  ledger.jsonl) copied onto main by a branch
+                                                  records/YYYYMMDD-HHMM, submitted --records;
+                                                  nothing when nothing changed
+    fft-gate install-snapshot [--every 30]        the systemd user timer that runs it
+    fft-gate server-tree-update                   the server's tree to origin/main, its live
+                                                  records kept (8091 stopped first)
+
 A red night writes ~/workspace/.fft-gate/ALERT (shown by every `fft-gate status`) with the
 commits since the last green night; nightly/latest.json holds the run.
 """
 import argparse
 import datetime
 import fcntl
+import hashlib
 import json
 import os
 import re
@@ -209,11 +223,19 @@ def submit(a):
     if not r:
         sys.exit('fft-gate: %s is not on origin: git push -u origin %s first' % (a.branch, a.branch))
     sha = r.split()[0]
-    why = card_ok(a.card)
+    records = getattr(a, 'records', False)
+    if records:                      # the standing OK covers Studio records only, golden unchanged
+        git('fetch', '--quiet', 'origin', 'main', 'refs/heads/%s:refs/remotes/origin/%s' % (a.branch, a.branch),
+            cwd=HERE)
+        base = git('merge-base', 'origin/main', sha, cwd=HERE)
+        bad = gate_classify.records_only(gate_classify.changed(base, sha, cwd=HERE))
+        why = 'not a records snapshot (%s): submit it with --card' % ', '.join(bad[:4]) if bad else None
+    else:
+        why = card_ok(a.card)
     if why:
         status(a.branch, state='refused', reason=why, sha=sha)
         sys.exit(1)
-    e = {'branch': a.branch, 'sha': sha, 'card': a.card, 'full': a.full, 'at': now(),
+    e = {'branch': a.branch, 'sha': sha, 'card': a.card, 'records': records, 'full': a.full, 'at': now(),
          'by': os.environ.get('CLAUDE_SESSION_ID') or os.environ.get('USER')}
     write(QUEUE / (slug(a.branch) + '.json'), e)
     status(a.branch, state='queued', sha=sha, card=a.card, reason=None, log=None, main=None)
@@ -282,6 +304,22 @@ def build(base, entries):
     return ok, heads
 
 
+def next_batch(entries):
+    """The entries the next batch takes: records snapshots are gated apart from card branches
+    (a snapshot's golden must not move, and a card branch's golden move must not be laid on
+    it); the queue's head decides which kind goes first."""
+    return [e for e in entries if bool(e.get('records')) == bool(entries[0].get('records'))] if entries else []
+
+
+def snapshot_moved(entries, res):
+    """A records batch whose gate moved golden.json: why it is red (None otherwise). The
+    standing OK covers records that leave the game as it is; the rest ships with a card."""
+    moved = (res.get('golden') or {}).get('moved') or []
+    if entries and all(e.get('records') for e in entries) and moved:
+        return 'golden.json moved (%s): these records change the game, ship them with a card' % ', '.join(moved[:4])
+    return None
+
+
 def gate(base, entries, tag, cmd=None):
     """`make ship-gate` on the tree as it is (or CMD); a green run's golden.json is committed
     on top. Returns the gate's result.json, plus its log and the head that passed."""
@@ -297,6 +335,11 @@ def gate(base, entries, tag, cmd=None):
     if res.get('head') != git('rev-parse', 'HEAD'):
         res = {'red': ['the gate wrote no result (see the log)']}
     res.update(rc=rc, log=str(log), wall=round(time.time() - t0), green=rc == 0 and res.get('green', False))
+    why = snapshot_moved(entries, res)
+    if why:
+        git('checkout', '--', 'games/fft/manifest/golden.json')     # a snapshot never re-records it
+        res['green'] = False
+        res['red'] = (res.get('red') or []) + [why]
     if res['green'] and git('status', '--porcelain', '--', 'games/fft/manifest/golden.json'):
         git('commit', '--quiet', '-m', 'chore(fft): golden.json after %s\n\nFiles the gate rebuilt and re-recorded: '
             '%s\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'
@@ -413,7 +456,7 @@ def keeper(a):
     install_stable()                                         # main's own tools for the next start
     print('fft-gate: keeper up, %s' % now(), flush=True)
     while True:
-        entries = queued()
+        entries = next_batch(queued())
         if not entries:
             break
         gl = Lock(GATE_LOCK)                                 # a manual ship-gate serializes with us
@@ -533,14 +576,226 @@ def install_nightly(a):
     subprocess.run(['systemctl', '--user', 'list-timers', 'fft-gate-nightly.timer', '--no-pager'])
 
 
+# ---------------------------------------------------------------- records snapshots
+
+# The Studio server (8091) runs from its own tree and writes the user's live records there,
+# untracked or modified: 51 scene records were lost on 2026-12-19. A snapshot copies them onto
+# main every 30 min (the user's choice, 2026-12-22), from a tree of its own (SNAP_TREE), never
+# writing into the server's. One writer: the server; main takes its records only from here.
+SERVER_TREE = Path(os.environ.get('FFT_STUDIO_SERVER_TREE', MAIN / '.claude/worktrees/fft-studio-server'))
+SNAP_TREE = HOME / 'records'
+SNAP = HOME / 'snapshot'                        # last.json, log.jsonl, the lock
+SETTLE = 10                                     # seconds: a record written since may be half written
+LEDGER = 'games/fft/manifest/ledger.jsonl'
+
+
+def snapshot_files(server):
+    """The server tree's live records: {repo path: bytes}, plus {path: why} for those left
+    out (invalid JSON, a scene staged 'face': it changes ffgd/ffflow, so it ships with a
+    card) and the paths still being written."""
+    out, refused, busy = {}, {}, []
+    t = time.time()
+    for sub in ('maps', 'scenes', 'sprites', 'effects'):
+        for f in sorted((server / 'games/fft/manifest' / sub).glob('*.json')):
+            rel = str(f.relative_to(server))
+            if not any(gate_classify.CONTENT[k].search(rel) for k in gate_classify.RECORDS):
+                continue
+            if t - f.stat().st_mtime < SETTLE:
+                busy.append(rel)
+                continue
+            data = f.read_bytes()
+            try:
+                rec = json.loads(data)
+            except ValueError as e:
+                refused[rel] = 'invalid JSON: %s' % e
+                continue
+            st = ((rec.get('decisions') or {}).get('staging') or {}) if isinstance(rec, dict) else {}
+            if sub == 'scenes' and st.get('value') == 'face':
+                refused[rel] = "staging 'face' changes the game (ffgd, ffflow): ship it with a card"
+                continue
+            out[rel] = data
+    f = server / LEDGER
+    if f.exists():
+        if t - f.stat().st_mtime < SETTLE:
+            busy.append(LEDGER)
+        else:
+            out[LEDGER] = f.read_bytes()
+    return out, refused, busy
+
+
+def ledger_union(main, live):
+    """The ledger is append-only and merged by union (.gitattributes): main's lines, then the
+    server's that main lacks, in their order. Never drops a line main holds."""
+    have = set(main.splitlines())
+    new = [ln for ln in live.splitlines() if ln.strip() and ln not in have]
+    if not new:
+        return main
+    return main + (b'' if not main or main.endswith(b'\n') else b'\n') + b'\n'.join(new) + b'\n'
+
+
+GROUPS = (('scenes', ('scenes',)), ('maps', ('maps', 'catalogue')), ('sprites', ('sprites',)),
+          ('effects', ('effects',)), ('ledger', ('ledger',)))
+
+
+def group_of(path):
+    """The snapshot branch a record goes on: one per kind, so a kind that turns the gate red
+    (a sprite verdict that moves golden) does not hold the others back (the keeper's bisection
+    lands the rest of the batch)."""
+    return next(g for g, kinds in GROUPS if any(gate_classify.CONTENT[k].search(path) for k in kinds))
+
+
+def snapshot(a):
+    lk = Lock(SNAP / 'lock', block=False)
+    if not lk.held:
+        sys.exit('fft-gate: a snapshot is already running')
+    last = read(SNAP / 'last.json') or {}               # per group: branch, digest, at
+    files, refused, busy = snapshot_files(SERVER_TREE)
+    if busy:
+        print('fft-gate: records being written (%s): next run' % ', '.join(busy[:3]))
+        return
+    if not (SNAP_TREE / '.git').exists():
+        git('fetch', '--quiet', 'origin', cwd=MAIN)
+        git('worktree', 'add', '--detach', '--quiet', str(SNAP_TREE), 'origin/main', cwd=MAIN)
+    sg = lambda *x, **k: git(*x, cwd=SNAP_TREE, **k)          # noqa: E731
+
+    def reset():
+        sg('checkout', '--quiet', '--detach', '-f', 'origin/main')
+        sg('clean', '-fdq', '--', 'games/fft/manifest')
+    sg('fetch', '--quiet', '--prune', 'origin')
+    stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M')
+    log = {'at': now(), 'main': sg('rev-parse', 'origin/main'), 'refused': refused, 'groups': {}}
+    for group, _ in GROUPS:
+        mine = {p: d for p, d in files.items() if group_of(p) == group}
+        prev = last.get(group) or {}
+        st = read(STATUS / (slug(prev['branch']) + '.json')) or {} if prev.get('branch') else {}
+        if st.get('state') in ('queued', 'running'):
+            print('fft-gate: %s: %s still in the queue (%s): next run' % (group, prev['branch'], st['state']))
+            continue
+        reset()
+        for rel, data in mine.items():
+            dst = SNAP_TREE / rel
+            if rel == LEDGER:
+                data = ledger_union(dst.read_bytes() if dst.exists() else b'', data)
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            if not dst.exists() or dst.read_bytes() != data:
+                dst.write_bytes(data)
+        changed = sorted(set(sg('diff', '--name-only', 'HEAD', '--', 'games/fft/manifest').split() +
+                             sg('ls-files', '--others', '--exclude-standard', '--', 'games/fft/manifest').split()))
+        bad = gate_classify.records_only(changed)
+        if bad:                              # never: snapshot_files only copies records
+            reset()
+            sys.exit('fft-gate: snapshot would change %s' % ', '.join(bad[:4]))
+        digest = hashlib.sha256(b''.join(c.encode() + (SNAP_TREE / c).read_bytes() for c in changed)).hexdigest()
+        if not changed:
+            continue
+        if st.get('state') in ('red', 'refused') and prev.get('digest') == digest:
+            print('fft-gate: %s: the same records as the %s snapshot %s, not submitted again: %s'
+                  % (group, st['state'], prev['branch'], st.get('reason')))
+            log['groups'][group] = {'skipped': prev['branch'], 'files': len(changed)}
+            continue
+        branch = 'records/%s-%s' % (stamp, group)
+        print('fft-gate: snapshot %s: %d records' % (branch, len(changed)))
+        log['groups'][group] = {'branch': branch, 'files': len(changed)}
+        if a.dry_run:
+            for c in changed:
+                print('  ' + c)
+            continue
+        left = sorted(p for p in refused if group_of(p) == group)
+        sg('switch', '--quiet', '-c', branch)
+        sg('add', '--', *changed)
+        sg('-c', 'user.email=coz.samuel@gmail.com', '-c', 'user.name=samuel.coz', 'commit', '--quiet', '-m',
+           'chore(fft): Studio %s records snapshot %s\n\n- %d records from the 8091 server\'s tree (`fft-gate '
+           'snapshot`)%s\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'
+           % (group, stamp, len(changed), ''.join('\n- left out: %s (%s)' % (p, refused[p]) for p in left)))
+        sg('push', '--quiet', 'origin', branch)
+        reset()
+        sg('branch', '-D', branch, check=False)
+        last[group] = {'branch': branch, 'digest': digest, 'at': now()}
+        write(SNAP / 'last.json', last)
+        submit(type('A', (), {'branch': branch, 'card': None, 'records': True, 'full': False})())
+    reset()
+    if refused:
+        print('fft-gate: left out (ship with a card or fix): %s' % '; '.join('%s: %s' % x for x in sorted(refused.items())))
+    if not log['groups']:
+        print('fft-gate: no record changed since main')
+    if not a.dry_run:
+        with open(SNAP / 'log.jsonl', 'a') as f:
+            f.write(json.dumps(log) + '\n')
+
+
+def server_tree_update(a):
+    """The server's tree moved to origin/main without losing a live record: refused while
+    8091 listens; the records are set aside (kept in ~/workspace/.fft-gate/aside/DATE), the
+    tree checked out (-f: its modified records are in the copy), the records copied back over
+    main's (live wins; the ledger as a union). Holds the snapshot lock meanwhile."""
+    import socket
+    with socket.socket() as so:
+        so.settimeout(1)
+        if so.connect_ex(('127.0.0.1', a.port)) == 0:
+            sys.exit('fft-gate: the Studio server listens on %d: stop it first' % a.port)
+    lk = Lock(SNAP / 'lock')
+    man = SERVER_TREE / 'games/fft/manifest'
+    aside = HOME / 'aside' / datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
+    keep = [p for p in ('maps', 'scenes', 'sprites', 'effects', 'ledger.jsonl') if (man / p).exists()]
+    aside.mkdir(parents=True)
+    for p in keep:
+        (shutil.copytree if (man / p).is_dir() else shutil.copy2)(man / p, aside / p)
+    st = lambda: git('status', '--porcelain', '--', 'games/fft/manifest', cwd=SERVER_TREE)   # noqa: E731
+    before = len(st().splitlines())
+    git('fetch', '--quiet', 'origin', cwd=SERVER_TREE)
+    old = git('rev-parse', 'HEAD', cwd=SERVER_TREE)
+    git('checkout', '--quiet', '-f', '--detach', 'origin/main', cwd=SERVER_TREE)
+    n = 0
+    for p in keep:
+        for f in ([aside / p] if (aside / p).is_file() else sorted((aside / p).rglob('*'))):
+            if not f.is_file():
+                continue
+            dst = man / f.relative_to(aside)
+            data = f.read_bytes()
+            if str(dst.relative_to(SERVER_TREE)) == LEDGER:
+                data = ledger_union(dst.read_bytes() if dst.exists() else b'', data)
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            if not dst.exists() or dst.read_bytes() != data:
+                dst.write_bytes(data)
+                n += 1
+    lk.release()
+    print('fft-gate: server tree %s -> %s; %d live records copied back over main (%d differed before, %d now); '
+          'the copy stays in %s' % (old[:10], git('rev-parse', 'HEAD', cwd=SERVER_TREE)[:10], n, before,
+                                     len(st().splitlines()), aside))
+
+
+def install_snapshot(a):
+    units = Path.home() / '.config/systemd/user'
+    units.mkdir(parents=True, exist_ok=True)
+    exe = install_stable()
+    (units / 'fft-records-snapshot.service').write_text(
+        '[Unit]\nDescription=FFT Studio records snapshot (fft-gate snapshot)\n\n'
+        '[Service]\nType=oneshot\nMemoryMax=2G\nNice=10\nWorkingDirectory=%s\n'
+        'Environment=PATH=/usr/local/bin:/usr/bin:/bin\nExecStart=/usr/bin/python3 %s snapshot\n' % (HOME, exe))
+    (units / 'fft-records-snapshot.timer').write_text(
+        '[Unit]\nDescription=FFT Studio records snapshot every %d min\n\n[Timer]\nOnCalendar=*:0/%d\n'
+        'Persistent=false\n\n[Install]\nWantedBy=timers.target\n' % (a.every, a.every))
+    subprocess.run(['systemctl', '--user', 'daemon-reload'], check=True)
+    subprocess.run(['systemctl', '--user', 'enable', '--now', 'fft-records-snapshot.timer'], check=True)
+    subprocess.run(['systemctl', '--user', 'list-timers', 'fft-records-snapshot.timer', '--no-pager'])
+
+
 def main():
     ap = argparse.ArgumentParser(prog='fft-gate', description=__doc__.split('\n')[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
     p = sub.add_parser('submit')
     p.add_argument('branch')
-    p.add_argument('--card', required=True, help="the branch's ti-card (commit hash), reviewed by the person")
+    k = p.add_mutually_exclusive_group(required=True)
+    k.add_argument('--card', help="the branch's ti-card (commit hash), reviewed by the person")
+    k.add_argument('--records', action='store_true', help='a records snapshot: Studio records only, no card')
     p.add_argument('--full', action='store_true', help='force the full gate for the batch it joins')
+    p = sub.add_parser('snapshot')
+    p.add_argument('--dry-run', action='store_true', help='list what would be committed, commit nothing')
+    p = sub.add_parser('server-tree-update')
+    p.add_argument('--port', type=int, default=8091)
+    p = sub.add_parser('install-snapshot')
+    p.add_argument('--every', type=int, default=30, help='minutes between snapshots')
     p = sub.add_parser('status')
     p.add_argument('branch', nargs='?')
     p.add_argument('--wait', action='store_true')
@@ -559,7 +814,9 @@ def main():
     for d in (QUEUE, STATUS, LOGS, NIGHT):
         d.mkdir(parents=True, exist_ok=True)
     return {'submit': submit, 'status': show, 'cancel': cancel, 'keeper': keeper, 'replay': replay,
-            'nightly': nightly, 'install-nightly': install_nightly}[a.cmd](a)
+            'nightly': nightly, 'install-nightly': install_nightly, 'snapshot': snapshot,
+            'server-tree-update': server_tree_update,
+            'install-snapshot': install_snapshot}[a.cmd](a)
 
 
 if __name__ == '__main__':
