@@ -286,7 +286,7 @@ def preview(sid, trim, frame, outline=None, sel=None):
             'murs %d g / %d d, hauteur %d' % (t['walls'][0], t['walls'][1], t['hmax']) if t else 'pas de coupe',
             mz['frame']['x'], mz['frame']['y']))
     info.append(scenecam.words(scenecam.summary(cam)))
-    order = sorted(objs, key=lambda o: ('PSL'.index(o['name'][0]), int(o['name'][1:])))
+    order = sorted(objs, key=lambda o: ('PSCVDTML'.index(o['name'][0]), int(o['name'][1:])))
     shown = [dict(key=o['key'], name=o['name'], style=outline['objects'].get(o['key']),
                   at=(o['at'][0] - x, o['at'][1] - y) if o.get('at') else None) for o in order]
     return dict(ps1=im, ti=win, info=info, objects=shown, outline=outline)

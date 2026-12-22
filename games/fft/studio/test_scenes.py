@@ -148,6 +148,21 @@ assert (drawn('inverse')[ring] == 0).all() and (drawn('soft')[ring] == 1).all(),
 assert (sp_.outline(np.zeros((6, 6), np.uint8), lab, objs, dict(objects={'2.2': 'inverse'}))[ring] == 3).all()
 assert ((drawn('dotted') == 0) == (ring & ~(np.add.outer(np.arange(6), np.arange(6)) & 1).astype(bool))).all()
 assert set(zip(*np.nonzero(drawn('under') == 0))) == {(4, 2), (4, 3)}, 'under: the row below only'
+# carpets, found by colour tile by tile: a 2 x 2 blue rug on a brown floor is one; a
+# patch at the map's edge or a one-tile strip is not
+def tile(x, z, pal_):                      # a floor tile, as the shipped polygons are: two triangles
+    v = np.array([[x, 0, z], [x + 1, 0, z], [x, 0, z + 1], [x + 1, 0, z + 1]], float) * [28, 1, 28]
+    uv = [(0, 0), (4, 0), (0, 4)]
+    return [(v[[0, 1, 2]], uv, pal_, 0), (v[[1, 3, 2]], uv, pal_, 0)]
+pals = np.zeros((16, 16), np.uint16)
+pals[1, 1], pals[7, 1], pals[8, 1] = 8 | 4 << 5 | 2 << 10, 2 | 2 << 5 | 20 << 10, 20 | 20 << 5 | 20 << 10
+texs = np.ones((1024, 256), np.uint8)
+fl = [t for z in range(6) for x in range(6)
+      for t in tile(x, z, 7 if 2 <= x < 4 and 2 <= z < 4 else 8 if x < 2 and z < 1 or x == 5 and 1 <= z < 4 else 1)]
+rugs = sp_.carpets(fl, texs, pals, (), [0] * 36, 6, 6)
+assert [(r['key'], r['tiles'], r['level']) for r in rugs] == [('t2.2', 4, 6)], rugs
+assert len(rugs[0]['polys']) == 8
+assert sp_.LETTERS[6] == 'T' and sp_.LETTERS[7] == 'C' and sp_.PROPOSED[7] == 'white' and sp_.LETTERS[5] == 'D' and sp_.LETTERS[3] == 'V'
 assert set(zip(*np.nonzero(drawn('right') == 0))) == {(2, 4), (3, 4)}, 'right: the column right of it only'
 assert sc._valid('outline', dict(objects={'2.2': 'white', '5.0': None, '1.1': 'dotted'})) == dict(
     objects={'1.1': 'dotted', '2.2': 'white'}), 'none dropped, sorted'
