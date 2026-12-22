@@ -54,8 +54,8 @@ Settings' "Effects shown" row and list), 4e10bc4e fixed (an area action played i
 "Miss" over a KO body in its footprint: the body is still prepared as the source does, but
 never presented, `W->area_impact.dead`); **2 open** (Ramza's Guts without Yell, the attack
 camera). Session JGT (2026-12-19): Stop, Petrify and Defend hold a still frame: the idle one
-standing straight for Stop and Petrify, the source's DEFEND for Defend since 2026-12-20 (`still-pose-test`); [MODE] in auto-battle asks at the next automated turn
-(`auto-battle-test`); the Turn order page stays whole on every [down] and the browse plate
+standing straight for Stop and Petrify, the source's DEFEND for Defend since 2026-12-20 (`still-pose-test`); [MODE] in auto-battle only stops it and a held
+[2nd] speeds it up without stopping it (`auto-battle-test`); the Turn order page stays whole on every [down] and the browse plate
 shows the cursor's unit (`order-browse-test`); the up arrows point up; held arrows repeat in
 management (`manage-test`); reeds and the cloud shadow belong to the map
 (`surface-fx-test`). Not bugs: Throw Stone over a wall (the original's direct trajectory

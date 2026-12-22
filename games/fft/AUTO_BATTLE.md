@@ -7,11 +7,11 @@ The turn menu now has a fifth entry, **Auto-battle**:
 - **All allies**: delegate every player-controlled unit, including KO units if revived.
 
 ENTER/2nd confirms; Shift/ESC closes the selector without changing the policy.
-During AI turns, Shift/ESC cancels all player-unit automation. Enemies/guests continue
-their turns. [MODE] (the 3DS's Select) instead lets the automation run on and
-opens this selector at the next automated unit's turn: Manual stops it, This unit or All
-allies keeps it (3DS report 1ceac30c, 2026-12-19; the flag `auto_ask` uses State's padding
-byte before `auto_units`, so State keeps its size). An automated player returns to the ordinary menu; a committed walk,
+During AI turns, [MODE] (the 3DS's Select) cancels all player-unit automation and does
+nothing else: no Settings, no help (the user, 2026-12-21; it replaced 1ceac30c's "ask at
+the next automated turn", whose `auto_ask` byte is State padding again). Shift/ESC cancel
+it too. Enemies/guests continue their turns. Out of the automation [MODE] keeps its usual
+roles (help on a menu entry, Settings). An automated player returns to the ordinary menu; a committed walk,
 attack or pickup finishes first, retaining movement, item use, damage and rewards
 exactly once. New battles reset to manual. CATALOG keeps its view settings.
 
@@ -27,7 +27,10 @@ The TI adaptation exposes the existing measured general-purpose AI: legal moveme
 attacks, usable abilities, healing/revival/retreat choices, waiting and facing. It does
 **not** implement the four original specialized orders or their target selectors.
 Teams, inventory limits, CT, one Move/Act, damage and EXP/JP remain unchanged. Held
-2nd/ENTER retains existing budgeted acceleration. Auto-battle itself changes neither
+2nd/ENTER speeds up every turn nobody plays by hand (enemies, guests, automated allies) with
+the existing budgeted acceleration, and never cancels the automation (`auto-battle-test`:
+18 turns instead of 10 in 1500 frames; 3,400 frames instead of 5,100 for a Gariland round
+on ti3ds-pc). Auto-battle itself changes neither
 animation speed nor the restriction of gameplay to the tactical ISO view.
 
 ## Implementation and memory
