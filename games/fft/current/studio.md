@@ -69,8 +69,11 @@ and the CLI `tools/bin/fft-studio` for Claude. All share `studio/mapstudio.py`, 
   shipped), traffic light per map (red = does not fit, orange = fits with a risk or
   concession, green).
 - Pack proposals (`studio/packprep.py`, P3 "cartes par lot", 2026-12-22): per combat map
-  of a pack, the look (`look.auto`'s grid, its top 6 scored on all four views, the
-  ledger's taste for the knobs outside the grid), the depth remedy in the extraction
+  of a pack, the look (`look.calibrate`: the user's recipe fitted to the greys of their
+  approved looks, thresholds with or without the underside, whichever fits, a lighting
+  per view for one tone;
+  the ledger's taste for the knobs outside its search; skill `fft-studio`
+  `references/look-knobs.md`), the depth remedy in the extraction
   order, the kept views and the ledger's effects, each PROPOSED with a `confidence`
   (high / medium / low) and its reason, which batch approval (`batch.py`) collects;
   `boards` draws each map's PS1 | TI views. A view with under 30 % of middle greys on
@@ -166,6 +169,7 @@ STUDIO_PLAN section 9. Pack boundaries: eight main packs (decided 2026-11-24).
 | Livrer on 077 (Lenalia), then unship | 83 s, chapter +45.7 KB, 12 units, ~23 fps; unship restored spec and golden exactly | 2026-12-11 |
 | `catalog --build` / `--thumbs` | 2 s / ~40 s, 3.7 MB (local) | 2026-12-09 |
 | `lightings` / auto `look.grid` | ~13 s cold / 81 variants in 0.8 s warm | 2026-12-10 |
+| `lightings` ranked by the fit to the user's greys (21 candidates) | 41 s cold / 3.4 s warm, Orbonne, load ~120 | 2026-12-22 |
 | scene script share of a scene frame | ~2 % (update 4,300-5,000 cycles, render 196k-240k) | SCENE_FORMAT_AUDIT, 2026-12-04 |
 
 More per-feature numbers (look knobs, effects prices, payloads): the skill's references and
