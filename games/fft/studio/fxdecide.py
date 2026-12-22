@@ -24,6 +24,7 @@ import sys
 import time
 from pathlib import Path
 
+import core
 import fxstudio as F
 
 SCHEMA = 'FFT_EFFECT_1'
@@ -113,6 +114,18 @@ def approve(eid, by='user'):
     return v
 
 
+def reject(eid, by='user'):
+    """The user turns down Claude's proposal: no verdict again (the batch's reject)."""
+    rec = load(eid)
+    v = rec['verdict']
+    if not v or v['state'] != 'proposed':
+        raise ValueError('%s : aucune proposition à refuser' % eid)
+    rec['verdict'] = None
+    save(rec)
+    _ledger(eid, 'reject', None, v, None)
+    return None
+
+
 def annotate(eid, text, by='user', extra=None):
     """A note; `extra` is the shared Studio reporter's dict (kind, side, x, y, region,
     context: studio/reports.py), kept as it is."""
@@ -178,7 +191,11 @@ def _filmed_with(eid, h):
     """A variant of eid already filmed with these settings (its dir), or None."""
     for root in (F.film_dir(eid) / 'variants', F.film_dir(eid) / 'combos'):   # combos: fxlayers.combos
         for mp in sorted(root.glob('*/meta.json')) if root.exists() else ():
-            if json.loads(mp.read_text()).get('hash') == h and (mp.parent / 'ti.fxa').exists():
+            try:
+                m = json.loads(mp.read_text())
+            except ValueError:                           # another variant being filmed this instant
+                continue
+            if m.get('hash') == h and (mp.parent / 'ti.fxa').exists():
                 return mp.parent
     return None
 
@@ -247,7 +264,7 @@ def film_variant(eid, name, rows=None, log=print):
     ticks, images = meta['ticks'], meta['images']
     meta.update(name=name, pool=v['pool'], hash=h, ti_frames=len(ti), ti_s=round(len(ti) / F.TI_FPS, 2),
                 fps_ti=round(30.0 * images / ticks, 1) if ticks else 0)
-    (d / 'meta.json').write_text(json.dumps(meta, indent=1))
+    core.write_json(d / 'meta.json', meta)              # atomic: the other workers read it (_filmed_with)
     if ti:
         (d / 'ti.fxa').write_bytes(fxtiles.encode([F.ti_levels(im) for im in ti], 33, at=(28, 21)))
 

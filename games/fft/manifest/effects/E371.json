@@ -1,0 +1,42 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E371",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "burst",
+  "motion": "expand",
+  "element": "fire",
+  "scale": "area",
+  "summary": "Des boules de feu éclatent dans un anneau au sol puis retombent en braises éparses.",
+  "family": {
+   "id": "small-burst-sparks",
+   "head": "E017",
+   "confidence": 0.5
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "1": {
+   "title": "Boules de feu qui éclatent",
+   "by": "claude",
+   "at": "2026-12-21T10:42:57",
+   "core": true
+  },
+  "2": {
+   "title": "Boule de feu puis braises",
+   "by": "claude",
+   "at": "2026-12-21T10:42:57",
+   "core": true
+  },
+  "mesh": {
+   "title": "Anneau de feu au sol",
+   "by": "claude",
+   "at": "2026-12-21T10:42:57",
+   "core": false
+  }
+ }
+}

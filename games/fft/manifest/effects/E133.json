@@ -10,5 +10,82 @@
   "share_with": "E031"
  },
  "variants": {},
- "notes": []
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "rise",
+  "element": "fire",
+  "scale": "target",
+  "summary": "Une flamme rose monte en crachant des orbes, puis des étincelles s'éparpillent et tourbillonnent.",
+  "family": {
+   "id": "flame-orb-scatter",
+   "head": "E133",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Flamme rose montante",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "1": {
+   "title": "Petits orbes roses",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "2": {
+   "title": "Croissant bleu tournoyant",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "3": {
+   "title": "Boule rose brillante",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "4": {
+   "title": "Poussière rose finale",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "5": {
+   "title": "Orbe rose pulsant",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "6": {
+   "title": "Points roses dispersés",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "7": {
+   "title": "Rien de visible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "8": {
+   "title": "Étincelles éparpillées",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "9": {
+   "title": "Petit point rose",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  }
+ }
 }

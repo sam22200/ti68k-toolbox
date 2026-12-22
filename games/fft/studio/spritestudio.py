@@ -778,6 +778,31 @@ PORTRAIT_KNOBS = [
 PORTRAIT = dict(plight=0, pcontrast=0, pskin=0)
 
 
+
+def reject_look(key, note=None):
+    """The user turns down Claude's look proposal (the batch's reject): the one waiting apart
+    (`look_claude`) goes, or a proposed look in force goes back to the shipped one."""
+    key = person(key)['key']
+    with _lock:
+        rec = record(key)
+        cur = rec.get('look_claude') or rec.get('look')
+        if 'look_claude' in rec:
+            del rec['look_claude']
+        elif (rec.get('look') or {}).get('state') == 'proposed':
+            before = core.parts(rec, UNDO_ROOTS)
+            del rec['look']
+            core.push_change(rec, before, UNDO_ROOTS, 'look rejected')
+        else:
+            raise ValueError('%s: no look proposal to turn down' % key)
+        save(key, rec)
+    event('look-rejected', person=key)
+    import ledger as lg
+    lg.safe(lg.write, 'sprites', key, 'look', 'reject', None,
+            offered=[dict(value=(cur or {}).get('value'), source='proposal', author=(cur or {}).get('by'))],
+            rejected=[0], words=note)
+    return look_of(key)
+
+
 def portrait_norm(look):
     out = dict(PORTRAIT)
     for k in PORTRAIT_KNOBS:

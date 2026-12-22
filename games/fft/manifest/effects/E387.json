@@ -10,5 +10,52 @@
   "share_with": "E336"
  },
  "variants": {},
- "notes": []
+ "notes": [],
+ "ai": {
+  "shape": "flash",
+  "motion": "expand",
+  "element": "physical",
+  "scale": "target",
+  "summary": "Une petite lueur explose en grand éclat bleu-blanc traversé d'un trait, puis se dissipe.",
+  "family": {
+   "id": "impact-flash-puff",
+   "head": "E321",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "1": {
+   "title": "Éclat étoilé et son trait",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "2": {
+   "title": "Grand éclat bleu-blanc",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "3": {
+   "title": "Débris verts dispersés",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "4": {
+   "title": "Petite lueur rouge initiale",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "5": {
+   "title": "Nuage violet bref",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  }
+ }
 }

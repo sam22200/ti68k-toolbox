@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E247",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "beam",
+  "motion": "fall",
+  "element": "fire",
+  "scale": "target",
+  "summary": "Un cône rouge descend sur une boule de feu, puis un anneau éclatant apparaît.",
+  "family": {
+   "id": "descending-cone",
+   "head": "E247",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

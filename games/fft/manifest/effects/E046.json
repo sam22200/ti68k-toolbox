@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E046",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "scatter",
+  "element": "dark",
+  "scale": "area",
+  "summary": "Des étoiles violettes brillent sur la zone puis se réduisent en fins points.",
+  "family": {
+   "id": "drifting-glow-orbs",
+   "head": "E045",
+   "confidence": 0.5
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E347",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "aura",
+  "motion": "scatter",
+  "element": "dark",
+  "scale": "target",
+  "summary": "Une ellipse lumineuse cerclée d'anneaux s'ouvre, des volutes bleues s'éparpillent puis montent.",
+  "family": {
+   "id": "ringed-ellipse-touch",
+   "head": "E290",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

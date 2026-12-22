@@ -1,0 +1,72 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E169",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "slash",
+  "motion": "travel",
+  "element": "physical",
+  "scale": "area",
+  "summary": "Un croissant bleu file en diagonale et s'écrase en éclaboussure sur la cible.",
+  "family": {
+   "id": "crescent-blade-slash",
+   "head": "E168",
+   "confidence": 0.65
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Croissant blanc qui file",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "1": {
+   "title": "Croissant bleu en diagonale",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "3": {
+   "title": "Traînées bleues montantes",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "4": {
+   "title": "Traînées bleues très faibles",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "5": {
+   "title": "Éclaboussure blanche",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "6": {
+   "title": "Éclats blancs au sol",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "7": {
+   "title": "Éclats bleus au sol",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "8": {
+   "title": "Éclaboussures bleues",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  }
+ }
+}

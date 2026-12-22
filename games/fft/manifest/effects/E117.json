@@ -10,5 +10,46 @@
   "share_with": "E353"
  },
  "variants": {},
- "notes": []
+ "notes": [],
+ "ai": {
+  "shape": "cloud",
+  "motion": "expand",
+  "element": "status",
+  "scale": "target",
+  "summary": "Une bulle monte puis gonfle en gros nuage troué qui vire du cyan au rouge.",
+  "family": {
+   "id": "thought-bubble",
+   "head": "E157",
+   "confidence": 0.95
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Bulle qui monte et rougit",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "2": {
+   "title": "Gros nuage troué",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "3": {
+   "title": "Points rouges épars",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "4": {
+   "title": "Points rouges flottants",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  }
+ }
 }

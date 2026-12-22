@@ -1,0 +1,66 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E353",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "pulse",
+  "element": "status",
+  "scale": "target",
+  "summary": "Des traits verticaux colorés se massent puis gonflent en grosses taches lumineuses.",
+  "family": {
+   "id": "falling-streaks-cluster",
+   "head": "E175",
+   "confidence": 0.5
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Rien de visible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "2": {
+   "title": "Traits verticaux colorés",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "3": {
+   "title": "Quelques points, invisible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "4": {
+   "title": "Grosses taches lumineuses",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "5": {
+   "title": "Taches rondes colorées",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "6": {
+   "title": "Taches roses brèves",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "7": {
+   "title": "Deux petits traits brefs",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  }
+ }
+}

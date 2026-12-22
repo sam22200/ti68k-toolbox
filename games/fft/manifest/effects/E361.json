@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E361",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "cloud",
+  "motion": "expand",
+  "element": "physical",
+  "scale": "target",
+  "summary": "Un nuage de poussière blanche gonfle, un éclat cyan frappe puis la fumée se dissipe.",
+  "family": {
+   "id": "dust-puff-strike",
+   "head": "E361",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

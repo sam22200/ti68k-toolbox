@@ -54,6 +54,31 @@ The user's side is the web client (`fft-studio serve`); both read and write the 
   fft-studio ledger tail [--tail 20]      the last acts, folded
   fft-studio ledger backfill [--maps LOG]... [--scenes LOG]... [--since ISO] [--dry]
                                           fill it from event logs and the records (idempotent)
+  fft-studio ledger sprites [--propose] [--dry]
+                                          the persons' looks (P1-M2): the learnt knobs, the leave-one-out
+                                          check on the approved looks, then the predictions; --propose
+                                          writes the useful ones as PROPOSED looks (never approved)
+  fft-studio ledger scenes [--scene S]... [--propose] [--dry]
+                                          the scenes' crops predicted from the chosen ones (default: the
+                                          chapter I scenes the worksite lists); --propose as PROPOSED
+  fft-studio ledger weights [--adopt]     the map auto score against the user's kept/rejected looks:
+                                          right before, fitted, held out (leave one map out); --adopt
+                                          writes manifest/score_weights.json only if held out is better
+  fft-studio batch                        the batches to approve (studio/batch.py): state, judged, seed
+  fft-studio batch new STUDIO [--subject K] [--title T] [--seed N]
+                                          Claude's pending proposals of a Studio as a batch: the sure
+                                          ones (the decision's confidence, else the ledger's) in the
+                                          block with its random sample, the others doubts; the user
+                                          judges them on /batch/ (never this CLI)
+  fft-studio batch show ID                its items, sample and verdicts; the draw replayed from the seed
+  fft-studio budget [--top 12]             pack I's scene poses (studio/allocator.py, P1-M4): ranked by
+                                          value per byte, the cut line (proposed at 25 % kept, moved by the
+                                          user on /budget/), bytes kept and freed for the margin
+  fft-studio budget propose [--dry]       the line as Claude's PROPOSED pose verdicts (never over the
+                                          user's), for a batch: near the line low confidence
+  fft-studio chantier [--chapter 1] [--top 15]
+                                          the chapter's worksite (studio/chantier.py): what each scene and
+                                          battle still needs, the queue sorted by what unblocks the most
 """
 import argparse
 import json
@@ -147,7 +172,7 @@ def main():
     for name in ('variants', 'auto'):
         p = sub.add_parser(name); p.add_argument('map', type=int); p.add_argument('--rot', type=int, default=0)
         p.add_argument('--out')
-    p = sub.add_parser('lightings'); p.add_argument('map', type=int)   # the wall lightings, fewest black walls first
+    p = sub.add_parser('lightings'); p.add_argument('map', type=int)   # the wall lightings, nearest the user's greys first
     p = sub.add_parser('looks'); p.add_argument('map', type=int); p.add_argument('file', nargs='?')
     p.add_argument('--clear', action='store_true')
     p = sub.add_parser('effects', help='the Eau / Météo effects: catalogue priced on the map, the proposals; '
@@ -179,11 +204,19 @@ def main():
     p = sub.add_parser('check'); p.add_argument('maps', type=int, nargs='*')
     p = sub.add_parser('events'); p.add_argument('--tail', type=int, default=20)
     p = sub.add_parser('ledger'); p.add_argument('what', nargs='?', default='report',
-                                                 choices=('report', 'predict', 'propose', 'prepare', 'tail', 'backfill'))
+                                                 choices=('report', 'predict', 'propose', 'prepare', 'tail', 'backfill',
+                                                          'sprites', 'scenes', 'weights', 'target'))
+    p.add_argument('--propose', action='store_true'); p.add_argument('--adopt', action='store_true')
+    p.add_argument('--scene', action='append', default=[])
     p.add_argument('map', type=int, nargs='?'); p.add_argument('--dry', action='store_true')
     p.add_argument('--no-run', action='store_true'); p.add_argument('--tail', type=int, default=20)
     p.add_argument('--maps', action='append', default=[]); p.add_argument('--scenes', action='append', default=[])
     p.add_argument('--since')
+    p = sub.add_parser('budget'); p.add_argument('what', nargs='?', default='report', choices=('report', 'propose'))
+    p.add_argument('--top', type=int, default=12); p.add_argument('--dry', action='store_true')
+    p = sub.add_parser('chantier'); p.add_argument('--chapter', type=int, default=1); p.add_argument('--top', type=int, default=15)
+    p = sub.add_parser('batch'); p.add_argument('what', nargs='?', default='list', choices=('list', 'new', 'show'))
+    p.add_argument('arg', nargs='?'); p.add_argument('--subject'); p.add_argument('--title'); p.add_argument('--seed', type=int)
     a = ap.parse_args()
 
     if a.cmd == 'serve':
@@ -471,7 +504,7 @@ def main():
     elif a.cmd == 'lightings':
         import look
         for r in look.lightings(a.map):
-            print('%-24s  black walls %s %%  mean %g' % (look.LIGHTING_FR(r), r['black'], r['mean']))
+            print('%-24s  fit %s  mean %g  black walls %s %%' % (look.LIGHTING_FR(r), r['fit'], r['cost'], r['black']))
     elif a.cmd in ('variants', 'auto'):
         import look
         if a.cmd == 'auto':
@@ -595,6 +628,82 @@ def main():
                                                         ' « %s »' % x['words'][:60] if x.get('words') else ''))
         elif a.what == 'backfill':
             print(json.dumps(ledger.backfill(a.maps, a.scenes, dry=a.dry, since=a.since), indent=1))
+            print('looks de personnages ajoutés : %s' % (', '.join(ledger.backfill_sprites(dry=a.dry)) or 'aucun'))
+        elif a.what == 'sprites':
+            if not ledger.finals('sprites', 'look'):
+                sys.exit('aucun look de personnage dans le journal : fft-studio ledger backfill d\'abord')
+            t = ledger.sprite_taste()
+            for k, d in t.items():
+                if d['moved']:
+                    print('%-9s %-6s %s, %d %% d\'accord sur %d, déplacé %d fois (%d +, %d -)' % (
+                        k, json.dumps(d['value']), d['confidence'], d['agree'] * 100, d['n'], d['moved'], d['up'], d['down']))
+            c = ledger.sprite_check()
+            print('sans chaque personnage, sa valeur retrouvée : ' + ', '.join(
+                '%s %d/%d' % (k, *c[k]) for k in ['look'] + [k for k in t if t[k]['moved']] if k in c))
+            for d in ledger.propose_sprites('claude', dry=a.dry or not a.propose):
+                print('%-24s %-6s %s' % (d['key'], d['confidence'], json.dumps(d['value'])))
+        elif a.what == 'scenes':
+            sids = a.scene
+            if not sids:
+                import chantier
+                sids = [e['scene'] for e in chantier.cached(1)['entries'] if e['kind'] != 'battle']
+            for d in ledger.propose_scenes(sids, 'claude', dry=a.dry or not a.propose):
+                print('%s %-5s %-6s %-40s %s' % (d['scene'], d['key'], d['confidence'], json.dumps(d['value']), d['note']))
+        elif a.what == 'target':                  # the user's greys, measured again on their final looks
+            r = ledger.retarget(adopt=a.adopt)
+            pc = lambda h: '/'.join('%d' % round(100 * x) for x in h[::-1])
+            for s_, x in r['per_map'].items():
+                print('%3s  sols %s  murs %s  ton %.2f' % (s_, pc(x['floor']), pc(x['wall']), x['tone']))
+            print('cible (noir/gris foncé/gris clair/blanc) : sols %s, murs %s, ton %.2f, %d cartes%s' % (
+                pc(r['floor']), pc(r['wall']), r['tone'], len(r['maps']),
+                ' : adoptée' if r['adopted'] else ' (--adopt pour l\'adopter)'))
+        elif a.what == 'weights':
+            r = ledger.recalibrate(adopt=a.adopt)
+            n = r['pairs']
+            print('%d choix (cartes %s) : le score actuel en classe %d bien ; ajusté %d ; tenu à l\'écart %d' % (
+                n, ', '.join(map(str, r['maps'])), r['now'], r['fitted'], r['held_out']))
+            print('%d paires que le score ne distingue pas (vue 0) ; le look prédit par le journal est plus près du gardé %d fois, '
+                  'du rejeté %d fois' % (r['ties'], r['taste_right'], r['taste_wrong']))
+            print('poids ajustés : ' + ', '.join('%s %g (%g)' % (k, v, r['start'][k]) for k, v in r['weights'].items()))
+            print('adoptés' if r['adopted'] else 'meilleurs à l\'écart : à adopter avec --adopt' if r['better']
+                  else 'pas assez meilleurs à l\'écart (marge %d) : poids de départ gardés' % r['margin'])
+    elif a.cmd == 'budget':
+        import allocator
+        if a.what == 'report':
+            print(allocator.report(1, a.top))
+        else:
+            out = allocator.propose_verdicts(1, dry=a.dry)
+            print('%s %d verdicts (%d gardées, %d coupées ; %d près de la ligne)' % (
+                'proposerait' if a.dry else 'proposé', len(out), sum(d['verdict'] == 'kept' for d in out),
+                sum(d['verdict'] == 'dropped' for d in out), sum(d['confidence'] == 'low' for d in out)))
+    elif a.cmd == 'chantier':
+        import chantier
+        print(chantier.report(a.chapter, a.top))
+    elif a.cmd == 'batch':
+        import batch
+        if a.what == 'list':
+            for r in reversed(batch.all_batches()):
+                x = batch.summary(r)
+                print('%(id)s %(state)-8s %(judged)3d/%(items)-3d bloc %(block)d (échantillon %(sample)d, graine %(seed)d), '
+                      'doutes %(doubt)d  %(title)s' % x)
+        elif a.what == 'new':
+            if a.arg not in batch.STUDIOS:
+                sys.exit('fft-studio batch new %s' % '|'.join(batch.STUDIOS))
+            es = batch.collect(a.arg, a.subject, confidence=batch.from_ledger)
+            if not es:
+                sys.exit('aucune proposition en attente dans le Studio %s' % a.arg)
+            r = batch.create(es, a.title or '%s : %d propositions' % (a.arg, len(es)), seed=a.seed)
+            x = batch.summary(r)
+            print('%(id)s : bloc %(block)d (échantillon %(sample)d, graine %(seed)d), doutes %(doubt)d' % x)
+            print('  à valider sur http://%s:8091/batch/?batch=%s' % (__import__('server').lan_ip(), r['id']))
+        else:
+            r = batch.view(a.arg)
+            print('%s %s, graine %d, échantillon %s (rejoué : %s)' % (r['id'], r['state'], r['seed'], r['sample'],
+                                                                    'identique' if r['replay_ok'] else 'DIFFÉRENT'))
+            for i, e in enumerate(r['items']):
+                v = r['verdicts'].get(str(i), {})
+                print('%3d %-5s %-6s %-22s %-10s %-8s %s' % (i, e['part'], e['confidence'], e['item'], e['key'],
+                                                          v.get('value', '-'), e['now'] or json.dumps(e['value'], ensure_ascii=False)[:50]))
     elif a.cmd == 'events':
         try:
             for line in ms.EVENTS.read_text().splitlines()[-a.tail:]:

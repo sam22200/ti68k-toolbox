@@ -3,8 +3,1940 @@
  "person": "ramza",
  "disc": "7af579c7bcfd46f2",
  "converter": "62fae39464faabfc",
- "poses": {},
- "costumes": {},
+ "poses": {
+  "0": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "converter failed: index 0 is out of bounds for axis 0 with size 0",
+    "substitute": null
+   }
+  },
+  "8": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 16 sur TI (≤ 8 px, miroir compris) : réutiliser 16",
+    "substitute": "16"
+   }
+  },
+  "9": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "10": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "11": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "12": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "13": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "14": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "15": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "16": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "17": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "18": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "19": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "20": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "21": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "22": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "23": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "24": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "27": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "28": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "29": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "30": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "31": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "33": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "70": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 11 sur TI (≤ 8 px, miroir compris) : réutiliser 11",
+    "substitute": "11"
+   }
+  },
+  "72": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 21 sur TI (≤ 8 px, miroir compris) : réutiliser 21",
+    "substitute": "21"
+   }
+  },
+  "73": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 22 sur TI (≤ 8 px, miroir compris) : réutiliser 22",
+    "substitute": "22"
+   }
+  },
+  "74": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "converter failed: index 0 is out of bounds for axis 0 with size 0",
+    "substitute": null
+   }
+  },
+  "75": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "converter failed: index 0 is out of bounds for axis 0 with size 0",
+    "substitute": null
+   }
+  },
+  "76": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "converter failed: index 0 is out of bounds for axis 0 with size 0",
+    "substitute": null
+   }
+  },
+  "77": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "converter failed: index 0 is out of bounds for axis 0 with size 0",
+    "substitute": null
+   }
+  },
+  "78": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "converter failed: index 0 is out of bounds for axis 0 with size 0",
+    "substitute": null
+   }
+  },
+  "79": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "converter failed: index 0 is out of bounds for axis 0 with size 0",
+    "substitute": null
+   }
+  },
+  "80": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "converter failed: index 0 is out of bounds for axis 0 with size 0",
+    "substitute": null
+   }
+  },
+  "81": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "converter failed: index 0 is out of bounds for axis 0 with size 0",
+    "substitute": null
+   }
+  },
+  "82": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "converter failed: index 0 is out of bounds for axis 0 with size 0",
+    "substitute": null
+   }
+  },
+  "83": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "converter failed: index 0 is out of bounds for axis 0 with size 0",
+    "substitute": null
+   }
+  },
+  "86": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "87": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "89": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "90": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "131": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 87 sur TI (≤ 8 px, miroir compris) : réutiliser 87",
+    "substitute": "87"
+   }
+  },
+  "135": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "136": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "137": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de 136 sur TI (≤ 8 px, miroir compris) : réutiliser 136",
+    "substitute": "136"
+   }
+  },
+  "138": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "139": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "profil livré native30",
+    "substitute": null
+   }
+  },
+  "143": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de 136 sur TI (≤ 8 px, miroir compris) : réutiliser 136",
+    "substitute": "136"
+   }
+  },
+  "4": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 2 sur TI (≤ 8 px, miroir compris) : réutiliser 2",
+    "substitute": "2"
+   }
+  },
+  "5": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 1 sur TI (≤ 8 px, miroir compris) : réutiliser 1",
+    "substitute": "1"
+   }
+  },
+  "6": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 16 sur TI (≤ 8 px, miroir compris) : réutiliser 16",
+    "substitute": "16"
+   }
+  },
+  "58": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 57 sur TI (≤ 8 px, miroir compris) : réutiliser 57",
+    "substitute": "57"
+   }
+  },
+  "63": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 53 sur TI (≤ 8 px, miroir compris) : réutiliser 53",
+    "substitute": "53"
+   }
+  },
+  "71": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 16 sur TI (≤ 8 px, miroir compris) : réutiliser 16",
+    "substitute": "16"
+   }
+  },
+  "99": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 98 sur TI (≤ 8 px, miroir compris) : réutiliser 98",
+    "substitute": "98"
+   }
+  },
+  "104": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 103 sur TI (≤ 8 px, miroir compris) : réutiliser 103",
+    "substitute": "103"
+   }
+  },
+  "112": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 103 sur TI (≤ 8 px, miroir compris) : réutiliser 103",
+    "substitute": "103"
+   }
+  },
+  "113": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 103 sur TI (≤ 8 px, miroir compris) : réutiliser 103",
+    "substitute": "103"
+   }
+  },
+  "119": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 103 sur TI (≤ 8 px, miroir compris) : réutiliser 103",
+    "substitute": "103"
+   }
+  },
+  "126": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 125 sur TI (≤ 8 px, miroir compris) : réutiliser 125",
+    "substitute": "125"
+   }
+  },
+  "128": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 127 sur TI (≤ 8 px, miroir compris) : réutiliser 127",
+    "substitute": "127"
+   }
+  },
+  "129": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 127 sur TI (≤ 8 px, miroir compris) : réutiliser 127",
+    "substitute": "127"
+   }
+  },
+  "132": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 111 sur TI (≤ 8 px, miroir compris) : réutiliser 111",
+    "substitute": "111"
+   }
+  },
+  "134": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 133 sur TI (≤ 8 px, miroir compris) : réutiliser 133",
+    "substitute": "133"
+   }
+  },
+  "142": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 141 sur TI (≤ 8 px, miroir compris) : réutiliser 141",
+    "substitute": "141"
+   }
+  },
+  "149": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 146 sur TI (≤ 8 px, miroir compris) : réutiliser 146",
+    "substitute": "146"
+   }
+  },
+  "153": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 152 sur TI (≤ 8 px, miroir compris) : réutiliser 152",
+    "substitute": "152"
+   }
+  },
+  "156": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 146 sur TI (≤ 8 px, miroir compris) : réutiliser 146",
+    "substitute": "146"
+   }
+  },
+  "162": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 161 sur TI (≤ 8 px, miroir compris) : réutiliser 161",
+    "substitute": "161"
+   }
+  },
+  "166": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 163 sur TI (≤ 8 px, miroir compris) : réutiliser 163",
+    "substitute": "163"
+   }
+  },
+  "170": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 164 sur TI (≤ 8 px, miroir compris) : réutiliser 164",
+    "substitute": "164"
+   }
+  },
+  "171": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 163 sur TI (≤ 8 px, miroir compris) : réutiliser 163",
+    "substitute": "163"
+   }
+  },
+  "172": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 163 sur TI (≤ 8 px, miroir compris) : réutiliser 163",
+    "substitute": "163"
+   }
+  },
+  "175": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 174 sur TI (≤ 8 px, miroir compris) : réutiliser 174",
+    "substitute": "174"
+   }
+  },
+  "177": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 176 sur TI (≤ 8 px, miroir compris) : réutiliser 176",
+    "substitute": "176"
+   }
+  },
+  "178": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 176 sur TI (≤ 8 px, miroir compris) : réutiliser 176",
+    "substitute": "176"
+   }
+  },
+  "E3:227": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E9:238 sur TI (≤ 8 px, miroir compris) : réutiliser E9:238",
+    "substitute": "E9:238"
+   }
+  },
+  "E11:214": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E9:210 sur TI (≤ 8 px, miroir compris) : réutiliser E9:210",
+    "substitute": "E9:210"
+   }
+  },
+  "E11:215": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E9:211 sur TI (≤ 8 px, miroir compris) : réutiliser E9:211",
+    "substitute": "E9:211"
+   }
+  },
+  "E23:213": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E23:212 sur TI (≤ 8 px, miroir compris) : réutiliser E23:212",
+    "substitute": "E23:212"
+   }
+  },
+  "E23:214": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E23:212 sur TI (≤ 8 px, miroir compris) : réutiliser E23:212",
+    "substitute": "E23:212"
+   }
+  },
+  "E23:216": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E23:215 sur TI (≤ 8 px, miroir compris) : réutiliser E23:215",
+    "substitute": "E23:215"
+   }
+  },
+  "E23:243": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E23:241 sur TI (≤ 8 px, miroir compris) : réutiliser E23:241",
+    "substitute": "E23:241"
+   }
+  },
+  "E27:220": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E75:210 sur TI (≤ 8 px, miroir compris) : réutiliser E75:210",
+    "substitute": "E75:210"
+   }
+  },
+  "E27:221": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E75:211 sur TI (≤ 8 px, miroir compris) : réutiliser E75:211",
+    "substitute": "E75:211"
+   }
+  },
+  "E31:226": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E32:232 sur TI (≤ 8 px, miroir compris) : réutiliser E32:232",
+    "substitute": "E32:232"
+   }
+  },
+  "E32:231": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E31:228 sur TI (≤ 8 px, miroir compris) : réutiliser E31:228",
+    "substitute": "E31:228"
+   }
+  },
+  "E32:233": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E31:227 sur TI (≤ 8 px, miroir compris) : réutiliser E31:227",
+    "substitute": "E31:227"
+   }
+  },
+  "E35:223": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E35:221 sur TI (≤ 8 px, miroir compris) : réutiliser E35:221",
+    "substitute": "E35:221"
+   }
+  },
+  "E42:216": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E95:225 sur TI (≤ 8 px, miroir compris) : réutiliser E95:225",
+    "substitute": "E95:225"
+   }
+  },
+  "E43:210": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E42:213 sur TI (≤ 8 px, miroir compris) : réutiliser E42:213",
+    "substitute": "E42:213"
+   }
+  },
+  "E43:211": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E42:213 sur TI (≤ 8 px, miroir compris) : réutiliser E42:213",
+    "substitute": "E42:213"
+   }
+  },
+  "E43:214": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E43:213 sur TI (≤ 8 px, miroir compris) : réutiliser E43:213",
+    "substitute": "E43:213"
+   }
+  },
+  "E43:215": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E43:213 sur TI (≤ 8 px, miroir compris) : réutiliser E43:213",
+    "substitute": "E43:213"
+   }
+  },
+  "E43:225": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E43:223 sur TI (≤ 8 px, miroir compris) : réutiliser E43:223",
+    "substitute": "E43:223"
+   }
+  },
+  "E43:229": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E42:223 sur TI (≤ 8 px, miroir compris) : réutiliser E42:223",
+    "substitute": "E42:223"
+   }
+  },
+  "E43:233": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E42:226 sur TI (≤ 8 px, miroir compris) : réutiliser E42:226",
+    "substitute": "E42:226"
+   }
+  },
+  "E43:236": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E42:226 sur TI (≤ 8 px, miroir compris) : réutiliser E42:226",
+    "substitute": "E42:226"
+   }
+  },
+  "E43:237": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E42:226 sur TI (≤ 8 px, miroir compris) : réutiliser E42:226",
+    "substitute": "E42:226"
+   }
+  },
+  "E43:240": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E43:239 sur TI (≤ 8 px, miroir compris) : réutiliser E43:239",
+    "substitute": "E43:239"
+   }
+  },
+  "E43:241": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E42:233 sur TI (≤ 8 px, miroir compris) : réutiliser E42:233",
+    "substitute": "E42:233"
+   }
+  },
+  "E43:243": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E43:242 sur TI (≤ 8 px, miroir compris) : réutiliser E43:242",
+    "substitute": "E43:242"
+   }
+  },
+  "E44:231": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E65:240 sur TI (≤ 8 px, miroir compris) : réutiliser E65:240",
+    "substitute": "E65:240"
+   }
+  },
+  "E44:232": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E65:241 sur TI (≤ 8 px, miroir compris) : réutiliser E65:241",
+    "substitute": "E65:241"
+   }
+  },
+  "E55:231": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E75:210 sur TI (≤ 8 px, miroir compris) : réutiliser E75:210",
+    "substitute": "E75:210"
+   }
+  },
+  "E55:232": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E75:211 sur TI (≤ 8 px, miroir compris) : réutiliser E75:211",
+    "substitute": "E75:211"
+   }
+  },
+  "E55:233": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E75:211 sur TI (≤ 8 px, miroir compris) : réutiliser E75:211",
+    "substitute": "E75:211"
+   }
+  },
+  "E55:234": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E75:213 sur TI (≤ 8 px, miroir compris) : réutiliser E75:213",
+    "substitute": "E75:213"
+   }
+  },
+  "E55:235": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E75:213 sur TI (≤ 8 px, miroir compris) : réutiliser E75:213",
+    "substitute": "E75:213"
+   }
+  },
+  "E55:240": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E55:239 sur TI (≤ 8 px, miroir compris) : réutiliser E55:239",
+    "substitute": "E55:239"
+   }
+  },
+  "E55:241": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E55:239 sur TI (≤ 8 px, miroir compris) : réutiliser E55:239",
+    "substitute": "E55:239"
+   }
+  },
+  "E56:216": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E56:215 sur TI (≤ 8 px, miroir compris) : réutiliser E56:215",
+    "substitute": "E56:215"
+   }
+  },
+  "E56:217": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E56:218 sur TI (≤ 8 px, miroir compris) : réutiliser E56:218",
+    "substitute": "E56:218"
+   }
+  },
+  "E56:226": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E56:225 sur TI (≤ 8 px, miroir compris) : réutiliser E56:225",
+    "substitute": "E56:225"
+   }
+  },
+  "E59:237": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E58:210 sur TI (≤ 8 px, miroir compris) : réutiliser E58:210",
+    "substitute": "E58:210"
+   }
+  },
+  "E59:239": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E56:211 sur TI (≤ 8 px, miroir compris) : réutiliser E56:211",
+    "substitute": "E56:211"
+   }
+  },
+  "E59:241": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E58:215 sur TI (≤ 8 px, miroir compris) : réutiliser E58:215",
+    "substitute": "E58:215"
+   }
+  },
+  "E63:232": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E93:211 sur TI (≤ 8 px, miroir compris) : réutiliser E93:211",
+    "substitute": "E93:211"
+   }
+  },
+  "E63:233": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E75:210 sur TI (≤ 8 px, miroir compris) : réutiliser E75:210",
+    "substitute": "E75:210"
+   }
+  },
+  "E63:234": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E75:211 sur TI (≤ 8 px, miroir compris) : réutiliser E75:211",
+    "substitute": "E75:211"
+   }
+  },
+  "E68:240": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E65:240 sur TI (≤ 8 px, miroir compris) : réutiliser E65:240",
+    "substitute": "E65:240"
+   }
+  },
+  "E68:241": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E65:241 sur TI (≤ 8 px, miroir compris) : réutiliser E65:241",
+    "substitute": "E65:241"
+   }
+  },
+  "E73:223": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E73:219 sur TI (≤ 8 px, miroir compris) : réutiliser E73:219",
+    "substitute": "E73:219"
+   }
+  },
+  "E73:234": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E73:218 sur TI (≤ 8 px, miroir compris) : réutiliser E73:218",
+    "substitute": "E73:218"
+   }
+  },
+  "E73:235": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E63:231 sur TI (≤ 8 px, miroir compris) : réutiliser E63:231",
+    "substitute": "E63:231"
+   }
+  },
+  "E73:236": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E93:211 sur TI (≤ 8 px, miroir compris) : réutiliser E93:211",
+    "substitute": "E93:211"
+   }
+  },
+  "E73:238": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E93:212 sur TI (≤ 8 px, miroir compris) : réutiliser E93:212",
+    "substitute": "E93:212"
+   }
+  },
+  "E74:213": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E74:210 sur TI (≤ 8 px, miroir compris) : réutiliser E74:210",
+    "substitute": "E74:210"
+   }
+  },
+  "E75:212": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E75:211 sur TI (≤ 8 px, miroir compris) : réutiliser E75:211",
+    "substitute": "E75:211"
+   }
+  },
+  "E75:214": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E75:213 sur TI (≤ 8 px, miroir compris) : réutiliser E75:213",
+    "substitute": "E75:213"
+   }
+  },
+  "E80:210": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E56:211 sur TI (≤ 8 px, miroir compris) : réutiliser E56:211",
+    "substitute": "E56:211"
+   }
+  },
+  "E80:214": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E80:213 sur TI (≤ 8 px, miroir compris) : réutiliser E80:213",
+    "substitute": "E80:213"
+   }
+  },
+  "E80:215": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E80:213 sur TI (≤ 8 px, miroir compris) : réutiliser E80:213",
+    "substitute": "E80:213"
+   }
+  },
+  "E80:216": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E80:211 sur TI (≤ 8 px, miroir compris) : réutiliser E80:211",
+    "substitute": "E80:211"
+   }
+  },
+  "E80:222": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E59:212 sur TI (≤ 8 px, miroir compris) : réutiliser E59:212",
+    "substitute": "E59:212"
+   }
+  },
+  "E86:229": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E86:228 sur TI (≤ 8 px, miroir compris) : réutiliser E86:228",
+    "substitute": "E86:228"
+   }
+  },
+  "E86:230": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E86:228 sur TI (≤ 8 px, miroir compris) : réutiliser E86:228",
+    "substitute": "E86:228"
+   }
+  },
+  "E88:213": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E75:210 sur TI (≤ 8 px, miroir compris) : réutiliser E75:210",
+    "substitute": "E75:210"
+   }
+  },
+  "E88:214": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E75:211 sur TI (≤ 8 px, miroir compris) : réutiliser E75:211",
+    "substitute": "E75:211"
+   }
+  },
+  "E88:215": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E75:211 sur TI (≤ 8 px, miroir compris) : réutiliser E75:211",
+    "substitute": "E75:211"
+   }
+  },
+  "E88:227": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E88:226 sur TI (≤ 8 px, miroir compris) : réutiliser E88:226",
+    "substitute": "E88:226"
+   }
+  },
+  "E88:240": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E88:239 sur TI (≤ 8 px, miroir compris) : réutiliser E88:239",
+    "substitute": "E88:239"
+   }
+  },
+  "E92:212": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E80:223 sur TI (≤ 8 px, miroir compris) : réutiliser E80:223",
+    "substitute": "E80:223"
+   }
+  },
+  "E93:210": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E75:213 sur TI (≤ 8 px, miroir compris) : réutiliser E75:213",
+    "substitute": "E75:213"
+   }
+  },
+  "E93:215": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E75:210 sur TI (≤ 8 px, miroir compris) : réutiliser E75:210",
+    "substitute": "E75:210"
+   }
+  },
+  "E93:216": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E75:211 sur TI (≤ 8 px, miroir compris) : réutiliser E75:211",
+    "substitute": "E75:211"
+   }
+  },
+  "E93:219": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E74:223 sur TI (≤ 8 px, miroir compris) : réutiliser E74:223",
+    "substitute": "E74:223"
+   }
+  },
+  "E94:214": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E94:215 sur TI (≤ 8 px, miroir compris) : réutiliser E94:215",
+    "substitute": "E94:215"
+   }
+  },
+  "E94:226": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E80:223 sur TI (≤ 8 px, miroir compris) : réutiliser E80:223",
+    "substitute": "E80:223"
+   }
+  },
+  "E94:227": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E92:213 sur TI (≤ 8 px, miroir compris) : réutiliser E92:213",
+    "substitute": "E92:213"
+   }
+  },
+  "E95:227": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E35:211 sur TI (≤ 8 px, miroir compris) : réutiliser E35:211",
+    "substitute": "E35:211"
+   }
+  },
+  "E97:224": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E75:213 sur TI (≤ 8 px, miroir compris) : réutiliser E75:213",
+    "substitute": "E75:213"
+   }
+  },
+  "E98:233": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E98:234 sur TI (≤ 8 px, miroir compris) : réutiliser E98:234",
+    "substitute": "E98:234"
+   }
+  },
+  "E98:235": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E98:234 sur TI (≤ 8 px, miroir compris) : réutiliser E98:234",
+    "substitute": "E98:234"
+   }
+  },
+  "E98:236": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E98:234 sur TI (≤ 8 px, miroir compris) : réutiliser E98:234",
+    "substitute": "E98:234"
+   }
+  },
+  "E116:219": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E98:214 sur TI (≤ 8 px, miroir compris) : réutiliser E98:214",
+    "substitute": "E98:214"
+   }
+  },
+  "E116:220": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E98:215 sur TI (≤ 8 px, miroir compris) : réutiliser E98:215",
+    "substitute": "E98:215"
+   }
+  },
+  "E130:210": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E103:210 sur TI (≤ 8 px, miroir compris) : réutiliser E103:210",
+    "substitute": "E103:210"
+   }
+  },
+  "E130:217": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E116:217 sur TI (≤ 8 px, miroir compris) : réutiliser E116:217",
+    "substitute": "E116:217"
+   }
+  },
+  "E130:218": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E116:218 sur TI (≤ 8 px, miroir compris) : réutiliser E116:218",
+    "substitute": "E116:218"
+   }
+  },
+  "E130:219": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E98:214 sur TI (≤ 8 px, miroir compris) : réutiliser E98:214",
+    "substitute": "E98:214"
+   }
+  },
+  "E130:220": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E98:215 sur TI (≤ 8 px, miroir compris) : réutiliser E98:215",
+    "substitute": "E98:215"
+   }
+  },
+  "E132:219": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E98:232 sur TI (≤ 8 px, miroir compris) : réutiliser E98:232",
+    "substitute": "E98:232"
+   }
+  },
+  "E132:220": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E98:234 sur TI (≤ 8 px, miroir compris) : réutiliser E98:234",
+    "substitute": "E98:234"
+   }
+  },
+  "E132:221": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E98:234 sur TI (≤ 8 px, miroir compris) : réutiliser E98:234",
+    "substitute": "E98:234"
+   }
+  },
+  "E132:223": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E132:222 sur TI (≤ 8 px, miroir compris) : réutiliser E132:222",
+    "substitute": "E132:222"
+   }
+  },
+  "E133:218": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E134:224 sur TI (≤ 8 px, miroir compris) : réutiliser E134:224",
+    "substitute": "E134:224"
+   }
+  },
+  "E133:228": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E116:217 sur TI (≤ 8 px, miroir compris) : réutiliser E116:217",
+    "substitute": "E116:217"
+   }
+  },
+  "E133:229": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de E116:218 sur TI (≤ 8 px, miroir compris) : réutiliser E116:218",
+    "substitute": "E116:218"
+   }
+  },
+  "E133:236": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:53",
+    "note": "indiscernable de E98:214 sur TI (≤ 8 px, miroir compris) : réutiliser E98:214",
+    "substitute": "E98:214"
+   }
+  },
+  "E133:237": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:53",
+    "note": "indiscernable de E98:215 sur TI (≤ 8 px, miroir compris) : réutiliser E98:215",
+    "substitute": "E98:215"
+   }
+  },
+  "E134:217": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:53",
+    "note": "indiscernable de E116:217 sur TI (≤ 8 px, miroir compris) : réutiliser E116:217",
+    "substitute": "E116:217"
+   }
+  },
+  "E134:218": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:53",
+    "note": "indiscernable de E116:218 sur TI (≤ 8 px, miroir compris) : réutiliser E116:218",
+    "substitute": "E116:218"
+   }
+  },
+  "E134:219": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:53",
+    "note": "indiscernable de E98:214 sur TI (≤ 8 px, miroir compris) : réutiliser E98:214",
+    "substitute": "E98:214"
+   }
+  },
+  "E134:220": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:53",
+    "note": "indiscernable de E98:215 sur TI (≤ 8 px, miroir compris) : réutiliser E98:215",
+    "substitute": "E98:215"
+   }
+  },
+  "E134:225": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E133:219 sur TI (≤ 8 px, miroir compris) : réutiliser E133:219",
+    "substitute": "E133:219"
+   }
+  },
+  "E134:226": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E133:220 sur TI (≤ 8 px, miroir compris) : réutiliser E133:220",
+    "substitute": "E133:220"
+   }
+  },
+  "E134:227": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T09:39:49",
+    "note": "indiscernable de E133:221 sur TI (≤ 8 px, miroir compris) : réutiliser E133:221",
+    "substitute": "E133:221"
+   }
+  },
+  "E135:224": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:53",
+    "note": "indiscernable de E116:224 sur TI (≤ 8 px, miroir compris) : réutiliser E116:224",
+    "substitute": "E116:224"
+   }
+  },
+  "E135:225": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:53",
+    "note": "indiscernable de E116:225 sur TI (≤ 8 px, miroir compris) : réutiliser E116:225",
+    "substitute": "E116:225"
+   }
+  },
+  "85": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 84 sur TI (≤ 8 px, miroir compris) : réutiliser 84",
+    "substitute": "84"
+   }
+  },
+  "110": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 108 sur TI (≤ 8 px, miroir compris) : réutiliser 108",
+    "substitute": "108"
+   }
+  },
+  "117": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 107 sur TI (≤ 8 px, miroir compris) : réutiliser 107",
+    "substitute": "107"
+   }
+  },
+  "120": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 114 sur TI (≤ 8 px, miroir compris) : réutiliser 114",
+    "substitute": "114"
+   }
+  },
+  "122": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 109 sur TI (≤ 8 px, miroir compris) : réutiliser 109",
+    "substitute": "109"
+   }
+  },
+  "123": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 109 sur TI (≤ 8 px, miroir compris) : réutiliser 109",
+    "substitute": "109"
+   }
+  },
+  "148": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 147 sur TI (≤ 8 px, miroir compris) : réutiliser 147",
+    "substitute": "147"
+   }
+  },
+  "158": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 143 sur TI (≤ 8 px, miroir compris) : réutiliser 143",
+    "substitute": "143"
+   }
+  },
+  "181": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:52",
+    "note": "indiscernable de 160 sur TI (≤ 8 px, miroir compris) : réutiliser 160",
+    "substitute": "160"
+   }
+  },
+  "E92:210": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T10:52:38",
+    "note": null,
+    "substitute": null
+   }
+  },
+  "E88:244": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T10:52:50",
+    "note": null,
+    "substitute": null
+   }
+  }
+ },
+ "costumes": {
+  "2": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:53",
+    "note": "changement d'habit : un seul corps par personnage (décision 2026-11-24)",
+    "substitute": null
+   }
+  },
+  "3": {
+   "verdict": {
+    "value": "dropped",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-19T10:17:53",
+    "note": "changement d'habit : un seul corps par personnage (décision 2026-11-24)",
+    "substitute": null
+   }
+  }
+ },
  "notes": [],
  "sheets": [
   "RAMUZA",

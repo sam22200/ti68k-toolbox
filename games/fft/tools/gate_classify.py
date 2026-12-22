@@ -56,11 +56,22 @@ CONTENT = {
     'packages': re.compile(r'^games/fft/campaign/(shipped\.mk|packages/(shipped|chapter-[0-9]{2})\.json)$'),
     'catalogue': re.compile(r'^games/fft/manifest/maps/progress\.json$'),
     'golden': re.compile(r'^games/fft/manifest/golden\.json$'),
+    # the decision ledger (studio/ledger.py): the user's choices, read by no generator
+    'ledger': re.compile(r'^games/fft/manifest/ledger\.jsonl$'),
     # the Studios' own code (ti-commit's Studio-only rule): it feeds the rips (shipped.mk's
     # rules, the scene and effect pickers), so the fast lane rebuilds and checks what moved
     'studio-code': re.compile(r'^games/fft/studio/[a-z0-9_]+\.py$'),
 }
 MAP = re.compile(r'^games/fft/manifest/maps/([0-9]{3})\.json$')
+# What a records snapshot (`fft-studio snapshot`, `fft-gate submit --records`) may hold: the
+# live Studio records the 8091 server writes, nothing else. Such a branch merges without a
+# card (the user's standing OK, 2026-12-22) only if the gate leaves golden.json unchanged.
+RECORDS = ('maps', 'catalogue', 'scenes', 'sprites', 'effects', 'ledger')
+
+
+def records_only(files):
+    """The files outside RECORDS (empty: a records snapshot may hold them)."""
+    return [f for f in files if not any(CONTENT[k].search(f) for k in RECORDS)]
 
 
 def classify(files):

@@ -10,5 +10,40 @@
   "share_with": "E356"
  },
  "variants": {},
- "notes": []
+ "notes": [],
+ "ai": {
+  "shape": "burst",
+  "motion": "expand",
+  "element": "physical",
+  "scale": "target",
+  "summary": "Une fente rouge s'ouvre, des étoiles brillent puis un nuage rouge se dissipe.",
+  "family": {
+   "id": "impact-flash-puff",
+   "head": "E321",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Fente rouge puis étoile",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "1": {
+   "title": "Fente rouge, étoile rose",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "3": {
+   "title": "Nuage rouge qui se dissipe",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  }
+ }
 }

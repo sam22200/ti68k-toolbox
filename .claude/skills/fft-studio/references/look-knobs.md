@@ -81,19 +81,42 @@ These bullets were the second half of the skill's "Limits" section.
   « Plus »: the lighting row's mode button « Toutes N % » / « Vue R ● N % » (the view on
   screen), « ✕ » gives it back; − PS1 / + égal / master then step that view. Auto and
   `lightings` choose it too (below).
-- **Auto picks the lighting first**: `look.lightings(m)` (CLI `fft-studio lightings N`, ~13 s
-  cold) tries by facing 0/50/100 % and each master view at 50/100 % with the other knobs in
-  force, ranked by the mean share of black wall pixels over the four views (the user's rule
-  2026-12-10: fewest black walls wins; ties the gentler); `auto` then ranks the styles with
-  that lighting. Murond: view 0 at 100 %; Zeklaus: by facing at 100 %. **Per view**
-  (user 2026-12-11, `look.per_view`): each view's best of the same nine candidates is read off
-  the same table (a view draws with its own pair alone); a view that beats the common best by
-  `VIEW_GAIN` (2 points of black walls) or more keeps its own pair in `views`, and that
-  lighting heads the list (CLI: « … ; vue R : … »). Measured 2026-12-11 with the looks in
-  force: only Lenalia (77) gains (view 2, 28.6 -> 26.3 %); Murond, Zeklaus, 56 and 85 stay
-  common, a master view already evens their four views. **Looks Claude
-  proposes** (`fft-studio looks`) take the top of `lightings` too, `views` included, unless
-  the user asked otherwise.
+- **Auto picks the lighting first**: `look.lightings(m)` (CLI `fft-studio lightings N`)
+  tries by facing 0 % and by facing or each master view at 25/50/75/100 % with the other
+  knobs in force, ranked by the mean fit to the user's greys over the four views
+  (`look.fit`, below; ties the gentler); `auto` then ranks the styles with that lighting.
+  Until 2026-12-22 the rank was the fewest black walls (user 2026-12-10): it chose 100 %
+  on six of chapter II's eleven maps and washed their walls out (23 % black, 30 % white,
+  against the user's 32 % and 22 %: « beaucoup trop fades »). **Per view** (user
+  2026-12-11, `look.per_view`): each view's best of the same candidates is read off the same
+  table (a view draws with its own pair alone); a view that beats the common best by
+  `VIEW_GAIN` (.02 of fit) or more keeps its own pair in `views`, and that lighting heads
+  the list (CLI: « … ; vue R : … »). **Looks Claude proposes** (`fft-studio looks`) take
+  the top of `lightings` too, `views` included, unless the user asked otherwise.
+- **The user's greys** (2026-12-22): `look.TARGET0`, the four greys' shares on the terrain
+  less the underside, floors and walls apart, and the mean tone, over the user's twelve
+  approved looks (floors 19/26/27/28 % black/dark/light/white, walls 32/26/20/22, tone 1.45
+  on 0 white .. 3 black); `ledger.look_target()` reads `look_target.json` beside the ledger
+  instead once `fft-studio ledger target --adopt` measured their final looks again.
+  `look.fit(m, rot, p)`: the L1 distance of a view's floor and wall shares to the target
+  plus `TONE_W` x its tone gap, so the four views of a map land on one tone.
+  `look.calibrate(m, base)` is the user's recipe fitted to it (« C2, traits matières +50 %,
+  silhouette ou plein, les ombres par vue pour le même ton, un tout petit peu de noir »):
+  style c2, seams 3, volumes 1 or 2 with fold 3, `thresholds` 1 or 0 (1 on a tie: the
+  water keeps the plain thresholds, so Zigolis' swamp fits .47 without the underside
+  against .27 with it; a coarse probe of the two picked wrongly on two maps of four),
+  contrast .45-1.15, brightness -2..+1, shadow -1/0, each view the best of `LIGHTINGS`;
+  base's other knobs kept. Every combination of the grids, 15 ms a view: about 8 minutes a
+  map, 17 at load 120. The pack proposals use it (`packprep`); `auto` and the web button do not (too slow).
+- **The thresholds knob** (`thresholds` 0|1, 2026-12-22; web « Seuils » Tout / Sans dessous):
+  0 the four greys' thresholds measured on view 0's whole geometry (every look before it,
+  their review kept), 1 on its textured polygons alone, the underside left out
+  (`look.thresholds(m, pcts, 1)`). The skirt is black luminance: at 18 % of view 0 it pulls
+  the black threshold from 31 to 1, past 25 % to 0, and the terrain goes white (Dorter, 38 %
+  of underside: 53 % white). The kit carries both sets: `q` in the header, `q_top` as three
+  f64 after the zlib stream (no version change, an older client stops at the stream's end;
+  the web then asks the PC for the picture); the wire's 22nd field (21 still read, and a
+  console snapshot without it keeps the PC's value).
 - Four more PS1-side transforms, off by default, computed locally like the rest (kit v3:
   each pixel's commonest sample in the pair table, a u8 marks plane; 3DS Look page « Plus »):
   `--crisp` 0..1 (towards the commonest of a pixel's 16 samples: flat texture areas kept),

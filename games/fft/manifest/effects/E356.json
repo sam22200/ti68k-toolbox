@@ -1,0 +1,42 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E356",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "flash",
+  "motion": "fall",
+  "element": "physical",
+  "scale": "target",
+  "summary": "Des traits verticaux s'abattent sur la cible, un éclat rose puis des étincelles rouges s'éparpillent.",
+  "family": {
+   "id": "impact-star-sparks",
+   "head": "E341",
+   "confidence": 0.65
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Traits verticaux frappant",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "1": {
+   "title": "Éclat rose",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "2": {
+   "title": "Étincelles rouges éparses",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  }
+ }
+}

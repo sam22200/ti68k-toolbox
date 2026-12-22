@@ -10,5 +10,40 @@
   "share_with": "E171"
  },
  "variants": {},
- "notes": []
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "scatter",
+  "element": "physical",
+  "scale": "area",
+  "summary": "Un anneau sombre explose puis des points bleus s'éparpillent sur toute la zone.",
+  "family": {
+   "id": "ring-burst-scatter",
+   "head": "E097",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Anneau sombre qui explose",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "1": {
+   "title": "Boules lumineuses roses",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "2": {
+   "title": "Points bleus sur la zone",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  }
+ }
 }

@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E229",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "none",
+  "motion": "still",
+  "element": "wind",
+  "scale": "area",
+  "summary": "Rien de visible n'est dessiné.",
+  "family": {
+   "id": "nothing-visible",
+   "head": "E011",
+   "confidence": 0.2
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

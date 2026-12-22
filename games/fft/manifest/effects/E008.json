@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E008",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "aura",
+  "motion": "pulse",
+  "element": "healing",
+  "scale": "target",
+  "summary": "Des taches vertes et jaunes lumineuses palpitent sur la cible, parsemées d'étincelles.",
+  "family": {
+   "id": "sparkle-dispersing-cloud",
+   "head": "E261",
+   "confidence": 0.55
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

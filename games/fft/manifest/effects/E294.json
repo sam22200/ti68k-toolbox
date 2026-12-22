@@ -10,5 +10,106 @@
   "share_with": "E028"
  },
  "variants": {},
- "notes": []
+ "notes": [],
+ "ai": {
+  "shape": "ring",
+  "motion": "orbit",
+  "element": "status",
+  "scale": "target",
+  "summary": "Un éclat vert éclate, des boucles lumineuses tournoient en fleur puis un petit nuage reste.",
+  "family": {
+   "id": "swirling-loop-burst",
+   "head": "E294",
+   "confidence": 0.7
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Petit anneau vert",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "1": {
+   "title": "Quelques points, invisible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "3": {
+   "title": "Presque invisible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "4": {
+   "title": "Éclat vert bref",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "5": {
+   "title": "Petit nuage vert qui reste",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "6": {
+   "title": "Éclat vert qui éclate",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "7": {
+   "title": "Fleur verte et bleue",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "8": {
+   "title": "Boucles vertes tournoyantes",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "9": {
+   "title": "Boucles vertes tournoyantes",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "10": {
+   "title": "Étincelles cyan",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "11": {
+   "title": "Points bleus épars",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "12": {
+   "title": "Presque invisible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "13": {
+   "title": "Presque invisible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "14": {
+   "title": "Presque invisible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  }
+ }
 }

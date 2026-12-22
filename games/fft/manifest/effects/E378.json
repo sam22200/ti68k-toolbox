@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E378",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "fall",
+  "element": "poison",
+  "scale": "target",
+  "summary": "Des grumeaux cyan bouillonnent puis coulent en filets zigzaguants qui s'effacent.",
+  "family": {
+   "id": "zigzag-goo-drip",
+   "head": "E378",
+   "confidence": 0.7
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

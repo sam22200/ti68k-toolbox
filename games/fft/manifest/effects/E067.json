@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E067",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "creature",
+  "motion": "expand",
+  "element": "fire",
+  "scale": "area",
+  "summary": "Une créature descend, des traînées de feu tombent puis des boules de flammes couvrent la zone.",
+  "family": {
+   "id": "fire-summon-columns",
+   "head": "E067",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

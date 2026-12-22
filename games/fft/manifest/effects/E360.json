@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E360",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "cloud",
+  "motion": "expand",
+  "element": "status",
+  "scale": "target",
+  "summary": "Un éclat blanc, puis un amas de bulles bleues gonfle sur la cible et se dissipe.",
+  "family": {
+   "id": "bubble-puff",
+   "head": "E105",
+   "confidence": 0.65
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

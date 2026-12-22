@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E258",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "shards",
+  "motion": "scatter",
+  "element": "neutral",
+  "scale": "screen",
+  "summary": "Rayon et anneau, fissures d'éclairs, un cristal se brise en éclats puis des anneaux de feu.",
+  "family": {
+   "id": "beam-crack-shatter-combo",
+   "head": "E258",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E176",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "implode",
+  "element": "time",
+  "scale": "screen",
+  "summary": "Un champ d'étoiles couvre l'écran, un anneau sombre se resserre puis une gerbe bleue.",
+  "family": {
+   "id": "starfield-implode",
+   "head": "E176",
+   "confidence": 0.7
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

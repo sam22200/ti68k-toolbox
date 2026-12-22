@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E261",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "cloud",
+  "motion": "scatter",
+  "element": "healing",
+  "scale": "target",
+  "summary": "Un petit nuage vert-jaune gonfle puis se défait en étincelles dispersées.",
+  "family": {
+   "id": "sparkle-dispersing-cloud",
+   "head": "E261",
+   "confidence": 0.75
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

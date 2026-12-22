@@ -3,7 +3,98 @@
  "person": "teta",
  "disc": "7af579c7bcfd46f2",
  "converter": "62fae39464faabfc",
- "poses": {},
+ "poses": {
+  "E24:224": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T18:40:24",
+    "note": "animation scn:059 gardée",
+    "substitute": null
+   }
+  },
+  "E24:225": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T18:40:24",
+    "note": "animation scn:059 gardée",
+    "substitute": null
+   }
+  },
+  "E24:226": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T18:40:24",
+    "note": "animation scn:059 gardée",
+    "substitute": null
+   }
+  },
+  "E24:227": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T18:40:24",
+    "note": "animation scn:059 gardée",
+    "substitute": null
+   }
+  },
+  "E24:228": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T18:40:24",
+    "note": "animation scn:059 gardée",
+    "substitute": null
+   }
+  },
+  "E24:229": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T18:40:24",
+    "note": "animation scn:059 gardée",
+    "substitute": null
+   }
+  },
+  "E24:230": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T18:40:24",
+    "note": "animation scn:059 gardée",
+    "substitute": null
+   }
+  },
+  "E24:231": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T18:40:24",
+    "note": "animation scn:059 gardée",
+    "substitute": null
+   }
+  },
+  "E24:232": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T18:40:24",
+    "note": "animation scn:059 gardée",
+    "substitute": null
+   }
+  }
+ },
  "costumes": {},
  "notes": [],
  "look": {
@@ -18,5 +109,14 @@
  "sheets": [
   "FURAIA"
  ],
- "anims": {}
+ "anims": {
+  "scn:059": {
+   "value": "kept",
+   "state": "approved",
+   "by": "user",
+   "at": "2026-12-20T18:40:24",
+   "note": null,
+   "substitute": null
+  }
+ }
 }

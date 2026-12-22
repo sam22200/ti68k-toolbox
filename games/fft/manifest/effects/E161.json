@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E161",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "pulse",
+  "element": "healing",
+  "scale": "target",
+  "summary": "Des étoiles en croix scintillent et clignotent autour de la cible puis disparaissent.",
+  "family": {
+   "id": "twinkling-star-ring",
+   "head": "E014",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

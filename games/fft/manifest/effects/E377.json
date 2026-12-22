@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E377",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "scatter",
+  "element": "status",
+  "scale": "target",
+  "summary": "Une tache violette pulse puis des bulles bleues et des étoiles scintillantes s'éparpillent.",
+  "family": {
+   "id": "bubble-star-pulse",
+   "head": "E050",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E398",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "pillar",
+  "motion": "rise",
+  "element": "healing",
+  "scale": "target",
+  "summary": "Des étoiles brillent puis des traits bleus verticaux montent en gerbe sur la cible.",
+  "family": {
+   "id": "rising-streak-cluster",
+   "head": "E098",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E260",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "fall",
+  "element": "healing",
+  "scale": "target",
+  "summary": "Une petite grappe d'étincelles descend en biais et se pose sur la cible.",
+  "family": {
+   "id": "slanting-sparkle-drop",
+   "head": "E260",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Lueurs bleues descendantes",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "1": {
+   "title": "Étincelles cyan en biais",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "5": {
+   "title": "Quelques points bleus",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  }
+ }
+}

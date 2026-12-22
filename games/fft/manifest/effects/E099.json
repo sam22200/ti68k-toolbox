@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E099",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "flash",
+  "motion": "still",
+  "element": "physical",
+  "scale": "target",
+  "summary": "Une étoile blanche éclate sur la cible tandis qu'une traînée bleue serpente autour.",
+  "family": {
+   "id": "star-glint-twinkle",
+   "head": "E479",
+   "confidence": 0.55
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

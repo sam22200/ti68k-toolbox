@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E350",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "ring",
+  "motion": "expand",
+  "element": "status",
+  "scale": "target",
+  "summary": "Une petite lueur orange s'élargit en anneau ovale qui bleuit et s'estompe.",
+  "family": {
+   "id": "oval-ring-expand",
+   "head": "E350",
+   "confidence": 0.75
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

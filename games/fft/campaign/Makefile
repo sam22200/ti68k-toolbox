@@ -73,7 +73,7 @@ test-guard-j:                           # both suites, each check once
 # Merges normally go through the queue (tools/bin/fft-gate submit), which runs this target.
 GATE_BASE ?= origin/main
 ship-gate:
-	$(PY) ../tools/ship_gate.py --base $(GATE_BASE) --lane $(or $(GATE_LANE),auto)
+	$(PY) ../tools/ship_gate.py --base $(GATE_BASE) --lane $(or $(GATE_LANE),auto) --trials $(or $(GATE_TRIALS),auto)
 # The gate's lanes on real merges' file lists (<1 s, in `test`), and the queue keeper on a
 # scratch repository (batch, bisection, conflict, main moving: ~4 s, run on a change to
 # tools/bin/fft-gate; checks_outside.txt).
@@ -526,6 +526,14 @@ rotation-covers-test: probe-ship2 | fxdata
 	cd x/qa/fxdata && $(RUN_LOCK) ../rotation-covers
 test: rotation-covers-test
 
+.PHONY: reaction-tag-test
+# The aimed unit's reaction (Counter, Counter Tackle...) shows under the forecast, a black
+# tag (user 2026-12-22, choice B); none without a reaction, under Stop or in the area box.
+reaction-tag-test: probe-ship | fxdata
+	$(call probe_cc,ship,x/qa/reaction-tag,check_reaction_tag.c)
+	cd x/qa/fxdata && $(RUN_LOCK) ../reaction-tag
+test: reaction-tag-test
+
 .PHONY: move-dots-test
 # The Move's dots read on the finished screen in every view of Orbonne and Gariland: a mark on
 # every pixel a dot owns, inverted where the scenery hides it, plain in sight (user 2026-12-14:
@@ -604,7 +612,7 @@ fxpick-test:
 # and the 68000 rows against their C versions. A campaign target fft-NAME runs games/fft's
 # NAME, one check each so the parallel run spreads them (run alone they went stale for three
 # days, 2026-12-03..06: a field moved under FFT_CHAPTER and nothing compiled them).
-FFT_SUITES := fft-test auto-battle-test rings-test ring-asm-test dots-asm-test rain-test scene-asm-test f2f-test studio-test sprite-studio-test
+FFT_SUITES := fft-test auto-battle-test rings-test ring-asm-test dots-asm-test forecast-asm-test rain-test scene-asm-test f2f-test studio-test sprite-studio-test
 .PHONY: $(addprefix fft-,$(FFT_SUITES))
 fft-fft-test:
 	$(MAKE) -C .. fft_test
@@ -815,6 +823,15 @@ secondary-test: probe-gar
 	$(call probe_cc,gar,x/qa/secondary-test,check_secondary.c) -w
 	cd data && $(RUN_LOCK) ../x/qa/secondary-test
 test: secondary-test
+.PHONY: encounter-reactions-test
+# An encounter unit's reaction as the source loads it (unit_setup.inc unit_reaction): ENTD
+# 0x1FE = Counter Tackle when learned, a fixed ENTD id as is, a monster job's innate Counter,
+# never saved (check_encounter_reactions.c); the ENTD codes from the disc (test_battle_reactions.py).
+encounter-reactions-test: probe-gar
+	$(call probe_cc,gar,x/qa/encounter-reactions,check_encounter_reactions.c) -w
+	cd data && $(RUN_LOCK) ../x/qa/encounter-reactions
+	$(PY) -m unittest discover -s ../tools -p test_battle_reactions.py
+test: encounter-reactions-test
 .PHONY: status-frames-test
 # The reference hash is the one a build that redraws everything produces
 # (-DFFT_NO_SETTLE); the two must stay equal.

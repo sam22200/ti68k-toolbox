@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E218",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "cloud",
+  "motion": "expand",
+  "element": "poison",
+  "scale": "target",
+  "summary": "Des bulles magenta s'agglutinent et enflent en un gros amas bouillonnant sur la cible.",
+  "family": {
+   "id": "poison-bubble-cloud",
+   "head": "E028",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

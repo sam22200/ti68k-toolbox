@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E139",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "scatter",
+  "element": "dark",
+  "scale": "area",
+  "summary": "Petites étincelles roses en croissants, puis flammèches violettes sombres sur les cibles.",
+  "family": {
+   "id": "faint-spark-flicker",
+   "head": "E139",
+   "confidence": 0.5
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

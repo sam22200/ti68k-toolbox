@@ -1,0 +1,96 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E163",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "pillar",
+  "motion": "fall",
+  "element": "holy",
+  "scale": "target",
+  "summary": "Une flamme bleue spectrale descend puis se dresse en flèche sur la cible.",
+  "family": {
+   "id": "rising-spire",
+   "head": "E163",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Flamme-flèche bleue dressée",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "1": {
+   "title": "Ombre de la flamme-flèche",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "2": {
+   "title": "Grande flamme qui descend",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "3": {
+   "title": "Petite flamme descendante",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "4": {
+   "title": "Petite flamme qui s'éteint",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "5": {
+   "title": "Flamme moyenne en éclats",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "6": {
+   "title": "Flamme fine latérale",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "7": {
+   "title": "Points bleus qui tombent",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "8": {
+   "title": "Presque invisible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "9": {
+   "title": "Éclats bleus dispersés",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "10": {
+   "title": "Éclats bleus éparpillés",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "11": {
+   "title": "Quelques points bleus",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  }
+ }
+}

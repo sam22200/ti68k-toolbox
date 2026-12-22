@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E138",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "aura",
+  "motion": "still",
+  "element": "status",
+  "scale": "target",
+  "summary": "Des capsules vertes lumineuses entourent une boule sous une pluie d'étincelles orange.",
+  "family": {
+   "id": "capsule-orb-shield",
+   "head": "E138",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

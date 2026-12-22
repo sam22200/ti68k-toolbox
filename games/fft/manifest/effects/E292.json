@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E292",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "creature",
+  "motion": "fall",
+  "element": "dark",
+  "scale": "target",
+  "summary": "Un visage démoniaque violet surgit au-dessus de la cible puis s'effondre en lueurs.",
+  "family": {
+   "id": "demon-face-apparition",
+   "head": "E292",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

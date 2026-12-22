@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E400",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "creature",
+  "motion": "still",
+  "element": "dark",
+  "scale": "target",
+  "summary": "Un spectre violet à un œil apparaît au-dessus de la cible parmi des orbes, puis s'efface.",
+  "family": {
+   "id": "one-eyed-spectre-orbs",
+   "head": "E400",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

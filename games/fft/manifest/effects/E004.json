@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E004",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "aura",
+  "motion": "implode",
+  "element": "healing",
+  "scale": "screen",
+  "summary": "Une spirale scintillante tourne puis un dôme ondulé se forme et s'efface.",
+  "family": {
+   "id": "spiral-wave-dome",
+   "head": "E004",
+   "confidence": 0.7
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

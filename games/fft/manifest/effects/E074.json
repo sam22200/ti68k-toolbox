@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E074",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "creature",
+  "motion": "rise",
+  "element": "fire",
+  "scale": "area",
+  "summary": "Une créature apparaît, des colonnes de flammes jaillissent puis un flash blanc couvre la zone.",
+  "family": {
+   "id": "fire-summon-columns",
+   "head": "E067",
+   "confidence": 0.55
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

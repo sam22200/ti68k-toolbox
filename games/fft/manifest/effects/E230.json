@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E230",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "cloud",
+  "motion": "fall",
+  "element": "earth",
+  "scale": "screen",
+  "summary": "Un bloc de roche tombe et éclate en nuages de poussière et éclats sur la zone.",
+  "family": {
+   "id": "falling-rock-dust",
+   "head": "E230",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

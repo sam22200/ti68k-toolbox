@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>FFT Studio — budget du pack I</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root { --bg:#15171c; --panel:#1e2129; --line:#2c303b; --text:#e6e6e6; --dim:#9aa0ab; --acc:#e0b050; --ok:#7fd18b; --ko:#ff8a65; --you:#6aa7ff; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, sans-serif; }
+header { display:flex; gap:14px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); background:var(--panel); position:sticky; top:0; z-index:5; flex-wrap:wrap; }
+header h1 { font-size:16px; margin:0; color:var(--acc); }
+header a { color:var(--text); }
+main { padding:14px 16px; }
+.dim { color:var(--dim); }
+.box { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:14px; }
+.nums { display:flex; gap:24px; flex-wrap:wrap; margin:8px 0; }
+.nums b { font-size:20px; display:block; }
+input[type=range] { width:100%; accent-color:var(--acc); }
+button { background:var(--acc); color:#111; border:0; border-radius:6px; padding:7px 14px; font:inherit; cursor:pointer; }
+button:disabled { background:#3a3f4b; color:var(--dim); cursor:default; }
+table { border-collapse:collapse; width:100%; }
+td, th { padding:3px 8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle; }
+th { color:var(--dim); font-weight:normal; font-size:12px; }
+tr.cut td { color:var(--dim); }
+tr.line td { border-bottom:3px solid var(--acc); }
+tr.near { background:#22252e; }
+img.pose { height:34px; image-rendering:pixelated; background:#bbb; }
+.st { font-size:11px; padding:1px 7px; border-radius:8px; border:1px solid var(--line); }
+.st.kept { border-color:var(--ok); color:var(--ok); }
+.st.cut { border-color:var(--ko); color:var(--ko); }
+.st.user { border-color:var(--you); color:var(--you); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Budget du pack I : poses de scène</h1>
+  <a href="/">chantier</a><a href="/sprites/">Sprites</a><a href="/batch/">Lots à valider</a>
+  <span id="state" class="dim">calcul…</span>
+</header>
+<main>
+  <div class="box">
+    <div class="dim">Décision prise le 2026-12-22 : environ 3/4 des poses de scène seules sont coupées, la place libérée
+      reste en marge du pack I. Les poses sont classées par valeur par octet ; valeur = apparitions × qui c'est
+      (<span id="imp"></span>) × (1 + (scènes − 1) / 4). Tu déplaces la ligne ; tes verdicts déjà donnés priment.</div>
+    <div class="nums">
+      <div><b id="kept">–</b>poses gardées</div>
+      <div><b id="kb">–</b>octets gardés</div>
+      <div><b id="freed">–</b>octets libérés</div>
+      <div><b id="free">–</b>libre du pack I</div>
+    </div>
+    <input type="range" id="slider" min="0" max="0" value="0">
+    <p><button id="ok" disabled>Valider cette ligne</button> <span id="lineinfo" class="dim"></span></p>
+  </div>
+  <table><thead><tr><th>rang</th><th></th><th>personnage</th><th>pose</th><th>groupe</th><th>valeur</th><th>octets</th><th>valeur / Ko</th><th>scènes</th><th></th></tr></thead>
+  <tbody id="rows"></tbody></table>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = (n) => n.toLocaleString('fr-FR');
+let P = null, keep = 0;
+
+function pooled(rows) {               // as common_actors stores a person's poses: a record (or its mirror) once
+  const seen = new Set(); let t = 0;
+  for (const r of rows) {
+    if (seen.has(r.person + r.rec) || seen.has(r.person + r.mir)) continue;
+    seen.add(r.person + r.rec); t += r.bytes;
+  }
+  return t;
+}
+function keptAt(r, i) { return r.user ? r.user === 'kept' : i < keep; }
+
+function draw() {
+  const rows = P.rows, kept = rows.filter((r, i) => keptAt(r, i));
+  const kb = pooled(kept), freed = P.bytes_all - kb;
+  $('#kept').textContent = `${kept.length} / ${P.n}`;
+  $('#kb').textContent = fmt(kb);
+  $('#freed').textContent = fmt(freed);
+  $('#free').textContent = `${fmt(P.free_before)} → ${fmt(P.free_before + freed)}`;
+  const moved = keep !== P.line.value;
+  $('#ok').disabled = !moved && P.line.state === 'approved';
+  $('#lineinfo').textContent = moved ? `ligne en vigueur : ${P.line.value} (${P.line.state === 'approved' ? 'validée' : 'proposée par ' + P.line.by})`
+    : (P.line.state === 'approved' ? 'ligne validée par toi' : `ligne proposée par ${P.line.by} : ${P.line.note || ''}`);
+  const band = P.band;
+  $('#rows').innerHTML = rows.map((r, i) => {
+    const k = keptAt(r, i), near = Math.abs(i - keep) < band, img = near || i < 12;
+    return `<tr class="${k ? '' : 'cut'} ${i === keep - 1 ? 'line' : ''} ${near ? 'near' : ''}">
+      <td>${r.rank}</td>
+      <td>${img ? `<img class="pose" loading="lazy" src="/sprites/api/characters/${esc(r.person)}/ti/${esc(r.pose)}.png">` : ''}</td>
+      <td><a href="/sprites/?char=${esc(r.person)}&pose=${esc(r.pose)}" style="color:inherit">${esc(r.name)}</a></td>
+      <td>${esc(r.pose)}</td><td>${r.group}</td><td>${r.value}</td><td>${r.bytes}</td><td>${r.per_kb}</td>
+      <td title="${esc(r.where.join(' '))}">${r.scenes} × ${r.appear}</td>
+      <td>${r.user ? `<span class="st user">${r.user === 'kept' ? 'gardée' : 'coupée'} par toi</span>` : `<span class="st ${k ? 'kept' : 'cut'}">${k ? 'gardée' : 'coupée'}</span>`}</td></tr>`;
+  }).join('');
+}
+
+$('#slider').oninput = (e) => { keep = +e.target.value; draw(); };
+$('#ok').onclick = async () => {
+  $('#ok').disabled = true;
+  const r = await fetch('api/line', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keep }) });
+  if (!r.ok) { alert((await r.json()).error); }
+  load();
+};
+async function load() {
+  const d = await (await fetch('api/plan')).json();
+  if (d.computing) { $('#state').textContent = d.error ? 'erreur : ' + d.error : 'mesure des poses en cours (~2,5 min la première fois)…'; setTimeout(load, 5000); return; }
+  P = d; keep = d.line.value;
+  $('#state').textContent = `${d.n} poses de scène seules, ${fmt(d.bytes_all)} octets`;
+  $('#imp').textContent = Object.entries(d.importance).map(([g, w]) => `${g} ${w}`).join(', ');
+  const s = $('#slider'); s.max = d.n; s.value = keep;
+  draw();
+}
+load();
+</script>
+</body>
+</html>

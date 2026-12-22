@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E006",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "pillar",
+  "motion": "fall",
+  "element": "holy",
+  "scale": "target",
+  "summary": "Des rayons de lumière verticaux, un éclat descend puis des lueurs bleues fleurissent au sol.",
+  "family": {
+   "id": "falling-spark-rays",
+   "head": "E005",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}
