@@ -2,7 +2,23 @@
  "schema": "FFT_EFFECT_1",
  "id": "E017",
  "verdict": null,
- "variants": {},
+ "variants": {
+  "ton-l3c3": {
+   "args": [
+    "--keep",
+    "0,1",
+    "--scale",
+    "0.55",
+    "--speed",
+    "1.8",
+    "--tone",
+    "3,3"
+   ],
+   "pool": "gain",
+   "by": "user",
+   "at": "2026-12-22T06:58:34"
+  }
+ },
  "notes": [],
  "ai": {
   "shape": "burst",

@@ -1,7 +1,14 @@
 {
  "schema": "FFT_EFFECT_1",
  "id": "E079",
- "verdict": null,
+ "verdict": {
+  "value": "share",
+  "state": "approved",
+  "by": "user",
+  "at": "2026-12-22T06:57:55",
+  "note": "",
+  "share_with": "E015"
+ },
  "variants": {},
  "notes": [],
  "ai": {
