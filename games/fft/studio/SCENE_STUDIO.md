@@ -249,9 +249,12 @@ chapel 3584 / view 2; 00d 4608 / view 1, as on the PS1). Default crop, actors by
 not under the box, PS1 against TI (tile, facing, pose within 8 px); off-map units are
 overlays; a still tail after the scene (the replay's cap) is cut. `scenepilot_ti.py S [--rows N] [play|measure|compare|gifs]` feeds the real
 player (FSC1/B0: ffs3, ffp3, ffcc, ffcp) under `x/studio/scenes/S/ti-real/`: 00d plays 103 s
-(PS1 102), PC = 68000 checksums. Three box rows (six peaked at 502k cycles, three 402k); bit 7
-of a beat's event puts its box at the top (scene.c), chosen per line on the TI geometry;
-event-only persons speak with an EVENT/EVTFACE.BIN face (Balbanes = 0). `scenebatch.py [CH]`
+(PS1 102), PC = 68000 checksums. Three box rows, the text pre-drawn half a row a frame; bit 7
+of a beat's event puts its box at the top. Beats aim at their end, gfx 12 actors glide; a line
+page shows one stage. `frame_windows`: the picture is the scene's reach (160 px across, 56 rows
+down; a tall picture's pan byte = x | rows/8, scene.c `pan_jump`), window and box side chosen
+per line. Slots by presence (13), one actor enters a frame; FMB1 bodies as two 16 x 26 strips;
+faces from EVTFACE.BIN (Balbanes 0, Death Corps fencer 48) or `BY_NAME`. `scenebatch.py [CH]`
 runs it on a chapter's traced scenes (not battles): view rule (the yaw while lines are read)
 vs the record with a proof PNG, `posebudget.budget` (a trial; builds read `sprite_kept`),
 objects to remove or ring, a confidence and points to settle (`x/studio/scenes/placement/`).
@@ -385,15 +388,12 @@ Academy's recruits, Delita) and, for conditional lines, a run where the conditio
   (START, CIRCLE) and the player's side made immortal (unit byte 5: team 0x30, flag 0x04),
   so the fight always ends; a line the script gives to a party member the jump does not
   bring may be missing. The film stops when the scenario leaves its last event.
-- The TI side exists only for scenes the TI already plays (`scenes.TI_SCENES`: 001). The
-  others get their PS1 film and map step; their TI side is M2's extractor.
-- The rip is a picture only: nothing yet builds a scene set from it (M2b, with the beats).
+- Shipped TI side: `scenes.TI_SCENES` (001) only; the placement extractor plays under `x/`.
 - A scene's place card is loaded on the way from the world map, which the jump never runs:
   it still held the new game's "Orbonne Monastery" (Igros's office showed it), so the film
   skips its pictures until the map is up. A battle's deployment screen still shows that
   title: poking `CURRENT_MAP` (0x33) or the location (0x31) at the jump does not change it.
-- The PS1 film starts at the scenario load (a few black frames), restarts from cold boot
-  each time (~15 s), and its pictures are JPEG (local only, never committed).
+- The PS1 film starts at the scenario load, restarts from cold boot (~15 s); JPEG, local.
 - Actors are read on the PS1 side only (M2a); the timeline still anchors on lines, and the
   actors' comparison with the TI is M4. Facing is shown as the RAM's quarter turn (0-3), not
   an on-screen direction, until M4 checks it against the world-to-screen convention.
