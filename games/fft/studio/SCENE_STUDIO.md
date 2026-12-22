@@ -252,8 +252,8 @@ player (FSC1/B0: ffs3, ffp3, ffcc, ffcp) under `x/studio/scenes/S/ti-real/`: 00d
 (PS1 102), PC = 68000 checksums. Three box rows, the text pre-drawn half a row a frame; bit 7
 of a beat's event puts its box at the top. Beats aim at their end, gfx 12 actors glide; a line page shows one stage. `frame_windows`: the picture is the scene's reach (160 px across, 56 rows
 down; a tall picture's pan byte = x | rows/8, scene.c `pan_jump`), window and box side chosen
-per line, following the PS1 camera (`cam` in each cast snapshot: g_battle_camera_integer_coords, 0x800f5b9c; a hold ends at each 8 px step of it, « hors cadre » counts only actors the PS1 shows;
-01c pans up 41-42.5 s and back 46.5-48.5 s as the PS1). Slots by presence (13), one actor enters a frame; FMB1 bodies as two 16 x 26 strips;
+per line, centred on the action first (`FOCUS`: the actors that move, during holds only (lines keep their box placement); a still hold takes the movers of a beat within 3 s; still actors weigh 0.5 out of frame), then on the PS1 camera (`cam` in each cast snapshot: g_battle_camera_integer_coords, 0x800f5b9c; a hold ends at each 8 px step of it, « hors cadre » counts only actors the PS1 shows;
+01c pans up 41-42.5 s and back 46.5-48.5 s as the PS1; what the PS1 does not frame together is not split, FACE_TO_FACE.md). Slots by presence (13), one actor enters a frame; FMB1 bodies as two 16 x 26 strips;
 faces from EVTFACE.BIN (Balbanes 0, Death Corps fencer 48) or `BY_NAME`. `scenebatch.py [CH]`
 runs it on a chapter's traced scenes (not battles): view rule (the yaw while lines are read)
 vs the record with a proof PNG, `posebudget.budget` (a trial; builds read `sprite_kept`),

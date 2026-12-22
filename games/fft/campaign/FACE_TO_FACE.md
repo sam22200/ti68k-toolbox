@@ -135,3 +135,12 @@ ids swapped in `fft.h`) leave 118-192 bytes in each of the four 65,000-byte bank
 
 Review film: the PC engine on the gate with MS_FACE forced (`face_checks.c`, `FACE_FILM=F`):
 `x/studio/staging/face-real.gif` (local).
+
+## Only what the PS1 shows together (2026-12-22)
+
+The user, on 11c (Riovanes, Wiegraf and Ramza 101-107 rows apart): « si la ps1 ne montre pas
+les deux bah ne montre pas les deux ». A split (face to face or Versus) is for two speakers
+the PS1 frames together; when the PS1 cuts from one to the other (shot and reverse shot),
+the TI follows its camera like any scene (`studio/SCENE_STUDIO.md`, the placement
+extractor's windows). 11c: no staging. Chapter I: none either (02a's Ramza and Wiegraf fit
+in 100 rows; the seven face-to-face candidates of 315 lines all fit with the box placed).

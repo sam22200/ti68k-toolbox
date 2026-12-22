@@ -178,6 +178,10 @@ def box_hides(states, parts, top):
 
 PAN_X, PAN_Y = 160, 56     # the player's reach: a picture 320 wide at most (PIC_STRIDE_MAX),
                            # 8 rows a step in a beat's pan byte's low 3 bits (scene.c)
+FOCUS = .1                 # a window 8 px off the action's centre (movers, speaker) costs this:
+                           # the action first, then the PS1 camera (the user, 2026-12-22, 01c)
+TALK_FOCUS = 0             # none while a line is open: its box placement frames the speaker (02a: 28
+                           # actors under the box at FOCUS, 21 at a quarter, 13 at none)
 CAM = .05                  # a window 8 px off the PS1 camera's framing costs this
                            # (an actor out of frame 2, a box hide up to 1)
 MOVE = .02                 # a window's cost per 8 px moved: it stays unless it has to
@@ -191,6 +195,22 @@ def outside(acts, wx, wy):
         ih = max(0, min(a[3] + 5, wy + 100) - max(a[3] - 21, wy))
         out += 1 - iw * ih / 416.
     return out
+
+
+def action(b):
+    """Where a beat's action is, in its actors' coordinates (body middle, feet - 13): the
+    actors that move during it (feet 4 px or more from start to end) and, for a line, its
+    speaker; None when nothing moves and nobody speaks. The movers' slots go in b['movers']."""
+    a0 = {a[0] >> 4: a for a in b['ends'][0]} if b.get('ends') else {}
+    a1 = {a[0] >> 4: a for a in b['ends'][1]} if b.get('ends') else {}
+    movers = {k for k in a0.keys() & a1.keys() if abs(a0[k][2] - a1[k][2]) + abs(a0[k][3] - a1[k][3]) >= 4}
+    b['movers'] = movers
+    pts = [((a0[k][2] + a1[k][2]) / 2, (a0[k][3] + a1[k][3]) / 2 - 13) for k in movers]
+    if b.get('who') is not None:
+        pts += [(a[2], a[3] - 13) for a in b['actors'] if a[0] >> 4 == b['who']][:1]
+    if not pts:
+        return None
+    return sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
 
 
 def frame_windows(beats):
@@ -212,14 +232,21 @@ def frame_windows(beats):
             for wy in ys:
                 # an actor out of frame is lost for the beat, one under the box only while
                 # the line is open: twice the weight (02c: Larg scrolled out for a free box)
-                o = 2 * sum(outside(seen(b), wx, wy) for b in g) / len(g)
+                o = sum(2 * outside([a for a in seen(b) if not b.get('movers') or a[0] >> 4 in b['movers']], wx, wy)
+                        + .5 * outside([a for a in seen(b) if b.get('movers') and a[0] >> 4 not in b['movers']], wx, wy)
+                        for b in g) / len(g)
                 m = MOVE * (abs(wx - prev[0]) + abs(wy - prev[1])) / 8 if prev else 0
                 m += sum(CAM * (abs(wx - b['cam'][0] + 80) + abs(wy - b['cam'][1] + 50)) / 8
                          for b in g if b.get('cam')) / len(g)
                 for top in ((False, True) if talk else (False,)):
                     hide = box_hides([[tuple(a[:3] + (a[3] - wy,) + a[4:]) for a in b['actors']] for b in g],
                                      [b['text'] for b in g], top) / len(g) if talk else 0
-                    cands.append((o + hide + m, top, wx, wy))
+                    # the action centred in the band the box leaves (rows 38-100 with the box at
+                    # the top, 0-62 at the bottom), in the screen's middle without a box
+                    cy = (69 if top else 31) if talk else 50
+                    f = sum((TALK_FOCUS if talk else FOCUS) * (abs(wx + 80 - b['focus'][0]) + abs(wy + cy - b['focus'][1])) / 8
+                            for b in g if b.get('focus')) / len(g)
+                    cands.append((o + hide + m + f, top, wx, wy))
         return min(cands)
 
     def seen(b):
@@ -228,6 +255,8 @@ def frame_windows(beats):
     def span(g):
         acts = [a for b in g for a in seen(b)]
         cams = [(int(b['cam'][0] - 80) // 8 * 8, int(b['cam'][1] - 50) // 8 * 8) for b in g if b.get('cam')]
+        cams += [(int(b['focus'][0] - 80) // 8 * 8, int(b['focus'][1] - cy) // 8 * 8)
+                 for b in g if b.get('focus') for cy in (31, 50, 69)]
         if not acts:
             return [c[0] for c in cams] or [0], [c[1] for c in cams] or [0]
         x0, x1 = min(a[2] for a in acts), max(a[2] for a in acts)
@@ -452,7 +481,8 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
                 done += len(x)
                 beats.append(dict(event=ev, actors=line_state(ta, tb, (ta + tb) / 2) if len(parts) > 1 else acts,
                                   hold=0, speaker=speaker, text=x, t=ta, line=ln['message'],
-                                  dwell=int(round(span * len(x) / total)), tc=(ta + tb) / 2))
+                                  dwell=int(round(span * len(x) / total)), tc=(ta + tb) / 2,
+                                  ends=(state(ta), state(tb)), who=slot.get(st.speaker_of(ln))))
             cum += span
             k += 1
             while k < len(times) and times[k] < t1 - 1e-6:
@@ -474,7 +504,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
             aim = tuple((a[0], there[a[0] >> 4][1] & ~2 | a[1] & 2) + there[a[0] >> 4][2:4] + a[4:]
                         if a[0] >> 4 in there else a for a in acts)   # the pose and its flip: the start's
             beats.append(dict(event=EVENT, actors=aim, hold=h, speaker='', text='', t=t, line=None,
-                              tc=t0 + h / TI_HZ))
+                              tc=t0 + h / TI_HZ, ends=(acts, end)))
             t0 += h / TI_HZ
             frames -= h
         k += 1
@@ -492,6 +522,19 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         # count (the PS1's screen is taller: its top actors would pull the window early)
         b['seen'] = tuple(st.ps1_sees(b['tc'], a[2] + fx, a[3] + fy, None if b['text'] else (80, 50))
                           for a in b['actors'])
+        b['focus'] = action(b)
+    # a still hold keeps the action of the nearest beat that has movers within 3 s (01c: the
+    # trio stands at the top, then comes down: the window waits on them, not on the still pair)
+    moving = [b for b in beats if b.get('movers')]
+    for b in beats:
+        if b['focus'] is None and not b['text'] and moving:
+            near = min(moving, key=lambda u: abs(u['tc'] - b['tc']))
+            if abs(near['tc'] - b['tc']) <= 3:
+                here = {a[0] >> 4: a for a in b['actors']}
+                ks = [k for k in near['movers'] if k in here]
+                if ks:
+                    b['movers'] = set(ks)
+                    b['focus'] = (sum(here[k][2] for k in ks) / len(ks), sum(here[k][3] - 13 for k in ks) / len(ks))
     ox, oy, pw, ph = frame_windows(beats)
     for b in beats:
         b['pan'] = (b['win'][0] - ox) | (b['win'][1] - oy) >> 3
