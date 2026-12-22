@@ -60,8 +60,8 @@ Bytes:
 
 - the routine: 2,986 bytes of code, 1,042 of tables (sine, reciprocals,
   masks), 696 of work RAM;
-- the data, all 29 effects: **9,879 bytes** (`make sizes`: 67 bytes an actor
-  plus each curve row it reads, cut to its window), 102 to 1,049 an effect.
+- the data, all 29 effects: **9,940 bytes** (`make sizes`: 67 bytes an actor
+  plus each curve row it reads, cut to its window), 103 to 1,054 an effect.
 
 ## What it does not do yet
 
