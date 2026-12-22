@@ -98,7 +98,8 @@ a { color: var(--accent2); }
 <div id="toast"></div>
 <script>
 const $ = s => document.querySelector(s);
-let D = null, tier = 'all', only = '', sel = null;
+// a deep link from another Studio (items.py: ?fx=E025) opens that effect
+let D = null, tier = 'all', only = '', sel = new URLSearchParams(location.search).get('fx');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const ko = n => n == null ? '—' : (n / 1000).toFixed(1).replace('.', ',') + ' Ko';
 function toast(t) { const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = 'none', 4000); }
@@ -114,7 +115,7 @@ async function load() {
   if ($('#cat').options.length == 1)
     for (const [k, v] of Object.entries(D.categories)) $('#cat').insertAdjacentHTML('beforeend', `<option value="${k}">${v}</option>`);
   render();
-  if (sel) show(sel);
+  if (sel && D.rows.some(x => x.id == sel)) show(sel);
 }
 
 const bad = r => r.film_error || (r.film && (r.film.ti_error || r.film.cast_seen === false));

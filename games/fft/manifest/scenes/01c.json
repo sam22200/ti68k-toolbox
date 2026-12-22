@@ -1,0 +1,203 @@
+{
+ "schema": "FFT_STUDIO_SCENE_1",
+ "scene": "01c",
+ "scenario": 28,
+ "events": [
+  28,
+  29
+ ],
+ "map": 9,
+ "name": "Citadel of Igros Castle",
+ "created": "2026-12-21T03:43:14-06:00",
+ "notes": [
+  {
+   "id": 1,
+   "t": null,
+   "side": "map",
+   "x": null,
+   "y": null,
+   "line": null,
+   "text": "Igros : la scène TI doit garder l'eau de ffs3 (WATERFALL.md, choix du 2026-12-06) : les 3 chutes en cordes blanches qui ondulent (C, 1 px toutes les 2 images) et l'eau calme avec les reflets de la chapelle (A, une phase toutes les 16 images). Masques lus sur le disque par tools/igros_scene.py (palettes 5 et 7 = chutes, 2 = eau calme). Cadre proposé x 128, y 48 : 100 % des chutes, 88 % de l'eau calme. À trancher au rip : la palette (scène 25/55/82 contre C2 10/34/65 choisie pour Igros).",
+   "author": "claude",
+   "at": "2026-12-21T16:53:20-06:00",
+   "state": "answered",
+   "replies": []
+  }
+ ],
+ "decisions": {
+  "view": {
+   "value": 2,
+   "state": "proposed",
+   "author": "claude",
+   "at": "2026-12-21T03:43:14-06:00",
+   "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)",
+   "previous": {
+    "value": 2,
+    "state": "approved",
+    "author": "default",
+    "at": "2026-12-21T03:43:14-06:00",
+    "note": "default: a first guess, to choose in the map step"
+   }
+  },
+  "trim": {
+   "value": null,
+   "state": "approved",
+   "author": "default",
+   "at": "2026-12-21T03:43:14-06:00",
+   "note": "default: a first guess, to choose in the map step"
+  },
+  "frame": {
+   "value": {
+    "x": 128,
+    "y": 48,
+    "w": 160
+   },
+   "state": "proposed",
+   "author": "claude",
+   "at": "2026-12-21T16:43:00-06:00",
+   "note": "centré sur la scène de dialogue (pieds de x 164 à 248, y 112 à 142 sur la vue 2) ; y 48 garde l'acteur le plus bas (pieds y 142), au plus haut sans vide noir ; sorties hors cadre (x 92 et 308)",
+   "previous": {
+    "value": null,
+    "state": "approved",
+    "author": "default",
+    "at": "2026-12-21T03:43:14-06:00",
+    "note": "default: a first guess, to choose in the map step"
+   }
+  },
+  "staging": {
+   "value": "normal",
+   "state": "approved",
+   "author": "default",
+   "at": "2026-12-21T03:43:14-06:00",
+   "note": "default: a first guess, to choose in the map step"
+  },
+  "weather": {
+   "value": "none",
+   "state": "approved",
+   "author": "default",
+   "at": "2026-12-21T03:43:14-06:00",
+   "note": "no weather on the disc"
+  }
+ },
+ "undo": [
+  {
+   "at": "2026-12-21T03:43:14-06:00",
+   "what": "view",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "view"
+     ],
+     "before": {
+      "value": 2,
+      "state": "approved",
+      "author": "default",
+      "at": "2026-12-21T03:43:14-06:00",
+      "note": "default: a first guess, to choose in the map step"
+     },
+     "after": {
+      "value": 2,
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T03:43:14-06:00",
+      "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)",
+      "previous": {
+       "value": 2,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:43:14-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T09:49:26-06:00",
+   "what": "frame",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "frame"
+     ],
+     "before": {
+      "value": null,
+      "state": "approved",
+      "author": "default",
+      "at": "2026-12-21T03:43:14-06:00",
+      "note": "default: a first guess, to choose in the map step"
+     },
+     "after": {
+      "value": {
+       "x": 120,
+       "y": 29,
+       "w": 160
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T09:49:26-06:00",
+      "note": "recadrage par défaut : extérieur, rien de coupé ; acteurs du film PS1",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:43:14-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T16:43:00-06:00",
+   "what": "frame",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "frame"
+     ],
+     "before": {
+      "value": {
+       "x": 120,
+       "y": 29,
+       "w": 160
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T09:49:26-06:00",
+      "note": "recadrage par défaut : extérieur, rien de coupé ; acteurs du film PS1",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:43:14-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     },
+     "after": {
+      "value": {
+       "x": 128,
+       "y": 48,
+       "w": 160
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T16:43:00-06:00",
+      "note": "centré sur la scène de dialogue (pieds de x 164 à 248, y 112 à 142 sur la vue 2) ; y 48 garde l'acteur le plus bas (pieds y 142), au plus haut sans vide noir ; sorties hors cadre (x 92 et 308)",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:43:14-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "redo": []
+}

@@ -33,6 +33,20 @@ h2 { font-size:15px; margin:18px 0 8px; }
 .acts { display:flex; gap:6px; margin-top:6px; }
 .banner { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:8px 0; }
 .err { color:var(--ko); }
+.card { cursor:zoom-in; }
+.acts a, .dact a { color:var(--acc); font-size:12px; align-self:center; }
+#detail { position:fixed; inset:0; background:rgba(0,0,0,.82); z-index:20; overflow:auto; padding:18px; cursor:zoom-out; }
+#detail[hidden] { display:none; }
+#detail .box { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px; max-width:none; width:max-content; min-width:min(720px, 100%); margin:0 auto; cursor:default; }
+#detail h3 { margin:0 0 6px; font-size:15px; } #detail h3 b { color:var(--acc); }
+#detail pre { background:#11131a; border:1px solid var(--line); border-radius:6px; padding:6px 8px; margin:6px 0; white-space:pre-wrap; font-size:12px; max-width:900px; }
+.dact { display:flex; gap:8px; margin:8px 0; flex-wrap:wrap; align-items:center; }
+.dact .on { border-color:var(--acc); color:var(--acc); }
+.views { display:flex; flex-direction:column; gap:12px; margin-top:8px; }
+.vrow { display:flex; gap:12px; align-items:flex-start; }
+.vrow.off { opacity:.45; }
+.vrow figure { margin:0; } .vrow figcaption { font-size:11px; color:var(--dim); margin-bottom:3px; }
+.vrow img { image-rendering:pixelated; image-rendering:crisp-edges; background:#fff; display:block; }
 </style>
 </head>
 <body>
@@ -43,8 +57,9 @@ h2 { font-size:15px; margin:18px 0 8px; }
   <a href="../">← Studios</a>
 </header>
 <main id="main"><p class="dim">Aucun lot pour l'instant : Claude en prépare un quand il a des propositions sûres.</p></main>
+<div id="detail" hidden></div>
 <script>
-const S = { id: null, rec: null, stamp: -1 };
+const S = { id: null, rec: null, stamp: -1, open: null, scale: 3 };
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const CONF = { high: 'sûre', medium: 'moyenne', low: 'faible' };
@@ -67,21 +82,76 @@ function val(v) {
 function card(e, i, small) {
   const v = S.rec.verdicts[i];
   const pic = (u, side) => u ? `<img data-url="../${esc(u)}" alt="${side}">` : `<div class="none">${side} —</div>`;
-  const can = !v && !e.now && (e.part === 'doubt' || S.rec.sample.includes(i) || ['review', 'doubts', 'closed'].includes(S.rec.state));
   // Before the block goes, one of its items may be turned down alone: the block goes without it.
-  const except = !v && !e.now && !can && e.part === 'block' && ['sampling', 'open'].includes(S.rec.state);
+  const [can, except] = judgeable(i);
   const verdict = v ? (v.value === 'approve' ? '<span class="ok">✓ validé</span>' : v.value === 'reject' ? '<span class="ko">✗ refusé</span>'
-    : `<span class="dim">sauté : ${esc(v.why)}</span>`) : e.now ? `<span class="dim">${esc(e.now)}</span>` : '';
-  return `<div class="card ${v ? 'done-' + v.value : ''} ${e.now && !v ? 'stale' : ''}">
+    : `<span class="dim">sauté : ${esc(v.why)}</span>`) : e.now ? `<span class="dim">dépassée : ${esc(e.now)}</span>` : '';
+  return `<div class="card ${v ? 'done-' + v.value : ''} ${e.now && !v ? 'stale' : ''}" onclick="detail(${i})" title="détail et zoom">
     <div class="pair">${pic(e.ps1, 'PS1')}${pic(e.ti, 'TI')}</div>
     <div class="lab"><b>${esc(e.item)}</b> ${esc(e.key)} → ${esc(val(e.value))}
       <span class="conf">${CONF[e.confidence] || e.confidence}</span>
       ${e.family ? `<span class="dim">famille ${esc(e.family)}, chef ${esc(e.rep)}</span>` : ''}</div>
     ${small ? '' : `<div class="lab dim">${esc(e.why)}</div>`}
-    <div class="acts">${can ? `<button onclick="judge(${i},'approve')">✓ Valider</button><button onclick="judge(${i},'reject')">✗ Refuser</button>`
-      : except ? `<button title="refusée seule, le bloc partira sans elle" onclick="judge(${i},'reject')">✗ Exception</button>` : ''} ${verdict}</div>
+    <div class="acts" onclick="event.stopPropagation()">${buttons(e, i, can, except)} ${verdict}
+      ${e.href ? `<a href="${esc(e.href)}" target="_blank" title="ouvrir dans le Studio pour le corriger">Studio ↗</a>` : ''}</div>
   </div>`;
 }
+
+function buttons(e, i, can, except) {
+  if (can) return `<button onclick="judge(${i},'approve')">✓ Valider</button><button onclick="judge(${i},'reject')">✗ Refuser</button>`;
+  if (except) return `<button title="refusée seule, le bloc partira sans elle" onclick="judge(${i},'reject')">✗ Exception</button>`;
+  return '';
+}
+function judgeable(i) {
+  const e = S.rec.items[i], v = S.rec.verdicts[i];
+  const can = !v && !e.now && (e.part === 'doubt' || S.rec.sample.includes(i) || ['review', 'doubts', 'closed'].includes(S.rec.state));
+  return [can, !v && !e.now && !can && e.part === 'block' && ['sampling', 'open'].includes(S.rec.state)];
+}
+
+// The detail: the PS1 and TI pictures side by side at 1:1 or x3, never smoothed (four views for
+// a map's look or kept views), the value and the why in full, the Studio page to correct it.
+function detail(i) { S.open = i; drawDetail(); }
+function closeDetail() { S.open = null; $('#detail').hidden = true; $('#detail').innerHTML = ''; }
+function fit(img) { if (img.naturalWidth) img.style.width = img.naturalWidth * S.scale + 'px'; }
+function zoom(k) { S.scale = k; drawDetail(); }
+function drawDetail() {
+  const i = S.open, d = $('#detail');
+  if (i === null || !S.rec) return closeDetail();
+  const e = S.rec.items[i], v = S.rec.verdicts[i];
+  const [can, except] = judgeable(i);
+  const pic = (u, side) => u ? `<img data-url="../${esc(u)}" alt="${side}" onload="fit(this)">` : `<div class="dim">${side} —</div>`;
+  const rows = (e.views || [{ rot: null, ps1: e.ps1, ti: e.ti, kept: true }]).map((x) => `
+    <div class="vrow ${x.kept ? '' : 'off'}">
+      <figure><figcaption>PS1${x.rot !== null ? ' · vue ' + x.rot : ''}</figcaption>${pic(x.ps1, 'PS1')}</figure>
+      <figure><figcaption>TI${x.rot !== null ? ' · vue ' + x.rot : ''}${x.kept ? '' : ' · non gardée'}</figcaption>${pic(x.ti, 'TI')}</figure>
+    </div>`).join('');
+  d.innerHTML = `<div class="box" onclick="event.stopPropagation()">
+    <h3><b>${esc(e.item)}</b> ${esc(e.key)} <span class="conf">${CONF[e.confidence] || e.confidence}</span>
+      ${e.family ? `<span class="dim">famille ${esc(e.family)}, chef ${esc(e.rep)}</span>` : ''}</h3>
+    <div class="dim">Valeur proposée :</div><pre>${esc(typeof e.value === 'object' ? JSON.stringify(e.value, null, 1) : String(e.value))}</pre>
+    <div class="dim">Pourquoi :</div><pre>${esc(e.why || '—')}</pre>
+    ${e.now && !v ? `<p class="dim">Dépassée : ${esc(e.now)} (le bloc partira sans elle).</p>` : ''}
+    <div class="dact">
+      <button class="${S.scale === 1 ? 'on' : ''}" onclick="zoom(1)">1:1</button>
+      <button class="${S.scale === 3 ? 'on' : ''}" onclick="zoom(3)">×3</button>
+      ${buttons(e, i, can, except)}
+      ${(can || except) && e.href ? `<button title="la refuse ici, puis ouvre le Studio pour faire mieux" onclick="rejectFix(${i})">✗ Refuser et corriger</button>` : ''}
+      ${e.href ? `<a href="${esc(e.href)}" target="_blank">Ouvrir dans le Studio ↗</a>` : ''}
+      <span>${v ? (v.value === 'approve' ? '<span class="ok">✓ validé</span>' : v.value === 'reject' ? '<span class="ko">✗ refusé</span>' : `<span class="dim">sauté : ${esc(v.why)}</span>`) : ''}</span>
+      <span class="dim">Échap ou clic à côté : fermer</span>
+    </div>
+    <div class="views">${rows}</div>
+  </div>`;
+  d.hidden = false;
+  pics();
+}
+async function rejectFix(i) {
+  const w = window.open(S.rec.items[i].href, '_blank');      // opened in the click itself: no popup block
+  await judge(i, 'reject');
+  if (w) w.focus();
+}
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && S.open !== null) closeDetail(); });
+$('#detail').addEventListener('click', closeDetail);
 
 function draw() {
   const r = S.rec;
@@ -91,7 +161,7 @@ function draw() {
   const doubts = r.items.map((e, i) => [e, i]).filter(([e]) => e.part === 'doubt');
   const sampleOk = r.sample.length && r.sample.every((i) => r.verdicts[i] && r.verdicts[i].value !== 'reject')
     && r.sample.some((i) => r.verdicts[i] && r.verdicts[i].value === 'approve');
-  const left = rest.filter(([, i]) => !r.verdicts[i]).length;
+  const left = rest.filter(([e, i]) => !r.verdicts[i] && !e.now).length;   // a proposal out of date does not go
   $('#head').textContent = `${r.title} · ${STATE[r.state] || r.state}`;
   $('#main').innerHTML = `
     <div class="banner">
@@ -121,6 +191,9 @@ function pics() {
     if (PICS.cache.has(u)) img.src = PICS.cache.get(u);
     else if (!PICS.asked.has(u)) { PICS.asked.add(u); PICS.queue.push(u); }
   }
+  // the open detail's pictures first: they are the ones being looked at
+  const first = [...document.querySelectorAll('#detail img[data-url]')].map((x) => x.dataset.url).filter((u) => PICS.queue.includes(u));
+  PICS.queue = [...first, ...PICS.queue.filter((u) => !first.includes(u))];
   pump();
 }
 function pump() {
@@ -152,7 +225,7 @@ async function list() {
   S.id = S.id || (all.find((b) => b.id === want) || all.find((b) => b.state !== 'closed') || all[0]).id;
   $('#pick').value = S.id;
 }
-async function load() { if (S.id) { S.rec = await api(`api/batches/${S.id}`); draw(); } }
+async function load() { if (S.id) { S.rec = await api(`api/batches/${S.id}`); draw(); if (S.open !== null) drawDetail(); } }
 $('#pick').onchange = (ev) => { S.id = ev.target.value; history.replaceState(null, '', '?batch=' + S.id); load(); };
 async function tick() {
   try { const s = (await api('api/stamp')).stamp; if (s !== S.stamp) { S.stamp = s; await list(); await load(); } } catch (e) { /* server away */ }

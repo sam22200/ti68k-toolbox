@@ -275,6 +275,8 @@ static u16 vplane;                      // bytes of one plane of the unpacked ra
 #define PANEL_ROWS 29                   // portrait sets the height; level overlays its lower corner
 #define PANEL_Y (RT_H - PANEL_ROWS)
 #define FC_ROWS 9                       // the prediction: a white box, black frame, small font
+#define FC_TAG 16                       // the target's reaction tag: bytes 16..25 of the same rows
+                                        // (forecast_panel.inc), the box keeping bytes 4..15
 #define PANEL_GAUGE_W 40                // MP + gap + 999/999 in the existing small font
 #define TARGET_STATS_X (61 - PANEL_GAUGE_W - 2) // rounded gauge ends against the target portrait
 #define WIN_ROWS 47                     // bottom-right menu / preview: tab plus six lines
@@ -8430,16 +8432,12 @@ static void make_panel(u8 side, u8 i)
     rt_light = sl; rt_dark = sd;
 }
 
+#include "forecast_rows.inc"
+
 static void draw_forecast(void)
 {
-    const u8 *l = (const u8 *)W->forecast[0], *d = (const u8 *)W->forecast[1], *m = (const u8 *)W->forecast[2];
-    u8 *p = (u8 *)rt_light + (PANEL_Y - FC_ROWS - 1) * RT_PBYTES;
-    u8 *q = (u8 *)rt_dark + (PANEL_Y - FC_ROWS - 1) * RT_PBYTES, r, k;
-    for (r = 0; r < FC_ROWS; r++, l += RT_PBYTES, d += RT_PBYTES, m += RT_PBYTES, p += RT_PBYTES, q += RT_PBYTES)
-        for (k = 2; k < 8; k += 2) {           // the box stays within bytes 4..15 (96 px)
-            u32 a = ~RD32(m, k);
-            WR32(p, k, (RD32(p, k) & a) | RD32(l, k)); WR32(q, k, (RD32(q, k) & a) | RD32(d, k));
-        }
+    forecast_draw((const u8 *)W->forecast[0], (u8 *)rt_light + (PANEL_Y - FC_ROWS - 1) * RT_PBYTES,
+                  (u8 *)rt_dark + (PANEL_Y - FC_ROWS - 1) * RT_PBYTES);
 }
 
 // The cached panel is aligned to ten bytes on either screen side, so its mask needs no shifts.

@@ -20,6 +20,8 @@ os.environ['FFT_STUDIO_SANDBOX'] = str(SB)
 os.environ['FFT_SPRITE_SANDBOX'] = str(SB)
 os.environ['FFT_EFFECT_SANDBOX'] = str(SB)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import testkit         # noqa: E402
+testkit.seed(SB, 'maps', 'ledger')                # the pinned records, never the live ones
 import batch            # noqa: E402
 import ledger as lg     # noqa: E402
 import mapstudio as ms  # noqa: E402
@@ -139,6 +141,46 @@ def test_rejected_sample():
     assert v['replay_ok'] and all('now' in e for e in v['items'])
 
 
+def test_links_and_views():
+    href = lambda **e: batch.studio_href(dict(e, item=batch.SIDE[e['studio']].item(dict(e))))   # noqa: E731
+    assert href(studio='maps', subject='16', key='look') == '/maps/?map=16&tab=look'
+    assert href(studio='maps', subject='16', key='fx_rain') == '/maps/?map=16&tab=fx'
+    assert href(studio='maps', subject='16', key='orientations') == '/maps/?map=16&tab=dec'
+    assert href(studio='scenes', subject='037', key='trim') == '/scenes/?scene=037&tab=map'
+    assert href(studio='sprites', subject='ramza', key='pose:32') == '/sprites/?char=ramza&pose=32'
+    assert href(studio='sprites', subject='ramza', key='anim:3') == '/sprites/?char=ramza&anim=3'
+    assert href(studio='sprites', subject='ramza', key='look') == '/sprites/?char=ramza'
+    assert href(studio='effects', subject='E025', key='verdict') == '/effects/?fx=E025'
+    v = batch.views(dict(studio='maps', subject='16', key='look', value=dict(crisp=.5)))
+    assert [x['rot'] for x in v] == [0, 1, 2, 3] and all('&look=' in x['ti'] and x['kept'] for x in v)
+    v = batch.views(dict(studio='maps', subject='16', key='orientations', value=[0, 2]))
+    assert [x['kept'] for x in v] == [True, False, True, False] and '&look=' not in v[0]['ti']
+    assert len(batch.views(dict(studio='effects', subject='E025', key='verdict', ps1='a', ti='b'))) == 1
+
+
+def test_corrected_in_studio():
+    """A proposal the user corrects in its Studio (the batch page's « Studio ↗ ») is out of
+    date: the page shows it, it can no longer be judged, and the block goes without it."""
+    maps_proposed()
+    es = batch.collect('maps', confidence=lambda e: 'high')
+    rec = batch.create(es, 'corrigée', seed=5)
+    bid = rec['id']
+    rest = [i for i, e in enumerate(rec['items']) if e['part'] == 'block' and i not in rec['sample']]
+    fixed = rest[0]
+    m = int(rec['items'][fixed]['subject'])
+    v = batch.view(bid)
+    assert v['items'][fixed]['now'] == '' and v['items'][fixed]['href'] == '/maps/?map=%d&tab=look' % m
+    ms.decide(m, 'look', dict(crisp=.25), author='user')                    # corrected in the map Studio
+    v = batch.view(bid)
+    assert v['items'][fixed]['now'].startswith('plus proposée'), v['items'][fixed]['now']
+    for i in rec['sample']:
+        batch.judge(bid, i, 'approve')
+    rec = batch.approve_block(bid)
+    assert fixed in rec['block']['skipped'] and fixed not in rec['block']['applied']
+    d = ms.record(m)['decisions']['look']
+    assert d['author'] == 'user' and d['value'].get('crisp') == .25, 'the correction stays'
+
+
 def test_sprites_and_effects():
     import spritestudio as ss
     import fxdecide
@@ -184,13 +226,16 @@ def main():
     test_draw()
     test_block()
     test_rejected_sample()
+    test_links_and_views()
+    test_corrected_in_studio()
     test_sprites_and_effects()
     assert digest() == before, 'the committed records and ledger are never written'
     assert (sorted((FFT / 'manifest/batches').glob('*')) if (FFT / 'manifest/batches').exists() else []) == real_batches
     assert batch.records_dir() == SB / 'batches' and lg.where() == SB / 'ledger.jsonl'
     print('batch-test: block and doubts, the seed replayed, the user\'s gesture only, the sample first, '
           'a rejected sample closing the block, an exception out of the block, changed proposals skipped, Studio '
-          'functions and ledger, sprites, effects and their families')
+          'functions and ledger, sprites, effects and their families, Studio links and details, a proposal '
+          'corrected in its Studio out of date')
 
 
 if __name__ == '__main__':
