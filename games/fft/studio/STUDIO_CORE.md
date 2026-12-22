@@ -260,6 +260,8 @@ opens the item in its Studio on the tab where it is corrected (`batch.studio_hre
 `?map=N&tab=look|fx|dec`, scenes `?scene=S&tab=map`, sprites `?char=K&pose=P`, effects
 `?fx=E`); « Refuser et corriger » rejects it, then opens that page. A correction made there
 leaves the proposal out of date (`pending`): no verdict on it, the block goes without it.
+Each card and detail names its subject beside the id (`batch.name`: map:083 Zirekile
+Falls, a scene's place, a person's name, an effect's name), read once per catalogue.
 
 Each verdict goes through the Studio's own functions, so through `decision_rule`, undo and
 the ledger, whose lines carry the batch id (`ledger.BATCH`):
