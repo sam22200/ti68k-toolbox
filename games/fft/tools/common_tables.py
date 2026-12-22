@@ -708,6 +708,18 @@ def equipment_tables(d):
     return out
 
 
+def innate_reactions(d):
+    """CJ_REACTIONS: each job's innate reaction (main_unit_enable_rsm_flags sets the four
+    innate abilities' flags beside the equipped R/S/M): id - 0x1A5, 0 none. Every monster
+    job's is Counter, Arch Angel's Face Up; no job has two."""
+    out = bytearray(160)
+    for job in range(160):
+        r = [a for a in d.job(job)['innate'] if 0x1a6 <= a < 0x1c6]
+        assert len(r) <= 1, (job, r)
+        if r: out[job] = r[0] - 0x1a5
+    return out
+
+
 def build(d):
     job_names = management_data.names(d.bat, management_data.JOB_NAMES, JOBS)
     item_names = management_data.names(d.bat, management_data.ITEM_NAMES, ITEMS)
@@ -774,7 +786,7 @@ def build(d):
     maps=d.bat[0x800f5e74-battle.BAT:0x800f6674-battle.BAT]
     assert len(maps)==2048
     aliases=bytearray([255]*64);aliases[7]=22;aliases[19]=56
-    section(battle_records(d)+movement+equipment_tables(d)+d.at(0x80066064,96)+maps+aliases+b''.join(struct.pack('>H',int.from_bytes(d.at(battle.ITEMS+12*i+8,2),'little'))for i in range(256))+d.at(battle.WEAPONS,128*8))
+    section(battle_records(d)+movement+equipment_tables(d)+d.at(0x80066064,96)+maps+aliases+b''.join(struct.pack('>H',int.from_bytes(d.at(battle.ITEMS+12*i+8,2),'little'))for i in range(256))+d.at(battle.WEAPONS,128*8)+innate_reactions(d))
     assert len(offs) == 14 and len(body) < 65000
     struct.pack_into('>15H', body, 4, *offs, len(body))
     return bytes(body)

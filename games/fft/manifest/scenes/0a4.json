@@ -1,0 +1,205 @@
+{
+ "schema": "FFT_STUDIO_SCENE_1",
+ "scene": "0a4",
+ "scenario": 164,
+ "events": [
+  164,
+  165
+ ],
+ "map": 38,
+ "name": "Goug Machine City",
+ "created": "2026-12-21T09:49:26-06:00",
+ "notes": [],
+ "decisions": {
+  "view": {
+   "value": 2,
+   "state": "approved",
+   "author": "default",
+   "at": "2026-12-21T09:49:26-06:00",
+   "note": "default: a first guess, to choose in the map step"
+  },
+  "trim": {
+   "value": {
+    "view": 2,
+    "walls": [
+     1,
+     3
+    ],
+    "hmax": 14,
+    "caps": true
+   },
+   "state": "proposed",
+   "author": "claude",
+   "at": "2026-12-21T15:45:16-06:00",
+   "note": "recadrage par défaut : intérieur, murs coupés devant les acteurs (restes flottants retirés) ; acteurs aux cases de départ ENTD",
+   "previous": {
+    "value": null,
+    "state": "approved",
+    "author": "default",
+    "at": "2026-12-21T09:49:26-06:00",
+    "note": "default: a first guess, to choose in the map step"
+   }
+  },
+  "frame": {
+   "value": {
+    "x": 120,
+    "y": 26,
+    "w": 160
+   },
+   "state": "proposed",
+   "author": "claude",
+   "at": "2026-12-21T15:45:16-06:00",
+   "note": "recadrage par défaut : intérieur, murs coupés devant les acteurs (restes flottants retirés) ; acteurs aux cases de départ ENTD",
+   "previous": {
+    "value": null,
+    "state": "approved",
+    "author": "default",
+    "at": "2026-12-21T09:49:26-06:00",
+    "note": "default: a first guess, to choose in the map step"
+   }
+  },
+  "staging": {
+   "value": "normal",
+   "state": "approved",
+   "author": "default",
+   "at": "2026-12-21T09:49:26-06:00",
+   "note": "default: a first guess, to choose in the map step"
+  },
+  "weather": {
+   "value": "none",
+   "state": "approved",
+   "author": "default",
+   "at": "2026-12-21T09:49:26-06:00",
+   "note": "no weather on the disc"
+  }
+ },
+ "undo": [
+  {
+   "at": "2026-12-21T09:49:26-06:00",
+   "what": "frame",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "frame"
+     ],
+     "before": {
+      "value": null,
+      "state": "approved",
+      "author": "default",
+      "at": "2026-12-21T09:49:26-06:00",
+      "note": "default: a first guess, to choose in the map step"
+     },
+     "after": {
+      "value": {
+       "x": 120,
+       "y": 25,
+       "w": 160
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T09:49:26-06:00",
+      "note": "recadrage par défaut : extérieur, rien de coupé ; acteurs : cases de départ ENTD (pas de film)",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T09:49:26-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T15:45:16-06:00",
+   "what": "trim",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "trim"
+     ],
+     "before": {
+      "value": null,
+      "state": "approved",
+      "author": "default",
+      "at": "2026-12-21T09:49:26-06:00",
+      "note": "default: a first guess, to choose in the map step"
+     },
+     "after": {
+      "value": {
+       "view": 2,
+       "walls": [
+        1,
+        3
+       ],
+       "hmax": 14,
+       "caps": true
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T15:45:16-06:00",
+      "note": "recadrage par défaut : intérieur, murs coupés devant les acteurs (restes flottants retirés) ; acteurs aux cases de départ ENTD",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T09:49:26-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T15:45:16-06:00",
+   "what": "frame",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "frame"
+     ],
+     "before": {
+      "value": {
+       "x": 120,
+       "y": 25,
+       "w": 160
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T09:49:26-06:00",
+      "note": "recadrage par défaut : extérieur, rien de coupé ; acteurs : cases de départ ENTD (pas de film)",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T09:49:26-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     },
+     "after": {
+      "value": {
+       "x": 120,
+       "y": 26,
+       "w": 160
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T15:45:16-06:00",
+      "note": "recadrage par défaut : intérieur, murs coupés devant les acteurs (restes flottants retirés) ; acteurs aux cases de départ ENTD",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T09:49:26-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "redo": []
+}

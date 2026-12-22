@@ -2,6 +2,15 @@
 // Shared encounter generation, overlaid with campaign saves on the TI.
 
 #ifdef FFT_CHAPTER
+// A unit's reaction at its load: the equipped one (main_unit_calculate_rsm: an ENTD id kept,
+// ENTD 0x1FE one of those it learned -- only the Squire's Counter Tackle can be, battle.py --
+// a monster none), else its job's innate one (main_unit_enable_rsm_flags: every monster's
+// Counter). One slot: no job with an innate reaction equips one in the source's encounters.
+static u16 unit_reaction(const Unit *u,u8 code,u8 tackle)
+{
+    u16 id=code==UNIT_REACTION_RANDOM?(tackle&&!unit_monster(u)?REACTION_TACKLE:0):code?(u16)(0x1A5+code):0;
+    return id?id:cj_innate_reaction(common,u->job);
+}
 // Unused capacity is never a tactical occupant or a persistent party member.
 // Active loops use NUNIT; clearing spare slots also makes repeated loads safe.
 static void clear_spare_units(void)
@@ -37,6 +46,7 @@ static void fixed_units(void)
         for(k=0;k<5;k++){u->eq[k]=d->eq[k][0];u->raw[k]=RD32(igfx+CD(UNIT_RAW),(u16)(i*10+2*k));}
         unit_stats(u);
         unit_status_seed(u,0); // fixed encounters need innate Float just like generated units
+        st.reaction[i]=unit_reaction(u,d->reaction,0); // (no R/S/M learned: nothing drawn)
     }
     unit_reward_fields();monster_refresh();
 }
@@ -108,6 +118,9 @@ void battle_units(void)
         u->defend = 0;                             // then one of the two it knows (what was learned
         u->sq_jp = u->sq_tjp = 0;                  // kept for the campaign save)
         u->sq_learned = u->rsm = 0;
+#ifdef FFT_CHAPTER
+        st.reaction[i] = unit_reaction(u, unit_defs[i].reaction, 0);
+#endif
         if (unit_defs[i].type == 2) continue;
         if (jobs[u->job].row) {                    // another job: the Squire's JP and abilities
             LearnBits mask = DRAW_BASIC;
@@ -126,6 +139,9 @@ void battle_units(void)
         if (((100UL * rand15()) >> 15) < DEFEND_RATE && jp >= DEFEND_JP) {
             u->rsm |= 0x80; u->defend = !(rand15() >> 14);
         }
+#ifdef FFT_CHAPTER                             // the one learned reaction FFT equips (its pick
+        st.reaction[i] = unit_reaction(u, unit_defs[i].reaction, u->rsm & 1);   // of one: no draw)
+#endif
         if (jobs[u->job].row) u->sq_jp = jp;
     }
     {
