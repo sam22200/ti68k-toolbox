@@ -48,6 +48,16 @@ class Classify(unittest.TestCase):
         # the Studios' code feeds the rips: rebuilt and checked by the fast lane (was Studio-only)
         self.assertEqual(self.lane('games/fft/studio/look.py', 'tools/bin/fft-effects'), 'fast')
 
+    def test_records(self):
+        # a records snapshot holds the live Studio records only (the standing OK, 2026-12-22)
+        self.assertEqual(gc.records_only(['games/fft/manifest/maps/103.json', 'games/fft/manifest/maps/progress.json',
+                                          'games/fft/manifest/scenes/01a.json', 'games/fft/manifest/sprites/ramza.json',
+                                          'games/fft/manifest/effects/E034.json', 'games/fft/manifest/ledger.jsonl']), [])
+        for f in ('games/fft/manifest/golden.json', 'games/fft/campaign/shipped.mk', 'games/fft/studio/look.py',
+                  'games/fft/manifest/maps/022/x.json', 'games/fft/campaign/packages/chapter-01.json', 'README.md'):
+            self.assertEqual(gc.records_only([f]), [f], f)
+        self.assertEqual(self.lane('games/fft/manifest/ledger.jsonl'), 'fast')
+
     def test_main_moved(self):
         # the orchestrator's hand rule (2026-12-21), never narrower
         self.assertTrue(gc.main_moved_ok(['games/fft/studio/look.py', 'games/fft/studio/web/x.html',
@@ -213,6 +223,80 @@ class Keeper(unittest.TestCase):
         self.g.batch(self.g.queued(), dry=False)
         self.assertEqual(self.state('b1'), 'merged')
         self.assertEqual(set(self.stable().values()), {'main v2'})
+
+    def test_records_snapshot(self):
+        # `fft-gate submit --records`: no card, Studio records only, gated apart, red if golden moves
+        g = self.g
+        g.ensure_tree, g.keeper_running = (lambda: None), (lambda: True)
+        rec = self.branch('rec', 'games/fft/manifest/scenes/01a.json', '{}\n')
+        bad = self.branch('bad', 'games/fft/manifest/golden.json', '{}\n')
+        for e in (rec, bad):
+            g.dequeue(e['branch'])
+            try:
+                g.submit(type('A', (), {'branch': e['branch'], 'card': None, 'records': True, 'full': False})())
+            except SystemExit as x:
+                self.assertEqual((e['branch'], x.code), ('bad', 1))
+        self.assertEqual((self.state('rec'), self.state('bad')), ('queued', 'refused'))
+        card = dict(self.branch('card', 'a.md'), at='~')         # queued after the snapshot
+        g.write(g.QUEUE / 'card.json', card)
+        self.assertEqual([e['branch'] for e in g.next_batch(g.queued())], ['rec'])
+        self.assertEqual([e['branch'] for e in g.next_batch([card] + g.queued()[:1])], ['card'])
+        q = g.queued()
+        self.assertIsNotNone(g.snapshot_moved([q[0]], {'golden': {'moved': ['games/fft/campaign/data/ffs3.bin']}}))
+        self.assertIsNone(g.snapshot_moved([q[0]], {'golden': {'moved': []}}))
+        self.assertIsNone(g.snapshot_moved([card], {'golden': {'moved': ['x']}}))   # a card branch re-records
+
+    def test_snapshot(self):
+        # `fft-gate snapshot`: the server tree's records onto main, never anything else
+        g = self.g
+        server = self.tmp / 'server'
+        man = server / 'games/fft/manifest'
+        for rel, text in (('scenes/01a.json', '{"decisions": {"staging": {"value": "normal"}}}'),
+                          ('scenes/033.json', '{"decisions": {"staging": {"value": "face"}}}'),
+                          ('scenes/bad.json', '{'), ('maps/103.json', '{}'), ('maps/022/x.json', '{}'),
+                          ('effects/E034.json', '{}'), ('ledger.jsonl', '{"a": 1}\n{"a": 2}\n')):
+            (man / rel).parent.mkdir(parents=True, exist_ok=True)
+            (man / rel).write_text(text)
+            os.utime(man / rel, (0, 0))
+        files, refused, busy = g.snapshot_files(server)
+        self.assertEqual(sorted(files), ['games/fft/manifest/effects/E034.json', 'games/fft/manifest/ledger.jsonl',
+                                         'games/fft/manifest/maps/103.json', 'games/fft/manifest/scenes/01a.json'])
+        self.assertEqual(sorted(refused), ['games/fft/manifest/scenes/033.json', 'games/fft/manifest/scenes/bad.json'])
+        self.assertEqual(busy, [])
+        (man / 'maps/103.json').write_text('{"x": 1}')              # being written
+        self.assertEqual(g.snapshot_files(server)[2], ['games/fft/manifest/maps/103.json'])
+        # the ledger is a union: main's lines stay, the server's new ones follow
+        self.assertEqual(g.ledger_union(b'{"m": 1}\n{"a": 1}\n', b'{"a": 1}\n{"a": 2}\n'),
+                         b'{"m": 1}\n{"a": 1}\n{"a": 2}\n')
+        self.assertEqual(g.ledger_union(b'{"a": 1}\n', b'{"a": 1}\n'), b'{"a": 1}\n')
+        self.assertEqual([g.group_of('games/fft/manifest/' + p) for p in (
+            'maps/103.json', 'maps/progress.json', 'scenes/01a.json', 'sprites/ramza.json', 'effects/E0.json',
+            'ledger.jsonl')], ['maps', 'maps', 'scenes', 'sprites', 'effects', 'ledger'])
+
+    def test_server_tree_update(self):
+        # the server's tree to main: its live records (untracked, modified) survive, live wins
+        g = self.g
+        sh(self.work, 'git', 'switch', '--quiet', '-c', 'r', 'origin/main')
+        man = self.work / 'games/fft/manifest'
+        (man / 'scenes').mkdir(parents=True)
+        (man / 'scenes/001.json').write_text('{"main": 1}')
+        (man / 'ledger.jsonl').write_text('{"m": 1}\n')
+        sh(self.work, 'git', 'add', 'games')
+        sh(self.work, 'git', 'commit', '--quiet', '-m', 'records')
+        sh(self.work, 'git', 'push', '--quiet', 'origin', 'HEAD:main')
+        server = self.tmp / 'server'
+        sh(self.work, 'git', 'worktree', 'add', '--quiet', '--detach', str(server), 'HEAD~1')
+        sm = server / 'games/fft/manifest'
+        (sm / 'scenes').mkdir(parents=True)
+        (sm / 'scenes/001.json').write_text('{"live": 1}')        # untracked there, tracked on main
+        (sm / 'scenes/01a.json').write_text('{"live": 2}')
+        (sm / 'ledger.jsonl').write_text('{"s": 1}\n')
+        g.SERVER_TREE, g.SNAP = server, g.HOME / 'snapshot'
+        g.server_tree_update(type('A', (), {'port': 1})())
+        self.assertEqual(sh(server, 'git', 'rev-parse', 'HEAD'), sh(self.work, 'git', 'rev-parse', 'origin/main'))
+        self.assertEqual((sm / 'scenes/001.json').read_text(), '{"live": 1}')
+        self.assertEqual((sm / 'scenes/01a.json').read_text(), '{"live": 2}')
+        self.assertEqual((sm / 'ledger.jsonl').read_text(), '{"m": 1}\n{"s": 1}\n')
 
     def test_main_moved_shipping(self):
         self.assertFalse(self.moved_main('games/fft/fft.c'))     # the gate must run again
