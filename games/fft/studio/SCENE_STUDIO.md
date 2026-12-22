@@ -387,7 +387,7 @@ Academy's recruits, Delita) and, for conditional lines, a run where the conditio
   real party: levels and equipment are Ramza's). The deployment is confirmed
   (START, CIRCLE) and the player's side made immortal (unit byte 5: team 0x30, flag 0x04),
   so the fight always ends; a line the script gives to a party member the jump does not
-  bring may be missing. The film stops when the scenario leaves its last event.
+  bring may be missing. The film stops when the scenario leaves its last event. On the TI stage each lapse between two events' lines, or after the last line, is cut to 1 s on each side (`scenepilot.cuts`, `clock`): 003's 328 s fight between events 5 and 6 left its last 9 lines past the TI film's 6000 frames and played as 772 beats (49.8 KB); cut, the 10 chapter I battles run 52 to 128 s. `compare.json` timing keeps `ps1` (the film's time), `at` (the stage's) and `ti`; `cuts` in build and compare.
 - Shipped TI side: `scenes.TI_SCENES` (001) only; the placement extractor plays under `x/`.
 - A scene's place card is loaded on the way from the world map, which the jump never runs:
   it still held the new game's "Orbonne Monastery" (Igros's office showed it), so the film

@@ -104,18 +104,75 @@ RUN_OUT = 8 * 28           # units a second an actor that leaves mid-scene runs 
 STEP = {0: (0, -1), 1024: (-1, 0), 2048: (0, 1), 3072: (1, 0)}
 
 
+CUT_KEEP = 1.                  # s of a cut fight kept on each side
+
+
+def cuts(sid):
+    """A story battle's fights, cut out of its stage: [(a, b)] PS1 seconds. Each lapse of the
+    PS1 film (the battle running, no box for 2 s: track.json lapses, in pictures) between two
+    events' lines or after the last line, less CUT_KEEP on each side. A silence inside one
+    event is its cinematic and stays (003: 328 s of fight between events 5 and 6, its 9 lines
+    after it past the TI film's end; 03d: four fights between events 63 and 67)."""
+    if sc.scene(sid).get('kind') != 'battle':
+        return []
+    tr = sc.track(sid, 'ps1') or {}
+    lines = tr.get('lines', [])
+    fi = sorted({(s['i'], s['f']) for s in sc.cast(sid)['cast']})
+    if not lines or len(fi) < 2:
+        return []
+    at = lambda n: float(np.interp(n, [i for i, _ in fi], [f / T60 for _, f in fi]))  # noqa: E731
+    out = []
+    for n0, n1 in tr.get('lapses', []):
+        a, b = at(n0), at(n1)
+        before = [ln for ln in lines if ln['f'] / T60 <= a]
+        after = [ln for ln in lines if ln['f'] / T60 >= b]
+        if before and (not after or after[0]['event'] != before[-1]['event']) and b - a > 2 * CUT_KEEP:
+            out.append((a + CUT_KEEP, b - CUT_KEEP))
+    return out
+
+
+def cut_list(sid, cs):
+    """The cuts for the files: seconds and the PS1 film's pictures (track.json lines[].i), a
+    reader skips from_i to to_i on the PS1 side."""
+    fi = sorted({(s['f'] / T60, s['i']) for s in sc.cast(sid)['cast']})
+    at = lambda t: int(round(float(np.interp(t, [f for f, _ in fi], [i for _, i in fi]))))  # noqa: E731
+    return [dict(a=round(a, 2), b=round(b, 2), from_i=at(a), to_i=at(b)) for a, b in cs]
+
+
+def clock(sid):
+    """PS1 seconds -> the stage's (the fights cut: cuts), None inside a cut."""
+    cs = cuts(sid)
+
+    def t(sec):
+        for a, b in cs:
+            if a < sec < b:
+                return None
+        return sec - sum(b - a for a, b in cs if b <= sec)
+    return t
+
+
+def unclock(cs, t):
+    """The stage's t (cuts cs) -> PS1 seconds."""
+    for a, b in cs:
+        if t >= a:
+            t += b - a
+    return t
+
+
 def tracks(sid):
     """Per cast id, the samples in time order: t (s), x, y, z, facing, frame, anim, line.
     Two readings of the trace: a walk cycle on the spot shows the pose the actor stands in
     next (035: everyone steps in place from 10 to 26.5 s, unseen on the PS1, its camera in the
     sky); an actor that leaves mid-scene from inside the map runs out of it along its facing
     (035: a chocobo gallops off between two samples, its tile unchanged in the actor table)."""
-    snaps = sc.cast(sid)['cast']
+    clk = clock(sid)
+    snaps = [dict(s, t=clk(s['f'] / T60)) for s in sc.cast(sid)['cast']]
+    snaps = [s for s in snaps if s['t'] is not None]
     out = {}
     for snap in snaps:
         for u in snap['units']:
             if u['facing'] < 4096:     # a facing past a turn: the table caught being rewritten (035, 34.6 s)
-                out.setdefault(u['id'], []).append(dict(u, t=snap['f'] / T60, line=snap['line']))
+                out.setdefault(u['id'], []).append(dict(u, t=snap['t'], line=snap['line']))
     for v in out.values():
         for k, s in enumerate(v):
             if s['anim'] not in WALK:
@@ -127,11 +184,11 @@ def tracks(sid):
                 s['anim'], s['frame'] = v[j]['anim'], v[j]['frame']
     if not snaps:
         return out
-    end = snaps[-1]['f'] / T60
+    end = snaps[-1]['t']
     import scenecrop
     nx, nz, _ = scenecrop._geometry(sc.scene(sid)['map'])
     reach = (nx * 28, nz * 28)                 # the map's size on each axis, x then z
-    times = [snap['f'] / T60 for snap in snaps]
+    times = [snap['t'] for snap in snaps]
     for cid, v in out.items():
         # each leave: the last sample before a second or more off stage, or before the end
         leaves = [k for k in range(len(v)) if (k + 1 < len(v) and v[k + 1]['t'] - v[k]['t'] > 1) or
@@ -171,12 +228,14 @@ def lit_time(st, level=4):
     first = min(s['t'] for v in st.tr.values() for s in v)
     root = sc.WORK / st.sid / 'ps1'
     ps = sorted((root / 'frames').glob('*.jpg'))
-    fi = sorted({(snap['i'], snap['f']) for snap in sc.cast(st.sid)['cast']})
+    clk = clock(st.sid)
+    fi = sorted({(snap['i'], clk(snap['f'] / T60)) for snap in sc.cast(st.sid)['cast']})
+    fi = [(i, t) for i, t in fi if t is not None]
     if not ps or len(fi) < 2:
         return first
     for n in range(0, len(ps), 3):
         if np.asarray(Image.open(ps[n]).convert('L')).mean() > level:
-            return float(np.interp(n, [i for i, _ in fi], [f / T60 for _, f in fi]))
+            return float(np.interp(n, [i for i, _ in fi], [t for _, t in fi]))
     return first
 
 
@@ -365,12 +424,14 @@ class Stage:
         # g_battle_camera_integer_coords = -(x, z, y) / 4 of the script's point; [0, 0, 0]
         # before the scene sets it); empty for a film recorded before it was read
         self.ps1_cam = []
+        clk = self.clock = clock(sid)
+        self.cuts = cuts(sid)
         for snap in sc.cast(sid)['cast']:
             c = snap.get('cam')
-            if c and any(c):
+            if c and any(c) and clk(snap['f'] / T60) is not None:
                 x, z, y = -4 * c[0], -4 * c[1], -4 * c[2]
                 sx, sy = scenecrop.screen((x / 112 - .5, y / 112 - .5), -z / 48, self.rot, self.nx, self.nz, self.oy)
-                self.ps1_cam.append((snap['f'] / T60, sx, sy))
+                self.ps1_cam.append((clk(snap['f'] / T60), sx, sy))
         self.yaws = [k['yaw'] for k in scenecam.keyframes(sid) if k['yaw'] is not None]
         self.track = sc.track(sid, 'ps1')
         self.tr = tracks(sid)
@@ -382,7 +443,7 @@ class Stage:
         self.side = {}
         self.missing = {}
         self.who = persons(sid)
-        self.lines = [dict(ln, t=ln['f'] / T60) for ln in self.track['lines']]
+        self.lines = [dict(ln, t=clk(ln['f'] / T60)) for ln in self.track['lines']]
         self.end = max(s['t'] for v in self.tr.values() for s in v)
         # a replay that ran into its frame cap (059: 40000 frames, the scene over at 52 s)
         # leaves a last sample long after anything moved: the scene ends a second after the

@@ -72,11 +72,12 @@ def approved(spr_name):
     return _approved[folder].get(spr_name)
 
 
-def portrait(disc, files, spr_name, look=None):
+def portrait(disc, files, spr_name, look=None, palette=8):
     """The shipped portrait record (planes) of a sheet: its approved conversion unless
-    `look` is given."""
+    `look` is given. Palettes 8-12 are the portrait's, 8 the generic one; 11 (battle
+    palette 3 + 8) dresses the named Death Corps knights (Miluda, Gustav, Golagros)."""
     spr = disc.read(*files['BATTLE/%s.SPR' % spr_name])
-    pal = np.frombuffer(spr[8 * 32:9 * 32], '<u2').astype(int)
+    pal = np.frombuffer(spr[palette * 32:(palette + 1) * 32], '<u2').astype(int)
     packed = np.frombuffer(spr[0x8200:0x9200], np.uint8).reshape(32, 128)
     sheet = np.empty((32, 256), np.uint8)
     sheet[:, ::2] = packed & 15; sheet[:, 1::2] = packed >> 4

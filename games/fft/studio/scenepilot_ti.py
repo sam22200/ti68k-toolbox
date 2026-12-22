@@ -62,7 +62,17 @@ EVTFACE = {'balbanes': 0}
 # Speakers the replay's cast does not name (no key: a generic body or off stage), by the name
 # on their box, each matched on a PS1 frame: Algus (025 frame 1760) has his battle sheet's
 # portrait (ARU); the Fencer of the Death Corps (025 frames 1069, 1925) is EVTFACE face 48.
-BY_NAME = {'algus': ('spr', 'ARU'), 'fencer': ('evt', 48), 'fencer of death corps': ('evt', 48)}
+# Matched the same way on 2026-12-22 (face_match: each line's PS1 picture against every
+# EVTFACE face and BATTLE/*.SPR portrait, mirrored too): Alma EVTFACE 29 (01c), Teta 1 (035),
+# Dycedarg 3 (037), Wiegraf his sheet WIGU (02a, 046). Golagros (035, 04e), Miluda (033, 03d)
+# and Gustav (02a) speak with no face on the PS1's boxes; their unit portrait is their
+# Knight sheet's (KNIGHT_W, KNIGHT_M) under palettes[ENTD palette + 8]
+# (battle_gfx_tint_unit_palette_for_weather_and_tile.c): their ENTD records (name ids 74-76)
+# carry palette 3, hence 11, as the user's pictures show. A third field is that palette.
+BY_NAME = {'algus': ('spr', 'ARU'), 'fencer': ('evt', 48), 'fencer of death corps': ('evt', 48),
+           'alma': ('evt', 29), 'teta': ('evt', 1), 'dycedarg': ('evt', 3), 'wiegraf': ('spr', 'WIGU'),
+           'golagros': ('spr', 'KNIGHT_M', 11), 'miluda': ('spr', 'KNIGHT_W', 11),
+           'gustav': ('spr', 'KNIGHT_M', 11)}
 
 
 def evtface(disc, files, k, look=None):
@@ -123,7 +133,7 @@ def portraits(speakers):
         if spr is None:
             missing.append(name)
             continue
-        raw = evtface(disc, files, spr[1]) if spr[0] == 'evt' else cp.portrait(disc, files, spr[1])
+        raw = evtface(disc, files, spr[1]) if spr[0] == 'evt' else cp.portrait(disc, files, *spr[1:2], palette=(spr + (8,))[2])
         if raw not in faces:
             faces.append(raw)
         aliases.append((faces.index(raw), name))
@@ -608,7 +618,8 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
                             win=[b['win'][0] - ox, b['win'][1] - oy], top=bool(b['event'] & 0x80),
                             actors=[dict(slot=a[0] >> 4, gfx=a[0] & 15, depth=a[1] >> 2, flip=bool(a[1] & 2),
                                          x=a[2], y=a[3], pose=a[4]) for a in b['actors']]) for b in beats],
-                poses={'%d:%s:%d' % k: v for k, v in logical.items()})
+                poses={'%d:%s:%d' % k: v for k, v in logical.items()},
+                cuts=sp.cut_list(sid, st.cuts))
     (out / 'build.json').write_text(json.dumps(info, indent=1) + '\n')
     log('ffs3 %d o (image %d, beats %d), ffp3 %d o, ffcc %d o (%d images neuves, %d reprises) ; ffcp +%d o, portraits ajoutés %s, manquants %s'
         % (len(scene), len(picture), info['bytes']['beats'], len(table_raw), len(bank), len(new), info['reused_frames'],
@@ -889,13 +900,16 @@ def compare(sid='00d', st=None, bud=None, log=print):
     timing = []
     for f, beat in opens:
         b = info['trace'][beat]
-        timing.append(dict(line=b['line'], ps1=round(b['t'], 2), ti=round(f / TI_HZ, 2), late=round(f / TI_HZ - b['t'], 2)))
+        # ps1: the PS1 film's own time; at: the stage's, a battle's fights cut (sp.cuts)
+        timing.append(dict(line=b['line'], ps1=round(sp.unclock(st.cuts, b['t']), 2), at=round(b['t'], 2),
+                           ti=round(f / TI_HZ, 2), late=round(f / TI_HZ - b['t'], 2)))
     res = dict(stats=stats, causes=causes, moments=[[w, round(t0, 1), round(t1, 1), str(v), n] for w, t0, t1, v, n in sp.grouped(gaps)],
                walk_px_max=max(walk_px, default=0), box_top_wanted=want_top, box_ti='côté par réplique (bit 7 de l\'événement)',
                box_hides=[[ln_, who, v] for (ln_, who), v in sorted(hides.items(), key=lambda x: (x[0][0] or 0, x[0][1]))],
                window_rows=dict(pilot=[min(wins), max(wins)], ti=fy), timing=timing,
                late_max=max([abs(x['late']) for x in timing] or [0]),
-               ti_seconds=round(max(ti, default=0) / TI_HZ, 1), ps1_seconds=round(st.end, 1))
+               ti_seconds=round(max(ti, default=0) / TI_HZ, 1), ps1_seconds=round(st.end, 1),
+               cuts=sp.cut_list(sid, st.cuts))
     (out / 'compare.json').write_text(json.dumps(res, indent=1) + '\n')
     log('échantillons %(samples)d : position %(position)d, pose %(pose)d, orientation %(flip)d, image tirée %(drawn)d, manquants %(missing)d, en trop %(extra)d' % stats)
     log('la boîte du lecteur (en bas) cache > 25 %% d\'un acteur : %d (réplique, acteur) ; %s' % (len(hides), res['box_hides']))
@@ -918,7 +932,9 @@ def gifs(sid='00d', fps=16, side_fps=5, log=print):
     frames = sorted((sc.WORK / sid / 'ps1' / 'frames').glob('*.jpg'))
     # the film's images are not one per 1/fps from 0: they start late and stall while the
     # game loads; each cast snapshot pairs its image (i) with its 60 Hz field (f)
-    snaps = [(s_['f'] / sp.T60, s_['i']) for s_ in sc.cast(sid)['cast']]
+    clk = sp.clock(sid)
+    snaps = [(clk(s_['f'] / sp.T60), s_['i']) for s_ in sc.cast(sid)['cast']]
+    snaps = [(t_, i) for t_, i in snaps if t_ is not None]
     ti, side = [], []
     for f in range(0, len(px), TI_HZ // fps):
         ti.append(Image.fromarray(sp.ti_rgb(px[f])))
