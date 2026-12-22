@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Remarques scènes</title>
+<style>
+ body{overflow-y:scroll;font:15px system-ui,sans-serif;margin:0;background:#1d1f21;color:#e8e8e8}
+ header{padding:8px 14px;background:#2a2d30;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+ header b{font-size:17px} select{font:15px system-ui;background:#111;color:#eee;border:1px solid #555;border-radius:5px;padding:3px}
+ .hint{color:#999;font-size:13px}
+ main{padding:10px 14px}
+ .films{display:flex;gap:18px;justify-content:center;align-items:flex-start}
+ .film{display:flex;flex-direction:column;align-items:center}
+ .cap{color:#aaa;margin:2px 0 4px;text-align:center}
+ canvas{display:block;background:#000}
+ #say{margin:8px auto;max-width:1300px;min-height:44px;background:#26292c;border-radius:6px;padding:6px 10px}
+ #say b{color:#9cf}
+ #bar{position:relative;height:22px;background:#333;border-radius:4px;margin:8px auto;max-width:1300px;cursor:pointer}
+ #bar .tk{position:absolute;top:0;width:2px;height:100%;background:#6cf}
+ #bar .nt{position:absolute;top:-4px;width:8px;height:8px;margin-left:-3px;border-radius:4px;background:#fc6}
+ #bar .cut{position:absolute;top:0;height:100%;background:repeating-linear-gradient(45deg,#544,#544 4px,#433 4px,#433 8px)}
+ #bar .hd{position:absolute;top:-3px;width:3px;height:28px;background:#fff}
+ .row{display:flex;gap:10px;margin:8px auto;align-items:center;max-width:1300px;flex-wrap:wrap}
+ button{padding:7px 14px;font-size:15px;border-radius:6px;border:0;background:#555;color:#eee;cursor:pointer}
+ button.go{background:#6cf;color:#000} .mic{background:#c44!important;color:#fff!important;min-width:150px}
+ .mic.on{background:#f22!important;animation:p 1s infinite} @keyframes p{50%{opacity:.6}}
+ textarea{display:block;width:100%;max-width:1300px;margin:0 auto;min-height:80px;font:15px system-ui;background:#111;color:#eee;border:1px solid #555;border-radius:6px;padding:8px;box-sizing:border-box}
+ #st{color:#fc6} #saved{color:#7c7;font-size:13px}
+ #list{max-width:1300px;margin:10px auto;font-size:14px} #list div{padding:3px 0;border-bottom:1px solid #333;cursor:pointer}
+ #list div:hover{background:#2a2d30} #list i{color:#999;font-style:normal}
+ #list .del{float:right;padding:0 8px;font-size:13px;background:#633;margin-left:8px} #list .del:hover{background:#a33}
+</style></head><body>
+<header><b>Remarques scènes — chapitre I</b>
+ <select id="pick"></select><span id="where"></span>
+ <span class="hint">Espace = lecture / pause · ← → répliques · M = micro (M ou Entrée pour l'arrêter)</span></header>
+<main>
+ <div class="films">
+  <div class="film"><div class="cap">PS1 (reconstruction de la capture)</div><canvas id="cps1"></canvas><div class="cap" id="tps1"></div></div>
+  <div class="film"><div class="cap">TI (lecteur réel)</div><canvas id="cti"></canvas><div class="cap" id="tti"></div></div>
+ </div>
+ <div id="say"></div>
+ <div id="bar"></div>
+ <div class="row">
+  <button id="prev">← Réplique précédente</button>
+  <button id="play" class="go">▶ Lecture (Espace)</button>
+  <select id="speed"><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option><option value="8">×8</option></select>
+  <button id="next">Réplique suivante →</button>
+  <span style="flex:1"></span>
+  <button id="gnote">Note générale</button><button id="send" class="go">Envoyer à Claude</button><span id="saved"></span>
+ </div>
+ <div class="row"><button class="mic" id="mic">🎤 Parler (M)</button><button id="clear">🗑 Effacer cette remarque</button><span id="st"></span><span id="for" class="hint"></span></div>
+ <textarea id="t" placeholder="Ta remarque sur ce moment de la scène (dictée ou clavier)…"></textarea>
+ <div id="list"></div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const KEY = 'scene-notes-47c2092';
+let D, sc, beats = [], b = 0, p = 0, playing = false, general = false;
+let S = JSON.parse(localStorage.getItem(KEY) || 'null') || {notes: {}, general: '', scene: null, at: {}};
+
+fetch('scenes.json').then(r => r.json()).then(d => {
+  D = d;
+  $('#pick').innerHTML = d.scenes.map(s => `<option value="${s.id}">${s.id} — ${s.kind === 'battle' ? '⚔ ' : ''}${s.name} (${s.lines.length} répliques)</option>`).join('');
+  $('#pick').onchange = () => { open($('#pick').value, 0); $('#pick').blur(); };   // keys go back to the player
+  open(S.scene && d.scenes.some(s => s.id === S.scene) ? S.scene : d.scenes[0].id, S.at[S.scene] || 0);
+});
+const store = () => localStorage.setItem(KEY, JSON.stringify(S));      // moving around: kept here only
+const save = () => { localStorage.setItem(KEY, JSON.stringify(S)); clearTimeout(save.t); save.t = setTimeout(send, 1500); };
+const fmt = (i, fps) => { const s = i / fps; return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); };
+
+// the PS1 picture -> the TI frame: linear between the lines' openings on both films
+function anchors() {
+  const a = [], l0 = sc.lines[0];
+  a.push([0, Math.max(0, Math.round(l0.ti - l0.ps1 * 32 / sc.ps1_fps))]);
+  const pts = sc.lines.map(l => [l.ps1, l.ti]);
+  for (const c of sc.cuts || []) pts.push([c.from_i, c.ti], [c.to_i, c.ti]);
+  pts.sort((x, y) => x[0] - y[0]);
+  for (const q of pts) if (q[0] > a[a.length - 1][0] && q[1] >= a[a.length - 1][1]) a.push(q);
+  a.push([sc.ps1_n - 1, Math.max(a[a.length - 1][1], sc.ti_n - 1)]);
+  return a;
+}
+let A = [];
+function tiAt(i) {
+  for (let k = 0; k + 1 < A.length; k++) { const [p0, t0] = A[k], [p1, t1] = A[k + 1];
+    if (i <= p1) return Math.min(sc.ti_n - 1, Math.round(t0 + (t1 - t0) * (i - p0) / Math.max(1, p1 - p0))); }
+  return sc.ti_n - 1;
+}
+function open(id, beat) {
+  keep(); general = false;
+  sc = D.scenes.find(s => s.id === id); S.scene = id; $('#pick').value = id; A = anchors();
+  // beats: the start, each line (one second after it opens, the text typed), the end
+  beats = [{key: 'debut', label: 'Début de la scène', at: 0, from: 0}];
+  sc.lines.forEach((l, k) => { const nx = k + 1 < sc.lines.length ? sc.lines[k + 1].ps1 : sc.ps1_n - 1;
+    beats.push({key: 'l' + l.id, label: `Réplique ${k + 1}/${sc.lines.length}`, line: l, from: l.ps1, at: Math.min(l.ps1 + 30, Math.max(l.ps1, nx - 1)),
+      // the TI shows its line from its opening to the key that closes it: one second in, or just before the close
+      tiAt: l.ti_close ? Math.max(l.ti, Math.min(l.ti + 32, l.ti_close - 2)) : null}); });
+  beats.push({key: 'fin', label: 'Fin de la scène — ta note sur toute la scène', at: sc.ps1_n - 1, from: sc.ps1_n - 1});
+  b = 0; bar(); go(Math.min(beat, beats.length - 1), true);
+}
+function go(k, fresh) { if (!fresh) keep(); stop();   // fresh: a new scene, the field still shows the old one's remark
+  general = false; b = Math.max(0, Math.min(beats.length - 1, k)); S.at[sc.id] = b; seek(beats[b].at); load(); store(); }
+const cutAt = i => (sc.cuts || []).find(c => i >= c.from_i && i < c.to_i);
+function seek(i) { p = Math.max(0, Math.min(sc.ps1_n - 1, i)); const c = cutAt(p); if (c) p = c.to_i; show(); }
+const noteKey = () => general ? 'general' : sc.id + ':' + beats[b].key;
+function load() {
+  const nk = noteKey(); $('#t').value = general ? S.general : (S.notes[nk] || '');
+  $('#for').textContent = general ? 'Note générale sur toutes les scènes' : `Remarque pour : ${sc.id}, ${beats[b].label.toLowerCase()}`;
+  list();
+}
+function keep() {
+  if (!sc || !$('#t')) return;
+  if (general) { S.general = $('#t').value; return; }
+  const nk = noteKey(), v = $('#t').value;
+  if (v.trim()) S.notes[nk] = v; else delete S.notes[nk];
+}
+function lineAt(i) { let c = null; for (const l of sc.lines) { if (l.ps1 <= i) c = l; else break; } return c; }
+function show() {
+  const bt = beats[b], t = bt && bt.tiAt != null && p === bt.at ? bt.tiAt : tiAt(p);
+  draw('#cps1', `/ps1/${sc.id}/${p}.jpg`, 256, 240, 'ps1');
+  draw('#cti', `/ti/${sc.id}/${t}.png`, 160, 100, 'ti');
+  $('#tps1').textContent = `${fmt(p, sc.ps1_fps)} / ${fmt(sc.ps1_n, sc.ps1_fps)}`;
+  $('#tti').textContent = `${fmt(t, 32)} / ${fmt(sc.ti_n, 32)}`;
+  const l = lineAt(p);
+  $('#where').textContent = `${sc.id} ${sc.name} — ${beats[b].label}`;
+  $('#say').innerHTML = l ? `<b>${esc(l.speaker)}</b> ${esc(l.text)}` : '<span class="hint">(avant la première réplique)</span>';
+  const h = $('#bar .hd'); if (h) h.style.left = (100 * p / sc.ps1_n) + '%';
+}
+const esc = s => String(s).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]));
+// pixel exact: a canvas of whole screen pixels per film pixel, smoothing off
+const IMG = {};
+function scale(w, h, side) {
+  const dpr = window.devicePixelRatio || 1, room = (document.documentElement.clientWidth - 60) / 2 * dpr;
+  const hroom = (innerHeight * dpr) * 0.62;
+  return Math.max(1, Math.min(Math.floor(room / w), Math.floor(hroom / h)));
+}
+function draw(sel, url, w, h, side) {
+  const c = $(sel), dpr = window.devicePixelRatio || 1, k = scale(w, h, side);
+  if (c.width !== w * k) { c.width = w * k; c.height = h * k; c.style.width = w * k / dpr + 'px'; c.style.height = h * k / dpr + 'px'; }
+  const im = IMG[url] || (IMG[url] = new Image()); if (!im.src) im.src = url;
+  const paint = () => { if (c.dataset.want !== url) return; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(im, 0, 0, c.width, c.height); };
+  c.dataset.want = url; im.complete && im.naturalWidth ? paint() : im.addEventListener('load', paint, {once: true});
+}
+window.addEventListener('resize', () => sc && show());
+function bar() {
+  const e = $('#bar'); e.innerHTML = '';
+  for (const c of sc.cuts || []) { const d = document.createElement('div'); d.className = 'cut'; d.style.left = (100 * c.from_i / sc.ps1_n) + '%';
+    d.style.width = (100 * (c.to_i - c.from_i) / sc.ps1_n) + '%'; d.title = `combat coupé sur TI (${Math.round(c.seconds)} s sur PS1)`; e.appendChild(d); }
+  for (const l of sc.lines) { const d = document.createElement('div'); d.className = 'tk'; d.style.left = (100 * l.ps1 / sc.ps1_n) + '%'; d.title = l.speaker + ' : ' + l.text; e.appendChild(d); }
+  beats.forEach((bt, k) => { if (!S.notes[sc.id + ':' + bt.key]) return; const d = document.createElement('div'); d.className = 'nt'; d.style.left = (100 * bt.at / sc.ps1_n) + '%'; e.appendChild(d); });
+  const h = document.createElement('div'); h.className = 'hd'; e.appendChild(h); h.style.left = (100 * p / sc.ps1_n) + '%';
+}
+$('#bar').onmousedown = ev => { stop(); const r = $('#bar').getBoundingClientRect();
+  const mv = e => { seek(Math.round((e.clientX - r.left) / r.width * sc.ps1_n));
+    // the remark goes to the line on screen
+    follow(beatAt(p)); };
+  mv(ev); const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); }; addEventListener('mousemove', mv); addEventListener('mouseup', up); };
+// play from the opening of this line to the opening of the next
+let last = 0, acc = 0, end = 0;
+function beatAt(i) { let k = 0; beats.forEach((bt, j) => { if (bt.from <= i && j < beats.length - 1) k = j; }); return k; }
+function play() {
+  if (playing) return stop();
+  let nb = beats.findIndex(bt => bt.at > p);          // the next line: playing stops on it, text open
+  if (nb < 0) { nb = beats.length - 1; if (p >= sc.ps1_n - 1) seek(0); }
+  end = beats[nb].at; target = nb;
+  playing = true; acc = 0; last = performance.now(); $('#play').textContent = '⏸ Pause (Espace)'; requestAnimationFrame(tick);
+}
+let target = 0;
+function flash(t) { $('#st').textContent = t; clearTimeout(flash.t); flash.t = setTimeout(() => { if ($('#st').textContent === t) $('#st').textContent = ''; }, 2500); }
+function stop() { playing = false; $('#play').textContent = '▶ Lecture (Espace)'; }
+function follow(k) { if (k !== b) { keep(); b = k; S.at[sc.id] = b; load(); store(); } }
+function tick(ts) {
+  if (!playing) return;
+  acc += (ts - last) / 1000 * sc.ps1_fps * +$('#speed').value; last = ts;
+  const n = Math.floor(acc); if (n > 0) { acc -= n; p = Math.min(end, p + n); const c = cutAt(p); if (c) { p = c.to_i; flash(`⏭ combat coupé (${Math.round(c.seconds)} s sur PS1)`); } follow(beatAt(p)); show(); }
+  for (let k = 1; k <= 6; k++) { const j = p + k * +$('#speed').value; if (j < sc.ps1_n) { const u = `/ps1/${sc.id}/${j}.jpg`; if (!IMG[u]) (IMG[u] = new Image()).src = u; const v = `/ti/${sc.id}/${tiAt(j)}.png`; if (!IMG[v]) (IMG[v] = new Image()).src = v; } }
+  if (p >= end) { stop(); follow(target); show(); return; }
+  requestAnimationFrame(tick);
+}
+function list() {
+  const mine = Object.entries(S.notes).filter(([k]) => k.startsWith(sc.id + ':'));
+  const all = Object.keys(S.notes).length;
+  $('#list').innerHTML = `<div class="hint" style="cursor:default">Remarques : ${mine.length} sur cette scène, ${all} en tout${S.general.trim() ? ' + la note générale' : ''}</div>` +
+    mine.map(([k, v]) => { const j = beats.findIndex(bt => sc.id + ':' + bt.key === k); return `<div data-b="${j}"><button class="del" data-k="${k}" title="Supprimer">✕</button><i>${j >= 0 ? beats[j].label : k}</i> — ${esc(v)}</div>`; }).join('');
+  document.querySelectorAll('#list [data-b]').forEach(d => d.onclick = () => go(+d.dataset.b));
+  document.querySelectorAll('#list .del').forEach(x => x.onclick = e => { e.stopPropagation(); drop(x.dataset.k); });
+  $('#pick').querySelectorAll('option').forEach(o => { const s = D.scenes.find(x => x.id === o.value), n = Object.keys(S.notes).filter(k => k.startsWith(s.id + ':')).length;
+    o.textContent = `${s.id} — ${s.kind === 'battle' ? '⚔ ' : ''}${s.name} (${s.lines.length} répliques)${n ? ' · ' + n + ' rq' : ''}`; });
+}
+$('#t').oninput = () => { keep(); save(); bar(); };
+function drop(k) {                                    // a remark deleted, from the list or the line itself
+  if (!confirm('Supprimer cette remarque ?')) return;
+  if (k === 'general') S.general = ''; else delete S.notes[k];
+  if (k === noteKey()) $('#t').value = '';
+  save(); bar(); list();
+}
+$('#clear').onclick = () => { keep(); const k = noteKey(); if (general ? S.general.trim() : S.notes[k]) drop(k); };
+$('#prev').onclick = () => go(b - 1); $('#next').onclick = () => go(b + 1); $('#play').onclick = play;
+$('#gnote').onclick = () => { keep(); general = !general; $('#gnote').textContent = general ? 'Retour à la réplique' : 'Note générale'; load(); };
+function send() {
+  keep(); localStorage.setItem(KEY, JSON.stringify(S));
+  const notes = Object.entries(S.notes).map(([k, v]) => { const [sid, key] = k.split(':'), s = D.scenes.find(x => x.id === sid);
+    const l = key[0] === 'l' ? s.lines.find(x => 'l' + x.id === key) : null;
+    return {scene: sid, name: s.name, at: key, line: l ? {id: l.id, speaker: l.speaker, text: l.text, ps1: l.ps1, ti: l.ti} : null, remark: v}; });
+  return fetch('/result', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({card: D.card, general: S.general, notes})})
+    .then(r => r.ok ? ($('#saved').textContent = '') : Promise.reject(r.status))
+    .catch(e => $('#saved').textContent = 'échec de l\'envoi : ' + e);
+}
+$('#send').onclick = () => send().then(() => $('#saved').textContent = 'envoyé à Claude ' + new Date().toLocaleTimeString().slice(0, 5));
+
+// --- voice: record, 16 kHz mono WAV, SamWhispers through /transcribe ---
+let rec = null, chunks = [], transcribing = false;
+async function mic() {
+  if (rec) { rec.stop(); return; }
+  if (transcribing) return;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    chunks = []; rec = new MediaRecorder(stream); const target = noteKey();
+    rec.ondataavailable = e => chunks.push(e.data);
+    rec.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop()); rec = null;
+      $('#mic').classList.remove('on'); $('#mic').textContent = '🎤 Parler (M)';
+      $('#st').textContent = 'Transcription…'; transcribing = true;
+      try {
+        const wav = await toWav(new Blob(chunks));
+        const r = await fetch('/transcribe', {method: 'POST', headers: {'Content-Type': 'audio/wav'}, body: wav});
+        const d = await r.json(); if (d.error) throw d.error;
+        heard(d.text || '', target);
+      } catch (e) { $('#st').textContent = 'Échec : ' + e; }
+      transcribing = false;
+    };
+    rec.start(); stop();
+    $('#mic').classList.add('on'); $('#mic').textContent = '⏹ Stop'; $('#st').textContent = 'J\'écoute… (M, Entrée ou Stop pour arrêter)';
+  } catch (e) { $('#st').textContent = 'Micro indisponible : ' + e; }
+}
+function heard(text, dictFor) {
+  $('#st').textContent = text ? '' : '(rien entendu)';
+  if (!text) return;
+  // the remark goes where it was dictated, even if the page moved meanwhile
+  const add = v => (v && v.trim() ? v.replace(/\s*$/, ' ') : '') + text;          // pieces pile up
+  if (dictFor === noteKey()) { const t = $('#t'); t.value = add(t.value); keep(); }
+  else if (dictFor === 'general') S.general = add(S.general);
+  else S.notes[dictFor] = add(S.notes[dictFor]);
+  save(); bar(); list();
+}
+async function toWav(blob) {
+  const ac = new AudioContext(); const buf = await ac.decodeAudioData(await blob.arrayBuffer()); ac.close();
+  const n = Math.ceil(buf.duration * 16000), off = new OfflineAudioContext(1, n, 16000);
+  const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
+  const pcm = (await off.startRendering()).getChannelData(0);
+  const dv = new DataView(new ArrayBuffer(44 + pcm.length * 2)), w = (o, s) => [...s].forEach((c, i) => dv.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); dv.setUint32(4, 36 + pcm.length * 2, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true);
+  dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, 16000, true); dv.setUint32(28, 32000, true);
+  dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, pcm.length * 2, true);
+  pcm.forEach((x, i) => dv.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x)) * 32767, true));
+  return dv.buffer;
+}
+$('#mic').onclick = mic;
+document.addEventListener('click', e => { const bt = e.target.closest('button'); if (bt) bt.blur(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && rec) { e.preventDefault(); mic(); return; }       // Enter only stops the mic
+  if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+  if (e.key === ' ') { e.preventDefault(); play(); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); go(b + 1); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); go(b - 1); }
+  else if (e.key === 'm' || e.key === 'M') { e.preventDefault(); mic(); }
+  else if (e.key === 'Enter') e.preventDefault();
+});
+</script></body></html>

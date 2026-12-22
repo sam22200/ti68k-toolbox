@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Duel de looks</title>
+<style>
+ body{overflow-y:scroll;font:15px system-ui,sans-serif;margin:0;background:#1d1f21;color:#e8e8e8}
+ header{padding:8px 14px;background:#2a2d30;display:flex;gap:16px;align-items:center}
+ header b{font-size:17px} .bar{flex:1;height:6px;background:#444;border-radius:3px}
+ .bar i{display:block;height:100%;background:#6cf;border-radius:3px}
+ #wrap{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;padding:10px 14px}
+ aside{display:flex;flex-direction:column;gap:10px} aside img{border:1px solid #555}
+ img{image-rendering:pixelated;display:block;background:#fff;max-width:none}
+ .top{display:flex;justify-content:center;align-items:flex-start;gap:18px;margin-bottom:6px}
+ .ps1{width:fit-content} .top .cap{white-space:nowrap}
+ .thumbs{display:flex;gap:8px} .side .cap{margin:0 0 3px}
+ .cap{text-align:center;color:#aaa;margin:2px 0 6px}
+ .duo{display:flex;gap:14px;justify-content:center} .duo button img,.ps1 img{margin:0 auto}
+ #lens,#lens2{position:fixed;display:none;pointer-events:none;outline:2px solid #6cf;z-index:9;box-shadow:0 4px 18px #000a}
+ #lensk,#lensk2{position:fixed;display:none;pointer-events:none;z-index:10;background:#000c;color:#fff;font:12px system-ui;padding:2px 5px}
+ canvas.px{display:block;margin:0 auto} aside canvas.px{outline:1px solid #555}
+ .duo button{flex:1;padding:4px;border:4px solid #444;background:#2a2d30;color:#e8e8e8;border-radius:8px;cursor:pointer;font-size:16px}
+ .duo button:hover{border-color:#6cf} .duo button.sel{border-color:#5d5;background:#263a26}
+ textarea{width:100%;min-height:70px;font:15px system-ui;background:#111;color:#eee;border:1px solid #555;border-radius:6px;padding:8px;box-sizing:border-box}
+ .row{display:flex;gap:10px;margin-top:8px;align-items:center}
+ .row button{padding:8px 16px;font-size:15px;border-radius:6px;border:0;background:#6cf;color:#000;cursor:pointer}
+ .row button.sec{background:#555;color:#eee}
+ .mic{background:#c44!important;color:#fff!important;min-width:150px} .mic.on{background:#f22!important;animation:p 1s infinite}
+ @keyframes p{50%{opacity:.6}}
+ .hint{color:#999;font-size:13px}
+ #wrap.wide{grid-template-columns:1fr} #wrap.wide aside{display:none}
+ .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+ .glab{grid-column:1/-1;color:#aaa;margin-top:4px}
+ .pick.on{background:#2f6d2f!important;color:#fff!important;outline:2px solid #5d5} #st{color:#fc6}
+</style></head><body>
+<header><b>Duel de looks</b><span id="where"></span><div class="bar"><i id="prog"></i></div>
+<span class="hint">Espace = micro · Entrée = stop micro, puis valider · 1 / 2 = choisir · ← = revenir</span></header>
+<canvas id="lens"></canvas><b id="lensk"></b><canvas id="lens2"></canvas><b id="lensk2"></b><div id="wrap"><aside id="L"></aside><main id="app">Chargement…</main><aside id="R"></aside></div>
+<script>
+let D, steps = [], S;
+const $ = s => document.querySelector(s), app = $('#app');
+const KEY = 'duel-state-2';
+fetch('duel.json').then(r => r.json()).then(d => {
+  D = d;
+  S = JSON.parse(localStorage.getItem(KEY) || 'null');
+  if (!S || S.batch !== d.batch) S = {batch: d.batch, pos: 0, votes: {}, remarks: {}, notes: {}, flips: {}, overall: {}};
+  S.overall = S.overall || {};
+  d.maps.forEach((m, mi) => {
+    // one side per map (true: proposition 1 = new), so the side views show the same proposition
+    if (S.flips[m.map] === undefined) S.flips[m.map] = Math.random() < .5;
+    m.views.forEach((v, vi) => {
+      const k = m.map + '-' + v.rot;
+      steps.push({t: 'duel', mi, vi, k, f: m.map});
+    });
+    steps.push({t: 'note', mi});
+  });
+  steps.push({t: 'end'});
+  draw();
+});
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const pad = n => String(n).padStart(3, '0');
+let pick = 0;                                     // the proposition chosen on this duel, 0 = none yet
+
+function draw() { draw0(); fit(); }
+function draw0() {
+  save();
+  const s = steps[S.pos];
+  $('#wrap').classList.add('wide');
+  $('#prog').style.width = (100 * S.pos / (steps.length - 1)) + '%';
+  if (s.t === 'duel') {
+    const m = D.maps[s.mi], v = m.views[s.vi], f = S.flips[s.f];
+    const a = f ? v.new : v.old, b = f ? v.old : v.new;
+    const prev = S.votes[s.k]; pick = prev ? ((prev === 'new') === f ? 1 : 2) : 0;
+    const others = m.views.filter(o => o !== v);
+    const side = (which, n) => `<div class="side"><div class="cap">autres vues — proposition ${n}</div><div class="thumbs">` +
+      others.map(o => `<div><img data-fit="row7" data-pair="${o.rot}" data-side="${n}" src="${which(o)}"><div class="cap">vue ${o.rot}</div></div>`).join('') + '</div></div>';
+    $('#where').textContent = `${m.name} (${pad(m.map)}) — vue ${v.rot} (${s.vi + 1}/${m.views.length})`;
+    app.innerHTML = `<div class="top">${side(o => f ? o.new : o.old, 1)}
+      <div class="ps1"><img data-fit="row7" data-label="original PS1, vue ${v.rot}" src="${v.ps1}"><div class="cap">original (PS1, reconstruction) — vue ${v.rot}</div></div>
+      ${side(o => f ? o.old : o.new, 2)}</div>
+      <div class="duo"><button id="p1"><img src="${a}"><div>Proposition 1</div></button>
+      <button id="p2"><img src="${b}"><div>Proposition 2</div></button></div>
+      <div class="row"><button class="mic" id="mic">🎤 Parler</button><span id="st"></span></div>
+      <textarea id="t" placeholder="Dis « proposition 1 » ou « proposition 2 » et pourquoi, ce que tu aimes ou pas sur chacune…">${S.remarks[s.k] || ''}</textarea>
+      <div class="row"><button class="sec" id="bk">← Retour</button><button id="ok">Valider →</button></div>`;
+    $('#p1').onclick = () => choose(1); $('#p2').onclick = () => choose(2);
+    $('#ok').onclick = next; $('#bk').onclick = back; $('#mic').onclick = mic;
+    choose(pick, true);
+  } else if (s.t === 'note') {
+    const m = D.maps[s.mi], f = S.flips[m.map]; $('#L').innerHTML = $('#R').innerHTML = '';
+    const g = S.overall[m.map] || 0;
+    const row = (label, src, side) => `<div class="glab">${label}</div>` + m.views.map(v => `<img ${side ? `data-pair="${v.rot}" data-side="${side}"` : `data-label="original PS1, vue ${v.rot}"`} src="${src(v)}">`).join('');
+    $('#where').textContent = `${m.name} (${pad(m.map)}) — vue d'ensemble`;
+    app.innerHTML = `<p>Les 4 vues de <b>${m.name}</b>, côte à côte. Ton avis général sur la carte : laquelle globalement, et pourquoi ?</p>
+      <div class="grid">${row('original (PS1, reconstruction)', v => v.ps1)}${row('proposition 1', v => f ? v.new : v.old, 1)}${row('proposition 2', v => f ? v.old : v.new, 2)}</div>
+      <div class="row"><button class="sec pick${g === 1 ? ' on' : ''}" id="g1">Globalement : 1</button><button class="sec pick${g === 2 ? ' on' : ''}" id="g2">Globalement : 2</button>
+        <button class="mic" id="mic">🎤 Parler</button><span id="st"></span></div>
+      <textarea id="t" placeholder="Dis « globalement la 1 » ou « globalement la 2 », et ce que tu en penses sur l'ensemble…">${S.notes[m.map] || ''}</textarea>
+      <div class="row"><button class="sec" id="bk">← Retour</button><button id="ok">Carte suivante →</button></div>`;
+    $('#g1').onclick = () => overall(1); $('#g2').onclick = () => overall(2);
+    $('#ok').onclick = next; $('#bk').onclick = back; $('#mic').onclick = mic;
+  } else {
+    $('#L').innerHTML = $('#R').innerHTML = '';
+    $('#where').textContent = 'Fin';
+    app.innerHTML = `<p>Fini. Ta note globale : ce que tu préfères, ce que tu as aimé ou pas dans ce que tu as vu.</p>
+      <div class="row"><button class="mic" id="mic">🎤 Parler</button><span id="st"></span></div>
+      <textarea id="t" style="min-height:140px">${S.notes.global || ''}</textarea>
+      <div class="row"><button class="sec" id="bk">← Retour</button><button id="ok">Envoyer à Claude</button></div>
+      <p class="hint">Les propositions étaient placées au hasard : je te dirai lesquelles étaient l'ancien et le nouveau look.</p>
+      <div id="msg"></div>`;
+    $('#bk').onclick = back; $('#ok').onclick = send; $('#mic').onclick = mic;
+  }
+}
+function keep() {                                  // the text box into the state
+  const s = steps[S.pos], t = $('#t'); if (!t) return;
+  if (s.t === 'duel') S.remarks[s.k] = t.value;
+  else if (s.t === 'note') S.notes[D.maps[s.mi].map] = t.value;
+  else S.notes.global = t.value;
+}
+function choose(n, quiet) {
+  const s = steps[S.pos]; if (s.t !== 'duel') return;
+  pick = n;
+  $('#p1').classList.toggle('sel', n === 1); $('#p2').classList.toggle('sel', n === 2);
+  if (n) S.votes[s.k] = (n === 1) === S.flips[s.f] ? 'new' : 'old';
+  if (!quiet) save();
+}
+function overall(n) {
+  const s = steps[S.pos]; if (s.t !== 'note') return;
+  const m = D.maps[s.mi]; S.overall[m.map] = n;
+  $('#g1').classList.toggle('on', n === 1); $('#g2').classList.toggle('on', n === 2); save();
+}
+function next() {
+  if (busy()) return;
+  keep();
+  const s = steps[S.pos];
+  if (s.t === 'duel' && !pick) { $('#st').textContent = 'Choisis la proposition 1 ou 2 d\'abord.'; return; }
+  S.pos++; draw();
+}
+function back() { if (busy()) return; keep(); if (S.pos > 0) { S.pos--; draw(); } }
+function send() {
+  if (busy()) return;
+  keep(); save();
+  fetch('/result', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({batch: D.batch, overall: S.overall, votes: S.votes, remarks: S.remarks, notes: S.notes, flips: S.flips})})
+    .then(r => r.ok ? r.json() : Promise.reject(r.status))
+    .then(() => { $('#msg').innerHTML = '<p><b>Envoyé.</b> Tu peux revenir dans le chat.</p>'; })
+    .catch(e => { $('#msg').textContent = 'Échec de l\'envoi : ' + e; });
+}
+
+function busy() {                           // recording or transcribing: nothing moves on
+  if (!rec && !transcribing) return false;
+  $('#st').textContent = rec ? 'Enregistrement en cours : Entrée ou Stop pour l\'arrêter.' : 'Transcription en cours…';
+  return true;
+}
+// --- voice: record, 16 kHz mono WAV, SamWhispers through /transcribe ---
+let rec = null, chunks = [], transcribing = false;
+async function mic() {
+  if (rec) { rec.stop(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    chunks = []; rec = new MediaRecorder(stream);
+    rec.ondataavailable = e => chunks.push(e.data);
+    rec.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop()); rec = null;
+      $('#mic').classList.remove('on'); $('#mic').textContent = '🎤 Parler';
+      $('#st').textContent = 'Transcription…'; transcribing = true;
+      try {
+        const wav = await toWav(new Blob(chunks));
+        const r = await fetch('/transcribe', {method: 'POST', headers: {'Content-Type': 'audio/wav'}, body: wav});
+        const d = await r.json(); if (d.error) throw d.error;
+        heard(d.text || '');
+      } catch (e) { $('#st').textContent = 'Échec : ' + e; }
+      transcribing = false;
+    };
+    rec.start();
+    $('#mic').classList.add('on'); $('#mic').textContent = '⏹ Stop'; $('#st').textContent = 'J\'écoute…';
+  } catch (e) { $('#st').textContent = 'Micro indisponible : ' + e; }
+}
+function heard(text) {
+  $('#st').textContent = text ? '' : '(rien entendu)';
+  if (!text) return;
+  const t = $('#t'); t.value = (t.value ? t.value + ' ' : '') + text; keep(); save();
+  // only a choice said first counts ("Prop 2, ... la proposition 1 a de meilleures dalles" = 2)
+  const m = text.toLowerCase().match(/^\W*(?:globalement\W+)?(?:la\W+)?(?:proposition|propo|prop|la)\W*(1|un|une|2|deux)\b/);
+  if (m) { const n = /^(1|un|une)$/.test(m[1]) ? 1 : 2; steps[S.pos].t === 'duel' ? choose(n) : overall(n); }
+}
+async function toWav(blob) {
+  const ac = new AudioContext(); const buf = await ac.decodeAudioData(await blob.arrayBuffer()); ac.close();
+  const n = Math.ceil(buf.duration * 16000), off = new OfflineAudioContext(1, n, 16000);
+  const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
+  const pcm = (await off.startRendering()).getChannelData(0);
+  const dv = new DataView(new ArrayBuffer(44 + pcm.length * 2)), w = (o, s) => [...s].forEach((c, i) => dv.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); dv.setUint32(4, 36 + pcm.length * 2, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true);
+  dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, 16000, true); dv.setUint32(28, 32000, true);
+  dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, pcm.length * 2, true);
+  pcm.forEach((x, i) => dv.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x)) * 32767, true));
+  return dv.buffer;
+}
+// --- pixel perfect: each picture is copied into a canvas whose backing store has exactly one
+// cell per SCREEN pixel (devicePixelRatio counts the browser zoom: 90 % -> 0.9), drawn at a whole
+// factor with smoothing off. An <img> scaled by CSS is resampled by the browser (measured:
+// 7 % of the screen pixels wrong at x2), a canvas shown 1:1 is not.
+function fit() {
+  const dpr = window.devicePixelRatio || 1;
+  document.querySelectorAll('#wrap img').forEach(img => {
+    const go = () => {
+      const nw = img.naturalWidth, nh = img.naturalHeight; if (!nw) return;
+      img.style.display = 'none';
+      let k = 1, cw, ch, smooth = false;
+      if (img.dataset.fit === 'row7') {
+        // the 7 views of the top row share one size, as wide as the window allows: a whole
+        // factor when it fits, else slightly reduced (colour overview; the lens is exact)
+        const each = (document.documentElement.clientWidth - 28 - 2 * 18 - 4 * 8 - 12) * dpr / 7;
+        if (each >= nw) { k = Math.floor(each / nw); cw = nw * k; ch = nh * k; }
+        else { cw = Math.floor(each); ch = Math.round(nh * cw / nw); smooth = true; }
+      } else {
+        let room = img.parentElement.clientWidth;
+        if (img.closest('.duo')) room = (img.closest('.duo').clientWidth - 14) / 2 - 12;
+        if (img.closest('.grid')) room = (img.closest('.grid').clientWidth - 18) / 4;
+        k = Math.max(1, Math.floor(room * dpr / nw));
+        if (img.dataset.max) k = Math.min(k, +img.dataset.max);
+        cw = nw * k; ch = nh * k;
+      }
+      let c = img.nextElementSibling;
+      if (!c || c.tagName !== 'CANVAS') { c = document.createElement('canvas'); img.after(c); c.className = 'px'; }
+      c.width = cw; c.height = ch; c.dataset.k = k; c.src = img;
+      for (const a of ['pair', 'side', 'label']) if (img.dataset[a] !== undefined) c.dataset[a] = img.dataset[a];
+      c.style.width = cw / dpr + 'px'; c.style.height = ch / dpr + 'px';
+      const x = c.getContext('2d');
+      x.imageSmoothingEnabled = smooth; x.imageSmoothingQuality = 'high';
+      x.drawImage(img, 0, 0, cw, ch);
+      if (!img.closest('.duo')) { c.onmouseenter = lensOn; c.onmousemove = lensMove; c.onmouseleave = lensOff; c.style.cursor = 'zoom-in'; }
+    };
+    img.complete ? go() : img.addEventListener('load', go, {once: true});
+  });
+}
+window.addEventListener('resize', () => fit());
+const LH = 420, lensW = () => Math.min(640, Math.floor((innerWidth * (window.devicePixelRatio || 1) - 40) / 2));  // screen pixels
+// A view of proposition 1 or 2 has a twin (same view, other proposition): both are magnified at
+// the same spot, side by side (proposition 1 left, 2 right).
+const twinOf = c => c.dataset.pair === undefined ? null :
+  document.querySelector(`#wrap canvas.px[data-pair="${c.dataset.pair}"][data-side="${3 - +c.dataset.side}"]`);
+function lensOn(e) { lensMove(e); }
+function paint(L, lab, c, nx, ny, text) {
+  const dpr = window.devicePixelRatio || 1, img = c.src, z = 3 * +c.dataset.k;
+  if (L.width !== lensW()) { L.width = lensW(); L.height = LH; }
+  L.style.width = lensW() / dpr + 'px'; L.style.height = LH / dpr + 'px';
+  const x = L.getContext('2d');
+  const ox = Math.round(lensW() / 2 - nx * z), oy = Math.round(LH / 2 - ny * z);   // whole screen pixels
+  x.imageSmoothingEnabled = false; x.fillStyle = '#1d1f21'; x.fillRect(0, 0, lensW(), LH);
+  x.drawImage(img, ox, oy, img.naturalWidth * z, img.naturalHeight * z);
+  lab.textContent = `${text} — zoom ×3 : 1 pixel = ${z}×${z} pixels écran`;
+  L.style.display = lab.style.display = 'block';
+}
+function place(L, lab, lx, ly) {
+  const dpr = window.devicePixelRatio || 1;
+  L.style.left = lab.style.left = Math.round(lx * dpr) / dpr + 'px';
+  L.style.top = lab.style.top = Math.round(ly * dpr) / dpr + 'px';
+}
+function lensMove(e) {
+  const c = e.currentTarget, img = c.src, dpr = window.devicePixelRatio || 1;
+  const r = c.getBoundingClientRect();
+  const nx = (e.clientX - r.left) / r.width * img.naturalWidth, ny = (e.clientY - r.top) / r.height * img.naturalHeight;
+  const W = lensW() / dpr, H = LH / dpr, t = twinOf(c);
+  if (t) {                                   // the pair, centred under the hovered row
+    const c1 = +c.dataset.side === 1 ? c : t, c2 = c1 === c ? t : c, v = c.dataset.pair;
+    paint($('#lens'), $('#lensk'), c1, nx, ny, `proposition 1, vue ${v}`);
+    paint($('#lens2'), $('#lensk2'), c2, nx, ny, `proposition 2, vue ${v}`);
+    let ly = r.bottom + 10; if (ly + H > innerHeight - 4) ly = Math.max(4, r.top - 10 - H);
+    const lx = (innerWidth - 2 * W - 12) / 2;
+    place($('#lens'), $('#lensk'), lx, ly); place($('#lens2'), $('#lensk2'), lx + W + 12, ly);
+    return;
+  }
+  paint($('#lens'), $('#lensk'), c, nx, ny, c.dataset.label || 'original');
+  $('#lens2').style.display = $('#lensk2').style.display = 'none';
+  let lx = e.clientX + 28, ly = e.clientY - H / 2;
+  if (lx + W > innerWidth) lx = e.clientX - 28 - W;
+  ly = Math.max(4, Math.min(ly, innerHeight - H - 4));
+  place($('#lens'), $('#lensk'), lx, ly);
+}
+function lensOff() { ['#lens', '#lensk', '#lens2', '#lensk2'].forEach(q => $(q).style.display = 'none'); }
+// a clicked button keeps the focus, and Enter or Space would press it again: drop it
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.blur(); });
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'TEXTAREA' && !(e.key === 'Enter' && rec)) return;
+  if (e.key === ' ') { e.preventDefault(); mic(); }
+  else if (e.key === '1' || e.key === '2') { const n = +e.key; steps[S.pos].t === 'note' ? overall(n) : choose(n); }
+  else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (rec) mic();                            // Enter while speaking: stop, then transcribe
+    else if (!transcribing) steps[S.pos].t === 'end' ? send() : next();
+  }
+  else if (e.key === 'ArrowLeft') back();
+});
+</script></body></html>
