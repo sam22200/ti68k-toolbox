@@ -119,31 +119,41 @@ static void whole_battle(void)
            frame,turns,actions,st.end);
 }
 
-// 3DS 1ceac30c: [MODE] (the 3DS's Select) during automated turns lets them run on, and the
-// next automated turn of a player's unit opens Auto-battle before it thinks: keep or leave
-// the automation.
-static void ask_next_turn(void)
+// The user, 2026-12-21: during an automated battle [MODE] (the 3DS's Select) only stops the
+// automation (no Settings), on an enemy's turn as on an automated ally's; a held [2nd] speeds
+// up the turns nobody plays by hand and never stops them.
+static void select_stops(void)
 {
-    u8 n=0;
+    u8 n=0, act, ai;
     sw_init(10); choose(2);
     while(st.unit[st.act].team==TEAM_PLAYER){turn_end(0,0);assert(++n<40);}
-    step(K_MODE); assert(st.auto_ask && st.ai && st.auto_units);
-    do { turn_end(0,0); assert(++n<80); } while(st.unit[st.act].team!=TEAM_PLAYER);
-    for(n=0;st.mode!=M_AUTO && n<60;n++) step(0);                     // asks once the camera settles
-    assert(st.mode==M_AUTO && !st.ai && st.sub==1 && !st.auto_ask && st.auto_units);
-    press(K_ENTER); assert(st.ai && st.mode==M_BROWSE && st.auto_units);        // This unit: on
-    n=0; while(st.unit[st.act].team==TEAM_PLAYER){turn_end(0,0);assert(++n<40);}
-    step(K_MODE);
-    n=0; do { turn_end(0,0); assert(++n<40); } while(st.unit[st.act].team!=TEAM_PLAYER);
-    for(n=0;st.mode!=M_AUTO && n<60;n++) step(0);
-    assert(st.mode==M_AUTO); press(K_UP); press(K_ENTER);                       // Manual
-    assert(!st.ai && !st.auto_units && st.mode==M_MENU);
-    puts("auto: [MODE] asks at the next automated turn passed");
+    act=st.act; ai=st.ai; assert(ai && st.auto_units);
+    step(K_MODE); assert(!st.auto_units && st.act==act && st.ai==ai);  // the enemy plays on
+    sw_init(10); choose(2); assert(st.unit[st.act].team==TEAM_PLAYER && st.ai);   // Ramza's own turn
+    step(K_MODE); assert(!st.auto_units && !st.ai && st.mode==M_MENU);
+    puts("auto: [MODE] stops the automation, on an enemy's turn as on an automated ally's");
+}
+static unsigned turns_in(u32 keys, unsigned frames)
+{
+    unsigned f, turns=0; u8 previous;
+    sw_init(10); choose(2); previous=st.act;
+    for(f=0;f<frames && !st.end;f++) {
+        step(keys);
+        assert(st.auto_units && st.mode!=M_AUTO && (st.mode!=M_MENU || st.ai || st.banner || st.morph_mask));
+        if(st.act!=previous){turns++;previous=st.act;}
+    }
+    return turns;
+}
+static void second_speeds(void)
+{
+    unsigned idle=turns_in(0,1500), held=turns_in(K_A,1500), enter=turns_in(K_ENTER,1500);
+    assert(held>idle && enter>idle);
+    printf("auto: [2nd] held keeps the automation and plays %u turns in 1500 frames (%u idle)\n",held,idle);
 }
 
 int main(int argc,char **argv)
 {
-    selectors(); ask_next_turn(); stop_walk(); stop_attack(); stop_pickup(); whole_battle();
+    selectors(); select_stops(); second_speeds(); stop_walk(); stop_attack(); stop_pickup(); whole_battle();
     if(argc>1) {
         sw_init(10); st.menu=MN_AUTO; press(K_ENTER); for(unsigned i=0;i<12;i++) step(0);
         assert(!sw_write_png(argv[1],1));

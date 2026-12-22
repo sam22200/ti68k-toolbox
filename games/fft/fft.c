@@ -4307,20 +4307,6 @@ static u8 ai_ability_go(u8 a, s16 *work)
     return 1;
 }
 
-// [MODE] pressed during the automation (update): the next automated turn of a player's unit
-// opens Auto-battle's menu (Manual / This unit / All allies) before it thinks, its first
-// thought being the cold setup's (MOD_AI_SETUP 0 on the TI)
-static u8 ai_asks(u8 a)
-{
-    if (!st.auto_ask || st.acted || st.moved || st.unit[a].team != TEAM_PLAYER
-#ifdef FFT_CHAPTER
-        || st.unit[a].status_flags & STATUS_NO_CONTROL
-#endif
-       ) return 0;
-    st.auto_ask = 0; st.ai = AI_OFF; st.sub = 1; st.mode = M_AUTO;
-    return 1;
-}
-
 // the setup of unit a's decision (acted: it has acted, no ability left), in two frames: its
 // abilities, the tiles it can stop on and their danger, the focus; then the steps from the focus
 // and the tiles to act from and to fall back to
@@ -4548,7 +4534,6 @@ static u8 ai_think(void)
 #ifdef FFT_CHAPTER
         if(!movement_poll(a))return 0;
 #endif
-        if (ai_asks(a)) return 0;
         ai_setup(a, st.acted);
         W->ai_k = 1;
     } else if (W->ai_k == 1) {                      // the steps from the focus
@@ -4656,7 +4641,7 @@ u16 mod_entry(u8 op,u8 a)
 #endif
     a=st.act;
     if(op==5){ai_choose(a);return 0;}
-    if(!op){if(ai_asks(a))return 0;ai_setup(a,st.acted);W->ai_k=1;}
+    if(!op){ai_setup(a,st.acted);W->ai_k=1;}
     else {ai_setup2(a,st.acted);W->ai_k=3;W->ai_a=0;W->ai_self=W->ai_retreat;}
     return 0;
 }
@@ -7636,7 +7621,7 @@ static void ai_step(void)
         if (W->frz || ++W->frz_n > 40) {        // (40 frames at most for the camera)
             u8 done = 0, n = 0;                 // a few steps a frame: a step is small (Gariland,
             ZB(9);                              // Delita: 41 steps in 1.4 s, the CPU half idle)
-            while (n++ < AI_THINK_STEPS && st.ai == AI_THINK && !(done = ai_think())) ;   // (ai_asks)
+            while (n++ < AI_THINK_STEPS && st.ai == AI_THINK && !(done = ai_think())) ;
             ZE(9);
             if (done) st.ai = AI_GO;            // (this frame keeps the picture)
         }
@@ -7743,11 +7728,10 @@ static u8 update(u8 fast)
     if (!views[st.rot]) st.rot = view_next(1);  // a battle or a script starting on a view not shipped
     if (!W || !ugfx || !wgfx || !igfx || !views[st.rot]) return !input_pressed(K_ESC);
     if (!fast && st.ai && st.mode!=M_END && (st.auto_units || st.ai_all)) {
-        if (input_pressed(K_ESC | K_B)) { auto_control(0); return 1; }   // consume cancellation,
-                                                                          // including during animation
-        // [MODE]: let the automation run on, but ask at the next automated turn of a player's
-        // unit whether to keep it (ai_asks; 3DS 1ceac30c)
-        if (input_pressed(K_MODE)) { st.auto_ask = 1; return 1; }
+        // [MODE] (the 3DS's Select) stops the automation, and only that: no Settings (the
+        // user, 2026-12-21); [shift]/[ESC] too. Consumed, including during animation. A held
+        // [2nd] only speeds the turns up (battle_update), it never stops them.
+        if (input_pressed(K_MODE | K_ESC | K_B)) { auto_control(0); return 1; }
     }
     {                                           // the units stay animated while an AI thinks
 #ifdef FFT_CHAPTER
