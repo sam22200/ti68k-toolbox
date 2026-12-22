@@ -801,6 +801,15 @@ def main():
         assert len(lines) == 31 and all(len(x.encode()) < 400 for x in lines), 'the console reads 400-byte lines'
         assert '94\tBroke down shed - Stone building\t1\t02a ch.1 à la suite;092 ch.2 à la suite;0bd ch.2' in \
             con.fs['studio/scenes.txt'].decode()
+        # the bridge to the Scene Studio: each scene's rip state, one per scene, P T R or -
+        for x in lines:
+            f = x.split('\t')
+            assert len(f) == 5 and len(f[4].split(';')) == len(f[3].split(';')), x
+            assert all(st == '-' or set(st) <= set('PTR') for st in f[4].split(';')), x
+        sc = {s['scene']: s for s in __import__('scenestudio').catalogue()}
+        assert all(st == ''.join(c for c, k in (('P', 'ps1'), ('T', 'film'), ('R', 'record')) if sc[i.split()[0]][k]) or
+                   st == '-' and not any(sc[i.split()[0]][k] for k in ('ps1', 'film', 'record'))
+                   for x in lines for i, st in zip(x.split('\t')[3].split(';'), x.split('\t')[4].split(';')))
     print('studio-test: records, proposals, notes, the light, the rip catalogue, P1.1, undo, '
           'the look, the duel and the 3DS sync hold')
 

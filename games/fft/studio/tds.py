@@ -206,12 +206,17 @@ def maps_list(shown=None, v=None):
 
 def scenes_list():
     """studio/scenes.txt: the Cartes page's Scènes list (catalog.scene_maps), the maps only
-    scenes use: map TAB name TAB chapter TAB the scenes 'id ch.N trigger' joined by ';'.
-    Nothing to rip yet: a touch shows the map's scenes on the top screen."""
+    scenes use: map TAB name TAB chapter TAB the scenes 'id ch.N trigger' joined by ';' TAB
+    each one's rip state in the Scene Studio, joined by ';' ('P' its PS1 film, 'T' its TI
+    film, 'R' its record; '-' none). A touch shows the map's scenes on the top screen, a
+    second one opens the first filmed scene in the Scene Studio (the bridge, user 2026-12-21:
+    « quand je clique sur 062 bah ça ne l'ouvre pas »)."""
     import catalog as cat
-    return ''.join('%d\t%s\t%s\t%s\n' % (r['map'], _flat(r['name'])[:40], r['chapter'] or '-',
-                                         ';'.join('%s ch.%d %s' % (s['scene'], s['chapter'], s['trigger_fr'])
-                                                  for s in r['scenes'][:ST_SCN_SCENES]))
+    return ''.join('%d\t%s\t%s\t%s\t%s\n' % (r['map'], _flat(r['name'])[:40], r['chapter'] or '-',
+                                             ';'.join('%s ch.%d %s' % (s['scene'], s['chapter'], s['trigger_fr'])
+                                                      for s in r['scenes'][:ST_SCN_SCENES]),
+                                             ';'.join(''.join(c for c, k in (('P', 'ps1'), ('T', 'film'), ('R', 'record'))
+                                                              if s.get(k)) or '-' for s in r['scenes'][:ST_SCN_SCENES]))
                    for r in cat.scene_maps()[:ST_SCN]).encode()
 
 
