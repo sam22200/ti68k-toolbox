@@ -332,7 +332,8 @@ def test_console_api():
     a shot fetches both screens by efxshot."""
     import fxtds
     import tds
-    assert [fxtds.api_act(x) for x in ('open', 'tap', 'state', 'efxkey')] == ['efx', 'efxtap', 'efxstate', 'efxkey']
+    assert [fxtds.api_act(x) for x in ('open', 'tap', 'state', 'efxkey', 'cmp', 'confirm')] == [
+        'efx', 'efxtap', 'efxstate', 'efxkey', 'efxcmp', 'efxconfirm']
     calls = []
     keep = tds.act, tds.shot
     tds.act = lambda a, host=None, **kv: calls.append((a, kv)) or dict(ok=True)

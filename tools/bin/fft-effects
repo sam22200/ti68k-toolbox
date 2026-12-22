@@ -29,7 +29,9 @@ E3, decisions (records in games/fft/manifest/effects/, choices only):
   fft-effects 3ds ACT [K=V ...] [--shot DIR] [--host IP:PORT]   one action of the console's
                                           « Studio effets » (QA): open close sel id=|i= play [id=]
                                           tap x= y= key k= replay slow [on=] var k= verdict v=keep|
-                                          drop|approve|ai|variants|share with=EID note text= shot state
+                                          drop|approve|ai|variants|share with=EID note text= shot state;
+                                          the share picker: pick [sort=] psel id=|i= cmp [on=] (the
+                                          PS1 films side by side) legend share confirm [yes=0]
 fft-effects images [ID ...]               the kept images' map (ID.img) of filmed effects: the TI
                                           side filmed again, frames unchanged (all when no ID)
 fft-effects layers [ID ...]               each emitter rendered alone (EID/layers: the console's
