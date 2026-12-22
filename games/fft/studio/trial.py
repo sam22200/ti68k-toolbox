@@ -389,16 +389,27 @@ def rotations(state, out, keep=(0, 1, 2, 3)):
                     return r
                 r = n
             return r
+        # [F1] only on the player's turn, idle: during an AI's turn a press can be lost (a thinking
+        # frame outlasts it) or undone (the next AI unit turns to the view it wants, fft.c st.want),
+        # which made the result hang on the map's turn order (map 34, 2026-12-22: rot [0, 0, 1, 2, 3]).
+        # Since 8e9f3921 an AI unit that only walks turns the camera too. Nobody plays this
+        # emulator's player units: their turn waits on its menu, and only [F1] turns the view.
+        emu.watch_fft()
+        waiting = (t3.mode('MENU'), t3.mode('BROWSE'))
+        def idle():
+            for _ in range(40):
+                emu.until('ai', 'eq', 0, max=1200)
+                if not emu.read('ai') and emu.read('mode') in waiting and not emu.read('turn'):
+                    return True
+                emu.frames(30)
+            return False
+        if not idle():
+            out['error'] = "the player's turn never came (ai %d, mode %d)" % (emu.read('ai'), emu.read('mode'))
+            return
         out['rot'] = [still()]
         for _ in range(len(keep)):                # [F1]: +1, to the next kept view (fft.c, TURN_FRAMES)
-            r0 = out['rot'][-1]
-            nxt = next((q for q in ((r0 + i) & 3 for i in (1, 2, 3)) if q in keep), r0)
-            for _ in range(3):                    # a press during an AI's turn is not taken
-                emu.keys('F1', gap=10)
-                r = still()
-                if r == nxt:
-                    break
-            out['rot'].append(r)
+            emu.keys('F1', gap=10)
+            out['rot'].append(still())
         out['events'] = [e['text'] for e in emu.events()]
     finally:
         emu.stop()
