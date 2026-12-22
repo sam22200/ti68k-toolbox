@@ -26,6 +26,7 @@ import json
 import math
 import os
 import random
+import re
 import threading
 from pathlib import Path
 from urllib.parse import quote
@@ -315,6 +316,10 @@ def replay(rec):
     return [block[i] for i in draw(len(block), rec['seed'], rec['frac'], rec['min'])]
 
 
+# fxfamily.propose's note on a member's inherited verdict: « famille F : hérite du verdict de EID »
+FAMILY = re.compile(r'famille (\S+) : hérite du verdict de (\S+)')
+
+
 def collect(studio, subject=None, confidence=None):
     """Every decision of a Studio still proposed, as batch entries. Their confidence: the
     `confidence` the proposer wrote in the decision, else `confidence(entry)` if given, else
@@ -356,7 +361,8 @@ def collect(studio, subject=None, confidence=None):
         for eid, rec in sorted(fxdecide.all_records().items()):
             v = rec.get('verdict')
             if v and v.get('state') == 'proposed' and (subject is None or eid == subject):
-                add(eid, 'verdict', v)
+                fam = FAMILY.match(v.get('note') or '')
+                add(eid, 'verdict', v, **(dict(family=fam[1], rep=fam[2]) if fam else {}))
     return out
 
 
@@ -429,7 +435,8 @@ def _state(rec):
 
 def judge(bid, i, value, author='user', words=None):
     """One item judged by the user (a sample item, a doubt, or any item once the batch is in
-    review): the Studio's own approve / reject, at once."""
+    review): the Studio's own approve / reject, at once. Before the block goes, a block item
+    may also be rejected alone (the user's exception): the block then goes without it."""
     if author != 'user':
         raise PermissionError('a batch verdict is the user\'s gesture')
     if value not in ('approve', 'reject'):
@@ -440,8 +447,10 @@ def judge(bid, i, value, author='user', words=None):
         e = rec['items'][i]
         if str(i) in rec['verdicts'] and rec['verdicts'][str(i)]['value'] != 'skipped':
             raise ValueError('%s #%d: already judged' % (bid, i))
-        if e['part'] == 'block' and i not in rec['sample'] and rec['state'] not in ('review', 'doubts', 'closed'):
-            raise ValueError('%s #%d: in the block, judged with it (or one by one once the batch is in review)' % (bid, i))
+        if e['part'] == 'block' and i not in rec['sample'] and rec['state'] not in ('review', 'doubts', 'closed') \
+                and value != 'reject':
+            raise ValueError('%s #%d: in the block, approved with it (rejected alone, or one by one once the '
+                             'batch is in review)' % (bid, i))
         rec['verdicts'][str(i)] = _apply(rec, i, value, words, i in rec['sample'])
         _state(rec)
         core.write_json(path(bid), rec)
@@ -460,12 +469,15 @@ def approve_block(bid, author='user', words=None):
         if rec['state'] != 'open':
             raise ValueError('%s: the block can go once its whole sample is approved (state %s)' % (bid, rec['state']))
         applied, skipped = [], []
+        excepted = [i for i, e in enumerate(rec['items']) if e['part'] == 'block' and i not in rec['sample']
+                    and rec['verdicts'].get(str(i), {}).get('value') == 'reject']
         for i, e in enumerate(rec['items']):
             if e['part'] != 'block' or str(i) in rec['verdicts']:
                 continue
             r = rec['verdicts'][str(i)] = _apply(rec, i, 'approve', words, False)
             (skipped if r['value'] == 'skipped' else applied).append(i)
-        rec['block'] = dict(at=core.now(), author=author, words=words or '', applied=applied, skipped=skipped)
+        rec['block'] = dict(at=core.now(), author=author, words=words or '', applied=applied, skipped=skipped,
+                            excepted=excepted)
         _state(rec)
         core.write_json(path(bid), rec)
     _event('block', batch=bid, applied=len(applied), skipped=len(skipped), author=author)
