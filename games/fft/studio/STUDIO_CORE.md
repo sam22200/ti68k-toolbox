@@ -254,6 +254,13 @@ While the batch is sampling or open, a block item may also be rejected alone («
 the block goes without it (`block.excepted`). An effect verdict that `fxfamily.propose`
 inherited from its family head carries `family` and `rep` (read from its note), shown on its card.
 
+A click on a card opens its detail: PS1 and TI side by side at 1:1 or ×3, never smoothed (a
+map's look or kept views: all four), the proposed value and the why in full. « Studio ↗ »
+opens the item in its Studio on the tab where it is corrected (`batch.studio_href`: maps
+`?map=N&tab=look|fx|dec`, scenes `?scene=S&tab=map`, sprites `?char=K&pose=P`, effects
+`?fx=E`); « Refuser et corriger » rejects it, then opens that page. A correction made there
+leaves the proposal out of date (`pending`): no verdict on it, the block goes without it.
+
 Each verdict goes through the Studio's own functions, so through `decision_rule`, undo and
 the ledger, whose lines carry the batch id (`ledger.BATCH`):
 
