@@ -436,4 +436,14 @@ try:
     assert scenecam.words(scenecam.summary(pts[:1])) == 'Caméra : fixe'
 finally:
     scenecam.sc, scenecam._scripts = real_scene, real_scripts
-print('scenes: records, decisions, notes, timeline, trim, rip, gates and 3DS client, camera, outline: OK')
+# the scene pilot: the script camera's yaw -> the TI view (the chapel: yaw 3584, view 2;
+# 00d: yaw 4608, view 1, its curtains left and stained glass right as on the PS1), and the
+# shipped chapel's mirroring rule (opening_assets.dialogue)
+import scenepilot
+assert [scenepilot.ps1_rot(y) for y in (3584, 4608, 512, 1536, 2560)] == [2, 1, 1, 0, 3]
+assert [scenepilot.mirror(2, f) for f in (0, 1024, 2048, 3072)] == [True, False, False, True]
+import scenepilot_ti
+assert scenepilot_ti.pages('a b c', None) == ['a b c']
+assert all(len(x) <= 3 * scenepilot.CHARS for x in scenepilot_ti.pages(' '.join(['word'] * 60), 3))
+assert scenepilot_ti.ascii_text('Father\u2026') == 'Father...'
+print('scenes: records, decisions, notes, timeline, trim, rip, gates and 3DS client, camera, outline, pilot: OK')

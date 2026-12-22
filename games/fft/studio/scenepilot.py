@@ -1,0 +1,640 @@
+"""The scene pilot (2026-12-22, the user: « Oui, lance le pilote »): a story scene transcribed
+from the replayed PS1 RAM (cast.json: every actor's tile, x/y/z, facing, frame and animation at
+each line and every 0.5 s) instead of placed by hand, to measure what is still left to do by
+hand. A trial on the PC: nothing here ships, no record is written.
+
+1. Placement: each actor on its point through the shared projection (scenecrop.screen, the
+   engine's FFT_SOURCE_CAMERA scene_x / scene_y), one view of the map: the view the script's
+   camera looks from (view_of_camera), its default crop (scenecrop.measure).
+2. Camera: the window pans to the script's CAMERA points (scenecam), and is reframed so that
+   the speaker of the open line stays on screen, above the dialogue box.
+3. Pose budget, from the trace: each pose's time on screen, its distance to the nearest battle
+   pose (native30, already in the core) and its bytes (the real LZSA1 record). The speaker's
+   unique gesture is kept; the rest ranked by time x distance / bytes up to a quarter of the
+   scene's poses; a kept animated gesture keeps its first and last frames, its held pose and
+   every other frame between; every other pose is replaced by its nearest battle pose.
+4. Checks with numbers, no capture: each actor in the frame, not hidden by the scenery (the
+   view's depth, as the cover masks), not under the dialogue box, and the PS1 trace against
+   the TI one (same tile, same facing on screen, an equivalent pose).
+5. A TI GIF and a PS1 / TI GIF side by side (the PS1 side is the film of the replayed original;
+   the TI side is this pilot's reconstruction, composed in Python, not the shipped player).
+
+View from the camera (INTERPRETATION, checked on the chapel): the event CAMERA's yaw Y looks
+from TI view (1 - (Y - 512) / 1024) mod 4. effect_anim.camera's measured matrix with the yaw
+negated gives screen x = x - z and depth x + z at Y = 3584, which is scenecrop.screen's view 2,
+the shipped chapel's (Y 3584, view 2)."""
+import json
+import math
+import time
+from pathlib import Path
+
+import numpy as np
+
+import scenestudio as sc
+import spritestudio as ss
+
+T60 = 60                       # cast.json's f counts 60 Hz fields
+FPS = 10                       # the pilot's render rate
+NEAR = 8                       # px: a replacement this close is the same pose to a player (ss.propose)
+DIRECTION = ((2, 1, 0, 3), (0, 3, 1, 2), (1, 2, 3, 0), (3, 0, 2, 1))   # opening_assets.dialogue
+FACE = (3, 1, 2, 0)            # battle.FACE
+FACE_X = 22                    # the portrait's frame and gap (dialogue_box.inc DLG_FACE_W + 2)
+CHARS, ROWS = 31, 6            # a box row: 124 px of the ~4 px font (beats.inc: 146 - 22); 6 rows a page
+LCD = ss.LCD
+
+
+def view_of_camera(sid):
+    """The TI view the script's camera looks from: its yaws weighted by their frames."""
+    import scenecam
+    scenecam.sc = sc
+    votes = {}
+    for k in scenecam.keyframes(sid):
+        if k['yaw'] is not None:
+            r = (1 - int(round((k['yaw'] - 512) / 1024))) % 4
+            votes[r] = votes.get(r, 0) + max(1, k['frames'])
+    return max(votes, key=votes.get) if votes else None
+
+
+def ps1_rot(yaw):
+    return (1 - int(round((yaw - 512) / 1024))) % 4
+
+
+def mirror(rot, facing):
+    return bool((DIRECTION[rot][FACE[(facing // 1024) & 3]] ^ 2) & 2)
+
+
+# ---------------------------------------------------------------- who is who
+
+def persons(sid):
+    """cast id -> (sprite sheet for the TI frame, person key, EVTCHR bank or None). An event
+    extra on a borrowed body (Balbanes on Alma's sheet) is the Sprite Studio's virtual sheet:
+    the unit whose gestures are the extra's uses."""
+    uses = [u for u in ss._scene_uses() if u['scenario'].lower() == sid]
+    extra = {}
+    for u in uses:
+        if ss.extra(u):
+            extra.setdefault((u['sheet'], u['clut_bank'], u['clut']), set()).add(u['anim'])
+    banks = {u['sheet']: u['bank'] for u in uses if u['bank'] is not None}
+    virt = {s['evt']: s['id'] for s in ss.sheets() if s.get('evt')}
+    out, anims = {}, {}
+    for snap in sc.cast(sid)['cast']:
+        for u in snap['units']:
+            anims.setdefault((u['id'], u['sheet']), set()).add(u['anim'])
+    for (cid, sheet), an in anims.items():
+        i, key = sheet, ss._owner(sheet)
+        for (s, cb, cl), ea in extra.items():
+            if s == sheet and len(an & ea) * 2 > len(an & {a for a in an if a >= 600}) and (cb, cl) in virt:
+                i = virt[(cb, cl)]
+                key = ss.sheet(i)['label']
+        out[cid] = dict(sheet=i, key=key, bank=banks.get(sheet))
+    return out
+
+
+def pose_of(who, frame):
+    return ss.pose_id(frame, who['bank'])
+
+
+# ---------------------------------------------------------------- the trace, played
+
+def tracks(sid):
+    """Per cast id, the samples in time order: t (s), x, y, z, facing, frame, anim, line."""
+    out = {}
+    for snap in sc.cast(sid)['cast']:
+        for u in snap['units']:
+            out.setdefault(u['id'], []).append(dict(u, t=snap['f'] / T60, line=snap['line']))
+    return out
+
+
+def runs(samples):
+    """An actor's animation runs: [anim, t0, t1, frames sampled, their times]."""
+    out = []
+    for k, s in enumerate(samples):
+        t1 = samples[k + 1]['t'] if k + 1 < len(samples) else s['t'] + .5
+        if out and out[-1][0] == s['anim'] and abs(out[-1][2] - s['t']) < .6:
+            out[-1][2] = t1
+            out[-1][3].append(s['frame'])
+            out[-1][4].append(s['t'])
+        else:
+            out.append([s['anim'], s['t'], t1, [s['frame']], [s['t']]])
+    return out
+
+
+def gesture(who, anim):
+    """An EVTCHR gesture's steps [(frame, seconds)] and whether it ends held; None for a
+    sheet animation (its frame is taken from the samples)."""
+    if anim < 500 or who['bank'] is None:
+        return None
+    tl = ss.timeline('E%d' % who['bank'], anim - (500 if anim < 600 else 600))
+    return [(st['frame'], st['wait'] / ss.TICKS) for st in tl['steps']] or None
+
+
+def frame_at(who, run, t):
+    """The frame an actor shows at t inside one of its runs."""
+    steps = gesture(who, run[0])
+    if not steps:
+        return run[3][max([0] + [k for k, at in enumerate(run[4]) if at <= t + 1e-6])]
+    at = run[1]
+    for f, d in steps:
+        if t < at + d:
+            return f
+        at += d
+    return steps[-1][0]
+
+
+def screen_time(sid, who, tr):
+    """{(cid, pose): seconds on screen} and each gesture's poses in play order."""
+    tm, gest = {}, {}
+    for cid, samples in tr.items():
+        w = who[cid]
+        for run in runs(samples):
+            steps = gesture(w, run[0])
+            if steps:
+                gest.setdefault((cid, run[0]), [pose_of(w, f) for f, _ in steps])
+                at = run[1]
+                for k, (f, d) in enumerate(steps):
+                    d = max(0., min(d if k < len(steps) - 1 else run[2] - at, run[2] - at))
+                    tm[(cid, pose_of(w, f))] = tm.get((cid, pose_of(w, f)), 0) + d
+                    at += d
+            else:
+                for k, f in enumerate(run[3]):
+                    d = (run[4][k + 1] if k + 1 < len(run[4]) else run[2]) - run[4][k]
+                    tm[(cid, pose_of(w, f))] = tm.get((cid, pose_of(w, f)), 0) + d
+    return tm, gest
+
+
+# ---------------------------------------------------------------- the pose budget
+
+def budget(sid, who, tr, lines, speaker_of):
+    tm, gest = screen_time(sid, who, tr)
+    per = {}                                       # sheet -> its poses (the TI frame, cost, nearest)
+    for (cid, pid), t in tm.items():
+        per.setdefault(who[cid]['sheet'], {}).setdefault(pid, 0)
+        per[who[cid]['sheet']][pid] += t
+    poses = {}
+    for i, pt in per.items():
+        nat = [str(f) for f in ss.native_frames(i)]
+        keys, d = ss.distances(i, list(pt) + nat)
+        idx = {k: n for n, k in enumerate(keys)}
+        for pid, t in pt.items():
+            c = ss.cost(i, pid)
+            q = dict(sheet=i, pose=pid, t=t, native=pid in nat, bytes=c['bytes'] if c else None,
+                     record=c['record'] if c else None, mirror=c['mirror'] if c else None,
+                     near=None, dist=None, err=ss.ti_frame(i, pid)[1])
+            if pid in idx and not q['native']:
+                row = [(d[idx[pid], idx[n]], n) for n in nat if n in idx]
+                if row:
+                    q['dist'], q['near'] = (int(min(row)[0]), min(row)[1])
+            poses[(i, pid)] = q
+    scene = [q for q in poses.values() if not q['native']]
+    target = max(1, math.ceil(len(poses) / 4))
+    kept, why = set(), {}
+    # the speaker's unique gesture: a gesture only the speaker plays, started during their line
+    plays = {}
+    for (cid, anim) in gest:
+        plays.setdefault(anim, set()).add(who[cid]['key'])
+    best = {}                                      # speaker -> (time, pose, line) of their longest unique gesture
+    for n, ln in enumerate(lines):
+        cid = speaker_of(ln)
+        if cid is None:
+            continue
+        t0, t1 = ln['t'], lines[n + 1]['t'] if n + 1 < len(lines) else 1e9
+        for run in runs(tr[cid]):
+            if t0 - .5 <= run[1] < t1 and (cid, run[0]) in gest and len(plays[run[0]]) == 1:
+                i = who[cid]['sheet']
+                held = max(set(gest[(cid, run[0])]), key=lambda p: poses[(i, p)]['t'] if (i, p) in poses else 0)
+                q = poses.get((i, held))
+                if q and not q['native'] and q['bytes'] and q['t'] > best.get(cid, (-1,))[0]:
+                    best[cid] = (q['t'], (i, held), ln['message'])
+    for cid, (t, k, msg) in best.items():
+        kept.add(k)
+        why[k] = 'geste unique de %s (réplique %d), le plus long' % (who[cid]['key'], msg)
+    # then by time x distance / bytes, up to a quarter of the scene's poses
+    def score(q):
+        return q['t'] * min(q['dist'] if q['dist'] is not None else 64, 64) / max(q['bytes'] or 1, 1)
+    for q in sorted(scene, key=score, reverse=True):
+        k = (q['sheet'], q['pose'])
+        if len(kept) >= target:
+            break
+        if q['bytes'] is None or (q['dist'] is not None and q['dist'] <= NEAR):
+            continue
+        if k not in kept:
+            kept.add(k)
+            why[k] = 'temps %.1f s, %s px de la pose de combat, %d o' % (q['t'], q['dist'], q['bytes'])
+    ranked = set(kept)
+    # a kept animated gesture: first, last, held, every other frame
+    for (cid, anim), seq in gest.items():
+        i = who[cid]['sheet']
+        uniq = list(dict.fromkeys(seq))
+        if len(uniq) < 3 or not any((i, p) in ranked for p in uniq):
+            continue
+        held = max(uniq, key=lambda p: poses[(i, p)]['t'] if (i, p) in poses else 0)
+        for n, p in enumerate(uniq):
+            k = (i, p)
+            if k in poses and not poses[k]['native'] and k not in kept and \
+                    (n in (0, len(uniq) - 1) or p == held or n % 2 == 0):
+                kept.add(k)
+                why[k] = 'geste animé %d de %s : début, fin, tenue ou une image sur deux' % (anim, who[cid]['key'])
+    # what replaces the others: the gesture's previous kept frame, else the nearest battle pose
+    sub = {}
+    for q in scene:
+        k = (q['sheet'], q['pose'])
+        if k in kept:
+            continue
+        prev = None
+        for (cid, anim), seq in gest.items():
+            if who[cid]['sheet'] == q['sheet'] and q['pose'] in seq:
+                before = [p for p in seq[:seq.index(q['pose'])] if (q['sheet'], p) in kept]
+                prev = before[-1] if before else prev
+        sub[k] = prev or q['near'] or ss.idle_pose(q['sheet'])
+        if sub[k] != q['near'] or q['dist'] is None:      # the distance to what really replaces it
+            keys, d = ss.distances(q['sheet'], [q['pose'], sub[k]])
+            q['near'], q['dist'] = sub[k], int(d[0, 1]) if len(keys) == 2 else None
+    total = sum(q['t'] for q in poses.values())
+    stored = lambda ks: sum(ss.set_cost(i, [p for (j, p) in ks if j == i]) for i in {j for j, _ in ks})  # noqa: E731
+    return dict(poses=poses, kept=kept, why=why, sub=sub, target=target, ranked=len(ranked),
+                bytes_before=stored({(q['sheet'], q['pose']) for q in scene if q['bytes']}),
+                bytes_after=stored(kept),
+                time_total=total,
+                time_kept=sum(q['t'] for k, q in poses.items() if q['native'] or k in kept),
+                time_near=sum(q['t'] for k, q in poses.items()
+                              if not q['native'] and k not in kept and q['dist'] is not None and q['dist'] <= NEAR))
+
+
+# ---------------------------------------------------------------- the stage, frame by frame
+
+def box(ln):
+    """The dialogue box as beats.inc sizes it: h = 6 + 7 rows, w = the longest row + 8, centred
+    beside the portrait; the name tab ~4 px a letter + 8."""
+    n = min(ROWS, max(1, math.ceil(len(ln['text']) / CHARS)))
+    w = min(132, len(ln['text']) * 4 + 8) if n == 1 else 132
+    return 6 + 7 * n, w, FACE_X + (160 - FACE_X - w) // 2, min(156, len(ln.get('speaker') or '') * 4 + 8)
+
+
+class Stage:
+    def __init__(self, sid, rot=None):
+        import extract
+        import scenecam
+        import scenecrop
+        scenecrop.sc = scenecam.sc = sc
+        self.sid, self.s = sid, sc.scene(sid)
+        self.rot = view_of_camera(sid) if rot is None else rot
+        self.crop = scenecrop.measure(sid, self.rot)
+        self.trim, self.frame = self.crop['trim'], self.crop['frame']
+        self.nx, self.nz, _ = scenecrop._geometry(self.s['map'])
+        p = sc.scene_picture(sid, self.rot, trim=self.trim)
+        self.grey, (self.oy, self.rows) = p['grey'], p['canvas']
+        self.diag = sc._renders[(self.s['map'], self.rot, json.dumps(self.trim, sort_keys=True), None)][1]
+        self.K = extract.K
+        self.cam = [(k['sx'], k['sy']) for k in scenecam.on_screen(sid, self.rot, self.nx, self.nz, self.oy) if 'sx' in k]
+        self.yaws = [k['yaw'] for k in scenecam.keyframes(sid) if k['yaw'] is not None]
+        self.track = sc.track(sid, 'ps1')
+        self.tr = tracks(sid)
+        # units off the map (an overlay the event draws, not an actor: 00d's KASANEM)
+        self.off = sorted({u['sheet'] for v in self.tr.values() for u in v
+                           if not (0 <= u['tile'][0] < self.nx and 0 <= u['tile'][1] < self.nz)})
+        self.tr = {cid: v for cid, v in self.tr.items()
+                   if all(0 <= u['tile'][0] < self.nx and 0 <= u['tile'][1] < self.nz for u in v)}
+        self.side = {}
+        self.missing = {}
+        self.who = persons(sid)
+        self.lines = [dict(ln, t=ln['f'] / T60) for ln in self.track['lines']]
+        self.end = max(s['t'] for v in self.tr.values() for s in v)
+        # a replay that ran into its frame cap (059: 40000 frames, the scene over at 52 s)
+        # leaves a last sample long after anything moved: the scene ends a second after the
+        # last change (and after the last line), the tail is cut and said
+        # A 'battle' entry's trace runs on into the battle: its event ends with its last line.
+        # Any trace may also sit still long after the scene (the replay's cap): the scene ends a
+        # second after the last change, if that is more than 20 s before the trace's end.
+        sig = lambda u: tuple((k, json.dumps(v, sort_keys=True)) for k, v in sorted(u.items()) if k != 't')  # noqa: E731
+        moved = [v[0]['t'] for v in self.tr.values()]
+        for v in self.tr.values():
+            moved += [b['t'] for a, b in zip(v, v[1:]) if sig(a) != sig(b)]
+        n = len(self.lines)
+        last_line = self.line_close(n - 1) if n else 0
+        stop = max(max(moved), last_line) + 1
+        if self.s.get('kind') == 'battle' and n:
+            stop = min(stop, last_line + 2)
+        self.tail_cut = None
+        if self.end - stop > (0 if self.s.get('kind') == 'battle' else 20):
+            self.tail_cut = round(self.end - stop, 1)
+            self.end = stop
+            self.tr = {cid: [u for u in v if u['t'] <= self.end] or v[:1] for cid, v in self.tr.items()}
+        self.runs = {cid: runs(v) for cid, v in self.tr.items()}
+        self.win = None
+
+    def speaker_of(self, ln):
+        name = (ln.get('speaker') or '').lower().replace('lord ', '').strip()
+        for cid, w in self.who.items():
+            if name and (w['key'] or '').split('_')[0] == name.split()[0]:
+                return cid
+        return None
+
+    def line_close(self, n):
+        """When line n's box closes: the trace has the openings only; the recorder pressed
+        every 0.5 s once a line was written out, at ~45 characters a second (00d: 24
+        characters, 1.25 s to the next line; 137, 3.25 s), so 0.75 s + its text, or the
+        next line's opening if sooner."""
+        ln = self.lines[n]
+        nxt = self.lines[n + 1]['t'] if n + 1 < len(self.lines) else self.end
+        return min(nxt, ln['t'] + .75 + len(ln['text']) / 45)
+
+    def line_at(self, t):
+        cur = None
+        for n, ln in enumerate(self.lines):
+            if ln['t'] <= t:
+                cur = n
+        if cur is None:
+            return None
+        return self.lines[cur] if t < self.line_close(cur) else None
+
+    def actor(self, cid, t):
+        """(x, y, z, facing, frame) at t, or None when not on stage."""
+        v = self.tr[cid]
+        k = max((n for n, s in enumerate(v) if s['t'] <= t), default=None)
+        if k is None or t - v[k]['t'] > .6:
+            return None
+        a, b = v[k], v[k + 1] if k + 1 < len(v) else None
+        f = (t - a['t']) / (b['t'] - a['t']) if b and b['t'] > a['t'] else 0
+        if b is None or abs(b['x'] - a['x']) + abs(b['z'] - a['z']) > 56 or b['t'] - a['t'] > .6:
+            f = 0
+        run = next(r for r in self.runs[cid] if r[1] <= t + 1e-6 and t < r[2] + 1e-6 or r is self.runs[cid][-1])
+        return (a['x'] + f * (b['x'] - a['x']) if b else a['x'], a['y'] + f * (b['y'] - a['y']) if b else a['y'],
+                a['z'] + f * (b['z'] - a['z']) if b else a['z'], a['facing'], frame_at(self.who[cid], run, t), a)
+
+    def place(self, x, y, z):
+        """A point's canvas position (its feet) and depth, the shared projection."""
+        import scenecrop
+        t = (x / 28 - .5, z / 28 - .5)
+        sx, sy = scenecrop.screen(t, -y / 12, self.rot, self.nx, self.nz, self.oy)
+        u, w = scenecrop.uw((int(x // 28), int(z // 28)), self.rot, self.nx, self.nz)
+        return sx, sy, int(math.floor(u)) + int(math.floor(w))
+
+    def sprite(self, cid, pid, flip):
+        """The TI frame; a pose the body has no frame for (Balbanes's battle frames: his
+        body is an EVTCHR bank) takes its idle pose, counted in self.missing."""
+        i = self.who[cid]['sheet']
+        try:
+            s, err = ss.ti_frame(i, pid)
+        except (KeyError, ValueError) as e:        # an unknown sheet (id 0): not drawn
+            self.missing[(i, pid)] = str(e)
+            return None
+        if s is None:
+            self.missing[(i, pid)] = err
+            s, _ = ss.ti_frame(i, ss.idle_pose(i))
+        return (s[:, ::-1] if flip else s) if s is not None else None
+
+    def window(self, t, boxes):
+        """The window's top-left: the script camera's last point, moved as little as needed
+        to keep the speaker above the box; panned at most 4 px a frame."""
+        import units
+        fx, fy = self.frame['x'], self.frame['y']
+        if len(self.cam) > 1:
+            fx, fy = int(self.cam[-1][0] - 80), int(self.cam[-1][1] - 50)
+        want = [fx, fy]
+        ln = self.line_at(t)
+        cid = self.speaker_of(ln) if ln else None
+        if cid is not None and boxes.get(cid):
+            x0, y0, x1, y1 = boxes[cid]
+            h = box(ln)[0] + 11
+            if self.side.get((ln['event'], ln['message'])):
+                want[1] = max(min(want[1], y0 - h - 2), y1 - 100 + 2)
+            else:
+                want[1] = min(max(want[1], y1 - (100 - h) + 2), y0 - 2)
+        want[0] = int(np.clip(want[0], -64, self.grey.shape[1] - 96))
+        want[1] = int(np.clip(want[1], -20, self.rows - 80))
+        if self.win is None:
+            self.win = want
+        else:
+            self.win = [w + int(np.clip(v - w, -4, 4)) for w, v in zip(self.win, want)]
+        del units
+        return self.win
+
+    def shot(self, t, sub=None):
+        """The TI picture at t (160 x 100, greys 0-3) and what each actor measured."""
+        acts, boxes = [], {}
+        for cid in self.tr:
+            a = self.actor(cid, t)
+            if a is None:
+                continue
+            x, y, z, facing, frame, smp = a
+            pid = pose_of(self.who[cid], frame)
+            shown = sub.get((self.who[cid]['sheet'], pid), pid) if sub else pid
+            sx, sy, dep = self.place(x, y, z)
+            flip = mirror(self.rot, facing)
+            spr = self.sprite(cid, shown, flip)
+            if spr is None:
+                continue
+            import units
+            ox, oy = int(round(sx)) - units.W // 2, int(round(sy)) - units.FOOT
+            boxes[cid] = (ox, oy, ox + spr.shape[1], oy + spr.shape[0])
+            acts.append(dict(cid=cid, pid=pid, shown=shown, spr=spr, ox=ox, oy=oy, dep=dep, flip=flip,
+                             facing=facing, tile=(int(x // 28), int(z // 28)), sample=smp))
+        wx, wy = self.window(t, boxes)
+        img = np.full((100, 160), 0, np.int8)
+        ya, yb, xa, xb = max(0, wy), min(self.rows, wy + 100), max(0, wx), min(self.grey.shape[1], wx + 160)
+        img[ya - wy:yb - wy, xa - wx:xb - wx] = self.grey[ya:yb, xa:xb]
+        K = self.K
+        for a in sorted(acts, key=lambda a: a['dep']):
+            h, w = a['spr'].shape
+            ys, xs = np.nonzero(a['spr'] >= 0)
+            cy, cx = ys + a['oy'], xs + a['ox']
+            inside = (cy >= 0) & (cy < self.rows) & (cx >= 0) & (cx < self.grey.shape[1])
+            d = np.full(len(ys), -1)
+            d[inside] = self.diag[np.clip(cy[inside] * K + K // 2, 0, self.diag.shape[0] - 1),
+                                  np.clip(cx[inside] * K + K // 2, 0, self.diag.shape[1] - 1)]
+            seen = d <= a['dep']
+            a['visible'] = float(seen.mean()) if len(ys) else 0.
+            px, py = cx - wx, cy - wy
+            on = (px >= 0) & (px < 160) & (py >= 0) & (py < 100)
+            a['in_frame'] = float(on.mean()) if len(ys) else 0.
+            m = on & seen
+            img[py[m], px[m]] = a['spr'][ys[m], xs[m]]
+            a['px'], a['py'], a['on'] = px, py, on
+        ln = self.line_at(t)
+        under = {}
+        if ln:
+            h, bw, bx, nw = box(ln)
+
+            def parts(top_):
+                if top_:                           # the box at the top, its name tab under it (beats.inc)
+                    return ((0, h, bx, bx + bw), (h - 1, h + 10, bx, bx + nw), (0, 31, 0, FACE_X - 1))
+                return ((100 - h, 100, bx, bx + bw), (100 - h - 11, 100 - h + 1, bx, bx + nw), (69, 100, 0, FACE_X - 1))
+
+            def covered(a, top_):
+                c = np.zeros(len(a['px']), bool)
+                for y0, y1, x0, x1 in parts(top_):
+                    c |= (a['py'] >= y0) & (a['py'] < y1) & (a['px'] >= x0) & (a['px'] < x1)
+                return c
+            key = (ln['event'], ln['message'])
+            if key not in self.side:               # the side that hides the fewest pixels, the speaker x4
+                spk = self.speaker_of(ln)
+                cost = [sum(int((covered(a, k) & a['on']).sum()) * (4 if a['cid'] == spk else 1) for a in acts)
+                        for k in (0, 1)]
+                self.side[key] = int(cost[1] < cost[0])
+            top_ = self.side[key]
+            for y0, y1, x0, x1 in parts(top_):
+                img[y0:y1, x0:x1] = 0                 # the reviewed look: white frame, black box
+                img[y0 + 1:y1 - 1, x0 + 1:x1 - 1] = 3
+            for a in acts:
+                under[a['cid']] = float((covered(a, top_) & a['on']).mean()) if len(a['on']) else 0.
+        for a in acts:
+            a['under'] = under.get(a['cid'], 0.)
+        return img, acts, ln
+
+
+# ---------------------------------------------------------------- the checks
+
+def checks(st, bud):
+    """Every cast sample: the four checks, each with its gaps grouped by actor and moment."""
+    out = dict(frame=[], hidden=[], box=[], robot=[])
+    sub = bud['sub']
+    times = sorted({s['t'] for v in st.tr.values() for s in v})
+    st.win = None
+    t_prev = None
+    for t in times:
+        if t_prev is not None:                       # the window's pan between samples
+            for k in range(1, int((t - t_prev) * FPS)):
+                st.shot(t_prev + k / FPS, sub)
+        t_prev = t
+        img, acts, ln = st.shot(t, sub)
+        ps1 = ps1_rot(st.yaws[0]) if st.yaws else st.rot
+        for a in acts:
+            who = st.who[a['cid']]['key']
+            if a['in_frame'] < .9:
+                out['frame'].append((t, who, round(a['in_frame'], 2)))
+            if a['visible'] < .5:
+                out['hidden'].append((t, who, round(a['visible'], 2)))
+            if a['under'] > .25:
+                out['box'].append((t, who, round(a['under'], 2)))
+            smp = a['sample']
+            bad = []
+            if a['tile'] != tuple(smp['tile']):
+                bad.append('case %s / %s' % (a['tile'], tuple(smp['tile'])))
+            if mirror(ps1, smp['facing']) != a['flip']:
+                bad.append('orientation')
+            if a['shown'] != a['pid']:
+                q = bud['poses'].get((st.who[a['cid']]['sheet'], a['pid']))
+                d = q['dist'] if q and q['near'] == a['shown'] else None
+                if d is None or d > NEAR:
+                    bad.append('pose %s -> %s (%s px)' % (a['pid'], a['shown'], d if d is not None else '?'))
+            if bad:
+                out['robot'].append((t, who, ', '.join(bad)))
+    return out
+
+
+def grouped(gaps):
+    """(who, what) runs: [who, t0, t1, worst, n]."""
+    runs_ = {}
+    for t, who, v in gaps:
+        k = (who, v if isinstance(v, str) else None)
+        r = runs_.get(k)
+        if r and t - r[-1][2] <= 1.01:
+            r[-1][2] = t
+            r[-1][3] = min(r[-1][3], v) if not isinstance(v, str) else v
+            r[-1][4] += 1
+        else:
+            runs_.setdefault(k, []).append([who, t, t, v, 1])
+    return sorted((x for v in runs_.values() for x in v), key=lambda r: r[1])
+
+
+# ---------------------------------------------------------------- the GIFs
+
+def ti_rgb(img, scale=2):
+    return np.kron(LCD[np.clip(img, 0, 3)], np.ones((scale, scale, 1), np.uint8))
+
+
+def render(st, bud, out, fps=FPS, side_fps=5):
+    from PIL import Image, ImageDraw
+    out.mkdir(parents=True, exist_ok=True)
+    st.win = None
+    ti, side = [], []
+    from PIL import ImageFont
+    font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 11)
+    frames = sorted((out.parent / 'ps1' / 'frames').glob('*.jpg'))
+    n = int(st.end * fps)
+    for k in range(n):
+        t = k / fps
+        img, acts, ln = st.shot(t, bud['sub'])
+        rgb = ti_rgb(img)
+        ti.append(Image.fromarray(rgb))
+        if k % (fps // side_fps) == 0:
+            j = min(len(frames) - 1, int(t * st.track['fps']))
+            ps1 = Image.open(frames[j]).convert('RGB') if frames else Image.new('RGB', (256, 240))
+            c = Image.new('RGB', (256 + 8 + 320, 240 + 14), (20, 20, 20))
+            c.paste(ps1, (0, 14))
+            c.paste(Image.fromarray(rgb), (264, 14 + 20))
+            d = ImageDraw.Draw(c)
+            d.text((2, 0), 'PS1 : le jeu rejoué', fill=(230, 230, 230), font=font)
+            d.text((266, 0), 'TI : reconstruction (pilote)  %5.1f s' % t, fill=(230, 230, 230), font=font)
+            if ln:
+                d.text((266, 236), ('%s : %s' % (ln['speaker'], ln['text']))[:56], fill=(255, 220, 120), font=font)
+            side.append(c)
+    ti[0].save(out / 'ti.gif', save_all=True, append_images=ti[1:], duration=1000 // fps, loop=0, optimize=True)
+    side[0].save(out / 'side.gif', save_all=True, append_images=side[1:], duration=1000 // side_fps, loop=0,
+                 optimize=True)
+    return out / 'ti.gif', out / 'side.gif'
+
+
+def picture_bytes(st, wins):
+    """The scene picture as the player would store it: its six planes over every column and row
+    the window visits, ZX0-packed (sc.rip's recipe)."""
+    import extract
+    import scene_picture as sp
+    p = sc.scene_picture(st.sid, st.rot, trim=st.trim)
+    x0, x1 = min(w[0] for w in wins) // 8 * 8, max(w[0] for w in wins) + 160
+    y0, y1 = min(w[1] for w in wins), max(w[1] for w in wins) + 100
+    w, ya, yb = (x1 - x0 + 7) // 8 * 8, max(0, y0), min(y1, st.rows)
+    pl = np.concatenate([sp.window(p['planes'], x0, y, w) for y in range(ya, yb, 100)], 1)[:, :yb - ya]
+    return dict(w=w, h=yb - ya, raw=pl.nbytes, packed=len(extract.zx0pack.pack(pl.tobytes())))
+
+
+def pilot(sid, rot=None, gifs=True, log=print):
+    t0 = time.time()
+    st = Stage(sid, rot)
+    log('scène %s, carte %d, vue %d (caméra du script), recadrage %s, cadre %s' % (sid, st.s['map'], st.rot, st.trim, st.frame))
+    bud = budget(sid, st.who, st.tr, st.lines, st.speaker_of)
+    t1 = time.time()
+    wins = []
+    st.win = None
+    for k in range(int(st.end * FPS)):
+        st.shot(k / FPS, bud['sub'])
+        wins.append(tuple(st.win))
+    bud['picture'] = picture_bytes(st, wins)
+    bud['pan'] = (min(w[0] for w in wins), max(w[0] for w in wins), min(w[1] for w in wins), max(w[1] for w in wins))
+    gaps = checks(st, bud)
+    t2 = time.time()
+    paths = render(st, bud, sc.WORK / sid / 'pilot') if gifs else None
+    t3 = time.time()
+    return st, bud, gaps, paths, dict(stage_budget=t1 - t0, checks=t2 - t1, gifs=t3 - t2)
+
+
+if __name__ == '__main__':
+    import sys
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    sid = args[0] if args else '00d'
+    rot = int(args[1]) if len(args) > 1 else None
+    st, bud, gaps, paths, secs = pilot(sid, rot, gifs='--no-gif' not in sys.argv)
+    P = bud['poses']
+    scene_ = [q for q in P.values() if not q['native']]
+    print('poses montrées : %d (combat %d, scène %d) ; cible un quart : %d' % (
+        len(P), len(P) - len(scene_), len(scene_), bud['target']))
+    print('gardées : %d (dont %d par le classement), remplacées : %d' % (len(bud['kept']), bud['ranked'], len(bud['sub'])))
+    print('octets de poses de scène : %d avant, %d après' % (bud['bytes_before'], bud['bytes_after']))
+    print('temps couvert : %.0f %% par les poses gardées ou de combat, %.0f %% de plus à ≤ %d px' % (
+        100 * bud['time_kept'] / bud['time_total'], 100 * bud['time_near'] / bud['time_total'], NEAR))
+    for k in sorted(bud['kept']):
+        print('  garde %s %s : %s' % (k[0], k[1], bud['why'][k]))
+    for k, v in sorted(bud['sub'].items()):
+        q = P[k]
+        print('  remplace %s %s (%.1f s, %s o) par %s, %s px' % (k[0], k[1], q['t'], q['bytes'], v, q['dist']))
+    for name, g in gaps.items():
+        r = grouped(g)
+        print('%s : %d écarts, %d moments' % (name, len(g), len(r)))
+        for x in r[:40]:
+            print('   %-10s %6.1f-%6.1f s  %s  (%d)' % tuple(x))
+    print('image : fenêtre parcourue x %d..%d, y %d..%d ; %s' % (bud['pan'] + (bud['picture'],)))
+    print('poses sans image TI (pose de repos à la place) :', st.missing)
+    print('hors carte (ignorés) : feuilles', st.off, '; boîte en haut pour', sum(st.side.values()), 'répliques sur', len(st.side))
+    print('temps de calcul :', {k: round(v, 1) for k, v in secs.items()})
+    if paths:
+        print('GIF :', *paths)

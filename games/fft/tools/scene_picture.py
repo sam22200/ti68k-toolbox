@@ -150,7 +150,9 @@ def render(disc, files, m, rot, trim=None, canvas=None, found=False):
     old = extract.OVERRIDE.get((m, 'trim'))
     try:
         extract.MAP, extract.SOURCE_CAMERA = m, True
-        extract.OVERRIDE[(m, 'trim')] = dict(trim, view=rot) if trim else None
+        remove = set((trim or {}).get('remove') or ())      # objects taken out (keys 'x.z')
+        extract.OVERRIDE[(m, 'trim')] = dict({k: v for k, v in trim.items() if k != 'remove'}, view=rot) \
+            if trim else None
         recs = extract.gns_records(disc, files)
         mesh = extract.mesh_blob(disc, files)
         t = np.frombuffer(disc.read(*next(r[1:] for r in recs if r[0] == 0x1701)), np.uint8)
@@ -161,6 +163,13 @@ def render(disc, files, m, rot, trim=None, canvas=None, found=False):
         at = struct.unpack_from('<I', mesh, 0x68)[0]
         nx, nz = mesh[at], mesh[at + 1]
         polys = extract.shipped_polygons(mesh, nx, nz, m)
+        if remove:                          # the scene's « retirer » (scenebatch's proposals)
+            top = extract.terrain(mesh, nx, nz)[1]
+            objs = objects(polys, top, nx, nz)
+            objs += wall_features(polys, tex, pal, {i for o in objs for i in o['polys']}, top, nx, nz)
+            objs += carpets(polys, tex, pal, {i for o in objs for i in o['polys']}, top, nx, nz)
+            gone = {i for o in objs if o['key'] in remove for i in o['polys']}
+            polys = [q for i, q in enumerate(polys) if i not in gone]
         ys = []
         for v, *_ in polys:                 # the view's rows (opening_assets' crop assert)
             x, z, h = v[:, 0] / 28, v[:, 2] / 28, -v[:, 1] / 12

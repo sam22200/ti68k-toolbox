@@ -189,7 +189,7 @@ static void step_start(void)
             if (!st.step || step_at((u8)(st.step - 1))[0] != STEP_WATER) scene_water = RT_NULL;
             water_ph = 255;
             st.open_stage = OPEN_CHAPEL;
-            if(s[0]!=STEP_OVERLAY)opening_find(opening_story[RD16(opening_story, 1)]);
+            if(s[0]!=STEP_OVERLAY){opening_find(opening_story[RD16(opening_story, 1)]);st.open_top=opening_beat()[0]>>7;}
             else st.open_stage=OPEN_DONE;
             // NARRATE bit0 means fade-in, not a one-pixel camera offset.
             st.open_pan = s[0]==STEP_STORY?s[1]:0;
@@ -208,7 +208,11 @@ static void advance(void)
     u8 event = opening_beat()[0];
     if (st.open_beat + 1 < OPENING_BEATS) {
         st.open_beat++;
-        if (opening_beat()[0] == event) { opening_dialog_reset(); return; }
+        // bit 7 of a beat's event: its dialogue box at the top (the placement extractor
+        // puts it where it hides fewer actors); the event is the low seven bits
+        if (!((opening_beat()[0] ^ event) & 0x7F)) {
+            opening_dialog_reset(); st.open_top = opening_beat()[0] >> 7; return;
+        }
     }
     if(step_at(st.step)[0]==STEP_NARRATE)next_step();else transition();
 }
@@ -621,7 +625,16 @@ void game_render(void)
         for (i = 0; i < b[1]; i++, a += 8) {
             u8 slot = a[0] >> 4;
             opening_actor(a[0] & 15, slot, W->feet[slot].x, W->feet[slot].y, a[1], RD16(a + 6, 0));
+#if !defined(__m68k__) && defined(TILOG_H)
+            // the scene pilot's trace of the real player (studio/scenepilot_ti.py), PC only
+            tilog("act %u %u %u %d %d %u %u %u %u %u",(unsigned)rt_frame,(unsigned)st.open_beat,(unsigned)slot,
+                  W->feet[slot].x,W->feet[slot].y,(unsigned)a[1],(unsigned)RD16(a+6,0),
+                  (unsigned)W->feet_k[slot],(unsigned)W->actor_key[slot],(unsigned)st.open_pan);
+#endif
         }
+#if !defined(__m68k__) && defined(TILOG_H)
+        if(!b[2])tilog("box %u %u %u %u",(unsigned)rt_frame,(unsigned)st.open_top,(unsigned)W->dialog_h,(unsigned)W->dialog_w);
+#endif
         ZE(21);
         if(step_at(st.step)[0]==STEP_NARRATE){qshade();draw_narration();}
         else if (!b[2]) {
