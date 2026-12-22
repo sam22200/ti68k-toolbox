@@ -390,6 +390,42 @@ def test_carrier_cache():
         F.CARRIERS, R.build_carrier = keep
 
 
+def test_layer_combos():
+    """Every layer combination filmed ahead (two layers: three films), resumable; the console
+    gets ID.cmb and ID_K<mask>.fxa; a combo whose layers changed is left out; retaining the
+    ticked set as a variant serves the combo's film without filming again."""
+    import json
+    import tempfile
+    import fxdecide as D
+    import fxlayers
+    from PIL import Image
+    _sandbox()
+    filmed = []
+
+    def fake_ti(r, log, args=None, pool=None, variant=None):
+        filmed.append(variant)
+        kept = args[args.index('--keep') + 1].split(',')                     # the films' order varies (threads)
+        return [Image.new('RGB', (160, 100), 'white')] * 2, dict(variant=variant, bytes=1500 + 100 * len(kept),
+                                                                  images=10, ticks=30, head=60, peak=None, args=args)
+    keep = F.OUT, F._ti, F.catalogue
+    F.OUT = Path(tempfile.mkdtemp(prefix='fxcombo-'))
+    F._ti, F.catalogue = fake_ti, lambda: [dict(id='E019', effect=19, ability=19), dict(id='E020', effect=20, ability=20)]
+    try:
+        for eid, names in (('E019', ['0', '2']), ('E020', [str(i) for i in range(7)])):   # E020: seven, too many
+            fxlayers.layers_dir(eid).mkdir(parents=True)
+            (fxlayers.layers_dir(eid) / 'layers.json').write_text(json.dumps(dict(layers=[dict(inst=n) for n in names])))
+        assert fxlayers.combos(log=lambda m: None) == (3, 0, 0) and sorted(filmed) == ['combo-1', 'combo-2', 'combo-3']
+        assert fxlayers.combos(log=lambda m: None) == (0, 3, 0) and len(filmed) == 3        # resumed: nothing to do
+        files = fxlayers.combo_files('E019', ['0', '2'])
+        assert sorted(files) == ['E019.cmb', 'E019_K1.fxa', 'E019_K2.fxa', 'E019_K3.fxa'], sorted(files)
+        assert files['E019.cmb'].decode().splitlines() == ['1 1600 10.0', '2 1600 10.0', '3 1700 10.0'], files['E019.cmb']
+        assert fxlayers.combo_files('E019', ['2', '0']) == {}                  # the layers reordered: stale
+        name = fxlayers.kept_variant('E019', '0,2', log=lambda m: None)       # Y on the console
+        assert len(filmed) == 3 and D.variants('E019')[-1]['bytes'] == 1700, name
+    finally:
+        F.OUT, F._ti, F.catalogue = keep
+
+
 def test_console_api():
     """`fft-effects 3ds ACT`: the names become the console's efx acts (studio_efx.inc efx_api),
     a shot fetches both screens by efxshot."""

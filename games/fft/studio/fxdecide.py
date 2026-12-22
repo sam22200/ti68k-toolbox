@@ -175,10 +175,10 @@ def settings_hash(eid, args, pool):
 
 def _filmed_with(eid, h):
     """A variant of eid already filmed with these settings (its dir), or None."""
-    root = F.film_dir(eid) / 'variants'
-    for mp in sorted(root.glob('*/meta.json')) if root.exists() else ():
-        if json.loads(mp.read_text()).get('hash') == h and (mp.parent / 'ti.fxa').exists():
-            return mp.parent
+    for root in (F.film_dir(eid) / 'variants', F.film_dir(eid) / 'combos'):   # combos: fxlayers.combos
+        for mp in sorted(root.glob('*/meta.json')) if root.exists() else ():
+            if json.loads(mp.read_text()).get('hash') == h and (mp.parent / 'ti.fxa').exists():
+                return mp.parent
     return None
 
 
