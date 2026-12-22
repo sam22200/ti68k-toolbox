@@ -118,8 +118,8 @@ Livrer (`trial`, `ship`, `unship`) in `references/trial-and-ship.md`; every look
   is committed only after a ti-card and the user's OK (`references/trial-and-ship.md`).
 - Any change to `look.render` goes to all three implementations (Python, `web/lookkit.js`,
   `lookkit.h`) and passes `make -C games/fft lookkit-test` (`references/look-knobs.md`).
-- QA never touches the real records or the user's gateway: `FFT_STUDIO_SANDBOX=DIR`, a
-  test gateway for Azahar (`references/3ds-client.md`).
+- QA never touches the real records or the user's gateway (`FFT_STUDIO_SANDBOX=DIR`, an Azahar test
+  gateway: `references/3ds-client.md`); tests never read them: `studio/testkit.seed`, one pinned commit.
 - Say "reconstruction" whenever you show the PS1 side (it is unlit, not a capture).
 
 ## The decision ledger (learn the user's taste)

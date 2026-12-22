@@ -20,6 +20,8 @@ os.environ['FFT_STUDIO_SANDBOX'] = str(SB)
 os.environ['FFT_SPRITE_SANDBOX'] = str(SB)
 os.environ['FFT_EFFECT_SANDBOX'] = str(SB)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import testkit         # noqa: E402
+testkit.seed(SB, 'maps', 'ledger')                # the pinned records, never the live ones
 import batch            # noqa: E402
 import ledger as lg     # noqa: E402
 import mapstudio as ms  # noqa: E402

@@ -13,6 +13,8 @@ import numpy as np
 
 os.environ['FFT_STUDIO_SANDBOX'] = tempfile.mkdtemp(prefix='scenes-test-')
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import testkit             # noqa: E402
+testkit.seed(os.environ['FFT_STUDIO_SANDBOX'], 'maps', 'ledger')   # the pinned records, never the live ones
 import scenestudio as sc   # noqa: E402
 import extract        # noqa: E402
 
@@ -175,6 +177,7 @@ except ValueError:
 # the committed record from-iso builds the chapel from (opening_assets.py): the shipped
 # view, trim and window, a proposal not in force
 import scene_picture  # noqa: E402
+scene_picture.RECORDS = testkit.seed(tempfile.mkdtemp(prefix='scenes-pin-'), 'scenes') / 'scenes'   # pinned, not live
 assert scene_picture.decisions('001') == (62, 2, dict(view=2, walls=2, hmax=9), dict(x=-24, y=48, w=224))
 assert scene_picture.in_force(dict(state='proposed', value=1, previous=dict(value=2))) == 2
 # the gates before a scene rip: the view approved (not a default), each person's look and

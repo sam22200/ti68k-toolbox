@@ -176,6 +176,7 @@ STUDIO_PLAN P2.
 ```sh
 make -C games/fft from-iso        # the whole loop from the disc, ends on golden.py check (~10 min)
 make -C games/fft studio-test     # record rules, precedence, undo, 3DS bridge (<1 s; in campaign test)
+                                  # on pinned records (studio/testkit.py), never the live ones
 make -C games/fft studio-check    # coverage, banks = golden, records = extract.py (~20 s cold)
 make -C games/fft lookkit-test    # web + 3DS look = PC look, pixel for pixel (~7-8 s warm)
 make -C games/fft/campaign effects-check   # every effect bank re-exported from the ISO
