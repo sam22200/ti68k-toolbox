@@ -178,11 +178,14 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
      own code (`games/fft/studio/*.py`, the old Studio-only rule): the inputs
      rebuilt, the rebuilt files against golden, then effect-pool, packages, routing, core
      banks, `ram-check`, `real-check` when a core bank moved, and per shipped map touched its
-     depth budget and the Studio's 6 v 6 trial on the merged record. No fluidity;
+     depth budget and the Studio's 6 v 6 trial on the merged record (every shipped map's
+     when `studio/trial.py` or `tools/ti3ds_fft|ram|check.py` moved). No fluidity;
    - **full** (~6 min warm): anything else -- game C/asm, Makefiles, build flags, generators
      (`games/fft/tools/`), `runtime/`, `lib/`, `ti3ds-pc`:
-     the doc index, the inputs, golden, `run_checks.py test guard`, `fluidity-check`, exactly
-     the checks of the gate before the lanes. `fft-gate submit --full` forces it.
+     the doc index, the inputs, golden, `run_checks.py test guard` beside every shipped
+     map's depth + trial, `fluidity-check`: the checks of the gate before the lanes, plus the
+     trials. `fft-gate submit --full` forces it; `--trials` (`GATE_TRIALS=all`) trials every
+     shipped map in any lane.
    **Golden.** `make from-iso` no longer runs per merge: the files the gate's build moved are
    re-recorded in `games/fft/manifest/golden.json` and the keeper commits it on the batch
    (`chore(fft): golden.json after <branch>`); `fft-gate nightly` rebuilds main from the disc

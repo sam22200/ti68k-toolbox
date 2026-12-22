@@ -73,7 +73,7 @@ test-guard-j:                           # both suites, each check once
 # Merges normally go through the queue (tools/bin/fft-gate submit), which runs this target.
 GATE_BASE ?= origin/main
 ship-gate:
-	$(PY) ../tools/ship_gate.py --base $(GATE_BASE) --lane $(or $(GATE_LANE),auto)
+	$(PY) ../tools/ship_gate.py --base $(GATE_BASE) --lane $(or $(GATE_LANE),auto) --trials $(or $(GATE_TRIALS),auto)
 # The gate's lanes on real merges' file lists (<1 s, in `test`), and the queue keeper on a
 # scratch repository (batch, bisection, conflict, main moving: ~4 s, run on a change to
 # tools/bin/fft-gate; checks_outside.txt).
