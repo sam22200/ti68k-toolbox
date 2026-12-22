@@ -383,7 +383,8 @@ def scene_maps():
     for s in scenestudio.catalogue():
         by_map.setdefault(s['map'], []).append(items.ref(
             items.ident('scene', s['scene']), scene=s['scene'], chapter=s['chapter'], trigger=s['trigger'],
-            trigger_fr=TRIGGER_FR.get(s['trigger'], s['trigger'] or '')))
+            trigger_fr=TRIGGER_FR.get(s['trigger'], s['trigger'] or ''), ps1=s['ps1'], film=s['film'],
+            record=s['record']))
     rows = []
     for e in built()['maps']:
         if e['kind'] != 'scene':
