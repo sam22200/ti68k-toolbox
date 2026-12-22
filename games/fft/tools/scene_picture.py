@@ -526,17 +526,17 @@ def picture(lum, diag, cidx, pal, canvas, found=None, outlined=None):
     return dict(grey=g, rgb=rgb, planes=np.stack([pack(g & 1), pack(g >> 1)] + layers), canvas=canvas)
 
 
-def window(planes, x, y, w):
-    """The planes' window: 100 rows from y, w / 8 byte columns from x (both on byte columns),
+def window(planes, x, y, w, h=100):
+    """The planes' window: h rows from y, w / 8 byte columns from x (both on byte columns),
     blank outside the canvas, as the scene set stores it before packing."""
     if x % 8 or w % 8:
         raise ValueError('window: x and w on byte columns (multiples of 8)')
-    out = np.zeros((planes.shape[0], 100, w // 8), np.uint8)
+    out = np.zeros((planes.shape[0], h, w // 8), np.uint8)
     rows = planes.shape[1]
     for j in range(w // 8):
         c = x // 8 + j
         if 0 <= c < planes.shape[2]:
-            for r in range(100):
+            for r in range(h):
                 if 0 <= y + r < rows:
                     out[:, r, j] = planes[:, y + r, c]
     return out

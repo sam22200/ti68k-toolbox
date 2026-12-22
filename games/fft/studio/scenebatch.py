@@ -238,8 +238,10 @@ def confidence(r):
         mid.append('objet %s %s : %s (%s)' % (o['name'], o['action'], o['why'], o['confidence']))
     if r['battle_map']:
         mid.append('carte de combat %d : le rendu de la carte ripée (%s), pas la recette des scènes' % (r['map'], r['battle_map']))
-    if r['checks']['frame']:
-        low.append('acteur hors cadre (%d moments)' % r['checks']['frame'])
+    # in frame: on the calculator's own screen (its windows), not the pilot's
+    out = sum(1 for m in r['compare']['moments'] if m[3] == 'hors cadre')
+    if out:
+        low.append('acteur hors cadre sur la TI (%d moments)' % out)
     if r['view']['proposal']:
         mid.append('vue %s proposée au lieu de %s (preuve %s)' % (r['view']['rule'], r['view']['record'],
                                                                Path(r['view']['proof']).name))
@@ -327,8 +329,8 @@ def chapter(ch=1, scenes=None, cycles=True, src=SERVER, log=print):
                    poses=nums, confidence={c: by(c) for c in ('haute', 'moyenne', 'basse')},
                    view_proposals={r['scene']: [r['view']['record'], r['view']['rule']] for r in res if r['view']['proposal']},
                    checks={k: sum(r['checks'][k] for r in res) for k in ('frame', 'hidden', 'box', 'robot')},
-                   player={k: sum(r['compare']['stats'][k] for r in res)
-                           for k in ('samples', 'position', 'pose', 'flip', 'drawn', 'missing', 'extra')},
+                   player={k: sum(r['compare']['stats'].get(k, 0) for r in res)
+                           for k in ('samples', 'frame', 'position', 'pose', 'flip', 'drawn', 'missing', 'extra', 'transition')},
                    box_hides=sum(len(r['compare']['box_hides']) for r in res),
                    over_budget=[r['scene'] for r in res if r['cycles'] and r['cycles']['render']['max'] > BUDGET],
                    over_peak=[r['scene'] for r in res if r['cycles'] and r['cycles']['render']['max'] > PEAK],

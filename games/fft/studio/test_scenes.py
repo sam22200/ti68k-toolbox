@@ -446,4 +446,14 @@ import scenepilot_ti
 assert scenepilot_ti.pages('a b c', None) == ['a b c']
 assert all(len(x) <= 3 * scenepilot.CHARS for x in scenepilot_ti.pages(' '.join(['word'] * 60), 3))
 assert scenepilot_ti.ascii_text('Father\u2026') == 'Father...'
+# the placement extractor's windows: an actor wholly in or out of a window, and a scene whose
+# actors walk 120 px right and 96 px down is followed within the player's reach (8 px across,
+# 8 rows down), the box of a line put on the side away from its actors
+T = scenepilot_ti
+assert T.outside([(0, 0, 80, 60, 0)], 0, 0) == 0 and T.outside([(0, 0, 300, 60, 0)], 0, 0) == 1
+walk = [dict(line=None, text='', event=1, actors=((0, 0, 40 + 10 * k, 40 + 8 * k, 0),)) for k in range(13)]
+talk = dict(line=0, text='Look up there.', event=1, actors=((0, 0, 160, 136, 0),))
+ox, oy, w, h = T.frame_windows(walk + [talk])
+assert 0 < h - 100 <= T.PAN_Y and w - 160 <= T.PAN_X and all(b['win'][0] % 8 == 0 == b['win'][1] % 8 for b in walk)
+assert all(T.outside(b['actors'], *b['win']) == 0 for b in walk + [talk]) and talk['event'] & 0x80
 print('scenes: records, decisions, notes, timeline, trim, rip, gates and 3DS client, camera, outline, pilot: OK')
