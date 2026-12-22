@@ -45,6 +45,8 @@ merged (main's sha), red (log, failed steps), conflict, refused, cancelled.
                                                   ledger.jsonl) copied onto main by a branch
                                                   records/YYYYMMDD-HHMM, submitted --records;
                                                   nothing when nothing changed
+    fft-gate snapshot --hold KIND --until COMMIT  KIND (or all) not snapshotted until COMMIT
+                                                  is in main; the next run then releases it
     fft-gate install-snapshot [--every 30]        the systemd user timer that runs it
     fft-gate server-tree-update                   the server's tree to origin/main, its live
                                                   records kept (8091 stopped first)
@@ -644,7 +646,47 @@ def group_of(path):
     return next(g for g, kinds in GROUPS if any(gate_classify.CONTENT[k].search(path) for k in kinds))
 
 
+def snapshot_skip(st, prev, digest):
+    """Why a group's records are not submitted again, or None: the same records as its last
+    snapshot, which went red, was refused or was cancelled (by hand, from the queue: a
+    cancellation is a verdict too -- it was resubmitted every run, 2026-12-22)."""
+    if st.get('state') in ('red', 'refused', 'cancelled') and prev.get('digest') == digest:
+        return 'the same records as the %s snapshot %s, not submitted again: %s' % (
+            st['state'], prev['branch'], st.get('reason'))
+    return None
+
+
+def snapshot_holds(is_merged):
+    """The groups on hold (hold.json: group -> commit, `snapshot --hold G --until C`), each
+    released (and dropped from the file) once its commit is in origin/main."""
+    holds = read(SNAP / 'hold.json') or {}
+    left = {g: c for g, c in holds.items() if not is_merged(c)}
+    if left != holds:
+        write(SNAP / 'hold.json', left)
+        for g in sorted(set(holds) - set(left)):
+            print('fft-gate: %s: %s is in main, released' % (g, holds[g][:10]))
+    return left
+
+
+def snapshot_hold(a):
+    """`snapshot --hold GROUP --until COMMIT`: GROUP ('all': every one) is not snapshotted
+    until COMMIT is in origin/main (a fix its records need to pass the gate)."""
+    names = [g for g, _ in GROUPS] if a.hold == 'all' else [a.hold]
+    if any(n not in dict(GROUPS) for n in names):
+        sys.exit('fft-gate: --hold: one of %s, or all' % ', '.join(g for g, _ in GROUPS))
+    sha = git('rev-parse', '--verify', a.until + '^{commit}', cwd=MAIN)
+    SNAP.mkdir(parents=True, exist_ok=True)
+    holds = read(SNAP / 'hold.json') or {}
+    holds.update({n: sha for n in names})
+    write(SNAP / 'hold.json', holds)
+    print('fft-gate: %s held until %s is in main' % (', '.join(names), sha[:10]))
+
+
 def snapshot(a):
+    if getattr(a, 'hold', None):
+        if not a.until:
+            sys.exit('fft-gate: --hold needs --until COMMIT')
+        return snapshot_hold(a)
     lk = Lock(SNAP / 'lock', block=False)
     if not lk.held:
         sys.exit('fft-gate: a snapshot is already running')
@@ -664,7 +706,12 @@ def snapshot(a):
     sg('fetch', '--quiet', '--prune', 'origin')
     stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M')
     log = {'at': now(), 'main': sg('rev-parse', 'origin/main'), 'refused': refused, 'groups': {}}
+    held = snapshot_holds(lambda c: sg('merge-base', '--is-ancestor', c, 'origin/main', check=False).returncode == 0)
     for group, _ in GROUPS:
+        if group in held:
+            print('fft-gate: %s: held until %s is in main' % (group, held[group][:10]))
+            log['groups'][group] = {'held': held[group]}
+            continue
         mine = {p: d for p, d in files.items() if group_of(p) == group}
         prev = last.get(group) or {}
         st = read(STATUS / (slug(prev['branch']) + '.json')) or {} if prev.get('branch') else {}
@@ -688,9 +735,9 @@ def snapshot(a):
         digest = hashlib.sha256(b''.join(c.encode() + (SNAP_TREE / c).read_bytes() for c in changed)).hexdigest()
         if not changed:
             continue
-        if st.get('state') in ('red', 'refused') and prev.get('digest') == digest:
-            print('fft-gate: %s: the same records as the %s snapshot %s, not submitted again: %s'
-                  % (group, st['state'], prev['branch'], st.get('reason')))
+        why = snapshot_skip(st, prev, digest)
+        if why:
+            print('fft-gate: %s: %s' % (group, why))
             log['groups'][group] = {'skipped': prev['branch'], 'files': len(changed)}
             continue
         branch = 'records/%s-%s' % (stamp, group)
@@ -792,6 +839,9 @@ def main():
     p.add_argument('--full', action='store_true', help='force the full gate for the batch it joins')
     p = sub.add_parser('snapshot')
     p.add_argument('--dry-run', action='store_true', help='list what would be committed, commit nothing')
+    p.add_argument('--hold', metavar='GROUP', help='scenes, maps, sprites, effects, ledger or all: '
+                   'not snapshotted until --until is in main (then released by the next run)')
+    p.add_argument('--until', metavar='COMMIT', help="the commit a held group's records wait for")
     p = sub.add_parser('server-tree-update')
     p.add_argument('--port', type=int, default=8091)
     p = sub.add_parser('install-snapshot')

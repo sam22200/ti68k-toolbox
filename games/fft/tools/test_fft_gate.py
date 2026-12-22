@@ -273,6 +273,33 @@ class Keeper(unittest.TestCase):
             'maps/103.json', 'maps/progress.json', 'scenes/01a.json', 'sprites/ramza.json', 'effects/E0.json',
             'ledger.jsonl')], ['maps', 'maps', 'scenes', 'sprites', 'effects', 'ledger'])
 
+    def test_snapshot_cancelled(self):
+        # a snapshot cancelled from the queue is a verdict: the same records are not resubmitted
+        g = self.g
+        prev = {'branch': 'records/x-maps', 'digest': 'd1'}
+        for state, same, skip in (('cancelled', 'd1', True), ('red', 'd1', True), ('refused', 'd1', True),
+                                  ('cancelled', 'd2', False), ('merged', 'd1', False), ('queued', 'd1', False)):
+            self.assertEqual(bool(g.snapshot_skip({'state': state, 'reason': 'x'}, prev, same)), skip, (state, same))
+        self.assertIsNone(g.snapshot_skip({}, {}, 'd1'))
+
+    def test_snapshot_hold(self):
+        # `snapshot --hold G --until C`: G waits until C is in main, then the hold drops by itself
+        g = self.g
+        g.SNAP = self.tmp / 'snap'
+        c = sh(self.work, 'git', 'rev-parse', 'origin/main')
+        g.MAIN = self.work
+        g.snapshot(type('A', (), {'hold': 'maps', 'until': c})())
+        g.snapshot(type('A', (), {'hold': 'sprites', 'until': c})())
+        self.assertEqual(g.read(g.SNAP / 'hold.json'), {'maps': c, 'sprites': c})
+        self.assertEqual(g.snapshot_holds(lambda x: False), {'maps': c, 'sprites': c})
+        self.assertEqual(g.snapshot_holds(lambda x: x == c), {})          # merged: released
+        self.assertEqual(g.read(g.SNAP / 'hold.json'), {})
+        g.snapshot(type('A', (), {'hold': 'all', 'until': c})())
+        self.assertEqual(sorted(g.read(g.SNAP / 'hold.json')), sorted(n for n, _ in g.GROUPS))
+        for bad in (dict(hold='nope', until=c), dict(hold='maps', until=None)):
+            with self.assertRaises(SystemExit):
+                g.snapshot(type('A', (), bad)())
+
     def test_server_tree_update(self):
         # the server's tree to main: its live records (untracked, modified) survive, live wins
         g = self.g
