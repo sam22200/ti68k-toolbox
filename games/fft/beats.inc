@@ -179,18 +179,49 @@ static void opening_actor(u8 gfx,u8 slot,s16 x,s16 y,u8 face,u16 logical)
 #ifndef BEATS_PICTURE
         cover(c->cm,x,y,depth);
 #else
-        for(r=0;r<UNIT_SH;r++){
-            s16 sy=y-UNIT_FOOT+r;u32 bits=0;u8 j;
-            for(j=0;j<3;j++){
-                u8 bit=0;s16 sx=bx+j;
-                if((u16)sy<CHAPEL_ROWS&&(u16)sx<CHAPEL_STRIDE){
-                    u16 at=(u16)(sy*CHAPEL_STRIDE+sx);
-                    if(vbuf[2*CHAPEL_PLANE+at]>depth)bit|=vbuf[3*CHAPEL_PLANE+at];
-                    if(vbuf[4*CHAPEL_PLANE+at]>depth)bit|=vbuf[5*CHAPEL_PLANE+at];
+        {   // a row pointer stepped by the stride, the three bytes' columns checked once,
+            // the 24 bits gathered in 16: 30k cycles an actor were 8 at a cut (00f: 471k)
+            u16 stride=CHAPEL_STRIDE,plane=CHAPEL_PLANE,rows=CHAPEL_ROWS;
+            s16 sy=y-UNIT_FOOT;u8 ok=0,j;
+            const u8 *row=vbuf+2*plane+(s32)sy*stride+bx;
+            for(j=0;j<3;j++)if((u16)(bx+j)<stride)ok|=(u8)(1<<j);
+#ifdef __m68k__
+            if(ok==7&&(u16)sy<rows&&(u16)(sy+UNIT_SH-1)<rows){
+                // every row and byte inside the picture (the usual case): per byte, the
+                // depth of each of the two layers against the actor's, its mask or'ed in;
+                // the 24 bits shifted right by 8 - shift into the row's word
+                const u8 *p0=row,*p1=row+2*(u32)plane;u16 *o=c->cm;
+                u32 pl=plane,st_=stride;u16 n=UNIT_SH-1,rsh=(u16)(8-shift);u8 dp=depth;
+                asm volatile(
+                    "0:\tmoveq\t#0,%%d0\n"
+                    "\tmove.b\t(%0),%%d1\n\tcmp.b\t%6,%%d1\n\tbls.s\t1f\n\tor.b\t0(%0,%4.l),%%d0\n"
+                    "1:\tmove.b\t(%1),%%d1\n\tcmp.b\t%6,%%d1\n\tbls.s\t2f\n\tor.b\t0(%1,%4.l),%%d0\n"
+                    "2:\tlsl.w\t#8,%%d0\n"
+                    "\tmove.b\t1(%0),%%d1\n\tcmp.b\t%6,%%d1\n\tbls.s\t3f\n\tor.b\t1(%0,%4.l),%%d0\n"
+                    "3:\tmove.b\t1(%1),%%d1\n\tcmp.b\t%6,%%d1\n\tbls.s\t4f\n\tor.b\t1(%1,%4.l),%%d0\n"
+                    "4:\tlsl.l\t#8,%%d0\n"
+                    "\tmove.b\t2(%0),%%d1\n\tcmp.b\t%6,%%d1\n\tbls.s\t5f\n\tor.b\t2(%0,%4.l),%%d0\n"
+                    "5:\tmove.b\t2(%1),%%d1\n\tcmp.b\t%6,%%d1\n\tbls.s\t6f\n\tor.b\t2(%1,%4.l),%%d0\n"
+                    "6:\tlsr.l\t%7,%%d0\n\tmove.w\t%%d0,(%2)+\n"
+                    "\tadda.l\t%5,%0\n\tadda.l\t%5,%1\n\tdbra\t%3,0b\n"
+                    : "+a"(p0), "+a"(p1), "+a"(o), "+d"(n)
+                    : "d"(pl), "a"(st_), "d"(dp), "d"(rsh)
+                    : "d0", "d1", "cc", "memory");
+            } else
+#endif
+            for(r=0;r<UNIT_SH;r++,sy++,row+=stride){
+                u8 v[3];
+                for(j=0;j<3;j++){
+                    u8 bit=0;
+                    if((ok>>j&1)&&(u16)sy<rows){
+                        const u8 *q=row+j;
+                        if(q[0]>depth)bit=q[plane];
+                        if(q[2*plane]>depth)bit|=q[3*plane];
+                    }
+                    v[j]=bit;
                 }
-                bits=(bits<<8)|bit;
+                c->cm[r]=(u16)((u16)(v[0]<<8|v[1])<<shift|v[2]>>(8-shift));
             }
-            c->cm[r]=(u16)(bits>>(8-shift));
         }
 #endif
         c->x=x;c->y=y;c->depth=depth;c->rot=ON_PICTURE?42:43;
