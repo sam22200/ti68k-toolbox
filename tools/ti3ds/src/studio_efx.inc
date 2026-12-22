@@ -73,6 +73,13 @@ static unsigned long long efx_held;                       /* while a report is o
 static int efx_frozen;
 
 static u8 efx_lay_buf[100][160];                          /* a composite: 0 none, 1 light, 2 white, 3 rim */
+/* the layer combinations the PC filmed ahead (effects of at most six layers): ID.cmb, a line
+   "mask bytes fps" each, mask bit i = the i-th layer of ID.lay; their films ID_K<mask hex>.fxa.
+   The ticked set's, when there is one, plays at once instead of the approximate composite. */
+#define EFX_CMB_MAX 64
+static struct { int mask, bytes, fps10; } efx_cmbs[EFX_CMB_MAX];
+static int efx_cmb_n, efx_cmb_mask = -1, efx_cmb_i = -1;
+static StFxAnim efx_cmb;
 static int efx_loaded = -1, efx_slow, efx_dirty_top = 1, efx_menu, efx_msel, efx_sent, efx_pick;   /* efx_pick: the share picker over the decision */
 static unsigned long long efx_t0;
 static int efx_last_ps = -1, efx_last_ti = -1, efx_prev_speed = 1;
@@ -312,6 +319,26 @@ static void efx_lay_estimate(void)
     efx_lay_light = "gor"[r > i ? r : i];
 }
 
+static void efx_cmb_pick(void)                   /* the ticked set's precomputed film, if any */
+{
+    char path[120];
+    u8 *b;
+    u32 n;
+    int i, mask = 0;
+    for (i = 0; i < efx_lay_n && i < 30; i++) mask |= efx_lays[i].tick << i;
+    if (mask == efx_cmb_mask) return;
+    free(efx_cmb.fr); memset(&efx_cmb, 0, sizeof efx_cmb);
+    efx_cmb_mask = mask; efx_cmb_i = -1;
+    for (i = 0; i < efx_cmb_n && efx_cmbs[i].mask != mask; i++) {}
+    if (i == efx_cmb_n || efx_loaded < 0) return;
+    snprintf(path, sizeof path, EFX_DIR "/%s_K%x.fxa", efx_rows[efx_loaded].id, mask);
+    if ((b = slurp(path, &n))) {
+        if (st_fx_decode(&efx_cmb, b, n, 0)) efx_cmb_i = i;
+        else efx_cmb.fr = NULL;
+        free(b);
+    }
+}
+
 static void efx_lay_load(void)
 {
     char path[120], line[160];
@@ -321,6 +348,18 @@ static void efx_lay_load(void)
     for (i = 0; i < efx_lay_n; i++) free(efx_lays[i].a.fr);
     memset(efx_lays, 0, sizeof efx_lays);
     efx_lay_n = 0; efx_lay_loaded = efx_loaded; efx_lay_sel = efx_lay_top = 0;
+    free(efx_cmb.fr); memset(&efx_cmb, 0, sizeof efx_cmb);
+    efx_cmb_n = 0; efx_cmb_mask = efx_cmb_i = -1;
+    snprintf(path, sizeof path, EFX_DIR "/%s.cmb", efx_rows[efx_loaded].id);
+    if ((f = fopen(path, "r"))) {
+        int m, by, fp1, fp2;
+        while (efx_cmb_n < EFX_CMB_MAX && fgets(line, sizeof line, f))
+            if (sscanf(line, "%x %d %d.%d", &m, &by, &fp1, &fp2) == 4) {
+                efx_cmbs[efx_cmb_n].mask = m; efx_cmbs[efx_cmb_n].bytes = by;
+                efx_cmbs[efx_cmb_n++].fps10 = fp1 * 10 + fp2 % 10;
+            }
+        fclose(f);
+    }
     snprintf(path, sizeof path, EFX_DIR "/%s.lay", efx_rows[efx_loaded].id);
     if (!(f = fopen(path, "r"))) return;
     if (fgets(line, sizeof line, f) && sscanf(line, "%d %d %d %d %d %d %d %d %d %d", &efx_lay_n, &efx_lay_frames, &efx_lay_ticks,
@@ -345,7 +384,7 @@ static void efx_lay_load(void)
         efx_lay_n = i;
     } else efx_lay_n = 0;
     fclose(f);
-    if (efx_lay_n) efx_lay_estimate();
+    if (efx_lay_n) { efx_lay_estimate(); efx_cmb_pick(); }
 }
 
 /* the composite playing at the bank's pace (a pause after), on dark grey, at (x, y) x s */
@@ -1258,7 +1297,13 @@ static void efx_draw_decision_top(void)
     const int px = 2 * FX_W, pw = TOP_W - px, ph = 80;
     efx_frames(&ps, &ti);
     ti = efx_img_frame(ti);                         /* the kept images only, when some are dropped */
-    if (efx_lay_page && efx_lay_n) {
+    if (efx_lay_page && efx_lay_n && efx_cmb_i >= 0) {   /* filmed ahead by the PC: the exact film, at once */
+        unsigned long long t = (efx_frozen ? efx_held : osGetTime() - efx_t0) / (efx_slow ? 4 : 1)
+                               % ((unsigned long long)efx_cmb.n * efx_cmb.ms + 800);
+        int f = (int)(t / efx_cmb.ms < (unsigned)efx_cmb.n ? t / efx_cmb.ms : (unsigned)efx_cmb.n - 1);
+        st_fx_blit(&efx_cmb, f, 0, 0, FX_W, FX_H, 0, 20, 2);
+        text(&font_small, 4, 20 + 2 * FX_H - 14, "film TI exact (calculé d'avance) · Y : le retenir", C_OK);
+    } else if (efx_lay_page && efx_lay_n) {
         efx_lay_blit(0, 20, 2);                     /* the ticked layers, an approximation */
         text(&font_small, 4, 20 + 2 * FX_H - 14, "aperçu console (approché) · Y : rendu exact sur le PC", C_WARN);
     } else if (efx_ti.fr) {
@@ -1288,7 +1333,16 @@ static void efx_draw_decision_top(void)
             y += font_small.line + 2;
         }
     }
-    if (efx_lay_page && efx_lay_n) {
+    if (efx_lay_page && efx_lay_n && efx_cmb_i >= 0) {
+        int by = efx_cmbs[efx_cmb_i].bytes, fp = efx_cmbs[efx_cmb_i].fps10;
+        int r = fp >= 100 ? 0 : fp < 60 ? 2 : 1, i = by <= 4096 ? 0 : by > 6144 ? 2 : 1;
+        char l = "gor"[r > i ? r : i];
+        round_rect(k, y + 2, 9, 9, 4, efx_light_c(l));
+        snprintf(t, sizeof t, "%d/%d couches", efx_lay_ticked(), efx_lay_n); text(&font_small, k + 13, y, t, efx_light_c(l)); y += font_small.line;
+        snprintf(t, sizeof t, "%d,%d fps", fp / 10, fp % 10); text(&font_small, k, y, t, C_TXT); y += font_small.line;
+        snprintf(t, sizeof t, "%d o", by); text(&font_small, k, y, t, C_TXT); y += font_small.line;
+        text(&font_small, k, y, "exact", C_OK); y += font_small.line;
+    } else if (efx_lay_page && efx_lay_n) {
         round_rect(k, y + 2, 9, 9, 4, efx_light_c(efx_lay_light));
         snprintf(t, sizeof t, "%d/%d couches", efx_lay_ticked(), efx_lay_n); text(&font_small, k + 13, y, t, efx_light_c(efx_lay_light)); y += font_small.line;
         snprintf(t, sizeof t, "~%d/%d img", efx_lay_imgs, efx_lay_frames); text(&font_small, k, y, t, C_TXT); y += font_small.line;
@@ -1479,12 +1533,20 @@ static void efx_lay_draw(void)
         text(&font_body, 30, y + 3, t, L->tick ? C_TXT : C_MUTED);
     }
     fill(0, 203, BOT_W, 37, C_SURF);
-    round_rect(4, 207, 9, 9, 4, efx_light_c(efx_lay_light));
-    snprintf(t, sizeof t, "%d/%d couches · ~%d img · ~%d,%d Ko · ~%d,%d fps · %s", efx_lay_ticked(), efx_lay_n, efx_lay_imgs,
-             efx_lay_bytes / 1024, efx_lay_bytes % 1024 * 10 / 1024, efx_lay_fps10 / 10, efx_lay_fps10 % 10, efx_light_w(efx_lay_light));
-    text(&font_small, 17, 205, t, efx_light_c(efx_lay_light));
+    if (efx_cmb_i >= 0) {                            /* filmed ahead: exact figures, no PC round trip */
+        int by = efx_cmbs[efx_cmb_i].bytes, fp = efx_cmbs[efx_cmb_i].fps10;
+        snprintf(t, sizeof t, "%d/%d couches · %d,%d Ko · %d,%d fps · exact (calculé d'avance)", efx_lay_ticked(), efx_lay_n,
+                 by / 1024, by % 1024 * 10 / 1024, fp / 10, fp % 10);
+        text(&font_small, 6, 205, t, C_OK);
+    } else {
+        round_rect(4, 207, 9, 9, 4, efx_light_c(efx_lay_light));
+        snprintf(t, sizeof t, "%d/%d couches · ~%d img · ~%d,%d Ko · ~%d,%d fps · %s", efx_lay_ticked(), efx_lay_n, efx_lay_imgs,
+                 efx_lay_bytes / 1024, efx_lay_bytes % 1024 * 10 / 1024, efx_lay_fps10 / 10, efx_lay_fps10 % 10, efx_light_w(efx_lay_light));
+        text(&font_small, 17, 205, t, efx_light_c(efx_lay_light));
+    }
     efx_job_draw(203);
-    text(&font_small, 4, 222, "A coche (aperçu en haut) · X proposé · Y rendu exact PC · B", C_MUTED);
+    text(&font_small, 4, 222, efx_cmb_i >= 0 ? "A coche (film exact en haut) · X proposé · Y retenir · B"
+                                             : "A coche (aperçu en haut) · X proposé · Y rendu exact PC · B", C_MUTED);
 }
 
 static void efx_lay_apply(void)
@@ -1495,7 +1557,9 @@ static void efx_lay_apply(void)
     for (i = 0; i < efx_lay_n; i++)
         if (efx_lays[i].tick) n += snprintf(v + n, sizeof v - n, "%s%s", n ? "," : "", efx_lays[i].name);
     if (!n) { say("Aucune couche cochée"); return; }
-    if (!efx_out("layers", v, NULL, NULL)) say("Couches envoyées : le PC calcule le film exact (~10 s)");
+    if (!efx_out("layers", v, NULL, NULL))
+        say(efx_cmb_i >= 0 ? "Couches retenues : le PC les enregistre (film déjà calculé)"
+                           : "Couches envoyées : le PC calcule le film exact (~10 s)");
 }
 
 static void efx_lay_keys(u32 down)
@@ -1505,7 +1569,7 @@ static void efx_lay_keys(u32 down)
     if (down & (KEY_DUP | KEY_CPAD_UP) && efx_lay_sel > 0) efx_lay_sel--;
     if (efx_lay_sel < efx_lay_top) efx_lay_top = efx_lay_sel;
     if (efx_lay_sel >= efx_lay_top + EFX_LAY_ROWS) efx_lay_top = efx_lay_sel - EFX_LAY_ROWS + 1;
-    if (down & KEY_A) { efx_lays[efx_lay_sel].tick ^= 1; efx_lay_estimate(); efx_t0 = osGetTime(); }
+    if (down & KEY_A) { efx_lays[efx_lay_sel].tick ^= 1; efx_lay_estimate(); efx_cmb_pick(); efx_t0 = osGetTime(); }
     if (down & KEY_X) { efx_lay_loaded = -1; efx_lay_load(); efx_lay_page = 1; }   /* back to the proposal */
     if (down & KEY_Y) efx_lay_apply();
     if (down) { bot_dirty = 1; efx_dirty_top = 1; }
@@ -1944,7 +2008,7 @@ static int efx_api(const char *act, const char *query, char *out, size_t n)
                  "\"id\": \"%s\", \"name\": \"%s\", \"filmed\": %s, \"light\": \"%c\", \"loaded\": \"%s\", "
                  "\"frame_ps\": %d, \"frames_ps\": %d, \"frame_ti\": %d, \"frames_ti\": %d, \"slow\": %s, \"variant\": \"%s\", \"variants\": %d, "
                  "\"verdict\": \"%s\", \"notes_open\": %d, \"ai\": \"%s\", \"menu_row\": %d, \"sort\": \"%s\", \"pick_sel\": %d, \"pick_n\": %d, "
-                 "%s%s\"layers\": [%d, %d], \"images\": [%d, %d], \"tone\": [%d, %d], \"sent\": %d, \"pending\": %d, \"status\": \"%s\"}",
+                 "%s%s\"layers\": [%d, %d], \"layers_exact\": %s, \"images\": [%d, %d], \"tone\": [%d, %d], \"sent\": %d, \"pending\": %d, \"status\": \"%s\"}",
                  err ? "false" : "true", err ? ", \"error\": \"" : "", err ? e : "", err ? "\"" : "",
                  panel == P_EFX ? "true" : "false", efx_page ? "detail" : "list", sub, efx_n, efx_sel,
                  r ? r->id : "", name, r && r->film ? "true" : "false", r && r->light ? r->light : '-',
@@ -1953,6 +2017,7 @@ static int efx_api(const char *act, const char *query, char *out, size_t n)
                  verdict, r ? r->open : 0, ai, efx_menu ? efx_msel : -1, EFX_PSORT[efx_psort], efx_pick ? efx_psel : -1, efx_pick ? efx_ord_n : 0,
                  pick, job,
                  efx_lay_loaded == efx_loaded && here ? efx_lay_ticked() : 0, efx_lay_loaded == efx_loaded && here ? efx_lay_n : 0,
+                 efx_lay_loaded == efx_loaded && here && efx_cmb_i >= 0 ? "true" : "false",
                  efx_img_loaded == efx_loaded && here ? efx_img_kept() : 0, efx_img_loaded == efx_loaded && here ? efx_img_n : 0,
                  efx_tone[0], efx_tone[1], efx_sent, efx_pending(), st);
     }
