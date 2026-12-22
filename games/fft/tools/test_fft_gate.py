@@ -239,8 +239,17 @@ class Keeper(unittest.TestCase):
         self.assertEqual((self.state('rec'), self.state('bad')), ('queued', 'refused'))
         card = dict(self.branch('card', 'a.md'), at='~')         # queued after the snapshot
         g.write(g.QUEUE / 'card.json', card)
-        self.assertEqual([e['branch'] for e in g.next_batch(g.queued())], ['rec'])
+        self.assertEqual([e['branch'] for e in g.next_batch(g.queued())], ['card'])   # code first
         self.assertEqual([e['branch'] for e in g.next_batch([card] + g.queued()[:1])], ['card'])
+        self.assertEqual([e['branch'] for e in g.next_batch(g.queued()[:1])], ['rec'])  # then records
+        # a mixed queue, records at its head: a batch of code alone, then one of records alone
+        q = [{'branch': 'records/a', 'records': True}, {'branch': 'c1'}, {'branch': 'records/b', 'records': True},
+             {'branch': 'c2'}]
+        first = g.next_batch(q)
+        self.assertEqual([e['branch'] for e in first], ['c1', 'c2'])
+        self.assertEqual([e['branch'] for e in g.next_batch([e for e in q if e not in first])],
+                         ['records/a', 'records/b'])
+        self.assertEqual(g.next_batch([]), [])
         q = g.queued()
         self.assertIsNotNone(g.snapshot_moved([q[0]], {'golden': {'moved': ['games/fft/campaign/data/ffs3.bin']}}))
         self.assertIsNone(g.snapshot_moved([q[0]], {'golden': {'moved': []}}))

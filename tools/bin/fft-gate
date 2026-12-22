@@ -307,10 +307,12 @@ def build(base, entries):
 
 
 def next_batch(entries):
-    """The entries the next batch takes: records snapshots are gated apart from card branches
-    (a snapshot's golden must not move, and a card branch's golden move must not be laid on
-    it); the queue's head decides which kind goes first."""
-    return [e for e in entries if bool(e.get('records')) == bool(entries[0].get('records'))] if entries else []
+    """The entries the next batch takes: records snapshots are never gated with card branches
+    (a snapshot's golden must not move, a card branch's golden move must not be laid on it,
+    and a bisection stays in one family: a red snapshot never delays code, nor the reverse).
+    Code goes first; the records only once no card branch is queued (the user, 2026-12-22)."""
+    code = [e for e in entries if not e.get('records')]
+    return code or list(entries)
 
 
 def snapshot_moved(entries, res):
