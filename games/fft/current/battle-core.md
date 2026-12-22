@@ -98,6 +98,8 @@ All files under `../campaign/`. Check: `make -C games/fft/campaign core-<name>-c
 - TI adaptations, labelled as such: arcs use a native 64-step ballistic model (not retail-exact);
   Lancer Jump lands on the same layer; Hamedo is a native preflight; monsters recruited by Train
   stay in reserve (no art); Secret Hunt fills the party inventory directly (no Fur Shop).
+- Aiming shows the recipient's live reaction as a black tag under the forecast (2026-12-22,
+  not the original's layout): [../campaign/CORE_PANEL_VICTIMS.md](../campaign/CORE_PANEL_VICTIMS.md).
 - AI: about 1 s of thinking is accepted inside the frozen 1.5 s pause (384 ticks at 256 Hz),
   counted from the first think step; do not optimise the frozen setup peak only for 30 fps.
 - Unsupported learned IDs survive saves, menus and AI but stay unavailable. A catalogue entry

@@ -526,6 +526,14 @@ rotation-covers-test: probe-ship2 | fxdata
 	cd x/qa/fxdata && $(RUN_LOCK) ../rotation-covers
 test: rotation-covers-test
 
+.PHONY: reaction-tag-test
+# The aimed unit's reaction (Counter, Counter Tackle...) shows under the forecast, a black
+# tag (user 2026-12-22, choice B); none without a reaction, under Stop or in the area box.
+reaction-tag-test: probe-ship | fxdata
+	$(call probe_cc,ship,x/qa/reaction-tag,check_reaction_tag.c)
+	cd x/qa/fxdata && $(RUN_LOCK) ../reaction-tag
+test: reaction-tag-test
+
 .PHONY: move-dots-test
 # The Move's dots read on the finished screen in every view of Orbonne and Gariland: a mark on
 # every pixel a dot owns, inverted where the scenery hides it, plain in sight (user 2026-12-14:
@@ -604,7 +612,7 @@ fxpick-test:
 # and the 68000 rows against their C versions. A campaign target fft-NAME runs games/fft's
 # NAME, one check each so the parallel run spreads them (run alone they went stale for three
 # days, 2026-12-03..06: a field moved under FFT_CHAPTER and nothing compiled them).
-FFT_SUITES := fft-test auto-battle-test rings-test ring-asm-test dots-asm-test rain-test scene-asm-test f2f-test studio-test sprite-studio-test
+FFT_SUITES := fft-test auto-battle-test rings-test ring-asm-test dots-asm-test forecast-asm-test rain-test scene-asm-test f2f-test studio-test sprite-studio-test
 .PHONY: $(addprefix fft-,$(FFT_SUITES))
 fft-fft-test:
 	$(MAKE) -C .. fft_test
