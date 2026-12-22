@@ -782,7 +782,9 @@ function MapView({m, stamp, busy}) {
   const [units, setUnits] = useState(true);
   const [waterOn, setWaterOn] = useState(() => store.get('studio-water', true));   // the water played over the TI view
   const [look, setLook] = useState(null);           // a preview, not yet proposed
-  const [tab, setTab] = useState(store.get('studio-tab', 'look'));
+  // a deep link may name the tab (batch.studio_href: ?map=N&tab=look|fx|dec|notes)
+  const [tab, setTab] = useState(['look', 'fx', 'dec', 'notes'].includes(new URLSearchParams(location.search).get('tab'))
+    ? new URLSearchParams(location.search).get('tab') : store.get('studio-tab', 'look'));
   const [pop, setPop] = useState(null);
   const [loupe, setLoupe] = useState(false);
   const [duelOpen, setDuelOpen] = useState(false);

@@ -163,7 +163,7 @@ fft-studio batch show b003                      # items, sample, verdicts; the d
 A proposal is sure when its decision carries `confidence: high` (the proposer writes it)
 or the ledger made it with a high prediction. The user judges on `/batch/`: the random
 sample first (its seed is in the record), then « Valider le bloc » (a block item rejected
-alone before it is an exception); a rejected sample item closes the block. Never judge a batch yourself: `batch.judge` and `batch.approve_block`
+alone before it is an exception; a card's detail zooms it and links its Studio); a rejected sample item closes the block. Never judge a batch yourself: `batch.judge` and `batch.approve_block`
 refuse any author but the user, and the CLI has no verdict command. Code that proposes in
 bulk (the Sprite Studio's poses) builds entries with `batch.entry(...)` and calls
 `batch.create`, never its own batch screen.

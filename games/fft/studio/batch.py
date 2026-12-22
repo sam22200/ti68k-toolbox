@@ -484,12 +484,38 @@ def approve_block(bid, author='user', words=None):
     return rec
 
 
+def studio_href(e):
+    """The Studio page that opens a batch item, on the tab where it is corrected (a path on
+    the hub). A correction made there leaves the batch's proposal no longer proposed or with
+    another value: `pending` then says so and the block goes without it."""
+    _, path = items.link(e['item'])
+    k = e['key']
+    tab = {'maps': 'look' if k == 'look' else 'fx' if k.startswith('fx') else 'dec',
+           'scenes': 'map' if k in ('view', 'trim', 'frame') else None}.get(e['studio'])
+    return path + ('&tab=' + tab if tab else '')
+
+
+def views(e):
+    """The detail's pictures: [{rot, ps1, ti, kept}]. A map's look or kept views: its four
+    orientations; anything else: the card's own pair."""
+    if e['studio'] == 'maps' and e['key'] in ('look', 'orientations', 'underside'):
+        m = int(e['subject'])
+        look = '&look=' + _q(e['value']) if e['key'] == 'look' and isinstance(e.get('value'), dict) else ''
+        kept = e['value'] if e['key'] == 'orientations' and isinstance(e.get('value'), list) else [0, 1, 2, 3]
+        return [dict(rot=r, ps1='maps/api/maps/%d/img/ps1/%d.png?units=0' % (m, r),
+                     ti='maps/api/maps/%d/img/ti/%d.png?units=0%s' % (m, r, look), kept=r in kept) for r in range(4)]
+    return [dict(rot=None, ps1=e.get('ps1') or '', ti=e.get('ti') or '', kept=True)]
+
+
 def view(bid):
-    """The record with each item's live state (`pending`: why it can no longer be judged)."""
+    """The record with each item's live state (`pending`: why it can no longer be judged),
+    its Studio page (`href`) and its detail's pictures (`views`)."""
     rec = load(bid)
     _state(rec)
     for e in rec['items']:
         e['now'] = pending(e)
+        e['href'] = studio_href(e)
+        e['views'] = views(e)
     rec['replay_ok'] = replay(rec) == rec['sample']
     return rec
 
