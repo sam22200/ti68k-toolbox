@@ -10,6 +10,9 @@
 #define ON_PICTURE 0
 #define PIC_VPAN 0
 #endif
+#ifndef BEAT_N
+#define BEAT_N(b) ((b)[1] & 15)         // a beat's actors (scene.c: its high nibble is a pan)
+#endif
 static const u8 *opening_beat(void)
 {
     return opening_story + RD16(opening_story + 2, st.open_beat);
@@ -18,7 +21,7 @@ static const u8 *opening_beat(void)
 static const char *opening_speaker(void)
 {
     const u8 *b = opening_beat();
-    return (const char *)(b + 4 + b[1] * 8);
+    return (const char *)(b + 4 + BEAT_N(b) * 8);
 }
 
 static const char *opening_text(void)
@@ -101,14 +104,14 @@ static void opening_layout(void)
 static void opening_positions(void)
 {
     const u8 *b=opening_beat(),*a=b+4;u8 i,enter=0;
-    if(b[1]&&(a[0]&15)==12){
+    if(BEAT_N(b)&&(a[0]&15)==12){
         // the placement extractor's beats (every actor gfx 12) reuse a slot once its actor
         // has left: a slot this beat does not hold is forgotten, its next actor placed at once
         u16 here=0x8000;
-        for(i=0;i<b[1];i++)here|=(u16)(1U<<(a[i*8]>>4));
+        for(i=0;i<BEAT_N(b);i++)here|=(u16)(1U<<(a[i*8]>>4));
         st.open_seen&=here;
     }
-    for(i=0;i<b[1];i++,a+=8){
+    for(i=0;i<BEAT_N(b);i++,a+=8){
         u8 slot=a[0]>>4,gfx=a[0]&15;
         s16 x=(s16)RD16(a+2,0),y=(s16)RD16(a+4,0);
         if(!(st.open_seen&(1U<<slot))){
@@ -141,11 +144,11 @@ static void opening_positions(void)
     if(!ON_PICTURE&&b[3])st.open_seen|=0x8000;
     if(ON_PICTURE && !(st.tick&3)){
         // A partial final step must land on the target, not oscillate around it.
-        // A tall picture (scene.c pan_jump): across the multiples of 8, down the low 3 bits.
+        // A tall picture (scene.c pan_jump): across the multiples of 8, down its beat_vpan.
         u8 to=b[3];
 #ifdef BEATS_PICTURE
         if(PIC_TALL){
-            u8 v=(u8)((b[3]&7)<<3);
+            s16 v=beat_vpan(b);
             if(st.open_vpan<v)st.open_vpan+=8;else if(st.open_vpan>v)st.open_vpan-=8;
             to&=~7;
         }

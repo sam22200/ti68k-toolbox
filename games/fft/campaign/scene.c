@@ -42,7 +42,7 @@ typedef struct {
     u8 step, open_stage, open_beat, open_clock, open_white;
     u16 open_reveal, open_offset, open_seen, tick;
     u8 open_pan, open_fade, open_next, done;
-    u8 open_vpan;                       // rows scrolled down a tall picture (beats.inc)
+    s16 open_vpan;                      // rows scrolled down a tall picture (beats.inc), < 0 in its sky
     u8 open_top;                        // the dialogue box at the top (beats.inc DLG_TOP_KEY)
     s16 camx, camy;                     // (beats.inc: map scenes only)
     u8 choice_row,choice_error,choice_armed;
@@ -83,27 +83,39 @@ static u8 scene_set_id;
 static const u8 *scene_water;
 static u8 water_ph;                     // the rope phase last written into the picture (255: none)
 #define PIC_STRIDE_MAX 40                // a picture is 320 pixels wide at most
-static u16 pic_stride, pic_plane, picture_bytes, pic_word;
-static u8 pic_rows;
+static u16 pic_stride, pic_plane, picture_bytes, pic_word, pic_rows;
+static u8 pic_sky;
 #define CHAPEL_STRIDE pic_stride
 #define CHAPEL_PLANE pic_plane
 #define CHAPEL_ROWS pic_rows
-// A STORY picture's stride word: its byte columns, and in its high byte the 8-row steps it
-// is taller than the screen (the placement extractor's vertical scroll; 0: 100 rows).
-#define PIC_COLS(w) ((u16)((w) & 255))
-#define PIC_ROWS(w) ((u8)(100 + ((w) >> 8) * 8))
+// A STORY picture's stride word: its byte columns in bits 0-5 (40 at most); bits 8-12 the
+// 8-row steps it is taller than the screen (the placement extractor's vertical scroll; 0: 100
+// rows, 31: 348); its sky in 8-row steps, low 3 bits in 13-15, high 2 in 6-7 (248 rows at
+// most): white rows drawn above the picture, never stored (the PS1 camera opening in the sky
+// and coming down to the ground, or going back up at the end: 9 of the 17 chapter I scenes,
+// 035 by 260 rows)
+#define PIC_COLS(w) ((u16)((w) & 63))
+#define PIC_ROWS(w) ((u16)(100 + (((w) >> 8) & 31) * 8))
+#define PIC_SKY(w) ((u8)((((w) >> 13) | (((w) >> 3) & 0x18)) << 3))
 static void pic_shape(u16 w)
 {
-    pic_word = w; pic_stride = PIC_COLS(w); pic_rows = PIC_ROWS(w);
+    pic_word = w; pic_stride = PIC_COLS(w); pic_rows = PIC_ROWS(w); pic_sky = PIC_SKY(w);
     pic_plane = (u16)(pic_stride * pic_rows);
 }
-// A beat's pan byte: across in pixels (multiples of 8), down in its low 3 bits (8 rows each).
 // A beat's pan byte: on a 100-row picture the column (any value, settled exactly); on a
-// tall one (the placement extractor's) its multiple of 8 across and its low 3 bits x 8 rows
-#define PIC_TALL (pic_rows > 100)
-static void pan_jump(u8 p)
+// tall one (the placement extractor's) its multiple of 8 across, and down 8 rows a step from
+// the sky's top: the step's low 3 bits in the pan byte, its high 4 in the actor count's high
+// nibble (BEAT_N: 13 actors at most), so a beat costs no byte more
+#define PIC_TALL (pic_rows > 100 || pic_sky)
+#define BEAT_N(b) ((b)[1] & 15)
+static s16 beat_vpan(const u8 *b)
 {
-    if (PIC_TALL) { st.open_pan = p & ~7; st.open_vpan = (u8)((p & 7) << 3); }
+    s16 v = (s16)(((b[1] >> 4) << 3 | (b[3] & 7)) << 3) - pic_sky;
+    return v > (s16)(pic_rows - 100) ? (s16)(pic_rows - 100) : v;
+}
+static void pan_jump(u8 p, const u8 *b)
+{
+    if (PIC_TALL) { st.open_pan = p & ~7; st.open_vpan = b ? beat_vpan(b) : 0; }
     else { st.open_pan = p; st.open_vpan = 0; }
 }
 #define OPENING_BEATS RD16(opening_story, 0)
@@ -186,8 +198,8 @@ static void step_start(void)
                  zx0_unpack(scene_assets+RD16(prior,1),vbuf);picture_source=scene_assets+RD16(prior,1);
              }
              opening_story=scene_assets+RD16(prior,3);st.open_beat=(u8)(OPENING_BEATS-1);
-             b=opening_beat();a=b+4;pan_jump(b[3]);st.open_offset=0;
-             st.open_seen=0;for(i=0;i<b[1];i++,a+=8){u8 slot=a[0]>>4;
+             b=opening_beat();a=b+4;pan_jump(b[3],b);st.open_offset=0;
+             st.open_seen=0;for(i=0;i<BEAT_N(b);i++,a+=8){u8 slot=a[0]>>4;
                  W->feet[slot].x=(s16)RD16(a+2,0);W->feet[slot].y=(s16)RD16(a+4,0);
                  W->feet_k[slot]=0;W->cover[slot].rot=255;
              }
@@ -213,7 +225,9 @@ static void step_start(void)
             if(s[0]!=STEP_OVERLAY){opening_find(opening_story[RD16(opening_story, 1)]);st.open_top=opening_beat()[0]>>7;}
             else st.open_stage=OPEN_DONE;
             // NARRATE bit0 means fade-in, not a one-pixel camera offset.
-            pan_jump(s[0]==STEP_STORY?s[1]:0);
+            // (a tall picture opens on its first beat's window, its row beyond the step's byte)
+            if(PIC_TALL&&s[0]!=STEP_OVERLAY){const u8 *b=opening_beat();pan_jump(b[3],b);}
+            else pan_jump(s[0]==STEP_STORY?s[1]:0,RT_NULL);
             return;
         }
         if (s[0] == STEP_CARD) { st.open_stage = OPEN_DONE; return; }
@@ -322,9 +336,11 @@ void game_scenario(u16 n)
             at=RD16(beats,(u16)RD16(beats,0));
             if((at&1)||at<2+2*RD16(beats,0)||at>asset_size-q||asset_size-q-at<4){set=RT_NULL;return;}
             b=beats+at;at=(u16)(q+at+4);
-            if(b[2]||(b[3]&~7)>(PIC_COLS(RD16(prior,2))-RT_W/8)*8U||((b[3]&7)<<3)>PIC_ROWS(RD16(prior,2))-100||b[1]>NUNIT||b[1]>(asset_size-at)/8){set=RT_NULL;return;}
-            for(j=0;j<b[1];j++)if(b[4+8*j]>>4>=NUNIT){set=RT_NULL;return;}
-            at+=(u16)b[1]*8;
+            if(b[2]||(b[3]&~7)>(PIC_COLS(RD16(prior,2))-RT_W/8)*8U||
+               (u16)(((b[1]>>4)<<3|(b[3]&7))<<3)>PIC_ROWS(RD16(prior,2))-100+PIC_SKY(RD16(prior,2))||
+               BEAT_N(b)>NUNIT||BEAT_N(b)>(asset_size-at)/8){set=RT_NULL;return;}
+            for(j=0;j<BEAT_N(b);j++)if(b[4+8*j]>>4>=NUNIT){set=RT_NULL;return;}
+            at+=(u16)BEAT_N(b)*8;
             for(j=0;j<2;j++){
                 u16 start=at;
                 while(at<asset_size&&scene_assets[at]){
@@ -352,11 +368,12 @@ void game_scenario(u16 n)
         }
         if(s[0]<STEP_TITLE||s[0]>STEP_OVERLAY||RD16(s,1)>=asset_size||
            ((s[0]==STEP_STORY||s[0]==STEP_NARRATE||s[0]==STEP_OVERLAY)&&
-            (PIC_COLS(RD16(s,2))<RT_W/8||PIC_COLS(RD16(s,2))>PIC_STRIDE_MAX||(RD16(s,2)>>8)>7||
+            (PIC_COLS(RD16(s,2))<RT_W/8||PIC_COLS(RD16(s,2))>PIC_STRIDE_MAX||
              RD16(s,3)>=asset_size))){set=RT_NULL;return;}
         if(s[0]==STEP_STORY||s[0]==STEP_NARRATE||s[0]==STEP_OVERLAY){
-            u16 bytes=(u16)(PIC_COLS(RD16(s,2))*6U*PIC_ROWS(RD16(s,2)));
-            if(bytes>required)required=bytes;
+            u32 bytes=PIC_COLS(RD16(s,2))*6UL*PIC_ROWS(RD16(s,2));
+            if(bytes>0xFFF0UL){set=RT_NULL;return;}     // one malloc block, a u16 offset
+            if(bytes>required)required=(u16)bytes;
         }
     }
     {
@@ -500,9 +517,10 @@ static void overlay_wipe(u8 y0, u8 y1, s16 front)
     if (front <= 0) return;
     for (row = y0; row < y1 && row < 100; row++) {
         u8 *l = (u8 *)rt_light + (u16)row * RT_PBYTES, *d = (u8 *)rt_dark + (u16)row * RT_PBYTES;
-        u16 at = (u16)(row + st.open_vpan) * pic_stride + (st.open_pan >> 3);
+        s16 r = (s16)row + st.open_vpan;              /* < 0: the sky, blank */
+        u16 at = (u16)(r < 0 ? 0 : r) * pic_stride + (st.open_pan >> 3);
         for (k = 0; k < 20; k++) {                       /* draw_picture's row, then qshade */
-            u8 a = vbuf[at + k], b = vbuf[pic_plane + at + k];
+            u8 a = r < 0 ? 0 : vbuf[at + k], b = r < 0 ? 0 : vbuf[pic_plane + at + k];
             bl[k] = (u8)(b | ~a); bd[k] = (u8)(b | a);
         }
         for (k = 0; k < 20; k++) {
@@ -556,8 +574,12 @@ static void draw_card(void)
 
 static void draw_picture(void)
 {
-    u8 i;
-    for(i=0;i<100;i++) {
+    u8 i=0;
+    if(st.open_vpan<0){                     // the sky above the picture: blank rows
+        i=(u8)(st.open_vpan<-100?100:-st.open_vpan);
+        memset(rt_light,0,(u16)i*RT_PBYTES);memset(rt_dark,0,(u16)i*RT_PBYTES);
+    }
+    for(;i<100;i++) {
         u16 at=(u16)(i+st.open_vpan)*pic_stride+(st.open_pan>>3);
         memcpy((u8 *)rt_light+(u16)i*RT_PBYTES,vbuf+at,20);
         memcpy((u8 *)rt_dark+(u16)i*RT_PBYTES,vbuf+pic_plane+at,20);
@@ -644,7 +666,7 @@ void game_render(void)
         ZB(21);
         draw_picture();
         ZB(24); if (scene_water) water_glints(); ZE(24);
-        for (i = 0; i < b[1]; i++, a += 8) {
+        for (i = 0; i < BEAT_N(b); i++, a += 8) {
             u8 slot = a[0] >> 4;
             // a placement-extractor actor entering on this frame's beat change: not placed
             // yet (opening_positions runs before advance), so drawn from the next frame on,
@@ -653,10 +675,10 @@ void game_render(void)
             opening_actor(a[0] & 15, slot, W->feet[slot].x, W->feet[slot].y, a[1], RD16(a + 6, 0));
 #if !defined(__m68k__) && defined(TILOG_H)
             // the scene pilot's trace of the real player (studio/scenepilot_ti.py), PC only
-            tilog("act %u %u %u %d %d %u %u %u %u %u %u",(unsigned)rt_frame,(unsigned)st.open_beat,(unsigned)slot,
+            tilog("act %u %u %u %d %d %u %u %u %u %u %d",(unsigned)rt_frame,(unsigned)st.open_beat,(unsigned)slot,
                   W->feet[slot].x,W->feet[slot].y,(unsigned)a[1],(unsigned)RD16(a+6,0),
                   (unsigned)W->feet_k[slot],(unsigned)W->actor_key[slot],(unsigned)st.open_pan,
-                  (unsigned)st.open_vpan);
+                  (int)st.open_vpan);
 #endif
         }
 #if !defined(__m68k__) && defined(TILOG_H)
