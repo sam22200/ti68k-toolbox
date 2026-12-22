@@ -20,6 +20,7 @@ likeness with the SHAPE first (a colour swap costs nothing in four greys) and a 
 import json
 import os
 import re
+import sys
 import time
 from pathlib import Path
 
@@ -182,10 +183,44 @@ def _filmed_with(eid, h):
     return None
 
 
+_web = []                                              # [queue]: the web's files, written behind
+
+
+def web_later(fn):
+    """fn() in the one writer thread (the web's PNGs and GIF of a variant)."""
+    import queue
+    import threading
+    if not _web:
+        q = queue.Queue()
+
+        def work():
+            while True:
+                f = q.get()
+                try:
+                    f()
+                except Exception as x:                 # noqa: BLE001
+                    print('web: %s' % x, file=sys.stderr)
+                finally:
+                    q.task_done()
+        threading.Thread(target=work, daemon=True).start()
+        _web.append(q)
+        import atexit
+        atexit.register(web_wait)                      # a CLI run ends with its files written
+    _web[0].put(fn)
+
+
+def web_wait():
+    """Until every web file queued is written."""
+    if _web:
+        _web[0].join()
+
+
 def film_variant(eid, name, rows=None, log=print):
     """The TI side of one variant on the same battle carrier as the effect's film: its frames,
     meta.json, the console's ti.fxa and a GIF for the web. The PS1 side is the effect's own.
-    Settings already filmed (settings_hash, any variant of the effect) are served again."""
+    Settings already filmed (settings_hash, any variant of the effect) are served again. The
+    web's frames and GIF are written behind (web_later: 1.6 s of Fire 2's Ton), after the
+    console's ti.fxa is pushed."""
     import fxtiles
     import shutil
     rec = load(eid)
@@ -195,6 +230,7 @@ def film_variant(eid, name, rows=None, log=print):
     same = _filmed_with(eid, h)
     if same:
         if same != d:
+            web_wait()                                   # a variant's frames still being written
             shutil.rmtree(d, ignore_errors=True)
             shutil.copytree(same, d)
             m = json.loads((d / 'meta.json').read_text())
@@ -208,18 +244,22 @@ def film_variant(eid, name, rows=None, log=print):
     meta.pop('kept', None)
     shutil.rmtree(d, ignore_errors=True)
     (d / 'ti').mkdir(parents=True)
-    for i, im in enumerate(ti):
-        im.save(d / 'ti' / ('t%03d.png' % i))
     ticks, images = meta['ticks'], meta['images']
     meta.update(name=name, pool=v['pool'], hash=h, ti_frames=len(ti), ti_s=round(len(ti) / F.TI_FPS, 2),
                 fps_ti=round(30.0 * images / ticks, 1) if ticks else 0)
     (d / 'meta.json').write_text(json.dumps(meta, indent=1))
     if ti:
         (d / 'ti.fxa').write_bytes(fxtiles.encode([F.ti_levels(im) for im in ti], 33, at=(28, 21)))
-        big = [im.resize((im.width * 2, im.height * 2)) for im in ti]
-        for k, im in enumerate(big):
-            im.putpixel((0, 0), (k & 1, 0, 0))                   # PIL drops equal frames
-        big[0].save(d / 'ti.gif', save_all=True, append_images=big[1:], duration=33, loop=0)
+
+    def web(d=d, ti=ti):
+        for i, im in enumerate(ti):
+            im.save(d / 'ti' / ('t%03d.png' % i))
+        if ti:
+            big = [im.resize((im.width * 2, im.height * 2)) for im in ti]
+            for k, im in enumerate(big):
+                im.putpixel((0, 0), (k & 1, 0, 0))               # PIL drops equal frames
+            big[0].save(d / 'ti.gif', save_all=True, append_images=big[1:], duration=33, loop=0)
+    web_later(web)
     log('%s variante %s : %d o, %d images, %.1f fps' % (eid, name, meta['bytes'], images, meta['fps_ti']))
     return meta
 

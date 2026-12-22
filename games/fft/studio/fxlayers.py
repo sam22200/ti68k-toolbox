@@ -27,6 +27,7 @@ import hashlib
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 
@@ -241,6 +242,35 @@ def combos(keys=None, most=6, workers=3, log=print):
         n = sum(out)
         if n % 25 == 0 or n == len(jobs):
             log('%d/%d : %d filmées, %d déjà là, %d en échec' % (n, len(jobs), *out))
+    with ThreadPoolExecutor(max(1, workers)) as ex:
+        list(ex.map(one, jobs))
+    return tuple(out)
+
+
+def renders(keys=None, workers=3, log=print):
+    """The decoder's render of every filmed effect, with its own export's arguments, into
+    fxstudio.RENDERS: the console's first « Ton » on it then re-quantises (~1 s) instead of
+    drawing the effect again (~7 s, Fire 2). Resumable (a render already there is read, not
+    drawn). Returns (done, failed)."""
+    from concurrent.futures import ThreadPoolExecutor
+    import tempfile
+    import effect_review as R
+    jobs = [r for r in F.catalogue() if r['film'] and r.get('effect') is not None
+            and (not keys or r['id'] in keys) and (r.get('shipped') or {}).get('kind') != 'native']
+    out = [0, 0]
+
+    def one(r):
+        args, pool = base(r)
+        pool = json.loads(F.SHIPPED.read_text())['pools'].get(pool, pool)
+        try:
+            with tempfile.TemporaryDirectory(prefix='render-') as w:
+                R.export(r['effect'], Path(w) / 'b.bin', ['--pool', pool] + args)   # $FFT_RENDER_CACHE (fxstudio)
+            out[0] += 1
+        except (Exception, SystemExit) as e:           # noqa: BLE001
+            out[1] += 1
+            log('%s : %s' % (r['id'], str(e).strip().splitlines()[-1][:200] if str(e).strip() else type(e).__name__))
+        if sum(out) % 20 == 0 or sum(out) == len(jobs):
+            log('%d/%d rendus, %d en échec' % (sum(out), len(jobs), out[1]))
     with ThreadPoolExecutor(max(1, workers)) as ex:
         list(ex.map(one, jobs))
     return tuple(out)

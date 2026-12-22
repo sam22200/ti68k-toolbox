@@ -41,6 +41,8 @@ fft-effects asks [--all] [--done ID N]   the clients' « Rendus par Claude » wa
 fft-effects combos [ID ...] [--most 6] [--workers 3]   every layer combination filmed ahead
                                           (effects of at most 6 layers; resumable; under systemd-run
                                           MemoryMax): the console's Couches plays them at once
+fft-effects renders [ID ...] [--workers 3]   the decoder's render of every filmed effect kept
+                                          (x/studio/renders, resumable): a console Ton in ~3 s
 fft-effects claude-variants ID NAME=ARGS[@POOL] ...   Claude's answer: three exports recorded,
                                           filmed three at once (settings already filmed served
                                           again), the request closed
@@ -147,6 +149,8 @@ def main():
     s = sub.add_parser('combos')
     s.add_argument('ids', nargs='*'); s.add_argument('--most', type=int, default=6)
     s.add_argument('--workers', type=int, default=3)
+    s = sub.add_parser('renders')
+    s.add_argument('ids', nargs='*'); s.add_argument('--workers', type=int, default=3)
     s = sub.add_parser('claude-variants')
     s.add_argument('id')
     s.add_argument('sets', nargs='+', help='NAME=ARGS[@POOL], e.g. "petit=--scale 0.6@fx"')
@@ -284,6 +288,9 @@ def main():
         import fxlayers
         print('%d filmées, %d déjà là, %d en échec' % fxlayers.combos(a.ids or None, a.most, a.workers,
                                                                       log=lambda m: print(m, flush=True)))
+    elif a.cmd == 'renders':
+        import fxlayers
+        print('%d rendus, %d en échec' % fxlayers.renders(a.ids or None, a.workers, log=lambda m: print(m, flush=True)))
     elif a.cmd == 'claude-variants':
         sets = []
         for t in a.sets:
