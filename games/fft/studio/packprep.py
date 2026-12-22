@@ -8,6 +8,11 @@ approved or shipped here: Claude proposes, the user decides.
     packprep.py propose II-A [II-B ...]   # the proposals and a summary (x/studio/packprep/)
     packprep.py boards II-A               # the PS1 | TI boards
     packprep.py summary II-A              # the counts, from the records
+    FFT_STUDIO_SANDBOX=DIR packprep.py propose --api http://127.0.0.1:8091 [--ledger F] II-A
+                                          # on a Studio server's records: each map's record
+                                          # copied from the server into the sandbox, the
+                                          # proposals computed there, then posted to the server
+                                          # (open + decisions, author claude, note, confidence)
 
 A map's confidence is its weakest part's. Today's rules:
 - look: look.auto's top variants scored on all four views, on the ledger's other knobs: high
@@ -263,6 +268,33 @@ def board(m, path):
     return path
 
 
+def _call(url, path, body=None):
+    import urllib.request
+    req = urllib.request.Request(url.rstrip('/') + path, method='POST' if body is not None else 'GET',
+                                 data=None if body is None else json.dumps(body).encode(),
+                                 headers={'Content-Type': 'application/json'})
+    with urllib.request.urlopen(req, timeout=600) as r:
+        return json.loads(r.read() or b'{}')
+
+
+def fetch(url, m):
+    """Map m's record from the server (opened there first) into this process's records: the
+    sandbox only, never a live tree (the server is the records' one writer)."""
+    if not ms.SANDBOX:
+        raise SystemExit('--api needs FFT_STUDIO_SANDBOX: the proposals are computed on a copy')
+    _call(url, '/api/maps/%d/open' % m, {})
+    ms.save(_call(url, '/api/maps/%d' % m)['record'])
+
+
+def post(url, m, keys):
+    """The proposals written in the copy, posted to the server as Claude's."""
+    rec = ms.record(m)
+    for k in keys:
+        d = rec['decisions'][k]
+        _call(url, '/api/maps/%d/decisions' % m, dict(key=k, value=d['value'], author='claude', note=d.get('note', ''),
+                                                      confidence=d.get('confidence')))
+
+
 def summary(results):
     count = {lv: sum(r['confidence'] == lv for r in results) for lv in LEVELS}
     return dict(maps=len(results), confidence=count, remedies=sum(1 for r in results if r['remedy']),
@@ -271,26 +303,38 @@ def summary(results):
 
 
 def main(argv):
-    cmd, packs = argv[0], argv[1:]
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('cmd', choices=('propose', 'boards'))
+    ap.add_argument('packs', nargs='+')
+    ap.add_argument('--api', help="a Studio server's URL: its records, read and written through its API")
+    ap.add_argument('--ledger', type=Path, help='a decision ledger to read (copied into the sandbox)')
+    a = ap.parse_args(argv)
     OUT.mkdir(parents=True, exist_ok=True)
-    maps = pack_maps(packs)
-    if cmd == 'propose':
+    maps = pack_maps(a.packs)
+    if a.ledger:
+        if not ms.SANDBOX:
+            raise SystemExit('--ledger needs FFT_STUDIO_SANDBOX')
+        (Path(ms.SANDBOX) / 'ledger.jsonl').write_bytes(a.ledger.read_bytes())
+    if a.cmd == 'propose':
         census = _census()
         res = []
         for m in maps:
+            if a.api:
+                fetch(a.api, m)
             r = propose(m, census)
+            if a.api:
+                post(a.api, m, r['keys'])
             res.append(r)
             print('%03d %-26s %-6s feu %-6s %s' % (m, r['name'][:26], r['confidence'], r['light'], ' | '.join(r['reasons'])),
                   flush=True)
         s = summary(res)
-        (OUT / ('%s.json' % '+'.join(packs))).write_text(json.dumps(dict(summary=s, maps=res), indent=1,
-                                                                    ensure_ascii=False) + '\n')
+        (OUT / ('%s.json' % '+'.join(a.packs))).write_text(json.dumps(dict(summary=s, maps=res), indent=1,
+                                                                      ensure_ascii=False) + '\n')
         print(json.dumps(s, ensure_ascii=False))
-    elif cmd == 'boards':
+    else:
         for m in maps:
             print(board(m, OUT / 'boards' / ('%03d.png' % m)), flush=True)
-    else:
-        raise SystemExit(__doc__)
 
 
 if __name__ == '__main__':

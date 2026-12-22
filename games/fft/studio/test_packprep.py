@@ -2,7 +2,8 @@
 """Pack proposals (studio/packprep.py) on scratch records (make studio-test, under a second):
 a proposal carries its confidence and a decision of the user's never does; a knob agrees with
 the user's choices within TOL or when it moves their way; a map's confidence is its weakest
-part's; the summary counts what it says.
+part's; the summary counts what it says; a proposal posted to a Studio server (--api) keeps
+its confidence as far as batch approval (batch.collect).
 
 usage: test_packprep.py        (make -C games/fft studio-test)
 """
@@ -48,6 +49,36 @@ def test_confidence_on_proposals(tmp):
     assert s == dict(maps=2, confidence=dict(low=1, medium=0, high=1), remedies=1, remedy_kinds=dict(crop=1), seconds=3.5)
 
 
+def test_api_confidence():
+    """--api: packprep.post sends the confidence, the server's decisions route keeps it, and
+    batch.collect('maps') reads it (a real server on a free port, the scratch records)."""
+    import threading
+    from http.server import ThreadingHTTPServer
+    import batch
+    import server
+    m = 72
+    sent = []
+    real = pp._call
+    pp._call = lambda url, path, body=None: sent.append((path, body))
+    try:
+        pp.post('http://x', m, ['orientations'])
+    finally:
+        pp._call = real
+    assert sent == [('/api/maps/72/decisions', dict(key='orientations', value=[0, 1, 2, 3], author='claude',
+                                                     note='', confidence='medium'))], sent
+    srv = ThreadingHTTPServer(('127.0.0.1', 0), server.Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        url = 'http://127.0.0.1:%d' % srv.server_port
+        pp._call(url, '/api/maps/%d/decisions' % m, dict(key='orientations', value=[2, 3], author='claude',
+                                                          note='vues 0-1 inutiles', confidence='high'))
+    finally:
+        srv.shutdown()
+    got = [e for e in batch.collect('maps') if e.get('key') == 'orientations']
+    assert len(got) == 1 and got[0]['confidence'] == 'high' and got[0]['value'] == [2, 3], got
+    assert 'vues 0-1 inutiles' in json.dumps(got[0], ensure_ascii=False), got[0]
+
+
 def main():
     with tempfile.TemporaryDirectory() as t:
         tmp = Path(t)
@@ -59,7 +90,10 @@ def main():
         ms.water_seed = lambda m: ('none', 'scratch')     # the disc's water detection: seconds
         test_agrees()
         test_confidence_on_proposals(tmp)
-    print('packprep-test: knob agreement, weakest part, confidence on proposals only, summary hold')
+        ms.decide(72, 'orientations', [0, 1, 2, 3], 'claude', note='', confidence='medium')
+        test_api_confidence()
+    print('packprep-test: knob agreement, weakest part, confidence on proposals only, summary, '
+          'confidence through the server to batch.collect hold')
 
 
 if __name__ == '__main__':
