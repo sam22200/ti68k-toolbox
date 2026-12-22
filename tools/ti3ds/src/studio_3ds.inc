@@ -45,7 +45,7 @@
 #define ST_INFO 24                           /* lines of the map sheet */
 #define ST_SCN 48                            /* Cartes > Scènes (tds.ST_SCN) */
 #define ST_SCN_SC 6                          /* the scenes kept a map (tds.ST_SCN_SCENES) */
-typedef struct { int map, nsc; char name[44], chap[4], sc[ST_SCN_SC][32]; } StScn;
+typedef struct { int map, nsc; char name[44], chap[4], sc[ST_SCN_SC][32], rip[ST_SCN_SC][4]; } StScn;
 typedef struct { int id, rot, x, y, rn, asked; short rx[ST_REG], ry[ST_REG]; char kind[4], state[12], text[120]; } StPin;
 static int st_ask_notes, st_ask_looks;          /* asks.txt: every note / looks asked of Claude, waiting */
 typedef struct { int map; char light[8], name[44], state[16], pack[8], pics[8]; } StMap;   /* pics: L P T X R, then W O N (tds.maps_list) */
@@ -671,6 +671,7 @@ static const char *studio_load(void)
     if ((f = fopen(ROOT "/studio/scenes.txt", "r"))) {
         while (st_nscn < ST_SCN && fgets(line, sizeof line, f)) {
             char *p = line, *sc, *e;
+            int k;
             StScn *q = &st_scn[st_nscn++];
             q->map = atoi(st_field(&p));
             snprintf(q->name, sizeof q->name, "%s", st_field(&p));
@@ -678,7 +679,13 @@ static const char *studio_load(void)
             sc = st_field(&p);
             for (q->nsc = 0; *sc && q->nsc < ST_SCN_SC; sc = e ? e + 1 : sc + strlen(sc)) {
                 if ((e = strchr(sc, ';'))) *e = 0;
+                q->rip[q->nsc][0] = 0;
                 snprintf(q->sc[q->nsc++], sizeof q->sc[0], "%s", sc);
+            }
+            sc = st_field(&p);                      /* each scene's rip state: P, T, R or - */
+            for (k = 0; *sc && k < q->nsc; sc = e ? e + 1 : sc + strlen(sc), k++) {
+                if ((e = strchr(sc, ';'))) *e = 0;
+                snprintf(q->rip[k], sizeof q->rip[0], "%s", sc);
             }
         }
         fclose(f);
@@ -1085,7 +1092,38 @@ static void st_thumb(int k, int r, int x0, int y0, int cw, int ch)
 }
 
 /* the map's sheet on the top screen (Décis., Notes, Cartes): what the console only reads */
-/* Cartes > Scènes: the scene map touched, its scenes; ripped later in the Scene Studio */
+static void studio_close(void);
+
+/* Cartes > Scènes: the first scene of map row i filmed in the Scene Studio (its PS1 film on
+   the SD), -1 when none is */
+static int st_scene_filmed(int i)
+{
+    int k;
+    for (k = 0; k < st_scn[i].nsc; k++) if (strchr(st_scn[i].rip[k], 'P')) return k;
+    return -1;
+}
+
+/* the bridge to the Scene Studio (user 2026-12-21: « quand je clique sur 062 bah ça ne l'ouvre
+   pas »): a second touch on the scene map opens its first filmed scene there */
+static void st_scene_open(int i)
+{
+    char id[8];
+    int k = st_scene_filmed(i);
+    if (k < 0) {
+        st_say("Aucune scène de cette carte n'est filmée : fft-scenes record S sur le PC");
+        return;
+    }
+    snprintf(id, sizeof id, "%.*s", (int)strcspn(st_scn[i].sc[k], " "), st_scn[i].sc[k]);
+    studio_close();
+    scn_open_id(id);
+    if (panel == P_SCN) {
+        char m[80];
+        snprintf(m, sizeof m, "Studio scènes : %s, ouverte depuis la carte %03d", id, st_scn[i].map);
+        say(m);
+    }
+}
+
+/* Cartes > Scènes: the scene map touched, its scenes and how far each is ripped */
 static void st_scene_sheet(void)
 {
     char t[80];
@@ -1098,8 +1136,16 @@ static void st_scene_sheet(void)
     y += 14 * text_wrap(&font_small, 12, y, TOP_W - 24, 1, t, C_MUTED) + 5;
     snprintf(t, sizeof t, "%d scène(s) sur cette carte :", q->nsc);
     y += 14 * text_wrap(&font_small, 12, y, TOP_W - 24, 1, t, C_MUTED);
-    for (i = 0; i < q->nsc; i++) y += 14 * text_wrap(&font_small, 20, y, TOP_W - 32, 1, q->sc[i], C_TXT);
-    text_wrap(&font_small, 12, y + 8, TOP_W - 24, 3, "Pas encore rippée : le Studio scènes la rippera sur une orientation, recadrée, en mode cinématique.", C_MUTED);
+    for (i = 0; i < q->nsc; i++) {
+        const char *r = q->rip[i];
+        snprintf(t, sizeof t, "%s · %s", q->sc[i], strchr(r, 'P') && strchr(r, 'T') ? "filmée PS1 et TI"
+                 : strchr(r, 'P') ? "filmée PS1" : strchr(r, 'R') ? "fiche, pas de film" : "pas encore rippée");
+        y += 14 * text_wrap(&font_small, 20, y, TOP_W - 32, 1, t, strchr(r, 'P') ? C_TXT : C_MUTED);
+    }
+    if ((i = st_scene_filmed(st_scn_on)) >= 0) {
+        snprintf(t, sizeof t, "Touche-la encore : ouvre %.*s dans le Studio scènes.", (int)strcspn(q->sc[i], " "), q->sc[i]);
+        text_wrap(&font_small, 12, y + 8, TOP_W - 24, 3, t, C_ACCENT);
+    } else text_wrap(&font_small, 12, y + 8, TOP_W - 24, 3, "Pas encore filmée : le Studio scènes la rippera sur une orientation, recadrée, en mode cinématique (fft-scenes record S sur le PC).", C_MUTED);
 }
 
 static void st_sheet(void)
@@ -1965,7 +2011,12 @@ static void studio_touch(int x, int y, int down_edge)
         for (i = st_maps_top; i < st_list_n() && i < st_maps_top + 2 * ST_MAP_ROWS; i++) {
             int j = i - st_maps_top;
             if (!hit(x, y, 4 + (j & 1) * 158, 30 + (j >> 1) * 26, 154, 23)) continue;
-            if (st_scn_mode) { st_scn_on = i; st_dirty_top = 1; } else st_ask(st_maps[i].map);
+            if (st_scn_mode && st_scn_on == i) st_scene_open(i);   /* a second touch: the bridge */
+            else if (st_scn_mode) {
+                st_scn_on = i; st_dirty_top = 1;
+                st_say(st_scene_filmed(i) >= 0 ? "Touche-la encore pour l'ouvrir dans le Studio scènes"
+                       : "Carte de scène pas encore filmée : sa fiche est en haut");
+            } else st_ask(st_maps[i].map);
             break;
         }
         if (hit(x, y, 4, 190, 102, 24)) {             /* Envoyer: the taps queued go now, the PC takes them in 2 s */
