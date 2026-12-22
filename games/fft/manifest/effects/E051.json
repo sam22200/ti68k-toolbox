@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E051",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "pulse",
+  "element": "status",
+  "scale": "target",
+  "summary": "Des bulles translucides rouges et bleues gonflent et clignotent avec des étoiles.",
+  "family": {
+   "id": "bubble-star-pulse",
+   "head": "E050",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

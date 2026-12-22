@@ -1,0 +1,54 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E317",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "ball",
+  "motion": "expand",
+  "element": "fire",
+  "scale": "target",
+  "summary": "Un halo jaune lance des croissants, puis une boule de feu flambe et s'éparpille en étincelles.",
+  "family": {
+   "id": "small-burst-sparks",
+   "head": "E017",
+   "confidence": 0.45
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "3": {
+   "title": "Boule de feu qui flambe",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": true
+  },
+  "5": {
+   "title": "Flammèche rose puis orange",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": false
+  },
+  "6": {
+   "title": "Halo jaune puis bleu",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": true
+  },
+  "7": {
+   "title": "Croissants de feu lancés",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": true
+  },
+  "8": {
+   "title": "Étincelles jaunes",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": false
+  }
+ }
+}

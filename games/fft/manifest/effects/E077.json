@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E077",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "creature",
+  "motion": "fall",
+  "element": "healing",
+  "scale": "area",
+  "summary": "Une fée apparaît dans des anneaux de lumière puis une pluie de fées tombe sur la zone.",
+  "family": {
+   "id": "fairy-swarm-rain",
+   "head": "E077",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

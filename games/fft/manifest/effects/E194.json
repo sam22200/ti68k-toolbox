@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E194",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "none",
+  "motion": "still",
+  "element": "status",
+  "scale": "target",
+  "summary": "Rien de visible : l'action ne dessine aucun effet.",
+  "family": {
+   "id": "nothing-visible",
+   "head": "E011",
+   "confidence": 0.3
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

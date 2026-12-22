@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E178",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "glyph",
+  "motion": "implode",
+  "element": "fire",
+  "scale": "target",
+  "summary": "Un grand idéogramme rouge rétrécit puis explose en boule de feu sur la cible.",
+  "family": {
+   "id": "glyph-shrink-burst",
+   "head": "E178",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

@@ -1,0 +1,54 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E172",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "slash",
+  "motion": "sweep",
+  "element": "dark",
+  "scale": "target",
+  "summary": "Une lame blanche courbe jaillit d'une lueur rose puis se disperse en points sombres.",
+  "family": {
+   "id": "crescent-blade-slash",
+   "head": "E168",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Lame blanche courbe",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "2": {
+   "title": "Halo rose bref",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "3": {
+   "title": "Orbes roses dispersés",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "4": {
+   "title": "Orbes bleus dispersés",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "5": {
+   "title": "Éclair lumineux bref",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  }
+ }
+}

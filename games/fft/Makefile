@@ -45,6 +45,11 @@ studio-test:
 	$(PY) studio/test_scenes.py
 	$(PY) studio/test_fxstudio.py
 	$(PY) studio/test_ledger.py
+	$(PY) studio/test_packprep.py
+	$(PY) studio/test_batch.py
+	$(PY) studio/test_chantier.py
+	$(PY) studio/test_learn.py
+	$(PY) studio/test_allocator.py
 	$(PY) studio/test_items.py
 	$(PY) studio/test_hub.py
 	$(PY) studio/test_core.py
@@ -149,6 +154,14 @@ dots-asm-test:
 	cd x/rings && $(abspath $(TI))/tools/bin/ti-cc -o dotsasm ../../test_dots_asm.c
 	$(TI)/tools/bin/ti-cycles --max 6000 x/rings/dotsasm.89z | tee x/rings/dotsasm.txt
 	@awk '/^value/ {n++; if (n >= 2 && $$2 != 0) bad = 1} END {exit bad || n != 2}' x/rings/dotsasm.txt
+# forecast_rows.inc's 68000 (the prediction box and the target's reaction tag drawn each
+# frame) against its C version, on the TI binary under ti-cycles
+.PHONY: forecast-asm-test
+forecast-asm-test:
+	@mkdir -p x/rings
+	cd x/rings && $(abspath $(TI))/tools/bin/ti-cc -o fcasm ../../test_forecast_asm.c
+	$(TI)/tools/bin/ti-cycles --max 6000 x/rings/fcasm.89z | tee x/rings/fcasm.txt
+	@awk '/^value/ {n++; if (n >= 2 && $$2 != 0) bad = 1} END {exit bad || n != 2}' x/rings/fcasm.txt
 # rain.inc's 68000 drops against its C version, under ti-cycles (every frame of its clock)
 .PHONY: rain-test
 rain-test:

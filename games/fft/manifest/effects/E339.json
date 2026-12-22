@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E339",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "scatter",
+  "element": "status",
+  "scale": "target",
+  "summary": "Des traits verticaux colorés tombent, puis un amas de particules roses scintille sur la cible.",
+  "family": {
+   "id": "falling-streaks-cluster",
+   "head": "E175",
+   "confidence": 0.65
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

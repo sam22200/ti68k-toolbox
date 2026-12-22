@@ -1,0 +1,48 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E212",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "bolt",
+  "motion": "fall",
+  "element": "poison",
+  "scale": "target",
+  "summary": "Un trait vert tombe sur la cible et éclabousse en petites bulles.",
+  "family": {
+   "id": "falling-needle-splash",
+   "head": "E212",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Trait vert qui tombe",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": true
+  },
+  "1": {
+   "title": "Éclaboussure de bulles",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": true
+  },
+  "2": {
+   "title": "Quelques points, invisible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": false
+  },
+  "3": {
+   "title": "Petites bulles vertes",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": false
+  }
+ }
+}

@@ -13,6 +13,8 @@ import numpy as np
 
 os.environ['FFT_STUDIO_SANDBOX'] = tempfile.mkdtemp(prefix='scenes-test-')
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import testkit             # noqa: E402
+testkit.seed(os.environ['FFT_STUDIO_SANDBOX'], 'maps', 'ledger')   # the pinned records, never the live ones
 import scenestudio as sc   # noqa: E402
 import extract        # noqa: E402
 
@@ -175,6 +177,7 @@ except ValueError:
 # the committed record from-iso builds the chapel from (opening_assets.py): the shipped
 # view, trim and window, a proposal not in force
 import scene_picture  # noqa: E402
+scene_picture.RECORDS = testkit.seed(tempfile.mkdtemp(prefix='scenes-pin-'), 'scenes') / 'scenes'   # pinned, not live
 assert scene_picture.decisions('001') == (62, 2, dict(view=2, walls=2, hmax=9), dict(x=-24, y=48, w=224))
 assert scene_picture.in_force(dict(state='proposed', value=1, previous=dict(value=2))) == 2
 # the gates before a scene rip: the view approved (not a default), each person's look and
@@ -436,4 +439,14 @@ try:
     assert scenecam.words(scenecam.summary(pts[:1])) == 'Caméra : fixe'
 finally:
     scenecam.sc, scenecam._scripts = real_scene, real_scripts
-print('scenes: records, decisions, notes, timeline, trim, rip, gates and 3DS client, camera, outline: OK')
+# the scene pilot: the script camera's yaw -> the TI view (the chapel: yaw 3584, view 2;
+# 00d: yaw 4608, view 1, its curtains left and stained glass right as on the PS1), and the
+# shipped chapel's mirroring rule (opening_assets.dialogue)
+import scenepilot
+assert [scenepilot.ps1_rot(y) for y in (3584, 4608, 512, 1536, 2560)] == [2, 1, 1, 0, 3]
+assert [scenepilot.mirror(2, f) for f in (0, 1024, 2048, 3072)] == [True, False, False, True]
+import scenepilot_ti
+assert scenepilot_ti.pages('a b c', None) == ['a b c']
+assert all(len(x) <= 3 * scenepilot.CHARS for x in scenepilot_ti.pages(' '.join(['word'] * 60), 3))
+assert scenepilot_ti.ascii_text('Father\u2026') == 'Father...'
+print('scenes: records, decisions, notes, timeline, trim, rip, gates and 3DS client, camera, outline, pilot: OK')

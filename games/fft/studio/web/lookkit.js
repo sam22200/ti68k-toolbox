@@ -26,6 +26,10 @@ export async function parse(buf, inflate) {
   const zlen = dv.getUint32(52, true);
   const nmat = k.version >= 2 ? dv.getUint16(56, true) : 0, start = k.version >= 2 ? 60 : 56;
   const nel = k.version >= 4 ? dv.getUint16(58, true) : 0;
+  // after the stream, outside it: the thresholds without the underside (the look's
+  // `thresholds` knob 1, look.kit_bytes 2026-12-22); absent from an older kit
+  k.qtop = buf.byteLength >= start + zlen + 24
+    ? [0, 8, 16].map(d => dv.getFloat64(start + zlen + d, true)) : null;
   const body = await inflate(new Uint8Array(buf, start, zlen));
   const b = body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength);
   const n = k.W * k.H;
@@ -99,7 +103,7 @@ const quant = (s, q0, q1, q2) => s > q2 ? 0 : s > q1 ? 1 : s > q0 ? 2 : 3;
 // window's greys 0..3 (rows x W), or null when the kit cannot compute it (other percentiles)
 export function render(k, look) {
   const W = k.W, top = k.top, rows = k.rows;
-  const p = {contrast: 0.65, brightness: 0, shadow: 0, colour: 0, matter: 0, crisp: 0, light: 0, relight: 0.5, relight_view: -1, under: 3, seams: 3, features: 0, elements: {}, volumes: 2, fold: 3, style: 'c2', offsets: {}, rim: null, outline: null, ...look};
+  const p = {contrast: 0.65, brightness: 0, shadow: 0, colour: 0, matter: 0, crisp: 0, light: 0, relight: 0.5, relight_view: -1, under: 3, thresholds: 0, seams: 3, features: 0, elements: {}, volumes: 2, fold: 3, style: 'c2', offsets: {}, rim: null, outline: null, ...look};
   const vo = (look.views || {})[String(k.rot)];   // this view's own lighting (look.render, user 2026-12-11)
   if (vo) Object.assign(p, {relight: vo.relight, relight_view: vo.relight_view});
   if (p.percentiles && String(p.percentiles.map(Number)) !== '25,55,82') return null;
@@ -120,7 +124,8 @@ export function render(k, look) {
     }
     return out;
   }
-  const [q0, q1, q2] = k.q, n = W * k.H;
+  if (Number(p.thresholds) && !k.qtop) return null;   // an older kit: the PC draws it
+  const [q0, q1, q2] = Number(p.thresholds) ? k.qtop : k.q, n = W * k.H;
   const c = Number(p.contrast), br = Number(p.brightness), col = Number(p.colour), sh = Number(p.shadow), mt = Number(p.matter);
   const cr = Number(p.crisp), li = Number(p.light), seams = Number(p.seams);   // 1 everywhere, 2 on the water, 3 and half the others
   // each element's treatment (look.treatments): its own, else its kind's, else the features knob's

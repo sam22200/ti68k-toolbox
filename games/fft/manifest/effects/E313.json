@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E313",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "aura",
+  "motion": "pulse",
+  "element": "status",
+  "scale": "target",
+  "summary": "Une aura bleue gonfle autour de la cible, flamboie puis se résorbe.",
+  "family": {
+   "id": "swelling-glow-aura",
+   "head": "E313",
+   "confidence": 0.7
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

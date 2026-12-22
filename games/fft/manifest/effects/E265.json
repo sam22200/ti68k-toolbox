@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E265",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "ring",
+  "motion": "expand",
+  "element": "healing",
+  "scale": "target",
+  "summary": "Des points convergent en lueur puis des anneaux s'élargissent autour de la cible.",
+  "family": {
+   "id": "overlapping-ring-cluster",
+   "head": "E061",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E240",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "ring",
+  "motion": "pulse",
+  "element": "status",
+  "scale": "screen",
+  "summary": "Des anneaux violets concentriques envahissent l'écran, une lueur descend, puis des bulles flottent.",
+  "family": {
+   "id": "fullscreen-ring-vortex",
+   "head": "E240",
+   "confidence": 0.55
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

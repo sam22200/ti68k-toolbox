@@ -10,5 +10,52 @@
   "share_with": "E359"
  },
  "variants": {},
- "notes": []
+ "notes": [],
+ "ai": {
+  "shape": "cloud",
+  "motion": "sweep",
+  "element": "fire",
+  "scale": "target",
+  "summary": "Un nuage de feu jaillit sur le côté, s'étale et se consume en fumée rougeoyante.",
+  "family": {
+   "id": "side-blown-cloud",
+   "head": "E389",
+   "confidence": 0.95
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Grand nuage de feu",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "1": {
+   "title": "Fumée rougeoyante",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "2": {
+   "title": "Petit jet de flamme",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "3": {
+   "title": "Fumée magenta",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "4": {
+   "title": "Boules de feu ponctuelles",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  }
+ }
 }

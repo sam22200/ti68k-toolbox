@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E392",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "cloud",
+  "motion": "travel",
+  "element": "status",
+  "scale": "target",
+  "summary": "Un gros nuage blanc ourlé de violet est soufflé en diagonale sur la cible.",
+  "family": {
+   "id": "side-blown-cloud",
+   "head": "E389",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

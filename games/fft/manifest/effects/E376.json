@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E376",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "flash",
+  "motion": "pulse",
+  "element": "physical",
+  "scale": "target",
+  "summary": "Un éclat étoilé cyan frappe la cible puis une bave verte coule et s'efface.",
+  "family": {
+   "id": "impact-star-sparks",
+   "head": "E341",
+   "confidence": 0.65
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

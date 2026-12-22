@@ -1,0 +1,114 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E027",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "shards",
+  "motion": "fall",
+  "element": "ice",
+  "scale": "screen",
+  "summary": "Des cristaux de glace tombent du ciel et éclatent en bulles bleues sur la zone.",
+  "family": {
+   "id": "ice-crystal-shatter",
+   "head": "E025",
+   "confidence": 0.7
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Grand cristal qui tombe",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "1": {
+   "title": "Éclats minuscules",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "2": {
+   "title": "Petits éclats de glace",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "3": {
+   "title": "Presque invisible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "4": {
+   "title": "Rien de visible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "5": {
+   "title": "Cristal brisé au sol",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "6": {
+   "title": "Cristal qui chute et casse",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "7": {
+   "title": "Éclats de glace épars",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "8": {
+   "title": "Quelques éclats fins",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "9": {
+   "title": "Gerbe d'éclats de glace",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "10": {
+   "title": "Petits éclats retombants",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "11": {
+   "title": "Pluie de bulles lumineuses",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "12": {
+   "title": "Bulles bleues au sol",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "13": {
+   "title": "Bulle bleue au sol",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "14": {
+   "title": "Deux points bleus",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  }
+ }
+}

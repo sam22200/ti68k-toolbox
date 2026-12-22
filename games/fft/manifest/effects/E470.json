@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E470",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "burst",
+  "motion": "implode",
+  "element": "status",
+  "scale": "screen",
+  "summary": "Des sphères bleues convergent, de longs rayons fins se croisent puis des étincelles se dispersent.",
+  "family": {
+   "id": "radiating-ray-burst",
+   "head": "E471",
+   "confidence": 0.75
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

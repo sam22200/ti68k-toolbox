@@ -48,6 +48,16 @@ LAN, `studio/hub.py`) serves the four Studios under `/maps/`, `/sprites/`, `/sce
 (`studio/items.py`: `map:091`, `pose:ramza/32`, `scene:001`…) with its page, and the scene
 preconditions and the map sheet link across Studios.
 
+**Rip-tooling review P1 (2026-12-22, `studio/STUDIO_CORE.md` P1-M1 to P1-M4).** The hub's front
+page `/` is the chapter's worksite (`studio/chantier.py`): each Chapter I scene and battle with
+what it still needs (map, view, looks, portraits, poses; combat effects frozen), the queue
+sorted by what unblocks the most, its head also first in the 3DS « À faire ». Sure proposals
+from any Studio go to the user as one batch (`studio/batch.py`, `/batch/`): a seeded random
+sample to validate first, then one gesture for the block, doubts one by one; each verdict
+goes through the Studio's own decision functions and the ledger. The ledger predicts persons'
+looks and scenes' crops too (P1-M2, `studio/DECISION_LEDGER.md` § 6). `/budget/` ranks pack
+I's scene-only poses by value per byte for the user's cut line (P1-M4, about 3/4 cut).
+
 **The map Studio (P2, v1 + later lots up to 2026-12-15).** One server
 (`fft-studio serve`, port 8091 under `/maps/`, LAN), three interchangeable clients: the web page (Preact,
 three themes), the 3DS Studios > Cartes (`tools/ti3ds/src/studio_3ds.inc`, `studio_fx.inc`),
@@ -58,6 +68,19 @@ and the CLI `tools/bin/fft-studio` for Claude. All share `studio/mapstudio.py`, 
   disc, `notes.json` written by Claude, `progress.json` = todo / wip / ripped / approved /
   shipped), traffic light per map (red = does not fit, orange = fits with a risk or
   concession, green).
+- Pack proposals (`studio/packprep.py`, P3 "cartes par lot", 2026-12-22): per combat map
+  of a pack, the look (`look.calibrate`: the user's recipe fitted to the greys of their
+  approved looks, thresholds with or without the underside, whichever fits, a lighting
+  per view for one tone;
+  the ledger's taste for the knobs outside its search; skill `fft-studio`
+  `references/look-knobs.md`), the depth remedy in the extraction
+  order, the kept views and the ledger's effects, each PROPOSED with a `confidence`
+  (high / medium / low) and its reason, which batch approval (`batch.py`) collects;
+  `boards` draws each map's PS1 | TI views. A view with under 30 % of middle greys on
+  its terrain is pale (every view of the approved maps keeps 31 % or more). On the live
+  Studio: `FFT_STUDIO_SANDBOX=DIR packprep.py propose --api http://127.0.0.1:8091 II-A`
+  copies each map's record from the server, computes there and posts the proposals back
+  (`POST /api/maps/N/decisions` keeps `confidence`): the server stays the one writer.
 - The TI look as decisions (`studio/look.py`): style, contrast, brightness, per-material
   offsets, colour, matter, under, relight / master view / per-view lighting, crisp,
   seams, features and elements, volumes and fold, outline, rim. Computed identically by
@@ -146,6 +169,7 @@ STUDIO_PLAN section 9. Pack boundaries: eight main packs (decided 2026-11-24).
 | Livrer on 077 (Lenalia), then unship | 83 s, chapter +45.7 KB, 12 units, ~23 fps; unship restored spec and golden exactly | 2026-12-11 |
 | `catalog --build` / `--thumbs` | 2 s / ~40 s, 3.7 MB (local) | 2026-12-09 |
 | `lightings` / auto `look.grid` | ~13 s cold / 81 variants in 0.8 s warm | 2026-12-10 |
+| `lightings` ranked by the fit to the user's greys (21 candidates) | 41 s cold / 3.4 s warm, Orbonne, load ~120 | 2026-12-22 |
 | scene script share of a scene frame | ~2 % (update 4,300-5,000 cycles, render 196k-240k) | SCENE_FORMAT_AUDIT, 2026-12-04 |
 
 More per-feature numbers (look knobs, effects prices, payloads): the skill's references and
@@ -156,6 +180,7 @@ STUDIO_PLAN P2.
 ```sh
 make -C games/fft from-iso        # the whole loop from the disc, ends on golden.py check (~10 min)
 make -C games/fft studio-test     # record rules, precedence, undo, 3DS bridge (<1 s; in campaign test)
+                                  # on pinned records (studio/testkit.py), never the live ones
 make -C games/fft studio-check    # coverage, banks = golden, records = extract.py (~20 s cold)
 make -C games/fft lookkit-test    # web + 3DS look = PC look, pixel for pixel (~7-8 s warm)
 make -C games/fft/campaign effects-check   # every effect bank re-exported from the ISO

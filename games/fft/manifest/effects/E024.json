@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E024",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "shards",
+  "motion": "still",
+  "element": "ice",
+  "scale": "target",
+  "summary": "Un cristal de glace se forme sur la cible, se fend puis éclate en éclats.",
+  "family": {
+   "id": "ice-crystal-shatter",
+   "head": "E025",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

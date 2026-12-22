@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E007",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "pillar",
+  "motion": "fall",
+  "element": "holy",
+  "scale": "target",
+  "summary": "Des rayons de lumière verticaux encadrent un éclat qui descend et s'épanouit en lueur au sol.",
+  "family": {
+   "id": "falling-spark-rays",
+   "head": "E005",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

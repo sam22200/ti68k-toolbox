@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E357",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "flash",
+  "motion": "fall",
+  "element": "physical",
+  "scale": "target",
+  "summary": "Un éclat rouge étoilé, puis une goutte verte enflammée tombe sur la cible et s'éteint.",
+  "family": {
+   "id": "impact-star-sparks",
+   "head": "E341",
+   "confidence": 0.55
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E013",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "object",
+  "motion": "implode",
+  "element": "status",
+  "scale": "target",
+  "summary": "Des étincelles tournoient puis se condensent en un cube translucide qui s'efface.",
+  "family": {
+   "id": "crystal-cube-form",
+   "head": "E013",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

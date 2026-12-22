@@ -1,0 +1,90 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E164",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "pillar",
+  "motion": "rise",
+  "element": "holy",
+  "scale": "target",
+  "summary": "Une flèche de flamme bleue se dresse sur la cible puis laisse des orbes rouges empilés.",
+  "family": {
+   "id": "rising-spire",
+   "head": "E163",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Flèche de flamme bleue",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "1": {
+   "title": "Orbes rouges empilés",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "2": {
+   "title": "Petite lueur qui monte",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "3": {
+   "title": "Petite lueur qui monte",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "5": {
+   "title": "Boule lumineuse brève",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "6": {
+   "title": "Boule lumineuse brève",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "7": {
+   "title": "Boule lumineuse brève",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "8": {
+   "title": "Flammes bleues au sol",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "9": {
+   "title": "Traînée bleue verticale",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "10": {
+   "title": "Points scintillants, faibles",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "11": {
+   "title": "Orbes rouges, second jet",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  }
+ }
+}

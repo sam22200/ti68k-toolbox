@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E330",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "cloud",
+  "motion": "sweep",
+  "element": "fire",
+  "scale": "area",
+  "summary": "Un nuage de flammes orangées s'étale en biais et se divise en bouffées.",
+  "family": {
+   "id": "diagonal-flame-sweep",
+   "head": "E330",
+   "confidence": 0.65
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

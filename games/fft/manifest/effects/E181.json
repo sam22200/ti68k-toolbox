@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E181",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "glyph",
+  "motion": "rise",
+  "element": "holy",
+  "scale": "target",
+  "summary": "Un symbole lumineux rétrécit puis une flamme magenta monte en fuseau.",
+  "family": {
+   "id": "glyph-flame-spike",
+   "head": "E179",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

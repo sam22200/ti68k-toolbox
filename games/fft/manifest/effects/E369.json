@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E369",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "orbit",
+  "element": "healing",
+  "scale": "target",
+  "summary": "Des orbes bleus flottent autour de la cible puis une masse verte scintillante monte.",
+  "family": {
+   "id": "spirit-swirl-cloud",
+   "head": "E369",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

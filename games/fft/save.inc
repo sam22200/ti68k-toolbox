@@ -321,6 +321,7 @@ static void saved_unit_load(u8 i,const SaveUnit *s,u8 slot)
     }
     u->defend = (u16)(s->support[0] << 8 | s->support[1]) == CD(DEFEND_ID);
     st.reaction[i]=(u16)(s->reaction[0]<<8|s->reaction[1]);
+    if(!st.reaction[i])st.reaction[i]=cj_innate_reaction(common,u->job); // a monster's Counter
     st.support[i]=(u16)(s->support[0]<<8|s->support[1]);
     unit_status_seed(u,0); u->kos = 0; u->gexp = u->gjp = 0; u->dc = 3; u->ct = 0;
     u->war_trophy=u->money_modifier=0;

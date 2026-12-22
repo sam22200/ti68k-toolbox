@@ -778,6 +778,31 @@ PORTRAIT_KNOBS = [
 PORTRAIT = dict(plight=0, pcontrast=0, pskin=0)
 
 
+
+def reject_look(key, note=None):
+    """The user turns down Claude's look proposal (the batch's reject): the one waiting apart
+    (`look_claude`) goes, or a proposed look in force goes back to the shipped one."""
+    key = person(key)['key']
+    with _lock:
+        rec = record(key)
+        cur = rec.get('look_claude') or rec.get('look')
+        if 'look_claude' in rec:
+            del rec['look_claude']
+        elif (rec.get('look') or {}).get('state') == 'proposed':
+            before = core.parts(rec, UNDO_ROOTS)
+            del rec['look']
+            core.push_change(rec, before, UNDO_ROOTS, 'look rejected')
+        else:
+            raise ValueError('%s: no look proposal to turn down' % key)
+        save(key, rec)
+    event('look-rejected', person=key)
+    import ledger as lg
+    lg.safe(lg.write, 'sprites', key, 'look', 'reject', None,
+            offered=[dict(value=(cur or {}).get('value'), source='proposal', author=(cur or {}).get('by'))],
+            rejected=[0], words=note)
+    return look_of(key)
+
+
 def portrait_norm(look):
     out = dict(PORTRAIT)
     for k in PORTRAIT_KNOBS:
@@ -1191,12 +1216,15 @@ def save(key, rec):
     core.write_json(path(key), rec)       # whole or not at all
 
 
-def _verdict(value, by, note=None, substitute=None):
-    return dict(value=value, state='approved' if by == 'user' else 'proposed', by=by, at=now(),
-                note=note, substitute=substitute)
+def _verdict(value, by, note=None, substitute=None, confidence=None):
+    v = dict(value=value, state='approved' if by == 'user' else 'proposed', by=by, at=now(),
+             note=note, substitute=substitute)
+    if confidence and by != 'user':                 # posebudget: haute, moyenne or basse (P2)
+        v['confidence'] = confidence
+    return v
 
 
-def decide(key, pid, verdict, by='claude', note=None, substitute=None, costume=False):
+def decide(key, pid, verdict, by='claude', note=None, substitute=None, costume=False, confidence=None):
     """A pose's (or a costume sheet's) verdict: Claude's is proposed, the user's approved.
     Claude never overrides a verdict the user approved."""
     if verdict not in VERDICTS + (None,):
@@ -1212,7 +1240,7 @@ def decide(key, pid, verdict, by='claude', note=None, substitute=None, costume=F
         if verdict is None:
             slot.pop('verdict', None)
         else:
-            slot['verdict'] = _verdict(verdict, by, note, substitute)
+            slot['verdict'] = _verdict(verdict, by, note, substitute, confidence)
         core.push_change(rec, before, UNDO_ROOTS, 'verdict %s' % pid)
         save(key, rec)
     event('verdict', person=key, pose=str(pid), costume=costume, value=verdict, by=by,
@@ -1648,20 +1676,20 @@ def catalogue():
 
 
 def _middles(ch, taken):
-    """S17 (user 2026-12-21: « les plus importantes sont celles du début et de la fin »): in a
-    battle animation the first and last poses and the longest held one carry it (an evenly
-    paced one, a turn or a cycle, needs them all); a pose that
-    is none of these in every battle animation showing it is proposed dropped, with the key
-    pose before it in its first animation (else after) as substitute. Scenes keep theirs."""
+    """S17 + P2 (user 2026-12-21: « les plus importantes sont celles du début et de la fin »;
+    2026-12-22: « une image sur deux pour le reste », everywhere): a battle animation ships the
+    frames of posebudget.frame_rule (first, last, held, one in two of the others); a pose no
+    battle animation showing it keeps is proposed dropped, the kept frame before it in its
+    first animation as substitute. Scene gestures: posebudget's chapter budget. Returns
+    (pose, 'dropped', note, substitute, confidence)."""
+    import posebudget
     seqs = []
     for a in ch['anims']:
-        st = [s['pose'] for s in (a['facings'][0]['steps'] if a['facings'] else ()) if s.get('pose')]
-        w = [s['wait'] for s in (a['facings'][0]['steps'] if a['facings'] else ()) if s.get('pose')]
+        st = [s for s in (a['facings'][0]['steps'] if a['facings'] else ()) if s.get('pose')]
         if a.get('alias') is None and a['actions'] and st:
-            # an even pace (a turn, a cycle: Treasure's eight facings) needs every image
-            ks = set(st) if len(set(w)) == 1 else {st[0], st[-1], st[w.index(max(w))]}
-            seqs.append((a['key'], st, ks))
-    key_ = set().union(*(k for _, _, k in seqs)) if seqs else set()
+            seq, w = [s['pose'] for s in st], [s['wait'] for s in st]
+            seqs.append((a['key'], seq, w) + posebudget.frame_rule(seq, w))
+    key_ = set().union(*(set(k) for *_, k, _ in seqs)) if seqs else set()
     byp = {q['pose']: q for q in ch['poses']}
     out = []
     for q in ch['poses']:
@@ -1669,15 +1697,15 @@ def _middles(ch, taken):
         if p in key_ or p in taken or q['native30'] or q['bytes'] is None or \
                 (q['verdict'] and q['verdict']['state'] == 'approved'):
             continue
-        a = next(((k, st, ks) for k, st, ks in seqs if p in st), None)
-        if a is None:
+        a = next(((k, w, sub) for k, seq, w, _, sub in seqs if p in sub), None)
+        if a is None or a[2][p] not in byp:
             continue
-        k, st, ks = a
-        i = st.index(p)
-        sub = next((x for x in reversed(st[:i]) if x in ks), None) or next((x for x in st[i:] if x in ks), None)
-        if sub and sub in byp:
-            out.append((p, 'dropped', 'image du milieu de l\'animation %s : %s la remplace (début, fin et pose '
-                        'tenue gardées)' % (k, sub), sub))
+        k, w, sub = a
+        cycle = posebudget.even(w)
+        out.append((p, 'dropped', 'image du milieu de l\'animation %s : %s la remplace (début, fin, pose tenue et '
+                    'une image sur deux gardés)%s' % (k, sub[p], ' ; rythme régulier (cycle ou tour) : une image '
+                                                     'sur deux le rend saccadé' if cycle else ''),
+                    sub[p], 'moyenne' if cycle else 'haute'))
     return out
 
 
@@ -1696,15 +1724,15 @@ def propose(key, threshold=8):
             continue
         r = rep.get(q['pose'])
         if q['native30']:
-            done.append((q['pose'], 'kept', 'profil livré native30', None))
+            done.append((q['pose'], 'kept', 'profil livré native30', None, 'haute'))
         elif q['bytes'] is None:
-            done.append((q['pose'], 'dropped', q['warn'], None))
+            done.append((q['pose'], 'dropped', q['warn'], None, 'haute'))
         elif r and r != q['pose']:
             done.append((q['pose'], 'dropped', 'indiscernable de %s sur TI (≤ %d px, miroir compris) : réutiliser %s'
-                         % (r, threshold, r), r))
+                         % (r, threshold, r), r, 'haute'))
     done += _middles(ch, {d[0] for d in done})
-    for pid, v, note, sub in done:
-        decide(k, pid, v, by='claude', note=note, substitute=sub)
+    for pid, v, note, sub, conf in done:
+        decide(k, pid, v, by='claude', note=note, substitute=sub, confidence=conf)
     for c in ch['costumes']:
         if not (c['verdict'] and c['verdict']['state'] == 'approved'):
             decide(k, c['sheet']['id'], 'dropped', by='claude', costume=True,

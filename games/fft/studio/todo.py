@@ -1,6 +1,7 @@
 """The user's turn across the Studios (STUDIO_CORE.md, S5d): the notes Claude answered and
 the decisions Claude proposed, one row per map, person or scene, for the console hub's
-« À faire » (studio/hub/todo.txt, pushed by the 3DS loop, sync3ds.py).
+« À faire » (studio/hub/todo.txt, pushed by the 3DS loop, sync3ds.py). Since P1-M3 the
+head of Chapter I's worksite (chantier.py) comes first.
 
     STUDIO \t KEY \t LABEL        maps 091 / sprites ramza / scenes 003, newest first
 
@@ -62,7 +63,20 @@ def rows(root=FFT):
     return sorted(out, key=lambda r: r['at'], reverse=True)
 
 
-def text(root=FFT):
-    """todo.txt: tabs and newlines out of the labels, UTF-8."""
+def worksite_rows(limit=6):
+    """The head of Chapter I's worksite queue (chantier.py, P1-M3): what unblocks the most
+    scenes and battles first. A failure there never stops the list."""
+    try:
+        import chantier
+        return chantier.todo_rows(1, limit)
+    except Exception as e:                       # noqa: BLE001 -- the Studios' rows still go
+        print('todo: chantier: %s: %s' % (type(e).__name__, e))
+        return []
+
+
+def text(root=FFT, worksite=None):
+    """todo.txt: the worksite's head first (the real records only), then the user's turn in
+    every Studio; tabs and newlines out of the labels, UTF-8."""
+    head = worksite_rows() if (root == FFT if worksite is None else worksite) else []
     return ''.join('%s\t%s\t%s\n' % (r['studio'], r['key'], ' '.join(r['label'].split()))
-                   for r in rows(root)).encode()
+                   for r in head + rows(root)).encode()

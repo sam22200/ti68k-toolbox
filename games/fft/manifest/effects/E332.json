@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E332",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "ring",
+  "motion": "expand",
+  "element": "physical",
+  "scale": "target",
+  "summary": "Un éclat rose puis deux anneaux verts apparaissent, des traits jaunes montent ensuite.",
+  "family": {
+   "id": "overlapping-ring-cluster",
+   "head": "E061",
+   "confidence": 0.45
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

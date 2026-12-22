@@ -1,0 +1,495 @@
+{
+ "schema": "FFT_STUDIO_MAP_1",
+ "map": 40,
+ "name": "Slums in Goug",
+ "role": "battle (scénario 0A6, ENTD 19B)",
+ "decisions": {
+  "underside": {
+   "value": "keep",
+   "note": "underside_census.py: worst view with the skirt under the cap",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "crop": {
+   "value": null,
+   "note": "extract.MAP_CROP (rows, offset below the first lit row)",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "props_dropped": {
+   "value": [],
+   "note": "extract.PROPS_DROPPED",
+   "state": "approved",
+   "author": "extract.py",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "orientations": {
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "state": "approved",
+   "author": "claude",
+   "at": "2026-12-22T10:51:53-06:00",
+   "note": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien »)",
+   "previous": {
+    "value": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "state": "approved",
+    "author": "extract.py",
+    "at": "2026-11-26",
+    "note": "all four views ship"
+   },
+   "confidence": "high",
+   "applied": false,
+   "built": false
+  },
+  "water": {
+   "value": "none",
+   "note": "no wet tile on the disc",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "water_tone": {
+   "value": "light",
+   "note": "one flat grey: the water shows only its effects, no PS1 texture or scales under them (user 2026-12-18)",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "look": {
+   "value": {
+    "contrast": 1.15,
+    "brightness": -0.5,
+    "views": {
+     "0": {
+      "relight": 0.5,
+      "relight_view": 1
+     },
+     "1": {
+      "relight": 0.25,
+      "relight_view": 3
+     },
+     "2": {
+      "relight": 1.0,
+      "relight_view": 3
+     },
+     "3": {
+      "relight": 0.25,
+      "relight_view": 1
+     }
+    }
+   },
+   "state": "approved",
+   "author": "claude",
+   "at": "2026-12-22T10:51:53-06:00",
+   "note": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis pleins, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 23/27/23/27 (noir/gris foncé/gris clair/blanc), ton 1.47 (cible 1.45), écart de ton entre vues 0.26 (ce matin 0.43) ; distance à ta cible 0.20. ",
+   "previous": {
+    "value": {},
+    "state": "approved",
+    "author": "C2 (2026-11-23)",
+    "at": "2026-11-26",
+    "note": "C2, approved 2026-11-23: Gariland's recipe (studio/look.py)"
+   },
+   "confidence": "medium",
+   "applied": false,
+   "built": false
+  },
+  "weather": {
+   "value": "rain",
+   "note": "ATTACK.OUT byte 3 of its first battle, snow by its GNS SET_SNOW (weather.md)",
+   "state": "approved",
+   "author": "disc",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "night": {
+   "value": true,
+   "note": "ATTACK.OUT byte 4 of its first battle",
+   "state": "approved",
+   "author": "disc",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "indoor": {
+   "value": false,
+   "note": "guessed from its name (effects.INDOOR)",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "fx_water": {
+   "value": [],
+   "note": "no effect: the Eau menu (studio/effects.py)",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "fx_weather": {
+   "value": [
+    {
+     "id": "77",
+     "zone": "all"
+    }
+   ],
+   "note": "the forced weather's own coded effect (FORCED_FX)",
+   "state": "approved",
+   "author": "disc",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "fx_base": {
+   "value": true,
+   "note": "the map's glints (fft.c draw_glints) when no water layer replaces them",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  }
+ },
+ "annotations": [],
+ "units": [
+  {
+   "name": "Mustadio",
+   "gfx": 2,
+   "x": 0,
+   "z": 0,
+   "face": 0,
+   "team": 0,
+   "sheet": "GARU",
+   "shp": "TYPE1",
+   "pal": 0
+  },
+  {
+   "name": "Rudvich",
+   "gfx": 2,
+   "x": 1,
+   "z": 0,
+   "face": 0,
+   "team": 1,
+   "sheet": "RUDO",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Thief",
+   "gfx": 2,
+   "x": 2,
+   "z": 0,
+   "face": 0,
+   "team": 1,
+   "sheet": "THIEF_M",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Thief",
+   "gfx": 2,
+   "x": 3,
+   "z": 0,
+   "face": 0,
+   "team": 1,
+   "sheet": "THIEF_M",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Thief",
+   "gfx": 2,
+   "x": 4,
+   "z": 0,
+   "face": 0,
+   "team": 0,
+   "sheet": "THIEF_M",
+   "shp": "TYPE1",
+   "pal": 0
+  },
+  {
+   "name": "Archer",
+   "gfx": 2,
+   "x": 5,
+   "z": 0,
+   "face": 0,
+   "team": 1,
+   "sheet": "YUMI_W",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Archer",
+   "gfx": 2,
+   "x": 6,
+   "z": 0,
+   "face": 0,
+   "team": 1,
+   "sheet": "YUMI_W",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Summoner",
+   "gfx": 2,
+   "x": 7,
+   "z": 0,
+   "face": 0,
+   "team": 1,
+   "sheet": "SYOU_M",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Summoner",
+   "gfx": 2,
+   "x": 9,
+   "z": 0,
+   "face": 0,
+   "team": 1,
+   "sheet": "SYOU_M",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Thief",
+   "gfx": 2,
+   "x": 8,
+   "z": 0,
+   "face": 0,
+   "team": 1,
+   "sheet": "THIEF_M",
+   "shp": "TYPE1",
+   "pal": 3
+  },
+  {
+   "name": "Thief",
+   "gfx": 2,
+   "x": 0,
+   "z": 1,
+   "face": 0,
+   "team": 1,
+   "sheet": "THIEF_M",
+   "shp": "TYPE1",
+   "pal": 3
+  }
+ ],
+ "created": "2026-12-22T08:38:46-06:00",
+ "undo": [
+  {
+   "key": "look",
+   "before": {
+    "value": {},
+    "state": "approved",
+    "author": "C2 (2026-11-23)",
+    "at": "2026-11-26",
+    "note": "C2, approved 2026-11-23: Gariland's recipe (studio/look.py)"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "relight": 1.0,
+     "relight_view": 1,
+     "views": {
+      "3": {
+       "relight": 1.0,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-22T08:40:19-06:00",
+    "note": "Look auto : contrast 0.85, brightness -1.0 ; note moyenne des 4 vues 4.638 (rang 3 de la vue 0 sur 81) ; C2 par défaut 4.411 en vue 0 ; éclairage de la vue 1 100 % ; vue 3 : de la vue 0 100 %, murs noirs 42/45.6/63.8/53.7 % ; gris moyens sur le terrain 32 %/35 %/32 %/35 % ; équilibre 0.93/0.95/0.92/0.92. Hésite : relight contre tes choix (relight médiane 0.5, 2 vers le haut / 1 vers le bas)."
+   }
+  },
+  {
+   "key": "orientations",
+   "before": {
+    "value": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "state": "approved",
+    "author": "extract.py",
+    "at": "2026-11-26",
+    "note": "all four views ship"
+   },
+   "after": {
+    "value": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-22T08:40:19-06:00",
+    "note": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien »)"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.85,
+     "brightness": -1.0,
+     "relight": 1.0,
+     "relight_view": 1,
+     "views": {
+      "3": {
+       "relight": 1.0,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-22T08:40:19-06:00",
+    "note": "Look auto : contrast 0.85, brightness -1.0 ; note moyenne des 4 vues 4.638 (rang 3 de la vue 0 sur 81) ; C2 par défaut 4.411 en vue 0 ; éclairage de la vue 1 100 % ; vue 3 : de la vue 0 100 %, murs noirs 42/45.6/63.8/53.7 % ; gris moyens sur le terrain 32 %/35 %/32 %/35 % ; équilibre 0.93/0.95/0.92/0.92. Hésite : relight contre tes choix (relight médiane 0.5, 2 vers le haut / 1 vers le bas)."
+   },
+   "after": {
+    "value": {
+     "contrast": 1.15,
+     "brightness": -0.5,
+     "views": {
+      "0": {
+       "relight": 0.5,
+       "relight_view": 1
+      },
+      "1": {
+       "relight": 0.25,
+       "relight_view": 3
+      },
+      "2": {
+       "relight": 1.0,
+       "relight_view": 3
+      },
+      "3": {
+       "relight": 0.25,
+       "relight_view": 1
+      }
+     }
+    },
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-22T10:39:20-06:00",
+    "note": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis pleins, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 23/27/23/27 (noir/gris foncé/gris clair/blanc), ton 1.47 (cible 1.45), écart de ton entre vues 0.26 (ce matin 0.43) ; distance à ta cible 0.20. "
+   }
+  },
+  {
+   "key": "orientations",
+   "before": {
+    "value": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-22T08:40:19-06:00",
+    "note": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien »)"
+   },
+   "after": {
+    "value": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "state": "approved",
+    "author": "claude",
+    "at": "2026-12-22T10:51:53-06:00",
+    "note": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien »)"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 1.15,
+     "brightness": -0.5,
+     "views": {
+      "0": {
+       "relight": 0.5,
+       "relight_view": 1
+      },
+      "1": {
+       "relight": 0.25,
+       "relight_view": 3
+      },
+      "2": {
+       "relight": 1.0,
+       "relight_view": 3
+      },
+      "3": {
+       "relight": 0.25,
+       "relight_view": 1
+      }
+     }
+    },
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-22T10:39:20-06:00",
+    "note": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis pleins, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 23/27/23/27 (noir/gris foncé/gris clair/blanc), ton 1.47 (cible 1.45), écart de ton entre vues 0.26 (ce matin 0.43) ; distance à ta cible 0.20. "
+   },
+   "after": {
+    "value": {
+     "contrast": 1.15,
+     "brightness": -0.5,
+     "views": {
+      "0": {
+       "relight": 0.5,
+       "relight_view": 1
+      },
+      "1": {
+       "relight": 0.25,
+       "relight_view": 3
+      },
+      "2": {
+       "relight": 1.0,
+       "relight_view": 3
+      },
+      "3": {
+       "relight": 0.25,
+       "relight_view": 1
+      }
+     }
+    },
+    "state": "approved",
+    "author": "claude",
+    "at": "2026-12-22T10:51:53-06:00",
+    "note": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis pleins, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 23/27/23/27 (noir/gris foncé/gris clair/blanc), ton 1.47 (cible 1.45), écart de ton entre vues 0.26 (ce matin 0.43) ; distance à ta cible 0.20. "
+   }
+  }
+ ],
+ "redo": []
+}

@@ -10,5 +10,76 @@
   "share_with": "E176"
  },
  "variants": {},
- "notes": []
+ "notes": [],
+ "ai": {
+  "shape": "ring",
+  "motion": "expand",
+  "element": "neutral",
+  "scale": "screen",
+  "summary": "Un trait descend sur un point brillant qui libère un large anneau plat au sol.",
+  "family": {
+   "id": "ground-shockwave-ring",
+   "head": "E160",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Points qui descendent",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "1": {
+   "title": "Grand anneau plat au sol",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "2": {
+   "title": "Trait vertical pointillé",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "3": {
+   "title": "Point brillant",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "4": {
+   "title": "Petit anneau vertical",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "5": {
+   "title": "Éclats qui descendent",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "6": {
+   "title": "Bulles lumineuses au sol",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "7": {
+   "title": "Petit anneau au sol",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "8": {
+   "title": "Quelques éclats, discret",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  }
+ }
 }

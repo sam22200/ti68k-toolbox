@@ -1,0 +1,101 @@
+{
+ "schema": "FFT_STUDIO_SCENE_1",
+ "scene": "059",
+ "scenario": 89,
+ "events": [
+  89,
+  90
+ ],
+ "map": 49,
+ "name": "Fort Zeakden",
+ "created": "2026-12-21T16:52:27-06:00",
+ "notes": [],
+ "decisions": {
+  "view": {
+   "value": 2,
+   "state": "approved",
+   "author": "default",
+   "at": "2026-12-21T16:52:27-06:00",
+   "note": "default: a first guess, to choose in the map step"
+  },
+  "trim": {
+   "value": null,
+   "state": "approved",
+   "author": "default",
+   "at": "2026-12-21T16:52:27-06:00",
+   "note": "default: a first guess, to choose in the map step"
+  },
+  "frame": {
+   "value": {
+    "x": 112,
+    "y": 64,
+    "w": 160
+   },
+   "state": "proposed",
+   "author": "claude",
+   "at": "2026-12-21T16:52:27-06:00",
+   "note": "cadre sur la scène de dialogue : acteurs à chaque réplique du film PS1 (100 % dans le cadre), vide 20 %",
+   "previous": {
+    "value": null,
+    "state": "approved",
+    "author": "default",
+    "at": "2026-12-21T16:52:27-06:00",
+    "note": "default: a first guess, to choose in the map step"
+   }
+  },
+  "staging": {
+   "value": "normal",
+   "state": "approved",
+   "author": "default",
+   "at": "2026-12-21T16:52:27-06:00",
+   "note": "default: a first guess, to choose in the map step"
+  },
+  "weather": {
+   "value": "snow",
+   "state": "approved",
+   "author": "disc",
+   "at": "2026-12-21T16:52:27-06:00",
+   "note": "forced by the disc: snow, effect 48 (strength 4, ATTACK.OUT byte 3 = 4)"
+  }
+ },
+ "undo": [
+  {
+   "at": "2026-12-21T16:52:27-06:00",
+   "what": "frame",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "frame"
+     ],
+     "before": {
+      "value": null,
+      "state": "approved",
+      "author": "default",
+      "at": "2026-12-21T16:52:27-06:00",
+      "note": "default: a first guess, to choose in the map step"
+     },
+     "after": {
+      "value": {
+       "x": 112,
+       "y": 64,
+       "w": 160
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T16:52:27-06:00",
+      "note": "cadre sur la scène de dialogue : acteurs à chaque réplique du film PS1 (100 % dans le cadre), vide 20 %",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T16:52:27-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "redo": []
+}

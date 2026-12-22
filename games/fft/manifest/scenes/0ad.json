@@ -1,0 +1,259 @@
+{
+ "schema": "FFT_STUDIO_SCENE_1",
+ "scene": "0ad",
+ "scenario": 173,
+ "events": [
+  173,
+  174
+ ],
+ "map": 14,
+ "name": "Office of Lionel Castle",
+ "created": "2026-12-21T09:49:26-06:00",
+ "notes": [],
+ "decisions": {
+  "view": {
+   "value": 2,
+   "state": "approved",
+   "author": "default",
+   "at": "2026-12-21T09:49:26-06:00",
+   "note": "default: a first guess, to choose in the map step"
+  },
+  "trim": {
+   "value": {
+    "view": 2,
+    "walls": [
+     3,
+     4
+    ],
+    "hmax": 6,
+    "caps": true
+   },
+   "state": "proposed",
+   "author": "claude",
+   "at": "2026-12-21T15:45:15-06:00",
+   "note": "recadrage par défaut : intérieur, murs coupés devant les acteurs (restes flottants retirés) ; acteurs aux cases de départ ENTD",
+   "previous": {
+    "value": null,
+    "state": "approved",
+    "author": "default",
+    "at": "2026-12-21T09:49:26-06:00",
+    "note": "default: a first guess, to choose in the map step"
+   }
+  },
+  "frame": {
+   "value": {
+    "x": 128,
+    "y": 56,
+    "w": 160
+   },
+   "state": "proposed",
+   "author": "claude",
+   "at": "2026-12-21T15:45:15-06:00",
+   "note": "recadrage par défaut : intérieur, murs coupés devant les acteurs (restes flottants retirés) ; acteurs aux cases de départ ENTD",
+   "previous": {
+    "value": null,
+    "state": "approved",
+    "author": "default",
+    "at": "2026-12-21T09:49:26-06:00",
+    "note": "default: a first guess, to choose in the map step"
+   }
+  },
+  "staging": {
+   "value": "normal",
+   "state": "approved",
+   "author": "default",
+   "at": "2026-12-21T09:49:26-06:00",
+   "note": "default: a first guess, to choose in the map step"
+  },
+  "weather": {
+   "value": "none",
+   "state": "approved",
+   "author": "default",
+   "at": "2026-12-21T09:49:26-06:00",
+   "note": "no weather on the disc"
+  }
+ },
+ "undo": [
+  {
+   "at": "2026-12-21T09:49:26-06:00",
+   "what": "trim",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "trim"
+     ],
+     "before": {
+      "value": null,
+      "state": "approved",
+      "author": "default",
+      "at": "2026-12-21T09:49:26-06:00",
+      "note": "default: a first guess, to choose in the map step"
+     },
+     "after": {
+      "value": {
+       "view": 2,
+       "walls": [
+        3,
+        4
+       ],
+       "hmax": 9
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T09:49:26-06:00",
+      "note": "recadrage par défaut : intérieur, murs coupés devant les acteurs (classé à la main) ; acteurs : cases de départ ENTD (pas de film)",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T09:49:26-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T09:49:26-06:00",
+   "what": "frame",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "frame"
+     ],
+     "before": {
+      "value": null,
+      "state": "approved",
+      "author": "default",
+      "at": "2026-12-21T09:49:26-06:00",
+      "note": "default: a first guess, to choose in the map step"
+     },
+     "after": {
+      "value": {
+       "x": 128,
+       "y": 49,
+       "w": 160
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T09:49:26-06:00",
+      "note": "recadrage par défaut : intérieur, murs coupés devant les acteurs (classé à la main) ; acteurs : cases de départ ENTD (pas de film)",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T09:49:26-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T15:45:15-06:00",
+   "what": "trim",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "trim"
+     ],
+     "before": {
+      "value": {
+       "view": 2,
+       "walls": [
+        3,
+        4
+       ],
+       "hmax": 9
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T09:49:26-06:00",
+      "note": "recadrage par défaut : intérieur, murs coupés devant les acteurs (classé à la main) ; acteurs : cases de départ ENTD (pas de film)",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T09:49:26-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     },
+     "after": {
+      "value": {
+       "view": 2,
+       "walls": [
+        3,
+        4
+       ],
+       "hmax": 6,
+       "caps": true
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T15:45:15-06:00",
+      "note": "recadrage par défaut : intérieur, murs coupés devant les acteurs (restes flottants retirés) ; acteurs aux cases de départ ENTD",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T09:49:26-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T15:45:15-06:00",
+   "what": "frame",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "frame"
+     ],
+     "before": {
+      "value": {
+       "x": 128,
+       "y": 49,
+       "w": 160
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T09:49:26-06:00",
+      "note": "recadrage par défaut : intérieur, murs coupés devant les acteurs (classé à la main) ; acteurs : cases de départ ENTD (pas de film)",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T09:49:26-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     },
+     "after": {
+      "value": {
+       "x": 128,
+       "y": 56,
+       "w": 160
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T15:45:15-06:00",
+      "note": "recadrage par défaut : intérieur, murs coupés devant les acteurs (restes flottants retirés) ; acteurs aux cases de départ ENTD",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T09:49:26-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "redo": []
+}

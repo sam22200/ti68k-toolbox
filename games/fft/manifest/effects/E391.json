@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E391",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "flash",
+  "motion": "pulse",
+  "element": "physical",
+  "scale": "target",
+  "summary": "Des griffures lumineuses frappent la cible puis laissent une fumée grise qui s'efface.",
+  "family": {
+   "id": "impact-flash-puff",
+   "head": "E321",
+   "confidence": 0.75
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

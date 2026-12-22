@@ -1,0 +1,48 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E211",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "glyph",
+  "motion": "rise",
+  "element": "status",
+  "scale": "target",
+  "summary": "Une brume rose enveloppe la cible puis un cœur s'élève et grossit.",
+  "family": {
+   "id": "heart-glyph",
+   "head": "E211",
+   "confidence": 0.65
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Brume rose sur la cible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "1": {
+   "title": "Cœur qui monte et grossit",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "2": {
+   "title": "Paillettes roses",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "4": {
+   "title": "Petite lueur bleue-rose",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  }
+ }
+}

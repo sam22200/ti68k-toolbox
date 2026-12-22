@@ -10,5 +10,58 @@
   "share_with": "E336"
  },
  "variants": {},
- "notes": []
+ "notes": [],
+ "ai": {
+  "shape": "slash",
+  "motion": "sweep",
+  "element": "physical",
+  "scale": "target",
+  "summary": "Des griffures violettes en V passent, une lueur bleue éclate puis un anneau vert s'efface.",
+  "family": {
+   "id": "claw-hit-ring",
+   "head": "E322",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Lueur bleue puis anneau vert",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "2": {
+   "title": "Griffures violettes en V",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "3": {
+   "title": "Griffure et éclat rose",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "4": {
+   "title": "Rien de visible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "5": {
+   "title": "Rien de visible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "6": {
+   "title": "Rien de visible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  }
+ }
 }

@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E255",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "beam",
+  "motion": "rise",
+  "element": "holy",
+  "scale": "target",
+  "summary": "Un cône rose, quelques éclats, puis une haute colonne rose jaillit sur la cible.",
+  "family": {
+   "id": "descending-cone",
+   "head": "E247",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E262",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "projectile",
+  "motion": "fall",
+  "element": "healing",
+  "scale": "target",
+  "summary": "Une goutte brillante tombe d'en haut et éclabousse la cible d'un nuage scintillant.",
+  "family": {
+   "id": "falling-drop-splash",
+   "head": "E262",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

@@ -1,0 +1,420 @@
+{
+ "schema": "FFT_STUDIO_SCENE_1",
+ "scene": "01a",
+ "scenario": 26,
+ "events": [
+  26,
+  27
+ ],
+ "map": 11,
+ "name": "Office of Igros Castle",
+ "created": "2026-12-21T03:16:48-06:00",
+ "notes": [],
+ "decisions": {
+  "view": {
+   "value": 1,
+   "state": "proposed",
+   "author": "claude",
+   "at": "2026-12-21T03:43:10-06:00",
+   "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)",
+   "previous": {
+    "value": 2,
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-21T03:16:49-06:00",
+    "note": "3DS : la valeur par défaut, choisie"
+   }
+  },
+  "trim": {
+   "value": {
+    "view": 1,
+    "walls": 2,
+    "hmax": 9
+   },
+   "state": "proposed",
+   "author": "claude",
+   "at": "2026-12-22T05:41:12-06:00",
+   "note": "repassé en proposé (décision de l utilisateur, 2026-12-22) : la reproposition du 2026-12-21 après la perte avait été marquée approuvée par Claude ; à réapprouver avec la vue de 01a",
+   "previous": {
+    "value": {
+     "view": 1,
+     "walls": 2,
+     "hmax": 9
+    },
+    "state": "approved",
+    "author": "claude",
+    "at": "2026-12-21T03:43:11-06:00",
+    "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)"
+   }
+  },
+  "frame": {
+   "value": {
+    "x": 104,
+    "y": 68,
+    "w": 160
+   },
+   "state": "proposed",
+   "author": "claude",
+   "at": "2026-12-21T16:52:22-06:00",
+   "note": "cadre sur la scène de dialogue : acteurs à chaque réplique du film PS1 (100 % dans le cadre), vide 14 %",
+   "previous": {
+    "value": null,
+    "state": "approved",
+    "author": "default",
+    "at": "2026-12-21T03:16:48-06:00",
+    "note": "default: a first guess, to choose in the map step"
+   }
+  },
+  "staging": {
+   "value": "normal",
+   "state": "approved",
+   "author": "user",
+   "at": "2026-12-21T03:16:48-06:00",
+   "note": "3DS : la valeur par défaut, choisie",
+   "previous": {
+    "value": "normal",
+    "state": "approved",
+    "author": "default",
+    "at": "2026-12-21T03:16:48-06:00",
+    "note": "default: a first guess, to choose in the map step"
+   }
+  },
+  "weather": {
+   "value": "none",
+   "state": "approved",
+   "author": "default",
+   "at": "2026-12-21T03:16:48-06:00",
+   "note": "no weather on the disc"
+  },
+  "outline": {
+   "value": null,
+   "state": "approved",
+   "author": "default",
+   "at": "2026-12-22T05:41:12-06:00",
+   "note": "default: a first guess, to choose in the map step"
+  }
+ },
+ "undo": [
+  {
+   "at": "2026-12-21T03:16:48-06:00",
+   "what": "view",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "view"
+     ],
+     "before": {
+      "value": 2,
+      "state": "approved",
+      "author": "default",
+      "at": "2026-12-21T03:16:48-06:00",
+      "note": "default: a first guess, to choose in the map step"
+     },
+     "after": {
+      "value": 2,
+      "state": "approved",
+      "author": "user",
+      "at": "2026-12-21T03:16:48-06:00",
+      "note": "3DS : la valeur par défaut, choisie",
+      "previous": {
+       "value": 2,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:16:48-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T03:16:48-06:00",
+   "what": "staging",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "staging"
+     ],
+     "before": {
+      "value": "normal",
+      "state": "approved",
+      "author": "default",
+      "at": "2026-12-21T03:16:48-06:00",
+      "note": "default: a first guess, to choose in the map step"
+     },
+     "after": {
+      "value": "normal",
+      "state": "approved",
+      "author": "user",
+      "at": "2026-12-21T03:16:48-06:00",
+      "note": "3DS : la valeur par défaut, choisie",
+      "previous": {
+       "value": "normal",
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:16:48-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T03:16:49-06:00",
+   "what": "view approved",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "view"
+     ],
+     "before": {
+      "value": 2,
+      "state": "approved",
+      "author": "user",
+      "at": "2026-12-21T03:16:48-06:00",
+      "note": "3DS : la valeur par défaut, choisie",
+      "previous": {
+       "value": 2,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:16:48-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     },
+     "after": {
+      "value": 2,
+      "state": "approved",
+      "author": "user",
+      "at": "2026-12-21T03:16:49-06:00",
+      "note": "3DS : la valeur par défaut, choisie",
+      "previous": {
+       "value": 2,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:16:48-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T03:43:10-06:00",
+   "what": "view",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "view"
+     ],
+     "before": {
+      "value": 2,
+      "state": "approved",
+      "author": "user",
+      "at": "2026-12-21T03:16:49-06:00",
+      "note": "3DS : la valeur par défaut, choisie",
+      "previous": {
+       "value": 2,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:16:48-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     },
+     "after": {
+      "value": 1,
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T03:43:10-06:00",
+      "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)",
+      "previous": {
+       "value": 2,
+       "state": "approved",
+       "author": "user",
+       "at": "2026-12-21T03:16:49-06:00",
+       "note": "3DS : la valeur par défaut, choisie"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T03:43:11-06:00",
+   "what": "trim",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "trim"
+     ],
+     "before": {
+      "value": null,
+      "state": "approved",
+      "author": "default",
+      "at": "2026-12-21T03:16:48-06:00",
+      "note": "default: a first guess, to choose in the map step"
+     },
+     "after": {
+      "value": {
+       "view": 1,
+       "walls": 2,
+       "hmax": 9
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T03:43:11-06:00",
+      "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:16:48-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T03:43:11-06:00",
+   "what": "trim approved",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "trim"
+     ],
+     "before": {
+      "value": {
+       "view": 1,
+       "walls": 2,
+       "hmax": 9
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T03:43:11-06:00",
+      "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:16:48-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     },
+     "after": {
+      "value": {
+       "view": 1,
+       "walls": 2,
+       "hmax": 9
+      },
+      "state": "approved",
+      "author": "claude",
+      "at": "2026-12-21T03:43:11-06:00",
+      "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:16:48-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T16:52:22-06:00",
+   "what": "frame",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "frame"
+     ],
+     "before": {
+      "value": null,
+      "state": "approved",
+      "author": "default",
+      "at": "2026-12-21T03:16:48-06:00",
+      "note": "default: a first guess, to choose in the map step"
+     },
+     "after": {
+      "value": {
+       "x": 104,
+       "y": 68,
+       "w": 160
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T16:52:22-06:00",
+      "note": "cadre sur la scène de dialogue : acteurs à chaque réplique du film PS1 (100 % dans le cadre), vide 14 %",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:16:48-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-22T05:41:12-06:00",
+   "what": "trim",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "trim"
+     ],
+     "before": {
+      "value": {
+       "view": 1,
+       "walls": 2,
+       "hmax": 9
+      },
+      "state": "approved",
+      "author": "claude",
+      "at": "2026-12-21T03:43:11-06:00",
+      "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:16:48-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     },
+     "after": {
+      "value": {
+       "view": 1,
+       "walls": 2,
+       "hmax": 9
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-22T05:41:12-06:00",
+      "note": "repassé en proposé (décision de l utilisateur, 2026-12-22) : la reproposition du 2026-12-21 après la perte avait été marquée approuvée par Claude ; à réapprouver avec la vue de 01a",
+      "previous": {
+       "value": {
+        "view": 1,
+        "walls": 2,
+        "hmax": 9
+       },
+       "state": "approved",
+       "author": "claude",
+       "at": "2026-12-21T03:43:11-06:00",
+       "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "redo": []
+}

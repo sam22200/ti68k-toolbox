@@ -10,5 +10,34 @@
   "share_with": "E336"
  },
  "variants": {},
- "notes": []
+ "notes": [],
+ "ai": {
+  "shape": "burst",
+  "motion": "expand",
+  "element": "physical",
+  "scale": "target",
+  "summary": "Une petite boule orange flamboie dans un halo puis crache des étincelles.",
+  "family": {
+   "id": "impact-star-sparks",
+   "head": "E341",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Halo bleu initial",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "1": {
+   "title": "Boule orange à étincelles",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  }
+ }
 }

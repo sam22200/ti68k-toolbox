@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E384",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "ball",
+  "motion": "expand",
+  "element": "neutral",
+  "scale": "screen",
+  "summary": "Des traits colorés tombent puis une grande sphère d'étincelles gonfle et vire au bleu.",
+  "family": {
+   "id": "sparkle-sphere-large",
+   "head": "E384",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

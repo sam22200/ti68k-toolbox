@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E069",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "creature",
+  "motion": "sweep",
+  "element": "neutral",
+  "scale": "area",
+  "summary": "Une créature décrit un arc en laissant des copies, puis un rayon bleu vertical se dresse.",
+  "family": {
+   "id": "arc-copies-beam",
+   "head": "E069",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

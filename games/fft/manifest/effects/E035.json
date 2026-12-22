@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E035",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "ring",
+  "motion": "pulse",
+  "element": "time",
+  "scale": "area",
+  "summary": "Un petit anneau pointillé changeant de couleur pulse sur chaque cible.",
+  "family": {
+   "id": "dotted-ring-disc",
+   "head": "E033",
+   "confidence": 0.5
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

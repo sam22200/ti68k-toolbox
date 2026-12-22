@@ -240,6 +240,22 @@ bridge, comes back halfway on Alma's « You came back »; 037 opens in the sky a
 220 px down. Most scenes scroll vertically more than they pan (the opening descent); the
 frame stays 160 or 224 x 100 until M5 decides the scrolls.
 
+### The scene pilot: a scene from the PS1 trace (trial, 2026-12-22)
+
+`studio/scenepilot.py S [VIEW] [--no-gif]` places a filmed scene from its replayed RAM
+(`cast.json`); nothing ships. View: yaw Y -> (1 - (Y - 512) / 1024) mod 4 (INTERPRETATION:
+chapel 3584 / view 2; 00d 4608 / view 1, as on the PS1). Default crop, actors by `scenecrop.screen`, the chapel's mirroring. Poses: the chapter's budget
+(frame rule: first, last, held, every other frame). Checks: in frame, not hidden (depth),
+not under the box, PS1 against TI (tile, facing, pose within 8 px); off-map units are
+overlays; a still tail after the scene (the replay's cap) is cut. `scenepilot_ti.py S [--rows N] [play|measure|compare|gifs]` feeds the real
+player (FSC1/B0: ffs3, ffp3, ffcc, ffcp) under `x/studio/scenes/S/ti-real/`: 00d plays 103 s
+(PS1 102), PC = 68000 checksums. Three box rows (six peaked at 502k cycles, three 402k); bit 7
+of a beat's event puts its box at the top (scene.c), chosen per line on the TI geometry;
+event-only persons speak with an EVENT/EVTFACE.BIN face (Balbanes = 0). `scenebatch.py [CH]`
+runs it on a chapter's traced scenes (not battles): view rule (the yaw while lines are read)
+vs the record with a proof PNG, `posebudget.budget` (a trial; builds read `sprite_kept`),
+objects to remove or ring, a confidence and points to settle (`x/studio/scenes/placement/`).
+
 ### The furniture outline, « Détourage » (2026-12-21)
 
 The furniture of an interior scene (tables, chairs, beds, cabinets, vases, crates) can get a

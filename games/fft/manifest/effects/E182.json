@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E182",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "glyph",
+  "motion": "expand",
+  "element": "holy",
+  "scale": "target",
+  "summary": "Un symbole rétrécit puis explose en gerbe de flammèches blanches qui retombent.",
+  "family": {
+   "id": "glyph-shrink-sparks",
+   "head": "E182",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E271",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "object",
+  "motion": "fall",
+  "element": "healing",
+  "scale": "target",
+  "summary": "Un cœur rose tombe, des bulles en anneau éclatent en une bouffée blanche.",
+  "family": {
+   "id": "falling-drop-splash",
+   "head": "E262",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

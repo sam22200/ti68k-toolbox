@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E365",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "pillar",
+  "motion": "rise",
+  "element": "healing",
+  "scale": "target",
+  "summary": "Un objet tourne au-dessus de la cible puis des traits lumineux montent en colonne.",
+  "family": {
+   "id": "rising-streak-cluster",
+   "head": "E098",
+   "confidence": 0.7
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

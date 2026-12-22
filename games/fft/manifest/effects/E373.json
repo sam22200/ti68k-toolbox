@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E373",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "object",
+  "motion": "rise",
+  "element": "earth",
+  "scale": "target",
+  "summary": "Des étincelles, un anneau, puis un dôme de terre surgit dans un nuage de poussière.",
+  "family": {
+   "id": "earth-dome-rise",
+   "head": "E373",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

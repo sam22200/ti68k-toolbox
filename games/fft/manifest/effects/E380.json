@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E380",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "cloud",
+  "motion": "expand",
+  "element": "poison",
+  "scale": "target",
+  "summary": "Une colonne de points verts monte puis un nuage cyan gonfle sur la cible.",
+  "family": {
+   "id": "rising-dots-cloud",
+   "head": "E380",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

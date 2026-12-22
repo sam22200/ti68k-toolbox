@@ -42,6 +42,28 @@ not an aggregate damage total or a new per-victim inspection menu. The existing
 portrait bank, font, fitted box and renderer are retained. Queries preserve
 units, pending casts, action ownership, inventory and RNG.
 
+## The recipient's reaction tag (2026-12-22)
+
+Under the scalar forecast, a black tag names that recipient's equipped reaction in
+white (Counter, Counter Tackle, Hamedo...), so the player knows before striking that
+it answers; the box rises nine rows above it (user's choice B of two mockups, not the
+original's layout). Shown when the recipient is another unit, has a reaction and
+`reaction_live` holds (KO, Stop, Sleep, deep water: no tag); never in the area UI's box.
+
+- NUMBERS builds it with the forecast (`forecast_panel.inc`, `forecast_reaction`): the
+  name is the sheet's own (`ABIL_NAME`), at most 64 px (Meatbone Slash, the longest, 58).
+- No Work byte: it rides the forecast rows' unused bytes `FC_TAG`..+9 (the box keeps
+  4..15), plane 0 its pixels, plane 2 its mask, plane 1's byte 0 its even screen byte + 1.
+  Work, the ABI and MOD_ZONE are unchanged.
+- Box and tag are drawn each frame by one 68000 routine (`forecast_rows.inc`,
+  `forecast_draw`, replacing the box's C loop): the box 6,388 -> ~6,300 cycles, a tag
+  ~5,260 more (datasheet, `make forecast-asm-test`: asm = C, 300 trials). The resident
+  stays as it was (64,843 of 65,517, 2 bytes under before): a first C version cost 80
+  bytes, enough to move Gariland's surface draw off 58+60 in `ram-check`. NUMBERS +536
+  in bank 0, under MOD_ZONE.
+- `make reaction-tag-test` (in `test`): Orbonne and Gariland, Attack aimed at an enemy
+  given Counter, Counter Tackle, Hamedo; none, under Stop, in the area box. On state.
+
 ## Native ownership and capacity
 
 ABI75/ModCtx348 intentionally supersedes the ABI74 preparation arrangement:

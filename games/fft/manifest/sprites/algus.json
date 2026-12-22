@@ -3,7 +3,168 @@
  "person": "algus",
  "disc": "7af579c7bcfd46f2",
  "converter": "62fae39464faabfc",
- "poses": {},
+ "poses": {
+  "57": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T16:30:35",
+    "note": null,
+    "substitute": null
+   }
+  },
+  "55": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T16:31:15",
+    "note": "animation 42 gardée",
+    "substitute": null
+   }
+  },
+  "56": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T16:31:15",
+    "note": "animation 42 gardée",
+    "substitute": null
+   }
+  },
+  "62": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T16:31:15",
+    "note": "animation 42 gardée",
+    "substitute": null
+   }
+  },
+  "63": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T16:31:15",
+    "note": "animation 42 gardée",
+    "substitute": null
+   }
+  },
+  "64": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T16:31:15",
+    "note": "animation 42 gardée",
+    "substitute": null
+   }
+  },
+  "19": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T16:31:27",
+    "note": "animation 44 gardée",
+    "substitute": null
+   }
+  },
+  "20": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T16:31:27",
+    "note": "animation 44 gardée",
+    "substitute": null
+   }
+  },
+  "28": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T16:31:27",
+    "note": "animation 44 gardée",
+    "substitute": null
+   }
+  },
+  "30": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T16:31:27",
+    "note": "animation 44 gardée",
+    "substitute": null
+   }
+  },
+  "65": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T16:31:23",
+    "note": "animation 105 gardée",
+    "substitute": null
+   }
+  },
+  "66": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T16:31:23",
+    "note": "animation 105 gardée",
+    "substitute": null
+   }
+  },
+  "11": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T16:31:27",
+    "note": "animation 44 gardée",
+    "substitute": null
+   }
+  },
+  "16": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T16:31:27",
+    "note": "animation 44 gardée",
+    "substitute": null
+   }
+  },
+  "27": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T16:31:27",
+    "note": "animation 44 gardée",
+    "substitute": null
+   }
+  },
+  "29": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T16:31:27",
+    "note": "animation 44 gardée",
+    "substitute": null
+   }
+  }
+ },
  "costumes": {},
  "notes": [],
  "look": {
@@ -19,5 +180,30 @@
  "sheets": [
   "ARU"
  ],
- "anims": {}
+ "anims": {
+  "42": {
+   "value": "dropped",
+   "state": "approved",
+   "by": "user",
+   "at": "2026-12-20T16:31:34",
+   "note": null,
+   "substitute": null
+  },
+  "105": {
+   "value": "kept",
+   "state": "approved",
+   "by": "user",
+   "at": "2026-12-20T16:31:23",
+   "note": null,
+   "substitute": null
+  },
+  "44": {
+   "value": "kept",
+   "state": "approved",
+   "by": "user",
+   "at": "2026-12-20T16:31:27",
+   "note": null,
+   "substitute": null
+  }
+ }
 }

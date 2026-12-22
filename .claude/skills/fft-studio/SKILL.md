@@ -118,8 +118,8 @@ Livrer (`trial`, `ship`, `unship`) in `references/trial-and-ship.md`; every look
   is committed only after a ti-card and the user's OK (`references/trial-and-ship.md`).
 - Any change to `look.render` goes to all three implementations (Python, `web/lookkit.js`,
   `lookkit.h`) and passes `make -C games/fft lookkit-test` (`references/look-knobs.md`).
-- QA never touches the real records or the user's gateway: `FFT_STUDIO_SANDBOX=DIR`, a
-  test gateway for Azahar (`references/3ds-client.md`).
+- QA never touches the real records or the user's gateway (`FFT_STUDIO_SANDBOX=DIR`, an Azahar test
+  gateway: `references/3ds-client.md`); tests never read them: `studio/testkit.seed`, one pinned commit.
 - Say "reconstruction" whenever you show the PS1 side (it is unlit, not a capture).
 
 ## The decision ledger (learn the user's taste)
@@ -138,6 +138,35 @@ fft-studio ledger prepare N        # apply + Rip + test with the proposals in fo
 The user's limit (2026-12-20): propose + prepare only. Never approve, lock or ship from
 the ledger; the user decides each one. A new decision path calls `ledger.write` (through
 `ledger.safe`), never its own file. Commit the ledger with the records it explains.
+
+## The chapter's worksite: what to do next
+
+`fft-studio chantier` (or `/` on the hub) lists what each Chapter I scene and battle still
+needs, the queue sorted by what unblocks the most (`studio/chantier.py`, `STUDIO_CORE.md`
+§ P1-M3). Rows marked « à proposer » are Claude's: start there when asked what to rip next.
+
+Predictions (`DECISION_LEDGER.md` § 6): `ledger sprites|scenes --propose`, then `batch new`;
+the map auto score ranks the user's choices at chance (`ledger weights`): trust their eye.
+Pack I's scene poses: `fft-studio budget` (cut line, `/budget/`), then `budget propose`.
+
+## Batches: many sure proposals, one gesture of the user
+
+When Claude holds many proposals it is sure of (a person's poses, a set of map looks),
+it makes a batch instead of asking one by one (`studio/batch.py`, `STUDIO_CORE.md` § P1-M1):
+
+```sh
+fft-studio batch new sprites --subject ramza    # the pending proposals: sure ones in the block, the rest doubts
+fft-studio batch                                # the batches, their state and seed
+fft-studio batch show b003                      # items, sample, verdicts; the draw replayed from the seed
+```
+
+A proposal is sure when its decision carries `confidence: high` (the proposer writes it)
+or the ledger made it with a high prediction. The user judges on `/batch/`: the random
+sample first (its seed is in the record), then « Valider le bloc » (a block item rejected
+alone before it is an exception; a card's detail zooms it and links its Studio); a rejected sample item closes the block. Never judge a batch yourself: `batch.judge` and `batch.approve_block`
+refuse any author but the user, and the CLI has no verdict command. Code that proposes in
+bulk (the Sprite Studio's poses) builds entries with `batch.entry(...)` and calls
+`batch.create`, never its own batch screen.
 
 ## For X, read references/Y.md
 

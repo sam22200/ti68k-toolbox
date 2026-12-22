@@ -92,7 +92,9 @@ DEFAULT = dict(style='c2', percentiles=[25, 55, 82], contrast=.65, brightness=0.
                relight=.5,       # the walls' lighting equalised by facing, half way (user 2026-12-10, Murond)
                relight_view=-1,  # -1 by facing; 0-3: every view's left/right walls lit as that view's (user 2026-12-10)
                views={},         # per view, its own lighting: {'2': {relight, relight_view}} (user 2026-12-11)
-               under=3)          # the underside's grey, whatever its colours: 3 black (user 2026-12-11)
+               under=3,          # the underside's grey, whatever its colours: 3 black (user 2026-12-11)
+               thresholds=0)     # 0 the grey thresholds over the whole geometry, 1 without the underside (2026-12-22)
+THRESH_FR = ('géométrie entière', 'sans le dessous')   # the thresholds knob
 UNDER_FR = ('absent', 'gris clair', 'gris foncé', 'noir')   # under: 0 the background's white .. 3 black
 RIM_NO_UNDERSIDE = extract.RIM_NO_UNDERSIDE   # 2 px around a map without its underside
 WATER = ms.WATER                        # every wet surface (extract.STILL_WATER + FALLS)
@@ -134,6 +136,9 @@ def normal(params):
     p['under'] = int(p['under'])
     if not 0 <= p['under'] <= 3:
         raise ValueError('look: under %r: the underside grey, 0 absent (white) .. 3 black' % p['under'])
+    p['thresholds'] = int(p['thresholds'])
+    if p['thresholds'] not in (0, 1):
+        raise ValueError('look: thresholds %r: 0 the whole geometry, 1 without the underside' % p['thresholds'])
     p['seams'] = int(p['seams'])
     if not 0 <= p['seams'] < len(SEAMS):
         raise ValueError('look: seams %r: 0 off, 1 everywhere, 2 on the water, 3 the water and half the others' % p['seams'])
@@ -349,6 +354,7 @@ def describe(p, m=None):
                                                                                          for r, v in p['views'].items()), p['views']),
                                                                                 (' · traits ' + SEAMS_FR[p['seams']], p['seams']),
                                                                                 (' · dessous ' + UNDER_FR[p['under']], p['under'] != 3),
+                                                                                (' · seuils ' + THRESH_FR[1], p['thresholds']),
                                                                                 (' · volumes ' + VOLUMES_FR[p['volumes']], p['volumes']),
                                                                                 (' · plis ' + FOLD_FR[p['fold']], p['volumes'] == 2 and p['fold'] < 3),
                                                                                 (' · éléments ' + TREAT_FR[p['features']], p['features']),
@@ -743,11 +749,15 @@ def _ground(m, rot):
     return (lum != extract.BG).reshape(h, K, extract.SC_W, K).mean((1, 3)) >= .5
 
 
-def thresholds(m, pcts):
+def thresholds(m, pcts, top=0):
     """Percentiles of view 0's luminance over the map's whole geometry (a removed underside
     must not re-quantise the map), its textured polygons alone when the black skirt
-    collapses them (extract.quant_thresholds: Zirekile), unmirrored like iso_thresholds."""
-    k = ('thr', m, tuple(pcts))
+    collapses them (extract.quant_thresholds: Zirekile), unmirrored like iso_thresholds.
+    top=1 (the look's `thresholds` knob, 2026-12-22): on the textured polygons alone, the
+    underside left out whatever its share -- at 18 % of view 0 the skirt already pulls the
+    black threshold to 1 (whole) against 31 (map 7), and Dorter's terrain went 53 %
+    white."""
+    k = ('thr', m, tuple(pcts), top)
     with _mem_lock:
         if k in _mem:
             return _mem[k]
@@ -762,8 +772,11 @@ def thresholds(m, pcts):
                                      g['nx'], g['nz'], h)[0]
             return (lum.reshape(h, K, extract.SC_W, K).mean((1, 3)),
                     (lum == extract.BG).reshape(h, K, extract.SC_W, K).mean((1, 3)) > .5)
+        if top:
+            small, bg = measure(True)
+            return dict(q=np.percentile(small[~bg], pcts))
         return dict(q=extract.quant_thresholds(measure, pcts))
-    q = ms._cached('look-thr|%d|%s|%s' % (m, list(pcts), _code()), make)['q']
+    q = ms._cached('look-thr|%d|%s|%s%s' % (m, list(pcts), _code(), '|top' if top else ''), make)['q']
     with _mem_lock:
         _mem[k] = q
     return q
@@ -819,7 +832,7 @@ def grey(m, rot, params=None):
     p = normal(params)
     if p['style'] == 'bank':
         raise ValueError('look: the bank style has no render (view() decodes the bank)')
-    return render(kit(m, rot), p, thresholds(m, p['percentiles']))
+    return render(kit(m, rot), p, thresholds(m, p['percentiles'], p['thresholds']))
 
 
 # ---------------------------------------------------------------- the lighting by facing
@@ -962,6 +975,7 @@ def kit(m, rot):
                water=np.fliplr(water), falls=np.fliplr(falls), ledge=np.fliplr(ledge), pal=np.fliplr(b['pal']),
                rimd=np.fliplr(_rim_distance(b['ground'], bg)),
                q=np.asarray(thresholds(m, DEFAULT['percentiles']), float),
+               q_top=np.asarray(thresholds(m, DEFAULT['percentiles'], 1), float),
                med=float(np.median(b['sat'][~bg])) if (~bg).any() else 0.0,
                outline=np.fliplr(outline), outline_default=outline_on(m, DEFAULT),
                mat=kmat, matM=mats['M'], matT=mats['T'],
@@ -1130,7 +1144,7 @@ def render(k, params, q=None):
     p = normal(params)
     if str(k.get('rot')) in p['views']:      # this view's own lighting (user 2026-12-11)
         p = dict(p, **p['views'][str(k['rot'])])
-    q = k['q'] if q is None else q
+    q = (k['q_top'] if p['thresholds'] else k['q']) if q is None else q
     small, bg = k['small'], k['bg']
     strong = q[1] + (q - q[1]) * p['contrast'] - p['brightness'] * (q[2] - q[0]) / 4
     plain = quantise(small, q)
@@ -1394,6 +1408,9 @@ def kit_bytes(m, rot, units=True):
         relight moves), f64 relight[5*101] (relight_tables: the target's percentiles, then
         each facing's), f64 master[5*2*101] (master_tables: this view's left and right
         walls' percentiles, then views 0-3's; -1 a side too small).
+    After the stream, outside it (2026-12-22, no version change: a client that does not know
+    it reads up to the stream's end and stops), f64 q_top q1 q2: the thresholds without the
+    underside (the look's `thresholds` knob 1).
     Bank planes and the units live on the window's rows of the canvas."""
     import struct
     import zlib
@@ -1434,9 +1451,10 @@ def kit_bytes(m, rot, units=True):
     z = zlib.compress(body, 6)
     head = b'T3LK' + struct.pack('<HHHHHBBI4dIHH', KIT_VERSION, W, H, top, rows, ('bank' in k) | 2 * wide | 4 * k['outline_default'],
                                  k['rim'], len(pairs), *k['q'], k['med'], len(z), len(k['matM']), len(k['elnames']))
+    out = head + z + struct.pack('<3d', *k['q_top'])
     with _mem_lock:
-        _mem[mk] = head + z
-    return head + z
+        _mem[mk] = out
+    return out
 
 
 def wire(params):
@@ -1447,15 +1465,17 @@ def wire(params):
     (0 off, 1 silhouettes, 2 and folds);fold (a fold's line 1, 2 greys or 3 full);relight (0
     the PS1's lighting .. 1 the wall facings equalised);relight_view (-1 by facing, 0-3 the
     master view);a view's own lighting R:relight:relight_view,...;under (the underside's grey
-    0-3) -- floats in repr, read back exactly."""
+    0-3);thresholds (0 the whole geometry, 1 without the underside) -- floats in repr, read
+    back exactly."""
     p = normal(params)
-    return '%d;%r;%r;%r;%r;%d;%d;%r;%r;%r;%d;%d;%d;%s;%s;%d;%d;%r;%d;%s;%d' % (
+    return '%d;%r;%r;%r;%r;%d;%d;%r;%r;%r;%d;%d;%d;%s;%s;%d;%d;%r;%d;%s;%d;%d' % (
         STYLES.index(p['style']), p['contrast'], p['brightness'], p['shadow'], p['colour'],
         -1 if p['rim'] is None else p['rim'], -1 if p['outline'] is None else p['outline'], p['matter'],
         p['crisp'], p['light'], p['seams'], p['features'], local(p),
         ','.join('%s:%d' % kv for kv in sorted(p['offsets'].items())),
         ','.join('%s=%d' % (n, TREATMENTS.index(t)) for n, t in p['elements'].items()), p['volumes'], p['fold'], p['relight'], p['relight_view'],
-        ','.join('%s:%r:%d' % (r, v['relight'], v['relight_view']) for r, v in p['views'].items()), p['under'])
+        ','.join('%s:%r:%d' % (r, v['relight'], v['relight_view']) for r, v in p['views'].items()), p['under'],
+        p['thresholds'])
 
 
 def from_wire(line):
@@ -1463,8 +1483,8 @@ def from_wire(line):
     Look taps of a minute sent as one state, not step by step). Only a local look travels so
     (the kit computes it), so the percentiles are the default ones."""
     f = line.strip().split(';')
-    if len(f) not in (19, 20, 21):
-        raise ValueError('look wire: %d fields, 21 expected' % len(f))
+    if len(f) not in (19, 20, 21, 22):
+        raise ValueError('look wire: %d fields, 22 expected' % len(f))
     if f[12] != '1':
         raise ValueError('look wire: not a local look (its percentiles do not travel)')
     num = lambda v: int(v) if int(v) >= 0 else None
@@ -1477,7 +1497,8 @@ def from_wire(line):
         volumes=int(f[15]), fold=int(f[16]), relight=float(f[17]), relight_view=int(f[18]),
         views={r: dict(relight=float(a), relight_view=int(b)) for r, a, b in
                (x.split(':') for x in (f[19] if len(f) > 19 else '').split(',') if x)},
-        under=int(f[20]) if len(f) > 20 else DEFAULT['under']))
+        under=int(f[20]) if len(f) > 20 else DEFAULT['under'],
+        thresholds=int(f[21]) if len(f) > 21 else DEFAULT['thresholds']))
 
 
 def snapshot(m, line, taps=0, author='user'):
@@ -1488,6 +1509,8 @@ def snapshot(m, line, taps=0, author='user'):
     for k in ('contrast', 'brightness', 'shadow', 'colour', 'matter', 'crisp', 'light', 'relight'):
         new[k] = round(new[k], 2)
     new['percentiles'] = normal(ms.decision(m, 'look'))['percentiles']
+    if len(line.strip().split(';')) < 22:   # a console built before the thresholds knob keeps the PC's
+        new['thresholds'] = normal(ms.decision(m, 'look'))['thresholds']
     if new == normal(ms.decision(m, 'look')):
         return None
     ms.decide(m, 'look', {k: v for k, v in new.items() if v != DEFAULT[k]}, author,
@@ -1607,6 +1630,17 @@ SCORE_FR = dict(balance='équilibre des gris', edges='arêtes / pixel', step='é
                 specks='points isolés', score='note')
 
 
+SCORE_TERMS = ('balance', 'edges', 'materials', 'relief', 'units', 'specks', 'step')
+SCORE_W0 = dict(balance=2, edges=1.5, materials=1, relief=1, units=.6, specks=-6, step=-1)   # the starting weights
+
+
+def score_terms(s):
+    """The terms `score` weighs, from the raw numbers: edges saturate at .35, the step
+    counts by its distance to .55."""
+    return dict(balance=s['balance'], edges=min(s['edges'] / .35, 1), materials=s['materials'], relief=s['relief'],
+                units=s['units'], specks=s['specks'], step=abs(s['step'] - .55))
+
+
 def scores(m, v, units=None):
     """Numbers a look is judged on (the auto mode ranks variants by `score`):
       balance   entropy of the four greys over the map, 0..1 (1: equal shares);
@@ -1618,8 +1652,9 @@ def scores(m, v, units=None):
                 tiles: a mid or dark floor keeps the white outline readable;
       specks    share of map pixels alone in their grey among their 8 neighbours (detail
                 under 2 px, which the LCD loses).
-    score = a weighted sum, higher is better; the weights are a starting point, the user's
-    verdicts are what tune them."""
+    score = a weighted sum of score_terms(), higher is better: SCORE_W0, or the weights
+    ledger.recalibrate() adopted from the user's kept/rejected looks (score_weights.json beside
+    the ledger, adopted only when they predict held-out choices better)."""
     g = v['grey'].astype(int)
     on = v['cover']
     n = max(int(on.sum()), 1)
@@ -1660,57 +1695,159 @@ def scores(m, v, units=None):
             if patch.size:
                 vals.append(float(np.mean(patch)) / 3)
         unit = float(np.mean(vals)) if vals else 0.0
-    score = 2 * balance + 1.5 * min(edges / .35, 1) + materials + relief + .6 * unit - 6 * specks \
-        - abs(step - .55)
+    t = score_terms(dict(balance=balance, edges=edges, materials=materials, relief=relief, units=unit,
+                         specks=specks, step=step))
+    import ledger                       # SCORE_W0, or the weights recalibrated on the user's choices
+    w = ledger.score_weights()
+    score = 0.0
+    for k in SCORE_TERMS:
+        score += w[k] * t[k]
     return dict(balance=round(balance, 3), edges=round(edges, 3), step=round(step, 3),
                 materials=round(materials, 3), relief=round(relief, 3), units=round(unit, 3),
                 specks=round(specks, 4), score=round(score, 3))
 
 
-LIGHTINGS = [(-1, 0.0), (-1, .5), (-1, 1.0)] + [(v, s) for v in range(4) for s in (.5, 1.0)]   # (relight_view, relight)
-VIEW_GAIN = 2.0                         # points of black walls a view must gain to keep its own lighting
+# ---------------------------------------------------------------- the user's greys (2026-12-22)
+
+# The user's approved looks, measured: the four greys' shares (white, light, dark, black) on
+# the terrain less the underside, floors and walls apart, and the mean tone (0 white .. 3
+# black), over their twelve approved looks of 2026-12-22 (16 and 88, plain C2 of 2026-11-23,
+# left out). Claude's looks of that day were judged « beaucoup trop fades, beaucoup trop
+# clairs »: their walls had 23 % black and 30 % white against these 32 % and 22 %.
+# ledger.look_target() gives the target in force: TARGET0, or look_target.json beside the
+# ledger once ledger.retarget(adopt=True) measured the user's final looks again.
+TARGET0 = dict(floor=[.281, .273, .259, .187], wall=[.224, .196, .263, .318], tone=1.454,
+               maps=[22, 32, 34, 50, 56, 72, 74, 76, 77, 85, 91, 103])
+TONE_W = .5                             # a view's tone gap (greys) against the histograms' L1
+LIGHTINGS = [(-1, 0.0)] + [(v, s) for v in range(-1, 4) for s in (.25, .5, .75, 1.0)]   # (relight_view, relight)
+VIEW_GAIN = .02                         # the fit a view must gain to keep its own lighting
+CAL_CONTRASTS = (.45, .55, .65, .75, .85, .95, 1.05, 1.15)
+CAL_BRIGHTNESS = (-2, -1.5, -1, -.5, 0, .5, 1)   # up to +1: the thresholds without the underside darken
+CAL_SHADOWS = (-1, 0)
+CAL_VOLUMES = (1, 2)                    # the user's « silhouette ou plein »: silhouettes, or folds drawn full
+CAL_THRESHOLDS = (1, 0)                 # without the underside first: it wins ties
 
 
-def lightings(m, p=None):
-    """The wall lightings the auto mode tries before the styles (user 2026-12-10: "the one
-    with the fewest black walls will be best"): by facing at 0, 50, 100 %, and each master
-    view at 50 and 100 %, with the look p's other knobs (the look in force by default); each
-    with its share of black wall pixels per view, ranked by their mean over the four views
-    (ties: the gentler, then by facing). Murond: view 0 master at 100 %, 23 % against the
-    PS1's 53 %; Zeklaus (22): by facing at 100 %.
+def parts(m, rot):
+    """View rot's terrain less the underside, as floor and wall masks of the window."""
+    k = kit(m, rot)
+    v = view(m, rot, DEFAULT)
+    t, n = v['top'], v['rows']
+    top = (v['cover'] > 0) & ~k['under'][t:t + n].astype(bool)
+    wall = k['wall'][t:t + n].astype(bool)
+    return top & ~wall, top & wall, top
+
+
+def _shares(g):
+    return np.bincount(g.ravel().astype(int), minlength=4)[:4] / max(g.size, 1)
+
+
+def fit(m, rot, p, target=None):
+    """How far view rot of look p lies from the user's greys: the L1 distance of its floor and
+    wall shares to the target's (weighted by their pixels), plus TONE_W x its tone's gap to
+    the target tone, so every view of a map lands on one tone. {cost, dist, tone}."""
+    if target is None:
+        import ledger
+        target = ledger.look_target()
+    g = view(m, rot, p)['grey']
+    fl, wa, top = parts(m, rot)
+    nf, nw = int(fl.sum()), int(wa.sum())
+    dist = (nf * np.abs(_shares(g[fl]) - target['floor']).sum()
+            + nw * np.abs(_shares(g[wa]) - target['wall']).sum()) / max(nf + nw, 1)
+    tone = float((_shares(g[top]) * np.arange(4)).sum())
+    return dict(cost=float(dist + TONE_W * abs(tone - target['tone'])), dist=float(dist), tone=tone)
+
+
+def lightings(m, p=None, target=None):
+    """The wall lightings the auto mode tries before the styles: by facing at 0 %, and by
+    facing or each master view at 25, 50, 75, 100 %, with the look p's other knobs (the look
+    in force by default); each with its share of black wall pixels per view and its fit to
+    the user's greys (fit()), ranked by the mean fit (ties: the gentler, then by facing).
+    Until 2026-12-22 the rank was the fewest black walls (user 2026-12-10): it chose 100 %
+    on six maps of eleven and washed the walls out (23 % black against the user's 32 %).
     Then per view (user 2026-12-11): a view draws with its own pair alone, so each view's
     best of the same candidates is read off the same table; a view whose best beats the
-    common one by VIEW_GAIN points or more gets it in `views`, and that lighting (the
-    common best plus those views) heads the list. Every entry carries `views`."""
+    common one by VIEW_GAIN or more gets it in `views`, and that lighting (the common best
+    plus those views) heads the list. Every entry carries `views`."""
     p = normal(ms.decision(m, 'look') if p is None else p)
     if p['style'] == 'bank':
-        return [dict(relight_view=p['relight_view'], relight=p['relight'], views={}, black=[], mean=0.0)]
+        return [dict(relight_view=p['relight_view'], relight=p['relight'], views={}, black=[], mean=0.0, fit=[], cost=0.0)]
+    if target is None:
+        import ledger
+        target = ledger.look_target()
     ks = [kit(m, r) for r in range(4)]
     out = []
     for rv, rl in LIGHTINGS:
-        black = []
-        for k in ks:
-            g, _ = render(k, dict(p, relight=rl, relight_view=rv, views={}))
+        black, fits = [], []
+        q = dict(p, relight=rl, relight_view=rv, views={})
+        for r, k in enumerate(ks):
+            g, _ = render(k, q, thresholds(m, p['percentiles'], p['thresholds']))
             black.append(round(100 * float((g[k['wall']] == 3).mean()), 1) if k['wall'].any() else 0.0)
-        out.append(dict(relight_view=rv, relight=rl, views={}, black=black, mean=round(float(np.mean(black)), 1)))
+            fits.append(round(fit(m, r, q, target)['cost'], 4))
+        out.append(dict(relight_view=rv, relight=rl, views={}, black=black, mean=round(float(np.mean(black)), 1),
+                        fit=fits, cost=round(float(np.mean(fits)), 4)))
     return per_view(out)
 
 
 def per_view(out):
-    """lightings()' ranking: the common candidates by mean (ties the gentler, then by
+    """lightings()' ranking: the common candidates by mean fit (ties the gentler, then by
     facing), then, when a view's best beats the common best's by VIEW_GAIN, the common
     best with those views' own pairs at the head."""
     gentle = lambda r: (r['relight'], r['relight_view'] >= 0)
-    out = sorted(out, key=lambda r: (r['mean'], *gentle(r)))
-    top, views, black = out[0], {}, list(out[0]['black'])
-    for i in range(len(black)):
-        b = min(out, key=lambda r: (r['black'][i], *gentle(r)))
-        if b['black'][i] <= top['black'][i] - VIEW_GAIN:
+    out = sorted(out, key=lambda r: (r['cost'], *gentle(r)))
+    top, views, black, fits = out[0], {}, list(out[0]['black']), list(out[0]['fit'])
+    for i in range(len(fits)):
+        b = min(out, key=lambda r: (r['fit'][i], *gentle(r)))
+        if b['fit'][i] <= top['fit'][i] - VIEW_GAIN:
             views[str(i)] = dict(relight=b['relight'], relight_view=b['relight_view'])
-            black[i] = b['black'][i]
+            black[i], fits[i] = b['black'][i], b['fit'][i]
     if views:
-        out.insert(0, dict(top, views=views, black=black, mean=round(float(np.mean(black)), 1)))
+        out.insert(0, dict(top, views=views, black=black, mean=round(float(np.mean(black)), 1),
+                           fit=fits, cost=round(float(np.mean(fits)), 4)))
     return out
+
+
+def calibrate(m, base=None, target=None, contrasts=CAL_CONTRASTS, brightness=CAL_BRIGHTNESS, shadows=CAL_SHADOWS,
+              volumes=CAL_VOLUMES, views=(0, 1, 2, 3), thresholds=CAL_THRESHOLDS):
+    """The user's recipe (2026-12-22), fitted to their greys: C2, seams « eau + 50 % »,
+    volumes silhouettes or full folds, the thresholds without the underside unless they fit
+    worse, a lighting per view so the four views share one tone, contrast / brightness /
+    shadow searched; base's other knobs (crisp, matter, colour, offsets, elements...) kept.
+    Every combination of the grids, both thresholds included, each view taking the best of
+    LIGHTINGS for it; the lowest summed fit() wins, without the underside on a tie. Both are
+    searched in full: the water keeps the plain thresholds whatever the contrast, so on
+    Zigolis' swamp 1 fitted .47 against .27, on Golgorand .30 against .32, and a coarse
+    probe of the two picked the wrong one on two maps of four. 15 ms a view: 8 minutes a
+    map, 17 on a machine at load 120. Returns {look (full), cost (mean over the views),
+    fits (per view), tone, spread, by_thresholds {1: best mean fit, 0: ...}}."""
+    if target is None:
+        import ledger
+        target = ledger.look_target()
+    keep = {k: v for k, v in normal(base).items()
+            if k not in ('style', 'seams', 'volumes', 'fold', 'contrast', 'brightness', 'shadow', 'relight',
+                         'relight_view', 'views', 'thresholds', 'percentiles')}
+    best, tried = None, {}
+    for th, vol in ((t, v) for t in thresholds for v in volumes):
+        for c in contrasts:
+            for br in brightness:
+                for sh in shadows:
+                    p = dict(keep, style='c2', seams=3, volumes=vol, fold=3, contrast=c, brightness=br, shadow=sh,
+                             thresholds=th)
+                    own, fits = {}, []
+                    for r in views:
+                        pr = min(LIGHTINGS, key=lambda x: fit(m, r, dict(p, views={str(r): dict(relight_view=x[0], relight=x[1])}),
+                                                              target)['cost'])
+                        own[str(r)] = dict(relight_view=pr[0], relight=pr[1])
+                        fits.append(fit(m, r, dict(p, views=own), target))
+                    tot = sum(x['cost'] for x in fits)
+                    tried[th] = min(tried.get(th, tot), tot)
+                    if best is None or tot < best[0]:
+                        best = (tot, normal(dict(p, views=own)), fits)
+    tot, p, fits = best
+    tones = [x['tone'] for x in fits]
+    return dict(look=p, cost=tot / len(fits), fits=[round(x['cost'], 4) for x in fits],
+                tone=float(np.mean(tones)), spread=max(tones) - min(tones),
+                by_thresholds={t: round(v / len(fits), 4) for t, v in tried.items()})
 
 
 def LIGHTING_FR(li):
@@ -1747,7 +1884,7 @@ def grid(m, rot=0, styles=None, contrasts=(.45, .65, .85), brightness=(-1, 0, 1)
 def auto(m, rot=0, author='claude'):
     """The auto mode ("la baguette magique"): rank the variants and, when the best is not
     the look in force, PROPOSE it (the user approves; a locked look refuses). The wall
-    lighting first (lightings(): the fewest black walls over the four views, each view its own where it gains), then the
+    lighting first (lightings(): the nearest the user's greys over the four views, each view its own where it gains), then the
     styles on view rot with it. Claude reads the variant sheet before trusting the numbers:
     they find a candidate, the eye decides."""
     li = lightings(m)[0]

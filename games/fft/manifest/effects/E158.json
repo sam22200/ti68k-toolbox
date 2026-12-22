@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E158",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "cloud",
+  "motion": "rise",
+  "element": "status",
+  "scale": "target",
+  "summary": "Des bulles montent puis gonflent en gros nuage de paroles lumineux qui éclate.",
+  "family": {
+   "id": "thought-bubble",
+   "head": "E157",
+   "confidence": 0.95
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

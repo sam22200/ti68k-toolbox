@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E268",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "scatter",
+  "element": "fire",
+  "scale": "target",
+  "summary": "Une plume rouge descend, s'embrase puis se divise en flammèches qui s'éparpillent.",
+  "family": {
+   "id": "ignite-flame-split",
+   "head": "E268",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

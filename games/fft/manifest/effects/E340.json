@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E340",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "projectile",
+  "motion": "travel",
+  "element": "fire",
+  "scale": "target",
+  "summary": "Une boule de feu file en diagonale puis se dresse en flamme verticale sur la cible.",
+  "family": {
+   "id": "diagonal-comet-flare",
+   "head": "E340",
+   "confidence": 0.75
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}
