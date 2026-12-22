@@ -134,7 +134,9 @@
     "at": "2026-12-22T10:51:54-06:00",
     "note": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis pleins, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 23/28/19/31 (noir/gris foncé/gris clair/blanc), ton 1.43 (cible 1.45), écart de ton entre vues 0.23 (ce matin 0.24) ; distance à ta cible 0.26. Plus clair que ce matin : ton 1.43 contre 1.64 (blanc 31 % contre 19 %). "
    },
-   "confidence": "medium"
+   "confidence": "medium",
+   "applied": false,
+   "built": false
   },
   "weather": {
    "value": "strong-storm",
@@ -204,7 +206,24 @@
    "built": false
   }
  },
- "annotations": [],
+ "annotations": [
+  {
+   "id": 1,
+   "view": "ps1:0",
+   "x": null,
+   "y": null,
+   "tile": null,
+   "kind": "idea",
+   "text": "Combat avec Alma et Agrias en invitées ; c'est à la suite de ce combat qu'Agrias rejoint l'équipe (remarque de l'utilisateur, duel b004 du 2026-12-22).",
+   "state": "done",
+   "author": "claude",
+   "at": "2026-12-22T15:43:53-06:00",
+   "replies": [],
+   "context": {
+    "general": true
+   }
+  }
+ ],
  "units": [
   {
    "name": "Agrias",
