@@ -1,9 +1,25 @@
 {
  "schema": "FFT_EFFECT_1",
  "id": "E015",
- "verdict": null,
+ "verdict": {
+  "value": "share",
+  "state": "approved",
+  "by": "user",
+  "at": "2026-12-22T06:57:54",
+  "note": "",
+  "share_with": "E174"
+ },
  "variants": {},
- "notes": [],
+ "notes": [
+  {
+   "id": 1,
+   "by": "claude",
+   "text": "Rendus par Claude : pas possible pour Holy. Sur la TI, Holy est joué par un programme natif (1 629 o, film livré), pas par une banque d'images ; les variantes (échelle, images gardées, gain) ne s'appliquent qu'à une banque. Tu viens de régler E015 sur « partager E174 » (Dark Holy, banque candidate ~6 000 o) : si tu veux des variantes, redemande-les sur la fiche de E174, et je les ferai là-bas. À noter : avec ce partage, Holy prendrait la banque de Dark Holy à la place de son programme de 1 629 o.",
+   "at": "2026-12-22T06:59:03",
+   "replies": [],
+   "closed": false
+  }
+ ],
  "ai": {
   "shape": "pillar",
   "motion": "fall",
@@ -17,6 +33,20 @@
   },
   "by": "claude",
   "at": "2026-12-21T09:01:15",
-  "state": "proposed"
- }
+  "state": "approved",
+  "decided_by": "user",
+  "decided_at": "2026-12-22T06:57:59"
+ },
+ "asks": [
+  {
+   "id": 1,
+   "what": "variants",
+   "note": null,
+   "author": "user",
+   "at": "2026-12-22T06:57:57-06:00",
+   "state": "done",
+   "done_at": "2026-12-22T06:59:03-06:00",
+   "done_by": "claude"
+  }
+ ]
 }
