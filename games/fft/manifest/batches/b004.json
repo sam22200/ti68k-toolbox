@@ -1,0 +1,296 @@
+{
+ "schema": "FFT_STUDIO_BATCH_1",
+ "id": "b004",
+ "title": "Chapitre II : looks du nouvel outil (8 cartes)",
+ "author": "claude",
+ "at": "2026-12-22T13:18:43-06:00",
+ "seed": 507990350,
+ "frac": 0.1,
+ "min": 3,
+ "items": [
+  {
+   "studio": "maps",
+   "subject": "12",
+   "key": "look",
+   "value": {
+    "contrast": 1.15,
+    "brightness": -1.0,
+    "volumes": 1,
+    "views": {
+     "0": {
+      "relight": 0.25,
+      "relight_view": 2
+     },
+     "1": {
+      "relight": 0.25,
+      "relight_view": 2
+     },
+     "2": {
+      "relight": 0.75,
+      "relight_view": 1
+     },
+     "3": {
+      "relight": 0.25,
+      "relight_view": 2
+     }
+    },
+    "thresholds": 1
+   },
+   "confidence": "medium",
+   "why": "Ta préférence du 2026-12-22, sur les planches PS1 (reconstruction) | posté ce matin | sortie de l'outil : « globalement je préfère le nouveau ». Sortie de l'outil fusionné (679d958c), qui remplace le look approuvé ce matin. Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes, seuils sans le dessous, éclairage réglé vue par vue pour un même ton. Calé sur les gris de tes 12 looks approuvés : terrain 24/27/26/23 (noir/gris foncé/gris clair/blanc), ton 1.53 (cible 1.45), écart de ton entre vues 0.30 ; distance à ta cible 0.23. ",
+   "item": "map:012",
+   "ps1": "maps/api/maps/12/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/12/img/ti/0.png?units=0&look=%7B%22contrast%22%3A1.15%2C%22brightness%22%3A-1.0%2C%22volumes%22%3A1%2C%22views%22%3A%7B%220%22%3A%7B%22relight%22%3A0.25%2C%22relight_view%22%3A2%7D%2C%221%22%3A%7B%22relight%22%3A0.25%2C%22relight_view%22%3A2%7D%2C%222%22%3A%7B%22relight%22%3A0.75%2C%22relight_view%22%3A1%7D%2C%223%22%3A%7B%22relight%22%3A0.25%2C%22relight_view%22%3A2%7D%7D%2C%22thresholds%22%3A1%7D",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "13",
+   "key": "look",
+   "value": {
+    "contrast": 1.05,
+    "brightness": 0.5,
+    "shadow": -1.0,
+    "views": {
+     "0": {
+      "relight": 0.75,
+      "relight_view": 1
+     },
+     "1": {
+      "relight": 0.0,
+      "relight_view": -1
+     },
+     "2": {
+      "relight": 0.0,
+      "relight_view": -1
+     },
+     "3": {
+      "relight": 0.75,
+      "relight_view": 2
+     }
+    },
+    "thresholds": 1
+   },
+   "confidence": "high",
+   "why": "Ta préférence du 2026-12-22, sur les planches PS1 (reconstruction) | posté ce matin | sortie de l'outil : « globalement je préfère le nouveau ». Sortie de l'outil fusionné (679d958c), qui remplace le look approuvé ce matin. Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis, seuils sans le dessous, éclairage réglé vue par vue pour un même ton. Calé sur les gris de tes 12 looks approuvés : terrain 23/24/29/23 (noir/gris foncé/gris clair/blanc), ton 1.48 (cible 1.45), écart de ton entre vues 0.06 ; distance à ta cible 0.22. ",
+   "item": "map:013",
+   "ps1": "maps/api/maps/13/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/13/img/ti/0.png?units=0&look=%7B%22contrast%22%3A1.05%2C%22brightness%22%3A0.5%2C%22shadow%22%3A-1.0%2C%22views%22%3A%7B%220%22%3A%7B%22relight%22%3A0.75%2C%22relight_view%22%3A1%7D%2C%221%22%3A%7B%22relight%22%3A0.0%2C%22relight_view%22%3A-1%7D%2C%222%22%3A%7B%22relight%22%3A0.0%2C%22relight_view%22%3A-1%7D%2C%223%22%3A%7B%22relight%22%3A0.75%2C%22relight_view%22%3A2%7D%7D%2C%22thresholds%22%3A1%7D",
+   "part": "block"
+  },
+  {
+   "studio": "maps",
+   "subject": "35",
+   "key": "look",
+   "value": {
+    "contrast": 1.15,
+    "views": {
+     "0": {
+      "relight": 0.5,
+      "relight_view": 1
+     },
+     "1": {
+      "relight": 0.5,
+      "relight_view": 0
+     },
+     "2": {
+      "relight": 1.0,
+      "relight_view": 3
+     },
+     "3": {
+      "relight": 0.0,
+      "relight_view": -1
+     }
+    },
+    "thresholds": 1
+   },
+   "confidence": "low",
+   "why": "Ta préférence du 2026-12-22, sur les planches PS1 (reconstruction) | posté ce matin | sortie de l'outil : « globalement je préfère le nouveau ». Sortie de l'outil fusionné (679d958c), qui remplace le look approuvé ce matin. Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis, seuils sans le dessous, éclairage réglé vue par vue pour un même ton. Calé sur les gris de tes 12 looks approuvés : terrain 25/19/30/26 (noir/gris foncé/gris clair/blanc), ton 1.42 (cible 1.45), écart de ton entre vues 0.25 ; distance à ta cible 0.36. Vue 0 pâle (tes cartes approuvées : 31 % de gris moyens et plus sur chaque vue). Loin de ta cible : à juger sur la planche. ",
+   "item": "map:035",
+   "ps1": "maps/api/maps/35/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/35/img/ti/0.png?units=0&look=%7B%22contrast%22%3A1.15%2C%22views%22%3A%7B%220%22%3A%7B%22relight%22%3A0.5%2C%22relight_view%22%3A1%7D%2C%221%22%3A%7B%22relight%22%3A0.5%2C%22relight_view%22%3A0%7D%2C%222%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A3%7D%2C%223%22%3A%7B%22relight%22%3A0.0%2C%22relight_view%22%3A-1%7D%7D%2C%22thresholds%22%3A1%7D",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "63",
+   "key": "look",
+   "value": {
+    "contrast": 1.05,
+    "shadow": -1.0,
+    "crisp": 0.25,
+    "views": {
+     "0": {
+      "relight": 0.25,
+      "relight_view": -1
+     },
+     "1": {
+      "relight": 1.0,
+      "relight_view": -1
+     },
+     "2": {
+      "relight": 1.0,
+      "relight_view": -1
+     },
+     "3": {
+      "relight": 0.25,
+      "relight_view": -1
+     }
+    },
+    "thresholds": 1
+   },
+   "confidence": "medium",
+   "why": "Ta préférence du 2026-12-22, sur les planches PS1 (reconstruction) | posté ce matin | sortie de l'outil : « globalement je préfère le nouveau ». Sortie de l'outil fusionné (679d958c), qui remplace le look approuvé ce matin. Sur Golgorand tu hésites (« pour le premier je sais pas trop entre l'ancien et le nouveau ») : à trancher en zoom, l'ancien reste en vigueur tant que tu n'approuves pas. Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis, seuils sans le dessous, éclairage réglé vue par vue pour un même ton. Calé sur les gris de tes 12 looks approuvés : terrain 26/29/24/21 (noir/gris foncé/gris clair/blanc), ton 1.60 (cible 1.45), écart de ton entre vues 0.19 ; distance à ta cible 0.30. ",
+   "item": "map:063",
+   "ps1": "maps/api/maps/63/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/63/img/ti/0.png?units=0&look=%7B%22contrast%22%3A1.05%2C%22shadow%22%3A-1.0%2C%22crisp%22%3A0.25%2C%22views%22%3A%7B%220%22%3A%7B%22relight%22%3A0.25%2C%22relight_view%22%3A-1%7D%2C%221%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A-1%7D%2C%222%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A-1%7D%2C%223%22%3A%7B%22relight%22%3A0.25%2C%22relight_view%22%3A-1%7D%7D%2C%22thresholds%22%3A1%7D",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "80",
+   "key": "look",
+   "value": {
+    "contrast": 1.05,
+    "brightness": 1.0,
+    "crisp": 0.25,
+    "views": {
+     "0": {
+      "relight": 0.75,
+      "relight_view": 1
+     },
+     "1": {
+      "relight": 0.75,
+      "relight_view": 2
+     },
+     "2": {
+      "relight": 0.5,
+      "relight_view": 1
+     },
+     "3": {
+      "relight": 1.0,
+      "relight_view": 1
+     }
+    },
+    "thresholds": 1
+   },
+   "confidence": "high",
+   "why": "Ta préférence du 2026-12-22, sur les planches PS1 (reconstruction) | posté ce matin | sortie de l'outil : « globalement je préfère le nouveau ». Sortie de l'outil fusionné (679d958c), qui remplace le look approuvé ce matin. Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis, seuils sans le dessous, éclairage réglé vue par vue pour un même ton. Calé sur les gris de tes 12 looks approuvés : terrain 23/29/23/26 (noir/gris foncé/gris clair/blanc), ton 1.48 (cible 1.45), écart de ton entre vues 0.09 ; distance à ta cible 0.11. ",
+   "item": "map:080",
+   "ps1": "maps/api/maps/80/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/80/img/ti/0.png?units=0&look=%7B%22contrast%22%3A1.05%2C%22brightness%22%3A1.0%2C%22crisp%22%3A0.25%2C%22views%22%3A%7B%220%22%3A%7B%22relight%22%3A0.75%2C%22relight_view%22%3A1%7D%2C%221%22%3A%7B%22relight%22%3A0.75%2C%22relight_view%22%3A2%7D%2C%222%22%3A%7B%22relight%22%3A0.5%2C%22relight_view%22%3A1%7D%2C%223%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A1%7D%7D%2C%22thresholds%22%3A1%7D",
+   "part": "block"
+  },
+  {
+   "studio": "maps",
+   "subject": "83",
+   "key": "look",
+   "value": {
+    "contrast": 0.85,
+    "brightness": 0.5,
+    "shadow": -1.0,
+    "matter": 0.25,
+    "crisp": 0.25,
+    "views": {
+     "0": {
+      "relight": 1.0,
+      "relight_view": 2
+     },
+     "1": {
+      "relight": 1.0,
+      "relight_view": 0
+     },
+     "2": {
+      "relight": 0.75,
+      "relight_view": 0
+     },
+     "3": {
+      "relight": 1.0,
+      "relight_view": 0
+     }
+    },
+    "thresholds": 1
+   },
+   "confidence": "medium",
+   "why": "Ta préférence du 2026-12-22, sur les planches PS1 (reconstruction) | posté ce matin | sortie de l'outil : « globalement je préfère le nouveau ». Sortie de l'outil fusionné (679d958c), qui remplace le look approuvé ce matin. Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis, seuils sans le dessous, éclairage réglé vue par vue pour un même ton. Calé sur les gris de tes 12 looks approuvés : terrain 27/24/24/26 (noir/gris foncé/gris clair/blanc), ton 1.51 (cible 1.45), écart de ton entre vues 0.10 ; distance à ta cible 0.31. ",
+   "item": "map:083",
+   "ps1": "maps/api/maps/83/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/83/img/ti/0.png?units=0&look=%7B%22contrast%22%3A0.85%2C%22brightness%22%3A0.5%2C%22shadow%22%3A-1.0%2C%22matter%22%3A0.25%2C%22crisp%22%3A0.25%2C%22views%22%3A%7B%220%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A2%7D%2C%221%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A0%7D%2C%222%22%3A%7B%22relight%22%3A0.75%2C%22relight_view%22%3A0%7D%2C%223%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A0%7D%7D%2C%22thresholds%22%3A1%7D",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "84",
+   "key": "look",
+   "value": {
+    "brightness": 0.5,
+    "crisp": 0.25,
+    "views": {
+     "0": {
+      "relight": 0.5,
+      "relight_view": 3
+     },
+     "1": {
+      "relight": 1.0,
+      "relight_view": 2
+     },
+     "2": {
+      "relight": 1.0,
+      "relight_view": 3
+     },
+     "3": {
+      "relight": 1.0,
+      "relight_view": 2
+     }
+    }
+   },
+   "confidence": "medium",
+   "why": "Ta préférence du 2026-12-22, sur les planches PS1 (reconstruction) | posté ce matin | sortie de l'outil : « globalement je préfère le nouveau ». Sortie de l'outil fusionné (679d958c), qui remplace le look approuvé ce matin. Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis, seuils sur toute la géométrie (sans le dessous, 0.31 contre 0.26), éclairage réglé vue par vue pour un même ton. Calé sur les gris de tes 12 looks approuvés : terrain 21/24/26/29 (noir/gris foncé/gris clair/blanc), ton 1.37 (cible 1.45), écart de ton entre vues 0.17 ; distance à ta cible 0.26. ",
+   "item": "map:084",
+   "ps1": "maps/api/maps/84/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/84/img/ti/0.png?units=0&look=%7B%22brightness%22%3A0.5%2C%22crisp%22%3A0.25%2C%22views%22%3A%7B%220%22%3A%7B%22relight%22%3A0.5%2C%22relight_view%22%3A3%7D%2C%221%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A2%7D%2C%222%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A3%7D%2C%223%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A2%7D%7D%7D",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "87",
+   "key": "look",
+   "value": {
+    "contrast": 1.15,
+    "brightness": 1.0,
+    "crisp": 0.25,
+    "views": {
+     "0": {
+      "relight": 0.5,
+      "relight_view": 2
+     },
+     "1": {
+      "relight": 0.75,
+      "relight_view": 3
+     },
+     "2": {
+      "relight": 0.5,
+      "relight_view": 0
+     },
+     "3": {
+      "relight": 0.75,
+      "relight_view": 1
+     }
+    },
+    "thresholds": 1
+   },
+   "confidence": "medium",
+   "why": "Ta préférence du 2026-12-22, sur les planches PS1 (reconstruction) | posté ce matin | sortie de l'outil : « globalement je préfère le nouveau ». Sortie de l'outil fusionné (679d958c), qui remplace le look approuvé ce matin. Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis, seuils sans le dessous, éclairage réglé vue par vue pour un même ton. Calé sur les gris de tes 12 looks approuvés : terrain 24/28/22/26 (noir/gris foncé/gris clair/blanc), ton 1.50 (cible 1.45), écart de ton entre vues 0.23 ; distance à ta cible 0.24. ",
+   "item": "map:087",
+   "ps1": "maps/api/maps/87/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/87/img/ti/0.png?units=0&look=%7B%22contrast%22%3A1.15%2C%22brightness%22%3A1.0%2C%22crisp%22%3A0.25%2C%22views%22%3A%7B%220%22%3A%7B%22relight%22%3A0.5%2C%22relight_view%22%3A2%7D%2C%221%22%3A%7B%22relight%22%3A0.75%2C%22relight_view%22%3A3%7D%2C%222%22%3A%7B%22relight%22%3A0.5%2C%22relight_view%22%3A0%7D%2C%223%22%3A%7B%22relight%22%3A0.75%2C%22relight_view%22%3A1%7D%7D%2C%22thresholds%22%3A1%7D",
+   "part": "doubt"
+  }
+ ],
+ "sample": [
+  1,
+  4
+ ],
+ "verdicts": {},
+ "state": "sampling"
+}
