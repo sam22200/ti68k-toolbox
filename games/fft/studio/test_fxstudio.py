@@ -300,8 +300,10 @@ def test_console_pull():
         '2.json': dict(type='share', key='E019', share_with='E017', **{'from': '3ds'}),
         '3.json': dict(type='verdict', key='E017', value='keep', **{'from': '3ds'}),
         '4.json': dict(type='ask', key='E017', value='variants', **{'from': '3ds'}),
+        '5.json': dict(type='bogus', key='E017', **{'from': '3ds'}),
+        '0.json.err': 'an earlier answer, for the console only',
     }
-    gone = []
+    gone, put = [], {}
 
     def req(host, token, method, path, body=None, timeout=60):
         name = path.rsplit('/', 1)[-1]
@@ -309,6 +311,9 @@ def test_console_pull():
             return 200, json.dumps(dict(entries=[dict(name=k) for k in out])).encode()
         if method == 'GET':
             return 200, json.dumps(out[name]).encode()
+        if method == 'PUT':
+            put[name] = body.decode()
+            return 200, b''
         gone.append(name)
         return 200, b''
     keep = tds.target, tds.req, F.catalogue
@@ -318,7 +323,9 @@ def test_console_pull():
         r = fxtds.pull()
     finally:
         tds.target, tds.req, F.catalogue = keep
-    assert not r['errors'] and sorted(gone) == ['1.json', '2.json', '3.json', '4.json'], r
+    # a failure is said back to the console (NAME.err, its strip) and the request deleted, not retried
+    assert len(r['errors']) == 1 and sorted(gone) == ['1.json', '2.json', '3.json', '4.json', '5.json'], r
+    assert list(put) == ['5.json.err'] and 'bogus' in put['5.json.err'], put
     assert [(e, x['what']) for e, x in D.asks()] == [('E017', 'variants')]
     n = D.load('E017')['notes'][-1]
     assert n['text'] == 'trop haut' and n['report']['kind'] == 'framing' and n['report']['side'] == 'ti', n

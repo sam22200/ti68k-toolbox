@@ -1,7 +1,8 @@
 """The Effects Studio on the 3DS, both ways (E3, EFFECT_STUDIO.md). The PC pushes with
 fxstudio.push_3ds (studio/efx/: the list, the films, each effect's ID.txt with its verdict,
 last note, coverage, 68000 peak and share candidate); the console writes one JSON file per
-request in studio/efx/out/, which `pull` applies as the user's and deletes:
+request in studio/efx/out/, which `pull` applies as the user's and deletes (a failure: its
+reason written back as NAME.err, which the console's strip shows, and the request deleted):
   verdict {key, value keep|share|drop, share_with?}   approve {key}   note {key, text}
   share {key, with}: picked by hand in the whole game's list (fxcatalog.share_pick decides
   which of the two plays the other's bank)
@@ -25,7 +26,7 @@ def pull(host=None):
         return dict(done=[], errors=[])
     done, errors = [], []
     for e in sorted(json.loads(body).get('entries', []), key=lambda e: e['name']):
-        if e.get('dir'):
+        if e.get('dir') or not e['name'].endswith('.json'):   # NAME.err: an answer for the console
             continue
         st, raw = tds.req(host, token, 'GET', '%s/out/%s' % (DIR, e['name']))
         try:
@@ -64,8 +65,10 @@ def pull(host=None):
                 done.append('%s note #%d' % (key, D.annotate(key, o.get('text') or '')))
             else:
                 raise ValueError('unknown type %r' % t)
-        except Exception as x:                         # kept on the console, said here
+        except Exception as x:                         # said here and on the console (its strip, NAME.err)
             errors.append('%s: %s' % (e['name'], x))
+            tds.req(host, token, 'PUT', '%s/out/%s.err' % (DIR, e['name']), str(x)[:110].encode('utf-8'))
+            tds.req(host, token, 'DELETE', '%s/out/%s' % (DIR, e['name']))
             continue
         tds.req(host, token, 'DELETE', '%s/out/%s' % (DIR, e['name']))
     return dict(done=done, errors=errors)
