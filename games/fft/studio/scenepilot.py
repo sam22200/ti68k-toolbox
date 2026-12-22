@@ -299,6 +299,26 @@ class Stage:
         self.who = persons(sid)
         self.lines = [dict(ln, t=ln['f'] / T60) for ln in self.track['lines']]
         self.end = max(s['t'] for v in self.tr.values() for s in v)
+        # a replay that ran into its frame cap (059: 40000 frames, the scene over at 52 s)
+        # leaves a last sample long after anything moved: the scene ends a second after the
+        # last change (and after the last line), the tail is cut and said
+        # A 'battle' entry's trace runs on into the battle: its event ends with its last line.
+        # Any trace may also sit still long after the scene (the replay's cap): the scene ends a
+        # second after the last change, if that is more than 20 s before the trace's end.
+        sig = lambda u: tuple((k, json.dumps(v, sort_keys=True)) for k, v in sorted(u.items()) if k != 't')  # noqa: E731
+        moved = [v[0]['t'] for v in self.tr.values()]
+        for v in self.tr.values():
+            moved += [b['t'] for a, b in zip(v, v[1:]) if sig(a) != sig(b)]
+        n = len(self.lines)
+        last_line = self.line_close(n - 1) if n else 0
+        stop = max(max(moved), last_line) + 1
+        if self.s.get('kind') == 'battle' and n:
+            stop = min(stop, last_line + 2)
+        self.tail_cut = None
+        if self.end - stop > (0 if self.s.get('kind') == 'battle' else 20):
+            self.tail_cut = round(self.end - stop, 1)
+            self.end = stop
+            self.tr = {cid: [u for u in v if u['t'] <= self.end] or v[:1] for cid, v in self.tr.items()}
         self.runs = {cid: runs(v) for cid, v in self.tr.items()}
         self.win = None
 
@@ -353,7 +373,11 @@ class Stage:
         """The TI frame; a pose the body has no frame for (Balbanes's battle frames: his
         body is an EVTCHR bank) takes its idle pose, counted in self.missing."""
         i = self.who[cid]['sheet']
-        s, err = ss.ti_frame(i, pid)
+        try:
+            s, err = ss.ti_frame(i, pid)
+        except (KeyError, ValueError) as e:        # an unknown sheet (id 0): not drawn
+            self.missing[(i, pid)] = str(e)
+            return None
         if s is None:
             self.missing[(i, pid)] = err
             s, _ = ss.ti_frame(i, ss.idle_pose(i))

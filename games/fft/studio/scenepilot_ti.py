@@ -53,6 +53,43 @@ def bank_frames(name):
     return [extract.unlzsa1(raw[base + offs[k]:base + offs[k + 1]])[:208] for k in range(n)]
 
 
+# Event-only persons speak with a face of EVENT/EVTFACE.BIN (OBSERVED: 8 blocks of 8192 bytes,
+# each 8 faces of 32 x 48 at 4 bits, low nibble left, then 8 palettes of 16 BGR555 colours at
+# 6144; empty slots repeat face 0). Face 0 is Balbanes (00d's PS1 frame 1390: white hair tied
+# back, gold collar); the index per person is read off the films, not yet off the scripts.
+EVTFACE = {'balbanes': 0}
+
+
+def evtface(disc, files, k, look=None):
+    """EVTFACE face k as the shipped portrait record (common_portraits.convert's planes)."""
+    import common_portraits as cp
+    import interface
+    b = disc.read(*files['EVENT/EVTFACE.BIN'])[k // 8 * 8192:(k // 8 + 1) * 8192]
+    f = np.frombuffer(b[k % 8 * 768:(k % 8 + 1) * 768], np.uint8)
+    img = np.empty(1536, np.uint8)
+    img[::2], img[1::2] = f & 15, f >> 4
+    pal = np.frombuffer(b[6144 + k % 8 * 32:6144 + k % 8 * 32 + 32], '<u2').astype(int)
+    return bytes(interface.planes(cp.convert(np.ascontiguousarray(img.reshape(48, 32)), pal, look), 32))
+
+
+def portrait_source(st, speaker):
+    """Where a speaker's portrait comes from: ('spr', NAME) for a person with a battle sheet,
+    ('evt', K) for an event-only person (EVTFACE), None when unknown (name only, reported)."""
+    cid = st.speaker_of(dict(speaker=speaker))
+    if cid is None:
+        return None
+    w = st.who[cid]
+    if w['key'] in EVTFACE:
+        return ('evt', EVTFACE[w['key']])
+    try:
+        sh = ss.sheet(w['sheet'])
+    except (KeyError, ValueError):
+        return None
+    if sh.get('evt'):
+        return None
+    return ('spr', sh['name'])
+
+
 def portraits(speakers):
     """ffcp with the speakers' portraits added (FCP2, identity_pool.h): aliases first, the
     three ID directories, the five meta words, the portraits, the generic names."""
@@ -79,7 +116,7 @@ def portraits(speakers):
         if spr is None:
             missing.append(name)
             continue
-        raw = cp.portrait(disc, files, spr)
+        raw = evtface(disc, files, spr[1]) if spr[0] == 'evt' else cp.portrait(disc, files, spr[1])
         if raw not in faces:
             faces.append(raw)
         aliases.append((faces.index(raw), name))
@@ -118,14 +155,36 @@ def pages(text, rows):
     return out + [cur]
 
 
-def build(sid='00d', rows=None, log=print):
+def box_hides(states, parts, top):
+    """The share of actor pixels a line's box hides, summed over its pages and the actors'
+    states while it is open: the player's box (beats.inc: 6 + 7 px a row, its name tab 11
+    more, at the top or the bottom) against each actor's 16 x 26 rectangle (feet at y)."""
+    out = 0.
+    for x in parts:
+        h = 6 + 7 * max(1, math.ceil(len(x) / sp.CHARS))
+        y0, y1 = (0, h + 10) if top else (100 - h - 11, 100)
+        for acts in states:
+            for a in acts:
+                out += max(0, min(a[3] + 5, y1) - max(a[3] - 21, y0)) / 26
+    return out
+
+
+def box_top(states, parts):
+    """The box at the top when it hides fewer actor pixels there (ties: the bottom)."""
+    return box_hides(states, parts, True) < box_hides(states, parts, False)
+
+
+def build(sid='00d', rows=3, st=None, bud=None, log=print):
     """rows: the most box rows a beat may show (None: the player's own six and its
-    continuation pages); a longer line becomes several beats, its dwell shared by length."""
+    continuation pages); a longer line becomes several beats, its dwell shared by length.
+    Three by default: a six-row box opening cold peaked at 502k cycles on 00d, three at 395k
+    (the user, 2026-12-22: under 418k). The box's side per line is the pilot's (the side that
+    hides fewer actor pixels), bit 7 of the beat's event (scene.c)."""
     import extract
     import scene_picture as spic
     import units
-    st = sp.Stage(sid)
-    bud = sp.budget(sid, st.who, st.tr, st.lines, st.speaker_of)
+    st = st or sp.Stage(sid)
+    bud = bud or sp.budget(sid, st.who, st.tr, st.lines, st.speaker_of)
     out = sc.WORK / sid / 'ti-real'
     out.mkdir(parents=True, exist_ok=True)
     fx, fy = st.frame['x'] // 8 * 8, st.frame['y']
@@ -160,12 +219,25 @@ def build(sid='00d', rows=None, log=print):
         table.append(k)
         return logical[(sheet, pid, flip)]
 
-    gfx = {cid: GFX0 + n for n, cid in enumerate(sorted(st.tr))}
-    slot = {cid: n for n, cid in enumerate(sorted(st.tr))}
+    def usable(cid):
+        """A 16 x 26 body the player draws (a wide monster body, FMB, or an unknown sheet:
+        not in B0; listed in info['unsupported'])."""
+        try:
+            i = st.who[cid]['sheet']
+            f, _ = ss.ti_frame(i, ss.idle_pose(i))
+            return f is not None and f.shape == (units.H, units.W)
+        except (KeyError, ValueError):
+            return False
+    cast = [cid for cid in sorted(st.tr) if usable(cid)]
+    unsupported = sorted(set(st.tr) - set(cast))
+    if len(cast) > 16:
+        raise ValueError('%d actors: a beat holds 16 slots' % len(cast))
+    gfx = {cid: GFX0 for cid in cast}        # every actor >= 11: no walk-in offset, no walk cycle
+    slot = {cid: n for n, cid in enumerate(cast)}
 
     def state(t):
         acts = []
-        for cid in sorted(st.tr):
+        for cid in cast:
             a = st.actor(cid, t)
             if a is None:
                 continue
@@ -201,10 +273,11 @@ def build(sid='00d', rows=None, log=print):
             acts = state(mid)
             speaker = ascii_text(ln.get('speaker') or '')
             parts = pages(ascii_text(ln['text']), rows)
+            ev = EVENT | (0x80 if box_top([state(u) for u in times[k:] if u < t1] + [acts], parts) else 0)
             total = sum(len(x) for x in parts)
             span = int(round(t1 * TI_HZ)) - cum
             for x in parts:
-                beats.append(dict(event=EVENT, actors=acts, hold=0, speaker=speaker, text=x,
+                beats.append(dict(event=ev, actors=acts, hold=0, speaker=speaker, text=x,
                                   t=t, line=ln['message'], dwell=int(round(span * len(x) / total))))
             cum += span
             k += 1
@@ -242,8 +315,7 @@ def build(sid='00d', rows=None, log=print):
         at += len(s)
     bank = bytes(head) + b''.join(streams)
     speakers = sorted({b['speaker'] for b in beats if b['speaker']})
-    spr = {'Alma': 'ARUMA', 'Zalbag': 'ZARU', 'Lord Dycedarg': 'DAISU', 'Dycedarg': 'DAISU', 'Ramza': 'RAMUZA2'}
-    ffcp, added, missing = portraits([(s, spr.get(s)) for s in speakers])
+    ffcp, added, missing = portraits([(s, portrait_source(st, s)) for s in speakers])
     files = {SET: scene, TABLE: table_raw, BANK: bank, 'ffcp': ffcp}
     for name, raw in files.items():
         (out / (name + '.bin')).write_bytes(raw)
@@ -255,7 +327,8 @@ def build(sid='00d', rows=None, log=print):
                 pack_added=len(scene) + len(table_raw) + len(bank),
                 portraits_added=added, portraits_missing=missing,
                 no_frame={'%s:%s' % k: v for k, v in st.missing.items()},
-                slots={st.who[c]['key']: dict(slot=slot[c], gfx=gfx[c]) for c in st.tr},
+                slots={str(c): dict(slot=slot[c], gfx=gfx[c], key=st.who[c]['key']) for c in cast},
+                unsupported={str(c): dict(key=st.who[c]['key'], sheet=st.who[c]['sheet']) for c in unsupported},
                 trace=[dict(t=b['t'], line=b['line'], hold=b['hold'], speaker=b['speaker'], dwell=b.get('dwell'),
                             actors=[dict(slot=a[0] >> 4, gfx=a[0] & 15, depth=a[1] >> 2, flip=bool(a[1] & 2),
                                          x=a[2], y=a[3], pose=a[4]) for a in b['actors']]) for b in beats],
@@ -390,7 +463,7 @@ def measure(sid='00d', log=print):
     return res
 
 
-def compare(sid='00d', log=print):
+def compare(sid='00d', st=None, bud=None, log=print):
     """The real player's trace (player.log: every frame, every actor's feet, face byte, logical
     pose and drawn frame; the box) against the pilot's (scenepilot.Stage.shot, the same
     budget) and the PS1's (cast.json), at the PS1's samples. TI time of a PS1 time: the
@@ -415,9 +488,10 @@ def compare(sid='00d', log=print):
         beat_at.setdefault(beat, f)
     boxes = {int(m[1]): int(m[2]) for m in re.finditer(r'tilog: box (\d+) (\d+)', log_)}
     opens = [(int(m[1]), int(m[2])) for m in re.finditer(r'tilog: dlg (\d+) (\d+) ', log_)]
-    st = sp.Stage(sid)
-    bud = sp.budget(sid, st.who, st.tr, st.lines, st.speaker_of)
-    slot_of = {c: info['slots'][st.who[c]['key']]['slot'] for c in st.tr}
+    st = st or sp.Stage(sid)
+    bud = bud or sp.budget(sid, st.who, st.tr, st.lines, st.speaker_of)
+    slot_of = {c: info['slots'][str(c)]['slot'] for c in st.tr if str(c) in info['slots']}
+    skip = {int(c) for c in info.get('unsupported', {})}
     table = list(struct.unpack('>%dH' % info['logical'], (out / (TABLE + '.bin')).read_bytes()))
     fx, fy = info['window']['x'], info['window']['y']
     starts = [(b['t'], k) for k, b in enumerate(info['trace'])]
@@ -437,8 +511,11 @@ def compare(sid='00d', log=print):
         row = ti.get(f, {}) if f is not None else {}
         seen = set()
         for a in acts:
+            if a['cid'] in skip:                   # a body B0 cannot draw: counted apart
+                stats['unsupported'] = stats.get('unsupported', 0) + 1
+                continue
             stats['samples'] += 1
-            who = st.who[a['cid']]['key']
+            who = st.who[a['cid']]['key'] or 'id%d' % a['cid']
             r = row.get(slot_of[a['cid']])
             if r is None:
                 gaps.append((t, who, 'missing'))
@@ -463,7 +540,7 @@ def compare(sid='00d', log=print):
                 gaps.append((t, who, 'image de marche' if r['walk'] else 'image en attente (cache)'))
                 stats['drawn'] += 1
         for slot in set(row) - seen:
-            who = next(st.who[c]['key'] for c, s_ in slot_of.items() if s_ == slot)
+            who = next((st.who[c]['key'] or 'id%d' % c) for c, s_ in slot_of.items() if s_ == slot)
             gaps.append((t, who, 'en trop'))
             stats['extra'] += 1
     # the box, the window, the lines' timing
@@ -485,11 +562,11 @@ def compare(sid='00d', log=print):
     for m in re.finditer(r'tilog: box (\d+) (\d+) (\d+) (\d+)', log_):
         f, topb, h, w = map(int, m.groups())
         cur = line_of.get(f, cur)
-        y0 = 100 - h - 11
+        y0, y1 = (0, h + 10) if topb else (100 - h - 11, 100)    # the box and its name tab
         for slot, r in ti.get(f, {}).items():
             a0, a1 = r['y'] - 21, r['y'] + 5
-            share = max(0, min(a1, 100) - max(a0, y0)) / 26
-            who = next(st.who[c]['key'] for c, s_ in slot_of.items() if s_ == slot)
+            share = max(0, min(a1, y1) - max(a0, y0)) / 26
+            who = next((st.who[c]['key'] or 'id%d' % c) for c, s_ in slot_of.items() if s_ == slot)
             if share > .25:
                 hides[(cur, who)] = max(hides.get((cur, who), 0), round(share, 2))
     timing = []
@@ -497,11 +574,11 @@ def compare(sid='00d', log=print):
         b = info['trace'][beat]
         timing.append(dict(line=b['line'], ps1=round(b['t'], 2), ti=round(f / TI_HZ, 2), late=round(f / TI_HZ - b['t'], 2)))
     res = dict(stats=stats, moments=[[w, round(t0, 1), round(t1, 1), str(v), n] for w, t0, t1, v, n in sp.grouped(gaps)],
-               walk_px_max=max(walk_px, default=0), box_top_wanted=want_top, box_ti='toujours en bas',
+               walk_px_max=max(walk_px, default=0), box_top_wanted=want_top, box_ti='côté par réplique (bit 7 de l\'événement)',
                box_hides=[[ln_, who, v] for (ln_, who), v in sorted(hides.items(), key=lambda x: (x[0][0] or 0, x[0][1]))],
                window_rows=dict(pilot=[min(wins), max(wins)], ti=fy), timing=timing,
-               late_max=max(abs(x['late']) for x in timing),
-               ti_seconds=round(max(ti) / TI_HZ, 1), ps1_seconds=round(st.end, 1))
+               late_max=max([abs(x['late']) for x in timing] or [0]),
+               ti_seconds=round(max(ti, default=0) / TI_HZ, 1), ps1_seconds=round(st.end, 1))
     (out / 'compare.json').write_text(json.dumps(res, indent=1) + '\n')
     log('échantillons %(samples)d : position %(position)d, pose %(pose)d, orientation %(flip)d, image tirée %(drawn)d, manquants %(missing)d, en trop %(extra)d' % stats)
     log('la boîte du lecteur (en bas) cache > 25 %% d\'un acteur : %d (réplique, acteur) ; %s' % (len(hides), res['box_hides']))
@@ -551,7 +628,7 @@ if __name__ == '__main__':
     # scenepilot_ti.py SID [--rows N] [play]
     args = sys.argv[1:]
     sid = args[0] if args else '00d'
-    rows = int(args[args.index('--rows') + 1]) if '--rows' in args else None
+    rows = int(args[args.index('--rows') + 1]) if '--rows' in args else 3
     if 'play' in args:
         play(sid)
     elif 'measure' in args:
