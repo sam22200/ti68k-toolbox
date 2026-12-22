@@ -189,7 +189,7 @@ static void step_start(void)
             if (!st.step || step_at((u8)(st.step - 1))[0] != STEP_WATER) scene_water = RT_NULL;
             water_ph = 255;
             st.open_stage = OPEN_CHAPEL;
-            if(s[0]!=STEP_OVERLAY)opening_find(opening_story[RD16(opening_story, 1)]);
+            if(s[0]!=STEP_OVERLAY){opening_find(opening_story[RD16(opening_story, 1)]);st.open_top=opening_beat()[0]>>7;}
             else st.open_stage=OPEN_DONE;
             // NARRATE bit0 means fade-in, not a one-pixel camera offset.
             st.open_pan = s[0]==STEP_STORY?s[1]:0;
@@ -208,7 +208,11 @@ static void advance(void)
     u8 event = opening_beat()[0];
     if (st.open_beat + 1 < OPENING_BEATS) {
         st.open_beat++;
-        if (opening_beat()[0] == event) { opening_dialog_reset(); return; }
+        // bit 7 of a beat's event: its dialogue box at the top (the placement extractor
+        // puts it where it hides fewer actors); the event is the low seven bits
+        if (!((opening_beat()[0] ^ event) & 0x7F)) {
+            opening_dialog_reset(); st.open_top = opening_beat()[0] >> 7; return;
+        }
     }
     if(step_at(st.step)[0]==STEP_NARRATE)next_step();else transition();
 }
