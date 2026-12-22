@@ -78,42 +78,63 @@
   },
   "look": {
    "value": {
-    "contrast": 0.55,
+    "contrast": 1.15,
     "brightness": -1.0,
-    "shadow": -1.0,
+    "volumes": 1,
     "views": {
      "0": {
-      "relight": 0.5,
-      "relight_view": 3
+      "relight": 0.25,
+      "relight_view": 2
      },
      "1": {
-      "relight": 1.0,
-      "relight_view": 0
+      "relight": 0.25,
+      "relight_view": 2
      },
      "2": {
-      "relight": 1.0,
+      "relight": 0.75,
       "relight_view": 1
      },
      "3": {
-      "relight": 1.0,
-      "relight_view": 0
+      "relight": 0.25,
+      "relight_view": 2
      }
-    }
+    },
+    "thresholds": 1
    },
-   "state": "approved",
+   "state": "proposed",
    "author": "claude",
-   "at": "2026-12-22T10:51:53-06:00",
-   "note": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis pleins, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 21/27/23/28 (noir/gris foncé/gris clair/blanc), ton 1.41 (cible 1.45), écart de ton entre vues 0.17 (ce matin 0.27) ; distance à ta cible 0.28. ",
+   "at": "2026-12-22T13:14:26-06:00",
+   "note": "Ta préférence du 2026-12-22, sur les planches PS1 (reconstruction) | posté ce matin | sortie de l'outil : « globalement je préfère le nouveau ». Sortie de l'outil fusionné (679d958c), qui remplace le look approuvé ce matin. Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes, seuils sans le dessous, éclairage réglé vue par vue pour un même ton. Calé sur les gris de tes 12 looks approuvés : terrain 24/27/26/23 (noir/gris foncé/gris clair/blanc), ton 1.53 (cible 1.45), écart de ton entre vues 0.30 ; distance à ta cible 0.23. ",
    "previous": {
-    "value": {},
+    "value": {
+     "contrast": 0.55,
+     "brightness": -1.0,
+     "shadow": -1.0,
+     "views": {
+      "0": {
+       "relight": 0.5,
+       "relight_view": 3
+      },
+      "1": {
+       "relight": 1.0,
+       "relight_view": 0
+      },
+      "2": {
+       "relight": 1.0,
+       "relight_view": 1
+      },
+      "3": {
+       "relight": 1.0,
+       "relight_view": 0
+      }
+     }
+    },
     "state": "approved",
-    "author": "C2 (2026-11-23)",
-    "at": "2026-11-26",
-    "note": "C2, approved 2026-11-23: Gariland's recipe (studio/look.py)"
+    "author": "claude",
+    "at": "2026-12-22T10:51:53-06:00",
+    "note": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis pleins, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 21/27/23/28 (noir/gris foncé/gris clair/blanc), ton 1.41 (cible 1.45), écart de ton entre vues 0.17 (ce matin 0.27) ; distance à ta cible 0.28. "
    },
-   "confidence": "medium",
-   "applied": false,
-   "built": false
+   "confidence": "medium"
   },
   "weather": {
    "value": "none",
@@ -490,6 +511,68 @@
     "author": "claude",
     "at": "2026-12-22T12:45:39-06:00",
     "note": "Ta réponse du 2026-12-22, après les GIF TI de l'eau : « Garder les reflets ». Les reflets blancs sur l'eau dormante (fft.c draw_glints) restent : sans eux, avec fx_water vide, l'eau de cette carte ne bougerait plus du tout. Remplace la proposition false de ce matin (lot b002)."
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.55,
+     "brightness": -1.0,
+     "shadow": -1.0,
+     "views": {
+      "0": {
+       "relight": 0.5,
+       "relight_view": 3
+      },
+      "1": {
+       "relight": 1.0,
+       "relight_view": 0
+      },
+      "2": {
+       "relight": 1.0,
+       "relight_view": 1
+      },
+      "3": {
+       "relight": 1.0,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "approved",
+    "author": "claude",
+    "at": "2026-12-22T10:51:53-06:00",
+    "note": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis pleins, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 21/27/23/28 (noir/gris foncé/gris clair/blanc), ton 1.41 (cible 1.45), écart de ton entre vues 0.17 (ce matin 0.27) ; distance à ta cible 0.28. "
+   },
+   "after": {
+    "value": {
+     "contrast": 1.15,
+     "brightness": -1.0,
+     "volumes": 1,
+     "views": {
+      "0": {
+       "relight": 0.25,
+       "relight_view": 2
+      },
+      "1": {
+       "relight": 0.25,
+       "relight_view": 2
+      },
+      "2": {
+       "relight": 0.75,
+       "relight_view": 1
+      },
+      "3": {
+       "relight": 0.25,
+       "relight_view": 2
+      }
+     },
+     "thresholds": 1
+    },
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-22T13:14:26-06:00",
+    "note": "Ta préférence du 2026-12-22, sur les planches PS1 (reconstruction) | posté ce matin | sortie de l'outil : « globalement je préfère le nouveau ». Sortie de l'outil fusionné (679d958c), qui remplace le look approuvé ce matin. Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes, seuils sans le dessous, éclairage réglé vue par vue pour un même ton. Calé sur les gris de tes 12 looks approuvés : terrain 24/27/26/23 (noir/gris foncé/gris clair/blanc), ton 1.53 (cible 1.45), écart de ton entre vues 0.30 ; distance à ta cible 0.23. "
    }
   }
  ],
