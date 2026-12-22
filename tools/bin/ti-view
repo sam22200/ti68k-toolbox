@@ -68,16 +68,21 @@ Markers are local IMAGE.ti-view-decision sidecars; the images themselves are unt
 Default DIRs: the repo and this repo's agent scratchpads (/tmp/claude-<uid>/<repo path, / as ->). Only .png/.gif/.jpg files
 under those DIRs are served (nothing else is readable); tools/, sources/, .git are skipped.
 """
-import argparse, hashlib, html, json, os, socket, sys, time, urllib.parse
+import argparse, hashlib, html, json, os, socket, sys, threading, time, urllib.parse
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 EXTS = ('.png', '.gif', '.jpg', '.jpeg')
 SKIP = {'.git', 'tools', 'sources', 'node_modules', '__pycache__'}
+# The Studios' caches under a game's x/: renders, films, thumbnails, 100,000 to 350,000
+# files a tree (2026-12-22), never a capture to look at here (the Studios show them).
+# Walking them, in every worktree, is what kept the server at 100 % CPU. Any other
+# directory opts out with an empty .ti-view-skip file in it.
+SKIP_UNDER_X = {'studio', 'sprite-studio'}
+SKIP_MARKER = '.ti-view-skip'
 LIMIT = 80
 DECISION_SUFFIX = '.ti-view-decision'
 MAX_AGE = 6 * 3600                     # the default window: what was captured today, not ever
-SCAN_TTL = 8.0                         # seconds a listing is reused for
-SCAN_REFRESH = 3.0                     # ...and how often a thread refreshes it
+SCAN_TTL = 8.0                         # a listing older than this wakes the walker (one walk: ~3 s, 2026-12-22)
 LISTING_VERSION = 8                    # one pass, cached; reload open pages
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 def _main_checkout(tree):
@@ -123,63 +128,111 @@ def set_ack(marker, acked):
         f.write('%.6f\n%s' % (batch, 'ack' if acked else ''))
 
 
-_scan_cache = {}
+_scan_cache = {}                       # (exts, max_age, latest) -> listing, of the walk below
+_walk = dict(at=0.0, roots=None, rows=None, stale=0.0)   # at: when the walk began; stale: last marker change
+_walk_lock = threading.Lock()
+_wake = threading.Event()
 
-def scan(roots, exts=EXTS, max_age=MAX_AGE, latest_only=False, force=False):
-    """The gallery's listing, from ONE pass over the tree.
 
-    It used to cost about a second, and a page load pays it twice (the page and
-    then its stamp) -- which is why two tiles took three seconds to appear. The
-    walk itself is only a third of a second over 7,600 directories and 166,000
-    files; the rest was two extra syscalls per image:
+def prune(d, dirs, names):
+    """The subdirectories of d worth walking: not SKIP, not a Studio cache under x/, not
+    one holding a .ti-view-skip. Returns False when d itself is to be skipped."""
+    if SKIP_MARKER in names:
+        dirs[:] = []
+        return False
+    under_x = os.path.basename(d) == 'x'
+    dirs[:] = [x for x in dirs if x not in SKIP and not (under_x and x in SKIP_UNDER_X)]
+    return True
 
-    * `os.path.isfile(p + '.ti-view-decision')` -- 65,000 stats for files that
-      are listed in the very same directory. `os.scandir` gives the names, so
-      the markers are a set lookup and cost nothing;
-    * `os.path.getmtime(p)` -- `DirEntry.stat()` caches it from the same walk.
 
-    And the result is held for a couple of seconds, so the page and its stamp
-    share one pass instead of doing two.
+def walk(roots):
+    """Every image under the served roots, ONE pass: [(mtime, path, decision, batch, acked)].
+
+    It used to be a pass per listing, four every three seconds, over every worktree's
+    Studio caches too (700,000 files on 2026-12-22): a pass took longer than the cache
+    lived, so each request walked as well, all at once -- 100 % CPU, 1,268 threads and
+    10.8 GB after 13 days. Now the caches are pruned, one pass serves every listing, and
+    only one thread walks at a time.
+
+    The markers are a set lookup in the directory's own listing and `DirEntry.stat()`
+    caches the mtime from the same scandir: no extra syscall per image.
     """
-    key = (tuple(roots), exts, max_age, latest_only)
-    now = time.time()
-    hit = _scan_cache.get(key)
-    # `force` recomputes and REPLACES; it never clears first. The refresher
-    # used to pop the entry and then walk, which left a window where a request
-    # landing in between paid the full second -- the page was instant and then
-    # once in a while took 1.2 s for no visible reason.
-    if hit and not force and now - hit[0] < SCAN_TTL:
-        return hit[1]
-    found = []
+    rows = []
     for root in roots:
         for d, dirs, _files in os.walk(root):
-            dirs[:] = [x for x in dirs if x not in SKIP]
             try:
                 entries = list(os.scandir(d))
             except OSError:
+                dirs[:] = []
                 continue
-            markers = {e.name for e in entries if e.name.endswith(DECISION_SUFFIX)}
+            names = {e.name for e in entries}
+            if not prune(d, dirs, names):
+                continue
             for e in entries:
                 name = e.name
                 if not name.lower().endswith(EXTS):
                     continue
                 marker = name + DECISION_SUFFIX
                 try:
-                    if marker in markers:
+                    if marker in names:
                         mk = os.path.join(d, marker)
                         decision = os.path.getmtime(mk)
                         batch, acked = marker_state(mk)
                     else:
                         decision, batch, acked = None, 0.0, False
-                    # A pending decision is exempt from every filter: it is
-                    # there to be answered, not to be recent.
-                    if decision is None and (not name.lower().endswith(exts)
-                                             or (max_age and now - e.stat().st_mtime > max_age)):
-                        continue
-                    found.append((e.stat().st_mtime, os.path.join(d, name),
-                                  decision, batch, acked))
+                    rows.append((e.stat().st_mtime, os.path.join(d, name), decision, batch, acked))
                 except OSError:
                     pass
+    return rows
+
+
+def refresh(roots, since=None):
+    """Walk again, unless the last walk began after `since` (another thread's, done while
+    this one waited for the lock): then that walk is the answer."""
+    with _walk_lock:
+        if since is not None and _walk['rows'] is not None and _walk['at'] >= since and _walk['roots'] == roots:
+            return
+        t = time.time()
+        rows = walk(roots)
+        _walk.update(at=t, roots=roots, rows=rows)
+        _scan_cache.clear()
+
+
+def invalidate():
+    """A marker changed under the listing: the next request waits for a walk begun after it."""
+    _walk['stale'] = time.time()
+    _wake.set()
+
+
+def scan(roots, exts=EXTS, max_age=MAX_AGE, latest_only=False, force=False):
+    """The gallery's listing, cut from the last walk.
+
+    A request never waits for a walk the background thread can do: it reads the
+    last one, however old, and wakes the thread when it is older than SCAN_TTL. It
+    walks itself only when there is none yet, or when a marker changed (`invalidate`,
+    after Vu or Valider: the page must show the click at once). `force` walks.
+    """
+    roots = list(roots)
+    asked = time.time()
+    if force:
+        refresh(roots)
+    elif _walk['rows'] is None or _walk['roots'] != roots or _walk['at'] < _walk['stale']:
+        refresh(roots, max(_walk['stale'], 1e-9) if _walk['roots'] == roots else None)
+    elif asked - _walk['at'] > SCAN_TTL and not _walk_lock.locked():   # one already under way will do
+        _wake.set()
+    key = (exts, max_age, latest_only)
+    gen = _walk['at']
+    hit = _scan_cache.get(key)
+    if hit and hit[0] == gen:
+        return hit[1]
+    now = time.time()
+    found = []
+    for row in _walk['rows']:
+        # A pending decision is exempt from every filter: it is there to be answered,
+        # not to be recent.
+        if row[2] is None and (not row[1].lower().endswith(exts) or (max_age and now - row[0] > max_age)):
+            continue
+        found.append(row)
     found.sort(key=lambda row: (row[2] is not None,
                                 row[2] if row[2] is not None else row[0], row[1]),
                reverse=True)
@@ -193,7 +246,7 @@ def scan(roots, exts=EXTS, max_age=MAX_AGE, latest_only=False, force=False):
     else:
         pending = sum(row[2] is not None for row in found)
         found = found[:max(LIMIT, pending)]
-    _scan_cache[key] = (now, found)
+    _scan_cache[key] = (gen, found)
     return found
 
 
@@ -269,12 +322,15 @@ def purge_candidates(days):
 
     for root, scratch in [(r, True) for r in scratch_roots()] + [(REPO, False)]:
         for d, dirs, _files in os.walk(root):
-            dirs[:] = [x for x in dirs if x not in SKIP and x != '.ti-view']
             try:
                 entries = list(os.scandir(d))
             except OSError:
+                dirs[:] = []
                 continue
             names = {e.name for e in entries}
+            if not prune(d, dirs, names):          # a Studio's cache is the Studio's to clean
+                continue
+            dirs[:] = [x for x in dirs if x != '.ti-view']
             for e in entries:
                 if not e.name.lower().endswith(EXTS) or e.name + DECISION_SUFFIX in names:
                     continue
@@ -299,14 +355,12 @@ def purge(days, dry):
                 os.unlink(p)
         except OSError:
             pass
-    _scan_cache.clear()
+    invalidate()
     return found, total
 
 
 def auto_purge(days):
     """Once at start, then once a day."""
-    import threading
-
     def loop():
         while True:
             try:
@@ -553,6 +607,7 @@ setInterval(()=>{{if(busy)return;fetch('/cards-stamp').then(r=>r.text()).then(s=
 
 class Handler(BaseHTTPRequestHandler):
     roots = []
+    timeout = 60                       # a client that stops reading does not keep a thread forever
 
     def send(self, code, ctype, data):
         self.send_response(code)
@@ -590,7 +645,7 @@ class Handler(BaseHTTPRequestHandler):
                 if os.path.exists(marker):
                     _, acked = marker_state(marker)
                     set_ack(marker, not acked)
-                    _scan_cache.clear()
+                    invalidate()
                     return self.send(200, 'text/plain', b'wait' if acked else b'ack')
                 return self.send(200, 'text/plain', b'wait')
             return self.send(404, 'text/plain', b'not found')
@@ -613,7 +668,7 @@ class Handler(BaseHTTPRequestHandler):
                     n += 1
                 except OSError:
                     pass
-            _scan_cache.clear()          # the listing changed under us
+            invalidate()                 # the listing changed under us
             return self.send(200, 'text/plain', str(n).encode())
         if url.path == '/img':
             p = os.path.realpath(urllib.parse.parse_qs(url.query).get('p', [''])[0])
@@ -687,26 +742,19 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 def keep_warm(roots):
-    """Refresh the listings in the background so no request ever pays the walk.
-
-    The first pass costs about a second on a tree of 166,000 files. A phone
-    polling every five seconds would pay it on every poll, so a thread redoes
-    it every three and the requests only ever read what is already there.
-    """
-    import threading
-
+    """Walk in the background so no request ever pays it: once at start, then whenever a
+    request found the last walk older than SCAN_TTL. Nobody looking, no walk (it used to
+    walk every three seconds whatever happened)."""
     def loop():
         while True:
-            for args in ((EXTS, MAX_AGE, False), (EXTS, 0, False),
-                         ('.gif', MAX_AGE, False), (EXTS, 0, True)):
-                try:
-                    scan(roots, *args, force=True)
-                except Exception:
-                    pass
-            time.sleep(SCAN_REFRESH)
+            _wake.clear()
+            try:
+                refresh(list(roots))
+            except Exception as e:
+                print(f'ti-view: walk failed: {e}', flush=True)
+            _wake.wait()
 
-    t = threading.Thread(target=loop, daemon=True)
-    t.start()
+    threading.Thread(target=loop, daemon=True).start()
 
 
 def lan_ip():

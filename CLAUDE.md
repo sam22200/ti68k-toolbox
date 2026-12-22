@@ -93,6 +93,7 @@ fft-gate submit BRANCH --card HASH         # FFT merges go through the queue (ti
 fft-gate status BRANCH --wait              # merged / red / conflict; the gate's lane: light (docs, Studio web), fast (content rips, 2-4 min), full (~6 min)
 make -C games/fft/campaign ship-gate       # the gate itself (the keeper runs it; by hand only for a manual merge): red = no push
 ti-view --purge --dry-run       # captures older than 7 days in scratchpads and games' x/ (the server: --auto-purge 7)
+                                # never walked: x/studio, x/sprite-studio, a dir holding .ti-view-skip
 ti-cycles [--arg N] [--png F] name.89z   # the program on the PC: datasheet cycles per zone (average, max), screen as PNG
 make xcheck                     # runtime game: TI binary under ti-cycles = PC headless, per scenario
 ```
