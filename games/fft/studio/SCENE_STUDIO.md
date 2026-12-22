@@ -63,7 +63,7 @@ default makes it the user's), the dialogues' staging (left/right, then A) and th
 opens the « Recadrage » page (see "The default crop of the scene maps"). What the console writes
 (the Studios' one outbox, studio/out/, "studio": "scenes") becomes the user's own in the record, as on the web page; `sync-3ds`
 pushes the record again so the console shows the replies. Claude's QA without the command
-grid: `POST /studio?act=scn&scene=S&do=line+|line-|play|page|note:TEXT|report|report:TEXT|approve:KEY|reject:KEY|crop|crop:K:D|crop-save|crop-reset`
+grid: `POST /studio?act=scn&scene=S&do=line+|line-|play|page|note:TEXT|report|report:TEXT|approve:KEY|reject:KEY|crop|crop:K:D|crop-save|crop-reset|outline|outline:R:D|outline-save`
 (Azahar, a test gateway). On the console: the « Studios » command, then « Scènes ».
 
 Records `manifest/scenes/SSS.json` (`FFT_STUDIO_SCENE_1`, not committed while the scene is
@@ -239,6 +239,55 @@ says the summary on its fourth line. Measured: 01c opens on Alma's group and pan
 bridge, comes back halfway on Alma's « You came back »; 037 opens in the sky and scrolls
 220 px down. Most scenes scroll vertically more than they pan (the opening descent); the
 frame stays 160 or 224 x 100 until M5 decides the scrolls.
+
+### The furniture outline, « Détourage » (2026-12-21)
+
+The furniture of an interior scene (tables, chairs, beds, cabinets, vases, crates) can get a
+one-pixel ring, so it reads against the floor in four greys. `scene_picture.objects` finds it
+in the map's polygons: what stands on a tile (its top 0.5 to 8 above the lowest corner of
+that tile), not a face lying in the map's edge plane, joined by shared vertices, at most 6
+tiles; each object is keyed by its middle tile (`x.z`), gets a proposed category and a
+name the user reads: P1, P2.. main (at least 3 tall or 2 tiles; a long table or a bench up
+to 16 tiles, at most 3 tall and 3 across), S1.. secondary, C1.. a free-standing column (floor
+all round, 5 tall or more, slender), L1.. a thin run along a wall (wainscot), numbered left
+to right on the picture (`scene_picture.named`). Then what is set into a wall with its own
+palette (`wall_features`: upright, beside a wall, a palette under a fifth of the upright
+area, a frame and its glass joined): V1.. a window (bright, bluish, see-through or stained
+texels, at most 2 tiles across (the chapel's is 1.64); glass 2 tall or less at the floor is a pool's side, 148),
+D1.. a door (from the floor, 3 tall or more, .6 to 2 across, a level of wall above it: a
+panel up to the ceiling is none), M1.. anything else (hangings, pilasters, beams). And the
+carpets (`carpets`, T1..): the floor is one painted picture, the carpet often in the floor's
+own palette (00d), so it is found by colour, tile by tile -- regions of like colour (within
+22 of their mean) whose rim meets floor at their height on 3/4 of their sides (a tile under
+an object counts for neither), neighbours joined (a border and its field), 2 to 40 tiles, 2
+wide. Measured on ten interiors (2026-12-21): the windows hold (01a, 02c, 00d's stained
+glass, 044, 158, 184); carpets 00d, 184, 158's runner and part of 0df's; doors 112's two
+arches, with two false ones (184's curved wall, a crate side in 044); no free-standing
+column (pillars there stand against the wall: M). Still missed: a carpet in the floor's own
+colours (112) or running to a wall or a stair (1b9), a door painted in the wall's texture,
+axes, banners and half-timbering painted on a wall: a stylus marking later.
+The decision `outline` is None (no ring, the default) or `{objects: {key: style}}`: every
+object its own style (the user: « que les stratégies de contours primaire et secondaire
+soient paramétrables », then « qu'on puisse proposer un détourage pour chacun »), one of
+`scene_picture.STYLES`: solid white, light grey, dark grey, black; inverse (white on the dark
+greys, black on the light ones); soft inverse (light grey / dark grey); dotted (white on
+every other pixel); under (the row just below the object); right (the column just right of
+it). Proposed: white for P, C and V, light grey for S (the user chose solid grey over
+dotted) and T, none for D, M and L (doors and wall pieces are too often false to ring
+unasked). The ring is drawn after quantisation on the pixels next to the object that are not
+its own, so a scene with no outline is unchanged byte for byte (the chapel's hash is
+checked).
+
+On the console, Y on the « Recadrage » page opens « Détourage » (page 4), the list the map
+Studio's menus have: Contour (on/off), one row per letter found, « Tous les P · principaux »
+to « Tous les L · lambris » (one style for the whole group, « mixte » when they differ), then every object, name, key and style;
+up/down the row, left/right the style (a style turns the outline on). Top screen: the
+outlined TI window at 2x with the names on the objects, the selected one in blue (R: its name
+alone, to see the rings under the labels; L: the source colours instead, outlined objects
+tinted red, the selected one boxed). A records the outline (`"type": "outline"`, with the
+crop's values so the objects are the same), X goes back to the proposal or the decision in
+force, B to the crop page. The first answer is already in the form the console sends back
+(caps on), so the names do not move at the first press.
 
 Since M2c the TI side of the map step is the scene picture itself, not the battle look: the
 shipped chapel's recipe (`tools/scene_picture.py`), the source camera, four greys at the

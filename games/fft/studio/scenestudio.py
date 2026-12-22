@@ -146,7 +146,8 @@ def seed(sid):
                                trim=dict(value=known.get('trim'), **art),
                                frame=dict(value=known.get('frame'), **art),
                                staging=dict(value=known.get('staging', 'normal'), **art),
-                               weather=weather_seed(s)))
+                               weather=weather_seed(s),
+                               outline=dict(value=None, **art)))
 
 
 def _ms():
@@ -230,6 +231,8 @@ def record(sid):
         rec['decisions']['staging'] = seed(sid)['decisions']['staging']
     if 'weather' not in rec['decisions']:       # a record made before the weather decision
         rec['decisions']['weather'] = weather_seed(scene(sid))
+    if 'outline' not in rec['decisions']:       # a record made before the outline decision
+        rec['decisions']['outline'] = seed(sid)['decisions']['outline']
     return rec
 
 
@@ -274,8 +277,15 @@ def _valid(key, v):
         v = v or 'none'
         if v not in _ms().WEATHERS:
             raise ValueError('weather: ' + ' | '.join(_ms().WEATHERS))
+    elif key == 'outline':                       # the furniture's rings (tools/scene_picture.py)
+        if v is not None:
+            import scene_picture as sp
+            objs = {str(k): st for k, st in (v.get('objects') or {}).items() if st}
+            if any(st not in sp.STYLES for st in objs.values()):
+                raise ValueError('outline.objects: key -> ' + ' | '.join(sp.STYLES))
+            v = dict(objects=dict(sorted(objs.items()))) if objs else None
     else:
-        raise ValueError('unknown decision %r (view, trim, frame, staging, weather)' % key)
+        raise ValueError('unknown decision %r (view, trim, frame, staging, weather, outline)' % key)
     return v
 
 
@@ -926,10 +936,11 @@ def ti_at(tl, i):
 _renders = {}
 
 
-def scene_picture(sid, rot=None, trim='record', canvas=None):
+def scene_picture(sid, rot=None, trim='record', canvas=None, outline=None):
     """The scene's picture for one view, whole canvas: grey levels (0 white .. 3 black), the
-    PS1 reference in the source colours (unlit), the six planes the scene player reads and the
-    canvas (SC_OY, rows) they were drawn on."""
+    PS1 reference in the source colours (unlit), the six planes the scene player reads, the
+    canvas (SC_OY, rows) they were drawn on and the furniture found (labels, objects); outline
+    ('record': the decision in force, or a value) draws its rings."""
     import extract
     import scene_picture as sp
     m = scene(sid)['map']
@@ -944,8 +955,11 @@ def scene_picture(sid, rot=None, trim='record', canvas=None):
             while len(_renders) >= 4:
                 _renders.pop(next(iter(_renders)))
             disc, files = extract.disc_files(disc_path())
-            _renders[key] = sp.render(disc, files, m, rot, trim, canvas)
-        return sp.picture(*_renders[key])
+            _renders[key] = sp.render(disc, files, m, rot, trim, canvas, found=True)
+        r = _renders[key]
+    if outline == 'record':
+        outline = value(sid, 'outline')
+    return dict(sp.picture(*r, outlined=outline), found=r[5])
 
 
 def view_picture(sid, kind, rot, trim='record'):
@@ -981,7 +995,7 @@ def rip(sid, log=print):
     from PIL import Image
     rot = value(sid, 'view')
     fr = frame_value(sid)
-    p = scene_picture(sid, rot)
+    p = scene_picture(sid, rot, outline='record')
     pl, g = p['planes'], p['grey']
     cols = sp.window(pl, fr['x'], fr['y'], fr['w'])
     # the greys through the same window: a pixel column per plane, 40 byte columns wide

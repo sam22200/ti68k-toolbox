@@ -118,8 +118,8 @@ assert sc._valid('trim', dict(view=2, walls=1, hmax=8, caps=1)) == dict(view=2, 
 # the rip: six planes cut to the frame, byte columns outside the canvas blank (the chapel's
 # 224-pixel window starts 24 pixels left of it), packed as the scene player reads a picture
 fake = np.arange(40, dtype=np.uint8)[None, None, :].repeat(212, 1).repeat(6, 0) + 1
-sc.scene_picture = lambda sid, rot=None, trim='record', canvas=None: dict(
-    grey=np.zeros((212, 320), np.uint8), planes=fake, canvas=(64, 212))
+sc.scene_picture = lambda sid, rot=None, trim='record', canvas=None, outline=None: dict(
+    grey=np.zeros((212, 320), np.uint8), planes=fake, canvas=(64, 212), found=(np.full((212, 320), -1), []))
 assert sc.frame_value('001') == dict(x=-24, y=48, w=224), 'the shipped window when none is decided'
 packed = []
 pack, extract.zx0pack.pack = extract.zx0pack.pack, lambda raw: packed.append(raw) or b'z'
@@ -128,6 +128,50 @@ extract.zx0pack.pack = pack
 cols = np.frombuffer(packed[0], np.uint8).reshape(6, 100, 28)
 assert rep['planes'] == 6 and rep['raw'] == 6 * 100 * 28 and rep['zx0'] == 1
 assert (cols[:, :, :3] == 0).all() and (cols[:, :, 3:] == np.arange(1, 26, dtype=np.uint8)).all()
+# the furniture outline: a one-pixel ring around each object given a style, in that style;
+# no style and no decision leave the picture as it was; names P/S/L left to right
+import scene_picture as sp_  # noqa: E402
+g0, lab = np.full((6, 6), 2, np.uint8), np.full((6, 6), -1, np.int16)
+lab[2:4, 2:4] = 0
+lab[0, 5] = 1
+objs = sp_.named(lab, [dict(key='2.2', level=1), dict(key='5.0', level=1), dict(key='9.9', level=2)])
+assert [(o['name'], o['at']) for o in objs] == [('P1', (2, 2)), ('P2', (5, 0)), ('S1', None)]
+ring = np.zeros((6, 6), bool)
+ring[1:5, 2:4] = ring[2:4, 1:5] = True
+ring &= lab != 0
+def drawn(style):
+    return sp_.outline(g0, lab, objs, dict(objects={'2.2': style}))
+assert (sp_.outline(g0, lab, objs, None) == g0).all() and (drawn(None) == g0).all()
+assert ((drawn('white') == 0) == ring).all() and ((drawn('light') == 1) == ring).all()
+assert ((drawn('black') == 3) == ring).all() and (drawn('dark')[ring] == 2).all()
+assert (drawn('inverse')[ring] == 0).all() and (drawn('soft')[ring] == 1).all(), 'on the dark greys: white, light'
+assert (sp_.outline(np.zeros((6, 6), np.uint8), lab, objs, dict(objects={'2.2': 'inverse'}))[ring] == 3).all()
+assert ((drawn('dotted') == 0) == (ring & ~(np.add.outer(np.arange(6), np.arange(6)) & 1).astype(bool))).all()
+assert set(zip(*np.nonzero(drawn('under') == 0))) == {(4, 2), (4, 3)}, 'under: the row below only'
+# carpets, found by colour tile by tile: a 2 x 2 blue rug on a brown floor is one; a
+# patch at the map's edge or a one-tile strip is not
+def tile(x, z, pal_):                      # a floor tile, as the shipped polygons are: two triangles
+    v = np.array([[x, 0, z], [x + 1, 0, z], [x, 0, z + 1], [x + 1, 0, z + 1]], float) * [28, 1, 28]
+    uv = [(0, 0), (4, 0), (0, 4)]
+    return [(v[[0, 1, 2]], uv, pal_, 0), (v[[1, 3, 2]], uv, pal_, 0)]
+pals = np.zeros((16, 16), np.uint16)
+pals[1, 1], pals[7, 1], pals[8, 1] = 8 | 4 << 5 | 2 << 10, 2 | 2 << 5 | 20 << 10, 20 | 20 << 5 | 20 << 10
+texs = np.ones((1024, 256), np.uint8)
+fl = [t for z in range(6) for x in range(6)
+      for t in tile(x, z, 7 if 2 <= x < 4 and 2 <= z < 4 else 8 if x < 2 and z < 1 or x == 5 and 1 <= z < 4 else 1)]
+rugs = sp_.carpets(fl, texs, pals, (), [0] * 36, 6, 6)
+assert [(r['key'], r['tiles'], r['level']) for r in rugs] == [('t2.2', 4, 6)], rugs
+assert len(rugs[0]['polys']) == 8
+assert sp_.LETTERS[6] == 'T' and sp_.LETTERS[7] == 'C' and sp_.PROPOSED[7] == 'white' and sp_.LETTERS[5] == 'D' and sp_.LETTERS[3] == 'V'
+assert set(zip(*np.nonzero(drawn('right') == 0))) == {(2, 4), (3, 4)}, 'right: the column right of it only'
+assert sc._valid('outline', dict(objects={'2.2': 'white', '5.0': None, '1.1': 'dotted'})) == dict(
+    objects={'1.1': 'dotted', '2.2': 'white'}), 'none dropped, sorted'
+assert sc._valid('outline', dict(objects={'2.2': None})) is None and sc._valid('outline', None) is None
+try:
+    sc._valid('outline', dict(objects={'2.2': 'bold'}))
+    raise AssertionError('bold')
+except ValueError:
+    pass
 # the committed record from-iso builds the chapel from (opening_assets.py): the shipped
 # view, trim and window, a proposal not in force
 import scene_picture  # noqa: E402
@@ -236,7 +280,7 @@ try:
 except ValueError:
     pass
 assert sc_._valid('weather', 'snow') == 'snow' and sc_._valid('weather', None) == 'none'
-assert [x.split('\t')[1] + ':' + x.split('\t')[4] for x in t if x[0] == 'D'] == ['view:default', 'trim:default', 'frame:default', 'staging:default', 'weather:default']
+assert [x.split('\t')[1] + ':' + x.split('\t')[4] for x in t if x[0] == 'D'] == ['view:default', 'trim:default', 'frame:default', 'staging:default', 'weather:default', 'outline:default']
 
 # the console's « Recadrage » page: a preview asked for waits for the pull's answer; the crop
 # set there lands as the user's trim and frame together; a refused one says why (no disc)
@@ -255,8 +299,9 @@ assert list(bad) == ['001.crop.txt'] and bad['001.crop.txt'].decode().startswith
 import time  # noqa: E402
 from PIL import Image  # noqa: E402
 cr_, renders = scenetds._crop(), []
-real_preview, cr_.preview = cr_.preview, lambda sid, trim, frame: (renders.append((trim, frame)) or
-    dict(ps1=Image.new('RGB', (400, 240)), ti=np.zeros((100, 160), np.uint8), info=['x']))
+real_preview, cr_.preview = cr_.preview, lambda sid, trim, frame, outline=None, sel=None: (
+    renders.append((trim, frame)) or dict(ps1=Image.new('RGB', (400, 240)), ti=np.zeros((100, 160), np.uint8),
+                                          info=['x'], objects=[], outline=outline))
 try:
     scenetds.PREVIEWS.clear()
     o = dict(cut=1, walls=[2, 3], hmax=10, x=16, y=40)
@@ -391,4 +436,4 @@ try:
     assert scenecam.words(scenecam.summary(pts[:1])) == 'Caméra : fixe'
 finally:
     scenecam.sc, scenecam._scripts = real_scene, real_scripts
-print('scenes: records, decisions, notes, timeline, trim, rip, gates and 3DS client, camera: OK')
+print('scenes: records, decisions, notes, timeline, trim, rip, gates and 3DS client, camera, outline: OK')

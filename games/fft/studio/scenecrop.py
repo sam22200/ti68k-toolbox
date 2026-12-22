@@ -168,6 +168,33 @@ def view_of(sid):
     return t['view'] if t else _pick(sid, 'view')
 
 
+def outline_state(sid, trim, o=None):
+    """The furniture outline a crop page shows, over the objects found under this trim:
+    {on, objects: {key: style or None}, found: [objects]}. The decision proposed or in force;
+    with none, the outline off and the styles proposed (scene_picture.PROPOSED); then the
+    console's settings (o: outline 0/1, styles 'key:n,...', n 0 none, 1.. STYLES[n - 1])."""
+    import scene_picture as sp
+    rot = trim['view'] if trim else view_of(sid)
+    objs = sc.scene_picture(sid, rot, trim=trim)['found'][1]
+    d = _pick(sid, 'outline')
+    st = dict(on=bool(d), found=objs,
+              objects={x['key']: d['objects'].get(x['key']) if d else sp.PROPOSED[x['level']] for x in objs})
+    if o and 'outline' in o:
+        st['on'] = bool(int(o['outline']))
+        for part in str(o.get('styles') or '').split(','):
+            k, _, n = part.partition(':')
+            if k in st['objects'] and n.isdigit() and int(n) <= len(sp.STYLES):
+                st['objects'][k] = sp.STYLES[int(n) - 1] if int(n) else None
+    return st
+
+
+def outline_value(state):
+    """The outline decision a state records: None when off."""
+    if not state or not state['on']:
+        return None
+    return sc._valid('outline', dict(objects=state['objects']))
+
+
 def candidate(sid):
     """The crop the console opens on: each of trim and frame, the proposal waiting, else the
     value in force; a frame never chosen is the actors' (or the scene's default)."""
@@ -178,20 +205,26 @@ def candidate(sid):
     return trim, frame
 
 
-def preview(sid, trim, frame):
+def preview(sid, trim, frame, outline=None, sel=None):
     """The console's « Recadrage » for this crop: ps1 (400 x 240 RGB, the source colours of the
-    200 x 120 TI pixels around the frame at 2x, actors ringed, frame outlined), ti (160 x 100 of
-    0..3, the window) and info (lines of words: the actors and what the default crop measured)."""
+    200 x 120 TI pixels around the frame at 2x, actors ringed, frame outlined, the outlined
+    furniture tinted red, every object's name, the selected one boxed in yellow), ti (160 x 100
+    of 0..3, the window, outlined), info (lines of words: the actors and what the default crop
+    measured), objects (every object found, P1.. S1.. L1..: key, name, style, at = where its
+    name goes in the window, TI pixels, or None) and the outline state shown."""
     import extract
     from PIL import Image, ImageDraw
     rot = trim['view'] if trim else view_of(sid)
     m = sc.scene(sid)['map']
     nx, nz, _ = _geometry(m)
-    p = sc.scene_picture(sid, rot, trim=trim)
+    outline = outline or outline_state(sid, trim)
+    p = sc.scene_picture(sid, rot, trim=trim, outline=outline_value(outline))
     oy, rows = p['canvas']
     x, y, w = frame['x'], frame['y'], frame['w']
     K = extract.K
-    _, _, cidx, pal, _ = sc._renders[(m, rot, json.dumps(trim, sort_keys=True), None)]
+    r = sc._renders[(m, rot, json.dumps(trim, sort_keys=True), None)]
+    cidx, pal = r[2], r[3]
+    labels, objs = p['found']
     x0, y0 = x + w // 2 - 100, y - 10                   # 200 x 120 TI pixels, the frame inside
     big = np.full((120 * K, 200 * K, 3), 255, np.uint8)
     ya, yb, xa, xb = max(0, y0 * K), min(cidx.shape[0], (y0 + 120) * K), max(0, x0 * K), min(cidx.shape[1], (x0 + 200) * K)
@@ -201,8 +234,29 @@ def preview(sid, trim, frame):
         rgb = (np.stack([col & 31, col >> 5 & 31, col >> 10 & 31], -1) * 255 // 31).astype(np.uint8)
         rgb[c < 0] = 255
         big[ya - y0 * K:yb - y0 * K, xa - x0 * K:xb - x0 * K] = rgb
+    lab = np.full((120, 200), -1, np.int16)               # the furniture under the same 200 x 120
+    ya, yb, xa, xb = max(0, y0), min(labels.shape[0], y0 + 120), max(0, x0), min(labels.shape[1], x0 + 200)
+    if ya < yb and xa < xb:
+        lab[ya - y0:yb - y0, xa - x0:xb - x0] = labels[ya:yb, xa:xb]
+    lab = np.kron(lab, np.ones((K, K), np.int16))
+    for k, o in enumerate(objs):                          # outlined: tinted red
+        if outline['objects'].get(o['key']):
+            mk = lab == k
+            big[mk] = (big[mk] * .45 + np.array((255, 40, 60)) * .55).astype(np.uint8)
     im = Image.fromarray(big).resize((400, 240), Image.LANCZOS)
     d = ImageDraw.Draw(im)
+    for k, o in enumerate(objs):                          # the object selected on the console, the names
+        if o['key'] == sel:
+            ys_, xs_ = np.nonzero(lab == k)
+            if len(xs_):
+                bx = xs_ * 400 // (200 * K); by = ys_ * 240 // (120 * K)
+                d.rectangle([bx.min() - 3, by.min() - 3, bx.max() + 3, by.max() + 3], outline=(255, 230, 0), width=2)
+        if o.get('at'):
+            tx, ty = (o['at'][0] - x0) * 2, (o['at'][1] - y0) * 2
+            if 0 <= tx < 400 and 0 <= ty < 240:
+                w_ = d.textlength(o['name'])
+                d.rectangle([tx - w_ / 2 - 2, ty - 6, tx + w_ / 2 + 2, ty + 6], fill=(255, 230, 0) if o['key'] == sel else (0, 0, 0))
+                d.text((tx - w_ / 2, ty - 5), o['name'], fill=(0, 0, 0) if o['key'] == sel else (255, 255, 255))
     act, src = actors(sid)
     for t, h in act.items():
         sx, sy = screen(t, h, rot, nx, nz, oy)
@@ -232,4 +286,7 @@ def preview(sid, trim, frame):
             'murs %d g / %d d, hauteur %d' % (t['walls'][0], t['walls'][1], t['hmax']) if t else 'pas de coupe',
             mz['frame']['x'], mz['frame']['y']))
     info.append(scenecam.words(scenecam.summary(cam)))
-    return dict(ps1=im, ti=win, info=info)
+    order = sorted(objs, key=lambda o: ('PSCVDTML'.index(o['name'][0]), int(o['name'][1:])))
+    shown = [dict(key=o['key'], name=o['name'], style=outline['objects'].get(o['key']),
+                  at=(o['at'][0] - x, o['at'][1] - y) if o.get('at') else None) for o in order]
+    return dict(ps1=im, ti=win, info=info, objects=shown, outline=outline)

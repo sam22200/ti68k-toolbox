@@ -130,7 +130,15 @@ def _value_text(key, v):
         return STAGING_TEXT.get(v, v)
     if key == 'weather':
         return sc.weather_text(v)
+    if key == 'outline':
+        n = list(v.get('objects', {}).values())
+        return '%d objets : %s' % (len(n), ', '.join('%d %s' % (n.count(st), STYLE_TEXT.get(st, st))
+                                                    for st in sorted(set(n), key=n.index)))
     return _flat(json.dumps(v, ensure_ascii=False))
+
+
+STYLE_TEXT = dict(white='blanc', light='gris clair', dark='gris foncé', black='noir', inverse='inverse',
+                  soft='inverse doux', dotted='pointillé', under='dessous', right='côté droit')   # studio_scn.inc's names
 
 
 def ti_frames(sid):
@@ -154,7 +162,7 @@ def scene_text(sid, idx, at_line):
         ti = 'none' if row['ti'] is None else ('same' if _flat(row['ti_text']) == _flat(row['text']) else 'diff')
         out.append('\t'.join(['L', str(at_line[k] if k < len(at_line) else 0), str(row['ps1']), _flat(row['speaker']),
                               _flat(row['text']), ti]))
-    for key in ('view', 'trim', 'frame', 'staging', 'weather'):
+    for key in ('view', 'trim', 'frame', 'staging', 'weather', 'outline'):
         d = rec.get('decisions', {}).get(key)
         if isinstance(d, dict):
             out.append('\t'.join(['D', key, d.get('state') or '-', _value_text(key, d.get('value')),
@@ -269,17 +277,44 @@ def _values(trim, frame):
     return [1 if trim else 0, w[0], w[1], (trim or {}).get('hmax') or 0, frame['x'], frame['y']]
 
 
-def _preview(sid, trim, frame):
-    """A crop's preview, rendered once: (V fields after seq, I lines, fxc, fxa)."""
+def _key(sid, trim, frame, ol=None, sel=None):
+    ol = ol and dict(on=ol['on'], objects=ol['objects'])
+    return (sid, json.dumps(trim, sort_keys=True), json.dumps(frame, sort_keys=True),
+            json.dumps(ol, sort_keys=True), sel)
+
+
+def outline_of(sid, trim, ol):
+    """The outline state ol (another crop's) carried to this trim: its switch and styles, the
+    levels of the objects both share, the others as found."""
+    st = _crop().outline_state(sid, trim)
+    if ol:
+        st['on'] = ol['on']
+        st['objects'] = {k: ol['objects'].get(k, n) for k, n in st['objects'].items()}
+    return st
+
+
+def _o_line(p):
+    """The console's outline line: O, on, then every object as key:name:style:x:y (style 0
+    none, n STYLES[n - 1]; x, y where its name goes in the window, -999 hidden)."""
+    import scene_picture as sp
+    return 'O\t%d\t%s' % (p['outline']['on'], ','.join(
+        '%s:%s:%d:%d:%d' % (o['key'], o['name'], sp.STYLES.index(o['style']) + 1 if o['style'] else 0,
+                            *(o['at'] or (-999, -999))) for o in p['objects']))
+
+
+def _preview(sid, trim, frame, ol=None, sel=None):
+    """A crop's preview, rendered once: (V fields after seq, I and O lines, fxc, fxa)."""
     import fxstudio
     import fxtiles
-    key = (sid, json.dumps(trim, sort_keys=True), json.dumps(frame, sort_keys=True))
+    ol = ol or _crop().outline_state(sid, trim)
+    key = _key(sid, trim, frame, ol, sel)
     with _LOCK:
         if key in PREVIEWS:
             PREVIEWS.move_to_end(key)
             return PREVIEWS[key]
-    p = _crop().preview(sid, trim, frame)
-    v = ('\t'.join(str(v) for v in _values(trim, frame) + [frame['w']]), ['I\t' + _flat(t) for t in p['info']],
+    p = _crop().preview(sid, trim, frame, outline=ol, sel=sel)
+    v = ('\t'.join(str(v) for v in _values(trim, frame) + [frame['w']]),
+         ['I\t' + _flat(t) for t in p['info']] + [_o_line(p)],
          fxstudio.fxc([p['ps1']], 1000), fxtiles.encode([p['ti']], 1000, at=(0, 0)))
     with _LOCK:
         PREVIEWS[key] = v
@@ -292,7 +327,12 @@ def crop_files(sid, seq, o):
     """S.crop.fxc, S.crop.fxa and S.crop.txt: the preview of the crop the console asked for."""
     try:
         trim, frame = crop_of(sid, o)
-        v, info, fxc, fxa = _preview(sid, trim, frame)
+        if 'x' not in o:                        # the proposal as the console will send it back (caps on):
+            v = _values(trim, frame)            # the same objects, the same names, from the first answer
+            trim, frame = crop_of(sid, dict(cut=v[0], walls=v[1:3], hmax=v[3], x=v[4], y=v[5], w=frame['w']))
+        ol = _crop().outline_state(sid, trim, o if 'x' in o else None)
+        sel = str(o['sel']) if o.get('sel') not in (None, '') else None
+        v, info, fxc, fxa = _preview(sid, trim, frame, ol, sel)
     except (ValueError, KeyError, TypeError) as x:
         return {sid + '.crop.txt': ('V\t%d\nE\t%s\n' % (seq, _flat(x))).encode('utf-8')}
     with _LOCK:
@@ -302,6 +342,7 @@ def crop_files(sid, seq, o):
             moved = [(k, 1 if b[k] > a[k] else -1) for k in range(6) if a[k] != b[k]]
             SHOWN['step'] = moved[0] if len(moved) == 1 else None
         SHOWN['at'] = (sid, trim, frame)
+        SHOWN['ol'] = (ol, sel)
     return {sid + '.crop.fxc': fxc, sid + '.crop.fxa': fxa,
             sid + '.crop.txt': ('\n'.join(['V\t%d\t%s' % (seq, v)] + info) + '\n').encode('utf-8')}
 
@@ -330,18 +371,22 @@ def prerender(budget=0.8):
     """Between requests, while a « Recadrage » page is open: render the crop shown and its
     neighbours that are not ready, for about `budget` seconds. The number rendered."""
     with _LOCK:
-        at, step = SHOWN.get('at'), SHOWN.get('step')
+        at, step, (ol, sel) = SHOWN.get('at'), SHOWN.get('step'), SHOWN.get('ol', (None, None))
     if not at or time.time() > HOT[0]:
         return 0
     sid, trim, frame = at
     t0, n = time.time(), 0
     for t, f in [(trim, frame)] + neighbours(sid, trim, frame, step):     # itself first (a warmed scene)
-        if (sid, json.dumps(t, sort_keys=True), json.dumps(f, sort_keys=True)) in PREVIEWS:
+        try:
+            o2 = outline_of(sid, t, ol)
+        except (ValueError, KeyError, TypeError):
+            continue
+        if _key(sid, t, f, o2, sel) in PREVIEWS:
             continue
         while _ASKED.is_set():                 # the console's request first
             time.sleep(0.02)
         try:
-            _preview(sid, t, f)
+            _preview(sid, t, f, o2, sel)
         except (ValueError, KeyError, TypeError):
             continue
         n += 1
@@ -412,6 +457,12 @@ def apply(o):
         sc.decide(sid, 'trim', trim, 'user', note='3DS : recadrage réglé sur la console')
         sc.decide(sid, 'frame', frame, 'user', note='3DS : recadrage réglé sur la console')
         return 'crop set on %s' % sid
+    if o['type'] == 'outline':                  # the « Détourage » page: one style per object
+        trim, _ = crop_of(sid, o)
+        cr = _crop()
+        sc.decide(sid, 'outline', cr.outline_value(cr.outline_state(sid, trim, o)), 'user',
+                  note='3DS : détourage réglé sur la console')
+        return 'outline set on %s' % sid
     if o['type'] == 'note':
         t = o.get('t')
         rep = reports.read(dict(o, side=o.get('side') or 'both'), 'scenes', subject=('scene',))
@@ -427,7 +478,7 @@ def apply(o):
         sc.decide(sid, 'staging', o['value'], 'user', note='3DS')
         return 'staging %s on %s' % (o['value'], sid)
     if o['type'] == 'decision':
-        if o['key'] not in ('view', 'trim', 'frame', 'staging') or o['state'] not in ('approved', 'rejected'):
+        if o['key'] not in ('view', 'trim', 'frame', 'staging', 'outline') or o['state'] not in ('approved', 'rejected'):
             raise ValueError('decision %r %r' % (o['key'], o['state']))
         d = sc.record(sid)['decisions'][o['key']]
         if o['state'] == 'approved' and d.get('author') == 'default':
