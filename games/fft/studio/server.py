@@ -20,7 +20,7 @@ stamp the client polls). JSON in and out, PNG for pictures, stdlib only, like ti
                                        map; region [[x, y], ...]: an outlined area)
   POST /api/maps/N/annotations/ID      {text?, state?}  (a reply, done / open)
   POST /api/maps/N/ask                 {what: note|notes|looks, note?}: a request to Claude (ms.ask)
-  POST /api/maps/N/decisions           {key, value, state?, note?}
+  POST /api/maps/N/decisions           {key, value, state?, note?, confidence?}
   POST /api/maps/N/decisions/KEY       {state: approved|locked|rejected}
   POST /api/maps/N/units               {units: [...]}
   POST /api/maps/N/measure             {underside: keep|drop} -> {job}
@@ -277,7 +277,7 @@ class Handler(BaseHTTPRequestHandler):
                                            b.get('state')))
         if what == 'decisions' and sub is None:
             return self.send(200, ms.decide(n, b['key'], b['value'], b.get('author', 'user'),
-                                            b.get('state'), b.get('note', '')))
+                                            b.get('state'), b.get('note', ''), confidence=b.get('confidence')))
         if what == 'decisions':
             ms.set_state(n, sub, b['state'], b.get('author', 'user'))
             return self.send(200, ms.record(n)['decisions'][sub])
