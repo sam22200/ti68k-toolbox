@@ -15,10 +15,14 @@ approved or shipped here: Claude proposes, the user decides.
                                           # (open + decisions, author claude, note, confidence)
 
 A map's confidence is its weakest part's. Today's rules:
-- look: look.auto's top variants scored on all four views, on the ledger's other knobs: high
-  when every knob it moves agrees with the user's choices (the ledger's median, or the way
-  they moved it) and no view is pale (under 30 % of middle greys on its terrain: every view
-  of the approved maps keeps 31 % or more);
+- look: the user's recipe fitted to their greys (look.calibrate, 2026-12-22: C2, seams
+  « eau + 50 % », silhouettes or full folds, the thresholds with or without the
+  underside, whichever fits, a lighting per view for one tone; contrast, brightness and shadow
+  searched) on the ledger's
+  other knobs: high when its distance to the user's greys is FIT_HIGH or less and its four
+  views lie within SPREAD_HIGH of one tone, medium up to FIT_MEDIUM, low beyond; a pale
+  view (under 30 % of middle greys on its terrain: every view of the approved maps keeps
+  31 % or more) caps it at medium, under 20 % at low;
 - depth: high with TIGHT bytes to spare and no remedy; medium when tight or when the remedy
   is the underside (measured to fit); low for a crop or dropped props (judge the picture);
 - kept views: the four, high when no view is pale (12 of
@@ -31,6 +35,8 @@ import json
 import sys
 import time
 from pathlib import Path
+
+import numpy as np
 
 import ledger
 import look
@@ -61,9 +67,9 @@ def _weakest(levels):
 
 
 GRID = ('style', 'contrast', 'brightness', 'volumes')     # what look.grid varies
-TOP = 6                    # the variants scored on every view
 VIEWS = (0, 1, 2, 3)
 MIDDLE_OK, MIDDLE_LOW = .30, .20   # a view's middle greys over its terrain: the approved maps' are all >= 0.31
+FIT_HIGH, FIT_MEDIUM, SPREAD_HIGH = .25, .35, .2   # look.calibrate's distance; the views' tone gap (greys)
 
 
 def _middle(v):
@@ -73,72 +79,45 @@ def _middle(v):
     return float(((g == 1) | (g == 2)).mean()) if g.size else 0.0
 
 
-def _eq(a, b):
-    """Equal knob values, 25 and 25.0 alike (look.normal makes floats)."""
-    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):
-        return len(a) == len(b) and all(_eq(x, y) for x, y in zip(a, b))
-    return a == b
-
-
-def _agrees(k, value, taste, pred):
-    """Does the auto look's value of knob k agree with the user's choices? Within TOL of
-    their median, or a move off C2's default the way they moved it (3 of 4 moves at least)."""
-    t, d = taste[k], look.normal({})[k]
-    if _eq(value, d):
-        p = pred['knobs'].get(k)
-        return p is None or _eq(p['value'], d)
-    if t['value'] is not None and ledger._num(value) and ledger._num(t['value']) \
-            and abs(value - t['value']) <= ledger.TOL.get(k, 0):
-        return True
-    way, other = (t['up'], t['down']) if ledger._num(value) and ledger._num(d) and value > d else (t['down'], t['up'])
-    return way >= 2 and way >= 3 * other
+def _fit_level(cost, spread):
+    """A calibrated look's confidence from its distance to the user's greys and its views'
+    tone gap (chapter II, 2026-12-22: 2 high, 6 medium, 3 low -- the low ones Dorter,
+    Zaland and Zirekile, where the underside had skewed the old thresholds)."""
+    return 'high' if cost <= FIT_HIGH and spread <= SPREAD_HIGH else 'medium' if cost <= FIT_MEDIUM else 'low'
 
 
 def _look(m):
-    """The look: look.auto's best variant (the scores find candidates, the ledger breaks
-    near-ties), on the ledger's predicted knobs outside the grid (crisp, matter...). High
-    when every knob it moves agrees with the user's choices, medium with one or two
-    disagreements, low beyond."""
+    """The look: the user's recipe fitted to their greys (look.calibrate), on the ledger's
+    predicted knobs outside the search (crisp, matter...). Its confidence: _fit_level, capped
+    by a pale view."""
     pred = ledger.predict_look(m)
-    taste = ledger.look_taste()
-    li = look.lightings(m)[0]
     base = {k: v for k, v in pred['params'].items() if k not in GRID and k not in ledger.PER_MAP}
-    g = look.grid(m, 0, light=dict(base, relight=li['relight'], relight_view=li['relight_view'], views=li['views']))
-    g = ledger.rank_auto(m, g)
-    # look.auto scores view 0 alone: the top variants are scored on every kept view and the
-    # best mean wins, so a view the first one washes out (Dorter's 2 and 3) is seen.
-    units = ms.record(m)['units']
-    for r in g[:TOP]:
-        r['per_view'] = [look.scores(m, look.view(m, v, r['params']), units) for v in VIEWS]
-        r['mean'] = sum(s['score'] for s in r['per_view']) / len(VIEWS)
-    best = max(g[:TOP], key=lambda r: r['mean'])
-    balance = [round(s['balance'], 2) for s in best['per_view']]
-    middle = [round(_middle(look.view(m, v, best['params'])), 2) for v in VIEWS]
-    c2 = next((r for r in g if r['params']['style'] == 'c2' and r['params']['contrast'] == look.DEFAULT['contrast']
-               and r['params']['brightness'] == 0 and r['params']['volumes'] == look.DEFAULT['volumes']), None)
-    params = {k: v for k, v in best['params'].items() if v != look.DEFAULT[k]}
-    against = [k for k in ledger.GLOBAL_KNOBS if k in taste and not _agrees(k, best['params'][k], taste, pred)]
-    level = 'high' if not against else 'medium' if len(against) <= 2 else 'low'
+    cal = look.calibrate(m, base)
+    p = cal['look']
+    vs = [look.view(m, v, p) for v in VIEWS]
+    middle = [round(_middle(v), 2) for v in vs]
+    shares = np.mean([look._shares(v['grey'][look.parts(m, r)[2]]) for r, v in zip(VIEWS, vs)], 0)
+    level = _fit_level(cal['cost'], cal['spread'])
     pale = [v for v, x in zip(VIEWS, middle) if x < MIDDLE_OK]
     if pale:                          # every view the user approved keeps 31 % of middle greys or more
         level = _weakest([level, 'low' if min(middle) < MIDDLE_LOW else 'medium'])
-    moved = ', '.join('%s %s' % (k, ledger._key(v)) for k, v in params.items()
-                      if k not in ('views', 'relight', 'relight_view')) or 'le C2 par défaut'
-    why = ('Look auto : %s ; note moyenne des 4 vues %.3f (rang %d de la vue 0 sur %d)%s ; éclairage %s, '
-           'murs noirs %s %% ; gris moyens sur le terrain %s ; équilibre %s. ' % (
-               moved, best['mean'], g.index(best) + 1, len(g),
-               ' ; C2 par défaut %.3f en vue 0' % c2['scores']['score'] if c2 else '',
-               look.LIGHTING_FR(li), '/'.join('%g' % b for b in li['black']),
-               '/'.join('%d %%' % round(x * 100) for x in middle), '/'.join('%.2f' % b for b in balance)))
+    params = {k: v for k, v in p.items() if v != look.DEFAULT[k]}
+    target = ledger.look_target()
+    why = ('Recette utilisateur 2026-12-22 : C2, traits matières +50 %%, %s, seuils %s, éclairage réglé '
+           'vue par vue pour un même ton. Calé sur les gris de tes %d looks approuvés : terrain %s (noir/gris foncé/'
+           'gris clair/blanc), ton %.2f (cible %.2f), écart de ton entre vues %.2f ; distance à ta cible %.2f. ' % (
+               look.VOLUMES_FR[p['volumes']],
+               'sans le dessous' if p['thresholds'] else 'sur toute la géométrie (sans le dessous, %.2f contre %.2f)' % (
+                   cal['by_thresholds'][1], cal['by_thresholds'][0]), len(target.get('maps') or []),
+               '/'.join('%d' % round(100 * x) for x in shares[::-1]), cal['tone'], target['tone'], cal['spread'],
+               cal['cost']))
     if pale:
         why += 'Vue%s %s pâle%s (tes cartes approuvées : 31 %% de gris moyens et plus sur chaque vue). ' % (
             's' if len(pale) > 1 else '', ', '.join(map(str, pale)), 's' if len(pale) > 1 else '')
-    why += ('Accord avec tes choix sur tous les réglages qu\'il bouge.' if not against else
-            'Hésite : %s contre tes choix (%s).' % (', '.join(against), '; '.join(
-                '%s médiane %s, %d vers le haut / %d vers le bas' % (k, ledger._key(taste[k]['value']), taste[k]['up'],
-                                                                   taste[k]['down']) for k in against)))
-    return dict(key='look', value=params, confidence=level, why=why, score=best['mean'], balance=balance,
-                middle=middle, against=against, pale=pale)
+    if cal['cost'] > FIT_MEDIUM:
+        why += 'Loin de ta cible : à juger sur la planche. '
+    return dict(key='look', value=params, confidence=level, why=why, score=cal['cost'], fits=cal['fits'],
+                middle=middle, pale=pale)
 
 
 def _depth(m, census):

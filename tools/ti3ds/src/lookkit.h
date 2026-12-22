@@ -14,6 +14,8 @@
 typedef struct {
     int W, H, top, rows, bank, rim, outline;     /* outline: the decor's silhouette on by default */
     double q[3], med;
+    double qtop[3];                    /* the thresholds without the underside (after the stream, look.kit_bytes */
+    int hasqtop;                       /* 2026-12-22): the look's `thresholds` knob 1; 0 an older kit */
     unsigned npairs;
     double *lum, *sat, *mode;          /* the distinct (luminance, saturation, commonest sample) triples */
     unsigned nmat;
@@ -54,6 +56,7 @@ typedef struct {
     int vset[4], vview[4];             /* a view's own lighting (look views, user 2026-12-11): */
     double vrelight[4];                /* vset[r] 1 = view r takes vrelight[r] / vview[r] */
     int under;                         /* the underside's grey: 0 absent (white) .. 3 black (look under) */
+    int thresholds;                    /* 0 the grey thresholds over the whole geometry, 1 without the underside */
 } LookParams;
 
 /* a look on one line, as look.wire writes it (look.from_wire reads it back): the console's
@@ -75,7 +78,7 @@ static int lookkit_wire(const LookParams *p, char *out, size_t n)
     }
     LK_PUT(";%d;%d;%.6g;%d;", p->volumes, p->fold, p->relight, p->relight_view);
     for (i = 0, o2 = 0; i < 4; i++) if (p->vset[i]) LK_PUT("%s%d:%.6g:%d", o2++ ? "," : "", i, p->vrelight[i], p->vview[i]);
-    LK_PUT(";%d", p->under);
+    LK_PUT(";%d;%d", p->under, p->thresholds);
 #undef LK_PUT
     return 0;
 }
@@ -129,6 +132,8 @@ static const char *lookkit_parse(const unsigned char *b, unsigned n, LookKit *k)
     k->med = lk_f64(b + 44);
     zlen = lk_u32(b + 52);
     if (start + zlen > n || k->top + k->rows > k->H) return "kit tronqué";
+    if ((k->hasqtop = n >= start + zlen + 24))
+        for (i = 0; i < 3; i++) k->qtop[i] = lk_f64(b + start + zlen + 8 * i);
     px = (unsigned)k->W * k->H;
     want = (ver >= 3 ? 24ul : 16ul) * np + (wide ? 4ul : 2ul) * px + 4ul * px + (nm ? 16ul * nm + px : 0)
            + (ver >= 3 ? px : 0) + (ver >= 4 ? 3ul * ne + 2ul * px : 0) + (ver >= 5 ? px : 0)
@@ -305,7 +310,7 @@ static int lookkit_render(const LookKit *k, const LookParams *p, unsigned char *
     int W = k->W, x, y, rim = p->rim < 0 ? k->rim : p->rim, outline = p->outline < 0 ? k->outline : p->outline;
     unsigned n = (unsigned)W * k->H, i;
     double st[3], shade[3], bshift, *small = NULL;
-    const double *q = k->q;
+    const double *q = p->thresholds && k->hasqtop ? k->qtop : k->q;
     int shaded = 0, lt = p->style == LK_C2_LIGHT ? 1 : 2, ledges = p->style == LK_C2 || p->style == LK_C2_LIGHT;
     unsigned char treat[256];          /* each element's treatment (look.treatments), [0] none */
     int anyt = 0;

@@ -102,6 +102,7 @@ int main(int argc, char **argv)
                 }
             }
             p.under = (int)strtol(s, &e, 10); s = e;   /* the underside's grey */
+            p.thresholds = (int)strtol(s, &e, 10); s = e;   /* 1: the thresholds without the underside */
             {   /* the console's snapshot line (look.from_wire reads it back) */
                 char w[512];
                 printf("WIRE %u %s\n", nwire++, lookkit_wire(&p, w, sizeof w) ? "-" : w);

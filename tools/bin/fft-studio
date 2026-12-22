@@ -172,7 +172,7 @@ def main():
     for name in ('variants', 'auto'):
         p = sub.add_parser(name); p.add_argument('map', type=int); p.add_argument('--rot', type=int, default=0)
         p.add_argument('--out')
-    p = sub.add_parser('lightings'); p.add_argument('map', type=int)   # the wall lightings, fewest black walls first
+    p = sub.add_parser('lightings'); p.add_argument('map', type=int)   # the wall lightings, nearest the user's greys first
     p = sub.add_parser('looks'); p.add_argument('map', type=int); p.add_argument('file', nargs='?')
     p.add_argument('--clear', action='store_true')
     p = sub.add_parser('effects', help='the Eau / Météo effects: catalogue priced on the map, the proposals; '
@@ -205,7 +205,7 @@ def main():
     p = sub.add_parser('events'); p.add_argument('--tail', type=int, default=20)
     p = sub.add_parser('ledger'); p.add_argument('what', nargs='?', default='report',
                                                  choices=('report', 'predict', 'propose', 'prepare', 'tail', 'backfill',
-                                                          'sprites', 'scenes', 'weights'))
+                                                          'sprites', 'scenes', 'weights', 'target'))
     p.add_argument('--propose', action='store_true'); p.add_argument('--adopt', action='store_true')
     p.add_argument('--scene', action='append', default=[])
     p.add_argument('map', type=int, nargs='?'); p.add_argument('--dry', action='store_true')
@@ -504,7 +504,7 @@ def main():
     elif a.cmd == 'lightings':
         import look
         for r in look.lightings(a.map):
-            print('%-24s  black walls %s %%  mean %g' % (look.LIGHTING_FR(r), r['black'], r['mean']))
+            print('%-24s  fit %s  mean %g  black walls %s %%' % (look.LIGHTING_FR(r), r['fit'], r['cost'], r['black']))
     elif a.cmd in ('variants', 'auto'):
         import look
         if a.cmd == 'auto':
@@ -649,6 +649,14 @@ def main():
                 sids = [e['scene'] for e in chantier.cached(1)['entries'] if e['kind'] != 'battle']
             for d in ledger.propose_scenes(sids, 'claude', dry=a.dry or not a.propose):
                 print('%s %-5s %-6s %-40s %s' % (d['scene'], d['key'], d['confidence'], json.dumps(d['value']), d['note']))
+        elif a.what == 'target':                  # the user's greys, measured again on their final looks
+            r = ledger.retarget(adopt=a.adopt)
+            pc = lambda h: '/'.join('%d' % round(100 * x) for x in h[::-1])
+            for s_, x in r['per_map'].items():
+                print('%3s  sols %s  murs %s  ton %.2f' % (s_, pc(x['floor']), pc(x['wall']), x['tone']))
+            print('cible (noir/gris foncé/gris clair/blanc) : sols %s, murs %s, ton %.2f, %d cartes%s' % (
+                pc(r['floor']), pc(r['wall']), r['tone'], len(r['maps']),
+                ' : adoptée' if r['adopted'] else ' (--adopt pour l\'adopter)'))
         elif a.what == 'weights':
             r = ledger.recalibrate(adopt=a.adopt)
             n = r['pairs']

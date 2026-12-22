@@ -117,9 +117,12 @@ goes through `ledger.safe`, so a ledger error never breaks a decision.
 - A whole pack at once: `studio/packprep.py propose II-A` (`current/studio.md`). The
   predicted look alone left Dorter at C2's default, washed out (1 to 5 % middle greys):
   `predict_look` drops contrast (43 % agreement) although the user lowered brightness
-  every time they moved it (4 of 4). So the pack look starts from `look.auto`'s scores
-  and the ledger judges each knob it moves: within `TOL` of the median, or the way the
-  user moved it (3 moves to 1 at least).
+  every time they moved it (4 of 4). So the pack look started from `look.auto`'s scores,
+  the ledger judging each knob it moved. The user found that pass « beaucoup trop fades »
+  (2026-12-22): its walls were lighter than theirs. Since then the pack look is the user's
+  recipe fitted to the greys of their approved looks (`look.calibrate`, target
+  `ledger.look_target()`, re-measured by `fft-studio ledger target --adopt`), its
+  confidence its distance to them.
 
 ## 5. History (backfill, 2026-12-20)
 
