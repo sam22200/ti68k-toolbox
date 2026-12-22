@@ -12,7 +12,7 @@ enum { CJ_LENGTH = 4 + 2 * CJ_SECTIONS, CJ_HEADER = CJ_LENGTH + 2, CJ_ABILITIES 
        CJ_HUMANS = 0xB0, CJ_SETS = 0xE0, CJ_NAMED_SETS = 64 };
 enum { CJ_AFFINITY = 168 + CJ_SETS + 20, CJ_AFFINITY_INDEX = 6,
        CJ_AFFINITY_ROWS = CJ_AFFINITY_INDEX + 160 + 256 };
-enum { CJ_EXECUTABLES=640, CJ_ALLEGIANCE = 640*12+8+20+256+64, CJ_ALLEGIANCE_BYTES=416, CJ_MATH=640*12+8+20+256+64+416, CJ_MATH_BYTES=316, CJ_MOVEMENT=CJ_MATH+CJ_MATH_BYTES, CJ_MOVEMENT_BYTES=384+480, CJ_EQUIPMENT=CJ_MOVEMENT+CJ_MOVEMENT_BYTES, CJ_EQUIPMENT_BYTES=2048, CJ_DISCOVERY=CJ_EQUIPMENT+2048, CJ_DISCOVERY_BYTES=96+2048+64+512, CJ_WEAPONS=CJ_DISCOVERY+CJ_DISCOVERY_BYTES, CJ_WEAPON_BYTES=128*8 };
+enum { CJ_EXECUTABLES=640, CJ_ALLEGIANCE = 640*12+8+20+256+64, CJ_ALLEGIANCE_BYTES=416, CJ_MATH=640*12+8+20+256+64+416, CJ_MATH_BYTES=316, CJ_MOVEMENT=CJ_MATH+CJ_MATH_BYTES, CJ_MOVEMENT_BYTES=384+480, CJ_EQUIPMENT=CJ_MOVEMENT+CJ_MOVEMENT_BYTES, CJ_EQUIPMENT_BYTES=2048, CJ_DISCOVERY=CJ_EQUIPMENT+2048, CJ_DISCOVERY_BYTES=96+2048+64+512, CJ_WEAPONS=CJ_DISCOVERY+CJ_DISCOVERY_BYTES, CJ_WEAPON_BYTES=128*8, CJ_REACTIONS=CJ_WEAPONS+CJ_WEAPON_BYTES, CJ_REACTION_BYTES=160 };
 
 static inline u16 cj_word(const u8 *p) { return (u16)((u16)p[0] << 8 | p[1]); }
 static inline const u8 *cj_section(const u8 *b, u8 section)
@@ -24,7 +24,7 @@ static inline u8 cj_valid(const u8 *b, u16 size)
 {
     static const u16 minimum[CJ_SECTIONS] = {
         160 * 14, 160 * 14, 160, 256 * 30, 512 * 8, 0x170 * 14,
-        14 * 3, CJ_AFFINITY + CJ_AFFINITY_ROWS + 5, 0xB0 * 25, 48 * 5, 512 * 2, 64 * 2, 128 * 6 + 40 * 16 + 10, CJ_WEAPONS + CJ_WEAPON_BYTES
+        14 * 3, CJ_AFFINITY + CJ_AFFINITY_ROWS + 5, 0xB0 * 25, 48 * 5, 512 * 2, 64 * 2, 128 * 6 + 40 * 16 + 10, CJ_REACTIONS + CJ_REACTION_BYTES
     };
     u16 end, previous = CJ_HEADER;
     u8 k;
@@ -100,6 +100,12 @@ static inline void cj_movement(const u8 *b,u8 job,u8 code,u8 *flags)
     const u8 *p=cj_section(b,CJ_BATTLE)+CJ_MOVEMENT+384+(u16)job*3;
     u8 k;for(k=0;k<3;k++)flags[k]=job<160?p[k]:0;
     if(code&&code<=24){code--;flags[code>>3]|=0x80>>(code&7);}
+}
+// A job's innate reaction (every monster: Counter), its source ID; 0 none.
+static inline u16 cj_innate_reaction(const u8 *b,u8 job)
+{
+    u8 c=job<160?cj_section(b,CJ_BATTLE)[CJ_REACTIONS+job]:0;
+    return c?(u16)(0x1A5+c):0;
 }
 // Job innates and the equipped support share the source MSB-first domain.
 static inline u8 cj_support(const u8 *b,u8 job,u16 equipped,u16 id)

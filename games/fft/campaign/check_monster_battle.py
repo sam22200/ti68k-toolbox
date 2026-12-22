@@ -246,7 +246,7 @@ def main():
     results = []
     for name, party, enemy, seed in (('ordinary', 3, 3, 0x9e3779b1),
                                      ('ordinary-second-seed', 3, 3, 0x3c6ef363),
-                                     ('outmatched', 1, 12, 0xdaa66d15)):
+                                     ('outmatched', 1, 12, 0x6)):   # 0xdaa66d15 until monsters countered (2026-12-22): its 0x110 went
         if args.case and args.case != name:
             continue
         folder = out/name
@@ -285,6 +285,17 @@ def main():
                            for row in following[:end]), 'Self Destruct did not kill its caster'
         if name == 'outmatched':
             assert all(counts.get(ability, 0) for ability in (0x110, 0x111, 0x115)), counts
+        # Every monster job's innate Counter (unit_setup.inc unit_reaction): a human's attack on
+        # a monster costs the attacker HP within its own action (the reaction is no turn).
+        counters = 0
+        for i, event in enumerate(events):
+            if event.get('event') != 'action' or event['job'] >= 94 or event['ability'] != 0xFFFF:
+                continue
+            following = events[i+1:]
+            end = next((k for k, row in enumerate(following) if row.get('event') == 'action'), len(following))
+            counters += any(row.get('event') == 'hp' and row['unit'] == event['actor'] for row in following[:end])
+        assert counters, (name, 'no monster countered a human attack')
+        result['counters'] = counters
         result['monster_abilities'] = {f'{key:03X}': value for key, value in sorted(counts.items())}
         result.update(case=name, sanitizers_equal=len(logs)==2, trace_sha256=sha(logs[0][0].encode()),
                       save_sha256=sha(logs[0][1]), source=provenance)

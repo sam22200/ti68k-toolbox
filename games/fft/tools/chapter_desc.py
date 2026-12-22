@@ -351,6 +351,18 @@ def convert_units(chapter, folder, offsets, values, fields, body):
             out.append(matches[0])
         return out
 
+    # UnitDef.reaction (the record's former pad byte): the ENTD reaction of each campaign unit
+    # (battle.reaction_code). The opening's fixed units draw no R/S/M: 0, their job's innate
+    # reaction only (Orbonne's ENTD 0x183 has no fixed reaction).
+    reactions = [0] * values['NUNIT']
+    if chapter == 'campaign':
+        import battle
+        source = battle.Disc(str(HERE.parents[1] / 'roms/ps1/Final Fantasy Tactics (USA)/Final Fantasy Tactics (USA).cue'))
+        if len(battle.UNITS) != values['NUNIT']:
+            raise ValueError('Encounter/unit definitions disagree')
+        for i, u in enumerate(battle.UNITS):
+            if battle.unit_entd(u):
+                reactions[i] = battle.reaction_code(source.entd(*battle.unit_entd(u)))
     fields['DRAW_BASIC'] = sum(1 << p for p in positions(values['SET_BASIC'], 5))
     if len(body) & 1: body.append(0)
     fields['UNIT_DEFS'] = len(body)            # now an offset in the descriptor, not igfx
@@ -361,7 +373,7 @@ def convert_units(chapter, folder, offsets, values, fields, body):
         pos = positions(rec[22], set_id)
         mask = sum(1 << p for p in pos)
         learned = 0xFFFF if rec[23] == 255 else sum(1 << p for k, p in enumerate(pos) if rec[23] & (1 << k))
-        body.extend(rec[:22] + bytes([set_id, 0]) + struct.pack('>2H', learned, mask))
+        body.extend(rec[:22] + bytes([set_id, reactions[i]]) + struct.pack('>2H', learned, mask))
 
 
 def sprites(text):

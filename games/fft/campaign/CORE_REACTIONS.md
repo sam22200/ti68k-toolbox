@@ -10,6 +10,33 @@ execute through the bounded context, including packet suspension/restoration,
 inventory costs and final settlement. This is not a certificate for all reactions,
 weapon procs, Hamedo/Reflect/Mime, dual weapons or multiple strikes.
 
+## Where a unit's reaction comes from (2026-12-22)
+
+`st.reaction[i]` is set at every unit load as the source does it
+(`main_unit_calculate_abilities`, `main_unit_calculate_rsm`, `main_unit_enable_rsm_flags`;
+`unit_setup.inc` `unit_reaction`):
+
+- the ENTD reaction, carried in `UnitDef.reaction` (the record's former pad byte, offset 23:
+  0 none, id - 0x1A5, 0xFF for ENTD 0x1FE/0x1FF), written by `chapter_desc.py` from
+  `battle.reaction_code`. A fixed id is equipped as is (Chapter I: 395 Weapon Guard,
+  399/400 Counter, 401 Auto Potion, in maps not ripped yet).
+- 0x1FE draws one reaction the unit learned: at the chapter's JP (100..199) only the
+  Squire's Counter Tackle can be learned (`battle.py` asserts it), so it is Counter Tackle
+  when `u->rsm` bit 0 is set, else none; a monster never. The source spends a `rand()` on a
+  pick among one candidate; ours does not, so the rosters' other draws are unchanged.
+- else the job's innate reaction (ffcj `CJ_REACTIONS`, `cj_innate_reaction`): Counter for
+  every monster job, Face Up for Arch Angel, none for a human job. One slot is enough:
+  no source encounter equips a reaction on a job that has an innate one.
+- Saved units load their equipped reaction, else the innate one. `save_new_unit` writes
+  `st.reaction` as it is, so a recruited monster's save holds its Counter where the source
+  holds 0: invisible (Formation shows a monster's abilities as "-") and the same once loaded;
+  testing for it cost MOD_SAVE, the zone's largest image, 18 bytes of every battle's heap.
+  Fixed units (the opening) draw no learned R/S/M: their
+  0x1FE reaction is none, their innate one applies (Boco: Counter).
+
+Check: `make -C campaign encounter-reactions-test` (`check_encounter_reactions.c`,
+`tools/test_battle_reactions.py`).
+
 ## Shared effect lifecycle
 
 Counter uses the original ability's physical-reaction flag, the target's
