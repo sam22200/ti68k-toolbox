@@ -295,6 +295,7 @@ class Stage:
         self.tr = {cid: v for cid, v in self.tr.items()
                    if all(0 <= u['tile'][0] < self.nx and 0 <= u['tile'][1] < self.nz for u in v)}
         self.side = {}
+        self.missing = {}
         self.who = persons(sid)
         self.lines = [dict(ln, t=ln['f'] / T60) for ln in self.track['lines']]
         self.end = max(s['t'] for v in self.tr.values() for s in v)
@@ -308,6 +309,15 @@ class Stage:
                 return cid
         return None
 
+    def line_close(self, n):
+        """When line n's box closes: the trace has the openings only; the recorder pressed
+        every 0.5 s once a line was written out, at ~45 characters a second (00d: 24
+        characters, 1.25 s to the next line; 137, 3.25 s), so 0.75 s + its text, or the
+        next line's opening if sooner."""
+        ln = self.lines[n]
+        nxt = self.lines[n + 1]['t'] if n + 1 < len(self.lines) else self.end
+        return min(nxt, ln['t'] + .75 + len(ln['text']) / 45)
+
     def line_at(self, t):
         cur = None
         for n, ln in enumerate(self.lines):
@@ -315,8 +325,7 @@ class Stage:
                 cur = n
         if cur is None:
             return None
-        nxt = self.lines[cur + 1]['t'] if cur + 1 < len(self.lines) else self.end
-        return self.lines[cur] if t < nxt else None
+        return self.lines[cur] if t < self.line_close(cur) else None
 
     def actor(self, cid, t):
         """(x, y, z, facing, frame) at t, or None when not on stage."""
@@ -341,8 +350,13 @@ class Stage:
         return sx, sy, int(math.floor(u)) + int(math.floor(w))
 
     def sprite(self, cid, pid, flip):
+        """The TI frame; a pose the body has no frame for (Balbanes's battle frames: his
+        body is an EVTCHR bank) takes its idle pose, counted in self.missing."""
         i = self.who[cid]['sheet']
         s, err = ss.ti_frame(i, pid)
+        if s is None:
+            self.missing[(i, pid)] = err
+            s, _ = ss.ti_frame(i, ss.idle_pose(i))
         return (s[:, ::-1] if flip else s) if s is not None else None
 
     def window(self, t, boxes):
@@ -595,6 +609,7 @@ if __name__ == '__main__':
         for x in r[:40]:
             print('   %-10s %6.1f-%6.1f s  %s  (%d)' % tuple(x))
     print('image : fenêtre parcourue x %d..%d, y %d..%d ; %s' % (bud['pan'] + (bud['picture'],)))
+    print('poses sans image TI (pose de repos à la place) :', st.missing)
     print('hors carte (ignorés) : feuilles', st.off, '; boîte en haut pour', sum(st.side.values()), 'répliques sur', len(st.side))
     print('temps de calcul :', {k: round(v, 1) for k, v in secs.items()})
     if paths:

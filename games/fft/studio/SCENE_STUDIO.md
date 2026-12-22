@@ -251,10 +251,10 @@ follows the camera and the speaker; the box goes where it hides fewer pixels. Po
 longest gesture only a speaker plays, then time x distance to the nearest battle pose /
 bytes up to a quarter; a kept animated gesture keeps first, last, held and every other
 frame. Checks: in frame, not hidden (depth), not under the box, PS1 against TI (tile,
-screen facing, pose within 8 px); off-map units are overlays, listed and left out. GIFs in
-`x/studio/scenes/S/pilot/`, composed in Python, not the shipped player. 00d (102 s): 9 of
-36 poses kept, 3,502 -> 1,462 bytes, 83 % of screen time; gaps: 1 sample hidden, Ramza under
-two six-row boxes, 13 replacements over 8 px; picture 4,529 bytes; 21 s (72 s with GIFs).
+screen facing, pose within 8 px); off-map units are overlays. 00d: 9 of 36 poses kept, 83 %
+of screen time. `scenepilot_ti.py S [--rows N] [play|measure|compare|gifs]` feeds the real
+player (FSC1/B0 unchanged: ffs3, ffp3, ffcc, ffcp) under `x/studio/scenes/S/ti-real/`: 00d
+plays 102.2 s (PS1 102.0), PC = 68000 checksums; findings: `ti-real/compare.json`, `measure.json`.
 
 ### The furniture outline, « Détourage » (2026-12-21)
 
