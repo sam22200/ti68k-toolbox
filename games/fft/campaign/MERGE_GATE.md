@@ -33,12 +33,18 @@ The user approved four changes ("go 1+2+3+4", 2026-12-21):
 | Lane | The diff touches only | The gate runs |
 |---|---|---|
 | light | Markdown; `studio/web/`; the Studios' servers and 3DS bridges (`hub items server sprite_server sceneserver fxserver tds sprite_tds scenetds sync3ds todo reports`.py); `check_*`/`test_*` files; `checks_outside.txt`; `tools/bin/fft-studio`, `fft-effects`, `fft-sprites`, `fft-scenes`; `tools/ti3ds/src/studio_*.inc`, `host_3ds.c` | the doc index; each touched `.py` compiled, `.json` parsed; `studio-test` (+ `sprite-studio-test`, `lookkit-test`, ti3ds `test` when theirs moved); each touched check's own make target |
-| fast | besides those: the Studios' records (`manifest/maps/NNN.json`, `scenes/`, `sprites/`, `effects/`), what `fft-studio ship` writes (`shipped.mk`, `packages/shipped.json`, `packages/chapter-NN.json`, `maps/progress.json`), `golden.json`; the Studios' own code (`studio/*.py`: the old Studio-only rule skipped the gate, but it feeds the rips) | light's checks; the suites' inputs rebuilt serially (make remakes what is stale); the rebuilt files against `golden.json`; then at once `effect-pool-test packages-check packages-routing-check core-banks-check ram-check`, `real-check` when a bank other than a shipped map's or the shop's moved, and for each shipped map touched its kept views' depth against `FFT_CORE_DEPTH_MAX` plus the Studio's trial (record untouched: the merged record's banks on the shipped core, 6 v 6 started and played on ti3ds-pc: RAM, rotations, AI). No fluidity: no engine code moved |
-| full | anything else (game C/asm, Makefiles, the generators in `games/fft/tools/`, `runtime/`, `lib/`, ti3ds-pc...) | the doc index; the inputs; `golden.json` as above; `run_checks.py test guard` (71 checks); `fluidity-check` |
+| fast | besides those: the Studios' records (`manifest/maps/NNN.json`, `scenes/`, `sprites/`, `effects/`), what `fft-studio ship` writes (`shipped.mk`, `packages/shipped.json`, `packages/chapter-NN.json`, `maps/progress.json`), `golden.json`; the Studios' own code (`studio/*.py`: the old Studio-only rule skipped the gate, but it feeds the rips) | light's checks; the suites' inputs rebuilt serially (make remakes what is stale); the rebuilt files against `golden.json`; then at once `effect-pool-test packages-check packages-routing-check core-banks-check ram-check`, `real-check` when a bank other than a shipped map's or the shop's moved, and for each shipped map touched its kept views' depth against `FFT_CORE_DEPTH_MAX` plus the Studio's trial (record untouched: the merged record's banks on the shipped core, 6 v 6 started and played on ti3ds-pc: RAM, rotations, AI); every shipped map's when the trial's own tools moved (`studio/trial.py`, `tools/ti3ds_fft.py`, `ti3ds_ram.py`, `ti3ds_check.py`). No fluidity: no engine code moved |
+| full | anything else (game C/asm, Makefiles, the generators in `games/fft/tools/`, `runtime/`, `lib/`, ti3ds-pc...) | the doc index; the inputs; `golden.json` as above; `run_checks.py test guard` (71 checks) beside every shipped map's depth + trial; `fluidity-check` |
 
 `GATE_LANE=full` (`fft-gate submit --full`) forces the full gate; a lane weaker than the diff
-needs is refused. The full lane checks exactly what the gate checked before: the lanes never
-weaken it for engine, C, asm or flag changes.
+needs is refused. The full lane checks what the gate checked before the lanes, plus every
+shipped map's trial: the lanes never weaken it for engine, C, asm or flag changes.
+`GATE_TRIALS=all` (`fft-gate submit --trials`) trials every shipped map whatever moved (a light
+diff then runs the fast lane). Why the full lane trials every map: 8e9f3921 (an AI unit that
+only walks turns the camera) broke map 34's trial through a full gate that ran none, and the
+fast lanes after it trialled only the maps whose banks moved (2026-12-22). This full lane
+replayed on 22939659 (8e9f3921 merged, its own trial) is red on map 34 alone, rot
+[0, 0, 1, 2, 3], in 437 s; the six other maps and `test guard` green.
 
 **Golden per merge.** The generated files the inputs rebuilt (or whose golden entry the
 merge changed) are compared with `golden.json`; one the build moved is re-recorded and the
@@ -116,6 +122,7 @@ All on 2026-12-21, in the keeper's warm tree, on today's `main` (measured under 
 | Change | Before: old `ship-gate` | After: new gate |
 |---|---|---|
 | engine/tools (full lane) | 586 s (inputs 174, 71 checks 157, fluidity ~255) + golden-refresh `from-iso` 1059 s beside it: ~18 min wall | 212-271 s (inputs 33-40, `test` + `guard` 143-193, fluidity 36-38); golden from the rebuilt files, no `from-iso` |
+| full lane + every shipped map's trial (2026-12-22, main 7f7e9ef5, back to back under the lock, load 9-16) | 305 s (inputs 34, `test` + `guard` 231, fluidity 40) | 370 s (inputs 33, 7 trials 101-116 s beside `test` + `guard` 297, fluidity 39): +65 s |
 | map re-ship, Thieves Fort 91 (fast lane) | the full gate: ~18 min | 154 s (inputs 47, then studio-test 107 beside map 91 depth + trial 20 and 6 content checks 28); 196 s before studio-test ran in parallel |
 | Studio code, `feat/fft-sprite-studio-triage` (fast lane) | the full gate: ~18 min | 362 s (inputs 225: its own banks rebuilt, studio-test 109, ti3ds test 29, sprite-studio-test 11, checks 27) |
 | docs, `docs/fft-ledger-scene-poses` (light lane) | 0 s (docs-only skip, by hand) | 0 s (doc index + syntax), automatic |
