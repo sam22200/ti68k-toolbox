@@ -163,7 +163,87 @@ def console_files(key, r):
         crop = [a[y0:y1, x0:x1] for a in arrays[n]]
         files['%s_L%s.fxa' % (key, n)] = fxtiles.encode(crop, 33, at=(0, 0))
     files[key + '.lay'] = ('\n'.join(lines) + '\n').encode()
+    files.update(combo_files(key, [l['inst'] for l in meta['layers']]))
     return files
+
+
+def combo_dir(key):
+    """EID/combos/<mask hex>/: a layer combination filmed ahead (mask bit i = the i-th layer
+    of layers.json, the console's .lay order), ti.fxa + meta.json, made by `combos`."""
+    return F.film_dir(key) / 'combos'
+
+
+def combo_files(key, names):
+    """ID.cmb ("mask bytes fps" a line) and ID_K<mask>.fxa: the console plays the ticked
+    set's film at once when there is one. A combo whose layers no longer match is left out."""
+    root = combo_dir(key)
+    lines, files = [], {}
+    for mp in sorted(root.glob('*/meta.json')) if root.exists() else ():
+        m = json.loads(mp.read_text())
+        mask = m.get('mask', 0)
+        if not (mp.parent / 'ti.fxa').exists() or m.get('keep') != [n for i, n in enumerate(names) if mask >> i & 1]:
+            continue
+        lines.append('%x %d %.1f' % (mask, m.get('bytes') or 0, m.get('fps_ti') or 0))
+        files['%s_K%x.fxa' % (key, mask)] = (mp.parent / 'ti.fxa').read_bytes()
+    if lines:
+        files[key + '.cmb'] = ('\n'.join(lines) + '\n').encode()
+    return files
+
+
+def combos(keys=None, most=6, workers=3, log=print):
+    """Film ahead every combination of the layers of the effects with at most `most` layers
+    (the user, 2026-12-21: 49 effects, 939 films, ~35 min on three workers). Resumable: a
+    combo already filmed with the same settings (settings_hash) is kept. Returns (made,
+    kept, failed). Run it under systemd-run MemoryMax (CLAUDE.md, heavy jobs)."""
+    from concurrent.futures import ThreadPoolExecutor
+    import os
+    rows = F.catalogue()
+    jobs = []
+    for r in rows:
+        lj = layers_dir(r['id']) / 'layers.json'
+        if (keys and r['id'] not in keys) or not lj.exists() or r.get('ability') is None \
+                or (r.get('shipped') or {}).get('kind') == 'native':
+            continue
+        names = [l['inst'] for l in json.loads(lj.read_text())['layers']]
+        if not names or len(names) > most:
+            continue
+        args, pool = base(r)
+        for mask in range(1, 1 << len(names)):
+            keep = [n for i, n in enumerate(names) if mask >> i & 1]
+            jobs.append((r, mask, keep, with_keep(args, keep), pool))
+    log('%d effets, %d combinaisons' % (len({j[0]['id'] for j in jobs}), len(jobs)))
+    out = [0, 0, 0]
+
+    def one(job):
+        r, mask, keep, args, pool = job
+        d = combo_dir(r['id']) / ('%x' % mask)
+        h = D.settings_hash(r['id'], args, pool)
+        mp = d / 'meta.json'
+        try:
+            if mp.exists() and json.loads(mp.read_text()).get('hash') == h and (d / 'ti.fxa').exists():
+                out[1] += 1
+                return
+            ti, meta = F._ti(r, lambda *a: None, args=args, pool=pool, variant='combo-%x' % mask)
+            meta.pop('kept', None)
+            ticks, images = meta['ticks'], meta['images']
+            d.mkdir(parents=True, exist_ok=True)
+            if ti:
+                (d / 'ti.fxa').write_bytes(fxtiles.encode([F.ti_levels(im) for im in ti], 33, at=(28, 21)))
+            meta.update(name='combo-%x' % mask, mask=mask, keep=keep, pool=pool, args=args, hash=h,
+                        ti_frames=len(ti), ti_s=round(len(ti) / F.TI_FPS, 2),
+                        fps_ti=round(30.0 * images / ticks, 1) if ticks else 0)
+            (d / 'meta.tmp').write_text(json.dumps(meta, indent=1))
+            os.replace(d / 'meta.tmp', mp)             # meta.json last: a combo is whole or absent
+            out[0] += 1
+        except Exception as e:                          # noqa: BLE001
+            out[2] += 1
+            log('%s %x : %s' % (r['id'], mask, str(e).strip().splitlines()[-1][:200] if str(e).strip() else type(e).__name__))
+        n = sum(out)
+        if n % 25 == 0 or n == len(jobs):
+            log('%d/%d : %d filmées, %d déjà là, %d en échec' % (n, len(jobs), *out))
+    with ThreadPoolExecutor(max(1, workers)) as ex:
+        list(ex.map(one, jobs))
+    return tuple(out)
 
 
 def web_rows(eid):

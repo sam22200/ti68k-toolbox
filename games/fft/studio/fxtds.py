@@ -105,11 +105,21 @@ def measure_later(made, log=print):
         _cycles[0].put(m)
 
 
+_pushed = [0.0]
+PUSH_EVERY = 5.0                                       # s: push_3ds hashes every film (~250 MB)
+
+
 def sync_once(host=None, log=print):
+    """Pull the console's requests (each second), push at once when one was applied, else
+    every PUSH_EVERY seconds (the cycles measured in the background, the combos filmed)."""
+    import time
     p = pull(host)
     if p.get('made'):
         measure_later(p['made'], log)
-    sent = F.push_3ds(None, host, log=lambda m: None)
+    sent = 0
+    if p['done'] or p['errors'] or time.time() - _pushed[0] >= PUSH_EVERY:
+        sent = F.push_3ds(None, host, log=lambda m: None)
+        _pushed[0] = time.time()
     if p['done'] or p['errors'] or sent:
         log('3ds: %s%s%s' % (', '.join(p['done']) or '-', ' / %d o envoyés' % sent if sent else '',
                              ' / erreurs %s' % '; '.join(p['errors']) if p['errors'] else ''))
