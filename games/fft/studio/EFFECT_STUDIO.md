@@ -190,7 +190,12 @@ indexed by its own rate, the shorter one holds its last picture.
   one (Fire 2 picks Fire: Fire is played by Fire 2's bank); otherwise the effect borrows the
   picked one's. The console writes `{"type": "share", "key", "share_with"}` and reads
   `all.txt` (every effect: id, name, category, label, jobs, family, planned, light) and
-  ID.txt's line 16 (the ids most like it), both pushed by `push_3ds`.
+  ID.txt's line 16 (the ids most like it), both pushed by `push_3ds`. On the console
+  (user 2026-12-21, "il faudrait pouvoir lire l'effet ressemblant côte à côte en mode PS1"):
+  X plays the chosen row's PS1 film beside the effect's own on the top screen, one clock,
+  in a loop (an unfilmed one says `fft-effects film EID`; the 86 filmed PS1 films, every
+  one already pushed, take 230 MB of SD); Select shows the legend (the light, grey = not
+  planned, ▶ = a PS1 film, the groups); A asks first, saying who plays whose bank.
 - **TI light** (2026-12-21, thresholds the user approved; `fxstudio.light`): every filmed
   TI bank gets green, orange or red, the worse of its speed and its size: green at >= 10 fps
   and <= 4 KB, red under 6 fps or over 6 KB (Fire 2 12.1 fps / 2.6 KB green, Flare 2.5 fps
@@ -307,7 +312,8 @@ its experience comes first. Order approved: 1+2, 6, 5, 3, 4; 7 planned after 5.
    - Shown side by side with their lights (web: the Variantes row, 🤖 on Claude's; 3DS: in
      the decision panel ◀▶/L/R swaps the TI film for a variant, its light and figures on the
      top screen, the first entry then reads « Retenir la variante X »). The console gets
-     ID.txt's line 17 (`name|light|bytes|fps;…`, the last four) and `ID~NAME.fxa`.
+     ID.txt's line 17 (`name|light|bytes|fps|peak;…`, the last four, peak empty until
+     measured) and `ID~NAME.fxa`.
 
 ## Layers, tone and kept images on the console (user 2026-12-21, order c, a, b)
 
@@ -337,8 +343,10 @@ its experience comes first. Order approved: 1+2, 6, 5, 3, 4; 7 planned after 5.
     by the user on the web page (a field a layer under « Couches »). `core` marks the
     effect's heart, ticked first; without it, the export's `--keep`, else every layer.
   - Console: Décision → « Couches… » lists the layers (✓, number, title); A ticks, X goes
-    back to the proposal, Y « retenir ». The top screen plays the ticked layers composited
-    (highest level, black rim, on dark grey) at the bank's pace, with the estimated images,
+    back to the proposal, Y « rendu exact sur le PC ». The top screen plays the ticked layers composited
+    (highest level, black rim, over the TI film's first picture; a layer's film is cropped
+    to its emitter, so it decodes at any size -- the 160x100 check had left it grey until
+    2026-12-21) at the bank's pace, with the estimated images,
     fps, bytes and light. The estimate counts the composite as `rows_of` lays an image out,
     calibrated by the PC on the export's own layers (ID.lay's `calib`: Stasis Sword 1.135)
     and decimated to the pool; « Retenir » sends `{"type": "layers"}`,
@@ -378,8 +386,36 @@ next to the measured neighbours (`fxai.neighbours`, `cover_score`).
   detail shows the sentence with Valider (POST `/api/effects/ID/ai`). The console's
   `all.txt` carries two more columns (family, head 1/0) for its new first share sort
   « famille (IA) »; `ID.txt` line 18 (`state|summary|words`) shows under the Decision films,
-  and the Decision menu's « Valider le regard de Claude » sends `ai approved` back.
+  and the Decision menu's « Valider la description de Claude » (« regard » until 2026-12-21)
+  sends `ai approved` back.
   `fxcatalog.similar` puts the family's members before any measure.
+
+- **Every console request says where it is** (user 2026-12-21: "il faut absolument un
+  spinner ou indicateur clair"): the Decision panel and the Ton, Couches and Images pages
+  show a strip for the last request: three turning dots and « envoyé au PC… N s » while the
+  JSON is on the SD (after 15 s: is `fft-effects sync` running?), « calcul sur le PC (export
+  + film, ~10 s)… » once `pull` took a ton, layers or images request, then ✓ « prêt » when
+  the effect's ID.txt changes (an FNV hash of the file: the SD's stat has no mtime): the
+  new variant is reloaded and shown by itself. A failed request comes back as
+  `out/NAME.json.err` (fxtds.pull writes it, deletes the request): ✕ and the PC's reason.
+  « Demander 3 variantes à Claude » goes « Demandé à Claude : en attente qu'il le prenne »,
+  « Claude y travaille » (`claude_variants` marks the request `working`), « prêt » (`done`):
+  ID.txt's line 19, `fxdecide.ask_state`; a Claude session keeps `fft-studio asks --watch`
+  under Monitor and answers each with `fft-effects claude-variants`.
+  **Time per change** (Fire 2, 2026-12-21): 27.5 s was export 9.1 + the battle carrier's
+  build 18.0 + film 0.3. The carrier is data-independent: `fxstudio.carrier` builds it once
+  per ability, defines and code state (`x/studio/carriers/`), so a change is now the export
+  alone, 3.9-8.1 s for one to three layers, and the sync loop ticks every second (3 s
+  before). The 68000's peak of each variant (`fxcycles.measure`, ~22 s) runs in a thread
+  after the film is pushed (`fxtds.measure_later`): the console says « cycles : mesure… »
+  until the next push carries it, as line 17's fifth field, coloured against the 310k
+  author budget and the 418,810 accepted peak. Precomputing every layer combination is out
+  of reach (80 effects with layers, 179,212 combinations; E027 alone 32,767); for the 49
+  effects of at most six layers it is 939 films, ~94 CPU minutes and ~20 MB of SD. The
+  exact render cannot run on the console: the bank is built by the Python exporter from the
+  PS1 source; the console's immediate approximation is the layers' composite. Rows that can
+  do nothing are grey with the reason (no proposal from Claude, no description yet, an
+  effect made by a routine: « générateur », no images and no layers, also said on its sheet).
 
 ## How to run it
 

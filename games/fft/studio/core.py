@@ -83,7 +83,7 @@ def ask_close(asks, what=None, note=None, ident=None, who='claude'):
     Returns how many closed."""
     n = 0
     for x in asks:
-        if x['state'] == 'pending' and (x['id'] == ident if ident is not None
+        if x['state'] in ('pending', 'working') and (x['id'] == ident if ident is not None
                                         else x['what'] == what and (note is None or x.get('note') == note)):
             x.update(state='done', done_at=now(), done_by=who)
             n += 1

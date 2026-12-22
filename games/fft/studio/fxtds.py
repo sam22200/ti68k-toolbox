@@ -1,7 +1,8 @@
 """The Effects Studio on the 3DS, both ways (E3, EFFECT_STUDIO.md). The PC pushes with
 fxstudio.push_3ds (studio/efx/: the list, the films, each effect's ID.txt with its verdict,
 last note, coverage, 68000 peak and share candidate); the console writes one JSON file per
-request in studio/efx/out/, which `pull` applies as the user's and deletes:
+request in studio/efx/out/, which `pull` applies as the user's and deletes (a failure: its
+reason written back as NAME.err, which the console's strip shows, and the request deleted):
   verdict {key, value keep|share|drop, share_with?}   approve {key}   note {key, text}
   share {key, with}: picked by hand in the whole game's list (fxcatalog.share_pick decides
   which of the two plays the other's bank)
@@ -23,9 +24,9 @@ def pull(host=None):
     st, body = tds.req(host, token, 'GET', DIR + '/out')
     if st != 200:
         return dict(done=[], errors=[])
-    done, errors = [], []
+    done, errors, made = [], [], []
     for e in sorted(json.loads(body).get('entries', []), key=lambda e: e['name']):
-        if e.get('dir'):
+        if e.get('dir') or not e['name'].endswith('.json'):   # NAME.err: an answer for the console
             continue
         st, raw = tds.req(host, token, 'GET', '%s/out/%s' % (DIR, e['name']))
         try:
@@ -40,12 +41,15 @@ def pull(host=None):
                 done.append('%s regard IA : %s' % (key, o['value']))
             elif t == 'tone':                          # « Ton »: a variant filmed now
                 import fxlayers
-                done.append('%s ton : %s' % (key, fxlayers.tone_variant(key, o['value'])))
+                made.append((key, fxlayers.tone_variant(key, o['value'])))
+                done.append('%s ton : %s' % made[-1])
             elif t == 'layers':                        # « Couches »: a variant filmed now
                 import fxlayers
-                done.append('%s couches : %s' % (key, fxlayers.kept_variant(key, o['value'])))
+                made.append((key, fxlayers.kept_variant(key, o['value'])))
+                done.append('%s couches : %s' % made[-1])
             elif t == 'frames':                        # « Images gardées »: a variant filmed now
-                done.append('%s images : %s' % (key, D.kept_variant(key, o['value'])))
+                made.append((key, D.kept_variant(key, o['value'])))
+                done.append('%s images : %s' % made[-1])
             elif t == 'ask':
                 done.append('%s demande #%d' % (key, D.ask(key, o.get('value') or 'variants')['id']))
             elif t == 'share':
@@ -64,15 +68,47 @@ def pull(host=None):
                 done.append('%s note #%d' % (key, D.annotate(key, o.get('text') or '')))
             else:
                 raise ValueError('unknown type %r' % t)
-        except Exception as x:                         # kept on the console, said here
+        except Exception as x:                         # said here and on the console (its strip, NAME.err)
             errors.append('%s: %s' % (e['name'], x))
+            tds.req(host, token, 'PUT', '%s/out/%s.err' % (DIR, e['name']), str(x)[:110].encode('utf-8'))
+            tds.req(host, token, 'DELETE', '%s/out/%s' % (DIR, e['name']))
             continue
         tds.req(host, token, 'DELETE', '%s/out/%s' % (DIR, e['name']))
-    return dict(done=done, errors=errors)
+    return dict(done=done, errors=errors, made=made)
+
+
+_cycles = None                                         # (queue, thread): fxcycles off the loop
+
+
+def measure_later(made, log=print):
+    """The 68000's cycles of each variant just filmed (fxcycles, ~22 s each: the battle carrier
+    built for the PC and the TI, run under ti-cycles), in a thread: the film is pushed at once
+    and the console says « cycles : mesure… »; the loop's next push carries the figure
+    (ID.txt line 17's fifth field). A failed measure leaves the film without it."""
+    global _cycles
+    import queue
+    import threading
+    if _cycles is None:
+        q = queue.Queue()
+
+        def work():
+            import fxcycles
+            while True:
+                eid, name = q.get()
+                try:
+                    fxcycles.measure(eid, name, log=lambda m: None)
+                except Exception as x:                 # noqa: BLE001
+                    log('3ds: %s %s cycles: %s' % (eid, name, str(x)[:200]))
+        _cycles = q, threading.Thread(target=work, daemon=True)
+        _cycles[1].start()
+    for m in made:
+        _cycles[0].put(m)
 
 
 def sync_once(host=None, log=print):
     p = pull(host)
+    if p.get('made'):
+        measure_later(p['made'], log)
     sent = F.push_3ds(None, host, log=lambda m: None)
     if p['done'] or p['errors'] or sent:
         log('3ds: %s%s%s' % (', '.join(p['done']) or '-', ' / %d o envoyés' % sent if sent else '',
@@ -80,7 +116,7 @@ def sync_once(host=None, log=print):
     return dict(pulled=p, sent=sent)
 
 
-def sync(host=None, interval=3.0, log=print):
+def sync(host=None, interval=1.0, log=print):
     """The loop: a console away or asleep is waited for."""
     down = False
     while True:

@@ -159,7 +159,7 @@ fft-studio serve --3ds [--host IP:8089]   # web client + the one two-way 3DS loo
 fft-studio sync [--once] [--map N]        # the sync alone
 fft-studio push-3ds N | pull-3ds          # one push (pulls first) | one pull
 fft-studio 3ds state|open|rot to=1|zoom z=1..4|pan dy=|tap x= y=|stroke pts=x,y;x,y;...|note text=...|side side=ps1|page p=0..8|ask map=N|decide key= state=|shot --shot DIR
-fft-effects 3ds state|open|sel id=|play [id=]|tap x= y=|key k=X|replay|slow|var k=|verdict v=keep|note text=...|close|shot [--shot DIR]   # the « Studio effets »
+fft-effects 3ds state|open|sel id=|play [id=]|tap x= y=|key k=X|replay|slow|var k=|verdict v=keep|note text=...|pick|psel id=|cmp|legend|share|confirm|close|shot [--shot DIR]   # the « Studio effets »
 ```
 
 Scope, the console's pages and keys, the Effets page: `references/3ds-client.md`.
