@@ -78,12 +78,12 @@
   },
   "look": {
    "value": {
-    "contrast": 0.95,
+    "contrast": 1.05,
     "shadow": -1.0,
     "crisp": 0.25,
     "views": {
      "0": {
-      "relight": 0.75,
+      "relight": 0.25,
       "relight_view": -1
      },
      "1": {
@@ -91,29 +91,50 @@
       "relight_view": -1
      },
      "2": {
-      "relight": 0.75,
+      "relight": 1.0,
       "relight_view": -1
      },
      "3": {
       "relight": 0.25,
-      "relight_view": 0
+      "relight_view": -1
      }
-    }
+    },
+    "thresholds": 1
    },
-   "state": "approved",
+   "state": "proposed",
    "author": "claude",
-   "at": "2026-12-22T10:51:53-06:00",
-   "note": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis pleins, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 23/30/17/30 (noir/gris foncé/gris clair/blanc), ton 1.47 (cible 1.45), écart de ton entre vues 0.10 (ce matin 0.38) ; distance à ta cible 0.32. Plus clair que ce matin : ton 1.47 contre 1.79 (blanc 30 % contre 15 %). ",
+   "at": "2026-12-22T13:16:20-06:00",
+   "note": "Ta préférence du 2026-12-22, sur les planches PS1 (reconstruction) | posté ce matin | sortie de l'outil : « globalement je préfère le nouveau ». Sortie de l'outil fusionné (679d958c), qui remplace le look approuvé ce matin. Sur Golgorand tu hésites (« pour le premier je sais pas trop entre l'ancien et le nouveau ») : à trancher en zoom, l'ancien reste en vigueur tant que tu n'approuves pas. Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis, seuils sans le dessous, éclairage réglé vue par vue pour un même ton. Calé sur les gris de tes 12 looks approuvés : terrain 26/29/24/21 (noir/gris foncé/gris clair/blanc), ton 1.60 (cible 1.45), écart de ton entre vues 0.19 ; distance à ta cible 0.30. ",
    "previous": {
-    "value": {},
+    "value": {
+     "contrast": 0.95,
+     "shadow": -1.0,
+     "crisp": 0.25,
+     "views": {
+      "0": {
+       "relight": 0.75,
+       "relight_view": -1
+      },
+      "1": {
+       "relight": 1.0,
+       "relight_view": -1
+      },
+      "2": {
+       "relight": 0.75,
+       "relight_view": -1
+      },
+      "3": {
+       "relight": 0.25,
+       "relight_view": 0
+      }
+     }
+    },
     "state": "approved",
-    "author": "C2 (2026-11-23)",
-    "at": "2026-11-26",
-    "note": "C2, approved 2026-11-23: Gariland's recipe (studio/look.py)"
+    "author": "claude",
+    "at": "2026-12-22T10:51:53-06:00",
+    "note": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis pleins, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 23/30/17/30 (noir/gris foncé/gris clair/blanc), ton 1.47 (cible 1.45), écart de ton entre vues 0.10 (ce matin 0.38) ; distance à ta cible 0.32. Plus clair que ce matin : ton 1.47 contre 1.79 (blanc 30 % contre 15 %). "
    },
-   "confidence": "medium",
-   "applied": false,
-   "built": false
+   "confidence": "medium"
   },
   "weather": {
    "value": "none",
@@ -470,6 +491,68 @@
     "author": "claude",
     "at": "2026-12-22T10:51:53-06:00",
     "note": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis pleins, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 23/30/17/30 (noir/gris foncé/gris clair/blanc), ton 1.47 (cible 1.45), écart de ton entre vues 0.10 (ce matin 0.38) ; distance à ta cible 0.32. Plus clair que ce matin : ton 1.47 contre 1.79 (blanc 30 % contre 15 %). "
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "contrast": 0.95,
+     "shadow": -1.0,
+     "crisp": 0.25,
+     "views": {
+      "0": {
+       "relight": 0.75,
+       "relight_view": -1
+      },
+      "1": {
+       "relight": 1.0,
+       "relight_view": -1
+      },
+      "2": {
+       "relight": 0.75,
+       "relight_view": -1
+      },
+      "3": {
+       "relight": 0.25,
+       "relight_view": 0
+      }
+     }
+    },
+    "state": "approved",
+    "author": "claude",
+    "at": "2026-12-22T10:51:53-06:00",
+    "note": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis pleins, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 23/30/17/30 (noir/gris foncé/gris clair/blanc), ton 1.47 (cible 1.45), écart de ton entre vues 0.10 (ce matin 0.38) ; distance à ta cible 0.32. Plus clair que ce matin : ton 1.47 contre 1.79 (blanc 30 % contre 15 %). "
+   },
+   "after": {
+    "value": {
+     "contrast": 1.05,
+     "shadow": -1.0,
+     "crisp": 0.25,
+     "views": {
+      "0": {
+       "relight": 0.25,
+       "relight_view": -1
+      },
+      "1": {
+       "relight": 1.0,
+       "relight_view": -1
+      },
+      "2": {
+       "relight": 1.0,
+       "relight_view": -1
+      },
+      "3": {
+       "relight": 0.25,
+       "relight_view": -1
+      }
+     },
+     "thresholds": 1
+    },
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-22T13:16:20-06:00",
+    "note": "Ta préférence du 2026-12-22, sur les planches PS1 (reconstruction) | posté ce matin | sortie de l'outil : « globalement je préfère le nouveau ». Sortie de l'outil fusionné (679d958c), qui remplace le look approuvé ce matin. Sur Golgorand tu hésites (« pour le premier je sais pas trop entre l'ancien et le nouveau ») : à trancher en zoom, l'ancien reste en vigueur tant que tu n'approuves pas. Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis, seuils sans le dessous, éclairage réglé vue par vue pour un même ton. Calé sur les gris de tes 12 looks approuvés : terrain 26/29/24/21 (noir/gris foncé/gris clair/blanc), ton 1.60 (cible 1.45), écart de ton entre vues 0.19 ; distance à ta cible 0.30. "
    }
   }
  ],
