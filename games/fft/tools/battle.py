@@ -86,6 +86,25 @@ UNITS = [
 ]
 
 
+def unit_entd(u):
+    """A UNITS entry's (encounter, ENTD slot), None for the generated Ramza."""
+    if u[0] == 'ramza':
+        return None
+    return u[0] if isinstance(u[0], tuple) else u
+
+
+def reaction_code(b):
+    """UnitDef.reaction from an ENTD record's reaction (bytes 0x0C-0x0D, main_unit_calculate_abilities):
+    0 none, id - 0x1A5 a fixed one, 0xFF (UNIT_REACTION_RANDOM) for 0x1FE/0x1FF, which
+    main_unit_calculate_rsm turns into one of the reactions the unit learned."""
+    r = struct.unpack_from('<H', b, 0x0C)[0]
+    if r >= 0x1FE:
+        return 0xFF
+    if r and not 0x1A6 <= r < 0x1C6:
+        raise ValueError('ENTD reaction %03X: not a reaction' % r)
+    return r - 0x1A5 if r else 0
+
+
 class Disc:
     def __init__(self, cue):
         disc, files = extract.disc_files(cue)
@@ -551,6 +570,10 @@ def write_support(d, f, sets):
     assert [a for a, _, _ in can] == [EQUIP_AXE, DEFEND, EQUIP_CHANGE], can
     assert can[2][1:] == (0, 100) and can[0][1] + can[1][1] > JP_MAX, 'Equip Change not certain, or two Squire supports'
     k = [a for a, _, _ in sq].index(DEFEND)
+    # the reaction of an ENTD 0x1FE unit (unit_setup.inc): the only one it can learn is the
+    # Squire's Counter Tackle, rsm_pre[0] (u->rsm bit 0)
+    react = [a for a, jp, _ in sq + ch if 0x1A6 <= a < SUPPORT_FIRST and jp <= JP_MAX]
+    assert react == [0x1B4] and sq[0][0] == 0x1B4, 'learnable reactions %s: unit_setup.inc draws Counter Tackle' % react
     f.write('// the support ability (FFT draws one of those a unit learned): Defend, learned with the Squire job\'s\n'
             '// JP (left after its abilities; for another job 100..199 and its Squire abilities drawn first)\n'
             '// after the reactions and supports before it (JP, learn rate), then one of two (Equip Change,\n'

@@ -58,11 +58,15 @@ typedef struct {
     u8 x, z, face, team;
     u8 eq[5][2];                               // head/body/accessory/right/left item: one of two
     u8 set;
+#ifdef FFT_BATTLE
+    u8 reaction;                              // ENTD reaction: 0 none, id - 0x1A5, UNIT_REACTION_RANDOM
+#endif
     LearnBits learned;                         // 0xFFFF on the campaign: drawn
 #ifdef FFT_BATTLE
     u16 draw;                                 // source positions drawn at this chapter's start
 #endif
 } UnitDef;
+#define UNIT_REACTION_RANDOM 0xFF              // ENTD 0x1FE/0x1FF: one the unit learned, drawn
 // An ability (RE_NOTES.md § Abilities): AB_DAMAGE (1..Y times PA, the zodiac, a knockback by
 // Brave), AB_CURE (removes the statuses Y, else misses), AB_WISH (the user loses max HP / 5, the
 // target heals twice that), AB_HEAL (Y x 10 HP), AB_REVIVE (a KO unit back with 1..Y HP). Range:
