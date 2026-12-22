@@ -1607,6 +1607,17 @@ SCORE_FR = dict(balance='équilibre des gris', edges='arêtes / pixel', step='é
                 specks='points isolés', score='note')
 
 
+SCORE_TERMS = ('balance', 'edges', 'materials', 'relief', 'units', 'specks', 'step')
+SCORE_W0 = dict(balance=2, edges=1.5, materials=1, relief=1, units=.6, specks=-6, step=-1)   # the starting weights
+
+
+def score_terms(s):
+    """The terms `score` weighs, from the raw numbers: edges saturate at .35, the step
+    counts by its distance to .55."""
+    return dict(balance=s['balance'], edges=min(s['edges'] / .35, 1), materials=s['materials'], relief=s['relief'],
+                units=s['units'], specks=s['specks'], step=abs(s['step'] - .55))
+
+
 def scores(m, v, units=None):
     """Numbers a look is judged on (the auto mode ranks variants by `score`):
       balance   entropy of the four greys over the map, 0..1 (1: equal shares);
@@ -1618,8 +1629,9 @@ def scores(m, v, units=None):
                 tiles: a mid or dark floor keeps the white outline readable;
       specks    share of map pixels alone in their grey among their 8 neighbours (detail
                 under 2 px, which the LCD loses).
-    score = a weighted sum, higher is better; the weights are a starting point, the user's
-    verdicts are what tune them."""
+    score = a weighted sum of score_terms(), higher is better: SCORE_W0, or the weights
+    ledger.recalibrate() adopted from the user's kept/rejected looks (score_weights.json beside
+    the ledger, adopted only when they predict held-out choices better)."""
     g = v['grey'].astype(int)
     on = v['cover']
     n = max(int(on.sum()), 1)
@@ -1660,8 +1672,13 @@ def scores(m, v, units=None):
             if patch.size:
                 vals.append(float(np.mean(patch)) / 3)
         unit = float(np.mean(vals)) if vals else 0.0
-    score = 2 * balance + 1.5 * min(edges / .35, 1) + materials + relief + .6 * unit - 6 * specks \
-        - abs(step - .55)
+    t = score_terms(dict(balance=balance, edges=edges, materials=materials, relief=relief, units=unit,
+                         specks=specks, step=step))
+    import ledger                       # SCORE_W0, or the weights recalibrated on the user's choices
+    w = ledger.score_weights()
+    score = 0.0
+    for k in SCORE_TERMS:
+        score += w[k] * t[k]
     return dict(balance=round(balance, 3), edges=round(edges, 3), step=round(step, 3),
                 materials=round(materials, 3), relief=round(relief, 3), units=round(unit, 3),
                 specks=round(specks, 4), score=round(score, 3))

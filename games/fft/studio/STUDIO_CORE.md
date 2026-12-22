@@ -51,6 +51,7 @@ still triggers a reconstruction from the disc (nightly since 2026-12-21, `campai
 | S5d | A hub "À faire" list on the console: the notes Claude answered and the decisions it proposed, a tap opens the item (`studio/todo.py`) | Studio-only, new .3dsx | done |
 | S6 | Combat effects: records, decisions and 3DS pull on the core; the shared reporter in the effects mode (it needs their records) | Studio-only, new .3dsx | |
 | P1-M1 | Batch approval for the four Studios: `studio/batch.py`, `/batch/` on the hub (rip-tooling review P1, user 2026-12-22) | Studio-only | done |
+| P1-M2 | Learning everywhere: persons' looks and scenes' crops predicted, the map auto score measured against the user's choices (`DECISION_LEDGER.md` § 6) | ledger.py, look.py: extractor inputs | done |
 | P1-M3 | The chapter's worksite: `studio/chantier.py`, the hub's front page and the head of the console's « À faire » | Studio-only | done |
 
 Rules for the whole project:

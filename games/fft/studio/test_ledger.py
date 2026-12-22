@@ -104,8 +104,17 @@ def test_predict_and_propose(tmp):
         assert p['near'][0][1] in ('1', '2', '4') and p['near'][-1][1] != '5'
         why = lg.why_look(p)
         assert why.startswith(lg.NOTE) and 'crisp' in why and 'cartes voisines' in why
-        ranked = lg.rank_looks(9, [dict(name='plat', params={}), dict(name='goût', params=dict(crisp=1.0, fold=2))])
-        assert ranked[0]['name'] == 'goût'
+        two = [dict(name='plat', params={}), dict(name='goût', params=dict(crisp=1.0, fold=2))]
+        c = lg.taste_check()
+        assert c['trusted'] == (c['right'] - c['wrong'] >= max(2, -(-(c['right'] + c['wrong']) // 10)))
+        real_check = lg.taste_check
+        try:
+            lg.taste_check = lambda path=None: dict(right=2, wrong=14, trusted=False)   # the real ledger, 2026-12-22
+            assert lg.rank_looks(9, two) == two, 'cut until it beats chance'
+            lg.taste_check = lambda path=None: dict(right=9, wrong=1, trusted=True)
+            assert lg.rank_looks(9, two)[0]['name'] == 'goût'
+        finally:
+            lg.taste_check = real_check
 
         m = 72                                       # a real record, in the scratch records
         ms.decide(m, 'look', {}, 'claude', state='approved')          # a look nobody locked, not the user's

@@ -361,11 +361,23 @@ def collect(studio, subject=None, confidence=None):
 
 
 def from_ledger(e):
-    """A map proposal's confidence when the decision ledger made it (its note starts with
-    ledger.NOTE, DECISION_LEDGER.md): the prediction's confidence today, else None (the
-    decision's own, or low)."""
+    """A proposal's confidence when the decision ledger made it (its note starts with
+    ledger.NOTE, DECISION_LEDGER.md): a map's look or key, a person's look, a scene's crop;
+    the prediction's confidence today, provided it still predicts the proposed value, else
+    None (the decision's own, or low)."""
     import ledger
-    if e['studio'] != 'maps' or not (e.get('why') or '').startswith(ledger.NOTE):
+    if not (e.get('why') or '').startswith(ledger.NOTE):
+        return None
+    try:
+        if e['studio'] == 'sprites' and e['key'] == 'look':
+            q = ledger.predict_sprite(e['subject'])
+            return q['confidence'] if ledger._same(q['params'], e.get('value') or {}) else None
+        if e['studio'] == 'scenes' and e['key'] in ('view', 'trim', 'frame'):
+            q = ledger.predict_scene(e['subject'])
+            return q['confidence'][e['key']] if ledger._same(q[e['key']], e.get('value')) else None
+    except KeyError:                    # a person or a scene the Studios no longer know
+        return None
+    if e['studio'] != 'maps':
         return None
     m = int(e['subject'])
     if e['key'] == 'look':
