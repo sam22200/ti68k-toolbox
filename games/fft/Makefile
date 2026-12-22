@@ -46,6 +46,10 @@ studio-test:
 	$(PY) studio/test_fxstudio.py
 	$(PY) studio/test_ledger.py
 	$(PY) studio/test_packprep.py
+	$(PY) studio/test_batch.py
+	$(PY) studio/test_chantier.py
+	$(PY) studio/test_learn.py
+	$(PY) studio/test_allocator.py
 	$(PY) studio/test_items.py
 	$(PY) studio/test_hub.py
 	$(PY) studio/test_core.py

@@ -139,6 +139,35 @@ The user's limit (2026-12-20): propose + prepare only. Never approve, lock or sh
 the ledger; the user decides each one. A new decision path calls `ledger.write` (through
 `ledger.safe`), never its own file. Commit the ledger with the records it explains.
 
+## The chapter's worksite: what to do next
+
+`fft-studio chantier` (or `/` on the hub) lists what each Chapter I scene and battle still
+needs, the queue sorted by what unblocks the most (`studio/chantier.py`, `STUDIO_CORE.md`
+§ P1-M3). Rows marked « à proposer » are Claude's: start there when asked what to rip next.
+
+Predictions (`DECISION_LEDGER.md` § 6): `ledger sprites|scenes --propose`, then `batch new`;
+the map auto score ranks the user's choices at chance (`ledger weights`): trust their eye.
+Pack I's scene poses: `fft-studio budget` (cut line, `/budget/`), then `budget propose`.
+
+## Batches: many sure proposals, one gesture of the user
+
+When Claude holds many proposals it is sure of (a person's poses, a set of map looks),
+it makes a batch instead of asking one by one (`studio/batch.py`, `STUDIO_CORE.md` § P1-M1):
+
+```sh
+fft-studio batch new sprites --subject ramza    # the pending proposals: sure ones in the block, the rest doubts
+fft-studio batch                                # the batches, their state and seed
+fft-studio batch show b003                      # items, sample, verdicts; the draw replayed from the seed
+```
+
+A proposal is sure when its decision carries `confidence: high` (the proposer writes it)
+or the ledger made it with a high prediction. The user judges on `/batch/`: the random
+sample first (its seed is in the record), then « Valider le bloc »; a rejected sample item
+closes the block. Never judge a batch yourself: `batch.judge` and `batch.approve_block`
+refuse any author but the user, and the CLI has no verdict command. Code that proposes in
+bulk (the Sprite Studio's poses) builds entries with `batch.entry(...)` and calls
+`batch.create`, never its own batch screen.
+
 ## For X, read references/Y.md
 
 | For | Read |
