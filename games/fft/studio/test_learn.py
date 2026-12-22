@@ -19,10 +19,9 @@ from pathlib import Path
 SB = Path(tempfile.mkdtemp(prefix='learn-'))
 os.environ['FFT_STUDIO_SANDBOX'] = str(SB)
 os.environ['FFT_SPRITE_SANDBOX'] = str(SB)
-import shutil                                      # noqa: E402
-for _d in ('sprites', 'scenes'):                    # the approved looks, the chapel's crop
-    shutil.copytree(Path(__file__).resolve().parents[1] / 'manifest' / _d, SB / _d)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import testkit          # noqa: E402
+testkit.seed(SB, 'maps', 'ledger', 'sprites', 'scenes')   # pinned: the approved looks, the chapel's crop
 import batch            # noqa: E402
 import ledger as lg     # noqa: E402
 
