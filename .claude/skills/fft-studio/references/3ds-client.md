@@ -180,7 +180,8 @@ its state), 5 Look, 6 Duel, 7 Résultat, 8 Effets.
   `cmp_frame`/`cmp_frames`, `legend`, `confirm`, `played` and `bank` (who would play whose
   bank); `layers_exact`: the ticked set has a film the PC made ahead (ID.cmb, played at
   once); `job` {state none|sent|computing|done|error, key, type, text; an `ask` stays
-  computing through « Demandé à Claude » and « Claude y travaille »}: the last request
+  computing through « Demandé à Claude » and « Claude y travaille »; a ton, layers or images
+  request is computing as soon as the PC takes it}: the last request
   sent to the PC, as the console's strip says it; a refused act is `ok: false` with the
   toast's reason.
 - QA in Azahar: point Azahar's `ti3ds.cfg` `gateway=` at a test gateway
