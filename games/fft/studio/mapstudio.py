@@ -1169,12 +1169,14 @@ def _snapshot(d):
     return {k: d.get(k) for k in ('value', 'state', 'author', 'at', 'note')}
 
 
-def decide(m, key, value, author='user', state=None, note='', _history=True, answers=None, ledger=None):
+def decide(m, key, value, author='user', state=None, note='', _history=True, answers=None, ledger=None,
+           confidence=None):
     """A change of decision. Claude's land as 'proposed'; the user's as 'approved' unless
     they lock it. A locked decision is never changed by a proposal. Every change is pushed on
     the record's undo stack (`undo` / `redo`). answers: the notes it answers, closed when
     the user approves it (their lassos go, user 2026-12-10). ledger: what the decision
-    answers, for the decision ledger ({act, offered, chosen_name}: a duel, an effect set)."""
+    answers, for the decision ledger ({act, offered, chosen_name}: a duel, an effect set).
+    confidence: a proposal's high / medium / low, which batch approval reads (packprep.py)."""
     value = _valid(m, key, value)
     with _lock:
         rec = record(m)
@@ -1184,7 +1186,8 @@ def decide(m, key, value, author='user', state=None, note='', _history=True, ans
         state = state or ('proposed' if author != 'user' else 'approved')
         prev = _snapshot(cur)
         rec['decisions'][key] = dict(value=value, state=state, author=author, at=now(), note=note,
-                                     previous=decision_rule.previous(cur, prev, state), **(dict(answers=list(answers)) if answers else {}))
+                                     previous=decision_rule.previous(cur, prev, state), **(dict(answers=list(answers)) if answers else {}),
+                                     **(dict(confidence=confidence) if confidence and state == 'proposed' else {}))
         if _history:
             rec.setdefault('undo', []).append(dict(key=key, before=prev, after=_snapshot(rec['decisions'][key])))
             rec['undo'] = rec['undo'][-50:]
@@ -1483,7 +1486,12 @@ def _census():
         out[int(k)] = dict(name=r['name'], depth=r['worst'], rows=r['sc_h'], fits=r['fits'],
                            optional=b.get('optional_skipped', {}).get(k))
     log = FFT / 'campaign/x/underside-review/census.log'
-    if log.exists():
+    js = FFT / 'campaign/x/underside/census.json'     # what underside_census.py writes today
+    if js.exists():
+        for k, r in json.loads(js.read_text())['maps'].items():
+            if int(k) in out and isinstance(r.get('kept', {}).get('depth'), int):
+                out[int(k)]['with_underside'] = r['kept']['depth']
+    elif log.exists():
         import re
         for line in log.read_text().splitlines():
             g = re.match(r'\s*(\d+) .*shipped\s+(\d+)\s+underside\s+(\d+)', line)
