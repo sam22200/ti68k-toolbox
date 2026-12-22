@@ -113,6 +113,15 @@ static void opening_positions(void)
             W->feet[slot].x=x-64;W->feet[slot].y=y;
         }
         W->feet_k[slot]=W->feet[slot].x!=x||W->feet[slot].y!=y;
+        if(gfx==12){
+            // a glide (the scene placement extractor): a straight line over the beat's hold,
+            // the distance left over the frames left, landing on its last frame; a beat
+            // without a hold (a line) places at once
+            s16 left=(s16)b[2]-(s16)st.open_clock+1;
+            if(left<=1){W->feet[slot].x=x;W->feet[slot].y=y;}
+            else{W->feet[slot].x+=(x-W->feet[slot].x)/left;W->feet[slot].y+=(y-W->feet[slot].y)/left;}
+            continue;
+        }
         if(W->feet[slot].x!=x)W->feet[slot].x+=x>W->feet[slot].x?1:-1;
         if(W->feet[slot].y!=y)W->feet[slot].y+=y>W->feet[slot].y?1:-1;
     }
@@ -214,19 +223,22 @@ static void opening_dialog_draw(void)
         if(*name&&!st.open_top)dlg_name(x,(s16)(y-11),(u8)nw,name,st.open_white);   // (anonymous: no name box)
         if(*name&&st.open_top){dlg_name(x,(s16)(y+h-1),(u8)nw,name,st.open_white);draw_rect(x,y+h+9,(u8)nw,1,st.open_white?C_BLACK:C_WHITE);}
     }
-    if(cold||W->dialog_drawn!=st.open_reveal||W->dialog_part<W->dialog_n){
+    // the text not yet revealed is drawn ahead, dimmed, half a row a frame (dialog_part counts
+    // half rows: a whole row in one frame cost up to 121k cycles, a box opening 237k)
+    if(cold||W->dialog_drawn!=st.open_reveal||W->dialog_part<2*W->dialog_n){
         for(row=0;row<W->dialog_n;row++){
             s16 sx=x+4;char ch[2]={0,0};
+            u8 hcut=row==(W->dialog_part>>1)?(u8)((strlen(W->dialog[row])+1)>>1):0;
             for(col=0;W->dialog[row][col];col++,n++){
                 ch[0]=W->dialog[row][col];
-                if(row==W->dialog_part||(W->dialog_drawn!=0xFFFF&&n>=W->dialog_drawn&&n<visible+3)){
+                if((hcut&&(col<hcut)!=(W->dialog_part&1))||(W->dialog_drawn!=0xFFFF&&n>=W->dialog_drawn&&n<visible+3)){
                     u8 color=n<visible?(st.open_white?C_BLACK:C_WHITE):n<visible+3?(st.open_white?C_DGRAY:C_LGRAY):(st.open_white?C_LGRAY:C_DGRAY);
                     ui_text(sx,y+4+row*7,ch,color,156);
                 }
                 sx+=UI_SHARED(ADV)[(u8)ch[0]-32];
             }
         }
-        if(W->dialog_part<W->dialog_n)W->dialog_part++;
+        if(W->dialog_part<2*W->dialog_n)W->dialog_part++;
         W->dialog_drawn=visible;
     }
     rt_light=saved_l;rt_dark=saved_d;
