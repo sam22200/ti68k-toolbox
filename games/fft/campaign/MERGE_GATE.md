@@ -56,6 +56,7 @@ tools/bin/fft-gate status                     # the queue, the keeper, the last 
 tools/bin/fft-gate cancel BRANCH
 tools/bin/fft-gate replay MERGE               # a past merge gated again in the keeper's tree, never pushed
 tools/bin/fft-gate snapshot [--dry-run]       # the Studio server's live records onto main (below)
+tools/bin/fft-gate snapshot --hold KIND --until COMMIT   # a kind waits for a fix to reach main
 ```
 
 The keeper runs under `systemd-run --user -p MemoryMax=12G` (`fft-gate-keeper-*` units) from a
@@ -80,12 +81,17 @@ by `fft-gate install-snapshot`) copies them onto main, from a tree of its own
 (`~/workspace/.fft-gate/records`), never writing into the server's: `manifest/maps/NNN.json` and
 `progress.json`, `scenes/`, `sprites/`, `effects/`, `ledger.jsonl` (a union: main's lines stay).
 One branch per kind, `records/YYYYMMDD-HHMM-KIND`, submitted with `--records`: no card (the
-user's standing OK, 2026-12-22) and gated in a batch of its own; a red kind does not hold back
-the others (bisection). Nothing changed: nothing is committed. Left out and said: a record being
+user's standing OK, 2026-12-22) and never gated with code: card branches go first, records
+only once no card branch is queued (`next_batch`), so a bisection stays in one family; a red
+kind does not hold back the others. The keeper runs the tools installed when it started
+(`~/workspace/.fft-gate/bin`): a change to these rules applies from its next start. Nothing changed: nothing is committed. Left out and said: a record being
 written (next run), invalid JSON, a scene staged 'face' (it changes ffgd/ffflow). **A snapshot
 never changes the game**: `submit --records` refuses a branch with anything but records, and a
 gate that moves `golden.json` turns it red, never re-records it; those records ship with a card.
-The same records again after a red are not resubmitted. State in
+The same records again after a red, a refusal or a cancellation (`fft-gate cancel`) are not
+resubmitted. `snapshot --hold KIND --until COMMIT` (`all`: every kind) keeps a kind out until
+COMMIT is in origin/main (a test fix its records need), then the next run drops the hold
+(`hold.json`). State in
 `~/workspace/.fft-gate/snapshot/` (`last.json` per kind, `log.jsonl`). Updating the server's tree
 to main, 8091 stopped: `fft-gate server-tree-update` (refused while 8091 listens) sets the
 records aside in `~/workspace/.fft-gate/aside/DATE`, checks out origin/main and copies them back
