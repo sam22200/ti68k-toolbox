@@ -249,6 +249,10 @@ first heading is its entry here, so make it say what the file is for.
 - [STUDIO_CORE.md](studio/STUDIO_CORE.md) -- The Studios' shared core: plan and progress
 - [THIRD_PARTY_AUDIT.md](studio/THIRD_PARTY_AUDIT.md) -- Third-party FFT tools: what they could bring (P0.5, 2026-12-04)
 
+## studio/review/
+
+- [README.md](studio/review/README.md) -- Review tools: the user's look duels and scene remarks
+
 ## history/
 
 - 68 dated reports, journals and superseded plans, not listed here: the current/ doc of their domain points to each.
