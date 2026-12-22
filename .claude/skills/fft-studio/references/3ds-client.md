@@ -178,7 +178,9 @@ its state), 5 Look, 6 Duel, 7 Résultat, 8 Effets.
   `status` (the toast); in the picker also `pick_id`, `pick_name`, `pick_film`,
   `pick_planned`, `pick_light`, `pick_group`, `cmp` off|loading|ok|absent|unreadable,
   `cmp_frame`/`cmp_frames`, `legend`, `confirm`, `played` and `bank` (who would play whose
-  bank); a refused act is `ok: false` with the toast's reason.
+  bank); `job` {state none|sent|computing|done|error, key, type, text}: the last request
+  sent to the PC, as the console's strip says it; a refused act is `ok: false` with the
+  toast's reason.
 - QA in Azahar: point Azahar's `ti3ds.cfg` `gateway=` at a test gateway
   (`gateway.py --port 8791 --dir TMP`), never the user's real one, and restore it after;
   run the server with `FFT_STUDIO_SANDBOX` and `FFT_STUDIO_GATEWAY=http://127.0.0.1:8791`.

@@ -342,8 +342,10 @@ its experience comes first. Order approved: 1+2, 6, 5, 3, 4; 7 planned after 5.
     by the user on the web page (a field a layer under « Couches »). `core` marks the
     effect's heart, ticked first; without it, the export's `--keep`, else every layer.
   - Console: Décision → « Couches… » lists the layers (✓, number, title); A ticks, X goes
-    back to the proposal, Y « retenir ». The top screen plays the ticked layers composited
-    (highest level, black rim, on dark grey) at the bank's pace, with the estimated images,
+    back to the proposal, Y « rendu exact sur le PC ». The top screen plays the ticked layers composited
+    (highest level, black rim, over the TI film's first picture; a layer's film is cropped
+    to its emitter, so it decodes at any size -- the 160x100 check had left it grey until
+    2026-12-21) at the bank's pace, with the estimated images,
     fps, bytes and light. The estimate counts the composite as `rows_of` lays an image out,
     calibrated by the PC on the export's own layers (ID.lay's `calib`: Stasis Sword 1.135)
     and decimated to the pool; « Retenir » sends `{"type": "layers"}`,
@@ -383,8 +385,23 @@ next to the measured neighbours (`fxai.neighbours`, `cover_score`).
   detail shows the sentence with Valider (POST `/api/effects/ID/ai`). The console's
   `all.txt` carries two more columns (family, head 1/0) for its new first share sort
   « famille (IA) »; `ID.txt` line 18 (`state|summary|words`) shows under the Decision films,
-  and the Decision menu's « Valider le regard de Claude » sends `ai approved` back.
+  and the Decision menu's « Valider la description de Claude » (« regard » until 2026-12-21)
+  sends `ai approved` back.
   `fxcatalog.similar` puts the family's members before any measure.
+
+- **Every console request says where it is** (user 2026-12-21: "il faut absolument un
+  spinner ou indicateur clair"): the Decision panel and the Ton, Couches and Images pages
+  show a strip for the last request: three turning dots and « envoyé au PC… N s » while the
+  JSON is on the SD (after 15 s: is `fft-effects sync` running?), « calcul sur le PC (export
+  + film, ~30 s)… » once `pull` took a ton, layers or images request, then ✓ « prêt » when
+  the effect's ID.txt changes: the new variant is reloaded and shown by itself. A failed
+  request comes back as `out/NAME.json.err` (fxtds.pull writes it, deletes the request):
+  ✕ and the PC's reason. Measured on Fire 2: 28.3 s for a tone, 29.4 s for two layers
+  (`fxstudio._ti`: export + carrier + film), plus the sync's 3 s loop and the push. The
+  exact render cannot run on the console: the bank is built by the Python exporter from the
+  PS1 source; the console's immediate approximation is the layers' composite. Rows that can
+  do nothing are grey with the reason (no proposal from Claude, no description yet, an
+  effect made by a routine: « générateur », no images and no layers, also said on its sheet).
 
 ## How to run it
 
